@@ -1,0 +1,6 @@
+node_modules/
+__pycache__/
+*.cpuprofile
+tools/test/intro_hits.md
+tools/wasm/*.wasm
+.DS_Store

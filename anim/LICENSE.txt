@@ -1,0 +1,12 @@
+Движения в этой папке получены из базы Carnegie Mellon University Graphics Lab Motion Capture Database
+(http://mocap.cs.cmu.edu), BVH-конверсия B. Hahne (cgspeed.com, выпуск 2010 г.),
+копия: https://github.com/una-dinosauria/cmu-mocap. Данные обрезаны, сглажены и перенесены на другой скелет.
+
+Обязательная благодарность (текст CMU, приводить дословно):
+
+"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+
+Условия (READMEFIRST.txt из выпуска и сайт mocap.cs.cmu.edu):
+ - данные свободны для использования в исследованиях и коммерческих проектах по всему миру;
+ - их можно включать в коммерческие продукты, но нельзя перепродавать сами данные, даже в другом формате;
+ - автор BVH-конверсии дополнительных ограничений не накладывает.

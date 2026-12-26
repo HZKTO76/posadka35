@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Посадка 35</title>
+<meta name="claude:search" content="Браузерная 3D-игра «Посадка 35»: открытый Харовск, заниженные машины, рэп и сюжет про кассету 1999 года. Вождение с подвеской и мягким кузовом, ходьба, драки, погони с ДПС, одиннадцать миссий с озвучкой, радио с ведущим, карта, тюнинг, тайники, две концовки. Есть вступительная заставка, сохранение, клавиатура, геймпад и сенсорное управление.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Golos+Text:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/tune.css">
+</head><body><div id="app">
+<div id="stage"><canvas id="c" role="img" aria-label="Игра «Посадка 35»"></canvas><div class="gate" id="gl"></div><div class="gate" id="gr"></div>
+<div id="txt"></div><div id="card"><b></b><span></span></div><div id="big">Харовск</div>
+<svg id="logo" viewBox="0 0 900 620" role="img" aria-label="Посадка 35"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3b86"/><stop offset=".38" stop-color="#e4577f"/><stop offset=".68" stop-color="#ff9a5e"/><stop offset="1" stop-color="#ffd38a"/></linearGradient><clipPath id="k"><text x="450" y="585" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="900" font-size="440" textLength="800" lengthAdjust="spacingAndGlyphs">35</text></clipPath></defs>
+<g clip-path="url(#k)"><rect width="900" height="620" fill="url(#g)"/><circle cx="612" cy="418" r="74" fill="#fff1c9"/><g fill="#2a1430"><path d="M0 620V500h60v-60h150v60h30v-24l46-34 46 34v24h24V380h26v120h40v-90h150v90h34v-50l40-30 40 30v50h30v-70h190v190z" opacity=".55"/><path d="M0 620v-72h900v72z"/><path d="M120 552c4-14 26-20 52-22l34-26c6-4 10-5 20-5h118c10 0 15 3 18 9l12 24 10 4v16h-22a22 22 0 0 0-44 0H206a22 22 0 0 0-44 0z"/><path d="M520 552c4-14 26-20 50-22l30-24c6-4 10-6 20-6h64c10 0 16 3 24 9l26 21 26 4v18h-20a22 22 0 0 0-44 0h-88a22 22 0 0 0-44 0z"/><path d="M455 560V330h7v230zM430 350h57v5h-57zM700 560V360h7v200zM678 378h51v5h-51z"/></g><path d="M459 352q120 60 244 28" stroke="#2a1430" stroke-width="2.5" fill="none"/></g>
+<text x="450" y="585" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="900" font-size="440" textLength="800" lengthAdjust="spacingAndGlyphs" fill="none" stroke="#fff6ee" stroke-width="7">35</text>
+<text x="450" y="226" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="900" font-size="132" textLength="820" lengthAdjust="spacingAndGlyphs" fill="#fff6ee">ПОСАДКА</text></svg>
+<div id="start"><nav id="menu" hidden aria-label="Главное меню"></nav><div id="load"><span id="what">Загрузка</span><div id="bar"><i></i></div></div><a id="osm" href="https://www.openstreetmap.org/copyright">Карта: © участники OpenStreetMap · люди и текстуры CC0: MakeHuman, ambientCG, Poly Haven · движения: CMU mocap (mocap.cs.cmu.edu, NSF EIA-0196217) · голоса: ElevenLabs, фразы Царёва из его треков · звуки: Lumina SFX (Lumina Open Game Audio License), Freesound (CC0)</a></div>
+<div id="ctl" hidden><button id="pp" aria-label="Пауза или продолжить"><svg viewBox="0 0 24 24"><path id="ppi" d="M7 4l13 8-13 8z"/></svg></button><button id="pv" aria-label="Предыдущий кадр"><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM20 5v14L10 12z"/></svg></button><button id="nx" aria-label="Следующий кадр"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM4 5l10 7-10 7z"/></svg></button><input id="seek" type="range" min="0" max="92.4" step="0.05" value="0" aria-label="Время заставки"><button id="skip">Пропустить</button></div>
+<div id="ui"></div><div id="rot" hidden><b></b>Поверни телефон боком</div><div id="touch" hidden></div><div id="panel" hidden role="dialog" aria-modal="true"></div></div></div>
+<audio id="a" preload="none"></audio>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script></body></html>

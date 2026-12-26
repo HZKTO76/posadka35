@@ -1,0 +1,11 @@
+{
+  "name": "posadka35",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "check": "for f in js/*.js; do node --check $f || exit 1; done && echo ok"
+  },
+  "devDependencies": { "three": "0.169.0" }
+}

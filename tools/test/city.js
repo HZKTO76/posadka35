@@ -1,0 +1,3 @@
+const G=__G,P=G.pl;G.police.off=1;G.S.m=5;G.story.update=()=>{};G.peds.dens=1;G.traffic.dens=1;const R=AI.track(WD.route(60,50,1490,30)),c=G.hero;{const q=R(40);G.show(c,q.x,q.z,q.yaw,{drop:0});P.sit(c)}
+const D=new AI.Drv(G,c);c.ai=null;const go=(sec,v)=>{for(let i=0;i<sec*60;i++){if(P.mode==='car'&&!c.crashing){if(!D.p||D.done)D.wander();D.vmax=v;D.pass=1;D.pw=1;D.update(1/60);G.inp.thr=c.thr;G.inp.st=c.steerIn}P.hp=100;c.hp=Math.max(c.hp,60);G.update(1/60);if(!P.car){const q=R(40+Math.random()*800);G.show(c,q.x,q.z,q.yaw,{drop:0});P.sit(c);D.set(null)}}};
+go(5,12);JF.length=0;go(120,16);console.log('поток',JF.length);G.police.off=0;G.police.set(4);G.police.lock=1;G.police.noBust=1;go(60,26);
