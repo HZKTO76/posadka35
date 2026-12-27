@@ -1,4 +1,4 @@
-// Аргумент — папка готовых torp_0.p35 … torp_14.p35 после запекания.
+// Папки готовых панелей 2114 (torp) или 2115 (partner) после запекания.
 // Проверяются именно поставляемые панели, без повторной формовки в тесте.
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include "../Source/Posadka35/PosadkaSamaraParts.h"
@@ -13,8 +13,6 @@
 namespace
 {
 using namespace PosadkaBake;
-constexpr int Id=PosadkaLineup::Torp;
-constexpr auto Layout=PosadkaLineup::Layout(Id);
 
 struct Vec
 {
@@ -52,7 +50,7 @@ struct Lamp
 
 struct Model
 {
-    Span Length,Body,Mirrors,Height,Stop;
+    Span Length,Body,Mirrors,Height,Stop,Plate,Flap[2],Repeater[2];
     Lamp Front[2],Tail[2],Fog[2],Brake;
     unsigned Triangles=0,Defects=0;
 
@@ -71,6 +69,11 @@ struct Model
                 Mirrors.Add(Y);
             else Body.Add(Y);
             if (Panel==14 && Part.Material==4) Stop.Add(Y);
+            if (Panel==0 && Part.Material==1 && X< -144. && std::abs(Y)>58. && Z<15.)
+                Flap[Y>0.].Add(Z);
+            if ((Panel==8 || Panel==9) && Part.Material==1 && Z>56.)
+                Repeater[Panel-8].Add(X);
+            if (Part.Material==18 && X<0.) Plate.Add(Panel);
         }
         unsigned Flat=0,Inverted=0;
         for (unsigned K=0;K<Part.NumIndices;K+=3)
@@ -103,23 +106,27 @@ struct Model
             }
         }
         if (Flat || Inverted)
-            std::cerr<<"torp_"<<Panel<<" MI_"<<Part.Material<<" degenerate "<<Flat
+            std::cerr<<"panel_"<<Panel<<" MI_"<<Part.Material<<" degenerate "<<Flat
                      <<" inverted "<<Inverted<<'\n';
         Defects+=Flat+Inverted;
     }
 
-    void Check(int Style) const
+    void Check(int Style,int Id) const
     {
-        std::cout<<"2114 "<<Triangles<<" triangles, "<<Length.Size()<<" x "<<Body.Size()
+        const bool Sedan=Id==PosadkaLineup::Fifteen;
+        const auto Layout=PosadkaLineup::Layout(Id);
+        std::cout<<(Sedan ? "2115 " : "2114 ")<<Triangles<<" triangles, "<<Length.Size()<<" x "<<Body.Size()
                  <<" x "<<Height.High<<" cm, mirrors "<<Mirrors.Size()<<" cm"<<std::endl;
         // Передний сплиттер «Спринта» выступает относительно базовой
         // машины на 19,5 мм вперёд и примерно на 5 мм с каждого борта.
         const double Lip=Style==2 ? 1.95 : 0.,Edge=Style==2 ? .51 : 0.;
-        assert(Near(Length.Low,-197.2) && Near(Length.High,215.+Lip) && Near(Length.Size(),412.2+Lip));
+        assert(Near(Length.Low,Sedan ? -218. : -197.2) && Near(Length.High,215.+Lip));
+        assert(Near(Length.Size(),(Sedan ? 433. : 412.2)+Lip));
+        assert(Plate.Low==(Sedan ? 3 : 14) && Plate.High==Plate.Low);
         assert(Near(Body.Low,-82.5-Edge) && Near(Body.High,82.5+Edge) && Near(Body.Size(),165.+2.*Edge));
         assert(Near(Mirrors.Low,-98.5) && Near(Mirrors.High,98.5) && Near(Mirrors.Size(),197.));
-        assert(Near(Height.High,140.2));
-        assert(Near(Length.High-Lip,Layout.Parked.X) && Near(Body.High-Edge,Layout.Parked.Y));
+        assert(Near(Height.High,Sedan ? 142. : 140.2));
+        assert(Near(std::max(-Length.Low,Length.High-Lip),Layout.Parked.X) && Near(Body.High-Edge,Layout.Parked.Y));
         assert(Near(Height.High,2.*Layout.Parked.Z));
         assert(Near(Length.Size()-Lip,2.*(Layout.Extent.X+3.)));
         assert(Near(Body.Size()-2.*Edge,2.*(Layout.Extent.Y+2.)));
@@ -131,8 +138,13 @@ struct Model
             assert(Near(F.X,129.) && Near(R.X,-117.) && Near(F.X-R.X,246.));
             assert(Near(F.X-R.X,100.*PosadkaLineup::Cars[Id].Spec.Base));
             assert(Near(F.Y,S*70.) && Near(R.Y,S*68.5) && Near(F.Z,28.08) && Near(R.Z,28.08));
+            if (Sedan)
+            {
+                assert(Near(Flap[Side].Low,10.1));
+                assert(Near(Repeater[Side].Low,91.61) && Near(Repeater[Side].High,100.39));
+            }
             Front[Side].Check(S*46.08,62.66);
-            Tail[Side].Check(S*50.35,70.36);
+            Tail[Side].Check(S*(Sedan ? 56.63 : 50.35),Sedan ? 67.24 : 70.36);
             Front[Side].Check(S*Layout.Light.Y,Layout.Light.Z);
             Tail[Side].Check(S*Layout.Tail.Y,Layout.Tail.Z);
             const auto Mount=PosadkaSamara::FogPosition(Id);
@@ -140,8 +152,9 @@ struct Model
             else assert(!Fog[Side].Area);
         }
         // Стоп-сигнал спойлера учитывается отдельно от двух задних блоков.
-        Brake.Check(0.,104.52);
-        assert(Near(Stop.Low,-12.73) && Near(Stop.High,12.73));
+        Brake.Check(0.,Sedan ? 102.945 : 104.52);
+        const double Half=Sedan ? 12.6 : 12.73;
+        assert(Near(Stop.Low,-Half) && Near(Stop.High,Half));
         assert(Defects==0);
     }
 };
@@ -152,13 +165,15 @@ struct Model
 int main(int argc,char** argv)
 {
     assert(argc==2 || argc==4);
+    const bool Sedan=std::filesystem::exists(std::filesystem::path(argv[1])/"partner_0.p35");
+    const std::string Prefix=Sedan ? "partner_" : "torp_";
     Model Cars[3];
     for (int Panel=0;Panel<15;++Panel)
     {
         std::vector<std::uint8_t> Files[3];
         for (int Style=0;Style<argc-1;++Style)
         {
-            const auto File=std::filesystem::path(argv[Style+1])/("torp_"+std::to_string(Panel)+".p35");
+            const auto File=std::filesystem::path(argv[Style+1])/(Prefix+std::to_string(Panel)+".p35");
             std::ifstream In(File,std::ios::binary);
             assert(In);
             auto& Bytes=Files[Style];
@@ -170,5 +185,5 @@ int main(int argc,char** argv)
             for (const auto& Part:Parts) Cars[Style].Section(Panel,Part);
         }
     }
-    for (int Style=0;Style<argc-1;++Style) Cars[Style].Check(Style);
+    for (int Style=0;Style<argc-1;++Style) Cars[Style].Check(Style,Sedan ? PosadkaLineup::Fifteen : PosadkaLineup::Torp);
 }

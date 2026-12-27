@@ -112,25 +112,28 @@ inline bool Door(int Panel,FRefinedSection& Trim)
 
 // Площадки ручек меряются на уже отштампованных наружных листах.
 // Под нагруженной пяткой замка находится собственная опорная чашка.
-inline bool Handles(int Panel,const FRefinedSection& Skin,FRefinedSection& Trim)
+inline bool Handles(int Panel,const FRefinedSection& Skin,FRefinedSection& Trim,bool Sedan=false)
 {
     for (int S:{-1,1}) for (int K=0;K<2;++K)
     {
         if (Panel>=0 && Panel!=10+2*K+(S>0)) continue;
-        const double X=K ? -86.2 : -.3;
+        const double X=K ? -86.2 : -.3,Height=Sedan ? 83.8 : 79.5;
         const auto Start=Trim.Vertices.size();
-        if (!SamaraDoors::Pull(Trim,Skin,S,!K,{X-7.,X+7.,76.,83.})) return false;
+        if (!SamaraDoors::Pull(Trim,Skin,S,!K,{X-7.,X+7.,Height-3.5,Height+3.5})) return false;
         for (auto I=Start;I<Trim.Vertices.size();++I)
         {
             auto& V=Trim.Vertices[I];
             const double Reach=std::abs(double(V.Position[1]));
-            V.Position[1]=float(S*(Reach-.89*Step(79.,83.25,Reach)));
+            double End=Reach-.89*Step(79.,83.25,Reach);
+            if (Sedan) End-=.415*std::max(0.,End-80.94);
+            V.Position[1]=float(S*End);
         }
     }
     return true;
 }
 
-inline bool Band(int Panel,FRefinedSection& Paint,FRefinedSection& Trim)
+inline bool Band(int Panel,FRefinedSection& Paint,FRefinedSection& Trim,
+                 V3 (*Station)(V3)=Form,bool Sedan=false)
 {
     // На каждой створке свой молдинг. Профиль продолжается по крылу
     // до выреза колеса. Возврат края на торец оставляет зазор для двери.
@@ -150,11 +153,12 @@ inline bool Band(int Panel,FRefinedSection& Paint,FRefinedSection& Trim)
                 const auto R=Rows[std::lround(V*(std::size(Rows)-1))];
                 const double Edge=std::sqrt(35.7*35.7-(R.Z-28.)*(R.Z-28.));
                 const double Rear=-117.+Edge+.76;
-                const double Split=Form({-80.3,82.,R.Z}).X;
-                const double Lead=Form({92.3,82.,R.Z}).X;
+                const double Split=Station({Sedan ? -81.3 : -80.3,82.,R.Z}).X;
+                const double Lead=Station({Sedan ? 93.3 : 92.3,82.,R.Z}).X;
+                const double Middle=Sedan ? Station({-20.,82.,R.Z}).X : -14.;
                 const double X0=Part>=12 ? std::max(Split,Rear)+.16 :
-                                Part>=10 ? -13.82 : Lead+.42;
-                const double X1=Part>=12 ? -14.18 :
+                                Part>=10 ? Middle+.18 : Lead+.42;
+                const double X1=Part>=12 ? Middle-.18 :
                                 Part>=10 ? Lead-.12 : 129.-Edge-.58;
                 const double X=std::lerp(X0,X1,U);
                 const double T=Step(.0,.85,std::min(X-X0,X1-X));

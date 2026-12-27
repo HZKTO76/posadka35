@@ -4,6 +4,7 @@
 #include "../Source/PosadkaBake/Private/P35Matiz.h"
 #include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
 #include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
+#include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -26,7 +27,7 @@ constexpr Sample Measured[]={
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
     {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
     {80.8,139.44,156,88.5,205.2,212.},{85.2,144.8,157,92.8,220,215},
-    {85.2,143.5,157,92.8,220,215},{84,142.8,152,90.6,211,206},
+    {80.55,140.87,152,92.65,213.29,212.11},{84,142.8,152,90.6,211,206},
     {81.2,164,128,108.4,179,179},{81.2,164,128,108.4,179,179},
     {86.2,143.8,157,90.8,220,215},{73.6,148.5,127,89.7,173.4,174.7},
     {81.6,145.5,143,95.6,205,202},{69,139.5,112.6,84.1,166.5,167},
@@ -113,6 +114,35 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Fifteen)
+        {
+            if (Face==5)
+            {
+                Check({-70.,25.,139.22});
+                Check({15.,45.,136.3});
+                Check({110.,25.,97.62});
+                Check({180.,45.,82.77});
+                Check({190.,0.,78.6});
+                Check({195.,25.,75.88});
+                Check({200.,45.,74.89});
+                Check({205.,0.,70.21});
+            }
+            if (Face==1 || Face==3)
+            {
+                Check({-65.,75.76*Side,26.});
+                Check({16.,80.35*Side,56.});
+                Check({49.,78.47*Side,87.});
+            }
+            if (Face==2 || Face==4)
+            {
+                for (int I:{-37,-18,18,37}) for (int J:{7,17,20,40,44})
+                {
+                    const auto P=Face==2 ? PosadkaBake::FifteenBumper::At(I,J,false) :
+                        PosadkaBake::TorpBumpers::Bumper{true}.At(I,J,false);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
         if (Id==PosadkaLineup::Torp)
         {
             if (Face==5)

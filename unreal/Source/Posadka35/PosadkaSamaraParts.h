@@ -11,7 +11,7 @@ namespace PosadkaSamara
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr PosadkaFleet::Point FogPosition(int Id)
 {
-    return Id==PosadkaLineup::Torp ? PosadkaFleet::Point{208.25,53.20,29.85} : FogCenter;
+    return PosadkaLineup::Samara2(Id) ? PosadkaFleet::Point{208.25,53.20,29.85} : FogCenter;
 }
 inline constexpr bool FogEnabled(bool RoadLights,bool Lens,bool Attached)
 {

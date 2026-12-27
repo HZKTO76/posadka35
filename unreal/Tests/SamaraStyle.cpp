@@ -157,7 +157,7 @@ void CheckProfiles(const Catalog& Source)
         const auto& B=Copy.Menu.Installed;
         if (Id==Matiz) assert(B==Turbo);
         else if (Id==Niva) assert(B.at("expedition")==1);
-        else if (PosadkaLineup::Samara(Id))
+        else if (PosadkaLineup::SamaraKit(Id))
         {
             assert(B.at("fbumper")==int(Id==2) && B.at("rbumper")==2*int(Id==12) && B.at("grille")==int(Id==13));
         }
@@ -241,6 +241,23 @@ void CheckProfiles(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     Select(Copy,"kit",0);
     assert(Copy.Encode()==V5);
+    // Один исходный кузов partner у 21099, 2110 и 2115, но отдельные
+    // обвесы. Изменение 2115 не должно затереть решётку 21099.
+    Init(Copy,Source,15);
+    Select(Copy,"rbumper",2);
+    Select(Copy,"grille",1);
+    const auto SedanProfile=Copy.Encode();
+    assert(SedanProfile.find("samara vaz21099 0 0 1\nsamara vaz2115 0 2 1\n")!=SedanProfile.npos);
+    FleetWheels Reopen;
+    assert(Reopen.Restore(SedanProfile));
+    Init(Reopen,Source,13);
+    assert(Reopen.Menu.Installed.at("rbumper")==0 && Reopen.Menu.Installed.at("grille")==1);
+    Init(Reopen,Source,14);
+    assert(!Reopen.Menu.SamaraBody());
+    Init(Reopen,Source,15);
+    assert(Reopen.Menu.Installed.at("rbumper")==2 && Reopen.Menu.Installed.at("grille")==1);
+    Select(Reopen,"kit",0);
+    assert(Reopen.Encode()==V5);
     // У «Самары» может быть общий файл только с одной из двух машин.
     for (int Other:{Matiz,Niva})
     {
@@ -301,7 +318,7 @@ void Replacement(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
     assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
-    for (int Id:{12,13})
+    for (int Id:{12,13,15})
     {
         Init(Copy,Source,Id,false);
         Select(Copy,"kit",1);
@@ -326,7 +343,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{2,3,12,13})
+    for (int Id:{2,3,12,13,15})
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -334,7 +351,7 @@ void Maximum(const Catalog& Source)
     const auto Profile=F.Encode();
     FleetWheels Copy;
     assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 108 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 135 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -342,7 +359,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13}) CheckShop(Source,Id);
+    for (int Id:{2,3,12,13,15}) CheckShop(Source,Id);
     CheckProfiles(Source);
     Replacement(Source);
     Maximum(Source);

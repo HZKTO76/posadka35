@@ -57,7 +57,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
             HeadLens=BindLens(FleetPanels[4],3);
             RightLens=BindLens(FleetPanels[5],3);
             TailLens=BindLens(Parts[0],4);
-            if (Variant==PosadkaLineup::Lanos || Variant==PosadkaLineup::Torp) HatchLens=BindLens(FleetPanels[13],4);
+            if (Variant==PosadkaLineup::Lanos || PosadkaLineup::Samara2(Variant)) HatchLens=BindLens(FleetPanels[13],4);
             if (Variant==PosadkaNiva::Model) RackLens=BindLens(Parts[0],3);
             if (FleetWheels.Menu.SamaraBody()) FogLens=BindLens(FleetPanels[1],3);
         }

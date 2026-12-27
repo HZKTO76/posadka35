@@ -23,7 +23,7 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    static constexpr std::size_t MaxBytes=896;
+    static constexpr std::size_t MaxBytes=1024;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
               bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true)

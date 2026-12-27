@@ -143,7 +143,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         {
             assert(C.WheelCenters[0].Y==70. && C.WheelCenters[1].Y==68.5);
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : 207.5) && CarLayout.Parked.Y==82.5);
+            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : Id==15 ? 218. : 207.5) && CarLayout.Parked.Y==82.5);
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }
         for (int K=0;K<4;++K)

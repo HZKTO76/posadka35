@@ -33,9 +33,10 @@ struct Opening
     {
         const double K=H/(P.Top-P.Base);
         const double Y=std::lerp(P.Half-7.5,.69*P.Half,K)-.8+.4*std::sin(std::numbers::pi*K);
-        const int Model=Id==13 ? 4 : Id==3 ? 3 : 2;
+        const int Model=Id==13 || Id==15 ? 4 : Id==3 ? 3 : 2;
         auto Q=Coachwork::Form(Model,X,Side*(Y+Lift),P.Base+H);
         if (Id==3) return Q;
+        if (Id==15) return Samara::Profile(Id,Q,Model);
         if (Id!=2) Q=Samara::Profile(Id,Q,Model);
         return Sputniki::Form(Id,Q);
     }
@@ -225,7 +226,7 @@ inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
         }
     }
     const auto Centre=Frame.At(X+6.65,5.08,1.61);
-    const double Reach=Frame.Id==13 ? 82.7 : 81.2;
+    const double Reach=Frame.Id==13 || Frame.Id==15 ? 82.7 : 81.2;
     // Герметичный кожух оси с двумя уплотнительными буртиками.
     constexpr double Axis[][3]={{0,4.12,2.84},{.29,4.2,2.88},{.35,4.1,2.87},
         {.42,3.8,2.66},{.47,3.59,2.55},{.52,3.83,2.68},{.6,3.85,2.69},
@@ -245,7 +246,7 @@ inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
 inline void Mirror(FRefinedSection& M,const Opening& Frame)
 {
     const auto Base=Pedestal(M,Frame);
-    const double Limit=Frame.Id==13 ? 96.6 : Frame.Id==3 ? 101.9 : 94.7;
+    const double Limit=Frame.Id==15 ? 101.4 : Frame.Id==13 ? 96.6 : Frame.Id==3 ? 101.9 : 94.7;
     const std::size_t Start=M.Vertices.size();
     Track Box;
     Box.Make({{{-7.47,-5.11},{8.24,-5.21},{8.51,5.92},{-8.18,5.41}}},-1,1.54);

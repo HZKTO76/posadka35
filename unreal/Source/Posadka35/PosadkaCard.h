@@ -105,7 +105,7 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13})
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13,PosadkaLineup::Fifteen})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))

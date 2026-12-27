@@ -65,7 +65,10 @@ void KitViews(Screen S)
     // Крайние точки запечённых углов заднего бампера и сплиттера
     // «Спринт» в двух ракурсах. Фиксируем знаки Y даже на дальнем борту.
     using Marks=std::vector<PosadkaPins::Anchor>;
-    const auto Corners=Id==PosadkaLineup::Torp ? Marks{
+    const auto Corners=Id==PosadkaLineup::Fifteen ? Marks{
+        {0,-1,{-214.3,79.5,50.},true},{0,-1,{-217.8,-74.,50.},true},
+        {0,-1,{216.,-75.,14.},true},{0,-1,{208.,82.,14.},true}
+    } : Id==PosadkaLineup::Torp ? Marks{
         {0,-1,{-193.5,79.5,50.},true},{0,-1,{-197.,-74.,50.},true},
         {0,-1,{216.,-75.,14.},true},{0,-1,{208.,82.,14.},true}
     } : Marks{
@@ -311,7 +314,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13})
+    for (int Id:{2,3,12,13,15})
     {
         FleetWheels F;
         const auto Center=[&](int K)
@@ -331,5 +334,5 @@ int main()
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 4 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
+    std::cout<<"Samara shop OK, 5 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
 }

@@ -30,7 +30,7 @@ inline constexpr std::array<Model,24> Cars{{
     {{"vaz2108",915,76,1.50,2.46,.285,45,.98,true},2,2,0xb02126,"ТАЗ 2108 «Зубило»"},
     {{"vaz21099",970,78,1.50,2.46,.285,45,.97,true},4,4,0x464454,"ТАЗ 21099"},
     {{"vaz2110",1010,81,1.50,2.49,.285,47,.99,true},4,4,0x819195,"ТАЗ 2110 «Десятка»"},
-    {{"vaz2115",1000,81,1.50,2.46,.285,47,1.01,true},4,4,0x274539,"ТАЗ 2115"},
+    {{"vaz2115",985,78,1.50,2.46,.285,47,1.01,true},4,4,0x274539,"ТАЗ 2115"},
     {{"vaz2112",1060,93,1.50,2.49,.285,51,1.02,true},3,3,0x51334a,"ТАЗ 2112"},
     {{"niva",1150,80,1.5,2.20,.3432,38,.92,false},1,1,0x893444,"ТАЗ 21214 «Тайга»"},
     {{"dps_niva",1260,105,1.75,2.20,.3432,43,.98,false},1,1,0xeaeff4,"ТАЗ 21213 ДПС"},
@@ -53,14 +53,15 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3;
+inline constexpr int SamaraBase=2, Torp=3, Fifteen=15;
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
-inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Id==Torp; }
+inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
+inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id); }
 // У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
-// Производные кузова 2108 и 21099 по-прежнему используют свои панели.
+// Производные кузова 2108, 21099 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
-    return (Samara(Id) || Id==Torp) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
+    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
 }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
@@ -108,6 +109,13 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     {
         L=PosadkaFleet::Detail::Make("lanos",407.4,167.8,143.2,20.,93.,
             {203.7,83.9,71.6},{207.,51.,62.},{-207.,65.,76.},0);
+    }
+    if (Id==Fifteen)
+    {
+        auto Body=PosadkaFleet::Detail::Make(L.Id,433.,165.,142.,0,0,
+            {218.,82.5,71.},{218.,46.08,62.66},{-221.,56.63,67.24},L.SteeringFirst);
+        Body.Driver=L.Driver; Body.Pivot=L.Pivot;
+        return Body;
     }
     if (Id==Torp)
     {

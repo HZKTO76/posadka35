@@ -321,6 +321,11 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
+            if (Version==PosadkaLineup::Fifteen)
+            {
+                assert(Has(18)==(Panel==2 || Panel==3));
+                assert(Has(4)==(Panel==0 || Panel==14));
+            }
             if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==(Style==1));
             if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
                 assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
@@ -418,7 +423,7 @@ int main(int argc,char** argv)
             Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K,Expedition,Kit);
         if (Model)
             for (bool Traffic:{false,true})
-                Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==18 || Version==19) ? Version : -1);
+                Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==PosadkaLineup::Fifteen || Version==18 || Version==19) ? Version : -1);
         for (double X:{-175.,-115.,-42.,30.,95.,130.,194.})
         for (double Z:{18.,37.,68.,84.,102.,133.})
         {

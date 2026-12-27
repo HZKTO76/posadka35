@@ -6,6 +6,7 @@
 #include "P35TorpFrontKit.h"
 #include "P35TorpRearKit.h"
 #include "P35TorpGrilleKit.h"
+#include "P35FifteenRearKit.h"
 
 namespace PosadkaBake::SamaraKits
 {
@@ -22,7 +23,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
         return std::size_t(std::find_if(Parts.begin(),Parts.end(),[=](const FSection& P)
             {return P.Material==Mat;})-Parts.begin());
     };
-    const bool Torp=Id==PosadkaLineup::Torp;
+    const bool Torp=PosadkaLineup::Samara2(Id);
     const auto Trim=Find(1);
     if (Trim>=Parts.size()) return false;
     if (Panel==7)
@@ -32,7 +33,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     }
     else
     {
-        const auto Paint=Find(Torp ? 20 : Id==13 ? 21 : 19);
+        const auto Paint=Find(Id==PosadkaLineup::Torp ? 20 : Id==13 || Id==PosadkaLineup::Fifteen ? 21 : 19);
         if (Paint>=Parts.size()) return false;
         if (Panel==2)
         {
@@ -46,8 +47,15 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
                 Parts.push_back(Storage.back().View(3));
             }
         }
-        else if (Panel!=3 || (Torp ? !TorpRearKit::Apply(Style,Storage[Paint],Storage[Trim]) :
-                                    !SamaraRearKit::Apply(Id,Style,Storage[Paint],Storage[Trim]))) return false;
+        else
+        {
+            if (Panel!=3) return false;
+            auto& Skin=Storage[Paint];
+            auto& Insert=Storage[Trim];
+            const bool Ok=Id==PosadkaLineup::Fifteen ? FifteenRearKit::Apply(Style,Skin,Insert) :
+                Torp ? TorpRearKit::Apply(Style,Skin,Insert) : SamaraRearKit::Apply(Id,Style,Skin,Insert);
+            if (!Ok) return false;
+        }
         Parts[Paint]=Storage[Paint].View(Parts[Paint].Material);
     }
     Parts[Trim]=Storage[Trim].View(1);

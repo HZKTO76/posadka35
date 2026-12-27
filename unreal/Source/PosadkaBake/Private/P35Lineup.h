@@ -23,6 +23,7 @@
 #include "P35SamaraKits.h"
 #include "P35Windscreen.h"
 #include "P35Torp.h"
+#include "P35Fifteen.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -207,7 +208,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
     if (!HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
-    if (!FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
+    if (Id!=PosadkaLineup::Fifteen &&
+        !FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
     if (Id==0 || Id==1)
     {
         if (!EarlyClassic::Apply(Id,Panel,Parts,Storage)) return false;
@@ -215,6 +217,10 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else if (Id==10 || Id==11)
     {
         if (!ClassicSedans::Apply(Id,Panel,Parts,Storage)) return false;
+    }
+    else if (Id==PosadkaLineup::Fifteen)
+    {
+        if (!Fifteen::Apply(Panel,Parts,Storage) || !SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
     }
     else if (Id==PosadkaLineup::Torp)
     {

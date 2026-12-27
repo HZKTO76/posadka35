@@ -18,9 +18,9 @@ inline PosadkaOrbit::View View(int Face,int Variant)
         // объектива. Смещаем цель к корме, чтобы она не попала под ленту.
         Plan.T.Y=(1.13*Half.X-61.+std::max(0.,Half.Z-77.))*.01;
         Plan.T.Z=-.0062*Half.X;
-        // Взгляд со стороны передка открывает крутой скат капота 2114.
+        // Взгляд со стороны передка открывает крутой скат капота 2114 и 2115.
         // С кормы луч мог дважды проходить через лист над фарами.
-        if (Variant==PosadkaLineup::Torp)
+        if (PosadkaLineup::Samara2(Variant))
         {
             Plan.Yaw=0.;
             Plan.T.Z=-Plan.T.Z;
@@ -66,7 +66,7 @@ inline constexpr Skin Bodies[]={
     {81.3,206.37,193.06,-112,43,140.2,-177,97.5,87,196.56,{97.12,93.88,89.41,85.66,83.12,79.55}},
     {80.9,206.37,212.98,-104,35,140.2,-142,100,89,197.13,{97.47,94.14,89.88,85.9,82.06,77.87}},
     {85.2,220,215,-93,33,145,-143,102,100,213,{97,97,93,86,76,68}},
-    {85.2,220,215,-93,33,143.5,-143,103,100,213,{97,97,93,85,73,65}},
+    {80.6,214.42,218,-82,30,142,-143,101,100,208.5,{97.05,96.58,92.24,83.42,74.03,64.1}},
     {84,211,206,-112,29,143,-175,99,100,205,{95,95,91,85,75,67}},
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
@@ -136,12 +136,32 @@ inline double Top(const Skin& B,Vec P,int Id)
         const double D=(P.X+47.)/(P.X< -47. ? 62. : 73.);
         Roof=B.Height-4.83*std::min(1.,D*D)-2.42*Q;
     }
+    if (Id==PosadkaLineup::Fifteen)
+    {
+        const double D=(P.X+23.)/(P.X< -23. ? 62. : 51.);
+        Roof=B.Height-5.53*std::min(1.10,D*D)-2.65*Q+
+             1.5*Smooth(-32.,-69.,P.X)*(1.-Smooth(-72.,-90.,P.X));
+    }
     if (P.X<Rear) return std::lerp(B.Deck,Roof,Fraction(B.DeckFrom,Rear,P.X));
     if (P.X<=Front) return Roof;
     // Переход по стеклу нужен для непрерывного перетаскивания между
     // панелями. Сам материал оставляет окна прозрачными.
     if (P.X<B.Cowl) return std::lerp(Roof,B.Hood.front(),Fraction(Front,B.Cowl,P.X));
     if (Compact) return Bonnet(P);
+    if (Id==PosadkaLineup::Fifteen)
+    {
+        // Верхние сечения нового листа по оси и подъём над фарами.
+        const double Stations[]={B.Cowl,110.,127.,154.,165.,175.,180.,190.,195.,200.,203.,205.,207.,B.Lock};
+        const double Levels[]={B.Hood[0],97.91,B.Hood[1],B.Hood[2],89.57,85.77,B.Hood[3],78.6,
+                               76.39,B.Hood[4],72.08,70.21,67.46,B.Hood[5]};
+        static_assert(std::size(Stations)==std::size(Levels));
+        const double Shoulder=Smooth(26.,47.,std::abs(P.Y))*Smooth(145.,205.,P.X);
+        for (std::size_t I=1;I<std::size(Stations);++I)
+            if (P.X<=Stations[I])
+                return std::lerp(Levels[I-1],Levels[I],Fraction(Stations[I-1],Stations[I],P.X))
+                    -1.36*Q+2.32*Shoulder*Shoulder;
+        return B.Hood.back();
+    }
     if (PosadkaLineup::Offroad(Id))
     {
         const double X=P.X-(Id==9 ? 25. : 0.),T=Fraction(77.,178.,X);
@@ -181,6 +201,9 @@ inline double Side(const Skin& B,Vec P,int Id)
     if (Id==PosadkaLineup::Lanos)
         return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
             -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
+    if (Id==PosadkaLineup::Fifteen)
+        return B.Side-4.91*Smooth(50.,26.,P.Z)-3.47*Smooth(74.,92.,P.Z)
+            +1.48*Smooth(42.,35.,std::hypot(P.X-(P.X>0 ? 129. : -117.),P.Z-28.08));
     if (Id==PosadkaLineup::Torp)
         return B.Side-4.26*Smooth(45.,25.,P.Z)-3.45*Smooth(73.,93.,P.Z)
             +1.36*Smooth(41.,35.,std::hypot(P.X-(P.X>0 ? 129. : -117.),P.Z-28.08));
@@ -200,7 +223,19 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);
         return B.Front-6.8*T-9.3*W*W*W-6.9*W*W*(1.-T)-5.*Smooth(40.,19.,P.Z);
     }
-    if (Id==PosadkaLineup::Torp)
+    if (Id==PosadkaLineup::Fifteen && !Front)
+    {
+        const double A=std::min(1.,std::abs(P.Y)/64.);
+        const double H=P.Z+.37*A*A;
+        const double Offset=1.16*Smooth(49.,41.,H)+3.35*Smooth(41.,32.,H)
+            -2.85*Smooth(32.,28.,H)+1.3*Smooth(51.,54.,H);
+        const double Aperture=29.05+4.75*Smooth(31.,47.5,H);
+        const double Pocket=Smooth(29.3,31.6,H)*Smooth(48.1,46.35,H)*
+            Smooth(Aperture+1.43,Aperture-1.98,std::abs(P.Y));
+        const double Lip=std::lerp(B.Rear-5.75*A*A-Offset,212.11,Pocket);
+        return std::lerp(Lip,212.15-5.49*A*A,Smooth(54.,55.7,H));
+    }
+    if (PosadkaLineup::Samara2(Id))
     {
         // Профиль штатных бамперов общий. На заднем край поднят
         // на 5,7 см внизу и 10,55 см у стыка с кузовом.
