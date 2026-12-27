@@ -9,6 +9,7 @@
 #include "../../Posadka35/PosadkaMatizParts.h"
 #include "P35BayDetails.h"
 #include "P35Steering.h"
+#include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
 #include "P35FactoryRim.h"
 #include "P35MatizWheel.h"
@@ -289,6 +290,13 @@ static bool Bake(const FString& File,int32& SplitCount)
     }
 
     std::vector<FRefinedSection> Shaped;
+    if (Name==TEXT("saray_steering"))
+    {
+        FRefinedSection Wheel,Pointer;
+        if (!SamaraWheel::Build(Wheel) || !SamaraCabin::Pointer(Pointer) ||
+            !SaveMesh(TEXT("samara_steering"),0,{Wheel.View(1)}) ||
+            !SaveMesh(TEXT("samara_pointer"),0,{Pointer.View(1)})) return false;
+    }
     if (Name==TEXT("garage") && !DressBay(Sections,Shaped)) return false;
     if (Name==TEXT("klassik_wheel_fl") || Name==TEXT("klassik_wheel_fr"))
     {

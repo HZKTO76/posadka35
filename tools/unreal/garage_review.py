@@ -108,6 +108,8 @@ def render(args):
     scale, width_scale, tint, compact = 1., 1., -1, False
     niva = expedition = False
     cover = ""
+    steering = None
+    gauges = []
     if version.exists():
         info = json.loads(version.read_text())
         if info["source"] != args.model:
@@ -117,6 +119,8 @@ def render(args):
         scale, tint = info["scale"], info["rgb"]
         width_scale, compact = info.get("widthScale", 1.), info.get("compact", False)
         cover = info.get("cover", "")
+        steering = info.get("steeringOffset")
+        gauges = info.get("gauges", [])
         niva, expedition = info.get("niva", False), info.get("expedition", False)
         for wheel, position in zip(car["wheels"], info["hubs"]):
             wheel["position"] = position
@@ -184,6 +188,19 @@ def render(args):
         obj = vehicle.place(str(path.with_suffix("")), center, yaw)
         obj.name = path.stem
         ride.body.append(obj)
+    if steering is not None:
+        # Как в PosadkaMode, обод относится к отдельной колонке, не к панели 0.
+        wheel = args.panels.resolve() / "samara_steering" if gauges else source / "meshes" / "saray_steering"
+        obj = vehicle.place(str(wheel), center, yaw)
+        obj.data.transform(Matrix.Translation(point(steering)))
+        ride.body.append(obj)
+        for x, y, z, angle, ratio in gauges:
+            # При смене знака Y в Blender меняется и знак поворота стрелки.
+            part = vehicle.place(str(args.panels.resolve() / "samara_pointer"), center, yaw)
+            part.data = part.data.copy()
+            part.data.transform(Matrix.Translation(point((x, y, z))) @ Matrix.Rotation(angle, 4, 'X')
+                                @ Matrix.Diagonal((1., 1., ratio, 1.)))
+            ride.body.append(part)
     if args.stickers:
         import garage_stickers
         garage_stickers.attach(vehicle, ride.body, args.stickers)
@@ -219,6 +236,12 @@ def render(args):
         light.color, light.use_shadow = color, shadow
         light.use_custom_distance, light.cutoff_distance = True, radius * .01
         aim(op(light.name, light), eye, at)
+
+    if args.inspection_light:
+        light = bpy.data.lights.new("Переноска в салоне", "AREA")
+        light.shape = "DISK"
+        light.energy, light.size = 9., .35
+        aim(op(light.name, light), (-5, 11, 126), (28, -13, 62))
 
     cam = op("Осмотр", bpy.data.cameras.new("Камера"))
     scene.camera = cam
@@ -262,6 +285,7 @@ if __name__ == "__main__":
     parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz с тормозами из MatizStance")
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")
+    parser.add_argument("--inspection-light", action="store_true", help="Подсветить салон для проверки деталей")
     parser.add_argument("--trace", type=Path, required=True)
     parser.add_argument("--model", type=int, choices=range(7), default=0)
     parser.add_argument("--out", type=Path, required=True)

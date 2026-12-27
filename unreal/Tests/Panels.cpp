@@ -39,19 +39,19 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
+    for (int V:{2,12,13,PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
         const int I=Profile(V,PosadkaLineup::Cars[V].Base);
         const auto P=PosadkaLineup::Layout(V).Light;
-        Require(I>=14 && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
+        Require((I>=14 || I==2 || I==8) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
                 std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
     }
-    // У кабриолета собственный проём крышки, но штатный передок 2108.
+    // Проём и передок кабриолета не зависят от формовки закрытых кузовов.
     const auto& Cabrio=Shapes[Profile(8,PosadkaLineup::Cars[8].Base)];
-    const auto& Samara=Shapes[Profile(12,PosadkaLineup::Cars[12].Base)];
     Name="natasha";
-    Require(Cabrio.LensX==Samara.LensX && Cabrio.LensY==Samara.LensY &&
-            Cabrio.Grille==Samara.Grille,"wrong cabriolet front");
+    Require(Cabrio.LensX==.454 && Cabrio.LensY==.562 && Cabrio.Grille==.280,"wrong cabriolet front");
+    Require(Cut[8].Middle<Cut[2].Middle-.2 && Cut[2].Back< -1. &&
+            Profile(13,4)!=Profile(4,4),"wrong Samara door geometry");
     for (int I=0; I<int(std::size(Shapes)); ++I)
     {
         const auto& S=Shapes[I];

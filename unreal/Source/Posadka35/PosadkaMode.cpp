@@ -5,6 +5,7 @@
 #include "PosadkaCivilCar.h"
 #include "PosadkaFleet.h"
 #include "PosadkaCabin.h"
+#include "PosadkaSamaraDials.h"
 #include "PosadkaBayLight.h"
 #include "PosadkaShower.h"
 #include "PosadkaBench.h"
@@ -617,6 +618,16 @@ void APosadkaMode::GoToStart()
     Driver->SetViewTarget(Car);
 }
 
+void APosadkaMode::UpdateGauges()
+{
+    for (int32 I=0; I<GaugeNeedles.Num(); ++I)
+    {
+        const auto Gauge=PosadkaSamaraDials::Get(Variant,I);
+        const double Reading=I ? Car->Tachometer() : Car->GetSpeedKmh();
+        GaugeNeedles[I]->SetRelativeRotation(FQuat(FVector::ForwardVector,-Gauge.Angle(Reading)));
+    }
+}
+
 void APosadkaMode::SelectCar(int32 Index)
 {
     const auto& Cars = Data->GetArrayField(TEXT("vehicles"));
@@ -647,6 +658,8 @@ void APosadkaMode::SelectCar(int32 Index)
     const auto& Config = Cars[Selection]->AsObject();
     for (auto* Component : FleetPanels) Component->DestroyComponent();
     FleetPanels.Reset();
+    for (auto* Needle:GaugeNeedles) Needle->DestroyComponent();
+    GaugeNeedles.Reset();
     for (auto* Component : Parts) Component->DestroyComponent();
     Parts.Reset();
     for (auto& Pair : Fitted) Pair.Value->DestroyComponent();
@@ -678,7 +691,21 @@ void APosadkaMode::SelectCar(int32 Index)
             return;
         }
     }
-    if (auto* Rim=Place(Car->SteeringColumn,TEXT("saray_steering"),false,Error))
+    const bool FactoryDash=PosadkaLineup::Samara(Variant) &&
+        (Variant!=2 || !Config->HasField(TEXT("localOverride")));
+    for (int32 I=0; FactoryDash && I<PosadkaSamaraDials::Count(Variant); ++I)
+    {
+        auto* Needle=Place(Car->Body,TEXT("samara_pointer"),false,Error);
+        if (!Needle) return;
+        const auto Gauge=PosadkaSamaraDials::Get(Variant,I);
+        const auto& P=Gauge.Center;
+        Needle->SetRelativeLocation(FVector(P.X-PosadkaSamaraDials::Standoff,P.Y,P.Z));
+        Needle->SetRelativeScale3D(FVector(1.,1.,Gauge.Radius/PosadkaSamaraDials::ReferenceRadius));
+        GaugeNeedles.Add(Needle);
+    }
+    UpdateGauges();
+    const auto* WheelName=FactoryDash ? TEXT("samara_steering") : TEXT("saray_steering");
+    if (auto* Rim=Place(Car->SteeringColumn,WheelName,false,Error))
     {
         const auto& A=PosadkaFleet::Cabin(0).Pivot;
         const auto& B=PosadkaLineup::Layout(Variant).Pivot;
@@ -1339,6 +1366,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     if (!Driver || !Car || !Error.IsEmpty()) return;
+    UpdateGauges();
     if (bGarage && Shop.Dialog.Active())
     {
         OrderInput(DeltaSeconds);
@@ -1608,6 +1636,8 @@ void APosadkaMode::CheckWorld()
         if ((I == 0 ? !Fitted.FindRef(TEXT("boot")) || !Fitted.FindRef(TEXT("doorFL")) ||
              !Fitted.FindRef(TEXT("doorFR")) || !Fitted.FindRef(TEXT("doorRL")) || !Fitted.FindRef(TEXT("doorRR")) :
              Parts.Num()!=6 || FleetPanels.Num()!=APosadkaCar::PanelMeshes || Parts[1]->GetAttachParent()!=Car->SteeringColumn) ||
+             GaugeNeedles.Num()!=(I==2 && Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride")) ?
+                 0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
         if (!I) continue;
         if (I==PosadkaNiva::Model)

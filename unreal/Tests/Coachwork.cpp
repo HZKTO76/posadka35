@@ -5,6 +5,7 @@
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/PosadkaBake/Private/P35RoofRack.h"
 #include "../Source/PosadkaBake/Private/P35Steering.h"
+#include "../Source/PosadkaBake/Private/P35SamaraWheel.h"
 #include "../Source/PosadkaBake/Private/P35Mounts.h"
 #include <cassert>
 #include <filesystem>
@@ -365,8 +366,18 @@ int main(int argc,char** argv)
         {
             const int I=Model==5 ? 5 : Version;
             const auto& E=PosadkaLineup::Cars[I];
+            const auto& Origin=PosadkaFleet::Cabin(0).Pivot;
+            const auto Pivot=PosadkaLineup::Layout(I).Pivot;
+            if (PosadkaLineup::Samara(I))
+            {
+                FRefinedSection Rim,Needle;
+                assert(SamaraWheel::Build(Rim) && SamaraCabin::Pointer(Needle));
+                Write(Out/"samara_steering.p35",{Rim.View(1)});
+                Write(Out/"samara_pointer.p35",{Needle.View(1)});
+            }
             std::ofstream Meta(Out/"lineup.json");
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
+                <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"cover\":\""<<(PosadkaLineup::Samara(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
@@ -376,6 +387,14 @@ int main(int argc,char** argv)
             if (PosadkaLineup::CustomHubs(I)) for (int W=0;W<4;++W) {
                 const auto Hub=PosadkaLineup::Hub(W,I);
                 Meta<<(W ? ",[" : "[")<<Hub.X<<","<<Hub.Y<<","<<Hub.Z<<"]";
+            }
+            Meta<<"],\"gauges\":[";
+            for (int J=0;J<PosadkaSamaraDials::Count(I);++J)
+            {
+                const auto Gauge=PosadkaSamaraDials::Get(I,J);
+                const auto P=Gauge.Center;
+                Meta<<(J ? ",[" : "[")<<P.X-PosadkaSamaraDials::Standoff<<","<<P.Y<<","<<P.Z<<","
+                    <<Gauge.Angle(J ? 850. : 0.)<<","<<Gauge.Radius/PosadkaSamaraDials::ReferenceRadius<<"]";
             }
             Meta<<"]}\n";
         }

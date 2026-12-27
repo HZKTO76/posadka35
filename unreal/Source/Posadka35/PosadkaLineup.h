@@ -53,6 +53,8 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
+inline constexpr int SamaraBase=2;
+inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
     auto L=PosadkaFleet::Cabin(Cars[Id].Source);
@@ -100,6 +102,16 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
         L=PosadkaFleet::Detail::Make("lanos",407.4,167.8,143.2,20.,93.,
             {203.7,83.9,71.6},{207.,51.,62.},{-207.,65.,76.},0);
     }
+    if (Samara(Id))
+    {
+        const bool Sedan=Id==13;
+        const double Length=Sedan ? 420.5 : 400.6;
+        auto Body=PosadkaFleet::Detail::Make(L.Id,Length,165.,140.2,0,0,
+            {Sedan ? 213. : 207.5,82.5,70.1},{210.5,Sedan ? 49.45 : 47.8,Sedan ? 69.27 : 68.78},
+            {Sedan ? -216. : -196.1,Sedan ? 47.3 : 46.3,Sedan ? 65.4 : 65.},L.SteeringFirst);
+        Body.Driver=L.Driver; Body.Pivot=L.Pivot;
+        return Body;
+    }
     if (Id==19)
     {
         L.Driver.Z-=3; L.Pivot.Z-=3; L.Light.Z-=3; L.Tail.Z-=3; L.CenterZ-=3;
@@ -107,8 +119,6 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     return L;
 }
 inline constexpr double WheelScale(int Id) { return Id==Tico ? 26.04/28.08 : Id==Matiz ? 26.6/28.08 : Offroad(Id) ? 34.32/28.08 : 1.; }
-inline constexpr int SamaraBase=2;
-inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 // Штатная ширина на профиле исходного меша 178,5 мм.
 inline constexpr double WheelWidthScale(int Id)
 {
@@ -124,9 +134,10 @@ inline constexpr bool RequiresEnamel(int Id,int Panel)
 inline constexpr bool DaewooCover(int Id) { return Id==Tico || Id==Lanos; }
 inline constexpr bool PressedDisc(int Id) { return DaewooCover(Id) || Samara(Id); }
 inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || PressedDisc(Id); }
-inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
+inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || Samara(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {
+    if (Samara(Id)) return {I<2 ? 129. : -117.,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (Id==Tico) return {I<2 ? 101.5 : -132.,(I%2 ? 1 : -1)*(I<2 ? 61. : 60.),26.04};
     if (Id==Lanos) return {I<2 ? 119. : -133.,(I%2 ? 1 : -1)*(I<2 ? 70.25 : 71.25),28.08};
     if (Id==Matiz) return {I<2 ? 105.75 : -128.75,(I%2 ? 1 : -1)*(I<2 ? 65.5 : 63.75),26.6};

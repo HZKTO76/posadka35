@@ -24,8 +24,10 @@ private:
         if (Id==PosadkaLineup::Lanos) return {33.5,33.5,81.};
         if (Id==19) return Rear ? Arch{33.5,33.5,82.1} : Arch{32.8,32.8,81.7};
         if (Id==5) return Rear ? Arch{35.3,34.7,80.9} : Arch{35.4,34.6,80.4};
-        if (Id==13 && !Rear) return {34.4,34.,80.7};
-        if (Rear && (Id==8 || Id==12)) return {35.6,33.2,79.1};
+        if (Id==13) return Rear ? Arch{35.7,35.,76.9} : Arch{34.4,34.,76.4};
+        if (PosadkaLineup::Samara(Id))
+            return Rear ? Arch{35.6,Id==12 ? 33.2 : 35.1,76.8} : Arch{35.5,33.5,76.2};
+        if (Rear && Id==8) return {35.6,33.2,79.1};
         switch (PosadkaLineup::Cars[Id].Source)
         {
         case 1: return Rear ? Arch{35.7,35.2,78.1} : Arch{35.7,35.,77.9};

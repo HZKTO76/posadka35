@@ -153,6 +153,8 @@ private:
     UPROPERTY() AActor* Room = nullptr;
     UPROPERTY() TArray<UStaticMeshComponent*> Parts;
     UPROPERTY() TArray<UStaticMeshComponent*> FleetPanels;
+    UPROPERTY() TArray<UStaticMeshComponent*> GaugeNeedles;
+    void UpdateGauges();
     UPROPERTY() TMap<int32, AActor*> ActiveTiles;
     UPROPERTY() TMap<int32, AActor*> DetailTiles;
 

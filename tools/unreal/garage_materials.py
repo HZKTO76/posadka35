@@ -192,9 +192,12 @@ def laminate(mat, opacity):
     g = mat.node_tree
     out = g.nodes.get('Material Output')
     fres = g.nodes.new('ShaderNodeFresnel')
-    fres.inputs['IOR'].default_value = 1.52
     b = Bay(mat, None, None)
     m = b.math
+    # Тонкая оболочка имеет воздух с обеих сторон. На оборотной
+    # грани Cycles сам обращает IOR, компенсируем это для вида из салона.
+    inside = g.nodes.new('ShaderNodeNewGeometry').outputs['Backfacing']
+    b.put(fres.inputs['IOR'], m('ADD', 1.52, m('MULTIPLY', inside, 1./1.52-1.52)))
     f = fres.outputs[0]
     t = 1-opacity
     path = m('MULTIPLY', t, m('SUBTRACT', 1., f))

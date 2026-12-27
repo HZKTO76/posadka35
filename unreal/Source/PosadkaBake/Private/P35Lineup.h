@@ -15,6 +15,10 @@
 #include "P35EarlyClassic.h"
 #include "P35ClassicSedans.h"
 #include "P35Sputniki.h"
+#include "P35SamaraDoors.h"
+#include "P35SamaraCabin.h"
+#include "P35SamaraShell.h"
+#include "P35SamaraTrim.h"
 #include "P35Windscreen.h"
 
 namespace PosadkaBake::Lineup
@@ -210,7 +214,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     }
     else if (PosadkaLineup::Samara(Id))
     {
-        if (!Sputniki::Apply(Id,Panel,Parts,Storage)) return false;
+        return Sputniki::Apply(Id,Panel,Parts,Storage) && SamaraDoors::Apply(Id,Panel,Parts,Storage) &&
+            SamaraCabin::Apply(Id,Panel,Parts,Storage) && (Panel>0 || Windscreen::Attach(Id,Parts,Storage)) &&
+            SamaraShell::Apply(Id,Parts,Storage) && SamaraTrim::Apply(Id,Panel,Parts,Storage);
     }
     else return true;
     return Panel>0 || Windscreen::Attach(Id,Parts,Storage);
