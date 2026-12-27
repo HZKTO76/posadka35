@@ -46,11 +46,45 @@ public:
         if (I<0 || I>=Size || Data.size()!=Bytes || !Cars[I].Shell.Rest().empty()) return false;
         // Ошибка комплектации архива тоже опасна. Все P35S имеют одну длину.
         if (!Cars[I].Shell.Load(Data,PosadkaDrive::Fleet[I].Kg)) return false;
-        if (I==5) FitShell(Cars[I].Shell,I);
+        if (I==PosadkaLineup::Kalina) FitShell(Cars[I].Shell,I);
         return true;
     }
     static void FitShell(PosadkaSoft::Body& Shell,int Version)
     {
+        if (Version==PosadkaLineup::Kalina)
+        {
+            // Сечения 1118 от заднего бампера через полку крышки и стекло
+            // до кромки капота. Высота и полуширина заданы у верхнего ряда.
+            struct Section { double Along,Height,Half; };
+            constexpr Section Sedan[]={
+                {-2.020,.675,.632},{-1.902,1.015,.658},{-1.805,1.056,.687},
+                {-1.695,1.079,.690},{-1.605,1.090,.681},{-1.5085,1.0816,.673},
+                {-1.190,1.346,.588},{-.633,1.492,.561},{-.300,1.500,.551},
+                { .213,1.477,.571},{ .637,1.275,.646},{ .994,.9695,.707},
+                {1.170,.976,.713},{1.280,.953,.699},{1.415,.920,.699},
+                {1.550,.879,.675},{1.680,.831,.661},{1.810,.771,.615},
+                {1.920,.704,.548},{2.020,.611,.475}};
+            static_assert(std::size(Sedan)==Field::NZ);
+            if (Shell.Rest().size()!=Field::Count) return;
+            // Refit меняет узлы на месте. Сохраняем исходные края сечений
+            // granit.soft, чтобы растянуть каждый ряд от неподвижного пола.
+            PosadkaSoft::Vec Edge[Field::NZ];
+            for (int K=0;K<Field::NZ;++K)
+                Edge[K]=Shell.Rest()[(K+1)*Field::NX*Field::NY-1];
+            Shell.Refit(PosadkaLineup::Cars[Version].Spec.Kg,[&](PosadkaSoft::Vec P)
+            {
+                int K=0;
+                while (K+1<Field::NZ && P.Z>Edge[K].Z) ++K;
+                const auto& S=Sedan[K];
+                const double H=(P.Y-.14)/(Edge[K].Y-.14);
+                const double T=std::clamp((H-.55)/.45,0.,1.);
+                P.X*=std::lerp(.838/.88,S.Half/Edge[K].X,T);
+                P.Y=std::lerp(.14,S.Height,H);
+                P.Z=S.Along;
+                return P;
+            });
+            return;
+        }
         Shell.Refit(PosadkaLineup::Cars[Version].Spec.Kg,[Version](PosadkaSoft::Vec P)
         {
             if (PosadkaLineup::Offroad(Version))
@@ -116,7 +150,6 @@ public:
                 P.X*=Source==2 ? 1.4/1.65 : 1.678/1.66;
                 P.Y*=Source==2 ? 1.395/1.39 : 1.432/1.40;
             }
-            if (Version==5) P.Z-=.168*std::clamp((std::abs(P.Z)-1.48)/.64,0.,1.)*(P.Z<0 ? -1. : 1.);
             if (Version==19) P.Y-=.03;
             return P;
         });

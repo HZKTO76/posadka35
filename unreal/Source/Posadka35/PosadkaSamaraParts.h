@@ -13,15 +13,20 @@ inline constexpr int ProfileSlot(int Id,int Base)
 {
     return Id==PosadkaLineup::Eleven || Id==PosadkaLineup::Twelve ? PosadkaLineup::Torp : Base;
 }
+inline constexpr bool Paired(int Id)
+{
+    return PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Kalina;
+}
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr bool HasFog(int Id,int Style)
 {
     return PosadkaLineup::SamaraKit(Id) && Style>=0 && Style<3 &&
-        (PosadkaLineup::TenFamily(Id) || Style==1);
+        (Paired(Id) || Style==1);
 }
 inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
 {
+    if (Id==PosadkaLineup::Kalina) return {190.,64.,33.};
     if (PosadkaLineup::TenFamily(Id))
     {
         constexpr PosadkaFleet::Point Lamp[]={{206.33,39.8,28.61},{207.64,39.8,27.78},{208.43,44.,26.79}};
@@ -47,7 +52,7 @@ inline constexpr const Part* ForPanel(int Panel)
 }
 inline constexpr const Part* ForPanel(int Id,int Panel)
 {
-    if (PosadkaLineup::TenFamily(Id))
+    if (Paired(Id))
         for (const auto& P:Headlamps) if (P.Panel==Panel) return &P;
     return ForPanel(Panel);
 }

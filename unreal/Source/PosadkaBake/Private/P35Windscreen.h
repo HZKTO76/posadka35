@@ -11,7 +11,8 @@ using HeatedGlass::Finish;
 inline constexpr Finish Rubber{0x020303,.62f,.01f},Arm{0x0c0f12,.38f,.31f},
     Spring{0x25272a,.33f,.53f},Pin{0x656967,.26f,.81f};
 
-inline bool Attach(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
+inline bool Attach(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,
+                   Sheet::Sampler Surface=nullptr)
 {
     auto Metal=Parts.size(),Glass=Metal;
     for (std::size_t K=0;K<Parts.size();++K)
@@ -20,6 +21,7 @@ inline bool Attach(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSecti
         if (Parts[K].Material==2) Glass=K;
     }
     Sheet Screen;
+    Screen.Surface=Surface;
     if (Metal==Parts.size() || Glass==Parts.size() || !Screen.Read(Storage[Glass],true)) return false;
     const auto Across=Screen.Sample(1.,.91)-Screen.Sample(0.,.91);
     const auto Rise=Screen.Sample(.5,1.)-Screen.Sample(.5,0.);

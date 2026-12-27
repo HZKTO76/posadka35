@@ -3,11 +3,13 @@
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include "../Source/Posadka35/PosadkaSamaraParts.h"
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <string>
 
 namespace
@@ -56,6 +58,8 @@ struct Model
     Span PlateX,PlateY,PlateZ;
     bool PlateBlocked=false;
     unsigned Triangles=0,Defects=0;
+    unsigned GlassEdges[2]{};
+    double WorstBend[2]{};
 
     void Section(int Panel,const FSection& Part)
     {
@@ -96,6 +100,12 @@ struct Model
             }
         }
         unsigned Flat=0,Inverted=0;
+        using Corner=std::array<long,3>;
+        const auto Weld=[](Vec P)
+        {
+            return Corner{std::lround(1000.*P.X),std::lround(1000.*P.Y),std::lround(1000.*P.Z)};
+        };
+        std::map<std::pair<Corner,Corner>,Vec> Glass;
         for (unsigned K=0;K<Part.NumIndices;K+=3)
         {
             ++Triangles;
@@ -109,6 +119,23 @@ struct Model
             if (TwiceArea<=1.e-8) {++Flat; continue;}
             if (Face.Dot(Read(A.Normal))<=0. || Face.Dot(Read(B.Normal))<=0. ||
                 Face.Dot(Read(C.Normal))<=0.) ++Inverted;
+            // У шва UV индексы вершин различаются. Изгиб на общем ребре
+            // измеряем по плоскостям граней, без сглаженных нормалей.
+            if (Part.Material==2 && (Panel==0 || Panel==14) && std::abs(Face.Y)<.6*TwiceArea)
+            {
+                const int Rear=(P.X+Q.X+R.X)<0.;
+                const Vec N{Face.X/TwiceArea,Face.Y/TwiceArea,Face.Z/TwiceArea};
+                const Corner Rim[]={Weld(P),Weld(Q),Weld(R)};
+                for (int J=0;J<3;++J)
+                {
+                    const auto Key=std::minmax(Rim[J],Rim[(J+1)%3]);
+                    const auto [It,Added]=Glass.emplace(Key,N);
+                    if (Added) continue;
+                    const auto Cosine=std::clamp(N.Dot(It->second),-1.,1.);
+                    WorstBend[Rear]=std::max(WorstBend[Rear],std::acos(Cosine)*180./std::acos(-1.));
+                    ++GlassEdges[Rear];
+                }
+            }
             // В проекции номера не должно остаться ни куска старого
             // фартука, ни загиба нижней кромки двери. Луч смотрит по +X.
             if ((Part.Material==1 || Part.Material==21) && std::min({P.X,Q.X,R.X})<-205.01 &&
@@ -154,6 +181,11 @@ struct Model
         const bool Hatch=Id==PosadkaLineup::Twelve;
         const bool Wagon=Id==PosadkaLineup::Eleven;
         const auto Layout=PosadkaLineup::Layout(Id);
+        if (!Ten)
+        {
+            assert(GlassEdges[0]>2000 && GlassEdges[1]>1600);
+            assert(WorstBend[0]<(Sedan ? 3. : 2.) && WorstBend[1]<(Sedan ? 3.5 : 1.5));
+        }
         std::cout<<(Wagon ? "2111 " : Hatch ? "2112 " : Ten ? "2110 " : Sedan ? "2115 " : "2114 ")<<Triangles<<" triangles, "<<Length.Size()<<" x "<<Body.Size()
                  <<" x "<<Height.High<<" cm, mirrors "<<Mirrors.Size()<<" cm"<<std::endl;
         // Передний сплиттер «Спринта» выступает относительно базовой

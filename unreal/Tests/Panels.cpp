@@ -39,12 +39,13 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{2,12,13,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
+    for (int V:{2,12,13,PosadkaLineup::Kalina,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
                 PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
+        Name=PosadkaLineup::Cars[V].Spec.Type;
         const int I=Profile(V,PosadkaLineup::Cars[V].Base);
         const auto P=PosadkaLineup::Layout(V).Light;
-        Require((I>=14 || I==2 || I==8 || I==10) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
+        Require((I>=14 || I==2 || I==8 || I==10 || I==11) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
                 std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
     }
     // Проём и передок кабриолета не зависят от формовки закрытых кузовов.
@@ -53,6 +54,18 @@ void CheckProfiles()
     Require(Cabrio.LensX==.454 && Cabrio.LensY==.562 && Cabrio.Grille==.280,"wrong cabriolet front");
     Require(Cut[8].Middle<Cut[2].Middle-.2 && Cut[2].Back< -1. &&
             Profile(13,4)!=Profile(4,4),"wrong Samara door geometry");
+    {
+        constexpr int Id=PosadkaLineup::Torp;
+        Name=PosadkaLineup::Cars[Id].Spec.Type;
+        Panel Door;
+        Door.Hit(Profile(Id,PosadkaLineup::Cars[Id].Base),12,{0.,.6,-1.96},{0,0,1},14.,.25);
+        Require(Door.Moving && Norm(Door.Pivot-Vec{0.,1.34,-1.25})<.00001,"2114 hinge outside roof edge");
+        Door.Axis.Mode=1;
+        Door.Pitch=1.23;
+        const auto Up=Door.Local(12);
+        const Vec Edge=Up.Origin+Up.Apply({0.,1.3291,-1.2418});
+        Require(Edge.Y<1.34 && Edge.Z< -1.25,"2114 glass through roof");
+    }
     for (int V:{PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve})
     {
         Name=PosadkaLineup::Cars[V].Spec.Type;
@@ -106,7 +119,8 @@ void CheckProfiles()
         {
             Panel Part;
             Part.Hit(I,Id,{S.LensX,S.LensY,S.Nose},{0,0,-1},16.,.10);
-            Require(Part.Moving && Part.Half.X>0. && Part.Center.Y==S.LensY,"invalid front attachment");
+            Require(Part.Moving && Part.Half.X>0. && Part.Center.Y==(Id==5 ? S.GrilleHeight : S.LensY),
+                    "invalid front attachment");
             for (const auto& Bolt:Part.Joint)
                 Require(Bolt.Speed>0. && std::abs(Bolt.At.X)<Cut[I].Side &&
                         Bolt.At.Y>0. && Bolt.At.Y<S.Height,"invalid lamp or grille mount");
@@ -116,6 +130,11 @@ void CheckProfiles()
         Require(Left.Center.X==S.LensX && Right.Center.X==-S.LensX &&
                 Left.Joint[0].Speed>Right.Joint[0].Speed,"lamp load transferred to opposite side");
         Require(Grille.Center.X==0. && Grille.Half.X==S.Grille,"wrong grille width");
+        if (I==Profile(PosadkaLineup::Kalina,PosadkaLineup::Kalina))
+        {
+            Require(I==11 && Norm(Left.Center-Vec{.5111,.6356,1.875})<.00001,"Kalina headlamp mount");
+            Require(Norm(Grille.Center-Vec{0.,.61,1.955})<.00001,"Kalina grille mount");
+        }
         Name="Panels";
     }
 }

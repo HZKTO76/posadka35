@@ -165,10 +165,14 @@ inline V3 PanePoint(double T,double V)
 inline void Screen(FRefinedSection& Glass,FRefinedSection& Trim)
 {
     HeatedGlass::Sheet Pane;
-    for (int J=0;J<=6;++J) for (int I=0;I<=10;++I)
-        Pane.Nodes[J][I]=PanePoint(1.-I*.2,J/6.);
+    Pane.Surface=[](double U,double V){return PanePoint(1.-2.*U,V);};
     Grid(Glass,60,30,[&](double U,double V){return Window(Pane.Sample(U,V),U,V);},true);
     Pane.Dress(Trim,true,2002);
+    // Резиновая перемычка между нижними углами стекла и подгибом двери.
+    Grid(Trim,60,4,[&](double U,double V)
+    {
+        return Pane.At(std::lerp(-.02,1.02,U),.983+.071*V,-.68-1.03*V,Seal);
+    },true);
 }
 
 // Козырёк двери. Третий стоп-сигнал движется вместе с ней.

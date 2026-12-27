@@ -48,16 +48,6 @@ inline V3 Form(V3 P)
     return P;
 }
 
-// Старая штамповка седана частично перекрывала стекло. Узнаём
-// именно её развёртку, оставляя сечение трубчатого усилителя и торец крыши.
-inline bool SedanPost(const FVertex& V)
-{
-    const auto [X,Y,Z]=Vintage::Point(V);
-    const double U=10.*V.UV[0],T=16.*V.UV[1];
-    return X< -77. && X> -144. && Z>94. && Z<134.5 && std::abs(Y)>52. && std::abs(Y)<74. &&
-        std::abs(U-std::round(U))<.0001 && std::abs(T-std::round(T))<.0001;
-}
-
 // Продольное скругление крыла над поясом задних фонарей.
 inline void Shoulder(FVertex& V)
 {
@@ -82,39 +72,6 @@ inline void Shoulder(FVertex& V)
     N[0]=float(P.X/L); N[1]=float(P.Y/L); N[2]=float(P.Z/L);
 }
 
-inline bool RearWindow(const FVertex& V)
-{
-    return V.Position[0]<-68.f && V.Normal[0]<-.3f && std::abs(V.Normal[1])<.5f;
-}
-
-// Сечения по кромке уплотнителя, от крыши к замку. Промежуточные
-// образующие задают поперечную кривизну одного листа от центра к краям.
-inline void Screen(FRefinedSection& Glass,FRefinedSection& Trim)
-{
-    constexpr V3 Half[7][6]={
-        {{-99.84,55.24,132.64},{-93.23,45.22,133.05},{-89.06,34.18,133.08},{-89.56,22.78,133.07},{-89.86,11.39,133.06},{-89.96,0.,133.06}},
-        {{-107.,57.74,127.11},{-103.19,47.32,127.35},{-98.78,35.83,127.36},{-99.34,23.89,127.35},{-99.64,11.94,127.34},{-99.74,0.,127.34}},
-        {{-114.60,60.23,122.66},{-112.20,49.49,122.42},{-108.57,37.48,122.15},{-109.23,24.99,122.14},{-109.53,12.49,122.13},{-109.63,0.,122.13}},
-        {{-121.98,62.61,118.57},{-120.47,51.61,117.72},{-118.16,39.13,117.03},{-118.90,26.09,117.02},{-119.22,13.05,117.02},{-119.32,0.,117.01}},
-        {{-128.94,64.94,113.97},{-128.33,53.66,112.74},{-127.59,40.80,111.98},{-128.36,27.19,111.97},{-128.69,13.60,111.97},{-128.79,0.,111.97}},
-        {{-135.66,67.25,108.07},{-136.16,55.61,107.22},{-136.86,42.47,107.00},{-137.59,28.30,107.01},{-137.92,14.15,107.01},{-138.02,0.,107.01}},
-        {{-144.36,69.50,102.56},{-145.29,57.42,102.07},{-146.11,44.11,102.07},{-146.73,29.40,102.08},{-147.04,14.70,102.09},{-147.14,0.,102.09}}
-    };
-    HeatedGlass::Sheet Pane;
-    for (int J=0;J<=6;++J) for (int I=0;I<=10;++I)
-    {
-        auto P=Half[J][std::min(I,10-I)];
-        if (I>5) P.Y=-P.Y;
-        Pane.Nodes[J][I]=Form(P);
-    }
-    Vintage::Grid(Glass,50,30,[&](double U,double V)
-    {
-        const auto P=Pane.Sample(U,V);
-        return FVertex{{float(P.X),float(P.Y),float(P.Z)},{},{float(2.+U),float(V)},{1,1,1,255}};
-    },true);
-    Pane.Dress(Trim,true,2002);
-}
-
 inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     if (!TwelveRear::Apply(Panel,Parts,Storage)) return false;
@@ -122,8 +79,8 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     for (std::size_t I=0;I<Parts.size();++I)
     {
         auto& M=Storage[I];
-        if (Panel<=0 && Parts[I].Material==21 && !Vintage::Remove(M,SedanPost)) return false;
-        if (Panel<=0 && Parts[I].Material==2 && !Vintage::Remove(M,RearWindow)) return false;
+        if (Panel<=0 && Parts[I].Material==21 && !Vintage::Remove(M,TenWindow::Stamp)) return false;
+        if (Panel<=0 && Parts[I].Material==2 && !Vintage::Remove(M,TenWindow::Back)) return false;
         for (auto& V:M.Vertices)
         {
             if (V.Position[0]>20.f || V.Position[2]<TwelveRear::JointZ) continue;
@@ -145,6 +102,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     if (Panel!=14)
     {
         TwelveSide::Build(Panel,Storage[Skin],Storage[Trim]);
+        if (Panel<=0 && !TenWindow::Pillars(true,Storage[Skin])) return false;
         for (auto I:{Skin,Trim})
         {
             TorpBody::FinishFaces(Storage[I],1.e-8);
@@ -153,7 +111,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     }
     if (Panel!=14 && Panel!=-1) return true;
     const auto Glass=Slot(2),Light=Slot(4);
-    Screen(Storage[Glass],Storage[Trim]);
+    TenWindow::Screen(true,Storage[Glass],Storage[Trim]);
     if (!TwelveSpoiler::Build(Storage[Skin],Storage[Trim],Storage[Light])) return false;
     for (auto I:{Glass,Trim,Light})
     {

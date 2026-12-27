@@ -25,8 +25,9 @@ inline void Quarter(int S,FRefinedSection& Skin,FRefinedSection& Trim)
     {
         const auto [W,H]=Fold[std::lround(9.*V)];
         const double D=113.95+64.32*U,R=Step(158.,175.,D);
-        const double Z=102.41+1.1*Step(111.,157.,D)-3.21*R;
-        const double Y=76.78-1.19*U-1.38*R;
+        const double End=Step(170.,178.,D);
+        const double Z=102.41+1.1*Step(111.,157.,D)-3.21*R-.56*End;
+        const double Y=76.78-1.19*U-1.38*R-.68*End;
         return TenBoot::Enamel({-D,S*(Y+W),Z+H},U,V);
     },S<0);
 

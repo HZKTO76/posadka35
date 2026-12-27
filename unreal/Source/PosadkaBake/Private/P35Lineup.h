@@ -18,6 +18,7 @@
 #include "P35SamaraDoors.h"
 #include "P35SamaraCabin.h"
 #include "P35SamaraShell.h"
+#include "P35SamaraGlazing.h"
 #include "P35SamaraFlanks.h"
 #include "P35SamaraTrim.h"
 #include "P35SamaraKits.h"
@@ -98,44 +99,6 @@ inline bool Sport(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     return true;
 }
 
-// Короткий седан 1118. Границы дверей, уплотнители,
-// внутренняя обшивка и стёкла проходят через ту же карту сечений.
-// Y масштабируем только кнаружи от салона. Арки остаются над ступицами.
-inline Coachwork::V3 Kalina(Coachwork::V3 P)
-{
-    using Coachwork::Step;
-    const auto [X,Y,Z]=P;
-    const double A=std::abs(Y);
-    const double Nose=Step(157.,215.,X),Tail=Step(148.,215.,-X);
-    const double Shoulder=Step(42.,80.,A);
-    const double Belt=Step(60.,100.,Z);
-    const double Screen=Step(98.,147.,Z);
-    const double Outer=Step(111.,155.,X);
-    // Широкие закруглённые фары, более короткие свесы и плавное
-    // сопряжение высокого багажника с выпуклым задним стеклом.
-    const double Lamp=Coachwork::Ridge(Z-67.,30.)*Step(18.,53.,A);
-    P.X-=16.1*Nose-18.65*Tail+2.5*Shoulder*Nose+1.6*Lamp*Outer;
-    P.X+=Screen*(Step(0.,72.,X)*5.1-Step(22.,95.,-X)*4.6);
-    P.Y*=1.-.017*Shoulder-.022*Belt*Shoulder;
-    P.Z+=Outer*(Lamp*3.3+Step(37.,83.,Z)*(3.6-3.8*Shoulder));
-    P.Z-=Step(72.,114.,-X)*Belt*(4.-3.*Screen)+1.7*Shoulder*Belt;
-    return P;
-}
-
-inline bool KalinaBody(std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
-{
-    for (std::size_t K=0;K<Parts.size();++K)
-    {
-        auto& Group=Storage[K];
-        for (auto& V:Group.Vertices)
-        {
-            if (!Vintage::Transform(V,[&](Coachwork::V3 P){ return Kalina(P); })) return false;
-        }
-        Parts[K]=Group.View(Parts[K].Material);
-    }
-    return true;
-}
-
 inline bool ShapeVersion(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     if (Id<5 || Id>=PosadkaLineup::Count || Parts.size()!=Storage.size() || Parts.empty()) return false;
@@ -145,7 +108,6 @@ inline bool ShapeVersion(int Id,int Panel,std::vector<FSection>& Parts,std::vect
         return Id==6 || Sport(Panel,Parts,Storage);
     }
     if (Id==PosadkaLineup::Eleven) return Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage);
-    if (Id==5) return KalinaBody(Parts,Storage);
     if (Id==8) return Samara::Build(Id,Panel,Parts,Storage);
     if (Id==9) return Niva::Long(Panel,Parts,Storage);
     if (Id<=11) return Vintage::Build(Id,Panel,Parts,Storage);
@@ -177,6 +139,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     if (Panel==-2) return !Style;
     if (!Id && Panel>=15 && Panel<=17) return EarlyClassic::Apply(0,Panel,Parts,Storage);
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
+    if (Id==PosadkaLineup::Kalina)
+        return Kalina::Build(Panel,Parts,Storage,0) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Troyka) return Troyka::Build(Panel,Parts,Storage);
     if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
     if (Id==PosadkaLineup::Lanos) return Lanos::Build(Panel,Parts,Storage);
@@ -189,7 +153,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             !NivaTrail::Apply(Panel,Parts,Storage)) return false;
     }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
-    if (Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve && !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
+    if (!PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
+        Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve &&
+        !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
     if (Id!=PosadkaLineup::Fifteen && !PosadkaLineup::TenFamily(Id) &&
         !FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
@@ -216,16 +182,18 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     }
     else if (Id==PosadkaLineup::Torp)
     {
-        if (!Torp::Apply(Panel,Parts,Storage) || !SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
+        if (!Torp::Apply(Panel,Parts,Storage) || !SamaraGlazing::Apply(Id,Panel,Parts,Storage) ||
+            !SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
     }
     else if (PosadkaLineup::Samara(Id))
     {
         return Sputniki::Apply(Id,Panel,Parts,Storage) && SamaraDoors::Apply(Id,Panel,Parts,Storage) &&
             SamaraCabin::Apply(Id,Panel,Parts,Storage) && (Panel>0 || Windscreen::Attach(Id,Parts,Storage)) &&
-            SamaraShell::Apply(Id,Parts,Storage) && SamaraFlanks::Apply(Id,Panel,Parts,Storage) &&
+            SamaraShell::Apply(Id,Parts,Storage) && SamaraGlazing::Apply(Id,Panel,Parts,Storage) &&
+            SamaraFlanks::Apply(Id,Panel,Parts,Storage) &&
             SamaraTrim::Apply(Id,Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     }
     else return true;
-    return Panel>0 || Windscreen::Attach(Id,Parts,Storage);
+    return Panel>0 || Windscreen::Attach(Id,Parts,Storage,PosadkaLineup::TenFamily(Id) ? TenWindow::Windscreen : nullptr);
 }
 }

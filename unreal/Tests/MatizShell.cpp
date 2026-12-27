@@ -24,6 +24,9 @@ Stats Inspect(int Panel,Skin& Sheet)
     assert(MatizCabin::Build(Panel,Parts,Storage));
     assert(!Storage.empty() && Parts.size()==Storage.size());
     Stats Triangles{};
+    const FRefinedSection* Rubber=nullptr;
+    for (std::size_t K=0;K<Parts.size();++K)
+        if (Parts[K].Material==1) Rubber=&Storage[K];
     Vec Min{300,300,300},Max{-300,-300,-300};
     double Width=0,Roof=0;
     std::array<int,4> Openings{};
@@ -49,6 +52,17 @@ Stats Inspect(int Panel,Skin& Sheet)
                 // Глухая задняя стойка. Боковые стёкла снимаются вместе с дверьми.
                 if (Panel==0) assert(X>0);
                 if (Panel==14) assert(X< -120.);
+                // Все четыре кромки стекла точно входят в чёрный профиль
+                // на этой же детали, включая углы у водостока.
+                if (Panel>=0 && (V.UV[0]==2.f || V.UV[0]==3.f || V.UV[1]==0.f || V.UV[1]==1.f))
+                {
+                    assert(Rubber);
+                    assert(std::any_of(Rubber->Vertices.begin(),Rubber->Vertices.end(),[&](const auto& Edge)
+                    {
+                        const auto D=Niva::Point(Edge)-P;
+                        return D.Dot(D)<1.e-8;
+                    }));
+                }
             }
             if (S.Material==3) assert(X>134. && Z>58. && std::abs(Y)>30.);
             if (S.Material==4) assert(X< -155. && Z>67. && std::abs(Y)>43.);
@@ -73,6 +87,9 @@ Stats Inspect(int Panel,Skin& Sheet)
                 const auto& N=P.Normal;
                 const Vec Normal{N[0],N[1],N[2]};
                 assert(std::abs(Normal.Dot(Normal)-1.)<.0001 && Face.Dot(Normal)<0.);
+                // В верхнем переднем углу боковой панели прежнее продолжение
+                // ребра крыши на стекло меняло нормаль более чем на 60°.
+                if (S.Material==2) assert(Face.Unit().Dot(Normal)<-.99);
             }
         }
     }
@@ -216,8 +233,13 @@ void Seams(const Skin& Parts)
     }
     for (int I=0;I<=36;++I)
     {
-        const auto P=Matiz::Shell::Profile(Matiz::Shell::ScreenPoint(true,I/36.,1.));
-        assert(Has(0,P) && Has(14,P));
+        for (bool Back:{false,true})
+        {
+            using M=Matiz::Shell;
+            const auto P=M::Profile(M::ScreenPoint(Back,I/36.,1.));
+            const auto D=P-M::Profile(M::Canopy(Back ? 0. : 1.,I/36.));
+            assert(D.Dot(D)<1.e-8 && Has(0,P) && Has(Back ? 14 : 0,P));
+        }
     }
 }
 }

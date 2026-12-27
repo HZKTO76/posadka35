@@ -11,6 +11,8 @@ using Coachwork::FrontTrim::Finish;
 struct Sheet
 {
     V3 Nodes[7][11]{};
+    using Sampler=V3 (*)(double,double);
+    Sampler Surface{};
     bool Read(const FRefinedSection& Window,bool Front=false)
     {
         bool Got[7][11]{};
@@ -32,6 +34,7 @@ struct Sheet
     }
     V3 Sample(double U,double V) const
     {
+        if (Surface) return Surface(U,V);
         const double X=U*10.,Y=V*6.;
         const int I=std::clamp(int(X),0,9),J=std::clamp(int(Y),0,5);
         const auto Mix=[](V3 A,V3 B,double T)
@@ -116,6 +119,24 @@ inline bool Build(int Id,int Panel,int Year,std::vector<FSection>& Parts,std::ve
     if (Glass==Parts.size() || !Window.Read(Storage[Glass])) return false;
     if (Metal==Parts.size()) { Parts.emplace_back(); Storage.emplace_back(); }
     Window.Dress(Storage[Metal],Hatch,Year);
+    // Верхняя отбортовка задней двери 2104 скрыта за козырьком.
+    if (Id==0) Vintage::Grid(Storage[Metal],60,5,[&](double U,double V)
+    {
+        return Window.At(U,std::lerp(-.049,.014,V),-1.42+.86*V,{0x070809,.63f,.01f});
+    },true);
+    // В нижних углах кромка стекла и загнутая кромка крыла расходятся
+    // при взгляде вдоль стойки. Внутренняя полка резинового уплотнения
+    // уходит под обе поверхности и движется вместе с самой панелью.
+    if (Id==1 || Id==3 || Id==4 || Id==6 || Id==10 || Id==11 || Id==15 || Id==19)
+    {
+        constexpr Finish Gasket{0x060709,.66f,.01f};
+        for (int S:{-1,1}) Vintage::Grid(Storage[Metal],6,24,[&](double U,double V)
+        {
+            const double Width=.012+.009*Coachwork::Step(0.,.22,V);
+            const double T=std::lerp(-Width,.009,U);
+            return Window.At(S<0 ? T : 1.-T,std::lerp(.55,1.042,V),-.66-1.35*(1.-U),Gasket);
+        },S<0);
+    }
     Parts[Metal]=Storage[Metal].View(1);
     return true;
 }

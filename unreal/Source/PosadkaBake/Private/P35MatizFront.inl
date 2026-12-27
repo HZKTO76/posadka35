@@ -327,10 +327,15 @@
                 const double Delta=std::max(0.,P.X-(Bucket(U,T)-4.85));
                 P.X-=.92*Cut*Delta;
             }
-            V.Position[0]=float(P.X); V.Position[2]=float(P.Z);
+            V.Position[0]=float(P.X); V.Position[1]=float(P.Y); V.Position[2]=float(P.Z);
         }
         // Пересчитываем блики только там, где изменена геометрия. Индексы
         // соседних штамповок не общие, так что складки и зазоры сохраняются.
+        const auto Changed=[](Vec P,double Margin)
+        {
+            return P.Z>=116.-Margin || (P.X>=120.-Margin && P.Z>=52.-Margin)
+                || (P.Z>=Waist-Margin && std::abs(P.Y)>=48.-Margin);
+        };
         for (auto& G:Out)
         {
             std::vector<Vec> Normals(G.Vertices.size());
@@ -338,14 +343,14 @@
             {
                 const auto* Face=G.Indices.data()+I;
                 const auto P=Point(G.Vertices[Face[0]]);
-                if (P.Z<110. && (P.Z<45. || P.X<110.)) continue;
+                if (!Changed(P,10.)) continue;
                 const auto N=(Point(G.Vertices[Face[2]])-P).Cross(Point(G.Vertices[Face[1]])-P).Unit();
                 for (int J=0;J<3;++J) Normals[Face[J]]=Normals[Face[J]]+N;
             }
             for (std::size_t I=0;I<Normals.size();++I)
             {
                 const auto N=Normals[I].Unit(),P=Point(G.Vertices[I]);
-                if (N.Dot(N)<.99 || (P.Z<116. && (P.Z<52. || P.X<120.))) continue;
+                if (N.Dot(N)<.99 || !Changed(P,0.)) continue;
                 auto& R=G.Vertices[I].Normal;
                 R[0]=float(N.X); R[1]=float(N.Y); R[2]=float(N.Z);
             }

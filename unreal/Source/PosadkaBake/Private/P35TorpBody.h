@@ -13,6 +13,31 @@ using Coachwork::FrontTrim::Finish;
 using Vintage::Point;
 using Vintage::Grid;
 
+// У стоек сдвиг боковины достигает нескольких сантиметров. Переносим
+// его на весь поперечный профиль стекла, рамки и уплотнений. Резкий
+// переход через боковую полосу создавал вогнутые углы у водостока.
+inline double ApertureX(double X,double A,double Z,double Formed,bool Sedan)
+{
+    if (Z<=78.) return Formed;
+    const double R=std::min(A,74.)/72.;
+    if (X>0.)
+    {
+        const double Window=Step(78.,93.,Z)*Step(1.,23.,X)*(1.-Step(106.,145.,X));
+        const double V=(X-27.)/77.;
+        const double Bow=Sedan ? 2.15-4.75*V-(1.8+5.8*V)*R*R
+                              : 6.35-7.35*V-(3.5+1.8*V)*R*R;
+        return std::lerp(Formed,X+Bow,Window);
+    }
+    if (!Sedan)
+    {
+        const double Hatch=Step(80.,96.,Z)*Step(62.,99.,-X)*(1.-Step(178.,197.,-X));
+        return std::lerp(Formed,.70*X-47.9+1.28*R*R,Hatch);
+    }
+    const double Post=141.-1.65*(Z-102.);
+    const double Pane=Step(85.,100.,Z)*Step(Post-32.,Post,-X)*(1.-Step(149.,174.,-X));
+    return std::lerp(Formed,.933*X-8.42+.65*R*R,Pane);
+}
+
 inline V3 Form(V3 P)
 {
     const auto [X,Y,Z]=P;
@@ -40,6 +65,7 @@ inline V3 Form(V3 P)
     P.Z-=4.12*Back*Step(49.,66.,Z)*(1.-Step(82.,101.,Z));
     P.Z-=1.30*Step(94.,141.5,Z);
     P.Y=Y*(1.-.051*Step(43.,68.,A))+std::copysign((98.5-101.9*.949)*Step(85.,101.9,A),Y);
+    P.X=ApertureX(X,A,Z,P.X,false);
     return P;
 }
 

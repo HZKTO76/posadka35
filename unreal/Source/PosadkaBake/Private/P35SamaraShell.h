@@ -25,6 +25,33 @@ inline double Setback(bool Sedan,double Z)
     return Sputniki::Spline(Z,HatchZ,[&](std::size_t I){return HatchX[I];});
 }
 
+// У лобового одна плоскость посадки от жабо до крыши. Прежние
+// независимые сдвиги петель и передней кромки крыши давали S-образное
+// сечение посередине. Переносим заводскую кривизну целиком вместе с
+// резиной, стойками и очистителями, в том числе на отделяемых панелях.
+inline V3 WindshieldForm(bool Sedan,V3 Source,V3 Body)
+{
+    const auto [X,Y,Z]=Source;
+    if (Z<81. || X< -9. || X>125. || Z>140.) return Body;
+    // В координатах до формовки все сечения лежат в полосе
+    // X + 2Z = 275..290 для 2108/09 и 282..300 для 21099.
+    const double D=X+2.*Z-(Sedan ? 8. : 0.);
+    const double Sheet=Step(250.,273.,D)*(1.-Step(301.,322.,D));
+    const double Mask=Sheet*Step(81.,91.,Z)*(1.-Step(134.,140.,Z))*
+        Step(-9.,17.,X)*(1.-Step(106.,125.,X));
+    if (!Mask) return Body;
+    const double T=Sedan ? (Z-96.07)/36.4 : (Z-93.09)/39.71;
+    // Нижняя кромка проходит через крепление капота у |Y|≈55 см.
+    // Посадку задаём по петлям, а не по выступающему центру жабо.
+    const double Shift=Sedan ? std::lerp(-10.55,3.7,T) : std::lerp(-10.72,8.24,T);
+    // Небольшой радиус перехода к верхней отбортовке.
+    const double H=(Z-(Sedan ? 129.5 : 130.))/3.25;
+    const double Crown=(Sedan ? .95 : .35)*std::exp(-H*H);
+    Body.X=std::lerp(Body.X,X+Shift+Crown,Mask);
+    Body.Z=std::lerp(Body.Z,Sedan ? std::lerp(96.48,132.04,T) : std::lerp(96.4,132.56,T),Mask);
+    return Body;
+}
+
 inline V3 Station(int Id,V3 P)
 {
     const auto [X,Y,Z]=P;
@@ -54,7 +81,7 @@ inline V3 Station(int Id,V3 P)
     const double Top=Step(-14.,16.,X)*(1.-Step(38.,98.,X));
     const double Fifth=Step(53.,115.,-X)*(1.-Step(129.,188.,-X));
     P.X+=Skin*(-Hinge*(Sedan ? 11.6 : 11.9)*(1.-Glass)
-        +Top*Glass*(Three ? 17. : Sedan ? 4. : 8.)
+        +Top*Glass*(Sedan ? 4. : 8.)
         +Fifth*Glass*(Sedan ? -5. : 10.4));
 
     // Рельеф передней панели. Кромка капота выше фар, а плоскость
@@ -109,7 +136,7 @@ inline V3 Station(int Id,V3 P)
     // Плоскость передка одинаково наклонена у стекла фары, решётки
     // и верхней отбортовки крыла. Номер и полка бампера ниже сгиба.
     if (P.X>151. && P.Z>60.6) P.X-=Setback(Sedan,P.Z)*Step(151.,196.,P.X);
-    return P;
+    return WindshieldForm(Sedan,{X,Y,Z},P);
 }
 
 template<class Shape>
@@ -149,6 +176,17 @@ inline bool Apply(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSectio
             const bool Trim=Parts[K].Material==1;
             if (Trim && SamaraCabin::Preserve(V)) continue;
             if (!FitLiner(V,Trim,Id!=13,.90,[Id](V3 P){return Station(Id,P);})) return false;
+            // Вершины рабочей кромки щёток. Оси у Y=0 и 58 остаются
+            // в посадочных гнёздах. Только у длинного плеча со стороны
+            // водителя на седане был натяг 0,26 мм у конца резины.
+            if (Trim && V.Color[0]==2 && V.Color[1]==3 && V.Color[2]==3 &&
+                Coachwork::FrontTrim::Match(V,.62,.01))
+            {
+                const auto [X,Y,Z]=Vintage::Point(V);
+                const double A=std::abs(Y);
+                if (A>2.5 && A<55. && X>82. && X<91. && Z>97. && Z<103.)
+                    V.Position[2]+=float(Id==13 ? .045*Step(34.,54.,-Y) : -.055);
+            }
         }
         Parts[K]=G.View(Parts[K].Material);
     }

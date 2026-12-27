@@ -68,6 +68,7 @@ inline V3 Form(V3 P)
             .67*Step(140.,154.,-P.X)*(1.-Step(154.,167.,-P.X))+
             1.69*Step(165.,184.,-P.X)*(1.-Step(184.,190.,-P.X)));
     }
+    P.X=TorpBody::ApertureX(X,A,Z,P.X,true);
     return P;
 }
 }

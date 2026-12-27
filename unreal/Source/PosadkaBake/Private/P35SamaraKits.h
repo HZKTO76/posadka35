@@ -10,6 +10,7 @@
 #include "P35TenBumperKits.h"
 #include "P35TenFront.h"
 #include "P35TwelveRear.h"
+#include "P35Kalina.h"
 
 namespace PosadkaBake::SamaraKits
 {
@@ -21,6 +22,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     if (!Style) return true;
     const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
+    if (Id==PosadkaLineup::Kalina) return Kalina::Build(Panel,Parts,Storage,Style);
     const auto Find=[&](unsigned Mat)
     {
         return std::size_t(std::find_if(Parts.begin(),Parts.end(),[=](const FSection& P)

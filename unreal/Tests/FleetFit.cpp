@@ -192,14 +192,15 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
         if (Samara)
         {
-            assert(C.WheelCenters[0].Y==70. && C.WheelCenters[1].Y==68.5);
+            const bool Kalina=Id==PosadkaLineup::Kalina;
+            assert(C.WheelCenters[0].Y==(Kalina ? 71.5 : 70.) && C.WheelCenters[1].Y==(Kalina ? 70.5 : 68.5));
             const bool Ten=PosadkaLineup::TenFamily(Id);
-            assert(PosadkaLineup::WheelWidthScale(Id)==(Ten ? 17.5 : 16.5)/17.85);
+            assert(PosadkaLineup::WheelWidthScale(Id)==(Kalina || Ten ? 17.5 : 16.5)/17.85);
             assert(PosadkaFactory::PressedTyre(Id,1)==(Twelve ? "stock_vaz2112_tyre_r" :
-                   Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
+                   Kalina || Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
-                   CarLayout.Parked.Y==(Ten ? 84. : 82.5));
+            assert(CarLayout.Parked.X==(Kalina ? 202. : Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
+                   CarLayout.Parked.Y==(Kalina ? 83.8 : Ten ? 84. : 82.5));
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }
         for (int K=0;K<4;++K)

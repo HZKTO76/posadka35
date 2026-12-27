@@ -1669,7 +1669,7 @@ void APosadkaMode::CheckWorld()
         {
             auto& Menu=FleetWheels.Menu;
             if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей кузова"); return; }
-            if (Menu.PairedHeadlights()!=PosadkaLineup::TenFamily(I))
+            if (Menu.PairedHeadlights()!=PosadkaSamara::Paired(I))
             {
                 Error=TEXT("Не совпал каталог передней оптики");
                 return;

@@ -6,6 +6,7 @@
 #include "P35TenBumpers.h"
 #include "P35TenFront.h"
 #include "P35TenTail.h"
+#include "P35TenWindow.h"
 
 namespace PosadkaBake::Ten
 {
@@ -134,6 +135,12 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     }
     if (Side && (!Handles(Panel,*Paint,*Trim) || !TenSide::Apply(Panel,*Paint,*Trim))) return false;
     if (!TenFront::Apply(Panel,Parts,Storage) || (!Wagon && !TenTail::Apply(Panel,Parts,Storage,Hatch))) return false;
+    if (Panel<=0)
+    {
+        auto* Window=Find(2);
+        if (!Window || !TenWindow::Prepare(Hatch,Wagon,*Paint,*Trim,*Window)) return false;
+        TorpBody::FinishFaces(*Window,1.e-8);
+    }
     // В сборном меше трафика демонтируем старую корму до установки
     // бампера, иначе подрезается и его новый погрузочный порог.
     if (Wagon && Panel<=0)

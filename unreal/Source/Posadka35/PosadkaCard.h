@@ -97,6 +97,7 @@ struct Card
                     Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
                         VehicleIndex==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
                         VehicleIndex==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" :
+                        VehicleIndex==PosadkaLineup::Kalina ? "Enter    Тюнинг «Калины»" :
                         C.SamaraBody() ? "Enter    Тюнинг «Самары»" : C.CompactBody ? "Enter    Тюнинг Matiz" :
                         "Enter    Обвес «Нивы»",true,C.BodyKitSection());
                     Button(184,Bottom,241,40,Action::OpenPaint,"C    Кузов и диски");
@@ -109,7 +110,8 @@ struct Card
                 if (CanPaintBody)
                 {
                     for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
-                                         PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
+                                         PosadkaLineup::Kalina,PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,
+                                         PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))
@@ -118,6 +120,7 @@ struct Card
                             HintText=Target==PosadkaLineup::Twelve ? "Обвесы доступны на «Двенашке»" :
                                 Target==PosadkaLineup::Eleven ? "Обвесы доступны на 2111" :
                                 Target==PosadkaLineup::Ten ? "Обвесы доступны на «Десятке»" :
+                                Target==PosadkaLineup::Kalina ? "Обвесы доступны на «Калине»" :
                                 PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
                                 Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
                         }

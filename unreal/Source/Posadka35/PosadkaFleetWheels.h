@@ -23,7 +23,7 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // В полном v6 помещаются восемь комплектов и три отдельные пары фар.
+    // В полном v6 помещаются девять комплектов и четыре отдельные пары фар.
     static constexpr std::size_t MaxBytes=1152;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
@@ -90,7 +90,8 @@ struct FleetWheels
             Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск. Шесть радиальных окон колпака, четыре болта на окружности 100 мм." :
                 Cover==PosadkaLineup::Twelve ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
-                PosadkaLineup::TenFamily(Cover) ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
+                PosadkaLineup::TenFamily(Cover) || Cover==PosadkaLineup::Kalina ?
+                    "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
                 Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
                 Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
                 Niva ? "Стальной диск с пятью болтами. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
@@ -198,7 +199,7 @@ struct FleetWheels
     void Commit()
     {
         Row Next{};
-        const bool HasLights=PosadkaLineup::TenFamily(SamaraId);
+        const bool HasLights=PosadkaSamara::Paired(SamaraId);
         const auto Extra=SeparateRim ? Body.size() : SamaraId ? PosadkaSamara::Parts.size()+HasLights : std::size_t(NivaBody);
         if (!CurrentModel || Menu.Installed.size()!=Next.size()+Extra) return;
         bool Trail=Expedition;
@@ -318,7 +319,7 @@ struct FleetWheels
         LightSet Lights{};
         if (V6) for (int Id=1;Id<PosadkaLineup::Count;++Id)
         {
-            if (!PosadkaLineup::TenFamily(Id) || !In.starts_with(LightRow)) continue;
+            if (!PosadkaSamara::Paired(Id) || !In.starts_with(LightRow)) continue;
             const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
             if (!In.substr(LightRow.size()).starts_with(Name)) continue;
             In.remove_prefix(LightRow.size()+Name.size());

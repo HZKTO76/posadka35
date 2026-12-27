@@ -7,6 +7,7 @@
 #include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
 #include "../Source/PosadkaBake/Private/P35TenBumpers.h"
 #include "../Source/PosadkaBake/Private/P35ElevenTail.h"
+#include "../Source/PosadkaBake/Private/P35KalinaBumpers.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -24,7 +25,7 @@ constexpr Sample Measured[]={
     {80,146,132,90,210,210},
     {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,205.2,192.1},
     {79.55,140.06,152,90.56,213.27,194.44},{85.2,143.5,157,92.8,220,215},
-    {84.8,151.5,149,102.8,200,193},{86.2,146.8,157,93.8,220,215},
+    {80.88,149.73,149,89.86,200.21,200.87},{86.2,146.8,157,93.8,220,215},
     {82.3,141.94,152,87.01,211.73,213.31},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
     {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
@@ -116,6 +117,39 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Kalina)
+        {
+            namespace Shell=PosadkaBake::KalinaShape;
+            namespace Panels=PosadkaBake::KalinaPanels;
+            const auto OnSheet=[&](Shell::V3 P){Check({P.X,P.Y,P.Z});};
+            if (Face==5)
+            {
+                for (double T:{-.96,-.78,-.43,0.,.31,.56,.85,.96})
+                    for (double Along:{0.,.05,.19,.44,.69,.88,1.})
+                    {
+                        OnSheet(Shell::RoofPoint(T,Along));
+                        OnSheet(Panels::Hood(T,Along));
+                        // За скруглённую кромку крышки луч из верхнего
+                        // ракурса не попадает. Её проверяем на виде сзади.
+                        if (Along>=.19) OnSheet(Panels::Ledge(T,Along));
+                    }
+            }
+            else if (Face==1 || Face==3)
+            {
+                for (double X:{-101.,-76.,-38.,8.,63.,81.})
+                    for (double Z:{32.,48.,67.,82.,90.})
+                        if (X>=Shell::RearCut(Z)) OnSheet(Shell::Side(Side,X,Z));
+            }
+            else
+            {
+                for (int S:{-1,1}) for (double Across:{.05,.26,.39,.54,.65,.72})
+                    for (double Along:{.14,.39,.63,.87,.97})
+                        OnSheet(PosadkaBake::KalinaBumpers::Surface(Side,S,0,Across,Along));
+                if (Face==2)
+                    for (double T:{-.92,-.51,-.3,0.,.49,.84})
+                        for (double Along:{0.,.12,.3,.51,.7,.87,1.}) OnSheet(Panels::Boot(T,Along));
+            }
+        }
         if (PosadkaLineup::TenFamily(Id))
         {
             const bool Hatch=Id==PosadkaLineup::Twelve,Wagon=Id==PosadkaLineup::Eleven;

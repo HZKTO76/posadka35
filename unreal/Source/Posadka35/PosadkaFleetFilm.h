@@ -18,9 +18,9 @@ inline PosadkaOrbit::View View(int Face,int Variant)
         // объектива. Смещаем цель к корме, чтобы она не попала под ленту.
         Plan.T.Y=(1.13*Half.X-61.+std::max(0.,Half.Z-77.))*.01;
         Plan.T.Z=-.0062*Half.X;
-        // Взгляд со стороны передка открывает скат капотов семейства 2110, 2114 и 2115.
+        // Взгляд со стороны передка открывает скат капотов 2110, 2114, 2115 и 1118.
         // С кормы луч мог дважды проходить через лист над фарами.
-        if (PosadkaLineup::TenFamily(Variant) || PosadkaLineup::Samara2(Variant))
+        if (PosadkaLineup::TenFamily(Variant) || PosadkaLineup::Samara2(Variant) || Variant==PosadkaLineup::Kalina)
         {
             Plan.Yaw=0.;
             Plan.T.Z=-Plan.T.Z;
@@ -56,7 +56,7 @@ inline constexpr Skin Bodies[]={
     {81.3,206.37,193.06,-112,34,140.2,-177,97.5,87,197.09,{97.12,93.86,89.81,86.49,84.,80.77}},
     {79.55,214.42,197.2,-110,26,140.2,-170,97.7,100,208.1,{94.93,94.5,90.18,84.66,76.25,64.5}},
     {85.2,220,215,-93,33,143.5,-143,101,100,213,{97,97,93,86,76,68}},
-    {84.8,200,193,-99,39,151.5,-146,103,104,193,{102,103,103,99,87,76}},
+    {83.8,202.,202.,-101.,33.2,150.02,-155.2,109.54,108.37,196.18,{99.1,94.9,89.55,80.07,71.79,66.09}},
     {86.2,220,215,-93,33,146.8,-143,103,100,213,{98,98,94,87,76,68}},
     {82.35,213.5,215.,-176.,31.,142.,-201.4,99.32,100.17,203.96,{97.22,91.94,86.62,81.42,77.34,71.8}},
     {83.2,204,199,15,26,137,-125,95,98,199,{94,94,88,79,74,65}}, // 2108 кабриолет
@@ -115,8 +115,54 @@ inline double Bonnet(Vec P)
          + (Seam-69.25+3.1*Y*Y/(47.*47.))*Smooth(139.,166.,X);
 }
 
+// Седан 1118. Обе крышки имеют изогнутые края. При фиксированной
+// поперечной координате восстанавливаем длину по квадратичному профилю
+// штамповки, затем уточняем ширину по найденному продольному сечению.
+inline double KalinaTop(const Skin& B,Vec P)
+{
+    const double A=std::abs(P.Y),W=std::min(A/54.5,1.),Q=W*W;
+    const double Rear=B.RoofFrom+5.*Q,Front=B.RoofTo-6.*Q;
+    const double H=Fraction(Front,Rear,P.X);
+    const double Roof=std::lerp(146.55-2.8*Q,146.-2.84*Q,H)+(3.733-1.23*Q)*4.*H*(1.-H);
+    const auto Station=[](double X,double Length,double Bend)
+    {
+        const double D=std::max(X,0.),L=Length-Bend;
+        return std::min(1.,2.*D/(L+std::sqrt(L*L+4.*Bend*D)));
+    };
+    if (P.X<Rear)
+    {
+        double T=std::min(1.,A/67.74),V=1.;
+        const double End=B.DeckFrom+9.4*T*T;
+        if (P.X>End) return std::lerp(B.Deck-2.11*T*T,Roof,Fraction(End,Rear,P.X));
+        for (int K=0;K<4;++K)
+        {
+            V=Station(P.X+197.48-4.96*T*T,42.28+4.44*T*T,2.41);
+            T=std::min(1.,A/std::lerp(59.9,67.74,V));
+        }
+        return std::lerp(97.17-.57*T*T,B.Deck-2.11*T*T,V)+(8.65-1.83*T*T)*std::pow(V,.48)*(1.-V);
+    }
+    if (P.X<=Front) return Roof;
+    double T=std::min(1.,A/70.7);
+    const double Cowl=B.Cowl-15.1*T*T;
+    if (P.X<Cowl) return std::lerp(Roof,B.Hood[0]-3.61*T*T,Fraction(Front,Cowl,P.X));
+    double Z=0.;
+    for (int K=0;K<5;++K)
+    {
+        const double G=std::min(1.,T/.56),U=std::max(0.,(T-.56)/.44);
+        const double X=B.Lock-3.29*G*G-11.22*U-8.94*U*U;
+        const double Y=T<=.56 ? 39.3*G : 36.85+36.79*U-6.46*std::pow(U,5.)+2.45*std::pow(1.-U,8.);
+        const double V=Station(X-P.X,X-B.Cowl+15.1*T*T,4.8+2.65*T*T);
+        const double Edge=B.Hood[5]-.49*G*G+11.45*U-1.75*U*U;
+        Z=std::lerp(Edge,B.Hood[0]-3.61*T*T,V)+(18.1-7.56*T*T)*(1.-V)*std::pow(V,.63)
+            +1.46*Smooth(.45,.74,T)*Smooth(.84,.74,T)*std::sin(PosadkaOrbit::Pi*V);
+        T=std::clamp(T+(A-std::lerp(Y,70.7*T,V))/70.,0.,1.);
+    }
+    return Z;
+}
+
 inline double Top(const Skin& B,Vec P,int Id)
 {
+    if (Id==PosadkaLineup::Kalina) return KalinaTop(B,P);
     const bool Compact=Id==PosadkaLineup::Matiz;
     const double W=std::min(1.,std::abs(P.Y)/54.),Q=W*W;
     const double Rear=B.RoofFrom+(Compact ? 3.*Q : 0.);
@@ -272,6 +318,15 @@ inline double Top(const Skin& B,Vec P,int Id)
 
 inline double Side(const Skin& B,Vec P,int Id)
 {
+    if (Id==PosadkaLineup::Kalina)
+    {
+        const double R=std::hypot(P.X-(P.X>=0. ? 128. : -119.),std::max(0.,P.Z-28.08));
+        const double Tail=Smooth(132.,184.,std::abs(P.X));
+        const double Door=77.66+3.22*Smooth(0.,24.,94.1-.043*P.X-P.Z)
+            -4.04*Smooth(58.,19.,P.Z)-1.86*Tail;
+        return std::lerp(Door,B.Side-1.14*Tail-.34*Smooth(35.85,37.65,R),
+                         Smooth(47.65,37.65,R)*Smooth(18.,27.,P.Z));
+    }
     if (Id==PosadkaLineup::Lanos)
         return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
             -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
@@ -355,6 +410,35 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
 {
     const double W=std::min(1.,std::abs(P.Y)/60.);
     const double T=Smooth(46.,Front ? 57. : 64.,P.Z);
+    if (Id==PosadkaLineup::Kalina)
+    {
+        const double A=std::abs(P.Y);
+        if (!Front && P.Z>60.4 && A<=56.84+3.33*Fraction(60.4,96.6,P.Z))
+        {
+            const double V=Fraction(60.4,96.6,P.Z),R=std::min(1.,A/(56.57+3.33*V));
+            const double H=P.Z-.57*(1.-R*R);
+            const double Well=Smooth(32.,26.,A)*Smooth(64.,68.,H)*Smooth(82.32,79.,H);
+            return std::lerp(199.56-2.08*V-4.96*R*R,194.17-.37*R*R,Well);
+        }
+        // Возле оптики развернутый к крылу угол бампера смещается также
+        // поперёк кузова. Учитываем этот сдвиг при определении сечения.
+        double Y=A,X=0.;
+        for (int K=0;K<4;++K)
+        {
+            const double R=std::min(1.,Y/(Front ? 36.85 : 56.57));
+            const double D=Fraction(56.84,79.43,Y);
+            const double U=Front ? Fraction(36.85,73.64,Y) : 2.*D/(1.82+std::sqrt(1.82*1.82-3.28*D));
+            const double TopZ=Front ? 56.64-.49*R*R+3.37*U*U : 60.97-.57*R*R+3.94*U;
+            const double V=Fraction(19.6+.00044*Y*Y,TopZ-.34,P.Z);
+            const double Lip=Smooth(.49,0.,V),TopDrop=Smooth(.72,1.,V);
+            const double L=Smooth(.4,.93,Front ? .4*(R+U) : .56*R+.24*U);
+            const double EndX=Front ? B.Front-3.29*R*R-8.58*U-8.94*U*U :
+                B.Rear-4.96*R*R-17.28*U*(.34+.66*U);
+            X=EndX-(Front ? 4.13 : 2.44)*TopDrop-(6.12+2.*L)*Lip;
+            Y=A-L*(1.-TopDrop)*((Front ? 2.25 : 1.16)-3.6*Lip);
+        }
+        return X;
+    }
     if (Id==PosadkaLineup::Matiz)
     {
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);

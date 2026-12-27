@@ -76,9 +76,10 @@ static void CheckFleet(Catalog C)
         // Подсказка ведёт к ближайшей другой модели с комплектами.
         assert(Has("Обвес доступен на «Ниве»")==((I==16 || I==18 || I==20) && Paint));
         assert(Has("Обвесы доступны на Matiz")==((I==19 || I==21) && Paint));
-        const bool Wagon=I==6 || I==8 || I==9;
+        const bool Kalina=I==6 || I==7,Wagon=I==8 || I==9;
+        assert(Has("Обвесы доступны на «Калине»")==(Kalina && Paint));
         assert(Has("Обвесы доступны на 2111")==(Wagon && Paint));
-        assert(Has("Обвесы доступны на «Самаре»")==((I>=2 && I<=14 && !Wagon) && Paint));
+        assert(Has("Обвесы доступны на «Самаре»")==((I>=2 && I<=14 && !Kalina && !Wagon) && Paint));
         assert(Has("Обвесы доступны на «Десятке»")==(I==15 && Paint));
         assert(Has("Обвесы доступны на «Двенашке»")==(I==17 && Paint));
         assert(Has("Обвесы доступны на «Сарае»")==((I==1 || I==22 || I==23) && Paint));

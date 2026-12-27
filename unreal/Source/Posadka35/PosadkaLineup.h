@@ -43,7 +43,7 @@ inline constexpr std::array<Model,24> Cars{{
 inline constexpr int Count=int(Cars.size());
 // Год выбранного референса, а не дебюта семейства или покупки машины.
 inline constexpr std::array<int,Count> Year{
-    1998,1995,1997,2004,2007,2005,2003,2002,1992,1999,
+    1998,1995,1997,2004,2007,2006,2003,2002,1992,1999,
     1996,2002,1991,1997,2001,2003,2002,2012,2003,2004,2005,1984,1998,1998
 };
 inline constexpr int Matiz=20, Troyka=21, Tico=22, Lanos=23;
@@ -53,16 +53,16 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
+inline constexpr int SamaraBase=2, Torp=3, Kalina=5, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
 inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Eleven || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
-inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id); }
+inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id) || Id==Kalina; }
 // У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
 // Производные кузова 2108, 21099, 2110, 2111, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
-    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
+    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina));
 }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
@@ -78,10 +78,13 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
         L.Extent.X+=25.; L.Parked.X+=25.; L.Light.X+=25.; L.Tail.X-=25.;
         L.Driver.X+=25.; L.Pivot.X+=25.; L.TrafficLength+=.25; L.CameraArm+=62.5f;
     }
-    if (Id==5)
+    if (Id==Kalina)
     {
-        L.Extent.X=199.; L.Parked.X=203.; L.Light.X=205.; L.Tail.X=-205.;
-        L.Light.Z=68.; L.Tail.Z=77.; L.TrafficLength=2.28;
+        auto Body=PosadkaFleet::Detail::Make(L.Id,404.,167.6,150.,32.,100.,
+            {202.,83.8,75.},{205.,51.11,63.56},{-205.,70.47,77.18},L.SteeringFirst);
+        Body.Driver=L.Driver;
+        Body.Pivot=L.Pivot;
+        return Body;
     }
     if (Id==Matiz)
     {
@@ -151,7 +154,7 @@ inline constexpr double WheelScale(int Id) { return Id==Tico ? 26.04/28.08 : Id=
 inline constexpr double WheelWidthScale(int Id)
 {
     return Id==Tico ? 13.5/17.85 : Id==Matiz ? 15.5/17.85 :
-        TenFamily(Id) || Id==Lanos ? 17.5/17.85 : SamaraRim(Id) ? 16.5/17.85 : 1.;
+        TenFamily(Id) || Id==Lanos || Id==Kalina ? 17.5/17.85 : SamaraRim(Id) ? 16.5/17.85 : 1.;
 }
 // Физические панели 2 и 3 на Tico и хромированные бамперы классики
 // обходятся без эмали. Обязательные материалы сверяются также в Coachwork.
@@ -162,15 +165,15 @@ inline constexpr bool RequiresEnamel(int Id,int Panel)
 inline constexpr bool DaewooCover(int Id) { return Id==Tico || Id==Lanos; }
 inline constexpr bool PressedDisc(int Id) { return DaewooCover(Id) || SamaraRim(Id); }
 inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || PressedDisc(Id); }
-inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || SamaraRim(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
+inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || SamaraRim(Id) || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {
+    if (Id==Kalina) return {I<2 ? 128. : -119.,(I%2 ? 1 : -1)*(I<2 ? 71.5 : 70.5),28.08};
     if (TenFamily(Id)) return {I<2 ? 130.6 : -118.6,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (SamaraRim(Id)) return {I<2 ? 129. : -117.,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (Id==Tico) return {I<2 ? 101.5 : -132.,(I%2 ? 1 : -1)*(I<2 ? 61. : 60.),26.04};
     if (Id==Lanos) return {I<2 ? 119. : -133.,(I%2 ? 1 : -1)*(I<2 ? 70.25 : 71.25),28.08};
     if (Id==Matiz) return {I<2 ? 105.75 : -128.75,(I%2 ? 1 : -1)*(I<2 ? 65.5 : 63.75),26.6};
-    if (Id==5) return {I<2 ? 129.5 : -117.5,(I%2 ? 1 : -1)*(I<2 ? 71.5 : 70.5),28.08};
     const double Extra=Id==9 ? 25. : 0.;
     return {I<2 ? 116.5+Extra : -103.5-Extra,(I%2 ? 1 : -1)*(I<2 ? 71.5 : 70.),34.32};
 }

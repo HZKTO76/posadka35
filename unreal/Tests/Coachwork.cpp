@@ -323,12 +323,17 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
+            if (Version==PosadkaLineup::Kalina)
+            {
+                assert(Has(18)==(Panel==2 || Panel==14));
+                assert(Has(4)==(Panel==0));
+            }
             if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
             {
                 assert(Has(18)==(Panel==2 || Panel==(Version==PosadkaLineup::Eleven ? 14 : 3)));
                 assert(Has(4)==(Panel==0 || (Panel==14 && Version!=PosadkaLineup::Ten)));
             }
-            if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==(Style==1 || PosadkaLineup::TenFamily(Version)));
+            if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==PosadkaSamara::HasFog(Version,Style));
             if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
                 assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
             else if (PosadkaLineup::RequiresEnamel(Version,Panel))
@@ -373,7 +378,7 @@ int main(int argc,char** argv)
         const std::string_view Option=argv[N],Lamps="--headlights=";
         if (Option.starts_with(Lamps))
         {
-            if (!PosadkaLineup::TenFamily(Version) || Headlights!=-1 || Option.size()!=Lamps.size()+1) return 1;
+            if (!PosadkaSamara::Paired(Version) || Headlights!=-1 || Option.size()!=Lamps.size()+1) return 1;
             Headlights=Option.back()-'0';
             if (Headlights<0 || Headlights>=PosadkaSamara::Headlamps[0].Count) return 1;
             continue;
@@ -413,7 +418,7 @@ int main(int argc,char** argv)
                 <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
-                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
+                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven || I==PosadkaLineup::Kalina ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")
