@@ -78,6 +78,49 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
     assert(!Bay::ClearRacks(Wrong.View(1),Partial));
 }
 
+void ValidatePrints(const FSection& Original,const FSection& Prints)
+{
+    using Bay::V;
+    auto Read=[](const float* P){return V{P[0],P[1],P[2]};};
+    assert(Prints.Material==35);
+    // Не потерять вывески, часы и нижнюю полосу стен при разбиении листов.
+    for(unsigned I=0;I<Original.NumVertices;++I)
+    {
+        const auto A=Original.Vertex(I);
+        bool Found=false;
+        for(unsigned J=0;J<Prints.NumVertices && !Found;++J)
+        {
+            const auto B=Prints.Vertex(J);
+            const V D=Read(A.Position)-Read(B.Position);
+            Found=D.Dot(D)<1.e-6 && A.UV[0]==B.UV[0] && A.UV[1]==B.UV[1];
+        }
+        assert(Found);
+    }
+    double Peak[3]{};
+    for(unsigned I=0;I<Prints.NumIndices;I+=3)
+    {
+        const auto A=Prints.Vertex(Prints.IndexAt(I)),B=Prints.Vertex(Prints.IndexAt(I+1)),
+                   C=Prints.Vertex(Prints.IndexAt(I+2));
+        const auto P=Read(A.Position),N=(Read(B.Position)-P).Cross(Read(C.Position)-P);
+        for(const auto& Corner:{A,B,C})
+        {
+            const auto Normal=Read(Corner.Normal);
+            assert(std::abs(Normal.Dot(Normal)-1)<.00001 && N.Dot(Normal)<0);
+        }
+        const auto [X,Y,Z]=P;
+        if(Z<109) continue;
+        auto Height=[&](int K,double H)
+        {
+            assert(H>=-.001 && H<(K ? 2.5 : .6));
+            Peak[K]=std::max(Peak[K],H);
+        };
+        if(X>=-25 && X<=177 && Y<-869 && Z<=270) Height(0,Y+869.7);
+        if(X>990 && Y<-600) Height(1,993-X);
+        if(Y>990 && X<-650) Height(2,993-Y);
+    }
+    assert(Peak[0]>.2 && Peak[1]>1.5 && Peak[2]>1.5);
+}
+
 void Validate(const FSection& In,const FSection& Out)
 {
     assert(In.Material==Out.Material && Out.NumIndices>In.NumIndices && Out.NumVertices>In.NumVertices);
@@ -99,7 +142,7 @@ void Validate(const FSection& In,const FSection& Out)
         if (P.Z>=463.)
         {
             const int J=P.Y>0;
-            assert(std::abs(P.Y-(J?185:-170))<=11.5 && std::abs(P.X)<=257);
+            assert(std::abs(P.Y-(J?185:-94))<=11.5 && std::abs(P.X)<=257);
             if(In.Material==29) assert(std::abs(P.X-(J?-52:48))<=125 && P.Z<467);
             // Проверяем зазор до четырёх прежних подвесов и их плафонов.
             if (P.Z>=485. && P.Z<=509.)
@@ -158,13 +201,18 @@ int main(int Argc,char** Argv)
     ValidateRacks(Original[2],Racks.View(1),Check[2]);
     for(std::size_t I=0;I<Parts.size();++I)
         if(I==2 || I==3) Validate(I==2 ? Racks.View(1) : Original[I],Check[I]);
+        else if(I==9) ValidatePrints(Original[I],Check[I]);
         else assert(Encode({Original[I]})==Encode({Check[I]}));
     std::vector<FRefinedSection> Second;
     auto Again=Original;
     assert(DressBay(Again,Second) && Encode(Again)==Data);
-    const auto Vertices=Check[2].NumVertices-Original[2].NumVertices+Check[3].NumVertices-Original[3].NumVertices;
-    const auto Indices=Check[2].NumIndices-Original[2].NumIndices+Check[3].NumIndices-Original[3].NumIndices;
-    std::cout<<"Garage OK: +"<<Vertices<<" vertices, +"<<Indices/3<<" triangles, "<<Data.size()<<" bytes\n";
+    std::uint32_t Vertices=0,Triangles=0;
+    for(const auto& Part:Check)
+    {
+        Vertices+=Part.NumVertices;
+        Triangles+=Part.NumIndices/3;
+    }
+    std::cout<<"Garage OK: "<<Vertices<<" vertices, "<<Triangles<<" triangles, "<<Data.size()<<" bytes\n";
     if(Argc==3)
     {
         assert(!std::filesystem::exists(Argv[2]) || !std::filesystem::equivalent(Source,Argv[2]));

@@ -968,6 +968,86 @@ class Builder
         Rod({-46,4.,548},{-46,4.,544},.74,Rubber,8);
     }
 
+    // Угольник приварен короткими проходами. Тёмная зона побежалости,
+    // выпуклый валик и переменный шаг чешуек лежат на одной кромке.
+    void Weld(V A,double Length)
+    {
+        Rod(A,A+AxisZ*Length,.58,{0x574538,.62f,.48f},7);
+        for(double H=.3;H<Length-.4;H+=.52+UnitNoise()*.21)
+        {
+            const V P=A+AxisZ*H;
+            Rod(P+V{-.36,.26,0},P+V{.38,.23,.18},.32+UnitNoise()*.11,
+                UnitNoise()<.3 ? Iron:Steel,6);
+        }
+    }
+
+    void Fittings()
+    {
+        // У роллеты нижняя планка остаётся на высоте 171 см. Ниже неё
+        // открыт проём; кронштейны крепятся к косяку, а не к полотну.
+        Base={-849,442,0}; Along=AxisY*(-1.);
+        Box({0,1,171},{438,6,5},Blue,.52);
+        Box({0,.8,167.8},{435,5.3,2.1},Rubber,.75);
+        for(double Sign:{-1.,1.})
+        {
+            const double X=Sign*224;
+            for(double H:{184.,304.,427.})
+            {
+                Box({X+Sign*9,6,H},{17,2.4,12},Teal,.25);
+                Box({X,5,H},{5,2,12},Iron,.24);
+                Weld({X+Sign*2,6.9,H-4.8},9.6);
+                for(double D:{-3.2,3.2})
+                {
+                    const V A{X+11*Sign,7.1,H+D};
+                    Rod(A,A+AxisY*.61,1.98,Iron,10);
+                    Rod(A+AxisY*.58,A+AxisY*1.84,1.46,Steel,6);
+                }
+            }
+            Box({X+Sign*10,16,33},{14,5,58},Black,.78);
+            for(int I=0;I<3;++I) Box({X+Sign*10,18.52,17.+I*16},{13,.38,7.5},Amber);
+        }
+        // Силовой ввод привода, хомуты и кнопочный пост на правом откосе.
+        Cable({236,19,253},{226,21,204},{243,20,192},{240,18,156},.87);
+        for(double H:{162.,235.}) Box({238,18,H},{11,6,2},Grey);
+        Box({240,17,143},{12,7.4,26},Amber,1.1);
+        for(int I=-1;I<=1;++I)
+        {
+            const V A{240,20,143.+7*I};
+            Rod(A,A+AxisY*2.1,2.91,Rubber);
+            Rod(A+AxisY*2,A+AxisY*3.23,2.06,I ? Label:Enamel);
+        }
+
+        // Над табличкой — жестяной козырёк с лампой и вводом от коробки.
+        Base={-396,-878,0}; Along=AxisX;
+        Box({0,58,341},{182,18,4},Teal,.77);
+        Box({0,66,337},{181,1.4,7},Iron,.28);
+        Rod({-85,57,337},{85,57,337},1.82,{0xffe4b3,.5f,0},12);
+        for(double S:{-1.,1.})
+        {
+            Box({86*S,57,337},{4,9,7},Label,.65);
+            Box({69*S,2,349},{9,4,20},Teal,.45);
+            Box({69*S,31,345},{4,59,4},Teal,.4);
+            Rod({69*S,4,355},{69*S,43,346},1.33,Iron);
+            for(double Z:{342.,356.})
+                Rod({69*S,4,Z},{69*S,5.5,Z},1.08,Steel,6);
+        }
+        Cable({-87,10,335},{-100,21,350},{-91,46,332},{-86,57,338},.78);
+
+        // Кнопки на сгибе карты и цветные канцелярские булавки.
+        Base={76,-869.7,204.5};
+        for(double X:{-97.03,97.03}) for(double H:{-61.9,61.9})
+        {
+            const V P{X,0,H};
+            Rod(P,P+AxisY*.63,1.43,Brass);
+            Rod(P+AxisY*.62,P+AxisY*1.14,.9,Iron,6);
+        }
+        for(V P: {V{-5.96,0,11.56},V{64.41,0,.29}})
+        {
+            Rod(P,P+V{.11,1.53,.44},.18,Steel,6);
+            Rod(P+V{.11,1.42,.41},P+V{.17,2.56,.74},.85,Enamel);
+        }
+    }
+
 #include "P35BayEquipment.inl"
 
 public:
@@ -975,7 +1055,7 @@ public:
     void Lamps(bool Diffuser)
     {
         Along=AxisX;
-        Base={48,-170,0}; Pendant(Diffuser);
+        Base={48,-94,0}; Pendant(Diffuser);
         Base={-52,185,0}; Pendant(Diffuser);
     }
     void Build()
@@ -1008,6 +1088,7 @@ public:
         Base={-819,712,0}; Along=AxisY*(-1.); Extinguisher();
         Base={-798,-167,0}; Extinguisher();
         Equipment();
+        Fittings();
     }
 };
 // В исходном P35M сварены стенд, два верстака и их упрощённый инструмент.
@@ -1060,19 +1141,83 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
     constexpr Index Wall=5*48,Bench=12*48+8*12+4*24,Bottles=8*48;
     return Faces==std::array<Index,6>{0,Wall,Bench,Bottles,Bench,Bottles};
 }
+// У листа на щите и двух ковров разные опоры. Разбиваем только эти
+// прямоугольники MI_35, сохраняя все четыре угла и поля атласа.
+inline bool HangPrints(const FSection& Source,FRefinedSection& Out)
+{
+    if (Source.Material!=35 || Source.NumVertices%4 || Source.NumIndices!=Source.NumVertices/4*6)
+        return false;
+    const auto Read=[](const float* P){return V{P[0],P[1],P[2]};};
+    int Maps=0,Rugs=0;
+    for(Index Q=0;Q<Source.NumVertices/4;++Q)
+    {
+        constexpr Index Pair[]={0,1,2,0,2,3};
+        for(Index J=0;J<6;++J)
+            if(Source.IndexAt(Q*6+J)!=4*Q+Pair[J]) return false;
+        const auto A=Source.Vertex(4*Q),B=Source.Vertex(4*Q+1),C=Source.Vertex(4*Q+2);
+        const auto Start=Index(Out.Vertices.size());
+        const bool Paper=A.UV[0]<.01f && std::abs(A.UV[1]-.322265625f)<.001f;
+        const bool Cloth=A.UV[0]<.01f && std::abs(A.UV[1]-.650390625f)<.001f;
+        if(!Paper && !Cloth)
+        {
+            for(Index J=0;J<4;++J) Out.Vertices.push_back(Source.Vertex(4*Q+J));
+            for(auto J:Pair) Out.Indices.push_back(Start+J);
+            continue;
+        }
+        const V Origin=Read(A.Position),U=Read(B.Position)-Origin,H=Read(C.Position)-Read(B.Position);
+        const V N=Read(A.Normal);
+        if(H.Z<120 || U.Cross(H).Dot(N)>-20000.) return false;
+        if(Paper) ++Maps; else ++Rugs;
+        const Index Across=Paper ? 48 : 72,Up=Paper ? 20 : 24;
+        const auto Surface=[&](double X,double Z)
+        {
+            const V P=Origin+U*X+H*Z;
+            // Ткань лежит на подкладке. У скоб сверху складки сходят на нет,
+            // у свободного нижнего края отступ от стены до 2.5 см.
+            const double Edge=std::sin(.5*Circle*X),Y=1.-Z;
+            const double Wave=std::sin(Circle*(X*6.4+.14*Z)+Origin.X)
+                            +.47*std::sin(Circle*(11.2*X-.18*Z));
+            if(Cloth)
+                return P+N*(Edge*Y*(1.32+.76*Wave));
+            // Совмещаем рёбра бумажных сгибов с сеткой четвертей в g_wall.
+            const double Ridge=std::pow(std::cos(2.*Circle*X),16)+std::pow(std::cos(Circle*Z),16);
+            return P+N*(Edge*std::sin(.5*Circle*Z)*(.17*Ridge+.11+.07*Wave));
+        };
+        for(Index J=0;J<=Up;++J) for(Index I=0;I<=Across;++I)
+        {
+            const double X=double(I)/Across,Z=double(J)/Up;
+            const V P=Surface(X,Z);
+            const V Dx=Surface(X+.001,Z)-Surface(X-.001,Z);
+            const V Dz=Surface(X,Z+.001)-Surface(X,Z-.001);
+            const V Normal=Dz.Cross(Dx).Unit();
+            FVertex Point=A;
+            Point.Position[0]=float(P.X); Point.Position[1]=float(P.Y); Point.Position[2]=float(P.Z);
+            Point.Normal[0]=float(Normal.X); Point.Normal[1]=float(Normal.Y); Point.Normal[2]=float(Normal.Z);
+            Point.UV[0]=float(A.UV[0]+X*(B.UV[0]-A.UV[0]));
+            Point.UV[1]=float(A.UV[1]+Z*(C.UV[1]-A.UV[1]));
+            Out.Vertices.push_back(Point);
+            if(!I || !J) continue;
+            const Index K=Index(Out.Vertices.size()-1);
+            Out.Indices.insert(Out.Indices.end(),{K-Across-2,K-Across-1,K,K-Across-2,K,K-1});
+        }
+    }
+    return Maps==1 && Rugs==2;
+}
 } // namespace PosadkaBake::Bay
 
 namespace PosadkaBake
 {
-// Storage живёт до копирования FSection в FMeshDescription. Исходный
-// P35M, последовательность секций, текстуры и их UV остаются нетронутыми.
+// Storage живёт до копирования FSection в FMeshDescription. Сохраняем
+// исходный P35M, порядок секций и границы печатных областей в UV.
 inline bool DressBay(std::vector<FSection>& Sections,std::vector<FRefinedSection>& Storage)
 {
     if(Sections.size()!=10 || Sections[0].Material!=27 || Sections[2].Material!=1 ||
        Sections[3].Material!=29 || !Storage.empty())
         return false;
-    Storage.resize(2);
-    for(std::size_t I=0;I<Storage.size();++I)
+    Storage.resize(3);
+    if(!Bay::HangPrints(Sections[9],Storage[2])) return false;
+    Sections[9]=Storage[2].View(35);
+    for(std::size_t I=0;I<2;++I)
     {
         const auto S=Sections[2+I];
         auto& Detail=Storage[I];
