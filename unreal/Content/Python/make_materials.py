@@ -309,6 +309,60 @@ PrintedColor = lerp(lerp(GlassColor.rgb,float3(.0021,.0024,.0027),ink),float3(.1
 return lerp(lerp(base,1.-transmit,Windscreen),.995,max(ink,wire));
 """
 
+# Общий масштаб для всех участков Харовска. RG карты Mineral кодируют
+# наклон, B — неоднородность. Градиент в мировом пространстве не зависит
+# от направления UV, в том числе на одноцветных опорах и ограждениях.
+STREET = """
+float3 p = float3(WorldCM)*.01;
+float3 axis = normalize(Axis);
+float3 w = axis*axis;
+w *= w;
+w /= max(dot(w,float3(1.,1.,1.)),.00001);
+float3 q = p*1.65;
+float3 mx = Texture2DSample(Mineral,MineralSampler,q.yz).rgb-.5;
+float3 my = Texture2DSample(Mineral,MineralSampler,q.xz).rgb-.5;
+float3 mz = Texture2DSample(Mineral,MineralSampler,q.xy).rgb-.5;
+float3 slope = w.x*float3(0.,mx.rg) + w.y*float3(my.r,0.,my.g) + w.z*float3(mz.rg,0.);
+float grain = dot(w,float3(mx.b,my.b,mz.b));
+// Отдельный рассеиватель. Крупный блик на стекле и мелкая призматическая
+// насечка видны днём, при отдалении камеры остаётся усреднённый материал.
+[branch] if (StreetLens>.5)
+{
+    float2 cells = p.xy*92.;
+    float2 visible = float2(0.,0.);
+#if PIXELSHADER && !RAYTRACINGSHADER
+    visible = 1.-smoothstep(.12,.47,fwidth(cells));
+#endif
+    float2 ribs = sin(frac(cells)*6.2831853)*visible;
+    float3 facet = float3(ribs*.081,0.)+slope*.078;
+    SlopeWS = facet-axis*dot(axis,facet);
+    Finish = float2(clamp(.21+.09*grain-.054*Wetness,.105,.36),0.);
+    return float3(.39,.425,.445)*(1.+.128*grain+.032*(ribs.x+ribs.y));
+}
+// Вертикальные потёки и пятна выветривания имеют разные размеры.
+// Вершины соседних кварталов с одной позицией дают одинаковый рисунок.
+float2 streakUV = float2(dot(p.xy,float2(.61,.79))*1.27,p.z*.145);
+float streak = Texture2DSample(Concrete,ConcreteSampler,streakUV).b;
+float patch = Texture2DSample(Concrete,ConcreteSampler,p.xy*.092+p.z*float2(.071,-.056)).b;
+float down = saturate(-axis.z);
+float wall = 1.-abs(axis.z);
+float dust = smoothstep(.47,.78,patch*.58+streak*.42)*(1.-down);
+float runoff = smoothstep(.54,.81,streak)*wall;
+float bare = 1.-saturate(HasNormal);
+float oxide = smoothstep(.23,.34,SourceMetal)*(1.-smoothstep(.42,.58,SourceMetal))
+            * smoothstep(.68,.84,SourceRough)*bare;
+float rust = oxide*smoothstep(.29,.68,.54*patch+.46*streak+grain*.38);
+float wet = saturate(Wetness)*(1.-down)*(.32+.63*saturate(axis.z)+.28*runoff);
+float rough = SourceRough + (.115*bare+.046)*grain + .072*dust;
+float metal = SourceMetal*(1.-.83*rust)*(1.-.25*dust);
+float3 c = Pigment.rgb*(1.+grain*(.18+.19*bare)-.18*dust-.08*runoff);
+c = lerp(c,c*float3(1.09,.61,.34)+float3(.033,.009,.002),rust*.83);
+rough = lerp(rough,.92,rust);
+Finish = float2(clamp(lerp(rough,.16+.21*rough,wet),.085,.99),saturate(metal));
+SlopeWS = (slope-axis*dot(axis,slope))*(.15+.34*bare+.32*rust)*(1.-.54*wet);
+return max(c,0.)*(1.-wet*(.28-.2*metal));
+"""
+
 WORKSHOP = """
 float3 albedo = Pigment.rgb;
 float rough = SourceRough;
@@ -1531,6 +1585,8 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
     version = "graph-v2-ism" if instanced else "graph-v1"
     if kind == "Surface":
         version += "-rm1"
+    if kind == "Street":
+        version = "street-v1-" + hashlib.sha256(STREET.encode()).hexdigest()
     if kind == "Garage":
         version = "garage-v1-" + hashlib.sha256(WORKSHOP.encode()).hexdigest()
     if kind == "Tyre":
@@ -1663,7 +1719,7 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
         normal = sample("NormalMap", normal_texture, sampler.SAMPLERTYPE_NORMAL, 350)
         use_normal = scalar("UseNormal", 0.0, -1360, 710)
         tangent_normal = mapped(normal, use_normal, 510, neutral=flat)
-    if kind in ("Surface", "Garage", "StockTyre"):
+    if kind in ("Surface", "Garage", "StockTyre", "Street"):
         # P35M оставляет UV0 свободным на деталях vertMat без карт. Числа
         # -12…-13 кодируют два физических параметра, включая нуль для резины.
         # Обычные UV, старые модели и поверхности с картами проходят без изменений.
@@ -1684,6 +1740,36 @@ return float2(SourceRough, SourceMetal);""",
         metal = node(ue.MaterialExpressionComponentMask, 235, -305, r=False, g=True, b=False, a=False)
         connect(decode, rough, "")
         connect(decode, metal, "")
+    if kind == "Street":
+        # У выключенного фонаря виден холодный рассеиватель. Цвет включённой
+        # лампы и мощность задаются отдельно в вершинах и PosadkaMode.
+        street_emitter = rgb
+        axis = transform(flat, src.TRANSFORMSOURCE_TANGENT, dst.TRANSFORM_WORLD, -1720, 1240)
+        pins = dict(WorldCM=node(ue.MaterialExpressionWorldPosition, -1030, 1070), Axis=axis,
+                    Pigment=rgb, SourceRough=rough, SourceMetal=metal, HasNormal=use_normal,
+                    StreetLens=scalar("StreetLens", 0., -1030, 1420),
+                    Wetness=node(ue.MaterialExpressionCollectionParameter, -1030, 1230,
+                                 collection=weather, parameter_name="RoadWetness"))
+        for number, key in enumerate(("Mineral", "Concrete")):
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1370, 1770 + number*255,
+                             parameter_name="Street" + key, texture=workshop[WORKSHOP_MAPS[key][0]],
+                             sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
+        channels = ue.CustomMaterialOutputType
+        layer = node(ue.MaterialExpressionCustom, 510, 680, description="Street weathering", code=STREET,
+                     output_type=channels.CMOT_FLOAT3,
+                     additional_outputs=[configure(ue.CustomOutput(), output_name="Finish", output_type=channels.CMOT_FLOAT2),
+                                         configure(ue.CustomOutput(), output_name="SlopeWS", output_type=channels.CMOT_FLOAT3)],
+                     inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for pin, value in pins.items():
+            connect(value, layer, pin)
+        rgb = layer
+        rough = node(ue.MaterialExpressionComponentMask, 875, 560, r=True, g=False, b=False, a=False)
+        metal = node(ue.MaterialExpressionComponentMask, 875, 710, r=False, g=True, b=False, a=False)
+        connect(layer, rough, "", "Finish")
+        connect(layer, metal, "", "Finish")
+        relief = water_normal(tangent_normal, layer, 1110, "SlopeWS")
+        tangent_normal = node(ue.MaterialExpressionNormalize, 975, 1110)
+        connect(relief, tangent_normal, "")
     if kind == "Garage":
         position = node(ue.MaterialExpressionLocalPosition, -1950, 1440,
                         local_origin=ue.LocalPositionOrigin.PRIMITIVE,
@@ -2066,7 +2152,7 @@ return float2(SourceRough, SourceMetal);""",
     output(metal, prop.MP_METALLIC)
     output(rough, prop.MP_ROUGHNESS)
     emission = scalar("Emission", 0.0, -600, -60)
-    output(multiply(rgb, emission, -280, 80), prop.MP_EMISSIVE_COLOR)
+    output(multiply(street_emitter if kind == "Street" else rgb, emission, -280, 80), prop.MP_EMISSIVE_COLOR)
     output(opacity, prop.MP_OPACITY_MASK if cutout else prop.MP_OPACITY)
 
     GRAPH.recompile_material(material)
@@ -2095,6 +2181,9 @@ def read_manifest(source):
                               not re.fullmatch(r"\w+", name) or
                               not (source / "textures" / f"{name}.png").is_file())):
                 raise ValueError(f"MI_{index} — отсутствует или не подходит текстура {field}={name}")
+        if "streetLens" in row and (not isinstance(row["streetLens"], bool) or row["streetLens"] and
+                                    (row["type"] != "Surface" or row["base"] or row["normal"])):
+            raise ValueError(f"MI_{index} — некорректный streetLens")
         if "roadSurface" in row and (row["roadSurface"] not in ("road", "dirt", "mark") or
                                      row["type"] != "Surface" or not row["base"] or not row["normal"]):
             raise ValueError(f"MI_{index} — некорректный roadSurface")
@@ -2146,7 +2235,7 @@ def mesh_indices(path, rows):
     return indices
 
 
-def outdoor_indices(source, rows):
+def outdoor_indices(source, rows, street=None):
     marked = any("roadSurface" in row for row in rows)
     candidates, landscape = {}, {}
     for index, row in enumerate(rows):
@@ -2157,7 +2246,7 @@ def outdoor_indices(source, rows):
         role = row.get("roadSurface") if marked else LEGACY_ROADS.get((row["base"], row["normal"]))
         if role and row["type"] == "Surface":
             candidates[index] = role
-    if not candidates and not landscape:
+    if not candidates and not landscape and street is None:
         return {}, {}
     # В старом экспорте мог использоваться один MI для нескольких поверхностей.
     # Если он общий с гаражом, кузовом или иным объектом, оставляем его сухим.
@@ -2181,6 +2270,14 @@ def outdoor_indices(source, rows):
             found.add(index)
     if found != set(landscape):
         raise ValueError(f"Не найдены секции ландшафта для MI_{min(set(landscape)-found)}")
+    if street is not None:
+        # Не трогаем общие MI машин, гаража и растительности, самосветящиеся
+        # приборы, зеркала и печатные атласы (у знаков нет карты рельефа).
+        for i in city.difference(other, candidates, landscape):
+            row = rows[i]
+            if (row["type"] == "Surface" and row["roughness"] >= .35 and
+                    row["emission"] == 0. and row["opacity"] == 1. and (not row["base"] or row["normal"])):
+                street.add(i)
     return {i: role for i, role in candidates.items() if i in city and i not in other}, landscape
 
 
@@ -2258,6 +2355,8 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
     scalars = {key: float(row[key.lower()]) for key in keys}
     if row["type"] == "Glass":
         scalars["Windscreen"] = float(not row["base"] and not row["normal"] and row["opacity"] == .34)
+    if parent.get_name() == "M_Street":
+        scalars["StreetLens"] = float(bool(row.get("streetLens")))
     if garage is not None:
         scalars["GarageRole"] = float(garage)
     if tyre is not None:
@@ -2297,7 +2396,8 @@ def main():
     source = Path(root) / "PosadkaData"
     rows = read_manifest(source)
     deformable = crash_indices(source, rows)
-    roads, landscape = outdoor_indices(source, rows)
+    street = set()
+    roads, landscape = outdoor_indices(source, rows, street)
     tyres = tyre_indices(source, rows)
     tools = ue.AssetToolsHelpers.get_asset_tools()
     hero = source / "hero"
@@ -2345,6 +2445,14 @@ def main():
         print_parent = build_material("TyrePrint", tools, color, normal, None, None)
     if roads:
         road_parent = build_material("Road", tools, color, normal, None, None, weather=weather, refresh=refresh)
+    garage_path = source / "meshes" / "garage.p35"
+    if garage_path.exists() or street:
+        python_dir = Path(__file__).resolve().parent if "__file__" in globals() else source.parent / "Python"
+        maps = import_textures(python_dir / "Workshop", tools, workshop=True)
+    if street:
+        street_parent = build_material("Street", tools, color, normal, None, None,
+                                       weather=weather, refresh=refresh, workshop=maps)
+        ue.log(f"POSADKA_STREET_OK instances={len(street)}")
     terrain = {}
     for index, kind in landscape.items():
         if kind not in terrain:
@@ -2363,6 +2471,8 @@ def main():
             row = rows[index]
             role = roads.get(index) if not crash else None
             parent = road_parent if role else parents[row["type"]]
+            if not crash and index in street:
+                parent = street_parent
             kind = landscape.get(index) if not crash else None
             if kind:
                 parent = terrain[kind]
@@ -2375,12 +2485,9 @@ def main():
         return len(parents)
 
     material_count = build_set(TYPES, range(len(rows)))
-    garage_path = source / "meshes" / "garage.p35"
     if garage_path.exists():
         # Материалы общей фурнитуры не меняются вне SM_garage.
         indices = mesh_indices(garage_path, rows)
-        python_dir = Path(__file__).resolve().parent if "__file__" in globals() else source.parent / "Python"
-        maps = import_textures(python_dir / "Workshop", tools, workshop=True)
         parent = build_material("Garage", tools, color, normal, None, None, workshop=maps)
         garage_textures = {**textures, **maps}
         for i in sorted(indices):

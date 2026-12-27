@@ -2,6 +2,7 @@
 #include "PosadkaBakeCommandlet.h"
 
 #include "P35Mesh.h"
+#include "P35StreetLamps.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
 #include "P35Coachwork.h"
@@ -135,6 +136,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     FStaticMeshAttributes Attributes(Description);
     Attributes.Register(false);
     Attributes.GetVertexInstanceUVs().SetNumChannels(1);
+    const StreetLamps::Layout StreetLayout(TCHAR_TO_UTF8(*Name), Sections);
     Description.ReserveNewVertices(NumVertices);
     Description.ReserveNewVertexInstances(NumCorners);
     Description.ReserveNewTriangles(NumCorners / 3);
@@ -148,7 +150,12 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         Info.bEnableCollision = bCity;
         Mesh->GetSectionInfoMap().Set(0, I, Info);
         Mesh->GetOriginalSectionInfoMap().Set(0, I, Info);
-        AddSection(Description, Attributes, S, Slot);
+        std::vector<FVertex> StreetBuffer;
+        std::vector<uint32_t> StreetIndices;
+        const FSection Prepared = StreetLayout.Prepare(TCHAR_TO_UTF8(*Name), S, StreetBuffer, StreetIndices);
+        // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
+        NumCorners += static_cast<int32>(Prepared.NumIndices) - static_cast<int32>(S.NumIndices);
+        AddSection(Description, Attributes, Prepared, Slot);
     }
     if (ReleaseAfterCopy) ReleaseAfterCopy->Empty();
     if (!Mesh->CreateMeshDescription(0, MoveTemp(Description))) return false;

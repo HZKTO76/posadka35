@@ -458,6 +458,9 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_WEATHER_OK roads=3\b' -Quiet)) {
         throw "Road shader import failed. Inspect $Log"
     }
+    if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STREET_OK instances=[1-9][0-9]*\b' -Quiet)) {
+        throw "Street material import failed. Inspect $Log"
+    }
     if ($Name -eq 'materials') {
         if (-not (Select-String -LiteralPath $Log -Pattern 'POSADKA_RAIN_OK materials=1\b' -Quiet)) {
             throw "Missing rain material. Inspect $Log"

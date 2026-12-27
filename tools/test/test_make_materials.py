@@ -1481,6 +1481,47 @@ class MaterialImportTest(unittest.TestCase):
         self.build()
         ue.MaterialEditingLibrary.recompile_material.assert_not_called()
 
+    def test_street_weathering_and_isolation(self):
+        plain = dict(self.rows[0], roughness=.55, metallic=0., emission=0., opacity=1., normal="", base="")
+        self.rows.extend((plain, dict(plain, metallic=.35, roughness=.85),
+                          dict(plain, base="wall", normal="n_wall"), dict(plain, base="wall"),
+                          dict(plain, emission=.2), dict(plain, roughness=.13), plain.copy()))
+        self.write_mesh("city_42", 0, 3, 5, 6, 7, 8, 9)
+        self.rows.append(dict(plain, streetLens=True))
+        self.write_mesh("detail_52", 4, 10)
+        self.write_mesh("saray", 9)
+        self.build()
+        db, ue = self.assets, self.ue
+        ue.log.assert_any_call("POSADKA_STREET_OK instances=4")
+        parent = db[ROOT + "M_Street"]
+        for i in (3, 4, 5):
+            self.assertIs(db[ROOT + f"MI_{i}"].parent, parent)
+        for i in (0, 6, 7, 8, 9):
+            self.assertIs(db[ROOT + f"MI_{i}"].parent, db[ROOT + "M_Surface"])
+        prop = ue.MaterialProperty
+        node = parent.inputs[prop.MP_BASE_COLOR][0]
+        self.assertEqual(node.code, self.script["STREET"])
+        self.assertEqual(db[ROOT + "MI_10"].parameters["StreetLens"], 1.)
+        self.assertEqual(db[ROOT + "MI_4"].parameters["StreetLens"], 0.)
+        light = parent.inputs[prop.MP_EMISSIVE_COLOR][0]
+        self.assertEqual(light.inputs["A"], node.inputs["Pigment"])
+        self.assertEqual(light.inputs["B"][0].parameter_name, "Emission")
+        self.assertIs(node.inputs["Mineral"][0].texture, db[TEX + "g_mineral"])
+        self.assertIs(node.inputs["Concrete"][0].texture, db[TEX + "g_concrete"])
+        self.assertEqual(node.inputs["Wetness"][0].parameter_name, "RoadWetness")
+        self.assertEqual(node.inputs["HasNormal"][0].parameter_name, "UseNormal")
+        for pin in (prop.MP_ROUGHNESS, prop.MP_METALLIC):
+            self.assertEqual(parent.inputs[pin][0].inputs[""], (node, "Finish"))
+        normal = parent.inputs[prop.MP_NORMAL][0].inputs[""][0]
+        self.assertEqual(normal.inputs["B"][0].inputs[""], (node, "SlopeWS"))
+        ue.MaterialEditingLibrary.recompile_material.reset_mock()
+        self.build()
+        ue.MaterialEditingLibrary.recompile_material.assert_not_called()
+        # Если материал стал общим с кузовом, возвращаем родителя без погоды.
+        self.write_mesh("saray", 9, 4)
+        self.build()
+        self.assertIs(db[ROOT + "MI_4"].parent, db[ROOT + "M_Surface"])
+
     def test_local_export_if_available(self):
         # Экспорт не входит в репозиторий. Когда он есть, проверяем ссылки
         # всех строк и неизменность набора ассетов на втором проходе.
@@ -1499,7 +1540,11 @@ class MaterialImportTest(unittest.TestCase):
         self.assertEqual({rows[i]["type"] for i in crash}, kinds)
         expected = count + 6 + int(carbon) + len(list((data / "textures").glob("*.png")))
         expected += len(crash) + len(kinds)
-        roads, landscape = self.script["outdoor_indices"](data, rows)
+        street = set()
+        roads, landscape = self.script["outdoor_indices"](data, rows, street)
+        self.assertTrue(street)
+        self.assertFalse(street.intersection(set(crash) | set(roads) | set(landscape)))
+        expected += 1  # M_Street на городских секциях
         self.assertEqual(sorted(roads.values()), ["dirt", "mark", "road"])
         garage = self.script["mesh_indices"](data / "meshes" / "garage.p35", rows)
         expected += len(garage) + 1 + len(self.script["WORKSHOP_SIZES"])
@@ -1537,6 +1582,7 @@ class MaterialImportTest(unittest.TestCase):
                 self.assertIs(instance.parent, self.assets[ROOT + "M_" + landscape[number]])
                 self.assertNotIn(number, crash)
             self.assertEqual(instance.parent is self.assets[ROOT + "M_Road"], number in roads)
+            self.assertEqual(instance.parent is self.assets[ROOT + "M_Street"], number in street)
             if number in roads:
                 self.assertNotIn(number, crash)
                 self.assertEqual(instance.parameters["DirtRoad"], float(roads[number] == "dirt"))
