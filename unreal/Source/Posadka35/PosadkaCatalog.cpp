@@ -160,14 +160,27 @@ void APosadkaMode::WarmCatalog()
     for (int Side=0;Side<2;++Side)
     {
         Collect(PosadkaNiva::TrailTyre(Side));
+        Collect(PosadkaFactory::TwelveRim(Side));
+        for (int Id:{PosadkaLineup::Tico,PosadkaLineup::Lanos,PosadkaLineup::SamaraBase,PosadkaLineup::Twelve})
+            Collect(PosadkaFactory::PressedTyre(Id,Side));
         for (int D=0;D<4;++D)
         {
             Collect(PosadkaNiva::Rim(Side,D));
+            Collect(PosadkaFactory::Samara(Side,D));
             for (bool Tico:{true,false}) Collect(PosadkaFactory::Daewoo(Tico,Side,D));
         }
     }
     for (int K=0;K<15;++K)
         if (PosadkaNiva::TrailPanel(K)) Collect(PosadkaNiva::Asset(K,true));
+    const auto& Cars=Data->GetArrayField(TEXT("vehicles"));
+    for (int Id=0;Id<PosadkaLineup::Count;++Id)
+    {
+        if (!PosadkaLineup::SamaraKit(Id)) continue;
+        if (Id<PosadkaLineup::Original && Cars[Id]->AsObject()->HasField(TEXT("localOverride"))) continue;
+        for (int K=1;K<PosadkaMatiz::PanelCount;++K)
+            if (const auto* Slot=PosadkaSamara::ForPanel(Id,K))
+                for (int N=1;N<Slot->Count;++N) Collect(PosadkaSamara::Asset(Id,K,N));
+    }
     for (int K=0;K<PosadkaMatiz::PanelCount;++K)
         for (int N=1;N<PosadkaMatiz::Variants(K);++N)
             if (PosadkaMatiz::Effective(K,N)) Collect(PosadkaMatiz::Asset(K,N));

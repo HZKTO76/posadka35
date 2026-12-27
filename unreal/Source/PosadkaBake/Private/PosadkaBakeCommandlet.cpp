@@ -2,6 +2,7 @@
 #include "PosadkaBakeCommandlet.h"
 
 #include "P35Mesh.h"
+#include "P35StreetLamps.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
 #include "P35Coachwork.h"
@@ -9,6 +10,7 @@
 #include "../../Posadka35/PosadkaMatizParts.h"
 #include "P35BayDetails.h"
 #include "P35Steering.h"
+#include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
 #include "P35FactoryRim.h"
 #include "P35MatizWheel.h"
@@ -87,6 +89,11 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // У цельных кузовов руль уже отделён. Во всех остальных секциях, включая
     // стекло и оптику, оставляем исходные имена слотов, но используем поле удара.
     const bool bPanel = Name.StartsWith(TEXT("panel_"));
+    // Эти шины с клеймом отделены от штамповки. Просадку пятна контакта
+    // передаёт FitTyre через Custom Primitive Data, диск остаётся круглый.
+    const bool bPressedTyre = Name.StartsWith(TEXT("stock_m150_tyre_")) ||
+        Name.StartsWith(TEXT("stock_tico_tyre_")) || Name.StartsWith(TEXT("stock_lanos_tyre_")) ||
+        Name.StartsWith(TEXT("stock_samara_tyre_")) || Name.StartsWith(TEXT("stock_vaz2112_tyre_"));
     const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
         !Name.StartsWith(TEXT("mod_tyre_")) && !Name.StartsWith(TEXT("mod_rims_")) &&
         !Name.StartsWith(TEXT("mod_caliper_")) && !Name.StartsWith(TEXT("mod_disc_")));
@@ -95,7 +102,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     bool bOpaque = true;
     for (const FSection& S : Sections)
     {
-        const FString Id = Name.StartsWith(TEXT("stock_m150_tyre_")) ? FString(TEXT("MI_StockTyre")) :
+        const FString Id = bPressedTyre ? FString(TEXT("MI_StockTyre")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
@@ -129,6 +136,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     FStaticMeshAttributes Attributes(Description);
     Attributes.Register(false);
     Attributes.GetVertexInstanceUVs().SetNumChannels(1);
+    const StreetLamps::Layout StreetLayout(TCHAR_TO_UTF8(*Name), Sections);
     Description.ReserveNewVertices(NumVertices);
     Description.ReserveNewVertexInstances(NumCorners);
     Description.ReserveNewTriangles(NumCorners / 3);
@@ -142,7 +150,12 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         Info.bEnableCollision = bCity;
         Mesh->GetSectionInfoMap().Set(0, I, Info);
         Mesh->GetOriginalSectionInfoMap().Set(0, I, Info);
-        AddSection(Description, Attributes, S, Slot);
+        std::vector<FVertex> StreetBuffer;
+        std::vector<uint32_t> StreetIndices;
+        const FSection Prepared = StreetLayout.Prepare(TCHAR_TO_UTF8(*Name), S, StreetBuffer, StreetIndices);
+        // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
+        NumCorners += static_cast<int32>(Prepared.NumIndices) - static_cast<int32>(S.NumIndices);
+        AddSection(Description, Attributes, Prepared, Slot);
     }
     if (ReleaseAfterCopy) ReleaseAfterCopy->Empty();
     if (!Mesh->CreateMeshDescription(0, MoveTemp(Description))) return false;
@@ -229,6 +242,26 @@ static bool CustomBody(const FString& File,const FString& Id)
     return FPaths::FileExists(FPaths::GetPath(FPaths::GetPath(File)) / (Id+TEXT("_source.json")));
 }
 
+// «Клин» и «Торпеда» проходят через BakePanel, 2108 и 21099 через BakeVersions.
+// Сменные модули строятся только после штамповки штатной панели.
+static bool BakeSamaraKits(int Id,int Panel,const std::vector<FSection>& Original,
+                           const std::vector<FRefinedSection>& Source)
+{
+    const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
+    if (!Slot || !PosadkaLineup::SamaraKit(Id)) return true;
+    for (int Style=1;Style<Slot->Count;++Style)
+    {
+        auto Storage=Source;
+        auto Parts=Original;
+        if (Parts.size()!=Storage.size()) return false;
+        for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
+        if (!SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
+        const auto Name=PosadkaSamara::Asset(Id,Panel,Style);
+        if (!SaveMesh(UTF8_TO_TCHAR(Name.c_str()),0,Parts)) return false;
+    }
+    return true;
+}
+
 // Каждый вариант строится из неизменённого результата общей обработки.
 // При копировании буферов заново привязываем представления секций.
 static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Original,
@@ -246,6 +279,7 @@ static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Origin
         const FString Key(UTF8_TO_TCHAR(Entry.Spec.Type));
         const FString Asset=Panel<0 ? TEXT("drive_")+Key : TEXT("panel_")+Key+TEXT("_")+FString::FromInt(Panel);
         if (!SaveMesh(Asset,Panel<=0 ? Entry.Base : 0,Parts)) return false;
+        if (!BakeSamaraKits(Id,Panel,Parts,Storage)) return false;
         const bool Niva=Id==PosadkaNiva::Model && PosadkaNiva::TrailPanel(Panel);
         if (Niva || (Id==PosadkaLineup::Matiz && PosadkaMatiz::ForPanel(Panel)))
         {
@@ -289,11 +323,20 @@ static bool Bake(const FString& File,int32& SplitCount)
     }
 
     std::vector<FRefinedSection> Shaped;
+    if (Name==TEXT("saray_steering"))
+    {
+        FRefinedSection Wheel,Pointer;
+        if (!SamaraWheel::Build(Wheel) || !SamaraCabin::Pointer(Pointer) ||
+            !SaveMesh(TEXT("samara_steering"),0,{Wheel.View(1)}) ||
+            !SaveMesh(TEXT("samara_pointer"),0,{Pointer.View(1)})) return false;
+    }
     if (Name==TEXT("garage") && !DressBay(Sections,Shaped)) return false;
     if (Name==TEXT("klassik_wheel_fl") || Name==TEXT("klassik_wheel_fr"))
     {
-        if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,[&](const std::string& Id,const auto& Pieces)
-            {return SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Pieces);})) return false;
+        const auto SaveWheel=[&](const std::string& Id,const auto& Pieces)
+            {return SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Pieces);};
+        if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,SaveWheel) ||
+            !MatizRim::BakeTyres(TCHAR_TO_UTF8(*Name),Sections,SaveWheel)) return false;
     }
     FRefinedSection Trim;
     if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim))
@@ -337,10 +380,19 @@ static bool Bake(const FString& File,int32& SplitCount)
                     !SaveMesh(UTF8_TO_TCHAR(RimId.c_str()),0,Disc)) return false;
                 const auto TicoId=PosadkaFactory::Daewoo(true,Corner,D);
                 const auto LanosId=PosadkaFactory::Daewoo(false,Corner,D);
+                const auto SamaraId=PosadkaFactory::Samara(Corner,D);
+                if (D==PosadkaFactory::Diameter(true))
+                {
+                    const auto TwelveId=PosadkaFactory::TwelveRim(Corner);
+                    if (!MatizRim::BuildTwelve(Corner,Pressed,Disc) ||
+                        !SaveMesh(UTF8_TO_TCHAR(TwelveId.c_str()),0,Disc)) return false;
+                }
                 if (!MatizRim::Build<PosadkaLineup::Tico>(Corner,D,Pressed,Disc) ||
                     !SaveMesh(UTF8_TO_TCHAR(TicoId.c_str()),0,Disc) ||
                     !MatizRim::Build<PosadkaLineup::Lanos>(Corner,D,Pressed,Disc) ||
-                    !SaveMesh(UTF8_TO_TCHAR(LanosId.c_str()),0,Disc)) return false;
+                    !SaveMesh(UTF8_TO_TCHAR(LanosId.c_str()),0,Disc) ||
+                    !MatizRim::Build<PosadkaLineup::SamaraBase>(Corner,D,Pressed,Disc) ||
+                    !SaveMesh(UTF8_TO_TCHAR(SamaraId.c_str()),0,Disc)) return false;
             }
         }
     }
@@ -423,6 +475,7 @@ static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Impo
     if (!Imported) Coachwork::MarkGlass(Sections,Refined);
     if (Part>=0 && !BakeVersions(Model,Part,Sections,Refined)) return false;
     if (!Imported && !Lineup::Build(Model,Part>=0 ? Part : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Refined)) return false;
+    if (!Imported && !BakeSamaraKits(Model,Part,Sections,Refined)) return false;
     return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes);
 }
 }

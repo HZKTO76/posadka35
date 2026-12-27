@@ -140,6 +140,8 @@ private:
     UPROPERTY() UMaterialInstanceDynamic* HatchLens=nullptr;
     UPROPERTY() UMaterialInstanceDynamic* RackLens=nullptr;
     UPROPERTY() USpotLightComponent* RackBeam=nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* FogLens=nullptr;
+    UPROPERTY() TArray<USpotLightComponent*> FogBeams;
     UPROPERTY() TArray<USpotLightComponent*> BrakeReflections;
     int32 LensMask=-1;
     UPROPERTY() TArray<USpotLightComponent*> StreetLights;
@@ -153,6 +155,8 @@ private:
     UPROPERTY() AActor* Room = nullptr;
     UPROPERTY() TArray<UStaticMeshComponent*> Parts;
     UPROPERTY() TArray<UStaticMeshComponent*> FleetPanels;
+    UPROPERTY() TArray<UStaticMeshComponent*> GaugeNeedles;
+    void UpdateGauges();
     UPROPERTY() TMap<int32, AActor*> ActiveTiles;
     UPROPERTY() TMap<int32, AActor*> DetailTiles;
 

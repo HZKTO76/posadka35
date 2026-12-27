@@ -1,4 +1,4 @@
-// Стальная штамповка M150. Лицевая часть и закраина красятся отдельно,
+// Штамповки Daewoo и ВАЗ-2108/09/099. Лицевая часть и закраина красятся отдельно,
 // крепёж и вентиль остаются на диске при смене эмали. Сантиметры, +Y вправо.
 #pragma once
 #include "P35WheelTrim.h"
@@ -16,10 +16,15 @@ inline constexpr Finish Enamel{0xffffff,.36f,.73f},Pressed{0xc7c7c7,.39f,.68f},
 
 // Каждый сектор — лист вокруг сквозного отверстия с завальцованной
 // кромкой. Внешние границы соседних секторов совпадают в полярной сетке.
+template<bool Samara>
+inline constexpr int VentCount=Samara ? 6 : Windows;
+template<bool Samara>
+inline constexpr int VentSteps=Samara ? 20 : Steps;
+template<bool Samara=false>
 inline void Vent(Builder& B,int K)
 {
-    constexpr int Count=4*Steps;
-    constexpr double Pitch=Builder::Circle/Windows;
+    constexpr int Samples=VentSteps<Samara>,Count=4*Samples;
+    constexpr double Pitch=Builder::Circle/VentCount<Samara>;
     struct Point
     {
         double X,Y,Z;
@@ -32,12 +37,15 @@ inline void Vent(Builder& B,int K)
         {1.68,1.67,-.52,Fold},{1.86,1.85,-.64,Inside},{0,0,-.64,Inside}};
     auto At=[&](Ring P,int J)
     {
-        const double T=2.*(J%Steps)/Steps-1.;
+        const double T=2.*(J%Samples)/Samples-1.;
         const double U[]={T,1.,-T,-1.},V[]={-1.,T,1.,-T};
-        const int I=(J/Steps)%4;
-        const double L=std::hypot(U[I],V[I]);
-        const double R=13.4+V[I]*(P.Width ? P.Height/L : 3.);
-        const double A=Pitch*(K+.5)+U[I]*(P.Width ? P.Width/(13.4*L) : Pitch*.5);
+        const int I=(J/Samples)%4;
+        // Шесть продолговатых вырезов 2108 следуют дуге обода. На границе
+        // сектора сохраняем общие вершины с соседями и центральной тарелкой.
+        const double L=Samara ? std::sqrt(std::hypot(U[I]*U[I],V[I]*V[I])) : std::hypot(U[I],V[I]);
+        const double R=13.4+V[I]*(P.Width ? P.Height*(Samara ? .89 : 1.)/L : 3.);
+        const double W=P.Width+(Samara ? 2.06 : 0.);
+        const double A=Pitch*(K+.5)+U[I]*(P.Width ? W/(13.4*L) : Pitch*.5);
         const double H=4.30-.42*(R-10.4)+P.Depth;
         return Point{R*std::cos(A),H,R*std::sin(A)};
     };
@@ -185,8 +193,9 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         {16.10,-6.125,Inside},{18.05,-7.68,Pressed},{19.10,-7.68,Inside},
         {18.90,-6.88,Inside},{18.90,7.10,Inside},{19.10,7.525,Inside}};
     constexpr double Scale=PosadkaLineup::WheelScale(Model);
-    constexpr double Bore=(Model==PosadkaLineup::Lanos ? 2.83 : 3.455)/Scale;
-    constexpr double Pitch=(Model==PosadkaLineup::Lanos ? 5. : 5.715)/Scale;
+    constexpr bool Samara=PosadkaLineup::Samara(Model);
+    constexpr double Bore=(Samara ? 2.93 : Model==PosadkaLineup::Lanos ? 2.83 : 3.455)/Scale;
+    constexpr double Pitch=(Samara ? 4.9 : Model==PosadkaLineup::Lanos ? 5. : 5.715)/Scale;
     constexpr Step Plate[]={{10.40,4.30,Enamel},{9.95,4.47,Enamel},{9.44,4.50,Enamel},
         {8.99,4.36,Enamel},{8.49,3.89,Pressed},{8.03,3.28,Pressed},{7.64,3.11,Pressed},
         {Bore+.26,3.11,Pressed},{Bore,2.98,Inside},{Bore,2.47,Inside},{7.76,2.47,Inside},
@@ -196,16 +205,16 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         for (unsigned I=1;I<std::size(Shape);++I)
         {
             const auto A=Shape[I-1],D=Shape[I];
-            B.Band(A.Radius,A.Height,D.Radius,D.Height,Segments,A.Coat);
+            B.Band(A.Radius,A.Height,D.Radius,D.Height,VentCount<Samara>*VentSteps<Samara>,A.Coat);
         }
     };
     Turn(Barrel,Lip);
     Turn(Face,Plate);
-    for (int K=0;K<Windows;++K) Vent(Face,K);
+    for (int K=0;K<VentCount<Samara>;++K) Vent<Samara>(Face,K);
     for (int I:{0,1}) for (auto& V:Next[I].Vertices)
         FactoryRim::Resize(V,Seats[2],Seats[Size]-Seats[2]);
 
-    // Центральное отверстие 69,1 мм, четыре шпильки на окружности 114,3 мм.
+    // Центровочное отверстие, пыльник ступицы и четыре крепления на штатной окружности.
     // При смене посадочного размера ступица и шестигранники не растягиваются.
     constexpr Finish Zinc{0x363937,.32f,.78f},Cap{0x161716,.49f,.47f};
     Hub.Band(Bore+.04,.09,Bore+.04,2.65,48,WheelTrim::Dark);
@@ -229,8 +238,23 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         Hub.Band(.52,4.86,.46,4.74,12,WheelTrim::Dark);
         Hub.Band(.46,4.74,0.,4.74,12,Cap);
     }
+    if constexpr (Samara)
+    {
+        // Углубления между болтами и кольцевой край штамповки под направляющие.
+        for (int I=0;I<4;++I)
+        {
+            const double A=Builder::Circle*(I+.5)/4-.4;
+            Hub.X=5.98*std::cos(A);
+            Hub.Z=5.98*std::sin(A);
+            Hub.Band(.92,3.09,.76,3.28,24,WheelTrim::Steel);
+            Hub.Band(.76,3.28,.64,3.15,24,Zinc);
+            Hub.Band(.64,3.15,0.,3.13,24,WheelTrim::Dark);
+        }
+        Hub.X=Hub.Z=0.;
+    }
     Hub.Valve(Seats[Size]-1.22);
-    if (Size==2) WheelCover<Model>({Next[2],Side});
+    if constexpr (!Samara)
+        if (Size==2) WheelCover<Model>({Next[2],Side});
     Storage.swap(Next);
     Rim={Storage[0].View(14),Storage[1].View(15),Storage[2].View(1)};
     return true;

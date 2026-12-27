@@ -5,6 +5,7 @@
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/PosadkaBake/Private/P35RoofRack.h"
 #include "../Source/PosadkaBake/Private/P35Steering.h"
+#include "../Source/PosadkaBake/Private/P35SamaraWheel.h"
 #include "../Source/PosadkaBake/Private/P35Mounts.h"
 #include <cassert>
 #include <filesystem>
@@ -19,6 +20,41 @@ static V3 Point(const FVertex& V)
 {
     return {V.Position[0],V.Position[1],V.Position[2]};
 }
+// На переднем стекле две резинки с опорами. Они остаются на каркасе
+// после снятия капота. Старые прямые щётки не должны дублировать новые.
+static void CheckWipers(int Id,int Panel,const std::vector<FSection>& Parts)
+{
+    if (Id!=0 && Id!=1 && Id!=10 && Id!=11 && !PosadkaLineup::Samara(Id)) return;
+    const bool Eight=PosadkaLineup::Samara(Id);
+    int Count[2]{};
+    double Near[2]={100.,100.},Far[2]{};
+    for (const auto& Part:Parts) if (Part.Material==1)
+    {
+        for (unsigned I=0;I<Part.NumVertices;++I)
+        {
+            const auto V=Part.Vertex(I);
+            const auto [X,Y,Z]=Point(V);
+            if (X<70. || X>110. || Z<91. || Z>108. || std::abs(Y)>64.) continue;
+            using Coachwork::FrontTrim::Match;
+            if (Id && V.Color[0]==3 && Match(V,.50,0.)) assert(false);
+            if (V.Color[0]!=2 || V.Color[1]!=3 || V.Color[2]!=3 || !Match(V,.62,.01)) continue;
+            const int Side=Y>0.;
+            ++Count[Side];
+            Near[Side]=std::min(Near[Side],std::abs(Y));
+            Far[Side]=std::max(Far[Side],std::abs(Y));
+        }
+    }
+    for (int S:{0,1})
+    {
+        if (Panel>0) assert(!Count[S]);
+        else
+        {
+            assert(Count[S]>300);
+            assert(Far[S]-Near[S]>(Eight ? 47. : 30.));
+        }
+    }
+}
+
 static bool Flipped(V3 Before,V3 After)
 {
     return Before.Dot(After)<=0 && Before.Dot(Before)>1.e-9;
@@ -87,7 +123,8 @@ static std::vector<uint8_t> Read(const fs::path& File,std::vector<FSection>& Par
 }
 
 static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={},
-                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,bool Expedition=false)
+                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,
+                        bool Expedition=false,const PosadkaSamara::Setup& Kit={},int Headlights=0)
 {
     std::vector<FSection> Parts;
     const auto Bytes=Read(File,Parts);
@@ -262,12 +299,18 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
     {
         assert(Version>=0 && Version<PosadkaLineup::Count && PosadkaLineup::Cars[Version].Source==Model);
         const bool Trail=Expedition && PosadkaNiva::TrailPanel(Panel);
-        if (!Lineup::Build(Version,Panel,Parts,Storage,int(Trail)))
+        int Style=int(Trail);
+        if (PosadkaLineup::SamaraKit(Version))
+            for (std::size_t I=0;I<Kit.size();++I)
+                if (Panel==PosadkaSamara::Parts[I].Panel) Style=Kit[I];
+        if (Panel==5 || Panel==6) Style=Headlights;
+        if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;
             std::abort();
         }
         assert(!Parts.empty() && Parts.size()==Storage.size());
+        CheckWipers(Version,Panel,Parts);
         if (Model && Panel<=0) assert(Parts.size()>=2 && Parts[1].Material==1);
         if (Model && Panel>=0)
         {
@@ -280,6 +323,17 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
+            if (Version==PosadkaLineup::Kalina)
+            {
+                assert(Has(18)==(Panel==2 || Panel==14));
+                assert(Has(4)==(Panel==0));
+            }
+            if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
+            {
+                assert(Has(18)==(Panel==2 || Panel==(Version==PosadkaLineup::Eleven ? 14 : 3)));
+                assert(Has(4)==(Panel==0 || (Panel==14 && Version!=PosadkaLineup::Ten)));
+            }
+            if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==PosadkaSamara::HasFog(Version,Style));
             if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
                 assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
             else if (PosadkaLineup::RequiresEnamel(Version,Panel))
@@ -314,8 +368,29 @@ int main(int argc,char** argv)
     const fs::path Out=argc>2 ? argv[2] : "";
     if (!Out.empty()) fs::create_directories(Out);
     const int Version=argc>4 ? std::stoi(argv[4]) : -1;
-    const bool Expedition=argc>5;
-    if (Expedition && (Version!=PosadkaNiva::Model || std::string_view(argv[5])!="--expedition")) return 1;
+    const bool Expedition=argc==6 && std::string_view(argv[5])=="--expedition";
+    PosadkaSamara::Setup Kit{};
+    if (Expedition && Version!=PosadkaNiva::Model) return 1;
+    int Headlights=-1;
+    bool HasKit=false;
+    for (int N=5;!Expedition && N<argc;++N)
+    {
+        const std::string_view Option=argv[N],Lamps="--headlights=";
+        if (Option.starts_with(Lamps))
+        {
+            if (!PosadkaSamara::Paired(Version) || Headlights!=-1 || Option.size()!=Lamps.size()+1) return 1;
+            Headlights=Option.back()-'0';
+            if (Headlights<0 || Headlights>=PosadkaSamara::Headlamps[0].Count) return 1;
+            continue;
+        }
+        // --samara=120 задаёт отдельно передний бампер, задний и решётку.
+        constexpr std::string_view Flag="--samara=";
+        if (HasKit || !PosadkaLineup::SamaraKit(Version) || !Option.starts_with(Flag) ||
+            Option.size()!=Flag.size()+Kit.size()) return 1;
+        HasKit=true;
+        for (std::size_t I=0;I<Kit.size();++I) Kit[I]=Option[Flag.size()+I]-'0';
+        if (!PosadkaSamara::Valid(Kit)) return 1;
+    }
     const auto Meshes=Root/"meshes";
     std::vector<FSection> Steering;
     const auto WheelBytes=Read(Meshes/"saray_steering.p35",Steering);
@@ -325,14 +400,25 @@ int main(int argc,char** argv)
         const std::string Name=Model ? PosadkaFleet::Cabin(Model).Id : "saray";
         if (argc>3 && Name!=argv[3]) continue;
         ++Models;
-        if (!Out.empty() && argc>3 && (Version>=7 || Model==5))
+        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Version==3 || Model==5))
         {
             const int I=Model==5 ? 5 : Version;
             const auto& E=PosadkaLineup::Cars[I];
+            const auto& Origin=PosadkaFleet::Cabin(0).Pivot;
+            const auto Pivot=PosadkaLineup::Layout(I).Pivot;
+            if (PosadkaLineup::Samara(I))
+            {
+                FRefinedSection Rim,Needle;
+                assert(SamaraWheel::Build(Rim) && SamaraCabin::Pointer(Needle));
+                Write(Out/"samara_steering.p35",{Rim.View(1)});
+                Write(Out/"samara_pointer.p35",{Needle.View(1)});
+            }
             std::ofstream Meta(Out/"lineup.json");
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
+                <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
-                <<",\"cover\":\""<<(PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
+                <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
+                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven || I==PosadkaLineup::Kalina ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")
@@ -341,13 +427,22 @@ int main(int argc,char** argv)
                 const auto Hub=PosadkaLineup::Hub(W,I);
                 Meta<<(W ? ",[" : "[")<<Hub.X<<","<<Hub.Y<<","<<Hub.Z<<"]";
             }
+            Meta<<"],\"gauges\":[";
+            for (int J=0;J<PosadkaSamaraDials::Count(I);++J)
+            {
+                const auto Gauge=PosadkaSamaraDials::Get(I,J);
+                const auto P=Gauge.Center;
+                Meta<<(J ? ",[" : "[")<<P.X-PosadkaSamaraDials::Standoff<<","<<P.Y<<","<<P.Z<<","
+                    <<Gauge.Angle(J ? 850. : 0.)<<","<<Gauge.Radius/PosadkaSamaraDials::ReferenceRadius<<"]";
+            }
             Meta<<"]}\n";
         }
         for (int K=0;K<15;++K)
-            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K,Expedition);
+            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,
+                              Version,K,Expedition,Kit,std::max(Headlights,0));
         if (Model)
             for (bool Traffic:{false,true})
-                Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==18 || Version==19) ? Version : -1);
+                Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version) || Version==18 || Version==19) ? Version : -1);
         for (double X:{-175.,-115.,-42.,30.,95.,130.,194.})
         for (double Z:{18.,37.,68.,84.,102.,133.})
         {

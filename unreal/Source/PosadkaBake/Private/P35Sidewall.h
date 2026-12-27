@@ -9,7 +9,7 @@
 
 namespace PosadkaBake::Sidewall
 {
-inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVertex>& Triangles,bool Compact=false)
+inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVertex>& Triangles,std::string_view Size={})
 {
     Triangles.clear();
     if ((Side!=1 && Side!=-1) || Source.size()!=1 || Source.front().Material!=1) return false;
@@ -112,6 +112,8 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
         {
         case '0': return "100108194958514010";
         case '1': return "073930 1050";
+        case '2': return "081959686755010060";
+        case '8': return "1405181959686554140310616454";
         case '3': return "081959685544 24546461501001";
         case '4': return "50590363";
         case '5': return "690905456461501001";
@@ -146,7 +148,7 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
             X+=10;
         }
     };
-    Stamp(0,Compact ? "155/65 R13" : Tall ? "175/60 R14" : "175/40 R17",Tall ? .199 : .142);
+    Stamp(0,!Size.empty() ? Size : Tall ? "175/60 R14" : "175/40 R17",Tall ? .199 : .142);
     Stamp(Pi,"TUBELESS",Tall ? .199 : .138);
     return true;
 }

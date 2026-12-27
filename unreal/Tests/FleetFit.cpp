@@ -5,7 +5,9 @@
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "ReadCatalog.h"
 #include <cassert>
+#include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 
@@ -63,6 +65,12 @@ void Verify(const Motion& Ride,const PosadkaStyle::Catalog& C,const Fit& Map,int
                 else if (Id==PosadkaLineup::Tico) assert(Gap<=29.6);
                 else if (Id==PosadkaLineup::Lanos) assert(Gap<=33.3);
                 else if (Id==PosadkaLineup::Matiz) assert(Gap<=31.8);
+                else if (PosadkaLineup::TenFamily(Id) && I>=2)
+                {
+                    assert(Gap<=35.65);
+                    if (std::abs(P.Y)>78.35)
+                        assert(P.Z<=52.38-.0034*(P.X-Hub.X)*(P.X-Hub.X));
+                }
                 else assert(Gap<=35.65);
             }
         }
@@ -99,12 +107,53 @@ void Framing(const PosadkaStyle::Catalog& Menu,int Id)
     }
 }
 
+// Два комплекта для проверки на настоящих треугольниках диска и шины.
+// Те же файлы читают TyreClearance.mjs и garage_review.py.
+void TenReview(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const std::filesystem::path& Output)
+{
+    using namespace PosadkaStyle;
+    assert(PosadkaLineup::TenFamily(Id));
+    FleetWheels Wheels;
+    assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,false,false,Id));
+    auto& C=Wheels.Menu;
+    C.Focus(C.BodyKitSection());
+    C.Pick(Kit);
+    C.Do(Action::Apply);
+    C.Close();
+    for (bool Rear:{false,true})
+    {
+        C.Installed.at(WheelKey("rims",Rear))=Id==PosadkaLineup::Twelve ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21);
+        for (auto Key:{"tyre","disc","caliper"}) C.Installed.at(WheelKey(Key,Rear))=1;
+    }
+    const Setup Tune{{Kit==1 ? 135 : 120,0,0,0,3,Kit==1 ? 4 : 5}};
+    Motion Ride;
+    Ride.Step(FleetFit{Id,&Map},C,Tune,0.,0,true);
+    assert(Ride.Drop==Tune.Drop() && Ride.Limit>Ride.Drop);
+    std::filesystem::create_directories(Output);
+    std::ofstream Recipe(Output/"wheels.txt"),Trace(Output/"views.txt");
+    for (int K=0;K<4;++K)
+    {
+        Recipe<<C.Lateral(K,true)-C.Lateral(K,false);
+        for (auto Key:{"rims","tyre","disc","caliper"}) Recipe<<" "<<Wheels.Mesh(*C.Find(Key),K);
+        Recipe<<"\n";
+    }
+    Trace<<std::setprecision(12);
+    for (const auto* Camera:{"0 430 406 151 0 0 71 48","1 -412 465 138 0 0 71 49","2 0 617 78 0 0 72 46"})
+    {
+        Trace<<Camera<<" "<<Ride.Drop<<" "<<Ride.Applied.Pitch();
+        for (int K=0;K<4;++K)
+            Trace<<" "<<Ride.Side(K)<<" "<<Ride.Lift[K]<<" "<<Ride.Camber(K)<<" "<<Ride.Angle(K);
+        Trace<<"\n";
+    }
+    assert(Recipe.flush() && Trace.flush());
+}
+
 void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
 {
     const FleetFit Body{Id,&Map};
     PosadkaStyle::FleetWheels Wheels;
     assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz,Id==PosadkaNiva::Model,
-                       PosadkaLineup::DaewooCover(Id) ? Id : 0));
+                       PosadkaLineup::PressedDisc(Id) ? Id : 0));
     auto& C=Wheels.Menu;
     if (Id==PosadkaLineup::Matiz)
     {
@@ -128,25 +177,55 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
         assert(Wheels.Original(0) && Wheels.Original(1));
     }
-    if (PosadkaLineup::DaewooCover(Id))
+    if (PosadkaLineup::PressedDisc(Id))
     {
-        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && !C.HasBodyKit());
+        const bool Samara=PosadkaLineup::SamaraRim(Id);
+        const bool Twelve=Id==PosadkaLineup::Twelve;
+        const auto Disc=[&](int K,int Size) { return Twelve && Size==2 ? PosadkaFactory::TwelveRim(K) :
+            Samara ? PosadkaFactory::Samara(K,Size) :
+            PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,Size); };
+        assert(C.FactoryTint==(Samara ? 0xb7bbbc : -1));
+        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && C.HasBodyKit()==PosadkaLineup::SamaraKit(Id));
         const auto& Rim=*C.Find("rims");
         const auto& Rubber=*C.Find("tyre");
         const double Base=C.WheelCenters[0].X-C.WheelCenters[1].X;
         assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
+        if (Samara)
+        {
+            const bool Kalina=Id==PosadkaLineup::Kalina;
+            assert(C.WheelCenters[0].Y==(Kalina ? 71.5 : 70.) && C.WheelCenters[1].Y==(Kalina ? 70.5 : 68.5));
+            const bool Ten=PosadkaLineup::TenFamily(Id);
+            assert(PosadkaLineup::WheelWidthScale(Id)==(Kalina || Ten ? 17.5 : 16.5)/17.85);
+            assert(PosadkaFactory::PressedTyre(Id,1)==(Twelve ? "stock_vaz2112_tyre_r" :
+                   Kalina || Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
+            const auto CarLayout=PosadkaLineup::Layout(Id);
+            assert(CarLayout.Parked.X==(Kalina ? 202. : Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
+                   CarLayout.Parked.Y==(Kalina ? 83.8 : Ten ? 84. : 82.5));
+            assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
+        }
         for (int K=0;K<4;++K)
         {
-            assert(Wheels.Mesh(Rim,K)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,2));
+            assert(Wheels.Mesh(Rim,K)==Disc(K,2));
             assert(Wheels.Mesh(Rubber,K).empty());
         }
         C.Installed.at("rimFace")=2;
-        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::Compact(1) && Wheels.Mesh(Rubber,3).empty());
+        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::PressedTyre(Id,1) && Wheels.Mesh(Rubber,3).empty());
+        if (Twelve)
+        {
+            assert(C.Find("rimSize")->Options[0].Name=="Штатный R14");
+            assert(Rim.Options[0].Description.find("175/65 R14")!=std::string::npos);
+            assert(Wheels.Mesh(Rim,0)=="stock_vaz2112_rim2_l" && Wheels.Mesh(Rim,1)=="stock_vaz2112_rim2_r");
+            C.Installed.at("tyre")=1;
+            assert(Wheels.Mesh(Rim,0)=="stock_samara_rim2_l" && Wheels.Mesh(Rim,3)=="stock_vaz2112_rim2_r");
+            assert(Wheels.Mesh(Rubber,0)==C.WheelMesh(Rubber,0));
+            C.Installed.at("tyre")=0;
+        }
         for (int Size=1;Size<4;++Size)
         {
             C.Installed.at("rimSize")=Size;
-            assert(Wheels.Mesh(Rim,1)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,1,Size));
-            assert(Wheels.Mesh(Rim,3)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,3,2));
+            assert(Wheels.Mesh(Rim,1)==(Twelve ? PosadkaFactory::Samara(1,Size) : Disc(1,Size)));
+            if (Twelve) assert(Wheels.Mesh(Rubber,1)==C.WheelMesh(Rubber,1));
+            assert(Wheels.Mesh(Rim,3)==Disc(3,2));
         }
         C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
         assert(Wheels.Original(0) && Wheels.Original(1));
@@ -158,6 +237,15 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     Setup Low{{50,0,0,0,0,0}},Wide{{50,0,20,20,0,0}},Lean{{50,0,20,20,20,20}};
     assert(Body.Solve(Low,C,0,0).Drop==Standard.MaxDrop);
     assert(Body.Solve(Wide,C,0,0).Drop<Standard.MaxDrop);
+    if (PosadkaLineup::TenFamily(Id))
+    {
+        // С заводской колеёй скат проходит за кромкой. С большими
+        // задними проставками край колеса выходит под сам фальц.
+        const Setup Out{{50,0,0,20,0,0}};
+        const auto Extended=Body.Solve(Out,C,0,0);
+        assert(Extended.Drop> -5. && Extended.Drop< -4.7);
+        assert(Standard.MaxDrop>6.8 && Standard.MaxDrop<7.1);
+    }
     const auto Angled=Body.Solve(Lean,C,0,0);
     assert(Angled.Drop<Standard.MaxDrop && Angled.Lift[0]>(Id==PosadkaLineup::Tico ? .31 : .35) && Angled.Lift[0]<1.1);
     Map.Bent[0]={1.,1.,2.,.12};
@@ -181,7 +269,10 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         const auto M=Body.Solve(Lean,C,.52,.73);
         assert(M.Lift[2]==Angled.Lift[2] && M.Lift[3]==Angled.Lift[3]);
         assert(M.Lift[0]>(Id==PosadkaLineup::Tico ? .24 : .3) && M.Lift[0]<1.6);
-        assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>-3. && M.Drop<8.);
+        // На 2110 при полном выносе колеса низкий фальц даёт
+        // дополнительный подъём, особенно с наклоном кузова на нос.
+        const double MinDrop=PosadkaLineup::TenFamily(Id) ? -8.8 : -3.;
+        assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>MinDrop && M.Drop<8.);
         Min=std::min(Min,M.Drop);
         Max=std::max(Max,M.Drop);
     }
@@ -208,6 +299,13 @@ int main(int Argc,char** Argv)
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>{File},{});
     PosadkaStance::Fit Map;
     assert(Map.Load(Bytes));
+    if (Argc>2)
+    {
+        const std::filesystem::path Output=Argv[2];
+        const int Id=Argc>3 ? std::stoi(Argv[3]) : PosadkaLineup::Ten;
+        TenReview(C,Map,Id,1,Output/"line");
+        TenReview(C,Map,Id,2,Output/"sprint");
+    }
     Framing(C,0);
     for (int I=1;I<PosadkaLineup::Count;++I) Check(C,Map,I);
 }

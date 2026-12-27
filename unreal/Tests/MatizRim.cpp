@@ -3,6 +3,7 @@
 #include "../Source/PosadkaBake/Private/P35MatizRim.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/Posadka35/PosadkaFactoryWheel.h"
+#include "../Source/Posadka35/PosadkaTyreDamage.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -151,11 +152,12 @@ void Write(const fs::path& File,const std::vector<FSection>& Parts)
 template<int Model>
 void CheckRim(const fs::path& Root,const fs::path& Output)
 {
-    constexpr bool Lanos=Model==PosadkaLineup::Lanos;
-    Mesh Body(Root/(Lanos ? "panels/torp_0.p35" : "panels/klin_0.p35"));
+    constexpr bool Lanos=Model==PosadkaLineup::Lanos,Samara=PosadkaLineup::Samara(Model);
+    constexpr int Holes=Samara ? 6 : 14;
+    Mesh Body(Root/(Model==13 ? "panels/partner_0.p35" : Lanos ? "panels/torp_0.p35" : "panels/klin_0.p35"));
     FRefinedSection Rest;
     std::array<FRefinedSection,4> Brakes;
-    assert(FactoryBrake::Split(Lanos ? 3 : 2,Body.Parts,Rest,Brakes));
+    assert(FactoryBrake::Split(Model==13 ? 4 : Lanos ? 3 : 2,Body.Parts,Rest,Brakes));
     std::vector<FSection> Rim;
     std::vector<FRefinedSection> Data;
     assert(!MatizRim::Build(-1,2,Data,Rim) && !MatizRim::Build(4,2,Data,Rim));
@@ -173,7 +175,7 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
         const auto Name="klassik_wheel_"+std::string(Ends[Corner]);
         Mesh Wheel(Root/"meshes"/(Name+".p35"));
         FRefinedSection Prepared;
-        assert(WheelTrim::Prepare(Name,Wheel.Parts,Prepared,true));
+        assert(WheelTrim::Prepare(Name,Wheel.Parts,Prepared,"155/65 R13"));
         for (int Size=0;Size<4;++Size)
         {
             assert(MatizRim::Build<Model>(Corner,Size,Data,Rim));
@@ -192,11 +194,17 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
                     else assert(V.Position[1]*Side>BrakeY+.1);
                 }
             }
-            if (Size==2) CheckCover<Model>(Data[2],Side);
+            if (Size==2 && !Samara) CheckCover<Model>(Data[2],Side);
             else assert(!Covered(Data[2],Side*12.,0.));
             std::vector<FRefinedSection> Reference;
             std::vector<FSection> Steel,Tyre;
             assert(FactoryRim::Split(Wheel.Parts.front(),Size,true,Reference,Steel,Tyre));
+            // На спущенной шине обе закраины должны остаться над дорогой.
+            // Сверяем предел просадки с измеренной геометрией данного диска.
+            PosadkaTyres::Damage Flat;
+            Flat.SetRim(Corner/2,Size);
+            Flat.Air[Corner]=0.;
+            const double Ground=28.08*(1.-Flat.Collapse(Corner));
             for (double Y:{7.525,-7.68})
             {
                 const auto RadiusAt=[&](const FRefinedSection& Mesh)
@@ -209,11 +217,14 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
                 };
                 // Геометрия борта стыкуется с шиной на том же радиусе,
                 // что и штатный обод, с меньшим отклонением между хордами.
-                assert(std::abs(RadiusAt(Data[1])-RadiusAt(Reference[1]))<.001);
+                const double Radius=RadiusAt(Data[1]);
+                assert(std::abs(Radius-RadiusAt(Reference[1]))<.001);
+                assert(std::abs(Radius-Flat.RimRadius[Corner/2])<.001);
+                assert(Ground-Radius>.349);
             }
-            for (int I=0;I<MatizRim::Windows;++I)
+            for (int I=0;I<Holes;++I)
             {
-                const double Pitch=WheelTrim::Builder::Circle/MatizRim::Windows;
+                const double Pitch=WheelTrim::Builder::Circle/Holes;
                 const auto Hit=[&](double Offset)
                 {
                     const double Angle=(I+Offset)*Pitch;
@@ -229,7 +240,7 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
             {
                 const double Angle=WheelTrim::Builder::Circle*I/4-.4;
                 constexpr double Scale=PosadkaLineup::WheelScale(Model);
-                constexpr double Lug=Lanos ? 5. : 5.715;
+                constexpr double Lug=Samara ? 4.9 : Lanos ? 5. : 5.715;
                 const double X=Side*std::cos(Angle),Z=std::sin(Angle);
                 assert(Covered(Data[2],X*Lug/Scale,Z*Lug/Scale));
                 bool Center=false;
@@ -241,7 +252,7 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
             }
             if (!Output.empty() && Corner<2)
             {
-                const auto Id=Model==PosadkaLineup::Matiz ? PosadkaFactory::Compact(Corner,Size) :
+                const auto Id=Samara ? PosadkaFactory::Samara(Corner,Size) : Model==PosadkaLineup::Matiz ? PosadkaFactory::Compact(Corner,Size) :
                     PosadkaFactory::Daewoo(!Lanos,Corner,Size);
                 Write(Output/(Id+".p35"),Rim);
             }
@@ -256,5 +267,7 @@ int main(int Argc,char** Argv)
     CheckRim<PosadkaLineup::Matiz>(Root,Output);
     CheckRim<PosadkaLineup::Tico>(Root,Output);
     CheckRim<PosadkaLineup::Lanos>(Root,Output);
-    std::cout<<"Daewoo steel: 48 wheels, 14 through vents, 4 lugs, 5/8/6 window covers, seats and brake clearance OK\n";
+    CheckRim<12>(Root,Output);
+    CheckRim<13>(Root,{});
+    std::cout<<"Daewoo and Samara steel: 80 wheels, 14/6 through vents, 4 lugs, 5/8/6 window covers, seats and brake clearance OK\n";
 }

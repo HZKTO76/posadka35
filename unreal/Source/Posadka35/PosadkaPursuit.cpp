@@ -62,20 +62,23 @@ static void AddBar(APosadkaCivilCar* Unit,int PatrolModel)
     }
 }
 
-static void Flash(APosadkaCivilCar* Unit,UStaticMeshComponent* Shell,double Seconds,int I,bool Night)
+static void Flash(APosadkaCivilCar* Unit,UStaticMeshComponent* Shell,double Seconds,int I,bool Night,Duty Role,bool Released)
 {
-    const double Phase=std::fmod(Seconds+I*.157,.72);
-    const double Pulse=std::fmod(Phase,.36);
-    const bool On=Pulse<.095 || (Pulse>.145 && Pulse<.23);
+    // Перехват — частая двойная вспышка. В поиске одиночная с длинной паузой.
+    const double Period=Role==Duty::Search ? .64 : Role==Duty::Intercept ? .29 : .36;
+    const double Phase=std::fmod(Seconds+I*.157,Period*2.);
+    const double Pulse=std::fmod(Phase,Period);
+    const bool On=!Released && (Pulse<.095 || (Role!=Duty::Search && Pulse>.145 && Pulse<.23));
     TInlineComponentArray<UPointLightComponent*> Lights(Unit);
     for (auto* Light:Lights)
     {
         if (!Light->ComponentHasTag(FName(TEXT("PatrolBeacon")))) continue;
-        const bool Active=On && (Light->GetRelativeLocation().Y<0)==(Phase<.36);
+        // Прикрытие предупреждает одновременно обеими половинами балки.
+        const bool Active=On && (Role==Duty::Cover || (Light->GetRelativeLocation().Y<0)==(Phase<Period));
         if (Active) Light->SetIntensity(Night ? 1550.f : 3600.f);
         if (Light->IsVisible()!=Active) Light->SetVisibility(Active);
     }
-    if (auto* Bar=Lens(Shell,26)) Bar->SetScalarParameterValue(TEXT("Emission"),On ? (Night ? 90.f : 270.f) : .3f);
+    if (auto* Bar=Lens(Shell,26)) Bar->SetScalarParameterValue(TEXT("Emission"),On ? (Night ? 90.f : 270.f) : 0.f);
 }
 }
 
@@ -110,8 +113,7 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
         int32 Level=0;
         if (FParse::Value(FCommandLine::Get(),TEXT("Stars="),Level)) Pursuit.SetStars(Level);
     }
-    if (!Restart && Dt>0 && Driver->WasInputKeyJustPressed(EKeys::F6))
-        Pursuit.SetStars((Pursuit.Stars+1)%(Chase::Capacity+1));
+
 
     const auto BodyAt=[](const AActor* Actor,bool Foot)
     {
@@ -126,11 +128,30 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
     const auto WeatherNow=Weather.Read();
     PosadkaPursuit::World Scene;
     Scene.Context=this;
+    Scene.OnCamera=[](void* Context,const Pose& P)
+    {
+        auto* Mode=static_cast<APosadkaMode*>(Context);
+        auto* PC=Mode->Driver;
+        int32 W=0,H=0;
+        PC->GetViewportSize(W,H);
+        if(W<=0 || H<=0) return true;
+        FVector2D Pixel;
+        const FVector Centre(P.X*100.,P.Y*100.,Mode->Car->GetActorLocation().Z+95.);
+        if(!PC->ProjectWorldLocationToScreen(Centre,Pixel)) return false;
+        // Запас на габарит, высоту профиля дороги и поворот камеры.
+        return Pixel.X>-.16*W && Pixel.X<1.16*W && Pixel.Y>-.25*H && Pixel.Y<1.25*H;
+    };
+    if (!Restart && Dt>0 && Driver->WasInputKeyJustPressed(EKeys::F6))
+        Pursuit.SetStars((Pursuit.Stars+1)%(Chase::Capacity+1),Scene);
+    Scene.Guide=[](void* Context,const Pose& P,Pose& Aim,double& Goal,double Wet)
+    {
+        static_cast<APosadkaMode*>(Context)->Roadblock.Guide(P,Aim,Goal,Wet);
+    };
     Scene.Hidden=[](void* Context,int I,const Occupant& Goal)
     {
         auto* Mode=static_cast<APosadkaMode*>(Context);
         auto* Unit=Mode->Patrols[I];
-        if (!Unit || Unit->IsHidden()) return false;
+        if (!Unit || Unit->IsHidden()) return true;
         FVector To=Goal.Foot && Mode->Walker ? Mode->Walker->GetActorLocation() :
             Mode->Car->GetActorLocation()+FVector(0,0,90);
         return Mode->GetWorld()->LineTraceTestByObjectType(Unit->GetActorLocation()+FVector(0,0,118),To,
@@ -275,6 +296,6 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
             Pursuit.Retire(I);
             continue;
         }
-        PosadkaPursuit::Flash(Unit,Unit->Body,Pursuit.Seconds,I,WeatherNow.Headlights);
+        PosadkaPursuit::Flash(Unit,Unit->Body,Pursuit.Seconds,I,WeatherNow.Headlights,A.Task.Role,I>=Pursuit.Stars);
     }
 }

@@ -94,7 +94,11 @@ struct Card
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
                 if (CanPaintBody && C.HasBodyKit())
                 {
-                    Button(36,Hint,389,40,Action::Open,C.CompactBody ? "Enter    Тюнинг Matiz" :
+                    Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+                        VehicleIndex==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
+                        VehicleIndex==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" :
+                        VehicleIndex==PosadkaLineup::Kalina ? "Enter    Тюнинг «Калины»" :
+                        C.SamaraBody() ? "Enter    Тюнинг «Самары»" : C.CompactBody ? "Enter    Тюнинг Matiz" :
                         "Enter    Обвес «Нивы»",true,C.BodyKitSection());
                     Button(184,Bottom,241,40,Action::OpenPaint,"C    Кузов и диски");
                     return Result;
@@ -105,13 +109,20 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz})
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
+                                         PosadkaLineup::Kalina,PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,
+                                         PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))
                         {
                             Delta=Shift;
-                            HintText=Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
+                            HintText=Target==PosadkaLineup::Twelve ? "Обвесы доступны на «Двенашке»" :
+                                Target==PosadkaLineup::Eleven ? "Обвесы доступны на 2111" :
+                                Target==PosadkaLineup::Ten ? "Обвесы доступны на «Десятке»" :
+                                Target==PosadkaLineup::Kalina ? "Обвесы доступны на «Калине»" :
+                                PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
+                                Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
                         }
                     }
                 }
@@ -139,6 +150,7 @@ struct Card
         }
 
         const auto& S = C.Current();
+        const bool PairTabs=C.PairedHeadlights() && !S.Wheel();
         const char* ApplyLabel=Charge>0 ? "Enter    Купить" : "Enter    Установить";
         Button(Width-701,Bottom,265,40,Action::Compare,"Пробел    Сравнить",C.Comparing);
         Button(Width-429,Bottom,189,40,Action::List,"L    Список деталей",C.Listing);
@@ -152,7 +164,7 @@ struct Card
         if (C.Detail().Dist>0)
         {
             if (S.Wheel() && !C.Magnified) Button(432,Bottom,139,40,Action::Magnify,"I    Крупно");
-            else Button(36,Bottom,216,40,Action::Magnify,C.Magnified ? "I    К карточке" : "I    Рассмотреть",C.Magnified);
+            else Button(36,Bottom,PairTabs ? 179 : 216,40,Action::Magnify,C.Magnified ? "I    К карточке" : "I    Рассмотреть",C.Magnified);
             if (C.Magnified)
             {
                 Box(36,32,342,72,Ink,.81f);
@@ -233,6 +245,24 @@ struct Card
         }
         if (!C.Listing && S.Id==PosadkaNiva::Id)
             Button(Width-316,Top-48,280,38,Action::PickOption,"Del    Снять обвес",false,0);
+        if (!C.Listing && C.SamaraBody() && !S.Wheel())
+        {
+            Button(Width-316,Top-48,280,38,Action::PickOption,
+                   S.Id=="headlights" ? "Del    Заводские фары" : "Del    Заводской вариант",false,0);
+            if (C.SamaraKit())
+                Button(36,Bottom,PairTabs ? 179 : 216,40,Action::NextView,C.RearKitView ? "Tab    Вид спереди" : "Tab    Вид сзади");
+            float U=PairTabs ? 220.f : 260.f;
+            const auto Tab=[&](const char* Key,const char* Label,float Size)
+            {
+                Button(U,Bottom,Size,40,Action::Open,Label,S.Id==Key,C.SectionOf(Key));
+                U+=Size+4;
+            };
+            Tab("kit","Обвесы",82);
+            Tab("fbumper","Перед",66);
+            if (PairTabs) Tab("headlights","Фары",56);
+            Tab("grille","Решётка",85);
+            Tab("rbumper","Зад",PairTabs ? 46 : 66);
+        }
         if (!C.Listing && C.CompactBody && !S.Wheel())
         {
             Button(Width-316,Top-48,280,38,Action::PickOption,
@@ -310,7 +340,7 @@ struct Card
             const float A=Left+48+DX, U=std::max(A,Left), B=std::min(A+244,Left+W)-U;
             if (B<=0) return;
             if (Option.Logo >= 0 && Index >= 0) Logo(Option.Logo,U,Top+98,B,107,(U-A)/244,B/244);
-            else Text(Index<0 ? (C.CompactBody ? "M150" : "САРАЙ") : Option.Brand,U+B/2,Top+154,39,White,B,true);
+            else Text(Index<0 ? (C.SamaraBody() ? S.Options.front().Brand : C.CompactBody ? "M150" : "САРАЙ") : Option.Brand,U+B/2,Top+154,39,White,B,true);
         };
         if (Mixed)
         {
@@ -389,6 +419,29 @@ struct Card
             Begin = I+1;
         }
         Text(Line,Left+14,Top+337+Row*21,17,White,W-28,false);
+        if (S.Id=="headlights" && Row<=3)
+        {
+            Box(Left+16,Top+410,W-32,50,Ink,.62f);
+            Text("МЕНЯЮТСЯ ПАРОЙ",Left+W/2,Top+423,13,Soft,W-44,true);
+            Text("Обвес останется прежним",Left+W/2,Top+445,16,C.Pending() ? Sky : White,W-44,true);
+        }
+        else if (C.SamaraBody() && !S.Wheel() && Row<=3)
+        {
+            // На смешанном комплекте видны и состав, и отличия от установленного.
+            constexpr const char* Keys[]={"fbumper","grille","rbumper"};
+            constexpr const char* Titles[]={"ПЕРЕД","РЕШЁТКА","ЗАД"};
+            for (int I=0;I<3;++I)
+            {
+                const auto Key=Keys[I];
+                const int N=C.Visible().at(Key);
+                const auto& Choice=C.Slots[C.SectionOf(Key)].Options[N];
+                const float U=Left+66+I*104;
+                const bool Changed=N!=C.Installed.at(Key);
+                Box(U-50,Top+410,100,50,Ink,.62f);
+                Text(Titles[I],U,Top+423,13,Soft,94,true);
+                Text(N ? Choice.Brand : "ЗАВОД",U,Top+445,16,Changed ? Sky : White,94,true);
+            }
+        }
         Box(Left+14,Top+468,W-28,1,Rule,.56f);
         Button(Left+14,Top+478,W-28,39,C.Pending()?Action::Apply:Action::List,
                C.Pending() ? ApplyLabel : "L    К списку деталей",true);

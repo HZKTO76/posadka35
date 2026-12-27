@@ -128,8 +128,9 @@ bool APosadkaCivilCar::Build(const TSharedPtr<FJsonObject>& Config)
     // Для 2110 ДПС экспортируется только кузов. Посадка у «Партнёра» общая с ним.
     UStaticMesh* Person = PosadkaCivil::Model(Key==TEXT("dps") ? FString(TEXT("driver_partner")) :
         FString(TEXT("driver_"))+Key);
-    UStaticMesh* Column=PosadkaCivil::Model(TEXT("saray_steering"));
     const int32 ModelIndex=PosadkaFleet::SplitIndex(TCHAR_TO_UTF8(*Key));
+    UStaticMesh* Column=PosadkaCivil::Model(PosadkaLineup::Samara(ModelIndex) && !Config->HasField(TEXT("localOverride")) ?
+        TEXT("samara_steering") : TEXT("saray_steering"));
     if (!Shell || !Dense || !Person || !Column || !ModelIndex) return false;
     // После разрезания номера могут целиком уйти на крышку багажника,
     // стёкла — на двери, а рассеиватели — на отдельные фары.
@@ -178,7 +179,7 @@ bool APosadkaCivilCar::Build(const TSharedPtr<FJsonObject>& Config)
             if (!(*Mount)[K] || !(*Mount)[K]->TryGetNumber(Rest[I][K])) return false;
         if (Rest[I].ContainsNaN() || Rest[I].X*(I<2 ? 1. : -1.)<50. ||
             Rest[I].Y*(I%2 ? 1. : -1.)<30. || FMath::Abs(Rest[I].Z-Tyre)>2.) return false;
-        if (!Imported && ModelIndex==5)
+        if (!Imported && PosadkaLineup::CustomHubs(ModelIndex))
         {
             const auto Hub=PosadkaLineup::Hub(I,ModelIndex);
             Rest[I]=FVector(Hub.X,Hub.Y,Hub.Z);

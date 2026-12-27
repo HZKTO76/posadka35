@@ -76,7 +76,7 @@ def fixtures():
 
 
 def tuning_paths(recipe, source):
-    """Четыре ступицы из MatizStance. Вылет комплекта уже входит в позу Ride."""
+    """Четыре ступицы из FleetWheels. Вылет комплекта уже входит в позу Ride."""
     result, offsets = [], []
     for i, line in enumerate(recipe.read_text(encoding="utf-8-sig").splitlines()):
         shift, *names = line.split()
@@ -107,7 +107,9 @@ def render(args):
     version = args.panels / "lineup.json"
     scale, width_scale, tint, compact = 1., 1., -1, False
     niva = expedition = False
-    cover = ""
+    cover = tyre = ""
+    steering = None
+    gauges = []
     if version.exists():
         info = json.loads(version.read_text())
         if info["source"] != args.model:
@@ -117,6 +119,9 @@ def render(args):
         scale, tint = info["scale"], info["rgb"]
         width_scale, compact = info.get("widthScale", 1.), info.get("compact", False)
         cover = info.get("cover", "")
+        tyre = info.get("tyre", "")
+        steering = info.get("steeringOffset")
+        gauges = info.get("gauges", [])
         niva, expedition = info.get("niva", False), info.get("expedition", False)
         for wheel, position in zip(car["wheels"], info["hubs"]):
             wheel["position"] = position
@@ -126,8 +131,8 @@ def render(args):
     wheel_dir = args.wheels.resolve() if args.wheels else source / "meshes"
     factory = (compact or niva or cover or args.rim_paint) and not args.wheel_build
     if args.wheel_build:
-        if not compact or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
-            raise ValueError("--wheel-build требует Matiz с трассой посадки без штатных колёс и тормозов")
+        if not (compact or cover == "samara") or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
+            raise ValueError("--wheel-build требует Matiz, «Самару», 2110, 2111 или 2112 с трассой посадки без штатных колёс и тормозов")
         wheels, brake_offsets = tuning_paths(args.wheel_build, source)
     elif factory:
         if not args.model or (car.get("localOverride") and not (compact or niva or cover)):
@@ -138,10 +143,10 @@ def render(args):
         finally:
             sys.path.pop(0)
         mixes = garage_rims.read_mix(args.rim_paint) if args.rim_paint else [(-1,)*4]*4
-        if niva:
-            tone = 0xcc7625 if expedition else 0xe2e2d9
+        if niva or cover == "samara":
+            tone = 0xb7bbbc if cover == "samara" else 0xcc7625 if expedition else 0xe2e2d9
             mixes = [(tone if rgb < 0 else rgb, *finish) for rgb, *finish in mixes]
-        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover)
+        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover, tyre)
     else:
         wheels = [[wheel_dir / (wheel["model"] + ".p35")] for wheel in car["wheels"]]
         if len({wheel[0] for wheel in wheels}) != 4:
@@ -204,6 +209,19 @@ def render(args):
         obj = vehicle.place(str(path.with_suffix("")), center, yaw)
         obj.name = path.stem
         ride.body.append(obj)
+    if steering is not None:
+        # Как в PosadkaMode, обод относится к отдельной колонке, не к панели 0.
+        wheel = args.panels.resolve() / "samara_steering" if gauges else source / "meshes" / "saray_steering"
+        obj = vehicle.place(str(wheel), center, yaw)
+        obj.data.transform(Matrix.Translation(point(steering)))
+        ride.body.append(obj)
+        for x, y, z, angle, ratio in gauges:
+            # При смене знака Y в Blender меняется и знак поворота стрелки.
+            part = vehicle.place(str(args.panels.resolve() / "samara_pointer"), center, yaw)
+            part.data = part.data.copy()
+            part.data.transform(Matrix.Translation(point((x, y, z))) @ Matrix.Rotation(angle, 4, 'X')
+                                @ Matrix.Diagonal((1., 1., ratio, 1.)))
+            ride.body.append(part)
     if args.stickers:
         import garage_stickers
         garage_stickers.attach(vehicle, ride.body, args.stickers)
@@ -239,6 +257,12 @@ def render(args):
         light.color, light.use_shadow = color, shadow
         light.use_custom_distance, light.cutoff_distance = True, radius * .01
         aim(op(light.name, light), eye, at)
+
+    if args.inspection_light:
+        light = bpy.data.lights.new("Переноска в салоне", "AREA")
+        light.shape = "DISK"
+        light.energy, light.size = 9., .35
+        aim(op(light.name, light), (-5, 11, 126), (28, -13, 62))
 
     cam = op("Осмотр", bpy.data.cameras.new("Камера"))
     scene.camera = cam
@@ -279,9 +303,10 @@ if __name__ == "__main__":
     parser.add_argument("--panels", type=Path, required=True)
     parser.add_argument("--wheels", type=Path, help="Каталог колёс, иначе модели из meshes")
     parser.add_argument("--stickers", type=Path, help="PosadkaInk::Pixels[0], 2048×2048 BGRA без заголовка")
-    parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz с тормозами из MatizStance")
+    parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz, «Самары», 2110, 2111 или 2112 с тормозами из FleetWheels")
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")
+    parser.add_argument("--inspection-light", action="store_true", help="Подсветить салон для проверки деталей")
     parser.add_argument("--trace", type=Path, required=True)
     parser.add_argument("--paint", type=int, help="Индекс эмали из меню Сарая, только для просмотра")
     parser.add_argument("--bonnet", action="store_true", help="Сборка из модулей Сарая, капот 64°")

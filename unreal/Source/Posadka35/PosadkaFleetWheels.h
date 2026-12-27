@@ -1,5 +1,5 @@
-// Отдельная примерка и сохранение колёс шести машин. Каталог «Сарая» служит
-// источником вариантов, но его установка, краска и ширина колеи не копируются.
+// Колёса шести базовых машин и обвесы отдельных кузовов. Каталог «Сарая»
+// задаёт варианты колёс, его установка, краска и ширина колеи не копируются.
 #pragma once
 
 #include "PosadkaCabin.h"
@@ -7,6 +7,7 @@
 #include "PosadkaLineup.h"
 #include "PosadkaMatizStyle.h"
 #include "PosadkaNivaStyle.h"
+#include "PosadkaSamaraStyle.h"
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -22,14 +23,15 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    static constexpr std::size_t MaxBytes=896;
+    // В полном v6 помещаются девять комплектов и четыре отдельные пары фар.
+    static constexpr std::size_t MaxBytes=1152;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
-              bool Compact=false,bool Niva=false,int Cover=0)
+              bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
         if (Niva && (Model!=1 || Compact || Imported)) return false;
-        if (Cover && (!PosadkaLineup::DaewooCover(Cover) || PosadkaLineup::Cars[Cover].Base!=Model ||
+        if (Cover && (!PosadkaLineup::PressedDisc(Cover) || PosadkaLineup::Cars[Cover].Base!=Model ||
             Compact || Niva || Imported)) return false;
         Catalog Next;
         Next.BodyPaintView=Source.PaintView(0);
@@ -79,28 +81,45 @@ struct FleetWheels
         Next.FactoryHubs=!Imported;
         if (Compact && Imported) return false;
         const bool Steel=Model==1 || Compact || Cover;
+        const bool Samara=PosadkaLineup::SamaraRim(Cover);
+        if (Samara) Next.FactoryTint=0xb7bbbc;
         Next.FactoryAlloy=!Imported && !Steel;
         if (!Imported)
         {
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
             Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск. Шесть радиальных окон колпака, четыре болта на окружности 100 мм." :
+                Cover==PosadkaLineup::Twelve ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
+                PosadkaLineup::TenFamily(Cover) || Cover==PosadkaLineup::Kalina ?
+                    "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
+                Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
                 Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
                 Niva ? "Стальной диск с пятью болтами. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
                 Model==1 ? "Заводская штамповка с вентиляционными отверстиями. Штатный диаметр 14,7 дюйма." :
                 "Литой диск с пятью спицами и полированным ободом. Основу и обод можно покрасить отдельно.";
             for (int D=0;D<4;++D)
-                for (int K=0;K<4;++K) Stock.BySize[D][K]=Cover ?
+                for (int K=0;K<4;++K) Stock.BySize[D][K]=Samara ? PosadkaFactory::Samara(K,D) : Cover ?
                     PosadkaFactory::Daewoo(Cover==PosadkaLineup::Tico,K,D) : Compact ?
                     PosadkaFactory::Compact(K,D) : Niva ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
-            if (Steel) Next.Slots[Next.SectionOf("rimSize")].Options[0].Name=Cover==PosadkaLineup::Tico ? "Штатный R12" : Compact ? "Штатный R13" : "Штатный";
+            if (Steel)
+            {
+                auto& OriginalSize=Next.Slots[Next.SectionOf("rimSize")].Options.front();
+                OriginalSize.Name=Cover==PosadkaLineup::Tico ? "Штатный R12" :
+                    Cover==PosadkaLineup::Twelve ? "Штатный R14" : (Compact || Samara) ? "Штатный R13" : "Штатный";
+                if (Cover==PosadkaLineup::Twelve)
+                    OriginalSize.Description="Штатный комплект 175/65 R14. При смене размера обода внешний диаметр колеса сохраняется.";
+            }
         }
         else Stock.Description="Родные колёса при штатных настройках оси. Для доработок ставится стальной диск с отверстиями.";
-        Next.Installed=Parts(Saved[Model].Options);
+        const auto& ProfileRow=Saved[PosadkaSamara::ProfileSlot(Cover,Model)];
+        Next.Installed=Parts(ProfileRow.Options);
         if (Compact) PosadkaMatiz::Populate(Next,Body);
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
+        // При смене кузова конфигурация обвеса остаётся в профиле.
+        SamaraId=PosadkaLineup::SamaraKit(Cover,FactoryShell) ? Cover : 0;
+        if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId,Headlights[SamaraId]);
         Next.Draft=Next.Installed;
-        Next.WheelLacquer=Saved[Model].Wheels;
+        Next.WheelLacquer=ProfileRow.Wheels;
         SeparateRim=Compact;
         NivaBody=Niva;
         WheelCover=Cover;
@@ -144,12 +163,19 @@ struct FleetWheels
             if (S.Id=="caliper") return {};
         }
         if (S.Id=="tyre" && TrailTyre(Rear)) return PosadkaNiva::TrailTyre(Corner);
-        // У Daewoo и 21214 штатная покрышка отдельная, диск остаётся
+        // У Daewoo, «Самары» и 21214 штатная покрышка отдельная, диск остаётся
         // в своём слоте и при сравнении с заводом.
         if (Original(Rear,Preview) && !((SeparateRim || NivaBody || WheelCover) && S.Id=="rims")) return {};
-        if (Menu.FactoryHubs && S.Id=="tyre" && !Menu.Visible().at(WheelKey("tyre",Rear)) &&
-            !Menu.Visible().at(WheelKey("rims",Rear)) && Menu.Diameter(Rear)==Menu.FactorySize)
-            return (SeparateRim || WheelCover) ? PosadkaFactory::Compact(Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
+        // У 2112 заводской R14 и опция 14,7″ используют один индекс тормозов,
+        // но разные посадочные борта. Меняем шину и обод только выбранной оси.
+        const bool Twelve=WheelCover==PosadkaLineup::Twelve;
+        if (Menu.FactoryHubs && (S.Id=="tyre" || (Twelve && S.Id=="rims")) &&
+            !Menu.Visible().at(WheelKey("tyre",Rear)) && !Menu.Visible().at(WheelKey("rims",Rear)) &&
+            (Twelve ? !Menu.Visible().at(WheelKey("rimSize",Rear)) : Menu.Diameter(Rear)==Menu.FactorySize))
+        {
+            if (S.Id=="rims") return PosadkaFactory::TwelveRim(Corner);
+            return (SeparateRim || WheelCover) ? PosadkaFactory::PressedTyre(WheelCover,Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
+        }
         return Menu.WheelMesh(S,Corner);
     }
 
@@ -173,7 +199,9 @@ struct FleetWheels
     void Commit()
     {
         Row Next{};
-        if (!CurrentModel || Menu.Installed.size()!=Next.size()+(SeparateRim ? Body.size() : 0)+NivaBody) return;
+        const bool HasLights=PosadkaSamara::Paired(SamaraId);
+        const auto Extra=SeparateRim ? Body.size() : SamaraId ? PosadkaSamara::Parts.size()+HasLights : std::size_t(NivaBody);
+        if (!CurrentModel || Menu.Installed.size()!=Next.size()+Extra) return;
         bool Trail=Expedition;
         if (NivaBody)
         {
@@ -181,13 +209,28 @@ struct FleetWheels
             if (It==Menu.Installed.end() || It->second<0 || It->second>1) return;
             Trail=It->second!=0;
         }
-        auto Trim=Body;
-        if (SeparateRim) for (std::size_t I=0; I<Trim.size(); ++I)
+        const auto ReadParts=[&](const auto& Slots,auto& Values)
         {
-            auto It=Menu.Installed.find(PosadkaMatiz::Parts[I].Id);
-            if (It==Menu.Installed.end() || It->second<0 || It->second>=PosadkaMatiz::Parts[I].Count) return;
-            Trim[I]=It->second;
+            for (std::size_t I=0;I<Values.size();++I)
+            {
+                auto It=Menu.Installed.find(Slots[I].Id);
+                if (It==Menu.Installed.end() || It->second<0 || It->second>=Slots[I].Count) return false;
+                Values[I]=It->second;
+            }
+            return true;
+        };
+        int Lamps=0;
+        if (HasLights)
+        {
+            const auto& Pair=PosadkaSamara::Headlamps[0];
+            const auto It=Menu.Installed.find(Pair.Id);
+            if (It==Menu.Installed.end() || It->second<0 || It->second>=Pair.Count) return;
+            Lamps=It->second;
         }
+        auto Trim=Body;
+        PosadkaSamara::Setup Fit{};
+        if (SeparateRim && !ReadParts(PosadkaMatiz::Parts,Trim)) return;
+        if (SamaraId && !ReadParts(PosadkaSamara::Parts,Fit)) return;
         for (std::size_t I=0; I<Next.size(); ++I)
         {
             auto It=Menu.Installed.find(Key(I));
@@ -197,18 +240,21 @@ struct FleetWheels
         for (const auto& Zone:Menu.WheelLacquer) if (!Zone.Valid()) return;
         Body=Trim;
         Expedition=Trail;
-        Saved[CurrentModel]={Next,Menu.WheelLacquer};
+        if (SamaraId) Kits[SamaraId]=Fit;
+        if (HasLights) Headlights[SamaraId]=Lamps;
+        Saved[PosadkaSamara::ProfileSlot(WheelCover,CurrentModel)]={Next,Menu.WheelLacquer};
     }
 
-    std::string Encode() const { return Format(Saved,false,Body,Expedition); }
+    std::string Encode() const { return Format(Saved,false,Body,Expedition,Kits,Headlights); }
 
     bool Restore(const std::string& Bytes)
     {
         std::string_view In(Bytes);
         const bool Legacy=In.starts_with(Version1);
         const bool Extended=In.starts_with(Version3);
-        const bool Trail=In.starts_with(Version4);
-        const auto Header=Legacy ? Version1 : Extended ? Version3 : Trail ? Version4 : Version2;
+        const bool V4=In.starts_with(Version4),V5=In.starts_with(Version5);
+        const bool V6=In.starts_with(Version6);
+        const auto Header=Legacy ? Version1 : Extended ? Version3 : V4 ? Version4 : V5 ? Version5 : V6 ? Version6 : Version2;
         if (In.size()>MaxBytes || !In.starts_with(Header)) return false;
         In.remove_prefix(Header.size());
         Profile Next{};
@@ -240,7 +286,7 @@ struct FleetWheels
         }
         // Каноническая форма одновременно проверяет контрольную сумму и конец файла.
         PosadkaMatiz::Setup Trim{};
-        if (Extended || (Trail && In.starts_with("m150 ")))
+        if (Extended || ((V4 || V5 || V6) && In.starts_with("m150 ")))
         {
             if (!In.starts_with("m150")) return false;
             In.remove_prefix(4);
@@ -257,17 +303,44 @@ struct FleetWheels
             if (!In.starts_with('\n')) return false;
             In.remove_prefix(1);
         }
-        if (Trail && !In.starts_with(TrailRow)) return false;
-        if (Format(Next,Legacy,Trim,Trail)!=Bytes) return false;
+        const bool Trail=(V4 || V5 || V6) && In.starts_with(TrailRow);
+        if (Trail) In.remove_prefix(TrailRow.size());
+        SamaraKits Loaded{};
+        if (V5 || V6) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (!PosadkaLineup::SamaraKit(Id) || !In.starts_with(SamaraRow)) continue;
+            const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
+            if (!In.substr(SamaraRow.size()).starts_with(Name)) continue;
+            In.remove_prefix(SamaraRow.size()+Name.size());
+            for (int& Value:Loaded[Id]) if (!Read(Value)) return false;
+            if (!PosadkaSamara::Valid(Loaded[Id]) || !In.starts_with('\n')) return false;
+            In.remove_prefix(1);
+        }
+        LightSet Lights{};
+        if (V6) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (!PosadkaSamara::Paired(Id) || !In.starts_with(LightRow)) continue;
+            const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
+            if (!In.substr(LightRow.size()).starts_with(Name)) continue;
+            In.remove_prefix(LightRow.size()+Name.size());
+            int& Value=Lights[Id];
+            if (!Read(Value) || Value<1 || Value>=PosadkaSamara::Headlamps[0].Count || !In.starts_with('\n')) return false;
+            In.remove_prefix(1);
+        }
+        if (Format(Next,Legacy,Trim,Trail,Loaded,Lights)!=Bytes) return false;
         Body=Trim;
         Expedition=Trail;
+        Kits=Loaded;
+        Headlights=Lights;
         Saved=Next;
         if (CurrentModel)
         {
-            Menu.Installed=Parts(Saved[CurrentModel].Options);
+            const auto& ProfileRow=Saved[PosadkaSamara::ProfileSlot(WheelCover,CurrentModel)];
+            Menu.Installed=Parts(ProfileRow.Options);
             if (SeparateRim) PosadkaMatiz::Install(Menu.Installed,Body);
             if (NivaBody) Menu.Installed[PosadkaNiva::Id]=int(Expedition);
-            Menu.WheelLacquer=Saved[CurrentModel].Wheels;
+            if (SamaraId) PosadkaSamara::Install(Menu.Installed,Kits[SamaraId],SamaraId,Headlights[SamaraId]);
+            Menu.WheelLacquer=ProfileRow.Wheels;
             Menu.Close();
             Menu.Target=Axle::Both;
             Menu.Section=Menu.Index=0;
@@ -292,6 +365,17 @@ private:
     // В v4 строка Нивы идёт после необязательной M150. При снятии
     // экспедиционного комплекта снова достаточно привычной v2 или v3.
     static constexpr std::string_view Version4="P35WHEELS 4\n",TrailRow="niva 1\n";
+    // В v5 после необязательных M150 и Нивы записываются только изменённые
+    // «Самары». Идентификатор кузова нужен и у 2108 и 2109 с общей базой 2.
+    static constexpr std::string_view Version5="P35WHEELS 5\n",SamaraRow="samara ";
+    using SamaraKits=std::array<PosadkaSamara::Setup,PosadkaLineup::Count>;
+    SamaraKits Kits{};
+    // В v6 после обвесов идут отдельные строки оптики. Для заводских
+    // фар строка не нужна, исходные профили v1–v5 загружаются с нулём.
+    static constexpr std::string_view Version6="P35WHEELS 6\n",LightRow="headlights ";
+    using LightSet=std::array<int,PosadkaLineup::Count>;
+    LightSet Headlights{};
+    int SamaraId=0;
     bool NivaBody=false, Expedition=false;
     PosadkaMatiz::Setup Body{};
     Profile Saved{};
@@ -307,10 +391,14 @@ private:
         for (std::size_t I=0; I<R.size(); ++I) Result.emplace(Key(I),R[I]);
         return Result;
     }
-    static std::string Format(const Profile& Data,bool Legacy,const PosadkaMatiz::Setup& Trim,bool Trail)
+    static std::string Format(const Profile& Data,bool Legacy,const PosadkaMatiz::Setup& Trim,bool Trail,
+                              const SamaraKits& Builds,const LightSet& Lights)
     {
         const bool Extended=Trim!=PosadkaMatiz::Setup{};
-        std::string Text(Legacy ? Version1 : Trail ? Version4 : Extended ? Version3 : Version2);
+        const bool Modified=Builds!=SamaraKits{};
+        const bool CustomLights=Lights!=LightSet{};
+        std::string Text(Legacy ? Version1 : CustomLights ? Version6 : Modified ? Version5 :
+                         Trail ? Version4 : Extended ? Version3 : Version2);
         for (int Model=1; Model<int(Data.size()); ++Model)
         {
             Text+=PosadkaFleet::Cabin(Model).Id;
@@ -331,6 +419,21 @@ private:
             Text+='\n';
         }
         if (Trail) Text+=TrailRow;
+        if (Modified) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (Builds[Id]==PosadkaSamara::Setup{}) continue;
+            Text+=SamaraRow;
+            Text+=PosadkaLineup::Cars[Id].Spec.Type;
+            for (int Value:Builds[Id]) Text+=" "+std::to_string(Value);
+            Text+='\n';
+        }
+        if (CustomLights) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (!Lights[Id]) continue;
+            Text+=LightRow;
+            Text+=PosadkaLineup::Cars[Id].Spec.Type;
+            Text+=" "+std::to_string(Lights[Id])+"\n";
+        }
         std::uint32_t Sum=2166136261u;
         for (unsigned char Byte:Text) Sum=(Sum^Byte)*16777619u;
         Text+="end "+std::to_string(Sum)+"\n";

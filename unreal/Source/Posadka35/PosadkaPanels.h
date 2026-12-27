@@ -42,6 +42,9 @@ struct Shape
 {
     double Nose, Hinge, Height, Lip, Width;
     double LensX, LensY, Grille; // центр фары и полуширина решётки
+    // Вылет бамперов и заднего листа может отличаться от кромки капота.
+    double FrontBumper=Nose,RearBumper=Nose,DeckEdge=Nose;
+    double LensAlong=Nose-.055,GrilleAlong=Nose-.033,GrilleHeight=LensY;
 };
 // Профили 7, 8 и 13 соответствуют трёхдверным кузовам. Неподвижные
 // задние боковины получают деформацию решётки без дверных петель.
@@ -49,26 +52,30 @@ constexpr int Profile(int Variant,int Base)
 {
     return Variant==17 || Variant==18 ? 7 : Variant==12 ? 8 : Variant==8 ? 13 :
         Variant==9 ? 9 : Variant==7 ? 10 : Variant==5 ? 11 : Variant==20 ? 12 :
-        Variant==21 ? 14 : Variant==22 ? 15 : Variant==23 ? 16 : Base;
+        Variant==21 ? 14 : Variant==22 ? 15 : Variant==23 ? 16 : Variant==13 ? 17 :
+        Variant==16 ? 18 : Variant==14 ? 19 : Base;
 }
 constexpr Shape Shapes[]={
     {2.08,.82,.97,.796,.710, .586,.675,.358},
     {2.06,.82,.97,.786,.693, .531,.647,.379},
-    {2.,.98,.94,.636,.705,   .454,.562,.280},
+    {2.044,.87,.971,.778,.722,.478,.6878,.335}, // 2109
     {2.07,1.,.95,.676,.709,  .435,.609,.237},
     {2.16,1.,.97,.696,.718,  .458,.618,.275},
     {2.12,1.04,1.02,.756,.726,.468,.659,.284},
     {2.16,1.,.98,.706,.727,  .468,.628,.284},
     {1.78,.77,1.08,1.,.69,   .570,.810,.430},
-    {2.,.98,.94,.636,.705,   .454,.562,.280},
+    {2.044,.87,.971,.778,.722,.478,.6878,.335}, // 2108
     {2.03,1.02,1.08,1.,.69,  .570,.810,.430},
-    {2.12,1.,.95,.69,.71,    .435,.660,.240},
-    {2.01,1.,1.,.74,.717,    .445,.680,.280},
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.150,2.1014}, // 2111
+    {1.9618,.994,.9695,.6609,.707,.5111,.6356,.393, 2.02,2.02,1.9956,1.875,1.955,.610}, // 1118
     {1.71,.85,.95,.73,.59,   .500,.740,.320},
     {2.,.98,.94,.636,.705,   .454,.562,.280},
     {2.03,.82,.97,.786,.693, .5345,.670,.378}, // 2103
     {1.65,.72,.89,.695,.622, .445,.625,.322}, // Tico SX
-    {2.01,.755,.94,.72,.738, .510,.62,.317}   // Lanos T100
+    {2.01,.755,.94,.72,.738, .510,.62,.317},  // Lanos T100
+    {2.042,.89,.975,.765,.719,.4945,.6927,.335}, // 21099
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.035,1.9895}, // 2112
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.130,2.0845}  // 2110
 };
 
 // Швы штамповки: борт, передняя/средняя/задняя стойки, пояс, крыша,
@@ -76,25 +83,31 @@ constexpr Shape Shapes[]={
 struct Aperture
 {
     double Side,Front,Middle,Back,Belt,Roof,Deck,Top,Bottom;
+    double DeckPin=.71*(Side-.115); // расстояние от центра кузова до петли
+    double DeckHalf=Side-.115; // полуширина подвижного листа между стойками
+    double DeckInset=.027; // глубина крепления замка с учётом ниши номера
 };
 constexpr Aperture Cut[]={
     {.830,.860,-.240,-.783,.950,1.415,-1.800,1.415,.520},
     {.810,.860,-.240,-.778,.950,1.405,-1.290,.960,.565},
-    {.825,.918,-.340,-.798,.920,1.355,-1.120,1.355,.535},
-    {.830,.923,-.300,-.803,.930,1.365,-1.000,1.365,.535},
+    {.813,.801,-.212,-1.018,.920,1.355,-1.016,1.355,.496},
+    {.830,.923,-.300,-.803,.930,1.365,-1.250,1.340,.535,.350}, // 2114, петли у верхней кромки стекла
     {.840,.933,-.200,-.813,.950,1.385,-1.430,1.000,.582},
     {.850,.928,-.180,-.808,1.00,1.465,-1.450,1.060,.582},
     {.850,.933,-.200,-.813,.960,1.405,-1.430,1.010,.582},
     {.810,.680,-.420,-.900,1.080,1.595,-1.500,1.595,.642},
-    {.825,.918,-.485,-.798,.920,1.355,-1.120,1.355,.535},
+    {.813,.801,-.441,-.823,.920,1.355,-1.016,1.355,.496},
     {.810,.93,-.04,-1.,1.08,1.595,-1.75,1.595,.642},
-    {.830,.923,-.30,-.803,.930,1.455,-1.78,1.455,.535},
-    {.835,.93,-.18,-.81,.986,1.47,-1.38,1.03,.56},
+    {.840,.8982,-.1594,-1.0865,.953,1.387,-1.71,1.39,.462,.410,.5541,.0774}, // 2111
+    {.838,.820,-.174,-1.097,.949,1.45,-1.5085,1.0816,.6097,.460,.556,.067}, // 1118
     {.74,.73,-.35,-1.02,.895,1.45,-1.32,1.45,.54},
     {.825,.918,-.485,-.798,.920,1.355,-1.251,.957,.535},
     {.816,.860,-.240,-.778,.95,1.405,-1.29,.96,.565},
     {.690,.640,-.340,-1.015,.88,1.32,-1.48,1.36,.544},
-    {.8255,.660,-.390,-.95,.92,1.376,-1.34,1.40,.59}
+    {.8255,.660,-.390,-.95,.92,1.376,-1.34,1.40,.59},
+    {.809,.805,-.174,-1.015,.945,1.377,-1.425,1.003,.516},
+    {.840,.898,-.174,-1.076,.969,1.387,-1.234,1.3865,.555,.325}, // 2112, петли под задним краем крыши
+    {.840,.898,-.174,-1.076,.969,1.380,-1.4316,1.032,.555} // 2110, петли у нижней кромки стекла
 };
 static_assert(std::size(Cut)==std::size(Shapes));
 static_assert([]{
@@ -168,7 +181,7 @@ struct Panel
         const double Side=Id%2 ? -1.:1.;
         const bool Boot=Id==12,Rear=Id>=10;
         const double Z0=Boot ? H.Deck : Rear ? H.Middle:H.Front;
-        const double Z1=Boot ? -Shapes[Model].Nose : Rear ? H.Back:H.Middle;
+        const double Z1=Boot ? -Shapes[Model].DeckEdge : Rear ? H.Back:H.Middle;
         const double Y0=Boot ? H.Bottom:.205, Y1=Boot ? H.Top:H.Roof;
         const double Gap=Boot ? std::abs(P.Z-Z1) : std::abs(P.X-H.Side*Side);
         if (Gap>.42 || Speed<2. || (Boot ? N.Z : -N.X*Side)<.17) return;
@@ -180,10 +193,10 @@ struct Panel
         const double Closing=(Speed-1.65)*(Boot ? N.Z:-N.X*Side)*Overlap;
         if (Closing<=.4) return;
         Center={Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
-        Half={Boot ? H.Side-.115:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
+        Half={Boot ? H.DeckHalf:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
         Pivot=Boot ? Vec{0,Y1,Z0}:Vec{Center.X,H.Belt-.34,Z0-.023};
-        const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+.027};
-        const Vec Pin=Boot ? Vec{.71*Half.X,0,0}:Vec{0,.196,0};
+        const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+(Boot ? H.DeckInset : .027)};
+        const Vec Pin=Boot ? Vec{H.DeckPin,0,0}:Vec{0,.196,0};
         const auto Local=[&](Vec Anchor)
         {
             const double D=std::max(0.,std::abs((Boot?Anchor.X:Anchor.Z)-Along)-Width);
@@ -214,7 +227,8 @@ struct Panel
         const Shape& S=Shapes[Model];
         const double End=Id==2 ? -1. : 1.;
         const double Facing=std::max(0.,-End*N.Z);
-        const double Offset=std::max(0.,S.Nose-End*P.Z-.25);
+        const double ReachZ=Id==2 ? S.RearBumper : Id==1 ? S.FrontBumper : S.Nose;
+        const double Offset=std::max(0.,ReachZ-End*P.Z-.25);
         const double Corner=std::clamp(1.-Offset/(Width+.36),0.,1.);
         if (End*P.Z<.65 || Corner==0.) return;
         const double Line=std::max(.0,Speed-1.7)*Corner*(Facing+.72*std::abs(N.X));
@@ -234,11 +248,11 @@ struct Panel
             const double Reach=Wing ? S.Width+.055:S.LensX;
             if (Id==5)
             {
-                Center={0,S.LensY,S.Nose-.033}; Half={S.Grille,.087,.045};
+                Center={0,S.GrilleHeight,S.GrilleAlong}; Half={S.Grille,.087,.045};
             }
             else if (Light)
             {
-                Center={Side*Reach,S.LensY,S.Nose-.055};
+                Center={Side*Reach,S.LensY,S.LensAlong};
                 Half={Reach-S.Grille+.01,.087,.057};
             }
             else
@@ -283,13 +297,13 @@ struct Panel
         else
         {
             const bool Narrow=Model==1 && Id==1;
-            Center={0,Narrow?.45:.35,End*(S.Nose-.105)};
+            Center={0,Narrow?.45:.35,End*(ReachZ-.105)};
             Half={S.Width+.15,Narrow?.073:.17,.184};
             for (int I=0;I<4;++I)
             {
                 const double X=(I%2 ? 1.:-1.)*(I<2?.48:.81);
                 const double Share=.19+.26*Local(X);
-                Joint[I].Load({X,Center.Y,End*(S.Nose-(I<2?.055:.30))},Line*Share,I<2?.079:.062);
+                Joint[I].Load({X,Center.Y,End*(ReachZ-(I<2?.055:.30))},Line*Share,I<2?.079:.062);
             }
             Twist=std::clamp(P.X,-.8,.8)*(1.-Broad);
             Stiffness=Line;
@@ -501,6 +515,11 @@ public:
     }
     int SheetBreaks(int I) const { return Parts[I].Metal.Broken(); }
     int Broken(int I) const { return Parts[I].Mask(); }
+    bool HatchOnHinges() const
+    {
+        const auto& Gate=Parts[12];
+        return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
+    }
     void Hit(int Model,Vec Point,Vec Inward,double Speed,double Radius,double Slip=0.)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;

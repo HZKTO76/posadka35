@@ -1,8 +1,10 @@
 // Пост ДПС. Твёрдые блоки участвуют в MoveSwept, лента касается только шин.
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaLineup.h"
 #include "PosadkaRoadblock.h"
 #include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -52,18 +54,19 @@ static void Geometry(UProceduralMeshComponent* Mesh,bool Needles,double T)
     else Mesh->UpdateMeshSection(0,Positions,Normals,UV,Colours,Tangents);
 }
 
-static bool Terrain(UWorld* World,const Pose& At,FTransform& Result)
+static bool Terrain(UWorld* World,const Pose& At,const FVector& Eye,double HalfWidth,FTransform& Result)
 {
     const FVector Anchor(100.*At.X,100.*At.Y,0.);
     const FVector Forward(std::cos(At.Heading),std::sin(At.Heading),0.);
     const FVector Right(-Forward.Y,Forward.X,0.);
+    const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(PoliceStrip),true);
     const auto Ground=[&](double X,double Y,FVector& P)
     {
         const FVector Q=Anchor+(Forward*X+Right*Y)*100.;
         const FVector Ray(0,0,500.);
         FHitResult Hit;
-        if (!World->LineTraceSingleByObjectType(Hit,Q+Ray,Q-Ray,FCollisionObjectQueryParams(ECC_WorldStatic),
-            FCollisionQueryParams(SCENE_QUERY_STAT(PoliceStrip),true)) || Hit.ImpactNormal.Z<.86) return false;
+        if (!World->LineTraceSingleByObjectType(Hit,Q+Ray,Q-Ray,Static,Query) || Hit.ImpactNormal.Z<.86) return false;
         P=Hit.ImpactPoint;
         return true;
     };
@@ -74,7 +77,33 @@ static bool Terrain(UWorld* World,const Pose& At,FTransform& Result)
     // канавы и места с перепадом высоты поперёк полосы.
     const FVector N=FVector::CrossProduct(A-L,R-L).GetSafeNormal();
     if (N.Z<.97 || FMath::Abs(FVector::DotProduct(Shoulder-A,N))>9.) return false;
-    Result=FTransform(FRotationMatrix::MakeFromZX(N,Forward).ToQuat(),A+N*.5);
+    // Даже на прямой линия зрения может идти сквозь насыпь или здание.
+    if (World->LineTraceTestByObjectType(Eye,Shoulder+N*90.,Static,Query) ||
+        World->LineTraceTestByObjectType(Eye,L+N*14.,Static,Query)) return false;
+
+    // Переход из своей полосы в свободный створ и выезд за пост. Проверяем
+    // оба следа колёс и весь габарит с запасом, включая столбы между пробами.
+    const double ClearWidth=FMath::Max(1.,HalfWidth)+.18;
+    if (Bypass+ClearWidth>EndY-.12) return false;
+    const FQuat Rotation=FRotationMatrix::MakeFromZX(N,Forward).ToQuat();
+    const auto Box=FCollisionShape::MakeBox(FVector(180.,100.*ClearWidth,71.));
+    FVector Previous=FVector::ZeroVector;
+    for (int X=-56;X<=16;X+=4)
+    {
+        const double Y=Detour(-X);
+        FVector Left,RightEdge;
+        if (!Ground(X,Y-ClearWidth,Left) || !Ground(X,Y+ClearWidth,RightEdge) ||
+            FMath::Abs(Left.Z-RightEdge.Z)>16.) return false;
+        const FVector CentrePoint=(Left+RightEdge)*.5+N*98.;
+        if (X> -56)
+        {
+            FHitResult Hit;
+            if (FMath::Abs(CentrePoint.Z-Previous.Z)>55. ||
+                World->SweepSingleByObjectType(Hit,Previous,CentrePoint,Rotation,Static,Box,Query)) return false;
+        }
+        Previous=CentrePoint;
+    }
+    Result=FTransform(Rotation,A+N*.5);
     return true;
 }
 
@@ -92,6 +121,21 @@ static UProceduralMeshComponent* AddMesh(AActor* Owner,UMaterialInterface* Mater
 static void AddBarriers(AActor* Owner,UMaterialInterface* Material)
 {
     Geometry(AddMesh(Owner,Material),false,0.);
+    const auto WarningLight=[&](Vec P,float Radius)
+    {
+        auto* Lamp=NewObject<UPointLightComponent>(Owner);
+        Lamp->SetupAttachment(Owner->GetRootComponent());
+        Lamp->SetRelativeLocation(Cm(P));
+        Lamp->SetMobility(EComponentMobility::Movable);
+        Lamp->SetIntensityUnits(ELightUnits::Lumens);
+        Lamp->SetIntensity(330.f);
+        Lamp->SetLightColor(FLinearColor(1.f,.28f,.015f));
+        Lamp->SetSourceRadius(5.f);
+        Lamp->SetAttenuationRadius(Radius);
+        Lamp->SetCastShadows(false);
+        Lamp->RegisterComponent();
+    };
+    WarningLight({StripX,Tip(Pins-1,0.).Y,.18},165.f);
     for (int I=0;I<Blocks;++I)
     {
         auto* B=NewObject<UBoxComponent>(Owner);
@@ -104,17 +148,7 @@ static void AddBarriers(AActor* Owner,UMaterialInterface* Material)
         B->SetGenerateOverlapEvents(false);
         B->SetCanEverAffectNavigation(false);
         B->RegisterComponent();
-        auto* Lamp=NewObject<UPointLightComponent>(Owner);
-        Lamp->SetupAttachment(Owner->GetRootComponent());
-        Lamp->SetRelativeLocation(Cm({-.08,Centre(I).Y+(I ? .465 : -.465),.945}));
-        Lamp->SetMobility(EComponentMobility::Movable);
-        Lamp->SetIntensityUnits(ELightUnits::Lumens);
-        Lamp->SetIntensity(330.f);
-        Lamp->SetLightColor(FLinearColor(1.f,.28f,.015f));
-        Lamp->SetSourceRadius(5.f);
-        Lamp->SetAttenuationRadius(300.f);
-        Lamp->SetCastShadows(false);
-        Lamp->RegisterComponent();
+        WarningLight({-.08,Centre(I).Y+(I ? .465 : -.465),.945},300.f);
     }
 }
 }
@@ -144,7 +178,8 @@ void APosadkaMode::UpdateRoadblock(float Dt,bool Restart)
     Roadblock.Advance(Dt,Traffic,Pursuit,Player,[&](const PosadkaTraffic::Pose& At)
     {
         FTransform Transform;
-        if (!PosadkaRoadblock::Terrain(GetWorld(),At,Transform)) return false;
+        if (!Pursuit.InSight || !PosadkaRoadblock::Terrain(GetWorld(),At,Car->GetActorLocation()+FVector(0,0,115),
+                                                          PosadkaLineup::Layout(Variant).TrafficWidth,Transform)) return false;
         auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/MI_1.MI_1"));
         if (!Material) return false;
         Barricade=GetWorld()->SpawnActor<AActor>();
@@ -156,7 +191,7 @@ void APosadkaMode::UpdateRoadblock(float Dt,bool Restart)
         PosadkaRoadblock::AddBarriers(Barricade,Material);
         SpikeMesh=PosadkaRoadblock::AddMesh(Barricade,Material);
         return true;
-    });
+    },Weather.Read().Wet);
     if (!Roadblock.Active() || !IsValid(Barricade) || !IsValid(SpikeMesh))
     {
         if (Roadblock.Active()) Roadblock.Reset(1.);
@@ -168,7 +203,15 @@ void APosadkaMode::UpdateRoadblock(float Dt,bool Restart)
     TInlineComponentArray<UPointLightComponent*> Warnings(Barricade);
     for (auto* Light:Warnings)
     {
-        const bool Flash=FMath::Fmod(Roadblock.Age+(Light->GetRelativeLocation().Y>150. ? .45 : 0.),.9)<.24;
+        const bool StripEnd=Light->GetRelativeLocation().X< -100.;
+        if (StripEnd && Roadblock.Reach!=Roadblock.PreviousReach)
+        {
+            const auto Point=PosadkaRoadblock::Tip(PosadkaRoadblock::Pins-1,Roadblock.Reach);
+            Light->SetRelativeLocation(PosadkaRoadblock::Cm({Point.X,Point.Y,Point.Z+.14}));
+        }
+        const double Period=Roadblock.Throw>0. ? .46 : .9;
+        const bool Flash=StripEnd ? Roadblock.Throw>0. :
+            FMath::Fmod(Roadblock.Age+(Light->GetRelativeLocation().Y>150. ? Period*.5 : 0.),Period)<Period*.34;
         if (Light->IsVisible()!=Flash) Light->SetVisibility(Flash);
     }
     if (!SpikeMesh->GetNumSections() || Roadblock.Reach!=Roadblock.PreviousReach)

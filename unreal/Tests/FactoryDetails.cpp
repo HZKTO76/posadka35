@@ -77,8 +77,14 @@ void Inspect(const fs::path& File,int Id,int Panel,double Limit=6.)
     for (int Slot=8;Slot<=13;++Slot)
     {
         const int Sign=Slot%2 ? 1 : -1;
-        const auto B=Anchors[Slot-8];
+        auto B=Anchors[Slot-8];
         if (B.A>B.B) continue;
+        // У 2114 повторитель перенесён с носка крыла ближе к двери.
+        if (Id==PosadkaLineup::Torp && Slot<=9)
+        {
+            B.A=103.-4.39; B.B=103.+4.39;
+            B.C=66.-1.96; B.D=66.+1.96;
+        }
         const FactoryDetails::Patch Surface(Storage.at(Paint),Sign,.5*(B.A+B.B),.5*(B.C+B.D));
         double Min=10.,Max=-10.;
         for (unsigned K=Start;K<M.Vertices.size();++K)

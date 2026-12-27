@@ -18,7 +18,7 @@ static int FactoryTint(int Variant)
 void APosadkaMode::SyncFleetPaint()
 {
     if (!Selection || Parts.IsEmpty()) return;
-    auto Next=Enamel.Active && !Enamel.Comparing ? Enamel.Pages[0].Draft : FleetPaint.Saved[Selection];
+    auto Next=Enamel.Active && !Enamel.Comparing ? Enamel.Pages[0].Draft : FleetPaint.Saved[PosadkaSamara::ProfileSlot(Variant,Selection)];
     if (Next.Tint<0) Next.Tint=PosadkaLineup::Cars[Variant].RGB;
     const bool Printed=StickerTexture && !Films.Visible(Stickers).empty();
     if (Next==AppliedBody && Printed==bAppliedStickers) return;
@@ -103,7 +103,7 @@ bool APosadkaMode::CheckFleetPaint()
         }
         return Error.IsEmpty();
     };
-    auto& Installed=FleetPaint.Saved[Selection];
+    auto& Installed=FleetPaint.Saved[PosadkaSamara::ProfileSlot(Variant,Selection)];
     const auto Previous=Installed;
     auto& Menu=FleetWheels.Menu;
     auto PreviousMenu=Menu;
@@ -177,7 +177,7 @@ void APosadkaMode::OpenEnamel(int32 InitialZone)
     if (Selection)
     {
         if (!CanPaintBody()) return;
-        Enamel.OpenFleet(FleetWheels.Menu,FleetPaint.Saved[Selection],FactoryTint(Variant));
+        Enamel.OpenFleet(FleetWheels.Menu,FleetPaint.Saved[PosadkaSamara::ProfileSlot(Variant,Selection)],FactoryTint(Variant));
     }
     else Enamel.Open(Style);
     if (!Enamel.Active) { Error=TEXT("Не удалось открыть редактор эмали"); return; }
@@ -232,7 +232,7 @@ void APosadkaMode::EnamelInput(float Dt)
         bOrbiting=bComparingMouse=false;
         if (Commit && Selection)
         {
-            auto& Installed=FleetPaint.Saved[Selection];
+            auto& Installed=FleetPaint.Saved[PosadkaSamara::ProfileSlot(Variant,Selection)];
             const auto PrevBody=Installed;
             const auto PrevRims=FleetWheels.Menu.WheelLacquer;
             if (!Enamel.ApplyFleet(FleetWheels.Menu,Installed,FactoryTint(Variant)))
@@ -387,12 +387,11 @@ bool APosadkaMode::CheckFleetFilms()
     Stickers.Comparing=false;
     UpdateStickers();
     if (!Printed(true)) return false;
-    if (Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model)
+    if (FleetWheels.Menu.HasBodyKit())
     {
         auto& Menu=FleetWheels.Menu;
-        const bool Niva=Variant==PosadkaNiva::Model;
-        Menu.Focus(Menu.SectionOf(Niva ? PosadkaNiva::Id : "kit"));
-        Menu.Pick(Niva ? 1 : 4);
+        Menu.Focus(Menu.BodyKitSection());
+        Menu.Pick(Menu.SamaraBody() ? 2 : Menu.CompactBody ? 4 : 1);
         SyncStyle();
         if (!Printed(true)) return false;
         Menu.Close();

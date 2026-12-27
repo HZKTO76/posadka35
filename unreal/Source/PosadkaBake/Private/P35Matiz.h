@@ -12,9 +12,40 @@ inline constexpr double A=73.,B=-35.,C=-133.,End=166.,Back=-167.,Waist=96.,Eave=
 struct Shell : Niva::Car
 {
     explicit Shell(int Part) : Niva::Car{false,Part} {}
+    // Одна и та же скруглённая кромка на обеих сопряжённых панелях.
+    // У стойки считаем расстояние поперёк ребра в горизонтальном
+    // сечении, у водостока — в вертикальном. На поясе сдвиг нулевой.
+    static Vec Roll(Vec P)
+    {
+        if (P.Z<=Waist || std::abs(P.Y)<48.) return P;
+        const double S=P.Y<0. ? -1. : 1.;
+        const bool Rear=P.X<0.;
+        const double Direction=Rear ? 1. : -1.;
+        const double T=std::clamp((P.Z-Waist)/(Eave-Waist),0.,1.);
+        const auto Edge=ScreenPoint(Rear,1.,T);
+        const double X=Direction*(P.X-Edge.X),Y=std::abs(P.Y)-Edge.Y;
+        if (std::abs(X)<7. && std::abs(Y)<6.)
+        {
+            const double Width=Rear ? 3.2 : 2.45;
+            const double D=std::max(0.,Width-std::abs(X+Y));
+            const double Round=.68*D*D/(4.*Width)*Smooth(0.,.19,T)*Smooth(1.,.79,T);
+            P.X+=Direction*Round;
+            P.Y-=S*Round;
+        }
+        if (P.Z>137.)
+        {
+            const double D=std::max(0.,4.6-std::abs(Eave-P.Z+std::abs(P.Y)-54.));
+            const double Radius=std::hypot(Eave-P.Z,std::abs(P.Y)-54.);
+            const double Round=D*D/(4.*4.6)*Smooth(-8.,0.,X)*Smooth(5.,2.,Radius);
+            P.Y-=S*.48*Round;
+            P.Z-=.42*Round;
+        }
+        return P;
+    }
     // Завал водостоков и плавный сход крыши к рамкам стёкол.
     static Vec Profile(Vec P)
     {
+        P=Roll(P);
         const double Q=std::abs(P.Y);
         const double Rear=Smooth(-75.,-126.,P.X);
         const double Drop=2.15*Rear+3.05*Smooth(-36.,14.,P.X);
@@ -30,7 +61,12 @@ struct Shell : Niva::Car
             const double Edge=ScreenPoint(!Front,.5+.5*V,1.).X;
             const double Span=Front ? 8.5 : 9.5;
             const double Slope=Front ? .34+.11*V*V : .43+.04*V*V;
-            const double D=std::max(0.,Span-std::abs(P.X-Edge));
+            // На боковом окне нет стыка с крышей в сечении X=Edge.
+            // Не продолжаем линию излома поперёк стекла и задней стойки.
+            const double Radius=6.*Smooth(51.,56.5,Q);
+            double Offset=std::abs(P.X-Edge);
+            if (Offset<Radius) Offset=.5*(Radius+Offset*Offset/Radius);
+            const double D=std::max(0.,Span-Offset)*Smooth(57.,54.,Q);
             P.Z-=Smooth(119.,134.,P.Z)*Slope*D*D/(4.*Span);
         }
         return P;
@@ -233,9 +269,30 @@ struct Shell : Niva::Car
         }
     }
     static double CentralPost(double T){return B-3.38*T;}
+    template<class Aperture>
+    void FramedWindow(Vec Outside,int W,Aperture At)
+    {
+        // Три ряда по ширине штамповки между ребром и резиной.
+        // Контур резины и само стекло строятся штатным способом.
+        const auto Lip=[&](double U,double V,double D)
+        {
+            return At(U,V,-1.,0.)*(1.-D)+At(U,V,0.,0.)*D;
+        };
+        for (int K=0;K<4;++K)
+            Grid(Paint,K%2 ? 24 : W,2,Outside,[&](double U,double V)
+            {
+                const double A0=K==1 || K==2 ? 1.-U : U;
+                const double B0=K==0 || K==3 ? 0. : 1.;
+                return Lip(K%2 ? B0 : A0,K%2 ? A0 : B0,V*.60);
+            });
+        Window(Outside,W,[&](double U,double V,double Inset,double Lift)
+        {
+            return Inset<0. ? Lip(U,V,.60) : At(U,V,Inset,Lift);
+        },Seal,24);
+    }
     void SidePane(int S,bool RearSide)
     {
-        Window(Right*S,32,[&](double U,double V,double Inset,double Lift)
+        FramedWindow(Right*S,32,[&](double U,double V,double Inset,double Lift)
         {
             const bool Edge=Inset<0.;
             const double Corner=.72*std::pow(V,7.)*std::pow(2.*U-1.,8.);
@@ -251,7 +308,7 @@ struct Shell : Niva::Car
                 R-=(RearSide ? 3. : 6.35)*Round;
             }
             return Upper(S,std::lerp(L,R,U),T,Lift);
-        },Seal,24);
+        });
         Grid(Seal,2,24,Right*S,[&](double U,double T)
             {return Upper(S,CentralPost(T)+(RearSide ? -1 : 1)*(.18+.21*U),T,.018-.55*U);});
     }
@@ -313,17 +370,17 @@ struct Shell : Niva::Car
         for (int K=0;K<12;++K)
         {
             const double T=K/12.,Next=(K+1)/12.;
-            Rod(At(T,.32),At(Next,.32),.36,Seal);
+            Rod(At(T,.37),At(Next,.37),.36,Seal);
             Rod(At(T,.67),At(Next,.67),.41,Black);
         }
         for (int I:{-1,1}) Rod(At(.5,1.68),At(.5+I*.26,.68),.39,Black);
     }
     void Glazing(bool RearSide)
     {
-        Window(Forward*(RearSide ? -1. : 1.),36,[&](double U,double V,double Inset,double Lift)
+        FramedWindow(Forward*(RearSide ? -1. : 1.),36,[&](double U,double V,double Inset,double Lift)
         {
             return RearSide ? RearAperture(U,V,Inset,Lift) : FrontAperture(U,V,Inset,Lift);
-        },Seal,24);
+        });
         const auto Wiper=[&](double Foot,double Start,double Finish)
         {
             auto P=[&](double T)

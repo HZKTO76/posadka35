@@ -137,6 +137,55 @@ void Save(const fs::path& Path,std::span<const FSection> Sections)
     assert(File);
 }
 
+void CheckTwelve(const std::vector<FSection>& Source,const FSection& Tyre,int Corner,const fs::path& Output)
+{
+    std::vector<FRefinedSection> Storage;
+    std::vector<FSection> Rim;
+    assert(MatizRim::BuildTwelve(Corner,Storage,Rim));
+    assert(Rim.size()==3 && Rim[0].Material==14 && Rim[1].Material==15 && Rim[2].Material==1);
+    assert(Tyre.Material==1);
+    double Seat=100,Lip=0,Tread=0,Width=0;
+    for (unsigned I=0; I<Tyre.NumVertices; ++I)
+    {
+        const auto V=Tyre.Vertex(I);
+        Seat=std::min(Seat,FactoryRim::Radius(V));
+        Tread=std::max(Tread,FactoryRim::Radius(V));
+        Width=std::max(Width,std::abs(double(V.Position[1])));
+    }
+    for (unsigned I=0; I<Rim[1].NumVertices; ++I)
+        Lip=std::max(Lip,FactoryRim::Radius(Rim[1].Vertex(I)));
+    assert(std::abs(Seat-20.17)<.001 && std::abs(Lip-Seat-.20)<.001);
+    assert(std::abs(Tread-28.48)<.001 && std::abs(Width*20.*PosadkaLineup::WheelWidthScale(PosadkaLineup::Twelve)-175.)<.002);
+    // Заводское клеймо остаётся на внешней стороне выбранного борта.
+    std::vector<FVertex> Detail;
+    assert(Sidewall::Detail(Corner ? 1 : -1,Source,Detail,"175/65 R14") && !Detail.empty());
+    assert(Detail.size()<Tyre.NumVertices);
+    for (unsigned I=0;I<Detail.size();++I)
+    {
+        MatizRim::Bead14(Detail[I]);
+        const auto V=Tyre.Vertex(Tyre.NumVertices-unsigned(Detail.size())+I);
+        assert(!std::memcmp(V.Position,Detail[I].Position,sizeof(V.Position)));
+    }
+    for (const auto& S:{Rim[0],Rim[1],Rim[2],Tyre})
+    for (unsigned I=0;I<S.NumIndices;I+=3)
+    {
+        const auto A=S.Vertex(S.IndexAt(I)),B=S.Vertex(S.IndexAt(I+1)),C=S.Vertex(S.IndexAt(I+2));
+        for (const auto* N:{A.Normal,B.Normal,C.Normal})
+        {
+            assert(std::abs(std::hypot(N[0],N[1],N[2])-1.)<1.e-5);
+            double Dot=0;
+            for (int K=0;K<3;++K)
+            {
+                const int U=(K+1)%3,V=(K+2)%3;
+                Dot+=((B.Position[U]-A.Position[U])*(C.Position[V]-A.Position[V])-
+                      (B.Position[V]-A.Position[V])*(C.Position[U]-A.Position[U]))*N[K];
+            }
+            assert(Dot<0.);
+        }
+    }
+    if (!Output.empty()) Save(Output/(PosadkaFactory::TwelveRim(Corner)+".p35"),Rim);
+}
+
 void CheckFit(const FSection& Assembled,bool Steel,int Corner,const fs::path& Output)
 {
     constexpr double Radius[]={21.9,23.7,18.9,21.3};
@@ -216,6 +265,17 @@ int main(int argc,char** argv)
                 return true;
             }));
             assert(Baked==5);
+            int Stamps=0;
+            assert(MatizRim::BakeTyres(Name,Parts,[&](const std::string& Key,const auto& Mesh)
+            {
+                const int Ids[]={PosadkaLineup::Tico,PosadkaLineup::Lanos,PosadkaLineup::SamaraBase,PosadkaLineup::Twelve};
+                assert(Stamps<4 && Mesh.size()==1 && Mesh[0].NumVertices);
+                if (Ids[Stamps]==PosadkaLineup::Twelve) CheckTwelve(Parts,Mesh.front(),Corner.back()=='r',Output);
+                assert(Key==PosadkaFactory::PressedTyre(Ids[Stamps++],Corner.back()=='r'));
+                if (!Output.empty()) Save(Output/(Key+".p35"),Mesh);
+                return true;
+            }));
+            assert(Stamps==4);
         }
         const auto S=Parts.front();
         FRefinedSection Out;

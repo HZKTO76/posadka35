@@ -2,6 +2,12 @@
 #include "../Source/Posadka35/PosadkaStickers.h"
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "../Source/PosadkaBake/Private/P35Matiz.h"
+#include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
+#include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
+#include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
+#include "../Source/PosadkaBake/Private/P35TenBumpers.h"
+#include "../Source/PosadkaBake/Private/P35ElevenTail.h"
+#include "../Source/PosadkaBake/Private/P35KalinaBumpers.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -17,14 +23,14 @@ using PosadkaStickers::Point;
 struct Sample { double Y,Roof,X,Hood,Front,Rear; };
 constexpr Sample Measured[]={
     {80,146,132,90,210,210},
-    {81.6,145.5,143,95.6,206,202},{83.3,140.5,148,88.6,204,199},
-    {84,141.5,152,90.6,211,205},{85.2,143.5,157,92.8,220,215},
-    {84.8,151.5,149,102.8,200,193},{86.2,146.8,157,93.8,220,215},
-    {85,150.4,154,90.8,214,210},{83.2,95,148,88,204,199},
+    {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,205.2,192.1},
+    {79.55,140.06,152,90.56,213.27,194.44},{85.2,143.5,157,92.8,220,215},
+    {80.88,149.73,149,89.86,200.21,200.87},{86.2,146.8,157,93.8,220,215},
+    {82.3,141.94,152,87.01,211.73,213.31},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
-    {81.6,145.5,145,98,207,202},{83.2,140.5,148,88,204,199},
-    {85.2,140.8,156,91.7,215,215},{85.2,144.8,157,92.8,220,215},
-    {85.2,143.5,157,92.8,220,215},{84,142.8,152,90.6,211,206},
+    {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
+    {80.8,139.44,156,88.5,205.2,212.},{82.3,140.79,152,87.01,211.73,206.34},
+    {80.55,140.87,152,92.65,213.29,212.11},{82.3,142.51,152,87.01,211.73,196.84},
     {81.2,164,128,108.4,179,179},{81.2,164,128,108.4,179,179},
     {86.2,143.8,157,90.8,220,215},{73.6,148.5,127,89.7,173.4,174.7},
     {81.6,145.5,143,95.6,205,202},{69,139.5,112.6,84.1,166.5,167},
@@ -111,6 +117,218 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Kalina)
+        {
+            namespace Shell=PosadkaBake::KalinaShape;
+            namespace Panels=PosadkaBake::KalinaPanels;
+            const auto OnSheet=[&](Shell::V3 P){Check({P.X,P.Y,P.Z});};
+            if (Face==5)
+            {
+                for (double T:{-.96,-.78,-.43,0.,.31,.56,.85,.96})
+                    for (double Along:{0.,.05,.19,.44,.69,.88,1.})
+                    {
+                        OnSheet(Shell::RoofPoint(T,Along));
+                        OnSheet(Panels::Hood(T,Along));
+                        // За скруглённую кромку крышки луч из верхнего
+                        // ракурса не попадает. Её проверяем на виде сзади.
+                        if (Along>=.19) OnSheet(Panels::Ledge(T,Along));
+                    }
+            }
+            else if (Face==1 || Face==3)
+            {
+                for (double X:{-101.,-76.,-38.,8.,63.,81.})
+                    for (double Z:{32.,48.,67.,82.,90.})
+                        if (X>=Shell::RearCut(Z)) OnSheet(Shell::Side(Side,X,Z));
+            }
+            else
+            {
+                for (int S:{-1,1}) for (double Across:{.05,.26,.39,.54,.65,.72})
+                    for (double Along:{.14,.39,.63,.87,.97})
+                        OnSheet(PosadkaBake::KalinaBumpers::Surface(Side,S,0,Across,Along));
+                if (Face==2)
+                    for (double T:{-.92,-.51,-.3,0.,.49,.84})
+                        for (double Along:{0.,.12,.3,.51,.7,.87,1.}) OnSheet(Panels::Boot(T,Along));
+            }
+        }
+        if (PosadkaLineup::TenFamily(Id))
+        {
+            const bool Hatch=Id==PosadkaLineup::Twelve,Wagon=Id==PosadkaLineup::Eleven;
+            if (Face==5)
+            {
+                if (Wagon)
+                {
+                    Check({-175.86,0.,139.68});
+                    Check({-169.,0.,140.30});
+                    Check({-140.,-54.,137.65});
+                    Check({-105.,25.,140.48});
+                    Check({-70.,54.,138.85});
+                    Check({-30.,54.,139.04});
+                    Check({-20.,45.,139.74});
+                    Check({15.,45.,134.99});
+                }
+                else if (Hatch)
+                {
+                    Check({-192.,50.,96.53});
+                    Check({-185.,25.,101.08});
+                    Check({-180.,0.,103.06});
+                    Check({-126.,0.,139.50});
+                    Check({-124.,25.,139.69});
+                    Check({-115.,50.,139.68});
+                    Check({-110.,25.,140.94});
+                    Check({-90.,25.,141.07});
+                    Check({-70.,54.,138.83});
+                    Check({-30.,54.,139.58});
+                    Check({-20.,45.,141.15});
+                    Check({15.,45.,135.05});
+                }
+                else
+                {
+                    Check({-200.,50.,94.82});
+                    Check({-195.,40.,97.32});
+                    Check({-160.,20.,101.67});
+                    Check({-90.,50.,135.});
+                    Check({-70.,25.,138.08});
+                    Check({-30.,54.,138.08});
+                    Check({-20.,45.,139.74});
+                    Check({15.,45.,134.99});
+                }
+                Check({110.,25.,95.22});
+                Check({165.,45.,84.07});
+                Check({180.,0.,81.42});
+                Check({190.,45.,78.23});
+                Check({195.,25.,77.03});
+                Check({200.,45.,72.61});
+                Check({203.,0.,72.6});
+            }
+            if (Face==1 || Face==3)
+            {
+                if (Wagon)
+                {
+                    Check({-140.,80.59*Side,85.});
+                    Check({-161.,77.63*Side,89.});
+                    Check({-155.,80.15*Side,65.});
+                    Check({-170.,73.58*Side,95.});
+                    Check({-175.,73.65*Side,92.});
+                    Check({-185.,78.81*Side,75.});
+                    Check({-189.,74.86*Side,85.});
+                    Check({-189.,72.63*Side,89.});
+                    Check({-195.,79.13*Side,40.});
+                }
+                Check({-65.,77.22*Side,26.});
+                Check({-51.,80.98*Side,87.});
+                Check({16.,81.91*Side,56.});
+                Check({49.,79.5*Side,35.});
+                Check({49.,79.99*Side,87.});
+            }
+            if (Face==2 || Face==4)
+            {
+                if (Hatch && Face==2)
+                {
+                    Check({-193.21,54.,60.});
+                    Check({-196.91,-25.,75.});
+                    Check({-197.28,0.,90.});
+                    Check({-193.54,45.,95.});
+                    Check({-191.19,-25.,98.});
+                    Check({-185.74,45.,100.});
+                    Check({-183.78,0.,102.});
+                }
+                const PosadkaBake::TenBumpers::Bumper Cover{Face==4,0,Wagon};
+                for (int I:{-58,-35,-12,12,35,58}) for (int J:{7,17,20,24,26})
+                {
+                    const auto P=Cover.Surface(I,J);
+                    Check({P.Position[0]+(Hatch && Face==2 ? 9.5 : 0.),P.Position[1],P.Position[2]});
+                }
+                if (Wagon && Face==2)
+                {
+                    for (int I:{0,33,54,56,57,59,62,64}) for (int J:{6,10,15,18,22,29,37,42})
+                    {
+                        const auto P=Cover.Surface(I,J);
+                        Check({P.Position[0],P.Position[1],P.Position[2]});
+                    }
+                    for (double A:{-55.,-30.,0.,25.,34.,49.}) for (double Z:{47.43,53.,60.65,81.,86.,92.,96.,99.32})
+                    {
+                        const auto P=PosadkaBake::Eleven::Tail(A,Z);
+                        Check({P.X,P.Y,P.Z});
+                    }
+                }
+            }
+        }
+        if (Id==PosadkaLineup::Fifteen)
+        {
+            if (Face==5)
+            {
+                Check({-70.,25.,139.22});
+                Check({15.,45.,136.3});
+                Check({110.,25.,97.62});
+                Check({180.,45.,82.77});
+                Check({190.,0.,78.6});
+                Check({195.,25.,75.88});
+                Check({200.,45.,74.89});
+                Check({205.,0.,70.21});
+            }
+            if (Face==1 || Face==3)
+            {
+                Check({-65.,75.76*Side,26.});
+                Check({16.,80.35*Side,56.});
+                Check({49.,78.47*Side,87.});
+            }
+            if (Face==2 || Face==4)
+            {
+                for (int I:{-37,-18,18,37}) for (int J:{7,17,20,40,44})
+                {
+                    const auto P=Face==2 ? PosadkaBake::FifteenBumper::At(I,J,false) :
+                        PosadkaBake::TorpBumpers::Bumper{true}.At(I,J,false);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
+        if (Id==PosadkaLineup::Torp)
+        {
+            if (Face==5)
+            {
+                Check({-90.,25.,137.29});
+                Check({15.,45.,135.23});
+                Check({110.,25.,95.74});
+                Check({185.,0.,84.04});
+                Check({190.,45.,83.1});
+                Check({195.,0.,79.99});
+                Check({200.,25.,75.53});
+                Check({205.,0.,70.86});
+            }
+            if (Face==1 || Face==3)
+            {
+                Check({-65.,75.42*Side,26.});
+                Check({16.,79.34*Side,56.});
+                Check({49.,77.3*Side,87.});
+            }
+            if (Face==2 || Face==4)
+            {
+                const PosadkaBake::TorpBumpers::Bumper Cover{Face==4};
+                for (int I:{-37,-18,18,37}) for (int J:{7,17,20,40,44})
+                {
+                    const auto P=Cover.At(I,J,false);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
+        if (PosadkaLineup::Samara(Id))
+        {
+            if (Face==5)
+            {
+                Check({185.,0.,Id==13 ? 82.76 : Id==12 ? 83.53 : 84.43});
+                Check({190.,0.,Id==13 ? 81.72 : Id==12 ? 82.71 : 83.68});
+                Check({195.,0.,Id==13 ? 80.04 : Id==12 ? 81.19 : 82.35});
+            }
+            if (Face==2 || Face==4)
+            {
+                const PosadkaBake::SamaraBumpers::Shell Cover{Face==4,Id==13};
+                for (int I:{-24,-18,18,24}) for (int J:{7,17,35,38})
+                {
+                    const auto P=Cover.At(I,J,false);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
         if (Id==PosadkaLineup::Matiz)
         {
             using Body=PosadkaBake::Matiz::Shell;

@@ -13,6 +13,23 @@ using PosadkaTraffic::Sq;
 struct Vec { double X,Y,Z; };
 constexpr double StripX=-4.45,StartY=1.10,EndY=-1.67,ThrowTime=.62;
 constexpr int Pins=20,Blocks=2;
+// Центр свободного проезда слева от последней иглы. Используется также
+// при проверке рельефа и при выборе траектории самих экипажей.
+constexpr double Bypass=-3.26;
+inline double Detour(double Distance)
+{
+    const double U=std::clamp((55.-Distance)/38.,0.,1.);
+    return Bypass*U*U*(3.-2.*U);
+}
+
+// Сначала время распознавания маячков, затем торможение до остановки.
+// Оставляем ещё длину носа машины, вылет ленты и запас на один длинный кадр.
+inline double Warning(double Speed,double Wet)
+{
+    const double Rain=std::clamp(Wet,0.,1.);
+    return (1.45+.22*Rain)*Speed+Speed*Speed/(2.*(6.5-2.25*Rain))+11.;
+}
+
 constexpr Vec Half{.285,.635,.41};
 constexpr Vec Centre(int I) { return {0.,.87+1.30*I,Half.Z}; }
 constexpr Vec Tip(int I,double T)
@@ -36,9 +53,32 @@ struct Block
     bool Active() const { return Path>=0; }
     void Reset(double Delay=0.) { *this=Block{}; Wait=Delay; }
 
+    // Свободный проход проверяем и при установке, и перед броском.
+    // За время подхода там может оказаться встречный или аварийный автомобиль.
+    static bool Passable(const Pose& Here,double Range,double Speed,const Flow& Roads,
+                         const PosadkaPursuit::Chase& Chase,bool Placing)
+    {
+        const double C=std::cos(Here.Heading),S=std::sin(Here.Heading);
+        const double Horizon=std::min(6.,Range/std::max(7.,Speed)+.8);
+        const auto Clear=[&](const auto& A)
+        {
+            if (!A.Active()) return true;
+            const auto B=PosadkaTraffic::Body(A.Car);
+            const double U=(B.X-Here.X)*C+(B.Y-Here.Y)*S;
+            const double V=(B.Y-Here.Y)*C-(B.X-Here.X)*S;
+            if (Placing && Sq(U,V)<=16.*16.) return false;
+            const double X=U+Horizon*(B.Vx*C+B.Vy*S);
+            const double Y=V+Horizon*(B.Vy*C-B.Vx*S);
+            return std::min(U,X)>16. || std::max(U,X)< -44. ||
+                   std::min(V,Y)>-.9 || std::max(V,Y)<Bypass-2.35;
+        };
+        return std::all_of(Roads.Slots.begin(),Roads.Slots.end(),Clear) &&
+               std::all_of(Chase.Units.begin(),Chase.Units.end(),Clear);
+    }
+
     template<class Mount>
     void Advance(double Dt,const Flow& Roads,const PosadkaPursuit::Chase& Chase,
-                 const Occupant& Player,Mount Install)
+                 const Occupant& Player,Mount Install,double Wet=0.)
     {
         if (Chase.Stars<3 || Player.Foot) { Reset(); return; }
         if (!(Dt>0.) || !std::isfinite(Dt)) return;
@@ -48,30 +88,38 @@ struct Block
         {
             Wait=std::max(0.,Wait-Dt);
             const auto& Track=Chase.Ahead;
-            if (Wait>0. || Chase.Lost>4. || Track.Path<0 || Track.Path>=int(Roads.Roads.size()) ||
-                Track.Gap>4.5 || Track.Alignment<.4) return;
+            if (Wait>0. || Chase.Lost>0. || Track.Path<0 || Track.Path>=int(Roads.Roads.size()) ||
+                Track.Gap>2.8 || Track.Alignment<.88) return;
             const auto& R=Roads.Roads[Track.Path];
-            const double Lead=std::clamp(96.+Speed*2.9,105.,177.);
+            const double Minimum=std::max(84.,Warning(Speed,Wet));
+            if (Minimum>210. || (Speed>0. && Player.Vx*std::cos(Player.Heading)+Player.Vy*std::sin(Player.Heading)<.8*Speed)) return;
+            const double Lead=std::clamp(96.+Speed*(2.65+.48*std::clamp(Wet,0.,1.)),std::max(105.,Minimum),210.);
             // Не ставим за крутым изгибом, на перекрёстке или рядом с транспортом.
             for (int J=0;J<12;++J)
             {
                 const double D=Lead+8.*((J+1)/2)*(J%2 ? 1. : -1.);
-                if (D<std::max(78.,Speed*2.5) || D>210. || D>R.Length*.6 ||
+                if (D<Minimum || D>210. || D>R.Length*.6 ||
                     (!R.Loop && Track.S+D+12.>R.Length)) continue;
                 const double S=R.Wrap(Track.S+D);
                 const auto Here=R.Sample(S,6);
                 const double DX=Here.X-Player.X,DY=Here.Y-Player.Y;
-                if (DX*std::cos(Player.Heading)+DY*std::sin(Player.Heading)<.72*D ||
-                    std::cos(R.Bearing(S-16.)-Here.Heading)<.966 ||
-                    std::cos(R.Bearing(S+12.)-Here.Heading)<.966) continue;
+                const double C=std::cos(Here.Heading),Sn=std::sin(Here.Heading);
+                if (DX*std::cos(Player.Heading)+DY*std::sin(Player.Heading)<.90*D ||
+                    DX*C+DY*Sn<Minimum-1.e-6) continue;
+                // Прямая между началом и концом не должна срезать угол квартала.
+                // Проверяем середину всей дуги, включая S-образные изгибы.
+                bool ClearArc=true;
+                for (double Ahead=0.;Ahead<=D+12.;Ahead+=5.)
+                {
+                    const auto P=R.At(Track.S+Ahead);
+                    if (std::cos(R.Bearing(P.S)-Here.Heading)<.95 ||
+                        std::abs((P.X-Player.X)*DY-(P.Y-Player.Y)*DX)>D*3.)
+                    { ClearArc=false; break; }
+                }
+                if (!ClearArc) continue;
                 const auto Junction=R.Near(R.Wrap(S-17.));
                 if (Junction.Id && Junction.Gap<41.) continue;
-                const auto Clear=[&](const auto& A)
-                {
-                    return !A.Active() || Sq(A.Car.X-Here.X,A.Car.Y-Here.Y)>16.*16.;
-                };
-                if (!std::all_of(Roads.Slots.begin(),Roads.Slots.end(),Clear) ||
-                    !std::all_of(Chase.Units.begin(),Chase.Units.end(),Clear) || !Install(Here)) continue;
+                if (!Passable(Here,D,Speed,Roads,Chase,true) || !Install(Here)) continue;
                 Origin=Here;
                 Along=S;
                 Path=Track.Path;
@@ -90,7 +138,12 @@ struct Block
         }
         Distance=Left<0. ? -1. : Range;
         PreviousReach=Reach;
-        if (Throw>0. || (Left>0. && Range<std::max(39.,18.+Speed*2.1)))
+        const double Side=Y*std::cos(Origin.Heading)-X*std::sin(Origin.Heading);
+        const double Closing=Player.Vx*std::cos(Origin.Heading)+Player.Vy*std::sin(Origin.Heading);
+        // Датчик в самом створе. Нельзя начинать бросок сбоку или под осями
+        // после выезда из двора. Начатая раскладка всегда завершается.
+        if (Throw>0. || (Left>9.+Speed*ThrowTime && std::abs(Side)<5. && Closing>=0. &&
+                         Range<std::max(39.,18.+Speed*2.1) && Passable(Origin,Range,Speed,Roads,Chase,false)))
         {
             Throw=std::min(1.,Throw+Dt/ThrowTime);
             Reach=Throw*(2.-Throw);
@@ -104,7 +157,8 @@ struct Block
         if (I<0 || I>=4) return false;
         const Wheel Last=Wheels[I];
         Wheels[I]=Now;
-        if (!Active() || (!Now.Ground && !Last.Ground) || Reach<.22) return false;
+        if (!Active() || Reach<.22) return false;
+        if (!Now.Ground && !Last.Ground && (Now.Clearance<0. || Last.Clearance<0.)) return false;
         double Begin=PreviousReach>=.22 ? 0. : (.22-PreviousReach)/(Reach-PreviousReach);
         double End=1.;
         if (!Last.Ground || !Now.Ground)
@@ -115,6 +169,7 @@ struct Block
             {
                 const double StartGap=(Last.Ground ? 0. : Last.Clearance)-Tip(0,PreviousReach).Z;
                 const double EndGap=(Now.Ground ? 0. : Now.Clearance)-Tip(0,Reach).Z;
+                if (StartGap>0. && EndGap>0.) return false;
                 if (StartGap>0.) Begin=std::max(Begin,StartGap/(StartGap-EndGap));
                 if (EndGap>0.) End=StartGap/(StartGap-EndGap);
                 if (End<Begin) return false;
@@ -129,6 +184,30 @@ struct Block
             if (Sq(X+T*U,Y+T*V)<=.094*.094) return true;
         }
         return false;
+    }
+
+    // Предупреждение для ДПС задаётся в координатах поста, не по ID маршрута.
+    // Несколько полос могут вести к одному и тому же створу с разных сторон.
+    void Guide(const Pose& Car,Pose& Aim,double& Goal,double Wet) const
+    {
+        if (!Active()) return;
+        const double C=std::cos(Origin.Heading),S=std::sin(Origin.Heading);
+        const double DX=Car.X-Origin.X,DY=Car.Y-Origin.Y;
+        const double X=DX*C+DY*S,Y=DY*C-DX*S;
+        const double Alignment=std::cos(Car.Heading-Origin.Heading);
+        const double Sign=Alignment<0. ? -1. : 1.;
+        const double D=-X*Sign;
+        if (D< -11. || Y<Bypass-1.25 || Y>4.4 || std::abs(Alignment)<.65) return;
+        const double Rain=std::clamp(Wet,0.,1.);
+        const double Crawl=11.-2.5*Rain;
+        const double Cap=std::sqrt(Sq(Crawl,0.)+2.*(5.8-1.8*Rain)*std::max(0.,D-42.));
+        Goal=std::min(Goal,Cap);
+        if (D>55.) return;
+        const double Look=std::clamp(4.+Car.Speed*.67,8.,15.);
+        const double Offset=std::clamp(Y,Bypass,Detour(D-Look));
+        const double Ahead=X+Sign*Look;
+        Aim.X=Origin.X+C*Ahead-S*Offset;
+        Aim.Y=Origin.Y+S*Ahead+C*Offset;
     }
 
     bool Barrier(const Pose& From,const Pose& To) const

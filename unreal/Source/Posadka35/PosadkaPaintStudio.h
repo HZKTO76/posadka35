@@ -115,7 +115,8 @@ private:
                     const auto P=FactoryRim(Lip,C.FactoryAlloy);
                     Base={int(std::lround(100*P[1])),int(std::lround(100*(.90-P[0])/.85)),0};
                     if (!C.FactoryAlloy && !C.Installed.at(PosadkaStyle::WheelKey(Lip ? "rimLip" : "rimFace",I>=3)))
-                        RGB=C.Find(PosadkaNiva::Id) ? PosadkaNiva::RimTint(C.Installed.at(PosadkaNiva::Id)!=0) : 0x555555;
+                        RGB=C.Find(PosadkaNiva::Id) ? PosadkaNiva::RimTint(C.Installed.at(PosadkaNiva::Id)!=0) :
+                            C.FactoryTint>=0 ? C.FactoryTint : 0x555555;
                 }
             }
             Pages[I].Open(I ? C.WheelLacquer[I-1] : C.Lacquer,int(RGB),Base);

@@ -140,7 +140,7 @@ void APosadkaCar::FitTyre(int32 Corner)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
     const double Width=PosadkaLineup::WheelWidthScale(Variant);
-    const bool Separate=Variant==PosadkaLineup::Matiz || PosadkaLineup::DaewooCover(Variant);
+    const bool Separate=Variant==PosadkaLineup::Matiz || PosadkaLineup::PressedDisc(Variant);
     const double Collapse=Drive.Tyres.Collapse(Corner);
     const double Size=Separate ? Scale : Scale*(1.-Collapse);
     // Параметр есть только у резины и надписей на ней. При вращении

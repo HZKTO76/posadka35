@@ -227,7 +227,7 @@ void APosadkaMode::WorkshopInput(float Dt)
         }
         else if (Press(EKeys::L)) A = Act::List;
         else if (Menu.Gallery() && !Menu.Listing && Press(EKeys::B)) A = Act::Zones;
-        else if (Menu.Gallery() && !Menu.Listing && Press(EKeys::Tab)) A = Act::NextView;
+        else if ((Menu.Gallery() || Menu.SamaraKit()) && !Menu.Listing && Press(EKeys::Tab)) A = Act::NextView;
         else if (Menu.Gallery() && !Menu.Listing && (Press(EKeys::Subtract) || Press(EKeys::Hyphen))) A = Act::Fainter;
         else if (Menu.Gallery() && !Menu.Listing && (Press(EKeys::Add) || Press(EKeys::Equals))) A = Act::Stronger;
         else if (!Menu.Listing && Menu.Current().Wheel() && Press(EKeys::Tab)) A = Act::NextAxle;
