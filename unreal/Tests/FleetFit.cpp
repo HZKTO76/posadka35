@@ -130,11 +130,11 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     }
     if (PosadkaLineup::PressedDisc(Id))
     {
-        const bool Samara=PosadkaLineup::Samara(Id);
+        const bool Samara=PosadkaLineup::SamaraRim(Id);
         const auto Disc=[&](int K,int Size) { return Samara ? PosadkaFactory::Samara(K,Size) :
             PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,Size); };
         assert(C.FactoryTint==(Samara ? 0xb7bbbc : -1));
-        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && C.HasBodyKit()==Samara);
+        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && C.HasBodyKit()==PosadkaLineup::Samara(Id));
         const auto& Rim=*C.Find("rims");
         const auto& Rubber=*C.Find("tyre");
         const double Base=C.WheelCenters[0].X-C.WheelCenters[1].X;
@@ -143,7 +143,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         {
             assert(C.WheelCenters[0].Y==70. && C.WheelCenters[1].Y==68.5);
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Id==13 ? 213. : 207.5) && CarLayout.Parked.Y==82.5);
+            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : 207.5) && CarLayout.Parked.Y==82.5);
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }
         for (int K=0;K<4;++K)

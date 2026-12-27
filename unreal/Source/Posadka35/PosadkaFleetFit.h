@@ -24,6 +24,7 @@ private:
         if (Id==PosadkaLineup::Lanos) return {33.5,33.5,81.};
         if (Id==19) return Rear ? Arch{33.5,33.5,82.1} : Arch{32.8,32.8,81.7};
         if (Id==5) return Rear ? Arch{35.3,34.7,80.9} : Arch{35.4,34.6,80.4};
+        if (Id==PosadkaLineup::Torp) return Rear ? Arch{35.75,33.95,75.9} : Arch{35.85,35.3,75.3};
         if (Id==13) return Rear ? Arch{35.7,35.,76.9} : Arch{34.4,34.,76.4};
         if (PosadkaLineup::Samara(Id))
             return Rear ? Arch{35.6,Id==12 ? 33.2 : 35.1,76.8} : Arch{35.5,33.5,76.2};

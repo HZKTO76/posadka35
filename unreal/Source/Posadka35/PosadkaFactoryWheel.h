@@ -25,7 +25,7 @@ inline std::string Samara(int Corner,int Size)
 }
 inline std::string PressedTyre(int Id,int Corner)
 {
-    const std::string Prefix=PosadkaLineup::Samara(Id) ? "stock_samara" :
+    const std::string Prefix=PosadkaLineup::SamaraRim(Id) ? "stock_samara" :
         Id==PosadkaLineup::Tico ? "stock_tico" : Id==PosadkaLineup::Lanos ? "stock_lanos" : "stock_m150";
     return Prefix+(Corner%2 ? "_tyre_r" : "_tyre_l");
 }

@@ -112,6 +112,32 @@ inline V3 Station(int Id,V3 P)
     return P;
 }
 
+template<class Shape>
+inline bool FitLiner(FVertex& V,bool Trim,bool Hatch,double Width,Shape Form)
+{
+    using Coachwork::FrontTrim::Match;
+    const auto& C=V.Color;
+    const bool Inner=Trim && V.Position[0]>75.f && (Match(V,.91,0.) || Match(V,.52,.18));
+    const bool Carpet=Trim && C[0]==7 && C[1]==6 && C[2]==6;
+    const bool Floor=Carpet && V.Position[0]<-61.f && Match(V,.93,0.);
+    const bool Cover=Trim && Hatch && V.Position[0]<-88.f && ((Carpet && Match(V,.94,.01)) ||
+        (C[0]==9 && C[1]==10 && C[2]==11 && Match(V,.87,0.)));
+    return Vintage::Transform(V,[=](V3 P)
+    {
+        // Ковролин багажника и внутренняя грань переднего брызговика.
+        if (Floor || Cover) P.Y*=Width+(Floor ? 0. : (1.-Width)*Step(58.,69.,P.Z));
+        P=Form(P);
+        if (Inner)
+        {
+            const double R=std::hypot(P.X-129.,P.Z-28.08);
+            const double H=Step(31.,56.,P.Z);
+            const double Depth=std::max(0.,std::abs(P.Y)-(31.+15.*H))*(.64-.12*H);
+            P.Y-=std::copysign(Depth*(1.-Step(32.,44.,R)),P.Y);
+        }
+        return P;
+    });
+}
+
 inline bool Apply(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     if (!PosadkaLineup::Samara(Id) || Parts.empty() || Parts.size()!=Storage.size()) return false;
@@ -122,27 +148,7 @@ inline bool Apply(int Id,std::vector<FSection>& Parts,std::vector<FRefinedSectio
         {
             const bool Trim=Parts[K].Material==1;
             if (Trim && SamaraCabin::Preserve(V)) continue;
-            using Coachwork::FrontTrim::Match;
-            const auto& C=V.Color;
-            const bool Inner=Trim && V.Position[0]>75.f && (Match(V,.91,0.) || Match(V,.52,.18));
-            const bool Carpet=Trim && C[0]==7 && C[1]==6 && C[2]==6;
-            const bool Floor=Carpet && V.Position[0]<-61.f && Match(V,.93,0.);
-            const bool Cover=Trim && Id!=13 && V.Position[0]<-88.f && ((Carpet && Match(V,.94,.01)) ||
-                (C[0]==9 && C[1]==10 && C[2]==11 && Match(V,.87,0.)));
-            if (!Vintage::Transform(V,[=](V3 P)
-            {
-                // Ковролин багажника и внутренняя грань переднего брызговика.
-                if (Floor || Cover) P.Y*=.90+(Floor ? 0. : .1*Step(58.,69.,P.Z));
-                P=Station(Id,P);
-                if (Inner)
-                {
-                    const double R=std::hypot(P.X-129.,P.Z-28.08);
-                    const double H=Step(31.,56.,P.Z);
-                    const double Depth=std::max(0.,std::abs(P.Y)-(31.+15.*H))*(.64-.12*H);
-                    P.Y-=std::copysign(Depth*(1.-Step(32.,44.,R)),P.Y);
-                }
-                return P;
-            })) return false;
+            if (!FitLiner(V,Trim,Id!=13,.90,[Id](V3 P){return Station(Id,P);})) return false;
         }
         Parts[K]=G.View(Parts[K].Material);
     }

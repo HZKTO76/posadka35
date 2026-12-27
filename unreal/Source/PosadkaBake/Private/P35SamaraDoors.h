@@ -33,8 +33,9 @@ struct Opening
     {
         const double K=H/(P.Top-P.Base);
         const double Y=std::lerp(P.Half-7.5,.69*P.Half,K)-.8+.4*std::sin(std::numbers::pi*K);
-        const int Model=Id==13 ? 4 : 2;
+        const int Model=Id==13 ? 4 : Id==3 ? 3 : 2;
         auto Q=Coachwork::Form(Model,X,Side*(Y+Lift),P.Base+H);
+        if (Id==3) return Q;
         if (Id!=2) Q=Samara::Profile(Id,Q,Model);
         return Sputniki::Form(Id,Q);
     }
@@ -244,7 +245,7 @@ inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
 inline void Mirror(FRefinedSection& M,const Opening& Frame)
 {
     const auto Base=Pedestal(M,Frame);
-    const double Limit=Frame.Id==13 ? 96.6 : 94.7;
+    const double Limit=Frame.Id==13 ? 96.6 : Frame.Id==3 ? 101.9 : 94.7;
     const std::size_t Start=M.Vertices.size();
     Track Box;
     Box.Make({{{-7.47,-5.11},{8.24,-5.21},{8.51,5.92},{-8.18,5.41}}},-1,1.54);

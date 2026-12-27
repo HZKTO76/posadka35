@@ -80,7 +80,7 @@ struct FleetWheels
         Next.FactoryHubs=!Imported;
         if (Compact && Imported) return false;
         const bool Steel=Model==1 || Compact || Cover;
-        const bool Samara=PosadkaLineup::Samara(Cover);
+        const bool Samara=PosadkaLineup::SamaraRim(Cover);
         if (Samara) Next.FactoryTint=0xb7bbbc;
         Next.FactoryAlloy=!Imported && !Steel;
         if (!Imported)
@@ -105,7 +105,7 @@ struct FleetWheels
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
         // На сменном кузове 2109 остаётся прежняя ступица, но крепления
         // штатного обвеса не совпадают. Его профиль дожидается родного кузова.
-        SamaraId=Samara && (FactoryShell || Cover!=PosadkaLineup::SamaraBase) ? Cover : 0;
+        SamaraId=PosadkaLineup::Samara(Cover) && (FactoryShell || Cover!=PosadkaLineup::SamaraBase) ? Cover : 0;
         if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId);
         Next.Draft=Next.Installed;
         Next.WheelLacquer=Saved[Model].Wheels;

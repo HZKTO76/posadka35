@@ -12,13 +12,19 @@ static void Pass(bool Turn)
     using namespace PosadkaDrive;
     using namespace PosadkaRoadblock;
     State D;
-    D.Spec=PosadkaLineup::Cars[3].Spec;
-    D.HalfTrack=.707;
+    constexpr int Id=PosadkaLineup::Torp;
+    D.Spec=PosadkaLineup::Cars[Id].Spec;
+    D.HalfTrack=.01*PosadkaLineup::Hub(1,Id).Y;
+    D.RearHalfTrack=.01*PosadkaLineup::Hub(3,Id).Y;
     D.Gear=5;
     D.Vx=138./3.6;
     double X=-98,Y=-1.73,Z=0,Spin[4]{},Hit=-1;
-    Contact Corners[]={{1.295,-.707,0,true},{1.295,.707,0,true},
-                       {-1.175,-.71,0,true},{-1.175,.71,0,true}};
+    Contact Corners[4];
+    for (int K=0;K<4;++K)
+    {
+        const auto H=PosadkaLineup::Hub(K,Id);
+        Corners[K]={.01*H.X,.01*H.Y,0,true};
+    }
     PosadkaPursuit::Chase Police;
     Police.SetStars(3);
     Block Gate;

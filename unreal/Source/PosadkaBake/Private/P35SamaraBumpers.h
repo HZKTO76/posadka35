@@ -101,21 +101,21 @@ struct Shell
 
 // В цельном кузове UV-развёртки обоих отбойников начинаются на оси
 // симметрии и идут подряд. Крылья и лонжероны имеют иные развёртки.
-inline bool RemoveSheet(FRefinedSection& M)
+inline bool RemoveSheet(FRefinedSection& M,bool Torp=false)
 {
     const auto& I=M.Indices;
     const auto At=[&](std::size_t K)->const FVertex& {return M.Vertices[I[K]];};
     const auto MatchFace=[&](std::size_t K,bool Front)
     {
         const auto [X,Y,Z]=Point(At(K));
-        return Front ? X>162. && Z<=61.5 : X< -153. && Z<=54.5;
+        return Front ? X>162. && Z<=61.5 : X< -153. && Z<=(Torp ? 55.5 : 54.5);
     };
     std::size_t Start=0;
     for (;Start<I.size();Start+=3)
     {
         const auto& A=At(Start);
         if (MatchFace(Start,true) && A.Position[0]>200. && A.Position[1]==0.f &&
-            A.Position[2]>58.f && A.UV[0]==0.f && A.UV[1]==1.f) break;
+            A.Position[2]>(Torp ? 49.f : 58.f) && A.UV[0]==0.f && A.UV[1]==1.f) break;
     }
     auto End=Start;
     for (bool Front:{true,false})

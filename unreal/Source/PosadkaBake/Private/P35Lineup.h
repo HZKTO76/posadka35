@@ -22,6 +22,7 @@
 #include "P35SamaraTrim.h"
 #include "P35SamaraKits.h"
 #include "P35Windscreen.h"
+#include "P35Torp.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -214,6 +215,10 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else if (Id==10 || Id==11)
     {
         if (!ClassicSedans::Apply(Id,Panel,Parts,Storage)) return false;
+    }
+    else if (Id==PosadkaLineup::Torp)
+    {
+        if (!Torp::Apply(Panel,Parts,Storage)) return false;
     }
     else if (PosadkaLineup::Samara(Id))
     {

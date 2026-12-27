@@ -7,7 +7,7 @@
 | sarai | Сарай | Задний | 1060 | 92 |
 | klassik | Классик | Задний | 1030 | 77 |
 | klin | Клин | Передний | 945 | 80 |
-| torp | ТАЗ 2114 «Торпеда» | Передний | 970 | 89 |
+| torp | ТАЗ 2114 «Торпеда» | Передний | 970 | 77 |
 | partner | ТАЗ 2170 «Приора» | Передний | 1090 | 98 |
 | granit | ТАЗ 1118 «Калина» | Передний | 1080 | 81 |
 | dps | ТАЗ 2110 ДПС | Передний | 1150 | 128 |
@@ -213,6 +213,10 @@
 
 Фотографии служили для сверки формы, включая снимки близких годов выпуска. В проекте используется собственная геометрия. Стеклоочистители в парковочном положении установлены на каркасе. На 2108, 2109 и 21099 выбран штампованный диск с шестью сквозными окнами, креплением 4×98 и отверстием 58,6 мм. Пигмент центра и обода можно менять независимо, на каждой оси сохраняется свой комплект. Штатная шина использует общий профиль проекта с шириной 165 мм и маркировкой [165/70 R13](https://expertvaz.ru/wp-content/uploads/lib/VAZ-2108-2109.pdf#page=11). Для Tico и [Lanos](https://lanos.rf.pl/Manuale/Lanos-zawieszenie.pdf#page=4) запекаются отдельные боковины 135/80 R12 и 175/70 R13.
 
+Для ВАЗ-2114 «Торпеда» выбрана [версия 1,5 л с механической коробкой и двигателем 77 л. с.](https://auto.ru/catalog/cars/vaz/2114/specifications/) 2004 года. По [рис. 53 из руководства ВАЗ-2113, 2114 и 2115](https://www.ingenieriamecanica.com/automocion/1_conocimientos/6_manuales/manuales_usuarios/automoviles/lada/vaz_2113_2114_2115.pdf#page=47) кузов имеет размеры 4122 × 1650 × 1402 мм, ширина с зеркалами 1970 мм. Колёсная база 2460 мм, передний свес 860 мм, задний 802 мм. Колея спереди 1400 мм, сзади 1370 мм. Штатный комплект использует штампованные диски R13 и шины 165/70. Крепления комплектов 2109 на этот кузов не перенесены.
+
+На [фотографиях 2114](https://auto.ru/catalog/cars/vaz/2114/) сверяли профиль капота, блок-фары и молдинги. Для пятой двери использовали [вид сзади](https://hdpic.club/photo/uploads/posts/2023-12/1702465295_hdpic-club-p-vaz-2114-vid-szadi-1.jpg). Раннюю комплектацию отличают широкие накладки бамперов и дверей. Боковой повторитель расположен у двери, эмблема закреплена на капоте, дополнительный стоп-сигнал находится на спойлере. В редакторе винила верхняя камера смотрит со стороны передка, чтобы видеть загиб капота над решёткой. `TorpBody` проверяет габариты, центры светящихся секций, нормали и площадь треугольников всех 15 панелей после запекания.
+
 Для «Самар» взяты размеры с [рис. 1-1…1-3 руководства](https://expertvaz.ru/wp-content/uploads/lib/VAZ-2108-2109.pdf#page=9). Номинальные габариты 2108 и 2109 составляют 4006 × 1650 × 1402 мм, у 21099 длина 4205 мм. База 2460 мм, колея спереди 1400 мм, сзади 1370 мм. Передний свес 785 мм, задний у хэтчбеков 761 мм, у седана 960 мм. Для всех трёх комплектаций выбраны два зеркала и общая ширина по зеркалам 1850 мм. Высота центра ненагруженной шины в модели сохранена на уровне 280,8 мм. В руководстве указан статический радиус под нагрузкой 260 мм. Форму крыла и боковое остекление также сверяли по фотографиям [21083](https://commons.wikimedia.org/wiki/File:Lada_Samara_21083_1500_1993_%2810969341024%29.jpg) и [21093](https://ladahistory.com/cars/tproduct/281475174-785511809631-vaz-21093-1993-g).
 
 На 2108, 2109 и 21099 продольная штамповка проходит по крыльям и дверям. В `SamaraProportions` её высота на участке от −145 до 145 см проверяется относительно заданной линии. Там же проверяется наклон всех 17 рядов рассеивателей фар. У закрытого капота парные вершины кромок разведены на 3,9 мм. `SamaraEdges` поворачивает капот на целых петлях от 0° до 60° с шагом 0,5° и измеряет расстояние от вершин до отрезков кромки крыла. Это проверки геометрии модели при штатной посадке деталей. Заводские допуски и поведение деформированного кузова они не определяют.
@@ -231,11 +235,14 @@
 
 ```bash
 mkdir -p out
-for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraFrontKit SamaraGrille SamaraRearKit SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials MatizRim Coachwork; do
+for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraFrontKit SamaraGrille SamaraRearKit SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials TorpOptics TorpTail TorpSpoiler MatizRim Coachwork; do
     c++ -std=c++20 -O1 "unreal/Tests/$test.cpp" -o "out/$test" && "out/$test" || exit 1
 done
 c++ -std=c++20 -O1 unreal/Tests/WheelTrim.cpp -o out/WheelTrim
 out/WheelTrim unreal/Content/PosadkaData out/wheels --stock-only
+out/Coachwork unreal/Content/PosadkaData out/2114 torp 3
+c++ -std=c++20 -O1 unreal/Tests/TorpBody.cpp -o out/TorpBody
+out/TorpBody out/2114
 out/Coachwork unreal/Content/PosadkaData out/21099 partner 13
 out/Coachwork unreal/Content/PosadkaData out/klin-sprint klin 2 --samara=222
 for test in SamaraStyle SamaraShop; do

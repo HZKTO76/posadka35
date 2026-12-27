@@ -377,7 +377,7 @@ int main(int argc,char** argv)
         const std::string Name=Model ? PosadkaFleet::Cabin(Model).Id : "saray";
         if (argc>3 && Name!=argv[3]) continue;
         ++Models;
-        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Model==5))
+        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Version==3 || Model==5))
         {
             const int I=Model==5 ? 5 : Version;
             const auto& E=PosadkaLineup::Cars[I];
@@ -394,7 +394,7 @@ int main(int argc,char** argv)
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
                 <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
-                <<",\"cover\":\""<<(PosadkaLineup::Samara(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
+                <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")

@@ -237,11 +237,12 @@ inline bool Build(int Version,int Panel,std::vector<FSection>& Parts,std::vector
     {
         const auto& M=Mounts[Slot-8];
         if (M.A>M.B) continue;
-        const double X=.5*(M.A+M.B),Z=.5*(M.C+M.D);
+        const bool NearDoor=Version==PosadkaLineup::Torp && Slot<=9;
+        const double X=NearDoor ? 103. : .5*(M.A+M.B),Z=NearDoor ? 66. : .5*(M.C+M.D);
         const int Side=Slot%2 ? 1 : -1;
         const Patch Sheet(Storage[Body],Side,X,Z);
         Detail D{Insert,Sheet,Side,X,Z};
-        if (Slot<=9) D.Repeater(Source<=1);
+        if (Slot<=9) D.Repeater(Source<=1 || NearDoor);
         else D.Door(Slot<=11,Source<=1,Version==1 || Version==11,Version==4 || Version==5);
         if (!D.Valid) return false;
     }

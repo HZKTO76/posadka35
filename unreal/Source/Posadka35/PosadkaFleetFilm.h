@@ -18,6 +18,13 @@ inline PosadkaOrbit::View View(int Face,int Variant)
         // объектива. Смещаем цель к корме, чтобы она не попала под ленту.
         Plan.T.Y=(1.13*Half.X-61.+std::max(0.,Half.Z-77.))*.01;
         Plan.T.Z=-.0062*Half.X;
+        // Взгляд со стороны передка открывает крутой скат капота 2114.
+        // С кормы луч мог дважды проходить через лист над фарами.
+        if (Variant==PosadkaLineup::Torp)
+        {
+            Plan.Yaw=0.;
+            Plan.T.Z=-Plan.T.Z;
+        }
         return Plan;
     }
     // Свободная полоса макета 1280×720 от 106 до 492. Rig сохраняет
@@ -47,7 +54,7 @@ inline constexpr Skin Bodies[]={
     {}, // «Сарай» использует свои исходные плоскости в Project.
     {81.5,206,202,-97,42,145.5,-129,97,82,205,{97,97,96,93,86,78}},
     {81.3,206.37,193.06,-112,34,140.2,-177,97.5,87,197.09,{97.12,93.86,89.81,86.49,84.,80.77}},
-    {84,211,205,-112,29,141.5,-173,97,100,205,{95,95,91,84,72,64}},
+    {79.55,214.42,197.2,-110,26,140.2,-170,97.7,100,208.1,{94.93,94.5,90.18,84.66,76.25,64.5}},
     {85.2,220,215,-93,33,143.5,-143,101,100,213,{97,97,93,86,76,68}},
     {84.8,200,193,-99,39,151.5,-146,103,104,193,{102,103,103,99,87,76}},
     {86.2,220,215,-93,33,146.8,-143,103,100,213,{98,98,94,87,76,68}},
@@ -124,6 +131,11 @@ inline double Top(const Skin& B,Vec P,int Id)
              -2.15*Smooth(-75.,-126.,P.X)-3.05*Smooth(-36.,14.,P.X)-2.8*Q*Q-
              .86*Smooth(-115.,-130.,P.X);
     }
+    if (Id==PosadkaLineup::Torp)
+    {
+        const double D=(P.X+47.)/(P.X< -47. ? 62. : 73.);
+        Roof=B.Height-4.83*std::min(1.,D*D)-2.42*Q;
+    }
     if (P.X<Rear) return std::lerp(B.Deck,Roof,Fraction(B.DeckFrom,Rear,P.X));
     if (P.X<=Front) return Roof;
     // Переход по стеклу нужен для непрерывного перетаскивания между
@@ -139,6 +151,18 @@ inline double Top(const Skin& B,Vec P,int Id)
     }
     constexpr double Row[]={0.,.25,.5,.75,.92,1.};
     const double U=Fraction(B.Cowl,B.Lock,P.X);
+    if (Id==PosadkaLineup::Torp)
+    {
+        // Промежуточные сечения резкого спуска над решёткой.
+        const double Y=std::abs(P.Y);
+        const double Shift=Smooth(27.,39.,Y)*Smooth(182.,202.,P.X)*(1.-Smooth(203.,207.,P.X));
+        const double Curve=-Q*.7+3.58*Shift;
+        const double X[]={B.Cowl,110.,127.,154.,181.,190.,195.,199.5,205.,207.,B.Lock};
+        const double Z[]={B.Hood[0],95.86,B.Hood[1],B.Hood[2],B.Hood[3],82.66,79.99,B.Hood[4],70.86,67.85,B.Hood[5]};
+        for (std::size_t I=1;I<std::size(X);++I)
+            if (P.X<=X[I]) return Curve+std::lerp(Z[I-1],Z[I],Fraction(X[I-1],X[I],P.X));
+        return Curve+B.Hood.back();
+    }
     if (PosadkaLineup::Samara(Id) && U>Row[4])
     {
         // Последний загиб к фарам начинается за 2 см до замка.
@@ -157,6 +181,9 @@ inline double Side(const Skin& B,Vec P,int Id)
     if (Id==PosadkaLineup::Lanos)
         return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
             -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
+    if (Id==PosadkaLineup::Torp)
+        return B.Side-4.26*Smooth(45.,25.,P.Z)-3.45*Smooth(73.,93.,P.Z)
+            +1.36*Smooth(41.,35.,std::hypot(P.X-(P.X>0 ? 129. : -117.),P.Z-28.08));
     if (Id!=PosadkaLineup::Matiz)
         return B.Side-3.*Smooth(44.,20.,P.Z)-3.*Smooth(76.,97.,P.Z);
     const double Arch=std::hypot(P.X-(P.X>0 ? 105.75 : -128.75),P.Z-26.6);
@@ -172,6 +199,19 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
     {
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);
         return B.Front-6.8*T-9.3*W*W*W-6.9*W*W*(1.-T)-5.*Smooth(40.,19.,P.Z);
+    }
+    if (Id==PosadkaLineup::Torp)
+    {
+        // Профиль штатных бамперов общий. На заднем край поднят
+        // на 5,7 см внизу и 10,55 см у стыка с кузовом.
+        const double H=Front ? P.Z : 20.+(P.Z-25.7)*32./36.85;
+        const double A=std::min(1.,std::abs(P.Y)/64.);
+        const double Lip=(Front ? B.Front : B.Rear)-(Front ? 6.35 : 5.3)*A*A;
+        const double D=.64*Smooth(40.,38.,H)+2.56*Smooth(38.,25.,H)
+            -1.28*Smooth(24.,21.,H)+.97*Smooth(48.,51.,H);
+        const double TopEdge=Front ? 209.1-.18*(std::clamp(P.Z,55.,72.)-55.)-7.7*A*A :
+                                    194.-2.9*A*A;
+        return std::lerp(Lip-D,TopEdge,Smooth(51.,55.,H));
     }
     if (PosadkaLineup::Samara(Id))
     {
