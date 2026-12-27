@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <vector>
 
 namespace PosadkaTraffic
@@ -209,7 +210,7 @@ struct Flow
         Seed=Seed*1664525u+1013904223u;
         return (Seed>>8)/16777216.;
     }
-    void Populate(const Occupant& Player,const Occupant* Walker,bool Initial)
+    void Populate(const Occupant& Player,const Occupant* Walker,bool Initial,std::span<const Occupant> Others={})
     {
         const auto& Center=Walker ? *Walker : Player;
         for (int I=0;I<Capacity;++I)
@@ -226,6 +227,8 @@ struct Flow
                 bool Free=true;
                 for (const Agent& B:Slots)
                     if (B.Active() && Sq(P.X-B.Car.X,P.Y-B.Car.Y)<24.*24.) { Free=false; break; }
+                for (const auto& B:Others)
+                    if (Sq(P.X-B.X,P.Y-B.Y)<24.*24.) { Free=false; break; }
                 if (!Free) continue;
                 const Route& R=Roads[P.Path];
                 const double H=R.Bearing(P.S);
@@ -299,7 +302,7 @@ struct Flow
         return false;
     }
 
-    void Slide(Agent& A,const Occupant& Player,const Occupant* Walker,double Wet)
+    void Slide(Agent& A,const Occupant& Player,const Occupant* Walker,double Wet,std::span<const Occupant> Others)
     {
         Pose& P=A.Car;
         A.Next={};
@@ -317,6 +320,7 @@ struct Flow
                 return Depth>0. && Depth>Overlap(P,B);
             };
             if (Deeper(Player) || (Walker && Deeper(*Walker))) return true;
+            for (const auto& B:Others) if (Deeper(B)) return true;
             for (const Agent& B:Slots)
                 if (&B!=&A && B.Active() && Deeper(Body(B.Car))) return true;
             return Obstructed && Obstructed(Context,int(&A-Slots.data()),P,Q);
@@ -358,9 +362,9 @@ struct Flow
         }
     }
 
-    void Move(Agent& A,const Occupant& Player,const Occupant* Walker,double Wet)
+    void Move(Agent& A,const Occupant& Player,const Occupant* Walker,double Wet,std::span<const Occupant> Others)
     {
-        if (A.Car.Wreck) { Slide(A,Player,Walker,Wet); return; }
+        if (A.Car.Wreck) { Slide(A,Player,Walker,Wet,Others); return; }
         const auto& R=Roads[A.Path];
         const auto& P=A.Car;
         const double Brake=3.35-1.1*Wet;
@@ -394,6 +398,7 @@ struct Flow
         };
         Follow(Player);
         if (Walker) Follow(*Walker);
+        for (const auto& B:Others) Follow(B);
         for (const auto& B:Slots) if (B.Active() && &B!=&A) Follow(Body(B.Car));
         // Ограничение поперечного ускорения и заблаговременное торможение перед поворотом.
         double Prev=P.Heading;
@@ -413,6 +418,11 @@ struct Flow
         // перекрытие. Иначе машина резко останавливалась до касания бамперов.
         const double Depth=Overlap(Next,Player);
         bool Blocked=(Depth>0. && Depth>=Overlap(P,Player)) || (Walker && Touch(Next,*Walker));
+        for (const auto& B:Others)
+        {
+            const double D=Overlap(Next,B);
+            if (D>0. && D>=Overlap(P,B)) { Blocked=true; break; }
+        }
         for (const auto& B:Slots)
             if (B.Active() && &A!=&B && Touch(Next,Body(B.Car))) { Blocked=true; break; }
         if (Blocked) { Next=P; Step=0.; }
@@ -423,7 +433,7 @@ struct Flow
         A.Car=Next;
         A.Next=R.Near(A.S);
     }
-    void Advance(double Dt,const Occupant& Player,const Occupant* Walker,double Wet)
+    void Advance(double Dt,const Occupant& Player,const Occupant* Walker,double Wet,std::span<const Occupant> Others={})
     {
         Remaining+=std::clamp(Dt,0.,.25);
         Wet=std::clamp(Wet,0.,1.);
@@ -436,9 +446,9 @@ struct Flow
             {
                 if (!A.Active()) continue;
                 if (Sq(A.Car.X-Center.X,A.Car.Y-Center.Y)>265.*265.) { A={}; continue; }
-                Move(A,Player,Walker,Wet);
+                Move(A,Player,Walker,Wet,Others);
             }
-            if (++Counter==30) { Counter=0; Populate(Player,Walker,false); }
+            if (++Counter==30) { Counter=0; Populate(Player,Walker,false,Others); }
         }
     }
 };
