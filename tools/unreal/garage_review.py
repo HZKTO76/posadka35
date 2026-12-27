@@ -155,7 +155,7 @@ def render(args):
     # При запуске с -P Blender не всегда включает каталог скрипта в sys.path.
     sys.path.insert(0, str(HERE))
     try:
-        from preview import bpy, Matrix, Reader, Suspension, op, point
+        from preview import bpy, Matrix, Reader, Suspension, Bonnet, customise, op, point
         from garage_materials import decorate, laminate
     finally:
         sys.path.pop(0)
@@ -172,8 +172,28 @@ def render(args):
     room = Reader(source)
     room.place(str(args.garage.resolve().with_suffix("")), (0, 0, 0))
     decorate(room, UNREAL / "Content/Python/Workshop")
+    # Иначе Blender добавляет .001 к совпадающим именам MI машины.
+    for mid, material in room.materials.items():
+        material.name = f"MI_Garage_{mid}"
+    # Меняем только экземпляры в памяти Cycles. Для открытого капота
+    # нужна разборная модель с отдельным моторным отсеком из экспорта.
     vehicle = Reader(source)
-    if tint >= 0:
+    if args.paint is not None:
+        colors = next(m['options'] for m in car['custom']['menu'] if m['id'] == 'color')
+        if not 0 <= args.paint < len(colors):
+            raise ValueError("Нет выбранной эмали")
+        tint = int(colors[args.paint]['color'], 16)
+    if args.bonnet:
+        if any(f[-1] for f in frames):
+            raise ValueError("Для капота нужна трасса без поправок подвески")
+        hood = Bonnet()
+        customise(vehicle, car, center, orient, yaw, f"color={args.paint or 0}", hood=hood)
+        if hood.lid is None or hood.bay is None:
+            raise ValueError("Нет раздельного капота и двигателя")
+        hood.apply(64, center, orient)
+        hood.select(64, hood.installed)
+        panels, wheels = [], []
+    if tint >= 0 and not args.bonnet:
         def linear(c):
             return c / 12.92 if c <= .04045 else ((c + .055) / 1.055)**2.4
         for row in vehicle.rows:
@@ -263,6 +283,8 @@ if __name__ == "__main__":
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")
     parser.add_argument("--trace", type=Path, required=True)
+    parser.add_argument("--paint", type=int, help="Индекс эмали из меню Сарая, только для просмотра")
+    parser.add_argument("--bonnet", action="store_true", help="Сборка из модулей Сарая, капот 64°")
     parser.add_argument("--model", type=int, choices=range(7), default=0)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--source", type=Path, default=UNREAL / "Content/PosadkaData")
@@ -272,4 +294,8 @@ if __name__ == "__main__":
     options = parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else None)
     if options.width < 16 or min(options.samples, options.threads) < 1:
         parser.error("Нужна ширина от 16 пикселей, хотя бы один сэмпл и один поток")
+    if (options.bonnet or options.paint is not None) and (
+            options.model or options.rim_paint or options.stickers or options.wheel_build or
+            options.wheels or options.brakes or (options.panels / "lineup.json").exists()):
+        parser.error("Для --paint и --bonnet используйте модель 0 без сторонних комплектов")
     render(options)
