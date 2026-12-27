@@ -300,3 +300,31 @@
                 Along=Forward;
             }
     }
+
+    void EastSupplies()
+    {
+        // Восточный пролёт примыкает к шинам. Четыре места на полках
+        // заняты заводскими коробками, под них оставляем по 36,1 см.
+        struct Supply { int Level,Slot,Cell; double X,Angle,Size; Coat Paint; };
+        constexpr Supply Stock[]={
+            {0,0,7,935.,-.09,1.62,Blue},  {0,1,7,938., .04,1.51,Teal},
+            {0,3,4,933.,-.06,14.2,Iron},  {0,5,7,940.,-.11,1.48,Grey},
+            {0,6,6,937., .08,1.68,Enamel},
+            {1,0,4,934., .11,12.9,Grey},  {1,1,7,941., .08,1.52,Blue},
+            {1,2,7,936.,-.12,1.65,Teal},  {1,4,8,939.,-.07,1.47,Amber},
+            {1,6,5,935., .05,13.6,Blue}};
+        const V Origin=Base,Forward=Along;
+        const auto PreviousSeed=Seed;
+        for(const auto& S:Stock)
+        {
+            Base={S.X,-280.+39.6*S.Slot,S.Level ? 179.6:96.6};
+            Along={-std::sin(S.Angle),std::cos(S.Angle),0};
+            if(S.Cell<=5)
+                StockPail({},S.Size,2.25*S.Size,S.Paint,S.Cell,S.Level==0);
+            else
+                StockJug({},S.Size,S.Paint,S.Cell);
+        }
+        Seed=PreviousSeed;
+        Base=Origin;
+        Along=Forward;
+    }

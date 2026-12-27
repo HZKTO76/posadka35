@@ -751,6 +751,7 @@ class Builder
         for(int I=0;I<3;++I) Can({-22.+I*21,0,13},I==2?Enamel:Iron,I ? Blue:Amber);
         Rotor({12,0,48});
         Rotor({15,0,53.85});
+        Mark({-23.,19.075,87.},4.3,4.3,15);
         Tools({0,0,85});
         Rod({-46,-13,85},{-46,13,85},1.42,Rubber);
         for(double S:{-1.,1.}) Rod({-46,S*13,85},{-35,S*13,85},1.1,Polished);
@@ -1057,6 +1058,8 @@ class Builder
 #include "P35BayEquipment.inl"
 #include "P35BayDoor.inl"
 #include "P35BayShelf.inl"
+#include "P35BayClub.inl"
+#include "P35BayWheels.inl"
 
 public:
     explicit Builder(FRefinedSection& Section,FRefinedSection* Print=nullptr):Mesh(Section),Labels(Print){}
@@ -1065,6 +1068,9 @@ public:
         Along=AxisX;
         Base={48,-94,0}; Pendant(Diffuser);
         Base={-52,185,0}; Pendant(Diffuser);
+        Club(Diffuser);
+        ServiceStrips(Diffuser);
+        if(!Diffuser) Extractor();
     }
     void Build()
     {
@@ -1101,6 +1107,8 @@ public:
         WestBoard();
         DoorHardware();
         ShelfDetails();
+        EastSupplies();
+        SpareWheels();
     }
 };
 // В исходном P35M сварены стенд, два верстака и их упрощённый инструмент.
@@ -1131,6 +1139,12 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
         // Три пролёта склада масел на северной стене.
         if (X>43 && X<884 && Y>922 && Y<951 &&
             ((Z>96.7 && Z<158)||(Z>179.7 && Z<247))) return 9;
+        if (I>=69348 && I<=71291 && X>922 && X<951 && Y>-300 && Y<-25 &&
+            ((Z>96.7 && Z<158)||(Z>179.7 && Z<247))) return 10;
+        if (X>911.45 && X<932.55 && Y>27.99 && Y<270.01 &&
+            ((I>=57536 && I<=60751 && Z>13.49 && Z<85.51) ||
+             (I>=60776 && I<=65815 && Z>96.49 && Z<168.51) ||
+             (I>=65840 && I<=69055 && Z>179.49 && Z<251.51))) return 11;
         auto Bench=[Z](double Along,double Depth)
         {
             if (std::abs(Along)<51 && Depth>86 && Depth<96 && Z>99.9 && Z<132) return 2;
@@ -1156,7 +1170,7 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
             Result.Vertices.push_back(Vtx);
         }
     }
-    std::array<Index,10> Faces{};
+    std::array<Index,12> Faces{};
     Result.Indices.reserve(Source.NumIndices);
     for(Index I=0;I<Source.NumIndices;I+=3)
     {
@@ -1171,7 +1185,7 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
     // 5 ключей на сетке, по 12 ключей, 8 накладок, 4 молотка и 8 банок на пост.
     // Шестая группа — шесть старых Y-ключей западной стены.
     constexpr Index Wall=5*48,Bench=12*48+8*12+4*24,Bottles=8*48;
-    return Faces==std::array<Index,10>{0,Wall,Bench,Bottles,Bench,Bottles,6*48,576,1508,33*84};
+    return Faces==std::array<Index,12>{0,Wall,Bench,Bottles,Bench,Bottles,6*48,576,1508,33*84,10*84,2*1608+2520};
 }
 // У листа на щите и двух ковров разные опоры. Разбиваем только эти
 // прямоугольники MI_35, сохраняя все четыре угла и поля атласа.
@@ -1272,7 +1286,8 @@ inline bool DressBay(std::vector<FSection>& Sections,std::vector<FRefinedSection
             std::memcpy(Detail.Indices.data(),S.Indices,sizeof(std::uint32_t)*S.NumIndices);
             Bay::Builder(Detail).Lamps(true);
             for(std::size_t J=S.NumVertices;J<Detail.Vertices.size();++J)
-                for(float& U:Detail.Vertices[J].UV) U=.5f;
+                if(Detail.Vertices[J].UV[1]<0)
+                    for(float& U:Detail.Vertices[J].UV) U=.5f;
         }
         Sections[2+I]=Detail.View(S.Material);
     }

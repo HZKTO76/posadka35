@@ -37,11 +37,13 @@ Bytes Encode(const std::vector<FSection>& Parts)
 void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection& Finished)
 {
     using Index=std::uint32_t;
-    constexpr std::array<std::array<Index,2>,27> Removed{{
+    constexpr std::array<std::array<Index,2>,36> Removed{{
         {5640,360},{6012,360},{6384,204},{6620,36},{6716,548},{11176,288},
         {13564,120},{16166,48},{16226,72},{16310,24},{16658,312},{17198,240},
         {19412,252},{19674,168},{19864,504},{20514,84},{20608,168},{20786,168},
-        {20966,420},{21396,84},{21636,336},{21982,84},{22078,504},{23176,768},{24292,384},{25786,768},{26902,384}}};
+        {20966,420},{21396,84},{21636,336},{21982,84},{22078,504},{23176,768},{24292,384},{25786,768},{26902,384},
+        {27338,1608},{28958,2520},{31490,1608},
+        {33244,168},{33422,84},{33516,168},{33696,252},{33958,84},{34052,84}}};
     Index Next=0;
     for(Index I=0;I<Original.NumIndices;I+=3)
     {
@@ -136,7 +138,7 @@ void ValidateLabels(const FSection& In,const FSection& Out)
             ++Used[ID];
         }
     }
-    for(int I=0;I<15;++I) assert(Used[I]>0);
+    for(int N:Used) assert(N>0);
 }
 
 void ValidatePrints(const FSection& Original,const FSection& Prints)
@@ -188,7 +190,7 @@ void Validate(const FSection& In,const FSection& Out)
     assert(!std::memcmp(In.Vertices,Out.Vertices,In.NumVertices*sizeof(FVertex)));
     assert(!std::memcmp(In.Indices,Out.Indices,In.NumIndices*sizeof(std::uint32_t)));
     auto Read=[](const float* P){return Bay::V{P[0],P[1],P[2]};};
-    int Walls[5]{},Lights[2]{};
+    int Walls[5]{},Lights[2]{},Accents[3]{};
     double Bottom[2]{680,680},Left[2]{1000,1000},Right[2]{-1000,-1000};
     for(std::uint32_t I=In.NumVertices;I<Out.NumVertices;++I)
     {
@@ -196,11 +198,28 @@ void Validate(const FSection& In,const FSection& Out)
         const auto P=Read(V.Position),N=Read(V.Normal);
         assert(std::abs(N.Dot(N)-1)<1.e-5);
         assert(V.Color[3]==255);
-        for(double U:V.UV) assert(In.Material==29 ? U==.5 : (U>=-13. && U<=-12.));
+        if(In.Material==29)
+        {
+            assert(V.UV[0]==.5 && (V.UV[1]==.5 || (V.UV[1]>=4 && V.UV[1]<=12)));
+            if(V.UV[1]>.5)
+            {
+                if(P.Y< -860 && P.Z>380 && P.Z<440) ++Accents[0];
+                else if(P.X>980 && P.Z>356 && P.Z<450) ++Accents[1];
+                else if(P.Y>885 && P.Y<900 && P.Z>302 && P.Z<307) ++Accents[2];
+                else assert(false);
+                continue;
+            }
+        }
+        else for(double U:V.UV) assert(U>=-13. && U<=-12.);
         // Предел заднего хода камеры по двум горизонтальным осям 760 см.
         // Внутри этого квадрата допускается сток у пола и свет выше 445 см.
         assert(std::abs(P.X)<=1000 && std::abs(P.Y)<=1000 && P.Z>=-.01 && P.Z<680);
-        if (P.Z>=463.)
+        if (P.Z>=463. && P.Y< -790.)
+        {
+            assert(In.Material==1 && P.X>=-785 && P.X<=409 && P.Z>=475);
+            ++Walls[3];
+        }
+        else if (P.Z>=463.)
         {
             const int J=P.Y>0;
             assert(std::abs(P.Y-(J?185:-94))<=11.5 && std::abs(P.X)<=257);
@@ -226,6 +245,7 @@ void Validate(const FSection& In,const FSection& Out)
             ++Walls[4];
         }
     }
+    for(int N:Accents) assert(In.Material==29 ? N>400 : N==0);
     for (int N:Walls) assert(In.Material==29 ? N==0 : N>1000);
     for(int J=0;J<2;++J)
     {
@@ -281,7 +301,8 @@ int main(int Argc,char** Argv)
         Vertices+=Part.NumVertices;
         Triangles+=Part.NumIndices/3;
     }
-    assert(Vertices<850000 && Triangles<850000);
+    // Бюджет статической сетки до сборки Nanite и резервной геометрии.
+    assert(Vertices<570000 && Triangles<580000 && Data.size()<27*1024*1024);
     std::cout<<"Garage OK: "<<Vertices<<" vertices, "<<Triangles<<" triangles, "<<Data.size()<<" bytes\n";
     if(Argc==3)
     {

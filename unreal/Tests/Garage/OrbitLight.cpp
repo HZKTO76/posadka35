@@ -21,7 +21,7 @@ int main()
         Shadow+=L.Shadow;
         Lumens+=L.Lumens;
     }
-    assert(Shadow<=12 && std::size(Fixtures)<=14);
+    assert(Shadow<=13 && std::size(Fixtures)<=20);
     // У каждой ступицы должен работать теневой свет с обеих сторон.
     for(double X:{-127.,127.}) for(double Y:{-70.,70.})
     {
