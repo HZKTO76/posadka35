@@ -92,7 +92,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // передаёт FitTyre через Custom Primitive Data, диск остаётся круглый.
     const bool bPressedTyre = Name.StartsWith(TEXT("stock_m150_tyre_")) ||
         Name.StartsWith(TEXT("stock_tico_tyre_")) || Name.StartsWith(TEXT("stock_lanos_tyre_")) ||
-        Name.StartsWith(TEXT("stock_samara_tyre_"));
+        Name.StartsWith(TEXT("stock_samara_tyre_")) || Name.StartsWith(TEXT("stock_vaz2112_tyre_"));
     const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
         !Name.StartsWith(TEXT("mod_tyre_")) && !Name.StartsWith(TEXT("mod_rims_")) &&
         !Name.StartsWith(TEXT("mod_caliper_")) && !Name.StartsWith(TEXT("mod_disc_")));
@@ -374,6 +374,12 @@ static bool Bake(const FString& File,int32& SplitCount)
                 const auto TicoId=PosadkaFactory::Daewoo(true,Corner,D);
                 const auto LanosId=PosadkaFactory::Daewoo(false,Corner,D);
                 const auto SamaraId=PosadkaFactory::Samara(Corner,D);
+                if (D==PosadkaFactory::Diameter(true))
+                {
+                    const auto TwelveId=PosadkaFactory::TwelveRim(Corner);
+                    if (!MatizRim::BuildTwelve(Corner,Pressed,Disc) ||
+                        !SaveMesh(UTF8_TO_TCHAR(TwelveId.c_str()),0,Disc)) return false;
+                }
                 if (!MatizRim::Build<PosadkaLineup::Tico>(Corner,D,Pressed,Disc) ||
                     !SaveMesh(UTF8_TO_TCHAR(TicoId.c_str()),0,Disc) ||
                     !MatizRim::Build<PosadkaLineup::Lanos>(Corner,D,Pressed,Disc) ||

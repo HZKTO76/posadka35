@@ -24,7 +24,7 @@ private:
         if (Id==PosadkaLineup::Lanos) return {33.5,33.5,81.};
         if (Id==19) return Rear ? Arch{33.5,33.5,82.1} : Arch{32.8,32.8,81.7};
         if (Id==5) return Rear ? Arch{35.3,34.7,80.9} : Arch{35.4,34.6,80.4};
-        if (Id==PosadkaLineup::Ten) return Rear ? Arch{35.75,34.9,78.7} : Arch{35.75,35.1,78.05};
+        if (PosadkaLineup::TenFamily(Id)) return Rear ? Arch{35.75,34.9,78.7} : Arch{35.75,35.1,78.05};
         if (Id==PosadkaLineup::Fifteen) return Rear ? Arch{35.35,34.9,76.7} : Arch{35.75,35.1,76.2};
         if (Id==PosadkaLineup::Torp) return Rear ? Arch{35.75,33.95,75.9} : Arch{35.85,35.3,75.3};
         if (Id==13) return Rear ? Arch{35.7,35.,76.9} : Arch{34.4,34.,76.4};
@@ -66,11 +66,12 @@ private:
         return Arc;
     }
 
-    static bool FactoryTyre(const PosadkaStyle::Catalog& C,bool Rear)
+    bool FactoryTyre(const PosadkaStyle::Catalog& C,bool Rear) const
     {
         const auto& P=C.Visible();
         return C.FactoryHubs && !P.at(PosadkaStyle::WheelKey("rims",Rear)) &&
-            !P.at(PosadkaStyle::WheelKey("tyre",Rear)) && C.Diameter(Rear)==C.FactorySize;
+            !P.at(PosadkaStyle::WheelKey("tyre",Rear)) &&
+            (Variant==PosadkaLineup::Twelve ? !P.at(PosadkaStyle::WheelKey("rimSize",Rear)) : C.Diameter(Rear)==C.FactorySize);
     }
 
 public:
@@ -201,7 +202,7 @@ public:
                         // Запас 3 мм на хорду сетки и до 6 мм на крен у внешнего плеча.
                         const double Gap=.30+.05*std::clamp(V-Lip.Lip,0.,12.);
                         double Height=std::sqrt(std::max(0.,A*A-U*U));
-                        if (Variant==PosadkaLineup::Ten && Rear && V>77.)
+                        if (PosadkaLineup::TenFamily(Variant) && Rear && V>77.)
                         {
                             // Верх шины прячется за кромкой. При выносе
                             // колеса наружу ограничивает уже низкий фальц.

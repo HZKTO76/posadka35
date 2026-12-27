@@ -31,7 +31,7 @@ inline constexpr std::array<Model,24> Cars{{
     {{"vaz21099",970,78,1.50,2.46,.285,45,.97,true},4,4,0x464454,"ТАЗ 21099"},
     {{"vaz2110",1020,78,1.50,2.492,.285,47,.99,true},4,4,0x819195,"ТАЗ 2110 «Десятка»"},
     {{"vaz2115",985,78,1.50,2.46,.285,47,1.01,true},4,4,0x274539,"ТАЗ 2115"},
-    {{"vaz2112",1060,93,1.50,2.49,.285,51,1.02,true},3,3,0x51334a,"ТАЗ 2112"},
+    {{"vaz2112",1060,93,1.50,2.492,.285,51,1.02,true},4,4,0x51334a,"ТАЗ 2112 «Двенашка»"},
     {{"niva",1150,80,1.5,2.20,.3432,38,.92,false},1,1,0x893444,"ТАЗ 21214 «Тайга»"},
     {{"dps_niva",1260,105,1.75,2.20,.3432,43,.98,false},1,1,0xeaeff4,"ТАЗ 21213 ДПС"},
     {{"dps_sport",1190,205,1.80,2.49,.285,68,1.16,true},6,6,0xcdd9e0,"ТАЗ 21106 Спорт ДПС"},
@@ -53,12 +53,13 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3, Ten=14, Fifteen=15;
+inline constexpr int SamaraBase=2, Torp=3, Ten=14, Fifteen=15, Twelve=16;
+inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
-inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || Id==Ten; }
+inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id); }
 // У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
-// Производные кузова 2108, 21099, 2110 и 2115 по-прежнему используют свои панели.
+// Производные кузова 2108, 21099, 2110, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
     return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
@@ -110,10 +111,12 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
         L=PosadkaFleet::Detail::Make("lanos",407.4,167.8,143.2,20.,93.,
             {203.7,83.9,71.6},{207.,51.,62.},{-207.,65.,76.},0);
     }
-    if (Id==Ten)
+    if (TenFamily(Id))
     {
-        auto Body=PosadkaFleet::Detail::Make(L.Id,426.5,168.,142.,0,0,
-            {213.5,84.,71.},{216.5,54.17,65.23},{-216.,69.19,61.00},L.SteeringFirst);
+        const bool Hatch=Id==Twelve;
+        const double Height=Hatch ? 143.5 : 142.;
+        auto Body=PosadkaFleet::Detail::Make(L.Id,Hatch ? 417. : 426.5,168.,Height,0,0,
+            {213.5,84.,Height*.5},{216.5,54.17,65.23},{Hatch ? -206.5 : -216.,69.19,61.00},L.SteeringFirst);
         Body.Driver=L.Driver; Body.Pivot=L.Pivot;
         return Body;
     }
@@ -152,7 +155,7 @@ inline constexpr double WheelScale(int Id) { return Id==Tico ? 26.04/28.08 : Id=
 inline constexpr double WheelWidthScale(int Id)
 {
     return Id==Tico ? 13.5/17.85 : Id==Matiz ? 15.5/17.85 :
-        Id==Ten || Id==Lanos ? 17.5/17.85 : SamaraRim(Id) ? 16.5/17.85 : 1.;
+        TenFamily(Id) || Id==Lanos ? 17.5/17.85 : SamaraRim(Id) ? 16.5/17.85 : 1.;
 }
 // Физические панели 2 и 3 на Tico и хромированные бамперы классики
 // обходятся без эмали. Обязательные материалы сверяются также в Coachwork.
@@ -166,7 +169,7 @@ inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::M
 inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || SamaraRim(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {
-    if (Id==Ten) return {I<2 ? 130.6 : -118.6,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
+    if (TenFamily(Id)) return {I<2 ? 130.6 : -118.6,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (SamaraRim(Id)) return {I<2 ? 129. : -117.,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (Id==Tico) return {I<2 ? 101.5 : -132.,(I%2 ? 1 : -1)*(I<2 ? 61. : 60.),26.04};
     if (Id==Lanos) return {I<2 ? 119. : -133.,(I%2 ? 1 : -1)*(I<2 ? 70.25 : 71.25),28.08};

@@ -24,9 +24,10 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
         PosadkaOrbit::Vec Anchor;
         const char* Description[3];
     };
-    const bool Ten=Id==PosadkaLineup::Ten;
+    const bool Ten=PosadkaLineup::TenFamily(Id);
+    const bool Twelve=Id==PosadkaLineup::Twelve;
     const bool Torp=PosadkaLineup::Samara2(Id);
-    const double Rear=Ten ? -2.13 : Id==PosadkaLineup::Fifteen ? -2.18 : Id==13 ? -2.13 : Torp ? -1.972 : -1.93;
+    const double Rear=Twelve ? -2.035 : Ten ? -2.13 : Id==PosadkaLineup::Fifteen ? -2.18 : Id==13 ? -2.13 : Torp ? -1.972 : -1.93;
     const Category Groups[]={
         {"Передний бампер",{-.48,.077,3.72,{0,Torp ? .44 : .51,Torp ? 1.13 : 1.01},.8},{Ten ? 209. : Torp ? 212. : 206.,36.,Torp ? 32. : 38.},{
             Ten ? "Узкая нижняя юбка и прямоугольные противотуманные фары с рифлёным стеклом." :
@@ -55,7 +56,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
                 "Узкие горизонтальные ламели с полированной окантовкой.",
             Ten ? "Ромбическая сетка без эмблемы в окрашенной рамке." :
             "Чёрная сквозная сетка с красным акцентом."}},
-        {Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»",{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Torp ? 205. : 198.,45.,Torp ? 73. : 77.},{
+        {Twelve ? "Комплекты «Двенашки»" : Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»",{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Torp ? 205. : 198.,45.,Torp ? 73. : 77.},{
             "Вернуть оба бампера и решётку. Окраска, оклейка и колёса сохранятся.",
             "Дорожный обвес с противотуманными фарами и юбками в цвет кузова.",
             "Спортивный обвес с сеткой, передним сплиттером и задним диффузором."}}
@@ -74,7 +75,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
         {
             auto& O=S.Options.emplace_back();
             O.Name=Names[N];
-            O.Brand=N==2 ? "СПРИНТ" : N==1 ? "ЛИНИЯ" : Ten ? "2110" : "САМАРА";
+            O.Brand=N==2 ? "СПРИНТ" : N==1 ? "ЛИНИЯ" : Twelve ? "2112" : Ten ? "2110" : "САМАРА";
             O.Description=Groups[I].Description[N];
             O.Pose=Groups[I].Camera;
             O.Pin=Groups[I].Anchor;

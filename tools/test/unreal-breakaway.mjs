@@ -11,7 +11,7 @@ assert(binary,'Укажите путь к собранному тесту Panels
 const read=file=>readFileSync(join(dir,file));
 const {vehicles}=JSON.parse(read('runtime/world.json'));
 const rows=JSON.parse(read('materials.json'));
-const runs=execFileSync(resolve(binary),[join(dir,'runtime')],{encoding:'utf8'}).trim().split(/\r?\n/);
+const runs=execFileSync(resolve(binary),[join(dir,'runtime'),'--source-geometry'],{encoding:'utf8'}).trim().split(/\r?\n/);
 assert.equal(vehicles.length,7);
 assert.equal(runs.length,vehicles.length);
 
@@ -32,7 +32,7 @@ function near(a,b,tol=.00001){
   assert(Math.abs(a-b)<tol,a+' ≠ '+b);
 }
 
-// Сравниваем реальную кромку каждого капота с осями петель и замков в Rack.
+// P35M здесь исходные. После формовки кромки «Самары» проверяет SamaraEdges.
 // Проверяются также оба конца бамперов относительно точек фиксации у арок.
 for(const [i,{type,body}] of vehicles.entries()){
   const [name,...values]=runs[i].split(/\s+/);

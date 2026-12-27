@@ -60,6 +60,28 @@ public:
                 P.X*=1.68/1.62;
                 P.Y=.09+P.Y*1.07;
             }
+            if (Version==PosadkaLineup::Twelve)
+            {
+                // Сечения partner.soft и 2112 в метрах вдоль оси Z. Пол
+                // остаётся на месте по высоте, ряды над задней осью
+                // поднимаются от полки пятой двери к петлям у крыши.
+                struct Station { double From,To,Lift; };
+                constexpr Station Rows[]={
+                    {-2.22,-2.035,-.03},{-2.068,-1.94,-.018},{-1.916,-1.81,.036},
+                    {-1.764,-1.68,.128},{-1.612,-1.55,.219},{-1.46,-1.41,.312},
+                    {-1.046667,-1.18,.094},{-.633333,-.633333,-.031},{-.22,-.22,-.015},
+                    {.193333,.193333,-.086},{.606667,.606667,-.073},{1.02,1.002,-.008},
+                    {1.305,1.306,0.},{1.812,1.766,0.},{2.24,2.135,-.045}};
+                std::size_t I=1;
+                while (I+1<std::size(Rows) && P.Z>Rows[I].From) ++I;
+                const auto A=Rows[I-1],B=Rows[I];
+                const double T=std::clamp((P.Z-A.From)/(B.From-A.From),0.,1.);
+                P.Z=std::lerp(A.To,B.To,T);
+                P.Y+=std::lerp(A.Lift,B.Lift,T)*std::clamp((P.Y-.14)/.86,0.,1.);
+                const double Glass=std::clamp((P.Y-.90)/.48,0.,1.);
+                const double Rear=std::clamp((-P.Z-1.18)/.23,0.,1.);
+                P.X*=.84/.87*(1.-Glass*(.14+.14*Rear));
+            }
             if (Version==PosadkaLineup::Matiz)
             {
                 // Смещение осей и укороченные свесы M150. Положительная

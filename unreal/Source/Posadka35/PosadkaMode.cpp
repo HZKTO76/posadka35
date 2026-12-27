@@ -1678,6 +1678,12 @@ void APosadkaMode::CheckWorld()
                     Menu.Comparing=Compare;
                     SyncStyle();
                     if (!Error.IsEmpty()) return;
+                    if (I==PosadkaLineup::Twelve && (!HatchLens || HatchLens==TailLens ||
+                        HatchLens->GetOuter()!=FleetPanels[13] || HatchLens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f))
+                    {
+                        Error=TEXT("Не подключён стоп-сигнал спойлера 2112");
+                        return;
+                    }
                     const int32 BumperStyle=Menu.Visible().at("fbumper");
                     const bool Fogs=PosadkaSamara::HasFog(I,BumperStyle);
                     if (bool(FogLens)!=Fogs || FogBeams.Num()!=2 || FogBeams[0]->IsVisible() || FogBeams[1]->IsVisible())

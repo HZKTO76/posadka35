@@ -16,6 +16,7 @@ struct Part
     int Axle=-1;
     const char* Name(int Id) const
     {
+        if (Stop==Kit && Id==PosadkaLineup::Twelve) return "Комплекты «Двенашки»";
         return Stop==Kit && Id==PosadkaLineup::Ten ? "Комплекты «Десятки»" : Title;
     }
 };
@@ -69,8 +70,9 @@ void KitViews(Screen S)
     // Крайние точки запечённых углов заднего бампера и сплиттера
     // «Спринт» в двух ракурсах. Фиксируем знаки Y даже на дальнем борту.
     using Marks=std::vector<PosadkaPins::Anchor>;
-    const auto Corners=Id==PosadkaLineup::Ten ? Marks{
-        {0,-1,{-211.,80.,50.},true},{0,-1,{-213.,-74.,50.},true},
+    const double Shift=Id==PosadkaLineup::Twelve ? 9.5 : 0.;
+    const auto Corners=PosadkaLineup::TenFamily(Id) ? Marks{
+        {0,-1,{-211.+Shift,80.,50.},true},{0,-1,{-213.+Shift,-74.,50.},true},
         {0,-1,{213.5,-75.,16.},true},{0,-1,{208.,84.,16.},true}
     } : Id==PosadkaLineup::Fifteen ? Marks{
         {0,-1,{-214.3,79.5,50.},true},{0,-1,{-217.8,-74.,50.},true},
@@ -144,7 +146,8 @@ void KitViews(Screen S)
 void Cards(Screen S)
 {
     const int Id=S.UI.VehicleIndex;
-    const char* Open=Id==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" : "Enter    Тюнинг «Самары»";
+    const char* Open=Id==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+        Id==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" : "Enter    Тюнинг «Самары»";
     auto& C=S.C;
     S.Click(Open,Action::Open,C.SectionOf("kit"));
     assert(C.Editing && C.Section==C.BodyKitSection());
@@ -323,7 +326,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13,14,15})
+    for (int Id:{2,3,12,13,14,15,16})
     {
         FleetWheels F;
         const auto Center=[&](int K)
@@ -343,5 +346,5 @@ int main()
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 6 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
+    std::cout<<"Samara shop OK, 7 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
 }

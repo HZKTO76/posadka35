@@ -88,6 +88,7 @@ struct FleetWheels
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
             Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск. Шесть радиальных окон колпака, четыре болта на окружности 100 мм." :
+                Cover==PosadkaLineup::Twelve ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
                 Cover==PosadkaLineup::Ten ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
                 Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
                 Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
@@ -98,17 +99,25 @@ struct FleetWheels
                 for (int K=0;K<4;++K) Stock.BySize[D][K]=Samara ? PosadkaFactory::Samara(K,D) : Cover ?
                     PosadkaFactory::Daewoo(Cover==PosadkaLineup::Tico,K,D) : Compact ?
                     PosadkaFactory::Compact(K,D) : Niva ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
-            if (Steel) Next.Slots[Next.SectionOf("rimSize")].Options[0].Name=Cover==PosadkaLineup::Tico ? "Штатный R12" : (Compact || Samara) ? "Штатный R13" : "Штатный";
+            if (Steel)
+            {
+                auto& OriginalSize=Next.Slots[Next.SectionOf("rimSize")].Options.front();
+                OriginalSize.Name=Cover==PosadkaLineup::Tico ? "Штатный R12" :
+                    Cover==PosadkaLineup::Twelve ? "Штатный R14" : (Compact || Samara) ? "Штатный R13" : "Штатный";
+                if (Cover==PosadkaLineup::Twelve)
+                    OriginalSize.Description="Штатный комплект 175/65 R14. При смене размера обода внешний диаметр колеса сохраняется.";
+            }
         }
         else Stock.Description="Родные колёса при штатных настройках оси. Для доработок ставится стальной диск с отверстиями.";
-        Next.Installed=Parts(Saved[Model].Options);
+        const auto& ProfileRow=Saved[PosadkaSamara::ProfileSlot(Cover,Model)];
+        Next.Installed=Parts(ProfileRow.Options);
         if (Compact) PosadkaMatiz::Populate(Next,Body);
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
         // При смене кузова конфигурация обвеса остаётся в профиле.
         SamaraId=PosadkaLineup::SamaraKit(Cover,FactoryShell) ? Cover : 0;
         if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId);
         Next.Draft=Next.Installed;
-        Next.WheelLacquer=Saved[Model].Wheels;
+        Next.WheelLacquer=ProfileRow.Wheels;
         SeparateRim=Compact;
         NivaBody=Niva;
         WheelCover=Cover;
@@ -155,9 +164,16 @@ struct FleetWheels
         // У Daewoo, «Самары» и 21214 штатная покрышка отдельная, диск остаётся
         // в своём слоте и при сравнении с заводом.
         if (Original(Rear,Preview) && !((SeparateRim || NivaBody || WheelCover) && S.Id=="rims")) return {};
-        if (Menu.FactoryHubs && S.Id=="tyre" && !Menu.Visible().at(WheelKey("tyre",Rear)) &&
-            !Menu.Visible().at(WheelKey("rims",Rear)) && Menu.Diameter(Rear)==Menu.FactorySize)
+        // У 2112 заводской R14 и опция 14,7″ используют один индекс тормозов,
+        // но разные посадочные борта. Меняем шину и обод только выбранной оси.
+        const bool Twelve=WheelCover==PosadkaLineup::Twelve;
+        if (Menu.FactoryHubs && (S.Id=="tyre" || (Twelve && S.Id=="rims")) &&
+            !Menu.Visible().at(WheelKey("tyre",Rear)) && !Menu.Visible().at(WheelKey("rims",Rear)) &&
+            (Twelve ? !Menu.Visible().at(WheelKey("rimSize",Rear)) : Menu.Diameter(Rear)==Menu.FactorySize))
+        {
+            if (S.Id=="rims") return PosadkaFactory::TwelveRim(Corner);
             return (SeparateRim || WheelCover) ? PosadkaFactory::PressedTyre(WheelCover,Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
+        }
         return Menu.WheelMesh(S,Corner);
     }
 
@@ -214,7 +230,7 @@ struct FleetWheels
         Body=Trim;
         Expedition=Trail;
         if (SamaraId) Kits[SamaraId]=Fit;
-        Saved[CurrentModel]={Next,Menu.WheelLacquer};
+        Saved[PosadkaSamara::ProfileSlot(WheelCover,CurrentModel)]={Next,Menu.WheelLacquer};
     }
 
     std::string Encode() const { return Format(Saved,false,Body,Expedition,Kits); }
@@ -294,11 +310,12 @@ struct FleetWheels
         Saved=Next;
         if (CurrentModel)
         {
-            Menu.Installed=Parts(Saved[CurrentModel].Options);
+            const auto& ProfileRow=Saved[PosadkaSamara::ProfileSlot(WheelCover,CurrentModel)];
+            Menu.Installed=Parts(ProfileRow.Options);
             if (SeparateRim) PosadkaMatiz::Install(Menu.Installed,Body);
             if (NivaBody) Menu.Installed[PosadkaNiva::Id]=int(Expedition);
             if (SamaraId) PosadkaSamara::Install(Menu.Installed,Kits[SamaraId]);
-            Menu.WheelLacquer=Saved[CurrentModel].Wheels;
+            Menu.WheelLacquer=ProfileRow.Wheels;
             Menu.Close();
             Menu.Target=Axle::Both;
             Menu.Section=Menu.Index=0;

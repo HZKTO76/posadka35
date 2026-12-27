@@ -39,7 +39,7 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{2,12,13,PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
+    for (int V:{2,12,13,PosadkaLineup::Ten,PosadkaLineup::Twelve,PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
         const int I=Profile(V,PosadkaLineup::Cars[V].Base);
         const auto P=PosadkaLineup::Layout(V).Light;
@@ -52,6 +52,40 @@ void CheckProfiles()
     Require(Cabrio.LensX==.454 && Cabrio.LensY==.562 && Cabrio.Grille==.280,"wrong cabriolet front");
     Require(Cut[8].Middle<Cut[2].Middle-.2 && Cut[2].Back< -1. &&
             Profile(13,4)!=Profile(4,4),"wrong Samara door geometry");
+    for (int V:{PosadkaLineup::Ten,PosadkaLineup::Twelve})
+    {
+        Name=PosadkaLineup::Cars[V].Spec.Type;
+        const int I=Profile(V,PosadkaLineup::Cars[V].Base);
+        const auto& S=Shapes[I];
+        const bool Hatch=V==PosadkaLineup::Twelve;
+        Require(std::abs(100.*(S.RearBumper+S.FrontBumper)-(Hatch ? 417. : 426.5))<.001,"wrong overhangs");
+        Panel Lid;
+        Lid.Hit(I,12,{0.,.63,-S.RearBumper},{0,0,1},14.,.17);
+        const Vec Pivot{0.,Hatch ? 1.3865 : 1.032,Hatch ? -1.234 : -1.4316};
+        Require(Lid.Moving && Norm(Lid.Pivot-Pivot)<.00001,"lid hinge outside aperture");
+        Require(std::abs(Lid.Joint[0].At.Z+S.DeckEdge-.027)<.00001,"latch outside lid");
+        Lid.Axis.Mode=1;
+        Lid.Pitch=.58;
+        const Pose Open=Lid.Local(12);
+        for (int K:{1,2})
+        {
+            const Vec Pin=Lid.Joint[K].At;
+            Require(Norm(Open.Origin+Open.Apply(Pin)-Pin)<.00001,"hinge moved with glass");
+        }
+        const Vec Latch=Lid.Joint[0].At;
+        Require((Open.Origin+Open.Apply(Latch)).Y>Latch.Y+.38,"lid did not rise");
+        Lid.Joint[1].Broken=true;
+        const auto Tilt=Lid.Local(12);
+        const Vec Last=Lid.Joint[2].At;
+        Require(Norm(Tilt.Origin+Tilt.Apply(Last)-Last)<.00001,"remaining hinge moved");
+        Panel Front;
+        Front.Hit(I,1,{0.,.35,2.135},{0,0,-1},14.,.17);
+        Require(Front.Moving && std::abs(Front.Center.Z-2.030)<.00001 &&
+                std::abs(Front.Joint[0].At.Z-2.080)<.00001,"front mount drift");
+        Panel Rear;
+        Rear.Hit(I,2,{0.,.35,-S.RearBumper},{0,0,1},14.,.17);
+        Require(Rear.Moving && std::abs(Rear.Center.Z+S.RearBumper-.105)<.00001,"rear mount drift");
+    }
     for (int I=0; I<int(std::size(Shapes)); ++I)
     {
         const auto& S=Shapes[I];
@@ -220,7 +254,7 @@ struct Fixture
         }
     }
 
-    void Run()
+    void Run(const Shape& Report)
     {
         for(int Side:{-1,1})
         {
@@ -337,8 +371,7 @@ struct Fixture
         Settle(0,0,3);
         Independent(2);
         Repair();
-        const auto& S=Shapes[Model];
-        std::cout<<Name<<' '<<S.Nose<<' '<<S.Hinge<<' '<<S.Height<<' '<<S.Lip<<' '<<S.Width
+        std::cout<<Name<<' '<<Report.Nose<<' '<<Report.Hinge<<' '<<Report.Height<<' '<<Report.Lip<<' '<<Report.Width
                  <<' '<<Displacement<<' '<<FrontSparks<<' '<<Fractures<<'\n';
     }
 };
@@ -346,12 +379,16 @@ struct Fixture
 
 int main(int Argc,char** Argv)
 {
-    if(Argc!=2) return 2;
+    const bool Source=Argc==3 && !std::strcmp(Argv[2],"--source-geometry");
+    if(Argc!=2 && !Source) return 2;
     CheckProfiles();
     for(int I=0;I<7;++I)
     {
         Fixture Car;
         Car.Load(I,Argv[1]);
-        Car.Run();
+        // На «Наташе» остался исходный капот klin. JS сверяет панели до
+        // формовки, SamaraEdges — готовую штамповку. Удары всегда по игровой машине.
+        const int Body=Source && I==2 ? Profile(8,I) : Car.Model;
+        Car.Run(Shapes[Body]);
     }
 }

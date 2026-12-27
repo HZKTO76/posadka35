@@ -1,5 +1,6 @@
 // node tools/test/unreal-style.mjs ./SamaraStyle
 #include "ReadCatalog.h"
+#include "../Source/Posadka35/PosadkaFleetPaint.h"
 #include "../Source/Posadka35/PosadkaFleetWheels.h"
 #include <cassert>
 #include <iostream>
@@ -45,6 +46,18 @@ void CheckShop(const Catalog& Source,int Id)
     assert(C.HasBodyKit() && !C.CompactBody && C.BodyKitSection()==C.SectionOf("kit"));
     assert(C.Slots.size()==11 && C.Installed.size()==17 && !C.Installed.contains("kit"));
     assert(C.Find("kit")->Options.size()==3);
+    if (Id==PosadkaLineup::Twelve)
+    {
+        assert(C.Find("kit")->Options.front().Brand=="2112");
+        for (int Style=0;Style<3;++Style)
+        {
+            assert(PosadkaSamara::HasFog(Id,Style));
+            const auto P=PosadkaSamara::FogPosition(Id,Style);
+            const auto Q=PosadkaSamara::FogPosition(PosadkaLineup::Ten,Style);
+            assert(P.X==Q.X && P.Y==Q.Y && P.Z==Q.Z);
+            assert(std::abs(C.Find("rbumper")->Options[Style].Pin.X+203.5)<.001);
+        }
+    }
     for (const auto& P:Parts)
     {
         const auto* Slot=C.Find(P.Id);
@@ -151,7 +164,7 @@ void CheckProfiles(const Catalog& Source)
     assert(V5.find("niva 1\nsamara klin 1 0 0\nsamara vaz2108 0 2 0\nsamara vaz21099 0 0 1\n")!=V5.npos);
     FleetWheels Copy;
     assert(Copy.Restore(V5));
-    for (int Id:{12,2,13,8,4,14,15,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
+    for (int Id:{12,2,13,8,4,14,15,16,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
     {
         Init(Copy,Source,Id);
         const auto& B=Copy.Menu.Installed;
@@ -241,7 +254,7 @@ void CheckProfiles(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     Select(Copy,"kit",0);
     assert(Copy.Encode()==V5);
-    // Один исходный кузов partner у 21099, 2110 и 2115, но отдельные
+    // Один исходный кузов partner у 21099, 2110, 2112 и 2115, но отдельные
     // обвесы. Изменение 2115 не должно затереть решётку 21099.
     Init(Copy,Source,15);
     Select(Copy,"rbumper",2);
@@ -259,6 +272,16 @@ void CheckProfiles(const Catalog& Source)
     Select(Reopen,"fbumper",1);
     const auto Three=Reopen.Encode();
     assert(Three.find("samara vaz2110 1 2 2\n")!=Three.npos && Reopen.Restore(Three));
+    Init(Reopen,Source,16);
+    for (const auto& P:Parts) assert(Reopen.Menu.Installed.at(P.Id)==0);
+    Select(Reopen,"kit",1);
+    Select(Reopen,"grille",2);
+    const auto Four=Reopen.Encode();
+    assert(Four.find("samara vaz2112 1 1 2\n")!=Four.npos && Reopen.Restore(Four));
+    assert(Reopen.Menu.Installed.at("rbumper")==1 && Reopen.Menu.Installed.at("grille")==2);
+    Select(Reopen,"kit",0);
+    assert(Reopen.Encode()==Three);
+    Init(Reopen,Source,14);
     assert(Reopen.Menu.Installed.at("fbumper")==1 && Reopen.Menu.Installed.at("grille")==2);
     Select(Reopen,"kit",0);
     assert(Reopen.Encode()==SedanProfile);
@@ -296,6 +319,44 @@ void CheckProfiles(const Catalog& Source)
     for (const auto& P:Parts) assert(C.Installed.at(P.Id)==0);
 }
 
+void OldTwelve(const Catalog& Source)
+{
+    constexpr int Id=PosadkaLineup::Twelve;
+    constexpr int Slot=PosadkaSamara::ProfileSlot(Id,PosadkaLineup::Cars[Id].Base);
+    static_assert(Slot==3 && PosadkaLineup::Cars[Id].Base==4);
+    // До смены базы в собственном файле 2112 уже была строка torp.
+    // Основной парк (включая 2114) хранится в другом файле.
+    FleetWheels Old,Main;
+    Init(Old,Source,3);
+    Init(Main,Source,3);
+    Select(Main,"rims",4);
+    const auto MainBytes=Main.Encode();
+    Select(Old,"rims",9);
+    Old.Menu.WheelLacquer[2]={0x603348,{77,21,39}};
+    Old.Commit();
+    const auto Before=Old.Encode();
+    FleetWheels Hatch;
+    assert(Hatch.Restore(Before));
+    Init(Hatch,Source,Id);
+    assert(Hatch.Menu.Installed.at("rims")==9 && Hatch.Menu.WheelLacquer==Old.Menu.WheelLacquer);
+    Hatch.Commit();
+    assert(Hatch.Encode()==Before);
+    Select(Hatch,"rims",7);
+    Select(Hatch,"kit",2);
+    const auto After=Hatch.Encode();
+    assert(After.find("torp 7 ")!=After.npos && After.find("samara vaz2112 2 2 2\n")!=After.npos);
+    assert(Hatch.Restore(Before) && Hatch.Menu.Installed.at("rims")==9);
+    assert(Hatch.Restore(After) && Hatch.Menu.Installed.at("rims")==7);
+    assert(Main.Restore(MainBytes) && Main.Menu.Installed.at("rims")==4 && Main.Menu.Installed.at("grille")==0);
+
+    PosadkaLacquer::FleetPaint Paint,Copy;
+    Paint.Saved[3]={0x895511,{45,12,50}};
+    Paint.Saved[4]={0x121533,{70,18,20}};
+    assert(Copy.Restore(Paint.Encode()) && Copy.Saved[Slot]==Paint.Saved[3]);
+    Copy.Saved[Slot].Tint=0x124578;
+    assert(Copy.Restore(Copy.Encode()) && Copy.Saved[3].Tint==0x124578 && Copy.Saved[4]==Paint.Saved[4]);
+}
+
 void Replacement(const Catalog& Source)
 {
     FleetWheels F;
@@ -326,7 +387,7 @@ void Replacement(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
     assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
-    for (int Id:{12,13,14,15})
+    for (int Id:{12,13,14,15,16})
     {
         Init(Copy,Source,Id,false);
         Select(Copy,"kit",1);
@@ -351,7 +412,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{2,3,12,13,14,15})
+    for (int Id:{2,3,12,13,14,15,16})
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -359,7 +420,7 @@ void Maximum(const Catalog& Source)
     const auto Profile=F.Encode();
     FleetWheels Copy;
     assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 162 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 189 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -367,8 +428,9 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13,14,15}) CheckShop(Source,Id);
+    for (int Id:{2,3,12,13,14,15,16}) CheckShop(Source,Id);
     CheckProfiles(Source);
+    OldTwelve(Source);
     Replacement(Source);
     Maximum(Source);
 }

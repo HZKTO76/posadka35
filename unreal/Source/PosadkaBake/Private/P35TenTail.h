@@ -159,13 +159,17 @@ inline void Badge(FRefinedSection& M,double Y,std::string_view Word)
         case 'D': Stroke({{-.9,1},{.66,1},{.97,.59},{.97,-.56},{.66,-1},{-.9,-1},{-.9,1}}); break;
         case '-': Stroke({{-.85,0},{.84,0}}); break;
         case '1': Stroke({{-.85,.64},{-.19,1},{.22,1},{.22,-1}}); break;
+        case '2': Stroke({{-.9,.66},{-.57,1},{.66,1},{.89,.71},{.89,.26},{-.92,-.78},{-.92,-1},{.98,-1}}); break;
+        case '6': Stroke({{.81,1},{-.51,1},{-.9,.5},{-.9,-.73},{-.65,-1},{.64,-1},{.91,-.71},
+                          {.91,-.18},{.67,.05},{-.89,.05}}); break;
+        case 'V': Stroke({{-.95,1},{-.29,-1},{.24,-1},{1,1}}); break;
         case '0': Stroke({{-.68,1},{.68,1},{.91,.68},{.91,-.65},{.66,-1},{-.66,-1},
                           {-.91,-.65},{-.91,.68},{-.68,1}}); break;
         case '5': Stroke({{.94,1},{-.92,1},{-.92,0},{.65,0},{.94,-.24},{.94,-.79},
                           {.75,-1},{-.94,-1}}); break;
         case 'i': Stroke({{-.37,-1},{-.37,.3}}); Stroke({{-.37,.86},{-.37,1}}); break;
         }
-        if (Word[I]=='1' && Word=="15i")
+        if (!I && Word.starts_with("15"))
             Grid(M,20,4,[&](double U,double V)
             {
                 constexpr double R[]={.54,.52,.42,.34,.015},D[]={.18,-.35,-.40,-.52,-.52};
@@ -192,7 +196,7 @@ inline void Lock(FRefinedSection& M)
     Grid(M,1,1,[](double U,double V){return At(.41*(U-.5),82.51+1.37*V,-1.09,Rubber);},true);
 }
 
-inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
+inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false)
 {
     if (Panel!=-1 && Panel!=0 && Panel!=14) return true;
     if (Parts.size()!=Storage.size()) return false;
@@ -220,8 +224,8 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         Unit{1,-34.12,34.12,*Trim}.Panel();
         for (int S:{-1,1}) Unit{S,34.23,Joint-Gap,*Trim}.Inner();
         Lock(*Trim);
-        Badge(*Trim,-36.65,"LADA-110");
-        Badge(*Trim,43.38,"15i");
+        Badge(*Trim,-36.65,Hatch ? "LADA-112" : "LADA-110");
+        Badge(*Trim,Hatch ? 39.9 : 43.38,Hatch ? "15 16V" : "15i");
     }
     TorpBody::FinishFaces(*Trim);
     TorpBody::FinishFaces(*Paint);

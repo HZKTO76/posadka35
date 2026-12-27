@@ -186,7 +186,8 @@ static double Opening(int Id,const Edge& Cover,const Edge& Wing)
     const int Model=PosadkaPanels::Profile(Id,PosadkaLineup::Cars[Id].Base);
     const auto& Body=PosadkaPanels::Shapes[Model];
     PosadkaPanels::Panel Part;
-    Part.Pivot={0.,Body.Height,Body.Hinge};
+    Part.Hit(Model,0,{0.,Body.Lip,Body.Nose},{0.,0.,-1.},14.,.17);
+    assert(Part.Moving);
     Part.Axis.Mode=1;
     Part.Joint[0].Broken=true;
     double Smallest=100.;
@@ -219,6 +220,21 @@ int main(int argc,char** argv)
     for (int Id:{2,12,13})
     {
         const auto Hood=Build(Root,Id,1);
+        // Сопоставляем точки крепления с готовой деталью, включая изгиб
+        // задней кромки. Шаг сетки по ширине у петли до 3 см.
+        const int Model=PosadkaPanels::Profile(Id,PosadkaLineup::Cars[Id].Base);
+        PosadkaPanels::Panel Part;
+        Part.Hit(Model,0,{0.,.75,2.04},{0.,0.,-1.},14.,.17);
+        for (int J:{1,2})
+        {
+            const auto Pin=Part.Joint[J].At;
+            const V3 Bolt{100.*Pin.Z,-100.*Pin.X,100.*Pin.Y};
+            assert(std::any_of(Hood.Paint.Vertices.begin(),Hood.Paint.Vertices.end(),
+                [&](const FVertex& V){
+                    const auto D=Point(V)-Bolt;
+                    return D.Dot(D)<1.8*1.8;
+                }));
+        }
         const auto L=Boundary(Hood.Paint,-1),R=Boundary(Hood.Paint,1);
         const auto Left=Boundary(Build(Root,Id,8).Paint,-1),Right=Boundary(Build(Root,Id,9).Paint,1);
         Compare(L,R,0);

@@ -23,10 +23,15 @@ inline std::string Samara(int Corner,int Size)
 {
     return "stock_samara_rim"+std::to_string(Size)+(Corner%2 ? "_r" : "_l");
 }
+inline std::string TwelveRim(int Corner)
+{
+    return Corner%2 ? "stock_vaz2112_rim2_r" : "stock_vaz2112_rim2_l";
+}
 inline std::string PressedTyre(int Id,int Corner)
 {
     // 2110 и Lanos используют одну покрышку 175/70 R13 с разными дисками.
-    const std::string Prefix=(Id==PosadkaLineup::Ten || Id==PosadkaLineup::Lanos) ? "stock_lanos" :
+    const std::string Prefix=Id==PosadkaLineup::Twelve ? "stock_vaz2112" :
+        (Id==PosadkaLineup::Ten || Id==PosadkaLineup::Lanos) ? "stock_lanos" :
         PosadkaLineup::SamaraRim(Id) ? "stock_samara" : Id==PosadkaLineup::Tico ? "stock_tico" : "stock_m150";
     return Prefix+(Corner%2 ? "_tyre_r" : "_tyre_l");
 }

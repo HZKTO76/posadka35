@@ -11,7 +11,7 @@ namespace PosadkaBake::Ten
 {
 using namespace TenBody;
 
-inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
+inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false)
 {
     if (Panel< -1 || Panel>14 || Parts.empty() || Parts.size()!=Storage.size()) return false;
     const auto Find=[&](unsigned Mat)->FRefinedSection*
@@ -73,7 +73,11 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         for (int S:{-1,1})
         {
             const SamaraDoors::Opening Frame{14,S,WindowFrame::Profiles[4]};
-            if (Panel<=0) { SamaraDoors::Seal(*Trim,Frame,2); SamaraDoors::Post(*Trim,Frame); }
+            if (Panel<=0)
+            {
+                if (!Hatch) SamaraDoors::Seal(*Trim,Frame,2);
+                SamaraDoors::Post(*Trim,Frame);
+            }
             for (int J=0;J<2;++J)
             {
                 if (Panel>=0 && Panel!=10+2*J+(S>0)) continue;
@@ -129,7 +133,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         }
     }
     if (Side && (!Handles(Panel,*Paint,*Trim) || !TenSide::Apply(Panel,*Paint,*Trim))) return false;
-    if (!TenFront::Apply(Panel,Parts,Storage) || !TenTail::Apply(Panel,Parts,Storage)) return false;
+    if (!TenFront::Apply(Panel,Parts,Storage) || !TenTail::Apply(Panel,Parts,Storage,Hatch)) return false;
     if (Panel<0 || Panel==2 || Panel==3)
     {
         if (!Find(21) || !TenBumpers::Build(Panel,*Find(21),*Find(1),Find(18),Find(3))) return false;

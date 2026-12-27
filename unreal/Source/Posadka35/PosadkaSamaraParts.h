@@ -7,16 +7,22 @@
 
 namespace PosadkaSamara
 {
+// У 2112 свой файл, но до перехода на базу partner диски и эмаль
+// уже сохранялись в строке torp. Геометрия и тормоза используют новую базу.
+inline constexpr int ProfileSlot(int Id,int Base)
+{
+    return Id==PosadkaLineup::Twelve ? PosadkaLineup::Torp : Base;
+}
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr bool HasFog(int Id,int Style)
 {
     return PosadkaLineup::SamaraKit(Id) && Style>=0 && Style<3 &&
-        (Id==PosadkaLineup::Ten || Style==1);
+        (PosadkaLineup::TenFamily(Id) || Style==1);
 }
 inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
 {
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         constexpr PosadkaFleet::Point Lamp[]={{206.33,39.8,28.61},{207.64,39.8,27.78},{208.43,44.,26.79}};
         return Lamp[HasFog(Id,Style) ? Style : 0];

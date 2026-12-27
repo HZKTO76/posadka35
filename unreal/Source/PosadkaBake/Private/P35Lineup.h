@@ -25,6 +25,7 @@
 #include "P35Torp.h"
 #include "P35Fifteen.h"
 #include "P35Ten.h"
+#include "P35Twelve.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -168,6 +169,7 @@ inline bool ShapeVersion(int Id,int Panel,std::vector<FSection>& Parts,std::vect
     if (Id==8) return Samara::Build(Id,Panel,Parts,Storage);
     if (Id==9) return Niva::Long(Panel,Parts,Storage);
     if (Id<=11) return Vintage::Build(Id,Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Twelve) return Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage);
     if (Id<=16) return Samara::Build(Id,Panel,Parts,Storage);
     if (Id<=18) return Niva::Build(Id==18,Panel,Parts,Storage);
     return false;
@@ -207,9 +209,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             !NivaTrail::Apply(Panel,Parts,Storage)) return false;
     }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
-    if (!HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
+    if (Id!=PosadkaLineup::Twelve && !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
-    if (Id!=PosadkaLineup::Fifteen && Id!=PosadkaLineup::Ten &&
+    if (Id!=PosadkaLineup::Fifteen && !PosadkaLineup::TenFamily(Id) &&
         !FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
     if (Id==0 || Id==1)
     {
@@ -219,9 +221,12 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     {
         if (!ClassicSedans::Apply(Id,Panel,Parts,Storage)) return false;
     }
-    else if (Id==PosadkaLineup::Ten)
+    else if (PosadkaLineup::TenFamily(Id))
     {
-        if (!Ten::Apply(Panel,Parts,Storage) || !SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
+        const bool Hatch=Id==PosadkaLineup::Twelve;
+        if (!Ten::Apply(Panel,Parts,Storage,Hatch)) return false;
+        if (Hatch && !Twelve::Apply(Panel,Parts,Storage)) return false;
+        if (!SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
     }
     else if (Id==PosadkaLineup::Fifteen)
     {

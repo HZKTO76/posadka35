@@ -18,9 +18,9 @@ inline PosadkaOrbit::View View(int Face,int Variant)
         // объектива. Смещаем цель к корме, чтобы она не попала под ленту.
         Plan.T.Y=(1.13*Half.X-61.+std::max(0.,Half.Z-77.))*.01;
         Plan.T.Z=-.0062*Half.X;
-        // Взгляд со стороны передка открывает скат капотов 2110, 2114 и 2115.
+        // Взгляд со стороны передка открывает скат капотов 2110, 2112, 2114 и 2115.
         // С кормы луч мог дважды проходить через лист над фарами.
-        if (Variant==PosadkaLineup::Ten || PosadkaLineup::Samara2(Variant))
+        if (PosadkaLineup::TenFamily(Variant) || PosadkaLineup::Samara2(Variant))
         {
             Plan.Yaw=0.;
             Plan.T.Z=-Plan.T.Z;
@@ -67,7 +67,7 @@ inline constexpr Skin Bodies[]={
     {80.9,206.37,212.98,-104,35,140.2,-142,100,89,197.13,{97.47,94.14,89.88,85.9,82.06,77.87}},
     {82.35,213.5,213.,-90.,31.,142.,-143.,103.1,100.17,203.96,{97.22,91.94,86.62,81.42,77.34,71.8}},
     {80.6,214.42,218,-82,30,142,-143,101,100,208.5,{97.05,96.58,92.24,83.42,74.03,64.1}},
-    {84,211,206,-112,29,143,-175,99,100,205,{95,95,91,85,75,67}},
+    {82.35,213.5,203.5,-126.,31.,143.5,-180.,103.06,100.17,203.96,{97.22,91.94,86.62,81.42,77.34,71.8}},
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
     {86.2,220,215,-93,33,144,-143,100,100,213,{95,95,91,84,73,65}},
@@ -131,29 +131,46 @@ inline double Top(const Skin& B,Vec P,int Id)
              -2.15*Smooth(-75.,-126.,P.X)-3.05*Smooth(-36.,14.,P.X)-2.8*Q*Q-
              .86*Smooth(-115.,-130.,P.X);
     }
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         // Панель 0. Концевые сечения крыши на оси и у водостока.
         // Высота у края в 57 см снова возрастает над резинкой двери.
         struct Section { double X,Centre,Side,Channel,Rim; };
-        const Section Rows[]={{Rear,135.55,135.3,134.17,135.43},{-85.,136.96,135.79,134.54,135.76},
+        constexpr Section Sedan[]={{-90.,135.55,135.3,134.17,135.43},{-85.,136.96,135.79,134.54,135.76},
             {-70.,138.62,137.17,135.74,136.77},{-50.,140.79,138.99,137.19,138.02},
-            {-40.,141.58,139.69,137.81,138.55},{-30.,B.Height,140.03,138.08,138.75},
+            {-40.,141.58,139.69,137.81,138.55},{-30.,142.,140.03,138.08,138.75},
             {-20.,141.76,139.74,137.67,138.36},{-10.,140.86,138.8,136.67,137.43},
             {0.,139.55,137.47,135.33,136.2},{15.,137.,134.99,132.98,134.06},
-            {25.,135.58,133.86,132.23,132.5},{Front,133.95,132.74,131.,130.74}};
+            {25.,135.58,133.86,132.23,132.5},{31.,133.95,132.74,131.,130.74}};
+        constexpr Section Hatchback[]={{-126.,139.5,139.53,138.75,139.95},{-121.,141.14,139.99,138.79,140.05},
+            {-105.,141.52,140.12,138.84,140.06},{-70.,141.8,140.26,138.83,139.86},
+            {-50.,142.51,140.69,138.9,139.73},{-30.,143.47,141.53,139.58,140.25},
+            {-20.,143.16,141.15,139.08,139.77},{-10.,141.93,139.86,137.74,138.49},
+            {0.,140.16,138.08,135.94,136.81},{15.,137.07,135.05,133.04,134.13},
+            {25.,135.58,133.86,132.23,132.5},{31.,133.95,132.74,131.,130.74}};
+        static_assert(std::size(Sedan)==std::size(Hatchback));
+        const bool Hatch=Id==PosadkaLineup::Twelve;
+        const auto& Rows=Hatch ? Hatchback : Sedan;
         const double A=std::abs(P.Y);
         const auto Level=[&](const Section& R)
         {
-            const double Mid=R.Centre-1.42*std::min(A*A/1600.,1.)*(1.-.17*Smooth(-80.,-90.,R.X));
+            const double Mid=R.Centre-1.42*std::min(A*A/1600.,1.)*(1.-.17*Smooth(Rear+10.,Rear,R.X));
             const double Edge=std::lerp(Mid,R.Side,Smooth(39.,45.,A));
             const double Down=Fraction(45.,54.,A);
-            const double Channel=std::lerp(Edge,R.Channel,Down*std::lerp(1.,Down,Smooth(-85.,-90.,R.X)));
+            const double Channel=std::lerp(Edge,R.Channel,Down*std::lerp(1.,Down,Smooth(Rear+5.,Rear,R.X)));
             return std::lerp(Channel,R.Rim,Smooth(54.,57.,A));
         };
         std::size_t I=1;
         while (I+1<std::size(Rows) && P.X>Rows[I].X) ++I;
         Roof=std::lerp(Level(Rows[I-1]),Level(Rows[I]),Fraction(Rows[I-1].X,Rows[I].X,P.X));
+        if (Hatch && P.X<Rear)
+        {
+            // Короткая окрашенная полка пятой двери под спойлером.
+            const double D=std::clamp(B.DeckFrom-P.X,0.,16.);
+            const double Shelf=B.Deck-.34*D-.88*Smooth(4.,10.,D)-.31*Smooth(12.,15.,D)
+                -Q*(.77+.06*D+.26*Smooth(10.,12.,D));
+            return std::lerp(Shelf,Roof,Fraction(B.DeckFrom,Rear,P.X));
+        }
         if (P.X<B.DeckFrom)
         {
             const double T=Fraction(B.DeckFrom,-200.,P.X);
@@ -178,7 +195,7 @@ inline double Top(const Skin& B,Vec P,int Id)
     // панелями. Сам материал оставляет окна прозрачными.
     if (P.X<B.Cowl) return std::lerp(Roof,B.Hood.front(),Fraction(Front,B.Cowl,P.X));
     if (Compact) return Bonnet(P);
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         // Сечения готовой панели 1 по оси и в 45 см от неё. У передка
         // продольный уклон и прогиб к боковинам возрастают одновременно.
@@ -249,7 +266,7 @@ inline double Side(const Skin& B,Vec P,int Id)
     if (Id==PosadkaLineup::Lanos)
         return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
             -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         const double Back=Smooth(0.,-63.,P.X);
         return B.Side-3.*Smooth(64.,33.,P.Z)-4.63*Smooth(35.,19.,P.Z)
@@ -278,7 +295,7 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);
         return B.Front-6.8*T-9.3*W*W*W-6.9*W*W*(1.-T)-5.*Smooth(40.,19.,P.Z);
     }
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         // Подиум номера спереди и скруглённая ниша сзади. За пределами
         // прямой части кант переходит в эллиптическую дугу до боковины.
@@ -298,7 +315,20 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
                                  : Smooth(30.24,32.13,H)*Smooth(47.9,46.22,H);
         const double Amount=Blend*Smooth(Width+(Front ? 4.15 : 3.36),Width-.74,A);
         const double Above=std::clamp(H-(Front ? 54. : 56.),0.,18.);
-        return std::lerp(SkinX,Front ? 211.93 : 206.34,Amount)-Above*(Front ? .25 : .115);
+        const double Lip=std::lerp(SkinX,Front ? 211.93 : B.Rear-6.66,Amount)-Above*(Front ? .25 : .115);
+        if (Front || Id!=PosadkaLineup::Twelve) return Lip;
+        // Выше зазора бампера пятая дверь сужается к нижнему краю стекла.
+        struct Row { double Z,Centre,Corner; };
+        constexpr Row Gate[]={{57.,198.95,192.66},{80.,197.88,191.59},{90.,197.28,192.27},
+            {94.,196.78,192.44},{96.,195.85,191.67},{97.,194.85,189.74},{98.,192.24,187.97},
+            {99.,189.47,185.55},{100.,187.19,185.12},{101.,185.46,183.65},{102.,183.78,180.86},
+            {103.,180.36,175.80}};
+        std::size_t I=1;
+        while (I+1<std::size(Gate) && P.Z>Gate[I].Z) ++I;
+        const double R=std::min(1.,A/57.);
+        const auto At=[&](const Row& S) { return std::lerp(S.Centre,S.Corner,R*R); };
+        const auto L=Gate[I-1],U=Gate[I];
+        return std::lerp(Lip,std::lerp(At(L),At(U),Fraction(L.Z,U.Z,P.Z)),Smooth(55.,56.5,H));
     }
     if (Id==PosadkaLineup::Fifteen && !Front)
     {

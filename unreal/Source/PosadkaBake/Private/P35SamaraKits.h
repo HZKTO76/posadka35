@@ -9,6 +9,7 @@
 #include "P35FifteenRearKit.h"
 #include "P35TenBumperKits.h"
 #include "P35TenFront.h"
+#include "P35TwelveRear.h"
 
 namespace PosadkaBake::SamaraKits
 {
@@ -28,7 +29,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     const bool Torp=PosadkaLineup::Samara2(Id);
     const auto Trim=Find(1);
     if (Trim>=Parts.size()) return false;
-    if (Id==PosadkaLineup::Ten)
+    if (PosadkaLineup::TenFamily(Id))
     {
         const auto Paint=Find(21),Lamps=Find(3);
         if (Paint>=Parts.size() || (Panel==2 && Lamps>=Parts.size())) return false;
@@ -39,6 +40,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
             if (!TenFront::Grille(Style,Skin,Insert)) return false;
         }
         else if (!TenBumperKits::Apply(Panel,Style,Skin,Insert,Panel==2 ? &Storage[Lamps] : nullptr)) return false;
+        if (Id==PosadkaLineup::Twelve && Panel==3 && !TwelveRear::Kit(Parts,Storage)) return false;
         TorpBody::FinishFaces(Insert);
         TorpBody::FinishFaces(Skin);
         Parts[Paint]=Skin.View(21);

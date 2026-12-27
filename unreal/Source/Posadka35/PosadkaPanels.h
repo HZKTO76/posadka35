@@ -42,6 +42,8 @@ struct Shape
 {
     double Nose, Hinge, Height, Lip, Width;
     double LensX, LensY, Grille; // центр фары и полуширина решётки
+    // Вылет бамперов и заднего листа может отличаться от кромки капота.
+    double FrontBumper=Nose,RearBumper=Nose,DeckEdge=Nose;
 };
 // Профили 7, 8 и 13 соответствуют трёхдверным кузовам. Неподвижные
 // задние боковины получают деформацию решётки без дверных петель.
@@ -49,7 +51,8 @@ constexpr int Profile(int Variant,int Base)
 {
     return Variant==17 || Variant==18 ? 7 : Variant==12 ? 8 : Variant==8 ? 13 :
         Variant==9 ? 9 : Variant==7 ? 10 : Variant==5 ? 11 : Variant==20 ? 12 :
-        Variant==21 ? 14 : Variant==22 ? 15 : Variant==23 ? 16 : Variant==13 ? 17 : Base;
+        Variant==21 ? 14 : Variant==22 ? 15 : Variant==23 ? 16 : Variant==13 ? 17 :
+        Variant==16 ? 18 : Variant==14 ? 19 : Base;
 }
 constexpr Shape Shapes[]={
     {2.08,.82,.97,.796,.710, .586,.675,.358},
@@ -69,7 +72,9 @@ constexpr Shape Shapes[]={
     {2.03,.82,.97,.786,.693, .5345,.670,.378}, // 2103
     {1.65,.72,.89,.695,.622, .445,.625,.322}, // Tico SX
     {2.01,.755,.94,.72,.738, .510,.62,.317},  // Lanos T100
-    {2.042,.89,.975,.765,.719,.4945,.6927,.335} // 21099
+    {2.042,.89,.975,.765,.719,.4945,.6927,.335}, // 21099
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.035,1.9895}, // 2112
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.130,2.0845}  // 2110
 };
 
 // Швы штамповки: борт, передняя/средняя/задняя стойки, пояс, крыша,
@@ -77,6 +82,7 @@ constexpr Shape Shapes[]={
 struct Aperture
 {
     double Side,Front,Middle,Back,Belt,Roof,Deck,Top,Bottom;
+    double DeckPin=.71*(Side-.115); // расстояние от центра кузова до петли
 };
 constexpr Aperture Cut[]={
     {.830,.860,-.240,-.783,.950,1.415,-1.800,1.415,.520},
@@ -96,7 +102,9 @@ constexpr Aperture Cut[]={
     {.816,.860,-.240,-.778,.95,1.405,-1.29,.96,.565},
     {.690,.640,-.340,-1.015,.88,1.32,-1.48,1.36,.544},
     {.8255,.660,-.390,-.95,.92,1.376,-1.34,1.40,.59},
-    {.809,.805,-.174,-1.015,.945,1.377,-1.425,1.003,.516}
+    {.809,.805,-.174,-1.015,.945,1.377,-1.425,1.003,.516},
+    {.840,.898,-.174,-1.076,.969,1.387,-1.234,1.3865,.555,.325}, // 2112, петли под задним краем крыши
+    {.840,.898,-.174,-1.076,.969,1.380,-1.4316,1.032,.555} // 2110, петли у нижней кромки стекла
 };
 static_assert(std::size(Cut)==std::size(Shapes));
 static_assert([]{
@@ -170,7 +178,7 @@ struct Panel
         const double Side=Id%2 ? -1.:1.;
         const bool Boot=Id==12,Rear=Id>=10;
         const double Z0=Boot ? H.Deck : Rear ? H.Middle:H.Front;
-        const double Z1=Boot ? -Shapes[Model].Nose : Rear ? H.Back:H.Middle;
+        const double Z1=Boot ? -Shapes[Model].DeckEdge : Rear ? H.Back:H.Middle;
         const double Y0=Boot ? H.Bottom:.205, Y1=Boot ? H.Top:H.Roof;
         const double Gap=Boot ? std::abs(P.Z-Z1) : std::abs(P.X-H.Side*Side);
         if (Gap>.42 || Speed<2. || (Boot ? N.Z : -N.X*Side)<.17) return;
@@ -185,7 +193,7 @@ struct Panel
         Half={Boot ? H.Side-.115:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
         Pivot=Boot ? Vec{0,Y1,Z0}:Vec{Center.X,H.Belt-.34,Z0-.023};
         const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+.027};
-        const Vec Pin=Boot ? Vec{.71*Half.X,0,0}:Vec{0,.196,0};
+        const Vec Pin=Boot ? Vec{H.DeckPin,0,0}:Vec{0,.196,0};
         const auto Local=[&](Vec Anchor)
         {
             const double D=std::max(0.,std::abs((Boot?Anchor.X:Anchor.Z)-Along)-Width);
@@ -216,7 +224,8 @@ struct Panel
         const Shape& S=Shapes[Model];
         const double End=Id==2 ? -1. : 1.;
         const double Facing=std::max(0.,-End*N.Z);
-        const double Offset=std::max(0.,S.Nose-End*P.Z-.25);
+        const double ReachZ=Id==2 ? S.RearBumper : Id==1 ? S.FrontBumper : S.Nose;
+        const double Offset=std::max(0.,ReachZ-End*P.Z-.25);
         const double Corner=std::clamp(1.-Offset/(Width+.36),0.,1.);
         if (End*P.Z<.65 || Corner==0.) return;
         const double Line=std::max(.0,Speed-1.7)*Corner*(Facing+.72*std::abs(N.X));
@@ -285,13 +294,13 @@ struct Panel
         else
         {
             const bool Narrow=Model==1 && Id==1;
-            Center={0,Narrow?.45:.35,End*(S.Nose-.105)};
+            Center={0,Narrow?.45:.35,End*(ReachZ-.105)};
             Half={S.Width+.15,Narrow?.073:.17,.184};
             for (int I=0;I<4;++I)
             {
                 const double X=(I%2 ? 1.:-1.)*(I<2?.48:.81);
                 const double Share=.19+.26*Local(X);
-                Joint[I].Load({X,Center.Y,End*(S.Nose-(I<2?.055:.30))},Line*Share,I<2?.079:.062);
+                Joint[I].Load({X,Center.Y,End*(ReachZ-(I<2?.055:.30))},Line*Share,I<2?.079:.062);
             }
             Twist=std::clamp(P.X,-.8,.8)*(1.-Broad);
             Stiffness=Line;
