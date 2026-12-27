@@ -431,7 +431,7 @@ else if (GarageRole>2.5 && GarageRole<3.5)
 }
 // Slot 4. Hardware keeps the per-vertex PBR pair, even on untextured props.
 // Broad rubbed patches shift reflections without turning paint into chrome.
-else if (GarageRole>3.5)
+else if (GarageRole>3.5 && GarageRole<4.5)
 {
     float3 dust = P35_GRIT(uv*1.28);
     float wipe = P35_BAY(turn*.36).b;
@@ -481,6 +481,48 @@ else if (GarageRole>3.5)
         }
     }
 }
+// Separate the paper, pile, enamel signs and painted skirting in g_wall.
+// Atlas coordinates include a gutter, so cuts fall outside the visible print.
+else if (GarageRole>4.5)
+{
+    bool poster = GarageRole>5.5;
+    bool paper = poster || (Texcoord.x<.5 && Texcoord.y<.328125);
+    bool pile = !poster && Texcoord.x<.5 && Texcoord.y>.328125 && Texcoord.y<.65625;
+    float3 thread = P35_GRIT(uv*1.9);
+    float patina = P35_BAY(uv*.38).b;
+    if (pile)
+    {
+        // Across the 3.28 m carpet, a knot every 3.6 mm. Fade the periodic
+        // component before a single pixel spans a pair of threads.
+        float resolve = 1.-smoothstep(.00065,.00175,pixel);
+        float2 wave = sin(6.2831853*uv*float2(278.,325.));
+        float nap = (thread.b-.5)*nearDetail;
+        n.xy += .115*wave*resolve+.31*(thread.rg-.5);
+        albedo *= 1.+.31*nap+.078*wave.x*wave.y*resolve;
+        rough = clamp(.94+.14*nap+.09*(patina-.5),.83,.99);
+    }
+    else if (paper)
+    {
+        // Absorbent fibres, with a smoother finish in heavily inked areas.
+        float ink = 1.-smoothstep(.055,.42,dot(albedo,float3(.21,.72,.07)));
+        rough = clamp((poster ? .66 : .80)-.085*ink+.19*(thread.b-.5),.49,.92);
+        n.xy += (thread.rg-.5)*.19;
+    }
+    else if (Texcoord.y>.835)
+    {
+        float dirt = (1.-smoothstep(.0,.72,p.z))*smoothstep(.21,.73,patina);
+        float3 fleck = Texture2DSample(Plaster,PlasterSampler,uv*.5).rgb;
+        float3 finish = Texture2DSample(PlasterNR,PlasterNRSampler,uv*.5).rgb;
+        albedo *= lerp(1.,clamp(fleck/float3(.407,.367,.351),.24,1.65),.78)*(1.-.35*dirt);
+        rough = clamp(finish.b-.24+.12*dirt,.35,.96);
+        n.xy += (finish.rg-.5)*float2(1.56,-1.56);
+    }
+    else
+    {
+        rough = clamp(.38+.20*patina+.22*(thread.b-.5),.24,.71);
+        n.xy += (thread.rg-.5)*.15;
+    }
+}
 // Local scratches in the paint and oxide beneath. Do not let corrosion
 // grey out cardboard labels, polished wrenches, rubber hoses or paper.
 if (steelMask>.001)
@@ -518,6 +560,8 @@ def workshop_role(row):
         return 1 if row["roughness"] == .9 else 2
     if row["metallic"] == 1 and row["roughness"] == 1:
         return 3
+    if row["metallic"] == 0.:
+        return {.78: 5, .73: 6}.get(row["roughness"], 0)
     return 0
 
 
