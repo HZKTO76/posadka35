@@ -1,21 +1,10 @@
 // Погоня на полосах Харовска. Метры UE, секунды и углы в радианах.
 #pragma once
-#include "PosadkaTraffic.h"
+#include "PosadkaDispatch.h"
 #include <limits>
 
 namespace PosadkaPursuit
 {
-using PosadkaTraffic::Flow;
-using PosadkaTraffic::Occupant;
-using PosadkaTraffic::Pose;
-using PosadkaTraffic::Sq;
-
-struct Track
-{
-    int Path=-1;
-    double S=0,Gap=0,Alignment=0;
-};
-
 // На перекрёстке предпочитаем продольную полосу. Встречная полоса той же
 // улицы остаётся доступной, чтобы различать её и правильное направление.
 inline Track Locate(const Flow& Traffic,const Occupant& Player)
@@ -49,6 +38,8 @@ struct World
     void* Context=nullptr;
     bool (*Blocked)(void*,int,const Pose&,const Pose&)=nullptr;
     bool (*Hidden)(void*,int,const Occupant&)=nullptr;
+    bool (*OnCamera)(void*,const Pose&)=nullptr;
+    void (*Guide)(void*,const Pose&,Pose&,double&,double)=nullptr;
     void (*Impact)(void*,int,Pose&)=nullptr;
 };
 
@@ -58,6 +49,10 @@ struct Patrol
     int Path=-1;
     double S=0,Stopped=0,SlideTime=0,Retry=0;
     bool Reported=false;
+    Order Task;
+    Turn Next;
+    double PlanTime=0.,Reverse=0.,Bypass=0.,HoldSide=0.,Side=0.,Locked=0.;
+    int SteeringSide=1;
     bool Active() const { return Path>=0; }
 };
 
@@ -67,25 +62,30 @@ struct Chase
     static constexpr int Model(int I) { return I==2 ? 18 : I==4 ? 19 : 6; }
     std::array<Patrol,Capacity> Units{};
     Track Ahead;
+    Occupant Last{};
+    bool Report=false;
     int Stars=0;
     double Lost=0,Seconds=0;
     bool InSight=false;
 
     int Count() const
     {
-        return int(std::count_if(Units.begin(),Units.end(),[](const Patrol& A){return A.Active();}));
+        return int(std::count_if(Units.begin(),Units.begin()+Stars,[](const Patrol& A){return A.Active();}));
     }
     void Reset() { *this=Chase{}; }
 
-    void SetStars(int Level)
+    void SetStars(int Level,const World& Scene={})
     {
         Stars=std::clamp(Level,0,Capacity);
-        for (int I=Stars;I<Capacity;++I) Units[I]={};
+        // Видимый отозванный экипаж остаётся участником движения без маячков.
+        for (int I=Stars;I<Capacity;++I)
+            if(Units[I].Active() && Offscreen(Units[I].Car,Scene)) Units[I]={};
         Lost=Seen=0.;
         Escape=12.;
         InSight=false;
-        CheckSight=0.;
-        if (!Stars) Violation=0.;
+
+        if (!Stars) { Violation=0.; Report=false; Last={}; }
+        for(auto& A:Units) A.PlanTime=0.;
     }
 
     void Retire(int I)
@@ -101,85 +101,129 @@ struct Chase
     {
         if (!std::isfinite(Dt) || Dt<0.) return;
         const auto& Target=Walker ? *Walker : Player;
-        const auto Prev=Ahead;
-        Ahead=Locate(Traffic,Target);
         Dt=std::min(Dt,.25);
+        // Начало вызова по рации — единственное сообщение до первого контакта.
+        // Уточняем видимость до любых решений, в том числе до начисления звёзд.
+        const bool Visible=Stars && Sight(Target,Scene);
+        const bool Witness=!Stars || Visible;
+        const auto Prev=Previous;
+        const auto Current=Witness ? Locate(Traffic,Target) : Track{};
+        if(Witness) Previous=Current;
+        else Previous={};
+        if(Visible || (Stars && !Report))
+        {
+            Last=Target;
+            Ahead=Visible ? Current : Locate(Traffic,Target);
+            Report=true;
+        }
+        else if(!Stars) Ahead=Current;
+        InSight=Visible;
         bool Hit=Damaged && !WasDamaged;
         WasDamaged=Damaged;
-        for (int I=0;I<Flow::Capacity;++I)
+        for(int I=0;I<Flow::Capacity;++I)
         {
             const auto& A=Traffic.Slots[I];
             const bool Wreck=A.Active() && A.Car.Wreck;
-            if (Wreck && !Wrecks[I] && Sq(A.Car.X-Player.X,A.Car.Y-Player.Y)<12.*12.) Hit=true;
+            if(Wreck && !Wrecks[I] && Sq(A.Car.X-Player.X,A.Car.Y-Player.Y)<144.) Hit=true;
             Wrecks[I]=Wreck;
         }
-        if (Dt>0.)
+        if(Dt>0.)
         {
-            for (auto& A:Units)
-                if (A.Active() && A.Car.Wreck && !A.Reported) { Hit=true; A.Reported=true; }
+            bool PatrolHit=false;
+            for(int I=0;I<Stars;++I)
+            {
+                auto& A=Units[I];
+                if(A.Active() && A.Car.Wreck && !A.Reported) { PatrolHit=true; A.Reported=true; }
+            }
             Cooldown=std::max(0.,Cooldown-Dt);
-            if (!Walker && Hit && Cooldown<=0.) { Violate(); Cooldown=1.5; }
-            if (!Walker) Watch(Traffic,Prev,Player,Dt);
+            if(!Walker && ((Witness && Hit) || PatrolHit) && Cooldown<=0.) { Violate(); Cooldown=1.5; }
+            if(!Walker && Witness) Watch(Traffic,Prev,Player,Dt);
             else Violation=0.;
         }
-        for (int I=0;I<Stars;++I)
+        for(int I=Stars;I<Capacity;++I)
         {
             auto& A=Units[I];
-            if (A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
-                Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)>255.*255.)) Retire(I);
-            A.Retry=std::max(0.,A.Retry-Dt);
-            if (!A.Active() && A.Retry<=0. && Lost<4.) Spawn(I,Traffic,Player,Target);
+            if(A.Active() && (A.Path>=int(Traffic.Roads.size()) || Offscreen(A.Car,Scene))) A={};
+        }
+        if(!Stars && !std::any_of(Units.begin(),Units.end(),[](const Patrol& A){return A.Active();})) return;
+        if(Stars)
+        {
+            if(!Report) { Last=Target; Ahead=Current; Report=true; }
+            for(int I=0;I<Stars;++I)
+            {
+                auto& A=Units[I];
+                if(A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
+                    (Sq(A.Car.X-Last.X,A.Car.Y-Last.Y)>255.*255. && Offscreen(A.Car,Scene)))) Retire(I);
+                A.Retry=std::max(0.,A.Retry-Dt);
+                if(!A.Active() && A.Retry<=0. && (Visible || Lost==0.)) Spawn(I,Traffic,Last,Scene);
+            }
+            // Только физические столкновения используют текущее тело игрока.
+            InSight=Visible || (Lost==0. && Sight(Target,Scene));
+            if(InSight)
+            {
+                if(Lost>0.) for(auto& A:Units) A.PlanTime=0.;
+                Lost=0.;
+                Escape=12.;
+                if(Sq(Last.Vx,Last.Vy)>4.) Seen+=Dt;
+                if(Seen>=30. && Stars<Capacity) Violate();
+            }
+            else
+            {
+                Seen=0.;
+                if(!Lost) for(auto& A:Units) A.PlanTime=0.;
+                Lost+=Dt;
+                if(Lost+1.e-8>=Escape)
+                {
+                    const double Total=Lost;
+                    SetStars(Stars-1,Scene);
+                    if(Stars) { Lost=Total; Escape=Total+8.; }
+                }
+            }
         }
         Remaining+=Dt;
-        while (Remaining+1.e-10>=Flow::Tick)
+        while(Remaining+1.e-10>=Flow::Tick)
         {
             Remaining-=Flow::Tick;
             Seconds+=Flow::Tick;
-            for (int I=0;I<Stars;++I)
-                if (Units[I].Active()) Move(I,Traffic,Player,Target,std::clamp(Wet,0.,1.),Scene);
-        }
-        if (!Stars || Dt<=0.) return;
-        CheckSight-=Dt;
-        if (CheckSight<=0.)
-        {
-            InSight=false;
-            CheckSight=.18;
-            for (int I=0;I<Stars;++I)
+            int Rank=0;
+            for(int I=0;I<Capacity;++I) if(Units[I].Active())
             {
-                const auto& A=Units[I];
-                if (A.Active() && !A.Car.Wreck && Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)<125.*125. &&
-                    (!Scene.Hidden || !Scene.Hidden(Scene.Context,I,Target)))
-                { InSight=true; break; }
-            }
-        }
-        if (InSight)
-        {
-            Lost=0.;
-            Escape=12.;
-            if (Sq(Target.Vx,Target.Vy)>4.) Seen+=Dt;
-            if (Seen>=30. && Stars<Capacity) Violate();
-        }
-        else
-        {
-            Seen=0.;
-            Lost+=Dt;
-            if (Lost+1.e-8>=Escape)
-            {
-                const double Total=Lost;
-                SetStars(Stars-1);
-                if (Stars) { Lost=Total; Escape=Total+8.; }
+                Move(I,Rank,Traffic,Player,Walker,Last,std::clamp(Wet,0.,1.),Scene);
+                if(Units[I].Active() && !Units[I].Car.Wreck) ++Rank;
             }
         }
     }
 
 private:
-    double Seen=0,CheckSight=0,Escape=12,Violation=0,Cooldown=0,Remaining=0;
+    Track Previous;
+    static bool Offscreen(const Pose& P,const World& Scene)
+    {
+        return !Scene.OnCamera || !Scene.OnCamera(Scene.Context,P);
+    }
+    bool Sight(const Occupant& Target,const World& Scene) const
+    {
+        for(int I=0;I<Stars;++I)
+        {
+            const auto& A=Units[I];
+            if(A.Active() && !A.Car.Wreck && Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)<125.*125. &&
+               (!Scene.Hidden || !Scene.Hidden(Scene.Context,I,Target))) return true;
+        }
+        return false;
+    }
+
+    double Seen=0,Escape=12,Violation=0,Cooldown=0,Remaining=0;
     std::array<bool,Flow::Capacity> Wrecks{};
     bool WasDamaged=false;
 
     void Violate()
     {
-        SetStars(Stars+1);
+        if(Stars<Capacity)
+        {
+            ++Stars;
+            Lost=Seen=0.;
+            Escape=12.;
+            for(auto& A:Units) A.PlanTime=0.;
+        }
         Violation=0.;
     }
 
@@ -190,11 +234,13 @@ private:
         const double Speed=std::hypot(Player.Vx,Player.Vy);
         if (Prev.Path==Ahead.Path && Prev.Gap<4. && Speed>1. && Cooldown<=0.)
         {
-            const auto A=R.Near(Prev.S),B=R.Near(Ahead.S);
-            if (A.Id && A.Id==B.Id && A.Axis && A.Gap>17. && B.Gap<=17. && A.Gap-B.Gap<15.)
+            const double Travel=Forward(R,Prev.S,Ahead.S);
+            if(Travel>0. && Travel<15.) for(const auto& J:R.Lights)
             {
-                const auto Color=PosadkaSignal::At(Traffic.Seconds,A.Axis);
-                if (Color==PosadkaSignal::Color::Red || Color==PosadkaSignal::Color::RedYellow)
+                const double Gap=Forward(R,Prev.S,J.Gap);
+                if(!J.Axis || Gap<=17. || Gap>17.+Travel) continue;
+                const auto Color=PosadkaSignal::At(Traffic.Seconds,J.Axis);
+                if(Color==PosadkaSignal::Color::Red || Color==PosadkaSignal::Color::RedYellow)
                 { Violate(); Cooldown=1.5; return; }
             }
         }
@@ -206,33 +252,40 @@ private:
         const bool WrongWay=Ahead.Gap<2.5 && Player.Vx*std::cos(H)+Player.Vy*std::sin(H)<-7.;
         if (WrongWay || Speed>Limit+20./3.6) Violation+=Dt;
         else Violation=0.;
-        if (Violation>=2.5 && (!Stars || InSight))
+        if (Violation+1.e-9>=2.5 && (!Stars || InSight))
         {
             Violate();
             Violation=-9.5;
         }
     }
 
-    void Spawn(int I,const Flow& Traffic,const Occupant& Player,const Occupant& Target)
+    void Spawn(int I,const Flow& Traffic,const Occupant& Target,const World& Scene)
     {
         auto& A=Units[I];
         A.Retry=.65;
         const Flow::Site* Best=nullptr;
+        const auto Orderly=Assign(Traffic,Ahead,Target,Lost,I);
+        if(Orderly.Goal.Path<0) return;
+        const auto Destination=Traffic.Roads[Orderly.Goal.Path].At(Orderly.Goal.S);
         double Score=1.e9;
         for (const auto& P:Traffic.Sites)
         {
             const double X=Target.X-P.X,Y=Target.Y-P.Y,D=Sq(X,Y);
-            if (D<48.*48. || D>185.*185. || Sq(P.X-Player.X,P.Y-Player.Y)<18.*18.) continue;
+            if (D<48.*48. || D>185.*185.) continue;
             const auto& R=Traffic.Roads[P.Path];
             if (!R.Loop && R.Length-P.S<55.) continue;
             const auto Clear=[&](const auto& B){return !B.Active() || Sq(B.Car.X-P.X,B.Car.Y-P.Y)>14.*14.;};
             if (!std::all_of(Units.begin(),Units.end(),Clear) ||
                 !std::all_of(Traffic.Slots.begin(),Traffic.Slots.end(),Clear)) continue;
             const double H=R.Bearing(P.S),Gap=std::sqrt(D);
-            const double Aim=(X*std::cos(H)+Y*std::sin(H))/Gap;
-            const double Cost=std::abs(Gap-(68.+17.*I))+48.*(1.-Aim)+
-                (P.Path==Ahead.Path ? 0. : 24.);
-            if (Cost<Score) { Best=&P; Score=Cost; }
+            const double Dx=Destination.X-P.X,Dy=Destination.Y-P.Y;
+            const double Aim=(Dx*std::cos(H)+Dy*std::sin(H))/std::max(1.,std::hypot(Dx,Dy));
+            const double Preferred=I==0 ? 68. : 78.+15.*I;
+            const double Cost=std::abs(Gap-Preferred)+42.*(1.-Aim)+
+                (I==1 && Orderly.Junction ? (P.Path==Ahead.Path ? 32. : 0.) :
+                 P.Path==Orderly.Goal.Path ? 0. : 24.)+
+                (I ? .48*std::hypot(Dx,Dy) : 0.);
+            if(Cost<Score && Offscreen(R.Sample(P.S,6),Scene)) { Best=&P; Score=Cost; }
         }
         if (!Best) return;
         A.Path=Best->Path;
@@ -242,7 +295,36 @@ private:
         A.Retry=0.;
     }
 
-    void Move(int I,const Flow& Traffic,const Occupant& Player,const Occupant& Target,
+    double PassingLane(const Flow& F,int I,const World& Scene) const
+    {
+        const auto& A=Units[I];
+        const auto& R=F.Roads[A.Path];
+        const auto P=R.Sample(A.S,6);
+        const double C=std::cos(P.Heading),S=std::sin(P.Heading);
+        for(double Side:{-3.6,3.6})
+        {
+            Pose Outer=P;
+            Outer.X-=Side*S;
+            Outer.Y+=Side*C;
+            const auto Lane=Locate(F,PosadkaTraffic::Body(Outer));
+            if(Lane.Path==A.Path || Lane.Gap>.85 || std::abs(Lane.Alignment)<.97) continue;
+            const auto Free=[&](const auto& B)
+            {
+                if(!B.Active() || &B.Car==&A.Car) return true;
+                const double X=B.Car.X-Outer.X,Y=B.Car.Y-Outer.Y;
+                return X*C+Y*S< -12. || X*C+Y*S>49.+B.Car.Speed*4. || std::abs(Y*C-X*S)>2.35;
+            };
+            if(!std::all_of(F.Slots.begin(),F.Slots.end(),Free) ||
+               !std::all_of(Units.begin(),Units.end(),Free)) continue;
+            Outer.X+=12.*C;
+            Outer.Y+=12.*S;
+            if(Scene.Blocked && Scene.Blocked(Scene.Context,I,A.Car,Outer)) continue;
+            return Side;
+        }
+        return 0.;
+    }
+
+    void Move(int I,int Rank,const Flow& Traffic,const Occupant& Player,const Occupant* Walker,const Occupant& Target,
               double Wet,const World& Scene)
     {
         constexpr double Dt=Flow::Tick;
@@ -263,7 +345,7 @@ private:
             Q.SlideX*=Scale; Q.SlideY*=Scale;
             Q.Spin*=std::exp(-2.1*Dt);
             if (std::abs(Q.Spin)<.01) Q.Spin=0.;
-            if (A.SlideTime>4. && Gap>38.) { Retire(I); return; }
+            if (A.SlideTime>4. && Gap>38. && Offscreen(P,Scene)) { Retire(I); return; }
         }
         else
         {
@@ -271,62 +353,136 @@ private:
             const auto At=Lane.At(A.S);
             const double H=Lane.Bearing(A.S);
             A.S=Lane.Wrap(A.S+(P.X-At.X)*std::cos(H)+(P.Y-At.Y)*std::sin(H));
-            // При смене улицы ведём машину через общий перекрёсток, без
-            // скачков позиции на соседнюю полосу или сквозь квартал.
-            if (Ahead.Path>=0 && A.Path!=Ahead.Path)
-            {
-                const auto Join=Lane.Near(A.S);
-                if (Join.Id && Join.Gap<9.)
-                    for (const auto& Exit:Traffic.Roads[Ahead.Path].Lights)
-                        if (Exit.Id==Join.Id && Exit.Gap<Ahead.S+3.)
-                        { A.Path=Ahead.Path; A.S=Exit.Gap; break; }
-            }
-            const auto& R=Traffic.Roads[A.Path];
-            const double Look=std::clamp(5.+P.Speed*.62,6.,22.);
-            auto Aim=R.At(A.S+Look);
-            if (Gap<26. && Ahead.Gap<11.)
-            {
-                const double Delay=std::clamp(Gap/32.,0.,.55);
-                Aim.X=Target.X+Target.Vx*Delay;
-                Aim.Y=Target.Y+Target.Vy*Delay;
-            }
-            const double Turn=std::remainder(std::atan2(Aim.Y-P.Y,Aim.X-P.X)-P.Heading,6.283185307179586);
-            const double Bend=std::abs(std::remainder(R.Bearing(A.S+Look)-P.Heading,6.283185307179586));
+            const Handling Spec=Limits(Model(I));
+            const double Decel=Spec.Brake*(1.-.32*Wet),Grip=Spec.Grip*(1.-.34*Wet);
             const double C=std::cos(P.Heading),S=std::sin(P.Heading);
             const double Lead=(Target.X-P.X)*C+(Target.Y-P.Y)*S;
-            const double Forward=Target.Vx*C+Target.Vy*S;
-            const double Max=Model(I)==19 ? 44. : Model(I)==18 ? 28. : 33.;
-            double Goal=std::min(Max+Stars*.9,std::sqrt((7.3-2.6*Wet)*Look/std::max(.04,Bend)));
-            // На мокрой дороге сбрасываем скорость на длине тормозного пути.
-            // Короткий интервал следования нужен только вблизи цели.
+            const double Parallel=Target.Vx*C+Target.Vy*S;
+            A.PlanTime-=Dt;
+            A.Locked=std::max(0.,A.Locked-Dt);
+            const bool Released=I>=Stars;
+            if(Released)
+            {
+                A.Task={};
+                A.Next={};
+            }
+            else if(A.PlanTime<=0.)
+            {
+                A.Task=Assign(Traffic,Ahead,Target,Lost,Rank);
+                A.Next=RouteTo(Traffic,A.Path,A.S,A.Task.Goal);
+                A.PlanTime=.25;
+            }
+            // Смена полосы меняет только точку наведения. На развороте
+            // сначала вписываемся в дугу, затем разрешаем следующий манёвр.
+            double Crossing=A.Next.Path<0 ? 1.e6 : Forward(Lane,A.S,A.Next.Entry);
+            if(A.Next.Path>=0 && Crossing<5. && Crossing>=-3. && !A.Locked)
+            {
+                const auto& Exit=Traffic.Roads[A.Next.Path];
+                const auto Join=Exit.At(A.Next.Exit+4.);
+                const double Lateral=(Join.Y-P.Y)*C-(Join.X-P.X)*S;
+                A.SteeringSide=Lateral<0. ? -1 : 1;
+                A.Path=A.Next.Path;
+                A.S=A.Next.Exit;
+                A.Next={};
+                A.Locked=1.4;
+                A.PlanTime=0.;
+                Crossing=0.;
+            }
+            const auto& R=Traffic.Roads[A.Path];
+            const double Look=std::clamp(4.+P.Speed*.52,5.,19.);
+            Pose Aim=R.Sample(A.S+Look,6);
+            double Goal=Released ? 12. : Spec.Maximum;
             const auto Follow=[&](double Free,double OtherSpeed)
             {
                 const double Speed=std::max(0.,OtherSpeed);
-                const double Stop=std::sqrt(Speed*Speed+2.*(7.3-2.3*Wet)*std::max(0.,Free));
+                const double Stop=std::sqrt(Speed*Speed+1.75*Decel*std::max(0.,Free));
                 Goal=std::min({Goal,Stop,std::max(0.,Speed+.9*Free)});
             };
-            if (Lead>=0.) Follow(Gap-5.3,Forward);
-            if (Lead<0. && Gap<16.) Goal=std::min(Goal,5.);
+            const auto SlowFor=[&](double D,double Speed)
+            {
+                Goal=std::min(Goal,std::sqrt(Speed*Speed+1.55*Decel*std::max(0.,D)));
+            };
+            SlowFor(Crossing-6.,4.8);
+            // Тормозим до поворота. Оценка кривизны в окнах по 10 м
+            // не зависит от плотности точек ломаной в traffic.bin.
+            double PreviousH=R.Bearing(A.S);
+            for(double D=10.;D<30.+P.Speed*P.Speed/(1.5*Decel);D+=10.)
+            {
+                const double NextH=R.Bearing(A.S+D);
+                const double Angle=std::abs(std::remainder(NextH-PreviousH,6.283185307179586));
+                if(Angle>.018) SlowFor(D-12.,std::sqrt(Grip*8./Angle));
+                PreviousH=NextH;
+            }
+            if(!R.Loop && A.Next.Path<0) Follow(R.Length-A.S-2.,0.);
+            // Только ведущий смещается к видимой цели на обочине.
+            // Срезать квартал напрямую к точке за домом запрещено.
+            if(!Released && InSight && Lead>=0. && Gap<27. && !Rank && A.Path==Ahead.Path &&
+               Ahead.Gap<7. && Crossing>Look && !A.Locked)
+            {
+                Aim.X=Target.X+.25*Target.Vx;
+                Aim.Y=Target.Y+.25*Target.Vy;
+            }
+            if(!Released && InSight && Lead>=0. && std::abs((Target.Y-P.Y)*C-(Target.X-P.X)*S)<2.5)
+                Follow(Gap-5.3,Parallel);
+            if((Rank || !InSight) && A.Task.Goal.Path==A.Path)
+            {
+                const double Left=Forward(R,A.S,A.Task.Goal.S);
+                if(Left>=-3.) Follow(Left,0.);
+            }
+
+            // Обходим затор только по параллельной полосе этой же улицы.
+            // Проверяем просвет спереди и сзади, включая встречный поток.
+            A.HoldSide=std::max(0.,A.HoldSide-Dt);
+            if(!A.HoldSide) A.Bypass=0.;
             auto WatchCar=[&](const auto& B)
             {
-                if (!B.Active() || &P==&B.Car) return;
+                if(!B.Active() || &P==&B.Car) return;
                 const double X=B.Car.X-P.X,Y=B.Car.Y-P.Y;
                 const double AheadBy=X*C+Y*S;
-                if (AheadBy<=0 || AheadBy>100. || std::abs(Y*C-X*S)>2.15) return;
+                if(AheadBy<=0 || AheadBy>145. || std::abs(Y*C-X*S)>2.2) return;
+                if(!A.Bypass && AheadBy<35. && AheadBy>7. && Crossing>45. &&
+                   (B.Car.Wreck || B.Car.Speed<1.) && !A.Locked)
+                    A.Bypass=PassingLane(Traffic,I,Scene);
+                if(A.Bypass && (B.Car.Wreck || B.Car.Speed<1.) && AheadBy<40.)
+                {
+                    A.HoldSide=std::max(A.HoldSide,2.2);
+                    Goal=std::min(Goal,10.-2.*Wet);
+                    return;
+                }
                 Follow(AheadBy-6.,B.Car.Speed*std::cos(P.Heading-B.Car.Heading));
             };
-            for (const auto& B:Traffic.Slots) WatchCar(B);
-            for (const auto& B:Units) WatchCar(B);
-            const double Base=Model(I)==18 ? 2.20 : 2.49;
-            const double Steering=std::clamp(std::atan2(2.*Base*std::sin(Turn),std::max(3.,std::hypot(Aim.X-P.X,Aim.Y-P.Y))),-.58,.58);
+            for(const auto& B:Traffic.Slots) WatchCar(B);
+            for(const auto& B:Units) WatchCar(B);
+            A.Side+=std::clamp(A.Bypass-A.Side,-2.8*Dt,2.8*Dt);
+            Aim.X-=A.Side*std::sin(Aim.Heading);
+            Aim.Y+=A.Side*std::cos(Aim.Heading);
+            if(Scene.Guide) Scene.Guide(Scene.Context,P,Aim,Goal,Wet);
+
+            const double Error=std::remainder(std::atan2(Aim.Y-P.Y,Aim.X-P.X)-P.Heading,6.283185307179586);
+            const double Range=std::max(3.,std::hypot(Aim.X-P.X,Aim.Y-P.Y));
+            double Steering=std::clamp(std::atan2(2.*Spec.Wheelbase*std::sin(Error),Range),-.58,.58);
+            if(std::abs(Error)>1.25)
+            {
+                Steering=.58*(std::abs(Error)>2.8 ? A.SteeringSide : (Error<0. ? -1 : 1));
+                Goal=std::min(Goal,4.5);
+            }
+            // Короткая сдача назад при упоре в стену или кузов. Применяем
+            // те же проверки контакта и пределы ускорения, что и вперёд.
+            if(A.Reverse>0.)
+            {
+                Goal=std::min(2.6,Decel*A.Reverse);
+                Steering=-.52*A.SteeringSide;
+                A.Reverse=std::max(0.,A.Reverse-Dt);
+            }
             Q.Steer+=std::clamp(Steering-P.Steer,-2.5*Dt,2.5*Dt);
-            const double Accel=(Model(I)==19 ? 9.4 : Model(I)==18 ? 4.8 : 6.7)*(1.-.27*Wet);
-            Q.Speed+=std::clamp(Goal-P.Speed,-(10.-2.8*Wet)*Dt,Accel*Dt);
+            const double Accel=Spec.Launch*(1.-.27*Wet)*std::max(.18,1.-.86*P.Speed/Spec.Maximum);
+            Q.Speed+=std::clamp(Goal-P.Speed,-Decel*Dt,Accel*Dt);
             Q.Brake=Q.Speed<P.Speed-.01;
-            const double Yaw=std::clamp(Q.Speed*std::tan(Q.Steer)/Base,-1.25,1.25);
-            Q.Heading+=Yaw*Dt;
-            Q.X+=Q.Speed*std::cos(Q.Heading)*Dt;
-            Q.Y+=Q.Speed*std::sin(Q.Heading)*Dt;
+            const double Signed=A.Reverse>0. ? -Q.Speed : Q.Speed;
+            const double MaxYaw=std::min(1.25,Grip/std::max(Q.Speed,1.));
+            Q.Heading+=std::clamp(Signed*std::tan(Q.Steer)/Spec.Wheelbase,-MaxYaw,MaxYaw)*Dt;
+            Q.X+=Signed*std::cos(Q.Heading)*Dt;
+            Q.Y+=Signed*std::sin(Q.Heading)*Dt;
         }
 
         auto Deeper=[&](const Occupant& B)
@@ -334,7 +490,7 @@ private:
             const double D=PosadkaTraffic::Overlap(Q,B);
             return D>0. && D>PosadkaTraffic::Overlap(P,B);
         };
-        bool Blocked=Target.Foot && (Deeper(Target) || Deeper(Player));
+        bool Blocked=Walker && (Deeper(*Walker) || Deeper(Player));
         for (const auto& B:Traffic.Slots) if (B.Active() && Deeper(PosadkaTraffic::Body(B.Car))) Blocked=true;
         for (const auto& B:Units) if (B.Active() && &B!=&A && Deeper(PosadkaTraffic::Body(B.Car))) Blocked=true;
         if (P.Wreck && Deeper(Player)) Blocked=true;
@@ -348,10 +504,16 @@ private:
         {
             Q.Distance+=Q.Speed*Dt;
             P=Q;
-            if (!P.Wreck && !Target.Foot && Gap<7. && Scene.Impact) Scene.Impact(Scene.Context,I,P);
+            if (!P.Wreck && !Walker && Sq(P.X-Player.X,P.Y-Player.Y)<49. && Scene.Impact) Scene.Impact(Scene.Context,I,P);
         }
         A.Stopped=P.Speed<.3 ? A.Stopped+Dt : 0.;
-        if (A.Stopped>6. && Gap>32.) Retire(I);
+        if(Blocked && !P.Wreck && !A.Reverse && A.Stopped>2.5)
+        {
+            A.Reverse=1.8;
+            A.SteeringSide=-A.SteeringSide;
+            A.Stopped=0.;
+            A.PlanTime=0.;
+        }
     }
 };
 }
