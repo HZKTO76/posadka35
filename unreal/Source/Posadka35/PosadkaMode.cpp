@@ -233,9 +233,9 @@ void APosadkaMode::BeginPlay()
             return;
         }
     }
+    if (!Shop.Budget) LoadFilms();
     SelectCar(First);
     if (!Error.IsEmpty()) return;
-    if (!Stickers.Installed.empty()) UpdateStickers();
     GoToStart();
     if (Shop.Budget && Error.IsEmpty()) Workshop();
     if ((bBenchEnabled || bKharovsk) && Error.IsEmpty())
@@ -652,6 +652,12 @@ void APosadkaMode::SelectCar(int32 Index)
     for (auto& Pair : Fitted) Pair.Value->DestroyComponent();
     Fitted.Reset();
     Model = *Entry.Name ? FString(UTF8_TO_TCHAR(Entry.Name)) : Config->GetStringField(TEXT("name"));
+    Films.Switch(Variant,Stickers);
+    bAppliedStickers=false;
+    // Старый кузов уже снят. Подготовим атлас до первой установки его
+    // на новый набор компонентов, даже при запуске с -Car=matiz.
+    if (!Stickers.Installed.empty()) UpdateStickers(false);
+    if (!Error.IsEmpty()) return;
     if (Selection == 0)
     {
         SyncStyle();
@@ -1009,7 +1015,7 @@ void APosadkaMode::SyncStyle()
     const int32 Color = Assembly.at("color"), Finish = Assembly.at("finish");
     const auto Wrap = PosadkaStyle::Prints(Assembly);
     const bool HasWrap = PosadkaStyle::WrapAt(Assembly,0)!=0;
-    const bool HasStickers = StickerTexture && !Stickers.Visible().empty();
+    const bool HasStickers = StickerTexture && !Films.Visible(Stickers).empty();
     const int32 Opacity = Assembly.at("wrapOpacity");
     const auto Mix=Enamel.Active && !Enamel.Comparing ? Enamel.Pages[0].Draft : Style.VisibleMix();
     const bool Coating = AppliedColor != Color || AppliedFinish != Finish || Mix!=AppliedMix;
@@ -1224,6 +1230,7 @@ void APosadkaMode::Workshop()
         bLetterGate=false;
         if (Stickers.Active)
         {
+            Films.Close();
             Stickers.Close(false);
             UpdateStickers();
         }
@@ -1650,6 +1657,11 @@ void APosadkaMode::CheckWorld()
         if (!CheckFleetWheels())
         {
             Error=FString::Printf(TEXT("Не прошла проверка замены колёс на машине %d"),I+1);
+            return;
+        }
+        if (!CheckFleetFilms())
+        {
+            Error=FString::Printf(TEXT("Ошибка оклейки машины %d"),I+1);
             return;
         }
         if (!CheckFleetPaint())

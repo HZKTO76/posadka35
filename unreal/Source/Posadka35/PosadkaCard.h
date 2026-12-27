@@ -88,7 +88,8 @@ struct Card
                 {
                     Button(36,Bottom-96,144,40,Action::OpenRide,"P    Посадка");
                     Button(193,Bottom-96,232,40,Action::TogglePins,"H    Выбор на машине",true);
-                    Button(36,Bottom-48,389,40,Action::OpenWheels,"W    Колёса и тормоза");
+                    Button(36,Bottom-48,144,40,Action::OpenWheels,"W    Колёса");
+                    Button(193,Bottom-48,232,40,Action::OpenStickers,"X    Наклейки");
                 }
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
                 if (CanPaintBody && C.CompactBody)

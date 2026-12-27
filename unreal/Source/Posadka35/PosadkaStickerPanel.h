@@ -7,6 +7,7 @@ namespace PosadkaStickers
 struct Panel
 {
     float W, H, X=-1, Y=-1;
+    bool HasLibrary=false;
 
     template<class Rect, class Label, class Image>
     Hit Draw(const Editor& E, Rect Box, Label Text, Image Icon) const
@@ -47,6 +48,7 @@ struct Panel
         for (int I=1;I<=6;++I)
             Button(R+5+119*(I-1),29,116,36,A::Side,I,Sides[I],I==E.Zone);
         if (E.Zone==6) Button(R+510,74,215,29,A::OtherSide,0,E.Face==1 ? "Показать левый борт" : "Показать правый борт");
+        if (HasLibrary) Button(R+368,74,138,32,A::Library,0,"V   Наборы");
         Button(R,74,180,32,A::NewText,0,"T   Новая надпись",false,N<Editor::Limit);
         Button(R+184,74,180,32,A::EditText,0,"E   Изменить",false,L && !L->Text.empty());
         Box(Left,Top-28,1216,28,Ink,.84f);

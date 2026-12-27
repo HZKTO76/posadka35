@@ -3,6 +3,7 @@
 #include "PosadkaLacquerPanel.h"
 #include "PosadkaCar.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/PlayerController.h"
@@ -26,7 +27,8 @@ void APosadkaMode::SyncFleetPaint()
     if (!Selection || Parts.IsEmpty()) return;
     auto Next=Enamel.Active && !Enamel.Comparing ? Enamel.Pages[0].Draft : FleetPaint.Saved[Selection];
     if (Next.Tint<0) Next.Tint=PosadkaLineup::Cars[Variant].RGB;
-    if (Next==AppliedBody) return;
+    const bool Printed=StickerTexture && !Films.Visible(Stickers).empty();
+    if (Next==AppliedBody && Printed==bAppliedStickers) return;
     // Каждый окрашиваемый модуль имеет собственный MID. У «Классики»
     // задний бампер целиком из чёрного пластика, каркас также не окрашивается.
     for (int32 K=0; K<=FleetPanels.Num(); ++K)
@@ -47,9 +49,17 @@ void APosadkaMode::SyncFleetPaint()
                 Bodywork->SetMaterial(Slot,nullptr);
                 Paint=nullptr;
             }
-            if (Next.Empty()) continue;
+            if (Next.Empty() && !Printed)
+            {
+                if (Paint) Paint->SetScalarParameterValue(TEXT("StickerEnabled"),0.f);
+                continue;
+            }
             if (!Paint) Paint=Bodywork->CreateDynamicMaterialInstance(Slot);
             if (!Paint) { Error=TEXT("Не удалось создать эмаль кузова"); return; }
+            // Координаты лежат в локальном пространстве кузова до деформации.
+            // На моторе и стёклах этого материала нет.
+            if (Printed) Paint->SetTextureParameterValue(TEXT("StickerAtlas"),StickerTexture);
+            Paint->SetScalarParameterValue(TEXT("StickerEnabled"),Printed ? 1.f : 0.f);
             if (Next.Tint>=0)
             {
                 const FColor RGB(uint8(Next.Tint>>16),uint8(Next.Tint>>8),uint8(Next.Tint));
@@ -72,6 +82,7 @@ void APosadkaMode::SyncFleetPaint()
     }
     if (Car->IsDamaged()) Car->BindDamage();
     AppliedBody=Next;
+    bAppliedStickers=Printed;
 }
 
 // -PosadkaSmoke. Та же примерка, что после C, без обращения к профилю владельца.
@@ -347,4 +358,54 @@ void APosadkaMode::EnamelInput(float Dt)
     if (E.Draft!=Before) SyncStyle();
     if (Click || Old!=E.Focus || WasPalette!=E.Palette || (E.Draft!=Before && E.Drag<0 && !EnamelDirection))
         GarageAudio(1);
+}
+
+// -PosadkaSmoke. На каждом кузове проверяем примерку, снятие плёнки
+// при сравнении и восстановление после смены детали без дублирования атласа.
+bool APosadkaMode::CheckFleetFilms()
+{
+    if (!Selection || !Stickers.Installed.empty() || !Error.IsEmpty()) return false;
+    const auto Printed=[this](bool Expected)
+    {
+        if (bAppliedStickers!=Expected || !Error.IsEmpty()) return false;
+        for (int32 K=0;K<=FleetPanels.Num();++K)
+        {
+            auto* Piece=K ? FleetPanels[K-1] : Parts[0];
+            for (int32 J=0;J<Piece->GetNumMaterials();++J)
+            {
+                auto* M=Piece->GetMaterial(J);
+                if (!M || !M->GetMaterial() || M->GetMaterial()->GetFName()!=FName(TEXT("M_CrashPaint"))) continue;
+                auto* D=Cast<UMaterialInstanceDynamic>(M);
+                const bool On=D && D->K2_GetScalarParameterValue(TEXT("StickerEnabled"))>.5f;
+                if (On!=Expected || (On && D->K2_GetTextureParameterValue(TEXT("StickerAtlas"))!=StickerTexture))
+                    return false;
+            }
+        }
+        return true;
+    };
+    Stickers.Open();
+    Stickers.Add(5);
+    UpdateStickers();
+    if (!StickerTexture || !Printed(true)) return false;
+    auto* Atlas=StickerTexture;
+    Stickers.Comparing=true;
+    UpdateStickers();
+    if (!Printed(false)) return false;
+    Stickers.Comparing=false;
+    UpdateStickers();
+    if (!Printed(true)) return false;
+    if (Variant==PosadkaLineup::Matiz)
+    {
+        auto& Menu=FleetWheels.Menu;
+        Menu.Focus(Menu.SectionOf("kit"));
+        Menu.Pick(4);
+        SyncStyle();
+        if (!Printed(true)) return false;
+        Menu.Close();
+        SyncStyle();
+        if (!Printed(true)) return false;
+    }
+    Stickers.Close(false);
+    UpdateStickers();
+    return Printed(false) && StickerTexture==Atlas;
 }

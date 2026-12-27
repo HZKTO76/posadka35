@@ -37,6 +37,8 @@ void CheckPins(const Catalog& Source,int Model)
     Panel.CanPaintBody=true;
     assert(Panel.Pick(C).Command==Action::TogglePins);
     Panel.Y=626;
+    assert(Panel.Pick(C).Command==Action::OpenStickers);
+    Panel.X=105;
     assert(Panel.Pick(C).Command==Action::OpenWheels);
     C.Do(Action::TogglePins);
     Cursor Body;

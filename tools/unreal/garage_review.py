@@ -177,6 +177,9 @@ def render(args):
         obj = vehicle.place(str(path.with_suffix("")), center, yaw)
         obj.name = path.stem
         ride.body.append(obj)
+    if args.stickers:
+        import garage_stickers
+        garage_stickers.attach(vehicle, ride.body, args.stickers)
     if factory:
         paints = garage_rims.materials(vehicle, mixes, args.model == 1 or compact)
     for i, (assembly, wheel) in enumerate(zip(wheels, car["wheels"])):
@@ -248,6 +251,7 @@ if __name__ == "__main__":
     parser.add_argument("--garage", type=Path, required=True)
     parser.add_argument("--panels", type=Path, required=True)
     parser.add_argument("--wheels", type=Path, help="Каталог колёс, иначе модели из meshes")
+    parser.add_argument("--stickers", type=Path, help="PosadkaInk::Pixels[0], 2048×2048 BGRA без заголовка")
     parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz с тормозами из MatizStance")
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")

@@ -4,6 +4,7 @@
 #include "PosadkaCar.h"
 #include "PosadkaCard.h"
 #include "PosadkaStickerPanel.h"
+#include "PosadkaFilmPanel.h"
 #include "PosadkaRidePanel.h"
 #include "PosadkaLacquerPanel.h"
 #include "PosadkaPerfPanel.h"
@@ -186,8 +187,16 @@ void APosadkaHud::DrawHUD()
         if (Mode->Stickers.Active)
         {
             if (Mode->Typing()) return;
+            if (Mode->Films.Active())
+            {
+                PosadkaFilms::Panel{W,H,MX/Unit,MY/Unit}.Draw(Mode->Films,Mode->Stickers,
+                    [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                    [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                    { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); });
+                return;
+            }
             if (!StampIcons) StampIcons=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_stamps.t_stamps"));
-            PosadkaStickers::Panel{W,H,MX/Unit,MY/Unit}.Draw(Mode->Stickers,
+            PosadkaStickers::Panel{W,H,MX/Unit,MY/Unit,Mode->Films.Available()}.Draw(Mode->Stickers,
                 [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
                 [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
                 { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); },

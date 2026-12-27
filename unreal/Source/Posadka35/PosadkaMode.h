@@ -17,6 +17,7 @@
 #include "PosadkaEngineParts.h"
 #include "PosadkaMotorTour.h"
 #include "PosadkaStickers.h"
+#include "PosadkaFilmLibrary.h"
 #include "PosadkaRoomTone.h"
 #include "PosadkaTill.h"
 #include "PosadkaStreet.h"
@@ -91,6 +92,7 @@ public:
     PosadkaPerf::Stand Dyno;
     PosadkaPerf::MotorTour MotorTour;
     PosadkaStickers::Editor Stickers;
+    PosadkaFilms::Library Films;
     bool Typing() const { return LetterBox.IsValid(); }
     std::vector<PosadkaPins::Mark> Marks;
     PosadkaRail::Cursor PartCursor;
@@ -231,7 +233,10 @@ private:
     void OpenLetterBox(bool Edit);
     void CloseLetterBox();
     void StickerInput();
-    void UpdateStickers();
+    void LoadFilms();
+    void SaveFilms();
+    void UpdateStickers(bool Sync=true);
+    bool CheckFleetFilms();
     void Environment();
     void Lamps(bool bOn);
     bool TryReturn(bool bForce);

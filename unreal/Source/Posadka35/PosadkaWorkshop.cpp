@@ -1,6 +1,7 @@
 // Клавиатура и мышь управляют одной карточкой. Захват для вращения начинается только вне кнопки.
 #include "PosadkaMode.h"
 #include "PosadkaCard.h"
+#include "PosadkaFleetFilm.h"
 #include "PosadkaCar.h"
 #include "PosadkaBench.h"
 #include "GameFramework/PlayerController.h"
@@ -165,17 +166,17 @@ void APosadkaMode::WorkshopInput(float Dt)
             return;
         }
         if (Press(EKeys::V) && !Menu.Editing) A = Act::OpenWrap;
-        if (!Menu.Editing && (A==Act::OpenStickers || Press(EKeys::X)))
-        {
-            ReturnView=WheelMode.Active() ? WheelMode.Plan(Menu) :
-                Menu.PinMode && PartCursor.Active() ? PartCursor.ViewFor(Menu) : Rig.Pose();
-            Stickers.Open(true);
-            Rig.ShowCard(false);
-            Rig.Look(PosadkaOrbit::StickerView(Stickers.Face));
-            bOrbiting=bComparingMouse=bSlidingOpacity=false;
-            GarageAudio(1);
-            return;
-        }
+    }
+    if (!Menu.Editing && (A==Act::OpenStickers || Press(EKeys::X)))
+    {
+        ReturnView=WheelMode.Active() ? WheelMode.Plan(Menu) :
+            Menu.PinMode && PartCursor.Active() ? PartCursor.ViewFor(Menu) : Rig.Pose();
+        Stickers.Open(true);
+        Rig.ShowCard(false);
+        Rig.Look(PosadkaFleetFilm::View(Stickers.Face,Variant));
+        bOrbiting=bComparingMouse=bSlidingOpacity=false;
+        GarageAudio(1);
+        return;
     }
     if (!Menu.Editing)
     {

@@ -153,17 +153,88 @@ struct Reader
         return !Input.fail() && Input.eof();
     }
 };
+
+// Формат слоя и контрольная сумма общие у «Сарая» и профиля оклейки.
+// У v1–3 гаража текст невозможен, а v4 выбирается только при наличии текста.
+enum class TextRule { Forbidden, Required, Optional };
+
+inline std::string FinishLayers(std::ostringstream& Out, const Editor& E)
+{
+    Build Stamps;
+    if (E.Installed.size()>E.Limit || !IndexStamps(E,Stamps)) return {};
+    Out << std::setprecision(std::numeric_limits<double>::max_digits10);
+    Out << "layers " << E.Installed.size() << '\n';
+    for (const auto& L:E.Installed)
+    {
+        if (!ValidLayer(L)) return {};
+        if (L.Text.empty())
+        {
+            if (L.Stamp<0 || L.Stamp>=int(E.Stamps.size()) || L.Font!=0) return {};
+            const auto& S=E.Stamps[L.Stamp];
+            if (L.Lettering!=S.Lettering) return {};
+            Out << S.Id;
+        }
+        else
+        {
+            const auto Token=TextToken(L);
+            if (Token.empty()) return {};
+            Out << Token;
+        }
+        Out << ' ' << L.Zone << ' ' << L.X << ' ' << L.Y << ' ' << L.W << ' ' << L.H
+            << ' ' << L.Angle << ' ' << L.Skew << ' ' << L.Color << ' ' << L.Opacity << ' '
+            << L.Hidden << ' ' << L.Flip << '\n';
+    }
+    std::string Text=Out.str();
+    Text+="end "+std::to_string(Checksum(Text))+"\n";
+    return Text.size()<=MaxBytes ? Text : std::string{};
+}
+
+inline bool ReadLayers(Reader& In, std::string_view Text, const Editor& E,
+                       std::vector<Layer>& Layers, TextRule Rule=TextRule::Optional)
+{
+    Build Stamps;
+    if (!IndexStamps(E,Stamps)) return false;
+    int Count;
+    if (In.Word()!="layers" || !In.Number(Count,'\n') || Count<0 || Count>E.Limit) return false;
+    Layers.assign(Count,Layer{});
+    bool HasText=false;
+    for (auto& L:Layers)
+    {
+        const auto Token=In.Word();
+        if (Token.starts_with('@'))
+        {
+            if (Rule==TextRule::Forbidden || !ReadText(Token,L)) return false;
+            HasText=true;
+        }
+        else
+        {
+            const auto It=Stamps.find(std::string(Token));
+            if (It==Stamps.end()) return false;
+            L.Stamp=It->second;
+            L.Lettering=E.Stamps[L.Stamp].Lettering;
+        }
+        int Hide, Flip;
+        if (!In.Number(L.Zone) || !In.Number(L.X) || !In.Number(L.Y) || !In.Number(L.W) || !In.Number(L.H) ||
+            !In.Number(L.Angle) || !In.Number(L.Skew) || !In.Number(L.Color) || !In.Number(L.Opacity) ||
+            !In.Number(Hide) || !In.Number(Flip,'\n') || Hide<0 || Hide>1 || Flip<0 || Flip>1 ||
+            !ValidLayer(L)) return false;
+        L.Hidden=Hide!=0;
+        L.Flip=Flip!=0;
+    }
+    if (Rule==TextRule::Required && !HasText) return false;
+    const auto Payload=Text.substr(0,Text.size()-In.Text.size());
+    std::uint32_t Sum;
+    if (In.Word()!="end" || !In.Number(Sum,'\n') || !In.Text.empty() || Sum!=Checksum(Payload)) return false;
+    return true;
+}
 }
 
 inline std::string Encode(const PosadkaStyle::Catalog& C, const PosadkaStickers::Editor& E)
 {
     const auto Limits=Detail::Limits(C);
-    PosadkaStyle::Build Stamps;
-    if (Limits.empty() || Limits.size()!=C.Installed.size() || E.Installed.size()>E.Limit ||
-        !Detail::IndexStamps(E,Stamps)) return {};
+    if (Limits.empty() || Limits.size()!=C.Installed.size()) return {};
     std::ostringstream Out;
     Out.imbue(std::locale::classic());
-    Out << std::setprecision(std::numeric_limits<double>::max_digits10);
     if (!C.Ride.Valid() || !C.Performance.Valid() || !C.Lacquer.Valid()) return {};
     const bool HasText=std::any_of(E.Installed.begin(),E.Installed.end(),[](const auto& L){ return !L.Text.empty(); });
     const int Version=Detail::CustomWheels(C.WheelLacquer) ? 6 : !C.Lacquer.Empty() ? 5 : HasText ? 4 :
@@ -207,30 +278,7 @@ inline std::string Encode(const PosadkaStyle::Catalog& C, const PosadkaStickers:
             }
         }
     }
-    Out << "layers " << E.Installed.size() << '\n';
-    for (const auto& L:E.Installed)
-    {
-        if (!Detail::ValidLayer(L)) return {};
-        if (L.Text.empty())
-        {
-            if (L.Stamp<0 || L.Stamp>=int(E.Stamps.size()) || L.Font!=0) return {};
-            const auto& S=E.Stamps[L.Stamp];
-            if (L.Lettering!=S.Lettering) return {};
-            Out << S.Id;
-        }
-        else
-        {
-            const auto Token=Detail::TextToken(L);
-            if (Token.empty()) return {};
-            Out << Token;
-        }
-        Out << ' ' << L.Zone << ' ' << L.X << ' ' << L.Y << ' ' << L.W << ' ' << L.H
-            << ' ' << L.Angle << ' ' << L.Skew << ' ' << L.Color << ' ' << L.Opacity << ' '
-            << L.Hidden << ' ' << L.Flip << '\n';
-    }
-    std::string Text=Out.str();
-    Text+="end "+std::to_string(Detail::Checksum(Text))+"\n";
-    return Text.size()<=MaxBytes ? Text : std::string{};
+    return Detail::FinishLayers(Out,E);
 }
 
 inline bool Restore(const std::string& Text, PosadkaStyle::Catalog& C, PosadkaStickers::Editor& E)
@@ -242,8 +290,7 @@ inline bool Restore(const std::string& Text, PosadkaStyle::Catalog& C, PosadkaSt
     if (Format.size()!=1 || Format[0]<'1' || Format[0]>'6' || In.Word('\n')!=C.Base) return false;
     const int Version=Format[0]-'0';
     auto Parts=Detail::Limits(C);
-    PosadkaStyle::Build Stamps;
-    if (Parts.empty() || !Detail::IndexStamps(E,Stamps)) return false;
+    if (Parts.empty()) return false;
     // Фиксированный порядок std::map исключает пропуски, повторы и лишние ключи.
     for (auto& [Id,Last]:Parts)
     {
@@ -290,37 +337,10 @@ inline bool Restore(const std::string& Text, PosadkaStyle::Catalog& C, PosadkaSt
             if (!Detail::CustomWheels(Wheels)) return false;
         }
     }
-    int Count;
-    if (In.Word()!="layers" || !In.Number(Count,'\n') || Count<0 || Count>E.Limit) return false;
-    std::vector<PosadkaInk::Layer> Layers(Count);
-    bool HasText=false;
-    for (auto& L:Layers)
-    {
-        const auto Token=In.Word();
-        if (Token.starts_with('@'))
-        {
-            if (Version<4 || !Detail::ReadText(Token,L)) return false;
-            HasText=true;
-        }
-        else
-        {
-            const auto It=Stamps.find(std::string(Token));
-            if (It==Stamps.end()) return false;
-            L.Stamp=It->second;
-            L.Lettering=E.Stamps[L.Stamp].Lettering;
-        }
-        int Hide, Flip;
-        if (!In.Number(L.Zone) || !In.Number(L.X) || !In.Number(L.Y) || !In.Number(L.W) || !In.Number(L.H) ||
-            !In.Number(L.Angle) || !In.Number(L.Skew) || !In.Number(L.Color) || !In.Number(L.Opacity) ||
-            !In.Number(Hide) || !In.Number(Flip,'\n') || Hide<0 || Hide>1 || Flip<0 || Flip>1 ||
-            !Detail::ValidLayer(L)) return false;
-        L.Hidden=Hide!=0;
-        L.Flip=Flip!=0;
-    }
-    if (Version==4 && !HasText) return false;
-    const auto Payload=std::string_view(Text).substr(0,Text.size()-In.Text.size());
-    std::uint32_t Sum;
-    if (In.Word()!="end" || !In.Number(Sum,'\n') || !In.Text.empty() || Sum!=Detail::Checksum(Payload)) return false;
+    std::vector<PosadkaInk::Layer> Layers;
+    const auto Rule=Version<4 ? Detail::TextRule::Forbidden : Version==4 ? Detail::TextRule::Required :
+                    Detail::TextRule::Optional;
+    if (!Detail::ReadLayers(In,Text,E,Layers,Rule)) return false;
 
     // Только после полной проверки закрываем редакторы и меняем сборку.
     C.Installed.swap(Parts);

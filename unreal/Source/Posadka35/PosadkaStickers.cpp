@@ -3,6 +3,8 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaStickerPanel.h"
+#include "PosadkaFilmPanel.h"
+#include "PosadkaFleetFilm.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -35,11 +37,50 @@ void APosadkaMode::StickerInput()
         LastPointer=FVector2D(X,Y);
         Rig.Orbit(-Step.X*.0058,-Step.Y*.0046);
     }
-    PosadkaStickers::Hit Hit;
     const bool Click=Pointer && Press(EKeys::LeftMouseButton) && !bOrbiting;
+    if (Films.Active())
+    {
+        using Cmd=PosadkaFilms::Command;
+        PosadkaFilms::Hit Pick;
+        if (Click)
+        {
+            Pick=PosadkaFilms::Panel{W/Unit,H/Unit,X/Unit,Y/Unit}.Pick(Films,Stickers);
+            bComparingMouse=Pick.Act==Cmd::Compare && Left;
+        }
+        const bool WasBefore=Films.Compared;
+        Films.Compared=bComparingMouse || Held(EKeys::SpaceBar);
+        auto Request=Pick.Act;
+        if (Press(EKeys::BackSpace) || Press(EKeys::V) || Press(EKeys::Escape)) Request=Cmd::Cancel;
+        else if (Films.Compared) Request=Cmd::None;
+        else if (Press(EKeys::Enter)) Request=Cmd::Add;
+        else if (Press(EKeys::F)) Request=Cmd::Scale;
+        else if (Press(EKeys::Tab)) { Request=Cmd::Side; Pick.Face=Films.Face%5+1; }
+        else if (Press(EKeys::Left) || (Delta>0 && !Ctrl && !Right)) Request=Cmd::Prev;
+        else if (Press(EKeys::Right) || (Delta<0 && !Ctrl && !Right)) Request=Cmd::Next;
+        if (Delta && (Ctrl || Right)) Rig.Orbit(0,0,Delta>0 ? 1./1.08 : 1.08);
+        if (Request==Cmd::Side)
+        {
+            Films.Face=Pick.Face;
+            Rig.Look(PosadkaFleetFilm::View(Films.Face,Variant));
+        }
+        else if (Request==Cmd::Next || Request==Cmd::Prev) Films.Show(Stickers,Request==Cmd::Next ? 1 : -1);
+        else if (Request==Cmd::Scale) { Films.AutoFit=!Films.AutoFit; Films.Show(Stickers,0); }
+        else if (Request==Cmd::Cancel || Request==Cmd::Add)
+        {
+            if (Request==Cmd::Cancel) Films.Close();
+            else if (!Films.Add(Stickers)) return;
+            bComparingMouse=bOrbiting=false;
+            Rig.Look(PosadkaFleetFilm::View(Stickers.Face,Variant));
+        }
+        if (Request!=Cmd::None && Request!=Cmd::Compare) GarageAudio(Request==Cmd::Add ? 2 : 1);
+        if (WasBefore!=Films.Compared || Request==Cmd::Cancel || Request==Cmd::Next ||
+            Request==Cmd::Prev || Request==Cmd::Scale || Request==Cmd::Add) UpdateStickers();
+        return;
+    }
+    PosadkaStickers::Hit Hit;
     if (Click)
     {
-        Hit=PosadkaStickers::Panel{W/Unit,H/Unit,X/Unit,Y/Unit}.Pick(Stickers);
+        Hit=PosadkaStickers::Panel{W/Unit,H/Unit,X/Unit,Y/Unit,Films.Available()}.Pick(Stickers);
         bComparingMouse=Hit.Command==Act::Compare && Left;
     }
     const bool Compare=bComparingMouse || Held(EKeys::SpaceBar);
@@ -50,7 +91,7 @@ void APosadkaMode::StickerInput()
         ((Click && Hit.Command==Act::None) || Stickers.Dragging))
     {
         PosadkaStickers::Point P;
-        if (PosadkaStickers::Project(LastStickerShot,Stickers.Face,W,H,X,Y,P,Car->Ride.Applied.Pitch()))
+        if (PosadkaStickers::Project(LastStickerShot,Stickers.Face,W,H,X,Y,P,Car->Ride.Applied.Pitch(),Variant))
         {
             if (Click) Stickers.BeginDrag(P,Ink.Pick(Stickers.Visible(),Stickers.Face,P.X,P.Y));
             if (Stickers.Dragging && Left)
@@ -64,6 +105,7 @@ void APosadkaMode::StickerInput()
     else if (!Compare)
     {
         if (Press(EKeys::Enter)) Hit={Act::Apply};
+        else if (Press(EKeys::V)) Hit={Act::Library};
         else if (Press(EKeys::T)) Hit={Act::NewText};
         else if (Press(EKeys::E)) Hit={Act::EditText};
         else if (Press(EKeys::One)) Hit={Act::Tab,0};
@@ -89,6 +131,17 @@ void APosadkaMode::StickerInput()
         }
     }
     const auto A=Hit.Command;
+    if (A==Act::Library)
+    {
+        if (Films.Open(Stickers))
+        {
+            bComparingMouse=bOrbiting=false;
+            GarageAudio(1);
+            UpdateStickers();
+        }
+        else if (Refresh) UpdateStickers();
+        return;
+    }
     if (A==Act::NewText || A==Act::EditText)
     {
         const bool Edit=A==Act::EditText;
@@ -110,7 +163,7 @@ void APosadkaMode::StickerInput()
             return;
         }
         Stickers.Do(A,Hit.Row);
-        if (Save) SaveBuild();
+        if (Save) SaveFilms();
         Refresh=true;
         GarageAudio(A==Act::Apply ? 2 : 1);
         if (!Stickers.Active)
@@ -118,7 +171,7 @@ void APosadkaMode::StickerInput()
             bComparingMouse=bOrbiting=false;
             Rig.Look(ReturnView);
         }
-        else if (OldFace!=Stickers.Face || A==Act::Side) Rig.Look(PosadkaOrbit::StickerView(Stickers.Face));
+        else if (OldFace!=Stickers.Face || A==Act::Side) Rig.Look(PosadkaFleetFilm::View(Stickers.Face,Variant));
     }
     if (Refresh) UpdateStickers();
 }

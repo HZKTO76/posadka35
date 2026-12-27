@@ -8,6 +8,8 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "PosadkaGarageSave.h"
+#include "PosadkaFleetStickers.h"
+#include <optional>
 
 namespace
 {
@@ -31,6 +33,12 @@ FString FleetWheelsPath(int32 Variant)
         return FPaths::ProjectSavedDir() / FString::Printf(TEXT("SaveGames/FleetWheels_%s.p35save"),
             UTF8_TO_TCHAR(PosadkaLineup::Cars[Variant].Spec.Type));
     return FPaths::ProjectSavedDir() / TEXT("SaveGames/FleetWheels.p35save");
+}
+
+FString FilmPath(int32 Id)
+{
+    return FPaths::ProjectSavedDir() / FString::Printf(TEXT("SaveGames/Decals_%s.p35save"),
+        UTF8_TO_TCHAR(PosadkaLineup::Cars[Id].Spec.Type));
 }
 
 FString FleetRidePath()
@@ -250,4 +258,75 @@ void APosadkaMode::SaveFleet(bool Body,bool Wheels)
     else if (Body && Wheels) SaveStatus=TEXT("Окраска кузова и дисков сохранена");
     else SaveStatus=Body ? TEXT("Окраска кузова сохранена") : TEXT("Колёса сохранены");
     SaveTimer=BodyOK && WheelsOK ? 2.2f : 6.f;
+}
+
+// Подгружаем только описания слоёв, без копий текстуры 2048×2048.
+// Менять машину и выбирать чужой набор можно без чтения диска на каждом шаге.
+void APosadkaMode::LoadFilms()
+{
+    PosadkaStickers::Editor Copy;
+    Copy.Stamps=Stickers.Stamps;
+    if (!Copy.Init()) return;
+    const auto Read=[](const FString& File)
+    {
+        const int64 Size=IFileManager::Get().FileSize(*File);
+        TArray<uint8> Bytes;
+        if (Size<=0 || Size>int64(PosadkaFleetStickers::MaxBytes) ||
+            !FFileHelper::LoadFileToArray(Bytes,*File) || Bytes.Num()!=Size) return std::string{};
+        return std::string(reinterpret_cast<const char*>(Bytes.GetData()),Bytes.Num());
+    };
+    const FString Root=FPaths::ProjectContentDir()/TEXT("PosadkaExamples");
+    const auto Rally=Read(Root/TEXT("Rally35.p35save"));
+    if (PosadkaFleetStickers::Restore(PosadkaLineup::Matiz,Rally,Copy) && !Copy.Installed.empty())
+        Films.Examples.push_back({PosadkaLineup::Matiz,"Ралли 35",std::move(Copy.Installed)});
+    for (const bool Town:{false,true})
+    {
+        const auto Example=Read(Root/(Town ? TEXT("Kharovsk.p35save") : TEXT("Sever35.p35save")));
+        auto Sample=Style;
+        if (PosadkaGarageSave::Restore(Example,Sample,Copy) && !Copy.Installed.empty())
+            Films.Examples.push_back({0,Town ? "Харовск" : "Север 35",std::move(Copy.Installed)});
+    }
+    if (bBenchEnabled || bKharovsk || FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"))) return;
+    for (int32 I=1;I<PosadkaLineup::Count;++I)
+    {
+        const FString Path=FilmPath(I);
+        using FilmSource=PosadkaFleetStickers::Source;
+        const auto Source=PosadkaFleetStickers::Load(I,Copy,[&](bool Backup)->std::optional<std::string>
+        {
+            const FString Candidate=Backup ? Path+TEXT(".bak") : Path;
+            if (!IFileManager::Get().FileExists(*Candidate)) return std::nullopt;
+            return Read(Candidate);
+        });
+        Films.Valid[I]=Source==FilmSource::Primary;
+        Films.Writable[I]=Source!=FilmSource::Protected;
+        if (Source==FilmSource::Primary || Source==FilmSource::Backup)
+            Films.Saved[I]=std::move(Copy.Installed);
+        if (Source==FilmSource::Backup)
+        {
+            SaveStatus=TEXT("Наклейки восстановлены из резервной копии");
+            SaveTimer=5;
+        }
+        else if (Source==FilmSource::Protected)
+        {
+            SaveStatus=TEXT("Не удалось прочитать наклейки. Файлы оставлены без изменений");
+            SaveTimer=6;
+        }
+    }
+}
+
+void APosadkaMode::SaveFilms()
+{
+    if (!Variant) { SaveBuild(); return; }
+    if (Shop.Budget || FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"))) return;
+    if (bBenchEnabled || bKharovsk) { DemoNotice(3.f); return; }
+    if (!Films.Writable[Variant])
+    {
+        SaveStatus=TEXT("Файл наклеек защищён. Изменения действуют до выхода из игры");
+        SaveTimer=6;
+        return;
+    }
+    const bool OK=WriteProfile(FilmPath(Variant),PosadkaFleetStickers::Encode(Variant,Stickers),
+                               PosadkaFleetStickers::MaxBytes,Films.Valid[Variant]);
+    SaveStatus=OK ? TEXT("Наклейки сохранены") : TEXT("Ошибка записи. Наклейки изменены до выхода из игры");
+    SaveTimer=OK ? 2.2f : 6.f;
 }

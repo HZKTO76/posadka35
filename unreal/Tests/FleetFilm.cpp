@@ -1,0 +1,152 @@
+// c++ -std=c++20 -O1 unreal/Tests/FleetFilm.cpp -o FleetFilm && ./FleetFilm
+#include "../Source/Posadka35/PosadkaStickers.h"
+#include "../Source/Posadka35/PosadkaRide.h"
+#include "../Source/PosadkaBake/Private/P35Matiz.h"
+#include <cassert>
+#include <cstdlib>
+#include <iostream>
+
+namespace
+{
+using PosadkaOrbit::Vec;
+using PosadkaOrbit::Shot;
+using PosadkaStickers::Point;
+
+// Пара контрольных сечений после запекания. Ширина двери, вершина крыши,
+// середина капота, передняя и задняя грани в сантиметрах кузова.
+struct Sample { double Y,Roof,X,Hood,Front,Rear; };
+constexpr Sample Measured[]={
+    {80,146,132,90,210,210},
+    {81.6,145.5,143,95.6,206,202},{83.3,140.5,148,88.6,204,199},
+    {84,141.5,152,90.6,211,205},{85.2,143.5,157,92.8,220,215},
+    {84.8,151.5,149,102.8,200,193},{86.2,146.8,157,93.8,220,215},
+    {85,150.4,154,90.8,214,210},{83.2,95,148,88,204,199},
+    {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
+    {81.6,145.5,145,98,207,202},{83.2,140.5,148,88,204,199},
+    {85.2,140.8,156,91.7,215,215},{85.2,144.8,157,92.8,220,215},
+    {85.2,143.5,157,92.8,220,215},{84,142.8,152,90.6,211,206},
+    {81.2,164,128,108.4,179,179},{81.2,164,128,108.4,179,179},
+    {86.2,143.8,157,90.8,220,215},{73.6,148.5,127,89.7,173.4,174.7}
+};
+static_assert(std::size(Measured)==PosadkaLineup::Count);
+
+struct Test
+{
+    int Count=0;
+    double Worst=0.;
+
+    void Camera(int Id,int Face,int W,int Tilt,double Orbit)
+    {
+        PosadkaOrbit::Camera Rig;
+        PosadkaOrbit::SetVehicle(Rig,Id,true);
+        auto Plan=PosadkaFleetFilm::View(Face,Id);
+        Plan.Yaw+=Orbit;
+        Rig.Look(Plan);
+        const auto Frame=Rig.Tick(2.,W/720.,true);
+        assert(!Rig.Flying());
+        PosadkaStance::Motion Ride;
+        Ride.Pivot=28.08*PosadkaLineup::WheelScale(Id);
+        Ride.Drop=Tilt ? 4. : 0.;
+        Ride.Applied.Value[1]=Tilt;
+        const Shot Local{Ride.Body(Frame.Eye,true),Ride.Body(Frame.Target,true),Frame.Fov};
+
+        // Проецируем вершины в экран через ориентацию камеры в системе
+        // шасси. В обратную сторону передаём тот же локальный Shot, что в UE.
+        const Vec D=Frame.Target-Frame.Eye,V=D*(1./D.Length());
+        const double H=std::hypot(V.X,V.Y), Focal=W*.5/std::tan(Frame.Fov*PosadkaOrbit::Pi/360.);
+        const Vec R{-V.Y/H,V.X/H,0.},U{-V.Z*V.X/H,-V.Z*V.Y/H,H};
+        const int Side=Face==1 || Face==4 ? 1 : -1;
+        const auto Screen=[&](Vec P)
+        {
+            const auto Q=Ride.Body(P)-Frame.Eye;
+            const double X=W*.5+Focal*Q.Dot(R)/Q.Dot(V),Y=360.-Focal*Q.Dot(U)/Q.Dot(V);
+            const double Unit=std::min(1.,W/1280.);
+            if (Id && !Orbit)
+            {
+                // Панель вкладок и переключатель «Оба борта» занимают
+                // верхние 106 единиц. Снизу оставляем 228 под редактор.
+                assert(X>0 && X<W && Y>106.*Unit && Y<720.-228.*Unit);
+            }
+            return Point{X,Y};
+        };
+        const auto Check=[&](Vec P)
+        {
+            const auto [X,Y]=Screen(P);
+            Point Hit;
+            assert(PosadkaStickers::Project(Local,Face,W,720,X,Y,Hit,Ride.Applied.Pitch(),Id));
+            const double Error=Face==5 ? std::hypot(90.*Hit.X-P.Y,220.*Hit.Y-P.X) :
+                Face==1 || Face==3 ? std::hypot(220.*Hit.X-Side*P.X,80.+70.*Hit.Y-P.Z) :
+                std::hypot(90.*Hit.X+Side*P.Y,65.+55.*Hit.Y-P.Z);
+            Worst=std::max(Worst,Error);
+            if (Error>(Id ? 1. : 1.e-6))
+            {
+                std::cerr<<"Model "<<Id<<" face "<<Face<<" at "<<P.X<<' '<<P.Y<<' '<<P.Z
+                         <<" pitch "<<Tilt<<" orbit "<<Orbit<<" error "<<Error<<" cm\n";
+                std::abort();
+            }
+            ++Count;
+        };
+        const auto& M=Measured[Id];
+        const auto Box=PosadkaLineup::Layout(Id).Parked;
+        if (Face!=5)
+        {
+            // Проверяем и габаритные углы, даже если на них нет наклеек.
+            for (double X:{-Box.X,Box.X}) for (double Y:{-Box.Y,Box.Y})
+                for (double Z:{10.,2.*Box.Z}) Screen({X,Y,Z});
+        }
+        else for (double Y:{-50.,50.})
+        {
+            Screen({M.Front,Y,PosadkaLineup::Offroad(Id) ? 104. : 88.});
+            Screen({-M.Rear,Y,20.});
+            Screen({-M.Rear,Y,100.});
+        }
+        if (Face==5)
+        {
+            Check({Id==8 ? -154. : -50.,0,M.Roof});
+            Check({M.X,0,M.Hood});
+        }
+        else if (Face==1 || Face==3)
+            for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
+        else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
+
+        if (Id==PosadkaLineup::Matiz)
+        {
+            using Body=PosadkaBake::Matiz::Shell;
+            const auto Vertex=[&](PosadkaBake::Niva::Vec P){Check({P.X,P.Y,P.Z});};
+            if (Face==5)
+            {
+                for (double A:{.08,.35,.70,.94}) for (double B:{.18,.5,.82})
+                    Vertex(Body::Profile(Body::Canopy(A,B)));
+                for (double X:{91.,115.,131.,149.}) for (double Y:{-32.,0.,32.})
+                    Vertex(Body::Bonnet(X,Y));
+            }
+            else if (Face==1 || Face==3)
+                for (double X:{-78.,-25.,18.,65.}) for (double Z:{32.,60.,86.})
+                    Vertex(Body::SkinPoint(Side,X,Z));
+            else
+            {
+                for (double T:{-.68,0.,.68}) for (double Z:{30.,44.,51.}) Vertex(Body::Lip(Face==2,T,Z));
+                if (Face==2) Vertex(Body::HatchPoint(-36.,84.));
+            }
+        }
+        if (PosadkaLineup::Offroad(Id) && Face==5)
+            for (double X:{85.,120.,157.}) for (double Y:{-42.,42.})
+                Check({X+(Id==9 ? 25. : 0.),Y,PosadkaBake::Niva::Car::HoodZ(X,Y)});
+    }
+};
+}
+
+int main()
+{
+    Test T;
+    for (int Id=0;Id<PosadkaLineup::Count;++Id)
+    for (int Face=1;Face<=5;++Face)
+    for (int Width:{960,1280,1720,2560})
+    for (int Tilt:{-10,0,10})
+    for (double Orbit:{-.14,0.,.14}) T.Camera(Id,Face,Width,Tilt,Orbit);
+    Point P;
+    const Shot Outside{{0.,520.,80.},{0.,0.,80.},60.};
+    for (int Face:{0,3,5,6}) assert(!PosadkaStickers::Project(Outside,Face,1280,720,640,360,P,0.,20));
+    for (int Id:{-1,PosadkaLineup::Count}) assert(!PosadkaStickers::Project(Outside,1,1280,720,640,360,P,0.,Id));
+    std::cout<<"FleetFilm OK, "<<T.Count<<" points, max error "<<T.Worst<<" cm\n";
+}

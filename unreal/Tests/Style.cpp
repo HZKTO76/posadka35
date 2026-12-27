@@ -48,7 +48,8 @@ static void CheckFleet(Catalog C)
         {
             for (float X:{85.f,305.f,W-144})
                 for (float Y:{482.f,530.f,578.f,626.f})
-                    assert(At(X,Y)==(Paint && X<425 && Y==626 ? Action::OpenWheels :
+                    assert(At(X,Y)==(Paint && X<180 && Y==626 ? Action::OpenWheels :
+                        Paint && X>=193 && X<425 && Y==626 ? Action::OpenStickers :
                         Paint && X<180 && Y==578 ? Action::OpenRide :
                         Paint && X>=193 && X<425 && Y==578 ? Action::TogglePins : Action::None));
             for (float X:{184.f,250.f,424.f}) assert(At(X,674)==(Paint ? Action::OpenPaint : Action::None));
@@ -74,7 +75,8 @@ static void CheckFleet(Catalog C)
         const bool NearestM150=I>PosadkaLineup::Matiz/2 && I<PosadkaLineup::Matiz && Paint;
         assert(Has("Обвесы доступны на Matiz")==NearestM150);
         assert(Has("Обвесы доступны на «Сарае»")==(I && Paint && !NearestM150));
-        assert(Has("W    Колёса и тормоза")==(I && Paint));
+        assert(Has("W    Колёса")==(!I || Paint));
+        assert(Has("X    Наклейки")==(!I || Paint));
         assert(Has("H    Выбор на машине")==(!I || Paint));
         assert(Has("P    Посадка")==(!I || Paint));
         assert(Has("Для тюнинга выберите «Сарай»")==(I && !Paint));

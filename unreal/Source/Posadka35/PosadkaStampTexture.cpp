@@ -79,9 +79,9 @@ void UploadChanges(UTexture2D* Texture, const PosadkaInk::Surface& Ink)
 }
 }
 
-void APosadkaMode::UpdateStickers()
+void APosadkaMode::UpdateStickers(bool Sync)
 {
-    const auto& Layers = Stickers.Visible();
+    const auto& Layers = Films.Visible(Stickers);
     const bool HasStickers = !Layers.empty();
     if (HasStickers)
     {
@@ -122,5 +122,5 @@ void APosadkaMode::UpdateStickers()
     }
 
     // При сравнении с чистой эмалью скрываем плёнку без уничтожения атласа.
-    if (Selection == 0 && bAppliedStickers != HasStickers) SyncStyle();
+    if (Sync && bAppliedStickers != HasStickers) SyncStyle();
 }

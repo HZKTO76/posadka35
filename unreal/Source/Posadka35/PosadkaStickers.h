@@ -3,6 +3,7 @@
 
 #include "PosadkaInk.h"
 #include "PosadkaOrbit.h"
+#include "PosadkaFleetFilm.h"
 #include <string>
 #include <utility>
 
@@ -23,11 +24,11 @@ struct State
 };
 struct Point { double X = 0, Y = 0; };
 
-// Разворачиваем луч камеры на касательную плоскость каждой стороны.
+// Пересекаем луч камеры с профилем выбранной стороны кузова.
 // Shot уже в системе кузова. BodyPitch — угол кузова относительно
 // шасси в радианах. X, Y курсора и размеры экрана в одинаковых единицах.
 inline bool Project(const PosadkaOrbit::Shot& Shot, int Face, double W, double H,
-                    double X, double Y, Point& Result, double BodyPitch=0.)
+                    double X, double Y, Point& Result, double BodyPitch=0.,int Variant=0)
 {
     using PosadkaOrbit::Vec;
     Vec Axis = Shot.Target-Shot.Eye;
@@ -47,27 +48,37 @@ inline bool Project(const PosadkaOrbit::Shot& Shot, int Face, double W, double H
     const double Zoom = 2*std::tan(Shot.Fov*Pi/360)/W;
     const Vec Ray = Axis + Right*((X-W*.5)*Zoom) + Up*((H*.5-Y)*Zoom);
     const Vec Eye = Shot.Eye;
+    Vec P;
+    if (Variant && !PosadkaFleetFilm::Intersect(Eye,Ray,Face,Variant,P)) return false;
     if (Face==1 || Face==3)
     {
         const int Side = Face==1 ? 1 : -1;
-        if (Side*Ray.Y>-.12 || Side*Eye.Y<80) return false;
-        const Vec P = Eye + Ray*((Side*80-Eye.Y)/Ray.Y);
+        if (!Variant)
+        {
+            if (Side*Ray.Y>-.12 || Side*Eye.Y<80) return false;
+            P = Eye + Ray*((Side*80-Eye.Y)/Ray.Y);
+        }
         Result = {Side*P.X/220,(P.Z-80)/70};
     }
     else if (Face==2 || Face==4)
     {
         const int End = Face==4 ? 1 : -1;
-        if (End*Ray.X>-.12 || End*Eye.X<210) return false;
-        const Vec P = Eye + Ray*((End*210-Eye.X)/Ray.X);
+        if (!Variant)
+        {
+            if (End*Ray.X>-.12 || End*Eye.X<210) return false;
+            P = Eye + Ray*((End*210-Eye.X)/Ray.X);
+        }
         Result = {-End*P.Y/90,(P.Z-65)/55};
     }
     else if (Face==5)
     {
-        if (Ray.Z>-.12 || Eye.Z<146) return false;
-        Vec P = Eye + Ray*((146-Eye.Z)/Ray.Z);
-        // На высоте крыши передняя кромка saray_base находится у X=33 см.
-        // Граница капота на другой высоте, при наклоне её проекция смещается.
-        if (P.X>34) P = Eye + Ray*((90-Eye.Z)/Ray.Z);
+        if (!Variant)
+        {
+            if (Ray.Z>-.12 || Eye.Z<146) return false;
+            P = Eye + Ray*((146-Eye.Z)/Ray.Z);
+            // На высоте крыши передняя кромка saray_base находится у X=33 см.
+            if (P.X>34) P = Eye + Ray*((90-Eye.Z)/Ray.Z);
+        }
         Result = {P.Y/90,P.X/220};
     }
     else return false;
@@ -78,7 +89,7 @@ enum class Action
 {
     None, Block, Tab, Side, OtherSide, Group, Page, Add, Select, Duplicate, Remove, Raise, Lower,
     Hide, Mirror, Paint, Opacity, Scale, Width, Height, Rotate, Skew, MoveX, MoveY, Center,
-    Undo, Redo, Compare, Apply, Close, NewText, EditText
+    Undo, Redo, Compare, Apply, Close, NewText, EditText, Library
 };
 struct Hit
 {
@@ -237,6 +248,21 @@ private:
         return true;
     }
 public:
+    // Добавляем весь комплект за один шаг истории. Существующие слои
+    // остаются снизу, выбор переходит на первый видимый новый слой.
+    bool Append(const std::vector<Layer>& Layers)
+    {
+        if (!Active || Comparing || Previewing() || Layers.empty() ||
+            Draft.Layers.size()+Layers.size()>Limit) return false;
+        Remember();
+        const int First=int(Draft.Layers.size());
+        Draft.Layers.insert(Draft.Layers.end(),Layers.begin(),Layers.end());
+        int I=First;
+        while (I+1<int(Draft.Layers.size()) && (Draft.Layers[I].Hidden || !Draft.Layers[I].Opacity)) ++I;
+        Select(I);
+        Tab=1;
+        return true;
+    }
     bool Previewing() const { return !PreviewLayers.empty(); }
     void CancelPreview() { PreviewLayers.clear(); }
     bool Preview(const std::string& Text, int Font, bool Edit, const PosadkaType::Font& Type)
