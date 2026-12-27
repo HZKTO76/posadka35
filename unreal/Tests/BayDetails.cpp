@@ -37,8 +37,11 @@ Bytes Encode(const std::vector<FSection>& Parts)
 void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection& Finished)
 {
     using Index=std::uint32_t;
-    constexpr std::array<std::array<Index,2>,6> Removed{{
-        {11176,288},{17198,240},{23176,768},{24292,384},{25786,768},{26902,384}}};
+    constexpr std::array<std::array<Index,2>,27> Removed{{
+        {5640,360},{6012,360},{6384,204},{6620,36},{6716,548},{11176,288},
+        {13564,120},{16166,48},{16226,72},{16310,24},{16658,312},{17198,240},
+        {19412,252},{19674,168},{19864,504},{20514,84},{20608,168},{20786,168},
+        {20966,420},{21396,84},{21636,336},{21982,84},{22078,504},{23176,768},{24292,384},{25786,768},{26902,384}}};
     Index Next=0;
     for(Index I=0;I<Original.NumIndices;I+=3)
     {
@@ -99,7 +102,7 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
     Wrong.Indices.resize(Original.NumIndices);
     std::memcpy(Wrong.Vertices.data(),Original.Vertices,Original.NumVertices*sizeof(FVertex));
     std::memcpy(Wrong.Indices.data(),Original.Indices,Original.NumIndices*sizeof(Index));
-    for(int I:{0,1})
+    for(int I:{0,5,6,11,12})
     {
         const Index J=Removed[I][0]*3;
         const auto Saved=Wrong.Indices[J];
@@ -108,6 +111,32 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
         Wrong.Indices[J]=Saved;
         Partial={};
     }
+}
+
+void ValidateLabels(const FSection& In,const FSection& Out)
+{
+    assert(Out.Material==33 && Out.NumIndices>In.NumIndices && Out.NumVertices>In.NumVertices);
+    assert(!std::memcmp(In.Vertices,Out.Vertices,In.NumVertices*sizeof(FVertex)));
+    assert(!std::memcmp(In.Indices,Out.Indices,In.NumIndices*sizeof(std::uint32_t)));
+    auto Read=[](const float* P){return Bay::V{P[0],P[1],P[2]};};
+    int Used[16]{};
+    for(std::uint32_t J=In.NumIndices;J<Out.NumIndices;J+=3)
+    {
+        const auto A=Out.Vertex(Out.IndexAt(J)),B=Out.Vertex(Out.IndexAt(J+1)),C=Out.Vertex(Out.IndexAt(J+2));
+        const auto P=Read(A.Position),N=(Read(B.Position)-P).Cross(Read(C.Position)-P);
+        assert(N.Dot(N)>1.e-9);
+        int Cell=-1;
+        for(auto V:{A,B,C})
+        {
+            assert(N.Dot(Read(V.Normal))<0 && std::abs(Read(V.Normal).Dot(Read(V.Normal))-1.)<1.e-5);
+            assert(V.UV[0]>1. && V.UV[0]<2. && V.UV[1]>0. && V.UV[1]<1.);
+            const int ID=int((V.UV[0]-1)*4)+4*int(V.UV[1]*4);
+            assert(Cell<0 || Cell==ID);
+            Cell=ID;
+            ++Used[ID];
+        }
+    }
+    for(int I=0;I<15;++I) assert(Used[I]>0);
 }
 
 void ValidatePrints(const FSection& Original,const FSection& Prints)
@@ -240,6 +269,7 @@ int main(int Argc,char** Argv)
     ValidateRacks(Original[2],Racks.View(1),Check[2]);
     for(std::size_t I=0;I<Parts.size();++I)
         if(I==2 || I==3) Validate(I==2 ? Racks.View(1) : Original[I],Check[I]);
+        else if(I==7) ValidateLabels(Original[I],Check[I]);
         else if(I==9) ValidatePrints(Original[I],Check[I]);
         else assert(Encode({Original[I]})==Encode({Check[I]}));
     std::vector<FRefinedSection> Second;
@@ -251,7 +281,7 @@ int main(int Argc,char** Argv)
         Vertices+=Part.NumVertices;
         Triangles+=Part.NumIndices/3;
     }
-    assert(Vertices<300000 && Triangles<200000);
+    assert(Vertices<850000 && Triangles<850000);
     std::cout<<"Garage OK: "<<Vertices<<" vertices, "<<Triangles<<" triangles, "<<Data.size()<<" bytes\n";
     if(Argc==3)
     {

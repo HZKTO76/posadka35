@@ -2,61 +2,77 @@
 // верстаков и прокатных стеллажей из garage.p35. Единицы — сантиметры.
     void TaskLamp()
     {
-        // Стальная лампа на шарнирной стойке. Абажур направлен на снятый
-        // тормозной диск. У отражателя есть внутренняя сторона и загиб края.
         constexpr Coat Green{0x365648,.36f,.18f}, White{0xe8dfc3,.37f,.07f};
         const V Foot{149,106,99.5}, Elbow{163,106,136}, Pivot{114,106,162};
-        Round(Foot,10,1.3,Rubber);
-        Round(Foot+AxisZ*1.3,9.8,2.7,Green);
-        Round(Foot+AxisZ*4.,3.6,5.,Iron,12);
-        Round(Foot+V{0,6,4},1.4,.7,Black,10);
-        Round(Foot+V{0,6,4.7},.9,.67,Enamel,10);
+        Turned(Foot,AxisZ,36,{{0,.34,Rubber},{8.51,.34,Rubber},{8.64,0,Rubber},
+               {9.74,0,Rubber},{9.95,.17,Rubber},{10,.79,Black},{9.89,1.04,Green},
+               {9.99,1.23,Green},{9.90,1.89,Green},{9.58,2.56,Green},{9.01,3.11,Green},
+               {8.42,3.48,Green},{7.64,3.74,Green},{5.51,3.93,Green},{4.07,4.10,Iron},
+               {3.69,4.31,Iron},{3.45,4.87,Iron},{3.31,8.28,Green},{3.12,8.54,Green},{0,8.54,Green}});
+        const V Button=Foot+V{0,6.3,3.68};
+        Turned(Button,AxisZ,16,{{1.51,0,Black},{1.56,.64,Black},{1.41,.83,Black},
+               {1.04,.83,Enamel},{.97,1.45,Enamel},{.75,1.56,Enamel},{0,1.58,Enamel}});
         const V Shoe=Foot+AxisZ*9.;
         for(V P:{Shoe,Elbow,Pivot})
         {
-            Rod(P-AxisY*2.8,P+AxisY*2.8,2.6,Green);
-            Rod(P+AxisY*2.8,P+AxisY*3.4,1.6,Steel);
-            Rod(P+AxisY*3.4,P+AxisY*4.6,1.18,Polished,6);
+            Turned(P,AxisY,20,{{0,-3.43,Steel},{1.3,-3.43,Steel},{1.67,-3.06,Green},
+                   {2.48,-2.89,Green},{2.71,-2.51,Green},{2.71,2.51,Green},
+                   {2.48,2.89,Green},{1.91,2.89,Steel},{1.9,3.23,Steel},{0,3.24,Steel}});
+            Rod(P+AxisY*3.16,P+AxisY*4.12,1.32,Polished,6);
+            Rod(P+AxisY*4.08,P+AxisY*4.37,.79,Iron,12);
         }
         for(double Side:{-1.,1.})
         {
             const V Offset=AxisY*Side*1.55;
-            Rod(Shoe+Offset,Elbow+Offset,.87,Iron,7);
-            Rod(Elbow+Offset,Pivot+Offset,.87,Green,7);
+            Rod(Shoe+Offset,Elbow+Offset,.87,Iron,12);
+            Rod(Elbow+Offset,Pivot+Offset,.87,Green,12);
         }
+        // Две натяжные пружины на скобах. Ось каждой параллельна рычагу,
+        // концевые витки переходят в проушины на поперечных пальцах.
+        auto Spring=[&](V A,V B,double Gap,double Start,double Stop)
+        {
+            const V AlongArm=(B-A).Unit(),Out=AxisY.Cross(AlongArm);
+            const V Pin=A+AlongArm*Start,Other=A+AlongArm*Stop;
+            for(const V Q:{Pin,Other})
+            {
+                Rod(Q-AxisY*1.55,Q+AxisY*1.55,.49,Iron,8);
+                Rod(Q,Q+Out*Gap,.40,Green,8);
+                Rod(Q+Out*Gap-AxisY*1.26,Q+Out*Gap+AxisY*1.26,.42,Polished,8);
+            }
+            const V Anchor=Pin+Out*Gap;
+            std::vector<V> Path{Anchor,Anchor+AlongArm*.92+Out*.44};
+            constexpr int Turns=13,Steps=12*Turns;
+            for(int I=0;I<=Steps;++I)
+            {
+                const double T=double(I)/Steps,K=Circle*Turns*T;
+                Path.push_back(Anchor+AlongArm*(1.41+(Stop-Start-2.82)*T)+
+                               (Out*std::cos(K)+AxisY*std::sin(K))*.77);
+            }
+            Path.push_back(Other+Out*(Gap+.44)-AlongArm*.92);
+            Path.push_back(Other+Out*Gap);
+            Pipe(Path,.135,Steel,6,false);
+        };
+        Spring(Shoe,Elbow,-3.22,5.8,23.85);
+        Spring(Elbow,Pivot,-3.35,6.4,26.18);
         Cable(Elbow,V{149,104,133},V{127,104,148},Pivot,.42);
         Cable(Shoe,{145,104,100},{177,95,100},{169,66,101},.43);
         Cable({169,66,101},{162,48,102},{193,48,104},{193,42,125},.43);
         Box({193,35,125},{12,7,10},Label,.54);
         Rod({193,38,125},{193,43,125},3,Black);
-        const V Axis=V{-.35,0,-1}.Unit(),Cross=Axis.Cross(AxisY);
-        const V Top{113,106,159};
-        Rod(Pivot,Top+Axis*3.,3.9,Black);
-        Rod(Top+Axis*2.8,Top+Axis*6.,5.45,Green);
-        Rod(Top+Axis*6.,Top+Axis*10.,5.25,White);
-        Rod(Top+Axis*10.,Top+Axis*13.,4.1,Label);
-        constexpr int Sides=22;
-        auto Flare=[&](double R,double H,double EndR,double EndH,Coat Paint)
-        {
-            const auto First=Index(Mesh.Vertices.size());
-            for(int I=0;I<Sides;++I)
-            {
-                const double A=Circle*I/Sides;
-                const V Radial=AxisY*std::cos(A)+Cross*std::sin(A);
-                const V N=(Radial*(EndH-H)-Axis*(EndR-R)).Unit();
-                Put(Top+Axis*H+Radial*R,N,Paint);
-                Put(Top+Axis*EndH+Radial*EndR,N,Paint);
-            }
-            for(int I=0;I<Sides;++I)
-            {
-                const Index A=First+2*I,B=First+2*((I+1)%Sides);
-                Tri(A,B,B+1); Tri(A,B+1,A+1);
-            }
-        };
-        Flare(5.45,6,10.5,14,Green);
-        Flare(10.5,14,10.9,14.6,Steel);
-        Flare(10.9,14.6,10.38,14.6,Steel);
-        Flare(10.38,14.6,5.08,6,White);
+        // Внешняя эмаль, завальцованный обод и светлый отражатель —
+        // один непрерывный профиль. Передний край находится на 2 см
+        // позади центра Rect Light из PosadkaBayLight.h по оси абажура.
+        const V Axis=V{-.35,0,-1}.Unit(),Top{113,106,159};
+        Turned(Top,Axis,36,{{0,-1.,Black},{3.11,-1.,Black},{3.78,-.42,Black},{3.94,.21,Black},
+               {3.94,2.51,Green},{4.48,2.69,Green},{5.09,3.26,Green},{5.38,4.16,Green},
+               {5.42,5.55,Green},{5.73,6.54,Green},{6.39,7.67,Green},{8.76,11.52,Green},
+               {10.41,13.81,Green},{10.94,14.07,Green},{11.07,14.37,Green},
+               {10.98,14.69,Steel},{10.71,14.84,Steel},{10.39,14.70,White},
+               {10.23,14.27,White},{8.49,11.75,White},{6.08,7.93,White},{5.27,6.75,White},
+               {4.88,5.52,White},{4.69,4.14,White},{0,4.14,White}});
+        Turned(Top,Axis,24,{{2.6,4.,Grey},{2.49,6.18,Brass},{2.33,6.54,Label},
+               {2.22,7.53,Label},{2.78,8.42,White},{3.11,9.67,White},
+               {2.97,10.92,White},{2.42,12.04,White},{1.52,12.78,White},{0,13.23,White}});
     }
 
     void Vise(double X,bool Occupied)
@@ -151,17 +167,7 @@
                     Box({X-8,84.7,25.-2*K},{7.-K*1.3,.25,.65},Black);
             }
         }
-        // Накладные рёбра и цветные пломбы больших канистр. Места
-        // картонных коробок на тех же полках пропускаем.
-        for(int I:{0,2,3,4,5})
-        {
-            const double X=-61.4-39.6*I;
-            for(double D:{-1.,1.})
-                Box({X+D*11,76.6,112},{2.2,1.9,23},Grey,.49);
-            Box({X,78,111},{16.8,1,7.3},I%2 ? Blue:Enamel);
-            Box({X,78.6,107},{13,.4,1.4},Black);
-            Box({X,78.6,111.6},{10,.4,1.1},Label);
-        }
+        NorthSupplies();
     }
 
     void Heating()
@@ -225,14 +231,22 @@
     {
         Base={-349,1000,0};
         TaskLamp();
-        // Эмалированная кружка с завальцованным ободком и остывшим чаем.
         const V P{44,111,99.5};
-        Round(P,4.4,.6,Iron);
-        Ring(P+AxisZ*.6,P+AxisZ*9.5,4.43,4.1,Label,16);
-        Ring(P+AxisZ*9.5,P+AxisZ*10,4.61,4.05,Blue,16);
-        Round(P+AxisZ*.6,4.11,6.9,{0x512a17,.16f,0});
-        Pipe({P+V{4,0,8},P+V{6.2,0,8},P+V{7.6,0,6.3},P+V{7.6,0,4},
-              P+V{6.1,0,2},P+V{4,0,2}},.59,Label,7);
+        constexpr Coat Cream{0xe5dbc1,.31f,.04f},Lip{0x1d5471,.32f,.06f},Tea{0x512a17,.16f,0};
+        // Эмалированный стакан с подштамповкой донышка. Загнутый борт,
+        // внутренняя стенка и мениск чая имеют независимые блики.
+        Turned(P,AxisZ,36,{{0,.22,Cream},{3.51,.22,Iron},{3.78,0,Iron},{4.08,0,Lip},
+               {4.28,.12,Lip},{4.41,.39,Cream},{4.34,.62,Cream},{4.28,1.01,Cream},
+               {4.45,9.17,Lip},{4.65,9.31,Lip},{4.72,9.51,Lip},{4.67,9.71,Lip},
+               {4.53,9.87,Lip},{4.32,9.95,Lip},{4.13,9.89,Lip},{4.02,9.74,Lip},
+               {4.04,9.54,Cream},{4.21,9.25,Cream},{4.04,.77,Cream},{0,.77,Cream}});
+        Turned(P,AxisZ,32,{{4.18,7.43,Tea},{4.05,7.28,Tea},{3.89,7.25,Tea},{0,7.25,Tea}});
+        for(double Z:{2.37,7.94})
+            Turned(P+V{4.07,0,Z},AxisX,16,{{.87,0,Cream},{.86,.41,Cream},{.67,.68,Cream},{.49,.79,Cream}});
+        Pipe({P+V{4.46,0,7.94},P+V{5.83,0,7.94},P+V{6.64,0,7.81},
+              P+V{7.27,0,7.39},P+V{7.65,0,6.77},P+V{7.8,0,5.95},
+              P+V{7.8,0,4.68},P+V{7.64,0,3.81},P+V{7.22,0,3.09},
+              P+V{6.58,0,2.63},P+V{5.86,0,2.37},P+V{4.41,0,2.37}},.54,Cream,14,false);
         Base={0,1000,0};
     }
 
