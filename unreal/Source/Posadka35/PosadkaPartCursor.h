@@ -27,6 +27,12 @@ struct Cursor
             if (Flip) V.Yaw=-V.Yaw;
             return V;
         }
+        if (C.SamaraBody() && Axle<0)
+        {
+            auto V=C.Slots[Section].Options.front().Pose;
+            if (Flip) V.Yaw=-V.Yaw;
+            return V;
+        }
         if (C.CompactBody && Axle<0)
         {
             const double Rear=Flip ? PosadkaOrbit::Pi : -PosadkaOrbit::Pi;
@@ -55,7 +61,8 @@ struct Cursor
         const int End=Number==FrontRim ? 0 : Number==RearRim ? 1 : -1;
         // В боковой точке M150 выбираем плёнку на дверях.
         const int Slot=Number==Kit && C.HasBodyKit() ? C.BodyKitSection() :
-            C.SectionOf(End>=0 ? "rims" : C.CompactBody && Number==Skirt ? "vinyl" : Stops[Number].Id);
+            C.SectionOf(End>=0 ? "rims" : C.SamaraBody() && Number==Headlight ? "grille" :
+                        C.CompactBody && Number==Skirt ? "vinyl" : Stops[Number].Id);
         if (Slot<0 || (Number==Index && Flip==OtherSide)) return false;
         Index=Number;
         Section=Slot;
@@ -75,6 +82,7 @@ struct Cursor
         if (M.Section<0 || M.Section>=int(C.Slots.size())) return false;
         if (M.Axle>=0) return Focus(C,M.Axle ? RearRim : FrontRim,OtherSide);
         if (C.Slots[M.Section].Id==PosadkaNiva::Id) return Focus(C,Kit,OtherSide);
+        if (C.SamaraBody() && C.Slots[M.Section].Id=="grille") return Focus(C,Headlight,OtherSide);
         if (C.CompactBody && C.Slots[M.Section].Id=="vinyl") return Focus(C,Skirt,OtherSide);
         for (int I=1; I<Count; ++I)
             if (C.Slots[M.Section].Id==Stops[I].Id) return Focus(C,I,OtherSide);
@@ -84,6 +92,19 @@ struct Cursor
     bool Step(const PosadkaStyle::Catalog& C, int Direction, bool CameraSide=false)
     {
         if (Direction<0 || Direction>=4) return false;
+        if (C.SamaraBody())
+        {
+            // В верхней точке между фарами выбираем саму решётку.
+            if (!Active()) return Focus(C,Kit,CameraSide);
+            if (Direction==2) return Focus(C,Index==Bumper ? Headlight : Kit,Flip);
+            if (Direction==3) return Focus(C,Index==Kit ? Headlight : Index==RearRim ? RearBumper : Bumper,Flip);
+            const bool Front=(Direction==1)!=Flip;
+            if (Index==Kit) return Focus(C,Front ? Bumper : RearBumper,Flip);
+            if (Index==FrontRim) return Focus(C,Front ? Bumper : RearRim,Flip);
+            if (Index==RearRim) return Focus(C,Front ? FrontRim : RearBumper,Flip);
+            const bool Back=Index==RearBumper;
+            return Focus(C,Back ? RearRim : FrontRim,Direction==int(!Back));
+        }
         if (C.CompactBody)
         {
             if (!Active()) return Focus(C,Kit,CameraSide);

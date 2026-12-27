@@ -737,7 +737,8 @@ void APosadkaMode::SelectCar(int32 Index)
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
     const bool Imported=!PosadkaLineup::SplitRims(Variant) && Config->HasField(TEXT("localOverride"));
-    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover))
+    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover,
+        Variant!=PosadkaLineup::SamaraBase || !Config->HasField(TEXT("localOverride"))))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -1018,7 +1019,8 @@ void APosadkaMode::SyncStyle()
         }
         bool bRebindLenses=false;
         const bool Niva=Variant==PosadkaNiva::Model;
-        if (Variant==PosadkaLineup::Matiz || Niva)
+        const bool Samara=FleetWheels.Menu.SamaraBody();
+        if (Variant==PosadkaLineup::Matiz || Niva || Samara)
         {
             // Меняем геометрию на прежнем креплении. При отрыве его
             // трансформация и застывшее поле повреждений остаются в Car.
@@ -1026,9 +1028,11 @@ void APosadkaMode::SyncStyle()
             static_assert(PosadkaMatiz::PanelCount==APosadkaCar::PanelMeshes+1);
             for (int K=0;K<PosadkaMatiz::PanelCount;++K)
             {
-                if (Niva ? !PosadkaNiva::TrailPanel(K) : !PosadkaMatiz::ForPanel(K)) continue;
+                if (Samara ? !PosadkaSamara::ForPanel(K) :
+                    Niva ? !PosadkaNiva::TrailPanel(K) : !PosadkaMatiz::ForPanel(K)) continue;
                 auto* Panel=K ? FleetPanels[K-1] : Parts[0];
-                const auto Asset=Niva ? PosadkaNiva::Asset(K,Menu.Visible().at(PosadkaNiva::Id)!=0) :
+                const auto Asset=Samara ? PosadkaSamara::InstalledAsset(Variant,K,Menu.Visible()) :
+                    Niva ? PosadkaNiva::Asset(K,Menu.Visible().at(PosadkaNiva::Id)!=0) :
                     PosadkaMatiz::InstalledAsset(K,Menu.Visible());
                 const FString Key(UTF8_TO_TCHAR(Asset.c_str()));
                 if (Panel->GetStaticMesh()->GetFName()==FName(*(TEXT("SM_")+Key))) continue;
@@ -1039,7 +1043,11 @@ void APosadkaMode::SyncStyle()
                     return;
                 }
                 Panel->EmptyOverrideMaterials();
-                if (K==0 || K==5 || K==6) bRebindLenses=true;
+                if (K==0 || K==5 || K==6 || (Samara && K==2)) bRebindLenses=true;
+                // Даже при заводской эмали на сменной детали надо
+                // восстановить текущее поле деформации и атлас оклейки.
+                if (Samara && Car->IsDamaged()) Car->BindDamage(Panel);
+                bAppliedStickers=false;
                 AppliedBody={};
             }
         }
@@ -1640,6 +1648,42 @@ void APosadkaMode::CheckWorld()
                  0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
         if (!I) continue;
+        if (PosadkaLineup::Samara(I) && GaugeNeedles.Num()>0)
+        {
+            auto& Menu=FleetWheels.Menu;
+            if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей Самары"); return; }
+            for (const int32 StyleId:{1,2})
+            {
+                Menu.Focus(Menu.BodyKitSection());
+                Menu.Pick(StyleId);
+                for (const bool Compare:{false,true,false})
+                {
+                    Menu.Comparing=Compare;
+                    SyncStyle();
+                    if (!Error.IsEmpty()) return;
+                    const bool Fogs=Menu.Visible().at("fbumper")==1;
+                    if (bool(FogLens)!=Fogs || FogBeams.Num()!=2 || FogBeams[0]->IsVisible() || FogBeams[1]->IsVisible())
+                    {
+                        Error=TEXT("Ошибка примерки противотуманных фар Самары");
+                        return;
+                    }
+                    for (const auto& Slot:PosadkaSamara::Parts)
+                    {
+                        auto* Piece=FleetPanels[Slot.Panel-1];
+                        const int32 Wanted=Compare ? Menu.Installed.at(Slot.Id) : StyleId;
+                        const auto Key=PosadkaSamara::Asset(I,Slot.Panel,Wanted);
+                        const FString Expected=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
+                        if (!Piece || !Piece->GetStaticMesh() || Piece->GetStaticMesh()->GetFName()!=FName(*Expected))
+                        {
+                            Error=TEXT("Ошибка примерки тюнинга Самары");
+                            return;
+                        }
+                    }
+                }
+                Menu.Close();
+                SyncStyle();
+            }
+        }
         if (I==PosadkaNiva::Model)
         {
             auto& Menu=FleetWheels.Menu;

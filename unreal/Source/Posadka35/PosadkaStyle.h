@@ -164,7 +164,7 @@ struct Catalog
     Build Preset, Installed, Draft, BeforePreset;
     int Section = 0, Index = 0;
     Axle Target = Axle::Both;
-    bool PinMode = false, Magnified = false;
+    bool PinMode = false, Magnified = false, RearKitView = false;
     int WrapView = 0;
     bool ByZone = false;
     int WrapZone() const { return ByZone ? WrapView : 0; }
@@ -187,8 +187,10 @@ struct Catalog
     bool Editing = false, Comparing = false, Listing = false;
 
     const Slot& Current() const { return Slots[Section]; }
-    bool HasBodyKit() const { return CompactBody || Installed.count(PosadkaNiva::Id)!=0; }
-    int BodyKitSection() const { return SectionOf(CompactBody ? "kit" : PosadkaNiva::Id); }
+    bool SamaraBody() const { return Installed.contains("grille"); }
+    bool SamaraKit() const { return Editing && SamaraBody() && Current().Id=="kit"; }
+    bool HasBodyKit() const { return CompactBody || SamaraBody() || Installed.count(PosadkaNiva::Id)!=0; }
+    int BodyKitSection() const { return SectionOf(CompactBody || SamaraBody() ? "kit" : PosadkaNiva::Id); }
     const Choice& Selected() const { return Current().Options[Index]; }
     const Build& Visible() const { return Comparing || !Editing ? Installed : Draft; }
     // Каталог меняет только выбранную половину покрытия. Диски и ливрея
@@ -344,7 +346,16 @@ struct Catalog
     PosadkaOrbit::View NormalView() const
     {
         if (Gallery()) return PosadkaOrbit::WrapView(WrapView, Current().Options[std::max(0,Index)].Pose);
-        if (!Current().Wheel()) return Current().Options[std::max(Index,0)].Pose;
+        if (!Current().Wheel())
+        {
+            auto Plan=Current().Options[std::max(Index,0)].Pose;
+            if (RearKitView && SamaraKit())
+            {
+                Plan.Yaw=-PosadkaOrbit::Pi-Plan.Yaw;
+                Plan.T.Z=-Plan.T.Z;
+            }
+            return Plan;
+        }
         const int Which = Target == Axle::Rear ? 1 : 0;
         auto Plan = Current().Axles[Which];
         Plan.T.X += (Lateral(1+Which*2,false)+Ride.Track(Which!=0))/100;
@@ -374,6 +385,14 @@ struct Catalog
     {
         if (!Editing || Gallery() || Listing) return {};
         if (Current().Id==PosadkaNiva::Id) return {-.85,.30,2.57,{.24,1.58,-.06},.78,.72};
+        if (SamaraBody() && !Current().Wheel())
+        {
+            const auto& Id=Current().Id;
+            if (Id=="grille") return {-.29,.086,1.24,{.12,.69,1.88},.7,.55};
+            if (Id=="fbumper") return {-.68,.125,1.64,{.43,.36,1.89},.76,.91};
+            if (Id=="rbumper") return {-2.63,.12,1.69,{.39,.35,NormalView().T.Z-.86},.76,.93};
+            return {};
+        }
         if (CompactBody && !Current().Wheel())
         {
             const auto& Id=Current().Id;
@@ -462,7 +481,7 @@ struct Catalog
     {
         StockWheelPreview=false;
         Strip = {};
-        Magnified = false;
+        RearKitView = Magnified = false;
         WrapView = 0;
         ByZone = false;
         Section = (Number + int(Slots.size())) % int(Slots.size());
@@ -525,7 +544,7 @@ struct Catalog
     {
         StockWheelPreview=false;
         Strip = {};
-        Editing = Comparing = Listing = Magnified = false;
+        Editing = Comparing = Listing = RearKitView = Magnified = false;
         Draft = Installed;
     }
 
@@ -547,6 +566,11 @@ struct Catalog
             return;
         }
         if (!Editing) return;
+        if (A==Action::NextView && SamaraKit())
+        {
+            if (!Comparing && !Listing) RearKitView=!RearKitView;
+            return;
+        }
         if (A==Action::Magnify)
         {
             if (!Comparing && Detail().Dist>0) Magnified=!Magnified;

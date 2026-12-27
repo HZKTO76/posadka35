@@ -123,7 +123,7 @@ static std::vector<uint8_t> Read(const fs::path& File,std::vector<FSection>& Par
 }
 
 static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={},
-                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,bool Expedition=false)
+                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,bool Expedition=false,const PosadkaSamara::Setup& Kit={})
 {
     std::vector<FSection> Parts;
     const auto Bytes=Read(File,Parts);
@@ -298,7 +298,11 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
     {
         assert(Version>=0 && Version<PosadkaLineup::Count && PosadkaLineup::Cars[Version].Source==Model);
         const bool Trail=Expedition && PosadkaNiva::TrailPanel(Panel);
-        if (!Lineup::Build(Version,Panel,Parts,Storage,int(Trail)))
+        int Style=int(Trail);
+        if (PosadkaLineup::Samara(Version))
+            for (std::size_t I=0;I<Kit.size();++I)
+                if (Panel==PosadkaSamara::Parts[I].Panel) Style=Kit[I];
+        if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;
             std::abort();
@@ -351,8 +355,19 @@ int main(int argc,char** argv)
     const fs::path Out=argc>2 ? argv[2] : "";
     if (!Out.empty()) fs::create_directories(Out);
     const int Version=argc>4 ? std::stoi(argv[4]) : -1;
-    const bool Expedition=argc>5;
-    if (Expedition && (Version!=PosadkaNiva::Model || std::string_view(argv[5])!="--expedition")) return 1;
+    const std::string_view Option=argc>5 ? argv[5] : "";
+    const bool Expedition=Option=="--expedition";
+    PosadkaSamara::Setup Kit{};
+    if (argc>6 || (Expedition && Version!=PosadkaNiva::Model)) return 1;
+    if (!Expedition && argc>5)
+    {
+        // --samara=120 задаёт отдельно передний бампер, задний и решётку.
+        constexpr std::string_view Flag="--samara=";
+        if (!PosadkaLineup::Samara(Version) || !Option.starts_with(Flag) ||
+            Option.size()!=Flag.size()+Kit.size()) return 1;
+        for (std::size_t I=0;I<Kit.size();++I) Kit[I]=Option[Flag.size()+I]-'0';
+        if (!PosadkaSamara::Valid(Kit)) return 1;
+    }
     const auto Meshes=Root/"meshes";
     std::vector<FSection> Steering;
     const auto WheelBytes=Read(Meshes/"saray_steering.p35",Steering);
@@ -399,7 +414,7 @@ int main(int argc,char** argv)
             Meta<<"]}\n";
         }
         for (int K=0;K<15;++K)
-            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K,Expedition);
+            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K,Expedition,Kit);
         if (Model)
             for (bool Traffic:{false,true})
                 Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==18 || Version==19) ? Version : -1);

@@ -219,18 +219,28 @@
 
 Оба бампера запекаются с загибом к аркам. `SamaraBumpers` проверяет отдельно панели, каркас с выпускной трубой и цельный кузов. В задних фонарях разделены камеры, отражатели и рассеиватели. Положение источника света рассчитывается по площади светящейся поверхности. `SamaraTail` проверяет зазоры внутри фонарей. `FleetFilm` проверяет попадание курсора в контрольные точки капота и обоих бамперов при смене ракурса, формата экрана и наклона подвески.
 
+В мастерской у штатных 2108, 2109 и 21099 по `Enter` открываются комплекты «Самары». У каждого из трёх узлов есть заводской вариант, «Линия» и «Спринт». Передний и задний бамперы и решётку можно ставить по отдельности. Итого 27 сочетаний на каждом кузове. В карточке голубым выделены отличия от установленной сборки. Выберите вариант стрелками, удерживайте пробел для сравнения, нажмите `Enter` для установки. В карточке комплекта `Tab` меняет вид спереди на вид сзади и обратно. У отдельной детали `I` приближает камеру. `Del` показывает заводской вариант до подтверждения. В обзоре `H` включает выбор прямо на машине.
+
+Противотуманные фары относятся к переднему бамперу «Линия». Для линз запекается отдельная секция MI_3. Два дополнительных источника включаются на дороге вместе с фарами при целом креплении бампера. В гараже пучки выключены. При первом сохранении изменённого обвеса используется формат `P35WHEELS 5`. Профили версий 1–4 читаются со штатными бамперами и решёткой. У 2108 и 2109 общий набор настроек колёс, обвес хранится отдельно по каждому кузову. При замене штатной 2109 через `localOverride` её обвес скрыт, настройки сохраняются.
+
+Для выгрузки из `Coachwork` три цифры после `--samara=` задают передний бампер, задний бампер и решётку в этом порядке. 0 означает штатную деталь, 1 — «Линию», 2 — «Спринт». Для 2108 используется `klin 12`, для 2109 — `klin 2`, для 21099 — `partner 13`. После обновления геометрии в Unreal нужно повторить запекание через `Prepare.ps1`.
+
 При запекании создаются отдельные детали `samara_steering` и `samara_pointer`. В штатных машинах игрока спидометр получает скорость автомобиля, у 2109 тахометр также получает обороты двигателя. Малые шкалы, контрольные лампы, одометр и приборы машин трафика пока статичны. В `tools/unreal/garage_review.py` флаг `--inspection-light` добавляет свет для осмотра салона. В этом просмотре стрелки показывают стоянку на холостом ходу.
 
 Из корня репозитория можно проверить геометрию без редактора UE.
 
 ```bash
 mkdir -p out
-for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials MatizRim Coachwork; do
+for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraFrontKit SamaraGrille SamaraRearKit SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials MatizRim Coachwork; do
     c++ -std=c++20 -O1 "unreal/Tests/$test.cpp" -o "out/$test" && "out/$test" || exit 1
 done
 c++ -std=c++20 -O1 unreal/Tests/WheelTrim.cpp -o out/WheelTrim
 out/WheelTrim unreal/Content/PosadkaData out/wheels --stock-only
 out/Coachwork unreal/Content/PosadkaData out/21099 partner 13
+out/Coachwork unreal/Content/PosadkaData out/klin-sprint klin 2 --samara=222
+for test in SamaraStyle SamaraShop; do
+    c++ -std=c++20 -O1 "unreal/Tests/$test.cpp" -o "out/$test" && node tools/test/unreal-style.mjs "out/$test" || exit 1
+done
 out/MatizRim unreal/Content/PosadkaData out/wheels
 ```
 

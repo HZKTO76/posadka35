@@ -20,6 +20,7 @@
 #include "P35SamaraShell.h"
 #include "P35SamaraFlanks.h"
 #include "P35SamaraTrim.h"
+#include "P35SamaraKits.h"
 #include "P35Windscreen.h"
 
 namespace PosadkaBake::Lineup
@@ -186,7 +187,8 @@ inline int WorkshopPanel(std::string_view Name)
 inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
 {
     const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
-    if (Style && !Trail && Id!=PosadkaLineup::Matiz) return false;
+    if (Style && !Trail && Id!=PosadkaLineup::Matiz &&
+        !(PosadkaLineup::Samara(Id) && PosadkaSamara::ForPanel(Panel))) return false;
     if (Panel==-2) return !Style;
     if (!Id && Panel>=15 && Panel<=17) return EarlyClassic::Apply(0,Panel,Parts,Storage);
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
@@ -218,7 +220,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         return Sputniki::Apply(Id,Panel,Parts,Storage) && SamaraDoors::Apply(Id,Panel,Parts,Storage) &&
             SamaraCabin::Apply(Id,Panel,Parts,Storage) && (Panel>0 || Windscreen::Attach(Id,Parts,Storage)) &&
             SamaraShell::Apply(Id,Parts,Storage) && SamaraFlanks::Apply(Id,Panel,Parts,Storage) &&
-            SamaraTrim::Apply(Id,Panel,Parts,Storage);
+            SamaraTrim::Apply(Id,Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     }
     else return true;
     return Panel>0 || Windscreen::Attach(Id,Parts,Storage);

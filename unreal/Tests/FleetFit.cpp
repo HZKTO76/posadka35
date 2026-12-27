@@ -134,7 +134,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         const auto Disc=[&](int K,int Size) { return Samara ? PosadkaFactory::Samara(K,Size) :
             PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,Size); };
         assert(C.FactoryTint==(Samara ? 0xb7bbbc : -1));
-        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && !C.HasBodyKit());
+        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && C.HasBodyKit()==Samara);
         const auto& Rim=*C.Find("rims");
         const auto& Rubber=*C.Find("tyre");
         const double Base=C.WheelCenters[0].X-C.WheelCenters[1].X;

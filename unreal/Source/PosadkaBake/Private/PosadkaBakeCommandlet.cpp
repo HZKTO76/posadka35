@@ -230,6 +230,26 @@ static bool CustomBody(const FString& File,const FString& Id)
     return FPaths::FileExists(FPaths::GetPath(FPaths::GetPath(File)) / (Id+TEXT("_source.json")));
 }
 
+// «Клин» проходит через BakePanel, 2108 и 21099 через BakeVersions.
+// Сменные модули строятся только после штамповки штатной панели.
+static bool BakeSamaraKits(int Id,int Panel,const std::vector<FSection>& Original,
+                           const std::vector<FRefinedSection>& Source)
+{
+    const auto* Slot=PosadkaSamara::ForPanel(Panel);
+    if (!Slot || !PosadkaLineup::Samara(Id)) return true;
+    for (int Style=1;Style<Slot->Count;++Style)
+    {
+        auto Storage=Source;
+        auto Parts=Original;
+        if (Parts.size()!=Storage.size()) return false;
+        for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
+        if (!SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
+        const auto Name=PosadkaSamara::Asset(Id,Panel,Style);
+        if (!SaveMesh(UTF8_TO_TCHAR(Name.c_str()),0,Parts)) return false;
+    }
+    return true;
+}
+
 // Каждый вариант строится из неизменённого результата общей обработки.
 // При копировании буферов заново привязываем представления секций.
 static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Original,
@@ -247,6 +267,7 @@ static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Origin
         const FString Key(UTF8_TO_TCHAR(Entry.Spec.Type));
         const FString Asset=Panel<0 ? TEXT("drive_")+Key : TEXT("panel_")+Key+TEXT("_")+FString::FromInt(Panel);
         if (!SaveMesh(Asset,Panel<=0 ? Entry.Base : 0,Parts)) return false;
+        if (!BakeSamaraKits(Id,Panel,Parts,Storage)) return false;
         const bool Niva=Id==PosadkaNiva::Model && PosadkaNiva::TrailPanel(Panel);
         if (Niva || (Id==PosadkaLineup::Matiz && PosadkaMatiz::ForPanel(Panel)))
         {
@@ -436,6 +457,7 @@ static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Impo
     if (!Imported) Coachwork::MarkGlass(Sections,Refined);
     if (Part>=0 && !BakeVersions(Model,Part,Sections,Refined)) return false;
     if (!Imported && !Lineup::Build(Model,Part>=0 ? Part : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Refined)) return false;
+    if (!Imported && !BakeSamaraKits(Model,Part,Sections,Refined)) return false;
     return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes);
 }
 }

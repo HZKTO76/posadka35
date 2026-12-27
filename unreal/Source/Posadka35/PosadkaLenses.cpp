@@ -34,7 +34,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     if (!Car) return;
     if (bRebind)
     {
-        HeadLens=RightLens=TailLens=HatchLens=RackLens=nullptr;
+        HeadLens=RightLens=TailLens=HatchLens=RackLens=FogLens=nullptr;
         if (Selection==0)
         {
             const auto& Config=Data->GetArrayField(TEXT("vehicles"))[0]->AsObject();
@@ -59,6 +59,31 @@ void APosadkaMode::UpdateLenses(bool bRebind)
             TailLens=BindLens(Parts[0],4);
             if (Variant==PosadkaLineup::Lanos) HatchLens=BindLens(FleetPanels[13],4);
             if (Variant==PosadkaNiva::Model) RackLens=BindLens(Parts[0],3);
+            if (FleetWheels.Menu.SamaraBody()) FogLens=BindLens(FleetPanels[1],3);
+        }
+        // Широкие короткие пучки расходятся к краям дороги. Компоненты
+        // остаются на кузове и повторно используются после смены панели.
+        if (FogLens && FogBeams.IsEmpty())
+        {
+            constexpr auto Center=PosadkaSamara::FogCenter;
+            for (const int32 Side:{-1,1})
+            {
+                auto* Beam=NewObject<USpotLightComponent>(Car);
+                Beam->SetupAttachment(Car->Body);
+                Beam->SetMobility(EComponentMobility::Movable);
+                Beam->SetRelativeLocationAndRotation(FVector(Center.X,Side*Center.Y,Center.Z),FRotator(-4.,Side*12.,0.));
+                Beam->SetIntensityUnits(ELightUnits::Lumens);
+                Beam->SetIntensity(420.f);
+                Beam->SetLightColor(FLinearColor(1.f,.84f,.61f));
+                Beam->SetOuterConeAngle(36.f);
+                Beam->SetInnerConeAngle(16.f);
+                Beam->SetAttenuationRadius(1860.f);
+                Beam->SetSourceRadius(3.6f);
+                Beam->SetCastShadows(false);
+                Beam->SetVisibility(false);
+                Beam->RegisterComponent();
+                FogBeams.Add(Beam);
+            }
         }
         // Лампы багажника разделяют один дальний пучок. При снятии комплекта
         // компонент гасим и повторно используем при следующей установке.
@@ -111,7 +136,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     const bool On=Road && !Headlights.IsEmpty() && Headlights[0]->IsVisible();
     const bool Stop=Road && Car->IsFootBraking();
     const bool Left=Car->LampIntact(0), Right=Car->LampIntact(1);
-    const bool Bumper=!Selection && Car->BumperLightsIntact();
+    const bool Bumper=(!Selection || FogLens) && Car->BumperLightsIntact();
     const bool Hatch=HatchLens && Car->HatchLightIntact();
     const int32 Next=(On ? 1 : 0) | (Stop ? 2 : 0) | (Left?0:4) | (Right?0:8) | (Bumper?16:0) | (Hatch?32:0);
     if (!bRebind && LensMask==Next) return;
@@ -125,6 +150,9 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     if (RightLens) RightLens->SetScalarParameterValue(Emission,On && Right ? 840.f : 0.f);
     // В некоторых бамперах есть дополнительные лампы MI_3. У них свой
     // экземпляр материала, отдельный от фар и от их креплений.
+    const bool FogOn=PosadkaSamara::FogEnabled(On,FogLens!=nullptr,Bumper);
+    if (FogLens) FogLens->SetScalarParameterValue(Emission,FogOn ? 240.f : 0.f);
+    for (auto* Beam:FogBeams) Beam->SetVisibility(FogOn);
     if (!Selection)
         if (auto* Auxiliary=BindLens(Fitted.FindRef(TEXT("fbumper")),3))
             Auxiliary->SetScalarParameterValue(Emission,On && Bumper ? 840.f : 0.f);

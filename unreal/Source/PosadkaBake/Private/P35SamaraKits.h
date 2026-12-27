@@ -1,0 +1,49 @@
+#pragma once
+#include "../../Posadka35/PosadkaSamaraParts.h"
+#include "P35SamaraFrontKit.h"
+#include "P35SamaraRearKit.h"
+#include "P35SamaraGrille.h"
+
+namespace PosadkaBake::SamaraKits
+{
+// На входе штатная панель после формовки и подгонки. Структура секций,
+// материал номера и место крепления у кузова сохраняются при замене.
+inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
+{
+    if (!PosadkaLineup::Samara(Id) || Parts.size()!=Storage.size()) return false;
+    if (!Style) return true;
+    const auto* Slot=PosadkaSamara::ForPanel(Panel);
+    if (!Slot || Style<0 || Style>=Slot->Count) return false;
+    const auto Find=[&](unsigned Mat)
+    {
+        return std::size_t(std::find_if(Parts.begin(),Parts.end(),[=](const FSection& P)
+            {return P.Material==Mat;})-Parts.begin());
+    };
+    const auto Trim=Find(1);
+    if (Trim>=Parts.size()) return false;
+    if (Panel==7)
+    {
+        if (!SamaraGrille::Apply(Id,Style,Storage[Trim])) return false;
+    }
+    else
+    {
+        const auto Paint=Find(Id==13 ? 21 : 19);
+        if (Paint>=Parts.size()) return false;
+        if (Panel==2)
+        {
+            FRefinedSection Lamps;
+            if (!SamaraFrontKit::Apply(Id,Style,Storage[Paint],Storage[Trim],&Lamps)) return false;
+            if (Style==1)
+            {
+                if (Lamps.Indices.empty() || Find(3)<Parts.size()) return false;
+                Storage.push_back(std::move(Lamps));
+                Parts.push_back(Storage.back().View(3));
+            }
+        }
+        else if (Panel!=3 || !SamaraRearKit::Apply(Id,Style,Storage[Paint],Storage[Trim])) return false;
+        Parts[Paint]=Storage[Paint].View(Parts[Paint].Material);
+    }
+    Parts[Trim]=Storage[Trim].View(1);
+    return true;
+}
+}

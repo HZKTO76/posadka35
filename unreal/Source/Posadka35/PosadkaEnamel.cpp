@@ -387,12 +387,11 @@ bool APosadkaMode::CheckFleetFilms()
     Stickers.Comparing=false;
     UpdateStickers();
     if (!Printed(true)) return false;
-    if (Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model)
+    if (FleetWheels.Menu.HasBodyKit())
     {
         auto& Menu=FleetWheels.Menu;
-        const bool Niva=Variant==PosadkaNiva::Model;
-        Menu.Focus(Menu.SectionOf(Niva ? PosadkaNiva::Id : "kit"));
-        Menu.Pick(Niva ? 1 : 4);
+        Menu.Focus(Menu.BodyKitSection());
+        Menu.Pick(Menu.SamaraBody() ? 2 : Menu.CompactBody ? 4 : 1);
         SyncStyle();
         if (!Printed(true)) return false;
         Menu.Close();

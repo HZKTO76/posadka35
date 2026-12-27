@@ -140,6 +140,8 @@ private:
     UPROPERTY() UMaterialInstanceDynamic* HatchLens=nullptr;
     UPROPERTY() UMaterialInstanceDynamic* RackLens=nullptr;
     UPROPERTY() USpotLightComponent* RackBeam=nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* FogLens=nullptr;
+    UPROPERTY() TArray<USpotLightComponent*> FogBeams;
     UPROPERTY() TArray<USpotLightComponent*> BrakeReflections;
     int32 LensMask=-1;
     UPROPERTY() TArray<USpotLightComponent*> StreetLights;

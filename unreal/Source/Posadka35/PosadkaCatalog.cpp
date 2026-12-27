@@ -171,6 +171,14 @@ void APosadkaMode::WarmCatalog()
     }
     for (int K=0;K<15;++K)
         if (PosadkaNiva::TrailPanel(K)) Collect(PosadkaNiva::Asset(K,true));
+    const auto& Cars=Data->GetArrayField(TEXT("vehicles"));
+    for (int Id=0;Id<PosadkaLineup::Count;++Id)
+    {
+        if (!PosadkaLineup::Samara(Id)) continue;
+        if (Id==PosadkaLineup::SamaraBase && Cars[Id]->AsObject()->HasField(TEXT("localOverride"))) continue;
+        for (const auto& Slot:PosadkaSamara::Parts)
+            for (int N=1;N<Slot.Count;++N) Collect(PosadkaSamara::Asset(Id,Slot.Panel,N));
+    }
     for (int K=0;K<PosadkaMatiz::PanelCount;++K)
         for (int N=1;N<PosadkaMatiz::Variants(K);++N)
             if (PosadkaMatiz::Effective(K,N)) Collect(PosadkaMatiz::Asset(K,N));

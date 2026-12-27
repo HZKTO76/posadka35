@@ -1,0 +1,333 @@
+// node tools/test/unreal-style.mjs ./SamaraStyle
+#include "ReadCatalog.h"
+#include "../Source/Posadka35/PosadkaFleetWheels.h"
+#include <cassert>
+#include <iostream>
+
+namespace
+{
+using namespace PosadkaStyle;
+using PosadkaSamara::Setup;
+using PosadkaSamara::Parts;
+constexpr int Niva=PosadkaNiva::Model,Matiz=PosadkaLineup::Matiz;
+
+PosadkaOrbit::Vec Centre(int Id,int Wheel)
+{
+    const auto P=PosadkaLineup::Hub(Wheel,Id);
+    return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
+}
+
+void Init(FleetWheels& F,const Catalog& Source,int Id,bool FactoryShell=true)
+{
+    assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Centre(Id,1),Centre(Id,3),false,
+                  Id==Matiz,Id==Niva,PosadkaLineup::PressedDisc(Id) ? Id : 0,FactoryShell));
+    assert(F.Menu.SamaraBody()==(PosadkaLineup::Samara(Id) && (Id!=2 || FactoryShell)));
+    assert(!F.Menu.Editing && F.Menu.Draft==F.Menu.Installed);
+}
+
+void Select(FleetWheels& F,const char* Name,int Value)
+{
+    auto& C=F.Menu;
+    assert(C.SectionOf(Name)>=0);
+    C.Do(Action::Open,C.SectionOf(Name));
+    C.Do(Action::PickOption,Value);
+    assert(C.Index==Value);
+    C.Do(Action::Apply);
+    F.Commit();
+    C.Close();
+}
+
+void CheckShop(const Catalog& Source,int Id)
+{
+    FleetWheels F;
+    Init(F,Source,Id);
+    auto& C=F.Menu;
+    assert(C.HasBodyKit() && !C.CompactBody && C.BodyKitSection()==C.SectionOf("kit"));
+    assert(C.Slots.size()==11 && C.Installed.size()==17 && !C.Installed.contains("kit"));
+    assert(C.Find("kit")->Options.size()==3);
+    for (const auto& P:Parts)
+    {
+        const auto* Slot=C.Find(P.Id);
+        assert(Slot && !Slot->Wheel() && P.Count==3 && Slot->Options.size()==3);
+        assert(PosadkaSamara::Asset(Id,P.Panel,-1).empty() && PosadkaSamara::Asset(Id,P.Panel,P.Count).empty());
+        for (int I=0;I<P.Count;++I)
+        {
+            const auto& O=Slot->Options[I];
+            assert(!O.Mesh.empty() && !O.Description.empty() && O.Pose.Dist>0.);
+            assert(O.Mesh==PosadkaSamara::Asset(Id,P.Panel,I));
+        }
+    }
+    C.Do(Action::OpenWheels);
+    C.Do(Action::Rear);
+    Select(F,"rims",7);
+    C.WheelLacquer[0]={0x254667,{40,15,35}};
+    F.Commit();
+    const auto Coats=C.WheelLacquer;
+    const auto Stock=C.Installed;
+    const auto V2=F.Encode();
+    assert(Stock.at("rims.rear")==7 && Stock.at("rims")==0 && V2.starts_with("P35WHEELS 2\n"));
+
+    // Примерка в каталоге, сравнение и смена категории не меняют профиль.
+    C.Do(Action::Open,C.BodyKitSection());
+    C.Do(Action::PickOption,2);
+    auto Expected=Stock;
+    PosadkaSamara::Install(Expected,{2,2,2});
+    assert(C.Pending() && C.Visible()==Expected && C.VisibleWheels()==Coats);
+    F.PreviewStock();
+    C.Comparing=true;
+    C.Do(Action::Apply);
+    F.Commit();
+    assert(C.Visible()==Stock && C.Draft==Expected && F.Encode()==V2);
+    C.Do(Action::Close);
+    assert(C.Visible()==Stock && C.Draft==Stock);
+    C.Do(Action::Open,C.SectionOf("grille"));
+    C.Do(Action::PickOption,1);
+    assert(C.Pending());
+    C.Do(Action::Open,C.SectionOf("fbumper"));
+    assert(C.Draft==Stock);
+    C.Do(Action::PickOption,3);
+    assert(C.Draft==Stock);
+    C.Close();
+
+    for (int K:{1,2,0})
+    {
+        Select(F,"kit",K);
+        PosadkaSamara::Install(Expected,{K,K,K});
+        assert(C.Installed==Expected && C.WheelLacquer==Coats);
+    }
+    assert(F.Encode()==V2);
+    for (int I=0;I<27;++I)
+    {
+        const Setup Style{I/9,I/3%3,I%3};
+        assert(PosadkaSamara::Valid(Style));
+        PosadkaSamara::Install(Expected,Style);
+        for (std::size_t J=0;J<Parts.size();++J)
+        {
+            const auto& P=Parts[J];
+            Select(F,P.Id,Style[J]);
+            assert(PosadkaSamara::InstalledAsset(Id,P.Panel,C.Installed)==PosadkaSamara::Asset(Id,P.Panel,Style[J]));
+        }
+        C.Focus(C.BodyKitSection());
+        assert(C.Index==(Style[0]==Style[1] && Style[1]==Style[2] ? Style[0] : -1));
+        const auto Saved=F.Encode();
+        assert(Saved.starts_with(I ? "P35WHEELS 5\n" : "P35WHEELS 2\n"));
+        assert(C.Installed==Expected && C.WheelLacquer==Coats);
+        FleetWheels Copy;
+        assert(Copy.Restore(Saved));
+        Init(Copy,Source,Id);
+        assert(Copy.Menu.Installed==Expected && Copy.Menu.WheelLacquer==Coats);
+        Copy.Commit();
+        assert(Copy.Encode()==Saved);
+    }
+    assert(F.Restore(V2) && !C.Editing && C.Draft==Stock && C.Installed==Stock);
+}
+
+std::string Signed(std::string Bytes)
+{
+    if (const auto P=Bytes.find("end ");P!=Bytes.npos) Bytes.resize(P);
+    return Bytes+"end "+std::to_string(PosadkaGarageSave::Detail::Checksum(Bytes))+"\n";
+}
+
+void CheckProfiles(const Catalog& Source)
+{
+    FleetWheels F;
+    auto& C=F.Menu;
+    const auto V2=F.Encode();
+    Init(F,Source,Matiz);
+    Select(F,"kit",4);
+    const auto Turbo=C.Installed;
+    const auto V3=F.Encode();
+    Init(F,Source,Niva);
+    Select(F,"expedition",1);
+    const auto V4=F.Encode();
+    assert(V3.starts_with("P35WHEELS 3\n") && V4.starts_with("P35WHEELS 4\n"));
+    for (const auto& [Id,Name]:{std::pair{2,"fbumper"},{12,"rbumper"},{13,"grille"}})
+    {
+        Init(F,Source,Id);
+        for (const auto& P:Parts) assert(C.Installed.at(P.Id)==0);
+        Select(F,Name,Id==12 ? 2 : 1);
+    }
+    const auto V5=F.Encode();
+    assert(V5.find("niva 1\nsamara klin 1 0 0\nsamara vaz2108 0 2 0\nsamara vaz21099 0 0 1\n")!=V5.npos);
+    FleetWheels Copy;
+    assert(Copy.Restore(V5));
+    for (int Id:{12,2,13,8,4,15,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
+    {
+        Init(Copy,Source,Id);
+        const auto& B=Copy.Menu.Installed;
+        if (Id==Matiz) assert(B==Turbo);
+        else if (Id==Niva) assert(B.at("expedition")==1);
+        else if (PosadkaLineup::Samara(Id))
+        {
+            assert(B.at("fbumper")==int(Id==2) && B.at("rbumper")==2*int(Id==12) && B.at("grille")==int(Id==13));
+        }
+        else assert(!B.contains("fbumper") && !B.contains("rbumper") && !B.contains("grille"));
+        Copy.Commit();
+        assert(Copy.Encode()==V5);
+    }
+
+    C.Do(Action::Open,C.BodyKitSection());
+    C.Do(Action::PickOption,2);
+    const auto Old=C.Installed,Preview=C.Draft;
+    const auto Bad=[&](const std::string& Data)
+    {
+        assert(!F.Restore(Data) && F.Encode()==V5);
+        assert(C.Editing && C.Draft==Preview && C.Installed==Old);
+    };
+    Bad(Signed("P35WHEELS 5\n"+V4.substr(V4.find('\n')+1)));
+    Bad(Signed("P35WHEELS 4\n"+V5.substr(V5.find('\n')+1)));
+    Bad(Signed("P35WHEELS 6\n"+V5.substr(V5.find('\n')+1)));
+    Bad(V5+"\n");
+    for (std::size_t I=0;I<V5.size();++I)
+    {
+        auto Corrupt=V5;
+        Corrupt[I]^=1;
+        Bad(Corrupt);
+        Bad(V5.substr(0,I));
+    }
+    const std::string Key="samara vaz2108 0 2 0";
+    for (const char* Value:{"-1 2 0","0 3 0","0 2 3","01 2 0","0 2","0 2 0 1","0 0 0","0 2 4294967296"})
+    {
+        auto B=V5;
+        B.replace(B.find(Key),Key.size(),std::string("samara vaz2108 ")+Value);
+        Bad(Signed(B));
+    }
+    for (const std::string& Row:{Key+"\n"+Key,std::string("samara natasha 0 2 0"),std::string("samara klin 2 0 2")})
+    {
+        auto B=V5;
+        B.replace(B.find(Key),Key.size(),Row);
+        Bad(Signed(B));
+    }
+    for (int Cover:{-1,1,2,12,PosadkaLineup::Count})
+        assert(!F.Init(Source,4,Centre(13,1),Centre(13,3),false,false,false,Cover));
+    assert(!F.Init(Source,4,Centre(13,1),Centre(13,3),true,false,false,13));
+    assert(!F.Init(Source,4,Centre(13,1),Centre(13,3),false,true,false,13));
+    assert(C.Editing && C.Draft==Preview && C.Installed==Old && F.Encode()==V5);
+    for (const auto& P:Parts) for (int BadValue:{-1,3})
+    {
+        C.Installed=Old;
+        C.Installed.at("rims")=8;
+        C.Installed.at(P.Id)=BadValue;
+        F.Commit();
+        assert(F.Encode()==V5);
+    }
+    C.Installed=Old;
+    C.Installed.erase("grille");
+    C.Installed["kit"]=2;
+    F.Commit();
+    assert(F.Encode()==V5);
+
+    // Загрузка до и после Init, в том числе возврат к старому формату.
+    assert(F.Restore(V5) && !C.Editing && C.Installed==Old && C.Draft==Old);
+    for (int Id:{13,2,12})
+    {
+        Init(F,Source,Id);
+        Select(F,"kit",0);
+    }
+    assert(F.Encode()==V4);
+    // У «Самары» может быть общий файл только с одной из двух машин.
+    for (int Other:{Matiz,Niva})
+    {
+        FleetWheels Single;
+        Init(Single,Source,Other);
+        Select(Single,Other==Niva ? "expedition" : "kit",1);
+        const auto Before=Single.Encode();
+        Init(Single,Source,13);
+        Select(Single,"kit",1);
+        const auto Both=Single.Encode();
+        Init(Single,Source,2);
+        assert(Single.Restore(Both) && Single.Menu.Installed.at("grille")==0);
+        Init(Single,Source,13);
+        assert(Single.Menu.Installed.at("grille")==1);
+        Select(Single,"kit",0);
+        assert(Single.Encode()==Before);
+    }
+    for (const auto& Older:{V4,V3,V2})
+    {
+        assert(F.Restore(V5) && F.Restore(Older) && F.Encode()==Older);
+        for (const auto& P:Parts) assert(C.Installed.at(P.Id)==0);
+    }
+    std::string V1="P35WHEELS 1\n";
+    for (int I=1;I<=6;++I)
+        V1+=std::string(PosadkaFleet::Cabin(I).Id)+" 0 1 2 0 0 0 0 3 4 5 0 0 0 0\n";
+    assert(F.Restore(V5) && F.Restore(Signed(V1)));
+    assert(C.Installed.at("rimLip.rear")==5 && F.Encode().starts_with("P35WHEELS 2\n"));
+    for (const auto& P:Parts) assert(C.Installed.at(P.Id)==0);
+}
+
+void Replacement(const Catalog& Source)
+{
+    FleetWheels F;
+    Init(F,Source,2);
+    auto& C=F.Menu;
+    Select(F,"kit",2);
+    const auto Saved=F.Encode();
+    Init(F,Source,2,false);
+    assert(!C.HasBodyKit() && !C.Find("kit") && C.Installed.size()==14);
+    assert(C.FactoryTint==0xb7bbbc && F.Original(0) && F.Original(1));
+    for (int K=0;K<4;++K)
+        assert(F.Mesh(*C.Find("rims"),K)==PosadkaFactory::Samara(K,2));
+    F.Commit();
+    assert(F.Encode()==Saved && F.Restore(Saved));
+    for (const auto& P:Parts) assert(!C.Find(P.Id) && !C.Installed.contains(P.Id));
+    C.Do(Action::OpenWheels);
+    C.Do(Action::Front);
+    Select(F,"rims",4);
+    C.WheelLacquer[1].Tint=0x442233;
+    F.Commit();
+    const auto Changed=F.Encode();
+    assert(Changed!=Saved && Changed.find("samara klin 2 2 2\n")!=Changed.npos);
+    FleetWheels Copy;
+    assert(Copy.Restore(Changed));
+    Init(Copy,Source,2,false);
+    assert(Copy.Menu.Installed==C.Installed && Copy.Menu.WheelLacquer==C.WheelLacquer);
+    Init(Copy,Source,2);
+    for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
+    assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
+    assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
+    for (int Id:{12,13})
+    {
+        Init(Copy,Source,Id,false);
+        Select(Copy,"kit",1);
+        Init(Copy,Source,Id);
+        for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==1);
+    }
+}
+
+void Maximum(const Catalog& Source)
+{
+    FleetWheels F;
+    for (int Id=1;Id<=6;++Id)
+    {
+        Init(F,Source,Id);
+        auto& C=F.Menu;
+        for (auto& [Name,Value]:C.Installed)
+            Value=int(C.Find(Name.substr(0,Name.find('.')))->Options.size())-1;
+        C.WheelLacquer.fill({0xffffff,{100,100,100}});
+        F.Commit();
+    }
+    Init(F,Source,Niva);
+    Select(F,"expedition",1);
+    Init(F,Source,Matiz);
+    for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
+    for (int Id:{2,12,13})
+    {
+        Init(F,Source,Id);
+        Select(F,"kit",2);
+    }
+    const auto Profile=F.Encode();
+    FleetWheels Copy;
+    assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
+    std::cout<<"Samara style: 81 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+}
+}
+
+int main()
+{
+    PosadkaStickers::Editor Stamps;
+    const auto Source=PosadkaFixture::Read(Stamps);
+    for (int Id:{2,12,13}) CheckShop(Source,Id);
+    CheckProfiles(Source);
+    Replacement(Source);
+    Maximum(Source);
+}
