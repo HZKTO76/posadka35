@@ -406,7 +406,7 @@ else if (GarageRole>3.5)
     {
         float along = northBench ? -p.x-3.49 : p.y-5.67;
         float depth = 10.-(northBench ? p.y : p.x);
-        if (abs(p.z-.995)<.0005 && face.z>.99 && depth>.169 && depth<1.271)
+        if (abs(p.z-.995)<.002 && face.z>.99 && depth>.169 && depth<1.271)
         {
             // Стружка и смазка возле тисков, след снятого диска и затёртый передний кант.
             float oilFilm = smoothstep(.32,.65,wipe+.19*(dust.b-.5));
@@ -419,7 +419,7 @@ else if (GarageRole>3.5)
             rough = clamp(rough-.18*residue-.21*cut,.19,.86);
             metal = saturate((metal+.42*cut)*(1.-residue));
         }
-        if (abs(depth-.32)<.0005 && p.z>1.04 && p.z<2.42 && face.z<.01)
+        if (abs(depth-.32)<.002 && p.z>1.04 && p.z<2.42 && face.z<.01)
         {
             // Перфорация заднего экрана. На дистанции заменяем решётку
             // средней площадью отверстий, чтобы сетка не рябила на облёте.
