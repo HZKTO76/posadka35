@@ -260,7 +260,7 @@ return clamp(SourceRough*rubber,.63,1.0);
 #   Concrete — шероховатость, потёртости и следы масла, неоднородность.
 #   Mineral — нормаль XY, контраст каменной крошки из A исходной карты.
 #   Steel — высота, шероховатость и металлическое покрытие.
-WORKSHOP_MAPS = {"Concrete": ("g_concrete", 1024, 1024), "Mineral": ("g_mineral", 512, 512),
+WORKSHOP_MAPS = {"Concrete": ("g_concrete", 2048, 2048), "Mineral": ("g_mineral", 512, 512),
                  "Steel": ("g_steel", 512, 256)}
 
 WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_MAPS.values()}
@@ -349,7 +349,7 @@ float nearDetail = 1.0-smoothstep(.002,.012,pixel);
     float2 b = fine.rg*2.-1.;
     float2 rock = large.rg*2.-1.+.68*float2(.8*b.x+.6*b.y,-.6*b.x+.8*b.y);
     // Dents in the expansion joints and broken edges affect grazing highlights.
-    float2 e = float2(1./1024.,0.);
+    float2 e = float2(1./2048.,0.);
     float2 lip = float2(P35_BAY(Texcoord+e.xy).r-P35_BAY(Texcoord-e.xy).r,
                         P35_BAY(Texcoord+e.yx).r-P35_BAY(Texcoord-e.yx).r);
     n = float3((rock*lerp(.43,.70,nearDetail)*(1.-.53*wear)-lip*(.24+.48*joint))*float2(1.,-1.),1.);
