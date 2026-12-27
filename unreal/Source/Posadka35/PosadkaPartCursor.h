@@ -61,6 +61,7 @@ struct Cursor
         const int End=Number==FrontRim ? 0 : Number==RearRim ? 1 : -1;
         // В боковой точке M150 выбираем плёнку на дверях.
         const int Slot=Number==Kit && C.HasBodyKit() ? C.BodyKitSection() :
+            Number==Hood && C.PairedHeadlights() ? C.SectionOf("headlights") :
             C.SectionOf(End>=0 ? "rims" : C.SamaraBody() && Number==Headlight ? "grille" :
                         C.CompactBody && Number==Skirt ? "vinyl" : Stops[Number].Id);
         if (Slot<0 || (Number==Index && Flip==OtherSide)) return false;
@@ -83,6 +84,7 @@ struct Cursor
         if (M.Axle>=0) return Focus(C,M.Axle ? RearRim : FrontRim,OtherSide);
         if (C.Slots[M.Section].Id==PosadkaNiva::Id) return Focus(C,Kit,OtherSide);
         if (C.SamaraBody() && C.Slots[M.Section].Id=="grille") return Focus(C,Headlight,OtherSide);
+        if (C.Slots[M.Section].Id=="headlights") return Focus(C,Hood,OtherSide);
         if (C.CompactBody && C.Slots[M.Section].Id=="vinyl") return Focus(C,Skirt,OtherSide);
         for (int I=1; I<Count; ++I)
             if (C.Slots[M.Section].Id==Stops[I].Id) return Focus(C,I,OtherSide);
@@ -96,6 +98,12 @@ struct Cursor
         {
             // В верхней точке между фарами выбираем саму решётку.
             if (!Active()) return Focus(C,Kit,CameraSide);
+            // В 2110 и 2112 ступень между комплектом и решёткой отдана паре фар.
+            if (C.PairedHeadlights())
+            {
+                if ((Direction==3 && Index==Kit) || (Direction==2 && Index==Headlight)) return Focus(C,Hood,Flip);
+                if (Direction==3 && Index==Hood) return Focus(C,Headlight,Flip);
+            }
             if (Direction==2) return Focus(C,Index==Bumper ? Headlight : Kit,Flip);
             if (Direction==3) return Focus(C,Index==Kit ? Headlight : Index==RearRim ? RearBumper : Bumper,Flip);
             const bool Front=(Direction==1)!=Flip;

@@ -241,9 +241,13 @@
 
 У 2110 и 2112 передний бампер задаёт форму и положение противотуманных фар во всех трёх вариантах. У штатной машины и «Линии» фары прямоугольные. «Линия» добавляет три полированные планки решётки и два задних катафота. «Спринт» получает круглые фары, ромбическую сетку, сплиттер и диффузор.
 
-У «Самар» противотуманные фары относятся к переднему бамперу «Линия». Для линз запекается отдельная секция MI_3. Два дополнительных источника включаются на дороге вместе с фарами при целом креплении бампера. В гараже пучки выключены. При первом сохранении изменённого обвеса используется формат `P35WHEELS 5`. Профили версий 1–4 читаются со штатными бамперами и решёткой. У 2108 и 2109 общий набор настроек колёс, обвес хранится отдельно по каждому кузову. При замене штатной 2109 или 2114 через `localOverride` её обвес скрыт, настройки сохраняются. Для 2114, 2115, 2110 и 2112 обвесы сохраняются в отдельных строках `samara torp`, `samara vaz2115`, `samara vaz2110` и `samara vaz2112`. Для совместимости с существующими сохранениями краска и колёса 2112 остаются в исходной строке `torp` этого профиля. Если строки нет, при загрузке устанавливаются штатные детали этой модели.
+На 2110 и 2112 раздел «Блок-фары» меняет левую и правую фары вместе. Штатные указатели поворота имеют янтарный рассеиватель. У «Хрусталя» видны светлая чаша и янтарная лампа за прозрачным стеклом. У «Графита» есть тёмная маска вокруг отражателей. Для приближения нажмите `I`, для сравнения удерживайте пробел. Применение обвеса сохраняет выбранную оптику. На каждой машине доступны 81 сочетание двух бамперов, решётки и блок-фар. У левой и правой фары отдельные крепления и материалы света.
 
-Для выгрузки из `Coachwork` три цифры после `--samara=` задают передний бампер, задний бампер и решётку в этом порядке. 0 означает штатную деталь, 1 — «Линию», 2 — «Спринт». Для 2108 используется `klin 12`, для 2109 — `klin 2`, для 21099 — `partner 13`, для 2110 — `partner 14`, для 2112 — `partner 16`. После обновления геометрии в Unreal нужно повторить запекание через `Prepare.ps1`.
+Нештатная оптика сохраняется в профиле `P35WHEELS 6` по отдельности для каждого кузова. В профилях версий 1–5 используются заводские фары. Для проверки на движке запустите `./Prepare.ps1 -Smoke -Car vaz2112`. Во время проверки гаража меняются обе фары, проверяются их меши и привязка светящихся секций при удержании и отпускании сравнения.
+
+У «Самар» противотуманные фары относятся к переднему бамперу «Линия». Для линз запекается отдельная секция MI_3. Два дополнительных источника включаются на дороге вместе с фарами при целом креплении бампера. В гараже пучки выключены. При сохранении обвеса со штатной оптикой используется формат `P35WHEELS 5`. Профили версий 1–4 читаются со штатными бамперами и решёткой. У 2108 и 2109 общий набор настроек колёс, обвес хранится отдельно по каждому кузову. При замене штатной 2109 или 2114 через `localOverride` её обвес скрыт, настройки сохраняются. Для 2114, 2115, 2110 и 2112 обвесы сохраняются в отдельных строках `samara torp`, `samara vaz2115`, `samara vaz2110` и `samara vaz2112`. Для совместимости с существующими сохранениями краска и колёса 2112 остаются в исходной строке `torp` этого профиля. Если строки нет, при загрузке устанавливаются штатные детали этой модели.
+
+Для выгрузки из `Coachwork` три цифры после `--samara=` задают передний бампер, задний бампер и решётку в этом порядке. 0 означает штатную деталь, 1 — «Линию», 2 — «Спринт». Для 2108 используется `klin 12`, для 2109 — `klin 2`, для 21099 — `partner 13`, для 2110 — `partner 14`, для 2112 — `partner 16`. У 2110 и 2112 ключ `--headlights=0` выбирает штатную пару, `--headlights=1` — «Хрусталь», `--headlights=2` — «Графит». После обновления геометрии в Unreal нужно повторить запекание через `Prepare.ps1`.
 
 При запекании создаются отдельные детали `samara_steering` и `samara_pointer`. В штатных машинах игрока спидометр получает скорость автомобиля, у 2109 тахометр также получает обороты двигателя. Малые шкалы, контрольные лампы, одометр и приборы машин трафика пока статичны. В `tools/unreal/garage_review.py` флаг `--inspection-light` добавляет свет для осмотра салона. В этом просмотре стрелки показывают стоянку на холостом ходу.
 
@@ -251,7 +255,7 @@
 
 ```bash
 mkdir -p out
-for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraFrontKit SamaraGrille SamaraRearKit SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials TorpOptics TorpTail TorpSpoiler TorpFrontKit TorpRearKit TorpGrilleKit FifteenFront FifteenWing FifteenTail FifteenRearKit TenFront TenBumpers TenTail TwelveRear TwelveShell MatizRim Coachwork; do
+for test in EarlyClassic ClassicSedans Sputniki SamaraProportions SamaraEdges SamaraBumpers SamaraFrontKit SamaraGrille SamaraRearKit SamaraTail SamaraDoors SamaraCabin SamaraWheel SamaraDials TorpOptics TorpTail TorpSpoiler TorpFrontKit TorpRearKit TorpGrilleKit FifteenFront FifteenWing FifteenTail FifteenRearKit TenFront TenLamps TenBumpers TenTail TwelveRear TwelveShell MatizRim Coachwork; do
     c++ -std=c++20 -O1 "unreal/Tests/$test.cpp" -o "out/$test" && "out/$test" || exit 1
 done
 c++ -std=c++20 -O1 unreal/Tests/WheelTrim.cpp -o out/WheelTrim
@@ -271,6 +275,7 @@ out/Coachwork unreal/Content/PosadkaData out/2110-sprint partner 14 --samara=222
 out/TorpBody --ten out/2110 out/2110-line out/2110-sprint
 out/Coachwork unreal/Content/PosadkaData out/2112 partner 16
 out/Coachwork unreal/Content/PosadkaData out/2112-line partner 16 --samara=111
+out/Coachwork unreal/Content/PosadkaData out/2112-lights partner 16 --samara=120 --headlights=2
 out/Coachwork unreal/Content/PosadkaData out/2112-sprint partner 16 --samara=222
 out/TorpBody --twelve out/2112 out/2112-line out/2112-sprint
 node unreal/Tests/TyreClearance.mjs --self-test

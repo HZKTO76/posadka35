@@ -115,7 +115,7 @@ struct FleetWheels
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
         // При смене кузова конфигурация обвеса остаётся в профиле.
         SamaraId=PosadkaLineup::SamaraKit(Cover,FactoryShell) ? Cover : 0;
-        if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId);
+        if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId,Headlights[SamaraId]);
         Next.Draft=Next.Installed;
         Next.WheelLacquer=ProfileRow.Wheels;
         SeparateRim=Compact;
@@ -197,7 +197,8 @@ struct FleetWheels
     void Commit()
     {
         Row Next{};
-        const auto Extra=SeparateRim ? Body.size() : SamaraId ? PosadkaSamara::Parts.size() : std::size_t(NivaBody);
+        const bool HasLights=PosadkaLineup::TenFamily(SamaraId);
+        const auto Extra=SeparateRim ? Body.size() : SamaraId ? PosadkaSamara::Parts.size()+HasLights : std::size_t(NivaBody);
         if (!CurrentModel || Menu.Installed.size()!=Next.size()+Extra) return;
         bool Trail=Expedition;
         if (NivaBody)
@@ -216,6 +217,14 @@ struct FleetWheels
             }
             return true;
         };
+        int Lamps=0;
+        if (HasLights)
+        {
+            const auto& Pair=PosadkaSamara::Headlamps[0];
+            const auto It=Menu.Installed.find(Pair.Id);
+            if (It==Menu.Installed.end() || It->second<0 || It->second>=Pair.Count) return;
+            Lamps=It->second;
+        }
         auto Trim=Body;
         PosadkaSamara::Setup Fit{};
         if (SeparateRim && !ReadParts(PosadkaMatiz::Parts,Trim)) return;
@@ -230,10 +239,11 @@ struct FleetWheels
         Body=Trim;
         Expedition=Trail;
         if (SamaraId) Kits[SamaraId]=Fit;
+        if (HasLights) Headlights[SamaraId]=Lamps;
         Saved[PosadkaSamara::ProfileSlot(WheelCover,CurrentModel)]={Next,Menu.WheelLacquer};
     }
 
-    std::string Encode() const { return Format(Saved,false,Body,Expedition,Kits); }
+    std::string Encode() const { return Format(Saved,false,Body,Expedition,Kits,Headlights); }
 
     bool Restore(const std::string& Bytes)
     {
@@ -241,7 +251,8 @@ struct FleetWheels
         const bool Legacy=In.starts_with(Version1);
         const bool Extended=In.starts_with(Version3);
         const bool V4=In.starts_with(Version4),V5=In.starts_with(Version5);
-        const auto Header=Legacy ? Version1 : Extended ? Version3 : V4 ? Version4 : V5 ? Version5 : Version2;
+        const bool V6=In.starts_with(Version6);
+        const auto Header=Legacy ? Version1 : Extended ? Version3 : V4 ? Version4 : V5 ? Version5 : V6 ? Version6 : Version2;
         if (In.size()>MaxBytes || !In.starts_with(Header)) return false;
         In.remove_prefix(Header.size());
         Profile Next{};
@@ -273,7 +284,7 @@ struct FleetWheels
         }
         // Каноническая форма одновременно проверяет контрольную сумму и конец файла.
         PosadkaMatiz::Setup Trim{};
-        if (Extended || ((V4 || V5) && In.starts_with("m150 ")))
+        if (Extended || ((V4 || V5 || V6) && In.starts_with("m150 ")))
         {
             if (!In.starts_with("m150")) return false;
             In.remove_prefix(4);
@@ -290,10 +301,10 @@ struct FleetWheels
             if (!In.starts_with('\n')) return false;
             In.remove_prefix(1);
         }
-        const bool Trail=(V4 || V5) && In.starts_with(TrailRow);
+        const bool Trail=(V4 || V5 || V6) && In.starts_with(TrailRow);
         if (Trail) In.remove_prefix(TrailRow.size());
         SamaraKits Loaded{};
-        if (V5) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        if (V5 || V6) for (int Id=1;Id<PosadkaLineup::Count;++Id)
         {
             if (!PosadkaLineup::SamaraKit(Id) || !In.starts_with(SamaraRow)) continue;
             const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
@@ -303,10 +314,22 @@ struct FleetWheels
             if (!PosadkaSamara::Valid(Loaded[Id]) || !In.starts_with('\n')) return false;
             In.remove_prefix(1);
         }
-        if (Format(Next,Legacy,Trim,Trail,Loaded)!=Bytes) return false;
+        LightSet Lights{};
+        if (V6) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (!PosadkaLineup::TenFamily(Id) || !In.starts_with(LightRow)) continue;
+            const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
+            if (!In.substr(LightRow.size()).starts_with(Name)) continue;
+            In.remove_prefix(LightRow.size()+Name.size());
+            int& Value=Lights[Id];
+            if (!Read(Value) || Value<1 || Value>=PosadkaSamara::Headlamps[0].Count || !In.starts_with('\n')) return false;
+            In.remove_prefix(1);
+        }
+        if (Format(Next,Legacy,Trim,Trail,Loaded,Lights)!=Bytes) return false;
         Body=Trim;
         Expedition=Trail;
         Kits=Loaded;
+        Headlights=Lights;
         Saved=Next;
         if (CurrentModel)
         {
@@ -314,7 +337,7 @@ struct FleetWheels
             Menu.Installed=Parts(ProfileRow.Options);
             if (SeparateRim) PosadkaMatiz::Install(Menu.Installed,Body);
             if (NivaBody) Menu.Installed[PosadkaNiva::Id]=int(Expedition);
-            if (SamaraId) PosadkaSamara::Install(Menu.Installed,Kits[SamaraId]);
+            if (SamaraId) PosadkaSamara::Install(Menu.Installed,Kits[SamaraId],SamaraId,Headlights[SamaraId]);
             Menu.WheelLacquer=ProfileRow.Wheels;
             Menu.Close();
             Menu.Target=Axle::Both;
@@ -345,6 +368,11 @@ private:
     static constexpr std::string_view Version5="P35WHEELS 5\n",SamaraRow="samara ";
     using SamaraKits=std::array<PosadkaSamara::Setup,PosadkaLineup::Count>;
     SamaraKits Kits{};
+    // В v6 после обвесов идут отдельные строки оптики. Для заводских
+    // фар строка не нужна, исходные профили v1–v5 загружаются с нулём.
+    static constexpr std::string_view Version6="P35WHEELS 6\n",LightRow="headlights ";
+    using LightSet=std::array<int,PosadkaLineup::Count>;
+    LightSet Headlights{};
     int SamaraId=0;
     bool NivaBody=false, Expedition=false;
     PosadkaMatiz::Setup Body{};
@@ -362,11 +390,13 @@ private:
         return Result;
     }
     static std::string Format(const Profile& Data,bool Legacy,const PosadkaMatiz::Setup& Trim,bool Trail,
-                              const SamaraKits& Builds)
+                              const SamaraKits& Builds,const LightSet& Lights)
     {
         const bool Extended=Trim!=PosadkaMatiz::Setup{};
         const bool Modified=Builds!=SamaraKits{};
-        std::string Text(Legacy ? Version1 : Modified ? Version5 : Trail ? Version4 : Extended ? Version3 : Version2);
+        const bool CustomLights=Lights!=LightSet{};
+        std::string Text(Legacy ? Version1 : CustomLights ? Version6 : Modified ? Version5 :
+                         Trail ? Version4 : Extended ? Version3 : Version2);
         for (int Model=1; Model<int(Data.size()); ++Model)
         {
             Text+=PosadkaFleet::Cabin(Model).Id;
@@ -394,6 +424,13 @@ private:
             Text+=PosadkaLineup::Cars[Id].Spec.Type;
             for (int Value:Builds[Id]) Text+=" "+std::to_string(Value);
             Text+='\n';
+        }
+        if (CustomLights) for (int Id=1;Id<PosadkaLineup::Count;++Id)
+        {
+            if (!Lights[Id]) continue;
+            Text+=LightRow;
+            Text+=PosadkaLineup::Cars[Id].Spec.Type;
+            Text+=" "+std::to_string(Lights[Id])+"\n";
         }
         std::uint32_t Sum=2166136261u;
         for (unsigned char Byte:Text) Sum=(Sum^Byte)*16777619u;

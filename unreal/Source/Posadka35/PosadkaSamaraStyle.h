@@ -4,18 +4,19 @@
 
 namespace PosadkaSamara
 {
-inline void Install(PosadkaStyle::Build& Build,const Setup& Values)
+inline void Install(PosadkaStyle::Build& Build,const Setup& Values,int Id=0,int Headlights=0)
 {
     for (std::size_t I=0;I<Parts.size();++I) Build[Parts[I].Id]=Values[I];
+    if (PosadkaLineup::TenFamily(Id)) Build[Headlamps[0].Id]=Headlights;
 }
 
 inline std::string InstalledAsset(int Id,int Panel,const PosadkaStyle::Build& Assembly)
 {
-    const auto* P=ForPanel(Panel);
+    const auto* P=ForPanel(Id,Panel);
     return P ? Asset(Id,Panel,Assembly.at(P->Id)) : std::string{};
 }
 
-inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
+inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int Headlights=0)
 {
     struct Category
     {
@@ -56,13 +57,13 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
                 "Узкие горизонтальные ламели с полированной окантовкой.",
             Ten ? "Ромбическая сетка без эмблемы в окрашенной рамке." :
             "Чёрная сквозная сетка с красным акцентом."}},
-        {Twelve ? "Комплекты «Двенашки»" : Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»",{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Torp ? 205. : 198.,45.,Torp ? 73. : 77.},{
+        {Twelve ? "Комплекты «Двенашки»" : Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»",{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Ten ? 175. : Torp ? 205. : 198.,Ten ? 35. : 45.,Ten ? 83. : Torp ? 73. : 77.},{
             "Вернуть оба бампера и решётку. Окраска, оклейка и колёса сохранятся.",
             "Дорожный обвес с противотуманными фарами и юбками в цвет кузова.",
             "Спортивный обвес с сеткой, передним сплиттером и задним диффузором."}}
     };
     static_assert(std::size(Groups)==Parts.size()+1);
-    Install(Menu.Installed,Values);
+    Install(Menu.Installed,Values,Id,Headlights);
     constexpr const char* Names[]={"Заводской вариант","Линия","Спринт"};
     for (std::size_t J=0;J<std::size(Groups);++J)
     {
@@ -82,6 +83,28 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id)
             if (Kit) Install(O.Kit,{N,N,N});
             else O.Mesh=Asset(Id,Parts[I].Panel,N);
         }
+    }
+    if (!Ten) return;
+    // Самостоятельная пара фар. В пресеты обвеса выше входят только Parts.
+    auto& Lamps=Menu.Slots.emplace_back();
+    Lamps.Id=Headlamps[0].Id;
+    Lamps.Name="Блок-фары";
+    struct Pair {const char *Name,*Brand,*Description;};
+    const Pair Options[]={
+        {"Заводские",Twelve ? "2112" : "2110","Штатная пара фар с рифлёным стеклом и янтарным рассеивателем поворотника."},
+        {"Хрусталь","ХРУСТАЛЬ","Светлый отражатель. За прозрачным стеклом поворотника видна янтарная лампа."},
+        {"Графит","ГРАФИТ","Тёмная маска вокруг отражателей. Поворотник с прозрачным стеклом и янтарной лампой."}
+    };
+    static_assert(std::size(Options)==Headlamps[0].Count && Headlamps[0].Count==Headlamps[1].Count);
+    for (int N=0;N<Headlamps[0].Count;++N)
+    {
+        auto& O=Lamps.Options.emplace_back();
+        O.Name=Options[N].Name;
+        O.Brand=Options[N].Brand;
+        O.Description=Options[N].Description;
+        O.Pose={-.105,.095,3.47,{0.,.655,1.48},.81};
+        O.Pin={204.,61.,65.};
+        O.Mesh=Asset(Id,Headlamps[0].Panel,N);
     }
 }
 }

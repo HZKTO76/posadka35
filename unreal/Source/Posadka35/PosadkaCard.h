@@ -144,6 +144,7 @@ struct Card
         }
 
         const auto& S = C.Current();
+        const bool PairTabs=C.PairedHeadlights() && !S.Wheel();
         const char* ApplyLabel=Charge>0 ? "Enter    Купить" : "Enter    Установить";
         Button(Width-701,Bottom,265,40,Action::Compare,"Пробел    Сравнить",C.Comparing);
         Button(Width-429,Bottom,189,40,Action::List,"L    Список деталей",C.Listing);
@@ -157,7 +158,7 @@ struct Card
         if (C.Detail().Dist>0)
         {
             if (S.Wheel() && !C.Magnified) Button(432,Bottom,139,40,Action::Magnify,"I    Крупно");
-            else Button(36,Bottom,216,40,Action::Magnify,C.Magnified ? "I    К карточке" : "I    Рассмотреть",C.Magnified);
+            else Button(36,Bottom,PairTabs ? 179 : 216,40,Action::Magnify,C.Magnified ? "I    К карточке" : "I    Рассмотреть",C.Magnified);
             if (C.Magnified)
             {
                 Box(36,32,342,72,Ink,.81f);
@@ -240,13 +241,21 @@ struct Card
             Button(Width-316,Top-48,280,38,Action::PickOption,"Del    Снять обвес",false,0);
         if (!C.Listing && C.SamaraBody() && !S.Wheel())
         {
-            Button(Width-316,Top-48,280,38,Action::PickOption,"Del    Заводской вариант",false,0);
+            Button(Width-316,Top-48,280,38,Action::PickOption,
+                   S.Id=="headlights" ? "Del    Заводские фары" : "Del    Заводской вариант",false,0);
             if (C.SamaraKit())
-                Button(36,Bottom,216,40,Action::NextView,C.RearKitView ? "Tab    Вид спереди" : "Tab    Вид сзади");
-            Button(260,Bottom,82,40,Action::Open,"Обвесы",S.Id=="kit",C.SectionOf("kit"));
-            Button(346,Bottom,66,40,Action::Open,"Перед",S.Id=="fbumper",C.SectionOf("fbumper"));
-            Button(416,Bottom,85,40,Action::Open,"Решётка",S.Id=="grille",C.SectionOf("grille"));
-            Button(505,Bottom,66,40,Action::Open,"Зад",S.Id=="rbumper",C.SectionOf("rbumper"));
+                Button(36,Bottom,PairTabs ? 179 : 216,40,Action::NextView,C.RearKitView ? "Tab    Вид спереди" : "Tab    Вид сзади");
+            float U=PairTabs ? 220.f : 260.f;
+            const auto Tab=[&](const char* Key,const char* Label,float Size)
+            {
+                Button(U,Bottom,Size,40,Action::Open,Label,S.Id==Key,C.SectionOf(Key));
+                U+=Size+4;
+            };
+            Tab("kit","Обвесы",82);
+            Tab("fbumper","Перед",66);
+            if (PairTabs) Tab("headlights","Фары",56);
+            Tab("grille","Решётка",85);
+            Tab("rbumper","Зад",PairTabs ? 46 : 66);
         }
         if (!C.Listing && C.CompactBody && !S.Wheel())
         {
@@ -404,7 +413,13 @@ struct Card
             Begin = I+1;
         }
         Text(Line,Left+14,Top+337+Row*21,17,White,W-28,false);
-        if (C.SamaraBody() && !S.Wheel() && Row<=3)
+        if (S.Id=="headlights" && Row<=3)
+        {
+            Box(Left+16,Top+410,W-32,50,Ink,.62f);
+            Text("МЕНЯЮТСЯ ПАРОЙ",Left+W/2,Top+423,13,Soft,W-44,true);
+            Text("Обвес останется прежним",Left+W/2,Top+445,16,C.Pending() ? Sky : White,W-44,true);
+        }
+        else if (C.SamaraBody() && !S.Wheel() && Row<=3)
         {
             // На смешанном комплекте видны и состав, и отличия от установленного.
             constexpr const char* Keys[]={"fbumper","grille","rbumper"};

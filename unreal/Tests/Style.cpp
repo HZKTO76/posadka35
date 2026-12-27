@@ -335,6 +335,12 @@ static void CheckPairs(Catalog C)
 
 static void CheckPins(Catalog C)
 {
+    // У «Сарая» прежняя одиночная категория. Метка пары 2110/2112
+    // не должна перехватывать ни фару, ни соседнюю метку капота.
+    assert(!C.PairedHeadlights() && !C.Find("headlights"));
+    PosadkaRail::Cursor Selector;
+    assert(Selector.Focus(C,PosadkaRail::Headlight,false) && Selector.Section==Number(C,"headlight"));
+    assert(Selector.Focus(C,PosadkaRail::Hood,false) && Selector.Section==Number(C,"hood"));
     const auto Command=Card{1280,720,280,628}.Pick(C);
     assert(Command.Command==Action::TogglePins);
     C.Do(Command.Command);

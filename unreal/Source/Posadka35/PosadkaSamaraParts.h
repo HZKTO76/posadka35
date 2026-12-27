@@ -38,10 +38,18 @@ inline constexpr std::array<Part,3> Parts{{
     {"fbumper",2,3},{"rbumper",3,3},{"grille",7,3}
 }};
 using Setup=std::array<int,Parts.size()>;
+// Меняются парой. В кузовном комплекте по-прежнему только бамперы и решётка.
+inline constexpr Part Headlamps[]={{"headlights",5,3},{"headlights",6,3}};
 inline constexpr const Part* ForPanel(int Panel)
 {
     for (const auto& P:Parts) if (P.Panel==Panel) return &P;
     return nullptr;
+}
+inline constexpr const Part* ForPanel(int Id,int Panel)
+{
+    if (PosadkaLineup::TenFamily(Id))
+        for (const auto& P:Headlamps) if (P.Panel==Panel) return &P;
+    return ForPanel(Panel);
 }
 inline constexpr bool Valid(const Setup& Trim)
 {
@@ -51,7 +59,7 @@ inline constexpr bool Valid(const Setup& Trim)
 }
 inline std::string Asset(int Id,int Panel,int Style)
 {
-    const auto* P=ForPanel(Panel);
+    const auto* P=ForPanel(Id,Panel);
     if (!PosadkaLineup::SamaraKit(Id) || !P || Style<0 || Style>=P->Count) return {};
     const std::string Name=std::string("panel_")+PosadkaLineup::Cars[Id].Spec.Type+"_"+std::to_string(Panel);
     return Style ? Name+"_style"+std::to_string(Style) : Name;

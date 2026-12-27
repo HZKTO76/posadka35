@@ -19,7 +19,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
 {
     if (!PosadkaLineup::SamaraKit(Id) || Parts.size()!=Storage.size()) return false;
     if (!Style) return true;
-    const auto* Slot=PosadkaSamara::ForPanel(Panel);
+    const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
     const auto Find=[&](unsigned Mat)
     {
@@ -31,6 +31,16 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     if (Trim>=Parts.size()) return false;
     if (PosadkaLineup::TenFamily(Id))
     {
+        if (Panel==5 || Panel==6)
+        {
+            const auto Lens=Find(5),Beam=Find(3);
+            if (Lens>=Parts.size() || Beam>=Parts.size()) return false;
+            Storage[Trim]={}; Storage[Beam]={}; Storage[Lens]={};
+            TenFront::Lamp{Panel==5 ? -1 : 1,Storage[Trim],Storage[Beam],Storage[Lens],Style}.Build();
+            TorpBody::FinishFaces(Storage[Trim],1.e-8);
+            for (auto I:{Trim,Lens,Beam}) Parts[I]=Storage[I].View(Parts[I].Material);
+            return true;
+        }
         const auto Paint=Find(21),Lamps=Find(3);
         if (Paint>=Parts.size() || (Panel==2 && Lamps>=Parts.size())) return false;
         auto& Skin=Storage[Paint];

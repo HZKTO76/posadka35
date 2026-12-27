@@ -28,6 +28,7 @@ constexpr Part Places[]={
     {FrontRim,"rims","Передние колёса","",0},
     {RearRim,"rims","Задние колёса","",1}
 };
+constexpr Part Pair{Hood,"headlights","Блок-фары","Фары"};
 const auto Skip=[](auto&&...){};
 
 // Берём центры реально нарисованных кнопок. Название, команда и адрес
@@ -187,7 +188,8 @@ void Cards(Screen S)
         assert(C.Section==Row && !C.Pending() && C.Index==0 && S.Label(P.Name(Id)));
         for (const auto& To:Places) if (To.Axle<0)
             assert(S.Label(To.Tab,Action::Open,C.SectionOf(To.Key)));
-        assert(S.Label("Заводской вариант") && !S.Label("Реснички") && !S.Label("Фары"));
+        assert(S.Label("Заводской вариант") && !S.Label("Реснички"));
+        assert(S.Label(Pair.Tab,Action::Open,C.SectionOf(Pair.Key))==PosadkaLineup::TenFamily(Id));
         S.Click("L    Список деталей",Action::List);
         assert(C.Listing);
         for (const auto& To:Places) if (To.Axle<0)
@@ -223,13 +225,92 @@ void Cards(Screen S)
     assert(!C.Editing);
 }
 
+void Headlights(Screen S)
+{
+    const int Id=S.UI.VehicleIndex;
+    auto& C=S.C;
+    const int Row=C.SectionOf(Pair.Key);
+    if (!PosadkaLineup::TenFamily(Id))
+    {
+        assert(Row<0 && !C.PairedHeadlights());
+        return;
+    }
+    const auto Stock=C.Installed;
+    assert(C.PairedHeadlights() && Row>=0 && C.Installed.at(Pair.Key)==0);
+    C.Do(Action::Open,C.BodyKitSection());
+    S.Click(Pair.Tab,Action::Open,Row);
+    assert(S.Label(Pair.Title) && S.Label("Заводские") && !C.Pending());
+    S.Click("L    Список деталей",Action::List);
+    S.Click(std::to_string(Row+1)+"    "+Pair.Title,Action::Open,Row);
+    assert(!C.Listing && C.Section==Row && C.Current().Options.size()==3);
+    const auto Check=[&](int N)
+    {
+        assert(C.Visible().at(Pair.Key)==N);
+        for (int K:{5,6})
+        {
+            const auto Name=std::string("panel_")+(Id==14 ? "vaz2110" : "vaz2112")+"_"+std::to_string(K)+
+                (N ? "_style"+std::to_string(N) : "");
+            assert(PosadkaSamara::InstalledAsset(Id,K,C.Visible())==Name);
+            if (K==5) assert(C.Current().Options[N].Mesh==Name);
+        }
+    };
+    Check(0);
+    S.Click(">",Action::NextOption);
+    Check(1);
+    assert(S.Label("Хрусталь") && C.Pending() && C.Installed==Stock);
+    S.Click("I    Рассмотреть",Action::Magnify);
+    S.Click(">",Action::NextOption);
+    Check(2);
+    assert(C.Magnified && S.Label("Графит") && C.View().Dist<C.NormalView().Dist);
+    S.Click("I    К карточке",Action::Magnify);
+    C.Comparing=true;
+    Check(0);
+    C.Do(Action::Apply);
+    assert(C.Installed==Stock && S.Label("УСТАНОВЛЕНО") && !S.Label("Enter    Установить"));
+    C.Comparing=false;
+    Check(2);
+    S.Click("Enter    Установить",Action::Apply);
+    S.Click("Обвесы",Action::Open,C.BodyKitSection());
+    assert(C.Index==0);
+    for (int N:{1,2,0})
+    {
+        C.Pick(N);
+        assert(C.Visible().at(Pair.Key)==2 && C.Selected().Kit.size()==3);
+        S.Click("Enter    Установить",Action::Apply);
+        assert(C.Installed.at(Pair.Key)==2 && C.Index==N);
+    }
+    S.Click(Pair.Tab,Action::Open,Row);
+    assert(C.Index==2);
+    S.Click("<",Action::PrevOption);
+    Check(1);
+    S.Click("Backspace    Назад",Action::Close);
+    assert(!C.Editing && C.Installed.at(Pair.Key)==2);
+    C.Do(Action::Open,Row);
+    S.Click("Del    Заводские фары",Action::PickOption,0);
+    Check(0);
+    S.Click("Enter    Установить",Action::Apply);
+    S.Click("Backspace    Назад",Action::Close);
+    assert(C.Installed==Stock);
+    auto Presets=C;
+    Presets.Preset=C.Find("kit")->Options[1].Kit;
+    Presets.TogglePreset();
+    Presets.Do(Action::Open,Row);
+    Presets.Pick(2);
+    Presets.Do(Action::Apply);
+    Presets.TogglePreset();
+    assert(Presets.Installed.at(Pair.Key)==2 && Presets.Installed.at("grille")==0);
+    Presets.TogglePreset();
+    assert(Presets.Installed.at(Pair.Key)==2 && Presets.Installed.at("grille")==1);
+}
+
 void Tour(Screen S,bool Side)
 {
     auto& C=S.C;
     const int Id=S.UI.VehicleIndex;
     const double W=S.UI.Width,H=S.UI.Height;
     const auto Points=C.Points();
-    assert(Points.size()==std::size(Places));
+    const bool Lamps=PosadkaLineup::TenFamily(Id);
+    assert(Points.size()==std::size(Places)+Lamps);
     S.Click("H    Выбор на машине",Action::TogglePins);
     assert(C.PinMode && S.Label("Стрелки    Выбор детали") && S.Label("Enter    Открыть",Action::Open));
     S.UI.HasFocus=false;
@@ -248,7 +329,7 @@ void Tour(Screen S,bool Side)
     };
     const auto HomePins=Free(Overview);
     // В исходном ракурсе задний бампер закрыт кузовом.
-    assert(HomePins.size()==5);
+    assert(HomePins.size()==std::size_t(5+Lamps));
     for (const auto& M:HomePins)
         assert(M.Section!=C.SectionOf("rbumper") && PosadkaPins::Pick(HomePins,M.X,M.Y)==&M-HomePins.data());
     assert(!P.Step(C,-1) && !P.Step(C,4));
@@ -256,7 +337,7 @@ void Tour(Screen S,bool Side)
     {
         assert(P.Step(C,Arrow,Side));
         assert(P.Index==Expected && P.Flip==Flip);
-        const auto It=std::find_if(std::begin(Places),std::end(Places),[&](auto D){return D.Stop==Expected;});
+        const auto It=Expected==Pair.Stop ? &Pair : std::find_if(std::begin(Places),std::end(Places),[&](auto D){return D.Stop==Expected;});
         assert(It!=std::end(Places) && P.Section==C.SectionOf(It->Key) && P.Axle==It->Axle);
         const auto View=P.ViewFor(C);
         Rig.Look(View);
@@ -295,6 +376,24 @@ void Tour(Screen S,bool Side)
             Rig.ShowCard(!CloseUp,.12,P.Index==Bumper);
             Rig.Look(Plan);
             const auto Frame=Rig.Tick(2.,W/H,true);
+            if (P.Index==Pair.Stop)
+            {
+                // Границы блок-фар от внутренней кромки до поворотника.
+                // С карточкой видны обе, при увеличении — ближняя целиком.
+                std::vector<PosadkaPins::Anchor> Bounds;
+                for (int Sign:{-1,1})
+                {
+                    if (CloseUp && (Sign<0)!=Flip) continue;
+                    for (double Z:{58.2,72.4})
+                    {
+                        Bounds.push_back({0,-1,{205.4,Sign*31.8,Z},true});
+                        Bounds.push_back({0,-1,{189.5,Sign*80.1,Z},true});
+                    }
+                }
+                const auto Edges=PosadkaPins::Project(Bounds,Frame,W,H,0,-1,false,Id);
+                assert(Edges.size()==Bounds.size());
+                for (const auto& M:Edges) assert(M.X>(CloseUp ? 23. : 472.) && M.X<W-23. && M.Y>106. && M.Y<H-96.);
+            }
             const auto Pins=Free(Frame);
             const auto Target=std::find_if(Pins.begin(),Pins.end(),[&](auto M){return M.Section==P.Section;});
             assert(Target!=Pins.end() && (CloseUp || Target->X>472.));
@@ -310,11 +409,13 @@ void Tour(Screen S,bool Side)
     };
     const int Across=Side ? 1 : 0;
     Step(3,Kit,Side);
+    if (Lamps) Step(3,Pair.Stop,Side);
     Step(3,Headlight,Side);
     Step(3,Bumper,Side);
     for (auto N:{FrontRim,RearRim,RearBumper}) Step(Across,N,Side);
     for (auto N:{RearRim,FrontRim,Bumper}) Step(Across,N,!Side);
     Step(2,Headlight,!Side);
+    if (Lamps) Step(2,Pair.Stop,!Side);
     Step(2,Kit,!Side);
     S.Click("H    Общий вид",Action::TogglePins);
     P.Release();
@@ -342,9 +443,10 @@ int main()
             S.UI.VehicleIndex=Id;
             S.UI.CanPaintBody=true;
             Cards(S);
+            Headlights(S);
             for (bool Side:{false,true}) Tour(S,Side);
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 7 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
+    std::cout<<"Samara shop OK, 7 cars, 2 sides, 3 aspect ratios, 2 independent headlight pairs\n";
 }

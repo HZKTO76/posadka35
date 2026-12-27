@@ -240,7 +240,7 @@ static bool CustomBody(const FString& File,const FString& Id)
 static bool BakeSamaraKits(int Id,int Panel,const std::vector<FSection>& Original,
                            const std::vector<FRefinedSection>& Source)
 {
-    const auto* Slot=PosadkaSamara::ForPanel(Panel);
+    const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
     if (!Slot || !PosadkaLineup::SamaraKit(Id)) return true;
     for (int Style=1;Style<Slot->Count;++Style)
     {

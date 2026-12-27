@@ -1044,7 +1044,7 @@ void APosadkaMode::SyncStyle()
             static_assert(PosadkaMatiz::PanelCount==APosadkaCar::PanelMeshes+1);
             for (int K=0;K<PosadkaMatiz::PanelCount;++K)
             {
-                if (Samara ? !PosadkaSamara::ForPanel(K) :
+                if (Samara ? !PosadkaSamara::ForPanel(Variant,K) :
                     Niva ? !PosadkaNiva::TrailPanel(K) : !PosadkaMatiz::ForPanel(K)) continue;
                 auto* Panel=K ? FleetPanels[K-1] : Parts[0];
                 const auto Asset=Samara ? PosadkaSamara::InstalledAsset(Variant,K,Menu.Visible()) :
@@ -1669,6 +1669,43 @@ void APosadkaMode::CheckWorld()
         {
             auto& Menu=FleetWheels.Menu;
             if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей кузова"); return; }
+            if (Menu.PairedHeadlights()!=PosadkaLineup::TenFamily(I))
+            {
+                Error=TEXT("Не совпал каталог передней оптики");
+                return;
+            }
+            if (Menu.PairedHeadlights())
+            {
+                const int32 Section=Menu.SectionOf("headlights");
+                if (Section<0) { Error=TEXT("Нет раздела блок-фар"); return; }
+                for (const int32 StyleId:{1,2,0})
+                {
+                    Menu.Focus(Section);
+                    Menu.Pick(StyleId);
+                    for (const bool Compare:{false,true,false})
+                    {
+                        Menu.Comparing=Compare;
+                        SyncStyle();
+                        if (!Error.IsEmpty()) return;
+                        for (const auto& Slot:PosadkaSamara::Headlamps)
+                        {
+                            const int32 Wanted=Compare ? Menu.Installed.at(Slot.Id) : StyleId;
+                            const auto Key=PosadkaSamara::Asset(I,Slot.Panel,Wanted);
+                            auto* Piece=FleetPanels[Slot.Panel-1];
+                            auto* Lens=Slot.Panel==5 ? HeadLens : RightLens;
+                            if (!Piece || Piece->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(Key.c_str())) ||
+                                !Lens || Lens->GetOuter()!=Piece || Lens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f)
+                            {
+                                Error=TEXT("Не совпали блок-фары или их материалы при примерке");
+                                return;
+                            }
+                        }
+                    }
+                    Menu.Close();
+                    SyncStyle();
+                    if (!Error.IsEmpty()) return;
+                }
+            }
             for (const int32 StyleId:{1,2})
             {
                 Menu.Focus(Menu.BodyKitSection());

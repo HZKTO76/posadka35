@@ -193,7 +193,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
 {
     const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
     if (Style && !Trail && Id!=PosadkaLineup::Matiz &&
-        !(PosadkaLineup::SamaraKit(Id) && PosadkaSamara::ForPanel(Panel))) return false;
+        !(PosadkaLineup::SamaraKit(Id) && PosadkaSamara::ForPanel(Id,Panel))) return false;
     if (Panel==-2) return !Style;
     if (!Id && Panel>=15 && Panel<=17) return EarlyClassic::Apply(0,Panel,Parts,Storage);
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;

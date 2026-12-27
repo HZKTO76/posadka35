@@ -188,6 +188,7 @@ struct Catalog
 
     const Slot& Current() const { return Slots[Section]; }
     bool SamaraBody() const { return Installed.contains("grille"); }
+    bool PairedHeadlights() const { return Installed.contains("headlights"); }
     bool SamaraKit() const { return Editing && SamaraBody() && Current().Id=="kit"; }
     bool HasBodyKit() const { return CompactBody || SamaraBody() || Installed.count(PosadkaNiva::Id)!=0; }
     int BodyKitSection() const { return SectionOf(CompactBody || SamaraBody() ? "kit" : PosadkaNiva::Id); }
@@ -388,6 +389,7 @@ struct Catalog
         if (SamaraBody() && !Current().Wheel())
         {
             const auto& Id=Current().Id;
+            if (Id=="headlights") return {-.46,.115,1.16,{.558,.65,1.995},.72,.57};
             if (Id=="grille") return {-.29,.086,1.24,{.12,.69,1.88},.7,.55};
             if (Id=="fbumper") return {-.68,.125,1.64,{.43,.36,1.89},.76,.91};
             if (Id=="rbumper") return {-2.63,.12,1.69,{.39,.35,NormalView().T.Z-.86},.76,.93};
@@ -445,9 +447,16 @@ struct Catalog
         return Id=="color" || Id=="finish" || Id=="wrap" || Id=="wrapOpacity" || Id.rfind("wrap.",0)==0;
     }
 
+    // На 2110 и 2112 блок-фары сохраняют собственный выбор, в том числе
+    // при возврате из пресета к предыдущему комплекту кузова.
+    static bool PresetPart(const std::string& Id)
+    {
+        return Id!="headlights" && !Cosmetic(Id);
+    }
+
     void Factory(Build& Parts) const
     {
-        for (auto& [Id, Value] : Parts) if (!Cosmetic(Id)) Value = 0;
+        for (auto& [Id, Value] : Parts) if (PresetPart(Id)) Value = 0;
     }
 
     void SetKit(Build& Parts, const Choice& Kit) const
@@ -464,7 +473,7 @@ struct Catalog
         {
             Factory(Installed);
             for (const auto& [Id, Value] : BeforePreset)
-                if (!Cosmetic(Id)) Installed[Id] = Value;
+                if (PresetPart(Id)) Installed[Id] = Value;
             BeforePreset.clear();
         }
         else
@@ -644,7 +653,7 @@ struct Catalog
             if (Listing) Listing = false;
             else
             {
-                if (Pending() && !Cosmetic(Current().Id)) BeforePreset.clear();
+                if (Pending() && PresetPart(Current().Id)) BeforePreset.clear();
                 Lacquer=DraftMix();
                 WheelLacquer=DraftWheels();
                 StockWheelPreview=false;

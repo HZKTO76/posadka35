@@ -159,6 +159,9 @@ struct Lamp
     FRefinedSection& Metal;
     FRefinedSection& Light;
     FRefinedSection& Glass;
+    int Style=0;
+    static constexpr Finish Graphite{0x090b0e,.285f,.26f},Charcoal{0x1a1c21,.32f,.44f},
+        Copper{0x8e2604,.23f,.41f},Honey{0xf46c05,.17f,.28f},Pale{0xffb83e,.18f,.17f};
 
     FVertex At(double Y,double Z,double D,Finish F) const
     {
@@ -187,7 +190,8 @@ struct Lamp
                     const double Y=std::lerp(L+Row.W,R-Row.W,H);
                     const double Z=std::lerp(Base(Y)+Row.W,Top(Y)-Row.W,T);
                     const double Tuck=Turn ? .61*Step(76.,Outside,Y)*Step(.24,5.,Row.D) : 0.;
-                    return At(Y-Tuck,Z,Row.D,Turn && Row.W>.31 ? Amber : Row.F);
+                    const auto Band=Style==2 && Row.W>=.31 ? Graphite : Row.F;
+                    return At(Y-Tuck,Z,Row.D,!Style && Turn && Row.W>.31 ? Amber : Band);
                 },S<0);
             };
             Lip(0,4); Lip(4,7);
@@ -203,7 +207,7 @@ struct Lamp
             const double Z=std::lerp(Base(Y)+.29,Top(Y)-.29,V);
             const double Fluting=Turn ? .021*std::cos(22.*Tau*U) : Y<Divider ? .013*std::cos(33.*Tau*U) : 0.;
             return UV(At(Y,Z,-.058-5.7*U*(1.-U)*V*(1.-V)+Fluting,
-                Turn ? Finish{0xffb435,0.f,0.f} : Clear),U,V);
+                Turn && !Style ? Finish{0xffad2c,0.f,0.f} : Clear),U,V);
         },S<0);
     }
 
@@ -217,7 +221,8 @@ struct Lamp
             const double R2=4.*(std::pow(U-.5,2.)+std::pow(V-.5,2.));
             const double F=std::cos(14.*Tau*U)*std::cos(10.*Tau*V);
             const double D=.86+4.7*std::pow(std::max(0.,1.-R2),1.44)+.084*F;
-            return At(Y,Z,D,F>0. ? Polish : Steel);
+            const bool Shade=Style==2 && R2>(Low ? .39 : .85);
+            return At(Y,Z,D,Shade ? (F>0. ? Charcoal : Graphite) : F>0. ? Polish : Steel);
         },S<0);
         const double Radius=Low ? 4.38 : 1.89;
         struct Band {double R,D;Finish F;};
@@ -227,7 +232,8 @@ struct Lamp
         Grid(Metal,36,7,[&](double U,double V)
         {
             const auto Q=Ring[int(std::lround(V*7.))];
-            return At(Y0+Q.R*Radius*std::cos(Tau*U),Z0+Q.R*Radius*std::sin(Tau*U),Q.D+Bias,Q.F);
+            return At(Y0+Q.R*Radius*std::cos(Tau*U),Z0+Q.R*Radius*std::sin(Tau*U),Q.D+Bias,
+                Style==2 && Q.R>.992 ? Charcoal : Q.F);
         },S<0);
         Grid(Light,36,9,[&](double U,double V)
         {
@@ -239,6 +245,51 @@ struct Lamp
         const auto Cap=std::uint32_t(Light.Vertices.size()-37);
         for (unsigned I=1;I<35;++I)
             Light.Indices.insert(Light.Indices.end(),{Cap,Cap+I+(S>0),Cap+I+(S<0)});
+    }
+
+    void Indicator() const
+    {
+        // Чашка с вертикальными призмами за внешним рассеивателем.
+        // Узкий пояс вокруг неё затенён окантовкой. Фасеты к центру
+        // разворачиваются к колбе, к краям выходят на полку корпуса.
+        constexpr double L=GlassEnd+.59,R=Outside-.57,Y0=(L+R)*.5;
+        const double Z0=(Base(Y0)+Top(Y0))*.5;
+        Grid(Metal,64,40,[&](double U,double V)
+        {
+            const double Y=std::lerp(L,R,U),Z=std::lerp(Base(Y)+.56,Top(Y)-.56,V);
+            const double A=2.*U-1.,B=2.*V-1.;
+            const double Bowl=std::max(0.,1.-A*A-B*B);
+            const double Prism=std::cos(Tau*16.*U),Ring=std::cos(Tau*10.*V);
+            const double D=1.19+3.96*Bowl+.143*Prism+.088*Ring;
+            const bool Edge=std::max(std::abs(A),std::abs(B))>.89;
+            const auto F=Style==2 && Bowl<.26 ? Graphite : Edge ? (Style ? Dull : Copper) :
+                Style ? (Prism+Ring>.1 ? Polish : Steel) :
+                    Bowl>.82 ? Amber : Prism+Ring>.1 ? Pale : Honey;
+            return At(Y,Z,D,F);
+        },S<0);
+        // Цоколь и выпуклая колба. У прозрачного рассеивателя сама
+        // колба янтарная. Это отдельная деталь вне излучателя фар MI3.
+        struct Lathe {double R,D; Finish F;};
+        constexpr Lathe Socket[]={{1.66,5.24,Case},{1.66,4.29,Nickel},{1.60,4.12,Polish},
+            {1.42,4.01,Steel},{1.29,4.07,Seal},{1.18,4.09,Case},{1.14,3.90,Steel},
+            {1.12,3.63,Dull},{1.16,3.59,Polish},{1.08,3.48,Nickel},{.92,3.47,Seal}};
+        Grid(Metal,36,10,[&](double U,double V)
+        {
+            const auto& Row=Socket[std::lround(10.*V)];
+            return At(Y0+Row.R*std::cos(Tau*U),Z0+Row.R*std::sin(Tau*U),Row.D,Row.F);
+        },S<0);
+        constexpr Lathe Globe[]={{.93,3.53,Copper},{.99,3.18,Amber},{1.19,2.84,Honey},
+            {1.28,2.56,Pale},{1.29,2.24,Honey},{1.23,1.99,Amber},{1.11,1.78,Honey},
+            {.92,1.59,Honey},{.68,1.45,Pale},{.42,1.36,Honey},{.19,1.33,Amber},{.07,1.32,Amber}};
+        Grid(Metal,36,11,[&](double U,double V)
+        {
+            const auto& Row=Globe[std::lround(11.*V)];
+            return At(Y0+Row.R*std::cos(Tau*U),Z0+Row.R*std::sin(Tau*U),Row.D,
+                Style ? Row.F : (V<.2 ? Copper : V<.7 ? Amber : Pale));
+        },S<0);
+        const auto Cap=std::uint32_t(Metal.Vertices.size()-37);
+        for (unsigned I=1;I<35;++I)
+            Metal.Indices.insert(Metal.Indices.end(),{Cap,Cap+I+(S>0),Cap+I+(S<0)});
     }
 
     void Build() const
@@ -256,16 +307,10 @@ struct Lamp
         Grid(Metal,4,8,[&](double U,double V)
         {
             const double Y=Divider+.45*(U-.5);
-            return At(Y,std::lerp(Base(Y)+.6,Top(Y)-.6,V),.52+1.19*std::pow(2.*U-1.,2.),U==.5 ? Polish : Dull);
+            return At(Y,std::lerp(Base(Y)+.6,Top(Y)-.6,V),.52+1.19*std::pow(2.*U-1.,2.),
+                Style==2 ? Graphite : U==.5 ? Polish : Dull);
         },S<0);
-        Grid(Metal,44,24,[&](double U,double V)
-        {
-            const double Y=std::lerp(GlassEnd+.55,Outside-.5,U);
-            const double Z=std::lerp(Base(Y)+.45,Top(Y)-.45,V);
-            const double Q=std::cos(22.*Tau*U)*std::cos(12.*Tau*V);
-            const double Center=std::exp(-6.*(std::pow(U-.54,2.)+std::pow(V-.51,2.)));
-            return At(Y,Z,1.46+.091*Q-.69*Center,Q>0. ? Yellow : Amber);
-        },S<0);
+        Indicator();
     }
 };
 

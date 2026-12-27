@@ -44,7 +44,11 @@ void CheckShop(const Catalog& Source,int Id)
     Init(F,Source,Id);
     auto& C=F.Menu;
     assert(C.HasBodyKit() && !C.CompactBody && C.BodyKitSection()==C.SectionOf("kit"));
-    assert(C.Slots.size()==11 && C.Installed.size()==17 && !C.Installed.contains("kit"));
+    const std::size_t Extra=Id==PosadkaLineup::Ten || Id==PosadkaLineup::Twelve;
+    assert(C.Slots.size()==11+Extra && C.Installed.size()==17+Extra && !C.Installed.contains("kit"));
+    const auto* Optics=C.Find("headlights");
+    assert(bool(Optics)==bool(Extra) && C.Installed.count("headlights")==Extra);
+    if (Optics) assert(!Optics->Wheel() && Optics->Options.size()==3 && C.Installed.at("headlights")==0);
     assert(C.Find("kit")->Options.size()==3);
     if (Id==PosadkaLineup::Twelve)
     {
@@ -109,8 +113,15 @@ void CheckShop(const Catalog& Source,int Id)
         assert(C.Installed==Expected && C.WheelLacquer==Coats);
     }
     assert(F.Encode()==V2);
+    for (int Light=0;Light<(Optics ? 3 : 1);++Light)
     for (int I=0;I<27;++I)
     {
+        if (!I && Light)
+        {
+            Select(F,"headlights",Light);
+            Expected.at("headlights")=Light;
+            assert(C.Installed==Expected);
+        }
         const Setup Style{I/9,I/3%3,I%3};
         assert(PosadkaSamara::Valid(Style));
         PosadkaSamara::Install(Expected,Style);
@@ -123,7 +134,7 @@ void CheckShop(const Catalog& Source,int Id)
         C.Focus(C.BodyKitSection());
         assert(C.Index==(Style[0]==Style[1] && Style[1]==Style[2] ? Style[0] : -1));
         const auto Saved=F.Encode();
-        assert(Saved.starts_with(I ? "P35WHEELS 5\n" : "P35WHEELS 2\n"));
+        assert(Saved.starts_with(Light ? "P35WHEELS 6\n" : I ? "P35WHEELS 5\n" : "P35WHEELS 2\n"));
         assert(C.Installed==Expected && C.WheelLacquer==Coats);
         FleetWheels Copy;
         assert(Copy.Restore(Saved));
@@ -317,6 +328,90 @@ void CheckProfiles(const Catalog& Source)
     assert(F.Restore(V5) && F.Restore(Signed(V1)));
     assert(C.Installed.at("rimLip.rear")==5 && F.Encode().starts_with("P35WHEELS 2\n"));
     for (const auto& P:Parts) assert(C.Installed.at(P.Id)==0);
+    // Возврат к любой старой версии снимает фары и сохраняет другие опции.
+    Init(F,Source,PosadkaLineup::Twelve);
+    for (const auto& Older:{Signed(V1),V2,V3,V4,V5})
+    {
+        assert(F.Restore(Older) && C.Installed.at("headlights")==0);
+        const auto Stable=F.Encode();
+        Select(F,"headlights",2);
+        const auto New=F.Encode();
+        assert(New.starts_with("P35WHEELS 6\n") && F.Restore(New));
+        assert(C.Installed.at("headlights")==2);
+        Select(F,"headlights",0);
+        assert(F.Encode()==Stable);
+        assert(F.Restore(New));
+    }
+}
+
+void CheckLights(const Catalog& Source)
+{
+    FleetWheels F;
+    auto& C=F.Menu;
+    Init(F,Source,PosadkaLineup::Ten);
+    const auto Stock=F.Encode();
+    C.Do(Action::Open,C.SectionOf("headlights"));
+    C.Do(Action::PickOption,1);
+    assert(C.Pending() && C.Visible().at("headlights")==1);
+    C.Comparing=true;
+    C.Do(Action::Apply);
+    F.Commit();
+    assert(C.Visible().at("headlights")==0 && F.Encode()==Stock);
+    C.Close();
+    Select(F,"headlights",1);
+    const auto First=F.Encode();
+    assert(First.starts_with("P35WHEELS 6\n") && First.find("samara ")==First.npos);
+    Init(F,Source,PosadkaLineup::Twelve);
+    assert(C.Installed.at("headlights")==0);
+    Select(F,"headlights",2);
+    const auto Both=F.Encode();
+    const std::string Rows="headlights vaz2110 1\nheadlights vaz2112 2\n";
+    const auto At=Both.find(Rows);
+    assert(At!=Both.npos && F.Restore(Both));
+    for (int Kit:{1,2,0})
+    {
+        Select(F,"kit",Kit);
+        assert(C.Installed.at("headlights")==2);
+        assert(F.Restore(F.Encode()) && C.Installed.at("headlights")==2);
+        for (const auto& P:Parts) assert(C.Installed.at(P.Id)==Kit);
+    }
+    assert(F.Encode()==Both);
+    const auto Installed=C.Installed;
+    for (int V:{-1,3})
+    {
+        C.Installed.at("headlights")=V;
+        C.Installed.at("rims")=4;
+        F.Commit();
+        assert(F.Encode()==Both);
+    }
+    C.Installed.erase("headlights");
+    C.Installed["unknown"]=2;
+    F.Commit();
+    assert(F.Encode()==Both);
+    C.Installed=Installed;
+    C.Do(Action::Open,C.SectionOf("headlights"));
+    C.Do(Action::PickOption,1);
+    const auto Preview=C.Draft;
+    const auto Reject=[&](const std::string& Bytes)
+    {
+        assert(!F.Restore(Bytes) && F.Encode()==Both && C.Editing && C.Installed==Installed && C.Draft==Preview);
+    };
+    for (const char* Wrong:{"headlights vaz2112 -1","headlights vaz2110 0","headlights vaz2112 3",
+        "headlights vaz2110 01","headlights vaz2112 2 1","headlights vaz2110 4294967296","headlights torp 1",
+        "headlights vaz2110 1\nheadlights vaz2110 2","headlights vaz2112 2\nheadlights vaz2110 1"})
+        Reject(Signed(Both.substr(0,At)+Wrong+"\n"));
+    Reject(Signed("P35WHEELS 5\n"+Both.substr(Both.find('\n')+1)));
+    Reject(Both.substr(0,At+Rows.size()-1));
+    auto Damaged=Both;
+    Damaged[At+Rows.size()-2]='1';
+    Reject(Damaged);
+    assert(F.Restore(Both) && C.Draft==Installed && !C.Editing);
+    Select(F,"headlights",0);
+    assert(F.Encode()==First);
+    Init(F,Source,PosadkaLineup::Ten);
+    assert(C.Installed.at("headlights")==1);
+    Select(F,"headlights",0);
+    assert(F.Encode()==Stock);
 }
 
 void OldTwelve(const Catalog& Source)
@@ -416,11 +511,13 @@ void Maximum(const Catalog& Source)
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
+        if (PosadkaLineup::TenFamily(Id)) Select(F,"headlights",2);
     }
     const auto Profile=F.Encode();
+    assert(Profile.starts_with("P35WHEELS 6\n"));
     FleetWheels Copy;
     assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 189 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 297 combinations, v1-v6, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -430,6 +527,7 @@ int main()
     const auto Source=PosadkaFixture::Read(Stamps);
     for (int Id:{2,3,12,13,14,15,16}) CheckShop(Source,Id);
     CheckProfiles(Source);
+    CheckLights(Source);
     OldTwelve(Source);
     Replacement(Source);
     Maximum(Source);
