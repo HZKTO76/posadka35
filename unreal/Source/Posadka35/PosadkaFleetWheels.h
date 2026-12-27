@@ -103,9 +103,8 @@ struct FleetWheels
         Next.Installed=Parts(Saved[Model].Options);
         if (Compact) PosadkaMatiz::Populate(Next,Body);
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
-        // На сменном кузове 2109 остаётся прежняя ступица, но крепления
-        // штатного обвеса не совпадают. Его профиль дожидается родного кузова.
-        SamaraId=PosadkaLineup::Samara(Cover) && (FactoryShell || Cover!=PosadkaLineup::SamaraBase) ? Cover : 0;
+        // При смене кузова конфигурация обвеса остаётся в профиле.
+        SamaraId=PosadkaLineup::SamaraKit(Cover,FactoryShell) ? Cover : 0;
         if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId);
         Next.Draft=Next.Installed;
         Next.WheelLacquer=Saved[Model].Wheels;
@@ -279,7 +278,7 @@ struct FleetWheels
         SamaraKits Loaded{};
         if (V5) for (int Id=1;Id<PosadkaLineup::Count;++Id)
         {
-            if (!PosadkaLineup::Samara(Id) || !In.starts_with(SamaraRow)) continue;
+            if (!PosadkaLineup::SamaraKit(Id) || !In.starts_with(SamaraRow)) continue;
             const std::string_view Name=PosadkaLineup::Cars[Id].Spec.Type;
             if (!In.substr(SamaraRow.size()).starts_with(Name)) continue;
             In.remove_prefix(SamaraRow.size()+Name.size());

@@ -738,7 +738,7 @@ void APosadkaMode::SelectCar(int32 Index)
     };
     const bool Imported=!PosadkaLineup::SplitRims(Variant) && Config->HasField(TEXT("localOverride"));
     if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover,
-        Variant!=PosadkaLineup::SamaraBase || !Config->HasField(TEXT("localOverride"))))
+        !Config->HasField(TEXT("localOverride"))))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -1648,7 +1648,8 @@ void APosadkaMode::CheckWorld()
                  0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
         if (!I) continue;
-        if (PosadkaLineup::Samara(I) && GaugeNeedles.Num()>0)
+        if (PosadkaLineup::SamaraKit(I) && (I>=PosadkaLineup::Original ||
+            !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"))))
         {
             auto& Menu=FleetWheels.Menu;
             if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей Самары"); return; }
@@ -1666,6 +1667,16 @@ void APosadkaMode::CheckWorld()
                     {
                         Error=TEXT("Ошибка примерки противотуманных фар Самары");
                         return;
+                    }
+                    if (Fogs)
+                    {
+                        const auto Fog=PosadkaSamara::FogPosition(I);
+                        for (int32 K=0;K<2;++K)
+                            if (!FogBeams[K]->GetRelativeLocation().Equals(FVector(Fog.X,K ? Fog.Y : -Fog.Y,Fog.Z),.01))
+                            {
+                                Error=TEXT("Противотуманная фара не совпала с бампером");
+                                return;
+                            }
                     }
                     for (const auto& Slot:PosadkaSamara::Parts)
                     {

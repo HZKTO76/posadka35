@@ -230,13 +230,13 @@ static bool CustomBody(const FString& File,const FString& Id)
     return FPaths::FileExists(FPaths::GetPath(FPaths::GetPath(File)) / (Id+TEXT("_source.json")));
 }
 
-// «Клин» проходит через BakePanel, 2108 и 21099 через BakeVersions.
+// «Клин» и «Торпеда» проходят через BakePanel, 2108 и 21099 через BakeVersions.
 // Сменные модули строятся только после штамповки штатной панели.
 static bool BakeSamaraKits(int Id,int Panel,const std::vector<FSection>& Original,
                            const std::vector<FRefinedSection>& Source)
 {
     const auto* Slot=PosadkaSamara::ForPanel(Panel);
-    if (!Slot || !PosadkaLineup::Samara(Id)) return true;
+    if (!Slot || !PosadkaLineup::SamaraKit(Id)) return true;
     for (int Style=1;Style<Slot->Count;++Style)
     {
         auto Storage=Source;

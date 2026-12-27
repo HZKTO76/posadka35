@@ -65,13 +65,12 @@ void APosadkaMode::UpdateLenses(bool bRebind)
         // остаются на кузове и повторно используются после смены панели.
         if (FogLens && FogBeams.IsEmpty())
         {
-            constexpr auto Center=PosadkaSamara::FogCenter;
             for (const int32 Side:{-1,1})
             {
                 auto* Beam=NewObject<USpotLightComponent>(Car);
                 Beam->SetupAttachment(Car->Body);
                 Beam->SetMobility(EComponentMobility::Movable);
-                Beam->SetRelativeLocationAndRotation(FVector(Center.X,Side*Center.Y,Center.Z),FRotator(-4.,Side*12.,0.));
+                Beam->SetRelativeRotation(FRotator(-4.,Side*12.,0.));
                 Beam->SetIntensityUnits(ELightUnits::Lumens);
                 Beam->SetIntensity(420.f);
                 Beam->SetLightColor(FLinearColor(1.f,.84f,.61f));
@@ -84,6 +83,14 @@ void APosadkaMode::UpdateLenses(bool bRebind)
                 Beam->RegisterComponent();
                 FogBeams.Add(Beam);
             }
+        }
+        // На 2114 линзы ниже и ближе к центру. Два компонента общие
+        // для всех бамперов, поэтому обновляем положение при каждой смене.
+        if (FogLens)
+        {
+            const auto Center=PosadkaSamara::FogPosition(Variant);
+            for (int32 K=0;K<FogBeams.Num();++K)
+                FogBeams[K]->SetRelativeLocation(FVector(Center.X,K ? Center.Y : -Center.Y,Center.Z));
         }
         // Лампы багажника разделяют один дальний пучок. При снятии комплекта
         // компонент гасим и повторно используем при следующей установке.

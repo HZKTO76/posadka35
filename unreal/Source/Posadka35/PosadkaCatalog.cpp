@@ -174,8 +174,8 @@ void APosadkaMode::WarmCatalog()
     const auto& Cars=Data->GetArrayField(TEXT("vehicles"));
     for (int Id=0;Id<PosadkaLineup::Count;++Id)
     {
-        if (!PosadkaLineup::Samara(Id)) continue;
-        if (Id==PosadkaLineup::SamaraBase && Cars[Id]->AsObject()->HasField(TEXT("localOverride"))) continue;
+        if (!PosadkaLineup::SamaraKit(Id)) continue;
+        if (Id<PosadkaLineup::Original && Cars[Id]->AsObject()->HasField(TEXT("localOverride"))) continue;
         for (const auto& Slot:PosadkaSamara::Parts)
             for (int N=1;N<Slot.Count;++N) Collect(PosadkaSamara::Asset(Id,Slot.Panel,N));
     }

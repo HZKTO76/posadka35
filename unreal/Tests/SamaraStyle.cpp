@@ -21,7 +21,7 @@ void Init(FleetWheels& F,const Catalog& Source,int Id,bool FactoryShell=true)
 {
     assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Centre(Id,1),Centre(Id,3),false,
                   Id==Matiz,Id==Niva,PosadkaLineup::PressedDisc(Id) ? Id : 0,FactoryShell));
-    assert(F.Menu.SamaraBody()==(PosadkaLineup::Samara(Id) && (Id!=2 || FactoryShell)));
+    assert(F.Menu.SamaraBody()==(PosadkaLineup::SamaraKit(Id,FactoryShell)));
     assert(!F.Menu.Editing && F.Menu.Draft==F.Menu.Installed);
 }
 
@@ -225,6 +225,22 @@ void CheckProfiles(const Catalog& Source)
         Select(F,"kit",0);
     }
     assert(F.Encode()==V4);
+    // Ранние профили v5 не содержат строки 2114. Обвес на 2109
+    // сохраняется при замене 2114 на внешнюю модель и обратно.
+    Init(Copy,Source,3);
+    assert(Copy.Restore(V5) && Copy.Encode()==V5);
+    for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==0);
+    Select(Copy,"kit",2);
+    const auto Updated=Copy.Encode();
+    assert(Updated.find("samara klin 1 0 0\nsamara torp 2 2 2\nsamara vaz2108")!=Updated.npos);
+    Init(Copy,Source,3,false);
+    assert(!Copy.Menu.HasBodyKit() && Copy.Restore(Updated));
+    Copy.Commit();
+    assert(Copy.Encode()==Updated);
+    Init(Copy,Source,3);
+    for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
+    Select(Copy,"kit",0);
+    assert(Copy.Encode()==V5);
     // У «Самары» может быть общий файл только с одной из двух машин.
     for (int Other:{Matiz,Niva})
     {
@@ -310,7 +326,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{2,12,13})
+    for (int Id:{2,3,12,13})
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -318,7 +334,7 @@ void Maximum(const Catalog& Source)
     const auto Profile=F.Encode();
     FleetWheels Copy;
     assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 81 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 108 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -326,7 +342,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,12,13}) CheckShop(Source,Id);
+    for (int Id:{2,3,12,13}) CheckShop(Source,Id);
     CheckProfiles(Source);
     Replacement(Source);
     Maximum(Source);

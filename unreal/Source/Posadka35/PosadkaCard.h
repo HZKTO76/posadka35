@@ -105,13 +105,13 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,12,13})
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))
                         {
                             Delta=Shift;
-                            HintText=PosadkaLineup::Samara(Target) ? "Обвесы доступны на «Самаре»" :
+                            HintText=PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
                                 Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
                         }
                     }

@@ -116,18 +116,22 @@ struct Bumper
             Span(25,35,5,24,true);
             Span(25,35,24,End,false);
             Span(35,int(std::size(Levels))-1,-End,End,false);
-            // Площадка под плоский регистрационный знак выступает из изогнутого пояса.
-            constexpr double Rim[][3]={{27.8,6.41,212.5},{27.66,6.34,214.58},{27.32,6.09,214.87},
-                                        {26.,5.52,214.89},{.13,.04,214.91}};
-            Grid(Trim,96,4,[&](double U,double V)
-            {
-                const auto& Row=Rim[std::lround(V*4)];
-                const double T=U*2.*std::numbers::pi;
-                const auto Round=[](double P){return std::copysign(std::pow(std::abs(P),.14),P);};
-                return Vertex(Row[2],Row[0]*Round(std::cos(T)),41.9+Row[1]*Round(std::sin(T)),V<.5 ? Seal : Rib);
-            });
+            Plate(Trim);
         }
         else Span(17,int(std::size(Levels))-1,-End,End,false);
+    }
+    static void Plate(FRefinedSection& Trim)
+    {
+        // Площадка под плоский регистрационный знак выступает из изогнутого пояса.
+        constexpr double Rim[][3]={{27.8,6.41,212.5},{27.66,6.34,214.58},{27.32,6.09,214.87},
+                                    {26.,5.52,214.89},{.13,.04,214.91}};
+        Grid(Trim,96,4,[&](double U,double V)
+        {
+            const auto& Row=Rim[std::lround(V*4)];
+            const double T=U*2.*std::numbers::pi;
+            const auto Round=[](double P){return std::copysign(std::pow(std::abs(P),.14),P);};
+            return Vertex(Row[2],Row[0]*Round(std::cos(T)),41.9+Row[1]*Round(std::sin(T)),V<.5 ? Seal : Rib);
+        });
     }
 };
 

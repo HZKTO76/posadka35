@@ -299,7 +299,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
         assert(Version>=0 && Version<PosadkaLineup::Count && PosadkaLineup::Cars[Version].Source==Model);
         const bool Trail=Expedition && PosadkaNiva::TrailPanel(Panel);
         int Style=int(Trail);
-        if (PosadkaLineup::Samara(Version))
+        if (PosadkaLineup::SamaraKit(Version))
             for (std::size_t I=0;I<Kit.size();++I)
                 if (Panel==PosadkaSamara::Parts[I].Panel) Style=Kit[I];
         if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
@@ -321,6 +321,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
+            if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==(Style==1));
             if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
                 assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
             else if (PosadkaLineup::RequiresEnamel(Version,Panel))
@@ -363,7 +364,7 @@ int main(int argc,char** argv)
     {
         // --samara=120 задаёт отдельно передний бампер, задний и решётку.
         constexpr std::string_view Flag="--samara=";
-        if (!PosadkaLineup::Samara(Version) || !Option.starts_with(Flag) ||
+        if (!PosadkaLineup::SamaraKit(Version) || !Option.starts_with(Flag) ||
             Option.size()!=Flag.size()+Kit.size()) return 1;
         for (std::size_t I=0;I<Kit.size();++I) Kit[I]=Option[Flag.size()+I]-'0';
         if (!PosadkaSamara::Valid(Kit)) return 1;

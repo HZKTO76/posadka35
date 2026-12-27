@@ -56,6 +56,12 @@ inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
 inline constexpr int SamaraBase=2, Torp=3;
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Id==Torp; }
+// У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
+// Производные кузова 2108 и 21099 по-прежнему используют свои панели.
+inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
+{
+    return (Samara(Id) || Id==Torp) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
+}
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
     auto L=PosadkaFleet::Cabin(Cars[Id].Source);

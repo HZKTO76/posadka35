@@ -3,6 +3,9 @@
 #include "P35SamaraFrontKit.h"
 #include "P35SamaraRearKit.h"
 #include "P35SamaraGrille.h"
+#include "P35TorpFrontKit.h"
+#include "P35TorpRearKit.h"
+#include "P35TorpGrilleKit.h"
 
 namespace PosadkaBake::SamaraKits
 {
@@ -10,7 +13,7 @@ namespace PosadkaBake::SamaraKits
 // материал номера и место крепления у кузова сохраняются при замене.
 inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
-    if (!PosadkaLineup::Samara(Id) || Parts.size()!=Storage.size()) return false;
+    if (!PosadkaLineup::SamaraKit(Id) || Parts.size()!=Storage.size()) return false;
     if (!Style) return true;
     const auto* Slot=PosadkaSamara::ForPanel(Panel);
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
@@ -19,20 +22,23 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
         return std::size_t(std::find_if(Parts.begin(),Parts.end(),[=](const FSection& P)
             {return P.Material==Mat;})-Parts.begin());
     };
+    const bool Torp=Id==PosadkaLineup::Torp;
     const auto Trim=Find(1);
     if (Trim>=Parts.size()) return false;
     if (Panel==7)
     {
-        if (!SamaraGrille::Apply(Id,Style,Storage[Trim])) return false;
+        if (Torp ? !TorpGrilleKit::Apply(Style,Storage[Trim]) :
+                   !SamaraGrille::Apply(Id,Style,Storage[Trim])) return false;
     }
     else
     {
-        const auto Paint=Find(Id==13 ? 21 : 19);
+        const auto Paint=Find(Torp ? 20 : Id==13 ? 21 : 19);
         if (Paint>=Parts.size()) return false;
         if (Panel==2)
         {
             FRefinedSection Lamps;
-            if (!SamaraFrontKit::Apply(Id,Style,Storage[Paint],Storage[Trim],&Lamps)) return false;
+            if (Torp ? !TorpFrontKit::Apply(Style,Storage[Paint],Storage[Trim],&Lamps) :
+                       !SamaraFrontKit::Apply(Id,Style,Storage[Paint],Storage[Trim],&Lamps)) return false;
             if (Style==1)
             {
                 if (Lamps.Indices.empty() || Find(3)<Parts.size()) return false;
@@ -40,7 +46,8 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
                 Parts.push_back(Storage.back().View(3));
             }
         }
-        else if (Panel!=3 || !SamaraRearKit::Apply(Id,Style,Storage[Paint],Storage[Trim])) return false;
+        else if (Panel!=3 || (Torp ? !TorpRearKit::Apply(Style,Storage[Paint],Storage[Trim]) :
+                                    !SamaraRearKit::Apply(Id,Style,Storage[Paint],Storage[Trim]))) return false;
         Parts[Paint]=Storage[Paint].View(Parts[Paint].Material);
     }
     Parts[Trim]=Storage[Trim].View(1);

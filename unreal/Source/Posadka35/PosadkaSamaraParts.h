@@ -9,6 +9,10 @@ namespace PosadkaSamara
 {
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
+inline constexpr PosadkaFleet::Point FogPosition(int Id)
+{
+    return Id==PosadkaLineup::Torp ? PosadkaFleet::Point{208.25,53.20,29.85} : FogCenter;
+}
 inline constexpr bool FogEnabled(bool RoadLights,bool Lens,bool Attached)
 {
     return RoadLights && Lens && Attached;
@@ -32,7 +36,7 @@ inline constexpr bool Valid(const Setup& Trim)
 inline std::string Asset(int Id,int Panel,int Style)
 {
     const auto* P=ForPanel(Panel);
-    if (!PosadkaLineup::Samara(Id) || !P || Style<0 || Style>=P->Count) return {};
+    if (!PosadkaLineup::SamaraKit(Id) || !P || Style<0 || Style>=P->Count) return {};
     const std::string Name=std::string("panel_")+PosadkaLineup::Cars[Id].Spec.Type+"_"+std::to_string(Panel);
     return Style ? Name+"_style"+std::to_string(Style) : Name;
 }
