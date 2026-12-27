@@ -1,0 +1,333 @@
+// Проверяем твёрдую опору и свободное место у двери до передачи управления.
+#include "PosadkaWalker.h"
+
+#include "PosadkaCabin.h"
+#include "PosadkaCar.h"
+#include "PosadkaHero.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/CameraTypes.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#endif
+
+namespace PosadkaWalk
+{
+constexpr float Radius = 33.f;
+constexpr float HalfHeight = 89.f;
+constexpr double MaxExitSpeed = 30.; // см/с, включая боковое скольжение и падение
+
+// Азимут корпуса определяет фактическое движение. При остановке и при прыжке
+// на месте мышь может обойти персонажа, не вращая его вслед за камерой.
+static double BodyYaw(double Current, const FVector& Velocity, float Dt)
+{
+    if (Velocity.SizeSquared2D() < 25.) return Current;
+    const double Delta = FRotator::NormalizeAxis(Velocity.Rotation().Yaw - Current);
+    const double Limit = 420. * Dt;
+    return Current + FMath::Clamp(Delta*(1.-FMath::Exp(-12.*Dt)), -Limit, Limit);
+}
+
+// К препятствию подходим без задержки, после освобождения места отводим
+// камеру назад плавно. При любом FPS остаёмся перед точкой контакта.
+static float CameraFraction(float Previous, float Clear, float Dt)
+{
+    return FMath::Min(Clear, 1.f - (1.f-Previous)*FMath::Exp(-8.f*Dt));
+}
+
+// Расстояние до края кузова. Через пол, с крыши и из соседнего здания сесть нельзя.
+static bool WithinReach(double X, double Y, double Z, int Model=0)
+{
+    const auto& Parked=PosadkaLineup::Layout(Model).Parked;
+    const double DX = FMath::Max(0., FMath::Abs(X) - Parked.X);
+    const double DY = FMath::Max(0., FMath::Abs(Y) - Parked.Y);
+    return FMath::Abs(Z - HalfHeight) < 60. && DX*DX + DY*DY <= 130.*130.;
+}
+
+static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Out)
+{
+    UWorld* World = Car.GetWorld();
+    const FVector Origin = Car.GetActorLocation();
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaExit), false, &Car);
+    const FCollisionShape Capsule = FCollisionShape::MakeCapsule(Radius, HalfHeight);
+    const auto& Cabin=PosadkaLineup::Layout(Car.VersionIndex());
+    const double Door=Cabin.Driver.X+38., Side=Cabin.Parked.Y+66.;
+    // Стояночный бокс появится после выхода. На косогоре он наклонён вместе с
+    // автомобилем, поэтому учитываем проекцию вертикальной капсулы на его ось Y.
+    const FTransform Pose=Car.GetActorTransform();
+    const double Span=Radius+(HalfHeight-Radius)*FMath::Abs(Pose.InverseTransformVectorNoScale(FVector::UpVector).Y);
+    // Водительская дверь слева. Когда она заблокирована, проверяем правую и задние.
+    for (const double X : {Door, Door-99., Door+78.})
+    {
+        for (const double Y : {-Side, Side})
+        {
+            const FVector Base = Origin + Facing.RotateVector(FVector(X,Y,0));
+            FHitResult Hit;
+            if (!World->SweepSingleByChannel(Hit, Base + FVector(0,0,155), Base + FVector(0,0,30),
+                    FQuat::Identity, ECC_Pawn, Capsule, Params)) continue;
+            if (Hit.bStartPenetrating || Hit.ImpactNormal.Z < .75 ||
+                FMath::Abs(Hit.Location.Z - Base.Z - HalfHeight) > 40.) continue;
+            const FVector Candidate = Hit.Location + FVector(0,0,2);
+            const FVector Local=Pose.InverseTransformPosition(Candidate);
+            if (FMath::Abs(Local.Y)<=Cabin.Parked.Y+Span ||
+                !WithinReach(Local.X,Local.Y,Local.Z,Car.VersionIndex())) continue;
+            if (World->OverlapBlockingTestByChannel(Candidate, FQuat::Identity, ECC_Pawn, Capsule, Params)) continue;
+            // Не телепортируемся за ограду, даже если снаружи капсула помещается.
+            const FVector From = Origin + FVector(0,0,HalfHeight);
+            if (World->SweepTestByChannel(From, Candidate, FQuat::Identity, ECC_Pawn,
+                                         FCollisionShape::MakeSphere(Radius), Params)) continue;
+            Out = Candidate;
+            return true;
+        }
+    }
+    return false;
+}
+}
+
+APosadkaWalker::APosadkaWalker()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    bUseControllerRotationYaw = true;
+    GetCapsuleComponent()->InitCapsuleSize(PosadkaWalk::Radius, PosadkaWalk::HalfHeight);
+    BaseEyeHeight = 76.f;
+    Eyes = CreateDefaultSubobject<UCameraComponent>(TEXT("Eyes"));
+    Eyes->SetupAttachment(GetCapsuleComponent());
+    Eyes->SetRelativeLocation(FVector(0,0,BaseEyeHeight));
+    Eyes->bUsePawnControlRotation = true;
+    Eyes->SetFieldOfView(86.f);
+    Hero = CreateDefaultSubobject<UPosadkaHero>(TEXT("Hero"));
+    Hero->SetupAttachment(GetCapsuleComponent());
+    Hero->SetRelativeLocation(FVector(0,0,-PosadkaWalk::HalfHeight));
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    Movement->MaxWalkSpeed = 200.f;
+    Movement->MaxAcceleration = 1350.f;
+    Movement->BrakingDecelerationWalking = 1150.f;
+    Movement->JumpZVelocity = 335.f;
+    Movement->AirControl = .24f;
+    Movement->MaxStepHeight = 36.f;
+}
+
+void APosadkaWalker::BeginPlay()
+{
+    Super::BeginPlay();
+    // В BeginPlay компонента создаются дочерние меши, скрываем всю иерархию.
+    Hero->SetVisibility(false, true);
+}
+
+bool APosadkaWalker::HasHero() const
+{
+    return IsValid(Hero) && Hero->Ready();
+}
+
+bool APosadkaWalker::ToggleView()
+{
+    if (!bThirdPerson && !HasHero()) return false;
+    bThirdPerson = !bThirdPerson;
+    bUseControllerRotationYaw = !bThirdPerson;
+    Hero->SetVisibility(bThirdPerson, true);
+    ZoomTarget = Zoom = 0.f;
+    ArmFraction = 1.f;
+    return true;
+}
+
+void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime, OutResult);
+    if (!bThirdPerson) return;
+    const FRotator View = GetControlRotation();
+    // При приближении смещаем оптическую ось с плеча к лицу, сужаем угол
+    // и оставляем запас для дыхания и поворота головы в анимации.
+    const double Near = Zoom;
+    const FVector Pivot = GetActorLocation() + FVector(0,0,134.+28.*Near-PosadkaWalk::HalfHeight)
+                          + GetActorForwardVector()*(7.*Near);
+    const FVector Offset = View.RotateVector(FVector(-285.+189.*Near, 38.*(1.-Near), 0));
+    FHitResult Hit;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaShoulder), false, this);
+    const bool bBlocked = GetWorld()->SweepSingleByChannel(Hit, Pivot, Pivot+Offset,
+        FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(17.f), Params);
+    ArmFraction = PosadkaWalk::CameraFraction(ArmFraction, bBlocked ? Hit.Time : 1.f, DeltaTime);
+    OutResult.Location = Pivot + Offset*ArmFraction;
+    OutResult.Rotation = View;
+    OutResult.FOV = 75.f - 33.f*Zoom;
+
+    // В тесном углу камера может оказаться внутри куртки. Разные пороги
+    // скрытия и возврата исключают мигание у самой границы.
+    const bool bShow = Offset.Size()*ArmFraction > (Hero->IsVisible() ? 45. : 56.);
+    if (Hero->IsVisible() != bShow) Hero->SetVisibility(bShow, true);
+}
+
+APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC)
+{
+    if (!IsValid(Car) || !IsValid(PC) || PC->GetPawn() != Car || !PC->HasAuthority() ||
+        Car->IsParked() || Car->GetVelocity().SizeSquared() > FMath::Square(PosadkaWalk::MaxExitSpeed) ||
+        Car->GetActorUpVector().Z < .85) return nullptr;
+
+    const FRotator Facing(0, Car->GetActorRotation().Yaw, 0);
+    FVector Location;
+    if (!PosadkaWalk::FindExit(*Car, Facing, Location)) return nullptr;
+    FActorSpawnParameters Spawn;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+    APosadkaWalker* Walker = Car->GetWorld()->SpawnActor<APosadkaWalker>(Location, Facing, Spawn);
+    if (!Walker) return nullptr;
+
+    // На стоянке кузов блокирует персонажа и орбитальную камеру.
+    UBoxComponent* Box = NewObject<UBoxComponent>(Car);
+    Walker->ParkedCollision = Box;
+    Box->SetupAttachment(Car->GetRootComponent());
+    const auto& Parked=PosadkaLineup::Layout(Car->VersionIndex()).Parked;
+    Box->InitBoxExtent(FVector(Parked.X,Parked.Y,Parked.Z));
+    Box->SetRelativeLocation(FVector(0,0,Parked.Z));
+    Box->CanCharacterStepUpOn=ECB_No;
+    Box->SetCanEverAffectNavigation(false);
+    Box->SetGenerateOverlapEvents(false);
+    Box->SetCollisionObjectType(ECC_WorldDynamic);
+    Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Box->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+    Box->SetCollisionResponseToChannel(ECC_Camera,ECR_Block);
+    Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Box->RegisterComponent();
+
+    Car->SetParked(true);
+    PC->Possess(Walker);
+    if (PC->GetPawn() != Walker)
+    {
+        Walker->Destroy();
+        Car->SetParked(false);
+        if (PC->GetPawn() != Car) PC->Possess(Car);
+        return nullptr;
+    }
+    PC->SetControlRotation(Facing);
+    PC->SetViewTarget(Walker);
+    return Walker;
+}
+
+bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
+{
+    if (!IsValid(Car) || !Car->IsParked() || !GetCharacterMovement()->IsMovingOnGround()) return false;
+    const FVector Local = Car->GetActorTransform().InverseTransformPosition(GetActorLocation());
+    if (!PosadkaWalk::WithinReach(Local.X, Local.Y, Local.Z, Car->VersionIndex())) return false;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaEnter), false, this);
+    Params.AddIgnoredActor(Car);
+    return !GetWorld()->SweepTestByChannel(GetActorLocation(),Car->GetActorLocation()+FVector(0,0,PosadkaWalk::HalfHeight),
+        FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(PosadkaWalk::Radius),Params);
+}
+
+bool APosadkaWalker::Return(APosadkaCar* Car, APlayerController* PC, bool bForce)
+{
+    if (!IsValid(PC) || !IsValid(Car) || PC->GetPawn() != this || !PC->HasAuthority() ||
+        !IsValid(ParkedCollision) || ParkedCollision->GetOwner() != Car || (!bForce && !CanReturn(Car)))
+        return false;
+    PC->Possess(Car);
+    if (PC->GetPawn() != Car)
+    {
+        if (PC->GetPawn() != this) PC->Possess(this);
+        return false;
+    }
+    if (bThirdPerson) ToggleView();
+    Car->SetParked(false);
+    PC->SetControlRotation(FRotator(0,Car->GetActorRotation().Yaw,0));
+    PC->SetViewTarget(Car);
+    Destroy();
+    return true;
+}
+
+void APosadkaWalker::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (IsValid(ParkedCollision)) ParkedCollision->DestroyComponent();
+    ParkedCollision = nullptr;
+    Super::EndPlay(Reason);
+}
+
+void APosadkaWalker::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    APlayerController* PC = Cast<APlayerController>(GetController());
+    if (!PC || !PC->IsLocalController()) return;
+    if (PC->WasInputKeyJustPressed(EKeys::V)) ToggleView();
+    if (bThirdPerson)
+    {
+        float Steps = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+        if (FMath::IsNearlyZero(Steps))
+            Steps = float(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))
+                  - float(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown));
+        ZoomTarget = FMath::Clamp(ZoomTarget + .125f*Steps, 0.f, 1.f);
+        Zoom += (ZoomTarget-Zoom)*(1.f-FMath::Exp(-10.f*DeltaSeconds));
+        const FVector V = GetVelocity();
+        const double Yaw = GetActorRotation().Yaw;
+        const double Turned = PosadkaWalk::BodyYaw(Yaw, V, DeltaSeconds);
+        if (Turned != Yaw) SetActorRotation(FRotator(0,Turned,0));
+        Hero->Advance(DeltaSeconds, float(V.Size2D()), float(V.Z), GetCharacterMovement()->IsFalling());
+    }
+    float DX = 0, DY = 0;
+    PC->GetInputMouseDelta(DX, DY);
+    FRotator View = PC->GetControlRotation();
+    const double Sensitivity = .14 - .07*Zoom;
+    View.Yaw += DX * Sensitivity;
+    View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) - DY*Sensitivity,
+                              bThirdPerson ? -70. : -83., bThirdPerson ? 48. : 83.);
+    View.Roll = 0;
+    PC->SetControlRotation(View);
+    const auto Down = [PC](const FKey& Key) { return PC->IsInputKeyDown(Key); };
+    const FVector Axis(int(Down(EKeys::W))-int(Down(EKeys::S)), int(Down(EKeys::D))-int(Down(EKeys::A)), 0);
+    GetCharacterMovement()->MaxWalkSpeed = Down(EKeys::LeftShift) || Down(EKeys::RightShift) ? 550.f : 200.f;
+    AddMovementInput(FRotator(0,View.Yaw,0).RotateVector(Axis.GetSafeNormal()));
+    if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) Jump();
+    if (!Down(EKeys::SpaceBar)) StopJumping();
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPosadkaShoulderTest, "Posadka35.Walker.Shoulder",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPosadkaShoulderTest::RunTest(const FString& Parameters)
+{
+    using PosadkaWalk::BodyYaw;
+    using PosadkaWalk::CameraFraction;
+    TestTrue(TEXT("В покое корпус не вращается"), BodyYaw(34.,FVector::ZeroVector,.1f)==34.);
+    TestTrue(TEXT("Прыжок на месте сохраняет направление"), BodyYaw(34.,FVector(0,0,230),.1f)==34.);
+    TestTrue(TEXT("Короткая дуга через 180 градусов"), BodyYaw(179.,FVector(-100,-2,0),.01f)>179.);
+    const double First = BodyYaw(0.,FVector(0,200,0),.01f);
+    TestTrue(TEXT("Вместо скачка ограниченный поворот"), First>0. && First<=4.21);
+    const float Hit = CameraFraction(1.f,.22f,.01f);
+    TestTrue(TEXT("Камера останавливается перед стеной"), Hit<=.22f);
+    const float Back = CameraFraction(Hit,1.f,.04f);
+    TestTrue(TEXT("После стены плечо возвращается плавно"), Back>Hit && Back<1.f);
+    const float Half = CameraFraction(Hit,1.f,.02f);
+    TestTrue(TEXT("Возврат не зависит от FPS"), FMath::IsNearlyEqual(Back,CameraFraction(Half,1.f,.02f),1.e-5f));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPosadkaDoorTest, "Posadka35.Walker.DoorDistance",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FPosadkaDoorTest::RunTest(const FString& Parameters)
+{
+    using PosadkaWalk::WithinReach;
+    TestTrue(TEXT("У водительской двери"), WithinReach(14,-155,91));
+    TestTrue(TEXT("На бордюре у пассажирской двери"), WithinReach(14,155,108));
+    TestTrue(TEXT("За багажником"), WithinReach(-298,0,91));
+    TestFalse(TEXT("За пределами досягаемости"), WithinReach(0,240,91));
+    TestFalse(TEXT("По диагонали от бампера"), WithinReach(311,186,91));
+    TestFalse(TEXT("На крыше"), WithinReach(0,0,232));
+    TestFalse(TEXT("Ниже машины"), WithinReach(0,0,-35));
+    for (int I=0;I<PosadkaLineup::Count;++I)
+    {
+        const auto& Cabin=PosadkaLineup::Layout(I);
+        for (double Side : {-1.,1.})
+        {
+            TestTrue(TEXT("Можно вернуться через любую дверь"),
+                WithinReach(Cabin.Driver.X+38.,Side*(Cabin.Parked.Y+66.),91.,I));
+            TestFalse(TEXT("Далеко от борта"),WithinReach(0,Side*(Cabin.Parked.Y+131.),91.,I));
+        }
+        TestFalse(TEXT("Над крышей"),WithinReach(0,0,Cabin.Parked.Z*2.+PosadkaWalk::HalfHeight,I));
+    }
+    return true;
+}
+#endif

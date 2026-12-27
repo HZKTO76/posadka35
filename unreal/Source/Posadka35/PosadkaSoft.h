@@ -1,0 +1,313 @@
+// Решётка кузова из soft.js. Локальные метры Three.js, X влево, Y вверх, Z вперёд.
+// За движение машины отвечает PosadkaDrive, здесь остаются смещения относительно её пола.
+#pragma once
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace PosadkaSoft
+{
+struct Vec
+{
+    double X=0, Y=0, Z=0;
+    Vec operator+(Vec V) const { return {X+V.X,Y+V.Y,Z+V.Z}; }
+    Vec operator-(Vec V) const { return {X-V.X,Y-V.Y,Z-V.Z}; }
+    Vec operator*(double K) const { return {X*K,Y*K,Z*K}; }
+    double Dot(Vec V) const { return X*V.X+Y*V.Y+Z*V.Z; }
+    double Squared() const { return Dot(*this); }
+};
+
+class Body
+{
+    static constexpr int Nodes=7*5*20, Links=8363;
+    static constexpr double GridStep=1./2200;
+    double H=GridStep;
+    struct Beam
+    {
+        int A, B, Axis;
+        float K, L0, Yield, MaxRatio, Damping, Stop;
+        double Length, Limit;
+        double Strength=0.;
+        bool Broken=false;
+    };
+    struct Node
+    {
+        double Mass, Tie;
+        Vec Velocity, Force;
+    };
+    struct Contact
+    {
+        Vec Point, Normal, Side;
+        double Radius=0, Depth=0, Speed=0, Mass=0, Travel=0, Brake=0;
+    } Wall;
+    std::vector<Vec> Origin, P;
+    std::vector<Node> State;
+    std::vector<Beam> Beams;
+    double Accumulator=0, Age=0, Quiet=0;
+    bool Awake=false;
+    int Fractures=0;
+
+    // Предел текучести и потеря устойчивости листа из tools/wasm/c.c, flow.
+    void Plastic(Beam& B, double Len, double Err, double Rate) const
+    {
+        if (std::abs(Err)>B.Limit*B.Length)
+        {
+            const double Target=Len/(Err>0 ? 1+B.Limit : 1-B.Limit);
+            B.Length=std::clamp(Target,.22*B.L0,double(B.MaxRatio)*B.L0);
+            const double Fold=1-B.Length/B.L0;
+            const double Scale=Fold>0 ? 1-.45*std::min(1.,Fold*9)+3.4*std::max(0.,Fold-.5)
+                                       : 1+std::min(.6,-Fold*1.6);
+            B.Limit=B.Yield*Scale;
+        }
+        else if (Err<-.004*B.Length && Rate>.4) B.Length+=Err*(H==GridStep ? .005 : .0025);
+    }
+
+    void Springs()
+    {
+        constexpr Vec Axes[]={{},{1,0,0},{0,1,0},{0,0,1}};
+        for (auto& B:Beams)
+        {
+            if (B.Broken) continue;
+            Node& A=State[B.A];
+            Node& D=State[B.B];
+            const Vec Edge=P[B.B]-P[B.A];
+            const double Len=std::sqrt(Edge.Squared()+1e-12);
+            const double Rate=(D.Velocity-A.Velocity).Dot(Edge)/Len;
+            const double Cap=.4*B.K*B.Limit*B.Length;
+            const double Err=Len-B.Length;
+            const double Axial=B.K*Err+std::clamp(B.Damping*Rate,-Cap,Cap);
+            // Точечные сварные связи обшивки рвутся от растяжения. После
+            // смятия остаётся меньший запас прочности. Осевые лонжероны и
+            // связи клетки салона продолжают работать в пластическом режиме.
+            if (B.Strength>0. && Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.) &&
+                Len>B.L0*(1.+1.65*B.Yield))
+            {
+                B.Broken=true;
+                ++Fractures;
+                continue;
+            }
+            Vec F=Edge*(Axial/Len);
+            if (B.Axis)
+            {
+                // Упор не даёт соседним слоям свободно пройти друг сквозь друга.
+                const Vec Axis=Axes[B.Axis];
+                const double Gap=.28*B.L0-Edge.Dot(Axis);
+                if (Gap>0) F=F-Axis*(B.Stop*Gap-260*std::min(0.,Rate));
+            }
+            A.Force=A.Force+F;
+            D.Force=D.Force-F;
+            Plastic(B,Len,Err,Rate);
+        }
+    }
+
+    // Скругляем узкую опору и распределяем её по двум соседним рядам решётки,
+    // чтобы столб уже расстояния между узлами не проваливался в зазор.
+    static double Relief(double Offset,double Radius)
+    {
+        const double Edge=std::max(0.,std::abs(Offset)-std::max(0.,Radius-.22));
+        return 1.9*Edge*Edge;
+    }
+
+    void Obstacle()
+    {
+        if (Wall.Speed<=0) return;
+        const double Move=std::min(Wall.Speed*H,Wall.Travel);
+        Wall.Depth+=Move;
+        Wall.Travel-=Move;
+        double Reaction=0;
+        for (int I=0; I<Nodes; ++I)
+        {
+            const Vec Local=P[I]-Wall.Point;
+            const double Side=Local.Dot(Wall.Side);
+            const double Fraction=std::clamp((Wall.Radius+.2-std::abs(Side))/.2,0.,1.);
+            if (Fraction<=0) continue;
+            const double Pen=Wall.Depth-Local.Dot(Wall.Normal)-Relief(Side,Wall.Radius);
+            if (Pen<=0) continue;
+            auto& N=State[I];
+            const double Rate=N.Velocity.Dot(Wall.Normal)-Wall.Speed;
+            const double Pressure=Fraction*std::clamp(Pen*1.2e6*(Rate>0 ? .1 : 1.)-Rate*500.,0.,1.2e5);
+            const Vec Slip=N.Velocity-Wall.Normal*N.Velocity.Dot(Wall.Normal);
+            const double Friction=std::min(.4*Pressure/std::sqrt(Slip.Squared()+1e-9),.25*N.Mass/H);
+            N.Force=N.Force+Wall.Normal*Pressure-Slip*Friction;
+            Reaction+=Pressure;
+        }
+        Wall.Speed=std::min(Wall.Speed-H*Reaction/Wall.Mass,std::sqrt(Wall.Brake*Wall.Travel));
+        if (Wall.Travel<=0 || Age>.16) Wall.Speed=0;
+    }
+
+    void Integrate()
+    {
+        for (auto& N:State) N.Force={};
+        Springs();
+        Obstacle();
+        double Peak=0;
+        const double Drag=Age<.1 ? 12 : 52;
+        for (int I=0; I<Nodes; ++I)
+        {
+            auto& N=State[I];
+            // Пол жёстко связан с локальной системой машины. Стойки и крыша держатся мягче.
+            Vec V=N.Velocity+(N.Force*(1./N.Mass)+(Origin[I]-P[I])*N.Tie)*H;
+            V=V*(1.-H*Drag);
+            const double Speed=V.Squared();
+            if (Speed>6400) V=V*(80./std::sqrt(Speed));
+            if (P[I].Y+V.Y*H<.025) V.Y=(.025-P[I].Y)/H;
+            N.Velocity=V;
+            P[I]=P[I]+V*H;
+            Peak=std::max(Peak,Speed);
+        }
+        Age+=H;
+        Quiet=Wall.Speed<=0 && Peak<.01 ? Quiet+H : 0.;
+        if (Quiet>.02 || Age>.45)
+        {
+            Awake=false;
+            for (auto& N:State) N.Velocity={};
+        }
+    }
+
+public:
+    // P35S v1, little endian. Проверяем все поля до смены машины.
+    bool Load(std::span<const std::uint8_t> Data, double ExpectedKg=0.)
+    {
+        if (Data.size()!=16+Nodes*16+Links*32) return false;
+        std::size_t At=0;
+        auto U16=[&]() { const int V=Data[At]+256*Data[At+1]; At+=2; return V; };
+        auto U32=[&]() { const auto Lo=std::uint32_t(U16()); return Lo|(std::uint32_t(U16())<<16); };
+        auto Float=[&]() { return std::bit_cast<float>(U32()); };
+        if (U32()!=0x53353350u || U32()!=1 || U32()!=Nodes || U32()!=Links) return false;
+        Body Fresh;
+        Fresh.Origin.resize(Nodes);
+        Fresh.State.resize(Nodes);
+        Fresh.Beams.resize(Links);
+        double TotalKg=4.*22.; // Массы колёс в решётку не входят.
+        for (int I=0; I<Nodes; ++I)
+        {
+            const Vec V{Float(),Float(),Float()};
+            const double Mass=Float();
+            if (!(V.Squared()<10 && V.Y>.03 && Mass>.1 && Mass<10)) return false;
+            TotalKg+=Mass;
+            Fresh.Origin[I]=V;
+            const bool Cabin=std::abs(V.Z)<.96 && std::abs(V.X)<.65;
+            Fresh.State[I]={Mass,Cabin ? (V.Y<.6 ? 80000. : 5500.) : 0.,{},{}};
+        }
+        if (ExpectedKg>0 && std::abs(TotalKg-ExpectedKg)>.001) return false;
+        // В коротком свесе «Клина» есть связи длиной всего 4 см. В soft.js
+        // K обратно пропорциональна квадрату длины, а масса узла ограничивает
+        // суммарную жёсткость при шаге H. Допуск учитывает округление float32.
+        double Stiffness[Nodes]{};
+        for (auto& B:Fresh.Beams)
+        {
+            B.A=U16(); B.B=U16();
+            B.K=Float(); B.L0=Float(); B.Yield=Float(); B.MaxRatio=Float();
+            B.Damping=Float();
+            const float Axis=Float();
+            B.Stop=Float();
+            if (!(B.A<Nodes && B.B<Nodes && B.A!=B.B && B.K>0 && B.K<14.e6 && B.L0>.01 && B.L0<1.08 &&
+                  B.Yield>0 && B.Yield<=.31 && B.MaxRatio>=1 && B.MaxRatio<3 && B.Damping>=0 &&
+                  B.Damping<500 && B.Stop>0 && B.Stop<=2.6e6 && Axis>=0 && Axis<=3 && int(Axis)==Axis)) return false;
+            B.Axis=int(Axis);
+            const Vec Mid=(Fresh.Origin[B.A]+Fresh.Origin[B.B])*.5;
+            if (!B.Axis && (std::abs(Mid.Z)>1.38 || std::abs(Mid.X)>.65))
+                B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
+            const Vec Edge=Fresh.Origin[B.B]-Fresh.Origin[B.A];
+            if (std::abs(std::sqrt(Edge.Squared())-B.L0)>.0001) return false;
+            Stiffness[B.A]+=B.K;
+            Stiffness[B.B]+=B.K;
+            // У пары лёгких узлов встречное колебание быстрее колебания
+            // каждого по отдельности. Для него проверяем тот же предел 2,1
+            // с приведённой массой. «Клин» и «Торпеда» требуют двух подшагов.
+            const double InvMass=1./Fresh.State[B.A].Mass+1./Fresh.State[B.B].Mass;
+            if (B.K*GridStep*GridStep*InvMass>2.1) Fresh.H=GridStep*.5;
+        }
+        for (int I=0; I<Nodes; ++I)
+            if (Stiffness[I]*GridStep*GridStep>2.10001*Fresh.State[I].Mass) return false;
+        Fresh.Reset();
+        *this=std::move(Fresh);
+        return true;
+    }
+
+    // Построение независимой недеформированной решётки для другой
+    // колёсной базы. Пересчитываем длины связей и массу без изменения
+    // отношения жёсткости к массе, чтобы сохранить устойчивость подшага.
+    template<class Map>
+    void Refit(double Kg,Map Position)
+    {
+        double Total=0;
+        for (const auto& N:State) Total+=N.Mass;
+        const double Factor=(Kg-88.)/Total;
+        for (auto& N:State) N.Mass*=Factor;
+        for (auto& V:Origin) V=Position(V);
+        for (auto& B:Beams)
+        {
+            B.L0=float(std::sqrt((Origin[B.A]-Origin[B.B]).Squared()));
+            B.K*=float(Factor);
+            B.Damping*=float(Factor);
+            B.Stop*=float(Factor);
+            if (B.Strength>0.) B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
+        }
+        Reset();
+    }
+
+    void Reset()
+    {
+        P=Origin;
+        for (auto& B:Beams) { B.Length=B.L0; B.Limit=B.Yield; B.Broken=false; }
+        Fractures=0;
+        for (auto& N:State) { N.Velocity={}; N.Force={}; }
+        Accumulator=Age=Quiet=0;
+        Wall={};
+        Awake=false;
+    }
+
+    void Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres)
+    {
+        if (P.empty() || !(SpeedMS>=1.5 && SpeedMS<1000 && HalfWidthMetres>0 && Point.Squared()<36 &&
+            Inward.Squared()>1e-8 && Inward.Squared()<1e6)) return;
+        const Vec Normal=Inward*(1./std::sqrt(Inward.Squared()));
+        const double Horizontal=std::hypot(Normal.X,Normal.Z);
+        const Vec Side=Horizontal>.001 ? Vec{Normal.Z/Horizontal,0,-Normal.X/Horizontal} : Vec{1,0,0};
+        const double Radius=std::clamp(HalfWidthMetres,.045,5.);
+        double Start=10, RestStart=10;
+        for (int I=0; I<Nodes; ++I)
+        {
+            const Vec Delta=P[I]-Point;
+            const double S=Delta.Dot(Side);
+            if (std::abs(S)<Radius+.18)
+                Start=std::min(Start,Delta.Dot(Normal)+Relief(S,Radius));
+            const Vec Original=Origin[I]-Point;
+            const double Offset=Original.Dot(Side);
+            if (std::abs(Offset)<Radius+.18)
+                RestStart=std::min(RestStart,Original.Dot(Normal)+Relief(Offset,Radius));
+        }
+        if (Start>1.2 || Start<-2.5) return;
+        const double Arm=Point.Dot(Side);
+        // Приведённая масса уменьшается при ударе со смещением от центра.
+        const double Effective=820./(1.+Arm*Arm/1.7);
+        const double Speed=std::min(40.,SpeedMS);
+        // При повторном ударе исключаем уже смятый объём. Ограничиваем ход
+        // контакта, а сами панели продолжают двигаться по инерции и отскакивать.
+        const double Room=.54+.45*std::abs(Normal.Z)-std::max(0.,Start-RestStart);
+        const double Travel=std::min(Room,.046*(Speed-1.25));
+        if (Travel<.002) return;
+        Wall={Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel};
+        Age=Quiet=0;
+        Awake=true;
+    }
+
+    void Step(double Dt)
+    {
+        if (!Awake || !(Dt>0)) return;
+        Accumulator+=std::min(.5,Dt);
+        while (Awake && Accumulator+1e-12>=H) { Accumulator-=H; Integrate(); }
+        if (!Awake) Accumulator=0;
+    }
+    bool Active() const { return Awake; }
+    int BrokenBeams() const { return Fractures; }
+    const std::vector<Vec>& Rest() const { return Origin; }
+    const std::vector<Vec>& Positions() const { return P; }
+};
+}

@@ -1,0 +1,512 @@
+// Рисуем в координатах макета 1280×720. На широком экране карта занимает всю доступную ширину.
+#include "PosadkaHud.h"
+
+#include "PosadkaCar.h"
+#include "PosadkaCard.h"
+#include "PosadkaStickerPanel.h"
+#include "PosadkaRidePanel.h"
+#include "PosadkaLacquerPanel.h"
+#include "PosadkaPerfPanel.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
+#include "PosadkaMode.h"
+#include "PosadkaWalker.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/World.h"
+
+namespace
+{
+const FLinearColor Panel(.006f, .011f, .019f, .93f);
+const FLinearColor Ink(.007f, .016f, .027f);
+const FLinearColor White(.89f, .94f, 1.f);
+const FLinearColor Grey(.51f, .62f, .72f);
+const FLinearColor Cyan(.038f, .69f, .98f);
+const FLinearColor Amber(1.f, .54f, .064f);
+
+// В игровом мире +X направлен на юг, +Y на запад. Север карты всегда сверху.
+FVector2D EastSouth(double X, double Y)
+{
+    return FVector2D(-Y, X);
+}
+
+FString PlaceName(const FString& Id, const FString& Fallback)
+{
+    static const TMap<FString, FString> Names = {
+        {TEXT("гараж"), TEXT("Гараж и тюнинг")}, {TEXT("дк"), TEXT("Дом культуры")},
+        {TEXT("админ"), TEXT("Администрация")}, {TEXT("полиция"), TEXT("Полиция")},
+        {TEXT("црб"), TEXT("Районная больница")}, {TEXT("школа"), TEXT("Школа")},
+        {TEXT("церковь"), TEXT("Церковь")}, {TEXT("леспром"), TEXT("Леспромхоз")},
+        {TEXT("запчасти"), TEXT("Автозапчасти")}, {TEXT("продукты"), TEXT("Продукты «Кубена»")},
+        {TEXT("дом"), TEXT("Дом")}, {TEXT("малярка"), TEXT("Малярная мастерская")},
+        {TEXT("азс"), TEXT("АЗС")}, {TEXT("площадь"), TEXT("Октябрьская площадь")},
+        {TEXT("стадион"), TEXT("Стадион")}, {TEXT("мост"), TEXT("Мост")},
+        {TEXT("вокзал"), TEXT("Вокзал")}, {TEXT("привокзал"), TEXT("Привокзальная площадь")},
+        {TEXT("двор"), TEXT("Двор")}
+    };
+    const FString* Name = Names.Find(Id);
+    return Name ? *Name : Fallback;
+}
+}
+
+void APosadkaHud::Box(float X, float Y, float W, float H, FLinearColor Color)
+{
+    DrawRect(Color, Unit*X, Unit*Y, Unit*W, Unit*H);
+}
+
+void APosadkaHud::Line(FVector2D A, FVector2D B, FLinearColor Color, float Thickness)
+{
+    DrawLine(A.X*Unit, A.Y*Unit, B.X*Unit, B.Y*Unit, Color, Thickness*Unit);
+}
+
+void APosadkaHud::Label(const FString& Text, float X, float Y, float Size, FLinearColor Color,
+                        float MaxWidth, bool bCentered)
+{
+    UFont* Font = GEngine->GetMediumFont();
+    float Width = 0, Height = 0;
+    GetTextSize(Text, Width, Height, Font, 1.f);
+    if (Width <= 0 || Height <= 0) return;
+    const float Factor = FMath::Min(Size / Height, MaxWidth / Width);
+    const float Left = bCentered ? X - Width*Factor*.5f : X;
+    DrawText(Text, Color, Left*Unit, (Y-Height*Factor*.5f)*Unit, Font, Unit*Factor, false);
+}
+
+void APosadkaHud::DrawHUD()
+{
+    Super::DrawHUD();
+    const APosadkaMode* Mode = GetWorld()->GetAuthGameMode<APosadkaMode>();
+    if (!Canvas || !Mode || !GEngine || !Canvas->SizeX || !Canvas->SizeY) return;
+    Unit = FMath::Min(Canvas->SizeX / 1280.f, Canvas->SizeY / 720.f);
+    const float W = Canvas->SizeX / Unit, H = Canvas->SizeY / Unit;
+    if (!Mode->Error.IsEmpty())
+    {
+        Box(24, 24, W-48, 76, Panel);
+        Label(TEXT("Посадка 35"), 44, 45, 20, Amber, W-88);
+        Label(Mode->Error, 44, 76, 20, White, W-88);
+        return;
+    }
+    if (Mode->bMap && Mode->Data.IsValid())
+    {
+        DrawMap(*Mode, W, H);
+        return;
+    }
+
+    if (Mode->bGarage)
+    {
+        const auto& Menu=Mode->VehicleMenu();
+        if (!Mode->Shop.Budget && Mode->SaveTimer>0 && !Menu.Editing && !Mode->Stickers.Active && !Mode->Suspension.Active && !Mode->Enamel.Active)
+        {
+            Box(372,31,384,40,Panel);
+            Label(Mode->SaveStatus,564,51,17,Amber,366,true);
+        }
+        float MX = -1, MY = -1;
+        if (PlayerOwner) PlayerOwner->GetMousePosition(MX,MY);
+        const bool Custom=Mode->Selection==0;
+        const int Charge=Custom ? Mode->OrderCost() : 0;
+        const PosadkaStyle::Card Card{W,H,MX/Unit,MY/Unit,Mode->Car && Mode->Car->NeedsRepair(),
+                                     Mode->bBenchEnabled,Mode->PartCursor.Active(),Charge,Mode->Variant,Mode->CanPaintBody(),Mode->Reveal.Part};
+        auto Color = [](unsigned Value, float Opacity = 1.f)
+        {
+            auto C = FLinearColor::FromSRGBColor(FColor(uint8(Value>>16),uint8(Value>>8),uint8(Value)));
+            C.A = Opacity;
+            return C;
+        };
+        if (Mode->Shop.Dialog.Active())
+        {
+            Mode->Shop.Dialog.Draw(W,H,MX/Unit,MY/Unit,
+                [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); });
+            return;
+        }
+        if (Mode->Shop.Budget && !Mode->Typing())
+        {
+            const int Cash=Mode->Shop.Wallet.Cash;
+            const float Y=Mode->Stickers.Active ? 111.f : Mode->Style.Gallery() ? 72.f : 24.f;
+            const auto Rub=[](int Amount) { return FString(UTF8_TO_TCHAR(PosadkaShop::Checkout::Rub(Amount).c_str())); };
+            const float Span=Charge>0 ? 335.f : 189.f;
+            Box(W-36-Span,Y,Span,44,Color(0x0c1621,.94f));
+            Box(W-36-Span,Y,3,44,Color(0x21ccff));
+            Label(TEXT("Счёт  ")+Rub(Cash),W-36-Span+90,Y+22,18,White,156,true);
+            if (Charge>0)
+            {
+                Box(W-192,Y+10,1,24,Color(0x657387));
+                Label(TEXT("− ")+Rub(Charge),W-115,Y+22,18,Charge>Cash ? Color(0xff9287) : Amber,135,true);
+            }
+            if (Mode->SaveTimer>0)
+            {
+                Box(W-415,Y+48,379,36,Panel);
+                Label(Mode->SaveStatus,W-225,Y+66,16,Amber,360,true);
+            }
+        }
+        if (Mode->Enamel.Active)
+        {
+            PosadkaLacquer::Panel{W,H,MX/Unit,MY/Unit,Mode->Reveal.Paint,
+                Mode->WheelMode.Active() && Mode->Enamel.Zone!=0}.Draw(Mode->Enamel,Charge,
+                [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint,Mode->Reveal.Paint.Alpha),Limit,Centered); });
+            return;
+        }
+        if (Mode->Performance.Active)
+        {
+            const auto& E=Mode->Performance;
+            PosadkaPerf::Panel{W,H,MX/Unit,MY/Unit}.Draw(E.Visible(Mode->Style),E.Tab,E.Focus,E.First,
+                E.Comparing,Mode->Dyno.Before,Mode->Dyno.After,
+                [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); });
+            if (Mode->MotorTour.Running)
+            {
+                Box(W-353,24,317,42,Color(0x0c1621,.92f));
+                Label(TEXT("СЕВЕР 35    •    ЛКМ — взять управление"),W-194,45,16,Color(0xe1f2f8),295,true);
+            }
+            return;
+        }
+        if (Mode->Suspension.Active)
+        {
+            const auto& E=Mode->Suspension;
+            PosadkaStance::Panel{W,H,MX/Unit,MY/Unit}.Draw(E.Visible(Menu),E.Focus,E.Steer,E.Comparing,
+                Mode->Car->Ride.Clearance(),
+                [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); },170.-10.*Mode->Car->Ride.Limit);
+            if (Mode->RideTour.Running)
+            {
+                Box(W-353,24,317,42,Color(0x0c1621,.92f));
+                Label(TEXT("СЕВЕР 35    •    ЛКМ — взять управление"),W-194,45,16,Color(0xe1f2f8),295,true);
+            }
+            return;
+        }
+        if (Mode->Stickers.Active)
+        {
+            if (Mode->Typing()) return;
+            if (!StampIcons) StampIcons=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_stamps.t_stamps"));
+            PosadkaStickers::Panel{W,H,MX/Unit,MY/Unit}.Draw(Mode->Stickers,
+                [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); },
+                [&](int I,float X,float Y,float B,float D)
+                {
+                    if (StampIcons) DrawTexture(StampIcons,X*Unit,Y*Unit,B*Unit,D*Unit,
+                        (I%16)/16.f,(I/16)/8.f,1.f/16,1.f/8);
+                });
+            return;
+        }
+        if (Mode->BodyTour.Running)
+        {
+            Box(W-383,24,347,42,Color(0x0c1621,.92f));
+            Label(TEXT("СЕВЕР 35    •    ЛКМ — взять управление"),W-210,45,16,Color(0xe1f2f8),322,true);
+        }
+        Card.Draw(Menu, TCHAR_TO_UTF8(*Mode->Model),
+            [&](float X, float Y, float B, float D, unsigned Tint, float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+            [&](const std::string& S, float X, float Y, float Size, unsigned Tint, float Limit, bool Centered)
+            { Label(UTF8_TO_TCHAR(S.c_str()), X,Y,Size,Color(Tint,Mode->Reveal.Part.Alpha),Limit,Centered); },
+            [&](int I, float X, float Y, float B, float D, float U, float Len)
+            {
+                if (I>=PosadkaStyle::Card::FirstWrap)
+                {
+                    const int32 Index=I-PosadkaStyle::Card::FirstWrap;
+                    auto* Preview=WrapCards.FindRef(Index);
+                    if (!Preview)
+                    {
+                        const auto& Key=Mode->Style.Find("wrap")->Options[Index].Thumb;
+                        const FString Id(UTF8_TO_TCHAR(Key.c_str()));
+                        const FString Path=FString::Printf(TEXT("/Game/Posadka/Textures/%s.%s"),*Id,*Id);
+                        Preview=LoadObject<UTexture2D>(nullptr,*Path);
+                        if (Preview) WrapCards.Add(Index,Preview);
+                    }
+                    if (Preview) DrawTexture(Preview,X*Unit,Y*Unit,B*Unit,D*Unit,0,0,1,1);
+                    return;
+                }
+                if (!Brands) Brands = LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_brands.t_brands"));
+                if (Brands) DrawTexture(Brands,X*Unit,Y*Unit,B*Unit,D*Unit,(I%4+U)*.25f,(I/4)*.125f,Len*.25f,.125f,
+                                        FLinearColor(1,1,1,Mode->Reveal.Part.Alpha));
+            });
+        if (!Menu.Editing)
+        {
+            if (Menu.PinMode)
+                Card.DrawPins(Menu, Mode->Marks,
+                    [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
+                    [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)
+                    { Label(UTF8_TO_TCHAR(S.c_str()),X,Y,Size,Color(Tint),Limit,Centered); },
+                    [&](double A,double B,double C,double D,unsigned Tint,double Thickness)
+                    { Line({A,B},{C,D},Color(Tint),float(Thickness)); },
+                    Mode->WheelMode.Active() ? &Mode->WheelMode.Pointer : &Mode->PartCursor,
+                    Mode->WheelMode.Active() ? Mode->WheelMode.Name(Mode->WheelMode.Item) : nullptr);
+            if (Menu.PinMode || Mode->BodyTour.Running) return;
+            const bool Paid=Mode->Shop.Budget>0;
+            const float Left=W-504-(Paid ? 205.f : 0.f);
+            Box(Left,32,468,38,Panel);
+            Label(TEXT("F8    ") + Mode->Quality,Left+16,51,17,White,436);
+            Box(W/2-197,H-66,416,40,Panel);
+            Label(Paid || !Custom ? TEXT("ЛКМ   Камера       Колесо   Зум") :
+                         TEXT("T   Обвес       ЛКМ   Камера       Колесо   Зум"),W/2+11,H-46,17,White,390,true);
+        }
+        return;
+    }
+
+    Box(26, 24, 386, 70, Panel);
+    Box(26, 24, 4, 70, Cyan);
+    if (!Mode->Pursuit.Stars)
+    {
+        Box(W-508, 24, 482, 38, Panel);
+        Label(TEXT("F8    ") + Mode->Quality, W-492, 43, 17, White, 450);
+    }
+    const auto Conditions=Mode->Weather.Read();
+    const int Minutes=Conditions.Clock();
+    const FString Surface=Mode->Weather.Rain.Value()>.025 ? FString(TEXT("ДОЖДЬ")) : Conditions.Wet<.005 ? FString(TEXT("СУХО")) :
+        FString::Printf(TEXT("ВЛАЖНОСТЬ  %d%%"),FMath::RoundToInt(Conditions.Wet*100.));
+    Label(FString::Printf(TEXT("ХАРОВСК    /    %02d:%02d    /    %s"),Minutes/60,Minutes%60,*Surface),
+          46,45,16,Cyan,350);
+    Label(Mode->Route, 46, 73, 24, White, 320);
+    const auto& Chase=Mode->Pursuit;
+    if (Chase.Stars)
+    {
+        Box(W-325,26,299,68,Panel);
+        Label(FString::Printf(TEXT("РОЗЫСК   %d / 5      ДПС   %d"),Chase.Stars,Chase.Count()),
+              W-306,47,18,Chase.Lost>0. ? Grey : Amber,262);
+        for (int32 I=0;I<5;++I) Box(W-305+54*I,72,48,5,I<Chase.Stars ? Amber : Grey);
+        if (Mode->BlockDistance>=0.)
+        {
+            Box(W*.5f-155,31,310,40,Panel);
+            Label(FString::Printf(TEXT("ЗАГРАЖДЕНИЕ И ШИПЫ   %d м"),FMath::RoundToInt(Mode->BlockDistance)),
+                  W*.5f,51,18,Amber,289,true);
+        }
+    }
+    Box(26, H-104, 628, 78, Panel);
+    if (IsValid(Mode->Walker))
+    {
+        Label(TEXT("WASD   Идти    Shift   Бег    Пробел   Прыжок    V   Камера"), 46, H-81, 19, White, 580);
+        if (Mode->Walker->ThirdPerson())
+        {
+            Box(26,H-146,400,40,Panel);
+            Label(TEXT("Мышь   Обзор      Колесо   Приближение"),46,H-129,16,White,367);
+        }
+        Label(TEXT("M   Карта    K   Время    N   День / ночь    B   Влага    J   Дождь    R   На старт"), 46, H-49, 18, Cyan, 580);
+        if (IsValid(Mode->Car))
+        {
+            Box(W-335, H-104, 309, 78, Panel);
+            const int32 Range = FMath::RoundToInt(Mode->Walker->GetDistanceTo(Mode->Car)*.01f);
+            const FString Prompt = Mode->Walker->CanReturn(Mode->Car)
+                ? FString(TEXT("F    Сесть в машину")) : FString::Printf(TEXT("До машины   %d м"), Range);
+            Label(Mode->Model, W-313, H-81, 18, White, 265);
+            Label(Prompt, W-313, H-49, 21, Amber, 265);
+        }
+        return;
+    }
+    Label(TEXT("WASD    Ехать    Пробел    Ручник    F    Выйти    L    Фары    R    На старт"), 46, H-81, 19, White, 588);
+    Label(TEXT("M Карта   G Гараж   K Время   N Ночь   B Влага   J Дождь   PgDn Улица"), 46, H-49, 18, Cyan, 588);
+    if (IsValid(Mode->Car))
+    {
+        const bool Nitro=Mode->Car->ModelIndex()==0 && Mode->Style.Performance.Level[12]>0;
+        const float TitleY=H-(Nitro ? 226.f : 184.f);
+        const auto& Tyres=Mode->Car->TyreState();
+        if (Tyres.Mask)
+        {
+            Box(W-245,TitleY-72,219,70,Panel);
+            Label(Tyres.Overturned ? TEXT("R   На старт и ремонт") : TEXT("ПРОКОЛ   /   давление"),
+                  W-232,TitleY-53,16,Amber,194);
+            const TCHAR* Keys[]={TEXT("ПЛ"),TEXT("ПП"),TEXT("ЗЛ"),TEXT("ЗП")};
+            for (int32 I=0;I<4;++I)
+            {
+                const bool Flat=(Tyres.Mask&(1u<<I))!=0;
+                Label(Keys[I],W-210+49*I,TitleY-30,14,Flat ? Amber : Grey,40,true);
+                Box(W-230+49*I,TitleY-15,40,4,Grey);
+                Box(W-230+49*I,TitleY-15,40.f*float(Tyres.Air[I]),4,Flat ? Amber : Cyan);
+            }
+        }
+        Box(W-245,TitleY,219,36,Panel);
+        Box(W-245,TitleY,4,36,Cyan);
+        Label(Mode->Model,W-232,TitleY+18,18,White,193);
+        const int32 Rpm=FMath::RoundToInt(Mode->Car->Tachometer());
+        Box(W-245,H-146,219,40,Panel);
+        Label(FString::Printf(TEXT("%d об/мин"),Rpm),W-232,H-129,16,White,193);
+        Box(W-232,H-117,193,4,Grey);
+        Box(W-232,H-117,193*FMath::Clamp(Rpm/6500.f,0.f,1.f),4,Rpm>5800 ? Amber : Cyan);
+        if (Nitro)
+        {
+            const float Tank=float(Mode->Car->Reserve());
+            Box(W-245,H-188,219,40,Panel);
+            Label(FString::Printf(TEXT("Shift    Закись    %d%%"),FMath::RoundToInt(100*Tank)),
+                  W-232,H-171,16,Mode->Car->IsSpraying() ? Amber : White,193);
+            Box(W-232,H-159,193,4,Grey);
+            Box(W-232,H-159,193*Tank,4,Mode->Car->IsSpraying() ? Amber : Cyan);
+        }
+        Box(W-245, H-104, 219, 78, Panel);
+        Box(W-233, H-88, 38, 46, Cyan);
+        const int32 Gear = Mode->Car->GetGear();
+        Label(Gear < 0 ? FString(TEXT("R")) : FString::FromInt(Gear), W-214, H-65, 28, Ink, 30, true);
+        Label(FString::FromInt(FMath::RoundToInt(Mode->Car->GetSpeedKmh())), W-138, H-65, 52, White, 98, true);
+        Label(TEXT("км/ч"), W-85, H-58, 18, Grey, 49);
+    }
+}
+
+void APosadkaHud::ReadMap(const TSharedPtr<FJsonObject>& Data)
+{
+    // JSON читается один раз. Масштаб и положение на экране зависят от окна.
+    MapSource = Data;
+    RoadSegments.Reset();
+    Places.Reset();
+    Bounds.Init();
+    using FValues = TArray<TSharedPtr<FJsonValue>>;
+    const FValues* Roads = nullptr;
+    if (Data->TryGetArrayField(TEXT("roads"), Roads))
+    {
+        for (const auto& Road : *Roads)
+        {
+            FVector2D Last = FVector2D::ZeroVector;
+            bool bHasLast = false;
+            for (const auto& Vertex : Road->AsArray())
+            {
+                const auto& Pair = Vertex->AsArray();
+                if (Pair.Num() < 2) continue;
+                const FVector2D P = EastSouth(Pair[0]->AsNumber(), Pair[1]->AsNumber());
+                Bounds += P;
+                if (bHasLast)
+                {
+                    RoadSegments.Add(Last);
+                    RoadSegments.Add(P);
+                }
+                Last = P;
+                bHasLast = true;
+            }
+        }
+    }
+    const FValues* Points = nullptr;
+    if (Data->TryGetArrayField(TEXT("poi"), Points))
+    {
+        for (const auto& Point : *Points)
+        {
+            const auto& Object = Point->AsObject();
+            const auto& P = Object->GetArrayField(TEXT("position"));
+            if (P.Num() < 2) continue;
+            const FString Id = Object->GetStringField(TEXT("id"));
+            FPlace Place{EastSouth(P[0]->AsNumber(), P[1]->AsNumber()),
+                         PlaceName(Id, Object->GetStringField(TEXT("label"))), Id == TEXT("гараж")};
+            Bounds += Place.Point;
+            if (Place.bGarage) Places.Insert(Place, 0);
+            else Places.Add(Place);
+        }
+    }
+}
+
+void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
+{
+    if (MapSource.Pin() != Mode.Data) ReadMap(Mode.Data);
+    const float Right = W-338, Bottom = H-68;
+    Box(0, 0, W, H, Panel);
+    Box(24, 76, Right-24, Bottom-76, FLinearColor(.014f, .029f, .046f));
+    Box(Right+12, 76, 302, Bottom-76, Ink);
+    Label(TEXT("ХАРОВСК"), 34, 40, 32, White, 260);
+    Label(TEXT("M    Закрыть карту"), W-240, 40, 21, Cyan, 212);
+    Label(TEXT("© Участники OpenStreetMap, ODbL"), 32, H-34, 16, Grey, 355);
+    Label(TEXT("С"), 52, 104, 20, White, 22, true);
+    Line({52,119}, {52,145}, White, 2);
+    Line({52,119}, {45,129}, White, 2);
+    Line({52,119}, {59,129}, White, 2);
+    if (RoadSegments.IsEmpty() && Places.IsEmpty()) return;
+
+    const FVector2D Extent = Bounds.GetSize();
+    const double Zoom = FMath::Min((Right-100) / FMath::Max(1.,Extent.X), (Bottom-124) / FMath::Max(1.,Extent.Y));
+    const FVector2D Origin = FVector2D((Right+24)*.5, (Bottom+76)*.5) - Bounds.GetCenter()*Zoom;
+    auto Project = [&](FVector2D P) { return Origin + P*Zoom; };
+    for (int32 I = 0; I < RoadSegments.Num(); I += 2)
+        Line(Project(RoadSegments[I]), Project(RoadSegments[I+1]), FLinearColor(.19f,.31f,.39f), 2.3f);
+    const float End = 42.f + 50000.f*Zoom;
+    Line({42,Bottom-18}, {End,Bottom-18}, Grey, 2);
+    Line({42,Bottom-23}, {42,Bottom-13}, Grey, 2);
+    Line({End,Bottom-23}, {End,Bottom-13}, Grey, 2);
+    Label(TEXT("500 м"), 42, Bottom-36, 16, White, 76);
+
+    TArray<FBox2D> Occupied;
+    const AActor* Subject = IsValid(Mode.Walker) ? static_cast<AActor*>(Mode.Walker) : static_cast<AActor*>(Mode.Car);
+    const bool bDriving = IsValid(Subject) && !Mode.bGarage;
+    FVector2D DriverScreen = FVector2D::ZeroVector;
+    if (bDriving)
+    {
+        const FVector DriverLocation = Subject->GetActorLocation();
+        DriverScreen = Project(EastSouth(DriverLocation.X,DriverLocation.Y));
+        const FVector2D Padding(19,19);
+        Occupied.Emplace(DriverScreen - Padding, DriverScreen + Padding);
+    }
+
+    // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
+    // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
+    TArray<FVector2D> Tags;
+    const float Row = (Bottom-126) / FMath::Max(1, Places.Num());
+    Label(TEXT("ТОЧКИ ИНТЕРЕСА"), Right+30, 102, 20, White, 255);
+    for (int32 I = 0; I < Places.Num(); ++I)
+    {
+        const auto& Place = Places[I];
+        const FVector2D Pin = Project(Place.Point);
+        const FVector2D Half(Place.bGarage ? 53 : 14, 12);
+        FVector2D Tag = Pin;
+        bool bFound = false;
+        for (int32 Ring = 0; !bFound && Ring < 10; ++Ring)
+        {
+            // Ищем по контуру расширяющегося прямоугольника.
+            for (int32 Y = -Ring; !bFound && Y <= Ring; ++Y)
+                for (int32 X = -Ring; X <= Ring; ++X)
+                {
+                    if (FMath::Max(FMath::Abs(X),FMath::Abs(Y)) != Ring) continue;
+                    const FVector2D P = Pin + FVector2D(30*X,26*Y);
+                    const FBox2D Candidate(P-Half,P+Half);
+                    if (Candidate.Min.X < 26 || Candidate.Max.X > Right-2 ||
+                        Candidate.Min.Y < 78 || Candidate.Max.Y > Bottom-2) continue;
+                    if (Occupied.ContainsByPredicate([&](const FBox2D& B) { return B.Intersect(Candidate); })) continue;
+                    Occupied.Add(Candidate);
+                    Tag = P;
+                    bFound = true;
+                    break;
+                }
+        }
+        Tags.Add(Tag);
+        const FLinearColor Accent = Place.bGarage ? Amber : Grey;
+        if (Tag != Pin)
+        {
+            Line(Pin, Tag, Ink, 3.5f);
+            Line(Pin, Tag, Accent, 1.5f);
+            Box(Pin.X-2.5f, Pin.Y-2.5f, 5, 5, Accent);
+        }
+        const float Mid = 119 + Row*(I+.5f);
+        if (Place.bGarage) Box(Right+21, Mid-Row*.48f, 284, Row*.96f, FLinearColor(.12f,.062f,.012f));
+        Label(FString::Printf(TEXT("%02d"), I+1), Right+45, Mid, 18, Accent, 30, true);
+        Label(Place.Name, Right+70, Mid, 18, Place.bGarage ? Amber : White, 234);
+    }
+    for (int32 I = 0; I < Places.Num(); ++I)
+    {
+        const FVector2D Tag = Tags[I];
+        const bool bShop = Places[I].bGarage;
+        const float HalfWidth = bShop ? 51 : 12;
+        const FString Number = FString::Printf(TEXT("%02d"), I+1);
+        Box(Tag.X-HalfWidth-1, Tag.Y-11, HalfWidth*2+2, 22, Ink);
+        Box(Tag.X-HalfWidth, Tag.Y-10, HalfWidth*2, 20, bShop ? Amber : White);
+        Label(bShop ? Number+TEXT("  ГАРАЖ") : Number, Tag.X, Tag.Y, 16, Ink, HalfWidth*2-2, true);
+    }
+    if (bDriving)
+    {
+        const FVector Forward = Subject->GetActorForwardVector();
+        const FVector2D F = EastSouth(Forward.X, Forward.Y).GetSafeNormal();
+        const FVector2D R(-F.Y,F.X);
+        const FVector2D Nose = DriverScreen+F*15.;
+        for (const float Width : {9.f,5.f})
+        {
+            const FLinearColor Tint = Width > 5 ? Ink : Cyan;
+            Line(Nose,DriverScreen-F*9.+R*9.,Tint,Width);
+            Line(Nose,DriverScreen-F*9.-R*9.,Tint,Width);
+            Line(Nose,DriverScreen-F*5.,Tint,Width);
+        }
+        const FString Marker=Mode.Walker ? FString(TEXT("Голубая стрелка — вы")) : TEXT("Голубая стрелка — ")+Mode.Model;
+        Label(Marker, Right-310, H-34, 17, Cyan, 295);
+        if (!Places.IsEmpty() && Places[0].bGarage)
+        {
+            const double Metres = (DriverScreen - Project(Places[0].Point)).Size() / Zoom / 100.;
+            Label(FString::Printf(TEXT("До гаража по прямой   %d м"), static_cast<int32>(FMath::RoundToInt(Metres))),
+                  Right+20, H-34, 19, Amber, 290);
+        }
+    }
+}

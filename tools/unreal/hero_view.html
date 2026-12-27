@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">
+<title>Посадка 35 · Царёв</title>
+<!-- @@LICENSE@@ -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1017;color:#f2f6f8;font:16px/1.45 "Segoe UI",Arial,sans-serif;
+display:grid;grid-template-columns:clamp(314px,26vw,405px) 1fr;height:100vh;min-height:632px}
+aside{display:flex;flex-direction:column;padding:clamp(22px,2.15vw,46px);background:#10161d;border-right:1px solid #39424e}
+header{font-size:12px;font-weight:750;letter-spacing:.19em;color:#61e5ee}
+h1{font-size:clamp(40px,4vw,74px);margin:0;line-height:1.21;letter-spacing:-.04em}
+small,footer{color:#afc0c9;font-size:14px}footer{margin-top:auto}
+label,h2{display:block;margin:clamp(14px,3vh,46px) 0 10px;color:#a9bdc9;font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:.13em}
+button{cursor:pointer;border:1px solid #3b4b5c;border-radius:6px;background:#1c2631;font:inherit;
+font-weight:550;color:inherit;padding:clamp(7px,1.3vh,18px) 9px;line-height:1.3}
+button:hover{background:#304153}button[aria-pressed=true]{color:#8ef4fe;border-color:#5adae5;background:#183a43}
+:focus-visible{outline:2px solid #ffc16e}#modes,#light,#cams{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#play{width:100%;background:#6cecf3;color:#13202b;border:0}
+#play:hover{background:#bcf9ff}
+#transport{margin-top:clamp(18px,3vh,46px);padding-top:12px;border-top:1px solid #364654}
+#meter{display:flex;justify-content:space-between;color:#d6dfe5;font-variant-numeric:tabular-nums;font-size:14px}
+input{accent-color:#68e8f3;width:100%;margin:12px 0;cursor:pointer}
+main{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 37%,#657885 0,#394959 41%,#19242f 74%,#121921)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;z-index:-1}canvas:active{cursor:grabbing}
+#badge,#help{position:absolute;left:3%;font-size:14px;border-radius:6px;color:white;background:#0c121bba;padding:8px 13px;pointer-events:none}
+#badge{top:4%;font-weight:bold}#help{bottom:3%}#reset{position:absolute;right:3%;bottom:3%;font-size:14px;padding:9px 14px;background:#101821bb}
+#status{position:absolute;z-index:1;inset:0;display:grid;place-items:center;background:#15202a;color:#90ebf6}
+#status[hidden]{display:none}footer{padding-top:15px;line-height:1.55} @media(max-height:720px){aside{padding:18px 24px}h2,#transport{margin-top:12px}}
+</style></head><body>
+<aside>
+<header>ПОСАДКА 35　 /　 ХАРОВСК</header><h1>Царёв</h1>
+<small>Модель главного героя</small>
+<h2>Движение</h2><div id="modes"><button>В покое</button><button>Шаг</button><button>Бег</button><button>За рулём</button></div>
+<h2>Камера</h2><div id="cams"><button>Портрет</button><button>Весь рост</button></div>
+<h2>Освещение</h2><div id="light"><button>День</button><button>Вечер</button></div>
+<div id="transport"><div id="meter"><span id="time"></span><span id="length"></span></div>
+<input id="bar" type="range" min="0" max="1000" step="1" value="0" aria-label="Момент движения">
+<button id="play">Пауза</button></div>
+<footer>25 костей　·　2 центра вращения глаз<br>Позы C++　·　Просмотр в WebGL</footer>
+</aside>
+<main><div id="badge"></div><div id="help">Мышь　 Вращение　　 Колесо　 Масштаб</div>
+<button id="reset">Сбросить вид</button><div id="status">Загрузка Царёва…</div></main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const data=@@ASSETS@@;
+async function unzip(src){
+ const bytes=Uint8Array.from(atob(src),v=>v.charCodeAt(0));
+ return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+async function start(){
+ const url=URL.createObjectURL(new Blob([await unzip(data.three)],{type:'text/javascript'}));
+ const T=await import(url);URL.revokeObjectURL(url);
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(29,1,.01,16);
+ const area=document.querySelector('main'),r=new T.WebGLRenderer({alpha:true,antialias:true});
+ const canvas=r.domElement;area.append(canvas);
+ r.setPixelRatio(Math.min(1.5,devicePixelRatio));r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.12;
+ r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+ let last="";
+ function resize(){
+  last="";r.setSize(area.clientWidth,area.clientHeight,false);
+  cam.aspect=area.clientWidth/area.clientHeight;cam.updateProjectionMatrix();
+ }
+ new ResizeObserver(resize).observe(area);resize();
+ /*@@PILOT@@*/
+ const {bones,pieces,motion}=await pilot(T,scene,r,unzip,data);
+ // Та же сетка обода, что на колонке разборного «Сарая».
+ const wheel=new T.Group(),axis=new T.Vector3(0,-Math.sin(.42),-Math.cos(.42));
+ scene.add(wheel);wheel.position.set(0,.65,.40);
+ const wheelData=new DataView(await unzip(data.wheel));
+ let w=0;
+ const count=()=>{w+=4;return wheelData.getUint32(w-4,true)};
+ const num=()=>{w+=4;return wheelData.getFloat32(w-4,true)};
+ if(count()!==0x4d353350||count()!==1)throw Error('Формат руля');
+ for(let part=count();part>0;part--){
+  count();
+  const n=count(),ni=count(),p=[],v=[],c=[];
+  for(let i=0;i<n;i++){
+   const x=num(),y=num(),z=num(),nx=num(),ny=num(),nz=num();
+   p.push(-y*.01-.36,z*.01-.895,x*.01-.16);v.push(-ny,nz,nx);
+   w+=8;
+   for(let j=0;j<3;j++)c.push(wheelData.getUint8(w++)/255);
+   w++;
+  }
+  const g=new T.BufferGeometry();
+  for(const [key,values] of [['position',p],['normal',v],['color',c]])g.setAttribute(key,new T.Float32BufferAttribute(values,3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(wheelData.buffer,w,ni),1));w+=4*ni;
+  const ring=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.47}));
+  ring.castShadow=ring.receiveShadow=true;wheel.add(ring);
+ }
+ if(w!==wheelData.byteLength)throw Error('Длина сетки руля');
+ const hemi=new T.HemisphereLight(0xe1ebff,0xa79385,1.4);scene.add(hemi);
+ function spot(x,y,z){
+  const light=new T.DirectionalLight();scene.add(light,light.target);light.target.position.set(0,1,0);light.position.set(x,y+1,z);return light;
+ }
+ const key=spot(2.6,3.3,3),rim=spot(-3,2.1,-3.5),fill=spot(-2,1,4);
+ key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+ const shadow=key.shadow.camera;
+ Object.assign(shadow,{left:-1.12,right:1.12,bottom:-1.17,top:1.17,near:2,far:9});shadow.updateProjectionMatrix();
+ key.shadow.bias=-.00006;key.shadow.normalBias=.00055;
+ const floor=new T.Mesh(new T.PlaneGeometry(14,14),new T.ShadowMaterial({opacity:.45}));
+ floor.rotation.x=-Math.PI/2;floor.position.y=-.012;floor.receiveShadow=true;scene.add(floor);
+ const group=(id,i)=>Array.from($(id).children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ function illumination(i){
+  group('light',i);
+  key.color.set(i?0xffad79:0xffedd8);key.intensity=i?2.33:2.54;
+  hemi.color.set(i?0x94bcfc:0xe0ebff);hemi.intensity=i?.85:1.34;
+  rim.color.set(i?0x67bcff:0xd4edff);rim.intensity=i?4.1:2.2;
+  fill.color.set(i?0x829aff:0xcddaff);fill.intensity=i?.76:.69;
+  area.style.background=i?'radial-gradient(ellipse at 50% 45%,#434756,#162231 62%,#080d17)':'';
+ }
+ let playing=true,mode=0,phase=0,portrait=true,angle=.22,pitch=.02,distance=1;
+ const durations=[16,.795,3.0091125/5.5,6],counts=[480,96,96,180],starts=[0,480,576,672];
+ const format=x=>x.toFixed(2).replace('.',',')+' с';
+ function view(i){
+  group('cams',i);portrait=!i;
+  angle=mode===3?.93:-.19;pitch=portrait?.002:.07;
+  distance=portrait?1.2:mode===3?3.1:4.17;
+ }
+ function select(i){
+  group('modes',i);mode=i;phase=0;pieces[6].visible=wheel.visible=i===3;floor.visible=i!==3;
+  $('badge').textContent=['В покое','Шаг · 2 м/с','Бег · 5,5 м/с','Хват руля'][i];
+  $('length').textContent=format(durations[i]);view(i===0?0:1);
+ }
+ function buttons(id,cb){Array.from($(id).children).forEach((b,i)=>b.onclick=()=>cb(i))}
+ buttons('modes',select);buttons('cams',view);buttons('light',illumination);
+ illumination(0);select(0);
+ function pause(run){playing=run;$('play').textContent=playing?'Пауза':'Продолжить'}
+ $('play').onclick=()=>pause(!playing);$('reset').onclick=()=>view(portrait?0:1);
+ $('bar').oninput=()=>{pause(false);phase=+$('bar').value/1000};
+ canvas.onwheel=e=>{e.preventDefault();distance=T.MathUtils.clamp(distance*Math.exp(.001*e.deltaY),portrait?.55:1.6,6.8)};
+ canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){
+  angle-=e.movementX*.007;pitch=T.MathUtils.clamp(pitch+e.movementY*.005,-.7,.84);
+ }};
+ document.onkeydown=e=>{
+  if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='BUTTON'){pause(!playing);e.preventDefault()}
+ };
+ let tick=0;
+ function draw(now){
+  if(playing)phase=(phase+Math.min(.1,(now-(tick||now))*.001)/durations[mode])%1;
+  tick=now;
+  const state=[mode,phase,angle,pitch,distance,portrait,cam.aspect,key.intensity].join('|');
+  if(!playing&&state===last){requestAnimationFrame(draw);return}
+  last=state;
+  const count=counts[mode],at=phase*count,j=Math.floor(at),mix=at-j;
+  const first=(starts[mode]+j%count)*325,second=(starts[mode]+(j+1)%count)*325;
+  const read=i=>motion[first+i]*(1-mix)+motion[second+i]*mix;
+  for(let k=0;k<27;k++){
+   const o=1+12*k;
+   bones[k].matrixWorld.set(read(o),read(o+1),read(o+2),read(o+3),read(o+4),read(o+5),read(o+6),read(o+7),
+    read(o+8),read(o+9),read(o+10),read(o+11),0,0,0,1);
+  }
+  if(wheel.visible)wheel.quaternion.setFromAxisAngle(axis,-.62*3.2*.9*Math.sin(phase*2*Math.PI));
+  const blink=read(0);
+  for(const m of [pieces[1],pieces[2]])m.morphTargetInfluences[0]=blink;
+  const focus=portrait?new T.Vector3(0,1.605,.081).applyMatrix4(bones[4].matrixWorld):
+   new T.Vector3(0,mode===3?.535:.89,mode===3?.21:0);
+  cam.position.set(Math.sin(angle)*Math.cos(pitch),Math.sin(pitch),Math.cos(angle)*Math.cos(pitch)).multiplyScalar(distance).add(focus);
+  cam.lookAt(focus);r.render(scene,cam);
+  $('time').textContent=format(phase*durations[mode]);if(playing)$('bar').value=Math.floor(phase*1000);
+  if(!$('status').hidden)$('status').hidden=true;
+  requestAnimationFrame(draw);
+ }
+ draw(performance.now());
+}
+start().catch(e=>{$('status').textContent='Ошибка просмотра. Проверьте поддержку WebGL 2. '+e.message;console.error(e)});
+</script></body></html>

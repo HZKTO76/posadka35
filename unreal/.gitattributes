@@ -1,0 +1,3 @@
+*.p35save -text
+SourceData/*.zip binary
+SourceData/library.json text eol=lf

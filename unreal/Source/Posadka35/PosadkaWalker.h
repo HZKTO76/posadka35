@@ -1,0 +1,42 @@
+// Пеший режим с видом из глаз и свободной камерой от плеча между выходом и посадкой.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "PosadkaWalker.generated.h"
+
+class APosadkaCar;
+class APlayerController;
+class UBoxComponent;
+class UCameraComponent;
+class UPosadkaHero;
+
+UCLASS()
+class POSADKA35_API APosadkaWalker : public ACharacter
+{
+    GENERATED_BODY()
+
+public:
+    APosadkaWalker();
+    static APosadkaWalker* Leave(APosadkaCar* Car, APlayerController* PC);
+    bool CanReturn(const APosadkaCar* Car) const;
+    bool Return(APosadkaCar* Car, APlayerController* PC, bool bForce = false);
+    bool ThirdPerson() const { return bThirdPerson; }
+    bool HasHero() const;
+    bool ToggleView();
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+    UPROPERTY(VisibleAnywhere) UCameraComponent* Eyes;
+    UPROPERTY(VisibleAnywhere) UPosadkaHero* Hero;
+    UPROPERTY(Transient) UBoxComponent* ParkedCollision = nullptr;
+    bool bThirdPerson = false;
+    float ZoomTarget = 0.f;
+    float Zoom = 0.f;
+    float ArmFraction = 1.f;
+};

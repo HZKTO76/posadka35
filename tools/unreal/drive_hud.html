@@ -1,0 +1,68 @@
+<style>
+body{--ice:#7ff5ff;--black:#08131d;--pad:3.6vw;font:clamp(12px,.98vw,20px)/1.35 'Segoe UI',Arial,sans-serif;user-select:none}
+#view{cursor:grab}#view:active{cursor:grabbing}
+#driveHud{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#031324bc,transparent 25%,transparent 70%,#030c17d9),radial-gradient(ellipse,transparent 59%,#0815264d)}
+#driveHud button{pointer-events:auto;font-weight:600;background:#041321a6;padding:0 1em;border-radius:2px;border:1px solid #cfedf73b;height:2.8em}
+#driveHud button:hover{background:#243846}#driveHud button[aria-pressed=true]{background:var(--ice);border-color:var(--ice);color:var(--black)}
+#driveHud header,#driveHud footer{padding:0;left:var(--pad);right:var(--pad);background:none;text-shadow:0 1px 5px #001124cc}
+#driveHud header{top:5.2vh}#driveHud footer{bottom:5.5vh;display:flex;align-items:flex-end;justify-content:space-between}
+#driveHud small{display:flex;align-items:center;gap:.9em;color:var(--ice);font-size:.94em;font-weight:700;letter-spacing:.17em}
+#brand{display:inline-block;font-size:1.25em;font-weight:900;background:var(--ice);color:var(--black);padding:.05em .45em;letter-spacing:-.06em;transform:skew(-14deg);text-shadow:none}
+#garageCar{display:flex;align-items:center;gap:.55em;margin:1.1em 0 .8em}
+#garageCar button{height:1.54em;width:1.5em;font-family:Arial;font-size:1.72em;font-weight:400;line-height:1;padding:0}
+#modelName{font-size:2.85em;font-style:italic;line-height:1.06;letter-spacing:-.042em;font-weight:850;text-transform:uppercase;margin:0 .14em}
+#pageNo{color:var(--ice);font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:.12em}
+#specs{display:flex;gap:1.1em;font-weight:600;align-items:center}
+#specs span+span{padding-left:1.1em;border-left:1px solid #cfedf780}
+#driveActions,#controls,#controls span,#now{display:flex;gap:.65em;align-items:center}
+kbd{color:#fbfdff;display:inline-block;border:1px solid #d7f6ffaa;border-radius:2px;padding:.11em .45em;min-width:1.95em;text-align:center;font:inherit;font-weight:650}
+[aria-pressed=true] kbd{color:inherit;border-color:#07151a9e}
+#driveActions kbd{margin-right:.48em}
+#driveHud #crashTest{color:#ffe2a4;border-color:#ffd77d73}
+#driveHud #crashTest:disabled{opacity:.48;cursor:default}
+#driveHud #crashTest[aria-pressed=true]{background:#ffda8d;color:#1d1723}
+#driveHud #pairTest{height:2.1em;color:#ffe2a4;border-color:#ffda8d9c;padding:0 .66em}
+#driveHud #pairTest kbd{margin-right:.35em}
+#driveHud #pairTest[aria-pressed=true]{color:#141419;background:#ffda8d}
+@media(max-width:1300px){#driveHud #driveActions button{padding:0 .58em}}
+#controls{gap:1.45em;border-top:1px solid #cfedf775;padding-top:1.05em;font-weight:600}
+#roadName{display:flex;align-items:center;gap:1em;margin-bottom:1.4em;font-size:1.1em;font-weight:600;letter-spacing:.02em}
+#roadName:before{content:'';width:.8em;height:.8em;transform:rotate(45deg);border:2px solid var(--ice);box-shadow:inset 0 0 0 2px var(--black);background:var(--ice)}
+#readout{font-style:italic;font-variant-numeric:tabular-nums;text-align:right;min-width:15em}
+#now{justify-content:flex-end;line-height:1;margin-bottom:.74em}
+#speed{font-size:5.4em;font-weight:800;letter-spacing:-.06em}
+#gear{font-size:2.25em;color:var(--ice);margin-right:.2em;font-weight:700}
+#now span{font-size:1em;font-weight:700;align-self:flex-end;letter-spacing:.095em;margin-bottom:.72em}
+#rpm{background:#bed2e24a;transform:skewX(-17deg);height:.5em}
+#rev{width:0;height:100%;background:var(--ice)}
+#engine{display:flex;justify-content:space-between;font-size:.92em;font-weight:650;margin-top:.65em;letter-spacing:.09em}
+#edge{position:absolute;top:19vh;right:var(--pad);color:#ffda84;padding:.7em 1.1em;background:#100e13c4}
+#credit{position:absolute;right:var(--pad);bottom:1.2vh;color:#c3d0d9aa;font-size:.72em}
+#driveHud[hidden],#edge[hidden]{display:none}
+</style>
+<div id="driveHud">
+<header>
+<div><small><b id="brand">35</b> Посадка 35　/　Харовск</small>
+<div id="garageCar"><button id="prevModel" title="Предыдущая машина (Q)" aria-label="Предыдущая машина">‹</button><h1 id="modelName"></h1><button id="nextModel" title="Следующая машина (E)" aria-label="Следующая машина">›</button></div>
+<div id="specs"><span id="pageNo"></span><span id="power"></span><span id="mass"></span><span id="axle"></span></div></div>
+<div id="driveActions">
+<button id="openPaint" aria-expanded="false" aria-controls="paintPanel"><kbd>B</kbd>Эмаль</button>
+<button id="openWheels" aria-expanded="false" aria-controls="wheelPanel"><kbd>K</kbd>Колёса</button>
+<button id="crashTest" title="На стоянке. Каждый удар начинается с целого кузова"><kbd>X</kbd>Краш-тест</button>
+<button id="cameraMode"><kbd>C</kbd><span>Камера</span></button>
+<button id="dusk" aria-pressed="false"><kbd>N</kbd>Сумерки</button>
+<button id="motorSound" aria-pressed="true">Звук</button>
+<button id="pauseDrive"><kbd>P</kbd><span>Пауза</span></button></div>
+</header>
+<div id="edge" hidden></div>
+<!--@@PAINT@@-->
+<!--@@SHOES@@-->
+<footer>
+<div><div id="roadName">улица Энергетиков</div>
+<div id="controls"><span><kbd>Q E</kbd> Машина</span><span><kbd>W A S D</kbd> Езда</span><span><kbd>Пробел</kbd> Ручник</span><span><kbd>R</kbd> Ремонт и старт</span><span><kbd>H</kbd> Интерфейс</span><button id="pairTest" title="Парный краш-тест на целой машине. WASD вернёт управление"><kbd>V</kbd>Две машины</button></div>
+</div>
+<div id="readout"><div id="now"><b id="gear">1</b><b id="speed">0</b><span>КМ/Ч</span></div><div id="rpm"><div id="rev"></div></div>
+<div id="engine"><span id="turns"></span><span>ОБ/МИН</span></div></div>
+</footer>
+<div id="credit">© Участники OpenStreetMap · ODbL</div>
+</div>

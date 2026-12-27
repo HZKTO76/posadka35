@@ -1,0 +1,111 @@
+// Свет на самих рассеивателях и отражение стоп-сигналов у заднего бампера.
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "PosadkaCabin.h"
+
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonValue.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+UMaterialInstanceDynamic* BindLens(UStaticMeshComponent* Part,int32 MaterialId)
+{
+    if (!Part || !Part->GetStaticMesh() || MaterialId<0) return nullptr;
+    // Номер секции разный у штатной оптики и тюнинга. Ищем точную пару
+    // из PosadkaBake, чтобы не зажечь рамки, номер или соседний пластик.
+    const auto& Slots=Part->GetStaticMesh()->GetStaticMaterials();
+    for (int32 I=0; I<Slots.Num(); ++I)
+    {
+        const FName Slot(*FString::Printf(TEXT("MI_%u_%d"),uint32(MaterialId),I));
+        if (Slots[I].MaterialSlotName!=Slot) continue;
+        // BindDamage мог уже передать этому экземпляру текстуру деформации.
+        if (auto* Existing=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(I))) return Existing;
+        return Part->CreateDynamicMaterialInstance(I);
+    }
+    return nullptr;
+}
+}
+
+void APosadkaMode::UpdateLenses(bool bRebind)
+{
+    if (!Car) return;
+    if (bRebind)
+    {
+        HeadLens=RightLens=TailLens=nullptr;
+        if (Selection==0)
+        {
+            const auto& Config=Data->GetArrayField(TEXT("vehicles"))[0]->AsObject();
+            const TSharedPtr<FJsonObject>* Optics=nullptr;
+            const auto& Custom=Config->GetObjectField(TEXT("custom"));
+            if (Custom->TryGetObjectField(TEXT("optics"),Optics))
+            {
+                int32 Id=0;
+                if ((*Optics)->TryGetNumberField(TEXT("head"),Id))
+                {
+                    HeadLens=BindLens(Fitted.FindRef(TEXT("headlight")),Id);
+                    RightLens=BindLens(Fitted.FindRef(TEXT("lampR")),Id);
+                }
+                if ((*Optics)->TryGetNumberField(TEXT("tail"),Id))
+                    TailLens=BindLens(Fitted.FindRef(TEXT("taillight")),Id);
+            }
+        }
+        else if (!Parts.IsEmpty() && FleetPanels.Num()==APosadkaCar::PanelMeshes)
+        {
+            HeadLens=BindLens(FleetPanels[4],3);
+            RightLens=BindLens(FleetPanels[5],3);
+            TailLens=BindLens(Parts[0],4);
+        }
+        if (TailLens && BrakeReflections.IsEmpty())
+        {
+            for (int32 Side : {-1,1})
+            {
+                auto* Beam=NewObject<USpotLightComponent>(Car);
+                Beam->SetupAttachment(Car->Body);
+                Beam->SetMobility(EComponentMobility::Movable);
+                Beam->SetRelativeRotation(FRotator(-36,180.-Side*4.,0));
+                Beam->SetIntensityUnits(ELightUnits::Lumens);
+                Beam->SetIntensity(9.f);
+                Beam->SetLightColor(FLinearColor(1.f,.018f,.013f));
+                Beam->SetOuterConeAngle(31.f);
+                Beam->SetInnerConeAngle(13.f);
+                Beam->SetSourceRadius(8.5f);
+                Beam->SetAttenuationRadius(240.f);
+                Beam->SetCastShadows(false);
+                Beam->SetVisibility(false);
+                Beam->RegisterComponent();
+                BrakeReflections.Add(Beam);
+            }
+        }
+        const auto& Layout=PosadkaLineup::Layout(Variant);
+        for (int32 I=0; I<Headlights.Num(); ++I)
+            Headlights[I]->SetRelativeLocation(FVector(Layout.Light.X,I ? Layout.Light.Y : -Layout.Light.Y,Layout.Light.Z));
+        for (int32 I=0; I<BrakeReflections.Num(); ++I)
+            BrakeReflections[I]->SetRelativeLocation(FVector(Layout.Tail.X,I ? Layout.Tail.Y : -Layout.Tail.Y,Layout.Tail.Z));
+    }
+
+    const bool Road=!bGarage;
+    const bool On=Road && !Headlights.IsEmpty() && Headlights[0]->IsVisible();
+    const bool Stop=Road && Car->IsFootBraking();
+    const bool Left=Car->LampIntact(0), Right=Car->LampIntact(1);
+    const bool Bumper=!Selection && Car->BumperLightsIntact();
+    const int32 Next=(On ? 1 : 0) | (Stop ? 2 : 0) | (Left?0:4) | (Right?0:8) | (Bumper?16:0);
+    if (!bRebind && LensMask==Next) return;
+    LensMask=Next;
+    // Emission умножается на линейный цвет вершин. Стопы работают и днём
+    // при выключенном ближнем свете, ручник на лампы не влияет.
+    static const FName Emission(TEXT("Emission"));
+    if (HeadLens) HeadLens->SetScalarParameterValue(Emission,On && Left ? 840.f : 0.f);
+    if (RightLens) RightLens->SetScalarParameterValue(Emission,On && Right ? 840.f : 0.f);
+    // В некоторых бамперах есть дополнительные лампы MI_3. У них свой
+    // экземпляр материала, отдельный от фар и от их креплений.
+    if (!Selection)
+        if (auto* Auxiliary=BindLens(Fitted.FindRef(TEXT("fbumper")),3))
+            Auxiliary->SetScalarParameterValue(Emission,On && Bumper ? 840.f : 0.f);
+    // Признак включения света хранится независимо от целостности ламп.
+    for(int32 I=0;I<Headlights.Num();++I) Headlights[I]->SetIntensity(Car->LampIntact(I) ? 1150.f:0.f);
+    if (TailLens) TailLens->SetScalarParameterValue(Emission,Stop ? 285.f : On ? 64.f : 0.f);
+    for (auto* Beam : BrakeReflections) Beam->SetVisibility(Stop && TailLens);
+}

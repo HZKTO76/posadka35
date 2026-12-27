@@ -1,0 +1,350 @@
+// c++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic unreal/Tests/Panels.cpp -o Panels
+// ./Panels unreal/Content/PosadkaData/runtime
+#include "../Source/Posadka35/PosadkaPanels.h"
+#include "../Source/Posadka35/PosadkaLineup.h"
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+
+namespace
+{
+using namespace PosadkaPanels;
+using Field=PosadkaDamage::Field;
+const Frame Road{67.,-942.5,-2.,.325,-3.6,2.1};
+const char* Name="Panels";
+
+void Require(bool Pass,const char* Message)
+{
+    if (!Pass)
+    {
+        std::cerr<<Name<<": "<<Message<<'\n';
+        std::exit(1);
+    }
+}
+
+Vec World(const Pose& P,Frame F,Vec Local={})
+{
+    return F.Place()+Turn(P.Origin+P.Apply(Local),-F.Yaw);
+}
+
+void CheckProfiles()
+{
+    for (int V=0; V<PosadkaLineup::Count; ++V)
+    {
+        const auto& Car=PosadkaLineup::Cars[V];
+        Name=Car.Spec.Type;
+        const int I=Profile(V,Car.Base);
+        Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
+    }
+    // У кабриолета собственный проём крышки, но штатный передок 2108.
+    const auto& Cabrio=Shapes[Profile(8,PosadkaLineup::Cars[8].Base)];
+    const auto& Samara=Shapes[Profile(12,PosadkaLineup::Cars[12].Base)];
+    Name="natasha";
+    Require(Cabrio.LensX==Samara.LensX && Cabrio.LensY==Samara.LensY &&
+            Cabrio.Grille==Samara.Grille,"wrong cabriolet front");
+    for (int I=0; I<int(std::size(Shapes)); ++I)
+    {
+        const auto& S=Shapes[I];
+        const auto Label="profile "+std::to_string(I);
+        Name=Label.c_str();
+        const auto Strike=[&](int Id)
+        {
+            Panel Part;
+            Part.Hit(I,Id,{S.LensX,S.LensY,S.Nose},{0,0,-1},16.,.10);
+            Require(Part.Moving && Part.Half.X>0. && Part.Center.Y==S.LensY,"invalid front attachment");
+            for (const auto& Bolt:Part.Joint)
+                Require(Bolt.Speed>0. && std::abs(Bolt.At.X)<Cut[I].Side &&
+                        Bolt.At.Y>0. && Bolt.At.Y<S.Height,"invalid lamp or grille mount");
+            return Part;
+        };
+        const auto Left=Strike(3),Right=Strike(4),Grille=Strike(5);
+        Require(Left.Center.X==S.LensX && Right.Center.X==-S.LensX &&
+                Left.Joint[0].Speed>Right.Joint[0].Speed,"lamp load transferred to opposite side");
+        Require(Grille.Center.X==0. && Grille.Half.X==S.Grille,"wrong grille width");
+        Name="Panels";
+    }
+}
+
+struct Fixture
+{
+    int Model=0;
+    PosadkaSoft::Body Shell;
+    Rack Parts;
+    int Peak=0;
+
+    void Load(int Index,const std::string& Dir)
+    {
+        Model=Index;
+        Name=Index ? PosadkaFleet::Cabin(Index).Id : "saray";
+        std::ifstream File(Dir+"/"+Name+".soft",std::ios::binary);
+        const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(File),{});
+        Require(Shell.Load(Bytes),"P35S");
+    }
+
+    void Hit(Vec P,Vec N,double Speed,double Radius,double Slip=0.)
+    {
+        Shell.Hit(P,N,Speed,Radius);
+        Parts.Hit(Model,P,N,Speed,Radius,Slip);
+    }
+
+    void Expect(int Hood,int Front,int Rear) const
+    {
+        Require(Parts.Get(0,Road).Mode==Hood,"hood mode");
+        Require(Parts.Get(1,Road).Mode==Front,"front mode");
+        Require(Parts.Get(2,Road).Mode==Rear,"rear mode");
+    }
+
+    int Sparks() const
+    {
+        int Count=0;
+        for (const auto& S:Parts.Sparks) if (S.Life>0)
+        {
+            Require(std::isfinite(S.X+S.Y+S.Z+S.Vx+S.Vy+S.Vz+S.Life+S.Heat) &&
+                    S.Heat>=0 && S.Heat<=1 && S.Z>=Road.Z,"nonphysical spark");
+            ++Count;
+        }
+        return Count;
+    }
+
+    void Advance(int Frames,double Dt=1./60.)
+    {
+        for (int N=0;N<Frames;++N)
+        {
+            const int Torn=Shell.BrokenBeams();
+            Shell.Step(Dt);
+            Require(Shell.BrokenBeams()>=Torn,"beams recovered without repair");
+            Parts.Step(Dt,Shell,Road);
+            Peak=std::max(Peak,Sparks());
+            for(int I=0;I<Rack::Count;++I)
+            {
+                const auto P=Parts.Get(I,Road);
+                Require(P.Origin.Squared()<1e5 && std::abs(P.Right.Squared()-1.)<1.e-7 &&
+                        std::abs(P.Up.Squared()-1.)<1.e-7 && std::abs(P.Right.Dot(P.Up))<1.e-7 &&
+                        Norm(Cross(P.Right,P.Up)-P.Forward)<1.e-7,"invalid pose");
+                if (P.Mode<2) Require(!Parts.Frozen(I),"snapshot before release");
+                if (I==3 || I==4)
+                    Require(!Parts.Frozen(I) && !Parts.SheetBreaks(I),"rigid lamp has a sheet");
+            }
+        }
+    }
+
+    double Crush() const
+    {
+        double PeakMove=0.;
+        for(std::size_t I=0;I<Shell.Rest().size();++I)
+            PeakMove=std::max(PeakMove,Norm(Shell.Rest()[I]-Shell.Positions()[I]));
+        return PeakMove;
+    }
+
+    void Repair()
+    {
+        Shell.Reset();
+        Parts.Reset();
+        Peak=0;
+        Expect(0,0,0);
+        Require(!Parts.Active() && !Shell.Active() && Sparks()==0 && Crush()==0.,"repair");
+        Require(!Shell.BrokenBeams(),"broken beams after repair");
+        for(int I=0;I<Rack::Count;++I)
+            Require(!Parts.Frozen(I) && !Parts.Broken(I) && !Parts.SheetBreaks(I) && Parts.Get(I,Road).Mode==0,
+                    "panel after repair");
+    }
+
+    void Independent(int I) const
+    {
+        const Frame Moved{69.5,-937.,-1.4,-.83,0.,0.};
+        const Pose Before=Parts.Get(I,Road),After=Parts.Get(I,Moved);
+        Require(Before.Mode>=2,"not free");
+        for(Vec P:{Vec{},Vec{.7,.95,1.},Vec{-.33,.24,-2.}})
+            Require(Norm(World(Before,Road,P)-World(After,Moved,P))<1e-8,"follows chassis");
+    }
+
+    void Settle(int Hood,int Front,int Rear)
+    {
+        for (int I=0;I<1200 && (Shell.Active() || Parts.Active());++I) Advance(1);
+        Expect(Hood,Front,Rear);
+        Require(!Parts.Active() && !Shell.Active() && !Sparks(),"assembly did not settle");
+    }
+
+    void Corner(int Side)
+    {
+        Repair();
+        Hit({Side*.72,.64,2.05},{0,0,-1},16.,.10);
+        Advance(12);
+        const int Near=Side>0 ? 3:4,Far=Side>0 ? 4:3;
+        Require(Parts.Broken(Near)==15 && Parts.Get(Near,Road).Mode==2,"struck lamp held");
+        Independent(Near);
+        Require(!Parts.Broken(Far) && !Parts.Get(Far,Road).Mode,"opposite lamp lost");
+        Require(Parts.Get(Near+3,Road).Mode==1 && !Parts.Get(Far+3,Road).Mode,"wrong wing");
+        Require(Parts.Get(5,Road).Mode==1 && Parts.Broken(5)==(Side>0?10:5),"wrong grille mounts");
+    }
+
+    void FrontPanels() const
+    {
+        for(int I=3;I<8;++I)
+        {
+            Require(Parts.Get(I,Road).Mode==2 && Parts.Broken(I)==15,"front attachment retained");
+            Independent(I);
+        }
+        // Одна текстура кузова, ошибочно назначенная всем листам, тоже
+        // могла бы показывать вмятину. Проверяем отдельно их поля смещений.
+        for(int I:{0,1,5,6,7})
+        {
+            const auto* F=Parts.Frozen(I);
+            Require(F && F->Texels.size()==Field::Rows*Field::Width,"missing sheet");
+            double PeakShift=0.;
+            for(int K=0;K<Field::Band;++K)
+            {
+                const double D=F->Texels[K].Vector().Length();
+                Require(std::isfinite(D) && D<225.,"invalid sheet displacement");
+                PeakShift=std::max(D,PeakShift);
+            }
+            Require(PeakShift>1.,"flat sheet");
+            for(int J=0;J<I;++J) if(const auto* Prior=Parts.Frozen(J))
+            {
+                Require(F->Texels.data()!=Prior->Texels.data(),"shared sheet");
+                // Левое и правое крылья при центральном ударе симметричны.
+                if (I!=7 || J!=6)
+                    Require(std::memcmp(F->Texels.data(),Prior->Texels.data(),Field::Band*sizeof(F->Texels[0]))!=0,
+                            "same displacement on unrelated sheets");
+            }
+        }
+    }
+
+    void Run()
+    {
+        for(int Side:{-1,1})
+        {
+            const int Door=Side<0 ? 9:8;
+            Repair();
+            Hit({Side*.83,.57,.12},{-1.*Side,0,0},16.,.27);
+            Advance(20);
+            Require(Parts.Get(Door,Road).Mode==1 && Parts.Broken(Door)==1,"door latch and hinges");
+            Require(Parts.Get(Door,Road).Forward.X*Side<-.25,"wrong door swing");
+            for(int K=0;K<Rack::Count;++K)
+                if(K!=Door) Require(!Parts.Broken(K),"transferred door damage");
+            // Повторный удар вдоль передней стойки рвёт оставшиеся петли.
+            Hit({Side*.83,.58,.78},{-1.*Side,0,0},39.,.46);
+            Advance(14);
+            Require(Parts.Frozen(Door) && Parts.Broken(Door)==7,"door did not separate");
+            Independent(Door);
+            Settle(0,0,0);
+        }
+        Repair();
+        Hit({0,.45,2.15},{0,0,-1},2.,.40);
+        Advance(12);
+        Expect(0,0,0);
+        Require(!Peak && !Shell.BrokenBeams(),"parking touch");
+        for(int I=0;I<Rack::Count;++I)
+            Require(!Parts.Broken(I) && !Parts.SheetBreaks(I) && !Parts.Get(I,Road).Mode,"weak impact tore panel");
+        Corner(-1);
+        Corner(1);
+
+        Repair();
+        Hit({-.72,.55,0},{1,0,0},18.,.20,6.);
+        Advance(12);
+        Expect(0,0,0);
+        Require(Peak>0 && Crush()>.015,"side scrape");
+
+        Repair();
+        Hit({-.59,.45,2.02},{.6,0,-.8},13.,.19);
+        Advance(12);
+        Expect(1,1,0);
+        Require(Parts.Broken(0)==1 && Parts.Broken(1)==5,"wrong corner or hood latches");
+
+        // Те же два удара, что в APosadkaCivilCar::TestDamage на пяти машинах потока.
+        Repair();
+        Hit({-.58,.45,2.15},{0,0,-1},19.,.19);
+        Advance(1,.1);
+        for(int I=0;I<Rack::Count;++I) Require(!Parts.Frozen(I),"premature freeze");
+        const int FirstBreaks=Shell.BrokenBeams();
+        Hit({0,.45,2.15},{0,0,-1},33.,1.2);
+        Advance(3,.1);
+        Expect(2,2,0);
+        Require(Parts.Frozen(0) && Parts.Frozen(1) && !Parts.Frozen(2),"repeat collision");
+        Require(Shell.BrokenBeams()>FirstBreaks && Parts.Get(3,Road).Mode>=2 && Parts.Get(4,Road).Mode>=2,
+                "repeat collision did not propagate");
+
+        Repair();
+        Hit({0,.45,2.15},{0,0,-1},33.,1.2);
+        // Эталон без скорости шасси получает ту же решётку и импульс.
+        Rack Still=Parts;
+        Frame Stop=Road;
+        Stop.Vx=Stop.Vy=0;
+        for(int I=0;I<12;++I)
+        {
+            Advance(1);
+            Still.Step(1./60.,Shell,Stop);
+        }
+        Expect(2,2,0);
+        Require(Peak>0 && Parts.Broken(0)==7 && Parts.Broken(1)==15 && !Parts.Broken(2),"front mounts");
+        const int Fractures=Shell.BrokenBeams();
+        Require(Fractures>0,"no broken beams in frontal crash");
+        FrontPanels();
+        const double Displacement=Crush();
+        Require(Displacement>.1 && Displacement<2.25,"crush distance");
+        const int FrontSparks=Peak;
+        const Vec Speed{-Road.Vy,0,Road.Vx};
+        for(int I=0;I<2;++I)
+        {
+            Independent(I);
+            const Vec Drift=World(Parts.Get(I,Road),Road)-World(Still.Get(I,Stop),Stop);
+            Require(Drift.Dot(Speed)>.02 && Norm(Cross(Drift,Speed))<1.e-7,"inherited velocity");
+            const auto* Snap=Parts.Frozen(I);
+            Require(Snap && Snap->Texels.size()==Field::Rows*Field::Width,"no WPO snapshot");
+        }
+        const auto Saved=Parts.Frozen(1)->Texels;
+        const auto Grille=Parts.Frozen(5)->Texels;
+        Settle(3,3,0);
+        for(int I=0;I<8;++I) if(I!=2)
+        {
+            Independent(I);
+            Require(Parts.Get(I,Road).Mode==3,"debris not at rest");
+        }
+        const int FrontBreaks=Shell.BrokenBeams();
+        const Vec Rest=World(Parts.Get(1,Road),Road);
+        Hit({0,.45,-2.15},{0,0,1},25.,1.2);
+        Advance(12);
+        Expect(3,3,2);
+        Require(Shell.BrokenBeams()>FrontBreaks,"rear impact did not break more beams");
+        Require(Parts.Frozen(5) && Parts.Frozen(5)->Texels.size()==Grille.size() &&
+                !std::memcmp(Grille.data(),Parts.Frozen(5)->Texels.data(),Grille.size()*sizeof(Grille[0])),
+                "grille changed after rear impact");
+        Require(Norm(World(Parts.Get(1,Road),Road)-Rest)<1e-9,"second impact moves debris");
+        Require(Parts.Frozen(1) && Parts.Frozen(1)->Texels.size()==Saved.size() &&
+                !std::memcmp(Saved.data(),Parts.Frozen(1)->Texels.data(),Saved.size()*sizeof(Saved[0])),
+                "second impact deforms debris");
+
+        Repair();
+        Hit({0,.45,-2.15},{0,0,1},25.,1.2);
+        Advance(24,1./120.);
+        Expect(0,0,2);
+        Require(Parts.Broken(2)==15 && Parts.Frozen(2) && Peak>0 && Shell.BrokenBeams()>0,"rear mounts");
+        Require(Parts.Broken(12)==7 && Parts.Frozen(12),"boot hinges");
+        Independent(12);
+        for(int I=3;I<12;++I)
+            Require(!Parts.Broken(I) && !Parts.Get(I,Road).Mode,"rear impact hit front");
+        Independent(2);
+        Settle(0,0,3);
+        Independent(2);
+        Repair();
+        const auto& S=Shapes[Model];
+        std::cout<<Name<<' '<<S.Nose<<' '<<S.Hinge<<' '<<S.Height<<' '<<S.Lip<<' '<<S.Width
+                 <<' '<<Displacement<<' '<<FrontSparks<<' '<<Fractures<<'\n';
+    }
+};
+}
+
+int main(int Argc,char** Argv)
+{
+    if(Argc!=2) return 2;
+    CheckProfiles();
+    for(int I=0;I<7;++I)
+    {
+        Fixture Car;
+        Car.Load(I,Argv[1]);
+        Car.Run();
+    }
+}

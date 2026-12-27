@@ -1,0 +1,483 @@
+// Запекаем выгруженные секции в штатные статические меши. Модуль загружается только в редакторе.
+#include "PosadkaBakeCommandlet.h"
+
+#include "P35Mesh.h"
+#include "P35Refine.h"
+#include "P35Mounts.h"
+#include "P35Coachwork.h"
+#include "P35Lineup.h"
+#include "../../Posadka35/PosadkaMatizParts.h"
+#include "P35BayDetails.h"
+#include "P35Steering.h"
+#include "P35WheelTrim.h"
+#include "P35FactoryRim.h"
+#include "P35MatizWheel.h"
+#include "P35FactoryBrake.h"
+#include "P35Arch.h"
+#include "P35RoofRack.h"
+#include "../../Posadka35/PosadkaFactoryWheel.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSourceData.h"
+#include "HAL/FileManager.h"
+#include "Materials/MaterialInterface.h"
+#include "MeshDescription.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "PhysicsEngine/AggregateGeom.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/GarbageCollection.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+
+IMPLEMENT_MODULE(FDefaultModuleImpl, PosadkaBake)
+DEFINE_LOG_CATEGORY_STATIC(LogPosadkaBake, Log, All);
+
+namespace PosadkaBake
+{
+// Файл уже содержит сантиметры UE, правильный обход треугольников и линейный цвет.
+// Индексы локальны для секции. Не объединяем вершины на границах материалов и швах UV.
+static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Attributes,
+                       const FSection& S, FName Slot)
+{
+    const FPolygonGroupID Group = Description.CreatePolygonGroup();
+    Attributes.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+    auto Positions = Attributes.GetVertexPositions();
+    auto Normals = Attributes.GetVertexInstanceNormals();
+    auto UVs = Attributes.GetVertexInstanceUVs();
+    auto Colors = Attributes.GetVertexInstanceColors();
+    TArray<FVertexID> Vertices;
+    Vertices.Reserve(static_cast<int32>(S.NumVertices));
+    for (uint32 I = 0; I < S.NumVertices; ++I)
+    {
+        const FVertex V = S.Vertex(I);
+        const FVertexID VertexID = Description.CreateVertex();
+        Positions[VertexID] = FVector3f(V.Position[0], V.Position[1], V.Position[2]);
+        Vertices.Add(VertexID);
+    }
+    for (uint32 I = 0; I < S.NumIndices; I += 3)
+    {
+        FVertexInstanceID Corners[3];
+        for (uint32 J = 0; J < 3; ++J)
+        {
+            const uint32 Index = S.IndexAt(I + J);
+            const FVertex V = S.Vertex(Index);
+            const FVertexInstanceID Corner = Description.CreateVertexInstance(Vertices[Index]);
+            Normals[Corner] = FVector3f(V.Normal[0], V.Normal[1], V.Normal[2]).GetSafeNormal();
+            UVs.Set(Corner, 0, FVector2f(V.UV[0], V.UV[1]));
+            Colors[Corner] = FVector4f(V.Color[0], V.Color[1], V.Color[2], V.Color[3]) / 255.f;
+            Corners[J] = Corner;
+        }
+        Description.CreateTriangle(Group, MakeArrayView(Corners), nullptr);
+    }
+}
+
+static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
+                     TArray<uint8>* ReleaseAfterCopy=nullptr)
+{
+    const FString Asset = TEXT("SM_") + Name;
+    const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
+    if (Name.IsEmpty() || !FPackageName::IsValidLongPackageName(PackageName)) return false;
+
+    // У цельных кузовов руль уже отделён. Во всех остальных секциях, включая
+    // стекло и оптику, оставляем исходные имена слотов, но используем поле удара.
+    const bool bPanel = Name.StartsWith(TEXT("panel_"));
+    const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
+        !Name.StartsWith(TEXT("mod_tyre_")) && !Name.StartsWith(TEXT("mod_rims_")) &&
+        !Name.StartsWith(TEXT("mod_caliper_")) && !Name.StartsWith(TEXT("mod_disc_")));
+    TArray<UMaterialInterface*> Materials;
+    int32 NumVertices = 0, NumCorners = 0;
+    bool bOpaque = true;
+    for (const FSection& S : Sections)
+    {
+        const FString Id = Name.StartsWith(TEXT("stock_m150_tyre_")) ? FString(TEXT("MI_StockTyre")) :
+            Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
+            Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
+        const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
+        UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *Path);
+        if (!Material)
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("Missing material %s"), *Path);
+            return false;
+        }
+        Materials.Add(Material);
+        bOpaque &= Material->GetBlendMode() == BLEND_Opaque;
+        NumVertices += static_cast<int32>(S.NumVertices);
+        NumCorners += static_cast<int32>(S.NumIndices);
+    }
+
+    // Повторная сборка сохраняет путь к ресурсу и полностью заменяет его старые секции.
+    const bool bExisting = FPackageName::DoesPackageExist(PackageName);
+    UPackage* Package = bExisting ? LoadPackage(nullptr, *PackageName, LOAD_None) : CreatePackage(*PackageName);
+    if (!Package) return false;
+    Package->FullyLoad();
+    UStaticMesh* Mesh = bExisting ? FindObject<UStaticMesh>(Package, *Asset) :
+        NewObject<UStaticMesh>(Package, FName(*Asset), RF_Public | RF_Standalone);
+    if (!Mesh) return false;
+    Mesh->SetNumSourceModels(1);
+    Mesh->GetStaticMaterials().Reset();
+    Mesh->GetSectionInfoMap().Clear();
+    Mesh->GetOriginalSectionInfoMap().Clear();
+    const bool bCity = Name.StartsWith(TEXT("city_"));
+
+    FMeshDescription Description;
+    FStaticMeshAttributes Attributes(Description);
+    Attributes.Register(false);
+    Attributes.GetVertexInstanceUVs().SetNumChannels(1);
+    Description.ReserveNewVertices(NumVertices);
+    Description.ReserveNewVertexInstances(NumCorners);
+    Description.ReserveNewTriangles(NumCorners / 3);
+    for (int32 I = 0; I < Materials.Num(); ++I)
+    {
+        const FSection& S = Sections[I];
+        const FName Slot=Model && I==1 ? FName(UTF8_TO_TCHAR(PosadkaFleet::SplitName())) :
+            FName(*FString::Printf(TEXT("MI_%u_%d"),S.Material,I));
+        Mesh->GetStaticMaterials().Emplace(Materials[I], Slot, Slot, nullptr);
+        FMeshSectionInfo Info(I);
+        Info.bEnableCollision = bCity;
+        Mesh->GetSectionInfoMap().Set(0, I, Info);
+        Mesh->GetOriginalSectionInfoMap().Set(0, I, Info);
+        AddSection(Description, Attributes, S, Slot);
+    }
+    if (ReleaseAfterCopy) ReleaseAfterCopy->Empty();
+    if (!Mesh->CreateMeshDescription(0, MoveTemp(Description))) return false;
+    Mesh->CommitMeshDescription(0, UStaticMesh::FCommitMeshDescriptionParams());
+    FMeshBuildSettings& Settings = Mesh->GetSourceModel(0).BuildSettings;
+    Settings.bRecomputeNormals = false;
+    Settings.bRecomputeTangents = true;
+    Settings.bUseFullPrecisionUVs = true;
+    Settings.bGenerateLightmapUVs = false;
+    // Вырожденные треугольники отфильтрованы экспортёром до записи индексов.
+    Settings.bRemoveDegenerates = false;
+    Mesh->SetLightMapCoordinateIndex(0);
+
+    // UE 5.6 использует резервный меш Nanite для коллизий. Не упрощаем эту сетку.
+    FMeshNaniteSettings& Nanite = Mesh->NaniteSettings;
+    Nanite.bEnabled = !Deform && bOpaque && NumCorners >= 3 * 50000 && Materials.Num() <= 64;
+    Nanite.GenerateFallback = ENaniteGenerateFallback::Enabled;
+    Nanite.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
+    Nanite.FallbackPercentTriangles = 1.f;
+    Nanite.FallbackRelativeError = 0.f;
+    Mesh->CreateBodySetup();
+    UBodySetup* Body = Mesh->GetBodySetup();
+    if (!Body) return false;
+    if (Name.StartsWith(TEXT("nature_")) && Sections.size()>1)
+    {
+        // Хвоя и ветки — в отдельной секции. Простая капсула повторяет
+        // опору ствола из world.js, без треугольных коллизий каждой кроны.
+        Body->CollisionTraceFlag=CTF_UseSimpleAsComplex;
+        FKSphylElem Trunk;
+        Trunk.Center=FVector(0,0,350);
+        Trunk.Radius=22.f;
+        Trunk.Length=656.f;
+        Body->AggGeom.SphylElems.Reset();
+        Body->AggGeom.SphylElems.Add(Trunk);
+    }
+    else Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+    Body->InvalidatePhysicsData();
+
+    // OutErrors делает Build синхронным. Не сохраняем ресурс до окончания сборки.
+    TArray<FText> Errors;
+    Mesh->Build(false, &Errors);
+    for (const FText& Message : Errors)
+        UE_LOG(LogPosadkaBake, Error, TEXT("%s: %s"), *Asset, *Message.ToString());
+    if (!Errors.IsEmpty() || Mesh->GetNumLODs() == 0 || Mesh->GetNumTriangles(0) <= 0) return false;
+    if ((bCity || bPanel) && Mesh->GetNumTriangles(0) != NumCorners / 3)
+    {
+        UE_LOG(LogPosadkaBake, Error, TEXT("%s: lost triangles: %d of %d"),
+               *Name, Mesh->GetNumTriangles(0), NumCorners / 3);
+        return false;
+    }
+    if (Model)
+    {
+        const auto& Slots=Mesh->GetStaticMaterials();
+        if (Mesh->GetNumTriangles(0)!=NumCorners/3 || !Slots.IsValidIndex(1) ||
+            Slots[1].MaterialSlotName!=FName(UTF8_TO_TCHAR(PosadkaFleet::SplitName())))
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("%s: stale mesh or missing steering split"),*Name);
+            return false;
+        }
+    }
+
+    if (!bExisting) FAssetRegistryModule::AssetCreated(Mesh);
+    Package->MarkPackageDirty();
+    const FString Filename = FPackageName::LongPackageNameToFilename(PackageName, FPackageName::GetAssetPackageExtension());
+    FSavePackageArgs Args;
+    Args.TopLevelFlags = RF_Public | RF_Standalone;
+    return UPackage::SavePackage(Package, Mesh, *Filename, Args);
+}
+
+static bool ReadMesh(const FString& File,TArray<uint8>& Bytes,std::vector<FSection>& Sections)
+{
+    if (!FFileHelper::LoadFileToArray(Bytes, *File)) return false;
+    if (const char* Error = Parse({Bytes.GetData(), static_cast<size_t>(Bytes.Num())}, Sections))
+    {
+        UE_LOG(LogPosadkaBake, Error, TEXT("%s: %s, section %d"), *File, UTF8_TO_TCHAR(Error), int32(Sections.size()));
+        return false;
+    }
+    return true;
+}
+
+// Локальные модели из Blender уже содержат авторские пропорции и оптику.
+static bool CustomBody(const FString& File,const FString& Id)
+{
+    return FPaths::FileExists(FPaths::GetPath(FPaths::GetPath(File)) / (Id+TEXT("_source.json")));
+}
+
+// Каждый вариант строится из неизменённого результата общей обработки.
+// При копировании буферов заново привязываем представления секций.
+static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Original,
+                         const std::vector<FRefinedSection>& Source)
+{
+    for (int Id=PosadkaLineup::Original;Id<PosadkaLineup::Count;++Id)
+    {
+        const auto& Entry=PosadkaLineup::Cars[Id];
+        if (Entry.Source!=Model || (Panel<0 && Id!=18 && Id!=19)) continue;
+        auto Storage=Source;
+        auto Parts=Original;
+        if (Parts.size()!=Storage.size()) return false;
+        for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
+        if (!Lineup::Build(Id,Panel,Parts,Storage)) return false;
+        const FString Key(UTF8_TO_TCHAR(Entry.Spec.Type));
+        const FString Asset=Panel<0 ? TEXT("drive_")+Key : TEXT("panel_")+Key+TEXT("_")+FString::FromInt(Panel);
+        if (!SaveMesh(Asset,Panel<=0 ? Entry.Base : 0,Parts)) return false;
+        if (Id!=PosadkaLineup::Matiz) continue;
+        if (PosadkaMatiz::ForPanel(Panel))
+        {
+            for (int Style=1; Style<PosadkaMatiz::Variants(Panel); ++Style)
+            {
+                if (!PosadkaMatiz::Effective(Panel,Style)) continue;
+                // Начинаем с той же исходной панели. Варианты не накапливаются.
+                Storage=Source;
+                Parts=Original;
+                for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
+                if (!Lineup::Build(Id,Panel,Parts,Storage,Style)) return false;
+                const auto Name=PosadkaMatiz::Asset(Panel,Style);
+                if (!SaveMesh(UTF8_TO_TCHAR(Name.c_str()),Panel==0 ? Entry.Base : 0,Parts)) return false;
+            }
+        }
+    }
+    return true;
+}
+
+static bool Bake(const FString& File,int32& SplitCount)
+{
+    const FString Name = FPaths::GetBaseFilename(File);
+    TArray<uint8> Bytes;
+    std::vector<FSection> Sections;
+    if (!ReadMesh(File,Bytes,Sections)) return false;
+    const int32 Model=PosadkaFleet::SplitIndex(TCHAR_TO_UTF8(*Name));
+    std::vector<std::uint8_t> Trimmed;
+    if (Model)
+    {
+        TArray<uint8> WheelBytes;
+        std::vector<FSection> Reference;
+        const FString WheelPath=FPaths::GetPath(File) / TEXT("saray_steering.p35");
+        if (!FFileHelper::LoadFileToArray(WheelBytes,*WheelPath) ||
+            Parse({WheelBytes.GetData(),static_cast<size_t>(WheelBytes.Num())},Reference) ||
+            !SplitSteering(Model,Sections,Reference,Trimmed))
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("%s: steering geometry differs from saray_steering.p35"),*Name);
+            return false;
+        }
+    }
+
+    std::vector<FRefinedSection> Shaped;
+    if (Name==TEXT("garage") && !DressBay(Sections,Shaped)) return false;
+    if (Name==TEXT("klassik_wheel_fl") || Name==TEXT("klassik_wheel_fr"))
+    {
+        if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,[&](const std::string& Id,const auto& Pieces)
+            {return SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Pieces);})) return false;
+    }
+    FRefinedSection Trim;
+    if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("Invalid tyre profile %s"),*Name);
+        return false;
+    }
+    // Пять кузовов используют одно и то же литьё. Не дублируем
+    // разборные колёса по машинам и осям при запекании.
+    if (Name==TEXT("granit_wheel_fl") || Name==TEXT("granit_wheel_fr") ||
+        Name==TEXT("klassik_wheel_fl") || Name==TEXT("klassik_wheel_fr"))
+    {
+        const bool Steel=Name.StartsWith(TEXT("klassik"));
+        const int Corner=Name.EndsWith(TEXT("_fr")) ? 1 : 0;
+        for (int D=0; D<4; ++D)
+        {
+            std::vector<FRefinedSection> Storage;
+            std::vector<FSection> Rim,Tyre;
+            if (Trim.Vertices.empty() || !FactoryRim::Split(Sections[0],D,Steel,Storage,Rim,Tyre)) return false;
+            const auto Id=PosadkaFactory::Part(Steel,Corner,D);
+            if (!SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Rim)) return false;
+            if (D==PosadkaFactory::Diameter(Steel))
+            {
+                const auto Rubber=PosadkaFactory::Part(Steel,Corner);
+                if (Tyre.empty() || !SaveMesh(UTF8_TO_TCHAR(Rubber.c_str()),0,Tyre)) return false;
+            }
+        }
+    }
+    const bool Restyle=Model ? !CustomBody(File,Name) : Coachwork::WorkshopModule(TCHAR_TO_UTF8(*Name));
+    std::vector<std::vector<FVertex>> Fitted;
+    if (Restyle) Coachwork::SeatRails(Model,Sections,Fitted);
+    FRefinedSection Arches;
+    if (Model && Restyle && !Arch::Fit(Model,Sections,Arches)) return false;
+    FRefinedSection Rack;
+    if ((Name==TEXT("saray") || Name==TEXT("saray_base") || Name==TEXT("saray_tuned")) &&
+        !RoofRack::Fit(Sections,Rack)) return false;
+    // Для потока оставляем экономичную сетку. Оба варианта строим из
+    // одинаковых исходных сечений, не деформируя их повторно.
+    auto Detailed=Model ? Sections : std::vector<FSection>{};
+    if (Restyle && (!RefineBody(Sections,Shaped,Model ? Refinement::LimitCM : 6.) ||
+                    !Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Sections,Shaped) ||
+                    !Coachwork::ShapeBody(Model,Shaped) || !Coachwork::Finish(Model,Sections,Shaped)))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("Cannot form vehicle mesh %s"),*Name);
+        return false;
+    }
+    if (Restyle) Coachwork::MarkGlass(Sections,Shaped);
+    if (Restyle && !Lineup::Build(Model,Model ? -1 : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Shaped)) return false;
+    if (!BakeMounts(TCHAR_TO_UTF8(*Name),Sections,[&](bool Second,const auto& Half)
+    {
+        return SaveMesh(Name+(Second ? TEXT("_b"):TEXT("_a")),0,Half);
+    })) return false;
+    if (!BakeHeadlights(TCHAR_TO_UTF8(*Name),Sections,[&](int Part,const auto& Pieces)
+    {
+        const TCHAR* const Suffix[]={TEXT("_a"),TEXT("_b"),TEXT("_grille")};
+        return SaveMesh(Name+Suffix[Part],0,Pieces);
+    })) return false;
+    if (!Model) return SaveMesh(Name,0,Sections,&Bytes);
+    if (!SaveMesh(Name,Model,Sections)) return false;
+    if (!RefineBody(Detailed,Shaped,Restyle ? 6. : Refinement::LimitCM,Arch::Detail(Restyle ? Model : 0)) ||
+        (Restyle && (!Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Detailed,Shaped) ||
+                     !Coachwork::ShapeBody(Model,Shaped) || !Coachwork::Finish(Model,Detailed,Shaped))))
+    {
+        UE_LOG(LogPosadkaBake, Error, TEXT("%s: invalid body subdivision"),*Name);
+        return false;
+    }
+    if (Restyle) Coachwork::MarkGlass(Detailed,Shaped);
+    if (Restyle && !BakeVersions(Model,-1,Detailed,Shaped)) return false;
+    if (Restyle && !Lineup::Build(Model,-1,Detailed,Shaped)) return false;
+    if (!SaveMesh(TEXT("drive_")+Name,Model,Detailed,&Bytes)) return false;
+    ++SplitCount;
+    return true;
+}
+
+// Руль уже вырезан при экспорте панелей. Метку отделения даём только
+// неподвижной части кузова моделей 1…6, без повторного SplitSteering.
+static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Imported=false,int32 Part=-1)
+{
+    TArray<uint8> Bytes;
+    std::vector<FSection> Sections;
+    if (!ReadMesh(File,Bytes,Sections)) return false;
+    if (SplitModel && (Sections.size()<2 || Sections[1].Material!=1)) return false;
+    FRefinedSection Chassis;
+    if (SplitModel && !Imported)
+    {
+        std::array<FRefinedSection,4> Brakes;
+        if (!FactoryBrake::Split(Model,Sections,Chassis,Brakes)) return false;
+        for (int K=0;K<4;++K)
+        {
+            const auto Id=PosadkaFactory::Brake(PosadkaFleet::Cabin(Model).Id,K);
+            if (!SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,{Brakes[K].View(1)})) return false;
+        }
+    }
+    std::vector<std::vector<FVertex>> Fitted;
+    if (!Imported) Coachwork::SeatRails(Model,Sections,Fitted);
+    FRefinedSection Arches;
+    if (!Imported && Model && !Arch::Fit(Model,Sections,Arches)) return false;
+    FRefinedSection Rack;
+    const auto Name=FPaths::GetBaseFilename(File);
+    if ((Name==TEXT("saray_0") || Name==TEXT("saray_base")) && !RoofRack::Fit(Sections,Rack)) return false;
+    std::vector<FRefinedSection> Refined;
+    if (!RefineBody(Sections,Refined,Imported ? Refinement::LimitCM : 6.,Arch::Detail(Imported ? 0 : Model))) return false;
+    if (!Imported && (!Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Sections,Refined) ||
+                      !Coachwork::ShapeBody(Model,Refined) || !Coachwork::Finish(Model,Sections,Refined))) return false;
+    if (!Imported) Coachwork::MarkGlass(Sections,Refined);
+    if (Part>=0 && !BakeVersions(Model,Part,Sections,Refined)) return false;
+    if (!Imported && !Lineup::Build(Model,Part>=0 ? Part : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Refined)) return false;
+    return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes);
+}
+}
+
+UPosadkaBakeCommandlet::UPosadkaBakeCommandlet(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    IsClient = IsServer = false;
+    IsEditor = LogToConsole = true;
+}
+
+int32 UPosadkaBakeCommandlet::Main(const FString& Params)
+{
+    const FString Source = FPaths::ProjectContentDir() / TEXT("PosadkaData/meshes");
+    TArray<FString> Files;
+    IFileManager::Get().FindFiles(Files, *(Source / TEXT("*.p35")), true, false);
+    if (Files.IsEmpty())
+    {
+        UE_LOG(LogPosadkaBake, Error, TEXT("No .p35 meshes in %s"), *Source);
+        return 1;
+    }
+    IFileManager::Get().MakeDirectory(*(FPaths::ProjectContentDir() / TEXT("Posadka/Meshes")), true);
+    Files.Sort();
+    int32 SplitCount=0;
+    for (int32 I = 0; I < Files.Num(); ++I)
+    {
+        if (!PosadkaBake::Bake(Source / Files[I],SplitCount))
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("Cannot bake %s"), *Files[I]);
+            return 1;
+        }
+        // Исходная геометрия крупного города не должна одновременно оставаться в памяти.
+        if ((I + 1) % 8 == 0)
+        {
+            UE_LOG(LogPosadkaBake, Display, TEXT("%d/%d"), I + 1, Files.Num());
+            CollectGarbage(RF_NoFlags);
+        }
+    }
+    if (SplitCount!=6)
+    {
+        UE_LOG(LogPosadkaBake, Error, TEXT("Expected six stock bodies, found %d"),SplitCount);
+        return 1;
+    }
+    UE_LOG(LogPosadkaBake, Display, TEXT("POSADKA_STEERING_OK bodies=%d"),SplitCount);
+    UE_LOG(LogPosadkaBake, Display, TEXT("POSADKA_REFINED_OK bodies=%d"),SplitCount);
+    // Отдельная библиотека. В world.json имя меша «Сарая» — saray, код машины — sarai.
+    const FString Panels = FPaths::ProjectContentDir() / TEXT("PosadkaData/panels");
+    int32 PanelCount=0;
+    for (int32 Model=0; Model<7; ++Model)
+    {
+        const FString Body=Model ? FString(UTF8_TO_TCHAR(PosadkaFleet::Cabin(Model).Id)) : FString(TEXT("saray"));
+        for (int32 Part=0; Part<15; ++Part)
+        {
+            const FString File=Panels / FString::Printf(TEXT("%s_%d.p35"),*Body,Part);
+            if (!PosadkaBake::BakePanel(File,Model,Part==0 ? Model : 0,PosadkaBake::CustomBody(File,Body),Part))
+            {
+                UE_LOG(LogPosadkaBake, Error, TEXT("Cannot bake body panel %s"),*File);
+                return 1;
+            }
+            ++PanelCount;
+        }
+        CollectGarbage(RF_NoFlags);
+    }
+    // Сменные модули гаража собраны из saray_base, штатной оптики и капота.
+    // У накладных капотов свои отбортовки, поэтому есть два варианта крыльев.
+    const TCHAR* WorkshopParts[] = {TEXT("base"),TEXT("hood"),TEXT("lampL"),TEXT("lampR"),TEXT("grille"),
+                                    TEXT("wingL"),TEXT("wingR"),TEXT("sideL"),TEXT("sideR"),
+                                    TEXT("doorFL"),TEXT("doorFR"),TEXT("doorRL"),TEXT("doorRR"),TEXT("boot")};
+    for (const TCHAR* Variant : WorkshopParts)
+    {
+        const FString File=Panels / FString::Printf(TEXT("saray_%s.p35"),Variant);
+        if (!PosadkaBake::BakePanel(File,0,0))
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("Cannot bake workshop panel %s"),*File);
+            return 1;
+        }
+        ++PanelCount;
+    }
+    CollectGarbage(RF_NoFlags);
+    UE_LOG(LogPosadkaBake, Display, TEXT("POSADKA_PANELS_OK meshes=%d"), PanelCount);
+    UE_LOG(LogPosadkaBake, Display, TEXT("POSADKA_MESHES_OK %d"), Files.Num());
+    return 0;
+}
