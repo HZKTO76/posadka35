@@ -87,7 +87,7 @@ static std::vector<uint8_t> Read(const fs::path& File,std::vector<FSection>& Par
 }
 
 static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={},
-                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1)
+                        const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,bool Expedition=false)
 {
     std::vector<FSection> Parts;
     const auto Bytes=Read(File,Parts);
@@ -261,7 +261,8 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
     if (Panel>=-1)
     {
         assert(Version>=0 && Version<PosadkaLineup::Count && PosadkaLineup::Cars[Version].Source==Model);
-        if (!Lineup::Build(Version,Panel,Parts,Storage))
+        const bool Trail=Expedition && PosadkaNiva::TrailPanel(Panel);
+        if (!Lineup::Build(Version,Panel,Parts,Storage,int(Trail)))
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;
             std::abort();
@@ -273,7 +274,11 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
             const auto Has=[&](unsigned Id){
                 return std::any_of(Parts.begin(),Parts.end(),[&](const auto& Sec){return Sec.Material==Id;});
             };
-            if (Panel==0) assert(Has(4));
+            if (Panel==0)
+            {
+                assert(Has(4));
+                if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
+            }
             if (Panel==5 || Panel==6) assert(Has(3));
             if (Panel<=1 || (Panel<=3 && Model!=1) || Panel>=8)
                 assert(Has(17) || Has(19) || Has(20) || Has(21) || Has(22) || Has(23));
@@ -307,6 +312,8 @@ int main(int argc,char** argv)
     const fs::path Out=argc>2 ? argv[2] : "";
     if (!Out.empty()) fs::create_directories(Out);
     const int Version=argc>4 ? std::stoi(argv[4]) : -1;
+    const bool Expedition=argc>5;
+    if (Expedition && (Version!=PosadkaNiva::Model || std::string_view(argv[5])!="--expedition")) return 1;
     const auto Meshes=Root/"meshes";
     std::vector<FSection> Steering;
     const auto WheelBytes=Read(Meshes/"saray_steering.p35",Steering);
@@ -324,6 +331,8 @@ int main(int argc,char** argv)
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
+                <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
+                <<",\"expedition\":"<<(Expedition ? "true" : "false")
                 <<",\"scale\":"<<PosadkaLineup::WheelScale(I)<<",\"hubs\":[";
             if (I==5 || I==PosadkaLineup::Matiz || PosadkaLineup::Offroad(I)) for (int W=0;W<4;++W) {
                 const auto Hub=PosadkaLineup::Hub(W,I);
@@ -332,7 +341,7 @@ int main(int argc,char** argv)
             Meta<<"]}\n";
         }
         for (int K=0;K<15;++K)
-            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K);
+            Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,Version,K,Expedition);
         if (Model)
             for (bool Traffic:{false,true})
                 Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==18 || Version==19) ? Version : -1);

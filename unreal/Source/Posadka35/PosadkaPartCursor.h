@@ -21,6 +21,12 @@ struct Cursor
 
     View ViewFor(const PosadkaStyle::Catalog& C) const
     {
+        if (Index==Kit && C.Find(PosadkaNiva::Id))
+        {
+            auto V=C.Find(PosadkaNiva::Id)->Options.front().Pose;
+            if (Flip) V.Yaw=-V.Yaw;
+            return V;
+        }
         if (C.CompactBody && Axle<0)
         {
             const double Rear=Flip ? PosadkaOrbit::Pi : -PosadkaOrbit::Pi;
@@ -48,7 +54,8 @@ struct Cursor
         if (Number<=Home || Number>=Count) return false;
         const int End=Number==FrontRim ? 0 : Number==RearRim ? 1 : -1;
         // В боковой точке M150 выбираем плёнку на дверях.
-        const int Slot=C.SectionOf(End>=0 ? "rims" : C.CompactBody && Number==Skirt ? "vinyl" : Stops[Number].Id);
+        const int Slot=Number==Kit && C.HasBodyKit() ? C.BodyKitSection() :
+            C.SectionOf(End>=0 ? "rims" : C.CompactBody && Number==Skirt ? "vinyl" : Stops[Number].Id);
         if (Slot<0 || (Number==Index && Flip==OtherSide)) return false;
         Index=Number;
         Section=Slot;
@@ -67,6 +74,7 @@ struct Cursor
     {
         if (M.Section<0 || M.Section>=int(C.Slots.size())) return false;
         if (M.Axle>=0) return Focus(C,M.Axle ? RearRim : FrontRim,OtherSide);
+        if (C.Slots[M.Section].Id==PosadkaNiva::Id) return Focus(C,Kit,OtherSide);
         if (C.CompactBody && C.Slots[M.Section].Id=="vinyl") return Focus(C,Skirt,OtherSide);
         for (int I=1; I<Count; ++I)
             if (C.Slots[M.Section].Id==Stops[I].Id) return Focus(C,I,OtherSide);
@@ -93,6 +101,12 @@ struct Cursor
             return Focus(C,Rear ? (ToFront ? Skirt : RearBumper) :
                                   (ToFront ? Bumper : Skirt),Flip);
         }
+        if (C.Find(PosadkaNiva::Id))
+        {
+            if (!Active()) return Focus(C,Kit,CameraSide);
+            if (Direction==2) return Focus(C,Kit,Flip);
+            if (Direction==3) return Focus(C,FrontRim,Flip);
+        }
         // На машинах без кузовного каталога ходим по четырём ступицам.
         // Порядок сохраняет экранное направление при переходе через нос и корму.
         if (!C.Find("hood") && C.Find("rims"))
@@ -100,7 +114,7 @@ struct Cursor
             const bool Side=Active() ? Flip : CameraSide;
             if (Direction>=2) return Focus(C,Direction==2 ? FrontRim : RearRim,Side);
             const bool Rear=(Direction==0)!=Side;
-            const bool Cross=Active() && (Axle==1)==Rear;
+            const bool Cross=Axle>=0 && (Axle==1)==Rear;
             return Focus(C,Rear ? RearRim : FrontRim,Side!=Cross);
         }
         bool OtherSide=Flip;

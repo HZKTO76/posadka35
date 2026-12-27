@@ -13,6 +13,36 @@ using namespace PosadkaBake;
 namespace fs=std::filesystem;
 using Niva::Vec;
 
+// Проверяем кривизну в координатах готового стекла. У прямоугольной
+// кромки две касательные в углу образовали бы прямой угол.
+static void Glazing(bool Extended)
+{
+    for (int K=0;K<(Extended ? 5 : 4);++K)
+    {
+        Niva::Car C{false,0,Extended};
+        if (K<2) C.Screen(K!=0);
+        else if (K<4) C.SideWindow(1,K==3);
+        else C.RearDoor(1);
+        assert(C.Valid);
+        const auto& Pane=C.Out[2].Vertices;
+        const auto Cols=std::find_if(Pane.begin(),Pane.end(),[](const auto& V)
+            {return V.UV[1]<1.f;})-Pane.begin();
+        assert(Cols>32 && Pane.size()%Cols==0);
+        const int Last=int(Pane.size())-1;
+        for (int Edge:{0,Last-int(Cols)+1}) for (int Side:{0,int(Cols)-1})
+        {
+            const int I=Edge+Side;
+            const auto P=Niva::Point(Pane.at(I));
+            const auto A=Niva::Point(Pane.at(I+(Side ? -1 : 1)))-P;
+            const auto B=Niva::Point(Pane.at(I+(Edge ? -Cols : Cols)))-P;
+            assert(A.Unit().Dot(B.Unit())<-.25);
+        }
+        const auto& Trim=C.Out[1].Vertices;
+        assert(std::count_if(Trim.begin(),Trim.end(),[](const auto& V)
+            {return V.Color[0]==0xd5 && V.Color[1]==0xdb && V.Color[2]==0xdf;})>200);
+    }
+}
+
 static std::vector<uint8_t> Read(const fs::path& File,std::vector<FSection>& Parts)
 {
     std::ifstream In(File,std::ios::binary|std::ios::ate);
@@ -217,6 +247,8 @@ static void Inspect(const fs::path& Root,int Panel,bool Police,bool Extended,Ski
 int main(int argc,char** argv)
 {
     const fs::path Root=argc>1 ? argv[1] : "unreal/Content/PosadkaData";
+    Glazing(false);
+    Glazing(true);
     for (int Variant=0;Variant<3;++Variant)
     {
         const bool Police=Variant==1,Extended=Variant==2;

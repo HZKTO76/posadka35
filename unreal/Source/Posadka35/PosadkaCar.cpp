@@ -87,6 +87,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version)
     if (!Bodies.Select(Index,Version)) return false;
     TyreSets[Variant]=Drive.Tyres;
     Variant=Version<0 ? Index : Version;
+    bRackFitted=false;
     Drive.Tyres=TyreSets[Variant];
     ClearanceMap.Bent={};
     if (!VehicleIndex) SaraiTank=Drive.Tank;
@@ -330,7 +331,10 @@ void APosadkaCar::Tick(float DeltaSeconds)
     const double Cosine=FMath::Cos(RollAngle);
     const double Rise=FMath::Max(0.,-Cosine)*Height+FMath::Abs(FMath::Sin(RollAngle))*
         FMath::Lerp(Drive.RollArm()*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
-    const FVector PivotShift(0,0,Rise);
+    // При опрокидывании сначала касается земли угол высокой, но более узкой рамы.
+    const double RackRise=bRackFitted ? -Cosine*PosadkaNiva::RackTop+
+        FMath::Abs(FMath::Sin(RollAngle))*PosadkaNiva::RackSide : 0.;
+    const FVector PivotShift(0,0,FMath::Max(Rise,RackRise));
     double Lift = 0;
     for (int32 I = 0; I < 4; ++I)
     {
@@ -421,7 +425,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const auto C=PosadkaLineup::Layout(Variant);
         const bool Roof=FMath::Abs(Drive.Tyres.Angle)>2.6;
         const double Side=Drive.Tyres.Angle>0. ? 1. : -1.;
-        const FVector Point=Roof ? FVector(.24,0,C.Parked.Z*.02) : FVector(-.14,Side*C.Extent.Y*.01,.81);
+        const double Top=bRackFitted ? PosadkaNiva::RackTop*.01 : C.Parked.Z*.02;
+        const FVector Point=Roof ? FVector(.24,0,Top) : FVector(-.14,Side*C.Extent.Y*.01,.81);
         const FVector Inward=Roof ? FVector(0,0,-1) : FVector(0,-Side,0);
         Crash(Point,Inward,Drive.Tyres.Impact,.65,FMath::Abs(Drive.Forward()));
     }
@@ -463,10 +468,28 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
     // Второй проход допускает скольжение вдоль стены и ловит следующее препятствие в углу.
     for (int32 Pass = 0; Pass < 2; ++Pass)
     {
-        const FVector Start = Position + Offset;
+        FVector Start = Position + Offset;
         FHitResult Hit;
-        if (!GetWorld()->SweepSingleByObjectType(Hit, Start, Start + Remaining, ShapeRotation, Objects, Shape, Params)
-            || Hit.ImpactNormal.Z > 0.65)
+        bool Blocked=GetWorld()->SweepSingleByObjectType(Hit,Start,Start+Remaining,ShapeRotation,Objects,Shape,Params)
+            && Hit.ImpactNormal.Z<=.65;
+        if (bRackFitted)
+        {
+            // Проверяем багажник отдельно, иначе поднятая граница всего кузова
+            // цепляет низкие перекрытия пустотой над капотом.
+            using namespace PosadkaNiva;
+            const FVector Centre(.5*(RackRear+RackFront),0,.5*(RackTop+RackBottom));
+            const auto RackShape=FCollisionShape::MakeBox(FVector(.5*(RackFront-RackRear),RackSide,.5*(RackTop-RackBottom)));
+            const FVector Roof=Position+Rotation.RotateVector(BodyPose.TransformPosition(Centre));
+            FHitResult Strike;
+            if (GetWorld()->SweepSingleByObjectType(Strike,Roof,Roof+Remaining,ShapeRotation,Objects,RackShape,Params)
+                && Strike.ImpactNormal.Z<=.65 && (!Blocked || Strike.Time<Hit.Time))
+            {
+                Hit=Strike;
+                Start=Roof;
+                Blocked=true;
+            }
+        }
+        if (!Blocked)
         {
             Position += Remaining;
             return;

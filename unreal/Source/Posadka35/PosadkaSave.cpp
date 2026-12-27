@@ -245,7 +245,7 @@ void APosadkaMode::SaveFleet(bool Body,bool Wheels)
     const bool BodyOK=!Body || WriteProfile(FleetPaintPath(Variant),FleetPaint.Encode(),FleetPaint.MaxBytes,bFleetValid);
     const bool WheelsOK=!Wheels || WriteProfile(FleetWheelsPath(Variant),FleetWheels.Encode(),FleetWheels.MaxBytes,bWheelsValid);
     const auto& Menu=FleetWheels.Menu;
-    if (Wheels && !Body && Menu.CompactBody && Menu.Editing && !Menu.Current().Wheel())
+    if (Wheels && !Body && Menu.Editing && !Menu.Current().Wheel())
     {
         if (Menu.Current().Id=="lashes")
             SaveStatus=WheelsOK ? (Menu.Installed.at("lashes") ? TEXT("Реснички установлены") : TEXT("Реснички сняты")) :

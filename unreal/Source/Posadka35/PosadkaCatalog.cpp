@@ -157,6 +157,13 @@ void APosadkaMode::WarmCatalog()
         for (int Side=0; Side<2; ++Side)
             for (int Size=-1; Size<4; ++Size) Collect(PosadkaFactory::Part(Steel,Side,Size));
     // Автомобиль можно сменить в открытом боксе без повторной прогрузки.
+    for (int Side=0;Side<2;++Side)
+    {
+        Collect(PosadkaNiva::TrailTyre(Side));
+        for (int D=0;D<4;++D) Collect(PosadkaNiva::Rim(Side,D));
+    }
+    for (int K=0;K<15;++K)
+        if (PosadkaNiva::TrailPanel(K)) Collect(PosadkaNiva::Asset(K,true));
     for (int K=0;K<PosadkaMatiz::PanelCount;++K)
         for (int N=1;N<PosadkaMatiz::Variants(K);++N)
             if (PosadkaMatiz::Effective(K,N)) Collect(PosadkaMatiz::Asset(K,N));

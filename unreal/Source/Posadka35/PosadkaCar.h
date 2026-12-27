@@ -54,6 +54,7 @@ public:
     // По порядку файлов 1…14. Моторный отсек (4) остаётся на каркасе.
     static constexpr int32 PanelMeshes=PosadkaPanels::Rack::Count+1;
     void Panels(const TArray<UStaticMeshComponent*>& Pieces);
+    void Expedition(bool Installed) { bRackFitted=Installed; }
     bool BumperLightsIntact() { return Skin[1] && !Bodies.Panels().Broken(1); }
     bool LampIntact(int32 I) { return !Skin[3+I] || !Bodies.Panels().Broken(3+I); }
     bool TestDamage();
@@ -140,6 +141,7 @@ private:
     double Travel[4]{};
     double Accumulator = 0;
     bool bParked = true;
+    bool bRackFitted = false;
     bool bInitialized = false;
 
     void Step(FVector& Position, const PosadkaDrive::Controls& Input);

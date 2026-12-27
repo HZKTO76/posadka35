@@ -12,6 +12,8 @@
 #include "P35WheelTrim.h"
 #include "P35FactoryRim.h"
 #include "P35MatizWheel.h"
+#include "P35NivaRim.h"
+#include "P35NivaTyre.h"
 #include "P35FactoryBrake.h"
 #include "P35Arch.h"
 #include "P35RoofRack.h"
@@ -244,18 +246,19 @@ static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Origin
         const FString Key(UTF8_TO_TCHAR(Entry.Spec.Type));
         const FString Asset=Panel<0 ? TEXT("drive_")+Key : TEXT("panel_")+Key+TEXT("_")+FString::FromInt(Panel);
         if (!SaveMesh(Asset,Panel<=0 ? Entry.Base : 0,Parts)) return false;
-        if (Id!=PosadkaLineup::Matiz) continue;
-        if (PosadkaMatiz::ForPanel(Panel))
+        const bool Niva=Id==PosadkaNiva::Model && PosadkaNiva::TrailPanel(Panel);
+        if (Niva || (Id==PosadkaLineup::Matiz && PosadkaMatiz::ForPanel(Panel)))
         {
-            for (int Style=1; Style<PosadkaMatiz::Variants(Panel); ++Style)
+            const int Variants=Niva ? 2 : PosadkaMatiz::Variants(Panel);
+            for (int Style=1; Style<Variants; ++Style)
             {
-                if (!PosadkaMatiz::Effective(Panel,Style)) continue;
+                if (!Niva && !PosadkaMatiz::Effective(Panel,Style)) continue;
                 // Начинаем с той же исходной панели. Варианты не накапливаются.
                 Storage=Source;
                 Parts=Original;
                 for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
                 if (!Lineup::Build(Id,Panel,Parts,Storage,Style)) return false;
-                const auto Name=PosadkaMatiz::Asset(Panel,Style);
+                const auto Name=Niva ? PosadkaNiva::Asset(Panel,true) : PosadkaMatiz::Asset(Panel,Style);
                 if (!SaveMesh(UTF8_TO_TCHAR(Name.c_str()),Panel==0 ? Entry.Base : 0,Parts)) return false;
             }
         }
@@ -316,6 +319,22 @@ static bool Bake(const FString& File,int32& SplitCount)
             {
                 const auto Rubber=PosadkaFactory::Part(Steel,Corner);
                 if (Tyre.empty() || !SaveMesh(UTF8_TO_TCHAR(Rubber.c_str()),0,Tyre)) return false;
+                if (Steel)
+                {
+                    std::vector<FRefinedSection> Blocks;
+                    std::vector<FSection> Offroad;
+                    const auto TrailId=PosadkaNiva::TrailTyre(Corner);
+                    if (!NivaTyre::Build(Corner,Tyre[0],Blocks,Offroad) ||
+                        !SaveMesh(UTF8_TO_TCHAR(TrailId.c_str()),0,Offroad)) return false;
+                }
+            }
+            if (Steel)
+            {
+                std::vector<FRefinedSection> Pressed;
+                std::vector<FSection> Disc;
+                const auto RimId=PosadkaNiva::Rim(Corner,D);
+                if (!NivaRim::Build(Corner,D,Pressed,Disc) ||
+                    !SaveMesh(UTF8_TO_TCHAR(RimId.c_str()),0,Disc)) return false;
             }
         }
     }

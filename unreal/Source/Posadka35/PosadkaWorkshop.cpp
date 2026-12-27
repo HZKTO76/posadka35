@@ -196,7 +196,7 @@ void APosadkaMode::WorkshopInput(float Dt)
             WheelMode.Reset();
             PartCursor.Release();
             bOrbiting=false;
-            const auto First=Menu.CompactBody ? PosadkaRail::Kit : Selection ? PosadkaRail::FrontRim : PosadkaRail::Hood;
+            const auto First=Menu.HasBodyKit() ? PosadkaRail::Kit : Selection ? PosadkaRail::FrontRim : PosadkaRail::Hood;
             if (Menu.PinMode && PartCursor.Focus(Menu,First,OtherSide))
                 Rig.Look(PartCursor.ViewFor(Menu));
             else Rig.Home();
@@ -220,7 +220,7 @@ void APosadkaMode::WorkshopInput(float Dt)
     {
         if (Press(EKeys::BackSpace)) A = Menu.Listing ? Act::List : Act::Close;
         else if (Press(EKeys::I) && Menu.Detail().Dist>0 && !Menu.Comparing) A=Act::Magnify;
-        else if (Menu.CompactBody && !Menu.Current().Wheel() && !Menu.Listing && Press(EKeys::Delete))
+        else if (Menu.HasBodyKit() && !Menu.Current().Wheel() && !Menu.Listing && Press(EKeys::Delete))
         {
             A=Act::PickOption;
             Hit.Row=0;
@@ -239,10 +239,10 @@ void APosadkaMode::WorkshopInput(float Dt)
     }
     else
     {
-        if ((!Selection || Menu.PinMode || Menu.CompactBody) && Press(EKeys::Enter))
+        if ((!Selection || Menu.PinMode || Menu.HasBodyKit()) && Press(EKeys::Enter))
         {
             A=Act::Open;
-            if (!Menu.PinMode && Menu.CompactBody) Hit.Row=Menu.SectionOf("kit");
+            if (!Menu.PinMode && Menu.HasBodyKit()) Hit.Row=Menu.BodyKitSection();
         }
         if (Menu.PinMode && A==Act::None && !Down && !WheelUp && !WheelDown)
         {

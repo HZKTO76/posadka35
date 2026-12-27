@@ -3,6 +3,7 @@
 #include "P35Vintage.h"
 #include "P35Samara.h"
 #include "P35Niva.h"
+#include "P35NivaTrail.h"
 #include "P35Matiz.h"
 #include "P35MatizMotor.h"
 #include "P35MatizCabin.h"
@@ -167,13 +168,19 @@ inline int WorkshopPanel(std::string_view Name)
 
 inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
 {
-    if (Style && Id!=PosadkaLineup::Matiz) return false;
+    const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
+    if (Style && !Trail && Id!=PosadkaLineup::Matiz) return false;
     if (Panel==-2) return !Style;
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
     if (Id==PosadkaLineup::Matiz)
         return Matiz::Build(Panel,Parts,Storage,Style) && MatizMotor::Build(Panel,Parts,Storage) &&
             MatizCabin::Build(Panel,Parts,Storage);
-    if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
+    if (Trail)
+    {
+        if (!Niva::Assemble(false,false,Panel,Parts,Storage,true) ||
+            !NivaTrail::Apply(Panel,Parts,Storage)) return false;
+    }
+    else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
     if (!HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
     return FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage);

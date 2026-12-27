@@ -49,7 +49,7 @@ struct Card
             Box(U,V,B,H,Over ? White : (Active ? Sky : Ink),Lit ? 1.f : .90f);
             Text(Title,U+B/2,V+H/2,17,Lit ? Ink : White,B-12,true);
         };
-        if (!C.Editing || (VehicleIndex!=0 && (!CanPaintBody || (!C.CompactBody && !C.Current().Wheel()))))
+        if (!C.Editing || (VehicleIndex!=0 && (!CanPaintBody || (!C.HasBodyKit() && !C.Current().Wheel()))))
         {
             const bool Custom=VehicleIndex==0;
             const bool Pins=(Custom || CanPaintBody) && C.PinMode;
@@ -92,22 +92,32 @@ struct Card
                     Button(193,Bottom-48,232,40,Action::OpenStickers,"X    Наклейки");
                 }
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
-                if (CanPaintBody && C.CompactBody)
+                if (CanPaintBody && C.HasBodyKit())
                 {
-                    Button(36,Hint,389,40,Action::Open,"Enter    Тюнинг Matiz",true,C.SectionOf("kit"));
+                    Button(36,Hint,389,40,Action::Open,C.CompactBody ? "Enter    Тюнинг Matiz" :
+                        "Enter    Обвес «Нивы»",true,C.BodyKitSection());
                     Button(184,Bottom,241,40,Action::OpenPaint,"C    Кузов и диски");
                     return Result;
                 }
                 Box(36,Hint,389,40,Ink,.93f);
                 // В свободной мастерской выбираем ближайший кузов с обвесами.
-                const int Ahead=PosadkaLineup::Matiz-VehicleIndex;
-                const bool ToCompact=CanPaintBody && Ahead>0 && Ahead<VehicleIndex && Ahead<VehicleCount-VehicleIndex;
-                Text(!CanPaintBody ? "Для тюнинга выберите «Сарай»" :
-                     ToCompact ? "Обвесы доступны на Matiz" : "Обвесы доступны на «Сарае»",
-                     52,Hint+20,17,White,275,false);
-                const int Forward=ToCompact ? Ahead : VehicleCount-VehicleIndex;
-                const int Steps=std::min(VehicleIndex,Forward);
-                const std::string Key=VehicleIndex<=Forward ? "Q" : "E";
+                int Delta=VehicleIndex<=VehicleCount/2 ? -VehicleIndex : VehicleCount-VehicleIndex;
+                const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
+                if (CanPaintBody)
+                {
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz})
+                    {
+                        const int Shift=Target-VehicleIndex;
+                        if (Shift && std::abs(Shift)<std::abs(Delta))
+                        {
+                            Delta=Shift;
+                            HintText=Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
+                        }
+                    }
+                }
+                Text(HintText,52,Hint+20,17,White,275,false);
+                const int Steps=std::abs(Delta);
+                const std::string Key=Delta<0 ? "Q" : "E";
                 Text(Steps>1 ? Key+" × "+std::to_string(Steps) : Key,378,Hint+20,17,Sky,68,true);
                 if (CanPaintBody) Button(184,Bottom,241,40,Action::OpenPaint,"C    Кузов и диски");
                 else
@@ -221,6 +231,8 @@ struct Card
             }
             return Result;
         }
+        if (!C.Listing && S.Id==PosadkaNiva::Id)
+            Button(Width-316,Top-48,280,38,Action::PickOption,"Del    Снять обвес",false,0);
         if (!C.Listing && C.CompactBody && !S.Wheel())
         {
             Button(Width-316,Top-48,280,38,Action::PickOption,

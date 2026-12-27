@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaCabin.h"
 #include "PosadkaFleet.h"
+#include "PosadkaNivaParts.h"
 
 namespace PosadkaLineup
 {
@@ -31,7 +32,7 @@ inline constexpr std::array<Model,21> Cars{{
     {{"vaz2110",1010,81,1.50,2.49,.285,47,.99,true},4,4,0x819195,"ТАЗ 2110 «Десятка»"},
     {{"vaz2115",1000,81,1.50,2.46,.285,47,1.01,true},4,4,0x274539,"ТАЗ 2115"},
     {{"vaz2112",1060,93,1.50,2.49,.285,51,1.02,true},3,3,0x51334a,"ТАЗ 2112"},
-    {{"niva",1150,80,1.5,2.20,.3432,38,.92,false},1,1,0x728061,"ТАЗ 21213 «Тайга»"},
+    {{"niva",1150,80,1.5,2.20,.3432,38,.92,false},1,1,0x893444,"ТАЗ 21214 «Тайга»"},
     {{"dps_niva",1260,105,1.75,2.20,.3432,43,.98,false},1,1,0xeaeff4,"ТАЗ 21213 ДПС"},
     {{"dps_sport",1190,205,1.80,2.49,.285,68,1.16,true},6,6,0xcdd9e0,"ТАЗ 21106 Спорт ДПС"},
     {{"matiz",806,51,1.50,2.345,.266,40,.925,true},2,2,0xcf1420,"Matiz M150 0.8"}
@@ -40,9 +41,13 @@ inline constexpr int Count=int(Cars.size());
 // Год выбранного референса, а не дебюта семейства или покупки машины.
 inline constexpr std::array<int,Count> Year{
     1998,1995,1997,2004,2007,2005,2003,2002,1992,1999,
-    1996,2002,1991,1997,2001,2003,2002,1998,2003,2004,2005
+    1996,2002,1991,1997,2001,2003,2002,2012,2003,2004,2005
 };
-static_assert(std::all_of(Year.begin(),Year.end(),[](int Y){return Y>=1990 && Y<=2007;}));
+static_assert([]{
+    for (int I=0;I<Count;++I)
+        if (Year[I]<1990 || Year[I]>(I==PosadkaNiva::Model ? 2012 : 2007)) return false;
+    return true;
+}());
 inline constexpr int Matiz=20;
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
 inline constexpr PosadkaFleet::Layout Layout(int Id)

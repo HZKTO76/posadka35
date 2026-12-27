@@ -699,7 +699,8 @@ void APosadkaMode::SelectCar(int32 Index)
         const auto& Wheel = Wheels[I]->AsObject();
         Car->SetMount(I,Mount(I));
         const FString Stock=Compact ? FString(UTF8_TO_TCHAR(PosadkaFactory::Compact(I).c_str())) :
-                                      Wheel->GetStringField(TEXT("model"));
+            Variant==PosadkaNiva::Model ? FString(UTF8_TO_TCHAR(PosadkaFactory::Part(true,I).c_str())) :
+            Wheel->GetStringField(TEXT("model"));
         if (auto* Part = Place(Car->Wheels[I], Stock, false, Error)) Parts.Add(Part);
     }
     const auto Centre=[&](int32 I)
@@ -707,8 +708,8 @@ void APosadkaMode::SelectCar(int32 Index)
         const FVector P=Mount(I);
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
-    const bool Imported=!Compact && Config->HasField(TEXT("localOverride"));
-    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact))
+    const bool Imported=!Compact && Variant!=PosadkaNiva::Model && Config->HasField(TEXT("localOverride"));
+    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -794,7 +795,7 @@ bool APosadkaMode::CheckFleetWheels()
         SyncWheels();
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
-        if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*(Variant==PosadkaLineup::Matiz ? 2 : 1)) return false;
+        if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*((Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model) ? 2 : 1)) return false;
         for (int32 K=0; K<4; ++K)
         {
             const bool Rear=K>=2;
@@ -803,7 +804,7 @@ bool APosadkaMode::CheckFleetWheels()
             if (!Stock || Stock->GetAttachParent()!=Car->Wheels[K] || Stock->IsVisible()==Modified) return false;
             if (!Modified)
             {
-                if (Variant==PosadkaLineup::Matiz)
+                if (Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model)
                 {
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
                     if (!Disc || Disc->GetAttachParent()!=Car->Wheels[K] || !Disc->IsVisible()) return false;
@@ -873,15 +874,23 @@ void APosadkaMode::SyncWheels()
 {
     const auto& Menu=VehicleMenu();
     const auto& Assembly=Menu.Visible();
-    const auto RimMix=Enamel.Active && !Enamel.BodyOnly ? Enamel.VisibleWheels() : Menu.VisibleWheels();
+    auto RimMix=Enamel.Active && !Enamel.BodyOnly ? Enamel.VisibleWheels() : Menu.VisibleWheels();
+    const auto WheelPreview=RimMix;
+    // Цвет комплекта действует только на нетронутые зоны штамповок.
+    // Исходные настройки индикатора, лака и профиля при этом не меняются.
+    if (Variant==PosadkaNiva::Model)
+        for (int32 K=0;K<4;++K)
+            if (RimMix[K].Tint<0 && !Assembly.at(PosadkaStyle::WheelKey("rims",K>=2)) &&
+                !Assembly.at(PosadkaStyle::WheelKey(K%2 ? "rimLip" : "rimFace",K>=2)))
+                RimMix[K].Tint=PosadkaNiva::RimTint(Assembly.at(PosadkaNiva::Id)!=0);
     const bool Stamped[]={Menu.StampedRim(false),Menu.StampedRim(true)};
     const auto* Faces = Menu.Find("rimFace");
     const auto* Lips = Menu.Find("rimLip");
     const int32 Face[2] = {Assembly.at("rimFace"),Assembly.at("rimFace.rear")};
     const int32 Lip[2] = {Assembly.at("rimLip"),Assembly.at("rimLip.rear")};
-    const bool Stock[]={Selection && FleetWheels.Original(0,&RimMix),Selection && FleetWheels.Original(1,&RimMix)};
+    const bool Stock[]={Selection && FleetWheels.Original(0,&WheelPreview),Selection && FleetWheels.Original(1,&WheelPreview)};
     if (Selection)
-        for (int32 K=0;K<4;++K) Parts[2+K]->SetVisibility(Stock[K/2]);
+        for (int32 K=0;K<4;++K) Parts[2+K]->SetVisibility(Stock[K/2] && !FleetWheels.TrailTyre(K>=2));
     for (const auto& Slot : Menu.Slots)
     {
         if (!Slot.Wheel() || Slot.Options.front().BySize.empty()) continue;
@@ -893,7 +902,7 @@ void APosadkaMode::SyncWheels()
             const double Offset=Hub ? Menu.Lateral(K,true)-Menu.Lateral(K,false) : 0.;
             const FString WheelKey=Key+FString::FromInt(K);
             bool NewPart=false;
-            const auto& ModelId=Selection ? FleetWheels.Mesh(Slot,K,&RimMix) : Menu.WheelMesh(Slot,K);
+            const auto& ModelId=Selection ? FleetWheels.Mesh(Slot,K,&WheelPreview) : Menu.WheelMesh(Slot,K);
             auto* Mesh=FitMesh(WheelKey,Hub ? Car->Hubs[K] : Car->Wheels[K],ModelId,Offset,NewPart);
             if (!Mesh || Slot.Id!="rims") continue;
             if (!NewPart && AppliedFace[Pair]==Face[Pair] && AppliedLip[Pair]==Lip[Pair] &&
@@ -978,7 +987,8 @@ void APosadkaMode::SyncStyle()
             return;
         }
         bool bRebindLenses=false;
-        if (Variant==PosadkaLineup::Matiz)
+        const bool Niva=Variant==PosadkaNiva::Model;
+        if (Variant==PosadkaLineup::Matiz || Niva)
         {
             // Меняем геометрию на прежнем креплении. При отрыве его
             // трансформация и застывшее поле повреждений остаются в Car.
@@ -986,10 +996,10 @@ void APosadkaMode::SyncStyle()
             static_assert(PosadkaMatiz::PanelCount==APosadkaCar::PanelMeshes+1);
             for (int K=0;K<PosadkaMatiz::PanelCount;++K)
             {
-                const auto* Slot=PosadkaMatiz::ForPanel(K);
-                if (!Slot) continue;
+                if (Niva ? !PosadkaNiva::TrailPanel(K) : !PosadkaMatiz::ForPanel(K)) continue;
                 auto* Panel=K ? FleetPanels[K-1] : Parts[0];
-                const auto Asset=PosadkaMatiz::InstalledAsset(K,Menu.Visible());
+                const auto Asset=Niva ? PosadkaNiva::Asset(K,Menu.Visible().at(PosadkaNiva::Id)!=0) :
+                    PosadkaMatiz::InstalledAsset(K,Menu.Visible());
                 const FString Key(UTF8_TO_TCHAR(Asset.c_str()));
                 if (Panel->GetStaticMesh()->GetFName()==FName(*(TEXT("SM_")+Key))) continue;
                 auto* Mesh=FindModel(Key);
@@ -1003,6 +1013,7 @@ void APosadkaMode::SyncStyle()
                 AppliedBody={};
             }
         }
+        if (Niva) Car->Expedition(FleetWheels.Menu.Visible().at(PosadkaNiva::Id)!=0);
         SyncFleetPaint();
         // После смены кузова или фар старые экземпляры материалов сняты.
         if (bRebindLenses) UpdateLenses(true);
@@ -1596,6 +1607,38 @@ void APosadkaMode::CheckWorld()
              Parts.Num()!=6 || FleetPanels.Num()!=APosadkaCar::PanelMeshes || Parts[1]->GetAttachParent()!=Car->SteeringColumn) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
         if (!I) continue;
+        if (I==PosadkaNiva::Model)
+        {
+            auto& Menu=FleetWheels.Menu;
+            Menu.Focus(Menu.SectionOf(PosadkaNiva::Id));
+            Menu.Pick(1);
+            for (const bool Compare:{false,true,false})
+            {
+                Menu.Comparing=Compare;
+                SyncStyle();
+                bool Valid=Error.IsEmpty() && bool(RackLens)==!Compare && RackBeam && !RackBeam->IsVisible();
+                for (int32 K=0;Valid && K<=APosadkaCar::PanelMeshes;++K)
+                {
+                    const auto Name=PosadkaNiva::Asset(K,!Compare);
+                    const FString Asset=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Name.c_str());
+                    const auto* Panel=K ? FleetPanels[K-1] : Parts[0];
+                    Valid=Panel && Panel->GetStaticMesh() && Panel->GetStaticMesh()->GetFName()==FName(*Asset);
+                }
+                for (int32 K=0;Valid && K<4;++K)
+                {
+                    const auto* Tyre=Fitted.FindRef(FString(TEXT("tyre"))+FString::FromInt(K));
+                    Valid=Parts[K+2]->IsVisible()==Compare && (Compare ? !Tyre :
+                        Tyre && Tyre->GetAttachParent()==Car->Wheels[K] && Tyre->IsVisible());
+                }
+                if (!Valid)
+                {
+                    Error=TEXT("Ошибка примерки экспедиционного обвеса 21214");
+                    return;
+                }
+            }
+            Menu.Close();
+            SyncStyle();
+        }
         if (I==PosadkaLineup::Matiz)
         {
             auto& Menu=FleetWheels.Menu;

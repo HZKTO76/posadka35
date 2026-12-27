@@ -5,6 +5,7 @@
 #include "PosadkaCabin.h"
 #include "PosadkaFactoryWheel.h"
 #include "PosadkaMatizStyle.h"
+#include "PosadkaNivaStyle.h"
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -23,9 +24,10 @@ struct FleetWheels
     static constexpr std::size_t MaxBytes=896;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
-              bool Compact=false)
+              bool Compact=false,bool Niva=false)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
+        if (Niva && (Model!=1 || Compact || Imported)) return false;
         Catalog Next;
         Next.BodyPaintView=Source.PaintView(0);
         const PosadkaOrbit::Vec Centers[]={Front,Rear};
@@ -79,19 +81,22 @@ struct FleetWheels
         {
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
             Stock.Description=Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
+                Niva ? "Стальной диск с пятью болтами. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
                 Model==1 ? "Заводская штамповка с вентиляционными отверстиями. Штатный диаметр 14,7 дюйма." :
                 "Литой диск с пятью спицами и полированным ободом. Основу и обод можно покрасить отдельно.";
             for (int D=0;D<4;++D)
                 for (int K=0;K<4;++K) Stock.BySize[D][K]=Compact ?
-                    PosadkaFactory::Compact(K,D) : PosadkaFactory::Part(Steel,K,D);
+                    PosadkaFactory::Compact(K,D) : Niva ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
             if (Steel) Next.Slots[Next.SectionOf("rimSize")].Options[0].Name=Compact ? "Штатный R13" : "Штатный";
         }
         else Stock.Description="Родные колёса при штатных настройках оси. Для доработок ставится стальной диск с отверстиями.";
         Next.Installed=Parts(Saved[Model].Options);
         if (Compact) PosadkaMatiz::Populate(Next,Body);
+        if (Niva) PosadkaNiva::Populate(Next,Expedition);
         Next.Draft=Next.Installed;
         Next.WheelLacquer=Saved[Model].Wheels;
         SeparateRim=Compact;
+        NivaBody=Niva;
         CurrentModel=Model;
         Menu=std::move(Next);
         return true;
@@ -111,6 +116,16 @@ struct FleetWheels
         return true;
     }
 
+    // Внедорожный протектор нельзя надеть на шину другого размера.
+    // Явный выбор резины или диска на одной оси не затрагивает другую.
+    bool TrailTyre(bool Rear) const
+    {
+        const auto& PartsOnCar=Menu.Visible();
+        return NivaBody && PartsOnCar.at(PosadkaNiva::Id) &&
+               !PartsOnCar.at(WheelKey("rims",Rear)) && !PartsOnCar.at(WheelKey("tyre",Rear)) &&
+               Menu.Diameter(Rear)==Menu.FactorySize;
+    }
+
     // При примерке оставляем соседние узлы на месте. В штатном комплекте
     // шина уже на диске, а неподвижный тормоз нужен и в этом случае.
     std::string Mesh(const Slot& S,int Corner,const Paint* Preview=nullptr) const
@@ -121,9 +136,10 @@ struct FleetWheels
             if (S.Id=="disc") return PosadkaFactory::Brake(PosadkaFleet::Cabin(CurrentModel).Id,Corner);
             if (S.Id=="caliper") return {};
         }
-        // У M150 на вращающемся узле уже есть покрышка. Её диск с
-        // отдельной эмалью занимает тот же слот и при сравнении с заводом.
-        if (Original(Rear,Preview) && !(SeparateRim && S.Id=="rims")) return {};
+        if (S.Id=="tyre" && TrailTyre(Rear)) return PosadkaNiva::TrailTyre(Corner);
+        // У M150 и 21214 штатная покрышка отдельная, диск остаётся
+        // в своём слоте и при сравнении с заводом.
+        if (Original(Rear,Preview) && !((SeparateRim || NivaBody) && S.Id=="rims")) return {};
         if (Menu.FactoryHubs && S.Id=="tyre" && !Menu.Visible().at(WheelKey("tyre",Rear)) &&
             !Menu.Visible().at(WheelKey("rims",Rear)) && Menu.Diameter(Rear)==Menu.FactorySize)
             return SeparateRim ? PosadkaFactory::Compact(Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
@@ -150,7 +166,14 @@ struct FleetWheels
     void Commit()
     {
         Row Next{};
-        if (!CurrentModel || Menu.Installed.size()!=Next.size()+(SeparateRim ? Body.size() : 0)) return;
+        if (!CurrentModel || Menu.Installed.size()!=Next.size()+(SeparateRim ? Body.size() : 0)+NivaBody) return;
+        bool Trail=Expedition;
+        if (NivaBody)
+        {
+            const auto It=Menu.Installed.find(PosadkaNiva::Id);
+            if (It==Menu.Installed.end() || It->second<0 || It->second>1) return;
+            Trail=It->second!=0;
+        }
         auto Trim=Body;
         if (SeparateRim) for (std::size_t I=0; I<Trim.size(); ++I)
         {
@@ -166,17 +189,19 @@ struct FleetWheels
         }
         for (const auto& Zone:Menu.WheelLacquer) if (!Zone.Valid()) return;
         Body=Trim;
+        Expedition=Trail;
         Saved[CurrentModel]={Next,Menu.WheelLacquer};
     }
 
-    std::string Encode() const { return Format(Saved,false,Body); }
+    std::string Encode() const { return Format(Saved,false,Body,Expedition); }
 
     bool Restore(const std::string& Bytes)
     {
         std::string_view In(Bytes);
         const bool Legacy=In.starts_with(Version1);
         const bool Extended=In.starts_with(Version3);
-        const auto Header=Legacy ? Version1 : Extended ? Version3 : Version2;
+        const bool Trail=In.starts_with(Version4);
+        const auto Header=Legacy ? Version1 : Extended ? Version3 : Trail ? Version4 : Version2;
         if (In.size()>MaxBytes || !In.starts_with(Header)) return false;
         In.remove_prefix(Header.size());
         Profile Next{};
@@ -208,7 +233,7 @@ struct FleetWheels
         }
         // Каноническая форма одновременно проверяет контрольную сумму и конец файла.
         PosadkaMatiz::Setup Trim{};
-        if (Extended)
+        if (Extended || (Trail && In.starts_with("m150 ")))
         {
             if (!In.starts_with("m150")) return false;
             In.remove_prefix(4);
@@ -222,14 +247,19 @@ struct FleetWheels
             Lashes=PosadkaMatiz::LashType(Lamp);
             for (std::size_t I=0;I<Trim.size();++I)
                 if (Trim[I]<0 || Trim[I]>=PosadkaMatiz::Parts[I].Count) return false;
+            if (!In.starts_with('\n')) return false;
+            In.remove_prefix(1);
         }
-        if (Format(Next,Legacy,Trim)!=Bytes) return false;
+        if (Trail && !In.starts_with(TrailRow)) return false;
+        if (Format(Next,Legacy,Trim,Trail)!=Bytes) return false;
         Body=Trim;
+        Expedition=Trail;
         Saved=Next;
         if (CurrentModel)
         {
             Menu.Installed=Parts(Saved[CurrentModel].Options);
             if (SeparateRim) PosadkaMatiz::Install(Menu.Installed,Body);
+            if (NivaBody) Menu.Installed[PosadkaNiva::Id]=int(Expedition);
             Menu.WheelLacquer=Saved[CurrentModel].Wheels;
             Menu.Close();
             Menu.Target=Axle::Both;
@@ -252,6 +282,10 @@ private:
     // Версия 3 добавляет строку M150 под общей контрольной суммой.
     // Без обвеса оставляем файл в прежнем формате.
     static constexpr std::string_view Version3="P35WHEELS 3\n";
+    // В v4 строка Нивы идёт после необязательной M150. При снятии
+    // экспедиционного комплекта снова достаточно привычной v2 или v3.
+    static constexpr std::string_view Version4="P35WHEELS 4\n",TrailRow="niva 1\n";
+    bool NivaBody=false, Expedition=false;
     PosadkaMatiz::Setup Body{};
     Profile Saved{};
     int CurrentModel=0;
@@ -265,10 +299,10 @@ private:
         for (std::size_t I=0; I<R.size(); ++I) Result.emplace(Key(I),R[I]);
         return Result;
     }
-    static std::string Format(const Profile& Data,bool Legacy,const PosadkaMatiz::Setup& Trim)
+    static std::string Format(const Profile& Data,bool Legacy,const PosadkaMatiz::Setup& Trim,bool Trail)
     {
         const bool Extended=Trim!=PosadkaMatiz::Setup{};
-        std::string Text(Legacy ? Version1 : Extended ? Version3 : Version2);
+        std::string Text(Legacy ? Version1 : Trail ? Version4 : Extended ? Version3 : Version2);
         for (int Model=1; Model<int(Data.size()); ++Model)
         {
             Text+=PosadkaFleet::Cabin(Model).Id;
@@ -288,6 +322,7 @@ private:
                 Text+=" "+std::to_string(N);
             Text+='\n';
         }
+        if (Trail) Text+=TrailRow;
         std::uint32_t Sum=2166136261u;
         for (unsigned char Byte:Text) Sum=(Sum^Byte)*16777619u;
         Text+="end "+std::to_string(Sum)+"\n";

@@ -124,9 +124,9 @@ bool APosadkaMode::CheckFleetPaint()
         {
             auto* Rim=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
             if (!Parts[K+2] || Parts[K+2]->IsVisible()==Painted) return false;
-            // У M150 штамповка остаётся отдельным мешем и при сравнении
+            // У M150 и 21214 штамповка остаётся отдельным мешем и при сравнении
             // с заводом. На остальных машинах диск уже входит в штатное колесо.
-            if (!Painted && Variant!=PosadkaLineup::Matiz) { if (Rim) return false; continue; }
+            if (!Painted && Variant!=PosadkaLineup::Matiz && Variant!=PosadkaNiva::Model) { if (Rim) return false; continue; }
             if (!Rim || !Rim->IsVisible() || Rim->GetAttachParent()!=Car->Wheels[K]) return false;
             if (!Painted) continue;
             const bool Front=K<2;
@@ -394,11 +394,12 @@ bool APosadkaMode::CheckFleetFilms()
     Stickers.Comparing=false;
     UpdateStickers();
     if (!Printed(true)) return false;
-    if (Variant==PosadkaLineup::Matiz)
+    if (Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model)
     {
         auto& Menu=FleetWheels.Menu;
-        Menu.Focus(Menu.SectionOf("kit"));
-        Menu.Pick(4);
+        const bool Niva=Variant==PosadkaNiva::Model;
+        Menu.Focus(Menu.SectionOf(Niva ? PosadkaNiva::Id : "kit"));
+        Menu.Pick(Niva ? 1 : 4);
         SyncStyle();
         if (!Printed(true)) return false;
         Menu.Close();

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "PosadkaPins.h"
+#include "PosadkaNivaParts.h"
 #include "PosadkaInspection.h"
 #include "PosadkaStance.h"
 #include "PosadkaPerf.h"
@@ -186,6 +187,8 @@ struct Catalog
     bool Editing = false, Comparing = false, Listing = false;
 
     const Slot& Current() const { return Slots[Section]; }
+    bool HasBodyKit() const { return CompactBody || Installed.count(PosadkaNiva::Id)!=0; }
+    int BodyKitSection() const { return SectionOf(CompactBody ? "kit" : PosadkaNiva::Id); }
     const Choice& Selected() const { return Current().Options[Index]; }
     const Build& Visible() const { return Comparing || !Editing ? Installed : Draft; }
     // Каталог меняет только выбранную половину покрытия. Диски и ливрея
@@ -370,6 +373,7 @@ struct Catalog
     PosadkaOrbit::View Detail() const
     {
         if (!Editing || Gallery() || Listing) return {};
+        if (Current().Id==PosadkaNiva::Id) return {-.85,.30,2.57,{.24,1.58,-.06},.78,.72};
         if (CompactBody && !Current().Wheel())
         {
             const auto& Id=Current().Id;

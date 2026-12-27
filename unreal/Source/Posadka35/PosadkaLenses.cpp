@@ -34,7 +34,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     if (!Car) return;
     if (bRebind)
     {
-        HeadLens=RightLens=TailLens=nullptr;
+        HeadLens=RightLens=TailLens=RackLens=nullptr;
         if (Selection==0)
         {
             const auto& Config=Data->GetArrayField(TEXT("vehicles"))[0]->AsObject();
@@ -57,6 +57,26 @@ void APosadkaMode::UpdateLenses(bool bRebind)
             HeadLens=BindLens(FleetPanels[4],3);
             RightLens=BindLens(FleetPanels[5],3);
             TailLens=BindLens(Parts[0],4);
+            if (Variant==PosadkaNiva::Model) RackLens=BindLens(Parts[0],3);
+        }
+        // Лампы багажника разделяют один дальний пучок. При снятии комплекта
+        // компонент гасим и повторно используем при следующей установке.
+        if (RackLens && !RackBeam)
+        {
+            RackBeam=NewObject<USpotLightComponent>(Car);
+            RackBeam->SetupAttachment(Car->Body);
+            RackBeam->SetMobility(EComponentMobility::Movable);
+            RackBeam->SetRelativeLocationAndRotation(FVector(35,0,178.4),FRotator(-4.1,0,0));
+            RackBeam->SetIntensityUnits(ELightUnits::Lumens);
+            RackBeam->SetIntensity(2850.f);
+            RackBeam->SetLightColor(FLinearColor(1.f,.88f,.71f));
+            RackBeam->SetOuterConeAngle(19.f);
+            RackBeam->SetInnerConeAngle(8.f);
+            RackBeam->SetAttenuationRadius(9800.f);
+            RackBeam->SetSourceRadius(7.f);
+            RackBeam->SetCastShadows(true);
+            RackBeam->SetVisibility(false);
+            RackBeam->RegisterComponent();
         }
         if (TailLens && BrakeReflections.IsEmpty())
         {
@@ -98,6 +118,8 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     // при выключенном ближнем свете, ручник на лампы не влияет.
     static const FName Emission(TEXT("Emission"));
     if (HeadLens) HeadLens->SetScalarParameterValue(Emission,On && Left ? 840.f : 0.f);
+    if (RackLens) RackLens->SetScalarParameterValue(Emission,On ? 930.f : 0.f);
+    if (RackBeam) RackBeam->SetVisibility(On && RackLens);
     if (RightLens) RightLens->SetScalarParameterValue(Emission,On && Right ? 840.f : 0.f);
     // В некоторых бамперах есть дополнительные лампы MI_3. У них свой
     // экземпляр материала, отдельный от фар и от их креплений.

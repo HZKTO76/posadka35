@@ -72,9 +72,11 @@ static void CheckFleet(Catalog C)
         assert(Has("G    Выехать в город") && Has("Заводская комплектация")==(I && !Paint));
         assert(Has("C    Окраска кузова и дисков")==(I==0));
         assert(Has("C    Кузов и диски")==(I && Paint));
-        const bool NearestM150=I>PosadkaLineup::Matiz/2 && I<PosadkaLineup::Matiz && Paint;
+        const bool NearestM150=(I==17 || I==19) && Paint;
+        const bool NearestNiva=((I>=9 && I<=16) || I==18) && Paint;
+        assert(Has("Обвес доступен на «Ниве»")==NearestNiva);
         assert(Has("Обвесы доступны на Matiz")==NearestM150);
-        assert(Has("Обвесы доступны на «Сарае»")==(I && Paint && !NearestM150));
+        assert(Has("Обвесы доступны на «Сарае»")==(I && Paint && !NearestM150 && !NearestNiva));
         assert(Has("W    Колёса")==(!I || Paint));
         assert(Has("X    Наклейки")==(!I || Paint));
         assert(Has("H    Выбор на машине")==(!I || Paint));
