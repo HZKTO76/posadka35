@@ -37,8 +37,8 @@ Bytes Encode(const std::vector<FSection>& Parts)
 void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection& Finished)
 {
     using Index=std::uint32_t;
-    constexpr std::array<std::array<Index,2>,5> Removed{{
-        {17198,240},{23176,768},{24292,384},{25786,768},{26902,384}}};
+    constexpr std::array<std::array<Index,2>,6> Removed{{
+        {11176,288},{17198,240},{23176,768},{24292,384},{25786,768},{26902,384}}};
     Index Next=0;
     for(Index I=0;I<Original.NumIndices;I+=3)
     {
@@ -54,11 +54,33 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
     }
     assert(Next==Kept.NumIndices);
     int NewMesh[5]{};
+    int Eyes[6]{},Pins[6]{},Guard[9]{};
     for(Index I=Kept.NumVertices;I<Finished.NumVertices;++I)
     {
         const auto A=Finished.Vertex(I);
         const auto [X,Y,Z]=A.Position;
         if(X>-611 && X<-547 && Y>-868 && Y<-856 && Z>175 && Z<265) ++NewMesh[0];
+        // В шести отдельных гнёздах западного щита проверяем сквозные
+        // накидные головки и оба крепёжных штыря со стороны камеры.
+        if(X>-977. && X<-971. && Y>-732. && Y<-659. && Z>139. && Z<203.)
+        {
+            const int J=int(std::lround((-Y-665.)/12.3));
+            assert(J>=0 && J<6);
+            constexpr double Widths[]={4.6,4.1,3.6,3.2,2.7,2.2};
+            const double Width=Widths[J],Height=186.-5.1*J-8.6*Width;
+            const double Radius=std::hypot(Y+665.+12.3*J,Z-Height)/Width;
+            assert(Radius>.499);
+            if(Radius<.60) ++Eyes[J];
+            if(std::abs(X+973.62)<.01) ++Pins[J];
+        }
+        // Фронтальный край ламп MI_29 при X=-825,8 см. Девять вертикальных
+        // прутьев идут перед ними с зазором даже у крайних поперечин.
+        if(X>-831. && X<-820. && Y>10. && Y<62. && Z>166. && Z<204.)
+        {
+            const int J=int(std::lround((Y-36.)/6.27))+4;
+            assert(X>-825. && J>=0 && J<9);
+            ++Guard[J];
+        }
         auto CheckBench=[&](int J,double Along,double Depth)
         {
             if (std::abs(Along)<175 && Depth>32 && Depth<43 && Z>136 && Z<206) ++NewMesh[J];
@@ -68,6 +90,8 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
         CheckBench(3,Y-567,1000-X);
     }
     assert(NewMesh[0]>1500);
+    for(int J=0;J<6;++J) assert(Eyes[J]>=24 && Pins[J]>=12);
+    for(int N:Guard) assert(N>=4);
     for(int I:{1,3}) assert(NewMesh[I]>6500 && NewMesh[I+1]>1500);
     // Не вырезаем часть кабеля при неожиданном пересечении исходного треугольника со стендом.
     FRefinedSection Wrong,Partial;
@@ -75,8 +99,15 @@ void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection&
     Wrong.Indices.resize(Original.NumIndices);
     std::memcpy(Wrong.Vertices.data(),Original.Vertices,Original.NumVertices*sizeof(FVertex));
     std::memcpy(Wrong.Indices.data(),Original.Indices,Original.NumIndices*sizeof(Index));
-    Wrong.Indices[Removed[0][0]*3]=Wrong.Indices[0];
-    assert(!Bay::ClearRacks(Wrong.View(1),Partial));
+    for(int I:{0,1})
+    {
+        const Index J=Removed[I][0]*3;
+        const auto Saved=Wrong.Indices[J];
+        Wrong.Indices[J]=Wrong.Indices[0];
+        assert(!Bay::ClearRacks(Wrong.View(1),Partial));
+        Wrong.Indices[J]=Saved;
+        Partial={};
+    }
 }
 
 void ValidatePrints(const FSection& Original,const FSection& Prints)

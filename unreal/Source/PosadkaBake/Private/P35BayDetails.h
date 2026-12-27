@@ -581,6 +581,138 @@ class Builder
             }
         }
     }
+    // Западная кирпичная стена. Ключ опирается под плечами вилки на пару
+    // стальных штырей. Губки параллельны друг другу и наклонены к рукоятке.
+    void WallSpanner(V Jaw,double S,Coat Finish)
+    {
+        const V Eye=Jaw-AxisZ*(8.6*S+9.);
+        const V U{.965925826,0,.258819045},H{-U.Z,0,U.X};
+        // Шесть граней внутри кольца, двенадцать снаружи. Соседние
+        // сечения делят вершины, на границах торцов нормаль разрывается.
+        const V T=AxisY*(.19*S);
+        const Index BaseRing=Index(Mesh.Vertices.size());
+        for(int I=0;I<12;++I)
+        {
+            const V D{std::cos(I*Circle/12.),0,std::sin(I*Circle/12.)};
+            const V Inner=Eye+D*((I%2 ? .5 : .577350269)*S),Outer=Eye+D*(.82*S);
+            for(double K:{-1.,1.})
+            {
+                Put(Inner+T*K,AxisY*K,Finish); Put(Outer+T*K,AxisY*K,Finish);
+                Put(Inner+T*K,D*(-1.),Iron); Put(Outer+T*K,D,Polished);
+            }
+        }
+        for(int I=0;I<12;++I)
+        {
+            const Index A=BaseRing+8*I,B=BaseRing+8*((I+1)%12);
+            for(Index K:{0,4,2,3})
+            {
+                const Index L=K==0 || K==4 ? K+1 : K+4;
+                Tri(A+K,B+K,B+L); Tri(A+K,B+L,A+L);
+            }
+        }
+        const V Stem=(Jaw+Eye)*.5-AxisZ*(.15*S);
+        Box(Stem,{.61*S,.26*S,Jaw.Z-Eye.Z-1.67*S},Finish);
+        Box(Stem+AxisY*(.13*S),{.36*S,.038*S,Jaw.Z-Eye.Z-3.6*S},Steel);
+
+        struct Station { double Rise,Inside,Outside; };
+        constexpr Station Head[]={{-1.35,0,.42},{-.88,0,.72},{-.52,0,.97},{-.34,0,1.02},
+                                  {-.23,.38,1.04},{-.11,.5,1.05},{.46,.5,.98},{.85,.5,.73},{.91,.5,.59}};
+        for(double Side:{-1.,1.})
+        {
+            const V Out=U*Side;
+            const V J=Jaw-U*(.26*S);
+            Index Prior=0;
+            for(unsigned I=0;I<std::size(Head);++I)
+            {
+                const auto [Z,Inner,Outer]=Head[I];
+                const V A=J+H*(Z*S)+Out*(Inner*S),B=J+H*(Z*S)+Out*(Outer*S);
+                const V Bevel=Out*(.06*S),Depth=AxisY*(.155*S);
+                const Index Start=Put(A-Depth,AxisY*(-1.),Finish);
+                Put(B-Bevel-Depth,AxisY*(-1.),Finish);
+                Put(B-Depth*.55,Out,Polished);
+                Put(B+Depth*.55,Out,Polished);
+                Put(B-Bevel+Depth,AxisY,Finish);
+                Put(A+Depth,AxisY,Finish);
+                if(I>0)
+                {
+                    for(Index K=0;K<5;++K)
+                    {
+                        Tri(Prior+K,Prior+K+1,Start+K+1);
+                        Tri(Prior+K,Start+K+1,Start+K);
+                    }
+                    if(Inner>0.)
+                    {
+                        const auto Prev=Head[I-1];
+                        const V Last=J+H*(Prev.Rise*S)+Out*(Prev.Inside*S);
+                        Face((A+Last)*.5,(A-Last)*.5,Depth,
+                             (A-Last).Cross(AxisY).Unit()*Side,Iron);
+                    }
+                }
+                Prior=Start;
+                if(I==0 || I+1==std::size(Head))
+                {
+                    const V N=H*(I ? 1. : -1.);
+                    const Index Cap=Put(A-Depth,N,Finish);
+                    for (V P:{B-Bevel-Depth,B-Depth*.55,B+Depth*.55,B-Bevel+Depth,A+Depth})
+                        Put(P,N,Finish);
+                    for(Index K=1;K<5;++K) Tri(Cap,Cap+K,Cap+K+1);
+                }
+            }
+            // Подпираем скос между первыми двумя сечениями, в том числе
+            // у двух самых маленьких ключей. Радиус штыря не зависит от S.
+            const V A=J+H*(Head[0].Rise*S)+Out*(Head[0].Outside*S);
+            const V B=J+H*(Head[1].Rise*S)+Out*(Head[1].Outside*S);
+            const V Pin=A+(B-A)*.65+AxisY.Cross(B-A).Unit()*(.33*Side);
+            Rod(Pin-AxisY*4.6,Pin+AxisY*1.38,.38,Polished,6);
+        }
+    }
+
+    void WestBoard()
+    {
+        Along=AxisY*(-1.);
+        Base={-979.5,-696,0};
+        // Лицевая плоскость старого щита, 82 × 93 см. Накладной
+        // металлический кант, крепёж и нижняя полка под торцевые головки.
+        for(double Side:{-1.,1.})
+        {
+            Box({39.9*Side,.53,168.5},{2.2,1.4,93},Teal);
+            Box({0,.53,168.5+45.4*Side},{77.6,1.4,2.2},Teal);
+            for(double Z:{125.,212.})
+                Rod({39.9*Side,1.16,Z},{39.9*Side,1.98,Z},.87,Steel,6);
+        }
+        constexpr double Sizes[]={4.6,4.1,3.6,3.2,2.7,2.2};
+        for(int I=0;I<6;++I)
+            WallSpanner({-31.+12.3*I,4.5,195.-5.1*I},Sizes[I],I%3 ? Polished:Steel);
+        Box({0,.59,135.},{74,1.5,7},Iron);
+        Box({0,4.6,132.2},{74,7.,1.2},Teal);
+        for(int I=0;I<8;++I)
+        {
+            const V P{-31.+8.*I,4.5,132.8};
+            Round(P,2.35-.11*I,5.1-.17*I,Steel,8);
+            Round(P+AxisZ*(5.1-.17*I),1.65-.11*I,.15,Dark,6);
+        }
+
+        // Плафон у радиоприёмника. Исходные рассеиватели MI_29 выступают
+        // на 6,7 см. Скобы огибают их, сохраняя зазор между стеклом и прутьями.
+        Base={-832.5,36,185};
+        for(double Side:{-1.,1.})
+        {
+            Box({Side*30.,2.83,0},{2.25,6.1,46.},Iron);
+            Box({0,2.83,Side*22.},{57.8,6.1,2.},Grey);
+            for(double Z:{-6.65,14.35})
+                Box({Side*28.6,5.48,Z},{2.75,4.1,8.2},Label);
+            for(double Z:{-20.,20.})
+                Rod({Side*30.,5.8,Z},{Side*30.,6.48,Z},.81,Polished,6);
+        }
+        for(int I=-4;I<=4;++I)
+        {
+            const double X=6.27*I;
+            Pipe({{X,5.5,-22.},{X,8.62,-19.},{X,8.62,19.},{X,5.5,22.}},.31,Steel,5,false);
+        }
+        for(double Z:{-17.,-8.5,0.,8.5,17.})
+            Pipe({{-30,5.55,Z},{-27,9.14,Z},{27,9.14,Z},{30,5.55,Z}},.3,Iron,5,false);
+    }
+
     void Hammer(V P,bool RubberGrip)
     {
         constexpr Coat Timber{0xad7843,.71f,0};
@@ -1091,6 +1223,7 @@ public:
         Equipment();
         Fittings();
         DryingRack();
+        WestBoard();
     }
 };
 // В исходном P35M сварены стенд, два верстака и их упрощённый инструмент.
@@ -1101,6 +1234,7 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
     const auto Area=[](const float* P)
     {
         const double X=P[0],Y=P[1],Z=P[2];
+        if (X>-976.8 && X<-973.2 && Y>-731. && Y<-657. && Z>143.5 && Z<202.) return 6;
         if (X>-611 && X<-547 && Y>-865.3 && Y<-861.5 && Z>175 && Z<265) return 1;
         auto Bench=[Z](double Along,double Depth)
         {
@@ -1127,7 +1261,7 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
             Result.Vertices.push_back(Vtx);
         }
     }
-    std::array<Index,6> Faces{};
+    std::array<Index,7> Faces{};
     Result.Indices.reserve(Source.NumIndices);
     for(Index I=0;I<Source.NumIndices;I+=3)
     {
@@ -1140,8 +1274,9 @@ inline bool ClearRacks(const FSection& Source,FRefinedSection& Result)
     }
     // Прерываем запекание, если при переэкспорте мастерской изменился комплект.
     // 5 ключей на сетке, по 12 ключей, 8 накладок, 4 молотка и 8 банок на пост.
+    // Последняя группа — шесть старых Y-ключей западной стены.
     constexpr Index Wall=5*48,Bench=12*48+8*12+4*24,Bottles=8*48;
-    return Faces==std::array<Index,6>{0,Wall,Bench,Bottles,Bench,Bottles};
+    return Faces==std::array<Index,7>{0,Wall,Bench,Bottles,Bench,Bottles,6*48};
 }
 // У листа на щите и двух ковров разные опоры. Разбиваем только эти
 // прямоугольники MI_35, сохраняя все четыре угла и поля атласа.
