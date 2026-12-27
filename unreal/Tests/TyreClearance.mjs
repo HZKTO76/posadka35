@@ -1,5 +1,7 @@
 // Tyre-to-panel clearance on the baked triangles in vehicle space (cm).
 // node unreal/Tests/TyreClearance.mjs <Coachwork output> <stock wheels> [--width-mm 175] [--tyre lanos] [--drop-mm 69.7]
+// For a custom wheel, use <PosadkaData/meshes> --wheel-build wheels.txt --trace views.txt.
+// The first trace frame sets the steering, camber and height throughout the stroke.
 // Report clearance at the requested drop and first contact anywhere along the vertical stroke.
 // Exit 0: clear. Exit 1: touching/intersecting. Exit 2: invalid input.
 import assert from 'node:assert/strict';
@@ -214,14 +216,46 @@ function mesh(file,visit,offset=[0,0,0],scale=[1,1,1]) {
 const xyz = point => '(' + point.map(x => x.toFixed(5)).join(', ') + ')';
 const details = s => 'panel '+s.panel+' MI'+s.material+' #'+s.bodyIndex+' '+xyz(s.body)+' / tyre #'+s.tyreIndex+' '+xyz(s.tyre);
 
+// Same order as APosadkaCar::HubAngle. The wheel is already scaled.
+// Camber and steering rotate the wheel around its hub, never the hub itself.
+function mounting([x,y,z], [side,lift,camber,turn], drop) {
+    const ct=Math.cos(turn), st=Math.sin(turn), cc=Math.cos(camber), sc=Math.sin(camber);
+    return ([u,v,w]) => {
+        const out = cc*v-sc*w;
+        return [x+u*ct-out*st, y+side+u*st+out*ct, z+lift+drop+v*sc+w*cc];
+    };
+}
+
+function assembly(recipe,trace) {
+    const rows = path => readFileSync(path,'utf8').trim().split(/\r?\n/).filter(x=>x.trim()).map(x=>x.trim().split(/\s+/));
+    const frames = rows(trace), parts = rows(recipe);
+    const values = frames[0]?.map(Number);
+    if (values?.length!==26 || !values.every(Number.isFinite) || values[9]!==0)
+        throw Error('Expected 26 finite numbers and zero body pitch in first Ride frame');
+    if (parts.length!==4) throw Error('Expected four wheel assemblies');
+    for (let i=0;i<4;++i) {
+        const [shift,...names] = parts[i];
+        if (!Number.isFinite(+shift) || Math.abs(+shift)>20 || names.length!==4 ||
+            !['rims','tyre','disc','caliper'].every((slot,k)=>
+                names[k].startsWith('mod_'+slot+'_') && /^[a-z0-9_]+$/.test(names[k]) && names[k].endsWith(i%2?'_r':'_l')))
+            throw Error('Invalid wheel assembly on line '+(i+1));
+    }
+    return {parts,drop:values[8],pose:values.slice(10)};
+}
+
 function run(folder,wheels,...args) {
     if (!folder || !wheels) throw Error('Expected <panels> <wheels> [--width-mm W] [--tyre name] [--drop-mm D] or --self-test');
     const meta = JSON.parse(readFileSync(join(folder,'lineup.json'),'utf8'));
     const {hubs,scale} = meta;
-    let width = meta.widthScale, drop = 0;
+    let width = meta.widthScale, drop = 0, build;
     let type = meta.tyre || meta.cover || (meta.compact ? 'm150' :
         meta.niva && meta.expedition ? 'niva_trail' : meta.base === 1 ? 'steel' : 'alloy');
-    for (let i=0; i<args.length; i+=2) {
+    if (args.includes('--wheel-build') || args.includes('--trace')) {
+        if (args.length!==4 || !args[1] || !args[3] || !['--wheel-build','--trace'].every(k=>args[0]===k || args[2]===k))
+            throw Error('Supply --wheel-build wheels.txt and --trace views.txt together without stock options');
+        build = assembly(args[args.indexOf('--wheel-build')+1], args[args.indexOf('--trace')+1]);
+        drop = build.drop;
+    } else for (let i=0; i<args.length; i+=2) {
         if (args[i] === '--width-mm') width = Number(args[i+1])/178.5;
         else if (args[i] === '--drop-mm') drop = Number(args[i+1])/10;
         else if (args[i] === '--tyre') type = args[i+1];
@@ -236,10 +270,17 @@ function run(folder,wheels,...args) {
     const prefixes = readdirSync(folder).filter(x => x.endsWith('_0.p35'));
     if (prefixes.length !== 1) throw Error('Expected one panel set in '+folder);
     const prefix = prefixes[0].slice(0,-'0.p35'.length);
-    const corners = hubs.map((hub,i) => {
-        const tris = [], name = 'stock_'+type+'_tyre_'+(i%2 ? 'r' : 'l')+'.p35';
-        mesh(join(wheels,name), t => tris.push(t),along(hub,drop,vertical),[scale,width,scale]);
-        return {name:['FL','FR','RL','RR'][i],root:tree(tris),d2:Infinity,hits:new Map(),drop};
+    const corners = hubs.flatMap((hub,i) => {
+        const pose = build ? build.pose.slice(4*i,4*i+4) : [0,0,0,0];
+        const project = mounting(hub,pose,drop);
+        const names = build ? build.parts[i].slice(1,3) : ['stock_'+type+'_tyre_'+(i%2 ? 'r' : 'l')];
+        return names.map(key=>{
+            const tris = [], name = ['FL','FR','RL','RR'][i]+(build ? ' '+key : '');
+            mesh(join(wheels,key+'.p35'), t=>{
+                tris.push(triangle(...t.points.map(project),t.material,t.index));
+            },[0,0,0],[scale,width,scale]);
+            return {name,root:tree(tris),d2:Infinity,hits:new Map(),drop};
+        });
     });
     let count = 0;
     for (let panel=0; panel<15; panel++) {
@@ -247,7 +288,8 @@ function run(folder,wheels,...args) {
             for (const wheel of corners) inspect(wheel,panel,tri,wheel.root);
         });
     }
-    console.log('stock_'+type+'_tyre, '+(178.5*width).toFixed(3)+' mm, X/Z scale '+scale+
+    const label = build ? 'Custom wheels, first Ride frame' : 'stock_'+type+'_tyre, '+(178.5*width).toFixed(3)+' mm';
+    console.log(label+', X/Z scale '+scale+
                 ', drop '+Number((drop*10).toFixed(5))+' mm, 15 panels, '+count+' triangles. Coordinates in cm, XYZ.');
     for (const wheel of corners) {
         if (!wheel.closest) throw Error('No finite clearance for '+wheel.name);
@@ -260,6 +302,8 @@ function run(folder,wheels,...args) {
 }
 
 function selfTest() {
+    const project = mounting([50,70,28],[2,1,Math.PI/2,Math.PI/2],4);
+    assert.deepEqual(project([1,2,3]).map(Math.round),[53,73,35]);
     const flat = [[0,0,0],[4,0,0],[0,4,0]];
     function check(a,b,expected) {
         for (const [first,second] of [[a,b],[b,a]]) {

@@ -5,7 +5,9 @@
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "ReadCatalog.h"
 #include <cassert>
+#include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 
@@ -103,6 +105,47 @@ void Framing(const PosadkaStyle::Catalog& Menu,int Id)
             assert(Pixel>450. && Pixel<1250.);
         }
     }
+}
+
+// Два комплекта для проверки на настоящих треугольниках диска и шины.
+// Те же файлы читают TyreClearance.mjs и garage_review.py.
+void TenReview(const PosadkaStyle::Catalog& Source,Fit& Map,int Kit,const std::filesystem::path& Output)
+{
+    using namespace PosadkaStyle;
+    constexpr int Id=PosadkaLineup::Ten;
+    FleetWheels Wheels;
+    assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,false,false,Id));
+    auto& C=Wheels.Menu;
+    C.Focus(C.BodyKitSection());
+    C.Pick(Kit);
+    C.Do(Action::Apply);
+    C.Close();
+    for (bool Rear:{false,true})
+    {
+        C.Installed.at(WheelKey("rims",Rear))=Kit==1 ? 5 : 21;
+        for (auto Key:{"tyre","disc","caliper"}) C.Installed.at(WheelKey(Key,Rear))=1;
+    }
+    const Setup Tune{{Kit==1 ? 135 : 120,0,0,0,3,Kit==1 ? 4 : 5}};
+    Motion Ride;
+    Ride.Step(FleetFit{Id,&Map},C,Tune,0.,0,true);
+    assert(Ride.Drop==Tune.Drop() && Ride.Limit>Ride.Drop);
+    std::filesystem::create_directories(Output);
+    std::ofstream Recipe(Output/"wheels.txt"),Trace(Output/"views.txt");
+    for (int K=0;K<4;++K)
+    {
+        Recipe<<C.Lateral(K,true)-C.Lateral(K,false);
+        for (auto Key:{"rims","tyre","disc","caliper"}) Recipe<<" "<<Wheels.Mesh(*C.Find(Key),K);
+        Recipe<<"\n";
+    }
+    Trace<<std::setprecision(12);
+    for (const auto* Camera:{"0 430 406 151 0 0 71 48","1 -412 465 138 0 0 71 49","2 0 617 78 0 0 72 46"})
+    {
+        Trace<<Camera<<" "<<Ride.Drop<<" "<<Ride.Applied.Pitch();
+        for (int K=0;K<4;++K)
+            Trace<<" "<<Ride.Side(K)<<" "<<Ride.Lift[K]<<" "<<Ride.Camber(K)<<" "<<Ride.Angle(K);
+        Trace<<"\n";
+    }
+    assert(Recipe.flush() && Trace.flush());
 }
 
 void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
@@ -241,6 +284,12 @@ int main(int Argc,char** Argv)
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>{File},{});
     PosadkaStance::Fit Map;
     assert(Map.Load(Bytes));
+    if (Argc>2)
+    {
+        const std::filesystem::path Output=Argv[2];
+        TenReview(C,Map,1,Output/"line");
+        TenReview(C,Map,2,Output/"sprint");
+    }
     Framing(C,0);
     for (int I=1;I<PosadkaLineup::Count;++I) Check(C,Map,I);
 }
