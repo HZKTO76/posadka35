@@ -261,7 +261,16 @@ return clamp(SourceRough*rubber,.63,1.0);
 #   Mineral — нормаль XY, контраст каменной крошки из A исходной карты.
 #   Steel — высота, шероховатость и металлическое покрытие.
 WORKSHOP_MAPS = {"Concrete": ("g_concrete", 2048, 2048), "Mineral": ("g_mineral", 512, 512),
-                 "Steel": ("g_steel", 512, 256)}
+                 "Steel": ("g_steel", 512, 256),
+                 "Slab": ("g_slab", 2048, 2048), "SlabNR": ("g_slab_nr", 2048, 2048),
+                 "Plaster": ("g_plaster", 1024, 1024), "PlasterNR": ("g_plaster_nr", 1024, 1024),
+                 "Enamel": ("g_enamel", 1024, 1024), "EnamelNR": ("g_enamel_nr", 1024, 1024),
+                 "Brick": ("g_brick", 1024, 1024), "BrickNR": ("g_brick_nr", 1024, 1024)}
+
+# Скан в sRGB и пара к нему в линейном пространстве. RG задаёт XY
+# нормали OpenGL, B хранит шероховатость. Альфа в сканах не используется.
+WORKSHOP_COLORS = ("g_slab", "g_plaster", "g_brick", "g_enamel")
+WORKSHOP_SCANS = WORKSHOP_COLORS + tuple(k + "_nr" for k in WORKSHOP_COLORS)
 
 WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_MAPS.values()}
 WORKSHOP_SIZES.update(g_wall=(2048, 2048), g_wall_n=(2048, 2048), g_poster=(2048, 1024))
@@ -317,6 +326,7 @@ float3 n = OriginalNormal;
 float3 p = .01 * LocalCM;
 float3 face = abs(Axis);
 float2 uv = face.z > max(face.x,face.y) ? p.xy : float2(face.x>face.y ? p.y : p.x,-p.z);
+float steelMask = 0.;
 float2 turn = float2(.8*uv.x-.6*uv.y,.6*uv.x+.8*uv.y);
 float pixel = 0.0;
 #if PIXELSHADER && !RAYTRACINGSHADER
@@ -330,6 +340,11 @@ float nearDetail = 1.0-smoothstep(.002,.012,pixel);
 // not at the scale of the entire building. Two grain sizes share a mip chain.
 [branch] if (GarageRole>0.5 && GarageRole<1.5)
 {
+    // UV0 spans 20 m. Preserve the non-repeating cracks, tyre tracks and
+    // stains below. Their mask also flattens the grain inside oil films.
+    float2 slabUV = Texcoord * (20./3.);
+    float3 slabRGB = Texture2DSample(Slab,SlabSampler,slabUV).rgb;
+    float3 slabNR = Texture2DSample(SlabNR,SlabNRSampler,slabUV).rgb;
     float2 st = Texcoord * 8.;
     float3 large = P35_GRIT(st);
     float3 fine = P35_GRIT(float2(.8*st.x-.6*st.y,.6*st.x+.8*st.y)*3.55);
@@ -344,7 +359,8 @@ float nearDetail = 1.0-smoothstep(.002,.012,pixel);
     float joint = (1.-smoothstep(.004,.028,min(edge.x,edge.y)))*(.45+.55*fissure);
     float stain = saturate(.17*fissure+.63*oil+.45*joint+.15*polished);
     albedo *= lerp(float3(.82,.83,.87),float3(.32,.27,.21),stain);
-    albedo *= max(.29,1.+pores) * (.79+.4*finish.b);
+    float3 aggregate = clamp(slabRGB / float3(.093,.094,.090),.24,2.55);
+    albedo *= lerp(aggregate,1.,.38*wear) * max(.43,1.+.52*pores) * (.79+.4*finish.b);
     rough = clamp(.085+.91*finish.r-.16*pores-.39*wear+.12*joint,.235,.94);
     float2 b = fine.rg*2.-1.;
     float2 rock = large.rg*2.-1.+.68*float2(.8*b.x+.6*b.y,-.6*b.x+.8*b.y);
@@ -352,12 +368,36 @@ float nearDetail = 1.0-smoothstep(.002,.012,pixel);
     float2 e = float2(1./2048.,0.);
     float2 lip = float2(P35_BAY(Texcoord+e.xy).r-P35_BAY(Texcoord-e.xy).r,
                         P35_BAY(Texcoord+e.yx).r-P35_BAY(Texcoord-e.yx).r);
-    n = float3((rock*lerp(.43,.70,nearDetail)*(1.-.53*wear)-lip*(.24+.48*joint))*float2(1.,-1.),1.);
+    float2 chip = slabNR.rg*2.-1.;
+    float2 slope = chip*rsqrt(max(.12,1.-dot(chip,chip)))+rock*lerp(.18,.28,nearDetail);
+    n = float3((slope*(1.-.53*wear)-lip*(.24+.48*joint))*float2(1.,-1.),1.);
+    rough = clamp(rough+.85*(slabNR.b-.541)-.08*polished,.17,.96);
 }
 // Slot 2. Baked brick and painted plaster. The foot of the wall gets
 // dark damp patches; the top has much finer streaks down the mortar.
 else if (GarageRole>1.5 && GarageRole<2.5)
 {
+    // Walls use a world-scale projection in the local space of SM_garage.
+    // Keep mortar in one coordinate system across all wall segments.
+    bool masonry = SourceRough < .87;
+    float2 wallUV = uv*.5;
+    float3 surfNR;
+    if (masonry)
+    {
+        // Replace painted-in mortar completely. A second bond would ghost
+        // through the relief under oblique light.
+        float3 brick = Texture2DSample(Brick,BrickSampler,wallUV).rgb;
+        albedo = Tint.rgb * lerp(brick, dot(brick,float3(.31,.59,.10)).xxx,.42)*1.36;
+        surfNR = Texture2DSample(BrickNR,BrickNRSampler,wallUV).rgb;
+        n = float3(0.,0.,1.);
+    }
+    else
+    {
+        float3 plaster = Texture2DSample(Plaster,PlasterSampler,wallUV).rgb;
+        surfNR = Texture2DSample(PlasterNR,PlasterNRSampler,wallUV).rgb;
+        albedo *= clamp(plaster/float3(.407,.367,.351),.21,1.85);
+        n = float3(n.xy*.39,1.);
+    }
     float3 sand = P35_GRIT(uv*.99);
     float smudge = P35_BAY(uv*.23).b;
     float streak = P35_BAY(uv*float2(.67,.085)).b;
@@ -365,8 +405,10 @@ else if (GarageRole>1.5 && GarageRole<2.5)
     float leak = saturate(skirt*(.72+.57*streak)+.36*smoothstep(.5,.79,streak));
     float grit = (sand.b-.5)*.38;
     albedo *= lerp(float3(.92,.95,.98),float3(.45,.40,.32),leak)*(.75+.44*smudge+grit);
-    rough = clamp(rough-.105*leak-.21*grit,.56,.97);
-    n.xy = n.xy*1.16+(sand.rg-.5)*.66;
+    float2 bevel = surfNR.xy*2.-1.;
+    float flipU = face.x>face.y ? -sign(Axis.x) : sign(Axis.y);
+    n.xy += float2(flipU,-1.) * bevel * rsqrt(max(.10,1.-dot(bevel,bevel)))+(sand.rg-.5)*.27;
+    rough = clamp(surfNR.b-.105*leak-.21*grit,.48,.985);
 }
 // Slot 3. Door and cabinet atlas. Rust is dielectric; bare steel glints at chips.
 // The carton cell shares the atlas but has a paper finish.
@@ -383,6 +425,8 @@ else if (GarageRole>2.5 && GarageRole<3.5)
     albedo *= (.98-.46*soot+.25*(dust.b-.5));
     rough = clamp(sheet.g+.10*soot+.15*(.5-dust.b),.22,.985);
     metal = saturate(sheet.b*(1.-.64*soot));
+    // The box in the bottom strip is uncoated cardboard.
+    steelMask = (Texcoord.y>.78125 && Texcoord.x>.4375 && Texcoord.x<.546875) ? 0. : 1.;
     n.xy += dent*float2(-.76,.76)+.22*(dust.rg-.5);
 }
 // Slot 4. Hardware keeps the per-vertex PBR pair, even on untextured props.
@@ -394,6 +438,12 @@ else if (GarageRole>3.5)
     float scratch = smoothstep(.66,.9,P35_GRIT(uv*float2(.17,3.8)).b)*nearDetail;
     float grime = (.27+.61*(1.-smoothstep(.0,.78,p.z)))*smoothstep(.31,.71,wipe);
     float steel = smoothstep(.05,.65,metal);
+    steelMask = smoothstep(.31,.55,metal)*smoothstep(.22,.48,rough);
+    // Dust collects on upward faces. Edges that get handled retain glints.
+    float settled = smoothstep(.65,.96,Axis.z)*(.16+.36*grime)*smoothstep(.26,.68,wipe);
+    albedo = lerp(albedo,float3(.184,.157,.117),settled);
+    rough = lerp(rough,.87,settled);
+    metal *= 1.-settled;
     albedo *= 1.-.32*grime+.21*(dust.b-.5)+.12*steel*scratch;
     rough = clamp(rough+.18*grime-.19*steel*scratch+.12*(.5-dust.b),.105,.98);
     metal *= 1.-.43*grime;
@@ -430,6 +480,22 @@ else if (GarageRole>3.5)
             n.xy += cell*(3.5*nearDetail*(1.-smoothstep(.11,.18,rim)));
         }
     }
+}
+// Local scratches in the paint and oxide beneath. Do not let corrosion
+// grey out cardboard labels, polished wrenches, rubber hoses or paper.
+if (steelMask>.001)
+{
+    float2 metalUV = uv*.5;
+    float3 enamel = Texture2DSample(Enamel,EnamelSampler,metalUV).rgb;
+    float3 relief = Texture2DSample(EnamelNR,EnamelNRSampler,metalUV).rgb;
+    float corrosion = steelMask*smoothstep(.110,.160,enamel.r-enamel.b);
+    corrosion *= lerp(.77,1.,1.-smoothstep(.08,1.12,p.z));
+    float3 modulation = clamp(enamel/float3(.1854,.157,.0941),.34,1.84);
+    albedo *= lerp(1.,modulation,.63*steelMask);
+    albedo = lerp(albedo,float3(.15,.055,.014),.55*corrosion);
+    rough = clamp(rough+steelMask*(relief.b-.820)+.21*corrosion,.14,.97);
+    metal *= 1.-corrosion;
+    n.xy += (relief.xy*2.-1.)*float2(1.,-1.)*1.85*steelMask;
 }
 #undef P35_BAY
 #undef P35_GRIT
@@ -1190,9 +1256,10 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             raise ValueError(f"{name} — ожидается PNG {size[0]}×{size[1]} с RGBA8")
         if workshop:
             w, h = WORKSHOP_SIZES[name]
+            channels = 2 if name in WORKSHOP_SCANS else 6
             if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
-                    struct.unpack_from(">IIBB", data, 16) != (w, h, 8, 6)):
-                raise ValueError(f"{name} — ожидается PNG {w}×{h} с RGBA8")
+                    struct.unpack_from(">IIBB", data, 16) != (w, h, 8, channels)):
+                raise ValueError(f"{name} — неверный формат PNG {w}×{h}, тип {channels}")
             preset = "garage-data-v1-"
         stamp = preset + hashlib.sha256(data).hexdigest()
         if texture and ASSETS.get_metadata_tag(texture, STAMP) == stamp:
@@ -1237,8 +1304,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
         elif workshop:
-            border = ue.TextureAddress.TA_WRAP if name in ("g_mineral", "g_concrete") else ue.TextureAddress.TA_CLAMP
-            configure(texture, srgb=name in ("g_wall", "g_poster"),
+            border = ue.TextureAddress.TA_WRAP if name in WORKSHOP_SCANS + ("g_mineral", "g_concrete") else ue.TextureAddress.TA_CLAMP
+            configure(texture, srgb=name in WORKSHOP_COLORS + ("g_wall", "g_poster"),
                       compression_settings=compression.TC_NORMALMAP if normal else compression.TC_BC7,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=border, address_y=border, lod_bias=0)
@@ -1722,12 +1789,13 @@ return float2(SourceRough, SourceMetal);""",
                         included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
         axis = transform(flat, src.TRANSFORMSOURCE_TANGENT, dst.TRANSFORM_WORLD, -1720, 1240)
         axis = transform(axis, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1440, 1240)
-        pins = dict(Pigment=rgb, Texcoord=uv, LocalCM=position, Axis=axis, OriginalNormal=tangent_normal,
+        pins = dict(Pigment=rgb, Tint=vertex, Texcoord=uv, LocalCM=position, Axis=axis, OriginalNormal=tangent_normal,
                     SourceRough=rough, SourceMetal=metal, GarageRole=scalar("GarageRole", 0., -1360, 1530))
         for number, (key, (asset, _, _)) in enumerate(WORKSHOP_MAPS.items()):
             pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1370, 1770 + number*255,
                              parameter_name="Workshop" + key, texture=workshop[asset],
-                             sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
+                             sampler_type=(sampler.SAMPLERTYPE_COLOR if asset in WORKSHOP_COLORS
+                                           else sampler.SAMPLERTYPE_LINEAR_COLOR))
         channels = ue.CustomMaterialOutputType
         layer = node(ue.MaterialExpressionCustom, 510, 680, description="Workshop finish", code=WORKSHOP,
                      output_type=channels.CMOT_FLOAT3,

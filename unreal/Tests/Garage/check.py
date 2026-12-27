@@ -24,24 +24,29 @@ def inputs():
                 sizes.update({kw.arg: ast.literal_eval(kw.value) for kw in call.keywords})
     if sizes.keys() != {p.stem for p in FOLDER.glob('*.png')}:
         raise ValueError('Набор текстур не совпадает с импортёром')
+    colors = ast.literal_eval(constants['WORKSHOP_COLORS'])
+    scans = set(colors) | {k + '_nr' for k in colors}
+    if not scans.issubset(sizes) or any(sizes[k] != sizes[k + '_nr'] for k in colors):
+        raise ValueError('Нет парных карт цвета и рельефа')
     for name, size in sizes.items():
         with (FOLDER / (name + '.png')).open('rb') as f:
             if (f.read(16) != b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' or
-                    struct.unpack('>IIBB', f.read(10)) != (*size, 8, 6)):
-                raise ValueError(f'{name} должен быть RGBA8 {size}')
-    print('Workshop RGBA8 OK', sizes)
-    return ast.literal_eval(constants['WORKSHOP'])
+                    struct.unpack('>IIBB', f.read(10)) != (*size, 8, 2 if name in scans else 6)):
+                raise ValueError(f'{name} должен соответствовать типу PNG и размеру {size}')
+    print('Workshop RGB8 / RGBA8 OK', sizes)
+    return ast.literal_eval(constants['WORKSHOP']), list(ast.literal_eval(constants['WORKSHOP_MAPS']))
 
 
-def shader(code, dxc):
+def shader(code, maps, dxc):
     # Интерфейс Custom node в make_materials.py. Все выходы оставляем
     # активными, чтобы компилятор проверял и нормали, и отражения.
     wrapper = """
 #define PIXELSHADER 1
 #define RAYTRACINGSHADER 0
 #define Texture2DSample(T,S,U) T.Sample(S,U)
-Texture2D Concrete, Mineral, Steel;
-SamplerState ConcreteSampler, MineralSampler, SteelSampler;
+Texture2D """ + ", ".join(maps) + """;
+SamplerState """ + ", ".join(k + "Sampler" for k in maps) + """;
+float3 Tint;
 float GarageRole, SourceRough, SourceMetal;
 float3 main(float4 Pigment : COLOR, float3 LocalCM : TEXCOORD0,
             float3 Axis : TEXCOORD1, float2 Texcoord : TEXCOORD2,
@@ -61,6 +66,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dxc', help='Путь к DirectX Shader Compiler')
     args = parser.parse_args()
-    source = inputs()
+    source, textures = inputs()
     if args.dxc:
-        shader(source, args.dxc)
+        shader(source, textures, args.dxc)
