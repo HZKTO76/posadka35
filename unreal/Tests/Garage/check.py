@@ -1,6 +1,7 @@
 """Проверка PNG и изолированного кода Garage без установленного редактора."""
 import argparse
 import ast
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -11,7 +12,7 @@ IMPORTER = ROOT / 'Content/Python/make_materials.py'
 FOLDER = IMPORTER.parent / 'Workshop'
 
 
-def inputs():
+def inputs(source=None):
     # Не импортируем unreal и не запускаем код построения материалов.
     tree = ast.parse(IMPORTER.read_text(encoding='utf-8'))
     constants = {n.targets[0].id: n.value for n in tree.body
@@ -33,6 +34,21 @@ def inputs():
             if (f.read(16) != b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' or
                     struct.unpack('>IIBB', f.read(10)) != (*size, 8, 2 if name in scans else 6)):
                 raise ValueError(f'{name} должен соответствовать типу PNG и размеру {size}')
+    if source:
+        # Проверяем на восстановленных данных именно те функции, которые
+        # выбирают секции и GarageRole перед созданием экземпляров в UE.
+        scope = {'struct': struct}
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name in {'mesh_indices', 'workshop_role'}:
+                exec(compile(ast.Module([node], type_ignores=[]), str(IMPORTER), 'exec'), scope)
+        rows = json.loads((source / 'materials.json').read_text(encoding='utf-8'))
+        ids = scope['mesh_indices'](source / 'meshes/garage.p35', rows)
+        roles = {mid: scope['workshop_role'](rows[mid]) for mid in ids}
+        if roles != {1: 4, 27: 1, 28: 4, 29: 0, 30: 2, 31: 2, 32: 3, 33: 6, 34: 2, 35: 5}:
+            raise ValueError(f'Проверьте привязку MI_Garage к материалам экспорта {roles}')
+        if [mid for mid in ids if roles[mid] == 2 and rows[mid]['roughness'] < .87] != [31]:
+            raise ValueError('Кладка должна покрывать только кирпичную стену')
+        print('Garage source MI OK', roles)
     print('Workshop RGB8 / RGBA8 OK', sizes)
     return ast.literal_eval(constants['WORKSHOP']), list(ast.literal_eval(constants['WORKSHOP_MAPS']))
 
@@ -65,7 +81,8 @@ float3 main(float4 Pigment : COLOR, float3 LocalCM : TEXCOORD0,
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dxc', help='Путь к DirectX Shader Compiler')
+    parser.add_argument('--source', type=Path, help='Восстановленная папка Content/PosadkaData')
     args = parser.parse_args()
-    source, textures = inputs()
+    source, textures = inputs(args.source)
     if args.dxc:
         shader(source, textures, args.dxc)
