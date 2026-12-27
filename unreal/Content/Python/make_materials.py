@@ -398,6 +398,38 @@ else if (GarageRole>3.5)
     rough = clamp(rough+.18*grime-.19*steel*scratch+.12*(.5-dust.b),.105,.98);
     metal *= 1.-.43*grime;
     n.xy += (dust.rg-.5)*lerp(.2,.51,steel) + float2(.0,.055*scratch);
+    // Только два стола исходного garage.p35. В локальной системе каждого
+    // начало продольной шкалы в середине, глубина возрастает от стены.
+    bool northBench = p.y > 8.72 && abs(p.x+3.49)<2.421;
+    bool eastBench = p.x > 8.72 && abs(p.y-5.67)<2.421;
+    if (northBench || eastBench)
+    {
+        float along = northBench ? -p.x-3.49 : p.y-5.67;
+        float depth = 10.-(northBench ? p.y : p.x);
+        if (abs(p.z-.995)<.0005 && face.z>.99 && depth>.169 && depth<1.271)
+        {
+            // Стружка и смазка возле тисков, след снятого диска и затёртый передний кант.
+            float oilFilm = smoothstep(.32,.65,wipe+.19*(dust.b-.5));
+            float vise = smoothstep(1.62,2.,abs(along));
+            float ring = 1.-smoothstep(.005,.019+min(.02,pixel),
+                         abs(length(float2(along-.70,depth-.82))-.134));
+            float cut = smoothstep(1.22,1.27,depth);
+            float residue = saturate(oilFilm*(.61+.28*vise)+.62*ring);
+            albedo *= lerp(float3(.86,.83,.79),float3(.18,.12,.08),residue);
+            rough = clamp(rough-.18*residue-.21*cut,.19,.86);
+            metal = saturate((metal+.42*cut)*(1.-residue));
+        }
+        if (abs(depth-.32)<.0005 && p.z>1.04 && p.z<2.42 && face.z<.01)
+        {
+            // Перфорация заднего экрана. На дистанции заменяем решётку
+            // средней площадью отверстий, чтобы сетка не рябила на облёте.
+            float2 cell = frac(float2(along,p.z)*25.+.5)-.5;
+            float rim = length(cell);
+            float hole = 1.-smoothstep(.074,.15,rim);
+            albedo *= 1.-.82*lerp(.04,hole,nearDetail);
+            n.xy += cell*(3.5*nearDetail*(1.-smoothstep(.11,.18,rim)));
+        }
+    }
 }
 #undef P35_BAY
 #undef P35_GRIT
