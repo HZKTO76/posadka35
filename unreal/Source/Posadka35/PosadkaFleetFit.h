@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaFit.h"
 #include "PosadkaLineup.h"
+#include "PosadkaMatizParts.h"
 
 namespace PosadkaStance
 {
@@ -58,7 +59,79 @@ private:
         return Arc;
     }
 
+    static bool FactoryTyre(const PosadkaStyle::Catalog& C,bool Rear)
+    {
+        const auto& P=C.Visible();
+        return C.FactoryHubs && !P.at(PosadkaStyle::WheelKey("rims",Rear)) &&
+            !P.at(PosadkaStyle::WheelKey("tyre",Rear)) && C.Diameter(Rear)==C.FactorySize;
+    }
+
 public:
+    ArchGuide Guide(const Setup& S,const PosadkaStyle::Catalog& C,
+                    double Drop=0.,double Pitch=0.) const
+    {
+        if (Variant!=PosadkaLineup::Matiz || !Map || !C.CompactBody || !S.Valid()) return {};
+        const auto* Tyre=C.Find("tyre");
+        const auto* Rim=C.Find("rims");
+        if (!Tyre || !Rim || C.Visible().empty()) return {};
+        const auto& Parts=C.Visible();
+        ArchGuide G;
+        for (int A=0;A<2;++A)
+        {
+            const bool Rear=A!=0;
+            const double Spacer=C.Lateral(2*A+1,false);
+            const bool Wide=Rear ? Parts.at("rbumper")==PosadkaMatiz::TurboRear :
+                                   Parts.at("fbumper")==PosadkaMatiz::TurboFront;
+            const double Edge=Wide ? PosadkaMatiz::ArchWide : PosadkaMatiz::ArchStock;
+            const double Sn=std::sin(S.Camber(Rear)), Cs=std::cos(S.Camber(Rear));
+            // В сечении над осью берём обе шины. Заглубление боковины
+            // из-за развала зависит от радиуса конкретного ряда профиля.
+            double Outside=0.;
+            const auto Measure=[&](const auto& Rows)
+            {
+                for (const auto& [Y,R]:Rows)
+                    Outside=std::max(Outside,Y*PosadkaLineup::WheelWidthScale(Variant)*Cs-
+                                             R*PosadkaLineup::WheelScale(Variant)*Sn);
+            };
+            if (FactoryTyre(C,Rear))
+            {
+                Measure(Stock(false));
+                // Рельеф букв и плечо 155/65 снаружи. В пятно контакта эти
+                // точки не входят, но заметны при большом развале.
+                Measure(std::array<Row,4>{{{8.92306,22.96},{8.8466,22.2529},
+                                            {8.5249,20.4658},{8.39005,19.82}}});
+            }
+            else for (int I=2*A;I<2*A+2;++I)
+            {
+                const auto Rows=Map->WheelProfile(C.WheelMesh(*Tyre,I));
+                if (Rows.empty()) return {};
+                Measure(Rows);
+            }
+            if (Parts.at(PosadkaStyle::WheelKey("rims",Rear))==0)
+            {
+                // Наружная закраина штатной штамповки, см. P35MatizRim.
+                constexpr double LipRadius[]={21.47,23.27,18.47,20.87};
+                Measure(std::array<Row,1>{{{8.05,LipRadius[C.Diameter(Rear)]}}});
+            }
+            else for (int I=2*A;I<2*A+2;++I)
+            {
+                const auto Rows=Map->WheelProfile(C.WheelMesh(*Rim,I));
+                if (Rows.empty()) return {};
+                Measure(Rows);
+            }
+            const double Room=Edge-C.WheelCenters[A].Y-Spacer-Outside;
+            // Один щелчок — 4,25 мм. Оставляем минимум 3 мм до линии
+            // крыла, если даже в самом узком положении шина не выступает.
+            const int Target=std::clamp(int(std::floor((Room-.3)/Setup::TrackStep)),0,20);
+            G.Axle[A]={int(std::lround(10.*(Room-S.Track(Rear)))),
+                       int(std::lround(10.*(Spacer+S.Track(Rear)))),Target};
+        }
+        const double Low=PosadkaMatiz::Underbody(Parts.at("fbumper"),Parts.at("rbumper"),Pitch);
+        G.Clearance=int(std::lround(10.*(Low-Drop)));
+        G.Ready=true;
+        return G;
+    }
+
     Result Solve(const Setup& S,const PosadkaStyle::Catalog& C,double Left,double Right) const
     {
         if (Variant<=0 || Variant>=PosadkaLineup::Count || !Map || !S.Valid() ||
@@ -70,10 +143,11 @@ public:
         const double Scale=PosadkaLineup::WheelScale(Variant),Width=PosadkaLineup::WheelWidthScale(Variant);
         const double Sn=std::sin(S.Pitch()),Cs=std::cos(S.Pitch());
         const double Pivot=C.WheelCenters[0].Z;
-        const double Floor=PosadkaLineup::Offroad(Variant) ? 22. :
-            Variant==PosadkaLineup::Matiz ? 10.6 : Variant==19 ? 12. : 17.;
+        const double Floor=PosadkaLineup::Offroad(Variant) ? 22. : Variant==19 ? 12. : 17.;
         Result R;
-        R.MaxDrop=Pivot+(Floor-Pivot)*Cs-std::abs(Sn)*PosadkaLineup::Layout(Variant).Parked.X-.3;
+        R.MaxDrop=Variant==PosadkaLineup::Matiz ?
+            PosadkaMatiz::Underbody(Parts.at("fbumper"),Parts.at("rbumper"),S.Pitch())-.3 :
+            Pivot+(Floor-Pivot)*Cs-std::abs(Sn)*PosadkaLineup::Layout(Variant).Parked.X-.3;
         for (int I=0;I<4;++I)
         {
             const bool Rear=I>=2;
@@ -85,8 +159,7 @@ public:
             const double Turn=Sign*(I==0 ? Left : I==1 ? Right : 0.);
             const double Track=Hub.Y+Sign*C.Lateral(I,false)+S.Track(Rear);
             const bool Factory=C.FactoryHubs && !Parts.at(PosadkaStyle::WheelKey("rims",Rear));
-            const bool Standard=Factory && !Parts.at(PosadkaStyle::WheelKey("tyre",Rear)) &&
-                C.Diameter(Rear)==C.FactorySize;
+            const bool Standard=FactoryTyre(C,Rear);
             const auto Rubber=Map->WheelProfile(C.WheelMesh(*Tyre,I));
             const auto Disc=Map->WheelProfile(C.WheelMesh(*Rim,I));
             if ((!Standard && Rubber.empty()) || (!Factory && Disc.empty())) return {};

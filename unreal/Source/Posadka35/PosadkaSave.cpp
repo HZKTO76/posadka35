@@ -238,7 +238,12 @@ void APosadkaMode::SaveFleet(bool Body,bool Wheels)
     const bool WheelsOK=!Wheels || WriteProfile(FleetWheelsPath(Variant),FleetWheels.Encode(),FleetWheels.MaxBytes,bWheelsValid);
     const auto& Menu=FleetWheels.Menu;
     if (Wheels && !Body && Menu.CompactBody && Menu.Editing && !Menu.Current().Wheel())
-        SaveStatus=WheelsOK ? TEXT("Обвес сохранён") : TEXT("Ошибка записи. Обвес изменён до выхода из игры");
+    {
+        if (Menu.Current().Id=="lashes")
+            SaveStatus=WheelsOK ? (Menu.Installed.at("lashes") ? TEXT("Реснички установлены") : TEXT("Реснички сняты")) :
+                                   TEXT("Ошибка записи. Реснички изменены до выхода из игры");
+        else SaveStatus=WheelsOK ? TEXT("Обвес сохранён") : TEXT("Ошибка записи. Обвес изменён до выхода из игры");
+    }
     else if (!BodyOK && !WheelsOK) SaveStatus=TEXT("Ошибка записи. Кузов и колёса изменены до выхода из игры");
     else if (!BodyOK) SaveStatus=TEXT("Ошибка записи. Окраска кузова до выхода из игры");
     else if (!WheelsOK) SaveStatus=TEXT("Ошибка записи. Колёса изменены до выхода из игры");

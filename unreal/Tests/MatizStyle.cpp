@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <set>
 
 namespace
@@ -31,6 +32,54 @@ void Write(const fs::path& File,const std::vector<FSection>& Parts)
         Out.write(reinterpret_cast<const char*>(S.Indices),S.NumIndices*4);
     }
     assert(Out);
+}
+
+void CheckUnderbody()
+{
+    // При одном тангаже минимум по машине равен минимуму по её частям.
+    // Запекаем каждую панель один раз, включая мотор и салон.
+    constexpr int Steps=21,FrontCount=PosadkaMatiz::Variants(2),RearCount=PosadkaMatiz::Variants(3);
+    using Heights=std::array<double,Steps>;
+    const auto Pitch=[](int K){return (K-10)*.0024;};
+    const auto Measure=[&](int Panel,int Style,Heights& Low)
+    {
+        std::vector<FSection> Parts;
+        std::vector<FRefinedSection> Storage;
+        assert(Matiz::Build(Panel,Parts,Storage,Style));
+        assert(MatizMotor::Build(Panel,Parts,Storage));
+        assert(MatizCabin::Build(Panel,Parts,Storage));
+        for (int K=0;K<Steps;++K)
+        {
+            const double Sn=std::sin(Pitch(K)),Cs=std::cos(Pitch(K));
+            for (const auto& Section:Storage) for (const auto& V:Section.Vertices)
+            {
+                const auto P=Point(V);
+                Low[K]=std::min(Low[K],26.6+P.X*Sn+(P.Z-26.6)*Cs);
+            }
+        }
+    };
+    Heights Base;
+    Base.fill(std::numeric_limits<double>::infinity());
+    for (int Panel=0;Panel<PosadkaMatiz::PanelCount;++Panel)
+        if (Panel!=2 && Panel!=3) Measure(Panel,0,Base);
+    std::array<Heights,FrontCount> Front;
+    std::array<Heights,RearCount> Rear;
+    Front.fill(Base);
+    Rear.fill(Base);
+    for (int F=0;F<FrontCount;++F) Measure(2,F,Front[F]);
+    for (int R=0;R<RearCount;++R) Measure(3,R,Rear[R]);
+    double MaxError=0.;
+    for (int F=0;F<FrontCount;++F) for (int R=0;R<RearCount;++R) for (int K=0;K<Steps;++K)
+    {
+        const double Actual=std::min(Front[F][K],Rear[R][K]);
+        const double Estimate=PosadkaMatiz::Underbody(F,R,Pitch(K));
+        const double Error=std::abs(Estimate-Actual);
+        if (!(Error<=.001)) std::cerr<<"front "<<F<<" rear "<<R<<" pitch "<<Pitch(K)
+            <<" mesh "<<Actual<<" underbody "<<Estimate<<" error "<<Error<<" cm\n";
+        assert(Error<=.001);
+        MaxError=std::max(MaxError,Error);
+    }
+    std::cout<<"Matiz underbody: "<<FrontCount*RearCount*Steps<<" combinations, max error "<<MaxError<<" cm\n";
 }
 
 struct PanelMesh
@@ -184,9 +233,10 @@ struct PanelMesh
 
 int main(int Argc,char** Argv)
 {
+    CheckUnderbody();
     std::vector<FSection> Parts;
     std::vector<FRefinedSection> Storage;
-    constexpr std::array<int,PosadkaMatiz::PanelCount> Counts{4,5,6,5,1,4,4,1,5,5,3,3,3,3,4};
+    constexpr std::array<int,PosadkaMatiz::PanelCount> Counts{4,5,6,5,1,10,10,1,5,5,3,3,3,3,4};
     for (int Panel=0;Panel<PosadkaMatiz::PanelCount;++Panel)
     {
         const auto* Slot=PosadkaMatiz::ForPanel(Panel);
@@ -270,6 +320,16 @@ int main(int Argc,char** Argv)
         Save(Panel,1,Long);
         Save(Panel,2,Short);
         Save(Panel,3,Sport);
+        for (int Style=4;Style<PosadkaMatiz::LampCount;++Style)
+        {
+            const auto& Lamp=PosadkaMatiz::DarkLamp(Style) ? Sport : Stock;
+            const PanelMesh Trim(Panel,Style);
+            Trim.Unchanged(Lamp,Niva::Paint.Id);
+            Trim.Unchanged(Lamp,Niva::Lamp.Id);
+            Trim.Unchanged(Lamp,Niva::Lens.Id);
+            assert(Trim.Tint(1,0x020204) && Trim.High>Lamp.High+4. && Trim.Width>Lamp.Width+2.);
+            Save(Panel,Style,Trim);
+        }
     }
     for (int Panel:{1,8,9,10,11,12,13})
     {
@@ -296,7 +356,7 @@ int main(int Argc,char** Argv)
         if (Panel && I) assert(Wide.Tint(1,0xdf063d));
         Save(Panel,Style,Wide);
     }
-    assert(Checked.size()==38);
+    assert(Checked.size()==50);
     for (int Panel=0;Panel<PosadkaMatiz::PanelCount;++Panel)
         for (int Style=1;Style<Counts[Panel];++Style)
         {

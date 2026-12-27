@@ -71,6 +71,34 @@ static void Controls()
     assert(At(116,551).Row==5 && At(116,551).Value==20);
 }
 
+static void Guidance()
+{
+    Setup S{{120,1,7,9,3,4}};
+    const auto Initial=S;
+    ArchGuide G;
+    assert(!G.Align(S) && S==Initial);
+    G.Clearance=71;
+    G.Ready=true;
+    G.Axle={{{-8,80,4},{6,103,10}}};
+    for (float Width:{1280.f,1720.f,2560.f}) for (float Height:{720.f,800.f})
+    {
+        const float Y=(Height-720)*.5f+665;
+        const Panel P{Width,Height,Width-710,Y,G};
+        const Panel Normal{Width,Height,P.X,Y};
+        assert(P.Pick(S,3,0,false,120).Command==A::Align);
+        assert(P.Pick(S,3,0,true,120).Command==A::None);
+        assert(Normal.Pick(S,3,0,false,120).Command==A::None);
+        std::set<std::string> Labels;
+        const auto H=P.Draw(S,3,0,false,120,[](auto...){},
+            [&](const std::string& Text,auto...){Labels.insert(Text);});
+        assert(H.Command==A::Align && Labels.count("F    Подогнать по аркам"));
+        assert(Labels.count("120 мм  ·  просвет 71 мм"));
+        assert(Labels.count("+80 мм  ·  выступ 8 мм"));
+        assert(Labels.count("+103 мм  ·  до арки 6 мм"));
+    }
+    assert(G.Align(S) && (S==Setup{{120,1,4,10,3,4}}));
+}
+
 static void Layout(float Width,float Height,bool Comparing,double Actual,double Limit=0)
 {
     Setup S{{65,10,20,0,20,10}};
@@ -118,6 +146,7 @@ int main(int Argc,char** Argv)
     if (Argc==1)
     {
         Controls();
+        Guidance();
         Layout(1280,720,false,65.4);
         Layout(1280,800,false,79.1);
         Layout(1720,720,false,79.1,79.1);

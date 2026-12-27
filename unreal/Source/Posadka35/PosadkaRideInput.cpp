@@ -57,7 +57,8 @@ void APosadkaMode::RideInput(float Dt)
     }
     const auto Before=E.Visible(Menu);
     const int OldFocus=E.Focus, OldSteer=E.Steer, OldPlan=E.Plan();
-    const FControls Panel{Unit>0 ? W/Unit : 1280.f,Unit>0 ? H/Unit : 720.f,X,Y};
+    const FControls Panel{Unit>0 ? W/Unit : 1280.f,Unit>0 ? H/Unit : 720.f,X,Y,
+                          Car->ArchGuideFor(Menu,Before)};
     const auto Over=Pointer ? Panel.Pick(Before,E.Focus,E.Steer,E.Comparing,Car->Ride.Clearance()) : PosadkaStance::Hit{};
     const bool Click=Pointer && Press(EKeys::LeftMouseButton);
     if (Click)
@@ -124,7 +125,15 @@ void APosadkaMode::RideInput(float Dt)
         else if (Press(EKeys::Q)) E.Steer=-1;
         else if (Press(EKeys::W)) E.Steer=0;
         else if (Press(EKeys::E)) E.Steer=1;
-        if (A==Act::Reset || Press(EKeys::R))
+        if ((A==Act::Align || Press(EKeys::F)) && Panel.Guide.Align(E.Draft))
+        {
+            E.Drag=-1;
+            E.Steer=0;
+            RideDirection=0;
+            if (E.Focus<2) E.Focus=2;
+            if (OldFocus==E.Focus && !OldSteer && !SwitchView) GarageAudio(1);
+        }
+        else if (A==Act::Reset || Press(EKeys::R))
         {
             E.Draft={};
             E.Steer=0;
@@ -153,7 +162,9 @@ void APosadkaMode::RideInput(float Dt)
             if (Delta) E.Draft.Value[E.Focus]=FControls::Step(E.Draft,E.Focus,Delta,Fine);
         }
         if (SwitchView || OldFocus!=E.Focus || OldSteer!=E.Steer) GarageAudio(1);
-        if (SwitchView || OldPlan!=E.Plan()) Rig.Look(E.View(Menu));
+        if (SwitchView || OldPlan!=E.Plan() ||
+            (E.Follow && (Before.Value[2]!=E.Draft.Value[2] || Before.Value[3]!=E.Draft.Value[3])))
+            Rig.Look(E.View(Menu));
     }
     const int HeightDiff=E.Visible(Menu).Value[0]-Before.Value[0];
     if (HeightDiff) RoomTone.Suspension(HeightDiff>0,FMath::Min(.77,.38+.013*FMath::Abs(HeightDiff)));

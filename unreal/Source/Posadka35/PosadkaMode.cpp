@@ -1592,10 +1592,17 @@ void APosadkaMode::CheckWorld()
         if (I==PosadkaLineup::Matiz)
         {
             auto& Menu=FleetWheels.Menu;
-            for (const char* Key:{"kit","roofRails","headlight","vinyl","fbumper"})
+            const auto InitialParts=Menu.Installed;
+            // Проверяем и обычный обвес с ресничками, и замену самих
+            // ресничек на тёмных фарах с широкими крыльями.
+            Menu.Installed.at("lashes")=3;
+            Menu.Installed.at("headlight")=1;
+            Menu.Installed.at("fbumper")=PosadkaMatiz::TurboFront;
+            Menu.Installed.at("rbumper")=PosadkaMatiz::TurboRear;
+            for (const char* Key:{"kit","roofRails","headlight","lashes","vinyl","fbumper","rbumper"})
             {
                 Menu.Focus(Menu.SectionOf(Key));
-                for (int N=1;N<int(Menu.Current().Options.size());++N)
+                for (int N=0;N<int(Menu.Current().Options.size());++N)
                 {
                     Menu.Pick(N);
                     for (bool Compare:{false,true})
@@ -1603,6 +1610,17 @@ void APosadkaMode::CheckWorld()
                         Menu.Comparing=Compare;
                         SyncStyle();
                         if (!Error.IsEmpty()) return;
+                        for (int K=0;K<4;++K)
+                        {
+                            const double ExpectedY=PosadkaLineup::Hub(K,Variant).Y+Menu.Lateral(K,false)
+                                +(K%2 ? 1. : -1.)*Menu.Ride.Track(K>=2);
+                            if (FMath::Abs(Car->Wheels[K]->GetRelativeLocation().Y-ExpectedY)>.01 ||
+                                FMath::Abs(Car->Hubs[K]->GetRelativeLocation().Y-ExpectedY)>.01)
+                            {
+                                Error=TEXT("Ошибка вылета ступицы Matiz при сравнении обвеса");
+                                return;
+                            }
+                        }
                         for (int K=0;K<PosadkaMatiz::PanelCount;++K)
                         {
                             const auto* Slot=PosadkaMatiz::ForPanel(K);
@@ -1620,6 +1638,7 @@ void APosadkaMode::CheckWorld()
                     Menu.Comparing=false;
                 }
             }
+            Menu.Installed=InitialParts;
             Menu.Close();
             SyncStyle();
         }

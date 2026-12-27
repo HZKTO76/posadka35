@@ -140,50 +140,67 @@
     {
         return 153.68-10.1*V-4.9*U-1.1*U*U+1.7*U*V-1.9*V*V;
     }
-    // Реснички отлиты с гибкой лентой. Лента охватывает лишь верхний
-    // сектор уплотнителя, наружный край колпака заканчивается на R=.98.
+    // Сечение гибкой ленты повторяет скос уплотнителя. Внутренний край
+    // лежит за кромкой рассеивателя, наружный заходит на посадочный буртик.
     template<class ShellPoint>
-    void Lashes(int S,bool Short,const ShellPoint& At)
+    void Lashes(int S,int Type,const ShellPoint& At)
     {
         constexpr Surface LashMat{1,0x020204,.31f,.09f};
-        const auto Base=[&](double Angle,double R,double D)
+        struct ProfileData
         {
-            return At(R*std::sin(Angle),R*std::cos(Angle),D);
+            int Count;
+            double Start,Arc,Width,Length,Curl,Sweep;
         };
+        constexpr ProfileData Models[]={
+            {16,-.65,2.23,.095,15.8,.87,.305}, // длинный веер
+            {15,-.57,2.09,.073, 9.9,.86,.120}, // пять пучков
+            {30,-1.46,3.12,.069,10.7,.57,.077}, // полукруг
+            {10,-1.03,2.63,.176,18.1,.44,.108}  // широкие лучи
+        };
+        const auto& M=Models[Type-1];
+        const auto Base=[&](double Angle,double R,double D)
+            {return At(R*std::sin(Angle),R*std::cos(Angle),D);};
+        const auto Radial=[&](double A0){return Vec{0.,S*std::sin(A0),std::cos(A0)};};
         const auto Band=[&](double U,double V,double T)
         {
-            return Base(-.565+2.13*U,.989+.053*V,std::lerp(.97-.61*V,1.75-.08*V,T));
+            const double Seat=.90-.65*V;
+            const double Crown=1.39-.22*V+.17*std::sin(Pi*V);
+            return Base(M.Start+M.Arc*U,.989+.054*V,std::lerp(Seat,Crown,T));
         };
-        Grid(LashMat,48,2,Forward,[&](double U,double V){return Band(U,V,1.);});
+        const int Steps=M.Count*4;
         for (double K:{0.,1.})
         {
-            Grid(LashMat,48,1,Up*(2.*K-1.),[&](double U,double T){return Band(U,K,T);});
-            Grid(LashMat,2,1,Up*-1.,[&](double V,double T){return Band(K,V,T);});
+            const double Sign=2.*K-1.;
+            Grid(LashMat,Steps,4,Forward*Sign,[&](double U,double V){return Band(U,V,K);});
+            Grid(LashMat,Steps,1,Radial(M.Start)*Sign,[&](double U,double T){return Band(U,K,T);});
+            Grid(LashMat,4,1,Radial(M.Start+M.Arc*K+.5*Pi)*Sign,[&](double V,double T){return Band(K,V,T);});
         }
-        const int Count=Short ? 15 : 16;
-        for (int I=0;I<Count;++I)
+        for (int I=0;I<M.Count;++I)
         {
-            const double U=(I+.5)/Count;
-            const double Angle=-.565+2.13*U+(Short ? .026*(1-I%3) : 0.);
-            const double Length=Short ? (I%3==1 ? 9.7 : 7.5) : 10.8+4.5*std::sin(2.52*U);
-            // У длинных кончики заворачивают наружу. У коротких пучков
-            // изгиб круче по вертикали. Каждый лепесток сужается к торцу.
+            const double U=(I+.5)/M.Count;
+            const double Angle=M.Start+M.Arc*U+(Type==2 ? .041*(1-I%3) : 0.);
+            const double Scale=Type==2 ? (I%3==1 ? 1. : .765) :
+                               .68+.32*std::sin(Pi*U)+.036*std::sin(2.*Pi*I/3.);
+            const double Length=M.Length*Scale;
+            // Угол загиба зависит от расстояния до ленты. Так соседние
+            // лепестки разной длины расходятся без перехлёста кончиков.
             const auto Blade=[&](double W,double D,double T)
             {
-                const double Thin=1.-.967*T*T;
-                const double A0=Angle+(W-.5)*Thin*(Short ? .080 : .092);
-                const double Sin=std::sin(A0),Cos=std::cos(A0);
-                const double Sweep=(Short ? .12 : .35)*(1.-.43*Sin)*T*T;
-                const auto Foot=Base(A0,1.013,1.64+(D-.5)*(.04+.09*Thin));
-                return Foot+Vec{.21-(Short ? .55 : .75)*T,
-                    S*(.65*Sin+Sweep),.54*Cos+(Short ? .51 : .34)*T}*(T*Length);
+                const double H=T*Length,F=H/M.Length;
+                const double Thin=1.-.962*std::pow(T,Type==4 ? 2.6 : 1.72);
+                const double A0=Angle+(W-.5)*M.Width*Thin/(1.+H/11.);
+                const double Arc=A0+M.Sweep*F*F*(1.-.74*std::sin(A0));
+                const double Thick=.047+.104*Thin;
+                const auto Foot=Base(A0,1.013,1.36+(D-.5)*Thick+.046*Thin*std::sin(Pi*W));
+                return Foot+Vec{.40-M.Curl*F,S*.78*std::sin(Arc),.72*std::cos(Arc)+.12*F}*H;
             };
             for (double K:{0.,1.})
             {
-                Grid(LashMat,1,12,Forward*(2.*K-1.),[&](double W,double T){return Blade(W,K,T);});
-                Grid(LashMat,1,12,Right*(S*(2.*K-1.)),[&](double D,double T){return Blade(K,D,T);});
+                const double Sign=2.*K-1.;
+                Grid(LashMat,2,16,Forward*Sign,[&](double W,double T){return Blade(W,K,T);});
+                Grid(LashMat,1,16,Radial(Angle+.5*Pi)*Sign,[&](double D,double T){return Blade(K,D,T);});
             }
-            Grid(LashMat,1,1,Up,[&](double W,double D){return Blade(W,D,1.);});
+            Grid(LashMat,2,1,Radial(Angle),[&](double W,double D){return Blade(W,D,1.);});
         }
     }
     template<class ShellPoint>
@@ -211,7 +228,9 @@
         Oval(Paint,N,1.036,1.133,.42,-5.68,At,.23);
         Oval(Seal,N,.006,1.054,-5.9,.36,At);
         Oval(Black,N,.925,1.024,1.21,.75,At,.17);
-        if (Style==3) Projector(N,At);
+        const bool Smoked=PosadkaMatiz::DarkLamp(Style);
+        const int Lash=PosadkaMatiz::LashType(Style);
+        if (Smoked) Projector(N,At);
         else
         {
             Oval(Chrome,N,.865,.968,.6,1.22,At,.21);
@@ -241,8 +260,8 @@
                     return At(Q,V,1.34+U*(1.-U)*.39);
                 });
         }
-        Oval(Style==3 ? Surface{5,0x252e39} : Lens,N,.002,.98,4.71,1.25,At,1.03);
-        if (Style==1 || Style==2) Lashes(S,Style==2,At);
+        Oval(Smoked ? Surface{5,0x252e39} : Lens,N,.002,.98,4.71,1.25,At,1.03);
+        if (Lash) Lashes(S,Lash,At);
         const auto TurnAt=[&](double U,double V,double D)
             {return NoseStrip(S*(38.6+4.05*U),62.60+4.07*V,D);};
         Oval(Seal,Forward,.01,1.085,.95,.11,TurnAt);

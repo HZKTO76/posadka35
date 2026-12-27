@@ -6,9 +6,157 @@
         return Lip(false,Q,Z)+Forward*(Rise*(8.7-2.8*Q*Q));
     }
 
+    // Шайба с утопленной головкой и шестигранным гнездом.
+    void TurboBolt(Vec P,double R)
+    {
+        const auto Head=[&](Surface Mat,int N,double R0,double R1,double H0,double H1)
+        {
+            Grid(Mat,N,1,Forward,[&](double U,double T)
+            {
+                const bool Mid=int(std::lround(U*N))%2!=0;
+                const auto Hex=[&](double D){return D<.25 && Mid ? D*.8660254 : D;};
+                const double D=R*std::lerp(Hex(R0),Hex(R1),T);
+                return P+Vec{R*std::lerp(H0,H1,T),D*std::cos(U*2.*Pi),D*std::sin(U*2.*Pi)};
+            });
+        };
+        Head(Barrel,12,.66,1.,.11,-.23);
+        Head(Steel,12,.51,.66,.54,.11);
+        Head(Chrome,12,.20,.51,.54,.54);
+        Head(Seal,12,.01,.20,.40,.54);
+    }
+
+    void TurboCore()
+    {
+        constexpr Surface Alloy{1,0x959994,.39f,.68f},Cast{1,0x6b6d6c,.49f,.63f};
+        constexpr Surface Fin{1,0x414649,.47f,.61f},Coupler{1,0x16191e,.68f,.045f};
+        // Плоские трубки сердцевины. Между ними лента, сложенная в гармошку.
+        for (int I=0;I<=12;++I)
+        {
+            const double Z=20.95+.925*I;
+            Grid(Alloy,18,4,Forward,[&](double U,double V)
+            {
+                const double A0=Pi*V;
+                return Vec{166.76+.32*std::sin(A0),49.6*U-24.8,Z-.127*std::cos(A0)};
+            });
+            if (I==12) continue;
+            Grid(Fin,236,1,Up,[&](double U,double V)
+            {
+                const bool Crest=int(std::lround(236.*U))%2!=0;
+                return Vec{166.82-.55*V,49.6*U-24.8,Z+(Crest ? .817 : .108)};
+            });
+            Grid(Cast,236,1,Forward,[&](double U,double V)
+            {
+                const bool Crest=int(std::lround(236.*U))%2!=0;
+                return Vec{166.82,49.6*U-24.8,Z+(Crest ? .817 : .108)+.065*V};
+            });
+        }
+        for (int S:{-1,1})
+        {
+            // Верхняя и нижняя рейки с опорными лапками за кромкой окна.
+            const double Z=26.5+5.98*S;
+            Box({165.64,0.,Z},{3.61,49.75,.79},Alloy,.18);
+            for (int Side:{-1,1})
+            {
+                const double Y=Side*21.7;
+                Box({167.45,Y,Z+.55*S},{.61,2.34,2.76},Cast,.25);
+                TurboBolt({167.75,Y,Z-.07*S},.66);
+            }
+            // Бачки и нахлёст отбортовки по линии пайки.
+            Box({165.12,26.66*S,26.5},{5.94,4.01,13.28},Cast,1.62);
+            Box({166.37,24.74*S,26.5},{2.66,.76,13.34},Alloy,.24);
+            Rod({167.55,25.31*S,20.14},{167.55,25.31*S,32.86},.179,Steel,10);
+            // Алюминиевое колено изгибается за перегородкой. Муфта
+            // соединяет прямые участки между валиками под хомутами.
+            const auto Pipe=[&](double Y){return Vec{165.18,Y*S,26.5};};
+            Rod(Pipe(27.95),Pipe(32.95),2.12,Alloy,24);
+            Grid(Alloy,10,24,Forward,[&](double U,double V)
+            {
+                const double A0=Pi*.5*U,B0=Pi*2.*V;
+                const double R=3.75+2.12*std::cos(B0);
+                return Vec{161.43+R*std::cos(A0),S*(32.95+R*std::sin(A0)),26.5+2.12*std::sin(B0)};
+            });
+            Rod(Pipe(28.68),Pipe(32.83),2.39,Coupler,24);
+            for (int Side:{-1,1})
+            {
+                const double LipY=Side<0 ? 28.68 : 32.83;
+                const auto Rim=[&](double U,double T)
+                {
+                    const double A0=2.*Pi*U;
+                    return Pipe(LipY+.09*Side*std::sin(Pi*T))+
+                           Vec{std::cos(A0),0.,std::sin(A0)}*(2.09+.30*T);
+                };
+                Grid(Coupler,24,3,Right*(Side*S),Rim);
+            }
+            for (double Y:{29.31,32.18})
+            {
+                Grid(Steel,4,24,Forward,[&](double U,double V)
+                {
+                    const double R=2.36+.14*Smooth(0.,.25,std::min(U,1.-U));
+                    return Pipe(Y-.39+.78*U)+Vec{R*std::cos(Pi*2.*V),0.,R*std::sin(Pi*2.*V)};
+                });
+                Box(Pipe(Y)+Forward*2.43,{.65,.82,1.52},Alloy,.19);
+                Rod(Pipe(Y)+Vec{2.57,0.,-.86},Pipe(Y)+Vec{2.57,0.,.85},.224,Chrome,8);
+                TurboBolt(Pipe(Y)+Forward*2.77,.25);
+            }
+        }
+    }
+
+    void TurboBand()
+    {
+        constexpr Surface Trim{1,0x111317,.51f,.095f},Inner{1,0x0c0f12,.49f,.31f};
+        for (int S:{-1,1})
+        {
+            // Общая сетка наружной накладки и трёх пробитых отверстий.
+            const auto Strip=[&](double I,double J)
+            {
+                const double Z=std::lerp(38.6,53.7,J/16.);
+                const double T=std::min(J,16.-J);
+                return TurboFace(S*I/32.,Z)+Forward*(.34*Smooth(0.,1.,T)*Smooth(32.,29.,I));
+            };
+            const auto Sheet=[&](int I,int J,int W,int H)
+            {
+                Grid(Trim,W,H,Forward,[&](double U,double V){return Strip(I+U*W,J+V*H);});
+            };
+            Sheet(0,0,17,16);
+            Sheet(29,0,3,16);
+            Sheet(17,0,12,4);
+            Sheet(17,12,12,4);
+            for (int I:{19,23,27})
+            {
+                // Основание горловины совпадает с границей выреза 4 × 8 ячеек.
+                // Радиус завальцовки 3 мм.
+                const auto Loop=[&](double U,double Radius,double Depth)
+                {
+                    const double K=24.*U;
+                    const double X=K<4. ? K-2. : K<12. ? 2. : K<16. ? 14.-K : -2.;
+                    const double Y=K<4. ? -4. : K<12. ? K-8. : K<16. ? 4. : 20.-K;
+                    if (!Radius) return Strip(I+X,8.+Y);
+                    const double T=Radius/std::hypot(X*1.93,Y*.944);
+                    return Strip(I+X*T,8.+Y*T)-Forward*Depth;
+                };
+                Grid(Trim,24,2,Forward,[&](double U,double V)
+                    {return Loop(U,0.,0.)*(1.-V)+Loop(U,3.16,0.)*V;});
+                Grid(Barrel,24,6,Right*(-S)-Up,[&](double U,double V)
+                    {return Loop(U,2.86+.30*std::cos(Pi*V),-.30*std::sin(Pi*V));});
+                Grid(Inner,24,4,Right*S+Up,[&](double U,double V)
+                    {return Loop(U,2.56-.26*V,3.9*V);});
+                Grid(Dark,24,2,Forward,[&](double U,double V)
+                    {return Loop(U,2.3-2.27*V,3.9+.26*V);});
+                Grid(Dark,1,1,Forward,[&](double U,double V)
+                    {return Strip(I+.1*U-.05,8.+.2*V-.1)-Forward*4.24;});
+                for (double Offset:{-1.,0.,1.})
+                    Grid(Black,6,2,Forward,[&](double U,double V)
+                        {
+                            const double J=Offset+.23*V;
+                            const double Span=std::sqrt(2.46*2.46-.944*.944*J*J)/1.93;
+                            return Strip(I+(2.*U-1.)*Span,8.+J)-Forward*(3.2+.31*V);
+                        });
+            }
+        }
+    }
+
     void TurboIntake()
     {
-        constexpr Surface Alloy{1,0x9a9c98,.28f,.78f},Rubber{1,0x15161a,.63f,.09f};
         // Центральное окно и боковые каналы имеют сквозную горловину.
         // Рёбра между ними опираются на те же ряды, что и кромки каналов.
         for (int K=-3;K<=3;++K)
@@ -36,67 +184,50 @@
             }
             const auto Throat=[&](double U,double V,double T)
             {
-                const double R=std::sin(.5*Pi*std::min(1.,3.*T));
-                const double H=std::lerp(V,.5,.12*R);
-                const double Q=Span(std::lerp(U,.5,(Part ? .156 : .028)*R),H);
-                return TurboFace(Q,18.+17.*H)-Forward*(6.9*T);
+                const double Turn=std::min(1.,T/.22);
+                const double R=std::sin(.5*Pi*Turn);
+                const double H=std::lerp(V,.5,.128*R);
+                const double Q=Span(std::lerp(U,.5,(Part ? .166 : .029)*R),H);
+                const auto P=TurboFace(Q,18.+17.*H);
+                const double Drop=1.07*(1.-std::cos(.5*Pi*Turn));
+                const double Depth=Part ? 6.8 : P.X-162.29;
+                return P-Forward*(Drop+std::max(0.,T-.22)/.78*(Depth-Drop));
             };
             for (int J:{0,1}) for (int L:{0,1})
             {
                 const double Sign=1.-2.*J;
-                const auto Depth=[&](double T){return L ? .24+.76*T : .24*T;};
+                const auto Depth=[&](double T){return L ? .22+.78*T : .22*T;};
                 const auto Material=L ? Seal : Paint;
-                Grid(Material,W,4,Up*Sign,[&](double U,double T){return Throat(U,J,Depth(T));});
-                Grid(Material,20,4,Right*(Sign*S),[&](double U,double T){return Throat(J,U,Depth(T));});
+                // Завальцовка начинается касательно передней плоскости,
+                // стенка канала — перпендикулярно ей.
+                Grid(Material,W,6,L ? Up*Sign : Forward,[&](double U,double T){return Throat(U,J,Depth(T));});
+                Grid(Material,20,6,L ? Right*(Sign*S) : Forward,[&](double U,double T){return Throat(J,U,Depth(T));});
             }
             Grid(Dark,W,20,Forward,[&](double U,double V){return Throat(U,V,1.);});
-            if (Part)
+            if (!Part) continue;
+            // Лопатки с тонкой завальцованной передней кромкой.
+            for (int I=0;I<3;++I)
             {
-                for (int I=0;I<3;++I)
-                    Grid(Black,W,6,Forward,[&](double U,double T)
-                        {return Throat(U,.17+.263*I+.123*T,.54+.24*T-.18*std::sin(Pi*T));});
-                continue;
-            }
-            Grid(Barrel,W,18,Forward,[&](double U,double V)
-                {return Throat(.142+.716*U,.055+.89*V,.827);});
-            for (int I=0;I<14;++I)
-                Grid(Alloy,W,3,Forward,[&](double U,double V)
+                const auto Vane=[&](double U,double T)
                 {
-                    return Throat(.14+.72*U,.074+.064*I+.022*V,.82-.063*std::sin(Pi*V));
-                });
-            for (int I=1;I<62;++I)
-                Grid(Steel,2,16,Forward,[&](double U,double V)
-                    {return Throat(.14+.72*I/62.+.0016*U,.055+.89*V,.82-.021*std::sin(Pi*U));});
-            for (int Side:{-1,1})
-            {
-                // Боковые бачки и резиновые патрубки под хомутами.
-                const auto Tube=[&](double U,double V,double T)
-                    {return Throat(.5+Side*(U-.5),V,T);};
-                Grid(Alloy,8,16,Forward,[&](double U,double V)
-                    {return Tube(.848+.061*U,.046+.91*V,.8-.34*std::sin(Pi*U));});
-                const Vec P=Tube(.89,.5,.66),Q=Tube(.992,.5,.62);
-                Rod(P,Q,2.21,Rubber,18);
-                Rod(P+(Q-P)*.26,P+(Q-P)*.39,2.32,Chrome,18);
+                    const double A0=Pi*T;
+                    return Throat(U,.203+.257*I+.083*T-.032*std::cos(A0),.49+.31*T-.17*std::sin(A0));
+                };
+                Grid(Barrel,W,4,Forward,[&](double U,double T){return Vane(U,.31*T);});
+                Grid(Black,W,4,Forward,[&](double U,double T){return Vane(U,.31+.69*T);});
             }
         }
-        // Усилитель между нижними воздухозаборниками и фарами.
-        Grid(Black,64,16,Forward,[&](double U,double V)
-            {return TurboFace(2.*U-1.,std::lerp(38.6,53.7,V));});
+        TurboCore();
+        TurboBand();
         Grid(Paint,64,4,Forward,[&](double U,double V)
             {return TurboFace(2.*U-1.,std::lerp(53.7,ApronTop,V));});
-        for (int S:{-1,1})
-        {
-            for (int J=0;J<3;++J)
-            {
-                const auto Bore=[&](double U,double V,double D)
-                    {return TurboFace(S*(.516+.122*J+.046*U),45.2+2.86*V)+Forward*D;};
-                Oval(Dark,Forward,.003,.88,.12,.23,Bore);
-                Oval(Barrel,Forward,.88,1.045,.23,.018,Bore,.28);
-            }
-        }
         // Буксировочная петля закреплена на отдельном резьбовом пальце.
         constexpr Surface Tow{1,0xcd1016,.24f,.48f};
-        Rod({166.,32.,42.},{175.,32.,42.},.93,Steel,12);
+        Rod({166.,32.,42.},{174.74,32.,42.},.93,Steel,16);
+        Rod({169.,32.,42.},{171.3,32.,42.},1.82,Seal,20);
+        TurboBolt({171.21,32.,42.},1.98);
+        Rod({173.91,32.,42.},{175.,32.,42.},1.13,Tow,16);
+        TurboBolt({175.68,32.,42.},1.16);
         Grid(Tow,36,10,Forward,[&](double U,double V)
         {
             const double R=3.38+.72*std::cos(2.*Pi*V);
@@ -197,7 +328,7 @@
                 Stripe(Bottom(S),18.,4,Paint);
                 Stripe(18.,35.,20,Paint);
                 Stripe(35.,38.6,5,Paint);
-                Stripe(38.6,53.7,16,Black);
+                Stripe(38.6,53.7,16,{1,0x111317,.51f,.095f});
                 Stripe(53.7,High,4,Paint);
             }
             Grid(Seal,4,22,Right*(-S),[&](double U,double T)

@@ -212,8 +212,16 @@ struct FleetWheels
         {
             if (!In.starts_with("m150")) return false;
             In.remove_prefix(4);
+            // Поле фар остаётся номером пары мешей. В старых профилях
+            // 1 и 2 означали реснички со штатным отражателем, 3 — линзу.
+            auto& [Front,Rear,Wing,Rails,Dark,Vinyl,Lashes]=Trim;
+            int Lamp=0;
+            if (!Read(Front) || !Read(Rear) || !Read(Wing) || !Read(Rails) ||
+                !Read(Lamp) || Lamp<0 || Lamp>=PosadkaMatiz::LampCount || !Read(Vinyl)) return false;
+            Dark=PosadkaMatiz::DarkLamp(Lamp);
+            Lashes=PosadkaMatiz::LashType(Lamp);
             for (std::size_t I=0;I<Trim.size();++I)
-                if (!Read(Trim[I]) || Trim[I]<0 || Trim[I]>=PosadkaMatiz::Parts[I].Count) return false;
+                if (Trim[I]<0 || Trim[I]>=PosadkaMatiz::Parts[I].Count) return false;
         }
         if (Format(Next,Legacy,Trim)!=Bytes) return false;
         Body=Trim;
@@ -275,7 +283,9 @@ private:
         if (Extended)
         {
             Text+="m150";
-            for (int N:Trim) Text+=" "+std::to_string(N);
+            const auto& [Front,Rear,Wing,Rails,Dark,Vinyl,Lashes]=Trim;
+            for (int N:{Front,Rear,Wing,Rails,PosadkaMatiz::LampStyle(Dark,Lashes),Vinyl})
+                Text+=" "+std::to_string(N);
             Text+='\n';
         }
         std::uint32_t Sum=2166136261u;

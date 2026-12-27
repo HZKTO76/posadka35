@@ -84,13 +84,26 @@ struct Motion
 {
     double Drop=0, Limit=0, Pivot=28.08;
     std::array<double,4> Lift{};
+    // У «Сарая» комплект меняет саму точку крепления в SyncStyle.
+    // У M150 опора в Rest всегда заводская, вылет живёт только в позе.
+    std::array<double,2> Spacer{};
     double Left=0, Right=0;
     Setup Applied;
 
     double Clearance() const { return 170-10*Drop; }
-    double Side(int I) const { return (I%2 ? 1 : -1)*Applied.Track(I>=2); }
+    double Side(int I) const { return (I%2 ? 1 : -1)*(Spacer[I/2]+Applied.Track(I>=2)); }
     double Camber(int I) const { return (I%2 ? 1 : -1)*Applied.Camber(I>=2); }
     double Angle(int I) const { return I==0 ? Left : I==1 ? Right : 0.; }
+
+    // Положение шин на остальных машинах влияет на сцепление и крен
+    // через те же параметры Tuning, что применяет стенд для «Сарая».
+    void ConfigureFleet(PosadkaDrive::State& State) const
+    {
+        State.TrackFront=Side(1);
+        State.TrackRear=Side(3);
+        State.CamberFront=Camber(1);
+        State.CamberRear=Camber(3);
+    }
 
     // Локальные координаты UE в см. И метки, и инструмент наклеек должны
     // отслеживать движение кузова относительно неподвижной камеры.
@@ -111,6 +124,7 @@ struct Motion
         // Перестроение происходит по целым шагам каталога, каждый проверяем на касание.
         // Высота пневмы и угол выворота при этом непрерывны.
         Applied=Wanted;
+        for (int A=0;A<2;++A) Spacer[A]=C.CompactBody ? C.Lateral(1+2*A,false) : 0.;
         for (int I=1;I<=5;++I)
             Applied.Value[I]=int(std::lround(Adjust[I-1].Go(Wanted.Value[I],19.,Dt,Jump)));
         PosadkaDrive::State Stationary;

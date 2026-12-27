@@ -6,7 +6,7 @@
 
 namespace PosadkaStance
 {
-enum class Action { None, Block, Focus, Slide, Steer, Reset, Compare, Apply, Close, View };
+enum class Action { None, Block, Focus, Slide, Steer, Reset, Compare, Apply, Close, View, Align };
 
 struct Hit
 {
@@ -18,6 +18,7 @@ struct Hit
 struct Panel
 {
     float Width, Height, X=-1, Y=-1;
+    ArchGuide Guide{};
     static constexpr float Left=85, Span=342, Rail=Left+31, Length=Span-62;
     // Как в js/tune.js, на шкалах колеи и развала крайнее правое
     // положение соответствует заводской настройке.
@@ -117,6 +118,8 @@ private:
                Comparing ? "Отпустите для возврата" : "Пробел    Сравнить",Comparing);
         if (Comparing) return Result;
         Button(Left+216,Bottom,126,42,A::Reset,"R    Сброс");
+        if (Guide.Ready)
+            Button(Right-728,Bottom,206,42,A::Align,"F    Подогнать по аркам");
         Button(Right-516,Bottom,143,42,A::View,"Tab    Ракурс");
         Button(Right-367,Bottom,169,42,A::Apply,"Enter    Принять",true);
         Button(Right-192,Bottom,192,42,A::Close,"Backspace    Назад");
@@ -156,8 +159,19 @@ private:
                 Box(Rail-7,V+RowHeight-1,Length+14,1,White,On ? .68f : .33f);
                 Text(Lower[I],Left+46,V+20,15,Soft,82,true);
                 Text(Upper[I],Left+Span-46,V+20,15,Soft,82,true);
-                Text(Names[I],Mid,V+13,18,White,162,true);
-                Text(Reading(S,I),Mid,V+32,16,On ? Sky : Soft,162,true);
+                Text(Guide.Ready && I==0 ? "Уровень кузова" : Names[I],Mid,V+13,18,White,162,true);
+                if (Guide.Ready && I==0)
+                    Text(Reading(S,I)+"  ·  просвет "+std::to_string(Guide.Clearance)+" мм",
+                         Mid,V+32,15,On ? Sky : Soft,Span-32,true);
+                else if (Guide.Ready && (I==2 || I==3))
+                {
+                    const auto& Measure=Guide.Axle[I-2];
+                    const std::string Gauge=Measure.Inset<0 ? "выступ " : "до арки ";
+                    const auto Offset=(Measure.Offset ? "+" : "")+std::to_string(Measure.Offset);
+                    Text(Offset+" мм  ·  "+Gauge+std::to_string(std::abs(Measure.Inset))+" мм",
+                         Mid,V+32,15,Measure.Inset<0 ? Gold : Sky,Span-32,true);
+                }
+                else Text(Reading(S,I),Mid,V+32,16,On ? Sky : Soft,162,true);
 
                 const float Knob=Rail+Length*float(S.Value[I]-Start[I])/(End[I]-Start[I]);
                 Box(Rail,Line-1,Length,2,White,On || Over ? .89f : .44f);
@@ -170,6 +184,11 @@ private:
                         Disc(Box,U,Line,2.5f,Ink);
                     }
                     else Box(U-2,Line-2,4,4,White,On || Over ? 1.f : .66f);
+                }
+                if (Guide.Ready && (I==2 || I==3))
+                {
+                    const float Target=Rail+Length*(Start[I]-Guide.Axle[I-2].Target)/Start[I];
+                    Box(Target-1.5f,Line-9,3,18,Sky,1.f);
                 }
                 if (On || Slider) Disc(Box,Knob,Line,14,Slider ? Gold : White);
                 Disc(Box,Knob,Line,10,Ink);

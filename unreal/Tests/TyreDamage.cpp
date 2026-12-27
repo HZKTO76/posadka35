@@ -64,6 +64,25 @@ int main()
         }
         assert(Flat.Flat(0)==1. && Flat.Collapse(0)<=.215 && Flat.Collapse(3)==.215);
     }
+    // У широкой задней оси больше плечо силы от проколотой задней шины.
+    // Выбор вылета не меняет сопротивление качению или плечо передней.
+    State Car;
+    Car.Spec=PosadkaLineup::Cars[PosadkaLineup::Matiz].Spec;
+    Car.HalfTrack=.655;
+    Car.RearHalfTrack=.6375;
+    const double Narrow=Car.RollArm();
+    Car.RearHalfTrack+=.065;
+    assert(std::abs(Car.RollArm()-Narrow-.4*.065)<1.e-9);
+    for (int K=0;K<4;++K)
+    {
+        Car.Tyres={};
+        Car.Tyres.Air[K]=0;
+        const auto A=Car.Tyres.Loss(27.,Car.HalfTrack,.6375,1.,1.);
+        const auto B=Car.Tyres.Loss(27.,Car.HalfTrack,Car.RearArm(),1.,1.);
+        assert(B.Drag==A.Drag && A.Drag>0.);
+        assert((B.Torque==A.Torque)==(K<2));
+        assert(std::abs(B.Torque/B.Drag-(K%2 ? 1. : -1.)*(K<2 ? .655 : .7025))<1.e-9);
+    }
     std::set<std::string_view> Types;
     for (int Id=0;Id<PosadkaLineup::Count;++Id)
     {

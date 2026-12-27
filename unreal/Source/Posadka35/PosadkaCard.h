@@ -222,12 +222,14 @@ struct Card
         }
         if (!C.Listing && C.CompactBody && !S.Wheel())
         {
-            Button(Width-316,Top-48,280,38,Action::PickOption,"Del    Заводской вариант",false,0);
+            Button(Width-316,Top-48,280,38,Action::PickOption,
+                   S.Id=="lashes" ? "Del    Снять реснички" : "Del    Заводской вариант",false,0);
             const bool Roof=S.Id=="roofRails";
-            Button(260,Bottom,124,40,Action::Open,Roof ? "К обвесам" : "Рейлинги",false,
+            Button(260,Bottom,88,40,Action::Open,Roof ? "Обвесы" : "Рейлинги",false,
                    C.SectionOf(Roof ? "kit" : "roofRails"));
-            Button(390,Bottom,84,40,Action::Open,"Фары",S.Id=="headlight",C.SectionOf("headlight"));
-            Button(480,Bottom,91,40,Action::Open,"Винил",S.Id=="vinyl",C.SectionOf("vinyl"));
+            Button(352,Bottom,59,40,Action::Open,"Фары",S.Id=="headlight",C.SectionOf("headlight"));
+            Button(415,Bottom,91,40,Action::Open,"Реснички",S.Id=="lashes",C.SectionOf("lashes"));
+            Button(510,Bottom,61,40,Action::Open,"Винил",S.Id=="vinyl",C.SectionOf("vinyl"));
         }
         if (!C.Listing && S.Wheel())
         {

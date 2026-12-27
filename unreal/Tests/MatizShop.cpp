@@ -72,7 +72,7 @@ void Sets(const Catalog& Source)
     FleetWheels F;
     Init(F,Source);
     auto& C=F.Menu;
-    assert(C.Slots.size()==14 && C.Points().size()==8);
+    assert(C.Slots.size()==15 && C.Points().size()==8);
     Card UI{1280,720,225,530};
     UI.VehicleIndex=Model;
     UI.CanPaintBody=true;
@@ -95,9 +95,12 @@ void Sets(const Catalog& Source)
     UI.Y=678;
     const auto Roof=UI.Pick(C);
     assert(Roof.Command==Action::Open && Roof.Row==C.SectionOf("roofRails"));
-    UI.X=430;
+    UI.X=387;
     const auto Lights=UI.Pick(C);
     assert(Lights.Command==Action::Open && Lights.Row==C.SectionOf("headlight"));
+    UI.X=455;
+    const auto Eyes=UI.Pick(C);
+    assert(Eyes.Command==Action::Open && Eyes.Row==C.SectionOf("lashes"));
     UI.X=525;
     const auto Print=UI.Pick(C);
     assert(Print.Command==Action::Open && Print.Row==C.SectionOf("vinyl"));
@@ -111,7 +114,7 @@ void Sets(const Catalog& Source)
         assert(C.Pending());
         assert(C.Visible().at("fbumper")== (I==4 ? 5 : I) && C.Visible().at("rbumper")==I);
         assert(C.Visible().at("spoiler")== (I==4 ? 3 : std::min(I,2)));
-        for (auto Key:{"vinyl","headlight","roofRails"}) assert(C.Visible().at(Key)==0);
+        for (auto Key:{"vinyl","headlight","lashes","roofRails"}) assert(C.Visible().at(Key)==0);
         C.Comparing=true;
         assert(C.Visible()==Before && C.VisibleWheels()==Paint);
         C.Comparing=false;
@@ -122,10 +125,11 @@ void Sets(const Catalog& Source)
     for (int B=0;B<5;++B)
     for (int D=0;D<4;++D)
     for (int R=0;R<2;++R)
-    for (int H=0;H<4;++H)
+    for (int H=0;H<2;++H)
+    for (int L=0;L<5;++L)
     for (int V=0;V<3;++V)
     {
-        const PosadkaMatiz::Setup Values{A,B,D,R,H,V};
+        const PosadkaMatiz::Setup Values{A,B,D,R,H,V,L};
         for (std::size_t K=0;K<Values.size();++K)
         {
             const auto& P=PosadkaMatiz::Parts[K];
@@ -133,7 +137,9 @@ void Sets(const Catalog& Source)
             assert(C.Detail().Dist>0);
             C.Pick(Values[K]);
             F.PreviewStock();
-            assert(C.Selected().Mesh==PosadkaMatiz::Asset(P.Panel,Values[K]));
+            const int Style=K==4 ? PosadkaMatiz::LampStyle(H,0) :
+                            K==6 ? PosadkaMatiz::LampStyle(0,L) : Values[K];
+            assert(C.Selected().Mesh==PosadkaMatiz::Asset(P.Panel,Style));
             C.Do(Action::Apply);
             F.Commit();
         }
@@ -142,6 +148,9 @@ void Sets(const Catalog& Source)
         assert(C.Index==Expected);
         const auto& Live=C.Visible();
         using namespace PosadkaMatiz;
+        const int Lamp=LampStyle(H,L);
+        assert(DarkLamp(Lamp)==bool(H) && LashType(Lamp)==L);
+        for (int Panel:{5,6}) assert(InstalledAsset(Panel,Live)==Asset(Panel,Lamp));
         assert(InstalledAsset(0,Live)==Asset(0,R+2*(B==4)));
         for (int Panel:{1,8,9})
             assert(InstalledAsset(Panel,Live)==Asset(Panel,A==5 ? 3+(V==2) : V));
@@ -154,7 +163,7 @@ void Sets(const Catalog& Source)
         assert(Copy.Restore(Saved) && Copy.Encode()==Saved);
         Init(Copy,Source);
         assert(Copy.Menu.Installed==C.Installed && Copy.Menu.WheelLacquer==Paint);
-        if (A || B || D || R || H || V)
+        if (A || B || D || R || H || V || L)
         {
             assert(Saved.starts_with("P35WHEELS 3\n"));
             auto Bad=Saved;
@@ -165,12 +174,46 @@ void Sets(const Catalog& Source)
         auto Standard=Before;
         Standard.at("roofRails")=R;
         Standard.at("headlight")=H;
+        Standard.at("lashes")=L;
         Standard.at("vinyl")=V;
         assert(C.Visible()==Standard && C.VisibleWheels()==Paint);
         C.Close();
         assert(Copy.Restore(V2) && Copy.Menu.Visible()==Before && Copy.Menu.VisibleWheels()==Paint);
     }
-    for (int Row:{Open.Row,Roof.Row,C.SectionOf("vinyl"),C.SectionOf("headlight")})
+    // Вначале устанавливаем реснички, затем проверяем реальную смену
+    // комплекта, примерку другой оптики, откат и повторный вход в бокс.
+    for (int L=1;L<=4;++L)
+    {
+        C.Do(Eyes.Command,Eyes.Row);
+        C.Pick(L);
+        C.Do(Action::Apply);
+        F.Commit();
+        for (int Kit:{1,2,3,4,0})
+        {
+            C.Do(Open.Command,Open.Row);
+            C.Pick(Kit);
+            assert(C.Visible().at("lashes")==L);
+            C.Do(Action::Apply);
+            C.Do(Lights.Command,Lights.Row);
+            C.Do(Action::NextOption);
+            assert(C.Visible().at("lashes")==L);
+            C.Do(Action::Apply);
+            F.Commit();
+            const auto Previous=C.Installed;
+            C.Do(Eyes.Command,Eyes.Row);
+            C.Pick(0);
+            assert(C.Visible().at("lashes")==0);
+            C.Comparing=true;
+            assert(C.Visible()==Previous);
+            C.Close();
+            F.Commit();
+            FleetWheels Restored;
+            assert(Restored.Restore(F.Encode()));
+            Init(Restored,Source);
+            assert(Restored.Menu.Installed==Previous && Previous.at("lashes")==L);
+        }
+    }
+    for (int Row:{Open.Row,Roof.Row,Print.Row,Lights.Row,Eyes.Row})
     {
         C.Focus(Row);
         C.Pick(0);
@@ -291,5 +334,5 @@ int main(int Argc,char** Argv)
     Sets(Source);
     Pins(Source);
     BumperShot(Source);
-    std::cout<<"M150 OK, 6 body shades, 4 independent rim zones, 2880 builds, 2 sides, 3 aspect ratios, comparison and v2/v3 profiles\n";
+    std::cout<<"M150 OK, 6 body shades, 4 independent rim zones, 7200 builds, 4 lash styles with both lenses and every kit, 2 sides, 3 aspect ratios, comparison and v2/v3 profiles\n";
 }

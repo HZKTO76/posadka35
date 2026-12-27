@@ -43,6 +43,8 @@ public:
     bool LoadSuspension();
     void PreviewRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Editor& Editor,double Dt,bool Snap=false);
     PosadkaStance::Motion Ride;
+    PosadkaStance::ArchGuide ArchGuideFor(const PosadkaStyle::Catalog& Catalog,
+                                         const PosadkaStance::Setup& Settings) const;
     void Repair();
     const PosadkaTyres::Damage& TyreState() const { return Drive.Tyres; }
     bool NeedsRepair() const { return IsDamaged() || Drive.Tyres.Mask!=0; }

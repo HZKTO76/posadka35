@@ -75,6 +75,24 @@ def fixtures():
         yield data[:3], data[3:6], *data[6:10], data[10:], shadow == "true"
 
 
+def tuning_paths(recipe, source):
+    """Четыре ступицы из MatizStance. Вылет комплекта уже входит в позу Ride."""
+    result, offsets = [], []
+    for i, line in enumerate(recipe.read_text(encoding="utf-8-sig").splitlines()):
+        shift, *names = line.split()
+        side = "r" if i % 2 else "l"
+        if len(names) != 4 or not math.isfinite(float(shift)) or abs(float(shift)) > 20:
+            raise ValueError(f"{recipe}, строка {i+1} — неверное крепление")
+        for kind, name in zip(("rims", "tyre", "disc", "caliper"), names):
+            if not re.fullmatch(rf"mod_{kind}_[a-z0-9_]+_{side}", name):
+                raise ValueError(f"{recipe}, строка {i+1} — неверная деталь {name}")
+        result.append([source / "meshes" / (name + ".p35") for name in names])
+        offsets.append(float(shift))
+    if len(result) != 4:
+        raise ValueError(f"{recipe} — нужны четыре ступицы")
+    return result, offsets
+
+
 def render(args):
     frames = shots(args.trace)
     lamps = list(fixtures())
@@ -102,7 +120,12 @@ def render(args):
         raise ValueError("Проверьте файл гаража .p35 и комплектацию машины")
     panels = [args.panels.resolve() / f"{body}_{i}.p35" for i in range(15)]
     wheel_dir = args.wheels.resolve() if args.wheels else source / "meshes"
-    if compact or args.rim_paint:
+    factory = (compact or args.rim_paint) and not args.wheel_build
+    if args.wheel_build:
+        if not compact or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
+            raise ValueError("--wheel-build требует Matiz с трассой посадки без штатных колёс и тормозов")
+        wheels, brake_offsets = tuning_paths(args.wheel_build, source)
+    elif factory:
         if not args.model or (car.get("localOverride") and not compact):
             raise ValueError("--rim-paint доступен для штатных моделей 1–6")
         sys.path.insert(0, str(HERE))
@@ -154,7 +177,7 @@ def render(args):
         obj = vehicle.place(str(path.with_suffix("")), center, yaw)
         obj.name = path.stem
         ride.body.append(obj)
-    if compact or args.rim_paint:
+    if factory:
         paints = garage_rims.materials(vehicle, mixes, args.model == 1 or compact)
     for i, (assembly, wheel) in enumerate(zip(wheels, car["wheels"])):
         hub = center + orient @ point(wheel["position"])
@@ -162,8 +185,9 @@ def render(args):
             obj = vehicle.place(str(path.with_suffix("")), hub, yaw)
             obj.scale = (scale, width_scale, scale)
             obj.name = path.stem
-            ride.wheels.append((obj, i, point(wheel["position"]), point((0, 0, 0))))
-            if compact or args.rim_paint:
+            offset = brake_offsets[i] * width_scale if args.wheel_build and j >= 2 else 0.
+            ride.wheels.append((obj, i, point(wheel["position"]), point((0, offset, 0))))
+            if factory:
                 garage_rims.fit(obj, vehicle, i//2, paints, tyre=j == 1)
     for i, (path, wheel) in enumerate(zip(brakes, car["wheels"])):
         obj = vehicle.place(str(path.with_suffix("")), center + orient @ point(wheel["position"]), yaw)
@@ -224,6 +248,7 @@ if __name__ == "__main__":
     parser.add_argument("--garage", type=Path, required=True)
     parser.add_argument("--panels", type=Path, required=True)
     parser.add_argument("--wheels", type=Path, help="Каталог колёс, иначе модели из meshes")
+    parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz с тормозами из MatizStance")
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")
     parser.add_argument("--trace", type=Path, required=True)

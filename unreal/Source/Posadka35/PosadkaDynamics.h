@@ -99,6 +99,11 @@ struct State
 {
     PosadkaTyres::Damage Tyres;
     double HalfTrack=.705, MassHeight=.53;
+    // Для стендов без геометрии задняя колея равна передней.
+    double RearHalfTrack=0.;
+    double RearArm() const { return RearHalfTrack>0. ? RearHalfTrack : HalfTrack; }
+    double StaticBias() const { return Spec.FrontDrive ? .60 : .50; }
+    double RollArm() const { return std::lerp(RearArm(),HalfTrack,StaticBias()); }
     bool AllWheelDrive=false;
     double Vx = 0, Vy = 0, Vz = 0;
     double Yaw = 0, YawRate = 0, Pitch = 0, Roll = 0;
@@ -376,7 +381,7 @@ struct State
         Force -= (.42+M.Drag) * U * Speed;
 
         // Две оси и нелинейный увод шин из js/car.js. Ручник срывает заднюю ось.
-        const double Bias=Fwd ? .60 : .50;
+        const double Bias=StaticBias();
         const double Nose=Spec.Base*(1-Bias), Tail=Spec.Base*Bias;
         const double Blend = Smooth(1.2, 4, Speed);
         const double Af = std::atan2(V + YawRate * Nose, std::max(Speed, 1.5)) - (Steer+FrontToe) * Sign;
@@ -402,15 +407,15 @@ struct State
         if (Tyres.Mask)
         {
             const double CG=std::max(.28,MassHeight-Lowering);
-            Tyres.Transfer(H,Ay,U*std::sin(Af),U*std::sin(Ar),Speed,Surface,HalfTrack,CG,Supported);
+            Tyres.Transfer(H,Ay,U*std::sin(Af),U*std::sin(Ar),Speed,Surface,RollArm(),CG,Supported);
             if (Supported)
             {
-                const auto Loss=Tyres.Loss(U,HalfTrack,Ground.Front,Ground.Rear);
+                const auto Loss=Tyres.Loss(U,HalfTrack,RearArm(),Ground.Front,Ground.Rear);
                 Ax-=Loss.Drag;
                 YawRate+=Loss.Torque*H/1.35;
                 if (Tyres.Overturned)
                 {
-                    const double Energy=Tyres.Rate*Tyres.Rate*(.28+CG*CG+HalfTrack*HalfTrack);
+                    const double Energy=Tyres.Rate*Tyres.Rate*(.28+CG*CG+RollArm()*RollArm());
                     const double Factor=std::sqrt(std::max(0.,1.-Energy/std::max(1.,U*U+V*V)));
                     U*=Factor; V*=Factor;
                 }

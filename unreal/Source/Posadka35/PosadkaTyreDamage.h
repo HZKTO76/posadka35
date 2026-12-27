@@ -45,14 +45,14 @@ struct Damage
             }
     }
     struct Resistance { double Drag=0, Torque=0; };
-    Resistance Loss(double U,double HalfTrack,double Front,double Rear) const
+    Resistance Loss(double U,double FrontArm,double RearArm,double Front,double Rear) const
     {
         Resistance R;
         for (int I=0;I<4;++I)
         {
             const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*(.24+.012*std::abs(U));
             R.Drag+=A;
-            R.Torque+=(I%2 ? A : -A)*HalfTrack;
+            R.Torque+=(I%2 ? A : -A)*(I<2 ? FrontArm : RearArm);
         }
         return R;
     }

@@ -169,7 +169,9 @@ void APosadkaHud::DrawHUD()
         if (Mode->Suspension.Active)
         {
             const auto& E=Mode->Suspension;
-            PosadkaStance::Panel{W,H,MX/Unit,MY/Unit}.Draw(E.Visible(Menu),E.Focus,E.Steer,E.Comparing,
+            const auto& Settings=E.Visible(Menu);
+            const auto Guide=Mode->Car->ArchGuideFor(Menu,Settings);
+            PosadkaStance::Panel{W,H,MX/Unit,MY/Unit,Guide}.Draw(Settings,E.Focus,E.Steer,E.Comparing,
                 Mode->Car->Ride.Clearance(),
                 [&](float X,float Y,float B,float D,unsigned Tint,float Alpha) { Box(X,Y,B,D,Color(Tint,Alpha)); },
                 [&](const std::string& S,float X,float Y,float Size,unsigned Tint,float Limit,bool Centered)

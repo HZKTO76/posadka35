@@ -110,6 +110,12 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version)
     return true;
 }
 
+PosadkaStance::ArchGuide APosadkaCar::ArchGuideFor(const PosadkaStyle::Catalog& Catalog,
+                                                   const PosadkaStance::Setup& Settings) const
+{
+    return PosadkaStance::FleetFit{Variant,&ClearanceMap}.Guide(Settings,Catalog,Ride.Drop,Ride.Applied.Pitch());
+}
+
 void APosadkaCar::StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                             double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road)
 {
@@ -323,7 +329,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     const double Height=Bounds.Parked.Z*2.;
     const double Cosine=FMath::Cos(RollAngle);
     const double Rise=FMath::Max(0.,-Cosine)*Height+FMath::Abs(FMath::Sin(RollAngle))*
-        FMath::Lerp(Drive.HalfTrack*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
+        FMath::Lerp(Drive.RollArm()*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
     const FVector PivotShift(0,0,Rise);
     double Lift = 0;
     for (int32 I = 0; I < 4; ++I)
@@ -397,8 +403,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
     }
     Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
+    Drive.RearHalfTrack=FMath::Max(.45,.005*(WheelBase(3).Y-WheelBase(2).Y));
     PosadkaDrive::Road Ground(Points, Drive.Pitch, Drive.Roll);
     double Z = Position.Z * 0.01;
+    if (VehicleIndex) Ride.ConfigureFleet(Drive);
     Drive.Lowering=FMath::Max(0.,Ride.Drop*.01);
     Drive.Support(Ground,Points,WorldUp,Z);
     // Запоминаем результат уже сделанных лучей с учётом предела отбоя.
