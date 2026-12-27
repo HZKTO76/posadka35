@@ -176,8 +176,8 @@ class Surface(garage_materials.Bay):
         super().build()
         add, mul, lin = self.add, self.mul, self.lin
         u, v, _ = self.split(uv)
-        s, t, _ = self.split(self.uv)
-        t = lin(1., -1., t)
+        s, image_v, _ = self.split(self.uv)
+        t = lin(1., -1., image_v)
         left = self.math("LESS_THAN", s, .5)
         paper = 1. if poster else mul(left, self.math("LESS_THAN", t, .328125))
         pile = 0. if poster else mul(left, self.math("GREATER_THAN", t, .328125), self.math("LESS_THAN", t, .65625))
@@ -186,6 +186,17 @@ class Surface(garage_materials.Bay):
         r, g, b = [lin(-.5, 1., c) for c in thread]
         patina = self.tex("concrete", (mul(.76, u), mul(-.76, v)))[2]
         rgb = self.get("Base Color")
+        if poster:
+            # В том же материале при U > 1 используются отдельные этикетки.
+            labels = self.g.nodes.new("ShaderNodeTexImage")
+            labels.image = self.image("g_labels", grey=False)
+            labels.extension = "EXTEND"
+            self.put(labels.inputs["Vector"], self.vec(lin(-1., 1., s), image_v))
+            tint = self.g.nodes.new("ShaderNodeVertexColor")
+            tint.layer_name = "Tint"
+            pigment = self.mix(labels.outputs["Color"], tint.outputs["Color"])
+            rgb = self.mix(rgb, pigment, self.math("GREATER_THAN", s, 1.), "MIX")
+            self.put(self.b["Base Color"], rgb)
         cr, cg, cb = self.split(rgb)
         ink = lin(1., -1., self.smooth(add(mul(.21, cr), mul(.72, cg), mul(.07, cb)), .055, .42))
         printed = add(.66 if poster else .80, mul(-.085, ink), mul(.19, b))
@@ -226,7 +237,10 @@ class Surface(garage_materials.Bay):
     def build(self):
         row = self.row
         if row["emission"] > 0:
-            return super().build()
+            _, v, _ = self.split(self.uv)
+            gain = self.math("MAXIMUM", 1., self.lin(1., -1., v))
+            self.put(self.b["Emission Strength"], self.mul(row["emission"], gain))
+            return
         uv_map = self.g.nodes.new("ShaderNodeUVMap")
         uv_map.uv_map = DETAIL_UV
         uv = uv_map.outputs["UV"]

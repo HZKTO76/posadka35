@@ -261,7 +261,7 @@ return clamp(SourceRough*rubber,.63,1.0);
 #   Mineral — нормаль XY, контраст каменной крошки из A исходной карты.
 #   Steel — высота, шероховатость и металлическое покрытие.
 WORKSHOP_MAPS = {"Concrete": ("g_concrete", 2048, 2048), "Mineral": ("g_mineral", 512, 512),
-                 "Steel": ("g_steel", 512, 256),
+                 "Steel": ("g_steel", 512, 256), "Labels": ("g_labels", 1024, 1024),
                  "Slab": ("g_slab", 2048, 2048), "SlabNR": ("g_slab_nr", 2048, 2048),
                  "Plaster": ("g_plaster", 1024, 1024), "PlasterNR": ("g_plaster_nr", 1024, 1024),
                  "Enamel": ("g_enamel", 1024, 1024), "EnamelNR": ("g_enamel_nr", 1024, 1024),
@@ -271,6 +271,7 @@ WORKSHOP_MAPS = {"Concrete": ("g_concrete", 2048, 2048), "Mineral": ("g_mineral"
 # нормали OpenGL, B хранит шероховатость. Альфа в сканах не используется.
 WORKSHOP_COLORS = ("g_slab", "g_plaster", "g_brick", "g_enamel")
 WORKSHOP_SCANS = WORKSHOP_COLORS + tuple(k + "_nr" for k in WORKSHOP_COLORS)
+WORKSHOP_SRGB = WORKSHOP_COLORS + ("g_wall", "g_poster", "g_labels")
 
 WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_MAPS.values()}
 WORKSHOP_SIZES.update(g_wall=(2048, 2048), g_wall_n=(2048, 2048), g_poster=(2048, 1024))
@@ -486,6 +487,9 @@ else if (GarageRole>3.5 && GarageRole<4.5)
 else if (GarageRole>4.5)
 {
     bool poster = GarageRole>5.5;
+    // Garage labels share the opaque poster section. Only Mark() writes U > 1.
+    if (poster && Texcoord.x>1.)
+        albedo = Tint.rgb * Texture2DSample(Labels,LabelsSampler,Texcoord-float2(1.,0.)).rgb;
     bool paper = poster || (Texcoord.x<.5 && Texcoord.y<.328125);
     bool pile = !poster && Texcoord.x<.5 && Texcoord.y>.328125 && Texcoord.y<.65625;
     float3 thread = P35_GRIT(uv*1.9);
@@ -1349,7 +1353,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
         elif workshop:
             border = ue.TextureAddress.TA_WRAP if name in WORKSHOP_SCANS + ("g_mineral", "g_concrete") else ue.TextureAddress.TA_CLAMP
-            configure(texture, srgb=name in WORKSHOP_COLORS + ("g_wall", "g_poster"),
+            configure(texture, srgb=name in WORKSHOP_SRGB,
                       compression_settings=compression.TC_NORMALMAP if normal else compression.TC_BC7,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=border, address_y=border, lod_bias=0)
@@ -1675,7 +1679,7 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
     if kind == "Surface":
         version += "-rm1"
     if kind == "Garage":
-        version = "garage-v1-" + hashlib.sha256(WORKSHOP.encode()).hexdigest()
+        version = "garage-v2-" + hashlib.sha256(WORKSHOP.encode()).hexdigest()
     if kind == "Tyre":
         version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
@@ -1838,7 +1842,7 @@ return float2(SourceRough, SourceMetal);""",
         for number, (key, (asset, _, _)) in enumerate(WORKSHOP_MAPS.items()):
             pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1370, 1770 + number*255,
                              parameter_name="Workshop" + key, texture=workshop[asset],
-                             sampler_type=(sampler.SAMPLERTYPE_COLOR if asset in WORKSHOP_COLORS
+                             sampler_type=(sampler.SAMPLERTYPE_COLOR if asset in WORKSHOP_SRGB
                                            else sampler.SAMPLERTYPE_LINEAR_COLOR))
         channels = ue.CustomMaterialOutputType
         layer = node(ue.MaterialExpressionCustom, 510, 680, description="Workshop finish", code=WORKSHOP,
@@ -2210,6 +2214,14 @@ return float2(SourceRough, SourceMetal);""",
     output(metal, prop.MP_METALLIC)
     output(rough, prop.MP_ROUGHNESS)
     emission = scalar("Emission", 0.0, -600, -60)
+    if kind == "Garage":
+        # В MI_Garage_29 координата V вне 0…1 задаёт относительную
+        # яркость трубок. Эмиссия остальных секций гаража равна нулю.
+        level = node(ue.MaterialExpressionComponentMask, -820, 370, r=False, g=True, b=False, a=False)
+        connect(uv, level, "")
+        gain = node(ue.MaterialExpressionMax, -580, 370, const_b=1.0)
+        connect(level, gain, "A")
+        emission = multiply(emission, gain, -415, 180)
     output(multiply(rgb, emission, -280, 80), prop.MP_EMISSIVE_COLOR)
     output(opacity, prop.MP_OPACITY_MASK if cutout else prop.MP_OPACITY)
 
