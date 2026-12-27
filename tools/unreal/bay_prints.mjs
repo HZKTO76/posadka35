@@ -1,4 +1,5 @@
 // Оригинальные печатные материалы и ковёр для нативного бокса.
+// После восстановления PosadkaData и npm ci --prefix tools/unreal
 // node tools/unreal/bay_prints.mjs <папка кадров Blender с *_front.png> [вывод]
 // Развёртки стен и листов соответствуют секциям 35 и 33 гаража P35M.
 import {createCanvas,loadImage} from '@napi-rs/canvas';
@@ -8,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const [renders,out=join(root,'unreal/Content/Python/Workshop')]=process.argv.slice(2);
 mkdirSync(out,{recursive:true});
-let seed=351989;
+let seed=2809499903; // Исходное состояние перед рисованием вывесок.
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const pi=Math.PI, tau=2*pi;
 let canvas,g;
@@ -34,44 +35,106 @@ function pin(x,y,r){
   line([[x-r*.66,y+r*.45],[x+r*.66,y-r*.45]],'#27241e',.82);
 }
 function kharovsk(){
-  // Выгрузка OSM проекта. Масштаб исходной съёмки в метрах.
-  const d=JSON.parse(readFileSync(join(root,'tools/osm/data/city.json')));
-  rect(0,0,512,332,'#cec2a9');rect(5,5,502,322,'#403b30');rect(6,6,500,320,'#f2e5c0');
-  g.save();g.beginPath();g.rect(10,10,492,300);g.clip();
+  // Берём именно геометрию UE после правки кварталов и все ориентиры
+  // из пакета игры. Координаты OSM — метры на восток и юг.
+  const data=name=>JSON.parse(readFileSync(join(root,'unreal/Content/PosadkaData',name)));
+  const d=data('osm.json'),{poi}=data('runtime/world.json');
+  const project=(id)=>{
+    const {position:[x,y]}=poi.find(p=>p.id===id);
+    return [249-y*.00115,158+x*.00115];
+  };
+  const paper='#efe4c2',ink='#274344',red='#9d3927';
+  rect(0,0,512,332,'#cdb791');rect(5,5,502,322,ink);rect(6,6,500,320,paper);
+  g.save();g.beginPath();g.rect(11,10,490,297);g.clip();
   g.translate(249,158);g.scale(.115,.115);
-  for(const p of d.forest)line(p,'#a3ac78',0,true);
-  for(const x of [-2100,-1400,-700,0,700,1400,2100])line([[x,-1600],[x,1600]],'#85765765',3);
-  for(const z of [-1400,-700,0,700,1400])line([[-2200,z],[2200,z]],'#85765765',3);
-  for(const [p,w] of [[d.river,59],[d.stream,14]]){line(p,'#487884',w+7);line(p,'#80b6bc',w);}
-  for(const [x,y,w,h,a] of d.B){
-    g.save();g.translate(x,y);g.rotate(a);rect(-w/2,-h/2,w+2,h+2,'#967154');g.restore();
-  }
-  for(const border of [true,false])for(const [a,b,p,k] of d.E){
-    const w=k==='M'?26:14;
-    line([d.N[a],...p,d.N[b]],border?'#96634a':k==='M'?'#ddb170':'#fff8dc',w+(border?7:0));
-  }
-  line(d.rail,'#252321',15);g.setLineDash([33,19]);line(d.rail,'#fffce8',8);g.setLineDash([]);
-  const used=new Set(),placed=[];
-  for(const [a,b,p,,s] of d.E) {
-    if(!s || used.has(s))continue;
-    const [x,y]=d.N[a],[u,v]=d.N[b],cx=(x+u)/2,cy=(y+v)/2;
-    if(Math.hypot(x-u,y-v)<370||placed.some(([i,j])=>Math.abs(cx-i)<530&&Math.abs(cy-j)<110))continue;
-    placed.push([cx,cy]);used.add(s);
-    g.save();g.translate(cx,cy);g.rotate(Math.atan((v-y)/(u-x)));
-    text(s,0,-44,43,'#322d24',Math.min(700,Math.hypot(x-u,y-v)), 'center',500);
+  for(const p of d.forest){
+    line(p,'#b4bf8c',0,true);
+    g.save();g.clip();
+    for(let i=0;i<95;i++)for(let j=0;j<60;j++){
+      const x=45*i-2100+22*(j%2),y=45*j-1300;
+      line([[x,y+7],[x,y-12],[x-6,y-6],[x+6,y-6],[x,y-12]],'#74936b99',3);
+    }
     g.restore();
   }
-  g.restore();
-  rect(10,10,139,38,'#233835');
-  text('ХАРОВСК',79,24,16,'#ffeac4',120);
-  text('ВОЛОГОДСКАЯ ОБЛАСТЬ',79,39,6.5,'#ebd7b1',120);
-  text('© Участники OpenStreetMap   ·   ODbL',494,318,6.2,'#252724',203,'right');
-  text('0                  500 м',13,317,6,'#211f19',72,'left');
-  for(let k=0;k<5;++k)rect(13+k*11.5,322,11.5,1.8,k%2?'#a49072':'#3b3026');
-  for(const x of [31,120,410])for(let i=0;i<3;++i){
-    const u=x+rand()*39,v=92+rand()*90;oval(u,v,2,2,'#801916');line([[u-7,v+6],[u+6,v-6]],'#813621',.66);
+  // Кубена экспортирована замкнутым контуром обоих берегов.
+  line(d.river,'#64949f',6);
+  line(d.river,'#97bcb9',0,true);
+  line(d.stream,'#6396a4',20);line(d.stream,'#a3cbca',12);
+  line(d.foot,ink,9);
+  for(const [,,w,p] of d.L)line(p,'#b49073',w+1.8);
+  for(const [x,y,w,h,a] of d.B){
+    g.save();g.translate(x,y);g.rotate(-a);
+    rect(-w/2,-h/2,w,h,w*h>340?'#805e4a':'#ad8967');g.restore();
   }
-  for (const x of [12,500])for(const y of [11,321])pin(x,y,2.3);
+  for(const border of [true,false])for(const [a,b,p,k] of d.E){
+    const w=k==='M'?24:12;
+    line([d.N[a],...p,d.N[b]],border?'#965840':k==='M'?'#dfa965':'#fff8dc',w+(border?7:0));
+  }
+  line(d.rail,'#2e3933',17);g.setLineDash([33,19]);line(d.rail,'#fffce8',9);g.setLineDash([]);
+  for(let i=-4;i<=4;i++)line([[i*500,-1400],[i*500,1400]],'#657d7855',2.8);
+  for(let i=-2;i<=2;i++)line([[-2200,i*500],[2200,i*500]],'#657d7855',2.8);
+  g.restore();
+
+  // Ручная вёрстка по направлениям улиц. Светлая обводка отделяет мелкий
+  // шрифт от домов даже после сжатия текстуры.
+  function label(s,x,y,a,w,size=6.7,color='#3b312a'){
+    g.save();g.translate(x,y);g.rotate(a);
+    g.textAlign='center';g.textBaseline='middle';
+    g.font='600 '+size+'px "DejaVu Sans"';g.lineWidth=1.8;g.strokeStyle=paper;
+    g.strokeText(s,0,0,w);text(s,0,0,size,color,w);g.restore();
+  }
+  label('р. Кубена',282,24,.16,42,7.6,'#28586d');
+  label('Пустораменская',97,105,.23,64);
+  label('ул. Седовцев',158,79,1.12,49);
+  label('Архангельская',176,245,-1.25,60);
+  label('ул. Ленина',220,268,-1.42,51);
+  label('Ленинградская',281,69,-1.27,57);
+  label('ул. Свободы',336,110,.06,52);
+  label('Советская',256,161,.13,44);
+  label('ул. Прокатова',300,186,-.06,56);
+  label('ул. Энергетиков',366,160,.031,63);
+  label('ул. Чкалова',291,215,-.03,47);
+  label('Полевая',365,240,0,35);
+  label('Молодёжная',407,71,1.46,53);
+  label('Промышленная',421,208,-1.5,53);
+  for(const [id,s,dx,dy] of [['вокзал','ст. Харовская',-50,0],['црб','ЦРБ',13,3],['дк','ДК',0,-11]]){
+    const [x,y]=project(id);
+    rect(x-3,y-3,6,6,paper);rect(x-2.2,y-2.2,4.4,4.4,ink);
+    label(s,x+dx,y+dy,0,73,7.4,ink);
+  }
+  rect(14,14,128,38,ink);rect(16,16,124,34,paper);rect(17,17,122,32,ink);
+  text('ХАРОВСК',78,29,18,'#ffeac4',115,'center',800,'DejaVu Serif');
+  text('ВОЛОГОДСКАЯ ОБЛАСТЬ',78,43,6.7,'#ebd7b1',113);
+  text('С',475,23,9,ink,16);
+  line([[475,30],[468,54],[475,49],[482,54]],ink,0,true);
+  line([[475,34],[475,48],[480,51]],paper,0,true);
+  line([[11,307],[501,307]],ink,.6);
+  text('© Участники OpenStreetMap   ·   ODbL',489,317,7,ink,202,'right');
+  text('0                  500 м',22,313,6,ink,72,'left');
+  for(let k=0;k<5;++k)rect(23+k*11.5,318,11.5,2.1,k%2?'#ac956d':ink);
+
+  // Карандашом отмечены два места из runtime/world.json, где покупают
+  // запчасти и работают с машиной. У бумажной карты нет условных меток HUD.
+  for (const id of ['запчасти','гараж']){
+    const [x,y]=project(id),dots=[];
+    for(let i=0;i<38;i++){
+      const a=.74+tau*i/32;
+      dots.push([x+(.18*Math.sin(3*a)+1)*9*Math.cos(a)-i*.03,y+7*Math.sin(a)+.51*Math.sin(2*a)]);
+    }
+    line(dots,'#a32b1eda',1.25);oval(x,y,1.7,1.7,red);
+  }
+  const [x,y]=project('гараж');
+  line([[x+8,y-5],[448,142],[486,140]],red,1.2);
+  g.save();g.translate(466,134);g.rotate(-.083);g.transform(1,0,-.22,1,0,0);
+  text('БОКС 35',0,0,9,red,39);g.restore();
+  // Угол удерживают две пожелтевшие полоски ленты.
+  for(const [px,py,a,w] of [[12,237,-.06,47],[489,292,.82,42]]){
+    g.save();g.translate(px,py);g.rotate(a);
+    rect(-7,-w/2,14,w,'#ab824245');rect(-6,-w/2,1.1,w,'#fff3ab85');
+    line([[-7,w/2],[-4,w/2-1],[1,w/2],[7,w/2-.5]],'#65442a66',.56);
+    g.restore();
+  }
+  for(const x of [12,500])for(const y of [11,321])pin(x,y,2.3);
 }
 function rug(){
   g.save();g.translate(0,344);
@@ -206,6 +269,7 @@ async function posters(){
 function finish(wall){
   const w=canvas.width,h=canvas.height,im=g.getImageData(0,0,w,h),d=im.data;
   const heights=new Float32Array(w*h);
+  const fabric=wall&&g.getImageData(0,688,1024,648).data;
   const table=new Float32Array(256*256);
   for(let i=0;i<table.length;++i)table[i]=rand()-.5;
   const noise=(x,y)=>{
@@ -225,18 +289,41 @@ function finish(wall){
       tone+=.21*stain+.24*dust+.22*b+noise(x/3,y/69)*.26-.45*q**4;
       height+=.38*wear-(exposed?.52:0)-(deep?.32:0);
     } else if(wall&&x<512&&y>=344&&y<668){
-      const weave=Math.sin(2.12*j+noise(i/8,j/7)*1.8)*.68+Math.cos(i*2.96+.41*j)*.28;
-      const pile=(b+.31*weave),fold=noise(x/46,y/158);
-      const edge=Math.min(x,512-x,y-344,668-y);
-      const worn=Math.max(0,.7-edge*.047)+Math.max(0,stain*.56+dust*.24);
-      height+=.36*pile+.17*weave+.46*fold+.15*d[k]/170;
-      tone+=.36*pile+.3*fold-.14*Math.max(0,1-edge/8);
-      for(let m=0;m<3;++m)d[k+m]+=worn*(112-d[k+m])*.46;
-    } else if(!wall||(x<512&&y<332)){
-      const fold=wall?Math.min(Math.abs(x-128),Math.abs(x-256),Math.abs(x-384),Math.abs(y-163)):Math.abs(y-255);
+      // На 3,28 метра приходится 1016 текселей. Выборка узора по узлам
+      // основы с небольшим сдвигом по утку убирает гладкую печатную кромку.
+      const s=(y-344)/324;
+      const drape=x/79+noise(x/72,s*2)*.21+.1*s;
+      const fold=Math.sin(tau*drape),edge=Math.min(x,512-x,y-344,668-y);
+      const knot=noise(i/2.4,j/3.1);
+      const a=Math.round(i+3.5*noise(x/62,s*3)+.7*fold+.98*b);
+      const v=Math.round(j+2.8*noise(x/71,s*4)+1.1*noise(x/13,y/47)+1.35*knot);
+      const source=(Math.min(1023,Math.max(0,a))+1024*Math.min(647,Math.max(0,v-688)))*4;
+      const warp=Math.cos(tau*i/3.1+.9*noise(x/12,y/7));
+      const weft=Math.sin(tau*j/4.2+.9*noise(x/21,y/2));
+      const pile=.28*warp+.33*weft+.28*warp*weft+.61*knot;
+      const worn=Math.max(0,.7-edge*.055)+Math.max(0,stain*.38+dust*.27+s*s*.22);
+      for(let m=0;m<3;++m){
+        const dye=fabric[source+m];
+        d[k+m]=dye+(.09+worn*.51)*([166,135,108][m]-dye);
+      }
+      height+=.16*b+.29*pile+.17*d[k]/170+2.2*fold+1.1*noise(x/9,y/92);
+      tone+=.21*pile+.14*b+.14*noise(x/17,y/113)-.14*s*s-.12*Math.max(0,1-edge/9);
+    } else if(wall&&x<512&&y<332){
+      const edge=Math.min(x,512-x,y,332-y);
+      const fold=Math.min(Math.abs(x-128+.55*noise(y/17,3)),Math.abs(x-256-y*.006),
+                          Math.abs(x-384+y*.005),Math.abs(y-163-x*.008));
+      const crease=Math.exp(-fold*.94);
+      // Ломаные линии старых сгибов и намокший правый нижний угол.
+      const tide=Math.hypot(512-x,(332-y)*1.3)+6*stain+3*dust-68;
+      const age=.41*Math.exp(-edge/12)+.16*Math.exp(-Math.abs(tide))+(tide<0?.12:0);
+      d[k]-=19*age;d[k+1]-=68*age;d[k+2]-=107*age;
+      tone+=crease*.17-Math.exp(-Math.abs(fold-1.55)*.97)*.105+.042*noise(x/1.4,y/.6);
+      height+=crease*(.6+.28*dust)+noise(x/23,y/38)*.61+noise(x/6,y/14)*.24;
+    } else if(!wall){
+      const fold=Math.abs(y-255);
       tone+=Math.exp(-fold*.56)*.24-Math.exp(-Math.abs(fold-1.5)*.69)*.18;
       height+=.9*Math.exp(-fold*.59)+noise(x/23,y/38)*.3;
-      if(!wall) tone-=.11*(1-Math.min(1,Math.min(x%256,256-x%256,y,512-y)/11));
+      tone-=.11*(1-Math.min(1,Math.min(x%256,256-x%256,y,512-y)/11));
     } else {
       height+=.31*(d[k+1]/255)+.06*noise(x/1.8,y/1.6);
       tone+=noise(x/4,y/89)*.09;
@@ -248,7 +335,10 @@ function finish(wall){
   writeFileSync(join(out,wall?'g_wall.png':'g_poster.png'),canvas.toBuffer('image/png'));
   if(!wall)return;
   for(let i=0;i<heights.length;++i){
-    const x=(heights[i-1]||0)-(heights[i+1]||0),y=(heights[i+w]||0)-(heights[i-w]||0);
+    // Не переносить градиент в конец предыдущей строки атласа.
+    const col=i%w;
+    const x=heights[col?i-1:i]-heights[col<w-1?i+1:i];
+    const y=heights[i+w<heights.length?i+w:i]-heights[i>=w?i-w:i];
     const r=127/Math.hypot(x,y,1);
     d.set([128+r*x,128+r*y,128+r,255],4*i);
   }
