@@ -27,11 +27,32 @@ int main()
     Restored.Saved[1].Value[0]=78;
     assert(Restored.Restore(Sparse) && Restored.Encode()==Sparse);
     assert(Restored.Saved[0].Value[0]==81 && Restored.Saved[1]==Setup{});
+    // Старая запись содержала до 20 машин без «Сарая». Проверяем старые
+    // ключи и их порядок независимо от содержимого текущего автопарка.
+    constexpr const char* OldKeys[]={"klassik","klin","torp","partner","granit","dps",
+        "vaz2111","natasha","vaz2131","vaz2105","vaz2107","vaz2108","vaz21099","vaz2110",
+        "vaz2115","vaz2112","niva","dps_niva","dps_sport","matiz"};
+    constexpr int OldCount=int(std::size(OldKeys));
+    std::string OldFile="P35RIDE 1\n";
     for (int I=1;I<PosadkaLineup::Count;++I)
     {
         assert(Restored.Saved[I]==Source.Saved[I]);
-        Source.Saved[I].Value={50+I,I-10,I,20-I,I-1,21-I};
+        const int J=(I-1)%20+1;
+        Source.Saved[I].Value={50+I,J-10,J,20-J,J-1,21-J};
+        assert(Source.Saved[I].Valid());
+        if (I<=OldCount)
+        {
+            OldFile+=OldKeys[I-1];
+            for (const auto V:Source.Saved[I].Value) OldFile+=" "+std::to_string(V);
+            OldFile+='\n';
+        }
     }
+    OldFile=Sealed(OldFile);
+    for (int I=OldCount+1;I<PosadkaLineup::Count;++I) Restored.Saved[I]=Source.Saved[I];
+    assert(Restored.Restore(OldFile) && Restored.Encode()==OldFile);
+    for (int I=1;I<=OldCount;++I) assert(Restored.Saved[I]==Source.Saved[I]);
+    for (int I=OldCount+1;I<PosadkaLineup::Count;++I) assert(Restored.Saved[I]==Setup{});
+    assert(Restored.Saved[0].Value[0]==81);
     const auto Full=Source.Encode();
     assert(!Full.empty() && Full.size()<=FleetRide::MaxBytes && Restored.Restore(Full));
     for (int I=1;I<PosadkaLineup::Count;++I) assert(Restored.Saved[I]==Source.Saved[I]);

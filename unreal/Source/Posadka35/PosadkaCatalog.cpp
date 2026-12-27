@@ -160,7 +160,11 @@ void APosadkaMode::WarmCatalog()
     for (int Side=0;Side<2;++Side)
     {
         Collect(PosadkaNiva::TrailTyre(Side));
-        for (int D=0;D<4;++D) Collect(PosadkaNiva::Rim(Side,D));
+        for (int D=0;D<4;++D)
+        {
+            Collect(PosadkaNiva::Rim(Side,D));
+            for (bool Tico:{true,false}) Collect(PosadkaFactory::Daewoo(Tico,Side,D));
+        }
     }
     for (int K=0;K<15;++K)
         if (PosadkaNiva::TrailPanel(K)) Collect(PosadkaNiva::Asset(K,true));

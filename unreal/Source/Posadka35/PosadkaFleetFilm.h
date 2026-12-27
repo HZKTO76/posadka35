@@ -64,7 +64,10 @@ inline constexpr Skin Bodies[]={
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
     {81.2,179,179,-150,25,164,-177,104,77,178,{110,110,108,106,104,101}},
     {86.2,220,215,-93,33,144,-143,100,100,213,{95,95,91,84,73,65}},
-    {73.6,173.4,174.7,-128,13.3,148.5,-167,96,87.2,166.8,{96.8,94.3,89.7,79.4,69.5,63.4}}
+    {73.6,173.4,174.7,-128,13.3,148.5,-167,96,87.2,166.8,{96.8,94.3,89.7,79.4,69.5,63.4}},
+    {81.5,205,202,-97,42,145.5,-129,97,82,197,{97,97,96,94,89,83}},
+    {69.,166.5,167.,-148.,20.,139.5,-164.4,88.,72.,153.2,{89.4,87.2,84.1,79.9,75.3,70.8}},
+    {82.55,202.4,202.4,-134,10,143.2,-197,100,75.5,197,{94,91.4,86.33,79.96,74.74,72}}
 };
 static_assert(std::size(Bodies)==PosadkaLineup::Count);
 
@@ -143,6 +146,9 @@ inline double Top(const Skin& B,Vec P,int Id)
 
 inline double Side(const Skin& B,Vec P,int Id)
 {
+    if (Id==PosadkaLineup::Lanos)
+        return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
+            -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
     if (Id!=PosadkaLineup::Matiz)
         return B.Side-3.*Smooth(44.,20.,P.Z)-3.*Smooth(76.,97.,P.Z);
     const double Arch=std::hypot(P.X-(P.X>0 ? 105.75 : -128.75),P.Z-26.6);
@@ -159,6 +165,9 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);
         return B.Front-6.8*T-9.3*W*W*W-6.9*W*W*(1.-T)-5.*Smooth(40.,19.,P.Z);
     }
+    if (Id==PosadkaLineup::Tico && Front)
+        return B.Front-6.8*T-3.19*W*W-2.32*std::pow(W,10.)-6.42*Smooth(54.,70.,P.Z);
+    if (Id==PosadkaLineup::Lanos) return (Front ? B.Front : B.Rear)-5.4*T-(Front ? 13.2 : 6.2)*W*W;
     return (Front ? B.Front : B.Rear)-4.*W*W*W-4.*T;
 }
 }

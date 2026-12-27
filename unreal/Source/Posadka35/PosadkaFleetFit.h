@@ -20,6 +20,8 @@ private:
     {
         if (PosadkaLineup::Offroad(Id)) return {41.,41.,82.3};
         if (Id==PosadkaLineup::Matiz) return {32.,32.,73.1};
+        if (Id==PosadkaLineup::Tico) return {29.8,29.8,68.};
+        if (Id==PosadkaLineup::Lanos) return {33.5,33.5,81.};
         if (Id==19) return Rear ? Arch{33.5,33.5,82.1} : Arch{32.8,32.8,81.7};
         if (Id==5) return Rear ? Arch{35.3,34.7,80.9} : Arch{35.4,34.6,80.4};
         if (Id==13 && !Rear) return {34.4,34.,80.7};

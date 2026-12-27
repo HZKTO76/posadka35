@@ -39,6 +39,13 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
+    for (int V:{PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
+    {
+        const int I=Profile(V,PosadkaLineup::Cars[V].Base);
+        const auto P=PosadkaLineup::Layout(V).Light;
+        Require(I>=14 && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
+                std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
+    }
     // У кабриолета собственный проём крышки, но штатный передок 2108.
     const auto& Cabrio=Shapes[Profile(8,PosadkaLineup::Cars[8].Base)];
     const auto& Samara=Shapes[Profile(12,PosadkaLineup::Cars[12].Base)];

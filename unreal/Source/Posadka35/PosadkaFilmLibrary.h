@@ -27,7 +27,7 @@ struct SideSpan
     double Middle,Clearance,Height;
     static constexpr SideSpan For(int Id)
     {
-        const bool Custom=PosadkaLineup::Offroad(Id) || Id==5 || Id==PosadkaLineup::Matiz;
+        const bool Custom=PosadkaLineup::CustomHubs(Id);
         const auto& Spec=PosadkaLineup::Cars[Id].Spec;
         const double Centre=Custom ? .5*(PosadkaLineup::Hub(0,Id).X+PosadkaLineup::Hub(2,Id).X) : 6.;
         const double Radius=28.08*PosadkaLineup::WheelScale(Id);

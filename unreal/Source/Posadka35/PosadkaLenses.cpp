@@ -34,7 +34,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     if (!Car) return;
     if (bRebind)
     {
-        HeadLens=RightLens=TailLens=RackLens=nullptr;
+        HeadLens=RightLens=TailLens=HatchLens=RackLens=nullptr;
         if (Selection==0)
         {
             const auto& Config=Data->GetArrayField(TEXT("vehicles"))[0]->AsObject();
@@ -57,6 +57,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
             HeadLens=BindLens(FleetPanels[4],3);
             RightLens=BindLens(FleetPanels[5],3);
             TailLens=BindLens(Parts[0],4);
+            if (Variant==PosadkaLineup::Lanos) HatchLens=BindLens(FleetPanels[13],4);
             if (Variant==PosadkaNiva::Model) RackLens=BindLens(Parts[0],3);
         }
         // Лампы багажника разделяют один дальний пучок. При снятии комплекта
@@ -111,7 +112,8 @@ void APosadkaMode::UpdateLenses(bool bRebind)
     const bool Stop=Road && Car->IsFootBraking();
     const bool Left=Car->LampIntact(0), Right=Car->LampIntact(1);
     const bool Bumper=!Selection && Car->BumperLightsIntact();
-    const int32 Next=(On ? 1 : 0) | (Stop ? 2 : 0) | (Left?0:4) | (Right?0:8) | (Bumper?16:0);
+    const bool Hatch=HatchLens && Car->HatchLightIntact();
+    const int32 Next=(On ? 1 : 0) | (Stop ? 2 : 0) | (Left?0:4) | (Right?0:8) | (Bumper?16:0) | (Hatch?32:0);
     if (!bRebind && LensMask==Next) return;
     LensMask=Next;
     // Emission умножается на линейный цвет вершин. Стопы работают и днём
@@ -128,6 +130,8 @@ void APosadkaMode::UpdateLenses(bool bRebind)
             Auxiliary->SetScalarParameterValue(Emission,On && Bumper ? 840.f : 0.f);
     // Признак включения света хранится независимо от целостности ламп.
     for(int32 I=0;I<Headlights.Num();++I) Headlights[I]->SetIntensity(Car->LampIntact(I) ? 1150.f:0.f);
+    // Верхний стоп пятой двери питается отдельно от габаритов.
+    if (HatchLens) HatchLens->SetScalarParameterValue(Emission,Hatch && Stop ? 285.f : 0.f);
     if (TailLens) TailLens->SetScalarParameterValue(Emission,Stop ? 285.f : On ? 64.f : 0.f);
     for (auto* Beam : BrakeReflections) Beam->SetVisibility(Stop && TailLens);
 }

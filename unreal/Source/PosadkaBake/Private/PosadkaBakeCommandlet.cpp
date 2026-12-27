@@ -335,6 +335,12 @@ static bool Bake(const FString& File,int32& SplitCount)
                 const auto RimId=PosadkaNiva::Rim(Corner,D);
                 if (!NivaRim::Build(Corner,D,Pressed,Disc) ||
                     !SaveMesh(UTF8_TO_TCHAR(RimId.c_str()),0,Disc)) return false;
+                const auto TicoId=PosadkaFactory::Daewoo(true,Corner,D);
+                const auto LanosId=PosadkaFactory::Daewoo(false,Corner,D);
+                if (!MatizRim::Build<PosadkaLineup::Tico>(Corner,D,Pressed,Disc) ||
+                    !SaveMesh(UTF8_TO_TCHAR(TicoId.c_str()),0,Disc) ||
+                    !MatizRim::Build<PosadkaLineup::Lanos>(Corner,D,Pressed,Disc) ||
+                    !SaveMesh(UTF8_TO_TCHAR(LanosId.c_str()),0,Disc)) return false;
             }
         }
     }

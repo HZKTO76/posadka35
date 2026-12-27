@@ -22,7 +22,7 @@ Vec Center(int Id,bool Rear)
     constexpr Vec Back[]={{},{.692722920,.280800008,-1.15},{.704660990,.280800008,-1.17},
         {.710060015,.280800008,-1.175},{.720410243,.280800008,-1.185},{.730199906,.280800008,-1.18},
         {.730361555,.280800008,-1.185}};
-    if (PosadkaLineup::Offroad(Id) || Id==5 || Id==PosadkaLineup::Matiz)
+    if (PosadkaLineup::CustomHubs(Id))
     {
         const auto P=PosadkaLineup::Hub(Rear ? 3 : 1,Id);
         return Vec{P.Y,P.Z,P.X}*.01;
@@ -60,6 +60,8 @@ void Verify(const Motion& Ride,const PosadkaStyle::Catalog& C,const Fit& Map,int
                     Hub.Z+Ride.Lift[I]+Side*Width*std::sin(B)+Z*std::cos(B)},true);
                 const double Gap=std::hypot(P.X-Hub.X,std::max(0.,P.Z-Hub.Z));
                 if (PosadkaLineup::Offroad(Id)) assert(Gap<=40.8);
+                else if (Id==PosadkaLineup::Tico) assert(Gap<=29.6);
+                else if (Id==PosadkaLineup::Lanos) assert(Gap<=33.3);
                 else if (Id==PosadkaLineup::Matiz) assert(Gap<=31.8);
                 else assert(Gap<=35.65);
             }
@@ -101,7 +103,8 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
 {
     const FleetFit Body{Id,&Map};
     PosadkaStyle::FleetWheels Wheels;
-    assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz));
+    assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz,Id==PosadkaNiva::Model,
+                       PosadkaLineup::DaewooCover(Id) ? Id : 0));
     auto& C=Wheels.Menu;
     if (Id==PosadkaLineup::Matiz)
     {
@@ -125,15 +128,38 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
         assert(Wheels.Original(0) && Wheels.Original(1));
     }
+    if (PosadkaLineup::DaewooCover(Id))
+    {
+        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && !C.HasBodyKit());
+        const auto& Rim=*C.Find("rims");
+        const auto& Rubber=*C.Find("tyre");
+        const double Base=C.WheelCenters[0].X-C.WheelCenters[1].X;
+        assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
+        for (int K=0;K<4;++K)
+        {
+            assert(Wheels.Mesh(Rim,K)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,2));
+            assert(Wheels.Mesh(Rubber,K).empty());
+        }
+        C.Installed.at("rimFace")=2;
+        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::Compact(1) && Wheels.Mesh(Rubber,3).empty());
+        for (int Size=1;Size<4;++Size)
+        {
+            C.Installed.at("rimSize")=Size;
+            assert(Wheels.Mesh(Rim,1)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,1,Size));
+            assert(Wheels.Mesh(Rim,3)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,3,2));
+        }
+        C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
+        assert(Wheels.Original(0) && Wheels.Original(1));
+    }
     Framing(C,Id);
     const auto Standard=Body.Solve({},C,0,0);
-    assert(Standard.Drop==0 && Standard.MaxDrop>3.6 && Standard.MaxDrop<8.);
+    assert(Standard.Drop==0 && Standard.MaxDrop>(Id==PosadkaLineup::Tico ? 2.7 : 3.6) && Standard.MaxDrop<8.);
     for (auto Lift:Standard.Lift) assert(Lift==0.);
     Setup Low{{50,0,0,0,0,0}},Wide{{50,0,20,20,0,0}},Lean{{50,0,20,20,20,20}};
     assert(Body.Solve(Low,C,0,0).Drop==Standard.MaxDrop);
     assert(Body.Solve(Wide,C,0,0).Drop<Standard.MaxDrop);
     const auto Angled=Body.Solve(Lean,C,0,0);
-    assert(Angled.Drop<Standard.MaxDrop && Angled.Lift[0]>.35 && Angled.Lift[0]<1.1);
+    assert(Angled.Drop<Standard.MaxDrop && Angled.Lift[0]>(Id==PosadkaLineup::Tico ? .31 : .35) && Angled.Lift[0]<1.1);
     Map.Bent[0]={1.,1.,2.,.12};
     const auto Hit=Body.Solve(Low,C,0,0);
     assert(Hit.MaxDrop<Standard.MaxDrop && Hit.MaxDrop>=Standard.MaxDrop-3.);
@@ -154,7 +180,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         Lean.Value[1]=P;
         const auto M=Body.Solve(Lean,C,.52,.73);
         assert(M.Lift[2]==Angled.Lift[2] && M.Lift[3]==Angled.Lift[3]);
-        assert(M.Lift[0]>.3 && M.Lift[0]<1.6);
+        assert(M.Lift[0]>(Id==PosadkaLineup::Tico ? .24 : .3) && M.Lift[0]<1.6);
         assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>-3. && M.Drop<8.);
         Min=std::min(Min,M.Drop);
         Max=std::max(Max,M.Drop);

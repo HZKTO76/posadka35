@@ -93,7 +93,7 @@ int main()
         assert(!Run(15,140.,0.,Id).D.Tyres.Overturned);
         assert(!Run(1,30.,1.,Id).D.Tyres.Overturned);
     }
-    assert(Types.size()==21);
+    assert(Types.size()==PosadkaLineup::Count);
     for (int Mask:{1,2,4,8,15}) assert(!Run(Mask,130.,0.).D.Tyres.Overturned);
     Run R(1,130.,1.),L(2,130.,-1.);
     assert(R.Start>.75 && R.Start<3. && R.Contacts==2 && R.D.Tyres.Overturned);
@@ -112,5 +112,5 @@ int main()
             Doors.Hit(PosadkaPanels::Profile(V,1),{.81,.78,-.66},{-1,0,0},36.,.92,8.);
         assert(!Doors.Broken(10) && !Doors.Broken(11));
     }
-    std::printf("21 cars. 130 km/h outside flat, full lock, tip %.3fs, side + roof. Straight and 30 km/h stable.\n",L.Start);
+    std::printf("24 cars. 130 km/h outside flat, full lock, tip %.3fs, side + roof. Straight and 30 km/h stable.\n",L.Start);
 }

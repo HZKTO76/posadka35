@@ -14,7 +14,7 @@ struct Model
     const char* Name;
 };
 inline constexpr int Original=int(PosadkaDrive::Fleet.size());
-inline constexpr std::array<Model,21> Cars{{
+inline constexpr std::array<Model,24> Cars{{
     {PosadkaDrive::Fleet[0],0,0,-1,""},
     {PosadkaDrive::Fleet[1],1,1,-1,""},
     {PosadkaDrive::Fleet[2],2,2,-1,""},
@@ -35,20 +35,23 @@ inline constexpr std::array<Model,21> Cars{{
     {{"niva",1150,80,1.5,2.20,.3432,38,.92,false},1,1,0x893444,"ТАЗ 21214 «Тайга»"},
     {{"dps_niva",1260,105,1.75,2.20,.3432,43,.98,false},1,1,0xeaeff4,"ТАЗ 21213 ДПС"},
     {{"dps_sport",1190,205,1.80,2.49,.285,68,1.16,true},6,6,0xcdd9e0,"ТАЗ 21106 Спорт ДПС"},
-    {{"matiz",806,51,1.50,2.345,.266,40,.925,true},2,2,0xcf1420,"Matiz M150 0.8"}
+    {{"matiz",806,51,1.50,2.345,.266,40,.925,true},2,2,0xcf1420,"Matiz M150 0.8"},
+    {{"vaz2103",965,75,1.50,2.42,.285,42,.93,false},1,1,0x603269,"ТАЗ 2103 «Тройка»"},
+    {{"tico",640,41,1.45,2.335,.2604,36,.90,true},2,2,0x579ad6,"Daewoo Tico SX"},
+    {{"lanos",1057,86,1.50,2.52,.285,48,.99,true},3,3,0x164939,"Daewoo Lanos 1.5"}
 }};
 inline constexpr int Count=int(Cars.size());
 // Год выбранного референса, а не дебюта семейства или покупки машины.
 inline constexpr std::array<int,Count> Year{
     1998,1995,1997,2004,2007,2005,2003,2002,1992,1999,
-    1996,2002,1991,1997,2001,2003,2002,2012,2003,2004,2005
+    1996,2002,1991,1997,2001,2003,2002,2012,2003,2004,2005,1984,1998,1998
 };
+inline constexpr int Matiz=20, Troyka=21, Tico=22, Lanos=23;
 static_assert([]{
     for (int I=0;I<Count;++I)
-        if (Year[I]<1990 || Year[I]>(I==PosadkaNiva::Model ? 2012 : 2007)) return false;
+        if (I==Troyka ? Year[I]!=1984 : (Year[I]<1990 || Year[I]>(I==PosadkaNiva::Model ? 2012 : 2007))) return false;
     return true;
 }());
-inline constexpr int Matiz=20;
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
@@ -81,17 +84,44 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
         L.Driver={-1.,-32.,26.}; L.Pivot={39.,-32.,84.};
         L.Extent.Z=60.; L.CenterZ=73.;
     }
+    if (Id==Troyka)
+    {
+        L=PosadkaFleet::Detail::Make("vaz2103",411.6,166.36,145.5,26,95,
+            {207.2,83.2,73.},{210.,53.45,67.},{-207.4,55.2,72.1},0);
+    }
+    if (Id==Tico)
+    {
+        L=PosadkaFleet::Detail::Make("tico",334.,140.,139.5,48.,84.5,
+            {167.,70.,69.75},{170.,44.5,62.5},{-170.,58.8,70.},0);
+        L.Driver={-2.,-30.,21.}; L.Pivot={38.,-30.,79.};
+    }
+    if (Id==Lanos)
+    {
+        L=PosadkaFleet::Detail::Make("lanos",407.4,167.8,143.2,20.,93.,
+            {203.7,83.9,71.6},{207.,51.,62.},{-207.,65.,76.},0);
+    }
     if (Id==19)
     {
         L.Driver.Z-=3; L.Pivot.Z-=3; L.Light.Z-=3; L.Tail.Z-=3; L.CenterZ-=3;
     }
     return L;
 }
-inline constexpr double WheelScale(int Id) { return Id==Matiz ? 26.6/28.08 : Offroad(Id) ? 34.32/28.08 : 1.; }
+inline constexpr double WheelScale(int Id) { return Id==Tico ? 26.04/28.08 : Id==Matiz ? 26.6/28.08 : Offroad(Id) ? 34.32/28.08 : 1.; }
 // Номинальная ширина 155 мм на профиле шириной 178,5 мм в исходном меше.
-inline constexpr double WheelWidthScale(int Id) { return Id==Matiz ? 15.5/17.85 : 1.; }
+inline constexpr double WheelWidthScale(int Id) { return Id==Tico ? 13.5/17.85 : Id==Matiz ? 15.5/17.85 : 1.; }
+// Физические панели 2 и 3 на Tico и хромированные бамперы классики
+// обходятся без эмали. Обязательные материалы сверяются также в Coachwork.
+inline constexpr bool RequiresEnamel(int Id,int Panel)
+{
+    return Panel<=1 || Panel>=8 || ((Panel==2 || Panel==3) && Cars[Id].Base!=1 && Id!=Tico);
+}
+inline constexpr bool DaewooCover(int Id) { return Id==Tico || Id==Lanos; }
+inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || DaewooCover(Id); }
+inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {
+    if (Id==Tico) return {I<2 ? 101.5 : -132.,(I%2 ? 1 : -1)*(I<2 ? 61. : 60.),26.04};
+    if (Id==Lanos) return {I<2 ? 119. : -133.,(I%2 ? 1 : -1)*(I<2 ? 70.25 : 71.25),28.08};
     if (Id==Matiz) return {I<2 ? 105.75 : -128.75,(I%2 ? 1 : -1)*(I<2 ? 65.5 : 63.75),26.6};
     if (Id==5) return {I<2 ? 129.5 : -117.5,(I%2 ? 1 : -1)*(I<2 ? 71.5 : 70.5),28.08};
     const double Extra=Id==9 ? 25. : 0.;

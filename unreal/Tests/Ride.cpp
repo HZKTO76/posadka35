@@ -153,7 +153,7 @@ int main(int Argc,char** Argv)
         const auto Centre=[&](int Axle)
         {
             auto P=Hubs[Axle];
-            if (Id==5 || Id==PosadkaLineup::Matiz || PosadkaLineup::Offroad(Id)) P=PosadkaLineup::Hub(Axle*2+1,Id);
+            if (PosadkaLineup::CustomHubs(Id)) P=PosadkaLineup::Hub(Axle*2+1,Id);
             return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
         };
         PosadkaStyle::FleetWheels Fleet;

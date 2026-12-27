@@ -64,17 +64,26 @@ inline void Vent(Builder& B,int K)
 
 // Колпак R13 защёлкивается в полку штамповки. Тёмный металл виден
 // сквозь пять отверстий, крепления и ступица остаются под пластиком.
+// На Tico SX почти сплошной выпуклый колпак с восемью узкими
+// окнами у обода. На T100 шесть перемычек расходятся от малой ступицы.
+template<int Model=PosadkaLineup::Matiz>
 inline void WheelCover(Builder B)
 {
     using Coachwork::V3;
-    constexpr int Count=5,Samples=20,Divisions=Count*Samples;
+    constexpr bool Tico=Model==PosadkaLineup::Tico,Lanos=Model==PosadkaLineup::Lanos;
+    constexpr int Count=Tico ? 8 : Lanos ? 6 : 5,Samples=20,Divisions=Count*Samples;
     constexpr double Pitch=Builder::Circle/Count;
     // Паз под вентиль приходится на середину перемычки.
-    constexpr double Phase=32.*Builder::Circle/Divisions;
+    constexpr double Phase=double((Divisions*32+50)/100)*Builder::Circle/Divisions;
     constexpr Finish Silver{0xabb1b5,.38f,.28f},Edge{0xc3c7c8,.32f,.33f},
         Shadow{0x54585b,.48f,.16f},Back{0x282a2b,.56f,.09f};
-    constexpr double Inner=8.8,Outer=16.6,Wall=.39;
-    const auto Dome=[](double R){return 8.28-.0051*R*R;};
+    constexpr double Inner=Tico ? 10.6 : Lanos ? 7.65 : 8.8,Outer=16.6,Wall=.39;
+    const auto Dome=[](double R)
+    {
+        if constexpr (Tico) return 7.09+.85*Coachwork::Step(16.,9.,R)-.16*Coachwork::Ridge(R-11.5,.52);
+        if constexpr (Lanos) return 6.98+1.24*Coachwork::Step(16.6,7.65,R);
+        return 8.28-.0051*R*R;
+    };
     const auto Polar=[](double R,double A,double H){return V3{R*std::cos(A),H,R*std::sin(A)};};
     // Общие нормали закруглённой кромки и внутренней стенки отверстия.
     const auto Loop=[&](const auto& Rows,int N,auto At)
@@ -108,10 +117,14 @@ inline void WheelCover(Builder B)
             const double T=2.*(J%Samples)/Samples-1.;
             const double U[]={T,1.,-T,-1.},V[]={-1.,T,1.,-T};
             const double X=U[J/Samples],Z=V[J/Samples],L=std::hypot(X,Z);
-            const double U0=X/L,V0=Z/L;
-            const double R=std::lerp(std::lerp(Inner,Outer,.5+.5*Z),
-                12.93+.44*U0+2.14*Ring.Size*V0*(1.+.34*U0),Ring.Blend);
-            const double A=Phase+Pitch*(K+.5)+std::lerp(X*Pitch*.5,.359*Ring.Size*U0,Ring.Blend);
+            // Суперэллипс оставляет прямые участки между скруглениями.
+            const double Norm=Tico ? std::sqrt(std::hypot(X*X,Z*Z)) : L;
+            const double U0=X/Norm,V0=Z/Norm;
+            const double Slot=Tico ? 14.23+.91*Ring.Size*V0 : Lanos ? 12.35+3.14*Ring.Size*V0 :
+                12.93+.44*U0+2.14*Ring.Size*V0*(1.+.34*U0);
+            const double R=std::lerp(std::lerp(Inner,Outer,.5+.5*Z),Slot,Ring.Blend);
+            const double Width=Tico ? .231 : Lanos ? .325+.037*V0 : .359;
+            const double A=Phase+Pitch*(K+.5)+std::lerp(X*Pitch*.5,Width*Ring.Size*U0,Ring.Blend);
             return Polar(R,A,Dome(R)-Ring.Depth);
         });
     }
@@ -130,11 +143,22 @@ inline void WheelCover(Builder B)
         return Polar(R,A,Row.Height);
     });
     // Неглубокий пояс под круглой центральной выштамповкой.
-    const Step Centre[]={{Inner,Dome(Inner),Silver},{7.05,8.03,Silver},
+    const Step Centre[]={{Inner,Dome(Inner),Silver},{Tico ? 9.65 : 7.05,Tico ? 8.17 : 8.03,Silver},
         {5.07,8.15,Silver},{4.58,8.14,Silver},{4.39,8.075,Shadow},
         {4.29,8.08,Silver},{4.16,8.24,Edge},{3.81,8.38,Silver},
         {2.94,8.45,Silver},{1.83,8.48,Silver},{0,8.5,Silver}};
-    for (unsigned I=1;I<std::size(Centre);++I)
+    const Step Small[]={{Inner,Dome(Inner),Silver},{9.9,8.21,Edge},{9.51,8.26,Silver},{8.5,8.23,Silver},
+        {8.28,8.10,Shadow},{8.10,8.06,Shadow},{7.93,8.21,Edge},{7.60,8.32,Silver},
+        {6.32,8.47,Silver},{4.41,8.57,Silver},{2.53,8.59,Silver},{0,8.61,Silver}};
+    if constexpr (Tico)
+    {
+        for (unsigned I=1;I<std::size(Small);++I)
+        {
+            const auto A=Small[I-1],D=Small[I];
+            B.Band(A.Radius,A.Height,D.Radius,D.Height,Divisions,A.Coat);
+        }
+    }
+    else for (unsigned I=1;I<std::size(Centre);++I)
     {
         const auto A=Centre[I-1],D=Centre[I];
         B.Band(A.Radius,A.Height,D.Radius,D.Height,Divisions,A.Coat);
@@ -143,6 +167,7 @@ inline void WheelCover(Builder B)
     InsideFace.Band(Inner,Wall-Dome(Inner),0.,-7.74,Divisions,Back);
 }
 
+template<int Model=PosadkaLineup::Matiz>
 inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std::vector<FSection>& Rim)
 {
     if (Corner<0 || Corner>3 || Size<0 || Size>3) return false;
@@ -159,8 +184,9 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         {16.79,5.34,Enamel},{16.54,4.87,Pressed},{16.12,2.57,Inside},
         {16.10,-6.125,Inside},{18.05,-7.68,Pressed},{19.10,-7.68,Inside},
         {18.90,-6.88,Inside},{18.90,7.10,Inside},{19.10,7.525,Inside}};
-    constexpr double Scale=PosadkaLineup::WheelScale(PosadkaLineup::Matiz);
-    constexpr double Bore=3.455/Scale,Pitch=5.715/Scale;
+    constexpr double Scale=PosadkaLineup::WheelScale(Model);
+    constexpr double Bore=(Model==PosadkaLineup::Lanos ? 2.83 : 3.455)/Scale;
+    constexpr double Pitch=(Model==PosadkaLineup::Lanos ? 5. : 5.715)/Scale;
     constexpr Step Plate[]={{10.40,4.30,Enamel},{9.95,4.47,Enamel},{9.44,4.50,Enamel},
         {8.99,4.36,Enamel},{8.49,3.89,Pressed},{8.03,3.28,Pressed},{7.64,3.11,Pressed},
         {Bore+.26,3.11,Pressed},{Bore,2.98,Inside},{Bore,2.47,Inside},{7.76,2.47,Inside},
@@ -204,7 +230,7 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         Hub.Band(.46,4.74,0.,4.74,12,Cap);
     }
     Hub.Valve(Seats[Size]-1.22);
-    if (Size==2) WheelCover({Next[2],Side});
+    if (Size==2) WheelCover<Model>({Next[2],Side});
     Storage.swap(Next);
     Rim={Storage[0].View(14),Storage[1].View(15),Storage[2].View(1)};
     return true;

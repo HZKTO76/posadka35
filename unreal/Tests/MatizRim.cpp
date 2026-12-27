@@ -2,6 +2,7 @@
 // Проверка четырёх размеров штамповки M150 с заводским тормозом и шиной.
 #include "../Source/PosadkaBake/Private/P35MatizRim.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
+#include "../Source/Posadka35/PosadkaFactoryWheel.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -63,12 +64,14 @@ bool Covered(const FRefinedSection& Data,double X,double Z)
     return false;
 }
 
-// Топология одного замкнутого листа с пятью сквозными вырезами. Секции
+// Топология одного замкнутого листа со сквозными вырезами. Секции
 // кольца, заглушки и клапана не должны оставлять свободных кромок.
+template<int Model>
 void CheckCover(const FRefinedSection& Hardware,int Side)
 {
     FRefinedSection Cover;
-    MatizRim::WheelCover({Cover,Side});
+    MatizRim::WheelCover<Model>({Cover,Side});
+    constexpr int Windows=Model==PosadkaLineup::Tico ? 8 : Model==PosadkaLineup::Lanos ? 6 : 5;
     const auto Start=Hardware.Vertices.size()-Cover.Vertices.size();
     assert(Start>0 && !std::memcmp(Hardware.Vertices.data()+Start,Cover.Vertices.data(),Cover.Vertices.size()*sizeof(FVertex)));
     using Key=std::array<int,3>;
@@ -89,7 +92,7 @@ void CheckCover(const FRefinedSection& Hardware,int Side)
         ++Edges[std::minmax(A,D)];
         const double X=Side*A[0]*.0001,Z=A[2]*.0001,H=Side*A[1]*.0001;
         const double R=std::hypot(X,Z);
-        assert(R<17.5 && H<=8.501 && H>4.86+.4);
+        assert(R<17.5 && H<=(Windows==8 ? 8.611 : 8.501) && H>4.86+.4);
         if (R>16.54)
         {
             // Коническая часть обода под юбкой, с поправкой на хорды.
@@ -105,27 +108,54 @@ void CheckCover(const FRefinedSection& Hardware,int Side)
     }
     assert(MinSeat>=0. && MinSeat<.02);
     for (const auto& Edge:Edges) assert(Edge.second==2);
-    assert(int(Points.size()+Cover.Indices.size()/3)-int(Edges.size())==2-2*5);
+    assert(int(Points.size()+Cover.Indices.size()/3)-int(Edges.size())==2-2*Windows);
     const auto Solid=[&](double R,double A)
         {return Covered(Cover,Side*R*std::cos(A),R*std::sin(A));};
-    for (int I=0;I<5;++I)
+    if constexpr (Windows!=5)
+    {
+        const double Pitch=WheelTrim::Builder::Circle/Windows;
+        const double Phase=std::round(Windows*20*.32)*Pitch/20.;
+        const double Radius=Windows==8 ? 14.23 : 12.35;
+        for (int I=0;I<Windows;++I)
+        {
+            const double A=Phase+Pitch*(I+.5);
+            assert(Solid(Radius,A+Pitch*.5) && !Solid(Radius,A) && Solid(6.,A));
+        }
+    }
+    else for (int I=0;I<5;++I)
     {
         const double A=(32./100.+(I+.5)/5.)*WheelTrim::Builder::Circle;
         assert(Solid(12.93,A-.53) && Solid(12.93,A+.53));
         for (double Offset:{-.2,0.,.2}) assert(!Solid(12.93,A+Offset));
         assert(Solid(14.75,A-.2) && !Solid(14.75,A+.2));
     }
-    for (int I=0;I<4;++I) assert(Solid(5.715/PosadkaLineup::WheelScale(PosadkaLineup::Matiz),WheelTrim::Builder::Circle*I/4-.4));
+    for (int I=0;I<4;++I) assert(Solid((Model==PosadkaLineup::Lanos ? 5. : 5.715)/PosadkaLineup::WheelScale(Model),WheelTrim::Builder::Circle*I/4-.4));
 }
 }
 
-int main(int Argc,char** Argv)
+void Write(const fs::path& File,const std::vector<FSection>& Parts)
 {
-    const fs::path Root=Argc>1 ? Argv[1] : "unreal/Content/PosadkaData";
-    Mesh Body(Root/"panels/klin_0.p35");
+    fs::create_directories(File.parent_path());
+    std::ofstream Out(File,std::ios::binary);
+    auto U32=[&](std::uint32_t V){ Out.write(reinterpret_cast<const char*>(&V),4); };
+    Out.write("P35M",4);
+    U32(1); U32(std::uint32_t(Parts.size()));
+    for (const auto& S:Parts)
+    {
+        U32(S.Material); U32(S.NumVertices); U32(S.NumIndices);
+        Out.write(reinterpret_cast<const char*>(S.Vertices),S.NumVertices*sizeof(FVertex));
+        Out.write(reinterpret_cast<const char*>(S.Indices),S.NumIndices*4);
+    }
+    assert(Out);
+}
+template<int Model>
+void CheckRim(const fs::path& Root,const fs::path& Output)
+{
+    constexpr bool Lanos=Model==PosadkaLineup::Lanos;
+    Mesh Body(Root/(Lanos ? "panels/torp_0.p35" : "panels/klin_0.p35"));
     FRefinedSection Rest;
     std::array<FRefinedSection,4> Brakes;
-    assert(FactoryBrake::Split(2,Body.Parts,Rest,Brakes));
+    assert(FactoryBrake::Split(Lanos ? 3 : 2,Body.Parts,Rest,Brakes));
     std::vector<FSection> Rim;
     std::vector<FRefinedSection> Data;
     assert(!MatizRim::Build(-1,2,Data,Rim) && !MatizRim::Build(4,2,Data,Rim));
@@ -146,7 +176,7 @@ int main(int Argc,char** Argv)
         assert(WheelTrim::Prepare(Name,Wheel.Parts,Prepared,true));
         for (int Size=0;Size<4;++Size)
         {
-            assert(MatizRim::Build(Corner,Size,Data,Rim));
+            assert(MatizRim::Build<Model>(Corner,Size,Data,Rim));
             assert(Data.size()==3 && Rim.size()==3);
             assert(Rim[0].Material==14 && Rim[1].Material==15 && Rim[2].Material==1);
             for (unsigned K=0;K<3;++K)
@@ -162,7 +192,7 @@ int main(int Argc,char** Argv)
                     else assert(V.Position[1]*Side>BrakeY+.1);
                 }
             }
-            if (Size==2) CheckCover(Data[2],Side);
+            if (Size==2) CheckCover<Model>(Data[2],Side);
             else assert(!Covered(Data[2],Side*12.,0.));
             std::vector<FRefinedSection> Reference;
             std::vector<FSection> Steel,Tyre;
@@ -198,17 +228,33 @@ int main(int Argc,char** Argv)
             for (int I=0;I<4;++I)
             {
                 const double Angle=WheelTrim::Builder::Circle*I/4-.4;
-                constexpr double Scale=PosadkaLineup::WheelScale(PosadkaLineup::Matiz);
+                constexpr double Scale=PosadkaLineup::WheelScale(Model);
+                constexpr double Lug=Lanos ? 5. : 5.715;
                 const double X=Side*std::cos(Angle),Z=std::sin(Angle);
-                assert(Covered(Data[2],X*5.715/Scale,Z*5.715/Scale));
+                assert(Covered(Data[2],X*Lug/Scale,Z*Lug/Scale));
                 bool Center=false;
                 for (const auto& V:Data[2].Vertices)
                     if (std::abs(V.Position[1]*Side-4.74)<.001 &&
-                        std::abs(V.Position[0]*Scale-X*5.715)<.001 &&
-                        std::abs(V.Position[2]*Scale-Z*5.715)<.001) Center=true;
+                        std::abs(V.Position[0]*Scale-X*Lug)<.001 &&
+                        std::abs(V.Position[2]*Scale-Z*Lug)<.001) Center=true;
                 assert(Center);
+            }
+            if (!Output.empty() && Corner<2)
+            {
+                const auto Id=Model==PosadkaLineup::Matiz ? PosadkaFactory::Compact(Corner,Size) :
+                    PosadkaFactory::Daewoo(!Lanos,Corner,Size);
+                Write(Output/(Id+".p35"),Rim);
             }
         }
     }
-    std::cout<<"M150 steel: 16 wheels, 14 through vents, 4 lugs, R13 five-window covers, seats and brake clearance OK\n";
+}
+
+int main(int Argc,char** Argv)
+{
+    const fs::path Root=Argc>1 ? Argv[1] : "unreal/Content/PosadkaData";
+    const fs::path Output=Argc>2 ? Argv[2] : "";
+    CheckRim<PosadkaLineup::Matiz>(Root,Output);
+    CheckRim<PosadkaLineup::Tico>(Root,Output);
+    CheckRim<PosadkaLineup::Lanos>(Root,Output);
+    std::cout<<"Daewoo steel: 48 wheels, 14 through vents, 4 lugs, 5/8/6 window covers, seats and brake clearance OK\n";
 }

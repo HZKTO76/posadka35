@@ -55,6 +55,7 @@ public:
     static constexpr int32 PanelMeshes=PosadkaPanels::Rack::Count+1;
     void Panels(const TArray<UStaticMeshComponent*>& Pieces);
     void Expedition(bool Installed) { bRackFitted=Installed; }
+    bool HatchLightIntact() { return Skin[12] && !Bodies.Panels().Broken(12); }
     bool BumperLightsIntact() { return Skin[1] && !Bodies.Panels().Broken(1); }
     bool LampIntact(int32 I) { return !Skin[3+I] || !Bodies.Panels().Broken(3+I); }
     bool TestDamage();

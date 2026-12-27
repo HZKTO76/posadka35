@@ -76,7 +76,7 @@ void Pins(int Id,double Aspect,Camera Rig)
 }
 void Wheels(int Id,double Aspect,Camera Rig,const PosadkaStyle::Catalog& C)
 {
-    const bool Special=PosadkaLineup::Offroad(Id) || Id==PosadkaLineup::Matiz || Id==5;
+    const bool Special=PosadkaLineup::CustomHubs(Id);
     const auto Radius=28.48*PosadkaLineup::WheelScale(Id);
     for (const char* Key:{"rims","tyre"})
     for (int Side:{1,-1}) for (int A:{0,1})

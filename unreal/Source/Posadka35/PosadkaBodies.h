@@ -69,6 +69,23 @@ public:
                     std::lerp(-1.2875,1.0575,(X+1.17)/2.46);
                 P.X*=1.495/1.65; P.Y*=1.485/1.39;
             }
+            if (Version==PosadkaLineup::Tico || Version==PosadkaLineup::Lanos)
+            {
+                // Между осями сохраняем привязку стоек подвески. Свесы
+                // сжимаются отдельно, чтобы узлы заканчивались у бамперов.
+                const int Source=PosadkaLineup::Cars[Version].Source;
+                const double Front=Source==2 ? 1.29 : 1.295,Rear=Source==2 ? -1.17 : -1.175;
+                const double Nose=PosadkaLineup::Hub(0,Version).X*.01;
+                const double Tail=PosadkaLineup::Hub(2,Version).X*.01;
+                const auto From=PosadkaFleet::Cabin(Source).Parked;
+                const auto To=PosadkaLineup::Layout(Version).Parked;
+                const double X=P.Z;
+                P.Z=X>Front ? Nose+(X-Front)*(.01*To.X-Nose)/(.01*From.X-Front) :
+                    X<Rear ? Tail+(X-Rear)*(.01*To.X+Tail)/(.01*From.X+Rear) :
+                    std::lerp(Tail,Nose,(X-Rear)/(Front-Rear));
+                P.X*=Source==2 ? 1.4/1.65 : 1.678/1.66;
+                P.Y*=Source==2 ? 1.395/1.39 : 1.432/1.40;
+            }
             if (Version==5) P.Z-=.168*std::clamp((std::abs(P.Z)-1.48)/.64,0.,1.)*(P.Z<0 ? -1. : 1.);
             if (Version==7) P.Z-=std::clamp((-P.Z-.04)/.95,0.,1.)*
                 std::clamp((P.Y-.92)/.44,0.,1.)*.69;

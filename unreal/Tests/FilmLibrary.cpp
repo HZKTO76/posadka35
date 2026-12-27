@@ -233,5 +233,5 @@ int main(int Argc,char** Argv)
     ArchClearance(Sets.Examples.front().Items);
     Transfer(Sets,E);
     for (int Variant:{Model,17}) Print(Sets,E,Argc==3 ? fs::path(Argv[2]) : fs::path{},Variant);
-    std::cout<<"FilmLibrary OK: 3 sets, 21 independent vehicles, 20 transfers, undo/redo, limit, masks and HUD\n";
+    std::cout<<"FilmLibrary OK: 3 sets, 24 independent vehicles, 23 transfers, undo/redo, limit, masks and HUD\n";
 }

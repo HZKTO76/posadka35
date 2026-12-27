@@ -14,6 +14,10 @@ inline std::string Compact(int Corner,int Size=-1)
 {
     return std::string("stock_m150_")+(Size<0 ? "tyre" : "rim"+std::to_string(Size))+(Corner%2 ? "_r" : "_l");
 }
+inline std::string Daewoo(bool Tico,int Corner,int Size)
+{
+    return std::string(Tico ? "stock_tico_rim" : "stock_lanos_rim")+std::to_string(Size)+(Corner%2 ? "_r" : "_l");
+}
 inline std::string Brake(std::string Model,int Corner)
 {
     return Model+"_brake_"+std::to_string(Corner);

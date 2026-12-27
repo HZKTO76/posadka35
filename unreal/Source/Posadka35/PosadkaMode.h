@@ -137,6 +137,7 @@ private:
     UPROPERTY() UMaterialInstanceDynamic* HeadLens=nullptr;
     UPROPERTY() UMaterialInstanceDynamic* RightLens=nullptr;
     UPROPERTY() UMaterialInstanceDynamic* TailLens=nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* HatchLens=nullptr;
     UPROPERTY() UMaterialInstanceDynamic* RackLens=nullptr;
     UPROPERTY() USpotLightComponent* RackBeam=nullptr;
     UPROPERTY() TArray<USpotLightComponent*> BrakeReflections;

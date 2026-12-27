@@ -14,7 +14,7 @@ param(
     [switch]$PartsTour,
     [ValidateSet('sarai','klassik','klin','torp','partner','granit','dps','vaz2111','natasha',
                  'vaz2131','vaz2105','vaz2107','vaz2108','vaz21099','vaz2110','vaz2115','vaz2112',
-                 'niva','dps_niva','dps_sport','matiz','vaz2114','vaz2170','vaz1118')][string]$Car,
+                 'niva','dps_niva','dps_sport','matiz','vaz2103','tico','lanos','vaz2114','vaz2170','vaz1118')][string]$Car,
     [ValidateRange(0,5)][int]$Stars = 0,
     [ValidatePattern('^[1-9][0-9]{0,6}$')][string]$Budget
 )

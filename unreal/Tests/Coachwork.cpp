@@ -280,7 +280,9 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
-            if (Panel<=1 || (Panel<=3 && Model!=1) || Panel>=8)
+            if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
+                assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
+            else if (PosadkaLineup::RequiresEnamel(Version,Panel))
                 assert(Has(17) || Has(19) || Has(20) || Has(21) || Has(22) || Has(23));
         }
         for (std::size_t K=0;K<Parts.size();++K)
@@ -330,11 +332,12 @@ int main(int argc,char** argv)
             std::ofstream Meta(Out/"lineup.json");
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
+                <<",\"cover\":\""<<(PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")
                 <<",\"scale\":"<<PosadkaLineup::WheelScale(I)<<",\"hubs\":[";
-            if (I==5 || I==PosadkaLineup::Matiz || PosadkaLineup::Offroad(I)) for (int W=0;W<4;++W) {
+            if (PosadkaLineup::CustomHubs(I)) for (int W=0;W<4;++W) {
                 const auto Hub=PosadkaLineup::Hub(W,I);
                 Meta<<(W ? ",[" : "[")<<Hub.X<<","<<Hub.Y<<","<<Hub.Z<<"]";
             }

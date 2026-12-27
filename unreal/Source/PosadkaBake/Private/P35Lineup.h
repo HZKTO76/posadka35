@@ -4,6 +4,9 @@
 #include "P35Samara.h"
 #include "P35Niva.h"
 #include "P35NivaTrail.h"
+#include "P35Troyka.h"
+#include "P35Tico.h"
+#include "P35Lanos.h"
 #include "P35Matiz.h"
 #include "P35MatizMotor.h"
 #include "P35MatizCabin.h"
@@ -172,6 +175,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     if (Style && !Trail && Id!=PosadkaLineup::Matiz) return false;
     if (Panel==-2) return !Style;
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
+    if (Id==PosadkaLineup::Troyka) return Troyka::Build(Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Lanos) return Lanos::Build(Panel,Parts,Storage);
     if (Id==PosadkaLineup::Matiz)
         return Matiz::Build(Panel,Parts,Storage,Style) && MatizMotor::Build(Panel,Parts,Storage) &&
             MatizCabin::Build(Panel,Parts,Storage);

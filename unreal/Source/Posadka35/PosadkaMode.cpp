@@ -686,11 +686,12 @@ void APosadkaMode::SelectCar(int32 Index)
         Parts.Add(Rim);
     }
     const bool Compact=Variant==PosadkaLineup::Matiz;
+    const int32 Cover=PosadkaLineup::DaewooCover(Variant) ? Variant : 0;
     const auto& Wheels = Config->GetArrayField(TEXT("wheels"));
     const auto Mount=[&](int32 I)
     {
         const auto Hub=PosadkaLineup::Hub(I,Variant);
-        if (PosadkaLineup::Offroad(Variant) || Variant==5 || Variant==PosadkaLineup::Matiz) return FVector(Hub.X,Hub.Y,Hub.Z);
+        if (PosadkaLineup::CustomHubs(Variant)) return FVector(Hub.X,Hub.Y,Hub.Z);
         const auto& WheelSet=Cars[Entry.Source]->AsObject()->GetArrayField(TEXT("wheels"));
         return ReadVector(WheelSet[I]->AsObject()->GetArrayField(TEXT("position")));
     };
@@ -698,7 +699,7 @@ void APosadkaMode::SelectCar(int32 Index)
     {
         const auto& Wheel = Wheels[I]->AsObject();
         Car->SetMount(I,Mount(I));
-        const FString Stock=Compact ? FString(UTF8_TO_TCHAR(PosadkaFactory::Compact(I).c_str())) :
+        const FString Stock=(Compact || Cover) ? FString(UTF8_TO_TCHAR(PosadkaFactory::Compact(I).c_str())) :
             Variant==PosadkaNiva::Model ? FString(UTF8_TO_TCHAR(PosadkaFactory::Part(true,I).c_str())) :
             Wheel->GetStringField(TEXT("model"));
         if (auto* Part = Place(Car->Wheels[I], Stock, false, Error)) Parts.Add(Part);
@@ -708,8 +709,8 @@ void APosadkaMode::SelectCar(int32 Index)
         const FVector P=Mount(I);
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
-    const bool Imported=!Compact && Variant!=PosadkaNiva::Model && Config->HasField(TEXT("localOverride"));
-    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model))
+    const bool Imported=!PosadkaLineup::SplitRims(Variant) && Config->HasField(TEXT("localOverride"));
+    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -795,7 +796,7 @@ bool APosadkaMode::CheckFleetWheels()
         SyncWheels();
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
-        if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*((Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model) ? 2 : 1)) return false;
+        if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*(PosadkaLineup::SplitRims(Variant) ? 2 : 1)) return false;
         for (int32 K=0; K<4; ++K)
         {
             const bool Rear=K>=2;
@@ -804,7 +805,7 @@ bool APosadkaMode::CheckFleetWheels()
             if (!Stock || Stock->GetAttachParent()!=Car->Wheels[K] || Stock->IsVisible()==Modified) return false;
             if (!Modified)
             {
-                if (Variant==PosadkaLineup::Matiz || Variant==PosadkaNiva::Model)
+                if (PosadkaLineup::SplitRims(Variant))
                 {
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
                     if (!Disc || Disc->GetAttachParent()!=Car->Wheels[K] || !Disc->IsVisible()) return false;
@@ -1724,7 +1725,7 @@ void APosadkaMode::CheckWorld()
         for (int32 K=0; K<4; ++K)
         {
             FVector Expected=ReadVector(Mounts[K]->AsObject()->GetArrayField(TEXT("position")));
-            if (PosadkaLineup::Offroad(I) || I==5 || I==PosadkaLineup::Matiz)
+            if (PosadkaLineup::CustomHubs(I))
             {
                 const auto Hub=PosadkaLineup::Hub(K,I);
                 Expected=FVector(Hub.X,Hub.Y,Hub.Z);

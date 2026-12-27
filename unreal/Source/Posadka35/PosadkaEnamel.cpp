@@ -9,13 +9,6 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
-// Номера файлов panel_*_K. У «Классики» (1) задний бампер из пластика.
-// Отсек мотора, оптика и решётка (4…7) не требуют слоя эмали.
-static bool RequiresFleetEnamel(int32 Vehicle,int32 K)
-{
-    return K<=1 || ((K==2 || K==3) && Vehicle!=1) || K>=8;
-}
-
 static int FactoryTint(int Variant)
 {
     return Variant>=PosadkaLineup::Original ? PosadkaLineup::Cars[Variant].RGB :
@@ -74,7 +67,7 @@ void APosadkaMode::SyncFleetPaint()
                 Paint->SetScalarParameterValue(TEXT("PearlStrength"),float(PosadkaLacquer::PearlStrength(Next.Surface)));
             }
         }
-        if (!Found && RequiresFleetEnamel(Selection,K))
+        if (!Found && PosadkaLineup::RequiresEnamel(Variant,K))
         {
             Error=FString::Printf(TEXT("Нет эмали на детали %d модели %s. Повторите Prepare.ps1."),K,*Model);
             return;
@@ -106,7 +99,7 @@ bool APosadkaMode::CheckFleetPaint()
                     FMath::IsNearlyEqual(D->K2_GetScalarParameterValue(TEXT("PearlStrength")),1.f);
                 if (Sample!=Expected) return false;
             }
-            if (!Found && RequiresFleetEnamel(Selection,K)) return false;
+            if (!Found && PosadkaLineup::RequiresEnamel(Variant,K)) return false;
         }
         return Error.IsEmpty();
     };
@@ -126,7 +119,7 @@ bool APosadkaMode::CheckFleetPaint()
             if (!Parts[K+2] || Parts[K+2]->IsVisible()==Painted) return false;
             // У M150 и 21214 штамповка остаётся отдельным мешем и при сравнении
             // с заводом. На остальных машинах диск уже входит в штатное колесо.
-            if (!Painted && Variant!=PosadkaLineup::Matiz && Variant!=PosadkaNiva::Model) { if (Rim) return false; continue; }
+            if (!Painted && !PosadkaLineup::SplitRims(Variant)) { if (Rim) return false; continue; }
             if (!Rim || !Rim->IsVisible() || Rim->GetAttachParent()!=Car->Wheels[K]) return false;
             if (!Painted) continue;
             const bool Front=K<2;

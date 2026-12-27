@@ -107,6 +107,7 @@ def render(args):
     version = args.panels / "lineup.json"
     scale, width_scale, tint, compact = 1., 1., -1, False
     niva = expedition = False
+    cover = ""
     if version.exists():
         info = json.loads(version.read_text())
         if info["source"] != args.model:
@@ -115,6 +116,7 @@ def render(args):
         car = world["vehicles"][args.model]
         scale, tint = info["scale"], info["rgb"]
         width_scale, compact = info.get("widthScale", 1.), info.get("compact", False)
+        cover = info.get("cover", "")
         niva, expedition = info.get("niva", False), info.get("expedition", False)
         for wheel, position in zip(car["wheels"], info["hubs"]):
             wheel["position"] = position
@@ -122,13 +124,13 @@ def render(args):
         raise ValueError("Проверьте файл гаража .p35 и комплектацию машины")
     panels = [args.panels.resolve() / f"{body}_{i}.p35" for i in range(15)]
     wheel_dir = args.wheels.resolve() if args.wheels else source / "meshes"
-    factory = (compact or niva or args.rim_paint) and not args.wheel_build
+    factory = (compact or niva or cover or args.rim_paint) and not args.wheel_build
     if args.wheel_build:
         if not compact or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
             raise ValueError("--wheel-build требует Matiz с трассой посадки без штатных колёс и тормозов")
         wheels, brake_offsets = tuning_paths(args.wheel_build, source)
     elif factory:
-        if not args.model or (car.get("localOverride") and not (compact or niva)):
+        if not args.model or (car.get("localOverride") and not (compact or niva or cover)):
             raise ValueError("--rim-paint доступен для штатных моделей 1–6")
         sys.path.insert(0, str(HERE))
         try:
@@ -139,7 +141,7 @@ def render(args):
         if niva:
             tone = 0xcc7625 if expedition else 0xe2e2d9
             mixes = [(tone if rgb < 0 else rgb, *finish) for rgb, *finish in mixes]
-        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition)
+        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover)
     else:
         wheels = [[wheel_dir / (wheel["model"] + ".p35")] for wheel in car["wheels"]]
         if len({wheel[0] for wheel in wheels}) != 4:
@@ -186,7 +188,7 @@ def render(args):
         import garage_stickers
         garage_stickers.attach(vehicle, ride.body, args.stickers)
     if factory:
-        paints = garage_rims.materials(vehicle, mixes, args.model == 1 or compact)
+        paints = garage_rims.materials(vehicle, mixes, args.model == 1 or compact or bool(cover))
     for i, (assembly, wheel) in enumerate(zip(wheels, car["wheels"])):
         hub = center + orient @ point(wheel["position"])
         for j, path in enumerate(assembly):
