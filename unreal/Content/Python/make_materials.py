@@ -363,6 +363,17 @@ float nearDetail = 1.0-smoothstep(.002,.012,pixel);
     float3 aggregate = clamp(slabRGB / float3(.093,.094,.090),.24,2.55);
     albedo *= lerp(aggregate,1.,.38*wear) * max(.43,1.+.52*pores) * (.79+.4*finish.b);
     rough = clamp(.085+.91*finish.r-.16*pores-.39*wear+.12*joint,.235,.94);
+    // Worn yellow bay corners, 74 mm enamel on the slab. Keep the centre
+    // open along the wheel tracks. No coplanar decal over the floor.
+    float2 q = abs(p.xy);
+    float band = min(max(abs(q.y-1.63), abs(q.x-2.02)-.94),
+                     max(abs(q.x-2.96), abs(q.y-1.37)-.26));
+    float feather = clamp(pixel*.55,.004,.034);
+    float coverage = 1.-smoothstep(.037-feather,.037+feather,band);
+    float flakes = smoothstep(.36,.59,.49*finish.b+.31*seep+.2*slabNR.b);
+    float paint = coverage*flakes*(1.-.84*oil)*.83;
+    albedo = lerp(albedo,albedo*float3(2.65,1.65,.36),paint);
+    rough = lerp(rough,.49+.11*pores,paint);
     float2 b = fine.rg*2.-1.;
     float2 rock = large.rg*2.-1.+.68*float2(.8*b.x+.6*b.y,-.6*b.x+.8*b.y);
     // Dents in the expansion joints and broken edges affect grazing highlights.

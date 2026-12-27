@@ -110,9 +110,20 @@ class Surface(garage_materials.Bay):
         wear = self.math("MINIMUM", 1., self.add(self.mul(.63, polished), self.mul(.89, self.smooth(oil, .046, .34))))
         super().build()
         modulation = self.mix(normalized, 1., self.mul(.38, wear), "MIX")
-        self.put(self.b["Base Color"], self.mix(self.get("Base Color"), modulation))
+        base = self.mix(self.get("Base Color"), modulation)
+        # Те же четыре уголка на бетоне, смягчение границ в Cycles фиксировано.
+        def stripe(a, b, center, middle, extent):
+            distance = self.math("ABSOLUTE", self.add(self.math("ABSOLUTE", a), -center))
+            length = self.math("ABSOLUTE", self.add(self.math("ABSOLUTE", b), -middle))
+            return self.math("MAXIMUM", distance, self.add(length, -extent))
+
+        band = self.math("MINIMUM", stripe(y, x, 1.63, 2.02, .94), stripe(x, y, 2.96, 1.37, .26))
+        flakes = self.smooth(self.add(self.mul(.49, cloud), self.mul(.31, seep), self.mul(.2, rough)), .36, .59)
+        paint = self.mul(.83, flakes, self.lin(1., -.84, self.smooth(oil, .046, .34)),
+                         self.lin(1., -1., self.smooth(band, .031, .043)))
+        self.put(self.b["Base Color"], self.mix(base, (2.65, 1.65, .36), paint))
         grain = self.add(self.get("Roughness"), self.lin(-.4505, .85, rough), self.mul(-.08, polished))
-        self.scalar("Roughness", grain, .17, .96)
+        self.scalar("Roughness", self.add(grain, self.mul(paint, self.lin(.49, -1., grain))), .17, .96)
         self.relief(red, green, "UV0", self.lin(1., -.53, wear))
 
     def walls(self, uv):
