@@ -2,6 +2,7 @@
 #include "../Source/Posadka35/PosadkaStickers.h"
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "../Source/PosadkaBake/Private/P35Matiz.h"
+#include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -17,13 +18,13 @@ using PosadkaStickers::Point;
 struct Sample { double Y,Roof,X,Hood,Front,Rear; };
 constexpr Sample Measured[]={
     {80,146,132,90,210,210},
-    {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,201.5,186.},
+    {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,205.2,192.1},
     {84,141.5,152,90.6,211,205},{85.2,143.5,157,92.8,220,215},
     {84.8,151.5,149,102.8,200,193},{86.2,146.8,157,93.8,220,215},
     {85,150.4,154,90.8,214,210},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
-    {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,201.5,186.},
-    {80.8,139.44,156,88.5,205.,205.1},{85.2,144.8,157,92.8,220,215},
+    {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
+    {80.8,139.44,156,88.5,205.2,212.},{85.2,144.8,157,92.8,220,215},
     {85.2,143.5,157,92.8,220,215},{84,142.8,152,90.6,211,206},
     {81.2,164,128,108.4,179,179},{81.2,164,128,108.4,179,179},
     {86.2,143.8,157,90.8,220,215},{73.6,148.5,127,89.7,173.4,174.7},
@@ -111,6 +112,24 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (PosadkaLineup::Samara(Id))
+        {
+            if (Face==5)
+            {
+                Check({185.,0.,Id==13 ? 82.76 : Id==12 ? 83.53 : 84.43});
+                Check({190.,0.,Id==13 ? 81.72 : Id==12 ? 82.71 : 83.68});
+                Check({195.,0.,Id==13 ? 80.04 : Id==12 ? 81.19 : 82.35});
+            }
+            if (Face==2 || Face==4)
+            {
+                const PosadkaBake::SamaraBumpers::Shell Cover{Face==4,Id==13};
+                for (int I:{-24,-18,18,24}) for (int J:{7,17,35,38})
+                {
+                    const auto P=Cover.At(I,J,false);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
         if (Id==PosadkaLineup::Matiz)
         {
             using Body=PosadkaBake::Matiz::Shell;

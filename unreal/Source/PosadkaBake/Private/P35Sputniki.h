@@ -282,30 +282,155 @@ struct RearLamp
         return Mix(Mix(Points[J][I],Points[J][I+1],X-I),
                    Mix(Points[J+1][I],Points[J+1][I+1],X-I),Y-J);
     }
-    void Block(FRefinedSection& M,double A,double B,double C,double D,Finish F,bool Lit) const
+    // Глубина отсчитывается от наружной линзы внутрь, в сантиметрах.
+    // Уплотнитель, перегородки и чаши занимают разные интервалы UV.
+    FVertex Behind(double U,double V,double Depth,Finish F,double Gain=1.) const
     {
-        const int W=int(std::ceil((B-A)*34.))*2,H=int(std::ceil((D-C)*14.))*2;
+        const auto Q=Sample(U,V);
+        FVertex P{{float(Q.X+Depth),float(Q.Y),float(Q.Z)},{},{},{}};
+        Vintage::FinishVertex(P,F);
+        for (int K=0;K<3;++K)
+            P.Color[K]=std::uint8_t(std::clamp(Gain*P.Color[K]+.5,0.,255.));
+        return P;
+    }
+    void Seal(FRefinedSection& M) const
+    {
+        // Внутренний валик уплотнения. Наружный фланец общей рамки
+        // остаётся прижатым к листу, его ребро совпадает с краем MI_5.
+        for (int K=0;K<4;++K)
+            Vintage::Grid(M,K%2 ? 16 : 20,2,[&](double T,double R)
+            {
+                constexpr double Edge[]={.004,.007,.011},Depth[]={.235,.115,.222};
+                const int J=int(R*2.);
+                const double U=Edge[J],V=U*1.9;
+                const double X=std::lerp(U,1.-U,T),Z=std::lerp(V,1.-V,T);
+                const double A[]={X,1.-U,1.-X,U},B[]={V,Z,1.-V,1.-Z};
+                return Behind(A[K],B[K],Depth[J],J==1 ? ABSBlack : Rubber);
+            },Points[0][0].Y>0.);
+        // Тёмные стенки световых колодцев, включая полочку под катафотом.
+        for (double U:{.245,.576,.778})
+            Vintage::Grid(M,2,16,[&](double R,double T)
+            {
+                return Behind(U+.0078*(R-.5),std::lerp(.022,.978,T),R==.5 ? .15 : .47,
+                              R==.5 ? Finish{0x230406,.27f,.06f} : Dark);
+            },Points[0][0].Y>0.);
+        Vintage::Grid(M,8,2,[&](double T,double R)
+        {
+            return Behind(std::lerp(.249,.572,T),.45+.0156*(R-.5),R==.5 ? .15 : .47,
+                          R==.5 ? Graphite : Dark);
+        },Points[0][0].Y>0.);
+    }
+
+    enum class Cell { Fog,Reverse,Reflex,Brake,Return,Turn };
+    void Block(FRefinedSection& M,Cell Kind,double A,double B,double C,double D,Finish F) const
+    {
+        const bool Clear=Kind==Cell::Reverse,Reflex=Kind==Cell::Reflex;
+        const bool Lit=Kind==Cell::Fog || Kind==Cell::Brake;
+        const int W=Clear || Reflex ? 20 : Kind==Cell::Turn ? 8 : Kind==Cell::Return ? 6 : 14;
+        const int H=Clear ? 12 : Reflex ? 14 : 24;
         Vintage::Grid(M,W,H,[&](double U,double V)
         {
-            const auto Q=Sample(std::lerp(A+.004,B-.004,U),std::lerp(C+.008,D-.008,V));
-            const double R=std::hypot(U-.5,V-.5),Prism=std::cos(W*std::numbers::pi*U)*std::cos(H*std::numbers::pi*V);
-            const double X=Q.X+.29+.068*Prism+.079*std::cos(47.*R)+.16*R;
-            FVertex P{{float(X),float(Q.Y),float(Q.Z)},{},{},{}};
-            Vintage::FinishVertex(P,F);
-            const double Shine=.87+.104*Prism+.13*std::sin(39.*R)-.37*R;
-            for (int K=0;K<3;++K) P.Color[K]=std::uint8_t(std::min(255.,Shine*P.Color[K]));
+            const int I=int(std::lround(W*U)),J=int(std::lround(H*V));
+            const double X=U*2.-1.,Z=V*2.-1.;
+            const double Border=Step(0.,.16,1.-std::max(std::abs(X),std::abs(Z)));
+            double Depth,Gain;
+            if (Reflex)
+            {
+                // Световозвращатель без лампы. Соседние тройки граней
+                // смещены на полшага, чтобы не получился круглый узор.
+                constexpr double Facet[]={.09,-.045,.025,-.062};
+                const double Tilt=Facet[(I+2*J)%4];
+                Depth=.26+Tilt+.08*(1.-Border);
+                Gain=.83-2.8*Tilt+.09*(I%2);
+            }
+            else
+            {
+                // У габарита и стопа две отдельные чаши. Указатель и
+                // противотуманная секция имеют по одному отражателю.
+                const bool Pair=Kind==Cell::Brake;
+                const double Y=Pair ? 2.*std::abs(Z)-1. : Z;
+                const double Radius=X*X+Y*Y;
+                const double Bowl=(1.-X*X)*(1.-Y*Y);
+                const double Ring=std::exp(-34.*(Radius-.46)*(Radius-.46));
+                const double Socket=std::exp(-26.*Radius);
+                constexpr double Flute[]={-.044,.022,.057,-.012};
+                const double Rib=Flute[(Clear ? J : I)%4];
+                const double StepCut=Clear ? .068*(J%2) : .041*(J%2);
+                const double Ridge=Clear && (J==4 || J==8) ? 1. : 0.;
+                Depth=.235+.47*Bowl-.105*Ring-.23*Socket+Rib+StepCut-.075*Ridge;
+                // В центре каждой светящейся секции оставляем прежнюю посадку MI_4.
+                if (Lit) Depth=std::lerp(Depth,.301,std::exp(-34.*(X*X+Z*Z)));
+                Gain=.48+.45*Bowl+.38*Ring-.67*Socket-2.65*Rib-2.9*StepCut+.42*Ridge;
+                if (Pair && J==H/2) Gain*=.48;
+                if (Kind==Cell::Turn && std::abs(X)<.46 && std::abs(Z)<.30) Gain*=.64;
+                if (Kind==Cell::Return)
+                {
+                    // Неизлучающий внешний пояс красной линзы.
+                    Depth=.33+Rib+StepCut;
+                    Gain=.64-1.95*Rib-2.4*StepCut+.14*Bowl;
+                }
+            }
+            auto P=Behind(std::lerp(A+.004,B-.004,U),std::lerp(C+.008,D-.008,V),
+                          Depth,F,Gain*(.42+.58*Border));
             if (Lit) { P.UV[0]=float(U); P.UV[1]=float(1.-V); }
             return P;
         },Points[0][0].Y>0.);
     }
     void Fit(FRefinedSection& Trim,FRefinedSection& Lit) const
     {
-        constexpr Finish Stop{0xd30b06,.17f,0.f},TailRed{0x910304,.19f,0.f};
-        Block(Lit,.008,.245,.014,.986,TailRed,true);
-        Block(Trim,.245,.576,.014,.45,{0xbdc1bd,.19f,.52f},false);
-        Block(Trim,.245,.576,.45,.986,{0x830304,.24f,.19f},false);
-        Block(Lit,.576,.778,.014,.986,Stop,true);
-        Block(Trim,.778,.992,.014,.986,Amber,false);
+        Seal(Trim);
+        Block(Lit, Cell::Fog,    .008,.245,.014,.986,{0xa50304,.17f,0.f});
+        Block(Trim,Cell::Reverse,.245,.576,.014,.45, {0xc1c9ce,.18f,.59f});
+        Block(Trim,Cell::Reflex, .245,.576,.45,.986, {0xc60304,.18f,.14f});
+        Block(Lit, Cell::Brake,  .576,.778,.014,.986,{0xe10603,.17f,0.f});
+        Block(Trim,Cell::Return, .778,.867,.014,.986,{0xd30704,.18f,.14f});
+        Block(Trim,Cell::Turn,   .867,.992,.014,.986,{0xf73f02,.17f,.12f});
+    }
+
+    // Боковая грань оранжевого указателя. Начинается на наружном
+    // ребре прозрачной линзы уже после формовки задней панели.
+    void Corner(FRefinedSection& Trim,bool Sedan) const
+    {
+        constexpr double HatchX[]={0.,-.08,-.12,-.11,-.08,-.02,.08,.25,.59,1.11,1.77,2.51,3.35};
+        constexpr double HatchY[]={0.,1.,2.,3.,4.,5.12,6.2,7.26,8.2,9.06,9.85,10.55,11.05};
+        constexpr double SaloonX[]={0.,.07,.17,.30,.47,.68,.96,1.33,1.78,2.28,2.84,3.46,4.13};
+        constexpr double SaloonY[]={0.,.49,.98,1.53,2.08,2.63,3.16,3.68,4.17,4.61,5.,5.36,5.68};
+        const auto* DX=Sedan ? SaloonX : HatchX;
+        const auto* DY=Sedan ? SaloonY : HatchY;
+        const int S=Points[0][0].Y>0. ? 1 : -1;
+        auto Skin=[&](int I,double V,int Lip)
+        {
+            const auto Q=Sample(1.,V);
+            const int J=int(std::lround(16.*V));
+            const double A=Step(4.,13.,I)*1.31;
+            constexpr double In[]={0.,.18,2.35},Edge[]={0.,.78,1.02};
+            const double Facet=I==0 || I==12 ? 0. : .057*std::sin(2.2*I)+.023*(J%2);
+            const double Depth=In[Lip]+Facet+(Lip==1 ? .32*Step(10.,12.,I) : 0.);
+            const double X=Q.X+DX[I]+Depth*std::cos(A);
+            const double Y=Q.Y+S*(DY[I]-Depth*std::sin(A));
+            const double Z=Q.Z+(Edge[Lip]-.35*Step(10.,12.,I))*(V*2.-1.);
+            FVertex P{{float(X),float(Y),float(Z)},{},{},{}};
+            Vintage::FinishVertex(P,Lip ? Rubber : Finish{0xb33710,.215f,.16f});
+            if (!Lip)
+            {
+                const double Gain=(.74-2.65*Facet+.10*(J%2))*(I==0 || I==12 || J==0 || J==16 ? .46 : 1.);
+                for (int K=0;K<3;++K) P.Color[K]=std::uint8_t(std::min(255.,Gain*P.Color[K]));
+            }
+            return P;
+        };
+        Vintage::Grid(Trim,12,16,[&](double U,double V)
+        {
+            return Skin(int(std::lround(12.*U)),V,0);
+        },S>0);
+        for (int End:{0,1})
+            Vintage::Grid(Trim,12,2,[&](double U,double R)
+            {
+                return Skin(int(std::lround(12.*U)),End,int(2.*R));
+            },(S>0)==bool(End));
+        Vintage::Grid(Trim,2,16,[&](double R,double V)
+        {
+            return Skin(12,V,int(2.*R));
+        },S>0);
     }
 };
 
@@ -332,6 +457,10 @@ inline bool Lamps(FRefinedSection& M,FRefinedSection& Lit,const FRefinedSection&
 inline void Boot(int Id,FRefinedSection& M,FRefinedSection& Plate)
 {
     const bool Hatch=Id!=13;
+    // У донора верхняя кромка проёма фонаря проступала через крышку.
+    for (auto& V:M.Vertices)
+        if (V.Position[0]<-180.f && std::abs(V.Position[1])>28.f && Match(V,.63,0.) && V.Color[0]==2)
+            V.Position[0]+=float(.83*Step(80.,84.,V.Position[2])*(1.-Step(87.,90.,V.Position[2])));
     Vintage::Remove(M,[](const FVertex& V)
     {
         const auto [X,Y,Z]=Point(V);
@@ -440,7 +569,7 @@ inline void Boot(int Id,FRefinedSection& M,FRefinedSection& Plate)
 
 inline void Holder(bool Sedan,FRefinedSection& M,FRefinedSection& Plate)
 {
-    const double X=Sedan ? 215.43 : 204.77;
+    const double X=Sedan ? 216.20 : 204.77;
     for (auto& V:Plate.Vertices)
     {
         if (V.Position[0]<0.f) continue;
@@ -617,6 +746,16 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             if (!Vintage::Transform(V,[Id](V3 P){return Form(Id,P);})) return false;
         }
         Parts[K]=G.View(Parts[K].Material);
+    }
+    if (All || Panel==0)
+    {
+        for (int S:{-1,1})
+        {
+            RearLamp Unit;
+            if (!Unit.Read(S,*Lens)) return false;
+            Unit.Corner(*M,Sedan);
+        }
+        for (auto& Part:Parts) if (Part.Material==1) Part=M->View(1);
     }
     return true;
 }

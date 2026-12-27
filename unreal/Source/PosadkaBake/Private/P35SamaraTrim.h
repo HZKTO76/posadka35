@@ -2,6 +2,7 @@
 // Проекция на готовую штамповку учитывает неплоский низ двери.
 #pragma once
 #include "P35FactoryDetails.h"
+#include "P35SamaraBumpers.h"
 
 namespace PosadkaBake::SamaraTrim
 {
@@ -17,10 +18,10 @@ struct Moulding
 
     // Плавно закруглённый отбойник с двумя губами. Концы скругляются
     // внутри листа своей двери, положительный зазор в стыке сохраняется.
-    bool Strip(double From,double To,bool Early,bool Bumper=false) const
+    bool Strip(double From,double To,bool Early) const
     {
-        const double Z=Bumper ? 46.4 : 43.8;
-        const double Height=Bumper ? .73 : Early ? .61 : 2.23;
+        const double Z=43.8;
+        const double Height=Early ? .61 : 2.23;
         const int Spans=int(std::ceil((To-From)/16.));
         struct Fillet {double H,D;Finish F;};
         constexpr Fillet Profile[]={{-1.,-.17,Seal},{-1.,.21,Seal},{-.94,.49,Rubber},
@@ -40,7 +41,7 @@ struct Moulding
                 const double X=std::lerp(Start,End,U);
                 const double T=Coachwork::Step(0.,1.28,std::min(X-From,To-X));
                 return D.Vertex(X-Mid,Height*R.H*(.76+.24*T),
-                    std::lerp(-.18+.07*R.D,(Bumper ? .28 : Early ? .45 : 1.)*R.D,T),R.F);
+                    std::lerp(-.18+.07*R.D,(Early ? .45 : 1.)*R.D,T),R.F);
             },Side>0);
             if (!D.Valid) return false;
         }
@@ -68,7 +69,7 @@ struct Moulding
 
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
-    if (Panel>=0 && Panel!=2 && (Panel<8 || Panel>13)) return true;
+    if (Panel>0 && Panel!=2 && Panel!=3 && (Panel<8 || Panel>13)) return true;
     auto Find=[&](unsigned Material)
     {
         return std::size_t(std::find_if(Parts.begin(),Parts.end(),[&](const auto& S)
@@ -76,25 +77,17 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     };
     const auto Sheet=Find(Id==13 ? 21 : 19),Trim=Find(1);
     if (Sheet>=Storage.size() || Trim>=Storage.size()) return false;
-    if (Panel==2 || Panel<0)
+    if (Panel<=0 && !SamaraBumpers::Exhaust(Id,Storage[Trim])) return false;
+    if (Panel==2 || Panel==3 || Panel<0)
     {
-        for (auto& V:Storage[Sheet].Vertices)
-        {
-            if (Panel<0 && (V.Position[0]<155.f || V.Position[2]>61.1f ||
-                V.Color[0]!=7 || V.Color[1]!=9 || V.Color[2]!=12 || V.Color[3])) continue;
-            // Нижняя матовая юбка и более светлый защитный пояс.
-            const bool Skirt=V.Position[2]<45.6f;
-            V.Color[0]=Skirt ? 2 : 4;
-            V.Color[1]=Skirt ? 3 : 5;
-            V.Color[2]=Skirt ? 3 : 6;
-        }
+        if (!SamaraBumpers::Apply(Id,Panel,Storage[Sheet],Storage[Trim])) return false;
+        Parts[Sheet]=Storage[Sheet].View(Parts[Sheet].Material);
     }
     const double Middle=Id==12 ? -44.1 : Id==2 ? -21.2 : -17.42;
     for (int Side:{-1,1})
     {
         const Moulding M{Storage[Sheet],Storage[Trim],Side};
         const int Right=Side>0;
-        if ((Panel<0 || Panel==2) && !M.Strip(167.4,Id==13 ? 199. : 202.2,false,true)) return false;
         if ((Panel<0 || Panel==8+Right) && Id==12 && !M.Mask()) return false;
         if ((Panel<0 || Panel==10+Right) && !M.Strip(Middle+1.05,81.3,Id==12)) return false;
         if ((Panel<0 || Panel==12+Right) && !M.Strip(Id==12 ? -80. : -78.7,Middle-1.05,Id==12)) return false;

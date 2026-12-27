@@ -18,6 +18,7 @@
 #include "P35SamaraDoors.h"
 #include "P35SamaraCabin.h"
 #include "P35SamaraShell.h"
+#include "P35SamaraFlanks.h"
 #include "P35SamaraTrim.h"
 #include "P35Windscreen.h"
 
@@ -216,7 +217,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     {
         return Sputniki::Apply(Id,Panel,Parts,Storage) && SamaraDoors::Apply(Id,Panel,Parts,Storage) &&
             SamaraCabin::Apply(Id,Panel,Parts,Storage) && (Panel>0 || Windscreen::Attach(Id,Parts,Storage)) &&
-            SamaraShell::Apply(Id,Parts,Storage) && SamaraTrim::Apply(Id,Panel,Parts,Storage);
+            SamaraShell::Apply(Id,Parts,Storage) && SamaraFlanks::Apply(Id,Panel,Parts,Storage) &&
+            SamaraTrim::Apply(Id,Panel,Parts,Storage);
     }
     else return true;
     return Panel>0 || Windscreen::Attach(Id,Parts,Storage);

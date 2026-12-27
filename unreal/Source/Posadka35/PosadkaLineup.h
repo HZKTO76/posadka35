@@ -108,7 +108,7 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
         const double Length=Sedan ? 420.5 : 400.6;
         auto Body=PosadkaFleet::Detail::Make(L.Id,Length,165.,140.2,0,0,
             {Sedan ? 213. : 207.5,82.5,70.1},{210.5,Sedan ? 49.45 : 47.8,Sedan ? 69.27 : 68.78},
-            {Sedan ? -216. : -196.1,Sedan ? 47.3 : 46.3,Sedan ? 65.4 : 65.},L.SteeringFirst);
+            {Sedan ? -216. : -196.1,Sedan ? 46.60 : 47.67,Sedan ? 65.43 : 65.47},L.SteeringFirst);
         Body.Driver=L.Driver; Body.Pivot=L.Pivot;
         return Body;
     }

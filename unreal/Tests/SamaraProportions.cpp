@@ -3,6 +3,7 @@
 #include "../Source/PosadkaBake/Private/P35Lineup.h"
 #include "../Source/PosadkaBake/Private/P35Arch.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -23,12 +24,18 @@ struct Span
 
 struct Lamp
 {
-    double Y=0.,Z=0.;
-    int Count=0;
-    void Add(V3 P) { Y+=std::abs(P.Y); Z+=P.Z; ++Count; }
+    double Y=0.,Z=0.,Weight=0.;
+    void Add(V3 P,double W=1.) { Y+=W*std::abs(P.Y); Z+=W*P.Z; Weight+=W; }
+    void Triangle(V3 A,V3 B,V3 C)
+    {
+        // Разная плотность сетки в секциях заднего фонаря не должна
+        // смещать центр излучения. Вес центроида равен площади грани.
+        const auto N=(B-A).Cross(C-A);
+        Add({(A.X+B.X+C.X)/3.,(A.Y+B.Y+C.Y)/3.,(A.Z+B.Z+C.Z)/3.},.5*std::sqrt(N.Dot(N)));
+    }
     bool Aligned(PosadkaFleet::Point Mount) const
     {
-        return Count && std::abs(Y/Count-Mount.Y)<=.2 && std::abs(Z/Count-Mount.Z)<=.2;
+        return Weight>0. && std::abs(Y/Weight-Mount.Y)<=.2 && std::abs(Z/Weight-Mount.Z)<=.2;
     }
 };
 
@@ -59,13 +66,44 @@ struct Opening
             if (Length>0.) R.Radius=std::min(R.Radius,Length);
         }
     }
-    void Check() const
+    void Check(bool FrontAxle) const
     {
+        const double Crown=Rays[Rays.size()/2].Radius;
+        assert(std::abs(Crown-(FrontAxle ? 35.9 : 33.4))<=.35);
         for (const auto& R:Rays)
         {
             assert(R.Radius>=33. && R.Radius<=38.);
-            if (R.Z>.85) assert(R.Radius>=34.8);
+            if (FrontAxle && R.Z>.85) assert(R.Radius>=34.8);
         }
+    }
+};
+
+struct Crease
+{
+    std::vector<double> Stations;
+    double MaxError=0.;
+    void Add(const FVertex& V,V3 P)
+    {
+        const auto [X,Y,Z]=P;
+        // У нижней грани фаски своя строка UV. Нормаль направлена
+        // наружу и вверх, у внутренней отбортовки направление иное.
+        if (std::abs(X)>145. || std::abs(Y)<68. || Z<55. || Z>90.) return;
+        // В конце переднего крыла фаска плавно переходит в боковину.
+        const double MinZ=X>136. ? .04 : .32;
+        if (std::abs(V.UV[1]-5./14.)>1.e-5 || V.Normal[2]<=MinZ ||
+            (Y<0. ? -V.Normal[1] : V.Normal[1])<=.1) return;
+        for (const auto C:V.Color) if (C!=255) return;
+        Stations.push_back(X);
+        MaxError=std::max(MaxError,std::abs(Z-(73.74-.007*X)));
+    }
+    void Check()
+    {
+        // Шаг вершин на задней двери достигает 13.3 см. Проверяем
+        // покрытие по всей длине, чтобы пропуск панели не скрыл ошибку.
+        std::sort(Stations.begin(),Stations.end());
+        assert(!Stations.empty() && Stations.front()<=-142. && Stations.back()>=142.);
+        for (std::size_t I=1;I<Stations.size();++I) assert(Stations[I]-Stations[I-1]<=15.);
+        assert(MaxError<=.2);
     }
 };
 
@@ -102,6 +140,28 @@ bool CutsTyre(V3 A,V3 B)
     return false;
 }
 
+// Фара имеет небольшой поперечный изгиб. В каждом вертикальном
+// сечении проверяем уклон стекла отдельно от этого изгиба.
+static void CheckLens(const FSection& Light)
+{
+    constexpr unsigned Rows=17,Columns=37;
+    assert(Light.NumVertices==Rows*Columns);
+    for (unsigned J=0;J<Columns;++J)
+    {
+        const auto Vertex=[&](unsigned I){return Vintage::Point(Light.Vertex(I*Columns+J));};
+        const auto A=Vertex(0),B=Vertex(Rows-1);
+        assert(B.Z-A.Z>15. && A.X-B.X>5. && A.X-B.X<6.2);
+        auto Last=A;
+        for (unsigned I=1;I<Rows;++I)
+        {
+            const auto P=Vertex(I);
+            assert(P.Z>Last.Z && P.X<Last.X);
+            assert(std::abs(P.X-std::lerp(A.X,B.X,(P.Z-A.Z)/(B.Z-A.Z)))<.21);
+            Last=P;
+        }
+    }
+}
+
 struct Car
 {
     int Id;
@@ -109,18 +169,22 @@ struct Car
     std::array<Span,4> Doors,Windows;
     std::array<Lamp,2> Front,Rear;
     std::array<Opening,4> Arches;
+    std::array<Crease,2> Creases;
     explicit Car(int Model):Id(Model) {}
 
     void Read(int Panel,const FSection& S)
     {
+        if ((Panel==5 || Panel==6) && S.Material==5) CheckLens(S);
         const bool Metal=S.Material==(Id==13 ? 21u : 19u);
         for (unsigned I=0;I<S.NumVertices;++I)
         {
-            const auto P=Vintage::Point(S.Vertex(I));
+            const auto V=S.Vertex(I);
+            const auto P=Vintage::Point(V);
             const auto [X,Y,Z]=P;
             Length.Add(X);
             Height.Add(Z);
             if (Metal || Panel==2 || Panel==3) Width.Add(Y);
+            if (Metal && (Panel==0 || (Panel>=8 && Panel<=13))) Creases[Y>0.].Add(V,P);
             if (Panel>=10 && Panel<=13)
             {
                 if (Panel<=11) Mirrors.Add(Y);
@@ -128,12 +192,12 @@ struct Car
                 if (S.Material==2 && std::abs(Z-110.)<3.) Windows[Panel-10].Add(X);
             }
             if (S.Material==3) Front[Y>0.].Add(P);
-            if (S.Material==4) Rear[Y>0.].Add(P);
         }
         for (unsigned I=0;I<S.NumIndices;I+=3)
         {
             const auto At=[&](unsigned K){return Vintage::Point(S.Vertex(S.IndexAt(I+K)));};
             const V3 P[]={At(0),At(1),At(2)};
+            if (S.Material==4) Rear[P[0].Y>0.].Triangle(P[0],P[1],P[2]);
             if (std::min({P[0].Z,P[1].Z,P[2].Z})>70.) continue;
             for (int J=0;J<3;++J)
             {
@@ -150,7 +214,7 @@ struct Car
             }
         }
     }
-    void Check() const
+    void Check()
     {
         const auto Layout=PosadkaLineup::Layout(Id);
         assert(PosadkaLineup::CustomHubs(Id));
@@ -162,10 +226,11 @@ struct Car
             const auto Hub=PosadkaLineup::Hub(K,Id);
             assert(std::abs(Hub.X-(K<2 ? 129. : -117.))<.01 && std::abs(Hub.Z-28.08)<.01);
             assert(std::abs(Hub.Y-(K%2 ? 1. : -1.)*(K<2 ? 70. : 68.5))<.01);
-            Arches[K].Check();
+            Arches[K].Check(K<2);
         }
         for (int Side:{0,1})
         {
+            Creases[Side].Check();
             assert(Front[Side].Aligned(Layout.Light));
             assert(Rear[Side].Aligned(Layout.Tail));
             // У трёхдверки панели 12 и 13 образуют неподвижные боковины.
@@ -178,7 +243,9 @@ struct Car
             assert(std::abs(Windows[Side+2].High-Post)<2.);
         }
         std::cout<<Id<<"  "<<Length.High-Length.Low<<" x "<<Width.High-Width.Low
-                 <<" x "<<Height.High<<" cm, mirrors "<<Mirrors.High-Mirrors.Low<<" cm"<<std::endl;
+                 <<" x "<<Height.High<<" cm, mirrors "<<Mirrors.High-Mirrors.Low
+                 <<" cm, crease error L/R "<<10.*Creases[0].MaxError<<"/"<<10.*Creases[1].MaxError
+                 <<" mm"<<std::endl;
         assert(std::abs(Mirrors.High-92.5)<=.2 && std::abs(Mirrors.Low+92.5)<=.2);
     }
 };

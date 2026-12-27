@@ -11,6 +11,20 @@ namespace PosadkaBake::SamaraShell
 using Coachwork::Step;
 using Coachwork::V3;
 
+// По 17 горизонтальным рядам рассеивателя восстанавливаем наклон
+// передней плоскости по высоте. Прямая интерполяция угла поворачивала
+// верхнюю и нижнюю кромки в разные стороны на уже выгнутом отражателе.
+inline double Setback(bool Sedan,double Z)
+{
+    constexpr double HatchZ[]={60.6,60.96,61.92,63.86,65.82,67.79,69.77,71.77,72.76,73.76,74.76,75.76,76.72,78.1,80.};
+    constexpr double HatchX[]={0.,0.,.27,.81,1.25,1.51,1.68,1.86,1.98,2.27,2.75,3.35,4.01,4.61,4.7};
+    constexpr double SedanZ[]={61.,61.32,62.30,64.29,66.27,68.27,70.27,71.27,72.27,73.27,74.26,75.19,76.06,76.88,78.2,80.};
+    constexpr double SedanX[]={0.,0.,.31,.83,1.16,1.42,1.68,1.88,2.29,2.88,3.56,4.28,4.99,5.65,6.42,6.6};
+    static_assert(std::size(HatchX)==std::size(HatchZ) && std::size(SedanX)==std::size(SedanZ));
+    if (Sedan) return Sputniki::Spline(Z,SedanZ,[&](std::size_t I){return SedanX[I];});
+    return Sputniki::Spline(Z,HatchZ,[&](std::size_t I){return HatchX[I];});
+}
+
 inline V3 Station(int Id,V3 P)
 {
     const auto [X,Y,Z]=P;
@@ -92,6 +106,9 @@ inline V3 Station(int Id,V3 P)
     const double Cover=Step(119.,162.,X)*Step(75.,84.,A)*(Sedan ? .19 : .13);
     P.Y-=std::copysign(std::lerp(Offset,Sedan ? 4.1 : 2.2,Mirror)*Shoulder+
         .68*Sill*Edge+Lip+Cover,Y);
+    // Плоскость передка одинаково наклонена у стекла фары, решётки
+    // и верхней отбортовки крыла. Номер и полка бампера ниже сгиба.
+    if (P.X>151. && P.Z>60.6) P.X-=Setback(Sedan,P.Z)*Step(151.,196.,P.X);
     return P;
 }
 
