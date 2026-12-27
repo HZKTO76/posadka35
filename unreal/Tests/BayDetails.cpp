@@ -1,0 +1,176 @@
+// c++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic unreal/Tests/BayDetails.cpp -o BayDetails
+// ./BayDetails [unreal/Content/PosadkaData/meshes/garage.p35 [out/garage.p35]]
+#include "../Source/PosadkaBake/Private/P35BayDetails.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+
+namespace
+{
+using namespace PosadkaBake;
+using Bytes=std::vector<std::uint8_t>;
+Bytes Encode(const std::vector<FSection>& Parts)
+{
+    Bytes Data{'P','3','5','M'};
+    auto U32=[&](std::uint32_t X)
+    {
+        for (int I=0;I<32;I+=8) Data.push_back(std::uint8_t(X>>I));
+    };
+    U32(1);
+    U32(std::uint32_t(Parts.size()));
+    for(const auto& S:Parts)
+    {
+        U32(S.Material);
+        U32(S.NumVertices);
+        U32(S.NumIndices);
+        Data.insert(Data.end(),S.Vertices,S.Vertices+S.NumVertices*sizeof(FVertex));
+        Data.insert(Data.end(),S.Indices,S.Indices+S.NumIndices*sizeof(std::uint32_t));
+    }
+    return Data;
+}
+
+// Сверяем штатный garage.p35 по группам исходного экспорта независимо
+// от пространственного фильтра. Кабель проходит вплотную к левым ключам.
+void ValidateRacks(const FSection& Original,const FSection& Kept,const FSection& Finished)
+{
+    using Index=std::uint32_t;
+    constexpr std::array<std::array<Index,2>,5> Removed{{
+        {17198,240},{23176,768},{24292,384},{25786,768},{26902,384}}};
+    Index Next=0;
+    for(Index I=0;I<Original.NumIndices;I+=3)
+    {
+        bool Tool=false;
+        for(auto [Start,Count]:Removed) Tool|=I>=3*Start && I<3*(Start+Count);
+        if(Tool) continue;
+        assert(Next+3<=Kept.NumIndices);
+        for(Index K=0;K<3;++K)
+        {
+            const auto A=Original.Vertex(Original.IndexAt(I+K)),B=Kept.Vertex(Kept.IndexAt(Next++));
+            assert(!std::memcmp(&A,&B,sizeof(FVertex)));
+        }
+    }
+    assert(Next==Kept.NumIndices);
+    int NewMesh[5]{};
+    for(Index I=Kept.NumVertices;I<Finished.NumVertices;++I)
+    {
+        const auto A=Finished.Vertex(I);
+        const auto [X,Y,Z]=A.Position;
+        if(X>-611 && X<-547 && Y>-868 && Y<-856 && Z>175 && Z<265) ++NewMesh[0];
+        auto CheckBench=[&](int J,double Along,double Depth)
+        {
+            if (std::abs(Along)<175 && Depth>32 && Depth<43 && Z>136 && Z<206) ++NewMesh[J];
+            if (std::abs(Along)<51 && Depth>66 && Depth<96 && Z>=99.5 && Z<132) ++NewMesh[J+1];
+        };
+        CheckBench(1,-X-349,1000-Y);
+        CheckBench(3,Y-567,1000-X);
+    }
+    assert(NewMesh[0]>1500);
+    for(int I:{1,3}) assert(NewMesh[I]>6500 && NewMesh[I+1]>1500);
+    // Не вырезаем часть кабеля при неожиданном пересечении исходного треугольника со стендом.
+    FRefinedSection Wrong,Partial;
+    Wrong.Vertices.resize(Original.NumVertices);
+    Wrong.Indices.resize(Original.NumIndices);
+    std::memcpy(Wrong.Vertices.data(),Original.Vertices,Original.NumVertices*sizeof(FVertex));
+    std::memcpy(Wrong.Indices.data(),Original.Indices,Original.NumIndices*sizeof(Index));
+    Wrong.Indices[Removed[0][0]*3]=Wrong.Indices[0];
+    assert(!Bay::ClearRacks(Wrong.View(1),Partial));
+}
+
+void Validate(const FSection& In,const FSection& Out)
+{
+    assert(In.Material==Out.Material && Out.NumIndices>In.NumIndices && Out.NumVertices>In.NumVertices);
+    assert(!std::memcmp(In.Vertices,Out.Vertices,In.NumVertices*sizeof(FVertex)));
+    assert(!std::memcmp(In.Indices,Out.Indices,In.NumIndices*sizeof(std::uint32_t)));
+    auto Read=[](const float* P){return Bay::V{P[0],P[1],P[2]};};
+    int Walls[5]{},Lights[2]{};
+    double Bottom[2]{680,680},Left[2]{1000,1000},Right[2]{-1000,-1000};
+    for(std::uint32_t I=In.NumVertices;I<Out.NumVertices;++I)
+    {
+        const auto V=Out.Vertex(I);
+        const auto P=Read(V.Position),N=Read(V.Normal);
+        assert(std::abs(N.Dot(N)-1)<1.e-5);
+        assert(V.Color[3]==255);
+        for(double U:V.UV) assert(In.Material==29 ? U==.5 : (U>=-13. && U<=-12.));
+        // Предел заднего хода камеры по двум горизонтальным осям 760 см.
+        // Внутри этого квадрата допускается сток у пола и свет выше 445 см.
+        assert(std::abs(P.X)<=1000 && std::abs(P.Y)<=1000 && P.Z>=-.01 && P.Z<680);
+        if (P.Z>=463.)
+        {
+            const int J=P.Y>0;
+            assert(std::abs(P.Y-(J?185:-170))<=11.5 && std::abs(P.X)<=257);
+            if(In.Material==29) assert(std::abs(P.X-(J?-52:48))<=125 && P.Z<467);
+            // Проверяем зазор до четырёх прежних подвесов и их плафонов.
+            if (P.Z>=485. && P.Z<=509.)
+                assert(std::hypot(std::abs(P.X)-150.,std::abs(P.Y)-200.)>26.6);
+            if (P.Z>=505.)
+                assert(std::hypot(std::abs(P.X)-150.,std::abs(P.Y)-200.)>1.2);
+            if (P.Z<472.)
+            {
+                Left[J]=std::min(Left[J],P.X);
+                Right[J]=std::max(Right[J],P.X);
+                Bottom[J]=std::min(Bottom[J],P.Z);
+            }
+            ++Lights[J];
+        }
+        else if (std::abs(P.X)>760) ++Walls[P.X<0];
+        else if (std::abs(P.Y)>760) ++Walls[2+(P.Y<0)];
+        else
+        {
+            assert(P.Z<1. && P.Y< -230 && P.Y> -270);
+            ++Walls[4];
+        }
+    }
+    for (int N:Walls) assert(In.Material==29 ? N==0 : N>1000);
+    for(int J=0;J<2;++J)
+    {
+        assert(Lights[J]>80);
+        assert((Right[J]+Left[J])*.5==(J?-52:48));
+        assert(Right[J]-Left[J]==(In.Material==29 ? 249 : 255));
+        assert(In.Material==29 ? Bottom[J]==463. : Bottom[J]>463.);
+    }
+    for(std::uint32_t J=In.NumIndices;J<Out.NumIndices;J+=3)
+    {
+        const auto A=Out.Vertex(Out.IndexAt(J)),B=Out.Vertex(Out.IndexAt(J+1)),C=Out.Vertex(Out.IndexAt(J+2));
+        const auto P=Read(A.Position),N=(Read(B.Position)-P).Cross(Read(C.Position)-P);
+        assert(N.Dot(N)>1.e-9);
+        for(auto V:{A,B,C}) assert(N.Dot(Read(V.Normal))<0);
+    }
+}
+}
+int main(int Argc,char** Argv)
+{
+    const auto Source=Argc>1 ? Argv[1] : "unreal/Content/PosadkaData/meshes/garage.p35";
+    std::ifstream File(Source,std::ios::binary);
+    const Bytes Raw(std::istreambuf_iterator<char>(File),{});
+    std::vector<FSection> Original;
+    assert(!Parse(Raw,Original));
+    std::vector<FRefinedSection> Storage;
+    auto Parts=Original;
+    assert(DressBay(Parts,Storage));
+    assert(!DressBay(Parts,Storage));
+    FRefinedSection Racks;
+    assert(Bay::ClearRacks(Original[2],Racks));
+    const auto Data=Encode(Parts);
+    std::vector<FSection> Check;
+    assert(!Parse(Data,Check) && Check.size()==Original.size());
+    ValidateRacks(Original[2],Racks.View(1),Check[2]);
+    for(std::size_t I=0;I<Parts.size();++I)
+        if(I==2 || I==3) Validate(I==2 ? Racks.View(1) : Original[I],Check[I]);
+        else assert(Encode({Original[I]})==Encode({Check[I]}));
+    std::vector<FRefinedSection> Second;
+    auto Again=Original;
+    assert(DressBay(Again,Second) && Encode(Again)==Data);
+    const auto Vertices=Check[2].NumVertices-Original[2].NumVertices+Check[3].NumVertices-Original[3].NumVertices;
+    const auto Indices=Check[2].NumIndices-Original[2].NumIndices+Check[3].NumIndices-Original[3].NumIndices;
+    std::cout<<"Garage OK: +"<<Vertices<<" vertices, +"<<Indices/3<<" triangles, "<<Data.size()<<" bytes\n";
+    if(Argc==3)
+    {
+        assert(!std::filesystem::exists(Argv[2]) || !std::filesystem::equivalent(Source,Argv[2]));
+        std::ofstream Output(Argv[2],std::ios::binary);
+        Output.write(reinterpret_cast<const char*>(Data.data()),std::streamsize(Data.size()));
+        Output.close();
+        assert(Output);
+    }
+}

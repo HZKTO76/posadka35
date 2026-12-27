@@ -1,0 +1,246 @@
+// Сборка игрового мира из нативных ассетов. Один локальный игрок, отдельная зона мастерской.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "Dom/JsonObject.h"
+#include "PosadkaUpscale.h"
+#include "PosadkaStyle.h"
+#include "PosadkaFleetPaint.h"
+#include "PosadkaFleetWheels.h"
+#include "PosadkaFleetRide.h"
+#include "PosadkaWheelPath.h"
+#include "PosadkaReveal.h"
+#include "PosadkaPartsTour.h"
+#include "PosadkaRideTour.h"
+#include "PosadkaDyno.h"
+#include "PosadkaEngineParts.h"
+#include "PosadkaMotorTour.h"
+#include "PosadkaStickers.h"
+#include "PosadkaRoomTone.h"
+#include "PosadkaTill.h"
+#include "PosadkaStreet.h"
+#include "PosadkaTraffic.h"
+#include "PosadkaLineup.h"
+#include "PosadkaPursuit.h"
+#include "PosadkaRoadblock.h"
+#include "PosadkaMode.generated.h"
+
+class SWidget;
+struct FStreamableHandle;
+class ACameraActor;
+class APosadkaShower;
+class UAudioComponent;
+class USoundWaveProcedural;
+class APosadkaWalker;
+class APosadkaCivilCar;
+class UPosadkaPassAudio;
+class APosadkaCrossing;
+class APosadkaMeadow;
+class USpotLightComponent;
+class APosadkaCar;
+class UDirectionalLightComponent;
+class USkyLightComponent;
+class USkyAtmosphereComponent;
+class UVolumetricCloudComponent;
+class UExponentialHeightFogComponent;
+class UPostProcessComponent;
+class UMaterialParameterCollection;
+class UMaterialInstanceDynamic;
+class UTexture2D;
+class UStaticMeshComponent;
+class UProceduralMeshComponent;
+
+UCLASS()
+class POSADKA35_API APosadkaMode : public AGameModeBase
+{
+    GENERATED_BODY()
+    friend class APosadkaShower;
+public:
+    APosadkaMode();
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void Tick(float DeltaSeconds) override;
+
+    TSharedPtr<FJsonObject> Data;
+    UPROPERTY() APosadkaCar* Car = nullptr;
+    UPROPERTY() APosadkaWalker* Walker = nullptr;
+    FString Error, Route, Quality, Model;
+    int32 Selection = 0, Variant = 0;
+    PosadkaPursuit::Chase Pursuit;
+    double BlockDistance=-1;
+    PosadkaTraffic::Pose* TrafficCar(APosadkaCivilCar* Civil);
+    int32 PatrolVersion(APosadkaCivilCar* Civil) const
+    {
+        const int32 Index=Patrols.IndexOfByKey(Civil);
+        return Index==INDEX_NONE ? -1 : PosadkaPursuit::Chase::Model(Index);
+    }
+    FString SaveStatus;
+    bool bBenchEnabled=false;
+    PosadkaShop::Till Shop;
+    int OrderCost() const;
+    float SaveTimer = 0;
+    PosadkaStyle::Catalog Style;
+    PosadkaStyle::Catalog& VehicleMenu() { return Selection ? FleetWheels.Menu : Style; }
+    const PosadkaStyle::Catalog& VehicleMenu() const { return Selection ? FleetWheels.Menu : Style; }
+    PosadkaLacquer::Studio Enamel;
+    bool CanPaintBody() const { return !Shop.Budget; }
+    PosadkaStance::Editor Suspension;
+    PosadkaStance::Tour RideTour;
+    PosadkaPerf::Editor Performance;
+    PosadkaPerf::Stand Dyno;
+    PosadkaPerf::MotorTour MotorTour;
+    PosadkaStickers::Editor Stickers;
+    bool Typing() const { return LetterBox.IsValid(); }
+    std::vector<PosadkaPins::Mark> Marks;
+    PosadkaRail::Cursor PartCursor;
+    PosadkaRail::WheelPath WheelMode;
+    PosadkaStyle::Reveal Reveal;
+    PosadkaRail::PartsTour BodyTour;
+    bool bGarage = false, bMap = false;
+    PosadkaWeather::Climate Weather;
+
+private:
+    UPROPERTY() APosadkaShower* Shower=nullptr;
+    UPROPERTY() APlayerController* Driver = nullptr;
+    UPROPERTY() TArray<USpotLightComponent*> Headlights;
+    UPROPERTY() ACameraActor* Orbit = nullptr;
+    UPROPERTY() UDirectionalLightComponent* Sun = nullptr;
+    UPROPERTY() USkyLightComponent* Sky = nullptr;
+    UPROPERTY() UDirectionalLightComponent* Moon = nullptr;
+    UPROPERTY() USkyAtmosphereComponent* Atmosphere = nullptr;
+    UPROPERTY() UVolumetricCloudComponent* Clouds = nullptr;
+    UPROPERTY() UExponentialHeightFogComponent* Haze = nullptr;
+    UPROPERTY() UPostProcessComponent* Grade = nullptr;
+    UPROPERTY() UMaterialParameterCollection* WeatherParams = nullptr;
+    UPROPERTY() TArray<APosadkaCivilCar*> Civilians;
+    UPROPERTY() APosadkaCrossing* Crossing=nullptr;
+    UPROPERTY() APosadkaMeadow* Meadow=nullptr;
+    UPROPERTY() UPosadkaPassAudio* PassAudio=nullptr;
+    PosadkaTraffic::Flow Traffic;
+    UPROPERTY() TArray<APosadkaCivilCar*> Patrols;
+    bool bPendingStars=true;
+    PosadkaRoadblock::Block Roadblock;
+    UPROPERTY() AActor* Barricade=nullptr;
+    UPROPERTY() UProceduralMeshComponent* SpikeMesh=nullptr;
+    void UpdatePursuit(float Dt,bool Restart=false);
+    void UpdateRoadblock(float Dt,bool Restart=false);
+    PosadkaTraffic::Pose* PatrolCar(APosadkaCivilCar* Civil);
+    bool LoadTraffic();
+    int32 UpdateTraffic(float Dt,bool Restart=false);
+    UPROPERTY() AActor* Street = nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* StreetGlass = nullptr;
+    FString StreetGlassSlot;
+    void UpdateLenses(bool bRebind=false);
+    UPROPERTY() UMaterialInstanceDynamic* HeadLens=nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* RightLens=nullptr;
+    UPROPERTY() UMaterialInstanceDynamic* TailLens=nullptr;
+    UPROPERTY() TArray<USpotLightComponent*> BrakeReflections;
+    int32 LensMask=-1;
+    UPROPERTY() TArray<USpotLightComponent*> StreetLights;
+    PosadkaWeather::StreetPool StreetPool;
+    FVector LightOrigin = FVector::ZeroVector;
+    double LampPower = -1.;
+    float AppliedWetness = -1.f;
+    TOptional<bool> ManualBeams;
+    void UpdateStreet(const FVector& Location);
+    void CheckWeather();
+    UPROPERTY() AActor* Room = nullptr;
+    UPROPERTY() TArray<UStaticMeshComponent*> Parts;
+    UPROPERTY() TArray<UStaticMeshComponent*> FleetPanels;
+    UPROPERTY() TMap<int32, AActor*> ActiveTiles;
+    UPROPERTY() TMap<int32, AActor*> DetailTiles;
+
+    FTransform Saved;
+    FVector LastStream = FVector::ZeroVector;
+    FPosadkaUpscale Upscale;
+    int32 StartIndex = 0;
+    UPROPERTY() TMap<FString,UStaticMeshComponent*> Fitted;
+    UPROPERTY() UAudioComponent* RoomAudio = nullptr;
+    UPROPERTY() USoundWaveProcedural* RoomWave = nullptr;
+    PosadkaSound::RoomTone RoomTone;
+    void GarageAudio(int32 Event = 0);
+    PosadkaOrbit::Camera Rig;
+    PosadkaOrbit::View ReturnView = PosadkaOrbit::Overview;
+    bool bMirrorCard = false;
+    int32 AppliedColor = -1, AppliedFinish = -1;
+    PosadkaLacquer::Mix AppliedMix;
+    std::array<PosadkaLacquer::Mix,4> AppliedWheels{};
+    bool AppliedStamped[2]={false,false};
+    PosadkaStyle::PrintSet AppliedWrap{};
+    int32 AppliedOpacity = -1;
+    int32 AppliedFace[2] = {-1,-1}, AppliedLip[2] = {-1,-1};
+    bool bOrbiting = false, bComparingMouse = false, bSlidingOpacity = false;
+    FVector2D PinPointer = FVector2D(-1,-1);
+    FVector2D LastPointer = FVector2D::ZeroVector;
+    TSharedPtr<FStreamableHandle> CatalogLoad;
+    void WarmCatalog();
+    bool bKharovsk=false;
+    void DemoNotice(float Seconds);
+    bool BudgetMode();
+    void Purchase(PosadkaShop::Job Work,bool Confirm=false);
+    void OrderInput(float Dt);
+    bool WriteBuild(const std::string& DataBytes);
+    FVector2D OrderPointer{-1,-1};
+    void LoadBuild();
+    void SaveBuild();
+    bool bPrimaryValid = false;
+    bool bFleetValid = false;
+    PosadkaLacquer::FleetPaint FleetPaint;
+    PosadkaStyle::FleetWheels FleetWheels;
+    PosadkaStance::FleetRide FleetRide;
+    void LoadFleetRide();
+    void SaveFleetRide();
+    bool bWheelsValid=false;
+    void LoadFleetWheels();
+    void SaveFleet(bool Body,bool Wheels);
+    bool CheckFleetWheels();
+    bool CheckFleetRide();
+    UStaticMeshComponent* FitMesh(const FString& Key,USceneComponent* Parent,const std::string& ModelId,
+                                  double Offset,bool& NewPart);
+    void SyncWheels();
+    PosadkaLacquer::Mix AppliedBody;
+    void LoadFleetPaint();
+    void SyncFleetPaint();
+    bool CheckFleetPaint();
+    bool LoadCatalog();
+    void SyncStyle();
+    void OpenEnamel(int32 InitialZone=0);
+    void EnamelInput(float Dt);
+    int32 BenchIndex=-1;
+    float BenchDelay=0;
+    int32 EnamelDirection=0;
+    float EnamelDelay=0;
+    int32 RideDirection=0;
+    float RideDelay=0;
+    void RideInput(float Dt);
+    PosadkaPerf::Bonnet Hood;
+    PosadkaPerf::EngineParts Mounted;
+    void SyncEngineParts();
+    void OpenPerformance();
+    void PerformanceInput(float Dt);
+    void InspectEngine(float Dt);
+    void WorkshopInput(float Dt);
+    UPROPERTY() UTexture2D* StickerTexture = nullptr;
+    TArray<uint8> StampMasks;
+    PosadkaInk::Surface Ink;
+    bool bAppliedStickers = false;
+    PosadkaOrbit::Shot LastStickerShot{};
+    TSharedPtr<SWidget> LetterBox;
+    bool bLetterGate=false;
+    void OpenLetterBox(bool Edit);
+    void CloseLetterBox();
+    void StickerInput();
+    void UpdateStickers();
+    void Environment();
+    void Lamps(bool bOn);
+    bool TryReturn(bool bForce);
+    void CheckWorld();
+    void TimeOfDay();
+    void Stream(const FVector& Location, bool bForce);
+    void BuildTile(int32 Index, bool bDetail);
+    void GoToStart();
+    void SelectCar(int32 Index);
+    void Workshop();
+    void LookAround(float DeltaSeconds);
+};

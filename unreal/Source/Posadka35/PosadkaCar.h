@@ -1,0 +1,146 @@
+// Машина игрока. GameMode присоединяет кузов и колёса выбранной модели.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "PosadkaDynamics.h"
+#include "PosadkaRide.h"
+#include "PosadkaFit.h"
+#include "PosadkaMotor.h"
+#include "PosadkaBodies.h"
+#include "PosadkaCrashSound.h"
+#include "PosadkaCar.generated.h"
+
+class UPosadkaHero;
+class UAudioComponent;
+class USoundWaveProcedural;
+class UCameraComponent;
+class USpringArmComponent;
+class USceneComponent;
+class UStaticMeshComponent;
+class UProceduralMeshComponent;
+class UTexture2D;
+
+UCLASS()
+class POSADKA35_API APosadkaCar : public APawn
+{
+    GENERATED_BODY()
+    friend class APosadkaShower;
+    friend class APosadkaMode;
+
+public:
+    APosadkaCar();
+    virtual void Tick(float DeltaSeconds) override;
+    virtual FVector GetVelocity() const override;
+
+    // Обе смены режима сбрасывают накопленную скорость, включая возврат после телепорта.
+    void SetParked(bool bNewParked);
+    bool SetModel(int32 Index,int32 Version=-1);
+    int32 VersionIndex() const { return Variant; }
+    int32 ModelIndex() const { return VehicleIndex; }
+    void SetRoadWetness(float Wetness);
+    bool LoadBody();
+    bool LoadSuspension();
+    void PreviewRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Editor& Editor,double Dt,bool Snap=false);
+    PosadkaStance::Motion Ride;
+    void Repair();
+    const PosadkaTyres::Damage& TyreState() const { return Drive.Tyres; }
+    bool NeedsRepair() const { return IsDamaged() || Drive.Tyres.Mask!=0; }
+    bool IsDamaged() const { return Bodies.Damaged(); }
+    void SetMount(int32 Corner, const FVector& Local);
+    void BindDamage(UStaticMeshComponent* Only=nullptr);
+    // По порядку файлов 1…14. Моторный отсек (4) остаётся на каркасе.
+    static constexpr int32 PanelMeshes=PosadkaPanels::Rack::Count+1;
+    void Panels(const TArray<UStaticMeshComponent*>& Pieces);
+    bool BumperLightsIntact() { return Skin[1] && !Bodies.Panels().Broken(1); }
+    bool LampIntact(int32 I) { return !Skin[3+I] || !Bodies.Panels().Broken(3+I); }
+    bool TestDamage();
+    const PosadkaSoft::Body& StockBody(int32 Index) const { return Bodies.Source(Index); }
+    void BenchImpact(int32 Index);
+    void MixImpact(int16* Samples,int32 Count) { ImpactAudio.Mix(Samples,Count); }
+    bool DriverVisible() const;
+    bool IsParked() const { return bParked; }
+    float GetSpeedKmh() const { return static_cast<float>(3.6 * FMath::Abs(Drive.Forward())); }
+    int32 GetGear() const { return Drive.Gear; }
+    double Tachometer() const { return Drive.Rpm; }
+    double Reserve() const { return Drive.Tank; }
+    bool IsSpraying() const { return Drive.Boost; }
+    bool IsBraking() const { return Drive.Braking; }
+    bool IsFootBraking() const { return Drive.BrakingByPedal; }
+
+    UPROPERTY(VisibleAnywhere)
+    USceneComponent* Body;
+
+    UPROPERTY(VisibleAnywhere)
+    USceneComponent* SteeringColumn;
+
+    // Передние левое, правое, задние левое, правое. Начало координат каждой детали в ступице.
+    UPROPERTY(VisibleAnywhere)
+    USceneComponent* Wheels[4];
+
+    // Ступицы для суппортов. Повторяют поворот руля и ход подвески без вращения шины.
+    UPROPERTY(VisibleAnywhere)
+    USceneComponent* Hubs[4];
+
+private:
+    int32 VehicleIndex=0, Variant=0;
+    double SaraiTank=1.;
+    double RoadZ[4]{};
+    bool ContactPatch[4]{};
+    UPROPERTY(VisibleAnywhere) UPosadkaHero* Pilot;
+
+    UPROPERTY(VisibleAnywhere)
+    USpringArmComponent* CameraArm;
+
+    UPROPERTY(VisibleAnywhere)
+    UCameraComponent* ChaseCamera;
+
+    UPROPERTY(VisibleAnywhere)
+    UAudioComponent* MotorAudio;
+
+    UPROPERTY(Transient)
+    USoundWaveProcedural* MotorWave = nullptr;
+
+    PosadkaDrive::Motor Mixer;
+    bool bSoundFailed = false;
+    bool bGrounded = false;
+    bool LoadMotor();
+    void UpdateMotor();
+    void TurnWheel(double Angle);
+
+    PosadkaDrive::State Drive;
+    std::array<PosadkaTyres::Damage,PosadkaLineup::Count> TyreSets{};
+    void FitTyre(int32 Corner);
+    PosadkaStance::Fit ClearanceMap;
+    void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
+                  double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);
+    FVector WheelBase(int32 I) const;
+    FQuat HubAngle(int32 I) const;
+    PosadkaDamage::Bodies Bodies;
+    UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;
+    UPROPERTY(Transient) UStaticMeshComponent* Skin[13];
+    UPROPERTY(Transient) UStaticMeshComponent* EngineFrame = nullptr;
+    UPROPERTY(Transient) UTexture2D* TornField[13];
+    void DrawSparks();
+    void SyncPanels();
+    PosadkaSound::Impact ImpactAudio;
+    UPROPERTY(Transient) UTexture2D* CrashField = nullptr;
+    bool bSlowImpact = false;
+    double ImpactCooldown = 0;
+    double Toe[4]{};
+    FVector Shift[4]{FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
+    void Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip=0.);
+    void UpdateDamage();
+    void UploadDamage();
+    void AlignMounts();
+    FVector Rest[4];
+    double Spin[4]{};
+    double Travel[4]{};
+    double Accumulator = 0;
+    bool bParked = true;
+    bool bInitialized = false;
+
+    void Step(FVector& Position, const PosadkaDrive::Controls& Input);
+    void MoveSwept(FVector& Position, const FVector& Delta);
+    FRotator RoadRotation() const;
+};

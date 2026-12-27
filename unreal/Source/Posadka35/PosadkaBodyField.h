@@ -1,0 +1,324 @@
+// Связь непараллельных сечений Soft с объёмным полем для WPO и нормалей.
+// Сетка решателя в метрах Three.js. Текстура и точки выборки в локальных см UE.
+#pragma once
+#include "PosadkaSoft.h"
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+namespace PosadkaDamage
+{
+struct Point
+{
+    double X=0,Y=0,Z=0;
+    Point operator+(Point B) const { return {X+B.X,Y+B.Y,Z+B.Z}; }
+    Point operator-(Point B) const { return {X-B.X,Y-B.Y,Z-B.Z}; }
+    Point operator*(double S) const { return {X*S,Y*S,Z*S}; }
+    double Dot(Point B) const { return X*B.X+Y*B.Y+Z*B.Z; }
+    Point Cross(Point B) const { return {Y*B.Z-Z*B.Y,Z*B.X-X*B.Z,X*B.Y-Y*B.X}; }
+    double Length() const { return std::sqrt(Dot(*this)); }
+};
+
+struct Pixel
+{
+    float X=0, Y=0, Z=0, A=0;
+    Point Vector() const { return {X,Y,Z}; }
+};
+static_assert(sizeof(Pixel)==16);
+
+struct Field
+{
+    static constexpr int Width=32, Depth=16, Height=16, Band=Width*Depth*Height;
+    static constexpr int Rows=Height*Depth*4;
+    std::vector<Pixel> Texels;
+    // Нижний слой узлов у порогов, самый верхний охватывает крышу и капот.
+    static constexpr int NX=7, NY=5, NZ=20;
+    static constexpr int Count=NX*NY*NZ;
+
+private:
+    struct Binding { int Index; float A,B,C; };
+    std::vector<Binding> Grid;
+    std::vector<Point> Base, Delta;
+    // Отдельный след на исходном металле. Память нужна лишь после юза.
+    // В альфе первых двух столбцов кофакторов храним давление и момент
+    // высоты. Их отношение даёт центр узкой борозды между узлами сетки.
+    struct Groove { float Pressure=0, Moment=0, DX=0, DY=0; };
+    std::vector<Groove> Scars;
+    static constexpr Point Spacing{450./(Width-1),200./(Depth-1),170./(Height-1)};
+    static Point Location(int X,int Y,int Z) { return {X*Spacing.X-225,Y*Spacing.Y-100,Z*Spacing.Z}; }
+    static int Offset(int X,int Y,int Z) { return X+Width*(Y+Depth*Z); }
+    static Pixel Pack(Point V,double A=0) { return {float(V.X),float(V.Y),float(V.Z),float(A)}; }
+    static double Ramp(double A,double B,double V)
+    {
+        const double T=std::clamp((V-A)/(B-A),0.,1.);
+        return T*T*(3-2*T);
+    }
+    // Сечения вдоль кузова, затем высота сечения и, наконец, сужение у крыши.
+    Binding Bind(Point P) const
+    {
+        const auto Region=[](auto At,double Value,int N,int& I)
+        {
+            I=0;
+            while (I<N-2 && Value>At(I+1)) ++I;
+            return std::clamp((Value-At(I))/std::max(At(I+1)-At(I),.01),-.40,1.40);
+        };
+        int I,J,K;
+        const double C=Region([&](int N){return Base[N*NX*NY].X;},P.X,NZ,K);
+        auto Along=[&](int U,int V)
+        {
+            const int Lo=U+NX*(V+NY*K);
+            return Base[Lo]*(1-C)+Base[Lo+NX*NY]*C;
+        };
+        const double B=Region([&](int N){return Along(0,N).Z;},P.Z,NY,J);
+        const double A=Region([&](int N){return -((1-B)*Along(N,J).Y+B*Along(N,J+1).Y);},-P.Y,NX,I);
+        return {I+NX*(J+NY*K),float(A),float(B),float(C)};
+    }
+    Point Warp(Binding Q) const
+    {
+        auto Across=[&](int N)
+        {
+            const int J=Q.Index+N;
+            return Delta[J]*(1.-Q.A)+Delta[J+1]*Q.A;
+        };
+        auto Up=[&](int N){return Across(N)*(1.-Q.B)+Across(N+NX)*Q.B;};
+        return Up(0)*(1.-Q.C)+Up(NX*NY)*Q.C;
+    }
+    // Две плоскости сходятся на линии пластического сгиба. Координаты
+    // заломов заданы на исходном листе, поэтому не «плывут» после удара.
+    static double Fold(double X,double Left,double Peak,double Right)
+    {
+        return std::max(0.,X<Peak ? (X-Left)/(Peak-Left) : (Right-X)/(Right-Peak));
+    }
+
+    struct HoodStrip
+    {
+        double Lift[Width]{};
+        double Deck[Width]{};
+    };
+
+    // В soft.js восемь передних секций идут от кромки стекла до бампера.
+    // У каждой модели свои вылет носа, высота замка и ширина крыльев.
+    void Hood(double Y,HoodStrip& Out) const
+    {
+        const Point Hinge=Base[(NZ-9)*NX*NY+NX*(NY-1)], Lock=Base.back();
+        const double HalfWidth=Base[0].Y-3., Back=Hinge.X, Front=Lock.X-8.;
+        const double Span=Front-Back;
+        if (Span<60 || HalfWidth<50 || std::abs(Y)>=HalfWidth) return;
+        const double Side=Y/HalfWidth;
+        const double Start=Back+4.;
+        const double Peak=Back+.53*Span-.27*std::abs(Y)+.072*Y;
+        const double Valley=Back+.705*Span-.117*Y;
+        const double Lip=Valley+.49*(Front-Valley);
+        // Отдельный короткий сгиб перед замком. На усиленных кромках
+        // лонжероны забирают часть нагрузки, там лист поднимается меньше.
+        const double Edge=1.-Ramp(.64,.996,std::abs(Side));
+        Point Previous{},Moved{},Edges[Width];
+        double Length=0.,Crushed=0.;
+        int First=0,Last=0;
+        for (int I=0;I<Width;++I)
+        {
+            const double X=Location(I,0,0).X;
+            if (X<Back-Spacing.X || X>Front+Spacing.X) continue;
+            const double T=std::clamp((X-Back)/Span,0.,1.);
+            Out.Deck[I]=Hinge.Z+(Lock.Z-Hinge.Z)*T*T-2.*Side*Side;
+            Out.Lift[I]=Fold(X,Start,Peak,Valley)+(.29-.10*Side)*Fold(X,Valley,Lip,Front);
+            const Point P{X,Y,Out.Deck[I]}, Q=P+Warp(Bind(P));
+            if (First==0) First=I+1;
+            else
+            {
+                Edges[I]=Q-Moved;
+                Crushed+=Edges[I].Length();
+                Length+=(P-Previous).Length();
+            }
+            Previous=P;
+            Moved=Q;
+            Last=I;
+        }
+        // Восстанавливаем длину нейтральной линии по профилю смятого листа
+        // в трёх измерениях. Если лист только повернулся, запас длины нулевой.
+        const double Extra=Length-Crushed;
+        double Low=0.,High=std::min(38.,Span*.36);
+        if (Extra>1.5)
+        {
+            for (int K=0;K<9;++K)
+            {
+                const double HeightGuess=.5*(Low+High);
+                double Arc=0.;
+                for (int I=First;I<=Last;++I)
+                {
+                    Point D=Edges[I];
+                    D.Z+=HeightGuess*(Out.Lift[I]-Out.Lift[I-1]);
+                    Arc+=D.Length();
+                }
+                if (Arc<Length-1.5) Low=HeightGuess;
+                else High=HeightGuess;
+            }
+        }
+        const double Lift=Low*Edge*Ramp(1.5,5.,Extra);
+        for (double& V:Out.Lift) V*=Lift;
+    }
+
+    // Локальное укорочение между соседними сечениями, без жёсткого
+    // переноса и поворота. Залом крыла и загиб кромки у крепления бампера.
+    void Crease(Point& D,Point P,int I,int X) const
+    {
+        const int Prev=X>0, Next=X<Width-1;
+        const double DX=(Prev+Next)*Spacing.X;
+        const Point Edge=Point{DX,0,0}+Warp(Grid[I+Next])-Warp(Grid[I-Prev]);
+        const double Buckle=Ramp(.045,.58,1.-Edge.Length()/DX);
+        if (Buckle<=0) return;
+        const double Side=Ramp(47,79,std::abs(P.Y));
+        const double Outward=std::copysign(1.,P.Y);
+        const double End=Ramp(69,102,std::abs(P.X));
+        const double Inset=(P.X>0 ? Base.back().X : -Base.front().X)-std::abs(P.X);
+        const double Flange=Fold(Inset,-9.,16.+.16*(P.Z-40.),46.);
+        const double Arch=Fold(Inset,28.,55.-.35*std::clamp(P.Z-70.,-55.,55.),94.);
+        const double Rail=Ramp(25,54,P.Z)*(1.-Ramp(90,116,P.Z));
+        D.Y+=Outward*Side*End*Buckle*(Flange*6.8-Arch*4.6)*(.33+.67*Rail);
+        D.Z+=End*Buckle*(1.8*Flange+4.4*Arch)*Ramp(44,81,P.Z)*(P.X>0 ? Side : 1.);
+        const double Door=Fold(P.X,-65.,.57*(P.Z-53.),68.);
+        D.X+=Side*(1.-End)*Rail*Buckle*Door*3.6;
+    }
+    // Убираем высокочастотное дрожание при смятии ячейки до плоскости.
+    Point Column(int Index,int Stride,int Cell,int N,double Step,Point Basis) const
+    {
+        const int A=Index-(Cell>0 ? Stride : 0), B=Index+(Cell<N-1 ? Stride : 0);
+        return Basis+(Texels[B].Vector()-Texels[A].Vector())*(Stride/(Step*(B-A)));
+    }
+public:
+    void ClearScratches() { Scars.clear(); }
+    void CopyScratches(const Field& Other) { Scars=Other.Scars; }
+
+    // Метры Three.js. Slip — скорость контакта вдоль (Nz,0,-Nx).
+    // Ширина и прижим задают зону смятия, скорость скольжения — длину.
+    void Scratch(PosadkaSoft::Vec Contact,PosadkaSoft::Vec Normal,double Slip,double Speed,double WidthM)
+    {
+        const double Horizontal=std::hypot(Normal.X,Normal.Z), Slide=std::abs(Slip);
+        if (!(Contact.Squared()<36. && Normal.Squared()<1.e6 && Horizontal>.001 &&
+              Speed>.55 && Speed<1000. && Slide>.7 && Slide<1000. && WidthM>0 && std::isfinite(WidthM))) return;
+        const Point Inward{Normal.Z/Horizontal,-Normal.X/Horizontal,0.};
+        const Point Along=Point{Inward.Y,-Inward.X,0.}*(Slip<0 ? -1. : 1.);
+        const Point Start{100.*Contact.Z,-100.*Contact.X,100.*Contact.Y};
+        const double Radius=std::clamp(WidthM*100.,5.,36.);
+        const double Length=std::min(285.,Slide*(14.-6.*Ramp(2.,16.,Speed))+.46*Radius);
+        const double Pressure=Ramp(.7,3.7,Slide)*Ramp(.55,1.6,Speed)*(.53+.47*Ramp(1.5,10.,Speed));
+        const double Grade=.021*Along.X-.012*Along.Y;
+        if (Scars.empty()) Scars.resize(Band);
+        for (int Y=0;Y<Depth;++Y)
+        for (int X=0;X<Width;++X)
+        {
+            const Point Gap=Location(X,Y,0)-Start;
+            const double T=Gap.Dot(Along), Surface=std::abs(Gap.Dot(Inward));
+            const double Path=Ramp(-10.-.4*Radius,0.,T)*(1.-Ramp(.72*Length,Length+11.,T));
+            const double ContactMask=Path*(1.-Ramp(10.,28.+.5*Radius,Surface));
+            if (ContactMask<=0.) continue;
+            const double Centre=std::clamp(Start.Z+Grade*T,0.,170.);
+            for (int Z=0;Z<Height;++Z)
+            {
+                const double H=std::abs(Z*Spacing.Z-Centre);
+                const double Q=Pressure*ContactMask*(1.-Ramp(4.,13.+.39*Radius,H));
+                if (Q<=0.) continue;
+                auto& G=Scars[Offset(X,Y,Z)];
+                const double Add=(1.-G.Pressure)*Q;
+                G.Pressure+=float(Add);
+                G.Moment+=float(Add*Centre/170.);
+                G.DX+=float(Add*Inward.X);
+                G.DY+=float(Add*Inward.Y);
+            }
+        }
+    }
+
+    template<class Range> bool Init(const Range& Rest)
+    {
+        if (Rest.size()!=Count) return false;
+        ClearScratches();
+        Base.resize(Count);
+        Delta.resize(Count);
+        for (int N=0;N<Count;++N) Base[N]={100*Rest[N].Z,-100*Rest[N].X,100*Rest[N].Y};
+        Grid.resize(Band);
+        Texels.resize(4*Band);
+        for (int Z=0;Z<Height;++Z)
+        for (int Y=0;Y<Depth;++Y)
+        for (int X=0;X<Width;++X) Grid[Offset(X,Y,Z)]=Bind(Location(X,Y,Z));
+        return true;
+    }
+
+    template<class Range> bool Update(const Range& Frame)
+    {
+        return Update(Frame,[](Point,Point V){return V;});
+    }
+    template<class Range,class Bend> bool Update(const Range& Frame,Bend Adjust)
+    {
+        if (Base.size()!=Count || Frame.size()!=Count) return false;
+        for (int N=0;N<Count;++N)
+        {
+            const Point P{100*Frame[N].Z,-100*Frame[N].X,100*Frame[N].Y};
+            Delta[N]=P-Base[N];
+            if (!std::isfinite(Delta[N].X+Delta[N].Y+Delta[N].Z) || Delta[N].Dot(Delta[N])>62500) return false;
+        }
+        HoodStrip Strips[Depth];
+        for (int Y=0;Y<Depth;++Y) Hood(Location(0,Y,0).Y,Strips[Y]);
+        for (int Z=0;Z<Height;++Z)
+        for (int Y=0;Y<Depth;++Y)
+        for (int X=0;X<Width;++X)
+        {
+            const int N=Offset(X,Y,Z);
+            const Point P=Location(X,Y,Z);
+            Point D=Adjust(P,Warp(Grid[N]));
+            Crease(D,P,N,X);
+            if (!Scars.empty())
+            {
+                const auto& G=Scars[N];
+                // След в металле не зависит от частоты обновления поля.
+                D.X+=G.DX*(.31+1.07*G.Pressure);
+                D.Y+=G.DY*(.31+1.07*G.Pressure);
+            }
+            const auto& Strip=Strips[Y];
+            D.Z+=Strip.Lift[X]*Ramp(-26.,-5.,P.Z-Strip.Deck[X]);
+            D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
+            Texels[N]=Pack(D);
+        }
+        for (int Z=0;Z<Height;++Z)
+        for (int Y=0;Y<Depth;++Y)
+        for (int X=0;X<Width;++X)
+        {
+            const int N=Offset(X,Y,Z);
+            const Point L=Column(N,1,X,Width,Spacing.X,{1,0,0});
+            const Point W=Column(N,Width,Y,Depth,Spacing.Y,{0,1,0});
+            const Point H=Column(N,Width*Depth,Z,Height,Spacing.Z,{0,0,1});
+            const Point A=W.Cross(H), B=H.Cross(L), C=L.Cross(W);
+            // Кофакторы дают ту же нормаль, что обратная транспонированная матрица
+            // после нормализации. Не делим на почти нулевой объём смятого участка.
+            // При потере устойчивости ячейки перпендикуляр следует направлению
+            // деформированной поверхности, а не знаку объёма замятой ячейки.
+            Texels[N+Band]=Pack(A,Scars.empty() ? 0.f : Scars[N].Pressure);
+            Texels[N+2*Band]=Pack(B,Scars.empty() ? 0.f : Scars[N].Moment);
+            Texels[N+3*Band]=Pack(C);
+            const double Strain=std::max({std::abs(L.Length()-1),std::abs(W.Length()-1),
+                                          std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
+            Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
+        }
+        return true;
+    }
+
+    // Та же трилинейная выборка, что у материала. Нужна для ступиц и проверок без UE.
+    Point At(Point P,int Channel=0) const
+    {
+        if (Texels.empty() || Channel<0 || Channel>3) return {};
+        const double A=std::clamp((P.X+225)/Spacing.X,0.,Width-1.);
+        const double B=std::clamp((P.Y+100)/Spacing.Y,0.,Depth-1.);
+        const double C=std::clamp(P.Z/Spacing.Z,0.,Height-1.);
+        const int I=std::min(int(A),Width-2), J=std::min(int(B),Depth-2), K=std::min(int(C),Height-2);
+        Point V;
+        for (int Z=0;Z<=1;++Z)
+        for (int Y=0;Y<=1;++Y)
+        for (int X=0;X<=1;++X)
+        {
+            const double Weight=(X ? A-I : 1-(A-I))*(Y ? B-J : 1-(B-J))*(Z ? C-K : 1-(C-K));
+            V=V+Texels[Channel*Band+Offset(I+X,J+Y,K+Z)].Vector()*Weight;
+        }
+        return V;
+    }
+};
+}

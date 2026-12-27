@@ -1,0 +1,121 @@
+// Независимые вмятины и пластическая деформация балок на время сессии.
+// Только выбранная машина использует поле смещений для рендера и подвески.
+#pragma once
+#include "PosadkaLineup.h"
+#include "PosadkaSoft.h"
+#include "PosadkaPanels.h"
+#include "PosadkaBodyField.h"
+#include <array>
+#include <cstdint>
+#include <span>
+
+namespace PosadkaDamage
+{
+struct WheelDamage
+{
+    Point Shift;
+    double Toe;
+};
+
+inline WheelDamage AtStrut(const Field& Grid,int Corner,Point Strut)
+{
+    const auto D=Grid.At(Strut);
+    return {{std::clamp(.77*D.X,-24.,24.),std::clamp(.67*D.Y,-11.,11.),std::clamp(.14*D.Z,-1.,3.)},
+            std::clamp(.009*D.X*(Corner%2 ? 1. : -1.),-.24,.24)};
+}
+
+class Bodies
+{
+    struct Slot
+    {
+        PosadkaSoft::Body Shell;
+        PosadkaPanels::Rack Pieces;
+        bool Dented=false;
+    };
+    std::array<Slot,PosadkaLineup::Count> Cars;
+    int Model=0;
+
+public:
+    Field Grid;
+    static constexpr int Size=int(PosadkaDrive::Fleet.size());
+    static constexpr int Bytes=16+16*Field::Count+32*8363;
+    static constexpr const char* File(int I) { return I ? PosadkaDrive::Fleet[I].Type : "saray"; }
+
+    bool Load(int I,std::span<const std::uint8_t> Data)
+    {
+        if (I<0 || I>=Size || Data.size()!=Bytes || !Cars[I].Shell.Rest().empty()) return false;
+        // Ошибка комплектации архива тоже опасна. Все P35S имеют одну длину.
+        if (!Cars[I].Shell.Load(Data,PosadkaDrive::Fleet[I].Kg)) return false;
+        if (I==5) FitShell(Cars[I].Shell,I);
+        return true;
+    }
+    static void FitShell(PosadkaSoft::Body& Shell,int Version)
+    {
+        Shell.Refit(PosadkaLineup::Cars[Version].Spec.Kg,[Version](PosadkaSoft::Vec P)
+        {
+            if (PosadkaLineup::Offroad(Version))
+            {
+                P.Z*=1.87/2.06;
+                if (Version==9) P.Z+=.25*std::clamp(P.Z/.48,-1.,1.);
+                P.X*=1.68/1.62;
+                P.Y=.09+P.Y*1.07;
+            }
+            if (Version==PosadkaLineup::Matiz)
+            {
+                // Смещение осей и укороченные свесы M150. Положительная
+                // производная сохраняет порядок поперечных сечений балки.
+                const double X=P.Z;
+                P.Z=X>1.29 ? 1.0575+(X-1.29)*.972 : X< -1.17 ? -1.2875+(X+1.17)*.554 :
+                    std::lerp(-1.2875,1.0575,(X+1.17)/2.46);
+                P.X*=1.495/1.65; P.Y*=1.485/1.39;
+            }
+            if (Version==5) P.Z-=.168*std::clamp((std::abs(P.Z)-1.48)/.64,0.,1.)*(P.Z<0 ? -1. : 1.);
+            if (Version==7) P.Z-=std::clamp((-P.Z-.04)/.95,0.,1.)*
+                std::clamp((P.Y-.92)/.44,0.,1.)*.69;
+            if (Version==19) P.Y-=.03;
+            return P;
+        });
+    }
+
+    PosadkaSoft::Body& Shell() { return Cars[Model].Shell; }
+    PosadkaPanels::Rack& Panels() { return Cars[Model].Pieces; }
+    // Копирующий код вызывает Reset у копии. Исходная машина может быть помята.
+    const PosadkaSoft::Body& Source(int I) const { return Cars[I].Shell; }
+    bool Damaged() const { return Cars[Model].Dented; }
+    bool Select(int I,int Version=-1)
+    {
+        if (I<0 || I>=Size || Cars[I].Shell.Rest().size()!=Field::Count) return false;
+        if (Version<0) Version=I;
+        if (Version>=PosadkaLineup::Count || PosadkaLineup::Cars[Version].Base!=I) return false;
+        if (Version!=I && Cars[Version].Shell.Rest().empty())
+        {
+            Cars[Version].Shell=Cars[I].Shell;
+            FitShell(Cars[Version].Shell,Version);
+        }
+        Model=Version;
+        if(!Grid.Init(Shell().Rest())) return false;
+        Grid.CopyScratches(Panels().Wear);
+        return Grid.Update(Shell().Positions());
+    }
+    bool Refresh()
+    {
+        Grid.CopyScratches(Panels().Wear);
+        if (!Grid.Update(Shell().Positions())) return false;
+        Cars[Model].Dented=true;
+        return true;
+    }
+    void Repair()
+    {
+        Shell().Reset();
+        Panels().Reset();
+        Grid.ClearScratches();
+        Cars[Model].Dented=false;
+        Grid.Update(Shell().Rest());
+    }
+    WheelDamage AtStrut(int Corner,Point Strut) const
+    {
+        if (!Damaged()) return {};
+        return PosadkaDamage::AtStrut(Grid,Corner,Strut);
+    }
+};
+}

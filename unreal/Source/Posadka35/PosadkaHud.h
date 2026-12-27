@@ -1,0 +1,43 @@
+// Приборы водителя, подсказки мастерской и план Харовска с точками интереса.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "PosadkaHud.generated.h"
+
+class APosadkaMode;
+class UTexture2D;
+class FJsonObject;
+
+UCLASS()
+class POSADKA35_API APosadkaHud : public AHUD
+{
+    GENERATED_BODY()
+
+public:
+    virtual void DrawHUD() override;
+
+private:
+    struct FPlace
+    {
+        FVector2D Point;
+        FString Name;
+        bool bGarage;
+    };
+
+    TWeakPtr<FJsonObject> MapSource;
+    TArray<FVector2D> RoadSegments;
+    TArray<FPlace> Places;
+    FBox2D Bounds{ForceInit};
+    float Unit = 1.f;
+    UPROPERTY() UTexture2D* StampIcons = nullptr;
+    UPROPERTY() UTexture2D* Brands = nullptr;
+    UPROPERTY() TMap<int32,UTexture2D*> WrapCards;
+
+    void ReadMap(const TSharedPtr<FJsonObject>& Data);
+    void DrawMap(const APosadkaMode& Mode, float W, float H);
+    void Box(float X, float Y, float W, float H, FLinearColor Color);
+    void Line(FVector2D A, FVector2D B, FLinearColor Color, float Thickness);
+    void Label(const FString& Text, float X, float Y, float Size, FLinearColor Color,
+               float MaxWidth, bool bCentered = false);
+};

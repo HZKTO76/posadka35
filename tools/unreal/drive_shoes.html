@@ -1,0 +1,101 @@
+<style>
+#driveHud.painting #openWheels,#driveHud.wheeling :is(footer,#edge,#specs,#crashTest,#pauseDrive,#motorSound,#cameraMode,#openPaint){display:none}
+#driveHud.wheeling{background:linear-gradient(90deg,#04101dce,transparent 38%),linear-gradient(#071322a8,transparent 20%)}
+#driveHud.wheeling #openWheels{color:var(--black);background:var(--ice)}
+#driveHud.wheeling #openWheels kbd{border-color:#0a192663;color:inherit}
+#driveHud.wheeling header{top:4vh;font-size:clamp(12px,min(1vw,1.81vh),19px)}
+#driveHud.wheeling #garageCar{margin:.7em 0 0}
+#driveHud.wheeling #modelName{font-size:2.1em}
+#driveHud.wheeling #garageCar button:after{font:600 .43em/1 "Segoe UI",Arial;vertical-align:middle}
+#driveHud.wheeling #prevModel:after{content:' Q'}
+#driveHud.wheeling #nextModel:after{content:' E'}
+#driveHud.wheeling #garageCar button{width:1.86em}
+#wheelPanel{
+  pointer-events:auto;position:absolute;left:var(--pad);top:calc(4vh + 6.35em);
+  font-size:clamp(12px,min(1vw,1.81vh),19px);width:26.3em;max-width:26.8vw;
+  max-height:calc(93vh - 6.35em);overflow:auto;padding:1em 1.12em 1.05em;
+  color:#f4fbff;background:linear-gradient(143deg,#122c40f5,#061522ef 55%,#040e1af7);
+  border-left:2px solid var(--ice);box-shadow:0 12px 40px #00111c50;
+  scrollbar-color:#6faabb #08131d;
+}
+#driveHud #wheelPanel button{padding:0;height:2.55em;min-width:0;border-radius:2px;font-size:.96em;transition:border-color .13s}
+#driveHud #wheelPanel button:hover{border-color:#eefcff}
+#wheelPanel :is(.wheelLine,#wheelAxes,#wheelButtons,#wheelChoose){display:flex;align-items:center;gap:.52em}
+#wheelPanel .wheelLine{justify-content:space-between}
+#wheelPanel kbd{margin-right:.45em;font-size:.92em}
+#wheelMode{font-weight:850;letter-spacing:.015em;text-transform:uppercase;font-size:1.31em;font-style:italic}
+#driveHud #wheelPanel #wheelZoom{padding:0 .7em;height:2.25em}
+#wheelAxes{margin:.84em 0;gap:.36em}
+#wheelAxes button,#wheelButtons button{flex:1}
+#wheelParts{display:grid;gap:.23em}
+#driveHud #wheelParts button{
+  display:grid;grid-template-columns:41% 59%;align-items:center;text-align:left;
+  padding:0 .68em;height:2.68em;border:1px solid #cde9ff10;
+  background:#a9dfff0c;color:#bad0df;position:relative;
+}
+#wheelParts button b{font-weight:650;color:#fff;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wheelParts button span{font-size:.94em}
+#wheelParts .hasColor:before{content:'';display:inline-block;width:.82em;height:.82em;vertical-align:-.06em;margin-right:.48em;background:var(--chip);border:1px solid #a2b0b986;transform:skew(-11deg)}
+#driveHud #wheelParts button:hover:not([aria-pressed=true]){background:#253e51}
+#driveHud #wheelParts button[aria-pressed=true]{background:var(--ice);color:var(--black)}
+#driveHud #wheelParts [aria-pressed=true] b{color:var(--black)}
+#wheelParts .changed:before{content:'';height:1.45em;width:3px;position:absolute;left:0;background:#ffd38c}
+#wheelPart,#wheelCount{font-weight:700;font-size:.87em;letter-spacing:.12em;text-transform:uppercase;color:var(--ice)}
+#wheelCount{font-variant-numeric:tabular-nums;white-space:nowrap}
+#wheelChoose{margin:.75em 0 .12em;background:#00091061}
+#wheelChoose>div{flex:1;min-width:0}
+#wheelName{font-size:1.21em;letter-spacing:-.024em;line-height:1.4;font-weight:720;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#driveHud #wheelChoose button{height:3.96em;width:3.08em;display:grid;place-items:center;border-color:#79eaff94;color:var(--ice);background:#21405096}
+#driveHud #wheelChoose button:hover{background:var(--ice);color:var(--black)}
+#wheelChoose button:before{content:'';width:.82em;height:.82em;border-top:.21em solid;border-left:.21em solid;transform:translateX(18%) rotate(-45deg)}
+#wheelChoose #wheelNext:before{transform:translateX(-18%) rotate(135deg)}
+#wheelOptions{display:flex;align-items:center;margin-bottom:.48em}
+#driveHud #wheelOptions button{flex:1;height:1.72em;display:grid;align-items:center;background:none;border:none;padding:0 1px}
+#wheelOptions button:before{content:'';height:.32em;background:#587080}
+#wheelOptions button:hover:before{background:#fff}
+#wheelOptions [aria-pressed=true]:before{background:var(--ice);height:.58em}
+#wheelOptions.swatches button:before{height:1.1em;background:linear-gradient(149deg,#ffffff6b,transparent 50%,#0003 54%,transparent),var(--chip,#94a6ae);border:1px solid #ffffff47}
+#wheelOptions.swatches [aria-pressed=true]:before{outline:2px solid var(--ice);outline-offset:1px;z-index:1}
+#wheelOptions.swatches button:hover:before{border-color:white}
+#wheelPanel .wheelTips{font-size:.9em;color:#c3d9ea;margin-top:.84em}
+#wheelPanel #wheelButtons{margin-top:.55em}
+#driveHud #wheelAccept{background:var(--ice);color:var(--black)}
+#wheelAccept kbd{color:inherit;border-color:#07151a7a}
+#driveHud #wheelAccept:hover{background:white}
+#driveHud #wheelCompare{flex:1}
+#driveHud #wheelPanel #wheelFactory{padding:0 .8em}
+@media(max-height:700px){
+  #wheelPanel{top:calc(3vh + 5.6em);font-size:11px;max-height:calc(94vh - 5.6em)}
+  #driveHud.wheeling small{display:none}
+}
+</style>
+<section id="wheelPanel" aria-label="Настройка колёс" hidden>
+  <div class="wheelLine">
+    <b id="wheelMode">Колёса</b>
+    <button id="wheelZoom" aria-pressed="false"><kbd>I</kbd><span id="wheelZoomText">Крупный план</span></button>
+  </div>
+  <div id="wheelAxes" role="group" aria-label="Выбор оси">
+    <button id="wheelBoth">Обе оси</button>
+    <button id="wheelFront">Передняя</button>
+    <button id="wheelRear">Задняя</button>
+  </div>
+  <div id="wheelParts" role="group" aria-label="Детали колеса"></div>
+  <div id="wheelChoose">
+    <button id="wheelPrev" title="Предыдущий вариант (←)" aria-label="Предыдущий вариант"></button>
+    <div aria-live="polite">
+      <div class="wheelLine"><span id="wheelPart"></span><span id="wheelCount"></span></div>
+      <div id="wheelName"></div>
+    </div>
+    <button id="wheelNext" title="Следующий вариант (→)" aria-label="Следующий вариант"></button>
+  </div>
+  <div id="wheelOptions" role="group" aria-label="Все варианты выбранной детали"></div>
+  <div class="wheelLine">
+    <button id="wheelFactory"><kbd>Del</kbd>С завода</button>
+    <button id="wheelCompare" title="Удерживайте для сравнения" aria-pressed="false"><kbd>Пробел</kbd>Сравнить</button>
+  </div>
+  <div id="wheelButtons">
+    <button id="wheelCancel"><kbd>⌫</kbd>Отмена</button>
+    <button id="wheelAccept"><kbd>Enter</kbd>Сохранить</button>
+  </div>
+  <div class="wheelLine wheelTips"><span>↑ ↓ Деталь</span><span>← → Вариант</span><span>Tab Ось</span></div>
+</section>

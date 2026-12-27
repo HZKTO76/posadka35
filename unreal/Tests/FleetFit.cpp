@@ -1,0 +1,187 @@
+// c++ -std=c++20 -O2 unreal/Tests/FleetFit.cpp -o /tmp/fleet-fit
+// node tools/test/unreal-style.mjs /tmp/fleet-fit
+#include "../Source/Posadka35/PosadkaFleetFit.h"
+#include "../Source/Posadka35/PosadkaFleetWheels.h"
+#include "../Source/Posadka35/PosadkaRide.h"
+#include "ReadCatalog.h"
+#include <cassert>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+
+namespace
+{
+using namespace PosadkaStance;
+using PosadkaOrbit::Vec;
+
+Vec Center(int Id,bool Rear)
+{
+    constexpr Vec Front[]={{},{.691510737,.280800008,1.27},{.701519765,.280800008,1.29},
+        {.707212260,.280800008,1.295},{.717848379,.280800008,1.305},{.727474455,.280800008,1.30},
+        {.727769193,.280800008,1.305}};
+    constexpr Vec Back[]={{},{.692722920,.280800008,-1.15},{.704660990,.280800008,-1.17},
+        {.710060015,.280800008,-1.175},{.720410243,.280800008,-1.185},{.730199906,.280800008,-1.18},
+        {.730361555,.280800008,-1.185}};
+    if (PosadkaLineup::Offroad(Id) || Id==5 || Id==PosadkaLineup::Matiz)
+    {
+        const auto P=PosadkaLineup::Hub(Rear ? 3 : 1,Id);
+        return Vec{P.Y,P.Z,P.X}*.01;
+    }
+    return (Rear ? Back : Front)[PosadkaLineup::Cars[Id].Source];
+}
+
+// Независимая проверка опоры кастомной покрышки и ниши Нивы / M150.
+// Переводим реальные сечения в локальную систему кузова. Угол берём
+// между выборками FleetFit, обе стороны и обе оси проверяем раздельно.
+void Verify(const Motion& Ride,const PosadkaStyle::Catalog& C,const Fit& Map,int Id)
+{
+    const double Scale=PosadkaLineup::WheelScale(Id);
+    for (int I=0;I<4;++I)
+    {
+        const int Side=I%2 ? 1 : -1;
+        const auto Hub=C.WheelCenters[I>=2];
+        const auto Profile=Map.WheelProfile(C.WheelMesh(*C.Find("tyre"),I));
+        assert(!Profile.empty());
+        const double A=Ride.Angle(I),B=Ride.Camber(I);
+        double Bottom=100;
+        for (auto [Width,R]:Profile)
+        {
+            Width*=PosadkaLineup::WheelWidthScale(Id);
+            const double Radius=R*Scale;
+            Bottom=std::min(Bottom,Hub.Z+Ride.Lift[I]+Side*Width*std::sin(B)-Radius*std::cos(B));
+            for (int K=0;K<64;++K)
+            {
+                const double Phase=PosadkaOrbit::Pi*(K+.5)/64;
+                const double X=Radius*std::cos(Phase),Z=Radius*std::sin(Phase);
+                const double D=Side*Width*std::cos(B)-Z*std::sin(B);
+                const auto P=Ride.Body({
+                    Hub.X+X*std::cos(A)-D*std::sin(A),
+                    Side*Hub.Y+Ride.Side(I)+X*std::sin(A)+D*std::cos(A),
+                    Hub.Z+Ride.Lift[I]+Side*Width*std::sin(B)+Z*std::cos(B)},true);
+                const double Gap=std::hypot(P.X-Hub.X,std::max(0.,P.Z-Hub.Z));
+                if (PosadkaLineup::Offroad(Id)) assert(Gap<=40.8);
+                else if (Id==PosadkaLineup::Matiz) assert(Gap<=31.8);
+                else assert(Gap<=35.65);
+            }
+        }
+        assert(std::abs(Bottom+.4*Scale)<1.e-4);
+    }
+}
+
+// В координатах HUD панель заканчивается на x=427, правый край экрана — 1280.
+// Для общего плана и профиля проверяем габариты, включая свесы и рейлинги.
+void Framing(const PosadkaStyle::Catalog& Menu,int Id)
+{
+    Editor E;
+    E.Open(Menu,Id);
+    const auto Box=PosadkaLineup::Layout(Id).Parked;
+    for (bool Detail : {false,true})
+    {
+        E.Follow=Detail;
+        PosadkaOrbit::Camera Camera;
+        Camera.ShowCard(true,E.PanelShift);
+        Camera.Look(E.View(Menu));
+        const auto Frame=Camera.Tick(2.,16./9.,true);
+        const Vec Axis=Frame.Target-Frame.Eye;
+        const Vec Forward=Axis*(1./Axis.Length());
+        const double Flat=std::hypot(Axis.X,Axis.Y);
+        const Vec Right{-Axis.Y/Flat,Axis.X/Flat,0.};
+        const double Focal=640./std::tan(Frame.Fov*PosadkaOrbit::Pi/360.);
+        for (double X:{-Box.X,Box.X}) for (double Y:{-Box.Y,Box.Y}) for (double Z:{0.,2.*Box.Z})
+        {
+            const auto Ray=Vec{X,Y,Z}-Frame.Eye;
+            assert(Ray.Dot(Forward)>0.);
+            const double Pixel=640.+Focal*Ray.Dot(Right)/Ray.Dot(Forward);
+            assert(Pixel>450. && Pixel<1250.);
+        }
+    }
+}
+
+void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
+{
+    const FleetFit Body{Id,&Map};
+    PosadkaStyle::FleetWheels Wheels;
+    assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz));
+    auto& C=Wheels.Menu;
+    if (Id==PosadkaLineup::Matiz)
+    {
+        assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2);
+        const auto& Rim=*C.Find("rims");
+        const auto& Rubber=*C.Find("tyre");
+        for (int I=0;I<4;++I)
+        {
+            assert(Wheels.Mesh(Rim,I)==PosadkaFactory::Compact(I,2));
+            assert(Wheels.Mesh(Rubber,I).empty());
+        }
+        C.Installed.at("rimFace")=2;
+        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::Compact(1));
+        assert(Wheels.Mesh(Rubber,3).empty());
+        for (int Size=1;Size<4;++Size)
+        {
+            C.Installed.at("rimSize")=Size;
+            assert(Wheels.Mesh(Rim,0)==PosadkaFactory::Compact(0,Size));
+            assert(Wheels.Mesh(Rim,2)==PosadkaFactory::Compact(2,2));
+        }
+        C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
+        assert(Wheels.Original(0) && Wheels.Original(1));
+    }
+    Framing(C,Id);
+    const auto Standard=Body.Solve({},C,0,0);
+    assert(Standard.Drop==0 && Standard.MaxDrop>3.6 && Standard.MaxDrop<8.);
+    for (auto Lift:Standard.Lift) assert(Lift==0.);
+    Setup Low{{50,0,0,0,0,0}},Wide{{50,0,20,20,0,0}},Lean{{50,0,20,20,20,20}};
+    assert(Body.Solve(Low,C,0,0).Drop==Standard.MaxDrop);
+    assert(Body.Solve(Wide,C,0,0).Drop<Standard.MaxDrop);
+    const auto Angled=Body.Solve(Lean,C,0,0);
+    assert(Angled.Drop<Standard.MaxDrop && Angled.Lift[0]>.35 && Angled.Lift[0]<1.1);
+    Map.Bent[0]={1.,1.,2.,.12};
+    const auto Hit=Body.Solve(Low,C,0,0);
+    assert(Hit.MaxDrop<Standard.MaxDrop && Hit.MaxDrop>=Standard.MaxDrop-3.);
+    Map.Bent={};
+    assert(Body.Solve(Low,C,0,0).Drop==Standard.MaxDrop);
+    const auto Turn=Body.Solve(Lean,C,-.73,-.52);
+    assert(std::abs(Turn.Drop-Body.Solve(Lean,C,.52,.73).Drop)<1.e-6);
+
+    // Первая ось с другим комплектом. Наклон заднего колеса и его опора не меняются.
+    double Min=100,Max=-100;
+    for (int Tyre=0; Tyre<11; ++Tyre)
+    for (int Size=0; Size<4; ++Size)
+    for (int P:{-10,0,10})
+    {
+        C.Installed.at("tyre")=Tyre;
+        C.Installed.at("rimSize")=Size;
+        C.Installed.at("rims")=(Tyre+11*Size)%23;
+        Lean.Value[1]=P;
+        const auto M=Body.Solve(Lean,C,.52,.73);
+        assert(M.Lift[2]==Angled.Lift[2] && M.Lift[3]==Angled.Lift[3]);
+        assert(M.Lift[0]>.3 && M.Lift[0]<1.6);
+        assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>-3. && M.Drop<8.);
+        Min=std::min(Min,M.Drop);
+        Max=std::max(Max,M.Drop);
+    }
+    Motion Ride;
+    for (const char* Key:{"tyre","tyre.rear"}) C.Installed.at(Key)=3;
+    for (const char* Key:{"rims","rims.rear"}) C.Installed.at(Key)=5;
+    for (int Frame=0;Frame<=90;++Frame)
+    {
+        Lean.Value[1]=Frame<30 ? 10 : -10;
+        Ride.Step(Body,C,Frame<60 ? Lean : Low,1./30,Frame<45 ? 1 : -1);
+        assert(Ride.Drop<=Ride.Limit && Ride.Pivot==C.WheelCenters[0].Z);
+        Verify(Ride,C,Map,Id);
+    }
+    std::cout<<Id<<" lift "<<Angled.Lift[0]<<" factory "<<Standard.MaxDrop<<" wide "<<Body.Solve(Wide,C,0,0).Drop
+             <<" extreme "<<Min<<".."<<Max<<std::endl;
+}
+}
+
+int main(int Argc,char** Argv)
+{
+    PosadkaStickers::Editor Stamps;
+    const auto C=PosadkaFixture::Read(Stamps);
+    std::ifstream File(Argc>1 ? Argv[1] : "unreal/Content/PosadkaData/runtime/stance.bin",std::ios::binary);
+    std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>{File},{});
+    PosadkaStance::Fit Map;
+    assert(Map.Load(Bytes));
+    Framing(C,0);
+    for (int I=1;I<PosadkaLineup::Count;++I) Check(C,Map,I);
+}

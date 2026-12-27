@@ -1,0 +1,286 @@
+// Текстура смещений принадлежит одному кузову. Обновляется один раз
+// за игровой кадр, пока решётка движется. Смена деталей не требует копии поля.
+#include "PosadkaCar.h"
+#include "PosadkaDamageGpu.h"
+#include "PosadkaBench.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Math/Float16.h"
+#include "Math/RotationMatrix.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "RHITypes.h"
+#include "TextureResource.h"
+
+namespace
+{
+using FCrashGrid=PosadkaDamage::Field;
+struct FCrashUpload
+{
+    FUpdateTextureRegion2D Area{0,0,0,0,FCrashGrid::Width,FCrashGrid::Rows};
+    TArray<FFloat16> Pixels;
+};
+}
+
+bool APosadkaCar::LoadBody()
+{
+    TArray<uint8> Bytes;
+    for (int32 I=0;I<PosadkaDamage::Bodies::Size;++I)
+    {
+        const FString File=FString(UTF8_TO_TCHAR(PosadkaDamage::Bodies::File(I)))+TEXT(".soft");
+        const FString Name=FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime") / File;
+        if (!FFileHelper::LoadFileToArray(Bytes,*Name) ||
+            !Bodies.Load(I,{Bytes.GetData(),std::size_t(Bytes.Num())})) return false;
+    }
+    CrashField=PosadkaDamage::CreateTexture();
+    return CrashField!=nullptr;
+}
+
+UTexture2D* PosadkaDamage::CreateTexture()
+{
+    auto* CrashField=UTexture2D::CreateTransient(FCrashGrid::Width,FCrashGrid::Rows,PF_FloatRGBA);
+    if (!CrashField) return nullptr;
+    CrashField->SRGB=false;
+    CrashField->NeverStream=true;
+    CrashField->AddressX=TA_Clamp;
+    CrashField->AddressY=TA_Clamp;
+    CrashField->Filter=TF_Bilinear;
+    CrashField->UpdateResource();
+    return CrashField;
+}
+
+void APosadkaCar::SetMount(int32 I,const FVector& Local)
+{
+    Rest[I]=Local;
+    FitTyre(I);
+    const FQuat Turn=HubAngle(I);
+    const FVector Centre=WheelBase(I)+Shift[I]+FVector(0,0,Travel[I]);
+    Wheels[I]->SetRelativeLocationAndRotation(Centre,Turn*FQuat(FVector::RightVector,Spin[I]));
+    Hubs[I]->SetRelativeLocationAndRotation(Centre,Turn);
+}
+
+void APosadkaCar::AlignMounts()
+{
+    for (int32 I=0;I<4;++I)
+    {
+        const double Side=I%2 ? 1 : -1;
+        // Центр пятна деформации на стойке выше и ближе к внешней кромке, чем ось колеса.
+        const auto P=WheelBase(I);
+        const auto Strut=Ride.Body({P.X+(I<2 ? 12. : -12.),P.Y,P.Z+15.},true);
+        const auto Damage=Bodies.AtStrut(I,{Strut.X,Strut.Y,Strut.Z});
+        const auto D=Damage.Shift;
+        const double PreviousZ=Shift[I].Z;
+        Shift[I]=FVector(D.X,D.Y,D.Z);
+        // Обновление поля после физического шага не отрывает шину от опоры.
+        Travel[I]=FMath::Clamp(Travel[I]+PreviousZ-Shift[I].Z,-100.*Drive.Rebound(),100.*Drive.Compression());
+        Toe[I]=Damage.Toe;
+        const double Edge=VehicleIndex ? PosadkaLineup::Layout(Variant).Extent.Y : 84.;
+        const double Arch=VehicleIndex ? Rest[I].Z*2.+2. : 58.;
+        const auto Lip=IsDamaged() ? Bodies.Grid.At({Strut.X,Edge*Side,Arch}) : PosadkaDamage::Point{};
+        ClearanceMap.Bent[I]={Shift[I].X-Lip.X,Shift[I].Y-Lip.Y,-Lip.Z,Toe[I]};
+    }
+    Drive.FrontToe=.5*(Toe[0]+Toe[1]);
+    Drive.RearToe=.5*(Toe[2]+Toe[3]);
+}
+
+void APosadkaCar::BindDamage(UStaticMeshComponent* Only)
+{
+    // Навесные детали стоят дочерними компонентами своих панелей. При отрыве
+    // они должны получить застывшую деформацию, как и сама панель.
+    TArray<USceneComponent*> Targets;
+    if (Only)
+    {
+        Only->GetChildrenComponents(false,Targets);
+        Targets.Add(Only);
+    }
+    else Body->GetChildrenComponents(true,Targets);
+    for (USceneComponent* Part : Targets)
+    {
+        auto* Mesh=Cast<UStaticMeshComponent>(Part);
+        if (!Mesh || !Mesh->GetStaticMesh()) continue;
+        bool Deform=false;
+        for (int32 I=0;I<Mesh->GetNumMaterials();++I)
+        {
+            auto* M=Mesh->GetMaterial(I);
+            if (!M || !M->GetMaterial() || !M->GetMaterial()->GetName().StartsWith(TEXT("M_Crash"))) continue;
+            Deform=true;
+            auto* D=Cast<UMaterialInstanceDynamic>(M);
+            if (!D && IsDamaged()) D=Mesh->CreateDynamicMaterialInstance(I);
+            if (!D) continue;
+            UTexture2D* Texture=CrashField;
+            bool Enabled=IsDamaged();
+            for (int32 K=0;K<PosadkaPanels::Rack::Count;++K)
+            {
+                if(Mesh!=Skin[K] && Mesh->GetAttachParent()!=Skin[K]) continue;
+                if(TornField[K]) Texture=TornField[K];
+                if((K==3 || K==4) && Bodies.Panels().Get(K,{}).Mode>=2) Enabled=false;
+            }
+            if (IsDamaged()) D->SetTextureParameterValue(TEXT("CrashField"),Texture);
+            D->SetScalarParameterValue(TEXT("CrashEnabled"),Enabled ? 1.f : 0.f);
+        }
+        if (Deform)
+        {
+            const double Radius=FMath::Max(1.,double(Mesh->GetStaticMesh()->GetBounds().SphereRadius));
+            Mesh->SetBoundsScale(IsDamaged() ? float(1+140./Radius) : 1.f);
+        }
+    }
+}
+
+void APosadkaCar::Panels(const TArray<UStaticMeshComponent*>& Pieces)
+{
+    static_assert(UE_ARRAY_COUNT(Skin)==PosadkaPanels::Rack::Count);
+    static_assert(UE_ARRAY_COUNT(TornField)==PosadkaPanels::Rack::Count);
+    const bool Mounted=Pieces.Num()==PanelMeshes;
+    check(Mounted || Pieces.IsEmpty());
+    EngineFrame=Mounted ? Pieces[3] : nullptr;
+    for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
+    {
+        Skin[I]=Mounted ? Pieces[I<3 ? I : I+1] : nullptr;
+        if (!Mounted) TornField[I]=nullptr;
+    }
+    SyncPanels();
+}
+
+void APosadkaCar::SyncPanels()
+{
+    if (!EngineFrame) return;
+    auto& Rack=Bodies.Panels();
+    const FVector At=GetActorLocation()*.01;
+    const double Heading=FMath::DegreesToRadians(GetActorRotation().Yaw);
+    const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,Heading,Drive.Vx,Drive.Vy};
+    const FQuat Level(FVector::UpVector,Heading);
+    const auto Axis=[](PosadkaSoft::Vec V){return FVector(V.Z,-V.X,V.Y);};
+    // «Сарай» при осмотре двигателя использует выбранные агрегаты из тюнинга.
+    EngineFrame->SetVisibility(VehicleIndex!=0 || (Skin[0] && IsDamaged()));
+    for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
+    {
+        auto* Part=Skin[I];
+        if (!Part) continue;
+        const auto P=Rack.Get(I,Here);
+        if (!P.Mode) continue;
+        if ((I==3 || I==4) && P.Mode>=2)
+        {
+            for (int32 J=0;J<Part->GetNumMaterials();++J)
+                if(auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J)))
+                    MID->SetScalarParameterValue(TEXT("CrashEnabled"),0.f);
+        }
+        if (!TornField[I])
+        {
+            if (const auto* Field=Rack.Frozen(I))
+            {
+                if (auto* Texture=PosadkaDamage::CreateTexture())
+                {
+                    TornField[I]=Texture;
+                    PosadkaDamage::Upload(Texture,*Field);
+                    BindDamage(Part);
+                }
+            }
+        }
+        const FQuat Spin=FRotationMatrix::MakeFromXZ(Axis(P.Forward),Axis(P.Up)).ToQuat();
+        const FVector Offset=Axis(P.Origin)*100.;
+        if (P.Mode>=2)
+            Part->SetWorldLocationAndRotation(GetActorLocation()+Level.RotateVector(Offset),Level*Spin);
+        else Part->SetRelativeLocationAndRotation(Offset,Spin);
+    }
+}
+
+void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
+{
+    if (!CrashField) return;
+    Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius);
+    if (!Bodies.Shell().Active()) return;
+    Bodies.Panels().Hit(PosadkaPanels::Profile(Variant,VehicleIndex),{-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);
+    ImpactCooldown=.085;
+    ImpactAudio.Hit(Speed,Radius);
+}
+
+void APosadkaCar::UpdateDamage()
+{
+    const bool bFirst=!IsDamaged();
+    if (!Bodies.Refresh()) { Repair(); return; }
+    UploadDamage();
+    if (bFirst) BindDamage();
+    AlignMounts();
+}
+
+void APosadkaCar::UploadDamage()
+{
+    PosadkaDamage::Upload(CrashField,Bodies.Grid);
+}
+
+void PosadkaDamage::Upload(UTexture2D* Texture,const Field& Grid)
+{
+    auto Copy=MakeShared<FCrashUpload,ESPMode::ThreadSafe>();
+    Copy->Pixels.SetNumUninitialized(int32(Grid.Texels.size()*4));
+    FFloat16* Dest=Copy->Pixels.GetData();
+    for (const auto& P : Grid.Texels)
+    {
+        *Dest++=FFloat16(P.X);
+        *Dest++=FFloat16(P.Y);
+        *Dest++=FFloat16(P.Z);
+        *Dest++=FFloat16(P.A);
+    }
+    // Буфер освобождается в потоке рендера после чтения, не в игровом Tick.
+    Texture->UpdateTextureRegions(0,1,&Copy->Area,FCrashGrid::Width*8,8,
+        reinterpret_cast<uint8*>(Copy->Pixels.GetData()),[Copy](uint8*,const FUpdateTextureRegion2D*){ (void)Copy; });
+}
+
+void APosadkaCar::BenchImpact(int32 Index)
+{
+    if (!bParked || Index<0 || Index>=int32(std::size(PosadkaDamage::Bench))) return;
+    const auto& Test=PosadkaDamage::Bench[Index];
+    const auto Local=[](PosadkaDamage::Point V){return FVector(V.Z,-V.X,V.Y);};
+    bSlowImpact=true;
+    Crash(Local(Test.Centre),Local(Test.Normal),Test.Speed,Test.Radius,Test.Slip);
+}
+
+void APosadkaCar::Repair()
+{
+    if (Drive.Tyres.Overturned) Body->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
+    const auto Rims=Drive.Tyres.RimRadius;
+    Drive.Tyres={};
+    Drive.Tyres.RimRadius=Rims;
+    TyreSets[Variant]=Drive.Tyres;
+    for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
+    {
+        if (Skin[I] && Bodies.Panels().Broken(I)) Skin[I]->SetRelativeTransform(FTransform::Identity);
+        TornField[I]=nullptr;
+    }
+    Bodies.Repair();
+    SyncPanels();
+    DrawSparks();
+    bSlowImpact=false;
+    ImpactCooldown=0;
+    ImpactAudio.Reset();
+    AlignMounts();
+    for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
+    BindDamage();
+}
+
+bool APosadkaCar::TestDamage()
+{
+    if (!CrashField || CrashField->GetSizeX()!=32 || CrashField->GetSizeY()!=1024 || CrashField->SRGB) return false;
+    Crash(FVector(2.15,.58,.45),FVector(-1,0,0),19,.19);
+    Bodies.Shell().Step(.12);
+    UpdateDamage();
+    int32 Checked=0;
+    bool Ok=IsDamaged() && Bodies.Grid.At({204,58,50}).X<-7;
+    for (USceneComponent* Part : Body->GetAttachChildren())
+    {
+        auto* Mesh=Cast<UStaticMeshComponent>(Part);
+        if (!Mesh) continue;
+        for (int32 I=0;I<Mesh->GetNumMaterials();++I)
+        {
+            auto* M=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(I));
+            Ok &= M && M->K2_GetTextureParameterValue(TEXT("CrashField"))==CrashField &&
+                       M->K2_GetScalarParameterValue(TEXT("CrashEnabled"))>.5f;
+            ++Checked;
+        }
+    }
+    Repair();
+    return Ok && Checked>0 && !IsDamaged() && !Bodies.Shell().Active() && Shift[1].IsNearlyZero();
+}

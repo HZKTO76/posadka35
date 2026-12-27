@@ -1,0 +1,2414 @@
+"""Импорт PNG и сборка материалов «Посадки 35» в Unreal Editor 5.6.
+
+Запуск из UnrealEditor-Cmd с -run=pythonscript -script=".../make_materials.py".
+В проекте должны быть включены PythonScriptPlugin и EditorScriptingUtilities.
+"""
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import struct
+
+import unreal as ue
+
+
+TEXTURES = "/Game/Posadka/Textures"
+MATERIALS = "/Game/Posadka/Materials"
+HERO = "/Game/Posadka/Hero"
+HERO_MAPS = {
+    "Body": ("body", "body_n"),
+    "Face": ("face", "face_n", "face_r"),
+    "Hair": (), "Detail": (), "Eye": (),
+}
+STAMP = "Posadka35Generated"
+WEATHER = "/Game/Posadka/MPC_Weather"
+WEATHER_SCALARS = ("RoadWetness", "RainAmount", "RainSeconds")
+# UV1.y хранит общую яркость в линейном HDR. Вершины процедурной сетки
+# передают RGB и непрозрачность в четырёх байтах. Глубина смягчает пересечения.
+RAIN_PARTICLE = """
+float2 d = abs(UV0*2.0-1.0);
+float radius2 = dot(d,d);
+float shape;
+float soft = saturate(SoftDepth);
+if (Meta.x < 0.5)
+{
+    float profile = d.x / max(0.05,1.0-0.88*d.y);
+    shape = (1.0-smoothstep(0.08,1.0,profile))*(1.0-smoothstep(0.32,1.0,d.y));
+    soft = saturate(soft*2.0);
+}
+else if (Meta.x < 1.5)
+{
+    float fog = saturate(1.0-radius2);
+    shape = fog*fog*fog;
+}
+else
+{
+    shape = (1.0-smoothstep(0.32,1.0,radius2))*(1.0-0.30*saturate(radius2));
+    soft = saturate(soft*6.0);
+}
+return float4(Pigment.rgb*clamp(Meta.y,1.0,16000.0),saturate(Coverage)*shape*soft);
+"""
+# Обе сетки меняют положение удара после угасания волны. За 1024 секунды
+# набегает целое число циклов, в том числе в момент сброса игровых часов.
+ROAD_RINGS = """
+#if PIXELSHADER && !RAYTRACINGSHADER
+float active = saturate(Amount)*slope*(0.12*film+0.88*pool)*(1.0-smoothstep(0.004,0.024,pixel));
+[branch] if (active > 0.001)
+{
+    float2 waves = float2(0,0);
+    [unroll] for (uint passIndex=0; passIndex<2; ++passIndex)
+    {
+        float scaleM = passIndex==0 ? 0.62 : 0.49;
+        float2 grid = (passIndex==0 ? p : q+float2(2.31,-1.77))/scaleM;
+        uint2 cell = asuint(int2(floor(grid)));
+        uint seed = cell.x*0x8da6b343u ^ cell.y*0xd8163841u;
+        seed = (seed ^ (seed>>16u))*0x7feb352du;
+        float cycle = Seconds*(passIndex==0 ? 1.5 : 1.0);
+        float clock = frac(cycle)+(seed&65535u)/65536.0;
+        float age = frac(clock);
+        uint tick = uint(floor(cycle)+floor(clock)) % (passIndex==0 ? 1536u : 1024u);
+        uint h = (seed ^ (tick*0x9e3779b9u))*0x846ca68bu;
+        h ^= h>>16u;
+        float2 jitter = float2(h&255u,(h>>8u)&255u)/255.0-0.5;
+        float2 offset = frac(grid)-0.5-0.38*jitter;
+        float r = max(length(offset),0.0001);
+        float t = age*(1.0+0.25*float((h>>16u)&255u)/255.0);
+        float life = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.32,0.96,t));
+        float dx = (r-0.25*t)*scaleM;
+        float envelope = saturate(1.0-abs(dx)/0.031);
+        float wave = sin(245.0*dx)*envelope*envelope*life;
+        float2 radial = offset/r;
+        if (passIndex!=0) radial = float2(0.8*radial.x+0.6*radial.y,0.8*radial.y-0.6*radial.x);
+        waves += radial*wave;
+    }
+    RippleWS = float3(waves*(active*0.115),0.0);
+}
+#endif
+"""
+# Капли прилипают к лаку автомобиля в его локальных координатах. На двери
+# форма вытягивается вниз. Не влияют на выбор зоны винила и координаты саржи.
+RAIN_BEADS = """
+#if PIXELSHADER && !RAYTRACINGSHADER
+[branch] if (Amount <= 0.0) return float3(0,0,0);
+float sizeCM = max(length(ddx(LocalCM)),length(ddy(LocalCM)));
+float visible = saturate(Amount)*(1.0-smoothstep(0.038,0.26,sizeCM));
+[branch] if (visible <= 0.0) return float3(0,0,0);
+float3 n = normalize(LocalNormal);
+float3 axis = abs(n);
+bool top = axis.z >= max(axis.x,axis.y);
+bool endFace = axis.x > axis.y;
+float2 p = top ? LocalCM.xy : (endFace ? LocalCM.yz : LocalCM.xz);
+float2 grid = p*float2(1.6,top ? 1.6 : 1.05);
+grid += 0.38*sin(grid.yx*float2(0.73,0.59));
+uint2 cell = asuint(int2(floor(grid)));
+uint seed = cell.x*0x8da6b343u ^ cell.y*0xd8163841u;
+seed = (seed ^ (seed>>16u))*0x7feb352du;
+uint h = (seed ^ (seed>>15u))*0x846ca68bu;
+float radius = 0.065+0.15*float((h>>16u)&255u)/255.0;
+float2 jitter = float2(h&255u,(h>>8u)&255u)/255.0-0.5;
+float2 center = 0.5+jitter*(0.90-2.0*radius);
+float phase = frac(Seconds*(0.125+0.0625*float((h>>24u)&3u)));
+float age = frac(phase+float(seed&255u)/255.0);
+float life = smoothstep(0.0,0.08,age)*(1.0-smoothstep(0.78,1.0,age));
+life *= smoothstep(0.25,0.47,float(h>>26u)/63.0);
+if (!top) center.y -= 0.085*(age*age-0.5);
+float2 offset = (frac(grid)-center)/radius;
+float dist = dot(offset,offset);
+float blur = clamp(sizeCM/radius,0.12,0.85);
+float edge = 1.0-smoothstep(1.0-blur,1.0+blur,dist);
+float2 bead = offset*(0.56*edge*life*visible);
+float3 bump = top ? float3(bead,0.0) : (endFace ? float3(0.0,bead) : float3(bead.x,0.0,bead.y));
+return bump-n*dot(bump,n);
+#else
+return float3(0,0,0);
+#endif
+"""
+# У старого экспорта нет roadSurface. Принимаем только проверенные пары PNG
+# исходных asphc/asphn и dirtc/dirtn, использованные исключительно в секциях города.
+LEGACY_ROADS = {
+    ("t_1f5094035656a0a4", "n_857d569dbe409fde"): "road",
+    ("t_563dc398b6bc947b", "n_268945728feb75c5"): "dirt",
+}
+# Четыре масштаба непрерывного шума без дополнительных текстур.
+SURFACE_NOISE = """
+float2 p = WorldCM.xy * 0.01;
+float2 q = float2(0.8*p.x - 0.6*p.y, 0.6*p.x + 0.8*p.y);
+float4 u = float4(p.x, q.x, p.y, q.y) * scales;
+float4 v = float4(p.y, q.y, -p.x, -q.x) * scales;
+uint4 x = asuint(int4(floor(u)));
+uint4 y = asuint(int4(floor(v)));
+float4 fx = frac(u), fy = frac(v);
+fx = fx*fx*(3.0 - 2.0*fx);
+fy = fy*fy*(3.0 - 2.0*fy);
+
+// Four noise scales in parallel, no extra textures or repeated road UV.
+float4 corner[4];
+[unroll] for (uint i=0; i<4; ++i)
+{
+    uint4 h = ((x + (i & 1u))*0x8da6b343u) ^ ((y + (i >> 1u))*0xd8163841u);
+    h = (h ^ (h >> 16u))*0x7feb352du;
+    h = (h ^ (h >> 15u))*0x846ca68bu;
+    corner[i] = float4(h >> 8u) * (1.0 / 16777216.0);
+}
+float4 noise4 = lerp(lerp(corner[0],corner[1],fx),lerp(corner[2],corner[3],fx),fy);
+float edge = 0.0, slope = 1.0;
+#if PIXELSHADER
+    // Suppress subpixel islands and specular shimmer on the horizon.
+    float pixel = length(fwidth(p));
+    noise4 = lerp(noise4, 0.5, smoothstep(0.18, 0.82, scales * pixel));
+    edge = min(pixel*0.12, 0.075);
+    float3 face = cross(ddx(WorldCM), ddy(WorldCM));
+    float up = abs(face.z)*rsqrt(max(dot(face,face), 1.e-12));
+    slope = smoothstep(0.955,0.997,up);
+#endif
+"""
+# Каналы: множитель альбедо, шероховатость, степень сглаживания нормали.
+# Дополнительный выход RippleWS содержит наклон воды в мировых координатах.
+# Сетка мировых координат непрерывна на границах участков и перекрёстках.
+ROAD_FILM = """
+RippleWS = float3(0,0,0);
+float rain = saturate(Wetness);
+float4 scales = 1.0 / float4(4.25, 1.35, 0.32, 0.071);
+""" + SURFACE_NOISE + """
+// The asphalt texture is sRGB 61/60/58 at the mean, or 0.046 in linear
+// light. Use the actual filtered aggregate and normal, not a second UV tile.
+float stripe = saturate(PigmentGain-1.0);
+float luma = dot(StoneColor.rgb,float3(.2126,.7152,.0722));
+float mineral = smoothstep(0.029,0.067,luma);
+float grit = smoothstep(0.013,0.142,length(StoneNormal.xy));
+float aggregateVar = dot(noise4-0.5,float4(0.34,0.23,0.15,0.08));
+float pores = (grit-0.45)*0.12+(mineral-0.50)*0.11;
+float asphalt = 1.0-Dirt;
+float textureGain = 1.0 + aggregateVar*lerp(1.0,0.53,Dirt) + asphalt*pores;
+// The stripe loses pigment at exposed stones, without opening geometry.
+float worn = stripe*smoothstep(0.55,0.92,0.61*grit+0.39*noise4.w);
+PigmentGain *= lerp(textureGain,1.0+aggregateVar*0.30,stripe)*(1.0-0.42*worn);
+float dry = lerp(0.714+pores+0.22*aggregateVar,0.824+0.12*aggregateVar,stripe);
+SourceRough = lerp(SourceRough,clamp(dry*SourceRough/(1.0-0.2*stripe),0.52,0.92),asphalt);
+[branch] if (rain <= 0.0) return float3(PigmentGain, SourceRough, 0.0);
+float gate = smoothstep(0.13, 0.98, rain);
+float level = dot(noise4,float4(0.52,0.32,0.12,0.04)) - 0.17*(1.0-gate);
+float film = gate*smoothstep(0.31,0.58,level);
+float pool = slope*gate*smoothstep(0.56-edge,0.625+edge,level)*lerp(1.0,0.70,Dirt);
+float value = lerp(1.0,lerp(0.72,0.55,Dirt),rain)*(1.0-0.16*film)*(1.0-0.31*pool);
+float roadRough = lerp(SourceRough,lerp(0.54+0.48*pores,0.66,Dirt),rain);
+roadRough = lerp(roadRough,lerp(0.305,0.46,Dirt),film);
+roadRough = lerp(roadRough,lerp(0.115,0.21,Dirt),pool);
+float relief = (1.0-0.19*rain)*(1.0-0.50*film)*(1.0-0.94*pool);
+// The pale binder absorbs less light than wet bitumen. Keep the same
+// normal and puddle roughness on both sides of a stripe.
+value *= 1.0 + 0.72*rain*stripe;
+""" + ROAD_RINGS + """
+return float3(value*PigmentGain, roadRough, 1.0-relief);
+"""
+# В wheelfinish.js одна карта 2048×512 используется и для цвета, и
+# для рельефа высотой 1,75 мм. UV0 хранит обхват и поперечный профиль.
+# Используем физическую длину производных в сантиметрах, чтобы более
+# узкая боковина большого диска не меняла высоту клейма пресс-формы.
+# Смещение в сантиметрах сетки. CPD 0 — изменение высоты центра колеса.
+# Внизу протектор опирается на плоскость, резина у обода остаётся на месте.
+# Локальное направление вниз вращается против спиц вместе с локальными осями.
+TYRE_CONTACT = r"""
+if (DropCM <= 0.0) return float3(0.,0.,0.);
+float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
+float bottom = dot(LocalCM.xz,down);
+float floorCM = 28.48 - DropCM;
+float push = max(0.,bottom-floorCM);
+float wall = smoothstep(floorCM-3.5,floorCM+1.1,bottom);
+float side = smoothstep(4.,8.6,abs(LocalCM.y));
+float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
+return float3(-down.x*push,bulge,-down.y*push);
+"""
+
+TYRE_SKIN = """
+RubberSlope = float3(0.0,0.0,0.0);
+float across = abs(TreadUV.y-.5);
+float shoulder = smoothstep(.22,.31,across);
+float trackRough = lerp(.88,.70,SemiSlick);
+float sideRough = lerp(.805,.865,SemiSlick);
+float grooves = 1.0-smoothstep(.035,.26,Tone.r);
+float rubber = lerp(trackRough,sideRough,shoulder);
+rubber += .056*(.43-Tone.r) + grooves*lerp(.095,.012,SemiSlick);
+#if PIXELSHADER && !RAYTRACINGSHADER
+    float3 dx = ddx(LocalCM), dy = ddy(LocalCM);
+    float2 tx = ddx(TreadUV), ty = ddy(TreadUV);
+    float3 face = cross(dx,dy);
+    float area2 = dot(face,face);
+    float pitch = max(length(dx),length(dy));
+    float detail = 1.0 - smoothstep(.28,.92,pitch);
+    [branch] if (detail > 0.0 && area2 > 1.e-15) {
+        // Centre the finite differences. A footprint of at least one
+        // texel per side avoids unstable slopes on magnified lettering.
+        float2 size = float2(2048.,512.);
+        float2 steps = clamp(1.0/max(float2(length(tx*size),length(ty*size)),.01),.5,12.0);
+        float2 sx = tx*steps.x, sy = ty*steps.y;
+        #define P35_HEIGHT(uv) Texture2DSampleGrad(TreadHeight,TreadHeightSampler,uv,tx,ty).r
+        float2 diff = float2(P35_HEIGHT(TreadUV+sx)-P35_HEIGHT(TreadUV-sx),
+                             P35_HEIGHT(TreadUV+sy)-P35_HEIGHT(TreadUV-sy));
+        #undef P35_HEIGHT
+        float2 delta = (.175*.5)*diff/steps;
+        float3 gradient = (delta.x*cross(dy,face)+delta.y*cross(face,dx))/area2;
+        RubberSlope = -detail*gradient*rsqrt(1.0+2.4*dot(gradient,gradient));
+    }
+#endif
+return clamp(SourceRough*rubber,.63,1.0);
+"""
+# Три линейных атласа из workshop.js (floorMaterial, aggregate, wear)
+# и shopmetal.js (shopMetal). Материалы гаража используют собственную
+# папку: общие MI_1 у города и машин не меняются. Каналы RGB по порядку:
+#   Concrete — шероховатость, потёртости и следы масла, неоднородность.
+#   Mineral — нормаль XY, контраст каменной крошки из A исходной карты.
+#   Steel — высота, шероховатость и металлическое покрытие.
+WORKSHOP_MAPS = {"Concrete": ("g_concrete", 1024, 1024), "Mineral": ("g_mineral", 512, 512),
+                 "Steel": ("g_steel", 512, 256)}
+
+WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_MAPS.values()}
+WORKSHOP_SIZES.update(g_wall=(2048, 2048), g_wall_n=(2048, 2048), g_poster=(2048, 1024))
+
+# Свет на двух границах воздух/стекло. Слой клея у триплекса близок по
+# коэффициенту преломления к стеклу. Внутренний луч проходит больший путь
+# в толще материала, кромки поглощают больше света. Трещины накладываем
+# затем, они сохраняют своё покрытие при любом угле обзора.
+WINDSCREEN = """
+float base = saturate(BaseOpacity);
+float f0 = 0.04258; // ((1.52 - 1.0) / (1.52 + 1.0))^2
+float cosine = saturate(abs(dot(UnitView,UnitNormal)));
+float inside = sqrt(1.0-(1.0-cosine*cosine)/(1.52*1.52));
+float f = f0+(1.0-f0)*pow(1.0-cosine,5.0);
+float transmit = pow(1.0-base,1.0/inside)*(1.0-f)/(1.0+f);
+// Default Lit stores a dielectric's F0 in 0..0.08. The rear face is
+// attenuated twice by the existing absorptive tint on its round trip.
+float second = (1.0-base)*(1.0-f0);
+PaneSpecular = lerp(.5, saturate(f0*(1.0+second*second)/.08),Windscreen);
+// The native MI_2 panes are tagged at bake time. Imported UVs are untouched.
+float2 uv = UV0 - float2(2.,0.);
+bool rear = LocalCM.x < -55. && LocalNormal.x < -.35;
+bool front = LocalCM.x > 8. && LocalNormal.x > .35;
+bool pane = (rear || front) && abs(LocalNormal.y)<.3 && LocalCM.z>80.
+    && all(uv>=0.) && all(uv<=1.) && Windscreen>.5;
+// Signed distance to a rounded aperture. The lower strip covers the
+// urethane and the foot of the windscreen wipers.
+float2 q = abs((uv-float2(.5,.49))*float2(1.8,1.))-float2(.793,.38);
+float edge = length(max(q,0.))+min(max(q.x,q.y),0.)-.07;
+float pixel = max(.0006,fwidth(edge));
+float ink = smoothstep(-.56*pixel,.56*pixel,edge);
+float2 dots = frac(uv*float2(228.,126.))-.5;
+float dotMask = 1.-smoothstep(.15,.39,length(dots));
+ink = max(ink, smoothstep(-.023,0.,edge)*lerp(dotMask,.22,smoothstep(.001,.006,pixel)));
+// Printed copper traces and narrow bus bars. Integrate thin wires
+// across the pixel footprint to prevent shimmer at driving distance.
+float2 gap = float2(abs(abs(uv.x-.5)-.466),abs(frac((uv.y-.49)*14.)-.5)/14.);
+float2 span = max(float2(.0016,.00125),fwidth(uv));
+float2 lines = saturate((.5*span + float2(.0016,.00063)-gap)/span)
+             - saturate((.5*span - float2(.0016,.00063)-gap)/span);
+float wire = (pane && rear) ? .87*max(lines.x,lines.y*step(abs(uv.x-.5),.466))
+    *(1.-smoothstep(.40,.41,abs(uv.y-.49))) : 0.;
+ink = pane ? ink : 0.;
+PrintedColor = lerp(lerp(GlassColor.rgb,float3(.0021,.0024,.0027),ink),float3(.19,.071,.027),wire);
+return lerp(lerp(base,1.-transmit,Windscreen),.995,max(ink,wire));
+"""
+
+WORKSHOP = """
+float3 albedo = Pigment.rgb;
+float rough = SourceRough;
+float metal = SourceMetal;
+float3 n = OriginalNormal;
+float3 p = .01 * LocalCM;
+float3 face = abs(Axis);
+float2 uv = face.z > max(face.x,face.y) ? p.xy : float2(face.x>face.y ? p.y : p.x,-p.z);
+float2 turn = float2(.8*uv.x-.6*uv.y,.6*uv.x+.8*uv.y);
+float pixel = 0.0;
+#if PIXELSHADER && !RAYTRACINGSHADER
+    pixel = max(length(ddx(p)),length(ddy(p)));
+#endif
+float nearDetail = 1.0-smoothstep(.002,.012,pixel);
+#define P35_GRIT(U) Texture2DSample(Mineral,MineralSampler,U).rgb
+#define P35_BAY(U) Texture2DSample(Concrete,ConcreteSampler,U).rgb
+#define P35_SHEET(U) Texture2DSample(Steel,SteelSampler,U).rgb
+// Slot 1. The 20 m slab map is unique. Aggregate repeats every 2.5 m,
+// not at the scale of the entire building. Two grain sizes share a mip chain.
+[branch] if (GarageRole>0.5 && GarageRole<1.5)
+{
+    float2 st = Texcoord * 8.;
+    float3 large = P35_GRIT(st);
+    float3 fine = P35_GRIT(float2(.8*st.x-.6*st.y,.6*st.x+.8*st.y)*3.55);
+    float3 finish = P35_BAY(Texcoord);
+    float pores = ((large.b-.5)*.88+(fine.b-.5)*1.26)*lerp(.62,1.,nearDetail);
+    float seep = P35_BAY(turn*.23+.146).b;
+    float polished = smoothstep(.42,.70, .55*seep+.45*finish.b+.16*(.64-finish.r));
+    float oil = smoothstep(.046,.34,finish.g);
+    float wear = saturate(.63*polished+.89*oil);
+    float fissure = 1.-smoothstep(.023,.077,albedo.r);
+    float2 edge = abs(frac((Texcoord*20.-10.-float2(-9.58,-6.86))/4.1+.5)-.5)*4.1;
+    float joint = (1.-smoothstep(.004,.028,min(edge.x,edge.y)))*(.45+.55*fissure);
+    float stain = saturate(.17*fissure+.63*oil+.45*joint+.15*polished);
+    albedo *= lerp(float3(.82,.83,.87),float3(.32,.27,.21),stain);
+    albedo *= max(.29,1.+pores) * (.79+.4*finish.b);
+    rough = clamp(.085+.91*finish.r-.16*pores-.39*wear+.12*joint,.235,.94);
+    float2 b = fine.rg*2.-1.;
+    float2 rock = large.rg*2.-1.+.68*float2(.8*b.x+.6*b.y,-.6*b.x+.8*b.y);
+    // Dents in the expansion joints and broken edges affect grazing highlights.
+    float2 e = float2(1./1024.,0.);
+    float2 lip = float2(P35_BAY(Texcoord+e.xy).r-P35_BAY(Texcoord-e.xy).r,
+                        P35_BAY(Texcoord+e.yx).r-P35_BAY(Texcoord-e.yx).r);
+    n = float3((rock*lerp(.43,.70,nearDetail)*(1.-.53*wear)-lip*(.24+.48*joint))*float2(1.,-1.),1.);
+}
+// Slot 2. Baked brick and painted plaster. The foot of the wall gets
+// dark damp patches; the top has much finer streaks down the mortar.
+else if (GarageRole>1.5 && GarageRole<2.5)
+{
+    float3 sand = P35_GRIT(uv*.99);
+    float smudge = P35_BAY(uv*.23).b;
+    float streak = P35_BAY(uv*float2(.67,.085)).b;
+    float skirt = 1.-smoothstep(.02,.39+.60*smudge,max(0.,p.z));
+    float leak = saturate(skirt*(.72+.57*streak)+.36*smoothstep(.5,.79,streak));
+    float grit = (sand.b-.5)*.38;
+    albedo *= lerp(float3(.92,.95,.98),float3(.45,.40,.32),leak)*(.75+.44*smudge+grit);
+    rough = clamp(rough-.105*leak-.21*grit,.56,.97);
+    n.xy = n.xy*1.16+(sand.rg-.5)*.66;
+}
+// Slot 3. Door and cabinet atlas. Rust is dielectric; bare steel glints at chips.
+// The carton cell shares the atlas but has a paper finish.
+else if (GarageRole>2.5 && GarageRole<3.5)
+{
+    float3 sheet = P35_SHEET(Texcoord);
+    float2 e = float2(1./512.,0.);
+    float2 f = float2(0.,1./256.);
+    float2 dent = float2(P35_SHEET(Texcoord+e).r-P35_SHEET(Texcoord-e).r,
+                         P35_SHEET(Texcoord+f).r-P35_SHEET(Texcoord-f).r);
+    float3 dust = P35_GRIT(uv*.92);
+    float streak = P35_BAY(uv*float2(.77,.10)).b;
+    float soot = saturate(.38*(1.-smoothstep(0.,1.,p.z))+.53*smoothstep(.53,.81,streak));
+    albedo *= (.98-.46*soot+.25*(dust.b-.5));
+    rough = clamp(sheet.g+.10*soot+.15*(.5-dust.b),.22,.985);
+    metal = saturate(sheet.b*(1.-.64*soot));
+    n.xy += dent*float2(-.76,.76)+.22*(dust.rg-.5);
+}
+// Slot 4. Hardware keeps the per-vertex PBR pair, even on untextured props.
+// Broad rubbed patches shift reflections without turning paint into chrome.
+else if (GarageRole>3.5)
+{
+    float3 dust = P35_GRIT(uv*1.28);
+    float wipe = P35_BAY(turn*.36).b;
+    float scratch = smoothstep(.66,.9,P35_GRIT(uv*float2(.17,3.8)).b)*nearDetail;
+    float grime = (.27+.61*(1.-smoothstep(.0,.78,p.z)))*smoothstep(.31,.71,wipe);
+    float steel = smoothstep(.05,.65,metal);
+    albedo *= 1.-.32*grime+.21*(dust.b-.5)+.12*steel*scratch;
+    rough = clamp(rough+.18*grime-.19*steel*scratch+.12*(.5-dust.b),.105,.98);
+    metal *= 1.-.43*grime;
+    n.xy += (dust.rg-.5)*lerp(.2,.51,steel) + float2(.0,.055*scratch);
+}
+#undef P35_BAY
+#undef P35_GRIT
+#undef P35_SHEET
+Finish = float2(rough,metal);
+NormalTS = normalize(n);
+return saturate(albedo);
+"""
+
+
+def workshop_role(row):
+    """Опознаём материалы мастерской независимо от нумерации после экспорта."""
+    if row["emission"] > 0.:
+        return 0
+    if not row["base"]:
+        return 4
+    if row["normal"]:
+        if row["metallic"] > .3:
+            return 4
+        return 1 if row["roughness"] == .9 else 2
+    if row["metallic"] == 1 and row["roughness"] == 1:
+        return 3
+    return 0
+
+
+GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
+               "yardBase": "YardMap", "yardNormal": "YardNormal",
+               "mudBase": "MudMap", "mudNormal": "MudNormal"}
+LANDSCAPE_MAPS = {"Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"}}
+
+# Входы и маски ground3 из js/mats.js. Второй повёрнутый слой на каждый
+# материал скрывает повтор текстуры. Соседние участки используют общие UV0.
+GROUND = """
+float4 scales = 1.0 / float4(16.0, 3.75, 0.71, 0.113);
+""" + SURFACE_NOISE + """
+float4 f = noise4 - 0.5;
+float3 mask = saturate(Region.rgb);
+float2 uv = UV0 - float2(0.0,1.0);
+// P35M has inverted V. Conjugate the original ground3 rotation by the Y flip.
+float2x2 spin = float2x2(0.788,0.616,-0.616,0.788);
+float2 turned = mul(spin,uv)*0.83;
+float2 shift = float2(0.37,-0.11);
+float mixA = smoothstep(0.28,0.72,0.5 + 0.52*f.y + 0.48*f.z);
+float mixB = smoothstep(0.31,0.69,0.5 - 0.68*f.y + 0.32*f.x);
+#if PIXELSHADER && !RAYTRACINGSHADER
+    #define P35_FETCH(T,S,U) Texture2DSample(T,S,U)
+#else
+    #define P35_FETCH(T,S,U) Texture2DSampleLevel(T,S,U,1.0)
+#endif
+#define P35_PAIR(T,R,K) lerp(P35_FETCH(T,BaseMapSampler,uv*(R)).rgb, P35_FETCH(T,BaseMapSampler,turned*(R)+shift).rgb,K)
+float3 grass = P35_PAIR(BaseMap,1.0,mixA);
+float3 yard = P35_PAIR(YardMap,0.27/0.42,mixB);
+float3 soil = P35_PAIR(MudMap,0.36/0.42,mixA);
+#undef P35_PAIR
+
+// Fine colour variation from the actual texels breaks up the edges of dry patches.
+float shade = mask.g;
+float sand = mask.b;
+float soilHeight = dot(soil,float3(0.33,0.45,0.22));
+float hay = smoothstep(0.35,0.65,0.5 + 0.52*f.x + 0.35*f.z + 0.13*f.w
+                       + (yard.g-0.23)*0.32 - 0.19*shade);
+float mud = smoothstep(0.42,0.60,mask.r + 0.73*f.y + 0.29*f.z + 0.14*f.w + (soilHeight-0.105)*0.75);
+float3 turf = lerp(grass*float3(0.60,0.84,0.67),yard*float3(0.44,0.43,0.44),hay);
+turf = lerp(dot(turf,float3(0.30,0.59,0.11)),turf,0.78);
+turf *= 1.0 + 0.15*f.x + 0.31*f.z + 0.28*f.w;
+float3 earth = soil*float3(0.58,0.54,0.50);
+float3 beach = float3(0.27,0.23,0.165)*(0.60+1.60*soil.r);
+float3 albedo = lerp(lerp(turf,earth,mud),beach,sand) * (1.0-0.20*shade);
+
+// Moist soil darkens before water fills the lower spots. No pools on slopes.
+float rain = saturate(Wetness);
+float bare = lerp(mud,1.0,sand);
+float damp = saturate(rain*(0.93 + 0.37*f.y + 0.25*f.z + 0.12*shade));
+float basin = 0.49 + 0.55*f.y - 0.34*f.z + 0.11*f.w + (0.11-soilHeight)*0.55;
+float pool = slope*mud*(1.0-sand)*smoothstep(0.40,1.0,rain)*
+             smoothstep(0.60-edge,0.68+edge,basin);
+albedo *= (1.0 - lerp(0.16,0.40,bare)*damp)*(1.0-0.49*pool);
+float dryRough = clamp(min(SourceRough,0.955) + 0.05*f.w,0.85,0.98);
+GroundRoughness = lerp(lerp(dryRough,lerp(0.77,0.59,bare),damp),0.15,pool);
+
+// TC_NORMALMAP, BC5 on PC. G has already been flipped at import. Blend
+// tangent slopes, taking the second sample back into the original tangent basis.
+float2 relief[3];
+#define P35_RELIEF(I,T,R,K) { \
+    float2 na = P35_FETCH(T,NormalMapSampler,uv*(R)).rg*2.0-1.0; \
+    float2 nb = P35_FETCH(T,NormalMapSampler,turned*(R)+shift).rg*2.0-1.0; \
+    na *= rsqrt(max(0.09,1.0-dot(na,na))); \
+    nb *= rsqrt(max(0.09,1.0-dot(nb,nb))); \
+    relief[I] = lerp(na,mul(nb,spin),K); }
+P35_RELIEF(0,NormalMap,1.0,mixA)
+P35_RELIEF(1,YardNormal,0.27/0.42,mixB)
+P35_RELIEF(2,MudNormal,0.36/0.42,mixA)
+#undef P35_RELIEF
+#undef P35_FETCH
+float2 detail = lerp(lerp(relief[0]*1.12,relief[1],hay),relief[2]*0.90,mud);
+detail = lerp(detail,relief[2]*0.55,sand);
+GroundNormal = normalize(float3(detail*(1.0-0.13*damp)*(1.0-0.96*pool),1.0));
+return albedo;
+"""
+
+WIND_FIELD = """
+float2 p = WorldCM.xy*0.01;
+float gust = sin(dot(p,float2(0.68,-0.32))-Seconds*1.55);
+float ripple = sin(dot(p,float2(1.84,2.06))-Seconds*3.75);
+"""
+
+MEADOW_WIND = WIND_FIELD + """
+float heightM = clamp(UV0.y,0.0,1.8);
+float bend = (0.61*gust+0.23*ripple+0.16)*min(7.5,9.0*heightM)*smoothstep(0.0,0.28,heightM);
+return float3(0.86*bend,0.47*bend,-0.012*bend*bend);
+"""
+
+MEADOW_TINT = """
+float rain = saturate(Wetness);
+float tip = smoothstep(0.0,0.28,UV0.y);
+float3 albedo = Pigment.rgb*(0.77+0.23*tip)*(1.0-0.26*rain);
+return float4(albedo,clamp(SourceRough*(1.0-0.27*rain),0.38,1.0));
+"""
+
+# Для карт веток V идёт от кончика к основанию. Порог отсечения совпадает
+# с twig в js/mats.js и с порогом сохранения площади листвы в mip-уровнях.
+CANOPY_CUT = 0.30
+CANOPY_WIND = WIND_FIELD + """
+float tip = saturate(1.0-UV0.y);
+float flex = tip*tip;
+float bend = flex*(4.7*gust+1.25*ripple+1.05);
+return float3(0.86*bend,0.47*bend,flex*ripple*0.85-0.007*bend*bend);
+"""
+
+CANOPY_TINT = """
+// Two smooth, oblique colour bands over whole groups of branches.
+float2 field = frac(float2(dot(WorldCM.xy,float2(0.00039,0.00023)),
+                           dot(WorldCM.yz,float2(-0.00021,0.00053))));
+float2 b = field*(1.0-field)*4.0;
+float warm = dot(b,float2(0.57,0.43));
+float tip = saturate(1.0-UV0.y);
+float3 tint = lerp(float3(0.88,0.93,1.05),float3(1.10,1.04,0.94),warm);
+float wet = saturate(Wetness)*(1.0-0.25*tip);
+float3 albedo = Pigment.rgb*tint*(0.95+0.08*tip)*(1.0-0.24*wet);
+float rough = clamp(SourceRough*0.88-0.32*wet,0.36,0.92);
+return float4(albedo,rough);
+"""
+
+PIGMENT = {"Paint": "PaintColor", "RimFace": "RimColor", "RimLip": "RimColor"}
+TYPES = ("Surface", "Glass", "Cutout", *PIGMENT, "Carbon")
+CRASH_TYPES = ("Surface", "Glass", "Cutout", "Paint", "Carbon")
+# Цельные кузова из PosadkaFleet::SplitIndex после отделения руля в PosadkaBake.
+STOCK_BODIES = ("klassik", "klin", "torp", "partner", "granit", "dps")
+COATED = (*PIGMENT, "Carbon")
+WHEEL_MODELS = ("mod_disc_", "mod_caliper_", "mod_tyre_", "mod_rims_")
+COATING = ("ClearCoat", "ClearCoatRoughness")
+# Добавочные складки в см. Ломаный рельеф затухает на границах локальных
+# участков, основной изгиб и направление гребней определяет физическое поле.
+FOLD_PHASE = """
+    float3 p = LocalCM;
+    float t = dot(p,float3(.017,.003,.006)) + .16*sin(.063*p.y+.018*p.z) + .07*sin(.043*p.x+.074*p.z);
+    float u = dot(p,float3(-.005,.014,.009)) + .13*sin(.055*p.x-.028*p.z);
+    float2 offset = frac(float2(t,u))-.5;
+    float2 lobes = saturate(1.0-4.0*abs(offset));
+    float2 envelope = smoothstep(-.36,.75,sin(float2(.082*p.x-.037*p.y+.064*p.z,.043*p.z+.052*p.y-.078*p.x)));
+    float2 lift = float2(.86,-.52)*envelope;
+"""
+FOLD_SLOPE = """
+    float2 slope = -8.0*sign(offset)*lobes*lift;
+    float3 dt = float3(.017,.003,.006) + float3(0.0,.01008,.00288)*cos(.063*p.y+.018*p.z)
+              + float3(.00301,0.0,.00518)*cos(.043*p.x+.074*p.z);
+    float3 du = float3(-.005,.014,.009) + float3(.00715,0.0,-.00364)*cos(.055*p.x-.028*p.z);
+"""
+WRAP_PARAMS = {"FilmAtlas": "WrapAtlas", "FilmRight": "WrapRight", "FilmBack": "WrapBack",
+               "FilmLeft": "WrapLeft", "FilmFront": "WrapFront"}
+STICKER_SIZES = {"t_clear": (4, 4), "t_stamps": (2048, 1024)}
+# Поле 32×16×16 уложено в четыре полосы одной текстуры 32×1024.
+# По X и Y фильтрует GPU. Обе строки на верхней границе Z относятся
+# к срезу 15 своей полосы, чтобы не захватывать соседние данные.
+CRASH_GRID = """
+const float3 extent = float3(450.0, 200.0, 170.0);
+float3 q = saturate((LocalCM - float3(-225.0, -100.0, 0.0)) / extent) * float3(31.0, 15.0, 15.0);
+float z0 = floor(q.z);
+float z1 = min(z0 + 1.0, 15.0);
+float2 uv = (q.xy + 0.5) / float2(32.0, 1024.0);
+#define P35_SLICE(B, Z) Texture2DSampleLevel(Field, FieldSampler, uv + float2(0.0, (16.0*(Z) + 256.0*(B))/1024.0), 0.0)
+#define P35_BAND(B) lerp(P35_SLICE(B, z0), P35_SLICE(B, z1), q.z - z0)
+float4 shift = P35_BAND(0);
+float damage = smoothstep(0.12, 0.85, shift.a);
+#if !P35_GLASS
+    // Shared across all body sections. Do not use UVs, tangent basis
+    // or material indices here: neighbouring panels must stay together.
+""" + FOLD_PHASE + """
+    float3 V = float3(0.35*sign(p.x)*smoothstep(162.0, 208.0, abs(p.x)),
+                      sign(p.y)*smoothstep(40.0, 80.0, abs(p.y)),
+                      0.35 + 0.65*smoothstep(40.0, 80.0, p.z));
+#endif
+"""
+CRASH_END = """
+#undef P35_BAND
+#undef P35_SLICE
+#undef P35_GLASS
+"""
+# Две опоры на высоте четвёртого среза поля. Кратчайший поворот от оси X
+# к линии опор сохраняет длину блока даже при сближении лонжеронов.
+MOTOR = """
+#if P35_MOTOR
+[branch] if (Panel < 0.5)
+{
+    float2 rearUV = float2((108.0 + 225.0)*31.0/450.0 + 0.5, 72.0) / float2(32.0,1024.0);
+    float2 frontUV = float2((151.0 + 225.0)*31.0/450.0 + 0.5, 72.0) / float2(32.0,1024.0);
+    float3 rear = Texture2DSampleLevel(Field, FieldSampler, rearUV, 0.0).xyz;
+    float3 front = Texture2DSampleLevel(Field, FieldSampler, frontUV, 0.0).xyz;
+    float3 limit = float3(10.0,10.0,7.0);
+    float3 axis = normalize(float3(43.0,0.0,0.0) + clamp(front-rear,-limit,limit));
+    float3 turn = float3(0.0,-axis.z,axis.y);
+    float3 v = P35_VECTOR;
+    float3 delta = cross(turn,v);
+    delta += cross(turn,delta) / (1.0+axis.x);
+    return P35_RESULT;
+}
+#endif
+#undef P35_MOTOR
+"""
+MOTOR_SHIFT = MOTOR.replace("P35_VECTOR", "LocalCM-float3(129.5,0.0,680.0/15.0)").replace(
+    "P35_RESULT", "delta + (rear+front)*0.5")
+MOTOR_NORMAL = MOTOR.replace("P35_VECTOR", "LocalNormal").replace("P35_RESULT", "float4(delta,0.0)")
+CRASH_SHIFT = """
+[branch] if (Enabled <= 0.5) return float3(0.0, 0.0, 0.0);
+""" + MOTOR_SHIFT + CRASH_GRID + """
+#if !P35_GLASS
+    shift.rgb += V * (damage * dot(lift,lobes*lobes));
+#endif
+return shift.rgb;
+""" + CRASH_END
+# След касательного удара. Альфа двух полос даёт давление и высоту
+# контакта. Так царапины тоньше размера ячейки и следуют за исходным листом.
+CRASH_SCRAPE = """
+#if RAYTRACINGSHADER
+    float pixelHeight = .10;
+#else
+    float pixelHeight = max(.04,fwidth(LocalCM.z));
+#endif
+[branch] if (Enabled <= 0.5 || PaintMask <= 0.0) return float3(0.0,0.0,0.0);
+""" + CRASH_GRID + """
+float Pressure = P35_BAND(1).a;
+float Moment = P35_BAND(2).a;
+float loadMask = smoothstep(.025,.91,Pressure);
+if (loadMask <= 0.0) return float3(0.0,0.0,0.0);
+float centre = 170.0*Moment/max(Pressure,.001);
+float alongCM = LocalCM.x + .73*LocalCM.y;
+float rake = .28*sin(.097*alongCM+.031*centre) + .12*sin(.38*alongCM) + .078*sin(1.17*alongCM);
+float lineZ = LocalCM.z-centre-rake;
+float3 distZ = float3(lineZ,lineZ-2.15-.44*sin(.072*alongCM),lineZ+3.63-.21*cos(.084*alongCM));
+float3 pits = .50+.26*sin(alongCM*float3(.137,.235,.069)+float3(.07,.31,.23)*centre)
+                  +.24*sin(alongCM*float3(.381,.577,.276)+2.8*rake);
+float3 edges = float3(.68,.22,.33)*(.53+.57*loadMask)*(.61+.86*pits);
+float3 threads = saturate(.5+(edges-abs(distZ))/pixelHeight)*min(2.0*edges/pixelHeight,1.0);
+float3 broken = smoothstep(.18,.64,pits+.16*loadMask);
+threads *= broken;
+float cut = max(threads.x,max(.72*threads.y,.89*threads.z));
+float rub = 1.0-smoothstep(1.7,8.6,abs(lineZ));
+float3 ridge = 1.0-smoothstep(.45*edges,2.45*edges+pixelHeight,abs(distZ));
+float lip = dot(sign(distZ)*ridge*broken,float3(.48,.18,.25))*min(1.0,.91/pixelHeight);
+return loadMask*float3(rub*.57+cut*.42,cut*1.17+rub*.165,lip);
+#undef P35_MOTOR
+""" + CRASH_END
+# Поправка к нормали вместо полной замены исключает погрешности
+# повторного преобразования базиса в неповреждённых областях.
+CRASH_NORMAL = """
+[branch] if (Enabled <= 0.5) return float4(0.0, 0.0, 0.0, 0.0);
+""" + MOTOR_NORMAL + CRASH_GRID + """
+float3 N = LocalNormal;
+#if P35_PAINT
+    N.z -= Scrape.z*saturate(1.0-abs(N.z));
+#endif
+#if !P35_GLASS
+""" + FOLD_SLOPE + """
+    N -= dot(N, V)*damage*(dt*slope.x+du*slope.y);
+#endif
+float3 moved = P35_BAND(1).rgb * N.x
+             + P35_BAND(2).rgb * N.y
+             + P35_BAND(3).rgb * N.z;
+if (dot(moved, moved) < 1.e-10) moved = LocalNormal;
+return float4(moved - LocalNormal, damage);
+""" + CRASH_END
+# На крупном треугольнике удар может прийтись между вершинами.
+# Используем силу смятия из той же выборки, что и для нормали пикселя.
+# RGB = матирование, утрата эмали, открытая сталь. Считаем изгиб по
+# изменению поправки к нормали на сантиметр поверхности. Стекло дополнительно
+# определяет центр трещин по полю деформации на двух высотах.
+CRASH_WEAR = """
+#if RAYTRACINGSHADER
+    float pixel = .10;
+    float bend = .0;
+#else
+    float3 dx = ddx(LocalCM), dy = ddy(LocalCM);
+    float pixel = max(.035,sqrt(length(cross(dx,dy))));
+    float bend = max(length(ddx(NormalDelta))/max(.01,length(dx)),length(ddy(NormalDelta))/max(.01,length(dy)));
+#endif
+#if P35_PAINT
+    [branch] if (Damage <= 0.0 && Scrape.x <= 0.0) return float3(0.0,0.0,0.0);
+#else
+    [branch] if (Damage <= 0.0) return float3(0.0,0.0,0.0);
+#endif
+float3 p = LocalCM;
+float3 n = abs(LocalNormal);
+// The trilinear field is continuous, but its derivatives jump across cell
+// faces. Use the smooth normal excursion for broad wear, curvature for accents.
+float tilt = smoothstep(.16,1.06,length(NormalDelta));
+float strain = .81*tilt+.19*smoothstep(.014,.080,bend);
+float D = Damage;
+#define P35_ZIG(T) (abs(frac(T)*2.0-1.0)-1.0)
+#if P35_GLASS
+    float incidence = saturate(abs(dot(normalize(LocalNormal+NormalDelta),normalize(LocalView))));
+    // Damage centroid in the rest frame of this pane. Two exact field
+    // slices at 102 and 124.67 cm avoid filtering across adjacent rows.
+    bool side = n.y>max(n.x,n.z);
+    float lane = side ? floor((p.x+27.0)/98.0)*98.0+22.0 : 0.0;
+    float pane = side ? 72.0*sign(p.y) : (p.x>0.0 ? 63.0 : (n.x>.84 ? -193.0 : -127.0));
+    float seed = frac(.618034*lane+.2927*pane);
+    float3 paneMass = float3(0.0,0.0,0.0);
+    for(int j=0;j<10;++j){
+        float du = (float(j%5)-2.0)*(side ? 20.0 : 28.0);
+        float sliceZ = j<5 ? 9.0 : 11.0;
+        float paneZ = sliceZ*(170.0/15.0);
+        float paneX = pane+(114.0-paneZ)*(side ? .30 : 1.35)*sign(pane);
+        float2 sampleXY = side ? float2(lane+du,paneX) : float2(paneX,du);
+        float pressure = Texture2DSampleLevel(Field,FieldSampler,
+            (saturate((sampleXY+float2(225.0,100.0))/float2(450.0,200.0))*float2(31.0,15.0)
+             +float2(.5,.5+16.0*sliceZ))/float2(32.0,1024.0),0.0).a;
+        float weight = pressure*pressure;
+        paneMass += float3(du,paneZ,1.0)*(weight*weight);
+    }
+    float2 focus = (paneMass.xy+float2(0.0,.00114))/(paneMass.z+.00001);
+    float2 q = float2(side ? p.x-lane : p.y,p.z)-focus;
+    q.y *= side ? 1.045 : (pane< -180.0 ? 1.1 : 1.68);
+    seed = .46+.30*seed+.0065*focus.x+.003*(focus.y-114.0);
+    q += float2(2.4,-1.6)*(seed-.5);
+    float r = length(q);
+    float activeCrush = smoothstep(.001,.26,D)*(1.0-smoothstep(26.0,49.0,r));
+    if (activeCrush<=0.0) return float3(0.0,0.0,0.0);
+    // Four asymmetrical fractures, with independent kinks on either side.
+    // Offshoots leave an existing fissure at the fork, then taper out.
+    float2 axis = float2(cos(4.1*seed),sin(4.1*seed));
+    float x = dot(q,axis), y = dot(q,float2(-axis.y,axis.x));
+    float4 along = float4(y,x,.785*x-.62*y,.51*x+.86*y);
+    float4 span = abs(along);
+    float4 bendAt = float4(6.1,9.8,4.5,12.7)+sign(along)*(seed-.5)*5.4;
+    float4 offset = max(span-bendAt,0.0);
+    float4 kink = offset*float4(-.28,.13,-.34,.21)+min(bendAt,span)*float4(.10,-.16,.21,.07);
+    float4 jag = P35_ZIG(along*float4(.043,.061,.070,.081))-.23*P35_ZIG(along*.248)+.078*P35_ZIG(along*.719);
+    float4 dist = float4(x,y,.62*x+.785*y,.86*x-.51*y)+kink+jag;
+    float4 tips = float4(36.0,44.0,29.0,23.0)+sign(along)*(seed-.5)*22.0;
+    float4 width = float4(.154,.120,.093,.075)*(1.0-.67*smoothstep(tips*.0,tips,span));
+    float4 stroke = saturate(.5+(width-abs(dist))/pixel)*min(2.0*width/pixel,1.0);
+    stroke *= 1.0-smoothstep(.53*tips,tips,span);
+    float4 forkDist = abs(dist+offset*float4(.68,-.42,.47,-.59));
+    float4 forkRay = saturate(.5+(.062-forkDist)/pixel)*min(.124/pixel,1.0);
+    forkRay *= smoothstep(.0,.56,offset)*(1.0-smoothstep(2.5,13.0,offset));
+    float rays = max(max(stroke.x,stroke.y),max(stroke.z,stroke.w));
+    float forks = max(max(forkRay.x,forkRay.y),max(forkRay.z,forkRay.w));
+    // Small angular chips within the crushed laminate. Fragments catch
+    // the light independently, dark edges remain visible against the sky.
+    float2 facet = q+float2(.29,-.23)*P35_ZIG(x*.39-y*.13);
+    float3 planar = float3(facet.x,.43*facet.x+.9*facet.y,.63*facet.y-.77*facet.x);
+    float3 fracture = abs(frac(planar*float3(.37,.51,.29)+seed)-.5)*float3(2.7,1.96,3.45);
+    float edge = min(fracture.x,min(fracture.y,fracture.z));
+    float speck = frac(dot(floor(planar*float3(.37,.51,.29)+seed),float3(.371,.587,.843))+seed);
+    float crushed = 1.0-smoothstep(.86,6.9,r+speck);
+    float chips = crushed*saturate(.5+(.11-edge)/pixel)*min(.22/pixel,1.0);
+    float split = max(rays,max(.66*forks,chips));
+    float catchLight = .32+.46*smoothstep(-.64,.82,sin(.47*x+.31*y+6.2*incidence+seed))+.22*(1.0-incidence);
+    float core = 1.0-smoothstep(.21,1.21+pixel*.32,r+.31*speck);
+    float frost = saturate(activeCrush*(.57*core+.24*crushed+.35*split+.12*strain*crushed));
+    float glint = saturate(activeCrush*(split*catchLight+.50*core+.31*speck*crushed));
+    float opacity = saturate(activeCrush*(.82*split+.62*core+.17*crushed));
+    return float3(frost,glint,opacity);
+#else
+    // UV-independent wear in centimetres. The scratch follows a door, a bonnet or an end panel.
+    bool top = n.z>max(n.x,n.y);
+    bool side = n.y>n.x;
+    float a = top || !side ? p.y : p.x;
+    float b = top ? abs(p.x)+.27*abs(p.y)-.072*p.y : p.z;
+    float2 tile = float2(a,b)*.62;
+    float2 cell = floor(tile), f = frac(tile);
+    f = f*f*(3.0-2.0*f);
+    float4 hx = frac((cell.x+float4(0.0,1.0,0.0,1.0))*.1031);
+    float4 hy = frac((cell.y+float4(0.0,0.0,1.0,1.0))*.0973);
+    float4 h = hx*(hy+33.33)+hy*(hx+33.33);
+    h = frac((hx+h)*(hy+h));
+    float mottling = lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+    float grit = frac(52.982*frac(dot(floor(float2(a,b)*2.2),float2(.06711,.00584))));
+    float grain = lerp(mottling,.5,.72*smoothstep(.75,3.2,pixel)) + (grit-.5)*.39*(1.0-smoothstep(.17,.82,pixel));
+    float scratch = b-(top ? (p.x>0.0 ? 157.0 : 190.0) : 59.0-.046*a);
+    scratch += .36*P35_ZIG(.054*a)-.12*P35_ZIG(.244*a);
+    float3 d = float3(scratch,scratch-1.83+.022*a,top ? scratch+3.4-.017*a : b-36.4-.035*a);
+    d += (grain-.5)*float3(.56,.37,.52);
+    float3 widths = float3(.53,.17,.31)*(.54+grain);
+    float3 lines = saturate(.5+(widths-abs(d))/pixel)*min(2.0*widths/pixel,1.0);
+    float3 breaks = P35_ZIG(float3(.019,.037,.027)*a);
+    lines *= smoothstep(-.58,.09,breaks+grain*.53);
+    float score = max(lines.x,max(lines.y,lines.z));
+    float rub = (1.0-smoothstep(1.0,6.0,abs(scratch)))*smoothstep(.29,.85,grain);
+    // More brittle failure along ridges where the field rotates the surface rapidly.
+    float flake = smoothstep(.81,1.02,grain+.18*strain+.08*D);
+    float chip = flake*(.13+.87*strain);
+    float loss = saturate(D*(.81*chip+1.33*score+.61*rub));
+    loss = max(loss,saturate(Scrape.y*(.52+.79*grain)));
+    float steel = smoothstep(.55,.98,loss+.09*grain);
+    float matte = saturate(D*(.12+.18*strain+.13*grain)+loss+Scrape.x*(.68+.33*grain));
+    return float3(matte,loss,steel);
+#endif
+#undef P35_ZIG
+#undef P35_GLASS
+#undef P35_MOTOR
+"""
+# Пять прямоугольников AT из js/tune3d.js. Изображение PNG, как и Canvas,
+# отсчитывает строки сверху. У Texture2D в UE не требуется инверсия V.
+# Порог крыши «Сарая» задаётся в метрах, TYPES.sarai.H - 0.065.
+VINYL = """
+float3 p = float3(-LocalCM.y, LocalCM.z, LocalCM.x) * 0.01;
+float3 n = float3(-LocalNormal.y, LocalNormal.z, LocalNormal.x);
+const float roofLip = 1.45 - 0.065;
+const float4 emptyFilm = float4(0.0, 0.0, 0.0, 0.0);
+#if RAYTRACINGSHADER
+    float3 dx = 0.0, dy = 0.0;
+#else
+    float3 dx = ddx(p), dy = ddy(p);
+#endif
+// Vertex alpha protects seams and trim. Only the dark roof is an exception.
+bool roof = p.y > 0.955;
+bool darkRoof = roof && max(max(Shade.r, Shade.g), Shade.b) < 0.009;
+float mask = darkRoof ? 1.0 : PaintMask * smoothstep(0.02, 0.56, Shade.r);
+#if P35_STICKERS
+    bool useStickers = StickerOn > 0.5;
+#else
+    const bool useStickers = false;
+#endif
+[branch] if ((Enabled <= 0.0 && !useStickers) || UV0.x < -0.5 || mask <= 0.0) return emptyFilm;
+if (roof && p.y < roofLip && abs(p.x) > 0.5) return emptyFilm;
+
+float4 tile;
+float2 q, gx, gy;
+const uint topZone = 0u, rightZone = 1u, backZone = 2u, leftZone = 3u, frontZone = 4u;
+uint zone;
+if (p.y >= roofLip || (n.y*n.y > 0.36*dot(n,n) && p.y > 0.62)) {
+    if (n.y < -0.5) return emptyFilm;
+    zone = topZone;
+    tile = float4(0.0, 0.546875, 1.0, 0.25);
+    float2 scale = float2(1.0/4.4, -1.0/1.8);
+    q = p.zx * scale; gx = dx.zx * scale; gy = dy.zx * scale;
+} else if (abs(n.x) > 0.9 * abs(n.z)) {
+    if (p.y > 0.52 && n.x*p.x < 0.0) return emptyFilm;
+    zone = p.x > 0.0 ? leftZone : rightZone;
+    tile = float4(0.0, p.x > 0.0 ? 0.0 : 0.2734375, 1.0, 0.2734375);
+    float2 scale = float2((p.x > 0.0 ? -1.0 : 1.0)/4.4, -1.0/1.4);
+    q = (p.zy - float2(0.0, 0.8)) * scale; gx = dx.zy * scale; gy = dy.zy * scale;
+} else {
+    if (p.y > 0.52 && n.z*p.z < 0.0) return emptyFilm;
+    zone = p.z > 0.0 ? frontZone : backZone;
+    tile = float4(p.z > 0.0 ? 0.0 : 0.5, 0.796875, 0.5, 0.203125);
+    float2 scale = float2((p.z > 0.0 ? 1.0 : -1.0)/1.8, -1.0/1.1);
+    q = (p.xy - float2(0.0, 0.65)) * scale; gx = dx.xy * scale; gy = dy.xy * scale;
+}
+if (any(abs(q) > 0.5)) return emptyFilm;
+// Use gradients on the selected panel only. Every tile boundary is
+// aligned at mip 4 (128x128). At coarser mips tiles start sharing texels.
+gx *= tile.zw; gy *= tile.zw;
+float span = sqrt(dot(gx,gx) + dot(gy,gy));
+float filterScale = min(0.92, (1.0/128.0) / max(span, 1.e-7));
+float footprint = span * filterScale;
+float guard = 0.5/2048.0 + 1.5*footprint;
+// Stay inside whole 4x4 BC7 blocks even at mip 3 and 4.
+float block = exp2(ceil(log2(max(1.0, footprint*2048.0)))) * (4.0/2048.0);
+float2 lo = ceil(tile.xy / block) * block + guard;
+float2 hi = floor((tile.xy + tile.zw) / block) * block - guard;
+float2 uv = clamp(tile.xy + (q + 0.5)*tile.zw, lo, hi);
+// All five atlases use the same sampler state and tile layout. Sample only
+// the selected texture after the shared UV and filter calculations.
+#if RAYTRACINGSHADER
+    #define P35_SAMPLE(Tex, Samp) Texture2DSampleLevel(Tex, Samp, uv, 0.0)
+#else
+    #define P35_SAMPLE(Tex, Samp) Texture2DSampleGrad(Tex, Samp, uv, gx*filterScale, gy*filterScale)
+#endif
+#define P35_INK(Tex) P35_SAMPLE(Tex, FilmAtlasSampler)
+float4 ink = emptyFilm;
+[branch] if (Enabled > 0.0) {
+    [branch] if (zone == topZone) ink = P35_INK(FilmAtlas);
+    else [branch] if (zone == rightZone) ink = P35_INK(FilmRight);
+    else [branch] if (zone == backZone) ink = P35_INK(FilmBack);
+    else [branch] if (zone == leftZone) ink = P35_INK(FilmLeft);
+    else ink = P35_INK(FilmFront);
+    // Hardware decodes the straight-alpha preset to linear light.
+    ink.a *= saturate(Enabled);
+}
+#undef P35_INK
+#if P35_STICKERS
+[branch] if (useStickers) {
+    // Linear sampler, premultiplied sRGB bytes. Unpremultiply *after*
+    // filtering to preserve the hue of thin strokes and transparent edges.
+    float4 decal = P35_SAMPLE(Stickers, StickersSampler);
+    if (decal.a > 0.0) {
+        float3 s = saturate(decal.rgb / max(decal.a, 1.e-8));
+        float3 rgb = lerp(s / 12.92, pow((s + 0.055) / 1.055, 2.4), step(0.04045, s));
+        // Source over in linear light. Return straight RGB for the material
+        // graph so its final lerp applies the combined coverage only once.
+        float underneath = ink.a * (1.0 - decal.a);
+        ink.a = decal.a + underneath;
+        ink.rgb = (rgb * decal.a + ink.rgb * underneath) / max(ink.a, 1.e-8);
+    }
+}
+#endif
+#undef P35_STICKERS
+#undef P35_SAMPLE
+if (!roof) ink.rgb *= Shade;
+ink.a *= mask;
+return ink;
+"""
+# Рельеф лака в исходных локальных координатах кузова. RGB хранит
+# долю пыли, шероховатость пигмента и лака. Отдельный выход — наклон.
+COAT_RELIEF = """
+FilmSlope = float3(0.,0.,0.);
+float3 original = float3(0.,SourceRough,SourceGloss);
+float3 p = LocalCM;
+#if RAYTRACINGSHADER || !PIXELSHADER
+    float cm = .55;
+#else
+    float cm = max(length(ddx(p)),length(ddy(p)));
+#endif
+if (PaintMask <= 0.) return original;
+// Orange peel on the paint surface. Sample an isotropic lattice in
+// centimetres. Its analytic gradient is independent of UVs and view.
+float resolved = 1.-smoothstep(.065,.41,cm);
+float3 grain = float3(0.,0.,0.);
+if (resolved>0.){
+    float3 g = p*2.48;
+    float3 cell = floor(g), f = frac(g);
+    float3 a = f*f*(3.-2.*f);
+    float4 hashXY = dot(cell,float3(17.,59.,137.))+float4(0.,17.,59.,76.);
+    float4 lower = frac(hashXY*.1031);
+    float4 upper = frac((hashXY+137.)*.1031);
+    lower *= lower+33.33; upper *= upper+33.33;
+    lower = frac(lower*(lower+lower));
+    upper = frac(upper*(upper+upper));
+    float4 h = lerp(lower,upper,a.z);
+    float4 dz = upper-lower;
+    grain = 6.*f*(1.-f)*float3(lerp(h.y-h.x,h.w-h.z,a.y),
+                            lerp(h.z-h.x,h.w-h.y,a.x),
+                            lerp(lerp(dz.x,dz.y,a.x),lerp(dz.z,dz.w,a.x),a.y));
+}
+// Broader paint flow, visible even after the fine relief falls below a pixel.
+float3 waves = sin(p.xyz*float3(.151,.087,.262)+p.yzx*float3(.079,.126,.091));
+float3 flow = sin(.93*p+1.26*p.zxy+waves);
+float wide = 1.-smoothstep(.45,2.2,cm);
+float grainSize = .0095*resolved;
+float3 ripple = grainSize*grain+.0027*flow*wide;
+float3 unitN = normalize(LocalNormal);
+FilmSlope = PaintMask*(ripple-unitN*dot(unitN,ripple));
+// Thin, uneven spray near the sills, concentrated behind the wheels.
+// A stationary clean car has no opaque mud or baked-in white highlights.
+float fromWheel = min(abs(p.x-77.),abs(p.x+171.));
+float trail = 1.-smoothstep(4.,60.,fromWheel);
+float lowerBody = (1.-smoothstep(19.,69.,p.z))*(.37+.63*smoothstep(46.,78.,abs(p.y)));
+float haze = clamp(.51+.22*waves.x+.16*waves.y+.11*waves.z+.08*wide*flow.y,0.,1.);
+float spray = lowerBody*(.23+.77*haze)*(.53+.47*trail);
+float dust = .052*spray;
+float tintRough = clamp(SourceRough+.021*(haze-.5)+.082*spray,.045,1.);
+// GGX alpha equals perceptual roughness squared. Replace unresolved
+// normal variance in alpha squared, preserving a finite specular lobe.
+float alpha = SourceGloss*SourceGloss;
+float variance = .000034+.000136*(1.-resolved*resolved)+.000078*haze;
+float gloss = min(1.,sqrt(sqrt(alpha*alpha+variance))+.116*spray);
+return lerp(original,float3(dust,tintRough,gloss),PaintMask);
+"""
+# Локальные координаты в сантиметрах. Вкрапления остаются на кузове
+# при движении. Меньше пикселя их вклад плавно переходит в средний
+# отклик основного материала. Прямое свечение не используется.
+FLAKES = """
+#if RAYTRACINGSHADER
+    return 0.0;
+#else
+    float3 p = LocalCM * 3.2;
+    float pixelSize = max(length(ddx(p)), length(ddy(p)));
+    float nearMask = 1.0 - smoothstep(0.42, 1.75, pixelSize);
+    float3 h = frac((floor(p) + 0.5) * float3(0.1031, 0.1030, 0.0973));
+    h += dot(h, h.yzx + 33.33);
+    float fleck = smoothstep(0.73, 0.95, frac((h.x + h.y) * h.z));
+    float dotMask = 1.0 - smoothstep(0.20, 0.62, length(frac(p) - 0.5));
+    return 0.52 * saturate(Strength) * PaintMask * nearMask * dotMask * fleck;
+#endif
+"""
+# Перламутровые частицы под лаком. Два отражения от плёнки толщиной 394 нм,
+# показатель преломления 1,52. Фаза зависит от угла в плёнке. Меняется
+# отражённый цвет пигмента, а не яркость источника света или винила.
+PEARL = """
+float amount = saturate(Strength) * PaintMask;
+if (amount <= 0.0) return BaseRGB;
+float nv = saturate(abs(dot(UnitNormal, UnitView)));
+float inside = sqrt(1.0 - (1.0 - nv * nv) / (1.52 * 1.52));
+float3 phase = (6.2831853 * 2.0 * 1.52 * 394.0 * inside) / float3(650.0, 530.0, 460.0);
+float3 band = 0.5 - 0.5 * cos(phase);
+float peak = max(BaseRGB.r, max(BaseRGB.g, BaseRGB.b));
+float3 pearl = band * (0.085 + peak * 0.48);
+return lerp(BaseRGB, pearl, amount * (0.17 + 0.23 * (1.0 - nv)));
+"""
+
+# Саржа 2/2. Параметры нижнего слоя меняются, верхняя нормаль и блик
+# прозрачной смолы остаются непрерывными. Исходное положение до деформации
+# фиксирует волокна на панели даже после удара. Шаг ленты в сантиметрах.
+CARBON = """
+const float pitchCM = 0.5;
+const float average = 0.73;
+#if PIXELSHADER && !RAYTRACINGSHADER
+float3 n = normalize(LocalNormal);
+float3 v = normalize(LocalView);
+float cosNV = dot(n,v);
+float3 lateral = v - n*cosNV;
+// Refraction through 0.18 mm of resin (IOR 1.5), bounded even at grazing angles.
+float3 p = (LocalCM - lateral*(0.018*rsqrt(1.25+cosNV*cosNV))) / pitchCM;
+float3 pixel = max(fwidth(p),0.0001);
+// Blend projections around the rounded shells of mirrors and bodywork.
+float3 weight = n*n;
+weight *= weight;
+weight *= weight;
+weight /= max(dot(weight,float3(1,1,1)),0.0001);
+float value = average;
+float rough = SourceRough;
+[unroll] for (int axis=0; axis<3; ++axis)
+{
+    float2 coverage = axis==0 ? pixel.yz : (axis==1 ? pixel.xz : pixel.xy);
+    float span = max(coverage.x,coverage.y);
+    [branch] if (weight[axis] > 0.001 && span < 1.5)
+    {
+        float2 uv = axis==0 ? p.yz : (axis==1 ? p.xz : p.xy);
+        float2 eye = axis==0 ? lateral.yz : (axis==1 ? lateral.xz : lateral.xy);
+        // A one-cell offset per row makes diagonal ribs at 45 degrees.
+        // Integrate the nearest boundary in each dimension, including corners.
+        float2 cell = floor(uv);
+        float2 f = frac(uv)-0.5;
+        float2 nextCell = sign(f);
+        float2 a = saturate((abs(f)-0.5)/coverage+0.5);
+        float4 phase = cell.x+cell.y+float4(0,nextCell.x,nextCell.y,nextCell.x+nextCell.y);
+        float4 top = 1.0-2.0*step(0.5,frac(phase*0.25));
+        float2 pair = lerp(top.xz,top.yw,a.x);
+        float tow = lerp(pair.x,pair.y,a.y);
+        float detail = weight[axis]*(1.0-smoothstep(0.46,1.5,span));
+        // A rounded tow with fine filaments. Filter these first, before the weave.
+        float crown = lerp(f.x,f.y,0.5+0.5*tow);
+        float rib = (0.333333-4.0*crown*crown)*(1.0-smoothstep(0.16,0.66,span));
+        float filament = cos(37.699112*crown)*(1.0-smoothstep(0.025,0.11,span));
+        float axial = eye.y*eye.y-eye.x*eye.x;
+        float sheen = tow*(0.36+0.18*axial+0.07*(1.0-abs(cosNV)));
+        value += detail*(sheen+0.32*rib+0.047*filament);
+        rough -= detail*(0.26*sheen+0.065*rib);
+    }
+}
+return float2(max(value,0.14),clamp(rough,0.055,1.0));
+#else
+return float2(average,SourceRough);
+#endif
+"""
+
+# Смола белеет на перегибах. Линии совпадают с изломами смещения WPO
+# (вершины локальных складок на полуцелых значениях t и u).
+CARBON_WEAR = FOLD_PHASE + """
+float2 fold = float2(t,u);
+float ridge = 0.0;
+#if PIXELSHADER && !RAYTRACINGSHADER
+    float2 along = float2(p.y+0.63*p.z,p.x-0.47*p.z);
+    float2 nick = abs(frac(along*0.37)*2.0-1.0);
+    float2 chip = abs(frac(along*0.079)*2.0-1.0);
+    fold += 0.007*(nick-0.5)+0.011*(chip-0.5);
+    float2 halfWidth = max(0.005,0.55*fwidth(fold));
+    float2 d = abs(frac(fold)-0.5);
+    float2 mark = saturate(1.0-d/halfWidth)*(0.005/halfWidth);
+    mark *= envelope*smoothstep(0.24,0.79,chip*0.74+nick*0.26);
+    ridge = max(mark.x,mark.y);
+#endif
+return saturate(Damage)*float2(0.38+0.58*ridge,0.036+0.64*ridge);
+"""
+SCALARS = ("Roughness", "Metallic", "Opacity", "Emission")
+ASSETS = ue.EditorAssetLibrary
+GRAPH = ue.MaterialEditingLibrary
+
+
+def coating_parameters(kind):
+    return (*COATING, "FlakeStrength") if kind == "Paint" else COATING
+
+
+def field_name(parameter):
+    return parameter[0].lower() + parameter[1:]
+
+
+def configure(obj, **properties):
+    for name, value in properties.items():
+        obj.set_editor_property(name, value)
+    return obj
+
+
+def generated(path, expected_type):
+    if not ASSETS.does_asset_exist(path):
+        return None
+    asset = ASSETS.load_asset(path)
+    if not isinstance(asset, expected_type) or not ASSETS.get_metadata_tag(asset, STAMP):
+        raise RuntimeError(f"По пути {path} уже есть сторонний ассет")
+    return asset
+
+
+def save(asset, stamp):
+    ASSETS.set_metadata_tag(asset, STAMP, stamp)
+    if not ASSETS.save_loaded_asset(asset, False):
+        raise RuntimeError(f"Не удалось сохранить {asset.get_path_name()}")
+
+
+def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False):
+    folder = HERO + "/Textures" if hero else TEXTURES
+    if hero:
+        files = [source / (name + ".png") for names in HERO_MAPS.values() for name in names]
+    else:
+        files = sorted(p for p in source.glob("*") if p.is_file() and p.suffix.lower() == ".png")
+    if workshop:
+        required = set(WORKSHOP_SIZES)
+        present = {file.stem for file in files}
+        if required - present:
+            raise FileNotFoundError(f"Нет карт мастерской {sorted(required - present)}")
+        files = [file for file in files if file.stem in required]
+    if not files:
+        raise FileNotFoundError(f"Нет PNG для импорта в {source}")
+    atlases = {p.stem for p in files if re.fullmatch(r"t_wrap_[0-9]+", p.stem)}
+    if atlases and "t_wrap_00" not in atlases:
+        raise FileNotFoundError("Нет пустого атласа t_wrap_00.png")
+    if any(p.stem == "t_stamps" for p in files) and not any(p.stem == "t_clear" for p in files):
+        raise FileNotFoundError("Нет прозрачной текстуры t_clear.png для наклеек")
+    library = {}
+    pending = []
+    names = set()
+    for file in files:
+        name = file.stem
+        if not re.fullmatch(r"\w+", name) or name.casefold() in names:
+            raise ValueError(f"Недопустимое или повторное имя текстуры {name}")
+        names.add(name.casefold())
+        texture = generated(f"{folder}/{name}", ue.Texture2D)
+        ui = name == "t_brands" or name.startswith("t_wrapcard_")
+        preset = "ui-v1-" if ui else "wrap-bc7-v1-" if name in atlases else "png-v1-"
+        if name in STICKER_SIZES:
+            preset = "sticker-v1-"
+        if name in terrain:
+            preset = "terrain-bc7-v1-"
+        if name in tyres:
+            preset = "tyre-bc7-v1-"
+        if name in canopy:
+            preset = f"canopy-bc7-v1-{CANOPY_CUT}-"
+        data = file.read_bytes()
+        if hero:
+            preset = "hero-v1-"
+            if (data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or len(data) < 26 or
+                    data[24] != 8 or data[25] not in (2, 6) or not all(struct.unpack_from(">II", data, 16))):
+                raise ValueError(f"{file} — ожидается PNG RGB8 или RGBA8")
+        size = (2048, 2048) if name in atlases else STICKER_SIZES.get(name)
+        if size and (len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n" or
+                     struct.unpack_from(">IIBB", data, 16) != (*size, 8, 6)):
+            raise ValueError(f"{name} — ожидается PNG {size[0]}×{size[1]} с RGBA8")
+        if workshop:
+            w, h = WORKSHOP_SIZES[name]
+            if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
+                    struct.unpack_from(">IIBB", data, 16) != (w, h, 8, 6)):
+                raise ValueError(f"{name} — ожидается PNG {w}×{h} с RGBA8")
+            preset = "garage-data-v1-"
+        stamp = preset + hashlib.sha256(data).hexdigest()
+        if texture and ASSETS.get_metadata_tag(texture, STAMP) == stamp:
+            library[name] = texture
+            continue
+        task = configure(
+            ue.AssetImportTask(), filename=str(file), destination_path=folder,
+            destination_name=name, automated=True, save=False,
+            replace_existing=True, replace_existing_settings=True,
+        )
+        pending.append((name, stamp, task, ui))
+
+    if pending:
+        tools.import_asset_tasks([task for _, _, task, _ in pending])
+    for name, stamp, task, ui in pending:
+        # Interchange сам выбирает имя по файлу. Проверяем фактический путь
+        # и результаты задачи, чтобы сбой импорта не скрылся за старым ассетом.
+        expected = f"{folder}/{name}.{name}"
+        imported = [obj for obj in task.get_objects() if isinstance(obj, ue.Texture2D)
+                    and obj.get_path_name() == expected]
+        if len(imported) != 1:
+            raise RuntimeError(f"Не удалось импортировать {expected}")
+        texture = imported[0]
+        normal = name.endswith("_n") if hero or workshop else name.startswith("n_")
+        compression = ue.TextureCompressionSettings
+        # Исходные нормали имеют ось Y вверх. Инверсия G выполняется один
+        # раз при сжатии в UE. Исходный PNG остаётся без изменений.
+        color_format = compression.TC_BC7 if hero or name in terrain else compression.TC_DEFAULT
+        configure(texture, virtual_texture_streaming=False,
+                  compression_settings=compression.TC_NORMALMAP if normal else color_format,
+                  srgb=not normal and not (hero and name == "face_r"),
+                  flip_green_channel=normal, compression_no_alpha=False)
+        if hero:
+            groups = ue.TextureGroup
+            group = groups.TEXTUREGROUP_CHARACTER_NORMAL_MAP if normal else groups.TEXTUREGROUP_CHARACTER
+            if name == "face_r":
+                group = groups.TEXTUREGROUP_CHARACTER_SPECULAR
+            # UV0 приходит с уже перевёрнутым V. Поля вокруг атласа одежды
+            # сместили бы UV, поэтому для mip-уровней NPOT меняем только разрешение.
+            configure(texture, lod_group=group,
+                      power_of_two_mode=ue.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif workshop:
+            border = ue.TextureAddress.TA_WRAP if name in ("g_mineral", "g_concrete") else ue.TextureAddress.TA_CLAMP
+            configure(texture, srgb=name in ("g_wall", "g_poster"),
+                      compression_settings=compression.TC_NORMALMAP if normal else compression.TC_BC7,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=border, address_y=border, lod_bias=0)
+        elif name in tyres:
+            # Вдоль окружности повтор, поперёк края карты не смешиваем.
+            configure(texture, compression_settings=compression.TC_BC7,
+                      lod_group=ue.TextureGroup.TEXTUREGROUP_VEHICLE,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=ue.TextureAddress.TA_WRAP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif name in canopy:
+            # Без сохранения покрытия тонкие ветки исчезают вдали, а слишком
+            # плотная альфа собирает листья в сплошную стену.
+            configure(texture, compression_settings=compression.TC_BC7,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
+                      do_scale_mips_for_alpha_coverage=True,
+                      alpha_coverage_thresholds=ue.Vector4(0.0, 0.0, 0.0, CANOPY_CUT))
+        elif name in atlases:
+            # Простое усреднение 2×2 не смешивает соседние области до mip 4.
+            # Фиксированная резидентность сохраняет исходную сетку и отступы BC7.
+            configure(texture, compression_settings=compression.TC_BC7,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
+                      do_scale_mips_for_alpha_coverage=False, never_stream=True, lod_bias=0)
+        elif name in STICKER_SIZES:
+            # Образцы HUD читаются в sRGB. Пустая текстура заменяется
+            # динамическим атласом BGRA8, для него sRGB снимается вручную.
+            clear = name == "t_clear"
+            mip = ue.TextureMipGenSettings
+            configure(texture, compression_settings=compression.TC_EDITOR_ICON,
+                      lod_group=ue.TextureGroup.TEXTUREGROUP_UI,
+                      mip_gen_settings=mip.TMGS_NO_MIPMAPS if clear else mip.TMGS_SIMPLE_AVERAGE,
+                      srgb=not clear, compression_no_alpha=False, do_scale_mips_for_alpha_coverage=False,
+                      never_stream=True, address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
+                      filter=ue.TextureFilter.TF_TRILINEAR)
+        elif ui:
+            # У атласа торговых марок тонкие линии, соседние ячейки не
+            # должны смешиваться при генерации уменьшенных копий.
+            configure(texture, compression_settings=compression.TC_EDITOR_ICON,
+                      lod_group=ue.TextureGroup.TEXTUREGROUP_UI,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        save(texture, stamp)
+        library[name] = texture
+    ue.log(f"Текстур {len(files)}, импортировано {len(pending)}")
+    return library
+
+
+def weather_collection(tools):
+    collection = generated(WEATHER, ue.MaterialParameterCollection)
+    if not collection:
+        folder, name = WEATHER.rsplit("/", 1)
+        collection = tools.create_asset(name, folder, ue.MaterialParameterCollection,
+                                        ue.MaterialParameterCollectionFactoryNew())
+        if not collection:
+            raise RuntimeError(f"Не удалось создать {WEATHER}")
+    # Не заменяем структуру каждый раз: MaterialExpressionCollectionParameter
+    # хранит ссылку на GUID параметра, сгенерированный редактором.
+    parameters = list(collection.get_editor_property("scalar_parameters"))
+    changed = False
+    existing = {str(p.get_editor_property("parameter_name")): p for p in parameters}
+    for key in WEATHER_SCALARS:
+        item = existing.get(key)
+        if item is None:
+            parameters.append(configure(ue.CollectionScalarParameter(), parameter_name=key, default_value=0.0))
+            changed = True
+        elif item.get_editor_property("default_value") != 0.0:
+            configure(item, default_value=0.0)
+            changed = True
+    if not changed:
+        return collection, False
+    configure(collection, scalar_parameters=parameters)
+    save(collection, "weather-v2-rain")
+    return collection, True
+
+
+def graph_helpers(material):
+    name = material.get_name()
+
+    def node(cls, x, y, **properties):
+        obj = GRAPH.create_material_expression(material, cls, x, y)
+        if not obj:
+            raise RuntimeError(f"{name} — не создан узел {cls}")
+        return configure(obj, **properties)
+
+    def connect(src, dst, input_pin, output_pin=""):
+        if not GRAPH.connect_material_expressions(src, output_pin, dst, input_pin):
+            raise RuntimeError(f"{name} — нет соединения {src}.{output_pin} → {dst}.{input_pin}")
+
+    def output(src, prop, output_pin=""):
+        if not GRAPH.connect_material_property(src, output_pin, prop):
+            raise RuntimeError(f"{name} — не подключён выход {prop}")
+
+    def multiply(a, b, x, y):
+        result = node(ue.MaterialExpressionMultiply, x, y)
+        connect(a, result, "A")
+        connect(b, result, "B")
+        return result
+
+    return node, connect, output, multiply
+
+
+def build_rain(tools):
+    name = "M_Rain"
+    path = f"{MATERIALS}/{name}"
+    stamp = "rain-v1-" + hashlib.sha256(RAIN_PARTICLE.encode()).hexdigest()
+    material = generated(path, ue.Material)
+    if material:
+        if ASSETS.get_metadata_tag(material, STAMP) == stamp:
+            return
+        GRAPH.delete_all_material_expressions(material)
+    else:
+        material = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+        if not material:
+            raise RuntimeError(f"Не удалось создать {path}")
+    configure(material, blend_mode=ue.BlendMode.BLEND_TRANSLUCENT,
+              shading_model=ue.MaterialShadingModel.MSM_UNLIT, two_sided=True,
+              disable_depth_test=False, enable_responsive_aa=True)
+    node, connect, output, _ = graph_helpers(material)
+    vertex = node(ue.MaterialExpressionVertexColor, -1200, -80)
+    pins = dict(UV0=node(ue.MaterialExpressionTextureCoordinate, -1200, -500, coordinate_index=0),
+                Meta=node(ue.MaterialExpressionTextureCoordinate, -1200, -300, coordinate_index=1),
+                Pigment=vertex, Coverage=vertex,
+                SoftDepth=node(ue.MaterialExpressionDepthFade, -1200, 200,
+                               fade_distance_default=8.0, opacity_default=1.0))
+    particle = node(ue.MaterialExpressionCustom, -820, -270, description="Rain, spray and droplets",
+                    code=RAIN_PARTICLE, output_type=ue.CustomMaterialOutputType.CMOT_FLOAT4,
+                    inputs=[configure(ue.CustomInput(), input_name=k) for k in pins])
+    for key, value in pins.items():
+        connect(value, particle, key, "A" if key == "Coverage" else "")
+    for rgb, target in [(True, ue.MaterialProperty.MP_EMISSIVE_COLOR), (False, ue.MaterialProperty.MP_OPACITY)]:
+        channel = node(ue.MaterialExpressionComponentMask, -340, -240 if rgb else 40,
+                       r=rgb, g=rgb, b=rgb, a=not rgb)
+        connect(particle, channel, "")
+        output(channel, target)
+    GRAPH.recompile_material(material)
+    save(material, stamp)
+
+
+def build_hero(kind, tools, textures):
+    name = "M_" + kind
+    path = HERO + "/" + name
+    stamp = "hero-v3-" + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
+                                          for key in HERO_MAPS[kind])
+    material = generated(path, ue.Material)
+    if material:
+        if ASSETS.get_metadata_tag(material, STAMP) == stamp:
+            return
+        GRAPH.delete_all_material_expressions(material)
+    else:
+        material = tools.create_asset(name, HERO, ue.Material, ue.MaterialFactoryNew())
+        if not material:
+            raise RuntimeError(f"Не удалось создать {path}")
+
+    # Все секции LOD0 непрозрачны, включая геометрические пряди волос.
+    shading = ue.MaterialShadingModel
+    configure(material, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=kind in ("Body", "Hair"),
+              shading_model=shading.MSM_PREINTEGRATED_SKIN if kind == "Face" else shading.MSM_DEFAULT_LIT)
+    node, connect, output, multiply = graph_helpers(material)
+    prop, sampler = ue.MaterialProperty, ue.MaterialSamplerType
+
+    def sample(key, mode, y):
+        return node(ue.MaterialExpressionTextureSample, -1080, y,
+                    texture=textures[key], sampler_type=mode, const_coordinate=0)
+
+    vertex = node(ue.MaterialExpressionVertexColor, -1080, -640)
+    if kind == "Body":
+        output(sample("body", sampler.SAMPLERTYPE_COLOR, -380), prop.MP_BASE_COLOR)
+        output(sample("body_n", sampler.SAMPLERTYPE_NORMAL, 0), prop.MP_NORMAL)
+        output(vertex, prop.MP_ROUGHNESS, "R")
+    elif kind == "Face":
+        # Вершинное затенение уже в линейном RGB. Не умножаем его повторно
+        # в Ambient Occlusion, чтобы сохранить детали у глаз и по линии волос.
+        base = multiply(sample("face", sampler.SAMPLERTYPE_COLOR, -380), vertex, -720, -380)
+        output(base, prop.MP_BASE_COLOR)
+        response = sample("face_r", sampler.SAMPLERTYPE_LINEAR_COLOR, 0)
+        # Сухая кожа из face.js. Объединяем два блика с весами .62 и .20.
+        # F0 диэлектрика .04 соответствует Specular .5 у UE.
+        rough = node(ue.MaterialExpressionAdd, -700, -50, const_b=0.07)
+        connect(response, rough, "A", "R")
+        limit = node(ue.MaterialExpressionSaturate, -455, -50)
+        connect(rough, limit, "")
+        output(limit, prop.MP_ROUGHNESS)
+        specular = node(ue.MaterialExpressionMultiply, -700, 120, const_b=0.41)
+        connect(response, specular, "A", "G")
+        # Ослабляем отражение от кожи головы под корнями прядей.
+        scalp = node(ue.MaterialExpressionMultiply, -430, 120)
+        connect(specular, scalp, "A")
+        connect(vertex, scalp, "B", "A")
+        output(scalp, prop.MP_SPECULAR)
+        normal = node(ue.MaterialExpressionCustom, -700, 350, description="Face tangent normal",
+                      code="return normalize(float3(SkinNormal.xy * 1.15, 1.0));",
+                      output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                      inputs=[configure(ue.CustomInput(), input_name="SkinNormal")])
+        connect(sample("face_n", sampler.SAMPLERTYPE_NORMAL, 360), normal, "SkinNormal")
+        output(normal, prop.MP_NORMAL)
+        # Для Preintegrated Skin канал Opacity регулирует рассеяние под кожей.
+        warm = node(ue.MaterialExpressionConstant3Vector, -720, -720,
+                    constant=ue.LinearColor(0.48, 0.22, 0.13, 1.0))
+        output(multiply(base, warm, -400, -520), prop.MP_SUBSURFACE_COLOR)
+        output(node(ue.MaterialExpressionConstant, -380, 220, r=0.76), prop.MP_OPACITY)
+    else:
+        output(vertex, prop.MP_BASE_COLOR)
+        output(vertex, prop.MP_ROUGHNESS, "A")
+        if kind == "Hair":
+            output(node(ue.MaterialExpressionConstant, -630, 100, r=0.17), prop.MP_SPECULAR)
+    GRAPH.recompile_material(material)
+    save(material, stamp)
+
+
+def build_landscape(kind, tools, weather, refresh, defaults):
+    """RGB содержит маски почвы либо цвет листьев и травы."""
+    name = "M_" + kind
+    path = f"{MATERIALS}/{name}"
+    canopy = kind == "Canopy"
+    vegetation = kind in ("Meadow", "Canopy")
+    tint_code, wind_code = (CANOPY_TINT, CANOPY_WIND) if canopy else (MEADOW_TINT, MEADOW_WIND)
+    source = tint_code + wind_code if vegetation else GROUND
+    if canopy:
+        source += str(CANOPY_CUT)
+    source += "".join(texture.get_name() for texture in defaults.values())
+    stamp = "landscape-v2-" + hashlib.sha256(source.encode()).hexdigest()
+    material = generated(path, ue.Material)
+    if material:
+        if not refresh and ASSETS.get_metadata_tag(material, STAMP) == stamp:
+            return material
+        GRAPH.delete_all_material_expressions(material)
+    else:
+        material = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+        if not material:
+            raise RuntimeError(f"Не удалось создать {path}")
+    node, connect, output, multiply = graph_helpers(material)
+    prop, channels = ue.MaterialProperty, ue.CustomMaterialOutputType
+
+    def custom(label, code, pins, y, width, **extra):
+        result = node(ue.MaterialExpressionCustom, -750, y, description=label, code=code,
+                      inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
+                      output_type=width, **extra)
+        for pin, value in pins.items():
+            connect(value, result, pin)
+        return result
+
+    uv = node(ue.MaterialExpressionTextureCoordinate, -1420, -460, coordinate_index=0)
+    masks = node(ue.MaterialExpressionVertexColor, -1420, -240)
+    wet = node(ue.MaterialExpressionCollectionParameter, -1420, 20,
+               collection=weather, parameter_name="RoadWetness")
+    world = node(ue.MaterialExpressionWorldPosition, -1420, 240)
+    rough = node(ue.MaterialExpressionScalarParameter, -1420, -680, parameter_name="Roughness",
+                 default_value=0.86 if vegetation else 0.96)
+    if vegetation:
+        # У травы обе стороны уже есть в tufts.mjs с собственными нормалями.
+        # Ветки берёз и кустарника — односторонние карты с маской в PNG.
+        configure(material, blend_mode=ue.BlendMode.BLEND_MASKED, two_sided=canopy,
+                  shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
+                  used_with_instanced_static_meshes=True, dither_opacity_mask=not canopy,
+                  max_world_position_offset_displacement=9.0)
+        wind = custom(kind + " wind", wind_code,
+                      dict(UV0=uv, WorldCM=world, Seconds=node(ue.MaterialExpressionTime, -1420, 450)),
+                      310, channels.CMOT_FLOAT3)
+        output(wind, prop.MP_WORLD_POSITION_OFFSET)
+        pins = dict(UV0=uv, Pigment=masks, Wetness=wet, SourceRough=rough)
+        if canopy:
+            configure(material, opacity_mask_clip_value=CANOPY_CUT)
+            leaves = node(ue.MaterialExpressionTextureSampleParameter2D, -1820, -1120,
+                          parameter_name="BaseMap", texture=defaults["base"],
+                          sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR, const_coordinate=0)
+            pins["Pigment"] = multiply(masks, leaves, -1060, -460)
+            pins["WorldCM"] = world
+            opacity = node(ue.MaterialExpressionScalarParameter, -1420, -860,
+                           parameter_name="Opacity", default_value=1.0)
+            cut = node(ue.MaterialExpressionMultiply, -1060, -860)
+            connect(leaves, cut, "A", "A")
+            connect(opacity, cut, "B")
+            output(cut, prop.MP_OPACITY_MASK)
+        else:
+            # ISM передаёт от единицы до нуля между StartCull и EndCull.
+            output(node(ue.MaterialExpressionPerInstanceFadeAmount, -400, 600), prop.MP_OPACITY_MASK)
+        color = custom("Wet " + kind, tint_code, pins, -480, channels.CMOT_FLOAT4)
+        rgb = node(ue.MaterialExpressionComponentMask, -440, -490, r=True, g=True, b=True, a=False)
+        alpha = node(ue.MaterialExpressionComponentMask, -440, -330, r=False, g=False, b=False, a=True)
+        connect(color, rgb, "")
+        connect(color, alpha, "")
+        output(rgb, prop.MP_BASE_COLOR)
+        output(alpha, prop.MP_ROUGHNESS)
+        pigment = node(ue.MaterialExpressionConstant3Vector, -730, 50,
+                       constant=ue.LinearColor(0.46, 0.54, 0.30, 1.0))
+        output(multiply(rgb, pigment, -340, 50), prop.MP_SUBSURFACE_COLOR)
+    else:
+        configure(material, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False, tangent_space_normal=True)
+        pins = dict(UV0=uv, Region=masks, WorldCM=world, Wetness=wet, SourceRough=rough)
+        sampler = ue.MaterialSamplerType
+        for i, (field, key) in enumerate(GROUND_MAPS.items()):
+            normal = field.lower().endswith("normal")
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1850, -850+i*335,
+                             parameter_name=key, texture=defaults[field],
+                             sampler_type=sampler.SAMPLERTYPE_NORMAL if normal else sampler.SAMPLERTYPE_COLOR)
+        # Один расчёт весов нужен сразу цвету, шероховатости и нормали.
+        layers = custom("Grass, dry turf and soil", GROUND, pins, -300, channels.CMOT_FLOAT3,
+                        additional_outputs=[
+                            configure(ue.CustomOutput(), output_name="GroundRoughness", output_type=channels.CMOT_FLOAT1),
+                            configure(ue.CustomOutput(), output_name="GroundNormal", output_type=channels.CMOT_FLOAT3)])
+        output(layers, prop.MP_BASE_COLOR)
+        output(layers, prop.MP_ROUGHNESS, "GroundRoughness")
+        output(layers, prop.MP_NORMAL, "GroundNormal")
+
+    GRAPH.recompile_material(material)
+    save(material, stamp)
+    return material
+
+
+def build_material(kind, tools, color_texture, normal_texture, wrap_texture, clear_texture, crash=False,
+                   weather=None, refresh=False, workshop=None):
+    name = ("M_Crash" if crash else "M_") + kind
+    glass, cutout = kind == "Glass", kind in ("Cutout", "TyrePrint")
+    paint = kind == "Paint"
+    carbon = kind == "Carbon"
+    coated = kind in COATED
+    color_param = PIGMENT.get(kind)
+    # BuildTile создаёт компоненты растительности уже в игре. В карте Entry
+    # нет экземпляров, по которым cook мог бы определить нужные шейдеры.
+    instanced = name in ("M_Surface", "M_Cutout")
+    path = f"{MATERIALS}/{name}"
+    version = "graph-v2-ism" if instanced else "graph-v1"
+    if kind == "Surface":
+        version += "-rm1"
+    if kind == "Garage":
+        version = "garage-v1-" + hashlib.sha256(WORKSHOP.encode()).hexdigest()
+    if kind == "Tyre":
+        version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
+    if kind in ("Tyre", "StockTyre", "TyrePrint"):
+        version += "-contact-" + hashlib.sha256(TYRE_CONTACT.encode()).hexdigest()
+    if kind == "Road":
+        version = "road-v5-" + hashlib.sha256(ROAD_FILM.encode()).hexdigest()
+    if carbon:
+        code = CARBON + (CARBON_WEAR if crash else "")
+        version = "carbon-v1-" + hashlib.sha256(code.encode()).hexdigest()
+    if paint and wrap_texture:
+        version = "graph-v5-stickers" if clear_texture else "graph-v4-wrap-zones"
+    if color_param:
+        version += "-pearl1-" + hashlib.sha256((PEARL + (FLAKES + COAT_RELIEF if paint else "")).encode()).hexdigest()
+    if glass:
+        version += "-glass-film-" + hashlib.sha256(WINDSCREEN.encode()).hexdigest()
+    if paint or carbon or glass:
+        version += "-rain-v1-" + hashlib.sha256(RAIN_BEADS.encode()).hexdigest()
+    if crash:
+        code = CRASH_SHIFT + CRASH_NORMAL + (CRASH_WEAR if paint or glass else "") + (CRASH_SCRAPE if paint else "")
+        version = "crash-v2-" + hashlib.sha256(code.encode()).hexdigest() + "-" + version
+    stamp = f"{version}-{color_texture.get_name()}-{normal_texture.get_name()}"
+    material = generated(path, ue.Material)
+    if material:
+        if not refresh and ASSETS.get_metadata_tag(material, STAMP) == stamp:
+            return material
+        GRAPH.delete_all_material_expressions(material)
+    else:
+        material = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+        if not material:
+            raise RuntimeError(f"Не удалось создать {path}")
+    blend = ue.BlendMode
+    mode = blend.BLEND_TRANSLUCENT if glass else blend.BLEND_MASKED if cutout else blend.BLEND_OPAQUE
+    configure(material, blend_mode=mode, two_sided=glass or cutout or coated)
+    if instanced:
+        configure(material, used_with_instanced_static_meshes=True)
+    if coated:
+        configure(material, shading_model=ue.MaterialShadingModel.MSM_CLEAR_COAT)
+    if glass:
+        configure(material, translucency_lighting_mode=ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    if cutout:
+        configure(material, opacity_mask_clip_value=0.33)
+
+    node, connect, output, multiply = graph_helpers(material)
+
+    def scalar(key, default, x, y):
+        return node(ue.MaterialExpressionScalarParameter, x, y, parameter_name=key, default_value=default)
+
+    def sample(key, texture, sampler, y):
+        return node(ue.MaterialExpressionTextureSampleParameter2D, -1360, y,
+                    parameter_name=key, texture=texture, sampler_type=sampler, const_coordinate=0)
+
+    def mapped(texture, enabled, y, pin="", neutral=None):
+        result = node(ue.MaterialExpressionLinearInterpolate, -910, y, const_a=1.0)
+        if neutral is not None:
+            connect(neutral, result, "A")
+        connect(texture, result, "B", pin)
+        connect(enabled, result, "Alpha")
+        return result
+
+    prop, sampler = ue.MaterialProperty, ue.MaterialSamplerType
+    src, dst = ue.MaterialVectorCoordTransformSource, ue.MaterialVectorCoordTransform
+
+    def transform(vector, origin, target, x, y):
+        result = node(ue.MaterialExpressionTransform, x, y,
+                      transform_source_type=origin, transform_type=target)
+        connect(vector, result, "")
+        return result
+
+    def precipitation(x, y):
+        return dict(Amount=node(ue.MaterialExpressionCollectionParameter, x, y,
+                                collection=weather, parameter_name="RainAmount"),
+                    Seconds=node(ue.MaterialExpressionCollectionParameter, x, y + 165,
+                                 collection=weather, parameter_name="RainSeconds"))
+
+    def water_normal(normal, ripple, y, pin=""):
+        # Наклон воды дан в мировых осях. Сначала переводим его в базис
+        # конкретного меша, чтобы кольца совпадали на дороге и на разметке.
+        tangent = node(ue.MaterialExpressionTransform, 420, y,
+                       transform_source_type=src.TRANSFORMSOURCE_WORLD, transform_type=dst.TRANSFORM_TANGENT)
+        connect(ripple, tangent, "", pin)
+        result = node(ue.MaterialExpressionAdd, 740, y)
+        connect(normal, result, "A")
+        connect(tangent, result, "B")
+        return result
+
+    vertex = node(ue.MaterialExpressionVertexColor, -910, -680)
+    if carbon:
+        rgb = vertex
+    else:
+        base = sample("BaseMap", color_texture, sampler.SAMPLERTYPE_COLOR, -470)
+        use_map = scalar("UseMap", 0.0, -1360, -120)
+        rgb = multiply(vertex, mapped(base, use_map, -420), -600, -400)
+    metal = scalar("Metallic", 0.35 if carbon else 0.0, -280, -280)
+    rough = scalar("Roughness", 0.42 if carbon else 0.09 if glass else 0.75, -280, -100)
+    if color_param:
+        # Отдельный пигмент позволяет перекрасить даже чёрный кузов.
+        # Alpha вершин защищает вставки внутри общей сетки оболочки.
+        def masked(value, neutral, y):
+            result = node(ue.MaterialExpressionLinearInterpolate, -400, y, const_a=neutral)
+            connect(value, result, "B")
+            connect(vertex, result, "Alpha", "A")
+            return result
+
+        pigment = node(ue.MaterialExpressionVectorParameter, -1360, -975,
+                       parameter_name=color_param, default_value=ue.LinearColor(1, 1, 1, 1))
+        # Маска нужна только для кузова. На дисках фурнитура уже
+        # отделена геометрией, поэтому цвет и лак однородны по секции.
+        if paint:
+            pigment = masked(pigment, 1.0, -990)
+            metal = masked(metal, 0.12, -1130)
+            rough = masked(rough, 0.4, -1290)
+        rgb = multiply(rgb, pigment, -160, -910)
+    if coated:
+        # Двухслойный BRDF UE сам рассчитывает угловую зависимость
+        # отражений лака и ослабление света, дошедшего до пигмента.
+        coat = scalar("ClearCoat", 1.0, -1030, 885)
+        if paint:
+            masked_coat = node(ue.MaterialExpressionMultiply, -700, 910)
+            connect(coat, masked_coat, "A")
+            connect(vertex, masked_coat, "B", "A")
+            coat = masked_coat
+        coat_rough = scalar("ClearCoatRoughness", 0.065 if carbon else 0.06, -700, 1070)
+
+    flat = node(ue.MaterialExpressionConstant3Vector, -1360, 110,
+                constant=ue.LinearColor(0.0, 0.0, 1.0, 1.0))
+    tangent_normal = flat
+    if not carbon:
+        normal = sample("NormalMap", normal_texture, sampler.SAMPLERTYPE_NORMAL, 350)
+        use_normal = scalar("UseNormal", 0.0, -1360, 710)
+        tangent_normal = mapped(normal, use_normal, 510, neutral=flat)
+    if kind in ("Surface", "Garage", "StockTyre"):
+        # P35M оставляет UV0 свободным на деталях vertMat без карт. Числа
+        # -12…-13 кодируют два физических параметра, включая нуль для резины.
+        # Обычные UV, старые модели и поверхности с картами проходят без изменений.
+        uv = node(ue.MaterialExpressionTextureCoordinate, -820, -60, coordinate_index=0)
+        channels = dict(VertexUV=uv, HasBase=use_map, HasNormal=use_normal,
+                        SourceRough=rough, SourceMetal=metal)
+        decode = node(ue.MaterialExpressionCustom, -30, -500,
+                      description="Vertex roughness and metalness",
+                      code="""float2 pairValue = -12.0 - VertexUV;
+if (HasBase + HasNormal < 0.5 && all(pairValue >= -0.001) && all(pairValue <= 1.001))
+    return clamp(pairValue, float2(0.045,0.0), float2(1.0,1.0));
+return float2(SourceRough, SourceMetal);""",
+                      output_type=ue.CustomMaterialOutputType.CMOT_FLOAT2,
+                      inputs=[configure(ue.CustomInput(), input_name=pin) for pin in channels])
+        for pin, value in channels.items():
+            connect(value, decode, pin)
+        rough = node(ue.MaterialExpressionComponentMask, 235, -430, r=True, g=False, b=False, a=False)
+        metal = node(ue.MaterialExpressionComponentMask, 235, -305, r=False, g=True, b=False, a=False)
+        connect(decode, rough, "")
+        connect(decode, metal, "")
+    if kind == "Garage":
+        position = node(ue.MaterialExpressionLocalPosition, -1950, 1440,
+                        local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                        included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        axis = transform(flat, src.TRANSFORMSOURCE_TANGENT, dst.TRANSFORM_WORLD, -1720, 1240)
+        axis = transform(axis, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1440, 1240)
+        pins = dict(Pigment=rgb, Texcoord=uv, LocalCM=position, Axis=axis, OriginalNormal=tangent_normal,
+                    SourceRough=rough, SourceMetal=metal, GarageRole=scalar("GarageRole", 0., -1360, 1530))
+        for number, (key, (asset, _, _)) in enumerate(WORKSHOP_MAPS.items()):
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1370, 1770 + number*255,
+                             parameter_name="Workshop" + key, texture=workshop[asset],
+                             sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
+        channels = ue.CustomMaterialOutputType
+        layer = node(ue.MaterialExpressionCustom, 510, 680, description="Workshop finish", code=WORKSHOP,
+                     output_type=channels.CMOT_FLOAT3,
+                     additional_outputs=[configure(ue.CustomOutput(), output_name="Finish", output_type=channels.CMOT_FLOAT2),
+                                         configure(ue.CustomOutput(), output_name="NormalTS", output_type=channels.CMOT_FLOAT3)],
+                     inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for pin, value in pins.items():
+            connect(value, layer, pin)
+        rgb = layer
+        rough = node(ue.MaterialExpressionComponentMask, 875, 560, r=True, g=False, b=False, a=False)
+        metal = node(ue.MaterialExpressionComponentMask, 875, 710, r=False, g=True, b=False, a=False)
+        connect(layer, rough, "", "Finish")
+        connect(layer, metal, "", "Finish")
+        tangent_normal = node(ue.MaterialExpressionComponentMask, 875, 870, r=True, g=True, b=True, a=False)
+        connect(layer, tangent_normal, "", "NormalTS")
+    if kind == "Tyre":
+        # Тот же sRGB-ресурс, что у BaseMap. Считываем высоту после
+        # линейного декодирования. Наложенные белые надписи — другой MI.
+        height = node(ue.MaterialExpressionTextureObjectParameter, -1360, 1210,
+                      parameter_name="TreadHeight", texture=color_texture,
+                      sampler_type=sampler.SAMPLERTYPE_COLOR)
+        position = node(ue.MaterialExpressionLocalPosition, -1360, 1470,
+                        local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                        included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        pins = dict(LocalCM=position, TreadHeight=height, Tone=base, SourceRough=rough,
+                    TreadUV=node(ue.MaterialExpressionTextureCoordinate, -1360, 1000, coordinate_index=0),
+                    SemiSlick=scalar("SemiSlick", 0., -1360, 1600))
+        channels = ue.CustomMaterialOutputType
+        rubber = node(ue.MaterialExpressionCustom, -780, 1190, description="Tyre rubber and mould recesses",
+                      code=TYRE_SKIN, output_type=channels.CMOT_FLOAT1,
+                      additional_outputs=[configure(ue.CustomOutput(), output_name="RubberSlope",
+                                                    output_type=channels.CMOT_FLOAT3)],
+                      inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for pin, value in pins.items():
+            connect(value, rubber, pin)
+        rough = rubber
+        slope = node(ue.MaterialExpressionTransform, -270, 1200,
+                     transform_source_type=src.TRANSFORMSOURCE_LOCAL, transform_type=dst.TRANSFORM_WORLD)
+        connect(rubber, slope, "", "RubberSlope")
+        tangent_normal = water_normal(tangent_normal, slope, 1200)
+    if kind in ("Tyre", "StockTyre", "TyrePrint"):
+        configure(material, max_world_position_offset_displacement=8.0)
+        local_cm = node(ue.MaterialExpressionLocalPosition, -1730, 2370,
+                        local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                        included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        axis = transform(flat, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1730, 2470)
+        amount = node(ue.MaterialExpressionScalarParameter, -1730, 2660, parameter_name="DropCM",
+                      default_value=0., use_custom_primitive_data=True, primitive_data_index=0)
+        pins = dict(LocalCM=local_cm, UpAxis=axis, DropCM=amount)
+        contact = node(ue.MaterialExpressionCustom, -1180, 2430,
+                       description="Tyre contact patch", code=TYRE_CONTACT,
+                       output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                       inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, contact, key)
+        output(transform(contact, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -700, 2430),
+               prop.MP_WORLD_POSITION_OFFSET)
+    if kind == "Road":
+        # Только дорожные MI получают этот граф. M_Surface, M_CrashSurface
+        # и их экземпляры не зависят от погоды и не тратят время на шум.
+        world = node(ue.MaterialExpressionWorldPosition, -1030, 1070)
+        wet = node(ue.MaterialExpressionCollectionParameter, -1030, 1230,
+                   collection=weather, parameter_name="RoadWetness")
+        pins = dict(WorldCM=world, Wetness=wet, SourceRough=rough,
+                    StoneColor=base, StoneNormal=tangent_normal,
+                    Dirt=scalar("DirtRoad", 0.0, -1030, 1390),
+                    PigmentGain=scalar("PigmentGain", 1.0, -1030, 1550), **precipitation(-1030, 1720))
+        film = node(ue.MaterialExpressionCustom, -540, 1130,
+                    description="Road film and puddles", code=ROAD_FILM,
+                    output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                    additional_outputs=[configure(ue.CustomOutput(), output_name="RippleWS",
+                                                  output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3)],
+                    inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for pin, value in pins.items():
+            connect(value, film, pin)
+
+        def component(i):
+            mask = node(ue.MaterialExpressionComponentMask, -120, 1020+i*145,
+                        r=i == 0, g=i == 1, b=i == 2, a=False)
+            connect(film, mask, "")
+            return mask
+
+        rgb = multiply(rgb, component(0), 190, -650)
+        rough = component(1)
+        relief = node(ue.MaterialExpressionLinearInterpolate, 210, 810)
+        connect(tangent_normal, relief, "A")
+        connect(flat, relief, "B")
+        connect(component(2), relief, "Alpha")
+        tangent_normal = water_normal(relief, film, 1020, "RippleWS")
+    if crash or carbon or paint or glass:
+        # Поле, частицы и плёнка используют одну позу покоя. PixelNormalWS
+        # здесь уже включала бы вмятину и меняла бы зону проекции винила.
+        position = node(ue.MaterialExpressionLocalPosition, -1900, 1670,
+                        local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                        included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        rest_world = transform(tangent_normal, src.TRANSFORMSOURCE_TANGENT, dst.TRANSFORM_WORLD, -650, 560)
+        rest_local = transform(rest_world, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -380, 560)
+    if crash:
+        field = node(ue.MaterialExpressionTextureObjectParameter, -1900, 1850,
+                     parameter_name="CrashField", texture=clear_texture,
+                     sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
+        enabled = scalar("CrashEnabled", 0.0, -1900, 2200)
+
+        def deformation(label, code, channels, y, **extra):
+            pins = dict(LocalCM=position, **extra)
+            motor = kind == "Surface"
+            if motor:
+                pins["Panel"] = vertex
+            result = node(ue.MaterialExpressionCustom, -1120, y, description=label,
+                          code=f"#define P35_GLASS {int(glass)}\n#define P35_MOTOR {int(motor)}\n#define P35_PAINT {int(paint)}\n"
+                               + code + "\n#undef P35_PAINT\n", output_type=channels,
+                          inputs=[configure(ue.CustomInput(), input_name=pin) for pin in pins])
+            for pin, value in pins.items():
+                connect(value, result, pin, "A" if pin in ("Panel", "PaintMask") else "")
+            return result
+
+        channels = ue.CustomMaterialOutputType
+        shift = deformation("Body displacement", CRASH_SHIFT, channels.CMOT_FLOAT3, 1550,
+                            Field=field, Enabled=enabled)
+        offset = transform(shift, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -420, 1550)
+        output(offset, prop.MP_WORLD_POSITION_OFFSET)
+
+        scrape_inputs = {}
+        if paint:
+            scrape_inputs["Scrape"] = deformation("Sliding contact", CRASH_SCRAPE, channels.CMOT_FLOAT3,
+                                                   1920, Field=field, Enabled=enabled, PaintMask=vertex)
+        impact = deformation("Body normal correction", CRASH_NORMAL, channels.CMOT_FLOAT4, 2140,
+                             Field=field, Enabled=enabled, LocalNormal=rest_local, **scrape_inputs)
+        delta = node(ue.MaterialExpressionComponentMask, -870, 2140, r=True, g=True, b=True, a=False)
+        connect(impact, delta, "")
+        world_delta = transform(delta, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -730, 2140)
+        tangent_delta = transform(world_delta, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_TANGENT, -420, 2140)
+        result = node(ue.MaterialExpressionAdd, -130, 2140)
+        connect(tangent_normal, result, "A")
+        connect(tangent_delta, result, "B")
+        tangent_normal = result
+    if paint:
+        # Вставки в той же секции защищены маской. Рельеф наносится на
+        # смятый кузов до капель, а винил перекрывает пигмент и ширину блика.
+        channels = ue.CustomMaterialOutputType
+        pins = dict(LocalCM=position, LocalNormal=rest_local, PaintMask=vertex,
+                    SourceRough=rough, SourceGloss=coat_rough)
+        film = node(ue.MaterialExpressionCustom, -1370, 3320, description="Paint surface relief",
+                    code=COAT_RELIEF, output_type=channels.CMOT_FLOAT3,
+                    additional_outputs=[configure(ue.CustomOutput(), output_name="FilmSlope",
+                                                  output_type=channels.CMOT_FLOAT3)],
+                    inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, film, key, "A" if key == "PaintMask" else "")
+
+        def film_component(index):
+            mask = node(ue.MaterialExpressionComponentMask, -930, 3320+index*145,
+                        r=index == 0, g=index == 1, b=index == 2, a=False)
+            connect(film, mask, "")
+            return mask
+
+        veil = node(ue.MaterialExpressionLinearInterpolate, -420, -1440)
+        connect(rgb, veil, "A")
+        dust = node(ue.MaterialExpressionConstant3Vector, -710, -1520,
+                    constant=ue.LinearColor(.155, .137, .111, 1.))
+        connect(dust, veil, "B")
+        connect(film_component(0), veil, "Alpha")
+        rgb, rough, coat_rough = veil, film_component(1), film_component(2)
+        slope = node(ue.MaterialExpressionTransform, -430, 3320,
+                     transform_source_type=src.TRANSFORMSOURCE_LOCAL, transform_type=dst.TRANSFORM_WORLD)
+        connect(film, slope, "", "FilmSlope")
+        tangent_normal = water_normal(tangent_normal, slope, 3320)
+    if paint or carbon or glass:
+        pins = dict(LocalCM=position, LocalNormal=rest_local, **precipitation(-1560, 3000))
+        beads = node(ue.MaterialExpressionCustom, -1000, 2980, description="Water beads on clear coat or glass",
+                     code=RAIN_BEADS, output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                     inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, beads, key)
+        bead_ws = transform(beads, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, 70, 2980)
+        tangent_normal = water_normal(tangent_normal, bead_ws, 2980)
+    output(tangent_normal, prop.MP_NORMAL)
+
+    if carbon:
+        view = transform(node(ue.MaterialExpressionCameraVectorWS, -1410, -1150),
+                         src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1080, -1150)
+        pins = dict(LocalCM=position, LocalNormal=rest_local, LocalView=view, SourceRough=rough)
+        twill = node(ue.MaterialExpressionCustom, -580, -1220, description="Carbon twill 2/2", code=CARBON,
+                     output_type=ue.CustomMaterialOutputType.CMOT_FLOAT2,
+                     inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, twill, key)
+        tone = node(ue.MaterialExpressionComponentMask, -120, -1130, r=True, g=False, b=False, a=False)
+        rough = node(ue.MaterialExpressionComponentMask, -120, -970, r=False, g=True, b=False, a=False)
+        connect(twill, tone, "")
+        connect(twill, rough, "")
+        rgb = multiply(rgb, tone, 160, -850)
+
+    if color_param:
+        pearl = node(ue.MaterialExpressionCustom, -420, -1740, description="Pearl pigment",
+                     code=PEARL, output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                     inputs=[configure(ue.CustomInput(), input_name=pin)
+                             for pin in ("BaseRGB", "UnitNormal", "UnitView", "PaintMask", "Strength")])
+        connect(rgb, pearl, "BaseRGB")
+        connect(node(ue.MaterialExpressionPixelNormalWS, -770, -1790), pearl, "UnitNormal")
+        connect(node(ue.MaterialExpressionCameraVectorWS, -770, -1930), pearl, "UnitView")
+        if paint:
+            connect(vertex, pearl, "PaintMask", "A")
+        else:
+            connect(node(ue.MaterialExpressionConstant, -770, -1610, r=1.0), pearl, "PaintMask")
+        connect(scalar("PearlStrength", 0.0, -770, -2060), pearl, "Strength")
+        rgb = pearl
+    if paint:
+        flakes = node(ue.MaterialExpressionCustom, -1020, -1490, description="Metal flakes",
+                      code=FLAKES, output_type=ue.CustomMaterialOutputType.CMOT_FLOAT1,
+                      inputs=[configure(ue.CustomInput(), input_name=pin)
+                              for pin in ("LocalCM", "Strength", "PaintMask")])
+        connect(position, flakes, "LocalCM")
+        connect(scalar("FlakeStrength", 0.12, -1390, -1260), flakes, "Strength")
+        connect(vertex, flakes, "PaintMask", "A")
+
+        def particle(base_value, shine, y):
+            result = node(ue.MaterialExpressionLinearInterpolate, 95, y, const_b=shine)
+            connect(base_value, result, "A")
+            connect(flakes, result, "Alpha")
+            return result
+
+        rgb = particle(rgb, 0.51, -850)
+        metal = particle(metal, 1.0, -1030)
+        rough = particle(rough, 0.085, -1210)
+        if wrap_texture:
+            # Винил выбирает зону до добавления капель и деформации.
+            unit = node(ue.MaterialExpressionNormalize, -1810, -2130)
+            connect(rest_local, unit, "")
+            facing = multiply(unit, node(ue.MaterialExpressionTwoSidedSign, -1810, -1970), -1490, -2130)
+            pins = [*WRAP_PARAMS, "Enabled", "LocalCM", "LocalNormal", "UV0", "Shade", "PaintMask"]
+            if clear_texture:
+                pins.extend(("Stickers", "StickerOn"))
+            film = node(ue.MaterialExpressionCustom, -1020, -2230, description="Body vinyl",
+                        code=f"#define P35_STICKERS {int(bool(clear_texture))}\n" + VINYL,
+                        output_type=ue.CustomMaterialOutputType.CMOT_FLOAT4,
+                        inputs=[configure(ue.CustomInput(), input_name=pin) for pin in pins])
+            for index, (pin, parameter) in enumerate(WRAP_PARAMS.items()):
+                atlas = node(ue.MaterialExpressionTextureObjectParameter, -1490, -3900 + 300*index,
+                             parameter_name=parameter, texture=wrap_texture,
+                             sampler_type=sampler.SAMPLERTYPE_COLOR)
+                connect(atlas, film, pin)
+            connect(scalar("WrapEnabled", 0.0, -1490, -2360), film, "Enabled")
+            if clear_texture:
+                decals = node(ue.MaterialExpressionTextureObjectParameter, -1930, -3060,
+                              parameter_name="StickerAtlas", texture=clear_texture,
+                              sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
+                connect(decals, film, "Stickers")
+                connect(scalar("StickerEnabled", 0.0, -1930, -2730), film, "StickerOn")
+            connect(position, film, "LocalCM")
+            connect(facing, film, "LocalNormal")
+            uv0 = node(ue.MaterialExpressionTextureCoordinate, -1490, -1840, coordinate_index=0,
+                       u_tiling=1.0, v_tiling=1.0, un_mirror_u=False, un_mirror_v=False)
+            connect(uv0, film, "UV0")
+            connect(vertex, film, "Shade")
+            connect(vertex, film, "PaintMask", "A")
+            ink = node(ue.MaterialExpressionComponentMask, -530, -2260, r=True, g=True, b=True, a=False)
+            coverage = node(ue.MaterialExpressionComponentMask, -530, -2050, r=False, g=False, b=False, a=True)
+            connect(film, ink, "")
+            connect(film, coverage, "")
+
+            def laminate(substrate, y, target=None, constant=0.0):
+                blend = node(ue.MaterialExpressionLinearInterpolate, 370, y, const_b=constant)
+                connect(substrate, blend, "A")
+                if target is not None:
+                    connect(target, blend, "B")
+                connect(coverage, blend, "Alpha")
+                return blend
+
+            # Винил лежит поверх частиц эмали. Укрывистость и все четыре
+            # параметра покрытия меняются синхронно при плавной примерке.
+            rgb = laminate(rgb, -850, target=ink)
+            film_metal = node(ue.MaterialExpressionMultiply, 95, -1510, const_b=0.30)
+            connect(metal, film_metal, "A")
+            metal = laminate(metal, -1030, target=film_metal)
+            rough = laminate(rough, -1210, constant=0.36)
+            coat = laminate(coat, 910, constant=0.54)
+            coat_rough = laminate(coat_rough, 1090, constant=0.198)
+
+    opacity = scalar("Opacity", 0.35 if glass else 1.0, -600, 240)
+    if glass:
+        # Реальные отражения рассчитывает TLM_SURFACE_PER_PIXEL_LIGHTING.
+        # У рассеивателей, городской оптики и окон зданий сохраняем исходный отклик.
+        pins = dict(BaseOpacity=opacity, Windscreen=scalar("Windscreen", 0., -900, 3610),
+                    LocalCM=position, LocalNormal=rest_local, GlassColor=rgb,
+                    UV0=node(ue.MaterialExpressionTextureCoordinate, -900, 4100, coordinate_index=0),
+                    UnitView=node(ue.MaterialExpressionCameraVectorWS, -900, 3790),
+                    UnitNormal=node(ue.MaterialExpressionPixelNormalWS, -900, 3950))
+        channels = ue.CustomMaterialOutputType
+        opacity = node(ue.MaterialExpressionCustom, -460, 3730, description="Laminated windscreen",
+                       code=WINDSCREEN, output_type=channels.CMOT_FLOAT1,
+                       additional_outputs=[configure(ue.CustomOutput(), output_name="PaneSpecular",
+                                                     output_type=channels.CMOT_FLOAT1),
+                                           configure(ue.CustomOutput(), output_name="PrintedColor",
+                                                     output_type=channels.CMOT_FLOAT3)],
+                       inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, opacity, key)
+        output(opacity, prop.MP_SPECULAR, "PaneSpecular")
+        rgb = node(ue.MaterialExpressionComponentMask, 45, -760, r=True, g=True, b=True, a=False)
+        connect(opacity, rgb, "", "PrintedColor")
+    if not carbon:
+        alpha = mapped(base, use_map, -140, pin="A")
+        opacity = multiply(alpha, opacity, -280, 260)
+    if crash and (glass or paint or carbon):
+        damage = node(ue.MaterialExpressionComponentMask, -870, 2370, r=False, g=False, b=False, a=True)
+        connect(impact, damage, "")
+        if carbon:
+            wear = deformation("Carbon resin abrasion", CARBON_WEAR, channels.CMOT_FLOAT2, 2590, Damage=damage)
+        else:
+            if glass:
+                view = transform(node(ue.MaterialExpressionCameraVectorWS, -1790, 2520),
+                                 src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1450, 2520)
+                scrape_inputs = dict(Field=field, LocalView=view)
+            wear = deformation("Fractured glass" if glass else "Paint abrasion", CRASH_WEAR, channels.CMOT_FLOAT3,
+                               2590, LocalNormal=rest_local, Damage=damage, NormalDelta=delta, **scrape_inputs)
+        if paint:
+            masked_wear = node(ue.MaterialExpressionMultiply, -730, 2590)
+            connect(wear, masked_wear, "A")
+            connect(vertex, masked_wear, "B", "A")
+            wear = masked_wear
+        matte = node(ue.MaterialExpressionComponentMask, -420, 2520, r=True, g=False, b=False, a=False)
+        tint = node(ue.MaterialExpressionComponentMask, -420, 2690, r=False, g=True, b=False, a=False)
+        connect(wear, matte, "")
+        connect(wear, tint, "")
+
+        def damaged(substrate, amount, y, target=None, constant=1.0):
+            layer = node(ue.MaterialExpressionLinearInterpolate, 650, y, const_b=constant)
+            connect(substrate, layer, "A")
+            connect(amount, layer, "Alpha")
+            if target is not None:
+                connect(target, layer, "B")
+            return layer
+
+        def pigment(color, x, y):
+            return node(ue.MaterialExpressionConstant3Vector, x, y, constant=ue.LinearColor(*color, 1.0))
+
+        if paint:
+            # Слой грунта матовый, отблеск открытого металла возвращается
+            # лишь на дне глубокого скола. Лак в этой зоне сходит целиком.
+            steel = node(ue.MaterialExpressionComponentMask, -420, 2860, r=False, g=False, b=True, a=False)
+            connect(wear, steel, "")
+
+            def exposed(primer, bare, y):
+                blend = node(ue.MaterialExpressionLinearInterpolate, 370, y, const_a=primer, const_b=bare)
+                connect(steel, blend, "Alpha")
+                return blend
+
+            color = exposed(0.0, 1.0, -650)
+            connect(pigment((0.145, 0.136, 0.121), 95, -700), color, "A")
+            connect(pigment((0.515, 0.546, 0.57), 95, -540), color, "B")
+            metal = damaged(metal, tint, -1030, exposed(0.04, 0.87, -1030))
+            rough = damaged(rough, matte, -1210, exposed(0.83, 0.37, -1210))
+            coat = damaged(coat, tint, 910, constant=0.0)
+        else:
+            color = pigment((0.51, 0.63, 0.67) if glass else (0.16, 0.17, 0.18), 280, -650)
+            rough = damaged(rough, matte, -1210, constant=.64 if glass else 1.)
+        rgb = damaged(rgb, tint, -850, color)
+        if glass:
+            obscured = node(ue.MaterialExpressionComponentMask, -420, 2860, r=False, g=False, b=True, a=False)
+            connect(wear, obscured, "")
+            opacity = damaged(opacity, obscured, 260)
+        else:
+            coat_rough = damaged(coat_rough, matte, 1090)
+    if coated and not ue.PosadkaPaint.connect_coat(coat, coat_rough):
+        raise RuntimeError("Не удалось подключить оба входа Clear Coat")
+    output(rgb, prop.MP_BASE_COLOR)
+    output(metal, prop.MP_METALLIC)
+    output(rough, prop.MP_ROUGHNESS)
+    emission = scalar("Emission", 0.0, -600, -60)
+    output(multiply(rgb, emission, -280, 80), prop.MP_EMISSIVE_COLOR)
+    output(opacity, prop.MP_OPACITY_MASK if cutout else prop.MP_OPACITY)
+
+    GRAPH.recompile_material(material)
+    save(material, stamp)
+    return material
+
+
+def read_manifest(source):
+    rows = json.loads((source / "materials.json").read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError("В materials.json ожидается массив")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict) or row.get("type") not in TYPES:
+            raise ValueError(f"MI_{index} — неизвестный тип материала")
+        ground, meadow, canopy = flags = [row.get(k, False) for k in ("ground", "meadow", "canopy")]
+        if (not all(isinstance(flag, bool) for flag in flags) or sum(flags) > 1 or
+                any(flags) and "roadSurface" in row or
+                (ground or meadow) and row["type"] != "Surface" or
+                meadow and (row.get("base") or row.get("normal")) or
+                canopy and (row["type"] != "Cutout" or not row.get("base") or row.get("normal"))):
+            raise ValueError(f"MI_{index} — некорректные флаги ground/meadow/canopy")
+        for field in (GROUND_MAPS if ground else ("base", "normal")):
+            name = row.get(field)
+            if (not isinstance(name, str) or ground and not name or
+                    name and (name.startswith("n_") != field.lower().endswith("normal") or
+                              not re.fullmatch(r"\w+", name) or
+                              not (source / "textures" / f"{name}.png").is_file())):
+                raise ValueError(f"MI_{index} — отсутствует или не подходит текстура {field}={name}")
+        if "roadSurface" in row and (row["roadSurface"] not in ("road", "dirt", "mark") or
+                                     row["type"] != "Surface" or not row["base"] or not row["normal"]):
+            raise ValueError(f"MI_{index} — некорректный roadSurface")
+        if row["type"] == "Carbon" and (row["base"] or row["normal"]):
+            raise ValueError(f"MI_{index} — у Carbon поля base и normal должны быть пустыми")
+        if row["type"] in PIGMENT:
+            field = field_name(PIGMENT[row["type"]])
+            color = row.get(field)
+            if not isinstance(color, list) or len(color) != 3 or any(
+                    type(x) not in (int, float) or not 0 <= x <= 1 for x in color):
+                raise ValueError(f"MI_{index} — ожидается линейный RGB в {field}")
+        if row["type"] in COATED:
+            for key in coating_parameters(row["type"]):
+                value = row.get(field_name(key))
+                if type(value) not in (int, float) or not 0 <= value <= 1:
+                    raise ValueError(f"MI_{index} — недопустимый параметр {key}")
+        for key in SCALARS:
+            value = row.get(key.lower())
+            if type(value) not in (float, int) or not math.isfinite(value):
+                raise ValueError(f"MI_{index} — некорректный параметр {key}")
+    return rows
+
+
+def mesh_indices(path, rows):
+    """Только заголовки секций P35M, без загрузки геометрии в память."""
+    indices = set()
+    size = path.stat().st_size
+    with path.open("rb") as stream:
+        header = stream.read(12)
+        if len(header) != 12 or header[:8] != struct.pack("<4sI", b"P35M", 1):
+            raise ValueError(f"{path.name} — неверный заголовок P35M")
+        count, = struct.unpack_from("<I", header, 8)
+        if not 1 <= count <= 65535:
+            raise ValueError(f"{path.name} — неверное число секций P35M")
+        for _ in range(count):
+            section = stream.read(12)
+            if len(section) != 12:
+                raise ValueError(f"{path.name} — неполная секция P35M")
+            index, vertices, index_count = struct.unpack("<III", section)
+            if index >= len(rows):
+                raise ValueError(f"{path.name} — недопустимый материал MI_{index}")
+            length = vertices * 36 + index_count * 4
+            if vertices < 3 or index_count < 3 or index_count % 3 or stream.tell() + length > size:
+                raise ValueError(f"{path.name} — неверный размер секции P35M")
+            indices.add(index)
+            stream.seek(length, 1)
+        if stream.tell() != size:
+            raise ValueError(f"{path.name} — неверный размер P35M")
+    return indices
+
+
+def outdoor_indices(source, rows):
+    marked = any("roadSurface" in row for row in rows)
+    candidates, landscape = {}, {}
+    for index, row in enumerate(rows):
+        special = next((kind for kind in LANDSCAPE_MAPS if row.get(kind.lower())), None)
+        if special:
+            landscape[index] = special
+            continue
+        role = row.get("roadSurface") if marked else LEGACY_ROADS.get((row["base"], row["normal"]))
+        if role and row["type"] == "Surface":
+            candidates[index] = role
+    if not candidates and not landscape:
+        return {}, {}
+    # В старом экспорте мог использоваться один MI для нескольких поверхностей.
+    # Если он общий с гаражом, кузовом или иным объектом, оставляем его сухим.
+    city, other, found = set(), set(), set()
+    for path in (source / "meshes").glob("*.p35"):
+        urban = path.stem.startswith(("city_", "detail_"))
+        indices = mesh_indices(path, rows)
+        (city if urban else other).update(indices)
+        # Перепутанные секции надо остановить до создания ассетов. У грунта
+        # в RGB записаны маски, у травы в UV — высота для деформации.
+        for index in indices.intersection(landscape):
+            kind = landscape[index]
+            if kind == "Meadow":
+                expected = re.fullmatch(r"tuft_[0-4]", path.stem)
+            elif kind == "Canopy":
+                expected = urban or path.stem.startswith("nature_")
+            else:
+                expected = urban
+            if not expected:
+                raise ValueError(f"{path.name} — неожиданный материал {landscape[index]} MI_{index}")
+            found.add(index)
+    if found != set(landscape):
+        raise ValueError(f"Не найдены секции ландшафта для MI_{min(set(landscape)-found)}")
+    return {i: role for i, role in candidates.items() if i in city and i not in other}, landscape
+
+
+def tyre_indices(source, rows):
+    """Профили из трёх базовых шин, без привязки к номерам MI и хешам PNG."""
+    meshes = source / "meshes"
+    result = {}
+    # Все 11 позиций каталога используют три семейства шин из tyrecatalog.js.
+    # Профиль 2 — полуслик. Имена модулей включают размер и борт.
+    for path in meshes.glob("mod_tyre_*.p35"):
+        profile = re.fullmatch(r"mod_tyre_([012])(?:_s[0-9]+)?_[lr]", path.stem)
+        if not profile:
+            continue
+        for i in mesh_indices(path, rows):
+            row = rows[i]
+            if (row["type"] != "Surface" or not row["base"] or row["normal"] or
+                    row["metallic"] != 0 or row["roughness"] != 1 or row["emission"] != 0):
+                continue
+            result[i] = profile[1] == "2"
+    if not result:
+        return {}
+    # Весь автомобиль, фурнитура, гараж и город не должны получить
+    # шейдер резины, даже если в пользовательском пакете MI общий.
+    for path in meshes.glob("*.p35"):
+        if path.stem.startswith("mod_tyre_") or re.fullmatch(r"\w+_wheel_[fr][lr]", path.stem):
+            continue
+        for index in mesh_indices(path, rows):
+            result.pop(index, None)
+    return result
+
+
+def crash_indices(source, rows):
+    """Индексы секций кузова по заголовкам P35M. Колёса двигает подвеска."""
+    indices = set()
+    for path in (source / "meshes").glob("*.p35"):
+        model = path.stem
+        module = model.startswith("mod_") and not model.startswith(WHEEL_MODELS)
+        if model != "saray_base" and model not in STOCK_BODIES and not module:
+            continue
+        for index in mesh_indices(path, rows):
+            if rows[index]["type"] not in CRASH_TYPES:
+                raise ValueError(f"{path.name} — недопустимый материал кузова MI_{index}")
+            indices.add(index)
+    if indices and not (source / "textures" / "t_clear.png").is_file():
+        raise FileNotFoundError("Нет линейной текстуры t_clear.png для поля деформации")
+    return sorted(indices)
+
+
+def build_instance(index, row, parent, textures, tools, crash=False, road=None, landscape=None, tyre=None, garage=None):
+    name = f"MI_Crash_{index}" if crash else f"MI_{index}"
+    if garage is not None:
+        name = f"MI_Garage_{index}"
+    source = ASSETS.get_metadata_tag(parent, STAMP) + json.dumps(row, sort_keys=True)
+    if garage is not None:
+        source += f"-garage-{garage}"
+    if tyre is not None:
+        source += f"-tyre-{int(tyre)}"
+    stamp = "instance-v1-" + hashlib.sha256(source.encode()).hexdigest()
+    instance = generated(f"{MATERIALS}/{name}", ue.MaterialInstanceConstant)
+    if instance:
+        if ASSETS.get_metadata_tag(instance, STAMP) == stamp:
+            return
+        # Если у прежнего MI была текстура, её переопределение надо снять.
+        GRAPH.clear_all_material_instance_parameters(instance)
+    else:
+        instance = tools.create_asset(name, MATERIALS, ue.MaterialInstanceConstant,
+                                      ue.MaterialInstanceConstantFactoryNew())
+        if not instance:
+            raise RuntimeError(f"Не удалось создать {name}")
+
+    GRAPH.set_material_instance_parent(instance, parent)
+    keys = ("Roughness",) if landscape else SCALARS
+    if landscape == "Canopy":
+        keys = ("Roughness", "Opacity")
+    scalars = {key: float(row[key.lower()]) for key in keys}
+    if row["type"] == "Glass":
+        scalars["Windscreen"] = float(not row["base"] and not row["normal"] and row["opacity"] == .34)
+    if garage is not None:
+        scalars["GarageRole"] = float(garage)
+    if tyre is not None:
+        scalars["SemiSlick"] = float(tyre)
+        if not GRAPH.set_material_instance_texture_parameter_value(instance, "TreadHeight", textures[row["base"]]):
+            raise RuntimeError(f"{name} — ошибка подключения рельефа шины")
+    if road:
+        scalars["DirtRoad"] = float(road == "dirt")
+        # Светлая краска сохраняет зерно и рельеф лежащего под ней асфальта.
+        scalars["PigmentGain"] = 4.1 if road == "mark" else 1.0
+    if row["type"] in PIGMENT:
+        parameter = PIGMENT[row["type"]]
+        pigment = ue.LinearColor(*row[field_name(parameter)], 1.0)
+        if not GRAPH.set_material_instance_vector_parameter_value(instance, parameter, pigment):
+            raise RuntimeError(f"{name} — ошибка задания {parameter}")
+    if row["type"] in COATED:
+        for key in coating_parameters(row["type"]):
+            scalars[key] = float(row[field_name(key)])
+    maps = LANDSCAPE_MAPS.get(landscape, {"base": "BaseMap", "normal": "NormalMap"})
+    if row["type"] == "Carbon":
+        maps = {}
+    for field, parameter in maps.items():
+        key = row[field]
+        if not landscape:
+            scalars["UseMap" if field == "base" else "UseNormal"] = 1.0 if key else 0.0
+        if key and not GRAPH.set_material_instance_texture_parameter_value(instance, parameter, textures[key]):
+            raise RuntimeError(f"{name} — ошибка подключения {parameter}={key}")
+    for key, value in scalars.items():
+        if not GRAPH.set_material_instance_scalar_parameter_value(instance, key, value):
+            raise RuntimeError(f"{name} — ошибка задания {key}={value}")
+    GRAPH.update_material_instance(instance)
+    save(instance, stamp)
+
+
+def main():
+    root = ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir())
+    source = Path(root) / "PosadkaData"
+    rows = read_manifest(source)
+    deformable = crash_indices(source, rows)
+    roads, landscape = outdoor_indices(source, rows)
+    tyres = tyre_indices(source, rows)
+    tools = ue.AssetToolsHelpers.get_asset_tools()
+    hero = source / "hero"
+    folders = [TEXTURES, MATERIALS]
+    if hero.exists():
+        folders.extend([HERO, HERO + "/Textures"])
+    for folder in folders:
+        if not ASSETS.does_directory_exist(folder) and not ASSETS.make_directory(folder):
+            raise RuntimeError(f"Не удалось создать {folder}")
+    hero_textures = import_textures(hero, tools, hero=True) if hero.exists() else None
+    canopy = {row["base"] for row in rows if row.get("canopy")}
+    # На сером асфальте видны цветные квадраты DXT1. Сохраняем тонкие
+    # переходы между зерном, грунтом и травой, сохраняя штатный стриминг.
+    terrain = {rows[index]["base"] for index in roads}
+    for index, kind in landscape.items():
+        if kind == "Ground":
+            terrain.update(rows[index][key] for key in ("base", "yardBase", "mudBase"))
+    textures = import_textures(source / "textures", tools, canopy=canopy, terrain=terrain,
+                               tyres={rows[i]["base"] for i in tyres})
+    # UE требует допустимую текстуру даже при нулевом весе параметра.
+    def first(normal, fallback):
+        for name in sorted(textures):
+            if name != "t_clear" and name.startswith("n_") == normal:
+                return textures[name]
+        asset = ASSETS.load_asset(fallback)
+        if not isinstance(asset, ue.Texture2D):
+            raise RuntimeError(f"Не найдена текстура по умолчанию {fallback}")
+        return asset
+
+    color = first(False, "/Engine/EngineResources/WhiteSquareTexture")
+    normal = first(True, "/Engine/EngineMaterials/DefaultNormal")
+
+    weather, refresh = weather_collection(tools)
+    build_rain(tools)
+    ue.log("POSADKA_RAIN_OK materials=1")
+    if tyres:
+        tyre_parent = build_material("Tyre", tools, color, normal, None, None)
+        ue.log(f"POSADKA_TYRES_OK instances={len(tyres)}")
+    if (source / "meshes" / "klassik_wheel_fl.p35").exists():
+        stock = build_material("StockTyre", tools, color, normal, None, None)
+        build_instance("StockTyre", rows[1], stock, textures, tools)
+    tyre_prints = {i for file in (source / "meshes").glob("mod_tyre_*.p35")
+                   for i in mesh_indices(file, rows) if rows[i]["type"] == "Cutout"}
+    if tyre_prints:
+        print_parent = build_material("TyrePrint", tools, color, normal, None, None)
+    if roads:
+        road_parent = build_material("Road", tools, color, normal, None, None, weather=weather, refresh=refresh)
+    terrain = {}
+    for index, kind in landscape.items():
+        if kind not in terrain:
+            defaults = {k: textures[rows[index][k]] for k in LANDSCAPE_MAPS[kind]}
+            terrain[kind] = build_landscape(kind, tools, weather, refresh, defaults)
+
+    # Пакеты до 0.15 не содержат выделенных секций углепластика.
+    carbon = any(row["type"] == "Carbon" for row in rows)
+
+    def build_set(types, indices, crash=False):
+        parents = {kind: build_material(kind, tools, color, normal,
+                                        textures.get("t_wrap_00"), textures.get("t_clear"), crash,
+                                        weather=weather, refresh=refresh and kind in ("Paint", "Carbon", "Glass"))
+                   for kind in types if kind != "Carbon" or carbon}
+        for index in indices:
+            row = rows[index]
+            role = roads.get(index) if not crash else None
+            parent = road_parent if role else parents[row["type"]]
+            kind = landscape.get(index) if not crash else None
+            if kind:
+                parent = terrain[kind]
+            tyre = tyres.get(index) if not crash else None
+            if tyre is not None:
+                parent = tyre_parent
+            if index in tyre_prints and not crash:
+                parent = print_parent
+            build_instance(index, row, parent, textures, tools, crash, role, kind, tyre)
+        return len(parents)
+
+    material_count = build_set(TYPES, range(len(rows)))
+    garage_path = source / "meshes" / "garage.p35"
+    if garage_path.exists():
+        # Материалы общей фурнитуры не меняются вне SM_garage.
+        indices = mesh_indices(garage_path, rows)
+        python_dir = Path(__file__).resolve().parent if "__file__" in globals() else source.parent / "Python"
+        maps = import_textures(python_dir / "Workshop", tools, workshop=True)
+        parent = build_material("Garage", tools, color, normal, None, None, workshop=maps)
+        garage_textures = {**textures, **maps}
+        for i in sorted(indices):
+            row = rows[i]
+            if row["type"] != "Surface":
+                raise ValueError(f"garage.p35 — неожиданный тип MI_{i}")
+            role = workshop_role(row)
+            if row["base"] and not row["normal"] and row["metallic"] == 0.:
+                if row["roughness"] == .73:
+                    row = dict(row, base="g_poster")
+                if row["roughness"] == .78:
+                    row = dict(row, base="g_wall", normal="g_wall_n")
+            build_instance(i, row, parent, garage_textures, tools, garage=role)
+        ue.log(f"POSADKA_GARAGE_OK instances={len(indices)}")
+    if roads:
+        ue.log(f"POSADKA_WEATHER_OK roads={len(roads)}")
+    for kind in terrain:
+        count = sum(value == kind for value in landscape.values())
+        ue.log(f"POSADKA_{kind.upper()}_OK instances={count}")
+    if deformable:
+        crash_count = build_set(CRASH_TYPES, deformable, crash=True)
+        ue.log(f"POSADKA_CRASH_OK materials={crash_count} instances={len(deformable)}")
+    if hero_textures:
+        for kind in HERO_MAPS:
+            build_hero(kind, tools, hero_textures)
+        ue.log(f"POSADKA_HERO_OK materials={len(HERO_MAPS)} textures={len(hero_textures)}")
+    ue.log(f"POSADKA_MATERIALS_OK materials={material_count} textures={len(textures)} instances={len(rows)}")
+
+
+if __name__ == "__main__":
+    main()

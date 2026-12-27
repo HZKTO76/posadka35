@@ -1,0 +1,589 @@
+// Контакты колёс, столкновения и камера UE. В движке сантиметры, в PosadkaDynamics.h метры.
+#include "PosadkaCar.h"
+#include "PosadkaCabin.h"
+#include "PosadkaFleet.h"
+#include "PosadkaFleetFit.h"
+#include "PosadkaPair.h"
+#include "PosadkaMode.h"
+#include "PosadkaCivilCar.h"
+#include "PosadkaHero.h"
+
+#include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/SceneComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/AudioComponent.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputCoreTypes.h"
+
+APosadkaCar::APosadkaCar()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickGroup = TG_PrePhysics;
+    bUseControllerRotationYaw = false;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Chassis")));
+    Body = CreateDefaultSubobject<USceneComponent>(TEXT("Body"));
+    Body->SetupAttachment(GetRootComponent());
+    // Опора сиденья из js/car.js. Сама поза опускает таз на 70 см.
+    SteeringColumn=CreateDefaultSubobject<USceneComponent>(TEXT("SteeringColumn"));
+    SteeringColumn->SetupAttachment(Body);
+    Pilot=CreateDefaultSubobject<UPosadkaHero>(TEXT("Pilot"));
+    Pilot->SetupAttachment(Body);
+    Pilot->SetRelativeLocation(FVector(-24,-36,24.5));
+
+    const FName Names[] = {TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR")};
+    for (int32 I = 0; I < 4; ++I)
+    {
+        Hubs[I] = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("Hub%d"), I)));
+        Hubs[I]->SetupAttachment(GetRootComponent());
+        Wheels[I] = CreateDefaultSubobject<USceneComponent>(Names[I]);
+        Wheels[I]->SetupAttachment(GetRootComponent());
+        // GameMode уточняет положения по ступицам загруженной модели до первого тика.
+        Rest[I] = FVector(I < 2 ? 127.5 : -115.5, I % 2 ? 70.0 : -70.0, 28.08);
+        Wheels[I]->SetRelativeLocation(Rest[I]);
+    }
+
+    MotorAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("MotorAudio"));
+    MotorAudio->SetupAttachment(GetRootComponent());
+    MotorAudio->bAutoActivate = false;
+    MotorAudio->bAutoDestroy = false;
+    MotorAudio->bAllowSpatialization = false;
+
+    CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+    CameraArm->SetupAttachment(GetRootComponent());
+    CameraArm->TargetArmLength = 520.0f;
+    CameraArm->TargetOffset = FVector(0, 0, 123);
+    CameraArm->SetRelativeRotation(FRotator(-11, 0, 0));
+    CameraArm->bInheritPitch = false;
+    CameraArm->bInheritRoll = false;
+    CameraArm->bDoCollisionTest = true;
+    CameraArm->ProbeSize = 14.0f;
+    CameraArm->ProbeChannel = ECC_Visibility;
+    CameraArm->CameraLagSpeed = 14.0f;
+    CameraArm->CameraLagMaxDistance = 65.0f;
+    CameraArm->CameraRotationLagSpeed = 8.5f;
+    ChaseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ChaseCamera"));
+    ChaseCamera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
+    ChaseCamera->SetFieldOfView(73.0f);
+}
+
+bool APosadkaCar::LoadSuspension()
+{
+    TArray<uint8> Bytes;
+    const FString Path=FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime/stance.bin");
+    return FFileHelper::LoadFileToArray(Bytes,*Path) &&
+           ClearanceMap.Load({Bytes.GetData(),std::size_t(Bytes.Num())});
+}
+
+bool APosadkaCar::SetModel(int32 Index,int32 Version)
+{
+    // Баллон принадлежит «Сараю». У каждой машины свои остаточные деформации.
+    if (!Bodies.Select(Index,Version)) return false;
+    TyreSets[Variant]=Drive.Tyres;
+    Variant=Version<0 ? Index : Version;
+    Drive.Tyres=TyreSets[Variant];
+    ClearanceMap.Bent={};
+    if (!VehicleIndex) SaraiTank=Drive.Tank;
+    VehicleIndex=Index;
+    Drive.Tank=Index ? 1. : SaraiTank;
+    SetParked(true);
+    Ride={};
+    Drive.FrontToe=Drive.RearToe=0.;
+    ImpactCooldown=0.;
+    for (int32 I=0; I<4; ++I)
+    {
+        Toe[I]=Spin[I]=Travel[I]=0.;
+        Shift[I]=FVector::ZeroVector;
+    }
+    const auto& C=PosadkaLineup::Layout(Variant);
+    Pilot->SetRelativeLocation(FVector(C.Driver.X,C.Driver.Y,C.Driver.Z));
+    CameraArm->TargetArmLength=float(C.CameraArm);
+    CameraArm->TargetOffset=FVector(0,0,C.CameraZ);
+    ChaseCamera->SetFieldOfView(73.f);
+    if (IsDamaged()) UploadDamage();
+    return true;
+}
+
+void APosadkaCar::StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
+                            double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road)
+{
+    if (VehicleIndex)
+        Ride.Step(PosadkaStance::FleetFit{Variant,&ClearanceMap},Catalog,Wanted,Dt,Turn,Snap,Road);
+    else Ride.Step(ClearanceMap,Catalog,Wanted,Dt,Turn,Snap,Road);
+}
+
+FVector APosadkaCar::WheelBase(int32 I) const
+{
+    return Rest[I]+FVector(0,Ride.Side(I),Ride.Lift[I]);
+}
+
+FQuat APosadkaCar::HubAngle(int32 I) const
+{
+    // Наклон ступицы задаём до выворота. Тормозной суппорт не вращается вместе с диском.
+    return FQuat(FVector::UpVector,Toe[I]+Ride.Angle(I))*FQuat(FVector::ForwardVector,Ride.Camber(I));
+}
+
+void APosadkaCar::FitTyre(int32 Corner)
+{
+    const double Scale=PosadkaLineup::WheelScale(Variant);
+    const double Width=PosadkaLineup::WheelWidthScale(Variant);
+    const bool Separate=Variant==PosadkaLineup::Matiz;
+    const double Collapse=Drive.Tyres.Collapse(Corner);
+    const double Size=Separate ? Scale : Scale*(1.-Collapse);
+    // Параметр есть только у резины и надписей на ней. При вращении
+    // ориентацию пятна контакта материал берёт из преобразования колеса.
+    if (Separate)
+    {
+        const float Drop=Drive.Tyres.Overturned || FMath::Abs(Drive.Tyres.Angle)>1.2 ?
+            0.f : float(28.08*Collapse);
+        for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
+            if (auto* Part=Cast<UPrimitiveComponent>(Child)) Part->SetCustomPrimitiveDataFloat(0,Drop);
+    }
+    Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
+    Wheels[Corner]->SetRelativeScale3D(FVector(Size,Width,Size));
+}
+
+void APosadkaCar::TurnWheel(double Angle)
+{
+    // Ось из wheel.rotation в car.js. Здесь обход осей меняет знак вращения.
+    const auto& P=PosadkaLineup::Layout(Variant).Pivot;
+    const FVector Pivot(P.X,P.Y,P.Z);
+    const FQuat Turn(FVector(-FMath::Cos(.42),0,-FMath::Sin(.42)),3.2*Angle);
+    SteeringColumn->SetRelativeLocationAndRotation(Pivot-Turn.RotateVector(Pivot),Turn);
+}
+
+void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Editor& Editor,
+                               double Dt,bool Snap)
+{
+    StepRide(Catalog,Editor.Visible(Catalog),Dt,Editor.Steer,Snap,nullptr);
+    TurnWheel(.5*(Ride.Left+Ride.Right));
+    const auto Offset=Ride.Body({});
+    Body->SetRelativeLocationAndRotation(FVector(Offset.X,Offset.Y,Offset.Z),
+        FRotator(FMath::RadiansToDegrees(Ride.Applied.Pitch()),0,0));
+    if (IsDamaged()) AlignMounts();
+    for (int32 I=0;I<4;++I)
+    {
+        Spin[I]=0;
+        Travel[I]=Drive.RestStroke(0,Shift[I].Z,true);
+        SetMount(I,Rest[I]);
+    }
+}
+
+void APosadkaCar::SetRoadWetness(float Wetness)
+{
+    Drive.SetRoadWetness(Wetness, bParked || !bInitialized);
+}
+
+bool APosadkaCar::DriverVisible() const
+{
+    return Pilot->Ready() && Pilot->IsVisible();
+}
+
+void APosadkaCar::SetParked(bool bNewParked)
+{
+    bParked = bNewParked;
+    Pilot->SetVisibility(!bParked,true);
+    if (!bParked) { TurnWheel(0); Pilot->Drive(0,0); }
+    bSlowImpact=false;
+    if (MotorWave)
+    {
+        MotorAudio->Stop();
+        MotorAudio->SetSound(nullptr);
+        MotorWave = nullptr;
+    }
+    Mixer.Reset();
+    ImpactAudio.Reset();
+    bGrounded = false;
+    for (bool& Patch:ContactPatch) Patch=false;
+    // Выход пешком и посещение гаража не заправляют баллон.
+    const double Remaining=Drive.Tank;
+    const double Wetness=Drive.TargetWetness;
+    const auto Tyres=Drive.Tyres;
+    Drive = {};
+    Drive.Tyres=Tyres;
+    Drive.AllWheelDrive=PosadkaLineup::Offroad(Variant);
+    Drive.MassHeight=Drive.AllWheelDrive ? .72 : Variant==19 ? .47 : .53;
+    Drive.Spec=PosadkaLineup::Cars[Variant].Spec;
+    Drive.Tank=Remaining;
+    Drive.FrontToe=.5*(Toe[0]+Toe[1]);
+    Drive.RearToe=.5*(Toe[2]+Toe[3]);
+    Drive.SetRoadWetness(Wetness,true);
+    Accumulator = 0;
+    CameraArm->bEnableCameraLag = false;
+    CameraArm->bEnableCameraRotationLag = false;
+    // При выходе пешком оставляем кузов, руль и колёса в последней
+    // позе на дороге. Плоский пол задаётся отдельно в PreviewRide.
+    bInitialized = false;
+}
+
+FVector APosadkaCar::GetVelocity() const
+{
+    return FVector(Drive.Vx, Drive.Vy, Drive.Vz) * 100;
+}
+
+FRotator APosadkaCar::RoadRotation() const
+{
+    return FRotator(FMath::RadiansToDegrees(Drive.Pitch), FMath::RadiansToDegrees(Drive.Yaw),
+                    FMath::RadiansToDegrees(Drive.Roll));
+}
+
+void APosadkaCar::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (bParked)
+    {
+        const double Seconds=DeltaSeconds*(bSlowImpact ? .14 : 1.);
+        const FVector At=GetActorLocation()*.01;
+        const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,FMath::DegreesToRadians(GetActorRotation().Yaw),0,0};
+        const bool Changed=Bodies.Shell().Active();
+        // Та же частота выборки усилий, что в уличном заезде.
+        for(double Left=FMath::Min(.1,Seconds);Left>1.e-8 && (Bodies.Shell().Active() || Bodies.Panels().Active());Left-=PosadkaDrive::StepTime)
+        {
+            const double Dt=FMath::Min(Left,PosadkaDrive::StepTime);
+            Bodies.Shell().Step(Dt);
+            Bodies.Panels().Step(Dt,Bodies.Shell(),Here);
+        }
+        if (Changed)
+        {
+            UpdateDamage();
+            for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
+        }
+        SyncPanels();
+        DrawSparks();
+        return;
+    }
+    CameraArm->bEnableCameraLag = bInitialized;
+    CameraArm->bEnableCameraRotationLag = bInitialized;
+    if (!bInitialized)
+    {
+        const FRotator Rotation = GetActorRotation();
+        if (const auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>(); !VehicleIndex && Mode)
+            PosadkaPerf::Configure(Drive,Mode->Style,Mode->Style.Performance);
+        Drive.Yaw = FMath::DegreesToRadians(Rotation.Yaw);
+        Drive.Pitch = FMath::DegreesToRadians(Rotation.Pitch);
+        Drive.Roll = FMath::DegreesToRadians(Rotation.Roll);
+        AlignMounts();
+        bInitialized = true;
+    }
+
+    PosadkaDrive::Controls Input;
+    if (APlayerController* PC = Cast<APlayerController>(GetController()))
+    {
+        Input.Throttle = int(PC->IsInputKeyDown(EKeys::W)) - int(PC->IsInputKeyDown(EKeys::S));
+        Input.Steering = int(PC->IsInputKeyDown(EKeys::D)) - int(PC->IsInputKeyDown(EKeys::A));
+        Input.Handbrake = PC->IsInputKeyDown(EKeys::SpaceBar);
+        Input.Nitro = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+    }
+
+    FVector Position = GetActorLocation();
+    // Не пытаемся проиграть за один кадр всю паузу редактора.
+    Accumulator += FMath::Clamp(double(DeltaSeconds), 0.0, 0.10);
+    bool Redraw=false;
+    while (Accumulator >= PosadkaDrive::StepTime)
+    {
+        ImpactCooldown=FMath::Max(0.,ImpactCooldown-PosadkaDrive::StepTime);
+        Step(Position, Input);
+        if (Bodies.Shell().Active())
+        {
+            Bodies.Shell().Step(PosadkaDrive::StepTime);
+            Redraw=true;
+        }
+        Bodies.Panels().Step(PosadkaDrive::StepTime,Bodies.Shell(),
+            {Position.X*.01,Position.Y*.01,Position.Z*.01,Drive.Yaw,Drive.Vx,Drive.Vy});
+        Accumulator -= PosadkaDrive::StepTime;
+    }
+    // За кадр возможно несколько подшагов. Меши обновляем только по итоговой позе.
+    if (Redraw) UpdateDamage();
+    SetActorLocationAndRotation(Position, RoadRotation());
+    if (const auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>())
+    {
+        const auto& Catalog=Mode->VehicleMenu();
+        StepRide(Catalog,Catalog.Ride,DeltaSeconds,0,false,&Drive);
+    }
+    if (IsDamaged()) AlignMounts();
+    // Визуальные отбойники. Плавно ограничиваем крен и клевок вокруг осей колёс
+    // суммарным ходом 3 см на крайней ступице. Физическая поза и контакт шин прежние.
+    const double CornerTravel = FMath::Abs(Drive.BodyPitch * Rest[0].X)
+        + FMath::Abs(Drive.BodyRoll) * FMath::Max(FMath::Abs(WheelBase(0).Y), FMath::Abs(WheelBase(2).Y));
+    const double Scale = 1.0 / FMath::Sqrt(1.0 + FMath::Square(CornerTravel / 3.0));
+    const FQuat Lean = FRotator(FMath::RadiansToDegrees(Ride.Applied.Pitch() + Drive.BodyPitch * Scale), 0,
+                                FMath::RadiansToDegrees(Drive.BodyRoll * Scale)).Quaternion();
+    const FVector Pivot(0, 0, Ride.Pivot);
+    FVector Offset = Pivot - Lean.RotateVector(Pivot) - FVector(0,0,Ride.Drop);
+    const double RollAngle=Drive.Tyres.Angle;
+    const FQuat Tip=FRotator(0,0,FMath::RadiansToDegrees(RollAngle)).Quaternion();
+    // До отрыва вращаемся вокруг пятна контакта, затем опорой становятся борт и крыша.
+    const auto Bounds=PosadkaLineup::Layout(Variant);
+    const double Height=Bounds.Parked.Z*2.;
+    const double Cosine=FMath::Cos(RollAngle);
+    const double Rise=FMath::Max(0.,-Cosine)*Height+FMath::Abs(FMath::Sin(RollAngle))*
+        FMath::Lerp(Drive.HalfTrack*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
+    const FVector PivotShift(0,0,Rise);
+    double Lift = 0;
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FQuat Turn=HubAngle(I);
+        const FQuat Rotation = Turn * FQuat(FVector::RightVector, Spin[I]);
+        const FVector P=WheelBase(I);
+        const FVector Centre = P + Shift[I] + FVector(0, 0, Travel[I]);
+        const FVector Mounted=PivotShift+Tip.RotateVector(Centre);
+        Hubs[I]->SetRelativeLocationAndRotation(Mounted, Tip*Turn);
+        Wheels[I]->SetRelativeLocationAndRotation(Mounted, Tip*Rotation);
+        if (Drive.Tyres.Mask) FitTyre(I);
+        // Сжатие считаем от настроенной позы на ровной дороге. Высота ступицы
+        // при развале уже учтена в карте зазоров, второй раз её не добавляем.
+        const double Clearance = FMath::Max(0.,Ride.Limit-Ride.Drop);
+        const double Compression = Lean.UnrotateVector(Centre - Offset).Z - Ride.Body({P.X+Shift[I].X,P.Y+Shift[I].Y,P.Z},true).Z;
+        Lift = FMath::Max(Lift, Compression - Clearance);
+    }
+    // Край бампера дальше от центра, чем ступицы. На ровной дороге
+    // учитываем также клевок свесов и крен краёв порогов.
+    const double Spare=FMath::Max(0.,Ride.Limit-Ride.Drop);
+    for (double X : {-225.,225.})
+        for (double Y : {-100.,100.})
+        {
+            const double Down=Ride.Body({X,Y,12.}).Z-(Offset+Lean.RotateVector(FVector(X,Y,12.))).Z;
+            Lift=FMath::Max(Lift,(Down-Spare)*Lean.GetUpVector().Z);
+        }
+    Offset.Z += Lift / Lean.GetUpVector().Z;
+    Body->SetRelativeLocationAndRotation(PivotShift+Tip.RotateVector(Offset), Tip*Lean);
+    SyncPanels();
+    DrawSparks();
+    TurnWheel(Drive.Steer);
+    Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62));
+    UpdateMotor();
+    const float SpeedBlend = FMath::Clamp(GetSpeedKmh() / 165.0f, 0.0f, 1.0f);
+    ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, 73.0f + 9.0f * SpeedBlend, DeltaSeconds, 4.0f));
+}
+
+void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
+{
+    PosadkaDrive::Contact Points[4];
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
+    const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
+    const FQuat Attitude = RoadRotation().Quaternion();
+    const FQuat Heading(FVector::UpVector, Drive.Yaw);
+    const double WorldUp=FMath::Max(.1,Attitude.GetUpVector().Z);
+    const double Reach = FMath::Max(35.0, -Drive.Vz * 100.0 * PosadkaDrive::StepTime + 10.0);
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector Base=WheelBase(I)+Shift[I];
+        const FVector Offset = Attitude.RotateVector(FVector(Base.X,Base.Y,0));
+        const FVector Centre = Position + Offset;
+        const FVector Local = Heading.UnrotateVector(Offset);
+        auto& Point = Points[I];
+        Point.X = Local.X * 0.01;
+        Point.Y = Local.Y * 0.01;
+        Point.MountHeight=(Offset.Z+Shift[I].Z*WorldUp)*.01;
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
+              Centre - FVector(0, 0, Reach), StaticObjects, Params) && Hit.ImpactNormal.Z > 0.60)
+        {
+            Point.Hit = true;
+            Point.Height = Hit.ImpactPoint.Z * 0.01;
+        }
+    }
+
+    // Просадка конкретной стойки не меняет высоту поверхности для искр.
+    for (int32 I=0;I<4;++I)
+    {
+        RoadZ[I]=Points[I].Height*100.;
+        Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+    }
+    Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
+    PosadkaDrive::Road Ground(Points, Drive.Pitch, Drive.Roll);
+    double Z = Position.Z * 0.01;
+    Drive.Lowering=FMath::Max(0.,Ride.Drop*.01);
+    Drive.Support(Ground,Points,WorldUp,Z);
+    // Запоминаем результат уже сделанных лучей с учётом предела отбоя.
+    for (int32 I=0;I<4;++I)
+    {
+        const auto& P=Points[I];
+        ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
+    }
+    Drive.Advance(Input, Ground, Z);
+    if (Drive.Tyres.Impact>0.)
+    {
+        const auto C=PosadkaLineup::Layout(Variant);
+        const bool Roof=FMath::Abs(Drive.Tyres.Angle)>2.6;
+        const double Side=Drive.Tyres.Angle>0. ? 1. : -1.;
+        const FVector Point=Roof ? FVector(.24,0,C.Parked.Z*.02) : FVector(-.14,Side*C.Extent.Y*.01,.81);
+        const FVector Inward=Roof ? FVector(0,0,-1) : FVector(0,-Side,0);
+        Crash(Point,Inward,Drive.Tyres.Impact,.65,FMath::Abs(Drive.Forward()));
+    }
+    bGrounded = Ground.Count > 0 && Z <= Ground.Height + FMath::Min(.10,Drive.Rebound());
+    Position.Z = Z * 100;
+    const FQuat Tilt = RoadRotation().Quaternion();
+    const double Vertical=FMath::Max(.1,Tilt.GetUpVector().Z);
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector Mount=WheelBase(I);
+        if (!Drive.Tyres.Overturned && !(Input.Handbrake && I >= 2))
+        {
+            const double Speed=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I])/(1.-Drive.Tyres.Collapse(I));
+            Spin[I] = std::remainder(Spin[I] + Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
+        }
+        const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;
+        Travel[I]=Drive.RestStroke((Points[I].Height*100-Base)/Vertical,Shift[I].Z,Points[I].Hit);
+    }
+    // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
+    Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
+    MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
+}
+
+void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
+{
+    if (Delta.IsNearlyZero()) return;
+    FCollisionObjectQueryParams Objects;
+    Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+    Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+    Objects.AddObjectTypesToQuery(ECC_Pawn);
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaBody), false, this);
+    const FQuat Rotation = RoadRotation().Quaternion();
+    const FTransform BodyPose=Body->GetRelativeTransform();
+    const FQuat ShapeRotation=Rotation*BodyPose.GetRotation();
+    const auto& C=PosadkaLineup::Layout(Variant);
+    const FVector Offset=Rotation.RotateVector(BodyPose.TransformPosition(FVector(0,0,C.CenterZ)));
+    const FCollisionShape Shape = FCollisionShape::MakeBox(FVector(C.Extent.X,C.Extent.Y,C.Extent.Z));
+    FVector Remaining = Delta;
+    // Второй проход допускает скольжение вдоль стены и ловит следующее препятствие в углу.
+    for (int32 Pass = 0; Pass < 2; ++Pass)
+    {
+        const FVector Start = Position + Offset;
+        FHitResult Hit;
+        if (!GetWorld()->SweepSingleByObjectType(Hit, Start, Start + Remaining, ShapeRotation, Objects, Shape, Params)
+            || Hit.ImpactNormal.Z > 0.65)
+        {
+            Position += Remaining;
+            return;
+        }
+        const FVector Normal = Hit.ImpactNormal.GetSafeNormal2D();
+        if (Normal.IsNearlyZero()) return;
+        Position += Remaining * Hit.Time + Normal * (Hit.bStartPenetrating ? Hit.PenetrationDepth + 0.5 : 0.5);
+        const FVector Arm = (Hit.ImpactPoint - Position) * 0.01;
+        auto* Civil=Cast<APosadkaCivilCar>(Hit.GetActor());
+        if (Civil)
+        {
+            auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>();
+            auto* Other=Mode ? Mode->TrafficCar(Civil) : nullptr;
+            if (Other)
+            {
+                PosadkaPair::Contact Pair;
+                if (PosadkaPair::Resolve(Drive,VehicleIndex,{.01*Position.X,.01*Position.Y},*Other,Pair,
+                                         {-Normal.X,-Normal.Y},Variant,Mode->PatrolVersion(Civil)) && Pair.Width>0. && ImpactCooldown<=0.)
+                {
+                    const auto& P=Pair.Player;
+                    const auto& B=Pair.Other;
+                    Crash(FVector(P.Point.Z,-P.Point.X,P.Point.Y),FVector(P.Normal.Z,-P.Normal.X,P.Normal.Y),
+                          P.Speed,Pair.Width,P.Slip);
+                    Civil->Strike(Bodies.Source(Other->Type),B.Point,B.Normal,B.Speed,Pair.Width,B.Slip);
+                }
+                // При расхождении Resolve не даёт импульс. До следующего Place у компонента
+                // остаётся старая скорость, поэтому не обрабатываем его повторно как стену.
+                Remaining=FVector::VectorPlaneProject(Remaining*(1.-Hit.Time),Normal);
+                if (Remaining.IsNearlyZero()) return;
+                continue;
+            }
+        }
+        const FVector Surface=Civil ? Civil->VelocityAt(Hit.ImpactPoint)*.01 : FVector::ZeroVector;
+        const double Closing=-((Drive.Vx-Surface.X)*Normal.X+(Drive.Vy-Surface.Y)*Normal.Y+
+            Drive.YawRate*(Arm.X*Normal.Y-Arm.Y*Normal.X));
+        if (Closing>1.5 && ImpactCooldown<=0 && !Hit.bStartPenetrating)
+        {
+            // Боковые лучи различают плоскую стену, угол и тонкий столб.
+            // Не используем габариты всего квартала как ширину контакта.
+            const FVector Tangent(-Normal.Y,Normal.X,0);
+            double Width[2]{};
+            FVector Centre=Hit.ImpactPoint;
+            Centre.Z=FMath::Clamp(Centre.Z,Start.Z-39.,Start.Z+15.);
+            for (int32 K=0;K<2;++K)
+                for (double Depth : {22.,48.,88.,140.,190.})
+                {
+                    FHitResult Test;
+                    const FVector P=Centre+Tangent*(K ? Depth : -Depth);
+                    if (!GetWorld()->LineTraceSingleByObjectType(Test,P+Normal*24,P-Normal*31,Objects,Params) ||
+                        FVector::DotProduct(Test.ImpactNormal,Normal)<.82) break;
+                    Width[K]=Depth;
+                }
+            const double Span=Width[0]+Width[1];
+            if (Span>0) Centre+=Tangent*((Width[1]-Width[0])*.5);
+            const FVector Inward=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Normal));
+            FVector Contact=BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Centre-Position))*.01;
+            Contact.X=FMath::Clamp(Contact.X,-2.14,2.16);
+            Contact.Y=FMath::Clamp(Contact.Y,-.86,.86);
+            const double Slide=(Drive.Vx-Surface.X)*Tangent.X+(Drive.Vy-Surface.Y)*Tangent.Y+
+                Drive.YawRate*(Arm.X*Tangent.Y-Arm.Y*Tangent.X);
+            Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide);
+        }
+        Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
+        Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);
+        if (Remaining.IsNearlyZero()) return;
+    }
+}
+
+bool APosadkaCar::LoadMotor()
+{
+    const FString Folder = FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime/fx");
+    for (int32 I = 0; I < 15; ++I)
+    {
+        TArray<uint8> Bytes;
+        const FString File = Folder / FString::Printf(TEXT("%s.pcm"), UTF8_TO_TCHAR(Mixer.Names[I]));
+        if (!FFileHelper::LoadFileToArray(Bytes, *File) || Bytes.Num() < 64 || Bytes.Num() % 2 ||
+            (I < 12 && I % 2 && Mixer.Clips[I - 1].size() != static_cast<size_t>(Bytes.Num() / 2)))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Posadka35: invalid PCM %s"), *File);
+            return false;
+        }
+        Mixer.Clips[I].resize(Bytes.Num() / 2);
+        FMemory::Memcpy(Mixer.Clips[I].data(), Bytes.GetData(), Bytes.Num());
+    }
+    // Старый пакет без шума воды остаётся пригодным для езды.
+    const FString WetFile = Folder / TEXT("wtyre.pcm");
+    TArray<uint8> WetBytes;
+    if (FPaths::FileExists(WetFile) && FFileHelper::LoadFileToArray(WetBytes, *WetFile) &&
+        WetBytes.Num() >= 64 && WetBytes.Num() % 2 == 0)
+    {
+        Mixer.WetTyre.resize(WetBytes.Num() / 2);
+        FMemory::Memcpy(Mixer.WetTyre.data(), WetBytes.GetData(), WetBytes.Num());
+    }
+    return true;
+}
+
+void APosadkaCar::UpdateMotor()
+{
+    if (bSoundFailed || !IsLocallyControlled() || GetNetMode() == NM_DedicatedServer) return;
+    const bool bStarting = !MotorWave;
+    if (bStarting)
+    {
+        if (Mixer.Clips[0].empty() && !LoadMotor())
+        {
+            bSoundFailed = true;
+            return;
+        }
+        MotorWave = NewObject<USoundWaveProcedural>(this);
+        MotorWave->SetSampleRate(PosadkaDrive::Motor::Rate, false);
+        MotorWave->NumChannels = 1;
+        MotorWave->Duration = INDEFINITELY_LOOPING_DURATION;
+        MotorAudio->SetSound(MotorWave);
+    }
+    // Запас 80 мс. Только игровой поток меняет параметры микшера.
+    constexpr int32 Size = PosadkaDrive::Motor::Block;
+    constexpr int32 TargetSamples = Size * 15;
+    int16 Buffer[TargetSamples];
+    const int32 Pending = FMath::Clamp(MotorWave->GetAvailableAudioByteCount() / 2, 0, TargetSamples);
+    int32 Count = 0;
+    while (Count + Pending < TargetSamples)
+    {
+        Mixer.Mix(Buffer + Count, Drive, bGrounded);
+        Count += Size;
+    }
+    ImpactAudio.Mix(Buffer, Count);
+    if (Count) MotorWave->QueueAudio(reinterpret_cast<const uint8*>(Buffer), Count * static_cast<int32>(sizeof(int16)));
+    if (bStarting) MotorAudio->Play();
+}

@@ -1,0 +1,591 @@
+// Навесные детали. Оси решётки Three, метры и секунды.
+// Узлы крепления следуют за силовым каркасом. После разрыва последней
+// связи центр масс и вращение интегрируются в мире, независимо от шасси.
+#pragma once
+#include "PosadkaSoft.h"
+#include "PosadkaSheet.h"
+#include "PosadkaBodyField.h"
+#include <array>
+
+namespace PosadkaPanels
+{
+using PosadkaSoft::Vec;
+struct Frame
+{
+    double X,Y,Z,Yaw,Vx,Vy;
+    Vec Place() const { return {-Y,Z,X}; }
+};
+inline Vec Cross(Vec A,Vec B) { return {A.Y*B.Z-A.Z*B.Y,A.Z*B.X-A.X*B.Z,A.X*B.Y-A.Y*B.X}; }
+inline double Norm(Vec A) { return std::sqrt(A.Squared()); }
+inline Vec Rotate(Vec V,Vec Axis,double A)
+{
+    const double C=std::cos(A);
+    return V*C+Cross(Axis,V)*std::sin(A)+Axis*(Axis.Dot(V)*(1.-C));
+}
+inline Vec Turn(Vec V,double A) { return Rotate(V,{0,1,0},A); }
+struct Pose
+{
+    Vec Origin{},Right{1,0,0},Up{0,1,0},Forward{0,0,1};
+    int Mode=0;
+    Vec Apply(Vec P) const { return Right*P.X+Up*P.Y+Forward*P.Z; }
+    void Spin(Vec Axis,double A)
+    {
+        Right=Rotate(Right,Axis,A);
+        Up=Rotate(Up,Axis,A);
+        Forward=Cross(Right,Up);
+        Forward=Forward*(1./Norm(Forward));
+        Right=Right*(1./Norm(Right));
+        Up=Cross(Forward,Right);
+    }
+};
+struct Shape
+{
+    double Nose, Hinge, Height, Lip, Width;
+    double LensX, LensY, Grille; // центр фары и полуширина решётки
+};
+// Профили 7, 8 и 13 соответствуют трёхдверным кузовам. Неподвижные
+// задние боковины получают деформацию решётки без дверных петель.
+constexpr int Profile(int Variant,int Base)
+{
+    return Variant==17 || Variant==18 ? 7 : Variant==12 ? 8 : Variant==8 ? 13 :
+        Variant==9 ? 9 : Variant==7 ? 10 : Variant==5 ? 11 : Variant==20 ? 12 : Base;
+}
+constexpr Shape Shapes[]={
+    {2.08,.82,.97,.796,.710, .586,.675,.358},
+    {2.06,.82,.97,.786,.693, .531,.647,.379},
+    {2.,.98,.94,.636,.705,   .454,.562,.280},
+    {2.07,1.,.95,.676,.709,  .435,.609,.237},
+    {2.16,1.,.97,.696,.718,  .458,.618,.275},
+    {2.12,1.04,1.02,.756,.726,.468,.659,.284},
+    {2.16,1.,.98,.706,.727,  .468,.628,.284},
+    {1.78,.77,1.08,1.,.69,   .570,.810,.430},
+    {2.,.98,.94,.636,.705,   .454,.562,.280},
+    {2.03,1.02,1.08,1.,.69,  .570,.810,.430},
+    {2.12,1.,.95,.69,.71,    .435,.660,.240},
+    {2.01,1.,1.,.74,.717,    .445,.680,.280},
+    {1.71,.85,.95,.73,.59,   .500,.740,.320},
+    {2.,.98,.94,.636,.705,   .454,.562,.280}
+};
+
+// Швы штамповки: борт, передняя/средняя/задняя стойки, пояс, крыша,
+// ось багажника (Z,Y), нижняя кромка. В тех же осях, что gapsOf и hull.
+struct Aperture
+{
+    double Side,Front,Middle,Back,Belt,Roof,Deck,Top,Bottom;
+};
+constexpr Aperture Cut[]={
+    {.830,.860,-.240,-.783,.950,1.415,-1.800,1.415,.520},
+    {.810,.860,-.240,-.778,.950,1.405,-1.290,.960,.565},
+    {.825,.918,-.340,-.798,.920,1.355,-1.120,1.355,.535},
+    {.830,.923,-.300,-.803,.930,1.365,-1.000,1.365,.535},
+    {.840,.933,-.200,-.813,.950,1.385,-1.430,1.000,.582},
+    {.850,.928,-.180,-.808,1.00,1.465,-1.450,1.060,.582},
+    {.850,.933,-.200,-.813,.960,1.405,-1.430,1.010,.582},
+    {.810,.680,-.420,-.900,1.080,1.595,-1.500,1.595,.642},
+    {.825,.918,-.485,-.798,.920,1.355,-1.120,1.355,.535},
+    {.810,.93,-.04,-1.,1.08,1.595,-1.75,1.595,.642},
+    {.830,.923,-.30,-.803,.930,1.455,-1.78,1.455,.535},
+    {.835,.93,-.18,-.81,.986,1.47,-1.38,1.03,.56},
+    {.74,.73,-.35,-1.02,.895,1.45,-1.32,1.45,.54},
+    {.825,.918,-.485,-.798,.920,1.355,-1.251,.957,.535}
+};
+static_assert(std::size(Cut)==std::size(Shapes));
+static_assert([]{
+    for (const auto& S:Shapes)
+        if (!(0.<S.Grille && S.Grille<S.LensX && S.LensX<S.Width && 0.<S.LensY && S.LensY<S.Height))
+            return false;
+    return true;
+}());
+
+// Пружина с вязким демпфером. Пластическая вытяжка уменьшает запас хода
+// при следующем ударе. Нагрузка приходит через ближайший узел каркаса.
+struct Mount
+{
+    Vec At{},Before{};
+    int Index=-1;
+    double Speed=0,Travel=0,Set=0,Force=0,Limit=0;
+    bool Broken=false;
+    void Load(Vec P,double Impulse,double Strength)
+    {
+        At=P; Limit=Strength;
+        if (!Broken) Speed+=Impulse;
+    }
+    void Step(const PosadkaSoft::Body& Shell,double Dt,double Lever)
+    {
+        if (Broken) return;
+        const auto& Rest=Shell.Rest();
+        if (Index<0)
+        {
+            double Min=1e9;
+            for (int I=0;I<int(Rest.size());++I)
+            {
+                const double Dist=(Rest[I]-At).Squared();
+                if (Dist<Min) { Min=Dist; Index=I; }
+            }
+        }
+        const Vec Move=Shell.Positions()[Index]-Rest[Index];
+        const double Pull=Norm(Move-Before);
+        Before=Move;
+        // Перемещение опоры возбуждает пружину вдобавок к инерции панели.
+        const double Strain=Travel-Set;
+        Force=3600.*Strain+26.*Speed;
+        Speed+=(Lever-Force)*Dt;
+        Travel+=Speed*Dt+.26*Pull;
+        if (Strain>.45*Limit) Set=std::min(.75*Limit,Set+15.*Dt*(Strain-.45*Limit));
+        if (Travel>Limit) Broken=true;
+    }
+};
+
+struct Panel
+{
+    Mount Joint[4]{};
+    Sheet Metal;
+    Pose Axis;
+    Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{};
+    double Pitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
+    bool Moving=false;
+    Vec Contact{},Skid{},Support[45]{};
+    int Contacts=0;
+    double Grind=0;
+    int Mask() const
+    {
+        int Bits=0;
+        for (int I=0;I<4;++I) if (Joint[I].Broken) Bits|=1<<I;
+        return Bits;
+    }
+    // Две разнесённые петли, ответная планка замка. Радиус контакта
+    // определяет, какая часть проёма нагружена, в том числе у стыка дверей.
+    void HitClosure(int Model,int Id,Vec P,Vec N,double Speed,double Width)
+    {
+        const auto& H=Cut[Model];
+        const double Side=Id%2 ? -1.:1.;
+        const bool Boot=Id==12,Rear=Id>=10;
+        const double Z0=Boot ? H.Deck : Rear ? H.Middle:H.Front;
+        const double Z1=Boot ? -Shapes[Model].Nose : Rear ? H.Back:H.Middle;
+        const double Y0=Boot ? H.Bottom:.205, Y1=Boot ? H.Top:H.Roof;
+        const double Gap=Boot ? std::abs(P.Z-Z1) : std::abs(P.X-H.Side*Side);
+        if (Gap>.42 || Speed<2. || (Boot ? N.Z : -N.X*Side)<.17) return;
+        const double Along=Boot ? P.X:P.Z;
+        const double Low=Boot ? -.62:Z1,High=Boot ? .62:Z0;
+        const double Dist=std::max(0.,std::max(Low-Along,Along-High));
+        if (Dist>Width+.16) return;
+        const double Overlap=std::clamp((Width+.16-Dist)/(.16+std::min(.22,Width)),0.,1.);
+        const double Closing=(Speed-1.65)*(Boot ? N.Z:-N.X*Side)*Overlap;
+        if (Closing<=.4) return;
+        Center={Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
+        Half={Boot ? H.Side-.115:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
+        Pivot=Boot ? Vec{0,Y1,Z0}:Vec{Center.X,H.Belt-.34,Z0-.023};
+        const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+.027};
+        const Vec Pin=Boot ? Vec{.71*Half.X,0,0}:Vec{0,.196,0};
+        const auto Local=[&](Vec Anchor)
+        {
+            const double D=std::max(0.,std::abs((Boot?Anchor.X:Anchor.Z)-Along)-Width);
+            return .49+.51/(1.+8.*D*D);
+        };
+        // На петлях больше сечение, чем на язычке. При ударе в замок
+        // сминается задний край и разгружается петлевая сторона.
+        Joint[0].Load(Latch,Closing*.46*Local(Latch),Boot?.061:.052);
+        for(int J=1;J<=2;++J)
+        {
+            const Vec Bolt=Pivot+Pin*(J==1?-1.:1.);
+            Joint[J].Load(Bolt,Closing*(Boot?.307:.285)*Local(Bolt),
+                          Boot?.092:(J==1?.091:.108));
+        }
+        const double Arm=std::clamp((Z0-P.Z)/(Z0-Z1),.17,1.);
+        Stiffness=Closing;
+        Rate+=Closing*(Boot?.39:.28*Arm);
+        Twist=Boot ? std::clamp(P.X,-.8,.8) : Side;
+        Kick=Boot ? Vec{P.X*Closing*.14,.12*Closing,-.09*Closing} :
+                    Vec{Side*.09*Closing,.042*Closing,.14*N.Z*Closing};
+        Metal.Build(Id,Center,Half,Pivot,H.Belt);
+        Moving=true;
+    }
+    void Hit(int Model,int Id,Vec P,Vec N,double Speed,double Width)
+    {
+        if (Axis.Mode>=2) return;
+        if (Id>=8) { HitClosure(Model,Id,P,N,Speed,Width); return; }
+        const Shape& S=Shapes[Model];
+        const double End=Id==2 ? -1. : 1.;
+        const double Facing=std::max(0.,-End*N.Z);
+        const double Offset=std::max(0.,S.Nose-End*P.Z-.25);
+        const double Corner=std::clamp(1.-Offset/(Width+.36),0.,1.);
+        if (End*P.Z<.65 || Corner==0.) return;
+        const double Line=std::max(.0,Speed-1.7)*Corner*(Facing+.72*std::abs(N.X));
+        if (Line<=0.) return;
+        const double Broad=std::clamp(Width-.14,0.,1.);
+        auto Local=[&](double X)
+        {
+            const double D=std::max(0.,std::abs(P.X-X)-Width);
+            return .23+.77/(1.+5.*D*D);
+        };
+        if (Id>=3)
+        {
+            // Рассеиватель, решётка и стальная боковина не делят точки
+            // сварки. Ближняя фара принимает узкий удар первой.
+            const bool Wing=Id>=6,Light=Id<5;
+            const int Side=(Id==3||Id==6) ? 1:-1;
+            const double Reach=Wing ? S.Width+.055:S.LensX;
+            if (Id==5)
+            {
+                Center={0,S.LensY,S.Nose-.033}; Half={S.Grille,.087,.045};
+            }
+            else if (Light)
+            {
+                Center={Side*Reach,S.LensY,S.Nose-.055};
+                Half={Reach-S.Grille+.01,.087,.057};
+            }
+            else
+            {
+                Center={Side*Reach,(S.Height+.18)*.5,(S.Nose+S.Hinge)*.5};
+                Half={.077,(S.Height-.18)*.5,(S.Nose-S.Hinge)*.5};
+            }
+            for (int J=0;J<4;++J)
+            {
+                const double Y=J&2 ? .77:-.77;
+                const double X=J&1 ? .81:-.81;
+                const Vec Bolt=Center+(Wing ? Vec{0,Y*Half.Y,X*Half.Z} : Vec{X*Half.X,Y*Half.Y,0});
+                const double Radial=Local(Bolt.X);
+                const double Range=std::clamp(1.08-std::abs(Bolt.Z-P.Z)*.53,.35,1.);
+                const double Weight=std::clamp(1.-.61*std::abs(P.Y-Bolt.Y),.5,1.);
+                Joint[J].Load(Bolt,Line*Radial*Range*Weight*(Light?.51:Wing?.365:.58),
+                    Wing ? (X<0?.089:.055) : Light?.067:.058);
+            }
+            const double Out=Id==5 ? -P.X*.6 : Side*(Wing?.126:.09);
+            Kick={Line*(Out+.13*N.X),Line*(Light?.102:.061),Line*(Wing?.043:Id==5?.169:.125)};
+            Twist=Id==5?P.X*.73:Side*.72;
+            Metal.Build(Id,Center,Half,Pivot,S.Lip);
+            Moving=true;
+            return;
+        }
+        if (!Id)
+        {
+            Pivot={0,S.Height,S.Hinge};
+            Center={0,(S.Height+S.Lip)*.5,(S.Hinge+S.Nose)*.5};
+            Half={S.Width,.055,(S.Nose-S.Hinge)*.5};
+            Joint[0].Load({0,S.Lip,S.Nose},Line*.52*Local(0.),.055);
+            for(int I=1;I<3;++I)
+            {
+                const double X=(I==1?-1.:1.)*.77*S.Width;
+                Joint[I].Load({X,S.Height,S.Hinge},Line*(.10+.09*Broad)*Local(X),.082);
+            }
+            // Момент от эксцентричного удара скручивает петли в разные стороны.
+            Rate+=Line*Local(0.)*.62;
+            Twist=std::clamp(P.X,-.8,.8)*(1.-Broad);
+            Stiffness=Line*(.9+.32*Broad);
+        }
+        else
+        {
+            const bool Narrow=Model==1 && Id==1;
+            Center={0,Narrow?.45:.35,End*(S.Nose-.105)};
+            Half={S.Width+.15,Narrow?.073:.17,.184};
+            for (int I=0;I<4;++I)
+            {
+                const double X=(I%2 ? 1.:-1.)*(I<2?.48:.81);
+                const double Share=.19+.26*Local(X);
+                Joint[I].Load({X,Center.Y,End*(S.Nose-(I<2?.055:.30))},Line*Share,I<2?.079:.062);
+            }
+            Twist=std::clamp(P.X,-.8,.8)*(1.-Broad);
+            Stiffness=Line;
+        }
+        Metal.Build(Id,Center,Half,Pivot,S.Lip);
+        Kick={(Id?-.27:.19)*Twist*Line+.14*Line*N.X,(Id?.048:.104)*Line,End*(Id?.161:.091)*Line};
+        Moving=true;
+    }
+    Pose Local(int Id) const
+    {
+        Pose R;
+        R.Mode=Axis.Mode;
+        if (!R.Mode) return R;
+        if (Id>=8)
+        {
+            const bool Boot=Id==12;
+            const int Off=int(Joint[1].Broken)-int(Joint[2].Broken);
+            const Vec Pin=Off ? Joint[Off>0?2:1].At:Pivot;
+            if (Boot) R.Spin({1,0,0},Pitch);
+            else R.Spin({0,1,0},-Twist*Pitch);
+            if (Off) R.Spin({0,0,1},.32*Pitch*Off*(Boot?1.:Twist));
+            R.Origin=Pin-R.Apply(Pin);
+            return R;
+        }
+        if (!Id)
+        {
+            R.Spin({1,0,0},-Pitch);
+            const int Diff=int(Joint[2].Broken)-int(Joint[1].Broken);
+            R.Spin({0,0,1},Pitch*(.13*Diff+.12*Twist));
+            Vec Pin=Pivot; Pin.X=-Diff*.54;
+            R.Origin=Pin-R.Apply(Pin);
+        }
+        else
+        {
+            int Held=0;
+            Vec Pin;
+            for(const auto& M:Joint) if(!M.Broken) { Pin=Pin+M.At; ++Held; }
+            if(Held) Pin=Pin*(1./Held); else Pin=Center;
+            if (Id>=6)
+            {
+                R.Spin({0,1,0},Twist*Pitch*1.14);
+                R.Spin({1,0,0},.55*Pitch);
+            }
+            else
+            {
+                R.Spin({0,0,1},Pitch*std::clamp(Pin.X*2.,-1.,1.));
+                R.Spin({1,0,0},(Id==2?-1.:1.)*.68*Pitch);
+            }
+            R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Pitch,0};
+        }
+        return R;
+    }
+    void Release(int Id,Frame F)
+    {
+        const Pose L=Local(Id);
+        Axis=L;
+        Axis.Mode=2;
+        Axis.Spin({0,1,0},-F.Yaw);
+        Position=F.Place()+Turn(L.Origin+L.Apply(Center),-F.Yaw);
+        Velocity=Vec{-F.Vy,0,F.Vx}+Turn(Kick,-F.Yaw);
+        Omega=Turn(Id ? Vec{Id==1?3.7:-3.7,3.8*Twist,2.2*Twist} :
+            Vec{-.54*Rate,2.8*Twist,3.6*Twist},-F.Yaw);
+        if (Id>=8)
+        {
+            const Vec W=Id==12 ? Vec{Rate,Twist,0}:Vec{0,-Twist*Rate,0};
+            Omega=Turn(W,-F.Yaw);
+            Velocity=Velocity+Cross(Omega,Turn(L.Apply(Center-Pivot),-F.Yaw));
+        }
+        Floor=F.Z;
+    }
+    // Импульс в точке контакта, включая вращение, отскок и сухое трение.
+    // Контакты берём по краям, так что обод бампера может перекатиться.
+    void Fly(double Dt)
+    {
+        Velocity.Y-=9.81*Dt;
+        Velocity=Velocity*(1.-.19*Dt);
+        Omega=Omega*(1.-.27*Dt);
+        Position=Position+Velocity*Dt;
+        const double RateNow=Norm(Omega);
+        if(RateNow>1e-8) Axis.Spin(Omega*(1./RateNow),RateNow*Dt);
+        double Depth=0;
+        const double Inv=3./Half.Squared();
+        for(int J=0;J<(Contacts?Contacts:8);++J)
+        {
+            const Vec Arm=Axis.Apply(Contacts ? Support[J] :
+                Vec{J&1 ? Half.X:-Half.X,J&2 ? Half.Y:-Half.Y,J&4 ? Half.Z:-Half.Z});
+            const double Gap=Floor+.012-Position.Y-Arm.Y;
+            if (Gap<0) continue;
+            Depth=std::max(Depth,Gap);
+            const Vec V=Velocity+Cross(Omega,Arm);
+            if (V.Y>=0) continue;
+            const double Push=-(V.Y<-.9?1.26:1.)*V.Y/(1.+Inv*(Arm.X*Arm.X+Arm.Z*Arm.Z));
+            const Vec Slip{V.X,0,V.Z};
+            const double Work=Norm(Slip)*Push;
+            if (Work>Grind) { Grind=Work; Contact=Position+Arm; Contact.Y=Floor+.012; Skid=Slip; }
+            const Vec Impulse=Vec{0,Push,0}-Slip*std::min(.32,.57*Push/(Norm(Slip)+1e-8));
+            Velocity=Velocity+Impulse;
+            Omega=Omega+Cross(Arm,Impulse)*Inv;
+        }
+        Position.Y+=Depth;
+        if (Depth>0) Omega=Omega*(1.-std::min(1.,Dt*6.));
+        Quiet=Depth>0. && Velocity.Squared()+Omega.Squared()<.027 ? Quiet+Dt:0.;
+        if(Quiet>.18) { Axis.Mode=3; Moving=false; }
+    }
+    void Step(int Id,double Dt,const PosadkaSoft::Body& Shell,Frame F)
+    {
+        if (!Moving) return;
+        if (Axis.Mode==2) { Fly(Dt); return; }
+        const int Count=Id && Id<8 ? 4:3;
+        int Held=Count;
+        for(int I=0;I<Count;++I)
+        {
+            auto& M=Joint[I];
+            const double Torque=(!Id || Id>=8) && I && Pitch>.44 ?
+                std::max(0.,(Pitch-.44)*Stiffness*32.*(1.+(I==1?-1.:1.)*Twist)) : 0.;
+            M.Step(Shell,Dt,Torque);
+            if (M.Broken) --Held;
+        }
+        if (Held==Count)
+        {
+            if (!Shell.Active()) { Moving=false; Rate=0.; }
+            return;
+        }
+        Axis.Mode=1;
+        if (!Id && Joint[0].Broken)
+        {
+            Rate-=(1.7*Rate+9.*std::cos(Pitch)+95.*std::max(0.,Pitch-1.05))*Dt;
+            Pitch+=Rate*Dt;
+            if (Pitch<.14 && Rate<0) { Pitch=.14; Rate=0; }
+        }
+        if (Id>=8)
+        {
+            // Возврат ограничителя, вес крышки и упор в конце хода.
+            if (Joint[0].Broken)
+            {
+                const bool Boot=Id==12;
+                const double Stop=Boot?1.23:1.12;
+                const double Torque=Boot ? -8.7*std::cos(Pitch):-1.6*Pitch;
+                Rate+=(Torque-3.1*Rate-230.*std::max(0.,Pitch-Stop))*Dt;
+                Pitch+=Rate*Dt;
+                if (Pitch<.05 && Rate<0.) { Pitch=.05; Rate=0.; }
+            }
+            if (!Held) Release(Id,F);
+            else if (!Shell.Active() && (!Joint[0].Broken || (std::abs(Rate)<.015 && Pitch<.07))) Moving=false;
+            return;
+        }
+        if (Id)
+        {
+            Rate+=(11.-42.*Pitch-5.*Rate)*Dt;
+            Pitch+=Rate*Dt;
+        }
+        if (!Held) Release(Id,F);
+        else if (!Shell.Active() && std::abs(Rate)<.02 && (Id || Pitch<=.14 || !Joint[0].Broken)) Moving=false;
+    }
+};
+
+struct Spark
+{
+    double X=0,Y=0,Z=0,Vx=0,Vy=0,Vz=0,Life=0,Heat=0;
+};
+class Rack
+{
+public:
+    static constexpr int Count=13;
+private:
+    // Сетка каждой детали содержит узлы и связи. Семь машин в Bodies
+    // иначе занимали бы весь стек игрового потока на Windows.
+    std::vector<Panel> Parts=std::vector<Panel>(Count);
+    PosadkaDamage::Field Snap[Count],Builder;
+    double Age=0;
+    unsigned Seed=35,Cursor=0;
+    int ModelId=0;
+    double Debris=0.,Pending=0.;
+    Vec Source{},Direction{},Rubbing{};
+    double NextSpark=0.;
+    double Random()
+    {
+        Seed=Seed*1664525u+1013904223u;
+        return (Seed>>8)*(1./16777216.);
+    }
+    void Emit(Vec Location,Vec V,double Work)
+    {
+        const int BurstCount=std::clamp(int(Work*1.6),1,26);
+        for (int K=0;K<BurstCount;++K)
+        {
+            auto& S=Sparks[Cursor++%Sparks.size()];
+            const double Speed=1.+Random()*std::min(6.,Work*.56);
+            const Vec D=V*(.23+.59*Random())+Vec{Random()-.5,.69*Random(),Random()-.5}*Speed;
+            S={Location.Z,-Location.X,Location.Y,D.Z,-D.X,D.Y,.075+.24*Random(),.61+.39*Random()};
+            Debris=std::max(Debris,S.Life);
+        }
+    }
+public:
+    std::array<Spark,32> Sparks{};
+    PosadkaDamage::Field Wear;
+    void Reset()
+    {
+        for(auto& Part:Parts) Part={};
+        for(auto& Field:Snap) Field.Texels.clear();
+        Wear.ClearScratches();
+        Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
+        Age=0.;
+    }
+    bool Active() const
+    {
+        if(Pending>0 || Debris>0) return true;
+        for(const auto& P:Parts) if(P.Moving) return true;
+        return false;
+    }
+    int SheetBreaks(int I) const { return Parts[I].Metal.Broken(); }
+    int Broken(int I) const { return Parts[I].Mask(); }
+    void Hit(int Model,Vec Point,Vec Inward,double Speed,double Radius,double Slip=0.)
+    {
+        if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;
+        Wear.Scratch(Point,Inward,Slip,Speed,Radius);
+        for(int I=0;I<Count;++I)
+        {
+            if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
+            Parts[I].Hit(Model,I,Point,Inward,std::min(Speed,40.),Radius);
+        }
+        ModelId=Model;
+        // Выше облицовки трётся лист, на торце нужен пробой до усилителя.
+        const double Crush=std::max(0.,Speed-11.)*std::abs(Inward.Z);
+        const bool Steel=Point.Y<.78 && (std::abs(Point.Z)<1.56 || Crush>0.);
+        if (Steel && (std::abs(Slip)>3. || Crush>2.))
+        {
+            Pending=std::min(19.,Crush*1.8+std::abs(Slip)*.56);
+            Source=Point-Inward*.04;
+            Rubbing=Vec{Inward.Z,0,-Inward.X}*Slip;
+            Direction=Inward*(-Crush*.32)+Rubbing*.63;
+            NextSpark=.021;
+        }
+        Age=0.;
+    }
+    void Step(double Dt,const PosadkaSoft::Body& Shell,Frame F)
+    {
+        if (!(Dt>0.) || !Active() || Shell.Rest().empty()) return;
+        Age+=Dt;
+        // При скольжении очаг переходит по борту вслед за препятствием.
+        while(Pending>0 && Age>=NextSpark)
+        {
+            const bool Scraping=Rubbing.Squared()>9.;
+            const Vec Velocity=Vec{-F.Vy,0,F.Vx}+Turn(Direction,-F.Yaw);
+            Emit(F.Place()+Turn(Source+Rubbing*(NextSpark-.021),-F.Yaw),Velocity,Pending);
+            NextSpark+=.029;
+            if(!Scraping || NextSpark>.145 || Norm(Rubbing)*(NextSpark-.021)>1.92) Pending=0.;
+            else Pending=std::min(Pending*.86,4.);
+        }
+        Debris=std::max(0.,Debris-Dt);
+        for(auto& S:Sparks) if(S.Life>0.)
+        {
+            S.Life-=Dt;
+            S.Heat*=std::max(0.,1.-2.5*Dt);
+            S.Vz-=12.*Dt;
+            S.X+=Dt*S.Vx; S.Y+=Dt*S.Vy; S.Z+=Dt*S.Vz;
+            if(S.Z<F.Z+.012) { S.Z=F.Z+.012; S.Vz*= -.32; S.Heat*=.58; }
+        }
+        const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));
+        for(int K=0;K<N;++K)
+            for(int I=0;I<Count;++I)
+            {
+                auto& Part=Parts[I];
+                if (!Part.Moving) continue;
+                const double StepTime=std::min(Dt,.5)/N;
+                if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,Part.Axis.Mode>=2);
+                Part.Step(I,StepTime,Shell,F);
+            }
+        for (int I=0;I<Count;++I)
+        {
+            auto& Part=Parts[I];
+            if(Part.Grind>1.2 && (I==0 || I>=6 || ((I==1||I==2) && ModelId==1)) && Norm(Part.Skid)>2.3)
+                Emit(Part.Contact,Part.Skid*.51,std::min(7.,Part.Grind));
+            Part.Grind=0.;
+            if (Part.Axis.Mode<2 || !Part.Metal.Size() || !Snap[I].Texels.empty() || Age<.115) continue;
+            Builder.Init(Shell.Rest());
+            Builder.CopyScratches(Wear);
+            Builder.Update(Shell.Positions(),[&](PosadkaDamage::Point P,PosadkaDamage::Point)
+            {
+                const auto D=Part.Metal.Delta({-.01*P.Y,.01*P.Z,.01*P.X});
+                return PosadkaDamage::Point{100*D.Z,-100*D.X,100*D.Y};
+            });
+            Snap[I].Texels=Builder.Texels;
+            Part.Contacts=Part.Metal.Size();
+            for (int J=0;J<Part.Contacts;++J)
+            {
+                const auto V=Part.Metal.Rest(J);
+                const auto D=Snap[I].At({V.Z*100.,-V.X*100.,V.Y*100.});
+                Part.Support[J]=V+Vec{-D.Y,D.Z,D.X}*.01-Part.Center;
+            }
+        }
+    }
+    const PosadkaDamage::Field* Frozen(int I) const
+    {
+        return Snap[I].Texels.empty() ? nullptr : &Snap[I];
+    }
+    Pose Get(int I,Frame F) const
+    {
+        const auto& P=Parts[I];
+        if (P.Axis.Mode<2) return P.Local(I);
+        Pose R=P.Axis;
+        R.Spin({0,1,0},F.Yaw);
+        R.Origin=Turn(P.Position-F.Place(),F.Yaw)-R.Apply(P.Center);
+        return R;
+    }
+};
+}

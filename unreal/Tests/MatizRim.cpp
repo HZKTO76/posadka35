@@ -1,0 +1,155 @@
+// c++ -std=c++20 -O2 unreal/Tests/MatizRim.cpp -o /tmp/rim && /tmp/rim
+// Проверка четырёх размеров штамповки M150 с заводским тормозом и шиной.
+#include "../Source/PosadkaBake/Private/P35MatizRim.h"
+#include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+
+namespace
+{
+using namespace PosadkaBake;
+namespace fs=std::filesystem;
+
+struct Mesh
+{
+    std::vector<std::uint8_t> Bytes;
+    std::vector<FSection> Parts;
+    explicit Mesh(const fs::path& Path)
+    {
+        std::ifstream In(Path,std::ios::binary);
+        assert(In);
+        Bytes.assign(std::istreambuf_iterator<char>(In),{});
+        assert(!Parse(Bytes,Parts));
+    }
+};
+
+void CheckNormals(const FRefinedSection& Data)
+{
+    const auto Point=[](const float* V){return Coachwork::V3{V[0],V[1],V[2]};};
+    for (unsigned J=0;J<Data.Indices.size();J+=3)
+    {
+        const auto& A=Data.Vertices.at(Data.Indices[J]);
+        const auto& B=Data.Vertices.at(Data.Indices[J+1]);
+        const auto& C=Data.Vertices.at(Data.Indices[J+2]);
+        const auto N=(Point(B.Position)-Point(A.Position)).Cross(Point(C.Position)-Point(A.Position));
+        for (const auto* V:{&A,&B,&C})
+        {
+            const auto D=Point(V->Normal);
+            assert(std::abs(D.Dot(D)-1)<1.e-5 && D.Dot(N)<0.);
+        }
+    }
+}
+
+// Луч от оси +Y к тормозному диску. Сталь у перемычек и свободный
+// просвет на всей глубине каждого отверстия, в том числе с обратной стороны.
+bool Covered(const FRefinedSection& Data,double X,double Z)
+{
+    for (unsigned J=0;J<Data.Indices.size();J+=3)
+    {
+        const auto At=[&](unsigned K){return Data.Vertices.at(Data.Indices[J+K]).Position;};
+        const auto Edge=[&](unsigned K)
+        {
+            const auto A=At(K),B=At((K+1)%3);
+            return (B[0]-A[0])*(Z-A[2])-(B[2]-A[2])*(X-A[0]);
+        };
+        const auto A=Edge(0),B=Edge(1),C=Edge(2);
+        if ((A>=0 && B>=0 && C>=0) || (A<=0 && B<=0 && C<=0)) return true;
+    }
+    return false;
+}
+}
+
+int main(int Argc,char** Argv)
+{
+    const fs::path Root=Argc>1 ? Argv[1] : "unreal/Content/PosadkaData";
+    Mesh Body(Root/"panels/klin_0.p35");
+    FRefinedSection Rest;
+    std::array<FRefinedSection,4> Brakes;
+    assert(FactoryBrake::Split(2,Body.Parts,Rest,Brakes));
+    std::vector<FSection> Rim;
+    std::vector<FRefinedSection> Data;
+    assert(!MatizRim::Build(-1,2,Data,Rim) && !MatizRim::Build(4,2,Data,Rim));
+    assert(!MatizRim::Build(0,-1,Data,Rim) && !MatizRim::Build(0,4,Data,Rim));
+    for (int Corner=0;Corner<4;++Corner)
+    {
+        const int Side=Corner%2 ? 1 : -1;
+        double BrakeR=0.,BrakeY=-100.;
+        for (const auto& V:Brakes[Corner].Vertices)
+        {
+            BrakeR=std::max(BrakeR,FactoryRim::Radius(V));
+            BrakeY=std::max(BrakeY,double(Side*V.Position[1]));
+        }
+        constexpr const char* Ends[]={"fl","fr","rl","rr"};
+        const auto Name="klassik_wheel_"+std::string(Ends[Corner]);
+        Mesh Wheel(Root/"meshes"/(Name+".p35"));
+        FRefinedSection Prepared;
+        assert(WheelTrim::Prepare(Name,Wheel.Parts,Prepared,true));
+        for (int Size=0;Size<4;++Size)
+        {
+            assert(MatizRim::Build(Corner,Size,Data,Rim));
+            assert(Data.size()==3 && Rim.size()==3);
+            assert(Rim[0].Material==14 && Rim[1].Material==15 && Rim[2].Material==1);
+            for (unsigned K=0;K<3;++K)
+            {
+                CheckNormals(Data[K]);
+                assert(Rim[K].Vertices==Data[K].View(Rim[K].Material).Vertices);
+                for (const auto& V:Data[K].Vertices)
+                {
+                    // Внутренняя бочка полностью за радиусом суппорта.
+                    // Остальные части лежат снаружи его передней плоскости.
+                    if (K==1)
+                        assert(FactoryRim::Radius(V)*std::cos(WheelTrim::Builder::Circle/(2.*MatizRim::Segments))>BrakeR+.2);
+                    else assert(V.Position[1]*Side>BrakeY+.1);
+                }
+            }
+            std::vector<FRefinedSection> Reference;
+            std::vector<FSection> Steel,Tyre;
+            assert(FactoryRim::Split(Wheel.Parts.front(),Size,true,Reference,Steel,Tyre));
+            for (double Y:{7.525,-7.68})
+            {
+                const auto RadiusAt=[&](const FRefinedSection& Mesh)
+                {
+                    double R=0;
+                    for (const auto& V:Mesh.Vertices)
+                        if (std::abs(Side*V.Position[1]-Y)<.001) R=std::max(R,FactoryRim::Radius(V));
+                    assert(R>19.);
+                    return R;
+                };
+                // Геометрия борта стыкуется с шиной на том же радиусе,
+                // что и штатный обод, с меньшим отклонением между хордами.
+                assert(std::abs(RadiusAt(Data[1])-RadiusAt(Reference[1]))<.001);
+            }
+            for (int I=0;I<MatizRim::Windows;++I)
+            {
+                const double Pitch=WheelTrim::Builder::Circle/MatizRim::Windows;
+                const auto Hit=[&](double Offset)
+                {
+                    const double Angle=(I+Offset)*Pitch;
+                    // Маркер середины отверстия изменяется с диаметром обода.
+                    FVertex P{{13.4f,0,0},{0,1,0},{0,0},{0,0,0,0}};
+                    constexpr double D[]={3.,4.8,0.,2.4};
+                    FactoryRim::Resize(P,18.9,D[Size]);
+                    return Covered(Data[0],Side*P.Position[0]*std::cos(Angle),P.Position[0]*std::sin(Angle));
+                };
+                assert(!Hit(.5) && Hit(.04));
+            }
+            for (int I=0;I<4;++I)
+            {
+                const double Angle=WheelTrim::Builder::Circle*I/4-.4;
+                constexpr double Scale=PosadkaLineup::WheelScale(PosadkaLineup::Matiz);
+                const double X=Side*std::cos(Angle),Z=std::sin(Angle);
+                assert(Covered(Data[2],X*5.715/Scale,Z*5.715/Scale));
+                bool Center=false;
+                for (const auto& V:Data[2].Vertices)
+                    if (std::abs(V.Position[1]*Side-4.74)<.001 &&
+                        std::abs(V.Position[0]*Scale-X*5.715)<.001 &&
+                        std::abs(V.Position[2]*Scale-Z*5.715)<.001) Center=true;
+                assert(Center);
+            }
+        }
+    }
+    std::cout<<"M150 steel: 16 wheels, 14 through vents, 4 lugs, seats and brake clearance OK\n";
+}

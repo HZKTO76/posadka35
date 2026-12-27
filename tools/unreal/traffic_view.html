@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Посадка 35 · Харовск · Движение</title>
+<!-- @@LICENSE@@ -->
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#131619;overflow:hidden;color:#f3f5f8;font:16px/1.35 "Segoe UI",Arial,sans-serif}
+canvas{display:block}#view{position:absolute;inset:0}
+header,footer{position:absolute;left:0;right:0;display:flex;gap:22px;padding:2.4vw 3vw;align-items:center}
+header{top:0;justify-content:space-between;align-items:flex-start;background:linear-gradient(#091422c4,transparent);padding-bottom:9vh}
+small{display:block;color:#ffd193;font-size:12px;font-weight:750;letter-spacing:.17em;text-transform:uppercase}
+h1{font-size:clamp(24px,2.65vw,50px);font-weight:650;letter-spacing:-.04em;margin:4px 0 0}
+footer{bottom:0;display:block;background:linear-gradient(transparent,#070e15e8 60%);padding-top:8vh}
+nav,.transport,.line,.phases{display:flex;align-items:center;gap:9px}
+button,nav{background:#0c1622c7;border:1px solid #edf4fe47;border-radius:9px;color:inherit;font:inherit}
+nav{padding:5px;gap:1px}nav button{border:0;background:none}
+button{font-weight:550;cursor:pointer;height:43px;padding:0 17px;transition:background .14s,color .14s}
+button:hover:not([aria-pressed=true]){background:#475565}button[aria-pressed=true],#play{background:#ffd193;color:#191816}
+button:focus-visible,input:focus-visible{outline:2px solid white}#play{min-width:128px}
+#play:hover{background:#ffe1bd}
+.line{justify-content:space-between;margin-top:18px;color:#c4cfd8;font-size:13px}
+input{flex:1;accent-color:#ffca83;cursor:pointer;margin:0 15px}
+output{font-variant-numeric:tabular-nums;margin-right:10px}
+.phases{gap:22px;margin-bottom:16px;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000}
+i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:currentColor;box-shadow:0 0 10px currentColor}
+#loading{position:absolute;inset:0;display:grid;place-content:center;background:#121b23;z-index:5}#loading[hidden]{display:none}
+</style></head>
+<body>
+<div id="view"></div>
+<header><div><small>Посадка 35 &nbsp; / &nbsp; Харовск</small><h1>Улица Энергетиков</h1></div>
+<nav id="cams"><button aria-pressed="true">У стоп-линии</button><button>С тротуара</button><button>Сверху</button></nav></header>
+<footer>
+<div class="phases"><span><i></i>Энергетиков</span><span><i></i>Южная и Прокатова</span></div>
+<div class="transport"><button id="play">▶ &nbsp; Пуск</button><input type="range" min="0" max="48" step=".01" value="0" id="bar" aria-label="Время повтора">
+<output id="clock"></output><button hidden id="rain" aria-pressed="true">Дождь</button><button id="sound">Звук включён</button></div>
+<div class="line"><span>Движение из симуляции C++ · Просмотр в WebGL</span><span>© Участники OpenStreetMap · ODbL</span></div>
+</footer>
+<div id="loading">Загружаем перекрёсток…</div>
+<script id="assets" type="application/json">@@ASSETS@@</script>
+<script type="module">
+const $=id=>document.getElementById(id);
+const unzip=s=>new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream()
+ .pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+try{
+const d=JSON.parse($('assets').textContent);
+$('assets').remove();
+const url=URL.createObjectURL(new Blob([await unzip(d.three)],{type:'text/javascript'}));
+const T=await import(url);
+URL.revokeObjectURL(url);
+const frames=JSON.parse(new TextDecoder().decode(await unzip(d.track)));
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(1.75,Math.max(1,devicePixelRatio)));
+renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+$('view').append(renderer.domElement);
+let storm=null;
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,1,.08,320),V=(...a)=>new T.Vector3(...a);
+// Тени в местах контакта по парам противоположных отсчётов глубины.
+// Отдельный HDR-буфер сохраняет блики до применения кривой ACES.
+function streetResolve(){
+ if(!d.drive||!renderer.extensions.has('EXT_color_buffer_float'))return ()=>renderer.render(scene,camera);
+ const hdr=new T.WebGLRenderTarget(1,1,{
+   type:T.HalfFloatType,samples:Math.min(4,renderer.capabilities.maxSamples),
+   depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
+ });
+ const quad=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const uniforms={lightBuffer:{value:hdr.texture},zBuffer:{value:hdr.depthTexture},
+   pixel:{value:new T.Vector2()},focal:{value:1},planes:{value:new T.Vector2(camera.near,camera.far)}};
+ quad.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+   uniforms,depthTest:false,depthWrite:false,
+   vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=vec4(position,1.);}',
+   fragmentShader:`
+   varying vec2 p;
+   uniform sampler2D lightBuffer;
+   uniform highp sampler2D zBuffer;
+   uniform vec2 pixel,planes;
+   uniform float focal;
+   float distanceAt(vec2 uv){
+     float d=texture2D(zBuffer,uv).x;
+     return planes.x*planes.y/mix(planes.y,planes.x,d);
+   }
+   float hollow(vec2 axis,float z,float rad){
+     vec2 stepUV=pixel*axis;
+     vec2 rise=z-vec2(distanceAt(p+stepUV),distanceAt(p-stepUV));
+     vec2 weight=1.-smoothstep(rad*.92,rad*2.4,abs(rise));
+     vec2 slope=rise*inversesqrt(rise*rise+vec2(rad*rad*.28));
+     return max(0.,dot(slope,weight)-.078)*min(weight.x,weight.y);
+   }
+   void main(){
+     float z=distanceAt(p);
+     vec3 c=texture2D(lightBuffer,p).rgb;
+     if(z<62.){
+       float span=clamp(.23*focal/z,2.,29.);
+       float r=span*z/focal;
+       vec2 a=vec2(.89,.456)*span;
+       vec2 b=vec2(-a.y,a.x);
+       float ao=hollow(a,z,r)+hollow(b,z,r)
+          +hollow((a+b)*.37,z,r*.52)+hollow((a-b)*.37,z,r*.52)
+          +hollow(vec2(.23*span,0),z,r*.23)+hollow(vec2(0,.23*span),z,r*.23);
+       c*=1.-min(.47,ao*.13)*(1.-smoothstep(35.,62.,z));
+     }
+     // Мягкий ореол только у источников выше диапазона матовых поверхностей.
+     vec2 h=pixel*vec2(2.55,1.46),v=vec2(-h.y,h.x);
+     vec3 bright=max(vec3(0.),texture2D(lightBuffer,p+h).rgb-1.5)+max(vec3(0.),texture2D(lightBuffer,p-h).rgb-1.5)
+               +max(vec3(0.),texture2D(lightBuffer,p+v).rgb-1.5)+max(vec3(0.),texture2D(lightBuffer,p-v).rgb-1.5);
+     c+=.018*min(bright,vec3(3.));
+     vec2 uv=2.*p-1.;
+     c*=1.-.085*dot(uv,uv);
+     gl_FragColor=vec4(c,1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+   }`
+ })));
+ return ()=>{
+   const {width,height}=renderer.domElement;
+   const scale=Math.min(1.27,Math.max(1,Math.sqrt(2150000/(width*height))));
+   hdr.setSize(Math.ceil(width*scale),Math.ceil(height*scale));
+   uniforms.pixel.value.set(1/hdr.width,1/hdr.height);
+   uniforms.focal.value=.5*hdr.height*camera.projectionMatrix.elements[5];
+   renderer.setRenderTarget(hdr);
+   renderer.render(scene,camera);
+   renderer.setRenderTarget(null);
+   renderer.render(quad,ortho);
+ };
+}
+const streetFrame=streetResolve();
+const tex={},model={},loader=new T.TextureLoader();
+await Promise.all(Object.entries(d.images).map(async([key,src])=>{
+ const t=await loader.loadAsync(src);
+ t.wrapS=t.wrapT=T.RepeatWrapping;
+ t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+ if(key.startsWith('t_'))t.colorSpace=T.SRGBColorSpace;
+ tex[key]=t;
+}));
+const toLocal=(x,y,z)=>V(-y-975.6,z+4,x-66.9),radians=x=>x*Math.PI/180;
+scene.fog=new T.FogExp2(0xc6d6e2,d.drive ? .00645 : .0105);
+scene.background=new T.Color(0xd8dada);
+const dome=new T.Mesh(new T.SphereGeometry(270,48,20),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,
+ vertexShader:'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}',
+ fragmentShader:`varying vec3 v;
+ float skyHash(vec2 p){
+   vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+   q+=dot(q,q.yzx+33.33);
+   return fract((q.x+q.y)*q.z);
+ }
+ float puff(vec2 p){
+   vec2 a=floor(p),t=fract(p);t=t*t*(3.-2.*t);
+   return mix(mix(skyHash(a),skyHash(a+vec2(1,0)),t.x),mix(skyHash(a+vec2(0,1)),skyHash(a+1.),t.x),t.y);
+ }
+ float vapor(vec2 p){
+   const mat2 layer=mat2(1.62,-1.24,1.24,1.62);
+   float c=0.,weight=.42;
+   for(int i=0;i<7;i++){
+     c+=weight*puff(p);
+     p=layer*p+vec2(37.1,19.7);
+     weight*=.59;
+   }
+   return c;
+ }
+ void main(){
+ vec3 dir=normalize(v);
+ float glow=max(0.,dot(dir,normalize(vec3(45.,32.,-32.))));
+ vec3 c=mix(vec3(.74,.88,1.),vec3(.055,.258,.64),1.-exp(-4.2*max(0.,dir.y)));
+ vec2 p=dir.xz*vec2(1.35,2.1)/max(.07,.075+dir.y);
+ p+=.42*vec2(puff(p*1.86),puff(p*2.3+34.7));
+ float cloud=vapor(p);
+ float haze=1.-smoothstep(.08,.37,dir.y);
+ float cover=smoothstep(.47,.72,cloud)*smoothstep(.016,.18,dir.y);
+ float rim=clamp(.47+4.*(cloud-vapor(p+vec2(.082,-.043))),0.,1.);
+ vec3 silver=mix(vec3(.46,.57,.69),vec3(1.6,1.54,1.41),rim);
+ c=mix(c,mix(silver,vec3(.85,.91,1.),.37*haze),cover);
+ c+=vec3(1.,.72,.46)*(.32*pow(glow,12.)+2.8*pow(glow,270.)+14.*pow(glow,8800.));
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`
+}));
+dome.renderOrder=10;
+scene.add(dome);
+scene.add(new T.HemisphereLight(0xe6f0ff,0x90785a,1.16));
+const sun=new T.DirectionalLight(0xffdfb6,3.12);
+sun.position.set(45,32,-32);
+sun.castShadow=true;
+const shadowPixels=d.drive?Math.min(4096,renderer.capabilities.maxTextureSize):2048;
+sun.shadow.mapSize.set(shadowPixels,shadowPixels);
+Object.assign(sun.shadow.camera,{left:-43,right:43,top:43,bottom:-43,near:1,far:135});
+sun.shadow.normalBias=.028;sun.shadow.bias=-.00008;
+scene.add(sun);
+
+// Сухой M_Ground. UV и зелёный канал нормали уже в системе Three.
+// Цвет вершин хранит три независимые маски грязи, тени и песка.
+function groundShader(material,row){
+ material.customProgramCacheKey=()=> 'p35-ground';
+ material.onBeforeCompile=s=>{
+  for(const k of ['yardBase','yardNormal','mudBase','mudNormal'])s.uniforms[k]={value:tex[row[k]]};
+  s.vertexShader='varying vec2 regionXY;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   regionXY=vec2(position.z+66.9,-position.x-975.6);
+  `);
+  s.fragmentShader=`
+   varying vec2 regionXY;
+   uniform sampler2D yardBase, yardNormal, mudBase, mudNormal;
+   vec4 cornerValue(uvec4 i,uvec4 j){
+    uvec4 h=(i*0x8da6b343u)^(j*0xd8163841u);
+    h=(h^(h>>16u))*0x7feb352du;
+    h=(h^(h>>15u))*0x846ca68bu;
+    return vec4(h>>8u)*(1./16777216.);
+   }
+   vec4 soilNoise(vec2 p){
+    vec2 q=mat2(.8,.6,-.6,.8)*p;
+    vec4 scales=1./vec4(16.,3.75,.71,.113);
+    vec4 u=vec4(p.x,q.x,p.y,q.y)*scales,v=vec4(p.y,q.y,-p.x,-q.x)*scales;
+    uvec4 x=uvec4(ivec4(floor(u))),y=uvec4(ivec4(floor(v)));
+    vec4 fx=smoothstep(0.,1.,fract(u)),fy=smoothstep(0.,1.,fract(v));
+    vec4 f=mix(mix(cornerValue(x,y),cornerValue(x+1u,y),fx),
+               mix(cornerValue(x,y+1u),cornerValue(x+1u,y+1u),fx),fy);
+    return (f-.5)*(1.-smoothstep(.18,.82,scales*length(fwidth(p))));
+   }
+   const mat2 spin=mat2(.788,.616,-.616,.788);
+   vec3 layerColor(sampler2D src,vec2 uv,float alpha){
+    return mix(texture2D(src,uv).rgb,texture2D(src,spin*uv*.83+vec2(.37,.11)).rgb,alpha);
+   }
+   vec2 slopeAt(sampler2D src,vec2 uv){
+    vec2 n=texture2D(src,uv).rg*2.-1.;
+    return n*inversesqrt(max(.09,1.-dot(n,n)));
+   }
+   vec2 relief(sampler2D src,vec2 uv,float alpha){
+    return mix(slopeAt(src,uv),slopeAt(src,spin*uv*.83+vec2(.37,.11))*spin,alpha);
+   }
+  `+s.fragmentShader.replace('#include <map_fragment>',`
+   vec4 f=soilNoise(regionXY);
+   float a=smoothstep(.28,.72,.5+.52*f.y+.48*f.z);
+   float b=smoothstep(.31,.69,.5-.68*f.y+.32*f.x);
+   vec2 uvYard=vMapUv*(.27/.42),uvSoil=vMapUv*(.36/.42);
+   vec3 grass=layerColor(map,vMapUv,a),yard=layerColor(yardBase,uvYard,b),soil=layerColor(mudBase,uvSoil,a);
+   float soilHeight=dot(soil,vec3(.33,.45,.22)),shade=vColor.g,sand=vColor.b;
+   float hay=smoothstep(.35,.65,.5+.52*f.x+.35*f.z+.13*f.w+(yard.g-.23)*.32-.19*shade);
+   float mud=smoothstep(.42,.60,vColor.r+.73*f.y+.29*f.z+.14*f.w+(soilHeight-.105)*.75);
+   vec3 turf=mix(grass*vec3(.60,.84,.67),yard*vec3(.44,.43,.44),hay);
+   turf=mix(vec3(dot(turf,vec3(.30,.59,.11))),turf,.78)*(1.+.15*f.x+.31*f.z+.28*f.w);
+   vec3 earth=soil*vec3(.58,.54,.50),beach=vec3(.27,.23,.165)*(.60+1.60*soil.r);
+   diffuseColor.rgb=mix(mix(turf,earth,mud),beach,sand)*(1.-.2*shade);
+  `).replace('#include <color_fragment>','')
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(min(roughness,.955)+.05*f.w,.85,.98);')
+    .replace('#include <normal_fragment_maps>',`
+     vec2 dirt=relief(mudNormal,uvSoil,a);
+     vec2 r=mix(relief(normalMap,vMapUv,a)*1.12,relief(yardNormal,uvYard,b),hay);
+     normal=normalize(tbn*vec3(mix(mix(r,dirt*.90,mud),dirt*.55,sand),1.));
+    `);
+ };
+}
+// Карточки веток и стебли отклоняются вместе со своей тенью. Оси переводим
+// в систему координат UE в метрах. При перемотке время ветра совпадает с кадром.
+const seconds={value:0};
+function windShader(material,tint,canopy=false){
+ material.customProgramCacheKey=()=> 'p35-wind-'+tint+'-'+canopy;
+ material.onBeforeCompile=s=>{
+  s.uniforms.seconds=seconds;
+  s.vertexShader='uniform float seconds;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   #ifdef USE_INSTANCING
+    mat4 placement=modelMatrix*instanceMatrix;
+   #else
+    mat4 placement=modelMatrix;
+   #endif
+   vec3 world=(placement*vec4(position,1.)).xyz;
+   vec2 p=vec2(world.z+66.9,-world.x-975.6);
+   float gust=sin(dot(p,vec2(.68,-.32))-seconds*1.55);
+   float ripple=sin(dot(p,vec2(1.84,2.06))-seconds*3.75);
+   ${canopy?`
+    float tip=clamp(uv.y,0.,1.),flex=tip*tip;
+    float bend=flex*(4.7*gust+1.25*ripple+1.05);
+    float drop=.0085*flex*ripple-.00007*bend*bend;
+    ${tint?`
+     vec2 field=fract(vec2(dot(p,vec2(.039,.023)),-p.y*.021+(world.y-4.)*.053));
+     float warm=dot(field*(1.-field)*4.,vec2(.57,.43));
+     vColor.rgb*=mix(vec3(.88,.93,1.05),vec3(1.10,1.04,.94),warm)*(.95+.08*tip);
+    `:''}
+   `:`
+    float h=clamp(uv.y,0.,1.8),tip=smoothstep(0.,.28,h);
+    float bend=(.61*gust+.23*ripple+.16)*min(7.5,9.*h)*tip;
+    float drop=-.00012*bend*bend;
+    ${tint?'vColor.rgb*=.77+.23*tip;':''}
+   `}
+   vec3 offset=vec3(-.0047*bend,drop,.0086*bend);
+   mat3 axes=mat3(placement);
+   transformed+=(offset*axes)/vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+  `);
+  if(tint)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   // Свет, прошедший сквозь пластинку листа с обратной стороны.
+   #if NUM_DIR_LIGHTS > 0
+    float back=saturate(-dot(normal,directionalLights[0].direction));
+    float forward=pow(saturate(dot(-geometryViewDir,directionalLights[0].direction)),3.);
+    vec3 through=diffuseColor.rgb*vec3(.95,1.12,.53);
+    outgoingLight+=through*directionalLights[0].color*(.023+back*(.083+.15*forward));
+   #endif
+   #include <opaque_fragment>
+  `);
+ };
+}
+// Отражение того же квартала в боковом стекле и втором слое лака.
+// Подключаемся после расчёта шероховатости, чтобы учитывать сколы и трещины.
+function polish(material,glass){
+ material.customProgramCacheKey=()=> 'p35-polish-'+glass;
+ material.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+     float edge=1.-saturate(dot(geometryViewDir,normal));
+     float fresnel=edge*edge*edge*edge;
+     ${glass?`
+      vec3 mirror=getIBLRadiance(geometryViewDir,normal,material.roughness);
+      float clean=1.-smoothstep(.18,.78,material.roughness);
+      float reflection=(.085+.36*fresnel)*clean*(gl_FrontFacing?1.:.30);
+      diffuseColor.a+=reflection*(1.-diffuseColor.a);
+      outgoingLight+=mirror*vec3(.88,1.,1.04)*reflection/max(.08,diffuseColor.a);
+     `:`
+      #ifdef USE_CLEARCOAT
+       float clear=material.clearcoat*(1.-smoothstep(.13,.46,material.clearcoatRoughness));
+       outgoingLight+=clearcoatSpecularIndirect*clear*(1.7+.5*fresnel);
+      #endif
+     `}
+    #endif
+    #include <opaque_fragment>
+   `);
+ };
+}
+/*@@WEATHER@@*/
+if(d.shower)storm=await makeDownpour();
+const mats=d.rows.map((row,i)=>{
+ const opts={vertexColors:true,roughness:row.roughness,metalness:row.metallic};
+ if(row.type==='Glass')Object.assign(opts,{transparent:true,opacity:row.opacity,depthWrite:false,side:T.DoubleSide,roughness:.11});
+ if(row.type==='Cutout')Object.assign(opts,{side:T.DoubleSide,alphaTest:.35});
+ if(row.base && tex[row.base])opts.map=tex[row.base];
+ if(tex[row.normal] && !row.ground){
+   const k=row.roadSurface ? .41 : .72;
+   Object.assign(opts,{normalMap:tex[row.normal],normalScale:new T.Vector2(k,k)});
+ }
+ if(row.roadSurface)opts.roughness=d.drive ? .705 : .61;
+ if(row.canopy)Object.assign(opts,{alphaTest:.19,alphaToCoverage:true,roughness:.88});
+ if(row.ground)opts.normalMap=tex[row.normal];
+ if(row.roadSurface==='mark')Object.assign(opts,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-5,color:new T.Color(3.8,3.8,3.8)});
+ const m=row.type==='Paint'?new T.MeshPhysicalMaterial({...opts,clearcoat:1,clearcoatRoughness:.09}):new T.MeshStandardMaterial(opts);
+ if(d.drive && (row.type==='Paint'||row.type==='Glass'))polish(m,row.type==='Glass');
+ if(row.ground)groundShader(m,row);
+ if(row.meadow || row.canopy)windShader(m,true,!!row.canopy);
+ storm?.surface(m,row,i);
+ m.name='MI_'+i;return m;
+});
+await Promise.all(Object.entries(d.assets).map(async([name,a])=>{
+ const raw=new DataView(await unzip(a.bytes));let o=0;
+ const base=new T.Group();
+ for(const [id,n,k,stride] of a.sections){
+  const pos=new Float32Array(n*3),normal=new Int8Array(n*3),rgb=new Uint8Array(n*3),uv=new Float32Array(n*2);
+  const mask=stride%2?new Uint8Array(n):null;
+  const shade=mask?new Uint8Array(n):null;
+  for(let i=0;i<n;i++,o+=stride){
+   for(let j=0;j<3;j++){
+    pos[i*3+j]=raw.getInt16(o+j*2,true)*a.scale;
+    normal[i*3+j]=raw.getInt8(o+6+j);
+    rgb[i*3+j]=raw.getUint8(o+9+j);
+   }
+   if(mask){
+    mask[i]=raw.getUint8(o+stride-1);
+    if(mask[i]){
+     shade[i]=rgb[3*i];
+     for(let j=0;j<3;j++)rgb[3*i+j]=Math.round(rgb[3*i+j]*d.rows[id].paintColor[j]);
+    }
+   }
+   if(stride>=20){uv[2*i]=raw.getFloat32(o+12,true);uv[2*i+1]=raw.getFloat32(o+16,true)}
+  }
+  const ix=n>65535?new Uint32Array(k):new Uint16Array(k);
+  for(let i=0;i<k;i++,o+=ix.BYTES_PER_ELEMENT)ix[i]=n>65535?raw.getUint32(o,true):raw.getUint16(o,true);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(pos,3));
+  g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true));
+  g.setAttribute('uv',new T.BufferAttribute(uv,2));
+  if(mask){
+   g.setAttribute('paintMask',new T.BufferAttribute(mask,1,true));
+   g.setAttribute('paintShade',new T.BufferAttribute(shade,1,true));
+  }
+  g.setIndex(new T.BufferAttribute(ix,1));
+  const mesh=new T.Mesh(g,mats[id]);
+  mesh.castShadow=!mats[id].transparent && !d.rows[id].roadSurface && !d.rows[id].ground;
+  mesh.receiveShadow=true;
+  if(d.rows[id].canopy){
+   mesh.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,
+     map:mats[id].map,alphaTest:.30,side:T.DoubleSide});
+   windShader(mesh.customDepthMaterial,false,true);
+  }
+  base.add(mesh);
+ }
+ if(o!==raw.byteLength)throw Error(name);
+ model[name]=base;
+ if(/^(city|detail)_/.test(name))scene.add(base);
+}));
+// Разбивка на участки позволяет отсечь невидимое целиком и при отрисовке теней.
+function scatter(records,step,depth=null){
+ const groups=new Map(),pose=new T.Object3D();
+ for(const [key,pos,yaw,width,height] of records){
+  const id=key+'/'+Math.floor(pos.x/step)+'/'+Math.floor(pos.z/step);
+  if(!groups.has(id))groups.set(id,{key,matrices:[]});
+  pose.position.copy(pos);pose.rotation.y=-yaw;pose.scale.set(width,height,width);
+  pose.updateMatrix();
+  groups.get(id).matrices.push(pose.matrix.clone());
+ }
+ for(const {key,matrices} of groups.values())for(const src of model[key].children){
+  const patch=new T.InstancedMesh(src.geometry,src.material,matrices.length);
+  matrices.forEach((m,i)=>patch.setMatrixAt(i,m));
+  patch.castShadow=src.castShadow;patch.receiveShadow=true;
+  patch.customDepthMaterial=depth||src.customDepthMaterial;
+  patch.computeBoundingSphere();
+  patch.boundingSphere.radius+=.09;
+  scene.add(patch);
+ }
+}
+scatter(d.plants.map(([key,x,y,z,yaw,size])=>[key,V(x,y,z),radians(yaw),size,size]),64);
+const signals=[];
+for(const [x,y,z,yaw,axis] of d.posts){
+ const pole=model.signal_head.clone();
+ pole.position.copy(toLocal(x/100,y/100,z/100));pole.rotation.y=-radians(yaw);
+ scene.add(pole);
+ for(const [i,name] of ['red','yellow','green'].entries()){
+  const lamp=model['signal_'+name].clone(),light=lamp.children[0];
+  light.material=light.material.clone();
+  light.material.emissive.setHex([0xff1809,0xff9705,0x17ff76][i]);
+  lamp.position.set(0,3.06-i*.27,.222);pole.add(lamp);
+  signals.push([light.material,axis-1,1<<i]);
+ }
+}
+// Отражение окружения в лаке и окнах. Машины добавляем после захвата кубической карты.
+const env=new T.WebGLCubeRenderTarget(d.drive?512:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,type:T.HalfFloatType});
+const probe=new T.CubeCamera(.3,300,env);
+storm?.street();
+probe.position.set(d.drive?-19:0,1.42,0);
+// На всех шести гранях видна одна и та же неподвижная сцена.
+renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.needsUpdate=true;
+probe.update(renderer,scene);
+renderer.shadowMap.autoUpdate=true;
+scene.environment=env.texture;scene.environmentIntensity=storm ? .38 : .45;
+if(d.cover){
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+ windShader(depth,false);
+ const plants=JSON.parse(new TextDecoder().decode(await unzip(d.cover.points)));
+ scatter(plants.map(([x,y,z,yaw,w,h,type])=>[d.cover.meadow[type],toLocal(x,y,z),yaw,w,h]),16,depth);
+}
+
+// Полутень днища короче за осями и наиболее плотная у пятен контакта шин.
+const footprints=new Map();
+function footprint(spec){
+ if(footprints.has(spec))return footprints.get(spec).clone();
+ const pad=document.createElement('canvas');pad.width=256;pad.height=512;
+ const ctx=pad.getContext('2d'),[front,,rear]=spec.wheels;
+ const halfWidth=Math.abs(front.position[1])*.01+.082;
+ const halfLength=(front.position[0]-rear.position[0])*.005+.74;
+ function shade(x,y,w,h,blur,a){
+   ctx.save();ctx.filter='blur('+blur+'px)';ctx.fillStyle='rgba(0,0,0,'+a+')';
+   ctx.beginPath();ctx.roundRect(128+80*(x-w),256-80*(y+h),160*w,160*h,Math.min(18,70*w));
+   ctx.fill();ctx.restore();
+ }
+ shade(0,0,halfWidth,halfLength,18,.45);
+ shade(0,0,halfWidth-.052,halfLength-.05,8,.64);
+ for(const {position:[x,y]} of spec.wheels){
+   shade(-y*.01,x*.01,.142,.29,5,.93);
+   shade(-y*.01,x*.01,.086,.13,1.6,.97);
+ }
+ const surface=new T.MeshBasicMaterial({map:new T.CanvasTexture(pad),transparent:true,depthWrite:false});
+ const contact=new T.Mesh(new T.PlaneGeometry(3.2,6.4),surface);
+ contact.rotation.x=-Math.PI/2;contact.position.y=.019;
+ footprints.set(spec,contact);
+ return contact.clone();
+}
+function build(index,controlled=false){
+ const spec=d.cars[index],body=model[(controlled?'drive_':'')+spec.body].clone(),car=d.drive?new T.Group():body;
+ if(d.drive)car.add(body);
+ storm?.optics(body,index);
+ const brake=body.children.find(m=>m.material===mats[4]);
+ if(brake){brake.material=brake.material.clone();brake.material.emissive.setHex(0xfc1407)}
+ if(!controlled && model['driver_'+spec.body])car.add(model['driver_'+spec.body].clone());
+ let column;
+ if(d.drive){
+  const place=([x,y,z])=>V(-y*.01,z*.01,x*.01);
+  column=new T.Group();
+  column.position.copy(place(d.drive.layout[index].slice(3)));
+  const ring=model.saray_steering.clone();
+  ring.position.copy(place(d.drive.layout[0].slice(3))).negate();
+  column.add(ring);body.add(column);
+ }
+ car.add(footprint(spec));
+ const wheels=spec.wheels.map(({model:key,position:[x,y,z]})=>{
+  const w=model[key].clone();w.position.set(-y*.01,z*.01,x*.01);car.add(w);return w;
+ });
+ scene.add(car);
+ return {car,body,column,wheels,brake,r:100/spec.radius};
+}
+const fleet=Array.from({length:9},(_,i)=>build(i%5+1));
+if(d.drive){
+ /*@@DRIVE@@*/
+}else{
+const main=build(0);
+main.car.position.copy(toLocal(...d.player.slice(0,2),-3.984));main.car.rotation.y=-d.player[2];
+const cameras=[
+ [[-29,2.44,-.45],[-2,.81,.15],36],
+ [[-7.1,1.47,6.6],[4,.94,-1.45],44],
+ [[-20,21,18],[1,0,-1],53]
+];
+if(storm)storm.stage(cameras,main,fleet);
+let shot=0,playing=false,started=0,cursor=Number($('bar').value),pending=0;
+const tracks=d.sound.map(s=>new Audio('data:audio/ogg;base64,'+s));
+let audio=tracks[0];
+if(!tracks.length && !storm)$('sound').hidden=true;
+if(storm){
+ $('rain').hidden=false;
+ $('rain').onclick=()=>{
+   storm.toggle(cursor,playing);
+   $('rain').setAttribute('aria-pressed',storm.enabled);
+   $('rain').textContent=storm.enabled?'Дождь':'После дождя';
+   draw();
+ };
+}
+function playAudio(){
+ storm?.play(cursor);
+ if(!audio)return;
+ audio.currentTime=cursor;
+ audio.play().catch(e=>{if(e.name!=='AbortError')$('sound').textContent='Звук недоступен'});
+}
+function aim(){
+ const [eye,target,fov]=cameras[shot];
+ camera.position.set(...eye);camera.lookAt(...target);camera.fov=fov;
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+}
+function draw(){
+ seconds.value=cursor;
+ const i=Math.min(frames.length-1,Math.floor(cursor*20)),a=frames[i],b=frames[i+1]||a;
+ const mix=(x,y)=>x+(y-x)*(cursor*20-i);
+ fleet.forEach(({car,wheels,brake,r},k)=>{
+  const p=a.cars[k],g=a.ground[k];
+  car.visible=!!p && !!g && Math.hypot(p[0]-66.9,p[1]+975.6)<134;
+  if(!car.visible)return;
+  const q=b.cars[k]&&b.cars[k][5]>=p[5]?b.cars[k]:p,h=q===p?g:b.ground[k];
+  car.position.copy(toLocal(mix(p[0],q[0]),mix(p[1],q[1]),mix(g[0],h[0])));
+  const dh=q[2]-p[2];
+  car.rotation.set(-mix(g[1],h[1]),-p[2]-mix(0,Math.atan2(Math.sin(dh),Math.cos(dh))),mix(g[2],h[2]),'YXZ');
+  wheels.forEach((w,j)=>w.rotation.set(mix(p[5],q[5])*r,j<2?-mix(p[4],q[4]):0,0,'YXZ'));
+  if(brake)brake.material.emissiveIntensity=p[7]?2.2:storm ? .54 : 0;
+ });
+ for(const [m,k,bit] of signals)m.emissiveIntensity=(a.lights[k]&bit)?1.7:0;
+ document.querySelectorAll('.phases i').forEach((el,k)=>el.style.color=({1:'#ff5959',2:'#ffbf3b',3:'#ff9639',4:'#41fda8'})[a.lights[k]]);
+ $('clock').textContent='00∶'+String(Math.floor(cursor)).padStart(2,'0')+' / 00∶48';
+ $('bar').value=cursor;
+ storm?.update(cursor,i);
+ renderer.render(scene,camera);
+}
+function toggle(){
+ playing=!playing;
+ if(playing){
+  if(cursor>=47.99)cursor=0;
+  started=performance.now()-1000*cursor;
+  playAudio();
+  pending=requestAnimationFrame(step);
+ }else{audio?.pause();storm?.pause();cancelAnimationFrame(pending)}
+ $('play').textContent=playing?'Ⅱ  Пауза':'▶  Пуск';
+}
+function step(){
+ if(!playing)return;
+ cursor=Math.min(48,audio&&!audio.paused?audio.currentTime:(performance.now()-started)/1000);
+ draw();
+ if(cursor>=47.99)toggle();else pending=requestAnimationFrame(step);
+}
+$('bar').oninput=()=>{cursor=Number($('bar').value);started=performance.now()-1000*cursor;if(audio)audio.currentTime=cursor;storm?.seek(cursor);draw()};
+$('sound').onclick=()=>{const muted=!(audio?.muted??storm.audio.muted);for(const track of tracks)track.muted=muted;if(storm)storm.audio.muted=muted;$('sound').textContent=muted?'Без звука':'Звук включён'};
+$('play').onclick=toggle;
+const cams=[...document.querySelectorAll('nav button')];
+cams.forEach((b,i)=>b.onclick=()=>{
+ if(shot!==i && audio){
+  audio.pause();audio=tracks[i];if(playing)playAudio();
+ }
+ shot=i;cams.forEach((el,k)=>el.setAttribute('aria-pressed',i===k));aim();draw()});
+window.onresize=()=>{aim();draw()};
+window.onkeydown=e=>{if(storm && e.code==='KeyJ'&&!e.repeat)$('rain').click();if(e.code==='Space'&&e.target===document.body){e.preventDefault();toggle()}};
+aim();draw();$('loading').hidden=true;
+}
+}catch(e){$('loading').textContent='Не удалось открыть повтор · '+e.message;console.error(e)}
+</script></body></html>
