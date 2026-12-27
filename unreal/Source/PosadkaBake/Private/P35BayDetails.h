@@ -968,6 +968,8 @@ class Builder
         Rod({-46,4.,548},{-46,4.,544},.74,Rubber,8);
     }
 
+#include "P35BayEquipment.inl"
+
 public:
     explicit Builder(FRefinedSection& Section):Mesh(Section){}
     void Lamps(bool Diffuser)
@@ -1005,6 +1007,7 @@ public:
         Base={-629,899,0}; Along=AxisX*(-1.); Extinguisher();
         Base={-819,712,0}; Along=AxisY*(-1.); Extinguisher();
         Base={-798,-167,0}; Extinguisher();
+        Equipment();
     }
 };
 // В исходном P35M сварены стенд, два верстака и их упрощённый инструмент.
