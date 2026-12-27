@@ -1,4 +1,4 @@
-// Папки готовых панелей 2114 (torp) или 2115 (partner) после запекания.
+// Папки готовых панелей 2114 (torp), 2110 или 2115 (partner) после запекания.
 // Проверяются именно поставляемые панели, без повторной формовки в тесте.
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include "../Source/Posadka35/PosadkaSamaraParts.h"
@@ -65,7 +65,7 @@ struct Model
             Length.Add(X);
             Height.Add(Z);
             // Исключаем из ширины только корпуса зеркал на передних дверях.
-            if ((Panel==10 || Panel==11) && Part.Material==1 && X>60. && X<82. && Z>93. && Z<108.)
+            if ((Panel==10 || Panel==11) && Part.Material==1 && X>58. && X<85. && Z>91. && Z<115.)
                 Mirrors.Add(Y);
             else Body.Add(Y);
             if (Panel==14 && Part.Material==4) Stop.Add(Y);
@@ -114,18 +114,20 @@ struct Model
     void Check(int Style,int Id) const
     {
         const bool Sedan=Id==PosadkaLineup::Fifteen;
+        const bool Ten=Id==PosadkaLineup::Ten;
         const auto Layout=PosadkaLineup::Layout(Id);
-        std::cout<<(Sedan ? "2115 " : "2114 ")<<Triangles<<" triangles, "<<Length.Size()<<" x "<<Body.Size()
+        std::cout<<(Ten ? "2110 " : Sedan ? "2115 " : "2114 ")<<Triangles<<" triangles, "<<Length.Size()<<" x "<<Body.Size()
                  <<" x "<<Height.High<<" cm, mirrors "<<Mirrors.Size()<<" cm"<<std::endl;
         // Передний сплиттер «Спринта» выступает относительно базовой
         // машины на 19,5 мм вперёд и примерно на 5 мм с каждого борта.
-        const double Lip=Style==2 ? 1.95 : 0.,Edge=Style==2 ? .51 : 0.;
-        assert(Near(Length.Low,Sedan ? -218. : -197.2) && Near(Length.High,215.+Lip));
-        assert(Near(Length.Size(),(Sedan ? 433. : 412.2)+Lip));
-        assert(Plate.Low==(Sedan ? 3 : 14) && Plate.High==Plate.Low);
-        assert(Near(Body.Low,-82.5-Edge) && Near(Body.High,82.5+Edge) && Near(Body.Size(),165.+2.*Edge));
-        assert(Near(Mirrors.Low,-98.5) && Near(Mirrors.High,98.5) && Near(Mirrors.Size(),197.));
-        assert(Near(Height.High,Sedan ? 142. : 140.2));
+        const double Lip=!Ten && Style==2 ? 1.95 : 0.,Edge=!Ten && Style==2 ? .51 : 0.;
+        const double HalfBody=Ten ? 84. : 82.5+Edge,HalfWidth=Ten ? 93.75 : 98.5;
+        assert(Near(Length.Low,Ten ? -213. : Sedan ? -218. : -197.2) && Near(Length.High,Ten ? 213.5 : 215.+Lip));
+        assert(Near(Length.Size(),(Ten ? 426.5 : Sedan ? 433. : 412.2)+Lip));
+        assert(Plate.Low==(Sedan || Ten ? 3 : 14) && Plate.High==Plate.Low);
+        assert(Near(Body.Low,-HalfBody) && Near(Body.High,HalfBody) && Near(Body.Size(),2.*HalfBody));
+        assert(Near(Mirrors.Low,-HalfWidth) && Near(Mirrors.High,HalfWidth) && Near(Mirrors.Size(),2.*HalfWidth));
+        assert(Near(Height.High,Sedan || Ten ? 142. : 140.2));
         assert(Near(std::max(-Length.Low,Length.High-Lip),Layout.Parked.X) && Near(Body.High-Edge,Layout.Parked.Y));
         assert(Near(Height.High,2.*Layout.Parked.Z));
         assert(Near(Length.Size()-Lip,2.*(Layout.Extent.X+3.)));
@@ -135,7 +137,7 @@ struct Model
         {
             const double S=Side ? 1. : -1.;
             const auto F=PosadkaLineup::Hub(Side,Id),R=PosadkaLineup::Hub(Side+2,Id);
-            assert(Near(F.X,129.) && Near(R.X,-117.) && Near(F.X-R.X,246.));
+            assert(Near(F.X,Ten ? 130.6 : 129.) && Near(R.X,Ten ? -118.6 : -117.) && Near(F.X-R.X,Ten ? 249.2 : 246.));
             assert(Near(F.X-R.X,100.*PosadkaLineup::Cars[Id].Spec.Base));
             assert(Near(F.Y,S*70.) && Near(R.Y,S*68.5) && Near(F.Z,28.08) && Near(R.Z,28.08));
             if (Sedan)
@@ -143,18 +145,23 @@ struct Model
                 assert(Near(Flap[Side].Low,10.1));
                 assert(Near(Repeater[Side].Low,91.61) && Near(Repeater[Side].High,100.39));
             }
-            Front[Side].Check(S*46.08,62.66);
-            Tail[Side].Check(S*(Sedan ? 56.63 : 50.35),Sedan ? 67.24 : 70.36);
+            Front[Side].Check(S*(Ten ? 54.17 : 46.08),Ten ? 65.23 : 62.66);
+            Tail[Side].Check(S*(Ten ? 69.19 : Sedan ? 56.63 : 50.35),Ten ? 61. : Sedan ? 67.24 : 70.36);
             Front[Side].Check(S*Layout.Light.Y,Layout.Light.Z);
             Tail[Side].Check(S*Layout.Tail.Y,Layout.Tail.Z);
-            const auto Mount=PosadkaSamara::FogPosition(Id);
-            if (Style==1) Fog[Side].Check(S*Mount.Y,Mount.Z);
+            const auto Mount=PosadkaSamara::FogPosition(Id,Style);
+            assert(PosadkaSamara::HasFog(Id,Style)==(Ten || Style==1));
+            if (Ten || Style==1) Fog[Side].Check(S*Mount.Y,Mount.Z);
             else assert(!Fog[Side].Area);
         }
         // Стоп-сигнал спойлера учитывается отдельно от двух задних блоков.
-        Brake.Check(0.,Sedan ? 102.945 : 104.52);
-        const double Half=Sedan ? 12.6 : 12.73;
-        assert(Near(Stop.Low,-Half) && Near(Stop.High,Half));
+        if (Ten) assert(!Brake.Area && Stop.Low>Stop.High);
+        else
+        {
+            Brake.Check(0.,Sedan ? 102.945 : 104.52);
+            const double Half=Sedan ? 12.6 : 12.73;
+            assert(Near(Stop.Low,-Half) && Near(Stop.High,Half));
+        }
         assert(Defects==0);
     }
 };
@@ -164,6 +171,8 @@ struct Model
 // 000, 111, 222. Заменяться должны ровно три съёмных детали.
 int main(int argc,char** argv)
 {
+    const bool Ten=argc>1 && std::string(argv[1])=="--ten";
+    if (Ten) { ++argv; --argc; }
     assert(argc==2 || argc==4);
     const bool Sedan=std::filesystem::exists(std::filesystem::path(argv[1])/"partner_0.p35");
     const std::string Prefix=Sedan ? "partner_" : "torp_";
@@ -185,5 +194,5 @@ int main(int argc,char** argv)
             for (const auto& Part:Parts) Cars[Style].Section(Panel,Part);
         }
     }
-    for (int Style=0;Style<argc-1;++Style) Cars[Style].Check(Style,Sedan ? PosadkaLineup::Fifteen : PosadkaLineup::Torp);
+    for (int Style=0;Style<argc-1;++Style) Cars[Style].Check(Style,Ten ? PosadkaLineup::Ten : Sedan ? PosadkaLineup::Fifteen : PosadkaLineup::Torp);
 }

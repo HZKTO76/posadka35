@@ -26,11 +26,13 @@ def read_mix(path):
     return result
 
 
-def stock_paths(directory, wheels, steel, compact=False, niva=False, expedition=False, cover=""):
+def stock_paths(directory, wheels, steel, compact=False, niva=False, expedition=False, cover="", tyre_cover=""):
     # PosadkaFactory::Part и Diameter. Передняя и задняя оси разделяют сетки.
     prefix, size = ("stock_steel", 2) if steel else ("stock_alloy", 0)
     if cover not in ("", "tico", "lanos", "samara"):
         raise ValueError("Неизвестный заводской диск")
+    if tyre_cover and (cover, tyre_cover) != ("samara", "lanos"):
+        raise ValueError("Неизвестная пара диска и покрышки")
     if compact or cover:
         prefix, size = "stock_m150", 2
     assemblies = []
@@ -39,7 +41,7 @@ def stock_paths(directory, wheels, steel, compact=False, niva=False, expedition=
             raise ValueError("Порядок колёс должен совпадать с PosadkaMode::SyncWheels")
         side = "l" if wheel["left"] else "r"
         rim = "stock_" + cover if cover else "stock_niva" if niva else prefix
-        tyre = rim if cover else "stock_niva_trail" if niva and expedition else prefix
+        tyre = "stock_" + tyre_cover if tyre_cover else rim if cover else "stock_niva_trail" if niva and expedition else prefix
         assemblies.append([directory / f"{rim}_rim{size}_{side}.p35", directory / f"{tyre}_tyre_{side}.p35"])
     return assemblies
 

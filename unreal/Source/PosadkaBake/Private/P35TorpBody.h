@@ -46,7 +46,7 @@ inline V3 Form(V3 P)
 // На углах проёмов после штамповки встречаются узкие треугольники,
 // у которых сглаженная нормаль смотрит под поверхность. Локальный
 // разрыв сглаживания не должен менять нормали соседних треугольников.
-inline void FinishFaces(FRefinedSection& G)
+inline void FinishFaces(FRefinedSection& G,double MinDoubleArea=1.e-9)
 {
     std::size_t Out=0;
     for (std::size_t I=0;I<G.Indices.size();I+=3)
@@ -55,7 +55,7 @@ inline void FinishFaces(FRefinedSection& G)
         const auto A=Point(G.Vertices[T[0]]);
         V3 N=(Point(G.Vertices[T[2]])-A).Cross(Point(G.Vertices[T[1]])-A);
         const double Len=std::sqrt(N.Dot(N));
-        if (Len<1.e-9) continue;
+        if (Len<=MinDoubleArea) continue;
         const auto Alignment=[&](uint32_t K)
         {
             const auto& V=G.Vertices[K];

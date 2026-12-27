@@ -14,6 +14,10 @@ struct Part
     Node Stop;
     const char *Key,*Title,*Tab;
     int Axle=-1;
+    const char* Name(int Id) const
+    {
+        return Stop==Kit && Id==PosadkaLineup::Ten ? "Комплекты «Десятки»" : Title;
+    }
 };
 constexpr Part Places[]={
     {Kit,"kit","Комплекты «Самары»","Обвесы"},
@@ -65,7 +69,10 @@ void KitViews(Screen S)
     // Крайние точки запечённых углов заднего бампера и сплиттера
     // «Спринт» в двух ракурсах. Фиксируем знаки Y даже на дальнем борту.
     using Marks=std::vector<PosadkaPins::Anchor>;
-    const auto Corners=Id==PosadkaLineup::Fifteen ? Marks{
+    const auto Corners=Id==PosadkaLineup::Ten ? Marks{
+        {0,-1,{-211.,80.,50.},true},{0,-1,{-213.,-74.,50.},true},
+        {0,-1,{213.5,-75.,16.},true},{0,-1,{208.,84.,16.},true}
+    } : Id==PosadkaLineup::Fifteen ? Marks{
         {0,-1,{-214.3,79.5,50.},true},{0,-1,{-217.8,-74.,50.},true},
         {0,-1,{216.,-75.,14.},true},{0,-1,{208.,82.,14.},true}
     } : Id==PosadkaLineup::Torp ? Marks{
@@ -136,11 +143,13 @@ void KitViews(Screen S)
 
 void Cards(Screen S)
 {
+    const int Id=S.UI.VehicleIndex;
+    const char* Open=Id==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" : "Enter    Тюнинг «Самары»";
     auto& C=S.C;
-    S.Click("Enter    Тюнинг «Самары»",Action::Open,C.SectionOf("kit"));
+    S.Click(Open,Action::Open,C.SectionOf("kit"));
     assert(C.Editing && C.Section==C.BodyKitSection());
     KitViews(S);
-    S.Click("Enter    Тюнинг «Самары»",Action::Open,C.SectionOf("kit"));
+    S.Click(Open,Action::Open,C.SectionOf("kit"));
     // Своя сборка. При примерке меняется только подсветка отличий.
     const auto CheckAssembly=[&](bool Preview)
     {
@@ -172,7 +181,7 @@ void Cards(Screen S)
         if (P.Axle>=0) continue;
         const int Row=C.SectionOf(P.Key);
         S.Click(P.Tab,Action::Open,Row);
-        assert(C.Section==Row && !C.Pending() && C.Index==0 && S.Label(P.Title));
+        assert(C.Section==Row && !C.Pending() && C.Index==0 && S.Label(P.Name(Id)));
         for (const auto& To:Places) if (To.Axle<0)
             assert(S.Label(To.Tab,Action::Open,C.SectionOf(To.Key)));
         assert(S.Label("Заводской вариант") && !S.Label("Реснички") && !S.Label("Фары"));
@@ -182,7 +191,7 @@ void Cards(Screen S)
         {
             const int I=C.SectionOf(To.Key);
             const auto Prefix=(I<9 ? "0" : "")+std::to_string(I+1);
-            assert(S.Label(Prefix+"    "+To.Title,Action::Open,I));
+            assert(S.Label(Prefix+"    "+To.Name(Id),Action::Open,I));
         }
         S.Click("Backspace    Назад",Action::List);
         assert(!C.Listing && C.Section==Row);
@@ -265,10 +274,10 @@ void Tour(Screen S,bool Side)
             assert(X>=114 && X<=W-114 && Y>=16 && Y<=H-82);
             Caption=Text;
         },Skip,&P);
-        assert(Caption==It->Title);
+        assert(Caption==It->Name(Id));
         if (P.Axle>=0) return;
         C.Do(Action::Open,Mouse.Section);
-        assert(C.Editing && C.Current().Id==It->Key && S.Label(It->Title));
+        assert(C.Editing && C.Current().Id==It->Key && S.Label(It->Name(Id)));
         for (bool CloseUp:{false,true})
         {
             if (CloseUp)
@@ -314,7 +323,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13,15})
+    for (int Id:{2,3,12,13,14,15})
     {
         FleetWheels F;
         const auto Center=[&](int K)
@@ -334,5 +343,5 @@ int main()
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 5 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
+    std::cout<<"Samara shop OK, 6 cars, 2 sides, 3 aspect ratios, 6 pins and 4 body cards\n";
 }

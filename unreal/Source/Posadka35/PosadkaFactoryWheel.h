@@ -25,8 +25,9 @@ inline std::string Samara(int Corner,int Size)
 }
 inline std::string PressedTyre(int Id,int Corner)
 {
-    const std::string Prefix=PosadkaLineup::SamaraRim(Id) ? "stock_samara" :
-        Id==PosadkaLineup::Tico ? "stock_tico" : Id==PosadkaLineup::Lanos ? "stock_lanos" : "stock_m150";
+    // 2110 и Lanos используют одну покрышку 175/70 R13 с разными дисками.
+    const std::string Prefix=(Id==PosadkaLineup::Ten || Id==PosadkaLineup::Lanos) ? "stock_lanos" :
+        PosadkaLineup::SamaraRim(Id) ? "stock_samara" : Id==PosadkaLineup::Tico ? "stock_tico" : "stock_m150";
     return Prefix+(Corner%2 ? "_tyre_r" : "_tyre_l");
 }
 inline std::string Brake(std::string Model,int Corner)

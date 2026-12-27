@@ -151,7 +151,7 @@ void CheckProfiles(const Catalog& Source)
     assert(V5.find("niva 1\nsamara klin 1 0 0\nsamara vaz2108 0 2 0\nsamara vaz21099 0 0 1\n")!=V5.npos);
     FleetWheels Copy;
     assert(Copy.Restore(V5));
-    for (int Id:{12,2,13,8,4,15,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
+    for (int Id:{12,2,13,8,4,14,15,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
     {
         Init(Copy,Source,Id);
         const auto& B=Copy.Menu.Installed;
@@ -253,7 +253,15 @@ void CheckProfiles(const Catalog& Source)
     Init(Reopen,Source,13);
     assert(Reopen.Menu.Installed.at("rbumper")==0 && Reopen.Menu.Installed.at("grille")==1);
     Init(Reopen,Source,14);
-    assert(!Reopen.Menu.SamaraBody());
+    assert(Reopen.Menu.SamaraBody());
+    for (const auto& P:Parts) assert(Reopen.Menu.Installed.at(P.Id)==0);
+    Select(Reopen,"kit",2);
+    Select(Reopen,"fbumper",1);
+    const auto Three=Reopen.Encode();
+    assert(Three.find("samara vaz2110 1 2 2\n")!=Three.npos && Reopen.Restore(Three));
+    assert(Reopen.Menu.Installed.at("fbumper")==1 && Reopen.Menu.Installed.at("grille")==2);
+    Select(Reopen,"kit",0);
+    assert(Reopen.Encode()==SedanProfile);
     Init(Reopen,Source,15);
     assert(Reopen.Menu.Installed.at("rbumper")==2 && Reopen.Menu.Installed.at("grille")==1);
     Select(Reopen,"kit",0);
@@ -318,7 +326,7 @@ void Replacement(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
     assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
-    for (int Id:{12,13,15})
+    for (int Id:{12,13,14,15})
     {
         Init(Copy,Source,Id,false);
         Select(Copy,"kit",1);
@@ -343,7 +351,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{2,3,12,13,15})
+    for (int Id:{2,3,12,13,14,15})
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -351,7 +359,7 @@ void Maximum(const Catalog& Source)
     const auto Profile=F.Encode();
     FleetWheels Copy;
     assert(Profile.size()<=FleetWheels::MaxBytes && Copy.Restore(Profile) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 135 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 162 combinations, v1-v5, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -359,7 +367,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13,15}) CheckShop(Source,Id);
+    for (int Id:{2,3,12,13,14,15}) CheckShop(Source,Id);
     CheckProfiles(Source);
     Replacement(Source);
     Maximum(Source);

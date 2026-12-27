@@ -63,6 +63,12 @@ void Verify(const Motion& Ride,const PosadkaStyle::Catalog& C,const Fit& Map,int
                 else if (Id==PosadkaLineup::Tico) assert(Gap<=29.6);
                 else if (Id==PosadkaLineup::Lanos) assert(Gap<=33.3);
                 else if (Id==PosadkaLineup::Matiz) assert(Gap<=31.8);
+                else if (Id==PosadkaLineup::Ten && I>=2)
+                {
+                    assert(Gap<=35.65);
+                    if (std::abs(P.Y)>78.35)
+                        assert(P.Z<=52.38-.0034*(P.X-Hub.X)*(P.X-Hub.X));
+                }
                 else assert(Gap<=35.65);
             }
         }
@@ -142,8 +148,12 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         if (Samara)
         {
             assert(C.WheelCenters[0].Y==70. && C.WheelCenters[1].Y==68.5);
+            const bool Ten=Id==PosadkaLineup::Ten;
+            assert(PosadkaLineup::WheelWidthScale(Id)==(Ten ? 17.5 : 16.5)/17.85);
+            assert(PosadkaFactory::PressedTyre(Id,1)==(Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : Id==15 ? 218. : 207.5) && CarLayout.Parked.Y==82.5);
+            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : Id==15 ? 218. : Id==14 ? 213.5 : 207.5) &&
+                   CarLayout.Parked.Y==(Id==14 ? 84. : 82.5));
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }
         for (int K=0;K<4;++K)
@@ -169,6 +179,15 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     Setup Low{{50,0,0,0,0,0}},Wide{{50,0,20,20,0,0}},Lean{{50,0,20,20,20,20}};
     assert(Body.Solve(Low,C,0,0).Drop==Standard.MaxDrop);
     assert(Body.Solve(Wide,C,0,0).Drop<Standard.MaxDrop);
+    if (Id==PosadkaLineup::Ten)
+    {
+        // С заводской колеёй скат проходит за кромкой. С большими
+        // задними проставками край колеса выходит под сам фальц.
+        const Setup Out{{50,0,0,20,0,0}};
+        const auto Extended=Body.Solve(Out,C,0,0);
+        assert(Extended.Drop> -5. && Extended.Drop< -4.7);
+        assert(Standard.MaxDrop>6.8 && Standard.MaxDrop<7.1);
+    }
     const auto Angled=Body.Solve(Lean,C,0,0);
     assert(Angled.Drop<Standard.MaxDrop && Angled.Lift[0]>(Id==PosadkaLineup::Tico ? .31 : .35) && Angled.Lift[0]<1.1);
     Map.Bent[0]={1.,1.,2.,.12};
@@ -192,7 +211,10 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         const auto M=Body.Solve(Lean,C,.52,.73);
         assert(M.Lift[2]==Angled.Lift[2] && M.Lift[3]==Angled.Lift[3]);
         assert(M.Lift[0]>(Id==PosadkaLineup::Tico ? .24 : .3) && M.Lift[0]<1.6);
-        assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>-3. && M.Drop<8.);
+        // На 2110 при полном выносе колеса низкий фальц даёт
+        // дополнительный подъём, особенно с наклоном кузова на нос.
+        const double MinDrop=Id==PosadkaLineup::Ten ? -8.8 : -3.;
+        assert(std::isfinite(M.MaxDrop) && M.Drop==M.MaxDrop && M.Drop>MinDrop && M.Drop<8.);
         Min=std::min(Min,M.Drop);
         Max=std::max(Max,M.Drop);
     }

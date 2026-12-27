@@ -107,7 +107,7 @@ def render(args):
     version = args.panels / "lineup.json"
     scale, width_scale, tint, compact = 1., 1., -1, False
     niva = expedition = False
-    cover = ""
+    cover = tyre = ""
     steering = None
     gauges = []
     if version.exists():
@@ -119,6 +119,7 @@ def render(args):
         scale, tint = info["scale"], info["rgb"]
         width_scale, compact = info.get("widthScale", 1.), info.get("compact", False)
         cover = info.get("cover", "")
+        tyre = info.get("tyre", "")
         steering = info.get("steeringOffset")
         gauges = info.get("gauges", [])
         niva, expedition = info.get("niva", False), info.get("expedition", False)
@@ -145,7 +146,7 @@ def render(args):
         if niva or cover == "samara":
             tone = 0xb7bbbc if cover == "samara" else 0xcc7625 if expedition else 0xe2e2d9
             mixes = [(tone if rgb < 0 else rgb, *finish) for rgb, *finish in mixes]
-        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover)
+        wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover, tyre)
     else:
         wheels = [[wheel_dir / (wheel["model"] + ".p35")] for wheel in car["wheels"]]
         if len({wheel[0] for wheel in wheels}) != 4:

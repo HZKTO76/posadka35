@@ -825,6 +825,14 @@ bool APosadkaMode::CheckFleetWheels()
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
         if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*(PosadkaLineup::SplitRims(Variant) ? 2 : 1)) return false;
+        const bool SeparateTyre=Variant==PosadkaLineup::Matiz || PosadkaLineup::PressedDisc(Variant);
+        if (SeparateTyre)
+        {
+            PosadkaTyres::Damage Expected;
+            Expected.SetRim(0,(Mask&1) ? 0 : FleetWheels.Menu.FactorySize);
+            Expected.SetRim(1,(Mask&2) ? RearSize : FleetWheels.Menu.FactorySize);
+            if (Car->TyreState().RimRadius!=Expected.RimRadius) return false;
+        }
         for (int32 K=0; K<4; ++K)
         {
             const bool Rear=K>=2;
@@ -833,6 +841,12 @@ bool APosadkaMode::CheckFleetWheels()
             if (!Stock || Stock->GetAttachParent()!=Car->Wheels[K] || Stock->IsVisible()==Modified) return false;
             if (!Modified)
             {
+                if (SeparateTyre)
+                {
+                    auto* Rubber=Stock->GetMaterial(0);
+                    if (!Rubber || !Rubber->GetMaterial() ||
+                        Rubber->GetMaterial()->GetFName()!=FName(TEXT("M_StockTyre"))) return false;
+                }
                 if (PosadkaLineup::SplitRims(Variant))
                 {
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
@@ -887,8 +901,10 @@ bool APosadkaMode::CheckFleetWheels()
         Menu.Pick(10);
         Menu.Do(Act::Apply);
         Menu.Focus(Menu.SectionOf("rimSize"));
+        Menu.Pick(1);
+        Passed=Check(3,1);
         Menu.Pick(3);
-        Passed=Check(3,3);
+        Passed=Passed && Check(3,3);
         Menu.Close();
         Passed=Passed && Check(3);
     }
@@ -1001,7 +1017,7 @@ void APosadkaMode::SyncWheels()
         AppliedStamped[Axle]=Stamped[Axle];
     }
     AppliedWheels=RimMix;
-    if (Variant==PosadkaLineup::Matiz)
+    if (Variant==PosadkaLineup::Matiz || PosadkaLineup::PressedDisc(Variant))
     {
         for (int32 Axle=0;Axle<2;++Axle) Car->Drive.Tyres.SetRim(Axle,Menu.Diameter(Axle!=0));
         for (int32 K=0;K<4;++K) Car->FitTyre(K);
@@ -1652,7 +1668,7 @@ void APosadkaMode::CheckWorld()
             !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"))))
         {
             auto& Menu=FleetWheels.Menu;
-            if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей Самары"); return; }
+            if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей кузова"); return; }
             for (const int32 StyleId:{1,2})
             {
                 Menu.Focus(Menu.BodyKitSection());
@@ -1662,15 +1678,16 @@ void APosadkaMode::CheckWorld()
                     Menu.Comparing=Compare;
                     SyncStyle();
                     if (!Error.IsEmpty()) return;
-                    const bool Fogs=Menu.Visible().at("fbumper")==1;
+                    const int32 BumperStyle=Menu.Visible().at("fbumper");
+                    const bool Fogs=PosadkaSamara::HasFog(I,BumperStyle);
                     if (bool(FogLens)!=Fogs || FogBeams.Num()!=2 || FogBeams[0]->IsVisible() || FogBeams[1]->IsVisible())
                     {
-                        Error=TEXT("Ошибка примерки противотуманных фар Самары");
+                        Error=TEXT("Ошибка примерки противотуманных фар");
                         return;
                     }
                     if (Fogs)
                     {
-                        const auto Fog=PosadkaSamara::FogPosition(I);
+                        const auto Fog=PosadkaSamara::FogPosition(I,BumperStyle);
                         for (int32 K=0;K<2;++K)
                             if (!FogBeams[K]->GetRelativeLocation().Equals(FVector(Fog.X,K ? Fog.Y : -Fog.Y,Fog.Z),.01))
                             {
@@ -1686,7 +1703,7 @@ void APosadkaMode::CheckWorld()
                         const FString Expected=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
                         if (!Piece || !Piece->GetStaticMesh() || Piece->GetStaticMesh()->GetFName()!=FName(*Expected))
                         {
-                            Error=TEXT("Ошибка примерки тюнинга Самары");
+                            Error=TEXT("Ошибка примерки обвеса");
                             return;
                         }
                     }

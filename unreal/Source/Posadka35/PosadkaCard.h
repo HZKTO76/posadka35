@@ -94,7 +94,8 @@ struct Card
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
                 if (CanPaintBody && C.HasBodyKit())
                 {
-                    Button(36,Hint,389,40,Action::Open,C.SamaraBody() ? "Enter    Тюнинг «Самары»" : C.CompactBody ? "Enter    Тюнинг Matiz" :
+                    Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" :
+                        C.SamaraBody() ? "Enter    Тюнинг «Самары»" : C.CompactBody ? "Enter    Тюнинг Matiz" :
                         "Enter    Обвес «Нивы»",true,C.BodyKitSection());
                     Button(184,Bottom,241,40,Action::OpenPaint,"C    Кузов и диски");
                     return Result;
@@ -105,13 +106,14 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13,PosadkaLineup::Fifteen})
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13,PosadkaLineup::Ten,PosadkaLineup::Fifteen})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))
                         {
                             Delta=Shift;
-                            HintText=PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
+                            HintText=Target==PosadkaLineup::Ten ? "Обвесы доступны на «Десятке»" :
+                                PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
                                 Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";
                         }
                     }
@@ -321,7 +323,7 @@ struct Card
             const float A=Left+48+DX, U=std::max(A,Left), B=std::min(A+244,Left+W)-U;
             if (B<=0) return;
             if (Option.Logo >= 0 && Index >= 0) Logo(Option.Logo,U,Top+98,B,107,(U-A)/244,B/244);
-            else Text(Index<0 ? (C.SamaraBody() ? "САМАРА" : C.CompactBody ? "M150" : "САРАЙ") : Option.Brand,U+B/2,Top+154,39,White,B,true);
+            else Text(Index<0 ? (VehicleIndex==PosadkaLineup::Ten ? "2110" : C.SamaraBody() ? "САМАРА" : C.CompactBody ? "M150" : "САРАЙ") : Option.Brand,U+B/2,Top+154,39,White,B,true);
         };
         if (Mixed)
         {

@@ -3,6 +3,7 @@
 #include "../Source/PosadkaBake/Private/P35MatizRim.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/Posadka35/PosadkaFactoryWheel.h"
+#include "../Source/Posadka35/PosadkaTyreDamage.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -198,6 +199,12 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
             std::vector<FRefinedSection> Reference;
             std::vector<FSection> Steel,Tyre;
             assert(FactoryRim::Split(Wheel.Parts.front(),Size,true,Reference,Steel,Tyre));
+            // На спущенной шине обе закраины должны остаться над дорогой.
+            // Сверяем предел просадки с измеренной геометрией данного диска.
+            PosadkaTyres::Damage Flat;
+            Flat.SetRim(Corner/2,Size);
+            Flat.Air[Corner]=0.;
+            const double Ground=28.08*(1.-Flat.Collapse(Corner));
             for (double Y:{7.525,-7.68})
             {
                 const auto RadiusAt=[&](const FRefinedSection& Mesh)
@@ -210,7 +217,10 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
                 };
                 // Геометрия борта стыкуется с шиной на том же радиусе,
                 // что и штатный обод, с меньшим отклонением между хордами.
-                assert(std::abs(RadiusAt(Data[1])-RadiusAt(Reference[1]))<.001);
+                const double Radius=RadiusAt(Data[1]);
+                assert(std::abs(Radius-RadiusAt(Reference[1]))<.001);
+                assert(std::abs(Radius-Flat.RimRadius[Corner/2])<.001);
+                assert(Ground-Radius>.349);
             }
             for (int I=0;I<Holes;++I)
             {

@@ -9,8 +9,18 @@ namespace PosadkaSamara
 {
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
-inline constexpr PosadkaFleet::Point FogPosition(int Id)
+inline constexpr bool HasFog(int Id,int Style)
 {
+    return PosadkaLineup::SamaraKit(Id) && Style>=0 && Style<3 &&
+        (Id==PosadkaLineup::Ten || Style==1);
+}
+inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
+{
+    if (Id==PosadkaLineup::Ten)
+    {
+        constexpr PosadkaFleet::Point Lamp[]={{206.33,39.8,28.61},{207.64,39.8,27.78},{208.43,44.,26.79}};
+        return Lamp[HasFog(Id,Style) ? Style : 0];
+    }
     return PosadkaLineup::Samara2(Id) ? PosadkaFleet::Point{208.25,53.20,29.85} : FogCenter;
 }
 inline constexpr bool FogEnabled(bool RoadLights,bool Lens,bool Attached)

@@ -5,6 +5,7 @@
 #include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
 #include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
 #include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
+#include "../Source/PosadkaBake/Private/P35TenBumpers.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -26,7 +27,7 @@ constexpr Sample Measured[]={
     {85,150.4,154,90.8,214,210},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
     {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
-    {80.8,139.44,156,88.5,205.2,212.},{85.2,144.8,157,92.8,220,215},
+    {80.8,139.44,156,88.5,205.2,212.},{82.3,140.79,152,87.01,211.73,206.34},
     {80.55,140.87,152,92.65,213.29,212.11},{84,142.8,152,90.6,211,206},
     {81.2,164,128,108.4,179,179},{81.2,164,128,108.4,179,179},
     {86.2,143.8,157,90.8,220,215},{73.6,148.5,127,89.7,173.4,174.7},
@@ -114,6 +115,44 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Ten)
+        {
+            if (Face==5)
+            {
+                Check({-200.,50.,94.82});
+                Check({-195.,40.,97.32});
+                Check({-160.,20.,101.67});
+                Check({-90.,50.,135.});
+                Check({-70.,25.,138.08});
+                Check({-30.,54.,138.08});
+                Check({-20.,45.,139.74});
+                Check({15.,45.,134.99});
+                Check({110.,25.,95.22});
+                Check({165.,45.,84.07});
+                Check({180.,0.,81.42});
+                Check({190.,45.,78.23});
+                Check({195.,25.,77.03});
+                Check({200.,45.,72.61});
+                Check({203.,0.,72.6});
+            }
+            if (Face==1 || Face==3)
+            {
+                Check({-65.,77.22*Side,26.});
+                Check({-51.,80.98*Side,87.});
+                Check({16.,81.91*Side,56.});
+                Check({49.,79.5*Side,35.});
+                Check({49.,79.99*Side,87.});
+            }
+            if (Face==2 || Face==4)
+            {
+                const PosadkaBake::TenBumpers::Bumper Cover{Face==4};
+                for (int I:{-58,-35,-12,12,35,58}) for (int J:{7,17,20,24,26})
+                {
+                    const auto P=Cover.Surface(I,J);
+                    Check({P.Position[0],P.Position[1],P.Position[2]});
+                }
+            }
+        }
         if (Id==PosadkaLineup::Fifteen)
         {
             if (Face==5)

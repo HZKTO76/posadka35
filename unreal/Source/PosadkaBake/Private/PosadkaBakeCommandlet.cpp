@@ -88,6 +88,11 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // У цельных кузовов руль уже отделён. Во всех остальных секциях, включая
     // стекло и оптику, оставляем исходные имена слотов, но используем поле удара.
     const bool bPanel = Name.StartsWith(TEXT("panel_"));
+    // Эти шины с клеймом отделены от штамповки. Просадку пятна контакта
+    // передаёт FitTyre через Custom Primitive Data, диск остаётся круглый.
+    const bool bPressedTyre = Name.StartsWith(TEXT("stock_m150_tyre_")) ||
+        Name.StartsWith(TEXT("stock_tico_tyre_")) || Name.StartsWith(TEXT("stock_lanos_tyre_")) ||
+        Name.StartsWith(TEXT("stock_samara_tyre_"));
     const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
         !Name.StartsWith(TEXT("mod_tyre_")) && !Name.StartsWith(TEXT("mod_rims_")) &&
         !Name.StartsWith(TEXT("mod_caliper_")) && !Name.StartsWith(TEXT("mod_disc_")));
@@ -96,7 +101,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     bool bOpaque = true;
     for (const FSection& S : Sections)
     {
-        const FString Id = Name.StartsWith(TEXT("stock_m150_tyre_")) ? FString(TEXT("MI_StockTyre")) :
+        const FString Id = bPressedTyre ? FString(TEXT("MI_StockTyre")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);

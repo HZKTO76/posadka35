@@ -88,7 +88,7 @@ void APosadkaMode::UpdateLenses(bool bRebind)
         // для всех бамперов, поэтому обновляем положение при каждой смене.
         if (FogLens)
         {
-            const auto Center=PosadkaSamara::FogPosition(Variant);
+            const auto Center=PosadkaSamara::FogPosition(Variant,FleetWheels.Menu.Visible().at("fbumper"));
             for (int32 K=0;K<FogBeams.Num();++K)
                 FogBeams[K]->SetRelativeLocation(FVector(Center.X,K ? Center.Y : -Center.Y,Center.Z));
         }
