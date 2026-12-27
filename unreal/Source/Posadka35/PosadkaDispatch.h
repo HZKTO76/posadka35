@@ -72,6 +72,7 @@ inline Turn RouteTo(const Flow& F,int Start,double S,Track Goal)
     Pending.push({Start,S,0.,{}});
     std::vector<std::vector<double>> Best(F.Roads.size());
     double Limit=std::numeric_limits<double>::infinity();
+    std::vector<double> Ends(F.Roads.size(),Limit);
     Turn Result;
     while(!Pending.empty())
     {
@@ -83,6 +84,26 @@ inline Turn RouteTo(const Flow& F,int Start,double S,Track Goal)
         {
             const double D=Forward(R,A.At,Goal.S);
             if(D>=-2 && A.Cost+D<Limit) { Result=A.First; Limit=A.Cost+D; }
+        }
+        // Конец двухполосной дороги без светофора. За 6 м до него
+        // допускаем разворот к встречной полосе той же дороги. Фактическая
+        // дуга проходит через обычный интегратор и проверку стены.
+        if(!R.Loop && R.Length>14.)
+        {
+            const double End=R.Length-6.;
+            const auto P=R.At(R.Length);
+            const double Cost=A.Cost+std::max(0.,End-A.At)+38.;
+            for(int I=0;I<int(F.Roads.size());++I)
+            {
+                const auto& Back=F.Roads[I];
+                if(I==A.Lane || Back.Loop || Back.Length<14.) continue;
+                const auto B=Back.At(0.);
+                if(Sq(P.X-B.X,P.Y-B.Y)>25. || std::cos(R.Bearing(End)-Back.Bearing(6.))>-.95) continue;
+                if(Cost>=Ends[I]) continue;
+                Ends[I]=Cost;
+                const Turn Next=A.First.Path>=0 ? A.First : Turn{I,End,6.};
+                Pending.push({I,6.,Cost,Next});
+            }
         }
         auto& Scores=Best[A.Lane];
         if(Scores.empty()) Scores.resize(R.Lights.size(),Limit);
@@ -104,7 +125,7 @@ inline Turn RouteTo(const Flow& F,int Start,double S,Track Goal)
     return Result;
 }
 
-inline Order Assign(const Flow& F,Track Seen,const Occupant& Report,double Lost,int Rank)
+inline Order Assign(const Flow& F,Track Seen,const Occupant& Report,double Lost,int Rank,int OwnPath=-1)
 {
     Order O;
     O.Goal=Seen;
@@ -144,9 +165,25 @@ inline Order Assign(const Flow& F,Track Seen,const Occupant& Report,double Lost,
         {
             O.Goal=Arms[Rank-1-int(!Lost)];
             const auto& Branch=F.Roads[O.Goal.Path];
+            // Боковой дозор уже приближается по нужной улице. Вместо
+            // разворота поперёк пути игрока занимаем позицию перед её устьем.
+            if(!Lost && OwnPath>=0 && OwnPath!=O.Goal.Path)
+            {
+                const auto& Feeder=F.Roads[OwnPath];
+                for(const auto& Entry:Feeder.Lights)
+                {
+                    const auto A=Feeder.At(Entry.Gap),B=Branch.At(O.Goal.S);
+                    if(Entry.Id==Fork && Sq(A.X-B.X,A.Y-B.Y)<81. &&
+                       std::cos(Feeder.Bearing(Entry.Gap)-Branch.Bearing(O.Goal.S))<-.93)
+                    {
+                        O.Goal={OwnPath,Feeder.Wrap(Entry.Gap-16.)};
+                        return O;
+                    }
+                }
+            }
             O.Goal.S=Branch.Wrap(O.Goal.S+ (Lost ? std::min(148.,20.+Lost*9.) : 24.));
         }
-        else O.Goal={Seen.Path,R.Wrap(At+Sign*(Rank==4 ? 68. : 39.))};
+        else O.Goal={Seen.Path,R.Wrap(At+Sign*(Rank==4 ? 68. : Rank==3 ? 39. : -16.))};
     }
     else
     {

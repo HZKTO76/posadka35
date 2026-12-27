@@ -206,8 +206,8 @@ void APosadkaMode::UpdateRoadblock(float Dt,bool Restart)
         const bool StripEnd=Light->GetRelativeLocation().X< -100.;
         if (StripEnd && Roadblock.Reach!=Roadblock.PreviousReach)
         {
-            const auto P=PosadkaRoadblock::Tip(PosadkaRoadblock::Pins-1,Roadblock.Reach);
-            Light->SetRelativeLocation(PosadkaRoadblock::Cm({P.X,P.Y,P.Z+.14}));
+            const auto Point=PosadkaRoadblock::Tip(PosadkaRoadblock::Pins-1,Roadblock.Reach);
+            Light->SetRelativeLocation(PosadkaRoadblock::Cm({Point.X,Point.Y,Point.Z+.14}));
         }
         const double Period=Roadblock.Throw>0. ? .46 : .9;
         const bool Flash=StripEnd ? Roadblock.Throw>0. :

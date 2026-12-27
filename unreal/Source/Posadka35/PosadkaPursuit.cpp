@@ -73,7 +73,8 @@ static void Flash(APosadkaCivilCar* Unit,UStaticMeshComponent* Shell,double Seco
     for (auto* Light:Lights)
     {
         if (!Light->ComponentHasTag(FName(TEXT("PatrolBeacon")))) continue;
-        const bool Active=On && (Light->GetRelativeLocation().Y<0)==(Phase<Period);
+        // Прикрытие предупреждает одновременно обеими половинами балки.
+        const bool Active=On && (Role==Duty::Cover || (Light->GetRelativeLocation().Y<0)==(Phase<Period));
         if (Active) Light->SetIntensity(Night ? 1550.f : 3600.f);
         if (Light->IsVisible()!=Active) Light->SetVisibility(Active);
     }

@@ -84,7 +84,7 @@ struct Chase
         Escape=12.;
         InSight=false;
 
-        if (!Stars) { Violation=0.; Report=false; Last={}; }
+        if (!Stars) { Violation=0.; Report=false; Last={}; Observer=0; }
         for(auto& A:Units) A.PlanTime=0.;
     }
 
@@ -149,18 +149,20 @@ struct Chase
         if(Stars)
         {
             if(!Report) { Last=Target; Ahead=Current; Report=true; }
+            const bool Dispatch=Visible || Lost==0. || (!Count() && Lost<4.);
             for(int I=0;I<Stars;++I)
             {
                 auto& A=Units[I];
                 if(A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
                     (Sq(A.Car.X-Last.X,A.Car.Y-Last.Y)>255.*255. && Offscreen(A.Car,Scene)))) Retire(I);
                 A.Retry=std::max(0.,A.Retry-Dt);
-                if(!A.Active() && A.Retry<=0. && (Visible || Lost==0.)) Spawn(I,Traffic,Last,Scene);
+                if(!A.Active() && A.Retry<=0. && Dispatch) Spawn(I,Traffic,Last,Scene);
             }
             // Только физические столкновения используют текущее тело игрока.
             InSight=Visible || (Lost==0. && Sight(Target,Scene));
             if(InSight)
             {
+                if(!Visible) { Last=Target; Ahead=Locate(Traffic,Target); }
                 if(Lost>0.) for(auto& A:Units) A.PlanTime=0.;
                 Lost=0.;
                 Escape=12.;
@@ -185,28 +187,39 @@ struct Chase
         {
             Remaining-=Flow::Tick;
             Seconds+=Flow::Tick;
-            int Rank=0;
+            const bool Leading=Observer<Stars && Units[Observer].Active() && !Units[Observer].Car.Wreck;
+            int Rank=Leading ? 1 : 0;
             for(int I=0;I<Capacity;++I) if(Units[I].Active())
             {
-                Move(I,Rank,Traffic,Player,Walker,Last,std::clamp(Wet,0.,1.),Scene);
-                if(Units[I].Active() && !Units[I].Car.Wreck) ++Rank;
+                const bool Lead=Leading && Observer==I;
+                Move(I,Lead ? 0 : Rank,Traffic,Player,Walker,Last,std::clamp(Wet,0.,1.),Scene);
+                if(!Lead && Units[I].Active() && !Units[I].Car.Wreck) ++Rank;
             }
         }
     }
 
 private:
+    int Observer=0;
     Track Previous;
     static bool Offscreen(const Pose& P,const World& Scene)
     {
         return !Scene.OnCamera || !Scene.OnCamera(Scene.Context,P);
     }
-    bool Sight(const Occupant& Target,const World& Scene) const
+    bool Sight(const Occupant& Target,const World& Scene)
     {
-        for(int I=0;I<Stars;++I)
+        // Один наблюдатель сохраняет ведущую роль, пока видит игрока.
+        // Смена происходит только после подтверждения от другого экипажа.
+        for(int K=0;K<Stars;++K)
         {
+            const int I=(Observer+K)%Stars;
             const auto& A=Units[I];
             if(A.Active() && !A.Car.Wreck && Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)<125.*125. &&
-               (!Scene.Hidden || !Scene.Hidden(Scene.Context,I,Target))) return true;
+               (!Scene.Hidden || !Scene.Hidden(Scene.Context,I,Target)))
+            {
+                if(Observer!=I) for(auto& B:Units) B.PlanTime=0.;
+                Observer=I;
+                return true;
+            }
         }
         return false;
     }
@@ -368,7 +381,7 @@ private:
             }
             else if(A.PlanTime<=0.)
             {
-                A.Task=Assign(Traffic,Ahead,Target,Lost,Rank);
+                A.Task=Assign(Traffic,Ahead,Target,Lost,Rank,A.Path);
                 A.Next=RouteTo(Traffic,A.Path,A.S,A.Task.Goal);
                 A.PlanTime=.25;
             }
@@ -449,7 +462,7 @@ private:
                     Goal=std::min(Goal,10.-2.*Wet);
                     return;
                 }
-                Follow(AheadBy-6.,B.Car.Speed*std::cos(P.Heading-B.Car.Heading));
+                Follow(AheadBy-(B.Car.Wreck || B.Car.Speed<1. ? 13. : 6.),B.Car.Speed*std::cos(P.Heading-B.Car.Heading));
             };
             for(const auto& B:Traffic.Slots) WatchCar(B);
             for(const auto& B:Units) WatchCar(B);
