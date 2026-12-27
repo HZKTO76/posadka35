@@ -22,7 +22,7 @@ def save(name, *channels):
     data = np.stack(channels, axis=-1)
     if not np.isfinite(data).all():
         raise ValueError(name)
-    Image.fromarray(np.clip(data*255+.5, 0, 255).astype('uint8')).save(OUT / name)
+    Image.fromarray(np.clip(data*255+.5, 0, 255).astype('uint8')).convert('RGBA').save(OUT / name)
 
 
 def grain(rng, size, step, aspect=1):
@@ -65,8 +65,8 @@ def slab():
         travel = np.cumsum(scale, axis=0)*(20/n)
         for side in (-1, 1):
             d = (y-line)/scale - side*track
-            reach = ramp(-9.8, -8.3, x)*(1-ramp(1.15, 1.64, x))
-            # Соль у въезда и редкие следы протектора на запылённой плите.
+            reach = ramp(-7.65, -6.12, x)*(1-ramp(1.15, 1.64, x))
+            # Полоса затухает перед стеллажом за роллетой. Соль и редкие следы протектора на запылённой плите.
             carry = (.73 + .19*smear + .17*bloom + .13*grit) * reach * strength
             rib = ramp(.002, .009, abs((d+.021) % .042-.021))
             cuts = ramp(.003, .013, abs((travel+.61*side*abs(d)) % .056-.028))
