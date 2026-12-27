@@ -107,8 +107,14 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     return L;
 }
 inline constexpr double WheelScale(int Id) { return Id==Tico ? 26.04/28.08 : Id==Matiz ? 26.6/28.08 : Offroad(Id) ? 34.32/28.08 : 1.; }
-// Номинальная ширина 155 мм на профиле шириной 178,5 мм в исходном меше.
-inline constexpr double WheelWidthScale(int Id) { return Id==Tico ? 13.5/17.85 : Id==Matiz ? 15.5/17.85 : 1.; }
+inline constexpr int SamaraBase=2;
+inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
+// Штатная ширина на профиле исходного меша 178,5 мм.
+inline constexpr double WheelWidthScale(int Id)
+{
+    return Id==Tico ? 13.5/17.85 : Id==Matiz ? 15.5/17.85 :
+        Samara(Id) ? 16.5/17.85 : Id==Lanos ? 17.5/17.85 : 1.;
+}
 // Физические панели 2 и 3 на Tico и хромированные бамперы классики
 // обходятся без эмали. Обязательные материалы сверяются также в Coachwork.
 inline constexpr bool RequiresEnamel(int Id,int Panel)
@@ -116,7 +122,8 @@ inline constexpr bool RequiresEnamel(int Id,int Panel)
     return Panel<=1 || Panel>=8 || ((Panel==2 || Panel==3) && Cars[Id].Base!=1 && Id!=Tico);
 }
 inline constexpr bool DaewooCover(int Id) { return Id==Tico || Id==Lanos; }
-inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || DaewooCover(Id); }
+inline constexpr bool PressedDisc(int Id) { return DaewooCover(Id) || Samara(Id); }
+inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || PressedDisc(Id); }
 inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || Id==5 || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {

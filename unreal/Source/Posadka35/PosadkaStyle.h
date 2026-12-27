@@ -183,7 +183,7 @@ struct Catalog
     // У штатных кузовов парка тормоза вынесены из панели на ступицу.
     bool FactoryHubs=false,FactoryAlloy=false,CompactBody=false;
     bool StockWheelPreview=false;
-    int FactorySize=0;
+    int FactorySize=0, FactoryTint=-1;
     bool Editing = false, Comparing = false, Listing = false;
 
     const Slot& Current() const { return Slots[Section]; }

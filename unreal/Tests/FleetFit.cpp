@@ -104,7 +104,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     const FleetFit Body{Id,&Map};
     PosadkaStyle::FleetWheels Wheels;
     assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz,Id==PosadkaNiva::Model,
-                       PosadkaLineup::DaewooCover(Id) ? Id : 0));
+                       PosadkaLineup::PressedDisc(Id) ? Id : 0));
     auto& C=Wheels.Menu;
     if (Id==PosadkaLineup::Matiz)
     {
@@ -128,25 +128,29 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
         assert(Wheels.Original(0) && Wheels.Original(1));
     }
-    if (PosadkaLineup::DaewooCover(Id))
+    if (PosadkaLineup::PressedDisc(Id))
     {
+        const bool Samara=PosadkaLineup::Samara(Id);
+        const auto Disc=[&](int K,int Size) { return Samara ? PosadkaFactory::Samara(K,Size) :
+            PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,Size); };
+        assert(C.FactoryTint==(Samara ? 0xb7bbbc : -1));
         assert(!C.FactoryAlloy && C.FactoryHubs && C.FactorySize==2 && !C.HasBodyKit());
         const auto& Rim=*C.Find("rims");
         const auto& Rubber=*C.Find("tyre");
         const double Base=C.WheelCenters[0].X-C.WheelCenters[1].X;
-        assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
+        if (!Samara) assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
         for (int K=0;K<4;++K)
         {
-            assert(Wheels.Mesh(Rim,K)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,2));
+            assert(Wheels.Mesh(Rim,K)==Disc(K,2));
             assert(Wheels.Mesh(Rubber,K).empty());
         }
         C.Installed.at("rimFace")=2;
-        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::Compact(1) && Wheels.Mesh(Rubber,3).empty());
+        assert(Wheels.Mesh(Rubber,1)==PosadkaFactory::PressedTyre(Id,1) && Wheels.Mesh(Rubber,3).empty());
         for (int Size=1;Size<4;++Size)
         {
             C.Installed.at("rimSize")=Size;
-            assert(Wheels.Mesh(Rim,1)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,1,Size));
-            assert(Wheels.Mesh(Rim,3)==PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,3,2));
+            assert(Wheels.Mesh(Rim,1)==Disc(1,Size));
+            assert(Wheels.Mesh(Rim,3)==Disc(3,2));
         }
         C.Installed.at("rimSize")=C.Installed.at("rimFace")=0;
         assert(Wheels.Original(0) && Wheels.Original(1));

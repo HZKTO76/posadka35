@@ -2,6 +2,7 @@
 // конструкции (штамповка и литьё), левые и правые экземпляры зеркальны.
 #pragma once
 #include <string>
+#include "PosadkaLineup.h"
 namespace PosadkaFactory
 {
 inline std::string Part(bool Steel,int Corner,int Size=-1)
@@ -17,6 +18,16 @@ inline std::string Compact(int Corner,int Size=-1)
 inline std::string Daewoo(bool Tico,int Corner,int Size)
 {
     return std::string(Tico ? "stock_tico_rim" : "stock_lanos_rim")+std::to_string(Size)+(Corner%2 ? "_r" : "_l");
+}
+inline std::string Samara(int Corner,int Size)
+{
+    return "stock_samara_rim"+std::to_string(Size)+(Corner%2 ? "_r" : "_l");
+}
+inline std::string PressedTyre(int Id,int Corner)
+{
+    const std::string Prefix=PosadkaLineup::Samara(Id) ? "stock_samara" :
+        Id==PosadkaLineup::Tico ? "stock_tico" : Id==PosadkaLineup::Lanos ? "stock_lanos" : "stock_m150";
+    return Prefix+(Corner%2 ? "_tyre_r" : "_tyre_l");
 }
 inline std::string Brake(std::string Model,int Corner)
 {

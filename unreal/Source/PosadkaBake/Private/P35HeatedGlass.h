@@ -11,12 +11,16 @@ using Coachwork::FrontTrim::Finish;
 struct Sheet
 {
     V3 Nodes[7][11]{};
-    bool Read(const FRefinedSection& Window)
+    bool Read(const FRefinedSection& Window,bool Front=false)
     {
         bool Got[7][11]{};
         for (const auto& V:Window.Vertices)
         {
-            if (V.Position[0]>-68.f || V.Normal[0]>-.3f || std::abs(V.Normal[1])>.34f) continue;
+            if (Front)
+            {
+                if (V.Position[0]<0.f || V.Normal[0]<.3f || std::abs(V.Normal[1])>.47f) continue;
+            }
+            else if (V.Position[0]>-68.f || V.Normal[0]>-.3f || std::abs(V.Normal[1])>.34f) continue;
             const double I=(V.UV[0]-2.)*10.,J=V.UV[1]*6.;
             const int X=int(std::round(I)),Y=int(std::round(J));
             if (X<0 || X>10 || Y<0 || Y>6 || std::abs(I-X)+std::abs(J-Y)>.001) continue;

@@ -29,7 +29,7 @@ struct FleetWheels
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
         if (Niva && (Model!=1 || Compact || Imported)) return false;
-        if (Cover && (!PosadkaLineup::DaewooCover(Cover) || PosadkaLineup::Cars[Cover].Base!=Model ||
+        if (Cover && (!PosadkaLineup::PressedDisc(Cover) || PosadkaLineup::Cars[Cover].Base!=Model ||
             Compact || Niva || Imported)) return false;
         Catalog Next;
         Next.BodyPaintView=Source.PaintView(0);
@@ -79,21 +79,24 @@ struct FleetWheels
         Next.FactoryHubs=!Imported;
         if (Compact && Imported) return false;
         const bool Steel=Model==1 || Compact || Cover;
+        const bool Samara=PosadkaLineup::Samara(Cover);
+        if (Samara) Next.FactoryTint=0xb7bbbc;
         Next.FactoryAlloy=!Imported && !Steel;
         if (!Imported)
         {
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
             Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск. Шесть радиальных окон колпака, четыре болта на окружности 100 мм." :
+                Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
                 Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
                 Niva ? "Стальной диск с пятью болтами. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
                 Model==1 ? "Заводская штамповка с вентиляционными отверстиями. Штатный диаметр 14,7 дюйма." :
                 "Литой диск с пятью спицами и полированным ободом. Основу и обод можно покрасить отдельно.";
             for (int D=0;D<4;++D)
-                for (int K=0;K<4;++K) Stock.BySize[D][K]=Cover ?
+                for (int K=0;K<4;++K) Stock.BySize[D][K]=Samara ? PosadkaFactory::Samara(K,D) : Cover ?
                     PosadkaFactory::Daewoo(Cover==PosadkaLineup::Tico,K,D) : Compact ?
                     PosadkaFactory::Compact(K,D) : Niva ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
-            if (Steel) Next.Slots[Next.SectionOf("rimSize")].Options[0].Name=Cover==PosadkaLineup::Tico ? "Штатный R12" : Compact ? "Штатный R13" : "Штатный";
+            if (Steel) Next.Slots[Next.SectionOf("rimSize")].Options[0].Name=Cover==PosadkaLineup::Tico ? "Штатный R12" : (Compact || Samara) ? "Штатный R13" : "Штатный";
         }
         else Stock.Description="Родные колёса при штатных настройках оси. Для доработок ставится стальной диск с отверстиями.";
         Next.Installed=Parts(Saved[Model].Options);
@@ -144,12 +147,12 @@ struct FleetWheels
             if (S.Id=="caliper") return {};
         }
         if (S.Id=="tyre" && TrailTyre(Rear)) return PosadkaNiva::TrailTyre(Corner);
-        // У Daewoo и 21214 штатная покрышка отдельная, диск остаётся
+        // У Daewoo, «Самары» и 21214 штатная покрышка отдельная, диск остаётся
         // в своём слоте и при сравнении с заводом.
         if (Original(Rear,Preview) && !((SeparateRim || NivaBody || WheelCover) && S.Id=="rims")) return {};
         if (Menu.FactoryHubs && S.Id=="tyre" && !Menu.Visible().at(WheelKey("tyre",Rear)) &&
             !Menu.Visible().at(WheelKey("rims",Rear)) && Menu.Diameter(Rear)==Menu.FactorySize)
-            return (SeparateRim || WheelCover) ? PosadkaFactory::Compact(Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
+            return (SeparateRim || WheelCover) ? PosadkaFactory::PressedTyre(WheelCover,Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);
         return Menu.WheelMesh(S,Corner);
     }
 

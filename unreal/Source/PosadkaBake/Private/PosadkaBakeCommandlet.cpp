@@ -292,8 +292,10 @@ static bool Bake(const FString& File,int32& SplitCount)
     if (Name==TEXT("garage") && !DressBay(Sections,Shaped)) return false;
     if (Name==TEXT("klassik_wheel_fl") || Name==TEXT("klassik_wheel_fr"))
     {
-        if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,[&](const std::string& Id,const auto& Pieces)
-            {return SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Pieces);})) return false;
+        const auto SaveWheel=[&](const std::string& Id,const auto& Pieces)
+            {return SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,Pieces);};
+        if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,SaveWheel) ||
+            !MatizRim::BakeTyres(TCHAR_TO_UTF8(*Name),Sections,SaveWheel)) return false;
     }
     FRefinedSection Trim;
     if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim))
@@ -337,10 +339,13 @@ static bool Bake(const FString& File,int32& SplitCount)
                     !SaveMesh(UTF8_TO_TCHAR(RimId.c_str()),0,Disc)) return false;
                 const auto TicoId=PosadkaFactory::Daewoo(true,Corner,D);
                 const auto LanosId=PosadkaFactory::Daewoo(false,Corner,D);
+                const auto SamaraId=PosadkaFactory::Samara(Corner,D);
                 if (!MatizRim::Build<PosadkaLineup::Tico>(Corner,D,Pressed,Disc) ||
                     !SaveMesh(UTF8_TO_TCHAR(TicoId.c_str()),0,Disc) ||
                     !MatizRim::Build<PosadkaLineup::Lanos>(Corner,D,Pressed,Disc) ||
-                    !SaveMesh(UTF8_TO_TCHAR(LanosId.c_str()),0,Disc)) return false;
+                    !SaveMesh(UTF8_TO_TCHAR(LanosId.c_str()),0,Disc) ||
+                    !MatizRim::Build<PosadkaLineup::SamaraBase>(Corner,D,Pressed,Disc) ||
+                    !SaveMesh(UTF8_TO_TCHAR(SamaraId.c_str()),0,Disc)) return false;
             }
         }
     }

@@ -19,6 +19,41 @@ static V3 Point(const FVertex& V)
 {
     return {V.Position[0],V.Position[1],V.Position[2]};
 }
+// На переднем стекле две резинки с опорами. Они остаются на каркасе
+// после снятия капота. Старые прямые щётки не должны дублировать новые.
+static void CheckWipers(int Id,int Panel,const std::vector<FSection>& Parts)
+{
+    if (Id!=0 && Id!=1 && Id!=10 && Id!=11 && !PosadkaLineup::Samara(Id)) return;
+    const bool Eight=PosadkaLineup::Samara(Id);
+    int Count[2]{};
+    double Near[2]={100.,100.},Far[2]{};
+    for (const auto& Part:Parts) if (Part.Material==1)
+    {
+        for (unsigned I=0;I<Part.NumVertices;++I)
+        {
+            const auto V=Part.Vertex(I);
+            const auto [X,Y,Z]=Point(V);
+            if (X<70. || X>110. || Z<91. || Z>108. || std::abs(Y)>64.) continue;
+            using Coachwork::FrontTrim::Match;
+            if (Id && V.Color[0]==3 && Match(V,.50,0.)) assert(false);
+            if (V.Color[0]!=2 || V.Color[1]!=3 || V.Color[2]!=3 || !Match(V,.62,.01)) continue;
+            const int Side=Y>0.;
+            ++Count[Side];
+            Near[Side]=std::min(Near[Side],std::abs(Y));
+            Far[Side]=std::max(Far[Side],std::abs(Y));
+        }
+    }
+    for (int S:{0,1})
+    {
+        if (Panel>0) assert(!Count[S]);
+        else
+        {
+            assert(Count[S]>300);
+            assert(Far[S]-Near[S]>(Eight ? 47. : 30.));
+        }
+    }
+}
+
 static bool Flipped(V3 Before,V3 After)
 {
     return Before.Dot(After)<=0 && Before.Dot(Before)>1.e-9;
@@ -268,6 +303,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
             std::abort();
         }
         assert(!Parts.empty() && Parts.size()==Storage.size());
+        CheckWipers(Version,Panel,Parts);
         if (Model && Panel<=0) assert(Parts.size()>=2 && Parts[1].Material==1);
         if (Model && Panel>=0)
         {
@@ -325,14 +361,14 @@ int main(int argc,char** argv)
         const std::string Name=Model ? PosadkaFleet::Cabin(Model).Id : "saray";
         if (argc>3 && Name!=argv[3]) continue;
         ++Models;
-        if (!Out.empty() && argc>3 && (Version>=7 || Model==5))
+        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Model==5))
         {
             const int I=Model==5 ? 5 : Version;
             const auto& E=PosadkaLineup::Cars[I];
             std::ofstream Meta(Out/"lineup.json");
             Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
-                <<",\"cover\":\""<<(PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
+                <<",\"cover\":\""<<(PosadkaLineup::Samara(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")

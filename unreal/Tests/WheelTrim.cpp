@@ -216,6 +216,16 @@ int main(int argc,char** argv)
                 return true;
             }));
             assert(Baked==5);
+            int Stamps=0;
+            assert(MatizRim::BakeTyres(Name,Parts,[&](const std::string& Key,const auto& Mesh)
+            {
+                const int Ids[]={PosadkaLineup::Tico,PosadkaLineup::Lanos,PosadkaLineup::SamaraBase};
+                assert(Stamps<3 && Mesh.size()==1 && Mesh[0].NumVertices);
+                assert(Key==PosadkaFactory::PressedTyre(Ids[Stamps++],Corner.back()=='r'));
+                if (!Output.empty()) Save(Output/(Key+".p35"),Mesh);
+                return true;
+            }));
+            assert(Stamps==3);
         }
         const auto S=Parts.front();
         FRefinedSection Out;

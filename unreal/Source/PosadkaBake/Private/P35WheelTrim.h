@@ -129,7 +129,7 @@ struct Builder
     }
 };
 
-inline bool Prepare(std::string_view Name,std::vector<FSection>& Sections,FRefinedSection& Out,bool Compact=false)
+inline bool Prepare(std::string_view Name,std::vector<FSection>& Sections,FRefinedSection& Out,std::string_view Size={})
 {
     if (Name.starts_with("mod_tyre_")) return FactoryRim::SeatTyre(Sections,Out);
     const auto I=Name.find("_wheel_");
@@ -180,7 +180,7 @@ inline bool Prepare(std::string_view Name,std::vector<FSection>& Sections,FRefin
     }
     B.Valve(Stamped ? 17.68 : 20.68);
     std::vector<FVertex> Tyre;
-    if (!Sidewall::Detail(Side,Sections,Tyre,Compact) || Tyre.empty() || Tyre.size()%3) return false;
+    if (!Sidewall::Detail(Side,Sections,Tyre,Size) || Tyre.empty() || Tyre.size()%3) return false;
     for (const auto& V:Tyre)
     {
         Out.Indices.push_back(std::uint32_t(Out.Vertices.size()));

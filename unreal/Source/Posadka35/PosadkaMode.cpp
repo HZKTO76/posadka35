@@ -686,7 +686,7 @@ void APosadkaMode::SelectCar(int32 Index)
         Parts.Add(Rim);
     }
     const bool Compact=Variant==PosadkaLineup::Matiz;
-    const int32 Cover=PosadkaLineup::DaewooCover(Variant) ? Variant : 0;
+    const int32 Cover=PosadkaLineup::PressedDisc(Variant) ? Variant : 0;
     const auto& Wheels = Config->GetArrayField(TEXT("wheels"));
     const auto Mount=[&](int32 I)
     {
@@ -699,7 +699,7 @@ void APosadkaMode::SelectCar(int32 Index)
     {
         const auto& Wheel = Wheels[I]->AsObject();
         Car->SetMount(I,Mount(I));
-        const FString Stock=(Compact || Cover) ? FString(UTF8_TO_TCHAR(PosadkaFactory::Compact(I).c_str())) :
+        const FString Stock=(Compact || Cover) ? FString(UTF8_TO_TCHAR(PosadkaFactory::PressedTyre(Variant,I).c_str())) :
             Variant==PosadkaNiva::Model ? FString(UTF8_TO_TCHAR(PosadkaFactory::Part(true,I).c_str())) :
             Wheel->GetStringField(TEXT("model"));
         if (auto* Part = Place(Car->Wheels[I], Stock, false, Error)) Parts.Add(Part);
@@ -879,11 +879,13 @@ void APosadkaMode::SyncWheels()
     const auto WheelPreview=RimMix;
     // Цвет комплекта действует только на нетронутые зоны штамповок.
     // Исходные настройки индикатора, лака и профиля при этом не меняются.
-    if (Variant==PosadkaNiva::Model)
+    const int32 DefaultRimTint=Variant==PosadkaNiva::Model ?
+        PosadkaNiva::RimTint(Assembly.at(PosadkaNiva::Id)!=0) : Menu.FactoryTint;
+    if (DefaultRimTint>=0)
         for (int32 K=0;K<4;++K)
             if (RimMix[K].Tint<0 && !Assembly.at(PosadkaStyle::WheelKey("rims",K>=2)) &&
                 !Assembly.at(PosadkaStyle::WheelKey(K%2 ? "rimLip" : "rimFace",K>=2)))
-                RimMix[K].Tint=PosadkaNiva::RimTint(Assembly.at(PosadkaNiva::Id)!=0);
+                RimMix[K].Tint=DefaultRimTint;
     const bool Stamped[]={Menu.StampedRim(false),Menu.StampedRim(true)};
     const auto* Faces = Menu.Find("rimFace");
     const auto* Lips = Menu.Find("rimLip");

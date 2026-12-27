@@ -12,6 +12,10 @@
 #include "P35MatizCabin.h"
 #include "P35HeatedGlass.h"
 #include "P35FactoryDetails.h"
+#include "P35EarlyClassic.h"
+#include "P35ClassicSedans.h"
+#include "P35Sputniki.h"
+#include "P35Windscreen.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -165,6 +169,11 @@ inline int WorkshopPanel(std::string_view Name)
     constexpr std::string_view Files[]={"saray_base","saray_hood","","","","saray_lampL","saray_lampR","saray_grille",
         "saray_wingL","saray_wingR","saray_doorFL","saray_doorFR","saray_doorRL","saray_doorRR","saray_boot"};
     if (Name=="saray" || Name=="saray_tuned") return -1;
+    if (Name=="mod_fbumper_0") return 2;
+    if (Name=="mod_rbumper_0") return 3;
+    if (Name=="mod_taillight_0") return 15;
+    if (Name=="mod_exhaust_0") return 16;
+    if (Name=="mod_diffuser_0") return 17;
     for (int I=0;I<int(std::size(Files));++I) if (Name==Files[I]) return I;
     return -2;
 }
@@ -174,6 +183,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
     if (Style && !Trail && Id!=PosadkaLineup::Matiz) return false;
     if (Panel==-2) return !Style;
+    if (!Id && Panel>=15 && Panel<=17) return EarlyClassic::Apply(0,Panel,Parts,Storage);
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
     if (Id==PosadkaLineup::Troyka) return Troyka::Build(Panel,Parts,Storage);
     if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
@@ -189,6 +199,20 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
     if (!HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
-    return FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage);
+    if (!FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
+    if (Id==0 || Id==1)
+    {
+        if (!EarlyClassic::Apply(Id,Panel,Parts,Storage)) return false;
+    }
+    else if (Id==10 || Id==11)
+    {
+        if (!ClassicSedans::Apply(Id,Panel,Parts,Storage)) return false;
+    }
+    else if (PosadkaLineup::Samara(Id))
+    {
+        if (!Sputniki::Apply(Id,Panel,Parts,Storage)) return false;
+    }
+    else return true;
+    return Panel>0 || Windscreen::Attach(Id,Parts,Storage);
 }
 }

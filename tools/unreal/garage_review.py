@@ -138,8 +138,8 @@ def render(args):
         finally:
             sys.path.pop(0)
         mixes = garage_rims.read_mix(args.rim_paint) if args.rim_paint else [(-1,)*4]*4
-        if niva:
-            tone = 0xcc7625 if expedition else 0xe2e2d9
+        if niva or cover == "samara":
+            tone = 0xb7bbbc if cover == "samara" else 0xcc7625 if expedition else 0xe2e2d9
             mixes = [(tone if rgb < 0 else rgb, *finish) for rgb, *finish in mixes]
         wheels = garage_rims.stock_paths(wheel_dir, car["wheels"], args.model == 1, compact, niva, expedition, cover)
     else:
