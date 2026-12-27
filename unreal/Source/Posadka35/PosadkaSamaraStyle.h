@@ -26,9 +26,13 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
         const char* Description[3];
     };
     const bool Ten=PosadkaLineup::TenFamily(Id);
+    const bool Wagon=Id==PosadkaLineup::Eleven;
     const bool Twelve=Id==PosadkaLineup::Twelve;
     const bool Torp=PosadkaLineup::Samara2(Id);
-    const double Rear=Twelve ? -2.035 : Ten ? -2.13 : Id==PosadkaLineup::Fifteen ? -2.18 : Id==13 ? -2.13 : Torp ? -1.972 : -1.93;
+    const double Rear=Wagon ? -2.15 : Twelve ? -2.035 : Ten ? -2.13 : Id==PosadkaLineup::Fifteen ? -2.18 : Id==13 ? -2.13 : Torp ? -1.972 : -1.93;
+    const char* Model=Wagon ? "2111" : Twelve ? "2112" : Ten ? "2110" : "САМАРА";
+    const char* Kits=Wagon ? "Комплекты «Универсала»" : Twelve ? "Комплекты «Двенашки»" :
+        Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»";
     const Category Groups[]={
         {"Передний бампер",{-.48,.077,3.72,{0,Torp ? .44 : .51,Torp ? 1.13 : 1.01},.8},{Ten ? 209. : Torp ? 212. : 206.,36.,Torp ? 32. : 38.},{
             Ten ? "Узкая нижняя юбка и прямоугольные противотуманные фары с рифлёным стеклом." :
@@ -39,6 +43,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
             Ten ? "Круглые противотуманные фары, ромбическая сетка и чёрный сплиттер." :
             "Трапециевидный воздухозаборник с сеткой, боковые каналы и выступающий сплиттер."}},
         {"Задний бампер",{-2.67,.083,3.72,{0,.48,Rear+1.01},.8},{Rear*100.,39.,41.},{
+            Wagon ? "Широкий штатный бампер под пятой дверью. Номер остаётся на двери." :
             Ten ? "Штатный бампер с углублением под номер и одним вырезом под выпуск." :
             Id==PosadkaLineup::Fifteen ? "Серый пояс, ниша номера с двумя плафонами и окрашенная юбка." :
             Torp ? "Серый молдинг, окрашенная юбка и один выпуск слева." :
@@ -57,7 +62,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
                 "Узкие горизонтальные ламели с полированной окантовкой.",
             Ten ? "Ромбическая сетка без эмблемы в окрашенной рамке." :
             "Чёрная сквозная сетка с красным акцентом."}},
-        {Twelve ? "Комплекты «Двенашки»" : Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»",{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Ten ? 175. : Torp ? 205. : 198.,Ten ? 35. : 45.,Ten ? 83. : Torp ? 73. : 77.},{
+        {Kits,{-.82,.14,Ten || Id==PosadkaLineup::Fifteen ? 7.03 : Id==13 ? 6.85 : Torp ? 6.72 : 6.36,{0,.73,.06},.94},{Ten ? 175. : Torp ? 205. : 198.,Ten ? 35. : 45.,Ten ? 83. : Torp ? 73. : 77.},{
             "Вернуть оба бампера и решётку. Окраска, оклейка и колёса сохранятся.",
             "Дорожный обвес с противотуманными фарами и юбками в цвет кузова.",
             "Спортивный обвес с сеткой, передним сплиттером и задним диффузором."}}
@@ -76,7 +81,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
         {
             auto& O=S.Options.emplace_back();
             O.Name=Names[N];
-            O.Brand=N==2 ? "СПРИНТ" : N==1 ? "ЛИНИЯ" : Twelve ? "2112" : Ten ? "2110" : "САМАРА";
+            O.Brand=N==2 ? "СПРИНТ" : N==1 ? "ЛИНИЯ" : Model;
             O.Description=Groups[I].Description[N];
             O.Pose=Groups[I].Camera;
             O.Pin=Groups[I].Anchor;
@@ -91,7 +96,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
     Lamps.Name="Блок-фары";
     struct Pair {const char *Name,*Brand,*Description;};
     const Pair Options[]={
-        {"Заводские",Twelve ? "2112" : "2110","Штатная пара фар с рифлёным стеклом и янтарным рассеивателем поворотника."},
+        {"Заводские",Model,"Штатная пара фар с рифлёным стеклом и янтарным рассеивателем поворотника."},
         {"Хрусталь","ХРУСТАЛЬ","Светлый отражатель. За прозрачным стеклом поворотника видна янтарная лампа."},
         {"Графит","ГРАФИТ","Тёмная маска вокруг отражателей. Поворотник с прозрачным стеклом и янтарной лампой."}
     };

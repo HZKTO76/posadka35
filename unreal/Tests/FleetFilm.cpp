@@ -6,6 +6,7 @@
 #include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
 #include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
 #include "../Source/PosadkaBake/Private/P35TenBumpers.h"
+#include "../Source/PosadkaBake/Private/P35ElevenTail.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -24,7 +25,7 @@ constexpr Sample Measured[]={
     {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,205.2,192.1},
     {79.55,140.06,152,90.56,213.27,194.44},{85.2,143.5,157,92.8,220,215},
     {84.8,151.5,149,102.8,200,193},{86.2,146.8,157,93.8,220,215},
-    {85,150.4,154,90.8,214,210},{83.2,95,148,88,204,199},
+    {82.3,141.94,152,87.01,211.73,213.31},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
     {81.6,145.5,145,98,207,202},{80.9,140.16,148,88.57,205.2,192.1},
     {80.8,139.44,156,88.5,205.2,212.},{82.3,140.79,152,87.01,211.73,206.34},
@@ -117,10 +118,21 @@ struct Test
 
         if (PosadkaLineup::TenFamily(Id))
         {
-            const bool Hatch=Id==PosadkaLineup::Twelve;
+            const bool Hatch=Id==PosadkaLineup::Twelve,Wagon=Id==PosadkaLineup::Eleven;
             if (Face==5)
             {
-                if (Hatch)
+                if (Wagon)
+                {
+                    Check({-175.86,0.,139.68});
+                    Check({-169.,0.,140.30});
+                    Check({-140.,-54.,137.65});
+                    Check({-105.,25.,140.48});
+                    Check({-70.,54.,138.85});
+                    Check({-30.,54.,139.04});
+                    Check({-20.,45.,139.74});
+                    Check({15.,45.,134.99});
+                }
+                else if (Hatch)
                 {
                     Check({-192.,50.,96.53});
                     Check({-185.,25.,101.08});
@@ -156,6 +168,18 @@ struct Test
             }
             if (Face==1 || Face==3)
             {
+                if (Wagon)
+                {
+                    Check({-140.,80.59*Side,85.});
+                    Check({-161.,77.63*Side,89.});
+                    Check({-155.,80.15*Side,65.});
+                    Check({-170.,73.58*Side,95.});
+                    Check({-175.,73.65*Side,92.});
+                    Check({-185.,78.81*Side,75.});
+                    Check({-189.,74.86*Side,85.});
+                    Check({-189.,72.63*Side,89.});
+                    Check({-195.,79.13*Side,40.});
+                }
                 Check({-65.,77.22*Side,26.});
                 Check({-51.,80.98*Side,87.});
                 Check({16.,81.91*Side,56.});
@@ -174,11 +198,24 @@ struct Test
                     Check({-185.74,45.,100.});
                     Check({-183.78,0.,102.});
                 }
-                const PosadkaBake::TenBumpers::Bumper Cover{Face==4};
+                const PosadkaBake::TenBumpers::Bumper Cover{Face==4,0,Wagon};
                 for (int I:{-58,-35,-12,12,35,58}) for (int J:{7,17,20,24,26})
                 {
                     const auto P=Cover.Surface(I,J);
                     Check({P.Position[0]+(Hatch && Face==2 ? 9.5 : 0.),P.Position[1],P.Position[2]});
+                }
+                if (Wagon && Face==2)
+                {
+                    for (int I:{0,33,54,56,57,59,62,64}) for (int J:{6,10,15,18,22,29,37,42})
+                    {
+                        const auto P=Cover.Surface(I,J);
+                        Check({P.Position[0],P.Position[1],P.Position[2]});
+                    }
+                    for (double A:{-55.,-30.,0.,25.,34.,49.}) for (double Z:{47.43,53.,60.65,81.,86.,92.,96.,99.32})
+                    {
+                        const auto P=PosadkaBake::Eleven::Tail(A,Z);
+                        Check({P.X,P.Y,P.Z});
+                    }
                 }
             }
         }

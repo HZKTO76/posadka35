@@ -325,7 +325,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
             if (Panel==5 || Panel==6) assert(Has(3));
             if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
             {
-                assert(Has(18)==(Panel==2 || Panel==3));
+                assert(Has(18)==(Panel==2 || Panel==(Version==PosadkaLineup::Eleven ? 14 : 3)));
                 assert(Has(4)==(Panel==0 || (Panel==14 && Version!=PosadkaLineup::Ten)));
             }
             if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==(Style==1 || PosadkaLineup::TenFamily(Version)));
@@ -413,7 +413,7 @@ int main(int argc,char** argv)
                 <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
-                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
+                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")

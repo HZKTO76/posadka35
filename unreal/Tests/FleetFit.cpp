@@ -198,7 +198,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
             assert(PosadkaFactory::PressedTyre(Id,1)==(Twelve ? "stock_vaz2112_tyre_r" :
                    Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Id==13 ? 213. : Id==3 ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
+            assert(CarLayout.Parked.X==(Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
                    CarLayout.Parked.Y==(Ten ? 84. : 82.5));
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }

@@ -11,7 +11,7 @@ namespace PosadkaBake::Ten
 {
 using namespace TenBody;
 
-inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false)
+inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false,bool Wagon=false)
 {
     if (Panel< -1 || Panel>14 || Parts.empty() || Parts.size()!=Storage.size()) return false;
     const auto Find=[&](unsigned Mat)->FRefinedSection*
@@ -20,14 +20,14 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             if (Parts[I].Material==Mat) return &Storage[I];
         return nullptr;
     };
-    if (Panel==14)
+    if (Panel==14 && !Wagon)
     {
         if (!Find(18)) return false;
         const auto I=Find(18)-Storage.data();
         Parts.erase(Parts.begin()+I);
         Storage.erase(Storage.begin()+I);
     }
-    if (Panel==3 || Panel==2)
+    if ((Panel==3 && !Wagon) || Panel==2)
     {
         Storage.emplace_back();
         Parts.push_back(Storage.back().View(Panel==3 ? 18 : 3));
@@ -75,7 +75,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             const SamaraDoors::Opening Frame{14,S,WindowFrame::Profiles[4]};
             if (Panel<=0)
             {
-                if (!Hatch) SamaraDoors::Seal(*Trim,Frame,2);
+                if (!Hatch && !Wagon) SamaraDoors::Seal(*Trim,Frame,2);
                 SamaraDoors::Post(*Trim,Frame);
             }
             for (int J=0;J<2;++J)
@@ -127,16 +127,45 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         TorpBumpers::Exhaust(*Trim);
         for (auto I=Start;I<Trim->Vertices.size();++I)
         {
-            Trim->Vertices[I].Position[0]-=16.3f;
+            Trim->Vertices[I].Position[0]-=Wagon ? 18.3f : 16.3f;
             Trim->Vertices[I].Position[1]-=6.5f;
             Trim->Vertices[I].Position[2]+=1.f;
         }
     }
     if (Side && (!Handles(Panel,*Paint,*Trim) || !TenSide::Apply(Panel,*Paint,*Trim))) return false;
-    if (!TenFront::Apply(Panel,Parts,Storage) || !TenTail::Apply(Panel,Parts,Storage,Hatch)) return false;
+    if (!TenFront::Apply(Panel,Parts,Storage) || (!Wagon && !TenTail::Apply(Panel,Parts,Storage,Hatch))) return false;
+    // В сборном меше трафика демонтируем старую корму до установки
+    // бампера, иначе подрезается и его новый погрузочный порог.
+    if (Wagon && Panel<=0)
+    {
+        Vintage::Remove(*Paint,[](const FVertex& V)
+        {
+            // Старый нижний пояс закрывал часть таблички на двери.
+            return TenBoot::PriorPanel(V) || (V.Position[0]<-174.f && V.Position[2]<55.f);
+        });
+        Vintage::Remove(*Trim,TenBoot::PriorTrim);
+        for (auto& V:Paint->Vertices)
+        {
+            TenBoot::Flank(V);
+            if (V.Position[0]<-148.f && V.Position[2]>50.f)
+                V.Position[0]-=float(2.*Step(148.,173.54,-V.Position[0]));
+        }
+    }
     if (Panel<0 || Panel==2 || Panel==3)
     {
-        if (!Find(21) || !TenBumpers::Build(Panel,*Find(21),*Find(1),Find(18),Find(3))) return false;
+        if (!Find(21)) return false;
+        if (Wagon)
+        {
+            auto* Number=Find(18);
+            if (Panel!=3)
+            {
+                if (!Number) return false;
+                *Number={};
+                TenBumpers::Bumper{true}.Build(*Paint,*Trim,Number,Find(3));
+            }
+            if (Panel!=2) TenBumpers::Bumper{false,0,true}.Build(*Paint,*Trim,nullptr);
+        }
+        else if (!TenBumpers::Build(Panel,*Paint,*Trim,Find(18),Find(3))) return false;
     }
     // После изгиба задней полки две точки внутреннего канта могут
     // отличаться лишь на один шаг float. Отбрасываем нулевые фаски.

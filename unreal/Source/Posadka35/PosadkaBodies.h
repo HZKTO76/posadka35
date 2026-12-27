@@ -60,24 +60,32 @@ public:
                 P.X*=1.68/1.62;
                 P.Y=.09+P.Y*1.07;
             }
-            if (Version==PosadkaLineup::Twelve)
+            if (Version==PosadkaLineup::Twelve || Version==PosadkaLineup::Eleven)
             {
-                // Сечения partner.soft и 2112 в метрах вдоль оси Z. Пол
-                // остаётся на месте по высоте, ряды над задней осью
-                // поднимаются от полки пятой двери к петлям у крыши.
-                struct Station { double From,To,Lift; };
+                // Сечения partner.soft вдоль оси Z в метрах. Передок общий.
+                // У 2111 заднее стекло круче, крыша доходит до петель
+                // пятой двери. Пол остаётся на месте, рейлинги выше каркаса.
+                struct Station { double From,To,Lift,WagonTo=To,WagonLift=Lift; };
                 constexpr Station Rows[]={
-                    {-2.22,-2.035,-.03},{-2.068,-1.94,-.018},{-1.916,-1.81,.036},
-                    {-1.764,-1.68,.128},{-1.612,-1.55,.219},{-1.46,-1.41,.312},
-                    {-1.046667,-1.18,.094},{-.633333,-.633333,-.031},{-.22,-.22,-.015},
+                    {-2.22,    -2.035,  -.030, -2.15,    -.233},
+                    {-2.068,   -1.94,   -.018, -2.083,   -.126},
+                    {-1.916,   -1.81,    .036, -2.0155,  -.011},
+                    {-1.764,   -1.68,    .128, -1.873,    .172},
+                    {-1.612,   -1.55,    .219, -1.71,     .368},
+                    {-1.46,    -1.41,    .312, -1.47,     .374},
+                    {-1.046667,-1.18,    .094, -1.186,    .089},
+                    {-.633333, -.633333,-.031, -.633333, -.032},
+                    {-.22,     -.22,    -.015, -.22,     -.030},
                     {.193333,.193333,-.086},{.606667,.606667,-.073},{1.02,1.002,-.008},
                     {1.305,1.306,0.},{1.812,1.766,0.},{2.24,2.135,-.045}};
                 std::size_t I=1;
                 while (I+1<std::size(Rows) && P.Z>Rows[I].From) ++I;
                 const auto A=Rows[I-1],B=Rows[I];
                 const double T=std::clamp((P.Z-A.From)/(B.From-A.From),0.,1.);
-                P.Z=std::lerp(A.To,B.To,T);
-                P.Y+=std::lerp(A.Lift,B.Lift,T)*std::clamp((P.Y-.14)/.86,0.,1.);
+                const bool Wagon=Version==PosadkaLineup::Eleven;
+                P.Z=Wagon ? std::lerp(A.WagonTo,B.WagonTo,T) : std::lerp(A.To,B.To,T);
+                const double Lift=Wagon ? std::lerp(A.WagonLift,B.WagonLift,T) : std::lerp(A.Lift,B.Lift,T);
+                P.Y+=Lift*std::clamp((P.Y-.14)/.86,0.,1.);
                 const double Glass=std::clamp((P.Y-.90)/.48,0.,1.);
                 const double Rear=std::clamp((-P.Z-1.18)/.23,0.,1.);
                 P.X*=.84/.87*(1.-Glass*(.14+.14*Rear));
@@ -109,8 +117,6 @@ public:
                 P.Y*=Source==2 ? 1.395/1.39 : 1.432/1.40;
             }
             if (Version==5) P.Z-=.168*std::clamp((std::abs(P.Z)-1.48)/.64,0.,1.)*(P.Z<0 ? -1. : 1.);
-            if (Version==7) P.Z-=std::clamp((-P.Z-.04)/.95,0.,1.)*
-                std::clamp((P.Y-.92)/.44,0.,1.)*.69;
             if (Version==19) P.Y-=.03;
             return P;
         });

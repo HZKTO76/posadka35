@@ -17,6 +17,7 @@ struct Part
     const char* Name(int Id) const
     {
         if (Stop==Kit && Id==PosadkaLineup::Twelve) return "Комплекты «Двенашки»";
+        if (Stop==Kit && Id==PosadkaLineup::Eleven) return "Комплекты «Универсала»";
         return Stop==Kit && Id==PosadkaLineup::Ten ? "Комплекты «Десятки»" : Title;
     }
 };
@@ -71,7 +72,7 @@ void KitViews(Screen S)
     // Крайние точки запечённых углов заднего бампера и сплиттера
     // «Спринт» в двух ракурсах. Фиксируем знаки Y даже на дальнем борту.
     using Marks=std::vector<PosadkaPins::Anchor>;
-    const double Shift=Id==PosadkaLineup::Twelve ? 9.5 : 0.;
+    const double Shift=Id==PosadkaLineup::Eleven ? -2. : Id==PosadkaLineup::Twelve ? 9.5 : 0.;
     const auto Corners=PosadkaLineup::TenFamily(Id) ? Marks{
         {0,-1,{-211.+Shift,80.,50.},true},{0,-1,{-213.+Shift,-74.,50.},true},
         {0,-1,{213.5,-75.,16.},true},{0,-1,{208.,84.,16.},true}
@@ -148,6 +149,7 @@ void Cards(Screen S)
 {
     const int Id=S.UI.VehicleIndex;
     const char* Open=Id==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+        Id==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
         Id==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" : "Enter    Тюнинг «Самары»";
     auto& C=S.C;
     S.Click(Open,Action::Open,C.SectionOf("kit"));
@@ -248,7 +250,7 @@ void Headlights(Screen S)
         assert(C.Visible().at(Pair.Key)==N);
         for (int K:{5,6})
         {
-            const auto Name=std::string("panel_")+(Id==14 ? "vaz2110" : "vaz2112")+"_"+std::to_string(K)+
+            const auto Name=std::string("panel_")+(Id==7 ? "vaz2111" : Id==14 ? "vaz2110" : "vaz2112")+"_"+std::to_string(K)+
                 (N ? "_style"+std::to_string(N) : "");
             assert(PosadkaSamara::InstalledAsset(Id,K,C.Visible())==Name);
             if (K==5) assert(C.Current().Options[N].Mesh==Name);
@@ -427,7 +429,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,12,13,14,15,16})
+    for (int Id:{2,3,7,12,13,14,15,16})
     {
         FleetWheels F;
         const auto Center=[&](int K)
@@ -448,5 +450,5 @@ int main()
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 7 cars, 2 sides, 3 aspect ratios, 2 independent headlight pairs\n";
+    std::cout<<"Samara shop OK, 8 cars, 2 sides, 3 aspect ratios, 3 independent headlight pairs\n";
 }

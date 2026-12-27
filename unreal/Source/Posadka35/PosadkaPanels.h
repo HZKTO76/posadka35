@@ -65,7 +65,7 @@ constexpr Shape Shapes[]={
     {1.78,.77,1.08,1.,.69,   .570,.810,.430},
     {2.044,.87,.971,.778,.722,.478,.6878,.335}, // 2108
     {2.03,1.02,1.08,1.,.69,  .570,.810,.430},
-    {2.12,1.,.95,.69,.71,    .435,.660,.240},
+    {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.150,2.1014}, // 2111
     {2.01,1.,1.,.74,.717,    .445,.680,.280},
     {1.71,.85,.95,.73,.59,   .500,.740,.320},
     {2.,.98,.94,.636,.705,   .454,.562,.280},
@@ -83,6 +83,8 @@ struct Aperture
 {
     double Side,Front,Middle,Back,Belt,Roof,Deck,Top,Bottom;
     double DeckPin=.71*(Side-.115); // расстояние от центра кузова до петли
+    double DeckHalf=Side-.115; // полуширина подвижного листа между стойками
+    double DeckInset=.027; // глубина крепления замка с учётом ниши номера
 };
 constexpr Aperture Cut[]={
     {.830,.860,-.240,-.783,.950,1.415,-1.800,1.415,.520},
@@ -95,7 +97,7 @@ constexpr Aperture Cut[]={
     {.810,.680,-.420,-.900,1.080,1.595,-1.500,1.595,.642},
     {.813,.801,-.441,-.823,.920,1.355,-1.016,1.355,.496},
     {.810,.93,-.04,-1.,1.08,1.595,-1.75,1.595,.642},
-    {.830,.923,-.30,-.803,.930,1.455,-1.78,1.455,.535},
+    {.840,.8982,-.1594,-1.0865,.953,1.387,-1.71,1.39,.462,.410,.5541,.0774}, // 2111
     {.835,.93,-.18,-.81,.986,1.47,-1.38,1.03,.56},
     {.74,.73,-.35,-1.02,.895,1.45,-1.32,1.45,.54},
     {.825,.918,-.485,-.798,.920,1.355,-1.251,.957,.535},
@@ -190,9 +192,9 @@ struct Panel
         const double Closing=(Speed-1.65)*(Boot ? N.Z:-N.X*Side)*Overlap;
         if (Closing<=.4) return;
         Center={Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
-        Half={Boot ? H.Side-.115:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
+        Half={Boot ? H.DeckHalf:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
         Pivot=Boot ? Vec{0,Y1,Z0}:Vec{Center.X,H.Belt-.34,Z0-.023};
-        const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+.027};
+        const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+(Boot ? H.DeckInset : .027)};
         const Vec Pin=Boot ? Vec{H.DeckPin,0,0}:Vec{0,.196,0};
         const auto Local=[&](Vec Anchor)
         {
@@ -512,6 +514,11 @@ public:
     }
     int SheetBreaks(int I) const { return Parts[I].Metal.Broken(); }
     int Broken(int I) const { return Parts[I].Mask(); }
+    bool HatchOnHinges() const
+    {
+        const auto& Gate=Parts[12];
+        return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
+    }
     void Hit(int Model,Vec Point,Vec Inward,double Speed,double Radius,double Slip=0.)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;

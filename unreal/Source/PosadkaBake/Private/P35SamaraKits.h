@@ -49,7 +49,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
         {
             if (!TenFront::Grille(Style,Skin,Insert)) return false;
         }
-        else if (!TenBumperKits::Apply(Panel,Style,Skin,Insert,Panel==2 ? &Storage[Lamps] : nullptr)) return false;
+        else if (!TenBumperKits::Apply(Panel,Style,Skin,Insert,Panel==2 ? &Storage[Lamps] : nullptr,Id==PosadkaLineup::Eleven)) return false;
         if (Id==PosadkaLineup::Twelve && Panel==3 && !TwelveRear::Kit(Parts,Storage)) return false;
         TorpBody::FinishFaces(Insert);
         TorpBody::FinishFaces(Skin);

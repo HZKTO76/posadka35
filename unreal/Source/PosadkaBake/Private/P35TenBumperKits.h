@@ -7,7 +7,7 @@ namespace PosadkaBake::TenBumperKits
 {
 using namespace TenBumpers;
 
-inline void Marker(FRefinedSection& Trim,int Side)
+inline void Marker(FRefinedSection& Trim,int Side,bool Wagon=false)
 {
     constexpr Finish Cherry{0x8b0507,.19f,.19f},Flash{0xcf160e,.136f,.17f},Cell{0x370202,.21f,.06f};
     constexpr int W=40,H=8;
@@ -15,8 +15,8 @@ inline void Marker(FRefinedSection& Trim,int Side)
     {
         const double A=2.*U-1.,B=2.*V-1.;
         const double Y=52.6+(6.82+Bead)*A*(1.-.086*std::pow(B,6.));
-        const double Z=34.41+.08*(Y-52.6)+(1.13+Bead)*B*(1.-.24*std::pow(A,8.));
-        const double X=-Bumper{false}.Plane(Y)+2.03-.103*(Z-34.)-Out;
+        const double Z=(Wagon ? 33.75 : 34.41)+.08*(Y-52.6)+(1.13+Bead)*B*(1.-.24*std::pow(A,8.));
+        const double X=-Bumper{false,0,Wagon}.Plane(Y)+2.03-.103*(Z-34.)-Out;
         return Vertex(X,Y*Side,Z,F);
     };
     struct Bevel { double Width,Depth;Finish F; };
@@ -90,17 +90,17 @@ inline void Splitter(const Bumper& Form,FRefinedSection& Trim)
     },true);
 }
 
-inline bool Apply(int Panel,int Style,FRefinedSection& Paint,FRefinedSection& Trim,FRefinedSection* Lamps=nullptr)
+inline bool Apply(int Panel,int Style,FRefinedSection& Paint,FRefinedSection& Trim,FRefinedSection* Lamps=nullptr,bool Wagon=false)
 {
     if ((Panel!=2 && Panel!=3) || Style<1 || Style>2) return false;
-    const Bumper Form{Panel==2,Style};
+    const Bumper Form{Panel==2,Style,Wagon};
     Paint={};
     Trim={};
     if (Panel==2 && Lamps) *Lamps={};
     Form.Build(Paint,Trim,nullptr,Lamps);
     if (Panel==2 && Style==2) { Lattice(Form,Trim); Splitter(Form,Trim); }
     if (Panel==3 && Style==2) Fins(Form,Trim);
-    if (Panel==3 && Style==1) for (int S:{-1,1}) Marker(Trim,S);
+    if (Panel==3 && (Style==1 || Wagon)) for (int S:{-1,1}) Marker(Trim,S,Wagon);
     return true;
 }
 }

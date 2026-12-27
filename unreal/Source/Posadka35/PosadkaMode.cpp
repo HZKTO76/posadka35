@@ -1715,10 +1715,10 @@ void APosadkaMode::CheckWorld()
                     Menu.Comparing=Compare;
                     SyncStyle();
                     if (!Error.IsEmpty()) return;
-                    if (I==PosadkaLineup::Twelve && (!HatchLens || HatchLens==TailLens ||
+                    if ((I==PosadkaLineup::Twelve || I==PosadkaLineup::Eleven) && (!HatchLens || HatchLens==TailLens ||
                         HatchLens->GetOuter()!=FleetPanels[13] || HatchLens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f))
                     {
-                        Error=TEXT("Не подключён стоп-сигнал спойлера 2112");
+                        Error=TEXT("Не подключён стоп-сигнал пятой двери");
                         return;
                     }
                     const int32 BumperStyle=Menu.Visible().at("fbumper");

@@ -26,6 +26,7 @@
 #include "P35Fifteen.h"
 #include "P35Ten.h"
 #include "P35Twelve.h"
+#include "P35Eleven.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -97,59 +98,38 @@ inline bool Sport(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     return true;
 }
 
-// Короткий седан 1118 и универсал 2111. Границы дверей, уплотнители,
+// Короткий седан 1118. Границы дверей, уплотнители,
 // внутренняя обшивка и стёкла проходят через ту же карту сечений.
 // Y масштабируем только кнаружи от салона. Арки остаются над ступицами.
-inline Coachwork::V3 Family(int Id,Coachwork::V3 P)
+inline Coachwork::V3 Kalina(Coachwork::V3 P)
 {
     using Coachwork::Step;
     const auto [X,Y,Z]=P;
     const double A=std::abs(Y);
-    if (Id==5)
-    {
-        const double Nose=Step(157.,215.,X),Tail=Step(148.,215.,-X);
-        const double Shoulder=Step(42.,80.,A);
-        const double Belt=Step(60.,100.,Z);
-        const double Screen=Step(98.,147.,Z);
-        const double Outer=Step(111.,155.,X);
-        // Широкие закруглённые фары, более короткие свесы и плавное
-        // сопряжение высокого багажника с выпуклым задним стеклом.
-        const double Lamp=Coachwork::Ridge(Z-67.,30.)*Step(18.,53.,A);
-        P.X-=16.1*Nose-18.65*Tail+2.5*Shoulder*Nose+1.6*Lamp*Outer;
-        P.X+=Screen*(Step(0.,72.,X)*5.1-Step(22.,95.,-X)*4.6);
-        P.Y*=1.-.017*Shoulder-.022*Belt*Shoulder;
-        P.Z+=Outer*(Lamp*3.3+Step(37.,83.,Z)*(3.6-3.8*Shoulder));
-        P.Z-=Step(72.,114.,-X)*Belt*(4.-3.*Screen)+1.7*Shoulder*Belt;
-        return P;
-    }
-    const double Rear=Step(4.,99.,-X);
-    const double Upper=std::clamp((Z-92.)/44.,0.,1.);
-    const double Corner=Step(54.,82.,A);
-    P.X-=Rear*Upper*69.+4.1*Step(151.,211.,-X);
-    P.X+=Step(151.,211.,X)*2.8;
-    P.Z+=Upper*(6.4+2.6*Rear)+Step(146.,199.,X)*Step(33.,66.,Z)*(5.5-3.7*Corner);
-    P.Y*=1.+.012*Corner;
+    const double Nose=Step(157.,215.,X),Tail=Step(148.,215.,-X);
+    const double Shoulder=Step(42.,80.,A);
+    const double Belt=Step(60.,100.,Z);
+    const double Screen=Step(98.,147.,Z);
+    const double Outer=Step(111.,155.,X);
+    // Широкие закруглённые фары, более короткие свесы и плавное
+    // сопряжение высокого багажника с выпуклым задним стеклом.
+    const double Lamp=Coachwork::Ridge(Z-67.,30.)*Step(18.,53.,A);
+    P.X-=16.1*Nose-18.65*Tail+2.5*Shoulder*Nose+1.6*Lamp*Outer;
+    P.X+=Screen*(Step(0.,72.,X)*5.1-Step(22.,95.,-X)*4.6);
+    P.Y*=1.-.017*Shoulder-.022*Belt*Shoulder;
+    P.Z+=Outer*(Lamp*3.3+Step(37.,83.,Z)*(3.6-3.8*Shoulder));
+    P.Z-=Step(72.,114.,-X)*Belt*(4.-3.*Screen)+1.7*Shoulder*Belt;
     return P;
 }
 
-inline bool FamilyBody(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
+inline bool KalinaBody(std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
-    using namespace Coachwork::FrontTrim;
     for (std::size_t K=0;K<Parts.size();++K)
     {
         auto& Group=Storage[K];
         for (auto& V:Group.Vertices)
         {
-            if (!Vintage::Transform(V,[&](Coachwork::V3 P){ return Family(Id,P); })) return false;
-        }
-        if (Id==7 && (Panel==-1 || Panel==0) && Parts[K].Material==1)
-        {
-            for (double Side:{-1.,1.})
-            {
-                Foil(Group,{-83.,Side*55.,148.1},{79.,0.,-.6},{0.,1.53,0.},{0.,0.,1.8},-3.9,Smoked);
-                for (double X:{-156.,-86.,-11.})
-                    Foil(Group,{X,Side*55.,141.7},{0.,0.,X==-86. ? 6.2 : 3.8},{6.,0.,0.},{0.,1.9,0.},0.,Blade);
-            }
+            if (!Vintage::Transform(V,[&](Coachwork::V3 P){ return Kalina(P); })) return false;
         }
         Parts[K]=Group.View(Parts[K].Material);
     }
@@ -164,8 +144,8 @@ inline bool ShapeVersion(int Id,int Panel,std::vector<FSection>& Parts,std::vect
         if (!Samara::Build(14,Panel,Parts,Storage,6)) return false;
         return Id==6 || Sport(Panel,Parts,Storage);
     }
-    if (Id==7 && !Samara::Build(16,Panel,Parts,Storage)) return false;
-    if (Id==5 || Id==7) return FamilyBody(Id,Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Eleven) return Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage);
+    if (Id==5) return KalinaBody(Parts,Storage);
     if (Id==8) return Samara::Build(Id,Panel,Parts,Storage);
     if (Id==9) return Niva::Long(Panel,Parts,Storage);
     if (Id<=11) return Vintage::Build(Id,Panel,Parts,Storage);
@@ -209,7 +189,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             !NivaTrail::Apply(Panel,Parts,Storage)) return false;
     }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
-    if (Id!=PosadkaLineup::Twelve && !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
+    if (Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve && !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
     if (Id!=PosadkaLineup::Fifteen && !PosadkaLineup::TenFamily(Id) &&
         !FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,Parts,Storage)) return false;
@@ -224,7 +204,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else if (PosadkaLineup::TenFamily(Id))
     {
         const bool Hatch=Id==PosadkaLineup::Twelve;
-        if (!Ten::Apply(Panel,Parts,Storage,Hatch)) return false;
+        const bool Wagon=Id==PosadkaLineup::Eleven;
+        if (!Ten::Apply(Panel,Parts,Storage,Hatch,Wagon)) return false;
+        if (Wagon && !Eleven::Apply(Panel,Parts,Storage)) return false;
         if (Hatch && !Twelve::Apply(Panel,Parts,Storage)) return false;
         if (!SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
     }

@@ -22,7 +22,7 @@ inline constexpr std::array<Model,24> Cars{{
     {PosadkaDrive::Fleet[4],4,4,-1,"ТАЗ 2170 «Приора»"},
     {{"granit",1080,81,1.5,2.47,.285,46,.98,true},5,5,-1,"ТАЗ 1118 «Калина»"},
     {PosadkaDrive::Fleet[6],6,6,-1,"ТАЗ 2110 ДПС"},
-    {{"vaz2111",1040,89,1.50,2.49,.285,48,.98,true},3,3,0x476772,"ТАЗ 2111"},
+    {{"vaz2111",1040,89,1.50,2.492,.285,48,.98,true},4,4,0x476772,"ТАЗ 2111 «Универсал»"},
     {{"natasha",990,76,1.50,2.46,.285,43,.95,true},2,2,0x93263b,"ТАЗ 2108 «Наташа»"},
     {{"vaz2131",1350,80,1.5,2.70,.3432,37,.94,false},1,1,0x86372c,"ТАЗ 2131 «Тайга»"},
     {{"vaz2105",995,69,1.50,2.42,.285,41,.93,false},1,1,0x8b9053,"ТАЗ 2105 «Пятёрка»"},
@@ -53,13 +53,13 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3, Ten=14, Fifteen=15, Twelve=16;
-inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Twelve; }
+inline constexpr int SamaraBase=2, Torp=3, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
+inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Eleven || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id); }
 // У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
-// Производные кузова 2108, 21099, 2110, 2112 и 2115 по-прежнему используют свои панели.
+// Производные кузова 2108, 21099, 2110, 2111, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
     return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp));
@@ -82,11 +82,6 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     {
         L.Extent.X=199.; L.Parked.X=203.; L.Light.X=205.; L.Tail.X=-205.;
         L.Light.Z=68.; L.Tail.Z=77.; L.TrafficLength=2.28;
-    }
-    if (Id==7)
-    {
-        L.Extent.X=211.; L.Parked={216.,86.,76.}; L.Light.X=217.; L.Tail.X=-217.;
-        L.CameraZ+=9.; L.TrafficLength=2.41;
     }
     if (Id==Matiz)
     {
@@ -113,10 +108,11 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     }
     if (TenFamily(Id))
     {
-        const bool Hatch=Id==Twelve;
-        const double Height=Hatch ? 143.5 : 142.;
-        auto Body=PosadkaFleet::Detail::Make(L.Id,Hatch ? 417. : 426.5,168.,Height,0,0,
-            {213.5,84.,Height*.5},{216.5,54.17,65.23},{Hatch ? -206.5 : -216.,69.19,61.00},L.SteeringFirst);
+        const bool Hatch=Id==Twelve,Wagon=Id==Eleven;
+        const double Height=Wagon ? 146. : Hatch ? 143.5 : 142.;
+        auto Body=PosadkaFleet::Detail::Make(L.Id,Wagon ? 428.5 : Hatch ? 417. : 426.5,168.,Height,0,0,
+            {Wagon ? 215. : 213.5,84.,Height*.5},{216.5,54.17,65.23},
+            {Wagon ? -218. : Hatch ? -206.5 : -216.,69.19,Wagon ? 66.50 : 61.},L.SteeringFirst);
         Body.Driver=L.Driver; Body.Pivot=L.Pivot;
         return Body;
     }

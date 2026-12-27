@@ -57,7 +57,8 @@ struct Bumper
 {
     bool Front;
     int Style=0;
-    double Plane(double Y) const {return (Front ? 211.3 : 213.)-(Front ? 5.8 : 7.2)*Y*Y/3721.;}
+    bool Wagon=false;
+    double Plane(double Y) const {return (Front ? 211.3 : Wagon ? 215. : 213.)-(Front ? 5.8 : 7.2)*Y*Y/3721.;}
     double FogY() const {return Style==2 ? 44. : 39.8;}
     double PlateX() const {return Front ? 213.5 : -207.85;}
     double PlateZ() const {return Front ? 43.24 : 38.89;}
@@ -100,7 +101,11 @@ struct Bumper
         const double Turn=.83*std::sin(Fold);
         double X=K<=Face ? Plane(A)-Depth : K<=Corner ? Axis+(25.-Depth)*std::cos(V) :
             std::lerp(Axis,Term+.83,U)-Turn;
-        if (K<=Face && R.Plate>0.)
+        // Погрузочная кромка универсала проходит ниже пятой двери.
+        // Площадка под номер на этой машине сформована в самой двери.
+        if (Wagon && !Front)
+            Z-=10.25*Step(33.,56.,R.Z)*(1.-Step(55.,65.,A+7.*std::sin(V)));
+        else if (K<=Face && R.Plate>0.)
         {
             const double Delta=R.Z-PlateZ();
             const double Width=Front ? 28.1-.018*Delta*Delta : 34.7-.091*Delta*Delta;
@@ -266,7 +271,7 @@ struct Bumper
                 Span(39,Bottom,false,Side,End);
             }
         }
-        Mount(Trim,Plate);
+        if (!Wagon || Front) Mount(Trim,Plate);
     }
 };
 

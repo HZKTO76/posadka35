@@ -98,7 +98,7 @@ struct Cursor
         {
             // В верхней точке между фарами выбираем саму решётку.
             if (!Active()) return Focus(C,Kit,CameraSide);
-            // В 2110 и 2112 ступень между комплектом и решёткой отдана паре фар.
+            // В семействе 2110 между комплектом и решёткой выбираем пару фар.
             if (C.PairedHeadlights())
             {
                 if ((Direction==3 && Index==Kit) || (Direction==2 && Index==Headlight)) return Focus(C,Hood,Flip);

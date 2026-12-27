@@ -1,4 +1,4 @@
-// Оптика 2110 и 2112. Каждая пара запекается заново из штатных панелей partner.
+// Оптика 2110, 2111 и 2112. Каждая пара запекается заново из штатных панелей partner.
 #include "../Source/PosadkaBake/Private/P35Lineup.h"
 #include "../Source/PosadkaBake/Private/P35Arch.h"
 #include <cassert>
@@ -228,7 +228,7 @@ int Dark(const Lamp& L)
 int main(int argc,char** argv)
 {
     const std::filesystem::path Root=argc>1 ? argv[1] : "unreal/Content/PosadkaData";
-    for (int Id:{PosadkaLineup::Ten,PosadkaLineup::Twelve})
+    for (int Id:{PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve})
     {
         std::array<Lamp,3> Styles;
         for (int I=0;I<3;++I)

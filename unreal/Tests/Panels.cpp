@@ -39,11 +39,12 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{2,12,13,PosadkaLineup::Ten,PosadkaLineup::Twelve,PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
+    for (int V:{2,12,13,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
+                PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
         const int I=Profile(V,PosadkaLineup::Cars[V].Base);
         const auto P=PosadkaLineup::Layout(V).Light;
-        Require((I>=14 || I==2 || I==8) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
+        Require((I>=14 || I==2 || I==8 || I==10) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
                 std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
     }
     // Проём и передок кабриолета не зависят от формовки закрытых кузовов.
@@ -52,18 +53,19 @@ void CheckProfiles()
     Require(Cabrio.LensX==.454 && Cabrio.LensY==.562 && Cabrio.Grille==.280,"wrong cabriolet front");
     Require(Cut[8].Middle<Cut[2].Middle-.2 && Cut[2].Back< -1. &&
             Profile(13,4)!=Profile(4,4),"wrong Samara door geometry");
-    for (int V:{PosadkaLineup::Ten,PosadkaLineup::Twelve})
+    for (int V:{PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve})
     {
         Name=PosadkaLineup::Cars[V].Spec.Type;
         const int I=Profile(V,PosadkaLineup::Cars[V].Base);
         const auto& S=Shapes[I];
-        const bool Hatch=V==PosadkaLineup::Twelve;
-        Require(std::abs(100.*(S.RearBumper+S.FrontBumper)-(Hatch ? 417. : 426.5))<.001,"wrong overhangs");
+        const bool Hatch=V==PosadkaLineup::Twelve,Wagon=V==PosadkaLineup::Eleven;
+        const double Length=Wagon ? 428.5 : Hatch ? 417. : 426.5;
+        Require(std::abs(100.*(S.RearBumper+S.FrontBumper)-Length)<.001,"wrong overhangs");
         Panel Lid;
         Lid.Hit(I,12,{0.,.63,-S.RearBumper},{0,0,1},14.,.17);
-        const Vec Pivot{0.,Hatch ? 1.3865 : 1.032,Hatch ? -1.234 : -1.4316};
+        const Vec Pivot=Wagon ? Vec{0.,1.39,-1.71} : Hatch ? Vec{0.,1.3865,-1.234} : Vec{0.,1.032,-1.4316};
         Require(Lid.Moving && Norm(Lid.Pivot-Pivot)<.00001,"lid hinge outside aperture");
-        Require(std::abs(Lid.Joint[0].At.Z+S.DeckEdge-.027)<.00001,"latch outside lid");
+        Require(std::abs(Lid.Joint[0].At.Z+S.DeckEdge-(Wagon ? .0774 : .027))<.00001,"latch outside lid");
         Lid.Axis.Mode=1;
         Lid.Pitch=.58;
         const Pose Open=Lid.Local(12);
@@ -73,7 +75,16 @@ void CheckProfiles()
             Require(Norm(Open.Origin+Open.Apply(Pin)-Pin)<.00001,"hinge moved with glass");
         }
         const Vec Latch=Lid.Joint[0].At;
-        Require((Open.Origin+Open.Apply(Latch)).Y>Latch.Y+.38,"lid did not rise");
+        const Vec Lift=Open.Origin+Open.Apply(Latch)-Latch;
+        Require(Lift.Y>(Wagon ? .30 : .38),"lid did not rise");
+        if (Wagon)
+        {
+            Require(I==10 && Norm(Latch-Vec{0.,.532,-2.024})<.00001,"wagon latch drift");
+            Require(Lift.Z<-.34 && std::abs(Lid.Joint[2].At.X-.41)<.00001,"wagon tailgate hinge drift");
+            Require(std::abs(Lid.Half.X-.5541)<.00001,"wagon tailgate width includes rear lights");
+            const Vec Visor=Open.Origin+Open.Apply({0.,1.403,-1.70});
+            Require(Visor.Z> -1.70 && Visor.Y<1.40,"wagon visor crossed roof");
+        }
         Lid.Joint[1].Broken=true;
         const auto Tilt=Lid.Local(12);
         const Vec Last=Lid.Joint[2].At;

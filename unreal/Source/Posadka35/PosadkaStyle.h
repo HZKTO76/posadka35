@@ -447,7 +447,7 @@ struct Catalog
         return Id=="color" || Id=="finish" || Id=="wrap" || Id=="wrapOpacity" || Id.rfind("wrap.",0)==0;
     }
 
-    // На 2110 и 2112 блок-фары сохраняют собственный выбор, в том числе
+    // У семейства 2110 блок-фары сохраняют собственный выбор, в том числе
     // при возврате из пресета к предыдущему комплекту кузова.
     static bool PresetPart(const std::string& Id)
     {

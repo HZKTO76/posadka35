@@ -95,6 +95,7 @@ struct Card
                 if (CanPaintBody && C.HasBodyKit())
                 {
                     Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+                        VehicleIndex==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
                         VehicleIndex==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" :
                         C.SamaraBody() ? "Enter    Тюнинг «Самары»" : C.CompactBody ? "Enter    Тюнинг Matiz" :
                         "Enter    Обвес «Нивы»",true,C.BodyKitSection());
@@ -107,13 +108,15 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,12,13,PosadkaLineup::Ten,PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
+                                         PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
                     {
                         const int Shift=Target-VehicleIndex;
                         if (Shift && std::abs(Shift)<std::abs(Delta))
                         {
                             Delta=Shift;
                             HintText=Target==PosadkaLineup::Twelve ? "Обвесы доступны на «Двенашке»" :
+                                Target==PosadkaLineup::Eleven ? "Обвесы доступны на 2111" :
                                 Target==PosadkaLineup::Ten ? "Обвесы доступны на «Десятке»" :
                                 PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
                                 Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";

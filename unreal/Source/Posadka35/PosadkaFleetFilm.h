@@ -18,7 +18,7 @@ inline PosadkaOrbit::View View(int Face,int Variant)
         // объектива. Смещаем цель к корме, чтобы она не попала под ленту.
         Plan.T.Y=(1.13*Half.X-61.+std::max(0.,Half.Z-77.))*.01;
         Plan.T.Z=-.0062*Half.X;
-        // Взгляд со стороны передка открывает скат капотов 2110, 2112, 2114 и 2115.
+        // Взгляд со стороны передка открывает скат капотов семейства 2110, 2114 и 2115.
         // С кормы луч мог дважды проходить через лист над фарами.
         if (PosadkaLineup::TenFamily(Variant) || PosadkaLineup::Samara2(Variant))
         {
@@ -58,7 +58,7 @@ inline constexpr Skin Bodies[]={
     {85.2,220,215,-93,33,143.5,-143,101,100,213,{97,97,93,86,76,68}},
     {84.8,200,193,-99,39,151.5,-146,103,104,193,{102,103,103,99,87,76}},
     {86.2,220,215,-93,33,146.8,-143,103,100,213,{98,98,94,87,76,68}},
-    {85,214,210,-181,29,150.4,-190,101,100,207,{95,95,91,88,80,72}},
+    {82.35,213.5,215.,-176.,31.,142.,-201.4,99.32,100.17,203.96,{97.22,91.94,86.62,81.42,77.34,71.8}},
     {83.2,204,199,15,26,137,-125,95,98,199,{94,94,88,79,74,65}}, // 2108 кабриолет
     {81.2,204,204,-175,50,164,-202,104,102,203,{110,110,108,106,104,101}},
     {81.5,206,202,-97,42,145.5,-129,97,82,205,{97,98,96,94,87,79}},
@@ -163,6 +163,15 @@ inline double Top(const Skin& B,Vec P,int Id)
         std::size_t I=1;
         while (I+1<std::size(Rows) && P.X>Rows[I].X) ++I;
         Roof=std::lerp(Level(Rows[I-1]),Level(Rows[I]),Fraction(Rows[I-1].X,Rows[I].X,P.X));
+        if (Id==PosadkaLineup::Eleven && P.X< -27.)
+        {
+            // Длинный лист крыши под рейлингами переходит в козырёк
+            // пятой двери. Стекло оставляем непрерывным для перетаскивания.
+            const double Lip=.62*Smooth(-170.,Rear,P.X);
+            const double LongRoof=B.Height-1.7*Smooth(-35.,-169.,P.X)-.00098*std::min(A*A,3600.)-Lip;
+            Roof=std::lerp(Roof,LongRoof,Smooth(-27.,-31.,P.X));
+            return std::lerp(B.Deck,Roof,Fraction(B.DeckFrom,Rear,P.X));
+        }
         if (Hatch && P.X<Rear)
         {
             // Короткая окрашенная полка пятой двери под спойлером.
@@ -269,9 +278,26 @@ inline double Side(const Skin& B,Vec P,int Id)
     if (PosadkaLineup::TenFamily(Id))
     {
         const double Back=Smooth(0.,-63.,P.X);
-        return B.Side-3.*Smooth(64.,33.,P.Z)-4.63*Smooth(35.,19.,P.Z)
+        const double Door=B.Side-3.*Smooth(64.,33.,P.Z)-4.63*Smooth(35.,19.,P.Z)
             -.65*Smooth(64.,79.,P.Z)-3.78*Smooth(79.+3.2*Back,95.+3.2*Back,P.Z)
             -.37*Smooth(22.,69.,std::abs(P.X))*Smooth(52.,62.,P.Z)*(1.-Smooth(66.,81.,P.Z));
+        if (Id!=PosadkaLineup::Eleven || P.X>=-100.) return Door;
+        // Над задней аркой борт универсала уходит внутрь под боковым
+        // окном. Сечения сняты по наружной поверхности панелей 0 и 3.
+        const double D=-P.X;
+        const double Corner=std::pow(Fraction(175.,200.,D),2.55);
+        const double Belt=82.8-3.1*Smooth(121.,165.,D)+.7*Smooth(164.,175.,D)-10.7*Corner;
+        const double Neck=79.5-6.*Smooth(122.,175.,D)-10.7*Corner;
+        const double T=Smooth(155.,174.,D)-.33*Smooth(175.,188.,D);
+        const double Quarter=std::lerp(Belt,Neck,Smooth(80.-8.*T,98.-4.*T,P.Z));
+        const double Top=77.-4.78*Smooth(108.,189.3,D)-.46*std::max(0.,P.Z-98.);
+        const double Slope=std::lerp(Quarter,Top,Smooth(94.,100.,P.Z)*Smooth(195.,184.,D));
+        const double Depth=1.54*Smooth(49.,41.,P.Z)+.96*Smooth(41.,30.,P.Z)+
+            4.68*Smooth(30.,24.,P.Z)*Smooth(156.,181.,D);
+        const double Turn=std::min(1.,std::max(0.,D-182.8)/(25.-Depth));
+        const double Apron=61.+(23.-Depth)*std::sqrt(1.-Turn*Turn);
+        const double Panel=std::lerp(Slope,Apron,Smooth(56.,54.,P.Z)*Smooth(150.,155.,D));
+        return std::lerp(Door,Panel,Smooth(100.,120.,D));
     }
     if (Id==PosadkaLineup::Fifteen)
         return B.Side-4.91*Smooth(50.,26.,P.Z)-3.47*Smooth(74.,92.,P.Z)
@@ -286,6 +312,45 @@ inline double Side(const Skin& B,Vec P,int Id)
         -3.45*Smooth(70.,96.,P.Z)-14.*Smooth(137.,166.,P.X)-7.*Smooth(-151.,-167.,P.X);
 }
 
+inline double WagonRear(const Skin& B,Vec P)
+{
+    const double A=std::abs(P.Y),Q=std::min(1.,A/61.);
+    const double H=P.Z+.30*Q*Q+.64*Fraction(61.,84.,A);
+    // У 2111 номер на двери. Высота верхней кромки бампера у центра
+    // уменьшена на 10,25 см, к фонарям она возвращается на прежний уровень.
+    const double Drop=10.25*Smooth(65.,55.,std::min(61.,A)+7.*Fraction(61.,84.,A));
+    if (H<56.-Drop)
+    {
+        // Сечения Stern от подворота под выпуском до погрузочной кромки.
+        struct Row { double Z,D; };
+        constexpr Row Rows[]={{22.94,10.78},{24.46,7.84},{26.97,4.13},
+            {29.22,4.15},{29.83,2.89},{32.13,2.36},{37.,1.85},{42.4,1.66},
+            {45.4,.74},{47.5,.085},{48.46,0.},{53.,.29},{54.93,.86},{55.57,2.18},{56.,4.45}};
+        const double Cut=3.47*Smooth(6.3,2.7,std::abs(P.Y-35.5));
+        const auto Height=[&](double Z)
+        {
+            return Z-Drop*Smooth(33.,56.,Z)+Cut*Smooth(29.37,24.,Z);
+        };
+        std::size_t I=1;
+        while (I+1<std::size(Rows) && H>Height(Rows[I].Z)) ++I;
+        const auto L=Rows[I-1],U=Rows[I];
+        const double D=std::lerp(L.D,U.D,Fraction(Height(L.Z),Height(U.Z),H));
+        const double C=Fraction(61.,84.-D,A);
+        return B.Rear-7.2*Q*Q-25.+(25.-D)*std::sqrt(1.-C*C);
+    }
+    // Наружный лист Eleven::Tail. Выше фонарей кромка уходит к стеклу,
+    // при этом полуширина двери плавно растёт с 55,6 до 64,6 см.
+    const double Z=H+1.01*Q*Q*Smooth(75.5,103.3,H);
+    const double Waist=Smooth(84.,99.32,Z);
+    const double U=std::min(1.,A/(55.6+9.*Waist));
+    const double Y=std::min(61.,A-9.*Waist*U);
+    const double Crown=std::max(0.,Z-80.5);
+    const double Sheet=210.55-7.2*Y*Y/3721.-.047*(Z-61.5)-.0017*Crown*Crown;
+    const double Pocket=Smooth(46.2,47.7,Z)*Smooth(62.,59.25,Z)*Smooth(33.8,27.5,A);
+    const double Lid=std::lerp(Sheet,203.4,Pocket)-1.13*Smooth(47.,46.2,Z);
+    return std::lerp(Lid,201.4-5.32*U*U,Waist);
+}
+
 inline double End(const Skin& B,Vec P,bool Front,int Id)
 {
     const double W=std::min(1.,std::abs(P.Y)/60.);
@@ -295,6 +360,7 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
         if (!Front) return B.Rear-6.6*T-2.7*W*W-5.*Smooth(40.,19.,P.Z);
         return B.Front-6.8*T-9.3*W*W*W-6.9*W*W*(1.-T)-5.*Smooth(40.,19.,P.Z);
     }
+    if (Id==PosadkaLineup::Eleven && !Front) return WagonRear(B,P);
     if (PosadkaLineup::TenFamily(Id))
     {
         // Подиум номера спереди и скруглённая ниша сзади. За пределами
@@ -394,11 +460,13 @@ inline bool Intersect(Vec Eye,Vec Ray,int Face,int Variant,Vec& P)
     // Поиск по глубине устойчив и на крутом спуске капота, где один
     // шаг от касательной плоскости давал большой сдвиг по длине кузова.
     double Far=Face==5 ? 45. : Outside-42.,Near=Outside;
-    // У самой кромки капота луч, направленный с кормы, может повторно
-    // пересечь подогнутый лист. В этом случае выбираем видимую точку.
-    if (Face==5 && PosadkaLineup::Samara(Variant) && Ray.X>1.e-6)
+    // У носа «Самары» и у края длинной крыши 2111 луч может повторно
+    // пересечь профиль. В этом случае выбираем видимую точку.
+    const bool Wagon=Variant==PosadkaLineup::Eleven;
+    if (Face==5 && ((PosadkaLineup::Samara(Variant) && Ray.X>1.e-6) || (Wagon && Ray.X< -1.e-6)))
     {
-        const Vec Rim=Eye+Ray*((195.-Eye.X)/Ray.X);
+        const double X=Wagon ? B.RoofFrom : 195.;
+        const Vec Rim=Eye+Ray*((X-Eye.X)/Ray.X);
         if (Rim.Z>Far && Rim.Z<Near && Rim.Z<=Height(Rim)+1.e-6) Far=Rim.Z;
     }
     for (int I=0;I<22;++I)

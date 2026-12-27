@@ -7,11 +7,11 @@
 
 namespace PosadkaSamara
 {
-// У 2112 свой файл, но до перехода на базу partner диски и эмаль
-// уже сохранялись в строке torp. Геометрия и тормоза используют новую базу.
+// У 2111 и 2112 свои файлы. До перехода на базу partner диски и эмаль
+// в каждом из них сохранялись в строке torp. Тормоза используют новую базу.
 inline constexpr int ProfileSlot(int Id,int Base)
 {
-    return Id==PosadkaLineup::Twelve ? PosadkaLineup::Torp : Base;
+    return Id==PosadkaLineup::Eleven || Id==PosadkaLineup::Twelve ? PosadkaLineup::Torp : Base;
 }
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
