@@ -1,6 +1,7 @@
 // c++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic unreal/Tests/BayDetails.cpp -o BayDetails
 // ./BayDetails [unreal/Content/PosadkaData/meshes/garage.p35 [out/garage.p35]]
 #include "../Source/PosadkaBake/Private/P35BayDetails.h"
+#include "../Source/Posadka35/PosadkaBayLight.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -169,6 +170,9 @@ void Validate(const FSection& In,const FSection& Out)
     for(int J=0;J<2;++J)
     {
         assert(Lights[J]>80);
+        const auto& Fixture=PosadkaBay::Fixtures[J];
+        assert(Fixture.X==(J?-52:48) && Fixture.Y==(J?185:-94));
+        assert(Fixture.AimX==Fixture.X && Fixture.Z==457 && Fixture.Shadow);
         assert((Right[J]+Left[J])*.5==(J?-52:48));
         assert(Right[J]-Left[J]==(In.Material==29 ? 249 : 255));
         assert(In.Material==29 ? Bottom[J]==463. : Bottom[J]>463.);
@@ -190,6 +194,10 @@ int main(int Argc,char** Argv)
     std::vector<FSection> Original;
     assert(!Parse(Raw,Original));
     std::vector<FRefinedSection> Storage;
+    auto BadAtlas=Original;
+    BadAtlas.at(9).Material=34;
+    assert(!DressBay(BadAtlas,Storage));
+    Storage.clear();
     auto Parts=Original;
     assert(DressBay(Parts,Storage));
     assert(!DressBay(Parts,Storage));
@@ -212,6 +220,7 @@ int main(int Argc,char** Argv)
         Vertices+=Part.NumVertices;
         Triangles+=Part.NumIndices/3;
     }
+    assert(Vertices<300000 && Triangles<200000);
     std::cout<<"Garage OK: "<<Vertices<<" vertices, "<<Triangles<<" triangles, "<<Data.size()<<" bytes\n";
     if(Argc==3)
     {

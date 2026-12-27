@@ -1,0 +1,66 @@
+"""Проверка PNG и изолированного кода Garage без установленного редактора."""
+import argparse
+import ast
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+IMPORTER = ROOT / 'Content/Python/make_materials.py'
+FOLDER = IMPORTER.parent / 'Workshop'
+
+
+def inputs():
+    # Не импортируем unreal и не запускаем код построения материалов.
+    tree = ast.parse(IMPORTER.read_text(encoding='utf-8'))
+    constants = {n.targets[0].id: n.value for n in tree.body
+                 if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    sizes = {k: (w, h) for k, w, h in ast.literal_eval(constants['WORKSHOP_MAPS']).values()}
+    for n in tree.body:
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
+            call = n.value
+            if ast.unparse(call.func) == 'WORKSHOP_SIZES.update':
+                sizes.update({kw.arg: ast.literal_eval(kw.value) for kw in call.keywords})
+    if sizes.keys() != {p.stem for p in FOLDER.glob('*.png')}:
+        raise ValueError('Набор текстур не совпадает с импортёром')
+    for name, size in sizes.items():
+        with (FOLDER / (name + '.png')).open('rb') as f:
+            if (f.read(16) != b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' or
+                    struct.unpack('>IIBB', f.read(10)) != (*size, 8, 6)):
+                raise ValueError(f'{name} должен быть RGBA8 {size}')
+    print('Workshop RGBA8 OK', sizes)
+    return ast.literal_eval(constants['WORKSHOP'])
+
+
+def shader(code, dxc):
+    # Интерфейс Custom node в make_materials.py. Все выходы оставляем
+    # активными, чтобы компилятор проверял и нормали, и отражения.
+    wrapper = """
+#define PIXELSHADER 1
+#define RAYTRACINGSHADER 0
+#define Texture2DSample(T,S,U) T.Sample(S,U)
+Texture2D Concrete, Mineral, Steel;
+SamplerState ConcreteSampler, MineralSampler, SteelSampler;
+float GarageRole, SourceRough, SourceMetal;
+float3 main(float4 Pigment : COLOR, float3 LocalCM : TEXCOORD0,
+            float3 Axis : TEXCOORD1, float2 Texcoord : TEXCOORD2,
+            float3 OriginalNormal : TEXCOORD3, out float2 Finish : SV_Target1,
+            out float3 NormalTS : SV_Target2) : SV_Target0
+{
+""" + code + "\n}\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'Garage.hlsl'
+        path.write_text(wrapper, encoding='utf-8')
+        subprocess.run([dxc, '-T', 'ps_6_6', '-E', 'main', '-WX', str(path),
+                        '-Fo', str(path.with_suffix('.dxil'))], check=True)
+    print('Garage ps_6_6 OK (isolated Custom node)')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dxc', help='Путь к DirectX Shader Compiler')
+    args = parser.parse_args()
+    source = inputs()
+    if args.dxc:
+        shader(source, args.dxc)

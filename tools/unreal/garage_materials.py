@@ -184,6 +184,32 @@ class Bay:
             self.scalar('Roughness', add(self.get('Roughness'), mul(.18, grime), lin(.06, -.12, dust)), .105, .98)
             self.scalar('Metallic', mul(self.get('Metallic'), lin(1., -.43, grime)), 0.)
             self.bump(dust, .00065)
+            # Локальные координаты обоих верстаков, как в GarageRole=4.
+            def inside(v, half):
+                return self.math("LESS_THAN", self.math("ABSOLUTE", v), half)
+            north = mul(self.math("GREATER_THAN", y, 8.72), inside(add(x, 3.49), 2.421))
+            east = mul(self.math("GREATER_THAN", x, 8.72), inside(add(y, -5.67), 2.421))
+            along = select(add(y, -5.67), lin(-3.49, -1., x), north)
+            depth = lin(10., -1., select(x, y, north))
+            top = mul(add(north, east), inside(add(z, -.995), .002), flat, inside(add(depth, -.72), .551))
+            ring = self.math('SQRT', add(self.math('POWER', add(along, -.7), 2.),
+                                         self.math('POWER', add(depth, -.82), 2.)))
+            oil = self.smooth(add(smudge, lin(-.095, .19, dust)), .32, .65)
+            vise = self.smooth(self.math('ABSOLUTE', along), 1.62, 2.)
+            rim = self.smooth(self.math('ABSOLUTE', add(ring, -.134)), .005, .023)
+            residue = self.math('MINIMUM', 1., add(mul(oil, lin(.61, .28, vise)), lin(.62, -.62, rim)))
+            cut = self.smooth(depth, 1.22, 1.27)
+            paint = mix((.86, .83, .79), (.18, .12, .08), residue, 'MIX')
+            board = mul(add(north, east), inside(add(depth, -.32), .002), inside(add(z, -1.73), .69))
+            def square(v):
+                t = lin(-.5, 1., self.math('FRACT', lin(.5, 25., v)))
+                return mul(t, t)
+            cell = self.math('SQRT', add(square(along), square(z)))
+            hole = mul(board, lin(1, -1, self.smooth(cell, .074, .15)))
+            put(mb['Base Color'], mix(mix(self.get('Base Color'), paint, top), lin(1., -.82, hole)))
+            self.scalar('Roughness', add(self.get('Roughness'), mul(top, add(mul(-.18, residue), mul(-.21, cut)))))
+            self.scalar('Metallic', mul(add(self.get('Metallic'), mul(top, cut, .42)), lin(1., -1., mul(top, residue))), 0.)
+            self.bump(mul(-1., hole), .001)
 
 
 def laminate(mat, opacity):

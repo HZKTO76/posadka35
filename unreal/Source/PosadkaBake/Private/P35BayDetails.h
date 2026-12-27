@@ -1,5 +1,5 @@
 // Оборудование поста 35. Запекается один раз в геометрию мастерской.
-// Металл, краска и резина используют существующий MI_1 с параметрами в UV0.
+// Металл, краска и резина используют существующий MI_Garage_1 с параметрами в UV0.
 #pragma once
 #include "P35Refine.h"
 #include <array>
@@ -976,8 +976,9 @@ class Builder
         for(double H=.3;H<Length-.4;H+=.52+UnitNoise()*.21)
         {
             const V P=A+AxisZ*H;
-            Rod(P+V{-.36,.26,0},P+V{.38,.23,.18},.32+UnitNoise()*.11,
-                UnitNoise()<.3 ? Iron:Steel,6);
+            const Coat Scale=UnitNoise()<.3 ? Iron:Steel;
+            const double Radius=.32+UnitNoise()*.11;
+            Rod(P+V{-.36,.26,0},P+V{.38,.23,.18},Radius,Scale,6);
         }
     }
 
@@ -1089,6 +1090,7 @@ public:
         Base={-798,-167,0}; Extinguisher();
         Equipment();
         Fittings();
+        DryingRack();
     }
 };
 // В исходном P35M сварены стенд, два верстака и их упрощённый инструмент.
