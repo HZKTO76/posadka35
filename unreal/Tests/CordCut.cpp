@@ -138,7 +138,7 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
     {
         auto& S=Parts[Index];
         Cut::Mesh M;
-        M.Nodes.reserve(S.NumVertices+11000); // тот же запас, что в ReadSection
+        M.Nodes.reserve(S.NumVertices+Cut::ExtraNodes); // тот же запас, что в ReadSection
         for (unsigned K=0;K<S.NumVertices;++K) M.Nodes.push_back(Decode(S.Vertex(K)));
         M.Indices.resize(S.NumIndices);
         std::memcpy(M.Indices.data(),S.Indices,sizeof(std::uint32_t)*S.NumIndices);
