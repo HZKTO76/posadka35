@@ -17,7 +17,10 @@ def inputs(source=None):
     tree = ast.parse(IMPORTER.read_text(encoding='utf-8'))
     constants = {n.targets[0].id: n.value for n in tree.body
                  if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
-    sizes = {k: (w, h) for k, w, h in ast.literal_eval(constants['WORKSHOP_MAPS']).values()}
+    data = ast.literal_eval(constants['WORKSHOP_MAPS'])
+    albedo = ast.literal_eval(constants['WORKSHOP_ALBEDO'])
+    maps = {**data, **albedo}
+    sizes = {k: (w, h) for k, w, h in maps.values()}
     for n in tree.body:
         if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
             call = n.value
@@ -26,6 +29,9 @@ def inputs(source=None):
     if sizes.keys() != {p.stem for p in FOLDER.glob('*.png')}:
         raise ValueError('Набор текстур не совпадает с импортёром')
     colors = ast.literal_eval(constants['WORKSHOP_COLORS'])
+    if (len(maps) != len(data) + len(albedo) or len(sizes) != len(maps) + 3 or
+            {k for k, _, _ in albedo.values()} != {*colors, 'g_labels'}):
+        raise ValueError('Неверное разделение цветовых и линейных входов')
     scans = set(colors) | {k + '_nr' for k in colors}
     if not scans.issubset(sizes) or any(sizes[k] != sizes[k + '_nr'] for k in colors):
         raise ValueError('Нет парных карт цвета и рельефа')
@@ -50,7 +56,7 @@ def inputs(source=None):
             raise ValueError('Кладка должна покрывать только кирпичную стену')
         print('Garage source MI OK', roles)
     print('Workshop RGB8 / RGBA8 OK', sizes)
-    return ast.literal_eval(constants['WORKSHOP']), list(ast.literal_eval(constants['WORKSHOP_MAPS']))
+    return ast.literal_eval(constants['WORKSHOP']), list(maps)
 
 
 def shader(code, maps, dxc):

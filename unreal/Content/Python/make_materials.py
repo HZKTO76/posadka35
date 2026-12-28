@@ -260,20 +260,23 @@ return clamp(SourceRough*rubber,.63,1.0);
 #   Concrete — шероховатость, потёртости и следы масла, неоднородность.
 #   Mineral — нормаль XY, контраст каменной крошки из A исходной карты.
 #   Steel — высота, шероховатость и металлическое покрытие.
+# Линейные данные рельефа и износа, отдельно от входов с декодированием sRGB.
 WORKSHOP_MAPS = {"Concrete": ("g_concrete", 2048, 2048), "Mineral": ("g_mineral", 512, 512),
-                 "Steel": ("g_steel", 512, 256), "Labels": ("g_labels", 1024, 1024),
-                 "Slab": ("g_slab", 2048, 2048), "SlabNR": ("g_slab_nr", 2048, 2048),
-                 "Plaster": ("g_plaster", 1024, 1024), "PlasterNR": ("g_plaster_nr", 1024, 1024),
-                 "Enamel": ("g_enamel", 1024, 1024), "EnamelNR": ("g_enamel_nr", 1024, 1024),
-                 "Brick": ("g_brick", 1024, 1024), "BrickNR": ("g_brick_nr", 1024, 1024)}
+                 "Steel": ("g_steel", 512, 256), "SlabNR": ("g_slab_nr", 2048, 2048),
+                 "PlasterNR": ("g_plaster_nr", 1024, 1024), "EnamelNR": ("g_enamel_nr", 1024, 1024),
+                 "BrickNR": ("g_brick_nr", 1024, 1024)}
+WORKSHOP_ALBEDO = {"Labels": ("g_labels", 1024, 1024), "Slab": ("g_slab", 2048, 2048),
+                    "Plaster": ("g_plaster", 1024, 1024), "Enamel": ("g_enamel", 1024, 1024),
+                    "Brick": ("g_brick", 1024, 1024)}
+WORKSHOP_INPUTS = {**WORKSHOP_MAPS, **WORKSHOP_ALBEDO}
 
 # Скан в sRGB и пара к нему в линейном пространстве. RG задаёт XY
 # нормали OpenGL, B хранит шероховатость. Альфа в сканах не используется.
 WORKSHOP_COLORS = ("g_slab", "g_plaster", "g_brick", "g_enamel")
 WORKSHOP_SCANS = WORKSHOP_COLORS + tuple(k + "_nr" for k in WORKSHOP_COLORS)
-WORKSHOP_SRGB = WORKSHOP_COLORS + ("g_wall", "g_poster", "g_labels")
+WORKSHOP_SRGB = {key for key, _, _ in WORKSHOP_ALBEDO.values()} | {"g_wall", "g_poster"}
 
-WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_MAPS.values()}
+WORKSHOP_SIZES = {key: (w, h) for key, w, h in WORKSHOP_INPUTS.values()}
 WORKSHOP_SIZES.update(g_wall=(2048, 2048), g_wall_n=(2048, 2048), g_poster=(2048, 1024))
 
 # Свет на двух границах воздух/стекло. Слой клея у триплекса близок по
@@ -1340,6 +1343,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         raise FileNotFoundError("Нет прозрачной текстуры t_clear.png для наклеек")
     library = {}
     pending = []
+    bad_maps = []
     names = set()
     for file in files:
         name = file.stem
@@ -1372,7 +1376,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             channels = 2 if name in WORKSHOP_SCANS else 6
             if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
                     struct.unpack_from(">IIBB", data, 16) != (w, h, 8, channels)):
-                raise ValueError(f"{name} — неверный формат PNG {w}×{h}, тип {channels}")
+                bad_maps.append(f"{name} — неверный формат PNG {w}×{h}, тип {channels}")
+                continue
             preset = "garage-data-v1-"
         stamp = preset + hashlib.sha256(data).hexdigest()
         if texture and ASSETS.get_metadata_tag(texture, STAMP) == stamp:
@@ -1385,6 +1390,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         )
         pending.append((name, stamp, task, ui))
 
+    if bad_maps:
+        raise ValueError("\n".join(bad_maps))
     if pending:
         tools.import_asset_tasks([task for _, _, task, _ in pending])
     for name, stamp, task, ui in pending:
@@ -1936,7 +1943,7 @@ return float2(SourceRough, SourceMetal);""",
         axis = transform(axis, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1440, 1240)
         pins = dict(Pigment=rgb, Tint=vertex, Texcoord=uv, LocalCM=position, Axis=axis, OriginalNormal=tangent_normal,
                     SourceRough=rough, SourceMetal=metal, GarageRole=scalar("GarageRole", 0., -1360, 1530))
-        for number, (key, (asset, _, _)) in enumerate(WORKSHOP_MAPS.items()):
+        for number, (key, (asset, _, _)) in enumerate(WORKSHOP_INPUTS.items()):
             pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1370, 1770 + number*255,
                              parameter_name="Workshop" + key, texture=workshop[asset],
                              sampler_type=(sampler.SAMPLERTYPE_COLOR if asset in WORKSHOP_SRGB
