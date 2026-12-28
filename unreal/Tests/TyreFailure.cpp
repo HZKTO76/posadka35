@@ -161,8 +161,9 @@ int LoadTest(double Ratio,double Pressure,double Speed,int Hz,bool Log=false)
     {
         const int J=Frame*(120/Hz)+Sub+1;
         const double Turns=std::abs(Speed)*StepTime/(2.*std::numbers::pi*R.D.Spec.WheelRadius);
-        R.Spin[1]+=Turns*2.*std::numbers::pi;
-        R.D.Tyres.Work(1,Turns,Ratio,0.,R.Spin[1]+Wheelhouse::Down);
+        const double Arc=std::copysign(Turns*2.*std::numbers::pi,Speed);
+        R.D.Tyres.Work(1,Turns,Ratio,0.,R.Spin[1]+Wheelhouse::Down,Arc,0.);
+        R.Spin[1]+=Arc;
         if (Log && (J==1 || J%120==0 || R.D.Tyres.Mask)) Trace("overload",J,R);
         if (R.D.Tyres.Mask)
         {

@@ -74,9 +74,10 @@ struct Damage
             Carcass[I].Rupture(Failure::Pinch,1.+(Compression-Section)/.025,LocalAngle))
             Mask|=1u<<I;
     }
-    void Work(int I,double Turns,double LoadRatio,double AbrasionJ,double LocalAngle)
+    void Work(int I,double Turns,double LoadRatio,double AbrasionJ,double FloorAngle,
+              double Sweep,double PinchOffset)
     {
-        if (!Overturned && Carcass[I].Work(Turns,LoadRatio,Air[I],AbrasionJ,LocalAngle))
+        if (!Overturned && Carcass[I].Work(Turns,LoadRatio,Air[I],AbrasionJ,FloorAngle,Sweep,PinchOffset))
             Mask|=1u<<I;
     }
     bool Leaking() const
