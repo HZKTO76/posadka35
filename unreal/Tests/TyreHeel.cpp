@@ -119,13 +119,13 @@ void Run(const fs::path& Root,const std::string& Profile,int Side)
         M.Nodes.assign(T.Data.Nodes.begin(),T.Data.Nodes.end());
         M.Indices=T.Data.Indices;
         const auto Start=std::clock();
-        const bool Open=Cut::Open(M,Side,Flange,Angle,Tear,true,false,Trail);
+        const bool Open=Cut::Open(M,Side,Flange,Angle,Tear,true,false,Trail,true);
         const auto Middle=std::clock();
         const bool Heel=Open && Cut::SupportHeel(M,Side,Flange);
         const auto End=std::clock();
         Check(Heel,"missing cut or heel");
         Mesh Ref=T.Data;
-        Check(Cut::Open(Ref,Side,Flange,Angle,Tear,true,false,Trail),"missing reference");
+        Check(Cut::Open(Ref,Side,Flange,Angle,Tear,true,false,Trail,true),"missing reference");
         if (First) { Corrupt(Ref,Side); First=false; }
         Validate(Ref,M,Side);
         Reject(M,Side,Flange); // повторный вызов вне замера

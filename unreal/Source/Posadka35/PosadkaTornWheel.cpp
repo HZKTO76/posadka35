@@ -122,7 +122,7 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
         {
             Rubber.Add(Sections.Num());
             const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,
-                Type==Layer::Stamped,Type==Layer::Ink,bTrail);
+                Type==Layer::Stamped,Type==Layer::Ink,bTrail,bSupportHeel);
             if (Type!=Layer::Ink && !Changed) return nullptr;
             if (!bBare && bSupportHeel && Type==Layer::Stamped)
                 bHeel=SupportHeel(Shape,Side,Flange);

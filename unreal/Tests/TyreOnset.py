@@ -35,6 +35,7 @@ def source():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--partial", action="store_true", help="1.02 times the fresh sidewall threshold")
     args = parser.parse_args()
     flags = ["-O1", "-g1", "-no-pie", "-fsanitize=address,undefined",
              "-fno-sanitize-recover=all"] if args.sanitize else ["-O3"]
@@ -45,10 +46,11 @@ def main():
         subprocess.run([os.getenv("CXX", "g++"), "-std=c++20", *flags, "-Wall", "-Wextra", "-Wshadow",
                         "-Werror", "-pedantic", "-ITests", "-ISource/Posadka35", "-ISource/PosadkaBake/Private",
                         str(path), "-o", str(exe)], check=True)
-        rows = subprocess.check_output([str(exe)], text=True).splitlines()
-    print("id,side,wet,camber,tick,wear,height,drop,flange,width,scale,nx,axis,nz,air,loss,shift,angle,arc,weight")
+        rows = subprocess.check_output([str(exe)]+(["partial"] if args.partial else []), text=True).splitlines()
+    print("id,side,wet,camber,tick,wear,height,drop,flange,width,scale,nx,axis,nz,air,loss,shift,angle,arc,weight"+
+          (",tear,speed" if args.partial else ""))
     batch = 264+132+66
-    if len(rows) != batch*120:
+    if len(rows) != batch*(24 if args.partial else 120):
         raise ValueError("incomplete test")
     for i in range(0, len(rows), batch):
         trace = rows[i:i+264]

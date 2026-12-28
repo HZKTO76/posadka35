@@ -152,7 +152,7 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
         Stats.Before+=S.NumIndices/3;
         Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print,Trail) && Unchanged(M,S),"zero changed geometry");
         const auto Start=std::clock();
-        const bool Change=Cut::Open(M,Side,Flange,Angle,Amount,Stamped,Print,Trail);
+        const bool Change=Cut::Open(M,Side,Flange,Angle,Amount,Stamped,Print,Trail,Heel);
         if (Change && Heel && !Print)
             Check(Stamped && Cut::SupportHeel(M,Side,Flange),"heel profile mismatch");
         Stats.CPU+=1.e6*double(std::clock()-Start)/CLOCKS_PER_SEC;
