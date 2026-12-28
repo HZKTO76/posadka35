@@ -110,6 +110,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
     for (int32 I=0; I<4; ++I)
     {
         Toe[I]=Spin[I]=Travel[I]=0.;
+        SupportDrop[I]=-1.;
         Shift[I]=FVector::ZeroVector;
     }
     const auto& C=PosadkaLineup::Layout(Variant);
@@ -567,6 +568,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         FHitResult Hit;
         ProbeOffset[I]=Offset;
         RimFloor[I].Z=0.;
+        SupportDrop[I]=-1.;
         // Только для обнажённой заводской штамповки. У дорог и грунта
         // один M_Road, различаем их параметром из make_materials.py.
         Params.bReturnFaceIndex=Drive.Tyres.Bare(I) && PosadkaLineup::PressedDisc(Variant) &&
@@ -764,6 +766,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
                 HubNormal(I,Tilt,N),Spin[I]);
             const double Metal=PosadkaTyres::RimPlane::Stroke(Radius,RimFloor[I].PlaneDot(Base),Along,Mount.Z+Shift[I].Z);
             Travel[I]=PosadkaTyres::RimPlane::Support(Drive.Tyres,I,Travel[I],Metal);
+            // Запоминаем только потерю радиуса. При ремонте нельзя вернуть
+            // ход, который забрали перекос кузова или упор подвески.
+            const double Full=Drive.RestStroke((RoadZ[I]-Base.Z)/Vertical,Shift[I].Z,true);
+            SupportDrop[I]=FMath::Max(0.,Full-Travel[I]);
         }
     }
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.

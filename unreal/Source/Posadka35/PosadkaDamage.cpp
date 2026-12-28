@@ -328,10 +328,12 @@ void APosadkaCar::Repair()
     const double Up=RoadRotation().Quaternion().GetUpVector().Z;
     for (int32 I=0;I<4;++I)
     {
-        const double BareDrop=Before.Bare(I) ? WheelBase(I).Z-
-            PosadkaTyres::MetalHeight(Before,Variant,I,Ride.Camber(I)) : -1.;
+        double Drop=SupportDrop[I];
+        if (Drop<0. && Before.Bare(I))
+            Drop=(WheelBase(I).Z-PosadkaTyres::MetalHeight(Before,Variant,I,Ride.Camber(I)))/FMath::Max(.1,Up);
         Travel[I]=PosadkaTyres::RepairedTravel(Drive,Before,I,Travel[I],
-            bParked || !bInitialized,ContactPatch[I],Up,BareDrop);
+            bParked || !bInitialized,ContactPatch[I],Up,Drop);
+        SupportDrop[I]=-1.;
         SetMount(I,Rest[I]);
     }
     BindDamage();

@@ -194,14 +194,16 @@ inline double StandTravel(const PosadkaDrive::State& Drive,double Lower,double S
 }
 
 inline double RepairedTravel(const PosadkaDrive::State& Drive,const Damage& Before,int I,
-                             double Stroke,bool Parked,bool Grounded,double Up,double BareDropCM=-1.)
+                             double Stroke,bool Parked,bool Grounded,double Up,double MeasuredCM=-1.)
 {
     // В мастерской и после возвращения с крыши старый ход не соответствует опоре.
     // На дороге сохраняем действующий перекос стоек и возвращаем высоту шины.
     if (Parked || Before.Overturned) return 0.;
     if (!Grounded || !(Before.Mask&(1u<<I))) return Stroke;
-    const double Drop=(Before.Bare(I) && BareDropCM>=0. ? BareDropCM :
-        Before.Collapse(I)*100.*Drive.Spec.WheelRadius)/std::max(.1,Up);
+    // Замер уже вдоль стойки. Второй раз делить его на вертикальную
+    // проекцию нельзя. Для прокола без опоры на диск остаётся старый расчёт.
+    const double Drop=MeasuredCM>=0. ? MeasuredCM :
+        Before.Collapse(I)*100.*Drive.Spec.WheelRadius/std::max(.1,Up);
     return std::clamp(Stroke+Drop,-100.*Drive.Rebound(),100.*Drive.Compression());
 }
 }
