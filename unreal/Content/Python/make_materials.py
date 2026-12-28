@@ -433,6 +433,13 @@ float freeWall = smoothstep(.4,1.4,radius-FlangeCM)*(riseCM/(riseCM+.5));
 // Keep a longer flat contact in the centre than at the shoulder.
 float tread = .5+.5*smoothstep(1.5,6.,wallY);
 float push = max(0.,gapCM)+.125*widthCM*freeWall*tread*rolling*rolling;
+// A perfectly flat chord can round opposing tread edges onto the same
+// line in float32. Retain a 0.2% slope away from the radial support.
+// Fade out before the fully parted casing rolls onto its outer edge.
+// Keep the section through the axle at its original height.
+if (PatchHeel > .5)
+    push += .002*(1.-smoothstep(.65,1.,TearAmount))*smoothstep(0.,.3,riseCM)
+          * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
