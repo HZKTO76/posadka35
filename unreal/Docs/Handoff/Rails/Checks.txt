@@ -1,0 +1,71 @@
+UE 5.6 source headers, standalone Linux C++20. No Win64 result.
+g++ (Debian 14.2.0-19) 14.2.0
+Coachwork / classic parts (-Og), before final shortening of the 2103 tabs
+ClassicSedans PASS
+ClassicFrontKit PASS
+SixFront PASS
+EarlyClassic PASS
+Troyka PASS
+TroykaFront PASS
+ClassicRails final seating 12/12. Coachwork --samara=100 and 200 reuse the factory beam as in BakeSamaraKits.
+GrilleClearance PASS
+BumperLoads PASS
+BumperLoads.csv: 134/216 released
+  mounted: 622/640 crossing rows, 481819 triangle pairs
+  release: 58/134 crossing rows, 23796 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 619/640 crossing rows, 319199 triangle pairs
+  release: 44/134 crossing rows, 6527 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+Loose contacts per step: 27 removed, 0 new
+BumperClearance PASS
+PlateMount PASS
+HoodClearance PASS
+ReleaseRange PASS
+speed: crossing rows / pairs / later pairs / peak release travel in cm
+17.4: 9 / 1043 / 0 / 11.029 -> 5 / 523 / 0 / 11.029
+18.4: 7 / 498 / 0 / 11.779 -> 5 / 483 / 0 / 11.780
+19.4: 9 / 140 / 0 / 13.343 -> 8 / 131 / 0 / 13.343
+20.4: 12 / 448 / 0 / 14.220 -> 11 / 443 / 0 / 14.220
+21.4: 14 / 694 / 0 / 15.200 -> 13 / 693 / 0 / 15.200
+ReleaseFleet PASS
+ReleaseFleet.csv: 3276 rows, 9 crossing rows, 140 triangle pairs (0 after the release step)
+ReleaseFleet.csv: 3276 rows, 8 crossing rows, 131 triangle pairs (0 after the release step)
+Body contacts per step: 1 removed, 0 new
+BumperStrain PASS
+Field PASS
+DebrisFleet PASS
+Folds PASS
+DebrisOverlap PASS
+PanelClock PASS
+480 Hz wall70: 24 models, 21922 substeps, no bumper / grille crossings once both were released.
+Additional checks on the development revision
+Panels PASS
+granit 1.9618 0.994 0.9695 0.6609 0.707 0.945967 26 265
+dps 2.16 1 0.98 0.706 0.727 0.94492 26 199
+CrashFields PASS
+LampPose PASS
+BodyField PASS
+PanelLive PASS
+PanelPairs PASS
+RepeatImpact PASS
+Foundation PASS
+SoftFleet PASS
+Pursuit PASS
+Roadblock PASS
+SpikeRun PASS
+TyreDamage PASS
+Pair PASS
+DebrisCity PASS
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+PanelClock PASS
+DebrisBody PASS
+Drive PASS
+PanelHull PASS
