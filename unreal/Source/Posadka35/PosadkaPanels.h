@@ -1578,10 +1578,45 @@ private:
             D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
         }
         if (I!=1 && I!=6 && I!=7) return D;
-        const auto Move=ClearTyre(I,Fit,P,D);
+        auto Move=ClearTyre(I,Fit,P,D);
         if (I==1) return Move;
+        const auto& T=Fit.Wheels[I-6];
+        if (T.Load>0.)
+        {
+            // Сжатая полка у стойки ложится поверх передней двери.
+            // Сравниваем с ходом каркаса в том же узле после поворота
+            // крыла. Уже отогнутую наружу кромку обратно не тянем.
+            const double Side=I==6 ? -1. : 1.;
+            const auto& Opening=Cut[ModelId];
+            const double Along=P.X-100.*Opening.Front;
+            // Длины изгиба оценены по вырезам P35M. Для профиля ДПС
+            // упор в стойку действует и при отрыве бампера. У остальных
+            // уцелевшая верхняя опора остаётся у пояса. У Tico загиб
+            // начинается выше короткого нижнего пера арки.
+            const double Lap=ModelId==6 ? Fade(Along-8.,25.) :
+                Fade(Along,ModelId==12 ? 10. : 21.);
+            double Lower=1.;
+            if (ModelId!=6 && !Fit.Joined)
+                Lower=Fade(std::max(79.,100.*Opening.Belt-20.)-P.Z,20.);
+            else if (ModelId==15)
+                Lower=Fade(64.-P.Z,20.);
+            const double Span=Lap*Lower*Fade(P.Z-100.*Opening.Belt,22.)*
+                Fade(100.*Opening.Side-Side*P.Y-10.,21.);
+            if (Span>0.)
+            {
+                const auto& R=Fit.Sheet;
+                const auto V=P+Move;
+                const Vec Q=R.Origin*100.+R.Apply({-V.Y,V.Z,V.X});
+                const double Push=std::max(0.,P.X+Base.X-Q.Z);
+                const double Out=Side*(-Q.X-P.Y-Base.Y);
+                const double Gap=std::min(ModelId==6 ? 9. : 10.,2.5*Push);
+                const double Lift=T.Load*Span*std::max(0.,Gap-Out)*Fade(3.-Push,3.);
+                const Vec Shift={-Side*Lift,0.,0.};
+                Move=Move+Point{Shift.Dot(R.Forward),-Shift.Dot(R.Right),Shift.Dot(R.Up)};
+            }
+        }
         const auto Gap=Move-Base;
-        const double Travel=15.8+Fit.Wheels[I-6].Pull;
+        const double Travel=15.8+T.Pull;
         return Gap.Dot(Gap)>Travel*Travel ? Base+Gap*(Travel/Gap.Length()) : Move;
     }
 public:
@@ -1593,6 +1628,43 @@ public:
     }
     const PosadkaDamage::Field& Foundation(const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Buffer) const
     {
+        if (ModelId==6)
+        {
+            // Штатный передок двух вариантов ДПС (профиль 6).
+            // Шина нагружает нижнюю часть стойки, пока свободный край
+            // крыла скользит поверх внешней панели. Положение колеса
+            // берём из исходного поля до поправки, как и в AtStrut.
+            constexpr double Radius=28.48;
+            const double X=100.*Cut[ModelId].Front,Y=100.*Cut[ModelId].Side;
+            Point Center[2]{};
+            double Load[2]{};
+            for (int J=0;J<2;++J)
+            {
+                const auto H=PosadkaDamage::StockHub(6,J);
+                const auto D=PosadkaDamage::AtStrut(Shared,J,PosadkaDamage::StrutSite(J,H));
+                Center[J]=H+Point{D.Shift.X,D.Shift.Y,0.};
+                Load[J]=Fade(5.-D.Shift.Length(),3.);
+            }
+            if (!(Load[0]>0. || Load[1]>0.)) return Shared;
+            if (!Buffer.Overlay(Shared,{X-15.,0.,45.},{65.,100.,44.},[&](Point P,Point V)
+            {
+                const int J=P.Y>0. ? 1 : 0;
+                const double W=Load[J]*Fade(X-P.X-5.,48.)*Fade(P.X-X-5.,32.)*
+                    Fade(P.Z-44.,24.)*Fade(Y-std::abs(P.Y)-10.,25.);
+                if (W>0.)
+                {
+                    const Point Pin{X,J ? Y : -Y,P.Z};
+                    const auto Edge=Pin+Shared.At(Pin);
+                    const double Height=Edge.Z-Center[J].Z;
+                    // Задняя касательная, скруглённая по высоте.
+                    // Запас на загиб стойки и интерполяцию 4 см.
+                    const double Rear=Center[J].X-Radius+Height*Height/(2.*Radius);
+                    V.X-=W*std::clamp(Edge.X-Rear+4.,0.,14.);
+                }
+                return V;
+            })) return Shared;
+            return Buffer;
+        }
         if (!HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
         if (ModelId==3)
         {

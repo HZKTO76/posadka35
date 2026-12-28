@@ -5,6 +5,7 @@
 // На ровной опоре ход подвески компенсирует Shift.Z. Колёса не вращаются
 // вокруг осей качения. --lock добавляет угол обеим передним ступицам.
 // --strict требует чистый зазор с панелями 2,8,9 после смещения ступиц.
+// --doors контролирует оба передних колеса и передние двери 10,11.
 // --folds проверяет металлическую ветвь CRASH_SHIFT на указанных панелях.
 #include "BumperTrials.h"
 #include "HubTyre.h"
@@ -79,7 +80,7 @@ struct TrialSetup
     int Id,Side,Ticks=15;
     std::string Kind;
     double Speed,Lock=0.;
-    bool Folds=false,Strict=false;
+    bool Folds=false,Strict=false,Doors=false;
 };
 
 Frame Impact(const TrialSetup& A,Bodies& Car,int Model)
@@ -161,7 +162,9 @@ bool Run(const TrialSetup& A,char** Paths)
             {
                 const auto [T0,R0,B0]=Stock[K];
                 const auto [T1,R1,B1]=Live[K];
-                if (A.Strict && Tick && (K==2 || K==8 || K==9) && (T1 || R1 || B1)) Good=false;
+                const bool Guard=A.Strict && (K==2 || K==8 || K==9);
+                const bool Sill=A.Doors && N<2 && (K==10 || K==11);
+                if (Tick && (Guard || Sill) && (T1 || R1 || B1)) Good=false;
                 std::cout<<A.Id<<','<<A.Kind.substr(2)<<','<<A.Speed<<','<<A.Side<<','<<Tick<<','<<N<<','<<K<<','
                     <<Meshes[K].Mode<<','<<C.X<<','<<C.Y<<','<<C.Z<<','<<D.Toe<<','<<Steer<<','
                     <<T0<<','<<R0<<','<<B0<<','<<T1<<','<<R1<<','<<B1<<','
@@ -180,7 +183,7 @@ try
     if (argc<9)
     {
         std::cerr<<"HubClearance runtime fleet wheels brakes variant --post|--load|--corner m_s side "
-            "[--steps N] [--lock radians] [--strict] [--folds]\n";
+            "[--steps N] [--lock radians] [--strict] [--doors] [--folds]\n";
         return 2;
     }
     TrialSetup A{std::stoi(argv[5]),std::stoi(argv[8]),15,argv[6],std::stod(argv[7])};
@@ -190,6 +193,7 @@ try
         if (Arg=="--steps" && I+1<argc) A.Ticks=std::stoi(argv[++I]);
         else if (Arg=="--lock" && I+1<argc) A.Lock=std::stod(argv[++I]);
         else if (Arg=="--folds") A.Folds=true;
+        else if (Arg=="--doors") A.Doors=true;
         else if (Arg=="--strict") A.Strict=true;
         else return 2;
     }
