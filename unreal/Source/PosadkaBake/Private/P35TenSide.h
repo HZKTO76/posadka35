@@ -13,13 +13,13 @@ constexpr Finish Edge{0x111416,.52f,.06f},Rubber{0x090b0d,.62f,.04f},
 
 // Контур лючка правого крыла с утопленной выемкой под палец.
 // Середину оставляем окрашенной тем же материалом, что и четверть.
-inline bool Fuel(const FRefinedSection& Paint,FRefinedSection& Trim)
+inline bool Fuel(const FRefinedSection& Paint,FRefinedSection& Trim,bool Priora=false)
 {
-    constexpr double X=-140.2,Z=67.38;
+    const double X=Priora ? -145.3 : -140.2,Z=Priora ? 70.1 : 67.38;
     const FactoryDetails::Patch Side(Paint,1,X,Z);
     FactoryDetails::Detail Door{Trim,Side,1,X,Z};
     SamaraDoors::Track Outline;
-    Outline.Make({{{-9.43,-6.21},{9.43,-6.21},{9.43,6.21},{-9.43,6.21}}},-1,1.84);
+    Outline.Make({{{-9.43,-6.21},{9.43,-6.21},{9.43,6.21},{-9.43,6.21}}},-1,Priora ? 3.15 : 1.84);
     struct Line {double Shift,Height;Finish F;};
     constexpr Line Rim[]={{.27,-.16,Edge},{.22,.063,Edge},{.14,.085,Gap},
         {-.112,.096,Gap},{-.18,.11,Lip},{-.227,-.13,Lip}};

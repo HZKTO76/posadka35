@@ -478,7 +478,8 @@ static bool Bake(const FString& File,int32& SplitCount)
 
 // Руль уже вырезан при экспорте панелей. Метку отделения даём только
 // неподвижной части кузова моделей 1…6, без повторного SplitSteering.
-static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Imported=false,int32 Part=-1)
+static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Imported=false,int32 Part=-1,
+                      bool DonorOnly=false)
 {
     TArray<uint8> Bytes;
     std::vector<FSection> Sections;
@@ -507,7 +508,8 @@ static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Impo
     if (!Imported && (!Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Sections,Refined) ||
                       !Coachwork::ShapeBody(Model,Refined) || !Coachwork::Finish(Model,Sections,Refined))) return false;
     if (!Imported) Coachwork::MarkGlass(Sections,Refined);
-    if (Part>=0 && !BakeVersions(Model,Part,Sections,Refined)) return false;
+    if (Part>=0 && !Imported && !BakeVersions(Model,Part,Sections,Refined)) return false;
+    if (DonorOnly) return true;
     if (!Imported && !Lineup::Build(Model,Part>=0 ? Part : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Refined)) return false;
     if (!Imported && !BakeSamaraKits(Model,Part,Sections,Refined)) return false;
     return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes);
@@ -577,7 +579,19 @@ int32 UPosadkaBakeCommandlet::Main(const FString& Params)
         for (int32 Part=0; Part<15; ++Part)
         {
             const FString File=Panels / FString::Printf(TEXT("%s_%d.p35"),*Body,Part);
-            if (!PosadkaBake::BakePanel(File,Model,Part==0 ? Model : 0,PosadkaBake::CustomBody(File,Body),Part))
+            const bool Imported=PosadkaBake::CustomBody(File,Body);
+            // 2170 и 2114 из GLB не имеют заводских швов, на которые
+            // опираются 2110, 2111, 2112, 2115, 21099 и Lanos.
+            if (Imported && (Model==PosadkaLineup::Priora || Model==PosadkaLineup::Torp))
+            {
+                const FString Donor=FPaths::GetPath(Panels) / TEXT("donors") / FPaths::GetCleanFilename(File);
+                if (!PosadkaBake::BakePanel(Donor,Model,Part==0 ? Model : 0,false,Part,true))
+                {
+                    UE_LOG(LogPosadkaBake, Error, TEXT("Invalid donor %s. Re-import with sketch_vehicle.py --copy-data."),*Donor);
+                    return 1;
+                }
+            }
+            if (!PosadkaBake::BakePanel(File,Model,Part==0 ? Model : 0,Imported,Part))
             {
                 UE_LOG(LogPosadkaBake, Error, TEXT("Cannot bake body panel %s"),*File);
                 return 1;

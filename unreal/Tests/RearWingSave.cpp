@@ -7,9 +7,9 @@
 namespace
 {
 using namespace PosadkaStyle;
-constexpr int Kalina=PosadkaLineup::Kalina,Ten=PosadkaLineup::Ten;
+constexpr int Priora=PosadkaLineup::Priora,Kalina=PosadkaLineup::Kalina,Ten=PosadkaLineup::Ten;
 constexpr int Matiz=PosadkaLineup::Matiz,Niva=PosadkaNiva::Model;
-constexpr int Sedans[]={Kalina,13,Ten};
+constexpr int Sedans[]={Priora,Kalina,13,Ten};
 static_assert(PosadkaSamara::Parts.size()==3 && PosadkaSamara::RearWing.Count==3);
 
 void Init(FleetWheels& Garage,const Catalog& Source,int Id,bool Factory=true)
@@ -78,8 +78,13 @@ void Versions(const Catalog& Source)
     Set(F,"spoiler",1);
     Init(F,Source,Kalina);
     Set(F,"spoiler",2);
+    const auto Previous=F.Encode();
+    Init(F,Source,Priora);
+    Set(F,"spoiler",2);
+    assert(F.Restore(Previous) && F.Menu.Installed.at("spoiler")==0 && F.Encode()==Previous);
+    Set(F,"spoiler",2);
     const auto V7=F.Encode();
-    assert(V7.find("headlights vaz2110 2\nspoiler granit 2\nspoiler vaz21099 1\nspoiler vaz2110 2\nend ")!=V7.npos);
+    assert(V7.find("headlights vaz2110 2\nspoiler partner 2\nspoiler granit 2\nspoiler vaz21099 1\nspoiler vaz2110 2\nend ")!=V7.npos);
     FleetWheels Loaded;
     assert(Loaded.Restore(V7));
     Init(Loaded,Source,Matiz);
@@ -142,7 +147,7 @@ void Validate(const Catalog& Source)
     Reject(Signed(Truncated));
     for (const char* Row:{"spoiler vaz21099 -1","spoiler vaz21099 0","spoiler vaz21099 3",
         "spoiler vaz21099 01","spoiler vaz21099 2 0","spoiler vaz21099 4294967296","spoiler vaz2112 1",
-        "spoiler matiz 2","spoiler partner 1","spoiler granit 1\nspoiler granit 2",
+        "spoiler matiz 2","spoiler partner 3","spoiler partner 1\nspoiler partner 1","spoiler granit 1\nspoiler granit 2",
         "spoiler vaz2110 1\nspoiler vaz21099 2","spoiler granit 2\nheadlights granit 2"})
         Reject(Signed(Truncated+Row+"\n"));
     auto WrongVersion=Saved.substr(0,Saved.rfind("end "));
@@ -170,7 +175,7 @@ void Capacity(const Catalog& Source)
         F.Commit();
     }
     const auto Max=F.Encode();
-    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1100 && Max.size()<=FleetWheels::MaxBytes);
+    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1152 && Max.size()<=FleetWheels::MaxBytes);
     FleetWheels Copy;
     assert(Copy.Restore(Max) && Copy.Encode()==Max);
     std::cout<<"RearWingSave: v1-v7, independent sedans, full profile "<<Max.size()<<" bytes\n";

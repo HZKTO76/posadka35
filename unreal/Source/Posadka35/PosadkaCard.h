@@ -138,7 +138,8 @@ struct Card
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
                 if (CanPaintBody && C.HasBodyKit())
                 {
-                    Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+                    Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Priora ? "Enter    Тюнинг «Приоры»" :
+                        VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
                         VehicleIndex==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
                         VehicleIndex==PosadkaLineup::Ten ? "Enter    Тюнинг «Десятки»" :
                         VehicleIndex==PosadkaLineup::Kalina ? "Enter    Тюнинг «Калины»" :
@@ -154,7 +155,7 @@ struct Card
                 if (CanPaintBody)
                 {
                     for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
-                                         PosadkaLineup::Kalina,PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,
+                                         PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Eleven,12,13,PosadkaLineup::Ten,
                                          PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
                     {
                         const int Shift=Target-VehicleIndex;
@@ -164,6 +165,7 @@ struct Card
                             HintText=Target==PosadkaLineup::Twelve ? "Обвесы доступны на «Двенашке»" :
                                 Target==PosadkaLineup::Eleven ? "Обвесы доступны на 2111" :
                                 Target==PosadkaLineup::Ten ? "Обвесы доступны на «Десятке»" :
+                                Target==PosadkaLineup::Priora ? "Обвесы доступны на «Приоре»" :
                                 Target==PosadkaLineup::Kalina ? "Обвесы доступны на «Калине»" :
                                 PosadkaLineup::SamaraKit(Target) ? "Обвесы доступны на «Самаре»" :
                                 Target==PosadkaNiva::Model ? "Обвес доступен на «Ниве»" : "Обвесы доступны на Matiz";

@@ -19,7 +19,7 @@ inline constexpr std::array<Model,24> Cars{{
     {PosadkaDrive::Fleet[1],1,1,-1,""},
     {PosadkaDrive::Fleet[2],2,2,-1,""},
     {PosadkaDrive::Fleet[3],3,3,-1,"ТАЗ 2114 «Торпеда»"},
-    {PosadkaDrive::Fleet[4],4,4,-1,"ТАЗ 2170 «Приора»"},
+    {{"partner",1090,98,1.50,2.492,.285,52,1.,true},4,4,-1,"ТАЗ 2170 «Приора»"},
     {{"granit",1080,81,1.5,2.47,.285,46,.98,true},5,5,-1,"ТАЗ 1118 «Калина»"},
     {PosadkaDrive::Fleet[6],6,6,-1,"ТАЗ 2110 ДПС"},
     {{"vaz2111",1040,89,1.50,2.492,.285,48,.98,true},4,4,0x476772,"ТАЗ 2111 «Универсал»"},
@@ -53,16 +53,17 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3, Kalina=5, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
-inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Eleven || Id==Twelve; }
+inline constexpr int SamaraBase=2, Torp=3, Priora=4, Kalina=5, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
+inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Eleven || Id==Twelve || Id==Priora; }
+inline constexpr bool Rim14(int Id) { return Id==Priora || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id) || Id==Kalina; }
-// У 2109 и 2114 сменный импорт заменяет исходные точки крепления.
+// У 2109, 2114, 2170 и 1118 сменный импорт заменяет исходные точки крепления.
 // Производные кузова 2108, 21099, 2110, 2111, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
-    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina));
+    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina && Id!=Priora));
 }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
@@ -108,6 +109,13 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     {
         L=PosadkaFleet::Detail::Make("lanos",407.4,167.8,143.2,20.,93.,
             {203.7,83.9,71.6},{207.,51.,62.},{-207.,65.,76.},0);
+    }
+    if (Id==Priora)
+    {
+        auto Body=PosadkaFleet::Detail::Make(L.Id,435.,168.,142.,0,0,
+            {218.4,84.,71.},{219.6,67.3,63.85},{-221.4,63.06,72.36},L.SteeringFirst);
+        Body.Driver=L.Driver; Body.Pivot=L.Pivot;
+        return Body;
     }
     if (TenFamily(Id))
     {
@@ -169,6 +177,7 @@ inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || SamaraRim(Id) |
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {
     if (Id==Kalina) return {I<2 ? 128. : -119.,(I%2 ? 1 : -1)*(I<2 ? 71.5 : 70.5),28.08};
+    if (Id==Priora) return {I<2 ? 130.6 : -118.6,(I%2 ? 1 : -1)*(I<2 ? 70.5 : 69.),28.08};
     if (TenFamily(Id)) return {I<2 ? 130.6 : -118.6,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (SamaraRim(Id)) return {I<2 ? 129. : -117.,(I%2 ? 1 : -1)*(I<2 ? 70. : 68.5),28.08};
     if (Id==Tico) return {I<2 ? 101.5 : -132.,(I%2 ? 1 : -1)*(I<2 ? 61. : 60.),26.04};

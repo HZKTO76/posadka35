@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "PosadkaDynamics.h"
+#include "PosadkaLineup.h"
 #include "PosadkaRide.h"
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
@@ -35,9 +36,10 @@ public:
 
     // Обе смены режима сбрасывают накопленную скорость, включая возврат после телепорта.
     void SetParked(bool bNewParked);
-    bool SetModel(int32 Index,int32 Version=-1);
+    bool SetModel(int32 Index,int32 Version=-1,bool bLocalWheels=false);
     int32 VersionIndex() const { return Variant; }
     int32 ModelIndex() const { return VehicleIndex; }
+    bool SplitWheels() const { return !bImportedWheels && PosadkaLineup::SplitRims(Variant); }
     void SetRoadWetness(float Wetness);
     bool LoadBody();
     bool LoadSuspension();
@@ -147,6 +149,7 @@ private:
     double Accumulator = 0;
     bool bParked = true;
     bool bRackFitted = false;
+    bool bImportedWheels = false;
     bool bInitialized = false;
 
     void Step(FVector& Position, const PosadkaDrive::Controls& Input);

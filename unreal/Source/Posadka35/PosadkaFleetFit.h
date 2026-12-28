@@ -71,7 +71,7 @@ private:
         const auto& P=C.Visible();
         return C.FactoryHubs && !P.at(PosadkaStyle::WheelKey("rims",Rear)) &&
             !P.at(PosadkaStyle::WheelKey("tyre",Rear)) &&
-            (Variant==PosadkaLineup::Twelve ? !P.at(PosadkaStyle::WheelKey("rimSize",Rear)) : C.Diameter(Rear)==C.FactorySize);
+            (PosadkaLineup::Rim14(Variant) ? !P.at(PosadkaStyle::WheelKey("rimSize",Rear)) : C.Diameter(Rear)==C.FactorySize);
     }
 
 public:
@@ -207,7 +207,8 @@ public:
                             // Верх шины прячется за кромкой. При выносе
                             // колеса наружу ограничивает уже низкий фальц.
                             const double T=std::clamp((V-77.)/1.28,0.,1.);
-                            Height=std::lerp(Height,std::min(Height,24.1-.0042*U*U),T);
+                            const double Flange=Variant==PosadkaLineup::Priora ? 33.1-.0144*U*U : 24.1-.0042*U*U;
+                            Height=std::lerp(Height,std::min(Height,Flange),T);
                         }
                         Cap=std::min(Cap,Height-Z*Ct-Y*Width*St-Gap);
                     }

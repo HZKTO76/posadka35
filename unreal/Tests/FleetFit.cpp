@@ -69,7 +69,10 @@ void Verify(const Motion& Ride,const PosadkaStyle::Catalog& C,const Fit& Map,int
                 {
                     assert(Gap<=35.65);
                     if (std::abs(P.Y)>78.35)
-                        assert(P.Z<=52.38-.0034*(P.X-Hub.X)*(P.X-Hub.X));
+                    {
+                        const double DX=P.X-Hub.X;
+                        assert(P.Z<=(Id==PosadkaLineup::Priora ? 61.4-.0142*DX*DX : 52.38-.0034*DX*DX));
+                    }
                 }
                 else assert(Gap<=35.65);
             }
@@ -122,7 +125,7 @@ void TenReview(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const
     C.Close();
     for (bool Rear:{false,true})
     {
-        C.Installed.at(WheelKey("rims",Rear))=Id==PosadkaLineup::Twelve ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21);
+        C.Installed.at(WheelKey("rims",Rear))=PosadkaLineup::Rim14(Id) ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21);
         for (auto Key:{"tyre","disc","caliper"}) C.Installed.at(WheelKey(Key,Rear))=1;
     }
     const Setup Tune{{Kit==1 ? 135 : 120,0,0,0,3,Kit==1 ? 4 : 5}};
@@ -180,7 +183,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     if (PosadkaLineup::PressedDisc(Id))
     {
         const bool Samara=PosadkaLineup::SamaraRim(Id);
-        const bool Twelve=Id==PosadkaLineup::Twelve;
+        const bool Twelve=PosadkaLineup::Rim14(Id);
         const auto Disc=[&](int K,int Size) { return Twelve && Size==2 ? PosadkaFactory::TwelveRim(K) :
             Samara ? PosadkaFactory::Samara(K,Size) :
             PosadkaFactory::Daewoo(Id==PosadkaLineup::Tico,K,Size); };
@@ -192,14 +195,14 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         assert(std::abs(Base-PosadkaLineup::Cars[Id].Spec.Base*100)<.01);
         if (Samara)
         {
-            const bool Kalina=Id==PosadkaLineup::Kalina;
-            assert(C.WheelCenters[0].Y==(Kalina ? 71.5 : 70.) && C.WheelCenters[1].Y==(Kalina ? 70.5 : 68.5));
+            const bool Kalina=Id==PosadkaLineup::Kalina,Priora=Id==PosadkaLineup::Priora;
+            assert(C.WheelCenters[0].Y==(Kalina ? 71.5 : Priora ? 70.5 : 70.) && C.WheelCenters[1].Y==(Kalina ? 70.5 : Priora ? 69. : 68.5));
             const bool Ten=PosadkaLineup::TenFamily(Id);
             assert(PosadkaLineup::WheelWidthScale(Id)==(Kalina || Ten ? 17.5 : 16.5)/17.85);
             assert(PosadkaFactory::PressedTyre(Id,1)==(Twelve ? "stock_vaz2112_tyre_r" :
                    Kalina || Ten ? "stock_lanos_tyre_r" : "stock_samara_tyre_r"));
             const auto CarLayout=PosadkaLineup::Layout(Id);
-            assert(CarLayout.Parked.X==(Kalina ? 202. : Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
+            assert(CarLayout.Parked.X==(Kalina ? 202. : Priora ? 218.4 : Id==13 ? 213. : (Id==3 || Id==PosadkaLineup::Eleven) ? 215. : Id==15 ? 218. : Ten ? 213.5 : 207.5) &&
                    CarLayout.Parked.Y==(Kalina ? 83.8 : Ten ? 84. : 82.5));
             assert(CarLayout.Driver.X==PosadkaFleet::Cabin(PosadkaLineup::Cars[Id].Source).Driver.X);
         }
@@ -243,7 +246,8 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
         // задними проставками край колеса выходит под сам фальц.
         const Setup Out{{50,0,0,20,0,0}};
         const auto Extended=Body.Solve(Out,C,0,0);
-        assert(Extended.Drop> -5. && Extended.Drop< -4.7);
+        if (Id==PosadkaLineup::Priora) assert(Extended.Drop>4.0 && Extended.Drop<4.25);
+        else assert(Extended.Drop> -5. && Extended.Drop< -4.7);
         assert(Standard.MaxDrop>6.8 && Standard.MaxDrop<7.1);
     }
     const auto Angled=Body.Solve(Lean,C,0,0);

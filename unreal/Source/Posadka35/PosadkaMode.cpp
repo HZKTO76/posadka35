@@ -61,6 +61,21 @@ FVector ReadVector(const TArray<TSharedPtr<FJsonValue>>& A)
     return FVector(A[0]->AsNumber(), A[1]->AsNumber(), A[2]->AsNumber());
 }
 
+bool ValidLocalWheel(const TSharedPtr<FJsonValue>& Entry,int32 Corner,double Radius)
+{
+    const TSharedPtr<FJsonObject>* Wheel=nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Position=nullptr;
+    FString Mesh;
+    if (!Entry || !Entry->TryGetObject(Wheel) || !*Wheel ||
+        !(*Wheel)->TryGetStringField(TEXT("model"),Mesh) || Mesh.IsEmpty() ||
+        !(*Wheel)->TryGetArrayField(TEXT("position"),Position) || Position->Num()!=3) return false;
+    FVector P;
+    for (int32 I=0;I<3;++I)
+        if (!(*Position)[I] || !(*Position)[I]->TryGetNumber(P[I])) return false;
+    return !P.ContainsNaN() && P.X*(Corner<2 ? 1. : -1.)>=50. &&
+        P.Y*(Corner%2 ? 1. : -1.)>=30. && FMath::Abs(P.Z-Radius)<2.;
+}
+
 AActor* MakeGroup(UWorld* World, const FVector& Origin)
 {
     AActor* Group = World->SpawnActor<AActor>();
@@ -147,6 +162,16 @@ void APosadkaMode::BeginPlay()
         {
             Error=FString::Printf(TEXT("Не совпадают кузов и ходовая машины %d. Проверьте world.json"),I+1);
             return;
+        }
+        if (I && Config->HasField(TEXT("localOverride")))
+        {
+            const auto& Wheels=Config->GetArrayField(TEXT("wheels"));
+            for (int32 K=0;K<4;++K)
+                if (!ValidLocalWheel(Wheels[K],K,Spec.WheelRadius*100.))
+                {
+                    Error=FString::Printf(TEXT("Проверьте модель и координаты колеса %d у импортированной машины %d в world.json"),K+1,I+1);
+                    return;
+                }
         }
     }
     if (!LoadCatalog())
@@ -652,12 +677,16 @@ void APosadkaMode::SelectCar(int32 Index)
     Hood={};
     Mounted={};
     Car->Panels({});
-    if (!Car->SetModel(Selection,Variant))
+    const auto& Config = Cars[Selection]->AsObject();
+    // Внешняя 2114 или 2170 поставляется со своими цельными колёсами.
+    // Производные версии с отдельной штамповкой используют свои ступицы.
+    const bool FactoryShell=!Config->HasField(TEXT("localOverride"));
+    const bool Imported=Selection && !FactoryShell && (Variant==Selection || !PosadkaLineup::SplitRims(Variant));
+    if (!Car->SetModel(Selection,Variant,Imported))
     {
         Error=TEXT("Не удалось восстановить состояние кузова");
         return;
     }
-    const auto& Config = Cars[Selection]->AsObject();
     for (auto* Component : FleetPanels) Component->DestroyComponent();
     FleetPanels.Reset();
     for (auto* Needle:GaugeNeedles) Needle->DestroyComponent();
@@ -693,8 +722,7 @@ void APosadkaMode::SelectCar(int32 Index)
             return;
         }
     }
-    const bool FactoryDash=PosadkaLineup::Samara(Variant) &&
-        (Variant!=2 || !Config->HasField(TEXT("localOverride")));
+    const bool FactoryDash=PosadkaLineup::Samara(Variant) && (Variant!=2 || FactoryShell);
     for (int32 I=0; FactoryDash && I<PosadkaSamaraDials::Count(Variant); ++I)
     {
         auto* Needle=Place(Car->Body,TEXT("samara_pointer"),false,Error);
@@ -715,12 +743,12 @@ void APosadkaMode::SelectCar(int32 Index)
         Parts.Add(Rim);
     }
     const bool Compact=Variant==PosadkaLineup::Matiz;
-    const int32 Cover=PosadkaLineup::PressedDisc(Variant) ? Variant : 0;
+    const int32 Cover=!Imported && PosadkaLineup::PressedDisc(Variant) ? Variant : 0;
     const auto& Wheels = Config->GetArrayField(TEXT("wheels"));
     const auto Mount=[&](int32 I)
     {
         const auto Hub=PosadkaLineup::Hub(I,Variant);
-        if (PosadkaLineup::CustomHubs(Variant)) return FVector(Hub.X,Hub.Y,Hub.Z);
+        if (!Imported && PosadkaLineup::CustomHubs(Variant)) return FVector(Hub.X,Hub.Y,Hub.Z);
         const auto& WheelSet=Cars[Entry.Source]->AsObject()->GetArrayField(TEXT("wheels"));
         return ReadVector(WheelSet[I]->AsObject()->GetArrayField(TEXT("position")));
     };
@@ -738,9 +766,8 @@ void APosadkaMode::SelectCar(int32 Index)
         const FVector P=Mount(I);
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
-    const bool Imported=!PosadkaLineup::SplitRims(Variant) && Config->HasField(TEXT("localOverride"));
     if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover,
-        !Config->HasField(TEXT("localOverride")),PosadkaLineup::Offroad(Variant)))
+        FactoryShell,PosadkaLineup::Offroad(Variant)))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -826,8 +853,10 @@ bool APosadkaMode::CheckFleetWheels()
         SyncWheels();
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
-        if (!Error.IsEmpty() || Fitted.Num()!=10*ModifiedAxles+OriginalHubs*(PosadkaLineup::SplitRims(Variant) ? 2 : 1)) return false;
-        const bool SeparateTyre=PosadkaLineup::SplitRims(Variant);
+        const bool SeparateTyre=Car->SplitWheels();
+        if (Car->bImportedWheels && (SeparateTyre || FleetWheels.Menu.FactoryHubs || FleetWheels.Menu.HasBodyKit()))
+            return false;
+        if (!Error.IsEmpty() || Fitted.Num()!=10*ModifiedAxles+OriginalHubs*(SeparateTyre ? 2 : 1)) return false;
         PosadkaTyres::Damage Expected;
         if (SeparateTyre || (Mask&1)) Expected.SetRim(0,(Mask&1) ? 0 : FleetWheels.Menu.FactorySize);
         if (SeparateTyre || (Mask&2)) Expected.SetRim(1,(Mask&2) ? RearSize : FleetWheels.Menu.FactorySize);
@@ -853,6 +882,13 @@ bool APosadkaMode::CheckFleetWheels()
             if (!Stock || Stock->GetAttachParent()!=Car->Wheels[K] || Stock->IsVisible()==Modified) return false;
             if (!Modified)
             {
+                if (Car->bImportedWheels)
+                {
+                    const auto& Config=Data->GetArrayField(TEXT("vehicles"))[Selection]->AsObject();
+                    const auto& Wheel=Config->GetArrayField(TEXT("wheels"))[K]->AsObject();
+                    const FName ExpectedMesh(*(TEXT("SM_")+Wheel->GetStringField(TEXT("model"))));
+                    if (!Stock->GetStaticMesh() || Stock->GetStaticMesh()->GetFName()!=ExpectedMesh) return false;
+                }
                 if (SeparateTyre)
                 {
                     auto* Rubber=Stock->GetMaterial(0);
@@ -1051,7 +1087,7 @@ void APosadkaMode::SyncWheels()
     // на каждой оси отдельно сжимается только материал шины.
     for (int32 Axle=0;Axle<2;++Axle)
     {
-        if (PosadkaLineup::SplitRims(Variant) || !Stock[Axle])
+        if (Car->SplitWheels() || !Stock[Axle])
             Car->Drive.Tyres.SetRim(Axle,Menu.Diameter(Axle!=0));
         else Car->Drive.Tyres.RimRadius[Axle]=0.;
     }
@@ -1947,7 +1983,7 @@ void APosadkaMode::CheckWorld()
         for (int32 K=0; K<4; ++K)
         {
             FVector Expected=ReadVector(Mounts[K]->AsObject()->GetArrayField(TEXT("position")));
-            if (PosadkaLineup::CustomHubs(I))
+            if (!Car->bImportedWheels && PosadkaLineup::CustomHubs(I))
             {
                 const auto Hub=PosadkaLineup::Hub(K,I);
                 Expected=FVector(Hub.X,Hub.Y,Hub.Z);

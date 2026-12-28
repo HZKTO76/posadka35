@@ -26,6 +26,7 @@ inline constexpr bool HasFog(int Id,int Style)
 }
 inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
 {
+    if (Id==PosadkaLineup::Priora) return {207.,42.4,29.45};
     if (Id==PosadkaLineup::Kalina) return {190.,64.,33.};
     if (PosadkaLineup::TenFamily(Id))
     {
@@ -49,7 +50,7 @@ inline constexpr Part Headlamps[]={{"headlights",5,3},{"headlights",6,3}};
 inline constexpr Part RearWing{"spoiler",14,3};
 inline constexpr bool HasSpoiler(int Id)
 {
-    return Id==PosadkaLineup::Kalina || Id==13 || Id==PosadkaLineup::Ten;
+    return Id==PosadkaLineup::Priora || Id==PosadkaLineup::Kalina || Id==13 || Id==PosadkaLineup::Ten;
 }
 inline constexpr const Part* ForPanel(int Panel)
 {

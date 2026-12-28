@@ -200,7 +200,7 @@ void Gallery(Card UI,Catalog C)
 void Factory(const Catalog& Source,int Id)
 {
     // Номера ячеек в атласе независимы от порядка машин в каталоге.
-    constexpr int Standard[]={0,23,28,28,24,28,24,28,24,29,23,23,28,28,28,28,30,29,29,24,25,23,26,27};
+    constexpr int Standard[]={0,23,28,28,30,28,24,28,24,29,23,23,28,28,28,28,30,29,29,24,25,23,26,27};
     static_assert(std::size(Standard)==PosadkaLineup::Count);
     FleetWheels F;
     const auto Center=[&](int AxleIndex)
@@ -225,7 +225,7 @@ void Factory(const Catalog& Source,int Id)
         assert(C.Index==-1 && C.IsFittedAxle(2,false) && C.IsFittedAxle(5,true));
         assert(!C.IsFitted(2) && !C.IsFitted(5));
         int Expected=Standard[Id];
-        if (Id==PosadkaLineup::Twelve && Size) Expected=28;
+        if (Standard[Id]==30 && Size) Expected=28;
         if ((Id==20 || Id==22 || Id==23) && (Size==1 || Size==3)) Expected=31;
         const auto Both=Images(UI,C);
         const bool Split=Expected!=Standard[Id];
@@ -273,8 +273,8 @@ void Factory(const Catalog& Source,int Id)
         assert(C.IsFitted(0) && C.IsFittedAxle(2,false) && C.Installed.at("rimSize.rear")==Size);
         C.Close();
     }
-    // У 2112 при замене только покрышки ставится обычная штамповка «Самары».
-    if (Id==PosadkaLineup::Twelve)
+    // У 2112 и 2170 при замене только покрышки ставится обычная штамповка «Самары».
+    if (Standard[Id]==30)
     {
         C.Installed["rimSize.rear"]=0;
         C.Installed["tyre.rear"]=1;

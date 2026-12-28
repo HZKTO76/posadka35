@@ -23,8 +23,8 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // Полный v7 вмещает девять комплектов, четыре пары фар и три спойлера.
-    static constexpr std::size_t MaxBytes=1152;
+    // Полный v7 вмещает десять комплектов, пять пар фар и четыре спойлера.
+    static constexpr std::size_t MaxBytes=1280;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
               bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true,bool Offroad=false)
@@ -93,7 +93,7 @@ struct FleetWheels
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
             Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск. Шесть радиальных окон колпака, четыре болта на окружности 100 мм." :
-                Cover==PosadkaLineup::Twelve ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
+                PosadkaLineup::Rim14(Cover) ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
                 PosadkaLineup::TenFamily(Cover) || Cover==PosadkaLineup::Kalina ?
                     "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
                 Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
@@ -110,8 +110,8 @@ struct FleetWheels
             {
                 auto& OriginalSize=Next.Slots[Next.SectionOf("rimSize")].Options.front();
                 OriginalSize.Name=Cover==PosadkaLineup::Tico ? "Штатный R12" :
-                    Cover==PosadkaLineup::Twelve ? "Штатный R14" : (Compact || Samara) ? "Штатный R13" : "Штатный";
-                if (Cover==PosadkaLineup::Twelve)
+                    PosadkaLineup::Rim14(Cover) ? "Штатный R14" : (Compact || Samara) ? "Штатный R13" : "Штатный";
+                if (PosadkaLineup::Rim14(Cover))
                     OriginalSize.Description="Штатный комплект 175/65 R14. При смене размера обода внешний диаметр колеса сохраняется.";
             }
         }
@@ -172,12 +172,12 @@ struct FleetWheels
         // У Daewoo, «Самары» и «Нивы» штатная покрышка отдельная, диск остаётся
         // в своём слоте и при сравнении с заводом.
         if (Original(Rear,Preview) && !((SeparateRim || OffroadRim || WheelCover) && S.Id=="rims")) return {};
-        // У 2112 заводской R14 и опция 14,7″ используют один индекс тормозов,
+        // У 2112 и 2170 заводской R14 и опция 14,7″ используют один индекс тормозов,
         // но разные посадочные борта. Меняем шину и обод только выбранной оси.
-        const bool Twelve=WheelCover==PosadkaLineup::Twelve;
-        if (Menu.FactoryHubs && (S.Id=="tyre" || (Twelve && S.Id=="rims")) &&
+        const bool Rim14=PosadkaLineup::Rim14(WheelCover);
+        if (Menu.FactoryHubs && (S.Id=="tyre" || (Rim14 && S.Id=="rims")) &&
             !Menu.Visible().at(WheelKey("tyre",Rear)) && !Menu.Visible().at(WheelKey("rims",Rear)) &&
-            (Twelve ? !Menu.Visible().at(WheelKey("rimSize",Rear)) : Menu.Diameter(Rear)==Menu.FactorySize))
+            (Rim14 ? !Menu.Visible().at(WheelKey("rimSize",Rear)) : Menu.Diameter(Rear)==Menu.FactorySize))
         {
             if (S.Id=="rims") return PosadkaFactory::TwelveRim(Corner);
             return (SeparateRim || WheelCover) ? PosadkaFactory::PressedTyre(WheelCover,Corner) : PosadkaFactory::Part(CurrentModel==1,Corner);

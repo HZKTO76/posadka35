@@ -7,12 +7,16 @@
 #include "P35TenFront.h"
 #include "P35TenTail.h"
 #include "P35TenWindow.h"
+#include "P35PrioraFront.h"
+#include "P35PrioraBumper.h"
+#include "P35PrioraTail.h"
+#include "P35PrioraSide.h"
 
 namespace PosadkaBake::Ten
 {
 using namespace TenBody;
 
-inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false,bool Wagon=false)
+inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Hatch=false,bool Wagon=false,bool Priora=false)
 {
     if (Panel< -1 || Panel>14 || Parts.empty() || Parts.size()!=Storage.size()) return false;
     const auto Find=[&](unsigned Mat)->FRefinedSection*
@@ -21,14 +25,14 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             if (Parts[I].Material==Mat) return &Storage[I];
         return nullptr;
     };
-    if (Panel==14 && !Wagon)
+    if (Panel==14 && !Wagon && !Priora)
     {
         if (!Find(18)) return false;
         const auto I=Find(18)-Storage.data();
         Parts.erase(Parts.begin()+I);
         Storage.erase(Storage.begin()+I);
     }
-    if ((Panel==3 && !Wagon) || Panel==2)
+    if ((Panel==3 && !Wagon && !Priora) || Panel==2)
     {
         Storage.emplace_back();
         Parts.push_back(Storage.back().View(Panel==3 ? 18 : 3));
@@ -83,7 +87,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             {
                 if (Panel>=0 && Panel!=10+2*J+(S>0)) continue;
                 SamaraDoors::Seal(*Trim,Frame,J);
-                if (!J) SamaraDoors::Mirror(*Trim,Frame);
+                if (!J) SamaraDoors::Mirror(*Trim,Frame,Priora);
             }
         }
     }
@@ -95,7 +99,21 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             const bool Inside=Parts[I].Material==1;
             // Пол, обшивка ниши и подушка дивана огибают шину и
             // при полном ходе колеса. Выше арки сохраняем ширину салона.
-            if (!SamaraShell::FitLiner(V,Inside,true,.80,[Inside](V3 P){ return Form(P,Inside); })) return false;
+            if (!SamaraShell::FitLiner(V,Inside,true,.80,[Inside,Priora](V3 P){ return Form(P,Inside,Priora); })) return false;
+            // Внутренняя полка донора выходила сквозь крыло под стойкой.
+            // Заворачиваем её под лист с обеих сторон, сохраняя толщину.
+            if (Priora && Inside && Panel<=0 && Match(V,.50,0.) && V.Position[0]<-111.f &&
+                V.Position[0]>-159.f && V.Position[2]>88.f && V.Position[2]<107.f)
+            {
+                if (!Vintage::Transform(V,[](V3 P)
+                {
+                    const double T=Step(111.,125.,-P.X)*(1.-Step(149.,159.,-P.X))*
+                        Step(88.,96.,P.Z)*(1.-Step(102.,107.,P.Z));
+                    const double D=std::abs(P.Y)-72.15;
+                    P.Y-=std::copysign(.45*T*(D+std::hypot(D,.36)),P.Y);
+                    return P;
+                })) return false;
+            }
             // Усилители остаются за съёмными бамперами и нишей номера.
             if (Inside && (Panel==4 || Panel<0) && V.Position[2]<49.f &&
                 (Match(V,.47,.69) || Match(V,.44,.65) || Match(V,.38,.71)))
@@ -133,12 +151,28 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
             Trim->Vertices[I].Position[2]+=1.f;
         }
     }
-    if (Side && (!Handles(Panel,*Paint,*Trim) || !TenSide::Apply(Panel,*Paint,*Trim))) return false;
-    if (!TenFront::Apply(Panel,Parts,Storage) || (!Wagon && !TenTail::Apply(Panel,Parts,Storage,Hatch))) return false;
+    if (Side && !Handles(Panel,*Paint,*Trim)) return false;
+    if (Priora)
+    {
+        if (Side && !PrioraSide::Build(Panel,*Paint,*Trim)) return false;
+        if (Panel<0 || Panel==14)
+        {
+            auto* Number=Find(18);
+            if (!Number) return false;
+            *Number={};
+        }
+        if (!PrioraFront::Apply(Panel,Parts,Storage) || !PrioraTail::Apply(Panel,Parts,Storage)) return false;
+    }
+    else
+    {
+        if (Side && !TenSide::Apply(Panel,*Paint,*Trim)) return false;
+        if (!TenFront::Apply(Panel,Parts,Storage) || (!Wagon && !TenTail::Apply(Panel,Parts,Storage,Hatch))) return false;
+    }
     if (Panel<=0)
     {
         auto* Window=Find(2);
-        if (!Window || !TenWindow::Prepare(Hatch,Wagon,*Paint,*Trim,*Window)) return false;
+        if (!Window || !TenWindow::Prepare(Hatch,Wagon,*Paint,*Trim,*Window,Priora)) return false;
+        if (Priora) PrioraSide::Fillet(*Paint);
         TorpBody::FinishFaces(*Window,1.e-8);
     }
     // В сборном меше трафика демонтируем старую корму до установки
@@ -161,7 +195,19 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     if (Panel<0 || Panel==2 || Panel==3)
     {
         if (!Find(21)) return false;
-        if (Wagon)
+        if (Priora)
+        {
+            if (Panel!=3)
+            {
+                auto* Plate=Find(18);
+                auto* Lamps=Find(3);
+                if (!Plate || !Lamps) return false;
+                if (Panel==2) { *Plate={}; *Lamps={}; }
+                if (!PrioraBumper::Build(*Paint,*Trim,*Plate,*Lamps)) return false;
+            }
+            if (Panel!=2 && !PrioraTail::Bumper(*Paint,*Trim)) return false;
+        }
+        else if (Wagon)
         {
             auto* Number=Find(18);
             if (Panel!=3)

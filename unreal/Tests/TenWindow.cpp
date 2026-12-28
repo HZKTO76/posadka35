@@ -1,4 +1,4 @@
-// Передать --ten, --eleven или --twelve и каталог запечённых панелей.
+// Передать --ten, --eleven, --twelve или --priora и каталог запечённых панелей.
 // Проверяем фактический излом граней стекла и оба шва каждой задней стойки.
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include <algorithm>
@@ -127,7 +127,7 @@ int main(int argc,char** argv)
     assert(argc==3);
     const std::string Mode=argv[1];
     const bool Wagon=Mode=="--eleven",Hatch=Mode=="--twelve";
-    assert(Mode=="--ten" || Wagon || Hatch);
+    assert(Mode=="--ten" || Mode=="--priora" || Wagon || Hatch);
     bool Front=false,Rear=false,Posts=false;
     for (int Panel:{0,14})
     {

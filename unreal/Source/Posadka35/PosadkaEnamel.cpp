@@ -117,9 +117,8 @@ bool APosadkaMode::CheckFleetPaint()
         {
             auto* Rim=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
             if (!Parts[K+2] || Parts[K+2]->IsVisible()==Painted) return false;
-            // У M150 и 21214 штамповка остаётся отдельным мешем и при сравнении
-            // с заводом. На остальных машинах диск уже входит в штатное колесо.
-            if (!Painted && !PosadkaLineup::SplitRims(Variant)) { if (Rim) return false; continue; }
+            // У местной модели диск уже входит в цельное колесо.
+            if (!Painted && !Car->SplitWheels()) { if (Rim) return false; continue; }
             if (!Rim || !Rim->IsVisible() || Rim->GetAttachParent()!=Car->Wheels[K]) return false;
             if (!Painted) continue;
             const bool Front=K<2;

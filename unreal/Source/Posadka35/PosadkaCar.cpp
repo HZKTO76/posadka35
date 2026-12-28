@@ -81,13 +81,14 @@ bool APosadkaCar::LoadSuspension()
            ClearanceMap.Load({Bytes.GetData(),std::size_t(Bytes.Num())});
 }
 
-bool APosadkaCar::SetModel(int32 Index,int32 Version)
+bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
 {
     // Баллон принадлежит «Сараю». У каждой машины свои остаточные деформации.
     if (!Bodies.Select(Index,Version)) return false;
     TyreSets[Variant]=Drive.Tyres;
     Variant=Version<0 ? Index : Version;
     bRackFitted=false;
+    bImportedWheels=bLocalWheels;
     Drive.Tyres=TyreSets[Variant];
     ClearanceMap.Bent={};
     if (!VehicleIndex) SaraiTank=Drive.Tank;
@@ -139,8 +140,10 @@ FQuat APosadkaCar::HubAngle(int32 I) const
 void APosadkaCar::FitTyre(int32 Corner)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
-    const double Width=PosadkaLineup::WheelWidthScale(Variant);
-    const bool Separate=Drive.Tyres.RimRadius[Corner/2]>0. || PosadkaLineup::SplitRims(Variant);
+    const bool Separate=Drive.Tyres.RimRadius[Corner/2]>0. || SplitWheels();
+    // Ширина цельного колеса уже задана при импорте. Сменный комплект
+    // на той же машине сохраняет профиль и деформацию каталожной шины.
+    const double Width=bImportedWheels && !Separate ? 1. : PosadkaLineup::WheelWidthScale(Variant);
     const double Collapse=Drive.Tyres.Collapse(Corner);
     const double Size=Separate ? Scale : Scale*(1.-Collapse);
     // Параметр есть только у резины и надписей на ней. При вращении

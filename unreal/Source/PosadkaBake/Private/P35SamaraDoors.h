@@ -177,7 +177,7 @@ inline bool Pull(FRefinedSection& M,const FRefinedSection& Paint,int Side,bool F
 
 // Треугольник крепится по профилю передней стойки. Ось регулировки,
 // наружная накладка и шарнир образуют непрерывную опору до кожуха.
-inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
+inline V3 Pedestal(FRefinedSection& M,const Opening& Frame,bool Priora=false)
 {
     const auto& P=Frame.P;
     const double X=P.A-21.8;
@@ -226,7 +226,7 @@ inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
         }
     }
     const auto Centre=Frame.At(X+6.65,5.08,1.61);
-    const double Reach=Frame.Id==13 || Frame.Id==14 || Frame.Id==15 ? 82.7 : 81.2;
+    const double Reach=Priora ? 85.2 : Frame.Id==13 || Frame.Id==14 || Frame.Id==15 ? 82.7 : 81.2;
     // Герметичный кожух оси с двумя уплотнительными буртиками.
     constexpr double Axis[][3]={{0,4.12,2.84},{.29,4.2,2.88},{.35,4.1,2.87},
         {.42,3.8,2.66},{.47,3.59,2.55},{.52,3.83,2.68},{.6,3.85,2.69},
@@ -243,13 +243,16 @@ inline V3 Pedestal(FRefinedSection& M,const Opening& Frame)
     return Centre;
 }
 
-inline void Mirror(FRefinedSection& M,const Opening& Frame)
+inline void Mirror(FRefinedSection& M,const Opening& Frame,bool Priora=false)
 {
-    const auto Base=Pedestal(M,Frame);
+    const auto Base=Pedestal(M,Frame,Priora);
     const double Limit=Frame.Id==14 || Frame.Id==15 ? 101.4 : Frame.Id==13 ? 96.6 : Frame.Id==3 ? 101.9 : 94.7;
     const std::size_t Start=M.Vertices.size();
     Track Box;
-    Box.Make({{{-7.47,-5.11},{8.24,-5.21},{8.51,5.92},{-8.18,5.41}}},-1,Frame.Id==14 ? 3.34 : 1.54);
+    // У 2170 стекло расширено к стойке, верхняя кромка кожуха
+    // понижается к наружному углу. Внутренний торец охватывает шарнир.
+    if (Priora) Box.Make({{{-11.94,-5.95},{8.12,-5.17},{8.86,5.16},{-10.68,7.47}}},-1,4.16);
+    else Box.Make({{{-7.47,-5.11},{8.24,-5.21},{8.51,5.92},{-8.18,5.41}}},-1,Frame.Id==14 ? 3.34 : 1.54);
     const int Count=int(Box.Line.size())-1;
     const double X=Base.X-4.84,Y=Limit-8.4,Z=Base.Z+2.43;
     // Грани кожуха сходятся к плоскому носу. У стекла небольшая выпуклость,
@@ -262,7 +265,8 @@ inline void Mirror(FRefinedSection& M,const Opening& Frame)
         const double Tilt=.129+.046*Rear;
         const double Curve=.0016*(A*A+B*B)*Rear;
         const double T=Frame.Id==14 ? 1.19 : 1.;
-        return Metal({X+T*D-Tilt*A-.093*B+Curve,Frame.Side*(Y+A),Z+B},F);
+        const double Dome=Priora ? Coachwork::Step(-1.78,4.8,D)*(1.03-.014*A*A-.021*B*B) : 0.;
+        return Metal({X+T*D-Tilt*A-.093*B+Curve+Dome,Frame.Side*(Y+A),Z+B},F);
     };
     struct Ring {double W,H,D;Finish F;};
     constexpr Ring Shell[]={{.015,.015,4.83,Grained},{.42,.48,4.71,Grained},

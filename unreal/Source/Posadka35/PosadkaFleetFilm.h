@@ -55,7 +55,7 @@ inline constexpr Skin Bodies[]={
     {81.5,206,202,-97,42,145.5,-129,97,82,205,{97,97,96,93,86,78}},
     {81.3,206.37,193.06,-112,34,140.2,-177,97.5,87,197.09,{97.12,93.86,89.81,86.49,84.,80.77}},
     {79.55,214.42,197.2,-110,26,140.2,-170,97.7,100,208.1,{94.93,94.5,90.18,84.66,76.25,64.5}},
-    {85.2,220,215,-93,33,143.5,-143,101,100,213,{97,97,93,86,76,68}},
+    {82.35,216.6,218.4,-90.,31.,142.,-143.16,103.2,100.17,207.9,{96.94,93.16,88.32,82.33,77.51,67.15}},
     {83.8,202.,202.,-101.,33.2,150.02,-155.2,109.54,108.37,196.18,{99.1,94.9,89.55,80.07,71.79,66.09}},
     {86.2,220,215,-93,33,146.8,-143,103,100,213,{98,98,94,87,76,68}},
     {82.35,213.5,215.,-176.,31.,142.,-201.4,99.32,100.17,203.96,{97.22,91.94,86.62,81.42,77.34,71.8}},
@@ -160,6 +160,33 @@ inline double KalinaTop(const Skin& B,Vec P)
     return Z;
 }
 
+// Капот 2170 шире у стекла и над боковыми кромками фар поднят почти
+// на 11 см. По ширине пересчитываем обе границы ряда PrioraFront::Bonnet,
+// затем обращаем квадратичную зависимость X от продольного параметра.
+inline double PrioraBonnet(const Skin& B,Vec P,double Roof)
+{
+    const double A=std::abs(P.Y);
+    double V=Fraction(B.Lock,B.Cowl,P.X),U=0.,H=0.;
+    for (int K=0;K<4;++K)
+    {
+        U=std::min(1.,A/(70.64+2.03*V+.73*std::sin(PosadkaOrbit::Pi*V)));
+        const double Y=70.64*U,Tip=Y/47.15;
+        H=Y<47.15 ? 66.55+.36*(1.-Tip*Tip) :
+                    66.55+10.75*std::sin(.5*PosadkaOrbit::Pi*(Y-47.15)/23.49);
+        const double D=H-56.3,R=Fraction(57.,80.08,Y);
+        const double Front=212.54-.00197*Y*Y-D*(.308+.0123*D)-.076*(H-65.85)*(H-65.85)
+            -(9.987-D*(.0886+.0076*D))*R*R*R;
+        const double W=71.386*U,Back=B.Cowl-6.50*Smooth(51.,68.,W)-6.41*Smooth(68.,76.5,W);
+        if (P.X<Back && K==3)
+            return std::lerp(Roof,B.Hood.front()-.61*U*U,Fraction(B.RoofTo,Back,P.X));
+        V=(std::sqrt(.78*.78+.88*Fraction(Front,Back,P.X))-.78)/.44;
+    }
+    const double Arc=.229-.122*Smooth(.57,1.,U);
+    const double T=std::lerp(V,1.-std::pow(1.-V,15.),Arc)+.22*V*(1.-V);
+    const double Ridge=.39*Smooth(.68,.77,U)*Smooth(.91,.78,U)*Smooth(.02,.19,V)*Smooth(1.,.8,V);
+    return std::lerp(H+.24,B.Hood.front()-.61*U*U,T)+Ridge;
+}
+
 inline double Top(const Skin& B,Vec P,int Id)
 {
     if (Id==PosadkaLineup::Kalina) return KalinaTop(B,P);
@@ -209,6 +236,21 @@ inline double Top(const Skin& B,Vec P,int Id)
         std::size_t I=1;
         while (I+1<std::size(Rows) && P.X>Rows[I].X) ++I;
         Roof=std::lerp(Level(Rows[I-1]),Level(Rows[I]),Fraction(Rows[I-1].X,Rows[I].X,P.X));
+        if (Id==PosadkaLineup::Priora)
+        {
+            if (P.X>Front) return PrioraBonnet(B,P,Roof);
+            if (P.X<Rear)
+            {
+                // За задним стеклом седана 2170 полка длиннее, а радиус
+                // скругления у фонарей смещён к передку на 6 см.
+                const double D=std::min(1.,A/61.),Edge=-204.9+7.2*D*D;
+                const double Z=B.Deck-.79*D*D;
+                if (P.X>B.DeckFrom) return std::lerp(Z,Roof,Fraction(B.DeckFrom,Rear,P.X));
+                const double T=Fraction(Edge,B.DeckFrom,P.X);
+                return std::lerp(97.8-1.31*D*D,Z,T)+1.10*T*(1.-T)
+                    -1.05*Smooth(Edge,Edge-5.2,P.X)-1.73*Smooth(Edge-4.9,Edge-6.7,P.X);
+            }
+        }
         if (Id==PosadkaLineup::Eleven && P.X< -27.)
         {
             // Длинный лист крыши под рейлингами переходит в козырёк
@@ -316,6 +358,58 @@ inline double Top(const Skin& B,Vec P,int Id)
     return std::lerp(B.Hood[I-1],B.Hood[I],Fraction(Row[I-1],Row[I],U))-Q;
 }
 
+// Сечение штатного заднего бампера 2170 вдоль оси. Одна и та же глубина
+// задаёт и торец, и радиус сопряжения с крылом по обеим сторонам.
+inline double PrioraSkirt(double H)
+{
+    struct Row { double Z,D; };
+    constexpr Row Rows[]={{23.15,12.21},{23.72,10.61},{28.62,6.13},{29.65,4.6},
+        {32.27,3.28},{39.,1.59},{40.12,1.59},{41.28,.43},{47.,0.},
+        {51.,.16},{53.72,1.09},{55.05,2.61},{55.68,4.75},{55.94,9.8}};
+    std::size_t I=1;
+    while (I+1<std::size(Rows) && H>Rows[I].Z) ++I;
+    const auto L=Rows[I-1],R=Rows[I];
+    return std::lerp(L.D,R.D,Fraction(L.Z,R.Z,H));
+}
+
+inline double PrioraSide(double Door,Vec P)
+{
+    const double X=P.X,Z=P.Z;
+    const double Sill=76.7+1.83*Smooth(57.,83.,X)+1.64*Smooth(60.,82.,-X);
+    Door=std::lerp(Door,Sill,Smooth(26.,22.,Z));
+    if (X>82.)
+    {
+        const double Radius=std::hypot(X-130.6,std::max(0.,Z-28.08));
+        const double Roll=Smooth(155.,177.,X)*(1.22*Smooth(65.,73.,Z)+4.82*Smooth(70.,82.,Z));
+        const double Wing=81.8+1.39*Smooth(41.,35.,Radius)*Smooth(66.,62.,Z)
+            -1.72*Smooth(149.,183.,X)-2.35*Smooth(80.,92.,Z)-Roll;
+        const double Turn=Fraction(177.,190.,X),Low=Smooth(40.,23.,Z);
+        const double Lip=83.64-.70*Low-(2.76+1.75*Low)*Turn*Turn;
+        const double Rim=std::lerp(Wing,Lip,Smooth(158.,167.,X)*Smooth(56.,51.,Z));
+        return std::lerp(Door,Rim,Smooth(82.,96.,X));
+    }
+    if (X>=-78.) return Door;
+    const double A=-X,Arch=std::hypot(X+118.6,std::max(0.,Z-28.08));
+    const double Flare=Smooth(46.,36.,Arch)*Smooth(94.,108.,A);
+    const double Belt=81.82-1.52*Smooth(122.,156.,A);
+    const double Neck=4.44*Smooth(83.,99.,Z)+1.76*Smooth(125.,155.,A)*Smooth(77.,94.,Z);
+    const double Roll=std::lerp(7.06*Smooth(66.,96.,Z),5.65*Smooth(69.,102.,Z),Smooth(181.,194.,A))
+        -.78*Smooth(196.,201.,A)*Smooth(78.,86.,Z)*Smooth(96.,90.,Z);
+    const double Shoulder=Belt-std::lerp(Neck,Roll,Smooth(157.,173.,A));
+    const double Wing=std::lerp(Shoulder,83.35,Flare)-.06*std::pow(std::max(0.,A-178.7),1.66)
+        -.61*Smooth(196.,201.,A)*Smooth(86.,74.,Z);
+    const double U=Fraction(184.53,155.,A);
+    const double Angle=Fraction(184.53,210.83-PrioraSkirt(Z+.94),A);
+    const double D=PrioraSkirt(Z+.30+.64*std::sqrt(1.-Angle*Angle)+U);
+    const double Depth=std::lerp(D*(1.-.64*U),1.,Smooth(.67,1.,U));
+    const double Turn=Fraction(184.53,210.83-Depth,A);
+    // Продолжаем по касательной за границей боковой развёртки.
+    // Иначе у шва луч мог повторно попасть на задний торец бампера.
+    const double Width=Turn<.8 ? std::sqrt(1.-Turn*Turn) : .6-4.*(Turn-.8)/3.;
+    const double Lip=62.+(22.-Depth)*Width-.28*U;
+    return std::lerp(Door,std::lerp(Wing,Lip,Smooth(150.,155.,A)*Smooth(56.,53.,Z)),Smooth(78.,88.,A));
+}
+
 inline double Side(const Skin& B,Vec P,int Id)
 {
     if (Id==PosadkaLineup::Kalina)
@@ -336,6 +430,7 @@ inline double Side(const Skin& B,Vec P,int Id)
         const double Door=B.Side-3.*Smooth(64.,33.,P.Z)-4.63*Smooth(35.,19.,P.Z)
             -.65*Smooth(64.,79.,P.Z)-3.78*Smooth(79.+3.2*Back,95.+3.2*Back,P.Z)
             -.37*Smooth(22.,69.,std::abs(P.X))*Smooth(52.,62.,P.Z)*(1.-Smooth(66.,81.,P.Z));
+        if (Id==PosadkaLineup::Priora) return PrioraSide(Door,P);
         if (Id!=PosadkaLineup::Eleven || P.X>=-100.) return Door;
         // Над задней аркой борт универсала уходит внутрь под боковым
         // окном. Сечения сняты по наружной поверхности панелей 0 и 3.
@@ -406,8 +501,47 @@ inline double WagonRear(const Skin& B,Vec P)
     return std::lerp(Lid,201.4-5.32*U*U,Waist);
 }
 
+inline double PrioraEnd(const Skin& B,Vec P,bool Front)
+{
+    const double A=std::abs(P.Y),Z=P.Z;
+    if (Front)
+    {
+        // Выступ под номер, губа и загнутые концы переднего бампера.
+        const double H=Z-42.65;
+        const double Plate=Smooth(31.9,28.47,A+.012*H*H)*Smooth(8.32,6.74,std::abs(H));
+        const double D=Z>56.15 ? -(Z-56.30)*(.308+.0123*(Z-56.30)) :
+            2.17-1.11*Smooth(47.,56.15,Z)-1.21*Smooth(54.,56.15,Z)
+            -.64*Smooth(47.,43.,Z)-1.48*Smooth(43.,34.71,Z)
+            -2.81*Fraction(34.71,24.25,Z)-.95*Smooth(24.25,19.84,Z);
+        // Снаружи 58 см профиль также смещает ординату боковины.
+        const double Y=A-.47*D*Smooth(58.,80.08,A),R=Fraction(57.,80.08,Y);
+        return std::lerp(212.54-.00197*Y*Y-9.987*R*R*R+D*(1.-.56*Smooth(58.,80.08,Y)),215.22,Plate);
+    }
+    const double Q=std::min(1.,A/62.),H=Z+.30*Q*Q+.64*Fraction(62.,84.,A);
+    const double Step=1.85*Smooth(56.5,50.7,A);
+    if (H<55.98-Step)
+    {
+        double Level=H;
+        for (int I=0;I<5;++I)
+            Level=H+Step*Smooth(50.,55.,Level)
+                -4.31*Smooth(6.95,3.1,std::abs(P.Y-35.5))*Smooth(31.,23.,Level);
+        const double D=PrioraSkirt(Level),R=Fraction(62.,84.-D,A);
+        return B.Rear-7.57*Q*Q-26.3+(26.3-D)*std::sqrt(1.-R*R);
+    }
+    // Выштамповка под номер и скат торца крышки к задней полке.
+    const double U=std::min(1.,A/61.);
+    const double L=Z+(.30+1.01*Smooth(70.,97.8,Z))*U*U+1.15*Smooth(61.,56.,Z);
+    const double Upper=std::max(0.,L-75.);
+    const double W=29.98+.25*(L-61.);
+    const double Pocket=Smooth(58.97,61.66,L)*Smooth(78.08,75.38,L)*Smooth(W+1.9,W-1.6,A);
+    const double X=213.92-7.2*U*U-.047*(L-56.)-.0017*Upper*Upper+.77*Smooth(65.,88.,L)
+        -.21*Smooth(85.,91.,L)-1.26*Smooth(94.,96.5,L)-5.47*Smooth(96.5,97.98,L);
+    return std::lerp(X,207.53,Pocket);
+}
+
 inline double End(const Skin& B,Vec P,bool Front,int Id)
 {
+    if (Id==PosadkaLineup::Priora) return PrioraEnd(B,P,Front);
     const double W=std::min(1.,std::abs(P.Y)/60.);
     const double T=Smooth(46.,Front ? 57. : 64.,P.Z);
     if (Id==PosadkaLineup::Kalina)
@@ -423,7 +557,7 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
         // Возле оптики развернутый к крылу угол бампера смещается также
         // поперёк кузова. Учитываем этот сдвиг при определении сечения.
         double Y=A,X=0.;
-        for (int K=0;K<4;++K)
+        for (int K=0;K<(Front ? 4 : 6);++K)
         {
             const double R=std::min(1.,Y/(Front ? 36.85 : 56.57));
             const double D=Fraction(56.84,79.43,Y);
@@ -436,6 +570,15 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
                 B.Rear-4.96*R*R-17.28*U*(.34+.66*U);
             X=EndX-(Front ? 4.13 : 2.44)*TopDrop-(6.12+2.*L)*Lip;
             Y=A-L*(1.-TopDrop)*((Front ? 2.25 : 1.16)-3.6*Lip);
+            if (!Front)
+            {
+                // Нижний перегиб и валик под крышкой 1118 уводят
+                // поверхность вдоль обеих осей, сильнее у углов бампера.
+                const double Groove=(V-.23)/.027;
+                const double Inset=1.84*Smooth(.306,.18,V)+.55*Smooth(.941,1.,V)+.49*std::exp(-Groove*Groove);
+                X-=Inset;
+                Y+=L*Inset;
+            }
         }
         return X;
     }
@@ -552,6 +695,19 @@ inline bool Intersect(Vec Eye,Vec Ray,int Face,int Variant,Vec& P)
         const double X=Wagon ? B.RoofFrom : 195.;
         const Vec Rim=Eye+Ray*((X-Eye.X)/Ray.X);
         if (Rim.Z>Far && Rim.Z<Near && Rim.Z<=Height(Rim)+1.e-6) Far=Rim.Z;
+    }
+    // На скруглении заднего бампера 1118 боковая стенка может дать
+    // второе пересечение. Отделяем ближнюю ветвь вплоть до касания.
+    if (Face==2 && Variant==PosadkaLineup::Kalina)
+    {
+        const Vec Edge=Eye+Ray*((180.-Start)/D);
+        if (std::abs(Edge.Y)>69. && Edge.Z<45. && Edge.Y*Ray.Y>0.)
+            for (double At=194.;At>169.;At-=.75)
+                if (At-Height(Eye+Ray*((At-Start)/D))<=.02)
+                {
+                    Far=At;
+                    break;
+                }
     }
     for (int I=0;I<22;++I)
     {

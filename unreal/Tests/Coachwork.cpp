@@ -324,12 +324,12 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Version==PosadkaNiva::Model) assert(Has(3)==Trail);
             }
             if (Panel==5 || Panel==6) assert(Has(3));
-            if (Version==PosadkaLineup::Kalina)
+            if (Version==PosadkaLineup::Kalina || Version==PosadkaLineup::Priora)
             {
                 assert(Has(18)==(Panel==2 || Panel==14));
                 assert(Has(4)==(Panel==0));
             }
-            if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
+            else if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
             {
                 assert(Has(18)==(Panel==2 || Panel==(Version==PosadkaLineup::Eleven ? 14 : 3)));
                 assert(Has(4)==(Panel==0 || (Panel==14 && Version!=PosadkaLineup::Ten)));
@@ -409,7 +409,7 @@ int main(int argc,char** argv)
         const std::string Name=Model ? PosadkaFleet::Cabin(Model).Id : "saray";
         if (argc>3 && Name!=argv[3]) continue;
         ++Models;
-        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Version==3 || Model==5))
+        if (!Out.empty() && argc>3 && (Version>=7 || Version==2 || Version==3 || Version==PosadkaLineup::Priora || Model==5))
         {
             const int I=Model==5 ? 5 : Version;
             const auto& E=PosadkaLineup::Cars[I];
@@ -427,7 +427,7 @@ int main(int argc,char** argv)
                 <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
-                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven || I==PosadkaLineup::Kalina ? "lanos" : I==PosadkaLineup::Twelve ? "vaz2112" : "")<<"\""
+                <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven || I==PosadkaLineup::Kalina ? "lanos" : PosadkaLineup::Rim14(I) ? "vaz2112" : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
                 <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")

@@ -152,6 +152,10 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         if (!Niva::Assemble(false,false,Panel,Parts,Storage,true) ||
             !NivaTrail::Apply(Panel,Parts,Storage)) return false;
     }
+    else if (Id==PosadkaLineup::Priora)
+    {
+        if (!Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage)) return false;
+    }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
     if (!PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
         Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve &&
@@ -171,7 +175,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     {
         const bool Hatch=Id==PosadkaLineup::Twelve;
         const bool Wagon=Id==PosadkaLineup::Eleven;
-        if (!Ten::Apply(Panel,Parts,Storage,Hatch,Wagon)) return false;
+        if (!Ten::Apply(Panel,Parts,Storage,Hatch,Wagon,Id==PosadkaLineup::Priora)) return false;
         if (Wagon && !Eleven::Apply(Panel,Parts,Storage)) return false;
         if (Hatch && !Twelve::Apply(Panel,Parts,Storage)) return false;
         if (!SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;

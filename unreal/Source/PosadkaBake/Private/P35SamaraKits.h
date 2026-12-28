@@ -9,6 +9,9 @@
 #include "P35FifteenRearKit.h"
 #include "P35TenBumperKits.h"
 #include "P35TenFront.h"
+#include "P35PrioraFront.h"
+#include "P35PrioraBumper.h"
+#include "P35PrioraTail.h"
 #include "P35TwelveRear.h"
 #include "P35Kalina.h"
 #include "P35KalinaAero.h"
@@ -34,6 +37,32 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     const bool Torp=PosadkaLineup::Samara2(Id);
     const auto Trim=Find(1);
     if (Trim>=Parts.size()) return false;
+    if (Id==PosadkaLineup::Priora)
+    {
+        const auto Paint=Find(21);
+        if (Panel==5 || Panel==6 || Panel==7) return PrioraFront::Apply(Panel,Parts,Storage,Style);
+        if (Paint>=Parts.size()) return false;
+        auto& Skin=Storage[Paint];
+        auto& Hardware=Storage[Trim];
+        if (Panel==14)
+        {
+            if (!PrioraTail::Spoiler(Skin,Hardware,Style)) return false;
+        }
+        else
+        {
+            Skin={}; Hardware={};
+            if (Panel==2)
+            {
+                const auto Number=Find(18),Lamps=Find(3);
+                if (Number>=Parts.size() || Lamps>=Parts.size()) return false;
+                Storage[Number]={}; Storage[Lamps]={};
+                if (!PrioraBumper::Build(Skin,Hardware,Storage[Number],Storage[Lamps],Style)) return false;
+            }
+            else if (Panel!=3 || !PrioraTail::Bumper(Skin,Hardware,Style)) return false;
+        }
+        for (std::size_t J=0;J<Parts.size();++J) Parts[J]=Storage[J].View(Parts[J].Material);
+        return true;
+    }
     if (Panel==PosadkaSamara::RearWing.Panel)
     {
         const auto Paint=Find(Id==PosadkaLineup::Kalina ? 22 : 21);

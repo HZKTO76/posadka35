@@ -1,6 +1,6 @@
-"""Спойлеры 1118, 21099 и 2110. Нужны NumPy и SciPy.
+"""Спойлеры 2170, 1118, 21099 и 2110. Нужны NumPy и SciPy.
 
-python3 -B unreal/Tests/RearWing.py <папка c car5-0, car5-1, ..., car14-2>
+python3 -B unreal/Tests/RearWing.py <папка c car4-0, car4-1, ..., car14-2>
 python3 -B unreal/Tests/RearWing.py --model 14 <штатная> <накладка> <крыло>
 
 Каждый каталог содержит панели Coachwork одной модели при --spoiler=0, 1, 2.
@@ -31,10 +31,12 @@ class Car:
     wing: tuple
 
 
-# Ось в сантиметрах из PosadkaPanels::Cut для профилей 11, 17 и 19.
+# Ось в сантиметрах из PosadkaPanels::Cut для профилей 4, 11, 17 и 19.
 # Для крышки фиксируем ширину и верх. Для каждой надстройки дополнительно
 # контролируем обе крайние точки X и низ крепежа по Z.
 CARS = {
+    4: Car('2170', 'partner', 21, (-143.16, 103.2), (117.93, 102.81),
+           (108.2, 101.38, -204.62, -187.22, 97.25), (127.2, 111.23, -205.39, -180.78, 97.32)),
     5: Car('1118', 'granit', 22, (-150.85, 108.16), (135.48, 109.54),
            (115.2, 104.71, -198.21, -185.77, 98.63), (127.6, 115.46, -198.19, -177.24, 100.1)),
     13: Car('21099', 'partner', 21, (-142.5, 100.3), (130.06, 100.17),
@@ -116,7 +118,7 @@ def additions(car, stock, modified):
     return points
 
 
-def seat(deck, mounting):
+def clearances(deck, mounting):
     """Ищем верхнюю грань крышки под точками крепежа с обеих сторон."""
     v, faces = deck
     xyz = v['xyz'][faces].astype(float)
@@ -138,12 +140,29 @@ def seat(deck, mounting):
         inside = (u >= -1.e-6) & (w >= -1.e-6) & (u+w <= 1.000001)
         z = np.where(inside, a[:, 2]+u*b[:, 2]+w*c[:, 2], -np.inf)
         gaps.extend(chunk[:, 2]-z.max(axis=1))
-    gaps = np.asarray(gaps)
+    return np.asarray(gaps)
+
+
+def seat(deck, mounting):
+    gaps = clearances(deck, mounting)
     if gaps.min() < -.25:
         raise ValueError(f'mount penetrates lid by {-10*gaps.min():.2f} mm')
     for sign in (1, -1):
         if np.count_nonzero((sign*mounting[:, 1] > 25.) & (gaps <= .02)) < 8:
             raise ValueError(f'no gasket contact on side {sign:+d}')
+    return gaps
+
+
+def priora_mounts(style, gaps, deck, skin):
+    # Накладка прижата к штамповке шестью полосами по 97 точек.
+    # У высокого крыла каждый из двух фланцев имеет 48 разных точек опоры.
+    count, depth = (6*97, .065) if style == 1 else (2*48, .074)
+    contact = gaps[gaps < 0.]
+    if len(contact) != count or np.max(abs(contact+depth)) > .002:
+        raise ValueError(f'unexpected gasket fit at {len(contact)} points')
+    clearance = clearances(deck, skin).min()
+    if not .10 <= clearance <= .30:
+        raise ValueError(f'painted wing to lid gap {10*clearance:.3f} mm')
 
 
 def sweep(pivot, glass, xyz):
@@ -207,7 +226,7 @@ def check(car, folders):
         raise ValueError(f'{folders[0]}: expected painted sedan lid without glass')
     glass = rear_window(folders[0]/body)
     print(f'{car.name} stock: {dimensions(stock[car.paint][0]["xyz"], car.deck)}')
-    if car.name in ('21099', '2110'):
+    if car.name in ('21099', '2110', '2170'):
         gap = min(check_fold(car.pivot, glass, part) for part in stock.values())
         print(f'{car.name} lid to glass >= {gap:.2f} mm')
     glass_points = np.unique(glass.reshape(-1, 3), axis=0)
@@ -218,7 +237,9 @@ def check(car, folders):
         extra = additions(car, stock, lid(folder/deck))
         xyz = np.vstack(list(extra.values()))
         size = dimensions(xyz, car.lip if style == 1 else car.wing)
-        seat(stock[car.paint], extra[1])
+        gaps = seat(stock[car.paint], np.unique(extra[1], axis=0))
+        if car.name == '2170':
+            priora_mounts(style, gaps, stock[car.paint], extra[car.paint])
         gap = sweep(car.pivot, glass_points, xyz)
         print(f'{car.name} option {style}: {len(xyz)} vertices, {size}, glass gap >= {gap:.2f} cm')
 

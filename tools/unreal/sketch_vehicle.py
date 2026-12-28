@@ -364,6 +364,7 @@ def export(args, config, out):
                 author=author, url="https://sketchfab.com/3d-models/"+slug, license=license_note,
                 changes="Split panels, fitted axles, converted materials, embedded game steering for traffic, triangulated P35M in UE centimetres.",
                 parts={key: dict(path=name, **meta) for key, (name, _, meta) in assets.items()})
+    already_imported = "localOverride" in vehicle
     vehicle["localOverride"] = f"{body}_source.json"
     if out.exists() or out.is_relative_to(args.data) or out.is_relative_to(DATA.resolve()):
         raise ValueError("Выберите новый каталог вне PosadkaData")
@@ -372,6 +373,15 @@ def export(args, config, out):
         stage = Path(tmp)/"PosadkaData"
         if args.copy_data:
             shutil.copytree(args.data, stage)
+            # Производные кузова строятся по исходным швам. При повторном
+            # импорте не подменяем серийный комплект предыдущей версией GLB.
+            if not already_imported:
+                donors = stage/"donors"
+                donors.mkdir(exist_ok=True)
+                for k in range(len(PANELS)):
+                    panel = stage/"panels"/f"{body}_{k}.p35"
+                    if panel.is_file():
+                        shutil.copyfile(panel, donors/panel.name)
         else:
             stage.mkdir()
         for name, data, _ in assets.values():

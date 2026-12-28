@@ -45,7 +45,7 @@ inline int Stock(const Catalog& C,int Vehicle,bool Rear)
     if (Mesh.starts_with("stock_tico_")) return D==2 ? 26 : 31;
     if (Mesh.starts_with("stock_lanos_")) return D==2 ? 27 : 31;
     if (Mesh.starts_with("stock_samara_"))
-        return Vehicle==PosadkaLineup::Twelve && !Size && !Parts.at(WheelKey("tyre",Rear)) ? 30 : 28;
+        return PosadkaLineup::Rim14(Vehicle) && !Size && !Parts.at(WheelKey("tyre",Rear)) ? 30 : 28;
     if (Mesh.starts_with("stock_niva_")) return 29;
     return 0;
 }

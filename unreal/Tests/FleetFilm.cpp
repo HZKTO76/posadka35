@@ -8,6 +8,8 @@
 #include "../Source/PosadkaBake/Private/P35TenBumpers.h"
 #include "../Source/PosadkaBake/Private/P35ElevenTail.h"
 #include "../Source/PosadkaBake/Private/P35KalinaBumpers.h"
+#include "../Source/PosadkaBake/Private/P35PrioraFront.h"
+#include "../Source/PosadkaBake/Private/P35PrioraTail.h"
 #include <cassert>
 #include <cstdlib>
 #include <iostream>
@@ -24,7 +26,7 @@ struct Sample { double Y,Roof,X,Hood,Front,Rear; };
 constexpr Sample Measured[]={
     {80,146,132,90,210,210},
     {81.6,145.5,143,95.6,206,202},{80.9,140.19,148,89.18,205.2,192.1},
-    {79.55,140.06,152,90.56,213.27,194.44},{85.2,143.5,157,92.8,220,215},
+    {79.55,140.06,152,90.56,213.27,194.44},{82.3,140.79,152,88.72,215.22,216.8},
     {80.88,149.73,149,89.86,200.21,200.87},{86.2,146.8,157,93.8,220,215},
     {82.3,141.94,152,87.01,211.73,213.31},{83.2,95,148,88,204,199},
     {81.2,164,153,108.4,204,204},{81.6,145.5,143,96,206,202},
@@ -146,11 +148,81 @@ struct Test
                     for (double Along:{.14,.39,.63,.87,.97})
                         OnSheet(PosadkaBake::KalinaBumpers::Surface(Side,S,0,Across,Along));
                 if (Face==2)
+                {
+                    for (int S:{-1,1}) for (double Across:{.44,.57,.65,.69,.72,.74})
+                        for (double Along:{.19,.23,.27,.31,.95,.99})
+                            OnSheet(PosadkaBake::KalinaBumpers::Surface(-1,S,0,Across,Along));
                     for (double T:{-.92,-.51,-.3,0.,.49,.84})
                         for (double Along:{0.,.12,.3,.51,.7,.87,1.}) OnSheet(Panels::Boot(T,Along));
+                }
             }
         }
-        if (PosadkaLineup::TenFamily(Id))
+        if (Id==PosadkaLineup::Priora)
+        {
+            using namespace PosadkaBake;
+            const auto OnSheet=[&](Coachwork::V3 P){Check({P.X,P.Y,P.Z});};
+            if (Face==5)
+            {
+                Check({-90.,50.,135.});
+                Check({-30.,54.,138.08});
+                Check({15.,45.,134.99});
+                for (double Across:{-.98,-.83,-.71,-.59,-.28,0.,.42,.67,.74,.87,.99})
+                    for (double T:{0.,.03,.12,.33,.64,.86,.98,1.})
+                    {
+                        auto P=PrioraFront::Bonnet(std::abs(Across),T);
+                        P.Y=std::copysign(P.Y,Across);
+                        OnSheet(P);
+                        if (T<=.98) OnSheet(PrioraBoot::DeckPoint(55.*Across,T));
+                    }
+            }
+            else if (Face==1 || Face==3)
+            {
+                // Сечения по наружным треугольникам панелей 0, 2, 3, 8…13.
+                Check({-201.,66.95*Side,25.});
+                Check({-201.,76.14*Side,34.});
+                Check({-201.,66.85*Side,90.});
+                Check({-196.,81.65*Side,43.});
+                Check({-191.,72.46*Side,87.});
+                Check({-184.,81.64*Side,34.});
+                Check({-176.,74.75*Side,87.});
+                Check({-156.,80.16*Side,61.});
+                Check({-143.,82.99*Side,56.});
+                Check({-134.,83.16*Side,61.});
+                Check({-119.,83.41*Side,63.});
+                Check({-119.,81.23*Side,87.});
+                Check({-91.,81.85*Side,56.});
+                Check({-65.,77.22*Side,26.});
+                Check({-51.,80.98*Side,87.});
+                Check({16.,76.87*Side,19.91});
+                Check({49.,79.5*Side,35.});
+                Check({119.,83.03*Side,63.});
+                Check({170.,83.69*Side,43.});
+                Check({170.,75.80*Side,81.});
+                Check({182.,80.02*Side,63.});
+                Check({188.,81.83*Side,43.});
+            }
+            else if (Face==4)
+            {
+                FRefinedSection Paint,Trim,Lamps;
+                const PrioraBumper::Mould Cover{Paint,Trim,Lamps,0};
+                for (double A:{-74.,-66.,-52.,-31.,-29.,0.,25.,34.,46.,62.,72.})
+                    for (int I:{4,9,14,17,20,23})
+                    {
+                        const auto P=Cover.Outer(A,PrioraBumper::Upper[I]);
+                        Check({P.Position[0],P.Position[1],P.Position[2]});
+                    }
+            }
+            else
+            {
+                FRefinedSection Paint,Trim;
+                const PrioraTail::Fascia Cover{0,Paint,Trim};
+                for (double A:{-74.,-68.,-56.,-45.,-29.,0.,29.,35.5,49.,61.,68.,73.})
+                    for (double Height:{28.,31.,34.,39.,43.,47.,51.,53.,54.5}) OnSheet(Cover.Surface(A,Height));
+                for (double A:{-50.,-41.,-30.,-25.,0.,23.,30.,34.,42.,51.})
+                    for (double Height:{57.,59.,61.,67.,74.,76.,79.,87.,94.,96.}) OnSheet(PrioraBoot::Outside(A,Height));
+            }
+        }
+        else if (PosadkaLineup::TenFamily(Id))
         {
             const bool Hatch=Id==PosadkaLineup::Twelve,Wagon=Id==PosadkaLineup::Eleven;
             if (Face==5)

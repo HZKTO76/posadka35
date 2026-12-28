@@ -88,7 +88,7 @@ inline void Screen(bool Hatch,FRefinedSection& Window,FRefinedSection& Trim)
 // Сечение от кромки крыши до полки крышки. Каждая дуга поперёк
 // стойки плавно расширяется на стыке с задним крылом.
 struct Row {double D,Y,Z,RX,RY,RZ;};
-inline bool Pillars(bool Hatch,FRefinedSection& Paint)
+inline bool Pillars(bool Hatch,FRefinedSection& Paint,bool Priora=false)
 {
     constexpr Row Sedan[]={
         {89.87,56.10,133.18,.00,1.94,2.54},{94.71,56.53,132.68,.39,2.12,2.69},
@@ -97,6 +97,16 @@ inline bool Pillars(bool Hatch,FRefinedSection& Paint)
         {122.93,67.04,111.11,5.28,2.45,2.12},{129.28,69.37,106.48,6.93,2.87,2.37},
         {134.16,71.06,102.91,8.54,3.23,2.41},{138.74,71.83,99.21,9.38,3.26,2.34},
         {141.27,71.58,95.57,9.15,2.62,1.32}};
+    // Единая боковина 2170. Нижний заворот стойки идёт в плечо
+    // крыла и расширяется в сторону задней двери под форточкой.
+    constexpr Row Early2170[]={
+        {89.87,56.10,133.18,.00,1.94,2.54},{94.56,56.49,132.58,.46,2.14,2.64},
+        {99.11,57.62,130.47,1.42,2.32,2.38},{104.13,59.68,126.54,2.25,2.35,2.3},
+        {109.85,62.02,121.81,3.17,2.44,2.17},{115.66,64.62,116.67,4.31,2.62,2.08},
+        {121.76,66.98,111.8,5.98,2.97,2.12},{127.37,69.15,107.04,8.11,3.39,2.32},
+        {131.33,70.69,103.27,10.83,4.02,2.51},{134.02,71.43,99.55,13.2,4.36,2.42},
+        {136.39,71.37,94.52,14.14,4.59,1.23}};
+    static_assert(std::size(Early2170)==std::size(Sedan));
     constexpr Row Hatchback[]={
         {123.17,56.10,137.73,.00,1.94,2.54},{128.39,56.35,137.37,.31,2.02,2.53},
         {133.42,57.18,135.72,1.02,2.18,2.41},{139.05,58.97,131.98,1.23,2.27,2.02},
@@ -106,7 +116,7 @@ inline bool Pillars(bool Hatch,FRefinedSection& Paint)
         {177.95,71.13,98.12,3.24,3.07,1.86}};
     static_assert(std::size(Sedan)==std::size(Hatchback));
     constexpr int N=int(std::size(Sedan))-1;
-    const auto* Table=Hatch ? Hatchback : Sedan;
+    const auto* Table=Hatch ? Hatchback : Priora ? Early2170 : Sedan;
     for (int S:{-1,1})
     {
         V3 Cap[12]{},Axis[12]{};
@@ -175,7 +185,7 @@ inline bool Pillars(bool Hatch,FRefinedSection& Paint)
     return true;
 }
 
-inline bool Prepare(bool Hatch,bool Wagon,FRefinedSection& Paint,FRefinedSection& Trim,FRefinedSection& Window)
+inline bool Prepare(bool Hatch,bool Wagon,FRefinedSection& Paint,FRefinedSection& Trim,FRefinedSection& Window,bool Priora=false)
 {
     if (!Vintage::Remove(Window,[](const FVertex& V)
     {
@@ -192,7 +202,7 @@ inline bool Prepare(bool Hatch,bool Wagon,FRefinedSection& Paint,FRefinedSection
         const auto C=(V.Color[0]<<16)|(V.Color[1]<<8)|V.Color[2];
         return C==0x301b10 || C==0x200f09 || (C==0x020303 && Coachwork::FrontTrim::Match(V,.39,.01));
     });
-    if (!Pillars(false,Paint)) return false;
+    if (!Pillars(false,Paint,Priora)) return false;
     Screen(false,Window,Trim);
     return true;
 }

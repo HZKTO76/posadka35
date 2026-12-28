@@ -9,7 +9,7 @@ using Coachwork::Step;
 using Vintage::Point;
 using Coachwork::FrontTrim::Match;
 
-inline V3 Form(V3 P,bool Liner=false)
+inline V3 Form(V3 P,bool Liner=false,bool Priora=false)
 {
     const auto [X,Y,Z]=P;
     const double A=std::abs(Y);
@@ -23,7 +23,9 @@ inline V3 Form(V3 P,bool Liner=false)
     {
         const double R=35.7+1.76*(1.-Step(0.,25.,DX));
         const double Crown=28.08+std::sqrt(R*R-DX*DX);
-        const double Drop=Crown-(52.47-.0034*DX*DX);
+        // У седана 2170 штамповка над колесом почти круглая, с более
+        // высоким сводом. Ось и точки касания внизу у двух машин общие.
+        const double Drop=Crown-(Priora ? 61.5-.0142*DX*DX : 52.47-.0034*DX*DX);
         const double Smooth=.5*(Drop+std::hypot(Drop,2.32))*(1.-Step(29.,32.,DX));
         // Подкрылок опускается у самого завальцованного края. Иначе
         // при ходе сжатия плечо 175/70 R13 цепляет внутреннюю обшивку.
@@ -48,7 +50,8 @@ inline V3 Form(V3 P,bool Liner=false)
     P.X-=7.5*Step(155.,207.,X)*(1.-Arch);
     P.X+=2.9*Step(152.,203.,-X);
     P.Z-=2.84*Step(95.,144.8,Z);
-    P.Y=Y*(1.-.0326*Step(43.,68.,A))-std::copysign((101.4*.9674-93.75)*Step(86.,101.4,A),Y);
+    const double Mirror=Priora ? 97. : 93.75;
+    P.Y=Y*(1.-.0326*Step(43.,68.,A))-std::copysign((101.4*.9674-Mirror)*Step(86.,101.4,A),Y);
     // От подоконной линии задней двери стекло приподнимается к полке.
     P.Z+=4.06*Step(-8.,94.,-X)*(1.-Step(117.,143.,-X))*Step(74.,96.,Z)*(1.-High)*Face;
     return P;
