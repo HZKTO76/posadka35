@@ -436,7 +436,7 @@ int main(int argc,char** argv)
                 <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""
                 <<",\"tyre\":\""<<(I==PosadkaLineup::Ten || I==PosadkaLineup::Eleven || I==PosadkaLineup::Kalina ? "lanos" : PosadkaLineup::Rim14(I) ? "vaz2112" : "")<<"\""
                 <<",\"compact\":"<<(I==PosadkaLineup::Matiz ? "true" : "false")
-                <<",\"niva\":"<<(I==PosadkaNiva::Model ? "true" : "false")
+                <<",\"niva\":"<<(PosadkaLineup::Offroad(I) ? "true" : "false")
                 <<",\"expedition\":"<<(Expedition ? "true" : "false")
                 <<",\"scale\":"<<PosadkaLineup::WheelScale(I)<<",\"hubs\":[";
             if (PosadkaLineup::CustomHubs(I)) for (int W=0;W<4;++W) {

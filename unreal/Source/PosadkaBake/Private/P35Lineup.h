@@ -29,6 +29,9 @@
 #include "P35Ten.h"
 #include "P35Twelve.h"
 #include "P35Eleven.h"
+#include "P35SurfaceForm.h"
+#include "P35GlassSeat.h"
+#include "P35OpticsDetail.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -132,7 +135,7 @@ inline int WorkshopPanel(std::string_view Name)
     return -2;
 }
 
-inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
 {
     const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
     if (Style && !Trail && Id!=PosadkaLineup::Matiz &&
@@ -209,5 +212,17 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     else return true;
     return Panel>0 || Windscreen::Attach(Id,Parts,Storage,PosadkaLineup::TenFamily(Id) ? TenWindow::Windscreen :
         !Id ? EstateGlass::Front : PosadkaLineup::ClassicStyle(Id) ? ClassicGlass::Front : nullptr);
+}
+
+// После всех замен кузова и оптики. Те же данные получают BakeVersions,
+// штатные панели и автономный экспорт для контроля посадки.
+inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+{
+    if (!Assemble(Id,Panel,Parts,Storage,Style)) return false;
+    // У 2104 отдельный штатный блок mod_taillight_0 в мастерской.
+    if (!Id && Panel==15) return OpticsDetail::Apply(Id,Panel,Parts,Storage);
+    if (Panel< -1 || Panel>14 || Style) return true;
+    return SurfaceForm::Apply(Id,Panel,Parts,Storage) && GlassSeat::Apply(Parts,Storage) &&
+        OpticsDetail::Apply(Id,Panel,Parts,Storage);
 }
 }
