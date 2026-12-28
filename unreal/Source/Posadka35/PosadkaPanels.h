@@ -328,24 +328,22 @@ struct Panel
                 }
                 else if (Model==4 || Model==10 || Model==18 || Model==19)
                 {
-                    // Длинный корпус со скошенным указателем у крыла.
-                    // Наклон в центре секции 2110 согласован с TenFront::Face.
-                    LampInset=Model==4 ? .08 : 0.;
-                    // Вынесенное ухо срабатывает как рычаг. Передаточное
-                    // отношение оценочное, предел хода по-прежнему задаёт ухо.
-                    LampRatio=Model==4 ? 1.7 : 1.;
-                    LampGuide=Model==4 ? Vec{Side*.30,.25,1.} : Vec{Side*.18,.30,1.};
+                    // У 2110/11/12 задняя стенка блока на 60 мм глубже
+                    // стекла (TenFront::Lamp::Housing). Наклон секции
+                    // сохраняем, но скос поворотника не задаёт боковой ход.
+                    LampInset=Model==4 ? .08 : .06;
+                    // Передаточные отношения рычагов оценочные. Ход
+                    // ограничен креплением независимо от типа блока.
+                    LampRatio=Model==4 ? 1.7 : 1.85;
+                    LampGuide=Model==4 ? Vec{Side*.30,.25,1.} : Vec{0.,.30,1.};
                 }
-                else if (Model==11 || Model==14)
-                {
-                    LampInset=Model==11 ? .04 : 0.;
-                    LampGuide=Model==11 ? Vec{Side*.15,0.,1.} : Vec{Side*.25,.10,1.};
-                }
+                else if (Model==14) LampGuide={Side*.25,.10,1.};
                 else if (Model!=3 && Model!=7 && Model!=9)
                 {
-                    // Прямой уступ в маске. Продольное скольжение
-                    // освобождает стык, не раздвигая фары в стороны.
-                    LampInset=Model==15 ? .08 : .05;
+                    // Прямой уступ в маске. У 1118 опора в глубине
+                    // корпуса (64 мм до задней стенки KalinaLights).
+                    LampInset=Model==15 ? .08 : Model==11 ? .06 : .05;
+                    LampRatio=Model==11 ? 1.4 : Model==17 ? 1.7 : 1.;
                     LampGuide={0.,0.,1.};
                 }
                 if (LampGuide.Z>0.) LampGuide=LampGuide*(1./Norm(LampGuide));
