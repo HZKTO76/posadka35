@@ -279,7 +279,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
 
 // Вызывается только из -PosadkaSmoke. Различаем обычный прокол, удар с
 // разрывом и ремонт на настоящих материалах, собранных командлетом.
-bool APosadkaCar::TestTornWheel(int32 Corner)
+bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
 {
     using PosadkaDamage::Wheelhouse;
     auto& Tyres=Drive.Tyres;
@@ -296,6 +296,12 @@ bool APosadkaCar::TestTornWheel(int32 Corner)
     auto* Source=TornState[Corner].Source.Get();
     Passed=Passed && Source && Source->bHiddenInGame && Surface && Surface->IsRegistered() &&
         Surface->GetAttachParent()==Wheels[Corner] && Surface->GetNumSections()==TornState[Corner].Slots.Num();
+    if (Passed)
+    {
+        const auto& CPD=Surface->GetCustomPrimitiveData().Data;
+        const bool bTrail=CPD.IsValidIndex(25) && CPD[25]==1.f;
+        Passed=bTrail==bExpectTrail && (!bTrail || TornState[Corner].bStamped);
+    }
     bool Lip=false,Threads=false;
     if (Passed)
     {
