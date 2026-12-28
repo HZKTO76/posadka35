@@ -5,6 +5,7 @@
 #include "P35TorpGrille.h"
 #include "P35TorpBadges.h"
 #include "P35TorpOptics.h"
+#include "P35TorpSeat.h"
 #include "P35TorpTail.h"
 #include "P35TorpSpoiler.h"
 
@@ -67,6 +68,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
                 const bool Inside=Parts[I].Material==1;
                 if (Inside && SamaraCabin::Preserve(V)) continue;
                 if (!SamaraShell::FitLiner(V,Inside,true,.855,Form)) return false;
+                if (!TorpSeat::Fit(Panel,Parts[I].Material,V)) return false;
             }
         }
     if (Panel<=0) TorpBumpers::Exhaust(*Trim);
