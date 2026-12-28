@@ -9,8 +9,13 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 flags=(-std=c++20 -O3 -Wall -Wextra -Werror -Wshadow -pedantic)
 build() { "${CXX:-g++}" "${flags[@]}" "$@"; }
 mkdir -p "$q"/{before,after,old}
-git archive 9088b244c0a29d5b942e961d151c2e0492575d9a Source/Posadka35 Source/PosadkaBake/Private \
-    Tests/{WheelTrim,NivaTyre,TyreFlex}.cpp | tar -x -C "$q/old"
+# Изолируем форму шрифта от последующих изменений канавок и плеча.
+mkdir -p "$q/old/Source/PosadkaBake" "$q/old/Tests"
+cp -R Source/Posadka35 "$q/old/Source/"
+cp -R Source/PosadkaBake/Private "$q/old/Source/PosadkaBake/"
+cp Tests/{WheelTrim,NivaTyre,TyreFlex}.cpp "$q/old/Tests/"
+stamp=unreal/Source/PosadkaBake/Private/P35Sidewall.h
+git show "9088b244c0a29d5b942e961d151c2e0492575d9a:$stamp" > "$q/old/Source/PosadkaBake/Private/P35Sidewall.h"
 bake() {
     local root=$1 dest=$2
     for tool in WheelTrim NivaTyre TyreFlex; do

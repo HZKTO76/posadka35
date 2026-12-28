@@ -1,0 +1,9 @@
+side,test,version,n,poses,scaled,local
+r,micro,after,999360,0,0,0
+r,micro,before,999360,22145,22847,5219
+r,random,after,100000,0,0,0
+r,random,before,100000,2247,2319,507
+l,micro,after,999360,0,0,0
+l,micro,before,999360,22145,22847,5219
+l,random,after,100000,0,0,0
+l,random,before,100000,2297,2376,496
