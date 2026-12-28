@@ -326,7 +326,58 @@ TYRE_CONTACT = r"""
 float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
 bool bent = any(depths > 0.);
 [branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && !bent) return float3(0.,0.,0.);
-float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
+// Use the same direction for both deformations on a grade. Until the
+// bead unseats we keep world vertical. Only the stock graph reads
+// the road plane, the modular tyre and its ink receive constant zeros.
+struct RoadContact
+{
+    float3 N;
+    float Height, Weight;
+    float3 Axis(float3 upAxis)
+    {
+        [branch] if (Weight <= 0.) return upAxis;
+        float2 road = N.xz;
+        [branch] if (Weight >= 1.) return float3(road.x,0.,road.y);
+        float2 up = upAxis.xz*rsqrt(max(1.e-6,dot(upAxis.xz,upAxis.xz)));
+        road *= rsqrt(max(1.e-6,dot(road,road)));
+        float2 axis = lerp(up,road,Weight);
+        return float3(axis.x,0.,axis.y);
+    }
+    float3 Seat(float3 vertexCM, float3 offset, float drop, float lip, float sideSign)
+    {
+        // CPD 20..22 are the scaled coefficients of the road plane in tyre space.
+        // CPD 23 is hub height above that plane in world cm. The default weight
+        // of zero also covers the stock tyre in the garage and detached rubber.
+        [branch] if (Weight <= 0.) return offset;
+        float radial = length(N.xz);
+        float depth = (28.48-drop)*radial+10.23*abs(N.y)-Height;
+        [branch] if (radial <= .5 || depth <= .4 || depth >= 2.1) return offset;
+        float3 q = vertexCM+offset;
+        float2 down = -N.xz/radial;
+        float penetration = -Height-dot(N,q);
+        // A small wheel needs a longer ramp through the sidewall. Broaden
+        // the contact transition in world space on the larger off-road rim.
+        float reach = 4.3-.9*smoothstep(.95,.98,radial);
+        float wall = smoothstep(.15,reach,length(q.xz)-lip);
+        float width = (.50+.03*smoothstep(1.,1.15,radial))*wall;
+        float ramp = saturate(1.-abs(penetration)/max(.00001,width));
+        // Preserve a slope across embossed ribs and round the start of the patch.
+        float load = max(0.,penetration)+.25*width*ramp*ramp;
+        float relief = .01*wall*max(0.,28.48-dot(vertexCM.xz,down));
+        float lift = (load/depth)*(depth-.397+relief)/radial;
+        // Keep the outer bead wire seated against the lip even on shallow R14s.
+        float spare = max(0.,length(vertexCM.xz)-lip-.225);
+        lift -= smoothstep(5.,7.,sideSign*vertexCM.y)*max(0.,lift-spare);
+        float gain = Weight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
+        return offset-lift*gain*float3(down.x,0.,down.y);
+    }
+};
+RoadContact road;
+road.N = float3(PatchX,PatchY,PatchZ);
+road.Height = PatchHeight;
+road.Weight = PatchWeight;
+float2 vertical = road.Axis(UpAxis).xz;
+float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
 // Stop widening on first contact. Different lateral offsets along a
@@ -367,10 +418,9 @@ float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
 if (face*TearSide <= 0. || dot(p,axis) < .82*radius || radius <= FlangeCM) load = 0.;
 // The unprinted heel sits 2 mm below the lip. End before the closest
 // stamp support, leaving the tread and the contact plane untouched.
-bool heelBand = bent && radius < FlangeCM+.26 && LocalCM.y*TearSide > 5.4;
-bool folds = load > 0. || retreat != 0.;
-[branch] if (FlangeCM < 1. || (!heelBand && !folds)) return seat;
-bool embossed = Stamped > .5 && abs(LocalCM.y) >= 8.;
+bool heelBand = FlangeCM >= 1. && bent && radius < FlangeCM+.26 && LocalCM.y*TearSide > 5.4;
+bool folds = FlangeCM >= 1. && (load > 0. || retreat != 0.);
+bool embossed = folds && Stamped > .5 && abs(LocalCM.y) >= 8.;
 float phase = 0.;
 [branch] if (heelBand || embossed) phase = atan2(p.y,p.x);
 float2 buckle = float2(0.,0.);
@@ -380,114 +430,122 @@ float2 buckle = float2(0.,0.);
     float heel = 1.-smoothstep(-.12,.26,radius-FlangeCM);
     buckle = -p*(dent*heel/max(.001,radius));
     if (retreat == 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY);
-    if (!folds) return seat;
 }
 
-// Test the arc in wheel space without a seam at ±pi. A completely
-// unseated tyre has no remaining fastened interval on this side.
-const float halfTurn = 3.141592654;
-float arc = clamp(BeadArc,.45,halfTurn);
-// R14 has a shallow first shoulder (3.6 mm instead of 6 mm).
-// Spread the bend over a larger angle while keeping the same bead travel.
-bool shallow = Stamped > .5 && FlangeCM > 20. && FlangeCM < 21.;
-float innerArc = arc-(shallow ? min(.93*arc,.72) : min(.52*arc,.45));
-float4 sector = float4(cos(BeadAngle),sin(BeadAngle),cos(arc),cos(innerArc));
-// Release the last hold gradually within one mesh segment. Narrowing
-// the angular ramp any further folds the triangles at the antipode.
-float closure = smoothstep(halfTurn-halfTurn/24.,halfTurn,arc);
-struct TearShape
+[branch] if (folds)
 {
-    float4 Offset(float2 q, float2 cut, float lip, float faceY, float2 gravity, float ground,
-                  bool shortWall, float4 arcMask, float closeArc)
+    // Test the arc in wheel space without a seam at ±pi. A completely
+    // unseated tyre has no remaining fastened interval on this side.
+    const float halfTurn = 3.141592654;
+    float arc = clamp(BeadArc,.45,halfTurn);
+    // R14 has a shallow first shoulder (3.6 mm instead of 6 mm).
+    // Spread the bend over a larger angle while keeping the same bead travel.
+    bool shallow = Stamped > .5 && FlangeCM > 20. && FlangeCM < 21.;
+    float innerArc = arc-(shallow ? min(.93*arc,.72) : min(.52*arc,.45));
+    float4 sector = float4(cos(BeadAngle),sin(BeadAngle),cos(arc),cos(innerArc));
+    // Release the last hold gradually within one mesh segment. Narrowing
+    // the angular ramp any further folds the triangles at the antipode.
+    float closure = smoothstep(halfTurn-halfTurn/24.,halfTurn,arc);
+    struct TearShape
     {
-        // Stop before the tread footprint, bead and opposite shoulder.
-        float r = length(q);
-        float clearance = ground-dot(q,gravity);
-        float h = saturate((r-lip)/max(1.,28.48-lip));
-        float band = smoothstep(0.,.45,h)*(1.-smoothstep(.69,1.,h));
-        float2 along = float2(-cut.y,cut.x);
-        float s = dot(q,along)+1.65*(h-.55);
-        float w = band*(1.-smoothstep(6.,9.,abs(s)))*smoothstep(6.8,10.,clearance);
-        // A raised trailing edge, a depressed crease and a softer second ridge.
-        float fold = 1.48*(1.-smoothstep(0.,3.9,abs(s-2.1)))
-                   - .81*(1.-smoothstep(0.,3.1,abs(s+1.45)))
-                   + .51*(1.-smoothstep(0.,3.5,abs(s+5.2)));
-        float split = clamp(s*.43,-1.,1.)*(1.-smoothstep(2.,7.,abs(s)));
-        float2 pull = .49*split*along-.55*cut*(1.-smoothstep(0.,5.,abs(s)));
-        float3 delta = w*float3(pull.x,faceY*fold,pull.y);
-        // The heel slips inwards on its seat. Keep the shoulder supported
-        // by the belt and leave flattened triangles at the footprint alone.
-        float lobe = smoothstep(arcMask.z,arcMask.w,dot(q,arcMask.xy)/max(.001,r));
-        lobe = lerp(lobe,1.,closeArc);
-        float heel = 3.6*(1.-smoothstep(-.2,.20,r-lip));
-        float slide = lobe*(1.-smoothstep(shortWall ? .02 : .05,.79,h))
-                          *smoothstep(1.5,4.6,clearance+heel);
-        // Limit the inward fold across the first shoulder near the road.
-        float support = shortWall ? 1. : 1.-smoothstep(4.6,8.,clearance);
-        slide *= 1.-.36*smoothstep(-.17,.42,r-lip)*support;
-        return float4(delta,slide);
-    }
-    float3 Displace(float4 motion, float tear, float retreatCM, float2 q,
-                    float r, float lip, float clearance)
-    {
-        float3 delta = tear*motion.xyz;
-        float slip = retreatCM*motion.w;
-        delta.y -= slip;
-        // Compensate the 48-segment chord (~0.4 mm) over the rim barrel.
-        float lift = .05*smoothstep(0.,.30,abs(slip)/2.5)*(1.-smoothstep(-.18,.20,r-lip));
-        delta.xz += q * (max(0.,min(lift,clearance-.25))/max(.001,r));
-        return delta;
-    }
-};
-TearShape crease;
-// The raised stamps lie on the 48 faceted sidewall of the factory mesh.
-// Interpolate the displacement of the supporting triangle at each stamp.
-// Local Y is deliberately excluded so the ink follows the same sidewall.
-[branch] if (embossed)
-{
-    float4 rings = FlangeCM < 21. ? float4(FlangeCM < 20. ? 19.7 : 20.728668,23.11,23.796,26.148)
-                                   : float4(22.7,24.76,25.236,26.868);
-    const float pitch = .1308996938995747;
-    float a = floor(-face*phase/pitch)*pitch;
-    float2 e0 = float2(cos(a),-face*sin(a));
-    float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));
-    float v = max(0.,dot(p,float2(face*e0.y,-face*e0.x))/.13052619222);
-    float r = dot(p,e0)+v*(1.-.99144486137);
-    if (r >= rings.x-.001 && r <= rings.w+.001)
-    {
-        float2 edge = r < rings.y ? rings.xy : (r < rings.z ? rings.yz : rings.zw);
-        float t = saturate((r-edge.x)/(edge.y-edge.x));
-        float lo = min(1.-t,v/edge.x);
-        float hi = clamp((v-(1.-t)*edge.x)/edge.y,0.,t);
-        // P35TyreFlex subdivides each supporting triangle twice.
-        // Reproduce that grid in barycentric coordinates for raised letters.
-        float2 o = hi>0. ? e1*edge.x : e0*edge.x;
-        float2 du = ((hi>0. ? e0*edge.y : e1*edge.x)-o)*.25;
-        float2 dv = ((hi>0. ? e1 : e0)*edge.y-o)*.25;
-        float2 grid = 4.*(hi>0. ? float2(t-hi,hi) : float2(lo,t));
-        float2 cell = floor(grid);
-        float2 f = frac(grid);
-        if (f.x+f.y > 1.)
+        float4 Offset(float2 q, float2 cut, float lip, float faceY, float2 gravity, float ground,
+                      bool shortWall, float4 arcMask, float closeArc)
         {
-            cell += 1.;
-            f = 1.-f;
-            o += cell.x*du+cell.y*dv;
-            du = -du;
-            dv = -dv;
+            // Stop before the tread footprint, bead and opposite shoulder.
+            float r = length(q);
+            float clearance = ground-dot(q,gravity);
+            float h = saturate((r-lip)/max(1.,28.48-lip));
+            float band = smoothstep(0.,.45,h)*(1.-smoothstep(.69,1.,h));
+            float2 along = float2(-cut.y,cut.x);
+            float s = dot(q,along)+1.65*(h-.55);
+            float w = band*(1.-smoothstep(6.,9.,abs(s)))*smoothstep(6.8,10.,clearance);
+            // A raised trailing edge, a depressed crease and a softer second ridge.
+            float fold = 1.48*(1.-smoothstep(0.,3.9,abs(s-2.1)))
+                       - .81*(1.-smoothstep(0.,3.1,abs(s+1.45)))
+                       + .51*(1.-smoothstep(0.,3.5,abs(s+5.2)));
+            float split = clamp(s*.43,-1.,1.)*(1.-smoothstep(2.,7.,abs(s)));
+            float2 pull = .49*split*along-.55*cut*(1.-smoothstep(0.,5.,abs(s)));
+            float3 delta = w*float3(pull.x,faceY*fold,pull.y);
+            // The heel slips inwards on its seat. Keep the shoulder supported
+            // by the belt and leave flattened triangles at the footprint alone.
+            float lobe = smoothstep(arcMask.z,arcMask.w,dot(q,arcMask.xy)/max(.001,r));
+            lobe = lerp(lobe,1.,closeArc);
+            float heel = 3.6*(1.-smoothstep(-.2,.20,r-lip));
+            float slide = lobe*(1.-smoothstep(shortWall ? .02 : .05,.79,h))
+                              *smoothstep(1.5,4.6,clearance+heel);
+            // Limit the inward fold across the first shoulder near the road.
+            float support = shortWall ? 1. : 1.-smoothstep(4.6,8.,clearance);
+            slide *= 1.-.36*smoothstep(-.17,.42,r-lip)*support;
+            return float4(delta,slide);
         }
-        else o += cell.x*du+cell.y*dv;
-        float4 baseDelta = crease.Offset(o,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
-        float4 b = crease.Offset(o+du,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
-        float4 c = crease.Offset(o+dv,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
-        float4 motion = (1.-f.x-f.y)*baseDelta+f.x*b+f.y*c;
-        return seat+crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
+        float3 Displace(float4 motion, float tear, float retreatCM, float2 q,
+                        float r, float lip, float clearance)
+        {
+            float3 delta = tear*motion.xyz;
+            float slip = retreatCM*motion.w;
+            delta.y -= slip;
+            // Compensate the 48-segment chord (~0.4 mm) over the rim barrel.
+            float lift = .05*smoothstep(0.,.30,abs(slip)/2.5)*(1.-smoothstep(-.18,.20,r-lip));
+            delta.xz += q * (max(0.,min(lift,clearance-.25))/max(.001,r));
+            return delta;
+        }
+    };
+    TearShape crease;
+    float4 motion = 0.;
+    bool onStamp = false;
+    // The raised stamps lie on the 48 faceted sidewall of the factory mesh.
+    // Interpolate the displacement of the supporting triangle at each stamp.
+    // Local Y is deliberately excluded so the ink follows the same sidewall.
+    [branch] if (embossed)
+    {
+        float4 rings = FlangeCM < 21. ? float4(FlangeCM < 20. ? 19.7 : 20.728668,23.11,23.796,26.148)
+                                       : float4(22.7,24.76,25.236,26.868);
+        const float pitch = .1308996938995747;
+        float a = floor(-face*phase/pitch)*pitch;
+        float2 e0 = float2(cos(a),-face*sin(a));
+        float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));
+        float v = max(0.,dot(p,float2(face*e0.y,-face*e0.x))/.13052619222);
+        float r = dot(p,e0)+v*(1.-.99144486137);
+        if (r >= rings.x-.001 && r <= rings.w+.001)
+        {
+            float2 edge = r < rings.y ? rings.xy : (r < rings.z ? rings.yz : rings.zw);
+            float t = saturate((r-edge.x)/(edge.y-edge.x));
+            float lo = min(1.-t,v/edge.x);
+            float hi = clamp((v-(1.-t)*edge.x)/edge.y,0.,t);
+            // P35TyreFlex subdivides each supporting triangle twice.
+            // Reproduce that grid in barycentric coordinates for raised letters.
+            float2 o = hi>0. ? e1*edge.x : e0*edge.x;
+            float2 du = ((hi>0. ? e0*edge.y : e1*edge.x)-o)*.25;
+            float2 dv = ((hi>0. ? e1 : e0)*edge.y-o)*.25;
+            float2 grid = 4.*(hi>0. ? float2(t-hi,hi) : float2(lo,t));
+            float2 cell = floor(grid);
+            float2 f = frac(grid);
+            if (f.x+f.y > 1.)
+            {
+                cell += 1.;
+                f = 1.-f;
+                o += cell.x*du+cell.y*dv;
+                du = -du;
+                dv = -dv;
+            }
+            else o += cell.x*du+cell.y*dv;
+            float4 baseDelta = crease.Offset(o,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+            float4 b = crease.Offset(o+du,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+            float4 c = crease.Offset(o+dv,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+            motion = (1.-f.x-f.y)*baseDelta+f.x*b+f.y*c;
+            onStamp = true;
+        }
     }
+    [branch] if (!onStamp)
+    {
+        motion = crease.Offset(p,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+        // A slipped heel follows the barrel at its actual axial position.
+        // The embossed part of the wall above lies entirely outside this band.
+        if (retreat != 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY-abs(retreat*motion.w));
+    }
+    seat += crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 }
-float4 direct = crease.Offset(p,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
-// A slipped heel follows the barrel at its actual axial position.
-// The embossed part of the wall above lies entirely outside this band.
-if (retreat != 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY-abs(retreat*direct.w));
-return seat+crease.Displace(direct,load,retreat,p,radius,FlangeCM,floorCM-bottom);
+return road.Seat(LocalCM,seat,DropCM,FlangeCM,TearSide);
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2372,6 +2430,14 @@ return float2(SourceRough, SourceMetal);""",
                              primitive_data_index=index)
         if tagged_wheel:
             pins["AnchorAlpha"] = vertex
+        if not metal_rim:
+            stock = kind == "StockTyre"
+            if not stock:
+                no_plane = node(ue.MaterialExpressionConstant, -1900, 6160, r=0.)
+            for index, key in enumerate(("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight"), 20):
+                pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
+                                  parameter_name=key, default_value=0., use_custom_primitive_data=True,
+                                  primitive_data_index=index) if stock else no_plane)
         contact = node(ue.MaterialExpressionCustom, -1180, 2430,
                        description="Bent wheel lip" if metal_rim else "Tyre contact patch",
                        code=rim_code if metal_rim else TYRE_CONTACT,

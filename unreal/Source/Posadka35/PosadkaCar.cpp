@@ -235,6 +235,7 @@ void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
     Wheels[Corner]->SetRelativeScale3D(FVector(Size,Width,Size));
+    if (TornWheel[Corner]) SetTornContact(Corner,!bRefit);
 }
 
 void APosadkaCar::TurnWheel(double Angle)
@@ -302,6 +303,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     ImpactAudio.Reset();
     bGrounded = false;
     for (bool& Patch:ContactPatch) Patch=false;
+    for (int32 I=0;I<4;++I) if (TornWheel[I]) SetTornContact(I,false);
     // Выход пешком и посещение гаража не заправляют баллон.
     const double Remaining=Drive.Tank;
     const double Wetness=Drive.TargetWetness;

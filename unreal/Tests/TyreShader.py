@@ -13,19 +13,31 @@ for key in ("TYRE_CONTACT", "RIM_CONTACT", "WHEEL_CONTACT"):
     assert codes[key].count("atan2(")==1,key
 source = """
 cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; float3 dent, dent2, dent3, dent4; };
+#if STAMP
+cbuffer Footprint : register(b1) { float4 plane; float weight; };
+#endif
 float3 WPO(float3 LocalCM, float3 UpAxis, float Stamped, float InkCM,
            float DropCM, float TearAmount, float TearAngle, float TearSide, float FlangeCM,
            float BeadShift, float BeadAngle, float BeadArc, float RimDentCM, float RimAngle, float RimArc,
            float RimDentCM2, float RimAngle2, float RimArc2,
            float RimDentCM3, float RimAngle3, float RimArc3,
-           float RimDentCM4, float RimAngle4, float RimArc4)
+           float RimDentCM4, float RimAngle4, float RimArc4,
+           float PatchX,float PatchY,float PatchZ,float PatchHeight,float PatchWeight)
 {
 """ + codes["TYRE_CONTACT"] + """
 }
 float4 main(float3 p : POSITION) : SV_Position
 {
-    return float4(p + WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
-                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z),1.);
+#if STAMP
+    float4 n = plane;
+    float w = weight;
+#else
+    float4 n = 0.;
+    float w = 0.;
+#endif
+    float3 delta = WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
+                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z,n.x,n.y,n.z,n.w,w);
+    return float4(p+delta,1.);
 }
 """
 rim = """

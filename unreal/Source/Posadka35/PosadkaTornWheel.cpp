@@ -210,8 +210,60 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
         Flange,Cord,State.Slots,State.Rubber,Bare);
     if (!Torn) return false;
+    for (int32 K:State.Rubber)
+        if (PosadkaTyres::Cut::Identify(*Source,State.Slots[K])==PosadkaTyres::Cut::Layer::Stamped)
+            State.bStamped=true;
     Source->SetHiddenInGame(true);
     return true;
+}
+
+// Плоскость дороги для уже прорезанной шины. Выполняем после установки
+// итоговой позы и масштаба. Подшаги шасси этот замер не используют.
+void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
+{
+    auto* Part=TornWheel[I];
+    if (!Part) return;
+    auto& State=TornState[I];
+    const auto& Tyre=Drive.Tyres;
+    const auto Clear=[&]()
+    {
+        if (!State.bProjected) return;
+        // Нулевая сила отключает плоскость. В том числе при выходе пешком.
+        Part->SetCustomPrimitiveDataFloat(24,0.f);
+        State.bProjected=false;
+    };
+    if (!bOnRoad || bParked || !bInitialized || !State.bStamped || State.bBare ||
+        !ContactPatch[I] || RimFloor[I].Z<=.60 || SupportDrop[I]<0. ||
+        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I) || (bRackFitted && PosadkaLineup::Offroad(Variant)))
+        return Clear();
+
+    // До ослабления посадки пятка ещё держится на полке. Не прижимаем
+    // её повторно, в том числе при одном проколе или на вывешенном колесе.
+    const double Weight=PosadkaDrive::Smooth(.98,1.,Tyre.Bead[I].Loss())*
+                        PosadkaDrive::Smooth(.01,.05,Tyre.Belt[I].Wear);
+    if (!(Weight>0.)) return Clear();
+    const FTransform& Pose=Part->GetComponentTransform();
+    const FVector Centre=Pose.GetLocation();
+    FHitResult Hit;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaTornContact),true,this);
+    if (!GetWorld()->LineTraceSingleByObjectType(Hit,Centre+FVector(0.,0.,10.),Centre-FVector(0.,0.,45.),
+        FCollisionObjectQueryParams(ECC_WorldStatic),Params) || Hit.bStartPenetrating ||
+        Hit.ImpactNormal.Z<=.60 || FMath::Abs(RimFloor[I].PlaneDot(Hit.ImpactPoint))>.3 ||
+        FVector::DotProduct(RimFloor[I],Hit.ImpactNormal)<.995)
+        return Clear();
+
+    // Для каждой вершины P в см сетки расстояние в мире равно D + N·P.
+    // Ширина и радиус масштабируются независимо. Обратное преобразование
+    // вектора делит на масштаб и здесь дало бы неверный наклон.
+    const FVector N=Pose.GetRotation().UnrotateVector(Hit.ImpactNormal)*Pose.GetScale3D();
+    const double D=FVector::DotProduct(Centre-Hit.ImpactPoint,Hit.ImpactNormal);
+    if (!(D>10. && D<40. && N.X*N.X+N.Z*N.Z>.25)) return Clear();
+    Part->SetCustomPrimitiveDataFloat(20,float(N.X));
+    Part->SetCustomPrimitiveDataFloat(21,float(N.Y));
+    Part->SetCustomPrimitiveDataFloat(22,float(N.Z));
+    Part->SetCustomPrimitiveDataFloat(23,float(D));
+    Part->SetCustomPrimitiveDataFloat(24,float(Weight));
+    State.bProjected=true;
 }
 
 // Вызывается только из -PosadkaSmoke. Различаем обычный прокол, удар с
