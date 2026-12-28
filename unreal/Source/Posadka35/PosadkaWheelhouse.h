@@ -52,6 +52,8 @@ struct Wheelhouse
         double ShiftZ=0.,Toe=0.,Side=0.,Width=0.;
         double Lost=0.,LastRoad=0.,LastPinch=0.;
         bool WasDown=false;
+        // Одиночная кромка, без накопления реакции за прошлые шаги.
+        double LastGrade=0.,EdgeRise=0.,RimImpulse=0.,RimWork=0.,RimAngle=0.;
         double Roll=1.,Pinch=0.,Force=0.;
     } Wheel[4]{};
 
@@ -98,11 +100,18 @@ struct Wheelhouse
     // опорной плоскости вычитается из высоты следующей пробы.
     void RoadHit(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin)
     {
+        RoadHit(D,I,Road,DownNow,Spin,D.Forward()*std::tan(D.Pitch)-D.Right()*std::tan(D.Roll));
+    }
+
+    void RoadHit(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade)
+    {
         auto& W=Wheel[I];
+        W.EdgeRise=0.;
         constexpr double H=PosadkaDrive::StepTime;
-        const double U=D.Forward(),V=D.Right();
-        const double Grade=U*std::tan(D.Pitch)-V*std::tan(D.Roll);
-        const double Step=Road-W.LastRoad-H*Grade;
+        const double U=D.Forward();
+        // На переломе уклона одна касательная уже может стать горизонтальной.
+        // Отделяем резкую ступень от подъёма по обе стороны стыка.
+        const double Step=Road-W.LastRoad-H*std::max(Grade,W.LastGrade);
         const double R=D.Spec.WheelRadius;
         if (DownNow && !D.Tyres.Overturned)
         {
@@ -113,6 +122,9 @@ struct Wheelhouse
             }
             else if (W.WasDown && Step>.018 && Step<R)
             {
+                // Давление именно ДО наезда. Событие не должно возникнуть от
+                // прокола, который только что вызвала эта же ступенька.
+                if (D.Tyres.Air[I]<.40) W.EdgeRise=Step;
                 const double Alpha=std::acos(1.-Step/R);
                 // Продавливающаяся шина и скруглённое плечо гасят мелкий стык.
                 const double Closing=std::abs(U)*std::sin(Alpha)*PosadkaDrive::Smooth(.018,.080,Step);
@@ -122,6 +134,7 @@ struct Wheelhouse
         }
         W.WasDown=DownNow;
         W.LastRoad=Road;
+        W.LastGrade=Grade;
     }
 
     double Squeeze(PosadkaDrive::State& D,int I,double A,double Travel,double Spin)
@@ -151,11 +164,40 @@ struct Wheelhouse
     void Step(PosadkaDrive::State& D,const PosadkaDrive::Contact (&Hub)[4],const bool (&Touch)[4],
               const double (&Travel)[4],const double (&Spin)[4],bool Handbrake)
     {
+        for (auto& W:Wheel)
+        {
+            W.RimImpulse=W.RimWork=W.RimAngle=0.;
+            if (D.Tyres.Overturned) W.EdgeRise=0.;
+        }
         if (D.Tyres.Overturned) return;
         using namespace PosadkaDrive;
         constexpr double H=StepTime, Inertia=1.35;
         constexpr double RollingMass=13.; // I/R² для колеса в сборе, кг
         const double C=std::cos(D.Yaw),S=std::sin(D.Yaw);
+        // По одному контакту за раз. После каждого меняется скорость
+        // следующей ступицы. Ограничение по эффективной массе включает
+        // рыскание относительно центра тяжести, в том числе при реверсе.
+        for (int I=0;I<4;++I)
+        {
+            auto& W=Wheel[I];
+            const double Rise=W.EdgeRise;
+            W.EdgeRise=0.;
+            if (!(Rise>0.) || !Touch[I]) continue;
+            const double A=W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
+            const double X=std::cos(A),Y=std::sin(A),Arm=Hub[I].X*Y-Hub[I].Y*X;
+            const double U=D.Forward()*X+D.Right()*Y+D.YawRate*Arm;
+            auto& T=D.Tyres;
+            const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],D.Spec.WheelRadius*(1.-T.Collapse(I)),
+                T.Flange(I),T.RimDesign[I/2],T.RimScale,I%2 ? 1. : -1.,T.Air[I],T.Bead[I],
+                MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia));
+            W.RimImpulse=Hit.Impulse;
+            W.RimWork=Hit.Work;
+            W.RimAngle=Hit.Site;
+            const double DU=std::copysign(Hit.Impulse,U)/D.Spec.Kg;
+            D.Vx-=(X*C-Y*S)*DU;
+            D.Vy-=(X*S+Y*C)*DU;
+            D.YawRate-=Arm*DU/Inertia;
+        }
         const double Grip=D.SurfaceGrip()*D.Spec.Grip;
         const double R=D.Spec.WheelRadius;
         double DX=0.,DY=0.,Turn=0.;
