@@ -345,8 +345,9 @@ struct Panel
             Pivot={0,S.Height,S.Hinge};
             // Площадки болтов и поперечная ось рычага не совпадают.
             // Плечи в метрах по задней кромке листа и накладке под стеклом.
-            HingeArm=Model==3 ? Vec{0.,0.,-.05} : Model==9 ? Vec{0.,-.02,-.09} :
-                Model==15 ? Vec{0.,.035,-.14} : Vec{};
+            HingeArm=Model==3 ? Vec{0.,0.,-.05} :
+                (Model==7 || Model==9) ? Vec{0.,-.02,-.09} :
+                Model==12 ? Vec{0.,.04,-.12} : Model==15 ? Vec{0.,.035,-.14} : Vec{};
             Center={0,(S.Height+S.Lip)*.5,(S.Hinge+S.Nose)*.5};
             Half={S.Width,.055,(S.Nose-S.Hinge)*.5};
             Joint[0].Load({0,S.Lip,S.Nose},Line*.52*Local(0.),.055);
