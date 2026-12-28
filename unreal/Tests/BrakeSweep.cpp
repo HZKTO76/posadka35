@@ -35,7 +35,7 @@ struct Point
 
 struct Polygon
 {
-    Point V[8];
+    Point V[8]{};
     int N=0;
     Polygon Clip(double H,bool Above) const
     {
