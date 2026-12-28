@@ -255,9 +255,9 @@ def ground(material,root,row,origin,path):
     return spacing,g.images
 
 
-def meadow(path,data,world,place):
+def meadow(path,data,world,place,centers=None):
     plants=np.array(json.loads(path.read_bytes()))
-    centers=[(-1602.4032,-1235.6768),(-1602.73,-1235.97),(-1560.,-1263.5),(-1587.,-1206.)]
+    centers=centers or [(-1602.4032,-1235.6768),(-1602.73,-1235.97),(-1560.,-1263.5),(-1587.,-1206.)]
     distance=np.linalg.norm(plants[:,None,:2]-np.array(centers),axis=2)
     use=plants[distance.min(1)<=18.]
     if len(plants)==0 or not len(use):raise ValueError('expected populated Flora export')
