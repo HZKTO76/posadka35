@@ -74,6 +74,14 @@ def replacements(world,out):
 
 
 def run(args):
+    check(math.isfinite(args.wpo) and args.wpo>=0.,'negative or non-finite wind limit')
+    if args.wpo:
+        # Two parallel faces with overlapping boxes. Only the unnormalised
+        # triangle normal can show a gap on this oblique plane.
+        a = np.array([[[0.,0.,0.],[2.,-2.,0.],[2.,0.,-2.]]])
+        b = a+.03/math.sqrt(3.)
+        check(static_pairs(a,b,.029)==0 and static_pairs(a,b,.031)==1,'projection margin')
+        print('All post-Bake vertices buffered by',args.wpo,'m after placement changes')
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     lines = list(segments(world))
     moved = positions(args.after)
@@ -143,7 +151,11 @@ def run(args):
             gaps = [np.linalg.norm(axis-root[:2],axis=1).min()-radius-2.75-.025
                     for axis in approaches]
             bounds = [car_gap(tree,p,root,radius) for p in lanes]
-            city_pairs,decor_pairs = static_pairs(tree,city),static_pairs(tree,decor)
+            # Expanding even the stationary wood is deliberately conservative.
+            margin = args.wpo if after and stage!=stages[0] else 0.
+            city_pairs,decor_pairs = static_pairs(tree,city,margin),static_pairs(tree,decor,margin)
+            gaps = [g-margin for g in gaps]
+            bounds = [b-margin for b in bounds]
             rows.append([label,tile,name,i,*gaps,*bounds,min(bounds)-pad,city_pairs,decor_pairs])
         block = rows[-len(roots):]
         print(label,'min 151,229,6,7,swept m',*[round(min(r[k] for r in block),4) for k in range(4,9)])
@@ -167,4 +179,5 @@ if __name__=='__main__':
     cli.add_argument('--after',type=Path,default=Path('Saved/North/Canopy/After.txt'))
     cli.add_argument('--paths',type=Path,default=Path('Saved/North/Lanes/Paths.csv'))
     cli.add_argument('--out',type=Path)
+    cli.add_argument('--wpo',type=float,default=0.,help='max WPO distance in metres, e.g. 0.04')
     run(cli.parse_args())
