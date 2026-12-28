@@ -3,6 +3,8 @@
 #pragma once
 
 #include "P35Mesh.h"
+#include "P35Kch4Front.h"
+#include "P35Kch4Gear.h"
 #include <numbers>
 #include <string_view>
 #include <utility>
@@ -66,7 +68,7 @@ inline void Relocate(FVertex& V)
     V.Normal[1]=float(S*NX+C*NY);
 }
 
-inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::span<const uint8_t> Other,
+inline bool Locate(std::string_view Name,std::span<const uint8_t> Data,std::span<const uint8_t> Other,
                     Mesh& Sections,Storage& Store)
 {
     if (Partner(Name).empty()) return false;
@@ -123,6 +125,29 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
            reinterpret_cast<const uint8_t*>(B.V.data()),reinterpret_cast<const uint8_t*>(B.I.data())};
     }
     if (Removed!=(City ? 298u : 1030u) || Moved!=(City ? 3246u : 0u)) return false;
+    Store=std::move(Buffers);
+    Sections=std::move(Parts);
+    return true;
+}
+
+inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::span<const uint8_t> Other,
+                    Mesh& Sections,Storage& Store)
+{
+    Mesh Parts;
+    Storage Buffers;
+    if (!Locate(Name,Data,Other,Parts,Buffers)) return false;
+    if (Name=="city_18")
+    {
+        // Gear consumes the original wheel slots. Front compacts the
+        // old drum after that. Both use the common frame of the plinth.
+        for (uint32_t K:{6u,10u,14u})
+        {
+            auto& B=Buffers[K];
+            if (!Gear::Build(K,B.V,B.I) || !Front::Build(K,B.V,B.I)) return false;
+            Parts[K]={Parts[K].Material,uint32_t(B.V.size()),uint32_t(B.I.size()),
+                      reinterpret_cast<const uint8_t*>(B.V.data()),reinterpret_cast<const uint8_t*>(B.I.data())};
+        }
+    }
     Store=std::move(Buffers);
     Sections=std::move(Parts);
     return true;

@@ -11,6 +11,10 @@ ROOT = Path('Saved/StationVisual')
 
 def render(mode,close):
     first,last,counts,captions = {
+        'Kch4': ('kch-before','kch-finish',{'city_18':31666},
+                 ('Исходная геометрия Кч4-276','Котёл, сцепка и ходовая часть')),
+        'C3': ('train-before','train-complete',{'city_18':31518,'detail_18':-864},
+               ('Дом и смещённый памятник','Кч4-276 на контуре из карты')),
         'Locomotive': ('train-before','train-after',{'city_18':-148,'detail_18':-864},
                       ('Дом на месте памятника','Паровоз на отмеченном контуре')),
         'Steps': ('steps-before','steps-finish',{'city_39':64,'detail_39':2520},
@@ -49,6 +53,8 @@ def render(mode,close):
     w = left['width']
     labels = {'square':'Общий вид сквера', 'head_on':'Со стороны передней сцепки',
               'overhead':'Вид сверху  ·  ширина 48 м', 'pushkina':'Вид сбоку',
+              'door':'Крышка дымовой коробки','case':'Котёл и буферная балка',
+              'driving':'Колёсные пары и тяги',
               'stairs':'Вход с перрона', 'rail':'Правый поручень', 'tread':'Нижние ступени',
               'left_door':'Левый вход  ·  D1', 'right_door':'Правый вход  ·  D2',
               'pull':'Скобы левого входа', 'entry':'Центральный вход',
@@ -66,7 +72,7 @@ def render(mode,close):
         def text(x,y,title,size,color='#e1ebed',bold=False,anchor='lm'):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
-        heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode=='Locomotive' else 'Станция Харовская  /  Фасад со стороны путей'
+        heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3') else 'Станция Харовская  /  Фасад со стороны путей'
         text(28,44,heading,35,bold=True)
         text(panel.width-28,44,desc,29,'#97d3d4',anchor='rm')
         draw.line((28,85,panel.width-28,85),fill='#324f60',width=2)
@@ -91,7 +97,7 @@ def render(mode,close):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors','Steps','Locomotive'),default='Grilles')
+    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     args = cli.parse_args()
     render(args.mode,args.close)

@@ -1,0 +1,5 @@
+feature,link,date,gauge_mm,check,note
+line,https://www.openstreetmap.org/way/157912593/history/1,2012-04-04T18:56:05Z,750,verified,"line only, not monument track"
+identity,https://commons.wikimedia.org/w/index.php?oldid=1188760117,2005-06-03,,see KharovskLocomotive.py,Kch4-276 worked on that line
+class,https://ru.wikipedia.org/w/index.php?oldid=150612941,2025-12-13,750/762,verified,600 mm driving wheel diameter
+class,https://de.wikipedia.org/w/index.php?oldid=260929491,2025-10-26,750,verified,600 mm driving wheel diameter
