@@ -1,6 +1,7 @@
 // Машина трафика получает положение на маршруте в метрах UE. Высоту и наклон
 // определяет геометрия загруженного квартала под каждой из четырёх шин.
 #include "PosadkaCivilCar.h"
+#include "PosadkaCivilSuspension.h"
 #include "PosadkaLineup.h"
 
 #include "PosadkaCabin.h"
@@ -376,20 +377,19 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
     Origin.Z = Surface.Height*100.;
     // Центры из world.json уже учитывают 4 мм обжатия. Неровность под
     // каждым колесом отрабатывает подвеска, после упора поднимается кузов.
-    double Travel[4]{}, Lift = 0.;
-    const auto TravelAt=[&](int32 I)
+    const auto Resolve=[&]()
     {
-        const FVector P=Rest[I]+Shift[I];
-        // Уровень пятна контакта до подъёма кузова. Rest.Z — радиус колеса.
-        const double Base=Surface.Height*100.+Frame.RotateVector(FVector(P.X,P.Y,0)).Z;
-        return (Contacts[I].Height*100.-Base)/Vertical-Shift[I].Z;
+        PosadkaCivil::WheelProbe Samples[4];
+        for (int32 I=0; I<4; ++I)
+        {
+            const FVector P=Rest[I]+Shift[I];
+            const double Height=Frame.RotateVector(FVector(P.X,P.Y,0)).Z;
+            Samples[I]={Contacts[I].Height*100.,Height,Shift[I].Z,Contacts[I].Hit};
+        }
+        return PosadkaCivil::FitSuspension(Samples,Surface.Height*100.,Vertical);
     };
-    for (int32 I=0; I<4; ++I)
-    {
-        if (Contacts[I].Hit) Travel[I]=TravelAt(I);
-        Lift = FMath::Max(Lift,Travel[I]-4.);
-    }
-    Origin.Z += Lift*Vertical;
+    auto Support=Resolve();
+    Origin.Z+=Support.Lift*Vertical;
     SetActorLocationAndRotation(Origin,Frame);
     // Длина маршрута измерена в плане. На склоне сохраняем скорость XY симулятора.
     AngularSpeed=State.Wreck ? State.Spin : 0.;
@@ -405,10 +405,17 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
     if (IsDamaged())
     {
         StepPanels(FMath::Clamp(double(Dt),0.,.1));
-        // Следующая трассировка уже начнётся из смещённых ступиц.
-        // На текущем кадре компенсируем смятие по тем же высотам дороги.
-        for (int32 I=0; I<4; ++I)
-            if (Contacts[I].Hit) Travel[I]=TravelAt(I);
+        // На тех же отметках дороги пересчитываем и ход, и общий упор.
+        // Смещение стойки может как приподнять, так и разгрузить кузов.
+        const double PreviousLift=Support.Lift;
+        Support=Resolve();
+        if (FMath::Abs(Support.Lift-PreviousLift)>1.e-8)
+        {
+            Origin.Z=Surface.Height*100.+Support.Lift*Vertical;
+            SetActorLocation(Origin);
+            // Перепривязываем свободные детали в мире без нового шага физики.
+            if (IsDamaged()) StepPanels(0.);
+        }
     }
 
     const double Axle = Rest[0].X-Rest[2].X;
@@ -428,8 +435,8 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
             Angle = FMath::Clamp(Inner+(State.Steer-Inner)*Fast,-.62,.62);
         }
         RoadZ[I]=Contacts[I].Height*100.;
-        ContactPatch[I]=Contacts[I].Hit && Travel[I]-Lift>=-8.;
-        const FVector Hub = Rest[I]+Shift[I]+FVector(0,0,FMath::Max(-8.,Travel[I]-Lift));
+        ContactPatch[I]=Support.Contact[I];
+        const FVector Hub = Rest[I]+Shift[I]+FVector(0,0,Support.Travel[I]);
         SetWheel(I,Hub,Angle+Toe[I],Spin);
     }
     if (!bPlaced)
