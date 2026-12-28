@@ -85,7 +85,7 @@ def export(folder, wheels, out):
                                     height=r['height']*10., weight=weight)
 
 
-def blender(out, grades=(-10, 10), fixed_camera=False):
+def blender(out, grades=(-10, 10), fixed_camera=False, contact_width=.180):
     import bpy
     from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -166,7 +166,7 @@ def blender(out, grades=(-10, 10), fixed_camera=False):
                 mesh.polygons.foreach_set('material_index', data['labels'].astype('i'))
                 for kind in ('side', 'contact'):
                     wide = kind == 'side'
-                    cam.ortho_scale = (1.06 if m == 3 else 1.29) if wide else .180
+                    cam.ortho_scale = (1.06 if m == 3 else 1.29) if wide else contact_width
                     scene.render.resolution_y = 510 if wide else 244
                     centre = (300. if m==3 else 360.) if fixed_camera else data['height']
                     eye.location = (0., -2., .001*centre if wide else .006)

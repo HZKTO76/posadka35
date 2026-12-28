@@ -30,12 +30,32 @@ def tread_mask(vertices, faces, ids):
     return mask
 
 
-def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False):
+def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
+    result = q.copy()
+    if heel and samara and weight > 0. and depth < .4:
+        # The Samara WPO applies this to the original push. The smooth
+        # footprint is disabled throughout this range, so add it here.
+        first = -normal[[0, 2]]/radial if first_down is None else first_down
+        radius = np.hypot(p[:,0],p[:,2])
+        band = (radius>27.5)&(abs(p[:,1])<7.25)
+        bottom = p[band][:,[0,2]]@first
+        gap = bottom-28.48+drop+.0005*smooth(7.,8.3,abs(p[band,1]))*np.maximum(0.,27.25-bottom)
+        gain = smooth(0.,.03,weight)*(1.-smooth(0.,.4,depth))
+        taper = .001*gain*smooth(0.,2.4,radius[band]-bottom)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,gap)
+        result[np.ix_(band,[0,2])] -= taper[:,None]*first
+    if free_lugs and lugs is not None and (weight <= 0. or depth < .2):
+        first = -normal[[0, 2]]/radial if first_down is None else first_down
+        support = smooth(25.48-drop,28.48-drop,q[lugs][:, [0, 2]]@first)
+        bottom = p[lugs][:, [0, 2]]@first
+        rise = np.hypot(p[lugs,0],p[lugs,2])-bottom
+        taper = .00375*smooth(0.,3.,drop)*smooth(0.,.4,rise)*np.maximum(0.,28.48-bottom)
+        relief = taper*support*(1.-smooth(0.,.2,depth if weight>0. else 0.))
+        result[np.ix_(lugs,[0,2])] -= relief[:,None]*first
     if weight <= 0. or radial <= .5 or not (0. if heel and lugs is not None else .4) < depth < 2.1:
-        return q
+        return result
     down = -normal[[0, 2]]/radial
     penetration = -height-q@normal
     reach = 4.3-.9*smooth(.95, .98, radial)
@@ -66,7 +86,6 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
     if heel and lugs is not None:
         ramp_in = .5*weight*smooth(0.,.2,depth)*(1.-smooth(.4,.58,depth))
         lift[lugs] += relief*ramp_in*support/radial
-    result = q.copy()
     result[:, [0, 2]] -= lift[:, None]*down
     return result
 
