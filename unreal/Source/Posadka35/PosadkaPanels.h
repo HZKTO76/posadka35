@@ -1215,6 +1215,10 @@ private:
             // до самого выреза арки. Её подминает и при прямом ударе.
             if (ModelId==2 || ModelId==8 || ModelId==17)
                 Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.24*Face.X,0.,4.));
+            // У 2110 и родственных кузовов паз короче. Нижний край
+            // крыла уходит за щиток, оставляя место верхней кромке.
+            else if (ModelId==4 || ModelId==10 || ModelId==18 || ModelId==19)
+                Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.10*Face.X,0.,3.));
         }
         if ((I==6 || I==7) && Parts[I].Axis.Mode<2 && Parts[1].Axis.Mode<2 && HasLive(1))
         {
