@@ -15,6 +15,20 @@ struct TreadBelt
     double Wear=0.;
     bool Gone() const { return Wear>=1.; }
 
+    // В Roll нагрузка распределена на четыре соседних сектора. Когда
+    // остаток прочности всего кольца меньше запаса одного такого пятна,
+    // растёт доля нагрузки на жёсткой закраине через остатки резины.
+    // Это оценка по накопленной работе. Один заблокированный участок
+    // не может включить переход, а обрыв по-прежнему требует всех секторов.
+    double RimShare() const
+    {
+        constexpr double Patch=4./Count;
+        if (Wear<=1.-Patch) return 0.;
+        if (Gone()) return 1.;
+        const double X=1.-(1.-Wear)/Patch;
+        return X*X*(3.-2.*X);
+    }
+
     // Область нагрузки движется по материалу вслед за вращением. Отдельная
     // вытертая площадка при блокировке не может оборвать всю окружность.
     void Roll(const Casing& Cord,const BeadSeat& Bead,double Pressure,double LoadN,double WidthM,
