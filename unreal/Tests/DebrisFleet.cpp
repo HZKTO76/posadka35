@@ -16,7 +16,7 @@ struct Sample
     Cloud Vertices;
     double Furthest=-1.e9,Trailing=-1.e9;
     double Minimum[4]={1.e9,1.e9,1.e9,1.e9},Last[4]{};
-    int Mode[4]{},Sleep[4]{};
+    int Mode[4]{},Sleep[4]{},Support[4]={-1,-1,-1,-1};
 
     // Контакт не меняет замороженную форму. Проверяем все вершины P35M,
     // независимо от сокращённой выборки опор, которую получил решатель.
@@ -47,7 +47,7 @@ struct Sample
     void Measure(int K,const Pose& P,int Tick)
     {
         if (P.Mode<2) throw std::runtime_error("inconsistent release");
-        if (Mode[K]==3) return;
+        if (Mode[K]==3 && P.Mode==3) return;
         Mode[K]=P.Mode;
         if (Mode[K]==3) Sleep[K]=Tick;
         double Gap=1.e9,Rear=1.e9;
@@ -76,12 +76,97 @@ struct Sample
         {
             std::cout<<','<<Mode[K]<<','<<Minimum[K]*1000.<<','<<Last[K]*1000.;
             std::cout<<','<<Sleep[K];
-            if (Minimum[K]<0. || Mode[K]!=3 || Last[K]>.02) Ok=false;
+            if (Minimum[K]<0. || Mode[K]!=3 || (Last[K]>.02 && Support[K]<0)) Ok=false;
         }
+        for (int Link:Support) std::cout<<','<<Link;
         std::cout<<'\n';
         return Ok;
     }
 };
+
+#ifndef PREVIOUS
+// Независимая проверка опоры. Чтобы разрешить зазор над дорогой,
+// ищем пару точек на выпуклых оболочках всех вершин P35M не дальше
+// 20 мм друг от друга. Итерации Гилберта дают верхнюю границу дистанции.
+// Массивы контактов и нормали рабочего решателя здесь не участвуют.
+bool Near(const Cloud& A,const Cloud& B)
+{
+    const auto Extreme=[](const Cloud& Set,Vec D)
+    {
+        Vec V=Set.front();
+        for (auto P:Set) if (D.Dot(P)>D.Dot(V)) V=P;
+        return V;
+    };
+    Vec Gap=A.front()-B.front();
+    std::array<Vec,3> Face{Gap};
+    int Count=1;
+    for (int T=0;T<64;++T)
+    {
+        constexpr double Limit=.02;
+        if (Gap.Squared()<=Limit*Limit) return true;
+        const Vec Edge=Extreme(A,Gap*(-1.))-Extreme(B,Gap);
+        if (Edge.Dot(Gap)>Limit*Norm(Gap)) return false;
+
+        // Берём ближайшую точку новой вершины, ребра или треугольника.
+        // Каждая проба является выпуклой комбинацией пар исходных точек.
+        Vec Best=Edge;
+        std::array<Vec,3> Next{Edge};
+        int Size=1;
+        for (int I=0;I<Count;++I)
+        {
+            const auto U=Face[I]-Edge;
+            if (U.Squared()<1.e-20) continue;
+            const Vec V=Edge+U*std::clamp(-U.Dot(Edge)/U.Squared(),0.,1.);
+            if (V.Squared()<Best.Squared()) { Best=V; Next={Edge,Face[I]}; Size=2; }
+            for (int J=0;J<I;++J)
+            {
+                const Vec W=Face[J]-Edge,N=Cross(U,W);
+                if (N.Squared()<1.e-20) continue;
+                const double S=Cross(W,Edge).Dot(N)/N.Squared();
+                const double R=Cross(Edge,U).Dot(N)/N.Squared();
+                if (S<0. || R<0. || S+R>1.) continue;
+                const Vec Q=Edge+U*S+W*R;
+                if (Q.Squared()<Best.Squared()) { Best=Q; Next={Edge,Face[I],Face[J]}; Size=3; }
+            }
+        }
+        if (Best.Squared()>=Gap.Squared()) break;
+        Gap=Best;
+        Face=Next;
+        Count=Size;
+    }
+    return false;
+}
+
+void CheckStack(std::array<Sample,Rack::Count>& Data,int K,const Rack& Panels,const PosadkaSoft::Body& Body)
+{
+    std::array<Cloud,Rack::Count> World;
+    for (int I:Parts)
+    {
+        const auto P=Panels.Get(I,{});
+        for (auto V:Data[I].Vertices) World[I].push_back(P.Origin+P.Apply(V));
+    }
+    const auto Nodes=Body.Positions();
+    const Cloud FramePoints(Nodes.begin(),Nodes.end());
+    bool Progress;
+    do
+    {
+        Progress=false;
+        for (int I:Parts)
+        {
+            auto& A=Data[I];
+            if (A.Last[K]<=.02 || A.Support[K]>=0) continue;
+            // Сертифицируем только зависимости, по которым деталь действительно
+            // проснётся при смещении опоры. Запрещаем висячие циклы.
+            const auto Mask=Panels.RestingOn(I);
+            if ((Mask&(1u<<Rack::Count)) && Near(World[I],FramePoints)) A.Support[K]=Rack::Count;
+            for (int J:Parts)
+                if ((Mask&(1u<<J)) && (Data[J].Last[K]<=.02 || Data[J].Support[K]>=0) &&
+                    Near(World[I],World[J])) A.Support[K]=J;
+            if (A.Support[K]>=0) Progress=true;
+        }
+    } while (Progress);
+}
+#endif
 
 bool Run(Bodies& Garage,int Id,const fs::path& Root,bool Folds)
 {
@@ -124,6 +209,9 @@ bool Run(Bodies& Garage,int Id,const fs::path& Root,bool Folds)
             for (int K=0;K<4;++K) A.Measure(K,Racks[K].Get(I,{}),Tick);
         }
     }
+#ifndef PREVIOUS
+    for (int K=0;K<4;++K) CheckStack(Data,K,Racks[K],Body);
+#endif
     bool Ok=true;
     for (int I:Parts) Ok&=Data[I].Report(Id,I);
     return Ok;
@@ -141,6 +229,7 @@ try
     std::cout<<"variant,car,panel,release_tick,vertices,max_leading_x_m,max_trailing_x_m";
     for (const char* Name:{"wall","flat","up","down"})
         std::cout<<','<<Name<<"_mode,"<<Name<<"_min_mm,"<<Name<<"_end_mm,"<<Name<<"_sleep_tick";
+    for (const char* Name:{"wall","flat","up","down"}) std::cout<<','<<Name<<"_support";
     std::cout<<'\n';
     bool Ok=true;
     for (int Id=0;Id<PosadkaLineup::Count;++Id) Ok&=Run(Garage,Id,Args[2],Folds);

@@ -4,6 +4,7 @@
 #pragma once
 #include "PosadkaSoft.h"
 #include "PosadkaDebris.h"
+#include "PosadkaPanelContact.h"
 #include "PosadkaPanelHull.h"
 #include "PosadkaSheet.h"
 #include "PosadkaBodyField.h"
@@ -501,7 +502,18 @@ struct Panel
         Position=Position+N*Depth;
         return Depth;
     }
-    void Fly(double Dt,const Scene* World=nullptr)
+    bool Launched=false,Grounded=false;
+    unsigned RestingOn=0;
+    void Wake()
+    {
+        Moving=true;
+        Axis.Mode=2;
+        Quiet=0.;
+        RestingOn=0;
+        Nearby.Remaining=0.;
+        Velocity=Omega={};
+    }
+    void Fly(double Dt,const Scene* World=nullptr,bool Coupled=false)
     {
         if (World)
         {
@@ -518,20 +530,27 @@ struct Panel
         Position=Position+Velocity*Dt;
         const double RateNow=Norm(Omega);
         if (RateNow>1e-8) Axis.Spin(Omega*(1./RateNow),RateNow*Dt);
-        bool Grounded=false;
-        if (World)
+        Launched=true;
+        Grounded=Constrain(World!=nullptr);
+        if (!Coupled) Settle(Dt,Grounded);
+    }
+    bool Constrain(bool Street)
+    {
+        if (!Street) return Resolve({{0,Floor,0},{0,1,0}})>0.;
+        bool Touched=false;
+        for (int J=0;J<Nearby.Count;++J)
         {
-            for (int J=0;J<Nearby.Count;++J)
-            {
-                const auto& Face=Nearby.Faces[J];
-                if (Resolve(Face)>0. && Face.Normal.Y>.60) Grounded=true;
-            }
+            const auto& Face=Nearby.Faces[J];
+            if (Resolve(Face)>0. && Face.Normal.Y>.60) Touched=true;
         }
-        else Grounded=Resolve({{0,Floor,0},{0,1,0}})>0.;
-        if (Grounded) Omega=Omega*(1.-std::min(1.,Dt*6.));
+        return Touched;
+    }
+    void Settle(double Dt,bool Supported)
+    {
+        if (Supported) Omega=Omega*(1.-std::min(1.,Dt*6.));
         // Порог относится к скорости кромки, в том числе на маленькой фаре.
         const double Radius2=std::max(.01,Half.Squared());
-        Quiet=Grounded && Velocity.Squared()+Omega.Squared()*Radius2<.012 ? Quiet+Dt:0.;
+        Quiet=Supported && Velocity.Squared()+Omega.Squared()*Radius2<.012 ? Quiet+Dt:0.;
         // Вне загруженной карты отделившийся предмет не должен бесконечно
         // будить машину. У стены без опоры внизу обычный сон запрещён.
         if (Quiet>.18 || Position.Y<Floor-40.) { Axis.Mode=3; Moving=false; }
@@ -539,7 +558,7 @@ struct Panel
     void Step(int Id,double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World=nullptr)
     {
         if (!Moving) return;
-        if (Axis.Mode==2) { Fly(Dt,World && !World->Flat()?World:nullptr); return; }
+        if (Axis.Mode==2) { Fly(Dt,World && !World->Flat()?World:nullptr,World!=nullptr); return; }
         if (Id==3 || Id==4)
         {
             PosadkaLampPose::Fit(Lamp,Center,Half,Shell);
@@ -628,6 +647,145 @@ private:
     double Debris=0.,Pending=0.;
     Vec Source{},Direction{},Rubbing{};
     double NextSpark=0.;
+    // Свободные кузовные детали одной машины. Массы в кг — оценка
+    // для навесного оборудования легкового автомобиля, без массы рамы.
+    static constexpr double Kg[Count]={14.,6.5,6.5,2.1,2.1,1.2,4.5,4.5,26.,26.,23.,23.,22.};
+    using Hull=PosadkaContact::Hull;
+    std::vector<Hull> Bodies;
+    Frame Previous{};
+    // Сравниваем с последней обработанной позой, чтобы заметить и
+    // медленный откат. Скорость при телепорте из координат не выводим.
+    bool Moved(const Frame& F) const
+    {
+        return (F.Place()-Previous.Place()).Squared()>.000025 ||
+            std::abs(F.Yaw-Previous.Yaw)>.003 ||
+            (F.Bank.Origin-Previous.Bank.Origin).Squared()>.000025 ||
+            (F.Bank.Up-Previous.Bank.Up).Squared()>.000009 ||
+            (F.Bank.Forward-Previous.Bank.Forward).Squared()>.000009;
+    }
+
+    static void Chassis(Hull& H,const PosadkaSoft::Body& Shell,const Frame& F)
+    {
+        const auto& Points=Shell.Positions();
+        H.Position=F.Place()+Turn(F.Bank.Origin,-F.Yaw);
+        H.Velocity={-F.Vy,F.Vz,F.Vx};
+        H.Omega=Turn(F.Bank.Forward*F.RollRate,-F.Yaw)+Vec{0,-F.YawRate,0};
+        H.InverseMass=H.InverseInertia=0.;
+        H.Count=0;
+        H.Interior={};
+        Pose Basis=F.Bank;
+        Basis.Spin({0,1,0},-F.Yaw);
+        // Края силовых сечений, включая середину смятой передней
+        // и задней поперечин. Штамповки и бамперы в эту опору не входят.
+        for (int Z:{0,1,4,6,8,11,13,15,18,19})
+            for (int Y:{0,2,4})
+                for (int X:{0,3,6})
+                {
+                    const Vec P=Points[(Z*5+Y)*7+X];
+                    H.Add(Basis.Apply(P));
+                }
+    }
+    void Interact(const PosadkaSoft::Body& Shell,const Frame& F,double Dt,bool Street,bool CheckRest)
+    {
+        int Index[Count],Used=0;
+        bool ActivePart=false;
+        for (int I=0;I<Count;++I)
+        {
+            const auto& Part=Parts[I];
+            if (Part.Axis.Mode<2 || !Part.Launched || Part.Position.Y<Part.Floor-40.) continue;
+            Index[Used++]=I;
+            ActivePart|=Part.Moving;
+        }
+        if (!Used || (!ActivePart && !CheckRest)) return;
+        if (Bodies.empty()) Bodies.resize(Count+1);
+        auto& Base=Bodies[Count];
+        Chassis(Base,Shell,F);
+        const auto Mass=[&](int I)
+        {
+            auto& H=Bodies[I];
+            const auto& P=Parts[I];
+            H.InverseMass=P.Moving ? 1./Kg[I]:0.;
+            H.InverseInertia=3.*H.InverseMass/std::max(.0004,P.Half.Squared());
+        };
+        for (int J=0;J<Used;++J)
+        {
+            const int I=Index[J];
+            auto& P=Parts[I];
+            auto& H=Bodies[I];
+            H.Count=0;
+            H.Interior={};
+            H.Supports=0;
+            H.Position=P.Position;
+            H.Velocity=P.Moving ? P.Velocity:Vec{};
+            H.Omega=P.Moving ? P.Omega:Vec{};
+            Mass(I);
+            for (int K=0;K<(P.Contacts ? P.Contacts:8);++K) H.Add(P.ArmAt(K));
+        }
+        unsigned Moving=CheckRest ? 1u<<Count:0;
+        const auto Wake=[&](int I)
+        {
+            if (I==Count || Parts[I].Moving) return;
+            Parts[I].Wake();
+            Moving|=1u<<I;
+            Mass(I);
+        };
+        const auto Pair=[&](int I,int Other)
+        {
+            auto& A=Bodies[I];
+            auto& B=Bodies[Other];
+            PosadkaContact::Touch Hit;
+            if (!PosadkaContact::Contact(A,B,Hit)) return;
+            const Vec Relative=A.Speed(Hit.At-A.Position)-B.Speed(Hit.At-B.Position);
+            if (Relative.Dot(Hit.Normal)>.32 || Hit.Depth>.006)
+            {
+                Wake(I);
+                Wake(Other);
+            }
+            if (Hit.Normal.Y<-.13) A.Supports|=1u<<Other;
+            if (Hit.Normal.Y> .13) B.Supports|=1u<<I;
+            PosadkaContact::Resolve(A,B,Hit,Dt);
+        };
+        for (int J=0;J<Used;++J)
+        {
+            const int I=Index[J];
+            if (Parts[I].Moving || CheckRest) Pair(I,Count);
+            for (int K=0;K<J;++K)
+                if (Parts[I].Moving || Parts[Index[K]].Moving) Pair(I,Index[K]);
+            if (Parts[I].Moving) Moving|=1u<<I;
+        }
+        // Если уехала машина или выбита нижняя деталь, просыпается
+        // вся зависящая от этой опоры стопка, включая верхние листы.
+        unsigned Before;
+        do
+        {
+            Before=Moving;
+            for (int J=0;J<Used;++J)
+                if (Parts[Index[J]].RestingOn&Moving) Wake(Index[J]);
+        } while (Moving!=Before);
+        for (int J=0;J<Used;++J)
+        {
+            const int I=Index[J];
+            auto& P=Parts[I];
+            if (!P.Moving) continue;
+            const auto& H=Bodies[I];
+            P.Position=H.Position;
+            P.Velocity=H.Velocity;
+            P.Omega=H.Omega;
+            P.Grounded=P.Constrain(Street) || P.Grounded;
+            // Внизу нужен контакт с дорогой, кузовом или уже лежащей
+            // деталью. Две летящие рядом панели не могут уснуть в воздухе.
+            const unsigned Stable=H.Supports&~Moving;
+            if (Stable && P.Velocity.Squared()+P.Omega.Squared()*P.Half.Squared()<.09)
+            {
+                // Сопротивление качению у края и микроскольжение в зажиме.
+                const double Brake=1.-std::min(1.,Dt*28.);
+                P.Velocity=P.Velocity*Brake;
+                P.Omega=P.Omega*Brake;
+            }
+            P.Settle(Dt,P.Grounded || Stable);
+            if (!P.Moving && !P.Grounded) P.RestingOn=Stable;
+        }
+    }
     double Random()
     {
         Seed=Seed*1664525u+1013904223u;
@@ -653,10 +811,13 @@ public:
         for(auto& Part:Parts) Part={};
         for(auto& Field:Snap) Field.Texels.clear();
         for(auto& Item:Free) Item={};
+        Bodies.clear();
         Wear.ClearScratches();
         Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
         Age=0.;
     }
+    unsigned RestingOn(int I) const { return Parts[I].RestingOn; }
+    bool HasDebris() const { return !Bodies.empty(); }
     bool Active() const
     {
         if(Pending>0 || Debris>0) return true;
@@ -695,7 +856,20 @@ public:
     }
     void Step(double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World=nullptr)
     {
-        if (!(Dt>0.) || !Active() || Shell.Rest().empty()) return;
+        if (!(Dt>0.) || Shell.Rest().empty()) return;
+        const bool CheckRest=World && HasDebris() && Moved(F);
+        if (!Active())
+        {
+            if (!CheckRest) return;
+            // После отъезда от кучи не пересобираем оболочки на каждом
+            // шаге. Предел покрывает полудиагональ машины и всей панели.
+            bool Near=false;
+            for (const auto& P:Parts)
+                if (P.Axis.Mode==3 && ((P.RestingOn&(1u<<Count)) || (F.Place()-P.Position).Squared()<25.))
+                    { Near=true; break; }
+            if (!Near) { Previous=F; return; }
+        }
+        if (World && (!HasDebris() || CheckRest)) Previous=F;
         Age+=Dt;
         // При скольжении очаг переходит по борту вслед за препятствием.
         while(Pending>0 && Age>=NextSpark)
@@ -718,12 +892,13 @@ public:
         }
         std::shared_ptr<PosadkaDamage::Field> Capture;
         const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));
+        const double StepTime=std::min(Dt,.5)/N;
         for (int K=0;K<N;++K)
+        {
             for (int I=0;I<Count;++I)
             {
                 auto& Part=Parts[I];
                 if (!Part.Moving) continue;
-                const double StepTime=std::min(Dt,.5)/N;
                 const bool Attached=Part.Axis.Mode<2;
                 if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,!Attached);
                 Part.Step(I,StepTime,Shell,F,World);
@@ -740,6 +915,8 @@ public:
                     if (BuildLive(I,*Capture,First)) Part.Fit(Loose.Skin,&First);
                 }
             }
+            if (World) Interact(Shell,F,StepTime,!World->Flat(),CheckRest && !K);
+        }
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
