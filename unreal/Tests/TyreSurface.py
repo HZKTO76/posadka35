@@ -31,14 +31,27 @@ def rim_depth(phase,folds):
 
 
 def fittings_offset(points,tags,side,rim_folds=()):
-    """Rigid hardware on a separate rim. Tags are the raw alpha bytes from RimFittings::Mark."""
+    """Rigid hardware and flexible valve notch. Tags are the raw alpha bytes from RimFittings::Mark."""
     tags=np.asarray(tags)
     assert len(points)==len(tags) and side in (-1,1)
     delta=np.zeros((len(points),3))
     if not len(rim_folds):return delta
     for tag in np.unique(tags):
         k=int(tag)
-        if not 1<=k<=29:continue
+        if not 1<=k<=30:continue
+        if k==30:
+            x,_,z=np.asarray(points)[tags==k].T
+            angle=np.arctan2(z,x)
+            r=np.hypot(x,z)
+            free=np.ones_like(r)
+            for d,a,_ in rim_folds:
+                gap=abs(angle-a)
+                u=np.clip(np.minimum(gap,2.*pi-gap)/1.4,0.,1.)
+                free*=1.-np.clip(d/1.8,0.,1.)*(1.-u)**3*(1.+3.*u)
+            load=1.8*(1.-free)
+            flex=smooth(8.,16.3,r)*2.*load/(1.+.48*load)
+            delta[tags==k]=np.column_stack((x,np.zeros_like(x),z))*(-flex/np.maximum(.001,r))[:,None]
+            continue
         if k==29:phase=-7.*pi/8. if side>0 else -pi/8.
         elif k==2:phase=.52-pi if side>0 else -.52
         elif 3<=k<=26:phase=(k-3)*pi/12. if k<=15 else (k-27)*pi/12.

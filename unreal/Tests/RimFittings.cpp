@@ -122,6 +122,11 @@ void Check(const fs::path& Path,const fs::path& Dest,Totals& Sum)
                 Valve=A;
                 ++Vents;
             }
+            else if (A==30)
+            {
+                Require(Cover && Y>5.3,"unrelated trim marked for bending");
+                ++CheckedCover;
+            }
             else if (A)
             {
                 Require(Studs && A>=3 && A<=26,"unknown marker");
@@ -134,7 +139,7 @@ void Check(const fs::path& Path,const fs::path& Dest,Totals& Sum)
             else
             {
                 ++Fixed;
-                if (Cover && Y>5.5 && FactoryRim::Radius(V)>10.) ++CheckedCover;
+                Require(!Cover || Y<5.5 || FactoryRim::Radius(V)<=10.,"missing cover vertex");
             }
         }
         Require(!Cover || CheckedCover>1000,"cover not protected");
@@ -206,7 +211,7 @@ int main(int Argc,char** Argv)
     for (const auto& F:fs::directory_iterator(Argv[1]))
         if (F.path().extension()==".p35") Paths.push_back(F.path());
     std::sort(Paths.begin(),Paths.end());
-    std::cout<<"name,marked,valve_code,valve_vertices,stud_vertices,fixed_vertices,fixed_cover_sample,gap_lower_cm,vertex_min_cm\n";
+    std::cout<<"name,marked,valve_code,valve_vertices,stud_vertices,fixed_vertices,cover_vertices,gap_lower_cm,vertex_min_cm\n";
     Totals Sum;
     for (const auto& P:Paths) Check(P,Argv[2],Sum);
     std::cerr<<"stock="<<Sum.Stock<<" custom="<<Sum.Custom<<" studded="<<Sum.Studs

@@ -1,7 +1,8 @@
 // Маркировка точек крепления в третьей секции раздельного диска.
 // Не меняет исходный P35M или общий MI_1. На нештатном профиле остаётся MI_1.
 #pragma once
-#include "P35WheelTrim.h"
+#include "P35MatizRim.h"
+#include <cstring>
 #include <array>
 
 namespace PosadkaBake::RimFittings
@@ -12,6 +13,7 @@ struct Layout
     unsigned Valve=0;
     double Flange=0.;
     bool Studs=false;
+    int Cover=0;
 };
 
 inline bool Identify(std::string_view Name,const std::vector<FSection>& Parts,Layout& Spec)
@@ -58,6 +60,9 @@ inline bool Identify(std::string_view Name,const std::vector<FSection>& Parts,La
         else if (Name=="m150_" || Name=="samara_" || Name=="tico_" || Name=="lanos_" ||
                  (Name=="vaz2112_" && Size==2)) Spec.Valve=1;
         else return false;
+        if (Size==2)
+            Spec.Cover=Name=="m150_" ? PosadkaLineup::Matiz : Name=="tico_" ? PosadkaLineup::Tico :
+                       Name=="lanos_" ? PosadkaLineup::Lanos : 0;
     }
     if (Parts[0].Material!=Material || Parts[1].Material!=Material+1) return false;
     constexpr double Lip[]={22.1,23.9,19.1,21.5};
@@ -98,7 +103,7 @@ inline unsigned Catalogue(const FVertex& V,const Layout& Spec)
 }
 
 // Alpha 255 оставляем металлу других секций. В этой секции 0 неподвижен,
-// у каждого ненулевого кода один вектор переноса для всей детали.
+// коды 1–29 — жёсткие детали, 30 — упругий колпак с пазом под вентиль.
 inline bool Mark(std::string_view Name,const std::vector<FSection>& Parts,FRefinedSection& Out)
 {
     Layout Spec;
@@ -108,7 +113,19 @@ inline bool Mark(std::string_view Name,const std::vector<FSection>& Parts,FRefin
     FRefinedSection Shape,Next;
     if (!Custom) WheelTrim::Builder{Shape,Spec.Side}.Valve(Spec.Flange-1.42);
     const double X=Spec.Side*(Spec.Flange-1.42)*std::cos(2.),Z=(Spec.Flange-1.42)*std::sin(2.);
-    std::array<unsigned,29> Verts{},Corners{};
+    // Проверяем хвост отдельно, чтобы не тянуть за колпаком гайки и ступицу.
+    FRefinedSection Cover;
+    if (Spec.Cover)
+    {
+        WheelTrim::Builder B{Cover,Spec.Side};
+        if (Spec.Cover==PosadkaLineup::Tico) MatizRim::WheelCover<PosadkaLineup::Tico>(B);
+        else if (Spec.Cover==PosadkaLineup::Lanos) MatizRim::WheelCover<PosadkaLineup::Lanos>(B);
+        else MatizRim::WheelCover<>(B);
+        if (Cover.Vertices.size()>S.NumVertices || Cover.Indices.size()>S.NumIndices) return false;
+    }
+    const unsigned Tail=S.NumVertices-unsigned(Cover.Vertices.size());
+    const unsigned Begin=S.NumIndices-unsigned(Cover.Indices.size());
+    std::array<unsigned,31> Verts{},Corners{};
     Next.Vertices.reserve(S.NumVertices);
     for (unsigned I=0;I<S.NumVertices;++I)
     {
@@ -116,7 +133,12 @@ inline bool Mark(std::string_view Name,const std::vector<FSection>& Parts,FRefin
         if (V.Color[3]!=255) return false;
         const auto* P=V.Position;
         unsigned Code=0;
-        if (Custom) Code=Catalogue(V,Spec);
+        if (I>=Tail)
+        {
+            if (std::memcmp(&V,&Cover.Vertices[I-Tail],sizeof(V))) return false;
+            Code=30;
+        }
+        else if (Custom) Code=Catalogue(V,Spec);
         else if (P[1]*Spec.Side>5.37 && P[1]*Spec.Side<8.51 && std::hypot(P[0]-X,P[2]-Z)<.561)
             Code=Spec.Valve;
         ++Verts[Code];
@@ -130,13 +152,14 @@ inline bool Mark(std::string_view Name,const std::vector<FSection>& Parts,FRefin
     {
         const auto K=S.IndexAt(I);
         if (K>=S.NumVertices || (Custom && Seen[K])) return false;
+        if ((K>=Tail)!=(I>=Begin) || (I>=Begin && K-Tail!=Cover.Indices[I-Begin])) return false;
         Seen[K]=1;
         const auto& V=Next.Vertices[K];
         const unsigned Code=V.Color[3];
         if (I%3 && Code!=Next.Vertices[Next.Indices.back()].Color[3]) return false;
         // Сверяем штатный вентиль с генератором по углам треугольников.
         // В FactoryRim индексы развернуты, в остальных моделях общие.
-        if (!Custom && Code)
+        if (!Custom && Code==Spec.Valve)
         {
             if (Corners[Code]>=Shape.Indices.size()) return false;
             const auto& Check=Shape.Vertices[Shape.Indices[Corners[Code]]];

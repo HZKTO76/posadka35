@@ -230,12 +230,15 @@ float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
 float2 ray;
 float phase, bend;
 """
+RIM_POLAR = r"""
+ray = LocalCM.xz/max(.001,radius);
+phase = atan2(LocalCM.z,LocalCM.x);
+"""
 RIM_SHEET = r"""
 [branch] if (LocalCM.y*TearSide <= 5.4) return float3(0.,0.,0.);
 float radius = length(LocalCM.xz);
 [branch] if (radius <= FlangeCM-4.5) return float3(0.,0.,0.);
-ray = LocalCM.xz/max(.001,radius);
-phase = atan2(LocalCM.z,LocalCM.x);
+""" + RIM_POLAR + r"""
 bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
 """
 RIM_CONTACT = RIM_START + RIM_SHEET + RIM_PROFILE + r"""
@@ -246,13 +249,31 @@ WHEEL_CONTACT = RIM_START + r"""
 // P35RimFittings.h. The valve and each screw follow their own seat,
 // even when the corresponding vertices straddle the angular seam.
 float anchor = round(saturate(AnchorAlpha)*255.);
-[branch] if (anchor == 255.)
+[branch] if (anchor == 255. || anchor == 30.)
 {
-""" + RIM_SHEET + r"""
+    float radius = length(LocalCM.xz);
+    if (anchor == 255. && (LocalCM.y*TearSide <= 5.4 || radius <= FlangeCM-4.5))
+        return float3(0.,0.,0.);
+    if (radius <= 8.) return float3(0.,0.,0.);
+""" + RIM_POLAR + r"""
+    if (anchor == 30.)
+    {
+        // Flexible plastic spreads the load farther than metal. Combine
+        // sectors smoothly so that overlapping dents do not crease vents.
+        float4 gap = abs(phase-float4(RimAngle,RimAngle2,RimAngle3,RimAngle4));
+        float4 u = saturate(min(gap,6.283185307-gap)/1.40);
+        float4 tail = 1.-u;
+        float4 weight = tail*tail*tail*(1.+3.*u);
+        float4 free = 1.-weight*saturate(depths/1.8);
+        float load = 1.8*(1.-(free.x*free.y)*(free.z*free.w));
+        float flex = smoothstep(8.,16.3,radius)*2.*load/(1.+.48*load);
+        return -float3(ray.x,0.,ray.y)*flex;
+    }
+    bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
 }
 else
 {
-    if (anchor < 1. || anchor > 29.) return float3(0.,0.,0.);
+    if (anchor < 1. || anchor > 30.) return float3(0.,0.,0.);
     const float pi = 3.141592654;
     if (anchor == 2. || anchor == 29.)
     {
