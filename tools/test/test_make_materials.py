@@ -527,6 +527,12 @@ class MaterialImportTest(unittest.TestCase):
             self.assertEqual(loss.primitive_data_index, 0)
             self.assertEqual(loss.default_value, 0.)
         self.assertNotIn(output, self.assets[ROOT + "MI_1"].parent.inputs)
+        wheel = self.assets[ROOT + "MI_StockWheel"].parent
+        self.assertIs(wheel, self.assets[ROOT + "M_StockWheel"])
+        self.assertNotIn(output, wheel.inputs)
+        grain = wheel.inputs[self.ue.MaterialProperty.MP_ROUGHNESS][0]
+        self.assertIn(self.script["MOULD_FINISH"], grain.code)
+        self.assertIn("#define P35_TYRE 1", grain.code)
 
     def crash_setup(self):
         self.rows.append(dict(self.rows[0], type="Paint", paintColor=[.4, .1, .3],
@@ -547,6 +553,14 @@ class MaterialImportTest(unittest.TestCase):
             material = self.assets[ROOT + "M_" + prefix + "Surface"]
             rough = material.inputs[prop.MP_ROUGHNESS][0]
             metal = material.inputs[prop.MP_METALLIC][0]
+            if prefix == "Crash":
+                # Микрорельеф пластика читает декодированные свойства поверхности.
+                self.assertIs(rough.cls, ue.MaterialExpressionCustom)
+                self.assertIs(rough.output_type, ue.CustomMaterialOutputType.CMOT_FLOAT1)
+                self.assertIn(self.script["MOULD_FINISH"], rough.code)
+                self.assertIn("#define P35_TYRE 0", rough.code)
+                self.assertIs(rough.inputs["SourceMetal"][0], metal)
+                rough = rough.inputs["SourceRough"][0]
             for mask, channels in ((rough, (True, False)), (metal, (False, True))):
                 self.assertIs(mask.cls, ue.MaterialExpressionComponentMask)
                 self.assertEqual((mask.r, mask.g, mask.b, mask.a), (*channels, False, False))
@@ -1056,6 +1070,15 @@ class MaterialImportTest(unittest.TestCase):
             normal = material.inputs[prop.MP_NORMAL][0]
             if kind in ("Paint", "Glass"):
                 normal = normal.inputs["A"][0]
+            if kind == "Surface":
+                # Рельеф от той же ноды, что меняет шероховатость, добавлен после удара.
+                self.assertIs(normal.cls, ue.MaterialExpressionAdd)
+                grain = transformed(normal.inputs["B"][0], src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_TANGENT)
+                mould = transformed(grain, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD)
+                self.assertIs(mould, material.inputs[prop.MP_ROUGHNESS][0])
+                self.assertEqual(grain.inputs[""][1], "MouldSlope")
+                self.assertIs(mould.inputs["LocalCM"][0].included_offsets, ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+                normal = normal.inputs["A"][0]
             if kind == "Paint":
                 self.assertIs(normal.cls, ue.MaterialExpressionAdd)
                 relief = transformed(normal.inputs["B"][0], src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_TANGENT)
@@ -1561,7 +1584,7 @@ class MaterialImportTest(unittest.TestCase):
         expected += len(garage) + 1 + len(self.script["WORKSHOP_SIZES"])
         tyres = self.script["tyre_indices"](data, rows)
         self.assertEqual(sorted(tyres.values()), [False, False, True])
-        expected += 4  # M_Tyre, M_TyrePrint, M_StockTyre и MI_StockTyre
+        expected += 6  # M_Tyre, M_TyrePrint и пары M/MI для StockTyre и StockWheel
         for path in (data / "meshes").glob("mod_tyre_*.p35"):
             sections = self.script["mesh_indices"](path, rows)
             self.assertEqual(len(set(sections).intersection(tyres)), 1, path.name)
@@ -1611,7 +1634,12 @@ class MaterialImportTest(unittest.TestCase):
                 original = self.assets[ROOT + f"MI_{index}"]
                 deformed = self.assets[ROOT + f"MI_Crash_{index}"]
                 self.assertIs(deformed.parent, self.assets[ROOT + "M_Crash" + rows[index]["type"]], body)
-                self.assertEqual(original.parameters, deformed.parameters, body)
+                # В MI_5 обычное стекло, в MI_Crash_5 — поликарбонат рассеивателя.
+                parameters = original.parameters.copy()
+                if index == 5:
+                    self.assertEqual(parameters["VehicleLens"], 0.)
+                    parameters["VehicleLens"] = 1.
+                self.assertEqual(parameters, deformed.parameters, body)
                 self.assertIn(self.ue.MaterialProperty.MP_WORLD_POSITION_OFFSET, deformed.parent.inputs, body)
                 self.assertNotIn(self.ue.MaterialProperty.MP_WORLD_POSITION_OFFSET, original.parent.inputs, body)
         for menu in world["vehicles"][0]["custom"]["menu"]:

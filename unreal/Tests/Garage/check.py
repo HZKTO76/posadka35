@@ -26,7 +26,10 @@ def inputs(source=None):
             call = n.value
             if ast.unparse(call.func) == 'WORKSHOP_SIZES.update':
                 sizes.update({kw.arg: ast.literal_eval(kw.value) for kw in call.keywords})
-    if sizes.keys() != {p.stem for p in FOLDER.glob('*.png')}:
+    # Атласы дисков лежат здесь же, но импортируются в UI отдельно от M_Garage.
+    rim_ui = ast.literal_eval(constants['RIM_UI'])
+    all_sizes = {**sizes, **rim_ui}
+    if sizes.keys() & rim_ui.keys() or all_sizes.keys() != {p.stem for p in FOLDER.glob('*.png')}:
         raise ValueError('Набор текстур не совпадает с импортёром')
     colors = ast.literal_eval(constants['WORKSHOP_COLORS'])
     if (len(maps) != len(data) + len(albedo) or len(sizes) != len(maps) + 3 or
@@ -35,7 +38,7 @@ def inputs(source=None):
     scans = set(colors) | {k + '_nr' for k in colors}
     if not scans.issubset(sizes) or any(sizes[k] != sizes[k + '_nr'] for k in colors):
         raise ValueError('Нет парных карт цвета и рельефа')
-    for name, size in sizes.items():
+    for name, size in all_sizes.items():
         with (FOLDER / (name + '.png')).open('rb') as f:
             if (f.read(16) != b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR' or
                     struct.unpack('>IIBB', f.read(10)) != (*size, 8, 2 if name in scans else 6)):
