@@ -13,6 +13,7 @@
 #include "PosadkaDamageGpu.h"
 #include "PosadkaCrashSound.h"
 #include "PosadkaTyreSound.h"
+#include "PosadkaTyreShreds.h"
 #include "PosadkaCar.generated.h"
 
 class UPosadkaHero;
@@ -132,12 +133,19 @@ private:
         TWeakObjectPtr<UStaticMeshComponent> Source;
         TWeakObjectPtr<UStaticMesh> Asset;
         TArray<int32> Slots;
+        TArray<int32> Rubber;
+        bool bBare=false;
         double Angle=0.,Amount=0.,Flange=0.;
     };
     FTornWheelState TornState[4];
     UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];
     bool TestTornWheel(int32 Corner);
     bool SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate);
+    PosadkaTyres::Shreds::Cloud Tread;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> ShredMeshes;
+    void StepTread(const FVector& Position,uint32 Lost);
+    void DrawTread();
+    void ClearTread();
     PosadkaStance::Fit ClearanceMap;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);

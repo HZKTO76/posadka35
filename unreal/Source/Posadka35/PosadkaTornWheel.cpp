@@ -4,6 +4,9 @@
 #include "PosadkaTyreCut.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "CollisionQueryParams.h"
+#include "Engine/World.h"
+#include "Math/RotationMatrix.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -103,7 +106,8 @@ void Convert(const Mesh& In,FProcMeshSection& Section)
 }
 
 UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const FStaticMeshLODResources& LOD,
-                                double Side,double Flange,const Casing& Cord,TArray<int32>& Slots)
+                                double Side,double Flange,const Casing& Cord,TArray<int32>& Slots,
+                                TArray<int32>& Rubber,bool bBare)
 {
     if (!LOD.Sections.Num() || LOD.Sections.Num()>4) return nullptr;
     TArray<FProcMeshSection> Sections;
@@ -115,7 +119,8 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
         if (!ReadSection(LOD,S,Shape)) return nullptr;
         if (Type!=Layer::Rigid)
         {
-            const bool Changed=Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
+            Rubber.Add(Sections.Num());
+            const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
             if (Type!=Layer::Ink && !Changed) return nullptr;
             bCut|=Changed && Type!=Layer::Ink;
         }
@@ -135,6 +140,7 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
     {
         Slots.Add(LOD.Sections[K].MaterialIndex);
         Torn->SetMaterial(K,Source.GetMaterial(Slots[K]));
+        if (bBare && Rubber.Contains(K)) Sections[K].bSectionVisible=false;
         Torn->SetProcMeshSection(K,Sections[K]);
     }
     Torn->RegisterComponent();
@@ -150,11 +156,19 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     auto*& Torn=TornWheel[Corner];
     auto* Previous=State.Source.Get();
     const double Flange=Drive.Tyres.Flange(Corner);
+    const bool Bare=Drive.Tyres.Bare(Corner);
     const bool Needed=bSeparate && Cord.Tear>0. && Flange>0.;
     if (!Needed && !Previous && !Torn) return false;
     const bool Same=Needed && Previous && Previous->IsVisible() &&
         Previous->GetStaticMesh()==State.Asset.Get() && State.Angle==Cord.Angle &&
-        State.Amount==Cord.Tear && State.Flange==Flange;
+        State.Amount==Cord.Tear && State.Flange==Flange && (State.bBare==Bare || (Bare && Torn));
+    // Резина и печать исчезают вместе. Ступица, фурнитура и все
+    // сектора деформированного диска остаются в исходной системе колеса.
+    if (Same && Bare && !State.bBare && Torn)
+    {
+        for (int32 K:State.Rubber) Torn->SetMeshSectionVisible(K,false);
+        State.bBare=true;
+    }
     if (Same && !bRefit) return false;
     UStaticMeshComponent* Source=nullptr;
     if (Needed)
@@ -192,7 +206,9 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     State.Angle=Cord.Angle;
     State.Amount=Cord.Tear;
     State.Flange=Flange;
-    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,Flange,Cord,State.Slots);
+    State.bBare=Bare;
+    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
+        Flange,Cord,State.Slots,State.Rubber,Bare);
     if (!Torn) return false;
     Source->SetHiddenInGame(true);
     return true;
@@ -237,6 +253,31 @@ bool APosadkaCar::TestTornWheel(int32 Corner)
         }
         FitTyre(Corner);
         Passed=Passed && Lip && Threads && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
+        Tyres.Air[Corner]=0.;
+        Tyres.Belt[Corner].Wear=1.;
+        Tyres.Belt[Corner].Damage.fill(1.f);
+        FitTyre(Corner,false);
+        const auto& Layers=TornState[Corner].Rubber;
+        Passed=Passed && TornWheel[Corner]==Surface && Layers.Num()>0;
+        for (int32 K=0;Passed && K<Surface->GetNumSections();++K)
+            Passed=Surface->IsMeshSectionVisible(K)!=Layers.Contains(K);
+        // Нужны загруженный материал и реальные секции без физической
+        // коллизии. Включаем это в один прогон на штатном универсале.
+        if (!Variant && Corner==1 && GetNetMode()!=NM_DedicatedServer)
+        {
+            const auto Origin=GetActorLocation()*.01;
+            Tread.Release({Origin.X,Origin.Y,Origin.Z},{12.,0.,0.},0.,1.,.175,1);
+            DrawTread();
+            Passed=Passed && ShredMeshes.Num()==int32(PosadkaTyres::Shreds::Cloud::Batch);
+            for (auto* Piece:ShredMeshes)
+            {
+                const auto* Section=Piece->GetProcMeshSection(0);
+                Passed=Passed && Piece->IsRegistered() && Piece->GetMaterial(0) && Section &&
+                    !Section->bEnableCollision && Section->ProcIndexBuffer.Num()>0;
+            }
+            ClearTread();
+            Passed=Passed && ShredMeshes.IsEmpty() && Tread.Parts.empty();
+        }
     }
     Tyres.Restore();
     FitTyre(Corner);
@@ -244,4 +285,83 @@ bool APosadkaCar::TestTornWheel(int32 Corner)
     Tyres=Before;
     FitTyre(Corner);
     return Passed;
+}
+
+// Обрывки получают импульс на физическом шаге. Поза камеры и частота
+// обновления мешей не участвуют в расчёте отскока.
+void APosadkaCar::StepTread(const FVector& Position,uint32 Lost)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    using PosadkaDamage::Point;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaTread),true,this);
+    const FCollisionObjectQueryParams Statics(ECC_WorldStatic);
+    const auto Surface=[&](Point A,Point B,Point& P,Point& N)
+    {
+        FHitResult Hit;
+        if (!GetWorld()->LineTraceSingleByObjectType(Hit,FVector(A.X,A.Y,A.Z)*100.,
+            FVector(B.X,B.Y,B.Z)*100.,Statics,Params)) return false;
+        const auto At=Hit.ImpactPoint*.01;
+        P={At.X,At.Y,At.Z};
+        N={Hit.ImpactNormal.X,Hit.ImpactNormal.Y,Hit.ImpactNormal.Z};
+        if (N.Dot(B-A)>0.) N=N*(-1.);
+        return N.Dot(N)>.5;
+    };
+    Tread.Step(PosadkaDrive::StepTime,Surface);
+    for (int32 I=0;I<4;++I)
+    {
+        if (!(Lost&(1u<<I))) continue;
+        const FVector Offset=RoadRotation().RotateVector(WheelBase(I)+Shift[I]);
+        const Point Patch{(Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,RoadZ[I]*.01};
+        const double Heading=Drive.Yaw+Toe[I]+(I<2 ? Drive.WheelAngle(Arches.Wheel[I].Side) : 0.);
+        const auto First=Tread.Parts.size();
+        Tread.Release(Patch,{Drive.Vx,Drive.Vy,0.},Heading,I%2 ? 1. : -1.,
+                      .02*Arches.Wheel[I].Width,unsigned(I));
+        for (auto K=First;K<Tread.Parts.size();++K) Tread.Parts[K].Place(Surface,Patch);
+    }
+}
+
+void APosadkaCar::DrawTread()
+{
+    if (Tread.Parts.empty()) return;
+    const int32 Count=int32(Tread.Parts.size());
+    if (ShredMeshes.Num()<Count)
+    {
+        auto* Rubber=LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Posadka/Materials/MI_StockTyre.MI_StockTyre"));
+        if (!Rubber) return;
+        while (ShredMeshes.Num()<Count)
+        {
+            const auto& S=Tread.Parts[ShredMeshes.Num()];
+            auto* Piece=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
+            Piece->SetupAttachment(GetRootComponent());
+            Piece->SetAbsolute(true,true,true);
+            Piece->SetMobility(EComponentMobility::Movable);
+            Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Piece->SetGenerateOverlapEvents(false);
+            Piece->SetCanEverAffectNavigation(false);
+            Piece->SetMaterial(0,Rubber);
+            FProcMeshSection Section;
+            PosadkaTyres::Cut::Convert(PosadkaTyres::Shreds::Strip(S),Section);
+            Piece->SetProcMeshSection(0,Section);
+            Piece->RegisterComponent();
+            ShredMeshes.Add(Piece);
+        }
+    }
+    bool Nearby=false;
+    for (int32 I=0;I<Count;++I)
+    {
+        const auto& S=Tread.Parts[I];
+        const FVector At=FVector(S.Centre.X,S.Centre.Y,S.Centre.Z)*100.;
+        Nearby|=FVector::DistSquared(At,GetActorLocation())<8000.*8000.;
+        const auto Rotation=FRotationMatrix::MakeFromXY(FVector(S.X.X,S.X.Y,S.X.Z),FVector(S.Y.X,S.Y.Y,S.Y.Z));
+        ShredMeshes[I]->SetWorldLocationAndRotation(At,Rotation.ToQuat());
+    }
+    if (!Nearby) ClearTread();
+}
+
+void APosadkaCar::ClearTread()
+{
+    for (auto* Piece:ShredMeshes) if (Piece) Piece->DestroyComponent();
+    ShredMeshes.Reset();
+    Tread.Parts.clear();
 }

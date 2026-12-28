@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaTyreFailure.h"
 #include "PosadkaRimImpact.h"
+#include "PosadkaTyreBelt.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,6 +26,8 @@ struct Damage
     std::array<Casing,4> Carcass{};
     std::array<BeadSeat,4> Bead{};
     std::array<RimDamage,4> Rims{};
+    std::array<TreadBelt,4> Belt{};
+    bool Bare(int I) const { return Belt[I].Gone() && Flange(I)>0.; }
     double RimScale=1.;
     int RimDesign[2]{};
     void Restore()
@@ -103,10 +106,19 @@ struct Damage
     double Collapse(int I) const
     {
         const double Rim=Flange(I);
+        if (Bare(I)) return 1.-(Rim-.40)/28.08;
         const double Extra=Rim>0. ? .16*std::max(Carcass[I].Tear,Bead[I].Loss()) : 0.;
         return std::min((.215+Extra*Flat(I))*Flat(I),1.-(Rim+.35)/28.08);
     }
-    double Grip(int I) const { return (1.-.79*Flat(I))*(1.-.45*Bead[I].Loss()); }
+    double RollingRadius(int I,double Nominal) const
+    {
+        return Bare(I) ? .01*Flange(I)*RimScale : Nominal*(1.-Collapse(I));
+    }
+    double Grip(int I,double Wetness=0.) const
+    {
+        if (Bare(I)) return .095-.034*std::clamp(Wetness,0.,1.);
+        return (1.-.79*Flat(I))*(1.-.45*Bead[I].Loss());
+    }
     void Leak(double Dt,double Speed)
     {
         for (int I=0;I<4;++I)
@@ -125,7 +137,9 @@ struct Damage
         Resistance R;
         for (int I=0;I<4;++I)
         {
-            const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*(.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
+            const double ResistanceFactor=Bare(I) ? .21+.004*std::abs(U) :
+                (.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
+            const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*ResistanceFactor;
             R.Drag+=A;
             R.Torque+=(I%2 ? A : -A)*(I<2 ? FrontArm : RearArm);
         }

@@ -16,6 +16,7 @@
 #include "CollisionShape.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
@@ -91,6 +92,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
     if (!Bodies.Select(Index,Version)) return false;
     // У разных машин ревизии обломков могут совпасть.
     PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,nullptr);
+    ClearTread();
     TyreSets[Variant]=Drive.Tyres;
     Variant=Version<0 ? Index : Version;
     bRackFitted=false;
@@ -365,13 +367,14 @@ void APosadkaCar::Tick(float DeltaSeconds)
         // и выходе SetParked сбрасывает Accumulator. Перенос в гараж
         // сам по себе не должен пробуждать давно уснувшие детали.
         const bool Active=Bodies.Shell().Active() || Bodies.Panels().Active() ||
-                          Bodies.Panels().HasDebris() || Drive.Tyres.Leaking();
+                          Bodies.Panels().HasDebris() || Drive.Tyres.Leaking() || Tread.Moving();
         bool Changed=false,Lower=false;
         if (Active) Accumulator+=FMath::Clamp(Seconds,0.,.1);
         constexpr double Dt=PosadkaDrive::StepTime;
         while (Active && Accumulator+1.e-12>=Dt)
         {
             Accumulator=FMath::Max(0.,Accumulator-Dt);
+            if (Tread.Moving()) StepTread(GetActorLocation(),0);
             // Сохраняем тот же порядок, что на дороге. Пробой на текущем
             // шаге меняет давление со следующего шага, в том числе на стоянке.
             if (Drive.Tyres.Leaking())
@@ -399,6 +402,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
             for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
         SyncPanels();
         DrawSparks();
+        DrawTread();
         return;
     }
     CameraArm->bEnableCameraLag = bInitialized;
@@ -482,6 +486,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     Body->SetRelativeLocationAndRotation(MountedBody.GetLocation(),MountedBody.GetRotation());
     SyncPanels();
     DrawSparks();
+    DrawTread();
     TurnWheel(Drive.Steer);
     Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62));
     UpdateMotor();
@@ -495,7 +500,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     double RoadRate[4]{};
     FVector ProbeOffset[4];
     PosadkaDamage::Point Wall[4]{};
-    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
+    bool Asphalt[4]{};
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
     const FQuat Attitude = RoadRotation().Quaternion();
     const FQuat Heading(FVector::UpVector, Drive.Yaw);
@@ -513,6 +519,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         Point.MountHeight=(Offset.Z+Shift[I].Z*WorldUp)*.01;
         FHitResult Hit;
         ProbeOffset[I]=Offset;
+        // Только для обнажённой заводской штамповки. У дорог и грунта
+        // один M_Road, различаем их параметром из make_materials.py.
+        Params.bReturnFaceIndex=Drive.Tyres.Bare(I) && PosadkaLineup::PressedDisc(Variant) &&
+                                !Drive.Tyres.RimDesign[I/2] && !Drive.Tyres.Overturned;
         const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
               Centre - FVector(0, 0, Reach), StaticObjects, Params);
         if (Found && Hit.ImpactNormal.Z<=.6)
@@ -521,6 +531,14 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         {
             Point.Hit = true;
             Point.Height = Hit.ImpactPoint.Z * 0.01;
+            if (Params.bReturnFaceIndex && Hit.FaceIndex>=0 && Hit.GetComponent())
+            {
+                int32 Section=INDEX_NONE;
+                const auto* Material=Hit.GetComponent()->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex,Section);
+                static const FMaterialParameterInfo Dirt{FName(TEXT("DirtRoad"))};
+                float Value=1.f;
+                Asphalt[I]=Material && Material->GetScalarParameterValue(Dirt,Value) && Value<.5f;
+            }
             const FVector& N=Hit.ImpactNormal;
             RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
                                                              Offset.X*.01,Offset.Y*.01);
@@ -531,7 +549,11 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     for (int32 I=0;I<4;++I)
     {
         RoadZ[I]=Points[I].Height*100.;
-        Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+        // Когда металл вышел к дороге, опора определяется реальным
+        // положением ступицы и профилем фланца, включая развал.
+        Points[I].Height-=Drive.Tyres.Bare(I) ?
+            .01*(WheelBase(I).Z-PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))) :
+            Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
     }
     Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
     Drive.RearHalfTrack=FMath::Max(.45,.005*(WheelBase(3).Y-WheelBase(2).Y));
@@ -546,6 +568,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const auto& P=Points[I];
         ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
     }
+    Params.bReturnFaceIndex=false;
     // Сечение стенки уступа между уже измеренными опорами, только при
     // резкой ступени. Вне этого события дополнительных лучей нет.
     const auto TraceEdge=[&](double X0,double Y0,double X1,double Y1,double Height,
@@ -565,7 +588,32 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             (Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,Wall[I],TraceEdge,Offset.X*.01,Offset.Y*.01);
     }
     Drive.Advance(Input, Ground, Z);
+    uint32 Lost=0;
+    if (Drive.Tyres.Mask)
+        for (int32 K=0;K<4;++K)
+            if (!Drive.Tyres.Bare(K)) Lost|=1u<<K;
     Arches.Step(Drive,Points,ContactPatch,Travel,Spin,Input.Handbrake);
+    // На шаге отделения опора уже металлическая. Уточняем только ход
+    // стойки, без второго импульса шасси и повторных лучей по дороге.
+    for (int32 I=0;Lost && I<4;++I)
+    {
+        if (!(Lost&(1u<<I))) continue;
+        if (!Drive.Tyres.Bare(I)) Lost&=~(1u<<I);
+        else Points[I].Height=.01*(RoadZ[I]-WheelBase(I).Z+
+                                   PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I)));
+    }
+    for (int32 I=0;I<4;++I)
+    {
+        auto& W=Arches.Wheel[I];
+        if (!(W.FrictionJ>0. || W.HotJ>0.)) continue;
+        const bool Steel=PosadkaLineup::PressedDisc(Variant) && !Drive.Tyres.RimDesign[I/2];
+        const double Level=W.SparkLevel(Steel,Asphalt[I],Drive.Wetness);
+        if (Level>0.)
+        {
+            const FVector Site=Position+ProbeOffset[I];
+            Bodies.Panels().ScrapeRim(Site.X*.01,Site.Y*.01,RoadZ[I]*.01,Drive.Vx,Drive.Vy,Level);
+        }
+    }
     if (Drive.Tyres.Impact>0.)
     {
         const auto C=PosadkaLineup::Layout(Variant);
@@ -587,7 +635,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const FVector Mount=WheelBase(I);
         if (!Drive.Tyres.Overturned && !(Input.Handbrake && I >= 2))
         {
-            const double Speed=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I])/(1.-Drive.Tyres.Collapse(I));
+            const double Hub=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I]);
+            const double Speed=Drive.Tyres.Bare(I) ?
+                Hub*Drive.Spec.WheelRadius/Drive.Tyres.RollingRadius(I,Drive.Spec.WheelRadius) :
+                Hub/(1.-Drive.Tyres.Collapse(I));
             Spin[I] = std::remainder(Spin[I] + Arches.Wheel[I].Roll * Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
         }
         const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;
@@ -596,9 +647,14 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
     MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
-    std::array<double,4> RimHits{};
-    for (int32 I=0;I<4;++I) RimHits[I]=Arches.Wheel[I].RimImpulse;
-    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius,RimHits);
+    if (Lost || Tread.Moving()) StepTread(Position,Lost);
+    std::array<double,4> RimHits{},Slip{};
+    for (int32 I=0;I<4;++I)
+    {
+        RimHits[I]=Arches.Wheel[I].RimImpulse;
+        Slip[I]=Arches.Wheel[I].MetalSlip;
+    }
+    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius,RimHits,Slip);
 }
 
 void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
