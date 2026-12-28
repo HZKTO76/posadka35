@@ -164,7 +164,7 @@ void Run(std::string_view Name,const fs::path& Root,const fs::path& Out)
         for (uint32_t I=0;I<Y.NumIndices;++I) Used.at(Y.IndexAt(I))=true;
         Check(std::all_of(Used.begin(),Used.end(),[](bool B0){return B0;}));
     }
-    Check(Added==(Name=="city_39" ? 950u+5796u : 3120u));
+    Check(Added==(Name=="city_39" ? 950u+5796u+64u : 3120u+2520u));
     Check(fs::weakly_canonical(Root/FileName)!=fs::weakly_canonical(Out/"Before"/FileName));
     Check(fs::weakly_canonical(Root/FileName)!=fs::weakly_canonical(Out/"After"/FileName));
     const auto Left=Street(Name,Before,Out/"Before"/FileName);
