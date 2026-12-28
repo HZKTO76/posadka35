@@ -240,7 +240,15 @@ struct Builder
     void Clip(Sample A,Sample B,Sample C,bool Solid)
     {
         const Sample S[]={A,B,C};
-        const double D[]={Shape.Distance(A),Shape.Distance(B),Shape.Distance(C)};
+        // На фаске букв высота измеряется долями миллиметра. Если
+        // прорезь ближе 10 мкм к вершине рельефа, используем саму
+        // вершину, иначе при записи float остаются узкие иглы.
+        const auto Distance=[&](Sample P)
+        {
+            const double Value=Shape.Distance(P);
+            return !Solid && std::abs(Value)<.001 ? 0. : Value;
+        };
+        const double D[]={Distance(A),Distance(B),Distance(C)};
         Sample Polygon[6]{},Exit{},Enter{};
         int Count=0;
         bool Cut=false;
