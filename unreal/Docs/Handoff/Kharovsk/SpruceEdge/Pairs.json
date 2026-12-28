@@ -1,0 +1,235 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -1572.0,
+    -1222.0,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "fence": {
+      "eye": [
+        5.0,
+        36.0,
+        20.0
+      ],
+      "target": [
+        -10.0,
+        26.0,
+        6.0
+      ],
+      "lens_mm": 22.0
+    },
+    "shed": {
+      "eye": [
+        10.0,
+        -44.0,
+        9.5
+      ],
+      "target": [
+        -0.5,
+        -47.5,
+        4.0
+      ],
+      "lens_mm": 23.0
+    },
+    "roof": {
+      "eye": [
+        -26.0,
+        -52.0,
+        12.0
+      ],
+      "target": [
+        -9.0,
+        -55.0,
+        8.6
+      ],
+      "lens_mm": 18.0
+    }
+  },
+  "triangles": 2450425,
+  "meshes": {
+    "city_94": {
+      "sha256": "aca05b0d333af296231f56ffb710e2905ec2f7fabc14c09b21ae5df8ac9d4d7b",
+      "instances": 1,
+      "triangles": 5997
+    },
+    "detail_94": {
+      "sha256": "0a12699580c6bb21cf51cf3eae2ee1267dd8eb15184f28869a8f3f089b1f1414",
+      "instances": 1,
+      "triangles": 36018
+    },
+    "city_95": {
+      "sha256": "9eabc23065f2dfdb7ccde7f9cfc769c22852636cc7cf088a6d624e10e202cd83",
+      "instances": 1,
+      "triangles": 4500
+    },
+    "detail_95": {
+      "sha256": "55125177b0674a86dd4f87dce58fcc364c2742aef062e4ab2c9b61d67c5e9dda",
+      "instances": 1,
+      "triangles": 14434
+    },
+    "city_96": {
+      "sha256": "05aa3ce5d1617561a7813c00bf50b9ec6949a640499756dca73f6ed6e8d9dd0f",
+      "instances": 1,
+      "triangles": 2706
+    },
+    "detail_96": {
+      "sha256": "03c8c8e977ca08a0c2e5c55a096e3aceb1c2c5db0629f5c7e15d52690307d6ea",
+      "instances": 1,
+      "triangles": 7614
+    },
+    "nature_9": {
+      "sha256": "a5b9734c60e6bae9346ec0be08f38775c2651c6e9e3c121f66f64bad6260836a",
+      "instances": 74,
+      "triangles": 788248
+    },
+    "nature_0": {
+      "sha256": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+      "instances": 30,
+      "triangles": 2160
+    },
+    "nature_1": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 20,
+      "triangles": 1440
+    },
+    "nature_5": {
+      "sha256": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+      "instances": 37,
+      "triangles": 59977
+    },
+    "nature_7": {
+      "sha256": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+      "instances": 39,
+      "triangles": 63219
+    },
+    "nature_6": {
+      "sha256": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+      "instances": 30,
+      "triangles": 48630
+    },
+    "nature_3": {
+      "sha256": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+      "instances": 4,
+      "triangles": 24
+    },
+    "nature_2": {
+      "sha256": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+      "instances": 4,
+      "triangles": 24
+    },
+    "nature_8": {
+      "sha256": "7c7c22309defdbb9aa8cdcd36ba99981b8cba27cfbb827525d61a8521e7ecc5d",
+      "instances": 56,
+      "triangles": 592256
+    },
+    "nature_4": {
+      "sha256": "5b6370b7c4d137bb61db7769969d6554b89254a128accf8c586e904181eccb42",
+      "instances": 50,
+      "triangles": 3000
+    },
+    "nature_10": {
+      "sha256": "63cd1b820a9b0c65422c6788b895ef55ac4a2d582850db4b874b2ff704f8ed9c",
+      "instances": 79,
+      "triangles": 820178
+    }
+  },
+  "grass_limit_m": 0,
+  "tree_limit_m": 165.0,
+  "width": 880,
+  "samples": 24,
+  "seed": 205,
+  "mi62_clip": 0.33,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.45,
+  "trees": {
+    "nature_9_69": {
+      "before": [
+        -1561.0360999999998,
+        -1189.4321,
+        0.9314
+      ],
+      "after": [
+        -1561.4361,
+        -1202.1821,
+        1.0304300000000002
+      ]
+    },
+    "nature_9_100": {
+      "before": [
+        -1572.3401999999999,
+        -1270.8028,
+        1.1953
+      ],
+      "after": [
+        -1572.0402,
+        -1268.6528,
+        1.19992
+      ]
+    },
+    "nature_9_104": {
+      "before": [
+        -1560.1362,
+        -1281.6606,
+        1.1822
+      ],
+      "after": [
+        -1565.9362,
+        -1271.9606,
+        1.20607
+      ]
+    }
+  },
+  "fixed": {
+    "nature_9_96": [
+      -1568.76963,
+      -1269.2683,
+      1.20589
+    ],
+    "nature_10_65": [
+      -1577.37489,
+      -1176.30134,
+      0.74777
+    ],
+    "nature_10_66": [
+      -1554.2687700000001,
+      -1185.55233,
+      0.92218
+    ]
+  },
+  "normal_source": "P35M custom normals on nature_8/9/10",
+  "output_sha256": {
+    "Before_fence.jpg": "21248136d9c608519a51f66b9de48d0eec459e728b912d15851e7ff7f99c4ac7",
+    "After_fence.jpg": "45eeacea48b290a17bf786aebdbed3b73c2501dd21780e370fa575f56232964f",
+    "Before_shed.jpg": "35504b9e98d553275fd53628f87ed59791ec1bb206d4ff31073e7fd1573471c7",
+    "After_shed.jpg": "aa219e206c2d9e25e512fb65cc96309763fbef45e11eecf7c11646ae5f9e4284",
+    "Before_roof.jpg": "79fdd99699391dd32edf1a45bf109e87c397f124cdc8047e79022849a6a1fe01",
+    "After_roof.jpg": "bfab236c5bb1b805b338e31fe93f9f16185f0eda1edb92f214888078d8363252",
+    "Edge.jpg": "d5a9e3de2db050e5a7ce6f043962f44e83e9eac267e6b705636eb0adf40340dc"
+  }
+}

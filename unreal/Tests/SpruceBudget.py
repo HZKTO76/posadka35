@@ -26,11 +26,17 @@ def rows(path):
         return list(csv.DictReader(stream))
 
 
-def forest():
+def forest(edge=None):
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     skip = {(r['tile'],r['mesh'],int(r['instance'])) for r in rows(DOCS/'Bend/Plants.csv') if r['skip']=='1'}
     moved = {(r['tree'],int(r['instance'])):[float(r[k]) for k in ('root_x','root_y','root_z')]
              for r in rows(DOCS/'Canopy/Trees.csv') if r['after']=='1'}
+    if len(moved)!=3:
+        raise ValueError('check first three positions')
+    if edge:
+        for line in edge.read_text(encoding='utf-8').splitlines():
+            name,index,x,y,z = line.split()
+            moved[name,int(index)] = np.array((float(x),float(y),float(z)))*.01
     instances = []
     for tile_id,tile in enumerate(world['tiles']):
         for group in tile['foliage']:
@@ -44,7 +50,7 @@ def forest():
                 if tile['deco']=='detail_96':
                     p = moved.get((name,k),p)
                 instances.append([*p,math.radians(yaw),scale,tile_id,NAMES.index(name)])
-    if len(instances)!=31862 or len(moved)!=3:
+    if len(instances)!=31862 or len(moved)!=(6 if edge else 3):
         raise ValueError('check tree count, moved roots and excluded instances')
     tiles = np.array([t['center'][:2] for t in world['tiles']])*.01
     return np.array(instances),tiles
@@ -145,12 +151,13 @@ def main():
     parser.add_argument('--before',type=Path,default=DATA/'meshes')
     parser.add_argument('--screen',nargs=2,type=float,help='override P35Spruce.h for a trial')
     parser.add_argument('--out',type=Path)
+    parser.add_argument('--edge',type=Path,help='SpruceClearance.py Edge.txt for post-placement costs')
     args = parser.parse_args()
     if args.screen is None:
         args.screen = screens()
     if not 0.<args.screen[1]<args.screen[0]<=1.:
         raise ValueError('invalid LOD thresholds')
-    trees,tiles = forest()
+    trees,tiles = forest(args.edge)
     views = list(cameras(trees,tiles))
     output = [['stage','camera','roots_390m','in_initial_tiles','lod0','lod1','lod2',
                'triangles','mi62_triangles','mi62_m2']]
