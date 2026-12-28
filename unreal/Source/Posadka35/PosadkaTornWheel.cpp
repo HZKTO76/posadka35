@@ -213,6 +213,15 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     for (int32 K:State.Rubber)
         if (PosadkaTyres::Cut::Identify(*Source,State.Slots[K])==PosadkaTyres::Cut::Layer::Stamped)
             State.bStamped=true;
+    // CPD 25 описывает сетку, а не багажник. Передняя и задняя оси могут
+    // иметь разные комплекты. При смене ассета создаётся новый компонент.
+    if (State.bStamped && Variant==PosadkaNiva::Model)
+    {
+        const auto Key=PosadkaNiva::TrailTyre(Corner);
+        const FString Expected=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
+        if (Source->GetStaticMesh()->GetFName()==FName(*Expected))
+            Torn->SetCustomPrimitiveDataFloat(25,1.f);
+    }
     Source->SetHiddenInGame(true);
     return true;
 }
@@ -234,7 +243,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     };
     if (!bOnRoad || bParked || !bInitialized || !State.bStamped || State.bBare ||
         !ContactPatch[I] || RimFloor[I].Z<=.60 || SupportDrop[I]<0. ||
-        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I) || (bRackFitted && PosadkaLineup::Offroad(Variant)))
+        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I))
         return Clear();
 
     // До ослабления посадки пятка ещё держится на полке. Не прижимаем

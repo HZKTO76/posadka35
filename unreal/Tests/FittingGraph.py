@@ -23,7 +23,15 @@ class FittingGraph(unittest.TestCase):
             parent = fixture.assets[mock["ROOT"] + "MI_" + slot].parent
             contact = parent.inputs[output][0].inputs[""][0]
             self.assertEqual(contact.code, fixture.script["TYRE_CONTACT"])
-            for i, key in enumerate(("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight"), 20):
+            mask = contact.inputs["TreadUV"][0]
+            if slot == "StockTyre":
+                self.assertIs(mask.cls, fixture.ue.MaterialExpressionTextureCoordinate)
+                self.assertEqual(mask.coordinate_index, 0)
+            else:
+                self.assertIs(mask.cls, fixture.ue.MaterialExpressionConstant)
+                self.assertEqual(mask.r, 0.)
+            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail")
+            for i, key in enumerate(patch, 20):
                 param = contact.inputs[key][0]
                 if slot == "StockTyre":
                     self.assertEqual(param.primitive_data_index, i)

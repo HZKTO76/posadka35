@@ -333,6 +333,7 @@ struct RoadContact
 {
     float3 N;
     float Height, Weight;
+    bool Trail;
     float3 Axis(float3 upAxis)
     {
         [branch] if (Weight <= 0.) return upAxis;
@@ -343,7 +344,8 @@ struct RoadContact
         float2 axis = lerp(up,road,Weight);
         return float3(axis.x,0.,axis.y);
     }
-    float3 Seat(float3 vertexCM, float3 offset, float drop, float lip, float sideSign)
+    float3 Seat(float3 vertexCM, float3 offset, float drop, float lip, float sideSign,
+                float band, float2 firstDown)
     {
         // CPD 20..22 are the scaled coefficients of the road plane in tyre space.
         // CPD 23 is hub height above that plane in world cm. The default weight
@@ -354,21 +356,42 @@ struct RoadContact
         [branch] if (radial <= .5 || depth <= .4 || depth >= 2.1) return offset;
         float3 q = vertexCM+offset;
         float2 down = -N.xz/radial;
+        float gain = Weight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
+        float radiusCM = length(vertexCM.xz);
+        // P35NivaTyre: the grooves have UV0.x = -13. The two lug rows are
+        // separate meshes above the cord, inside the last shoulder ring.
+        // Load each tall block across its width. Clamping its individual
+        // corners to a tilted plane would roll the thin bevel through itself.
+        [branch] if (Trail && radiusCM > 26.01 && abs(vertexCM.y) < 8.45 && band > -12.95)
+        {
+            bool outer = abs(vertexCM.y) > 4.;
+            bool high = vertexCM.y*N.y > 0.;
+            float edge = high ? (outer ? 4. : 0.) : (outer ? 9.70 : 3.65);
+            float floorCM = 28.48-drop;
+            float rowDepth = floorCM*radial-Height-sign(vertexCM.y)*edge*N.y;
+            // Retain a positive slope between the top and root of a flattened lug.
+            float relief = .008*max(0.,28.48-dot(vertexCM.xz,firstDown));
+            float support = smoothstep(floorCM-3.,floorCM,dot(q.xz,firstDown));
+            float lift = (max(0.,rowDepth-.39)+relief)*support/radial;
+            return offset-lift*gain*float3(down.x,0.,down.y);
+        }
         float penetration = -Height-dot(N,q);
         // A small wheel needs a longer ramp through the sidewall. Broaden
         // the contact transition in world space on the larger off-road rim.
         float reach = 4.3-.9*smoothstep(.95,.98,radial);
         float wall = smoothstep(.15,reach,length(q.xz)-lip);
-        float width = (.50+.03*smoothstep(1.,1.15,radial))*wall;
+        // Keep the loaded sidewall rounded without pulling the far side
+        // towards the rim when the axle leans away from the road.
+        float width = (Trail ? 1.30-1.15*smoothstep(0.,.40,N.y*vertexCM.y)
+                             : .50+.03*smoothstep(1.,1.15,radial))*wall;
         float ramp = saturate(1.-abs(penetration)/max(.00001,width));
         // Preserve a slope across embossed ribs and round the start of the patch.
         float load = max(0.,penetration)+.25*width*ramp*ramp;
         float relief = .01*wall*max(0.,28.48-dot(vertexCM.xz,down));
-        float lift = (load/depth)*(depth-.397+relief)/radial;
+        float lift = (load/depth)*(depth-(Trail ? .395 : .397)+relief)/radial;
         // Keep the outer bead wire seated against the lip even on shallow R14s.
-        float spare = max(0.,length(vertexCM.xz)-lip-.225);
+        float spare = max(0.,radiusCM-lip-.225);
         lift -= smoothstep(5.,7.,sideSign*vertexCM.y)*max(0.,lift-spare);
-        float gain = Weight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
         return offset-lift*gain*float3(down.x,0.,down.y);
     }
 };
@@ -376,6 +399,7 @@ RoadContact road;
 road.N = float3(PatchX,PatchY,PatchZ);
 road.Height = PatchHeight;
 road.Weight = PatchWeight;
+road.Trail = PatchTrail > .5;
 float2 vertical = road.Axis(UpAxis).xz;
 float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
@@ -545,7 +569,7 @@ float2 buckle = float2(0.,0.);
     }
     seat += crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 }
-return road.Seat(LocalCM,seat,DropCM,FlangeCM,TearSide);
+return road.Seat(LocalCM,seat,DropCM,FlangeCM,TearSide,TreadUV.x,down);
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2434,7 +2458,9 @@ return float2(SourceRough, SourceMetal);""",
             stock = kind == "StockTyre"
             if not stock:
                 no_plane = node(ue.MaterialExpressionConstant, -1900, 6160, r=0.)
-            for index, key in enumerate(("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight"), 20):
+            pins["TreadUV"] = uv if stock else no_plane
+            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail")
+            for index, key in enumerate(patch, 20):
                 pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                   parameter_name=key, default_value=0., use_custom_primitive_data=True,
                                   primitive_data_index=index) if stock else no_plane)
