@@ -2,6 +2,7 @@
 // Параметры легковой шины оценочные. Это модель энергии удара и усталости,
 // без расчёта отдельных нитей каркаса и без каталожных индексов нагрузки.
 #pragma once
+#include "PosadkaCordImpact.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -17,6 +18,11 @@ struct Casing
     double Angle=0.;        // место в материале, вращается вместе с шиной
     Failure Cause=Failure::None;
 
+    // Общая усталость от качения и трения о смятую арку растёт по старой
+    // модели. Удар дополнительно ослабляет только затронутый участок.
+    double Common=0.;
+    CordImpact Impacts{};
+
     bool Rupture(Failure Why,double Severity,double LocalAngle)
     {
         if (Tear>0. || Why==Failure::None || !std::isfinite(LocalAngle) || !(Severity>=1.)) return false;
@@ -31,18 +37,21 @@ struct Casing
     bool Strike(Failure Why,double NormalSpeed,double SupportedMass,double Section,double Pressure,
                 double LocalAngle)
     {
-        if (Tear>0. || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
+        if (Tear>0. || !std::isfinite(LocalAngle) || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
         const bool Lateral=Why==Failure::Sidewall;
         const double Stroke=std::max(.022,Section*(Lateral ? .59 : .88)-.010);
         const double K=205000.*(.32+.68*Pressure)*(Lateral ? .72 : 1.);
         const double WheelMass=std::clamp(.115*SupportedMass,22.,54.);
         const double Energy=.5*WheelMass*NormalSpeed*NormalSpeed;
-        const double Capacity=(.5*K*Stroke*Stroke+(Lateral ? 230. : 330.))*(1.-.52*Fatigue);
+        const double Capacity=(.5*K*Stroke*Stroke+(Lateral ? 230. : 330.))*
+            (1.-.52*std::min(1.,Common+Impacts.At(LocalAngle)));
         const double Ratio=Energy/Capacity;
         if (Ratio>=1.) return Rupture(Why,Ratio,LocalAngle);
         // Не суммируем мелкие касания и нормальную работу подвески.
-        Fatigue+=.28*std::pow(std::max(0.,(Ratio-.45)/.55),2.);
-        return Fatigue>=1. && Rupture(Why,1.,LocalAngle);
+        if (Ratio<=.45) return false;
+        Impacts.Add(LocalAngle,.28*std::pow((Ratio-.45)/.55,2.));
+        Fatigue=std::min(1.,Common+Impacts.Peak);
+        return Common+Impacts.At(LocalAngle)>=1. && Rupture(Why,1.,LocalAngle);
     }
     // Чем ниже давление, тем сильнее гнётся боковина за оборот.
     // Работа трения о смятую арку независима от числа оборотов под нагрузкой.
@@ -50,20 +59,29 @@ struct Casing
               double FloorAngle,double Sweep,double PinchOffset)
     {
         if (Tear>0.) return false;
-        const double Excess=std::max(0.,LoadRatio/(.43+.57*Pressure)-1.);
+        // При предельной усталости даже остаток от деления номинальной
+        // нагрузки мог включить поиск разрыва на следующем обороте.
+        const double Ratio=LoadRatio/(.43+.57*Pressure);
+        const double Excess=Ratio>1.+1.e-12 ? Ratio-1. : 0.;
         const double Flex=std::max(0.,Turns)*Excess*Excess*Excess/450.;
         const double Rub=std::max(0.,AbrasionJ)/36000.;
-        const double Remaining=1.-Fatigue;
         const double Cost=Flex+Rub;
-        Fatigue+=Cost;
-        if (Fatigue<1. || !(Cost>0.)) return false;
-        // Порог пройден внутри шага. На скорости даже за 1/120 с
-        // материал шины успевает повернуться на десятки градусов.
-        const double Fraction=std::clamp(Remaining/Cost,0.,1.);
-        const bool Pinched=Rub>Flex;
+        if (!(Cost>0.) || !std::isfinite(Cost) || !std::isfinite(FloorAngle) ||
+            !std::isfinite(Sweep) || !std::isfinite(PinchOffset)) return false;
+        const double Before=Common;
+        Common+=Cost;
+        Fatigue=std::min(1.,Common+Impacts.Peak);
+        if (Fatigue<1.) return false;
+        // Повреждённый участок должен пройти под нагрузкой. При одновременном
+        // трении и качении учитываем оба места контакта и выбираем первое.
+        const double Ground=Flex>0. ? Impacts.Crossing(FloorAngle,Sweep,Before,Cost) : 2.;
+        const double Arch=Rub>0. ? Impacts.Crossing(FloorAngle+PinchOffset,Sweep,Before,Cost) : 2.;
+        const bool Pinched=Arch<Ground || (Arch==Ground && Rub>Flex);
+        const double Fraction=std::min(Arch,Ground);
+        if (Fraction>1.) return false;
         const double Site=FloorAngle+(Pinched ? PinchOffset : 0.)+Sweep*Fraction;
         return Rupture(Pinched ? Failure::Pinch : Failure::Overload,
-                       1.+std::max(0.,Fatigue-1.),Site);
+                       1.+std::max(0.,Common+Impacts.At(Site)-1.),Site);
     }
 };
 }
