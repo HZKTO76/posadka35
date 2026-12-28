@@ -166,8 +166,8 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
     if (N.Z<=.60 || FMath::Abs(RimFloor[I].PlaneDot(Hit.ImpactPoint))>.3) return Held;
     const double Along=FVector::DotProduct(Tilt.GetUpVector(),N);
     if (Along<=.60) return Held;
-    const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
-        FVector::DotProduct((Tilt*Turn).GetRightVector(),N));
+    const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
+        (Tilt*Turn).UnrotateVector(N),Spin[I]);
     const double Value=PosadkaTyres::RimPlane::Stroke(Radius,FVector::DotProduct(Base-Hit.ImpactPoint,N),Along,Mount.Z);
     return Value>=-100.*Drive.Rebound() && Value<=100.*Drive.Compression() ? Value : Held;
 }
@@ -598,11 +598,11 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
 
     // Ride.Angle обновляется при отрисовке. Выворот для опоры нужен
     // на каждом шаге шасси, до и после интегрирования руля.
-    const auto RimAxis=[&](int32 I,const FQuat& Rotation)
+    const auto HubNormal=[&](int32 I,const FQuat& Rotation,const FVector& N)
     {
         const double Turn=I<2 ? Drive.WheelAngle(WheelBase(I).Y*.01) : 0.;
         const FQuat Hub=FQuat(FVector::UpVector,Toe[I]+Turn)*FQuat(FVector::ForwardVector,Ride.Camber(I));
-        return (Rotation*Hub).GetRightVector();
+        return (Rotation*Hub).UnrotateVector(N);
     };
     // Просадка конкретной стойки не меняет высоту поверхности для искр.
     for (int32 I=0;I<4;++I)
@@ -620,8 +620,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const double Along=N.Z>.60 ? FVector::DotProduct(Attitude.GetUpVector(),N) : 0.;
         if (Along>.60 && !Drive.Tyres.Overturned)
         {
-            const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
-                FVector::DotProduct(RimAxis(I,Attitude),N));
+            const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
+                HubNormal(I,Attitude,N),Spin[I]);
             Points[I].Height+=.01*((Radius-(HubZ+Shift[I].Z)*Along)/N.Z+Shift[I].Z*WorldUp);
         }
         else Points[I].Height+=.01*(PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))-HubZ);
@@ -755,8 +755,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             const FVector& N=RimFloor[I];
             const double Along=FVector::DotProduct(Tilt.GetUpVector(),N);
             if (Along<=.60) continue;
-            const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
-                FVector::DotProduct(RimAxis(I,Tilt),N));
+            const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
+                HubNormal(I,Tilt,N),Spin[I]);
             Travel[I]=PosadkaTyres::RimPlane::Stroke(Radius,RimFloor[I].PlaneDot(Base),Along,Mount.Z+Shift[I].Z);
         }
     }
