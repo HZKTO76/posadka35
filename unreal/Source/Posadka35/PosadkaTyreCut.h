@@ -139,12 +139,18 @@ struct Builder
     using Sample=Slit::Sample;
     Mesh& Part;
     Slit Shape;
+    double PrintReach;
     std::vector<Index> Next;
     std::size_t Budget;
     bool Changed=false,Failed=false;
     int Walls=0;
-    Builder(Mesh& In,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print):
-        Part(In),Shape(Side,Flange,Angle,Amount,Stamped,Print),Budget(In.Nodes.size()+50000)
+    Builder(Mesh& In,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print,bool Trail=false):
+        Part(In),Shape(Side,Flange,Angle,Amount,Stamped,Print),
+        // У широкого разрыва MT длинная фаска надписи доходит на 9,2 мм
+        // за кромку. К моменту входа ближнего конца в зону загиба (3,8 мм)
+        // надо захватить и дальний. Отношение 15,805 / (10,309 − 3,8) ≈ 2,43.
+        PrintReach(Trail && Stamped ? std::max(Slit::PrintMargin,1.43*Shape.Wide) : Slit::PrintMargin),
+        Budget(In.Nodes.size()+50000)
     {
         Next.reserve(In.Indices.size()+ExtraIndices);
     }
@@ -363,7 +369,7 @@ struct Builder
                 // оставляем полосу исходного рельефа, у плеча она уже.
                 Fold=std::min(J.X,K.X)>.25*Shape.Half ? .45 : .62;
             }
-            else if (std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::PrintMargin) return 0.;
+            else if (std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+PrintReach) return 0.;
             if (std::min(Shape.Distance(J),Shape.Distance(K))<Fold) return 0.;
         }
         return Length;
@@ -499,11 +505,12 @@ struct Builder
     }
 };
 
-inline bool Open(Mesh& Part,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print=false)
+inline bool Open(Mesh& Part,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print=false,
+                 bool Trail=false)
 {
     if (Side*Side!=1. || !(Amount>0. && Amount<=1.) || !std::isfinite(Angle) ||
         !(Flange>=19. && Flange<=24.) || Part.Indices.size()%3 || Part.Nodes.size()>200000 ||
         Part.Indices.size()>600000) return false;
-    return Builder(Part,Side,Flange,Angle,Amount,Stamped,Print).Run();
+    return Builder(Part,Side,Flange,Angle,Amount,Stamped,Print,Trail).Run();
 }
 }

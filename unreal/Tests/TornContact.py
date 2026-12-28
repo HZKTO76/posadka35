@@ -160,7 +160,7 @@ def main():
             sys.stdout.flush()
             # Count surviving reversals as well as those added by the road correction.
             # Upper bounds per side for the zero-angle regression runs.
-            folded = dense and max(rec[9:]) > {16:70, 17:30}[model]
+            folded = dense and max(rec[9:]) > {16:70, 17:0}[model]
             contact = rec[3] and not rec[4] < -4. <= rec[5] <= -3.
             if folded or contact or not rec[2] or rec[6] or rec[7] or rec[8] > 120.:
                 bad.append(rec)
