@@ -221,6 +221,59 @@ float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 return float3(-down.x*push,bulge,-down.y*push);
 """
 
+# Зерно матрицы на неокрашенном пластике и вулканизованной резине.
+# P35M хранит roughness/metallic в UV0, потому высоту задаём в локальных
+# сантиметрах. Вдали остаётся только усреднённый отклик микрограней.
+MOULD_FINISH = """
+MouldSlope = float3(0.,0.,0.);
+float3 c = Pigment.rgb;
+float peak = max(c.r,max(c.g,c.b));
+float chroma = peak-min(c.r,min(c.g,c.b));
+float mask = (1.-smoothstep(.06,.16,SourceMetal))*(1.-smoothstep(.022,.06,chroma));
+mask *= (1.-smoothstep(.075,.155,peak))*smoothstep(.30,.48,SourceRough);
+mask *= float(all(UV0 <= -11.999) && all(UV0 >= -13.001));
+#if P35_TYRE
+    mask *= smoothstep(18.2,19.2,length(LocalCM.xz));
+    float smoothRough = clamp(SourceRough,.60,.96);
+    float cell = .104;
+#else
+    // Окрашенные накладки, полированные вставки и ткань остаются как были.
+    mask *= (1.-smoothstep(.76,.88,SourceRough))*smoothstep(49.,64.,abs(LocalCM.y)+max(0.,abs(LocalCM.x)-94.));
+    float smoothRough = clamp(.195+.63*SourceRough,.46,.70);
+    float cell = .068;
+#endif
+float rough = lerp(SourceRough,smoothRough,mask);
+#if PIXELSHADER && !RAYTRACINGSHADER
+    float footprint = max(length(ddx(LocalCM)),length(ddy(LocalCM)));
+    float fine = 1.-smoothstep(.34,1.06,footprint/cell);
+    [branch] if (mask>.001 && fine>.001) {
+        // Трёхмерное поле высоты с аналитическим градиентом. На швах UV
+        // значение и обе производные не меняются, в отличие от тайла UV0.
+        float3 p = LocalCM/cell;
+        float3 f = frac(p);
+        float3 t = f*f*(3.-2.*f);
+        float3 d = 6.*f*(1.-f);
+        uint3 k = uint3(int3(floor(p)));
+        uint h = k.x*1597334677u+k.y*3812015801u+k.z*2798796415u;
+        uint4 a = h+uint4(0u,1597334677u,3812015801u,1114383182u);
+        uint4 b = a+2798796415u;
+        a ^= a>>16; a *= 2246822519u; a ^= a>>13;
+        b ^= b>>16; b *= 2246822519u; b ^= b>>13;
+        float4 low = float4(a & 65535u)/65535.;
+        float4 high = float4(b & 65535u)/65535.;
+        float4 xy = lerp(low,high,t.z);
+        float2 row = lerp(xy.xz,xy.yw,t.x);
+        float4 dz = high-low;
+        float3 slope = d*float3(lerp(xy.y-xy.x,xy.w-xy.z,t.y),row.y-row.x,
+                                lerp(lerp(dz.x,dz.y,t.x),lerp(dz.z,dz.w,t.x),t.y));
+        float3 n = normalize(Axis);
+        MouldSlope = -.155*mask*fine*(slope-n*dot(n,slope));
+        rough += mask*fine*.125*(lerp(row.x,row.y,t.y)-.5);
+    }
+#endif
+return saturate(rough);
+"""
+
 TYRE_SKIN = """
 RubberSlope = float3(0.0,0.0,0.0);
 float across = abs(TreadUV.y-.5);
@@ -272,15 +325,24 @@ WORKSHOP_SIZES.update(g_wall=(2048, 2048), g_wall_n=(2048, 2048), g_poster=(2048
 # затем, они сохраняют своё покрытие при любом угле обзора.
 WINDSCREEN = """
 float base = saturate(BaseOpacity);
-float f0 = 0.04258; // ((1.52 - 1.0) / (1.52 + 1.0))^2
+// Только стёкла заводского кузова и рассеиватели автомобильных фар.
+// Более тонкое боковое стекло без межслойной плёнки и с зелёным торцом.
+bool nativePane = Windscreen>.5 && all(UV0>=float2(2.,0.)) && all(UV0<=float2(3.,1.));
+bool polycarbonate = VehicleLens>.5;
+float side = smoothstep(.58,.85,abs(LocalNormal.y));
+if (nativePane) base = lerp(LocalNormal.x>0. ? .205 : .305,.28,side);
+float eta = polycarbonate ? 1.586 : 1.52;
+float f0 = ((eta-1.)/(eta+1.))*((eta-1.)/(eta+1.));
+float coatMask = polycarbonate ? 1. : Windscreen;
+PaneRoughness = nativePane ? lerp(.048,.058,side) : (polycarbonate ? .072 : SourceRough);
 float cosine = saturate(abs(dot(UnitView,UnitNormal)));
-float inside = sqrt(1.0-(1.0-cosine*cosine)/(1.52*1.52));
+float inside = sqrt(1.0-(1.0-cosine*cosine)/(eta*eta));
 float f = f0+(1.0-f0)*pow(1.0-cosine,5.0);
 float transmit = pow(1.0-base,1.0/inside)*(1.0-f)/(1.0+f);
 // Default Lit stores a dielectric's F0 in 0..0.08. The rear face is
 // attenuated twice by the existing absorptive tint on its round trip.
 float second = (1.0-base)*(1.0-f0);
-PaneSpecular = lerp(.5, saturate(f0*(1.0+second*second)/.08),Windscreen);
+PaneSpecular = lerp(.5, saturate(f0*(1.0+second*second)/.08),coatMask);
 // The native MI_2 panes are tagged at bake time. Imported UVs are untouched.
 float2 uv = UV0 - float2(2.,0.);
 bool rear = LocalCM.x < -55. && LocalNormal.x < -.35;
@@ -305,8 +367,12 @@ float2 lines = saturate((.5*span + float2(.0016,.00063)-gap)/span)
 float wire = (pane && rear) ? .87*max(lines.x,lines.y*step(abs(uv.x-.5),.466))
     *(1.-smoothstep(.40,.41,abs(uv.y-.49))) : 0.;
 ink = pane ? ink : 0.;
-PrintedColor = lerp(lerp(GlassColor.rgb,float3(.0021,.0024,.0027),ink),float3(.19,.071,.027),wire);
-return lerp(lerp(base,1.-transmit,Windscreen),.995,max(ink,wire));
+float3 shade = nativePane ? GlassColor.rgb+float3(.0015,.007,.0055)*(1.+.3*side)/inside : GlassColor.rgb;
+// У бесцветного поликарбоната почти нет диффузного рассеяния.
+// Оставляем янтарный пигмент поворотника и отражение обеих поверхностей.
+if (polycarbonate) shade *= lerp(.065,1.,smoothstep(.13,.47,shade.r-shade.b));
+PrintedColor = lerp(lerp(shade,float3(.0021,.0024,.0027),ink),float3(.19,.071,.027),wire);
+return lerp(lerp(base,1.-transmit,coatMask),.995,max(ink,wire));
 """
 
 # Общий масштаб для всех участков Харовска. RG карты Mineral кодируют
@@ -1606,6 +1672,9 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
         version = "street-v1-" + hashlib.sha256(STREET.encode()).hexdigest()
     if kind == "Garage":
         version = "garage-v1-" + hashlib.sha256(WORKSHOP.encode()).hexdigest()
+    moulded = kind in ("StockTyre", "StockWheel") or (crash and kind == "Surface")
+    if moulded:
+        version += "-mould-" + hashlib.sha256(MOULD_FINISH.encode()).hexdigest()
     if kind == "Tyre":
         version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
@@ -1736,7 +1805,7 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
         normal = sample("NormalMap", normal_texture, sampler.SAMPLERTYPE_NORMAL, 350)
         use_normal = scalar("UseNormal", 0.0, -1360, 710)
         tangent_normal = mapped(normal, use_normal, 510, neutral=flat)
-    if kind in ("Surface", "Garage", "StockTyre", "Street"):
+    if kind in ("Surface", "Garage", "StockTyre", "StockWheel", "Street"):
         # P35M оставляет UV0 свободным на деталях vertMat без карт. Числа
         # -12…-13 кодируют два физических параметра, включая нуль для резины.
         # Обычные UV, старые модели и поверхности с картами проходят без изменений.
@@ -1935,6 +2004,30 @@ return float2(SourceRough, SourceMetal);""",
         connect(tangent_normal, result, "A")
         connect(tangent_delta, result, "B")
         tangent_normal = result
+    if moulded:
+        # Микрорельеф накладываем после поля удара, до подключения нормали.
+        # Положение до WPO сохраняет привязку зерна к самой детали.
+        micro_pos = node(ue.MaterialExpressionLocalPosition, -1740, 4200,
+                         local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                         included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
+        axis_ws = transform(flat, src.TRANSFORMSOURCE_TANGENT, dst.TRANSFORM_WORLD, -1710, 4350)
+        axis_local = transform(axis_ws, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1420, 4350)
+        pins = dict(LocalCM=micro_pos, Pigment=rgb, Axis=axis_local, UV0=uv,
+                    SourceMetal=metal, SourceRough=rough)
+        channels = ue.CustomMaterialOutputType
+        mould = node(ue.MaterialExpressionCustom, -970, 4260, description="Mould grain",
+                     code=f"#define P35_TYRE {int(not crash)}\n" + MOULD_FINISH + "\n#undef P35_TYRE",
+                     output_type=channels.CMOT_FLOAT1,
+                     additional_outputs=[configure(ue.CustomOutput(), output_name="MouldSlope",
+                                                   output_type=channels.CMOT_FLOAT3)],
+                     inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
+        for key, value in pins.items():
+            connect(value, mould, key)
+        grain = node(ue.MaterialExpressionTransform, -270, 4260,
+                     transform_source_type=src.TRANSFORMSOURCE_LOCAL, transform_type=dst.TRANSFORM_WORLD)
+        connect(mould, grain, "", "MouldSlope")
+        tangent_normal = water_normal(tangent_normal, grain, 4260)
+        rough = mould
     if paint:
         # Вставки в той же секции защищены маской. Рельеф наносится на
         # смятый кузов до капель, а винил перекрывает пигмент и ширину блика.
@@ -2082,7 +2175,8 @@ return float2(SourceRough, SourceMetal);""",
     if glass:
         # Реальные отражения рассчитывает TLM_SURFACE_PER_PIXEL_LIGHTING.
         # У рассеивателей, городской оптики и окон зданий сохраняем исходный отклик.
-        pins = dict(BaseOpacity=opacity, Windscreen=scalar("Windscreen", 0., -900, 3610),
+        pins = dict(BaseOpacity=opacity, SourceRough=rough,
+                    VehicleLens=scalar("VehicleLens", 0., -900, 3430), Windscreen=scalar("Windscreen", 0., -900, 3610),
                     LocalCM=position, LocalNormal=rest_local, GlassColor=rgb,
                     UV0=node(ue.MaterialExpressionTextureCoordinate, -900, 4100, coordinate_index=0),
                     UnitView=node(ue.MaterialExpressionCameraVectorWS, -900, 3790),
@@ -2090,7 +2184,9 @@ return float2(SourceRough, SourceMetal);""",
         channels = ue.CustomMaterialOutputType
         opacity = node(ue.MaterialExpressionCustom, -460, 3730, description="Laminated windscreen",
                        code=WINDSCREEN, output_type=channels.CMOT_FLOAT1,
-                       additional_outputs=[configure(ue.CustomOutput(), output_name="PaneSpecular",
+                       additional_outputs=[configure(ue.CustomOutput(), output_name="PaneRoughness",
+                                                     output_type=channels.CMOT_FLOAT1),
+                                           configure(ue.CustomOutput(), output_name="PaneSpecular",
                                                      output_type=channels.CMOT_FLOAT1),
                                            configure(ue.CustomOutput(), output_name="PrintedColor",
                                                      output_type=channels.CMOT_FLOAT3)],
@@ -2098,6 +2194,8 @@ return float2(SourceRough, SourceMetal);""",
         for key, value in pins.items():
             connect(value, opacity, key)
         output(opacity, prop.MP_SPECULAR, "PaneSpecular")
+        rough = node(ue.MaterialExpressionComponentMask, 40, 3930, r=True, g=False, b=False, a=False)
+        connect(opacity, rough, "", "PaneRoughness")
         rgb = node(ue.MaterialExpressionComponentMask, 45, -760, r=True, g=True, b=True, a=False)
         connect(opacity, rgb, "", "PrintedColor")
     if not carbon:
@@ -2371,6 +2469,7 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
         keys = ("Roughness", "Opacity")
     scalars = {key: float(row[key.lower()]) for key in keys}
     if row["type"] == "Glass":
+        scalars["VehicleLens"] = float(crash and index == 5)
         scalars["Windscreen"] = float(not row["base"] and not row["normal"] and row["opacity"] == .34)
     if parent.get_name() == "M_Street":
         scalars["StreetLens"] = float(bool(row.get("streetLens")))
@@ -2456,6 +2555,8 @@ def main():
     if (source / "meshes" / "klassik_wheel_fl.p35").exists():
         stock = build_material("StockTyre", tools, color, normal, None, None)
         build_instance("StockTyre", rows[1], stock, textures, tools)
+        wheel = build_material("StockWheel", tools, color, normal, None, None)
+        build_instance("StockWheel", rows[1], wheel, textures, tools)
     tyre_prints = {i for file in (source / "meshes").glob("mod_tyre_*.p35")
                    for i in mesh_indices(file, rows) if rows[i]["type"] == "Cutout"}
     if tyre_prints:

@@ -85,7 +85,7 @@ static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Att
 
 static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
                      TArray<uint8>* ReleaseAfterCopy=nullptr,
-                     WheelTrim::RimHub::Mount Mount={})
+                     WheelTrim::RimHub::Mount Mount={},bool bStockWheel=false)
 {
     const FString Asset = TEXT("SM_") + Name;
     const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
@@ -110,6 +110,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     for (const FSection& S : Sections)
     {
         const FString Id = bPressedTyre ? FString(TEXT("MI_StockTyre")) :
+            bStockWheel ? FString(TEXT("MI_StockWheel")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
@@ -372,7 +373,7 @@ static bool Bake(const FString& File,int32& SplitCount)
         WheelTrim::RimHub::Prepare(WheelName,Sections,Trim,&Mount) :
         WheelName.starts_with("mod_disc_") ? Rotor::Prepare(WheelName,Sections,Trim) :
         WheelName.starts_with("mod_caliper_") ? Caliper::Prepare(WheelName,Sections,Trim) :
-        WheelTrim::Prepare(WheelName,Sections,Trim);
+        WheelTrim::Bake(WheelName,Sections,Trim);
     if (!ValidWheel || !OrbitRim::Prepare(WheelName,Sections,Dome))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("Invalid wheel profile %s"),*Name);
@@ -459,7 +460,11 @@ static bool Bake(const FString& File,int32& SplitCount)
         const TCHAR* const Suffix[]={TEXT("_a"),TEXT("_b"),TEXT("_grille")};
         return SaveMesh(Name+Suffix[Part],0,Pieces);
     })) return false;
-    if (!Model) return SaveMesh(Name,0,Sections,&Bytes,Mount);
+    // Только цельные заводские колёса после WheelTrim::Bake. У отдельного
+    // диска и у стороннего импорта остаётся их собственный материал.
+    const bool bStockWheel = !Trim.Vertices.empty() && WheelName.find("_wheel_")!=std::string::npos &&
+        Sections.size()==1 && Sections.front().Material==1;
+    if (!Model) return SaveMesh(Name,0,Sections,&Bytes,Mount,bStockWheel);
     if (!SaveMesh(Name,Model,Sections)) return false;
     if (!RefineBody(Detailed,Shaped,Restyle ? 6. : Refinement::LimitCM,Arch::Detail(Restyle ? Model : 0)) ||
         (Restyle && (!Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Detailed,Shaped) ||
