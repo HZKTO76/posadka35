@@ -10,6 +10,38 @@
 namespace
 {
 using namespace BeadTest;
+// Сравнение опрокидывания не должно зависеть от наличия Bead в прежнем заголовке.
+void Fleet()
+{
+    std::puts("variant,hit,side,turn,wet,tip_tick,side_tick,roof_tick,stop_tick,peak_tilt_rad,kmh,x_m,y_m");
+    for (int Id=0;Id<24;++Id)
+    for (auto Hit:{Impact::Stock,Impact::Sidewall,Impact::Kerb,Impact::Spike})
+    for (int Side:{-1,1})
+    for (int Turn:{0,-1,1,-2,2})
+    for (int Wet:{0,1})
+    {
+        Rig R(Id,Side,Wet,Hit);
+        const auto& D=R.D;
+        const auto& T=D.Tyres;
+        int Tip=0,Body=0,Roof=0,Stop=0;
+        double Peak=0.;
+        for (int Tick=1;Tick<=Steps;++Tick)
+        {
+            R.Step(Tick-1,Turn,Hit);
+            if (!Tip) Peak=std::max(Peak,std::abs(T.Angle));
+            if (!Tip && T.Overturned) Tip=Tick;
+            if (T.Overturned && T.Impact>0.)
+            {
+                if (!Body) Body=Tick;
+                else if (!Roof) Roof=Tick;
+            }
+            if (!Stop && std::hypot(D.Vx,D.Vy)*3.6<1.e-8) Stop=Tick;
+        }
+        std::printf("%d,%s,%d,%d,%d,%d,%d,%d,%d,%.8f,%.8f,%.8f,%.8f\n",
+            Id,Names[int(Hit)],Side,Turn,Wet,Tip,Body,Roof,Stop,Peak,3.6*std::hypot(D.Vx,D.Vy),R.X,R.Y);
+    }
+}
+
 double Run(bool Write)
 {
     double Total=0.;
@@ -36,8 +68,13 @@ int main(int Argc,char** Argv)
 {
     if (Argc==1)
     {
-        std::puts("wet,turn,tick,s,x_m,y_m,kmh,yaw_rad,grip_fr,pressure_fr,tyre_drag_mps2,slip_mps,overturned");
+        std::puts("wet,turn,tick,s,x_m,y_m,kmh,yaw_rad,grip_fr,pressure_fr,tyre_drag_potential_mps2,slip_mps,overturned");
         Run(true);
+        return 0;
+    }
+    if (Argc==2 && std::string_view(Argv[1])=="--fleet")
+    {
+        Fleet();
         return 0;
     }
     if (Argc!=2 || std::string_view(Argv[1])!="--cost") return 2;
