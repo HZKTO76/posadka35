@@ -1,0 +1,90 @@
+# Этап 0. Проверка совместимости с UE 5.6
+
+**Сборка Win64 и съёмка на DX12 пока не подтверждены.** Сверены прямые вызовы движка в `PosadkaShots.cpp`, изменения режима игры, HUD и дождя, аргументы [запуска серии](Shots.md) и подготовки с `-Smoke`, а также текущие настройки рендера. Аудит не охватывает целиком унаследованные модули, импортёры и отдельный интерактивный запуск `-Play`.
+
+Пути указаны от `unreal/`. Файлы C++ без префикса лежат в [Source/Posadka35](Source/Posadka35/). Наличие API в справочнике Epic 5.6 позволяет проверить назначение и типы. Полноту подключений, значения аргументов по умолчанию и экспорт символов покажет сборка.
+
+## Подтверждено по документации и коду
+
+| Участок | Что сверено |
+|---|---|
+| `Prepare.ps1` 459, 465, 510, 529, 590 | [Win64 Development Editor][build], [командлет Python][py] с `-run=pythonscript -script=…`. Для `-run=PosadkaBake` определён [UCommandlet][UCommandlet] с [Main](Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp#L526). Ключ `-nosound` для пробного запуска упомянут в [FApp][FApp]. |
+| `Shots.ps1` 48–50 и `Prepare.ps1` 465, 590 | [Запуск проекта с -game][start]. В [справочнике аргументов][cmd] есть `-dx12`, `-windowed`, `-ForceRes`, `-ResX`, `-ResY`, `-NoVSync`, `-unattended`, `-NoSplash`, `-abslog`, `-stdout`. |
+| `PosadkaMode.cpp` 143, 229–234, 1352, 1467–1479 и `PosadkaShots.cpp` 38 | `-PosadkaShots`, `-P35Run=` и `-PosadkaSmoke` обрабатывает проект через [FCommandLine::Get][FCommandLine] и [FParse::Param/Value][FParse]. Выбор режима идёт в [BeginPlay, затем Tick][AActor]. |
+| `PosadkaMode.h` 108–114 и `PosadkaShots.cpp` 38–62, 124–139 | [Transient][props], [TSharedPtr][TSharedPtr] и [MakeShared][MakeShared]. [FPaths][FPaths] даёт путь Saved, преобразование в абсолютный путь и проверку каталога и файла. [FString::Printf][fs], [UTF8_TO_TCHAR][utf], [SaveStringToFile][FFileHelper], [UE_LOG][log], [RequestExit][FGenericPlatformMisc]. |
+| `PosadkaShots.cpp` 52–62, 85, 95, 117–123 | [SpawnActor][UWorld], [GetCameraComponent][ACameraActor], [bConstrainAspectRatio, SetAspectRatioAxisConstraint, SetFieldOfView][UCameraComponent], [AspectRatio_MaintainXFOV][EAspectRatioAxisConstraint]. [AActor][AActor] даёт преобразование, перемещение и отключение тика. [TransformPosition][TTransform] переводит координаты из локальных в мировые. [SetVisibility][USceneComponent] принимает флаг распространения на дочерние компоненты. |
+| `PosadkaShots.cpp` 103–115 | [GetComponentLocation][USceneComponent], [FCollisionQueryParams][FCollisionQueryParams], [FCollisionObjectQueryParams][FCollisionObjectQueryParams] с [ECC_WorldStatic][ECollisionChannel], [LineTraceSingleByObjectType][UWorld], [ImpactNormal и ImpactPoint][FHitResult]. |
+| `PosadkaShots.cpp` 122–123, 185–199 и `PosadkaShower.cpp` 265–266 | [APlayerController][APlayerController] содержит `SetViewTarget`, `GetViewTarget`, `bShowMouseCursor`, `GetViewportSize`, `GetPlayerViewPoint` и [TObjectPtr][ptr] для [APlayerCameraManager::GetFOVAngle][APlayerCameraManager]. Код дождя принимает поле по ссылке. Для проверки направления и угла служат [Rotation и Equals][TVector], [Vector][TRotator] и [Abs][FGenericPlatformMath]. |
+| `PosadkaShots.cpp` 157–179, 189, 209 | [Seconds и ToMilliseconds(uint32)][FGenericPlatformTime], [GGameThreadTime, GRenderThreadTime, GRHIThreadTime][RenderCore] в циклах без простоя, [RHIGetGPUFrameCycles(uint32 GPUIndex)][RHI]. [FScreenshotRequest][FScreenshotRequest] поддерживает проверку ожидания и запрос с именем файла, флагами UI, суффикса и HDR. |
+| `PosadkaHud.cpp` 82, 291, 305 и `PosadkaMode.cpp` 2361–2365 | Выход из [DrawHUD][AHUD], [RoundToInt32][FGenericPlatformMath] для `%d`. После переименования в `HoodMesh` используются [FindRef][TMapBase], [GetNumMaterials и GetMaterial][UMeshComponent], [базовый материал][UMaterialInterface] и [GetFName][UObjectBase]. |
+
+## Настройки проекта
+
+[Config/DefaultEngine.ini](Config/DefaultEngine.ini) 2–8 задаёт [карту и режим][UGameMapsSettings] и [Windows RHI][win]. В [справочнике консольных переменных UE 5.6][vars] найдены **все 11** имён из строк 11–21. Ниже приведены значения проекта.
+
+| Строки | Настройки | Ожидаемый эффект |
+|---|---|---|
+| 11–13 | `r.DefaultFeature.AutoExposure=True`, `r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange=True`, `r.DefaultFeature.MotionBlur=False` | Автоэкспозиция с расширенным диапазоном, размытие движения отключено по умолчанию |
+| 14–16 | `r.DynamicGlobalIlluminationMethod=1`, `r.ReflectionMethod=1`, `r.Lumen.TranslucencyReflections.FrontLayer.EnableForProject=True` | Lumen для освещения и отражений, включая передний слой прозрачных поверхностей |
+| 17–19 | `r.GenerateMeshDistanceFields=True`, `r.Shadow.Virtual.Enable=1`, `r.AntiAliasingMethod=4` | Поля расстояний, виртуальные карты теней, TSR |
+| 20–21 | `r.Nanite.ProjectEnabled=True`, `r.AllowStaticLighting=False` | Поддержка Nanite на совместимом оборудовании, статическое освещение отключено |
+
+## Что ещё проверить в установленной UE 5.6
+
+| Файл и строки | Неопределённость и риск | Как проверить |
+|---|---|---|
+| `Prepare.ps1` 459 | Для связки `Build.bat -Project=… -WaitMutex -NoHotReloadFromIDE` не подтверждены все ключи UBT. Возможна ошибка запуска сборки. | Сверить с разбором аргументов в `Engine/Source/Programs/UnrealBuildTool` установленной версии. Проверить код выхода 0 и сборку `Posadka35Editor`. |
+| `Prepare.ps1` 465 | В [таблице Epic][cmd] отсутствует `-nop4`, а `fullstdoutlogoutputs` отличается от переданного `-FullStdOutLogOutput`. Возможны обращение к Perforce и неполный stdout. | Проверить обработчики ключей в исходниках 5.6. В журналах импорта проверить статус source control и маркеры успешного завершения, отдельно сравнить stdout. |
+| `Prepare.ps1` 510, 529, 590 | Загрузка плагина Python, регистрация командлета и пробный запуск зависят от установленного редактора. При сбое серия не начнётся. | Проверить в `Saved/Logs/Posadka-*.log` маркеры `POSADKA_MATERIALS_OK`, `POSADKA_MESHES_OK` и `POSADKA_SMOKE_OK`. |
+| `PosadkaShots.cpp` 38, 52, 59, 103, 108–110, 117, 120, 122, 131–132, 139 | Справка не показывает все значения аргументов по умолчанию и развёртку `SCENE_QUERY_STAT`. Возможна ошибка компиляции без общего набора заголовков. | Собрать без Unity Build. При ошибке сверить объявления в `Parse.h`, `World.h`, `CollisionQueryParams.h`, `Actor.h`, `PlayerController.h`, `FileHelper.h`, `PlatformMisc.h` и видимость типов из `Engine/HitResult.h` и `Engine/EngineTypes.h`. |
+| `Config/DefaultEngine.ini` 2–4, 7–8, 11–21 и `Shots.ps1` 48–49 (`-game`, `-dx12`) | Карта способна переопределить режим, профиль устройства и драйвер могут изменить фактический рендер. | Сверить карту Entry, PosadkaMode, выбранный адаптер, D3D12 и SM6 по журналу. В отдельном запуске запросить значения перечисленных переменных в консоли. |
+| `PosadkaShots.cpp` 85–89, 103–119, 171, 185–209 | Трассировка может не найти опору. Проверки камеры и видимости не исключают перекрытия объекта, чёрного кадра и отсутствия видимых капель. | Сверить фактический размер и позы в `cameras.csv`, открыть все 12 PNG. Особенно проверить одинаковый ракурс 03 и 04, дождь на 04 и лицо водителя на 10. |
+| `PosadkaShots.cpp` 157, 176–179 и `Posadka35.Build.cs` 9–10 | Справка не гарантирует линковку с DLL и доступность счётчиков на данном DX12. GPU может вернуть предыдущий замер или ноль. | Проверить линковку RenderCore и RHI, 1440 строк `samples.csv` и число валидных CPU/GPU-замеров в `timings.csv`. Сопоставить с `stat unit` в отдельном запуске. |
+| `PosadkaShots.cpp` 131–139, 160–165, 209 и `Shots.ps1` 53–61 | Окончание запроса не доказывает успешную запись файла. Возможны тайм-аут и неполная серия. | Проверить `POSADKA_SHOTS_OK count=12`, успешный выход процесса, результат `ShotReport.ps1` и открытие файлов из архива. |
+
+[cmd]: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-commandline-arguments-reference?application_version=5.6
+[start]: https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine?application_version=5.6
+[py]: https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python?application_version=5.6
+[props]: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-uproperties?application_version=5.6
+[ptr]: https://dev.epicgames.com/documentation/en-us/unreal-engine/object-pointers-in-unreal-engine?application_version=5.6
+[fs]: https://dev.epicgames.com/documentation/en-us/unreal-engine/fstring-in-unreal-engine?application_version=5.6
+[utf]: https://dev.epicgames.com/documentation/en-us/unreal-engine/character-encoding-in-unreal-engine?application_version=5.6
+[log]: https://dev.epicgames.com/documentation/en-us/unreal-engine/logging-in-unreal-engine?application_version=5.6
+[vars]: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-console-variables-reference?application_version=5.6
+[win]: https://dev.epicgames.com/documentation/en-us/unreal-engine/windows-settings-in-the-unreal-engine-project-settings?application_version=5.6
+[build]: https://dev.epicgames.com/documentation/en-us/unreal-engine/building-unreal-engine-from-source?application_version=5.6
+[FGenericPlatformTime]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FGenericPlatformTime?application_version=5.6
+[FGenericPlatformMisc]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FGenericPlatformMisc?application_version=5.6
+[FGenericPlatformMath]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FGenericPlatformMath?application_version=5.6
+[FCommandLine]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FCommandLine?application_version=5.6
+[FParse]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FParse?application_version=5.6
+[FPaths]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FPaths?application_version=5.6
+[FFileHelper]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FFileHelper?application_version=5.6
+[TVector]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TVector?application_version=5.6
+[TRotator]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TRotator?application_version=5.6
+[TTransform]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TTransform?application_version=5.6
+[TMapBase]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TMapBase?application_version=5.6
+[TSharedPtr]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TSharedPtr?application_version=5.6
+[MakeShared]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/MakeShared?application_version=5.6
+[FApp]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FApp?application_version=5.6
+[UWorld]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UWorld?application_version=5.6
+[AActor]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/AActor?application_version=5.6
+[UCameraComponent]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UCameraComponent?application_version=5.6
+[ACameraActor]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ACameraActor?application_version=5.6
+[EAspectRatioAxisConstraint]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/EAspectRatioAxisConstraint?application_version=5.6
+[APlayerController]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/APlayerController?application_version=5.6
+[APlayerCameraManager]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/APlayerCameraManager?application_version=5.6
+[USceneComponent]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/USceneComponent?application_version=5.6
+[FCollisionQueryParams]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FCollisionQueryParams?application_version=5.6
+[FCollisionObjectQueryParams]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FCollisionObjectQueryParams?application_version=5.6
+[FHitResult]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FHitResult?application_version=5.6
+[ECollisionChannel]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ECollisionChannel?application_version=5.6
+[FScreenshotRequest]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FScreenshotRequest?application_version=5.6
+[AHUD]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/AHUD?application_version=5.6
+[UMeshComponent]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMeshComponent?application_version=5.6
+[UMaterialInterface]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMaterialInterface?application_version=5.6
+[UCommandlet]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UCommandlet?application_version=5.6
+[UObjectBase]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/CoreUObject/UObjectBase?application_version=5.6
+[UGameMapsSettings]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/EngineSettings/UGameMapsSettings?application_version=5.6
+[RenderCore]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/RenderCore?application_version=5.6
+[RHI]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/RHI?application_version=5.6
