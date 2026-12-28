@@ -8,7 +8,7 @@
 namespace PosadkaWeather
 {
 enum class Phase { Day, Sunset, Blue, Night, Dawn };
-inline constexpr std::array<int,5> Minutes = {780,1185,1240,30,316};
+inline constexpr std::array<int,5> Minutes = {780,1217,1240,30,387};
 inline constexpr double Rad=3.14159265358979323846/180.;
 
 inline double Smooth(double From,double To,double Value)
@@ -25,14 +25,19 @@ struct Lighting
     int Clock() const { return int(std::lround(Hour*60.))%1440; }
 };
 
-// Приближение NOAA на 15 августа (227-й день невисокосного года).
-// Время местное, UTC+3. Цикл повторяется без накопления календарной ошибки.
+// Харовск, 7 апреля 2005. На эту дату московское летнее время UTC+4.
+// Параметры суточного хода и источники контрольных точек в Docs/Sun.md.
 inline Lighting Sample(double Hour,double Wet)
 {
-    constexpr double Lat=59.95*Rad, Lon=40.2, Meridian=45.;
-    constexpr double Decl=14.30051654*Rad, EqMinutes=-4.87331639;
+    constexpr double Lat=59.95*Rad, Lon=40.2, Meridian=4.*15.;
     Hour-=24.*std::floor(Hour/24.);
     Wet=std::clamp(Wet,0.,1.);
+    // Интерполируем склонение и уравнение времени между местными полуночами.
+    // После окончания сумерек плавно возвращаем их к началу тех же суток.
+    // Часовой угол продолжает расти, поэтому тени не скачут в полночь.
+    const double Fraction=Hour/24.-Smooth(22.,24.,Hour);
+    const double Decl=(6.721043437+Fraction*(7.096772886-6.721043437))*Rad;
+    const double EqMinutes=-2.276503834+Fraction*(-1.997161993+2.276503834);
     const double Angle=(15.*(Hour-12.)+Lon-Meridian+EqMinutes/4.)*Rad;
     const double Elevation=std::asin(std::sin(Lat)*std::sin(Decl)+std::cos(Lat)*std::cos(Decl)*std::cos(Angle))/Rad;
     const double Azimuth=180.+std::atan2(std::sin(Angle),std::cos(Angle)*std::sin(Lat)-std::tan(Decl)*std::cos(Lat))/Rad;

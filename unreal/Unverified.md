@@ -1,10 +1,12 @@
-# Этап 0. Проверка совместимости с UE 5.6
+# Проверка совместимости с UE 5.6
+
+## Этап 0. Съёмка
 
 **Сборка Win64 и съёмка на DX12 пока не подтверждены.** Сверены прямые вызовы движка в `PosadkaShots.cpp`, изменения режима игры, HUD и дождя, аргументы [запуска серии](Shots.md) и подготовки с `-Smoke`, а также текущие настройки рендера. Аудит не охватывает целиком унаследованные модули, импортёры и отдельный интерактивный запуск `-Play`.
 
 Пути указаны от `unreal/`. Файлы C++ без префикса лежат в [Source/Posadka35](Source/Posadka35/). Наличие API в справочнике Epic 5.6 позволяет проверить назначение и типы. Полноту подключений, значения аргументов по умолчанию и экспорт символов покажет сборка.
 
-## Подтверждено по документации и коду
+### Подтверждено по документации и коду
 
 | Участок | Что сверено |
 |---|---|
@@ -18,7 +20,7 @@
 | `PosadkaShots.cpp` 157–179, 189, 209 | [Seconds и ToMilliseconds(uint32)][FGenericPlatformTime], [GGameThreadTime, GRenderThreadTime, GRHIThreadTime][RenderCore] в циклах без простоя, [RHIGetGPUFrameCycles(uint32 GPUIndex)][RHI]. [FScreenshotRequest][FScreenshotRequest] поддерживает проверку ожидания и запрос с именем файла, флагами UI, суффикса и HDR. |
 | `PosadkaHud.cpp` 82, 291, 305 и `PosadkaMode.cpp` 2361–2365 | Выход из [DrawHUD][AHUD], [RoundToInt32][FGenericPlatformMath] для `%d`. После переименования в `HoodMesh` используются [FindRef][TMapBase], [GetNumMaterials и GetMaterial][UMeshComponent], [базовый материал][UMaterialInterface] и [GetFName][UObjectBase]. |
 
-## Настройки проекта
+### Настройки проекта
 
 [Config/DefaultEngine.ini](Config/DefaultEngine.ini) 2–8 задаёт [карту и режим][UGameMapsSettings] и [Windows RHI][win]. В [справочнике консольных переменных UE 5.6][vars] найдены **все 11** имён из строк 11–21. Ниже приведены значения проекта.
 
@@ -29,7 +31,7 @@
 | 17–19 | `r.GenerateMeshDistanceFields=True`, `r.Shadow.Virtual.Enable=1`, `r.AntiAliasingMethod=4` | Поля расстояний, виртуальные карты теней, TSR |
 | 20–21 | `r.Nanite.ProjectEnabled=True`, `r.AllowStaticLighting=False` | Поддержка Nanite на совместимом оборудовании, статическое освещение отключено |
 
-## Что ещё проверить в установленной UE 5.6
+### Что ещё проверить в установленной UE 5.6
 
 | Файл и строки | Неопределённость и риск | Как проверить |
 |---|---|---|
@@ -88,3 +90,46 @@
 [UGameMapsSettings]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/EngineSettings/UGameMapsSettings?application_version=5.6
 [RenderCore]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/RenderCore?application_version=5.6
 [RHI]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/RHI?application_version=5.6
+
+## Этап 1. Положение солнца и существующий свет
+
+Расчёт [положения солнца](Docs/Sun.md) использует стандартный C++ без новых вызовов движка или CVar. Ниже приведена проверка существующего освещения в `PosadkaMode.cpp` на строках 360–501 ревизии `54a96ca`. Ссылки ведут на документацию Epic 5.6. Сборка Win64, фактические значения CVar и картинка на DX12 пока не проверены.
+
+| Файл и строки | Что подтверждает Epic | Риск и проверка |
+|---|---|---|
+| `PosadkaMode.cpp:360–384,454–466` | [UPostProcessComponent][pp] содержит `bUnbound` и `Settings`. В [FPostProcessSettings][settings] есть все 14 используемых полей и их `bOverride_…`, включая `ColorSaturation` и `ColorContrast` типа `FVector4`. `AutoExposureMethod` принимает [AEM_Histogram][hist]. | При расширенном диапазоне Min/Max Brightness задаются в [EV100][ev]. Проверить гистограмму, сохранность светлых деталей и выход из гаража после адаптации. Для [отражений Lumen][lumen] на первом прозрачном слое нужна также настройка проекта. |
+| `PosadkaMode.cpp:385–393,469–470,474–477` | Солнце и луна — [UDirectionalLightComponent][sun]. `SetAtmosphereSunLight(bool)`, `SetAtmosphereSunLightIndex(int32)`, **`SetLightSourceAngle(float)`**. Углы 0,54° и 0,52° задают полный угловой диаметр. `SetLightColor` и `SetIntensity` унаследованы от [ULightComponent][light]. | Только луне задан индекс 1. Проверить [индексы 0 и 1][atmos], направление света и тени в сумерках. В `SetLightColor` здесь и на строке 433 опущен аргумент `bSRGB`. Сверить значение по умолчанию в `LightComponent.h` и фактический цвет. |
+| `PosadkaMode.cpp:394,494` | [USkyAtmosphereComponent][mie] принимает `SetMieScatteringScale(float)` — множитель рассеяния Ми. | Сравнить дальний план при сухой и мокрой погоде. Дымка складывается с высотным туманом. |
+| `PosadkaMode.cpp:396–404,495–499` | [AVolumetricCloud][actor] создаётся через [SpawnActor][world]. [FindComponentByClass][find] ищет [UVolumetricCloudComponent][cloud]. У него есть `SetViewSampleCountScale`, `SetVisibleInRealTimeSkyCaptures`, `SetTracingMaxDistance`, `SetLayerBottomAltitude`, `SetLayerHeight`. Последние три величины задаются в км. | Отсутствие компонента пропускается без ошибки. Проверить появление облаков, назначенный материал и шум на горизонте при масштабе выборок 0,85. |
+| `PosadkaMode.cpp:407–412,479–483` | [UExponentialHeightFogComponent][fog] поддерживает `SetFogHeightFalloff`, `SetStartDistance`, `SetVolumetricFog`, `SetVolumetricFogDistance`, `SetVolumetricFogScatteringDistribution`, `SetFogDensity`, `SetFogInscatteringColor`. | Старт 450 см относится к высотному туману. У объёмного тумана свой `VolumetricFogStartDistance`, дальность здесь 104 м. По справке компонента при `r.SupportExpFogMatchesVolumetricFog=1` вместо цвета используется Emissive. В общем справочнике 5.6 это имя не подтверждено. В проекте его не задаём. Проверить цвет при смене времени суток. |
+| `PosadkaMode.cpp:423–424,471,478` | [USkyLightComponent][sky] имеет собственные `SetRealTimeCapture(bool)` и `SetIntensity(float)`. | Проверить отражения после смены погоды. При разделении захвата по кадрам обновление занимает несколько кадров. |
+| `PosadkaMode.cpp:427–439,447,472` | [USpotLightComponent][spot] задаёт `SetInnerConeAngle` и `SetOuterConeAngle`, [UPointLightComponent][point] — `SetSourceRadius`, [ULocalLightComponent][local] — `SetAttenuationRadius` и `SetIntensityUnits` в [люменах][units], [ULightComponentBase][base] — `SetCastShadows`. Управление фарами читает [TOptional::Get][optional]. | Проверить две фары ночью и отключение в гараже. Радиус источника 7 см, дальность 65 м. |
+| `PosadkaMode.cpp:384–385, 388, 391, 394, 401, 407, 423, 427–430, 439, 447, 469–471, 474, 481` | [USceneComponent][scene] задаёт `SetMobility`, `SetupAttachment`, `SetRelativeLocationAndRotation`, `SetWorldRotation`, `SetVisibility`. Создание компонентов через [NewObject][new], регистрация через [RegisterComponent][reg]. | Справка опускает часть значений аргументов по умолчанию. Проверить сокращённые вызовы сборкой редактора, затем дважды войти в гараж и выйти. |
+| `PosadkaMode.cpp:473,484–494` | `SetScalarParameterValue(FName,float)` возвращает `void` у [UMaterialInstanceDynamic][mid] и `bool` у [UMaterialParameterCollectionInstance][mpc], полученного через [UWorld][world]. | `Emission` и `RoadWetness` — имена проекта. Проверить свечение фонарей и материал мокрой дороги. Ошибка поиска `RoadWetness` прервёт обновление атмосферы. |
+
+[pp]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UPostProcessComponent?application_version=5.6
+[settings]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FPostProcessSettings?application_version=5.6
+[hist]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/EAutoExposureMethod?application_version=5.6
+[ev]: https://dev.epicgames.com/documentation/en-us/unreal-engine/auto-exposure-in-unreal-engine?application_version=5.6
+[lumen]: https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine?application_version=5.6
+[sun]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UDirectionalLightComponent?application_version=5.6
+[light]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ULightComponent?application_version=5.6
+[atmos]: https://dev.epicgames.com/documentation/en-us/unreal-engine/sky-atmosphere-component-in-unreal-engine?application_version=5.6
+[mie]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/USkyAtmosphereComponent?application_version=5.6
+[actor]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/AVolumetricCloud?application_version=5.6
+[world]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UWorld?application_version=5.6
+[find]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/AActor?application_version=5.6
+[cloud]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UVolumetricCloudComponent?application_version=5.6
+[fog]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UExponentialHeightFogComponent?application_version=5.6
+[sky]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/USkyLightComponent?application_version=5.6
+[spot]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/USpotLightComponent?application_version=5.6
+[point]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UPointLightComponent?application_version=5.6
+[local]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ULocalLightComponent?application_version=5.6
+[units]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ELightUnits?application_version=5.6
+[base]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/ULightComponentBase?application_version=5.6
+[optional]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TOptional?application_version=5.6
+[scene]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/USceneComponent?application_version=5.6
+[new]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/CoreUObject/NewObject?application_version=5.6
+[reg]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UActorComponent?application_version=5.6
+[mid]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMaterialInstanceDynamic?application_version=5.6
+[mpc]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMaterialParameterCollectionInst-?application_version=5.6
