@@ -2,13 +2,28 @@
 // Пластическая работа закраины оценочная, без модели трещин в спицах.
 #pragma once
 #include "PosadkaTyreBead.h"
+#include <array>
 
 namespace PosadkaTyres
 {
-struct RimDamage
+struct RimDent
 {
-    // Первый глубокий замин остаётся на своём месте при вращении и реверсе.
     double Depth=0.,Angle=0.,Arc=0.;
+};
+
+struct RimDamage : RimDent
+{
+    // Первый замин хранится в базовом профиле. Индексы постоянны до ремонта.
+    static constexpr int Limit=4;
+    std::array<RimDent,Limit-1> Extra{};
+    const RimDent& Sector(int K) const { return K ? Extra[K-1] : static_cast<const RimDent&>(*this); }
+    int Count() const
+    {
+        int N=0;
+        while (N<Limit && Sector(N).Depth>0.) ++N;
+        return N;
+    }
+
     double FlangeCM=0.;
     int Design=0;
 
@@ -32,9 +47,21 @@ struct RimDamage
         T=std::clamp(T,0.,1.);
         return T*T*(3.-2.*T);
     }
+    static double Weight(const RimDent& Dent,double Site)
+    {
+        return Dent.Arc>0. ? Ramp(1.-Distance(Dent.Angle,Site)/Dent.Arc) : 0.;
+    }
+    // Одна и та же огибающая для контакта, резины и металла. Соседние
+    // заломы не суммируют радиальное смещение в общей части.
     double At(double LocalAngle) const
     {
-        return Depth>0. ? Depth*Ramp(1.-Distance(Angle,LocalAngle)/Arc) : 0.;
+        double Peak=0.;
+        for (int K=0;K<Limit && Sector(K).Depth>0.;++K)
+        {
+            const auto& Dent=Sector(K);
+            Peak=std::max(Peak,Dent.Depth*Weight(Dent,LocalAngle));
+        }
+        return Peak;
     }
 
     // Начало текучести и упрочнение. Возвращается только работа, затраченная
@@ -42,20 +69,37 @@ struct RimDamage
     double Fold(double Joules,double LocalAngle,double Flange,int Style,double Scale)
     {
         if (!(Joules>0. && Flange>0. && Scale>0.) || !std::isfinite(LocalAngle)) return 0.;
-        const bool Same=Matches(Flange,Style);
-        const double Old=Same ? Depth : 0.;
-        if (Same) Joules*=Ramp(1.-Distance(Angle,LocalAngle)/Arc);
-        // Одно локальное смятие. Вторая удалённая точка отнимает энергию
-        // у шасси, но не переносит уже образовавшийся залом на другую спицу.
-        const double Yield=6400.*Scale,Hardening=390000.;
+        const int N=Matches(Flange,Style) ? Count() : 0;
+        double Peak=0.,Factor=0.;
+        int Index=N;
+        for (int K=0;K<N;++K)
+        {
+            const auto& Dent=Sector(K);
+            const double W=Weight(Dent,LocalAngle);
+            if (Dent.Depth*W>Peak)
+            {
+                Peak=Dent.Depth*W;
+                Factor=W;
+                Index=K;
+            }
+        }
+        const double Yield=6400.*Scale,Hardening=390000.,MaxDepth=.018*Scale;
+        // Близкий удар продолжает старый загиб. На его краю отдельный
+        // залом имеет смысл, только если он выйдет за текущий профиль.
+        if (Factor<.5 && N<Limit && Joules>Peak*(Yield+.5*Hardening*Peak)) Index=N;
+        if (Index==Limit) return 0.;
+        RimDent& Dent=Index ? Extra[Index-1] : static_cast<RimDent&>(*this);
+        const double Old=Index==N ? 0. : Dent.Depth;
+        if (Index!=N) Joules*=Factor;
         const double Force=Yield+Hardening*Old;
-        const double Added=std::min(.018*Scale-Old,2.*Joules/(Force+std::sqrt(Force*Force+2.*Hardening*Joules)));
+        const double Added=std::min(MaxDepth-Old,2.*Joules/(Force+std::sqrt(Force*Force+2.*Hardening*Joules)));
         if (!(Added>0.)) return 0.;
+        if (!N) Extra={};
         FlangeCM=Flange;
         Design=Style;
-        if (!Same) Angle=std::remainder(LocalAngle,2.*std::numbers::pi);
-        Depth=Old+Added;
-        Arc=.42+.38*std::sqrt(std::min(1.,Depth/(.018*Scale)));
+        if (Index==N) Dent.Angle=std::remainder(LocalAngle,2.*std::numbers::pi);
+        Dent.Depth=Old+Added;
+        Dent.Arc=.42+.38*std::sqrt(std::min(1.,Dent.Depth/MaxDepth));
         return Added*(Force+.5*Hardening*Added);
     }
 
@@ -75,10 +119,58 @@ struct RimDamage
         double Reach=Rise+R-HubHeight;
         if (!(Reach>0. && Reach<R)) return {};
         const double Bottom=Spin-.5*std::numbers::pi;
-        const auto SiteAt=[&](double H){ return Bottom+std::copysign(std::acos(1.-H/R),U); };
-        if (Matches(Flange,Style)) Reach-=At(SiteAt(Reach));
-        if (!(Reach>0.)) return {};
-        const double Site=SiteAt(Reach);
+        const auto SiteAt=[&](double A){ return Bottom+std::copysign(A,U); };
+        double Radius=R,AngleToEdge=std::acos(1.-Reach/R);
+        if (Matches(Flange,Style) && At(SiteAt(AngleToEdge))>0.)
+        {
+            // Передний край уже загнут. Ищем первое пересечение профиля с
+            // уровнем ступени от передней точки к низу. Внизу возможен зазор.
+            const double Level=HubHeight-Rise;
+            const auto Height=[&](double A){ return (R-At(SiteAt(A)))*std::cos(A); };
+            double Hi=AngleToEdge,Lo=0.;
+            if (Height(Lo)<Level)
+            {
+                // У дна провал. Между двумя заломами видимая часть может
+                // быть уже шага равномерной сетки. Находим вершину дуги,
+                // прежде чем делить пополам её переднюю часть. Ограничения
+                // глубины и ширины в Fold сохраняют выпуклый контур обода.
+                double Left=0.,Right=Hi;
+                constexpr double Ratio=.6180339887498948;
+                double A=Right*(1.-Ratio),B=Right*Ratio,HA=Height(A),HB=Height(B);
+                for (int K=0;K<36 && std::max(HA,HB)<Level;++K)
+                {
+                    if (HA<HB)
+                    {
+                        Left=A;
+                        A=B;
+                        HA=HB;
+                        B=Left+Ratio*(Right-Left);
+                        HB=Height(B);
+                    }
+                    else
+                    {
+                        Right=B;
+                        B=A;
+                        HB=HA;
+                        A=Right-Ratio*(Right-Left);
+                        HA=Height(A);
+                    }
+                }
+                if (std::max(HA,HB)<Level) return {};
+                Lo=HB>=Level ? B : A;
+            }
+            for (int K=0;K<23;++K)
+            {
+                const double Mid=.5*(Lo+Hi);
+                if (Height(Mid)>=Level) Lo=Mid;
+                else Hi=Mid;
+            }
+            AngleToEdge=Lo;
+            Radius=R-At(SiteAt(Lo));
+            Reach=Radius-Level;
+            if (!(Reach>0.)) return {};
+        }
+        const double Site=SiteAt(AngleToEdge);
         // Даже после потери давления между закраиной и дорогой остаются
         // сложенные слои. Открытый сектор одного борта защищён хуже.
         double Open=0.;
@@ -87,7 +179,7 @@ struct RimDamage
             const double Gap=Bead.Arc-Distance(Bead.Angle,Site);
             Open=std::abs(Bead.Shift)*(Bead.Arc>=BeadSeat::Pi ? 1. : Ramp(Gap/.26));
         }
-        const double Sin2=Reach*(2.*R-Reach)/(R*R);
+        const double Sin2=Reach*(2.*Radius-Reach)/(Radius*Radius);
         const double Exposed=Ramp((Reach-.002)/.03)*Ramp(1.-Air/.40);
         // Предельный импульс от неподрессоренной массы, спроецированный
         // обратно на горизонталь. Вертикальный упор уже решён в Support.
