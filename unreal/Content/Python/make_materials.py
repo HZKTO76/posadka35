@@ -326,22 +326,24 @@ TYRE_CONTACT = r"""
 float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
 bool bent = any(depths > 0.);
 [branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && !bent) return float3(0.,0.,0.);
-// Use the same direction for both deformations on a grade. Until the
-// bead unseats we keep world vertical. Only the stock graph reads
-// the road plane, the modular tyre and its ink receive constant zeros.
+// On a grade the carcass must start bending towards the road normal
+// as the puncture opens. On reinforced heels blend over the first quarter of
+// contact; Seat still applies the pressure-dependent load throughout.
+// Unloaded, detached and modular tyres receive a zero footprint weight.
 struct RoadContact
 {
     float3 N;
     float Height, Weight;
     bool Trail;
-    float3 Axis(float3 upAxis)
+    float3 Axis(float3 upAxis, float heel)
     {
         [branch] if (Weight <= 0.) return upAxis;
         float2 road = N.xz;
-        [branch] if (Weight >= 1.) return float3(road.x,0.,road.y);
+        [branch] if (Weight >= 1. || (heel > .5 && Weight >= .25)) return float3(road.x,0.,road.y);
         float2 up = upAxis.xz*rsqrt(max(1.e-6,dot(upAxis.xz,upAxis.xz)));
         road *= rsqrt(max(1.e-6,dot(road,road)));
-        float2 axis = lerp(up,road,Weight);
+        float blend = heel > .5 ? lerp(Weight,1.,smoothstep(0.,.25,Weight)) : Weight;
+        float2 axis = lerp(up,road,blend);
         return float3(axis.x,0.,axis.y);
     }
     float3 Seat(float3 vertexCM, float3 offset, float drop, float lip, float sideSign,
@@ -400,7 +402,7 @@ road.N = float3(PatchX,PatchY,PatchZ);
 road.Height = PatchHeight;
 road.Weight = PatchWeight;
 road.Trail = PatchTrail > .5;
-float2 vertical = road.Axis(UpAxis).xz;
+float2 vertical = road.Axis(UpAxis,PatchHeel).xz;
 float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
@@ -2459,7 +2461,7 @@ return float2(SourceRough, SourceMetal);""",
             if not stock:
                 no_plane = node(ue.MaterialExpressionConstant, -1900, 6160, r=0.)
             pins["TreadUV"] = uv if stock else no_plane
-            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail")
+            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel")
             for index, key in enumerate(patch, 20):
                 pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                   parameter_name=key, default_value=0., use_custom_primitive_data=True,
