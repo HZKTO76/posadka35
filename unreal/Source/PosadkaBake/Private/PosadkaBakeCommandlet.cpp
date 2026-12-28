@@ -13,6 +13,9 @@
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
 #include "P35OrbitRim.h"
+#include "P35Rotor.h"
+#include "P35Caliper.h"
+#include "Engine/StaticMeshSocket.h"
 #include "P35FactoryRim.h"
 #include "P35MatizWheel.h"
 #include "P35NivaRim.h"
@@ -81,7 +84,8 @@ static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Att
 }
 
 static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
-                     TArray<uint8>* ReleaseAfterCopy=nullptr)
+                     TArray<uint8>* ReleaseAfterCopy=nullptr,
+                     WheelTrim::RimHub::Mount Mount={})
 {
     const FString Asset = TEXT("SM_") + Name;
     const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
@@ -93,6 +97,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // Эти шины с клеймом отделены от штамповки. Просадку пятна контакта
     // передаёт FitTyre через Custom Primitive Data, диск остаётся круглый.
     const bool bPressedTyre = Name.StartsWith(TEXT("stock_m150_tyre_")) ||
+        Name.StartsWith(TEXT("stock_steel_tyre_")) || Name.StartsWith(TEXT("stock_alloy_tyre_")) ||
+        Name.StartsWith(TEXT("stock_niva_trail_tyre_")) ||
         Name.StartsWith(TEXT("stock_tico_tyre_")) || Name.StartsWith(TEXT("stock_lanos_tyre_")) ||
         Name.StartsWith(TEXT("stock_samara_tyre_")) || Name.StartsWith(TEXT("stock_vaz2112_tyre_"));
     const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
@@ -127,6 +133,24 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     UStaticMesh* Mesh = bExisting ? FindObject<UStaticMesh>(Package, *Asset) :
         NewObject<UStaticMesh>(Package, FName(*Asset), RF_Public | RF_Standalone);
     if (!Mesh) return false;
+    // На одной и той же лицевой части меняется разболтовка. Глубину
+    // гнезда измеряем при импорте, она зависит от формы и диаметра диска.
+    if (Name.StartsWith(TEXT("mod_rims_")))
+    {
+        const FName Key(TEXT("P35WheelMount"));
+        auto* Hole=Mesh->FindSocket(Key);
+        if (Mount.Split)
+        {
+            if (!Hole)
+            {
+                Hole=NewObject<UStaticMeshSocket>(Mesh);
+                Hole->SocketName=Key;
+                Mesh->AddSocket(Hole);
+            }
+            Hole->RelativeLocation=FVector(0,Mount.Offset,0);
+        }
+        else if (Hole) Mesh->RemoveSocket(Hole);
+    }
     Mesh->SetNumSourceModels(1);
     Mesh->GetStaticMaterials().Reset();
     Mesh->GetSectionInfoMap().Clear();
@@ -340,8 +364,16 @@ static bool Bake(const FString& File,int32& SplitCount)
             !MatizRim::BakeTyres(TCHAR_TO_UTF8(*Name),Sections,SaveWheel)) return false;
     }
     FRefinedSection Trim,Dome;
-    if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim) ||
-        !OrbitRim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Dome))
+    WheelTrim::RimHub::Mount Mount;
+    const std::string WheelName=TCHAR_TO_UTF8(*Name);
+    // Диск, суппорт и покрышка находятся в разных P35M. Их буфер
+    // хранится вплоть до копирования вершин в FMeshDescription.
+    const bool ValidWheel=WheelName.starts_with("mod_rims_") ?
+        WheelTrim::RimHub::Prepare(WheelName,Sections,Trim,&Mount) :
+        WheelName.starts_with("mod_disc_") ? Rotor::Prepare(WheelName,Sections,Trim) :
+        WheelName.starts_with("mod_caliper_") ? Caliper::Prepare(WheelName,Sections,Trim) :
+        WheelTrim::Prepare(WheelName,Sections,Trim);
+    if (!ValidWheel || !OrbitRim::Prepare(WheelName,Sections,Dome))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("Invalid wheel profile %s"),*Name);
         return false;
@@ -427,7 +459,7 @@ static bool Bake(const FString& File,int32& SplitCount)
         const TCHAR* const Suffix[]={TEXT("_a"),TEXT("_b"),TEXT("_grille")};
         return SaveMesh(Name+Suffix[Part],0,Pieces);
     })) return false;
-    if (!Model) return SaveMesh(Name,0,Sections,&Bytes);
+    if (!Model) return SaveMesh(Name,0,Sections,&Bytes,Mount);
     if (!SaveMesh(Name,Model,Sections)) return false;
     if (!RefineBody(Detailed,Shaped,Restyle ? 6. : Refinement::LimitCM,Arch::Detail(Restyle ? Model : 0)) ||
         (Restyle && (!Coachwork::Dress(Model,TCHAR_TO_UTF8(*Name),Detailed,Shaped) ||
@@ -500,6 +532,19 @@ int32 UPosadkaBakeCommandlet::Main(const FString& Params)
         return 1;
     }
     IFileManager::Get().MakeDirectory(*(FPaths::ProjectContentDir() / TEXT("Posadka/Meshes")), true);
+    // 16 небольших узлов вместо повторного запекания спиц для каждой машины.
+    for (const auto Kind:PosadkaWheelMount::Kinds)
+    for (const auto Cap:PosadkaWheelMount::Covers)
+    {
+        PosadkaBake::FRefinedSection Fasteners;
+        PosadkaBake::WheelTrim::RimHub::Build({Fasteners,1},0.,Kind,Cap);
+        const auto Id=PosadkaWheelMount::Asset(Kind,Cap);
+        if (!PosadkaBake::SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,{Fasteners.View(1)}))
+        {
+            UE_LOG(LogPosadkaBake, Error, TEXT("Cannot bake wheel mount %s"),UTF8_TO_TCHAR(Id.c_str()));
+            return 1;
+        }
+    }
     Files.Sort();
     int32 SplitCount=0;
     for (int32 I = 0; I < Files.Num(); ++I)

@@ -224,8 +224,8 @@ void APosadkaHud::DrawHUD()
                     const int32 Tile=I-PosadkaStyle::Card::FirstRim;
                     if (!RimAtlas) RimAtlas=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_rimcards.t_rimcards"));
                     if (RimAtlas && Tile<Cols*Rows)
-                        DrawTexture(RimAtlas,X*Unit,Y*Unit,B*Unit,D*Unit,(Tile%Cols)/float(Cols),(Tile/Cols)/float(Rows),
-                                    1.f/Cols,1.f/Rows,FLinearColor(1,1,1,Mode->Reveal.Part.Alpha));
+                        DrawTexture(RimAtlas,X*Unit,Y*Unit,B*Unit,D*Unit,(Tile%Cols+U)/float(Cols),(Tile/Cols)/float(Rows),
+                                    Len/Cols,1.f/Rows,FLinearColor(1,1,1,Mode->Reveal.Part.Alpha));
                     return;
                 }
                 if (I>=PosadkaStyle::Card::FirstRimBrand)

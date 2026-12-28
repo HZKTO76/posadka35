@@ -65,11 +65,27 @@ bool Covered(const FRefinedSection& Data,double X,double Z)
 }
 
 // Проверяем обе стороны листа, 12 пробивок и отверстие под ступицу.
-void CheckPlate(const FRefinedSection& Plate)
+void CheckPlate(const FRefinedSection& Plate,const FRefinedSection& Hub)
 {
     double Bore=100.;
     for (const auto& V:Plate.Vertices) Bore=std::min(Bore,FactoryRim::Radius(V));
-    assert(std::abs(Bore*PosadkaLineup::WheelScale(PosadkaNiva::Model)-4.925)<.001);
+    assert(std::abs(Bore*PosadkaLineup::WheelScale(PosadkaNiva::Model)-4.9)<.001);
+    // Втулка не должна пересекать даже хорду отверстия между вершинами.
+    // Верхняя отбортовка выходит наружу только над фаской, до шайб остаётся зазор.
+    double Sleeve=0.,Lip=0.,Seat=100.;
+    for (const auto& V:Hub.Vertices)
+    {
+        const double R=FactoryRim::Radius(V),Y=std::abs(V.Position[1]);
+        if (R>Bore+.12) Seat=std::min(Seat,R);
+        else if (Y<=3.72) Sleeve=std::max(Sleeve,R);
+        else
+        {
+            if (Y<3.89) assert(R<(Bore+.23*(Y-3.72)/.17)*std::cos(WheelTrim::Builder::Circle/(2*NivaRim::Segments)));
+            Lip=std::max(Lip,R);
+        }
+    }
+    const double Clearance=Bore*std::cos(WheelTrim::Builder::Circle/(2*NivaRim::Segments))-Sleeve;
+    assert(Clearance>.005 && Clearance<.03 && Lip>Bore+.04 && Seat-Lip>.1 && Seat<Bore+.25);
     using Key=std::array<int,3>;
     std::set<Key> Points;
     std::map<std::pair<Key,Key>,unsigned> Edges;
@@ -150,7 +166,7 @@ int main(int Argc,char** Argv)
                     else assert(V.Position[1]*Side>BrakeY+.1);
                 }
             }
-            CheckPlate(Data[0]);
+            CheckPlate(Data[0],Data[2]);
             assert(!Covered(Data[2],Side*9.,0.));
             std::vector<FRefinedSection> Reference;
             std::vector<FSection> Steel,Tyre;
@@ -206,5 +222,5 @@ int main(int Argc,char** Argv)
             }
         }
     }
-    std::cout<<"21214 steel: 16 wheels, 12 through vents, 5 lugs, 139.7 PCD, seats and brake clearance OK\n";
+    std::cout<<"Niva steel: 16 wheels, 12 through vents, 5 lugs, 139.7 PCD, 98 DIA, hub and brake clearance OK\n";
 }

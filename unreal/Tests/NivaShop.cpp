@@ -22,8 +22,57 @@ PosadkaOrbit::Vec Centre(int Variant,int Wheel)
 void Init(FleetWheels& F,const Catalog& C,int Variant=Model)
 {
     assert(F.Init(C,PosadkaLineup::Cars[Variant].Base,Centre(Variant,1),Centre(Variant,3),
-                  false,Variant==PosadkaLineup::Matiz,Variant==Model));
+                  false,Variant==PosadkaLineup::Matiz,Variant==Model,0,true,PosadkaLineup::Offroad(Variant)));
     assert(bool(F.Menu.Find("expedition"))==(Variant==Model));
+}
+
+void OffroadWheels(const Catalog& Source)
+{
+    FleetWheels F;
+    assert(!F.Init(Source,2,Centre(Model,1),Centre(Model,3),false,false,false,0,true,true));
+    assert(!F.Init(Source,1,Centre(Model,1),Centre(Model,3),true,false,false,0,true,true));
+    Init(F,Source);
+    auto& C=F.Menu;
+    C.Installed.at("expedition")=1;
+    F.Commit();
+    const auto Saved=F.Encode();
+    for (int Variant:{9,18})
+    {
+        Init(F,Source,Variant);
+        assert(PosadkaLineup::SplitRims(Variant) && !C.Installed.contains("expedition"));
+        assert(C.FactoryHubs && !C.FactoryAlloy && C.FactorySize==2);
+        assert(C.FactoryTint==PosadkaNiva::RimTint(false));
+        const auto& Rim=*C.Find("rims");
+        const auto& Tyre=*C.Find("tyre");
+        assert(Rim.Options.front().Description.find("Экспедиция")==std::string::npos);
+        for (int K=0;K<4;++K)
+        {
+            assert(F.Original(K/2) && !F.TrailTyre(K>=2));
+            assert(F.Mesh(Rim,K)==PosadkaNiva::Rim(K,2) && F.Mesh(Tyre,K).empty());
+            for (int D=0;D<4;++D) assert(Rim.Options.front().BySize[D][K]==PosadkaNiva::Rim(K,D));
+            FleetWheels::Paint Preview{};
+            Preview[K&2].Tint=0x102030;
+            assert(F.Mesh(Rim,K,&Preview)==PosadkaNiva::Rim(K,2));
+            assert(F.Mesh(Tyre,K,&Preview)==PosadkaFactory::Part(true,K));
+        }
+        C.Do(Action::OpenWheels);
+        C.Do(Action::Rear);
+        C.Pick(8);
+        assert(F.Mesh(Rim,3)==Rim.Options[8].BySize[0][3] && F.Mesh(Rim,1)==PosadkaNiva::Rim(1,2));
+        C.Comparing=true;
+        assert(F.Mesh(Rim,3)==PosadkaNiva::Rim(3,2));
+        C.Comparing=false;
+        F.PreviewStock();
+        assert(F.Mesh(Rim,3)==PosadkaNiva::Rim(3,2) && F.Mesh(Tyre,3).empty());
+        C.Close();
+        F.Commit();
+        assert(F.Encode()==Saved);
+    }
+    // После выхода из 4×4 исходная «классика» снова использует цельное колесо.
+    assert(F.Init(Source,1,Centre(Model,1),Centre(Model,3)));
+    assert(!PosadkaLineup::SplitRims(1) && F.Mesh(*C.Find("rims"),1).empty());
+    Init(F,Source);
+    assert(C.Installed.at("expedition")==1 && F.TrailTyre(false) && F.TrailTyre(true));
 }
 
 void Pin(const Catalog& C)
@@ -257,7 +306,8 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
+    OffroadWheels(Source);
     Check(Source);
     Input(Source);
-    std::cout<<"Niva 21214: preview, pins, both sides, rims, M150 and wheel profiles v1-v4 OK\n";
+    std::cout<<"Niva 21214/2131/21213: factory steel, expedition, preview, pins, M150 and profiles v1-v4 OK\n";
 }

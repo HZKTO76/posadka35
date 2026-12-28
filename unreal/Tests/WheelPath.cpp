@@ -320,7 +320,7 @@ int main(int argc,char** argv)
             return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
         };
         assert(Wheels.Init(C,PosadkaLineup::Cars[Model].Base,Centre(1),Centre(3),false,Model==PosadkaLineup::Matiz,
-                           Model==PosadkaNiva::Model,PosadkaLineup::PressedDisc(Model) ? Model : 0));
+                           Model==PosadkaNiva::Model,PosadkaLineup::PressedDisc(Model) ? Model : 0,true,PosadkaLineup::Offroad(Model)));
         Wheels.Menu.PinMode=true;
         Wheels.Menu.Ride.Value={120,0,4,6,10,15};
         for (int A:{0,1}) for (bool Flip:{false,true}) for (int Size=-1;Size<4;++Size)

@@ -1,5 +1,6 @@
 // Читаем каталог один раз при загрузке мира. Значения поз оставлены в исходных осях мастерской.
 #include "PosadkaMode.h"
+#include "PosadkaWheelMount.h"
 #include "Dom/JsonValue.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -153,6 +154,8 @@ void APosadkaMode::WarmCatalog()
                 for (const auto& Wheel : Diameter) Collect(Wheel);
         }
     }
+    for (const auto Kind:PosadkaWheelMount::Kinds)
+        for (const auto Cap:PosadkaWheelMount::Covers) Collect(PosadkaWheelMount::Asset(Kind,Cap));
     for (const bool Steel:{false,true})
         for (int Side=0; Side<2; ++Side)
             for (int Size=-1; Size<4; ++Size) Collect(PosadkaFactory::Part(Steel,Side,Size));

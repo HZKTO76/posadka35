@@ -39,15 +39,18 @@ inline void Ring(Builder& B,double R0,double H0,double R1,double H1,int N,Finish
     }
 }
 
-// Видимая часть головки под ключ 17 мм. Каждый шестигранник
+// Видимая часть головки под ключ 17 или 19 мм. Каждый шестигранник
 // заканчивается фаской и плоским торцом с кольцевым углублением.
-inline void Fastener(Builder B,int I,double H,bool Sport)
+inline void Fastener(Builder B,int I,double H,bool Sport,double Pitch,int Lugs,bool Nut)
 {
-    const double A=Builder::Circle*I/4.-.4;
-    B.X=4.9*std::cos(A);
-    B.Z=4.9*std::sin(A);
-    // Заход за уступ тарелки даже там, где луч образует глубокий скос.
-    Ring(B,1.31,H-.48,1.31,H+.19,16,Seat);
+    const double A=Builder::Circle*I/Lugs-.4;
+    B.X=Pitch*std::cos(A);
+    B.Z=Pitch*std::sin(A);
+    // У вариантов без площадки корень спицы поднимается до 2,9 мм
+    // над центром. Поднимаем буртик, сохраняя заглубление втулки.
+    const double Base=H-.48;
+    if (!Nut) H+=.13;
+    Ring(B,1.31,Base,1.31,H+.19,16,Seat);
     Ring(B,1.31,H+.19,1.24,H+.28,16,Shadow);
     Ring(B,1.24,H+.28,1.16,H+.28,16,Steel);
     Ring(B,1.16,H+.28,1.09,H+.10,16,Seat);
@@ -57,14 +60,21 @@ inline void Fastener(Builder B,int I,double H,bool Sport)
     Ring(B,1.03,H+.36,.81,H+.36,16,Turned);
 
     const auto First=B.Mesh.Vertices.size();
-    Ring(B,.87,H+.35,.98,H+.45,6,Shadow);
-    Ring(B,.98,H+.45,.98,H+1.15,6,Sport ? Steel : Galvanized);
-    Ring(B,.98,H+1.15,.83,H+1.28,6,Turned);
+    const double Hex=Nut ? 1.097 : .98; // Под ключ 19 и 17 мм.
+    Ring(B,.87,H+.35,Hex,H+.45,6,Shadow);
+    Ring(B,Hex,H+.45,Hex,H+1.15,6,Sport ? Steel : Galvanized);
+    Ring(B,Hex,H+1.15,.83,H+1.28,6,Turned);
     Ring(B,.83,H+1.28,.56,H+1.28,6,Sport ? Galvanized : Alloy);
     Ring(B,.56,H+1.28,.48,H+1.225,6,Shadow);
-    Ring(B,.48,H+1.225,0.,H+1.225,6,Galvanized);
-    // Поворот ключа различен у четырёх затянутых болтов.
-    constexpr double Phase[]={.17,.56,.82,.32};
+    if (Nut)
+    {
+        Ring(B,.48,H+1.225,.48,H+1.06,12,Groove);
+        Ring(B,.48,H+1.06,.43,H+1.12,12,Shadow);
+        Ring(B,.43,H+1.12,0.,H+1.12,12,Steel);
+    }
+    else Ring(B,.48,H+1.225,0.,H+1.225,6,Galvanized);
+    // Поворот ключа различен у затянутых болтов и гаек.
+    constexpr double Phase[]={.17,.56,.82,.32,.68};
     const double C=std::cos(Phase[I]),S=std::sin(Phase[I]);
     for (auto K=First;K<B.Mesh.Vertices.size();++K)
     {
@@ -162,9 +172,58 @@ inline void Centre(Builder& B,double H,int Style,bool Sport)
     Badge(B,H+1.27,Sport);
 }
 
-inline bool Prepare(std::string_view Name,std::vector<FSection>& Parts,FRefinedSection& Out)
+// Площадка между спицами и крепежом. На широкой разболтовке
+// часть гнёзд выходит за край исходной тарелки, поэтому площадка
+// замкнута с обратной стороны и имеет проточенную опорную полку.
+inline void Plate(Builder& B,double P,double Bore,double H,bool Sport)
 {
-    if (Parts.size()!=3 || Parts[2].Material!=1 ||
+    constexpr int N=80;
+    const auto Skin=Sport ? Graphite : Shadow;
+    Ring(B,P+1.27,H-.71,P+1.45,H-.54,N,Groove);
+    Ring(B,P+1.45,H-.54,P+1.45,H-.23,N,Skin);
+    Ring(B,P+1.45,H-.23,P+1.37,H-.12,N,Turned);
+    Ring(B,P+1.37,H-.12,P+1.27,H-.06,N,Skin);
+    Ring(B,P+1.27,H-.06,P+1.15,H,N,Skin);
+    Ring(B,P+1.15,H,Bore+.24,H,N,Skin);
+    Ring(B,Bore+.24,H,Bore+.12,H+.09,N,Turned);
+    Ring(B,Bore+.12,H+.09,Bore,H+.09,N,Steel);
+    Ring(B,Bore,H+.09,Bore,H-.03,N,Groove);
+    Ring(B,Bore,H-.03,Bore-.07,H-.03,N,Groove);
+    Ring(B,Bore-.07,H-.03,Bore-.15,H+.12,N,Galvanized);
+    Ring(B,Bore-.15,H+.12,3.14,H+.12,N,Skin);
+    Ring(B,3.14,H+.12,3.14,H-.98,N,Groove);
+    Ring(B,Bore+.22,H-.98,P+1.27,H-.71,N,Groove);
+    // Для нижней поверхности разворачиваем обход от центра к краю.
+    Ring(B,3.14,H-.98,Bore+.22,H-.98,N,Shadow);
+}
+
+// Один экземпляр на схему крепления и тип колпачка. Никакого растяжения
+// головок вместе с покрышкой. В игре центр ставится в сокет на плоскости H.
+inline void Build(Builder B,double H,PosadkaWheelMount::Kind FamilyId,PosadkaWheelMount::Cover Cap)
+{
+    using namespace PosadkaWheelMount;
+    const auto& Spec=For(FamilyId);
+    const bool Sport=Cap==Cover::Sport;
+    const double Pitch=Spec.Pitch/20.;
+    if (FamilyId==Kind::Daewoo || FamilyId==Kind::Niva)
+    {
+        H+=.63;
+        Plate(B,Pitch,Spec.Bore/20.,H,Sport);
+    }
+    Centre(B,H,int(Cap),Sport);
+    for (int I=0;I<Spec.Lugs;++I) Fastener(B,I,H,Sport,Pitch,Spec.Lugs,FamilyId==Kind::Niva || FamilyId==Kind::Daewoo);
+}
+
+struct Mount
+{
+    bool Split=false;
+    double Offset=0;
+};
+
+inline bool Prepare(std::string_view Name,std::vector<FSection>& Parts,FRefinedSection& Out,Mount* Socket=nullptr)
+{
+    if (Socket) *Socket={};
+    if (!Name.starts_with("mod_rims_") || Parts.size()!=3 || Parts[2].Material!=1 ||
         !((Parts[0].Material==14 && Parts[1].Material==15) ||
           (Parts[0].Material==45 && Parts[1].Material==46))) return true;
     Name.remove_prefix(std::string_view("mod_rims_").size());
@@ -176,7 +235,12 @@ inline bool Prepare(std::string_view Name,std::vector<FSection>& Parts,FRefinedS
         if (Style>22) return true;
         Name.remove_prefix(1);
     }
-    if (Name.starts_with("_s1") || Name.starts_with("_s2") || Name.starts_with("_s3")) Name.remove_prefix(3);
+    int Size=0;
+    if (Name.starts_with("_s1") || Name.starts_with("_s2") || Name.starts_with("_s3"))
+    {
+        Size=Name[2]-'0';
+        Name.remove_prefix(3);
+    }
     const int Side=Name=="_l" ? -1 : Name=="_r" ? 1 : 0;
     if (!Side) return true;
 
@@ -220,10 +284,27 @@ inline bool Prepare(std::string_view Name,std::vector<FSection>& Parts,FRefinedS
         }
     }
     if (Removed!=1280 || Marks!=32 || std::abs(Front-H-1.4)>.001) return true;
-    const bool Sport=Style==3 || Style==5 || Style==6 || Style==9 || Style==16 || Style==18 || Style==20 || Style==22;
-    Builder B{Next,Side};
-    Centre(B,H,Style,Sport);
-    for (int I=0;I<4;++I) Fastener(B,I,H,Sport);
+    // У турбодиска сдвигаем пять винтов кожуха наружу. При прежнем
+    // радиусе 75 мм под ними проходил край широкой ступичной площадки.
+    if (Style==12)
+    {
+        constexpr double Rad[]={20.5,22.3,17.5,19.9};
+        const double D=Rad[Size];
+        const double Drop=2.*(8.48*8.48*8.48-7.5*7.5*7.5)/(D*D*D);
+        for (auto& V:Next.Vertices)
+        {
+            const double R=FactoryRim::Radius(V);
+            if (R<6.6 || R>8.4) continue;
+            const double A=std::atan2(V.Position[2],-V.Position[0]*Side);
+            const double Step=Builder::Circle/5.;
+            const double Angle=std::round(A/Step)*Step;
+            V.Position[0]=float(.7*V.Position[0]-(8.48-.7*7.5)*Side*std::cos(Angle));
+            V.Position[2]=float(.7*V.Position[2]+(8.48-.7*7.5)*std::sin(Angle));
+            V.Position[1]-=float(Drop*Side);
+        }
+    }
+    if (Socket) *Socket={true,Side*H};
+    else Build({Next,Side},H,PosadkaWheelMount::Kind::VAZ,PosadkaWheelMount::Design(Style));
     Out=std::move(Next);
     Parts[2]=Out.View(1);
     return true;

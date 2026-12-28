@@ -2,6 +2,7 @@
 // тормозов остаются на неподвижной ступице. Сантиметры, +Y наружу справа.
 #pragma once
 #include "P35Refine.h"
+#include "../../Posadka35/PosadkaWheelMount.h"
 #include "P35Sidewall.h"
 #include "P35FactoryRim.h"
 #include "P35CastSpokes.h"

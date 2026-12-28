@@ -164,7 +164,7 @@ inline constexpr bool RequiresEnamel(int Id,int Panel)
 }
 inline constexpr bool DaewooCover(int Id) { return Id==Tico || Id==Lanos; }
 inline constexpr bool PressedDisc(int Id) { return DaewooCover(Id) || SamaraRim(Id); }
-inline constexpr bool SplitRims(int Id) { return Id==Matiz || Id==PosadkaNiva::Model || PressedDisc(Id); }
+inline constexpr bool SplitRims(int Id) { return Id==Matiz || Offroad(Id) || PressedDisc(Id); }
 inline constexpr bool CustomHubs(int Id) { return Offroad(Id) || SamaraRim(Id) || Id==Matiz || Id==Tico || Id==Lanos; }
 inline constexpr PosadkaFleet::Point Hub(int I,int Id=17)
 {

@@ -509,6 +509,11 @@ foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
 }
 Invoke-PosadkaImport 'meshes' "POSADKA_MESHES_OK $($Expected.Count)\b" @('-run=PosadkaBake')
+foreach ($Hub in 'vaz','daewoo','lanos','niva') {
+    foreach ($Cap in 0..3) {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_mount_${Hub}_$Cap.uasset")
+    }
+}
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }

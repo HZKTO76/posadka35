@@ -5,6 +5,7 @@
 #include "PosadkaReveal.h"
 #include "PosadkaPartCursor.h"
 #include "PosadkaRimCards.h"
+#include "PosadkaWheelMount.h"
 #include "PosadkaLineup.h"
 #include <cstdlib>
 
@@ -368,7 +369,7 @@ struct Card
                 const float B=Span-2,H=Step-2;
                 Box(U,V,B,H,Over ? White : On ? Sky : Ink,Over || On ? 1.f : .88f);
                 if (On || Over) Box(U+2,V+2,B-4,H-4,On ? 0x12415a : Panel,1);
-                Logo(FirstRim+(I ? I : Stock),U,V,H,H,0,1);
+                Logo(FirstRim+(I ? RimCards::Design(VehicleIndex,I) : Stock),U,V,H,H,0,1);
                 if (!I)
                 {
                     if (Second!=Stock) Logo(FirstRim+Second,U+Step,V,H,H,0,1);
@@ -458,6 +459,25 @@ struct Card
         auto Emblem = [&](int Index, float DX)
         {
             const auto& Option=S.Options[std::max(0,Index)];
+            if (RimCards::Brakes(S) && Index>=0)
+            {
+                // Лента движется по всей ширине карточки. Обрезаем текстуру
+                // вместе с прямоугольником, иначе на краю деталь сжимается.
+                const bool Rotor=S.Id=="disc";
+                const int Start=Rotor ? RimCards::FirstDisc : RimCards::FirstCaliper;
+                const float Origin=Left+14+DX, X0=std::max(Origin,Left);
+                const float Span=std::min(Origin+128,Left+W)-X0;
+                if (Span>0) Logo(FirstRim+Start+Index,X0,Top+77,Span,128,(X0-Origin)/128,Span/128);
+                const float From=std::max(Origin+140,Left),To=std::min(Origin+304,Left+W);
+                if (To-From>48)
+                {
+                    constexpr const char* DiscLabels[]={"ГЛАДКИЙ","90 ОТВЕРСТИЙ","8 НАСЕЧЕК","КАРБОН-КЕРАМИКА"};
+                    constexpr const char* CaliperLabels[]={"ПЛАВАЮЩАЯ СКОБА","2 ПАРЫ ПОРШНЕЙ","3 ПАРЫ ПОРШНЕЙ","ГОНОЧНАЯ СКОБА"};
+                    Text(Option.Brand,(From+To)/2,Top+132,30,White,To-From,true);
+                    Text(Rotor ? DiscLabels[Index] : CaliperLabels[Index],(From+To)/2,Top+164,14,Sky,To-From,true);
+                }
+                return;
+            }
             const float A=Left+48+DX, U=std::max(A,Left), B=std::min(A+244,Left+W)-U;
             if (B<=0) return;
             int Mark=Option.Logo;
@@ -524,7 +544,8 @@ struct Card
         const std::string Description = CustomPaint ?
             "Для настройки своей эмали выйди в обзор и нажми C. Выбор здесь заменит только цвет или покрытие." : Mixed ?
             "Выбери ось сверху или нажми Tab. Стрелки влево и вправо позволяют примерить один вариант на все четыре колеса." : Own ? "Своя комбинация деталей. Выбери комплект или оставь текущую сборку." :
-            RimCards::Active(C) && (C.Index || !VehicleIndex) ? RimCards::Description(C.Index) : Item.Description;
+            RimCards::Active(C) && (C.Index || !VehicleIndex) ? RimCards::Description(C.Index) :
+            RimCards::Brakes(S) && (C.Index || !VehicleIndex) ? RimCards::BrakeDescription(S,C.Index) : Item.Description;
         std::string Line;
         int Row = 0, Len = 0;
         size_t Begin = 0;
@@ -547,7 +568,43 @@ struct Card
             Begin = I+1;
         }
         Text(Line,Left+14,Top+337+Row*21,17,White,W-28,false);
-        if (S.Id=="spoiler" && WingTab && Row<=3)
+        if (RimCards::Active(C) && !Mixed && (C.Index || !VehicleIndex) && Row<=3)
+        {
+            const auto& Mount=PosadkaWheelMount::For(PosadkaWheelMount::Family(VehicleIndex));
+            const auto Millimetres=[](double Value)
+            {
+                const int D=int(Value*10.+.5);
+                return std::to_string(D/10)+(D%10 ? ","+std::to_string(D%10) : "")+" мм";
+            };
+            Box(Left+16,Top+410,W-32,50,Ink,.62f);
+            Box(Left+W/2,Top+417,1,36,Rule,.75f);
+            Text("РАЗБОЛТОВКА",Left+W/4+8,Top+423,13,Soft,142,true);
+            Text("ДИАМЕТР ЦО",Left+W*3/4-8,Top+423,13,Soft,142,true);
+            Text(std::to_string(Mount.Lugs)+" × "+Millimetres(Mount.Pitch),Left+W/4+8,Top+445,17,White,142,true);
+            Text(Millimetres(Mount.Bore),Left+W*3/4-8,Top+445,17,White,142,true);
+        }
+        else if (RimCards::Brakes(S) && Row<=3)
+        {
+            const int Base=S.Id=="disc" ? RimCards::FirstDisc : RimCards::FirstCaliper;
+            for (int I=0;I<4;++I)
+            {
+                const float U=Left+16+I*78,V=Top+410;
+                const bool Over=X>=U && X<U+74 && Y>=V && Y<V+52;
+                if (Over) Result={Action::PickOption,I};
+                const bool Selected=I==C.Index;
+                Box(U,V,74,52,Over ? White : Selected ? Sky : Ink,Over || Selected ? 1.f : .8f);
+                if (Selected || Over) Box(U+2,V+2,70,48,Selected ? 0x12415a : Panel,1);
+                Logo(FirstRim+Base+I,U+13,V+1,48,48,0,1);
+                // Полоса слева и справа показывает установленную переднюю и заднюю пары.
+                for (int AxleId=0;AxleId<2;++AxleId)
+                    if (C.IsFittedAxle(I,AxleId!=0) && (C.Target==Axle::Both || (C.Target==Axle::Rear)==(AxleId!=0)))
+                    {
+                        const bool Both=C.Target==Axle::Both;
+                        Box(U+(Both ? AxleId*37 : 0),V+49,Both ? 37 : 74,3,Gold,1);
+                    }
+            }
+        }
+        else if (S.Id=="spoiler" && WingTab && Row<=3)
         {
             Box(Left+16,Top+410,W-32,50,Ink,.62f);
             Text("КРЫШКА БАГАЖНИКА",Left+W/2,Top+423,13,Soft,W-44,true);

@@ -153,7 +153,12 @@ static void Check(const Catalog& Source)
                     assert(L>=0 && U>=0 && U+Len<=1.001);
                     if (C.Gallery()) assert(L>=Card::FirstWrap && L<Card::FirstWrap+int(S.Options.size()));
                     else if (L>=Card::FirstRim)
-                        assert(S.Id=="rims" && L<Card::FirstRim+RimCards::Count);
+                    {
+                        const int Tile=L-Card::FirstRim;
+                        assert((S.Id=="rims" && Tile<RimCards::Count) ||
+                               (S.Id=="disc" && Tile>=120 && Tile<124) ||
+                               (S.Id=="caliper" && Tile>=124 && Tile<128));
+                    }
                     else if (L>=Card::FirstRimBrand)
                         assert(S.Id=="rims" && L==Card::FirstRimBrand+(O.Brand=="ЯРКОВ"));
                     else assert(L<Card::FirstWrap);

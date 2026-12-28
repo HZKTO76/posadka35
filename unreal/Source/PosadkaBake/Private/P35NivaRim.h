@@ -10,7 +10,7 @@ using WheelTrim::Builder;
 using WheelTrim::Finish;
 inline constexpr int Windows=12,Steps=10,Segments=Windows*Steps;
 inline constexpr double Scale=PosadkaLineup::WheelScale(PosadkaNiva::Model);
-inline constexpr double Bore=4.925/Scale,Pitch=6.985/Scale;
+inline constexpr double Bore=4.9/Scale,Pitch=6.985/Scale;
 inline constexpr Finish Paint{0xffffff,.34f,.69f},Pressed{0xd1d1d1,.39f,.64f},
     Inside{0x696969,.47f,.58f},Fold{0x333333,.51f,.53f};
 
@@ -104,8 +104,11 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
     // Небольшая стальная крышка ступицы. Пять открытых гаек под ключ
     // 19 мм и шпильки остаются на окружности 139,7 мм на любом ободе.
     constexpr Finish Zinc{0x767875,.35f,.76f},Cap{0x999d9f,.42f,.6f};
-    Hub.Band(Bore+.03,.02,Bore+.03,3.90,48,WheelTrim::Dark);
-    Hub.Band(Bore+.03,3.90,3.91,4.05,48,Zinc);
+    // Втулка проходит внутри отверстия Ø98, буртик уже над фаской.
+    Hub.Band(Bore-.015,.02,Bore-.015,3.84,48,WheelTrim::Dark);
+    Hub.Band(Bore-.015,3.84,Bore+.07,3.84,48,WheelTrim::Dark);
+    Hub.Band(Bore+.07,3.84,Bore+.07,3.90,48,WheelTrim::Steel);
+    Hub.Band(Bore+.07,3.90,3.91,4.05,48,Zinc);
     Hub.Band(3.91,4.05,3.63,4.05,48,WheelTrim::Dark);
     Hub.Band(3.63,4.05,3.56,4.26,48,WheelTrim::Steel);
     Hub.Band(3.56,4.26,3.49,5.68,48,Cap);

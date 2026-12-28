@@ -27,10 +27,13 @@ struct FleetWheels
     static constexpr std::size_t MaxBytes=1152;
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
-              bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true)
+              bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true,bool Offroad=false)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
-        if (Niva && (Model!=1 || Compact || Imported)) return false;
+        // Пятишпилечный диск общий для трёх «Нив». Комплект «Экспедиция»
+        // и его настройка в профиле доступны только гражданской 21214.
+        const bool NivaRim=Niva || Offroad;
+        if (NivaRim && (Model!=1 || Compact || Imported || Cover)) return false;
         if (Cover && (!PosadkaLineup::PressedDisc(Cover) || PosadkaLineup::Cars[Cover].Base!=Model ||
             Compact || Niva || Imported)) return false;
         Catalog Next;
@@ -83,6 +86,7 @@ struct FleetWheels
         const bool Steel=Model==1 || Compact || Cover;
         const bool Samara=PosadkaLineup::SamaraRim(Cover);
         if (Samara) Next.FactoryTint=0xb7bbbc;
+        if (NivaRim) Next.FactoryTint=PosadkaNiva::RimTint(false);
         Next.FactoryAlloy=!Imported && !Steel;
         if (!Imported)
         {
@@ -94,13 +98,14 @@ struct FleetWheels
                     "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 175/70 R13." :
                 Samara ? "Штампованный диск с шестью продолговатыми окнами. Крепление 4×98. Шина 165/70 R13." :
                 Compact ? "Стальной диск M150 с серебристым колпаком. Штатная шина 155/65 R13." :
-                Niva ? "Стальной диск с пятью болтами. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
+                Niva ? "Стальной диск с пятью гайками, 5×139,7. Комплект «Экспедиция» добавляет грунтозацепы на штатную шину." :
+                NivaRim ? "Стальной диск с двенадцатью окнами и пятью гайками. Крепление 5×139,7." :
                 Model==1 ? "Заводская штамповка с вентиляционными отверстиями. Штатный диаметр 14,7 дюйма." :
                 "Литой диск с пятью спицами и полированным ободом. Основу и обод можно покрасить отдельно.";
             for (int D=0;D<4;++D)
                 for (int K=0;K<4;++K) Stock.BySize[D][K]=Samara ? PosadkaFactory::Samara(K,D) : Cover ?
                     PosadkaFactory::Daewoo(Cover==PosadkaLineup::Tico,K,D) : Compact ?
-                    PosadkaFactory::Compact(K,D) : Niva ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
+                    PosadkaFactory::Compact(K,D) : NivaRim ? PosadkaNiva::Rim(K,D) : PosadkaFactory::Part(Steel,K,D);
             if (Steel)
             {
                 auto& OriginalSize=Next.Slots[Next.SectionOf("rimSize")].Options.front();
@@ -122,6 +127,7 @@ struct FleetWheels
         Next.WheelLacquer=ProfileRow.Wheels;
         SeparateRim=Compact;
         NivaBody=Niva;
+        OffroadRim=NivaRim;
         WheelCover=Cover;
         CurrentModel=Model;
         Menu=std::move(Next);
@@ -163,9 +169,9 @@ struct FleetWheels
             if (S.Id=="caliper") return {};
         }
         if (S.Id=="tyre" && TrailTyre(Rear)) return PosadkaNiva::TrailTyre(Corner);
-        // У Daewoo, «Самары» и 21214 штатная покрышка отдельная, диск остаётся
+        // У Daewoo, «Самары» и «Нивы» штатная покрышка отдельная, диск остаётся
         // в своём слоте и при сравнении с заводом.
-        if (Original(Rear,Preview) && !((SeparateRim || NivaBody || WheelCover) && S.Id=="rims")) return {};
+        if (Original(Rear,Preview) && !((SeparateRim || OffroadRim || WheelCover) && S.Id=="rims")) return {};
         // У 2112 заводской R14 и опция 14,7″ используют один индекс тормозов,
         // но разные посадочные борта. Меняем шину и обод только выбранной оси.
         const bool Twelve=WheelCover==PosadkaLineup::Twelve;
@@ -385,7 +391,7 @@ private:
     using Choices=std::array<int,PosadkaLineup::Count>;
     Choices Headlights{},Spoilers{};
     int SamaraId=0;
-    bool NivaBody=false, Expedition=false;
+    bool NivaBody=false, OffroadRim=false, Expedition=false;
     PosadkaMatiz::Setup Body{};
     Profile Saved{};
     int CurrentModel=0;

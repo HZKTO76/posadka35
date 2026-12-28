@@ -1,5 +1,7 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "PosadkaWheelMount.h"
+#include "Engine/StaticMeshSocket.h"
 #include "PosadkaFleetOrbit.h"
 #include "PosadkaCar.h"
 #include "PosadkaCivilCar.h"
@@ -727,7 +729,7 @@ void APosadkaMode::SelectCar(int32 Index)
         const auto& Wheel = Wheels[I]->AsObject();
         Car->SetMount(I,Mount(I));
         const FString Stock=(Compact || Cover) ? FString(UTF8_TO_TCHAR(PosadkaFactory::PressedTyre(Variant,I).c_str())) :
-            Variant==PosadkaNiva::Model ? FString(UTF8_TO_TCHAR(PosadkaFactory::Part(true,I).c_str())) :
+            PosadkaLineup::Offroad(Variant) ? FString(UTF8_TO_TCHAR(PosadkaFactory::Part(true,I).c_str())) :
             Wheel->GetStringField(TEXT("model"));
         if (auto* Part = Place(Car->Wheels[I], Stock, false, Error)) Parts.Add(Part);
     }
@@ -738,7 +740,7 @@ void APosadkaMode::SelectCar(int32 Index)
     };
     const bool Imported=!PosadkaLineup::SplitRims(Variant) && Config->HasField(TEXT("localOverride"));
     if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover,
-        !Config->HasField(TEXT("localOverride"))))
+        !Config->HasField(TEXT("localOverride")),PosadkaLineup::Offroad(Variant)))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
         return;
@@ -824,19 +826,29 @@ bool APosadkaMode::CheckFleetWheels()
         SyncWheels();
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
-        if (!Error.IsEmpty() || Fitted.Num()!=8*ModifiedAxles+OriginalHubs*(PosadkaLineup::SplitRims(Variant) ? 2 : 1)) return false;
-        const bool SeparateTyre=Variant==PosadkaLineup::Matiz || PosadkaLineup::PressedDisc(Variant);
-        if (SeparateTyre)
-        {
-            PosadkaTyres::Damage Expected;
-            Expected.SetRim(0,(Mask&1) ? 0 : FleetWheels.Menu.FactorySize);
-            Expected.SetRim(1,(Mask&2) ? RearSize : FleetWheels.Menu.FactorySize);
-            if (Car->TyreState().RimRadius!=Expected.RimRadius) return false;
-        }
+        if (!Error.IsEmpty() || Fitted.Num()!=10*ModifiedAxles+OriginalHubs*(PosadkaLineup::SplitRims(Variant) ? 2 : 1)) return false;
+        const bool SeparateTyre=PosadkaLineup::SplitRims(Variant);
+        PosadkaTyres::Damage Expected;
+        if (SeparateTyre || (Mask&1)) Expected.SetRim(0,(Mask&1) ? 0 : FleetWheels.Menu.FactorySize);
+        if (SeparateTyre || (Mask&2)) Expected.SetRim(1,(Mask&2) ? RearSize : FleetWheels.Menu.FactorySize);
+        if (Car->TyreState().RimRadius!=Expected.RimRadius) return false;
         for (int32 K=0; K<4; ++K)
         {
             const bool Rear=K>=2;
             const bool Modified=(Mask&(Rear ? 2 : 1))!=0;
+            const auto* Mount=Fitted.FindRef(FString::Printf(TEXT("wheelMount%d"),K));
+            if (Modified)
+            {
+                const auto MountId=PosadkaWheelMount::Asset(PosadkaWheelMount::Family(Variant),
+                    PosadkaWheelMount::Design(Rear ? 10 : 1));
+                const auto* Disc=Fitted.FindRef(FString::Printf(TEXT("rims%d"),K));
+                const auto* Socket=Disc ? Disc->GetStaticMesh()->FindSocket(TEXT("P35WheelMount")) : nullptr;
+                if (!Mount || !Socket || !Mount->IsVisible() || Mount->GetAttachParent()!=Car->Wheels[K] ||
+                    Mount->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(MountId.c_str())) ||
+                    !Mount->GetRelativeLocation().Equals(Socket->RelativeLocation,.001) ||
+                    !Mount->GetComponentScale().Equals(FVector::OneVector,.001)) return false;
+            }
+            else if (Mount) return false;
             const auto* Stock=Parts[2+K];
             if (!Stock || Stock->GetAttachParent()!=Car->Wheels[K] || Stock->IsVisible()==Modified) return false;
             if (!Modified)
@@ -846,9 +858,6 @@ bool APosadkaMode::CheckFleetWheels()
                     auto* Rubber=Stock->GetMaterial(0);
                     if (!Rubber || !Rubber->GetMaterial() ||
                         Rubber->GetMaterial()->GetFName()!=FName(TEXT("M_StockTyre"))) return false;
-                }
-                if (PosadkaLineup::SplitRims(Variant))
-                {
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
                     if (!Disc || Disc->GetAttachParent()!=Car->Wheels[K] || !Disc->IsVisible()) return false;
                 }
@@ -868,7 +877,7 @@ bool APosadkaMode::CheckFleetWheels()
                 const auto& Name=Choice.BySize[Rear ? RearSize : 0][K];
                 const FString Asset=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Name.c_str());
                 if (Part->GetStaticMesh()->GetFName()!=FName(*Asset) ||
-                    Part->GetAttachParent()!=(Hub ? Car->Hubs[K] : Car->Wheels[K]) ||
+                    Part->GetAttachParent()!=(Slot->Id=="caliper" ? Car->Hubs[K] : Car->Wheels[K]) ||
                     !Part->GetRelativeLocation().Equals(FVector(0,Y,0),.01)) return false;
             }
         }
@@ -913,8 +922,8 @@ bool APosadkaMode::CheckFleetWheels()
     return Passed && Error.IsEmpty();
 }
 
-// Подвижный диск и шина сидят на колесе. Тормозные узлы следуют за поворотом
-// ступицы и не вращаются вместе с шиной. Радиус качения у всех машин общий.
+// На сменном колесе вращаются диск, крепёж, шина и ротор. Штатные тормоза
+// собраны одним узлом с суппортом и поворачиваются вместе с кулаком.
 void APosadkaMode::SyncWheels()
 {
     const auto& Menu=VehicleMenu();
@@ -950,8 +959,29 @@ void APosadkaMode::SyncWheels()
             const FString WheelKey=Key+FString::FromInt(K);
             bool NewPart=false;
             const auto& ModelId=Selection ? FleetWheels.Mesh(Slot,K,&WheelPreview) : Menu.WheelMesh(Slot,K);
-            auto* Mesh=FitMesh(WheelKey,Hub ? Car->Hubs[K] : Car->Wheels[K],ModelId,Offset,NewPart);
-            if (!Mesh || Slot.Id!="rims") continue;
+            // Вылет тормозов считается по ступице. Сменный ротор вращается
+            // вместе с колесом. Поворотный кулак несёт неподвижный суппорт.
+            const bool Stationary=Hub && !ModelId.starts_with("mod_disc_");
+            auto* Mesh=FitMesh(WheelKey,Stationary ? Car->Hubs[K] : Car->Wheels[K],ModelId,Offset,NewPart);
+            if (Slot.Id!="rims") continue;
+
+            // При переходе на цельное штатное колесо или при сравнении с ним
+            // удаляем прежнее крепление, даже если отдельного диска уже нет.
+            const auto* Socket=Mesh ? Mesh->GetStaticMesh()->FindSocket(TEXT("P35WheelMount")) : nullptr;
+            const FString MountKey=FString::Printf(TEXT("wheelMount%d"),K);
+            const auto Index=Assembly.at(PosadkaStyle::WheelKey("rims",Pair!=0));
+            const std::string MountName=Socket ? PosadkaWheelMount::Asset(PosadkaWheelMount::Family(Variant),
+                PosadkaWheelMount::Design(Index)) : std::string{};
+            bool NewMount=false;
+            if (auto* Mount=FitMesh(MountKey,Car->Wheels[K],MountName,Socket ? Socket->RelativeLocation.Y : 0.,NewMount))
+            {
+                // Протектор меняет масштаб в двух направлениях. Шпильки,
+                // гайки и центрирующее кольцо сохраняют размеры в миллиметрах.
+                const auto Fit=PosadkaWheelMount::Scale(Variant,K);
+                Mount->SetRelativeScale3D(FVector(Fit.Radial,Fit.Axial,Fit.Radial));
+                Mount->SetRelativeRotation(FRotator(0,Fit.Side>0 ? 0. : 180.,0));
+            }
+            if (!Mesh) continue;
             if (!NewPart && AppliedFace[Pair]==Face[Pair] && AppliedLip[Pair]==Lip[Pair] &&
                 AppliedStamped[Pair]==Stamped[Pair] && RimMix[Pair*2]==AppliedWheels[Pair*2] &&
                 RimMix[Pair*2+1]==AppliedWheels[Pair*2+1]) continue;
@@ -1017,11 +1047,15 @@ void APosadkaMode::SyncWheels()
         AppliedStamped[Axle]=Stamped[Axle];
     }
     AppliedWheels=RimMix;
-    if (Variant==PosadkaLineup::Matiz || PosadkaLineup::PressedDisc(Variant))
+    // Монолитные штатные колёса сохраняют старую просадку. У разборных
+    // на каждой оси отдельно сжимается только материал шины.
+    for (int32 Axle=0;Axle<2;++Axle)
     {
-        for (int32 Axle=0;Axle<2;++Axle) Car->Drive.Tyres.SetRim(Axle,Menu.Diameter(Axle!=0));
-        for (int32 K=0;K<4;++K) Car->FitTyre(K);
+        if (PosadkaLineup::SplitRims(Variant) || !Stock[Axle])
+            Car->Drive.Tyres.SetRim(Axle,Menu.Diameter(Axle!=0));
+        else Car->Drive.Tyres.RimRadius[Axle]=0.;
     }
+    for (int32 K=0;K<4;++K) Car->FitTyre(K);
 }
 
 void APosadkaMode::SyncStyle()

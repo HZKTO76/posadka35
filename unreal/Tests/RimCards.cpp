@@ -26,7 +26,7 @@ std::vector<Tile> Images(const Card& UI,const Catalog& C)
     UI.Draw(C,{},Skip,Skip,[&](int Id,float X,float Y,float W,float H,float U,float Len)
     {
         if (Id<Card::FirstRim || X<472) return;
-        assert(Id<Card::FirstRim+32 && W>0 && H>0 && U==0 && Len==1);
+        assert(Id<Card::FirstRim+120 && W>0 && H>0 && U==0 && Len==1);
         assert(X>=UI.Width/2 && X+W<=UI.Width && Y>=0 && Y+H<UI.Height-66);
         for (const auto& P:Result) assert(P.X>=X+W || P.X+P.W<=X || P.Y>=Y+H || P.Y+P.H<=Y);
         Result.push_back({Id-Card::FirstRim,X,Y,W,H});
@@ -200,7 +200,7 @@ void Gallery(Card UI,Catalog C)
 void Factory(const Catalog& Source,int Id)
 {
     // Номера ячеек в атласе независимы от порядка машин в каталоге.
-    constexpr int Standard[]={0,23,28,28,24,28,24,28,24,23,23,23,28,28,28,28,30,29,23,24,25,23,26,27};
+    constexpr int Standard[]={0,23,28,28,24,28,24,28,24,29,23,23,28,28,28,28,30,29,29,24,25,23,26,27};
     static_assert(std::size(Standard)==PosadkaLineup::Count);
     FleetWheels F;
     const auto Center=[&](int AxleIndex)
@@ -209,7 +209,7 @@ void Factory(const Catalog& Source,int Id)
         return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
     };
     assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Center(0),Center(1),false,Id==PosadkaLineup::Matiz,
-                  Id==PosadkaNiva::Model,PosadkaLineup::PressedDisc(Id) ? Id : 0));
+                  Id==PosadkaNiva::Model,PosadkaLineup::PressedDisc(Id) ? Id : 0,true,PosadkaLineup::Offroad(Id)));
     auto& C=F.Menu;
     Card UI{1280,720};
     UI.VehicleIndex=Id;
@@ -246,13 +246,27 @@ void Factory(const Catalog& Source,int Id)
         assert(!C.Visible().at("rims") && !C.Visible().at("rims.rear"));
         C.Do(Action::Front);
         assert(C.IsFitted(2) && !C.IsFitted(5));
+        const bool Niva=Id==9 || Id==17 || Id==18, Daewoo=Id==20 || Id==22;
+        const std::string Pcd=Niva ? "5 × 139,7 мм" : Daewoo ? "4 × 114,3 мм" : Id==23 ? "4 × 100 мм" : "4 × 98 мм";
+        const std::string Bore=Niva ? "98 мм" : Daewoo ? "69,1 мм" : Id==23 ? "56,6 мм" : "58,6 мм";
+        int Fields=0;
+        UI.Draw(C,{},Skip,[&](const std::string& Text,float X,float Y,auto...)
+        {
+            if (Text==Pcd || Text==Bore)
+            {
+                assert(Y>500 && Y<540 && (Text==Pcd ? X<260 : X>=260));
+                ++Fields;
+            }
+        },Skip);
+        assert(Fields==2);
         auto Tiles=Images(UI,C);
         assert(Tiles.size()==Count && Tiles.front().Image==Standard[Id]);
         C.Do(Action::Rear);
         assert(!C.IsFitted(2) && C.IsFitted(5));
         Tiles=Images(UI,C);
         assert(Tiles.size()==Count && Tiles.front().Image==Expected);
-        for (int I=1;I<Count;++I) assert(Tiles[I].Image==I);
+        const int Start=Niva ? 32 : Id==20 ? 54 : Id==22 ? 76 : Id==23 ? 98 : 1;
+        for (int I=1;I<Count;++I) assert(Tiles[I].Image==Start+I-1);
         Click(UI,C,0);
         assert(C.Visible().at("rims")==2 && C.Visible().at("rims.rear")==0);
         C.Do(Action::Apply);
@@ -271,6 +285,48 @@ void Factory(const Catalog& Source,int Id)
         C.Do(Action::PickOption,Point(UI,C,Both[1]).Row);
         assert(F.Mesh(C.Current(),1)==PosadkaFactory::TwelveRim(1));
         assert(F.Mesh(C.Current(),3)==PosadkaFactory::Samara(3,2));
+    }
+}
+
+void BrakeCards(Card UI,Catalog C)
+{
+    C.Do(Action::OpenWheels);
+    for (std::string Id:{"disc","caliper"})
+    {
+        C.Do(Action::Open,C.SectionOf(Id));
+        C.Installed[Id]=1;
+        C.Installed[Id+".rear"]=2;
+        for (auto Side:{Action::All,Action::Front,Action::Rear})
+        {
+            C.Do(Side);
+            std::vector<Tile> Icons;
+            int Large=0;
+            UI.Draw(C,{},Skip,Skip,[&](int Icon,float X,float Y,float W,float H,float U,float Len)
+            {
+                if (Icon<Card::FirstRim) return;
+                if (H==128)
+                {
+                    assert(X>=84 && X+W<=424 && W>0 && U>=0 && U+Len<=1.0001f);
+                    assert(std::abs(Len*128-W)<.001);
+                    ++Large;
+                    return;
+                }
+                assert(Icon==Card::FirstRim+(Id=="disc" ? 120 : 124)+int(Icons.size()));
+                assert(U==0 && Len==1 && W==H);
+                Icons.push_back({Icon,X,Y,W,H});
+            });
+            assert(Icons.size()==4 && (C.Index<0 ? Large==0 : Large>0));
+            for (int I=0;I<4;++I)
+            {
+                UI.X=Icons[I].X+24;
+                UI.Y=Icons[I].Y+24;
+                const auto HitTest=UI.Pick(C);
+                assert(HitTest.Command==Action::PickOption && HitTest.Row==I);
+                C.Do(HitTest.Command,I);
+                assert(C.Visible().at(Id)==(Side==Action::Rear ? 1 : I));
+                assert(C.Visible().at(Id+".rear")== (Side==Action::Front ? 2 : I));
+            }
+        }
     }
 }
 
@@ -331,8 +387,12 @@ int main()
     if (Stamps.Stamps.empty()) Stamps.Stamps.push_back({"sketch","Эскиз","Знаки",false,.4,.2});
     assert(Stamps.Init());
     Clearance(C);
-    for (auto UI:{Card{1280,720},Card{1280,960},Card{1680,720},Card{2560,720}}) Gallery(UI,C);
+    for (auto UI:{Card{1280,720},Card{1280,960},Card{1680,720},Card{2560,720}})
+    {
+        Gallery(UI,C);
+        BrakeCards(UI,C);
+    }
     for (int Id=1;Id<PosadkaLineup::Count;++Id) Factory(C,Id);
     Purchase(C,Stamps);
-    std::cout<<"RimCards OK, 23 rims, 24 cars, 4 sizes, both axles and checkout\n";
+    std::cout<<"RimCards OK, 23 rims, 8 brake tiles, 24 cars, 4 sizes, both axles and checkout\n";
 }

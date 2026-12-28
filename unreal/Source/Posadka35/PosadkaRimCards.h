@@ -7,7 +7,19 @@
 
 namespace PosadkaStyle::RimCards
 {
-inline constexpr int Count=23, Columns=8, Rows=4;
+inline constexpr int Count=23, Columns=16, Rows=8;
+inline constexpr int FirstDisc=120, FirstCaliper=124;
+static_assert(32+4*(Count-1)==FirstDisc && FirstCaliper+4==Columns*Rows);
+
+// Изменение масштаба шины влияет на отношение размера колпачка к ободу.
+// На Matiz и Tico одинаковый крепёж, но миниатюры у них разные.
+inline constexpr int Design(int Vehicle,int Index)
+{
+    const int Group=PosadkaLineup::Offroad(Vehicle) ? 0 : Vehicle==PosadkaLineup::Matiz ? 1 :
+        Vehicle==PosadkaLineup::Tico ? 2 : Vehicle==PosadkaLineup::Lanos ? 3 : -1;
+    return Group<0 || !Index ? Index : 32+Group*(Count-1)+Index-1;
+}
+
 inline constexpr float Step=66.f, Width=3*Step, Height=8*Step;
 
 inline bool Active(const Catalog& C)
@@ -36,6 +48,28 @@ inline int Stock(const Catalog& C,int Vehicle,bool Rear)
         return Vehicle==PosadkaLineup::Twelve && !Size && !Parts.at(WheelKey("tyre",Rear)) ? 30 : 28;
     if (Mesh.starts_with("stock_niva_")) return 29;
     return 0;
+}
+
+inline bool Brakes(const Slot& S)
+{
+    return (S.Id=="disc" || S.Id=="caliper") && S.Options.size()==4;
+}
+
+inline const char* BrakeDescription(const Slot& S,int I)
+{
+    constexpr const char* Rotors[]={
+        "Гладкая рабочая поверхность. Размер тормозного диска зависит от выбранного обода.",
+        "По 90 сквозных отверстий на каждой рабочей поверхности. Между ними проходят каналы охлаждения.",
+        "Восемь дуговых канавок уходят от центра к краю диска. Глубина насечек около 1,2 мм.",
+        "Тёмное рабочее кольцо с перфорацией и насечками. Центральная часть бронзового цвета."
+    };
+    constexpr const char* Calipers[]={
+        "Компактный суппорт с плавающей скобой. Положение суппорта остаётся постоянным при вращении колеса.",
+        "По два поршня с каждой стороны диска. Сквозь спицы видны рёбра корпуса и стяжные болты.",
+        "По три поршня с каждой стороны. Удлинённый корпус с рельефной эмблемой и пружиной колодок.",
+        "Светлый корпус с открытыми перемычками. Под ними видны оси и прижимная пружина колодок."
+    };
+    return S.Id=="disc" ? Rotors[I] : Calipers[I];
 }
 
 // По порядку mod_rims. Для нулевого диска остального парка используется

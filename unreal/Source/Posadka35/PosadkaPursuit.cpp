@@ -4,6 +4,7 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaPair.h"
 #include "PosadkaLineup.h"
+#include "PosadkaFactoryWheel.h"
 #include "PosadkaCar.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaWalker.h"
@@ -28,6 +29,27 @@ static UStaticMesh* LoadPatrol(const FString& Asset)
 {
     const FString Path=FString::Printf(TEXT("/Game/Posadka/Meshes/SM_%s.SM_%s"),*Asset,*Asset);
     return LoadObject<UStaticMesh>(nullptr,*Path);
+}
+
+// У донора колесо цельное. На 21213 шина и диск с пятью гайками
+// наследуют общий поворот и масштаб при ходе подвески и повреждениях.
+static bool FitNivaWheel(APosadkaCivilCar* Unit,UStaticMeshComponent* Wheel,int32 Corner)
+{
+    const auto TyreId=PosadkaFactory::Part(true,Corner);
+    const auto RimId=PosadkaNiva::Rim(Corner,PosadkaFactory::Diameter(true));
+    auto* Tyre=LoadPatrol(UTF8_TO_TCHAR(TyreId.c_str()));
+    auto* Steel=LoadPatrol(UTF8_TO_TCHAR(RimId.c_str()));
+    if (!Tyre || !Steel || !Wheel->SetStaticMesh(Tyre)) return false;
+    auto* Rim=NewObject<UStaticMeshComponent>(Unit);
+    if (!Rim) return false;
+    Rim->SetupAttachment(Wheel);
+    Rim->SetMobility(EComponentMobility::Movable);
+    Rim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Rim->SetGenerateOverlapEvents(false);
+    Rim->SetCanEverAffectNavigation(false);
+    if (!Rim->SetStaticMesh(Steel)) return false;
+    Rim->RegisterComponent();
+    return Rim->IsRegistered();
 }
 
 static UMaterialInstanceDynamic* Lens(UStaticMeshComponent* Mesh,int Section)
@@ -230,6 +252,8 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
                     if (!K) Unit->DriveMesh=Panel;
                     else Unit->Pieces[K-1]->SetStaticMesh(Panel);
                 }
+                for (int32 K=0;Niva && Complete && K<4;++K)
+                    Complete=PosadkaPursuit::FitNivaWheel(Unit,Unit->Wheels[K],K);
                 if (!Complete)
                 {
                     Unit->Destroy();

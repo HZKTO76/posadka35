@@ -441,7 +441,20 @@ out/coach unreal/Content/PosadkaData out/trail klassik 17 --expedition
 3. Кнопками «Диски», «Основа», «Обод» и «Размер» переключайтесь между настройками. **Подтверждайте каждую настройку клавишей Enter до перехода к следующей.** У каждой зоны окраски по 15 вариантов, включая заводской. У «Сарая» на штатном диске кнопка «Обод» меняет цвет крышки, у пятиспицевых дисков меняется цвет наружного обода. Болты, эмблема и тормоза сохраняют свои цвета.
 4. Выберите диаметр 14,7″, 16,6″, 17,1″ или 18,5″. Размер шины и тормозов подбирается под обод. При разных настройках на двух осях общая карточка показывает «Разные настройки осей». В этом режиме стрелками можно примерить один вариант на все четыре колеса.
 
-На «Классике» остаётся заводская штамповка, на пяти переднеприводных машинах — пятиспицевое литьё. При замене шины, покраске или смене тормозов сохраняется форма выбранного диска. Суппорт поворачивается вместе со ступицей и остаётся на месте при вращении колеса. Это касается и повреждённых машин в потоке.
+На «Классике» остаётся заводская штамповка, на пяти переднеприводных машинах — пятиспицевое литьё. Три «Нивы», включая патрульную 21213, используют отдельные шины и стальные диски с пятью гайками. Обвес «Экспедиция» доступен на 21214.
+
+У сменного диска в карточке показаны разболтовка и диаметр центрального отверстия. Сокет `P35WheelMount` задаёт положение крепежа по глубине диска. Крепёж масштабируется отдельно от колеса, чтобы расстояние между центрами отверстий оставалось постоянным при смене размера шины.
+
+| Группа | Разболтовка, мм | ЦО, мм |
+| --- | --- | --- |
+| Легковые ВАЗ | 4 × 98 | 58,6 |
+| [Matiz M150](https://razboltovka.ru/pcd/daewoo/matiz/08i-m150/2005) и [Tico SX](https://wheelpcd.co.uk/fitment-guide/daewoo/tico/1998/) | 4 × 114,3 | 69,1 |
+| [Lanos](https://wheelpcd.co.uk/fitment-guide/daewoo/lanos/1998/) | 4 × 100 | 56,6 |
+| [Нива 21214 и 2131](https://static.lada.ru/files/manuals/lada_4x4_re_28_12_2017.pdf#page=57), 21213 ДПС | 5 × 139,7 | 98 |
+
+Для «Нивы» использован номинал из таблицы 3 руководства Lada 4×4 издания 2017 года. Перенос этого размера на 21213 ДПС и более ранние годы выпуска — допущение модели.
+
+В карточках тормозного диска и суппорта нажмите на одну из четырёх миниатюр. Сменный ротор вращается с колесом, суппорт закреплён на кулаке. У цельного заводского тормоза оба элемента остаются на кулаке. У разборного колеса при проколе шина сминается в пятне контакта, а диск и крепёж сохраняют форму. Варианты тормозов отличаются геометрией и отделкой. Выбор керамики сам по себе не меняет тормозной путь.
 
 ### Обновление миниатюр дисков
 
@@ -449,7 +462,7 @@ out/coach unreal/Content/PosadkaData out/trail klassik 17 --expedition
 
 ```sh
 mkdir -p out/rims
-for test in WheelTrim MatizRim NivaRim RimHub
+for test in WheelTrim MatizRim NivaRim RimHub Rotor Caliper
 do
     c++ -std=c++20 -O2 "unreal/Tests/$test.cpp" -o "out/$test" || exit 1
 done
@@ -457,10 +470,16 @@ out/WheelTrim unreal/Content/PosadkaData out/rims --stock-only
 out/MatizRim unreal/Content/PosadkaData out/rims
 out/NivaRim out/rims
 out/RimHub unreal/Content/PosadkaData out/rims
-python3 unreal/Tests/RimCards.py out/rims --samples 14
+for model in 17 20 22 23
+do
+    out/RimHub unreal/Content/PosadkaData "out/rims/$model" "$model" || exit 1
+done
+out/Rotor unreal/Content/PosadkaData out/rims
+out/Caliper unreal/Content/PosadkaData out/rims
+python3 unreal/Tests/RimCards.py out/rims --samples 12
 ```
 
-Первые 23 ячейки `t_rimcards` идут в порядке слота `rims`. Остальные девять используются для штатных дисков и открытой штамповки Daewoo. Векторный исходник двух эмблем `t_rimmarks` лежит в `unreal/Tests/RimMarks.svg`. Для него нужен экспорт в RGBA8 размером 1024 × 256.
+Первые 23 ячейки `t_rimcards` идут в порядке слота `rims`. Следующие девять используются для штатных дисков и открытой штамповки Daewoo. Далее идут по 22 рисунка для «Нивы», Matiz, Tico и Lanos. В последних восьми ячейках находятся четыре тормозных диска и четыре суппорта. В атласе 16 столбцов и 8 строк, размер ячейки 128 × 128. Векторный исходник двух эмблем `t_rimmarks` лежит в `unreal/Tests/RimMarks.svg`. Для него нужен экспорт в RGBA8 размером 1024 × 256.
 
 ## Столкновения и испытания кузова
 
@@ -479,7 +498,7 @@ c++ -std=c++20 -O2 unreal/Tests/Coachwork.cpp -o /tmp/coachwork
 /tmp/coachwork unreal/Content/PosadkaData
 c++ -std=c++20 -O2 unreal/Tests/BayDetails.cpp -o /tmp/baydetails
 /tmp/baydetails unreal/Content/PosadkaData/meshes/garage.p35
-for test in Nose Roof Tail FactoryBrake WheelTrim RimHub
+for test in Nose Roof Tail FactoryBrake WheelTrim RimHub Rotor Caliper
 do
     c++ -std=c++20 -O2 "unreal/Tests/$test.cpp" -o "/tmp/$test" && "/tmp/$test" unreal/Content/PosadkaData || exit 1
 done
