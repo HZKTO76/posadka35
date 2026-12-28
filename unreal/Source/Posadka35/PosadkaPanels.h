@@ -1312,15 +1312,18 @@ public:
             // У 2114 за загнутыми углами облицовки находятся нижний
             // щиток и поддон. Ограничиваем выход наружу по нормали
             // к углу после поворота бампера. Тангенциальный ход свободен.
-            const auto Fit=Supports(1,Shared);
+            // После ограничения объёма положение листа меняется. Считаем
+            // зазор до конечной формы, включая сжатие в соседних ячейках.
+            PosadkaDamage::Field SheetGrid;
+            if (!BuildLive(1,Shared,SheetGrid)) return Shared;
             const auto Cover=Parts[1].Local(1);
             if (!Buffer.Overlay(Shared,{191.,0.,28.},{39.,94.,29.},[&](Point P,Point V)
             {
                 const double Y=std::abs(P.Y);
-                const double W=Fade(47.-Y,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
+                const double W=Fade(37.-Y,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
                 if (W>0.)
                 {
-                    const auto Q=P+Surface(1,Fit,P,V);
+                    const auto Q=P+SheetGrid.At(P);
                     const auto T=Cover.Origin*100.+Cover.Apply({-Q.Y,Q.Z,Q.X});
                     const auto Gap=Point{T.Z,-T.X,T.Y}-P-V;
                     const double Angle=.38+.80*Fade(74.-Y,27.);
