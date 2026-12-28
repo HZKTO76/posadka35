@@ -42,6 +42,41 @@ double Front(const FRefinedSection& S,double X,double Z)
     return Y;
 }
 
+void Stock(const FRefinedSection& Mesh,const FRefinedSection& Labels)
+{
+    // Одна верхняя правая точка с полным U на каждую этикетку,
+    // включая наклейки с несколькими сегментами на круглой таре.
+    int North[2]{},East[2]{};
+    for(const auto& A:Labels.Vertices)
+    {
+        const auto [X,Y,Z]=A.Position;
+        const double U=4.*(A.UV[0]-1.),T=4.*A.UV[1];
+        if(std::abs(U-std::floor(U)-.976)>.001 || std::abs(T-std::floor(T)-.024)>.001) continue;
+        if(X>10 && Y>885 && Z>96 && Z<245) ++North[Z>179];
+        if(X>890 && Y>-310 && Y<0 && Z>96 && Z<245) ++East[Z>179];
+    }
+    assert(North[0]==15 && North[1]==18 && East[0]==5 && East[1]==5);
+
+    // Центр открытого диска и внутренняя кромка шины остаются
+    // сквозными. Нижняя точка не проваливается в полотно полки.
+    for(int Row=0;Row<3;++Row) for(int Column=0;Column<3;++Column)
+    {
+        const double Y=64.+85.*Column,Z=49.5+83.*Row;
+        double Hole=100.,Bottom=300.,Radius=0.;
+        for(const auto& A:Mesh.Vertices)
+        {
+            const auto [X0,Y0,Z0]=A.Position;
+            if(X0<910 || X0>934 || std::abs(Y0-Y)>40 || std::abs(Z0-Z)>40) continue;
+            const auto R=std::hypot(Y0-Y,Z0-Z);
+            Hole=std::min(Hole,R);
+            Bottom=std::min(Bottom,double(Z0));
+            Radius=std::max(Radius,R);
+        }
+        assert(std::abs(Radius-35.9)<.001 && std::abs(Bottom-(Z-35.9))<.001);
+        assert(std::abs(Hole-((Column==1 || Row==1) ? 2.79:21.35))<.001);
+    }
+}
+
 void Prints(const FRefinedSection& Labels,const char* Source)
 {
     if(Source)
@@ -85,6 +120,7 @@ int main(int Argc,char** Argv)
 {
     FRefinedSection Mesh,Labels;
     Bay::Builder(Mesh,&Labels).Build();
+    Stock(Mesh,Labels);
     Prints(Labels,Argc>1 ? Argv[1] : nullptr);
     const auto At=[&](double X,double Z){return Front(Mesh,X,Z);};
     const auto Gap=[&](double X,double Z){return Front(Labels,X,Z)-At(X,Z);};
@@ -112,5 +148,5 @@ int main(int Argc,char** Argv)
     // Старая шкала MI_29 выступает на 51 см, риски должны быть перед ней.
     assert(At(61.,125.6)<50.2 && At(61.,125.6)>49.);
     for(int I=-17;I<=17;++I) assert(At(61.+I*.529,121.05)>51.);
-    std::cout<<"Shelf OK, radial error "<<MaxError<<" cm, labels, grille, tuner and handle\n";
+    std::cout<<"Shelf OK, radial error "<<MaxError<<" cm, labels, grille, tuner, handle, 43 containers and 9 spares\n";
 }
