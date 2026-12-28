@@ -5,6 +5,7 @@
 
 #include "P35Mesh.h"
 #include "P35StationGrilles.h"
+#include "P35StationTransoms.h"
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -234,7 +235,12 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
         if (City)
         {
             if (S==0) P.Apron(B);
-            if (S==3) {P.Divide(B,4078,true); P.Divide(B,4082,true);}
+            if (S==3)
+            {
+                P.Divide(B,4078,true);
+                P.Divide(B,4082,true);
+                if (!StationTransoms::Build(Solid[14],B.V,B.I)) return false;
+            }
             if (S==5) P.Platform(B);
             if (S==11) P.Gauge(B);
         }
