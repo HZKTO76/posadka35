@@ -95,7 +95,10 @@ def calibration():
     ue, names = axes(city, world)
     pairs = match(names, street)
     raw = json.loads(RAW.read_bytes())['N']
-    if len(pairs) != 112 or len(raw) != len(city['N']):
+    with (ROOT/'Docs/Handoff/Kharovsk/Junctions.csv').open(encoding='utf-8') as f:
+        recorded = [(int(r['osm_node']), int(r['ue_node']), r['group']) for r in csv.DictReader(f)]
+    actual = [(j, i, 'check' if k % 4 else 'fit') for k, (j, i, _) in enumerate(pairs)]
+    if actual != recorded or len(pairs) != 112 or len(raw) != len(city['N']):
         raise ValueError('revalidate junctions before changing the calibration')
     return Registration(coords, ue, pairs, raw), coords, ue, pairs, raw, city, world
 
