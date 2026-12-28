@@ -131,6 +131,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         const bool bRubber=bPressedTyre || (bStockWheel && Materials.Num()==1);
         const FString Id = bRubber ? FString(TEXT("MI_StockTyre")) :
             (bStockWheel || (bMounted && Materials.Num()==2)) ? FString(TEXT("MI_StockWheel")) :
+            // Только эти три модели кодируют ширину развёртки ветки в альфе.
+            SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);

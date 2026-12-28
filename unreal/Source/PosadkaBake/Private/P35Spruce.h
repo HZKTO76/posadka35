@@ -149,7 +149,11 @@ inline void Limb(FRefinedSection& S,const std::array<V3,N>& Path,double Root,int
             const auto Normal=Cross*std::cos(A)+Binormal*std::sin(A);
             const double Shoulder=N==4 && J==1 ? 1.42 : 1.;
             const auto P=Path[J]+Normal*(Root*(1.-.86*T)*Shoulder);
-            S.Vertices.push_back(Make(P,Normal+D*.018,.16+double(I)/Sides*std::min(.75,Circle*Root/62.),1.-Distance/73.,Color*(.86+.14*T)));
+            // M_SpruceBark сшивает две выборки в пределах оборота.
+            // Ширина старой развёртки в A сохраняет масштаб коры. A=255 у ствола.
+            auto Vertex=Make(P,Normal+D*.018,double(I)/Sides,1.-Distance/73.,Color*(.86+.14*T));
+            Vertex.Color[3]=std::uint8_t(.5+255.*std::min(.75,Circle*Root/62.));
+            S.Vertices.push_back(Vertex);
             if(J && I)
             {
                 const auto H=K-Sides-1;
