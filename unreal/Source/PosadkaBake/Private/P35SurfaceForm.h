@@ -16,6 +16,7 @@ struct Die
     double Cowl, Nose, HalfWidth;   // рабочая зона листа между фальцами капота
     double Crown, Shoulder, Taper;  // высота свода, ось ребра, сужение к передку
     double Belt, SideBow, Rise;     // боковина, уход линии плеча к корме
+    bool WholeTrim=false;
 };
 
 inline Die Profile(int Id)
@@ -53,7 +54,10 @@ inline V3 Form(const Die& D,double X,double Y,double Z)
         const double T=(X-D.Cowl)/(D.Nose-D.Cowl);
         const double Edge=D.Shoulder-T*D.Taper;
         const double Swage=Bulge((A-Edge)/7.)-.44*Bulge((A-Edge+6.)/5.);
-        const double Height=Step(63.,77.,Z)*Step(116.,112.,Z);
+        // В цельной модели нет номеров панелей. Плавно сходим к нулю
+        // перед посадочной плоскостью корпуса фары и решётки.
+        const double Casing=D.WholeTrim ? Step(D.Nose-38.,D.Nose-28.,X)*Step(89.,83.,Z) : 0.;
+        const double Height=Step(63.,77.,Z)*Step(116.,112.,Z)*(1.-Casing);
         Z+=Height*Bulge(2.*T-1.)*(D.Crown*Bulge(A/D.HalfWidth)
             +.34*D.Crown*Swage*Step(D.HalfWidth,D.HalfWidth-7.,A));
     }
@@ -169,8 +173,10 @@ inline void Curve(FRefinedSection& M)
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     if (Id<0 || Id>=PosadkaLineup::Count || Parts.size()!=Storage.size()) return false;
-    if (Panel< -1 || Panel>14) return true;
-    const auto D=Profile(Id);
+    // Корпуса фар и решётка сменные. Кант MI_1 нельзя поднимать
+    // вместе с капотом отдельно от отражателя MI_3 и стекла MI_5.
+    if (Panel< -1 || Panel>14 || (Panel>=5 && Panel<=7)) return true;
+    auto D=Profile(Id);
     for (std::size_t I=0;I<Parts.size();++I)
     {
         const auto Mat=Parts[I].Material;
@@ -178,6 +184,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         if (!Paint && Mat!=1) continue;
         auto& M=Storage[I];
         if (Paint) Curve(M);
+        D.WholeTrim=Panel==-1 && !Paint;
         for (auto& V:M.Vertices) Press(D,V);
         Parts[I]=M.View(Mat);
     }

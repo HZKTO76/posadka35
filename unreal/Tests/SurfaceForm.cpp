@@ -46,6 +46,11 @@ std::unordered_set<std::uint64_t> Boundary(const FRefinedSection& M)
 void Check(const FRefinedSection& A,const FRefinedSection& B,int Panel,Report& R)
 {
     const auto Extra=B.Vertices.size()-A.Vertices.size();
+    if (Panel>=5 && Panel<=7)
+    {
+        assert(!Extra && A.Indices==B.Indices);
+        assert(!std::memcmp(A.Vertices.data(),B.Vertices.data(),A.Vertices.size()*sizeof(FVertex)));
+    }
     R.New+=Extra;
     R.Before+=A.Indices.size()/3;
     assert(B.Indices.size()==A.Indices.size()+Extra*6);
