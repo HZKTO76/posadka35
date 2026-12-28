@@ -3,6 +3,8 @@
 // связи центр масс и вращение интегрируются в мире, независимо от шасси.
 #pragma once
 #include "PosadkaSoft.h"
+#include "PosadkaDebris.h"
+#include "PosadkaPanelHull.h"
 #include "PosadkaSheet.h"
 #include "PosadkaBodyField.h"
 #include "PosadkaLampPose.h"
@@ -12,11 +14,6 @@
 namespace PosadkaPanels
 {
 using PosadkaSoft::Vec;
-struct Frame
-{
-    double X,Y,Z,Yaw,Vx,Vy;
-    Vec Place() const { return {-Y,Z,X}; }
-};
 inline Vec Cross(Vec A,Vec B) { return {A.Y*B.Z-A.Z*B.Y,A.Z*B.X-A.X*B.Z,A.X*B.Y-A.Y*B.X}; }
 inline double Norm(Vec A) { return std::sqrt(A.Squared()); }
 inline Vec Rotate(Vec V,Vec Axis,double A)
@@ -39,6 +36,15 @@ struct Pose
         Right=Right*(1./Norm(Right));
         Up=Cross(Forward,Right);
     }
+};
+struct Frame
+{
+    double X,Y,Z,Yaw,Vx,Vy;
+    // Последняя видимая поза кузова в системе, выровненной по курсу.
+    // Крен, ход подвески и опрокидывание не обнуляются при разрыве.
+    Pose Bank{};
+    double Vz=0.,YawRate=0.,RollRate=0.;
+    Vec Place() const { return {-Y,Z,X}; }
 };
 struct Shape
 {
@@ -174,9 +180,54 @@ struct Panel
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false;
-    Vec Contact{},Skid{},Support[45]{};
+    Vec Contact{},Skid{};
+    std::array<Vec,120> Support{};
     int Contacts=0;
     double Grind=0;
+    Vec Low{},High{},Launch{},MassOffset{};
+    Patch Nearby;
+    void Bounds()
+    {
+        Nearby.Remaining=0.;
+        if (!Contacts) { Low=Half*(-1.); High=Half; return; }
+        Low=High=Support[0];
+        for (int J=1;J<Contacts;++J)
+        {
+            const auto Q=Support[J];
+            Low={std::min(Low.X,Q.X),std::min(Low.Y,Q.Y),std::min(Low.Z,Q.Z)};
+            High={std::max(High.X,Q.X),std::max(High.Y,Q.Y),std::max(High.Z,Q.Z)};
+        }
+    }
+    void Fit(std::span<const Vec> Skin,const PosadkaDamage::Field* Grid)
+    {
+        // Фара жёсткая. Для листа запоминаем именно те смещения, которые
+        // получит его материал, включая форму уцелевших кромок и загибы.
+        std::vector<Vec> Surface;
+        Surface.reserve(Skin.size());
+        for (auto V:Skin)
+        {
+            if (Grid)
+            {
+                const auto D=Grid->At({V.Z*100.,-V.X*100.,V.Y*100.});
+                V=V+Vec{-D.Y,D.Z,D.X}*.01;
+            }
+            Surface.push_back(V-Center);
+        }
+        const auto Hull=Outline(Surface);
+        Contacts=int(std::min(Support.size(),Hull.size()));
+        std::copy_n(Hull.begin(),Contacts,Support.begin());
+        Bounds();
+        // Центр светового пучка не совпадает с центром массы корпуса.
+        // Сдвиг опоры компенсируем в позе, чтобы линза не прыгнула.
+        if (!Grid && Contacts)
+        {
+            MassOffset=(Low+High)*.5;
+            Position=Position+Axis.Apply(MassOffset);
+            for (int J=0;J<Contacts;++J) Support[J]=Support[J]-MassOffset;
+            Half=(High-Low)*.5;
+            Bounds();
+        }
+    }
     int Mask() const
     {
         int Bits=0;
@@ -196,8 +247,8 @@ struct Panel
         const double Gap=Boot ? std::abs(P.Z-Z1) : std::abs(P.X-H.Side*Side);
         if (Gap>.42 || Speed<2. || (Boot ? N.Z : -N.X*Side)<.17) return;
         const double Along=Boot ? P.X:P.Z;
-        const double Low=Boot ? -.62:Z1,High=Boot ? .62:Z0;
-        const double Dist=std::max(0.,std::max(Low-Along,Along-High));
+        const double Start=Boot ? -.62:Z1,End=Boot ? .62:Z0;
+        const double Dist=std::max(0.,std::max(Start-Along,Along-End));
         if (Dist>Width+.16) return;
         const double Overlap=std::clamp((Width+.16-Dist)/(.16+std::min(.22,Width)),0.,1.);
         const double Closing=(Speed-1.65)*(Boot ? N.Z:-N.X*Side)*Overlap;
@@ -379,62 +430,116 @@ struct Panel
         if (Id==3 || Id==4) PosadkaLampPose::Compose(R,Lamp);
         return R;
     }
-    void Release(int Id,Frame F)
+    void Release(int Id,const Frame& F)
     {
-        const Pose L=Local(Id);
+        Pose L=Local(Id);
+        PosadkaLampPose::Compose(L,F.Bank);
+        const auto Direction=[&](Vec V){return Turn(F.Bank.Apply(V),-F.Yaw);};
         Axis=L;
         Axis.Mode=2;
         Axis.Spin({0,1,0},-F.Yaw);
         Position=F.Place()+Turn(L.Origin+L.Apply(Center),-F.Yaw);
-        Velocity=Vec{-F.Vy,0,F.Vx}+Turn(Kick,-F.Yaw);
-        Omega=Turn(Id ? Vec{Id==1?3.7:-3.7,3.8*Twist,2.2*Twist} :
-            Vec{-.54*Rate,2.8*Twist,3.6*Twist},-F.Yaw);
+        Velocity=Vec{-F.Vy,F.Vz,F.Vx}+Direction(Kick);
+        Omega=Direction(Id ? Vec{Id==1?3.7:-3.7,3.8*Twist,2.2*Twist} :
+            Vec{-.54*Rate,2.8*Twist,3.6*Twist});
         if (Id>=8)
         {
             const Vec W=Id==12 ? Vec{Rate,Twist,0}:Vec{0,-Twist*Rate,0};
-            Omega=Turn(W,-F.Yaw);
+            Omega=Direction(W);
             Velocity=Velocity+Cross(Omega,Turn(L.Apply(Center-Pivot),-F.Yaw));
         }
+        const Vec Spin=Direction({0,0,F.RollRate})+Vec{0,-F.YawRate,0};
+        Velocity=Velocity+Cross(Spin,Position-F.Place()-Turn(F.Bank.Origin,-F.Yaw));
+        Omega=Omega+Spin;
         Floor=F.Z;
+        Launch=F.Place()+Turn(F.Bank.Origin,-F.Yaw)+Direction({0,.55,0});
+        Bounds();
     }
-    // Импульс в точке контакта, включая вращение, отскок и сухое трение.
-    // Контакты берём по краям, так что обод бампера может перекатиться.
-    void Fly(double Dt)
+    Vec ArmAt(int I) const
     {
+        return Axis.Apply(Contacts ? Support[I] :
+            Vec{I&1?Half.X:-Half.X,I&2?Half.Y:-Half.Y,I&4?Half.Z:-Half.Z});
+    }
+    // Импульс меняет и поступательное, и вращательное движение.
+    // Трение считаем после нормальной реакции и ограничиваем импульсом
+    // до остановки, чтобы точка не начинала скользить в обратную сторону.
+    double Resolve(const Plane& Surface)
+    {
+        const Vec N=Surface.Normal;
+        const double Distance=(Position-Surface.At).Dot(N)-.012;
+        double Depth=0.;
+        const double Inv=3./std::max(.0004,Half.Squared());
+        for (int J=0;J<(Contacts?Contacts:8);++J)
+        {
+            const Vec Arm=ArmAt(J);
+            const double Gap=-Distance-Arm.Dot(N);
+            if (Gap<0.) continue;
+            Depth=std::max(Depth,Gap);
+            const double Into=(Velocity+Cross(Omega,Arm)).Dot(N);
+            if (Into>=0.) continue;
+            const Vec Lever=Cross(Arm,N);
+            const double Push=-(Into<-.9?1.26:1.)*Into/(1.+Inv*Lever.Squared());
+            Velocity=Velocity+N*Push;
+            Omega=Omega+Lever*(Push*Inv);
+            const Vec After=Velocity+Cross(Omega,Arm);
+            const Vec Slip=After-N*After.Dot(N);
+            const double Speed=Norm(Slip);
+            if (Speed<1e-9) continue;
+            const double Work=Speed*Push;
+            if (Work>Grind)
+            {
+                Grind=Work;
+                Contact=Position+Arm+N*Gap;
+                Skid=Slip;
+            }
+            const Vec Tangent=Slip*(1./Speed);
+            const Vec Roll=Cross(Arm,Tangent);
+            const double Brake=std::min(.57*Push,Speed/(1.+Inv*Roll.Squared()));
+            Velocity=Velocity-Tangent*Brake;
+            Omega=Omega-Roll*(Brake*Inv);
+        }
+        Position=Position+N*Depth;
+        return Depth;
+    }
+    void Fly(double Dt,const Scene* World=nullptr)
+    {
+        if (World)
+        {
+            if (Nearby.First && !Contacts) Bounds();
+            const Vec Hub=Position+Axis.Apply((Low+High)*.5);
+            const Vec Expected=Nearby.Origin+Nearby.Motion*(1./30.-Nearby.Remaining);
+            if (Nearby.Remaining<1.e-8 || (Hub-Expected).Squared()>.08*.08)
+                Nearby.Sample(*World,Launch,Position,Velocity,Omega,Axis,Low,High);
+            Nearby.Remaining-=Dt;
+        }
         Velocity.Y-=9.81*Dt;
         Velocity=Velocity*(1.-.19*Dt);
         Omega=Omega*(1.-.27*Dt);
         Position=Position+Velocity*Dt;
         const double RateNow=Norm(Omega);
-        if(RateNow>1e-8) Axis.Spin(Omega*(1./RateNow),RateNow*Dt);
-        double Depth=0;
-        const double Inv=3./Half.Squared();
-        for(int J=0;J<(Contacts?Contacts:8);++J)
+        if (RateNow>1e-8) Axis.Spin(Omega*(1./RateNow),RateNow*Dt);
+        bool Grounded=false;
+        if (World)
         {
-            const Vec Arm=Axis.Apply(Contacts ? Support[J] :
-                Vec{J&1 ? Half.X:-Half.X,J&2 ? Half.Y:-Half.Y,J&4 ? Half.Z:-Half.Z});
-            const double Gap=Floor+.012-Position.Y-Arm.Y;
-            if (Gap<0) continue;
-            Depth=std::max(Depth,Gap);
-            const Vec V=Velocity+Cross(Omega,Arm);
-            if (V.Y>=0) continue;
-            const double Push=-(V.Y<-.9?1.26:1.)*V.Y/(1.+Inv*(Arm.X*Arm.X+Arm.Z*Arm.Z));
-            const Vec Slip{V.X,0,V.Z};
-            const double Work=Norm(Slip)*Push;
-            if (Work>Grind) { Grind=Work; Contact=Position+Arm; Contact.Y=Floor+.012; Skid=Slip; }
-            const Vec Impulse=Vec{0,Push,0}-Slip*std::min(.32,.57*Push/(Norm(Slip)+1e-8));
-            Velocity=Velocity+Impulse;
-            Omega=Omega+Cross(Arm,Impulse)*Inv;
+            for (int J=0;J<Nearby.Count;++J)
+            {
+                const auto& Face=Nearby.Faces[J];
+                if (Resolve(Face)>0. && Face.Normal.Y>.60) Grounded=true;
+            }
         }
-        Position.Y+=Depth;
-        if (Depth>0) Omega=Omega*(1.-std::min(1.,Dt*6.));
-        Quiet=Depth>0. && Velocity.Squared()+Omega.Squared()<.027 ? Quiet+Dt:0.;
-        if(Quiet>.18) { Axis.Mode=3; Moving=false; }
+        else Grounded=Resolve({{0,Floor,0},{0,1,0}})>0.;
+        if (Grounded) Omega=Omega*(1.-std::min(1.,Dt*6.));
+        // Порог относится к скорости кромки, в том числе на маленькой фаре.
+        const double Radius2=std::max(.01,Half.Squared());
+        Quiet=Grounded && Velocity.Squared()+Omega.Squared()*Radius2<.012 ? Quiet+Dt:0.;
+        // Вне загруженной карты отделившийся предмет не должен бесконечно
+        // будить машину. У стены без опоры внизу обычный сон запрещён.
+        if (Quiet>.18 || Position.Y<Floor-40.) { Axis.Mode=3; Moving=false; }
     }
-    void Step(int Id,double Dt,const PosadkaSoft::Body& Shell,Frame F)
+    void Step(int Id,double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World=nullptr)
     {
         if (!Moving) return;
-        if (Axis.Mode==2) { Fly(Dt); return; }
+        if (Axis.Mode==2) { Fly(Dt,World && !World->Flat()?World:nullptr); return; }
         if (Id==3 || Id==4)
         {
             PosadkaLampPose::Fit(Lamp,Center,Half,Shell);
@@ -514,6 +619,7 @@ private:
     struct Detached
     {
         std::shared_ptr<const PosadkaDamage::Field> Source;
+        std::vector<Vec> Skin;
         double Remaining=0.;
     } Free[Count];
     double Age=0;
@@ -564,30 +670,30 @@ public:
         const auto& Gate=Parts[12];
         return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
     }
-    void Hit(int Model,Vec Point,Vec Inward,double Speed,double Radius,double Slip=0.)
+    void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;
-        Wear.Scratch(Point,Inward,Slip,Speed,Radius);
+        Wear.Scratch(At,Inward,Slip,Speed,Radius);
         for(int I=0;I<Count;++I)
         {
             if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
-            Parts[I].Hit(Model,I,Point,Inward,std::min(Speed,40.),Radius);
+            Parts[I].Hit(Model,I,At,Inward,std::min(Speed,40.),Radius);
         }
         ModelId=Model;
         // Выше облицовки трётся лист, на торце нужен пробой до усилителя.
         const double Crush=std::max(0.,Speed-11.)*std::abs(Inward.Z);
-        const bool Steel=Point.Y<.78 && (std::abs(Point.Z)<1.56 || Crush>0.);
+        const bool Steel=At.Y<.78 && (std::abs(At.Z)<1.56 || Crush>0.);
         if (Steel && (std::abs(Slip)>3. || Crush>2.))
         {
             Pending=std::min(19.,Crush*1.8+std::abs(Slip)*.56);
-            Source=Point-Inward*.04;
+            Source=At-Inward*.04;
             Rubbing=Vec{Inward.Z,0,-Inward.X}*Slip;
             Direction=Inward*(-Crush*.32)+Rubbing*.63;
             NextSpark=.021;
         }
         Age=0.;
     }
-    void Step(double Dt,const PosadkaSoft::Body& Shell,Frame F)
+    void Step(double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World=nullptr)
     {
         if (!(Dt>0.) || !Active() || Shell.Rest().empty()) return;
         Age+=Dt;
@@ -610,17 +716,30 @@ public:
             S.X+=Dt*S.Vx; S.Y+=Dt*S.Vy; S.Z+=Dt*S.Vz;
             if(S.Z<F.Z+.012) { S.Z=F.Z+.012; S.Vz*= -.32; S.Heat*=.58; }
         }
+        std::shared_ptr<PosadkaDamage::Field> Capture;
         const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));
-        for(int K=0;K<N;++K)
-            for(int I=0;I<Count;++I)
+        for (int K=0;K<N;++K)
+            for (int I=0;I<Count;++I)
             {
                 auto& Part=Parts[I];
                 if (!Part.Moving) continue;
                 const double StepTime=std::min(Dt,.5)/N;
-                if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,Part.Axis.Mode>=2);
-                Part.Step(I,StepTime,Shell,F);
+                const bool Attached=Part.Axis.Mode<2;
+                if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,!Attached);
+                Part.Step(I,StepTime,Shell,F,World);
+                if (!World || !Attached || Part.Axis.Mode<2) continue;
+                auto Skin=World->Skin(I);
+                if (Skin.empty()) continue;
+                if (!HasLive(I)) Part.Fit(Skin,nullptr);
+                else
+                {
+                    auto& Loose=Free[I];
+                    Loose.Skin=std::move(Skin);
+                    if (!CaptureField(I,Shell,Capture)) return;
+                    PosadkaDamage::Field First;
+                    if (BuildLive(I,*Capture,First)) Part.Fit(Loose.Skin,&First);
+                }
             }
-        std::shared_ptr<PosadkaDamage::Field> Capture;
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
@@ -631,26 +750,24 @@ public:
             auto& Loose=Free[I];
             if (!Loose.Source)
             {
-                if (!Capture)
-                {
-                    Capture=std::make_shared<PosadkaDamage::Field>();
-                    if (!Capture->Init(Shell.Rest())) return;
-                    Capture->CopyScratches(Wear);
-                    if (!Capture->Update(Shell.Positions())) return;
-                }
-                Loose.Source=Capture;
-                Loose.Remaining=.115-Age;
+                if (!CaptureField(I,Shell,Capture)) return;
             }
-            else Loose.Remaining-=Dt;
+            else if (Loose.Source!=Capture) Loose.Remaining-=Dt;
             if (Loose.Remaining>0. || !BuildLive(I,*Loose.Source,Snap[I])) continue;
-            Loose={};
-            Part.Contacts=Part.Metal.Size();
-            for (int J=0;J<Part.Contacts;++J)
+            if (!Loose.Skin.empty()) Part.Fit(Loose.Skin,&Snap[I]);
+            else
             {
-                const auto V=Part.Metal.Rest(J);
-                const auto D=Snap[I].At({V.Z*100.,-V.X*100.,V.Y*100.});
-                Part.Support[J]=V+Vec{-D.Y,D.Z,D.X}*.01-Part.Center;
+                // Старый пакет без выборки или автономный стенд.
+                Part.Contacts=Part.Metal.Size();
+                for (int J=0;J<Part.Contacts;++J)
+                {
+                    const auto V=Part.Metal.Rest(J);
+                    const auto D=Snap[I].At({V.Z*100.,-V.X*100.,V.Y*100.});
+                    Part.Support[J]=V+Vec{-D.Y,D.Z,D.X}*.01-Part.Center;
+                }
+                Part.Bounds();
             }
+            Loose={};
         }
     }
     bool HasLive(int I) const
@@ -687,6 +804,19 @@ public:
             [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);});
     }
 private:
+    bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)
+    {
+        if (!Capture)
+        {
+            Capture=std::make_shared<PosadkaDamage::Field>();
+            if (!Capture->Init(Shell.Rest())) return false;
+            Capture->CopyScratches(Wear);
+            if (!Capture->Update(Shell.Positions())) return false;
+        }
+        Free[I].Source=Capture;
+        Free[I].Remaining=.115-Age;
+        return true;
+    }
     static PosadkaDamage::Point BendSheet(const Panel& Part,PosadkaDamage::Point P,PosadkaDamage::Point Base)
     {
         const Vec Q={-.01*P.Y,.01*P.Z,.01*P.X};
@@ -970,13 +1100,13 @@ public:
     {
         return Snap[I].Texels.empty() ? nullptr : &Snap[I];
     }
-    Pose Get(int I,Frame F) const
+    Pose Get(int I,const Frame& F) const
     {
         const auto& P=Parts[I];
         if (P.Axis.Mode<2) return P.Local(I);
         Pose R=P.Axis;
         R.Spin({0,1,0},F.Yaw);
-        R.Origin=Turn(P.Position-F.Place(),F.Yaw)-R.Apply(P.Center);
+        R.Origin=Turn(P.Position-F.Place(),F.Yaw)-R.Apply(P.Center+P.MassOffset);
         return R;
     }
 };

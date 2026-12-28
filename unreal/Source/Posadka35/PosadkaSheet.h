@@ -120,8 +120,8 @@ public:
                 const int Stride=E.I-E.J;
                 if ((Stride==1 || Stride==A) && E.Length<.98*E.Rest)
                 {
-                    const int K=Stride==1 ? E.I%A : E.I/A;
-                    auto& Ridge=(K<=(Stride==1 ? A : B)/2) ? L : R;
+                    const int Column=Stride==1 ? E.I%A : E.I/A;
+                    auto& Ridge=(Column<=(Stride==1 ? A : B)/2) ? L : R;
                     // Диагонали и удвоенные рёбра усилителей не дублируют
                     // изгиб. От разгрузки пластическая складка не исчезает.
                     const double Rise=.34*std::sqrt(std::max(0.,.9604*E.Rest*E.Rest-E.Length*E.Length));

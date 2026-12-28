@@ -5,7 +5,9 @@
 // Для углового удара из CrashFields дописать --corner и номер варианта
 // 0..23. В этом случае скорость в м/с обязательна. К примеру, 24 --corner 20.
 // Колёса и эффекты материала не экспортируются.
-#include "../Source/Posadka35/PosadkaBodies.h"
+// wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
+// Для экспорта с b113131 используйте -DPREVIOUS.
+#include "DebrisFixture.h"
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -121,13 +123,15 @@ int main(int argc,char** argv)
     if (argc!=6 && !Corner) return 2;
     const int Steps=std::stoi(argv[4]);
     const bool Wagon=std::string(argv[5])=="saray72";
-    if (Wagon && Corner) return 2;
+    const bool Wall=std::string(argv[5])=="wall70";
+    if ((Wagon || Wall) && Corner) return 2;
     const int Id=Corner ? std::stoi(argv[7]) : Wagon ? 0 : 3;
     if (Id<0 || Id>=PosadkaLineup::Count) return 2;
     const auto& Entry=PosadkaLineup::Cars[Id];
     const int Model=PosadkaPanels::Profile(Id,Entry.Base);
     const std::string Name=PosadkaDamage::Bodies::File(Entry.Source);
-    const double Speed=Wagon ? 16. : std::stod(argv[5]);
+    constexpr auto Trial=DebrisFixture::Trial;
+    const double Speed=Wall ? Trial.Speed : Wagon ? 16. : std::stod(argv[5]);
     if (Steps<1 || Steps>1200 || !(Speed>=2. && Speed<=40.)) return 2;
     PosadkaDamage::Bodies Car;
     std::ifstream In(fs::path(argv[1])/(std::string(PosadkaDamage::Bodies::File(Entry.Base))+".soft"),std::ios::binary);
@@ -137,15 +141,23 @@ int main(int argc,char** argv)
     using PosadkaPanels::Frame;
     const auto Road=Corner ? Frame{1.,-2.,.4,.31,6.,-3.} : Frame{};
     const double Front=PosadkaPanels::Shapes[Model].FrontBumper;
-    const Vec P=Corner ? Vec{-.59,.45,Front-.05} : Wagon ? Vec{.22,.58,2.15} : Vec{.59,.45,2.02};
-    const Vec N=Corner ? Vec{.6,0,-.8} : Wagon ? Vec{0.,0.,-1.} : Vec{-.6,0.,-.8};
-    const double Width=Wagon ? .16 : .19,Slide=Corner ? 6. : Wagon ? -12. : 0.;
+    const Vec P=Wall ? Vec{Trial.Centre.X,Trial.Centre.Y,Trial.Centre.Z} : Corner ? Vec{-.59,.45,Front-.05} : Wagon ? Vec{.22,.58,2.15} : Vec{.59,.45,2.02};
+    const Vec N=Wall ? Vec{Trial.Normal.X,Trial.Normal.Y,Trial.Normal.Z} : Corner ? Vec{.6,0,-.8} : Wagon ? Vec{0.,0.,-1.} : Vec{-.6,0.,-.8};
+    const double Width=Wall ? Trial.Radius : Wagon ? .16 : .19,Slide=Corner ? 6. : Wagon ? -12. : 0.;
+#ifndef PREVIOUS
+    DebrisFixture::Map World;
+    if (Wall) World=DebrisFixture::FromPanels(argv[2],Name);
+#endif
     Car.Shell().Hit(P,N,Speed,Width,Slide);
     Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
     for (int I=0;I<Steps;++I)
     {
         Car.Shell().Step(PosadkaDrive::StepTime);
+#ifndef PREVIOUS
+        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road,Wall ? &World:nullptr);
+#else
         Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road);
+#endif
     }
     if (!Car.Refresh()) return 1;
     fs::create_directories(argv[3]);
