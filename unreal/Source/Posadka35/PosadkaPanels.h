@@ -338,12 +338,19 @@ struct Panel
                     LampGuide=Model==4 ? Vec{Side*.30,.25,1.} : Vec{0.,.30,1.};
                 }
                 else if (Model==14) LampGuide={Side*.25,.10,1.};
+                else if (Model==11)
+                {
+                    // Задняя стенка блока в 64 мм от стекла (KalinaLights).
+                    // Расчётная опора на кронштейне ещё на 16 мм глубже.
+                    // Верхняя кромка скользит вперёд и вниз под фланцем крыла.
+                    LampInset=.08;
+                    LampRatio=1.85;
+                    LampGuide={-Side*.10,-.25,1.};
+                }
                 else if (Model!=3 && Model!=7 && Model!=9)
                 {
-                    // Прямой уступ в маске. У 1118 опора в глубине
-                    // корпуса (64 мм до задней стенки KalinaLights).
-                    LampInset=Model==15 ? .08 : Model==11 ? .06 : .05;
-                    LampRatio=Model==11 ? 1.4 : Model==17 ? 1.7 : 1.;
+                    LampInset=Model==15 ? .08 : .05;
+                    LampRatio=Model==17 ? 1.7 : 1.;
                     LampGuide={0.,0.,1.};
                 }
                 if (LampGuide.Z>0.) LampGuide=LampGuide*(1./Norm(LampGuide));
