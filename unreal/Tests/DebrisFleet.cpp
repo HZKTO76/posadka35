@@ -44,6 +44,8 @@ struct Sample
             V=V+Vec{-D.Y,D.Z,D.X}*.01;
         }
     }
+    int Wake=0,After=0,Other=-1;
+    double Height=0.;
     void Measure(int K,const Pose& P,int Tick)
     {
         if (P.Mode<2) throw std::runtime_error("inconsistent release");
@@ -79,6 +81,11 @@ struct Sample
             if (Minimum[K]<0. || Mode[K]!=3 || (Last[K]>.02 && Support[K]<0)) Ok=false;
         }
         for (int Link:Support) std::cout<<','<<Link;
+        std::cout<<','<<Wake<<','<<After<<','<<Height*1000.<<','<<Other;
+#ifndef PREVIOUS
+        if ((Support[0]==Rack::Count && !Wake) || After!=3 || Height<0. ||
+            (Height>.02 && Other<0)) Ok=false;
+#endif
         std::cout<<'\n';
         return Ok;
     }
@@ -211,8 +218,38 @@ bool Run(Bodies& Garage,int Id,const fs::path& Root,bool Folds)
     }
 #ifndef PREVIOUS
     for (int K=0;K<4;++K) CheckStack(Data,K,Racks[K],Body);
+    // После 12 с убираем из-под деталей единственную подвижную опору.
+    // За 3 с кузов сдаёт на 4 м со скоростью до 2 м/с. Стена остаётся.
+    World.Test=0;
+    Frame Road{};
+    auto& WallPanels=Racks[0];
+    for (int Tick=1;Tick<=Steps;++Tick)
+    {
+        const double T=std::min(3.,Tick*PosadkaDrive::StepTime);
+        Road.Vx=-2.*std::min({T,1.,3.-T});
+        Road.X=T<1. ? -T*T : T<2. ? 1.-2.*T : -4.+(3.-T)*(3.-T);
+        WallPanels.Step(PosadkaDrive::StepTime,Body,Road,&World);
+        for (int I:Parts) if (!Data[I].Wake && WallPanels.Get(I,{}).Mode==2) Data[I].Wake=Tick;
+    }
+    bool Detached=true;
+    auto Away=Data;
+    for (int I:Parts)
+    {
+        auto& A=Away[I];
+        A.Mode[0]=0;
+        A.Support[0]=-1;
+        A.Measure(0,WallPanels.Get(I,{}),Steps);
+        Data[I].After=A.Mode[0];
+        Data[I].Height=A.Last[0];
+        if (WallPanels.RestingOn(I)&(1u<<Rack::Count)) Detached=false;
+    }
+    CheckStack(Away,0,WallPanels,Body);
+    for (int I:Parts) Data[I].Other=Away[I].Support[0];
 #endif
     bool Ok=true;
+#ifndef PREVIOUS
+    Ok=Detached;
+#endif
     for (int I:Parts) Ok&=Data[I].Report(Id,I);
     return Ok;
 }
@@ -230,7 +267,7 @@ try
     for (const char* Name:{"wall","flat","up","down"})
         std::cout<<','<<Name<<"_mode,"<<Name<<"_min_mm,"<<Name<<"_end_mm,"<<Name<<"_sleep_tick";
     for (const char* Name:{"wall","flat","up","down"}) std::cout<<','<<Name<<"_support";
-    std::cout<<'\n';
+    std::cout<<",wake_tick,away_mode,away_end_mm,away_support\n";
     bool Ok=true;
     for (int Id=0;Id<PosadkaLineup::Count;++Id) Ok&=Run(Garage,Id,Args[2],Folds);
     return Ok ? 0:1;
