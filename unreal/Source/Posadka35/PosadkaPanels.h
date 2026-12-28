@@ -312,7 +312,19 @@ struct Panel
             const double Reach=Wing ? S.Width+.055:S.LensX;
             if (Id==5)
             {
-                Center={0,S.GrilleHeight,S.GrilleAlong}; Half={S.Grille,.087,.045};
+                // У M150 решётка — нижняя полоса под круглыми фарами.
+                // Опоры ставим по границам Intake после формовки P35M,
+                // а не на высоте центра фары. Размеры в локальных метрах.
+                if (Model==12)
+                {
+                    Center={0,.62725,1.62055};
+                    Half={.4716,.06205,.04853};
+                }
+                else
+                {
+                    Center={0,S.GrilleHeight,S.GrilleAlong};
+                    Half={S.Grille,.087,.045};
+                }
             }
             else if (Light)
             {
