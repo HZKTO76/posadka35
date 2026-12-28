@@ -1,5 +1,7 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "PosadkaNorthMap.h"
+#include "PosadkaNorthPlants.h"
 #include "PosadkaPorchChecks.h"
 #include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
@@ -153,6 +155,11 @@ void APosadkaMode::BeginPlay()
         Data->GetArrayField(TEXT("vehicles")).Num()!=int32(PosadkaDrive::Fleet.size()) || Data->GetArrayField(TEXT("starts")).IsEmpty())
     {
         Error = TEXT("Не удалось загрузить данные Харовска. Проверьте Content/PosadkaData/runtime.");
+        return;
+    }
+    if (!PosadkaNorthMap::Append(*Data))
+    {
+        Error=TEXT("Изменились оси Молодёжной улицы. Проверьте world.json и запекание проезда.");
         return;
     }
     const auto& Vehicles=Data->GetArrayField(TEXT("vehicles"));
@@ -579,6 +586,7 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         }
     }
     if (!bDetail) return;
+    const bool bNorth=Mesh==TEXT("detail_96");
     for (const auto& Element : Tile->GetArrayField(TEXT("foliage")))
     {
         const auto& Plants = Element->AsObject();
@@ -604,7 +612,9 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         for (const auto& Item : Plants->GetArrayField(TEXT("instances")))
         {
             const auto& Values = Item->AsArray();
-            Batch.Emplace(FRotator(0, Values[3]->AsNumber(), 0), ReadVector(Values)-Center, FVector(Values[4]->AsNumber()));
+            const FVector Point=ReadVector(Values);
+            if (bNorth && PosadkaNorthRoad::PlantOnRoad(Point.X,Point.Y)) continue;
+            Batch.Emplace(FRotator(0, Values[3]->AsNumber(), 0), Point-Center, FVector(Values[4]->AsNumber()));
         }
         Inst->AddInstances(Batch, false, false, false);
         Inst->RegisterComponent();
@@ -1726,6 +1736,37 @@ void APosadkaMode::CheckWorld()
         {
             Error=FString::Printf(TEXT("Молодёжная, узел 205. Перекрыт проезд на %.0f см"),Hit.Distance);
             return;
+        }
+        // Восстановленный участок до узла 206. Проверяем три колеи и
+        // непрерывный габарит на высоте от 1,6 до 3,3 м в координатах мира.
+        const auto& Bend=PosadkaNorthRoad::Road;
+        FVector Last=Centre;
+        for (int32 N=0;N<=34;++N)
+        {
+            const auto Sample=Bend.At(Bend.Length*N/34.);
+            const FVector Axis(100.*Sample.X,100.*Sample.Y,0.);
+            const FVector Cross(Sample.DY,-Sample.DX,0.);
+            for (const double Offset : {-160.,0.,160.})
+            {
+                const FVector P=Axis+Cross*Offset;
+                const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit,P+FVector(0.,0.,200.),
+                    P+FVector(0.,0.,70.),Static,Params);
+                const auto* Floor=Found ? Cast<UStaticMeshComponent>(Hit.GetComponent()) : nullptr;
+                if (!Floor || Floor->GetStaticMesh()!=Pavement ||
+                    Hit.ImpactPoint.Z<98. || Hit.ImpactPoint.Z>139. || Hit.ImpactNormal.Z<.97)
+                {
+                    Error=FString::Printf(TEXT("Молодёжная, поворот. Нет опоры в точке %.0f, %.0f"),P.X,P.Y);
+                    return;
+                }
+            }
+            const FVector Current=Axis+FVector(0.,0.,245.);
+            if (N && GetWorld()->SweepSingleByObjectType(Hit,Last,Current,
+                (Current-Last).Rotation().Quaternion(),Static,Box,Params))
+            {
+                Error=FString::Printf(TEXT("Молодёжная, поворот. Перекрыт проезд на шаге %d"),N);
+                return;
+            }
+            Last=Current;
         }
     }
     // Вдоль каждого бывшего крыльца. От боковой грани коробки до

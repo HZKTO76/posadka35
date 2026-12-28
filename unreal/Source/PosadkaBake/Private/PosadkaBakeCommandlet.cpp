@@ -6,6 +6,7 @@
 #include "../../Posadka35/PosadkaPanelSamples.h"
 #include "P35StreetLamps.h"
 #include "P35Porches.h"
+#include "P35NorthRoad.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
@@ -438,6 +439,7 @@ static bool Bake(const FString& File,int32& SplitCount)
     // Проверяем привязанную пару до построения коллизии и фонарей.
     // В 96-й плитке сначала применяется прежняя проверка у узла 205.
     Porches::Storage StreetStorage;
+    NorthRoad::Storage BendStorage;
     const std::string TileName=TCHAR_TO_UTF8(*Name);
     KharovskStation::Storage StationStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
@@ -462,6 +464,8 @@ static bool Bake(const FString& File,int32& SplitCount)
             Prepared=KharovskLocomotive::Prepare(TileName,MainData,PairData,Sections,LocomotiveStorage);
         else if (!StationPair.empty())
             Prepared=KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
+        else if (TileName=="city_96" || TileName=="detail_96")
+            Prepared=NorthRoad::Prepare(TileName,MainData,PairData,Sections,BendStorage);
         else
             Prepared=Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage);
         if (!Prepared)
