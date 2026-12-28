@@ -1,0 +1,5 @@
+compiler,condition,samples,mean_ms,p50_ms,p95_ms,maximum_ms,over_60Hz
+gcc,base,480,12.732,12.767,17.24,24.473,27
+gcc,ready,480,12.58,12.54,17.006,28.563,30
+clang,base,480,12.44,12.574,16.202,41.718,19
+clang,ready,480,12.562,12.463,17.47,46.499,32
