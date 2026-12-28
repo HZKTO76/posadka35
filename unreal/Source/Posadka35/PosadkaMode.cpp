@@ -617,7 +617,8 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
             const auto& Values = Item->AsArray();
             FVector Point=ReadVector(Values);
             if (bNorth && PosadkaNorthRoad::PlantOnRoad(Point.X,Point.Y)) continue;
-            if (Spruce) PosadkaNorthRoad::PlaceSpruce(Spruce,Point.X,Point.Y,Point.Z);
+            if (Spruce && !PosadkaNorthRoad::PlaceSpruce(Spruce,Point.X,Point.Y,Point.Z))
+                PosadkaNorthRoad::PlaceEdgeSpruce(Spruce,Point.X,Point.Y,Point.Z);
             Batch.Emplace(FRotator(0, Values[3]->AsNumber(), 0), Point-Center, FVector(Values[4]->AsNumber()));
         }
         Inst->AddInstances(Batch, false, false, false);
@@ -1717,7 +1718,7 @@ void APosadkaMode::CheckWorld()
         if (!Error.IsEmpty()) return;
         // Проверяем позиции на зарегистрированных экземплярах после стриминга.
         // Коллизия у елей есть только на стволе, проход коробки не видит хвою.
-        for(const auto& MoveTree:PosadkaNorthRoad::Spruces)
+        const auto VerifySpruce=[this](const PosadkaNorthRoad::SpruceMove& MoveTree)
         {
             const auto* Asset=FindModel(MoveTree.Species==9 ? TEXT("nature_9") : TEXT("nature_10"));
             const FVector OldRoot(MoveTree.OldX,MoveTree.OldY,MoveTree.OldZ);
@@ -1748,6 +1749,16 @@ void APosadkaMode::CheckWorld()
                     NewRoot.X,NewRoot.Y,Matches);
                 return;
             }
+        };
+        for(const auto& MoveTree:PosadkaNorthRoad::Spruces)
+        {
+            VerifySpruce(MoveTree);
+            if (!Error.IsEmpty()) return;
+        }
+        for(const auto& MoveTree:PosadkaNorthRoad::EdgeSpruces)
+        {
+            VerifySpruce(MoveTree);
+            if (!Error.IsEmpty()) return;
         }
         const auto* Pavement=FindModel(TEXT("city_96"));
         const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaMolodezhnaya),true,Car);
