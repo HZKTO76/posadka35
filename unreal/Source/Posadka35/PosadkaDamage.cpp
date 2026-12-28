@@ -307,9 +307,7 @@ void APosadkaCar::Repair()
 {
     if (Drive.Tyres.Overturned) Body->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
     const auto Before=Drive.Tyres;
-    Drive.Tyres={};
-    Drive.Tyres.RimRadius=Before.RimRadius;
-    Drive.Tyres.StockFlange=Before.StockFlange;
+    Drive.Tyres.Restore();
     TyreSets[Variant]=Drive.Tyres;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {

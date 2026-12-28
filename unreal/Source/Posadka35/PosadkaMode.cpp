@@ -1105,6 +1105,9 @@ void APosadkaMode::SyncWheels()
     // на каждой оси отдельно сжимается только материал шины.
     for (int32 Axle=0;Axle<2;++Axle)
     {
+        // Перекраска и сравнение в каталоге не переносят замин на другой
+        // тип обода. Состояние возвращается при отмене примерки.
+        Car->Drive.Tyres.RimDesign[Axle]=Assembly.at(PosadkaStyle::WheelKey("rims",Axle!=0));
         if (Car->SplitWheels() || !Stock[Axle])
             Car->Drive.Tyres.SetRim(Axle,Menu.Diameter(Axle!=0));
         else Car->Drive.Tyres.RimRadius[Axle]=0.;
