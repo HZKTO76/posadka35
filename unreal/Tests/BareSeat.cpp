@@ -23,7 +23,7 @@ struct Point { double R,Y; };
 struct Totals
 {
     int Factory=0,Whole=0,Catalogue=0;
-    double Error=0.;
+    double Error=0.,PlaneError=0.;
 };
 
 // Диаметр берём из комплектации, независимо от координат сетки.
@@ -45,6 +45,13 @@ void Check(const fs::path& Path,const Scales& Sizes,Totals& All)
     const bool Whole=!Wagon && Name.find("_wheel_")!=Name.npos;
     const bool Factory=Name.starts_with("stock_") && Name.find("_rim")!=Name.npos;
     if (!(Factory || Whole || Wagon || Name.starts_with("mod_rims_"))) return;
+    // Матрица каталога включает и нештатные для модели сочетания
+    // масштаба и диска. Тип берём из имени запечённого P35M.
+    using Rim=PosadkaTyres::RimPlane;
+    auto Shape=Whole ? Rim::Profile::Whole : Rim::Profile::Custom;
+    if (Name.starts_with("stock_niva_")) Shape=Rim::Profile::Niva;
+    else if (Name.starts_with("stock_steel_") || Name.starts_with("stock_alloy_")) Shape=Rim::Profile::Factory;
+    else if (Factory) Shape=Rim::Profile::Pressed;
     const int Side=Name.ends_with('r') ? 1 : -1;
     const double F=Radius(Name,Factory,Whole);
     std::ifstream Input(Path,std::ios::binary);
@@ -95,6 +102,15 @@ void Check(const fs::path& Path,const Scales& Sizes,Totals& All)
             const double H=PosadkaTyres::FlangeHeight(F,C,S,Factory,Whole);
             if (!std::isfinite(H)) throw std::runtime_error(Name+": nonfinite height");
             Worst=std::max(Worst,std::abs(Metal-H));
+            // На дороге знак наклона может смениться даже при обычном
+            // развале. Проверяем внешнюю и внутреннюю полки по отдельности.
+            double Opposite=0.;
+            for (const auto& P:Rows) Opposite=std::max(Opposite,P.R*C+P.Y*S);
+            const double In=Rim::Span(Shape,F,C,S);
+            const double Out=Rim::Span(Shape,F,C,-S);
+            const double Error=std::max(std::abs(In-Metal),std::abs(Out-Opposite));
+            if (!std::isfinite(Error) || Error>.00001) throw std::runtime_error(Name+": road projection mismatch");
+            All.PlaneError=std::max(All.PlaneError,Error);
             const double Rest=28.48*C+4.925*S-.4*Scale;
             for (double Angle:{-1.21,1.21,std::numbers::pi})
             {
@@ -132,7 +148,7 @@ try
     std::cout<<std::setprecision(10)<<"rim,profile,side,flange_cm,outer_cm,vertices,cases,max_error_mm\n";
     for (const auto& File:Files) Check(File,Sizes,All);
     if (All.Factory!=58 || All.Whole!=24 || All.Catalogue!=188) throw std::runtime_error("incomplete P35M set");
-    std::cerr<<"270 rims, "<<Sizes.size()<<" scales, 21 angles, peak "<<10.*All.Error<<" mm\n";
+    std::cerr<<"270 rims, "<<Sizes.size()<<" scales, 21 angles, peak "<<10.*All.Error<<" mm, signed road angles peak "<<10.*All.PlaneError<<" mm\n";
     return 0;
 }
 catch (const std::exception& Error)
