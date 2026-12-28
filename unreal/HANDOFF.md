@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Грунт у елей и берёз](Docs/Handoff/ForestFloor.md)** · `codex/ue56-forest-floor`. Для 50 901 ствола добавлен слой опада в MI78. Четыре пары Blender, 214 393 пробы SwiftShader. UE и RX 6600 не проверены. Далее устранить ступеньку у узла 207 и пересечения с крышами.
+
 **[Основания веток и запас на ветер](Docs/Handoff/SpruceCollar.md)** · `codex/ue56-spruce-collars` от `f903965`. [Три пары Blender](Docs/Handoff/Kharovsk/SpruceCollar/Collar.jpg). Далее проверить сопряжение с грунтом, кромку дороги и дальний план на Молодёжной по подтверждённым источникам. В UE проверить тангенсы, тени, движение и цену трёх LOD.
 
 **[Кора елей](Docs/Handoff/SpruceBark.md)** · `codex/ue56-spruce-bark` от `ad9144e`. [Крупные планы Blender](Docs/Handoff/Kharovsk/SpruceBark/Bark.jpg). Далее исправить геометрию стыка нижнего сучка со стволом и проверить фактические тангенсы UE.
