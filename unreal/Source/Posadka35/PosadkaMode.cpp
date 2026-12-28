@@ -5,6 +5,7 @@
 #include "Engine/StaticMeshSocket.h"
 #include "PosadkaFleetOrbit.h"
 #include "PosadkaCar.h"
+#include "PosadkaPanelData.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaFleet.h"
 #include "PosadkaCabin.h"
@@ -1764,6 +1765,21 @@ void APosadkaMode::CheckWorld()
              GaugeNeedles.Num()!=(I==2 && Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride")) ?
                  0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
+        // Проверка сериализации опор в редакторе и после cook. Отсутствующий
+        // по каталогу бампер или открытый моторный отсек не имеют панели.
+        for (auto* Panel:Car->Skin)
+        {
+            if (!Panel) continue;
+            auto* Mesh=Panel->GetStaticMesh();
+            const auto* DataSet=Mesh ? Cast<UPosadkaPanelData>(
+                Mesh->GetAssetUserDataOfClass(UPosadkaPanelData::StaticClass())) : nullptr;
+            if (!DataSet || DataSet->Samples.IsEmpty())
+            {
+                Error=FString::Printf(TEXT("Нет опор детали %s у машины %d. Повторите Prepare.ps1."),
+                    *GetNameSafe(Mesh),I);
+                return;
+            }
+        }
         if (!I) continue;
         const bool FactoryShell=I>=PosadkaLineup::Original ||
             !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"));
