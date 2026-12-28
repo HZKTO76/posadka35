@@ -178,6 +178,8 @@ struct Panel
     Mount Joint[4]{};
     Sheet Metal;
     Pose Axis,Lamp;
+    Vec LampGuide{};
+    double LampInset=0.;
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{},HingeArm{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false;
@@ -316,6 +318,14 @@ struct Panel
             {
                 Center={Side*Reach,S.LensY,S.LensAlong};
                 Half={S.LampHalf,.087,.057};
+                // Передние уши задают разрыв, а задняя посадка —
+                // жёсткий поворот фары при смятии передка.
+                LampInset=Model==12 ? S.LensAlong-1.5368 : Model==16 ? .08 : 0.;
+                // Наклон чашки Matiz и скос перехода с маски на крыло
+                // Lanos. Оси задаются в системе кузова (вверх — Y).
+                LampGuide=Model==12 ? Vec{Side*.23,.63,.76} :
+                    Model==16 ? Vec{Side/1.53,0.,1.} : Vec{};
+                if (LampGuide.Z>0.) LampGuide=LampGuide*(1./Norm(LampGuide));
             }
             else
             {
@@ -571,7 +581,16 @@ struct Panel
         if (Axis.Mode==2) { Fly(Dt,World && !World->Flat()?World:nullptr,World!=nullptr); return; }
         if (Id==3 || Id==4)
         {
-            PosadkaLampPose::Fit(Lamp,Center,Half,Shell);
+            PosadkaLampPose::Fit(Lamp,Center-Vec{0.,0.,LampInset},Half,Shell);
+            // Податливость ушей позволяет жёсткому блоку скользить
+            // по наклонному гнезду до разрыва. После 5 мм свободного
+            // хода проектируем смятие на направляющую без растяжения.
+            if (LampGuide.Z>0.)
+            {
+                const Vec Shift=Lamp.Origin+Lamp.Apply(Center)-Center;
+                const double Slide=std::clamp((-Shift.Z-.005)*LampGuide.Z,0.,Joint[0].Limit);
+                Lamp.Origin=Lamp.Origin+LampGuide*Slide;
+            }
             // Запоминаем ось подвеса перед разрывом последней опоры.
             Vec Pin{};
             int Pins=0;
