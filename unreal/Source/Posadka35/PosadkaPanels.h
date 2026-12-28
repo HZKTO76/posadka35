@@ -1341,8 +1341,16 @@ private:
                     // тянет за собой нижнее перо. При смятии обоих
                     // крыльев их удерживает общая поперечная опора.
                     // Зазор у подкрылка 2 см, у загиба бампера 6 см.
-                    T.Pull=I!=1 && Parts[13-I].Axis.Mode==0 ? std::max(0.,(J ? -1. : 1.)*A.Shift.Y-2.) : 0.;
                     const double Stroke=A.Shift.Length();
+                    if (I!=1 && !Parts[13-I].Axis.Mode)
+                    {
+                        T.Pull=std::max(0.,(J ? -1. : 1.)*A.Shift.Y-2.);
+                        // Сорванная облицовка больше не держит нижний конец
+                        // крыла. Он может обогнуть шину на длину свободной
+                        // полки, пока сам лист висит на задних болтах.
+                        if (Parts[1].Axis.Mode>=2)
+                            T.Pull=std::max(T.Pull,18.2*Fade(5.-Stroke,3.));
+                    }
                     T.Load=I==1 ? Fade(9.-Stroke,3.) : Fade(4.-Stroke,2.);
                     T.Cos=std::cos(A.Toe);
                     T.Sin=std::sin(A.Toe);
@@ -1386,7 +1394,8 @@ private:
             if (Radius<1.) return D;
             U=A.X/Radius;
             H=A.Z/Radius;
-            Stop=std::min(Radius+5.5,T.Radius+13.5);
+            const double Unseated=Fit.Joined ? 0. : Fade(18.2-T.Pull,9.2);
+            Stop=std::min(Radius+5.5+4.5*Unseated,T.Radius+13.5+10.5*Unseated);
         }
         const double Depth=Stop-X*U-Z*H;
         if (Depth<=0.) return D;

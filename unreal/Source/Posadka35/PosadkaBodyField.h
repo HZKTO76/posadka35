@@ -256,7 +256,10 @@ private:
     // Отношение предельных длин оценочное для сетки деформации.
     void LimitStrain(const Field& Shared,bool PlateSeat,bool Wheel,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
     {
-        const double Limit=Wheel ? (PlateSeat ? 1.25 : 1.235) : 1.31;
+        // До 9 см хода кромку поддерживает полка. Дальше учитываем
+        // дополнительную податливость крыла без бокового упора бампера.
+        const double Wing=1.235+.035*std::clamp((Pull-9.)/9.2,0.,1.);
+        const double Limit=Wheel ? (PlateSeat ? 1.25 : Wing) : 1.31;
         constexpr Point A{Spacing.X,0.,0.},B{0.,Spacing.Y,0.},C{0.,0.,Spacing.Z};
         const auto Move=[&](int I,Point P)
         {
