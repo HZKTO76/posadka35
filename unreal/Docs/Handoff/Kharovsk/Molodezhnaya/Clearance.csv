@@ -1,0 +1,3 @@
+version,station_min,station_max,width,min_z,max_z,solid,detail,solid_end,detail_end,solid_middle,detail_middle,solid_sweep,detail_sweep,wall_hits,road_min_z,road_max_z,trunk_gap,solid_min_y,detail_min_y
+before,-12.0,0.0,6.5,1.45,3.75,23,66,16,60,8,14,4,6,8,1.2887365079448503,1.3699403822267957,1.7519446206702685,0.0,0.0
+after,-12.0,0.0,6.5,1.45,3.75,7,6,0,0,0,0,0,0,0,1.2887365079448503,1.3699403822267957,1.7519446206702685,2.2108588441979458,2.155849399340826
