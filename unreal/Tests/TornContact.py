@@ -39,7 +39,7 @@ def seated(p, q, normal, height, drop, flange, side, weight):
     return result
 
 
-def run(root, rows, model, side):
+def run(root, rows, model, side, *, dense=False):
     name = f"stock_{PROFILES[model]}_tyre_{'r' if side > 0 else 'l'}"
     vertices, faces = mesh(root/(name+".p35"))
     p, indices = np.unique(vertices[:, :3], axis=0, return_inverse=True)
@@ -48,7 +48,7 @@ def run(root, rows, model, side):
     ref = normals(p, f)
     valid = np.linalg.norm(ref, axis=1) > 1.e-6
     active = model != 17  # In this fixture only 17 has the expedition tyres.
-    count = added = local = 0
+    count = added = local = world_turns = local_turns = 0
     low = new = movement = 0.
     for row in rows:
         if row["id"] != model or row["side"] != side:
@@ -65,34 +65,63 @@ def run(root, rows, model, side):
         before = normals(q, f)*ref
         after = normals(v, f)*ref
         metric = np.array([scale*width, scale**2, scale*width])**2
-        added += np.count_nonzero(valid & (before@metric >= 0.) & (after@metric < 0.))
-        local += np.count_nonzero(valid & (before.sum(1) >= 0.) & (after.sum(1) < 0.))
+        world_mask = valid & (after@metric < 0.)
+        local_mask = valid & (after.sum(1) < 0.)
+        added += np.count_nonzero(world_mask & (before@metric >= 0.))
+        local += np.count_nonzero(local_mask & (before.sum(1) >= 0.))
+        world_turns += np.count_nonzero(world_mask)
+        local_turns += np.count_nonzero(local_mask)
         low = min(low, 10.*(q[used]@normal+height).min())
         new = min(new, 10.*(v[used]@normal+height).min())
         movement = max(movement, 10.*np.linalg.norm((v[used]-p[used])*dims, axis=1).max())
         count += 1
-    return [model, name, count, int(active), low, new, local, added, movement]
+    result = [model, name, count, int(active), low, new, local, added, movement]
+    if dense:
+        result.extend((local_turns, world_turns))
+    return result
+
+
+def check_steps(rows):
+    ticks = {}
+    for row in rows:
+        key = (row["side"], row["wet"], row["camber"])
+        if key in ticks and row["tick"] != ticks[key]+1:
+            raise ValueError(f"Skipped or duplicated step on {key}")
+        ticks[key] = row["tick"]
+    if len(ticks) != 12 or len(rows) < 4000:
+        raise ValueError("Incomplete dense R14 replay")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cut", type=Path)
     parser.add_argument("poses", type=Path)
+    parser.add_argument("--short-wall", action="store_true",
+                        help="use all steps of ReleaseActor.py --dense 16 for the R14 regression")
     args = parser.parse_args()
     with args.poses.open() as source:
         rows = [{k:float(v) for k,v in row.items()} for row in csv.DictReader(source)]
     cases = {(x["id"],x["side"],x["wet"],x["camber"]) for x in rows}
-    if len(cases) != len(PROFILES)*12 or not all(.82 <= x["wear"] < 1. for x in rows):
+    models = (16,) if args.short_wall else tuple(PROFILES)
+    expected = {(m,s,w,c) for m in models for s in (-1,1) for w in (0,1) for c in (0,10,20)}
+    if args.short_wall:
+        check_steps(rows)
+    if cases != expected or not all(.82 <= x["wear"] < 1. for x in rows):
         raise ValueError("Missing phases or incomplete fixture")
     table = csv.writer(sys.stdout, lineterminator="\n")
-    table.writerow(("id","mesh","steps","active","old_min_mm","new_min_mm","added_local","added_world","max_wpo_mm"))
+    fields = ["id","mesh","steps","active","old_min_mm","new_min_mm","added_local","added_world","max_wpo_mm"]
+    if args.short_wall:
+        fields.extend(("local_turns","world_turns"))
+    table.writerow(fields)
     bad = []
-    for model in PROFILES:
+    for model in models:
         for side in (-1, 1):
-            rec = run(args.cut, rows, model, side)
+            rec = run(args.cut, rows, model, side, dense=args.short_wall)
             table.writerow(rec)
             sys.stdout.flush()
-            if (not rec[2] or rec[6] or rec[7] or rec[8]>120. or
+            # Count surviving reversals as well as those added by the road correction.
+            # Observed upper bound for either R14 side at a zero-angle split.
+            if (args.short_wall and max(rec[9:]) > 70) or (not rec[2] or rec[6] or rec[7] or rec[8]>120. or
                     (rec[3] and not rec[4] < -4. <= rec[5] <= -3.)):
                 bad.append(rec)
     if bad:
