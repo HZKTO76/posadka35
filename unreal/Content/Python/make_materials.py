@@ -464,6 +464,17 @@ float push = max(0.,gapCM)+.125*widthCM*freeWall*tread*rolling*rolling;
 if (PatchHeel > .5)
     push += .002*(1.-smoothstep(.65,1.,TearAmount))*smoothstep(0.,3.,riseCM)
           * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
+// Across the Samara tread a fully split casing can lose its last
+// radial slope during the transition from free fall to the road.
+// Keep only a small taper, away from the axis and the stamped wall.
+if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
+    TearAmount >= 1. && radius > 27.5 && wallY < 7.25)
+{
+    float depth = floorCM*length(road.N.xz)+10.23*abs(road.N.y)-road.Height;
+    float edge = smoothstep(0.,.03,PatchWeight)*(1.-smoothstep(0.,.4,depth));
+    push += .001*edge*smoothstep(0.,2.4,riseCM)
+          * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
+}
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
