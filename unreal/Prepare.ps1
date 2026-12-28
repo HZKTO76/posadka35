@@ -510,6 +510,7 @@ $PythonScript = $Script.Replace('\', '/')
 Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$($Materials.Count)\b" @('-run=pythonscript', ('-script="' + $PythonScript + '"'))
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimcards.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimmarks.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_tree_cells.uasset")
 if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uasset") -or
     -not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\Materials\M_Road.uasset")) {
     throw 'Weather collection or road material is missing.'
