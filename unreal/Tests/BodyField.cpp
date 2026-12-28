@@ -1,6 +1,7 @@
 // Запись точных полей UE для контрольной визуализации без видеокарты.
 #include "../Source/Posadka35/PosadkaSoft.h"
 #include "../Source/Posadka35/PosadkaBench.h"
+#include <array>
 #include <cassert>
 #include <cstdlib>
 #include <fstream>
@@ -98,10 +99,53 @@ static void Scrapes(const Body& B,Field& F)
     assert(F.Update(B.Rest()) && F.At(Back).Length()==0);
 }
 
+// Тот же косой удар с частотой подачи кадров от 30 до 180 Гц.
+// На общих отметках времени проверяем вектор смятия и разрыв связей.
+// Воспроизведение в Blender: --bake saray.soft hit.bin 180 91 .22 .58 2.15 0 0 -1 16 .16 -12
+static void ObliqueRebound(Body& B,Field& F)
+{
+    constexpr Point Corner{201.,-75.,56.};
+    std::array<Point,15> Reference{};
+    std::array<int,15> Breaks{};
+    for (int Hz:{180,120,60,30})
+    {
+        B.Reset();
+        B.Hit({.22,.58,2.15},{0,0,-1},16.,.16,-12.);
+        double Peak=0.;
+        for (int I=1;I<=Hz/2;++I)
+        {
+            B.Step(1./Hz);
+            assert(F.Update(B.Positions()));
+            const auto P=F.At(Corner);
+            Peak=std::max(Peak,-P.X);
+            if (I%(Hz/30)) continue;
+            const auto K=I/(Hz/30)-1;
+            if (Hz==180)
+            {
+                Reference[K]=P;
+                Breaks[K]=B.BrokenBeams();
+            }
+            else
+            {
+                assert((P-Reference[K]).Length()<1.e-4);
+                assert(B.BrokenBeams()==Breaks[K]);
+            }
+        }
+        const double Permanent=-F.At(Corner).X;
+        assert(!B.Active() && B.BrokenBeams()>0);
+        assert(Permanent>30. && Peak>Permanent+6. && Peak<85.);
+        std::cout<<"Oblique 72 km/h at "<<Hz<<" Hz, sampled peak "<<Peak
+                 <<" cm, residual "<<Permanent<<" cm, broken "<<B.BrokenBeams()<<"\n";
+    }
+    B.Reset();
+    assert(F.Update(B.Positions()));
+}
+
 static void Test(Body& B, Field& F)
 {
     Sheet(B,F);
     Scrapes(B,F);
+    ObliqueRebound(B,F);
     assert(F.Update(B.Rest()));
     for (const auto& P:F.Texels) assert(P.A==0);
     const Point Corner{215,-78,90};
