@@ -10,15 +10,16 @@ code = next(ast.literal_eval(node.value) for node in ast.parse(materials.read_te
             if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
             and node.targets[0].id == "TYRE_CONTACT")
 source = """
-cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; };
+cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; };
 float3 WPO(float3 LocalCM, float3 UpAxis, float Stamped, float InkCM,
-           float DropCM, float TearAmount, float TearAngle, float TearSide, float FlangeCM)
+           float DropCM, float TearAmount, float TearAngle, float TearSide, float FlangeCM,
+           float BeadShift, float BeadAngle, float BeadArc)
 {
 """ + code + """
 }
 float4 main(float3 p : POSITION) : SV_Position
 {
-    return float4(p + WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim),1.);
+    return float4(p + WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z),1.);
 }
 """
 with tempfile.TemporaryDirectory() as folder:

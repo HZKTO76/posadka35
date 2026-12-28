@@ -189,6 +189,10 @@ void APosadkaCar::FitTyre(int32 Corner)
                 Part->SetCustomPrimitiveDataFloat(2,float(Cord.Angle));
                 Part->SetCustomPrimitiveDataFloat(3,Corner%2 ? 1.f : -1.f);
                 Part->SetCustomPrimitiveDataFloat(4,float(Flange>0. ? Flange : 19.1));
+                const auto& Bead=Drive.Tyres.Bead[Corner];
+                Part->SetCustomPrimitiveDataFloat(5,float(Bead.Shift));
+                Part->SetCustomPrimitiveDataFloat(6,float(Bead.Angle));
+                Part->SetCustomPrimitiveDataFloat(7,float(Bead.Arc));
             }
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
@@ -261,6 +265,9 @@ void APosadkaCar::SetParked(bool bNewParked)
     Drive = {};
     Arches={};
     Drive.Tyres=Tyres;
+    TyreAudio.Reset(Drive.Tyres);
+    // Сохраняем сошедший борт, но снимаем кратковременный упругий отжим.
+    for (auto& Seat:Drive.Tyres.Bead) Seat.FlexJ=0.;
     Drive.AllWheelDrive=PosadkaLineup::Offroad(Variant);
     Drive.MassHeight=Drive.AllWheelDrive ? .72 : Variant==19 ? .47 : .53;
     Drive.Spec=PosadkaLineup::Cars[Variant].Spec;
@@ -555,6 +562,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
     MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
+    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius);
 }
 
 void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
@@ -721,6 +729,9 @@ void APosadkaCar::UpdateMotor()
         Mixer.Mix(Buffer + Count, Drive, bGrounded);
         Count += Size;
     }
+    static_assert(PosadkaSound::TyreNoise::Rate==PosadkaDrive::Motor::Rate);
+    static_assert(PosadkaSound::TyreNoise::Rate*PosadkaDrive::StepTime==PosadkaSound::TyreNoise::Samples);
+    TyreAudio.Mix(Buffer,Count);
     ImpactAudio.Mix(Buffer, Count);
     if (Count) MotorWave->QueueAudio(reinterpret_cast<const uint8*>(Buffer), Count * static_cast<int32>(sizeof(int16)));
     if (bStarting) MotorAudio->Play();

@@ -19,7 +19,8 @@ def dot(a,b):
     return a[...,0]*b[0]+a[...,1]*b[1]
 
 
-def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True):
+def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
+           bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -29,17 +30,28 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True):
     floor=28.48-drop
     push=np.maximum(0.,bottom-floor)
     wall=smooth(floor-3.5,floor+1.1,bottom)
-    bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y))
+    bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y)-ink_cm)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
-    if amount<=0 or flange<1.:return seat
-    face=np.sign(side)
+    if (amount<=0. and bead_shift==0.) or flange<1.:return seat
     axis=np.array([np.cos(angle),np.sin(angle)])
     tangent=np.array([-axis[1],axis[0]])
     rad=np.hypot(p[:,0],p[:,1])
-    use=(face*y>5.)&(dot(p,axis)>=.82*rad)&(rad>flange)
+    torn=(side*y>5.)&(dot(p,axis)>=.82*rad)&(rad>flange)
+    slipped=(np.sign(bead_shift)*y>5.)
+    use=torn|slipped
     p=p[use]
     y=y[use]
-    load=np.clip(amount,0.,1.)*smooth(5.,8.,face*y)
+    face=np.sign(y)
+    load=np.clip(amount,0.,1.)*smooth(5.,8.,abs(y)-ink_cm)*torn[use]
+    # At the bead only the selected side can slip. Keep the footprint fixed.
+    retreat=2.5*np.clip(bead_shift,-1.,1.)*smooth(5.,7.,abs(y)-ink_cm)*slipped[use]
+    arc=np.clip(bead_arc,.45,pi)
+    shallow=stamped and 20.<flange<21.
+    inner=arc-(min(.93*arc,.72) if shallow else min(.52*arc,.45))
+    closure=smooth(pi-pi/24.,pi,arc)
+    arc_start=np.cos(arc)
+    arc_end=np.cos(inner)
+    bead=np.array([np.cos(bead_angle),np.sin(bead_angle)])
     def fold(q):
         r=np.hypot(q[:,0],q[:,1])
         h=np.clip((r-flange)/max(1.,28.48-flange),0.,1.)
@@ -49,7 +61,15 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True):
         height=1.48*(1.-smooth(0.,3.9,abs(s-2.1)))-.81*(1.-smooth(0.,3.1,abs(s+1.45)))+.51*(1.-smooth(0.,3.5,abs(s+5.2)))
         split=np.clip(s*.43,-1.,1.)*(1.-smooth(2.,7.,abs(s)))
         pull=.49*split[:,None]*tangent-.55*axis*(1.-smooth(0.,5.,abs(s)))[:,None]
-        return w[:,None]*np.column_stack((pull[:,0],face*height,pull[:,1]))
+        shape=w[:,None]*np.column_stack((pull[:,0],face*height,pull[:,1]))
+        if bead_shift!=0.:
+            lobe=closure+(1.-closure)*smooth(arc_start,arc_end,dot(q,bead)/np.maximum(.001,r))
+            heel=3.6*(1.-smooth(-.2,.20,r-flange))
+            motion=lobe*(1.-smooth(.02 if shallow else .05,.79,h))*smooth(1.5,4.6,floor-dot(q,down)+heel)
+            support=1. if shallow else 1.-smooth(4.6,8.,floor-dot(q,down))
+            motion*=1.-.36*smooth(-.17,.42,r-flange)*support
+            shape=np.column_stack((shape,motion))
+        return shape
     delta=fold(p)
     if stamped:
         rings=np.array([19.7 if flange<20. else 20.728668,23.11,23.796,26.148] if flange<21. else [22.7,24.76,25.236,26.868])
@@ -85,12 +105,19 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True):
              local[:,0,None]*fold(start+direction*step1)+
              local[:,1,None]*fold(start+direction*step2))
         delta[valid]=add[valid]
-    seat[use]+=load[:,None]*delta
+    seat[use]+=load[:,None]*delta[:,:3]
+    if bead_shift!=0.:
+        slip=retreat*delta[:,3]
+        seat[use,1]-=slip
+        r=rad[use]
+        lift=.05*smooth(0.,.30,abs(slip)/2.5)*(1.-smooth(-.18,.20,r-flange))
+        lift=np.maximum(0.,np.minimum(lift,floor-bottom[use]-.25))
+        seat[use]+=np.column_stack((p[:,0],np.zeros_like(r),p[:,1]))*(lift/np.maximum(.001,r))[:,None]
     return seat
 
 
 
-ORIG = Path(sys.argv[1])
+ORIG = Path(sys.argv[1]) if __name__=="__main__" else None
 ALLOY=np.array([22.7,24.76,25.236,26.868])
 TALL=np.array([19.7,23.11,23.796,26.148])
 DEPTH=np.array([8.3125,8.925,8.75,8.6625])
@@ -157,6 +184,56 @@ def stamp_faces(tri,ink):
     return use,cand[rows,k][use],local[use]
 
 
+def bead_check(path,p,ids,tri,marks,k,w,side,flange):
+    # Include all triangles, even the heel, tread and raised lettering.
+    nodes,rev=np.unique(p,axis=0,return_inverse=True)
+    faces=rev.reshape(-1)[ids]
+    index=cKDTree(nodes)
+    support=index.query(tri)[1]
+    stamps=index.query(marks)[1]
+    xz=nodes[:,[0,2]]
+    radius=np.linalg.norm(xz,axis=1)
+    bead=abs(radius-flange+.2)<.001
+    assert bead.sum()>=96,path
+    def normal(q):
+        a,b,c=(nodes+q)[faces].transpose(1,0,2)
+        return np.cross(b-a,c-a)
+    inv=0
+    ink=ground=travel=peak=0.
+    deflated=28.08-flange-.35
+    # First case is the stand shot. Second is a short arc over a compressed
+    # shoulder, oblique to the gravity vector and straddling a segment seam.
+    cases=[(deflated,.7,-.68,(0.,-1.),.52,side),
+           (deflated,-2.996,2.357,(-.886075,.463543),.45,side)]
+    for i,a in enumerate(np.linspace(-pi,pi,6,endpoint=False)):
+        for arc,sign,d in ((.45,side,deflated),(1.2,-side,deflated),(.98,.55*side,0.),(pi-.055,side,deflated),(pi,side,deflated)):
+            b=a+(i%3)*1.33
+            cases.append((d,a+.23,a,(np.cos(b),np.sin(b)),arc,sign))
+    for d,a,b,down,arc,shift in cases:
+        base=offset(nodes,d,1.,a,side,flange,down)
+        after=offset(nodes,d,1.,a,side,flange,down,True,shift,b,arc)
+        delta=after-base
+        inv+=int(np.sum((normal(base)*normal(after)).sum(axis=1)<-1.e-11))
+        ink=max(ink,10.*np.linalg.norm(delta[stamps]-(delta[support[k]]*w[:,:,None]).sum(axis=1),axis=1).max())
+        # The heel has no stamped interpolation. Check the angular cut-off
+        # there, and verify that the opposite side never moves anywhere.
+        outside=(arc<=pi-pi/24.)&(dot(xz,(np.cos(b),np.sin(b)))<radius*(np.cos(arc)-1.e-6))
+        assert not np.any(delta[(bead&outside)|(shift*nodes[:,1]<=0.)]),path
+        toward=-np.sign(shift)*delta[bead&(shift*nodes[:,1]>0.),1]*10.
+        assert toward.min()>=0. and toward.max()<=25.00001*abs(shift),path
+        if arc==pi:assert toward.min()>24.9,(path,toward.min())
+        travel=max(travel,toward.max())
+        # Ground plane is stationary in world space as the mesh turns.
+        before=dot((nodes+base)[:,[0,2]],down)
+        moved=dot((nodes+after)[:,[0,2]],down)
+        ground=max(ground,10.*abs(before.max()-moved.max()))
+        # Conservative bound using the Niva radial scale on every model.
+        peak=max(peak,np.linalg.norm(after*(34.32/28.08,1.,34.32/28.08),axis=1).max())
+    assert inv==0 and ink<.0001 and ground<1.e-5 and peak<=12. and travel>24.99,(path,inv,ink,ground,peak,travel)
+    return dict(bead_states=len(cases),bead_inversions=inv,bead_stamp_mm=ink,
+                bead_ground_mm=ground,bead_travel_mm=travel,wpo_bound_cm=peak)
+
+
 def one(path):
     side=-1 if path.stem.endswith('_l') else 1
     v,ids=mesh(path)
@@ -211,12 +288,14 @@ def one(path):
                 peak=max(peak,np.linalg.norm(real-(disp[k]*w[:,:,None]).sum(axis=1),axis=1).max()*10.)
     assert len(tri)==4608 and loose==0 and centre_dist<1.e-4 and len(marks)>2100,path
     assert cases==96 and inv==0 and peak<.0001 and drift<1.e-5,(path,inv,peak,drift)
-    return dict(name=path.stem,vertices=len(v),triangles=len(ids),wall_faces=len(tri),unsupported_edges=loose,missing_centroid_mm=centre_dist,marks=len(marks),states=cases,inversions=inv,ground_drift_mm=drift,max_stamp_drift_mm=peak)
+    return dict(name=path.stem,vertices=len(v),triangles=len(ids),wall_faces=len(tri),unsupported_edges=loose,missing_centroid_mm=centre_dist,marks=len(marks),states=cases,inversions=inv,ground_drift_mm=drift,max_stamp_drift_mm=peak,
+                **bead_check(path,p,ids,tri,marks,k,w,side,flange))
 
 
-cohort=sorted(Path(sys.argv[2]).glob('stock_*_tyre_[lr].p35'))
-assert len(cohort)==16,len(cohort)
-for j,path in enumerate(cohort):
-    r=one(path)
-    if j==0:print(','.join(r),flush=True)
-    print(','.join(str(round(v,8)) if isinstance(v,float) else str(v) for v in r.values()),flush=True)
+if __name__=="__main__":
+    cohort=sorted(Path(sys.argv[2]).glob('stock_*_tyre_[lr].p35'))
+    assert len(cohort)==16,len(cohort)
+    for j,path in enumerate(cohort):
+        r=one(path)
+        if j==0:print(','.join(r),flush=True)
+        print(','.join(str(round(v,8)) if isinstance(v,float) else str(v) for v in r.values()),flush=True)

@@ -12,6 +12,7 @@
 #include "PosadkaWheelhouse.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaCrashSound.h"
+#include "PosadkaTyreSound.h"
 #include "PosadkaCar.generated.h"
 
 class UPosadkaHero;
@@ -145,6 +146,7 @@ private:
     void DrawSparks();
     void SyncPanels();
     PosadkaSound::Impact ImpactAudio;
+    PosadkaSound::TyreNoise TyreAudio;
     UPROPERTY(Transient) UTexture2D* CrashField = nullptr;
     bool bSlowImpact = false;
     double ImpactCooldown = 0;

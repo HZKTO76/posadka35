@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Сход борта шины и звук повреждения](Docs/Handoff/Bead.md)** · ветка `codex/ue56-tyre-bead` поверх `a62f6ed`. [Два ракурса в Blender](Docs/Handoff/Bead/Bead.jpg), [заезд по данным C++](Docs/Handoff/Bead/TyreRun.mp4) и 5 760 прогонов. Дальше пересобрать материалы в UE 5.6 и проверить вращение, смену колёс, ремонт, звук и затраты на RX 6600.
+
 **[Разрушение шин и зажатие в арке](Docs/Handoff/Tyres.md)** · ветка `codex/ue56-wheelhouse`. Удар, перегрузка, утечка и отдельная деформация боковины игрока. [Сравнение ВАЗ-2114 в Blender](Docs/Handoff/Tyres/Tyre.jpg) и [576 прогонов C++](Docs/Handoff/Tyres/ArchStrike.csv). Следующий шаг — пересборка материалов и проверка в UE 5.6 под Windows.
 
 **[Крыло и передняя дверь](Docs/Handoff/Seam.md)** · ветка `codex/ue56-wing-seam`, код до `8176a30`. [Обновлённое сравнение удара](Docs/Handoff/Seam/Impact.mp4) в Blender, 24 модели и замеры CPU. Далее проверить основу арки, косой удар, отрыв облицовки и реальную сборку Win64.

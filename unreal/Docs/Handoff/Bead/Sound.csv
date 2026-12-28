@@ -1,0 +1,4 @@
+scenario,peak_dbfs,rms_0_100ms_dbfs,rms_2_3s_dbfs,rms_5_6s_dbfs
+spike,-11.07,-39.55,-42.28,-44.58
+sidewall,-5.26,-23.80,-36.32,-40.06
+kerb,-5.26,-23.76,-51.60,-inf

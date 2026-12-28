@@ -208,10 +208,11 @@ return float3(value*PigmentGain, roadRough, 1.0-relief);
 # узкая боковина большого диска не меняла высоту клейма пресс-формы.
 # CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
 # в радианах до вращения, 3 — знак Y боковины, 4 — радиус фланца в см сетки.
-# Внизу протектор опирается на плоскость, резина у обода остаётся на месте.
+# CPD 5 — доля схода борта со знаком Y, 6 — середина дуги, 7 — её полуугол.
+# Углы в радианах. Обод — отдельная секция, на него этот WPO не действует.
 # Локальное направление вниз вращается против спиц вместе с локальными осями.
 TYRE_CONTACT = r"""
-[branch] if (DropCM <= 0.0 && TearAmount <= 0.) return float3(0.,0.,0.);
+[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0.) return float3(0.,0.,0.);
 float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
@@ -223,17 +224,32 @@ float side = smoothstep(4.,8.6,wallY);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
-// TearAngle is fixed to the rubber, while down rotates with respect to it.
-float face = sign(TearSide);
-[branch] if (TearAmount <= 0. || FlangeCM < 1. || face*LocalCM.y <= 5.) return seat;
-float2 axis = float2(cos(TearAngle),sin(TearAngle));
+// The tear and the unseated bead can be on different sides of the tyre.
+float face = sign(LocalCM.y);
 float2 p = LocalCM.xz;
 float radius = length(p);
-[branch] if (dot(p,axis) < .82*radius || radius <= FlangeCM) return seat;
+float2 axis = float2(cos(TearAngle),sin(TearAngle));
 float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
+if (face*TearSide <= 0. || dot(p,axis) < .82*radius || radius <= FlangeCM) load = 0.;
+float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
+[branch] if (FlangeCM < 1. || (load <= 0. && retreat == 0.)) return seat;
+
+// Test the arc in wheel space without a seam at ±pi. A completely
+// unseated tyre has no remaining fastened interval on this side.
+const float halfTurn = 3.141592654;
+float arc = clamp(BeadArc,.45,halfTurn);
+// R14 has a shallow first shoulder (3.6 mm instead of 6 mm).
+// Spread the bend over a larger angle while keeping the same bead travel.
+bool shallow = Stamped > .5 && FlangeCM > 20. && FlangeCM < 21.;
+float innerArc = arc-(shallow ? min(.93*arc,.72) : min(.52*arc,.45));
+float4 sector = float4(cos(BeadAngle),sin(BeadAngle),cos(arc),cos(innerArc));
+// Release the last hold gradually within one mesh segment. Narrowing
+// the angular ramp any further folds the triangles at the antipode.
+float closure = smoothstep(halfTurn-halfTurn/24.,halfTurn,arc);
 struct TearShape
 {
-    float3 Offset(float2 q, float2 cut, float lip, float faceY, float2 gravity, float ground)
+    float4 Offset(float2 q, float2 cut, float lip, float faceY, float2 gravity, float ground,
+                  bool shortWall, float4 arcMask, float closeArc)
     {
         // Stop before the tread footprint, bead and opposite shoulder.
         float r = length(q);
@@ -249,7 +265,29 @@ struct TearShape
                    + .51*(1.-smoothstep(0.,3.5,abs(s+5.2)));
         float split = clamp(s*.43,-1.,1.)*(1.-smoothstep(2.,7.,abs(s)));
         float2 pull = .49*split*along-.55*cut*(1.-smoothstep(0.,5.,abs(s)));
-        return w*float3(pull.x,faceY*fold,pull.y);
+        float3 delta = w*float3(pull.x,faceY*fold,pull.y);
+        // The heel slips inwards on its seat. Keep the shoulder supported
+        // by the belt and leave flattened triangles at the footprint alone.
+        float lobe = smoothstep(arcMask.z,arcMask.w,dot(q,arcMask.xy)/max(.001,r));
+        lobe = lerp(lobe,1.,closeArc);
+        float heel = 3.6*(1.-smoothstep(-.2,.20,r-lip));
+        float slide = lobe*(1.-smoothstep(shortWall ? .02 : .05,.79,h))
+                          *smoothstep(1.5,4.6,clearance+heel);
+        // Limit the inward fold across the first shoulder near the road.
+        float support = shortWall ? 1. : 1.-smoothstep(4.6,8.,clearance);
+        slide *= 1.-.36*smoothstep(-.17,.42,r-lip)*support;
+        return float4(delta,slide);
+    }
+    float3 Displace(float4 motion, float tear, float retreatCM, float2 q,
+                    float r, float lip, float clearance)
+    {
+        float3 delta = tear*motion.xyz;
+        float slip = retreatCM*motion.w;
+        delta.y -= slip;
+        // Compensate the 48-segment chord (~0.4 mm) over the rim barrel.
+        float lift = .05*smoothstep(0.,.30,abs(slip)/2.5)*(1.-smoothstep(-.18,.20,r-lip));
+        delta.xz += q * (max(0.,min(lift,clearance-.25))/max(.001,r));
+        return delta;
     }
 };
 TearShape crease;
@@ -289,13 +327,15 @@ TearShape crease;
             dv = -dv;
         }
         else o += cell.x*du+cell.y*dv;
-        float3 baseDelta = crease.Offset(o,axis,FlangeCM,face,down,floorCM);
-        float3 b = crease.Offset(o+du,axis,FlangeCM,face,down,floorCM);
-        float3 c = crease.Offset(o+dv,axis,FlangeCM,face,down,floorCM);
-        return seat+load*((1.-f.x-f.y)*baseDelta+f.x*b+f.y*c);
+        float4 baseDelta = crease.Offset(o,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+        float4 b = crease.Offset(o+du,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+        float4 c = crease.Offset(o+dv,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+        float4 motion = (1.-f.x-f.y)*baseDelta+f.x*b+f.y*c;
+        return seat+crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
     }
 }
-return seat+load*crease.Offset(p,axis,FlangeCM,face,down,floorCM);
+float4 direct = crease.Offset(p,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+return seat+crease.Displace(direct,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2161,7 +2201,8 @@ return float2(SourceRough, SourceMetal);""",
         # Печать в модульном комплекте выступает над боковиной на 0,85 мм.
         ink = node(ue.MaterialExpressionConstant, -1970, 2570, r=.085 if kind == "TyrePrint" else 0.)
         pins = dict(LocalCM=local_cm, UpAxis=axis, Stamped=stamped, InkCM=ink)
-        for index, key in enumerate(("DropCM", "TearAmount", "TearAngle", "TearSide", "FlangeCM")):
+        for index, key in enumerate(("DropCM", "TearAmount", "TearAngle", "TearSide", "FlangeCM",
+                                     "BeadShift", "BeadAngle", "BeadArc")):
             pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                              parameter_name=key, default_value=0., use_custom_primitive_data=True,
                              primitive_data_index=index)

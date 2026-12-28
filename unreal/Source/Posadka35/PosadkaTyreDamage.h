@@ -2,6 +2,7 @@
 // Все величины в СИ. Интегрируется с частотой шасси, отдельно от кадров.
 #pragma once
 #include "PosadkaTyreFailure.h"
+#include "PosadkaTyreBead.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,6 +23,7 @@ struct Damage
         return true;
     }
     std::array<Casing,4> Carcass{};
+    std::array<BeadSeat,4> Bead{};
     bool Damaged() const
     {
         return Mask || std::any_of(Carcass.begin(),Carcass.end(),[](const auto& C){ return C.Fatigue>=.01; });
@@ -66,10 +68,10 @@ struct Damage
     double Collapse(int I) const
     {
         const double Rim=Flange(I);
-        const double Extra=Rim>0. ? .16*Carcass[I].Tear : 0.;
+        const double Extra=Rim>0. ? .16*std::max(Carcass[I].Tear,Bead[I].Loss()) : 0.;
         return std::min((.215+Extra*Flat(I))*Flat(I),1.-(Rim+.35)/28.08);
     }
-    double Grip(int I) const { return 1.-.79*Flat(I); }
+    double Grip(int I) const { return (1.-.79*Flat(I))*(1.-.45*Bead[I].Loss()); }
     void Leak(double Dt,double Speed)
     {
         for (int I=0;I<4;++I)
@@ -77,7 +79,8 @@ struct Damage
             {
                 // Саморез или шип оставляет узкий канал. Разрыв корда
                 // открывает большой разрез, в том числе на уже проколотом колесе.
-                const double Flow=.54+.041*std::min(52.,std::abs(Speed))+18.*Carcass[I].Tear;
+                const double Flow=.54+.041*std::min(52.,std::abs(Speed))+
+                    18.*Carcass[I].Tear+24.*std::abs(Bead[I].Shift);
                 Air[I]=std::max(0.,Air[I]-Dt*Flow*std::sqrt(Air[I]));
             }
     }
@@ -87,7 +90,7 @@ struct Damage
         Resistance R;
         for (int I=0;I<4;++I)
         {
-            const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*(.24+.012*std::abs(U));
+            const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*(.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
             R.Drag+=A;
             R.Torque+=(I%2 ? A : -A)*(I<2 ? FrontArm : RearArm);
         }
