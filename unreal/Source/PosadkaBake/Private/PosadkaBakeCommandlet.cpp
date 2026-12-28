@@ -7,6 +7,7 @@
 #include "P35StreetLamps.h"
 #include "P35Porches.h"
 #include "P35NorthRoad.h"
+#include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
@@ -97,7 +98,7 @@ static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Att
 static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
                      TArray<uint8>* ReleaseAfterCopy=nullptr,
                      WheelTrim::RimHub::Mount Mount={},bool bStockWheel=false,
-                     const FRefinedSection* BrakeLOD=nullptr)
+                     const FRefinedSection* BrakeLOD=nullptr,const Spruce::Tree* SpruceLODs=nullptr)
 {
     const FString Asset = TEXT("SM_") + Name;
     const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
@@ -200,7 +201,9 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         else if (Hole) Mesh->RemoveSocket(Hole);
     }
     if (BrakeLOD && (Sections.size()!=1 || Sections[0].Material!=1 || BrakeLOD->Indices.empty())) return false;
-    Mesh->SetNumSourceModels(BrakeLOD ? 2 : 1);
+    if (SpruceLODs && (BrakeLOD || Sections.size()!=2 || Sections[0].Material!=61 ||
+        Sections[1].Material!=62 || !Spruce::Species(TCHAR_TO_UTF8(*Name)))) return false;
+    Mesh->SetNumSourceModels(SpruceLODs ? 3 : BrakeLOD ? 2 : 1);
     Mesh->GetStaticMaterials().Reset();
     Mesh->GetSectionInfoMap().Clear();
     Mesh->GetOriginalSectionInfoMap().Clear();
@@ -283,6 +286,35 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         Mesh->GetSourceModel(0).ScreenSize.Default=1.f;
         Mesh->GetSourceModel(1).ScreenSize.Default=.05f;
     }
+    if (SpruceLODs)
+    {
+        // Автоупрощение рвёт маску хвои. Сохраняем обе исходные секции
+        // и их порядок, загружаем стволы и сучья нужной детализации.
+        Mesh->bAutoComputeLODScreenSize=false;
+        Mesh->GetSourceModel(0).ScreenSize.Default=Spruce::Screen[0];
+        for (int32 Lod=1;Lod<3;++Lod)
+        {
+            FMeshDescription TreeDescription;
+            FStaticMeshAttributes TreeAttributes(TreeDescription);
+            TreeAttributes.Register(false);
+            TreeAttributes.GetVertexInstanceUVs().SetNumChannels(1);
+            const auto Parts=(*SpruceLODs)[Lod].Parts();
+            for (int32 Part=0;Part<2;++Part)
+            {
+                AddSection(TreeDescription,TreeAttributes,Parts[Part],Mesh->GetStaticMaterials()[Part].MaterialSlotName);
+                FMeshSectionInfo TreeInfo(Part);
+                TreeInfo.bEnableCollision=false;
+                Mesh->GetSectionInfoMap().Set(Lod,Part,TreeInfo);
+                Mesh->GetOriginalSectionInfoMap().Set(Lod,Part,TreeInfo);
+            }
+            if (!Mesh->CreateMeshDescription(Lod,MoveTemp(TreeDescription))) return false;
+            Mesh->CommitMeshDescription(Lod,UStaticMesh::FCommitMeshDescriptionParams());
+            auto& TreeModel=Mesh->GetSourceModel(Lod);
+            TreeModel.BuildSettings=Settings;
+            TreeModel.ReductionSettings.BaseLODModel=Lod;
+            TreeModel.ScreenSize.Default=Spruce::Screen[Lod];
+        }
+    }
     Mesh->SetLightMapCoordinateIndex(0);
     // В Win64 при первом разрыве копируем треугольники боковины из
     // реального LOD0. Не сохраняем в RAM остальные меши ради этой операции.
@@ -324,6 +356,15 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     for (const FText& Message : Errors)
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: %s"), *Asset, *Message.ToString());
     if (!Errors.IsEmpty() || Mesh->GetNumLODs() == 0 || Mesh->GetNumTriangles(0) <= 0) return false;
+    if (SpruceLODs)
+    {
+        for (int32 Lod=0;Lod<3;++Lod)
+            if (Mesh->GetNumLODs()!=3 || Mesh->GetNumTriangles(Lod)!=(*SpruceLODs)[Lod].Triangles())
+            {
+                UE_LOG(LogPosadkaBake,Error,TEXT("%s: missing or reduced spruce LOD%d"),*Name,Lod);
+                return false;
+            }
+    }
     if (BrakeLOD && (Mesh->GetNumLODs()!=2 ||
         Mesh->GetNumTriangles(1)!=static_cast<int32>(BrakeLOD->Indices.size()/3)))
     {
@@ -436,6 +477,17 @@ static bool Bake(const FString& File,int32& SplitCount)
     TArray<uint8> Bytes;
     std::vector<FSection> Sections;
     if (!ReadMesh(File,Bytes,Sections)) return false;
+    const int SpruceKind=Spruce::Species(TCHAR_TO_UTF8(*Name));
+    if (SpruceKind)
+    {
+        Spruce::Tree Levels;
+        if (!Spruce::Build(SpruceKind,Sections,Levels))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: review spruce stem and branch layout"),*Name);
+            return false;
+        }
+        return SaveMesh(Name,0,Levels[0].Parts(),&Bytes,{},false,nullptr,&Levels);
+    }
     // Проверяем привязанную пару до построения коллизии и фонарей.
     // В 96-й плитке сначала применяется прежняя проверка у узла 205.
     Porches::Storage StreetStorage;
