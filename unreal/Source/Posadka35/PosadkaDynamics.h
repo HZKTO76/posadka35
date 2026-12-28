@@ -4,6 +4,7 @@
 #include "PosadkaPower.h"
 #include "PosadkaTyreDamage.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace PosadkaDrive
@@ -63,6 +64,17 @@ struct Road
     double Roll = 0;
     double Front = 0;
     double Rear = 0;
+    std::array<bool,4> Touch{};
+
+    // Front и Rear — суммарные доли опоры осей. При одном контакте
+    // всю эту долю получает именно стоящее на дороге колесо.
+    std::array<double,4> WheelLoads() const
+    {
+        const double F=Touch[0] && Touch[1] ? Front : 2.*Front;
+        const double R=Touch[2] && Touch[3] ? Rear : 2.*Rear;
+        return {Touch[0] ? F : 0., Touch[1] ? F : 0.,
+                Touch[2] ? R : 0., Touch[3] ? R : 0.};
+    }
 
     // Одна ось может уже висеть в воздухе. Тогда сохраняем последний наклон по этой оси.
     Road(const Contact (&W)[4], double LastPitch, double LastRoll)
@@ -89,6 +101,7 @@ struct Road
             if (!W[I].Hit) continue;
             Height += W[I].Height - W[I].X * std::tan(Pitch) + W[I].Y * std::tan(Roll);
             ++Count;
+            Touch[I]=true;
             (I < 2 ? Front : Rear) += 0.5;
         }
         if (Count) Height /= Count;
@@ -150,11 +163,12 @@ struct State
         for (const auto& P : Points)
             if (P.Hit) Ground.Height=std::max(Ground.Height,P.Height-P.MountHeight-Compression()*Vertical);
         const double MinReach=std::max(Height,Ground.Height)-Rebound()*Vertical;
+        Ground.Front=Ground.Rear=0.;
         for (int I=0; I<4; ++I)
         {
             const auto& P=Points[I];
-            if (P.Hit && P.Height-P.MountHeight<MinReach)
-                (I<2 ? Ground.Front : Ground.Rear)-=.5;
+            Ground.Touch[I]=P.Hit && P.Height-P.MountHeight>=MinReach;
+            if (Ground.Touch[I]) (I<2 ? Ground.Front : Ground.Rear)+=.5;
         }
     }
 
@@ -355,8 +369,9 @@ struct State
                      (Input.Steering != 0 ? 7 : 10)*M.Response);
 
         const bool Supported = Ground.Count && Z <= Ground.Height + std::min(.10, Rebound());
-        const double Front = Supported ? Ground.Front*.5*(Tyres.Grip(0,Wetness)+Tyres.Grip(1,Wetness)) : 0;
-        const double Rear = Supported ? Ground.Rear*.5*(Tyres.Grip(2,Wetness)+Tyres.Grip(3,Wetness)) : 0;
+        const auto Loads=Supported ? Ground.WheelLoads() : std::array<double,4>{};
+        const double Front=.5*(Loads[0]*Tyres.Grip(0,Wetness)+Loads[1]*Tyres.Grip(1,Wetness));
+        const double Rear=.5*(Loads[2]*Tyres.Grip(2,Wetness)+Loads[3]*Tyres.Grip(3,Wetness));
         const double Load = (Front + Rear) * 0.5;
         const bool Fwd=Spec.FrontDrive;
         const double Thrust=DriveForce(Input,M,U,Grip,AllWheelDrive ? Load : Fwd ? Front : Rear);
@@ -407,10 +422,10 @@ struct State
         if (Tyres.Mask)
         {
             const double CG=std::max(.28,MassHeight-Lowering);
-            Tyres.Transfer(H,Ay,U*std::sin(Af),U*std::sin(Ar),Speed,Surface,RollArm(),CG,Supported);
+            Tyres.Transfer(H,Ay,U*std::sin(Af),U*std::sin(Ar),Speed,Surface,RollArm(),CG,Loads);
             if (Supported)
             {
-                const auto Loss=Tyres.Loss(U,HalfTrack,RearArm(),Ground.Front,Ground.Rear);
+                const auto Loss=Tyres.Loss(U,HalfTrack,RearArm(),Loads);
                 Ax-=Loss.Drag;
                 YawRate+=Loss.Torque*H/1.35;
                 if (Tyres.Overturned)

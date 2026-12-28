@@ -134,12 +134,17 @@ struct Damage
     struct Resistance { double Drag=0, Torque=0; };
     Resistance Loss(double U,double FrontArm,double RearArm,double Front,double Rear) const
     {
+        return Loss(U,FrontArm,RearArm,{Front,Front,Rear,Rear});
+    }
+    Resistance Loss(double U,double FrontArm,double RearArm,const std::array<double,4>& Loads) const
+    {
         Resistance R;
         for (int I=0;I<4;++I)
         {
+            if (Loads[I]<=0.) continue;
             const double ResistanceFactor=Bare(I) ? .21+.004*std::abs(U) :
                 (.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
-            const double A=(I<2 ? Front : Rear)*Flat(I)*std::clamp(U,-1.,1.)*ResistanceFactor;
+            const double A=Loads[I]*Flat(I)*std::clamp(U,-1.,1.)*ResistanceFactor;
             R.Drag+=A;
             R.Torque+=(I%2 ? A : -A)*(I<2 ? FrontArm : RearArm);
         }
@@ -150,15 +155,19 @@ struct Damage
     // Замедление на боковине гасит боковой снос. На диске колесо может
     // зацепиться, а энергия вращения ограничена скоростью скольжения.
     void Transfer(double Dt,double Ay,double FrontSlip,double RearSlip,double Speed,double Surface,
-                  double HalfTrack,double CG,bool Supported)
+                  double HalfTrack,double CG,const std::array<double,4>& Loads)
     {
         Impact=0;
         if (Overturned || !Mask) return;
         const double Side=Ay>0 ? -1. : 1.;
         const int I=Side<0 ? 0 : 1;
-        const double Scrub=std::max(std::abs(FrontSlip)*Flat(I),std::abs(RearSlip)*Flat(I+2));
+        // Учитываем только касающиеся дороги шины с внешней стороны.
+        // После потери опоры остаточный Trip затухает без нового толчка.
+        const double Front=Loads[I]*Flat(I), Rear=Loads[I+2]*Flat(I+2);
+        const bool Supported=Front>0. || Rear>0.;
+        const double Scrub=std::max(std::abs(FrontSlip)*Front,std::abs(RearSlip)*Rear);
         const double Leverage=std::abs(Ay)*CG/(HalfTrack*9.81);
-        const double Rim=std::clamp((std::max(Flat(I),Flat(I+2))-.56)/.37,0.,1.);
+        const double Rim=std::clamp((std::max(Front,Rear)-.56)/.37,0.,1.);
         const double Energy=std::min(Scrub,std::abs(Speed)*.19);
         const double Moment=Supported ? Rim*Energy*Energy*Surface*Leverage : 0.;
         Trip+=(Side*Moment-Trip)*(1.-std::exp(-Dt*9.));
