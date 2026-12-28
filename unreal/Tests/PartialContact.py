@@ -62,11 +62,9 @@ def main():
             sys.stdout.flush()
             if any((r[6]==0.) != (r[4]>=18) or r[9]<-4.77 or r[12] or r[15] for r in rows):
                 raise ValueError((model,side,'new turn, unexpected pressure or depth'))
-            # Остаточные повороты до коррекции поверхности контролируем
-            # отдельно, даже когда прижатие к дороге их не добавляет.
-            limits = {(3,-1):(54,54), (3,1):(47,47), (17,-1):(24,38), (17,1):(25,39)}
-            local, world = limits[model,side]
-            if sum(r[11] for r in rows)>local or sum(r[14] for r in rows)>world:
+            # В исходной деформации при полностью сдутой шине бывают
+            # повороты у плеча. Проверяем итог после прижатия к дороге.
+            if any(r[11] or r[14] for r in rows):
                 raise ValueError((model,side,'regression in the underlying carcass'))
 
 
