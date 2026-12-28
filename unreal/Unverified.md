@@ -1,5 +1,9 @@
 # Проверка совместимости с UE 5.6
 
+## Управление экипажем на дуге
+
+`Source/Posadka35/PosadkaPursuit.h:307–315,419–431,465–483`, `PosadkaPatrolBend.h:13–76`. [Проверки](Docs/Handoff/PatrolBends.md). В UE проверить безопасную скорость при появлении, смену полос, обзор, боковые зазоры в движении с учётом крена, реакцию на шипы и стоимость определения встречной полосы.
+
 ## Молодёжная, поворот 205–206
 
 `Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp:440–470`, `P35NorthRoad.h`, `Source/Posadka35/PosadkaMode.cpp:160–164,589–621,1742–1769`. [Данные и повторение](Docs/Handoff/NorthBend.md). В UE 5.6 проверить FJsonValue::TryGetArray, привязку карты к новой оси, MI75, стриминг, прохождение габарита через WorldStatic, сохранение 105 точек опоры и переход обочины в рельеф.

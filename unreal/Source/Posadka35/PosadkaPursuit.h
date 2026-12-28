@@ -1,6 +1,7 @@
 // Погоня на полосах Харовска. Метры UE, секунды и углы в радианах.
 #pragma once
 #include "PosadkaDispatch.h"
+#include "PosadkaPatrolBend.h"
 #include <limits>
 
 namespace PosadkaPursuit
@@ -53,6 +54,7 @@ struct Patrol
     Turn Next;
     double PlanTime=0.,Reverse=0.,Bypass=0.,HoldSide=0.,Side=0.,Locked=0.;
     int SteeringSide=1;
+    double Room=0.,DesiredRoom=0.,RoomTime=0.;
     bool Active() const { return Path>=0; }
 };
 
@@ -156,7 +158,7 @@ struct Chase
                 if(A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
                     (Sq(A.Car.X-Last.X,A.Car.Y-Last.Y)>255.*255. && Offscreen(A.Car,Scene)))) Retire(I);
                 A.Retry=std::max(0.,A.Retry-Dt);
-                if(!A.Active() && A.Retry<=0. && Dispatch) Spawn(I,Traffic,Last,Scene);
+                if(!A.Active() && A.Retry<=0. && Dispatch) Spawn(I,Traffic,Last,Scene,std::clamp(Wet,0.,1.));
             }
             // Только физические столкновения используют текущее тело игрока.
             InSight=Visible || (Lost==0. && Sight(Target,Scene));
@@ -272,7 +274,7 @@ private:
         }
     }
 
-    void Spawn(int I,const Flow& Traffic,const Occupant& Target,const World& Scene)
+    void Spawn(int I,const Flow& Traffic,const Occupant& Target,const World& Scene,double Wet)
     {
         auto& A=Units[I];
         A.Retry=.65;
@@ -304,7 +306,12 @@ private:
         A.Path=Best->Path;
         A.S=Best->S;
         A.Car=Traffic.Roads[A.Path].Sample(A.S,Model(I)==18 ? 1 : 6);
-        A.Car.Speed=std::clamp(std::hypot(Target.Vx,Target.Vy)+4.,10.,18.);
+        // Вновь назначенный экипаж мог уже тормозить до выхода в зону погони.
+        const auto Spec=Limits(Model(I));
+        const double Cruise=std::clamp(std::hypot(Target.Vx,Target.Vy)+4.,10.,18.);
+        const auto Plan=PatrolBend::Approach(Traffic.Roads[A.Path],A.S,Cruise,
+            Spec.Brake*(1.-.32*Wet),Spec.Grip*(1.-.34*Wet),true,1.e6);
+        A.Car.Speed=std::min(Cruise,Plan.Limit);
         A.Retry=0.;
     }
 
@@ -402,8 +409,6 @@ private:
                 Crossing=0.;
             }
             const auto& R=Traffic.Roads[A.Path];
-            const double Look=std::clamp(4.+P.Speed*.52,5.,19.);
-            Pose Aim=R.Sample(A.S+Look,6);
             double Goal=Released ? 12. : Spec.Maximum;
             const auto Follow=[&](double Free,double OtherSpeed)
             {
@@ -411,25 +416,16 @@ private:
                 const double Stop=std::sqrt(Speed*Speed+1.75*Decel*std::max(0.,Free));
                 Goal=std::min({Goal,Stop,std::max(0.,Speed+.9*Free)});
             };
-            const auto SlowFor=[&](double D,double Speed)
-            {
-                Goal=std::min(Goal,std::sqrt(Speed*Speed+1.55*Decel*std::max(0.,D)));
-            };
-            SlowFor(Crossing-6.,4.8);
-            // Тормозим до поворота. Оценка кривизны в окнах по 10 м
-            // не зависит от плотности точек ломаной в traffic.bin.
-            double PreviousH=R.Bearing(A.S);
-            for(double D=10.;D<30.+P.Speed*P.Speed/(1.5*Decel);D+=10.)
-            {
-                const double NextH=R.Bearing(A.S+D);
-                const double Angle=std::abs(std::remainder(NextH-PreviousH,6.283185307179586));
-                if(Angle>.018) SlowFor(D-12.,std::sqrt(Grip*8./Angle));
-                PreviousH=NextH;
-            }
+            const bool InLane=!A.Locked && !A.Reverse && !A.Bypass && !A.Side && Crossing>12.;
+            const auto Plan=PatrolBend::Approach(R,A.S,P.Speed,Decel,Grip,InLane,Crossing);
+            const bool Bend=Plan.Near;
+            Goal=std::min(Goal,Plan.Limit);
             if(!R.Loop && A.Next.Path<0) Follow(R.Length-A.S-2.,0.);
+            const double Look=Bend ? std::clamp(2.+P.Speed*.2,3.,5.) : std::clamp(4.+P.Speed*.52,5.,19.);
+            Pose Aim=R.Sample(A.S+Look,6);
             // Только ведущий смещается к видимой цели на обочине.
             // Срезать квартал напрямую к точке за домом запрещено.
-            if(!Released && InSight && Lead>=0. && Gap<27. && !Rank && A.Path==Ahead.Path &&
+            if(!Bend && !Released && InSight && Lead>=0. && Gap<27. && !Rank && A.Path==Ahead.Path &&
                Ahead.Gap<7. && Crossing>Look && !A.Locked)
             {
                 Aim.X=Target.X+.25*Target.Vx;
@@ -469,6 +465,20 @@ private:
             A.Side+=std::clamp(A.Bypass-A.Side,-2.8*Dt,2.8*Dt);
             Aim.X-=A.Side*std::sin(Aim.Heading);
             Aim.Y+=A.Side*std::cos(Aim.Heading);
+            // Уточняем ширину раз в 0,1 с только на дуге. Поправка
+            // действует на точку наведения, перемещение остаётся физическим.
+            A.RoomTime-=Dt;
+            if(!Bend || A.Bypass || A.Side)
+                A.DesiredRoom=A.RoomTime=0.;
+            else if(A.RoomTime<=1.e-9)
+            {
+                A.DesiredRoom=std::max(PatrolBend::SideRoom(Traffic,A.Path,Aim),
+                    PatrolBend::SideRoom(Traffic,A.Path,R.Sample(A.S,6)));
+                A.RoomTime=.1;
+            }
+            A.Room=InLane ? A.Room+std::clamp(A.DesiredRoom-A.Room,-.6*Dt,.6*Dt) : 0.;
+            Aim.X-=A.Room*std::sin(Aim.Heading);
+            Aim.Y+=A.Room*std::cos(Aim.Heading);
             if(Scene.Guide) Scene.Guide(Scene.Context,P,Aim,Goal,Wet);
 
             const double Error=std::remainder(std::atan2(Aim.Y-P.Y,Aim.X-P.X)-P.Heading,6.283185307179586);
