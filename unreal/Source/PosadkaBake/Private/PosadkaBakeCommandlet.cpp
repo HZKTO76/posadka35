@@ -16,6 +16,7 @@
 #include "P35WheelTrim.h"
 #include "P35TyreFlex.h"
 #include "P35RimBarrel.h"
+#include "P35RimFittings.h"
 #include "P35OrbitRim.h"
 #include "P35Rotor.h"
 #include "P35Caliper.h"
@@ -108,6 +109,12 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     const bool Deform = bPanel || Model!=0 || Name==TEXT("saray_base") || (Name.StartsWith(TEXT("mod_")) &&
         !Name.StartsWith(TEXT("mod_tyre_")) && !Name.StartsWith(TEXT("mod_rims_")) &&
         !Name.StartsWith(TEXT("mod_caliper_")) && !Name.StartsWith(TEXT("mod_disc_")));
+    const std::string PartName=TCHAR_TO_UTF8(*Name);
+    // Только у опознанного раздельного диска третья секция получает WPO.
+    // Имя слота и исходный цвет MI_1 сохраняются. Подготовить до выбора
+    // материалов, чтобы на незнакомой сетке оставить прежний путь целиком.
+    FRefinedSection Fittings;
+    const bool bMounted=!Deform && !bStockWheel && RimFittings::Mark(PartName,Sections,Fittings);
     TArray<UMaterialInterface*> Materials;
     int32 NumVertices = 0, NumCorners = 0;
     bool bOpaque = true;
@@ -115,7 +122,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     {
         const bool bRubber=bPressedTyre || (bStockWheel && Materials.Num()==1);
         const FString Id = bRubber ? FString(TEXT("MI_StockTyre")) :
-            bStockWheel ? FString(TEXT("MI_StockWheel")) :
+            (bStockWheel || (bMounted && Materials.Num()==2)) ? FString(TEXT("MI_StockWheel")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
@@ -190,7 +197,6 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     Mesh->GetSectionInfoMap().Clear();
     Mesh->GetOriginalSectionInfoMap().Clear();
     const bool bCity = Name.StartsWith(TEXT("city_"));
-    const std::string PartName=TCHAR_TO_UTF8(*Name);
 
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -226,6 +232,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             }
             Prepared=Flex.View(S.Material);
         }
+        else if (bMounted && I==2)
+            Prepared=Fittings.View(S.Material);
         else if (RimBarrel::Close(PartName,bStockWheel && I==0 && Sections.size()==2,S,Flex))
             Prepared=Flex.View(S.Material);
         // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
