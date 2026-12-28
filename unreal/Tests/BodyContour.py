@@ -1,4 +1,6 @@
-"""Сравнить полные парные экспорты 24 машин из Coachwork с a27d51e."""
+"""Сравнить два полных экспорта 24 машин из Coachwork одной версии.
+Первый собрать с -DP35_BEFORE_CONTOUR, второй со штатными флагами.
+python3 Tests/BodyContour.py Saved/Before Saved/After > comparison.csv"""
 import csv
 from pathlib import Path
 import sys

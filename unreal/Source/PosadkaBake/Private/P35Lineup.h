@@ -225,15 +225,21 @@ inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<F
 
 // После всех замен кузова и оптики. Те же данные получают BakeVersions,
 // штатные панели и автономный экспорт для контроля посадки.
-inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+inline bool BeforeContour(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
 {
     if (!Assemble(Id,Panel,Parts,Storage,Style)) return false;
     // У 2104 отдельный штатный блок mod_taillight_0 в мастерской.
     if (!Id && Panel==15) return OpticsDetail::Apply(Id,Panel,Parts,Storage);
     if (Panel< -1 || Panel>14 || Style) return true;
     return SurfaceForm::Apply(Id,Panel,Parts,Storage) && GlassSeat::Apply(Parts,Storage) &&
-        OpticsDetail::Apply(Id,Panel,Parts,Storage) &&
-        RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
+        OpticsDetail::Apply(Id,Panel,Parts,Storage);
+}
+
+inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+{
+    if (!BeforeContour(Id,Panel,Parts,Storage,Style)) return false;
+    if (Panel< -1 || Panel>14 || Style) return true;
+    return RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
         BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage);
 }
 }

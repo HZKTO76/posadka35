@@ -353,7 +353,12 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 if (Panel==PosadkaSamara::Parts[I].Panel) Style=Kit[I];
         if (Panel==5 || Panel==6) Style=Headlights;
         if (Panel==PosadkaSamara::RearWing.Panel) Style=Spoiler;
+        // Изолированная пара для BodyContour.py с одинаковой базой Tico SX.
+#ifdef P35_BEFORE_CONTOUR
+        if (!Lineup::BeforeContour(Version,Panel,Parts,Storage,Style))
+#else
         if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
+#endif
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;
             std::abort();
