@@ -47,13 +47,16 @@ parser.add_argument('--spruce-bark',type=Path,help='Revised Near spruce P35M fil
 parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the branch collars in --spruce-meshes')
 parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and streamed terrain near the spruces')
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
+parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar,args.soil)))
 if args.soil and not args.meadow:parser.error('--soil requires --meadow')
 if diagnostics>1:parser.error('choose a single spruce comparison')
 if diagnostics and not args.edge:parser.error('spruce comparisons require final --edge positions')
-tip=np.array([-1572.,-1222.,0.])
+if args.north_end and (not args.soil or args.instances!=90.):
+    parser.error('--north-end requires --soil and --instances 90 to include both terrain sections')
+tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
     omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
@@ -77,6 +80,13 @@ fixed={}
 if args.edge:
     if args.spruce or args.stand_only:parser.error('--edge is a separate pair of scenes')
     fixed,shifts=shifts,placements(args.edge,[('nature_9',i) for i in (69,100,104)])
+if args.north_end:
+    # The six spruce relocations are outside the 207 view. Both exports keep
+    # the corrected placements and use identical tree transforms here.
+    if any(np.linalg.norm(p[:2]-tip[:2])<=args.instances for p in (*fixed.values(),*shifts.values())):
+        raise ValueError('check tree distance at 207')
+    shifts.clear()
+    fixed.clear()
 out=args.out
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -224,6 +234,7 @@ for tile in W['tiles']:
         path=next(root/(name+'.p35') for root in (args.north/'After',args.porches,D/'meshes') if (root/(name+'.p35')).is_file())
         if name in ('city_95','detail_95') and path.parent!=args.porches:raise ValueError(name)
         if name in ('city_96','detail_96') and path.parent!=args.north/'After':raise ValueError(name)
+        if args.north_end and name=='city_95':path=args.north_end/args.soil/(name+'.p35')
         place(path,center[None],np.zeros(1),np.ones((1,3)))
     for group in tile['foliage']:
         for i,(x,y,z,yaw,scale) in enumerate(group['instances']):
@@ -254,7 +265,7 @@ for key,vals in foliage.items():
 if args.soil:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
-    lawn=meadow(args.meadow,D,W,place)
+    lawn=meadow(args.meadow,D,W,place,[tip[:2].tolist()] if args.north_end else None)
 if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
@@ -322,7 +333,8 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
     if diagnostics:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         if args.soil:
-            from SoilPreview import render
+            if args.north_end:from NorthEndPreview import render
+            else:from SoilPreview import render
             render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
         elif args.spruce_collar:
             from SpruceCollarViews import render

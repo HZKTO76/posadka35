@@ -1,0 +1,294 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -1428.3,
+    -1107.0,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "wide": {
+      "eye": [
+        -7.58979191,
+        -0.6285373299999999,
+        1.4
+      ],
+      "target": [
+        -2.972246756,
+        0.5707445019999999,
+        0.1
+      ],
+      "lens_mm": 27.0,
+      "camera_s_y_z": [
+        7.0,
+        -3.0,
+        1.4
+      ],
+      "target_s_y_z": [
+        3.0,
+        -0.4,
+        0.1
+      ]
+    },
+    "end": {
+      "eye": [
+        -4.584763271,
+        1.0459186899999997,
+        0.155
+      ],
+      "target": [
+        -4.2102023527863,
+        0.6388634583396001,
+        0.09
+      ],
+      "lens_mm": 42.0,
+      "camera_s_y_z": [
+        4.68,
+        -0.46,
+        0.155
+      ],
+      "target_s_y_z": [
+        4.1958,
+        -0.72747,
+        0.09
+      ]
+    },
+    "left": {
+      "eye": [
+        -2.5381478608,
+        -3.8756426034,
+        0.234
+      ],
+      "target": [
+        -2.71783769661,
+        -3.40342171788,
+        0.155
+      ],
+      "lens_mm": 39.0,
+      "camera_s_y_z": [
+        1.18,
+        -4.48,
+        0.234
+      ],
+      "target_s_y_z": [
+        1.5,
+        -4.089,
+        0.155
+      ]
+    },
+    "right": {
+      "eye": [
+        -0.48141061269999996,
+        4.6835823874,
+        0.2
+      ],
+      "target": [
+        -0.16351113975999998,
+        4.24639143692,
+        0.051
+      ],
+      "lens_mm": 50.0,
+      "camera_s_y_z": [
+        1.94,
+        4.29,
+        0.2
+      ],
+      "target_s_y_z": [
+        1.5,
+        3.976,
+        0.051
+      ]
+    }
+  },
+  "meshes": {
+    "detail_95": {
+      "sha256": "55125177b0674a86dd4f87dce58fcc364c2742aef062e4ab2c9b61d67c5e9dda",
+      "instances": 1,
+      "triangles": 14434
+    },
+    "city_228": {
+      "sha256": "1ff9ae3bce1015b6547ef92eb456148ed2cf20bbd6466a1af9d29b3608fb1031",
+      "instances": 1,
+      "triangles": 2048
+    },
+    "nature_0": {
+      "sha256": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+      "instances": 9,
+      "triangles": 648
+    },
+    "nature_1": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 6,
+      "triangles": 432
+    },
+    "nature_3": {
+      "sha256": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+      "instances": 8,
+      "triangles": 48
+    },
+    "nature_2": {
+      "sha256": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+      "instances": 8,
+      "triangles": 48
+    },
+    "nature_5": {
+      "sha256": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+      "instances": 5,
+      "triangles": 8105
+    },
+    "nature_6": {
+      "sha256": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+      "instances": 7,
+      "triangles": 11347
+    },
+    "nature_7": {
+      "sha256": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+      "instances": 5,
+      "triangles": 8105
+    },
+    "nature_8": {
+      "sha256": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+      "instances": 2,
+      "triangles": 21600
+    },
+    "nature_10": {
+      "sha256": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+      "instances": 1,
+      "triangles": 10606
+    },
+    "tuft_0": {
+      "sha256": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+      "instances": 170,
+      "triangles": 33320
+    },
+    "tuft_1": {
+      "sha256": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+      "instances": 158,
+      "triangles": 30968
+    },
+    "tuft_2": {
+      "sha256": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+      "instances": 186,
+      "triangles": 36828
+    },
+    "tuft_3": {
+      "sha256": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+      "instances": 219,
+      "triangles": 43362
+    },
+    "tuft_4": {
+      "sha256": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+      "instances": 29,
+      "triangles": 25984
+    },
+    "tuft_5": {
+      "sha256": "9b1a5eac576c0b09d719a69963f218bc33a7aa57c88ca83cca5ea269165da218",
+      "instances": 30,
+      "triangles": 1200
+    }
+  },
+  "grass_limit_m": 18.0,
+  "tree_limit_m": 90.0,
+  "width": 720,
+  "samples": 32,
+  "seed": 205,
+  "mi62_clip": 0.33,
+  "sky": "Nishita elevation .3455 rad, rotation 5.176 rad, strength 0.15",
+  "sun": [
+    -0.894,
+    -0.447,
+    -0.36
+  ],
+  "sun_strength": 7.5,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.28,
+  "trees": {},
+  "fixed": {},
+  "meadow": {
+    "visible": 792,
+    "exported": 8437,
+    "limit_m": 18.0,
+    "centers": [
+      [
+        -1428.3,
+        -1107.0
+      ]
+    ],
+    "instances_sha256": "da08bd0dfe1539a0596ccc3aed6a6551ca71bd62ebe472a88c3cbcce5f610790",
+    "source_sha256": "586b32fa72685dbcffb04aa059f9a7eeefaeac880ba040a6cd83dfd7cfcf5300"
+  },
+  "mi78": {
+    "textures": {
+      "t_295b4205ee744e3f.png": "295b4205ee744e3f32a9fa32521dc12e51c4d78ef93ef51678075ad7839773b5",
+      "n_442532093aa25f16.png": "442532093aa25f167fcc25231fa6d42f490fbce5bd6fd60467ae105a4c13a725",
+      "t_65219d393c46ea54.png": "65219d393c46ea5400013aec14be39efa7e855922c00ff01d29f2ab9c34c586f",
+      "n_3d184ea80ccfca8c.png": "3d184ea80ccfca8c78c8d88aced62734bf37617a7ddf0126f65464f7826a29d6",
+      "t_683620995e58d9d9.png": "683620995e58d9d9c24a5e3b4d8443f3ac5659ed5c6a1220b9a62ed68c70aee9",
+      "n_e7de36a6626aa2d1.png": "e7de36a6626aa2d1e5828d0073730276f6b26913cbf659ca27bc0a3907ee929e"
+    },
+    "lookup": "7813a403f31693c0bfc1a3d1a603203722d032d4f2423d54c65db1f7bd46d4ed"
+  },
+  "station": "207",
+  "cull_backfaces": [
+    63,
+    75,
+    78
+  ],
+  "stages": {
+    "Before": {
+      "triangles": 253583,
+      "city_95": {
+        "sha256": "9eabc23065f2dfdb7ccde7f9cfc769c22852636cc7cf088a6d624e10e202cd83",
+        "instances": 1,
+        "triangles": 4500
+      }
+    },
+    "After": {
+      "triangles": 253597,
+      "city_95": {
+        "sha256": "639837580a86be3a36b7d68cf57c5b15bb25103eb9f5244f3da56cae24e52520",
+        "instances": 1,
+        "triangles": 4514
+      }
+    }
+  },
+  "triangles": 253597,
+  "output_sha256": {
+    "Before/Before_wide.jpg": "53359f3cc0696276babdd8dc9f4fc3e4c1a376913f8c82e88b69a96087f26c73",
+    "Before/Before_end.jpg": "d3c8127b5f3256f0a3f6e4e3168749bc8001e214f99ae2eb50ab88934bafb471",
+    "Before/Before_left.jpg": "1b0aa67291b378143436c9abc679fa182adcc603216337365cc01f31a264e56a",
+    "Before/Before_right.jpg": "03fc22c55092227309da52802d590cd9cfa64b4b94db02d78d521047bcecd87e",
+    "After/After_wide.jpg": "d5d065db0a5a7b3b1075878f35033c22500be380da25e1fcb1057c33f37ac73d",
+    "After/After_end.jpg": "a53daa66f321cf9ed6155d20380f7769e14edaf9a935cbf8388edc52dc8fd5d5",
+    "After/After_left.jpg": "05f146da1a338c0c5a7039eb31ba72d3d848dcdca4abbf4cb59df0438a9f50dd",
+    "After/After_right.jpg": "412e480d3c31b464db558ccad84575da6d8842e7b0ea2e90ffe4bca424140712",
+    "End.jpg": "3e5a762ef7dea409ffa010685f7211cc55b842f60e109abe8f4f18cff63290bc"
+  },
+  "decoded_rgb_sha256": {
+    "Before/Before_wide.jpg": "19c81d355aecffa26d92299a7dc0ceaa411fcdd60766f62f2b245be6fdd5c382",
+    "Before/Before_end.jpg": "118ac86432921dac38a85dd9aa230d575a13fbacb53850ea07db3133b821f498",
+    "Before/Before_left.jpg": "5e6935ebf00271aee680a329d3f56bd3516dc874a087cf4e2132277dd18c0c87",
+    "Before/Before_right.jpg": "87d116ac9bbc142196f1ab6b54150bbca59d57586dc8b7b8853980041d167007",
+    "After/After_wide.jpg": "e0dd8137ad4198d48d4aac73427aa7d3d1636b048011d82641b97ce0d8bcc592",
+    "After/After_end.jpg": "ae5c5152db646b39de23ae4e0895d82a88b57897cbffefb58999e47217555aaa",
+    "After/After_left.jpg": "9898b839592332727b9c843f1f65a3dfb3cf017ec2122ec4e3e3328d46fac895",
+    "After/After_right.jpg": "eb10b624f06cb56b43149a6b8934e3199f461df90cc8aa79532c2c5111e3f60e"
+  }
+}
