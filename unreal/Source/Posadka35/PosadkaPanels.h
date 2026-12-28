@@ -4,6 +4,7 @@
 #pragma once
 #include "PosadkaSoft.h"
 #include "PosadkaDebris.h"
+#include "PosadkaClips.h"
 #include "PosadkaPanelContact.h"
 #include "PosadkaPanelHull.h"
 #include "PosadkaSheet.h"
@@ -15,13 +16,6 @@
 namespace PosadkaPanels
 {
 using PosadkaSoft::Vec;
-inline Vec Cross(Vec A,Vec B) { return {A.Y*B.Z-A.Z*B.Y,A.Z*B.X-A.X*B.Z,A.X*B.Y-A.Y*B.X}; }
-inline double Norm(Vec A) { return std::sqrt(A.Squared()); }
-inline Vec Rotate(Vec V,Vec Axis,double A)
-{
-    const double C=std::cos(A);
-    return V*C+Cross(Axis,V)*std::sin(A)+Axis*(Axis.Dot(V)*(1.-C));
-}
 inline Vec Turn(Vec V,double A) { return Rotate(V,{0,1,0},A); }
 struct Pose
 {
@@ -911,6 +905,7 @@ private:
     }
 public:
     std::array<Spark,32> Sparks{};
+    ClipFlight Fragments;
     PosadkaDamage::Field Wear;
     void Reset()
     {
@@ -919,6 +914,7 @@ public:
         for(auto& Item:Free) Item={};
         Bodies.clear();
         Wear.ClearScratches();
+        Fragments.Reset();
         Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
         Age=0.;
     }
@@ -926,7 +922,7 @@ public:
     bool HasDebris() const { return !Bodies.empty(); }
     bool Active() const
     {
-        if(Pending>0 || Debris>0) return true;
+        if(Pending>0 || Debris>0 || Fragments.Active()) return true;
         for(const auto& P:Parts) if(P.Moving) return true;
         return false;
     }
@@ -1012,7 +1008,24 @@ public:
                 if (!Part.Moving) continue;
                 const bool Attached=Part.Axis.Mode<2;
                 if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,!Attached);
+                const bool Brittle=Attached && I>=3 && I<=5;
+                const int Before=Brittle ? Part.Mask() : 0;
                 Part.Step(I,StepTime,Shell,F,World);
+                if (Brittle && Before!=Part.Mask())
+                {
+                    // Контакт в момент разрыва на подшаге решателя.
+                    const auto Place=[&](Vec V){return Turn(F.Bank.Apply(V),-F.Yaw);};
+                    const Vec Spin=Place({0,0,F.RollRate})+Vec{0,-F.YawRate,0};
+                    for (int J=0;J<4;++J)
+                    {
+                        const auto& M=Part.Joint[J];
+                        if (!M.Broken || (Before&(1<<J))) continue;
+                        const auto Arm=Place(M.At+M.Before);
+                        const Vec Origin=F.Place()+Turn(F.Bank.Origin,-F.Yaw)+Arm;
+                        const Vec Velocity=Vec{-F.Vy,F.Vz,F.Vx}+Cross(Spin,Arm)+Place(Part.Kick)*.45;
+                        Fragments.Break(I,J,Origin,Place({0,0,1}),Place({0,1,0}),Velocity,M.Speed,F.Z);
+                    }
+                }
                 if (!World || !Attached || Part.Axis.Mode<2) continue;
                 auto Skin=World->Skin(I);
                 if (Skin.empty()) continue;
@@ -1026,6 +1039,7 @@ public:
                     if (BuildLive(I,*Capture,First)) Part.Fit(Loose.Skin,&First);
                 }
             }
+            Fragments.Step(StepTime,World);
             if (World) Interact(Shell,F,StepTime,!World->Flat(),CheckRest && !K);
             Observe(K,N);
         }

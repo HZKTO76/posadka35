@@ -14,6 +14,7 @@
 #include "DebrisFixture.h"
 #ifndef PREVIOUS
 #include "BumperTrials.h"
+#include "ClipTrack.h"
 #endif
 #include <array>
 #include <filesystem>
@@ -126,6 +127,12 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
 
 int main(int argc,char** argv)
 {
+#ifndef PREVIOUS
+    // --sequence перед runtime. По каталогу на каждый шаг 120 Гц,
+    // плюс исходная поза 0. Тот же профиль установки, что в BumperLoads.
+    const bool Sequence=argc>1 && std::string(argv[1])=="--sequence";
+    if (Sequence) { --argc; ++argv; }
+#endif
     const bool Corner=argc==8 && std::string(argv[6])=="--corner";
     const bool Variant=argc==8 && std::string(argv[6])=="--variant";
     bool Load=false;
@@ -175,15 +182,31 @@ int main(int argc,char** argv)
         Car.Shell().Hit(P,N,Speed,Width,Slide);
         Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
     }
+#ifndef PREVIOUS
+    if (Sequence && !Load && !Wall) return 2;
+    const auto FrameAt=[&](int Tick)
+    {
+        const auto Folder=fs::path(argv[3])/std::to_string(Tick);
+        fs::create_directories(Folder);
+        if (!Car.Refresh()) throw std::runtime_error("invalid body field");
+        Export(Car.Panels(),Car.Grid,Name,argv[2],Folder,Road);
+        ClipTrack::Write(Car.Panels(),Folder);
+    };
+    if (Sequence) FrameAt(0);
+#endif
     for (int I=0;I<Steps;++I)
     {
         Car.Shell().Step(PosadkaDrive::StepTime);
 #ifndef PREVIOUS
         Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road,(Wall || Load) ? &World:nullptr);
+        if (Sequence) FrameAt(I+1);
 #else
         Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road);
 #endif
     }
+#ifndef PREVIOUS
+    if (Sequence) return 0;
+#endif
     if (!Car.Refresh()) return 1;
     fs::create_directories(argv[3]);
     std::cout<<"panel,mode,broken_mount_mask,broken_links,field\n";
