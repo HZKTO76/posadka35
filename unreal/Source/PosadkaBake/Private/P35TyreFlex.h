@@ -2,6 +2,7 @@
 // профиля сохранены, поэтому клеймо и борт остаются на своём месте.
 #pragma once
 #include "P35FactoryRim.h"
+#include "P35TyreShoulder.h"
 
 namespace PosadkaBake::TyreFlex
 {
@@ -171,6 +172,8 @@ inline bool Build(const FSection& S,int Side,FRefinedSection& Out)
         }
         else I.insert(I.end(),{A,B,C});
     }
-    return Faces==3*48*2;
+    if (Faces!=3*48*2) return false;
+    AlignShoulder(Out,Side);
+    return true;
 }
 }
