@@ -1227,7 +1227,7 @@ private:
             // У Самары длинная полка заходит под высокую облицовку
             // до самого выреза арки. Её подминает и при прямом ударе.
             if (ModelId==2 || ModelId==8 || ModelId==17)
-                Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.24*Face.X,0.,4.));
+                Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.24*Face.X,0.,6.));
             // У 2110 и родственных кузовов паз короче. Нижний край
             // крыла уходит за щиток, оставляя место верхней кромке.
             else if (ModelId==4 || ModelId==10 || ModelId==18 || ModelId==19)
@@ -1366,6 +1366,7 @@ private:
             else
             {
                 const double Rim=ModelId==22 ? Fade(Edge,10.)*Fade(Along+30.,20.) :
+                    ModelId==4 ? Fade(Edge,36.)*Fade(Along+26.,37.) :
                     Fade(Edge,18.)*Fade(Along+26.,22.);
                 D.Y+=std::copysign(Flare*Rim,P.Y);
             }
