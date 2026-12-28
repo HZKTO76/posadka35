@@ -9,7 +9,7 @@ from KharovskScale import calibration
 from KharovskStation import check
 
 
-def run(root, station, porches):
+def run(root, station, porches, mechanism):
     world = calibration()[-1]
     tiles = {t['mesh']:t for t in world['tiles'] if t.get('mesh')}
     check(len(tiles)==221 and len(world['roads'])==299 and (porches/'city_96.p35').exists(),
@@ -33,7 +33,7 @@ def run(root, station, porches):
             check(material==mi,'changed section')
             return name,s,mi,tuple(tuple(v[k]) for k in f[i])
         return Counter((key(wall),key(road),a,b) for wall,road,a,b in scan(tiles,source))
-    a,b = contacts('Before'),contacts('After')
+    a,b = contacts('Before'),contacts('Mechanism' if mechanism else 'After')
     check(sum(a.values())==2475 and a==b, ('changed CityWalls contacts',len(a-b),len(b-a)))
     print('221 tiles, 299 roads,',sum(a.values()),'unchanged contact pairs')
 
@@ -43,5 +43,6 @@ if __name__=='__main__':
     cli.add_argument('root',type=Path)
     cli.add_argument('station',type=Path)
     cli.add_argument('porches',type=Path)
+    cli.add_argument('--mechanism',action='store_true')
     args=cli.parse_args()
-    run(args.root,args.station,args.porches)
+    run(args.root,args.station,args.porches,args.mechanism)

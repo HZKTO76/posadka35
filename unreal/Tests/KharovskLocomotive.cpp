@@ -166,7 +166,7 @@ void Run(std::string_view Name,const fs::path& Root,const fs::path& Out)
     Changed=B;
     Changed.back()^=1;
     Reject(Name,A,Changed);
-    Check(Train::Prepare(Name,A,B,After,Storage),"prepare");
+    Check(Train::Locate(Name,A,B,After,Storage),"prepare");
     Compare(Before,After,City);
     const StreetLamps::Layout Left(Name,Before),Right(Name,After);
     Check(Left.Lamps.size()==Right.Lamps.size(),"lamp count");
@@ -183,6 +183,33 @@ void Run(std::string_view Name,const fs::path& Root,const fs::path& Out)
         Check(fs::weakly_canonical(Root/Filename)!=fs::weakly_canonical(Dest),"input path collision");
         Save(Dest,Preview==std::string_view("Before") ? Before : After);
     }
+    Mesh Final;
+    Train::Storage Active;
+    Check(Train::Prepare(Name,A,B,Final,Active) && Final.size()==After.size(),"final assembly");
+    const StreetLamps::Layout Layout(Name,Final);
+    Check(Layout.Lamps.size()==Left.Lamps.size(),"lamp count after assembly");
+    Train::Storage Lit(Final.size());
+    for (size_t K=0;K<Final.size();++K)
+    {
+        Final[K]=Layout.Prepare(Name,Final[K],Lit[K].V,Lit[K].I);
+        const auto& P=Final[K];
+        const auto& Q=After[K];
+        Check(P.Material==Q.Material,"material");
+        if (City && (K==6 || K==10 || K==14))
+        {
+            std::vector<bool> Used(P.NumVertices);
+            for (uint32_t J=0;J<P.NumIndices;++J) Used.at(P.IndexAt(J))=true;
+            Check(std::all_of(Used.begin(),Used.end(),[](bool Hit){return Hit;}),"unused vertices");
+            std::cout<<"MI "<<P.Material<<" vertices "<<P.NumVertices<<" faces "<<P.NumIndices/3<<'\n';
+        }
+        else
+            Check(P.NumIndices==Q.NumIndices && P.NumVertices==Q.NumVertices &&
+                  !std::memcmp(P.Vertices,Q.Vertices,P.NumVertices*sizeof(FVertex)) &&
+                  !std::memcmp(P.Indices,Q.Indices,P.NumIndices*sizeof(uint32_t)),"unexpected changes");
+    }
+    const auto Target=Out/"Mechanism"/Filename;
+    Check(fs::weakly_canonical(Root/Filename)!=fs::weakly_canonical(Target),"output path");
+    Save(Target,Final);
     std::cout<<Name<<": "<<N.Old<<" -> "<<N.New<<" vertices, "<<N.Kept+N.Move+N.Remove<<" -> "
              <<N.Kept+N.Move<<" triangles ("<<N.Kept<<" unchanged, "<<N.Move<<" moved, "<<N.Remove
              <<" removed), lamps "<<Right.Lamps.size()<<", max error mm "<<N.MaxCm*10
