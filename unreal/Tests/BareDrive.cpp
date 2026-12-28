@@ -27,7 +27,7 @@ void Trace(bool Wet)
     const auto& T=D.Tyres;
     std::cout<<"stage,tick,time_s,pressure,grip,drop_cm,hub_z_cm,tear,tear_angle_rad,flange_cm,bead_shift,"
         "bead_angle_rad,bead_half_arc_rad,spin,kmh,rim_cm,rim_angle,rim_arc,impulse_ns,work_j,wear,bare,"
-        "path_m,x_m,y_m,yaw_rad,roll_radius_m,load_n,slip_mps,wet,stand_z_cm\n";
+        "path_m,x_m,y_m,yaw_rad,roll_radius_m,load_n,slip_mps,wet,stand_z_cm,metal_slip_mps\n";
     double Path=0.;
     const auto Write=[&](const Rig& Frame,const char* Stage,int Tick)
     {
@@ -43,7 +43,7 @@ void Trace(bool Wet)
             <<','<<B.Arc<<','<<Frame.Spin[I]<<','<<std::hypot(Car.Vx,Car.Vy)*3.6<<','<<Tyre.DentCM(I)
             <<','<<Tyre.Rims[I].Angle<<','<<Tyre.Rims[I].Arc<<','<<Patch.RimImpulse<<','<<Patch.RimWork
             <<','<<Tyre.Belt[I].Wear<<','<<Tyre.Bare(I)<<','<<Path<<','<<Frame.X<<','<<Frame.Y<<','<<Car.Yaw
-            <<','<<Tyre.RollingRadius(I,Car.Spec.WheelRadius)<<','<<Frame.Load<<','<<Frame.Slip<<','<<Wet<<','<<(Tyre.Bare(I) ? Z-.4 : Z)<<'\n';
+            <<','<<Tyre.RollingRadius(I,Car.Spec.WheelRadius)<<','<<Frame.Load<<','<<Frame.Slip<<','<<Wet<<','<<(Tyre.Bare(I) ? Z-.4 : Z)<<','<<Patch.MetalSlip<<'\n';
     };
     Write(Rig(3,1,Wet,Impact::Stock),"stock",0);
     int Release=0;
@@ -70,7 +70,7 @@ constexpr const char* Cases[]={"stock","spike","straight","brief","stop","resume
 constexpr int Duration[]={25,25,25,6,15,60,45};
 struct Sample
 {
-    std::array<double,21> State;
+    std::array<double,22> State;
     std::array<float,PosadkaTyres::TreadBelt::Count> Damage;
     bool operator==(const Sample&) const=default;
 };
@@ -122,7 +122,7 @@ void Drive(int Id,int Side,int Wet,Mode Trial,int Hz,std::vector<Sample>& Ref)
             Turns+=std::abs(std::remainder(R.Spin[I]-Spin,2.*std::numbers::pi))/(2.*std::numbers::pi);
             const Sample Current{{R.X,R.Y,R.Z,D.Vx,D.Vy,D.Yaw,D.YawRate,D.Steer,R.Slip,
                 R.Load,T.Air[I],Cord.Tear,Bead.Shift,Bead.Angle,Bead.Arc,Belt.Wear,R.Spin[I],
-                R.Travel[I],Radius,Grip,double(T.Bare(I))},Belt.Damage};
+                R.Travel[I],Radius,Grip,double(T.Bare(I)),R.Arch.Wheel[I].MetalSlip},Belt.Damage};
             for (double V:Current.State) Check(std::isfinite(V),"nonfinite state");
             if (Hz==Rate) Ref.at(Tick-1)=Current;
             else Check(Ref.at(Tick-1)==Current,"frame-dependent result");
@@ -154,7 +154,6 @@ void Drive(int Id,int Side,int Wet,Mode Trial,int Hz,std::vector<Sample>& Ref)
                     Check(std::all_of(Belt.Damage.begin(),Belt.Damage.end(),[](float X){return X==1.f;}),
                           "local injury lost entire tread");
                 }
-                else
                 {
                     const double Vertical=std::cos(D.Pitch)*std::cos(D.Roll);
                     const double Z=R.Z+R.Offset(I).Z+R.H[I].Z+.01*R.Travel[I]*Vertical;
@@ -192,6 +191,34 @@ void Drive(int Id,int Side,int Wet,Mode Trial,int Hz,std::vector<Sample>& Ref)
     Check(std::all_of(Belt.Damage.begin(),Belt.Damage.end(),[](float X){return X==0.f;}),"remaining sector");
 }
 
+void Skidding()
+{
+    Rig R(3,1,0,Impact::Stock);
+    auto& D=R.D;
+    D.Tyres.Air[3]=0.;
+    D.Tyres.Belt[3].Wear=1.;
+    D.Tyres.Mask=8;
+    D.Vx=12.;
+    D.Vy=5.;
+    PosadkaDrive::Contact P[4];
+    bool Touch[4]={true,true,true,true};
+    for (int I=0;I<4;++I) P[I]={R.H[I].X,R.H[I].Y,0.,true,0.};
+    auto Step=[&](bool Brake)
+    {
+        R.Arch.Step(D,P,Touch,R.Travel,R.Spin,Brake);
+        return R.Arch.Wheel[3].MetalSlip;
+    };
+    Check(std::abs(Step(true)-13.)<1.e-7,"locked rim");
+    Check(std::abs(Step(false)-5.)<1.e-7,"lateral skid");
+    D.Vy=0.;
+    Check(Step(false)<1.e-7,"free rolling");
+    Touch[3]=false;
+    Check(Step(true)==0.,"airborne");
+    Touch[3]=true;
+    D.Tyres.Overturned=true;
+    Check(Step(true)==0.,"inverted");
+}
+
 void Matrix()
 {
     std::cout<<"variant,car,test,side,wet,hz,ticks,flange_cm,scale,circle_s,circle_m,wear_6s,parked_wear,"
@@ -220,7 +247,7 @@ try
         if (Argc>3 || (Argc==3 && std::string_view(Argv[2])!="--wet")) return 2;
         Trace(Argc==3);
     }
-    else if (Argc==1) Matrix();
+    else if (Argc==1) { Skidding(); Matrix(); }
     else return 2;
     return std::cout.flush() ? 0 : 2;
 }

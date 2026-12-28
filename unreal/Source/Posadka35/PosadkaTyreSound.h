@@ -1,4 +1,4 @@
-// Выход воздуха и удар сложенной резины о дорогу. Моно 48 кГц.
+// Выход воздуха, удары шины и скрежет голого диска. Моно 48 кГц.
 // Очередь содержит события физических шагов, звуковых файлов не требуется.
 #pragma once
 #include "PosadkaTyreDamage.h"
@@ -17,17 +17,18 @@ public:
     {
         *this=TyreNoise{};
         for (int I=0;I<4;++I)
-            Last[I]={T.Air[I],T.Carcass[I].Tear,T.Bead[I].Shift,0.,false};
+            Last[I]={T.Air[I],T.Carcass[I].Tear,T.Bead[I].Shift,0.,false,T.Belt[I].Gone()};
     }
 
     void Step(const PosadkaTyres::Damage& T,const double (&Spin)[4],const bool (&Touch)[4],double Radius,
-              const std::array<double,4>& Impulses={})
+              const std::array<double,4>& Impulses={},const std::array<double,4>& Slip={})
     {
         // Ограничиваем очередь при свёрнутом окне или выключенном звуке.
         // В игровом такте не более 12 подшагов. Устаревшие удары не догоняют машину.
         if (Count==Size) Pop();
         auto& F=Frames[(First+Count++)%Size];
         F={};
+        bool OtherRubber=false;
         for (int I=0;I<4;++I)
         {
             // Звон только при новом ударе в обод. После ремонта и повторного
@@ -40,11 +41,33 @@ public:
             const auto& C=T.Carcass[I];
             const auto& B=T.Bead[I];
             auto& Old=Last[I];
+            const bool Contact=Touch[I] && !T.Overturned;
+            if (T.Belt[I].Gone())
+            {
+                // Блокировка прекращает качение. Скользящий при этом
+                // обод скребёт дорогу только при реальном контакте.
+                if (Contact && T.Bare(I))
+                {
+                    const double Turn=Old.Contact ? std::remainder(Spin[I]-Old.Spin,2.*std::numbers::pi) : 0.;
+                    const double Rolling=120.*std::abs(Turn)*T.RollingRadius(I,Radius);
+                    const double Speed=std::max(Rolling,Slip[I]);
+                    if (Speed>.15)
+                    {
+                        const double Level=std::sqrt(std::min(1.,(Speed-.15)/25.));
+                        F.Grind=std::max(F.Grind,Level);
+                        if (!Old.Gone) F.Release=std::max(F.Release,.5+.5*Level);
+                    }
+                }
+                F.Cut=true;
+                Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,true};
+                continue;
+            }
+            if (C.Tear>0. || B.Shift!=0. || T.Air[I]<1.) OtherRubber=true;
             const double Lost=std::max(0.,Old.Air-T.Air[I]);
             if (Lost>0.) F.Hiss+=std::sqrt(Lost*Old.Air);
             if (C.Tear>Old.Tear) F.Bang+=C.Tear*(.18+.82*Old.Air);
             if (B.Shift && !Old.Bead) F.Snap+=1.;
-            if (Old.Contact && Touch[I] && !T.Overturned && (C.Tear || B.Shift))
+            if (Old.Contact && Contact && (C.Tear || B.Shift))
             {
                 // Время прохождения повреждённого участка через нижнюю точку.
                 // Учитываем изменение знака вращения и переход через ±π.
@@ -60,8 +83,10 @@ public:
                                 Weight*std::min(1.,(Speed-1.)/20.)};
                 }
             }
-            Old={T.Air[I],C.Tear,B.Shift,Spin[I],Touch[I] && !T.Overturned};
+            Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,false};
         }
+        // У соседней повреждённой шины может ещё затухать свой хлопок.
+        F.Cut=F.Cut && !OtherRubber;
     }
 
     void Mix(std::int16_t* Out,int N)
@@ -71,7 +96,20 @@ public:
         {
             const auto& F=Frames[First];
             const int Take=std::min(N-K,Samples-Cursor);
-            const bool Active=Tail || RingLeft || F.Bang || F.Snap || F.Hiss || F.Metal ||
+            if (!Cursor)
+            {
+                if (F.Cut && Tail)
+                {
+                    Tail=0;
+                    High=Mid=Low=Base=Burst=Rubber=Hiss=Shock=Return=0.;
+                }
+                if (!F.Grind && ContactLevel>0.)
+                {
+                    Scrape=Shell={};
+                    ContactLevel=Coarse=Fine=Peel=0.;
+                }
+            }
+            const bool Active=Tail || RingLeft || F.Bang || F.Snap || F.Hiss || F.Metal || F.Grind ||
                 F.Flaps[0].Level || F.Flaps[1].Level || F.Flaps[2].Level || F.Flaps[3].Level;
             if (Active)
                 for (int J=0;J<Take;++J)
@@ -89,9 +127,14 @@ public:
     }
 
 private:
-    struct Snapshot { double Air=1.,Tear=0.,Bead=0.,Spin=0.; bool Contact=false; };
+    struct Snapshot { double Air=1.,Tear=0.,Bead=0.,Spin=0.; bool Contact=false,Gone=false; };
     struct Tap { int At=0; double Level=0.; };
-    struct Frame { double Hiss=0.,Bang=0.,Snap=0.,Metal=0.,Pitch=1.; Tap Flaps[4]{}; };
+    struct Frame
+    {
+        double Hiss=0.,Bang=0.,Snap=0.,Metal=0.,Pitch=1.,Grind=0.,Release=0.;
+        bool Cut=false;
+        Tap Flaps[4]{};
+    };
     static constexpr int Size=16;
     Snapshot Last[4]{};
     Frame Frames[Size]{};
@@ -100,6 +143,9 @@ private:
     int Cursor=0,First=0,Count=0,Tail=0;
     std::uint32_t Seed=0x35c6u;
     double High=0.,Mid=0.,Low=0.,Base=0.,Burst=0.,Rubber=0.,Hiss=0.,Shock=0.,Return=0.;
+    Resonator<Rate> Scrape,Shell;
+    std::uint32_t GritSeed=0x45dd4u;
+    double ContactLevel=0.,Coarse=0.,Fine=0.,Peel=0.;
 
     void Pop()
     {
@@ -128,9 +174,34 @@ private:
         return Fade*Sound;
     }
 
+    // Шероховатость дороги возбуждает короткие моды стали. Отрыв
+    // протектора даёт один глухой удар с затухающим треском волокон.
+    double Grinding(const Frame& F,int At)
+    {
+        if (!At)
+        {
+            if (ContactLevel==0.)
+            {
+                Scrape.Tune(1840.,.003,.044);
+                Shell.Tune(579.,.004,.031);
+            }
+            if (F.Release>0.) Peel=F.Release;
+        }
+        GritSeed=1664525u*GritSeed+1013904223u;
+        const double Noise=(GritSeed>>8)*(1./8388608.)-1.;
+        ContactLevel+=.006*(F.Grind-ContactLevel);
+        Coarse+=.046*(Noise-Coarse);
+        Fine+=(.21+.36*ContactLevel)*(Noise-Fine);
+        const double Grain=Fine-Coarse;
+        const double Steel=Scrape.Ring(Grain)+Shell.Ring(Grain);
+        const double Rip=Peel*(.79*Grain+1.15*Coarse)+(!At ? .46*F.Release : 0.);
+        Peel=std::max(0.,.9988*Peel-1.e-7);
+        return Rip+ContactLevel*(.117*Grain+.16*Steel);
+    }
+
     double Render(const Frame& F,int At)
     {
-        const double Metal=Ring(F,At);
+        const double Metal=Ring(F,At)+(F.Grind ? Grinding(F,At) : 0.);
         double Strike=0.;
         if (!At)
         {

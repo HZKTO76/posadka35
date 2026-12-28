@@ -58,7 +58,7 @@ struct Wheelhouse
         bool SteepGap=false,HaveProbe=false;
         // Одиночная кромка, без накопления реакции за прошлые шаги.
         double LastGrade=0.,EdgeRise=0.,RimImpulse=0.,RimWork=0.,RimAngle=0.;
-        double Roll=1.,Pinch=0.,Force=0.;
+        double Roll=1.,Pinch=0.,Force=0.,MetalSlip=0.;
     } Wheel[4]{};
 
     static double Section(const PosadkaDrive::State& D,int I)
@@ -241,7 +241,7 @@ struct Wheelhouse
     {
         for (auto& W:Wheel)
         {
-            W.RimImpulse=W.RimWork=W.RimAngle=0.;
+            W.RimImpulse=W.RimWork=W.RimAngle=W.MetalSlip=0.;
             if (D.Tyres.Overturned) W.EdgeRise=0.;
         }
         if (D.Tyres.Overturned) return;
@@ -323,10 +323,14 @@ struct Wheelhouse
             W.Lost=std::clamp(W.Lost+(Taken-W.Force)*H/RollingMass,0.,std::abs(Speed));
             W.Roll=std::abs(Speed)>1.e-6 ? 1.-W.Lost/std::abs(Speed) : 1.;
             const double Path=Held ? 0. : std::abs(Speed)*W.Roll*H;
-            if (D.Tyres.Bare(I)) continue;
-            if (Air<=.32 || D.Tyres.Bead[I].FlexJ!=0.)
+            if (Air<=.32 || D.Tyres.Bead[I].FlexJ!=0. || D.Tyres.Bare(I))
             {
                 const double V=D.Right()*X-D.Forward()*Y+D.YawRate*(Hub[I].X*X+Hub[I].Y*Y);
+                // При заблокированном диске нет вращения, скольжение остаётся.
+                const auto Metal=[&](){
+                    if (Load>0.) W.MetalSlip=std::hypot(U-(Held ? 0. : Speed*W.Roll),V);
+                };
+                if (D.Tyres.Bare(I)) { Metal();continue; }
                 const double Radius=R*(1.-D.Tyres.Collapse(I));
                 const double Sweep=std::copysign(Path/Radius,Speed);
                 const double Brake=std::clamp(Skid,0.,1.)*Capacity;
@@ -340,6 +344,7 @@ struct Wheelhouse
                     const double Work=H*SideN*std::abs(V)*std::min(1.,std::abs(V)/.75);
                     D.Tyres.Belt[I].Roll(D.Tyres.Carcass[I],D.Tyres.Bead[I],Air,Load,W.Width*.02,
                                          Radius,Spin[I]+Down,Sweep,Work,Taken*Path);
+                    if (D.Tyres.Bare(I)) { Metal();continue; }
                 }
             }
             // Примерная грузоподъёмность по размеру шины. Усталость

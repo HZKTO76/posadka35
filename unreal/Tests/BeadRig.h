@@ -151,9 +151,10 @@ struct Rig
         for (int K=0;K<4;++K)
         {
             const double Radius=BareRadius(D.Tyres,K);
+            if (Radius>0.) P[K].Height=(K==I ? Edge : 0.)-(H[K].Z-Radius);
             const double Hub=D.HubSpeed(P[K],H[K].Y,0.);
             const double W=Radius>0. ? Hub*D.Spec.WheelRadius/Radius : Hub/(1.-D.Tyres.Collapse(K));
-            if (!D.Tyres.Overturned)
+            if (!D.Tyres.Overturned && !(Keys.Handbrake && K>=2))
                 Spin[K]=std::remainder(Spin[K]+Arch.Wheel[K].Roll*W*StepTime,2.*std::numbers::pi);
             Travel[K]=D.RestStroke(100.*(P[K].Height-Z-Offset(K).Z)/Vertical,0.,true);
         }
