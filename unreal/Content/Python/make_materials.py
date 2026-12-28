@@ -335,6 +335,7 @@ struct RoadContact
     float3 N;
     float Height, Weight;
     bool Trail;
+    bool Heel;
     float3 Axis(float3 upAxis, float heel)
     {
         [branch] if (Weight <= 0.) return upAxis;
@@ -389,7 +390,11 @@ struct RoadContact
         float ramp = saturate(1.-abs(penetration)/max(.00001,width));
         // Preserve a slope across embossed ribs and round the start of the patch.
         float load = max(0.,penetration)+.25*width*ramp*ramp;
-        float relief = .01*wall*max(0.,28.48-dot(vertexCM.xz,down));
+        // On the loaded side of a cambered stock carcass, retain a
+        // small slope across the shoulder as the footprint flattens.
+        // Trail lugs already use a separate seating profile above.
+        float shoulder = (Heel && !Trail) ? smoothstep(.65,1.,-N.y*vertexCM.y) : 0.;
+        float relief = (.01+.004*shoulder)*wall*max(0.,28.48-dot(vertexCM.xz,down));
         float lift = (load/depth)*(depth-(Trail ? .395 : .397)+relief)/radial;
         // Keep the outer bead wire seated against the lip even on shallow R14s.
         float spare = max(0.,radiusCM-lip-.225);
@@ -402,6 +407,7 @@ road.N = float3(PatchX,PatchY,PatchZ);
 road.Height = PatchHeight;
 road.Weight = PatchWeight;
 road.Trail = PatchTrail > .5;
+road.Heel = PatchHeel > .5;
 float2 vertical = road.Axis(UpAxis,PatchHeel).xz;
 float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
