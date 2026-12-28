@@ -31,6 +31,8 @@ if [[ ${1:-} == --baseline ]]; then
     git archive "$base" Source/Posadka35 Source/PosadkaBake/Private Tests/{CordCut.cpp,TyreSurface.py,TyreFlex.cpp} | tar -x -C "$q/old"
     build_tyre_tool "$q/old/Tests/TyreFlex.cpp" "$q/old/TyreFlex"
     "$q/old/TyreFlex" "$q/wheels" "$q/old/flex" > "$q/old/Flex.csv"
+    build_tyre_tool Tests/TrailBand.cpp "$q/TrailBand"
+    "$q/TrailBand" "$q/old/flex"
     python3 Tests/TyreShoulder.py "$q/old/flex" "$q/flex" > "$q/Shoulder.csv"
     cp Tests/TyreFootprint.py "$q/old/Tests/"
     compare_footprint "$q/old/Tests" "$q/old" --report
