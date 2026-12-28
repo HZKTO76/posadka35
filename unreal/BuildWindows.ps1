@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$Engine = $env:UE_ROOT,
-    [string]$Output = (Join-Path $PSScriptRoot 'Saved/WindowsBuilds')
+    [string]$Output = (Join-Path $PSScriptRoot 'Saved/WindowsBuilds'),
+    [switch]$PackageOnly
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Engine) { $Engine = Join-Path $env:ProgramFiles 'Epic Games\UE_5.6' }
@@ -13,7 +14,8 @@ $Id = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N
 $Archive = Join-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output) $Id
 $Log = Join-Path $PSScriptRoot "Saved/Logs/Posadka-Win64-$Id.log"
 
-& (Join-Path $PSScriptRoot 'Prepare.ps1') -Engine $Engine -Smoke
+# Commandlets still import and validate the content. Only the two DX12 game launches are optional.
+& (Join-Path $PSScriptRoot 'Prepare.ps1') -Engine $Engine -Smoke:(-not $PackageOnly)
 $Options = @('BuildCookRun', "-project=$Project", '-noP4', '-unattended', '-utf8output',
              '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage',
              '-pak', '-iostore', '-prereqs', '-archive', "-archivedirectory=$Archive")
@@ -33,6 +35,53 @@ foreach ($File in @($Exe,$Binary)) {
 foreach ($Ext in @('pak','utoc','ucas')) {
     $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File | Where-Object { $_.Length -gt 0 })
     if ($Containers.Count -eq 0) { throw "Missing .$Ext in $Paks" }
+}
+
+if ($PackageOnly) {
+    # Create the archive locally. ZipFile streams large IoStore containers without the
+    # 2 GB per-file restriction of Windows PowerShell's Compress-Archive.
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $ZipPath = Join-Path $Archive "Posadka35-Win64-$Id.zip"
+    $Launcher = Join-Path $PSScriptRoot 'Play-RX6600.cmd'
+    $Draft = "$ZipPath.partial"
+    $Zip = [IO.Compression.ZipFile]::Open($Draft, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, $Launcher, 'Windows/Play-RX6600.cmd')
+        $HasPrereqs = $false
+        foreach ($File in Get-ChildItem -LiteralPath $Root -File -Recurse -Force) {
+            $Name = $File.FullName.Substring($Root.Length + 1).Replace('\','/')
+            if ($Name -notmatch '^(Posadka35\.exe$|Engine/|Posadka35/)') { continue }
+            if ($Name -match '/(Saved|Intermediate)/|\.(pdb|log|dmp|ilk)$') { continue }
+            if ($Name -match '^Engine/Extras/Redist/(.*/)?UE[45]?PrereqSetup_x64\.exe$' -and $File.Length -gt 0) {
+                $HasPrereqs = $true
+            }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $Zip, $File.FullName, "Windows/$Name", [IO.Compression.CompressionLevel]::Fastest)
+        }
+        if (-not $HasPrereqs) { throw 'Missing Win64 prerequisites installer in Engine/Extras/Redist.' }
+    } finally { $Zip.Dispose() }
+    $Check = [IO.Compression.ZipFile]::OpenRead($Draft)
+    try {
+        $ExtractedBytes = ($Check.Entries | Measure-Object -Property Length -Sum).Sum
+        foreach ($File in @($Exe, $Binary)) {
+            $Name = $File.Substring($Root.Length + 1).Replace('\','/')
+            if (-not $Check.GetEntry("Windows/$Name")) { throw "Missing ZIP entry: $Name" }
+        }
+    } finally { $Check.Dispose() }
+    $Hash = (Get-FileHash -LiteralPath $Draft -Algorithm SHA256).Hash
+    [IO.File]::Move($Draft, $ZipPath)
+    $Bytes = (Get-Item -LiteralPath $ZipPath).Length
+    [ordered]@{
+        sha256 = $Hash
+        downloadBytes = $Bytes
+        extractedBytes = [long]$ExtractedBytes
+        combinedBytes = [long]$ExtractedBytes + $Bytes
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Archive 'package.json') -Encoding UTF8
+    Write-Host "Win64 Development packaged. Both DX12 runtime checks skipped. SHA256 $Hash"
+    Write-Host "Download: $Bytes bytes. Extracted: $ExtractedBytes bytes. Together: $($Bytes + $ExtractedBytes) bytes plus runtime data."
+    Write-Host "Archive: $ZipPath"
+    return
 }
 
 # Launch the cooked game directly. Its log must belong to this run.

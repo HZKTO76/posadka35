@@ -18,6 +18,10 @@
 | `PosadkaShots.cpp` 157–179, 189, 209 | [Seconds и ToMilliseconds(uint32)][FGenericPlatformTime], [GGameThreadTime, GRenderThreadTime, GRHIThreadTime][RenderCore] в циклах без простоя, [RHIGetGPUFrameCycles(uint32 GPUIndex)][RHI]. [FScreenshotRequest][FScreenshotRequest] поддерживает проверку ожидания и запрос с именем файла, флагами UI, суффикса и HDR. |
 | `PosadkaHud.cpp` 82, 291, 305 и `PosadkaMode.cpp` 2361–2365 | Выход из [DrawHUD][AHUD], [RoundToInt32][FGenericPlatformMath] для `%d`. После переименования в `HoodMesh` используются [FindRef][TMapBase], [GetNumMaterials и GetMaterial][UMeshComponent], [базовый материал][UMaterialInterface] и [GetFName][UObjectBase]. |
 
+### Отдельный клиент для Windows
+
+Сверены [BuildCookRun и независимые этапы упаковки и запуска](https://dev.epicgames.com/documentation/en-us/unreal-engine/build-operations-cooking-packaging-deploying-and-running-projects-in-unreal-engine?application_version=5.6), [импорт Python без окна][py], [Io Store и установка зависимостей](https://dev.epicgames.com/documentation/en-us/unreal-engine/project-section-of-the-unreal-engine-project-settings?application_version=5.6). В [справочнике аргументов][cmd] есть `-dx12`, `-fullscreen`, `-ResX`, `-ResY`, `-ExecCmds`. Сверены [синтаксис нескольких команд](https://dev.epicgames.com/documentation/en-us/unreal-engine/console-variables-cplusplus-in-unreal-engine?application_version=5.6), [четыре переменные sg.*][vars] и [режим High для Lumen](https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-performance-guide-for-unreal-engine?application_version=5.6). Рекомендация по частоте кадров в документации относится к консолям.
+
 ## Настройки проекта
 
 [Config/DefaultEngine.ini](Config/DefaultEngine.ini) 2–8 задаёт [карту и режим][UGameMapsSettings] и [Windows RHI][win]. В [справочнике консольных переменных UE 5.6][vars] найдены **все 11** имён из строк 11–21. Ниже приведены значения проекта.
@@ -33,6 +37,8 @@
 
 | Файл и строки | Неопределённость и риск | Как проверить |
 |---|---|---|
+| `BuildWindows.ps1` 17–40, 49–76 | Не проверены все ключи UAT в 5.6, работа импорта без GPU и фактические имена установщика и контейнеров. Обе игровые проверки при `-PackageOnly` пропущены. | Сверить с `RunUAT.bat BuildCookRun -Help`, собрать Win64, извлечь ZIP и запустить на чистой Windows без установленного UE. |
+| `Play-RX6600.cmd` 9 | Внешний запуск, драйвер и пользовательские настройки могут изменить разрешение, масштаб и качество. | Проверить фактическое разрешение, значения sg.* и r.ScreenPercentage при старте, после F8 и перехода в гараж. Измерить время CPU/GPU на ноутбуке. |
 | `Prepare.ps1` 459 | Для связки `Build.bat -Project=… -WaitMutex -NoHotReloadFromIDE` не подтверждены все ключи UBT. Возможна ошибка запуска сборки. | Сверить с разбором аргументов в `Engine/Source/Programs/UnrealBuildTool` установленной версии. Проверить код выхода 0 и сборку `Posadka35Editor`. |
 | `Prepare.ps1` 465 | В [таблице Epic][cmd] отсутствует `-nop4`, а `fullstdoutlogoutputs` отличается от переданного `-FullStdOutLogOutput`. Возможны обращение к Perforce и неполный stdout. | Проверить обработчики ключей в исходниках 5.6. В журналах импорта проверить статус source control и маркеры успешного завершения, отдельно сравнить stdout. |
 | `Prepare.ps1` 510, 529, 590 | Загрузка плагина Python, регистрация командлета и пробный запуск зависят от установленного редактора. При сбое серия не начнётся. | Проверить в `Saved/Logs/Posadka-*.log` маркеры `POSADKA_MATERIALS_OK`, `POSADKA_MESHES_OK` и `POSADKA_SMOKE_OK`. |
