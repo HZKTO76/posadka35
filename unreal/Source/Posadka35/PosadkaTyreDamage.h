@@ -126,14 +126,28 @@ struct Damage
                 (Yielding(I) && !Bare(I) && Collapse(I)<RestCollapse(I)))) return true;
         return false;
     }
-    double RollingRadius(int I,double Nominal) const
+    // Геометрия для удара о кромку. Даже протёртый пояс сохраняет
+    // толщину до отделения. Радиус качения может быть меньше.
+    double ContactRadius(int I,double Nominal) const
     {
         return Bare(I) ? .01*Flange(I)*RimScale : Nominal*(1.-Collapse(I));
     }
+    double RimShare(int I) const { return Flange(I)>0. ? Belt[I].RimShare() : 0.; }
+    double RollingRadius(int I,double Nominal) const
+    {
+        const double Share=RimShare(I);
+        const double Rubber=Nominal*(1.-Collapse(I));
+        return Share>0. ? std::lerp(Rubber,.01*Flange(I)*RimScale,Share) : Rubber;
+    }
+    double SpinRate(int I,double Hub,double Nominal) const
+    {
+        return RimShare(I)>0. ? Hub*Nominal/RollingRadius(I,Nominal) : Hub/(1.-Collapse(I));
+    }
     double Grip(int I,double Wetness=0.) const
     {
-        if (Bare(I)) return .095-.034*std::clamp(Wetness,0.,1.);
-        return (1.-.79*Flat(I))*(1.-.45*Bead[I].Loss());
+        const double Rubber=(1.-.79*Flat(I))*(1.-.45*Bead[I].Loss());
+        const double Share=RimShare(I);
+        return Share>0. ? std::lerp(Rubber,.095-.034*std::clamp(Wetness,0.,1.),Share) : Rubber;
     }
     void Leak(double Dt,double Speed)
     {
@@ -163,8 +177,9 @@ struct Damage
         for (int I=0;I<4;++I)
         {
             if (Loads[I]<=0.) continue;
-            const double ResistanceFactor=Bare(I) ? .21+.004*std::abs(U) :
-                (.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
+            const double Rubber=(.24+.012*std::abs(U))*(1.+1.15*Bead[I].Loss());
+            const double Share=RimShare(I);
+            const double ResistanceFactor=Share>0. ? std::lerp(Rubber,.21+.004*std::abs(U),Share) : Rubber;
             const double A=Loads[I]*Flat(I)*std::clamp(U,-1.,1.)*ResistanceFactor;
             R.Drag+=A;
             R.Torque+=(I%2 ? A : -A)*(I<2 ? FrontArm : RearArm);

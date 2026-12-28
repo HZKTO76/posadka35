@@ -693,9 +693,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         if (!Drive.Tyres.Overturned && !(Input.Handbrake && I >= 2))
         {
             const double Hub=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I]);
-            const double Speed=Drive.Tyres.Bare(I) ?
-                Hub*Drive.Spec.WheelRadius/Drive.Tyres.RollingRadius(I,Drive.Spec.WheelRadius) :
-                Hub/(1.-Drive.Tyres.Collapse(I));
+            const double Speed=Drive.Tyres.SpinRate(I,Hub,Drive.Spec.WheelRadius);
             Spin[I] = std::remainder(Spin[I] + Arches.Wheel[I].Roll * Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
         }
         const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;

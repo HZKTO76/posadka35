@@ -339,7 +339,7 @@ struct Wheelhouse
             if (Measured && U<=0.) continue;
             const double Along=Measured ? X*std::cos(A)+Y*std::sin(A) : 1.;
             auto& T=D.Tyres;
-            const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],T.RollingRadius(I,D.Spec.WheelRadius),
+            const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],T.ContactRadius(I,D.Spec.WheelRadius),
                 T.Flange(I),T.RimDesign[I/2],T.RimScale,I%2 ? 1. : -1.,T.Air[I],T.Bead[I],
                 MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia),Along,T.Bare(I));
             W.RimImpulse=Hit.Impulse;
@@ -414,7 +414,7 @@ struct Wheelhouse
                         W.FrictionJ=H*Load*Grip*D.Tyres.Grip(I,D.Wetness)*W.MetalSlip;
                 };
                 if (D.Tyres.Bare(I)) { Metal();continue; }
-                const double Radius=R*(1.-D.Tyres.Collapse(I));
+                const double Radius=D.Tyres.RollingRadius(I,R);
                 const double Sweep=std::copysign(Path/Radius,Speed);
                 const double Brake=std::clamp(Skid,0.,1.)*Capacity;
                 const double DragN=std::max(Brake,W.Force);
@@ -433,6 +433,7 @@ struct Wheelhouse
             // Примерная грузоподъёмность по размеру шины. Усталость
             // растёт с числом рабочих циклов, а истирание — с работой.
             const double Rating=std::clamp(4600.*(R/.285)*(R/.285)*(W.Width/8.9),3300.,7300.);
+            if (D.Tyres.Carcass[I].Tear>0.) continue;
             const double Turns=Path/(2.*std::numbers::pi*R*(1.-D.Tyres.Collapse(I)));
             const double Arc=std::copysign(Turns*(2.*std::numbers::pi),Speed);
             D.Tyres.Work(I,Turns,Load/Rating,Taken*Path,Spin[I]+Down,Arc,At-Down);
