@@ -255,9 +255,10 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
                       PosadkaDrive::Smooth(.01,.05,Tyre.Belt[I].Wear);
     // Усиленная сетка пятки позволяет расплющить плечо, пока борт
     // удерживается ободом. Оставляем запас на изгиб у канавки до схода.
-    // При вмятине полка уже смещена своим профилем.
+    // Вмятина смещает только короткую дугу полки. Сама по себе она
+    // не снимает нагрузку со всей шины до полного схода борта.
     const double Air=Tyre.Air[I];
-    const double Early=State.bHeel && Tyre.Carcass[I].Tear>0. && Tyre.DentCM(I)==0.
+    const double Early=State.bHeel && Tyre.Carcass[I].Tear>0.
         ? .975*(1.-Air*Air*Air) : 0.;
     const double Weight=std::max(Late,Early);
     if (!(Weight>0.)) return Clear();

@@ -205,7 +205,7 @@ try
         Early.Car.ContactPatch[I]=true;
         Tyres.Rims[I].Depth=.006;
         Tyres.Rims[I].FlangeCM=Tyres.Flange(I);
-        Early.Frame("dented_heel",0,0.);
+        Early.Frame("dented_heel",1,.975);
         Tyres.Rims[I]={};
         Tyres.Carcass[I]={};
         Early.Frame("spike_only",0,0.);
