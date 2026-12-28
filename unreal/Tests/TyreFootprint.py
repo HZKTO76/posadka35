@@ -18,7 +18,7 @@ def normals(points, faces):
     return np.cross(b-a, c-a)
 
 
-def run(path, torn):
+def run(path, torn, fine=False):
     vertices, indices = mesh(path)
     points, ix = np.unique(vertices[:, :3], axis=0, return_inverse=True)
     faces = ix.reshape(-1)[indices]
@@ -32,7 +32,10 @@ def run(path, torn):
                   rim_folds=[(1.6249099504, -pi/2, .78104554717)]) if torn else {}
     # Include contact, the inspection view and a revolution out of phase
     # with the 48 original sectors. Avoid counting 2*pi twice.
-    for i, spin in enumerate([0., -pi/2-.70] + [k*2*pi/129 for k in range(1, 129)]):
+    phases = [0., -pi/2-.70] + [k*2*pi/129 for k in range(1, 129)]
+    if fine:
+        phases = [k*pi/360 for k in range(720)]
+    for i, spin in enumerate(phases):
         down = (sin(spin), -cos(spin))
         delta = offset(points, drop, float(torn), -pi/2, 1, 19.1, down, **damage)
         new = points+delta
@@ -47,7 +50,7 @@ def run(path, torn):
         if not np.isfinite(new).all() or not len(contact):
             raise ValueError(f"Invalid support at {spin}")
         yield dict(state='torn' if torn else 'flat',
-                   phase=('strike', 'inspect')[i] if i < 2 else 'extra', spin_rad=spin,
+                   phase=('strike', 'inspect')[i] if not fine and i < 2 else 'extra', spin_rad=spin,
                    triangles=len(faces), turns=int(turns.sum()),
                    area_mm2=50.*np.linalg.norm(after[turns], axis=1).sum(),
                    gap_mm=10.*height.min(), length_05_mm=10.*np.ptp(contact),
@@ -76,6 +79,7 @@ def main():
     cli.add_argument('flat', type=Path)
     cli.add_argument('torn', type=Path)
     cli.add_argument('--report', action='store_true', help='also allow the older shoulder profile')
+    cli.add_argument('--fine', action='store_true', help='also scan the entire slit every half degree')
     args = cli.parse_args()
     supports()
     rows = list(run(args.flat, False)) + list(run(args.torn, True))
@@ -94,8 +98,17 @@ def main():
         if not args.report:
             if any(r['turns'] for r in cases if r['phase'] != 'extra'):
                 raise ValueError("visible shoulder flip at impact or inspection")
-            if count > (6 if state == 'torn' else 0) or peak > 1.5:
+            if count:
                 raise ValueError("unexpected rotation of a triangle around the footprint")
+
+    if args.fine:
+        cases = list(run(args.torn, True, fine=True))
+        out.writerows(dict(r, phase='fine') for r in cases)
+        count = sum(r['turns'] for r in cases)
+        peak = max(r['area_mm2'] for r in cases)
+        print(f'torn / {len(cases)} fine poses / {count} turns / peak {peak:.7f} mm2', file=sys.stderr)
+        if not args.report and (count > 1 or peak > .0004 or max(abs(r['gap_mm']) for r in cases) > .001):
+            raise ValueError('regression in the half-degree sweep')
 
 
 if __name__ == '__main__':

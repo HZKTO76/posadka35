@@ -14,6 +14,7 @@ for tool in WheelTrim NivaTyre TyreFlex;do build_tyre_tool "Tests/$tool.cpp" "$q
 "$q/NivaTyre" "$q/wheels" "$q/wheels"
 "$q/TyreFlex" "$q/wheels" "$q/flex" > "$q/Flex.csv"
 python3 Tests/TyreSurface.py "$q/wheels" "$q/flex" > "$q/Surface.csv"
+python3 Tests/TyreGroove.py "$q/flex" > "$q/Groove.csv"
 compare_footprint() {
     local tests=$1 dest=$2 tyre=stock_samara_tyre_r
     shift 2
@@ -21,7 +22,7 @@ compare_footprint() {
     "$dest/CordCut" "$dest/flex" "$dest/cut" -1.5707963267948966 1 "$tyre" > "$dest/Cut.csv"
     python3 "$tests/TyreFootprint.py" "$dest/flex/$tyre.p35" "$dest/cut/$tyre.p35" "$@" > "$dest/Footprint.csv"
 }
-compare_footprint Tests "$q"
+compare_footprint Tests "$q" --fine
 if [[ ${1:-} == --baseline ]]; then
     # Сравниваем полные цепочки на одной заготовке. Даже у целой
     # шины триангуляция плеча до разрыва зависит от версии TyreFlex.
