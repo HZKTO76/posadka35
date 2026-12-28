@@ -35,9 +35,11 @@ Mesh Build(const fs::path& File,int Id,int Base,bool Before,std::vector<FSection
           Coachwork::Dress(Base,File.stem().string(),Parts,M) && Coachwork::ShapeBody(Base,M) &&
           Coachwork::Finish(Base,Parts,M),"panel");
     Coachwork::MarkGlass(Parts,M);
+    // На обеих сторонах сравнения одинаковая арка. Изменяется только настил.
     if (Before)
         Check(Lineup::BeforeContour(Id,0,Parts,M) && RoofCrown::Apply(Id,0,Parts,M) &&
-              FenderCrown::Apply(Id,0,Parts,M) && BodyContour::Apply(Id,0,Parts,M),"original");
+              FenderCrown::Apply(Id,0,Parts,M) && BodyContour::Apply(Id,0,Parts,M) &&
+              WheelLiner::Fit(Id,0,Parts,M),"original");
     else Check(Lineup::Build(Id,0,Parts,M),"assembled");
     Check(Parts.size()==M.size(),"sections");
     return M;
