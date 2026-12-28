@@ -59,8 +59,8 @@ void Attachment(const FRefinedSection& Lines,bool Compact,bool Front,int Side)
     if (Compact) SX.ChassisSkin(); else M150.Fixed();
     const auto& Frame=Compact ? SX.Out[1] : M150.Out[1];
     // У Tico верх скобы уходит в лонжерон, у M150 её низ заходит в пол.
-    const Niva::Vec Spot=Compact ? Niva::Vec{95.79,43.19*Side,39.63} :
-        Front ? Niva::Vec{101.13,46.82*Side,24.80} : Niva::Vec{-128.83,49.57*Side,24.53};
+    const Niva::Vec Spot=Compact ? Niva::Vec{95.79,37.*Side,39.63} :
+        Front ? Niva::Vec{101.13,41.82*Side,24.80} : Niva::Vec{-128.83,49.57*Side,24.53};
     for (double Dz:{-.10,.10})
     {
         const auto P=Spot+Niva::Up*Dz;
