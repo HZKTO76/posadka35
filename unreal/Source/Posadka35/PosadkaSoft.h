@@ -29,11 +29,13 @@ class Body
     double H=GridStep;
     struct Beam
     {
-        int A, B, Axis;
+        // В файле индексы 16-битные. Решётка содержит 700 узлов и три оси.
+        std::uint16_t A,B;
+        std::uint8_t Axis;
+        bool Broken=false;
         float K, L0, Yield, MaxRatio, Damping, Stop;
         double Length, Limit;
         double Strength=0.;
-        bool Broken=false;
     };
     struct Node
     {
@@ -84,8 +86,8 @@ class Body
             // Точечные сварные связи обшивки рвутся от растяжения. После
             // смятия остаётся меньший запас прочности. Осевые лонжероны и
             // связи клетки салона продолжают работать в пластическом режиме.
-            if (B.Strength>0. && Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.) &&
-                Len>B.L0*(1.+1.65*B.Yield))
+            if (B.Strength>0. && Len>B.L0*(1.+1.65*B.Yield) &&
+                Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.))
             {
                 B.Broken=true;
                 ++Fractures;
@@ -211,7 +213,7 @@ public:
         double Stiffness[Nodes]{};
         for (auto& B:Fresh.Beams)
         {
-            B.A=U16(); B.B=U16();
+            B.A=std::uint16_t(U16()); B.B=std::uint16_t(U16());
             B.K=Float(); B.L0=Float(); B.Yield=Float(); B.MaxRatio=Float();
             B.Damping=Float();
             const float Axis=Float();
@@ -219,7 +221,7 @@ public:
             if (!(B.A<Nodes && B.B<Nodes && B.A!=B.B && B.K>0 && B.K<14.e6 && B.L0>.01 && B.L0<1.08 &&
                   B.Yield>0 && B.Yield<=.31 && B.MaxRatio>=1 && B.MaxRatio<3 && B.Damping>=0 &&
                   B.Damping<500 && B.Stop>0 && B.Stop<=2.6e6 && Axis>=0 && Axis<=3 && int(Axis)==Axis)) return false;
-            B.Axis=int(Axis);
+            B.Axis=std::uint8_t(Axis);
             const Vec Mid=(Fresh.Origin[B.A]+Fresh.Origin[B.B])*.5;
             if (!B.Axis && (std::abs(Mid.Z)>1.38 || std::abs(Mid.X)>.65))
                 B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
