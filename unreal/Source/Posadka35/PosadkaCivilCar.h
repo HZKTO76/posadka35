@@ -83,6 +83,6 @@ private:
     bool SetPanels(UStaticMesh* Model,const TArray<UMaterialInterface*>& Materials);
     bool MountBrakes();
     void SetWheel(int32 I,const FVector& Hub,double Angle,double Spin);
-    void StepDamage(double Dt);
+    void RefreshDamage();
     void StepPanels(double Dt);
 };

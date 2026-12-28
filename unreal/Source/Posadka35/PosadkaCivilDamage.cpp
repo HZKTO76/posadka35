@@ -2,6 +2,7 @@
 // Скрытие в гараже оставляет на месте и деформацию, и фазу движения балок.
 #include "PosadkaCivilCar.h"
 #include "PosadkaDebrisWorld.h"
+#include "PosadkaPanelClock.h"
 #include "PosadkaBodies.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaPanels.h"
@@ -22,6 +23,8 @@ struct FPosadkaCivilDamage
     PosadkaDamage::Field PanelBuffer;
     PosadkaDamage::PanelCache State[PosadkaPanels::Rack::Count];
     unsigned LastSupport=0;
+    PosadkaPanels::Frame Previous{};
+    double Remainder=0.;
     bool Changed=false;
 };
 
@@ -61,6 +64,9 @@ void APosadkaCivilCar::Strike(const PosadkaSoft::Body& Source,const PosadkaSoft:
     }
     if (!DriveMesh || Radius<=0. || Speed<1.5 || Source.Rest().size()!=PosadkaDamage::Field::Count) return;
     auto Next=MakeShared<FPosadkaCivilDamage>();
+    const FVector Start=GetActorLocation()*.01;
+    Next->Previous={Start.X,Start.Y,Start.Z,FMath::DegreesToRadians(GetActorRotation().Yaw),0.,0.,
+        PosadkaPanels::StaticScene(this,Pieces,true).Attitude(Body)};
     Next->Shell=Source;
     if (Variant!=VehicleIndex) PosadkaDamage::Bodies::FitShell(Next->Shell,Variant);
     else Next->Shell.Reset();
@@ -100,10 +106,8 @@ void APosadkaCivilCar::Strike(const PosadkaSoft::Body& Source,const PosadkaSoft:
     if (!SetPanels(DriveMesh,Paint[0]) || !MountBrakes()) ClearDamage();
 }
 
-void APosadkaCivilCar::StepDamage(double Dt)
+void APosadkaCivilCar::RefreshDamage()
 {
-    if (!Dents->Shell.Active()) return;
-    Dents->Shell.Step(FMath::Min(.1,Dt));
     auto& Grid=Dents->Grid;
     if (!Grid.Update(Dents->Shell.Positions())) { ClearDamage(); return; }
     Dents->Changed=true;
@@ -142,9 +146,14 @@ void APosadkaCivilCar::StepPanels(double Dt)
     const PosadkaPanels::Frame Road{At.X,At.Y,At.Z,Yaw,WorldVelocity.X*.01,WorldVelocity.Y*.01,
         Streets.Attitude(Body),WorldVelocity.Z*.01,AngularSpeed};
     auto& Rack=Dents->Rack;
-    if (Dt>0.) Rack.Step(Dt,Dents->Shell,Road,&Streets);
-    // Поле основы зависит от текущей позы бампера. Шаг панелей
-    // идёт после StepDamage и может продолжаться после сна каркаса.
+    const bool Changed=PosadkaPanels::Advance(Dents->Remainder,Dt,Dents->Shell,Rack,Dents->Previous,Road,Streets);
+    Dents->Previous=Road;
+    if (Changed)
+    {
+        RefreshDamage();
+        if (!Dents) return;
+    }
+    // Поле основы зависит от позы бампера и после сна каркаса.
     if (Dents->Changed || Dents->LastSupport!=Rack.SupportRevision())
     {
         PosadkaDamage::Upload(CrashField,Rack.Foundation(Dents->Grid,Dents->PanelBuffer));
@@ -248,8 +257,7 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
     SetWheel(1,Rest[1]+FVector(0,0,2.),.27,2.4);
     Strike(Source,{-.58,.45,2.15},{0,0,-1},19.,.19);
     if (!Dents) return false;
-    StepDamage(.1);
-    if (Dents) StepPanels(.1);
+    StepPanels(.1);
     const bool Impact=[&]()
     {
         if (!Dents || !CrashField || Fields.Contains(CrashField) ||
@@ -332,9 +340,8 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
         Strike(Source,{0,.45,2.15},{0,0,-1},33.,1.2);
         for (int32 K=0;K<3;++K)
         {
-            StepDamage(.1);
-            if (!Dents) return false;
             StepPanels(.1);
+            if (!Dents) return false;
         }
         if (!PanelFields[0] || !PanelFields[1] || PanelFields[2] || PanelFields[3] ||
             PanelFields[4] || !LostLight[0] || !LostLight[1] || !Optics()) return false;

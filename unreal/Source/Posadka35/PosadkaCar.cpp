@@ -1,6 +1,7 @@
 // Контакты колёс, столкновения и камера UE. В движке сантиметры, в PosadkaDynamics.h метры.
 #include "PosadkaCar.h"
 #include "PosadkaDebrisWorld.h"
+#include "PosadkaPanelClock.h"
 #include "PosadkaCabin.h"
 #include "PosadkaFleet.h"
 #include "PosadkaFleetFit.h"
@@ -303,14 +304,11 @@ void APosadkaCar::Tick(float DeltaSeconds)
         const PosadkaPanels::StaticScene Bay(this,Skin,false,true);
         const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,FMath::DegreesToRadians(GetActorRotation().Yaw),0,0,
             Bay.Attitude(Body)};
-        const bool Changed=Bodies.Shell().Active();
-        // Та же частота выборки усилий, что в уличном заезде.
-        for(double Left=FMath::Min(.1,Seconds);Left>1.e-8 && (Bodies.Shell().Active() || Bodies.Panels().Active());Left-=PosadkaDrive::StepTime)
-        {
-            const double Dt=FMath::Min(Left,PosadkaDrive::StepTime);
-            Bodies.Shell().Step(Dt);
-            Bodies.Panels().Step(Dt,Bodies.Shell(),Here,&Bay);
-        }
+        // Остаток дробного шага храним до следующего кадра. При входе
+        // и выходе SetParked сбрасывает Accumulator. Перенос в гараж
+        // сам по себе не должен пробуждать давно уснувшие детали.
+        const bool Changed=(Bodies.Shell().Active() || Bodies.Panels().Active()) &&
+            PosadkaPanels::Advance(Accumulator,Seconds,Bodies.Shell(),Bodies.Panels(),Here,Here,Bay);
         if (Changed)
         {
             UpdateDamage();
@@ -357,7 +355,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
             Bodies.Shell().Step(PosadkaDrive::StepTime);
             Redraw=true;
         }
-        if (Bodies.Panels().Active())
+        if (Bodies.Panels().Active() || Bodies.Panels().HasDebris())
         {
             FQuat StepTip;
             FVector StepPivot;

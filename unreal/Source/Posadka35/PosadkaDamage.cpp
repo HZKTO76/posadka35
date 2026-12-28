@@ -254,6 +254,7 @@ void APosadkaCar::BenchImpact(int32 Index)
     if (!bParked || Index<0 || Index>=int32(std::size(PosadkaDamage::Bench))) return;
     const auto& Test=PosadkaDamage::Bench[Index];
     const auto Local=[](PosadkaDamage::Point V){return FVector(V.Z,-V.X,V.Y);};
+    Accumulator=0.;
     bSlowImpact=true;
     Crash(Local(Test.Centre),Local(Test.Normal),Test.Speed,Test.Radius,Test.Slip);
 }

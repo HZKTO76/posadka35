@@ -330,7 +330,6 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
         return false;
     }
 
-    if (IsDamaged() && Dt>0) StepDamage(Dt);
     FVector Origin(State.X*100.,State.Y*100.,0.);
     const FQuat Heading(FVector::UpVector,State.Heading);
     const bool bNear = bPlaced && Dt>0 && FVector::DistSquared2D(Origin,GetActorLocation())<500.*500.;
@@ -378,11 +377,16 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
     // Центры из world.json уже учитывают 4 мм обжатия. Неровность под
     // каждым колесом отрабатывает подвеска, после упора поднимается кузов.
     double Travel[4]{}, Lift = 0.;
-    for (int32 I=0; I<4; ++I)
+    const auto TravelAt=[&](int32 I)
     {
         const FVector P=Rest[I]+Shift[I];
-        const double Base = Origin.Z + Frame.RotateVector(FVector(P.X,P.Y,0)).Z;
-        if (Contacts[I].Hit) Travel[I] = (Contacts[I].Height*100.-Base)/Vertical-Shift[I].Z;
+        // Уровень пятна контакта до подъёма кузова. Rest.Z — радиус колеса.
+        const double Base=Surface.Height*100.+Frame.RotateVector(FVector(P.X,P.Y,0)).Z;
+        return (Contacts[I].Height*100.-Base)/Vertical-Shift[I].Z;
+    };
+    for (int32 I=0; I<4; ++I)
+    {
+        if (Contacts[I].Hit) Travel[I]=TravelAt(I);
         Lift = FMath::Max(Lift,Travel[I]-4.);
     }
     Origin.Z += Lift*Vertical;
@@ -398,7 +402,14 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
     else WorldVelocity = Heading.RotateVector(FVector(1,0,FMath::Tan(Pitch)))*(State.Speed*100.);
 
     // Свободные детали остаются в координатах мира и после остановки.
-    if (IsDamaged()) StepPanels(FMath::Clamp(double(Dt),0.,.1));
+    if (IsDamaged())
+    {
+        StepPanels(FMath::Clamp(double(Dt),0.,.1));
+        // Следующая трассировка уже начнётся из смещённых ступиц.
+        // На текущем кадре компенсируем смятие по тем же высотам дороги.
+        for (int32 I=0; I<4; ++I)
+            if (Contacts[I].Hit) Travel[I]=TravelAt(I);
+    }
 
     const double Axle = Rest[0].X-Rest[2].X;
     const auto& BasePivot=PosadkaFleet::Cabin(0).Pivot;
