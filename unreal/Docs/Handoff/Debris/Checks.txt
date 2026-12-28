@@ -1,0 +1,116 @@
+Linux, C++20, g++ -O2 -Wall -Wextra -Werror -pedantic. UE 5.6 Win64 не запускался.
+Прошли 23 автономные проверки, включая экспорт.
+BodyField BumperClearance CrashFields DebrisCity DebrisFleet DebrisMotion Foundation HoodClearance ImpactExport LampPose Mounts Pair PanelHull PanelLive Panels PlateMount Pursuit RepeatImpact Roadblock SoftFleet SpikeRun Traffic TyreDamage
+Первая попытка Traffic без пяти стартовых позиций вернула 2. Штатный запуск через tools/test/unreal-traffic.mjs прошёл.
+До (b113131) DebrisFleet возвращает ожидаемую ошибку 1. Повторные CSV до и после совпали побайтно с соответствующими первыми прогонами.
+Три повторных экспорта ImpactExport wall70 на шагах 30, 58 и 120 совпали побайтно. DebrisMotion повторён с ASan и UBSan.
+
+DebrisMotion
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2926 traces, sleep and repair OK
+
+DebrisCity
+city_19 triangles=30306
+asphalt hit_ms=327.083 vn_in=-4.97137 vn_peak=1.57377 min_gap_mm=12 end_gap_mm=12 mode=3 steps=478 v=0.0341627 omega=0.216923
+sidewalk hit_ms=327.083 vn_in=-4.97123 vn_peak=1.27984 min_gap_mm=12 end_gap_mm=12 mode=3 steps=1088 v=0.000174963 omega=0.00598165
+facade hit_ms=87.5 vn_in=-13.7746 vn_peak=3.79985 min_gap_mm=12 end_gap_mm=401.92 mode=2 steps=108 v=3.82773 omega=10.8562
+
+BodyField
+Hood arc / span: 0.967488 0.951031 0.979327, second fold 5.63531 cm
+Oblique 72 km/h at 180 Hz, sampled peak 57.2186 cm, residual 41.7879 cm, broken 80
+Oblique 72 km/h at 120 Hz, sampled peak 57.4963 cm, residual 41.7879 cm, broken 80
+Oblique 72 km/h at 60 Hz, sampled peak 55.7668 cm, residual 41.7879 cm, broken 80
+Oblique 72 km/h at 30 Hz, sampled peak 55.7668 cm, residual 41.7879 cm, broken 80
+Field OK, 4x32x16x16, dent 51.736 cm, far end 0.443081 cm
+Столб   •   70 км/ч  36.1782 cm
+Боковой удар   •   58 км/ч  21.191 cm
+Удар сзади   •   70 км/ч  42.6422 cm
+Стена   •   70 км/ч  26.8057 cm
+Вдоль ограды   •   54 км/ч  0.888806 cm
+
+CrashFields
+model peak_local_cm corner_hood flank_door rear_lid wall_bumper
+sarai 11.412 8.97555 9.03713 14.3097
+klassik 10.9081 5.21017 9.91284 8.93199
+klin 12.0718 6.22673 11.2058 12.771
+torp 11.219 5.10239 11.9706 13.573
+partner 11.9381 8.84891 9.70092 14.216
+granit 14.6563 5.21205 11.1792 13.5713
+dps 12.4275 8.69022 10.3419 12.8609
+vaz2111 12.8562 5.23971 9.05767 13.4932
+natasha 12.548 8.73692 12.1936 13.4355
+vaz2131 11.1788 7.6683 8.9658 14.5869
+vaz2105 11.217 8.55772 9.94086 8.92201
+vaz2107 11.0114 5.20924 9.85062 8.93337
+vaz2108 12.0358 8.74447 11.1983 12.7755
+vaz21099 7.41122 5.23515 10.1276 14.7338
+vaz2110 9.3299 8.97032 10.1095 14.5773
+vaz2115 12.3336 5.19243 9.72614 14.2097
+vaz2112 12.7631 9.02414 11.6596 13.495
+niva 11.413 5.14043 9.03234 14.1214
+dps_niva 11.3939 7.92808 8.96709 14.0456
+dps_sport 12.2515 5.21755 9.70558 12.8563
+matiz 15 6.50433 8.99697 14.1553
+vaz2103 11.3989 5.20974 9.56355 8.92091
+tico 11.5251 8.45204 8.94837 12.2775
+lanos 13.452 5.09101 10.6352 13.1988
+byte_matches 3984 coverage 8167
+corner 30 Hz frames 144 builds 720 mean_ms 1.65174 p95_ms 2.43511
+corner 60 Hz frames 288 builds 1440 mean_ms 1.39503 p95_ms 1.78678
+corner 120 Hz frames 576 builds 2880 mean_ms 1.45643 p95_ms 1.68893
+flank 30 Hz frames 144 builds 264 mean_ms 0.521056 p95_ms 0.754333
+flank 60 Hz frames 288 builds 528 mean_ms 0.512941 p95_ms 0.623116
+flank 120 Hz frames 576 builds 1056 mean_ms 0.503931 p95_ms 0.621804
+rear 30 Hz frames 144 builds 288 mean_ms 0.770734 p95_ms 1.01958
+rear 60 Hz frames 288 builds 576 mean_ms 0.822837 p95_ms 0.950708
+rear 120 Hz frames 576 builds 1152 mean_ms 0.730206 p95_ms 0.903657
+wall 30 Hz frames 144 builds 414 mean_ms 0.795569 p95_ms 1.46545
+wall 60 Hz frames 288 builds 828 mean_ms 0.828776 p95_ms 1.47138
+wall 120 Hz frames 576 builds 1758 mean_ms 0.865255 p95_ms 1.47421
+
+LampPose
+48 rigid headlamps, displacement 21.5709..67.9099 mm, peak angle 7.20266 deg
+48 beam origins, displacement 22.1602..69.6247 mm, peak angle 7.11202 deg
+
+PanelLive
+30 Hz, 2 m/s, hood rise cm 0.0105016 mode 0
+30 Hz, 6 m/s, hood rise cm 0.0169708 mode 0
+30 Hz, 13 m/s, hood rise cm 8.521 mode 1
+60 Hz, 2 m/s, hood rise cm 0.00455951 mode 0
+60 Hz, 6 m/s, hood rise cm 0.0095066 mode 0
+60 Hz, 13 m/s, hood rise cm 8.26987 mode 1
+120 Hz, 2 m/s, hood rise cm 0.0067876 mode 0
+120 Hz, 6 m/s, hood rise cm 0.00263093 mode 0
+120 Hz, 13 m/s, hood rise cm 8.26065 mode 1
+door cm 1.33144
+release drift cm 0.0697741
+
+Pair
+DPS / torp km/h: 99.4015905 + 60, closing 159.401591
+dps: beams 72, frontal crush 0.572840125 m
+torp: beams 95, frontal crush 0.844501065 m
+Pair OK: 7 x 5 models, momentum, energy, Soft points, spin limit, tangential and parking contacts
+
+Roadblock
+514 safe locations on 10 routes
+Roadblock OK: levels, sight line, bypass, cooldown, geometry, swept wheel contacts
+
+Pursuit
+route 0 distance 0.000541302 counts 5 seen 1
+route 1 distance 0.000161473 counts 5 seen 1
+route 3 distance 0.000318078 counts 5 seen 1
+route 8 distance 0.530157 counts 5 seen 1
+route 8 distance 0.262 counts 5 seen 1
+route 0 distance 0.0162223 counts 5 seen 1
+Pursuit OK: levels 0-5, speed, lane, signal, crash, escape, 6 starts
+
+Traffic
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+
+TyreDamage
+24 cars. 130 km/h outside flat, full lock, tip 1.467s, side + roof. Straight and 30 km/h stable.

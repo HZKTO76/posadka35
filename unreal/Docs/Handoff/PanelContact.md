@@ -63,7 +63,7 @@ CSV для капотов [до](PanelContact/HoodBefore.csv) и [после](Pa
 
 ## Повторение
 
-В обеих копиях восстановить PosadkaData по [инструкции](Checks.md). Команды Bash выполнять из `unreal`. Для базы использовать исходники и сетки `b6df320` с копиями финальных `Tests/{HoodClearance.cpp,BumperClearance.cpp,DamageSampling.h,ImpactExport.cpp}`. Две проверки пересечений на базе ожидаемо возвращают 1. Запустить их отдельно для сохранения обеих таблиц.
+В обеих копиях восстановить PosadkaData по [инструкции](Checks.md). Команды Bash выполнять из `unreal`. Для базы использовать исходники и сетки `b6df320` с копиями `Tests/{HoodClearance.cpp,BumperClearance.cpp,DamageSampling.h,ImpactExport.cpp}` из `b113131`. Две проверки пересечений на базе ожидаемо возвращают 1. Запустить их отдельно для сохранения обеих таблиц.
 
 ```bash
 set -eu
