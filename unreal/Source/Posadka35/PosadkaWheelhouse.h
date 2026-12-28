@@ -84,8 +84,14 @@ struct Wheelhouse
         // При скользящем касании помогает только нормальная составляющая.
         const double Overlap=std::clamp((R-std::hypot(Edge,Z))/.075,0.,1.);
         const double Angle=std::atan2(Z,std::clamp(X,-R,R))+Spin;
-        return D.Tyres.Strike(I,PosadkaTyres::Failure::Sidewall,Speed*In*std::sqrt(Overlap),
-            MassAt(D,I),Section(D,I),Angle);
+        const double HitSpeed=Speed*In*std::sqrt(Overlap);
+        const bool Cord=D.Tyres.Strike(I,PosadkaTyres::Failure::Sidewall,HitSpeed,MassAt(D,I),Section(D,I),Angle);
+        // Контакт по центру диска не передаёт боковине весь импульс.
+        const double AtRim=R-Section(D,I);
+        const bool Released=std::hypot(X,Z)+Span>=AtRim &&
+            D.Tyres.Bead[I].Impact(Side,HitSpeed,MassAt(D,I),HalfWidth*2.,D.Tyres.Air[I],Angle);
+        if (Released) D.Tyres.Mask|=1u<<I;
+        return Cord || Released;
     }
 
     // Скорость сближения плеча шины с верхним ребром уступа. Уклон
@@ -190,6 +196,17 @@ struct Wheelhouse
             W.Lost=std::clamp(W.Lost+(Taken-W.Force)*H/RollingMass,0.,std::abs(Speed));
             W.Roll=std::abs(Speed)>1.e-6 ? 1.-W.Lost/std::abs(Speed) : 1.;
             const double Path=Held ? 0. : std::abs(Speed)*W.Roll*H;
+            if (Air<=.32 || D.Tyres.Bead[I].FlexJ!=0.)
+            {
+                const double V=D.Right()*X-D.Forward()*Y+D.YawRate*(Hub[I].X*X+Hub[I].Y*Y);
+                const double Radius=R*(1.-D.Tyres.Collapse(I));
+                const double Sweep=std::copysign(Path/Radius,Speed);
+                const double Brake=std::clamp(Skid,0.,1.)*Capacity;
+                const double DragN=std::max(Brake,W.Force);
+                if (D.Tyres.Bead[I].Scrub(H,U,V,Load,Capacity,DragN,W.Width*.02,Air,
+                                         Spin[I]+Down+Sweep*.5,Sweep))
+                    D.Tyres.Mask|=1u<<I;
+            }
             // Примерная грузоподъёмность по размеру шины. Усталость
             // растёт с числом рабочих циклов, а истирание — с работой.
             const double Rating=std::clamp(4600.*(R/.285)*(R/.285)*(W.Width/8.9),3300.,7300.);
