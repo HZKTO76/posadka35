@@ -26,6 +26,8 @@
 #include "P35NivaRim.h"
 #include "P35NivaTyre.h"
 #include "P35FactoryBrake.h"
+#include "P35BrakeCasting.h"
+#include "P35WheelCarrier.h"
 #include "P35Arch.h"
 #include "P35RoofRack.h"
 #include "../../Posadka35/PosadkaFactoryWheel.h"
@@ -90,7 +92,8 @@ static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Att
 
 static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
                      TArray<uint8>* ReleaseAfterCopy=nullptr,
-                     WheelTrim::RimHub::Mount Mount={},bool bStockWheel=false)
+                     WheelTrim::RimHub::Mount Mount={},bool bStockWheel=false,
+                     const FRefinedSection* BrakeLOD=nullptr)
 {
     const FString Asset = TEXT("SM_") + Name;
     const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
@@ -192,7 +195,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         }
         else if (Hole) Mesh->RemoveSocket(Hole);
     }
-    Mesh->SetNumSourceModels(1);
+    if (BrakeLOD && (Sections.size()!=1 || Sections[0].Material!=1 || BrakeLOD->Indices.empty())) return false;
+    Mesh->SetNumSourceModels(BrakeLOD ? 2 : 1);
     Mesh->GetStaticMaterials().Reset();
     Mesh->GetSectionInfoMap().Clear();
     Mesh->GetOriginalSectionInfoMap().Clear();
@@ -236,6 +240,10 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             Prepared=Fittings.View(S.Material);
         else if (RimBarrel::Close(PartName,bStockWheel && I==0 && Sections.size()==2,S,Flex))
             Prepared=Flex.View(S.Material);
+        FRefinedSection Carrier;
+        const bool bWhole=bStockWheel && I==0 && Sections.size()==2;
+        if ((bWhole || (bMounted && I==2)) && WheelCarrier::Fit(PartName,bWhole,Prepared,Carrier))
+            Prepared=Carrier.View(S.Material);
         // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
         NumCorners += static_cast<int32>(Prepared.NumIndices) - static_cast<int32>(S.NumIndices);
         AddSection(Description, Attributes, Prepared, Slot);
@@ -250,6 +258,27 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     Settings.bGenerateLightmapUVs = false;
     // Вырожденные треугольники отфильтрованы экспортёром до записи индексов.
     Settings.bRemoveDegenerates = false;
+    if (BrakeLOD)
+    {
+        // Сохраняем один слот MI_1 для обоих вариантов. Автоупрощение
+        // смешивает фрикционные накладки и рабочие поверхности ротора.
+        FMeshDescription Distant;
+        FStaticMeshAttributes FarAttributes(Distant);
+        FarAttributes.Register(false);
+        FarAttributes.GetVertexInstanceUVs().SetNumChannels(1);
+        AddSection(Distant,FarAttributes,BrakeLOD->View(1),Mesh->GetStaticMaterials()[0].MaterialSlotName);
+        FMeshSectionInfo Info(0);
+        Info.bEnableCollision=false;
+        Mesh->GetSectionInfoMap().Set(1,0,Info);
+        Mesh->GetOriginalSectionInfoMap().Set(1,0,Info);
+        if (!Mesh->CreateMeshDescription(1,MoveTemp(Distant))) return false;
+        Mesh->CommitMeshDescription(1,UStaticMesh::FCommitMeshDescriptionParams());
+        Mesh->GetSourceModel(1).BuildSettings=Settings;
+        Mesh->GetSourceModel(1).ReductionSettings.BaseLODModel=1;
+        Mesh->bAutoComputeLODScreenSize=false;
+        Mesh->GetSourceModel(0).ScreenSize.Default=1.f;
+        Mesh->GetSourceModel(1).ScreenSize.Default=.05f;
+    }
     Mesh->SetLightMapCoordinateIndex(0);
     // В Win64 при первом разрыве копируем треугольники боковины из
     // реального LOD0. Не сохраняем в RAM остальные меши ради этой операции.
@@ -288,7 +317,13 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     for (const FText& Message : Errors)
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: %s"), *Asset, *Message.ToString());
     if (!Errors.IsEmpty() || Mesh->GetNumLODs() == 0 || Mesh->GetNumTriangles(0) <= 0) return false;
-    if ((bCity || bPanel) && Mesh->GetNumTriangles(0) != NumCorners / 3)
+    if (BrakeLOD && (Mesh->GetNumLODs()!=2 ||
+        Mesh->GetNumTriangles(1)!=static_cast<int32>(BrakeLOD->Indices.size()/3)))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: incomplete factory brake LOD"),*Name);
+        return false;
+    }
+    if ((bCity || bPanel || BrakeLOD) && Mesh->GetNumTriangles(0) != NumCorners / 3)
     {
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: lost triangles: %d of %d"),
                *Name, Mesh->GetNumTriangles(0), NumCorners / 3);
@@ -583,7 +618,13 @@ static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Impo
         for (int K=0;K<4;++K)
         {
             const auto Id=PosadkaFactory::Brake(PosadkaFleet::Cabin(Model).Id,K);
-            if (!SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,{Brakes[K].View(1)})) return false;
+            FRefinedSection Close,Distant;
+            if (!BrakeCasting::Machine(Brakes[K],K%2 ? 1 : -1,Close,Distant))
+            {
+                UE_LOG(LogPosadkaBake,Error,TEXT("%s: unmatched factory brake"),UTF8_TO_TCHAR(Id.c_str()));
+                return false;
+            }
+            if (!SaveMesh(UTF8_TO_TCHAR(Id.c_str()),0,{Close.View(1)},nullptr,{},false,&Distant)) return false;
         }
     }
     std::vector<std::vector<FVertex>> Fitted;
