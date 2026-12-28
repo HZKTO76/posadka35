@@ -140,6 +140,7 @@ APosadkaMode::APosadkaMode()
 void APosadkaMode::BeginPlay()
 {
     Super::BeginPlay();
+    bTakingShots=FParse::Param(FCommandLine::Get(),TEXT("PosadkaShots"));
     const FString Source = FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime/world.json");
     FString Text;
     if (!FFileHelper::LoadFileToString(Text, *Source) ||
@@ -222,6 +223,12 @@ void APosadkaMode::BeginPlay()
     {
         Car->SetParked(true);
         Error=TEXT("Нет материала дождя или параметров MPC_Weather. Повторите Prepare.ps1.");
+        return;
+    }
+    // Изолированный запуск, до чтения профиля, демонстраций и магазина.
+    if (bTakingShots)
+    {
+        BeginShots();
         return;
     }
     const bool Smoke=FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"));
@@ -1342,7 +1349,7 @@ void APosadkaMode::Workshop()
         Car->SetActorLocationAndRotation(Spot, FRotator(0,Data->GetNumberField(TEXT("garageYaw")),0));
         Orbit = GetWorld()->SpawnActor<ACameraActor>();
         if (!Orbit) { Error = TEXT("Камера гаража недоступна"); return; }
-        if (!FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"))) WarmCatalog();
+        if (!bTakingShots && !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"))) WarmCatalog();
         Rig.Reset();
         PosadkaOrbit::SetVehicle(Rig,Variant,true);
         WheelMode.Reset();
@@ -1457,6 +1464,11 @@ void APosadkaMode::LookAround(float DeltaSeconds)
 void APosadkaMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bTakingShots)
+    {
+        TickShots();
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke")))
     {
         if (Driver && Car && Error.IsEmpty()) CheckWorld();
@@ -2346,10 +2358,10 @@ void APosadkaMode::CheckWorld()
                 // Проверяем и родителя материала после запекания, и привязку
                 // к полю смятия. Старый M_CrashSurface тоже мог пройти проверку поля.
                 bool HasCarbon=false;
-                if (auto* Hood=Fitted.FindRef(TEXT("hood")))
-                    for (int32 N=0; N<Hood->GetNumMaterials(); ++N)
+                if (auto* HoodMesh=Fitted.FindRef(TEXT("hood")))
+                    for (int32 N=0; N<HoodMesh->GetNumMaterials(); ++N)
                     {
-                        auto* M=Hood->GetMaterial(N);
+                        auto* M=HoodMesh->GetMaterial(N);
                         if (M && M->GetMaterial() && M->GetMaterial()->GetFName()==FName(TEXT("M_CrashCarbon")))
                             HasCarbon=true;
                     }

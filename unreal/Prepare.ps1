@@ -26,14 +26,13 @@ if ($Budget -and ($Sever35 -or $Kharovsk)) { throw 'Use -Budget separately from 
 if ($Kharovsk -and $Sever35) { throw 'Use -Kharovsk without -Sever35, -StanceTour, -MotorTour or -PartsTour.' }
 $ErrorActionPreference = 'Stop'
 if (-not $Engine) { $Engine = Join-Path $env:ProgramFiles 'Epic Games\UE_5.6' }
+$Engine = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Engine)
 $Project = Join-Path $PSScriptRoot 'Posadka35.uproject'
+$VersionFile = Join-Path $Engine 'Engine\Build\Build.version'
 $Build = Join-Path $Engine 'Engine\Build\BatchFiles\Build.bat'
 $Editor = Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $Client = Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor.exe'
 $Data = Join-Path $PSScriptRoot 'Content\PosadkaData'
-if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'SourceData/library.json')) {
-    & (Join-Path $PSScriptRoot 'RestoreData.ps1')
-}
 $Script = Join-Path $PSScriptRoot 'Content\Python\make_materials.py'
 $Logs = Join-Path $PSScriptRoot 'Saved\Logs'
 function Get-PosadkaInputSize([string]$File) {
@@ -42,12 +41,23 @@ function Get-PosadkaInputSize([string]$File) {
     if ($Item.Length -le 0) { throw "Empty file: $File" }
     return $Item.Length
 }
-foreach ($File in @($Build, $Editor, $Project, $Script, "$Data\runtime\world.json", "$Data\materials.json", "$Data\stats.json")) {
+# Reject a mismatched editor before extracting data or resaving packages.
+foreach ($File in @($VersionFile, $Build, $Editor, $Project, $Script)) {
     [void](Get-PosadkaInputSize $File)
+}
+$Version = Get-Content -LiteralPath $VersionFile -Encoding UTF8 -Raw | ConvertFrom-Json
+if ($Version.MajorVersion -ne 5 -or $Version.MinorVersion -ne 6) {
+    throw "Expected Unreal Engine 5.6, found $($Version.MajorVersion).$($Version.MinorVersion) at $Engine"
 }
 if ($Play -or $Budget -or $Sever35 -or $Kharovsk -or $Dusk -or $Rain -or $Crossing) { [void](Get-PosadkaInputSize $Client) }
 if ($Sever35) { [void](Get-PosadkaInputSize (Join-Path $PSScriptRoot 'Content/PosadkaExamples/Sever35.p35save')) }
 if ($Kharovsk) { [void](Get-PosadkaInputSize (Join-Path $PSScriptRoot 'Content/PosadkaExamples/Kharovsk.p35save')) }
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'SourceData/library.json')) {
+    & (Join-Path $PSScriptRoot 'RestoreData.ps1')
+}
+foreach ($File in @("$Data\runtime\world.json", "$Data\materials.json", "$Data\stats.json")) {
+    [void](Get-PosadkaInputSize $File)
+}
 $Expected = (Get-Content -LiteralPath "$Data\stats.json" -Encoding UTF8 -Raw | ConvertFrom-Json).PSObject.Properties.Name
 $Materials = Get-Content -LiteralPath "$Data\materials.json" -Encoding UTF8 -Raw | ConvertFrom-Json
 if (-not $Expected) { throw 'No meshes in stats.json' }
@@ -450,9 +460,16 @@ New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
 function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options) {
     $Log = Join-Path $Logs ("Posadka-" + $Name + "-" + [Guid]::NewGuid().ToString('N') + ".log")
-    & $Editor $Project @Options -unattended -nop4 -nosplash -stdout -FullStdOutLogOutput "-abslog=$Log"
-    if ($LASTEXITCODE -ne 0 -or -not (Select-String -LiteralPath $Log -Pattern $Marker -Quiet)) {
-        throw "Import failed: $Name. Inspect $Log"
+    # UE parses the raw command line. Quotes must enclose the value after '='.
+    $Arguments = @('"' + $Project + '"') + $Options + @(
+        '-unattended', '-nop4', '-nosplash', '-stdout', '-FullStdOutLogOutput', ('-abslog="' + $Log + '"'))
+    Write-Host "Posadka $Name log: $Log"
+    $Process = Start-Process -FilePath $Editor -ArgumentList $Arguments -NoNewWindow -PassThru
+    $Process.WaitForExit()
+    if ($Process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
+        -not (Select-String -LiteralPath $Log -Pattern $Marker -Quiet) -or
+        ($Name -eq 'smoke' -and (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet))) {
+        throw "Posadka $Name failed (exit $($Process.ExitCode)). Inspect $Log"
     }
     if ($Name -eq 'meshes' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STEERING_OK bodies=6\b' -Quiet)) {
         throw "Steering wheel separation failed. Inspect $Log"
@@ -489,7 +506,9 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
         throw "Missing workshop materials. Inspect $Log"
     }
 }
-Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$($Materials.Count)\b" @('-run=pythonscript', "-script=$Script")
+# Forward slashes also keep \n in a directory name out of Python's command-line escapes.
+$PythonScript = $Script.Replace('\', '/')
+Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$($Materials.Count)\b" @('-run=pythonscript', ('-script="' + $PythonScript + '"'))
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimcards.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimmarks.uasset")
 if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uasset") -or
@@ -566,16 +585,14 @@ foreach ($Mesh in $Expected) {
             [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_${Mesh}_$Suffix.uasset")
         }
     }
-    if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\Meshes\SM_$Mesh.uasset")) {
-        throw "Could not verify SM_$Mesh"
-    }
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Mesh.uasset")
 }
 if ($Smoke) {
-    Invoke-PosadkaImport 'smoke' 'POSADKA_SMOKE_OK' @('-game','-PosadkaSmoke','-windowed','-ResX=1280','-ResY=720','-nosound')
+    Invoke-PosadkaImport 'smoke' 'POSADKA_SMOKE_OK\b' @('-game','-dx12','-PosadkaSmoke','-windowed','-ResX=1280','-ResY=720','-nosound')
 }
 Write-Host "Ready: $($Expected.Count) meshes, $($PanelNames.Count) body panels, $($Materials.Count) materials"
 if ($Play -or $Budget -or $Sever35 -or $Kharovsk -or $Dusk -or $Rain -or $Crossing) {
-    $Options = @('-game', '-windowed', '-ResX=1600', '-ResY=900', '-log')
+    $Options = @('-game', '-dx12', '-windowed', '-ResX=1600', '-ResY=900', '-log')
     if ($Budget) { $Options += "-Budget=$Budget" }
     if ($Stars) { $Options += "-Stars=$Stars" }
     if ($Car) { $Options += "-Car=$($Car.ToLowerInvariant())" }
