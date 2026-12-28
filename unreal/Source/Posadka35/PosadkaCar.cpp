@@ -431,7 +431,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const double Top=bRackFitted ? PosadkaNiva::RackTop*.01 : C.Parked.Z*.02;
         const FVector Point=Roof ? FVector(.24,0,Top) : FVector(-.14,Side*C.Extent.Y*.01,.81);
         const FVector Inward=Roof ? FVector(0,0,-1) : FVector(0,-Side,0);
-        Crash(Point,Inward,Drive.Tyres.Impact,.65,FMath::Abs(Drive.Forward()));
+        // На противоположных бортах направление касательной меняется.
+        const double Slide=Roof ? FMath::Abs(Drive.Forward()) : Side*Drive.Forward();
+        Crash(Point,Inward,Drive.Tyres.Impact,.65,Slide);
     }
     bGrounded = Ground.Count > 0 && Z <= Ground.Height + FMath::Min(.10,Drive.Rebound());
     Position.Z = Z * 100;
