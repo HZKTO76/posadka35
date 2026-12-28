@@ -2,6 +2,7 @@
 // Поле и вылет в см UE. Для движения, импульса и работы используются СИ.
 #pragma once
 #include "PosadkaStrut.h"
+#include "PosadkaSideKerb.h"
 
 namespace PosadkaDamage
 {
@@ -49,6 +50,7 @@ struct Wheelhouse
     struct Patch
     {
         Clearance Gap;
+        SideKerb::Tracker Kerb;
         double ShiftZ=0.,Toe=0.,Side=0.,Width=0.;
         double Lost=0.,LastRoad=0.,LastPinch=0.;
         bool WasDown=false;
@@ -78,6 +80,8 @@ struct Wheelhouse
             return Level;
         }
     } Wheel[4]{};
+    // Путь, пройденный со старой скоростью до первого контакта в подшаге.
+    Point BeforeHit{};
 
     static double Section(const PosadkaDrive::State& D,int I)
     {
@@ -180,10 +184,34 @@ struct Wheelhouse
             const double A=D.Yaw+W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
             Along=W.EdgeX*std::cos(A)+W.EdgeY*std::sin(A);
         }
-        ApplyRoad(D,I,Road,DownNow,Spin,Grade,Speed,Along);
+        if (W.WasDown && DownNow && W.Kerb.Passed(X,Y,Rise,W.EdgeX,W.EdgeY))
+        {
+            // Тот же уступ уже принял нагрузку боковины до прихода оси.
+            // Сама вертикальная опора обновилась в Drive.Support.
+            W.SteepGap=false;
+            W.LastRoad=Road;
+            W.LastGrade=Grade;
+        }
+        else ApplyRoad(D,I,Road,DownNow,Spin,Grade,Speed,Along);
         W.ProbeX=X;
         W.ProbeY=Y;
         W.HaveProbe=DownNow;
+    }
+
+    template<class Probe>
+    void SideSample(PosadkaDrive::State& D,int I,const SideKerb::Surface& P,bool Supported,
+                    double Spin,bool Locked,Probe&& Trace)
+    {
+        auto& W=Wheel[I];
+        if (!Supported || D.Tyres.Overturned || W.EdgeRise>0.)
+        {
+            if (!W.SteepGap) W.Kerb={};
+            return;
+        }
+        const double A=W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
+        const double Rate=Locked ? 0. : D.WheelSpeed(P.Arm.X,P.Arm.Y,A)*W.Roll*
+            D.Spec.WheelRadius/D.Tyres.RollingRadius(I,D.Spec.WheelRadius);
+        W.Kerb.Find(D,I,P,Spin,A,W.Width*.01,Rate,Trace);
     }
 
     void RoadHit(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade)
@@ -258,10 +286,12 @@ struct Wheelhouse
     void Step(PosadkaDrive::State& D,const PosadkaDrive::Contact (&Hub)[4],const bool (&Touch)[4],
               const double (&Travel)[4],const double (&Spin)[4],bool Handbrake)
     {
+        BeforeHit={};
         for (auto& W:Wheel)
         {
             W.RimImpulse=W.RimWork=W.RimAngle=W.MetalSlip=W.FrictionJ=0.;
-            if (D.Tyres.Overturned) W.EdgeRise=0.;
+            W.Kerb.J=W.Kerb.Work=0.;
+            if (D.Tyres.Overturned) { W.EdgeRise=0.; W.Kerb={}; }
         }
         if (D.Tyres.Overturned) return;
         using namespace PosadkaDrive;
@@ -272,13 +302,34 @@ struct Wheelhouse
         // считаем по одной скорости шасси, иначе появляется ложное рыскание.
         // Каждый J не больше 0,22 эффективной массы, умноженной на |U|.
         // Суммарно для четырёх колёс даже вдоль одной оси это меньше 1.
-        double HitX=0.,HitY=0.,HitYaw=0.;
+        double HitX=0.,HitY=0.,HitYaw=0.,Trip=0.,RollBudget=0.;
         for (int I=0;I<4;++I)
         {
             auto& W=Wheel[I];
             const double Rise=W.EdgeRise;
             W.EdgeRise=0.;
-            if (!(Rise>0.) || !Touch[I]) continue;
+            if (!Touch[I] || Rise>0.) W.Kerb.Pending={};
+            if (!Touch[I]) continue;
+            if (!(Rise>0.))
+            {
+                if (W.Kerb.Pending.Speed<=0.) continue;
+                const auto Side=W.Kerb.Take(D,I,MassAt(D,I),W.Width*.01,Section(D,I));
+                const double Delta=W.Kerb.J/D.Spec.Kg;
+                BeforeHit=BeforeHit+Side.N*(Delta*Side.Time);
+                HitX+=Delta*Side.N.X;
+                HitY+=Delta*Side.N.Y;
+                HitYaw+=Delta*Side.Lever/Inertia;
+                const double Arm=std::max(.28,D.MassHeight-D.Lowering)-Side.Height;
+                Trip+=Delta*(C*Side.N.Y-S*Side.N.X)*Arm;
+                RollBudget+=.10*Delta*Side.Speed;
+                if (Side.Metal>0.)
+                {
+                    W.RimImpulse=W.Kerb.J*Side.Metal;
+                    W.RimWork=W.Kerb.Work;
+                    W.RimAngle=W.Kerb.Site;
+                }
+                continue;
+            }
             const double A=W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
             const bool Measured=W.EdgeX!=0. || W.EdgeY!=0.;
             const double X=Measured ? W.EdgeX*C+W.EdgeY*S : std::cos(A);
@@ -302,6 +353,16 @@ struct Wheelhouse
         D.Vx-=HitX;
         D.Vy-=HitY;
         D.YawRate-=HitYaw;
+        // Часть потерянной энергии переходит в крен. Порог отрыва
+        // колёс по-прежнему определяет Tyres.Transfer на следующем шаге.
+        if (Trip!=0.)
+        {
+            const double Height=std::max(.28,D.MassHeight-D.Lowering);
+            const double Moment=.28+Height*Height+(D.Tyres.Mask ? D.RollArm()*D.RollArm() : 0.);
+            double& Rate=D.Tyres.Mask ? D.Tyres.Rate : D.RollRate;
+            const double Cap=std::sqrt(Rate*Rate+2.*RollBudget/Moment)-std::abs(Rate);
+            Rate+=std::clamp(Trip/Moment,-Cap,Cap);
+        }
         const double Grip=D.SurfaceGrip()*D.Spec.Grip;
         const double R=D.Spec.WheelRadius;
         double DX=0.,DY=0.,Turn=0.;

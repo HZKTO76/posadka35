@@ -503,7 +503,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     PosadkaDrive::Contact Points[4];
     double RoadRate[4]{};
     FVector ProbeOffset[4];
-    PosadkaDamage::Point Wall[4]{};
+    PosadkaDamage::Point Wall[4]{},RoadNormal[4]{};
     bool Asphalt[4]{};
     FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
@@ -544,6 +544,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
                 Asphalt[I]=Material && Material->GetScalarParameterValue(Dirt,Value) && Value<.5f;
             }
             const FVector& N=Hit.ImpactNormal;
+            RoadNormal[I]={N.X,N.Y,N.Z};
             RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
                                                              Offset.X*.01,Offset.Y*.01);
         }
@@ -574,7 +575,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     }
     Params.bReturnFaceIndex=false;
     // Сечение стенки уступа между уже измеренными опорами, только при
-    // резкой ступени. Вне этого события дополнительных лучей нет.
+    // резкой ступени. Дополнительный луч между опорами нужен только здесь.
     const auto TraceEdge=[&](double X0,double Y0,double X1,double Y1,double Height,
                             double& NX,double& NY)
     {
@@ -592,6 +593,38 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             (Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,Wall[I],TraceEdge,Offset.X*.01,Offset.Y*.01);
     }
     Drive.Advance(Input, Ground, Z);
+    // Ищем низкую вертикальную грань до движения ступицы. Высокие
+    // препятствия остаются за MoveSwept. Та же коробка и та же поза
+    // используются для ограничения высоты, в том числе при занижении.
+    const auto TraceSide=[&](PosadkaDamage::Point A,PosadkaDamage::Point B,
+                             PosadkaDamage::Point& Where,PosadkaDamage::Point& Normal)
+    {
+        FHitResult Side;
+        if (!GetWorld()->LineTraceSingleByObjectType(Side,FVector(A.X,A.Y,A.Z)*100.,
+              FVector(B.X,B.Y,B.Z)*100.,StaticObjects,Params)) return false;
+        // Старт внутри преграды не доказывает свободный проход над гранью.
+        if (Side.bStartPenetrating) { Where=A; Normal={}; return true; }
+        const FVector P=Side.ImpactPoint*.01;
+        Where={P.X,P.Y,P.Z};
+        Normal={Side.ImpactNormal.X,Side.ImpactNormal.Y,Side.ImpactNormal.Z};
+        return true;
+    };
+    const auto Bounds=PosadkaLineup::Layout(Variant);
+    const auto& Pose=Body->GetRelativeTransform();
+    const FQuat Bank=RoadRotation().Quaternion();
+    for (int32 I=0;I<4;++I)
+    {
+        const auto Mount=WheelBase(I)+Shift[I];
+        const FVector Bottom(Mount.X,I%2 ? Bounds.Extent.Y : -Bounds.Extent.Y,Bounds.CenterZ-Bounds.Extent.Z);
+        const double Gap=Z+.01*(Bank.RotateVector(Pose.TransformPosition(Bottom)).Z-RoadZ[I]);
+        const auto& P=Points[I];
+        const double Stroke=Drive.RestStroke(((P.Height-Z)*100.-ProbeOffset[I].Z)/WorldUp,Shift[I].Z,P.Hit);
+        const double Rise=Z+.01*(Attitude.RotateVector(Mount+FVector(0.,0.,Stroke)).Z-RoadZ[I]);
+        const PosadkaDamage::SideKerb::Surface Side{
+            {(Position.X+ProbeOffset[I].X)*.01,(Position.Y+ProbeOffset[I].Y)*.01,RoadZ[I]*.01},
+            RoadNormal[I],Gap,Rise,Ride.Camber(I),Variant,{P.X,P.Y,0.}};
+        Arches.SideSample(Drive,I,Side,ContactPatch[I],Spin[I],Input.Handbrake && I>=2,TraceSide);
+    }
     uint32 Lost=0;
     if (Drive.Tyres.Mask)
         for (int32 K=0;K<4;++K)
@@ -650,7 +683,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     }
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
-    MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
+    const auto& Early=Arches.BeforeHit;
+    MoveSwept(Position,FVector(Drive.Vx,Drive.Vy,0)*(100.*PosadkaDrive::StepTime)+FVector(Early.X,Early.Y,0)*100.);
     if (Lost || Tread.Moving()) StepTread(Position,Lost);
     std::array<double,4> RimHits{},Slip{};
     for (int32 I=0;I<4;++I)
