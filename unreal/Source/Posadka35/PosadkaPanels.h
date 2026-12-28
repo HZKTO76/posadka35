@@ -981,9 +981,12 @@ public:
         const auto C=Part.Center,R=Part.Half;
         if (I==0 && Part.Axis.Mode) return BuildHood(Base,Out);
         const auto Fit=Supports(I,Base);
+        // Отдельная область для узкого бруса классики и высокой
+        // облицовки. Включаем подвороты к арке и верхний край под фарой.
+        const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,BodyPlate() ? 10. : 32.} : Point{};
         // Учитываем закруглённые концы бампера и утопленную часть арки.
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
-            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);});
+            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover);
     }
 private:
     bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)
@@ -1019,7 +1022,7 @@ private:
     {
         Pose Wing{},Cover{};
         bool Joined=false;
-        double Flare[2]{};
+        double Flare[2]{},Drop[2]{};
         Point At{},Shift{},Across{};
     };
     // Центр штатной площадки в осях P35M. У внедорожников номер
@@ -1068,10 +1071,10 @@ private:
             const auto Axis=Point{R.X-L.X,std::max(10.,42.+R.Y-L.Y),R.Z-L.Z};
             Fit.Across=Axis*(1./Axis.Length())-Point{0,1,0};
         }
-        if (I==1 && !BodyPlate() && ModelId!=1)
+        if (I==1 && ModelId!=1)
         {
-            // У пластиковой облицовки ход лицевой стенки больше, чем у
-            // возвратов к аркам. Часть укорочения высвобождает боковины.
+            // Величина смятия относительно опоры у арки, в см. Стороны
+            // нагружены независимо, в том числе при ударе в один угол.
             const auto& ShapeAt=Shapes[ModelId];
             const double Front=100.*ShapeAt.FrontBumper;
             for (int K=0;K<2;++K)
@@ -1080,7 +1083,35 @@ private:
                 const auto Face=Shared.At({Front,.50*Side,46.});
                 const auto Edge=Shared.At({Front-40.,Side,52.});
                 const double Shortening=std::max(0.,Edge.X-Face.X);
-                Fit.Flare[K]=std::min(6.5,.27*Shortening);
+                if (BodyPlate())
+                {
+                    // У классики узкий брус и накладки на концах. До выбора
+                    // люфта кронштейнов боковое смещение мало. Хром 2103
+                    // допускает меньший ход, чем резиновый торец 2106.
+                    const double Travel=ModelId==14 ? 1.8 : ModelId==22 ? 7. : 6.;
+                    const double TakeUp=ModelId==14 ? 4. : ModelId==22 ? 5. : 7.;
+                    const double Load=Shortening*Shortening;
+                    Fit.Flare[K]=Travel*Load/(TakeUp*TakeUp+Load);
+                }
+                else if (ModelId==7 || ModelId==9)
+                {
+                    Fit.Flare[K]=std::min(6.5,.27*Shortening);
+                }
+                else if (ModelId==4)
+                {
+                    // На 2170 и 2115 верхняя полка остаётся в направляющей
+                    // под фарой. При освобождении расходятся только торцы.
+                    Fit.Flare[K]=std::min(8.,.45*Shortening);
+                }
+                else
+                {
+                    // Верхняя полка формованного кожуха выходит из паза
+                    // под решёткой и отворачивается вниз. У арок сгиб
+                    // переходит в распрямление завёрнутой боковой стенки.
+                    const double Limit=ModelId==2 || ModelId==8 ? 13.5 : 11.5;
+                    Fit.Flare[K]=std::min(Limit,.82*Shortening);
+                    Fit.Drop[K]=std::min(4.5,.22*Shortening);
+                }
             }
         }
         if ((I==6 || I==7) && Parts[I].Axis.Mode<2 && Parts[1].Axis.Mode<2 && HasLive(1))
@@ -1194,9 +1225,31 @@ private:
         if (I==1)
         {
             const auto& ShapeAt=Shapes[ModelId];
-            const double Rim=Fade(100.*ShapeAt.Width-std::abs(P.Y),18.)*
-                Fade(P.X-100.*ShapeAt.FrontBumper+26.,22.);
-            D.Y+=std::copysign(Fit.Flare[P.Y>0. ? 1 : 0]*Rim,P.Y);
+            const double Edge=100.*ShapeAt.Width-std::abs(P.Y);
+            const double Along=P.X-100.*ShapeAt.FrontBumper;
+            const int Side=P.Y>0. ? 1 : 0;
+            const double Flare=Fit.Flare[Side];
+            if (Fit.Drop[0]>0. || Fit.Drop[1]>0.)
+            {
+                const double Top=Fade(52.-P.Z,37.);
+                const double Y=std::abs(P.Y);
+                // Плавно разворачиваем боковую полку от площадки номера
+                // до арки. На наружной кромке ход больше не уменьшается.
+                const double Rim=Fade(72.-Y,36.)*Fade(Along+24.,35.);
+                // Площадка номера опускается равномерно между двумя
+                // опорами, края следуют за ходом своего кронштейна.
+                const double Drop=Fit.Drop[Side];
+                const double Middle=.5*(Fit.Drop[0]+Fit.Drop[1]);
+                const double Face=Fade(Y-32.,30.);
+                D.Z-=Top*(Drop+(Middle-Drop)*Face);
+                D.Y+=std::copysign(Flare*Rim,P.Y);
+            }
+            else
+            {
+                const double Rim=ModelId==22 ? Fade(Edge,10.)*Fade(Along+30.,20.) :
+                    Fade(Edge,18.)*Fade(Along+26.,22.);
+                D.Y+=std::copysign(Flare*Rim,P.Y);
+            }
         }
         if (Fit.Joined)
         {
