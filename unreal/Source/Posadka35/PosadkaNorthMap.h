@@ -25,8 +25,9 @@ inline bool Append(FJsonObject& Data)
             (*Point)[0]->TryGetNumber(X) && (*Point)[1]->TryGetNumber(Y) &&
             std::abs(X-Expected.X*100.)<.001 && std::abs(Y-Expected.Y*100.)<.001;
     };
-    if (!Matches(151,46,44,Previous) || !Matches(151,46,45,Nodes.front()) ||
-        !Matches(229,5,0,Nodes.back()) || !Matches(229,5,1,Next)) return false;
+    if (!Matches(151,46,44,Previous) || !Matches(151,46,45,Nodes.front())) return false;
+    for(int32 Index=0;Index<5;++Index)
+        if(!Matches(229,5,Index,Line229[Index])) return false;
 
     Values Segment;
     const auto Add=[&](double S)
