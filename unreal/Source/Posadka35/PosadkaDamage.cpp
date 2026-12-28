@@ -143,34 +143,34 @@ void APosadkaCar::Panels(const TArray<UStaticMeshComponent*>& Pieces)
         if (!Mounted)
         {
             PanelField[I]=nullptr;
-            bFrozen[I]=false;
+            PanelState[I]={};
         }
     }
     SyncPanels();
 }
 
-void APosadkaCar::SyncField(int32 I)
+bool PosadkaDamage::PanelCache::Sync(int I,const PosadkaPanels::Rack& Rack,const Field& Shared,
+                                     Field& Buffer,bool Changed,UTexture2D*& Texture)
 {
-    if (bFrozen[I] || !IsDamaged()) return;
-    const auto& Rack=Bodies.Panels();
-    const auto* Field=Rack.Frozen(I);
-    const bool Snapshot=Field!=nullptr;
+    if (Frozen) return false;
+    const auto* Data=Rack.Frozen(I);
+    const bool Snapshot=Data!=nullptr;
     if (!Snapshot)
     {
-        if (!Rack.HasLive(I)) return;
-        if (PanelField[I] && !bFrameChanged && SheetRevision[I]==Rack.LiveRevision(I)) return;
-        if (!Rack.BuildLive(I,Bodies.Grid,PanelBuffer)) return;
-        Field=&PanelBuffer;
+        if (!Rack.HasLive(I)) return false;
+        if (Texture && !Changed && Revision==Rack.LiveRevision(I)) return false;
+        if (!Rack.BuildLive(I,Shared,Buffer)) return false;
+        Data=&Buffer;
     }
-    const bool Create=!PanelField[I];
-    if (Create) PanelField[I]=PosadkaDamage::CreateTexture();
-    if (!PanelField[I]) return;
+    const bool Create=!Texture;
+    if (Create) Texture=CreateTexture();
+    if (!Texture) return false;
     // Upload копирует texels до возврата. Следующий лист может сразу
-    // перезаписать PanelBuffer, не ожидая потока рендера.
-    PosadkaDamage::Upload(PanelField[I],*Field);
-    SheetRevision[I]=Rack.LiveRevision(I);
-    bFrozen[I]=Snapshot;
-    if (Create) BindDamage(Skin[I]);
+    // перезаписать Buffer, не ожидая потока рендера.
+    Upload(Texture,*Data);
+    Revision=Rack.LiveRevision(I);
+    Frozen=Snapshot;
+    return Create;
 }
 
 void APosadkaCar::SyncPanels()
@@ -189,7 +189,8 @@ void APosadkaCar::SyncPanels()
         auto* Part=Skin[I];
         if (!Part) continue;
         const auto P=Rack.Get(I,Here);
-        SyncField(I);
+        if (IsDamaged() && PanelState[I].Sync(I,Rack,Bodies.Grid,PanelBuffer,bFrameChanged,PanelField[I]))
+            BindDamage(Part);
         if (!P.Mode && (I!=3 && I!=4)) continue;
         if (!P.Mode && !IsDamaged()) continue;
         const FQuat Spin=FRotationMatrix::MakeFromXZ(Axis(P.Forward),Axis(P.Up)).ToQuat();
@@ -263,7 +264,7 @@ void APosadkaCar::Repair()
     {
         if (Skin[I] && (I==3 || I==4 || Bodies.Panels().Broken(I))) Skin[I]->SetRelativeTransform(FTransform::Identity);
         PanelField[I]=nullptr;
-        bFrozen[I]=false;
+        PanelState[I]={};
     }
     Bodies.Repair();
     SyncPanels();
@@ -314,6 +315,6 @@ bool APosadkaCar::TestDamage()
     }
     Repair();
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
-        Ok &= !PanelField[I] && !bFrozen[I] && !Bodies.Panels().HasLive(I);
+        Ok &= !PanelField[I] && !PanelState[I].Frozen && !Bodies.Panels().HasLive(I);
     return Ok && Checked>0 && !IsDamaged() && !Bodies.Shell().Active() && Shift[1].IsNearlyZero();
 }

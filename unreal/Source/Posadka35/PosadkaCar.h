@@ -9,6 +9,7 @@
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
 #include "PosadkaBodies.h"
+#include "PosadkaDamageGpu.h"
 #include "PosadkaCrashSound.h"
 #include "PosadkaCar.generated.h"
 
@@ -134,11 +135,9 @@ private:
     // Одна и та же текстура сохраняется при отрыве. На целой машине
     // индивидуальные текстуры не создаются.
     UPROPERTY(Transient) UTexture2D* PanelField[13];
-    uint32 SheetRevision[13]{};
-    bool bFrozen[13]{};
+    PosadkaDamage::PanelCache PanelState[13];
     bool bFrameChanged=false;
     PosadkaDamage::Field PanelBuffer;
-    void SyncField(int32 Index);
     void DrawSparks();
     void SyncPanels();
     PosadkaSound::Impact ImpactAudio;

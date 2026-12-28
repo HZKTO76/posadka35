@@ -8,6 +8,15 @@ namespace PosadkaPanels { class Rack; }
 namespace PosadkaDamage
 {
 struct Field;
+// CPU-буфер служит всем панелям одной машины последовательно. Текстуры
+// удерживают UPROPERTY полей машины. true означает новую привязку к MID.
+struct PanelCache
+{
+    unsigned Revision=0;
+    bool Frozen=false;
+    bool Sync(int I,const PosadkaPanels::Rack& Rack,const Field& Shared,Field& Buffer,
+              bool Changed,UTexture2D*& Texture);
+};
 UTexture2D* CreateTexture();
 void Upload(UTexture2D* Texture,const Field& Grid);
 void RenderSparks(AActor* Owner,UProceduralMeshComponent*& Mesh,const PosadkaPanels::Rack* Parts);

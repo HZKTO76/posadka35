@@ -18,6 +18,9 @@ struct FPosadkaCivilDamage
     PosadkaSoft::Body Shell;
     PosadkaDamage::Field Grid;
     PosadkaPanels::Rack Rack;
+    PosadkaDamage::Field PanelBuffer;
+    PosadkaDamage::PanelCache State[PosadkaPanels::Rack::Count];
+    bool Changed=false;
 };
 
 // В цельном кузове тормоза уже есть. После перехода на разрезанный
@@ -80,7 +83,7 @@ void APosadkaCivilCar::Strike(const PosadkaSoft::Body& Source,const PosadkaSoft:
             auto* Instance=UMaterialInstanceDynamic::Create(Slot.MaterialInterface,Component);
             if (!Instance) { CrashField=nullptr; return; }
             Instance->SetTextureParameterValue(TEXT("CrashField"),CrashField);
-            Instance->SetScalarParameterValue(TEXT("CrashEnabled"),1.f);
+            Instance->SetScalarParameterValue(TEXT("CrashEnabled"),(I==5 || I==6) ? 0.f : 1.f);
             Paint[I].Add(Instance);
         }
     }
@@ -102,6 +105,7 @@ void APosadkaCivilCar::StepDamage(double Dt)
     auto& Grid=Dents->Grid;
     if (!Grid.Update(Dents->Shell.Positions())) { ClearDamage(); return; }
     PosadkaDamage::Upload(CrashField,Grid);
+    Dents->Changed=true;
 
     for (int32 I=0;I<4;++I)
     {
@@ -110,13 +114,6 @@ void APosadkaCivilCar::StepDamage(double Dt)
         Shift[I]=FVector(Axle.Shift.X,Axle.Shift.Y,Axle.Shift.Z);
         Toe[I]=Axle.Toe;
     }
-    for (int32 I=0;I<2;++I)
-    {
-        const auto& P=LampBase[I];
-        const auto Offset=Grid.At({P.X-7.,P.Y,P.Z});
-        Beams[I]->SetRelativeLocation(P+FVector(Offset.X,Offset.Y,Offset.Z));
-    }
-
     // Укорочение по самой выступающей точке каждого бампера. При локальной
     // вмятине у одной фары неповреждённый угол всё ещё задерживает машину.
     double Ends[2]{};
@@ -149,13 +146,17 @@ void APosadkaCivilCar::StepPanels(double Dt)
     // наклон кузова, включая кадры покоя, пока искорёженная машина скользит.
     const FQuat Level=Body->GetComponentQuat().Inverse()*FQuat(FVector::UpVector,Yaw);
     const auto Axis=[](const PosadkaSoft::Vec& V) { return FVector(V.Z,-V.X,V.Y); };
-    static_assert(UE_ARRAY_COUNT(DetachedFields)==PosadkaPanels::Rack::Count);
+    static_assert(UE_ARRAY_COUNT(PanelFields)==PosadkaPanels::Rack::Count);
     static_assert(UE_ARRAY_COUNT(Pieces)==PosadkaPanels::Rack::Count+1);
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
         auto* Part=Pieces[I<3 ? I : I+1]; // моторный отсек неподвижен
         const auto Pose=Rack.Get(I,Road);
-        if (Pose.Mode==0) continue;
+        if (Dents->State[I].Sync(I,Rack,Dents->Grid,Dents->PanelBuffer,Dents->Changed,PanelFields[I]))
+            for (int32 J=0;J<Part->GetNumMaterials();++J)
+                if (auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J)))
+                    MID->SetTextureParameterValue(TEXT("CrashField"),PanelFields[I]);
+        if (Pose.Mode==0 && I!=3 && I!=4) continue;
         if (Pose.Mode>=2 && (I==3 || I==4))
         {
             const int32 Side=I-3;
@@ -164,29 +165,20 @@ void APosadkaCivilCar::StepPanels(double Dt)
                 LostLight[Side]=true;
                 Beams[Side]->SetVisibility(false);
                 HeadLens[Side]->SetScalarParameterValue(TEXT("Emission"),0.f);
-                for (int32 J=0;J<Part->GetNumMaterials();++J)
-                    if (auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J)))
-                        MID->SetScalarParameterValue(TEXT("CrashEnabled"),0.f);
-            }
-        }
-        else if (Pose.Mode>=2 && !DetachedFields[I])
-        {
-            if (const auto* Field=Rack.Frozen(I))
-            {
-                if (auto* Texture=PosadkaDamage::CreateTexture())
-                {
-                    DetachedFields[I]=Texture;
-                    PosadkaDamage::Upload(Texture,*Field);
-                    for (int32 J=0;J<Part->GetNumMaterials();++J)
-                        if (auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J)))
-                            MID->SetTextureParameterValue(TEXT("CrashField"),Texture);
-                }
             }
         }
         const FQuat Parent=Pose.Mode>=2 ? Level : FQuat::Identity;
         const FQuat Turn=FRotationMatrix::MakeFromXZ(Axis(Pose.Forward),Axis(Pose.Up)).ToQuat();
-        Part->SetRelativeLocationAndRotation(Parent.RotateVector(Axis(Pose.Origin)*100.),Parent*Turn);
+        const FVector Offset=Parent.RotateVector(Axis(Pose.Origin)*100.);
+        Part->SetRelativeLocationAndRotation(Offset,Parent*Turn);
+        if ((I==3 || I==4) && Pose.Mode<2)
+        {
+            const int32 Side=I-3;
+            const FQuat Aim=FRotator(-3.1,Side ? 4. : -4.,0.).Quaternion();
+            Beams[Side]->SetRelativeLocationAndRotation(Offset+Turn.RotateVector(LampBase[Side]),Turn*Aim);
+        }
     }
+    Dents->Changed=false;
 }
 
 void APosadkaCivilCar::ClearDamage()
@@ -196,7 +188,7 @@ void APosadkaCivilCar::ClearDamage()
     PosadkaDamage::RenderSparks(this,SparkMesh,nullptr);
     for (bool& Lost:LostLight) Lost=false;
     SetPanels(TrafficMesh,TrafficPaint);
-    for (auto& Field:DetachedFields) Field=nullptr;
+    for (auto& Field:PanelFields) Field=nullptr;
     for (auto* Part:Pieces)
     {
         Part->SetVisibility(false);
@@ -206,7 +198,8 @@ void APosadkaCivilCar::ClearDamage()
     CrashField=nullptr;
     Obstacle->SetRelativeLocation(BoxCenter);
     Obstacle->SetBoxExtent(BoxHalf,false);
-    for (int32 I=0;I<2;++I) Beams[I]->SetRelativeLocation(LampBase[I]);
+    for (int32 I=0;I<2;++I)
+        Beams[I]->SetRelativeLocationAndRotation(LampBase[I],FRotator(-3.1,I ? 4. : -4.,0.));
     for (int32 I=0;I<4;++I)
     {
         if (Brakes[I]) Brakes[I]->DestroyComponent();
@@ -225,7 +218,7 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
         if (IsDamaged() || CrashField || Body->GetStaticMesh()!=TrafficMesh ||
             Body->GetNumMaterials()!=TrafficPaint.Num() || !HeadLens[0] || !TailLens ||
             HeadLens[0]!=HeadLens[1] || LostLight[0] || LostLight[1]) return false;
-        for (auto* Field:DetachedFields) if (Field) return false;
+        for (auto* Field:PanelFields) if (Field) return false;
         for (auto* Part:Brakes) if (Part) return false;
         for (const auto* Part:Pieces)
         {
@@ -252,7 +245,7 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
         if (!Dents || !CrashField || Fields.Contains(CrashField) ||
             CrashField->GetSizeX()!=PosadkaDamage::Field::Width || CrashField->GetSizeY()!=PosadkaDamage::Field::Rows ||
             CrashField->SRGB || Body->GetStaticMesh()!=DriveMesh || Dents->Grid.At({204,58,50}).X>=-7. ||
-            Shift[1].X>=-1. || Beams[1]->GetRelativeLocation().Equals(LampBase[1],1.) ||
+            Shift[1].X>=-1. || (!LostLight[1] && Beams[1]->GetRelativeLocation().Equals(LampBase[1],1.)) ||
             HeadLens[0]==HeadLens[1] || HeadLens[0]==OriginalHead || HeadLens[1]==OriginalHead || TailLens==OriginalTail) return false;
         Fields.Add(CrashField);
         for (int32 I=0;I<4;++I)
@@ -311,12 +304,16 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Pieces));++I)
         {
             const auto* Part=Pieces[I];
-            const bool Rigid=(I==4 || I==5) && LostLight[I-4];
+            const bool Rigid=I==4 || I==5;
+            const int32 K=I<3 ? I : I-1;
+            const bool Own=I!=3 && (Dents->Rack.HasLive(K) || Dents->Rack.Frozen(K));
+            auto* Expected=Own ? PanelFields[K] : CrashField;
+            if (!Expected || (Own && Expected==CrashField)) return false;
             if (!Part->IsVisible() || Part->GetNumMaterials()==0) return false;
             for (int32 J=0;J<Part->GetNumMaterials();++J)
             {
                 auto* M=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J));
-                if (!M || M->GetOuter()!=Part || M->K2_GetTextureParameterValue(TEXT("CrashField"))!=CrashField ||
+                if (!M || M->GetOuter()!=Part || M->K2_GetTextureParameterValue(TEXT("CrashField"))!=Expected ||
                     (M->K2_GetScalarParameterValue(TEXT("CrashEnabled"))>.5f)==Rigid) return false;
             }
         }
@@ -329,16 +326,18 @@ bool APosadkaCivilCar::TestDamage(const PosadkaSoft::Body& Source,TSet<UTexture2
             if (!Dents) return false;
             StepPanels(.1);
         }
-        if (!DetachedFields[0] || !DetachedFields[1] || DetachedFields[2] || DetachedFields[3] ||
-            DetachedFields[4] || !LostLight[0] || !LostLight[1] || !Optics()) return false;
+        if (!PanelFields[0] || !PanelFields[1] || PanelFields[2] || PanelFields[3] ||
+            PanelFields[4] || !LostLight[0] || !LostLight[1] || !Optics()) return false;
         for (int32 I=0;I<int32(UE_ARRAY_COUNT(Pieces));++I)
         {
             const int32 K=I<3 ? I : I-1;
-            auto* Texture=I==3 ? nullptr : DetachedFields[K];
-            if (I!=3 && bool(Dents->Rack.Frozen(K))!=bool(Texture)) return false;
+            auto* Texture=I==3 ? nullptr : PanelFields[K];
+            const bool Frozen=I!=3 && Dents->Rack.Frozen(K);
+            if (I!=3 && (Frozen || Dents->Rack.HasLive(K))!=bool(Texture)) return false;
+            if (I!=3 && Dents->State[K].Frozen!=Frozen) return false;
             if (Texture)
             {
-                if (Fields.Contains(Texture) || Pieces[I]->GetRelativeTransform().Equals(FTransform::Identity,.001))
+                if (Fields.Contains(Texture) || (Frozen && Pieces[I]->GetRelativeTransform().Equals(FTransform::Identity,.001)))
                     return false;
                 Fields.Add(Texture);
             }
