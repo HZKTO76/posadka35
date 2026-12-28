@@ -108,7 +108,7 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     tread=.5+.5*smooth(1.5,6.,abs(y)-ink_cm)
     push=np.maximum(0.,signed)+.125*width*free*tread*roll*roll
     if heel:
-        push+=.002*(1.-smooth(.65,1.,amount))*smooth(0.,.3,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,signed)
+        push+=.002*(1.-smooth(.65,1.,amount))*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,signed)
     wall=smooth(floor-3.5,floor,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
     # The bead wire slides along the barrel without ballooning.
