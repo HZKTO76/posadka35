@@ -1,0 +1,54 @@
+UE 5.6 source tests, Linux x86_64, GCC 14.2.0. No UE runtime, GPU or Windows packaging.
+Base 2a4cf63. Implementation 5d82df6. P35M body panels exported by Coachwork.
+Only the 2114 geometry changed. 11 of its 15 files match the baseline byte for byte.
+Re-exported 2114 with -Og. Reused identical panel inputs for the other 23 models.
+
+Strict C++20 -O3 -Wall -Wextra -Wshadow -pedantic -Werror
+PASS TorpSeats (after 0, before expected failure 2090)
+PASS TorpBody
+PASS ReleaseFleet
+PASS DebrisBody with wall and --drive, 1440 ticks each
+PASS DebrisFleet with and without --folds
+PASS DebrisOverlap
+PASS DebrisMotion
+PASS PanelClock
+
+C++20 -O2 -Wall -Wextra -pedantic -Werror
+PASS TorpOptics
+PASS RepeatImpact Panels --source-geometry PanelLive CrashFields HoodClearance
+PASS BumperClearance BodyField PlateMount Pair LampPose SoftFleet Foundation
+PASS DebrisCity PanelHull PanelPairs ImpactExport
+PASS Pursuit Roadblock SpikeRun TyreDamage
+PASS Traffic via node tools/test/unreal-traffic.mjs with six starts
+The initial direct run of Traffic exited 2 because its input lacked the five starts from world.json.
+
+C++20 -O2 -march=native -ffp-contract=fast -Wall -Wextra -Wshadow -pedantic -Werror
+PASS DebrisFleet DebrisOverlap ReleaseFleet
+
+Python 3
+PASS ReleaseCheck before / after and after / native
+PASS reverse test rejected for new contacts (1), missing and duplicate rows rejected (2)
+C++20 -O3 -DNDEBUG
+PASS PanelCost, one warmup and 5 repeats
+
+Selected output
+2114 683718 triangles, 412.2 x 165 x 140.193 cm, mirrors 197 cm
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2536 traces, sleep and repair OK
+OBB hits 227786 separated 751429 excluded 20785 mismatches 0
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+24 cars. 130 km/h outside flat, full lock, tip 1.467s, side + roof. Straight and 30 km/h stable.
+Pursuit OK: levels 0-5, speed, lane, signal, crash, escape, 6 starts
+514 safe locations on 10 routes
+Roadblock OK: levels, sight line, bypass, cooldown, geometry, swept wheel contacts
+Before.csv: 3276 rows, 144 crossing rows, 38992 triangle pairs (4046 after the release step)
+After.csv: 3276 rows, 115 crossing rows, 33190 triangle pairs (2330 after the release step)
+Body contacts per step: 55 removed, 0 new
+After.csv: 3276 rows, 115 crossing rows, 33190 triangle pairs (2330 after the release step)
+Native.csv: 3276 rows, 115 crossing rows, 33174 triangle pairs (2331 after the release step)
+Body contacts per step: 0 removed, 0 new
