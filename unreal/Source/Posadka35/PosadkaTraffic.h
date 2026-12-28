@@ -52,6 +52,9 @@ struct Route
     }
     double Bearing(double S) const
     {
+        // За краем сохраняем конечную касательную. Две одинаковые
+        // точки дали бы ложный поворот к курсу 0 в прогнозе торможения.
+        if (!Loop) S=Wrap(S);
         const Point A=At(S-1.32), B=At(S+1.32);
         return std::atan2(B.Y-A.Y,B.X-A.X);
     }
@@ -177,6 +180,7 @@ inline constexpr Occupant CrossingStart{67.46,-953.62,-1.51129,0.,0.};
 struct Flow
 {
     static constexpr int Capacity=9;
+    static constexpr double EndMargin=6., DespawnDistance=265.;
     static constexpr double Tick=1./60.;
     std::array<Agent,Capacity> Slots{};
     std::vector<Route> Roads;
@@ -231,6 +235,15 @@ struct Flow
                     if (Sq(P.X-B.X,P.Y-B.Y)<24.*24.) { Free=false; break; }
                 if (!Free) continue;
                 const Route& R=Roads[P.Path];
+                // В пределах диаметра активной области оставляем места
+                // для встречного и поперечного потока у открытого конца.
+                if (!R.Loop && R.Length-P.S<2.*DespawnDistance)
+                {
+                    int Arriving=0;
+                    for (const Agent& B:Slots)
+                        if (B.Path==P.Path && R.Length-B.S<2.*DespawnDistance) ++Arriving;
+                    if (Arriving>=Capacity/2) continue;
+                }
                 const double H=R.Bearing(P.S);
                 const double Aim=-(X*std::cos(H)+Y*std::sin(H))/std::sqrt(D);
                 const double Forward=(X*std::cos(Center.Heading)+Y*std::sin(Center.Heading))/std::sqrt(D);
@@ -263,6 +276,22 @@ struct Flow
         Counter=0;
         Populate(Player,nullptr,true);
     }
+    // В очереди за последним перекрёстком оставляем 17,85 м от узла
+    // и по 6,25 м на каждый габарит с запасом до впереди стоящего.
+    bool Hold(const Agent& A) const
+    {
+        if (A.Path<0 || A.Car.Wreck || !A.Next.Id) return false;
+        const auto& R=Roads[A.Path];
+        if (R.Loop || R.Lights.empty()) return false;
+        const auto& J=R.Lights.back();
+        if (A.Next.Id!=J.Id || A.Next.Gap<(J.Axis ? 17. : 8.)) return false;
+        const double RemainingToStop=R.Length-EndMargin-J.Gap;
+        if (RemainingToStop>=17.85+6.25*(Capacity-1)) return false;
+        int Ahead=0;
+        for (const auto& B:Slots)
+            if (B.Active() && B.Path==A.Path && B.S>A.S) ++Ahead;
+        return RemainingToStop<17.85+6.25*Ahead;
+    }
     bool Wait(Agent& A) const
     {
         if (A.Car.Wreck) return false;
@@ -293,7 +322,7 @@ struct Flow
         {
             if (!B.Active() || B.Car.Wreck || &A==&B || B.Next.Id!=J.Id) continue;
             const double Gap=B.Next.Gap;
-            if (J.Axis && J.Axis==B.Next.Axis) continue;
+            if ((J.Axis && J.Axis==B.Next.Axis) || Hold(B)) continue;
             if (Gap<(J.Axis ? 17. : 8.)) return true;
             if (PosadkaSignal::Stop(Seconds,B.Next.Axis)) continue;
             // Основной приоритет у ближайшего. Номер места разрешает точное равенство.
@@ -373,9 +402,17 @@ struct Flow
         auto StopBefore=[&](double Gap,double Lead){
             Gap=std::max(0.,Gap);
             Free=std::min(Free,Gap);
-            Speed=std::min(Speed,std::sqrt(Lead*Lead+2.*Brake*Gap));
+            if (Lead<.25)
+            {
+                // За шаг проходим (V+Vnext)*Tick/2. После него должно
+                // хватить места ещё на Vnext²/(2*Brake) до полной остановки.
+                const double B=Brake*Tick*.5;
+                Speed=std::min(Speed,std::max(0.,std::sqrt(std::max(0.,B*B+2.*Brake*Gap-2.*B*P.Speed))-B));
+            }
+            else Speed=std::min(Speed,std::sqrt(Lead*Lead+2.*Brake*Gap));
         };
-        if (Wait(A))
+        if (!R.Loop) StopBefore(R.Length-EndMargin-A.S,0.);
+        if (Hold(A) || Wait(A))
         {
             StopBefore(A.Next.Gap-(A.Next.Axis ? 17.85 : 8.6),0.);
             if (A.Delay>0.) Speed=0.;
@@ -412,7 +449,6 @@ struct Flow
         }
         const double V=std::clamp(Speed,P.Speed-(7.4-1.4*Wet)*Tick,P.Speed+2.3*Tick);
         double Step=std::min(Free,(P.Speed+V)*.5*Tick);
-        if (!R.Loop && A.S+Step>=R.Length) { A={}; return; }
         Pose Next=R.Sample(A.S+Step,P.Type);
         // Если игрок догоняет сзади, запрещаем только новое или растущее
         // перекрытие. Иначе машина резко останавливалась до касания бамперов.
@@ -445,7 +481,7 @@ struct Flow
             for (auto& A:Slots)
             {
                 if (!A.Active()) continue;
-                if (Sq(A.Car.X-Center.X,A.Car.Y-Center.Y)>265.*265.) { A={}; continue; }
+                if (Sq(A.Car.X-Center.X,A.Car.Y-Center.Y)>DespawnDistance*DespawnDistance) { A={}; continue; }
                 Move(A,Player,Walker,Wet,Others);
             }
             if (++Counter==30) { Counter=0; Populate(Player,Walker,false,Others); }
