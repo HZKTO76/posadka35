@@ -75,6 +75,17 @@ private:
     }
 
 public:
+    // При потере давления опору ищем по тому же сечению, что и при примерке.
+    template<class Measure>
+    double TyreSeat(const PosadkaStyle::Catalog& C,int I,const Measure& Seat) const
+    {
+        if (C.Visible().empty()) return 0.;
+        if (Variant && FactoryTyre(C,I>=2)) return Seat.Lower(Stock(C.FactoryAlloy));
+        const auto* Tyre=C.Find("tyre");
+        if (!Map || !Tyre) return 0.;
+        return Seat.Lower(Map->WheelProfile(C.WheelMesh(*Tyre,I)));
+    }
+
     ArchGuide Guide(const Setup& S,const PosadkaStyle::Catalog& C,
                     double Drop=0.,double Pitch=0.) const
     {

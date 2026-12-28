@@ -1,5 +1,6 @@
 // Контакты колёс, столкновения и камера UE. В движке сантиметры, в PosadkaDynamics.h метры.
 #include "PosadkaCar.h"
+#include "PosadkaTyreSeat.h"
 #include "PosadkaDebrisWorld.h"
 #include "PosadkaPanelClock.h"
 #include "PosadkaCabin.h"
@@ -154,8 +155,7 @@ void APosadkaCar::FitTyre(int32 Corner)
     // ориентацию пятна контакта материал берёт из преобразования колеса.
     if (Separate)
     {
-        const float Drop=Drive.Tyres.Overturned || FMath::Abs(Drive.Tyres.Angle)>1.2 ?
-            0.f : float(28.08*Collapse);
+        const float Drop=PosadkaTyres::MaterialDrop(Drive.Tyres,Corner);
         for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
             if (auto* Part=Cast<UPrimitiveComponent>(Child)) Part->SetCustomPrimitiveDataFloat(0,Drop);
     }
@@ -184,7 +184,14 @@ void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const Posadka
     for (int32 I=0;I<4;++I)
     {
         Spin[I]=0;
-        Travel[I]=Drive.RestStroke(0,Shift[I].Z,true);
+        double Lower=0.;
+        if (Drive.Tyres.Mask&(1u<<I))
+        {
+            const bool Separate=Drive.Tyres.RimRadius[I/2]>0. || SplitWheels();
+            const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I));
+            Lower=PosadkaStance::FleetFit{Variant,&ClearanceMap}.TyreSeat(Catalog,I,Seat);
+        }
+        Travel[I]=PosadkaTyres::StandTravel(Drive,Lower,Shift[I].Z);
         SetMount(I,Rest[I]);
     }
 }

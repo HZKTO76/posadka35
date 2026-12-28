@@ -1,6 +1,7 @@
 // Каркас и смятые листы обновляются по последнему подшагу игрового кадра.
 // Целые панели используют общую текстуру, оптика движется на своих опорах.
 #include "PosadkaCar.h"
+#include "PosadkaTyreSeat.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaBench.h"
 
@@ -273,9 +274,9 @@ void APosadkaCar::BenchImpact(int32 Index)
 void APosadkaCar::Repair()
 {
     if (Drive.Tyres.Overturned) Body->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
-    const auto Rims=Drive.Tyres.RimRadius;
+    const auto Before=Drive.Tyres;
     Drive.Tyres={};
-    Drive.Tyres.RimRadius=Rims;
+    Drive.Tyres.RimRadius=Before.RimRadius;
     TyreSets[Variant]=Drive.Tyres;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
@@ -290,7 +291,12 @@ void APosadkaCar::Repair()
     ImpactCooldown=0;
     ImpactAudio.Reset();
     AlignMounts();
-    for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
+    const double Up=RoadRotation().Quaternion().GetUpVector().Z;
+    for (int32 I=0;I<4;++I)
+    {
+        Travel[I]=PosadkaTyres::RepairedTravel(Drive,Before,I,Travel[I],bParked || !bInitialized,ContactPatch[I],Up);
+        SetMount(I,Rest[I]);
+    }
     BindDamage();
 }
 

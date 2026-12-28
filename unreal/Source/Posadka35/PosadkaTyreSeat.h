@@ -1,0 +1,63 @@
+// Посадка колеса над плоским полом мастерской. Величины в сантиметрах UE.
+// Изменение давления и сцепление на дороге остаются в PosadkaTyreDamage.
+#pragma once
+#include "PosadkaDynamics.h"
+#include "PosadkaLineup.h"
+
+namespace PosadkaTyres
+{
+inline float MaterialDrop(const Damage& Tyre,int I)
+{
+    return Tyre.Overturned || std::abs(Tyre.Angle)>1.2 ? 0.f : float(28.08*Tyre.Collapse(I));
+}
+
+struct Seat
+{
+    double Scale,Width,Cos,Sin,Collapse,Drop;
+    bool Split;
+
+    Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber)
+        :Scale(PosadkaLineup::WheelScale(Variant)),Width(PosadkaLineup::WheelWidthScale(Variant)),
+         Cos(std::cos(Camber)),Sin(std::abs(std::sin(Camber))),Collapse(Tyre.Collapse(I)),
+         Drop(MaterialDrop(Tyre,I)),Split(Separate) {}
+
+    // На цельном колесе меняется масштаб только по радиусу. Разборное
+    // колесо прижимает протектор как в TYRE_CONTACT из make_materials.py.
+    // С развалом опора может перейти от центра протектора к боковине.
+    template<class Profile>
+    double Lower(const Profile& Rows) const
+    {
+        const double Flat=(Split ? Drop : 28.08*Collapse)*Scale;
+        if (Flat<=0. || Rows.empty()) return Flat;
+        const double Floor=28.48-Drop;
+        double Before=0.,After=0.;
+        for (const auto& [Y,R]:Rows)
+        {
+            const double Out=std::abs(Y);
+            Before=std::max(Before,R*Scale*Cos-Y*Width*Sin);
+            const double Bulge=Split ? std::min(1.28,.31*Drop)*
+                PosadkaDrive::Smooth(Floor-3.5,Floor+1.1,R)*PosadkaDrive::Smooth(4.,8.6,Out) : 0.;
+            const double Radius=Split ? std::min(R,Floor) : R*(1.-Collapse);
+            After=std::max(After,Radius*Scale*Cos-(Y+std::copysign(Bulge,Y))*Width*Sin);
+        }
+        // У цельной шины вместе с мешем масштабируются 4 мм штатного обжатия.
+        return std::max(0.,Before-After-(Split ? 0. : .4*Scale*Collapse));
+    }
+};
+
+inline double StandTravel(const PosadkaDrive::State& Drive,double Lower,double ShiftZ)
+{
+    return std::clamp(Drive.RestStroke(-Lower,ShiftZ,true),-100.*Drive.Rebound(),100.*Drive.Compression());
+}
+
+inline double RepairedTravel(const PosadkaDrive::State& Drive,const Damage& Before,int I,
+                             double Stroke,bool Parked,bool Grounded,double Up)
+{
+    // В мастерской и после возвращения с крыши старый ход не соответствует опоре.
+    // На дороге сохраняем действующий перекос стоек и возвращаем высоту шины.
+    if (Parked || Before.Overturned) return 0.;
+    if (!Grounded || !(Before.Mask&(1u<<I))) return Stroke;
+    const double Drop=Before.Collapse(I)*100.*Drive.Spec.WheelRadius/std::max(.1,Up);
+    return std::clamp(Stroke+Drop,-100.*Drive.Rebound(),100.*Drive.Compression());
+}
+}
