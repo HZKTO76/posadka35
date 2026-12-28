@@ -734,6 +734,20 @@ private:
                 D=D+Point{Push.Dot(Fit.Wing.Forward),-Push.Dot(Fit.Wing.Right),Push.Dot(Fit.Wing.Up)};
             }
         }
+        if (I==1 || Fit.Joined)
+        {
+            // При полном смятии свеса площадка не может удерживать
+            // произвольную консоль. После 11 см хода податливость креплений
+            // растёт непрерывно и площадка начинает повторять подложку.
+            const auto Gap=D-Base;
+            const double Travel=Gap.Length();
+            if (Travel>11.)
+            {
+                const double Over=Travel-11.;
+                D=Base+Gap*((11.+4.*Over/std::sqrt(16.+Over*Over))/Travel);
+            }
+            D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
+        }
         return D;
     }
 public:

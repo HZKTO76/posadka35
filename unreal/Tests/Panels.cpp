@@ -293,7 +293,7 @@ struct Fixture
 
     void Hit(Vec P,Vec N,double Speed,double Radius,double Slip=0.)
     {
-        Shell.Hit(P,N,Speed,Radius);
+        Shell.Hit(P,N,Speed,Radius,Slip);
         Parts.Hit(Model,P,N,Speed,Radius,Slip);
     }
 

@@ -122,7 +122,7 @@ double Run(Bodies& Cars,Field& Buffer,Replay& Ref,int Rate)
         {{0,.45,S.FrontBumper},{0,0,-1},33.,1.2,1}
     };
     const auto Hit=Hits[Case];
-    Body.Hit(Hit.At,Hit.In,Hit.Speed,Hit.Radius);
+    Body.Hit(Hit.At,Hit.In,Hit.Speed,Hit.Radius,6.);
     Panels.Hit(Model,Hit.At,Hit.In,Hit.Speed,Hit.Radius,6.);
     Check(Body.Active() && Panels.HasLive(Hit.Target),"impact registration");
     Check(!Panels.BuildLive(Hit.Target,Cars.Grid,Cars.Grid),"in-place volume");
