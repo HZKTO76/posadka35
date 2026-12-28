@@ -1,5 +1,7 @@
 // Из unreal/ — c++ -std=c++20 -O3 Tests/TyreCurb.cpp -o Saved/TyreCurb
 // Saved/TyreCurb Content/PosadkaData > Saved/curb.csv
+// Saved/TyreCurb Content/PosadkaData --angles > Saved/angles.csv
+// Saved/TyreCurb --rim > Saved/rim.csv
 // Стенд датчика колеса. Реальные треугольники city_19, без запуска UE,
 // расчёта остального шасси и столкновений кузова.
 #include "BeadRig.h"
@@ -73,16 +75,18 @@ constexpr const char* Names[]={"grazing","direct","slow"};
 
 // В обоих быстрых опытах 43,35 км/ч. На касательной только 1 м/с
 // поперёк поребрика. В контроле тот же медленный въезд без бокового хода.
-void Run(const Street& Map,int Id,int Sense,Path Case,double Phase)
+bool Run(const Street& Map,int Id,int Sense,Path Case,double Phase,int Degrees=0,double Pressure=1.)
 {
-    const double Along=Case==Path::Grazing ? -12. : 0.;
-    const double Across=Case==Path::Direct ? std::hypot(12.,1.) : 1.;
+    const double A0=Degrees*(std::numbers::pi/180.),Entry=std::hypot(12.,1.);
+    const double Along=Degrees ? -Entry*std::cos(A0) : Case==Path::Grazing ? -12. : 0.;
+    const double Across=Degrees ? Entry*std::sin(A0) : Case==Path::Direct ? Entry : 1.;
     const double Den=std::hypot(1.,Slope);
     const double Vx=(Slope*Along+Across)/Den,Vy=(Along-Slope*Across)/Den;
     const int I=Sense>0 ? 1 : 2; // FR вперёд, RL при движении задним ходом
     Rig R(Id,Sense,0,Impact::Stock);
     R.Arch.Wheel[I].WasDown=false;
     auto& D=R.D;
+    D.Tyres.Air[I]=Pressure;
     D.Vx=Vx;
     D.Vy=Vy;
     D.Yaw=std::atan2(Sense*Vy,Sense*Vx);
@@ -136,6 +140,12 @@ void Run(const Street& Map,int Id,int Sense,Path Case,double Phase)
     Check(Turning.D.Tyres.Mask==D.Tyres.Mask && std::abs(WithYaw.Tear-C.Tear)<1.e-10 &&
           std::abs(WithYaw.Fatigue-C.Fatigue)<1.e-10 && std::abs(WithYaw.Angle-C.Angle)<1.e-10,
           "yaw changed damage at identical contact velocity");
+    if (Degrees)
+    {
+        std::printf("%d,%d,%d,%.1f,%.1f,%d,%.9f,%.9f,%.9f,%.9f,%u\n",
+                    Id,I,Sense,Phase,Pressure,Degrees,Speed,High-Low,C.Fatigue,C.Tear,D.Tyres.Mask);
+        return C.Tear>0.;
+    }
     const unsigned Expected=Case==Path::Direct ? 1u<<I : 0u;
     const unsigned Before=Previous.D.Tyres.Mask;
     std::printf("%d,%d,%d,%s,%.1f,%.9f,%.9f,%.9f,%.9f,%d,%d,%u,%u,%.9f,%.9f,%.9f\n",
@@ -149,6 +159,30 @@ void Run(const Street& Map,int Id,int Sense,Path Case,double Phase)
         Check((C.Angle-Wheelhouse::Down)*Sense>0.,"incorrect leading shoulder");
     }
     else Check(C.Fatigue==0. && !D.Tyres.Damaged(),"spurious wear at grazing speed");
+    return C.Tear>0.;
+}
+
+void Sweep(const Street& Map)
+{
+    std::puts("variant,corner,sense,phase,pressure,angle_deg,normal_mps,rise_m,fatigue,tear,mask");
+    for (int Id=0;Id<PosadkaLineup::Count;++Id) for (int Sense:{1,-1}) for (double Phase:{.5,0.})
+    {
+        int Previous=91;
+        // Герметичная шина, каждый угол на новом экземпляре. При 4 градусах
+        // и выше крайние пробы обоих шагов уже лежат вне 5-мм фаски.
+        for (double Pressure:{1.,.7})
+        {
+            int First=0;
+            for (int Angle=4;Angle<=90;++Angle)
+            {
+                const bool Torn=Run(Map,Id,Sense,Path::Direct,Phase,Angle,Pressure);
+                Check(!First || Torn,"discontinuous threshold");
+                if (!First && Torn) First=Angle;
+            }
+            Check(First>4 && First<=Previous,"inconsistent onset at reduced pressure");
+            Previous=First;
+        }
+    }
 }
 
 // Передаём показания от RoadSample до Step, включая шаг без опоры на фаске.
@@ -298,6 +332,11 @@ void Edges(bool Report)
 int main(int Argc,char** Argv)
 try
 {
+    if (Argc==3 && std::string_view(Argv[2])=="--angles")
+    {
+        Sweep(Street(Argv[1]));
+        return std::fflush(stdout)==0 ? 0 : 2;
+    }
     if (Argc!=2) return 2;
     if (std::string_view(Argv[1])=="--rim")
     {
