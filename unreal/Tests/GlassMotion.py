@@ -1,8 +1,8 @@
-"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2104> <выгрузка_2106>
+"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2104> <выгрузка_2106> <выгрузка_2103>
 
 Нужны NumPy и SciPy. Передайте один или несколько каталогов Coachwork
 с панелями torp_*.p35 (2114), granit_*.p35 (1118),
-saray_*.p35 (2104) или klassik_*.p35 (2105/2106/2107).
+saray_*.p35 (2104) или klassik_*.p35 (2103/2105/2106/2107).
 У 2104 и 2114 движется стекло пятой двери, у седанов оба стекла остаются на кузове.
 Проверяем открытие от закрытого положения до 1,23 рад при целых петлях.
 """
@@ -104,12 +104,22 @@ def check_classic_sedan(folder):
     # Общая кромка крышки и крыла. При первых 0,04 радиана нижний угол
     # старой штамповки входил в проём около X −196 см.
     metadata = folder / 'lineup.json'
-    model = json.loads(metadata.read_text(encoding='utf-8'))['source'] if metadata.exists() else 1
-    if model == 1:
+    # Источник сетки у четырёх седанов один. Для старых выгрузок
+    # проверяем оба варианта посадки капота.
+    model = json.loads(metadata.read_text(encoding='utf-8')).get('variant') if metadata.exists() else 1
+    if model not in (None, 1, 10, 11, 21):
+        raise ValueError('unrecognised klassik variant')
+    if model in (1, 21):
         side_windows(folder, 'klassik', fixed, 81.)
-    pivot = (82.033, 98.03) if model == 1 else (82., 97.06)
-    sweep(panel(folder, 'klassik', 1, (17,)), fixed, *pivot, -1)
-    sweep(panel(folder, 'klassik', 14, (17,)), fixed, -129., 98.3, 1)
+    # У 2103 проверяем также подвижный уплотнитель, планки, эмблему и
+    # арматуру на крышках. На первых градусах хода резина задевала крыло.
+    materials = (17, 1) if model == 21 else (17,)
+    hood = panel(folder, 'klassik', 1, materials)
+    if model in (None, 1, 21):
+        sweep(hood, fixed, 82.033, 98.03, -1)
+    if model in (None, 10, 11):
+        sweep(hood, fixed, 82., 97.06, -1)
+    sweep(panel(folder, 'klassik', 14, materials), fixed, -129., 98.3, 1)
 
 
 def main():

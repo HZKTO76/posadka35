@@ -23,8 +23,8 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // Полный v7 вмещает тринадцать комплектов, восемь вариантов парной оптики и семь спойлеров.
-    static constexpr std::size_t MaxBytes=1408;
+    // Полный v7 вмещает четырнадцать комплектов, девять наборов фар и восемь спойлеров.
+    static constexpr std::size_t MaxBytes=1536;
 
     static constexpr int BodyIndex(int Id,bool Imported=false)
     {
@@ -35,7 +35,7 @@ struct FleetWheels
               bool Compact=false,bool Niva=false,int BodyId=0,bool FactoryShell=true,bool Offroad=false)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
-        // У 2105, 2106 и 2107 есть раздельные обвесы, но заводские диски входят
+        // У 2103, 2105, 2106 и 2107 есть раздельные обвесы, но заводские диски входят
         // в цельные колёса «Классики». Не подменяем их штамповкой «Самары».
         const bool Classic=PosadkaLineup::ClassicStyle(BodyId);
         if (Classic && (Model!=1 || Compact || Niva || Offroad || Imported)) return false;

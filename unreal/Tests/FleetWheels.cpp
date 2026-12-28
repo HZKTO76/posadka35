@@ -261,8 +261,8 @@ void ClassicSedans(const Catalog& Source)
     const auto Stock=F.Encode();
     static_assert(FleetWheels::BodyIndex(1)==1 && !FleetWheels::BodyIndex(1,true));
     static_assert(!PosadkaLineup::SamaraKit(1,false) && PosadkaLineup::SamaraKit(1,true));
-    const auto Style=[](int Id){return Id==1 ? 2 : Id-9;};
-    for (int Id:{1,10,11})
+    const auto Style=[](int Id){return Id==21 ? 1 : Id==1 ? 2 : Id-9;};
+    for (int Id:{1,10,11,21})
     {
         assert(PosadkaLineup::ClassicStyle(Id) && PosadkaLineup::SamaraKit(Id));
         assert(!PosadkaLineup::SplitRims(Id) && !PosadkaLineup::SamaraRim(Id) && !PosadkaLineup::CustomHubs(Id));
@@ -310,6 +310,9 @@ void ClassicSedans(const Catalog& Source)
         Check();
     }
     const auto Edited=F.Encode();
+    assert(Edited.find("samara vaz2103 1 1 1\n")!=Edited.npos);
+    assert(Edited.find("headlights vaz2103 1\n")!=Edited.npos);
+    assert(Edited.find("spoiler vaz2103 1\n")!=Edited.npos);
     assert(Edited.find("samara klassik 2 2 2\nsamara vaz2105")!=Edited.npos);
     assert(Edited.find("headlights klassik 2\nheadlights vaz2105")!=Edited.npos);
     assert(Edited.find("spoiler klassik 2\nspoiler vaz2105")!=Edited.npos);
@@ -330,7 +333,7 @@ void ClassicSedans(const Catalog& Source)
         for (auto Name:{"rims","tyre","disc","caliper"}) assert(Copy.Mesh(*Copy.Menu.Find(Name),K).empty());
     Copy.Commit();
     assert(Copy.Encode()==Edited);
-    for (int Id:{1,11,10})
+    for (int Id:{1,21,11,10})
     {
         assert(Copy.Init(Source,1,Front[1],Rear[1],false,false,false,FleetWheels::BodyIndex(Id)));
         for (auto Name:{"fbumper","rbumper","grille","headlights","spoiler"})
@@ -681,5 +684,5 @@ int main()
     CheckEnamel(Source);
     ClassicSedans(Source);
     assert(Source.Installed==Installed && Source.Find("rims")->Options[0].Name!="Заводские");
-    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2105/2106/2107 steel wheels and 2106 override\n";
+    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2103/2105/2106/2107 steel wheels and 2106 override\n";
 }

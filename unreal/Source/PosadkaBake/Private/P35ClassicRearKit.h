@@ -1,4 +1,4 @@
-// Съёмные юбки и спойлеры седанов 2105/2106/2107. Брус сохраняется целиком,
+// Съёмные юбки и спойлеры седанов 2103/2105/2106/2107. Брус сохраняется целиком,
 // обе опоры и площадка низкой накладки снимают высоту с реального листа.
 #pragma once
 #include "P35ClassicSedans.h"
@@ -44,24 +44,36 @@ struct Valance
 
     V3 At(double T,double H,double D) const
     {
-        const bool Six=Id==1;
+        const bool Six=Id==1,Three=Id==21;
         const double A=std::abs(T),K=std::min(1.,A/Corner);
         const double Angle=Tau*.25*std::clamp((A-Corner)/(Flank-Corner),0.,1.);
         const double Side=std::clamp((A-Flank)/(Tip-Flank),0.,1.);
         const double Extension=std::clamp((A-Tip)/(Arch-Tip),0.,1.);
         const double Fold=Tau*.25*std::max(0.,(A-Arch)/(End-Arch));
-        const double Y=(Six ? 71.32 : 73.8)*K;
-        const double Heat=std::abs((Six ? std::copysign(Y,T) : T)-45.);
+        const double Y=(Six ? 71.32 : Three ? 73.95 : 73.8)*K;
+        const double Heat=std::abs((Six || Three ? std::copysign(Y,T) : T)-45.);
         const double Notch=(1.-Step(4.,7.2,Heat))*(1.-.048*Step(0.,4.,Heat));
-        const double Top=Six ? 39.71-.06*Side :
+        const double Top=Three ? 41.29+.73*Side*Side-2.66*Step(0.,1.,Extension) : Six ? 39.71-.06*Side :
             45.6-(Id==11 ? 5.85 : 5.72)*(1.-.065*Side)-3.55*Step(0.,1.,Extension);
         const double Base=(Sport ? 17.65 : 22.23)+1.53*Step(73.,Tip,A)+(Sport ? 1.42 : .25)*Extension;
-        const double Z=std::lerp(Top,std::lerp(Base,Six ? 29.05 : 34.27,Notch),H);
+        double Z=std::lerp(Top,std::lerp(Base,Six || Three ? 29.05 : 34.27,Notch),H);
+        if (Three)
+        {
+            // Между рядами 7 и 13 оставляем карман для штатного фонаря.
+            const double Rim=H<=.19 ? std::lerp(Top,37.67,H/.19) :
+                H<=.59 ? std::lerp(37.67,28.89,(H-.19)/.4) : std::lerp(28.89,Base,(H-.59)/.41);
+            Z=std::lerp(Z,Rim,1.-Step(8.6,13.6,std::abs(T+30.5)));
+        }
         const double Depth=D;
         const double Out=Step(.03,.92,H);
         // У арки верхняя полка подрезана по боковине кузова.
         if (D< -3.5 && H<.04) D=std::lerp(D,-3.5+.16*(D+3.5),Step(Flank,Tip,A));
-        if (Six)
+        if (Three)
+        {
+            D-=1.68*(1.-Step(3.37,5.18,std::abs(Y-40.6)))*(1.-Step(.30,.49,H));
+            D+=.58*Step(Corner-2.,Corner,A);
+        }
+        else if (Six)
         {
             // Нижний конец каждого клыка опускается ниже бруса на 18 мм.
             D-=1.34*(1.-Step(2.86,4.31,std::abs(Y-42.41)))*(1.-Step(.05,.27,H));
@@ -75,16 +87,49 @@ struct Valance
             D-=2.31*Step(.37,.59,H)*(1.-Step(29.,36.,A));
             D-=1.72*(1.-Step(6.,9.,std::abs(A-62.)))*Step(.26,.37,H)*(1.-Step(.59,.755,H));
         }
-        const double Radius=Six ? 14.25 : 10.5;
-        const double Reach=Six ? 209.05-(.7+3.05*K)*K*K : 209.1-2.78*K*K;
-        const double X=Reach+(Radius+D)*std::cos(Angle)-Radius-16.1*Side-
-            (Six ? 18.72 : 21.55)*Extension-.66*std::sin(Fold);
+        const double Radius=Six ? 14.25 : Three ? 10.8 : 10.5;
+        const double Reach=Six ? 209.05-(.7+3.05*K)*K*K : Three ? 209.4-3.05*K*K : 209.1-2.78*K*K;
+        const double X=Reach+(Radius+D)*std::cos(Angle)-Radius-(Three ? 13.6 : 16.1)*Side-
+            (Six ? 18.72 : Three ? 25.8 : 21.55)*Extension-.66*std::sin(Fold);
         // За концом бруса юбка обнимает нижнюю штамповку вплоть до арки.
         // Кромка у шины заворачивает внутрь по радиусу.
-        const double Edge=(Six ? 82.21 : 81.66)-.095*std::max(0.,35.-Z)-.30*std::max(0.,29.-Z)+.136*(Depth+2.2);
+        const double Edge=(Six || Three ? 82.21 : 81.66)-.095*std::max(0.,35.-Z)-.30*std::max(0.,29.-Z)+.136*(Depth+2.2);
         const double B=std::lerp(Y+(Radius+D)*std::sin(Angle),Edge,Step(0.,1.,Extension))-
             .385*(1.-std::cos(Fold));
-        return {-X,std::copysign(B,T),Z};
+        V3 P{-X,std::copysign(B,T),Z};
+        return Three ? Troyka::Shape(P) : P;
+    }
+
+    // Съёмный фонарь заднего хода 2103 выступает из отдельной ниши.
+    // Верхний паз пропускает скобу, крепящую фонарь к брусу.
+    void ReversePocket() const
+    {
+        const auto Return=[&](int A,int B,int J,int K,bool Flip)
+        {
+            Grid(Trim,B-A+K-J,5,[&](double U,double V)
+            {
+                const double T=std::lerp(double(A),double(B),U);
+                const auto Ring=std::lround(std::lerp(double(J),double(K),U));
+                const auto R=Section[Ring];
+                auto P=At(T,R.H,R.D);
+                constexpr double Face[]={0.,.12,.22,.29,.33,.35};
+                constexpr double Depth[]={0.,-.032,.02,.16,.44,1.};
+                const int I=int(std::lround(5.*V));
+                const double UEdge=std::abs(T+30.5);
+                const double Edge=std::min(std::abs(UEdge-8.5),std::abs(UEdge-2.5));
+                if (Ring!=13 || UEdge>5.) P.Y+=std::copysign(Face[I]*(1.-Step(0.,2.5,Edge)),-30.5-T);
+                P.Z+=Face[I]*((1.-Step(0.,2.,13.-Ring))-(1.-Step(0.,2.,std::abs(7.-Ring))));
+                P.X=std::lerp(P.X,-195.16,Depth[I]);
+                return Metal(P,I<2 ? Plastic : Rubber);
+            },Flip);
+        };
+        Return(-33,-33,0,7,true);
+        Return(-28,-28,0,7,false);
+        Return(-39,-33,7,7,false);
+        Return(-28,-22,7,7,false);
+        Return(-39,-39,7,13,true);
+        Return(-22,-22,7,13,false);
+        Return(-39,-22,13,13,true);
     }
 
     void Vent(int S) const
@@ -129,7 +174,7 @@ struct Valance
 
     void Build() const
     {
-        const auto Strip=[&](int Start,int Stop,int Upper,int Lower,bool Dark)
+        const auto Band=[&](int Start,int Stop,int Upper,int Lower,bool Dark)
         {
             Grid(Dark ? Trim : Paint,Stop-Start,Lower-Upper,[&](double U,double V)
             {
@@ -138,14 +183,33 @@ struct Valance
                 const auto R=Section[J];
                 const V3 P=At(T,R.H,R.D);
                 if (!Dark) return Enamel(P,.5+.5*T/End,R.H);
-                if (Id==1 && !Sport && (J==8 || J==9))
+                if ((Id==1 || Id==21) && !Sport && (J==8 || J==9))
                     return Metal(P,J==8 ? Vintage::Glint : Vintage::Nickel);
                 return Metal(P,J==8 || J==9 || J==22 ? Rubber : J<=14 ? Black : Plastic);
             });
         };
-        Strip(-End,End,0,8,false);
+        const auto Strip=[&](int Start,int Stop,int Upper,int Lower,bool Dark)
+        {
+            if (Id!=21 || Upper>=13 || Start>=-22 || Stop<=-39)
+                return Band(Start,Stop,Upper,Lower,Dark);
+            const int L=Upper<7 ? -33 : -39,R=Upper<7 ? -28 : -22;
+            if (Start<L) Band(Start,L,Upper,Lower,Dark);
+            if (R<Stop) Band(R,Stop,Upper,Lower,Dark);
+        };
+        if (Id==21)
+        {
+            Strip(-End,End,0,7,false);
+            Strip(-End,End,7,8,false);
+            ReversePocket();
+        }
+        else Strip(-End,End,0,8,false);
         Strip(-End,End,8,9,true);
-        if (!Sport) Strip(-End,End,9,21,false);
+        if (!Sport && Id==21)
+        {
+            Strip(-End,End,9,13,false);
+            Strip(-End,End,13,21,false);
+        }
+        else if (!Sport) Strip(-End,End,9,21,false);
         else
         {
             Strip(-End,End,9,11,false);
@@ -159,7 +223,7 @@ struct Valance
             Strip(-31,31,13,21,true);
             Strip(31,End,13,21,false);
             for (int S:{-1,1}) Vent(S);
-            for (int I:{-2,-1,0,1,2}) Fin(11.72*I);
+            for (int I:{-2,-1,0,1,2}) Fin((Id==21 ? 9.85 : 11.72)*I);
         }
         Strip(-End,End,21,Last,true);
         for (int S:{-1,1})
@@ -175,8 +239,9 @@ struct Valance
     }
 };
 
-inline bool Lip(const FRefinedSection& Lid,FRefinedSection& Paint,FRefinedSection& Trim,bool Six)
+inline bool Lip(const FRefinedSection& Lid,FRefinedSection& Paint,FRefinedSection& Trim,int Id)
 {
+    const bool Early=Id==1 || Id==21;
     constexpr int N=92;
     constexpr double Chord[]={0.,.4,1.3,2.7,4.6,6.55,8.12,8.48};
     constexpr int M=int(std::size(Chord))-1;
@@ -185,19 +250,19 @@ inline bool Lip(const FRefinedSection& Lid,FRefinedSection& Paint,FRefinedSectio
     for (int I=0;I<=N;++I)
     {
         const double Sample=std::sin(Tau*.5*(double(I)/N-.5));
-        // У 2106 есть узкое продольное ребро посередине крышки.
-        const double T=Six ? std::copysign(std::pow(std::abs(Sample),1.32),Sample) : Sample;
+        // У 2103 и 2106 есть узкое продольное ребро посередине крышки.
+        const double T=Early ? std::copysign(std::pow(std::abs(Sample),1.32),Sample) : Sample;
         const double A=std::abs(T);
         auto& R=Profile[I];
         const double Side=Step(.66,1.,A),Tip=Step(.943,1.,A);
-        R.Y=(Six ? 60.75 : 61.65)*T;
+        R.Y=(Early ? 60.75 : 61.65)*T;
         R.W=1.-.11*Side-.46*Tip;
-        R.X=(Six ? -193.84+3.66*A*A : -194.65+3.25*A*A)+1.99*Tip;
+        R.X=(Early ? -193.84+3.66*A*A : -194.65+3.25*A*A)+1.99*Tip+(Id==21 ? 7.70 : 0.);
         R.Rise=1.-.29*Side-.36*Tip;
         for (int J=0;J<=M;++J)
         {
             R.Z[J]=Samara::Support(Lid,R.X+Chord[J]*R.W,R.Y);
-            if (R.Z[J]<(Six ? 93. : 94.1) || R.Z[J]>99.) return false;
+            if (R.Z[J]<(Early ? 93. : 94.1) || R.Z[J]>99.) return false;
         }
     }
     // Шесть продольных линий контакта. На торцах накладка сходит
@@ -230,7 +295,7 @@ inline bool Lip(const FRefinedSection& Lid,FRefinedSection& Paint,FRefinedSectio
     return true;
 }
 
-inline void Foil(FRefinedSection& Paint)
+inline void Foil(FRefinedSection& Paint,double Offset)
 {
     // Тонкое крыло с почти прямой задней кромкой и отгибом вверх.
     struct Shape {double X,Z;};
@@ -245,15 +310,18 @@ inline void Foil(FRefinedSection& Paint)
         const double Tip=Step(.946,1.,R),Turn=Step(.73,1.,R);
         const auto F=J<0 ? Shape{8.3,.51} : Lines[J];
         const double D=std::lerp(F.X,8.4,.091*Turn+.63*Tip);
-        return Enamel({-200.7+4.76*T*T+D,67.15*T,106.61-1.22*T*T-1.72*Turn+
+        return Enamel({-200.7+Offset+4.76*T*T+D,67.15*T,106.61-1.22*T*T-1.72*Turn+
             F.Z*(1.-.49*Tip)+.05*Turn*(D-8.)},U,V);
     });
 }
 
-inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Underside,FRefinedSection& Trim,bool Six)
+inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Underside,FRefinedSection& Trim,int Id)
 {
     constexpr int N=48;
-    constexpr double BaseX=-184.18,BaseY=44.85,HeadX=-189.94,HeadY=47.02;
+    const bool Early=Id==1 || Id==21;
+    const double Shift=Id==21 ? 7.7 : 0.;
+    const double BaseX=-184.18+Shift,HeadX=-189.94+Shift;
+    constexpr double BaseY=44.85,HeadY=47.02;
     constexpr double A=7.14,B=2.96,C=5.89,D=2.12;
     struct Bearing {double U,V,Low,High;};
     Bearing P[N+1];
@@ -263,7 +331,7 @@ inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Unde
         const double T=Tau*(I%N)/N,U=Flat(std::cos(T)),V=Flat(std::sin(T));
         const double Low=Samara::Support(Lid,BaseX+A*U,S*(BaseY+B*V));
         const double High=125.-Samara::Support(Underside,HeadX+C*U,S*(HeadY+D*V));
-        if (Low<(Six ? 93. : 94.) || Low>99. || High<102. || High>108.) return false;
+        if (Low<(Early ? 93. : 94.) || Low>99. || High<102. || High>108.) return false;
         P[I]={U,V,Low,High};
     }
     const double Level=Samara::Support(Lid,BaseX,S*BaseY);
@@ -276,7 +344,7 @@ inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Unde
         const auto L=P[std::lround(N*U)];
         const auto R=Rim[std::lround(V*(std::size(Rim)-1))];
         const double X=BaseX+A*R.W*L.U,Y=S*(BaseY+B*R.W*L.V);
-        const double Z=Six ? Samara::Support(Lid,X,Y) : std::lerp(Level,L.Low,R.W);
+        const double Z=Early ? Samara::Support(Lid,X,Y) : std::lerp(Level,L.Low,R.W);
         return Metal({X,Y,Z+R.H},R.F);
     });
     struct Support {double T,Offset,W,H;};
@@ -288,7 +356,7 @@ inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Unde
     {
         const auto L=P[std::lround(N*U)];
         const auto R=Post[std::lround(V*(std::size(Post)-1))];
-        const double Z=Six && R.T>1. ? L.High+.08 : std::lerp(std::lerp(Level,L.Low,.59),L.High,R.T);
+        const double Z=Early && R.T>1. ? L.High+.08 : std::lerp(std::lerp(Level,L.Low,.59),L.High,R.T);
         return Metal({std::lerp(BaseX,HeadX,R.Offset)+R.W*L.U,
                       S*(std::lerp(BaseY,HeadY,R.Offset)+R.H*L.V),
                       Z},
@@ -305,7 +373,7 @@ inline bool Bracket(int S,const FRefinedSection& Lid,const FRefinedSection& Unde
 
 inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
-    if ((Id!=1 && Id!=10 && Id!=11) || (Panel!=3 && Panel!=14) || Style<1 || Style>2 ||
+    if ((Id!=1 && Id!=10 && Id!=11 && Id!=21) || (Panel!=3 && Panel!=14) || Style<1 || Style>2 ||
         Parts.size()!=Storage.size()) return false;
     std::size_t Skin=Parts.size(),Hardware=Parts.size();
     for (std::size_t I=0;I<Parts.size();++I)
@@ -322,14 +390,14 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
         const auto& Lid=Storage[Skin];
         if (Style==1)
         {
-            if (!Lip(Lid,Paint,Trim,Id==1)) return false;
+            if (!Lip(Lid,Paint,Trim,Id)) return false;
         }
         else
         {
-            Foil(Paint);
+            Foil(Paint,Id==21 ? 7.7 : 0.);
             auto Under=Paint;
             for (auto& V:Under.Vertices) V.Position[2]=125.f-V.Position[2];
-            for (int S:{-1,1}) if (!Bracket(S,Lid,Under,Trim,Id==1)) return false;
+            for (int S:{-1,1}) if (!Bracket(S,Lid,Under,Trim,Id)) return false;
         }
     }
     ClassicSedans::HardwareNormals(Paint);

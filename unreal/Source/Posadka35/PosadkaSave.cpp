@@ -254,7 +254,7 @@ void APosadkaMode::SaveFleet(bool Body,bool Wheels)
             SaveStatus=WheelsOK ? (Menu.Installed.at("spoiler") ? TEXT("Спойлер установлен") : TEXT("Спойлер снят")) :
                                    TEXT("Ошибка записи. Спойлер изменён до выхода из игры");
         else if (Menu.Current().Id=="headlights")
-            SaveStatus=Variant==PosadkaLineup::Klassik ?
+            SaveStatus=(Variant==PosadkaLineup::Klassik || Variant==PosadkaLineup::Troyka) ?
                 (WheelsOK ? TEXT("Фары сохранены") : TEXT("Ошибка записи. Фары изменены до выхода из игры")) :
                 (WheelsOK ? TEXT("Блок-фары сохранены") : TEXT("Ошибка записи. Блок-фары изменены до выхода из игры"));
         else SaveStatus=WheelsOK ? TEXT("Обвес сохранён") : TEXT("Ошибка записи. Обвес изменён до выхода из игры");

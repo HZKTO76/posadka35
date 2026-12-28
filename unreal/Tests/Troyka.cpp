@@ -1,9 +1,10 @@
 // c++ -std=c++20 -O2 unreal/Tests/Troyka.cpp -o Troyka
 // Необязательный аргумент — каталог для выгрузки обработанных P35M.
-#include "../Source/PosadkaBake/Private/P35Troyka.h"
+#include "../Source/PosadkaBake/Private/P35ClassicGlass.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/PosadkaBake/Private/P35Steering.h"
 #include "../Source/PosadkaBake/Private/P35Arch.h"
+#include "../Source/Posadka35/PosadkaSamaraParts.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -44,6 +45,36 @@ void Write(const fs::path& File,const std::vector<FSection>& Parts)
     assert(Out);
 }
 
+// У «Тройки» оба больших стекла на каркасе. Окна с форточками
+// отделяются вместе с дверями даже в разбитой машине.
+void CheckGlass(const FRefinedSection& Mesh,int Panel)
+{
+    const bool Body=Panel<=0;
+    const std::size_t Fixed=Body ? 81*(37+43) : 0;
+    const std::size_t Doors=Panel<0 ? 4 : (Panel>=10 && Panel<=13);
+    assert(Mesh.Vertices.size()==Fixed+33*19*Doors);
+    HeatedGlass::Sheet Sheet;
+    for (bool Front:{true,false}) assert(Sheet.Read(Mesh,Front)==Body);
+    for (std::size_t I=0;I<Mesh.Vertices.size();++I)
+    {
+        const auto& V=Mesh.Vertices[I];
+        const auto P=Vintage::Point(V);
+        if (I<Fixed)
+        {
+            const auto Surface=P.X>0. ? ClassicGlass::Front : ClassicGlass::Rear;
+            const auto Gap=P-Surface(V.UV[0]-2.,V.UV[1]);
+            assert(Gap.Dot(Gap)<2.e-9 && P.X*V.Normal[0]>0.);
+        }
+        else
+        {
+            const int Door=Panel<0 ? 10+int((I-Fixed)/(33*19)) : Panel;
+            assert((Door%2 ? 1 : -1)*V.Normal[1]>.85);
+            assert(Door<12 ? P.X> -24. : P.X< -24.);
+            assert(P.X> -102.41 && P.X<72.41);
+        }
+    }
+}
+
 void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
 {
     constexpr int Base=1;
@@ -74,8 +105,10 @@ void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
     assert(Coachwork::Finish(Base,P,Storage));
     assert(!Troyka::Build(-2,P,Storage) && !Troyka::Build(15,P,Storage));
     assert(Troyka::Build(Panel,P,Storage));
+    assert(ClassicGlass::Apply(PosadkaLineup::Troyka,Panel,P,Storage));
     assert(P.size()==Storage.size());
     double Front=-300.,Rear=300.;
+    unsigned Windows=0,Slots=0,Badge=0,Filler=0;
     unsigned Heads=0,Stops=0,Lenses=0,Guards=0,Needles=0,Fogs=0;
     for (std::size_t I=0;I<P.size();++I)
     {
@@ -84,6 +117,11 @@ void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
         assert(Part.NumIndices && Part.NumIndices%3==0 && Part.NumIndices==M.Indices.size());
         assert(Part.NumVertices==M.Vertices.size() && Part.Vertices==M.View(Part.Material).Vertices);
         assert(Part.Indices==M.View(Part.Material).Indices);
+        if (Part.Material==2)
+        {
+            CheckGlass(M,Panel);
+            ++Windows;
+        }
         for (const auto& V:M.Vertices)
         {
             const auto [X,Y,Z]=Vintage::Point(V);
@@ -92,8 +130,25 @@ void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
             Rear=std::min(Rear,X);
             const double D=std::hypot(V.Normal[0],V.Normal[1],V.Normal[2]);
             assert(std::abs(D-1.)<1.e-4 || D<1.e-6);
+            if (Part.Material==1)
+            {
+                const double L=std::abs(Y);
+                if (X>191. && L>2. && L<33. && Z>53. && Z<56.5 &&
+                    Troyka::Match(V,.55,.03)) Slots|=1u<<(Y>0.);
+                if (X< -187. && Y>34. && Y<54. && Z>86.1 && Z<89. &&
+                    Troyka::Match(V,.19,.92) && V.Normal[0]<-.84) ++Badge;
+                if (X< -131. && X> -149. && Y>78. && Z>74. && Z<87. &&
+                    Troyka::Match(V,.55,.03)) ++Filler;
+            }
             if (Panel==5 || Panel==6) assert(Y*(Panel==5 ? -1 : 1)>36.);
-            if (Part.Material==3 || (Part.Material==5 && X>0.))
+            if (Part.Material==3 && std::abs(Y)<33.)
+            {
+                constexpr auto Fog=PosadkaSamara::FogPosition(PosadkaLineup::Troyka,0);
+                assert(X>206. && X<Fog.X && std::abs(std::abs(Y)-Fog.Y)<5.66 && std::abs(Z-Fog.Z)<3.64);
+                for (float UV:V.UV) assert(UV>=0.f && UV<=1.f);
+                Fogs|=1u<<(Y>0.);
+            }
+            else if (Part.Material==3 || (Part.Material==5 && X>0.))
             {
                 const int K=(Y>0. ? 2 : 0)+(std::abs(Y)>53.);
                 const double R=std::hypot(std::abs(Y)-(K%2 ? 61.84 : 45.06),Z-67.);
@@ -108,8 +163,6 @@ void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
             }
             if (Part.Material==1 && V.Color[0]==226 && V.Color[1]==62 && V.Color[2]==11 &&
                 X>44. && X<50. && Z>80. && Z<98.) ++Needles;
-            if (Part.Material==1 && std::abs(std::abs(Y)-25.)<5. && Z>54. && Z<60. && X>206.)
-                Fogs|=1u<<(Y>0.);
             if (Part.Material==18 && X>0.) assert(Z>38. && Z<51.);
             if (Part.Material==17 && std::abs(X)>182. && std::abs(Y)>65.) assert(Z>24.);
             if (Part.Material==1 && (X>207.19 || X< -204.39))
@@ -130,6 +183,10 @@ void Inspect(const fs::path& Data,int Panel,bool Traffic,const fs::path& Dump)
             for (const auto* T:{A.Normal,B.Normal,C.Normal}) assert(N.Dot({T[0],T[1],T[2]})<0.);
         }
     }
+    assert(Windows==unsigned(Panel<=0 || (Panel>=10 && Panel<=13)));
+    assert(Slots==(Panel<=0 ? 3u : 0u));
+    assert(Panel<0 || Panel==14 ? Badge>=90 : !Badge);
+    assert(Panel<=0 ? Filler>80 : !Filler);
     assert(Heads==(Panel<0 ? 15u : Panel==5 ? 3u : Panel==6 ? 12u : 0u));
     assert(Lenses==Heads);
     assert(Panel<=0 ? Needles>=24 : !Needles);

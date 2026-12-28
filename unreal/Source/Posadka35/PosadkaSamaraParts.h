@@ -21,11 +21,14 @@ inline constexpr bool Paired(int Id)
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr bool HasFog(int Id,int Style)
 {
+    if (Id==PosadkaLineup::Troyka) return Style>=0 && Style<3;
     return PosadkaLineup::SamaraKit(Id) && !PosadkaLineup::ClassicStyle(Id) && Style>=0 && Style<3 &&
         (Paired(Id) || Style==1);
 }
 inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
 {
+    if (Id==PosadkaLineup::Troyka)
+        return {207.35,25.,Style==2 ? 58.91 : Style==1 ? 56.81 : 57.};
     if (Id==PosadkaLineup::Priora) return {207.,42.4,29.45};
     if (Id==PosadkaLineup::Kalina) return {190.,64.,33.};
     if (PosadkaLineup::TenFamily(Id))
@@ -34,6 +37,13 @@ inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
         return Lamp[HasFog(Id,Style) ? Style : 0];
     }
     return PosadkaLineup::Samara2(Id) ? PosadkaFleet::Point{208.25,53.20,29.85} : FogCenter;
+}
+// Линейный цвет пучка после фильтра. У круглых стёкол «Спринта»
+// жёлтая тонировка, остальные варианты сохраняют тёплый галоген.
+inline constexpr std::array<float,3> FogColor(int Id,int Style)
+{
+    if (Id==PosadkaLineup::Troyka && Style==2) return {1.f,.57f,.046f};
+    return {1.f,.84f,.61f};
 }
 inline constexpr bool FogEnabled(bool RoadLights,bool Lens,bool Attached)
 {

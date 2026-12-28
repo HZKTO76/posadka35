@@ -423,7 +423,7 @@ int main(int argc,char** argv)
                 Write(Out/"samara_pointer.p35",{Needle.View(1)});
             }
             std::ofstream Meta(Out/"lineup.json");
-            Meta<<"{\"source\":"<<E.Source<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
+            Meta<<"{\"source\":"<<E.Source<<",\"variant\":"<<I<<",\"base\":"<<E.Base<<",\"rgb\":"<<E.RGB
                 <<",\"steeringOffset\":["<<Pivot.X-Origin.X<<","<<Pivot.Y-Origin.Y<<","<<Pivot.Z-Origin.Z<<"]"
                 <<",\"widthScale\":"<<PosadkaLineup::WheelWidthScale(I)
                 <<",\"cover\":\""<<(PosadkaLineup::SamaraRim(I) ? "samara" : PosadkaLineup::DaewooCover(I) ? E.Spec.Type : "")<<"\""

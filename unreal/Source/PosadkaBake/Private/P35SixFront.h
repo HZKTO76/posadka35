@@ -223,16 +223,14 @@ struct Valance
 
     // Окна вытяжки переходят в плоскость фартука без накладных рамок.
     // У боковых окон нижняя грань короче верхней.
-    void Window(int Side) const
+    void Port(int Side,Outline Cut,double Slope) const
     {
         const double Lo=Side<0 ? -W : Side>0 ? Column : -Column;
         const double Hi=Side>0 ? W : Side<0 ? -Column : Column;
-        const double Y0=Side*49.8,Z0=Sport ? 31.49 : 32.98;
-        const double A=Side ? 15.68 : Sport ? 26.77 : 24.71,H=Sport ? (Side ? 4.86 : 5.92) : 2.33;
-        const Outline Cut{Y0,Z0,A,H,Sport ? 1.94 : 1.29};
+        const double Y0=Cut.Y,Z0=Cut.Z,A=Cut.W,H=Cut.H;
         const auto Taper=[&](double Y,double Z)
         {
-            return Y0+(Y-Y0)*(1.+(Sport ? (Side ? .017 : -.009) : 0.)*(Z-Z0));
+            return Y0+(Y-Y0)*(1.+Slope*(Z-Z0));
         };
         const auto Point=[&](double U,double Inset,double D)
         {
@@ -359,14 +357,11 @@ struct Valance
             }
         }
     }
-    void Build() const
+    void Edges(bool SolidSides) const
     {
-        Bar();
-        Window(0);
-        if (Sport) for (int S:{-1,1}) Window(S);
         for (int S:{-1,1})
         {
-            if (!Sport)
+            if (SolidSides)
                 Grid(Paint,32,32,[&](double U,double V)
                 {
                     const double Y=S*std::lerp(Column,W,U),Z=std::lerp(Base(),Top,V);
@@ -390,6 +385,14 @@ struct Valance
                 {21.65,.76,Graphite},{21.99,.59,Blade},{22.09,-1.34,Black}};
             Strip(Splitter,false);
         }
+    }
+    void Build() const
+    {
+        Bar();
+        Port(0,{0.,Sport ? 31.49 : 32.98,Sport ? 26.77 : 24.71,
+                Sport ? 5.92 : 2.33,Sport ? 1.94 : 1.29},Sport ? -.009 : 0.);
+        if (Sport) for (int S:{-1,1}) Port(S,{S*49.8,31.49,15.68,4.86,1.94},.017);
+        Edges(!Sport);
     }
 };
 

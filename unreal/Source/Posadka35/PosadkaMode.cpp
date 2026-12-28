@@ -1852,8 +1852,11 @@ void APosadkaMode::CheckWorld()
                     if (Fogs)
                     {
                         const auto Fog=PosadkaSamara::FogPosition(I,BumperStyle);
+                        const auto RGB=PosadkaSamara::FogColor(I,BumperStyle);
+                        const FLinearColor ExpectedTint(RGB[0],RGB[1],RGB[2]);
                         for (int32 K=0;K<2;++K)
-                            if (!FogBeams[K]->GetRelativeLocation().Equals(FVector(Fog.X,K ? Fog.Y : -Fog.Y,Fog.Z),.01))
+                            if (!FogBeams[K]->GetRelativeLocation().Equals(FVector(Fog.X,K ? Fog.Y : -Fog.Y,Fog.Z),.01) ||
+                                !FogBeams[K]->GetLightColor().Equals(ExpectedTint,.01f))
                             {
                                 Error=TEXT("Противотуманная фара не совпала с бампером");
                                 return;

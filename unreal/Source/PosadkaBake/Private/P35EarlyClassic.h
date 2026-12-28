@@ -485,7 +485,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             if (!Tuned && Z<41. && std::abs(X)>151. && !Vintage::Transform(V,Estate ? EstateApron : Troyka::Apron)) return false;
             if (Z>41. && Z<56. && std::abs(Y)>74. && !Vintage::Transform(V,Waist)) return false;
             if (!Estate && X< -176. && Z>59. && Z<95. && std::abs(Y)>58. &&
-                !Vintage::Transform(V,ClassicSedans::DeckFold)) return false;
+                !Vintage::Transform(V,Troyka::DeckFold)) return false;
             // Парные неглубокие выштамповки крышки багажника 2106.
             if (!Estate && X< -137. && Z>90. && V.Normal[2]>.24)
             {
@@ -541,7 +541,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             {
                 const auto [X,Y,Z]=Point(V);
                 if (X< -176. && Z>59. && Z<95. && std::abs(Y)>58. &&
-                    !Vintage::Transform(V,ClassicSedans::DeckFold)) return false;
+                    !Vintage::Transform(V,Troyka::DeckFold)) return false;
             }
         if (Full || (Panel>=5 && Panel<=7))
         {
@@ -572,7 +572,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
                 V.Position[0]+=1.21f;
                 V.Position[2]+=9.f;
             }
-            Troyka::Cabin(M,*Window,false);
+            Troyka::Cabin(M);
         }
         if (Full || Panel==14)
         {

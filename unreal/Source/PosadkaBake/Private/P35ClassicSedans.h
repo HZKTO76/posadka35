@@ -337,21 +337,6 @@ inline void Badge(FRefinedSection& M,bool Seven)
     }
 }
 
-inline V3 DeckFold(V3 P)
-{
-    const double X=P.X,A=std::abs(P.Y),Z=P.Z;
-    // Кромку крышки и проём сужаем одинаково книзу. При подъёме
-    // нижний угол проходит внутри верхнего края крыла, а в закрытом
-    // положении обе стороны шва сохраняют общие координаты.
-    if (X< -176. && A>58. && Z<95. && Z>59.)
-    {
-        const double H=95.-Z;
-        const double Inset=.22*H*H/(H+1.5)*Step(58.,68.,A)*Step(59.,81.,Z)*Step(-176.,-194.,X);
-        P.Y-=std::copysign(Inset,P.Y);
-    }
-    return P;
-}
-
 inline V3 Form(V3 P,bool Seven)
 {
     const auto [X,Y,Z]=P;
@@ -361,7 +346,7 @@ inline V3 Form(V3 P,bool Seven)
         P=Troyka::Apron(P);
         P.X-=(X>0. ? 3.8 : -2.6)*Step(X>0. ? 164. : 154.,196.,std::abs(X))*Step(39.,18.,Z);
     }
-    P=DeckFold(P);
+    P=Troyka::DeckFold(P);
     // Независимые рёбра на крышке «пятёрки» и широкий центральный
     // выступ «семёрки». На стыке с крылом перемещение у листов единое.
     if (X>88. && Z>76.)
@@ -429,11 +414,11 @@ inline bool Bonnet(FRefinedSection& M,const FRefinedSection& Paint)
     return true;
 }
 
-inline bool Quarter(FRefinedSection& M,const FRefinedSection& Paint)
+inline bool Quarter(FRefinedSection& M,const FRefinedSection& Paint,double CX=-146.,double CZ=76.1)
 {
     // Контур лючка бензобака справа, над аркой. Четыре загнутых угла
     // повторяют наклон плеча и не меняют цвет самой крышки.
-    FactoryDetails::Patch Sheet(Paint,1,-146.,76.1);
+    FactoryDetails::Patch Sheet(Paint,1,CX,CZ);
     bool OK=true;
     for (int K=0;K<4;++K)
     {
@@ -448,13 +433,13 @@ inline bool Quarter(FRefinedSection& M,const FRefinedSection& Paint)
         Grid(M,8,3,[&](double U,double T)
         {
             const double R=.98-.324*T,Angle=A+.5*std::numbers::pi*U;
-            return At(-146.+X0+R*std::cos(Angle),76.1+Z0+R*std::sin(Angle),T);
+            return At(CX+X0+R*std::cos(Angle),CZ+Z0+R*std::sin(Angle),T);
         },true);
         Grid(M,12,3,[&](double U,double T)
         {
             const double R=.98-.324*T;
-            return At(-146.+(K%2 ? X0+std::copysign(R,X0) : X0*(1.-2.*U)),
-                      76.1+(K%2 ? Z0*(1.-2.*U) : Z0+std::copysign(R,Z0)),T);
+            return At(CX+(K%2 ? X0+std::copysign(R,X0) : X0*(1.-2.*U)),
+                      CZ+(K%2 ? Z0*(1.-2.*U) : Z0+std::copysign(R,Z0)),T);
         },true);
     }
     return OK;

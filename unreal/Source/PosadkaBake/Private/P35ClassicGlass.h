@@ -1,8 +1,9 @@
-// Верх кузова седанов 2105/2106/2107. Оси и габариты в сантиметрах UE.
+// Верх кузова седанов 2103/2105/2106/2107. Оси и габариты в сантиметрах UE.
 // Стекло и рамка каждой двери уходят вместе с ней при разрыве петель.
 #pragma once
 #include "P35ClassicSedans.h"
 #include "P35HeatedGlass.h"
+#include "../../Posadka35/PosadkaLineup.h"
 
 namespace PosadkaBake::ClassicGlass
 {
@@ -180,11 +181,33 @@ inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,int Id)
             // сохраняют отступ от металла при его поперечной кривизне.
             const auto Vent=[&](double U,double V,double D,Finish F)
             {
-                auto P=Side(.28+.55*U,.716+.192*V);
+                const bool Three=Id==PosadkaLineup::Troyka;
+                auto P=Three ? Side(.305+.473*U,.687+.161*V) : Side(.28+.55*U,.716+.192*V);
                 P.Y+=S*D;
                 return Metal(P,F);
             };
             Grid(Trim,20,12,[&](double U,double V){return Vent(U,V,.31,Rubber);},S<0);
+            if (Id==PosadkaLineup::Troyka)
+            {
+                // Поздняя 2103. Низкая чёрная решётка с кантом из пластика.
+                // Передняя грань каждой ламели выступает над следующей.
+                for (int J=0;J<4;++J)
+                    Grid(Trim,26,8,[&](double U,double V)
+                    {
+                        const double A=J<2 ? U : 1.-U;
+                        const double B=(J==1 || J==2) ? 1.-.068*V : .068*V;
+                        return Vent(J%2 ? B : A,J%2 ? A : B,.26+.39*std::sin(V*std::numbers::pi),
+                                    V<.42 ? Vintage::Nickel : Rubber);
+                    },S<0);
+                for (int J=0;J<5;++J)
+                    Grid(Trim,22,7,[&](double U,double V)
+                    {
+                        const double T=.52*std::sin(2.41*V)*Step(0.,.08,U)*Step(1.,.92,U);
+                        return Vent(.057+.886*U,.06+.176*(J+.84*V),.32+T,
+                                    V<.54 ? Edge : Vintage::Black);
+                    },S<0);
+                continue;
+            }
             if (Id==1)
             {
                 // На 2106 чёрные вертикальные жалюзи в светлом ободке.
@@ -240,7 +263,7 @@ inline void Door(int S,bool Back,int Id,FRefinedSection& Glass,FRefinedSection& 
             return Metal(At(K==0 ? I : K==1 ? 1.-A : K==2 ? 1.-I : A,
                             K==0 ? B : K==1 ? J : K==2 ? 1.-B : 1.-J,H),F);
         },S>0);
-    if (Id!=1) return;
+    if (Id!=1 && Id!=PosadkaLineup::Troyka) return;
     // Форточка у зеркала и неподвижное треугольное стекло задней
     // двери. Поперечный наклон соответствует кривизне самой двери.
     const auto Split=[&](double X,double V,double D,Finish F)
@@ -349,10 +372,13 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         })) return false;
     }
     if (!ExtendDoors(Paint,Trim)) return false;
+    // На 2103 молдинг проходит по нижней кромке лючка бензобака.
+    if (Id==PosadkaLineup::Troyka && Panel<=0 && !ClassicSedans::Quarter(*Trim,*Paint,-140.,80.15))
+        return false;
     if (Panel<=0)
     {
         Top(*Paint,*Trim,Id);
-        for (bool Back:{false,true}) Screen(Back,Id==11 ? 2002 : Id==1 ? 1995 : 1996,*Glass,*Trim,*Paint);
+        for (bool Back:{false,true}) Screen(Back,PosadkaLineup::Year[Id],*Glass,*Trim,*Paint);
     }
     for (int K=10;K<=13;++K)
         if (Panel<0 || Panel==K) Door(K%2 ? 1 : -1,K>11,Id,*Glass,*Trim);

@@ -59,14 +59,14 @@ inline constexpr bool Rim14(int Id) { return Id==Priora || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
 inline constexpr bool ClassicSedan(int Id) { return Id==10 || Id==11; }
-inline constexpr bool ClassicStyle(int Id) { return Id==Klassik || ClassicSedan(Id); }
+inline constexpr bool ClassicStyle(int Id) { return Id==Klassik || Id==Troyka || ClassicSedan(Id); }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id) || Id==Kalina; }
 // У 2106, 2109, 2114, 2170 и 1118 сменный импорт заменяет исходные точки крепления.
 // Производные кузова 2108, 21099, 2110, 2111, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
-    if (Id==Klassik) return FactoryShell;
-    return ClassicSedan(Id) || (SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina && Id!=Priora)));
+    if (ClassicStyle(Id)) return Id!=Klassik || FactoryShell;
+    return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina && Id!=Priora));
 }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
 {
@@ -110,8 +110,8 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
     }
     if (Id==Troyka)
     {
-        L=PosadkaFleet::Detail::Make("vaz2103",411.6,166.36,145.5,26,95,
-            {207.2,83.2,73.},{210.,53.45,67.},{-207.4,55.2,72.1},0);
+        return PosadkaFleet::Detail::Make(Cars[Id].Spec.Type,411.6,167.094,145.5,26,95,
+            {207.2,84.75,73.},{210.2,53.512,67.},{-207.4,55.19,75.12},L.SteeringFirst);
     }
     if (Id==Tico)
     {

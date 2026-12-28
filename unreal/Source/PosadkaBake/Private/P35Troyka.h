@@ -243,7 +243,7 @@ inline void Tail(FRefinedSection& M,FRefinedSection& Stop,FRefinedSection& Lens,
 
 // Одно полированное полотно загибается с торца на крылья.
 // У пары клыков есть силовая опора, хромированные боковины и резиновый нос.
-inline void Bumper(FRefinedSection& M,int S)
+inline void Bumper(FRefinedSection& M,int S,FRefinedSection& Lenses)
 {
     const double Base=S>0 ? 212.60 : 209.40;
     auto At=[&](double Y,double Z,double X,Finish F){return Metal({S*(Base+X),Y,Z},F);};
@@ -297,12 +297,15 @@ inline void Bumper(FRefinedSection& M,int S)
             Case(M,At,Y,57.,6.74,4.71,1.13,-6.53,1.62,Blade,Chrome,1);
             Case(M,At,Y,57.,6.17,4.23,.83,1.5,1.85,Rubber,Blade,1);
             Case(M,At,Y,57.,5.88,3.93,.68,1.76,2.02,Nickel,Glass,1);
-            Grid(M,42,18,[&](double U,double V)
+            Grid(Lenses,42,18,[&](double U,double V)
             {
                 const double T=2.*U-1.,A=2.*V-1.;
                 const bool Line=std::lround(U*42.)%2;
                 const double D=2.02+.31*(1.-T*T)*(1.-A*A);
-                return At(Y+T*5.65,57.+3.63*A,D+(Line ? .07 : 0.),Line ? Glint : Glass);
+                auto P=At(Y+T*5.65,57.+3.63*A,D+(Line ? .07 : 0.),Line ? Glint : Glass);
+                P.UV[0]=float(U);
+                P.UV[1]=float(1.-V);
+                return P;
             });
         }
     }
@@ -321,6 +324,23 @@ inline void Bumper(FRefinedSection& M,int S)
 
 // Штатный знак спереди закреплён на панели 0, сзади на крышке.
 // В обоих случаях за ним остаётся площадка, даже при потере бампера.
+// Вытянутые воздухозаборники между подфарниками. Кант следует
+// штамповке фартука за сменным бампером, внутри по две тонкие ламели.
+inline bool Intakes(FRefinedSection& M)
+{
+    Builder B{1,M};
+    const auto At=[&](double Y,double Z,double D,Finish F){return B.Point(Y,Z,D,F);};
+    for (double S:{-1.,1.})
+    {
+        Case(M,At,S*17.6,54.77,15.63,1.53,.84,-.76,.28,Blade,Smoked,1);
+        Case(M,At,S*17.6,54.77,15.30,1.30,.61,.23,.39,Smoked,Black,1);
+        for (int K=1;K<=6;++K)
+            B.Rail(S*4.42*K,53.54,S*4.42*K,56.,.18,.46,Blade);
+        for (double Z:{54.28,55.26}) B.Rail(S*2.59,Z,S*32.6,Z,.18,.55,Smoked);
+    }
+    return B.Valid;
+}
+
 inline void Carrier(FRefinedSection& M,int S)
 {
     const double H=S>0 ? 44.5 : 74.05;
@@ -333,25 +353,59 @@ inline void Carrier(FRefinedSection& M,int S)
 
 inline void Insignia(FRefinedSection& M)
 {
-    // Узкий литой шильдик «1500» справа от замка крышки.
+    // Наклон торца меняется поперёк крышки. Координаты до укорочения
+    // свеса. Шильдик установлен над поясом, справа от личинки замка.
     const auto At=[](double Y,double Z,double D,Finish F)
-        {return Metal({-199.65+.079*(Y-33.)+.068*(Z-83.)-D,Y,Z},F);};
-    Case(M,At,32.,83.45,6.45,1.74,.50,-2.,.71,Nickel,Chrome,-1);
-    Case(M,At,32.,83.45,6.18,1.48,.28,.68,.84,Smoked,Black,-1);
-    constexpr int Digits[]={0x06,0x6d,0x3f,0x3f};
-    constexpr double Stroke[][4]={{0.,1.,.88,.14},{.85,.5,.135,.58},{.85,-.5,.135,.58},
-        {0.,-1.,.88,.14},{-.85,-.5,.135,.58},{-.85,.5,.135,.58},{0.,0.,.88,.14}};
-    for (int I=0;I<4;++I) for (int K=0;K<7;++K)
     {
-        if (!(Digits[I]&(1<<K))) continue;
-        const auto& A=Stroke[K];
-        Grid(M,1,2,[&](double U,double V)
+        const double T=Y-36.;
+        return Metal({-198.88+.077*T+.000915*T*T+.095*(Z-87.5)-D,Y,Z},F);
+    };
+    constexpr double Mid=44.2,Height=87.6;
+    Case(M,At,Mid,Height,10.36,1.87,.56,-.64,.37,Nickel,Glint,-1);
+    Case(M,At,Mid,Height,10.04,1.59,.39,.34,.51,Blade,Black,-1);
+    // Рельефные буквы ТАЗ и цифры 1500. Следуют радиусу шильдика.
+    const auto Stroke=[&](double X1,double Z1,double X2,double Z2,double Width)
+    {
+        const double DX=X2-X1,DZ=Z2-Z1,L=std::hypot(DX,DZ);
+        Grid(M,5,6,[&](double U,double V)
         {
-            const double H=A[1]+(2.*V-1.)*A[3];
-            return At(32.+(I-1.5)*2.94+A[0]+H*.19+(2.*U-1.)*A[2],
-                      83.45+H,.97-.08*std::abs(2.*V-1.),Glint);
-        },true);
+            const double Angle=std::numbers::pi*V;
+            const double T=Width*std::cos(Angle),H=std::lerp(Z1,Z2,U)+DX*T/L;
+            return At(Mid+std::lerp(X1,X2,U)-DZ*T/L+H*.16,Height+H,
+                      .48+.21*std::sin(Angle),V<.5 ? Glint : Chrome);
+        });
+    };
+    Stroke(-9.1,1.,-6.8,1.,.165);
+    Stroke(-7.95,-1.12,-7.95,1.,.16);
+    Stroke(-6.46,-1.07,-5.55,1.09,.16);
+    Stroke(-5.55,1.09,-4.6,-1.07,.16);
+    Stroke(-6.07,-.27,-5.,-.27,.14);
+    constexpr double Zed[][2]={{-4.09,.84},{-3.71,1.03},{-2.66,1.03},{-2.42,.69},
+        {-2.42,.3},{-2.83,.02},{-3.57,.02},{-2.83,.02},{-2.39,-.24},{-2.39,-.79},
+        {-2.76,-1.02},{-3.71,-1.02},{-4.07,-.83}};
+    for (std::size_t I=1;I<std::size(Zed);++I) if (I!=7)
+        Stroke(Zed[I-1][0],Zed[I-1][1],Zed[I][0],Zed[I][1],.135);
+    Stroke(-1.53,-1.25,-1.53,1.25,.061);
+    Stroke(-.72,.56,.06,1.02,.14);
+    Stroke(.06,1.02,.06,-1.1,.16);
+    for (int K=0;K<3;++K)
+    {
+        const double L=1.41+2.73*K,R=L+1.77;
+        Stroke(L,1.,R,1.,.145);
+        Stroke(L,-1.,R,-1.,.145);
+        Stroke(L,1.06,L,K ? -1.06 : -.08,.14);
+        Stroke(R,K ? 1.06 : .08,R,-1.06,.14);
+        if (!K) Stroke(L,0.,R,0.,.14);
     }
+    const auto Lock=[](double Y,double Z,double D,Finish F)
+        {return Metal({-199.6+.106*(Z-87.57)-D,Y,Z},F);};
+    for (int I=0;I<3;++I)
+    {
+        const double R=1.56-.35*I,H=.51+.42*I;
+        Case(M,Lock,0.,87.57,R,R,R-.073,I ? H-.51 : -.61,H,
+             I ? Chrome : Rubber,I==0 ? Black : I==1 ? Glint : Nickel,-1);
+    }
+    Case(M,Lock,0.,87.57,.125,.62,.088,1.34,1.45,Blade,Black,-1);
 }
 
 inline bool OldBar(const FVertex& V)
@@ -487,7 +541,7 @@ inline void Flank(int Panel,const FRefinedSection& Paint,FRefinedSection& M,int 
     }
 }
 
-inline void Moulding(FRefinedSection& M,int Panel)
+inline void Moulding(FRefinedSection& M,int Panel,double Reach=69.)
 {
     const auto Edge=[&](double Y,double Z,double D)
     {
@@ -503,7 +557,7 @@ inline void Moulding(FRefinedSection& M,int Panel)
     };
     if (Panel<0 || Panel==14)
     {
-        Horizontal(-69.,69.,84.44);
+        Horizontal(-Reach,Reach,84.44);
         Horizontal(-38.,38.,59.5);
     }
     if (Panel>0) return;
@@ -548,7 +602,7 @@ inline void Bonnet(FRefinedSection& M,const FRefinedSection& Paint)
     }
 }
 
-inline void Cabin(FRefinedSection& M,const FRefinedSection& Window,bool AddTrim=true)
+inline void Cabin(FRefinedSection& M)
 {
     constexpr Finish Wood{0x50200b,.35f,.04f},Walnut{0x331508,.38f,.03f},
         Ivory{0xe1d9b7,.45f,.06f},Needle{0xe23e0b,.35f,.03f};
@@ -603,28 +657,22 @@ inline void Cabin(FRefinedSection& M,const FRefinedSection& Window,bool AddTrim=
         Hand(G.Angle,-.46,R-.71,.18,2.39,Needle);
         Case(M,Dash,G.Y,G.Z,.46,.46,.42,2.23,2.51,Black,Aluminium,-1);
     }
-    if (!AddTrim) return;
-    HeatedGlass::Sheet Pane{};
-    bool Have[7][11]{};
-    for (const auto& V:Window.Vertices)
+}
+
+inline V3 DeckFold(V3 P)
+{
+    using Coachwork::Step;
+    const double X=P.X,A=std::abs(P.Y),Z=P.Z;
+    // Кромку крышки и проём сужаем одинаково книзу. При подъёме
+    // нижний угол проходит внутри верхнего края крыла, а в закрытом
+    // положении обе стороны шва сохраняют общие координаты.
+    if (X< -176. && A>58. && Z<95. && Z>59.)
     {
-        if (V.Position[0]<30. || V.Normal[0]<.3) continue;
-        const double U=(V.UV[0]-2.)*10.,T=V.UV[1]*6.;
-        const int X=int(std::lround(U)),Y=int(std::lround(T));
-        if (X<0 || X>10 || Y<0 || Y>6 || std::abs(U-X)+std::abs(T-Y)>.001) continue;
-        Pane.Nodes[Y][X]=Point(V);
-        Have[Y][X]=true;
+        const double H=95.-Z;
+        const double Inset=.22*H*H/(H+1.5)*Step(58.,68.,A)*Step(59.,81.,Z)*Step(-176.,-194.,X);
+        P.Y-=std::copysign(Inset,P.Y);
     }
-    for (auto& Row:Have) for (bool Exists:Row) if (!Exists) return;
-    const auto At=[&](double U,double V,double D,Finish F)
-        {return Pane.At(U,V,-D,F);};
-    for (double K:{.012,.988})
-    {
-        Grid(M,4,26,[&](double U,double V)
-            {return At(K+.005*(U-.5),V,.18+.18*std::sin(U*std::numbers::pi),Chrome);});
-        Grid(M,48,4,[&](double U,double V)
-            {return At(U,K+.012*(V-.5),.18+.18*std::sin(V*std::numbers::pi),Chrome);});
-    }
+    return P;
 }
 
 inline V3 Shape(V3 P)
@@ -649,8 +697,15 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     if (!Get(1) || ((Whole || Panel==5 || Panel==6) && (!Get(3) || !Get(5))) ||
         ((Whole || Panel==0) && (!Get(2) || !Get(4) || !Get(5) || !Get(18)))) return false;
     // Арматура дверей и хромированные клавиши семейства 2103/2106.
-    if (!HeatedGlass::Build(1,Panel,1984,Parts,Storage) ||
-        !FactoryDetails::Build(1,Panel,Parts,Storage)) return false;
+    if (!FactoryDetails::Build(1,Panel,Parts,Storage)) return false;
+    // Обе линзы ПТФ на панели 2 делят один источник эмиссии. На
+    // цельной машине сначала снимаем старые отражатели вместе с фарами.
+    if (Whole) Remove(*Get(3),[](const FVertex& V){return V.Position[0]>190.;});
+    if (Panel==2 && !Get(3))
+    {
+        Storage.emplace_back();
+        Parts.push_back(Storage.back().View(3));
+    }
     auto& M=*Get(1);
     if (auto* Paint=Get(17))
     {
@@ -660,8 +715,30 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
                 !Vintage::Transform(V,Apron)) return false;
         for (int S:{-1,1}) Flank(Panel,*Paint,M,S);
     }
+    if (Whole || Panel==0 || Panel==14)
+    {
+        // Сужаем только отбортовки исходного металла. Корпус, отражатель
+        // и линза каждого фонаря ниже собираются на общей оси.
+        for (auto* Sheet:{Get(17),&M}) if (Sheet)
+            for (auto& V:Sheet->Vertices)
+                if (V.Position[0]< -176. && std::abs(V.Position[1])>58. &&
+                    V.Position[2]>59. && V.Position[2]<95. && !Vintage::Transform(V,DeckFold)) return false;
+    }
+    if (Whole || Panel==14)
+    {
+        // Резина по бокам подвижной крышки шире выштамповки. Убираем
+        // оба участка внутрь паза, в том числе у закругления задней кромки.
+        for (auto& V:M.Vertices)
+        {
+            const auto [X,Y,Z]=Point(V);
+            if (X< -129. && Z>78. && std::abs(Y)>58. && V.Color[0]==2 &&
+                (Match(V,.60,0.) || Match(V,.63,0.)))
+                V.Position[1]-=std::copysign(.77f,V.Position[1]);
+        }
+    }
     if ((Whole || Panel==1) && Get(17)) Bonnet(M,*Get(17));
-    if (Whole || Panel==0 || Panel==14) Moulding(M,Panel);
+    // На укороченной крышке край планки проходит между крыльями.
+    if (Whole || Panel==0 || Panel==14) Moulding(M,Panel,67.);
     if (Whole || !Panel)
     {
         for (auto& V:Get(18)->Vertices)
@@ -674,14 +751,13 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     if (Whole || Panel==2 || Panel==3)
     {
         if (!Remove(M,OldBar)) return false;
-        if (Whole || Panel==2) Bumper(M,1);
-        if (Whole || Panel==3) Bumper(M,-1);
+        if (Whole || Panel==2) Bumper(M,1,*Get(3));
+        if (Whole || Panel==3) Bumper(M,-1,M);
     }
     if (Whole || (Panel>=5 && Panel<=7))
     {
         if (Whole)
         {
-            Remove(*Get(3),[](const FVertex& V){return V.Position[0]>190.;});
             Remove(*Get(5),[](const FVertex& V){return V.Position[0]>190.;});
         }
         else for (auto& Mesh:Storage) Mesh={};
@@ -699,8 +775,9 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         Stop={};
         Remove(Lens,[](const FVertex& V){return V.Position[0]<-180.;});
         for (int S:{-1,1}) Tail(M,Stop,Lens,S);
+        if (!Intakes(M)) return false;
         Carrier(M,1);
-        Cabin(M,*Get(2));
+        Cabin(M);
     }
     if (Whole || Panel==14) { Carrier(M,-1); Insignia(M); }
     for (std::size_t I=0;I<Storage.size();++I)

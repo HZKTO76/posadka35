@@ -4,6 +4,7 @@
 #include "P35ClassicFrontKit.h"
 #include "P35ClassicRearKit.h"
 #include "P35SixFront.h"
+#include "P35TroykaFront.h"
 #include "P35SamaraRearKit.h"
 #include "P35SamaraGrille.h"
 #include "P35TorpFrontKit.h"
@@ -33,6 +34,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
     if (PosadkaLineup::ClassicStyle(Id))
         return Panel==3 || Panel==14 ? ClassicRearKit::Apply(Id,Panel,Style,Parts,Storage) :
+            Id==PosadkaLineup::Troyka ? TroykaFront::Apply(Id,Panel,Style,Parts,Storage) :
             Id==PosadkaLineup::Klassik ? SixFront::Apply(Id,Panel,Style,Parts,Storage) :
             ClassicFrontKit::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Kalina && Panel!=PosadkaSamara::RearWing.Panel) return Kalina::Build(Panel,Parts,Storage,Style);

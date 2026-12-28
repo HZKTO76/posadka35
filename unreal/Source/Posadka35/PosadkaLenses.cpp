@@ -75,7 +75,6 @@ void APosadkaMode::UpdateLenses(bool bRebind)
                 Beam->SetRelativeRotation(FRotator(-4.,Side*12.,0.));
                 Beam->SetIntensityUnits(ELightUnits::Lumens);
                 Beam->SetIntensity(420.f);
-                Beam->SetLightColor(FLinearColor(1.f,.84f,.61f));
                 Beam->SetOuterConeAngle(36.f);
                 Beam->SetInnerConeAngle(16.f);
                 Beam->SetAttenuationRadius(1860.f);
@@ -86,13 +85,18 @@ void APosadkaMode::UpdateLenses(bool bRebind)
                 FogBeams.Add(Beam);
             }
         }
-        // На 2114 линзы ниже и ближе к центру. Два компонента общие
-        // для всех бамперов, поэтому обновляем положение при каждой смене.
+        // Компоненты общие для всех машин. Возвращаем и координаты, и
+        // цвет при выходе из примерки или снятии жёлтых стёкол на 2103.
         if (FogLens)
         {
-            const auto Center=PosadkaSamara::FogPosition(Variant,FleetWheels.Menu.Visible().at("fbumper"));
+            const int32 BumperStyle=FleetWheels.Menu.Visible().at("fbumper");
+            const auto Center=PosadkaSamara::FogPosition(Variant,BumperStyle);
+            const auto RGB=PosadkaSamara::FogColor(Variant,BumperStyle);
             for (int32 K=0;K<FogBeams.Num();++K)
+            {
                 FogBeams[K]->SetRelativeLocation(FVector(Center.X,K ? Center.Y : -Center.Y,Center.Z));
+                FogBeams[K]->SetLightColor(FLinearColor(RGB[0],RGB[1],RGB[2]));
+            }
         }
         // Лампы багажника разделяют один дальний пучок. При снятии комплекта
         // компонент гасим и повторно используем при следующей установке.
