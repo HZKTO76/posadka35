@@ -15,6 +15,9 @@ constexpr int Niva=PosadkaNiva::Model,Matiz=PosadkaLineup::Matiz,Kalina=PosadkaL
 
 PosadkaOrbit::Vec Centre(int Id,int Wheel)
 {
+    if (PosadkaLineup::ClassicSedan(Id))
+        return Wheel<2 ? PosadkaOrbit::Vec{.691510737,.280800008,1.27} :
+                         PosadkaOrbit::Vec{.692722920,.280800008,-1.15};
     const auto P=PosadkaLineup::Hub(Wheel,Id);
     return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
 }
@@ -22,7 +25,7 @@ PosadkaOrbit::Vec Centre(int Id,int Wheel)
 void Init(FleetWheels& F,const Catalog& Source,int Id,bool FactoryShell=true)
 {
     assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Centre(Id,1),Centre(Id,3),false,
-                  Id==Matiz,Id==Niva,PosadkaLineup::PressedDisc(Id) ? Id : 0,FactoryShell));
+                  Id==Matiz,Id==Niva,FleetWheels::BodyIndex(Id),FactoryShell));
     assert(F.Menu.SamaraBody()==(PosadkaLineup::SamaraKit(Id,FactoryShell)));
     assert(!F.Menu.Editing && F.Menu.Draft==F.Menu.Installed);
 }
@@ -53,6 +56,21 @@ void CheckShop(const Catalog& Source,int Id)
     assert(bool(Optics)==bool(Pair) && C.Installed.count("headlights")==Pair);
     if (Optics) assert(!Optics->Wheel() && Optics->Options.size()==3 && C.Installed.at("headlights")==0);
     assert(C.Find("kit")->Options.size()==3);
+    if (Id==10 || Id==11)
+    {
+        assert(Optics && C.SedanSpoiler() && Optics->Options.front().Brand==(Id==10 ? "2105" : "2107"));
+        assert(C.Find("kit")->Options.front().Brand==Optics->Options.front().Brand);
+        assert(C.Find("fbumper")->Options[0].Description.find(Id==10 ? "под бампером" : "на бампере")!=std::string::npos);
+        assert(C.Find("grille")->Options[2].Description.find("без эмблемы")!=std::string::npos);
+        assert(Optics->Options[2].Description.find("линза")!=std::string::npos);
+        for (int Style:{-1,0,1,2,3}) assert(!PosadkaSamara::HasFog(Id,Style));
+        for (auto Name:{"kit","fbumper","rbumper","grille","headlights","spoiler"})
+            for (const auto& O:C.Find(Name)->Options)
+            {
+                assert(O.Description.find("противотуман")==std::string::npos);
+                assert(O.Description.find("ПТФ")==std::string::npos);
+            }
+    }
     if (Id==Priora)
     {
         static_assert(PosadkaLineup::Rim14(Priora) && PosadkaSamara::Paired(Priora) &&
@@ -233,7 +251,7 @@ void CheckProfiles(const Catalog& Source)
     assert(V5.find("niva 1\nsamara klin 1 0 0\nsamara vaz2108 0 2 0\nsamara vaz21099 0 0 1\n")!=V5.npos);
     FleetWheels Copy;
     assert(Copy.Restore(V5));
-    for (int Id:{12,2,13,8,4,Kalina,7,14,15,16,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
+    for (int Id:{12,2,13,8,4,Kalina,7,10,11,14,15,16,PosadkaLineup::Tico,PosadkaLineup::Lanos,Niva,Matiz})
     {
         Init(Copy,Source,Id);
         const auto& B=Copy.Menu.Installed;
@@ -653,7 +671,7 @@ void Replacement(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
     assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
-    for (int Id:{7,12,13,14,15,16})
+    for (int Id:{7,10,11,12,13,14,15,16})
     {
         Init(Copy,Source,Id,false);
         Select(Copy,"kit",1);
@@ -678,7 +696,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{2,3,4,5,7,12,13,14,15,16})
+    for (int Id:{2,3,4,5,7,10,11,12,13,14,15,16})
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -691,7 +709,7 @@ void Maximum(const Catalog& Source)
     assert(Profile.size()>1024 && Profile.size()<=FleetWheels::MaxBytes);
     assert(Copy.Restore(Profile) && Copy.Encode()==Profile);
     assert(!Copy.Restore(std::string(FleetWheels::MaxBytes+1,'x')) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 1080 combinations, v1-v7, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 1566 combinations, v1-v7, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -699,7 +717,7 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,4,5,7,12,13,14,15,16}) CheckShop(Source,Id);
+    for (int Id:{2,3,4,5,7,10,11,12,13,14,15,16}) CheckShop(Source,Id);
     CheckProfiles(Source);
     CheckLights(Source);
     KalinaProfile(Source);

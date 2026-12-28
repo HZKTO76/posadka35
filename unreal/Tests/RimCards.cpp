@@ -209,7 +209,7 @@ void Factory(const Catalog& Source,int Id)
         return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
     };
     assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Center(0),Center(1),false,Id==PosadkaLineup::Matiz,
-                  Id==PosadkaNiva::Model,PosadkaLineup::PressedDisc(Id) ? Id : 0,true,PosadkaLineup::Offroad(Id)));
+                  Id==PosadkaNiva::Model,FleetWheels::BodyIndex(Id),true,PosadkaLineup::Offroad(Id)));
     auto& C=F.Menu;
     Card UI{1280,720};
     UI.VehicleIndex=Id;

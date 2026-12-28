@@ -766,7 +766,8 @@ void APosadkaMode::SelectCar(int32 Index)
         const FVector P=Mount(I);
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
-    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,Cover,
+    const int32 BodyId=Imported ? 0 : PosadkaStyle::FleetWheels::BodyIndex(Variant);
+    if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,BodyId,
         FactoryShell,PosadkaLineup::Offroad(Variant)))
     {
         if (Error.IsEmpty()) Error=TEXT("Не удалось собрать каталог колёс");
@@ -1834,7 +1835,8 @@ void APosadkaMode::CheckWorld()
                     }
                     const int32 BumperStyle=Menu.Visible().at("fbumper");
                     const bool Fogs=PosadkaSamara::HasFog(I,BumperStyle);
-                    if (bool(FogLens)!=Fogs || FogBeams.Num()!=2 || FogBeams[0]->IsVisible() || FogBeams[1]->IsVisible())
+                    if (bool(FogLens)!=Fogs || ((Fogs || !FogBeams.IsEmpty()) && FogBeams.Num()!=2) ||
+                        FogBeams.ContainsByPredicate([](const USpotLightComponent* Beam){ return !Beam || Beam->IsVisible(); }))
                     {
                         Error=TEXT("Ошибка примерки противотуманных фар");
                         return;

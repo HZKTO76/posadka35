@@ -251,6 +251,82 @@ void IndependentParts(const Catalog& Source,int Model)
     assert(!F.Menu.FactoryHubs && F.Mesh(*F.Menu.Find("disc"),0).empty());
 }
 
+void ClassicSedans(const Catalog& Source)
+{
+    FleetWheels F;
+    assert(!F.Init(Source,2,Front[2],Rear[2],false,false,false,10));
+    assert(!F.Init(Source,1,Front[1],Rear[1],false,false,true,11));
+    assert(!F.Init(Source,1,Front[1],Rear[1],true,false,false,11));
+    auto& C=F.Menu;
+    const auto Stock=F.Encode();
+    for (int Id:{10,11})
+    {
+        assert(PosadkaLineup::ClassicSedan(Id) && PosadkaLineup::SamaraKit(Id));
+        assert(!PosadkaLineup::SplitRims(Id) && !PosadkaLineup::SamaraRim(Id) && !PosadkaLineup::CustomHubs(Id));
+        assert(PosadkaLineup::WheelWidthScale(Id)==1. && !PosadkaLineup::Cars[Id].Spec.FrontDrive);
+        assert(PosadkaLineup::Cars[Id].Base==1 && PosadkaLineup::Cars[Id].Source==1);
+        assert(F.Init(Source,1,Front[1],Rear[1],false,false,false,Id));
+        assert(C.SamaraBody() && C.PairedHeadlights() && C.SedanSpoiler());
+        assert(C.FactoryHubs && !C.FactoryAlloy && C.FactorySize==2 && C.FactoryTint<0);
+        assert(C.Find("rims")->Options.front().Description.find("14,7")!=std::string::npos);
+        assert(C.Find("rimSize")->Options.front().Name=="Штатный");
+        const auto Check=[&]()
+        {
+            for (int K=0;K<4;++K)
+            {
+                const Vec Point=K<2 ? Front[1] : Rear[1];
+                assert((C.WheelCenters[K/2]-Vec{Point.Z,Point.X,Point.Y}*100.).Length()<1.e-6);
+                assert(C.Lateral(K,false)==0. && C.Lateral(K,true)==0.);
+                assert(F.Mesh(*C.Find("disc"),K)==PosadkaFactory::Brake("klassik",K));
+                for (auto Part:{"rims","tyre","caliper"}) assert(F.Mesh(*C.Find(Part),K).empty());
+                for (int Size=0;Size<4;++Size)
+                    assert(C.Find("rims")->Options.front().BySize[Size][K]==PosadkaFactory::Part(true,K,Size));
+            }
+        };
+        Check();
+        for (auto Name:{"kit","headlights","spoiler"})
+        {
+            C.Focus(C.SectionOf(Name));
+            C.Pick(Id-9);
+            Check();
+            C.Do(Action::Apply);
+            F.Commit();
+            C.Close();
+            Check();
+        }
+        C.Target=Axle::Front;
+        C.Focus(C.SectionOf("rimFace"));
+        C.Pick(1);
+        for (int K:{0,1})
+        {
+            assert(F.Mesh(*C.Find("rims"),K)==PosadkaFactory::Part(true,K,2));
+            assert(F.Mesh(*C.Find("tyre"),K)==PosadkaFactory::Part(true,K));
+        }
+        assert(!F.Original(0) && F.Original(1));
+        C.Close();
+        Check();
+    }
+    const auto Edited=F.Encode();
+    assert(Edited.find("samara vaz2105 1 1 1\nsamara vaz2107 2 2 2\n")!=Edited.npos);
+    assert(Edited.find("headlights vaz2105 1\nheadlights vaz2107 2\n")!=Edited.npos);
+    assert(Edited.find("spoiler vaz2105 1\nspoiler vaz2107 2\n")!=Edited.npos);
+    FleetWheels Copy;
+    assert(Copy.Restore(Edited) && Copy.Init(Source,1,Front[1],Rear[1]));
+    assert(!Copy.Menu.HasBodyKit() && Copy.Original(0) && Copy.Original(1));
+    for (int Id:{11,10})
+    {
+        assert(Copy.Init(Source,1,Front[1],Rear[1],false,false,false,Id));
+        for (auto Name:{"fbumper","rbumper","grille","headlights","spoiler"})
+        {
+            auto& Value=Copy.Menu.Installed.at(Name);
+            assert(Value==Id-9);
+            Value=0;
+        }
+        Copy.Commit();
+    }
+    assert(Copy.Encode()==Stock);
+}
+
 std::string Signed(std::string Text)
 {
     const auto End=Text.find("end ");
@@ -586,6 +662,7 @@ int main()
     }
     CheckProfile(Source);
     CheckEnamel(Source);
+    ClassicSedans(Source);
     assert(Source.Installed==Installed && Source.Find("rims")->Options[0].Name!="Заводские");
-    std::cout<<"FleetWheels OK, 6 cars, 24 wheel paths, 2 axles, 76 choices, 4 diameters, RGB and finish, v1/v2 profiles\n";
+    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2105 and 2107 steel wheels\n";
 }

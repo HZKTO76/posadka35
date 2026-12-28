@@ -14,6 +14,7 @@
 #include "P35FactoryDetails.h"
 #include "P35EarlyClassic.h"
 #include "P35ClassicSedans.h"
+#include "P35ClassicGlass.h"
 #include "P35Sputniki.h"
 #include "P35SamaraDoors.h"
 #include "P35SamaraCabin.h"
@@ -157,7 +158,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         if (!Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage)) return false;
     }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
-    if (!PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
+    if (!PosadkaLineup::ClassicSedan(Id) && !PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
         Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve &&
         !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
@@ -167,9 +168,10 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     {
         if (!EarlyClassic::Apply(Id,Panel,Parts,Storage)) return false;
     }
-    else if (Id==10 || Id==11)
+    else if (PosadkaLineup::ClassicSedan(Id))
     {
-        if (!ClassicSedans::Apply(Id,Panel,Parts,Storage)) return false;
+        if (!ClassicSedans::Apply(Id,Panel,Parts,Storage) || !ClassicGlass::Apply(Id,Panel,Parts,Storage) ||
+            !SamaraKits::Apply(Id,Panel,Style,Parts,Storage)) return false;
     }
     else if (PosadkaLineup::TenFamily(Id))
     {
@@ -198,6 +200,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             SamaraTrim::Apply(Id,Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     }
     else return true;
-    return Panel>0 || Windscreen::Attach(Id,Parts,Storage,PosadkaLineup::TenFamily(Id) ? TenWindow::Windscreen : nullptr);
+    return Panel>0 || Windscreen::Attach(Id,Parts,Storage,PosadkaLineup::TenFamily(Id) ? TenWindow::Windscreen :
+        PosadkaLineup::ClassicSedan(Id) ? ClassicGlass::Front : nullptr);
 }
 }

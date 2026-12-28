@@ -23,13 +23,23 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // Полный v7 вмещает десять комплектов, пять пар фар и четыре спойлера.
-    static constexpr std::size_t MaxBytes=1280;
+    // Полный v7 вмещает двенадцать комплектов, семь пар фар и шесть спойлеров.
+    static constexpr std::size_t MaxBytes=1408;
+
+    static constexpr int BodyIndex(int Id)
+    {
+        return PosadkaLineup::PressedDisc(Id) || PosadkaLineup::ClassicSedan(Id) ? Id : 0;
+    }
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
-              bool Compact=false,bool Niva=false,int Cover=0,bool FactoryShell=true,bool Offroad=false)
+              bool Compact=false,bool Niva=false,int BodyId=0,bool FactoryShell=true,bool Offroad=false)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
+        // У 2105 и 2107 есть раздельные обвесы, но заводские диски входят
+        // в цельные колёса «Классики». Не подменяем их штамповкой «Самары».
+        const bool Classic=PosadkaLineup::ClassicSedan(BodyId);
+        if (Classic && (Model!=1 || Compact || Niva || Offroad || Imported)) return false;
+        const int Cover=Classic ? 0 : BodyId;
         // Пятишпилечный диск общий для трёх «Нив». Комплект «Экспедиция»
         // и его настройка в профиле доступны только гражданской 21214.
         const bool NivaRim=Niva || Offroad;
@@ -121,7 +131,7 @@ struct FleetWheels
         if (Compact) PosadkaMatiz::Populate(Next,Body);
         if (Niva) PosadkaNiva::Populate(Next,Expedition);
         // При смене кузова конфигурация обвеса остаётся в профиле.
-        SamaraId=PosadkaLineup::SamaraKit(Cover,FactoryShell) ? Cover : 0;
+        SamaraId=PosadkaLineup::SamaraKit(BodyId,FactoryShell) ? BodyId : 0;
         if (SamaraId) PosadkaSamara::Populate(Next,Kits[SamaraId],SamaraId,Headlights[SamaraId],Spoilers[SamaraId]);
         Next.Draft=Next.Installed;
         Next.WheelLacquer=ProfileRow.Wheels;

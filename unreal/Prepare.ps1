@@ -517,11 +517,14 @@ foreach ($Hub in 'vaz','daewoo','lanos','niva') {
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }
-foreach ($Sedan in 'granit','partner','vaz21099','vaz2110') {
+foreach ($Sedan in 'granit','partner','vaz21099','vaz2110','vaz2105','vaz2107') {
     if ($Sedan -in 'granit','partner' -and (Test-Path -LiteralPath "$Data\${Sedan}_source.json")) { continue }
     foreach ($Style in 1,2) {
-        $WingMesh = 'SM_panel_{0}_14_style{1}.uasset' -f $Sedan,$Style
-        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$WingMesh")
+        $PanelsToCheck = if ($Sedan -in 'vaz2105','vaz2107') { 2,3,5,6,7,14 } else { 14 }
+        foreach ($Index in $PanelsToCheck) {
+            $StyleMesh = 'SM_panel_{0}_{1}_style{2}.uasset' -f $Sedan,$Index,$Style
+            [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$StyleMesh")
+        }
     }
 }
 foreach ($Body in $FleetKg.Keys) {

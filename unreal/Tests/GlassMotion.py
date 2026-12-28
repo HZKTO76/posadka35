@@ -1,8 +1,8 @@
-"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118>
+"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2105> <выгрузка_2107>
 
 Нужны NumPy и SciPy. Передайте один или несколько каталогов Coachwork
-с панелями torp_*.p35 (2114) или granit_*.p35 (1118). Порядок произвольный.
-У 2114 движется стекло пятой двери, у 1118 оба стекла остаются на кузове.
+с панелями torp_*.p35 (2114), granit_*.p35 (1118) или klassik_*.p35 (2105/2107).
+У 2114 движется стекло пятой двери, у седанов оба стекла остаются на кузове.
 Проверяем открытие от закрытого положения до 1,23 рад при целых петлях.
 """
 
@@ -64,16 +64,25 @@ def check_granit(folder):
     sweep(panel(folder, 'granit', 14, (22,)), fixed, -150.85, 108.16, 1)
 
 
+def check_classic_sedan(folder):
+    fixed = panel(folder, 'klassik', 0, (17, 2), ('front', 'rear'))
+    # Общая кромка крышки и крыла. При первых 0,04 радиана нижний угол
+    # старой штамповки входил в проём около X −196 см.
+    sweep(panel(folder, 'klassik', 1, (17,)), fixed, 82., 97.06, -1)
+    sweep(panel(folder, 'klassik', 14, (17,)), fixed, -129., 98.3, 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folders', type=Path, nargs='+')
     failed = False
     for folder in parser.parse_args().folders:
         try:
-            tests = [test for name, test in (('torp', check_torp), ('granit', check_granit))
+            tests = [test for name, test in (('torp', check_torp), ('granit', check_granit),
+                                              ('klassik', check_classic_sedan))
                      if (folder / f'{name}_0.p35').is_file()]
             if not tests:
-                raise ValueError('expected torp_0.p35 or granit_0.p35')
+                raise ValueError('expected torp_0.p35, granit_0.p35 or klassik_0.p35')
             for test in tests:
                 test(folder)
         except (OSError, ValueError, struct.error) as exc:

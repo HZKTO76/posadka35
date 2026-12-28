@@ -16,6 +16,8 @@ struct Part
     int Axle=-1;
     const char* Name(int Id) const
     {
+        if (Stop==Kit && Id==10) return "Комплекты «Пятёрки»";
+        if (Stop==Kit && Id==11) return "Комплекты «Семёрки»";
         if (Stop==Kit && Id==PosadkaLineup::Priora) return "Комплекты «Приоры»";
         if (Stop==Kit && Id==PosadkaLineup::Kalina) return "Комплекты «Калины»";
         if (Stop==Kit && Id==PosadkaLineup::Twelve) return "Комплекты «Двенашки»";
@@ -78,7 +80,10 @@ void KitViews(Screen S)
     // «Спринт» в двух ракурсах. Фиксируем знаки Y даже на дальнем борту.
     using Marks=std::vector<PosadkaPins::Anchor>;
     const double Shift=Id==PosadkaLineup::Eleven ? -2. : Id==PosadkaLineup::Twelve ? 9.5 : 0.;
-    const auto Corners=Id==PosadkaLineup::Kalina ? Marks{
+    const auto Corners=PosadkaLineup::ClassicSedan(Id) ? Marks{
+        {0,-1,{-210.,86.03,52.},true},{0,-1,{-210.,-86.03,17.},true},
+        {0,-1,{213.55,-86.03,16.8},true},{0,-1,{213.55,86.03,16.8},true}
+    } : Id==PosadkaLineup::Kalina ? Marks{
         {0,-1,{-202.,80.,55.},true},{0,-1,{-202.,-74.,55.},true},
         {0,-1,{202.,-75.,16.},true},{0,-1,{200.,84.,16.},true}
     } : Id==PosadkaLineup::Priora ? Marks{
@@ -159,7 +164,8 @@ void KitViews(Screen S)
 void Cards(Screen S)
 {
     const int Id=S.UI.VehicleIndex;
-    const char* Open=Id==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
+    const char* Open=Id==10 ? "Enter    Тюнинг «Пятёрки»" : Id==11 ? "Enter    Тюнинг «Семёрки»" :
+        Id==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
         Id==PosadkaLineup::Priora ? "Enter    Тюнинг «Приоры»" :
         Id==PosadkaLineup::Kalina ? "Enter    Тюнинг «Калины»" :
         Id==PosadkaLineup::Eleven ? "Enter    Тюнинг «Универсала»" :
@@ -277,7 +283,8 @@ void Headlights(Screen S)
         assert(C.Visible().at(Pair.Key)==N);
         for (int K:{5,6})
         {
-            const char* Model=Id==4 ? "partner" : Id==5 ? "granit" : Id==7 ? "vaz2111" : Id==14 ? "vaz2110" : "vaz2112";
+            const char* Model=Id==4 ? "partner" : Id==5 ? "granit" : Id==7 ? "vaz2111" :
+                Id==10 ? "vaz2105" : Id==11 ? "vaz2107" : Id==14 ? "vaz2110" : "vaz2112";
             const auto Name=std::string("panel_")+Model+"_"+std::to_string(K)+
                 (N ? "_style"+std::to_string(N) : "");
             assert(PosadkaSamara::InstalledAsset(Id,K,C.Visible())==Name);
@@ -328,7 +335,8 @@ void Headlights(Screen S)
 struct WingLimits {double Rear,Front,Bottom,Top;};
 WingLimits Limits(int Id)
 {
-    return Id==4 ? WingLimits{-206.,-180.,96.,112.} :
+    return PosadkaLineup::ClassicSedan(Id) ? WingLimits{-200.70,-177.04,95.01,108.97} :
+        Id==4 ? WingLimits{-206.,-180.,96.,112.} :
         Id==5 ? WingLimits{-199.,-174.,98.,116.} : Id==13 ? WingLimits{-210.,-188.,88.,107.} :
         WingLimits{-206.,-178.,94.,112.};
 }
@@ -338,7 +346,7 @@ void Wings(Screen S)
     const int Id=S.UI.VehicleIndex;
     auto& C=S.C;
     const int Row=C.SectionOf(Wing.Key);
-    if (Id!=4 && Id!=5 && Id!=13 && Id!=14)
+    if (Id!=4 && Id!=5 && Id!=10 && Id!=11 && Id!=13 && Id!=14)
     {
         assert(Row<0 && !C.SedanSpoiler() && !C.Installed.contains(Wing.Key));
         return;
@@ -371,7 +379,8 @@ void Wings(Screen S)
     const auto [Rear,Front,Bottom,Top]=Limits(Id);
     const auto Check=[&](int N)
     {
-        const auto Name=std::string("panel_")+(Id==4 ? "partner" : Id==5 ? "granit" : Id==13 ? "vaz21099" : "vaz2110")+
+        const auto Name=std::string("panel_")+(Id==4 ? "partner" : Id==5 ? "granit" :
+            Id==10 ? "vaz2105" : Id==11 ? "vaz2107" : Id==13 ? "vaz21099" : "vaz2110")+
             "_14"+(N ? "_style"+std::to_string(N) : "");
         const auto& Item=C.Selected();
         assert(C.Index==N && C.Visible().at(Wing.Key)==N && Item.Mesh==Name && Item.Price==0);
@@ -501,10 +510,11 @@ void Tour(Screen S,bool Side)
             {
                 // В карточке показываем крыло целиком, в увеличении — ближнюю опору.
                 const auto [Rear,Front,Bottom,Top]=Limits(Id);
+                const double End=PosadkaLineup::ClassicSedan(Id) ? 67.15 : 64.;
                 std::vector<PosadkaPins::Anchor> Bounds;
                 for (double X:{Rear,Front})
                     for (double Z:{Bottom,Top})
-                        for (double Y:{CloseUp ? 36. : -64.,CloseUp ? 55. : 64.})
+                        for (double Y:{CloseUp ? 36. : -End,CloseUp ? 55. : End})
                             Bounds.push_back({0,-1,{X,Flip ? -Y : Y,Z},true});
                 const auto Edges=PosadkaPins::Project(Bounds,Frame,W,H,0,-1,false,Id);
                 assert(Edges.size()==Bounds.size());
@@ -526,7 +536,9 @@ void Tour(Screen S,bool Side)
                 {
                     if (CloseUp && (Sign<0)!=Flip) continue;
                     struct LampBounds { double X0,Y0,X1,Y1,Low,High; };
-                    const auto Box=Id==PosadkaLineup::Priora ? LampBounds{209.,43.5,178.5,80.1,56.66,76.9} :
+                    const auto Box=PosadkaLineup::ClassicSedan(Id) ?
+                        LampBounds{Id==11 ? 209.3 : 207.4,37.59,196.6,71.15,57.57,76.23} :
+                        Id==PosadkaLineup::Priora ? LampBounds{209.,43.5,178.5,80.1,56.66,76.9} :
                         Id==PosadkaLineup::Kalina ? LampBounds{194.58,36.85,172.87,73.64,56.15,75.06} :
                         LampBounds{205.4,31.8,189.5,80.1,58.2,72.4};
                     for (double Z:{Box.Low,Box.High})
@@ -577,15 +589,26 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{2,3,4,5,7,12,13,14,15,16})
+    for (int Id:{2,3,4,5,7,10,11,12,13,14,15,16})
     {
         FleetWheels F;
         const auto Center=[&](int K)
         {
+            if (PosadkaLineup::ClassicSedan(Id))
+                return K==1 ? PosadkaOrbit::Vec{.691510737,.280800008,1.27} :
+                              PosadkaOrbit::Vec{.692722920,.280800008,-1.15};
             const auto P=PosadkaLineup::Hub(K,Id);
             return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
         };
         assert(F.Init(Source,PosadkaLineup::Cars[Id].Base,Center(1),Center(3),false,false,false,Id));
+        if (Id==10 || Id==11)
+        {
+            Card Panel{1280,720};
+            Panel.VehicleIndex=Id;
+            assert(Panel.QuickNote(*F.Menu.Find("headlights"),2)==std::string_view("Круглая линза"));
+            assert(Panel.QuickNote(*F.Menu.Find("rbumper"),2)==std::string_view("Юбка с рёбрами"));
+            assert(Panel.QuickNote(*F.Menu.Find("grille"),2)==std::string_view("Красный кант"));
+        }
         const auto Stock=F.Menu.Installed;
         for (float Width:{1280.f,1680.f,2560.f})
         {
@@ -600,5 +623,12 @@ int main()
             assert(F.Menu.Installed==Stock);
         }
     }
-    std::cout<<"Samara shop OK, 10 cars, 2 sides, 3 aspect ratios, 5 independent headlight pairs, 4 sedan spoilers\n";
+    // С ближайшей машины без обвесов одна клавиша E ведёт к 2105.
+    FleetWheels Niva;
+    assert(Niva.Init(Source,1,{.705,.3432,1.165},{.69,.3432,-1.035},false,false,false,0,true,true));
+    Screen Hint{{1280,720},Niva.Menu};
+    Hint.UI.VehicleIndex=9;
+    Hint.UI.CanPaintBody=true;
+    assert(Hint.Label("Обвесы доступны на «Пятёрке»") && Hint.Label("E"));
+    std::cout<<"Samara shop OK, 12 cars, 2 sides, 3 aspect ratios, 7 independent headlight pairs, 6 sedan spoilers\n";
 }

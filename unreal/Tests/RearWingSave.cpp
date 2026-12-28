@@ -9,18 +9,21 @@ namespace
 using namespace PosadkaStyle;
 constexpr int Priora=PosadkaLineup::Priora,Kalina=PosadkaLineup::Kalina,Ten=PosadkaLineup::Ten;
 constexpr int Matiz=PosadkaLineup::Matiz,Niva=PosadkaNiva::Model;
-constexpr int Sedans[]={Priora,Kalina,13,Ten};
+constexpr int Sedans[]={Priora,Kalina,10,11,13,Ten};
 static_assert(PosadkaSamara::Parts.size()==3 && PosadkaSamara::RearWing.Count==3);
 
 void Init(FleetWheels& Garage,const Catalog& Source,int Id,bool Factory=true)
 {
     const auto Centre=[&](int I)
     {
+        if (PosadkaLineup::ClassicSedan(Id))
+            return I<2 ? PosadkaOrbit::Vec{.691510737,.280800008,1.27} :
+                         PosadkaOrbit::Vec{.692722920,.280800008,-1.15};
         const auto P=PosadkaLineup::Hub(I,Id);
         return PosadkaOrbit::Vec{P.Y,P.Z,P.X}*.01;
     };
     assert(Garage.Init(Source,PosadkaLineup::Cars[Id].Base,Centre(1),Centre(3),false,
-                       Id==Matiz,Id==Niva,PosadkaLineup::PressedDisc(Id) ? Id : 0,Factory));
+                       Id==Matiz,Id==Niva,FleetWheels::BodyIndex(Id),Factory));
 }
 
 void Set(FleetWheels& Garage,const char* Name,int Value)
@@ -83,8 +86,20 @@ void Versions(const Catalog& Source)
     Set(F,"spoiler",2);
     assert(F.Restore(Previous) && F.Menu.Installed.at("spoiler")==0 && F.Encode()==Previous);
     Set(F,"spoiler",2);
+    const auto Prior=F.Encode();
+    assert(Prior.find("headlights vaz2110 2\nspoiler partner 2\nspoiler granit 2\nspoiler vaz21099 1\nspoiler vaz2110 2\nend ")!=Prior.npos);
+    for (int Id:{10,11})
+    {
+        Init(F,Source,Id);
+        assert(!F.Menu.Installed.at("spoiler"));
+        Set(F,"spoiler",Id-9);
+        assert(F.Restore(Prior) && !F.Menu.Installed.at("spoiler") && F.Encode()==Prior);
+    }
+    Set(F,"spoiler",2);
+    Init(F,Source,10);
+    Set(F,"spoiler",1);
     const auto V7=F.Encode();
-    assert(V7.find("headlights vaz2110 2\nspoiler partner 2\nspoiler granit 2\nspoiler vaz21099 1\nspoiler vaz2110 2\nend ")!=V7.npos);
+    assert(V7.find("spoiler granit 2\nspoiler vaz2105 1\nspoiler vaz2107 2\nspoiler vaz21099 1\n")!=V7.npos);
     FleetWheels Loaded;
     assert(Loaded.Restore(V7));
     Init(Loaded,Source,Matiz);
@@ -96,9 +111,10 @@ void Versions(const Catalog& Source)
     for (int Id:Sedans)
     {
         Init(Loaded,Source,Id);
-        assert(Loaded.Menu.Installed.at("spoiler")==(Id==13 ? 1 : 2));
+        const int Expected=Id==13 || Id==10 ? 1 : 2;
+        assert(Loaded.Menu.Installed.at("spoiler")==Expected);
         Set(Loaded,"kit",2);
-        assert(Loaded.Menu.Installed.at("spoiler")==(Id==13 ? 1 : 2));
+        assert(Loaded.Menu.Installed.at("spoiler")==Expected);
         if (Id==Ten) assert(Loaded.Menu.Installed.at("headlights")==2);
         Set(Loaded,"kit",Id==Ten ? 1 : 0);
         Set(Loaded,"spoiler",0);
@@ -148,6 +164,7 @@ void Validate(const Catalog& Source)
     for (const char* Row:{"spoiler vaz21099 -1","spoiler vaz21099 0","spoiler vaz21099 3",
         "spoiler vaz21099 01","spoiler vaz21099 2 0","spoiler vaz21099 4294967296","spoiler vaz2112 1",
         "spoiler matiz 2","spoiler partner 3","spoiler partner 1\nspoiler partner 1","spoiler granit 1\nspoiler granit 2",
+        "spoiler vaz2105 3","spoiler vaz2107 2\nspoiler vaz2105 1","spoiler vaz2107 1\nspoiler vaz2107 1",
         "spoiler vaz2110 1\nspoiler vaz21099 2","spoiler granit 2\nheadlights granit 2"})
         Reject(Signed(Truncated+Row+"\n"));
     auto WrongVersion=Saved.substr(0,Saved.rfind("end "));
@@ -165,7 +182,7 @@ void Validate(const Catalog& Source)
 void Capacity(const Catalog& Source)
 {
     FleetWheels F;
-    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,12,13,14,15,16})
+    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,10,11,12,13,14,15,16})
     {
         Init(F,Source,Id);
         auto& C=F.Menu;

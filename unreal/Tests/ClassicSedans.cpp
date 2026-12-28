@@ -1,6 +1,7 @@
 // Комплект из 15 панелей и цельный кузов проходят один и тот же конвейер.
 // ./ClassicSedans [unreal/Content/PosadkaData]
 #include "../Source/PosadkaBake/Private/P35ClassicSedans.h"
+#include "../Source/PosadkaBake/Private/P35ClassicGlass.h"
 #include "../Source/PosadkaBake/Private/P35Arch.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/PosadkaBake/Private/P35Steering.h"
@@ -30,6 +31,88 @@ std::vector<std::uint8_t> Read(const fs::path& File,std::vector<FSection>& Parts
 using Coachwork::FrontTrim::Match;
 using Vintage::Point;
 using Counts=std::array<unsigned,27>;
+// На каркасе седана остаются только два больших стекла. Задние
+// боковые стёкла целиком находятся на подвижных дверях 12 и 13.
+void Glazing(const FRefinedSection& Mesh,int Panel)
+{
+    const bool Body=Panel<=0;
+    const auto& Vertices=Mesh.Vertices;
+    const std::size_t Fixed=Body ? 81*(37+43) : 0;
+    const std::size_t Door=33*19;
+    assert(Vertices.size()==Fixed+Door*(Panel<0 ? 4 : Panel!=0));
+    if (Body)
+    {
+        HeatedGlass::Sheet Sheet;
+        for (bool Back:{false,true})
+        {
+            assert(Sheet.Read(Mesh,!Back));
+            const auto Base=Back ? 81*37 : 0;
+            const int H=Back ? 42 : 36;
+            const auto Surface=Back ? ClassicGlass::Rear : ClassicGlass::Front;
+            for (int J=0;J<=H;++J) for (int I=0;I<=80;++I)
+            {
+                const auto& V=Vertices.at(Base+J*81+I);
+                const auto A=Point(V);
+                const auto B=Point(Vertices.at(Base+J*81+80-I));
+                assert(std::hypot(A.X-B.X,A.Y+B.Y,A.Z-B.Z)<.0001);
+                const auto D=A-Surface(I/80.,double(J)/H);
+                assert(D.Dot(D)<1.e-9 && V.Normal[2]>.38);
+                if (Back) assert(A.X>=-127.501 && V.Normal[0]<-.55);
+                else assert(A.X<=80.601 && V.Normal[0]>.55);
+                // Гладкость на близком плане, в том числе возле уплотнителя.
+                for (int Offset:{I ? 1 : 0,J ? 81 : 0})
+                {
+                    const auto& W=Vertices.at(Base+J*81+I-Offset);
+                    const Coachwork::V3 N{V.Normal[0],V.Normal[1],V.Normal[2]};
+                    assert(N.Dot({W.Normal[0],W.Normal[1],W.Normal[2]})>std::cos(.85*std::numbers::pi/180.));
+                }
+            }
+        }
+    }
+    for (std::size_t Start=Fixed;Start<Vertices.size();Start+=Door)
+    {
+        const int K=Panel<0 ? 10+int((Start-Fixed)/Door) : Panel;
+        for (std::size_t I=0;I<Door;++I)
+        {
+            const auto& V=Vertices[Start+I];
+            assert(V.Normal[1]*(K%2 ? 1. : -1.)>.85);
+            assert(V.Position[0]>=-102.41 && V.Position[0]<=72.41);
+            assert(K<12 ? V.Position[0]>-24. : V.Position[0]<-24.);
+        }
+    }
+}
+
+// В точках перегиба проверяем сразу оба листа. Переднее крыло
+// снимается, заднее является частью того же неподвижного каркаса.
+void Shoulder(const FRefinedSection& Mesh,int Panel)
+{
+    for (bool Back:{false,true}) for (int S:{-1,1})
+    {
+        const bool Body=Panel==0;
+        if (!Body && (Back || Panel!=(S>0 ? 9 : 8))) continue;
+        const int Count=Back ? 2 : 3;
+        for (int J=0;J<=Count;++J)
+        {
+            const auto P=ClassicGlass::Wing(Back,S,double(J)/Count);
+            int Connected=0;
+            for (std::size_t I=0;I<Mesh.Indices.size();I+=3)
+            {
+                bool Touch=false;
+                double Along=0.;
+                for (int K=0;K<3;++K)
+                {
+                    const auto D=Point(Mesh.Vertices.at(Mesh.Indices[I+K]))-P;
+                    Touch|=D.Dot(D)<1.e-8;
+                    Along+=D.X;
+                }
+                if (Touch && std::abs(Along)>.04) Connected|=Along>0. ? 1 : 2;
+            }
+            if (Back) assert(Connected==3);
+            else assert(Connected==(Body ? 2 : 1));
+        }
+    }
+}
+
 Counts Check(const fs::path& Root,int Id,int Panel)
 {
     std::vector<FSection> Parts,Wheel;
@@ -54,7 +137,6 @@ Counts Check(const fs::path& Root,int Id,int Panel)
     Coachwork::MarkGlass(Parts,Storage);
     assert(Coachwork::Finish(1,Parts,Storage));
     assert(Vintage::Build(Id,Panel,Parts,Storage));
-    assert(HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage));
     assert(FactoryDetails::Build(Id,Panel,Parts,Storage));
 
     const auto FixtureCount=[&]()
@@ -79,6 +161,7 @@ Counts Check(const fs::path& Root,int Id,int Panel)
     assert(FixtureCount()==Before);
     if (Panel==8 || Panel==9) assert(Before[0]>50);
     if (Panel>=10 && Panel<=13) assert(Before[1]>50);
+    assert(ClassicGlass::Apply(Id,Panel,Parts,Storage));
     Counts Group{};
     int Bars=0,Marker=0,Upper=0,Glass=0,Prisms=0;
     double MinZ=200.,MaxZ=0.;
@@ -92,6 +175,8 @@ Counts Check(const fs::path& Root,int Id,int Panel)
         assert(View.Vertices==Part.Vertices && View.Indices==Part.Indices);
         assert(View.NumVertices==Part.NumVertices && View.NumIndices==Part.NumIndices);
         Group[Mat]=Part.NumIndices/3;
+        if (Mat==2) Glazing(B,Panel);
+        if (Mat==17) Shoulder(B,Panel);
         for (const auto& V:B.Vertices)
         {
             const auto [X,Y,Z]=Point(V);
@@ -148,7 +233,8 @@ Counts Check(const fs::path& Root,int Id,int Panel)
     }
     if (Panel==2 || Panel==3) assert((Bars>100)==(Id==10));
     if (Panel==5 || Panel==6) assert(Prisms>1000 && Marker>80 && Group[3]>500 && Group[5]>4000);
-    if (Panel==0) assert(Group[4] && Group[5] && Glass>1000);
+    if (Panel==0) assert(Group[4] && Group[5] && Glass==81*(37+43));
+    if (Panel>=10 && Panel<=13) assert(Glass==33*19);
     return Group;
 }
 }

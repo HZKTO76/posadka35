@@ -15,13 +15,13 @@ inline constexpr int ProfileSlot(int Id,int Base)
 }
 inline constexpr bool Paired(int Id)
 {
-    return PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Kalina;
+    return PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Kalina || PosadkaLineup::ClassicSedan(Id);
 }
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr bool HasFog(int Id,int Style)
 {
-    return PosadkaLineup::SamaraKit(Id) && Style>=0 && Style<3 &&
+    return PosadkaLineup::SamaraKit(Id) && !PosadkaLineup::ClassicSedan(Id) && Style>=0 && Style<3 &&
         (Paired(Id) || Style==1);
 }
 inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
@@ -50,7 +50,8 @@ inline constexpr Part Headlamps[]={{"headlights",5,3},{"headlights",6,3}};
 inline constexpr Part RearWing{"spoiler",14,3};
 inline constexpr bool HasSpoiler(int Id)
 {
-    return Id==PosadkaLineup::Priora || Id==PosadkaLineup::Kalina || Id==13 || Id==PosadkaLineup::Ten;
+    return PosadkaLineup::ClassicSedan(Id) || Id==PosadkaLineup::Priora || Id==PosadkaLineup::Kalina ||
+        Id==13 || Id==PosadkaLineup::Ten;
 }
 inline constexpr const Part* ForPanel(int Panel)
 {

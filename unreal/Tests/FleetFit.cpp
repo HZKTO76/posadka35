@@ -156,7 +156,7 @@ void Check(const PosadkaStyle::Catalog& Source,Fit& Map,int Id)
     const FleetFit Body{Id,&Map};
     PosadkaStyle::FleetWheels Wheels;
     assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,Id==PosadkaLineup::Matiz,Id==PosadkaNiva::Model,
-                       PosadkaLineup::PressedDisc(Id) ? Id : 0,true,PosadkaLineup::Offroad(Id)));
+                       PosadkaStyle::FleetWheels::BodyIndex(Id),true,PosadkaLineup::Offroad(Id)));
     auto& C=Wheels.Menu;
     if (Id==PosadkaLineup::Matiz)
     {

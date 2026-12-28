@@ -39,7 +39,7 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{2,12,13,PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
+    for (int V:{2,10,11,12,13,PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
                 PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
         Name=PosadkaLineup::Cars[V].Spec.Type;
@@ -65,6 +65,20 @@ void CheckProfiles()
         const auto Up=Door.Local(12);
         const Vec Edge=Up.Origin+Up.Apply({0.,1.3291,-1.2418});
         Require(Edge.Y<1.34 && Edge.Z< -1.25,"2114 glass through roof");
+    }
+    for (int V:{10,11})
+    {
+        Name=PosadkaLineup::Cars[V].Spec.Type;
+        const int I=Profile(V,1);
+        const auto& S=Shapes[I];
+        const auto L=PosadkaLineup::Layout(V);
+        Require(I!=1 && std::abs(S.FrontBumper+S.RearBumper-(V==10 ? 4.235 : 4.2259))<1.e-5,
+            "classic sedan overhangs");
+        Require(std::abs(L.Tail.Y-55.7)<.01 && std::abs(L.Tail.Z-77.06)<.01,"rear lamp mount");
+        Panel Lid;
+        Lid.Hit(I,12,{0.,.63,-S.RearBumper},{0,0,1},14.,.17);
+        Require(Lid.Moving && Norm(Lid.Pivot-Vec{0.,.983,-1.29})<.00001,"classic boot hinge");
+        Require(std::abs(Lid.Half.X-.68725)<1.e-5,"classic boot width");
     }
     for (int V:{PosadkaLineup::Priora,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve})
     {

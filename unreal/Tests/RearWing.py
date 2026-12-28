@@ -1,4 +1,4 @@
-"""Спойлеры 2170, 1118, 21099 и 2110. Нужны NumPy и SciPy.
+"""Спойлеры 2170, 1118, 2105, 2107, 21099 и 2110. Нужны NumPy и SciPy.
 
 python3 -B unreal/Tests/RearWing.py <папка c car4-0, car4-1, ..., car14-2>
 python3 -B unreal/Tests/RearWing.py --model 14 <штатная> <накладка> <крыло>
@@ -31,7 +31,7 @@ class Car:
     wing: tuple
 
 
-# Ось в сантиметрах из PosadkaPanels::Cut для профилей 4, 11, 17 и 19.
+# Ось в сантиметрах из PosadkaPanels::Cut.
 # Для крышки фиксируем ширину и верх. Для каждой надстройки дополнительно
 # контролируем обе крайние точки X и низ крепежа по Z.
 CARS = {
@@ -39,6 +39,10 @@ CARS = {
            (108.2, 101.38, -204.62, -187.22, 97.25), (127.2, 111.23, -205.39, -180.78, 97.32)),
     5: Car('1118', 'granit', 22, (-150.85, 108.16), (135.48, 109.54),
            (115.2, 104.71, -198.21, -185.77, 98.63), (127.6, 115.46, -198.19, -177.24, 100.1)),
+    10: Car('2105', 'klassik', 17, (-129., 98.3), (137.45, 98.53),
+            (123.3, 100.62, -196.29, -183.84, 95.01), (134.3, 108.97, -200.70, -177.04, 95.69)),
+    11: Car('2107', 'klassik', 17, (-129., 98.3), (137.45, 98.53),
+            (123.3, 100.62, -196.29, -183.84, 95.01), (134.3, 108.97, -200.70, -177.04, 95.69)),
     13: Car('21099', 'partner', 21, (-142.5, 100.3), (130.06, 100.17),
             (117., 96.85, -204.22, -191.77, 90.96), (128., 106.62, -209.28, -188.67, 88.27)),
     14: Car('2110', 'partner', 21, (-143.16, 103.2), (117.96, 102.81),
@@ -153,13 +157,37 @@ def seat(deck, mounting):
     return gaps
 
 
-def priora_mounts(style, gaps, deck, skin):
-    # Накладка прижата к штамповке шестью полосами по 97 точек.
+def mounts(car, style, gaps, deck, modified, extra):
+    # Накладка прижата к штамповке шестью полосами по 93 либо 97 точек.
     # У высокого крыла каждый из двух фланцев имеет 48 разных точек опоры.
-    count, depth = (6*97, .065) if style == 1 else (2*48, .074)
+    classic = car.body == 'klassik'
+    if style == 1:
+        count, depth = (6*93, .063) if classic else (6*97, .065)
+    else:
+        count, depth = 2*48, .071 if classic else .074
     contact = gaps[gaps < 0.]
     if len(contact) != count or np.max(abs(contact+depth)) > .002:
         raise ValueError(f'unexpected gasket fit at {len(contact)} points')
+    skin = extra[car.paint]
+    # На классике в окрашенной секции только перо. Перевернув его по Z,
+    # находим точки контакта верхних фланцев стоек с нижней стороной пера.
+    if classic and style == 2:
+        if skin[:, 2].min() < deck[0]['xyz'][:, 2].max()+3.:
+            raise ValueError('blade too close to lid')
+        vertices, triangles = modified[car.paint]
+        foil = vertices[len(deck[0]):].copy()
+        foil['xyz'][:, 2] *= -1.
+        faces = triangles[len(deck[1]):]-len(deck[0])
+        posts = np.unique(extra[1][extra[1][:, 2] > 101.], axis=0)
+        if not len(posts):
+            raise ValueError('missing wing brackets')
+        posts[:, 2] *= -1.
+        fit = clearances((foil, faces), posts)
+        for sign in (1, -1):
+            seat_depth = -fit[(sign*posts[:, 1] > 0.) & (fit < 0.)]
+            if len(seat_depth) != 48 or np.max(abs(seat_depth-.08)) > .012:
+                raise ValueError(f'blade not seated on bracket {sign:+d}')
+        return
     clearance = clearances(deck, skin).min()
     if not .10 <= clearance <= .30:
         raise ValueError(f'painted wing to lid gap {10*clearance:.3f} mm')
@@ -226,7 +254,7 @@ def check(car, folders):
         raise ValueError(f'{folders[0]}: expected painted sedan lid without glass')
     glass = rear_window(folders[0]/body)
     print(f'{car.name} stock: {dimensions(stock[car.paint][0]["xyz"], car.deck)}')
-    if car.name in ('21099', '2110', '2170'):
+    if car.name in ('2105', '2107', '21099', '2110', '2170'):
         gap = min(check_fold(car.pivot, glass, part) for part in stock.values())
         print(f'{car.name} lid to glass >= {gap:.2f} mm')
     glass_points = np.unique(glass.reshape(-1, 3), axis=0)
@@ -234,12 +262,13 @@ def check(car, folders):
         path = folder/body
         if path.exists() and not np.array_equal(glass, rear_window(path)):
             raise ValueError(f'{folder}: rear window changed')
-        extra = additions(car, stock, lid(folder/deck))
+        modified = lid(folder/deck)
+        extra = additions(car, stock, modified)
         xyz = np.vstack(list(extra.values()))
         size = dimensions(xyz, car.lip if style == 1 else car.wing)
         gaps = seat(stock[car.paint], np.unique(extra[1], axis=0))
-        if car.name == '2170':
-            priora_mounts(style, gaps, stock[car.paint], extra[car.paint])
+        if car.name == '2170' or car.body == 'klassik':
+            mounts(car, style, gaps, stock[car.paint], modified, extra)
         gap = sweep(car.pivot, glass_points, xyz)
         print(f'{car.name} option {style}: {len(xyz)} vertices, {size}, glass gap >= {gap:.2f} cm')
 
