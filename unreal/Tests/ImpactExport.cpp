@@ -5,10 +5,15 @@
 // Для углового удара из CrashFields дописать --corner и номер варианта
 // 0..23. В этом случае скорость в м/с обязательна. К примеру, 24 --corner 20.
 // Для одинакового удара о стену на любой машине — wall70 --variant 7.
+// Для воспроизведения BumperLoads после скорости указать --load, номер
+// варианта и сторону (-1, 0, 1). Пример: 25 --load 14 -1.
 // Колёса и эффекты материала не экспортируются.
 // wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
 // Для экспорта с b113131 используйте -DPREVIOUS.
 #include "DebrisFixture.h"
+#ifndef PREVIOUS
+#include "BumperTrials.h"
+#endif
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -122,12 +127,23 @@ int main(int argc,char** argv)
 {
     const bool Corner=argc==8 && std::string(argv[6])=="--corner";
     const bool Variant=argc==8 && std::string(argv[6])=="--variant";
-    if (argc!=6 && !Corner && !Variant) return 2;
+    bool Load=false;
+#ifndef PREVIOUS
+    int Side=0;
+    Load=argc==9 && std::string(argv[6])=="--load";
+    if (Load)
+    {
+        const std::string Arg=argv[8];
+        if (Arg!="-1" && Arg!="0" && Arg!="1") return 2;
+        Side=std::stoi(Arg);
+    }
+#endif
+    if (argc!=6 && !Corner && !Variant && !Load) return 2;
     const int Steps=std::stoi(argv[4]);
     const bool Wagon=std::string(argv[5])=="saray72";
     const bool Wall=std::string(argv[5])=="wall70";
-    if (((Wagon || Wall) && Corner) || (Variant && !Wall)) return 2;
-    const int Id=Corner || Variant ? std::stoi(argv[7]) : Wagon ? 0 : 3;
+    if (((Wagon || Wall) && (Corner || Load)) || (Variant && !Wall)) return 2;
+    const int Id=Corner || Variant || Load ? std::stoi(argv[7]) : Wagon ? 0 : 3;
     if (Id<0 || Id>=PosadkaLineup::Count) return 2;
     const auto& Entry=PosadkaLineup::Cars[Id];
     const int Model=PosadkaPanels::Profile(Id,Entry.Base);
@@ -148,15 +164,19 @@ int main(int argc,char** argv)
     const double Width=Wall ? Trial.Radius : Wagon ? .16 : .19,Slide=Corner ? 6. : Wagon ? -12. : 0.;
 #ifndef PREVIOUS
     DebrisFixture::Map World;
-    if (Wall) World=DebrisFixture::FromPanels(argv[2],Name);
+    if (Wall || Load) World=DebrisFixture::FromPanels(argv[2],Name);
+    if (Load) BumperTrials::Hit(Car,Model,Side,Speed,false);
+    else
 #endif
-    Car.Shell().Hit(P,N,Speed,Width,Slide);
-    Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
+    {
+        Car.Shell().Hit(P,N,Speed,Width,Slide);
+        Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
+    }
     for (int I=0;I<Steps;++I)
     {
         Car.Shell().Step(PosadkaDrive::StepTime);
 #ifndef PREVIOUS
-        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road,Wall ? &World:nullptr);
+        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road,(Wall || Load) ? &World:nullptr);
 #else
         Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road);
 #endif
