@@ -59,7 +59,8 @@ public:
     void Expedition(bool Installed) { bRackFitted=Installed; }
     bool HatchLightIntact()
     {
-        const bool RoofHinges=Variant==PosadkaLineup::Eleven || Variant==PosadkaLineup::Twelve;
+        const bool RoofHinges=Variant==PosadkaLineup::Eleven || Variant==PosadkaLineup::Twelve ||
+            Variant==PosadkaLineup::Lanos;
         return Skin[12] && (RoofHinges ? Bodies.Panels().HatchOnHinges() : !Bodies.Panels().Broken(12));
     }
     bool BumperLightsIntact() { return Skin[1] && !Bodies.Panels().Broken(1); }

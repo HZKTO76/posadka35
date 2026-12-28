@@ -131,8 +131,8 @@ def render(args):
     wheel_dir = args.wheels.resolve() if args.wheels else source / "meshes"
     factory = (compact or niva or cover or args.rim_paint) and not args.wheel_build
     if args.wheel_build:
-        if not (compact or cover == "samara") or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
-            raise ValueError("--wheel-build требует Matiz, «Самару», 2110, 2111, 2112, 1118 или 2170 с трассой посадки без штатных колёс и тормозов")
+        if not (compact or cover in ("samara", "lanos")) or args.wheels or args.brakes or args.rim_paint or not all(f[-1] for f in frames):
+            raise ValueError("--wheel-build требует Matiz, «Самару», 2110, 2111, 2112, 1118, 2170 или Lanos с трассой посадки без штатных колёс и тормозов")
         wheels, brake_offsets = tuning_paths(args.wheel_build, source)
     elif factory:
         if not args.model or (car.get("localOverride") and not (compact or niva or cover)):
@@ -283,7 +283,7 @@ if __name__ == "__main__":
     parser.add_argument("--panels", type=Path, required=True)
     parser.add_argument("--wheels", type=Path, help="Каталог колёс, иначе модели из meshes")
     parser.add_argument("--stickers", type=Path, help="PosadkaInk::Pixels[0], 2048×2048 BGRA без заголовка")
-    parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz, «Самары», 2110, 2111, 2112, 1118 или 2170 с тормозами из FleetWheels")
+    parser.add_argument("--wheel-build", type=Path, help="Сменные колёса Matiz, «Самары», 2110, 2111, 2112, 1118, 2170 или Lanos с тормозами из FleetWheels")
     parser.add_argument("--rim-paint", type=Path, help="JSON с четырьмя зонами эмали заводских дисков")
     parser.add_argument("--brakes", type=Path, help="Отдельные неподвижные узлы, выгруженные тестом FactoryBrake")
     parser.add_argument("--inspection-light", action="store_true", help="Подсветить салон для проверки деталей")

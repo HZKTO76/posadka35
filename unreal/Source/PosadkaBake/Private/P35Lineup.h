@@ -147,7 +147,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             SamaraKits::Apply(Id,Panel,Style,Parts,Storage) &&
             (Panel>0 || Windscreen::Attach(Id,Parts,Storage,ClassicGlass::Front));
     if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
-    if (Id==PosadkaLineup::Lanos) return Lanos::Build(Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Lanos)
+        return Lanos::Build(Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Matiz)
         return Matiz::Build(Panel,Parts,Storage,Style) && MatizMotor::Build(Panel,Parts,Storage) &&
             MatizCabin::Build(Panel,Parts,Storage);

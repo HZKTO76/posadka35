@@ -898,6 +898,13 @@ bool APosadkaMode::CheckFleetWheels()
                         Rubber->GetMaterial()->GetFName()!=FName(TEXT("M_StockTyre"))) return false;
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
                     if (!Disc || Disc->GetAttachParent()!=Car->Wheels[K] || !Disc->IsVisible()) return false;
+                    if (Variant==PosadkaLineup::Lanos)
+                    {
+                        const auto TyreName=PosadkaFactory::PressedTyre(Variant,K);
+                        const auto RimName=PosadkaFactory::Daewoo(false,K,PosadkaFactory::Diameter(true));
+                        if (Stock->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(TyreName.c_str())) ||
+                            Disc->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(RimName.c_str()))) return false;
+                    }
                 }
                 const auto* Brake=Fitted.FindRef(FString(TEXT("disc"))+FString::FromInt(K));
                 if (FleetWheels.Menu.FactoryHubs && (!Brake || Brake->GetAttachParent()!=Car->Hubs[K])) return false;
@@ -1835,7 +1842,8 @@ void APosadkaMode::CheckWorld()
                     Menu.Comparing=Compare;
                     SyncStyle();
                     if (!Error.IsEmpty()) return;
-                    if ((I==PosadkaLineup::Twelve || I==PosadkaLineup::Eleven) && (!HatchLens || HatchLens==TailLens ||
+                    if ((I==PosadkaLineup::Twelve || I==PosadkaLineup::Eleven || I==PosadkaLineup::Lanos) &&
+                        (!HatchLens || HatchLens==TailLens ||
                         HatchLens->GetOuter()!=FleetPanels[13] || HatchLens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f))
                     {
                         Error=TEXT("Не подключён стоп-сигнал пятой двери");
@@ -1843,7 +1851,9 @@ void APosadkaMode::CheckWorld()
                     }
                     const int32 BumperStyle=Menu.Visible().at("fbumper");
                     const bool Fogs=PosadkaSamara::HasFog(I,BumperStyle);
-                    if (bool(FogLens)!=Fogs || ((Fogs || !FogBeams.IsEmpty()) && FogBeams.Num()!=2) ||
+                    if (bool(FogLens)!=Fogs || (FogLens && (FogLens->GetOuter()!=FleetPanels[1] ||
+                        FogLens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f)) ||
+                        ((Fogs || !FogBeams.IsEmpty()) && FogBeams.Num()!=2) ||
                         FogBeams.ContainsByPredicate([](const USpotLightComponent* Beam){ return !Beam || Beam->IsVisible(); }))
                     {
                         Error=TEXT("Ошибка примерки противотуманных фар");

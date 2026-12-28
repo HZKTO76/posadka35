@@ -2,6 +2,7 @@
 #include "../Source/Posadka35/PosadkaStickers.h"
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "../Source/PosadkaBake/Private/P35Matiz.h"
+#include "../Source/PosadkaBake/Private/P35Lanos.h"
 #include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
 #include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
 #include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
@@ -119,6 +120,27 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Lanos && Face==2)
+        {
+            using Body=PosadkaBake::Lanos::Shell;
+            const auto Vertex=[&](PosadkaBake::Niva::Vec P){Check({P.X,P.Y,P.Z});};
+            for (double Q:{-.97,-.74,-.42,0.,.42,.74,.97})
+                for (double Z:{24.,28.,37.,44.,53.,57.}) Vertex(Body::Skirt(true,Q,Z));
+            for (double Q:{-.98,-.7,-.52,-.436,-.4,-.2,0.,.2,.4,.436,.52,.7,.98})
+                for (double T:{.03,.18,.27,.32,.45,.55,.63,.69,.79,.85,.88,.94,.97,.99})
+                {
+                    const auto P=Body::TailPoint(Q,T);
+                    if (T>=.79 && std::hypot(Q/.419,(T-.745)/.059)>1.)
+                        assert(std::abs(PosadkaFleetFilm::Detail::LanosRear({P.X,P.Y,P.Z})+P.X)<.01);
+                    // Под номером видим сам знак. Вокруг него проверяем
+                    // утопленную штамповку и возврат на внешний лист.
+                    if (std::abs(P.Y)<=26. && std::abs(P.Z-78.2)<=5.6) continue;
+                    if (std::hypot(Q/.419,(T-.745)/.059)>1.) Vertex(P);
+                }
+            for (double Along:{-.72,-.5,0.,.5,.72})
+                Vertex(Body::TailPoint(.419*Along,.745,3.08+.69*(1.-Along*Along)));
+            for (double Y:{-25.,0.,25.}) for (double Z:{73.,78.2,83.4}) Check({-195.25,Y,Z});
+        }
         if (Id==PosadkaLineup::Kalina)
         {
             namespace Shell=PosadkaBake::KalinaShape;

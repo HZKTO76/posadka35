@@ -251,6 +251,78 @@ void IndependentParts(const Catalog& Source,int Model)
     assert(!F.Menu.FactoryHubs && F.Mesh(*F.Menu.Find("disc"),0).empty());
 }
 
+void LanosHatch(const Catalog& Source)
+{
+    constexpr int Id=PosadkaLineup::Lanos;
+    static_assert(FleetWheels::BodyIndex(Id)==Id && PosadkaLineup::PressedDisc(Id) &&
+                  PosadkaLineup::CustomHubs(Id) && !PosadkaLineup::SamaraRim(Id));
+    const auto Hub=[](int K)
+    {
+        const auto P=PosadkaLineup::Hub(K,Id);
+        return Vec{P.Y,P.Z,P.X}*.01;
+    };
+    FleetWheels F;
+    auto& C=F.Menu;
+    for (bool Original:{true,false})
+    {
+        // Если внешней моделью заменили 2114, у T100 всё равно свои панели и ступицы.
+        assert(F.Init(Source,3,Hub(1),Hub(3),false,false,false,Id,Original));
+        assert(C.FactoryHubs && C.FactorySize==2 && !C.FactoryAlloy && C.FactoryTint<0);
+        assert(C.HasBodyKit() && C.PairedHeadlights() && !C.SedanSpoiler());
+        assert(C.Find("rimSize")->Options[0].Name=="Штатный R13");
+        const auto& Stock=C.Find("rims")->Options[0];
+        assert(Stock.Description.find("4×100")!=std::string::npos &&
+               Stock.Description.find("175/70 R13")!=std::string::npos);
+        assert((C.WheelCenters[0]-Vec{119.,70.25,28.08}).Length()<1.e-6);
+        assert((C.WheelCenters[1]-Vec{-133.,71.25,28.08}).Length()<1.e-6);
+        const auto Check=[&](int Changed=-1)
+        {
+            for (int K=0;K<4;++K)
+            {
+                for (int Size=0;Size<4;++Size)
+                    assert(Stock.BySize[Size][K]==PosadkaFactory::Daewoo(false,K,Size));
+                if (K/2==Changed)
+                {
+                    assert(F.Mesh(*C.Find("rims"),K)==C.Find("rims")->Options[4].BySize[0][K]);
+                    continue;
+                }
+                assert(F.Original(K/2) && C.Lateral(K,false)==0. && C.Lateral(K,true)==0.);
+                assert(F.Mesh(*C.Find("rims"),K)==(K%2 ? "stock_lanos_rim2_r" : "stock_lanos_rim2_l"));
+                assert(PosadkaFactory::PressedTyre(Id,K)==(K%2 ? "stock_lanos_tyre_r" : "stock_lanos_tyre_l"));
+                assert(F.Mesh(*C.Find("disc"),K)==PosadkaFactory::Brake("torp",K));
+                assert(F.Mesh(*C.Find("caliper"),K).empty() && F.Mesh(*C.Find("tyre"),K).empty());
+            }
+        };
+        Check();
+        for (int A:{0,1})
+        {
+            C.Target=A ? Axle::Rear : Axle::Front;
+            C.Focus(C.SectionOf("rims"));
+            C.Pick(4);
+            Check(A);
+            C.Comparing=true;
+            Check();
+            C.Comparing=false;
+            C.Do(Action::Apply);
+            for (const auto Key:{"kit","headlights"})
+            {
+                C.Focus(C.SectionOf(Key));
+                C.Pick(2-A);
+                Check(A);
+                C.Do(Action::Apply);
+            }
+            C.Focus(C.SectionOf("rims"));
+            F.PreviewStock();
+            Check();
+            C.Do(Action::Apply);
+            C.Close();
+            F.Commit();
+            Check();
+            assert(C.Installed.at("headlights")==2-A && C.Installed.at("grille")==2-A);
+        }
+    }
+}
+
 void ClassicSedans(const Catalog& Source)
 {
     FleetWheels F;
@@ -683,6 +755,7 @@ int main()
     CheckProfile(Source);
     CheckEnamel(Source);
     ClassicSedans(Source);
+    LanosHatch(Source);
     assert(Source.Installed==Installed && Source.Find("rims")->Options[0].Name!="Заводские");
-    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2103/2105/2106/2107 steel wheels and 2106 override\n";
+    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2103/2105/2106/2107 steel wheels, Lanos R13 and imports\n";
 }

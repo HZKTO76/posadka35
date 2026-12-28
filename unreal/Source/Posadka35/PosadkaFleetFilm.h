@@ -539,6 +539,43 @@ inline double PrioraEnd(const Skin& B,Vec P,bool Front)
     return std::lerp(X,207.53,Pocket);
 }
 
+inline double LanosRear(Vec P)
+{
+    const double A=std::abs(P.Y);
+    if (P.Z<59.)
+    {
+        const double Fall=Smooth(33.,24.,P.Z),Q=std::min(1.,A/(70.-1.7*Fall));
+        return 202.4-8.*Q*Q-3.17*Fall-4.32*Smooth(51.,59.,P.Z)-.34*Smooth(2.2,.14,std::abs(P.Z-37.));
+    }
+    // У TailPoint высота центра выше краёв. Возвращаемся к исходному
+    // сечению крыла, чтобы найти поперечный радиус и загиб под стеклом.
+    // Производные Shell::Upper у нижнего угла стойки. Тот же
+    // заворот последних 70 мм нужен и при попадании курсора в дверь.
+    constexpr double Rise=131.56-98.5+3.4*PosadkaOrbit::Pi;
+    constexpr double Dx=(66.+5.*PosadkaOrbit::Pi-10.8)/Rise-5.6/9.;
+    constexpr double Dy=(60.5-67.+2.46*PosadkaOrbit::Pi)/Rise;
+    const auto Roll=[](double Z)
+    {
+        const double V=Fraction(85.,92.,Z);
+        return (Z-92.)*V*V*V;
+    };
+    double Z=std::min(92.,P.Z),Q=0.;
+    for (int I=0;I<6;++I)
+    {
+        Q=std::min(1.,A/(70.-3.*Smooth(73.,92.,Z)+Dy*Roll(Z)));
+        const double Height=Z+6.5*Smooth(64.,92.,Z)+1.5*Fraction(59.,92.,Z)*(1.-Q*Q);
+        Z=std::clamp(Z+.8*(P.Z-Height),59.,92.);
+    }
+    const double Curl=Fraction(83.,92.,Z),T=Fraction(59.,92.,Z);
+    const double Sheet=197.-8.*Q*Q-2.8*Curl*Curl-Dx*Roll(Z);
+    const double Pocket=Smooth(.481,.407,Q)*Smooth(.195,.328,T)*Smooth(.766,.656,T);
+    // Снаружи ниши видны знак и выпуклая планка подсветки.
+    const double Plate=Smooth(27.,26.,A)*Smooth(6.6,5.6,std::abs(P.Z-78.2));
+    const double U=Q/.419,V=(T-.745)/.059;
+    const double Handle=Smooth(1.,.62,U*U+V*V)*(3.08+.69*(1.-U*U));
+    return std::lerp(Sheet,std::lerp(193.,195.25,Plate),Pocket)+Handle;
+}
+
 inline double End(const Skin& B,Vec P,bool Front,int Id)
 {
     if (Id==PosadkaLineup::Priora) return PrioraEnd(B,P,Front);
@@ -662,7 +699,7 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
     }
     if (Id==PosadkaLineup::Tico && Front)
         return B.Front-6.8*T-3.19*W*W-2.32*std::pow(W,10.)-6.42*Smooth(54.,70.,P.Z);
-    if (Id==PosadkaLineup::Lanos) return (Front ? B.Front : B.Rear)-5.4*T-(Front ? 13.2 : 6.2)*W*W;
+    if (Id==PosadkaLineup::Lanos) return Front ? B.Front-5.4*T-13.2*W*W : LanosRear(P);
     return (Front ? B.Front : B.Rear)-4.*W*W*W-4.*T;
 }
 }

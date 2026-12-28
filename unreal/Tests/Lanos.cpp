@@ -30,6 +30,36 @@ std::vector<std::uint8_t> Read(const fs::path& File,std::vector<FSection>& Parts
 using Skins=std::array<std::vector<Vec>,15>;
 using Counts=std::array<unsigned,27>;
 
+// Заднее крыло и стойка запекаются отдельными участками сетки.
+// Проверяем совпадение пар позиций и нормалей, а также сам профиль.
+// Одинаковые нормали сами по себе могли бы скрыть перелом металла.
+void CheckQuarter(const FRefinedSection& Metal)
+{
+    using namespace Lanos;
+    for (int S:{-1,1}) for (int I=0;I<=86;++I)
+    {
+        const double X=I<=64 ? -End+I : std::lerp(BackHub,C-Gap,(I-64.)/22.);
+        const Vec P=Shell::Skin(S,X,Waist);
+        Vec Normal{};
+        int Found=0;
+        for (const auto& V:Metal.Vertices)
+        {
+            const Vec Off=Point(V)-P;
+            if (Off.Dot(Off)>1.e-8) continue;
+            Vec N{V.Normal[0],V.Normal[1],V.Normal[2]};
+            if (Found++) assert(N.Dot(Normal)>.999999);
+            Normal=N;
+        }
+        assert(Found>=2);
+        const auto Below=P-Shell::Skin(S,X,Waist-.01);
+        const double Q=(C-X)/(C+End);
+        const double X1=std::lerp(Shell::BackCut(.0002),Shell::Post(true,.0002),Q);
+        const auto Above=Shell::Upper(S,X1,.0002)-P;
+        assert(std::abs(Below.Unit().Dot(Normal))<.006);
+        assert(std::abs(Above.Unit().Dot(Normal))<.006);
+    }
+}
+
 Counts Check(const fs::path& Root,int Panel,Skins& Mesh)
 {
     std::vector<FSection> Parts,Wheel;
@@ -68,6 +98,7 @@ Counts Check(const fs::path& Root,int Panel,Skins& Mesh)
         Count[S.Material]=S.NumIndices/3;
         assert(M.View(S.Material).Vertices==S.Vertices && M.View(S.Material).Indices==S.Indices);
         assert(M.Vertices.size()==S.NumVertices && M.Indices.size()==S.NumIndices);
+        if (Panel==0 && S.Material==17) CheckQuarter(M);
         for (const auto& V:M.Vertices)
         {
             const auto [X,Y,Z]=Point(V);
@@ -114,31 +145,36 @@ void CheckMetal(const Skins& Mesh)
         return std::any_of(Mesh[K].begin(),Mesh[K].end(),[&](Vec Q)
             {return (P-Q).Dot(P-Q)<1.e-6;});
     };
-    // Рамки и уплотнители имеют общую границу при разной разбивке кузова.
-    for (int J=0;J<=52;++J)
+    // У лобового стекла общий край с крышей. По трём сторонам
+    // подвижной двери оставлен зазор между отгибом и проёмом.
+    const auto Hatch=[&](double U,double T)
     {
-        for (bool Back:{false,true})
-        {
-            const auto Sample=Car::Screen(Back,J/52.,1.);
-            assert(Find(0,Sample));
-            if (Back) assert(Find(14,Sample));
-        }
+        const auto Fixed=Car::Screen(true,U,T),Moving=Car::Pane(true,U,T,-1.,0.);
+        assert(Find(0,Fixed) && Find(14,Moving));
+        const double Distance=std::sqrt((Fixed-Moving).Dot(Fixed-Moving));
+        assert(Distance>.25 && Distance<.82);
+    };
+    for (int J=0;J<=104;++J)
+    {
+        const double U=J/104.;
+        assert(Find(0,Car::Screen(false,U,1.)));
+        Hatch(U,1.);
     }
     for (int I:{0,1})
     {
         const int S=2*I-1;
-        for (int J=0;J<=22;++J)
+        for (int J=0;J<=50;++J)
         {
-            const auto Corner=Car::TailPoint(S,J/22.);
-            const auto Wing=Car::Skin(S,-197.,std::lerp(59.,92.,J/22.));
+            const double Z=J<=22 ? std::lerp(59.,85.,J/22.) : 85.+.25*(J-22);
+            const auto Corner=Car::TailPoint(S,(Z-59.)/33.);
+            const auto Wing=Car::Skin(S,-197.,Z);
             assert((Wing-Corner).Dot(Wing-Corner)<1.e-10);
             assert(Find(0,Corner));
         }
-        for (int J=0;J<=32;++J)
+        for (int J=0;J<=64;++J)
         {
-            const double T=J/32.;
-            const auto P=Car::Screen(true,I,T);
-            assert(Find(0,P) && Find(14,P));
+            const double T=J/64.;
+            Hatch(I,T);
             const auto Q=Car::Screen(false,I,T);
             assert(Find(0,Q) && Find(10+I,Q));
             assert(Find(10+I,Car::Upper(S,Car::Divider(T)+.18,T)));

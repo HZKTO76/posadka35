@@ -11,6 +11,8 @@ using namespace PosadkaStyle;
 using PosadkaSamara::Setup;
 using PosadkaSamara::Parts;
 constexpr int Priora=PosadkaLineup::Priora;
+constexpr int Lanos=PosadkaLineup::Lanos;
+constexpr int Bodies[]={1,2,3,4,5,7,10,11,12,13,14,15,16,21,Lanos};
 constexpr int Niva=PosadkaNiva::Model,Matiz=PosadkaLineup::Matiz,Kalina=PosadkaLineup::Kalina;
 
 PosadkaOrbit::Vec Centre(int Id,int Wheel)
@@ -42,7 +44,7 @@ void Select(FleetWheels& F,const char* Name,int Value)
     C.Close();
 }
 
-void CheckShop(const Catalog& Source,int Id)
+int CheckShop(const Catalog& Source,int Id)
 {
     FleetWheels F;
     Init(F,Source,Id);
@@ -56,6 +58,42 @@ void CheckShop(const Catalog& Source,int Id)
     assert(bool(Optics)==bool(Pair) && C.Installed.count("headlights")==Pair);
     if (Optics) assert(!Optics->Wheel() && Optics->Options.size()==3 && C.Installed.at("headlights")==0);
     assert(C.Find("kit")->Options.size()==3);
+    if (Id==Lanos)
+    {
+        static_assert(Lanos==23 && PosadkaLineup::Year[Lanos]==1998);
+        static_assert(PosadkaLineup::SamaraKit(Lanos,false) && PosadkaSamara::Paired(Lanos) &&
+                      !PosadkaSamara::HasSpoiler(Lanos) && !PosadkaLineup::SamaraRim(Lanos));
+        assert(!C.Find("spoiler") && !C.SedanSpoiler() && Optics && Optics->Name=="Блок-фары");
+        assert(Optics->Options.front().Brand=="LANOS T100" && C.Find("kit")->Name=="Комплекты Lanos");
+        assert(Optics->Options[1].Description.find("гранёные")!=std::string::npos);
+        assert(Optics->Options[2].Description.find("световод")!=std::string::npos);
+        assert(C.Find("fbumper")->Options[1].Description.find("овальные")!=std::string::npos);
+        assert(C.Find("fbumper")->Options[2].Description.find("круглые")!=std::string::npos);
+        assert(C.Find("rbumper")->Options[0].Description.find("пятой двери")!=std::string::npos);
+        assert(C.Find("grille")->Options[2].Description.find("красной")!=std::string::npos);
+        const auto Light=PosadkaLineup::Layout(Id).Light;
+        assert(Light.X>194.4 && Light.Y==44.38 && Light.Z==60.68);
+        for (int Style:{-1,0,1,2,3})
+        {
+            const bool Fog=Style==1 || Style==2;
+            assert(PosadkaSamara::HasFog(Id,Style)==Fog);
+            const auto P=PosadkaSamara::FogPosition(Id,Style);
+            if (!Fog) { assert(P.X==0. && P.Y==0. && P.Z==0.); continue; }
+            assert(P.X>(Style==1 ? 193.1 : 191.3) && P.X<204.);
+            assert(P.Y==(Style==1 ? 52.8 : 56.) && P.Z==(Style==1 ? 28.8 : 28.4));
+            assert(PosadkaSamara::FogColor(Id,Style)==PosadkaSamara::FogColor(Kalina,1));
+        }
+        for (int K=0;K<15;++K)
+        {
+            const bool Swap=K==2 || K==3 || K==5 || K==6 || K==7;
+            assert(bool(PosadkaSamara::ForPanel(Id,K))==Swap);
+            for (int Style:{0,1,2})
+            {
+                const auto Name="panel_lanos_"+std::to_string(K)+(Style ? "_style"+std::to_string(Style) : "");
+                assert(PosadkaSamara::Asset(Id,K,Style)==(Swap ? Name : ""));
+            }
+        }
+    }
     if (Id==PosadkaLineup::Troyka)
     {
         static_assert(PosadkaLineup::ClassicStyle(21) && !PosadkaLineup::ClassicSedan(21) &&
@@ -222,6 +260,7 @@ void CheckShop(const Catalog& Source,int Id)
         assert(C.Installed==Expected && C.WheelLacquer==Coats);
     }
     assert(F.Encode()==V2);
+    int Count=0;
     for (int Wing=0;Wing<(C.SedanSpoiler() ? 3 : 1);++Wing)
     for (int Light=0;Light<(Optics ? 3 : 1);++Light)
     for (int I=0;I<27;++I)
@@ -258,8 +297,11 @@ void CheckShop(const Catalog& Source,int Id)
         assert(Copy.Menu.Installed==Expected && Copy.Menu.WheelLacquer==Coats);
         Copy.Commit();
         assert(Copy.Encode()==Saved);
+        ++Count;
     }
     assert(F.Restore(V2) && !C.Editing && C.Draft==Stock && C.Installed==Stock);
+    if (Id==Lanos) assert(Count==81);
+    return Count;
 }
 
 std::string Signed(std::string Bytes)
@@ -552,6 +594,68 @@ void CheckLights(const Catalog& Source)
     assert(F.Encode()==Stock);
 }
 
+void LanosProfile(const Catalog& Source)
+{
+    // Колёса обеих машин лежат в строке torp. При смене кузова SelectCar
+    // читает отдельный файл FleetWheels_lanos, у 2114 остаётся общий.
+    static_assert(PosadkaSamara::ProfileSlot(Lanos,PosadkaLineup::Cars[Lanos].Base)==3);
+    FleetWheels F;
+    Init(F,Source,3);
+    Select(F,"kit",1);
+    Select(F,"rims",9);
+    const auto Common=F.Encode();
+    F={};
+    Init(F,Source,Lanos,false);
+    Select(F,"rims",4);
+    F.Menu.WheelLacquer[2]={0x596173,{40,25,17}};
+    F.Commit();
+    const auto Old=F.Encode();
+    assert(Old.starts_with("P35WHEELS 2\n") && Old.find("torp 4 ")!=Old.npos);
+    Select(F,"headlights",1);
+    Select(F,"kit",2);
+    Select(F,"rbumper",1);
+    const auto Edited=F.Encode();
+    assert(Edited.find("samara lanos 2 1 2\nheadlights lanos 1\nend ")!=Edited.npos);
+    for (int Id:{3,Lanos,3,Lanos})
+    {
+        F={};
+        const auto& Data=Id==3 ? Common : Edited;
+        assert(F.Restore(Data));
+        Init(F,Source,Id);
+        const auto& B=F.Menu.Installed;
+        assert(B.at("rims")==(Id==3 ? 9 : 4) && B.at("grille")==(Id==3 ? 1 : 2));
+        assert(B.at("rbumper")==1 && F.Menu.PairedHeadlights()==(Id==Lanos));
+        if (Id==Lanos) assert(B.at("headlights")==1 && F.Menu.WheelLacquer[2].Tint==0x596173);
+        F.Commit();
+        assert(F.Encode()==Data);
+    }
+    Select(F,"kit",0);
+    Select(F,"headlights",0);
+    assert(F.Encode()==Old);
+    // В общем профиле v7 строки разных кузовов также независимы.
+    Init(F,Source,21);
+    assert(F.Restore(Common));
+    Select(F,"spoiler",1);
+    const auto Before=F.Encode();
+    Init(F,Source,Lanos);
+    assert(F.Restore(Before) && !F.Menu.Installed.at("grille") && !F.Menu.Installed.at("headlights"));
+    Select(F,"kit",2);
+    Select(F,"headlights",2);
+    const auto V7=F.Encode();
+    assert(V7.starts_with("P35WHEELS 7\n"));
+    assert(V7.find("samara torp 1 1 1\nsamara lanos 2 2 2\nheadlights lanos 2\nspoiler vaz2103 1\nend ")!=V7.npos);
+    assert(F.Restore(V7));
+    for (auto Bad:{"headlights lanos 3","headlights lanos 2\nheadlights lanos 1","spoiler lanos 2"})
+        assert(!F.Restore(Signed(V7.substr(0,V7.find("headlights "))+Bad+"\n")) && F.Encode()==V7);
+    Init(F,Source,3);
+    assert(!F.Menu.PairedHeadlights() && F.Menu.Installed.at("grille")==1);
+    Init(F,Source,Lanos,false);
+    assert(F.Menu.PairedHeadlights() && F.Menu.Installed.at("grille")==2 && F.Menu.Installed.at("headlights")==2);
+    Select(F,"kit",0);
+    Select(F,"headlights",0);
+    assert(F.Encode()==Before);
+}
+
 void KalinaProfile(const Catalog& Source)
 {
     // Пятая версия уже могла содержать колёса granit и обвесы
@@ -711,7 +815,7 @@ void Replacement(const Catalog& Source)
     for (const auto& P:Parts) assert(Copy.Menu.Installed.at(P.Id)==2);
     assert(Copy.Menu.Installed.at("rims")==4 && Copy.Menu.Installed.at("rims.rear")==0);
     assert(Copy.Menu.WheelLacquer==C.WheelLacquer);
-    for (int Id:{7,10,11,12,13,14,15,16,21})
+    for (int Id:{7,10,11,12,13,14,15,16,21,Lanos})
     {
         Init(Copy,Source,Id,false);
         Select(Copy,"kit",1);
@@ -768,7 +872,7 @@ void Maximum(const Catalog& Source)
     Select(F,"expedition",1);
     Init(F,Source,Matiz);
     for (const auto& P:PosadkaMatiz::Parts) Select(F,P.Id,P.Count-1);
-    for (int Id:{1,2,3,4,5,7,10,11,12,13,14,15,16,21})
+    for (int Id:Bodies)
     {
         Init(F,Source,Id);
         Select(F,"kit",2);
@@ -778,10 +882,10 @@ void Maximum(const Catalog& Source)
     const auto Profile=F.Encode();
     assert(Profile.starts_with("P35WHEELS 7\n"));
     FleetWheels Copy;
-    assert(Profile.size()>1408 && Profile.size()<=FleetWheels::MaxBytes);
+    assert(Profile.size()>1450 && Profile.size()<=FleetWheels::MaxBytes);
     assert(Copy.Restore(Profile) && Copy.Encode()==Profile);
     assert(!Copy.Restore(std::string(FleetWheels::MaxBytes+1,'x')) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 2052 combinations, v1-v7, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"v1-v7, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 
@@ -789,9 +893,13 @@ int main()
 {
     PosadkaStickers::Editor Stamps;
     const auto Source=PosadkaFixture::Read(Stamps);
-    for (int Id:{1,2,3,4,5,7,10,11,12,13,14,15,16,21}) CheckShop(Source,Id);
+    int Count=0;
+    for (int Id:Bodies) Count+=CheckShop(Source,Id);
+    assert(Count==2133);
+    std::cout<<"Samara style: "<<Count<<" combinations, ";
     CheckProfiles(Source);
     CheckLights(Source);
+    LanosProfile(Source);
     KalinaProfile(Source);
     PrioraProfile(Source);
     OldTorp<PosadkaLineup::Eleven>(Source);

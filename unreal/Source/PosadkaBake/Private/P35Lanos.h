@@ -4,6 +4,16 @@
 #pragma once
 #include "P35Niva.h"
 
+namespace PosadkaBake::LanosNose
+{
+using namespace Niva;
+inline constexpr Surface Seat{1,0x040405,.72f,.01f},Obsidian{1,0x121518,.36f,.34f},Graphite{1,0x22282c,.39f,.53f},
+    Wire{1,0x42494e,.32f,.49f},Nickel{1,0x91999d,.27f,.84f},Silver{1,0xd1d4d6,.19f,.88f},
+    Foil{1,0xe6e8e6,.16f,.76f},Guide{1,0xdde8eb,.18f,.25f},
+    Copper{1,0x992b01,.24f,.4f},Cherry{1,0x9a0603,.31f,.24f},Enamel{1,0x061022,.20f,.25f};
+
+}
+
 namespace PosadkaBake::Lanos
 {
 using namespace Niva;
@@ -27,15 +37,49 @@ struct Shell : Niva::Car
              - (X>0. ? 14.55 : 12.55)*Turn(X);
     }
     static double Rise(double X) {return 6.5*Smooth(50.,-End,X);}
-    static double Bend(double X) {return (X>0 ? -17. : 8.)*Turn(X);}
+    static double Bend(double X)
+    {
+        if (X>=-End+12.) return (X>0 ? -17. : 8.)*Turn(X);
+        // Касательная наружной четверти повторяет дугу под задним
+        // фонарём. Поправка и её производная сходят к нулю до арки.
+        const double D=X+End;
+        return 8.*Turn(X)-.284*D*std::pow(1.-D/12.,2.);
+    }
     static double Curl(double X,double Z)
     {
         const double T=std::clamp((Z-83.)/9.,0.,1.);
         return 2.8*T*T*Smooth(-171.,-End,X);
     }
+    static Vec PillarSlope(int S,double X)
+    {
+        constexpr double H=.00001;
+        const double Q=(C-X)/(C+End);
+        const auto D=Upper(S,std::lerp(BackCut(H),Post(true,H),Q),H)-Upper(S,X,0.);
+        return D*(1./D.Z);
+    }
+    // У кромок двух сеток односторонние разности дают разные блики.
+    // Берём производные по общему сечению крыла и стойки.
+    static void ShoulderNormal(FVertex& V,int S,double X)
+    {
+        const auto Along=Upper(S,X+.001,0.)-Upper(S,std::max(-End,X-.001),0.);
+        const auto N=PillarSlope(S,X).Cross(Along).Unit()*S;
+        V.Normal[0]=float(N.X); V.Normal[1]=float(N.Y); V.Normal[2]=float(N.Z);
+    }
     static Vec Skin(int S,double X,double Z,double Lift=0.)
     {
-        return {X+Bend(X)+Curl(X,Z),S*(Half(X,Z)+Lift),Z+Rise(X)*Smooth(64.,Waist,Z)};
+        Vec P{X+Bend(X)+Curl(X,Z),S*(Half(X,Z)+Lift),Z+Rise(X)*Smooth(64.,Waist,Z)};
+        if (X<C && Z>Waist-7. && Z<Waist)
+        {
+            // Последние 70 мм крыла заворачиваются к стеклу касательно
+            // стойке. Ведём образующую с постоянной долей ширины стойки.
+            constexpr double H=.00001;
+            const auto D=PillarSlope(S,X);
+            const double T=(Z-Waist+7.)/7.,W=(Z-Waist)*T*T*T;
+            const double Rate=(Curl(X,Waist)-Curl(X,Waist-H))/H;
+            P.X+=W*(D.X-Rate)*Smooth(C-Gap,-145.,X);
+            P.Y+=W*D.Y;
+        }
+        return P;
     }
     static double DoorCut(double Z) {return -95.+(C+95.)*Smooth(40.,78.,Z);}
     static double DoorX(bool Back,int Edge,double Z)
@@ -82,18 +126,28 @@ struct Shell : Niva::Car
         };
         for (int D:{-1,1})
         {
-            Grid(Paint,22,Rows+20,Right*S,[&](double U,double T)
+            const int Height=Rows+(Back ? 48 : 20);
+            const int Width=Back && D<0 ? 64 : 22;
+            Grid(Paint,Width,Height,Right*S,[&](double U,double T)
             {
-                const int K=int(std::lround(T*(Rows+20)));
+                const int K=int(std::lround(T*Height));
                 const double Phi=.5*Pi*std::min(K,Rows)/Rows;
                 const double V=std::max(K-Rows,0)/20.;
                 const double Start=Hub+D*Opening*std::cos(Phi);
                 const double Base=HubZ+Opening*std::sin(Phi);
-                const double Z=std::lerp(Base,Waist,V);
+                const double Z=!Back ? std::lerp(Base,Waist,V) : K<=Rows+20 ?
+                    std::lerp(Base,Waist-7.,V) : Waist-7.+.25*(K-Rows-20);
                 const double Limit=Back ? (D<0 ? -End : DoorCut(Z)-Gap) : (D<0 ? A+Gap : End);
                 const double X=std::lerp(Start,Limit,U);
                 return Skin(S,X,Back ? Z : std::lerp(Base,Deck(X)-Roll(X),V));
             });
+            if (Back)
+            {
+                auto& Metal=Out[Paint.Id].Vertices;
+                for (int I=0;I<=Width;++I)
+                    ShoulderNormal(Metal[Metal.size()-Width-1+I],S,
+                                   std::lerp(Hub,D<0 ? -End : C-Gap,double(I)/Width));
+            }
         }
         for (int K=0;K<2;++K)
             Grid(K ? Felt : Paint,2*Rows,K ? 6 : 2,Forward,[&](double U,double T)
@@ -130,15 +184,15 @@ struct Shell : Niva::Car
         Ring(Amber,Right*S,.004,.94,1.01,.56,Repeater,.12);
     }
 
-    // Границы бокового остекления. Скат крыши и углы пятой двери
-    // заданы на тех же образующих, что и боковые стойки.
+    // Сечение задней двери заворачивается на борт. У стойки радиус
+    // больше, чем у нитей обогрева по оси машины.
     static double Post(bool Back,double T)
     {
-        return Back ? std::lerp(-End,-131.,T)-2.15*std::sin(Pi*T) :
-                      std::lerp(A,6.,T)+1.93*std::sin(Pi*T);
+        return Back ? std::lerp(-End,-131.,T)+5.0*std::sin(Pi*T) :
+                      std::lerp(A,6.,T)+3.6*std::sin(Pi*T);
     }
-    static double Divider(double T) {return B-5.1*T;}
-    static double BackCut(double T) {return C+6.74*T+19.2*std::pow(T,3.55);}
+    static double Divider(double T) {return B-6.8*T;}
+    static double BackCut(double T) {return C+2.55*T+27.9*std::pow(T,2.65);}
     static double Crown(double X)
     {
         const double T=(X+62.5)/68.5;
@@ -146,24 +200,27 @@ struct Shell : Niva::Car
     }
     static Vec Upper(int S,double X,double T,double Lift=0.)
     {
-        // От заднего проёма к водостоку уводим целое сечение, избегая
-        // вспучивания стойки там, где торец пятой двери заворачивает на борт.
-        const double F=Smooth(0.,1.,T);
-        const double Q=std::max(0.,(BackCut(T)-X)/(BackCut(T)-Post(true,T)));
+        // Образующие идут до тех же точек, что и торец крыла (T=0)
+        // и водосток (T=1). Положение торца меняется непрерывно по высоте.
+        const double L=Post(true,T),R=Post(false,T);
+        const double Q=std::max(0.,(BackCut(T)-X)/(BackCut(T)-L));
         const double Base=std::lerp(C,-End,Q);
-        const double Y=std::lerp(Half(Base,Waist),60.5,T)+2.55*std::sin(Pi*T);
-        const double Z=std::lerp(Waist+Rise(X),Eave,T)
-            +F*(Crown(std::clamp(X,-131.,6.))-Eave);
-        const double Fall=std::max(0.,1.-T/.16);
-        return {X+Bend(Base)*(1.-T)+Curl(Base,Waist)*Fall*Fall,S*(Y+Lift),Z};
+        const double Shoulder=(1.-Q*Q)*8.6*T*std::pow(1.-T,5.);
+        const double Y=std::lerp(Half(Base,Waist),60.5,T)+2.46*std::sin(Pi*T)+Shoulder;
+        const double X0=std::lerp(-131.,6.,(X-L)/(R-L));
+        const double Z=std::lerp(Waist+Rise(X),Crown(X0),T)+3.4*std::sin(Pi*T);
+        return {X+(Bend(Base)+Curl(Base,Waist))*(1.-T),S*(Y+Lift),Z};
     }
     static Vec Screen(bool Back,double U,double T,double Lift=0.)
     {
-        const double Q=2.*U-1.,Bow=1.-Q*Q,X=Post(Back,T);
-        const auto E=Upper(1,X,T);
-        const double Radius=Back ? std::lerp(8.,3.,T) : std::lerp(9.5,4.,T);
-        return {E.X+(Back ? -1. : 1.)*(Bow*Radius+.6*Lift),Q*E.Y,
-            E.Z+Bow*std::lerp(Back ? 1.5 : 2.,5.6,T)+.8*Lift};
+        const double Q=2.*U-1.,Bow=1.-Q*Q;
+        const auto E=Upper(1,Post(Back,T),T);
+        // Пояс и крыша имеют общие рёбра со стекольной рамкой.
+        // В середине стекла плечо уходит вперёд, плоскость не ломается.
+        const double Radius=Back ? std::lerp(8.,3.,T)+(8.+Q*Q)*std::sin(Pi*T)
+                                 : std::lerp(9.5,4.,T);
+        const double Drop=Bow*(std::lerp(Back ? 1.5 : 2.,5.6,T)+2.18*T*Q*Q*(1.+Q*Q));
+        return {E.X+(Back ? -1. : 1.)*(Bow*Radius+.6*Lift),Q*E.Y,E.Z+Drop+.8*Lift};
     }
     static Vec Roof(double U,double T)
     {
@@ -171,43 +228,61 @@ struct Shell : Niva::Car
         P.Z+=Crown(std::lerp(-131.,6.,U))-Crown(6.);
         return P;
     }
+    static Vec Pane(bool Back,double U,double V,double Edge,double Lift)
+    {
+        if (Edge<0.)
+        {
+            // Вальцованная кромка накрывает проём с зазором у крыла.
+            // На передней стойке оставляем общий край с дверью.
+            if (Back) return Screen(true,.003+.994*U,.005+.988*V);
+            return Screen(false,U,V+.005*(1.-V)*(1.-std::pow(2.*U-1.,8.)));
+        }
+        const double Q=2.*U-1.;
+        const double R=Back ? 10.6*std::pow(1.-V,4.)+10.1*std::pow(V,4.)
+                            : 4.7*std::pow(1.-V,5.)+6.1*std::pow(V,5.);
+        const double T=std::lerp((Back ? .021 : .049)+.012*Edge,.975-.012*Edge,V)
+            +.0023*(1.-2.*V)*R*std::pow(Q,8.);
+        const double Margin=((Back ? 1.32 : 2.04)+Edge+R)/(2.*Upper(1,Post(Back,T),T).Y);
+        return Screen(Back,std::lerp(Margin,1.-Margin,U),T,.68*Lift);
+    }
     void GlassArea(bool Back)
     {
         const auto N=Forward*(Back ? -1. : 1.)+Up;
-        Window(N,52,[&](double U,double V,double Inset,double Lift)
-        {
-            if (Inset<0.) return Screen(Back,U,V);
-            const double R=3.25*std::pow(1.-V,9.)+4.6*std::pow(V,9.);
-            const double T=std::lerp(.023+.012*Inset,.972-.012*Inset,V)
-                +.004*(1.-2.*V)*R*std::pow(2.*U-1.,10.);
-            const double Margin=(2.65+Inset+R)/(2.*Upper(1,Post(Back,T),T).Y);
-            return Screen(Back,std::lerp(Margin,1.-Margin,U),T,.68*Lift);
-        },Seal,32);
+        Window(N,104,[&](double U,double V,double Edge,double Lift)
+            {return Pane(Back,U,V,Edge,Lift);},Black,64);
         if (Back)
         {
-            // Нити обогрева и две токопроводящие шины по краям стекла.
+            // Каждая нить идёт по поверхности стекла. Крайние точки
+            // входят в шины даже в закруглённых углах.
             for (int K=0;K<14;++K)
-                Grid({1,0x5c3222,.34f,.41f},32,1,N,[&](double U,double T)
-                    {return Screen(true,.084+.832*U,.135+.055*K+.0015*T,.018);});
+                Grid({1,0x4d281a,.34f,.41f},80,1,N,[&](double U,double T)
+                    {return Pane(true,.039+.922*U,.114+.059*K+.00125*T,2.68,-.025);});
             for (double D:{-1.,1.})
-                Grid(Barrel,1,24,N,[&](double U,double T)
-                    {return Screen(true,.5+D*(.415+.006*U),.125+.74*T,.022);});
+                Grid(Barrel,1,48,N,[&](double U,double T)
+                    {return Pane(true,.5+D*(.46+.005*U),.095+.81*T,2.68,-.005);});
         }
         for (int K=0;K<(Back ? 1 : 2);++K)
         {
-            const double Start=Back ? .117 : .076+.431*K;
+            const double Start=Back ? .139 : .067+.44*K;
             const auto At=[&](double T,double Lift)
-                {return Screen(Back,Start+.404*T,.092+.064*T,Lift);};
-            const auto Foot=Screen(Back,Start+.351,.024,1.);
-            Rod(Foot-Up,Foot+Up*.8,1.04,Black,12);
-            Rod(Foot+Up*.6,At(.51,1.22),.49,Black);
-            for (int I=0;I<14;++I) Rod(At(I/14.,.48),At((I+1)/14.,.48),.43,Dark);
-            for (int J:{-1,1}) Rod(At(.51,1.22),At(.51+J*.28,.52),.32,Seal);
+                {return Screen(Back,Start+(Back ? .36 : .415)*T,Back ? .215-.107*T : .119+.043*T,Lift);};
+            const auto Foot=Screen(Back,Back ? .5 : Start+.351,Back ? .019 : .029,.25);
+            const Vec Axis=N.Unit();
+            Rod(Foot-Axis*.5,Foot+Axis*1.34,1.09,Seal,20);
+            Rod(Foot+Axis*1.34,Foot+Axis*1.84,.81,Barrel,16);
+            Rod(Foot+Axis*1.59,At(.51,1.5),.54,Black,12);
+            for (int I=0;I<24;++I) Rod(At(I/24.,.375),At((I+1)/24.,.375),.36,Dark);
+            for (int J:{-1,1})
+            {
+                const double T=.51+J*.23;
+                Rod(At(.51,1.5),At(T,.96),.29,Black);
+                for (int I:{-1,1}) Rod(At(T,.96),At(T+I*.147,.41),.198,Seal);
+            }
         }
     }
     void SidePane(int S,bool Back)
     {
-        Window(Right*S,34,[&](double U,double V,double Inset,double Lift)
+        Window(Right*S,56,[&](double U,double V,double Inset,double Lift)
         {
             const bool Outer=Inset<0.;
             const double Top=std::pow(V,4.);
@@ -222,13 +297,19 @@ struct Shell : Niva::Car
                 R-=(Back ? 2.5 : 8.4)*Top+1.05*std::pow(1.-V,10.);
             }
             return Upper(S,std::lerp(L,R,U),T,Lift);
-        },Black,32);
-        Grid(Black,3,32,Right*S,[&](double U,double T)
-            {return Upper(S,Divider(T)+(Back ? -1 : 1)*(Gap+3.22*U),T,.13+.16*U);});
+        },Black,64);
+        Grid(Black,8,64,Right*S,[&](double U,double T)
+            {return Upper(S,Divider(T)+(Back ? -1 : 1)*(Gap+4.61*U),T,.19+.26*std::sin(Pi*U));});
         if (Back)
         {
-            Grid(Seal,3,24,Right*S,[&](double U,double T)
-                {return Upper(S,-119.6+1.78*U+18.53*T,.081+.697*T,.41);});
+            // Чёрный угол за опускным стеклом и вертикальная направляющая.
+            Grid(Black,12,42,Right*S,[&](double U,double V)
+            {
+                const double T=.043+.831*V;
+                const double X0=BackCut(T)+1.09+5.52*std::pow(V,6.);
+                const double W=1.85+11.94*(1.-V*V);
+                return Upper(S,X0+W*U,T,.39+.14*std::sin(Pi*U));
+            });
         }
     }
 
@@ -319,40 +400,235 @@ struct Shell : Niva::Car
         const double Q=Y/(Back ? 67. : 68.);
         return {Back ? -End+8.*Q*Q-D : End-17.*Q*Q+D,Y,Z};
     }
-    void Light(int S)
+    // У поворотника поверхность уходит за угол крыла. Направление
+    // обхода задаётся порядком параметров, а не одной осью для всей фары.
+    template<class Sample>
+    void Patch(Surface Mat,int W,int H,int Sign,Sample At)
     {
-        const auto N=Forward+Right*(.4*S);
-        const auto At=[&](double U,double V,double D)
-        {
-            const double X=U*(1.11-.11*U*U),Y=51.31+17.39*X+2.98*V+15.1*X*X*Smooth(0.,1.,X);
-            const double Z=61.4+1.83*X+(7.76+.19*X)*V*(1.27-.27*V*V);
-            // Оранжевый отсек заворачивает на бок крыла. Разворачиваем
-            // выпуклость рассеивателя к борту вместе с касательной листа.
-            if (Y<=68.) return Mask(false,S*(Y+.28*D*Smooth(54.,68.,Y)),Z,D);
-            const double Station=End-1.53*(Y-68.),W=Smooth(68.,79.,Y);
-            return Skin(S,Station,Z,D*(.28+.72*W))+Forward*(D*(1.-W));
-        };
-        Ring(Dark,N,.004,1.026,.27,.09,At,.14);
-        Ring(Barrel,N,.91,1.002,1.22,.16,At,.41);
-        Ring(Steel,N,.004,.933,.52,1.25,At,-.15);
-        for (int K=0;K<2;++K)
-        {
-            const auto Cell=[&](double U,double V,double D)
-                {return At((K ? .216 : -.363)+U*(K ? .151 : .352),V*(K ? .59 : .75),D);};
-            Ring(Chrome,N,.004,1.,.96,1.85,Cell,-.24);
-            Ring(Lamp,N,.004,.91,1.51,1.88,Cell,-.21);
-            Ring(White,N,.004,.302,2.02,1.62,Cell,.09);
-        }
-        const auto Flash=[&](double U,double V,double D)
-            {return At(.645+.278*U,.671*V,D);};
-        Ring(Amber,N,.003,1.,2.23,1.92,Flash);
-        for (int K=0;K<14;++K)
-        {
-            const double U=K*.091-.82,T=std::sqrt(.817-U*U);
-            Rod(At(U,-T,1.98),At(U,T,1.98),.069,White,6);
-        }
-        Ring(Lens,N,.004,.947,2.56,1.51,At,.26);
+        const auto A0=At(0.,0.);
+        const auto N=(At(1./W,0.)-A0).Cross(At(0.,1./H)-A0);
+        Grid(Mat,W,H,N*Sign,At);
     }
+    static void Tint(FVertex& V,Surface Mat)
+    {
+        V.Color[0]=std::uint8_t(Mat.RGB>>16);
+        V.Color[1]=std::uint8_t(Mat.RGB>>8);
+        V.Color[2]=std::uint8_t(Mat.RGB);
+        V.UV[0]=-12.f-Mat.R;
+        V.UV[1]=-12.f-Mat.M;
+    }
+    struct Moulding {double R,D;Surface Mat;};
+    template<class Sample,std::size_t Count>
+    void Profile(int Sign,int W,Sample At,const Moulding (&Rows)[Count])
+    {
+        auto& M=Out[1];
+        const auto Start=M.Vertices.size();
+        Patch(Black,W,int(Count)-1,Sign,[&](double U,double V)
+        {
+            const auto L=Rows[std::lround((Count-1)*V)];
+            return At(L.R*std::cos(2.*Pi*U),L.R*std::sin(2.*Pi*U),L.D);
+        });
+        for (auto J=Start;J<M.Vertices.size();++J)
+            Tint(M.Vertices[J],Rows[(J-Start)/(W+1)].Mat);
+    }
+
+    // Общая вершина на оси исключает полюс из совпадающих треугольников.
+    // Для стекла и излучателя задаём непрерывные плоские UV без шва.
+    template<class Sample>
+    void Disc(Surface Mat,int Sign,int W,int H,Sample At)
+    {
+        auto& M=Out[Mat.Id];
+        const auto Start=M.Vertices.size();
+        const auto UV=[&](double U,double V)
+        {
+            const double R=1.-.963*V;
+            return Vec{R*std::cos(2.*Pi*U),R*std::sin(2.*Pi*U),R};
+        };
+        Patch(Mat,W,H,Sign,[&](double U,double V)
+        {
+            const auto P=UV(U,V);
+            return At(P.X,P.Y,P.Z);
+        });
+        if (Mat.Id!=1) for (auto J=Start;J<M.Vertices.size();++J)
+        {
+            const auto K=J-Start;
+            const auto P=UV(double(K%(W+1))/W,double(K/(W+1))/H);
+            M.Vertices[J].UV[0]=float(.5+.5*Sign*P.X);
+            M.Vertices[J].UV[1]=float(.5-.5*P.Y);
+        }
+        const auto Centre=Id(M.Vertices.size());
+        auto C0=M.Vertices.back();
+        const auto P=At(0.,0.,0.);
+        const auto N=(At(.001,0.,.001)-P).Cross(At(0.,.001,.001)-P).Unit()*Sign;
+        C0.Position[0]=float(P.X); C0.Position[1]=float(P.Y); C0.Position[2]=float(P.Z);
+        C0.Normal[0]=float(N.X); C0.Normal[1]=float(N.Y); C0.Normal[2]=float(N.Z);
+        if (Mat.Id!=1) C0.UV[0]=C0.UV[1]=.5f;
+        M.Vertices.push_back(C0);
+        for (Id I=Centre-W-1;I+1<Centre;++I)
+            M.Indices.insert(M.Indices.end(),{Centre,I+Id(Sign>0),I+Id(Sign<0)});
+    }
+
+    // Та же линия посадки, что у Shell::Light. До Y=68 см отсчёт
+    // вылета идёт от маски. Далее его направление переходит в боковое.
+    static Vec Beam(int S,double U,double V,double D)
+    {
+        const double X=U*(1.11-.11*U*U),Y=51.31+17.39*X+2.98*V+15.1*X*X*Smooth(0.,1.,X);
+        const double Z=61.4+1.83*X+(7.76+.19*X)*V*(1.27-.27*V*V);
+        if (Y<=68.) return Mask(false,S*Y,Z,D)+Right*(S*.28*D*Smooth(54.,68.,Y));
+        const double Station=Lanos::End-1.53*(Y-68.),W=Smooth(68.,79.,Y);
+        return Skin(S,Station,Z,D*(.28+.72*W))+Forward*(D*(1.-W));
+    }
+
+    template<class Sample>
+    void Mirror(int S,Sample At,double Inside,double Depth,int Flutes)
+    {
+        using namespace LanosNose;
+        auto& M=Out[1];
+        const auto Start=M.Vertices.size();
+        const int W=Flutes*2;
+        Patch(Chrome,W,10,S,[&](double U,double V)
+        {
+            const double R=std::lerp(1.,Inside,V),A0=2.*Pi*U;
+            const double Facet=std::cos(Flutes*A0)*std::cos(5.*Pi*V);
+            return At(R*std::cos(A0),R*std::sin(A0),Depth+.62*R*R+.059*Facet);
+        });
+        for (auto J=Start;J<M.Vertices.size();++J)
+        {
+            const int I=int(J-Start);
+            Tint(M.Vertices[J],(I%(W+1)+I/(W+1)/2)%2 ? Nickel : Foil);
+        }
+    }
+
+    void Reflector(int S,bool Main,bool Sport)
+    {
+        using namespace LanosNose;
+        const auto Cell=[&](double U,double V,double D)
+        {
+            return Beam(S,(Main ? -.363 : .216)+(Main ? .322 : .156)*U,(Main ? .618 : .498)*V,D);
+        };
+        const bool Projector=Main && Sport;
+        const Surface Edge=Sport ? Graphite : Chrome;
+        const Moulding Cup[]={{1.04,.32,Black},{1.031,1.04,Edge},{.996,1.33,Silver},
+            {.952,1.38,Edge},{.915,1.22,Nickel},{.87,1.09,Steel}};
+        Profile(S,56,Cell,Cup);
+        if (Projector)
+        {
+            const Moulding Bezel[]={{.919,1.19,Graphite},{.88,1.24,Obsidian},{.826,1.63,Wire},
+                {.782,1.76,Nickel},{.75,1.79,Foil},{.701,1.74,Steel},{.683,1.58,Black},
+                {.617,1.43,Dark},{.589,1.59,Chrome},{.57,1.68,White},
+                {.53,1.65,Nickel},{.491,1.52,Black},{.46,1.13,Seal}};
+            Profile(S,64,Cell,Bezel);
+            Disc(Lamp,S,48,9,[&](double U,double V,double R)
+                {return Cell(U*.487,V*.487,1.34+.94*std::sqrt(1.-.96*R*R));});
+        }
+        else
+        {
+            Mirror(S,Cell,.61,.55,Main ? 28 : 20);
+            Disc(Lamp,S,40,6,[&](double U,double V,double R)
+                {return Cell(U*.718,V*.718,.87+.35*R*R);});
+            const Moulding Cap[]={{.21,.78,Steel},{.227,1.31,Nickel},{.204,1.53,Foil},{.166,1.56,Chrome}};
+            Profile(S,24,Cell,Cap);
+            Disc(Silver,S,24,3,[&](double U,double V,double R)
+                {return Cell(U*.166,V*.166,1.56+.14*(1.-R*R));});
+            // Ножка экрана лампы закреплена на нижней части отражателя.
+            Patch(Nickel,3,5,S,[&](double U,double V)
+                {return Cell((U-.5)*.084,-.98+.86*V,1.36+.052*std::sin(Pi*U));});
+        }
+    }
+
+    void Indicator(int S,bool Sport,bool Factory)
+    {
+        using namespace LanosNose;
+        const auto Bay=[&](double U,double V,double D)
+            {return Beam(S,.646+.217*U,.016+.449*V,D);};
+        const Moulding Cup[]={{1.027,.35,Dark},{1.01,1.08,Sport ? Graphite : Nickel},
+            {.97,1.24,Chrome},{.934,1.25,Sport ? Wire : Silver},{.88,1.16,Nickel}};
+        Profile(S,48,Bay,Cup);
+        Mirror(S,Bay,.16,.59,22);
+        const auto Bulb=[&](double U,double V,double D){return Bay(-.094+.303*U,.384*V,D);};
+        const Moulding Socket[]={{1.1,.54,Black},{1.06,1.19,Chrome},{.91,1.26,Steel},{.88,1.19,Copper}};
+        Profile(S,32,Bulb,Socket);
+        Disc(Amber,S,32,6,[&](double U,double V,double R)
+            {return Bulb(.913*U,.913*V,1.16+.77*std::sqrt(1.-.971*R*R));});
+        if (Factory)
+        {
+            // Янтарная вставка под прозрачным колпаком. Отражатель
+            // просвечивает между рёбрами на наружной дуге.
+            constexpr Surface Honey{1,0xea7607,.235f,.16f},TurnLip{1,0x883005,.32f,.23f};
+            const Moulding Rim[]={{1.005,1.18,TurnLip},{.986,1.48,Copper},{.928,1.52,Honey}};
+            Profile(S,64,Bay,Rim);
+            Disc(Honey,S,72,14,[&](double U,double V,double R)
+                {return Bay(.952*U,.952*V,1.99-.51*R*R);});
+            for (int I=-10;I<=10;++I)
+            {
+                const double AxisU=I*.085,H=std::sqrt(.811-AxisU*AxisU);
+                Patch(I%3 ? Amber : Copper,4,24,S,[&](double U,double V)
+                {
+                    const double Y=AxisU+.058*(U-.5),Z=H*(2.*V-1.);
+                    return Bay(Y,Z,2.002-.555*(Y*Y+Z*Z)+.057*std::sin(Pi*U));
+                });
+            }
+            return;
+        }
+        for (int I=-6;I<=6;++I)
+        {
+            const double Y=I*.127,H=std::sqrt(.81-Y*Y);
+            Patch(White,2,20,S,[&](double U,double V)
+            {
+                const double Z=H*(2.*V-1.);
+                return Bay(Y+.031*(U-.5),Z,1.49+.049*std::sin(Pi*U)+.51*Smooth(.52,.13,Y*Y+Z*Z));
+            });
+        }
+    }
+
+    void Light(int S,int Style=0)
+    {
+        using namespace LanosNose;
+        const auto At=[&](double U,double V,double D){return Beam(S,U,V,D);};
+        const bool Sport=Style==2;
+        const Surface Accent=Sport ? Obsidian : Nickel;
+        Disc(Sport ? Black : Steel,S,72,10,[&](double U,double V,double R)
+            {return At(.993*U,.993*V,.29+.29*R*R);});
+        // Посадочная часть опускается под кромку крыла и несущей
+        // панели. Снаружи остаётся только скруглённый поясок резины.
+        const Moulding Edge[]={{1.026,-.10,Seat},{1.026,.09,Dark},{1.012,.43,Seal},{.994,.87,Black},
+            {.982,1.38,Barrel},{.971,1.62,Accent},{.955,1.72,Accent},{.937,1.68,Black},
+            {.929,1.33,Graphite},{.909,1.29,Accent},{.864,.83,Accent},{.841,.45,Seal}};
+        Profile(S,96,At,Edge);
+        Reflector(S,true,Sport);
+        Reflector(S,false,Sport);
+        Indicator(S,Sport,!Style);
+        // Узкий световод в нижнем канале чёрной маски, под общей линзой.
+        if (Sport)
+        {
+            for (int K:{0,1})
+                Patch(K ? Guide : Graphite,52,4,-S,[&](double U,double V)
+                {
+                    const double R=.802+(V-.5)*(K ? .041 : .081);
+                    const double A0=Pi*std::lerp(1.172,1.823,U);
+                    const double D=K ? 1.72+.075*std::sin(Pi*V) : 1.67;
+                    return At(R*std::cos(A0),R*std::sin(A0),D);
+                });
+        }
+        if (!Style)
+        {
+            // Штатные вертикальные призмы повторяют изгиб колпака.
+            // Концы рёбер остаются внутри уплотнителя даже у крыла.
+            constexpr Surface Crystal{1,0xc3c8c7,.23f,.48f};
+            for (int I=-13;I<=6;++I)
+            {
+                const double AxisU=.061*I,H=std::sqrt(.727-AxisU*AxisU);
+                Patch(Crystal,4,28,S,[&](double U,double V)
+                {
+                    const double Y=AxisU+.013*(U-.5),Z=H*(2.*V-1.),R=(Y*Y+Z*Z)/(.946*.946);
+                    return At(Y,Z,2.65-.64*R-.48*R*R+.049*std::sin(Pi*U));
+                });
+            }
+        }
+        Disc(Lens,S,96,16,[&](double U,double V,double R)
+            {return At(.946*U,.946*V,2.94-.64*R*R-.48*R*R*R*R);});
+    }
+
     void Intake()
     {
         // Три самостоятельных колодца с загнутой хромированной кромкой.
@@ -393,13 +669,21 @@ struct Shell : Niva::Car
         // Интерполяция только по торцам оставила бы щель у нижнего фонаря.
         const auto Side=Skin(1,-End,std::lerp(59.,Waist,T));
         const double Bow=1.-Q*Q;
-        return {Side.X-8.*Bow-D,Q*Side.Y,Side.Z+1.5*T*Bow};
+        const double Pocket=Smooth(.481,.407,std::abs(Q))*Smooth(.195,.328,T)*Smooth(.766,.656,T);
+        return {std::lerp(Side.X-8.*Bow,-193.,Pocket)-D,Q*Side.Y,Side.Z+1.5*T*Bow};
     }
     void Rear(int S)
     {
         const auto N=Forward*-1.+Right*(.35*S);
-        Grid(Paint,12,22,N,[&](double U,double T)
-            {return TailPoint(S*std::lerp(.735,1.,U),T);});
+        Grid(Paint,12,50,N,[&](double U,double T)
+        {
+            const double I=std::round(50.*T);
+            const double Z=I<=22. ? std::lerp(59.,Waist-7.,I/22.) : Waist-7.+.25*(I-22.);
+            return TailPoint(S*std::lerp(.735,1.,U),(Z-59.)/(Waist-59.));
+        });
+        ShoulderNormal(Out[Paint.Id].Vertices.back(),S,-End);
+        Grid(Seal,4,44,N,[&](double U,double T)
+            {return TailPoint(S*(.721+.028*U),T,-1.16+.18*std::sin(Pi*U));});
         TailLight(S,false);
     }
 
@@ -408,7 +692,7 @@ struct Shell : Niva::Car
     void TailLight(int S,bool Inner)
     {
         const auto N=Forward*-1.+Right*(S*.63);
-        const int Steps=Inner ? 18 : 42;
+        const int Steps=Inner ? 28 : 64;
         const auto LampFace=[&](double U,double V,double D)
         {
             const double A0=U*1.551;
@@ -423,7 +707,7 @@ struct Shell : Niva::Car
                 const auto P=TailPoint(S*Q,T);
                 return Vec{P.X-D,P.Y+S*D*.21,Z};
             }
-            const double X=-End+(Q-1.)*108.;
+            const double X=-End+(Q-1.)*89.;
             const double V0=Z-Rise(X)*Smooth(64.,Waist,Z);
             const double Shift=Smooth(1.,1.123,Q);
             const double H0=std::lerp(59.,Waist,std::clamp((Z-59.)/40.,0.,1.));
@@ -447,7 +731,7 @@ struct Shell : Niva::Car
         Band(Garnet,-.933,.937,.86,.33);
         Band(Inner ? Red : Stop,-.822,.018,1.,.68);
         Band(White,.113,.827,1.,.69);
-        const int Cells=Inner ? 17 : 35;
+        const int Cells=Inner ? 25 : 54;
         for (int I=0;I<Cells;++I)
         {
             const double StartCell=.011+.897*I/Cells;
@@ -463,39 +747,118 @@ struct Shell : Niva::Car
                 return LampFace(Q,H,1.09+.45*(1.-H*H)*(1.-Q*Q)+.08*std::sin(Pi*U));
             });
         }
+        for (int K=1;K<=7;++K)
+            Band({1,0x68665e,.19f,.46f},.115+K*.086,.128+K*.086,1.147,.77);
+        for (int K=1;K<=5;++K)
+            Band(Garnet,-.82+K*.126,-.807+K*.126,1.133,.76);
         Band(Inner ? Red : Stop,-.527,-.335,1.19,.78);
         Band(Barrel,.033,.084,1.25,.75);
         Band(Lens,-.89,.89,1.42,.62);
     }
+    // Съёмная планка подсветки номера, личинка замка и шильдики
+    // сидят на том же листе, что и сама ниша.
+    void Garnish()
+    {
+        const auto N=Forward*-1.;
+        Box({-193.5,0.,78.2},{1.2,54.6,13.3},Barrel,.55);
+        Number(true,-195.25,78.2);
+        const auto Handle=[](double U,double V,double D)
+        {
+            const double Q=U*.419;
+            auto P=TailPoint(Q,.745+.059*V);
+            P.X-=D+.69*(1.-U*U);
+            return P;
+        };
+        Ring(Paint,N,.79,1.,2.86,-.17,Handle,.24);
+        Ring(Paint,N,.003,.79,3.08,2.86,Handle,.13);
+        for (int S:{-1,1})
+        {
+            Box({-195.68,14.5*S,85.44},{1.59,7.86,.64},Black,.29);
+            Box({-195.71,14.5*S,85.14},{1.39,7.39,.27},White,.12);
+        }
+        const auto Lock=[&](double U,double V,double D)
+            {return Handle(U*.046,V*.58,D);};
+        Ring(Seal,N,.78,1.,3.64,2.97,Lock);
+        Ring(Chrome,N,.005,.78,3.63,3.73,Lock);
+        Box(Lock(0.,0.,3.76),{.12,.22,1.11},Dark,.05);
+        const auto Badge=[](double U,double V,double D)
+            {return TailPoint(.078*U,.865+.061*V,D);};
+        Ring(Seal,N,.006,1.,.57,.04,Badge);
+        Ring(Chrome,N,.806,1.,.73,.18,Badge,.17);
+        for (int S:{-1,1})
+            Grid(Chrome,5,16,N,[&](double U,double V)
+                {return Badge(S*(.034+.48*V*V+.143*U),-.883+1.63*V,.81+.11*std::sin(Pi*U));});
+
+        // Короткие штрихи повторяют кривизну двери. Надписи не зависят
+        // от разрешения наклейки и остаются на оторванной пятой двери.
+        const auto Letter=[&](char Ch,double Y,double Scale)
+        {
+            auto At=[&](double U,double V){return TailPoint((Y+Scale*(U+.24*V))/69.,.141+.052*V,.29);};
+            const auto Stroke=[&](double X,double Z,double A1,double B1)
+                {Rod(At(X,Z),At(A1,B1),.139,Chrome,10);};
+            if (Ch=='O' || Ch=='D')
+            {
+                for (int I=0;I<18;++I)
+                {
+                    const auto Circle=[&](int K)
+                    {
+                        const double Angle=Pi*K/9.;
+                        const double X=.5+.5*std::cos(Angle);
+                        return At(Ch=='D' ? std::max(.03,X*1.44-.44) : X,.5+.5*std::sin(Angle));
+                    };
+                    Rod(Circle(I),Circle(I+1),.141,Chrome,10);
+                }
+            }
+            if (Ch=='L' || Ch=='N' || Ch=='E') Stroke(0.,0.,0.,1.);
+            if (Ch=='L' || Ch=='E') Stroke(0.,0.,1.,0.);
+            if (Ch=='E') {Stroke(0.,1.,1.,1.);Stroke(0.,.52,.79,.52);}
+            if (Ch=='A') {Stroke(0.,0.,.5,1.); Stroke(.5,1.,1.,0.); Stroke(.19,.4,.81,.4);}
+            if (Ch=='N') {Stroke(0.,1.,1.,0.); Stroke(1.,0.,1.,1.);}
+            if (Ch=='W')
+            {
+                Stroke(0.,1.,.25,0.); Stroke(.25,0.,.5,.68);
+                Stroke(.5,.68,.75,0.); Stroke(.75,0.,1.,1.);
+            }
+            if (Ch=='S')
+            {
+                Stroke(1.,1.,.22,1.); Stroke(.22,1.,.02,.84); Stroke(.02,.84,.14,.59);
+                Stroke(.14,.59,.88,.43); Stroke(.88,.43,1.,.17); Stroke(1.,.17,.83,0.); Stroke(.83,0.,0.,0.);
+            }
+        };
+        for (int K=0;K<5;++K) Letter("LANOS"[K],-46.4+2.81*K,1.85);
+        for (int K=0;K<6;++K) Letter("DAEWOO"[K],31.9+2.53*K,1.64);
+    }
+
     void Tailgate()
     {
         GlassArea(true);
         const auto N=Forward*-1.;
-        Grid(Paint,44,22,N,[](double U,double T)
-            {return TailPoint(.732*(2.*U-1.),T);});
+        // Между нижней кромкой двери и возвратом пластика примерно 3 мм.
+        constexpr double Base=.017;
+        Grid(Paint,96,44,N,[&](double U,double T)
+            {return TailPoint(.732*(2.*U-1.),std::lerp(Base,1.,T));});
         for (int S:{-1,1})
         {
-            Grid(Seal,2,22,N,[&](double U,double T)
-                {return TailPoint(S*(.732+.003*U),T,-.54*U);});
+            Grid(Seal,2,44,N,[&](double U,double T)
+                {return TailPoint(S*(.732+.0013*U),std::lerp(Base,1.,T),-.43*U);});
             TailLight(S,true);
         }
-        Box({-197.47,0.,78.2},{5.08,57.,14.3},Barrel,1.93);
-        Number(true,-201.,78.2);
-        Box({-198.2,0.,87.5},{3.68,54.6,3.2},Black,1.31);
-        Box({-199.25,0.,86.03},{1.13,12.6,.67},White,.18);
-        const auto Badge=[&](double U,double V,double D)
-            {return TailPoint(U*.078,.831+.054*V,D);};
-        Ring(Seal,N,.006,1.,.57,.04,Badge);
-        Ring(Chrome,N,.777,.994,.73,.18,Badge,.17);
+        Garnish();
         // Загнутая верхняя кромка, третий стоп-сигнал за нижней
         // частью стекла. Обе детали следуют за дверью при отрыве.
-        Grid(Paint,38,16,Up,[&](double U,double T)
+        // Воздушный козырёк с закрытыми торцами. Концы сходят к
+        // уплотнителю, передняя кромка всегда позади стыка с крышей.
+        const auto Lip=[](double Q,double T,double Size)
         {
-            const double Q=2.*U-1.,Angle=2.*Pi*T;
-            return Screen(true,.5+.443*Q,1.)+
-                Vec{-3.75+5.5*std::cos(Angle),0.,-.68+1.09*std::sin(Angle)+1.21*std::cos(Angle)};
-        });
-        const auto P=Screen(true,.5,.109,-2.);
+            const double Angle=2.*Pi*T,Roll=1.-.64*std::pow(Q,6.);
+            const double X=std::cos(Angle)*Size*Roll;
+            return Screen(true,.5+.452*Q,.986)+
+                Vec{4.35*(X-Roll),0.,.08+Roll*.92*std::sin(Angle)*Size+.09*(X-Roll)};
+        };
+        Grid(Paint,72,24,Up,[&](double U,double T){return Lip(2.*U-1.,T,1.);});
+        for (int S:{-1,1})
+            Grid(Paint,24,5,Right*S,[&](double U,double T){return Lip(S,U,.001+.999*T);});
+        const auto P=Screen(true,.5,.109,-4.4);
         Box(P,{3.3,27.7,2.91},Seal,1.2);
         Box(P-Forward*1.37,{.88,25.6,2.21},Stop,.38);
     }
@@ -526,7 +889,7 @@ struct Shell : Niva::Car
     {
         const double Top=UpperLip(Back),Base=LowLip(Back);
         const auto N=Forward*(Back ? -1. : 1.);
-        Grid(Dark,64,28,N,[&](double U,double T)
+        Grid(Paint,64,36,N,[&](double U,double T)
             {return Skirt(Back,2.*U-1.,std::lerp(Base,Top,T));});
         for (int K:{0,1})
         {
@@ -536,12 +899,12 @@ struct Shell : Niva::Car
                 return P-N*((K ? 1.66 : 5.6)*T)+Up*((K ? .24 : -.34)*std::sin(Pi*T));
             });
             const int S=K ? 1 : -1;
-            Grid(Dark,22,28,Right*S,[&](double U,double T)
+            Grid(Paint,32,36,Right*S,[&](double U,double T)
                 {return Corner(Back,S,U,std::lerp(Base,Top,T));});
-            Grid(Barrel,3,28,N*-1.,[&](double U,double T)
+            Grid(Barrel,3,36,N*-1.,[&](double U,double T)
                 {return Corner(Back,S,1.,std::lerp(Base,Top,T))-Right*(S*11.*U);});
             for (int L:{0,1})
-                Grid(L ? Paint : Dark,22,4,Up*(L ? 1 : -1),[&](double U,double T)
+                Grid(L ? Paint : Dark,32,4,Up*(L ? 1 : -1),[&](double U,double T)
                 {
                     const auto P=Corner(Back,S,U,L ? Top : Base);
                     const auto Inside=N*(1.-U)+Right*(U*S);
@@ -588,7 +951,26 @@ struct Shell : Niva::Car
     void Fixed()
     {
         GlassArea(false);
-        Grid(Paint,44,52,Up,Roof);
+        Grid(Seal,76,4,Up-Forward,[](double U,double V)
+            {return TailPoint(.737*(2.*U-1.),.034*V,-1.17+.19*std::sin(Pi*V));});
+        Grid(Paint,64,104,Up,Roof);
+        // Утопленный водоотвод за уплотнителем багажника.
+        for (int J:{0,1})
+        {
+            Grid(Seal,104,5,Up-Forward,[&](double U,double V)
+                {return Screen(true,U,J ? .979+.021*V : .018*V,-1.24+.23*std::sin(Pi*V));});
+            Grid(Seal,64,5,Up-Forward,[&](double U,double V)
+                {return Screen(true,J ? .99+.01*V : .01*V,U,-1.1+.24*std::sin(Pi*V));});
+        }
+        // Съёмная перфорированная накладка по нижней кромке лобового.
+        const auto Cowl=[](double U,double T,double D)
+            {return Screen(false,.067+.866*U,.003+.053*T,D);};
+        Grid(Seal,96,7,Forward+Up,[&](double U,double V){return Cowl(U,V,.19+.21*std::sin(Pi*V));});
+        for (int I=0;I<80;++I)
+            Grid(Dark,3,6,Forward+Up,[&](double U,double V)
+                {return Cowl(.021+.01199*(I+.45*U+.2*V),.25+.49*V,.46);});
+        for (int S:{-1,1})
+            Box(Cowl(.5+S*.278,.398,.61),{1.65,2.14,.76},Black,.32);
         // Панель радиатора видна только после отделения бампера и фар.
         Grid(Barrel,40,12,Forward,[](double U,double T)
             {return Mask(false,125.*(U-.5),std::lerp(26.,65.,T),-7.);});
@@ -613,9 +995,19 @@ struct Shell : Niva::Car
         {
             ArchSheet(S,true);
             Rear(S);
-            Grid(Paint,24,32,Right*S,[&](double U,double T)
-                {return Upper(S,std::lerp(Post(true,T),BackCut(T)-Gap,U),T);});
-            Grid(Seal,2,32,Right*S,[&](double U,double T)
+            // Разбиение нижней кромки точно повторяет обе половины арки.
+            const auto Section=[](double I)
+                {return I<=64. ? std::lerp(-End,BackHub,I/64.) : std::lerp(BackHub,C-Gap,(I-64.)/22.);};
+            const auto First=Out[Paint.Id].Vertices.size();
+            Grid(Paint,86,64,Right*S,[&](double U,double T)
+            {
+                const double X=Section(std::round(86.*U));
+                const double Ratio=std::lerp((X+End)/(C-Gap+End),U,Smooth(0.,.53,T));
+                return Upper(S,std::lerp(Post(true,T),BackCut(T)-Gap,Ratio),T);
+            });
+            for (int I=0;I<=86;++I)
+                ShoulderNormal(Out[Paint.Id].Vertices[First+I],S,Section(I));
+            Grid(Seal,2,64,Right*S,[&](double U,double T)
                 {return Upper(S,BackCut(T)+U-.5,T,-.44);});
             Grid(Seal,42,4,Up,[&](double U,double T)
                 {return Roof(.026+.948*U,.5+S*(.453+.009*T))+Up*(.115+.175*std::sin(Pi*T));});

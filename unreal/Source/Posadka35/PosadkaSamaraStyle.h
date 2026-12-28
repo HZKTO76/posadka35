@@ -27,6 +27,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
         const char* Description[3];
     };
     const bool Ten=PosadkaLineup::TenFamily(Id);
+    const bool Lanos=Id==PosadkaLineup::Lanos;
     const bool Kalina=Id==PosadkaLineup::Kalina;
     const bool Priora=Id==PosadkaLineup::Priora;
     const bool Wagon=Id==PosadkaLineup::Eleven;
@@ -35,7 +36,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
     const bool Classic=PosadkaLineup::ClassicStyle(Id),Three=Id==PosadkaLineup::Troyka;
     const bool Six=Id==PosadkaLineup::Klassik,Seven=Id==11;
     const double Rear=Wagon ? -2.15 : Twelve ? -2.035 : Ten ? -2.13 : Id==PosadkaLineup::Fifteen ? -2.18 : Id==13 ? -2.13 : Torp ? -1.972 : -1.93;
-    const char* Model=Three ? "2103" : Six ? "2106" : Classic ? (Seven ? "2107" : "2105") : Priora ? "2170" : Kalina ? "1118" :
+    const char* Model=Lanos ? "LANOS T100" : Three ? "2103" : Six ? "2106" : Classic ? (Seven ? "2107" : "2105") : Priora ? "2170" : Kalina ? "1118" :
         Wagon ? "2111" : Twelve ? "2112" : Ten ? "2110" : "САМАРА";
     const char* Kits=Wagon ? "Комплекты «Универсала»" : Twelve ? "Комплекты «Двенашки»" :
         Ten ? "Комплекты «Десятки»" : "Комплекты «Самары»";
@@ -72,6 +73,24 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
             "Вернуть оба бампера и решётку. Окраска, оклейка и колёса сохранятся.",
             "Дорожный обвес с противотуманными фарами и юбками в цвет кузова.",
             "Спортивный обвес с сеткой, передним сплиттером и задним диффузором."}}
+    };
+    constexpr Category HatchT100[]={
+        {"Передний бампер",{-.44,.077,4.03,{0,.39,1.20},.8},{198.,36.,35.},{
+            "Штатный бампер с пятью планками в нижнем воздухозаборнике.",
+            "Окрашенная кромка и овальные противотуманные фары в хромированных рамках.",
+            "Сетка, боковые каналы, чёрный сплиттер и круглые противотуманные фары."}},
+        {"Задний бампер",{-2.72,.083,4.03,{0,.44,-1.25},.8},{-200.,39.,40.},{
+            "Штатный бампер с двумя узкими катафотами. Номер на пятой двери.",
+            "Тонкая тёмная полоса и вытянутые катафоты.",
+            "Ребристый диффузор с вырезом под выпуск слева и катафотами в нишах."}},
+        {"Решётка радиатора",{-.28,.103,2.27,{0,.62,1.50},.72},{198.,0.,62.},{
+            "Три секции с хромированными рамками и эмблемой в центре.",
+            "Полированные горизонтальные ламели и эмблема в центральной секции.",
+            "Ромбическая сетка в графитовых рамках с тонкой красной полосой."}},
+        {"Комплекты Lanos",{-.82,.14,7.03,{0,.71,.06},.94},{172.,35.,78.},{
+            "Вернуть штатные бамперы и решётку. Фары, окраска и колёса сохранятся.",
+            "Полированные ламели, овальные противотуманные фары и тёмный кант сзади.",
+            "Решётка с красной полосой, передний сплиттер и задний диффузор."}}
     };
     constexpr Category Sedan1118[]={
         {"Передний бампер",{-.48,.077,3.72,{0,.48,.91},.8},{198.,42.,37.},{
@@ -169,11 +188,20 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
     };
     static_assert(std::size(Standard)==Parts.size()+1 && std::size(Sedan1118)==std::size(Standard) &&
                   std::size(Sedan2170)==std::size(Standard) && std::size(Classics)==std::size(Standard) &&
-                  std::size(Sedan2106)==std::size(Standard) && std::size(Sedan2103)==std::size(Standard));
-    const auto& Groups=Three ? Sedan2103 : Six ? Sedan2106 : Classic ? Classics :
+                  std::size(Sedan2106)==std::size(Standard) && std::size(Sedan2103)==std::size(Standard) &&
+                  std::size(HatchT100)==std::size(Standard));
+    const auto& Groups=Lanos ? HatchT100 : Three ? Sedan2103 : Six ? Sedan2106 : Classic ? Classics :
                        Priora ? Sedan2170 : Kalina ? Sedan1118 : Standard;
     Install(Menu.Installed,Values,Id,Headlights,Spoiler);
     constexpr const char* Names[]={"Заводской вариант","Линия","Спринт"};
+    // У T100 кромки бамперов ниже, чем у «Самары». В увеличении
+    // показываем половину бампера с ближней фарой или всю решётку.
+    constexpr PosadkaOrbit::View T100Detail[]={
+        {-.68,.107,1.94,{.48,.333,1.856},.76,.91},
+        {-2.63,.12,2.08,{.466,.386,-1.934},.76,.93},
+        {-.29,.086,1.30,{.04,.619,1.963},.7,.57}
+    };
+    static_assert(std::size(T100Detail)==Parts.size());
     for (std::size_t J=0;J<std::size(Groups);++J)
     {
         const auto I=(J+Parts.size())%std::size(Groups);
@@ -181,6 +209,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
         auto& S=Menu.Slots.emplace_back();
         S.Name=Groups[I].Name;
         S.Id=Kit ? "kit" : Parts[I].Id;
+        if (Lanos && !Kit) S.CloseUp=T100Detail[I];
         for (int N=0;N<3;++N)
         {
             auto& O=S.Options.emplace_back();
@@ -224,19 +253,23 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
     auto& Lamps=Menu.Slots.emplace_back();
     Lamps.Id=Headlamps[0].Id;
     Lamps.Name=Three || Six ? "Круглые фары" : "Блок-фары";
+    if (Lanos) Lamps.CloseUp={-.46,.115,1.10,{.565,.61,1.826},.72,.57};
     struct Pair {const char *Name,*Brand,*Description;};
     const Pair Options[]={
         {"Заводские",Model,Three ? "Две пары круглых фар с рифлёным стеклом и бело-янтарные подфарники." :
+            Lanos ? "Овальные блок-фары с рифлёным стеклом. Янтарные поворотники огибают крылья." :
             Six ? "Четыре круглые фары в чёрных кожухах. Под ними белые подфарники с янтарными поворотниками." :
             Classic ? "Прямоугольные блок-фары с рифлёным стеклом и янтарными поворотниками." :
             Priora ? "Блок-фары 2170 с раздельными отражателями ближнего и дальнего света." :
             Kalina ? "Блок-фары 1118 со светлыми отражателями и янтарной секцией поворотника." :
             "Штатная пара фар с рифлёным стеклом и янтарным рассеивателем поворотника."},
         {"Хрусталь","ХРУСТАЛЬ",Three ? "Прозрачные стёкла, глубокие серебристые отражатели и хромированная облицовка." :
+            Lanos ? "Прозрачное стекло, гранёные серебристые отражатели и янтарная лампа поворотника." :
             Six ? "Двойная хромированная окантовка и гранёные отражатели всех четырёх фар." :
             Priora ? "Светлые кольца вокруг отражателей под прозрачным стеклом." :
             "Светлый отражатель. За прозрачным стеклом поворотника видна янтарная лампа."},
         {"Графит","ГРАФИТ",Three ? "Тёмные ободки и сотовая маска с защитными перекладинами." :
+            Lanos ? "Тёмная маска, линза ближнего света с полированным кольцом и узкий световод." :
             Six ? "Графитовые ободки, дымчатые маски и перекрестия на четырёх круглых фарах." :
             Classic ? "Круглая линза в хромированном кольце на фоне чёрной маски." :
             Priora ? "Тёмная маска и линза ближнего света." :
@@ -249,8 +282,8 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
         O.Name=Options[N].Name;
         O.Brand=Options[N].Brand;
         O.Description=Options[N].Description;
-        O.Pose={-.105,.095,3.47,{0.,Kalina ? .68 : .655,Kalina ? 1.37 : Three ? 1.41 : Priora ? 1.50 : 1.48},.81};
-        O.Pin=Three ? PosadkaOrbit::Vec{197.22,53.51,67.} :
+        O.Pose={-.105,.095,3.47,{0.,Lanos ? .61 : Kalina ? .68 : .655,Lanos ? 1.31 : Kalina ? 1.37 : Three ? 1.41 : Priora ? 1.50 : 1.48},.81};
+        O.Pin=Lanos ? PosadkaOrbit::Vec{190.,52.,61.} : Three ? PosadkaOrbit::Vec{197.22,53.51,67.} :
               Six ? PosadkaOrbit::Vec{204.,53.63,67.} : Classic ? PosadkaOrbit::Vec{205.4,50.83,66.9} : Priora ? PosadkaOrbit::Vec{202.,61.,65.} :
               Kalina ? PosadkaOrbit::Vec{193.,55.,68.} : PosadkaOrbit::Vec{204.,61.,65.};
         O.Mesh=Asset(Id,Headlamps[0].Panel,N);

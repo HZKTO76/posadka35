@@ -37,6 +37,7 @@ struct Slot
     std::string Id, Name;
     std::vector<Choice> Options;
     std::vector<PosadkaOrbit::View> Axles;
+    PosadkaOrbit::View CloseUp{};
     bool Wheel() const { return !Axles.empty(); }
 };
 
@@ -412,6 +413,7 @@ struct Catalog
     PosadkaOrbit::View Detail() const
     {
         if (!Editing || Gallery() || Listing) return {};
+        if (Current().CloseUp.Dist>0.) return Current().CloseUp;
         if (Current().Id==PosadkaNiva::Id) return {-.85,.30,2.57,{.24,1.58,-.06},.78,.72};
         if (SamaraBody() && !Current().Wheel())
         {

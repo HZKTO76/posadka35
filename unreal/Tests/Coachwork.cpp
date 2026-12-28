@@ -329,6 +329,13 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 assert(Has(18)==(Panel==2 || Panel==14));
                 assert(Has(4)==(Panel==0));
             }
+            else if (Version==PosadkaLineup::Lanos)
+            {
+                assert(Has(18)==(Panel==2 || Panel==14));
+                assert(Has(4)==(Panel==0 || Panel==14));
+                assert(Has(2)==(Panel==0 || Panel>=10));
+                if (Panel==2 || Panel==3 || Panel==7) assert(Has(17) && Has(1));
+            }
             else if (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version))
             {
                 assert(Has(18)==(Panel==2 || Panel==(Version==PosadkaLineup::Eleven ? 14 : 3)));

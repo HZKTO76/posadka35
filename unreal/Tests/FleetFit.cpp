@@ -112,25 +112,41 @@ void Framing(const PosadkaStyle::Catalog& Menu,int Id)
 
 // Два комплекта для проверки на настоящих треугольниках диска и шины.
 // Те же файлы читают TyreClearance.mjs и garage_review.py.
-void TenReview(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const std::filesystem::path& Output)
+void Review(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const std::filesystem::path& Output)
 {
     using namespace PosadkaStyle;
-    assert(PosadkaLineup::TenFamily(Id));
+    const bool Lanos=Id==PosadkaLineup::Lanos;
+    assert(PosadkaLineup::TenFamily(Id) || Lanos);
     FleetWheels Wheels;
     assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,false,false,Id));
     auto& C=Wheels.Menu;
-    C.Focus(C.BodyKitSection());
-    C.Pick(Kit);
-    C.Do(Action::Apply);
-    C.Close();
-    for (bool Rear:{false,true})
+    const auto FitPart=[&](const char* Key,int Option)
     {
-        C.Installed.at(WheelKey("rims",Rear))=PosadkaLineup::Rim14(Id) ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21);
-        for (auto Key:{"tyre","disc","caliper"}) C.Installed.at(WheelKey(Key,Rear))=1;
-    }
-    const Setup Tune{{Kit==1 ? 135 : 120,0,0,0,3,Kit==1 ? 4 : 5}};
+        C.Do(Action::Open,C.SectionOf(Key));
+        assert(C.Editing && C.Current().Id==Key && C.Target==Axle::Both);
+        C.Pick(Option);
+        C.Do(Action::Apply);
+        assert(C.IsFitted(Option) && !C.Pending());
+    };
+    FitPart("kit",Kit);
+    if (Lanos) FitPart("headlights",Kit);
+    FitPart("rims",Lanos || PosadkaLineup::Rim14(Id) ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21));
+    if (Lanos) FitPart("rimSize",Kit==1 ? 3 : 0);
+    FitPart("tyre",Lanos ? Kit : 1);
+    FitPart("disc",1);
+    FitPart("caliper",1);
+    C.Close();
+    for (const auto& Part:PosadkaSamara::Parts) assert(C.Installed.at(Part.Id)==Kit);
+    const int Height=Lanos ? (Kit==1 ? 143 : 132) : (Kit==1 ? 135 : 120);
+    const int Track=Lanos ? 2 : 0;
+    const Setup Tune{{Height,0,Track,Track,3,Kit==1 ? 4 : 5}};
     Motion Ride;
     Ride.Step(FleetFit{Id,&Map},C,Tune,0.,0,true);
+    if (Lanos)
+    {
+        std::cout<<"Lanos "<<Kit<<" drop "<<Ride.Drop*10<<" / "<<Ride.Limit*10<<" mm"<<std::endl;
+        Verify(Ride,C,Map,Id);
+    }
     assert(Ride.Drop==Tune.Drop() && Ride.Limit>Ride.Drop);
     std::filesystem::create_directories(Output);
     std::ofstream Recipe(Output/"wheels.txt"),Trace(Output/"views.txt");
@@ -307,8 +323,8 @@ int main(int Argc,char** Argv)
     {
         const std::filesystem::path Output=Argv[2];
         const int Id=Argc>3 ? std::stoi(Argv[3]) : PosadkaLineup::Ten;
-        TenReview(C,Map,Id,1,Output/"line");
-        TenReview(C,Map,Id,2,Output/"sprint");
+        Review(C,Map,Id,1,Output/"line");
+        Review(C,Map,Id,2,Output/"sprint");
     }
     Framing(C,0);
     for (int I=1;I<PosadkaLineup::Count;++I) Check(C,Map,I);

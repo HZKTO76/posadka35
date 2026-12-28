@@ -1,9 +1,9 @@
 """python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2104> <выгрузка_2106> <выгрузка_2103>
 
 Нужны NumPy и SciPy. Передайте один или несколько каталогов Coachwork
-с панелями torp_*.p35 (2114), granit_*.p35 (1118),
+с панелями torp_*.p35 (2114 или Lanos), granit_*.p35 (1118),
 saray_*.p35 (2104) или klassik_*.p35 (2103/2105/2106/2107).
-У 2104 и 2114 движется стекло пятой двери, у седанов оба стекла остаются на кузове.
+У 2104, 2114 и Lanos движется стекло пятой двери, у седанов оба стекла остаются на кузове.
 Проверяем открытие от закрытого положения до 1,23 рад при целых петлях.
 """
 
@@ -16,7 +16,7 @@ import sys
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ElevenHatch import ANGLES, Surface
+from ElevenHatch import ANGLES, Surface, sections
 from FleetGlass import mesh, panes
 
 
@@ -52,6 +52,21 @@ def sweep(moving, fixed, x, z, direction):
 
 
 def check_torp(folder):
+    metadata = folder / 'lineup.json'
+    if metadata.exists() and json.loads(metadata.read_text(encoding='utf-8')).get('variant') == 23:
+        fixed = panel(folder, 'torp', 0, (17, 2), ('front',))
+        side_windows(folder, 'torp', fixed, 82.55, 66., -39.)
+        sweep(panel(folder, 'torp', 1, (17,)), fixed, 75.5, 94., -1)
+        hatch = panel(folder, 'torp', 14, (17, 1, 2), ('rear',))
+        extra = sections(folder / 'torp_14.p35', (4, 5, 18))
+        hatch.update({f'torp_14 MI{m}': tri for m, tri in extra.items()})
+        # Номер, спойлер и внутренние секции фонарей уходят с дверью.
+        # Наружные половины, проём, водоотвод и задний бампер неподвижны.
+        for m, tri in sections(folder / 'torp_0.p35', (1, 4, 5)).items():
+            fixed[f'torp_0 MI{m}'] = tri[tri[:, :, 0].min(axis=1) < -122.]
+        fixed.update(panel(folder, 'torp', 3, (17, 1)))
+        sweep(hatch, fixed, -133., 136.5, 1)
+        return
     fixed = panel(folder, 'torp', 0, (20, 2), ('front',))
     glass = panel(folder, 'torp', 14, (2,), ('rear',))
     sweep(glass, fixed, -125., 134., 1)
@@ -67,14 +82,14 @@ def check_granit(folder):
     sweep(panel(folder, 'granit', 14, (22,)), fixed, -150.85, 108.16, 1)
 
 
-def side_windows(folder, name, fixed, side):
+def side_windows(folder, name, fixed, side, front=86., middle=-24.):
     # HitClosure ставит петли на 42 мм внутрь от борта и на 23 мм
     # за передним торцом двери. В координатах UE поворот идёт вокруг Z.
     body = Surface(fixed)
     for index in (10, 11, 12, 13):
         sign = 1 if index % 2 else -1
         glass = panel(folder, name, index, (2,))
-        pivot = np.array([(86. if index < 12 else -24.) - 2.3, sign * (side - 4.2), 61.])
+        pivot = np.array([(front if index < 12 else middle) - 2.3, sign * (side - 4.2), 61.])
         for angle in ANGLES:
             s, c = sign * np.sin(angle), np.cos(angle)
             rotation = np.array([[c, -s, 0.], [s, c, 0.], [0., 0., 1.]])

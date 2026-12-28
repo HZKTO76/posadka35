@@ -182,7 +182,7 @@ void Validate(const Catalog& Source)
     for (const char* Row:{"spoiler vaz21099 -1","spoiler vaz21099 0","spoiler vaz21099 3",
         "spoiler vaz21099 01","spoiler vaz21099 2 0","spoiler vaz21099 4294967296","spoiler vaz2112 1",
         "spoiler matiz 2","spoiler partner 3","spoiler partner 1\nspoiler partner 1","spoiler granit 1\nspoiler granit 2",
-        "spoiler vaz2103 3","spoiler vaz2103 2\nspoiler vaz2103 1",
+        "spoiler vaz2103 3","spoiler vaz2103 2\nspoiler vaz2103 1","spoiler lanos 1",
         "spoiler vaz2105 3","spoiler vaz2107 2\nspoiler vaz2105 1","spoiler vaz2107 1\nspoiler vaz2107 1",
         "spoiler vaz2110 1\nspoiler vaz21099 2","spoiler granit 2\nheadlights granit 2"})
         Reject(Signed(Truncated+Row+"\n"));
@@ -201,7 +201,7 @@ void Validate(const Catalog& Source)
 void Capacity(const Catalog& Source)
 {
     FleetWheels F;
-    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,10,11,12,13,14,15,16,21})
+    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,10,11,12,13,14,15,16,21,23})
     {
         Init(F,Source,Id);
         auto& C=F.Menu;
@@ -211,7 +211,8 @@ void Capacity(const Catalog& Source)
         F.Commit();
     }
     const auto Max=F.Encode();
-    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1408 && Max.size()<=FleetWheels::MaxBytes);
+    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1450 && Max.size()<=FleetWheels::MaxBytes);
+    assert(Max.find("samara lanos 2 2 2\n")!=Max.npos && Max.find("headlights lanos 2\n")!=Max.npos);
     FleetWheels Copy;
     assert(Copy.Restore(Max) && Copy.Encode()==Max);
     std::cout<<"RearWingSave: v1-v7, independent sedans, full profile "<<Max.size()<<" bytes\n";

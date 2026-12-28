@@ -15,13 +15,15 @@ inline constexpr int ProfileSlot(int Id,int Base)
 }
 inline constexpr bool Paired(int Id)
 {
-    return PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Kalina || PosadkaLineup::ClassicStyle(Id);
+    return PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Kalina || PosadkaLineup::ClassicStyle(Id) ||
+        Id==PosadkaLineup::Lanos;
 }
 // Правая ПТФ в сантиметрах UE, источник непосредственно перед выпуклым стеклом.
 inline constexpr PosadkaFleet::Point FogCenter{204.6,56.31,34.85};
 inline constexpr bool HasFog(int Id,int Style)
 {
     if (Id==PosadkaLineup::Troyka) return Style>=0 && Style<3;
+    if (Id==PosadkaLineup::Lanos) return Style==1 || Style==2;
     return PosadkaLineup::SamaraKit(Id) && !PosadkaLineup::ClassicStyle(Id) && Style>=0 && Style<3 &&
         (Paired(Id) || Style==1);
 }
@@ -29,6 +31,9 @@ inline constexpr PosadkaFleet::Point FogPosition(int Id,int Style=1)
 {
     if (Id==PosadkaLineup::Troyka)
         return {207.35,25.,Style==2 ? 58.91 : Style==1 ? 56.81 : 57.};
+    if (Id==PosadkaLineup::Lanos)
+        return Style==1 ? PosadkaFleet::Point{193.5,52.8,28.8} : Style==2 ?
+            PosadkaFleet::Point{191.7,56.,28.4} : PosadkaFleet::Point{};
     if (Id==PosadkaLineup::Priora) return {207.,42.4,29.45};
     if (Id==PosadkaLineup::Kalina) return {190.,64.,33.};
     if (PosadkaLineup::TenFamily(Id))

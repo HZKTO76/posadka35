@@ -517,19 +517,31 @@ foreach ($Hub in 'vaz','daewoo','lanos','niva') {
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }
-foreach ($Sedan in 'klassik','vaz2103','granit','partner','vaz21099','vaz2110','vaz2105','vaz2107') {
-    if ($Sedan -in 'granit','partner' -and (Test-Path -LiteralPath "$Data\${Sedan}_source.json")) { continue }
+# Lanos использует свои панели и колёса даже при замене torp внешней моделью.
+foreach ($Index in 0..14) {
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_panel_lanos_$Index.uasset")
+}
+foreach ($Side in 'l','r') {
+    foreach ($Item in 'tyre','rim0','rim1','rim2','rim3') {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_stock_lanos_${Item}_$Side.uasset")
+    }
+}
+foreach ($CarType in 'klassik','vaz2103','granit','partner','vaz21099','vaz2110','vaz2105','vaz2107','lanos') {
+    if ($CarType -in 'granit','partner' -and (Test-Path -LiteralPath "$Data\${CarType}_source.json")) { continue }
+    $PanelsToCheck = if ($CarType -eq 'lanos') { 2,3,5,6,7 }
+        elseif ($CarType -in 'klassik','vaz2103','vaz2105','vaz2107') { 2,3,5,6,7,14 }
+        else { 14 }
     foreach ($Style in 1,2) {
-        $PanelsToCheck = if ($Sedan -in 'klassik','vaz2103','vaz2105','vaz2107') { 2,3,5,6,7,14 } else { 14 }
         foreach ($Index in $PanelsToCheck) {
-            $StyleMesh = 'SM_panel_{0}_{1}_style{2}.uasset' -f $Sedan,$Index,$Style
+            $StyleMesh = 'SM_panel_{0}_{1}_style{2}.uasset' -f $CarType,$Index,$Style
             [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$StyleMesh")
         }
     }
 }
 foreach ($Body in $FleetKg.Keys) {
     if ($Body -ne 'saray') { [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_drive_$Body.uasset") }
-    if ($Body -eq 'saray' -or (Test-Path -LiteralPath "$Data\$($Body)_source.json")) { continue }
+    # Тормоза исходной 2114 также запекаются для Lanos из панели-донора.
+    if ($Body -eq 'saray' -or ($Body -ne 'torp' -and (Test-Path -LiteralPath "$Data\$($Body)_source.json"))) { continue }
     foreach ($Corner in 0..3) {
         $Brake = 'SM_{0}_brake_{1}.uasset' -f $Body,$Corner
         [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$Brake")
