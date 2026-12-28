@@ -1,0 +1,90 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    206.3,
+    -577.6,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "chain": {
+      "eye": [
+        0.704,
+        -4.556,
+        2.44
+      ],
+      "target": [
+        0.471,
+        -4.022,
+        2.284
+      ],
+      "lens_mm": 43.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "665a88aa498805ed3dd9bef88863854abb9fd18747dd936d12026a98ca73bd05",
+      "after_rgb": "9fafeb90b0a61d3d9bf2617f3d0fa521d2cd585902b2980d9ea191e2d115c33d"
+    },
+    "clamp": {
+      "eye": [
+        0.636,
+        -4.145,
+        4.18
+      ],
+      "target": [
+        0.406,
+        -3.735,
+        4.095
+      ],
+      "lens_mm": 55.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "de80865596245275524711b4c8f790e9f36c2271e3916632dae61870eb5a9548",
+      "after_rgb": "656c0cea827a751831e683eabd632b378bf0c5eac7751e894af27ad4ba3f1093"
+    }
+  },
+  "triangles": 528525,
+  "grass_limit_m": 0,
+  "tree_limit_m": 72.0,
+  "width": 1056,
+  "samples": 48,
+  "seed": 205,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.0,
+  "before": {
+    "city_18": {
+      "sha256": "1cf34c294422de3d15ff0b8f1c34d824c6778f708199648bd71afc30e39cf52e",
+      "instances": 1,
+      "triangles": 81906
+    }
+  },
+  "after": {
+    "city_18": {
+      "sha256": "88932e5bff60f7cd183d6df21eeff517a0c2c019d857dd493c58a89de70725a6",
+      "instances": 1,
+      "triangles": 81906
+    }
+  },
+  "triangles_after": 528525
+}

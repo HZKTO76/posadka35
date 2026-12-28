@@ -1,5 +1,9 @@
 # Проверка совместимости с UE 5.6
 
+## C3, локальная точность Nanite
+
+`Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp:292–301`. [Проверка по сеткам](Docs/Handoff/SquarePrecision.md). Сравнить SM_city_18 с Auto на чистой и повторной выпечке UE 5.6. Проверить ограничения NaniteBuilder, расхождения на границах и коллизию, измерить стоимость стриминга на RX 6600.
+
 ## Приземление после удара
 
 `Source/Posadka35/PosadkaTornWheel.cpp:240–311`, `PosadkaCar.cpp:153–204`, `Content/Python/make_materials.py:356–388`. [Приземление](Docs/Handoff/TyreLanding.md). Остались развороты мелких граней, уплощение свободного колеса и скачок при включении визуальной опоры. Проверить в UE 5.6 с Chaos на поребрике и гребне, после повторного удара и ремонта. Снять стоимость на RX 6600.

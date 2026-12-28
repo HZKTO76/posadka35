@@ -11,6 +11,8 @@ ROOT = Path('Saved/StationVisual')
 
 def render(mode,close):
     first,last,counts,captions = {
+        'Precision': ('grid-1','grid-5',{'city_18':0},
+                      ('Контрольная сетка 5 мм','Выбранный шаг 0,3125 мм')),
         'Kch4': ('kch-before','kch-finish',{'city_18':31666},
                  ('Исходная геометрия Кч4-276','Котёл, сцепка и ходовая часть')),
         'C3': ('train-before','train-complete',{'city_18':31518,'detail_18':-864},
@@ -55,6 +57,7 @@ def render(mode,close):
               'overhead':'Вид сверху  ·  ширина 48 м', 'pushkina':'Вид сбоку',
               'door':'Крышка дымовой коробки','case':'Котёл и буферная балка',
               'driving':'Колёсные пары и тяги',
+              'chain':'Цепь и крепление','clamp':'Прижим крышки',
               'stairs':'Вход с перрона', 'rail':'Правый поручень', 'tread':'Нижние ступени',
               'left_door':'Левый вход  ·  D1', 'right_door':'Правый вход  ·  D2',
               'pull':'Скобы левого входа', 'entry':'Центральный вход',
@@ -73,11 +76,14 @@ def render(mode,close):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3') else 'Станция Харовская  /  Фасад со стороны путей'
+        if mode=='Precision':
+            heading = 'Кч4-276   /   Округление координат P35M'
         text(28,44,heading,35,bold=True)
         text(panel.width-28,44,desc,29,'#97d3d4',anchor='rm')
         draw.line((28,85,panel.width-28,85),fill='#324f60',width=2)
         for i,(folder,caption) in enumerate(zip(folders,captions)):
-            label = ('ДО','ПОСЛЕ')[i]+'    /    '+caption
+            prefix = ('P = 1','P = 5') if mode=='Precision' else ('ДО','ПОСЛЕ')
+            label = prefix[i]+'    /    '+caption
             image = Image.open(folder/(key+'.png')).convert('RGB')
             if image.size!=(w,h):
                 raise ValueError('inconsistent size')
@@ -89,7 +95,9 @@ def render(mode,close):
             x = 28+i*(w+22)
             text(x,127,label,27,('#ffc688','#85e1cd')[i],True)
             panel.paste(image,(x,162))
-        text(28,h+191,'Blender 4.3.2 Cycles   /   P35M из проекта   /   Одинаковые камеры и свет   /   Вне UE',22)
+        footer = ('Расчётная сетка   /   Без измерения Nanite Auto' if mode=='Precision'
+                  else 'P35M из проекта   /   Одинаковые камеры и свет')
+        text(28,h+191,'Blender 4.3.2 Cycles   /   '+footer+'   /   Вне UE',22)
         text(panel.width-28,h+191,'© Участники OpenStreetMap  ·  ODbL 1.0',21,'#afc1d6',anchor='rm')
         panel.save(output/(key+'.jpg'),quality=94,subsampling=0)
     (output/('Close.json' if close else 'Pairs.json')).write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
@@ -97,7 +105,7 @@ def render(mode,close):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3'),default='Grilles')
+    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     args = cli.parse_args()
     render(args.mode,args.close)
