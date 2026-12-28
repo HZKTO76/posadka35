@@ -29,7 +29,7 @@ struct Rig
     double Slip=0.,Ay=0.,Load=0.;
     bool Supported=false;
 
-    Rig(int Id,int Side,int Wet,Impact Hit): I(Side>0 ? 1 : 0)
+    Rig(int Id,int Side,int Wet,Impact Hit,double NormalSpeed=9.): I(Side>0 ? 1 : 0)
     {
         D.Spec=PosadkaLineup::Cars[Id].Spec;
         D.AllWheelDrive=PosadkaLineup::Offroad(Id);
@@ -61,7 +61,7 @@ struct Rig
             const double Width=Arch.Wheel[I].Width*.01;
             const auto P=H[I]+Point{.86*D.Spec.WheelRadius,Side*Width,0.};
             for (int K=0;K<4;++K)
-                Wheelhouse::StrikeAt(D,K,H[K],P,{0.,-double(Side),0.},Width,9.,.10,Spin[K],0.);
+                Wheelhouse::StrikeAt(D,K,H[K],P,{0.,-double(Side),0.},Width,NormalSpeed,.10,Spin[K],0.);
         }
         if (Hit==Impact::Spike) D.Tyres.Pierce(I);
     }
