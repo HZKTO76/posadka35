@@ -93,6 +93,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
     // У разных машин ревизии обломков могут совпасть.
     PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,nullptr);
     ClearTread();
+    ClearWheelLinks();
     TyreSets[Variant]=Drive.Tyres;
     Variant=Version<0 ? Index : Version;
     bRackFitted=false;
@@ -240,6 +241,7 @@ void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const Posadka
         Travel[I]=PosadkaTyres::StandTravel(Drive,Lower,Shift[I].Z);
         SetMount(I,Rest[I]);
     }
+    SyncWheelLinks();
 }
 
 void APosadkaCar::SetRoadWetness(float Wetness)
@@ -403,6 +405,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
         SyncPanels();
         DrawSparks();
         DrawTread();
+        SyncWheelLinks();
         return;
     }
     CameraArm->bEnableCameraLag = bInitialized;
@@ -487,6 +490,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     SyncPanels();
     DrawSparks();
     DrawTread();
+    SyncWheelLinks();
     TurnWheel(Drive.Steer);
     Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62));
     UpdateMotor();

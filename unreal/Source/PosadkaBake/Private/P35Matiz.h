@@ -688,12 +688,13 @@ struct Shell : Niva::Car
         Oval(Black,Forward*-1.,.003,.914,-2.37,0.,Tube);
         Oval(Steel,Forward*-1.,.914,1.,.0,.0,Tube,.114);
     }
+#include "P35MatizFloor.inl"
     void Fixed()
     {
         Top();
         Silencer();
         Glazing(false);
-        Box({-14.,0,23.5},{288.,101.,3.},Barrel);
+        RunningFloor(0);
         Box({-10.,0,24.},{164.,133.,2.},Felt);
         Box({79.,0,59.},{1.45,100.,70.},Barrel);
         Box({-132.,0,62.},{59.,103.,2.},Felt);
@@ -713,7 +714,7 @@ struct Shell : Niva::Car
                     return SkinPoint(S,X+1.5*(U-.5),Z,-.81);
                 });
             Rod({-93.,65.*S,26.},{72.,65.*S,26.},2.2,Barrel);
-            Box({S*6.,S*46.,21.},{240.,6.,7.},Barrel);
+            RunningFloor(S);
         }
         Box({-74.,0.,16.32},{44.,32.,11.44},Barrel,3.5);
     }

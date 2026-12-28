@@ -13,10 +13,10 @@ compile() {
 }
 
 for t in WheelTrim MatizRim NivaRim NivaTyre RimBarrel RimFittings FactoryBrake BrakeParts \
-         BrakeCarrier BrakeAssembly BrakeClearance BrakeSweep BareSeat; do
+         BrakeCarrier BrakeAssembly BrakeClearance BrakeSweep BareSeat HalfshaftClearance LinkTravel LinkRims EngineMount; do
     compile "$t" -O3
 done
-for t in BrakeShield RearClearance BrakeLines; do compile "$t" -Og; done
+for t in BrakeShield RearClearance WheelLiner BrakeLines ShaftFloor; do compile "$t" -Og; done
 
 # Как в PosadkaBake, сначала маркируем вентиль и крепёж.
 "$q/MatizRim" "$d" "$q/raw"
@@ -33,7 +33,13 @@ cp "$q/barrels/"*.p35 "$d/meshes/"mod_tyre_*.p35 "$q/raw/"
 "$q/BrakeAssembly" "$q/stock" "$q/near" "$q/far" > "$q/Assembly.csv"
 "$q/BrakeShield" "$d" > "$q/Shield.csv"
 "$q/RearClearance" "$d" > "$q/Rear.csv"
+"$q/WheelLiner" "$d" > "$q/WheelLiner.csv"
 "$q/BrakeLines" "$q/stock" "$q/tuned" > "$q/Lines.csv"
+"$q/HalfshaftClearance" "$q/near" "$q/far" > "$q/Halfshaft.csv"
+"$q/ShaftFloor" > "$q/ShaftFloor.csv"
+"$q/EngineMount" "$q/wheels" "$q/near" > "$q/EngineMount.csv"
+"$q/LinkTravel" > "$q/Travel.csv" 2> "$q/Cost.log"
+"$q/LinkRims" "$q/wheels" > "$q/LinkRims.csv"
 node ../tools/test/unreal-style.mjs "$q/BrakeClearance" "$d" --pairs "$d/meshes" > "$q/pairs.txt"
 awk '{print $1,$2,$3}' "$q/pairs.txt" > "$q/sweep.txt"
 for level in near far; do

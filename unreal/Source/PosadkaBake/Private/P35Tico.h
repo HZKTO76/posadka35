@@ -781,7 +781,17 @@ struct Body : Car
             Backlight(S);
             Box({-16.,S*63.27,20.4},{170.,9.7,4.54},Barrel,.78);
             Box({-16.39,S*66.9,19.79},{169.58,1.16,2.73},Paint,.42);
+            const auto RailStart=Out[1].Vertices.size();
             Box({124.,S*45.2,45.83},{59.,4.4,15.4},Barrel,1.2);
+            for (auto J=RailStart;J<Out[1].Vertices.size();++J)
+                Valid&=Vintage::Transform(Out[1].Vertices[J],[&](Vintage::V3 P)
+                {
+                    // Хвост лонжерона опирается на подушку и держит скобу.
+                    // Плоская полка проходит под бачком и блоком реле.
+                    P.Y-=S*9.5*(1.-Smooth(106.,113.,P.X));
+                    P.Z=std::lerp(39.+(P.Z-38.13)/7.,P.Z,Smooth(112.,134.,P.X));
+                    return P;
+                });
             Box({78.,S*46.8,61.2},{8.,15.,22.},Paint,1.48);
             const auto Bracket=FlankPoint(S,APost-.6,86.7,-3.1);
             Rod(Bracket,Bracket-Forward*9.,.83,Steel,10);
