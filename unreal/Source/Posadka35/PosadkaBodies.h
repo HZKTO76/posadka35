@@ -35,6 +35,8 @@ class Bodies
     std::array<Slot,PosadkaLineup::Count> Cars;
     int Model=0;
 
+    unsigned LastSupport=0;
+
 public:
     Field Grid;
     static constexpr int Size=int(PosadkaDrive::Fleet.size());
@@ -171,6 +173,7 @@ public:
             FitShell(Cars[Version].Shell,Version);
         }
         Model=Version;
+        LastSupport=0;
         if(!Grid.Init(Shell().Rest())) return false;
         Grid.CopyScratches(Panels().Wear);
         return Grid.Update(Shell().Positions());
@@ -182,10 +185,17 @@ public:
         Cars[Model].Dented=true;
         return true;
     }
+    bool SupportMoved() const { return LastSupport!=Cars[Model].Pieces.SupportRevision(); }
+    const Field& CommitFoundation(Field& Buffer)
+    {
+        LastSupport=Cars[Model].Pieces.SupportRevision();
+        return Panels().Foundation(Grid,Buffer);
+    }
     void Repair()
     {
         Shell().Reset();
         Panels().Reset();
+        LastSupport=0;
         Grid.ClearScratches();
         Cars[Model].Dented=false;
         Grid.Update(Shell().Rest());

@@ -20,6 +20,7 @@ struct FPosadkaCivilDamage
     PosadkaPanels::Rack Rack;
     PosadkaDamage::Field PanelBuffer;
     PosadkaDamage::PanelCache State[PosadkaPanels::Rack::Count];
+    unsigned LastSupport=0;
     bool Changed=false;
 };
 
@@ -104,7 +105,6 @@ void APosadkaCivilCar::StepDamage(double Dt)
     Dents->Shell.Step(FMath::Min(.1,Dt));
     auto& Grid=Dents->Grid;
     if (!Grid.Update(Dents->Shell.Positions())) { ClearDamage(); return; }
-    PosadkaDamage::Upload(CrashField,Dents->Rack.Foundation(Grid,Dents->PanelBuffer));
     Dents->Changed=true;
 
     for (int32 I=0;I<4;++I)
@@ -140,6 +140,13 @@ void APosadkaCivilCar::StepPanels(double Dt)
     const PosadkaPanels::Frame Road{At.X,At.Y,At.Z,Yaw,WorldVelocity.X*.01,WorldVelocity.Y*.01};
     auto& Rack=Dents->Rack;
     if (Dt>0.) Rack.Step(Dt,Dents->Shell,Road);
+    // Поле основы зависит от текущей позы бампера. Шаг панелей
+    // идёт после StepDamage и может продолжаться после сна каркаса.
+    if (Dents->Changed || Dents->LastSupport!=Rack.SupportRevision())
+    {
+        PosadkaDamage::Upload(CrashField,Rack.Foundation(Dents->Grid,Dents->PanelBuffer));
+        Dents->LastSupport=Rack.SupportRevision();
+    }
     PosadkaDamage::RenderSparks(this,SparkMesh,&Rack);
 
     // В полёте Rack выдаёт позу только относительно курса. Убираем крен и

@@ -879,6 +879,12 @@ private:
         return D;
     }
 public:
+    // Лист обновляет ревизию на каждом подшаге до остановки или отрыва.
+    // Она учитывает и вращение на креплениях при уже неподвижном каркасе.
+    unsigned SupportRevision() const
+    {
+        return (ModelId==0 || ModelId==3) && Parts[1].Axis.Mode<2 ? LiveRevision(1) : 0;
+    }
     // 2103, 2105, 2107 и 2106 несут номер на фартуке, независимо от
     // съёмного бампера. Только визуальное поле, положение ступиц не меняется.
     const PosadkaDamage::Field& Foundation(const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Buffer) const
@@ -890,10 +896,38 @@ public:
                 [&](Point P,Point V){return Bracket(Fit,P,V);})) return Shared;
             return Buffer;
         }
+        if (!HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
+        if (ModelId==3)
+        {
+            // У 2114 за загнутыми углами облицовки находятся нижний
+            // щиток и поддон. Ограничиваем выход наружу по нормали
+            // к углу после поворота бампера. Тангенциальный ход свободен.
+            const auto Fit=Supports(1,Shared);
+            const auto Cover=Parts[1].Local(1);
+            if (!Buffer.Overlay(Shared,{191.,0.,28.},{39.,94.,29.},[&](Point P,Point V)
+            {
+                const double Y=std::abs(P.Y);
+                const double W=Fade(47.-Y,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
+                if (W>0.)
+                {
+                    const auto Q=P+Surface(1,Fit,P,V);
+                    const auto T=Cover.Origin*100.+Cover.Apply({-Q.Y,Q.Z,Q.X});
+                    const auto Gap=Point{T.Z,-T.X,T.Y}-P-V;
+                    const double Angle=.38+.80*Fade(74.-Y,27.);
+                    const Point N{std::cos(Angle),std::copysign(std::sin(Angle),P.Y),0.};
+                    // При складывании усилителя оставляем место под
+                    // толщину загнутого борта. В покое смещения нет.
+                    const double Limit=std::min(4.2,Gap.Length());
+                    V=V+N*(W*std::min(0.,Gap.Dot(N)-Limit));
+                }
+                return V;
+            })) return Shared;
+            return Buffer;
+        }
         // У 2104 решётка усилителя и подкладка на основе находятся
         // непосредственно за номером. Их ход ограничен задней поверхностью
         // площадки, пока бампер удерживается на кузове.
-        if (ModelId!=0 || !HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
+        if (ModelId!=0) return Shared;
         const auto Fit=Supports(1,Shared);
         const auto Cover=Parts[1].Local(1);
         if (!Buffer.Overlay(Shared,Fit.At,{43.,54.,29.},[&](Point P,Point V)

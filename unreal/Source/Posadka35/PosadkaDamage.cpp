@@ -178,6 +178,10 @@ void APosadkaCar::SyncPanels()
 {
     if (!EngineFrame) return;
     auto& Rack=Bodies.Panels();
+    // Движение облицовки меняет только подкладку на основе. Общая решётка
+    // и поля остальных листов из-за этого заново не выгружаются.
+    if (IsDamaged() && !bFrameChanged && Bodies.SupportMoved())
+        PosadkaDamage::Upload(CrashField,Bodies.CommitFoundation(PanelBuffer));
     const FVector At=GetActorLocation()*.01;
     const double Heading=FMath::DegreesToRadians(GetActorRotation().Yaw);
     const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,Heading,Drive.Vx,Drive.Vy};
@@ -224,7 +228,7 @@ void APosadkaCar::UpdateDamage()
 
 void APosadkaCar::UploadDamage()
 {
-    PosadkaDamage::Upload(CrashField,Bodies.Panels().Foundation(Bodies.Grid,PanelBuffer));
+    PosadkaDamage::Upload(CrashField,Bodies.CommitFoundation(PanelBuffer));
     bFrameChanged=true;
 }
 
