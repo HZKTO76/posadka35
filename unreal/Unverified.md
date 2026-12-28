@@ -1,5 +1,9 @@
 # Проверка совместимости с UE 5.6
 
+## Разгрузка повреждённой шины на уклоне
+
+`Source/Posadka35/PosadkaTyreSeat.h:14–38`, `PosadkaTornWheel.cpp:240–311`, `Content/Python/make_materials.py:353–383,467–478`. [Сравнения и воспроизведение](Docs/Handoff/TyreRelease.md). Проверить переход при отрыве и на кромке поребрика через Chaos, остаточные развороты мелких граней, уплощение в полёте, временное сглаживание движения и стоимость шейдера на RX 6600.
+
 ## C3, локальная точность Nanite
 
 `Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp:292–301`. [Проверка по сеткам](Docs/Handoff/SquarePrecision.md). Сравнить SM_city_18 с Auto на чистой и повторной выпечке UE 5.6. Проверить ограничения NaniteBuilder, расхождения на границах и коллизию, измерить стоимость стриминга на RX 6600.
