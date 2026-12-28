@@ -26,6 +26,7 @@ parser.add_argument('--id',default='before')
 parser.add_argument('--width',type=int,default=864)
 parser.add_argument('--samples',type=int,default=32)
 parser.add_argument('--views',nargs='+',default=['front','grade','track','platform'])
+parser.add_argument('--facade',type=Path,help='Camera.json from StationFacade.py for the 2013 frame')
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
@@ -176,6 +177,23 @@ cams={
  'grade':((-50.,.9,3.62),(-36.,4.04,2.37),30.,0.),
  'track':((0.,0.,3.95),(38.,26.,2.35),26.,0.),
  'platform':((30.,1.,3.47),(16.,7.,1.8),24.,0.)}
+# Close shots use the station sign as origin, X towards the right wing.
+def wing(x,y,z):
+    world=np.array([412.27091309,356.63251953,0.])+np.array([
+        -.99393451*x-.1099736*y,-.1099736*x+.99393451*y,z])
+    return (rot@(world-tip)).tolist()
+
+
+cams['grille']=(wing(-12.42,-2.7,3.36),wing(-10.6,2.,3.53),34.,0.)
+cams['wing']=(wing(13.9,-7.1,2.75),wing(19.15,.92,3.62),35.,0.)
+if args.facade:
+    ref=json.loads(args.facade.read_bytes())
+    photo_eye=rot@(np.array(ref['eye_m'])-tip)
+    photo_forward=rot@np.array(ref['forward'])
+    focal=ref['lens_mm']*36./ref['assumed_sensor_width_mm']
+    cams['facade']=(photo_eye.tolist(),(photo_eye+photo_forward).tolist(),focal,0.)
+
+
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     origin_m=tip.tolist(),basis=rot.tolist(),camera_component='Blender XYZ metres, 36 mm sensor',
     views={},triangles=total,meshes=sources,grass_limit_m=0,tree_limit_m=args.instances,
@@ -191,6 +209,15 @@ for name in args.views:
     cam.sensor_width=36.;cam.lens=lens
     cam.clip_start=.05;cam.clip_end=1200.
     manifest['views'][name]=dict(eye=eye,target=aim,lens_mm=lens,ortho_width_m=ortho)
+    scene.render.resolution_y=round(args.width*9/16)
+    if name=='facade':
+        from mathutils import Matrix
+        camera_basis=np.stack([rot@ref['right'],rot@ref['up'],-photo_forward],axis=1)
+        if not np.isclose(np.linalg.det(camera_basis),1.):
+            raise ValueError('invalid camera basis')
+        obj.rotation_euler=Matrix(camera_basis.tolist()).to_euler()
+        scene.render.resolution_y=round(args.width*ref['resolution'][1]/ref['resolution'][0])
+        manifest['views'][name].update(basis=camera_basis.tolist(),height=scene.render.resolution_y)
     scene.render.filepath=str(out/(name+'.png'))
     bpy.ops.render.render(write_still=True)
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')

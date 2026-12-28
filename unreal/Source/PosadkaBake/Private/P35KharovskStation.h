@@ -4,6 +4,7 @@
 #pragma once
 
 #include "P35Mesh.h"
+#include "P35StationGrilles.h"
 #include <algorithm>
 #include <cmath>
 #include <string_view>
@@ -239,7 +240,11 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
         }
         else
         {
-            if (S==1) P.Lamps(B,1928,10);
+            if (S==1)
+            {
+                P.Lamps(B,1928,10);
+                if (!StationGrilles::Build(Solid[14],B.V,B.I)) return false;
+            }
             if (S==2) P.Fasteners(B);
             if (S==3) P.Lamps(B,748,12);
             if (S==10) P.Lamps(B,0,2);

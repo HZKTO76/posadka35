@@ -1,0 +1,76 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Kharovskaya_railway_station_2013.jpg",
+  "sha256": "1fec3ebf61a7e4551cd2119b73cd2b14ea3d08162944c79206404ae06efc97b3",
+  "photo_verified": true,
+  "credit": "Macs24, 2013-08-15, https://creativecommons.org/licenses/by-sa/3.0/",
+  "eye_m": [
+    453.0154163885338,
+    324.4045917443554,
+    2.3
+  ],
+  "right": [
+    -0.6645543116310354,
+    -0.7469467773498056,
+    -0.02093032965198483
+  ],
+  "up": [
+    0.03577403294500693,
+    -0.059781049742015785,
+    0.9975702705366636
+  ],
+  "forward": [
+    -0.7463831358353767,
+    0.6621908621375582,
+    0.06644905298096468
+  ],
+  "resolution": [
+    3792,
+    2007
+  ],
+  "frame": "UE world, pinhole estimate, centered crop, fixed eye Z, no GPS",
+  "lens_mm": 21,
+  "assumed_sensor_width_mm": 21.72578024691358,
+  "focal_px": 3665.322906472495,
+  "errors_px": {
+    "fit": {
+      "count": 9,
+      "rms": 42.25527660217341,
+      "max": 93.89419886062751
+    },
+    "holdout": {
+      "count": 7,
+      "rms": 45.6281589831692,
+      "max": 64.13420881715321
+    },
+    "corners_and_apices": {
+      "count": 57,
+      "rms": 43.431868836668166,
+      "max": 93.89419886062751
+    },
+    "outer_reveals": {
+      "count": 50,
+      "rms": 40.73458928601567,
+      "max": 87.02390705701812
+    },
+    "glass_recess_parallax": {
+      "count": 50,
+      "rms": 7.492739087514337,
+      "max": 8.063094314622253
+    },
+    "holdout_corners": {
+      "count": 30,
+      "rms": 47.58688950427295,
+      "max": 82.02370688133547
+    },
+    "cornice_vertical": {
+      "count": 9,
+      "rms": 13.208940786048759,
+      "max": 30.966484790470304
+    },
+    "base_vertical": {
+      "count": 9,
+      "rms": 44.65255391617632,
+      "max": 53.86542721420915
+    }
+  }
+}
