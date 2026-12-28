@@ -132,6 +132,7 @@ def rubber(path,stamped,stand):
         assert not diff[(r>flange+.26)|(p[:,1]*side<0.)].any(),path
         support=p[heel].copy()
         initial=offset(support,*args[:7])
+        assert not initial[:,1].any(),(path,"outer bead wire expanded with the sidewall")
         support[:,1]+=base[heel,1]-initial[:,1]
         assert np.allclose(diff[heel],rim_offset(support,side,flange,rim_folds=bends)),path
         assert abs(dot((p+now)[:,[0,2]],args[5]).max()-dot((p+base)[:,[0,2]],args[5]).max())<1.e-6,path

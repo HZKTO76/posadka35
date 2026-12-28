@@ -253,12 +253,15 @@ float wall = smoothstep(floorCM-3.5,floorCM+1.1,bottom);
 float wallY = abs(LocalCM.y)-InkCM;
 float side = smoothstep(4.,8.6,wallY);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
+// Hold the outer bead wire against the deformable side of the barrel.
+// End the transition below the first shoulder carrying raised lettering.
+float2 p = LocalCM.xz;
+float radius = length(p);
+if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
 // The tear and the unseated bead can be on different sides of the tyre.
 float face = sign(LocalCM.y);
-float2 p = LocalCM.xz;
-float radius = length(p);
 float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
 float2 axis = float2(cos(TearAngle),sin(TearAngle));
 float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);

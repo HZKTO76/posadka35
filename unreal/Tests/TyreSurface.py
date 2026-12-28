@@ -53,6 +53,9 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     push=np.maximum(0.,bottom-floor)
     wall=smooth(floor-3.5,floor+1.1,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y)-ink_cm)
+    # The bead wire slides along the barrel without ballooning.
+    rad=np.hypot(p[:,0],p[:,1])
+    if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
     bent=any(d>0. for d,_,_ in rim_folds) if len(rim_folds) else rim_dent>0.
     def buckle(support):
@@ -63,7 +66,6 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     if (amount<=0. and bead_shift==0.) or flange<1.:return buckle(points)
     axis=np.array([np.cos(angle),np.sin(angle)])
     tangent=np.array([-axis[1],axis[0]])
-    rad=np.hypot(p[:,0],p[:,1])
     torn=(side*y>5.)&(dot(p,axis)>=.82*rad)&(rad>flange)
     slipped=(np.sign(bead_shift)*y>5.)
     use=torn|slipped
