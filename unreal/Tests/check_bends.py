@@ -47,7 +47,7 @@ def capture(folder, before):
             elif test=='PatrolReverse':
                 run('Reverse')
             elif test=='NorthTraffic':
-                run('North',DATA/'runtime/traffic.bin')
+                run('North',DATA/'runtime/traffic.bin',*(['--before'] if before else []))
             elif test=='PatrolMeet':
                 for hz in FREQUENCIES:
                     run('Meet'+str(hz),DATA/'runtime/traffic.bin',str(hz))

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "Saved/PursuitQA"
 DATA = ROOT / "Content/PosadkaData/runtime"
 TESTS = ("Pursuit", "Roadblock", "SpikeRun", "TyreDamage", "Traffic",
-         "PursuitTeam", "PursuitVisibility", "PursuitCity", "BlockSafety", "PatrolTraffic", "SpikeScenarios")
+         "PursuitTeam", "PursuitVisibility", "PursuitCity", "BlockSafety", "PatrolTraffic", "SpikeScenarios", "TrafficEnds")
 
 
 def main():
@@ -56,6 +56,7 @@ def main():
             assert any(light != 4 for light in frame["lights"])
     run("PursuitCity", roads, stdin=starts)
     run("PatrolTraffic")
+    run("TrafficEnds", roads, csv="TrafficEnds.csv")
     run("PursuitTeam", roads, OUT / "Intercept.csv", csv="PursuitTeam.csv")
     run("PursuitVisibility", OUT / "Search.csv")
     run("BlockSafety", csv="BlockSafety.csv")
