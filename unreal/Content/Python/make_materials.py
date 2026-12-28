@@ -206,19 +206,96 @@ return float3(value*PigmentGain, roadRough, 1.0-relief);
 # для рельефа высотой 1,75 мм. UV0 хранит обхват и поперечный профиль.
 # Используем физическую длину производных в сантиметрах, чтобы более
 # узкая боковина большого диска не меняла высоту клейма пресс-формы.
-# Смещение в сантиметрах сетки. CPD 0 — изменение высоты центра колеса.
+# CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
+# в радианах до вращения, 3 — знак Y боковины, 4 — радиус фланца в см сетки.
 # Внизу протектор опирается на плоскость, резина у обода остаётся на месте.
 # Локальное направление вниз вращается против спиц вместе с локальными осями.
 TYRE_CONTACT = r"""
-if (DropCM <= 0.0) return float3(0.,0.,0.);
+[branch] if (DropCM <= 0.0 && TearAmount <= 0.) return float3(0.,0.,0.);
 float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
 float push = max(0.,bottom-floorCM);
 float wall = smoothstep(floorCM-3.5,floorCM+1.1,bottom);
-float side = smoothstep(4.,8.6,abs(LocalCM.y));
+// Evaluate the ink at its supporting surface, under the raised print.
+float wallY = abs(LocalCM.y)-InkCM;
+float side = smoothstep(4.,8.6,wallY);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
-return float3(-down.x*push,bulge,-down.y*push);
+float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
+
+// TearAngle is fixed to the rubber, while down rotates with respect to it.
+float face = sign(TearSide);
+[branch] if (TearAmount <= 0. || FlangeCM < 1. || face*LocalCM.y <= 5.) return seat;
+float2 axis = float2(cos(TearAngle),sin(TearAngle));
+float2 p = LocalCM.xz;
+float radius = length(p);
+[branch] if (dot(p,axis) < .82*radius || radius <= FlangeCM) return seat;
+float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
+struct TearShape
+{
+    float3 Offset(float2 q, float2 cut, float lip, float faceY, float2 gravity, float ground)
+    {
+        // Stop before the tread footprint, bead and opposite shoulder.
+        float r = length(q);
+        float clearance = ground-dot(q,gravity);
+        float h = saturate((r-lip)/max(1.,28.48-lip));
+        float band = smoothstep(0.,.45,h)*(1.-smoothstep(.69,1.,h));
+        float2 along = float2(-cut.y,cut.x);
+        float s = dot(q,along)+1.65*(h-.55);
+        float w = band*(1.-smoothstep(6.,9.,abs(s)))*smoothstep(6.8,10.,clearance);
+        // A raised trailing edge, a depressed crease and a softer second ridge.
+        float fold = 1.48*(1.-smoothstep(0.,3.9,abs(s-2.1)))
+                   - .81*(1.-smoothstep(0.,3.1,abs(s+1.45)))
+                   + .51*(1.-smoothstep(0.,3.5,abs(s+5.2)));
+        float split = clamp(s*.43,-1.,1.)*(1.-smoothstep(2.,7.,abs(s)));
+        float2 pull = .49*split*along-.55*cut*(1.-smoothstep(0.,5.,abs(s)));
+        return w*float3(pull.x,faceY*fold,pull.y);
+    }
+};
+TearShape crease;
+// The raised stamps lie on the 48 faceted sidewall of the factory mesh.
+// Interpolate the displacement of the supporting triangle at each stamp.
+// Local Y is deliberately excluded so the ink follows the same sidewall.
+[branch] if (Stamped > .5 && abs(LocalCM.y) >= 8.)
+{
+    float4 rings = FlangeCM < 21. ? float4(FlangeCM < 20. ? 19.7 : 20.728668,23.11,23.796,26.148)
+                                   : float4(22.7,24.76,25.236,26.868);
+    const float pitch = .1308996938995747;
+    float a = floor(-face*atan2(p.y,p.x)/pitch)*pitch;
+    float2 e0 = float2(cos(a),-face*sin(a));
+    float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));
+    float v = max(0.,dot(p,float2(face*e0.y,-face*e0.x))/.13052619222);
+    float r = dot(p,e0)+v*(1.-.99144486137);
+    if (r >= rings.x-.001 && r <= rings.w+.001)
+    {
+        float2 edge = r < rings.y ? rings.xy : (r < rings.z ? rings.yz : rings.zw);
+        float t = saturate((r-edge.x)/(edge.y-edge.x));
+        float lo = min(1.-t,v/edge.x);
+        float hi = clamp((v-(1.-t)*edge.x)/edge.y,0.,t);
+        // P35TyreFlex subdivides each supporting triangle twice.
+        // Reproduce that grid in barycentric coordinates for raised letters.
+        float2 o = hi>0. ? e1*edge.x : e0*edge.x;
+        float2 du = ((hi>0. ? e0*edge.y : e1*edge.x)-o)*.25;
+        float2 dv = ((hi>0. ? e1 : e0)*edge.y-o)*.25;
+        float2 grid = 4.*(hi>0. ? float2(t-hi,hi) : float2(lo,t));
+        float2 cell = floor(grid);
+        float2 f = frac(grid);
+        if (f.x+f.y > 1.)
+        {
+            cell += 1.;
+            f = 1.-f;
+            o += cell.x*du+cell.y*dv;
+            du = -du;
+            dv = -dv;
+        }
+        else o += cell.x*du+cell.y*dv;
+        float3 baseDelta = crease.Offset(o,axis,FlangeCM,face,down,floorCM);
+        float3 b = crease.Offset(o+du,axis,FlangeCM,face,down,floorCM);
+        float3 c = crease.Offset(o+dv,axis,FlangeCM,face,down,floorCM);
+        return seat+load*((1.-f.x-f.y)*baseDelta+f.x*b+f.y*c);
+    }
+}
+return seat+load*crease.Offset(p,axis,FlangeCM,face,down,floorCM);
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2075,14 +2152,19 @@ return float2(SourceRough, SourceMetal);""",
         connect(rubber, slope, "", "RubberSlope")
         tangent_normal = water_normal(tangent_normal, slope, 1200)
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
-        configure(material, max_world_position_offset_displacement=8.0)
+        configure(material, max_world_position_offset_displacement=12.0)
         local_cm = node(ue.MaterialExpressionLocalPosition, -1730, 2370,
                         local_origin=ue.LocalPositionOrigin.PRIMITIVE,
                         included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
         axis = transform(flat, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1730, 2470)
-        amount = node(ue.MaterialExpressionScalarParameter, -1730, 2660, parameter_name="DropCM",
-                      default_value=0., use_custom_primitive_data=True, primitive_data_index=0)
-        pins = dict(LocalCM=local_cm, UpAxis=axis, DropCM=amount)
+        stamped = node(ue.MaterialExpressionConstant, -1730, 2570, r=float(kind == "StockTyre"))
+        # Печать в модульном комплекте выступает над боковиной на 0,85 мм.
+        ink = node(ue.MaterialExpressionConstant, -1970, 2570, r=.085 if kind == "TyrePrint" else 0.)
+        pins = dict(LocalCM=local_cm, UpAxis=axis, Stamped=stamped, InkCM=ink)
+        for index, key in enumerate(("DropCM", "TearAmount", "TearAngle", "TearSide", "FlangeCM")):
+            pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
+                             parameter_name=key, default_value=0., use_custom_primitive_data=True,
+                             primitive_data_index=index)
         contact = node(ue.MaterialExpressionCustom, -1180, 2430,
                        description="Tyre contact patch", code=TYRE_CONTACT,
                        output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,

@@ -14,6 +14,7 @@
 #include "P35Steering.h"
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
+#include "P35TyreFlex.h"
 #include "P35OrbitRim.h"
 #include "P35Rotor.h"
 #include "P35Caliper.h"
@@ -111,7 +112,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     bool bOpaque = true;
     for (const FSection& S : Sections)
     {
-        const FString Id = bPressedTyre ? FString(TEXT("MI_StockTyre")) :
+        const bool bRubber=bPressedTyre || (bStockWheel && Materials.Num()==1);
+        const FString Id = bRubber ? FString(TEXT("MI_StockTyre")) :
             bStockWheel ? FString(TEXT("MI_StockWheel")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
@@ -199,7 +201,10 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     for (int32 I = 0; I < Materials.Num(); ++I)
     {
         const FSection& S = Sections[I];
-        const FName Slot=Model && I==1 ? FName(UTF8_TO_TCHAR(PosadkaFleet::SplitName())) :
+        const FName Slot=bPressedTyre && Name.StartsWith(TEXT("stock_vaz2112_tyre_")) ?
+            FName(TEXT("P35PressedR14")) : bStockWheel && I==1 ?
+            FName(Name.StartsWith(TEXT("klassik_")) ? TEXT("P35StockTyre14") : TEXT("P35StockTyre17")) :
+            Model && I==1 ? FName(UTF8_TO_TCHAR(PosadkaFleet::SplitName())) :
             FName(*FString::Printf(TEXT("MI_%u_%d"),S.Material,I));
         Mesh->GetStaticMaterials().Emplace(Materials[I], Slot, Slot, nullptr);
         FMeshSectionInfo Info(I);
@@ -208,7 +213,17 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         Mesh->GetOriginalSectionInfoMap().Set(0, I, Info);
         std::vector<FVertex> StreetBuffer;
         std::vector<uint32_t> StreetIndices;
-        const FSection Prepared = StreetLayout.Prepare(TCHAR_TO_UTF8(*Name), S, StreetBuffer, StreetIndices);
+        FSection Prepared = StreetLayout.Prepare(TCHAR_TO_UTF8(*Name), S, StreetBuffer, StreetIndices);
+        FRefinedSection Flex;
+        if (bPressedTyre || (bStockWheel && I==1))
+        {
+            if (!TyreFlex::Build(S,Name.EndsWith(TEXT("r")) ? 1 : -1,Flex))
+            {
+                UE_LOG(LogPosadkaBake,Error,TEXT("%s: unrecognised shoulder rings"),*Name);
+                return false;
+            }
+            Prepared=Flex.View(S.Material);
+        }
         // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
         NumCorners += static_cast<int32>(Prepared.NumIndices) - static_cast<int32>(S.NumIndices);
         AddSection(Description, Attributes, Prepared, Slot);
@@ -409,6 +424,15 @@ static bool Bake(const FString& File,int32& SplitCount)
         UE_LOG(LogPosadkaBake,Error,TEXT("Invalid wheel profile %s"),*Name);
         return false;
     }
+    if (WheelName.starts_with("mod_tyre_") && Sections.size()==2)
+    {
+        if (!TyreFlex::SupportTyrePrint(Trim,Sections[1]))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("Invalid printed sidewall %s"),*Name);
+            return false;
+        }
+        Sections[0]=Trim.View(Sections[0].Material);
+    }
     // Пять кузовов используют одно и то же литьё. Не дублируем
     // разборные колёса по машинам и осям при запекании.
     if (Name==TEXT("granit_wheel_fl") || Name==TEXT("granit_wheel_fr") ||
@@ -501,6 +525,13 @@ static bool Bake(const FString& File,int32& SplitCount)
     // диска и у стороннего импорта остаётся их собственный материал.
     const bool bStockWheel = !Trim.Vertices.empty() && WheelName.find("_wheel_")!=std::string::npos &&
         Sections.size()==1 && Sections.front().Material==1;
+    if (!Model && bStockWheel)
+    {
+        FRefinedSection Wheel[2];
+        if (TyreFlex::StockWheelSections(Sections.front(),WheelName.starts_with("klassik_"),Wheel))
+            return SaveMesh(Name,0,{Wheel[0].View(1),Wheel[1].View(1)},&Bytes,Mount,true);
+        UE_LOG(LogPosadkaBake,Warning,TEXT("%s: unsupported tyre profile, retaining rigid stock wheel"),*Name);
+    }
     if (!Model) return SaveMesh(Name,0,Sections,&Bytes,Mount,bStockWheel);
     if (!SaveMesh(Name,Model,Sections)) return false;
     if (!RefineBody(Detailed,Shaped,Restyle ? 6. : Refinement::LimitCM,Arch::Detail(Restyle ? Model : 0)) ||
