@@ -1,0 +1,37 @@
+PanelPairs PASS
+RepeatImpact PASS
+Panels PASS
+PanelLive PASS
+HoodClearance PASS
+BumperClearance PASS
+CrashFields PASS
+BodyField PASS
+PlateMount PASS
+Pair PASS
+LampPose PASS
+SoftFleet PASS
+DebrisCity PASS
+DebrisMotion PASS
+Foundation PASS
+PanelHull PASS
+ImpactExport PASS
+Pursuit PASS
+Roadblock PASS
+SpikeRun PASS
+TyreDamage PASS
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+OverlapPASS
+FleetPASS
+FoldsPASS
+BodyPASS
+DrivePASS
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2465 traces, sleep and repair OK
+ASan + UBSan
+OBB hits 227786 separated 751429 excluded 20785 mismatches 0
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2465 traces, sleep and repair OK
