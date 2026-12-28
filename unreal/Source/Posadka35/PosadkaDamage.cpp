@@ -324,6 +324,7 @@ void APosadkaCar::Repair()
     bSlowImpact=false;
     ImpactCooldown=0;
     ImpactAudio.Reset();
+    TyreAudio.Reset(Drive.Tyres);
     AlignMounts();
     const double Up=RoadRotation().Quaternion().GetUpVector().Z;
     for (int32 I=0;I<4;++I)
