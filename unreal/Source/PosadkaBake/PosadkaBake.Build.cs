@@ -6,10 +6,9 @@ public class PosadkaBake : ModuleRules
     public PosadkaBake(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        // Единый справочник геометрии PosadkaCabin.h, без линковки с игровым модулем.
-        PrivateIncludePathModuleNames.Add("Posadka35");
+        // UPosadkaPanelData принадлежит игровому модулю и сохраняется с мешем.
         PrivateDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "AssetRegistry", "PhysicsCore",
+            "Core", "CoreUObject", "Engine", "Posadka35", "AssetRegistry", "PhysicsCore",
             "MeshDescription", "StaticMeshDescription", "MaterialEditor"
         });
     }

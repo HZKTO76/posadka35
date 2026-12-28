@@ -162,4 +162,5 @@ private:
     void Step(FVector& Position, const PosadkaDrive::Controls& Input);
     void MoveSwept(FVector& Position, const FVector& Delta);
     FRotator RoadRotation() const;
+    FTransform ChassisMount(FQuat& Tip,FVector& PivotShift) const;
 };

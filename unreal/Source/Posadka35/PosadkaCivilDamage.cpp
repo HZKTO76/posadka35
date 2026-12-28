@@ -1,6 +1,7 @@
 // Кузов машины потока получает собственную решётку только при первом ударе.
 // Скрытие в гараже оставляет на месте и деформацию, и фазу движения балок.
 #include "PosadkaCivilCar.h"
+#include "PosadkaDebrisWorld.h"
 #include "PosadkaBodies.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaPanels.h"
@@ -137,9 +138,11 @@ void APosadkaCivilCar::StepPanels(double Dt)
 {
     const FVector At=GetActorLocation()*.01;
     const double Yaw=FMath::DegreesToRadians(GetActorRotation().Yaw);
-    const PosadkaPanels::Frame Road{At.X,At.Y,At.Z,Yaw,WorldVelocity.X*.01,WorldVelocity.Y*.01};
+    const PosadkaPanels::StaticScene Streets(this,Pieces,true);
+    const PosadkaPanels::Frame Road{At.X,At.Y,At.Z,Yaw,WorldVelocity.X*.01,WorldVelocity.Y*.01,
+        Streets.Attitude(Body),WorldVelocity.Z*.01,AngularSpeed};
     auto& Rack=Dents->Rack;
-    if (Dt>0.) Rack.Step(Dt,Dents->Shell,Road);
+    if (Dt>0.) Rack.Step(Dt,Dents->Shell,Road,&Streets);
     // Поле основы зависит от текущей позы бампера. Шаг панелей
     // идёт после StepDamage и может продолжаться после сна каркаса.
     if (Dents->Changed || Dents->LastSupport!=Rack.SupportRevision())

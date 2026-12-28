@@ -2,6 +2,8 @@
 #include "PosadkaBakeCommandlet.h"
 
 #include "P35Mesh.h"
+#include "../../Posadka35/PosadkaPanelData.h"
+#include "../../Posadka35/PosadkaPanelSamples.h"
 #include "P35StreetLamps.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -134,6 +136,34 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     UStaticMesh* Mesh = bExisting ? FindObject<UStaticMesh>(Package, *Asset) :
         NewObject<UStaticMesh>(Package, FName(*Asset), RF_Public | RF_Standalone);
     if (!Mesh) return false;
+    // Только съёмные детали. Нулевой меш — основа, четвёртый — моторный отсек.
+    const bool bSkin=bPanel && !Name.EndsWith(TEXT("_0")) && !Name.EndsWith(TEXT("_4")) &&
+        !Name.Contains(TEXT("_0_")) && Name!=TEXT("panel_saray_base");
+    // В мастерской 2104 заменяет штатные панели отдельными мешами каталога.
+    const bool bKit=Name.StartsWith(TEXT("mod_fbumper_")) || Name.StartsWith(TEXT("mod_rbumper_")) ||
+        (Name.StartsWith(TEXT("mod_hood_")) && Name!=TEXT("mod_hood_6")) ||
+        (Name.StartsWith(TEXT("mod_headlight_")) && (Name.EndsWith(TEXT("_a")) ||
+         Name.EndsWith(TEXT("_b")) || Name.EndsWith(TEXT("_grille"))));
+    if (bSkin || bKit)
+    {
+        std::vector<PosadkaSoft::Vec> Cloud;
+        Cloud.reserve(NumVertices);
+        for (const auto& Section:Sections)
+            for (uint32 I=0;I<Section.NumVertices;++I)
+            {
+                const auto V=Section.Vertex(I);
+                Cloud.push_back({-V.Position[1]*.01,V.Position[2]*.01,V.Position[0]*.01});
+            }
+        auto* Data=Cast<UPosadkaPanelData>(Mesh->GetAssetUserDataOfClass(UPosadkaPanelData::StaticClass()));
+        if (!Data)
+        {
+            Data=NewObject<UPosadkaPanelData>(Mesh);
+            Mesh->AddAssetUserData(Data);
+        }
+        Data->Samples.Reset();
+        for (const auto V:PosadkaPanels::SampleSkin(Cloud))
+            Data->Samples.Emplace(FMath::RoundToInt(V.X*1000.),FMath::RoundToInt(V.Y*1000.),FMath::RoundToInt(V.Z*1000.));
+    }
     // На одной и той же лицевой части меняется разболтовка. Глубину
     // гнезда измеряем при импорте, она зависит от формы и диаметра диска.
     if (Name.StartsWith(TEXT("mod_rims_")))

@@ -1,5 +1,6 @@
 // Контакты колёс, столкновения и камера UE. В движке сантиметры, в PosadkaDynamics.h метры.
 #include "PosadkaCar.h"
+#include "PosadkaDebrisWorld.h"
 #include "PosadkaCabin.h"
 #include "PosadkaFleet.h"
 #include "PosadkaFleetFit.h"
@@ -243,6 +244,55 @@ FRotator APosadkaCar::RoadRotation() const
                     FMath::RadiansToDegrees(Drive.Roll));
 }
 
+// Геометрию опоры считаем и для шага отрыва, и для последнего
+// видимого кадра. Компоненты колёс обновляются только в Tick.
+FTransform APosadkaCar::ChassisMount(FQuat& Tip,FVector& PivotShift) const
+{
+    // Визуальные отбойники. Плавно ограничиваем крен и клевок вокруг осей колёс
+    // суммарным ходом 3 см на крайней ступице. Физическая поза и контакт шин прежние.
+    const double CornerTravel = FMath::Abs(Drive.BodyPitch * Rest[0].X)
+        + FMath::Abs(Drive.BodyRoll) * FMath::Max(FMath::Abs(WheelBase(0).Y), FMath::Abs(WheelBase(2).Y));
+    const double Scale = 1.0 / FMath::Sqrt(1.0 + FMath::Square(CornerTravel / 3.0));
+    const FQuat Lean = FRotator(FMath::RadiansToDegrees(Ride.Applied.Pitch() + Drive.BodyPitch * Scale), 0,
+                                FMath::RadiansToDegrees(Drive.BodyRoll * Scale)).Quaternion();
+    const FVector Pivot(0, 0, Ride.Pivot);
+    FVector Offset = Pivot - Lean.RotateVector(Pivot) - FVector(0,0,Ride.Drop);
+    const double RollAngle=Drive.Tyres.Angle;
+    Tip=FRotator(0,0,FMath::RadiansToDegrees(RollAngle)).Quaternion();
+    // До отрыва вращаемся вокруг пятна контакта, затем опорой становятся борт и крыша.
+    const auto Bounds=PosadkaLineup::Layout(Variant);
+    const double Height=Bounds.Parked.Z*2.;
+    const double Cosine=FMath::Cos(RollAngle);
+    const double Rise=FMath::Max(0.,-Cosine)*Height+FMath::Abs(FMath::Sin(RollAngle))*
+        FMath::Lerp(Drive.RollArm()*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
+    // При опрокидывании сначала касается земли угол высокой, но более узкой рамы.
+    const double RackRise=bRackFitted ? -Cosine*PosadkaNiva::RackTop+
+        FMath::Abs(FMath::Sin(RollAngle))*PosadkaNiva::RackSide : 0.;
+    PivotShift=FVector(0,0,FMath::Max(Rise,RackRise));
+    double Lift = 0;
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector P=WheelBase(I);
+        const FVector Centre = P + Shift[I] + FVector(0, 0, Travel[I]);
+        // Сжатие считаем от настроенной позы на ровной дороге. Высота ступицы
+        // при развале уже учтена в карте зазоров, второй раз её не добавляем.
+        const double Clearance = FMath::Max(0.,Ride.Limit-Ride.Drop);
+        const double Compression = Lean.UnrotateVector(Centre - Offset).Z - Ride.Body({P.X+Shift[I].X,P.Y+Shift[I].Y,P.Z},true).Z;
+        Lift = FMath::Max(Lift, Compression - Clearance);
+    }
+    // Край бампера дальше от центра, чем ступицы. На ровной дороге
+    // учитываем также клевок свесов и крен краёв порогов.
+    const double Spare=FMath::Max(0.,Ride.Limit-Ride.Drop);
+    for (double X : {-225.,225.})
+        for (double Y : {-100.,100.})
+        {
+            const double Down=Ride.Body({X,Y,12.}).Z-(Offset+Lean.RotateVector(FVector(X,Y,12.))).Z;
+            Lift=FMath::Max(Lift,(Down-Spare)*Lean.GetUpVector().Z);
+        }
+    Offset.Z += Lift / Lean.GetUpVector().Z;
+    return FTransform(Tip*Lean,PivotShift+Tip.RotateVector(Offset));
+}
+
 void APosadkaCar::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -250,14 +300,16 @@ void APosadkaCar::Tick(float DeltaSeconds)
     {
         const double Seconds=DeltaSeconds*(bSlowImpact ? .14 : 1.);
         const FVector At=GetActorLocation()*.01;
-        const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,FMath::DegreesToRadians(GetActorRotation().Yaw),0,0};
+        const PosadkaPanels::StaticScene Bay(this,Skin,false,true);
+        const PosadkaPanels::Frame Here{At.X,At.Y,At.Z,FMath::DegreesToRadians(GetActorRotation().Yaw),0,0,
+            Bay.Attitude(Body)};
         const bool Changed=Bodies.Shell().Active();
         // Та же частота выборки усилий, что в уличном заезде.
         for(double Left=FMath::Min(.1,Seconds);Left>1.e-8 && (Bodies.Shell().Active() || Bodies.Panels().Active());Left-=PosadkaDrive::StepTime)
         {
             const double Dt=FMath::Min(Left,PosadkaDrive::StepTime);
             Bodies.Shell().Step(Dt);
-            Bodies.Panels().Step(Dt,Bodies.Shell(),Here);
+            Bodies.Panels().Step(Dt,Bodies.Shell(),Here,&Bay);
         }
         if (Changed)
         {
@@ -295,6 +347,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     // Не пытаемся проиграть за один кадр всю паузу редактора.
     Accumulator += FMath::Clamp(double(DeltaSeconds), 0.0, 0.10);
     bool Redraw=false;
+    const PosadkaPanels::StaticScene Streets(this,Skin,false);
     while (Accumulator >= PosadkaDrive::StepTime)
     {
         ImpactCooldown=FMath::Max(0.,ImpactCooldown-PosadkaDrive::StepTime);
@@ -304,8 +357,18 @@ void APosadkaCar::Tick(float DeltaSeconds)
             Bodies.Shell().Step(PosadkaDrive::StepTime);
             Redraw=true;
         }
-        Bodies.Panels().Step(PosadkaDrive::StepTime,Bodies.Shell(),
-            {Position.X*.01,Position.Y*.01,Position.Z*.01,Drive.Yaw,Drive.Vx,Drive.Vy});
+        if (Bodies.Panels().Active())
+        {
+            FQuat StepTip;
+            FVector StepPivot;
+            const auto Placement=ChassisMount(StepTip,StepPivot);
+            const FQuat Bank=FQuat(FVector::UpVector,-Drive.Yaw)*RoadRotation().Quaternion();
+            const auto Pose=PosadkaPanels::StaticScene::Basis(Bank*Placement.GetRotation(),
+                Bank.RotateVector(Placement.GetLocation()));
+            Bodies.Panels().Step(PosadkaDrive::StepTime,Bodies.Shell(),
+                {Position.X*.01,Position.Y*.01,Position.Z*.01,Drive.Yaw,Drive.Vx,Drive.Vy,
+                 Pose,Drive.Vz,Drive.YawRate,Drive.Tyres.Rate},&Streets);
+        }
         Accumulator -= PosadkaDrive::StepTime;
     }
     // За кадр возможно несколько подшагов. Меши обновляем только по итоговой позе.
@@ -317,29 +380,10 @@ void APosadkaCar::Tick(float DeltaSeconds)
         StepRide(Catalog,Catalog.Ride,DeltaSeconds,0,false,&Drive);
     }
     if (IsDamaged()) AlignMounts();
-    // Визуальные отбойники. Плавно ограничиваем крен и клевок вокруг осей колёс
-    // суммарным ходом 3 см на крайней ступице. Физическая поза и контакт шин прежние.
-    const double CornerTravel = FMath::Abs(Drive.BodyPitch * Rest[0].X)
-        + FMath::Abs(Drive.BodyRoll) * FMath::Max(FMath::Abs(WheelBase(0).Y), FMath::Abs(WheelBase(2).Y));
-    const double Scale = 1.0 / FMath::Sqrt(1.0 + FMath::Square(CornerTravel / 3.0));
-    const FQuat Lean = FRotator(FMath::RadiansToDegrees(Ride.Applied.Pitch() + Drive.BodyPitch * Scale), 0,
-                                FMath::RadiansToDegrees(Drive.BodyRoll * Scale)).Quaternion();
-    const FVector Pivot(0, 0, Ride.Pivot);
-    FVector Offset = Pivot - Lean.RotateVector(Pivot) - FVector(0,0,Ride.Drop);
-    const double RollAngle=Drive.Tyres.Angle;
-    const FQuat Tip=FRotator(0,0,FMath::RadiansToDegrees(RollAngle)).Quaternion();
-    // До отрыва вращаемся вокруг пятна контакта, затем опорой становятся борт и крыша.
-    const auto Bounds=PosadkaLineup::Layout(Variant);
-    const double Height=Bounds.Parked.Z*2.;
-    const double Cosine=FMath::Cos(RollAngle);
-    const double Rise=FMath::Max(0.,-Cosine)*Height+FMath::Abs(FMath::Sin(RollAngle))*
-        FMath::Lerp(Drive.RollArm()*100.,Bounds.Extent.Y,1.-FMath::Abs(Cosine));
-    // При опрокидывании сначала касается земли угол высокой, но более узкой рамы.
-    const double RackRise=bRackFitted ? -Cosine*PosadkaNiva::RackTop+
-        FMath::Abs(FMath::Sin(RollAngle))*PosadkaNiva::RackSide : 0.;
-    const FVector PivotShift(0,0,FMath::Max(Rise,RackRise));
-    double Lift = 0;
-    for (int32 I = 0; I < 4; ++I)
+    FQuat Tip;
+    FVector PivotShift;
+    const auto MountedBody=ChassisMount(Tip,PivotShift);
+    for (int32 I=0;I<4;++I)
     {
         const FQuat Turn=HubAngle(I);
         const FQuat Rotation = Turn * FQuat(FVector::RightVector, Spin[I]);
@@ -349,23 +393,8 @@ void APosadkaCar::Tick(float DeltaSeconds)
         Hubs[I]->SetRelativeLocationAndRotation(Mounted, Tip*Turn);
         Wheels[I]->SetRelativeLocationAndRotation(Mounted, Tip*Rotation);
         if (Drive.Tyres.Mask) FitTyre(I);
-        // Сжатие считаем от настроенной позы на ровной дороге. Высота ступицы
-        // при развале уже учтена в карте зазоров, второй раз её не добавляем.
-        const double Clearance = FMath::Max(0.,Ride.Limit-Ride.Drop);
-        const double Compression = Lean.UnrotateVector(Centre - Offset).Z - Ride.Body({P.X+Shift[I].X,P.Y+Shift[I].Y,P.Z},true).Z;
-        Lift = FMath::Max(Lift, Compression - Clearance);
     }
-    // Край бампера дальше от центра, чем ступицы. На ровной дороге
-    // учитываем также клевок свесов и крен краёв порогов.
-    const double Spare=FMath::Max(0.,Ride.Limit-Ride.Drop);
-    for (double X : {-225.,225.})
-        for (double Y : {-100.,100.})
-        {
-            const double Down=Ride.Body({X,Y,12.}).Z-(Offset+Lean.RotateVector(FVector(X,Y,12.))).Z;
-            Lift=FMath::Max(Lift,(Down-Spare)*Lean.GetUpVector().Z);
-        }
-    Offset.Z += Lift / Lean.GetUpVector().Z;
-    Body->SetRelativeLocationAndRotation(PivotShift+Tip.RotateVector(Offset), Tip*Lean);
+    Body->SetRelativeLocationAndRotation(MountedBody.GetLocation(),MountedBody.GetRotation());
     SyncPanels();
     DrawSparks();
     TurnWheel(Drive.Steer);
