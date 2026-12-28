@@ -4,6 +4,7 @@
 // saray72 (16 м/с по нормали и -12 м/с вдоль кузова из Docs/Handoff).
 // Для углового удара из CrashFields дописать --corner и номер варианта
 // 0..23. В этом случае скорость в м/с обязательна. К примеру, 24 --corner 20.
+// Для одинакового удара о стену на любой машине — wall70 --variant 7.
 // Колёса и эффекты материала не экспортируются.
 // wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
 // Для экспорта с b113131 используйте -DPREVIOUS.
@@ -120,12 +121,13 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
 int main(int argc,char** argv)
 {
     const bool Corner=argc==8 && std::string(argv[6])=="--corner";
-    if (argc!=6 && !Corner) return 2;
+    const bool Variant=argc==8 && std::string(argv[6])=="--variant";
+    if (argc!=6 && !Corner && !Variant) return 2;
     const int Steps=std::stoi(argv[4]);
     const bool Wagon=std::string(argv[5])=="saray72";
     const bool Wall=std::string(argv[5])=="wall70";
-    if ((Wagon || Wall) && Corner) return 2;
-    const int Id=Corner ? std::stoi(argv[7]) : Wagon ? 0 : 3;
+    if (((Wagon || Wall) && Corner) || (Variant && !Wall)) return 2;
+    const int Id=Corner || Variant ? std::stoi(argv[7]) : Wagon ? 0 : 3;
     if (Id<0 || Id>=PosadkaLineup::Count) return 2;
     const auto& Entry=PosadkaLineup::Cars[Id];
     const int Model=PosadkaPanels::Profile(Id,Entry.Base);
