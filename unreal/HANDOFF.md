@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Контакт разорванной шины на шести участках](Docs/Handoff/TornBank.md)** · `codex/ue56-torn-bank` от `dae7011`. [Одинаковые камеры в Blender](Docs/Handoff/TornBank/Bank.jpg). На 17 280 позах обод в пределах допуска, на 1440 шагах HLSL погружение резины до 4,72 мм. Далее проверить последний шаг до восстановления опоры в UE 5.6.
+
 **[Харовская, лестница и перила](Docs/Handoff/StationSteps.md)** · `codex/ue56-station-steps` от `3cdeb0b`. [Сравнение в Blender](Docs/Handoff/Kharovsk/Steps/stairs.jpg). Убраны 28 сквозных пар на перилах и щели у семи ступеней. Проверить коллизии в UE. Следующая проверка города в C3, привязка памятника на Пушкина.
 
 **[Харовская, два входа](Docs/Handoff/StationDoors.md)** · `codex/ue56-station-doors` от `0b1b9cc`. [Сравнение в Blender](Docs/Handoff/Kharovsk/Doors/left_door.jpg). Совмещение масок стекла по проёму 86,56 и 87,78%. В общей проекции ошибка центров 62,88 px. Проверить mip, блики и коллизии в UE 5.6. Следом идут лестница и перила.
