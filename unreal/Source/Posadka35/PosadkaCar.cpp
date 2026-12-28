@@ -153,14 +153,28 @@ FQuat APosadkaCar::HubAngle(int32 I) const
 double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const
 {
     const double Held=Travel[I];
-    if (!ContactPatch[I] || Drive.Tyres.Overturned || Drive.Tyres.Angle!=0. || RimFloor[I].Z<=.60)
+    if (Drive.Tyres.Overturned || Drive.Tyres.Angle!=0. || RimFloor[I].Z<=.60)
         return Held;
     const bool Bare=Drive.Tyres.Bare(I);
-    if (!Bare && (SupportDrop[I]<0. || (RimFloor[I].X==0. && RimFloor[I].Y==0.))) return Held;
+    const bool Landing=!ContactPatch[I];
+    if (Landing)
+    {
+        if (Bare || SupportDrop[I]>=0. || Drive.Tyres.Carcass[I].Tear<=0. ||
+            !PosadkaTyres::RimPlane::Active(Drive.Tyres,I)) return Held;
+    }
+    else if (!Bare && (SupportDrop[I]<0. || (RimFloor[I].X==0. && RimFloor[I].Y==0.))) return Held;
     const FQuat Tilt=RoadRotation().Quaternion();
     const FVector Base=Position+Tilt.RotateVector(FVector(Mount.X,Mount.Y,0.));
     // На стыке треугольников берём ту же вертикаль, что и SetTornContact.
     const FVector Centre=Bare ? Base : Base+Tilt.GetUpVector()*(Mount.Z+Held);
+    if (Landing)
+    {
+        // Не тянем неподрессоренную массу к дороге. Учитываем только
+        // уже возникшее пересечение металла в конечной позе.
+        const double Reach=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
+            (Tilt*Turn).UnrotateVector(RimFloor[I]),Spin[I]);
+        if (RimFloor[I].PlaneDot(Centre)>=Reach) return Held;
+    }
     FHitResult Hit;
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaRim),true,this);
     if (!GetWorld()->LineTraceSingleByObjectType(Hit,Centre+FVector(0.,0.,Bare ? 45. : 10.),
@@ -182,6 +196,7 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
         // Возвращаем измеренную просадку на новой высоте, до упора в обод.
         const double Vertical=Tilt.GetUpVector().Z;
         if (Vertical<=.60 || FVector::DotProduct(RimFloor[I],N)<.995) return Held;
+        if (Landing) return Value>Held && Value<=100.*Drive.Compression() ? Value : Held;
         const double Full=Drive.RestStroke(-Distance/(N.Z*Vertical),Shift[I].Z,true);
         Value=FMath::Max(Value,Full-SupportDrop[I]);
     }
