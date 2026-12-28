@@ -36,26 +36,93 @@ struct RimPlane
 {
     enum class Profile { Custom,Whole,Factory,Pressed,Niva };
 
+    static Profile ShapeFor(const Damage& T,int Id,int I)
+    {
+        if (!Id || T.RimDesign[I/2]) return Profile::Custom;
+        if (T.StockFlange[I/2]>0. && !T.RimRadius[I/2]) return Profile::Whole;
+        if (PosadkaLineup::Offroad(Id)) return Profile::Niva;
+        return PosadkaLineup::SplitRims(Id) ? Profile::Pressed : Profile::Factory;
+    }
+
+    // Радиус внутренней полки, её вылет и два внешних ребра.
+    struct Section { double Inset,Inner,Outer,Lip; };
+    static Section Edges(Profile Shape)
+    {
+        if (Shape==Profile::Custom) return {.20,9.,8.60,9.30};
+        if (Shape==Profile::Whole) return {.20,7.70,7.525,8.05};
+        return {0.,7.68,7.525,Shape==Profile::Niva ? 7.94 : Shape==Profile::Pressed ? 7.96 : 8.05};
+    }
     static double Span(Profile Shape,double R,double C,double L)
     {
-        if (Shape==Profile::Custom)
-            return std::max({R*C-8.60*L,(R-.20)*C+9.*L,(R-.10)*C-9.30*L});
-        if (Shape==Profile::Whole)
-            return std::max({R*C-7.525*L,(R-.20)*C+7.70*L,(R-.10)*C-8.05*L});
-        const double Lip=Shape==Profile::Niva ? 7.94 : Shape==Profile::Pressed ? 7.96 : 8.05;
-        return std::max({R*C-7.525*L,R*C+7.68*L,(R-.10)*C-Lip*L});
+        const auto E=Edges(Shape);
+        return std::max({R*C-E.Outer*L,(R-E.Inset)*C+E.Inner*L,(R-.10)*C-E.Lip*L});
     }
 
     static double Reach(const Damage& T,int Id,int I,double Axis)
     {
         const double C=PosadkaLineup::WheelScale(Id)*std::sqrt(std::max(0.,1.-Axis*Axis));
         const double L=PosadkaLineup::WheelWidthScale(Id)*(I%2 ? Axis : -Axis);
-        Profile Shape=Profile::Factory;
-        if (!Id || T.RimDesign[I/2]) Shape=Profile::Custom;
-        else if (T.StockFlange[I/2]>0. && !T.RimRadius[I/2]) Shape=Profile::Whole;
-        else if (PosadkaLineup::Offroad(Id)) Shape=Profile::Niva;
-        else if (PosadkaLineup::SplitRims(Id)) Shape=Profile::Pressed;
-        return Span(Shape,T.Flange(I),C,L);
+        return Span(ShapeFor(T,Id,I),T.Flange(I),C,L);
+    }
+
+    // Максимум проекции смятой закраины. Непрерывная дуга исключает
+    // вертикальную дрожь от шага треугольников при вращении колеса.
+    static double Bent(const RimDamage& Rim,double Down,double Scale,double Radius)
+    {
+        // Для Fold глубина до 1,8 см и полуугол до 0,8 рад. Максимум
+        // производной smoothstep равен 1,5. У любого из четырёх профилей
+        // наклон <= 3,375 см/рад, радиус >= 17,2 см. Вне ±0,20 рад
+        // проекция убывает. Огибающая заломов выбирает меньший радиус.
+        const auto Height=[&](double A)
+        {
+            return (Radius-Rim.At(Down+A)*100./Scale)*std::cos(A);
+        };
+        constexpr double Ratio=.6180339887498948;
+        double Left=-.20,Right=.20;
+        double A=Right-Ratio*(Right-Left),B=Left+Ratio*(Right-Left);
+        double HA=Height(A),HB=Height(B);
+        for (int K=0;K<20;++K)
+            if (HA<HB)
+            {
+                Left=A; A=B; HA=HB;
+                B=Left+Ratio*(Right-Left); HB=Height(B);
+            }
+            else
+            {
+                Right=B; B=A; HB=HA;
+                A=Right-Ratio*(Right-Left); HA=Height(A);
+            }
+        // Учитываем оставшуюся ширину интервала, в том числе на стыке
+        // двух заломов, где производная профиля имеет разрыв.
+        return std::min(Radius,std::max(HA,HB)+3.375*(Right-Left));
+    }
+
+    // Down — направление к плоскости в осях материала с учётом вращения.
+    // Как в RIM_SHEET, прогибается только наружная сторона. Внутренняя
+    // полка и стенка барабана при наружном Y=5,4 см сохраняют опору.
+    static double Rolling(const Damage& T,int Id,int I,double Axis,double Down)
+    {
+        const double R=T.Flange(I);
+        const auto& Rim=T.Rims[I];
+        const double Round=Reach(T,Id,I,Axis);
+        if (!Rim.Matches(R,T.RimDesign[I/2]) || Rim.At(Down)<=0.) return Round;
+        const auto E=Edges(ShapeFor(T,Id,I));
+        const double C=PosadkaLineup::WheelScale(Id)*std::sqrt(std::max(0.,1.-Axis*Axis));
+        const double L=PosadkaLineup::WheelWidthScale(Id)*(I%2 ? Axis : -Axis);
+        double Best=std::max((R-E.Inset)*C+E.Inner*L,(R-.20)*C-5.4*L);
+        if (Best<R*C-E.Outer*L)
+            Best=std::max(Best,Bent(Rim,Down,T.RimScale,R)*C-E.Outer*L);
+        if (Best<(R-.10)*C-E.Lip*L)
+            Best=std::max(Best,Bent(Rim,Down,T.RimScale,R-.10)*C-E.Lip*L);
+        return Best;
+    }
+
+    // N выражена в осях повёрнутой ступицы до вращения диска.
+    template<class Vector>
+    static double AlongNormal(const Damage& T,int Id,int I,const Vector& N,double Spin)
+    {
+        if (!T.Rims[I].Matches(T.Flange(I),T.RimDesign[I/2])) return Reach(T,Id,I,N.Y);
+        return Rolling(T,Id,I,N.Y,Spin+std::atan2(-N.Z,-N.X));
     }
 
     // Проекция вдоль хода стойки. Distance — расстояние до плоскости
