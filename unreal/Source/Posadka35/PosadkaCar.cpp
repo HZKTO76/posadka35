@@ -492,6 +492,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
 {
     PosadkaDrive::Contact Points[4];
     double RoadRate[4]{};
+    FVector ProbeOffset[4];
+    PosadkaDamage::Point Wall[4]{};
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
     const FQuat Attitude = RoadRotation().Quaternion();
@@ -509,8 +511,12 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         Point.Y = Local.Y * 0.01;
         Point.MountHeight=(Offset.Z+Shift[I].Z*WorldUp)*.01;
         FHitResult Hit;
-        if (GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
-              Centre - FVector(0, 0, Reach), StaticObjects, Params) && Hit.ImpactNormal.Z > 0.60)
+        ProbeOffset[I]=Offset;
+        const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
+              Centre - FVector(0, 0, Reach), StaticObjects, Params);
+        if (Found && Hit.ImpactNormal.Z<=.6)
+            Wall[I]={Hit.ImpactNormal.X,Hit.ImpactNormal.Y,0.};
+        else if (Found)
         {
             Point.Hit = true;
             Point.Height = Hit.ImpactPoint.Z * 0.01;
@@ -539,8 +545,24 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const auto& P=Points[I];
         ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
     }
+    // Сечение стенки уступа между уже измеренными опорами, только при
+    // резкой ступени. Вне этого события дополнительных лучей нет.
+    const auto TraceEdge=[&](double X0,double Y0,double X1,double Y1,double Height,
+                            double& NX,double& NY)
+    {
+        FHitResult Edge;
+        if (!GetWorld()->LineTraceSingleByObjectType(Edge,FVector(X0,Y0,Height)*100.,
+              FVector(X1,Y1,Height)*100.,StaticObjects,Params)) return false;
+        NX=Edge.ImpactNormal.X;
+        NY=Edge.ImpactNormal.Y;
+        return true;
+    };
     for (int32 I=0;I<4;++I)
-        Arches.RoadHit(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I],RoadRate[I]);
+    {
+        const FVector& Offset=ProbeOffset[I];
+        Arches.RoadSample(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I],RoadRate[I],
+            (Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,Wall[I],TraceEdge,Offset.X*.01,Offset.Y*.01);
+    }
     Drive.Advance(Input, Ground, Z);
     Arches.Step(Drive,Points,ContactPatch,Travel,Spin,Input.Handbrake);
     if (Drive.Tyres.Impact>0.)

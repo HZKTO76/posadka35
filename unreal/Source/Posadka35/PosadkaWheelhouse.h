@@ -52,6 +52,10 @@ struct Wheelhouse
         double ShiftZ=0.,Toe=0.,Side=0.,Width=0.;
         double Lost=0.,LastRoad=0.,LastPinch=0.;
         bool WasDown=false;
+        // Координаты последней опоры и горизонтальная нормаль порога
+        // в мировых осях. Нулевая нормаль — стенд с поперечным порогом.
+        double ProbeX=0.,ProbeY=0.,EdgeX=0.,EdgeY=0.;
+        bool SteepGap=false,HaveProbe=false;
         // Одиночная кромка, без накопления реакции за прошлые шаги.
         double LastGrade=0.,EdgeRise=0.,RimImpulse=0.,RimWork=0.,RimAngle=0.;
         double Roll=1.,Pinch=0.,Force=0.;
@@ -103,15 +107,81 @@ struct Wheelhouse
         RoadHit(D,I,Road,DownNow,Spin,D.Forward()*std::tan(D.Pitch)-D.Right()*std::tan(D.Roll));
     }
 
+    static double RiseAt(const Patch& W,double Road,double Grade)
+    {
+        // На переломе уклона одна касательная уже может стать горизонтальной.
+        const double Elapsed=PosadkaDrive::StepTime*(W.SteepGap ? 2. : 1.);
+        return Road-W.LastRoad-Elapsed*std::max(Grade,W.LastGrade);
+    }
+
+    // Только при подъёме на ступень измеряем направление её стенки.
+    // Два вертикальных луча на плоских участках не различают скользящий
+    // и поперечный наезд. У фаски возможна одна проба без опоры между ними.
+    template<class Probe>
+    void RoadSample(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade,
+                    double X,double Y,Point Wall,Probe&& Trace,double OffsetX=0.,double OffsetY=0.)
+    {
+        auto& W=Wheel[I];
+        // Если вертикальная проба попала в фаску, её нормаль уже известна.
+        // Сохраняем её ровно до следующей пробы. Опоры на самой фаске нет.
+        double NX=W.SteepGap ? W.EdgeX : 0.,NY=W.SteepGap ? W.EdgeY : 0.;
+        W.EdgeRise=W.EdgeX=W.EdgeY=0.;
+        if (!DownNow && W.WasDown && W.HaveProbe && !W.SteepGap && !D.Tyres.Overturned &&
+            Wall.X*Wall.X+Wall.Y*Wall.Y>.36)
+        {
+            W.EdgeX=Wall.X;
+            W.EdgeY=Wall.Y;
+            W.SteepGap=true;
+            return;
+        }
+        const double Rise=RiseAt(W,Road,Grade);
+        if (W.HaveProbe && W.WasDown && DownNow && !D.Tyres.Overturned &&
+            Rise>.018 && Rise<D.Spec.WheelRadius)
+        {
+            const double DX=X-W.ProbeX,DY=Y-W.ProbeY;
+            const double Dist=std::hypot(DX,DY);
+            if (Dist>1.e-6 && Dist<2. &&
+                (W.SteepGap || Trace(W.ProbeX,W.ProbeY,X,Y,.5*(Road+W.LastRoad),NX,NY)))
+            {
+                const double L=std::hypot(NX,NY);
+                if (L>.6)
+                {
+                    // Направим нормаль к верхней площадке независимо от
+                    // порядка вершин. Отрицательная проекция — отъезд.
+                    const double Scale=std::copysign(1./L,DX*NX+DY*NY);
+                    W.EdgeX=NX*Scale;
+                    W.EdgeY=NY*Scale;
+                }
+            }
+        }
+        const bool Measured=W.EdgeX!=0. || W.EdgeY!=0.;
+        double Speed=D.Forward(),Along=1.;
+        if (Measured)
+        {
+            Speed=std::max(0.,W.EdgeX*(D.Vx-D.YawRate*OffsetY)+W.EdgeY*(D.Vy+D.YawRate*OffsetX));
+            const double A=D.Yaw+W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
+            Along=W.EdgeX*std::cos(A)+W.EdgeY*std::sin(A);
+        }
+        ApplyRoad(D,I,Road,DownNow,Spin,Grade,Speed,Along);
+        W.ProbeX=X;
+        W.ProbeY=Y;
+        W.HaveProbe=DownNow;
+    }
+
     void RoadHit(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade)
     {
         auto& W=Wheel[I];
+        W.HaveProbe=false;
+        W.EdgeX=W.EdgeY=0.;
+        ApplyRoad(D,I,Road,DownNow,Spin,Grade,D.Forward(),1.);
+    }
+    void ApplyRoad(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade,
+                   double U,double Along)
+    {
+        auto& W=Wheel[I];
         W.EdgeRise=0.;
-        constexpr double H=PosadkaDrive::StepTime;
-        const double U=D.Forward();
-        // На переломе уклона одна касательная уже может стать горизонтальной.
-        // Отделяем резкую ступень от подъёма по обе стороны стыка.
-        const double Step=Road-W.LastRoad-H*std::max(Grade,W.LastGrade);
+        const double Step=RiseAt(W,Road,Grade);
+        W.SteepGap=false;
         const double R=D.Spec.WheelRadius;
         if (DownNow && !D.Tyres.Overturned)
         {
@@ -129,7 +199,7 @@ struct Wheelhouse
                 // Продавливающаяся шина и скруглённое плечо гасят мелкий стык.
                 const double Closing=std::abs(U)*std::sin(Alpha)*PosadkaDrive::Smooth(.018,.080,Step);
                 D.Tyres.Strike(I,PosadkaTyres::Failure::BottomOut,Closing,MassAt(D,I),
-                    Section(D,I),Spin+Down+std::copysign(Alpha,U));
+                    Section(D,I),Spin+Down+PosadkaTyres::RimDamage::SiteOffset(Alpha,U,Along));
             }
         }
         W.WasDown=DownNow;
@@ -186,12 +256,17 @@ struct Wheelhouse
             W.EdgeRise=0.;
             if (!(Rise>0.) || !Touch[I]) continue;
             const double A=W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
-            const double X=std::cos(A),Y=std::sin(A),Arm=Hub[I].X*Y-Hub[I].Y*X;
+            const bool Measured=W.EdgeX!=0. || W.EdgeY!=0.;
+            const double X=Measured ? W.EdgeX*C+W.EdgeY*S : std::cos(A);
+            const double Y=Measured ? W.EdgeY*C-W.EdgeX*S : std::sin(A);
+            const double Arm=Hub[I].X*Y-Hub[I].Y*X;
             const double U=D.Forward()*X+D.Right()*Y+D.YawRate*Arm;
+            if (Measured && U<=0.) continue;
+            const double Along=Measured ? X*std::cos(A)+Y*std::sin(A) : 1.;
             auto& T=D.Tyres;
             const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],D.Spec.WheelRadius*(1.-T.Collapse(I)),
                 T.Flange(I),T.RimDesign[I/2],T.RimScale,I%2 ? 1. : -1.,T.Air[I],T.Bead[I],
-                MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia));
+                MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia),Along);
             W.RimImpulse=Hit.Impulse;
             W.RimWork=Hit.Work;
             W.RimAngle=Hit.Site;

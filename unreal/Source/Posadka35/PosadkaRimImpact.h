@@ -108,18 +108,26 @@ struct RimDamage : RimDent
         double Impulse=0.,Work=0.,Site=0.;
     };
 
-    // Ребро поперёк направления качения. U — скорость ступицы вдоль
-    // плоскости конкретного колеса, включая его поворот и рыскание кузова.
+    // Проекция точки на окружность колеса. При скользящем наезде
+    // контакт смещается к низу боковины, при заднем ходе — назад.
+    static double SiteOffset(double Alpha,double U,double Along)
+    {
+        const double A=std::copysign(Alpha,U);
+        return Along==1. ? A : std::atan2(Along*std::sin(A),std::cos(A));
+    }
+
+    // U — скорость ступицы по нормали к ребру с учётом рыскания.
+    // На поперечном стендовом пороге нормаль совпадает с осью качения.
     Hit Edge(double Rise,double U,double Spin,double HubHeight,double Flange,
              int Style,double Scale,double Side,double Air,const BeadSeat& Bead,
-             double CornerKg,double EffectiveKg)
+             double CornerKg,double EffectiveKg,double Along=1.)
     {
         if (!(Air<.40 && Rise>.018 && Scale>0. && Flange>0. && CornerKg>0. && EffectiveKg>0.)) return {};
         const double R=Flange*.01*Scale;
         double Reach=Rise+R-HubHeight;
         if (!(Reach>0. && Reach<R)) return {};
         const double Bottom=Spin-.5*std::numbers::pi;
-        const auto SiteAt=[&](double A){ return Bottom+std::copysign(A,U); };
+        const auto SiteAt=[&](double A){ return Bottom+SiteOffset(A,U,Along); };
         double Radius=R,AngleToEdge=std::acos(1.-Reach/R);
         if (Matches(Flange,Style) && At(SiteAt(AngleToEdge))>0.)
         {
