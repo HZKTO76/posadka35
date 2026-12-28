@@ -1,0 +1,78 @@
+name: Unreal Win64 package
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Isolated Windows x64 runner with UE 5.6 and C++ build tools"
+        required: true
+        default: ue56-build
+        type: choice
+        options: [ue56-build, ue56-gpu]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'HZKTO76/posadka35' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      (inputs.runner == 'ue56-build' || inputs.runner == 'ue56-gpu')
+    runs-on: [self-hosted, Windows, X64, "${{ inputs.runner }}"]
+    environment: unreal-shots
+    timeout-minutes: 240
+    env:
+      RUN_DIR: w${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out the exact main revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          path: ${{ env.RUN_DIR }}/src
+          sparse-checkout: unreal
+          persist-credentials: false
+          clean: false
+
+      - name: Build Win64 and validate the package without launching the game
+        id: build
+        shell: powershell
+        run: |
+          $Output = Join-Path $env:RUN_DIR 'out'
+          if (Test-Path -LiteralPath $Output) { throw 'Output must be new.' }
+          & ".\$env:RUN_DIR\src\unreal\BuildWindows.ps1" -PackageOnly -Output $Output
+          $Files = @(Get-ChildItem -LiteralPath $Output -Recurse -File -Filter 'Posadka35-Win64-*.zip')
+          if ($Files.Count -ne 1) { throw 'Expected a single completed Win64 archive.' }
+          $File = $Files[0]
+          $Info = Get-Content -LiteralPath (Join-Path $File.DirectoryName 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          "path=$($File.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          @(
+            "Win64 Development · $env:GITHUB_SHA"
+            ""
+            "ZIP: $($Info.downloadBytes) bytes. Unpacked: $($Info.extractedBytes) bytes."
+            "ZIP + game: $($Info.combinedBytes) bytes. Leave extra space for runtime data."
+            "SHA256: $($Info.sha256)"
+            ""
+            "DX12 startup and gameplay have not been tested on this runner."
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      - name: Upload the single ZIP without rewrapping it
+        id: download
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.build.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Link to the game
+        shell: powershell
+        env:
+          DOWNLOAD_URL: ${{ steps.download.outputs.artifact-url }}
+        run: |
+          if (-not $env:DOWNLOAD_URL) { throw 'No artifact link returned.' }
+          "[Download for Windows]($env:DOWNLOAD_URL) · Sign in to GitHub, extract the whole ZIP and run Windows/Posadka35.exe." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
