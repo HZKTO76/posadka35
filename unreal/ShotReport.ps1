@@ -6,6 +6,8 @@ Set-StrictMode -Version Latest
 $Names = @('01_sovetskaya','02_yard','03_crossing','04_downpour','05_forest','06_garage',
            '07_threequarter','08_headlamp','09_interior','10_tsarev','11_facade','12_overview')
 $Culture = [Globalization.CultureInfo]::InvariantCulture
+$DecodeImages = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if ($DecodeImages) { Add-Type -AssemblyName System.Drawing }
 function Read-PosadkaMeasurement([string]$Value) {
     if ($Value -notmatch '^-?[0-9]+(\.[0-9]+)?$') { throw "Invalid measurement: $Value" }
     $Result = [double]::Parse($Value, $Culture)
@@ -24,6 +26,31 @@ function Assert-PosadkaFrame([string]$Path) {
         [BitConverter]::ToString($Bytes,0,24) -ne '89-50-4E-47-0D-0A-1A-0A-00-00-00-0D-49-48-44-52-00-00-0A-00-00-00-05-A0' -or
         [BitConverter]::ToString($Bytes,$Bytes.Length-12,12) -ne '00-00-00-00-49-45-4E-44-AE-42-60-82') {
         throw "Invalid, incomplete or wrong-sized PNG: $Path"
+    }
+    # Walk from the end of IHDR to IEND. A header and trailer alone are not a frame.
+    $At = 33
+    $End = $Bytes.Length - 12
+    $HasPixels = $false
+    while ($At -lt $End) {
+        if ($End - $At -lt 12) { throw "Truncated PNG chunk: $Path" }
+        $Length = [Net.IPAddress]::NetworkToHostOrder([BitConverter]::ToInt32($Bytes, $At))
+        if ($Length -lt 0 -or $Length -gt $End - $At - 12) { throw "Bad PNG chunk size: $Path" }
+        $Kind = [Text.Encoding]::ASCII.GetString($Bytes, $At + 4, 4)
+        if ($Kind -ceq 'IDAT' -and $Length -gt 0) { $HasPixels = $true }
+        if ($Kind -cin 'IHDR','IEND') { throw "Unexpected PNG chunk $Kind in $Path" }
+        $At += 12 + $Length
+    }
+    if (-not $HasPixels) { throw "Missing PNG image data: $Path" }
+    if ($DecodeImages) {
+        $Stream = [IO.MemoryStream]::new($Bytes, $false)
+        try {
+            $Decoded = [Drawing.Image]::FromStream($Stream, $false, $true)
+            $Decoded.Dispose()
+        } catch {
+            throw "Cannot decode PNG: $Path. $($_.Exception.Message)"
+        } finally {
+            $Stream.Dispose()
+        }
     }
 }
 $Run = (Resolve-Path -LiteralPath $Run).ProviderPath
@@ -70,7 +97,7 @@ $Rows = for ($I=0; $I -lt $Names.Count; ++$I) {
     $Frame = @(); $Cpu = @(); $Gpu = @()
     for ($J=0; $J -lt 120; ++$J) {
         $Row = $Data[$I*120+$J]
-        if ($Row.shot -cne $Name -or [int]$Row.sample -ne ($J+1)) { throw "Unexpected sample $J for $Name" }
+        if ($Row.shot -cne $Name -or $Row.sample -cne [string]($J+1)) { throw "Unexpected sample $($J+1) for $Name" }
         $Wall = Read-PosadkaMeasurement $Row.wall_ms
         $Game = Read-PosadkaMeasurement $Row.game_ms
         $Render = Read-PosadkaMeasurement $Row.render_ms

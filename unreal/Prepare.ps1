@@ -464,12 +464,11 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
     $Arguments = @('"' + $Project + '"') + $Options + @(
         '-unattended', '-nop4', '-nosplash', '-stdout', '-FullStdOutLogOutput', ('-abslog="' + $Log + '"'))
     Write-Host "Posadka $Name log: $Log"
-    $Process = Start-Process -FilePath $Editor -ArgumentList $Arguments -NoNewWindow -PassThru
-    $Process.WaitForExit()
-    if ($Process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
+    $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Editor -Arguments $Arguments -WorkingDirectory $PSScriptRoot -Log $Log
+    if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
         -not (Select-String -LiteralPath $Log -Pattern $Marker -Quiet) -or
         ($Name -eq 'smoke' -and (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet))) {
-        throw "Posadka $Name failed (exit $($Process.ExitCode)). Inspect $Log"
+        throw "Posadka $Name failed (exit $ExitCode). Inspect $Log"
     }
     if ($Name -eq 'meshes' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STEERING_OK bodies=6\b' -Quiet)) {
         throw "Steering wheel separation failed. Inspect $Log"

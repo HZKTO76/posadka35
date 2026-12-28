@@ -37,11 +37,11 @@ foreach ($Ext in @('pak','utoc','ucas')) {
 
 # Launch the cooked game directly. Its log must belong to this run.
 $LaunchArgs = '-PosadkaSmoke -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
-$Result = Start-Process -FilePath $Binary -WorkingDirectory (Split-Path -Parent $Binary) -ArgumentList $LaunchArgs -Wait -PassThru
-if ($Result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
+$ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Log
+if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
     -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
     (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
-    throw "Win64 packaged game smoke test failed. Inspect $Log"
+    throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
 }
 Write-Host "Win64 Development ready: $Exe"
 Write-Host "Keep the entire Windows folder: $Root"
