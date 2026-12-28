@@ -163,7 +163,11 @@ struct Builder
         double Length=(.215+.65*Fray*Fray)*std::min(1.,Shape.Wide/.55);
         const double Width=.014+.019*Random();
         const auto Shade=std::uint8_t(12+41*Random());
-        const Point Axis=Unit(Shape.Radial*(.31+.87*Random())+Shape.Along*(.52+.50*Random()))*(-Sign);
+        // Порядок вычисления двух слагаемых отличается у компиляторов.
+        // Сначала берём касательную составляющую, затем радиальную.
+        const double Along=.52+.50*Random();
+        const double Radial=.31+.87*Random();
+        const Point Axis=Unit(Shape.Radial*Radial+Shape.Along*Along)*(-Sign);
         const Point Y{0.,Shape.Side,0.};
         const Point Z=Unit(Axis.Cross(Y));
         // Не выводим оборванный конец через противоположный край.
