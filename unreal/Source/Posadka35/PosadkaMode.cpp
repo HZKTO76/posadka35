@@ -2,6 +2,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaNorthMap.h"
 #include "PosadkaNorthPlants.h"
+#include "PosadkaNorthCanopy.h"
 #include "PosadkaPorchChecks.h"
 #include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
@@ -590,7 +591,9 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
     for (const auto& Element : Tile->GetArrayField(TEXT("foliage")))
     {
         const auto& Plants = Element->AsObject();
-        UStaticMesh* Tree = FindModel(Plants->GetStringField(TEXT("mesh")));
+        const FString TreeName=Plants->GetStringField(TEXT("mesh"));
+        UStaticMesh* Tree = FindModel(TreeName);
+        const int32 Spruce=bNorth ? (TreeName==TEXT("nature_9") ? 9 : TreeName==TEXT("nature_10") ? 10 : 0) : 0;
         if (!Tree) { Error = TEXT("Не загружены модели деревьев"); return; }
         auto* Inst = NewObject<UInstancedStaticMeshComponent>(Group);
         Inst->SetMobility(EComponentMobility::Static);
@@ -612,8 +615,9 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         for (const auto& Item : Plants->GetArrayField(TEXT("instances")))
         {
             const auto& Values = Item->AsArray();
-            const FVector Point=ReadVector(Values);
+            FVector Point=ReadVector(Values);
             if (bNorth && PosadkaNorthRoad::PlantOnRoad(Point.X,Point.Y)) continue;
+            if (Spruce) PosadkaNorthRoad::PlaceSpruce(Spruce,Point.X,Point.Y,Point.Z);
             Batch.Emplace(FRotator(0, Values[3]->AsNumber(), 0), Point-Center, FVector(Values[4]->AsNumber()));
         }
         Inst->AddInstances(Batch, false, false, false);
@@ -1711,6 +1715,40 @@ void APosadkaMode::CheckWorld()
         const FVector Across(Along.Y,-Along.X,0.);
         Stream(End205,true);
         if (!Error.IsEmpty()) return;
+        // Проверяем позиции на зарегистрированных экземплярах после стриминга.
+        // Коллизия у елей есть только на стволе, проход коробки не видит хвою.
+        for(const auto& MoveTree:PosadkaNorthRoad::Spruces)
+        {
+            const auto* Asset=FindModel(MoveTree.Species==9 ? TEXT("nature_9") : TEXT("nature_10"));
+            const FVector OldRoot(MoveTree.OldX,MoveTree.OldY,MoveTree.OldZ);
+            const FVector NewRoot(MoveTree.NewX,MoveTree.NewY,MoveTree.NewZ);
+            int32 Matches=0;
+            for(const auto& Pair:DetailTiles)
+            {
+                TInlineComponentArray<UInstancedStaticMeshComponent*> Components;
+                Pair.Value->GetComponents(Components);
+                for(auto* Instances:Components)
+                {
+                    if(!Asset || Instances->GetStaticMesh()!=Asset) continue;
+                    for(int32 I=0;I<Instances->GetInstanceCount();++I)
+                    {
+                        FTransform Pose;
+                        if(!Instances->GetInstanceTransform(I,Pose,true) || Pose.GetLocation().Equals(OldRoot,.1))
+                        {
+                            Error=TEXT("Молодёжная. Не удалось подтвердить перенос ели");
+                            return;
+                        }
+                        if(Pose.GetLocation().Equals(NewRoot,.1)) ++Matches;
+                    }
+                }
+            }
+            if(Matches!=1)
+            {
+                Error=FString::Printf(TEXT("Молодёжная. На месте ели %.0f, %.0f найдено %d экземпляров"),
+                    NewRoot.X,NewRoot.Y,Matches);
+                return;
+            }
+        }
         const auto* Pavement=FindModel(TEXT("city_96"));
         const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaMolodezhnaya),true,Car);
         const FCollisionObjectQueryParams Static(ECC_WorldStatic);
