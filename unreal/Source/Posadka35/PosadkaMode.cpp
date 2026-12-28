@@ -940,7 +940,8 @@ bool APosadkaMode::CheckFleetWheels()
     Menu.Close();
     Menu.Factory(Menu.Installed);
     Menu.WheelLacquer={};
-    bool Passed=Check(0);
+    // Внешняя модель может использовать цельную шину без секции резины.
+    bool Passed=Check(0) && (Car->bImportedWheels || Car->TestTornWheel(1));
     for (int32 A=0; Passed && A<2; ++A)
     {
         Menu.Do(Act::OpenWheels);
@@ -965,7 +966,7 @@ bool APosadkaMode::CheckFleetWheels()
         Menu.Do(Act::Apply);
         Menu.Focus(Menu.SectionOf("rimSize"));
         Menu.Pick(1);
-        Passed=Check(3,1);
+        Passed=Check(3,1) && Car->TestTornWheel(2);
         Menu.Pick(3);
         Passed=Passed && Check(3,3);
         Menu.Close();
@@ -2154,6 +2155,7 @@ void APosadkaMode::CheckWorld()
         return;
     }
     if (!Car->TestDamage()) { Error=TEXT("Не пройдена проверка мягкого кузова"); return; }
+    if (!Car->TestTornWheel(1)) { Error=TEXT("Ошибка разрыва или ремонта шины ВАЗ-2104"); return; }
     // Вариант «Без капота» использует ту же сборку после выхода из редактора.
     Style.Installed.at("hood")=6;
     SyncStyle();

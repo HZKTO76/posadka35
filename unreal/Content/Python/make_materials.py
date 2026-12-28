@@ -329,11 +329,17 @@ bool bent = any(depths > 0.);
 float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
-float push = max(0.,bottom-floorCM);
-float wall = smoothstep(floorCM-3.5,floorCM+1.1,bottom);
+// Stop widening on first contact. Different lateral offsets along a
+// flattened patch can invert the cut edge and the tread at the shoulder.
+float wall = smoothstep(floorCM-3.5,floorCM,bottom);
 // Evaluate the ink at its supporting surface, under the raised print.
 float wallY = abs(LocalCM.y)-InkCM;
-float side = smoothstep(4.,8.6,wallY);
+float side = smoothstep(4.,8.3,wallY);
+// Preserve a small slope on the compressed shoulder (under 0.05 mm).
+// Otherwise strips of constant Y project to a single line at the floor.
+// The central tread still lies exactly on the contact plane.
+float relief = .0005*smoothstep(7.,8.3,wallY)*max(0.,27.25-bottom);
+float push = max(0.,bottom-floorCM+relief);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 // Hold the outer bead wire against the deformable side of the barrel.
 // End the transition below the first shoulder carrying raised lettering.

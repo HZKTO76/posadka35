@@ -175,13 +175,14 @@ void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
     const double Width=bImportedWheels && Drive.Tyres.RimRadius[Corner/2]==0. ? 1. : PosadkaLineup::WheelWidthScale(Variant);
     const double Collapse=Drive.Tyres.Collapse(Corner);
     const double Size=Separate ? Scale : Scale*(1.-Collapse);
+    const bool bNewSurface=SyncTornWheel(Corner,bRefit,Separate);
     // Обод и пятка резины используют общие сектора. При установке
     // передаём их всем секциям заново, в движении только после изменения.
     if (Separate)
     {
         const float Drop=PosadkaTyres::MaterialDrop(Drive.Tyres,Corner);
         const auto Profile=Drive.Tyres.RimProfile(Corner);
-        const bool bUpdateRim=bRefit || Profile!=UploadedRim[Corner];
+        const bool bUpdateRim=bRefit || bNewSurface || Profile!=UploadedRim[Corner];
         for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
             if (auto* Part=Cast<UPrimitiveComponent>(Child))
             {

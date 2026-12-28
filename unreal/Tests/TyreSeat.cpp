@@ -28,10 +28,11 @@ struct ProfileCheck
             double X=R,Side=Y;
             if (Split && Amount>0.)
             {
-                const auto Wall=PosadkaDrive::Smooth(Floor-3.5,Floor+1.1,X);
-                const auto Edge=PosadkaDrive::Smooth(4.,8.6,std::abs(Y));
+                const auto Wall=PosadkaDrive::Smooth(Floor-3.5,Floor,X);
+                const auto Edge=PosadkaDrive::Smooth(4.,8.3,std::abs(Y));
                 Side+=std::copysign(Wall*Edge*std::min(.31*Amount,1.28),Y);
-                X-=std::max(0.,X-Floor);
+                const double Shoulder=PosadkaDrive::Smooth(7.,8.3,std::abs(Y));
+                X-=std::max(0.,X-Floor+.0005*Shoulder*std::max(0.,27.25-X));
             }
             if (!Split) X*=1.-Collapse;
             Depth=std::max(Depth,X*Scale*std::cos(Angle)-Side*Width*std::sin(Angle));
