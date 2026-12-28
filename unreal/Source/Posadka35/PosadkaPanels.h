@@ -8,7 +8,7 @@
 #include "PosadkaPanelContact.h"
 #include "PosadkaPanelHull.h"
 #include "PosadkaSheet.h"
-#include "PosadkaBodyField.h"
+#include "PosadkaStrut.h"
 #include "PosadkaLampPose.h"
 #include <array>
 #include <memory>

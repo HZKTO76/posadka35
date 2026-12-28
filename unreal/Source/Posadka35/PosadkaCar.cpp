@@ -352,7 +352,8 @@ void APosadkaCar::Tick(float DeltaSeconds)
     {
         ImpactCooldown=FMath::Max(0.,ImpactCooldown-PosadkaDrive::StepTime);
         Step(Position, Input);
-        if (Bodies.Shell().Active())
+        const bool bStepped=Bodies.Shell().Active();
+        if (bStepped)
         {
             Bodies.Shell().Step(PosadkaDrive::StepTime);
             Redraw=true;
@@ -370,6 +371,9 @@ void APosadkaCar::Tick(float DeltaSeconds)
                  Pose,Drive.Vz,Drive.YawRate,Drive.Tyres.Rate},&Streets);
         }
         Accumulator -= PosadkaDrive::StepTime;
+        // На 30 Гц между кадрами проходят четыре физических шага. Следующий
+        // шаг должен видеть уже погнутую стойку, как и при рендере на 120 Гц.
+        if (bStepped && Accumulator>=PosadkaDrive::StepTime) AlignMounts(true);
     }
     // За кадр возможно несколько подшагов. Меши обновляем только по итоговой позе.
     if (Redraw) UpdateDamage();

@@ -115,7 +115,7 @@ void APosadkaCivilCar::RefreshDamage()
     for (int32 I=0;I<4;++I)
     {
         const auto& P=Rest[I];
-        const auto Axle=PosadkaDamage::AtStrut(Grid,I,{P.X+(I<2 ? 12. : -12.),P.Y,P.Z+15.});
+        const auto Axle=PosadkaDamage::AtStrut(Grid,I,PosadkaDamage::StrutSite(I,{P.X,P.Y,P.Z}));
         Shift[I]=FVector(Axle.Shift.X,Axle.Shift.Y,Axle.Shift.Z);
         Toe[I]=Axle.Toe;
     }

@@ -11,19 +11,6 @@
 
 namespace PosadkaDamage
 {
-struct WheelDamage
-{
-    Point Shift;
-    double Toe;
-};
-
-inline WheelDamage AtStrut(const Field& Grid,int Corner,Point Strut)
-{
-    const auto D=Grid.At(Strut);
-    return {{std::clamp(.77*D.X,-24.,24.),std::clamp(.67*D.Y,-11.,11.),std::clamp(.14*D.Z,-1.,3.)},
-            std::clamp(.009*D.X*(Corner%2 ? 1. : -1.),-.24,.24)};
-}
-
 class Bodies
 {
     struct Slot

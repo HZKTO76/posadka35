@@ -151,7 +151,7 @@ private:
     void Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip=0.);
     void UpdateDamage();
     void UploadDamage();
-    void AlignMounts();
+    void AlignMounts(bool bIntermediate=false);
     FVector Rest[4];
     double Spin[4]{};
     double Travel[4]{};

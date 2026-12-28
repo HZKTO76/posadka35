@@ -64,24 +64,35 @@ void APosadkaCar::SetMount(int32 I,const FVector& Local)
     Hubs[I]->SetRelativeLocationAndRotation(Centre,Turn);
 }
 
-void APosadkaCar::AlignMounts()
+void APosadkaCar::AlignMounts(bool bIntermediate)
 {
+    PosadkaDamage::Point Sites[4],Moves[4];
     for (int32 I=0;I<4;++I)
     {
-        const double Side=I%2 ? 1 : -1;
-        // Центр пятна деформации на стойке выше и ближе к внешней кромке, чем ось колеса.
         const auto P=WheelBase(I);
-        const auto Strut=Ride.Body({P.X+(I<2 ? 12. : -12.),P.Y,P.Z+15.},true);
-        const auto Damage=Bodies.AtStrut(I,{Strut.X,Strut.Y,Strut.Z});
+        const auto S=PosadkaDamage::StrutSite(I,{P.X,P.Y,P.Z});
+        const auto Strut=Ride.Body({S.X,S.Y,S.Z},true);
+        Sites[I]={Strut.X,Strut.Y,Strut.Z};
+    }
+    if (bIntermediate)
+    {
+        Bodies.Grid.CopyScratches(Bodies.Panels().Wear);
+        if (!Bodies.Grid.SampleStruts(Bodies.Shell().Positions(),Sites,Moves)) return;
+    }
+    for (int32 I=0;I<4;++I)
+    {
+        const auto Damage=bIntermediate ? PosadkaDamage::FromStrut(I,Moves[I]) : Bodies.AtStrut(I,Sites[I]);
         const auto D=Damage.Shift;
         const double PreviousZ=Shift[I].Z;
         Shift[I]=FVector(D.X,D.Y,D.Z);
         // Обновление поля после физического шага не отрывает шину от опоры.
         Travel[I]=FMath::Clamp(Travel[I]+PreviousZ-Shift[I].Z,-100.*Drive.Rebound(),100.*Drive.Compression());
         Toe[I]=Damage.Toe;
+        if (bIntermediate) continue;
+        const double Side=I%2 ? 1 : -1;
         const double Edge=VehicleIndex ? PosadkaLineup::Layout(Variant).Extent.Y : 84.;
         const double Arch=VehicleIndex ? Rest[I].Z*2.+2. : 58.;
-        const auto Lip=IsDamaged() ? Bodies.Grid.At({Strut.X,Edge*Side,Arch}) : PosadkaDamage::Point{};
+        const auto Lip=IsDamaged() ? Bodies.Grid.At({Sites[I].X,Edge*Side,Arch}) : PosadkaDamage::Point{};
         ClearanceMap.Bent[I]={Shift[I].X-Lip.X,Shift[I].Y-Lip.Y,-Lip.Z,Toe[I]};
     }
     Drive.FrontToe=.5*(Toe[0]+Toe[1]);

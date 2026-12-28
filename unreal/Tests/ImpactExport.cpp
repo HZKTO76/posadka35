@@ -8,7 +8,8 @@
 // Для воспроизведения BumperLoads после скорости указать --load, номер
 // варианта и сторону (-1, 0, 1). Пример: 25 --load 14 -1.
 // Для удара в столб как в BumperStrain указать, например, 19.4 --post 0 -1.
-// Колёса и эффекты материала не экспортируются.
+// hubs.csv содержит позы центров штатных колёс на ровной опоре.
+// Сами шины, вращение от пробега и эффекты материала не экспортируются.
 // wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
 // Для экспорта с b113131 используйте -DPREVIOUS.
 #include "DebrisFixture.h"
@@ -184,6 +185,21 @@ int main(int argc,char** argv)
     }
 #ifndef PREVIOUS
     if (Sequence && !Load && !Wall) return 2;
+    const auto Hubs=[&](const fs::path& Folder)
+    {
+        std::ofstream Out(Folder/"hubs.csv");
+        Out.precision(17);
+        Out<<"corner,x,y,z,dx,dy,dz,toe\n";
+        for (int I=0;I<4;++I)
+        {
+            const auto H=PosadkaDamage::StockHub(Id,I);
+            const auto D=Car.AtStrut(I,PosadkaDamage::StrutSite(I,H));
+            // На плоскости RestStroke компенсирует смятие по вертикали.
+            Out<<I<<','<<H.X+D.Shift.X<<','<<H.Y+D.Shift.Y<<','<<H.Z<<','
+               <<D.Shift.X<<','<<D.Shift.Y<<','<<D.Shift.Z<<','<<D.Toe<<'\n';
+        }
+        if (!Out.flush()) throw std::runtime_error("incomplete hubs.csv");
+    };
     const auto FrameAt=[&](int Tick)
     {
         const auto Folder=fs::path(argv[3])/std::to_string(Tick);
@@ -191,6 +207,7 @@ int main(int argc,char** argv)
         if (!Car.Refresh()) throw std::runtime_error("invalid body field");
         Export(Car.Panels(),Car.Grid,Name,argv[2],Folder,Road);
         ClipTrack::Write(Car.Panels(),Folder);
+        Hubs(Folder);
     };
     if (Sequence) FrameAt(0);
 #endif
@@ -209,6 +226,9 @@ int main(int argc,char** argv)
 #endif
     if (!Car.Refresh()) return 1;
     fs::create_directories(argv[3]);
+#ifndef PREVIOUS
+    Hubs(argv[3]);
+#endif
     std::cout<<"panel,mode,broken_mount_mask,broken_links,field\n";
     Export(Car.Panels(),Car.Grid,Name,argv[2],argv[3],Road);
 }

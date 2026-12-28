@@ -181,6 +181,51 @@ private:
         const double Door=Fold(P.X,-65.,.57*(P.Z-53.),68.);
         D.X+=Side*(1.-End)*Rail*Buckle*Door*3.6;
     }
+    template<class Range> bool PrepareFrame(const Range& Frame)
+    {
+        if (Base.size()!=Count || Frame.size()!=Count) return false;
+        for (int N=0;N<Count;++N)
+        {
+            const Point P{100*Frame[N].Z,-100*Frame[N].X,100*Frame[N].Y};
+            Delta[N]=P-Base[N];
+            if (!std::isfinite(Delta[N].X+Delta[N].Y+Delta[N].Z) || Delta[N].Dot(Delta[N])>62500) return false;
+        }
+        return true;
+    }
+    static constexpr auto Identity=[](Point,Point V){return V;};
+    template<class Bend> Pixel Displace(int X,int Y,int Z,const HoodStrip& Strip,Bend& Adjust) const
+    {
+        const int N=Offset(X,Y,Z);
+        const Point P=Location(X,Y,Z);
+        Point D=Adjust(P,Warp(Grid[N]));
+        Crease(D,P,N,X);
+        if (!Scars.empty())
+        {
+            const auto& G=Scars[N];
+            // След в металле не зависит от частоты обновления поля.
+            D.X+=G.DX*(.31+1.07*G.Pressure);
+            D.Y+=G.DY*(.31+1.07*G.Pressure);
+        }
+        D.Z+=Strip.Lift[X]*Ramp(-26.,-5.,P.Z-Strip.Deck[X]);
+        D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
+        return Pack(D);
+    }
+    template<class Sample> static Point Interpolate(Point P,Sample Fetch)
+    {
+        const double A=std::clamp((P.X+225)/Spacing.X,0.,Width-1.);
+        const double B=std::clamp((P.Y+100)/Spacing.Y,0.,Depth-1.);
+        const double C=std::clamp(P.Z/Spacing.Z,0.,Height-1.);
+        const int I=std::min(int(A),Width-2), J=std::min(int(B),Depth-2), K=std::min(int(C),Height-2);
+        Point V;
+        for (int Z=0;Z<=1;++Z)
+        for (int Y=0;Y<=1;++Y)
+        for (int X=0;X<=1;++X)
+        {
+            const double Weight=(X ? A-I : 1-(A-I))*(Y ? B-J : 1-(B-J))*(Z ? C-K : 1-(C-K));
+            V=V+Fetch(I+X,J+Y,K+Z)*Weight;
+        }
+        return V;
+    }
     // Убираем высокочастотное дрожание при смятии ячейки до плоскости.
     Point Column(int Index,int Stride,int Cell,int N,double Step,Point Basis) const
     {
@@ -429,40 +474,44 @@ public:
         return true;
     }
 
+    // При нескольких физических шагах между кадрами рендера обновляем
+    // только восемь узлов поля вокруг каждой стойки. Кофакторы, отражения
+    // и текстуру деформации оставляем до полной перерисовки.
+    template<class Range> bool SampleStruts(const Range& Frame,const Point (&Sites)[4],Point (&D)[4])
+    {
+        for (const auto& P:Sites)
+            if (!std::isfinite(P.X) || !std::isfinite(P.Y) || !std::isfinite(P.Z)) return false;
+        if (!PrepareFrame(Frame)) return false;
+        HoodStrip Strips[Depth];
+        bool Ready[Depth]{};
+        const auto Fetch=[&](int X,int Y,int Z)
+        {
+            if (!Ready[Y])
+            {
+                Hood(Location(0,Y,0).Y,Strips[Y]);
+                Ready[Y]=true;
+            }
+            // Округление до float происходит до интерполяции, как в Update.
+            return Displace(X,Y,Z,Strips[Y],Identity).Vector();
+        };
+        for (int I=0;I<4;++I) D[I]=Interpolate(Sites[I],Fetch);
+        return true;
+    }
+
     template<class Range> bool Update(const Range& Frame)
     {
-        return Update(Frame,[](Point,Point V){return V;});
+        return Update(Frame,Identity);
     }
     template<class Range,class Bend> bool Update(const Range& Frame,Bend Adjust)
     {
-        if (Base.size()!=Count || Frame.size()!=Count) return false;
-        for (int N=0;N<Count;++N)
-        {
-            const Point P{100*Frame[N].Z,-100*Frame[N].X,100*Frame[N].Y};
-            Delta[N]=P-Base[N];
-            if (!std::isfinite(Delta[N].X+Delta[N].Y+Delta[N].Z) || Delta[N].Dot(Delta[N])>62500) return false;
-        }
+        if (!PrepareFrame(Frame)) return false;
         HoodStrip Strips[Depth];
         for (int Y=0;Y<Depth;++Y) Hood(Location(0,Y,0).Y,Strips[Y]);
         for (int Z=0;Z<Height;++Z)
         for (int Y=0;Y<Depth;++Y)
         for (int X=0;X<Width;++X)
         {
-            const int N=Offset(X,Y,Z);
-            const Point P=Location(X,Y,Z);
-            Point D=Adjust(P,Warp(Grid[N]));
-            Crease(D,P,N,X);
-            if (!Scars.empty())
-            {
-                const auto& G=Scars[N];
-                // След в металле не зависит от частоты обновления поля.
-                D.X+=G.DX*(.31+1.07*G.Pressure);
-                D.Y+=G.DY*(.31+1.07*G.Pressure);
-            }
-            const auto& Strip=Strips[Y];
-            D.Z+=Strip.Lift[X]*Ramp(-26.,-5.,P.Z-Strip.Deck[X]);
-            D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
-            Texels[N]=Pack(D);
+            Texels[Offset(X,Y,Z)]=Displace(X,Y,Z,Strips[Y],Adjust);
         }
         for (int Z=0;Z<Height;++Z)
         for (int Y=0;Y<Depth;++Y)
@@ -536,19 +585,10 @@ public:
     Point At(Point P,int Channel=0) const
     {
         if (Texels.empty() || Channel<0 || Channel>3) return {};
-        const double A=std::clamp((P.X+225)/Spacing.X,0.,Width-1.);
-        const double B=std::clamp((P.Y+100)/Spacing.Y,0.,Depth-1.);
-        const double C=std::clamp(P.Z/Spacing.Z,0.,Height-1.);
-        const int I=std::min(int(A),Width-2), J=std::min(int(B),Depth-2), K=std::min(int(C),Height-2);
-        Point V;
-        for (int Z=0;Z<=1;++Z)
-        for (int Y=0;Y<=1;++Y)
-        for (int X=0;X<=1;++X)
+        return Interpolate(P,[&](int X,int Y,int Z)
         {
-            const double Weight=(X ? A-I : 1-(A-I))*(Y ? B-J : 1-(B-J))*(Z ? C-K : 1-(C-K));
-            V=V+Texels[Channel*Band+Offset(I+X,J+Y,K+Z)].Vector()*Weight;
-        }
-        return V;
+            return Texels[Channel*Band+Offset(X,Y,Z)].Vector();
+        });
     }
 };
 }
