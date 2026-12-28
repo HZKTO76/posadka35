@@ -49,7 +49,7 @@ void APosadkaCivilCar::Strike(const PosadkaSoft::Body& Source,const PosadkaSoft:
     if (Dents)
     {
         // При повторном контакте оставляем остаточную пластику именно этого кузова.
-        Dents->Shell.Hit(Point,Normal,Speed,Width);
+        Dents->Shell.Hit(Point,Normal,Speed,Width,Slip);
         Dents->Rack.Hit(PosadkaPanels::Profile(Variant,VehicleIndex),Point,Normal,Speed,Width,Slip);
         Dents->Grid.CopyScratches(Dents->Rack.Wear);
         return;
@@ -59,7 +59,7 @@ void APosadkaCivilCar::Strike(const PosadkaSoft::Body& Source,const PosadkaSoft:
     Next->Shell=Source;
     if (Variant!=VehicleIndex) PosadkaDamage::Bodies::FitShell(Next->Shell,Variant);
     else Next->Shell.Reset();
-    Next->Shell.Hit(Point,Normal,Speed,Width);
+    Next->Shell.Hit(Point,Normal,Speed,Width,Slip);
     if (!Next->Shell.Active() || !Next->Grid.Init(Next->Shell.Rest()) ||
         !Next->Grid.Update(Next->Shell.Positions())) return;
     Next->Rack.Reset();

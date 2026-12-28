@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <string>
 
 using namespace PosadkaSoft;
@@ -121,6 +122,35 @@ static void Test(Body& B,std::vector<std::uint8_t> Data)
         Settle(B,Rate);
         assert(Difference(B,Stop)<1e-9);
     }
+
+    // Знак скольжения направляет складку к крылу. Шаг рендера не должен
+    // менять траекторию опоры и накопленную пластическую деформацию.
+    B.Reset();
+    B.Hit({-.22,.52,2.15},In,19.4,.19,std::numeric_limits<double>::quiet_NaN());
+    Settle(B);
+    assert(Difference(B,Stop)<1e-9);
+    Body Sliding=B;
+    Sliding.Reset();
+    Sliding.Hit({.22,.58,2.15},In,16.,.16,-12.);
+    Settle(Sliding,24);
+    const auto Fold=Sliding.Positions();
+    for (int Rate:{60,144})
+    {
+        Sliding.Reset();
+        Sliding.Hit({.22,.58,2.15},In,16.,.16,-12.);
+        Settle(Sliding,Rate);
+        assert(Difference(Sliding,Fold)<1e-9);
+    }
+    // На крыше нет горизонтальной касательной. Скольжение по дороге
+    // не должно сдвигать капот вдоль произвольной поперечной оси.
+    Sliding.Reset();
+    Sliding.Hit({0,1.5,.1},{0,-1,0},7.,.65);
+    Settle(Sliding);
+    const auto Roof=Sliding.Positions();
+    Sliding.Reset();
+    Sliding.Hit({0,1.5,.1},{0,-1,0},7.,.65,20.);
+    Settle(Sliding);
+    assert(Difference(Sliding,Roof)<1e-9);
 
     // Повторные удары в разные панели и сохранение предыдущей складки.
     B.Hit(Back,{0,0,1},17,.26);

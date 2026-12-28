@@ -14,7 +14,7 @@ using PosadkaSoft::Body;
 static void Apply(Body& B, Field& F, const Scenario& S)
 {
     const auto V=[](Point P){return PosadkaSoft::Vec{P.X,P.Y,P.Z};};
-    B.Hit(V(S.Centre),V(S.Normal),S.Speed,S.Radius);
+    B.Hit(V(S.Centre),V(S.Normal),S.Speed,S.Radius,S.Slip);
     F.Scratch(V(S.Centre),V(S.Normal),S.Slip,S.Speed,S.Radius);
 }
 
@@ -159,7 +159,7 @@ int main(int Argc,char** Argv)
     Field F;
     if (!B.Load(Data) || !F.Init(B.Rest())) return 2;
     if (!Bake) { Test(B,F); return 0; }
-    // --bake saray.soft поля.bin Гц кадров X Y Z nx ny nz скорость_м_с полуширина_м
+    // --bake saray.soft поля.bin Гц кадров X Y Z nx ny nz скорость_м_с полуширина_м [скольжение_м_с]
     const auto Val=[&](int I,double D){return Argc>I ? std::atof(Argv[I]) : D;};
     const double Fps=Preset ? 180 : Val(4,120), Frames=Preset ? 96 : Val(5,60);
     if (!(Fps>0 && Fps<=2200 && Frames>0 && Frames<=2200)) return 3;
@@ -170,7 +170,7 @@ int main(int Argc,char** Argv)
         if (Index.size()!=1 || Index[0]<'0' || Index[0]-'0'>=int(std::size(Bench))) return 3;
         Apply(B,F,Bench[Index[0]-'0']);
     }
-    else B.Hit({Val(6,0),Val(7,.5),Val(8,2.15)}, {Val(9,0),Val(10,0),Val(11,-1)}, Val(12,20),Val(13,.22));
+    else B.Hit({Val(6,0),Val(7,.5),Val(8,2.15)}, {Val(9,0),Val(10,0),Val(11,-1)}, Val(12,20),Val(13,.22),Val(14,0));
     for (int Frame=0; Frame<Frames; ++Frame)
     {
         if (!F.Update(B.Positions())) return 4;

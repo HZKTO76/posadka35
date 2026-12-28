@@ -191,7 +191,7 @@ void APosadkaCar::SyncPanels()
 void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
 {
     if (!CrashField) return;
-    Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius);
+    Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);
     if (!Bodies.Shell().Active()) return;
     Bodies.Panels().Hit(PosadkaPanels::Profile(Variant,VehicleIndex),{-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);
     ImpactCooldown=.085;
