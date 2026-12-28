@@ -413,6 +413,10 @@ struct Panel
         }
         Metal.Build(Id,Center,Half,Pivot,S.Lip);
         Kick={(Id?-.27:.19)*Twist*Line+.14*Line*N.X,(Id?.048:.104)*Line,End*(Id?.161:.091)*Line};
+        // Удар в угол нагружает одну боковую направляющую сильнее.
+        // Когда рвётся последняя опора, отогнутый конец распрямляется
+        // вдоль кузова. Учитываем только асимметричную долю нагрузки.
+        if (Id==1) Kick.Z+=.056*Line*std::min(1.,2.*std::abs(Twist));
         Moving=true;
     }
     Pose Swing(int Id,int Bits) const
@@ -1066,7 +1070,7 @@ private:
     {
         Pose Wing{},Cover{};
         bool Joined=false;
-        double Flare[2]{},Drop[2]{};
+        double Flare[2]{},Drop[2]{},WingInset=0.;
         Point At{},Shift{},Across{};
     };
     // Центр штатной площадки в осях P35M. У внедорожников номер
@@ -1121,12 +1125,25 @@ private:
             // нагружены независимо, в том числе при ударе в один угол.
             const auto& ShapeAt=Shapes[ModelId];
             const double Front=100.*ShapeAt.FrontBumper;
+            // Пока часть кронштейнов держит брус, не разворачиваем
+            // концы на полный ход. Выбираем слабину последней опоры.
+            double Extension=1.;
+            for (const auto& Bolt:Parts[1].Joint)
+                if (!Bolt.Broken && Bolt.Limit>0.)
+                    Extension=std::min(Extension,Bolt.Travel/Bolt.Limit);
+            const double Slack=Fade(1.-Extension,.35);
             for (int K=0;K<2;++K)
             {
                 const double Side=ShapeAt.Width*(K ? 100.:-100.);
                 const auto Face=Shared.At({Front,.50*Side,46.});
                 const auto Edge=Shared.At({Front-40.,Side,52.});
-                const double Shortening=std::max(0.,Edge.X-Face.X);
+                // При косом ударе середина бруса может ещё не двигаться.
+                // Сравниваем оба пролёта с концом у арки. Короткий пролёт
+                // в 25 см пересчитываем к той же базе 40 см.
+                const auto Corner=Shared.At({Front-15.,Side,46.});
+                const double Direct=std::max(0.,Edge.X-Face.X);
+                const double Wrap=1.6*(Edge.X-Corner.X);
+                const double Shortening=Direct+std::max(0.,Wrap-Direct)*Slack;
                 if (BodyPlate())
                 {
                     // У классики узкий брус и накладки на концах. До выбора
@@ -1135,7 +1152,10 @@ private:
                     const double Travel=ModelId==14 ? 1.8 : ModelId==22 ? 7. : 6.;
                     const double TakeUp=ModelId==14 ? 4. : ModelId==22 ? 5. : 7.;
                     const double Load=Shortening*Shortening;
-                    Fit.Flare[K]=Travel*Load/(TakeUp*TakeUp+Load);
+                    // Боковой сдвиг бруса расходует часть хода концевой
+                    // накладки. При симметричном сжатии работают обе опоры.
+                    const double Share=1.+Slack*Fade(std::abs(Edge.Y-Face.Y),3.);
+                    Fit.Flare[K]=Travel*Share*Load/(TakeUp*TakeUp+Load);
                 }
                 else if (ModelId==7 || ModelId==9)
                 {
@@ -1145,7 +1165,9 @@ private:
                 {
                     // На 2170 и 2115 верхняя полка остаётся в направляющей
                     // под фарой. При освобождении расходятся только торцы.
-                    Fit.Flare[K]=std::min(8.,.45*Shortening);
+                    const double Frontal=std::min(8.,.45*Direct);
+                    const double Bend=std::max(Frontal,std::min(14.,.81*1.6*(Edge.X-Corner.X)));
+                    Fit.Flare[K]=Frontal+(Bend-Frontal)*Slack;
                 }
                 else
                 {
@@ -1153,10 +1175,28 @@ private:
                     // под решёткой и отворачивается вниз. У арок сгиб
                     // переходит в распрямление завёрнутой боковой стенки.
                     const double Limit=ModelId==2 || ModelId==8 ? 13.5 : 11.5;
-                    Fit.Flare[K]=std::min(Limit,.82*Shortening);
+                    const double Frontal=std::min(Limit,.82*Direct);
+                    const double Bend=std::max(Frontal,std::min(14.,1.48*1.6*(Edge.X-Corner.X)));
+                    Fit.Flare[K]=Frontal+(Bend-Frontal)*Slack;
                     Fit.Drop[K]=std::min(4.5,.22*Shortening);
                 }
             }
+        }
+        if (I==6 || I==7)
+        {
+            // При складывании боковой опоры нижнее перо крыла
+            // подаётся внутрь. Смещение следует за каркасом и после
+            // отделения облицовки, без скачка на разрыве крепления.
+            const auto& S=Shapes[ModelId];
+            const double Y=100.*S.Width*(I==6?-1.:1.);
+            const double Front=100.*S.FrontBumper;
+            const auto Face=Shared.At({Front,.5*Y,46.});
+            const auto Corner=Shared.At({Front-15.,Y,46.});
+            Fit.WingInset=std::clamp(1.1*(Face.X-Corner.X),0.,7.);
+            // У Самары длинная полка заходит под высокую облицовку
+            // до самого выреза арки. Её подминает и при прямом ударе.
+            if (ModelId==2 || ModelId==8 || ModelId==17)
+                Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.24*Face.X,0.,4.));
         }
         if ((I==6 || I==7) && Parts[I].Axis.Mode<2 && Parts[1].Axis.Mode<2 && HasLive(1))
         {
@@ -1294,6 +1334,13 @@ private:
                     Fade(Edge,18.)*Fade(Along+26.,22.);
                 D.Y+=std::copysign(Flare*Rim,P.Y);
             }
+        }
+        if (Fit.WingInset>0.)
+        {
+            const auto& S=Shapes[ModelId];
+            const double W=Fade(100.*S.FrontBumper-P.X-35.,30.)*
+                Fade(P.Z-48.,19.)*Fade(58.-std::abs(P.Y),28.);
+            D.Y-=std::copysign(Fit.WingInset*W,P.Y);
         }
         if (Fit.Joined)
         {
