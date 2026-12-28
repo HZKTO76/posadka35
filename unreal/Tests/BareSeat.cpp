@@ -4,18 +4,21 @@
 // по индексируемым вершинам P35M, включая крепёж и колпаки.
 #include "../Source/Posadka35/PosadkaTyreSeat.h"
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <map>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 
 namespace
 {
 namespace fs=std::filesystem;
-using Scales=std::set<std::pair<double,double>>;
+using Scales=std::map<std::pair<double,double>,int>;
 struct Point { double R,Y; };
 struct Totals
 {
@@ -68,8 +71,22 @@ void Check(const fs::path& Path,const Scales& Sizes,Totals& All)
             Rows.push_back({R,Side*V.Position[1]});
         }
     }
+    // Гараж возвращает кузов на ровную площадку, но сохраняет состояние
+    // опрокидывания для выезда. Высота металла не зависит от WPO шины.
+    constexpr std::array<std::pair<double,double>,2> Tread{{{-4.925,28.48},{4.925,28.48}}};
+    const int Corner=Side>0 ? 1 : 0;
+    PosadkaTyres::Damage T;
+    T.Pierce(Corner);
+    T.Air[Corner]=0.;
+    T.Carcass[Corner].Tear=1.;
+    T.RimRadius[0]=Whole ? 0. : F;
+    T.StockFlange[0]=Whole ? F : 0.;
+    T.RimDesign[0]=Factory || Whole ? 0 : 1;
     double Worst=std::abs(Outer-F);
-    for (const auto& [Scale,Width]:Sizes)
+    for (const auto& [Size,Id]:Sizes)
+    {
+        const auto [Scale,Width]=Size;
+        T.RimScale=Scale;
         for (int Step=0;Step<=20;++Step)
         {
             const double C=Scale*std::cos(.01*Step),S=Width*std::sin(.01*Step);
@@ -78,7 +95,21 @@ void Check(const fs::path& Path,const Scales& Sizes,Totals& All)
             const double H=PosadkaTyres::FlangeHeight(F,C,S,Factory,Whole);
             if (!std::isfinite(H)) throw std::runtime_error(Name+": nonfinite height");
             Worst=std::max(Worst,std::abs(Metal-H));
+            const double Rest=28.48*C+4.925*S-.4*Scale;
+            for (double Angle:{-1.21,1.21,std::numbers::pi})
+            {
+                T.Angle=Angle;
+                T.Overturned=Angle>3.;
+                T.Belt[Corner].Wear=1.;
+                const auto Pose=[&]{return PosadkaTyres::Seat(T,Id,Corner,true,.01*Side*Step);};
+                const double Lower=Pose().Lower(Tread);
+                if (!std::isfinite(Lower) || std::abs(Rest-Lower-Metal)>.00001)
+                    throw std::runtime_error(Name+": bare rim suspended in workshop after rollover");
+                T.Belt[Corner].Wear=0.;
+                if (Pose().Lower(Tread)!=0.) throw std::runtime_error(Name+": unloaded rubber compressed");
+            }
         }
+    }
     ++(Factory ? All.Factory : Whole ? All.Whole : All.Catalogue);
     All.Error=std::max(All.Error,Worst);
     std::cout<<Name<<','<<(Factory ? "factory" : Whole ? "whole" : "catalogue")<<','<<Side<<','
@@ -93,7 +124,7 @@ try
     if (argc!=2) return 2;
     Scales Sizes;
     for (int Id=0;Id<PosadkaLineup::Count;++Id)
-        Sizes.emplace(PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id));
+        Sizes[{PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id)}]=Id;
     std::set<fs::path> Files;
     for (const auto& Entry:fs::directory_iterator(argv[1]))
         if (Entry.is_regular_file() && Entry.path().extension()==".p35") Files.insert(Entry.path());

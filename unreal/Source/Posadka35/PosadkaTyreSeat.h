@@ -48,7 +48,9 @@ struct Seat
     double Lower(const Profile& Rows) const
     {
         const double Flat=(Split ? Drop : 28.08*Collapse)*Scale;
-        if (Flat<=0. || Rows.empty()) return Flat;
+        // В мастерской опрокинутый кузов стоит ровно. Отсутствие
+        // нагрузки на резину не отменяет опору на голый обод.
+        if (Rows.empty() || (Flat<=0. && Metal<=0.)) return Flat;
         const double Floor=28.48-Drop;
         double Before=0.,After=0.;
         for (const auto& [Y,R]:Rows)
