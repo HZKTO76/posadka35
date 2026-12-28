@@ -500,11 +500,11 @@ public:
             // Узлы за пределами облицовки нужны только для фильтрации.
             // Не переносим смятие этих пустых ячеек на видимые кромки.
             const Point A=Center-Protect-Location(0,0,0),B=Center+Protect-Location(0,0,0);
-            const int L=std::max(X0,int(std::floor(A.X/Spacing.X))),R=std::min(X1,int(std::ceil(B.X/Spacing.X)));
+            const int FirstX=std::max(X0,int(std::floor(A.X/Spacing.X))),LastX=std::min(X1,int(std::ceil(B.X/Spacing.X)));
             const int Front=std::max(Y0,int(std::floor(A.Y/Spacing.Y))),Back=std::min(Y1,int(std::ceil(B.Y/Spacing.Y)));
             const int Bottom=std::max(Z0,int(std::floor(A.Z/Spacing.Z))),Top=std::min(Z1,int(std::ceil(B.Z/Spacing.Z)));
-            LimitStrain(Shared,PlateSeat,L,R,Front,Back,Bottom,Top);
-            KeepOrientation(L,R,Front,Back,Bottom,Top);
+            LimitStrain(Shared,PlateSeat,FirstX,LastX,Front,Back,Bottom,Top);
+            KeepOrientation(FirstX,LastX,Front,Back,Bottom,Top);
             // Внешние ряды поля лежат за габаритами машины. Ограничиваем
             // удлинение вспомогательных узлов после коррекции объёма.
             for (int Y:{0,Depth-1})
