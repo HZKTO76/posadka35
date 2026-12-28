@@ -41,7 +41,7 @@ bool HasTyre(const UStaticMeshComponent& Part)
     return false;
 }
 
-bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,Mesh& Out)
+bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,Mesh& Out,bool bWillCut)
 {
     const auto& Positions=LOD.VertexBuffers.PositionVertexBuffer;
     const auto& Surface=LOD.VertexBuffers.StaticMeshVertexBuffer;
@@ -52,7 +52,7 @@ bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,
         Surface.GetNumTexCoords()==0 || S.FirstIndex+3ull*S.NumTriangles>uint64(Ids.Num())) return false;
     const uint32 Count=S.MaxVertexIndex-S.MinVertexIndex+1;
     if (Count>200000 || (Colours.GetNumVertices() && S.MaxVertexIndex>=Colours.GetNumVertices())) return false;
-    Out.Nodes.reserve(Count+11000);
+    Out.Nodes.reserve(Count+(bWillCut ? ExtraNodes : 0));
     Out.Indices.reserve(3*S.NumTriangles);
     for (uint32 I=S.MinVertexIndex;I<=S.MaxVertexIndex;++I)
     {
@@ -116,7 +116,7 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
     {
         const auto Type=Identify(Source,S.MaterialIndex);
         Mesh Shape;
-        if (!ReadSection(LOD,S,Shape)) return nullptr;
+        if (!ReadSection(LOD,S,Shape,!bBare && Type!=Layer::Rigid)) return nullptr;
         if (Type!=Layer::Rigid)
         {
             Rubber.Add(Sections.Num());
