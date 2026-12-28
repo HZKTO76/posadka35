@@ -2,6 +2,7 @@
 // колёс и делят верхнюю линию фары со съёмным капотом.
 #pragma once
 #include "P35PrioraLights.h"
+#include "P35OpticsDetail.h"
 #include "P35PrioraBumper.h"
 
 namespace PosadkaBake::PrioraFront
@@ -247,7 +248,10 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         else { *Trim={}; *Glass={}; }
         *Light={};
         for (int S:{-1,1}) if (Panel<0 || Panel==(S<0 ? 5 : 6))
+        {
             Lamp{S,*Trim,*Light,*Glass,Style}.Build();
+            OpticsDetail::Beads(*Trim,*Glass,OpticsDetail::Surface(1,S,*Glass));
+        }
     }
     if (Panel==5 || Panel==6 || Panel==7) TorpBody::FinishFaces(*Trim,1.e-8);
     for (std::size_t I=0;I<Parts.size();++I) Parts[I]=Storage[I].View(Parts[I].Material);

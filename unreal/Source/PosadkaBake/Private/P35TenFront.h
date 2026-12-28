@@ -2,6 +2,7 @@
 // подштамповки дверей. Передние фонари и маска снимаются по отдельности.
 #pragma once
 #include "P35FifteenFront.h"
+#include "P35OpticsDetail.h"
 
 namespace PosadkaBake::TenFront
 {
@@ -311,6 +312,7 @@ struct Lamp
                 Style==2 ? Graphite : U==.5 ? Polish : Dull);
         },S<0);
         Indicator();
+        OpticsDetail::Beads(Metal,Glass,OpticsDetail::Surface(1,S,Glass));
     }
 };
 

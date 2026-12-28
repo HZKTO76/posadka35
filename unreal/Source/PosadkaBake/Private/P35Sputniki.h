@@ -196,17 +196,68 @@ struct Nose
             constexpr Finish Chrome{0xe3e6dc,.16f,.62f},Matte{0xa0a094,.24f,.29f};
             return At(Y,Z,Depth,Facet<0. ? Chrome : Matte);
         });
-        // Сферическая лампа занимает лишь центр параболы. Выключенная
-        // световая секция оставляет отражатель открытым по периметру.
-        const double Center=(Seam+Split(.5*(Low+High)))*.5;
-        Surface(Light,Center-5.72,Center+5.72,Low+3.79,High-3.79,28,14,[&](double Y,double Z,double U,double V)
+        // H4. Открытая чаша вокруг металлического посадочного пояса.
+        // Грани штампованного алюминия чередуют направление отражения,
+        // а лампа в MI_3 занимает только круглую центральную часть.
+        const double Middle=.5*(Low+High),Center=.5*(Seam+Split(Middle));
+        constexpr double Tau=2.*std::numbers::pi;
+        constexpr Finish Mirror{0xd9dedc,.142f,.88f},Steel{0x4e5457,.23f,.74f};
+        auto Polar=[&](double U,double A,double B,double D,Finish F)
         {
-            const double R=std::hypot(U-.5,V-.5);
-            const double Fresnel=.12*std::cos(36.*R);
-            auto P=At(Y,Z,.63+Fresnel-1.61*R*R,{0x879099,0.f,0.f});
-            P.UV[0]=float(U); P.UV[1]=float(V);
+            return At(Side*(Center+A*std::cos(Tau*U)),Middle+B*std::sin(Tau*U),D,F);
+        };
+        for (int I=0;I<28;++I)
+        {
+            Vintage::Grid(Plastic,3,9,[&](double U,double V)
+            {
+                const double Facet=(I%2 ? U : 1.-U)-.5;
+                const double X=.62-2.37*V+1.13*V*(V-1.)+.118*Facet;
+                return Polar((I+U)/28.,11.84-9.14*V,6.61-3.91*V,X,
+                    U==0. ? Steel : I%3 ? Mirror : Silver);
+            },Side<0);
+        }
+        struct Bead { double Radius,Depth; Finish F; };
+        constexpr Bead Socket[]={{2.77,-1.57,Graphite},{2.61,-1.31,Steel},
+            {2.53,-.67,Mirror},{2.41,-.49,Silver},{2.19,-.56,Graphite},
+            {2.09,-.34,Steel},{2.,-.19,Mirror},{1.87,-.24,Graphite}};
+        Vintage::Grid(Plastic,56,7,[&](double U,double V)
+        {
+            const auto B=Socket[std::lround(7.*V)];
+            return Polar(U,B.Radius,B.Radius,B.Depth,B.F);
+        },Side<0);
+        auto Bulb=[&](double U,double R)
+        {
+            auto P=Polar(U,1.88*R,1.88*R,.82-1.08*R*R,{0xadb5ae,0.f,0.f});
+            P.UV[0]=float(.5+.5*R*std::cos(Tau*U));
+            P.UV[1]=float(.5+.5*R*std::sin(Tau*U));
             return P;
-        });
+        };
+        Vintage::Grid(Light,56,9,[&](double U,double V){return Bulb(U,1.-.94*V);},Side<0);
+        const auto Cap=std::uint32_t(Light.Vertices.size());
+        auto Tip=Bulb(0.,0.);
+        Tip.Normal[0]=1.f;
+        Light.Vertices.push_back(Tip);
+        for (auto I=Cap-57;I<Cap-1;++I)
+            Light.Indices.insert(Light.Indices.end(),{Cap,I+(Side>0),I+(Side<0)});
+        // Внутренняя полка маски закрывает окрашенную отбортовку
+        // кузова. Её края лежат между чашей и вертикальными призмами.
+        // У верхнего угла общий срез двух полок без наложения поверхностей.
+        constexpr double Lip[]={.89,.99,1.045,1.012,.965,.903,.854};
+        constexpr Finish Coating[]={Graphite,Steel,Silver,Mirror,Silver,Steel,Graphite};
+        const auto Inboard=[&](double T){return .45+3.47*T;};
+        const auto Brow=[&](double T){return High-.35-1.03*T;};
+        Vintage::Grid(Plastic,6,24,[&](double U,double V)
+        {
+            const auto J=std::lround(U*6.);
+            const double Z=std::lerp(Low+.48,Brow(U),V);
+            return At(Side*(Split(Z)+Inboard(U)),Z,Lip[J],Coating[J]);
+        },Side<0);
+        Vintage::Grid(Plastic,36,6,[&](double U,double V)
+        {
+            const auto J=std::lround(V*6.);
+            const double Z=Brow(V);
+            return At(Side*std::lerp(Split(Z)+Inboard(V),Seam-.27,U),Z,Lip[J],Coating[J]);
+        },Side>0);
         Surface(Plastic,Seam+.08,Outer-.41,Low+.44,High-.41,18,14,[&](double Y,double Z,double U,double V)
         {
             const double K=std::cos(18.*std::numbers::pi*U);
@@ -218,7 +269,9 @@ struct Nose
             {
                 const double Z=std::lerp(Low+.85,High-.86,V);
                 const double Y=std::lerp(Split(Z)+.47,Seam-.17,J/29.);
-                return At(Side*(Y+.25*(U-.5)),Z,1.22-.33*std::abs(U-.5),J%3 ? Silver : Vintage::Glint);
+                const double Gap=Step(1.7,5.,std::abs(Y-Center));
+                return At(Side*(Y+(.045+.145*Gap)*(U-.5)),Z,1.22-.20*std::abs(U-.5),
+                          J%3 ? Silver : Vintage::Glint);
             },Side<0);
         }
         for (int K=1;K<=3;++K)
