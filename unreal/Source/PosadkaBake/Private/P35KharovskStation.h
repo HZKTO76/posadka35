@@ -4,6 +4,7 @@
 #pragma once
 
 #include "P35Mesh.h"
+#include "P35StationDoors.h"
 #include "P35StationGrilles.h"
 #include "P35StationTransoms.h"
 #include <algorithm>
@@ -227,7 +228,7 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
     Storage Buffers(Meshes.size());
     for (size_t S=0;S<Meshes.size();++S)
     {
-        if (City ? (S!=0 && S!=3 && S!=5 && S!=11) : (S!=1 && S!=2 && S!=3 && S!=10)) continue;
+        if (City ? (S!=0 && S!=2 && S!=3 && S!=5 && S!=11 && S!=14) : (S!=1 && S!=2 && S!=3 && S!=10)) continue;
         auto& Section=Meshes[S];
         auto& B=Buffers[S];
         for (uint32_t I=0;I<Section.NumVertices;++I) B.V.push_back(Section.Vertex(I));
@@ -235,14 +236,17 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
         if (City)
         {
             if (S==0) P.Apron(B);
+            if (S==2 && !StationDoors::Build(Solid[14],true,B.V,B.I)) return false;
             if (S==3)
             {
                 P.Divide(B,4078,true);
                 P.Divide(B,4082,true);
                 if (!StationTransoms::Build(Solid[14],B.V,B.I)) return false;
+                if (!StationDoors::Build(Solid[14],false,B.V,B.I)) return false;
             }
             if (S==5) P.Platform(B);
             if (S==11) P.Gauge(B);
+            if (S==14 && !StationDoors::OuterGlass(Solid[14],B.V,B.I)) return false;
         }
         else
         {

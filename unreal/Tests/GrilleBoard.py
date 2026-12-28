@@ -11,6 +11,8 @@ ROOT = Path('Saved/StationVisual')
 
 def render(mode,close):
     first,last,counts,captions = {
+        'Doors': ('door-before','door-final',{'city_39':5796},
+                  ('Единое остекление и одна ручка','Две створки, четыре стекла и парные скобы')),
         'Grilles': ('steel-a','steel-b',{'detail_39':3120},
                     ('Платформа и исходные окна','Стальные решётки в пяти проёмах')),
         'Transoms': ('steel-b','sash',{'city_39':374},
@@ -41,7 +43,9 @@ def render(mode,close):
         data[label] = {name:source['meshes'][name] for name in counts}
     data['triangles_after'] = right['triangles']
     w = left['width']
-    labels = {'grille':'Окно W4 в группе из трёх',
+    labels = {'left_door':'Левый вход  ·  D1', 'right_door':'Правый вход  ·  D2',
+              'pull':'Скобы левого входа', 'entry':'Центральный вход',
+              'grille':'Окно W4 в группе из трёх',
               'wing':'Правое крыло  ·  W10 и W11',
               'facade':'Общий вид  ·  камера по снимку 2013 года',
               'central':'Центральная часть  ·  W6',
@@ -79,7 +83,7 @@ def render(mode,close):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined'),default='Grilles')
+    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     args = cli.parse_args()
     render(args.mode,args.close)
