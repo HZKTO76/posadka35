@@ -56,14 +56,16 @@ struct Slit
 {
     Point Radial,Along;
     double Centre,Half,Wide,Side;
-    bool Stamped,Print;
+    bool Stamped,Print,ShortWall;
+    static constexpr bool Shallow(bool Stock,double F) { return Stock && F>20. && F<21.; }
     Slit(double S,double F,double A,double Damage,bool Stock,bool Ink):
         Radial{std::cos(A),0.,std::sin(A)},Along{-Radial.Z,0.,Radial.X},
         // На R14 заканчиваем до внешней хорды, где меняется способ
         // интерполяции WPO приподнятой маркировки.
-        Centre(F+(Stock && F>20. && F<21. ? .47 : .53)*(28.48-F)),
+        Centre(F+(Shallow(Stock,F) ? .47 : .53)*(28.48-F)),
         Half(.21*(28.48-F)*(.35+.65*Damage)),
-        Wide(std::min(.66,.14*(28.48-F))*Damage),Side(S),Stamped(Stock),Print(Ink) {}
+        Wide(std::min(.66,.14*(28.48-F))*Damage),Side(S),
+        Stamped(Stock),Print(Ink),ShortWall(Shallow(Stock,F)) {}
 
     struct Sample { std::uint32_t Id; double X,Z,Y; };
     Sample Project(Point P,std::uint32_t Id) const
@@ -112,13 +114,14 @@ struct Slit
     }
     bool RadialSpan(double Low,double High) const
     {
-        return Low<Half+.125 && High>-Half-.04;
+        return Low<Half+(ShortWall ? .23 : .125) && High>-Half-.04;
     }
     bool Near(Sample A,Sample B,bool Broad=false) const
     {
         // Оба треугольника общего ребра обязаны выбрать одни точки
         // деления. Иначе на складке между ними откроется щель после WPO.
         // На плече у протектора делим ещё 1,25 мм за концом разрыва.
+        // У R14 доходим до внешнего ряда окантовки в 2,3 мм от конца.
         // На внутренней стороне оставляем исходный переход к борту.
         // Заходим на 0,2 мм внутрь обоих концов разрыва. На этом участке
         // длинная сторона фаски иначе выворачивается при сжатии об асфальт.
@@ -348,9 +351,20 @@ struct Builder
             // только фаску оттиска внутри полосы загиба и края
             // боковины у конца прорези, сохраняя сам контур разреза.
             if (!Shape.Stamped || !Shape.Near(J,K,true)) return 0.;
-            if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half-Slit::TipInset :
-                std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::PrintMargin) return 0.;
-            if (std::min(Shape.Distance(J),Shape.Distance(K))<Slit::CurlWidth) return 0.;
+            double Fold=Slit::CurlWidth;
+            if (Solid)
+            {
+                if (std::max(std::abs(J.X),std::abs(K.X))<Shape.Half-Slit::TipInset) return 0.;
+            }
+            else if (Shape.ShortWall)
+            {
+                // На R14 фаска идёт вдоль хорды 7,5°. Делим её целиком,
+                // даже если дальний конец выходит за загиб. У кромки
+                // оставляем полосу исходного рельефа, у плеча она уже.
+                Fold=std::min(J.X,K.X)>.25*Shape.Half ? .45 : .62;
+            }
+            else if (std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::PrintMargin) return 0.;
+            if (std::min(Shape.Distance(J),Shape.Distance(K))<Fold) return 0.;
         }
         return Length;
     }

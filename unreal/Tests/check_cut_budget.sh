@@ -18,8 +18,10 @@ git show 95c4fb9f374a3b1a4e9b27540a2dcb7f39441a8c:unreal/Source/Posadka35/Posadk
     sed 's/namespace PosadkaTyres::Cut/namespace PosadkaTyres::Before/' > "$q/CutBefore.h"
 mkdir -p "$q/Tests" "$q/Source/Posadka35"
 cp Tests/{CutStock.h,CutEquivalence.cpp} "$q/Tests/"
-sed 's/PrintMargin=.80,TipMargin=.42,TipInset=.02/PrintMargin=.6,TipMargin=CurlWidth,TipInset=0./' \
+sed -e 's/ShortWall(Shallow(Stock,F))/ShortWall(false)/' \
+    -e 's/PrintMargin=.80,TipMargin=.42,TipInset=.02/PrintMargin=.6,TipMargin=CurlWidth,TipInset=0./' \
     Source/Posadka35/PosadkaTyreCut.h > "$q/Source/Posadka35/PosadkaTyreCut.h"
+grep -q 'ShortWall(false)' "$q/Source/Posadka35/PosadkaTyreCut.h"
 grep -q 'TipInset=0\.' "$q/Source/Posadka35/PosadkaTyreCut.h"
 "${CXX:-g++}" "${flags[@]}" -ITests "$q/Tests/CutEquivalence.cpp" -o "$q/Exact"
 "$q/Exact" "$wheels"
