@@ -209,7 +209,7 @@ void APosadkaMode::EnamelInput(float Dt)
                                       WheelMode.Active() && Enamel.Zone!=0};
     const auto Over=Pointer ? Panel.Pick(Enamel) : PosadkaLacquer::Hit{};
     const bool Down=Held(EKeys::LeftMouseButton);
-    if (!Down) { E.Drag=-1; bOrbiting=bComparingMouse=false; }
+    if (!Down) { E.Drag=-1; Enamel.DragColor=false; bOrbiting=bComparingMouse=false; }
     const bool Click=Pointer && Press(EKeys::LeftMouseButton);
     const auto A=Click ? Over.Act : Act::None;
     if (Click)
@@ -251,7 +251,7 @@ void APosadkaMode::EnamelInput(float Dt)
             Enamel.Apply(Style);
             SaveBuild();
         }
-        Enamel.Close();
+        Enamel.Close(Commit);
         SyncStyle();
         Rig.ShowCard(false);
         Rig.Look(ReturnView);
@@ -293,9 +293,15 @@ void APosadkaMode::EnamelInput(float Dt)
     const bool WasPalette=E.Palette;
     const int Wheel=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
     if (Wheel && (!Pointer || !Panel.InPanel(Enamel))) Rig.Orbit(0,0,Wheel>0 ? 1./1.08 : 1.08);
-    if (A==Act::Toggle || Press(EKeys::Tab))
+    if (A==Act::SpectrumTab || Press(EKeys::F))
     {
-        E.Palette=!E.Palette;
+        Enamel.ToggleSpectrum();
+        EnamelDirection=0;
+    }
+    else if (A==Act::Toggle || Press(EKeys::Tab))
+    {
+        E.Palette=Enamel.SpectrumOpen || !E.Palette;
+        if (Enamel.SpectrumOpen) Enamel.ToggleSpectrum();
         E.Focus=0;
         if (E.Palette)
             for (int I=0;I<E.ColorCount();++I)
@@ -303,7 +309,22 @@ void APosadkaMode::EnamelInput(float Dt)
         E.Drag=-1;
         EnamelDirection=0;
     }
-    else if (A==Act::Reset || Press(EKeys::Delete)) E.Reset();
+    else if (A==Act::Reset || Press(EKeys::Delete)) { Enamel.DragColor=false; E.Reset(); }
+    else if (Enamel.SpectrumOpen)
+    {
+        if (Click) Enamel.DragColor=A==Act::Chip;
+        if (Enamel.DragColor && Pointer && Over.Act==Act::Chip) Enamel.Choose(Over.Index);
+        else if (A==Act::Recall) Enamel.Recall(Over.Index);
+        else
+        {
+            const FKey Numbers[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,
+                EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight};
+            for (int32 I=0;I<8;++I) if (Press(Numbers[I])) Enamel.Recall(I);
+            const int DX=int(Press(EKeys::Right))-int(Press(EKeys::Left));
+            const int DY=int(Press(EKeys::Down))-int(Press(EKeys::Up));
+            if (DX || DY) Enamel.StepColor(DX,DX ? 0 : DY);
+        }
+    }
     else if (A==Act::Color) E.Sample(Over.Index);
     else if (A==Act::Coating) E.Coat(Over.Index);
     else if (A==Act::Nudge)
@@ -349,7 +370,8 @@ void APosadkaMode::EnamelInput(float Dt)
         }
     }
     if (E.Draft!=Before) SyncStyle();
-    if (Click || Old!=E.Focus || WasPalette!=E.Palette || (E.Draft!=Before && E.Drag<0 && !EnamelDirection))
+    if (Click || Press(EKeys::F) || Old!=E.Focus || WasPalette!=E.Palette ||
+        (E.Draft!=Before && E.Drag<0 && !Enamel.DragColor && !EnamelDirection))
         GarageAudio(1);
 }
 

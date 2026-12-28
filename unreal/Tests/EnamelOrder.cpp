@@ -42,12 +42,15 @@ int main()
         const auto Balance=T.Wallet;
         const auto Installed=C.Installed, Draft=C.Draft;
         const auto Old=C.Lacquer, Next=Paint.Page().Draft;
+        const auto History=Paint.Recent;
+        const auto Rims=C.WheelLacquer, Preview=Paint.VisibleWheels();
         const int Count=Writes;
         Writable=false;
         assert(Submit(Work,true)==Result::DiskError);
         Writable=true;
         assert(!T.Dialog.Active() && T.Wallet==Balance && Before==Disk && Writes==Count);
         assert(C.Installed==Installed && C.Lacquer==Old && C.Draft==Draft && Paint.Page().Draft==Next);
+        assert(Paint.Recent==History && C.WheelLacquer==Rims && Paint.VisibleWheels()==Preview);
         assert(Work==Job::Enamel ? Paint.Pending() : C.Pending());
         assert(Submit(Work,true)==Result::Invalid); // нельзя списать без нового предложения
     };
@@ -66,6 +69,7 @@ int main()
         Account Buyer;
         assert(Restore(Disk,T.Budget,Buyer,Saved,Layers));
         assert(Buyer==T.Wallet && Saved.Installed==C.Installed && Saved.Lacquer==Expected);
+        assert(Saved.WheelLacquer==C.WheelLacquer);
         assert(Layers.Installed==Decals && E.Installed==Decals);
         assert(Encode(T.Budget,Buyer,Saved,Layers)==Disk);
     };
@@ -141,6 +145,70 @@ int main()
     Confirm(Job::Body,500,{});
     assert(C.Installed.at("color")==1 && C.Installed.at("finish")==1);
     assert(T.Wallet.Cash==44850 && T.Wallet.Owned.size()==1 && Writes==8 && Failures==3);
+
+    // Точный оттенок вне сетки из истории кузова наносим на перламутровую основу
+    // переднего диска. На заднем ободе выбираем другой цвет из сетки.
+    assert(Paint.Recent[0]==Both.Tint && Paint.Recent[1]==-1);
+    Paint.Open(C);
+    constexpr int RGB=0x47a6e3;
+    Paint.Page().SampleRGB(RGB);
+    Paint.Page().Coat(3);
+    const auto Body=Paint.Page().Draft;
+    assert(Body.Tint==RGB && Body.Surface==PosadkaLacquer::Coats[3].Surface);
+    assert(Submit(Job::Enamel)==Result::Review && Paint.Recent[0]==Both.Tint);
+    Confirm(Job::Enamel,500,Body);
+    const auto Recent=Paint.Recent;
+    assert(Recent[0]==RGB && Recent[1]==Both.Tint && Recent[2]==-1);
+    const auto Wheels=C.WheelLacquer;
+    const auto Balance=T.Wallet;
+    const auto Profile=Disk;
+    constexpr int Cell=42;
+    const int Rear=PosadkaLacquer::Spectrum::RGB(Cell);
+    const auto TryRims=[&]()
+    {
+        Paint.Open(C);
+        Paint.ToggleSpectrum();
+        Paint.Select(1);
+        Paint.Page().Coat(2);
+        Paint.Recall(0);
+        assert(Paint.Page().RGB()==RGB && Paint.Page().Draft.Surface==PosadkaLacquer::Coats[2].Surface);
+        Paint.Select(4);
+        Paint.Page().Coat(4);
+        Paint.Choose(Cell);
+        assert(Paint.Page().RGB()==Rear && Paint.Page().Draft.Surface==PosadkaLacquer::Coats[4].Surface);
+        assert(Paint.Pages[0].Draft==Body && Paint.Cost()==250 && Paint.Recent==Recent);
+    };
+    const auto Unpaid=[&]()
+    {
+        assert(C.Lacquer==Body && C.WheelLacquer==Wheels && Paint.Recent==Recent);
+        assert(Disk==Profile && T.Wallet==Balance && Writes==9);
+    };
+    TryRims();
+    Paint.Compare(true);
+    assert(Submit(Job::Enamel)==Result::Invalid && Paint.VisibleWheels()==Wheels);
+    Unpaid();
+    Paint.Compare(false);
+    assert(Submit(Job::Enamel)==Result::Review);
+    T.Dismiss();
+    Paint.Close();
+    Unpaid();
+    TryRims();
+    T.Wallet.Cash=249;
+    assert(Submit(Job::Enamel)==Result::Declined && Submit(Job::Enamel,true)==Result::Declined);
+    assert(T.Wallet.Cash==249 && Paint.Active && Paint.Pending());
+    T.Dismiss();
+    T.Wallet.Cash=Balance.Cash;
+    Unpaid();
+    assert(Submit(Job::Enamel)==Result::Review);
+    FailWrite(Job::Enamel);
+    Unpaid();
+    const auto Draft=Paint.VisibleWheels();
+    assert(Submit(Job::Enamel)==Result::Review);
+    Confirm(Job::Enamel,250,Body);
+    assert(C.WheelLacquer==Draft && Draft[0].Tint==RGB && Draft[3].Tint==Rear);
+    assert(Draft[1]==Wheels[1] && Draft[2]==Wheels[2]);
+    assert(Paint.Recent[0]==Rear && Paint.Recent[1]==RGB && Paint.Recent[2]==Both.Tint && Paint.Recent[3]==-1);
+    assert(T.Wallet.Cash==44100 && Writes==10 && Failures==4);
     std::cout<<"Enamel orders OK: "<<Writes<<" purchases, "<<Failures<<" failed writes, "
              <<T.Wallet.Cash<<" rubles left\n";
 }

@@ -98,7 +98,7 @@ struct Till
         {
             C.Lacquer=Next.Lacquer;
             C.WheelLacquer=Next.WheelLacquer;
-            Paint->Close();
+            Paint->Close(true);
         }
         if (What==Job::Body) { C.Do(PosadkaStyle::Action::Apply); C.Close(); }
         if (What==Job::Vinyl) E.Close(true);

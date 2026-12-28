@@ -160,8 +160,13 @@ struct Editor
     {
         if (!Active || Comparing || I<0 || I>=ColorCount()) return;
         if (Palette) Focus=I;
-        const int ColorRGB=Swatch(I).RGB;
-        if (ColorRGB==RGB()) return;
+        SampleRGB(Swatch(I).RGB);
+    }
+
+    // Точный цвет с сетки или из истории. Покрытие получателя сохраняется.
+    void SampleRGB(int ColorRGB)
+    {
+        if (!Active || Comparing || ColorRGB<0 || ColorRGB>0xffffff || ColorRGB==RGB()) return;
         SetHSV(Detail::Split(ColorRGB));
         Tint(ColorRGB);
     }

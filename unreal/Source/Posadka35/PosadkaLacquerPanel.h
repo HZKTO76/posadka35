@@ -7,7 +7,7 @@
 
 namespace PosadkaLacquer
 {
-enum class Action { None, Slider, Color, Coating, Toggle, Reset, Compare, Apply, Close, Zone, CopyBody, CopyAxle, Nudge };
+enum class Action { None, Slider, Color, Coating, Toggle, Reset, Compare, Apply, Close, Zone, CopyBody, CopyAxle, Nudge, SpectrumTab, Chip, Recall };
 struct Hit
 {
     Action Act=Action::None;
@@ -241,6 +241,75 @@ private:
         }
     }
 
+    template<bool Paint,class PaintBox,class PaintText>
+    void SpectrumGrid(const Studio& S,float U,float V,Hit& Result,PaintBox Box,PaintText Text) const
+    {
+        constexpr float Cell=18,GridY=72,GridH=Cell*Spectrum::Rows;
+        const auto& E=S.Page();
+        const auto Outline=[&](float L,float TopY,float Size,unsigned ColorRGB)
+        {
+            Box(L,TopY,Size,2,ColorRGB,1);
+            Box(L,TopY+Size-2,Size,2,ColorRGB,1);
+            Box(L,TopY+2,2,Size-4,ColorRGB,1);
+            Box(L+Size-2,TopY+2,2,Size-4,ColorRGB,1);
+        };
+        if constexpr (Paint)
+        {
+            Text("БЫЛО",U,V+15,14,Soft,59,false);
+            Text("НЕДАВНИЕ",U+68,V+15,14,Soft,118,false);
+            Text("1 – 8",U+280,V+15,14,Soft,43,true);
+            Box(U,V+29,56,30,Rule,1);
+            Box(U+1,V+30,54,28,E.OriginalRGB(),1);
+        }
+        for (int I=0;I<int(S.Recent.size());++I)
+        {
+            const float L=U+68+32*I;
+            const bool Over=S.Recent[I]>=0 && Inside(L,V+29,30,30);
+            if (Over) Result={Action::Recall,I};
+            if constexpr (Paint)
+            {
+                Box(L,V+29,30,30,Over ? White : Rule,1);
+                if (S.Recent[I]<0)
+                {
+                    Box(L+1,V+30,28,28,Slate,1);
+                    Box(L+10,V+43,10,2,Rule,1);
+                }
+                else Box(L+2,V+31,26,26,S.Recent[I],1);
+            }
+        }
+        const bool Over=Inside(U,V+GridY,Length,GridH);
+        if (Over)
+        {
+            const int Col=int((X-U)/Cell),Row=int((Y-V-GridY)/Cell);
+            Result={Action::Chip,Row*Spectrum::Columns+Col};
+        }
+        if constexpr (Paint)
+        {
+            const int Selected=E.RGB();
+            int Mark=-1;
+            for (int I=0;I<Spectrum::Count;++I)
+            {
+                const int RGB=Spectrum::RGB(I);
+                if (RGB==Selected) Mark=I;
+                Box(U+(I%Spectrum::Columns)*Cell,V+GridY+(I/Spectrum::Columns)*Cell,Cell,Cell,RGB,1);
+            }
+            const auto MarkCell=[&](int I,unsigned ColorRGB)
+            {
+                const float L=U+(I%Spectrum::Columns)*Cell,Z=V+GridY+(I/Spectrum::Columns)*Cell;
+                Outline(L-2,Z-2,Cell+4,Ink);
+                Outline(L,Z,Cell,ColorRGB);
+            };
+            if (Mark>=0) MarkCell(Mark,White);
+            if (Over && Result.Index!=Mark) MarkCell(Result.Index,Sky);
+            const bool History=Result.Act==Action::Recall;
+            const int RGB=Over ? Spectrum::RGB(Result.Index) : History ? S.Recent[Result.Index] : Selected;
+            Box(U,V+355,44,24,RGB,1);
+            Text(Code(RGB),U+54,V+367,17,White,94,false);
+            Text(History ? "Недавний цвет" : Over ? "Выбрать цвет" : "Стрелки    Оттенок",
+                U+240,V+367,15,Soft,166,true);
+        }
+    }
+
     // У метки колеса оставляем арку свободной. Верхний ряд выбирает зону,
     // нижняя полоса доступна и при удержании сравнения мышью.
     template<bool Paint,class PaintBox,class PaintText>
@@ -298,7 +367,8 @@ private:
             Text(Title[Index],CardX+14,T+53,17,Ink,218,false);
             Text(Code(S.Pages[Index].RGB()),CardX+286,T+53,16,Slate,90,true);
         }
-        if (E.Palette) Swatches<Paint>(E,CardX+9,T-52,Result,Box,Text);
+        if (S.SpectrumOpen) SpectrumGrid<Paint>(S,CardX+9,T+74,Result,Box,Text);
+        else if (E.Palette) Swatches<Paint>(E,CardX+9,T-52,Result,Box,Text);
         else for (int I=0;I<6;++I)
         {
             const float V=T+74+65*I;
@@ -335,8 +405,9 @@ private:
             Text(Finish,CardX+14,T+485,16,White,168,false);
             Text(Price,CardX+268,T+485,16,Charge>0 ? Gold : Sky,130,true);
         }
-        Button(CardX,T+506,170,Action::Toggle,E.Palette ? "Tab    Шкалы" : "Tab    Палитра");
-        Button(CardX+172,T+506,170,Action::Reset,"Delete    Сброс");
+        Button(CardX,T+506,120,Action::Toggle,E.Palette && !S.SpectrumOpen ? "Tab   Шкалы" : "Tab   Палитра");
+        Button(CardX+122,T+506,108,Action::SpectrumTab,S.SpectrumOpen ? "F   Назад" : "F   Спектр",S.SpectrumOpen);
+        Button(CardX+232,T+506,110,Action::Reset,"Del   Сброс");
         Button(CardX,Bottom(),127,Action::CopyBody,"B    Как кузов");
         Button(CardX+131,Bottom(),194,Action::CopyAxle,S.Zone<=2 ? "Z    На заднюю ось" : "Z    На переднюю ось");
         Button(W-417,Bottom(),168,Action::Apply,!S.Pending() ? "Enter    Готово" :
@@ -389,11 +460,18 @@ private:
         Button(Left,T+586,Span,40,Action::Compare,
                Comparing ? "Отпустите для возврата" : "Пробел    Удерживать для сравнения",Comparing);
         if (Comparing) return Result;
-        Button(Left,T+82,178,40,Action::Toggle,E.Palette ? "Tab    Шкалы" : "Tab    Палитра");
-        Button(Left+182,T+82,178,40,Action::Reset,"Delete    Сброс");
+        const bool Grid=S && S->SpectrumOpen;
+        Button(Left,T+82,120,40,Action::Toggle,E.Palette && !Grid ? "Tab   Шкалы" : "Tab   Палитра");
+        Button(Left+246,T+82,114,40,Action::Reset,"Del   Сброс");
+        if (S) Button(Left+124,T+82,118,40,Action::SpectrumTab,Grid ? "F   Назад" : "F   Спектр",Grid);
 
         const std::array<int,3> Surface={E.Value[3],E.Value[4],E.Value[5]};
-        if (E.Palette)
+        if (Grid)
+        {
+            if constexpr (Paint) Box(Left,T+126,Span,394,Ink,.94f);
+            SpectrumGrid<Paint>(*S,Rail,T+126,Result,Box,Text);
+        }
+        else if (E.Palette)
         {
             if constexpr (Paint) Box(Left,T+126,Span,394,Ink,.94f);
             Swatches<Paint>(E,Rail,T,Result,Box,Text);
@@ -426,7 +504,7 @@ private:
             const std::string Price=!Pending ? "Установлено" : Charge<0 ? "Примерка" :
                 Charge==0 ? "Бесплатно" : (S ? "Всего  " : "")+std::to_string(Charge)+" ₽";
             Text(Price,Rail+263,T+540,17,Charge>0 ? Gold : Sky,122,true);
-            Text(E.Palette ? "Стрелки    Выбрать цвет или покрытие" : "Вверх / вниз   Шкала    Влево / вправо   Значение",
+            Text(Grid ? "Tab    К заводским цветам и покрытиям" : E.Palette ? "Стрелки    Выбрать цвет или покрытие" : "Вверх / вниз   Шкала    Влево / вправо   Значение",
                  Mid,T+566,15,Soft,Span-20,true);
         }
         Button(Left,T+630,158,42,Action::Close,"Backspace   Назад");

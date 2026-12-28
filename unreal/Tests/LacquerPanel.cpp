@@ -207,6 +207,156 @@ static void WheelCard(Studio S,float W,float H)
     assert(HitAt(144,H-45).Act==A::None && HitAt(165,T+14).Act==A::None);
 }
 
+static std::array<int,8> RecentColors()
+{
+    Studio S;
+    Mix Saved;
+    const auto Install=[&](int RGB)
+    {
+        S.OpenBody(Saved,0xdcdad3);
+        S.Page().SampleRGB(RGB);
+        assert(S.ApplyBody(Saved));
+        S.Close(true);
+        assert(!S.Active && !S.SpectrumOpen && S.Recent[0]==RGB);
+    };
+    // Девятый заменяет самый давний, повтор перемещает цвет на первое место.
+    for (int RGB:{0x123456,0x000000,0xffffff,0x090913,0x187eca,0xea8793,0xfefef0,0x0a13bf,0xfe0000,0x187eca})
+        Install(RGB);
+    constexpr std::array<int,8> Expected{0x187eca,0xfe0000,0x0a13bf,0xfefef0,0xea8793,0x090913,0xffffff,0};
+    assert(S.Recent==Expected);
+    S.OpenBody(Saved,0xdcdad3);
+    S.Page().Coat(2);
+    assert(S.ApplyBody(Saved));
+    S.Close(true);
+    assert(S.Recent==Expected);
+    S.OpenBody(Saved,0xdcdad3);
+    S.ToggleSpectrum();
+    S.Choose(19);
+    S.Compare(true);
+    assert(!S.ApplyBody(Saved));
+    S.Close(true);
+    assert(S.Recent==Expected);
+    return S.Recent;
+}
+
+static void Grid(Studio S,bool Wheel,float W,float H)
+{
+    static_assert(Spectrum::Columns==18 && Spectrum::Rows==15 && Spectrum::Count==270);
+    const float T=(H-(Wheel ? 548 : 672))*.5f;
+    const float L=Wheel ? 93 : 54, V=T+(Wheel ? 74 : 126);
+    const auto At=[&](float X,float Y){return Panel{W,H,X,Y,{},Wheel};};
+    const Panel Tab=Wheel ? At(260,T+527) : At(219,T+102);
+    S.Select(Wheel ? 3 : 0);
+    auto& E=S.Page();
+    E.Coat(4);
+    const auto Before=E.Draft;
+    S.Choose(1);
+    S.StepColor(0,1);
+    assert(E.Draft==Before && Tab.Pick(S).Act==A::SpectrumTab);
+    S.DragColor=true;
+    E.Drag=4;
+    S.ToggleSpectrum();
+    assert(S.SpectrumOpen && E.Drag==-1 && !S.DragColor);
+    const auto Recent=[&](int I){return At(L+83+32*I,V+44);};
+    for (int I=0;I<8;++I)
+    {
+        assert(Recent(I).Pick(S).Act==A::None);
+        S.Recall(I);
+        assert(E.Draft==Before);
+    }
+    const auto History=RecentColors();
+    S.Recent=History;
+    const auto Hover=[&](const Panel& P,A Expected,int Index,int RGB)
+    {
+        const auto Draft=E.Draft;
+        int Cells=0,Swatches=0,Chips=0;
+        const auto Drawn=P.Draw(S,0,[&](float X,float Y,float B,float D,unsigned Tint,float Alpha)
+        {
+            assert(X>=0 && X+B<=W && Y>=0 && Y+D<=H && Alpha>0 && Alpha<=1);
+            if (B==18 && D==18 && Y>=V+72 && Y<V+342)
+            {
+                assert(X==L+18*(Cells%18) && Y==V+72+18*(Cells/18));
+                assert(int(Tint)==Spectrum::RGB(Cells));
+                ++Cells;
+            }
+            if (B==26 && D==26 && Y==V+31)
+            {
+                assert(Swatches<8 && X==L+70+32*Swatches && int(Tint)==History[Swatches]);
+                ++Swatches;
+            }
+            if (B==44 && D==24 && X==L && Y==V+355)
+            {
+                assert(int(Tint)==RGB);
+                ++Chips;
+            }
+        },[](auto...){});
+        assert(Cells==270 && Swatches==8 && Chips==1);
+        const auto Picked=P.Pick(S);
+        assert(P.InPanel(S) && Drawn.Act==Expected && Picked.Act==Expected);
+        assert(Picked.Index==Index && Drawn.Index==Index && E.Draft==Draft && S.Recent==History);
+        return Picked.Index;
+    };
+    std::set<int> ColorsSeen;
+    for (int I=0;I<270;++I)
+    {
+        const int X=I%18,Y=I/18,RGB=Spectrum::RGB(I);
+        assert(RGB>=0 && RGB<=0xffffff && ColorsSeen.insert(RGB).second && Spectrum::Nearest(RGB)==I);
+        const float U=L+18*X,Z=V+72+18*Y;
+        S.Choose(Hover(At(U+9,Z+9),A::Chip,I,RGB));
+        assert(E.RGB()==RGB && E.Draft.Surface==Before.Surface);
+        for (float Edge:{0.f,17.99f})
+        {
+            const auto Hit=At(U+Edge,Z+Edge).Pick(S);
+            assert(Hit.Act==A::Chip && Hit.Index==I);
+        }
+        for (int D:{-1,1})
+        {
+            S.StepColor(D,0);
+            assert(E.RGB()==Spectrum::RGB(X+D>=0 && X+D<18 ? I+D : I));
+            S.Choose(I);
+            S.StepColor(0,D);
+            assert(E.RGB()==Spectrum::RGB(Y+D>=0 && Y+D<15 ? I+18*D : I));
+            S.Choose(I);
+        }
+    }
+    assert(At(L+324,V+72).Pick(S).Act==A::None && At(L,V+342).Pick(S).Act==A::None);
+    for (int I=0;I<8;++I)
+    {
+        S.Recall(Hover(Recent(I),A::Recall,I,History[I]));
+        assert(E.RGB()==History[I] && E.Draft.Surface==Before.Surface && S.Recent==History);
+        assert(At(L+98+32*I,V+44).Pick(S).Act==A::None);
+    }
+    S.Recall(1); // Почти красный вне сетки. Первый шаг идёт от ближайшего чистого красного.
+    assert(E.RGB()==0xfe0000);
+    S.StepColor(1,0);
+    assert(E.RGB()==Spectrum::RGB(7*18+3));
+    const auto Draft=E.Draft;
+    S.StepColor(1,1);
+    S.StepColor(0,-2);
+    S.Choose(-1);
+    S.Choose(270);
+    S.Recall(-1);
+    S.Recall(8);
+    assert(E.Draft==Draft);
+    S.DragColor=true;
+    S.Compare(true);
+    assert(!S.DragColor && Tab.Pick(S).Act==A::None && Recent(1).Pick(S).Act==A::None);
+    assert(At(L+9,V+81).Pick(S).Act==A::None);
+    S.ToggleSpectrum();
+    S.Choose(0);
+    S.Recall(2);
+    S.StepColor(1,0);
+    assert(S.SpectrumOpen && E.Draft==Draft && S.Recent==History);
+    S.Compare(false);
+    assert(Tab.Pick(S).Act==A::SpectrumTab);
+    S.ToggleSpectrum();
+    S.Recall(0);
+    assert(!S.SpectrumOpen && E.Draft==Draft);
+    S.Close();
+    S.ToggleSpectrum();
+    assert(!S.Active && !S.SpectrumOpen && S.Recent==History);
+}
+
 static void Check(float W,float H)
 {
     Editor E=Stock();
@@ -293,7 +443,13 @@ int main(int Argc,char** Argv)
         WheelCard(S,1280,720);
         WheelCard(S,1680,720);
         WheelCard(S,1280,800);
-        std::cout<<"LacquerPanel OK, 866 slider values, 36 colors, 6 coatings, 5 zones, copy, charge, comparison\n";
+        for (bool Wheel:{false,true})
+        {
+            Grid(S,Wheel,1280,720);
+            Grid(S,Wheel,1680,720);
+            Grid(S,Wheel,1280,800);
+        }
+        std::cout<<"LacquerPanel OK, 866 slider values, 36 colors, 6 coatings, 5 zones, 270 spectrum cells and 8 recent colors on both panels\n";
         return 0;
     }
     if (std::string(Argv[1])=="--studio")

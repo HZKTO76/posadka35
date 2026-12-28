@@ -33,8 +33,53 @@ inline std::array<double,4> RimParameters(const std::array<int,3>& Surface,bool 
     return {P[0],P[1],P[2],P[3]};
 }
 
+// Два столбца нейтральных тонов и шестнадцать оттенков с равным шагом.
+// Верхние ряды меняют яркость до чистого пигмента, нижние разбеливают его.
+struct Spectrum
+{
+    static constexpr int Columns=18, Rows=15, Count=Columns*Rows;
+    static int RGB(int Index)
+    {
+        if (Index<0 || Index>=Count) return -1;
+        static const auto Table=[]()
+        {
+            std::array<int,Count> T{};
+            for (int I=0;I<Count;++I)
+            {
+                const int X=I%Columns,Y=I/Columns;
+                if (X<2) T[I]=int(std::lround((2*Y+X)*255./(Rows*2-1)))*0x010101;
+                else T[I]=Detail::Join({(X-2)/16.,1.-.13*std::max(0,Y-7),1.-.114*std::max(0,7-Y)});
+            }
+            return T;
+        }();
+        return Table[Index];
+    }
+
+    static int Nearest(int Tint)
+    {
+        int Index=0,Best=3*255*255+1;
+        for (int I=0;I<Count;++I)
+        {
+            const int ColorRGB=RGB(I);
+            if (ColorRGB==Tint) return I;
+            int Error=0;
+            for (int Shift:{0,8,16})
+            {
+                const int D=((Tint>>Shift)&255)-((ColorRGB>>Shift)&255);
+                Error+=D*D;
+            }
+            if (Error<Best) { Index=I; Best=Error; }
+        }
+        return Index;
+    }
+};
+
 struct Studio
 {
+    // Общая история кузова и обеих осей в текущем сеансе мастерской.
+    // Не пополняем её при наведении, отмене или отказе в оплате.
+    std::array<int,8> Recent{-1,-1,-1,-1,-1,-1,-1,-1};
+    bool SpectrumOpen=false, DragColor=false;
     bool Active=false, Comparing=false, BodyOnly=false, Fleet=false;
     int Zone=0;
     std::array<Editor,5> Pages{}; // кузов, передние центр/обод, задние центр/обод
@@ -126,13 +171,56 @@ private:
     }
 
 public:
-    void Close() { *this=Studio{}; }
+    void Close(bool Installed=false)
+    {
+        auto History=Recent;
+        if (Installed && Active && !Comparing)
+        {
+            for (const auto& E:Pages)
+            {
+                if (!E.Active || E.Comparing || E.RGB()==E.OriginalRGB() || !E.Draft.Valid()) continue;
+                auto It=std::find(History.begin(),History.end(),E.RGB());
+                if (It==History.end()) --It;
+                std::move_backward(History.begin(),It,It+1);
+                History[0]=E.RGB();
+            }
+        }
+        *this=Studio{};
+        Recent=History;
+    }
+
+    void ToggleSpectrum()
+    {
+        if (!Active || Comparing) return;
+        SpectrumOpen=!SpectrumOpen;
+        Page().Drag=-1;
+        DragColor=false;
+    }
+
+    void Choose(int Cell)
+    {
+        if (Active && SpectrumOpen && !Comparing) Page().SampleRGB(Spectrum::RGB(Cell));
+    }
+
+    void Recall(int I)
+    {
+        if (Active && SpectrumOpen && !Comparing && I>=0 && I<int(Recent.size())) Page().SampleRGB(Recent[I]);
+    }
+
+    void StepColor(int DX,int DY)
+    {
+        if (!Active || Comparing || !SpectrumOpen || (DX==0)==(DY==0) ||
+            DX< -1 || DX>1 || DY< -1 || DY>1) return;
+        const int I=Spectrum::Nearest(Page().RGB()),X=I%Spectrum::Columns+DX,Y=I/Spectrum::Columns+DY;
+        if (X>=0 && X<Spectrum::Columns && Y>=0 && Y<Spectrum::Rows) Choose(Y*Spectrum::Columns+X);
+    }
 
     void Select(int I)
     {
         if (!Active || BodyOnly || Comparing || I<0 || I>=5 || I==Zone) return;
         const bool Palette=Page().Palette;
         Page().Drag=-1;
+        DragColor=false;
         Zone=I;
         auto& E=Page();
         if (E.Palette!=Palette)
@@ -149,6 +237,7 @@ public:
     {
         if (!Active || Held==Comparing) return;
         Comparing=Held;
+        DragColor=false;
         for (auto& E:Pages) if (E.Active) { E.Comparing=Held; E.Drag=-1; }
     }
 
