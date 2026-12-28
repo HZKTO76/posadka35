@@ -65,7 +65,7 @@ def replay(root, model, side, poses, flat, limits):
         def measure(axis, revised=True):
             q = p+offset(p, drop, row["tear"], 0., side, rim, axis.copy(), True,
                          row["shift"], row["angle"], row["arc"],heel=revised)
-            v = seated(p, q, plane, h, drop, rim, side, weight, lugs=lugs, first_down=axis)
+            v = seated(p, q, plane, h, drop, rim, side, weight, lugs=lugs, first_down=axis, heel=revised)
             if not np.isfinite(v).all():
                 raise ValueError(("non-finite deformation", key))
             orientation = normals(v, f)*ref

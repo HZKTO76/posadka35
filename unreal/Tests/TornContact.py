@@ -30,7 +30,7 @@ def tread_mask(vertices, faces, ids):
     return mask
 
 
-def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None):
+def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
@@ -45,7 +45,8 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         width = (1.30-1.15*smooth(0., .40, normal[1]*p[:, 1]))*wall
     ramp = np.maximum(0., 1.-abs(penetration)/np.maximum(.00001, width))
     load = np.maximum(0., penetration)+.25*width*ramp*ramp
-    relief = .01*wall*np.maximum(0., 28.48-p[:, [0, 2]]@down)
+    shoulder = smooth(.65, 1., -normal[1]*p[:, 1]) if heel and lugs is None else 0.
+    relief = (.01+.004*shoulder)*wall*np.maximum(0., 28.48-p[:, [0, 2]]@down)
     residual = .395 if lugs is not None else .397
     lift = load/depth*(depth-residual+relief)/radial
     spare = np.maximum(0., np.hypot(p[:, 0], p[:, 2])-flange-.225)

@@ -42,7 +42,7 @@ def series(root, model, side, traces, report):
             q = p+offset(p, drop, r["tear"], r["cut"], side, rim, down, True, r["shift"], r["angle"],
                          r["arc"], rim_folds=folds,heel=True)
             def sample(weight):
-                return seated(p, q, plane, height, drop, rim, side, weight, lugs=lugs)
+                return seated(p, q, plane, height, drop, rim, side, weight, lugs=lugs, heel=True)
             prior = np.float32(r["late"] if folds else r["full"])
             a, b = sample(prior), sample(r["weight"])
             if not np.isfinite(a).all() or not np.isfinite(b).all():
