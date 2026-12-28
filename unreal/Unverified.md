@@ -140,3 +140,14 @@
 [reg]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UActorComponent?application_version=5.6
 [mid]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMaterialInstanceDynamic?application_version=5.6
 [mpc]: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/UMaterialParameterCollectionInst-?application_version=5.6
+
+## Интеграция автомобилей и подготовка Win64
+
+Статус и прогоны C++ приведены в [журнале приёмки](Docs/Handoff/Integration.md). Пункты ниже ожидают проверки на Windows с UE 5.6.
+
+| Участок | Риск и способ проверки |
+|---|---|
+| `Source/PosadkaBake/Private/P35Lineup.h:228–243`, `PosadkaBakeCommandlet.cpp:304–320,460–525` | Проверить финальные статические меши после импорта. Трансформация касательных в UE может отличаться от экспорта. Осмотреть блики, габариты, раздельный и цельный кузов, обвесы Tico, открытие капота и переход к повреждённой модели |
+| `Source/Posadka35/PosadkaPanels.h:609–646,730–810` | Сетка WPO и переход к зафиксированному полю могут давать локальные пересечения, особенно на стыке крыла, бампера и обратной стороны капота. Проверить 2104 при 72 км/ч, поведение четырёх классических фартуков и крайние углы обзора |
+| `Source/Posadka35/PosadkaDamage.cpp:109–124,152–203`, `PosadkaCivilDamage.cpp:86,155–181` | Нужна проверка привязки MID, half-формата и времени загрузки текстур при нескольких столкновениях. Проверить, что фары не получают второе смещение, пучок движется вместе с корпусом, после ремонта не остаются материалы оторванных деталей |
+| `BuildWindows.ps1:42–106` | Реальные UAT и запуск упакованного клиента пока не выполнялись. Проверить `-ZipAfterSmoke`, содержимое ZIP, `package.json` и запуск с RX 6600 без редактора. Учесть свободное место после распаковки и прогрева кэша |
