@@ -254,16 +254,19 @@ private:
     // участки за собой. Кроме рёбер проверяем обе диагонали в плане:
     // без них угол облицовки может сдвигаться поперёк продольного ребра.
     // Отношение предельных длин оценочное для сетки деформации.
-    void LimitStrain(const Field& Shared,bool PlateSeat,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    void LimitStrain(const Field& Shared,bool PlateSeat,bool Wheel,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
     {
-        constexpr double Limit=1.31;
+        const double Limit=Wheel ? (PlateSeat ? 1.25 : 1.235) : 1.31;
         constexpr Point A{Spacing.X,0.,0.},B{0.,Spacing.Y,0.},C{0.,0.,Spacing.Z};
         const auto Move=[&](int I,Point P)
         {
-            // Сохраняем податливость опоры до 15 см относительно каркаса.
+            // Свободный ход листа 15 см. При упоре в колесо торец
+            // облицовки разгибается ещё на 11 см. Крыло дополнительно
+            // следует за боковым смещением нагруженной стойки.
             const auto Anchor=Shared.Texels[I].Vector();
             const auto D=P-Anchor;
-            Texels[I]=Pack(D.Dot(D)>225. ? Anchor+D*(15./D.Length()) : P);
+            const double Travel=Wheel ? (PlateSeat ? 26. : 15.8+Pull) : 15.;
+            Texels[I]=Pack(D.Dot(D)>Travel*Travel ? Anchor+D*(Travel/D.Length()) : P);
         };
         // Для номера на облицовке оставляем опоры под самой площадкой
         // и ближайшим рядом ячеек под её кромками. У узкого бруса классики
@@ -285,19 +288,33 @@ private:
             if (!Fixed(I)) Move(I,P+V*(Fixed(J)?1.:.5));
             if (!Fixed(J)) Move(J,Q-V*(Fixed(I)?1.:.5));
         };
-        // Два прохода в противоположных направлениях. Исправленные
-        // длины учитываются при последующей проверке ориентации ячеек.
-        for (int Pass=0;Pass<2;++Pass)
+        // Меняем направление каждого прохода. Под опорой колеса
+        // проверяем и вертикальные диагонали, повторяем пару проходов.
+        for (int Pass=0;Pass<(Wheel ? 4:2);++Pass)
         for (int K=Z0;K<=Z1;++K)
         for (int J=Y0;J<=Y1;++J)
         for (int I=X0;I<=X1;++I)
         {
-            const int X=Pass ? X1+X0-I:I,Y=Pass ? Y1+Y0-J:J,Z=Pass ? Z1+Z0-K:K;
+            const int X=Pass%2 ? X1+X0-I:I,Y=Pass%2 ? Y1+Y0-J:J,Z=Pass%2 ? Z1+Z0-K:K;
             if (PlateSeat && Y>=SeatStart && Y<SeatEnd) continue;
             const int N=Offset(X,Y,Z);
             if (X<X1) Pair(N,N+1,A);
             if (Y<Y1) Pair(N,N+Width,B);
             if (Z<Z1) Pair(N,N+Width*Depth,C);
+            if (Wheel && Z<Z1)
+            {
+                constexpr int L=Width*Depth;
+                if (X<X1)
+                {
+                    Pair(N,N+L+1,A+C);
+                    Pair(N+1,N+L,C-A);
+                }
+                if (Y<Y1)
+                {
+                    Pair(N,N+L+Width,B+C);
+                    Pair(N+Width,N+L,C-B);
+                }
+            }
             if (X<X1 && Y<Y1)
             {
                 Pair(N,N+Width+1,A+B);
@@ -309,10 +326,11 @@ private:
     // Ограничение объёма у углов деформированной ячейки облицовки.
     // Три ребра от угла задают ориентированный объём. Его градиент
     // распределяет поправку между четырьмя узлами без переноса центра.
-    void KeepOrientation(int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    void KeepOrientation(const Field& Shared,bool Wheel,bool PlateSeat,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
     {
         constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
-        constexpr double Margin=.08*Reference,Limit=.125*Reference;
+        const double Margin=(Wheel ? (PlateSeat ? .18 : .09) : PlateSeat ? .08 : .035)*Reference;
+        const double Limit=(Wheel ? (PlateSeat ? .24 : .145) : PlateSeat ? .125 : .07)*Reference;
         // Каждый узел зависит лишь от себя и шести соседей. После первого
         // прохода повторно проверяем только углы с изменившимися рёбрами.
         // Одна маска на ряд X. По одному запасному слою на краях по Z.
@@ -328,6 +346,15 @@ private:
             Dirty[Row+1]|=Bit;
             Dirty[Row-Depth]|=Bit;
             Dirty[Row+Depth]|=Bit;
+        };
+        const auto Put=[&](int N,Point P)
+        {
+            if (PlateSeat) { Texels[N]=Pack(P); return; }
+            const auto Anchor=Shared.Texels[N].Vector();
+            const auto Gap=P-Anchor;
+            // Оставляем на исправление ориентации ещё 1,25 мм.
+            const double Travel=15.925+Pull;
+            Texels[N]=Pack(Gap.Dot(Gap)>Travel*Travel ? Anchor+Gap*(Travel/Gap.Length()) : P);
         };
         for (int Pass=0;Pass<28;++Pass)
         {
@@ -390,17 +417,17 @@ private:
                         for (int Index:{N,L,W,H})
                         {
                             const auto D=Texels[Index].Vector();
-                            Texels[Index]=Pack(D+(Mean-D)*std::min(.125,-Volume/Reference));
+                            Put(Index,D+(Mean-D)*std::min(.125,-Volume/Reference));
                         }
                     }
                     else
                     {
                         const double Scale=std::min((Limit-Volume)/std::max(1.e-6,Sum),
                             2./std::sqrt(std::max(1.e-6,Sum)));
-                        Texels[N]=Pack(O-G*Scale);
-                        Texels[L]=Pack(Texels[L].Vector()+GL*Scale);
-                        Texels[W]=Pack(Texels[W].Vector()+GW*Scale);
-                        Texels[H]=Pack(Texels[H].Vector()+GH*Scale);
+                        Put(N,O-G*Scale);
+                        Put(L,Texels[L].Vector()+GL*Scale);
+                        Put(W,Texels[W].Vector()+GW*Scale);
+                        Put(H,Texels[H].Vector()+GH*Scale);
                     }
                     Mark(N); Mark(L); Mark(W); Mark(H);
                     MinX=std::min(MinX,X); MaxX=std::max(MaxX,X);
@@ -525,7 +552,8 @@ public:
 
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
     // только участок листа с запасом на фильтрацию и производные на границе.
-    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,Point Protect={},bool PlateSeat=false)
+    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,
+                                      Point Protect={},bool PlateSeat=false,bool Wheel=false,double Pull=0.)
     {
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
         Texels=Shared.Texels;
@@ -552,11 +580,12 @@ public:
             const int FirstX=std::max(X0,int(std::floor(A.X/Spacing.X))),LastX=std::min(X1,int(std::ceil(B.X/Spacing.X)));
             const int Front=std::max(Y0,int(std::floor(A.Y/Spacing.Y))),Back=std::min(Y1,int(std::ceil(B.Y/Spacing.Y)));
             const int Bottom=std::max(Z0,int(std::floor(A.Z/Spacing.Z))),Top=std::min(Z1,int(std::ceil(B.Z/Spacing.Z)));
-            LimitStrain(Shared,PlateSeat,FirstX,LastX,Front,Back,Bottom,Top);
-            KeepOrientation(FirstX,LastX,Front,Back,Bottom,Top);
+            if (PlateSeat || Wheel) LimitStrain(Shared,PlateSeat,Wheel,Pull,FirstX,LastX,Front,Back,Bottom,Top);
+            if (!Wheel) KeepOrientation(Shared,false,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top);
             // Внешние ряды поля лежат за габаритами машины. Ограничиваем
-            // удлинение вспомогательных узлов после коррекции объёма.
-            for (int Y:{0,Depth-1})
+            // удлинение вспомогательных узлов. При давлении шины объём
+            // проверяем последним, чтобы сжатие края не вывернуло арку.
+            if (PlateSeat) for (int Y:{0,Depth-1})
             {
                 if (Y<Y0 || Y>Y1) continue;
                 for (int Z=Z0;Z<=Z1;++Z)
@@ -565,11 +594,12 @@ public:
                     const int N=Offset(X,Y,Z);
                     const auto Anchor=Shared.Texels[N].Vector();
                     const auto Gap=Texels[N].Vector()-Anchor;
-                    constexpr double Travel=15.;
+                    const double Travel=Wheel ? 26. : 15.;
                     if (Gap.Dot(Gap)>Travel*Travel)
                         Texels[N]=Pack(Anchor+Gap*(Travel/Gap.Length()));
                 }
             }
+            if (Wheel) KeepOrientation(Shared,true,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top);
         }
         for (int Z=std::max(0,Z0-1);Z<=std::min(Height-1,Z1+1);++Z)
         for (int Y=std::max(0,Y0-1);Y<=std::min(Depth-1,Y1+1);++Y)

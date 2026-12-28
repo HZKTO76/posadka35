@@ -1082,7 +1082,11 @@ public:
     {
         if (!HasLive(I)) return 0;
         const unsigned Own=Parts[I].Metal.Version();
-        return (I==6 || I==7) ? Own+Parts[1].Metal.Version() : Own;
+        if (I!=6 && I!=7) return Own;
+        // Оба крыла зависят от срыва облицовки и перехода от
+        // одностороннего удара к общему смятию передка.
+        const unsigned Opposite=Parts[13-I].Axis.Mode ? 1u : 0u;
+        return Own+Parts[1].Metal.Version()+Opposite;
     }
     // До поворота на петлях. Вход и результат в локальных сантиметрах UE.
     PosadkaDamage::Point Live(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Point P) const
@@ -1104,10 +1108,18 @@ public:
         const auto Fit=Supports(I,Base);
         // Отдельная область для узкого бруса классики и высокой
         // облицовки. Включаем подвороты к арке и верхний край под фарой.
-        const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,NarrowBar() ? 18. : 32.} : Point{};
+        const bool Loaded=Fit.Wheels[0].Load>0. || Fit.Wheels[1].Load>0.;
+        const bool Wing=(I==6 || I==7) && Part.Axis.Mode==1;
+        // Высокая балка Нивы уходит мимо нижнего пера при одностороннем
+        // срыве. До упора шины сохраняем свободный ход наружного листа.
+        const bool FreeTip=Wing && !Loaded && (ModelId==7 || ModelId==9) &&
+            Parts[1].Axis.Mode>=2 && Parts[13-I].Axis.Mode==0;
+        const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,NarrowBar() ? 18. : 32.} :
+            Wing && !FreeTip ? Point{100.*R.Z+13.,25.,100.*R.Y+10.} : Point{};
         // Учитываем закруглённые концы бампера и утопленную часть арки.
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
-            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover,I==1);
+            [&](Point P,Point D){return Surface(I,Fit,P,D);},
+            Cover,I==1,Loaded,Wing ? Fit.Wheels[I-6].Pull : 0.);
     }
 private:
     bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)
@@ -1139,9 +1151,15 @@ private:
         return D;
     }
     using Point=PosadkaDamage::Point;
+    struct Tyre
+    {
+        Point Rest{},Hub{};
+        double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,Pull=0.;
+    };
     struct Contact
     {
-        Pose Wing{},Cover{};
+        Pose Wing{},Cover{},Sheet{};
+        Tyre Wheels[2]{};
         bool Joined=false;
         double Flare[2]{},Drop[2]{},WingInset=0.,SeatSpan=24.;
         Point At{},Shift{},Across{};
@@ -1303,12 +1321,78 @@ private:
             Fit.Wing=Parts[I].Local(I);
             Fit.Cover=Parts[1].Local(1);
         }
+        // Поза штатного колеса на плоской опоре. У двух вариантов ДПС
+        // и двух коротких Нив геометрия колёс одинакова внутри профиля.
+        // Обвес на сорванных креплениях движется независимо от стоек.
+        if ((I==1 || I==6 || I==7) && Parts[I].Axis.Mode==1)
+        {
+            Fit.Sheet=Parts[I].Local(I);
+            for (int Id=0;Id<PosadkaLineup::Count;++Id)
+            {
+                if (Profile(Id,PosadkaLineup::Cars[Id].Base)!=ModelId) continue;
+                for (int J=0;J<2;++J)
+                {
+                    if (I!=1 && I!=6+J) continue;
+                    auto& T=Fit.Wheels[J];
+                    T.Rest=PosadkaDamage::StockHub(Id,J);
+                    const auto A=PosadkaDamage::AtStrut(Shared,J,PosadkaDamage::StrutSite(J,T.Rest));
+                    T.Hub=T.Rest+Point{A.Shift.X,A.Shift.Y,0.};
+                    // При одностороннем ударе ушедшая внутрь ступица
+                    // тянет за собой нижнее перо. При смятии обоих
+                    // крыльев их удерживает общая поперечная опора.
+                    // Зазор у подкрылка 2 см, у загиба бампера 6 см.
+                    T.Pull=I!=1 && Parts[13-I].Axis.Mode==0 ? std::max(0.,(J ? -1. : 1.)*A.Shift.Y-2.) : 0.;
+                    const double Stroke=A.Shift.Length();
+                    T.Load=I==1 ? Fade(9.-Stroke,3.) : Fade(4.-Stroke,2.);
+                    T.Cos=std::cos(A.Toe);
+                    T.Sin=std::sin(A.Toe);
+                    T.Radius=28.48*PosadkaLineup::WheelScale(Id);
+                    T.Width=Id ? 8.925*PosadkaLineup::WheelWidthScale(Id) : 10.2;
+                }
+                break;
+            }
+        }
         return Fit;
     }
     static double Fade(double Distance,double Span)
     {
         const double T=std::clamp(1.-Distance/Span,0.,1.);
         return T*T*(3.-2.*T);
+    }
+    static Point ClearTyre(int I,const Contact& Fit,Point P,Point D)
+    {
+        const auto& T=Fit.Wheels[P.Y>0. ? 1 : 0];
+        if (T.Load<=0. || std::abs(P.Y)<36.) return D;
+        // Из пространства листа через его живую ось в локальные оси
+        // колеса. Изменение схождения разворачивает и нормаль контакта.
+        const Point V=P+D;
+        const auto& R=Fit.Sheet;
+        const Vec Q=R.Origin*100.+R.Apply({-V.Y,V.Z,V.X});
+        const auto Delta=Point{Q.Z,-Q.X,Q.Y}-T.Hub;
+        const double X=T.Cos*Delta.X+T.Sin*Delta.Y;
+        const double Side=T.Cos*Delta.Y-T.Sin*Delta.X;
+        const double Z=Delta.Z;
+        const double Width=Fade(std::abs(Side)-T.Width-3.,23.);
+        if (!Width) return D;
+        // Опора облицовки по касательной перед протектором. Запас —
+        // часть ячейки поля (14,5 см) на интерполяцию и податливость
+        // соседних узлов. Край арки скользит по радиусу, а кончик крыла
+        // не тянем вперёд на всё расстояние от ступицы до фары.
+        double U=1.,H=0.,Stop=T.Radius+14.-Z*Z/(2.*T.Radius);
+        if (I!=1)
+        {
+            const auto A=P-T.Rest;
+            const double Radius=std::sqrt(A.X*A.X+A.Z*A.Z);
+            if (Radius<1.) return D;
+            U=A.X/Radius;
+            H=A.Z/Radius;
+            Stop=std::min(Radius+5.5,T.Radius+13.5);
+        }
+        const double Depth=Stop-X*U-Z*H;
+        if (Depth<=0.) return D;
+        const double Weight=T.Load*Fade(9.-Depth,7.)*Width*Fade(std::sqrt(X*X+Z*Z)-T.Radius-3.,19.);
+        const Vec Push=Vec{-U*T.Sin,H,U*T.Cos}*(Weight*std::min((I==1 ? .88 : 1.)*Depth,34.));
+        return D+Point{Push.Dot(R.Forward),-Push.Dot(R.Right),Push.Dot(R.Up)};
     }
     struct Layer
     {
@@ -1479,7 +1563,12 @@ private:
             }
             D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
         }
-        return D;
+        if (I!=1 && I!=6 && I!=7) return D;
+        const auto Move=ClearTyre(I,Fit,P,D);
+        if (I==1) return Move;
+        const auto Gap=Move-Base;
+        const double Travel=15.8+Fit.Wheels[I-6].Pull;
+        return Gap.Dot(Gap)>Travel*Travel ? Base+Gap*(Travel/Gap.Length()) : Move;
     }
 public:
     // Лист обновляет ревизию на каждом подшаге до остановки или отрыва.
