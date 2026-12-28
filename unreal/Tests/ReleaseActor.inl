@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <cassert>
 #include <string_view>
+#include <charconv>
 
 using int32=int32_t;
 using uint32=uint32_t;
@@ -204,7 +205,7 @@ double RepairError(const Actor& Car,int I,FVector Pos)
 
 // Удар 9 м/с в переднюю боковину, старт 65 км/ч. После манёвра держим
 // скорость около 15 м/с до естественного отделения пояса.
-static void Run(int Id,int Side,int Wet,int Camber,int Hz,bool Poses=false)
+static void Run(int Id,int Side,int Wet,int Camber,int Hz,int PoseStride=0)
 {
     APosadkaCar Car;
     Setup(Car,Id,Camber);
@@ -276,16 +277,16 @@ static void Run(int Id,int Side,int Wet,int Camber,int Hz,bool Poses=false)
             {
                 Car.Present(Pos);
                 const double Z=10.*(Pos+Body.RotateVector(Car.Wheels[I]->pose.position)).Z;
-                if(Poses && !Lost && D.Tyres.Belt[I].Wear>=.82)
+                if(PoseStride && !Lost && D.Tyres.Belt[I].Wear>=.82)
                 {
-                    // Сохраняем каждую 17-ю фазу и последний кадр перед отрывом.
+                    // Сохраняем фазы с указанным интервалом и последний кадр перед отрывом.
                     const auto& T=D.Tyres;
                     assert(T.Air[I]==0. && T.Bead[I].Loss()>.999999 && T.Carcass[I].Tear==1.);
                     assert(T.Carcass[I].Angle==0. && T.DentCM(I)==0. && Car.ContactPatch[I]);
                     const auto Wheel=Body*Car.HubAngle(I)*FQuat(FVector::RightVector,Car.Spin[I]);
                     Pending={Tick,T.Belt[I].Wear,Z*.1,PosadkaTyres::MaterialDrop(T,I),T.Flange(I),
                         PosadkaLineup::WheelWidthScale(Id),T.RimScale,Wheel.UnrotateVector(FVector::UpVector)};
-                    if(PoseIndex++%17==0) { Write(Pending); Pending.Tick=0; }
+                    if(PoseIndex++%PoseStride==0) { Write(Pending); Pending.Tick=0; }
                 }
                 if(First) MaxDraw=std::max(MaxDraw,std::abs(Z-Draw));
                 if(Lost) Visible=Z-Draw;
@@ -294,7 +295,7 @@ static void Run(int Id,int Side,int Wet,int Camber,int Hz,bool Poses=false)
             Last=H;Gap=H-Edge;Stroke=10.*Car.Travel[I];
         }
     }
-    if(Poses)
+    if(PoseStride)
     {
         assert(Lost && PoseIndex>0);
         if(Pending.Tick) Write(Pending);
@@ -308,11 +309,24 @@ static void Run(int Id,int Side,int Wet,int Camber,int Hz,bool Poses=false)
 int main(int argc,char** argv)
 {
     std::cout<<std::setprecision(13);
-    if(argc==2 && std::string_view(argv[1])=="--poses")
+    if((argc==2 || argc==3) && std::string_view(argv[1])=="--poses")
     {
+        int Dense=-1;
+        if(argc==3)
+        {
+            const std::string_view Model=argv[2];
+            const auto End=Model.data()+Model.size();
+            const auto R=std::from_chars(Model.data(),End,Dense);
+            if(R.ec!=std::errc{} || R.ptr!=End || Dense<0 || Dense>=24) return 2;
+        }
         std::cout<<"id,side,wet,camber,tick,wear,height,drop,flange,width,scale,nx,axis,nz\n";
-        for(int Id:{0,1,3,5,9,16,17,20,22,23})for(int Side:{-1,1})for(int Wet:{0,1})
-            for(int Camber:{0,10,20}) Run(Id,Side,Wet,Camber,120,true);
+        const auto Capture=[](int Id,int Stride)
+        {
+            for(int Side:{-1,1})for(int Wet:{0,1})for(int Camber:{0,10,20})
+                Run(Id,Side,Wet,Camber,120,Stride);
+        };
+        if(Dense>=0) Capture(Dense,1);
+        else for(int Id:{0,1,3,5,9,16,17,20,22,23}) Capture(Id,17);
         return 0;
     }
     std::cout<<"id,side,wet,camber,hz,wear_tick,share_tick,release,supported,"

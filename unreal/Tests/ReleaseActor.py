@@ -38,7 +38,10 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", action="store_true", help="снять исходное состояние")
     parser.add_argument("--sanitize", action="store_true")
-    parser.add_argument("--poses", action="store_true", help="фазы для проверки материала порванного колеса")
+    sample = parser.add_mutually_exclusive_group()
+    sample.add_argument("--poses", action="store_true", help="фазы для проверки материала порванного колеса")
+    sample.add_argument("--dense", type=int, choices=range(24), metavar="ID",
+                        help="каждый шаг позднего разрушения выбранной машины")
     args = parser.parse_args()
     options = ["-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                "-fno-omit-frame-pointer", "-no-pie"] if args.sanitize else ["-O3"]
@@ -54,9 +57,12 @@ def run():
         subprocess.run([os.getenv("CXX", "g++"), "-std=c++20", *options, "-Wall", "-Wextra", "-Wshadow",
                         "-Werror", "-pedantic", "-ITests", "-ISource/Posadka35",
                         "-ISource/PosadkaBake/Private", str(source), "-o", str(exe)], check=True)
-        table = subprocess.check_output([str(exe)] + (["--poses"] if args.poses else []), text=True)
+        flags = ["--poses"] if args.poses else []
+        if args.dense is not None:
+            flags = ["--poses", str(args.dense)]
+        table = subprocess.check_output([str(exe)] + flags, text=True)
     sys.stdout.write(table)
-    if args.poses:
+    if flags:
         return
     trials = {}
     for row in csv.DictReader(io.StringIO(table)):
