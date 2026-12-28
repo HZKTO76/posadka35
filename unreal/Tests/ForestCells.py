@@ -20,7 +20,6 @@ ASSET = Path('Content/Python/Forest/t_tree_cells.png')
 COLS, CELL, START = 512, 9., -2160.
 WIDTH, HEIGHT = 1024, 512
 HEADER = COLS*COLS
-PADDING = 3.5
 MAXIMUM = 6
 SITE = struct.Struct('<HHHBB')
 Tree = collections.namedtuple('Tree','tile species index x y z yaw scale')
