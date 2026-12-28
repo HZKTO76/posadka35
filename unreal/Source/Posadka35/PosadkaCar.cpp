@@ -567,12 +567,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     if (VehicleIndex) Ride.ConfigureFleet(Drive);
     Drive.Lowering=FMath::Max(0.,Ride.Drop*.01);
     Drive.Support(Ground,Points,WorldUp,Z);
-    // Запоминаем результат уже сделанных лучей с учётом предела отбоя.
+    // Те же опоры с учётом отбоя, что и для сцепления и сопротивления.
     for (int32 I=0;I<4;++I)
-    {
-        const auto& P=Points[I];
-        ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
-    }
+        ContactPatch[I]=!Drive.Tyres.Overturned && Ground.Touch[I];
     Params.bReturnFaceIndex=false;
     // Сечение стенки уступа между уже измеренными опорами, только при
     // резкой ступени. Дополнительный луч между опорами нужен только здесь.
