@@ -548,7 +548,7 @@ inline void Bonnet(FRefinedSection& M,const FRefinedSection& Paint)
     }
 }
 
-inline void Cabin(FRefinedSection& M,const FRefinedSection& Window)
+inline void Cabin(FRefinedSection& M,const FRefinedSection& Window,bool AddTrim=true)
 {
     constexpr Finish Wood{0x50200b,.35f,.04f},Walnut{0x331508,.38f,.03f},
         Ivory{0xe1d9b7,.45f,.06f},Needle{0xe23e0b,.35f,.03f};
@@ -603,6 +603,7 @@ inline void Cabin(FRefinedSection& M,const FRefinedSection& Window)
         Hand(G.Angle,-.46,R-.71,.18,2.39,Needle);
         Case(M,Dash,G.Y,G.Z,.46,.46,.42,2.23,2.51,Black,Aluminium,-1);
     }
+    if (!AddTrim) return;
     HeatedGlass::Sheet Pane{};
     bool Have[7][11]{};
     for (const auto& V:Window.Vertices)

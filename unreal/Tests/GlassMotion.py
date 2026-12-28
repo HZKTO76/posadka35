@@ -1,17 +1,20 @@
-"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2105> <выгрузка_2107>
+"""python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2104> <выгрузка_2106>
 
 Нужны NumPy и SciPy. Передайте один или несколько каталогов Coachwork
-с панелями torp_*.p35 (2114), granit_*.p35 (1118) или klassik_*.p35 (2105/2107).
-У 2114 движется стекло пятой двери, у седанов оба стекла остаются на кузове.
+с панелями torp_*.p35 (2114), granit_*.p35 (1118),
+saray_*.p35 (2104) или klassik_*.p35 (2105/2106/2107).
+У 2104 и 2114 движется стекло пятой двери, у седанов оба стекла остаются на кузове.
 Проверяем открытие от закрытого положения до 1,23 рад при целых петлях.
 """
 
 import argparse
+import json
 from pathlib import Path
 import struct
 import sys
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ElevenHatch import ANGLES, Surface
 from FleetGlass import mesh, panes
@@ -64,11 +67,48 @@ def check_granit(folder):
     sweep(panel(folder, 'granit', 14, (22,)), fixed, -150.85, 108.16, 1)
 
 
+def side_windows(folder, name, fixed, side):
+    # HitClosure ставит петли на 42 мм внутрь от борта и на 23 мм
+    # за передним торцом двери. В координатах UE поворот идёт вокруг Z.
+    body = Surface(fixed)
+    for index in (10, 11, 12, 13):
+        sign = 1 if index % 2 else -1
+        glass = panel(folder, name, index, (2,))
+        pivot = np.array([(86. if index < 12 else -24.) - 2.3, sign * (side - 4.2), 61.])
+        for angle in ANGLES:
+            s, c = sign * np.sin(angle), np.cos(angle)
+            rotation = np.array([[c, -s, 0.], [s, c, 0.], [0., 0., 1.]])
+            window = Surface({k: (tri - pivot) @ rotation + pivot for k, tri in glass.items()})
+            window.check(body, angle)
+
+
+def check_estate(folder):
+    fixed = panel(folder, 'saray', 0, (0, 2), ('front',))
+    side_windows(folder, 'saray', fixed, 83.)
+    sweep(panel(folder, 'saray', 1, (0,)), fixed, 82., 97., -1)
+    hatch = panel(folder, 'saray', 14, (0, 1, 2), ('rear',))
+    # В MI1 есть петли и замок. Отбираем отделку не дальше 28 мм от узлов
+    # стекла, включая уплотнитель, нити нагрева и парковочную щётку.
+    tree = cKDTree(hatch['saray_14 MI2'].reshape(-1, 3))
+    trim = hatch['saray_14 MI1']
+    distances, _ = tree.query(trim.reshape(-1, 3))
+    gasket = trim[(distances.reshape(-1, 3) < 2.8).all(axis=1)]
+    if not len(gasket):
+        raise ValueError('2104: missing rear glass trim')
+    hatch['saray_14 MI1'] = gasket
+    sweep(hatch, fixed, -180., 141.5, 1)
+
+
 def check_classic_sedan(folder):
     fixed = panel(folder, 'klassik', 0, (17, 2), ('front', 'rear'))
     # Общая кромка крышки и крыла. При первых 0,04 радиана нижний угол
     # старой штамповки входил в проём около X −196 см.
-    sweep(panel(folder, 'klassik', 1, (17,)), fixed, 82., 97.06, -1)
+    metadata = folder / 'lineup.json'
+    model = json.loads(metadata.read_text(encoding='utf-8'))['source'] if metadata.exists() else 1
+    if model == 1:
+        side_windows(folder, 'klassik', fixed, 81.)
+    pivot = (82.033, 98.03) if model == 1 else (82., 97.06)
+    sweep(panel(folder, 'klassik', 1, (17,)), fixed, *pivot, -1)
     sweep(panel(folder, 'klassik', 14, (17,)), fixed, -129., 98.3, 1)
 
 
@@ -79,10 +119,10 @@ def main():
     for folder in parser.parse_args().folders:
         try:
             tests = [test for name, test in (('torp', check_torp), ('granit', check_granit),
-                                              ('klassik', check_classic_sedan))
+                                              ('saray', check_estate), ('klassik', check_classic_sedan))
                      if (folder / f'{name}_0.p35').is_file()]
             if not tests:
-                raise ValueError('expected torp_0.p35, granit_0.p35 or klassik_0.p35')
+                raise ValueError('expected torp_0.p35, granit_0.p35, saray_0.p35 or klassik_0.p35')
             for test in tests:
                 test(folder)
         except (OSError, ValueError, struct.error) as exc:

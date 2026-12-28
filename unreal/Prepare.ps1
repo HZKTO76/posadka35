@@ -517,10 +517,10 @@ foreach ($Hub in 'vaz','daewoo','lanos','niva') {
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }
-foreach ($Sedan in 'granit','partner','vaz21099','vaz2110','vaz2105','vaz2107') {
+foreach ($Sedan in 'klassik','granit','partner','vaz21099','vaz2110','vaz2105','vaz2107') {
     if ($Sedan -in 'granit','partner' -and (Test-Path -LiteralPath "$Data\${Sedan}_source.json")) { continue }
     foreach ($Style in 1,2) {
-        $PanelsToCheck = if ($Sedan -in 'vaz2105','vaz2107') { 2,3,5,6,7,14 } else { 14 }
+        $PanelsToCheck = if ($Sedan -in 'klassik','vaz2105','vaz2107') { 2,3,5,6,7,14 } else { 14 }
         foreach ($Index in $PanelsToCheck) {
             $StyleMesh = 'SM_panel_{0}_{1}_style{2}.uasset' -f $Sedan,$Index,$Style
             [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$StyleMesh")

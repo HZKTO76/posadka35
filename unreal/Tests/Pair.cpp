@@ -185,6 +185,37 @@ static void Limits()
     assert(!Resolve(A,0,Origin,B,C) && !B.Wreck);
 }
 
+// Два контрольных удара рассчитаны независимо от Layout и Resolve.
+// Для прямоугольника с полуосями L и W момент инерции I=m(L²+W²)/3.
+// При плечах a и b импульс J=1.10·(u+v)/(1/mA+1/mB+a²/IA+b²/IB).
+// Угловые скорости в обоих случаях ниже ограничения 4 рад/с.
+static void KlassikImpact()
+{
+    // 2106 (1030 кг, 4264.4×1671.2 мм) против 2114 (970 кг, 4122×1650 мм).
+    // Границы контакта отступают от кузова на 30 мм по длине и 20 по ширине.
+    // Полуоси 2.1022×.8156 и 2.031×.805 м, плечи .3053 и .2947 м.
+    for (int Side:{-1,1})
+    {
+        State A;
+        assert(PosadkaDrive::ConfigureStock(A,PosadkaLineup::Klassik));
+        A.Vx=15.;
+        Pose B{4.04,Side*.60,Pi,10.,0.,0.,PosadkaLineup::Torp};
+        Contact C;
+        assert(Resolve(A,PosadkaLineup::Klassik,{},B,C) && B.Wreck && B.Brake);
+        Near(C.Depth,.0932);
+        Near(C.Width,.5503);
+        Near(C.Player.Point.X,-Side*.3053);
+        Near(C.Other.Point.X,-Side*.2947);
+        Near(C.Player.Point.Z,2.0556);
+        Near(C.Other.Point.Z,1.9844);
+        // J=13024.093532423 Н·с. Смена борта меняет знак вращения.
+        Near(A.Forward(),2.355248998);
+        Near(B.SlideX,3.426900549);
+        Near(A.YawRate,Side*2.277794362);
+        Near(B.Spin,Side*2.487064235);
+    }
+}
+
 // Запись встречного удара у перехода. Входные данные стенда до первого
 // контакта, физику движения, контакта и обрыва креплений считаем заново.
 static void Pursuit(const std::string& Runtime)
@@ -233,8 +264,12 @@ static void Pursuit(const std::string& Runtime)
             Near(Other*3.6,60.);
             Near(C.Closing,Speed+Other);
             Near((XY{B.X,B.Y}-Point).Dot(N.Side()),.45);
-            Near(A.Forward(),5.977848001,1.e-6);
-            Near(B.Speed,8.981540204,1.e-6);
+            // ДПС и 2114, полуоси 2.13×.83 и 2.031×.805 м.
+            // При смещении .45 м плечи .2375 и .2125 м, J=24876.535114118 Н·с.
+            Near(A.Forward(),5.979783262,1.e-6);
+            Near(B.Speed,8.979245822,1.e-6);
+            Near(A.YawRate,2.949335200);
+            Near(B.Spin,3.425375480);
             assert(B.Wreck && A.YawRate>0. && B.Spin>0.);
             std::cout<<std::setprecision(9)<<"DPS / torp km/h: "<<Speed*3.6<<" + "<<Other*3.6
                      <<", closing "<<C.Closing*3.6<<'\n';
@@ -312,6 +347,7 @@ static void Pursuit(const std::string& Runtime)
 int main(int Argc,char** Argv)
 {
     Pursuit(Argc>1 ? Argv[1] : "unreal/Content/PosadkaData/runtime");
+    KlassikImpact();
     Limits();
     for (int I=0;I<7;++I)
     for (int J=1;J<=5;++J)

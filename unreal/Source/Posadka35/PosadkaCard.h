@@ -39,6 +39,13 @@ struct Card
         const auto& Option=S.Options[I];
         if (I==1 || I==2)
         {
+            if (VehicleIndex==PosadkaLineup::Klassik)
+            {
+                if (S.Id=="headlights") return I==1 ? "Двойной хром" : "Перекрестия";
+                if (S.Id=="grille") return I==1 ? "Шесть ламелей" : "Красная полоса";
+                if (S.Id=="fbumper") return I==1 ? "Без клыков" : "Чёрная губа";
+                if (S.Id=="rbumper") return I==1 ? "Хромовый кант" : "Жалюзи";
+            }
             if (PosadkaLineup::ClassicSedan(VehicleIndex))
             {
                 if (S.Id=="headlights") return I==1 ? "Янтарная лампа" : "Круглая линза";
@@ -144,7 +151,8 @@ struct Card
                 const float Hint=Bottom-(CanPaintBody ? 144 : 48);
                 if (CanPaintBody && C.HasBodyKit())
                 {
-                    Button(36,Hint,389,40,Action::Open,VehicleIndex==10 ? "Enter    Тюнинг «Пятёрки»" :
+                    Button(36,Hint,389,40,Action::Open,VehicleIndex==PosadkaLineup::Klassik ? "Enter    Тюнинг «Шестёрки»" :
+                        VehicleIndex==10 ? "Enter    Тюнинг «Пятёрки»" :
                         VehicleIndex==11 ? "Enter    Тюнинг «Семёрки»" :
                         VehicleIndex==PosadkaLineup::Priora ? "Enter    Тюнинг «Приоры»" :
                         VehicleIndex==PosadkaLineup::Twelve ? "Enter    Тюнинг «Двенашки»" :
@@ -162,7 +170,8 @@ struct Card
                 const char* HintText=CanPaintBody ? "Обвесы доступны на «Сарае»" : "Для тюнинга выберите «Сарай»";
                 if (CanPaintBody)
                 {
-                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
+                    for (const int Target:{PosadkaNiva::Model,PosadkaLineup::Matiz,PosadkaLineup::Klassik,
+                                         PosadkaLineup::SamaraBase,PosadkaLineup::Torp,
                                          PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Eleven,10,11,12,13,PosadkaLineup::Ten,
                                          PosadkaLineup::Fifteen,PosadkaLineup::Twelve})
                     {
@@ -171,6 +180,7 @@ struct Card
                         {
                             Delta=Shift;
                             HintText=Target==PosadkaLineup::Twelve ? "Обвесы доступны на «Двенашке»" :
+                                Target==PosadkaLineup::Klassik ? "Обвесы доступны на «Шестёрке»" :
                                 Target==10 ? "Обвесы доступны на «Пятёрке»" :
                                 Target==11 ? "Обвесы доступны на «Семёрке»" :
                                 Target==PosadkaLineup::Eleven ? "Обвесы доступны на 2111" :

@@ -39,7 +39,7 @@ void CheckProfiles()
         const int I=Profile(V,Car.Base);
         Require(I>=0 && I<int(std::size(Shapes)),"invalid body profile");
     }
-    for (int V:{2,10,11,12,13,PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
+    for (int V:{1,2,10,11,12,13,PosadkaLineup::Priora,PosadkaLineup::Kalina,PosadkaLineup::Ten,PosadkaLineup::Eleven,PosadkaLineup::Twelve,
                 PosadkaLineup::Troyka,PosadkaLineup::Tico,PosadkaLineup::Lanos})
     {
         Name=PosadkaLineup::Cars[V].Spec.Type;
@@ -48,6 +48,9 @@ void CheckProfiles()
         Require((I>=14 || I==4 || I==2 || I==8 || I==10 || I==11) && std::abs(Shapes[I].LensX*100-P.Y)<.01 &&
                 std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
     }
+    Name="sarai";
+    Require(std::abs(Cut[0].Back+1.026)<.001 && Cut[0].Deck==-1.8 && Cut[0].Top==1.415,
+            "2104 rear door and hatch hinges");
     // Проём и передок кабриолета не зависят от формовки закрытых кузовов.
     const auto& Cabrio=Shapes[Profile(8,PosadkaLineup::Cars[8].Base)];
     Name="natasha";
@@ -65,6 +68,52 @@ void CheckProfiles()
         const auto Up=Door.Local(12);
         const Vec Edge=Up.Origin+Up.Apply({0.,1.3291,-1.2418});
         Require(Edge.Y<1.34 && Edge.Z< -1.25,"2114 glass through roof");
+    }
+    {
+        constexpr int V=PosadkaLineup::Klassik, I=Profile(V,PosadkaLineup::Cars[V].Base);
+        static_assert(I==22);
+        Name=PosadkaLineup::Cars[V].Spec.Type;
+        const auto& S=Shapes[I];
+        const auto L=PosadkaLineup::Layout(V);
+        const auto Same=[](double A,double B){return std::abs(A-B)<.00001;};
+        Require(L.SteeringFirst==PosadkaFleet::Cabin(V).SteeringFirst,"2106 steering split");
+        Require(Same(2.*(L.Extent.X+3.),426.44) && Same(2.*(L.Extent.Y+2.),167.12) &&
+                Same(2.*L.Extent.Z+39.,145.5),"2106 dimensions");
+        Require(Same(L.Parked.X,215.) && Same(L.Parked.Y,87.8) && Same(L.Parked.Z,73.),"2106 parked bounds");
+        Require(Same(L.Light.X,218.) && Same(L.Tail.X,-216.) && Same(L.Tail.Y,50.55) && Same(L.Tail.Z,72.13),
+                "2106 light offsets");
+        Require(Same(S.FrontBumper,2.1418) && Same(S.RearBumper,2.1226) &&
+                Same(100.*(S.FrontBumper+S.RearBumper),426.44),"2106 bumper ends");
+        for (int Id:{1,2})
+        {
+            const double Sign=Id==1 ? 1. : -1., End=Id==1 ? S.FrontBumper : -S.RearBumper;
+            Panel Bar;
+            Bar.Hit(I,Id,{0.,.45,End},{0.,0.,-Sign},14.,.17);
+            Require(Bar.Moving && Same(Bar.Center.Y,.45) && Same(Bar.Half.Y,.073) &&
+                    Same(Bar.Center.Z,End-Sign*.105) && Same(Bar.Joint[0].At.Z,End-Sign*.055),
+                    "2106 bumper height or mount");
+        }
+        Panel Hood,Lid;
+        Hood.Hit(I,0,{0.,.784,2.0482},{0.,0.,-1.},14.,.17);
+        Require(Hood.Moving && Norm(Hood.Pivot-Vec{0.,.9803,.82033})<.00001 &&
+                Norm(Hood.Joint[0].At-Vec{0.,.784,2.0482})<.00001,"2106 hood hinge or latch");
+        Lid.Hit(I,12,{0.,.63,-S.RearBumper},{0.,0.,1.},14.,.17);
+        Require(Lid.Moving && Norm(Lid.Pivot-Vec{0.,.983,-1.29})<.00001 &&
+                Same(Lid.Center.Y-Lid.Half.Y,.56) && Same(Lid.Half.X,.68725) &&
+                Same(Lid.Center.Z-Lid.Half.Z,-2.0182),"2106 boot aperture");
+        for (auto* Piece:{&Hood,&Lid})
+        {
+            Piece->Axis.Mode=1;
+            Piece->Pitch=.58;
+            const auto Open=Piece->Local(Piece==&Hood ? 0 : 12);
+            for (int K:{1,2})
+            {
+                const Vec Pin=Piece->Joint[K].At;
+                Require(Norm(Open.Origin+Open.Apply(Pin)-Pin)<.00001,"2106 hinge moved");
+            }
+            const Vec Latch=Piece->Joint[0].At;
+            Require((Open.Origin+Open.Apply(Latch)-Latch).Y>.38,"2106 panel did not lift");
+        }
     }
     for (int V:{10,11})
     {
@@ -144,6 +193,14 @@ void CheckProfiles()
         Require(Left.Center.X==S.LensX && Right.Center.X==-S.LensX &&
                 Left.Joint[0].Speed>Right.Joint[0].Speed,"lamp load transferred to opposite side");
         Require(Grille.Center.X==0. && Grille.Half.X==S.Grille,"wrong grille width");
+        if (I==Profile(PosadkaLineup::Klassik,PosadkaLineup::Klassik))
+        {
+            Require(Norm(Left.Center-Vec{.5368,.67,2.0342})<.00001 && std::abs(Left.Half.X-.164)<.00001 &&
+                    std::abs(.6159-Left.Center.X)<Left.Half.X && std::abs(.4565-Left.Center.X)<Left.Half.X,
+                    "2106 dual headlamp mount");
+            Require(Norm(Grille.Center-Vec{0.,.6692,2.0481})<.00001 && std::abs(Grille.Half.X-.3726)<.00001,
+                    "2106 grille mount");
+        }
         if (I==Profile(PosadkaLineup::Priora,PosadkaLineup::Priora))
         {
             Require(Norm(Left.Center-Vec{.673,.6385,1.98})<.00001,"2170 low beam mount");
@@ -168,7 +225,7 @@ struct Fixture
 
     void Load(int Index,const std::string& Dir)
     {
-        Model=Index;
+        Model=Profile(Index,Index);
         Name=Index ? PosadkaFleet::Cabin(Index).Id : "saray";
         std::ifstream File(Dir+"/"+Name+".soft",std::ios::binary);
         const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(File),{});
@@ -438,7 +495,8 @@ int main(int Argc,char** Argv)
         Car.Load(I,Argv[1]);
         // На «Наташе» остался исходный капот klin. JS сверяет панели до
         // формовки, SamaraEdges — готовую штамповку. Удары всегда по игровой машине.
-        const int Body=Source && I==2 ? Profile(8,I) : Car.Model;
+        // Сохраняем и исходный профиль 1 для сравнения капота до формовки 2106.
+        const int Body=Source && I==2 ? Profile(8,I) : Source && I==1 ? 1 : Car.Model;
         Car.Run(Shapes[Body]);
     }
 }

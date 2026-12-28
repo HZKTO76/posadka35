@@ -1,6 +1,7 @@
 // c++ -std=c++20 -O2 unreal/Tests/EarlyClassic.cpp -o EarlyClassic
 // Геометрия штатной сборки в гараже, трафике и после отделения панелей.
 #include "../Source/PosadkaBake/Private/P35EarlyClassic.h"
+#include "../Source/PosadkaBake/Private/P35EstateGlass.h"
 #include "../Source/PosadkaBake/Private/P35FactoryBrake.h"
 #include "../Source/PosadkaBake/Private/P35Steering.h"
 #include "../Source/PosadkaBake/Private/P35Arch.h"
@@ -37,6 +38,7 @@ void InspectMesh(int Id,int Panel,std::string_view Name,const std::vector<FSecti
     const bool Stock=!Id && Name!="saray_tuned";
     unsigned Lamps=0,Stop=0,Amber=0,Reverse=0,Fairings=0,Mud=0,Glass=0,Needles=0;
     unsigned Pipe=0,Diffuser=0;
+    double GripMin=0.,GripMax=-200.;
     assert(P.size()==Storage.size());
     for (std::size_t K=0;K<P.size();++K)
     {
@@ -53,6 +55,12 @@ void InspectMesh(int Id,int Panel,std::string_view Name,const std::vector<FSecti
             const double L=std::hypot(V.Normal[0],V.Normal[1],V.Normal[2]);
             assert(std::abs(L-1.)<.001 || L<.00001);
             const auto Side=1u<<(Y>0.);
+            if (S.Material==1 && X< -50. && Z>80. && Z<87. && std::abs(Y)>79. &&
+                EarlyClassic::Match(V,.68,.01))
+            {
+                GripMin=std::min(GripMin,X);
+                GripMax=std::max(GripMax,X);
+            }
             const unsigned Colour=V.Color[0]*65536u+V.Color[1]*256u+V.Color[2];
             if (S.Material==1 && Z<11. && Z>=9. && X< -146. && X> -158. &&
                 Colour==EarlyClassic::Gasket.RGB) Mud|=Side;
@@ -102,6 +110,12 @@ void InspectMesh(int Id,int Panel,std::string_view Name,const std::vector<FSecti
             for (const auto* T:{A.Normal,B.Normal,C.Normal}) assert(N.Dot({T[0],T[1],T[2]})<0.);
         }
     }
+    // Вытяжка пояса меняет ширину штамповки, но не размеры корпуса ручки.
+    if (Panel==12 || Panel==13)
+    {
+        assert(GripMax< -72. && GripMin> -89.);
+        assert(std::abs(GripMax-GripMin-15.88)<.02);
+    }
     const bool Tail=Full || Panel==15 || (!Panel && (Id || Name=="saray_0"));
     assert(Stop==(Tail ? 3u : 0u));
     if (Tail) assert(Amber==3 && Reverse==3);
@@ -145,12 +159,42 @@ void Inspect(const fs::path& Data,int Id,int Panel,bool Traffic,
     assert(Coachwork::ShapeBody(Id,Storage));
     assert(Coachwork::Finish(Id,P,Storage));
     Coachwork::MarkGlass(P,Storage);
-    assert(HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],P,Storage));
     if (Panel<15) assert(FactoryDetails::Build(Id,!Id && !Panel ? -1 : Panel,P,Storage));
     if (!EarlyClassic::Apply(Id,Panel,P,Storage))
     {
         std::cerr<<Name<<" failed "<<Panel<<std::endl;
         std::abort();
+    }
+    if (Id) assert(ClassicGlass::Apply(Id,Panel,P,Storage));
+    else if (Panel<15) assert(EstateGlass::Apply(Panel,P,Storage));
+    if (Panel<=0 || (Panel>=10 && Panel<=13) || (!Id && Panel==14))
+    {
+        const auto It=std::find_if(P.begin(),P.end(),[](const auto& Section){return Section.Material==2;});
+        assert(It!=P.end());
+        const auto& Pane=Storage[It-P.begin()];
+        HeatedGlass::Sheet Sheet;
+        assert(Sheet.Read(Pane,true)==(Panel<=0));
+        assert(Sheet.Read(Pane)==(Id ? Panel<=0 : Panel<0 || Panel==14));
+        const unsigned Doors=Panel<0 ? 4u : Panel>=10 && Panel<=13;
+        const unsigned Fixed=Id ? 81*(37+43) : 81*37+2*37*19;
+        assert(Pane.Vertices.size()==(Panel<=0 ? Fixed : 0)+(!Id && (Panel<0 || Panel==14) ? 81*37 : 0)+
+            Doors*(Id ? 33 : 37)*19);
+        for (const auto& V:Pane.Vertices)
+        {
+            const auto [X,Y,Z]=Vintage::Point(V);
+            assert(Z>=94.89 && Z<141.);
+            if (std::abs(V.Normal[1])>.8)
+            {
+                assert(Y*V.Normal[1]>45.);
+                if (Panel==12 || Panel==13) assert(X< -23.95 && X> -102.7);
+                if (!Panel) assert(!Id && X<=-104. && X> -188.);
+                continue;
+            }
+            const auto F=Id ? (X>0. ? ClassicGlass::Front : ClassicGlass::Rear) :
+                              (X>0. ? EstateGlass::Front : EstateGlass::Rear);
+            const auto Delta=Vintage::Point(V)-F(V.UV[0]-2.,V.UV[1]);
+            assert(Delta.Dot(Delta)<2.e-9);
+        }
     }
     InspectMesh(Id,Panel,Name,P,Storage);
 }

@@ -16,7 +16,7 @@ struct Model
 inline constexpr int Original=int(PosadkaDrive::Fleet.size());
 inline constexpr std::array<Model,24> Cars{{
     {PosadkaDrive::Fleet[0],0,0,-1,""},
-    {PosadkaDrive::Fleet[1],1,1,-1,""},
+    {PosadkaDrive::Fleet[1],1,1,-1,"ТАЗ 2106 «Шестёрка»"},
     {PosadkaDrive::Fleet[2],2,2,-1,""},
     {PosadkaDrive::Fleet[3],3,3,-1,"ТАЗ 2114 «Торпеда»"},
     {{"partner",1090,98,1.50,2.492,.285,52,1.,true},4,4,-1,"ТАЗ 2170 «Приора»"},
@@ -53,17 +53,19 @@ static_assert([]{
     return true;
 }());
 inline constexpr bool Offroad(int Id) { return Id==9 || Id==17 || Id==18; }
-inline constexpr int SamaraBase=2, Torp=3, Priora=4, Kalina=5, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
+inline constexpr int Klassik=1, SamaraBase=2, Torp=3, Priora=4, Kalina=5, Eleven=7, Ten=14, Fifteen=15, Twelve=16;
 inline constexpr bool TenFamily(int Id) { return Id==Ten || Id==Eleven || Id==Twelve || Id==Priora; }
 inline constexpr bool Rim14(int Id) { return Id==Priora || Id==Twelve; }
 inline constexpr bool Samara(int Id) { return Id==SamaraBase || Id==12 || Id==13; }
 inline constexpr bool Samara2(int Id) { return Id==Torp || Id==Fifteen; }
 inline constexpr bool ClassicSedan(int Id) { return Id==10 || Id==11; }
+inline constexpr bool ClassicStyle(int Id) { return Id==Klassik || ClassicSedan(Id); }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id) || Id==Kalina; }
-// У 2109, 2114, 2170 и 1118 сменный импорт заменяет исходные точки крепления.
+// У 2106, 2109, 2114, 2170 и 1118 сменный импорт заменяет исходные точки крепления.
 // Производные кузова 2108, 21099, 2110, 2111, 2112 и 2115 по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
+    if (Id==Klassik) return FactoryShell;
     return ClassicSedan(Id) || (SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina && Id!=Priora)));
 }
 inline constexpr PosadkaFleet::Layout Layout(int Id)
@@ -94,6 +96,12 @@ inline constexpr PosadkaFleet::Layout Layout(int Id)
             {174.75,79.,75.9},{174,50,74},{-175,61,86},0);
         L.Driver={-1.,-32.,26.}; L.Pivot={39.,-32.,84.};
         L.Extent.Z=60.; L.CenterZ=73.;
+    }
+    if (Id==Klassik)
+    {
+        // Ширина по металлу. У стоящей машины учитываем выступы бамперов.
+        return PosadkaFleet::Detail::Make(Cars[Id].Spec.Type,426.44,167.12,145.5,26,95,
+            {215.,87.8,73.},{218.,53.68,67.},{-216.,50.55,72.13},L.SteeringFirst);
     }
     if (ClassicSedan(Id))
     {

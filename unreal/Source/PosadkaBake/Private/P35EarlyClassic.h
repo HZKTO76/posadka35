@@ -1,7 +1,7 @@
-// Отделка серийных 2104 и 2106 после HeatedGlass и FactoryDetails.
+// Отделка серийных 2104 и 2106 после FactoryDetails.
 // Детали создаются в локальной секции своего крепления. Единицы — см UE.
 #pragma once
-#include "P35Troyka.h"
+#include "P35ClassicSedans.h"
 
 namespace PosadkaBake::EarlyClassic
 {
@@ -351,52 +351,6 @@ inline void Badge(FRefinedSection& M)
     for (int I:{8,9}) Letter(I,{{0,2,2,2},{2,2,2,0},{2,0,0,0},{0,0,0,2}});
 }
 
-// Ободок и резина идут по узлам оконного проёма. Параметр UV окна
-// остаётся за шейдером, кант лежит на своей секции и не затеняет салон.
-inline void Seal(FRefinedSection& M,const FRefinedSection& Glass,bool Back)
-{
-    HeatedGlass::Sheet Pane{};
-    if (Back)
-    {
-        if (!Pane.Read(Glass)) return;
-    }
-    else
-    {
-        bool Read[7][11]{};
-        for (const auto& V:Glass.Vertices)
-        {
-            if (V.Position[0]<27. || V.Normal[0]<.28f) continue;
-            const double U=(V.UV[0]-2.)*10.,T=V.UV[1]*6.;
-            const int I=int(std::lround(U)),J=int(std::lround(T));
-            if (I<0 || I>10 || J<0 || J>6 || std::abs(U-I)+std::abs(T-J)>.001) continue;
-            Pane.Nodes[J][I]=Point(V);
-            Read[J][I]=true;
-        }
-        for (auto& Row:Read) for (bool Have:Row) if (!Have) return;
-    }
-    const double D=Back ? 1. : -1.;
-    const auto Strip=[&](bool Along,double U,double W,double H,Finish Coat)
-    {
-        Grid(M,Along ? 56 : 4,Along ? 4 : 32,[&](double S,double T)
-        {
-            const double V=Along ? T : S;
-            const double Offset=U+W*(V-.5);
-            const double Up=D*(H+.22*std::sin(V*std::numbers::pi));
-            return Pane.At(Along ? .012+.976*S : Offset,Along ? Offset : .026+.948*T,Up,Coat);
-        },Back);
-    };
-    for (double T:{.025,.975})
-    {
-        Strip(false,T,.013,-.035,Gasket);
-        Strip(false,T,.0037,.181,Nickel);
-    }
-    for (double T:{.044,.956})
-    {
-        Strip(true,T,.031,-.035,Gasket);
-        Strip(true,T,.008,.181,Nickel);
-    }
-}
-
 inline void EstateCabin(FRefinedSection& M)
 {
     for (auto& V:M.Vertices)
@@ -530,6 +484,8 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             const auto [X,Y,Z]=Point(V);
             if (!Tuned && Z<41. && std::abs(X)>151. && !Vintage::Transform(V,Estate ? EstateApron : Troyka::Apron)) return false;
             if (Z>41. && Z<56. && std::abs(Y)>74. && !Vintage::Transform(V,Waist)) return false;
+            if (!Estate && X< -176. && Z>59. && Z<95. && std::abs(Y)>58. &&
+                !Vintage::Transform(V,ClassicSedans::DeckFold)) return false;
             // Парные неглубокие выштамповки крышки багажника 2106.
             if (!Estate && X< -137. && Z>90. && V.Normal[2]>.24)
             {
@@ -576,15 +532,17 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             if (Insert && !Vintage::Transform(V,EstateApron)) return false;
         }
         if ((Full || (Panel>=5 && Panel<=7)) && !EstateFace(Panel,M,Lens)) return false;
-        if (Full || Panel==0)
-        {
-            EstateCabin(M);
-            Seal(M,*Window,false);
-        }
-        if ((Full || Panel==14) && Window) Seal(M,*Window,true);
+        if (Full || Panel==0) EstateCabin(M);
     }
     else
     {
+        if (Full || Panel==0 || Panel==14)
+            for (auto& V:M.Vertices)
+            {
+                const auto [X,Y,Z]=Point(V);
+                if (X< -176. && Z>59. && Z<95. && std::abs(Y)>58. &&
+                    !Vintage::Transform(V,ClassicSedans::DeckFold)) return false;
+            }
         if (Full || (Panel>=5 && Panel<=7))
         {
             if (Full)
@@ -614,8 +572,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
                 V.Position[0]+=1.21f;
                 V.Position[2]+=9.f;
             }
-            Troyka::Cabin(M,*Window);
-            Seal(M,*Window,true);
+            Troyka::Cabin(M,*Window,false);
         }
         if (Full || Panel==14)
         {

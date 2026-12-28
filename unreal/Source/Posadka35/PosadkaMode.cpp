@@ -678,7 +678,7 @@ void APosadkaMode::SelectCar(int32 Index)
     Mounted={};
     Car->Panels({});
     const auto& Config = Cars[Selection]->AsObject();
-    // Внешняя 2114 или 2170 поставляется со своими цельными колёсами.
+    // Внешний кузов поставляется со своими цельными колёсами.
     // Производные версии с отдельной штамповкой используют свои ступицы.
     const bool FactoryShell=!Config->HasField(TEXT("localOverride"));
     const bool Imported=Selection && !FactoryShell && (Variant==Selection || !PosadkaLineup::SplitRims(Variant));
@@ -695,7 +695,8 @@ void APosadkaMode::SelectCar(int32 Index)
     Parts.Reset();
     for (auto& Pair : Fitted) Pair.Value->DestroyComponent();
     Fitted.Reset();
-    Model = *Entry.Name ? FString(UTF8_TO_TCHAR(Entry.Name)) : Config->GetStringField(TEXT("name"));
+    const bool UseTitle=*Entry.Name && (Variant!=PosadkaLineup::Klassik || FactoryShell);
+    Model = UseTitle ? FString(UTF8_TO_TCHAR(Entry.Name)) : Config->GetStringField(TEXT("name"));
     Films.Switch(Variant,Stickers);
     bAppliedStickers=false;
     // Старый кузов уже снят. Подготовим атлас до первой установки его
@@ -766,7 +767,7 @@ void APosadkaMode::SelectCar(int32 Index)
         const FVector P=Mount(I);
         return PosadkaOrbit::Vec{P.Y*.01,P.Z*.01,P.X*.01};
     };
-    const int32 BodyId=Imported ? 0 : PosadkaStyle::FleetWheels::BodyIndex(Variant);
+    const int32 BodyId=PosadkaStyle::FleetWheels::BodyIndex(Variant,Imported);
     if (Parts.Num()!=6 || !FleetWheels.Init(Style,Selection,Centre(1),Centre(3),Imported,Compact,Variant==PosadkaNiva::Model,BodyId,
         FactoryShell,PosadkaLineup::Offroad(Variant)))
     {
@@ -1743,8 +1744,15 @@ void APosadkaMode::CheckWorld()
                  0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
         if (!I) continue;
-        if (PosadkaLineup::SamaraKit(I) && (I>=PosadkaLineup::Original ||
-            !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"))))
+        const bool FactoryShell=I>=PosadkaLineup::Original ||
+            !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"));
+        if (I==PosadkaLineup::Klassik && !FactoryShell &&
+            (!Car->bImportedWheels || FleetWheels.Menu.FactoryHubs || FleetWheels.Menu.HasBodyKit()))
+        {
+            Error=TEXT("Внешняя 2106 получила детали серийного кузова");
+            return;
+        }
+        if (PosadkaLineup::SamaraKit(I,FactoryShell))
         {
             auto& Menu=FleetWheels.Menu;
             if (!Menu.SamaraBody()) { Error=TEXT("Нет комплекта деталей кузова"); return; }

@@ -1,6 +1,6 @@
-"""Спойлеры 2170, 1118, 2105, 2107, 21099 и 2110. Нужны NumPy и SciPy.
+"""Спойлеры 2106, 2170, 1118, 2105, 2107, 21099 и 2110. Нужны NumPy и SciPy.
 
-python3 -B unreal/Tests/RearWing.py <папка c car4-0, car4-1, ..., car14-2>
+python3 -B unreal/Tests/RearWing.py <папка c car1-0, car1-1, ..., car14-2>
 python3 -B unreal/Tests/RearWing.py --model 14 <штатная> <накладка> <крыло>
 
 Каждый каталог содержит панели Coachwork одной модели при --spoiler=0, 1, 2.
@@ -35,6 +35,8 @@ class Car:
 # Для крышки фиксируем ширину и верх. Для каждой надстройки дополнительно
 # контролируем обе крайние точки X и низ крепежа по Z.
 CARS = {
+    1: Car('2106', 'klassik', 17, (-129., 98.3), (137.11, 98.53),
+           (121.5, 99.07, -195.48, -182.68, 93.32), (134.3, 108.97, -200.70, -177.04, 93.53)),
     4: Car('2170', 'partner', 21, (-143.16, 103.2), (117.93, 102.81),
            (108.2, 101.38, -204.62, -187.22, 97.25), (127.2, 111.23, -205.39, -180.78, 97.32)),
     5: Car('1118', 'granit', 22, (-150.85, 108.16), (135.48, 109.54),
@@ -254,7 +256,7 @@ def check(car, folders):
         raise ValueError(f'{folders[0]}: expected painted sedan lid without glass')
     glass = rear_window(folders[0]/body)
     print(f'{car.name} stock: {dimensions(stock[car.paint][0]["xyz"], car.deck)}')
-    if car.name in ('2105', '2107', '21099', '2110', '2170'):
+    if car.body == 'klassik' or car.name in ('21099', '2110', '2170'):
         gap = min(check_fold(car.pivot, glass, part) for part in stock.values())
         print(f'{car.name} lid to glass >= {gap:.2f} mm')
     glass_points = np.unique(glass.reshape(-1, 3), axis=0)

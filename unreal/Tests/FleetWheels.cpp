@@ -259,13 +259,16 @@ void ClassicSedans(const Catalog& Source)
     assert(!F.Init(Source,1,Front[1],Rear[1],true,false,false,11));
     auto& C=F.Menu;
     const auto Stock=F.Encode();
-    for (int Id:{10,11})
+    static_assert(FleetWheels::BodyIndex(1)==1 && !FleetWheels::BodyIndex(1,true));
+    static_assert(!PosadkaLineup::SamaraKit(1,false) && PosadkaLineup::SamaraKit(1,true));
+    const auto Style=[](int Id){return Id==1 ? 2 : Id-9;};
+    for (int Id:{1,10,11})
     {
-        assert(PosadkaLineup::ClassicSedan(Id) && PosadkaLineup::SamaraKit(Id));
+        assert(PosadkaLineup::ClassicStyle(Id) && PosadkaLineup::SamaraKit(Id));
         assert(!PosadkaLineup::SplitRims(Id) && !PosadkaLineup::SamaraRim(Id) && !PosadkaLineup::CustomHubs(Id));
         assert(PosadkaLineup::WheelWidthScale(Id)==1. && !PosadkaLineup::Cars[Id].Spec.FrontDrive);
         assert(PosadkaLineup::Cars[Id].Base==1 && PosadkaLineup::Cars[Id].Source==1);
-        assert(F.Init(Source,1,Front[1],Rear[1],false,false,false,Id));
+        assert(F.Init(Source,1,Front[1],Rear[1],false,false,false,FleetWheels::BodyIndex(Id)));
         assert(C.SamaraBody() && C.PairedHeadlights() && C.SedanSpoiler());
         assert(C.FactoryHubs && !C.FactoryAlloy && C.FactorySize==2 && C.FactoryTint<0);
         assert(C.Find("rims")->Options.front().Description.find("14,7")!=std::string::npos);
@@ -287,7 +290,7 @@ void ClassicSedans(const Catalog& Source)
         for (auto Name:{"kit","headlights","spoiler"})
         {
             C.Focus(C.SectionOf(Name));
-            C.Pick(Id-9);
+            C.Pick(Style(Id));
             Check();
             C.Do(Action::Apply);
             F.Commit();
@@ -307,19 +310,33 @@ void ClassicSedans(const Catalog& Source)
         Check();
     }
     const auto Edited=F.Encode();
+    assert(Edited.find("samara klassik 2 2 2\nsamara vaz2105")!=Edited.npos);
+    assert(Edited.find("headlights klassik 2\nheadlights vaz2105")!=Edited.npos);
+    assert(Edited.find("spoiler klassik 2\nspoiler vaz2105")!=Edited.npos);
     assert(Edited.find("samara vaz2105 1 1 1\nsamara vaz2107 2 2 2\n")!=Edited.npos);
     assert(Edited.find("headlights vaz2105 1\nheadlights vaz2107 2\n")!=Edited.npos);
     assert(Edited.find("spoiler vaz2105 1\nspoiler vaz2107 2\n")!=Edited.npos);
     FleetWheels Copy;
     assert(Copy.Restore(Edited) && Copy.Init(Source,1,Front[1],Rear[1]));
     assert(!Copy.Menu.HasBodyKit() && Copy.Original(0) && Copy.Original(1));
-    for (int Id:{11,10})
+    // При localOverride исходные колёса уже в комплекте. Скрываем
+    // несовместимые панели, оставляя подтверждённый набор в профиле.
+    assert(Copy.Init(Source,1,Front[1],Rear[1],true,false,false,FleetWheels::BodyIndex(1,true),false));
+    assert(!Copy.Menu.HasBodyKit() && !Copy.Menu.FactoryHubs && Copy.Menu.Installed.size()==14);
+    assert(Copy.Restore(Edited));
+    for (auto Name:{"kit","fbumper","rbumper","grille","headlights","spoiler"})
+        assert(!Copy.Menu.Find(Name) && !Copy.Menu.Installed.contains(Name));
+    for (int K=0;K<4;++K)
+        for (auto Name:{"rims","tyre","disc","caliper"}) assert(Copy.Mesh(*Copy.Menu.Find(Name),K).empty());
+    Copy.Commit();
+    assert(Copy.Encode()==Edited);
+    for (int Id:{1,11,10})
     {
-        assert(Copy.Init(Source,1,Front[1],Rear[1],false,false,false,Id));
+        assert(Copy.Init(Source,1,Front[1],Rear[1],false,false,false,FleetWheels::BodyIndex(Id)));
         for (auto Name:{"fbumper","rbumper","grille","headlights","spoiler"})
         {
             auto& Value=Copy.Menu.Installed.at(Name);
-            assert(Value==Id-9);
+            assert(Value==Style(Id));
             Value=0;
         }
         Copy.Commit();
@@ -664,5 +681,5 @@ int main()
     CheckEnamel(Source);
     ClassicSedans(Source);
     assert(Source.Installed==Installed && Source.Find("rims")->Options[0].Name!="Заводские");
-    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2105 and 2107 steel wheels\n";
+    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2105/2106/2107 steel wheels and 2106 override\n";
 }

@@ -9,14 +9,14 @@ namespace
 using namespace PosadkaStyle;
 constexpr int Priora=PosadkaLineup::Priora,Kalina=PosadkaLineup::Kalina,Ten=PosadkaLineup::Ten;
 constexpr int Matiz=PosadkaLineup::Matiz,Niva=PosadkaNiva::Model;
-constexpr int Sedans[]={Priora,Kalina,10,11,13,Ten};
+constexpr int Sedans[]={1,Priora,Kalina,10,11,13,Ten};
 static_assert(PosadkaSamara::Parts.size()==3 && PosadkaSamara::RearWing.Count==3);
 
 void Init(FleetWheels& Garage,const Catalog& Source,int Id,bool Factory=true)
 {
     const auto Centre=[&](int I)
     {
-        if (PosadkaLineup::ClassicSedan(Id))
+        if (PosadkaLineup::ClassicStyle(Id))
             return I<2 ? PosadkaOrbit::Vec{.691510737,.280800008,1.27} :
                          PosadkaOrbit::Vec{.692722920,.280800008,-1.15};
         const auto P=PosadkaLineup::Hub(I,Id);
@@ -98,12 +98,23 @@ void Versions(const Catalog& Source)
     Set(F,"spoiler",2);
     Init(F,Source,10);
     Set(F,"spoiler",1);
+    const auto BeforeSix=F.Encode();
+    Init(F,Source,1);
+    assert(!F.Menu.Installed.at("spoiler"));
+    Set(F,"spoiler",2);
+    assert(F.Restore(BeforeSix) && !F.Menu.Installed.at("spoiler") && F.Encode()==BeforeSix);
+    Set(F,"spoiler",2);
     const auto V7=F.Encode();
+    assert(V7.find("spoiler klassik 2\nspoiler partner 2\n")!=V7.npos);
     assert(V7.find("spoiler granit 2\nspoiler vaz2105 1\nspoiler vaz2107 2\nspoiler vaz21099 1\n")!=V7.npos);
     FleetWheels Loaded;
     assert(Loaded.Restore(V7));
     Init(Loaded,Source,Matiz);
     assert(Loaded.Menu.Installed.at("spoiler")==3);
+    Init(Loaded,Source,1,false);
+    assert(!Loaded.Menu.HasBodyKit() && !Loaded.Menu.Find("spoiler"));
+    Loaded.Commit();
+    assert(Loaded.Encode()==V7);
     Init(Loaded,Source,Kalina,false);
     assert(!Loaded.Menu.Find("spoiler"));
     Loaded.Commit();

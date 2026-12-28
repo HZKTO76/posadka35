@@ -23,21 +23,21 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // Полный v7 вмещает двенадцать комплектов, семь пар фар и шесть спойлеров.
+    // Полный v7 вмещает тринадцать комплектов, восемь вариантов парной оптики и семь спойлеров.
     static constexpr std::size_t MaxBytes=1408;
 
-    static constexpr int BodyIndex(int Id)
+    static constexpr int BodyIndex(int Id,bool Imported=false)
     {
-        return PosadkaLineup::PressedDisc(Id) || PosadkaLineup::ClassicSedan(Id) ? Id : 0;
+        return !Imported && (PosadkaLineup::PressedDisc(Id) || PosadkaLineup::ClassicStyle(Id)) ? Id : 0;
     }
 
     bool Init(const Catalog& Source,int Model,PosadkaOrbit::Vec Front,PosadkaOrbit::Vec Rear,bool Imported=false,
               bool Compact=false,bool Niva=false,int BodyId=0,bool FactoryShell=true,bool Offroad=false)
     {
         if (Model<=0 || Model>=int(Saved.size())) return false;
-        // У 2105 и 2107 есть раздельные обвесы, но заводские диски входят
+        // У 2105, 2106 и 2107 есть раздельные обвесы, но заводские диски входят
         // в цельные колёса «Классики». Не подменяем их штамповкой «Самары».
-        const bool Classic=PosadkaLineup::ClassicSedan(BodyId);
+        const bool Classic=PosadkaLineup::ClassicStyle(BodyId);
         if (Classic && (Model!=1 || Compact || Niva || Offroad || Imported)) return false;
         const int Cover=Classic ? 0 : BodyId;
         // Пятишпилечный диск общий для трёх «Нив». Комплект «Экспедиция»

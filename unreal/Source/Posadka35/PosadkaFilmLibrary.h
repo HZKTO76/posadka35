@@ -138,7 +138,8 @@ struct Library
             if (I>0) { --I; continue; }
             From=K;
             constexpr const char* Base[]={"ТАЗ «Сарай»","ТАЗ «Классик»","ТАЗ «Клин»"};
-            Title=K<3 ? Base[K] : PosadkaLineup::Cars[K].Name;
+            const char* Name=PosadkaLineup::Cars[K].Name;
+            Title=K<3 && !*Name ? Base[K] : Name;
             Incoming=Saved[K];
             break;
         }

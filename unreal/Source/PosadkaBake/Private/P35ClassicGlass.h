@@ -1,4 +1,4 @@
-// Верх кузова седанов 2105/2107. Оси и габариты в сантиметрах UE.
+// Верх кузова седанов 2105/2106/2107. Оси и габариты в сантиметрах UE.
 // Стекло и рамка каждой двери уходят вместе с ней при разрыве петель.
 #pragma once
 #include "P35ClassicSedans.h"
@@ -52,13 +52,8 @@ inline V3 Wing(bool Back,int S,double T)
             std::lerp(P[K].Z,P[K+1].Z,V)};
 }
 
-inline void Screen(bool Back,int Year,FRefinedSection& Glass,FRefinedSection& Trim,FRefinedSection& Paint)
+inline void Beading(const HeatedGlass::Sheet& Pane,bool Back,double L,FRefinedSection& Trim)
 {
-    HeatedGlass::Sheet Pane;
-    Pane.Surface=Back ? Rear : Front;
-    const int H=Back ? 42 : 36;
-    Grid(Glass,80,H,[&](double U,double V){return Vertex(Pane.Sample(U,V),U,V,true);},Back);
-    if (Back) Pane.Dress(Trim,false,Year);
     // Замок из полированного металла в пазу профилированной резины.
     struct Bead { double Width,Height; Finish F; };
     constexpr Bead Seal[]={{-1.,-.45,Rubber},{-.85,.21,Rubber},{-.56,.46,Rubber},{-.24,.51,Rubber},
@@ -70,7 +65,6 @@ inline void Screen(bool Back,int Year,FRefinedSection& Glass,FRefinedSection& Tr
             const auto [Width,Height,F]=Seal[std::lround(V*(std::size(Seal)-1))];
             // Два квадратичных участка образуют скругление с общей
             // касательной в углу. Радиус меняется по ширине уплотнителя.
-            const double L=Back ? 50. : 61.;
             const double Radius=3.9-Width;
             const double End=(K%2 ? L : 127.)-2.*Width;
             const double Run=End*std::min(T,1.-T);
@@ -80,6 +74,16 @@ inline void Screen(bool Back,int Year,FRefinedSection& Glass,FRefinedSection& Tr
             const double Y=K==0 ? J/L : K==1 ? I/L : K==2 ? 1.-J/L : 1.-I/L;
             return Pane.At(X,Y,Back ? Height : -Height,F);
         },Back);
+}
+
+inline void Screen(bool Back,int Year,FRefinedSection& Glass,FRefinedSection& Trim,FRefinedSection& Paint)
+{
+    HeatedGlass::Sheet Pane;
+    Pane.Surface=Back ? Rear : Front;
+    const int H=Back ? 42 : 36;
+    Grid(Glass,80,H,[&](double U,double V){return Vertex(Pane.Sample(U,V),U,V,true);},Back);
+    if (Back) Pane.Dress(Trim,false,Year);
+    Beading(Pane,Back,Back ? 50. : 61.,Trim);
     // Неподвижный фланец под стеклом до кромки крышки.
     Grid(Paint,80,6,[&](double U,double V)
     {
@@ -103,7 +107,7 @@ inline double Post(bool RearDoor,double T)
     return RearDoor ? -78.9-23.5*T+2.22*Step(.2,0.,T) : 26.7+45.7*T-2.15*Step(.19,0.,T);
 }
 
-inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,bool Seven)
+inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,int Id)
 {
     Grid(Paint,80,56,[](double U,double V)
     {
@@ -127,7 +131,7 @@ inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,bool Seven)
             const double A=2.*std::numbers::pi*V;
             P.Y+=S*(.58+.46*std::cos(A));
             P.Z+=.53*std::sin(A);
-            return Metal(P,Seven ? Vintage::Nickel : Edge);
+            return Metal(P,Id!=10 ? Vintage::Nickel : Edge);
         },S<0);
         for (bool Back:{false,true})
         {
@@ -181,6 +185,25 @@ inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,bool Seven)
                 return Metal(P,F);
             };
             Grid(Trim,20,12,[&](double U,double V){return Vent(U,V,.31,Rubber);},S<0);
+            if (Id==1)
+            {
+                // На 2106 чёрные вертикальные жалюзи в светлом ободке.
+                for (int J=0;J<4;++J)
+                    Grid(Trim,20,6,[&](double U,double V)
+                    {
+                        const double D=.49+.13*std::sin(std::numbers::pi*V);
+                        const double A=std::lerp(J>=2 ? 1. : 0.,J>=2 ? 0. : 1.,U);
+                        const double B=J==1 || J==2 ? 1.-.05*V : .05*V;
+                        return Vent(J%2 ? B : A,J%2 ? A : B,D,Vintage::Nickel);
+                    },S<0);
+                for (int J=0;J<12;++J)
+                    Grid(Trim,6,10,[&](double U,double V)
+                    {
+                        const double H=.44+.36*std::sin(U*std::numbers::pi)*Step(0.,.08,V)*Step(1.,.92,V);
+                        return Vent(.06+.88*(J+.81*U)/12.,.06+.88*V,H,U>.5 ? Vintage::Black : Edge);
+                    },S<0);
+                continue;
+            }
             for (int K=0;K<6;++K)
                 Grid(Trim,18,6,[&](double U,double V)
                 {
@@ -192,9 +215,9 @@ inline void Top(FRefinedSection& Paint,FRefinedSection& Trim,bool Seven)
     }
 }
 
-inline void Door(int S,bool Back,bool Seven,FRefinedSection& Glass,FRefinedSection& Trim)
+inline void Door(int S,bool Back,int Id,FRefinedSection& Glass,FRefinedSection& Trim)
 {
-    // Стойка B цельная. В передней двери нет поворотной форточки 2106.
+    // Стойка B цельная. На «шестёрке» добавляются разделители и защёлки.
     const auto At=[&](double U,double V,double D)
     {
         const double End=Post(Back,V);
@@ -204,7 +227,7 @@ inline void Door(int S,bool Back,bool Seven,FRefinedSection& Glass,FRefinedSecti
     };
     Grid(Glass,32,18,[&](double U,double V){return Vertex(At(U,V,0.),U,V,true);},S>0);
     struct Lip {double W,H;Finish F;};
-    const Finish Strip=Seven ? Vintage::Nickel : Edge;
+    const Finish Strip=Id!=10 ? Vintage::Nickel : Edge;
     const Lip Profile[]={{.0,-.27,Vintage::Black},{.02,1.65,Rubber},{.28,1.91,Edge},
         {.56,1.94,Strip},{1.04,1.96,Strip},{1.27,1.87,Edge},{1.35,1.42,Rubber},
         {2.17,1.38,Rubber},{2.41,.72,Rubber},{2.64,.16,Vintage::Black},{2.66,-.33,Vintage::Black}};
@@ -217,6 +240,42 @@ inline void Door(int S,bool Back,bool Seven,FRefinedSection& Glass,FRefinedSecti
             return Metal(At(K==0 ? I : K==1 ? 1.-A : K==2 ? 1.-I : A,
                             K==0 ? B : K==1 ? J : K==2 ? 1.-B : 1.-J,H),F);
         },S>0);
+    if (Id!=1) return;
+    // Форточка у зеркала и неподвижное треугольное стекло задней
+    // двери. Поперечный наклон соответствует кривизне самой двери.
+    const auto Split=[&](double X,double V,double D,Finish F)
+    {
+        const double End=Post(Back,V);
+        const double U=Back ? (X+24.18)/(End+24.18) : (End-X)/(End+23.82);
+        return Metal(At(U,V,D),F);
+    };
+    const auto Axis=[&](double T){return Back ? -76.65-2.1*T : 47.15+1.62*T;};
+    const double Upper=Back ? .055 : .476;
+    const Lip Channel[]={{-1.36,-.32,Rubber},{-1.28,.86,Rubber},{-.95,1.25,Edge},
+        {-.86,1.42,Vintage::Nickel},{-.63,1.55,Vintage::Glint},{.63,1.55,Vintage::Glint},
+        {.86,1.42,Vintage::Nickel},{.95,1.25,Edge},{1.28,.86,Rubber},{1.36,-.32,Rubber}};
+    Grid(Trim,int(std::size(Channel))-1,26,[&](double U,double V)
+    {
+        const auto [W,H,F]=Channel[std::lround(U*(std::size(Channel)-1))];
+        const double T=std::lerp(Upper,.973,V);
+        return Split(Axis(T)+W,T,H,F);
+    },S<0);
+    if (Back) return;
+    // Пятка поворотного замка, ось и никелированный флажок со скосом.
+    Grid(Trim,28,8,[&](double U,double V)
+    {
+        const double A=2.*std::numbers::pi*U;
+        const double R=1.4-.2*V-1.16*Step(.63,1.,V);
+        return Split(Axis(.817)+3.1+R*std::cos(A),.817+R*std::sin(A)/42.26,
+            -.18+1.16*V,V<.38 ? Rubber : Vintage::Nickel);
+    },S<0);
+    Grid(Trim,16,12,[&](double U,double V)
+    {
+        const double A=2.*std::numbers::pi*V;
+        const double R=.55-.48*std::pow(U,8);
+        return Split(Axis(.817)+3.1-4.3*U,.817+(.28*U+R*std::sin(A))/42.26,
+            1.09+.62*U+R*std::cos(A),Vintage::Nickel);
+    },S>0);
 }
 
 // Над аркой торец задней двери отходит назад. Общая формула для
@@ -238,6 +297,24 @@ inline bool OldTrim(const FVertex& V)
     if (X< -55. && Z>92. && Match(V,.35,0.) && V.Color[0]==4) return true;
     return Match(V,.51,0.) || Match(V,.18,.96) || Match(V,.37,.36) ||
            Match(V,.51,.08) || Match(V,.49,.28) || Match(V,.5,.07);
+}
+
+inline bool ExtendDoors(FRefinedSection* Paint,FRefinedSection* Trim)
+{
+    for (auto* M:{Paint,Trim}) for (auto& V:M->Vertices)
+    {
+        // Перенос жёсткой ручки по центру площадки. Иначе при вытяжке
+        // листа у арки основание и хромированная клавиша изгибаются.
+        if (M==Trim && V.Position[0]< -56. && V.Position[0]> -74. && std::abs(V.Position[1])>79.8 &&
+            V.Position[2]>80. && V.Position[2]<86.5)
+        {
+            V.Position[0]-=15.5f;
+            continue;
+        }
+        if (V.Position[0]< -24. && V.Position[0]> -124. && V.Position[2]>59. &&
+            std::abs(V.Position[1])>58. && !Vintage::Transform(V,Flank)) return false;
+    }
+    return true;
 }
 
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
@@ -271,26 +348,14 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             return Tube || Stamp || (Z>97.07 && (Z>98.6 || (X> -129. && X<82.)));
         })) return false;
     }
-    for (auto* M:{Paint,Trim}) for (auto& V:M->Vertices)
-    {
-        // Перенос жёсткой ручки по центру площадки. Иначе при вытяжке
-        // листа у арки основание и хромированная клавиша изгибаются.
-        if (M==Trim && V.Position[0]< -56. && V.Position[0]> -73.2 && std::abs(V.Position[1])>79.8 &&
-            V.Position[2]>80. && V.Position[2]<85.2)
-        {
-            V.Position[0]-=15.5f;
-            continue;
-        }
-        if (V.Position[0]< -24. && V.Position[0]> -124. && V.Position[2]>59. &&
-            std::abs(V.Position[1])>58. && !Vintage::Transform(V,Flank)) return false;
-    }
+    if (!ExtendDoors(Paint,Trim)) return false;
     if (Panel<=0)
     {
-        Top(*Paint,*Trim,Id==11);
-        for (bool Back:{false,true}) Screen(Back,Id==11 ? 2002 : 1996,*Glass,*Trim,*Paint);
+        Top(*Paint,*Trim,Id);
+        for (bool Back:{false,true}) Screen(Back,Id==11 ? 2002 : Id==1 ? 1995 : 1996,*Glass,*Trim,*Paint);
     }
     for (int K=10;K<=13;++K)
-        if (Panel<0 || Panel==K) Door(K%2 ? 1 : -1,K>11,Id==11,*Glass,*Trim);
+        if (Panel<0 || Panel==K) Door(K%2 ? 1 : -1,K>11,Id,*Glass,*Trim);
     ClassicSedans::HardwareNormals(*Paint);
     ClassicSedans::HardwareNormals(*Trim);
     for (std::size_t I=0;I<Parts.size();++I) Parts[I]=Storage[I].View(Parts[I].Material);

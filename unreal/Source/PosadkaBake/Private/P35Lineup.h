@@ -14,7 +14,7 @@
 #include "P35FactoryDetails.h"
 #include "P35EarlyClassic.h"
 #include "P35ClassicSedans.h"
-#include "P35ClassicGlass.h"
+#include "P35EstateGlass.h"
 #include "P35Sputniki.h"
 #include "P35SamaraDoors.h"
 #include "P35SamaraCabin.h"
@@ -158,7 +158,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         if (!Samara::Build(PosadkaLineup::Ten,Panel,Parts,Storage)) return false;
     }
     else if (Id>=5 && !ShapeVersion(Id,Panel,Parts,Storage)) return false;
-    if (!PosadkaLineup::ClassicSedan(Id) && !PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
+    if (Id && !PosadkaLineup::ClassicStyle(Id) && !PosadkaLineup::Samara(Id) && Id!=PosadkaLineup::Torp &&
         Id!=PosadkaLineup::Eleven && Id!=PosadkaLineup::Twelve &&
         !HeatedGlass::Build(Id,Panel,PosadkaLineup::Year[Id],Parts,Storage)) return false;
     // Гаражный saray_base включает ручки и повторители, но не стекло пятой двери.
@@ -167,6 +167,9 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     if (Id==0 || Id==1)
     {
         if (!EarlyClassic::Apply(Id,Panel,Parts,Storage)) return false;
+        if (!Id && !EstateGlass::Apply(Panel,Parts,Storage)) return false;
+        if (Id==1 && (!ClassicGlass::Apply(Id,Panel,Parts,Storage) ||
+            !SamaraKits::Apply(Id,Panel,Style,Parts,Storage))) return false;
     }
     else if (PosadkaLineup::ClassicSedan(Id))
     {
@@ -201,6 +204,6 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     }
     else return true;
     return Panel>0 || Windscreen::Attach(Id,Parts,Storage,PosadkaLineup::TenFamily(Id) ? TenWindow::Windscreen :
-        PosadkaLineup::ClassicSedan(Id) ? ClassicGlass::Front : nullptr);
+        !Id ? EstateGlass::Front : PosadkaLineup::ClassicStyle(Id) ? ClassicGlass::Front : nullptr);
 }
 }
