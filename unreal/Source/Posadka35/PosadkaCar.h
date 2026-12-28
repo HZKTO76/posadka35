@@ -21,6 +21,7 @@ class USoundWaveProcedural;
 class UCameraComponent;
 class USpringArmComponent;
 class USceneComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 class UProceduralMeshComponent;
 class UTexture2D;
@@ -126,6 +127,16 @@ private:
     std::array<PosadkaTyres::Damage,PosadkaLineup::Count> TyreSets{};
     PosadkaTyres::Damage::RimData UploadedRim[4]{};
     void FitTyre(int32 Corner,bool bRefit=true);
+    struct FTornWheelState
+    {
+        TWeakObjectPtr<UStaticMeshComponent> Source;
+        TWeakObjectPtr<UStaticMesh> Asset;
+        TArray<int32> Slots;
+        double Angle=0.,Amount=0.,Flange=0.;
+    };
+    FTornWheelState TornState[4];
+    UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];
+    bool SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate);
     PosadkaStance::Fit ClearanceMap;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);

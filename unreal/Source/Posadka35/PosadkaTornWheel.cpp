@@ -1,0 +1,199 @@
+// На разрыве один раз копируем локальный LOD0. Вращение, просадка, сход
+// борта и удары по диску дальше работают через тот же компонент колеса и CPD.
+#include "PosadkaCar.h"
+#include "PosadkaTyreCut.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
+#include "StaticMeshResources.h"
+
+namespace PosadkaTyres::Cut
+{
+namespace
+{
+enum class Layer : uint8 { Rigid, Rubber, Stamped, Ink };
+
+Layer Identify(const UStaticMeshComponent& Part,int32 Slot)
+{
+    auto* MI=Part.GetMaterial(Slot);
+    if (!MI || !MI->GetMaterial()) return Layer::Rigid;
+    const FName Name=MI->GetMaterial()->GetFName();
+    static const FName Tyre(TEXT("M_Tyre")),Stock(TEXT("M_StockTyre")),Print(TEXT("M_TyrePrint"));
+    if (Name==Stock) return Layer::Stamped;
+    if (Name==Tyre) return Layer::Rubber;
+    if (Name==Print) return Layer::Ink;
+    return Layer::Rigid;
+}
+
+bool HasTyre(const UStaticMeshComponent& Part)
+{
+    if (!Part.IsVisible() || !Part.GetStaticMesh() || !Part.GetStaticMesh()->bAllowCPUAccess) return false;
+    for (int32 I=0;I<Part.GetNumMaterials();++I)
+    {
+        const auto Type=Identify(Part,I);
+        if (Type==Layer::Rubber || Type==Layer::Stamped) return true;
+    }
+    return false;
+}
+
+bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,Mesh& Out)
+{
+    const auto& Positions=LOD.VertexBuffers.PositionVertexBuffer;
+    const auto& Surface=LOD.VertexBuffers.StaticMeshVertexBuffer;
+    const auto& Colours=LOD.VertexBuffers.ColorVertexBuffer;
+    const auto Ids=LOD.IndexBuffer.GetArrayView();
+    if (!S.NumTriangles || S.NumTriangles>200000 || S.MaxVertexIndex<S.MinVertexIndex ||
+        S.MaxVertexIndex>=Positions.GetNumVertices() || S.MaxVertexIndex>=Surface.GetNumVertices() ||
+        Surface.GetNumTexCoords()==0 || S.FirstIndex+3ull*S.NumTriangles>uint64(Ids.Num())) return false;
+    const uint32 Count=S.MaxVertexIndex-S.MinVertexIndex+1;
+    if (Count>200000 || (Colours.GetNumVertices() && S.MaxVertexIndex>=Colours.GetNumVertices())) return false;
+    Out.Nodes.reserve(Count+11000);
+    Out.Indices.reserve(3*S.NumTriangles);
+    for (uint32 I=S.MinVertexIndex;I<=S.MaxVertexIndex;++I)
+    {
+        const auto P=Positions.VertexPosition(I);
+        const auto N=Surface.VertexTangentZ(I);
+        const auto T=Surface.VertexTangentX(I);
+        const auto B=Surface.VertexTangentY(I);
+        const auto UV=Surface.GetVertexUV(I,0);
+        const FColor C=Colours.GetNumVertices() ? Colours.VertexColor(I) : FColor::White;
+        Vertex V;
+        V.P={P.X,P.Y,P.Z}; V.N={N.X,N.Y,N.Z}; V.T={T.X,T.Y,T.Z};
+        V.Sign=V.N.Cross(V.T).Dot({B.X,B.Y,B.Z})<0. ? -1. : 1.;
+        V.U=UV.X;V.V=UV.Y;
+        V.Color={C.R,C.G,C.B,C.A};
+        Out.Nodes.push_back(V);
+    }
+    for (uint32 J=0;J<3*S.NumTriangles;++J)
+    {
+        const uint32 Index=Ids[S.FirstIndex+J];
+        if (Index<S.MinVertexIndex || Index>S.MaxVertexIndex) return false;
+        Out.Indices.push_back(Index-S.MinVertexIndex);
+    }
+    return true;
+}
+
+void Convert(const Mesh& In,FProcMeshSection& Section)
+{
+    // Не переносим вершины, оставшиеся внутри прорези после клиппинга.
+    TArray<int32> Remap;
+    Remap.Init(INDEX_NONE,int32(In.Nodes.size()));
+    Section.ProcVertexBuffer.Reserve(int32(In.Nodes.size()));
+    Section.ProcIndexBuffer.Reserve(int32(In.Indices.size()));
+    for (uint32 I:In.Indices)
+    {
+        auto& Index=Remap[I];
+        if (Index==INDEX_NONE)
+        {
+            Index=Section.ProcVertexBuffer.Num();
+            const auto& V=In.Nodes[I];
+            auto& Dest=Section.ProcVertexBuffer.AddDefaulted_GetRef();
+            Dest.Position=FVector(V.P.X,V.P.Y,V.P.Z);
+            Dest.Normal=FVector(V.N.X,V.N.Y,V.N.Z);
+            Dest.Tangent=FProcMeshTangent(FVector(V.T.X,V.T.Y,V.T.Z),V.Sign<0.);
+            Dest.UV0=FVector2D(V.U,V.V);
+            Dest.Color=FColor(V.Color[0],V.Color[1],V.Color[2],V.Color[3]);
+            Section.SectionLocalBox+=Dest.Position;
+        }
+        Section.ProcIndexBuffer.Add(uint32(Index));
+    }
+    Section.bEnableCollision=false;
+}
+
+UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const FStaticMeshLODResources& LOD,
+                                double Side,double Flange,const Casing& Cord,TArray<int32>& Slots)
+{
+    if (!LOD.Sections.Num() || LOD.Sections.Num()>4) return nullptr;
+    TArray<FProcMeshSection> Sections;
+    bool bCut=false;
+    for (const auto& S:LOD.Sections)
+    {
+        const auto Type=Identify(Source,S.MaterialIndex);
+        Mesh Shape;
+        if (!ReadSection(LOD,S,Shape)) return nullptr;
+        if (Type!=Layer::Rigid)
+        {
+            const bool Changed=Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
+            if (Type!=Layer::Ink && !Changed) return nullptr;
+            bCut|=Changed && Type!=Layer::Ink;
+        }
+        Convert(Shape,Sections.AddDefaulted_GetRef());
+    }
+    if (!bCut) return nullptr;
+    auto* Torn=NewObject<UProceduralMeshComponent>(Owner,NAME_None,RF_Transient);
+    Torn->SetupAttachment(Source.GetAttachParent());
+    Torn->SetRelativeTransform(Source.GetRelativeTransform());
+    Torn->SetMobility(EComponentMobility::Movable);
+    Torn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Torn->SetCanEverAffectNavigation(false);
+    Torn->SetGenerateOverlapEvents(false);
+    Torn->SetCastShadow(Source.CastShadow);
+    Torn->SetBoundsScale(1.5f);
+    for (int32 K=0;K<Sections.Num();++K)
+    {
+        Slots.Add(LOD.Sections[K].MaterialIndex);
+        Torn->SetMaterial(K,Source.GetMaterial(Slots[K]));
+        Torn->SetProcMeshSection(K,Sections[K]);
+    }
+    Torn->RegisterComponent();
+    return Torn;
+}
+}
+}
+
+bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
+{
+    const auto& Cord=Drive.Tyres.Carcass[Corner];
+    auto& State=TornState[Corner];
+    auto*& Torn=TornWheel[Corner];
+    auto* Previous=State.Source.Get();
+    const double Flange=Drive.Tyres.Flange(Corner);
+    const bool Needed=bSeparate && Cord.Tear>0. && Flange>0.;
+    if (!Needed && !Previous && !Torn) return false;
+    const bool Same=Needed && Previous && Previous->IsVisible() &&
+        Previous->GetStaticMesh()==State.Asset.Get() && State.Angle==Cord.Angle &&
+        State.Amount==Cord.Tear && State.Flange==Flange;
+    if (Same && !bRefit) return false;
+    UStaticMeshComponent* Source=nullptr;
+    if (Needed)
+        for (auto* Child:Wheels[Corner]->GetAttachChildren())
+        {
+            auto* Part=Cast<UStaticMeshComponent>(Child);
+            if (Part && PosadkaTyres::Cut::HasTyre(*Part)) { Source=Part;break; }
+        }
+    if (Same && Source==Previous)
+    {
+        // Ошибка геометрии этого комплекта уже известна. Не повторяем
+        // дорогую попытку при каждой примерке высоты подвески.
+        if (!Torn) return false;
+        Torn->SetRelativeTransform(Source->GetRelativeTransform());
+        for (int32 K=0;K<State.Slots.Num();++K)
+        {
+            auto* Material=Source->GetMaterial(State.Slots[K]);
+            if (Torn->GetMaterial(K)!=Material) Torn->SetMaterial(K,Material);
+        }
+        return false;
+    }
+    // Скрываем только отрисовку. Флаг видимости самого источника нужен
+    // FitTyre для определения размера и примерки другого диска в гараже.
+    if (Previous && Torn) Previous->SetHiddenInGame(false);
+    if (Torn) Torn->DestroyComponent();
+    Torn=nullptr;
+    State={};
+    if (!Source) return false;
+    // Во время загрузки ассета LOD может ещё отсутствовать. Тот же
+    // источник сможем прочитать на следующем шаге без смены комплекта.
+    const auto* Data=Source->GetStaticMesh()->GetRenderData();
+    if (!Data || !Data->LODResources.Num() || !Data->LODResources[0].GetNumVertices()) return false;
+    State.Source=Source;
+    State.Asset=Source->GetStaticMesh();
+    State.Angle=Cord.Angle;
+    State.Amount=Cord.Tear;
+    State.Flange=Flange;
+    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,Flange,Cord,State.Slots);
+    if (!Torn) return false;
+    Source->SetHiddenInGame(true);
+    return true;
+}
