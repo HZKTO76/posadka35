@@ -120,7 +120,7 @@ struct RimDamage : RimDent
     // На поперечном стендовом пороге нормаль совпадает с осью качения.
     Hit Edge(double Rise,double U,double Spin,double HubHeight,double Flange,
              int Style,double Scale,double Side,double Air,const BeadSeat& Bead,
-             double CornerKg,double EffectiveKg,double Along=1.)
+             double CornerKg,double EffectiveKg,double Along=1.,bool Bare=false)
     {
         if (!(Air<.40 && Rise>.018 && Scale>0. && Flange>0. && CornerKg>0. && EffectiveKg>0.)) return {};
         const double R=Flange*.01*Scale;
@@ -192,10 +192,10 @@ struct RimDamage : RimDent
         // Предельный импульс от неподрессоренной массы, спроецированный
         // обратно на горизонталь. Вертикальный упор уже решён в Support.
         const double Moving=std::min(.22*EffectiveKg,std::clamp(.115*CornerKg,22.,54.));
-        const double ForceFactor=.64+.26*Open;
+        const double ForceFactor=Bare ? 1. : .64+.26*Open;
         const double J=Moving*std::abs(U)*Sin2*Exposed*ForceFactor;
         const double Removed=J*(std::abs(U)-.5*J/EffectiveKg);
-        const double Plastic=(.028+.022*Open)*Removed-(28.-14.*Open);
+        const double Plastic=Bare ? .065*Removed-10. : (.028+.022*Open)*Removed-(28.-14.*Open);
         return {J,Fold(Plastic,Site,Flange,Style,Scale),std::remainder(Site,2.*BeadSeat::Pi)};
     }
 };

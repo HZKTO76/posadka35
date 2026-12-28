@@ -355,8 +355,8 @@ struct State
                      (Input.Steering != 0 ? 7 : 10)*M.Response);
 
         const bool Supported = Ground.Count && Z <= Ground.Height + std::min(.10, Rebound());
-        const double Front = Supported ? Ground.Front*.5*(Tyres.Grip(0)+Tyres.Grip(1)) : 0;
-        const double Rear = Supported ? Ground.Rear*.5*(Tyres.Grip(2)+Tyres.Grip(3)) : 0;
+        const double Front = Supported ? Ground.Front*.5*(Tyres.Grip(0,Wetness)+Tyres.Grip(1,Wetness)) : 0;
+        const double Rear = Supported ? Ground.Rear*.5*(Tyres.Grip(2,Wetness)+Tyres.Grip(3,Wetness)) : 0;
         const double Load = (Front + Rear) * 0.5;
         const bool Fwd=Spec.FrontDrive;
         const double Thrust=DriveForce(Input,M,U,Grip,AllWheelDrive ? Load : Fwd ? Front : Rear);

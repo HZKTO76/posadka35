@@ -76,7 +76,7 @@ struct Wheelhouse
     static bool StrikeAt(PosadkaDrive::State& D,int I,Point Hub,Point Contact,Point Normal,
                          double HalfWidth,double Speed,double Span,double Spin,double Steering)
     {
-        if (!(Speed>1.5) || D.Tyres.Overturned) return false;
+        if (!(Speed>1.5) || D.Tyres.Overturned || D.Tyres.Bare(I)) return false;
         const Point V=Contact-Hub;
         const double R=D.Spec.WheelRadius;
         const double C=std::cos(Steering),S=std::sin(Steering);
@@ -211,6 +211,11 @@ struct Wheelhouse
     {
         constexpr double H=PosadkaDrive::StepTime;
         auto& W=Wheel[I];
+        if (D.Tyres.Bare(I))
+        {
+            W.Pinch=W.LastPinch=0.;
+            return Down;
+        }
         const double R=D.Spec.WheelRadius,SectionM=Section(D,I);
         double At=0.;
         W.Pinch=W.Gap.Pinch(R*100.,W.Width,A,Travel+W.ShiftZ,At);
@@ -264,9 +269,9 @@ struct Wheelhouse
             if (Measured && U<=0.) continue;
             const double Along=Measured ? X*std::cos(A)+Y*std::sin(A) : 1.;
             auto& T=D.Tyres;
-            const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],D.Spec.WheelRadius*(1.-T.Collapse(I)),
+            const auto Hit=T.Rims[I].Edge(Rise,U,Spin[I],T.RollingRadius(I,D.Spec.WheelRadius),
                 T.Flange(I),T.RimDesign[I/2],T.RimScale,I%2 ? 1. : -1.,T.Air[I],T.Bead[I],
-                MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia),Along);
+                MassAt(D,I),D.Spec.Kg/(1.+Arm*Arm/Inertia),Along,T.Bare(I));
             W.RimImpulse=Hit.Impulse;
             W.RimWork=Hit.Work;
             W.RimAngle=Hit.Site;
@@ -297,7 +302,7 @@ struct Wheelhouse
             const double Load=Touch[I] ? std::max(0.,.5*D.Spec.Kg*Gravity*(Bias+Shift)*(1.+Side)+
                 210.*std::clamp(Travel[I]+W.ShiftZ,-12.,9.)) : 0.;
             const double Demand=std::min(6500.,W.Pinch*67000.)*(.48+.52*Air);
-            const double Capacity=Load*Grip*D.Tyres.Grip(I);
+            const double Capacity=Load*Grip*D.Tyres.Grip(I,D.Wetness);
             const double Skid=I<2 ? D.FrontSkid : D.RearSkid;
             const bool Held=Handbrake && I>=2;
             const double Limit=Held ? 0. : Capacity*(1.-std::clamp(Skid,0.,1.));
@@ -318,6 +323,7 @@ struct Wheelhouse
             W.Lost=std::clamp(W.Lost+(Taken-W.Force)*H/RollingMass,0.,std::abs(Speed));
             W.Roll=std::abs(Speed)>1.e-6 ? 1.-W.Lost/std::abs(Speed) : 1.;
             const double Path=Held ? 0. : std::abs(Speed)*W.Roll*H;
+            if (D.Tyres.Bare(I)) continue;
             if (Air<=.32 || D.Tyres.Bead[I].FlexJ!=0.)
             {
                 const double V=D.Right()*X-D.Forward()*Y+D.YawRate*(Hub[I].X*X+Hub[I].Y*Y);
@@ -328,6 +334,13 @@ struct Wheelhouse
                 if (D.Tyres.Bead[I].Scrub(H,U,V,Load,Capacity,DragN,W.Width*.02,Air,
                                          Spin[I]+Down+Sweep*.5,Sweep))
                     D.Tyres.Mask|=1u<<I;
+                if (D.Tyres.Flange(I)>0.)
+                {
+                    const double SideN=std::sqrt(std::max(0.,Capacity*Capacity-DragN*DragN));
+                    const double Work=H*SideN*std::abs(V)*std::min(1.,std::abs(V)/.75);
+                    D.Tyres.Belt[I].Roll(D.Tyres.Carcass[I],D.Tyres.Bead[I],Air,Load,W.Width*.02,
+                                         Radius,Spin[I]+Down,Sweep,Work,Taken*Path);
+                }
             }
             // Примерная грузоподъёмность по размеру шины. Усталость
             // растёт с числом рабочих циклов, а истирание — с работой.
