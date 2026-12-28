@@ -1,6 +1,7 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
 #include "PosadkaWheelMount.h"
+#include "PosadkaEstateParts.h"
 #include "Engine/StaticMeshSocket.h"
 #include "PosadkaFleetOrbit.h"
 #include "PosadkaCar.h"
@@ -1283,6 +1284,7 @@ void APosadkaMode::SyncStyle()
             Attach(TEXT("lampR"),Car->Body,StockLights ? "panel_saray_lampR" : Asset+"_b");
             Attach(TEXT("grille"),Car->Body,StockLights ? "panel_saray_grille" : Asset+"_grille");
         }
+        else if (Slot.Id=="splitter") Attach(Key,Car->Body,PosadkaEstate::SplitterMesh(Asset,Assembly.at("fbumper")));
         else if (Slot.Id=="spoiler" || Slot.Id=="trunk") Attach(Key,Boot,Asset);
         else if (Slot.Id=="mirror" || Slot.Id=="plateFrame" || Slot.Id=="plateBg")
         {

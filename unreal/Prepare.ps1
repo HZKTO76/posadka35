@@ -574,6 +574,9 @@ foreach ($Type in 'steel','alloy') {
     }
 }
 foreach ($Mesh in $Expected) {
+    if ($Mesh -cmatch '^mod_splitter_[0-4]$') {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_${Mesh}_low.uasset")
+    }
     if ($Mesh -cmatch '^mod_(mirror|platebg|plateframe)_') {
         foreach ($Suffix in 'a','b') {
             [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_${Mesh}_$Suffix.uasset")

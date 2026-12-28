@@ -8,7 +8,7 @@
 
 | Участок | Что сверено |
 |---|---|
-| `Prepare.ps1` 459, 465, 510, 529, 590 | [Win64 Development Editor][build], [командлет Python][py] с `-run=pythonscript -script=…`. Для `-run=PosadkaBake` определён [UCommandlet][UCommandlet] с [Main](Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp#L526). Ключ `-nosound` для пробного запуска упомянут в [FApp][FApp]. |
+| `Prepare.ps1` 459, 465, 510, 529, 590 | [Win64 Development Editor][build], [командлет Python][py] с `-run=pythonscript -script=…`. Для `-run=PosadkaBake` определён [UCommandlet][UCommandlet] с [Main](Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp#L533). Ключ `-nosound` для пробного запуска упомянут в [FApp][FApp]. |
 | `Shots.ps1` 48–50 и `Prepare.ps1` 465, 590 | [Запуск проекта с -game][start]. В [справочнике аргументов][cmd] есть `-dx12`, `-windowed`, `-ForceRes`, `-ResX`, `-ResY`, `-NoVSync`, `-unattended`, `-NoSplash`, `-abslog`, `-stdout`. |
 | `PosadkaMode.cpp` 143, 229–234, 1352, 1467–1479 и `PosadkaShots.cpp` 38 | `-PosadkaShots`, `-P35Run=` и `-PosadkaSmoke` обрабатывает проект через [FCommandLine::Get][FCommandLine] и [FParse::Param/Value][FParse]. Выбор режима идёт в [BeginPlay, затем Tick][AActor]. |
 | `PosadkaMode.h` 108–114 и `PosadkaShots.cpp` 38–62, 124–139 | [Transient][props], [TSharedPtr][TSharedPtr] и [MakeShared][MakeShared]. [FPaths][FPaths] даёт путь Saved, преобразование в абсолютный путь и проверку каталога и файла. [FString::Printf][fs], [UTF8_TO_TCHAR][utf], [SaveStringToFile][FFileHelper], [UE_LOG][log], [RequestExit][FGenericPlatformMisc]. |
@@ -41,6 +41,7 @@
 | `PosadkaShots.cpp` 85–89, 103–119, 171, 185–209 | Трассировка может не найти опору. Проверки камеры и видимости не исключают перекрытия объекта, чёрного кадра и отсутствия видимых капель. | Сверить фактический размер и позы в `cameras.csv`, открыть все 12 PNG. Особенно проверить одинаковый ракурс 03 и 04, дождь на 04 и лицо водителя на 10. |
 | `PosadkaShots.cpp` 157, 176–179 и `Posadka35.Build.cs` 9–10 | Справка не гарантирует линковку с DLL и доступность счётчиков на данном DX12. GPU может вернуть предыдущий замер или ноль. | Проверить линковку RenderCore и RHI, 1440 строк `samples.csv` и число валидных CPU/GPU-замеров в `timings.csv`. Сопоставить с `stat unit` в отдельном запуске. |
 | `PosadkaShots.cpp` 131–139, 160–165, 209 и `Shots.ps1` 53–61 | Окончание запроса не доказывает успешную запись файла. Возможны тайм-аут и неполная серия. | Проверить `POSADKA_SHOTS_OK count=12`, успешный выход процесса, результат `ShotReport.ps1` и открытие файлов из архива. |
+| `Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp` 451–459, `PosadkaMode.cpp` 1287, `Prepare.ps1` 577–579 | Для штатного фартука ВАЗ-2104 запекается новая форма пяти сплиттеров. Риск при сборке Win64 — отсутствие дополнительных сеток с суффиксом `_low` или неверная посадка после смены бампера. Используются существующие `SaveMesh`, `Attach` и [UTF8_TO_TCHAR][utf]. | Выполнить повторный импорт. Проверить в гараже штатный и низкий бамперы с той же губой, режим без сплиттера и поведение детали при смятии. Сверить передок в кадре 07. |
 
 [cmd]: https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-engine-commandline-arguments-reference?application_version=5.6
 [start]: https://dev.epicgames.com/documentation/en-us/unreal-engine/running-unreal-engine?application_version=5.6
