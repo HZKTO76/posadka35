@@ -12,6 +12,7 @@
 #include "P35Steering.h"
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
+#include "P35OrbitRim.h"
 #include "P35FactoryRim.h"
 #include "P35MatizWheel.h"
 #include "P35NivaRim.h"
@@ -338,10 +339,11 @@ static bool Bake(const FString& File,int32& SplitCount)
         if (!MatizRim::Bake(TCHAR_TO_UTF8(*Name),Sections,SaveWheel) ||
             !MatizRim::BakeTyres(TCHAR_TO_UTF8(*Name),Sections,SaveWheel)) return false;
     }
-    FRefinedSection Trim;
-    if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim))
+    FRefinedSection Trim,Dome;
+    if (!WheelTrim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Trim) ||
+        !OrbitRim::Prepare(TCHAR_TO_UTF8(*Name),Sections,Dome))
     {
-        UE_LOG(LogPosadkaBake,Error,TEXT("Invalid tyre profile %s"),*Name);
+        UE_LOG(LogPosadkaBake,Error,TEXT("Invalid wheel profile %s"),*Name);
         return false;
     }
     // Пять кузовов используют одно и то же литьё. Не дублируем

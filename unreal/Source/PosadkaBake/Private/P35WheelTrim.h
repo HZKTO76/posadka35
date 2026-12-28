@@ -129,8 +129,11 @@ struct Builder
     }
 };
 
+#include "P35RimHub.inl"
+
 inline bool Prepare(std::string_view Name,std::vector<FSection>& Sections,FRefinedSection& Out,std::string_view Size={})
 {
+    if (Name.starts_with("mod_rims_")) return RimHub::Prepare(Name,Sections,Out);
     if (Name.starts_with("mod_tyre_")) return FactoryRim::SeatTyre(Sections,Out);
     const auto I=Name.find("_wheel_");
     if (I==Name.npos) return true;
