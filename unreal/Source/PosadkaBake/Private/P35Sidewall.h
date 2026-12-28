@@ -62,12 +62,19 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
         for(int J=0;J<3;++J) A.Normal[J]=B.Normal[J]=C.Normal[J]=float(N[J]*M);
         Triangles.insert(Triangles.end(),{A,B,C});
     };
+    // Профиль шрифта учитывает более короткую боковину и сжатие
+    // первой полосы в MatizRim::Bead14. Кольца и насечки не меняются.
+    const bool Reduced=Tall && Size=="175/65 R14";
+    const double End=(!Tall || Reduced) ? .16 : .08;
+    const double Emboss=!Tall ? .085 : Reduced ? .094 : .110;
+    const double Shift=!Tall ? .10 : Reduced ? -.05 : -.08;
+    const double Radial=!Tall ? .84 : Reduced ? .98 : .96;
     // Полоса с двумя фасками. Концы открытых штрихов сходят в резину.
-    auto Stroke=[&](double A,double R,double B,double Q,double Width,double H,bool Ring=false)
+    auto Stroke=[&](double A,double R,double B,double Q,double Width,double H,bool Ring=false,bool Letter=false)
     {
         const double L=(R+Q)*.5, X=(B-A)*L, Y=Q-R, D=std::hypot(X,Y);
         const double T=-Width*.5*Y/(D*L), Z=Width*.5*X/D;
-        const double Inset=Ring ? 0 : std::min(.32,.42*Width/D);
+        const double Inset=Ring ? 0 : Letter ? std::min(Reduced ? .12 : .20,End*Width/D) : std::min(.32,.42*Width/D);
         auto P=Point(A-T,R-Z,-.012), M=Point(A+T,R+Z,-.012);
         auto U=Point(B-T,Q-Z,-.012), V=Point(B+T,Q+Z,-.012);
         auto E=Point(A+Inset*(B-A),R+Inset*Y,H), F=Point(B-Inset*(B-A),Q-Inset*Y,H);
@@ -132,11 +139,11 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
         {
             auto Path=Glyph(Ch);
             auto Angle=[&](int I){ return Base+Up*(X+(Path[I]-'0'-3)*1.18)*Scale/Inner; };
-            auto R=[&](int I){ return Inner+Up*(Path[I+1]-'0'-4.5)*Scale; };
+            auto R=[&](int I){ return Inner+Shift+Up*(Path[I+1]-'0'-4.5)*Scale*Radial; };
             for (int I=0;I+3<int(Path.size());)
             {
                 if (Path[I+2]==' ') { I+=3; continue; }
-                Stroke(Angle(I),R(I),Angle(I+2),R(I+2),Scale*1.91,.067);
+                Stroke(Angle(I),R(I),Angle(I+2),R(I+2),Scale*1.91,Emboss,false,true);
                 I+=2;
             }
             X+=10;
