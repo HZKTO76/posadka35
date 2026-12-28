@@ -1,0 +1,101 @@
+UE 5.6 project code | standalone Linux tests | 85f8c12
+g++ (Debian 14.2.0-19) 14.2.0
+C++20 -O3 -Wall -Wextra -Werror -pedantic
+BumperClearance PASS
+ReleaseFleet PASS
+BumperLoads PASS
+DebrisFleet PASS
+Folds PASS
+DebrisOverlap PASS
+BumperStrain PASS
+LoadsJ_PASS
+DebrisBody PASS
+Drive PASS
+PlateMount PASS
+PanelHull PASS
+PanelClock PASS
+DebrisMotion PASS
+HoodClearance PASS
+C++20 -O2 -march=native -ffp-contract=fast -Wall -Wextra -Werror -Wshadow -pedantic
+BumperStrain native PASS
+BumperStrain loads native PASS
+ReleaseFleet native PASS
+DebrisFleet native PASS
+DebrisOverlap native PASS
+C++20 -Og -Wall -Wextra -Werror -pedantic
+Lanos PASS
+Lanos T100: torp + 15 panels, arches, glazing, lights, seams, winding OK
+LanosApron PASS
+Lanos panel 3, style 2, 24840 triangles, z min 18.803 cm
+LanosNose PASS
+LanosNose OK: T100 lenses, indicators, grille, mounting and section views
+Coachwork PASS
+"torp_0" vertices moved >5mm: 120862
+ImpactExport wall70 | matching P35M and poses
+7_2 poses PASS
+7_6 poses PASS
+17_20 poses PASS
+1_3 poses PASS
+20_17 poses PASS
+C++20 -O2 -Wall -Wextra -Werror -pedantic
+RepeatImpact PASS
+Panels PASS
+PanelLive PASS
+CrashFields PASS
+PanelPairs PASS
+BodyField PASS
+Pair PASS
+Foundation PASS
+LampPose PASS
+Pursuit PASS
+Roadblock PASS
+SpikeRun PASS
+TyreDamage PASS
+SoftFleet PASS
+byte_matches 3984 coverage 8167
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2363 traces, sleep and repair OK
+case 0 bumper 3.46586 shared 8.13278 body 0.215515
+case 1 bumper 0.344149 shared 55.1454 body 0.632588
+case 2 bumper 6.21922 shared 179.864 body 1.74213
+Pursuit OK: levels 0-5, speed, lane, signal, crash, escape, 6 starts
+Roadblock OK: levels, sight line, bypass, cooldown, geometry, swept wheel contacts
+24 cars. 130 km/h outside flat, full lock, tip 1.467s, side + roof. Straight and 30 km/h stable.
+Traffic PASS | node tools/test/unreal-traffic.mjs
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+ReleaseCheck | b084b9f vs 85f8c12
+After.csv: 3276 rows, 115 crossing rows, 33190 triangle pairs (2330 after the release step)
+After.csv: 3276 rows, 67 crossing rows, 28033 triangle pairs (687 after the release step)
+Body contacts per step: 82 removed, 0 new
+BumperCheck | b084b9f vs 85f8c12 | --report
+LoadsBefore.csv: 134/216 released
+  mounted: 630/640 crossing rows, 474539 triangle pairs
+  release: 105/134 crossing rows, 47242 triangle pairs
+  later: 74/670 crossing rows, 6867 triangle pairs
+LoadsAfter.csv: 134/216 released
+  mounted: 623/640 crossing rows, 515191 triangle pairs
+  release: 68/134 crossing rows, 42547 triangle pairs
+  later: 28/670 crossing rows, 1990 triangle pairs
+Loose contacts per step: 199 removed, 5 new
+  variant 1 left 25 m/s step 2 vs panel 4: 52 pairs
+  variant 1 right 25 m/s step 2 vs panel 4: 80 pairs
+  variant 13 right 25 m/s step 2 vs panel 4: 1 pairs
+  variant 14 left 25 m/s step 2 vs panel 4: 1 pairs
+  variant 14 right 25 m/s step 2 vs panel 4: 1 pairs
+BumperCheck | 85f8c12 vs live trace
+LoadsAfter.csv: 134/216 released
+  mounted: 623/640 crossing rows, 515191 triangle pairs
+  release: 68/134 crossing rows, 42547 triangle pairs
+  later: 28/670 crossing rows, 1990 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 623/640 crossing rows, 515191 triangle pairs
+  release: 68/134 crossing rows, 42547 triangle pairs
+  later: 28/670 crossing rows, 1990 triangle pairs
+Loose contacts per step: 0 removed, 0 new
+BumperCheck rejects truncated, duplicate, NaN, inconsistent counts and inconsistent mode records.
+BumperCost | C++20 -O3 -DNDEBUG | 1944 rows per revision, median of 5 thread CPU measurements after warmup
