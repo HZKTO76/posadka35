@@ -91,6 +91,9 @@ struct Slit
         return std::abs(D)<.0002 ? 0. : D;
     }
     static constexpr double CurlWidth=.38,Margin=.6;
+    // Короткое ребро на фаске буквы может соседствовать с длинным
+    // веером. Захватываем ещё 2 мм для деления, без расширения прорези.
+    static constexpr double PrintMargin=.80,TipMargin=.42,TipInset=.02;
     bool InCurl(Sample P) const
     {
         return P.Y>5. && std::abs(P.X)<Half && std::abs(P.Z)<=Wide+Margin;
@@ -117,7 +120,10 @@ struct Slit
         // деления. Иначе на складке между ними откроется щель после WPO.
         // На плече у протектора делим ещё 1,25 мм за концом разрыва.
         // На внутренней стороне оставляем исходный переход к борту.
-        const double Pad=Stamped && Broad ? CurlWidth : .27;
+        // Заходим на 0,2 мм внутрь обоих концов разрыва. На этом участке
+        // длинная сторона фаски иначе выворачивается при сжатии об асфальт.
+        const bool Tip=std::max(std::abs(A.X),std::abs(B.X))>=Half-TipInset;
+        const double Pad=Stamped && Broad ? (Tip ? TipMargin : CurlWidth) : .27;
         return RadialSpan(std::min(A.X,B.X),std::max(A.X,B.X)) &&
                std::min(A.Z,B.Z)<Wide+Pad && std::max(A.Z,B.Z)>-Wide-Pad &&
                std::max(A.Y,B.Y)>6.;
@@ -342,8 +348,8 @@ struct Builder
             // только фаску оттиска внутри полосы загиба и края
             // боковины у конца прорези, сохраняя сам контур разреза.
             if (!Shape.Stamped || !Shape.Near(J,K,true)) return 0.;
-            if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half :
-                std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::Margin) return 0.;
+            if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half-Slit::TipInset :
+                std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::PrintMargin) return 0.;
             if (std::min(Shape.Distance(J),Shape.Distance(K))<Slit::CurlWidth) return 0.;
         }
         return Length;
