@@ -104,13 +104,18 @@ struct Cursor
                 if ((Direction==3 && Index==Kit) || (Direction==2 && Index==Headlight)) return Focus(C,Hood,Flip);
                 if (Direction==3 && Index==Hood) return Focus(C,Headlight,Flip);
             }
+            if (C.SedanSpoiler())
+            {
+                if (Direction==2 && Index==RearBumper) return Focus(C,Spoiler,Flip);
+                if (Direction==3 && Index==Spoiler) return Focus(C,RearBumper,Flip);
+            }
             if (Direction==2) return Focus(C,Index==Bumper ? Headlight : Kit,Flip);
             if (Direction==3) return Focus(C,Index==Kit ? Headlight : Index==RearRim ? RearBumper : Bumper,Flip);
             const bool Front=(Direction==1)!=Flip;
             if (Index==Kit) return Focus(C,Front ? Bumper : RearBumper,Flip);
             if (Index==FrontRim) return Focus(C,Front ? Bumper : RearRim,Flip);
             if (Index==RearRim) return Focus(C,Front ? FrontRim : RearBumper,Flip);
-            const bool Back=Index==RearBumper;
+            const bool Back=Index==RearBumper || Index==Spoiler;
             return Focus(C,Back ? RearRim : FrontRim,Direction==int(!Back));
         }
         if (C.CompactBody)

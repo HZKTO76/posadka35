@@ -189,8 +189,23 @@ struct Catalog
     const Slot& Current() const { return Slots[Section]; }
     bool SamaraBody() const { return Installed.contains("grille"); }
     bool PairedHeadlights() const { return Installed.contains("headlights"); }
+    bool SedanSpoiler() const { return SamaraBody() && Installed.contains("spoiler"); }
     bool SamaraKit() const { return Editing && SamaraBody() && Current().Id=="kit"; }
     bool HasBodyKit() const { return CompactBody || SamaraBody() || Installed.count(PosadkaNiva::Id)!=0; }
+    bool QuickParts() const
+    {
+        return Editing && !Listing && !Comparing && !Magnified && HasBodyKit() &&
+            !Current().Wheel() && Current().Options.size()>=2 && Current().Options.size()<=6;
+    }
+    // Индивидуальная комбинация не отмечается как установленный комплект.
+    bool IsFitted(int I) const
+    {
+        const auto& S=Current();
+        if (I<0 || I>=int(S.Options.size())) return false;
+        if (S.Id=="kit") return !S.Options[I].Kit.empty() && Matches(Installed,S.Options[I].Kit);
+        const auto It=Installed.find(S.Id);
+        return It!=Installed.end() && It->second==I;
+    }
     int BodyKitSection() const { return SectionOf(CompactBody || SamaraBody() ? "kit" : PosadkaNiva::Id); }
     const Choice& Selected() const { return Current().Options[Index]; }
     const Build& Visible() const { return Comparing || !Editing ? Installed : Draft; }
@@ -389,6 +404,11 @@ struct Catalog
         if (SamaraBody() && !Current().Wheel())
         {
             const auto& Id=Current().Id;
+            if (Id=="spoiler")
+            {
+                const auto TargetPoint=NormalView().T;
+                return {-2.37,.25,1.52,{.37,TargetPoint.Y+.021,TargetPoint.Z-.46},.74,.7};
+            }
             if (Id=="headlights") return {-.46,.115,1.16,{.558,.65,1.995},.72,.57};
             if (Id=="grille") return {-.29,.086,1.24,{.12,.69,1.88},.7,.55};
             if (Id=="fbumper") return {-.68,.125,1.64,{.43,.36,1.89},.76,.91};
@@ -449,9 +469,9 @@ struct Catalog
 
     // Блок-фары сохраняют собственный выбор, в том числе
     // при возврате из пресета к предыдущему комплекту кузова.
-    static bool PresetPart(const std::string& Id)
+    bool PresetPart(const std::string& Id) const
     {
-        return Id!="headlights" && !Cosmetic(Id);
+        return Id!="headlights" && !(Id=="spoiler" && SedanSpoiler()) && !Cosmetic(Id);
     }
 
     void Factory(Build& Parts) const

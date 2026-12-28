@@ -209,7 +209,7 @@ inline bool Apply(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
     auto* Paint=Find(21);
     auto* Trim=Find(1);
     if (!Paint || !Trim) return false;
-    Press{*Paint,*Trim}.Build(Panel);
+    Press{*Paint,*Trim}.Build(Panel,Hatch);
     if (Panel<=0)
     {
         auto* Light=Find(4);

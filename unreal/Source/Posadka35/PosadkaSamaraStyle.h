@@ -4,10 +4,11 @@
 
 namespace PosadkaSamara
 {
-inline void Install(PosadkaStyle::Build& Build,const Setup& Values,int Id=0,int Headlights=0)
+inline void Install(PosadkaStyle::Build& Build,const Setup& Values,int Id=0,int Headlights=0,int Spoiler=0)
 {
     for (std::size_t I=0;I<Parts.size();++I) Build[Parts[I].Id]=Values[I];
     if (Paired(Id)) Build[Headlamps[0].Id]=Headlights;
+    if (HasSpoiler(Id)) Build[RearWing.Id]=Spoiler;
 }
 
 inline std::string InstalledAsset(int Id,int Panel,const PosadkaStyle::Build& Assembly)
@@ -16,7 +17,7 @@ inline std::string InstalledAsset(int Id,int Panel,const PosadkaStyle::Build& As
     return P ? Asset(Id,Panel,Assembly.at(P->Id)) : std::string{};
 }
 
-inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int Headlights=0)
+inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int Headlights=0,int Spoiler=0)
 {
     struct Category
     {
@@ -88,7 +89,7 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
     };
     static_assert(std::size(Standard)==Parts.size()+1 && std::size(Sedan1118)==std::size(Standard));
     const auto& Groups=Kalina ? Sedan1118 : Standard;
-    Install(Menu.Installed,Values,Id,Headlights);
+    Install(Menu.Installed,Values,Id,Headlights,Spoiler);
     constexpr const char* Names[]={"Заводской вариант","Линия","Спринт"};
     for (std::size_t J=0;J<std::size(Groups);++J)
     {
@@ -107,6 +108,30 @@ inline void Populate(PosadkaStyle::Catalog& Menu,const Setup& Values,int Id,int 
             O.Pin=Groups[I].Anchor;
             if (Kit) Install(O.Kit,{N,N,N});
             else O.Mesh=Asset(Id,Parts[I].Panel,N);
+        }
+    }
+    if (HasSpoiler(Id))
+    {
+        auto& Wing=Menu.Slots.emplace_back();
+        Wing.Id=RearWing.Id;
+        Wing.Name="Спойлер";
+        constexpr const char* Titles[]={"Без спойлера","Кромка","На опорах"};
+        constexpr const char* Notes[]={
+            "Штатная крышка багажника без накладок.",
+            "Узкая окрашенная накладка повторяет изгиб задней кромки крышки.",
+            "Приподнятое крыло на двух опорах. Между крылом и крышкой остаётся просвет."
+        };
+        const double X=Kalina ? -1.85 : Ten ? -1.97 : -1.98;
+        const double H=Kalina ? 1.02 : Ten ? .977 : .944;
+        for (int N=0;N<RearWing.Count;++N)
+        {
+            auto& O=Wing.Options.emplace_back();
+            O.Name=Titles[N];
+            O.Brand=N==2 ? "СПРИНТ" : N==1 ? "ЛИНИЯ" : Id==13 ? "21099" : Model;
+            O.Description=Notes[N];
+            O.Pose={-2.47,.268,3.28,{0.,H,X+.46},.81};
+            O.Pin={100.*X,0.,100.*H};
+            O.Mesh=Asset(Id,RearWing.Panel,N);
         }
     }
     if (!Paired(Id)) return;

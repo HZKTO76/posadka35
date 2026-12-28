@@ -30,6 +30,42 @@ struct Card
     Rise Entrance{};
     static constexpr int VehicleCount=PosadkaLineup::Count;
 
+    // У «Линии» и «Спринта» название серии часто совпадает с названием
+    // варианта. Вторая строка тогда объясняет, чем отличаются детали.
+    static const char* QuickNote(const Slot& S,int I)
+    {
+        const auto& Option=S.Options[I];
+        if (I==1 || I==2)
+        {
+            if (S.Id=="fbumper") return I==1 ? "В цвет кузова" : "Сплиттер";
+            if (S.Id=="rbumper") return I==1 ? "Нижняя юбка" : "Диффузор";
+            if (S.Id=="grille") return I==1 ? "Полировка" : "Сетка";
+            if (S.Id=="headlights") return I==1 ? "Светлая маска" : "Тёмная маска";
+            if (S.Id=="kit") return I==1 ? "Дорожный" : "Спортивный";
+            if (S.Id=="spoiler") return I==1 ? "Низкий профиль" : "Высокий профиль";
+        }
+        if (Option.Brand=="TURBO") return S.Id=="spoiler" ? "Козырёк" :
+            S.Id=="fbumper" ? "Интеркулер" : S.Id=="rbumper" ? "Двойной выпуск" : "Расширители";
+        if (S.Id=="kit" && I==3) return "Сетка и хром";
+        return Option.Brand.c_str();
+    }
+
+    // Та же область используется для выбора мышью и прокрутки колёсиком.
+    float QuickWidth(const Catalog& C) const
+    {
+        return std::min(214.f,(Width-496.f)/float(C.Current().Options.size()));
+    }
+    float QuickLeft(const Catalog& C) const
+    {
+        return .5f*(Width+388.f-QuickWidth(C)*float(C.Current().Options.size()));
+    }
+    bool OverQuickParts(const Catalog& C) const
+    {
+        if (!C.QuickParts() || Entrance.Alpha<=0.f) return false;
+        const float U=QuickLeft(C),V=Height-136+Entrance.Offset;
+        return Y>=V && Y<V+56 && X>=U && X<U+QuickWidth(C)*float(C.Current().Options.size());
+    }
+
     template<class PaintBox, class PaintText, class PaintLogo>
     Hit Draw(const Catalog& C, const std::string& Vehicle, PaintBox Rectangle, PaintText Text, PaintLogo Logo) const
     {
@@ -151,8 +187,10 @@ struct Card
 
         const auto& S = C.Current();
         const bool PairTabs=C.PairedHeadlights() && !S.Wheel();
+        const bool WingTab=C.SedanSpoiler() && !S.Wheel();
+        const float CompareWidth=WingTab ? 180.f : 265.f;
         const char* ApplyLabel=Charge>0 ? "Enter    Купить" : "Enter    Установить";
-        Button(Width-701,Bottom,265,40,Action::Compare,"Пробел    Сравнить",C.Comparing);
+        Button(Width-436-CompareWidth,Bottom,CompareWidth,40,Action::Compare,"Пробел    Сравнить",C.Comparing);
         Button(Width-429,Bottom,189,40,Action::List,"L    Список деталей",C.Listing);
         Button(Width-233,Bottom,197,40,C.Listing ? Action::List : Action::Close,"Backspace    Назад");
         if (C.Comparing)
@@ -248,6 +286,7 @@ struct Card
         if (!C.Listing && C.SamaraBody() && !S.Wheel())
         {
             Button(Width-316,Top-48,280,38,Action::PickOption,
+                   S.Id=="spoiler" ? "Del    Снять спойлер" :
                    S.Id=="headlights" ? "Del    Заводские фары" : "Del    Заводской вариант",false,0);
             if (C.SamaraKit())
                 Button(36,Bottom,PairTabs ? 179 : 216,40,Action::NextView,C.RearKitView ? "Tab    Вид спереди" : "Tab    Вид сзади");
@@ -262,6 +301,7 @@ struct Card
             if (PairTabs) Tab("headlights","Фары",56);
             Tab("grille","Решётка",85);
             Tab("rbumper","Зад",PairTabs ? 46 : 66);
+            if (WingTab) Tab("spoiler","Спойлер",84);
         }
         if (!C.Listing && C.CompactBody && !S.Wheel())
         {
@@ -294,6 +334,28 @@ struct Card
             Tool(79,85,"rimFace","Основа");
             Tool(166,74,"rimLip","Обод");
             Tool(242,98,"rimSize","Размер");
+        }
+        if (C.QuickParts())
+        {
+            const float RowY=Bottom-70,Start=QuickLeft(C),Step=QuickWidth(C);
+            const bool InRow=OverQuickParts(C);
+            for (int I=0;I<int(S.Options.size());++I)
+            {
+                const auto& Option=S.Options[I];
+                const float U=Start+I*Step;
+                const bool Over=InRow && X>=U && X<U+Step,On=I==C.Index,Fitted=C.IsFitted(I);
+                if (Over) Result={Action::PickOption,I};
+                const unsigned Foreground=Over || On ? Ink : White;
+                Box(U,RowY,Step-4,56,Over ? White : On ? Sky : Ink,On || Over ? .98f : .88f);
+                const bool Narrow=Step<180;
+                const float DigitY=RowY+(Narrow ? 15 : 28),Inset=Narrow ? 8.f : 43.f;
+                Box(U+8,DigitY-(Narrow ? 10 : 14),Narrow ? 20 : 26,Narrow ? 20 : 28,Over || On ? Ink : Panel,1);
+                Text(std::to_string(I+1),U+(Narrow ? 18 : 21),DigitY,16,White,18,true);
+                Text(Fitted ? "На машине" : On ? "Примерка" : QuickNote(S,I),
+                    U+(Narrow ? 34 : 43),RowY+16,14,On || Over ? Ink : Fitted ? Gold : Soft,Step-(Narrow ? 43 : 53),false);
+                Text(Option.Name,U+Inset,RowY+36,17,Foreground,Step-Inset-10,false);
+                if (Fitted) Box(U,RowY+53,Step-4,3,Gold,1);
+            }
         }
         const auto& Item = S.Options[std::max(C.Index,0)];
         const bool Own = C.Index < 0;
@@ -419,7 +481,13 @@ struct Card
             Begin = I+1;
         }
         Text(Line,Left+14,Top+337+Row*21,17,White,W-28,false);
-        if (S.Id=="headlights" && Row<=3)
+        if (S.Id=="spoiler" && WingTab && Row<=3)
+        {
+            Box(Left+16,Top+410,W-32,50,Ink,.62f);
+            Text("КРЫШКА БАГАЖНИКА",Left+W/2,Top+423,13,Soft,W-44,true);
+            Text("Совместим с любым обвесом",Left+W/2,Top+445,16,C.Pending() ? Sky : White,W-44,true);
+        }
+        else if (S.Id=="headlights" && Row<=3)
         {
             Box(Left+16,Top+410,W-32,50,Ink,.62f);
             Text("МЕНЯЮТСЯ ПАРОЙ",Left+W/2,Top+423,13,Soft,W-44,true);

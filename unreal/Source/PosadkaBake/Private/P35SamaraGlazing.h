@@ -2,6 +2,7 @@
 // Крышка хетчбэка несёт стекло, обогрев и очиститель одной группой.
 #pragma once
 #include "P35HeatedGlass.h"
+#include "P35SedanDeck.h"
 #include "../../Posadka35/PosadkaLineup.h"
 
 namespace PosadkaBake::SamaraGlazing
@@ -36,6 +37,14 @@ inline V3 TorpPane(double U,double V)
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     const bool Lift=Id!=13;
+    if (!Lift && (Panel==-1 || Panel==14))
+    {
+        for (std::size_t I=0;I<Parts.size();++I) if (Parts[I].Material==21)
+        {
+            SedanDeck::Joint{false}.Fold(Storage[I]);
+            Parts[I]=Storage[I].View(21);
+        }
+    }
     if (Panel!=-1 && Panel!=(Lift ? 14 : 0)) return true;
     auto Glass=Parts.size(),Trim=Glass;
     for (std::size_t K=0;K<Parts.size();++K)
@@ -73,6 +82,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
             return Sheet.At(I==0 ? S : I==1 ? 1.-X : I==2 ? 1.-S : X,
                             I==0 ? Y : I==1 ? T : I==2 ? 1.-Y : 1.-T,R.Height,Rubber);
         },true);
+    if (!Lift) SedanDeck::Joint{false}.Drain(M);
     Parts[Glass]=Pane.View(2);
     Parts[Trim]=M.View(1);
     return true;

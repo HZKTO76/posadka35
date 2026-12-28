@@ -45,6 +45,12 @@ inline constexpr std::array<Part,3> Parts{{
 using Setup=std::array<int,Parts.size()>;
 // Меняются парой. В кузовном комплекте по-прежнему только бамперы и решётка.
 inline constexpr Part Headlamps[]={{"headlights",5,3},{"headlights",6,3}};
+// Штатная крышка или крышка со спойлером. Смена комплекта её не затрагивает.
+inline constexpr Part RearWing{"spoiler",14,3};
+inline constexpr bool HasSpoiler(int Id)
+{
+    return Id==PosadkaLineup::Kalina || Id==13 || Id==PosadkaLineup::Ten;
+}
 inline constexpr const Part* ForPanel(int Panel)
 {
     for (const auto& P:Parts) if (P.Panel==Panel) return &P;
@@ -52,6 +58,7 @@ inline constexpr const Part* ForPanel(int Panel)
 }
 inline constexpr const Part* ForPanel(int Id,int Panel)
 {
+    if (HasSpoiler(Id) && Panel==RearWing.Panel) return &RearWing;
     if (Paired(Id))
         for (const auto& P:Headlamps) if (P.Panel==Panel) return &P;
     return ForPanel(Panel);

@@ -44,10 +44,12 @@ void CheckShop(const Catalog& Source,int Id)
     Init(F,Source,Id);
     auto& C=F.Menu;
     assert(C.HasBodyKit() && !C.CompactBody && C.BodyKitSection()==C.SectionOf("kit"));
-    const std::size_t Extra=PosadkaSamara::Paired(Id);
+    const std::size_t Pair=PosadkaSamara::Paired(Id);
+    const std::size_t Extra=Pair+PosadkaSamara::HasSpoiler(Id);
+    assert(C.SedanSpoiler()==PosadkaSamara::HasSpoiler(Id));
     assert(C.Slots.size()==11+Extra && C.Installed.size()==17+Extra && !C.Installed.contains("kit"));
     const auto* Optics=C.Find("headlights");
-    assert(bool(Optics)==bool(Extra) && C.Installed.count("headlights")==Extra);
+    assert(bool(Optics)==bool(Pair) && C.Installed.count("headlights")==Pair);
     if (Optics) assert(!Optics->Wheel() && Optics->Options.size()==3 && C.Installed.at("headlights")==0);
     assert(C.Find("kit")->Options.size()==3);
     if (Id==Kalina)
@@ -603,14 +605,15 @@ void Maximum(const Catalog& Source)
         Init(F,Source,Id);
         Select(F,"kit",2);
         if (PosadkaSamara::Paired(Id)) Select(F,"headlights",2);
+        if (PosadkaSamara::HasSpoiler(Id)) Select(F,"spoiler",2);
     }
     const auto Profile=F.Encode();
-    assert(Profile.starts_with("P35WHEELS 6\n"));
+    assert(Profile.starts_with("P35WHEELS 7\n"));
     FleetWheels Copy;
     assert(Profile.size()>1024 && Profile.size()<=FleetWheels::MaxBytes);
     assert(Copy.Restore(Profile) && Copy.Encode()==Profile);
     assert(!Copy.Restore(std::string(FleetWheels::MaxBytes+1,'x')) && Copy.Encode()==Profile);
-    std::cout<<"Samara style: 459 combinations, v1-v6, max profile "<<Profile.size()<<" bytes\n";
+    std::cout<<"Samara style: 459 combinations, v1-v7, max profile "<<Profile.size()<<" bytes\n";
 }
 }
 

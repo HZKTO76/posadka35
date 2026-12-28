@@ -499,6 +499,13 @@ Invoke-PosadkaImport 'meshes' "POSADKA_MESHES_OK $($Expected.Count)\b" @('-run=P
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }
+foreach ($Sedan in 'granit','vaz21099','vaz2110') {
+    if ($Sedan -eq 'granit' -and (Test-Path -LiteralPath "$Data\granit_source.json")) { continue }
+    foreach ($Style in 1,2) {
+        $WingMesh = 'SM_panel_{0}_14_style{1}.uasset' -f $Sedan,$Style
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\$WingMesh")
+    }
+}
 foreach ($Body in $FleetKg.Keys) {
     if ($Body -ne 'saray') { [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_drive_$Body.uasset") }
     if ($Body -eq 'saray' -or (Test-Path -LiteralPath "$Data\$($Body)_source.json")) { continue }

@@ -124,7 +124,7 @@ static std::vector<uint8_t> Read(const fs::path& File,std::vector<FSection>& Par
 
 static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={},
                         const std::vector<FSection>* Steering=nullptr,bool Traffic=false,int Version=-1,int Panel=-1,
-                        bool Expedition=false,const PosadkaSamara::Setup& Kit={},int Headlights=0)
+                        bool Expedition=false,const PosadkaSamara::Setup& Kit={},int Headlights=0,int Spoiler=0)
 {
     std::vector<FSection> Parts;
     const auto Bytes=Read(File,Parts);
@@ -304,6 +304,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
             for (std::size_t I=0;I<Kit.size();++I)
                 if (Panel==PosadkaSamara::Parts[I].Panel) Style=Kit[I];
         if (Panel==5 || Panel==6) Style=Headlights;
+        if (Panel==PosadkaSamara::RearWing.Panel) Style=Spoiler;
         if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;
@@ -371,11 +372,19 @@ int main(int argc,char** argv)
     const bool Expedition=argc==6 && std::string_view(argv[5])=="--expedition";
     PosadkaSamara::Setup Kit{};
     if (Expedition && Version!=PosadkaNiva::Model) return 1;
-    int Headlights=-1;
+    int Headlights=-1,Spoiler=-1;
     bool HasKit=false;
     for (int N=5;!Expedition && N<argc;++N)
     {
         const std::string_view Option=argv[N],Lamps="--headlights=";
+        constexpr std::string_view Wing="--spoiler=";
+        if (Option.starts_with(Wing))
+        {
+            if (!PosadkaSamara::HasSpoiler(Version) || Spoiler!=-1 || Option.size()!=Wing.size()+1) return 1;
+            Spoiler=Option.back()-'0';
+            if (Spoiler<0 || Spoiler>=PosadkaSamara::RearWing.Count) return 1;
+            continue;
+        }
         if (Option.starts_with(Lamps))
         {
             if (!PosadkaSamara::Paired(Version) || Headlights!=-1 || Option.size()!=Lamps.size()+1) return 1;
@@ -439,7 +448,7 @@ int main(int argc,char** argv)
         }
         for (int K=0;K<15;++K)
             Reversed+=Inspect(Root/"panels"/(Name+"_"+std::to_string(K)+".p35"),Model,Out,nullptr,false,
-                              Version,K,Expedition,Kit,std::max(Headlights,0));
+                              Version,K,Expedition,Kit,std::max(Headlights,0),std::max(Spoiler,0));
         if (Model)
             for (bool Traffic:{false,true})
                 Reversed+=Inspect(Meshes/(Name+".p35"),Model,{},&Steering,Traffic,!Traffic && (Version==PosadkaLineup::Fifteen || PosadkaLineup::TenFamily(Version) || Version==18 || Version==19) ? Version : -1);

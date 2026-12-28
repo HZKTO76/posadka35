@@ -250,6 +250,9 @@ void APosadkaMode::SaveFleet(bool Body,bool Wheels)
         if (Menu.Current().Id=="lashes")
             SaveStatus=WheelsOK ? (Menu.Installed.at("lashes") ? TEXT("Реснички установлены") : TEXT("Реснички сняты")) :
                                    TEXT("Ошибка записи. Реснички изменены до выхода из игры");
+        else if (Menu.Current().Id=="spoiler" && Menu.SedanSpoiler())
+            SaveStatus=WheelsOK ? (Menu.Installed.at("spoiler") ? TEXT("Спойлер установлен") : TEXT("Спойлер снят")) :
+                                   TEXT("Ошибка записи. Спойлер изменён до выхода из игры");
         else if (Menu.Current().Id=="headlights")
             SaveStatus=WheelsOK ? TEXT("Блок-фары сохранены") : TEXT("Ошибка записи. Блок-фары изменены до выхода из игры");
         else SaveStatus=WheelsOK ? TEXT("Обвес сохранён") : TEXT("Ошибка записи. Обвес изменён до выхода из игры");

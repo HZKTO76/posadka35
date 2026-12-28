@@ -1674,6 +1674,39 @@ void APosadkaMode::CheckWorld()
                 Error=TEXT("Не совпал каталог передней оптики");
                 return;
             }
+            if (Menu.SedanSpoiler()!=PosadkaSamara::HasSpoiler(I))
+            {
+                Error=TEXT("Не совпал каталог спойлеров седана");
+                return;
+            }
+            if (Menu.SedanSpoiler())
+            {
+                const auto& Slot=PosadkaSamara::RearWing;
+                const int32 Section=Menu.SectionOf(Slot.Id);
+                if (Section<0) { Error=TEXT("Нет раздела спойлеров"); return; }
+                auto* Lid=FleetPanels[Slot.Panel-1];
+                for (const int32 StyleId:{1,2,0})
+                {
+                    Menu.Focus(Section);
+                    Menu.Pick(StyleId);
+                    for (const bool Compare:{false,true,false})
+                    {
+                        Menu.Comparing=Compare;
+                        SyncStyle();
+                        if (!Error.IsEmpty()) return;
+                        const auto Key=PosadkaSamara::Asset(I,Slot.Panel,Compare ? Menu.Installed.at(Slot.Id) : StyleId);
+                        if (!Lid || Lid!=FleetPanels[Slot.Panel-1] || Lid->GetAttachParent()!=Car->Body ||
+                            Lid->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(Key.c_str())))
+                        {
+                            Error=TEXT("Не совпали крышка или крепление при примерке спойлера");
+                            return;
+                        }
+                    }
+                    Menu.Close();
+                    SyncStyle();
+                    if (!Error.IsEmpty()) return;
+                }
+            }
             if (Menu.PairedHeadlights())
             {
                 const int32 Section=Menu.SectionOf("headlights");

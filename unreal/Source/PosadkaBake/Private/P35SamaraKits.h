@@ -11,6 +11,9 @@
 #include "P35TenFront.h"
 #include "P35TwelveRear.h"
 #include "P35Kalina.h"
+#include "P35KalinaAero.h"
+#include "P35TenAero.h"
+#include "P35SamaraAero.h"
 
 namespace PosadkaBake::SamaraKits
 {
@@ -22,7 +25,7 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     if (!Style) return true;
     const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
-    if (Id==PosadkaLineup::Kalina) return Kalina::Build(Panel,Parts,Storage,Style);
+    if (Id==PosadkaLineup::Kalina && Panel!=PosadkaSamara::RearWing.Panel) return Kalina::Build(Panel,Parts,Storage,Style);
     const auto Find=[&](unsigned Mat)
     {
         return std::size_t(std::find_if(Parts.begin(),Parts.end(),[=](const FSection& P)
@@ -31,6 +34,18 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     const bool Torp=PosadkaLineup::Samara2(Id);
     const auto Trim=Find(1);
     if (Trim>=Parts.size()) return false;
+    if (Panel==PosadkaSamara::RearWing.Panel)
+    {
+        const auto Paint=Find(Id==PosadkaLineup::Kalina ? 22 : 21);
+        if (Paint>=Parts.size()) return false;
+        auto& Skin=Storage[Paint];
+        auto& Hardware=Storage[Trim];
+        const bool Ok=Id==PosadkaLineup::Kalina ? KalinaAero::Build(Style,Skin,Hardware) :
+            Id==PosadkaLineup::Ten ? TenAero::Build(Style,Skin,Hardware) : SamaraAero::Build(Style,Skin,Hardware);
+        if (!Ok) return false;
+        for (auto I:{Paint,Trim}) Parts[I]=Storage[I].View(Parts[I].Material);
+        return true;
+    }
     if (PosadkaLineup::TenFamily(Id))
     {
         if (Panel==5 || Panel==6)

@@ -2,6 +2,7 @@
 // периметру от середины кормы, H — по высоте центрального сечения.
 #pragma once
 #include "P35TenBody.h"
+#include "P35SedanDeck.h"
 
 namespace PosadkaBake::TenBoot
 {
@@ -200,7 +201,7 @@ struct Press
         }
     }
 
-    void Build(int Panel)
+    void Build(int Panel,bool Hatch=false)
     {
         Vintage::Remove(Paint,PriorPanel);
         Vintage::Remove(Trim,PriorTrim);
@@ -213,11 +214,14 @@ struct Press
                 JointEdge(S,false);
             }
             for (auto& V:Paint.Vertices) Shoulder(V);
+            if (!Hatch) SedanDeck::Joint{true}.Drain(Trim);
         }
         if (Panel!=0)
         {
+            const auto Start=Paint.Vertices.size();
             Section(-Joint+Gap,Joint-Gap,60);
             for (int S:{-1,1}) JointEdge(S,true);
+            if (!Hatch) SedanDeck::Joint{true}.Fold(Paint,Start);
         }
     }
 };

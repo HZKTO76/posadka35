@@ -34,11 +34,15 @@ void APosadkaMode::WorkshopInput(float Dt)
     if (Moved) PinPointer=FVector2D(X,Y);
     const bool OtherSide=FMath::Sin(Rig.Pose().Yaw)>1e-6;
     if (!Down) bOrbiting = bComparingMouse = bSlidingOpacity = false;
+    const auto PointerCard=[&]
+    {
+        return PosadkaStyle::Card{W/Unit,H/Unit,X/Unit,Y/Unit,Car->NeedsRepair(),bBenchEnabled,
+                                  PartCursor.Active(),-1,Variant,CanPaintBody(),Reveal.Part};
+    };
     PosadkaStyle::Hit Hit;
     if (Pointer && Press(EKeys::LeftMouseButton))
     {
-        Hit = PosadkaStyle::Card{W/Unit,H/Unit,X/Unit,Y/Unit,Car->NeedsRepair(),bBenchEnabled,
-                                 PartCursor.Active(),-1,Variant,CanPaintBody(),Reveal.Part}.Pick(Menu);
+        Hit=PointerCard().Pick(Menu);
         if (Hit.Command==Act::None && !Menu.Editing && Menu.PinMode)
         {
             const int I=PosadkaPins::Pick(Marks,X/Unit,Y/Unit);
@@ -73,7 +77,9 @@ void APosadkaMode::WorkshopInput(float Dt)
     if (WheelUp || WheelDown)
     {
         if (Menu.Listing) A = WheelUp ? Act::PrevSlot : Act::NextSlot;
-        else if (Menu.Editing && !Menu.Magnified && Pointer && (Menu.Gallery() ? Y/Unit>H/Unit-190 : X/Unit<472)) A = WheelUp ? Act::PrevOption : Act::NextOption;
+        else if (Menu.Editing && !Menu.Magnified && Pointer &&
+                 (Menu.Gallery() ? Y/Unit>H/Unit-190 : (X/Unit<472 || PointerCard().OverQuickParts(Menu))))
+            A=WheelUp ? Act::PrevOption : Act::NextOption;
         else
         {
             if (!Menu.Editing) { WheelMode.Reset(); PartCursor.Release(); }
@@ -218,6 +224,12 @@ void APosadkaMode::WorkshopInput(float Dt)
     }
     if (Menu.Editing)
     {
+        if (Menu.QuickParts())
+        {
+            const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
+            for (int32 N=0;N<int32(Menu.Current().Options.size());++N)
+                if (Press(Keys[N])) { A=Act::PickOption; Hit.Row=N; break; }
+        }
         if (Press(EKeys::BackSpace)) A = Menu.Listing ? Act::List : Act::Close;
         else if (Press(EKeys::I) && Menu.Detail().Dist>0 && !Menu.Comparing) A=Act::Magnify;
         else if (Menu.HasBodyKit() && !Menu.Current().Wheel() && !Menu.Listing && Press(EKeys::Delete))
@@ -324,7 +336,7 @@ void APosadkaMode::WorkshopInput(float Dt)
         Rig.Look(ReturnView);
         return;
     }
-    const bool Cycle = A == Act::PrevOption || A == Act::NextOption;
+    const bool Cycle = A == Act::PrevOption || A == Act::NextOption || A == Act::PickOption;
     const bool Axle = A==Act::All || A==Act::Front || A==Act::Rear || A==Act::NextAxle;
     const bool Inspect=A==Act::Magnify || A==Act::Inspect || A==Act::NextView || A==Act::Zones;
     if (!Cycle && !Axle && !Inspect && A!=Act::Open && A!=Act::OpenWheels && A!=Act::OpenWrap &&
