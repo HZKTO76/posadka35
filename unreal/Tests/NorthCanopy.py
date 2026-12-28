@@ -126,14 +126,16 @@ def positions(file):
     return result
 
 
-def static_pairs(tree,scene):
+def static_pairs(tree,scene,margin=0.):
     """Conservative count of projected triangle overlaps in 3D.
 
     Test both face normals and all nine edge cross products. Nearly
     degenerate and coplanar cases may be flagged for review. Count the
     whole leaf cards, even if some of the texture is transparent.
+    A nonnegative margin bounds arbitrary vertex displacement in metres.
     """
-    lo,hi=tree.min(1),tree.max(1)
+    check(math.isfinite(margin) and margin>=0.,'invalid displacement margin')
+    lo,hi=tree.min(1)-margin,tree.max(1)+margin
     region=scene[((scene.max(1)>=lo.min(0))&(scene.min(1)<=hi.max(0))).all(-1)]
     count=0
     for first in range(0,len(region),32):
@@ -151,7 +153,10 @@ def static_pairs(tree,scene):
         vec=np.stack(axes,axis=1)
         lhs=(a[:,None]*vec[:,:,None]).sum(-1)
         rhs=(b[:,None]*vec[:,:,None]).sum(-1)
-        count+=int(((lhs.max(-1)>=rhs.min(-1)-1.e-8)&(rhs.max(-1)>=lhs.min(-1)-1.e-8)).all(-1).sum())
+        # A displacement of length r can move a projection by r*|axis|.
+        # A static separating axis with a larger gap still separates all poses.
+        pad=1.e-8+margin*np.linalg.norm(vec,axis=-1) if margin else 1.e-8
+        count+=int(((lhs.max(-1)>=rhs.min(-1)-pad)&(rhs.max(-1)>=lhs.min(-1)-pad)).all(-1).sum())
     return count
 
 

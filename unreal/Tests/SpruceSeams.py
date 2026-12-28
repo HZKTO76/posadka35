@@ -159,16 +159,23 @@ def geometry(new,old,level):
     check(np.max(abs(uv[stem,0]-np.linspace(0.,2.,sides+1)))<1.e-6,'stem wrap')
     check(np.max(abs(uv[stem,1]-(1.-p[stem,2]/90.)))<2.e-6,'stem height')
     results = []
-    for rings in limbs:
-        check(2<=len(rings)<=4 and len(set(map(len,rings)))==1,'limb topology')
+    # Seven low snags alternate with their prongs. The new five-ring
+    # profile keeps a circular base and the same encoded wrap contract.
+    for index,rings in enumerate(limbs):
+        collar = level=='Near' and index in range(0,14,2)
+        check((len(rings)==5 if collar else 2<=len(rings)<=4) and len(set(map(len,rings)))==1,
+              'limb topology')
         rows = np.array(rings)
         first = p[rows[0,:-1]]
         radius = np.linalg.norm(first-first.mean(0),axis=1)
         check(np.ptp(radius)<.0002,'non-circular limb root')
         # Root radius comes from positions, independent of UV or alpha.
         span = min(.75,2.*np.pi*radius.mean()/62.)
-        expected = int(np.floor(span*255.+.5))
-        check(0<expected<=192 and np.all(alpha[rows]==expected),'wrong packed width')
+        # P35M positions are float32. A reconstructed radius can cross a
+        # half-code boundary by < 0.0001 even when the double was rounded correctly.
+        expected = int(alpha[rows[0,0]])
+        check(0<expected<=192 and abs(span*255.-expected)<=.5001 and
+              np.all(alpha[rows]==expected),'wrong packed width')
         fraction = np.linspace(0.,1.,rows.shape[1])
         check(abs(uv[rows,0]-fraction).max()<1.e-6,'limb angle')
         axial = p[rows[:,:-1]].mean(1)

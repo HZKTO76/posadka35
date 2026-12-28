@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Основания веток и запас на ветер](Docs/Handoff/SpruceCollar.md)** · `codex/ue56-spruce-collars` от `f903965`. [Три пары Blender](Docs/Handoff/Kharovsk/SpruceCollar/Collar.jpg). Далее проверить сопряжение с грунтом, кромку дороги и дальний план на Молодёжной по подтверждённым источникам. В UE проверить тангенсы, тени, движение и цену трёх LOD.
+
 **[Кора елей](Docs/Handoff/SpruceBark.md)** · `codex/ue56-spruce-bark` от `ad9144e`. [Крупные планы Blender](Docs/Handoff/Kharovsk/SpruceBark/Bark.jpg). Далее исправить геометрию стыка нижнего сучка со стволом и проверить фактические тангенсы UE.
 
 **[Свет в кроне](Docs/Handoff/SpruceLight.md)** · `codex/ue56-spruce-light` от `842c892`. [Три ракурса и два состояния хвои в Blender](Docs/Handoff/Kharovsk/SpruceLight/Light.jpg). Далее устранить швы коры. В движке проверить ветви на просвет, ветер и исчезновение на 310–390 м.
