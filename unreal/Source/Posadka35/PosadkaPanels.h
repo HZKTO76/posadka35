@@ -1117,8 +1117,11 @@ public:
         const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,NarrowBar() ? 18. : 32.} :
             Wing && !FreeTip ? Point{100.*R.Z+13.,25.,100.*R.Y+10.} : Point{};
         // Учитываем закруглённые концы бампера и утопленную часть арки.
+        const auto Local=Part.Metal.Prepare(!Part.Axis.Mode);
+        Sheet::Offsets CoverOffsets;
+        if (Fit.Joined) CoverOffsets=Parts[1].Metal.Prepare(!Parts[1].Axis.Mode);
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
-            [&](Point P,Point D){return Surface(I,Fit,P,D);},
+            [&](Point P,Point D){return Surface(I,Fit,P,D,&Local,Fit.Joined ? &CoverOffsets : nullptr);},
             Cover,I==1,Loaded,Wing ? Fit.Wheels[I-6].Pull : 0.);
     }
 private:
@@ -1135,7 +1138,8 @@ private:
         Free[I].Remaining=.115-Age;
         return true;
     }
-    static PosadkaDamage::Point BendSheet(const Panel& Part,PosadkaDamage::Point P,PosadkaDamage::Point Base)
+    static PosadkaDamage::Point BendSheet(const Panel& Part,PosadkaDamage::Point P,PosadkaDamage::Point Base,
+                                          const Sheet::Offsets* Cached=nullptr)
     {
         const Vec Q={-.01*P.Y,.01*P.Z,.01*P.X};
         double Weight=1.;
@@ -1145,7 +1149,7 @@ private:
             const double T=std::clamp((Q-Bolt.At).Squared()/(.16*.16),0.,1.);
             Weight=std::min(Weight,T*(2.-T));
         }
-        const Vec V=Part.Metal.Correction(Q,!Part.Axis.Mode)*(100.*Weight);
+        const Vec V=Part.Metal.Correction(Q,!Part.Axis.Mode,Cached)*(100.*Weight);
         auto D=Base+PosadkaDamage::Point{V.Z,-V.X,V.Y};
         D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
         return D;
@@ -1494,9 +1498,10 @@ private:
         const auto Rigid=Fit.Shift+Delta+Turn.Cross(Delta)*(1./(2.+Fit.Across.Y));
         return Base+(Rigid-Base)*Weight;
     }
-    Point Surface(int I,const Contact& Fit,Point P,Point Base) const
+    Point Surface(int I,const Contact& Fit,Point P,Point Base,
+                  const Sheet::Offsets* Local=nullptr,const Sheet::Offsets* CoverOffsets=nullptr) const
     {
-        auto D=BendSheet(Parts[I],P,Base);
+        auto D=BendSheet(Parts[I],P,Base,Local);
         if (I==1)
         {
             D=Bracket(Fit,P,D);
@@ -1551,7 +1556,7 @@ private:
                     V=V+P;
                     return R.Origin*100.+R.Apply({-V.Y,V.Z,V.X});
                 };
-                const Vec Gap=Place(Fit.Cover,BendSheet(Parts[1],P,Base))-Place(Fit.Wing,D);
+                const Vec Gap=Place(Fit.Cover,BendSheet(Parts[1],P,Base,CoverOffsets))-Place(Fit.Wing,D);
                 const Vec N={I==6 ? .6:-.6,0.,.8};
                 const double Depth=std::min(0.,Gap.Dot(N)-std::min(1.8,.35*Norm(Gap)));
                 const Vec Push=N*(Depth*W);

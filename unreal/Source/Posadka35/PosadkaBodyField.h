@@ -261,8 +261,21 @@ private:
         const double Wing=1.235+.035*std::clamp((Pull-9.)/9.2,0.,1.);
         const double Limit=Wheel ? (PlateSeat ? 1.25 : Wing) : 1.31;
         constexpr Point A{Spacing.X,0.,0.},B{0.,Spacing.Y,0.},C{0.,0.,Spacing.Z};
+        // Повторный проход нужен только вдоль рёбер изменённых узлов.
+        // Ребро и его диагонали проверяются от нижнего угла одной
+        // из восьми прилегающих ячеек. У нулевой строки есть запас.
+        static_assert(Width<=32);
+        std::uint32_t Dirty[(Height+1)*Depth+1];
+        for (auto& Row:Dirty) Row=~std::uint32_t{};
         const auto Move=[&](int I,Point P)
         {
+            const int Row=I/Width+Depth+1;
+            const auto Bit=std::uint32_t{1}<<(I%Width);
+            const auto Mask=Bit|(Bit>>1);
+            Dirty[Row]|=Mask;
+            Dirty[Row-1]|=Mask;
+            Dirty[Row-Depth]|=Mask;
+            Dirty[Row-Depth-1]|=Mask;
             // Свободный ход листа 15 см. При упоре в колесо торец
             // облицовки разгибается ещё на 11 см. Крыло дополнительно
             // следует за боковым смещением нагруженной стойки.
@@ -301,6 +314,10 @@ private:
             const int X=Pass%2 ? X1+X0-I:I,Y=Pass%2 ? Y1+Y0-J:J,Z=Pass%2 ? Z1+Z0-K:K;
             if (PlateSeat && Y>=SeatStart && Y<SeatEnd) continue;
             const int N=Offset(X,Y,Z);
+            auto& Row=Dirty[N/Width+Depth+1];
+            const auto Bit=std::uint32_t{1}<<X;
+            if (!(Row&Bit)) continue;
+            Row&=~Bit;
             if (X<X1) Pair(N,N+1,A);
             if (Y<Y1) Pair(N,N+Width,B);
             if (Z<Z1) Pair(N,N+Width*Depth,C);
@@ -331,6 +348,7 @@ private:
     // распределяет поправку между четырьмя узлами без переноса центра.
     void KeepOrientation(const Field& Shared,bool Wheel,bool PlateSeat,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
     {
+        if (X0>=X1 || Y0>=Y1 || Z0>=Z1) return;
         constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
         const double Margin=(Wheel ? (PlateSeat ? .18 : .09) : PlateSeat ? .08 : .035)*Reference;
         const double Limit=(Wheel ? (PlateSeat ? .24 : .145) : PlateSeat ? .125 : .07)*Reference;
@@ -380,15 +398,22 @@ private:
                 // Если все восемь углов устойчивы, считаем шесть рёбер
                 // и четыре общие нормали ровно один раз. Иначе полная
                 // проверка ниже учтёт смещение ребра после каждой поправки.
-                if (X>X0 && X<X1 && Y>Y0 && Y<Y1 && Z>Z0 && Z<Z1)
+                // На границе используем единственное существующее ребро
+                // для обеих проверок вдоль соответствующей оси.
                 {
                     const auto O=Texels[N].Vector();
-                    const auto Left=Point{Spacing.X,0,0}+(O-Texels[N-1].Vector());
-                    const auto Right=Point{Spacing.X,0,0}+(Texels[N+1].Vector()-O);
-                    const auto Front=Point{0,Spacing.Y,0}+(O-Texels[N-Width].Vector());
-                    const auto Back=Point{0,Spacing.Y,0}+(Texels[N+Width].Vector()-O);
-                    const auto Top=Point{0,0,Spacing.Z}+(Texels[N+Width*Depth].Vector()-O);
-                    const auto Bottom=Point{0,0,Spacing.Z}+(O-Texels[N-Width*Depth].Vector());
+                    auto Left=X==X0 ? Point{} : Point{Spacing.X,0,0}+(O-Texels[N-1].Vector());
+                    auto Right=X==X1 ? Point{} : Point{Spacing.X,0,0}+(Texels[N+1].Vector()-O);
+                    auto Front=Y==Y0 ? Point{} : Point{0,Spacing.Y,0}+(O-Texels[N-Width].Vector());
+                    auto Back=Y==Y1 ? Point{} : Point{0,Spacing.Y,0}+(Texels[N+Width].Vector()-O);
+                    auto Top=Z==Z1 ? Point{} : Point{0,0,Spacing.Z}+(Texels[N+Width*Depth].Vector()-O);
+                    auto Bottom=Z==Z0 ? Point{} : Point{0,0,Spacing.Z}+(O-Texels[N-Width*Depth].Vector());
+                    if (X==X0) Left=Right;
+                    if (X==X1) Right=Left;
+                    if (Y==Y0) Front=Back;
+                    if (Y==Y1) Back=Front;
+                    if (Z==Z0) Bottom=Top;
+                    if (Z==Z1) Top=Bottom;
                     const auto Check=[&](Point Normal)
                     {
                         return Left.Dot(Normal)>=Margin && Right.Dot(Normal)>=Margin;

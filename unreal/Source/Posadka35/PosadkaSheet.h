@@ -148,7 +148,36 @@ private:
         if (Kind>=6) return {Center.X<0. ? -1. : 1.,0,0};
         return {0,0,Kind==2 ? -1. : 1.};
     }
-    Vec Sample(Vec P,bool Local,bool Held) const
+    // В поле каркаса уже есть общий ход опор закреплённого листа.
+    // При Local добавляем лишь собственный изгиб и остаточное смятие.
+    Vec OffsetAt(int K,bool Local,bool Held) const
+    {
+        const auto& N=Nodes[K];
+        const Vec Warp=N.Pos-N.Rest;
+        const Vec Normal=Out(K);
+        const Vec Crease=Normal*N.Fold;
+        if (!Local) return Warp+Crease;
+        const Vec Bend=Warp-N.Drive;
+        const double Height=Bend.Dot(Normal);
+        const Vec Slide=Bend-Normal*Height;
+        // Ограничиваем сдвиг вдоль панели, чтобы при разрыве связи
+        // не вытянуть соседнюю ячейку сквозь место удара.
+        const double Limit=Held ? .018 : .035;
+        const double Travel=Held ? .05 : .085;
+        return Slide*(Limit/std::sqrt(Limit*Limit+Slide.Squared()))+
+            Normal*std::clamp(Height,-Travel,Travel)+Crease;
+    }
+public:
+    using Offsets=std::array<Vec,A*B>;
+    // Смещения 45 опор постоянны, пока строится поле одной панели.
+    Offsets Prepare(bool Held) const
+    {
+        Offsets D;
+        for (int K=0;K<A*B;++K) D[K]=OffsetAt(K,true,Held);
+        return D;
+    }
+private:
+    Vec Sample(Vec P,bool Local,bool Held,const Offsets* Cached=nullptr) const
     {
         const double U=Kind>=6 && Kind!=12 ? (P.Z-Center.Z)/Half.Z : (P.X-Center.X)/Half.X;
         double V=Kind==0 ? (P.Z-Center.Z)/Half.Z : (P.Y-Center.Y)/Half.Y;
@@ -168,25 +197,7 @@ private:
         }
         const double X=std::clamp(.5+.5*U,0.,1.)*(A-1),Y=std::clamp(.5+.5*V,0.,1.)*(B-1);
         const int I=std::min(A-2,int(X)),J=std::min(B-2,int(Y));
-        // У закреплённого листа общий ход опор уже приходит из поля
-        // каркаса. Добавляем лишь собственный изгиб и остаточное смятие.
-        const auto D=[&](int K)
-        {
-            const auto& N=Nodes[K];
-            const Vec Warp=N.Pos-N.Rest;
-            const Vec Normal=Out(K);
-            const Vec Crease=Normal*N.Fold;
-            if (!Local) return Warp+Crease;
-            const Vec Bend=Warp-N.Drive;
-            const double Height=Bend.Dot(Normal);
-            const Vec Slide=Bend-Normal*Height;
-            // Ограничиваем сдвиг вдоль панели, чтобы при разрыве связи
-            // не вытянуть соседнюю ячейку сквозь место удара.
-            const double Limit=Held ? .018 : .035;
-            const double Travel=Held ? .05 : .085;
-            return Slide*(Limit/std::sqrt(Limit*Limit+Slide.Squared()))+
-                Normal*std::clamp(Height,-Travel,Travel)+Crease;
-        };
+        const auto D=[&](int K){return Cached ? (*Cached)[K] : OffsetAt(K,Local,Held);};
         const auto Row=[&](int K){return D(K)*(I+1.-X)+D(K+1)*(X-I);};
         Vec Result=Row(I+J*A)*(J+1.-Y)+Row(I+(J+1)*A)*(Y-J);
         if (Local && Held)
@@ -200,7 +211,10 @@ private:
     }
 public:
     Vec Delta(Vec P) const { return Sample(P,false,false); }
-    Vec Correction(Vec P,bool Held) const { return Sample(P,true,Held); }
+    Vec Correction(Vec P,bool Held,const Offsets* Cached=nullptr) const
+    {
+        return Sample(P,true,Held,Cached);
+    }
     unsigned Version() const { return Revision; }
     Vec Rest(int I) const { return Nodes[I].Rest; }
     int Size() const {return Used ? int(Nodes.size()):0;}
