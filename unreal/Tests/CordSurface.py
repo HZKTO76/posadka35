@@ -61,10 +61,10 @@ def normals(tris):
     return np.cross(c-a, b-a)
 
 
-def footprint(points, faces, down, angle, side, flange, stamped):
+def footprint(points, faces, down, angle, side, flange, stamped, clearance):
     # Compare the compressed outer skin to its own unloaded geometry.
     # Turns at the shoulder are reported even where the fold hides them.
-    floor = flange+.35
+    floor = flange+clearance
     chosen = faces[(points[:, [0, 2]] @ down)[faces].max(axis=1) > flange-4.6]
     used, index = np.unique(chosen, return_inverse=True)
     index = index.reshape(-1, 3)
@@ -78,7 +78,7 @@ def footprint(points, faces, down, angle, side, flange, stamped):
     return int((~valid).sum()), int(turns.sum()), round(abs(height.max()-floor)*10., 7), int(contact.sum())
 
 
-def inspect(row, before, after, angle):
+def inspect(row, before, after, angle, clearance=.35):
     name, slot, ink = row['name'], int(row['slot']), int(row['print_slot'])
     side, flange = int(row['side']), float(row['flange'])
     old, new = list(parts(before)), list(parts(after))
@@ -186,7 +186,7 @@ def inspect(row, before, after, angle):
 
     # Open in the air, unseated outer bead, both signs of slip, then a
     # loaded contact patch. Compression can flatten the projected opening.
-    span = max(0., h-.35)
+    span = max(0., h-clearance)
     vertex, index = np.unique(new_faces, return_inverse=True)
     index = index.reshape(-1, 3)
     points = np.concatenate([top, foot, anchor, q[vertex]])
@@ -211,7 +211,7 @@ def inspect(row, before, after, angle):
         max_gap = max(max_gap, np.linalg.norm(a-c, axis=1).max())
         collapsed += np.sum(np.linalg.norm(a-b, axis=1) < .01)
     seat = abs(top[:, 1]-height(casing, top[:, [0, 2]])).max()
-    flat, rotated, gap, contact = footprint(q, f[tags == 255], radial, angle, side, flange, mat == 1)
+    flat, rotated, gap, contact = footprint(q, f[tags == 255], radial, angle, side, flange, mat == 1, clearance)
     ok = (seat < .35 and max(edge, end, axial) < .001 and abs(thick-.46).max() < .001 and
           intact and not blocked and not (wrong or skin_wrong or ink_wrong) and
           min_depth > .01 and max_gap < .001 and not (zero or collapsed or turned or folded) and
@@ -228,7 +228,13 @@ def main():
     parser.add_argument('cut', type=Path)
     parser.add_argument('--angle', type=float, default=0., help='puncture angle in local radians')
     parser.add_argument('--name', help='inspect a single tyre')
+    parser.add_argument('--runtime', action='store_true',
+                        help='use actual maximum drop instead of 4 mm extra compression')
     args = parser.parse_args()
+    # PosadkaTyreDamage::Collapse limits DropCM to 28.08-(Flange+.35).
+    # TYRE_CONTACT places the unloaded tread at 28.48. Keep the legacy
+    # stress test as default for comparisons with earlier exports.
+    clearance = .35+(.40 if args.runtime else 0.)
     with (args.source/'tyres.csv').open() as file:
         rows = [r for r in csv.DictReader(file) if not args.name or r['name'] == args.name]
     if not rows or (not args.name and (len(rows) != 132 or len({r['name'] for r in rows}) != 132)):
@@ -242,7 +248,7 @@ def main():
     for row in rows:
         filename = row['name']+'.p35'
         try:
-            result = inspect(row, args.source/'mesh'/filename, args.cut/filename, args.angle)
+            result = inspect(row, args.source/'mesh'/filename, args.cut/filename, args.angle, clearance)
         except (ValueError, OSError) as error:
             print(filename, error, file=sys.stderr)
             continue
