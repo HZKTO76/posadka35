@@ -862,6 +862,7 @@ bool APosadkaMode::CheckFleetWheels()
     const auto Check=[this](int32 Mask,int32 RearSize=0)
     {
         SyncWheels();
+        if (!Car->CheckWheelLinks(Mask)) return false;
         const int32 ModifiedAxles=(Mask&1)+(Mask>>1);
         const int32 OriginalHubs=FleetWheels.Menu.FactoryHubs ? 2*(2-ModifiedAxles) : 0;
         const bool SeparateTyre=Car->SplitWheels();
@@ -1114,6 +1115,7 @@ void APosadkaMode::SyncWheels()
         else Car->Drive.Tyres.RimRadius[Axle]=0.;
     }
     for (int32 K=0;K<4;++K) Car->FitTyre(K);
+    Car->SyncWheelLinks();
 }
 
 void APosadkaMode::SyncStyle()

@@ -335,6 +335,7 @@ void APosadkaCar::Repair()
         SetMount(I,Rest[I]);
     }
     BindDamage();
+    SyncWheelLinks();
 }
 
 bool APosadkaCar::TestDamage()

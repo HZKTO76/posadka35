@@ -16,6 +16,7 @@
 #include "PosadkaTyreShreds.h"
 #include "PosadkaCar.generated.h"
 
+struct FPosadkaLinkCache;
 class UPosadkaHero;
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -146,6 +147,11 @@ private:
     void StepTread(const FVector& Position,uint32 Lost);
     void DrawTread();
     void ClearTread();
+    UPROPERTY(Transient) UProceduralMeshComponent* WheelLinks=nullptr;
+    TSharedPtr<FPosadkaLinkCache> LinkCache;
+    void ClearWheelLinks();
+    void SyncWheelLinks();
+    bool CheckWheelLinks(int32 ChangedAxles);
     PosadkaStance::Fit ClearanceMap;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);
