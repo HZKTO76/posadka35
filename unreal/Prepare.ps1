@@ -283,8 +283,8 @@ foreach ($Texture in $Textures.Keys) {
 
 # Vinyl is referenced by the tuning menu, not by materials.json. The export
 # index fixes both names, so two options cannot share or swap references.
-function Assert-PosadkaVinylPng([string]$Name, [int]$Width, [int]$Height) {
-    $Path = "$Data\textures\$Name.png"
+function Assert-PosadkaVinylPng([string]$Name, [int]$Width, [int]$Height, [string]$Folder = "$Data\textures") {
+    $Path = "$Folder\$Name.png"
     [void](Get-PosadkaInputSize $Path)
     $Bytes = [IO.File]::ReadAllBytes((Convert-Path -LiteralPath $Path))
     # PNG signature, IHDR with big-endian dimensions and 8-bit RGBA, then a complete IEND.
@@ -390,6 +390,17 @@ for ($i = 0; $i -lt $Wrap[0].options.Count; $i++) {
     Assert-PosadkaWrapTexture $Option.thumb ('t_wrapcard_{0:D2}' -f $i) 384 288
 }
 
+# The first 23 tiles in the wheel atlas use the slot order. The rest are stock designs.
+Assert-PosadkaVinylPng 't_rimcards' 2048 1024 "$PSScriptRoot\Content\Python\Workshop"
+Assert-PosadkaVinylPng 't_rimmarks' 1024 256 "$PSScriptRoot\Content\Python\Workshop"
+$Rims = @($World.vehicles[0].custom.slots | Where-Object { $_.id -ceq 'rims' })
+if ($Rims.Count -ne 1 -or $Rims[0].options.Count -ne 23) { throw 'Expected 23 rim designs' }
+for ($i = 0; $i -lt 23; $i++) {
+    if ($Rims[0].options[$i].bySize[2][1] -cne "mod_rims_${i}_s2_r") {
+        throw "The rim order changed at $i. Rebuild the wheel atlas."
+    }
+}
+
 # One 512x512 A8 mask per catalogue entry, in the same order as the 16x8 HUD grid.
 Assert-PosadkaVinylPng 't_stamps' 2048 1024
 Assert-PosadkaVinylPng 't_clear' 4 4
@@ -479,6 +490,8 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
     }
 }
 Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$($Materials.Count)\b" @('-run=pythonscript', "-script=$Script")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimcards.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimmarks.uasset")
 if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uasset") -or
     -not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\Materials\M_Road.uasset")) {
     throw 'Weather collection or road material is missing.'

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" width="1024" height="256" fill="#fbfdff" fill-rule="evenodd">
+  <title>Волгра и Ярков</title>
+  <defs>
+    <path id="ve" d="M0 0H48Q62 0 62 12V23Q62 30 54 32Q64 34 64 42V54Q64 66 50 66H0ZM17 14V26H42Q45 26 45 23V17Q45 14 42 14ZM17 39V52H43Q47 52 47 49V42Q47 39 43 39Z"/>
+    <path id="o" d="M16 0H48Q64 0 64 16V50Q64 66 48 66H16Q0 66 0 50V16Q0 0 16 0ZM22 15Q17 15 17 20V46Q17 51 22 51H42Q47 51 47 46V20Q47 15 42 15Z"/>
+    <path id="er" d="M0 0H46Q62 0 62 14V30Q62 44 46 44H17V66H0ZM17 15V30H41Q45 30 45 26V19Q45 15 41 15Z"/>
+  </defs>
+  <!-- Волгра. Две волны переходят в рёбра V. -->
+  <g transform="translate(256 48)">
+    <path d="M-181 9H-70L0 54L70 9H181L161 21H81L0 75L-81 21H-161Z"/>
+    <path d="M-134 30H-83L-27 68L-87 44H-110ZM134 30H83L27 68L87 44H110Z"/>
+    <path d="M-51 0H-20L0 14L20 0H51L0 38Z"/>
+  </g>
+  <g transform="translate(53 141) skewX(-13)">
+    <use href="#ve"/>
+    <use href="#o" x="71"/>
+    <path d="M137 66V51H142Q149 51 150 42L155 0H207V66H190V15H170L166 47Q164 66 147 66Z"/>
+    <path d="M216 0H270V15H233V66H216Z"/>
+    <use href="#er" x="277"/>
+    <path d="M333 66L361 0H384L413 66H394L389 54H357L352 66ZM362 40H384L373 13Z"/>
+  </g>
+  <!-- Ярков. Спицы расходятся над скошенным наборным знаком. -->
+  <g transform="translate(768 117)">
+    <path d="M-91 0A91 91 0 0 1 91 0H79A79 79 0 0 0 -79 0Z"/>
+    <path d="M-48 0A48 48 0 0 1 48 0H35A35 35 0 0 0 -35 0Z"/>
+    <path d="M-10 -84H10L5 -43H-5ZM-65 -49L-49 -65L-27 -34L-34 -27ZM65 -49L49 -65L27 -34L34 -27ZM-80 -10L-43 -5V0H-80ZM80 -10L43 -5V0H80Z"/>
+    <path d="M-188 -28H-99L-103 -16H-165ZM-157 -9H-104V0H-141ZM188 -28H99L103 -16H165ZM157 -9H104V0H141Z"/>
+    <circle cy="-6" r="14"/>
+  </g>
+  <g transform="translate(609 130) skewX(-12)">
+    <path d="M65 0V66H48V44H36L20 66H-1L17 43Q2 42 2 29V14Q2 0 18 0ZM48 15H23Q19 15 19 19V26Q19 30 23 30H48Z"/>
+    <use href="#er" x="74"/>
+    <path d="M143 0H160V25H169L188 0H209L184 32L211 66H188L169 40H160V66H143Z"/>
+    <use href="#o" x="214"/>
+    <use href="#ve" x="286"/>
+    <path d="M-21 77H371L343 85H7Z"/>
+  </g>
+</svg>

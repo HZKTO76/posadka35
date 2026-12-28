@@ -65,6 +65,10 @@
 
 В гараже нажмите **X** для работы с наклейками, **V** для выбора винила, **H** для выбора деталей на машине или **W** для перехода к дискам. В галерее есть десять ливрей «Сарая». Можно оклеить машину целиком или скомбинировать пять участков кузова.
 
+В разделе **W → Диски** справа видны все 23 рисунка. Наведите мышь на миниатюру для названия, нажмите для примерки. Колёсико над витриной перебирает диски, над машиной меняет масштаб. **Tab** переключает оси. Голубая рамка отмечает примерку, золотая черта — уже установленный диск. Если на осях разные диски, при выборе обеих осей буквы «П» и «З» показывают переднюю и заднюю пару. Удерживайте **Пробел** для сравнения с установленным комплектом. **I** открывает крупный план, **Enter** подтверждает выбор.
+
+Миниатюры показывают форму в нейтральном металле. На машине видны выбранные цвет основы, цвет обода и размер. У Matiz, Tico и Lanos на нестандартных размерах колпак снимается. На ВАЗ-2112 штатная шина и штатный размер возвращают диск R14. Опция «Заводские» меняет только диск. **Delete** на машинах парка примеряет целое штатное колесо на выбранной оси.
+
 Это отдельный проект C++ под Windows x64. В архиве есть экспортированные данные и исходники. Двоичные файлы движка, скомпилированный клиент и плагины производителей видеокарт в архив не входят. В Linux без установленного Unreal Editor проверены данные и автономные расчёты. Сборка модуля, импорт в редакторе и игра на видеокарте пока не проверены.
 
 ## Первый запуск из Git или архива
@@ -439,6 +443,25 @@ out/coach unreal/Content/PosadkaData out/trail klassik 17 --expedition
 
 На «Классике» остаётся заводская штамповка, на пяти переднеприводных машинах — пятиспицевое литьё. При замене шины, покраске или смене тормозов сохраняется форма выбранного диска. Суппорт поворачивается вместе со ступицей и остаётся на месте при вращении колеса. Это касается и повреждённых машин в потоке.
 
+### Обновление миниатюр дисков
+
+Готовые PNG находятся в `unreal/Content/Python/Workshop`. Для обычного запуска достаточно `Prepare.ps1`. После изменения геометрии пересоберите витрину из корня репозитория. В последней команде нужен Python с `bpy` 4.3 и NumPy.
+
+```sh
+mkdir -p out/rims
+for test in WheelTrim MatizRim NivaRim RimHub
+do
+    c++ -std=c++20 -O2 "unreal/Tests/$test.cpp" -o "out/$test" || exit 1
+done
+out/WheelTrim unreal/Content/PosadkaData out/rims --stock-only
+out/MatizRim unreal/Content/PosadkaData out/rims
+out/NivaRim out/rims
+out/RimHub unreal/Content/PosadkaData out/rims
+python3 unreal/Tests/RimCards.py out/rims --samples 14
+```
+
+Первые 23 ячейки `t_rimcards` идут в порядке слота `rims`. Остальные девять используются для штатных дисков и открытой штамповки Daewoo. Векторный исходник двух эмблем `t_rimmarks` лежит в `unreal/Tests/RimMarks.svg`. Для него нужен экспорт в RGBA8 размером 1024 × 256.
+
 ## Столкновения и испытания кузова
 
 При столкновении мнётся кузов любой из 24 управляемых машин. Ширина препятствия оценивается по дополнительным лучам рядом с местом удара. Вмятины накапливаются в пределах поездки и видны в мастерской. Смещение ступицы меняет схождение и поведение машины. Ремонт сохраняет тюнинг и наклейки. Повреждения не записываются в файл сборки.
@@ -456,7 +479,7 @@ c++ -std=c++20 -O2 unreal/Tests/Coachwork.cpp -o /tmp/coachwork
 /tmp/coachwork unreal/Content/PosadkaData
 c++ -std=c++20 -O2 unreal/Tests/BayDetails.cpp -o /tmp/baydetails
 /tmp/baydetails unreal/Content/PosadkaData/meshes/garage.p35
-for test in Nose Roof Tail FactoryBrake WheelTrim
+for test in Nose Roof Tail FactoryBrake WheelTrim RimHub
 do
     c++ -std=c++20 -O2 "unreal/Tests/$test.cpp" -o "/tmp/$test" && "/tmp/$test" unreal/Content/PosadkaData || exit 1
 done
@@ -832,7 +855,7 @@ for test in MatizStyle MatizLashes MatizCorner MatizTurbo MatizSill
 do
     c++ -O2 -std=c++20 "unreal/Tests/$test.cpp" -o "/tmp/$test" && "/tmp/$test" || exit 1
 done
-for test in MatizShop MatizStance MatizFitment FleetOrbit WheelPath
+for test in MatizShop MatizStance MatizFitment FleetOrbit WheelPath RimCards
 do
     c++ -O2 -std=c++20 "unreal/Tests/$test.cpp" -o "/tmp/$test" && node tools/test/unreal-style.mjs "/tmp/$test" || exit 1
 done

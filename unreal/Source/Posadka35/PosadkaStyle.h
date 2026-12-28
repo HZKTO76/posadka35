@@ -197,11 +197,23 @@ struct Catalog
         return Editing && !Listing && !Comparing && !Magnified && HasBodyKit() &&
             !Current().Wheel() && Current().Options.size()>=2 && Current().Options.size()<=6;
     }
+    // Собственная эмаль заменяет образец цвета только на окрашенной оси.
+    bool IsFittedAxle(int I,bool Rear) const
+    {
+        const auto& S=Current();
+        if (!S.Wheel() || I<0 || I>=int(S.Options.size())) return false;
+        if ((S.Id=="rimFace" || S.Id=="rimLip") &&
+            WheelLacquer[2*int(Rear)+int(S.Id=="rimLip")].Tint>=0) return false;
+        const auto It=Installed.find(WheelKey(S.Id,Rear));
+        return It!=Installed.end() && It->second==I;
+    }
     // Индивидуальная комбинация не отмечается как установленный комплект.
     bool IsFitted(int I) const
     {
         const auto& S=Current();
         if (I<0 || I>=int(S.Options.size())) return false;
+        if (S.Wheel())
+            return (Target==Axle::Rear || IsFittedAxle(I,false)) && (Target==Axle::Front || IsFittedAxle(I,true));
         if (S.Id=="kit") return !S.Options[I].Kit.empty() && Matches(Installed,S.Options[I].Kit);
         const auto It=Installed.find(S.Id);
         return It!=Installed.end() && It->second==I;
@@ -522,15 +534,8 @@ struct Catalog
             (Current().Id=="finish" && Lacquer.Surface[0]>=0)) { Index=-1; return; }
         if (Current().Wheel())
         {
-            const int Front = Installed.at(Current().Id);
-            const int Rear = Installed.at(WheelKey(Current().Id,true));
-            Index = Target==Axle::Both && Front!=Rear ? -1 : (Target==Axle::Rear ? Rear : Front);
-            if (Current().Id=="rimFace" || Current().Id=="rimLip")
-            {
-                const int Channel=Current().Id=="rimLip";
-                if ((Target!=Axle::Rear && WheelLacquer[Channel].Tint>=0) ||
-                    (Target!=Axle::Front && WheelLacquer[Channel+2].Tint>=0)) Index=-1;
-            }
+            Index=Installed.at(WheelKey(Current().Id,Target==Axle::Rear));
+            if (!IsFitted(Index)) Index=-1;
             return;
         }
         if (Current().Id != "kit") { Index = Installed.at(Current().Id); return; }
@@ -664,7 +669,11 @@ struct Catalog
             }
             else if (Index<0 && (Gallery() || Current().Id=="color" || Current().Id=="finish"))
                 Pick(A==Action::NextOption ? 0 : -1);
-            else if (Index<0 && Current().Wheel()) Pick(Installed.at(WheelKey(Current().Id,A==Action::PrevOption)));
+            else if (Index<0 && Current().Wheel())
+            {
+                const bool Rear=Target==Axle::Rear || (Target==Axle::Both && A==Action::PrevOption);
+                Pick(Installed.at(WheelKey(Current().Id,Rear)));
+            }
             else Pick(Index < 0 ? (A == Action::NextOption ? 1 : 0) : Index + (A == Action::PrevOption ? -1 : 1));
             if (!Gallery()) Strip.Move(Start,Index,A == Action::NextOption ? 1 : -1);
         }

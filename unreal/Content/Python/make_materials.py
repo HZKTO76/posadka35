@@ -1162,6 +1162,9 @@ def save(asset, stamp):
         raise RuntimeError(f"Не удалось сохранить {asset.get_path_name()}")
 
 
+RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
+
+
 def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False):
     folder = HERO + "/Textures" if hero else TEXTURES
     if hero:
@@ -1176,6 +1179,9 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         files = [file for file in files if file.stem in required]
     if not files:
         raise FileNotFoundError(f"Нет PNG для импорта в {source}")
+    if not hero and not workshop:
+        # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
+        files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
     atlases = {p.stem for p in files if re.fullmatch(r"t_wrap_[0-9]+", p.stem)}
     if atlases and "t_wrap_00" not in atlases:
         raise FileNotFoundError("Нет пустого атласа t_wrap_00.png")
@@ -1190,7 +1196,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             raise ValueError(f"Недопустимое или повторное имя текстуры {name}")
         names.add(name.casefold())
         texture = generated(f"{folder}/{name}", ue.Texture2D)
-        ui = name == "t_brands" or name.startswith("t_wrapcard_")
+        ui = name in RIM_UI or name == "t_brands" or name.startswith("t_wrapcard_")
         preset = "ui-v1-" if ui else "wrap-bc7-v1-" if name in atlases else "png-v1-"
         if name in STICKER_SIZES:
             preset = "sticker-v1-"
@@ -1207,6 +1213,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                     data[24] != 8 or data[25] not in (2, 6) or not all(struct.unpack_from(">II", data, 16))):
                 raise ValueError(f"{file} — ожидается PNG RGB8 или RGBA8")
         size = (2048, 2048) if name in atlases else STICKER_SIZES.get(name)
+        if name in RIM_UI:
+            size = RIM_UI[name]
         if size and (len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n" or
                      struct.unpack_from(">IIBB", data, 16) != (*size, 8, 6)):
             raise ValueError(f"{name} — ожидается PNG {size[0]}×{size[1]} с RGBA8")
@@ -1295,6 +1303,15 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       mip_gen_settings=mip.TMGS_NO_MIPMAPS if clear else mip.TMGS_SIMPLE_AVERAGE,
                       srgb=not clear, compression_no_alpha=False, do_scale_mips_for_alpha_coverage=False,
                       never_stream=True, address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
+                      filter=ue.TextureFilter.TF_TRILINEAR)
+        elif name in RIM_UI:
+            # У каждого диска есть прозрачное поле. Уменьшаем тонкие спицы
+            # с фильтрацией, иначе в окне 720p они слипаются или пропадают.
+            configure(texture, compression_settings=compression.TC_EDITOR_ICON,
+                      lod_group=ue.TextureGroup.TEXTUREGROUP_UI,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      srgb=True, compression_no_alpha=False, never_stream=True,
+                      address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
                       filter=ue.TextureFilter.TF_TRILINEAR)
         elif ui:
             # У атласа торговых марок тонкие линии, соседние ячейки не

@@ -9,7 +9,9 @@ struct WheelPath
 {
     enum class Level { Body, Components, Finish };
     enum class Command { Move, Catalog, Paint };
-    static constexpr double CardShift=.055;
+    // Общая композиция для меток и карточки. Зазор до правой витрины
+    // учитывает выступы протектора, до левой стрелки — наклон колеса.
+    static constexpr double CardShift=.074;
     Level Page=Level::Body;
     Cursor Pointer{};
     int Item=0;
@@ -73,11 +75,46 @@ struct WheelPath
         Pointer.Section=-1;
         Focus(C,0);
     }
+    // Возврат из карточки должен привести к выбранной ступице на обоих уровнях.
+    void FollowAxle(const PosadkaStyle::Catalog& C,Cursor& Parent,bool Flip)
+    {
+        if (!C.PinMode || !C.Editing || !C.Current().Wheel() || Parent.Axle<0 ||
+            C.Target==PosadkaStyle::Axle::Both) return;
+        const int Hub=C.Target==PosadkaStyle::Axle::Rear ? RearRim : FrontRim;
+        if (!Parent.Focus(C,Hub,Flip)) return;
+        Parent.Started=false;
+        if (!Active()) return;
+        Pointer=Parent;
+        Pointer.Section=C.SectionOf(Keys[Inner()][Item]);
+    }
+    // У заводского и сменного суппортов разные положения на экране.
+    // Учитываем также смещение кнопок при появлении выносок.
+    bool Arrow(const PosadkaStyle::Catalog& C,int Key,const std::vector<PosadkaPins::Mark>& Marks)
+    {
+        if (Key<0 || Key>3 || !Active()) return false;
+        if (Marks.size()!=4) return Arrow(C,Key);
+        for (int I=0;I<4;++I)
+            if (Marks[I].Axle!=Pointer.Axle || Marks[I].Section!=C.SectionOf(Keys[Inner()][I])) return Arrow(C,Key);
+        int Next=-1,Wrap=-1;
+        double Best=0.,Opposite=0.;
+        for (int I=0;I<4;++I)
+        {
+            const double X=Marks[I].X-Marks[Item].X,Y=Marks[I].Y-Marks[Item].Y;
+            const double Forward=(Key<2 ? X : Y)*(Key%2 ? 1. : -1.);
+            if (Forward<Opposite) { Opposite=Forward; Wrap=I; }
+            if (Forward<=0.) continue;
+            // Чем больше отклонение от направления стрелки, тем дальше сосед.
+            const double Cost=(X*X+Y*Y)/Forward;
+            if (Next<0 || Cost<Best) { Next=I; Best=Cost; }
+        }
+        if (Next<0) Next=Wrap;
+        return Next<0 ? Arrow(C,Key) : Focus(C,Next);
+    }
     // При обходе с другого борта экранный порядок зеркальный. Метки
     // остаются на своих деталях и при переходе от переднего колеса к заднему.
     bool Arrow(const PosadkaStyle::Catalog& C,int Key)
     {
-        if (Key<0 || Key>3) return false;
+        if (Key<0 || Key>3 || !Active()) return false;
         if (Key<2 && (Pointer.Flip!=(Pointer.Axle==1))) Key=1-Key;
         static constexpr int Map[2][4][4]={
             {{3,1,3,2},{0,3,3,2},{3,1,0,0},{1,0,0,2}},

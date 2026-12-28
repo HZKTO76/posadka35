@@ -1577,6 +1577,14 @@ void APosadkaMode::CheckWorld()
         Error = TEXT("Отсутствует атлас эмблем мастерской");
         return;
     }
+    auto* RimAtlas=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_rimcards.t_rimcards"));
+    auto* RimMarks=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_rimmarks.t_rimmarks"));
+    if (!RimAtlas || RimAtlas->GetSizeX()!=2048 || RimAtlas->GetSizeY()!=1024 ||
+        !RimMarks || RimMarks->GetSizeX()!=1024 || RimMarks->GetSizeY()!=256)
+    {
+        Error = TEXT("Не загружены миниатюры колёсных дисков");
+        return;
+    }
     auto* StampCards=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_stamps.t_stamps"));
     if (!StampCards || StampCards->GetSizeX()!=2048 || StampCards->GetSizeY()!=1024 || Stickers.Stamps.size()<=5)
     {

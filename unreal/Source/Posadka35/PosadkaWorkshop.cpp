@@ -78,7 +78,7 @@ void APosadkaMode::WorkshopInput(float Dt)
     {
         if (Menu.Listing) A = WheelUp ? Act::PrevSlot : Act::NextSlot;
         else if (Menu.Editing && !Menu.Magnified && Pointer &&
-                 (Menu.Gallery() ? Y/Unit>H/Unit-190 : (X/Unit<472 || PointerCard().OverQuickParts(Menu))))
+                 (Menu.Gallery() ? Y/Unit>H/Unit-190 : (X/Unit<472 || PointerCard().OverQuickParts(Menu) || PointerCard().OverRims(Menu))))
             A=WheelUp ? Act::PrevOption : Act::NextOption;
         else
         {
@@ -264,7 +264,7 @@ void APosadkaMode::WorkshopInput(float Dt)
             const int Over=!BodyTour.Running && Moved && !Rig.Flying() ? PosadkaPins::Pick(Marks,X/Unit,Y/Unit) : -1;
             if (WheelMode.Active())
             {
-                if (Arrow>=0 ? WheelMode.Arrow(Menu,Arrow) : Over>=0 && WheelMode.Over(Menu,Marks[Over]))
+                if (Arrow>=0 ? WheelMode.Arrow(Menu,Arrow,Marks) : Over>=0 && WheelMode.Over(Menu,Marks[Over]))
                     GarageAudio(1);
             }
             else if (Arrow>=0 ? PartCursor.Step(Menu,Arrow,OtherSide) : Over>=0 && PartCursor.At(Menu,Marks[Over],OtherSide))
@@ -338,11 +338,12 @@ void APosadkaMode::WorkshopInput(float Dt)
     }
     const bool Cycle = A == Act::PrevOption || A == Act::NextOption || A == Act::PickOption;
     const bool Axle = A==Act::All || A==Act::Front || A==Act::Rear || A==Act::NextAxle;
+    if (Axle) WheelMode.FollowAxle(Menu,PartCursor,bMirrorCard);
     const bool Inspect=A==Act::Magnify || A==Act::Inspect || A==Act::NextView || A==Act::Zones;
     if (!Cycle && !Axle && !Inspect && A!=Act::Open && A!=Act::OpenWheels && A!=Act::OpenWrap &&
         A!=Act::PrevSlot && A!=Act::NextSlot && A!=Act::List && A!=Act::Apply) return;
     Rig.ShowCard(!Menu.Magnified && (!Menu.Gallery() || Menu.Listing),
-                 WheelMode.Active() && Menu.Current().Wheel() ? WheelMode.CardShift : .12,FromBumper);
+                 (WheelMode.Active() || Menu.Current().Id=="rims") && Menu.Current().Wheel() ? WheelMode.CardShift : .12,FromBumper);
     if ((!WasMagnified && (A==Act::List || A==Act::Apply)) || (Cycle && Menu.Gallery())) return;
     auto View = Menu.View();
     // При одинаковом ракурсе сохраняем ручной поворот и зум.

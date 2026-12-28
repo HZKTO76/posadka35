@@ -12,6 +12,7 @@ static void CheckCard(const Catalog& Menu,float W,Rise Frame)
     Card Hud{W,720,451,208+Frame.Offset};
     Hud.Entrance=Frame;
     bool Arrow=false,Logo=false;
+    int Rims=0;
     const auto Hit=Hud.Draw(Menu,"",
         [&](float X,float Y,float,float,unsigned,float Alpha)
         {
@@ -19,7 +20,20 @@ static void CheckCard(const Catalog& Menu,float W,Rise Frame)
             if (X==431 && std::abs(Y-206-Frame.Offset)<.001) Arrow=true;
         },
         [](auto...){},
-        [&](int,float,float Y,auto...){ Logo=true; assert(std::abs(Y-174-Frame.Offset)<.001); });
+        [&](int Id,float,float Y,auto...)
+        {
+            if (Id>=Card::FirstRim)
+            {
+                assert(Id==Card::FirstRim+Rims);
+                const int Row=Rims ? (Rims+1)/3 : 0;
+                assert(std::abs(Y-76-Row*RimCards::Step-Frame.Offset)<.001);
+                ++Rims;
+                return;
+            }
+            Logo=true;
+            assert(std::abs(Y-174-Frame.Offset)<.001);
+        });
+    assert(Rims==(Frame.Alpha>0 ? RimCards::Count : 0));
     assert(Hit.Command==Hud.Pick(Menu).Command);
     assert(Arrow==(Frame.Alpha>0) && Logo==Arrow);
     assert(Hit.Command==(Arrow ? Action::NextOption : Action::None));

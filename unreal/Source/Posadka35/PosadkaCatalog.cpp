@@ -190,6 +190,8 @@ void APosadkaMode::WarmCatalog()
         for (int32 L=0; L<=3; ++L)
             Collect(PosadkaPerf::EngineParts::Model(I,L));
     Models.Emplace(FString(TEXT("/Game/Posadka/Textures/t_brands.t_brands")));
+    Models.Emplace(FString(TEXT("/Game/Posadka/Textures/t_rimcards.t_rimcards")));
+    Models.Emplace(FString(TEXT("/Game/Posadka/Textures/t_rimmarks.t_rimmarks")));
     Models.Emplace(FString(TEXT("/Game/Posadka/Textures/t_stamps.t_stamps")));
     CatalogLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Models.Array(), FStreamableDelegate());
 }

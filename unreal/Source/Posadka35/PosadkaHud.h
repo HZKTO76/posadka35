@@ -32,6 +32,8 @@ private:
     float Unit = 1.f;
     UPROPERTY() UTexture2D* StampIcons = nullptr;
     UPROPERTY() UTexture2D* Brands = nullptr;
+    UPROPERTY() UTexture2D* RimAtlas = nullptr;
+    UPROPERTY() UTexture2D* RimMarks = nullptr;
     UPROPERTY() TMap<int32,UTexture2D*> WrapCards;
 
     void ReadMap(const TSharedPtr<FJsonObject>& Data);

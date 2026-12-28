@@ -4,6 +4,7 @@
 #include "PosadkaStyle.h"
 #include "PosadkaReveal.h"
 #include "PosadkaPartCursor.h"
+#include "PosadkaRimCards.h"
 #include "PosadkaLineup.h"
 #include <cstdlib>
 
@@ -18,7 +19,7 @@ struct Hit
 struct Card
 {
     // Индексы 0…31 адресуют атлас марок, следующие — отдельные карточки оклейки.
-    static constexpr int FirstWrap=32;
+    static constexpr int FirstWrap=32, FirstRimBrand=1022, FirstRim=1024;
     // Цвета sRGB, прозрачность отдельно. Текст привязан к середине строки по вертикали.
     static constexpr unsigned White = 0xf6f8fc, Ink = 0x0c1621, Panel = 0x253247, Soft = 0xb8cbdb,
         Sky = 0x21ccff, Gold = 0xffdb55, Rule = 0x657387;
@@ -51,6 +52,12 @@ struct Card
     }
 
     // Та же область используется для выбора мышью и прокрутки колёсиком.
+    bool OverRims(const Catalog& C) const
+    {
+        const float U=Width-36-RimCards::Width,V=(Height-720)*.5f+76+Entrance.Offset;
+        return Entrance.Alpha>0 && RimCards::Active(C) && X>=U && X<U+RimCards::Width &&
+               Y>=V && Y<V+RimCards::Height;
+    }
     float QuickWidth(const Catalog& C) const
     {
         return std::min(214.f,(Width-496.f)/float(C.Current().Options.size()));
@@ -335,6 +342,58 @@ struct Card
             Tool(166,74,"rimLip","Обод");
             Tool(242,98,"rimSize","Размер");
         }
+        if (RimCards::Active(C))
+        {
+            // Двойное место под штатный диск. Если на осях разные размеры,
+            // у одного из дисков может отсутствовать колпак.
+            constexpr float Step=RimCards::Step;
+            const float Start=Width-36-RimCards::Width;
+            const int Stock=RimCards::Stock(C,VehicleIndex,C.Target==Axle::Rear);
+            const int Second=C.Target==Axle::Both ? RimCards::Stock(C,VehicleIndex,true) : Stock;
+            const bool Inside=OverRims(C);
+            int Hover=-1;
+            for (int I=0;I<RimCards::Count;++I)
+            {
+                const int Place=I ? I+1 : 0;
+                const float U=Start+Step*(Place%3),V=Top+Step*(Place/3),Span=I ? Step : 2*Step;
+                const bool Over=Inside && X>=U && X<U+Span && Y>=V && Y<V+Step;
+                if (Over)
+                {
+                    Hover=I;
+                    Result={Action::PickOption,I};
+                }
+                const bool On=C.Index==I;
+                const bool Front=C.Target!=Axle::Rear && C.IsFittedAxle(I,false);
+                const bool Rear=C.Target!=Axle::Front && C.IsFittedAxle(I,true);
+                const float B=Span-2,H=Step-2;
+                Box(U,V,B,H,Over ? White : On ? Sky : Ink,Over || On ? 1.f : .88f);
+                if (On || Over) Box(U+2,V+2,B-4,H-4,On ? 0x12415a : Panel,1);
+                Logo(FirstRim+(I ? I : Stock),U,V,H,H,0,1);
+                if (!I)
+                {
+                    if (Second!=Stock) Logo(FirstRim+Second,U+Step,V,H,H,0,1);
+                    else Text("ЗАВОД",U+Step*1.45f,V+H/2,15,White,Step-10,true);
+                }
+                if (Front || Rear)
+                {
+                    const bool Pair=C.Target!=Axle::Both || (Front && Rear);
+                    if (!Pair)
+                    {
+                        Box(U,V,17,17,Gold,1);
+                        Text(Front ? "П" : "З",U+8.5f,V+8.5f,14,Ink,14,true);
+                    }
+                    Box(U,V+H-4,B,4,Gold,1);
+                }
+            }
+            const float Y0=Top+RimCards::Height;
+            Box(Start,Y0,RimCards::Width-2,34,Ink,.93f);
+            const std::string Title=Hover>=0 ? S.Options[Hover].Name :
+                C.Target==Axle::Both && C.Installed.at("rims")!=C.Installed.at("rims.rear") ?
+                "П — перед   /   З — зад" : "Установлено";
+            if (Hover<0) Box(Start+10,Y0+15,14,4,Gold,1);
+            Text(Title,Start+RimCards::Width/2+(Hover<0 ? 6 : 0),Y0+17,16,
+                 Hover<0 ? Gold : White,RimCards::Width-(Hover<0 ? 46 : 16),true);
+        }
         if (C.QuickParts())
         {
             const float RowY=Bottom-70,Start=QuickLeft(C),Step=QuickWidth(C);
@@ -395,13 +454,19 @@ struct Card
         Text(Own ? "—" : std::to_string(Position)+" / "+std::to_string(S.Options.size()),
              Left+W-45,Top+52,17,Ink,70,true);
         Button(Left-47,Top+130,40,56,Action::PrevOption,"<");
-        Button(Left+W+7,Top+130,40,56,Action::NextOption,">");
+        Button(Left+W+7,Top+130,RimCards::Active(C) ? 36 : 40,56,Action::NextOption,">");
         auto Emblem = [&](int Index, float DX)
         {
             const auto& Option=S.Options[std::max(0,Index)];
             const float A=Left+48+DX, U=std::max(A,Left), B=std::min(A+244,Left+W)-U;
             if (B<=0) return;
-            if (Option.Logo >= 0 && Index >= 0) Logo(Option.Logo,U,Top+98,B,107,(U-A)/244,B/244);
+            int Mark=Option.Logo;
+            if (S.Id=="rims" && Mark<0)
+            {
+                if (Option.Brand=="ВОЛГРА") Mark=FirstRimBrand;
+                else if (Option.Brand=="ЯРКОВ") Mark=FirstRimBrand+1;
+            }
+            if (Mark>=0 && Index>=0) Logo(Mark,U,Top+98,B,107,(U-A)/244,B/244);
             else Text(Index<0 ? (C.SamaraBody() ? S.Options.front().Brand : C.CompactBody ? "M150" : "САРАЙ") : Option.Brand,U+B/2,Top+154,39,White,B,true);
         };
         if (Mixed)
@@ -458,7 +523,8 @@ struct Card
         Text("Описание",Left+14,Top+298,17,White,W-28,false);
         const std::string Description = CustomPaint ?
             "Для настройки своей эмали выйди в обзор и нажми C. Выбор здесь заменит только цвет или покрытие." : Mixed ?
-            "Выбери ось сверху или нажми Tab. Стрелки влево и вправо позволяют примерить один вариант на все четыре колеса." : Own ? "Своя комбинация деталей. Выбери комплект или оставь текущую сборку." : Item.Description;
+            "Выбери ось сверху или нажми Tab. Стрелки влево и вправо позволяют примерить один вариант на все четыре колеса." : Own ? "Своя комбинация деталей. Выбери комплект или оставь текущую сборку." :
+            RimCards::Active(C) && (C.Index || !VehicleIndex) ? RimCards::Description(C.Index) : Item.Description;
         std::string Line;
         int Row = 0, Len = 0;
         size_t Begin = 0;

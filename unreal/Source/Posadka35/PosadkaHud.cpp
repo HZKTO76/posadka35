@@ -218,6 +218,24 @@ void APosadkaHud::DrawHUD()
             { Label(UTF8_TO_TCHAR(S.c_str()), X,Y,Size,Color(Tint,Mode->Reveal.Part.Alpha),Limit,Centered); },
             [&](int I, float X, float Y, float B, float D, float U, float Len)
             {
+                if (I>=PosadkaStyle::Card::FirstRim)
+                {
+                    constexpr int32 Cols=PosadkaStyle::RimCards::Columns, Rows=PosadkaStyle::RimCards::Rows;
+                    const int32 Tile=I-PosadkaStyle::Card::FirstRim;
+                    if (!RimAtlas) RimAtlas=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_rimcards.t_rimcards"));
+                    if (RimAtlas && Tile<Cols*Rows)
+                        DrawTexture(RimAtlas,X*Unit,Y*Unit,B*Unit,D*Unit,(Tile%Cols)/float(Cols),(Tile/Cols)/float(Rows),
+                                    1.f/Cols,1.f/Rows,FLinearColor(1,1,1,Mode->Reveal.Part.Alpha));
+                    return;
+                }
+                if (I>=PosadkaStyle::Card::FirstRimBrand)
+                {
+                    if (!RimMarks) RimMarks=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_rimmarks.t_rimmarks"));
+                    if (RimMarks) DrawTexture(RimMarks,X*Unit,Y*Unit,B*Unit,D*Unit,
+                        (I-PosadkaStyle::Card::FirstRimBrand+U)*.5f,.0625f,Len*.5f,.875f,
+                        FLinearColor(1,1,1,Mode->Reveal.Part.Alpha));
+                    return;
+                }
                 if (I>=PosadkaStyle::Card::FirstWrap)
                 {
                     const int32 Index=I-PosadkaStyle::Card::FirstWrap;
