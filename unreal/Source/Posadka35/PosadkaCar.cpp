@@ -189,6 +189,10 @@ void APosadkaCar::FitTyre(int32 Corner)
                 Part->SetCustomPrimitiveDataFloat(2,float(Cord.Angle));
                 Part->SetCustomPrimitiveDataFloat(3,Corner%2 ? 1.f : -1.f);
                 Part->SetCustomPrimitiveDataFloat(4,float(Flange>0. ? Flange : 19.1));
+                const auto& Bead=Drive.Tyres.Bead[Corner];
+                Part->SetCustomPrimitiveDataFloat(5,float(Bead.Shift));
+                Part->SetCustomPrimitiveDataFloat(6,float(Bead.Angle));
+                Part->SetCustomPrimitiveDataFloat(7,float(Bead.Arc));
             }
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
@@ -261,6 +265,8 @@ void APosadkaCar::SetParked(bool bNewParked)
     Drive = {};
     Arches={};
     Drive.Tyres=Tyres;
+    // Сохраняем сошедший борт, но снимаем кратковременный упругий отжим.
+    for (auto& Seat:Drive.Tyres.Bead) Seat.FlexJ=0.;
     Drive.AllWheelDrive=PosadkaLineup::Offroad(Variant);
     Drive.MassHeight=Drive.AllWheelDrive ? .72 : Variant==19 ? .47 : .53;
     Drive.Spec=PosadkaLineup::Cars[Variant].Spec;
