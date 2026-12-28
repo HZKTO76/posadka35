@@ -5,6 +5,7 @@
 #include "../../Posadka35/PosadkaPanelData.h"
 #include "../../Posadka35/PosadkaPanelSamples.h"
 #include "P35StreetLamps.h"
+#include "P35Molodezhnaya.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
 #include "P35Coachwork.h"
@@ -429,6 +430,22 @@ static bool Bake(const FString& File,int32& SplitCount)
     TArray<uint8> Bytes;
     std::vector<FSection> Sections;
     if (!ReadMesh(File,Bytes,Sections)) return false;
+    // На Молодёжной старый генератор поставил дворовый сарай поперёк
+    // проезда. Сверяем основной и ближний слои до построения коллизии.
+    std::vector<Molodezhnaya::Buffer> StreetStorage;
+    if (Name==TEXT("city_96") || Name==TEXT("detail_96"))
+    {
+        const FString Other=FPaths::GetPath(File) /
+            (Name==TEXT("city_96") ? TEXT("detail_96.p35") : TEXT("city_96.p35"));
+        TArray<uint8> OtherBytes;
+        std::vector<FSection> OtherSections;
+        if (!ReadMesh(Other,OtherBytes,OtherSections) ||
+            !Molodezhnaya::Prepare(TCHAR_TO_UTF8(*Name),Sections,OtherSections,StreetStorage))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city_96 and detail_96 on Molodezhnaya before baking"),*Name);
+            return false;
+        }
+    }
     const int32 Model=PosadkaFleet::SplitIndex(TCHAR_TO_UTF8(*Name));
     std::vector<std::uint8_t> Trimmed;
     if (Model)
