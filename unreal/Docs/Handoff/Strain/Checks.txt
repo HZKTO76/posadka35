@@ -1,0 +1,113 @@
+UE 5.6 source be07c77, standalone C++20 Linux x86-64. Baseline 8e883f5.
+g++ (Debian 14.2.0-19) 14.2.0
+-O3 -Wall -Wextra -Werror -Wshadow -pedantic
+ReleaseRange PASS
+speed: crossing rows / pairs / later pairs / peak release travel in cm
+17.4: 13 / 1280 / 0 / 11.813 -> 9 / 1043 / 0 / 11.029
+18.4: 11 / 775 / 0 / 12.616 -> 7 / 498 / 0 / 11.779
+19.4: 9 / 530 / 0 / 14.000 -> 9 / 140 / 0 / 13.343
+20.4: 12 / 896 / 0 / 15.735 -> 12 / 448 / 0 / 14.220
+21.4: 18 / 1230 / 0 / 16.697 -> 14 / 694 / 0 / 15.200
+ReleaseFleet PASS
+After.csv: 3276 rows, 9 crossing rows, 530 triangle pairs (0 after the release step)
+ReleaseFleet.csv: 3276 rows, 9 crossing rows, 140 triangle pairs (0 after the release step)
+Body contacts per step: 4 removed, 0 new
+BumperLoads PASS
+LoadsAfter.csv: 134/216 released
+  mounted: 622/640 crossing rows, 483031 triangle pairs
+  release: 58/134 crossing rows, 23712 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 622/640 crossing rows, 481819 triangle pairs
+  release: 58/134 crossing rows, 23796 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+Loose contacts per step: 1 removed, 0 new
+BumperClearance PASS
+PlateMount PASS
+HoodClearance PASS
+BumperStrain PASS
+Field PASS
+DebrisBody PASS
+Drive PASS
+PanelHull PASS
+DebrisFleet PASS
+Folds PASS
+DebrisOverlap PASS
+DebrisMotion PASS
+PanelClock PASS
+Pinch PASS: 8 edge contact checks at 480 Hz
+P35M 4 release attitudes, 10000 energies, 9 sweeps, 30/60/120 Hz: 1200 shared poses, 5 shapes, 2246 traces, sleep and repair OK
+before: 401/1080 poses above 1.5, peak P99 1.904730 at (0, 19.4, -1, 11)
+after: 19/1080 poses above 1.5, peak P99 1.649062 at (19, 19.4, 1, 11)
+Peak P99 reduced for 24/24 models
+before: 345/1944 poses above 1.5, peak P99 1.699897 at (4, 25.0, -1, 9)
+after: 0/1944 poses above 1.5, peak P99 1.464498 at (22, 19.4, 0, 3)
+Peak P99 reduced for 24/24 models
+StrainCheck fixtures and expected exit codes
+PASS matched 0
+PASS missing 2
+PASS duplicate 2
+PASS identity 2
+PASS nonfinite 2
+PASS inverted 2
+PASS higher peak 1
+PASS state 2
+-O2 -pthread -Wall -Wextra -Werror -pedantic
+Panels PASS
+CrashFields PASS
+LampPose PASS
+BodyField PASS
+PanelLive PASS
+PanelPairs PASS
+RepeatImpact PASS
+Foundation PASS
+SoftFleet PASS
+Pursuit PASS
+Roadblock PASS
+SpikeRun PASS
+TyreDamage PASS
+Pair PASS
+DebrisCity PASS
+48 rigid headlamps, displacement 7.79943..36.051 mm, peak angle 3.90214 deg
+48 beam origins, displacement 10.4013..33.2666 mm, peak angle 3.84173 deg
+cars 24 max_tear_step_cm 0.263326
+OBB hits 227786 separated 751429 excluded 20785 mismatches 0
+514 safe locations on 10 routes
+Roadblock OK: levels, sight line, bypass, cooldown, geometry, swept wheel contacts
+Pursuit OK: levels 0-5, speed, lane, signal, crash, escape, 6 starts
+Traffic via node tools/test/unreal-traffic.mjs
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+-O2 -march=native -ffp-contract=fast -Wall -Wextra -Werror -Wshadow -pedantic
+DebrisFleet PASS
+Folds PASS
+DebrisOverlap PASS
+BumperLoads PASS
+LoadsAfter.csv: 134/216 released
+  mounted: 622/640 crossing rows, 483031 triangle pairs
+  release: 58/134 crossing rows, 23712 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 622/640 crossing rows, 481819 triangle pairs
+  release: 58/134 crossing rows, 23796 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+Loose contacts per step: 1 removed, 0 new
+ReleaseFleet PASS
+After.csv: 3276 rows, 9 crossing rows, 530 triangle pairs (0 after the release step)
+ReleaseFleet.csv: 3276 rows, 9 crossing rows, 140 triangle pairs (0 after the release step)
+Body contacts per step: 4 removed, 0 new
+ReleaseRange 5 --bumper -O3 and native byte-identical
+ReleaseRange 5 --bumper baseline independently confirmed
+ImpactExport repeat, four sets of P35M after changes
+0_11 OK
+4_9 OK
+5_1 OK
+7_2 OK
+-O3 -DNDEBUG BumperCost microseconds, two-run average. Samples, median, mean, p95, p99, max
+Docs/Handoff/Strain/CostBefore.csv 1944 282.971 330.218 639.022 817.516 1077.657
+Docs/Handoff/Strain/CostAfter.csv 1944 295.988 340.694 616.208 897.814 1249.2
