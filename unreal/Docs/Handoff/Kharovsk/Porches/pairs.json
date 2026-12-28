@@ -1,0 +1,146 @@
+{
+  "street": {
+    "title": "Молодёжная улица",
+    "Before": {
+      "triangles": 161893,
+      "sha256": "6c608c640539cf4a5e273ae1874794437ca79ae1d0b673853c56972485e00d4d"
+    },
+    "common": {
+      "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+      "origin_m": [
+        -1559.2,
+        -1257.69,
+        0.0
+      ],
+      "basis": [
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "camera_component": "Blender XYZ metres, 36 mm sensor",
+      "views": {
+        "street": {
+          "eye": [
+            -0.9,
+            -13.05,
+            6.35
+          ],
+          "target": [
+            0.25,
+            -2.0,
+            2.9
+          ],
+          "lens_mm": 19.0,
+          "ortho_width_m": 0.0
+        }
+      },
+      "grass_limit_m": 0,
+      "tree_limit_m": 55.0,
+      "width": 848,
+      "samples": 20,
+      "seed": 205,
+      "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+      "sun": [
+        -0.62,
+        0.83,
+        -0.95
+      ],
+      "sun_strength": 3.4,
+      "color_transform": "AgX Medium High Contrast",
+      "ev": 0.0
+    },
+    "After": {
+      "triangles": 161537,
+      "sha256": "ee2b7773842a0c10c993a7bb3c8aaf6aa0fff412c0798c1669a8166cf393e470"
+    },
+    "delta": {
+      "city_95": 46,
+      "detail_95": 132,
+      "city_96": 46,
+      "detail_96": 132
+    }
+  },
+  "sign": {
+    "title": "Переулок Строителей, 3",
+    "Before": {
+      "triangles": 213854,
+      "sha256": "fbada86e9e2a86de2aad6182f60c41c9c58bfd44f865096d68a246f5b65fe8b0"
+    },
+    "common": {
+      "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+      "origin_m": [
+        353.75,
+        -996.93,
+        0.0
+      ],
+      "basis": [
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "camera_component": "Blender XYZ metres, 36 mm sensor",
+      "views": {
+        "sign": {
+          "eye": [
+            -2.5,
+            -5.7,
+            3.8
+          ],
+          "target": [
+            0.0,
+            -0.55,
+            3.27
+          ],
+          "lens_mm": 22.0,
+          "ortho_width_m": 0.0
+        }
+      },
+      "grass_limit_m": 0,
+      "tree_limit_m": 55.0,
+      "width": 848,
+      "samples": 20,
+      "seed": 205,
+      "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+      "sun": [
+        -0.62,
+        0.83,
+        -0.95
+      ],
+      "sun_strength": 3.4,
+      "color_transform": "AgX Medium High Contrast",
+      "ev": 0.0
+    },
+    "After": {
+      "triangles": 213320,
+      "sha256": "e16cc0541f2cd3ecc1f681c3ef375a9429664d96c1ac650ab2fff25d99077c2a"
+    },
+    "delta": {
+      "city_82": 138,
+      "detail_82": 396
+    }
+  }
+}
