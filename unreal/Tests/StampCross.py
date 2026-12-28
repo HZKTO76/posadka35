@@ -64,7 +64,7 @@ class Tyre:
         depth = (p[:, :, 1]*side).min(1)
         radius = np.hypot(p[:, :, 0], p[:, :, 2]).max(1)
         u = vertices[faces, 6]
-        # Только эти два профиля R14. Радиус исключает отдельные шашки MT.
+        # Только два профиля с закраиной 19,1 см до масштабирования. Радиус исключает отдельные шашки MT.
         self.prints = (~shell & rubber & (depth > 8.) & (radius < 26.18)
                        & (u.min(1) >= -12.7901) & (u.max(1) <= -12.5999))
         self.base = shell & rubber & (depth > 5.)
