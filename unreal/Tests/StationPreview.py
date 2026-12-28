@@ -27,6 +27,8 @@ parser.add_argument('--width',type=int,default=864)
 parser.add_argument('--samples',type=int,default=32)
 parser.add_argument('--views',nargs='+',default=['front','grade','track','platform'])
 parser.add_argument('--facade',type=Path,help='Camera.json from StationFacade.py for the 2013 frame')
+parser.add_argument('--north',action='store_true',help='Molodezhnaya, 205 to 206')
+parser.add_argument('--clear-plants',type=Path,help='filtered Plants.csv from NorthPlants.py')
 parser.add_argument('--square',action='store_true',help='Pushkina Street, orientation along UE axes')
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
@@ -37,6 +39,15 @@ rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
 if args.square:
     tip=np.array([206.3,-577.6,0.])
     rot=np.diag([-1.,1.,1.])
+omit=set()
+if args.north:
+    tip=np.array([-1587.,-1223.,0.])
+    rot=np.diag([-1.,1.,1.])
+    if args.clear_plants:
+        import csv
+        with args.clear_plants.open() as f:
+            omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
+        if len(omit)!=8:raise ValueError('north plant selection')
 out=folder/args.id
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -167,7 +178,8 @@ for tile in W['tiles']:
         path=(args.patch if args.patch and (args.patch/(name+'.p35')).is_file() else D/'meshes')/(name+'.p35')
         place(path,center[None],np.zeros(1),np.ones((1,3)))
     for group in tile['foliage']:
-        for px,py,pz,deg,size in group['instances']:
+        for slot,(px,py,pz,deg,size) in enumerate(group['instances']):
+            if (tile['deco'],group['mesh'],slot) in omit:continue
             if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
                 foliage.setdefault(group['mesh'],[]).append([px*.01,py*.01,pz*.01,np.radians(deg),size,size,size])
 for key,vals in foliage.items():
@@ -219,6 +231,14 @@ if args.square:
         'driving':((6.3,-3.9,2.36),(.2,-1.13,2.42),42.,0.),
         'case':((4.7,-7.4,3.5),(.03,-2.7,3.28),44.,0.),
         'profile':((16.4,-.83,3.08),(0.,0.,3.01),39.,0.)}
+
+if args.north:
+    cams={
+        'sweep':((49.,-12.,46.),(-1.7,0.,1.1),31.,0.),
+        'driving_bend':((-12.4,-29.6,2.92),(0.,-19.,1.4),23.,0.),
+        'shed':((10.,-1.,3.7),(0.,-11.,2.0),24.,0.),
+        'bend':((-7.5,30.,5.2),(4.,3.,2.),29.,0.),
+        'plan':((0.,0.,70.),(0.,0.,0.),30.,114.)}
 
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     origin_m=tip.tolist(),basis=rot.tolist(),camera_component='Blender XYZ metres, 36 mm sensor',
