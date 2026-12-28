@@ -152,6 +152,15 @@ struct Rig
         {
             const double Radius=BareRadius(D.Tyres,K);
             if (Radius>0.) P[K].Height=(K==I ? Edge : 0.)-(H[K].Z-Radius);
+            // Как в конце Step. После Advance уточняем ход по новой
+            // высоте разорванной шины, если модель учитывает её осадку.
+            const auto Settling=[](const auto& Tyres,int Wheel)
+            {
+                if constexpr (requires { Tyres.Yielding(Wheel); }) return Tyres.Yielding(Wheel);
+                return false;
+            };
+            if (!Radius && Settling(D.Tyres,K))
+                P[K].Height=(K==I ? Edge : 0.)-D.Tyres.Collapse(K)*D.Spec.WheelRadius;
             const double Hub=D.HubSpeed(P[K],H[K].Y,0.);
             const double W=Radius>0. ? Hub*D.Spec.WheelRadius/Radius : Hub/(1.-D.Tyres.Collapse(K));
             if (!D.Tyres.Overturned && !(Keys.Handbrake && K>=2))
