@@ -1203,6 +1203,14 @@ private:
                     const double Frontal=std::min(Limit,.82*Direct);
                     const double Bend=std::max(Frontal,std::min(14.,1.48*1.6*(Edge.X-Corner.X)));
                     Fit.Flare[K]=Frontal+(Bend-Frontal)*Slack;
+                    if (ModelId==11)
+                    {
+                        // У 1118 каркас сам распирает короткий угол. Пока
+                        // полка разгибается, доля дополнительного хода падает.
+                        // Вылет полки 2,25 см по KalinaBumpers::Surface.
+                        const double Spread=std::max(0.,(K ? 1.:-1.)*(Corner.Y-Face.Y));
+                        Fit.Flare[K]*=2.25/(2.25+Spread);
+                    }
                     Fit.Drop[K]=std::min(4.5,.22*Shortening);
                 }
             }
