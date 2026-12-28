@@ -3,6 +3,9 @@
 #pragma once
 #include "P35FactoryRim.h"
 #include "P35TyreShoulder.h"
+#include <array>
+#include <cmath>
+#include <limits>
 
 namespace PosadkaBake::TyreFlex
 {
@@ -117,9 +120,114 @@ inline bool Ring(const FVertex& V,int Side)
     return false;
 }
 
+// На шине МТ четыре треугольника наружной стенки сходились в одну точку
+// дна канавки. При обжатии длинные диагонали выворачивали эти грани.
+// Переходим от четвертей хорды к целой кромке протектора в три полосы:
+// четыре отрезка на первом ряду канавки, два на следующем и один в конце.
+inline bool TrailBand(FRefinedSection& Part,int Side)
+{
+    using Index=std::uint32_t;
+    using Row=std::array<Index,5>;
+    struct Sector { Row Wall,Channel; Index Low,Mid,High,EndLow,EndHigh; };
+    constexpr int Count=48;
+    constexpr double Pitch=6.28318530717958647693/Count;
+    // Grid(Channel,48,5) в NivaTyre. Первая полоса после уточнения
+    // содержит 4+1 треугольников на сектор, следующие две по два.
+    constexpr std::size_t Strip=15*Count,Total=Strip+12*Count;
+    auto& V=Part.Vertices;
+    auto& I=Part.Indices;
+    if ((Side!=1 && Side!=-1) || I.size()%3 || I.size()<Total ||
+        V.size()>std::numeric_limits<Index>::max()-4*Count ||
+        I.size()>std::numeric_limits<Index>::max()-24*Count) return false;
+    const auto At=[&](Index J,double Y)
+    {
+        return J<V.size() && std::abs(V[J].UV[0]+13.f)<.0001f &&
+            std::abs(V[J].UV[1]+12.f)<.0001f && std::abs(Side*V[J].Position[1]-Y)<.0001;
+    };
+    std::size_t Start=0;
+    while (Start<=I.size()-Total && !At(I[Start],8.6625)) Start+=3;
+    if (Start>I.size()-Total) return false;
+
+    // До записи сверяем топологию всех полос, профиль и направление
+    // обхода. На шве 0/2π индексы различаются, координаты совпадают.
+    std::array<Sector,Count> S{};
+    for (int K=0;K<Count;++K)
+    {
+        auto& R=S[K];
+        const auto T=I.data()+Start+15*K,U=I.data()+Start+Strip+6*K,D=U+6*Count;
+        R.Wall={T[0],T[1],T[4],T[7],T[10]};
+        const Index X=T[2],W=T[Side>0 ? 14 : 13];
+        R.Channel[0]=Side>0 ? W : X;
+        R.Channel[4]=Side>0 ? X : W;
+        R.Low=U[Side>0 ? 5 : 2];
+        R.High=U[Side>0 ? 1 : 4];
+        R.EndLow=D[5];
+        R.EndHigh=D[4];
+        if (T[12]!=T[Side>0 ? 0 : 10] || T[Side>0 ? 13 : 14]!=X ||
+            U[0]!=X || U[Side>0 ? 2 : 1]!=W || U[3]!=W ||
+            U[4]!=R.High || U[5]!=R.Low ||
+            D[0]!=(Side>0 ? R.High : R.Low) || D[3]!=(Side>0 ? R.Low : R.High) ||
+            D[Side>0 ? 2 : 1]!=D[3] || D[Side>0 ? 1 : 2]!=(Side>0 ? R.EndHigh : R.EndLow)) return false;
+        if (K)
+        {
+            const auto& Prev=S[K-1];
+            const int J=Side>0 ? 4 : 0;
+            if (Prev.Wall[4-J]!=R.Wall[J] || Prev.Channel[4-J]!=R.Channel[J] ||
+                (Side>0 ? Prev.Low!=R.High : Prev.High!=R.Low) ||
+                (Side>0 ? Prev.EndLow!=R.EndHigh : Prev.EndHigh!=R.EndLow)) return false;
+        }
+        const double A=(K+(Side>0 ? 1 : 0))*Pitch,B=A-Side*Pitch;
+        const auto Matches=[&](Index J,double Y,double Radius,double Fraction)
+        {
+            return At(J,Y) &&
+                std::abs(V[J].Position[0]-Radius*std::lerp(std::cos(A),std::cos(B),Fraction))<.0001 &&
+                std::abs(V[J].Position[2]-Radius*std::lerp(std::sin(A),std::sin(B),Fraction))<.0001;
+        };
+        for (int J=0;J<5;++J)
+        {
+            if (!Matches(R.Wall[J],8.6625,26.148,J*.25)) return false;
+            if (J<4 && (T[3*J]!=R.Wall[J] || T[3*J+2]!=X)) return false;
+        }
+        if (!Matches(R.Channel[0],8.46,26.42,0.) || !Matches(R.Channel[4],8.46,26.42,1.) ||
+            !Matches(R.Low,8.,26.62,0.) || !Matches(R.High,8.,26.62,1.) ||
+            !Matches(R.EndLow,6.3,26.82,0.) || !Matches(R.EndHigh,6.3,26.82,1.)) return false;
+    }
+    std::vector<Index> Next;
+    Next.reserve(Count*17*3);
+    for (auto& R:S)
+    {
+        auto& C=R.Channel;
+        const auto& B=R.Wall;
+        const auto Mid=Refinement::Middle(V[C[0]],V[C[4]]);
+        C[1]=Index(V.size());
+        C[2]=C[1]+1;
+        C[3]=C[1]+2;
+        V.push_back(Refinement::Middle(V[C[0]],Mid));
+        V.push_back(Mid);
+        V.push_back(Refinement::Middle(Mid,V[C[4]]));
+        for (int J=0;J<4;++J)
+            Next.insert(Next.end(),{B[J],B[J+1],C[J+1],B[J],C[J+1],C[J]});
+    }
+    for (auto& R:S)
+    {
+        const auto& C=R.Channel;
+        for (int J=0;J<4;++J)
+            Next.insert(Next.end(),{C[J],C[J+1],J<2 ? R.Low : R.High});
+        R.Mid=Index(V.size());
+        V.push_back(Refinement::Middle(V[R.High],V[R.Low]));
+        Next.insert(Next.end(),{C[2],R.High,R.Mid,C[2],R.Mid,R.Low});
+    }
+    for (const auto& R:S)
+        Next.insert(Next.end(),{R.Low,R.Mid,R.EndLow,R.Mid,R.High,R.EndHigh,R.Mid,R.EndHigh,R.EndLow});
+    I.erase(I.begin()+Start,I.begin()+Start+Total);
+    I.insert(I.begin()+Start,Next.begin(),Next.end());
+    return true;
+}
+
 inline bool Build(const FSection& S,int Side,FRefinedSection& Out)
 {
-    if (Side*Side!=1 || S.NumIndices%3) return false;
+    if ((Side!=1 && Side!=-1) || S.NumIndices%3 || !S.NumVertices || !S.NumIndices ||
+        !S.Vertices || !S.Indices) return false;
     Out={};
     auto& V=Out.Vertices;
     auto& I=Out.Indices;
@@ -173,7 +281,7 @@ inline bool Build(const FSection& S,int Side,FRefinedSection& Out)
         else I.insert(I.end(),{A,B,C});
     }
     if (Faces!=3*48*2) return false;
-    AlignShoulder(Out,Side);
+    if (!AlignShoulder(Out,Side)) TrailBand(Out,Side);
     return true;
 }
 }
