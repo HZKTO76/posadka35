@@ -1120,7 +1120,7 @@ private:
     {
         Pose Wing{},Cover{};
         bool Joined=false;
-        double Flare[2]{},Drop[2]{},WingInset=0.;
+        double Flare[2]{},Drop[2]{},WingInset=0.,SeatSpan=24.;
         Point At{},Shift{},Across{};
     };
     // Центр штатной площадки в осях P35M. У внедорожников номер
@@ -1182,6 +1182,13 @@ private:
                 if (!Bolt.Broken && Bolt.Limit>0.)
                     Extension=std::min(Extension,Bolt.Travel/Bolt.Limit);
             const double Slack=Fade(1.-Extension,.35);
+            // При боковом смещении площадки оставшиеся кронштейны тянут
+            // за ней всё больше поперечины. Иначе узкая переходная зона
+            // растягивается вместо распределения изгиба по ширине бруса.
+            // По мере выбора хода последних креплений этот натяг уходит.
+            // У Нивы жёсткая балка, у классики знак стоит на фартуке.
+            if (!BodyPlate() && ModelId!=7 && ModelId!=9)
+                Fit.SeatSpan+=36.*(1.-Slack)*Fade(16.-std::abs(Fit.Shift.Y),12.);
             for (int K=0;K<2;++K)
             {
                 const double Side=ShapeAt.Width*(K ? 100.:-100.);
@@ -1355,7 +1362,7 @@ private:
     }
     static Point Bracket(const Contact& Fit,Point P,Point Base)
     {
-        const double Weight=Fade(std::abs(P.Y)-29.,24.)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
+        const double Weight=Fade(std::abs(P.Y)-29.,Fit.SeatSpan)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
             Fade(std::abs(P.X-Fit.At.X)-14.,24.);
         // Короткая полка поворачивается вместе с осью креплений.
         const auto Offset=P-Fit.At;
