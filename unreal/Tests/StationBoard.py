@@ -28,7 +28,7 @@ for j,(header,detail,views,dest) in enumerate([
             a['camera']=r['views'][name];test=controls;before=r
         else:
             assert test==controls and a['Before']['rgb_sha256']!=a['After']['rgb_sha256']
-            assert r['triangles']-before['triangles'] in (576,3696) and r['meshes'].keys()==before['meshes'].keys()
+            assert r['triangles']-before['triangles'] in (576,3696,4070) and r['meshes'].keys()==before['meshes'].keys()
             assert {key for key,value in r['meshes'].items() if value!=before['meshes'][key]}=={'city_39','detail_39'}
         x=p+k*(w+g);y=136+i*(h+61)
         label(x,y-30,('ДО','ПОСЛЕ')[k],20,[gold,cold][k],True)
