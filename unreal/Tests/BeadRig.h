@@ -162,7 +162,13 @@ struct Rig
             if (!Radius && Settling(D.Tyres,K))
                 P[K].Height=(K==I ? Edge : 0.)-D.Tyres.Collapse(K)*D.Spec.WheelRadius;
             const double Hub=D.HubSpeed(P[K],H[K].Y,0.);
-            const double W=Radius>0. ? Hub*D.Spec.WheelRadius/Radius : Hub/(1.-D.Tyres.Collapse(K));
+            const auto Rate=[&](const auto& Tyres)
+            {
+                if constexpr (requires { Tyres.SpinRate(K,Hub,D.Spec.WheelRadius); })
+                    return Tyres.SpinRate(K,Hub,D.Spec.WheelRadius);
+                return Radius>0. ? Hub*D.Spec.WheelRadius/Radius : Hub/(1.-Tyres.Collapse(K));
+            };
+            const double W=Rate(D.Tyres);
             if (!D.Tyres.Overturned && !(Keys.Handbrake && K>=2))
                 Spin[K]=std::remainder(Spin[K]+Arch.Wheel[K].Roll*W*StepTime,2.*std::numbers::pi);
             Travel[K]=D.RestStroke(100.*(P[K].Height-Z-Offset(K).Z)/Vertical,0.,true);
