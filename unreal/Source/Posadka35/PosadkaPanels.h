@@ -527,10 +527,11 @@ struct Panel
     // Импульс меняет и поступательное, и вращательное движение.
     // Трение считаем после нормальной реакции и ограничиваем импульсом
     // до остановки, чтобы точка не начинала скользить в обратную сторону.
+    static constexpr double Clearance=.012,PinchGap=.0002;
     double Resolve(const Plane& Surface)
     {
         const Vec N=Surface.Normal;
-        const double Distance=(Position-Surface.At).Dot(N)-.012;
+        const double Distance=(Position-Surface.At).Dot(N)-Clearance;
         double Depth=0.;
         const double Inv=3./std::max(.0004,Half.Squared());
         for (int J=0;J<(Contacts?Contacts:8);++J)
@@ -607,6 +608,25 @@ struct Panel
             if (Resolve(Face)>0. && Face.Normal.Y>.60) Touched=true;
         }
         return Touched;
+    }
+    // При зажиме между стеной и бампером поправка глубины может
+    // поднять край над дорогой на долю мм. Учитываем только точки,
+    // которые на следующем подшаге снова войдут в контакт с дорогой.
+    bool PressingRoad(double Dt) const
+    {
+        if (Nearby.Count<2) return false;
+        const auto& Face=Nearby.Faces[0];
+        if (Face.Normal.Y<=.60) return false;
+        const double Distance=(Position-Face.At).Dot(Face.Normal)-Clearance;
+        for (int J=0;J<(Contacts?Contacts:8);++J)
+        {
+            const Vec Arm=ArmAt(J);
+            const double Gap=Distance+Arm.Dot(Face.Normal);
+            if (Gap>PinchGap) continue;
+            const double Into=(Velocity+Cross(Omega,Arm)).Dot(Face.Normal);
+            if (Into<0. && Gap+Into*Dt<=0.) return true;
+        }
+        return false;
     }
     void Settle(double Dt,bool Supported)
     {
@@ -843,11 +863,11 @@ private:
             // Поджатый к дороге лист может получать от соседней детали
             // поправку положения без импульса. Учитываем сопротивление
             // при таком контакте, исключая микроперемещения до 0,2 мм.
-            const bool Pressed=(P.Position-H.Position).Squared()>.0002*.0002;
+            const bool Pressed=(P.Position-H.Position).Squared()>Panel::PinchGap*Panel::PinchGap;
             P.Position=H.Position;
             P.Velocity=H.Velocity;
             P.Omega=H.Omega;
-            P.Grounded=P.Constrain(Street) || P.Grounded;
+            P.Grounded=P.Constrain(Street) || P.Grounded || (Street && Pressed && P.PressingRoad(Dt));
             // Внизу нужен контакт с дорогой, кузовом или уже лежащей
             // деталью. Две летящие рядом панели не могут уснуть в воздухе.
             const unsigned Stable=H.Supports&~Moving;
