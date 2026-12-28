@@ -83,14 +83,8 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
     Bead(Radius[2]+.12,.16,.058);
     Bead(Radius[3]-.15,.13,.048);
 
-    // На плече — косые засечки пресс-формы, в промежутках между
-    // маркировками — рифлёные поля с парными указателями износа.
-    for (int J=0;J<96;++J)
-    {
-        const double T=J*Step*.5;
-        Stroke(T,Radius[3]+.075,T+.013,Radius[4]-.06,.26,.072);
-        Stroke(T+.017,Radius[4]+.055,T+.037,Radius[5]-.09,.21,.059);
-    }
+    // От плеча начинаются прорези самой дорожки. Риски пресс-формы
+    // остаются только снаружи на боковине между клеймами.
     for (int J=0;J<12;++J)
     {
         const double T=J*Pi/6;

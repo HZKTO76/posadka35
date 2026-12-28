@@ -120,6 +120,49 @@ void Validate(const FSection& S,const FSection& Next,int Side)
     }
 }
 
+// Вся рабочая поверхность должна быть непрерывной от плеча до плеча.
+// На середине правого и левого ряда считаем реальные углубления в резине.
+void CheckRoad(const FSection& S)
+{
+    const bool Wide=S.Material==13;
+    const unsigned Pitch=Wide ? 64 : 48;
+    double Outer=0.,Width=0.;
+    std::array<unsigned,4> Cuts{};
+    for (unsigned I=0;I<S.NumVertices;++I)
+    {
+        const auto P=S.Vertex(I);
+        const double R=FactoryRim::Radius(P);
+        const double Y=P.Position[1]*(Wide ? 7./8. : 1.);
+        Outer=std::max(Outer,R);
+        Width=std::max(Width,std::abs(Y));
+        if (R<26.14) continue;
+        assert(std::abs(std::hypot(P.Normal[0],P.Normal[1],P.Normal[2])-1.)<1.e-5);
+        if (Wide) assert(P.UV[0]>=0 && P.UV[0]<=1 && P.UV[1]>=0 && P.UV[1]<=1);
+        else assert(P.UV[0]<=-12.5 && P.UV[0]>=-13. && P.UV[1]==-12.f);
+    }
+    assert(std::abs(Outer-28.48)<.001 && std::abs(Width-8.925)<.001);
+    assert(S.NumIndices/3<24000);
+    // Контур одного поперечного ряда. На один шаг ровно один уход
+    // под уровень 28 см и один выход на пятно контакта.
+    for (unsigned I=0;I<S.NumIndices;I+=3)
+    {
+        const auto At=[&](unsigned J){return S.Vertex(S.IndexAt(I+J%3));};
+        const auto N=RoadTyre::Normal(At(0),At(1),At(2));
+        for (unsigned J=0;J<3;++J)
+        {
+            const auto A=At(J),B=At(J+1);
+            const auto R=FactoryRim::Radius(A);
+            if (R<26.14) continue;
+            assert(N.Dot({A.Normal[0],A.Normal[1],A.Normal[2]})>0.);
+            if (R>=28. || FactoryRim::Radius(B)<28. || A.Position[1]!=B.Position[1]) continue;
+            const double Y=A.Position[1]*(Wide ? 7./8. : 1.);
+            if (std::abs(std::abs(Y)-3.82)<.001) ++Cuts[Y>0];
+            if (std::abs(std::abs(Y)-7.20)<.001) ++Cuts[2+(Y>0)];
+        }
+    }
+    for (auto N:Cuts) assert(N==Pitch*2);
+}
+
 void Save(const fs::path& Path,std::span<const FSection> Sections)
 {
     std::ofstream File(Path,std::ios::binary);
@@ -244,6 +287,15 @@ int main(int argc,char** argv)
     const fs::path Output=argc>=3 ? argv[2] : "";
     if (!Output.empty()) fs::create_directories(Output);
     unsigned Max=0,Count=0;
+    for (const std::string Name:{"mod_tyre_0_l","mod_tyre_0_r"})
+    {
+        std::ifstream File(Root/(Name+".p35"),std::ios::binary);
+        const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(File),{});
+        std::vector<FSection> Parts;
+        FRefinedSection Out;
+        assert(!Parse(Bytes,Parts) && WheelTrim::Bake(Name,Parts,Out));
+        CheckRoad(Parts.front());
+    }
     for (std::string Car:{"klassik","klin","torp","partner","granit","dps","saray"})
     for (std::string Corner:{"fl","fr","rl","rr"})
     {
@@ -281,10 +333,24 @@ int main(int argc,char** argv)
         FRefinedSection Out;
         assert(WheelTrim::Prepare("mod_rims_0",Parts,Out) && Out.Vertices.empty());
         assert(WheelTrim::Prepare(Name,Parts,Out));
-        if (Car=="saray") { assert(Out.Vertices.empty()); continue; }
+        if (Car=="saray")
+        {
+            assert(Out.Vertices.empty());
+            assert(WheelTrim::Bake(Name,Parts,Out) && !Out.Vertices.empty());
+            CheckRoad(Parts.front());
+            Max=std::max(Max,(Parts.front().NumIndices-S.NumIndices)/3);
+            ++Count;
+            if (!StockOnly && !Output.empty()) Save(Output/(Name+".p35"),Parts);
+            continue;
+        }
         assert(Parts.size()==1);
         Validate(S,Parts.front(),Corner.back()=='r' ? 1 : -1);
         const bool Template=(Car=="klassik" || Car=="granit") && Corner.front()=='f';
+        CheckFit(Parts.front(),Car=="klassik",Corner.back()=='r',{});
+        Parts.front()=S;
+        FRefinedSection Baked;
+        assert(WheelTrim::Bake(Name,Parts,Baked) && !Baked.Vertices.empty());
+        CheckRoad(Parts.front());
         CheckFit(Parts.front(),Car=="klassik",Corner.back()=='r',Template ? Output : fs::path{});
         FRefinedSection Repeated;
         assert(WheelTrim::Prepare(Name,Parts,Repeated) && Repeated.Vertices.empty());

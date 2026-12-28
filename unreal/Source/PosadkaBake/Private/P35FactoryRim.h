@@ -106,6 +106,9 @@ inline bool Split(const FSection& Dressed,int Size,bool Stamped,std::vector<FRef
     const double Seat=Seats[Native],Delta=Seats[Size]-Seat;
     enum { Face,Lip,Hardware,Tyre };
     std::vector<FRefinedSection> Next(4);
+    // После отделения от диска оставляем общие вершины дорожки общими.
+    // Расщеплённые на фасках нормали и угловой UV-шов остаются независимыми.
+    std::vector<std::uint32_t> TyreMap(Size==Native ? Dressed.NumVertices : 0,Dressed.NumVertices);
     double Inner=100,Outer=0;
     for (std::uint32_t I=0;I<Dressed.NumIndices;I+=3)
     {
@@ -132,6 +135,18 @@ inline bool Split(const FSection& Dressed,int Size,bool Stamped,std::vector<FRef
         {
             Inner=std::min(Inner,R);
             if (Size!=Native) continue;
+            auto& Out=Next[Tyre];
+            for (unsigned J=0;J<3;++J)
+            {
+                auto& To=TyreMap[Dressed.IndexAt(I+J)];
+                if (To==Dressed.NumVertices)
+                {
+                    To=std::uint32_t(Out.Vertices.size());
+                    Out.Vertices.push_back(Tri[J]);
+                }
+                Out.Indices.push_back(To);
+            }
+            continue;
         }
         auto& Out=Next[Part];
         for (auto& V:Tri)

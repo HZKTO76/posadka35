@@ -62,7 +62,7 @@ bool BakeTyres(std::string_view Name,const std::vector<FSection>& Source,SaveMes
         FRefinedSection Trim;
         std::vector<FRefinedSection> Storage;
         std::vector<FSection> Rim,Tyre;
-        if (!WheelTrim::Prepare(Name,Parts,Trim,Size) || Trim.Vertices.empty() ||
+        if (!WheelTrim::Bake(Name,Parts,Trim,Size) || Trim.Vertices.empty() ||
             !FactoryRim::Split(Parts[0],PosadkaFactory::Diameter(true),true,Storage,Rim,Tyre) ||
             Tyre.size()!=1) return false;
         if (Id==PosadkaLineup::Twelve)
@@ -79,7 +79,7 @@ bool Bake(std::string_view Name,const std::vector<FSection>& Source,SaveMesh Sav
     const int Corner=Name.back()=='r';
     auto Parts=Source;
     FRefinedSection Trim;
-    if (!WheelTrim::Prepare(Name,Parts,Trim,"155/65 R13") || Trim.Vertices.empty()) return false;
+    if (!WheelTrim::Bake(Name,Parts,Trim,"155/65 R13") || Trim.Vertices.empty()) return false;
     std::vector<FRefinedSection> Storage;
     std::vector<FSection> Rim,Tyre;
     if (!FactoryRim::Split(Parts[0],PosadkaFactory::Diameter(true),true,Storage,Rim,Tyre) ||

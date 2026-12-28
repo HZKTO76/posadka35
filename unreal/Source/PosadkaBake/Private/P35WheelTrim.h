@@ -6,6 +6,7 @@
 #include "P35Sidewall.h"
 #include "P35FactoryRim.h"
 #include "P35CastSpokes.h"
+#include "P35RoadTyre.h"
 #include <string_view>
 
 namespace PosadkaBake::WheelTrim
@@ -192,5 +193,18 @@ inline bool Prepare(std::string_view Name,std::vector<FSection>& Sections,FRefin
     }
     Sections.front()=Out.View(S.Material);
     return true;
+}
+
+// Сначала подготовка диска и посадки, затем единая дорожная поверхность.
+// Исключаем импортированные колёса и сменные профили из каталога.
+inline bool Bake(std::string_view Name,std::vector<FSection>& Parts,FRefinedSection& Out,std::string_view Size={})
+{
+    if (!Prepare(Name,Parts,Out,Size)) return false;
+    const bool Wagon=Name=="saray_wheel_fl" || Name=="saray_wheel_fr" ||
+                     Name=="saray_wheel_rl" || Name=="saray_wheel_rr";
+    const bool Original=Name=="mod_tyre_0_l" || Name=="mod_tyre_0_r";
+    if (Wagon && (Parts.size()!=4 || Parts.front().Material!=13 || Parts.front().NumVertices!=11136)) return true;
+    if (!Wagon && !Original && (Out.Vertices.empty() || Name.find("_wheel_")==Name.npos)) return true;
+    return RoadTyre::Rebuild(Parts,Out,Wagon || Original);
 }
 }
