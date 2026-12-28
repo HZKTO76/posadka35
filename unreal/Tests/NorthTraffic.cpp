@@ -8,6 +8,7 @@
 #include "../Source/PosadkaBake/Private/P35NorthRoad.h"
 #include "PosadkaPursuit.h"
 #include <stdexcept>
+#include <string_view>
 #include <fstream>
 #include <iostream>
 #include <iomanip>
@@ -99,7 +100,7 @@ struct Track
     }
 };
 
-void TestTraffic(Flow& F,int Hz,int Wet,double S7,double Offset)
+void TestTraffic(Flow& F,int Hz,int Wet,double S7,double Offset,bool Baseline)
 {
     F.Slots.fill({});
     F.Remaining=0.;
@@ -123,7 +124,7 @@ void TestTraffic(Flow& F,int Hz,int Wet,double S7,double Offset)
     Track T;
     int Touching=0;
     double Stopped=0.;
-    double LastRange=0.;
+    double LastRange=0.,Held=0.;
     for(int K=0;K<30*Hz;++K)
     {
         LastRange=std::hypot(A.Car.X-Player.X,A.Car.Y-Player.Y);
@@ -134,9 +135,17 @@ void TestTraffic(Flow& F,int Hz,int Wet,double S7,double Offset)
         if(A.Car.Speed<.1 || B.Car.Speed<.1) Stopped+=1./std::min(Hz,60);
         Touching+=Touch(A.Car,Body(B.Car));
         T.Check(A.Car); T.Check(B.Car);
+        if(A.Car.Speed<1.e-5 && F.Roads[7].Length-A.S<6.001)
+        {
+            Held+=1./std::min(Hz,60);
+            if(Held>=.5) break;
+        }
     }
     Require(T.Samples>1000 && T.Inside>0. && T.Inside<10. && T.Clearance>0.);
-    Require(!Touching && !Stopped && LastRange<11.);
+    Require(!Touching);
+    if(Baseline) Require(!A.Active() && !Stopped && LastRange<11.);
+    else Require(A.Active() && Held>=.5 && Stopped<.8 &&
+        std::abs(F.Roads[7].Length-A.S-6.)<1.e-4 && LastRange<17.);
     std::cout<<"civil,"<<Hz<<','<<Wet<<",7,"<<Offset<<','<<T.Samples<<','<<T.Clearance<<','<<T.Lateral
              <<','<<T.Inside<<','<<Stopped<<','<<Touching<<','<<!A.Active()<<','<<T.WorstAt
              <<','<<T.Nominal<<','<<LastRange<<'\n';
@@ -178,7 +187,8 @@ void TestPatrol(Flow& F,int Hz,int Wet,double S7,double Speed)
 
 int main(int Argc,char** Argv)
 {
-    Require(Argc==2);
+    const bool Baseline=Argc==3 && std::string_view(Argv[2])=="--before";
+    Require(Argc==2 || Baseline);
     std::ifstream Input(Argv[1],std::ios::binary);
     const std::vector<std::uint8_t> Bytes{std::istreambuf_iterator<char>(Input),{}};
     Flow F;
@@ -212,7 +222,7 @@ int main(int Argc,char** Argv)
     std::cout<<std::setprecision(9)<<"actor,hz,wet,path,start_m_or_speed_mps,points,edge_margin_m,max_side_m,shed_line_m,stopped_s,overlaps,despawn,worst_s_m,nominal_margin_m,last_range_m\n";
     for(int Hz:{30,60,120}) for(int Wet:{0,1})
     {
-        for(double D:{0.,10.,20.,30.}) TestTraffic(F,Hz,Wet,S7,D);
+        for(double D:{0.,10.,20.,30.}) TestTraffic(F,Hz,Wet,S7,D,Baseline);
         for(double V:{6.,10.,14.}) TestPatrol(F,Hz,Wet,S7,V);
     }
 }

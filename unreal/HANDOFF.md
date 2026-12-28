@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Остановка на открытых концах](Docs/Handoff/TrafficEnds.md)** · `codex/ue56-traffic-ends` от `1ddc601`. [Очередь на Менжинского по телеметрии](Docs/Handoff/TrafficEnds/J21.png). 300 сценариев, исчезновений рядом с наблюдателем 1866 → 0. Далее проезд 6/7 до 207, проверка окончаний и выгрузки в движке.
+
 **[ДПС на поворотах](Docs/Handoff/PatrolBends.md)** · `codex/ue56-patrol-bends` от `d9760a6`. [Схема по телеметрии](Docs/Handoff/PatrolBends/Corner.png). Встречный проезд 540 из 540, 31 изгиб проверен вне UE. Далее остановки у концов гражданских полос и проверка перекрёстков на месте.
 
 **[Северная граница D1, Молодёжная](Docs/Handoff/NorthBend.md)** · `codex/ue56-molodezhnaya-bend` от `ca55288`. [Общий вид, Blender](Docs/Handoff/Kharovsk/Bend/Road.jpg) и [проезд у сарая](Docs/Handoff/Kharovsk/Bend/Verge.jpg). 67,117 м, 96 заездов вне UE. Далее проверить срезание поворотов ДПС, исчезновение у конца полосы и коллизию UE. Реальная ширина и профиль не установлены.

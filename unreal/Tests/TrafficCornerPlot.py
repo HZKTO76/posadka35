@@ -46,7 +46,7 @@ def plot(x, y):
     return px(BW*.5-(y-317.5)*PX, BH*.5+(x-49.5)*PX)
 
 
-def lane_points():
+def lane_points(selected=(4,5)):
     # Format and order as in PosadkaTraffic::Decode. Keep every vertex of
     # both complete lines. No spline, curve fit or rendered road markings.
     lanes = {}
@@ -56,7 +56,7 @@ def lane_points():
         for i in range(10):
             n, loop = struct.unpack('<II',src.read(8))
             pts = list(struct.iter_unpack('<ff12x',src.read(n*20)))
-            if i in (4,5):
+            if i in selected:
                 if loop:
                     raise ValueError('paired open routes required')
                 lanes[i] = pts
