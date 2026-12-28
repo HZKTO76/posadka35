@@ -251,10 +251,15 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // Вырожденные треугольники отфильтрованы экспортёром до записи индексов.
     Settings.bRemoveDegenerates = false;
     Mesh->SetLightMapCoordinateIndex(0);
+    // В Win64 при первом разрыве копируем треугольники боковины из
+    // реального LOD0. Не сохраняем в RAM остальные меши ради этой операции.
+    const bool bCuttable=bPressedTyre || bStockWheel || Name.StartsWith(TEXT("mod_tyre_")) ||
+        Name.StartsWith(TEXT("saray_wheel_"));
+    if (bCuttable) Mesh->bAllowCPUAccess=true;
 
     // UE 5.6 использует резервный меш Nanite для коллизий. Не упрощаем эту сетку.
     FMeshNaniteSettings& Nanite = Mesh->NaniteSettings;
-    Nanite.bEnabled = !Deform && bOpaque && NumCorners >= 3 * 50000 && Materials.Num() <= 64;
+    Nanite.bEnabled = !Deform && !bCuttable && bOpaque && NumCorners >= 3 * 50000 && Materials.Num() <= 64;
     Nanite.GenerateFallback = ENaniteGenerateFallback::Enabled;
     Nanite.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
     Nanite.FallbackPercentTriangles = 1.f;
