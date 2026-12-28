@@ -107,13 +107,24 @@ struct Rig
                 Sensor.RoadHit(D,K,Height,Down,Spin[K],0.);
             else Sensor.RoadHit(D,K,Height,Down,Spin[K]);
         };
+        // Поддерживаем сравнение с историческим шасси в BeadPath.
+        const auto BareRadius=[&](const auto& Tyres,int K)
+        {
+            if constexpr (requires { Tyres.Bare(K); })
+                if (Tyres.Bare(K)) return Tyres.RollingRadius(K,D.Spec.WheelRadius);
+            return 0.;
+        };
         PosadkaDrive::Contact P[4];
         bool Touch[4]{};
         const double Up=std::cos(D.Pitch)*std::cos(D.Roll);
         for (int K=0;K<4;++K)
         {
             const auto Q=Offset(K);
-            P[K]={Q.X,Q.Y,(K==I ? Edge : 0.)-D.Tyres.Collapse(K)*D.Spec.WheelRadius,true,Q.Z};
+            // Q.Z учитывает наклон. В вертикальном положении центр открытого
+            // диска должен оказаться над дорогой на высоте его закраины.
+            const double Radius=BareRadius(D.Tyres,K);
+            const double Drop=Radius>0. ? H[K].Z-Radius : D.Tyres.Collapse(K)*D.Spec.WheelRadius;
+            P[K]={Q.X,Q.Y,(K==I ? Edge : 0.)-Drop,true,Q.Z};
         }
         PosadkaDrive::Road Road(P,D.Pitch,D.Roll);
         D.Support(Road,P,Up,Z);
@@ -139,7 +150,9 @@ struct Rig
         const double Vertical=std::cos(D.Pitch)*std::cos(D.Roll);
         for (int K=0;K<4;++K)
         {
-            const double W=D.HubSpeed(P[K],H[K].Y,0.)/(1.-D.Tyres.Collapse(K));
+            const double Radius=BareRadius(D.Tyres,K);
+            const double Hub=D.HubSpeed(P[K],H[K].Y,0.);
+            const double W=Radius>0. ? Hub*D.Spec.WheelRadius/Radius : Hub/(1.-D.Tyres.Collapse(K));
             if (!D.Tyres.Overturned)
                 Spin[K]=std::remainder(Spin[K]+Arch.Wheel[K].Roll*W*StepTime,2.*std::numbers::pi);
             Travel[K]=D.RestStroke(100.*(P[K].Height-Z-Offset(K).Z)/Vertical,0.,true);

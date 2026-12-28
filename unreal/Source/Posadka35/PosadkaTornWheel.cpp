@@ -103,7 +103,8 @@ void Convert(const Mesh& In,FProcMeshSection& Section)
 }
 
 UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const FStaticMeshLODResources& LOD,
-                                double Side,double Flange,const Casing& Cord,TArray<int32>& Slots)
+                                double Side,double Flange,const Casing& Cord,TArray<int32>& Slots,
+                                TArray<int32>& Rubber,bool bBare)
 {
     if (!LOD.Sections.Num() || LOD.Sections.Num()>4) return nullptr;
     TArray<FProcMeshSection> Sections;
@@ -115,7 +116,8 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
         if (!ReadSection(LOD,S,Shape)) return nullptr;
         if (Type!=Layer::Rigid)
         {
-            const bool Changed=Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
+            Rubber.Add(Sections.Num());
+            const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
             if (Type!=Layer::Ink && !Changed) return nullptr;
             bCut|=Changed && Type!=Layer::Ink;
         }
@@ -135,6 +137,7 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
     {
         Slots.Add(LOD.Sections[K].MaterialIndex);
         Torn->SetMaterial(K,Source.GetMaterial(Slots[K]));
+        if (bBare && Rubber.Contains(K)) Sections[K].bSectionVisible=false;
         Torn->SetProcMeshSection(K,Sections[K]);
     }
     Torn->RegisterComponent();
@@ -150,11 +153,19 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     auto*& Torn=TornWheel[Corner];
     auto* Previous=State.Source.Get();
     const double Flange=Drive.Tyres.Flange(Corner);
+    const bool Bare=Drive.Tyres.Bare(Corner);
     const bool Needed=bSeparate && Cord.Tear>0. && Flange>0.;
     if (!Needed && !Previous && !Torn) return false;
     const bool Same=Needed && Previous && Previous->IsVisible() &&
         Previous->GetStaticMesh()==State.Asset.Get() && State.Angle==Cord.Angle &&
-        State.Amount==Cord.Tear && State.Flange==Flange;
+        State.Amount==Cord.Tear && State.Flange==Flange && (State.bBare==Bare || (Bare && Torn));
+    // Резина и печать исчезают вместе. Ступица, фурнитура и все
+    // сектора деформированного диска остаются в исходной системе колеса.
+    if (Same && Bare && !State.bBare && Torn)
+    {
+        for (int32 K:State.Rubber) Torn->SetMeshSectionVisible(K,false);
+        State.bBare=true;
+    }
     if (Same && !bRefit) return false;
     UStaticMeshComponent* Source=nullptr;
     if (Needed)
@@ -192,7 +203,9 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     State.Angle=Cord.Angle;
     State.Amount=Cord.Tear;
     State.Flange=Flange;
-    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,Flange,Cord,State.Slots);
+    State.bBare=Bare;
+    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
+        Flange,Cord,State.Slots,State.Rubber,Bare);
     if (!Torn) return false;
     Source->SetHiddenInGame(true);
     return true;
@@ -237,6 +250,14 @@ bool APosadkaCar::TestTornWheel(int32 Corner)
         }
         FitTyre(Corner);
         Passed=Passed && Lip && Threads && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
+        Tyres.Air[Corner]=0.;
+        Tyres.Belt[Corner].Wear=1.;
+        Tyres.Belt[Corner].Damage.fill(1.f);
+        FitTyre(Corner,false);
+        const auto& Layers=TornState[Corner].Rubber;
+        Passed=Passed && TornWheel[Corner]==Surface && Layers.Num()>0;
+        for (int32 K=0;Passed && K<Surface->GetNumSections();++K)
+            Passed=Surface->IsMeshSectionVisible(K)!=Layers.Contains(K);
     }
     Tyres.Restore();
     FitTyre(Corner);

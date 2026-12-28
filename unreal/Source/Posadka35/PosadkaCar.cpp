@@ -531,7 +531,11 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     for (int32 I=0;I<4;++I)
     {
         RoadZ[I]=Points[I].Height*100.;
-        Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+        // Когда металл вышел к дороге, опора определяется реальным
+        // положением ступицы и профилем фланца, включая развал.
+        Points[I].Height-=Drive.Tyres.Bare(I) ?
+            .01*(WheelBase(I).Z-PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))) :
+            Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
     }
     Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
     Drive.RearHalfTrack=FMath::Max(.45,.005*(WheelBase(3).Y-WheelBase(2).Y));
@@ -587,7 +591,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const FVector Mount=WheelBase(I);
         if (!Drive.Tyres.Overturned && !(Input.Handbrake && I >= 2))
         {
-            const double Speed=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I])/(1.-Drive.Tyres.Collapse(I));
+            const double Hub=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I]);
+            const double Speed=Drive.Tyres.Bare(I) ?
+                Hub*Drive.Spec.WheelRadius/Drive.Tyres.RollingRadius(I,Drive.Spec.WheelRadius) :
+                Hub/(1.-Drive.Tyres.Collapse(I));
             Spin[I] = std::remainder(Spin[I] + Arches.Wheel[I].Roll * Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
         }
         const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;

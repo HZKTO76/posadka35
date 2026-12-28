@@ -11,15 +11,35 @@ inline float MaterialDrop(const Damage& Tyre,int I)
     return Tyre.Overturned || std::abs(Tyre.Angle)>1.2 ? 0.f : float(28.08*Tyre.Collapse(I));
 }
 
+// Огибающая внешней и внутренней закраин из профиля диска, см.
+// При развале более широкая внутренняя полка может коснуться дороги первой.
+inline double FlangeHeight(double Radius,double Radial,double Lateral,bool Factory,bool Whole)
+{
+    if (Whole) return std::max(Radius*Radial-7.525*Lateral,(Radius-.20)*Radial+7.70*Lateral);
+    if (Factory) return Radius*Radial+7.68*Lateral;
+    return std::max(Radius*Radial-8.60*Lateral,(Radius-.20)*Radial+9.*Lateral);
+}
+
+inline double MetalHeight(const Damage& Tyre,int Variant,int I,double Camber)
+{
+    const int Axle=I/2;
+    const bool Whole=Tyre.StockFlange[Axle]>0. && !Tyre.RimRadius[Axle];
+    return FlangeHeight(Tyre.Flange(I),PosadkaLineup::WheelScale(Variant)*std::cos(Camber),
+        PosadkaLineup::WheelWidthScale(Variant)*std::abs(std::sin(Camber)),
+        Variant!=0 && !Tyre.RimDesign[Axle],Whole);
+}
+
 struct Seat
 {
     double Scale,Width,Cos,Sin,Collapse,Drop;
     bool Split;
+    double Metal;
 
     Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber)
         :Scale(PosadkaLineup::WheelScale(Variant)),Width(PosadkaLineup::WheelWidthScale(Variant)),
          Cos(std::cos(Camber)),Sin(std::abs(std::sin(Camber))),Collapse(Tyre.Collapse(I)),
-         Drop(MaterialDrop(Tyre,I)),Split(Separate) {}
+         Drop(MaterialDrop(Tyre,I)),Split(Separate),
+         Metal(Tyre.Bare(I) ? MetalHeight(Tyre,Variant,I,Camber) : 0.) {}
 
     // На цельном колесе меняется масштаб только по радиусу. Разборное
     // колесо прижимает протектор как в TYRE_CONTACT из make_materials.py.
@@ -35,6 +55,7 @@ struct Seat
         {
             const double Out=std::abs(Y);
             Before=std::max(Before,R*Scale*Cos-Y*Width*Sin);
+            if (Metal>0.) continue;
             const double Bulge=Split ? std::min(1.28,.31*Drop)*
                 PosadkaDrive::Smooth(Floor-3.5,Floor,R)*PosadkaDrive::Smooth(4.,8.3,Out) : 0.;
             // Повторяем небольшой уклон сжатого плеча в TYRE_CONTACT.
@@ -42,6 +63,7 @@ struct Seat
             const double Radius=Split ? std::min(R,Floor-Relief) : R*(1.-Collapse);
             After=std::max(After,Radius*Scale*Cos-(Y+std::copysign(Bulge,Y))*Width*Sin);
         }
+        if (Metal>0.) return std::max(0.,Before-.4*Scale-Metal);
         // У цельной шины вместе с мешем масштабируются 4 мм штатного обжатия.
         return std::max(0.,Before-After-(Split ? 0. : .4*Scale*Collapse));
     }
@@ -53,13 +75,14 @@ inline double StandTravel(const PosadkaDrive::State& Drive,double Lower,double S
 }
 
 inline double RepairedTravel(const PosadkaDrive::State& Drive,const Damage& Before,int I,
-                             double Stroke,bool Parked,bool Grounded,double Up)
+                             double Stroke,bool Parked,bool Grounded,double Up,double BareDropCM=-1.)
 {
     // В мастерской и после возвращения с крыши старый ход не соответствует опоре.
     // На дороге сохраняем действующий перекос стоек и возвращаем высоту шины.
     if (Parked || Before.Overturned) return 0.;
     if (!Grounded || !(Before.Mask&(1u<<I))) return Stroke;
-    const double Drop=Before.Collapse(I)*100.*Drive.Spec.WheelRadius/std::max(.1,Up);
+    const double Drop=(Before.Bare(I) && BareDropCM>=0. ? BareDropCM :
+        Before.Collapse(I)*100.*Drive.Spec.WheelRadius)/std::max(.1,Up);
     return std::clamp(Stroke+Drop,-100.*Drive.Rebound(),100.*Drive.Compression());
 }
 }
