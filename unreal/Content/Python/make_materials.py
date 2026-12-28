@@ -356,7 +356,7 @@ struct RoadContact
         [branch] if (Weight <= 0.) return offset;
         float radial = length(N.xz);
         float depth = (28.48-drop)*radial+10.23*abs(N.y)-Height;
-        [branch] if (radial <= .5 || depth <= .4 || depth >= 2.1) return offset;
+        [branch] if (radial <= .5 || depth <= (Heel && Trail ? 0. : .4) || depth >= 2.1) return offset;
         float3 q = vertexCM+offset;
         float2 down = -N.xz/radial;
         float gain = Weight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
@@ -376,8 +376,14 @@ struct RoadContact
             float relief = .008*max(0.,28.48-dot(vertexCM.xz,firstDown));
             float support = smoothstep(floorCM-3.,floorCM,dot(q.xz,firstDown));
             float lift = (max(0.,rowDepth-.39)+relief)*support/radial;
-            return offset-lift*gain*float3(down.x,0.,down.y);
+            // Keep the lug bevel from folding at first touch. Bring in
+            // half the slope before the full tread starts taking load,
+            // then hand it over as gain rises. No lift on a free wheel.
+            float rampIn = Heel ? .5*Weight*smoothstep(0.,.2,depth)*(1.-smoothstep(.4,.58,depth)) : 0.;
+            float shift = lift*gain + relief*rampIn*support/radial;
+            return offset-shift*float3(down.x,0.,down.y);
         }
+        if (depth <= .4) return offset;
         float penetration = -Height-dot(N,q);
         // A small wheel needs a longer ramp through the sidewall. Broaden
         // the contact transition in world space on the larger off-road rim.
