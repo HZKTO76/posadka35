@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Ели Харовска](Docs/Handoff/Spruce.md)** · `codex/ue56-spruce-crowns` от `ed71ec5`. [Силуэт и ствол, Blender](Docs/Handoff/Kharovsk/Spruce/Spruce.jpg). По три LOD у 31 862 экземпляров. Следующий шаг — исправить пересечения с двумя домами и оградой на Молодёжной и проверить прозрачность хвои.
+
 **[Кроны на Молодёжной](Docs/Handoff/NorthCanopy.md)** · `codex/ue56-north-canopy` от `99027e8`. [Три пары кадров Blender](Docs/Handoff/Kharovsk/Canopy/Canopy.jpg). Минимум 2,11 м до габарита на траектории. Далее проверить стриминг в UE, подобрать местные виды и проработать обочины и хвойные деревья.
 
 **[Молодёжная до 207](Docs/Handoff/NorthLanes.md)** · `codex/ue56-north-lanes` от `5fd6cf7`. [План двух полос и скорости](Docs/Handoff/Kharovsk/Lanes/Lanes.png). В C++ прошли 108 проездов ДПС и 60 сеансов потока. Далее устранить заход ветвей на полосы, проверить очередь и дальнее пополнение в UE.

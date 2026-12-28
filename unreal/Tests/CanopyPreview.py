@@ -1,6 +1,7 @@
 """Three reproducible road views on actual P35M geometry. From unreal/:
 blender -b --factory-startup -t 3 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --out Saved/North/TreeRenders
 python3 -B Tests/CanopyBoard.py Saved/North/TreeRenders
+Use --spruce Before|After and --spruce-meshes for a fixed-position spruce asset comparison.
 The scene loading and diagnostic shaders follow Tests/StationPreview.py.
 © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -33,6 +34,9 @@ parser.add_argument('--width',type=int,default=864)
 parser.add_argument('--samples',type=int,default=24)
 parser.add_argument('--instances',type=float,default=165.)
 parser.add_argument('--ev',type=float,default=.45)
+parser.add_argument('--spruce',choices=('Before','After'),help='Keep all three corrected roots and use the supplied conifer meshes')
+parser.add_argument('--spruce-meshes',type=Path,default=Path('Saved/Spruce/Near'))
+parser.add_argument('--stand-only',action='store_true',help='Only render the conifer stand for a forced LOD comparison')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 tip=np.array([-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
@@ -51,7 +55,7 @@ out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.render.threads_mode='FIXED';scene.render.threads=3
+scene.render.threads_mode='FIXED';scene.render.threads=4 if args.spruce else 3
 scene.cycles.device='CPU';scene.cycles.samples=args.samples
 scene.cycles.use_denoising=False
 scene.cycles.use_adaptive_sampling=False
@@ -135,6 +139,7 @@ def shader(mi):
     connect(color,bs.inputs['Base Color'])
     return m
 
+SPRUCE=('nature_8','nature_9','nature_10')
 def place(path,centers,yaw,scales):
     global total
     count=len(yaw)
@@ -160,6 +165,13 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
+        if args.spruce and path.stem in SPRUCE:
+            # Inverse transpose for world-space normals under the reflected basis.
+            unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
+            unit/=np.linalg.norm(unit,axis=1)[:,None]
+            if not np.isfinite(unit).all():raise ValueError('invalid spruce normal')
+            v.polygons.foreach_set('use_smooth',np.ones(len(ind),dtype=bool))
+            v.normals_split_custom_set_from_vertices(unit.tolist())
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
@@ -186,7 +198,10 @@ for tile in W['tiles']:
             if key in omit: continue
             pos=np.array([x,y,z])*.01
             if np.linalg.norm(pos[:2]-tip[:2])>args.instances:continue
-            if key in shifts:
+            if args.spruce and key in shifts:
+                pos=shifts[key]
+                changes[key]=([],pos,pos)
+            if not args.spruce and key in shifts:
                 prior=set(scene.objects)
                 place(D/'meshes'/(key[1]+'.p35'),pos[None],np.radians([yaw]),np.full((1,3),scale))
                 changed=list(set(scene.objects)-prior)
@@ -196,7 +211,8 @@ for tile in W['tiles']:
                 foliage.setdefault(key[1],[]).append([*pos,np.radians(yaw),scale,scale,scale])
 for key,vals in foliage.items():
     b=np.asarray(vals)
-    place(D/'meshes'/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
+    meshes=args.spruce_meshes if args.spruce=='After' and key in SPRUCE else D/'meshes'
+    place(meshes/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
 if changes.keys()!=shifts.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
@@ -228,15 +244,36 @@ manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     sky='Nishita 39 degrees, rotation 217, strength 0.39',sun=[-.62,.83,-.95],sun_strength=3.4,
     color_transform='AgX Medium High Contrast',ev=args.ev,
     trees={f'{name}_{i}':dict(before=p.tolist(),after=q.tolist()) for (_,name,i),(_,p,q) in changes.items()})
-for stage in ('Before','After'):
-    if stage=='After':
+if args.spruce:
+    del cams['outbound']
+    cams.update({
+        'stand':([14.,22.,5.],[35.,-5.,10.35],24.),
+        'stem':([30.855,-13.749326674,1.9],[30.33,-12.84,2.39],24.),
+    })
+    # The low boughs block direct daylight. A small soft light makes the trunk
+    # and the branch junctions legible in the close-up on both meshes.
+    lamp=bpy.data.lights.new('Inspection','AREA')
+    lamp.energy=24.;lamp.shape='DISK';lamp.size=.65
+    fill=bpy.data.objects.new('Inspection',lamp)
+    scene.collection.objects.link(fill)
+    eye,target,_=cams['stem']
+    fill.location=Vector(eye)+Vector((.25,.30,.17))
+    fill.rotation_euler=(Vector(target)-fill.location).to_track_quat('-Z','Y').to_euler()
+    manifest['inspection']=dict(view='stem',watts=lamp.energy,disc_m=lamp.size,
+                                position=list(fill.location),target=target)
+    if args.stand_only:cams={'stand':cams['stand']}
+    manifest['spruce']=args.spruce
+    manifest['normal_source']='P35M custom normals on nature_8/9/10'
+for stage in ((args.spruce,) if args.spruce else ('Before','After')):
+    if not args.spruce and stage=='After':
         for objects,p,q in changes.values():
             for item in objects:item.location=((q-p)@rot).tolist()
     for name,(eye,aim,lens) in cams.items():
         obj.location=eye
         obj.rotation_euler=(Vector(aim)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
         cam.lens=lens
+        if args.spruce:fill.hide_render=name!='stem'
         manifest['views'][name]=dict(eye=eye,target=aim,lens_mm=lens)
         scene.render.filepath=str(out/(stage+'_'+name+'.jpg'))
         bpy.ops.render.render(write_still=True)
-(out/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+(out/('manifest_'+args.spruce+'.json' if args.spruce else 'manifest.json')).write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
