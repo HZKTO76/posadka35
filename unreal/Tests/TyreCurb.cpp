@@ -159,6 +159,9 @@ void Rim(Impacts& Log,int Id,int I,int Sense,int Wet,bool Open,double Across,boo
     T.Air[I]=0.;
     T.Carcass[I].Tear=1.;
     if (Open) { T.Bead[I].Shift=I%2 ? 1. : -1.; T.Bead[I].Arc=std::numbers::pi; }
+    // Исходное состояние этого опыта — уже обжатая пустая шина.
+    // На самой кромке время шасси ниже по-прежнему не продвигаем.
+    for (int Tick=0;Tick<120;++Tick) T.Leak(StepTime,0.);
     PosadkaDrive::Contact Hub[4]{};
     bool Touch[4]{};
     for (int K=0;K<4;++K) Hub[K]={R.H[K].X,R.H[K].Y};

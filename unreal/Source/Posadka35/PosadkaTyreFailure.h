@@ -32,6 +32,8 @@ struct Casing
         Cause=Why;
         return true;
     }
+    static double RadialStiffness(double Pressure) { return 205000.*(.32+.68*Pressure); }
+
     // Работа, поглощаемая боковиной до зажатия между кромкой и ободом.
     // 205 кН/м в радиальном направлении. У боковины меньше рабочий ход.
     bool Strike(Failure Why,double NormalSpeed,double SupportedMass,double Section,double Pressure,
@@ -40,7 +42,7 @@ struct Casing
         if (Tear>0. || !std::isfinite(LocalAngle) || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
         const bool Lateral=Why==Failure::Sidewall;
         const double Stroke=std::max(.022,Section*(Lateral ? .59 : .88)-.010);
-        const double K=205000.*(.32+.68*Pressure)*(Lateral ? .72 : 1.);
+        const double K=RadialStiffness(Pressure)*(Lateral ? .72 : 1.);
         const double WheelMass=std::clamp(.115*SupportedMass,22.,54.);
         const double Energy=.5*WheelMass*NormalSpeed*NormalSpeed;
         const double Capacity=(.5*K*Stroke*Stroke+(Lateral ? 230. : 330.))*

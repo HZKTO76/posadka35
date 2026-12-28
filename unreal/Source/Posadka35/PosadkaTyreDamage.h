@@ -2,6 +2,7 @@
 // Все величины в СИ. Интегрируется с частотой шасси, отдельно от кадров.
 #pragma once
 #include "PosadkaTyreFailure.h"
+#include "PosadkaTyreResponse.h"
 #include "PosadkaRimImpact.h"
 #include "PosadkaTyreBelt.h"
 #include <algorithm>
@@ -27,6 +28,7 @@ struct Damage
     std::array<BeadSeat,4> Bead{};
     std::array<RimDamage,4> Rims{};
     std::array<TreadBelt,4> Belt{};
+    std::array<RadialResponse,4> Radial{};
     bool Bare(int I) const { return Belt[I].Gone() && Flange(I)>0.; }
     double RimScale=1.;
     int RimDesign[2]{};
@@ -103,12 +105,26 @@ struct Damage
         StockFlange[Axle]=0.;
         RimRadius[Axle]=Seats[Diameter]+.2;
     }
-    double Collapse(int I) const
+    double RestCollapse(int I) const
     {
         const double Rim=Flange(I);
-        if (Bare(I)) return 1.-(Rim-.40)/28.08;
         const double Extra=Rim>0. ? .16*std::max(Carcass[I].Tear,Bead[I].Loss()) : 0.;
         return std::min((.215+Extra*Flat(I))*Flat(I),1.-(Rim+.35)/28.08);
+    }
+    bool Yielding(int I) const { return Carcass[I].Tear>0. || Bead[I].Shift!=0.; }
+    double Collapse(int I) const
+    {
+        if (Bare(I)) return 1.-(Flange(I)-.40)/28.08;
+        const double Target=RestCollapse(I);
+        return Yielding(I) ? Radial[I].Position(.215*Flat(I),Target) : Target;
+    }
+    // На стоянке воздух может выйти раньше, чем закончится осадка.
+    bool NeedsStep() const
+    {
+        for (int I=0;I<4;++I)
+            if ((Mask&(1u<<I)) && (Air[I]>0. ||
+                (Yielding(I) && !Bare(I) && Collapse(I)<RestCollapse(I)))) return true;
+        return false;
     }
     double RollingRadius(int I,double Nominal) const
     {
@@ -121,14 +137,19 @@ struct Damage
     }
     void Leak(double Dt,double Speed)
     {
+        if (!(Dt>0.) || !std::isfinite(Dt)) return;
         for (int I=0;I<4;++I)
             if (Mask&(1u<<I))
             {
+                const bool Moving=Yielding(I) && !Bare(I);
+                const double Before=Moving ? Collapse(I) : 0.;
+                if (!Air[I] && (!Moving || Before==RestCollapse(I))) continue;
                 // Саморез или шип оставляет узкий канал. Разрыв корда
                 // открывает большой разрез, в том числе на уже проколотом колесе.
                 const double Flow=.54+.041*std::min(52.,std::abs(Speed))+
                     18.*Carcass[I].Tear+24.*std::abs(Bead[I].Shift);
                 Air[I]=std::max(0.,Air[I]-Dt*Flow*std::sqrt(Air[I]));
+                if (Moving) Radial[I].Advance(Dt,Before,RestCollapse(I),Air[I]);
             }
     }
     struct Resistance { double Drag=0, Torque=0; };
