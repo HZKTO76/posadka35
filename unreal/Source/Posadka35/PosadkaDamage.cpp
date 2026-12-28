@@ -305,6 +305,7 @@ void APosadkaCar::BenchImpact(int32 Index)
 
 void APosadkaCar::Repair()
 {
+    ClearTread();
     if (Drive.Tyres.Overturned) Body->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator::ZeroRotator);
     const auto Before=Drive.Tyres;
     Drive.Tyres.Restore();
