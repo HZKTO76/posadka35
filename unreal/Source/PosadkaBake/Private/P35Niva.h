@@ -691,7 +691,9 @@ struct Car
                     Grid(Step<3 ? Paint : Black,I ? 12 : 4,1,Up,[&](double U,double V)
                         {return Slit(I ? U : End,I ? End : U,Step+int(V));});
         }
-        Grid(Barrel,22,30,Up*-1.,[&](double U,double V){return Top(U,V)-Up*.86;});
+        // Ряды изнанки совпадают с наружным листом по ширине, в том числе
+        // у резкой поперечной складки между ячейками поля смещения.
+        Grid(Barrel,22,60,Up*-1.,[&](double U,double V){return Top(U,V)-Up*.86;});
         for (int S:{-1,1})
         {
             Grid(Paint,68,1,Right*S,[&](double U,double T)

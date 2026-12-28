@@ -669,6 +669,7 @@ public:
     {
         if (!HasLive(I)) return Shared.At(P);
         const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
+        if (I==0 && Parts[0].Axis.Mode) return Hood(P,Base.At(P),Section(Base,P));
         return Surface(I,Supports(I,Base),P,Base.At(P));
     }
     // Временный буфер принадлежит только видимой машине. Снимок оторванной
@@ -679,6 +680,7 @@ public:
         const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
         const auto& Part=Parts[I];
         const auto C=Part.Center,R=Part.Half;
+        if (I==0 && Part.Axis.Mode) return BuildHood(Base,Out);
         const auto Fit=Supports(I,Base);
         // Учитываем закруглённые концы бампера и утопленную часть арки.
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
@@ -765,6 +767,64 @@ private:
     {
         const double T=std::clamp(1.-Distance/Span,0.,1.);
         return T*T*(3.-2.*T);
+    }
+    struct Layer
+    {
+        double Z=0.;
+        Point Move{},Lean{};
+    };
+    // После открытия замка лист и штампованные профили гнутся вместе.
+    // Сечение берём посередине пакета. При сжатии передка независимая
+    // выборка по высоте кузова могла протащить усилитель сквозь краску.
+    Layer Section(const PosadkaDamage::Field& Base,Point P) const
+    {
+        const auto& S=Shapes[ModelId];
+        const auto Height=[&](double X)
+        {
+            const double T=std::clamp((X*.01-S.Hinge)/(S.Nose-S.Hinge),0.,1.);
+            return 100.*(S.Height+(S.Lip-S.Height)*T)+4.;
+        };
+        const auto Shift=[&](double X,double Y)
+        {
+            const Point Q{X,Y,Height(X)};
+            return BendSheet(Parts[0],Q,Base.At(Q));
+        };
+        // Усилитель распределяет сдвиг по соседним ячейкам, не сглаживая
+        // высоту гребня. Наклон по секущим поворачивает пакет по толщине.
+        constexpr double H=16.;
+        const auto L=Shift(P.X-H,P.Y),R=Shift(P.X+H,P.Y);
+        const auto A=Shift(P.X,P.Y-H),B=Shift(P.X,P.Y+H);
+        auto D=Shift(P.X,P.Y);
+        const auto Mean=(L+R+A+B)*.25;
+        D.X+=.6*(Mean.X-D.X);
+        D.Y+=.6*(Mean.Y-D.Y);
+        const Point Axis{L.Z-R.Z,A.Z-B.Z,2.*H};
+        return {Height(P.X),D,Axis*(1./Axis.Length())-Point{0,0,1}};
+    }
+    Point Hood(Point P,Point Base,const Layer& LayerAt) const
+    {
+        const double Z=P.Z-LayerAt.Z;
+        const double Weight=Fade(100.*Shapes[ModelId].Hinge+38.-P.X,22.)*Fade(std::abs(Z)-12.,12.);
+        const auto D=BendSheet(Parts[0],P,Base);
+        if (!Weight) return D;
+        auto Delta=(LayerAt.Move+LayerAt.Lean*Z-Base);
+        Delta=Delta*(15./std::max(15.,Delta.Length()));
+        return D+(Base+Delta-D)*Weight;
+    }
+    bool BuildHood(const PosadkaDamage::Field& Base,PosadkaDamage::Field& Out) const
+    {
+        using Field=PosadkaDamage::Field;
+        const auto C=Parts[0].Center,R=Parts[0].Half;
+        Layer Columns[Field::Width*Field::Depth]{};
+        return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
+            [&](Point P,Point D)
+            {
+                const int X=int((P.X+225.)*(Field::Width-1)/450.+.5);
+                const int Y=int((P.Y+100.)*(Field::Depth-1)/200.+.5);
+                auto& Col=Columns[Y*Field::Width+X];
+                if (!Col.Z) Col=Section(Base,P);
+                return Hood(P,D,Col);
+            });
     }
     static Point Bracket(const Contact& Fit,Point P,Point Base)
     {
