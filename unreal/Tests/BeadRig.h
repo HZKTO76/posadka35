@@ -92,12 +92,24 @@ struct Rig
 
     void Step(int Tick,int Turn,Impact Hit)
     {
-        const auto Keys=Input(Tick,Turn);
+        // Поперечная острая кромка высотой 8 см под одним колесом.
+        OnRoad(Input(Tick,Turn),Hit==Impact::Kerb && Tick==0 ? .08 : 0.);
+    }
+
+    // Высота дороги под выбранным передним колесом в метрах до просадки.
+    void OnRoad(const PosadkaDrive::Controls& Keys,double Edge)
+    {
+        // Нормаль ровной опоры вертикальна даже при крене на спущенной
+        // шине. На старом заголовке для сравнения доступна только оценка.
+        const auto Measure=[&](auto& Sensor,int K,double Height,bool Down)
+        {
+            if constexpr (requires { Sensor.RoadHit(D,K,Height,Down,Spin[K],0.); })
+                Sensor.RoadHit(D,K,Height,Down,Spin[K],0.);
+            else Sensor.RoadHit(D,K,Height,Down,Spin[K]);
+        };
         PosadkaDrive::Contact P[4];
         bool Touch[4]{};
         const double Up=std::cos(D.Pitch)*std::cos(D.Roll);
-        // Поперечная острая кромка высотой 8 см под одним колесом.
-        const double Edge=Hit==Impact::Kerb && Tick==0 ? .08 : 0.;
         for (int K=0;K<4;++K)
         {
             const auto Q=Offset(K);
@@ -108,7 +120,7 @@ struct Rig
         for (int K=0;K<4;++K)
         {
             Touch[K]=!D.Tyres.Overturned && P[K].Height-P[K].MountHeight>=std::max(Z,Road.Height)-D.Rebound()*Up;
-            Arch.RoadHit(D,K,K==I ? Edge : 0.,Touch[K],Spin[K]);
+            Measure(Arch,K,K==I ? Edge : 0.,Touch[K]);
         }
         const double OldX=D.Vx,OldY=D.Vy,Heading=D.Yaw;
         D.Advance(Keys,Road,Z);

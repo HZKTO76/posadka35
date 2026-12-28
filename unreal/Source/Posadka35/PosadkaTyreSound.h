@@ -2,6 +2,7 @@
 // Очередь содержит события физических шагов, звуковых файлов не требуется.
 #pragma once
 #include "PosadkaTyreDamage.h"
+#include "PosadkaResonator.h"
 #include <cstdint>
 
 namespace PosadkaSound
@@ -19,7 +20,8 @@ public:
             Last[I]={T.Air[I],T.Carcass[I].Tear,T.Bead[I].Shift,0.,false};
     }
 
-    void Step(const PosadkaTyres::Damage& T,const double (&Spin)[4],const bool (&Touch)[4],double Radius)
+    void Step(const PosadkaTyres::Damage& T,const double (&Spin)[4],const bool (&Touch)[4],double Radius,
+              const std::array<double,4>& Impulses={})
     {
         // Ограничиваем очередь при свёрнутом окне или выключенном звуке.
         // В игровом такте не более 12 подшагов. Устаревшие удары не догоняют машину.
@@ -28,6 +30,13 @@ public:
         F={};
         for (int I=0;I<4;++I)
         {
+            // Звон только при новом ударе в обод. После ремонта и повторного
+            // входа сама по себе неподвижная вмятина звука не даёт.
+            if (Touch[I] && !T.Overturned && Impulses[I]>F.Metal && T.Flange(I)>0.)
+            {
+                F.Metal=Impulses[I];
+                F.Pitch=std::clamp(19.1/(T.Flange(I)*T.RimScale),.63,1.25);
+            }
             const auto& C=T.Carcass[I];
             const auto& B=T.Bead[I];
             auto& Old=Last[I];
@@ -62,7 +71,7 @@ public:
         {
             const auto& F=Frames[First];
             const int Take=std::min(N-K,Samples-Cursor);
-            const bool Active=Tail || F.Bang || F.Snap || F.Hiss ||
+            const bool Active=Tail || RingLeft || F.Bang || F.Snap || F.Hiss || F.Metal ||
                 F.Flaps[0].Level || F.Flaps[1].Level || F.Flaps[2].Level || F.Flaps[3].Level;
             if (Active)
                 for (int J=0;J<Take;++J)
@@ -82,10 +91,12 @@ public:
 private:
     struct Snapshot { double Air=1.,Tear=0.,Bead=0.,Spin=0.; bool Contact=false; };
     struct Tap { int At=0; double Level=0.; };
-    struct Frame { double Hiss=0.,Bang=0.,Snap=0.; Tap Flaps[4]{}; };
+    struct Frame { double Hiss=0.,Bang=0.,Snap=0.,Metal=0.,Pitch=1.; Tap Flaps[4]{}; };
     static constexpr int Size=16;
     Snapshot Last[4]{};
     Frame Frames[Size]{};
+    Resonator<Rate> Lip,Drum,Spoke,Hub;
+    int RingLeft=0;
     int Cursor=0,First=0,Count=0,Tail=0;
     std::uint32_t Seed=0x35c6u;
     double High=0.,Mid=0.,Low=0.,Base=0.,Burst=0.,Rubber=0.,Hiss=0.,Shock=0.,Return=0.;
@@ -96,8 +107,30 @@ private:
         --Count;
         Cursor=0;
     }
+    // Независимая огибающая. Удар не продлевает шипение и не сдвигает
+    // генератор шума резины. При одновременных ударах берём самый сильный.
+    double Ring(const Frame& F,int At)
+    {
+        double Contact=0.;
+        if (!At && F.Metal>0.)
+        {
+            Contact=std::sqrt(F.Metal/(F.Metal+105.));
+            Lip.Tune(2250.*F.Pitch,.009,.11);
+            Drum.Tune(357.*F.Pitch,.028,.20);
+            Spoke.Tune(1132.*F.Pitch,.017,.13);
+            Hub.Tune(116.*F.Pitch,.017,.23);
+            RingLeft=Rate/5;
+        }
+        if (!RingLeft) return 0.;
+        const double Sound=.19*Contact+Lip.Ring(Contact)+Drum.Ring(Contact)+Spoke.Ring(Contact)+Hub.Ring(Contact);
+        const double Fade=std::min(1.,RingLeft/240.);
+        if (--RingLeft==0) Lip=Drum=Spoke=Hub={};
+        return Fade*Sound;
+    }
+
     double Render(const Frame& F,int At)
     {
+        const double Metal=Ring(F,At);
         double Strike=0.;
         if (!At)
         {
@@ -118,7 +151,7 @@ private:
             Return+=Strike;
             Tail=Rate/5;
         }
-        if (!Tail) return 0.;
+        if (!Tail) return Metal;
         --Tail;
         Seed=1664525u*Seed+1013904223u;
         const double Air=(Seed>>8)*(1./8388608.)-1.;
@@ -133,7 +166,7 @@ private:
         Return*=.9986;
         Burst*=.9982;
         Rubber*=.9976;
-        return Shock-.20*Return+(Low-Base)*(.95*Burst+1.17*Rubber)+
+        return Metal+Shock-.20*Return+(Low-Base)*(.95*Burst+1.17*Rubber)+
                (Mid-Low)*(.58*Burst+.23*Rubber)+(High-Mid)*(.24*Burst+.40*Hiss);
     }
 };

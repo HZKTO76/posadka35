@@ -19,8 +19,22 @@ def dot(a,b):
     return a[...,0]*b[0]+a[...,1]*b[1]
 
 
+def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42):
+    points=np.asarray(points,dtype=float)
+    if rim_dent<=0. or flange<1.:return np.zeros_like(points)
+    p=points[:,[0,2]]
+    radius=np.linalg.norm(p,axis=1)
+    axis=(np.cos(rim_angle),np.sin(rim_angle))
+    face=smooth(5.4,7.2,points[:,1]*side)
+    zone=smooth(flange-4.5,flange-.5,radius)
+    lobe=1.-smooth(0.,np.clip(rim_arc,.42,.8),np.abs(np.arctan2(p[:,0]*axis[1]-p[:,1]*axis[0],dot(p,axis))))
+    dent=face*zone*lobe*np.clip(rim_dent,0.,1.8)
+    return np.column_stack((p[:,0],np.zeros_like(radius),p[:,1]))*(-dent/np.maximum(.001,radius))[:,None]
+
+
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
-           bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.):
+           bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
+           rim_dent=0.,rim_angle=0.,rim_arc=.42):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -32,7 +46,12 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     wall=smooth(floor-3.5,floor+1.1,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y)-ink_cm)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
-    if (amount<=0. and bead_shift==0.) or flange<1.:return seat
+    def buckle(support):
+        if rim_dent>0. and flange>=1.:
+            h=np.hypot(support[:,0],support[:,2])-flange
+            seat[:]+=(1.-smooth(-.12,.26,h))[:,None]*rim_offset(support,side,flange,rim_dent,rim_angle,rim_arc)
+        return seat
+    if (amount<=0. and bead_shift==0.) or flange<1.:return buckle(points)
     axis=np.array([np.cos(angle),np.sin(angle)])
     tangent=np.array([-axis[1],axis[0]])
     rad=np.hypot(p[:,0],p[:,1])
@@ -113,8 +132,11 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
         lift=.05*smooth(0.,.30,abs(slip)/2.5)*(1.-smooth(-.18,.20,r-flange))
         lift=np.maximum(0.,np.minimum(lift,floor-bottom[use]-.25))
         seat[use]+=np.column_stack((p[:,0],np.zeros_like(r),p[:,1]))*(lift/np.maximum(.001,r))[:,None]
-    return seat
-
+        if rim_dent>0.:
+            # An unseated bead now rests on the barrel behind the bent lip.
+            points=points.copy()
+            points[use,1]-=slip
+    return buckle(points)
 
 
 ORIG = Path(sys.argv[1]) if __name__=="__main__" else None

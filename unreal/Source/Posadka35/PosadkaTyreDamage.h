@@ -2,7 +2,7 @@
 // Все величины в СИ. Интегрируется с частотой шасси, отдельно от кадров.
 #pragma once
 #include "PosadkaTyreFailure.h"
-#include "PosadkaTyreBead.h"
+#include "PosadkaRimImpact.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,6 +24,23 @@ struct Damage
     }
     std::array<Casing,4> Carcass{};
     std::array<BeadSeat,4> Bead{};
+    std::array<RimDamage,4> Rims{};
+    double RimScale=1.;
+    int RimDesign[2]{};
+    void Restore()
+    {
+        // Посадочные размеры и выбранные диски не меняются при ремонте.
+        Damage Clean;
+        Clean.RimRadius=RimRadius;
+        Clean.StockFlange=StockFlange;
+        Clean.RimScale=RimScale;
+        for (int K=0;K<2;++K) Clean.RimDesign[K]=RimDesign[K];
+        *this=Clean;
+    }
+    double DentCM(int I) const
+    {
+        return Rims[I].Matches(Flange(I),RimDesign[I/2]) ? Rims[I].Depth*100./RimScale : 0.;
+    }
     bool Damaged() const
     {
         return Mask || std::any_of(Carcass.begin(),Carcass.end(),[](const auto& C){ return C.Fatigue>=.01; });

@@ -146,6 +146,7 @@ FQuat APosadkaCar::HubAngle(int32 I) const
 void APosadkaCar::FitTyre(int32 Corner)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
+    Drive.Tyres.RimScale=Scale;
     // У цельного заводского колеса после запекания есть отдельная
     // секция резины. Старые и внешние меши без неё сохраняют свою посадку.
     auto& Stock=Drive.Tyres.StockFlange[Corner/2];
@@ -193,6 +194,11 @@ void APosadkaCar::FitTyre(int32 Corner)
                 Part->SetCustomPrimitiveDataFloat(5,float(Bead.Shift));
                 Part->SetCustomPrimitiveDataFloat(6,float(Bead.Angle));
                 Part->SetCustomPrimitiveDataFloat(7,float(Bead.Arc));
+                const auto& Dent=Drive.Tyres.Rims[Corner];
+                const double DepthCM=Drive.Tyres.DentCM(Corner);
+                Part->SetCustomPrimitiveDataFloat(8,float(DepthCM));
+                Part->SetCustomPrimitiveDataFloat(9,DepthCM>0. ? float(Dent.Angle) : 0.f);
+                Part->SetCustomPrimitiveDataFloat(10,DepthCM>0. ? float(Dent.Arc) : 0.f);
             }
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
@@ -484,6 +490,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
 void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
 {
     PosadkaDrive::Contact Points[4];
+    double RoadRate[4]{};
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
     const FQuat Attitude = RoadRotation().Quaternion();
@@ -506,6 +513,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         {
             Point.Hit = true;
             Point.Height = Hit.ImpactPoint.Z * 0.01;
+            const FVector& N=Hit.ImpactNormal;
+            RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
+                                                             Offset.X*.01,Offset.Y*.01);
         }
     }
 
@@ -529,7 +539,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
     }
     for (int32 I=0;I<4;++I)
-        Arches.RoadHit(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I]);
+        Arches.RoadHit(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I],RoadRate[I]);
     Drive.Advance(Input, Ground, Z);
     Arches.Step(Drive,Points,ContactPatch,Travel,Spin,Input.Handbrake);
     if (Drive.Tyres.Impact>0.)
@@ -562,7 +572,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
     MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
-    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius);
+    std::array<double,4> RimHits{};
+    for (int32 I=0;I<4;++I) RimHits[I]=Arches.Wheel[I].RimImpulse;
+    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius,RimHits);
 }
 
 void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
