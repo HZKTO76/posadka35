@@ -216,7 +216,8 @@ def guard(folder, candidate):
     if len(rows)!=24*(56+28+14):
         raise ValueError('missing guard cases')
     print('72 release/landing cycles,',len(rows),'poses at 120/60/30,',
-          sum(float(r['weight'])==0. for r in rows),'airborne')
+          sum(float(r['support'])<0. for r in rows),'without suspension load,',
+          sum(float(r['support'])<0. and float(r['weight'])>0. for r in rows),'early visual contacts')
 
 
 def capture(folder, exe, filename, body):

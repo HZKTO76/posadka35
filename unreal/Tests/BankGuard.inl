@@ -102,6 +102,7 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
         P.Location=Pos+Body.RotateVector(Hub.GetLocation());
         P.Scale={D.Tyres.RimScale,PosadkaLineup::WheelWidthScale(Id),D.Tyres.RimScale};
         Car.SetTornContact(I,true);
+        const int Probes=World::Calls-Rays;
         const float w=Surface.CPD[4];
         const auto& tyre=D.Tyres;
         const auto& bead=tyre.Bead[I];
@@ -114,10 +115,23 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
             "wrong normal on landing");
         const bool Active=Car.ContactPatch[I] && Car.SupportDrop[I]>=0.;
         const double d=FVector::DotProduct(P.Location,n);
+        const double rim=PosadkaTyres::RimPlane::AlongNormal(tyre,Id,I,
+                           (Body*Car.HubAngle(I)).UnrotateVector(n),Car.Spin[I]);
+        const double lift=Hub.GetLocation().Z-(Car.WheelBase(I)+Car.Shift[I]).Z-Car.Travel[I];
+        const double depth=(28.48-PosadkaTyres::MaterialDrop(tyre,I))*std::hypot(Raw.X,Raw.Z)
+                           +10.23*std::abs(Raw.Y)-d;
+        Require(d>=rim-1.e-8,"flange below road");
+        Require((Car.hub[I].pose.position-Hub.GetLocation()).SizeSquared()<1.e-16,"separated hub");
         if(!Active)
         {
-            Require(!w && Rays==0 && !Car.TornState[I].bProjected,"airborne stale projection");
-            Require(std::abs(Hub.GetLocation().Z-(Car.WheelBase(I)+Car.Shift[I]).Z-Car.Travel[I])<1.e-8,"airborne visual pull");
+            Require(!Car.ContactPatch[I] && Car.SupportDrop[I]<0.,"inconsistent suspension");
+            Require(lift>=-1.e-8 && (lift<1.e-8 || (Rays==1 && std::abs(d-rim)<1.e-8)),
+                    "unsupported pull or extra stroke");
+            const bool Present=depth>0.;
+            Require(bool(w)==Present && Car.TornState[I].bProjected==Present && Probes==int(Present),
+                    "unconfirmed footprint or missed touchdown");
+            if(Present) Require(std::abs(d-v[3])<3.e-6,"stale plane at touchdown");
+            else Require(Rays==0,"unneeded flight ray");
             Lost=true; ++Missing;
         }
         else
@@ -134,7 +148,7 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
                  <<Up.X<<','<<Up.Y<<','<<Up.Z<<','<<Raw.X<<','<<Raw.Y<<','<<Raw.Z<<','
                  <<P.Scale.X<<','<<P.Scale.Y<<','<<PosadkaTyres::MaterialDrop(tyre,I)<<','<<tyre.Flange(I)<<','
                  <<bead.Shift<<','<<bead.Angle<<','<<bead.Arc<<','
-                 <<v[0]<<','<<v[1]<<','<<v[2]<<','<<v[3]<<'\n';
+                 <<v[0]<<','<<v[1]<<','<<v[2]<<','<<v[3]<<','<<rim<<','<<lift<<','<<depth<<','<<Probes<<'\n';
     }
     Require(N && Missing && Resume && Loaded && Lost && Regained,"incomplete launch");
     D.Tyres.Restore();
@@ -144,7 +158,7 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
 int main()
 {
     std::cout<<std::setprecision(17);
-    std::cout<<"id,side,wet,hz,grade,cross,tick,height,weight,rays,travel,support,x,y,z,ux,uy,uz,nx,ny,nz,scale,width,drop,flange,shift,angle,arc,c20,c21,c22,c23\n";
+    std::cout<<"id,side,wet,hz,grade,cross,tick,height,weight,rays,travel,support,x,y,z,ux,uy,uz,nx,ny,nz,scale,width,drop,flange,shift,angle,arc,c20,c21,c22,c23,reach,lift,depth,probes\n";
     for(int id:{3,17})for(int side:{-1,1})for(int wet:{0,1})
     {
         Geometry(id,side,wet);

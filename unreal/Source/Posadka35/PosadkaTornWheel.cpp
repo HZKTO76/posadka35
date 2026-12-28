@@ -2,6 +2,7 @@
 // борта и удары по диску дальше работают через тот же компонент колеса и CPD.
 #include "PosadkaCar.h"
 #include "PosadkaTyreHeel.h"
+#include "PosadkaTyreSeat.h"
 #include "PosadkaFactoryWheel.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -250,8 +251,16 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
         State.bProjected=false;
     };
     if (!bOnRoad || bParked || !bInitialized || !State.bStamped || State.bBare ||
-        !ContactPatch[I] || RimFloor[I].Z<=.60 || SupportDrop[I]<0. ||
+        RimFloor[I].Z<=.60 ||
         Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I))
+        return Clear();
+
+    // Drive.Support измеряет нагрузку в начале шага. При посадке шина
+    // может достать дорогу до следующего шага. Подтверждаем это отдельно
+    // в конечной позе, без изменения сил, звука, контакта шипов и ремонта.
+    const bool Landing=!ContactPatch[I];
+    if (Landing ? !(SupportDrop[I]<0. && State.bHeel && Tyre.Carcass[I].Tear>0.)
+                : SupportDrop[I]<0.)
         return Clear();
 
     const double Late=PosadkaDrive::Smooth(.98,1.,Tyre.Bead[I].Loss())*
@@ -267,6 +276,18 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     if (!(Weight>0.)) return Clear();
     const FTransform& Pose=Part->GetComponentTransform();
     const FVector Centre=Pose.GetLocation();
+    // Та же огибающая в сантиметрах, что в TYRE_CONTACT. До её
+    // пересечения с опорой не тратим ещё один луч на кадр полёта.
+    const auto Reaches=[&](const FVector& Local,double Distance)
+    {
+        const double Radial=std::hypot(Local.X,Local.Z);
+        const double Depth=(28.48-PosadkaTyres::MaterialDrop(Tyre,I))*Radial+
+                           10.23*FMath::Abs(Local.Y)-Distance;
+        return Radial>.5 && Depth>0.;
+    };
+    if (Landing && !Reaches(Pose.GetRotation().UnrotateVector(RimFloor[I])*Pose.GetScale3D(),
+                            RimFloor[I].PlaneDot(Centre)))
+        return Clear();
     FHitResult Hit;
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaTornContact),true,this);
     if (!GetWorld()->LineTraceSingleByObjectType(Hit,Centre+FVector(0.,0.,10.),Centre-FVector(0.,0.,45.),
@@ -280,7 +301,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     // вектора делит на масштаб и здесь дало бы неверный наклон.
     const FVector N=Pose.GetRotation().UnrotateVector(Hit.ImpactNormal)*Pose.GetScale3D();
     const double D=FVector::DotProduct(Centre-Hit.ImpactPoint,Hit.ImpactNormal);
-    if (!(D>10. && D<40. && N.X*N.X+N.Z*N.Z>.25)) return Clear();
+    if (!(D>10. && D<40. && N.X*N.X+N.Z*N.Z>.25) || (Landing && !Reaches(N,D))) return Clear();
     Part->SetCustomPrimitiveDataFloat(20,float(N.X));
     Part->SetCustomPrimitiveDataFloat(21,float(N.Y));
     Part->SetCustomPrimitiveDataFloat(22,float(N.Z));
