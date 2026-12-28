@@ -1,0 +1,27 @@
+Linux x86-64, GCC 14.2 C++20, no UE runtime. 8176a30 unless noted.
+CrashFields PASS
+Foundation PASS
+PanelLive PASS
+PanelClock PASS
+PanelPairs PASS
+RepeatImpact PASS
+StrutClock PASS
+StrutField PASS
+DebrisMotion PASS
+LampPose PASS
+ClipFlight PASS
+Panels PASS
+PlateMount PASS
+BumperLoads PASS
+StrutCost PASS
+HubContact + HubCheck PASS vs fa46cb2 and 02b1425 (3648 rows each).
+SeamContact + SeamCheck PASS vs fa46cb2 (3648 rows, 72 panel/car comparisons).
+Missing row and old seam failure detected in negative tests.
+HubClearance --doors PASS 18/18 on 6 and 19. See Door.csv for other contacts.
+HubClearance --strict PASS post, post --folds and load 25 for both sides of 6 and 19.
+BumperStrain --wing and --loads --wing PASS, 62741700 samples.
+BumperCheck PASS 134/216 releases. No changes in post-release contacts.
+ImpactExport 25 poses including hub data matched the rendered inputs byte-for-byte.
+MP4 H.264 24 fps 1488x838 120 frames decoded without errors.
+CPU only (25dac3d vs fa46cb2) 516/516 fields matched, ASan + UBSan on 72 boundary cases.
+Combined.csv includes all 8 paired runs with Foundation (8176a30 vs fa46cb2).
