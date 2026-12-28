@@ -182,7 +182,7 @@ struct Panel
     double LampInset=0.;
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{},HingeArm{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
-    bool Moving=false;
+    bool Moving=false,ShortCowl=false;
     Vec Contact{},Skid{};
     std::array<Vec,120> Support{};
     int Contacts=0;
@@ -378,11 +378,12 @@ struct Panel
             // У 2103 и 2106 ось проходит через пальцы без выноса.
             // У остальных рычаг при открытии выводит заднюю отбортовку
             // над щитом передка ещё до отрыва последнего крепления.
+            ShortCowl=Model==12 || Model==15;
             HingeArm=(Model==14 || Model==22) ? Vec{} :
                 Model==3 ? Vec{0.,0.,-.05} :
                 Model==4 ? Vec{0.,0.,-.20} :
-                (Model==7 || Model==9) ? Vec{0.,-.02,-.09} :
-                Model==15 ? Vec{0.,.035,-.14} : Vec{0.,.04,-.12};
+                Model==7 ? Vec{0.,-.02,-.09} : Model==9 ? Vec{0.,-.02,-.12} :
+                Model==15 ? Vec{0.,.035,-.16} : Model==12 ? Vec{0.,.04,-.18} : Vec{0.,.04,-.12};
             Center={0,(S.Height+S.Lip)*.5,(S.Hinge+S.Nose)*.5};
             Half={S.Width,.055,(S.Nose-S.Hinge)*.5};
             Joint[0].Load({0,S.Lip,S.Nose},Line*.52*Local(0.),.055);
@@ -440,6 +441,13 @@ struct Panel
             const int Diff=((Bits>>2)&1)-((Bits>>1)&1);
             R.Spin({0,0,1},Angle*(.13*Diff+.12*Twist));
             Vec Pin=Pivot+HingeArm; Pin.X=-Diff*.54;
+            // При прямом креплении 2103 и 2106 ненагруженные пальцы
+            // неподвижны. Когда опоры вытягиваются, гнётся и кронштейн.
+            if (HingeArm.Z==0.)
+            {
+                const double Lift=.5*(std::max(Joint[1].Travel,Joint[1].Set)+std::max(Joint[2].Travel,Joint[2].Set));
+                Pin=Pin+Vec{0.,.04,-.12}*(Lift/std::hypot(Lift,.018));
+            }
             R.Origin=Pin-R.Apply(Pin);
         }
         else
@@ -472,6 +480,16 @@ struct Panel
     {
         if (!Axis.Mode) return (Id==3 || Id==4) ? Lamp:Axis;
         Pose R=Swing(Id,Mask());
+        // У короткого передка нижняя полка щита уходит под мотор.
+        // Петли опираются на верхнюю полку. Компенсируем оседание
+        // нижних узлов один раз за позу, вне повторной смены оси.
+        if (!Id && ShortCowl)
+        {
+            const Vec Drift=(Joint[1].Before+Joint[2].Before)*.5;
+            // При смятии полки продольный ход после первых 20 мм
+            // поворачивает рычаг вверх с отношением плеч 1:2.
+            R.Origin.Y+=std::clamp(std::max(-Drift.Y,-.5*Drift.Z-.01),0.,.16);
+        }
         if (Id==3 || Id==4) PosadkaLampPose::Compose(R,Lamp);
         return R;
     }
