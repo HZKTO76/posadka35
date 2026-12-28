@@ -31,14 +31,11 @@ $Arguments = @(
     '-unattended', '-NoSplash', ('-abslog="' + $Log + '"')
 )
 Write-Host "Capturing 12 shots. Keep the game visible. Log: $Log"
-$Process = Start-Process -FilePath $Editor -WorkingDirectory $PSScriptRoot -ArgumentList $Arguments -PassThru
-if (-not $Process.WaitForExit(1800000)) {
-    throw "Timeout after 30 minutes. Check process $($Process.Id) and $Log"
-}
-if ($Process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
+$ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Editor -Arguments $Arguments -WorkingDirectory $PSScriptRoot -Log $Log -TimeoutMs 1800000
+if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
     -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SHOTS_OK count=12\b' -Quiet) -or
     (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SHOTS_FAILED' -Quiet)) {
-    throw "Shot run failed (exit $($Process.ExitCode)). Inspect $Log"
+    throw "Shot run failed (exit $ExitCode). Inspect $Log"
 }
 $Rows = & (Join-Path $PSScriptRoot 'ShotReport.ps1') -Run $Run -Baseline $Baseline
 $Rows | Format-Table shot, frame_p50_ms, cpu_p50_ms, gpu_p50_ms, gpu_samples -AutoSize | Out-Host

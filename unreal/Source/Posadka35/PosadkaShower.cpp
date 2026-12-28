@@ -262,7 +262,7 @@ void APosadkaShower::UpdateRain(float Dt,bool Test)
 
     int32 W=0,H=0;
     Game->Driver->GetViewportSize(W,H);
-    const auto* Manager=Game->Driver->PlayerCameraManager;
+    const auto& Manager=Game->Driver->PlayerCameraManager;
     const double HFov=Test || !Manager ? 90. : FMath::Clamp(double(Manager->GetFOVAngle()),45.,145.);
     const double TanH=FMath::Tan(HFov*UE_DOUBLE_PI/360.);
     const double TanV=TanH*(W>0 && H>0 ? double(H)/W : 9./16.);

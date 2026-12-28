@@ -116,6 +116,11 @@ class MaterialImportTest(unittest.TestCase):
         graph.clear_all_material_instance_parameters.side_effect = lambda obj: obj.parameters.clear()
         with patch.dict(sys.modules, {"unreal": ue}):
             self.script = runpy.run_path(str(SCRIPT))
+        # Общие для всех машин карточки поставляются отдельно от PosadkaData.
+        cards = self.source.parent / "Python" / "Workshop"
+        cards.mkdir(parents=True)
+        for name, (width, height) in self.script["RIM_UI"].items():
+            self.write_atlas(name + ".png", width, height, folder=cards)
 
     def build(self):
         (self.source / "materials.json").write_text(json.dumps(self.rows), encoding="utf-8")
@@ -124,7 +129,7 @@ class MaterialImportTest(unittest.TestCase):
     def test_materials_and_repeat(self):
         self.build()
         db, ue = self.assets, self.ue
-        self.assertEqual(len(db), 14)  # Включая M_Rain и MPC_Weather.
+        self.assertEqual(len(db), 16)  # Включая M_Rain и MPC_Weather.
         self.assertTrue(db[TEX + "n_wall"].flip_green_channel)
         self.assertFalse(db[TEX + "n_wall"].srgb)
         self.assertTrue(db[TEX + "wall"].srgb)
@@ -156,11 +161,11 @@ class MaterialImportTest(unittest.TestCase):
             self.assertEqual(instance.parameters["Roughness"], row["roughness"])
         self.assertIs(db[ROOT + "MI_0"].parameters["NormalMap"], db[TEX + "n_wall"])
         self.build()
-        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=3 instances=3")
-        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count, 14)
+        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=5 instances=3")
+        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count, 16)
         self.rows[0].update(type="Glass", base="", normal="")
         self.build()
-        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count, 15)
+        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count, 17)
         self.assertIs(db[ROOT + "MI_0"].parent, db[ROOT + "M_Glass"])
         self.assertNotIn("NormalMap", db[ROOT + "MI_0"].parameters)
         self.assertNotIn("BaseMap", db[ROOT + "MI_0"].parameters)
@@ -187,14 +192,19 @@ class MaterialImportTest(unittest.TestCase):
             self.assertTrue(parent.used_with_instanced_static_meshes)
             self.assertTrue(parent.metadata[stamp].startswith("graph-v2-ism-"))
 
-    def test_brand_atlas_is_rgba_ui(self):
+    def test_brand_and_rim_atlases_are_rgba_ui(self):
         (self.source / "textures" / "t_brands.png").write_bytes(b"atlas")
         self.build()
-        atlas = self.assets[TEX + "t_brands"]
-        self.assertFalse(atlas.compression_no_alpha)
-        self.assertIs(atlas.lod_group, self.ue.TextureGroup.TEXTUREGROUP_UI)
-        self.assertIs(atlas.compression_settings, self.ue.TextureCompressionSettings.TC_EDITOR_ICON)
-        self.assertIs(atlas.mip_gen_settings, self.ue.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+        mip = self.ue.TextureMipGenSettings
+        for key, expected in (("t_brands", mip.TMGS_NO_MIPMAPS),
+                              ("t_rimcards", mip.TMGS_SIMPLE_AVERAGE),
+                              ("t_rimmarks", mip.TMGS_SIMPLE_AVERAGE)):
+            with self.subTest(atlas=key):
+                atlas = self.assets[TEX + key]
+                self.assertFalse(atlas.compression_no_alpha)
+                self.assertIs(atlas.lod_group, self.ue.TextureGroup.TEXTUREGROUP_UI)
+                self.assertIs(atlas.compression_settings, self.ue.TextureCompressionSettings.TC_EDITOR_ICON)
+                self.assertIs(atlas.mip_gen_settings, expected)
 
     def write_atlas(self, name, width=2048, height=2048, folder="textures", color_type=6):
         # В этом тесте PNG декодирует подмена импортёра. Проверке формата
@@ -213,9 +223,9 @@ class MaterialImportTest(unittest.TestCase):
         self.build()
         db, ue = self.assets, self.ue
         prop, sampler = ue.MaterialProperty, ue.MaterialSamplerType
-        self.assertEqual(len(db), 24)
+        self.assertEqual(len(db), 26)
         ue.log.assert_any_call("POSADKA_HERO_OK materials=5 textures=5")
-        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=3 instances=3")
+        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=5 instances=3")
 
         def sample(node, key, mode):
             self.assertIs(node.cls, ue.MaterialExpressionTextureSample)
@@ -286,7 +296,7 @@ class MaterialImportTest(unittest.TestCase):
         self.write_hero()
         self.write_atlas("unused.png", folder="hero")
         self.build()
-        self.assertEqual(len(self.assets), 24)
+        self.assertEqual(len(self.assets), 26)
         self.assertNotIn(HERO + "Textures/unused", self.assets)
         save = self.ue.EditorAssetLibrary.save_loaded_asset
         graph = self.ue.MaterialEditingLibrary
@@ -959,7 +969,7 @@ class MaterialImportTest(unittest.TestCase):
         self.assertEqual({k for k in db if k.startswith(ROOT + "MI_Crash_")},
                          {ROOT + f"MI_Crash_{i}" for i in range(4)})
         ue.log.assert_any_call("POSADKA_CRASH_OK materials=4 instances=4")
-        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=5 instances=10")
+        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=6 textures=7 instances=10")
         for i in range(4):
             original, deformed = db[ROOT + f"MI_{i}"], db[ROOT + f"MI_Crash_{i}"]
             self.assertIs(deformed.parent, db[ROOT + "M_Crash" + self.rows[i]["type"]])
@@ -1252,7 +1262,7 @@ class MaterialImportTest(unittest.TestCase):
         db, ue = self.assets, self.ue
         prop = ue.MaterialProperty
         ue.log.assert_any_call("POSADKA_CRASH_OK materials=5 instances=5")
-        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=7 textures=5 instances=5")
+        ue.log.assert_called_with("POSADKA_MATERIALS_OK materials=7 textures=7 instances=5")
         for prefix, name in (("", "MI_4"), ("Crash", "MI_Crash_4")):
             m = db[ROOT + "M_" + prefix + "Carbon"]
             instance = db[ROOT + name]
@@ -1539,6 +1549,7 @@ class MaterialImportTest(unittest.TestCase):
             kinds.add("Carbon")
         self.assertEqual({rows[i]["type"] for i in crash}, kinds)
         expected = count + 6 + int(carbon) + len(list((data / "textures").glob("*.png")))
+        expected += len(self.script["RIM_UI"])
         expected += len(crash) + len(kinds)
         street = set()
         roads, landscape = self.script["outdoor_indices"](data, rows, street)
