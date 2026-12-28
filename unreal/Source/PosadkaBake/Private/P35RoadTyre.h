@@ -102,7 +102,11 @@ inline bool Rebuild(std::vector<FSection>& Parts,FRefinedSection& Out,bool Wide)
             const double T=K==Last ? J : J/Samples+Steps[Slot];
             const double Variation=.085*std::sin(Tau*7*T/Pitch);
             const double Stagger=I<0 ? .33*std::clamp((Last-K)*.5,0.,1.) : 0.;
-            const double A=Tau*(T+P.Phase+Stagger+(K>=Last-1 ? 0. : Variation))/Pitch;
+            // У плеча высокой шины с опережением рисунка выводим дно канавки ближе
+            // к началу шага на 1,06 мм. Глубина и гребни остаются прежними.
+            // Так сжатие не выворачивает косую стенку поперечного канала.
+            const double Lead=Tall && I<0 && K==Last-2 && Slot==0 ? .03 : 0.;
+            const double A=Tau*(T+P.Phase+Stagger-Lead+(K>=Last-1 ? 0. : Variation))/Pitch;
             const double Y=std::copysign(P.Y,I);
             const double D=Slot==0 ? P.Cut : 0.;
             const double R=P.Radius-D+(Tall ? 0. : .72*std::max(0.,1.-(Last-K)*.4));
