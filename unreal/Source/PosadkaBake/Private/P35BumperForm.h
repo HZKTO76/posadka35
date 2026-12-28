@@ -3,6 +3,7 @@
 #pragma once
 #include "P35Coachwork.h"
 #include "../../Posadka35/PosadkaLineup.h"
+#include "../../Posadka35/PosadkaTicoProfile.h"
 
 namespace PosadkaBake::BumperForm
 {
@@ -100,7 +101,14 @@ inline V3 Offset(const Die& D,int Id,bool Front,double X,double Y,double Z)
     const double Height=(Z-D.Bottom)/(D.Top-D.Bottom);
     const double Crown=Step(1.,.64,Height)*Step(D.Bottom-6.,D.Bottom,Z);
     const double Opening=Step(D.Seat,std::min(D.Seat+17.,D.Tip-4.),X);
-    const double Reach=Crown*Opening*Clear(Id,Front,Y,Z);
+    double Reach=Crown*Opening*Clear(Id,Front,Y,Z);
+    if (!Front && Id==PosadkaLineup::Tico)
+    {
+        // У SX между торцом и аркой всего 5 см. На дуге подкрылка
+        // боковой заворот должен сохранить исходный радиус и касательную.
+        const double R=std::hypot(X+PosadkaTicoProfile::RH,Z-PosadkaTicoProfile::AZ);
+        Reach*=Step(PosadkaTicoProfile::Opening,PosadkaTicoProfile::Opening+5.,R);
+    }
     if (Reach==0.) return {};
     const double W=std::clamp((Y-Start)/(D.Half-Start),0.,1.);
     const double Shoulder=W*W*(3.-2.*W);

@@ -223,9 +223,9 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         if (Panel!=2 && Panel!=3)
             for (auto& V:M.Vertices) Shape(D,V);
         if (Paint) Fair(M,Panel>=0 && !(Panel==3 && Id==PosadkaLineup::Twelve));
-        // У 2114/2115 и десятого семейства одна конструкция загибов
-        // уплотнителей на стойках кузова и дверных рамках.
-        else if (PosadkaLineup::Samara2(Id) || PosadkaLineup::TenFamily(Id))
+        // Загибы оконных уплотнителей на стойках и дверных рамках,
+        // включая нижний угол у передней стойки Tico SX.
+        else if (PosadkaLineup::Samara2(Id) || PosadkaLineup::TenFamily(Id) || Id==PosadkaLineup::Tico)
             TrimNormals(M);
         Parts[K]=M.View(Material);
     }
