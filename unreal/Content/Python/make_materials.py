@@ -206,13 +206,29 @@ return float3(value*PigmentGain, roadRough, 1.0-relief);
 # для рельефа высотой 1,75 мм. UV0 хранит обхват и поперечный профиль.
 # Используем физическую длину производных в сантиметрах, чтобы более
 # узкая боковина большого диска не меняла высоту клейма пресс-формы.
+# CPD 8 — остаточная глубина замятия в см сетки, 9 — угол, 10 — полуугол.
+# Один и тот же сектор в осях вращения для металла и посадки покрышки.
+RIM_CONTACT = r"""
+[branch] if (RimDentCM <= 0. || FlangeCM < 1. || LocalCM.y*TearSide <= 5.4)
+    return float3(0.,0.,0.);
+float radius = length(LocalCM.xz);
+[branch] if (radius <= FlangeCM-4.5) return float3(0.,0.,0.);
+float2 ray = LocalCM.xz/max(.001,radius);
+float2 hit = float2(cos(RimAngle),sin(RimAngle));
+float angle = abs(atan2(ray.x*hit.y-ray.y*hit.x,dot(ray,hit)));
+float sector = 1.-smoothstep(0.,clamp(RimArc,.42,.8),angle);
+// Stop at the first supporting shoulder, clear of the spoke roots.
+float bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
+return -float3(ray.x,0.,ray.y)*(min(RimDentCM,1.8)*sector*bend);
+"""
+
 # CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
 # в радианах до вращения, 3 — знак Y боковины, 4 — радиус фланца в см сетки.
 # CPD 5 — доля схода борта со знаком Y, 6 — середина дуги, 7 — её полуугол.
-# Углы в радианах. Обод — отдельная секция, на него этот WPO не действует.
+# Углы в радианах. У обода отдельный WPO без просадки, складки и схода борта.
 # Локальное направление вниз вращается против спиц вместе с локальными осями.
 TYRE_CONTACT = r"""
-[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0.) return float3(0.,0.,0.);
+[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && RimDentCM <= 0.) return float3(0.,0.,0.);
 float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
@@ -228,10 +244,23 @@ float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,
 float face = sign(LocalCM.y);
 float2 p = LocalCM.xz;
 float radius = length(p);
+float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
+float2 buckle = float2(0.,0.);
+// The unprinted heel sits 2 mm below the lip. End before the closest
+// stamp support, leaving the tread and the contact plane untouched.
+[branch] if (RimDentCM > 0. && FlangeCM >= 1. && radius < FlangeCM+.26 && LocalCM.y*TearSide > 5.4)
+{
+    float2 ray = p/max(.001,radius);
+    float2 hit = float2(cos(RimAngle),sin(RimAngle));
+    float angle = abs(atan2(ray.x*hit.y-ray.y*hit.x,dot(ray,hit)));
+    float arcWeight = 1.-smoothstep(0.,clamp(RimArc,.42,.8),angle);
+    float heel = 1.-smoothstep(-.12,.26,radius-FlangeCM);
+    buckle = -ray*(min(RimDentCM,1.8)*arcWeight*heel);
+    if (retreat == 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY);
+}
 float2 axis = float2(cos(TearAngle),sin(TearAngle));
 float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
 if (face*TearSide <= 0. || dot(p,axis) < .82*radius || radius <= FlangeCM) load = 0.;
-float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
 [branch] if (FlangeCM < 1. || (load <= 0. && retreat == 0.)) return seat;
 
 // Test the arc in wheel space without a seam at ±pi. A completely
@@ -335,6 +364,9 @@ TearShape crease;
     }
 }
 float4 direct = crease.Offset(p,axis,FlangeCM,face,down,floorCM,shallow,sector,closure);
+// A slipped heel follows the barrel at its actual axial position.
+// The embossed part of the wall above lies entirely outside this band.
+if (retreat != 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY-abs(retreat*direct.w));
 return seat+crease.Displace(direct,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 """
 
@@ -1936,7 +1968,7 @@ def build_landscape(kind, tools, weather, refresh, defaults):
 
 
 def build_material(kind, tools, color_texture, normal_texture, wrap_texture, clear_texture, crash=False,
-                   weather=None, refresh=False, workshop=None):
+                   weather=None, refresh=False, workshop=None, split_wheel=False):
     name = ("M_Crash" if crash else "M_") + kind
     glass, cutout = kind == "Glass", kind in ("Cutout", "TyrePrint")
     paint = kind == "Paint"
@@ -1957,6 +1989,9 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
     moulded = kind in ("StockTyre", "StockWheel") or (crash and kind == "Surface")
     if moulded:
         version += "-mould-" + hashlib.sha256(MOULD_FINISH.encode()).hexdigest()
+    metal_rim = not crash and (kind in ("RimFace", "RimLip") or (kind == "StockWheel" and split_wheel))
+    if metal_rim:
+        version += "-rim-" + hashlib.sha256(RIM_CONTACT.encode()).hexdigest()
     if kind == "Tyre":
         version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
@@ -2191,23 +2226,26 @@ return float2(SourceRough, SourceMetal);""",
                      transform_source_type=src.TRANSFORMSOURCE_LOCAL, transform_type=dst.TRANSFORM_WORLD)
         connect(rubber, slope, "", "RubberSlope")
         tangent_normal = water_normal(tangent_normal, slope, 1200)
-    if kind in ("Tyre", "StockTyre", "TyrePrint"):
-        configure(material, max_world_position_offset_displacement=12.0)
-        local_cm = node(ue.MaterialExpressionLocalPosition, -1730, 2370,
-                        local_origin=ue.LocalPositionOrigin.PRIMITIVE,
-                        included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS)
-        axis = transform(flat, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1730, 2470)
-        stamped = node(ue.MaterialExpressionConstant, -1730, 2570, r=float(kind == "StockTyre"))
-        # Печать в модульном комплекте выступает над боковиной на 0,85 мм.
-        ink = node(ue.MaterialExpressionConstant, -1970, 2570, r=.085 if kind == "TyrePrint" else 0.)
-        pins = dict(LocalCM=local_cm, UpAxis=axis, Stamped=stamped, InkCM=ink)
+    if metal_rim or kind in ("Tyre", "StockTyre", "TyrePrint"):
+        configure(material, max_world_position_offset_displacement=2.5 if metal_rim else 12.0)
+        pins = dict(LocalCM=node(ue.MaterialExpressionLocalPosition, -1730, 2370,
+                                 local_origin=ue.LocalPositionOrigin.PRIMITIVE,
+                                 included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS))
+        if not metal_rim:
+            pins["UpAxis"] = transform(flat, src.TRANSFORMSOURCE_WORLD, dst.TRANSFORM_LOCAL, -1730, 2470)
+            pins["Stamped"] = node(ue.MaterialExpressionConstant, -1730, 2570, r=float(kind == "StockTyre"))
+            # Печать в модульном комплекте выступает над боковиной на 0,85 мм.
+            pins["InkCM"] = node(ue.MaterialExpressionConstant, -1970, 2570, r=.085 if kind == "TyrePrint" else 0.)
         for index, key in enumerate(("DropCM", "TearAmount", "TearAngle", "TearSide", "FlangeCM",
-                                     "BeadShift", "BeadAngle", "BeadArc")):
+                                     "BeadShift", "BeadAngle", "BeadArc", "RimDentCM", "RimAngle", "RimArc")):
+            if metal_rim and index not in (3, 4, 8, 9, 10):
+                continue
             pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                              parameter_name=key, default_value=0., use_custom_primitive_data=True,
                              primitive_data_index=index)
         contact = node(ue.MaterialExpressionCustom, -1180, 2430,
-                       description="Tyre contact patch", code=TYRE_CONTACT,
+                       description="Bent wheel lip" if metal_rim else "Tyre contact patch",
+                       code=RIM_CONTACT if metal_rim else TYRE_CONTACT,
                        output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
                        inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
         for key, value in pins.items():
@@ -2619,6 +2657,27 @@ def read_manifest(source):
     return rows
 
 
+def has_stock_rim(folder):
+    """Профили WheelTrim::Prepare и TyreFlex::StockWheelSections до запекания."""
+    for path in folder.glob("*_wheel_??.p35"):
+        name = path.stem.partition("_wheel_")[0]
+        if name not in ("klassik", "klin", "torp", "partner", "granit", "dps"):
+            continue
+        count, flange = (20472, 19.1) if name == "klassik" else (16872, 22.1)
+        raw = path.read_bytes()
+        if len(raw) != 24 + 40*count or raw[:24] != struct.pack("<4s5I", b"P35M", 1, 1, 1, count, count):
+            continue
+        inner, outer = 100., 0.
+        for x, _, z, u, v in struct.iter_unpack("<3f12x2f4x", memoryview(raw)[24:24+36*count]):
+            if u < -12.5 and abs(v+12.) < .01:
+                inner = min(inner, math.hypot(x, z))
+            else:
+                outer = max(outer, math.hypot(x, z))
+        if abs(inner+.2-flange) < .001 and abs(outer-flange) < .001:
+            return True
+    return False
+
+
 def mesh_indices(path, rows):
     """Только заголовки секций P35M, без загрузки геометрии в память."""
     indices = set()
@@ -2852,7 +2911,8 @@ def main():
     if (source / "meshes" / "klassik_wheel_fl.p35").exists():
         stock = build_material("StockTyre", tools, color, normal, None, None)
         build_instance("StockTyre", rows[1], stock, textures, tools)
-        wheel = build_material("StockWheel", tools, color, normal, None, None)
+        wheel = build_material("StockWheel", tools, color, normal, None, None,
+                               split_wheel=has_stock_rim(source / "meshes"))
         build_instance("StockWheel", rows[1], wheel, textures, tools)
     tyre_prints = {i for file in (source / "meshes").glob("mod_tyre_*.p35")
                    for i in mesh_indices(file, rows) if rows[i]["type"] == "Cutout"}
