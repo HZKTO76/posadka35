@@ -140,16 +140,29 @@ struct Builder
     Mesh& Part;
     Slit Shape;
     double PrintReach;
+    bool PartialPrint;
+    // В середине неполной прорези длинная фаска буквы изгибается
+    // над осевшей боковиной. В пределах 5 мм от центра сохраняем
+    // поперечный охват полного разрыва плюс полосу загиба. Оба
+    // треугольника общей стороны тестируют только концы этого ребра.
+    bool PrintBand(const Sample& A,const Sample& B) const
+    {
+        return std::min(A.X,B.X)<.50 && std::max(A.X,B.X)>-.50 &&
+            std::min(A.Z,B.Z)<.66+Slit::CurlWidth && std::max(A.Z,B.Z)>-.66-Slit::CurlWidth;
+    }
+
     std::vector<Index> Next;
     std::size_t Budget;
     bool Changed=false,Failed=false;
     int Walls=0;
-    Builder(Mesh& In,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print,bool Trail=false):
+    Builder(Mesh& In,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print,
+            bool Trail=false,bool Support=false):
         Part(In),Shape(Side,Flange,Angle,Amount,Stamped,Print),
         // У широкого разрыва MT длинная фаска надписи доходит на 9,2 мм
         // за кромку. К моменту входа ближнего конца в зону загиба (3,8 мм)
         // надо захватить и дальний. Отношение 15,805 / (10,309 − 3,8) ≈ 2,43.
         PrintReach(Trail && Stamped ? std::max(Slit::PrintMargin,1.43*Shape.Wide) : Slit::PrintMargin),
+        PartialPrint(Support && Stamped && Amount<1. && std::abs(Flange-19.1)<1.e-6),
         Budget(In.Nodes.size()+50000)
     {
         Next.reserve(In.Indices.size()+ExtraIndices);
@@ -351,6 +364,7 @@ struct Builder
             Length=D.Dot(D);
         }
         if (Length<=LimitSquared) return 0.;
+        if (!Solid && PartialPrint && PrintBand(J,K)) return Length;
         if (!Shape.Near(J,K))
         {
             // Переход к длинным исходным рёбрам. За кромкой делим
@@ -360,7 +374,10 @@ struct Builder
             double Fold=Slit::CurlWidth;
             if (Solid)
             {
-                if (std::max(std::abs(J.X),std::abs(K.X))<Shape.Half-Slit::TipInset) return 0.;
+                // На частичной прорези поддерживаем также длинную грань
+                // основания на 1,5 мм внутрь конца разреза, вне загиба.
+                const double Inset=PartialPrint ? .15 : Slit::TipInset;
+                if (std::max(std::abs(J.X),std::abs(K.X))<Shape.Half-Inset) return 0.;
             }
             else if (Shape.ShortWall)
             {
@@ -418,16 +435,18 @@ struct Builder
             const auto& C=Part.Nodes[L];
             if (Shape.Side*A.P.Y<5. || Shape.Side*B.P.Y<5. || Shape.Side*C.P.Y<5.) continue;
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
-            if (!Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X}))) continue;
-            if (!Shape.Near(U,V,true) && !Shape.Near(V,W,true) && !Shape.Near(W,U,true)) continue;
-            Flush(K);
-            Begin=K+3;
+            const bool Near=Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X})) &&
+                (Shape.Near(U,V,true) || Shape.Near(V,W,true) || Shape.Near(W,U,true));
+            if (!Near && (!PartialPrint || !(PrintBand(U,V) || PrintBand(V,W) || PrintBand(W,U)))) continue;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
             // разрезе получилось бы несколько пересекающихся торцов.
             const double Lo=std::min({A.U,B.U,C.U}),Hi=std::max({A.U,B.U,C.U});
             const bool Relief=Shape.Stamped && std::abs(Lo+12.79)<.005 &&
                 (std::abs(Hi+12.60)<.005 || std::abs(Hi+12.79)<.005);
+            if (!Near && !Relief) continue;
+            Flush(K);
+            Begin=K+3;
             const bool Solid=!Relief && !Shape.Print;
             Divide(U,V,W,Solid,Measure(U,V,Solid),Measure(V,W,Solid),Measure(W,U,Solid));
             if (Failed) break;
@@ -506,11 +525,11 @@ struct Builder
 };
 
 inline bool Open(Mesh& Part,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print=false,
-                 bool Trail=false)
+                 bool Trail=false,bool Support=false)
 {
     if (Side*Side!=1. || !(Amount>0. && Amount<=1.) || !std::isfinite(Angle) ||
         !(Flange>=19. && Flange<=24.) || Part.Indices.size()%3 || Part.Nodes.size()>200000 ||
         Part.Indices.size()>600000) return false;
-    return Builder(Part,Side,Flange,Angle,Amount,Stamped,Print,Trail).Run();
+    return Builder(Part,Side,Flange,Angle,Amount,Stamped,Print,Trail,Support).Run();
 }
 }
