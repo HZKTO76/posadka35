@@ -1,0 +1,4 @@
+fps,cases,prior_overflows,unloaded,patch_changes,old_excess_cm,new_excess_cm,max_contact_gap_cm
+30,600,319,216,137,3.34599,0,0
+60,1200,597,429,181,1.85789,0,0
+120,2400,1114,869,199,1.02163,0,0

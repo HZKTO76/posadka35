@@ -1,0 +1,65 @@
+Linux x86-64, standalone C++20. No UE execution.
+g++ (Debian 14.2.0-19) 14.2.0
+Accumulated checks through fa46cb2. See Hub.md for the test stages.
+CrashFields PASS
+ClipFlight PASS
+PanelClock PASS
+PanelPairs PASS
+RepeatImpact PASS
+PanelLive PASS
+Foundation PASS
+LampPose PASS
+Panels PASS
+DebrisCity PASS
+DebrisMotion PASS
+PlateMount PASS
+Folds PASS
+30 panels and 8 hub poses matched
+StrutClock PASS
+StrutField PASS
+CivilSuspension PASS
+ImpactExport PASS
+BodyField PASS
+SoftFleet PASS
+Pursuit PASS
+Roadblock PASS
+TyreDamage PASS
+SpikeRun PASS
+Pair PASS
+Start 0, cars 9, min 8, distance 2905.22m, stopped 363.117s
+Start 1, cars 9, min 8, distance 4437.93m, stopped 104.583s
+Start 2, cars 9, min 8, distance 6368.31m, stopped 41.3833s
+Start 3, cars 9, min 8, distance 4429.17m, stopped 107.533s
+Start 4, cars 9, min 7, distance 6004.71m, stopped 57.8667s
+Start 5, cars 9, min 8, distance 4916.8m, stopped 103.533s
+Passed 8, red light 17.4s
+WingLoads.csv 3888 0 40333950 0.037001111 1.49464955 23
+Wing.csv 2160 0 22407750 0.0495288761 1.42972517 21
+Field.csv 1944 0 25299621 0.0328055505 1.48574965 8
+BumperStrain.csv 1080 0 14055345 0.0854193588 1.46449842 22
+BumperLoads.csv: 134/216 released
+  mounted: 619/640 crossing rows, 319199 triangle pairs
+  release: 44/134 crossing rows, 6527 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 619/640 crossing rows, 299934 triangle pairs
+  release: 44/134 crossing rows, 6454 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+Loose contacts per step: 0 removed, 0 new
+speed: crossing rows / pairs / later pairs / peak release travel in cm
+17.4: 5 / 523 / 0 / 11.029 -> 5 / 523 / 0 / 11.029
+18.4: 5 / 483 / 0 / 11.780 -> 5 / 483 / 0 / 11.780
+19.4: 8 / 131 / 0 / 13.343 -> 8 / 131 / 0 / 13.343
+20.4: 11 / 443 / 0 / 14.220 -> 11 / 443 / 0 / 14.220
+21.4: 13 / 693 / 0 / 15.200 -> 13 / 693 / 0 / 15.200
+ReleaseFleet PASS
+ReleaseFleet.csv: 3276 rows, 8 crossing rows, 131 triangle pairs (0 after the release step)
+ReleaseFleet.csv: 3276 rows, 8 crossing rows, 131 triangle pairs (0 after the release step)
+Body contacts per step: 0 removed, 0 new
+DebrisFleet PASS
+Traffic PASS
+TyreSeat PASS
+HubCheck PASS (3648 rows, 48 controls, omitted row rejected)
+HubClearance: 21106 both sides --post and --load PASS. Non-strict --corner 25 1: 87 pairs remain at step 8.
+StrutCost: 4 series per revision, see Cost.csv
+Impact.mp4: H.264 1488x838 24 fps 120 frames, decoded without errors.
