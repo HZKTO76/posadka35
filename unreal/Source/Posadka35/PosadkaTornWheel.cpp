@@ -299,8 +299,8 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     if (Passed)
     {
         const auto& CPD=Surface->GetCustomPrimitiveData().Data;
-        const bool bTrail=CPD.IsValidIndex(25) && CPD[25]==1.f;
-        Passed=bTrail==bExpectTrail && (!bTrail || TornState[Corner].bStamped);
+        const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
+        Passed=TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || TornState[Corner].bStamped);
     }
     bool Lip=false,Threads=false;
     if (Passed)
