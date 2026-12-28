@@ -2,6 +2,7 @@
 blender -b --factory-startup -t 3 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --out Saved/North/TreeRenders
 python3 -B Tests/CanopyBoard.py Saved/North/TreeRenders
 Use --spruce Before|After and --spruce-meshes for a fixed-position spruce asset comparison.
+Use --edge Edge.txt to compare yard tree positions with fixed --after roots and Near spruces.
 The scene loading and diagnostic shaders follow Tests/StationPreview.py.
 © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -37,25 +38,38 @@ parser.add_argument('--ev',type=float,default=.45)
 parser.add_argument('--spruce',choices=('Before','After'),help='Keep all three corrected roots and use the supplied conifer meshes')
 parser.add_argument('--spruce-meshes',type=Path,default=Path('Saved/Spruce/Near'))
 parser.add_argument('--stand-only',action='store_true',help='Only render the conifer stand for a forced LOD comparison')
+parser.add_argument('--edge',type=Path,help='Compare three further yard placements with Near spruces, previous three roots fixed')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 tip=np.array([-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
     omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
 if len(omit)!=8:raise ValueError('north plant selection')
-shifts={}
-for line in args.after.read_text().splitlines():
-    if line.strip():
+def placements(path,expected):
+    result={}
+    for line in path.read_text().splitlines():
+        if not line.strip():continue
         mesh,i,x,y,z=line.split()
-        shifts['detail_96',mesh,int(i)]=np.array([float(x),float(y),float(z)])*.01
-if shifts.keys()!={('detail_96','nature_9',96),('detail_96','nature_10',65),('detail_96','nature_10',66)}:
-    raise ValueError('expected three trees')
+        key=('detail_96',mesh,int(i))
+        pos=np.array([float(x),float(y),float(z)])*.01
+        if key in result or not np.isfinite(pos).all():raise ValueError(f'invalid placement {path} {key}')
+        result[key]=pos
+    if result.keys()!={('detail_96',*tree) for tree in expected}:
+        raise ValueError(f'unexpected placements {path}')
+    return result
+
+
+shifts=placements(args.after,[('nature_9',96),('nature_10',65),('nature_10',66)])
+fixed={}
+if args.edge:
+    if args.spruce or args.stand_only:parser.error('--edge is a separate pair of scenes')
+    fixed,shifts=shifts,placements(args.edge,[('nature_9',i) for i in (69,100,104)])
 out=args.out
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.render.threads_mode='FIXED';scene.render.threads=4 if args.spruce else 3
+scene.render.threads_mode='FIXED';scene.render.threads=4 if args.spruce or args.edge else 3
 scene.cycles.device='CPU';scene.cycles.samples=args.samples
 scene.cycles.use_denoising=False
 scene.cycles.use_adaptive_sampling=False
@@ -140,6 +154,10 @@ def shader(mi):
     return m
 
 SPRUCE=('nature_8','nature_9','nature_10')
+def vegetation(name):
+    use_near=(args.spruce=='After' or args.edge) and name in SPRUCE
+    return (args.spruce_meshes if use_near else D/'meshes')/(name+'.p35')
+
 def place(path,centers,yaw,scales):
     global total
     count=len(yaw)
@@ -165,7 +183,7 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if args.spruce and path.stem in SPRUCE:
+        if (args.spruce or args.edge) and path.stem in SPRUCE:
             # Inverse transpose for world-space normals under the reflected basis.
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
@@ -183,6 +201,7 @@ def place(path,centers,yaw,scales):
 # between the passes. The remaining instances are selected once.
 foliage={}
 changes={}
+found_fixed=set()
 for tile in W['tiles']:
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
@@ -198,12 +217,15 @@ for tile in W['tiles']:
             if key in omit: continue
             pos=np.array([x,y,z])*.01
             if np.linalg.norm(pos[:2]-tip[:2])>args.instances:continue
+            if key in fixed:
+                pos=fixed[key]
+                found_fixed.add(key)
             if args.spruce and key in shifts:
                 pos=shifts[key]
                 changes[key]=([],pos,pos)
             if not args.spruce and key in shifts:
                 prior=set(scene.objects)
-                place(D/'meshes'/(key[1]+'.p35'),pos[None],np.radians([yaw]),np.full((1,3),scale))
+                place(vegetation(key[1]),pos[None],np.radians([yaw]),np.full((1,3),scale))
                 changed=list(set(scene.objects)-prior)
                 if len(changed)!=2:raise ValueError('check tree sections')
                 changes[key]=(changed,pos,shifts[key])
@@ -211,9 +233,8 @@ for tile in W['tiles']:
                 foliage.setdefault(key[1],[]).append([*pos,np.radians(yaw),scale,scale,scale])
 for key,vals in foliage.items():
     b=np.asarray(vals)
-    meshes=args.spruce_meshes if args.spruce=='After' and key in SPRUCE else D/'meshes'
-    place(meshes/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
-if changes.keys()!=shifts.keys():raise ValueError('incomplete scene')
+    place(vegetation(key),b[:,:3],b[:,3],b[:,4:])
+if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
 obj=scene.camera=bpy.data.objects.new(cam.name,cam);scene.collection.objects.link(obj)
@@ -244,6 +265,14 @@ manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     sky='Nishita 39 degrees, rotation 217, strength 0.39',sun=[-.62,.83,-.95],sun_strength=3.4,
     color_transform='AgX Medium High Contrast',ev=args.ev,
     trees={f'{name}_{i}':dict(before=p.tolist(),after=q.tolist()) for (_,name,i),(_,p,q) in changes.items()})
+if args.edge:
+    cams={
+        'fence':([5.,36.,20.],[-10.,26.,6.],22.),
+        'shed':([10.,-44.,9.5],[-.5,-47.5,4.],23.),
+        'roof':([-26.,-52.,12.],[-9.,-55.,8.6],18.),
+    }
+    manifest['fixed']={f'{name}_{i}':p.tolist() for (_,name,i),p in fixed.items()}
+    manifest['normal_source']='P35M custom normals on nature_8/9/10'
 if args.spruce:
     del cams['outbound']
     cams.update({
