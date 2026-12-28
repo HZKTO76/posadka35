@@ -14,7 +14,7 @@ import sys
 
 os.environ["OPENBLAS_NUM_THREADS"] = os.environ["OMP_NUM_THREADS"] = "1"
 import numpy as np
-from TornContact import PROFILES, mesh, offset, normals, seated
+from TornContact import PROFILES, mesh, offset, normals, seated, tread_mask
 
 
 def unit(x):
@@ -27,6 +27,7 @@ def run(folder, rows, model, side, partial):
     p, ids = np.unique(vertices[:, :3], axis=0, return_inverse=True)
     f = ids.reshape(-1)[faces]
     used = np.unique(f)
+    lugs = tread_mask(vertices, faces, ids.reshape(-1)) if model == 17 else None
     ref = normals(p, f)
     valid = np.linalg.norm(ref, axis=1) > 1.e-6
     for (idx, s, wet, camber), row in rows.items():
@@ -46,18 +47,18 @@ def run(folder, rows, model, side, partial):
 
         def measure(axis, weight):
             q = rubber(axis)
-            v = seated(p, q, plane, height, drop, flange, side, weight)
+            v = seated(p, q, plane, height, drop, flange, side, weight, lugs=lugs, first_down=axis)
             base = (normals(q, f)*ref)@metric
             changed = (normals(v, f)*ref)@metric
             added = np.count_nonzero(valid & (base >= 0.) & (changed < 0.))
             return (10.*(v[used]@plane+height).min(), added,
                     10.*np.linalg.norm((v[used]-p[used])*dims, axis=1).max())
 
-        aligned = measure(down, 1.) if model != 17 else None
+        aligned = measure(down, 1.)
         for grade in (-5, -2, 2, 5):
             world = unit(normal+forward*(grade*.01))
             gravity = -unit(world[[0, 2]])
-            weights = (0.,) if model == 17 else ((.5, 1.) if partial else (1.,))
+            weights = ((0., .5, 1.) if partial else (0., 1.)) if model == 17 else ((.5, 1.) if partial else (1.,))
             for weight in weights:
                 old = measure(gravity, weight)
                 new_axis = (gravity if weight == 0. else down if weight == 1. else

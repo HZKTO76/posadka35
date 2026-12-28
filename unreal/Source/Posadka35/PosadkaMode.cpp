@@ -1950,9 +1950,15 @@ void APosadkaMode::CheckWorld()
                 for (int32 K=0;Valid && K<4;++K)
                 {
                     const auto* Tyre=Fitted.FindRef(FString(TEXT("tyre"))+FString::FromInt(K));
+                    const auto TyreName=PosadkaNiva::TrailTyre(K);
                     Valid=Parts[K+2]->IsVisible()==Compare && (Compare ? !Tyre :
-                        Tyre && Tyre->GetAttachParent()==Car->Wheels[K] && Tyre->IsVisible());
+                        Tyre && Tyre->GetAttachParent()==Car->Wheels[K] && Tyre->IsVisible() &&
+                        Tyre->GetStaticMesh()==FindModel(UTF8_TO_TCHAR(TyreName.c_str())));
                 }
+                // При сравнении возвращается заводской профиль. После каждой
+                // замены проверяем разрыв, выбор профиля CPD и ремонт.
+                if (Valid && (!Compare || !Car->bImportedWheels))
+                    Valid=Car->TestTornWheel(0,!Compare) && Car->TestTornWheel(1,!Compare);
                 if (!Valid)
                 {
                     Error=TEXT("Ошибка примерки экспедиционного обвеса 21214");

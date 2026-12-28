@@ -122,6 +122,7 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
     Check(!Parse(Source,Parts),"invalid input");
     const auto Original=Parts;
     const bool Mod=Name.starts_with("mod_tyre_");
+    const bool Trail=Name=="stock_niva_trail_tyre_r" || Name=="stock_niva_trail_tyre_l";
     const int Side=Name.ends_with("r") ? 1 : -1;
     const unsigned Slot=Name.find("_wheel_")!=Name.npos && !Name.starts_with("saray_") ? 1 : 0;
     const auto& Tyre=Parts.at(Slot);
@@ -143,9 +144,9 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
         M.Indices.resize(S.NumIndices);
         std::memcpy(M.Indices.data(),S.Indices,sizeof(std::uint32_t)*S.NumIndices);
         Stats.Before+=S.NumIndices/3;
-        Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print) && Unchanged(M,S),"zero changed geometry");
+        Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print,Trail) && Unchanged(M,S),"zero changed geometry");
         const auto Start=std::clock();
-        const bool Change=Cut::Open(M,Side,Flange,Angle,Amount,Stamped,Print);
+        const bool Change=Cut::Open(M,Side,Flange,Angle,Amount,Stamped,Print,Trail);
         Stats.CPU+=1.e6*double(std::clock()-Start)/CLOCKS_PER_SEC;
         if (!Change) Check(Unchanged(M,S),"fallback changed geometry");
         else

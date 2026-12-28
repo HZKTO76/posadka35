@@ -15,6 +15,7 @@ try
     if (Argc<2 || Argc>4) return 2;
     const fs::path Root=Argv[1];
     const std::string Name=Argc>2 ? Argv[2] : "samara";
+    const bool Trail=Name=="niva_trail";
     const int Cycles=Argc>3 ? std::stoi(Argv[3]) : 1;
     if (Cycles<1 || Cycles>100) return 2;
     const Tyre Left(Root/("stock_"+Name+"_tyre_l.p35")),Right(Root/("stock_"+Name+"_tyre_r.p35"));
@@ -36,7 +37,7 @@ try
             const double Angle=(Step-12)*std::numbers::pi/12.;
             const auto C=std::clock();
             const auto Start=std::chrono::steady_clock::now();
-            const bool Changed=Cut::Open(M,I%2 ? 1. : -1.,T.Flange,Angle,1.,true);
+            const bool Changed=Cut::Open(M,I%2 ? 1. : -1.,T.Flange,Angle,1.,true,false,Trail);
             Elapsed+=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-Start).count();
             CPU+=1.e6*double(std::clock()-C)/CLOCKS_PER_SEC;
             if (!Changed) throw std::runtime_error("inactive stock tyre cut");

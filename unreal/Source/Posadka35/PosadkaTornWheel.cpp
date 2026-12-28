@@ -107,7 +107,7 @@ void Convert(const Mesh& In,FProcMeshSection& Section)
 
 UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const FStaticMeshLODResources& LOD,
                                 double Side,double Flange,const Casing& Cord,TArray<int32>& Slots,
-                                TArray<int32>& Rubber,bool bBare)
+                                TArray<int32>& Rubber,bool bBare,bool bTrail)
 {
     if (!LOD.Sections.Num() || LOD.Sections.Num()>4) return nullptr;
     TArray<FProcMeshSection> Sections;
@@ -120,7 +120,8 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
         if (Type!=Layer::Rigid)
         {
             Rubber.Add(Sections.Num());
-            const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,Type==Layer::Stamped,Type==Layer::Ink);
+            const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,
+                Type==Layer::Stamped,Type==Layer::Ink,bTrail);
             if (Type!=Layer::Ink && !Changed) return nullptr;
             bCut|=Changed && Type!=Layer::Ink;
         }
@@ -207,12 +208,22 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     State.Amount=Cord.Tear;
     State.Flange=Flange;
     State.bBare=Bare;
+    bool bTrail=false;
+    if (Variant==PosadkaNiva::Model)
+    {
+        const auto Key=PosadkaNiva::TrailTyre(Corner);
+        const FString Expected=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
+        bTrail=Source->GetStaticMesh()->GetFName()==FName(*Expected);
+    }
     Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
-        Flange,Cord,State.Slots,State.Rubber,Bare);
+        Flange,Cord,State.Slots,State.Rubber,Bare,bTrail);
     if (!Torn) return false;
     for (int32 K:State.Rubber)
         if (PosadkaTyres::Cut::Identify(*Source,State.Slots[K])==PosadkaTyres::Cut::Layer::Stamped)
             State.bStamped=true;
+    // CPD 25 описывает сетку, а не багажник. Передняя и задняя оси могут
+    // иметь разные комплекты. При смене ассета создаётся новый компонент.
+    if (State.bStamped && bTrail) Torn->SetCustomPrimitiveDataFloat(25,1.f);
     Source->SetHiddenInGame(true);
     return true;
 }
@@ -234,7 +245,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     };
     if (!bOnRoad || bParked || !bInitialized || !State.bStamped || State.bBare ||
         !ContactPatch[I] || RimFloor[I].Z<=.60 || SupportDrop[I]<0. ||
-        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I) || (bRackFitted && PosadkaLineup::Offroad(Variant)))
+        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I))
         return Clear();
 
     // До ослабления посадки пятка ещё держится на полке. Не прижимаем
@@ -268,7 +279,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
 
 // Вызывается только из -PosadkaSmoke. Различаем обычный прокол, удар с
 // разрывом и ремонт на настоящих материалах, собранных командлетом.
-bool APosadkaCar::TestTornWheel(int32 Corner)
+bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
 {
     using PosadkaDamage::Wheelhouse;
     auto& Tyres=Drive.Tyres;
@@ -285,6 +296,12 @@ bool APosadkaCar::TestTornWheel(int32 Corner)
     auto* Source=TornState[Corner].Source.Get();
     Passed=Passed && Source && Source->bHiddenInGame && Surface && Surface->IsRegistered() &&
         Surface->GetAttachParent()==Wheels[Corner] && Surface->GetNumSections()==TornState[Corner].Slots.Num();
+    if (Passed)
+    {
+        const auto& CPD=Surface->GetCustomPrimitiveData().Data;
+        const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
+        Passed=TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || TornState[Corner].bStamped);
+    }
     bool Lip=false,Threads=false;
     if (Passed)
     {

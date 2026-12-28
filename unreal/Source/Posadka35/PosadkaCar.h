@@ -141,7 +141,7 @@ private:
     FTornWheelState TornState[4];
     UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];
     void SetTornContact(int32 I,bool bOnRoad);
-    bool TestTornWheel(int32 Corner);
+    bool TestTornWheel(int32 Corner,bool bExpectTrail=false);
     bool SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate);
     PosadkaTyres::Shreds::Cloud Tread;
     UPROPERTY(Transient) TArray<UProceduralMeshComponent*> ShredMeshes;

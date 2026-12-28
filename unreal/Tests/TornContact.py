@@ -16,7 +16,21 @@ PROFILES = {0:"alloy", 1:"steel", 3:"samara", 5:"lanos", 9:"steel", 16:"vaz2112"
             17:"niva_trail", 20:"m150", 22:"tico", 23:"lanos"}
 
 
-def seated(p, q, normal, height, drop, flange, side, weight):
+def tread_mask(vertices, faces, ids):
+    """Identify complete Trail lugs without grabbing sidewall, cord or tread channels."""
+    selected = ((np.hypot(vertices[:, 0], vertices[:, 2]) > 26.01) &
+                (np.abs(vertices[:, 1]) < 8.45) & (vertices[:, 6] > -12.95))
+    # The WPO is computed per vertex in UE. Our compact replay merges coincident
+    # positions, so their membership must also agree at UV and normal splits.
+    mask = np.zeros(ids.max()+1, dtype=bool)
+    mask[ids[selected]] = True
+    chosen = selected[faces]
+    if not chosen.any() or not np.array_equal(mask[ids], selected) or np.any(chosen.any(1) != chosen.all(1)):
+        raise ValueError("Incomplete lug or shared vertex has two contact modes")
+    return mask
+
+
+def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
@@ -27,19 +41,32 @@ def seated(p, q, normal, height, drop, flange, side, weight):
     reach = 4.3-.9*smooth(.95, .98, radial)
     wall = smooth(.15, reach, np.hypot(q[:, 0], q[:, 2])-flange)
     width = (.5+.03*smooth(1., 1.15, radial))*wall
+    if lugs is not None:
+        width = (1.30-1.15*smooth(0., .40, normal[1]*p[:, 1]))*wall
     ramp = np.maximum(0., 1.-abs(penetration)/np.maximum(.00001, width))
     load = np.maximum(0., penetration)+.25*width*ramp*ramp
     relief = .01*wall*np.maximum(0., 28.48-p[:, [0, 2]]@down)
-    lift = load/depth*(depth-.397+relief)/radial
+    residual = .395 if lugs is not None else .397
+    lift = load/depth*(depth-residual+relief)/radial
     spare = np.maximum(0., np.hypot(p[:, 0], p[:, 2])-flange-.225)
     lift -= smooth(5., 7., side*p[:, 1])*np.maximum(0., lift-spare)
+    if lugs is not None:
+        first = down if first_down is None else first_down
+        y = p[lugs, 1]
+        outer = abs(y) > 4.
+        edge = np.where(y*normal[1] > 0., np.where(outer, 4., 0.), np.where(outer, 9.70, 3.65))
+        floor = 28.48-drop
+        row_depth = floor*radial-height-np.sign(y)*edge*normal[1]
+        relief = .008*np.maximum(0., 28.48-p[lugs][:, [0, 2]]@first)
+        support = smooth(floor-3., floor, q[lugs][:, [0, 2]]@first)
+        lift[lugs] = (np.maximum(0., row_depth-.39)+relief)*support/radial
     gain = weight*smooth(.4, .58, depth)*(1.-smooth(1.6, 2.1, depth))
     result = q.copy()
     result[:, [0, 2]] -= lift[:, None]*gain*down
     return result
 
 
-def run(root, rows, model, side, *, dense=False):
+def run(root, rows, model, side, *, dense=False, angle=0., tear=1.):
     name = f"stock_{PROFILES[model]}_tyre_{'r' if side > 0 else 'l'}"
     vertices, faces = mesh(root/(name+".p35"))
     p, indices = np.unique(vertices[:, :3], axis=0, return_inverse=True)
@@ -47,7 +74,8 @@ def run(root, rows, model, side, *, dense=False):
     used = np.unique(f)
     ref = normals(p, f)
     valid = np.linalg.norm(ref, axis=1) > 1.e-6
-    active = model != 17  # In this fixture only 17 has the expedition tyres.
+    # ID 17 alone is fitted with the MT option in this fixture.
+    lugs = tread_mask(vertices, faces, indices.reshape(-1)) if model == 17 else None
     channel = None
     if dense and model == 17:
         channel = np.all(vertices[faces, 6] == -13., axis=1)
@@ -63,10 +91,10 @@ def run(root, rows, model, side, *, dense=False):
         normal = dims*np.array([row["nx"], row["axis"], row["nz"]])
         height = row["height"]
         down = -normal[[0, 2]]/np.linalg.norm(normal[[0, 2]])
-        q = p+offset(p, row["drop"], 1., 0., side, row["flange"], down, True, side, 0., np.pi)
-        v = seated(p, q, normal, height, row["drop"], row["flange"], side, float(active))
-        if not active and not np.array_equal(v, q):
-            raise ValueError("Inactive tyre moved")
+        q = p+offset(p, row["drop"], tear, angle, side, row["flange"], down, True, side, 0., np.pi)
+        v = seated(p, q, normal, height, row["drop"], row["flange"], side, 1., lugs=lugs)
+        if not np.isfinite(v).all():
+            raise ValueError(f"Invalid displacement at {row}")
         before = normals(q, f)*ref
         after = normals(v, f)*ref
         metric = np.array([scale*width, scale**2, scale*width])**2
@@ -82,7 +110,7 @@ def run(root, rows, model, side, *, dense=False):
         new = min(new, 10.*(v[used]@normal+height).min())
         movement = max(movement, 10.*np.linalg.norm((v[used]-p[used])*dims, axis=1).max())
         count += 1
-    result = [model, name, count, int(active), low, new, local, added, movement]
+    result = [model, name, count, 1, low, new, local, added, movement]
     if dense:
         result.extend((local_turns, world_turns))
     return result
@@ -132,7 +160,7 @@ def main():
             sys.stdout.flush()
             # Count surviving reversals as well as those added by the road correction.
             # Upper bounds per side for the zero-angle regression runs.
-            folded = dense and max(rec[9:]) > {16:70, 17:3100}[model]
+            folded = dense and max(rec[9:]) > {16:70, 17:0}[model]
             contact = rec[3] and not rec[4] < -4. <= rec[5] <= -3.
             if folded or contact or not rec[2] or rec[6] or rec[7] or rec[8] > 120.:
                 bad.append(rec)
