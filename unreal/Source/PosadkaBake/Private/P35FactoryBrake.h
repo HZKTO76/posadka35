@@ -58,6 +58,32 @@ inline void Hardware(FRefinedSection& Hub,int Side)
     }
 }
 
+// Плоскость ступицы (R58, Y −12 мм) остаётся на своём месте. У штамповки
+// есть подштамповка под суппорт, у литого колеса внутрь выходят спицы.
+// Увеличиваем глубину колокола ротора, вместе с диском уводим суппорт,
+// его пружину и винты. Размеры в см до установки на конкретную машину.
+inline void Seat(FRefinedSection& Hub,int Side,bool Steel)
+{
+    const double Inset=Steel ? .65 : 1.25;
+    const double Scale=1.8/(1.8+Inset);
+    for (auto& V:Hub.Vertices)
+    {
+        const double Radius=FactoryRim::Radius(V);
+        const bool Face=Radius<5.81 && std::abs(Side*V.Position[1]+1.2)<.001;
+        if (!Face) V.Position[1]-=float(Side*Inset);
+        // Удлиняется только переход R58 → R60. Нормаль преобразуем
+        // обратным масштабом по оси, без изменения сглаживания по окружности.
+        if (Radius<6.01 && std::abs(V.Normal[1])>.001 && std::abs(V.Normal[1])<.999)
+        {
+            const double Y=V.Normal[1]*Scale;
+            const double Length=std::hypot(V.Normal[0],Y,V.Normal[2]);
+            V.Normal[0]=float(V.Normal[0]/Length);
+            V.Normal[1]=float(Y/Length);
+            V.Normal[2]=float(V.Normal[2]/Length);
+        }
+    }
+}
+
 // Порядок FL, FR, RL, RR совпадает с runtime/world.json. Колея разная
 // на двух осях, поэтому Y находим по плоской крышке каждой ступицы.
 // При несовместимой геометрии не публикуем частично разобранный кузов.
@@ -126,6 +152,7 @@ inline bool Split(int Model,std::vector<FSection>& Sections,FRefinedSection& Kep
             V.Position[1]=float(-Side*Depth);
         }
         Hardware(Hub,Side);
+        Seat(Hub,Side,Model==1);
     }
     Kept=std::move(Body);
     Hubs=std::move(Brakes);
