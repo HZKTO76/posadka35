@@ -55,6 +55,54 @@ static void CheckWipers(int Id,int Panel,const std::vector<FSection>& Parts)
     }
 }
 
+// Луч через низ фартука. На пяти поперечных сечениях штатная губа
+// должна захватывать металл, не проваливаясь внутрь него целиком.
+static void CheckApron(std::string_view Name,const std::vector<FSection>& Parts)
+{
+    const bool Bumper=Name=="mod_fbumper_0";
+    if (!Bumper && !PosadkaEstate::SharedSplitter(Name)) return;
+    for (double Y:{-51.1,-29.1,.17,29.1,51.1})
+    {
+        double Min=100.,Max=0.;
+        for (const auto& S:Parts)
+        for (unsigned I=0;I<S.NumIndices;I+=3)
+        {
+            const auto A=Point(S.Vertex(S.IndexAt(I)));
+            const auto B=Point(S.Vertex(S.IndexAt(I+1)))-A;
+            const auto C=Point(S.Vertex(S.IndexAt(I+2)))-A;
+            const double D=B.X*C.Y-B.Y*C.X;
+            if (std::abs(D)<1.e-9) continue;
+            const double X=204.3-A.X;
+            const double U=(X*C.Y-(Y-A.Y)*C.X)/D,V=(B.X*(Y-A.Y)-B.Y*X)/D;
+            if (U<0 || V<0 || U+V>1.) continue;
+            const double Z=A.Z+U*B.Z+V*C.Z;
+            Min=std::min(Min,Z);
+            Max=std::max(Max,Z);
+        }
+        const double Corner=std::abs(Y)>40. ? .54 : 0.;
+        if (Bumper) assert(Min>28.75+Corner && Min<28.96+Corner);
+        else
+        {
+            assert(Min>26.2+Corner && Min<27.9+Corner);
+            if (Name.back()=='0' || Name.back()=='1')
+                assert(Max>29.0+Corner && Max<29.4+Corner);
+        }
+    }
+    if (Name!="mod_splitter_2" && Name!="mod_splitter_4") return;
+    for (int Side:{-1,1})
+    {
+        double Bottom=100.,Top=0.;
+        for (const auto& S:Parts) for (unsigned I=0;I<S.NumVertices;++I)
+        {
+            const auto V=S.Vertex(I);
+            if (S.Material!=1 || V.Position[1]*Side<0 || !EarlyClassic::Match(V,.40,.50)) continue;
+            Bottom=std::min(Bottom,double(V.Position[2]));
+            Top=std::max(Top,double(V.Position[2]));
+        }
+        assert(Bottom>27.8 && Bottom<28.1 && Top>40. && Top<40.6);
+    }
+}
+
 static bool Flipped(V3 Before,V3 After)
 {
     return Before.Dot(After)<=0 && Before.Dot(Before)>1.e-9;
@@ -366,6 +414,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
             }
         }
     }
+    if (!Model) CheckApron(File.stem().string(),Parts);
     if (!Output.empty()) Write(Output/File.filename(),Parts);
     if (Shell)
     {
