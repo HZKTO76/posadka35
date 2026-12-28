@@ -669,7 +669,7 @@ public:
     {
         if (!HasLive(I)) return Shared.At(P);
         const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
-        if (I==0 && Parts[0].Axis.Mode) return Hood(P,Base.At(P),Section(Base,P));
+        if (I==0 && Parts[0].Axis.Mode) return Hood(P,Base.At(P),Section(Base,P),HoodTravel(Base));
         return Surface(I,Supports(I,Base),P,Base.At(P));
     }
     // Временный буфер принадлежит только видимой машине. Снимок оторванной
@@ -781,6 +781,9 @@ private:
         const auto& S=Shapes[ModelId];
         const auto Height=[&](double X)
         {
+            // У M150 короткая дуга кромки над круглыми фарами.
+            // Приближение по сечениям Bonnet после формовки, в см.
+            if (ModelId==12) return 96.-31.*std::pow(std::clamp((X-87.)/79.,0.,1.),2.5);
             const double T=std::clamp((X*.01-S.Hinge)/(S.Nose-S.Hinge),0.,1.);
             return 100.*(S.Height+(S.Lip-S.Height)*T)+4.;
         };
@@ -799,22 +802,41 @@ private:
         D.X+=.6*(Mean.X-D.X);
         D.Y+=.6*(Mean.Y-D.Y);
         const Point Axis{L.Z-R.Z,A.Z-B.Z,2.*H};
-        return {Height(P.X),D,Axis*(1./Axis.Length())-Point{0,0,1}};
+        auto Lean=Axis*(1./Axis.Length())-Point{0,0,1};
+        if (ModelId==12)
+        {
+            // Завальцовка и выштамповка вокруг каждого гнезда смещаются
+            // вместе с ближайшим участком поперечины. В центре остаётся сгиб.
+            const double W=Fade(148.-P.X,48.)*Fade(27.-std::abs(P.Y),27.);
+            D=D+(Shift(148.,std::copysign(27.,P.Y))-D)*W;
+            Lean=Lean*(1.-W);
+        }
+        return {Height(P.X),D,Lean};
     }
-    Point Hood(Point P,Point Base,const Layer& LayerAt) const
+    double HoodTravel(const PosadkaDamage::Field& Base) const
+    {
+        if (ModelId!=12) return 15.;
+        // Если одна сторона передка M150 уходит глубже другой, открытый
+        // капот может отстать от подложки. Ход зависит от перекоса двух
+        // краёв проёма, а не от заявленной скорости удара.
+        const double Skew=(Base.At({164.,42.,67.})-Base.At({164.,-42.,67.})).Length();
+        return 15.+std::clamp(Skew-8.,0.,22.);
+    }
+    Point Hood(Point P,Point Base,const Layer& LayerAt,double Limit) const
     {
         const double Z=P.Z-LayerAt.Z;
-        const double Weight=Fade(100.*Shapes[ModelId].Hinge+38.-P.X,22.)*Fade(std::abs(Z)-12.,12.);
+        const double Weight=Fade(100.*Shapes[ModelId].Hinge+38.-P.X,22.)*Fade(std::abs(Z)-(ModelId==12?24.:12.),12.);
         const auto D=BendSheet(Parts[0],P,Base);
         if (!Weight) return D;
         auto Delta=(LayerAt.Move+LayerAt.Lean*Z-Base);
-        Delta=Delta*(15./std::max(15.,Delta.Length()));
+        Delta=Delta*(Limit/std::max(Limit,Delta.Length()));
         return D+(Base+Delta-D)*Weight;
     }
     bool BuildHood(const PosadkaDamage::Field& Base,PosadkaDamage::Field& Out) const
     {
         using Field=PosadkaDamage::Field;
         const auto C=Parts[0].Center,R=Parts[0].Half;
+        const double Limit=HoodTravel(Base);
         Layer Columns[Field::Width*Field::Depth]{};
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
             [&](Point P,Point D)
@@ -823,7 +845,7 @@ private:
                 const int Y=int((P.Y+100.)*(Field::Depth-1)/200.+.5);
                 auto& Col=Columns[Y*Field::Width+X];
                 if (!Col.Z) Col=Section(Base,P);
-                return Hood(P,D,Col);
+                return Hood(P,D,Col,Limit);
             });
     }
     static Point Bracket(const Contact& Fit,Point P,Point Base)

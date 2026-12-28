@@ -3,6 +3,7 @@
 // ВАЗ-2114. Проверяем torp_0 и torp_2 в координатах UE (см) после WPO и поворота на креплениях.
 #include "../Source/Posadka35/PosadkaBodies.h"
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
+#include "DamageSampling.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -99,12 +100,12 @@ Mesh ReadPanel(const fs::path& Path,bool Cover,int Side)
     return Out;
 }
 
-Mesh Deform(Mesh Faces,const Field& Grid,const Pose& Pose)
+Mesh Deform(Mesh Faces,const Field& Grid,const Pose& Pose,bool Folds=false)
 {
     for (auto& T:Faces)
         for (auto& P:T.P)
         {
-            P=P+Grid.At(P);
+            P=P+(Folds ? DamageSampling::Metal(Grid,P):Grid.At(P));
             const auto V=Pose.Origin*100.+Pose.Apply({-P.Y,P.Z,P.X});
             if (!std::isfinite(V.Dot(V))) throw std::runtime_error("non-finite bumper");
             P={float(V.Z),float(-V.X),float(V.Y)};
@@ -133,7 +134,7 @@ double Exposure(const Mesh& Core,const Mesh& Skin,int X,int Y)
     return std::max(0.,Front-Back);
 }
 
-unsigned Check(const Mesh& Core,const Mesh& Cover,double Speed,int Side,int Step,int Bits)
+unsigned Check(const Mesh& Core,const Mesh& Cover,double Speed,int Side,int Step,int Bits,bool Folds=false)
 {
     std::vector<Box> Bounds;
     Bounds.reserve(Cover.size());
@@ -150,24 +151,8 @@ unsigned Check(const Mesh& Core,const Mesh& Cover,double Speed,int Side,int Step
     if (Side<0 && Step==24 && Speed==13.)
         Visible=std::max({Exposure(Core,Cover,350,470),Exposure(Core,Cover,348,485),
                           Exposure(Core,Cover,410,500),Exposure(Core,Cover,406,502)});
-    std::cout<<Speed<<','<<Side<<','<<Step<<','<<Bits<<','<<Pairs[0]<<','<<Pairs[1]<<','<<Visible<<'\n';
+    std::cout<<Speed<<','<<Side<<','<<Step<<','<<Bits<<','<<Pairs[0]<<','<<Pairs[1]<<','<<Visible<<','<<(Folds ? "folds" : "base")<<'\n';
     return Pairs[0]+Pairs[1]+unsigned(Visible>0.);
-}
-
-void ToHalf(Field& Data)
-{
-    const auto Half=[](float V)
-    {
-        if (!std::isfinite(V) || std::abs(V)>65504.f) throw std::runtime_error("binary16 overflow");
-        if (!V) return V;
-        const int Scale=std::max(-24,std::ilogb(V)-10);
-        return std::ldexp(std::nearbyint(std::ldexp(V,-Scale)),Scale);
-    };
-    for (int I=0;I<Field::Band;++I)
-    {
-        auto& P=Data.Texels[I];
-        P.X=Half(P.X); P.Y=Half(P.Y); P.Z=Half(P.Z);
-    }
 }
 
 unsigned Test(const fs::path& Runtime,const fs::path& Root,double Speed,int Side)
@@ -192,9 +177,10 @@ unsigned Test(const fs::path& Runtime,const fs::path& Root,double Speed,int Side
         if (Pose.Mode>=2) throw std::runtime_error("unexpected bumper release");
         for (int Bits:{32,16})
         {
-            if (Bits==16) { ToHalf(Support); ToHalf(Skin); }
+            if (Bits==16) { DamageSampling::ToHalf(Support); DamageSampling::ToHalf(Skin); }
             Failures+=Check(Deform(Core,Support,{}),Deform(Cover,Skin,Pose),Speed,Side,I,Bits);
         }
+        Failures+=Check(Deform(Core,Support,{},true),Deform(Cover,Skin,Pose,true),Speed,Side,I,16,true);
     }
     return Failures;
 }
@@ -204,7 +190,7 @@ int main(int argc,char** argv)
 try
 {
     if (argc!=3) return 2;
-    std::cout<<"speed_mps,side,step,field_bits,inner_sheet_pairs,trim_pairs,visible_cm\n";
+    std::cout<<"speed_mps,side,step,field_bits,inner_sheet_pairs,trim_pairs,visible_cm,layer\n";
     unsigned Failures=0;
     for (int Side:{-1,1}) for (double Speed:{9.,13.})
         Failures+=Test(argv[1],argv[2],Speed,Side);

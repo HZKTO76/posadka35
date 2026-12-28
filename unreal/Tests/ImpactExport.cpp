@@ -2,6 +2,8 @@
 // C++20. Аргументы: runtime каталог_панелей выход шаги_120Гц скорость_м/с
 // Вход — 15 панелей 2114 из Coachwork. Для 2104 вместо скорости укажите
 // saray72 (16 м/с по нормали и -12 м/с вдоль кузова из Docs/Handoff).
+// Для углового удара из CrashFields дописать --corner и номер варианта
+// 0..23. В этом случае скорость в м/с обязательна. К примеру, 24 --corner 20.
 // Колёса и эффекты материала не экспортируются.
 #include "../Source/Posadka35/PosadkaBodies.h"
 #include <array>
@@ -78,7 +80,8 @@ void Mesh(const fs::path& Src,const fs::path& Dest,const Field* Grid,const Pose&
 }
 
 template<class Rack>
-void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const fs::path& Src,const fs::path& Dest)
+void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const fs::path& Src,const fs::path& Dest,
+            PosadkaPanels::Frame Road)
 {
     if (fs::equivalent(Src,Dest)) throw std::runtime_error("need a separate output");
     if (fs::exists(Src/"lineup.json")) fs::copy_file(Src/"lineup.json",Dest/"lineup.json",fs::copy_options::overwrite_existing);
@@ -93,7 +96,7 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
         const Field* Grid=Shared;
         if (I>=0)
         {
-            T=Panels.Get(I,{});
+            T=Panels.Get(I,Road);
             const bool Lamp=I==3 || I==4;
             if (const auto* Frozen=Panels.Frozen(I)) Grid=Frozen;
             // Тот же экспортёр можно скомпилировать с заголовками снимка 9f78081.
@@ -114,30 +117,38 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
 
 int main(int argc,char** argv)
 {
-    if (argc!=6) return 2;
+    const bool Corner=argc==8 && std::string(argv[6])=="--corner";
+    if (argc!=6 && !Corner) return 2;
     const int Steps=std::stoi(argv[4]);
     const bool Wagon=std::string(argv[5])=="saray72";
-    const int Model=Wagon ? 0 : 3;
-    const std::string Name=Wagon ? "saray" : "torp";
+    if (Wagon && Corner) return 2;
+    const int Id=Corner ? std::stoi(argv[7]) : Wagon ? 0 : 3;
+    if (Id<0 || Id>=PosadkaLineup::Count) return 2;
+    const auto& Entry=PosadkaLineup::Cars[Id];
+    const int Model=PosadkaPanels::Profile(Id,Entry.Base);
+    const std::string Name=PosadkaDamage::Bodies::File(Entry.Source);
     const double Speed=Wagon ? 16. : std::stod(argv[5]);
     if (Steps<1 || Steps>1200 || !(Speed>=2. && Speed<=40.)) return 2;
     PosadkaDamage::Bodies Car;
-    std::ifstream In(fs::path(argv[1])/(Name+".soft"),std::ios::binary);
+    std::ifstream In(fs::path(argv[1])/(std::string(PosadkaDamage::Bodies::File(Entry.Base))+".soft"),std::ios::binary);
     const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(In),{});
-    if (!Car.Load(Model,Bytes) || !Car.Select(Model)) return 1;
-    // Левый передний угол. На стенде центр масс неподвижен.
-    const Vec P=Wagon ? Vec{.22,.58,2.15} : Vec{.59,.45,2.02};
-    const Vec N=Wagon ? Vec{0.,0.,-1.} : Vec{-.6,0.,-.8};
-    const double Width=Wagon ? .16 : .19,Slide=Wagon ? -12. : 0.;
+    if (!Car.Load(Entry.Base,Bytes) || !Car.Select(Entry.Base,Id)) return 1;
+    // В режиме --corner учитываем скорость, которую наследуют оторванные детали.
+    using PosadkaPanels::Frame;
+    const auto Road=Corner ? Frame{1.,-2.,.4,.31,6.,-3.} : Frame{};
+    const double Front=PosadkaPanels::Shapes[Model].FrontBumper;
+    const Vec P=Corner ? Vec{-.59,.45,Front-.05} : Wagon ? Vec{.22,.58,2.15} : Vec{.59,.45,2.02};
+    const Vec N=Corner ? Vec{.6,0,-.8} : Wagon ? Vec{0.,0.,-1.} : Vec{-.6,0.,-.8};
+    const double Width=Wagon ? .16 : .19,Slide=Corner ? 6. : Wagon ? -12. : 0.;
     Car.Shell().Hit(P,N,Speed,Width,Slide);
     Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
     for (int I=0;I<Steps;++I)
     {
         Car.Shell().Step(PosadkaDrive::StepTime);
-        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),{});
+        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road);
     }
     if (!Car.Refresh()) return 1;
     fs::create_directories(argv[3]);
     std::cout<<"panel,mode,broken_mount_mask,broken_links,field\n";
-    Export(Car.Panels(),Car.Grid,Name,argv[2],argv[3]);
+    Export(Car.Panels(),Car.Grid,Name,argv[2],argv[3],Road);
 }

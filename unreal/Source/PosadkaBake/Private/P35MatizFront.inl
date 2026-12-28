@@ -39,18 +39,21 @@
     {
         return Wrap(End,Y,Z)+Forward*(D+.54*Smooth(56.5,63.,Z)*Smooth(47.,43.,std::abs(Y)));
     }
+    static constexpr int HoodSteps=42,HoodRows=68;
+    std::size_t LinerEnd=0;
     void HoodLeaf()
     {
         const double Wide=HoodEdge(End)-.16;
         for (int I=0;I<2;++I)
         {
-            Grid(I ? Barrel : Paint,42,68,I ? Up*-1. : Up,[&](double U,double T)
+            Grid(I ? Barrel : Paint,HoodSteps,HoodRows,I ? Up*-1. : Up,[&](double U,double T)
             {
                 const double X=std::lerp(87.15,End,U);
                 return Bonnet(X,(2.*T-1.)*(HoodEdge(X)-.16),-.83*I);
             });
         }
-        Grid(Paint,68,3,Forward,[&](double U,double T)
+        LinerEnd=Out[Barrel.Id].Vertices.size();
+        Grid(Paint,HoodRows,3,Forward,[&](double U,double T)
         {
             const auto P=Bonnet(End,(2.*U-1.)*Wide);
             const auto Q=Bonnet(End,(2.*U-1.)*Wide,-.83);
@@ -58,7 +61,7 @@
         });
         for (int S:{-1,1})
         {
-            Grid(Paint,42,1,Right*S,[&](double U,double T)
+            Grid(Paint,HoodSteps,1,Right*S,[&](double U,double T)
             {
                 const double X=std::lerp(87.15,End,U);
                 return Bonnet(X,S*(HoodEdge(X)-.16),-.83*T);
@@ -328,6 +331,26 @@
                 P.X-=.92*Cut*Delta;
             }
             V.Position[0]=float(P.X); V.Position[1]=float(P.Y); V.Position[2]=float(P.Z);
+        }
+        // Две выштамповки по 6 мм за гнёздами фар. Формуем усилитель
+        // после обжатия гнёзд, иначе высота меняет и вылет стенки Bucket.
+        // На линии завальцовки обе кромки сохраняют прежние координаты.
+        if (LinerEnd)
+        {
+            auto& Liner=Out[Barrel.Id].Vertices;
+            const auto Start=LinerEnd-(HoodSteps+1)*(HoodRows+1);
+            for (int I=1;I<HoodSteps;++I)
+            {
+                const double X=std::lerp(87.15,End,double(I)/HoodSteps);
+                const double Depth=.60*Smooth(140.,155.,X)*Smooth(End,162.,X);
+                if (!Depth) continue;
+                for (int J=1;J<HoodRows;++J)
+                {
+                    auto& P=Liner[Start+J*(HoodSteps+1)+I].Position;
+                    const double Y=std::abs(P[1]);
+                    P[2]-=float(Depth*Smooth(31.,40.,Y)*Smooth(0.,3.,HoodEdge(X)-.16-Y));
+                }
+            }
         }
         // Пересчитываем блики только там, где изменена геометрия. Индексы
         // соседних штамповок не общие, так что складки и зазоры сохраняются.
