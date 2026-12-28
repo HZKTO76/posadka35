@@ -1,6 +1,7 @@
 // Давление относительно номинала. Порядок углов FL, FR, RL, RR.
 // Все величины в СИ. Интегрируется с частотой шасси, отдельно от кадров.
 #pragma once
+#include "PosadkaTyreFailure.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,19 +21,53 @@ struct Damage
         Mask|=1u<<I;
         return true;
     }
+    std::array<Casing,4> Carcass{};
+    bool Damaged() const
+    {
+        return Mask || std::any_of(Carcass.begin(),Carcass.end(),[](const auto& C){ return C.Fatigue>=.01; });
+    }
+    bool Strike(int I,Failure Why,double NormalSpeed,double Mass,double Section,double AngleAtHit)
+    {
+        if (I<0 || I>=4 || Overturned || !Carcass[I].Strike(Why,NormalSpeed,Mass,Section,Air[I],AngleAtHit)) return false;
+        Mask|=1u<<I;
+        return true;
+    }
+    void Crush(int I,double Compression,double Section,double LocalAngle)
+    {
+        if (Compression>Section && Section>0. && !Overturned &&
+            Carcass[I].Rupture(Failure::Pinch,1.+(Compression-Section)/.025,LocalAngle))
+            Mask|=1u<<I;
+    }
+    void Work(int I,double Turns,double LoadRatio,double AbrasionJ,double LocalAngle)
+    {
+        if (!Overturned && Carcass[I].Work(Turns,LoadRatio,Air[I],AbrasionJ,LocalAngle))
+            Mask|=1u<<I;
+    }
+    bool Leaking() const
+    {
+        for (int I=0;I<4;++I) if ((Mask&(1u<<I)) && Air[I]>0.) return true;
+        return false;
+    }
     double Flat(int I) const { return 1.-Air[I]; }
     // У разборного колеса диск ограничивает просадку даже без воздуха.
     // Измерения в ненагруженных координатах меша, до масштаба M150.
-    std::array<double,2> RimRadius{};
+    std::array<double,2> RimRadius{},StockFlange{};
+    double Flange(int I) const
+    {
+        return StockFlange[I/2]>0. ? StockFlange[I/2] : RimRadius[I/2];
+    }
     void SetRim(int Axle,int Diameter)
     {
         constexpr double Seats[]={21.9,23.7,18.9,21.3};
         if (Axle<0 || Axle>=int(RimRadius.size()) || Diameter<0 || Diameter>=4) return;
+        StockFlange[Axle]=0.;
         RimRadius[Axle]=Seats[Diameter]+.2;
     }
     double Collapse(int I) const
     {
-        return std::min(.215*Flat(I),1.-(RimRadius[I/2]+.35)/28.08);
+        const double Rim=Flange(I);
+        const double Extra=Rim>0. ? .16*Carcass[I].Tear : 0.;
+        return std::min((.215+Extra*Flat(I))*Flat(I),1.-(Rim+.35)/28.08);
     }
     double Grip(int I) const { return 1.-.79*Flat(I); }
     void Leak(double Dt,double Speed)
@@ -40,7 +75,9 @@ struct Damage
         for (int I=0;I<4;++I)
             if (Mask&(1u<<I))
             {
-                const double Flow=.54+.041*std::min(52.,std::abs(Speed));
+                // Саморез или шип оставляет узкий канал. Разрыв корда
+                // открывает большой разрез, в том числе на уже проколотом колесе.
+                const double Flow=.54+.041*std::min(52.,std::abs(Speed))+18.*Carcass[I].Tear;
                 Air[I]=std::max(0.,Air[I]-Dt*Flow*std::sqrt(Air[I]));
             }
     }

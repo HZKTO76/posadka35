@@ -532,7 +532,7 @@ public:
     // При нескольких физических шагах между кадрами рендера обновляем
     // только восемь узлов поля вокруг каждой стойки. Кофакторы, отражения
     // и текстуру деформации оставляем до полной перерисовки.
-    template<class Range> bool SampleStruts(const Range& Frame,const Point (&Sites)[4],Point (&D)[4])
+    template<class Range,std::size_t N> bool SampleStruts(const Range& Frame,const Point (&Sites)[N],Point (&D)[N])
     {
         for (const auto& P:Sites)
             if (!std::isfinite(P.X) || !std::isfinite(P.Y) || !std::isfinite(P.Z)) return false;
@@ -549,7 +549,7 @@ public:
             // Округление до float происходит до интерполяции, как в Update.
             return Displace(X,Y,Z,Strips[Y],Identity).Vector();
         };
-        for (int I=0;I<4;++I) D[I]=Interpolate(Sites[I],Fetch);
+        for (std::size_t I=0;I<N;++I) D[I]=Interpolate(Sites[I],Fetch);
         return true;
     }
 

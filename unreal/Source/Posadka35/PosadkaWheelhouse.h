@@ -1,0 +1,206 @@
+// Зажатие шины в смятой колёсной нише, пробой и нагрузка на корд.
+// Поле и вылет в см UE. Для движения, импульса и работы используются СИ.
+#pragma once
+#include "PosadkaStrut.h"
+
+namespace PosadkaDamage
+{
+struct Wheelhouse
+{
+    static constexpr double Down=-.5*std::numbers::pi;
+    struct Probes
+    {
+        Point Site[16]{},Move[16]{};
+        void Set(int I,Point Hub,double Radius)
+        {
+            Site[I]=StrutSite(I,Hub);
+            // Обе кромки на уровне середины протектора и верхняя опора.
+            // Замер на каркасе до визуальной поправки листа о колесо.
+            Site[4+I]=Hub+Point{Radius+5.,0.,5.};
+            Site[8+I]=Hub+Point{-Radius-5.,0.,5.};
+            Site[12+I]=Hub+Point{0.,0.,Radius+7.};
+        }
+        void Read(const Field& Grid)
+        {
+            for (int K=0;K<16;++K) Move[K]=Grid.At(Site[K]);
+        }
+    };
+    struct Clearance
+    {
+        double Nose=0.,Tail=0.,Top=0.;
+        void Measure(const Probes& P,int I,Point Shift)
+        {
+            Nose=Shift.X-P.Move[4+I].X;
+            Tail=P.Move[8+I].X-Shift.X;
+            Top=-P.Move[12+I].Z;
+        }
+        // Сжатие оцениваем сверх хода исправной подвески. Наклон
+        // повёрнутого колеса меняет проекцию плеча протектора.
+        double Pinch(double Radius,double HalfWidth,double Angle,double Rise,double& At) const
+        {
+            const double Extra=std::abs(std::sin(Angle))*HalfWidth*.76+
+                (std::abs(std::cos(Angle))-1.)*Radius;
+            const double End=std::max(Nose,Tail)+Extra-5.;
+            const double Crown=Top+std::min(Rise,6.)-8.;
+            At=Crown>End ? -Down : Nose>Tail ? 0. : std::numbers::pi;
+            return .01*std::max({End,Crown,0.});
+        }
+    };
+    struct Patch
+    {
+        Clearance Gap;
+        double ShiftZ=0.,Toe=0.,Side=0.,Width=0.;
+        double Lost=0.,LastRoad=0.,LastPinch=0.;
+        bool WasDown=false;
+        double Roll=1.,Pinch=0.,Force=0.;
+    } Wheel[4]{};
+
+    static double Section(const PosadkaDrive::State& D,int I)
+    {
+        const double Seat=D.Tyres.Flange(I);
+        return D.Spec.WheelRadius*(1.-(Seat>0. ? Seat : 19.1)/28.08);
+    }
+    static double MassAt(const PosadkaDrive::State& D,int I)
+    {
+        return D.Spec.Kg*.5*(I<2 ? D.StaticBias() : 1.-D.StaticBias());
+    }
+
+    // Contact и Normal в локальных осях кузова. Ширина препятствия
+    // расширяет область только по касательной, не вглубь кузова.
+    static bool StrikeAt(PosadkaDrive::State& D,int I,Point Hub,Point Contact,Point Normal,
+                         double HalfWidth,double Speed,double Span,double Spin,double Steering)
+    {
+        if (!(Speed>1.5) || D.Tyres.Overturned) return false;
+        const Point V=Contact-Hub;
+        const double R=D.Spec.WheelRadius;
+        const double C=std::cos(Steering),S=std::sin(Steering);
+        const double X=V.X*C+V.Y*S,Y=V.Y*C-V.X*S;
+        const double Side=I%2 ? 1. : -1.;
+        const double In=-Side*(Normal.Y*C-Normal.X*S);
+        const double Z=V.Z;
+        if (In<.35 || Y*Side<-.025 || Y*Side>HalfWidth+.105 || std::abs(Z)>R) return false;
+        const double Edge=std::max(0.,std::abs(X)-std::min(.55,Span));
+        if (Edge*Edge+Z*Z>R*R) return false;
+        // При скользящем касании помогает только нормальная составляющая.
+        const double Overlap=std::clamp((R-std::hypot(Edge,Z))/.075,0.,1.);
+        const double Angle=std::atan2(Z,std::clamp(X,-R,R))+Spin;
+        return D.Tyres.Strike(I,PosadkaTyres::Failure::Sidewall,Speed*In*std::sqrt(Overlap),
+            MassAt(D,I),Section(D,I),Angle);
+    }
+
+    // Скорость сближения плеча шины с верхним ребром уступа. Уклон
+    // опорной плоскости вычитается из высоты следующей пробы.
+    void RoadHit(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin)
+    {
+        auto& W=Wheel[I];
+        constexpr double H=PosadkaDrive::StepTime;
+        const double U=D.Forward(),V=D.Right();
+        const double Grade=U*std::tan(D.Pitch)-V*std::tan(D.Roll);
+        const double Step=Road-W.LastRoad-H*Grade;
+        const double R=D.Spec.WheelRadius;
+        if (DownNow && !D.Tyres.Overturned)
+        {
+            if (!W.WasDown && D.Vz<-.5)
+            {
+                D.Tyres.Strike(I,PosadkaTyres::Failure::BottomOut,Grade-D.Vz,MassAt(D,I),
+                    Section(D,I),Spin+Down);
+            }
+            else if (W.WasDown && Step>.018 && Step<R)
+            {
+                const double Alpha=std::acos(1.-Step/R);
+                // Продавливающаяся шина и скруглённое плечо гасят мелкий стык.
+                const double Closing=std::abs(U)*std::sin(Alpha)*PosadkaDrive::Smooth(.018,.080,Step);
+                D.Tyres.Strike(I,PosadkaTyres::Failure::BottomOut,Closing,MassAt(D,I),
+                    Section(D,I),Spin+Down+std::copysign(Alpha,U));
+            }
+        }
+        W.WasDown=DownNow;
+        W.LastRoad=Road;
+    }
+
+    double Squeeze(PosadkaDrive::State& D,int I,double A,double Travel,double Spin)
+    {
+        constexpr double H=PosadkaDrive::StepTime;
+        auto& W=Wheel[I];
+        const double R=D.Spec.WheelRadius,SectionM=Section(D,I);
+        double At=0.;
+        W.Pinch=W.Gap.Pinch(R*100.,W.Width,A,Travel+W.ShiftZ,At);
+        // При сжатии до закраины диска учитываем энергию закрытия
+        // зазора. Повторять тот же удар на каждом шаге нельзя.
+        const double Crimp=.72*SectionM;
+        if (W.Pinch>=Crimp && W.LastPinch<Crimp)
+            D.Tyres.Strike(I,PosadkaTyres::Failure::Pinch,(W.Pinch-W.LastPinch)/H,
+                           MassAt(D,I),SectionM,Spin+At);
+        // Даже медленное смятие может пережать корд ободом.
+        // Первые 9 мм сверх профиля допускаем на изгиб кромки крыла.
+        const double Bottom=SectionM+.009;
+        if (W.Pinch>Bottom && W.LastPinch<=Bottom)
+            D.Tyres.Crush(I,W.Pinch-.009,SectionM,Spin+At);
+        W.LastPinch=W.Pinch;
+        return At;
+    }
+
+    // Один фиксированный шаг. При упоре в арку крутящий момент
+    // передаётся на дорогу только в пределах сцепления этой шины.
+    void Step(PosadkaDrive::State& D,const PosadkaDrive::Contact (&Hub)[4],const bool (&Touch)[4],
+              const double (&Travel)[4],const double (&Spin)[4],bool Handbrake)
+    {
+        if (D.Tyres.Overturned) return;
+        using namespace PosadkaDrive;
+        constexpr double H=StepTime, Inertia=1.35;
+        constexpr double RollingMass=13.; // I/R² для колеса в сборе, кг
+        const double C=std::cos(D.Yaw),S=std::sin(D.Yaw);
+        const double Grip=D.SurfaceGrip()*D.Spec.Grip;
+        const double R=D.Spec.WheelRadius;
+        double DX=0.,DY=0.,Turn=0.;
+        for (int I=0;I<4;++I)
+        {
+            auto& W=Wheel[I];
+            const double A=W.Toe+(I<2 ? D.WheelAngle(W.Side) : 0.);
+            const double Speed=D.HubSpeed(Hub[I],W.Side,W.Toe)*R;
+            const double Air=D.Tyres.Air[I];
+            const double At=Squeeze(D,I,A,Travel[I],Spin[I]);
+            const double Bias=I<2 ? D.StaticBias() : 1.-D.StaticBias();
+            const double CG=std::max(.28,D.MassHeight-D.Lowering);
+            const double Shift=(I<2 ? -1. : 1.)*D.AxleAcceleration*CG/(D.Spec.Base*Gravity);
+            const double Track=I<2 ? D.HalfTrack : D.RearArm();
+            const double Lateral=std::clamp(-D.BodyRoll/.0085,-14.,14.);
+            const double Side=(I%2 ? -1. : 1.)*Lateral*CG/(Track*Gravity);
+            const double Load=Touch[I] ? std::max(0.,.5*D.Spec.Kg*Gravity*(Bias+Shift)*(1.+Side)+
+                210.*std::clamp(Travel[I]+W.ShiftZ,-12.,9.)) : 0.;
+            const double Demand=std::min(6500.,W.Pinch*67000.)*(.48+.52*Air);
+            const double Capacity=Load*Grip*D.Tyres.Grip(I);
+            const double Skid=I<2 ? D.FrontSkid : D.RearSkid;
+            const bool Held=Handbrake && I>=2;
+            const double Limit=Held ? 0. : Capacity*(1.-std::clamp(Skid,0.,1.));
+            const double Available=std::max(0.,std::abs(Speed)-W.Lost);
+            // Реакция дороги поступает одновременно с тормозящим моментом.
+            // Даже при полной блокировке арка удерживает этот момент.
+            const double Request=Demand+W.Lost*RollingMass/H;
+            const double X=std::cos(A),Y=std::sin(A);
+            const double Arm=Hub[I].X*Y-Hub[I].Y*X;
+            const double U=D.Forward()*X+D.Right()*Y+D.YawRate*Arm;
+            // Каждая из четырёх проекций гасит не более четверти
+            // относительной скорости. Не разгоняем машину у остановки.
+            const double Stop=.25*std::abs(U)*D.Spec.Kg/((1.+Arm*Arm/Inertia)*H);
+            W.Force=std::min({Request,Limit,Stop});
+            const double Taken=std::min(Demand,Available*RollingMass/H+W.Force);
+            const double Drag=std::copysign(W.Force,U);
+            DX-=X*Drag; DY-=Y*Drag; Turn-=Arm*Drag;
+            W.Lost=std::clamp(W.Lost+(Taken-W.Force)*H/RollingMass,0.,std::abs(Speed));
+            W.Roll=std::abs(Speed)>1.e-6 ? 1.-W.Lost/std::abs(Speed) : 1.;
+            const double Path=Held ? 0. : std::abs(Speed)*W.Roll*H;
+            // Примерная грузоподъёмность по размеру шины. Усталость
+            // растёт с числом рабочих циклов, а истирание — с работой.
+            const double Rating=std::clamp(4600.*(R/.285)*(R/.285)*(W.Width/8.9),3300.,7300.);
+            const double Turns=Path/(2.*std::numbers::pi*R*(1.-D.Tyres.Collapse(I)));
+            D.Tyres.Work(I,Turns,Load/Rating,Taken*Path,Spin[I]+(Taken>0. ? At : Down));
+        }
+        const double J=H/D.Spec.Kg;
+        D.Vx+=(DX*C-DY*S)*J;
+        D.Vy+=(DX*S+DY*C)*J;
+        D.YawRate+=Turn*J/Inertia;
+        D.AxleAcceleration+=DX/D.Spec.Kg;
+    }
+};
+}
