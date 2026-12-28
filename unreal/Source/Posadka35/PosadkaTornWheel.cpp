@@ -1,7 +1,8 @@
 // На разрыве один раз копируем локальный LOD0. Вращение, просадка, сход
 // борта и удары по диску дальше работают через тот же компонент колеса и CPD.
 #include "PosadkaCar.h"
-#include "PosadkaTyreCut.h"
+#include "PosadkaTyreHeel.h"
+#include "PosadkaFactoryWheel.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "CollisionQueryParams.h"
@@ -107,7 +108,7 @@ void Convert(const Mesh& In,FProcMeshSection& Section)
 
 UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const FStaticMeshLODResources& LOD,
                                 double Side,double Flange,const Casing& Cord,TArray<int32>& Slots,
-                                TArray<int32>& Rubber,bool bBare,bool bTrail)
+                                TArray<int32>& Rubber,bool bBare,bool bTrail,bool bSupportHeel,bool& bHeel)
 {
     if (!LOD.Sections.Num() || LOD.Sections.Num()>4) return nullptr;
     TArray<FProcMeshSection> Sections;
@@ -123,6 +124,8 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
             const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,
                 Type==Layer::Stamped,Type==Layer::Ink,bTrail);
             if (Type!=Layer::Ink && !Changed) return nullptr;
+            if (!bBare && bSupportHeel && Type==Layer::Stamped)
+                bHeel=SupportHeel(Shape,Side,Flange);
             bCut|=Changed && Type!=Layer::Ink;
         }
         Convert(Shape,Sections.AddDefaulted_GetRef());
@@ -216,7 +219,7 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
         bTrail=Source->GetStaticMesh()->GetFName()==FName(*Expected);
     }
     Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
-        Flange,Cord,State.Slots,State.Rubber,Bare,bTrail);
+        Flange,Cord,State.Slots,State.Rubber,Bare,bTrail,Variant==PosadkaLineup::Torp || bTrail,State.bHeel);
     if (!Torn) return false;
     for (int32 K:State.Rubber)
         if (PosadkaTyres::Cut::Identify(*Source,State.Slots[K])==PosadkaTyres::Cut::Layer::Stamped)
@@ -248,10 +251,15 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
         Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I))
         return Clear();
 
-    // До ослабления посадки пятка ещё держится на полке. Не прижимаем
-    // её повторно, в том числе при одном проколе или на вывешенном колесе.
-    const double Weight=PosadkaDrive::Smooth(.98,1.,Tyre.Bead[I].Loss())*
-                        PosadkaDrive::Smooth(.01,.05,Tyre.Belt[I].Wear);
+    const double Late=PosadkaDrive::Smooth(.98,1.,Tyre.Bead[I].Loss())*
+                      PosadkaDrive::Smooth(.01,.05,Tyre.Belt[I].Wear);
+    // Усиленная сетка пятки позволяет расплющить плечо, пока борт
+    // удерживается ободом. Оставляем запас на изгиб у канавки до схода.
+    // При вмятине полка уже смещена своим профилем.
+    const double Air=Tyre.Air[I];
+    const double Early=State.bHeel && Tyre.Carcass[I].Tear>0. && Tyre.DentCM(I)==0.
+        ? .975*(1.-Air*Air*Air) : 0.;
+    const double Weight=std::max(Late,Early);
     if (!(Weight>0.)) return Clear();
     const FTransform& Pose=Part->GetComponentTransform();
     const FVector Centre=Pose.GetLocation();
@@ -308,9 +316,16 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     if (Passed)
     {
         const auto& CPD=Surface->GetCustomPrimitiveData().Data;
+        bool bExpectHeel=bExpectTrail;
+        if (Variant==PosadkaLineup::Torp)
+        {
+            const auto Key=PosadkaFactory::PressedTyre(Variant,Corner);
+            const FString StockName=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
+            bExpectHeel=Source->GetStaticMesh()->GetFName()==FName(*StockName);
+        }
         const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
         Passed=CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
-            TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || TornState[Corner].bStamped);
+            TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectHeel || (TornState[Corner].bStamped && TornState[Corner].bHeel));
     }
     bool Lip=false,Threads=false;
     if (Passed)
