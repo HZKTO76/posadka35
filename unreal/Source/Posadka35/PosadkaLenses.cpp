@@ -140,7 +140,22 @@ void APosadkaMode::UpdateLenses(bool bRebind)
         }
         const auto& Layout=PosadkaLineup::Layout(Variant);
         for (int32 I=0; I<Headlights.Num(); ++I)
-            Headlights[I]->SetRelativeLocation(FVector(Layout.Light.X,I ? Layout.Light.Y : -Layout.Light.Y,Layout.Light.Z));
+        {
+            // У блок-фары своя жёсткая поза даже при целых креплениях.
+            // Наследуем её в тот же такт, когда SyncPanels двигает стекло.
+            // После замены оптики возвращаем исходную местную ось пучка.
+            auto* Beam=Headlights[I];
+            USceneComponent* Mount=Car->Skin[3+I] ? Car->Skin[3+I] : Car->Body;
+            if (Beam->GetAttachParent()!=Mount &&
+                !Beam->AttachToComponent(Mount,FAttachmentTransformRules::SnapToTargetIncludingScale))
+            {
+                if (Error.IsEmpty()) Error=TEXT("Не удалось закрепить источник ближнего света");
+                return;
+            }
+            Beam->SetRelativeLocationAndRotation(
+                FVector(Layout.Light.X,I ? Layout.Light.Y : -Layout.Light.Y,Layout.Light.Z),
+                FRotator(-3.1,I ? 4. : -4.,0.));
+        }
         for (int32 I=0; I<BrakeReflections.Num(); ++I)
             BrakeReflections[I]->SetRelativeLocation(FVector(Layout.Tail.X,I ? Layout.Tail.Y : -Layout.Tail.Y,Layout.Tail.Z));
     }

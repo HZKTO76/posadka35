@@ -4,6 +4,7 @@
 #include "PosadkaDamageGpu.h"
 #include "PosadkaBench.h"
 
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -280,6 +281,30 @@ void APosadkaCar::Repair()
 bool APosadkaCar::TestDamage()
 {
     if (!CrashField || CrashField->GetSizeX()!=32 || CrashField->GetSizeY()!=1024 || CrashField->SRGB) return false;
+    // Проверяем реальные источники после удара и возврат к штатной оси
+    // кузова после ремонта, в том числе после замены оптики в гараже.
+    const auto CheckBeams=[this](bool Repaired)
+    {
+        const auto& Layout=PosadkaLineup::Layout(Variant);
+        for (int32 I=0;I<2;++I)
+        {
+            const auto* Lamp=Skin[3+I];
+            if (!Lamp) return false;
+            const auto& Frame=Repaired ? Body->GetComponentTransform() : Lamp->GetComponentTransform();
+            const FVector Local(Layout.Light.X,I ? Layout.Light.Y : -Layout.Light.Y,Layout.Light.Z);
+            const FVector Aim=FRotator(-3.1,I ? 4. : -4.,0.).Vector();
+            int32 Found=0;
+            for (const USceneComponent* Child:Lamp->GetAttachChildren())
+                if (const auto* Beam=Cast<USpotLightComponent>(Child))
+                {
+                    if (!Beam->GetComponentLocation().Equals(Frame.TransformPosition(Local),.01) ||
+                        !Beam->GetForwardVector().Equals(Frame.TransformVectorNoScale(Aim),1.e-4)) return false;
+                    ++Found;
+                }
+            if (Found!=1) return false;
+        }
+        return true;
+    };
     Crash(FVector(2.15,.58,.45),FVector(-1,0,0),19,.19);
     for (int32 StepIndex=0;StepIndex<12;++StepIndex)
     {
@@ -289,7 +314,7 @@ bool APosadkaCar::TestDamage()
     UpdateDamage();
     SyncPanels();
     int32 Checked=0;
-    bool Ok=IsDamaged() && Bodies.Grid.At({204,58,50}).X<-7;
+    bool Ok=IsDamaged() && Bodies.Grid.At({204,58,50}).X<-7 && CheckBeams(false);
     for (USceneComponent* Part : Body->GetAttachChildren())
     {
         auto* Mesh=Cast<UStaticMeshComponent>(Part);
@@ -316,5 +341,5 @@ bool APosadkaCar::TestDamage()
     Repair();
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
         Ok &= !PanelField[I] && !PanelState[I].Frozen && !Bodies.Panels().HasLive(I);
-    return Ok && Checked>0 && !IsDamaged() && !Bodies.Shell().Active() && Shift[1].IsNearlyZero();
+    return Ok && Checked>0 && !IsDamaged() && !Bodies.Shell().Active() && Shift[1].IsNearlyZero() && CheckBeams(true);
 }

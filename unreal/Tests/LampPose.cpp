@@ -58,7 +58,7 @@ int main(int Argc,char** Argv)
         const std::vector<std::uint8_t> Data(std::istreambuf_iterator<char>(Input),{});
         Require(Garage.Load(I,Data),"invalid shell");
     }
-    double Low=1.,High=0.,MaxAngle=0.;
+    double Low=1.,High=0.,MaxAngle=0.,MinBeam=1.,MaxBeam=0.,MaxTurn=0.;
     int Cases=0;
     for (int I=0;I<PosadkaLineup::Count;++I)
     {
@@ -89,6 +89,23 @@ int main(int Argc,char** Argv)
             High=std::max(High,Shift);
             MaxAngle=std::max(MaxAngle,std::acos(std::clamp(R.Forward.Z,-1.,1.)));
             Require(!R.Mode && Shift>.0001 && Shift<.25,"unresponsive or detached on mild hit");
+            // Точка источника из Layout.Light не совпадает с центром блока.
+            // Проверяем переход в базис MakeFromXZ и однократный учёт Origin
+            // у дочернего прожектора. Движок проверяет сам USpotLightComponent.
+            const auto Light=PosadkaLineup::Layout(I).Light;
+            const Vec Source{Light.X,-Side*Light.Y,Light.Z};
+            const double Pitch=-3.1/57.29577951308232,Yaw=-Side*4./57.29577951308232;
+            const Vec Aim{std::cos(Pitch)*std::cos(Yaw),std::cos(Pitch)*std::sin(Yaw),std::sin(Pitch)};
+            const auto Axis=[](Vec P){return Vec{P.Z,-P.X,P.Y};};
+            const auto Local=[](Vec P){return Vec{-P.Y,P.Z,P.X};};
+            const Vec X=Axis(R.Forward),Y=Cross(Axis(R.Up),X),Z=Cross(X,Y);
+            const auto Orient=[&](Vec P){return X*P.X+Y*P.Y+Z*P.Z;};
+            const Vec Start=Axis(R.Origin)*100.+Orient(Source),Ray=Orient(Aim);
+            Require(Norm(Start-Axis(R.Origin+R.Apply(Local(Source)*.01))*100.)<1.e-8 &&
+                    Norm(Ray-Axis(R.Apply(Local(Aim))))<1.e-10,"beam origin or direction");
+            MinBeam=std::min(MinBeam,Norm(Start-Source)*.01);
+            MaxBeam=std::max(MaxBeam,Norm(Start-Source)*.01);
+            MaxTurn=std::max(MaxTurn,std::acos(std::clamp(Ray.Dot(Aim),-1.,1.)));
             Lamp.Axis.Mode=1;
             Lamp.Pitch=.18;
             for (int J=0;J<3;++J) Lamp.Joint[J].Broken=true;
@@ -103,7 +120,9 @@ int main(int Argc,char** Argv)
             ++Cases;
         }
     }
-    Require(MaxAngle>.001,"no angular response");
+    Require(MaxAngle>.001 && MaxTurn>.001 && MinBeam>.0001,"no beam response");
     std::cout<<Cases<<" rigid headlamps, displacement "<<Low*1000.<<".."<<High*1000.
              <<" mm, peak angle "<<MaxAngle*57.29578<<" deg\n";
+    std::cout<<Cases<<" beam origins, displacement "<<MinBeam*1000.<<".."<<MaxBeam*1000.
+             <<" mm, peak angle "<<MaxTurn*57.29578<<" deg\n";
 }

@@ -251,7 +251,7 @@ void APosadkaShower::UpdateRain(float Dt,bool Test)
     }
     const auto AddLight=[&Camera](USpotLightComponent* Cone,double Power)
     {
-        if (Cone && Cone->IsVisible())
+        if (Cone && Cone->IsVisible() && Cone->Intensity>0.f)
             Camera.Nearest({FromWorld(Cone->GetComponentLocation()),FromWorld(Cone->GetForwardVector()),Power});
     };
     for (auto* Lamp:Game->Headlights) AddLight(Lamp,18.);
