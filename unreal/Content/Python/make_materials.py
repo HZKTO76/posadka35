@@ -1098,6 +1098,7 @@ def workshop_role(row):
     return 0
 
 
+TREE_CELLS = "t_tree_cells"
 GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
                "yardBase": "YardMap", "yardNormal": "YardNormal",
                "mudBase": "MudMap", "mudNormal": "MudNormal"}
@@ -1144,13 +1145,48 @@ float3 earth = soil*float3(0.58,0.54,0.50);
 float3 beach = float3(0.27,0.23,0.165)*(0.60+1.60*soil.r);
 float3 albedo = lerp(lerp(turf,earth,mud),beach,sand) * (1.0-0.20*shade);
 
+// RGBA8 point samples, no sRGB/BC or mips. Each 9 m cell references pairs of texels.
+// Both sides of a cell border include all roots within reach, at identical positions.
+#define P35_SITE(I) uint4(0.5 + 255.0 * Texture2DSampleLevel(TreeData,TreeDataSampler,(float2((I)&1023u,(I)>>10u)+0.5)/float2(1024,512),0.0))
+float forest = 0.0, collar = 0.0;
+float2 cell = floor((p+2160.0)/9.0);
+if(all(cell>=0.0) && all(cell<512.0))
+{
+    uint address = uint(cell.x) + 512u*uint(cell.y);
+    uint4 head = P35_SITE(address);
+    uint first = 262144u + 2u*(head.r + 256u*head.g + 65536u*head.b);
+    uint count = min(6u,head.a>0u ? head.a-1u : 0u);
+    float scatter = 0.38*f.z + 0.24*f.w + 0.31*(soilHeight-0.105) + 0.17*(yard.g-0.23);
+    [loop] for(uint k=0u; k<count; ++k)
+    {
+        uint record = first + 2u*k;
+        uint4 coord = P35_SITE(record);
+        uint4 info = P35_SITE(record+1u);
+        float2 center = (cell*36000.0 + float2(coord.rb+256u*coord.ga)-14000.0)*0.00025-2160.0;
+        float height = (float(info.r+256u*info.g)-32768.0)*0.001;
+        float reach = 1.0-smoothstep(0.20,0.40,abs(WorldCM.z*0.01-height));
+        float distanceInTree = length(p-center) / max(0.45,0.01*info.b);
+        float radius = (info.a>=8u ? 1.38 : 1.04) + clamp(scatter,-0.36,0.26);
+        forest = max(forest,reach*(1.0-smoothstep(0.19,radius,distanceInTree)));
+        collar = max(collar,reach*(1.0-smoothstep(0.23,0.55,distanceInTree)));
+    }
+}
+#undef P35_SITE
+float litter = forest * (1.0-sand);
+float3 needles = yard * float3(0.44,0.285,0.165);
+float fleck = smoothstep(0.13,0.34,yard.g + 0.15*f.w - 0.09*f.y);
+float3 floorColor = lerp(soil*float3(0.51,0.398,0.282),needles,0.19+0.38*fleck);
+floorColor *= (0.90+0.17*f.z+0.21*f.w)*(1.0-0.14*shade);
+albedo = lerp(albedo,floorColor,litter)*(1.0-0.32*collar*(1.0-sand));
+
 // Moist soil darkens before water fills the lower spots. No pools on slopes.
 float rain = saturate(Wetness);
-float bare = lerp(mud,1.0,sand);
+float bare = max(lerp(mud,1.0,sand),0.86*litter);
 float damp = saturate(rain*(0.93 + 0.37*f.y + 0.25*f.z + 0.12*shade));
 float basin = 0.49 + 0.55*f.y - 0.34*f.z + 0.11*f.w + (0.11-soilHeight)*0.55;
 float pool = slope*mud*(1.0-sand)*smoothstep(0.40,1.0,rain)*
              smoothstep(0.60-edge,0.68+edge,basin);
+pool *= 1.0-litter;
 albedo *= (1.0 - lerp(0.16,0.40,bare)*damp)*(1.0-0.49*pool);
 float dryRough = clamp(min(SourceRough,0.955) + 0.05*f.w,0.85,0.98);
 GroundRoughness = lerp(lerp(dryRough,lerp(0.77,0.59,bare),damp),0.15,pool);
@@ -1171,6 +1207,7 @@ P35_RELIEF(2,MudNormal,0.36/0.42,mixA)
 #undef P35_FETCH
 float2 detail = lerp(lerp(relief[0]*1.12,relief[1],hay),relief[2]*0.90,mud);
 detail = lerp(detail,relief[2]*0.55,sand);
+detail = lerp(detail,relief[2]*0.88 + relief[1]*0.43,litter);
 GroundNormal = normalize(float3(detail*(1.0-0.13*damp)*(1.0-0.96*pool),1.0));
 return albedo;
 """
@@ -1853,7 +1890,7 @@ def save(asset, stamp):
 RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
-def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=()):
+def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False):
     folder = HERO + "/Textures" if hero else TEXTURES
     if hero:
         files = [source / (name + ".png") for names in HERO_MAPS.values() for name in names]
@@ -1870,6 +1907,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
     if not hero and not workshop:
         # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
         files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
+    if forest:
+        files.append(source.parent.parent / "Python/Forest" / (TREE_CELLS + ".png"))
     atlases = {p.stem for p in files if re.fullmatch(r"t_wrap_[0-9]+", p.stem)}
     if atlases and "t_wrap_00" not in atlases:
         raise FileNotFoundError("Нет пустого атласа t_wrap_00.png")
@@ -1908,6 +1947,12 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             size = RIM_UI[name]
         if name in spruce:
             size = (640, 1024)
+        if name == TREE_CELLS:
+            size = (1024, 512)
+            world = (source.parent / "runtime/world.json").read_bytes()
+            if not forest or b"P35Forest\0"+hashlib.sha256(world).hexdigest().encode("ascii") not in data[:122]:
+                raise ValueError("Обновите таблицу корней с помощью Tests/ForestCells.py --write")
+            preset = "tree-cells-v1-"
         if size and (len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n" or
                      struct.unpack_from(">IIBB", data, 16) != (*size, 8, 6)):
             raise ValueError(f"{name} — ожидается PNG {size[0]}×{size[1]} с RGBA8")
@@ -1975,6 +2020,13 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       lod_group=ue.TextureGroup.TEXTUREGROUP_VEHICLE,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_WRAP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif name == TREE_CELLS:
+            # Номера записей и координаты. Любая фильтрация меняет адреса.
+            configure(texture, compression_settings=compression.TC_EDITOR_ICON,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+                      srgb=False, compression_no_alpha=False, never_stream=True, lod_bias=0,
+                      address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
+                      filter=ue.TextureFilter.TF_NEAREST)
         elif name in canopy or name in spruce:
             # Ель 640×1024. Растяжение до 1024² сохраняет UV по всей ширине
             # без полос заполнения и позволяет построить цепочку mip.
@@ -2310,6 +2362,9 @@ def build_landscape(kind, tools, weather, refresh, defaults):
             pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1850, -850+i*335,
                              parameter_name=key, texture=defaults[field],
                              sampler_type=sampler.SAMPLERTYPE_NORMAL if normal else sampler.SAMPLERTYPE_COLOR)
+        pins["TreeData"] = node(ue.MaterialExpressionTextureObjectParameter, -1850, 1200,
+                                parameter_name="TreeData", texture=defaults["trees"],
+                                sampler_type=sampler.SAMPLERTYPE_LINEAR_COLOR)
         # Один расчёт весов нужен сразу цвету, шероховатости и нормали.
         layers = custom("Grass, dry turf and soil", GROUND, pins, -300, channels.CMOT_FLOAT3,
                         additional_outputs=[
@@ -3311,6 +3366,7 @@ def main():
             terrain.update(rows[index][key] for key in ("base", "yardBase", "mudBase"))
     spruce = {rows[i]["base"] for i, kind in landscape.items() if kind == "Spruce"}
     textures = import_textures(source / "textures", tools, canopy=canopy, terrain=terrain, spruce=spruce,
+                               forest="Ground" in landscape.values(),
                                tyres={rows[i]["base"] for i in tyres})
     # UE требует допустимую текстуру даже при нулевом весе параметра.
     def first(normal, fallback):
@@ -3355,6 +3411,8 @@ def main():
     for index, kind in landscape.items():
         if kind not in terrain:
             defaults = {k: textures[rows[index][k]] for k in LANDSCAPE_MAPS[kind]}
+            if kind == "Ground":
+                defaults["trees"] = textures[TREE_CELLS]
             terrain[kind] = build_landscape(kind, tools, weather, refresh, defaults)
 
     # Пакеты до 0.15 не содержат выделенных секций углепластика.
