@@ -131,18 +131,19 @@ def board(folder):
                'P35M    /    Одинаковые камеры, геометрия и свет. Меняется только материал хвои.')
 
 
-def draw_board(folder,data,titles,captions,heading,filename,note,source,compression='BC7'):
+def draw_board(folder,data,titles,captions,heading,filename,note,source,compression='BC7',grouped=False):
     from PIL import Image,ImageDraw,ImageFont
     w=data['width']
     if w<680:raise ValueError('render at full resolution')
     h=round(w*9/16)
-    img=Image.new('RGB',(3*w+84,3*h+388),'#111d28')
+    img=Image.new('RGB',(len(titles)*(w+16)+36,len(captions)*(h+56)+220),'#111d28')
     pen=ImageDraw.Draw(img)
     def label(x,y,text,size,bold=False,fill='#eaf3f7',anchor='lm'):
         font=ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
         pen.text((x,y),text,font=font,fill=fill,anchor=anchor)
-    label(26,44,'Харовск    /    '+heading,39,True)
-    label(img.width-26,44,f'Blender Cycles    ·    Приближение без UE, {compression} и ветра',27,True,'#bed0e1','rm')
+    header,subtitle=(29,19) if len(titles)==2 else (39,27)
+    label(26,44,'Харовск    /    '+heading,header,True)
+    label(img.width-26,44,f'Blender Cycles    ·    Приближение без UE, {compression} и ветра',subtitle,True,'#bed0e1','rm')
     sha={}
     rgb={}
     for j,(state,title) in enumerate(titles.items()):
@@ -150,15 +151,16 @@ def draw_board(folder,data,titles,captions,heading,filename,note,source,compress
         label(x,109,title,28,True,('#ffca98','#8ce8ca','#9bcafe')[j])
         for i,(view,caption) in enumerate(captions.items()):
             y=141+i*(h+56)
-            path=folder/f'{state}_{view}.jpg'
+            path=(folder/state if grouped else folder)/f'{state}_{view}.jpg'
+            key=path.relative_to(folder).as_posix()
             with Image.open(path) as frame:
                 if frame.size!=(w,h) or frame.mode!='RGB':
                     raise ValueError(path)
-                rgb[path.name]=hashlib.sha256(frame.tobytes()).hexdigest()
-                sha[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
+                rgb[key]=hashlib.sha256(frame.tobytes()).hexdigest()
+                sha[key]=hashlib.sha256(path.read_bytes()).hexdigest()
                 img.paste(frame,(x,y))
             if j==0:label(26,y+h+25,caption,24,fill='#d4dfe7')
-    if len(set(rgb.values()))!=9:raise ValueError('duplicate frame')
+    if len(set(rgb.values()))!=len(titles)*len(captions):raise ValueError('duplicate frame')
     label(26,img.height-49,note,22,fill='#abc0d1')
     label(26,img.height-20,source,21,fill='#abc0d1')
     label(img.width-26,img.height-20,'© Участники OpenStreetMap    ·    ODbL 1.0',21,fill='#abc0d1',anchor='rm')

@@ -5,6 +5,7 @@ Use --spruce Before|After and --spruce-meshes for a fixed-position spruce asset 
 Use --edge Edge.txt to compare yard tree positions with fixed --after roots and Near spruces.
 Add --spruce-light to --edge to render three MI62 states at the final six root positions.
 Or use --spruce-bark PATH for three MI61 states, with original --spruce-meshes and new bark meshes at PATH.
+For dry snag comparisons use --spruce-collar Before|After with --edge and the respective --spruce-meshes path.
 The scene loading and diagnostic shaders follow Tests/StationPreview.py.
 © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -43,10 +44,11 @@ parser.add_argument('--stand-only',action='store_true',help='Only render the con
 parser.add_argument('--edge',type=Path,help='Compare three further yard placements with Near spruces, previous three roots fixed')
 parser.add_argument('--spruce-light',action='store_true',help='Use final --edge positions for the spruce shading comparison')
 parser.add_argument('--spruce-bark',type=Path,help='Revised Near spruce P35M files for the bark material comparison')
+parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the branch collars in --spruce-meshes')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-if args.spruce_light and args.spruce_bark:parser.error('choose either MI61 or MI62')
-material_test=args.spruce_light or args.spruce_bark
-if material_test and not args.edge:parser.error('material comparisons require --edge')
+diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar)))
+if diagnostics>1:parser.error('choose a single spruce comparison')
+if diagnostics and not args.edge:parser.error('spruce comparisons require final --edge positions')
 tip=np.array([-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
@@ -301,13 +303,16 @@ if args.spruce:
     manifest['spruce']=args.spruce
     manifest['normal_source']='P35M custom normals on nature_8/9/10'
 for stage in ((args.spruce,) if args.spruce else ('Before','After')):
-    if material_test and stage=='Before':continue
+    if diagnostics and stage=='Before':continue
     if not args.spruce and stage=='After':
         for objects,p,q in changes.values():
             for item in objects:item.location=((q-p)@rot).tolist()
-    if material_test:
+    if diagnostics:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
-        if args.spruce_bark:
+        if args.spruce_collar:
+            from SpruceCollarViews import render
+            render(manifest,out,scene,obj,mats,args.spruce_collar)
+        elif args.spruce_bark:
             from SpruceBarkViews import render
             render(manifest,out,scene,obj,mats,source,args.spruce_meshes,args.spruce_bark)
         else:
