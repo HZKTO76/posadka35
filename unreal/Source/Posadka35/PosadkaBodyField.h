@@ -186,6 +186,24 @@ private:
         const int A=Index-(Cell>0 ? Stride : 0), B=Index+(Cell<N-1 ? Stride : 0);
         return Basis+(Texels[B].Vector()-Texels[A].Vector())*(Stride/(Step*(B-A)));
     }
+    void Basis(int X,int Y,int Z,float Pressure,float Moment)
+    {
+        const int N=Offset(X,Y,Z);
+        const Point L=Column(N,1,X,Width,Spacing.X,{1,0,0});
+        const Point W=Column(N,Width,Y,Depth,Spacing.Y,{0,1,0});
+        const Point H=Column(N,Width*Depth,Z,Height,Spacing.Z,{0,0,1});
+        const Point A=W.Cross(H), B=H.Cross(L), C=L.Cross(W);
+        // Кофакторы дают ту же нормаль, что обратная транспонированная матрица
+        // после нормализации. Не делим на почти нулевой объём смятого участка.
+        // При потере устойчивости ячейки перпендикуляр следует направлению
+        // деформированной поверхности, а не знаку объёма замятой ячейки.
+        Texels[N+Band]=Pack(A,Pressure);
+        Texels[N+2*Band]=Pack(B,Moment);
+        Texels[N+3*Band]=Pack(C);
+        const double Strain=std::max({std::abs(L.Length()-1),std::abs(W.Length()-1),
+                                      std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
+        Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
+    }
 public:
     void ClearScratches() { Scars.clear(); }
     void CopyScratches(const Field& Other) { Scars=Other.Scars; }
@@ -284,20 +302,38 @@ public:
         for (int X=0;X<Width;++X)
         {
             const int N=Offset(X,Y,Z);
-            const Point L=Column(N,1,X,Width,Spacing.X,{1,0,0});
-            const Point W=Column(N,Width,Y,Depth,Spacing.Y,{0,1,0});
-            const Point H=Column(N,Width*Depth,Z,Height,Spacing.Z,{0,0,1});
-            const Point A=W.Cross(H), B=H.Cross(L), C=L.Cross(W);
-            // Кофакторы дают ту же нормаль, что обратная транспонированная матрица
-            // после нормализации. Не делим на почти нулевой объём смятого участка.
-            // При потере устойчивости ячейки перпендикуляр следует направлению
-            // деформированной поверхности, а не знаку объёма замятой ячейки.
-            Texels[N+Band]=Pack(A,Scars.empty() ? 0.f : Scars[N].Pressure);
-            Texels[N+2*Band]=Pack(B,Scars.empty() ? 0.f : Scars[N].Moment);
-            Texels[N+3*Band]=Pack(C);
-            const double Strain=std::max({std::abs(L.Length()-1),std::abs(W.Length()-1),
-                                          std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
-            Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
+            Basis(X,Y,Z,Scars.empty() ? 0.f : Scars[N].Pressure,Scars.empty() ? 0.f : Scars[N].Moment);
+        }
+        return true;
+    }
+
+    // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
+    // только участок листа с запасом на фильтрацию и производные на границе.
+    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust)
+    {
+        if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
+        Texels=Shared.Texels;
+        const auto Lo=[](double P,double D,int Size){return std::clamp(int(std::floor(P/D))-2,0,Size-1);};
+        const auto Hi=[](double P,double D,int Size){return std::clamp(int(std::ceil(P/D))+2,0,Size-1);};
+        const Point L=Center-Half-Location(0,0,0),H=Center+Half-Location(0,0,0);
+        const int X0=Lo(L.X,Spacing.X,Width),X1=Hi(H.X,Spacing.X,Width);
+        const int Y0=Lo(L.Y,Spacing.Y,Depth),Y1=Hi(H.Y,Spacing.Y,Depth);
+        const int Z0=Lo(L.Z,Spacing.Z,Height),Z1=Hi(H.Z,Spacing.Z,Height);
+        for (int Z=Z0;Z<=Z1;++Z)
+        for (int Y=Y0;Y<=Y1;++Y)
+        for (int X=X0;X<=X1;++X)
+        {
+            const int N=Offset(X,Y,Z);
+            const Point D=Adjust(Location(X,Y,Z),Shared.Texels[N].Vector());
+            if (!std::isfinite(D.Dot(D))) return false;
+            Texels[N]=Pack(D);
+        }
+        for (int Z=std::max(0,Z0-1);Z<=std::min(Height-1,Z1+1);++Z)
+        for (int Y=std::max(0,Y0-1);Y<=std::min(Depth-1,Y1+1);++Y)
+        for (int X=std::max(0,X0-1);X<=std::min(Width-1,X1+1);++X)
+        {
+            const int N=Offset(X,Y,Z);
+            Basis(X,Y,Z,Shared.Texels[N+Band].A,Shared.Texels[N+2*Band].A);
         }
         return true;
     }

@@ -5,6 +5,7 @@
 #include "PosadkaSoft.h"
 #include "PosadkaSheet.h"
 #include "PosadkaBodyField.h"
+#include "PosadkaLampPose.h"
 #include <array>
 
 namespace PosadkaPanels
@@ -168,7 +169,7 @@ struct Panel
 {
     Mount Joint[4]{};
     Sheet Metal;
-    Pose Axis;
+    Pose Axis,Lamp;
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{};
     double Pitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false;
@@ -324,7 +325,7 @@ struct Panel
     {
         Pose R;
         R.Mode=Axis.Mode;
-        if (!R.Mode) return R;
+        if (!R.Mode) return (Id==3 || Id==4) ? Lamp:R;
         if (Id>=8)
         {
             const bool Boot=Id==12;
@@ -349,7 +350,7 @@ struct Panel
             int Held=0;
             Vec Pin;
             for(const auto& M:Joint) if(!M.Broken) { Pin=Pin+M.At; ++Held; }
-            if(Held) Pin=Pin*(1./Held); else Pin=Center;
+            if(Held) Pin=Pin*(1./Held); else Pin=(Id==3 || Id==4) ? Pivot:Center;
             if (Id>=6)
             {
                 R.Spin({0,1,0},Twist*Pitch*1.14);
@@ -362,6 +363,7 @@ struct Panel
             }
             R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Pitch,0};
         }
+        if (Id==3 || Id==4) PosadkaLampPose::Compose(R,Lamp);
         return R;
     }
     void Release(int Id,Frame F)
@@ -420,6 +422,15 @@ struct Panel
     {
         if (!Moving) return;
         if (Axis.Mode==2) { Fly(Dt); return; }
+        if (Id==3 || Id==4)
+        {
+            PosadkaLampPose::Fit(Lamp,Center,Half,Shell);
+            // Запоминаем ось подвеса перед разрывом последней опоры.
+            Vec Pin{};
+            int Pins=0;
+            for (const auto& M:Joint) if (!M.Broken) { Pin=Pin+M.At; ++Pins; }
+            if (Pins) Pivot=Pin*(1./Pins);
+        }
         const int Count=Id && Id<8 ? 4:3;
         int Held=Count;
         for(int I=0;I<Count;++I)
@@ -593,12 +604,9 @@ public:
             if (Part.Axis.Mode<2 || !Part.Metal.Size() || !Snap[I].Texels.empty() || Age<.115) continue;
             Builder.Init(Shell.Rest());
             Builder.CopyScratches(Wear);
-            Builder.Update(Shell.Positions(),[&](PosadkaDamage::Point P,PosadkaDamage::Point)
-            {
-                const auto D=Part.Metal.Delta({-.01*P.Y,.01*P.Z,.01*P.X});
-                return PosadkaDamage::Point{100*D.Z,-100*D.X,100*D.Y};
-            });
-            Snap[I].Texels=Builder.Texels;
+            // Фиксируем именно последний видимый объём, включая опоры
+            // номера и остаточные складки. Не накладываем заломы повторно.
+            if (!Builder.Update(Shell.Positions()) || !BuildLive(I,Builder,Snap[I])) continue;
             Part.Contacts=Part.Metal.Size();
             for (int J=0;J<Part.Contacts;++J)
             {
@@ -608,6 +616,127 @@ public:
             }
         }
     }
+    bool HasLive(int I) const
+    {
+        return I>=0 && I<Count && Parts[I].Metal.Size()>0 && Snap[I].Texels.empty();
+    }
+    // Общий каркас может уснуть до последнего колебания самого листа.
+    unsigned LiveRevision(int I) const
+    {
+        if (!HasLive(I)) return 0;
+        const unsigned Own=Parts[I].Metal.Version();
+        return (I==6 || I==7) ? Own+Parts[1].Metal.Version() : Own;
+    }
+    // До поворота на петлях. Вход и результат в локальных сантиметрах UE.
+    PosadkaDamage::Point Live(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Point P) const
+    {
+        const auto Base=Shared.At(P);
+        return HasLive(I) ? Surface(I,Supports(I,Shared),P,Base) : Base;
+    }
+    // Временный буфер принадлежит только видимой машине. Снимок оторванной
+    // панели остаётся у Rack при смене автомобиля.
+    bool BuildLive(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Out) const
+    {
+        if (!HasLive(I)) return false;
+        const auto& Part=Parts[I];
+        const auto C=Part.Center,R=Part.Half;
+        const auto Fit=Supports(I,Shared);
+        // Учитываем закруглённые концы бампера и утопленную часть арки.
+        return Out.Overlay(Shared,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
+            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);});
+    }
+private:
+    static PosadkaDamage::Point BendSheet(const Panel& Part,PosadkaDamage::Point P,PosadkaDamage::Point Base)
+    {
+        const Vec Q={-.01*P.Y,.01*P.Z,.01*P.X};
+        double Weight=1.;
+        for (const auto& Bolt:Part.Joint)
+        {
+            if (Bolt.Broken || Bolt.Limit<=0.) continue;
+            const double T=std::clamp((Q-Bolt.At).Squared()/(.16*.16),0.,1.);
+            Weight=std::min(Weight,T*(2.-T));
+        }
+        const Vec V=Part.Metal.Correction(Q,!Part.Axis.Mode)*(100.*Weight);
+        auto D=Base+PosadkaDamage::Point{V.Z,-V.X,V.Y};
+        D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
+        return D;
+    }
+    using Point=PosadkaDamage::Point;
+    struct Contact
+    {
+        Pose Wing{},Cover{};
+        bool Joined=false;
+        Point At{},Shift{},Across{};
+    };
+    Contact Supports(int I,const PosadkaDamage::Field& Shared) const
+    {
+        Contact Fit;
+        if (I==1)
+        {
+            // Плоская площадка регистрационного знака опирается на две
+            // разнесённые точки бампера. Сохраняем расстояние между ними.
+            Fit.At={100.*Shapes[ModelId].FrontBumper,0.,42.};
+            const auto Seat=[&](double Y)
+            {
+                const auto P=Fit.At+Point{0.,Y,0.};
+                return BendSheet(Parts[1],P,Shared.At(P));
+            };
+            const auto L=Seat(-21.),R=Seat(21.);
+            Fit.Shift=(R+L)*.5;
+            const auto Axis=Point{R.X-L.X,std::max(10.,42.+R.Y-L.Y),R.Z-L.Z};
+            Fit.Across=Axis*(1./Axis.Length())-Point{0,1,0};
+        }
+        if ((I==6 || I==7) && Parts[I].Axis.Mode<2 && Parts[1].Axis.Mode<2 && HasLive(1))
+        {
+            Fit.Joined=true;
+            Fit.Wing=Parts[I].Local(I);
+            Fit.Cover=Parts[1].Local(1);
+        }
+        return Fit;
+    }
+    static double Fade(double Distance,double Span)
+    {
+        const double T=std::clamp(1.-Distance/Span,0.,1.);
+        return T*T*(3.-2.*T);
+    }
+    Point Surface(int I,const Contact& Fit,Point P,Point Base) const
+    {
+        auto D=BendSheet(Parts[I],P,Base);
+        if (I==1)
+        {
+            const double Weight=Fade(std::abs(P.Y)-29.,24.)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
+                Fade(std::abs(P.X-Fit.At.X)-14.,24.);
+            // Короткая полка поворачивается вместе с осью креплений.
+            const auto Offset=P-Fit.At;
+            const Point Turn{Fit.Across.Z,0.,-Fit.Across.X};
+            const auto Delta=Turn.Cross(Offset);
+            const auto Rigid=Fit.Shift+Delta+Turn.Cross(Delta)*(1./(2.+Fit.Across.Y));
+            D=D+(Rigid-D)*Weight;
+        }
+        if (Fit.Joined)
+        {
+            // Нижняя часть крыла заходит ПОД облицовку. Сравниваем два
+            // листа после поворота вокруг оставшихся креплений и разрешаем
+            // скольжение вдоль стыка, но не выход подкрылка наружу.
+            const auto& S=Shapes[ModelId];
+            const double W=Fade(P.Z-(100.*S.LensY-12.),13.)*Fade(100.*S.FrontBumper-P.X-13.,30.);
+            if (W>0.)
+            {
+                const auto Place=[&](const Pose& R,Point V)
+                {
+                    V=V+P;
+                    return R.Origin*100.+R.Apply({-V.Y,V.Z,V.X});
+                };
+                const Vec Gap=Place(Fit.Cover,BendSheet(Parts[1],P,Base))-Place(Fit.Wing,D);
+                const Vec N={I==6 ? .6:-.6,0.,.8};
+                const double Depth=std::min(0.,Gap.Dot(N)-std::min(1.8,.35*Norm(Gap)));
+                const Vec Push=N*(Depth*W);
+                D=D+Point{Push.Dot(Fit.Wing.Forward),-Push.Dot(Fit.Wing.Right),Push.Dot(Fit.Wing.Up)};
+            }
+        }
+        return D;
+    }
+public:
     const PosadkaDamage::Field* Frozen(int I) const
     {
         return Snap[I].Texels.empty() ? nullptr : &Snap[I];

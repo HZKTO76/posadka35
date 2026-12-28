@@ -1,5 +1,5 @@
-// Текстура смещений принадлежит одному кузову. Обновляется один раз
-// за игровой кадр, пока решётка движется. Смена деталей не требует копии поля.
+// Каркас и смятые листы обновляются по последнему подшагу игрового кадра.
+// Целые панели используют общую текстуру, оптика движется на своих опорах.
 #include "PosadkaCar.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaBench.h"
@@ -116,8 +116,8 @@ void APosadkaCar::BindDamage(UStaticMeshComponent* Only)
             for (int32 K=0;K<PosadkaPanels::Rack::Count;++K)
             {
                 if(Mesh!=Skin[K] && Mesh->GetAttachParent()!=Skin[K]) continue;
-                if(TornField[K]) Texture=TornField[K];
-                if((K==3 || K==4) && Bodies.Panels().Get(K,{}).Mode>=2) Enabled=false;
+                if(PanelField[K]) Texture=PanelField[K];
+                if (K==3 || K==4) Enabled=false;
             }
             if (IsDamaged()) D->SetTextureParameterValue(TEXT("CrashField"),Texture);
             D->SetScalarParameterValue(TEXT("CrashEnabled"),Enabled ? 1.f : 0.f);
@@ -133,16 +133,44 @@ void APosadkaCar::BindDamage(UStaticMeshComponent* Only)
 void APosadkaCar::Panels(const TArray<UStaticMeshComponent*>& Pieces)
 {
     static_assert(UE_ARRAY_COUNT(Skin)==PosadkaPanels::Rack::Count);
-    static_assert(UE_ARRAY_COUNT(TornField)==PosadkaPanels::Rack::Count);
+    static_assert(UE_ARRAY_COUNT(PanelField)==PosadkaPanels::Rack::Count);
     const bool Mounted=Pieces.Num()==PanelMeshes;
     check(Mounted || Pieces.IsEmpty());
     EngineFrame=Mounted ? Pieces[3] : nullptr;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
         Skin[I]=Mounted ? Pieces[I<3 ? I : I+1] : nullptr;
-        if (!Mounted) TornField[I]=nullptr;
+        if (!Mounted)
+        {
+            PanelField[I]=nullptr;
+            bFrozen[I]=false;
+        }
     }
     SyncPanels();
+}
+
+void APosadkaCar::SyncField(int32 I)
+{
+    if (bFrozen[I] || !IsDamaged()) return;
+    const auto& Rack=Bodies.Panels();
+    const auto* Field=Rack.Frozen(I);
+    const bool Snapshot=Field!=nullptr;
+    if (!Snapshot)
+    {
+        if (!Rack.HasLive(I)) return;
+        if (PanelField[I] && !bFrameChanged && SheetRevision[I]==Rack.LiveRevision(I)) return;
+        if (!Rack.BuildLive(I,Bodies.Grid,PanelBuffer)) return;
+        Field=&PanelBuffer;
+    }
+    const bool Create=!PanelField[I];
+    if (Create) PanelField[I]=PosadkaDamage::CreateTexture();
+    if (!PanelField[I]) return;
+    // Upload копирует texels до возврата. Следующий лист может сразу
+    // перезаписать PanelBuffer, не ожидая потока рендера.
+    PosadkaDamage::Upload(PanelField[I],*Field);
+    SheetRevision[I]=Rack.LiveRevision(I);
+    bFrozen[I]=Snapshot;
+    if (Create) BindDamage(Skin[I]);
 }
 
 void APosadkaCar::SyncPanels()
@@ -161,31 +189,16 @@ void APosadkaCar::SyncPanels()
         auto* Part=Skin[I];
         if (!Part) continue;
         const auto P=Rack.Get(I,Here);
-        if (!P.Mode) continue;
-        if ((I==3 || I==4) && P.Mode>=2)
-        {
-            for (int32 J=0;J<Part->GetNumMaterials();++J)
-                if(auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(J)))
-                    MID->SetScalarParameterValue(TEXT("CrashEnabled"),0.f);
-        }
-        if (!TornField[I])
-        {
-            if (const auto* Field=Rack.Frozen(I))
-            {
-                if (auto* Texture=PosadkaDamage::CreateTexture())
-                {
-                    TornField[I]=Texture;
-                    PosadkaDamage::Upload(Texture,*Field);
-                    BindDamage(Part);
-                }
-            }
-        }
+        SyncField(I);
+        if (!P.Mode && (I!=3 && I!=4)) continue;
+        if (!P.Mode && !IsDamaged()) continue;
         const FQuat Spin=FRotationMatrix::MakeFromXZ(Axis(P.Forward),Axis(P.Up)).ToQuat();
         const FVector Offset=Axis(P.Origin)*100.;
         if (P.Mode>=2)
             Part->SetWorldLocationAndRotation(GetActorLocation()+Level.RotateVector(Offset),Level*Spin);
         else Part->SetRelativeLocationAndRotation(Offset,Spin);
     }
+    bFrameChanged=false;
 }
 
 void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
@@ -210,6 +223,7 @@ void APosadkaCar::UpdateDamage()
 void APosadkaCar::UploadDamage()
 {
     PosadkaDamage::Upload(CrashField,Bodies.Grid);
+    bFrameChanged=true;
 }
 
 void PosadkaDamage::Upload(UTexture2D* Texture,const Field& Grid)
@@ -247,8 +261,9 @@ void APosadkaCar::Repair()
     TyreSets[Variant]=Drive.Tyres;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
-        if (Skin[I] && Bodies.Panels().Broken(I)) Skin[I]->SetRelativeTransform(FTransform::Identity);
-        TornField[I]=nullptr;
+        if (Skin[I] && (I==3 || I==4 || Bodies.Panels().Broken(I))) Skin[I]->SetRelativeTransform(FTransform::Identity);
+        PanelField[I]=nullptr;
+        bFrozen[I]=false;
     }
     Bodies.Repair();
     SyncPanels();
@@ -265,22 +280,40 @@ bool APosadkaCar::TestDamage()
 {
     if (!CrashField || CrashField->GetSizeX()!=32 || CrashField->GetSizeY()!=1024 || CrashField->SRGB) return false;
     Crash(FVector(2.15,.58,.45),FVector(-1,0,0),19,.19);
-    Bodies.Shell().Step(.12);
+    for (int32 StepIndex=0;StepIndex<12;++StepIndex)
+    {
+        Bodies.Shell().Step(.01);
+        Bodies.Panels().Step(.01,Bodies.Shell(),{});
+    }
     UpdateDamage();
+    SyncPanels();
     int32 Checked=0;
     bool Ok=IsDamaged() && Bodies.Grid.At({204,58,50}).X<-7;
     for (USceneComponent* Part : Body->GetAttachChildren())
     {
         auto* Mesh=Cast<UStaticMeshComponent>(Part);
         if (!Mesh) continue;
+        UTexture2D* Expected=CrashField;
+        for (int32 K=0;K<PosadkaPanels::Rack::Count;++K)
+        {
+            if (Mesh!=Skin[K]) continue;
+            if (Bodies.Panels().HasLive(K) || Bodies.Panels().Frozen(K))
+            {
+                Expected=PanelField[K];
+                Ok &= Expected && Expected!=CrashField;
+            }
+        }
+        const bool Rigid=Mesh==Skin[3] || Mesh==Skin[4];
         for (int32 I=0;I<Mesh->GetNumMaterials();++I)
         {
             auto* M=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(I));
-            Ok &= M && M->K2_GetTextureParameterValue(TEXT("CrashField"))==CrashField &&
-                       M->K2_GetScalarParameterValue(TEXT("CrashEnabled"))>.5f;
+            Ok &= M && M->K2_GetTextureParameterValue(TEXT("CrashField"))==Expected &&
+                       (M->K2_GetScalarParameterValue(TEXT("CrashEnabled"))>.5f)==!Rigid;
             ++Checked;
         }
     }
     Repair();
+    for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
+        Ok &= !PanelField[I] && !bFrozen[I] && !Bodies.Panels().HasLive(I);
     return Ok && Checked>0 && !IsDamaged() && !Bodies.Shell().Active() && Shift[1].IsNearlyZero();
 }

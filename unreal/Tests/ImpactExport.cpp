@@ -1,0 +1,133 @@
+// Снимок P35M со смещениями поля UE до процедурных эффектов материала.
+// C++20. Аргументы: runtime каталог_панелей выход шаги_120Гц скорость_м/с
+// Вход — штатные 15 панелей 2114 из Coachwork. Колёса не экспортируются.
+#include "../Source/Posadka35/PosadkaBodies.h"
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+
+namespace
+{
+namespace fs=std::filesystem;
+using PosadkaDamage::Field;
+using PosadkaDamage::Point;
+using PosadkaPanels::Pose;
+using PosadkaSoft::Vec;
+using U32=std::uint32_t;
+struct Vertex { float P[3],N[3],UV[2]; unsigned char Color[4]; };
+static_assert(sizeof(Vertex)==36);
+
+Point Turn(const Pose& T,Point A)
+{
+    const Vec Q=T.Apply({-A.Y,A.Z,A.X});
+    return {Q.Z,-Q.X,Q.Y};
+}
+void Store(float* Dest,Point P)
+{
+    if (!std::isfinite(P.Dot(P))) throw std::runtime_error("non-finite vertex");
+    Dest[0]=float(P.X);
+    Dest[1]=float(P.Y);
+    Dest[2]=float(P.Z);
+}
+void Mesh(const fs::path& Src,const fs::path& Dest,const Field* Grid,const Pose& T)
+{
+    std::ifstream In(Src,std::ios::binary);
+    In.exceptions(std::ios::failbit|std::ios::badbit);
+    std::ofstream Out(Dest,std::ios::binary);
+    Out.exceptions(std::ios::failbit|std::ios::badbit);
+    auto Copy=[&](auto& X)
+    {
+        In.read(reinterpret_cast<char*>(&X),sizeof(X));
+        Out.write(reinterpret_cast<const char*>(&X),sizeof(X));
+    };
+    U32 Header[3];
+    Copy(Header);
+    if (Header[0]!=0x4d353350 || Header[1]!=1 || Header[2]>256) throw std::runtime_error("bad P35M");
+    const Point Origin{100*T.Origin.Z,-100*T.Origin.X,100*T.Origin.Y};
+    for (U32 S=0;S<Header[2];++S)
+    {
+        U32 Section[3];
+        Copy(Section);
+        if (Section[1]>10000000 || Section[2]>60000000) throw std::runtime_error("bad section");
+        std::vector<Vertex> V(Section[1]);
+        In.read(reinterpret_cast<char*>(V.data()),sizeof(Vertex)*V.size());
+        for (auto& A:V)
+        {
+            const Point P{A.P[0],A.P[1],A.P[2]},N{A.N[0],A.N[1],A.N[2]};
+            Point D{},Axis=N;
+            if (Grid)
+            {
+                D=Grid->At(P);
+                const Point C=Grid->At(P,1)*N.X+Grid->At(P,2)*N.Y+Grid->At(P,3)*N.Z;
+                if (C.Dot(C)>1.e-10) Axis=C*(1./C.Length());
+            }
+            Store(A.P,Origin+Turn(T,P+D));
+            Store(A.N,Turn(T,Axis));
+        }
+        Out.write(reinterpret_cast<const char*>(V.data()),sizeof(Vertex)*V.size());
+        std::vector<U32> F(Section[2]);
+        In.read(reinterpret_cast<char*>(F.data()),sizeof(U32)*F.size());
+        Out.write(reinterpret_cast<const char*>(F.data()),sizeof(U32)*F.size());
+    }
+}
+
+template<class Rack>
+void Export(const Rack& Panels,const Field& Frame,const fs::path& Src,const fs::path& Dest)
+{
+    if (fs::equivalent(Src,Dest)) throw std::runtime_error("need a separate output");
+    fs::copy_file(Src/"lineup.json",Dest/"lineup.json",fs::copy_options::overwrite_existing);
+    Field Scratch;
+    for (int K=0;K<15;++K)
+    {
+        const int I=K==4 ? -1 : K<4 ? K-1 : K-2;
+        Pose T{};
+        const Field* Grid=&Frame;
+        if (I>=0)
+        {
+            T=Panels.Get(I,{});
+            const bool Lamp=I==3 || I==4;
+            if (const auto* Frozen=Panels.Frozen(I)) Grid=Frozen;
+            // Тот же экспортёр можно скомпилировать с заголовками a27d51e.
+            if constexpr (requires { Panels.BuildLive(I,Frame,Scratch); })
+            {
+                if (Lamp) Grid=nullptr;
+                else if (Panels.BuildLive(I,Frame,Scratch)) Grid=&Scratch;
+            }
+            else if (Lamp && T.Mode>=2) Grid=nullptr;
+            std::cout<<I<<','<<T.Mode<<','<<Panels.Broken(I)<<','<<Panels.SheetBreaks(I)<<','
+                     <<(!Grid ? "rigid":Grid==&Frame ? "shared":Grid==&Scratch ? "sheet":"frozen")<<'\n';
+        }
+        const std::string File="torp_"+std::to_string(K)+".p35";
+        Mesh(Src/File,Dest/File,Grid,T);
+    }
+}
+}
+
+int main(int argc,char** argv)
+{
+    if (argc!=6) return 2;
+    const int Steps=std::stoi(argv[4]);
+    const double Speed=std::stod(argv[5]);
+    if (Steps<1 || Steps>1200 || !(Speed>=2. && Speed<=40.)) return 2;
+    PosadkaDamage::Bodies Car;
+    std::ifstream In(fs::path(argv[1])/"torp.soft",std::ios::binary);
+    const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(In),{});
+    if (!Car.Load(3,Bytes) || !Car.Select(3)) return 1;
+    // Левый передний угол. На стенде центр масс неподвижен.
+    const Vec P{.59,.45,2.02},N{-.6,0.,-.8};
+    Car.Shell().Hit(P,N,Speed,.19);
+    Car.Panels().Hit(3,P,N,Speed,.19);
+    for (int I=0;I<Steps;++I)
+    {
+        Car.Shell().Step(PosadkaDrive::StepTime);
+        Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),{});
+    }
+    if (!Car.Refresh()) return 1;
+    fs::create_directories(argv[3]);
+    std::cout<<"panel,mode,broken_mount_mask,broken_links,field\n";
+    Export(Car.Panels(),Car.Grid,argv[2],argv[3]);
+}

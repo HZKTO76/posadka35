@@ -131,7 +131,14 @@ private:
     UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;
     UPROPERTY(Transient) UStaticMeshComponent* Skin[13];
     UPROPERTY(Transient) UStaticMeshComponent* EngineFrame = nullptr;
-    UPROPERTY(Transient) UTexture2D* TornField[13];
+    // Одна и та же текстура сохраняется при отрыве. На целой машине
+    // индивидуальные текстуры не создаются.
+    UPROPERTY(Transient) UTexture2D* PanelField[13];
+    uint32 SheetRevision[13]{};
+    bool bFrozen[13]{};
+    bool bFrameChanged=false;
+    PosadkaDamage::Field PanelBuffer;
+    void SyncField(int32 Index);
     void DrawSparks();
     void SyncPanels();
     PosadkaSound::Impact ImpactAudio;
