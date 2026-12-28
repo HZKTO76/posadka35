@@ -844,8 +844,8 @@ private:
             const auto& H=Bodies[I];
             // Поджатый к дороге лист может получать от соседней детали
             // поправку положения без импульса. Учитываем сопротивление
-            // при таком контакте даже до остановки самой соседней детали.
-            const bool Pressed=(P.Position-H.Position).Squared()>0.;
+            // при таком контакте, исключая микроперемещения до 0,2 мм.
+            const bool Pressed=(P.Position-H.Position).Squared()>.0002*.0002;
             P.Position=H.Position;
             P.Velocity=H.Velocity;
             P.Omega=H.Omega;
