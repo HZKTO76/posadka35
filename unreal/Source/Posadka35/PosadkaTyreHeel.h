@@ -8,7 +8,8 @@ namespace PosadkaTyres::Cut
 {
 inline bool SupportHeel(Mesh& Part,double Side,double Flange)
 {
-    if (Flange!=19.1 || std::abs(Side)!=1. || Part.Indices.size()%3 ||
+    // У SetRim получается 18,9 + 0,2. После округления в экспорте это 19,1.
+    if (!(std::abs(Flange-19.1)<1.e-6) || std::abs(Side)!=1. || Part.Indices.size()%3 ||
         Part.Nodes.size()>300000 || Part.Indices.size()>900000) return false;
     // Ищем пояс по сечению исходного профиля в сантиметрах. После импорта
     // изменяются индексы и дубли на UV-швах. Сначала проверяем весь пояс.

@@ -2,6 +2,8 @@
 // Saved/TyreHeel <папка четырёх P35M samara/niva_trail, l/r> > Saved/heel.csv
 // Локальная сетка до WPO. Время только Open и первого SupportHeel на одном потоке.
 #include "CutStock.h"
+#include "../Source/Posadka35/PosadkaFactoryWheel.h"
+#include "../Source/Posadka35/PosadkaTyreDamage.h"
 #include "../Source/Posadka35/PosadkaTyreHeel.h"
 #include <ctime>
 #include <iomanip>
@@ -102,6 +104,10 @@ void Run(const fs::path& Root,const std::string& Profile,int Side)
 {
     const Tyre T(Root/("stock_"+Profile+"_tyre_"+(Side<0 ? "l" : "r")+".p35"));
     const bool Trail=Profile=="niva_trail";
+    PosadkaTyres::Damage Mounted;
+    Mounted.SetRim(0,PosadkaFactory::Diameter(true));
+    const double Flange=Mounted.Flange(Side>0 ? 1 : 0);
+    Check(std::abs(Flange-T.Flange)<1.e-6,"different seat");
     std::vector<double> Angles;
     for (int K=-18;K<=18;++K) Angles.push_back(K*std::numbers::pi/18.);
     Angles.insert(Angles.end(),{-3.133,3.133,1.05,-1.57,.7});
@@ -113,16 +119,16 @@ void Run(const fs::path& Root,const std::string& Profile,int Side)
         M.Nodes.assign(T.Data.Nodes.begin(),T.Data.Nodes.end());
         M.Indices=T.Data.Indices;
         const auto Start=std::clock();
-        const bool Open=Cut::Open(M,Side,T.Flange,Angle,Tear,true,false,Trail);
+        const bool Open=Cut::Open(M,Side,Flange,Angle,Tear,true,false,Trail);
         const auto Middle=std::clock();
-        const bool Heel=Open && Cut::SupportHeel(M,Side,T.Flange);
+        const bool Heel=Open && Cut::SupportHeel(M,Side,Flange);
         const auto End=std::clock();
         Check(Heel,"missing cut or heel");
         Mesh Ref=T.Data;
-        Check(Cut::Open(Ref,Side,T.Flange,Angle,Tear,true,false,Trail),"missing reference");
+        Check(Cut::Open(Ref,Side,Flange,Angle,Tear,true,false,Trail),"missing reference");
         if (First) { Corrupt(Ref,Side); First=false; }
         Validate(Ref,M,Side);
-        Reject(M,Side,T.Flange); // повторный вызов вне замера
+        Reject(M,Side,Flange); // повторный вызов вне замера
         std::cout<<Profile<<','<<Side<<','<<Angle<<','<<Tear<<','<<Ref.Nodes.size()<<','
                  <<Ref.Indices.size()/3<<','<<M.Nodes.size()<<','<<M.Indices.size()/3<<','
                  <<1.e6*(Middle-Start)/CLOCKS_PER_SEC<<','<<1.e6*(End-Middle)/CLOCKS_PER_SEC<<'\n';

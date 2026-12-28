@@ -2,6 +2,7 @@
 // борта и удары по диску дальше работают через тот же компонент колеса и CPD.
 #include "PosadkaCar.h"
 #include "PosadkaTyreHeel.h"
+#include "PosadkaFactoryWheel.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "CollisionQueryParams.h"
@@ -315,9 +316,16 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     if (Passed)
     {
         const auto& CPD=Surface->GetCustomPrimitiveData().Data;
+        bool bExpectHeel=bExpectTrail;
+        if (Variant==PosadkaLineup::Torp)
+        {
+            const auto Key=PosadkaFactory::PressedTyre(Variant,Corner);
+            const FString StockName=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
+            bExpectHeel=Source->GetStaticMesh()->GetFName()==FName(*StockName);
+        }
         const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
         Passed=CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
-            TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || (TornState[Corner].bStamped && TornState[Corner].bHeel));
+            TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectHeel || (TornState[Corner].bStamped && TornState[Corner].bHeel));
     }
     bool Lip=false,Threads=false;
     if (Passed)

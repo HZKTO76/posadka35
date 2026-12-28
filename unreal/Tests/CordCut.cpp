@@ -2,6 +2,8 @@
 // Saved/Cord/CordCut Saved/Cord/sources/mesh Saved/Cord/cut 0 1 [stock_samara_tyre_r [--heel]] > Saved/Cord/cut.csv
 // Сетка в локальных см до WPO, углы в радианах. На входе выход CordSource.
 #include "../Source/Posadka35/PosadkaTyreHeel.h"
+#include "../Source/Posadka35/PosadkaTyreDamage.h"
+#include "../Source/Posadka35/PosadkaFactoryWheel.h"
 #include "../Source/PosadkaBake/Private/P35FactoryRim.h"
 #include <ctime>
 #include <filesystem>
@@ -130,7 +132,11 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
     Check(Stamped || Tyre.Material==13 || Tyre.Material==47 || Tyre.Material==48,"not a rubber slot");
     double Inner=100.;
     for (unsigned K=0;K<Tyre.NumVertices;++K) Inner=std::min(Inner,FactoryRim::Radius(Tyre.Vertex(K)));
-    const double Flange=std::round((Inner+(Mod ? .39 : .2))*100.)*.01;
+    const double Profile=std::round((Inner+(Mod ? .39 : .2))*100.)*.01;
+    PosadkaTyres::Damage Mounted;
+    Mounted.SetRim(0,PosadkaFactory::Diameter(true));
+    const double Flange=Heel ? Mounted.Flange(Side>0 ? 1 : 0) : Profile;
+    Check(std::abs(Flange-Profile)<1.e-6,"incorrect fitted rim");
     const bool Ink=Mod && Parts.size()==2;
     if (Ink) Check(Parts[1].Material>=49 && Parts[1].Material<=56,"not a print slot");
     Report Stats;
