@@ -107,32 +107,12 @@ struct Bend
     double Lift=0.;
     Index Count=0, Mid=0;
 };
-inline void Curve(FRefinedSection& M)
+// Разбиение только согласованных пар. При совпадающих координатах
+// по разные стороны шва UV индексы и значения UV по-прежнему раздельны.
+inline void Split(FRefinedSection& M,std::unordered_map<std::uint64_t,Bend>& Edges)
 {
     auto& V=M.Vertices;
     auto& F=M.Indices;
-    std::unordered_map<std::uint64_t,Bend> Edges;
-    for (std::size_t I=0;I<F.size();I+=3)
-        for (unsigned J=0;J<3;++J)
-        {
-            const Index L=F[I+J],R=F[I+(J+1)%3];
-            const auto& A=V[L]; const auto& B=V[R];
-            if (A.Color[3]!=255 || B.Color[3]!=255) continue;
-            const auto E=Point(B)-Point(A);
-            const auto U=Axis(A),W=Axis(B);
-            const double Len2=E.Dot(E);
-            if (Len2<1.44 || Len2>144. || U.Dot(W)<.80) continue;
-            const double S=E.Dot(U),T=E.Dot(W);
-            const double Sag=(T-S)/8.;
-            if (std::abs(Sag)<.021 || S*T>0. || S*S+T*T>.23*Len2) continue;
-            auto& Arc=Edges[Key(L,R)];
-            ++Arc.Count;
-            const auto Area=E.Cross(Point(V[F[I+(J+2)%3]])-Point(A));
-            // У узких треугольников прогиб ограничен высотой обоих соседей.
-            const double Limit=std::min(.105,.09*std::sqrt(Area.Dot(Area)/Len2));
-            const double Lift=std::min(std::abs(Sag),Limit);
-            if (Arc.Count==1 || Lift<std::abs(Arc.Lift)) Arc.Lift=std::copysign(Lift,Sag);
-        }
     if (Edges.empty()) return;
     std::vector<Index> Out;
     Out.reserve(F.size()+Edges.size()*6);
@@ -168,6 +148,35 @@ inline void Curve(FRefinedSection& M)
         if (Count==3) Out.insert(Out.end(),{A,U,T,U,B,W,T,W,C,U,W,T});
     }
     F.swap(Out);
+}
+
+inline void Curve(FRefinedSection& M)
+{
+    auto& V=M.Vertices;
+    auto& F=M.Indices;
+    std::unordered_map<std::uint64_t,Bend> Edges;
+    for (std::size_t I=0;I<F.size();I+=3)
+        for (unsigned J=0;J<3;++J)
+        {
+            const Index L=F[I+J],R=F[I+(J+1)%3];
+            const auto& A=V[L]; const auto& B=V[R];
+            if (A.Color[3]!=255 || B.Color[3]!=255) continue;
+            const auto E=Point(B)-Point(A);
+            const auto U=Axis(A),W=Axis(B);
+            const double Len2=E.Dot(E);
+            if (Len2<1.44 || Len2>144. || U.Dot(W)<.80) continue;
+            const double S=E.Dot(U),T=E.Dot(W);
+            const double Sag=(T-S)/8.;
+            if (std::abs(Sag)<.021 || S*T>0. || S*S+T*T>.23*Len2) continue;
+            auto& Arc=Edges[Key(L,R)];
+            ++Arc.Count;
+            const auto Area=E.Cross(Point(V[F[I+(J+2)%3]])-Point(A));
+            // У узких треугольников прогиб ограничен высотой обоих соседей.
+            const double Limit=std::min(.105,.09*std::sqrt(Area.Dot(Area)/Len2));
+            const double Lift=std::min(std::abs(Sag),Limit);
+            if (Arc.Count==1 || Lift<std::abs(Arc.Lift)) Arc.Lift=std::copysign(Lift,Sag);
+        }
+    Split(M,Edges);
 }
 
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)

@@ -10,6 +10,7 @@ struct Wing
 {
     double Axle,Height,Outer,Inside; // ось, высота гребня, длины схода к фонарю и двери
     double Top,Fall,Depth,Width;   // уровень стекла, спад к подкрылку, вылет, габарит
+    double Seam=0.;                // край полки уплотнителя капота
 };
 
 inline Wing Profile(int Id,bool Front)
@@ -20,21 +21,24 @@ inline Wing Profile(int Id,bool Front)
     // У короткой кормы Matiz и Tico возврат к фонарю заметно круче.
     // На классике оставляем прямой пояс. У внедорожников арка выше.
     if (Offroad(Id)) return {X,Front ? 88. : 90.,56.,69.,109.,32.,Front ? .93 : 1.07,84.};
-    if (Id==Matiz) return {X,Front ? 73. : 75.,Front ? 36. : 17.,49.,93.,26.,1.04,74.75};
-    if (Id==Tico) return {X,Front ? 67. : 69.,Front ? 47. : 27.,48.,86.,24.,.74,70.5};
-    if (Id==Lanos) return {X,Front ? 73. : 77.,Front ? 50. : 35.,58.,91.,26.,1.19,83.9};
-    if (Id==Kalina) return {X,Front ? 75. : 82.,Front ? 43. : 53.,61.,95.,Front ? 26. : 13.,Front ? 1.29 : 1.12,83.8};
+    if (Id==PosadkaLineup::Matiz) return {X,Front ? 73. : 75.,Front ? 36. : 17.,49.,93.,26.,1.04,74.75};
+    if (Id==PosadkaLineup::Tico) return {X,Front ? 67. : 69.,Front ? 47. : 27.,48.,86.,24.,.74,70.5};
+    if (Id==PosadkaLineup::Lanos) return {X,Front ? 73. : 77.,Front ? 50. : 35.,58.,91.,26.,1.19,83.9};
+    if (Id==PosadkaLineup::Kalina) return {X,Front ? 75. : 82.,Front ? 43. : 53.,61.,95.,Front ? 26. : 13.,Front ? 1.29 : 1.12,83.8};
     if (TenFamily(Id) || Id==6 || Id==19)
     {
         const double Drop=Id==19 ? 3. : 0.;
-        return {X,(Front ? 76. : 79.)-Drop,Front ? 48. : 56.,62.,93.-Drop,27.,
+        // На коротком свесе 2112 пятно не доходит до загиба заднего бампера.
+        const double Fall=Id==PosadkaLineup::Twelve && !Front ? 16. : 27.;
+        return {X,(Front ? 76. : 79.)-Drop,Front ? 48. : 56.,62.,93.-Drop,Fall,
             Front ? 1.05 : 1.24,Id==6 || Id==19 ? 87.85 : 84.};
     }
-    if (Samara(Id) || Samara2(Id) || Id==8)
+    if (PosadkaLineup::Samara(Id) || Samara2(Id) || Id==8)
         return {X,Front ? 74. : 76.,Front ? 55. : 56.,59.,90.,24.,
-            Samara2(Id) ? 1.12 : .91,Id==8 ? 84.8 : 82.5};
+            Samara2(Id) ? 1.12 : .91,Id==8 ? 84.8 : 82.5,
+            Front && PosadkaLineup::Samara(Id) ? 73. : 0.};
     return {X,Front ? 76. : 78.,57.,57.,93.,24.,Front ? .66 : .72,
-        Id==0 ? 86.25 : Id==1 || Id==Troyka ? 83.6 : 83.2};
+        Id==0 ? 86.25 : Id==1 || Id==PosadkaLineup::Troyka ? 83.6 : 83.2};
 }
 
 // У пятна штамповки на границе исчезают первая и вторая производные.
@@ -58,7 +62,7 @@ inline double Lift(const Wing& W,double X,double Y,double Z)
     // сечение. Ограничитель непрерывен и не прижимает лист к плоскости.
     const double Gap=Margin/(2.*W.Depth);
     const double Allow=Gap<1. ? Gap*Gap*(3.-2.*Gap) : 1.;
-    const double Gain=Coachwork::Step(17.,8.,Margin)*Allow;
+    const double Gain=Coachwork::Step(17.,8.,Margin)*Allow*Coachwork::Step(W.Seam,W.Seam+3.,Side);
     return std::copysign(W.Depth*Crown(T)*Band*Gain,Y);
 }
 
@@ -83,7 +87,7 @@ inline void Press(FVertex& V,const Wing& W)
 inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
     if (Id<0 || Id>=PosadkaLineup::Count || Parts.size()!=Storage.size()) return false;
-    if (Panel< -1 || Panel>14 || (Panel>=5 && Panel<=7)) return true;
+    if (Panel< -1 || Panel>14 || (Panel>=4 && Panel<=7)) return true;
     const auto Front=Profile(Id,true),Rear=Profile(Id,false);
     for (std::size_t J=0;J<Parts.size();++J)
     {

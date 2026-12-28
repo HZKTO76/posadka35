@@ -117,7 +117,11 @@ inline V3 Offset(const Die& D,int Id,bool Front,double X,double Y,double Z)
         Tangent=D.Slope*L*T*T*T;
     }
     const double DX=D.Sweep*Shoulder*(.84+.51*Apron)*(.45+.55*Radius)+Tangent;
-    const double DY=D.Return*Drop*Radius*(.74+.42*Apron);
+    // На 2114/2115 и 2112 наружная касательная задаёт ширину бампера
+    // под аркой. Скругляем заворот до этой касательной без сужения кузова.
+    const bool FixedWidth=PosadkaLineup::Samara2(Id) || (!Front && Id==PosadkaLineup::Twelve);
+    const double Flank=FixedWidth ? Step(D.Half,D.Half-2.,Y) : 1.;
+    const double DY=D.Return*Drop*Radius*(.74+.42*Apron)*Flank;
     return {-Reach*DX,-Reach*DY,0.};
 }
 

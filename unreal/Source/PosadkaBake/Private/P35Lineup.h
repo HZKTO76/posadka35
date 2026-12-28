@@ -32,6 +32,10 @@
 #include "P35SurfaceForm.h"
 #include "P35GlassSeat.h"
 #include "P35OpticsDetail.h"
+#include "P35RoofCrown.h"
+#include "P35FenderCrown.h"
+#include "P35BumperForm.h"
+#include "P35BodyContour.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -223,6 +227,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     if (!Id && Panel==15) return OpticsDetail::Apply(Id,Panel,Parts,Storage);
     if (Panel< -1 || Panel>14 || Style) return true;
     return SurfaceForm::Apply(Id,Panel,Parts,Storage) && GlassSeat::Apply(Parts,Storage) &&
-        OpticsDetail::Apply(Id,Panel,Parts,Storage);
+        OpticsDetail::Apply(Id,Panel,Parts,Storage) &&
+        RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
+        BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage);
 }
 }
