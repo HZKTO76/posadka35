@@ -7,6 +7,7 @@
 #include "P35StreetLamps.h"
 #include "P35Porches.h"
 #include "P35NorthRoad.h"
+#include "P35NorthEnd.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
@@ -494,6 +495,7 @@ static bool Bake(const FString& File,int32& SplitCount)
     // В 96-й плитке сначала применяется прежняя проверка у узла 205.
     Porches::Storage StreetStorage;
     NorthRoad::Storage BendStorage;
+    NorthEnd::Storage EndStorage;
     const std::string TileName=TCHAR_TO_UTF8(*Name);
     KharovskStation::Storage StationStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
@@ -520,6 +522,8 @@ static bool Bake(const FString& File,int32& SplitCount)
             Prepared=KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
         else if (TileName=="city_96" || TileName=="detail_96")
             Prepared=NorthRoad::Prepare(TileName,MainData,PairData,Sections,BendStorage);
+        else if (TileName=="city_95")
+            Prepared=NorthEnd::Prepare(TileName,MainData,PairData,Sections,EndStorage);
         else
             Prepared=Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage);
         if (!Prepared)
