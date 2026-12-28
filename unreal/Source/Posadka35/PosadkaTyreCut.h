@@ -72,24 +72,26 @@ struct Slit
         const double D=std::abs(P.Z+Shift)-Wide*Ridge*Wall;
         return std::abs(D)<.0002 ? 0. : D;
     }
+    static constexpr double CurlWidth=.38,Margin=.6;
     // Срез кромки заворачивается сильнее со стороны растяжения.
     // Функция одинакова у основания надписи и у самой надписи.
     double Lift(Sample P) const
     {
-        if (P.Y<=5. || std::abs(P.X)>Half+.25 || std::abs(P.Z)>Wide+.6) return 0.;
-        const double Edge=std::clamp(1.-std::abs(Distance(P))/.38,0.,1.);
+        if (P.Y<=5. || std::abs(P.X)>Half+.25 || std::abs(P.Z)>Wide+Margin) return 0.;
+        const double Edge=std::clamp(1.-std::abs(Distance(P))/CurlWidth,0.,1.);
         const double T=Edge*Edge*(3.-2.*Edge);
         const double K=std::max(0.,1.-P.X*P.X/(Half*Half));
         return Side*Wide*T*K*(.21+.12*std::sin(8.*P.X+P.Z)+.08*std::sin(15.*P.X-2.*P.Z)+.125*P.Z);
     }
-    bool Near(Sample A,Sample B) const
+    bool Near(Sample A,Sample B,bool Broad=false) const
     {
         // Оба треугольника общего ребра обязаны выбрать одни точки
         // деления. Иначе на складке между ними откроется щель после WPO.
         // На плече у протектора делим ещё 1,25 мм за концом разрыва.
         // На внутренней стороне оставляем исходный переход к борту.
+        const double Pad=Stamped && Broad ? CurlWidth : .27;
         return std::min(A.X,B.X)<Half+.125 && std::max(A.X,B.X)>-Half-.04 &&
-               std::min(A.Z,B.Z)<Wide+.27 && std::max(A.Z,B.Z)>-Wide-.27 &&
+               std::min(A.Z,B.Z)<Wide+Pad && std::max(A.Z,B.Z)>-Wide-Pad &&
                std::max(A.Y,B.Y)>6.;
     }
 };
@@ -286,9 +288,25 @@ struct Builder
         for (int I=0;I<3;++I)
         {
             const Sample J=P[I],K=P[(I+1)%3];
-            if (!Shape.Near(J,K)) continue;
+            if (!Shape.Near(J,K))
+            {
+                // Переход к длинным исходным рёбрам. За кромкой делим
+                // только фаску оттиска внутри полосы загиба и края
+                // боковины у конца прорези, сохраняя сам контур разреза.
+                if (!Shape.Stamped || !Shape.Near(J,K,true)) continue;
+                if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half :
+                    std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::Margin) continue;
+                if (std::min(Shape.Distance(J),Shape.Distance(K))<Slit::CurlWidth) continue;
+            }
             const double DX=J.X-K.X,DZ=J.Z-K.Z;
-            const double Length=DX*DX+DZ*DZ;
+            double Length=DX*DX+DZ*DZ;
+            if (Shape.Stamped && !Solid)
+            {
+                // В координатах наклонной прорези длинная фаска буквы
+                // укорачивается. Для оттиска нужна длина до проекции.
+                const Point D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
+                Length=D.Dot(D);
+            }
             if (Length>Best) { Best=Length;Split=I; }
         }
         if (Split<0) { Clip(A,B,C,Solid);return; }
@@ -310,7 +328,7 @@ struct Builder
             const auto& B=Part.Nodes[J];
             const auto& C=Part.Nodes[L];
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
-            if (std::min({U.Y,V.Y,W.Y})<5. || (!Shape.Near(U,V) && !Shape.Near(V,W) && !Shape.Near(W,U)))
+            if (std::min({U.Y,V.Y,W.Y})<5. || (!Shape.Near(U,V,true) && !Shape.Near(V,W,true) && !Shape.Near(W,U,true)))
             {
                 Tri(I,J,L);
                 continue;
