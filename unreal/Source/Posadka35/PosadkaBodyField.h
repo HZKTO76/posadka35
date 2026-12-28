@@ -404,6 +404,22 @@ public:
             KeepOrientation(std::max(X0,int(std::floor(A.X/Spacing.X))),std::min(X1,int(std::ceil(B.X/Spacing.X))),
                             std::max(Y0,int(std::floor(A.Y/Spacing.Y))),std::min(Y1,int(std::ceil(B.Y/Spacing.Y))),
                             std::max(Z0,int(std::floor(A.Z/Spacing.Z))),std::min(Z1,int(std::ceil(B.Z/Spacing.Z))));
+            // Внешние ряды поля лежат за габаритами машины. Ограничиваем
+            // удлинение вспомогательных узлов после коррекции объёма.
+            for (int Y:{0,Depth-1})
+            {
+                if (Y<Y0 || Y>Y1) continue;
+                for (int Z=Z0;Z<=Z1;++Z)
+                for (int X=X0;X<=X1;++X)
+                {
+                    const int N=Offset(X,Y,Z);
+                    const auto Anchor=Shared.Texels[N].Vector();
+                    const auto Gap=Texels[N].Vector()-Anchor;
+                    constexpr double Travel=15.;
+                    if (Gap.Dot(Gap)>Travel*Travel)
+                        Texels[N]=Pack(Anchor+Gap*(Travel/Gap.Length()));
+                }
+            }
         }
         for (int Z=std::max(0,Z0-1);Z<=std::min(Height-1,Z1+1);++Z)
         for (int Y=std::max(0,Y0-1);Y<=std::min(Depth-1,Y1+1);++Y)
