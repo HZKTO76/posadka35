@@ -512,37 +512,59 @@ struct Body : Car
     void Backlight(int S)
     {
         const auto N=Forward*-1.+Right*(S*.61);
-        // Общая линза огибает торец крыла. Поворотник под стоп-сигналом.
+        // Торец, радиус угла и боковой возврат имеют общие касательные.
+        // Все слои идут по одной дуге. Ребро крыла на высоте 72 см
+        // остаётся под корпусом и не проступает сквозь рассеиватель.
+        constexpr int RearSteps=9,ArcSteps=6,SideSteps=4;
+        constexpr int Steps=RearSteps+ArcSteps+SideSteps;
         const auto At=[&](double U,double Z,double D)
         {
-            const double H=(Z-54.4)/27.8;
-            const double Q=U*Pi*.5;
-            const double X=Last+5.7*U*U*U*U-.59-D*std::cos(Q);
-            const double Y=std::lerp(54.+1.24*H,Half(Last+5.7,Z)+.49,std::sin(Q))+D*std::sin(Q);
-            return Vec{X,S*Y,Z};
+            constexpr double CX=Last+1.20,CornerR=2.12;
+            const double FlankWidth=std::lerp(Half(Last,68.),Half(Last,Waist),Smooth(73.,Waist,Z));
+            const double CY=FlankWidth-1.19;
+            const double T=U*Steps;
+            if (T<=RearSteps)
+            {
+                const double Inner=54.+1.24*(Z-54.4)/27.8;
+                return Vec{CX-CornerR-D,S*std::lerp(Inner,CY,T/RearSteps),Z};
+            }
+            if (T<RearSteps+ArcSteps)
+            {
+                const double A=(T-RearSteps)*Pi/(2.*ArcSteps);
+                return Vec{CX-(CornerR+D)*std::cos(A),S*(CY+(CornerR+D)*std::sin(A)),Z};
+            }
+            const double Along=(T-RearSteps-ArcSteps)/SideSteps;
+            const double X=std::lerp(CX,Last+5.16,Along);
+            const double Taper=(Half(X,68.)-Half(CX,68.))*Smooth(0.,.36,Along);
+            return Vec{X,S*(CY+CornerR+D+Taper),Z};
         };
         Grid(Paint,10,16,Forward*-1.,[&](double U,double V)
             {return EndPoint(true,S*std::lerp(54.+1.24*V,Half(Last,54.4+33.6*V),U),54.4+33.6*V);});
-        Grid(Seal,20,20,N,[&](double U,double V){return At(U,54.42+28.05*V,.06);});
+        Grid(Seal,Steps,10,N,[&](double U,double V){return At(U,54.42+28.05*V,.06);});
         for (int E:{0,1})
         {
-            Grid(Seal,20,2,Up*(2.*E-1.),[&](double U,double V)
+            Grid(Seal,Steps,2,Up*(2.*E-1.),[&](double U,double V)
                 {return At(U,54.42+28.05*E,.06-1.53*V);});
-            Grid(Seal,2,20,E ? Forward : Right*(-S),[&](double U,double V)
+            Grid(Seal,2,10,E ? Forward : Right*(-S),[&](double U,double V)
                 {return At(E,54.42+28.05*V,.06-1.53*U);});
         }
-        constexpr double Levels[]={54.72,61.32,68.97,82.13};
+        constexpr double Levels[]={54.72,61.32,69.18,82.13};
+        constexpr int Ribs[]={7,8,13};
         constexpr Surface Colors[]={Amber,Ruby,Stop};
         for (int K=0;K<3;++K)
         {
+            // Над янтарной секцией широкая перегородка, между двумя
+            // красными — тонкий шов. Поперечные призмы за гладкой линзой.
             const auto PointAt=[&](double U,double V,double D)
             {
-                const double Z=std::lerp(Levels[K]+.14,Levels[K+1]-.14,V);
-                return At(.024+.923*U,Z,D+.13*std::sin(Pi*U));
+                const double Z=std::lerp(Levels[K]+(K==2 ? .05 : .18),
+                    Levels[K+1]-(K==1 ? .05 : .18),V);
+                return At(.018+.964*U,Z,D+.13*std::sin(Pi*U));
             };
-            Grid(Colors[K],20,6,N,[&](double U,double V){return PointAt(U,V,.24);});
-            Grid(Lens,20,24,N,[&](double U,double V)
-                {return PointAt(U,V,.32+.149*std::sin(V*Pi)+.031*std::cos(24.*Pi*V));});
+            Grid(Colors[K],Steps,3*Ribs[K],N,[&](double U,double V)
+                {return PointAt(U,V,.225+.055*std::sin(2.*Pi*Ribs[K]*V));});
+            Grid(Lens,Steps,7,N,[&](double U,double V)
+                {return PointAt(U,V,.36+.13*std::sin(V*Pi));});
         }
     }
 
