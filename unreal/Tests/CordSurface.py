@@ -61,6 +61,23 @@ def normals(tris):
     return np.cross(c-a, b-a)
 
 
+def footprint(points, faces, down, angle, side, flange, stamped):
+    # Compare the compressed outer skin to its own unloaded geometry.
+    # Turns at the shoulder are reported even where the fold hides them.
+    floor = flange+.35
+    chosen = faces[(points[:, [0, 2]] @ down)[faces].max(axis=1) > flange-4.6]
+    used, index = np.unique(chosen, return_inverse=True)
+    index = index.reshape(-1, 3)
+    p = points[used]
+    q = p+offset(p, 28.48-floor, 1., angle, side, flange, down, stamped, side, angle, 1.)
+    n = normals(q[index])
+    valid = np.linalg.norm(n, axis=1) > 1.e-10
+    turns = ((n*normals(p[index])).sum(axis=1) < 0.) & valid
+    height = q[:, [0, 2]] @ down
+    contact = (abs(p[:, 1]) <= 7.) & (abs(height-floor) < 1.e-6)
+    return int((~valid).sum()), int(turns.sum()), round(abs(height.max()-floor)*10., 7), int(contact.sum())
+
+
 def inspect(row, before, after, angle):
     name, slot, ink = row['name'], int(row['slot']), int(row['print_slot'])
     side, flange = int(row['side']), float(row['flange'])
@@ -194,12 +211,15 @@ def inspect(row, before, after, angle):
         max_gap = max(max_gap, np.linalg.norm(a-c, axis=1).max())
         collapsed += np.sum(np.linalg.norm(a-b, axis=1) < .01)
     seat = abs(top[:, 1]-height(casing, top[:, [0, 2]])).max()
+    flat, rotated, gap, contact = footprint(q, f[tags == 255], radial, angle, side, flange, mat == 1)
     ok = (seat < .35 and max(edge, end, axial) < .001 and abs(thick-.46).max() < .001 and
           intact and not blocked and not (wrong or skin_wrong or ink_wrong) and
-          min_depth > .01 and max_gap < .001 and not (zero or collapsed or turned))
+          min_depth > .01 and max_gap < .001 and not (zero or collapsed or turned or folded) and
+          flat == 0 and gap < .001 and contact > 0)
     values = (seat, edge, end, axial, thick.min(), thick.max(), min_depth, max_gap)
     return [name, side, flange, len(wall), len(cord), len(rim), *[round(x*10., 6) for x in values],
-            int(blocked), int(not intact), wrong, skin_wrong, ink_wrong, collapsed, zero, turned, folded, int(ok)]
+            int(blocked), int(not intact), wrong, skin_wrong, ink_wrong, collapsed, zero, turned, folded,
+            flat, rotated, gap, contact, int(ok)]
 
 
 def main():
@@ -216,7 +236,8 @@ def main():
     writer = csv.writer(sys.stdout)
     writer.writerow(('name,side,flange,wall_tris,cord_tris,top_edges,lift_mm,seam_mm,end_mm,axial_mm,'
                      'thickness_min_mm,thickness_max_mm,wpo_min_mm,wpo_gap_mm,blocked,back_changed,'
-                     'wrong_normals,skin_normals,ink_normals,collapsed,zero_area,turns_free,turns_loaded,ok').split(','))
+                     'wrong_normals,skin_normals,ink_normals,collapsed,zero_area,turns_free,turns_loaded,'
+                     'skin_flat,skin_turned,ground_mm,tread_vertices,ok').split(','))
     passed = 0
     for row in rows:
         filename = row['name']+'.p35'

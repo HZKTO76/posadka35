@@ -36,8 +36,10 @@ struct Seat
             const double Out=std::abs(Y);
             Before=std::max(Before,R*Scale*Cos-Y*Width*Sin);
             const double Bulge=Split ? std::min(1.28,.31*Drop)*
-                PosadkaDrive::Smooth(Floor-3.5,Floor+1.1,R)*PosadkaDrive::Smooth(4.,8.6,Out) : 0.;
-            const double Radius=Split ? std::min(R,Floor) : R*(1.-Collapse);
+                PosadkaDrive::Smooth(Floor-3.5,Floor,R)*PosadkaDrive::Smooth(4.,8.3,Out) : 0.;
+            // Повторяем небольшой уклон сжатого плеча в TYRE_CONTACT.
+            const double Relief=.0005*PosadkaDrive::Smooth(7.,8.3,Out)*std::max(0.,27.25-R);
+            const double Radius=Split ? std::min(R,Floor-Relief) : R*(1.-Collapse);
             After=std::max(After,Radius*Scale*Cos-(Y+std::copysign(Bulge,Y))*Width*Sin);
         }
         // У цельной шины вместе с мешем масштабируются 4 мм штатного обжатия.

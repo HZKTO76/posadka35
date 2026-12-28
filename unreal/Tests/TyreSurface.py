@@ -96,9 +96,10 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     y=points[:,1]
     bottom=dot(p,down)
     floor=28.48-drop
-    push=np.maximum(0.,bottom-floor)
-    wall=smooth(floor-3.5,floor+1.1,bottom)
-    bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y)-ink_cm)
+    relief=.0005*smooth(7.,8.3,abs(y)-ink_cm)*np.maximum(0.,27.25-bottom)
+    push=np.maximum(0.,bottom-floor+relief)
+    wall=smooth(floor-3.5,floor,bottom)
+    bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
     # The bead wire slides along the barrel without ballooning.
     rad=np.hypot(p[:,0],p[:,1])
     if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
