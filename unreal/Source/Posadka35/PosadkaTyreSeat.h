@@ -34,6 +34,19 @@ inline double MetalHeight(const Damage& Tyre,int Variant,int I,double Camber)
 // Размеры обеих полок измерены по секциям металла до масштаба, см.
 struct RimPlane
 {
+    // Даже под остатками каркаса обод не может пройти сквозь опору.
+    // Обе координаты задаются вдоль одной оси, вверх от одного начала.
+    // Разгружаем резину той же долей, что у сцепления и радиуса качения.
+    static bool Active(const Damage& T,int I)
+    {
+        return (T.Yielding(I) || T.Belt[I].Gone()) && T.Flange(I)>0.;
+    }
+    static double Support(const Damage& T,int I,double Rubber,double Metal)
+    {
+        if (Metal>=Rubber) return Metal;
+        return std::lerp(Rubber,Metal,T.RimShare(I));
+    }
+
     enum class Profile { Custom,Whole,Factory,Pressed,Niva };
 
     static Profile ShapeFor(const Damage& T,int Id,int I)
@@ -181,14 +194,16 @@ inline double StandTravel(const PosadkaDrive::State& Drive,double Lower,double S
 }
 
 inline double RepairedTravel(const PosadkaDrive::State& Drive,const Damage& Before,int I,
-                             double Stroke,bool Parked,bool Grounded,double Up,double BareDropCM=-1.)
+                             double Stroke,bool Parked,bool Grounded,double Up,double MeasuredCM=-1.)
 {
     // В мастерской и после возвращения с крыши старый ход не соответствует опоре.
     // На дороге сохраняем действующий перекос стоек и возвращаем высоту шины.
     if (Parked || Before.Overturned) return 0.;
     if (!Grounded || !(Before.Mask&(1u<<I))) return Stroke;
-    const double Drop=(Before.Bare(I) && BareDropCM>=0. ? BareDropCM :
-        Before.Collapse(I)*100.*Drive.Spec.WheelRadius)/std::max(.1,Up);
+    // Замер уже вдоль стойки. Второй раз делить его на вертикальную
+    // проекцию нельзя. Для прокола без опоры на диск остаётся старый расчёт.
+    const double Drop=MeasuredCM>=0. ? MeasuredCM :
+        Before.Collapse(I)*100.*Drive.Spec.WheelRadius/std::max(.1,Up);
     return std::clamp(Stroke+Drop,-100.*Drive.Rebound(),100.*Drive.Compression());
 }
 }

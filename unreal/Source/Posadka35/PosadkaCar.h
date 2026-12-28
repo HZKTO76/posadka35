@@ -159,6 +159,8 @@ private:
     FVector WheelBase(int32 I) const;
     FQuat HubAngle(int32 I) const;
     FPlane RimFloor[4]{};
+    // Укорочение хода от колеса при последней опоре, вдоль стойки в см.
+    double SupportDrop[4]{-1.,-1.,-1.,-1.};
     double DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const;
     PosadkaDamage::Bodies Bodies;
     PosadkaDamage::Wheelhouse Arches;

@@ -110,6 +110,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
     for (int32 I=0; I<4; ++I)
     {
         Toe[I]=Spin[I]=Travel[I]=0.;
+        SupportDrop[I]=-1.;
         Shift[I]=FVector::ZeroVector;
     }
     const auto& C=PosadkaLineup::Layout(Variant);
@@ -567,6 +568,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         FHitResult Hit;
         ProbeOffset[I]=Offset;
         RimFloor[I].Z=0.;
+        SupportDrop[I]=-1.;
         // Только для обнажённой заводской штамповки. У дорог и грунта
         // один M_Road, различаем их параметром из make_materials.py.
         Params.bReturnFaceIndex=Drive.Tyres.Bare(I) && PosadkaLineup::PressedDisc(Variant) &&
@@ -608,9 +610,11 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     for (int32 I=0;I<4;++I)
     {
         RoadZ[I]=Points[I].Height*100.;
-        if (!Drive.Tyres.Bare(I))
+        auto& Height=Points[I].Height;
+        const double Rubber=Height-Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+        if (!PosadkaTyres::RimPlane::Active(Drive.Tyres,I))
         {
-            Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+            Height=Rubber;
             continue;
         }
         // Высота центра машины при нулевом ходе стойки. Приводим
@@ -622,9 +626,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         {
             const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
                 HubNormal(I,Attitude,N),Spin[I]);
-            Points[I].Height+=.01*((Radius-(HubZ+Shift[I].Z)*Along)/N.Z+Shift[I].Z*WorldUp);
+            Height+=.01*((Radius-(HubZ+Shift[I].Z)*Along)/N.Z+Shift[I].Z*WorldUp);
         }
-        else Points[I].Height+=.01*(PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))-HubZ);
+        else Height+=.01*(PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))-HubZ);
+        Height=PosadkaTyres::RimPlane::Support(Drive.Tyres,I,Rubber,Height);
     }
     Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
     Drive.RearHalfTrack=FMath::Max(.45,.005*(WheelBase(3).Y-WheelBase(2).Y));
@@ -701,8 +706,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         if (!Drive.Tyres.Bare(I))
         {
             Lost&=~(1u<<I);
-            // Advance уже сжал покрышку. Стойка и материал должны
-            // показывать один и тот же шаг, включая последний при Air=0.
+            // После Advance начинаем с новой высоты резины. Опору
+            // на металл уточним ниже с новым наклоном и фазой вращения.
+            // Повторно смешивать высоту из Ground с ободом нельзя.
             if (Drive.Tyres.Yielding(I))
                 Points[I].Height=.01*RoadZ[I]-Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
         }
@@ -748,7 +754,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         }
         const FVector Base=Position+Tilt.RotateVector(FVector(Mount.X+Shift[I].X,Mount.Y+Shift[I].Y,0.));
         Travel[I]=Drive.RestStroke((Points[I].Height*100-Base.Z)/Vertical,Shift[I].Z,Points[I].Hit);
-        if (Drive.Tyres.Bare(I) && ContactPatch[I] && !Drive.Tyres.Overturned && RimFloor[I].Z>.60)
+        if (PosadkaTyres::RimPlane::Active(Drive.Tyres,I) && ContactPatch[I] &&
+            !Drive.Tyres.Overturned && RimFloor[I].Z>.60)
         {
             // Наклон после Advance отличается от наклона при замере.
             // Учитываем обе полки и смещение относительно точки замера.
@@ -757,7 +764,12 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             if (Along<=.60) continue;
             const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
                 HubNormal(I,Tilt,N),Spin[I]);
-            Travel[I]=PosadkaTyres::RimPlane::Stroke(Radius,RimFloor[I].PlaneDot(Base),Along,Mount.Z+Shift[I].Z);
+            const double Metal=PosadkaTyres::RimPlane::Stroke(Radius,RimFloor[I].PlaneDot(Base),Along,Mount.Z+Shift[I].Z);
+            Travel[I]=PosadkaTyres::RimPlane::Support(Drive.Tyres,I,Travel[I],Metal);
+            // Запоминаем только потерю радиуса. При ремонте нельзя вернуть
+            // ход, который забрали перекос кузова или упор подвески.
+            const double Full=Drive.RestStroke((RoadZ[I]-Base.Z)/Vertical,Shift[I].Z,true);
+            SupportDrop[I]=FMath::Max(0.,Full-Travel[I]);
         }
     }
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
