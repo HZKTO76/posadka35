@@ -6,6 +6,8 @@
 #include "P35Mesh.h"
 #include "P35StationDoors.h"
 #include "P35StationGrilles.h"
+#include "P35StationRails.h"
+#include "P35StationSteps.h"
 #include "P35StationTransoms.h"
 #include <algorithm>
 #include <cmath>
@@ -245,6 +247,7 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
                 if (!StationDoors::Build(Solid[14],false,B.V,B.I)) return false;
             }
             if (S==5) P.Platform(B);
+            if (S==5 && !StationSteps::Build(Solid[13],B.V,B.I)) return false;
             if (S==11) P.Gauge(B);
             if (S==14 && !StationDoors::OuterGlass(Solid[14],B.V,B.I)) return false;
         }
@@ -254,6 +257,7 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
             {
                 P.Lamps(B,1928,10);
                 if (!StationGrilles::Build(Solid[14],B.V,B.I)) return false;
+                if (!StationRails::Build(Solid[5],Solid[0],B.V,B.I)) return false;
             }
             if (S==2) P.Fasteners(B);
             if (S==3) P.Lamps(B,748,12);
