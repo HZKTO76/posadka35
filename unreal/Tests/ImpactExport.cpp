@@ -7,6 +7,7 @@
 // Для одинакового удара о стену на любой машине — wall70 --variant 7.
 // Для воспроизведения BumperLoads после скорости указать --load, номер
 // варианта и сторону (-1, 0, 1). Пример: 25 --load 14 -1.
+// Для удара в столб как в BumperStrain указать, например, 19.4 --post 0 -1.
 // Колёса и эффекты материала не экспортируются.
 // wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
 // Для экспорта с b113131 используйте -DPREVIOUS.
@@ -130,12 +131,14 @@ int main(int argc,char** argv)
     bool Load=false;
 #ifndef PREVIOUS
     int Side=0;
-    Load=argc==9 && std::string(argv[6])=="--load";
+    const bool Post=argc==9 && std::string(argv[6])=="--post";
+    Load=Post || (argc==9 && std::string(argv[6])=="--load");
     if (Load)
     {
         const std::string Arg=argv[8];
         if (Arg!="-1" && Arg!="0" && Arg!="1") return 2;
         Side=std::stoi(Arg);
+        if (Post && !Side) return 2;
     }
 #endif
     if (argc!=6 && !Corner && !Variant && !Load) return 2;
@@ -165,7 +168,7 @@ int main(int argc,char** argv)
 #ifndef PREVIOUS
     DebrisFixture::Map World;
     if (Wall || Load) World=DebrisFixture::FromPanels(argv[2],Name);
-    if (Load) BumperTrials::Hit(Car,Model,Side,Speed,false);
+    if (Load) BumperTrials::Hit(Car,Model,Side,Speed,Post);
     else
 #endif
     {
