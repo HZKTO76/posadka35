@@ -146,6 +146,32 @@ FQuat APosadkaCar::HubAngle(int32 I) const
     return FQuat(FVector::UpVector,Toe[I]+Ride.Angle(I))*FQuat(FVector::ForwardVector,Ride.Camber(I));
 }
 
+// После MoveSwept и настройки подвески ступица уже не над прежним лучом.
+// Для открытого обода проверяем опору в конечной позе один раз за кадр.
+// Визуальная поправка не возвращается в подвеску или расчёт импульса.
+double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const
+{
+    const double Held=Travel[I];
+    if (!ContactPatch[I] || Drive.Tyres.Overturned || Drive.Tyres.Angle!=0. || RimFloor[I].Z<=.60)
+        return Held;
+    const FQuat Tilt=RoadRotation().Quaternion();
+    const FVector Base=Position+Tilt.RotateVector(FVector(Mount.X,Mount.Y,0.));
+    FHitResult Hit;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaRim),true,this);
+    if (!GetWorld()->LineTraceSingleByObjectType(Hit,Base+FVector(0.,0.,45.),Base-FVector(0.,0.,35.),
+        FCollisionObjectQueryParams(ECC_WorldStatic),Params) || Hit.bStartPenetrating) return Held;
+    const FVector& N=Hit.ImpactNormal;
+    // Новая ступень или потеря опоры обрабатывается следующим шагом
+    // физики. Не тянем колесо к дороге за краем поребрика.
+    if (N.Z<=.60 || FMath::Abs(RimFloor[I].PlaneDot(Hit.ImpactPoint))>.3) return Held;
+    const double Along=FVector::DotProduct(Tilt.GetUpVector(),N);
+    if (Along<=.60) return Held;
+    const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
+        FVector::DotProduct((Tilt*Turn).GetRightVector(),N));
+    const double Value=PosadkaTyres::RimPlane::Stroke(Radius,FVector::DotProduct(Base-Hit.ImpactPoint,N),Along,Mount.Z);
+    return Value>=-100.*Drive.Rebound() && Value<=100.*Drive.Compression() ? Value : Held;
+}
+
 void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
@@ -496,7 +522,8 @@ void APosadkaCar::Tick(float DeltaSeconds)
         const FQuat Turn=HubAngle(I);
         const FQuat Rotation = Turn * FQuat(FVector::RightVector, Spin[I]);
         const FVector P=WheelBase(I);
-        const FVector Centre = P + Shift[I] + FVector(0, 0, Travel[I]);
+        const double Stroke=Drive.Tyres.Bare(I) ? DrawRimStroke(I,Position,P+Shift[I],Turn) : Travel[I];
+        const FVector Centre = P + Shift[I] + FVector(0, 0, Stroke);
         const FVector Mounted=PivotShift+Tip.RotateVector(Centre);
         Hubs[I]->SetRelativeLocationAndRotation(Mounted, Tip*Turn);
         Wheels[I]->SetRelativeLocationAndRotation(Mounted, Tip*Rotation);
@@ -539,6 +566,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         Point.MountHeight=(Offset.Z+Shift[I].Z*WorldUp)*.01;
         FHitResult Hit;
         ProbeOffset[I]=Offset;
+        RimFloor[I].Z=0.;
         // Только для обнажённой заводской штамповки. У дорог и грунта
         // один M_Road, различаем их параметром из make_materials.py.
         Params.bReturnFaceIndex=Drive.Tyres.Bare(I) && PosadkaLineup::PressedDisc(Variant) &&
@@ -561,20 +589,42 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             }
             const FVector& N=Hit.ImpactNormal;
             RoadNormal[I]={N.X,N.Y,N.Z};
+            if (!Hit.bStartPenetrating && Drive.Tyres.Mask)
+                RimFloor[I]=FPlane(Hit.ImpactPoint,N);
             RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
                                                              Offset.X*.01,Offset.Y*.01);
         }
     }
 
+    // Ride.Angle обновляется при отрисовке. Выворот для опоры нужен
+    // на каждом шаге шасси, до и после интегрирования руля.
+    const auto RimAxis=[&](int32 I,const FQuat& Rotation)
+    {
+        const double Turn=I<2 ? Drive.WheelAngle(WheelBase(I).Y*.01) : 0.;
+        const FQuat Hub=FQuat(FVector::UpVector,Toe[I]+Turn)*FQuat(FVector::ForwardVector,Ride.Camber(I));
+        return (Rotation*Hub).GetRightVector();
+    };
     // Просадка конкретной стойки не меняет высоту поверхности для искр.
     for (int32 I=0;I<4;++I)
     {
         RoadZ[I]=Points[I].Height*100.;
-        // Когда металл вышел к дороге, опора определяется реальным
-        // положением ступицы и профилем фланца, включая развал.
-        Points[I].Height-=Drive.Tyres.Bare(I) ?
-            .01*(WheelBase(I).Z-PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))) :
-            Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+        if (!Drive.Tyres.Bare(I))
+        {
+            Points[I].Height-=Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+            continue;
+        }
+        // Высота центра машины при нулевом ходе стойки. Приводим
+        // нормальное расстояние к вертикали исходного луча шасси.
+        const double HubZ=WheelBase(I).Z;
+        const FVector& N=RimFloor[I];
+        const double Along=N.Z>.60 ? FVector::DotProduct(Attitude.GetUpVector(),N) : 0.;
+        if (Along>.60 && !Drive.Tyres.Overturned)
+        {
+            const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
+                FVector::DotProduct(RimAxis(I,Attitude),N));
+            Points[I].Height+=.01*((Radius-(HubZ+Shift[I].Z)*Along)/N.Z+Shift[I].Z*WorldUp);
+        }
+        else Points[I].Height+=.01*(PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I))-HubZ);
     }
     Drive.HalfTrack=FMath::Max(.45,.005*(WheelBase(1).Y-WheelBase(0).Y));
     Drive.RearHalfTrack=FMath::Max(.45,.005*(WheelBase(3).Y-WheelBase(2).Y));
@@ -696,8 +746,19 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             const double Speed=Drive.Tyres.SpinRate(I,Hub,Drive.Spec.WheelRadius);
             Spin[I] = std::remainder(Spin[I] + Arches.Wheel[I].Roll * Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
         }
-        const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;
-        Travel[I]=Drive.RestStroke((Points[I].Height*100-Base)/Vertical,Shift[I].Z,Points[I].Hit);
+        const FVector Base=Position+Tilt.RotateVector(FVector(Mount.X+Shift[I].X,Mount.Y+Shift[I].Y,0.));
+        Travel[I]=Drive.RestStroke((Points[I].Height*100-Base.Z)/Vertical,Shift[I].Z,Points[I].Hit);
+        if (Drive.Tyres.Bare(I) && ContactPatch[I] && !Drive.Tyres.Overturned && RimFloor[I].Z>.60)
+        {
+            // Наклон после Advance отличается от наклона при замере.
+            // Учитываем обе полки и смещение относительно точки замера.
+            const FVector& N=RimFloor[I];
+            const double Along=FVector::DotProduct(Tilt.GetUpVector(),N);
+            if (Along<=.60) continue;
+            const double Radius=PosadkaTyres::RimPlane::Reach(Drive.Tyres,Variant,I,
+                FVector::DotProduct(RimAxis(I,Tilt),N));
+            Travel[I]=PosadkaTyres::RimPlane::Stroke(Radius,RimFloor[I].PlaneDot(Base),Along,Mount.Z+Shift[I].Z);
+        }
     }
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;

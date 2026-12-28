@@ -158,6 +158,8 @@ private:
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);
     FVector WheelBase(int32 I) const;
     FQuat HubAngle(int32 I) const;
+    FPlane RimFloor[4]{};
+    double DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const;
     PosadkaDamage::Bodies Bodies;
     PosadkaDamage::Wheelhouse Arches;
     UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
