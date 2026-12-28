@@ -6,6 +6,7 @@
 #include "../../Posadka35/PosadkaPanelSamples.h"
 #include "P35StreetLamps.h"
 #include "P35Porches.h"
+#include "P35KharovskStation.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
 #include "P35Coachwork.h"
@@ -434,16 +435,25 @@ static bool Bake(const FString& File,int32& SplitCount)
     // В 96-й плитке сначала применяется прежняя проверка у узла 205.
     Porches::Storage StreetStorage;
     const std::string TileName=TCHAR_TO_UTF8(*Name);
-    const auto Partner=Porches::Partner(TileName);
+    KharovskStation::Storage StationStorage;
+    const auto StationPair=KharovskStation::Partner(TileName);
+    const auto Partner=StationPair.empty() ? Porches::Partner(TileName) : StationPair;
     if (!Partner.empty())
     {
         const FString Other=FPaths::GetPath(File) /
             (FString(UTF8_TO_TCHAR(Partner.data())) + TEXT(".p35"));
         TArray<uint8> OtherBytes;
-        if (!FFileHelper::LoadFileToArray(OtherBytes,*Other) ||
-            !Porches::Prepare(TileName,{Bytes.GetData(),static_cast<size_t>(Bytes.Num())},
-                              {OtherBytes.GetData(),static_cast<size_t>(OtherBytes.Num())},
-                              Sections,StreetStorage))
+        if (!FFileHelper::LoadFileToArray(OtherBytes,*Other))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: missing city/detail partner %s"),*Name,*Other);
+            return false;
+        }
+        const std::span<const uint8_t> MainData{Bytes.GetData(),static_cast<size_t>(Bytes.Num())};
+        const std::span<const uint8_t> PairData{OtherBytes.GetData(),static_cast<size_t>(OtherBytes.Num())};
+        const bool Prepared=StationPair.empty()
+            ? Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage)
+            : KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
+        if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;

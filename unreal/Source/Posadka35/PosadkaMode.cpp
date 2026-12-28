@@ -1,6 +1,7 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
 #include "PosadkaPorchChecks.h"
+#include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
 #include "PosadkaEstateParts.h"
 #include "Engine/StaticMeshSocket.h"
@@ -417,7 +418,7 @@ void APosadkaMode::Environment()
         for (const auto& Light : Entry->AsObject()->GetArrayField(TEXT("lights")))
         {
             const FVector P=ReadVector(Light->AsArray());
-            StreetPool.Sites.push_back({P.X,P.Y,P.Z-16.});
+            StreetPool.Sites.push_back({P.X,P.Y,PosadkaStationLights::Height(P.X,P.Y,P.Z)-16.});
         }
     if (FParse::Param(FCommandLine::Get(),TEXT("Dusk")))
         Weather.Reset(PosadkaWeather::Phase::Blue,true);

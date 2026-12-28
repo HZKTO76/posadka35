@@ -1,0 +1,98 @@
+{
+  "grade": {
+    "Before": {
+      "total": 214680,
+      "rgb_sha256": "ae4f3c8d4baa3770dae09ad88dce882da1272772e358ee407d17f6b62a7e8832"
+    },
+    "camera": {
+      "eye": [
+        -50.0,
+        0.9,
+        3.62
+      ],
+      "target": [
+        -36.0,
+        4.04,
+        2.37
+      ],
+      "lens_mm": 30.0,
+      "ortho_width_m": 0.0
+    },
+    "After": {
+      "total": 215256,
+      "rgb_sha256": "f8d157e2642119b18334e0039a8d0b3e0c83d9c8ff524794a8e9729d0ac4f5e5"
+    }
+  },
+  "platform": {
+    "Before": {
+      "total": 214680,
+      "rgb_sha256": "a8c4b96ba1b12c1694b486da9c2e3a07dd2608f386ac5dbd038353cee63331a0"
+    },
+    "camera": {
+      "eye": [
+        30.0,
+        1.0,
+        3.47
+      ],
+      "target": [
+        16.0,
+        7.0,
+        1.8
+      ],
+      "lens_mm": 24.0,
+      "ortho_width_m": 0.0
+    },
+    "After": {
+      "total": 215256,
+      "rgb_sha256": "23f2782da253d626f285452f5b76b401f9191de3b83bba9ec1e746a2c4f4fba6"
+    }
+  },
+  "front": {
+    "Before": {
+      "total": 214680,
+      "rgb_sha256": "3fe96c21a2badb8cd9ad7dbea09817f7073005daf7edd9de8038d6a5fa4ad83f"
+    },
+    "camera": {
+      "eye": [
+        -10.6,
+        -4.0,
+        3.12
+      ],
+      "target": [
+        -0.4,
+        33.0,
+        4.53
+      ],
+      "lens_mm": 22.5,
+      "ortho_width_m": 0.0
+    },
+    "After": {
+      "total": 215256,
+      "rgb_sha256": "e91729cdf05622833ed7c5e39769a46bf69a37587f82979a0348bd1abb63f4e9"
+    }
+  },
+  "track": {
+    "Before": {
+      "total": 214680,
+      "rgb_sha256": "9e0966ca020c4ad67f9d9e2954736331c63116a55e66fd4b21e2227f50eff07d"
+    },
+    "camera": {
+      "eye": [
+        0.0,
+        0.0,
+        3.95
+      ],
+      "target": [
+        38.0,
+        26.0,
+        2.35
+      ],
+      "lens_mm": 26.0,
+      "ortho_width_m": 0.0
+    },
+    "After": {
+      "total": 215256,
+      "rgb_sha256": "f2924f072f60dcbe1751ac5f5bb582a5b9d46e57f46de5264fef86aa0b21332a"
+    }
+  }
+}
