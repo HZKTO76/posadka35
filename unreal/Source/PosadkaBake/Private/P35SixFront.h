@@ -349,7 +349,7 @@ struct Valance
             {return Metal({210.88+.00043*(W*W-Y*Y)+D,Y,Z},F);};
         for (int S:{-1,1})
         {
-            Case(M,AtBar,43.*S,44.91,3.74,3.48,.68,-14.3,-.71,Graphite,Aluminium,1);
+            Case(M,AtBar,43.*S,44.91,3.74,3.48,.68,-9.15,-.71,Graphite,Aluminium,1);
             for (double Y:{43.,68.61})
             {
                 Case(M,AtBar,Y*S,45.34,.62,.62,.59,.44,.74,Graphite,Sport ? Gunmetal : Nickel,1);

@@ -280,12 +280,8 @@ inline void SixApron(FRefinedSection& M)
 {
     Builder B{1,M};
     auto At=[&](double Y,double Z,double D,Finish F){return B.Point(Y,Z,D,F);};
-    const auto Bracket=[](double Y,double Z,double D,Finish F)
-        {return Metal({214.45+D,Y,Z},F);};
-    Case(M,Bracket,0.,43.5,26.57,6.17,.62,-.51,.03,Smoked,Black,1);
     for (double Sign:{-1.,1.})
     {
-        Case(M,Bracket,Sign*16.,43.5,1.34,3.24,.49,-10.51,-.39,Smoked,Nickel,1);
         // Два узких воздухозаборника на фартуке под решёткой.
         Case(M,At,Sign*17.91,54.56,16.11,1.71,.60,-.76,.41,Smoked,Black,1);
         for (double H:{53.89,54.98})

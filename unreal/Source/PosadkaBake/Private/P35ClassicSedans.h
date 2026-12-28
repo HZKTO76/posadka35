@@ -285,16 +285,15 @@ inline void Buffer(FRefinedSection& M,int S,bool Seven)
             {5.72,-5.65,Rim},{5.18,-6.71,Aluminium},{3.48,-7.5,Smoked},{-3.65,-7.5,Black}});
     for (int K:{-1,1})
     {
-        Case(M,At,43.*K,45.6,4.03,3.1,.58,-14.63,-5.72,Graphite,Aluminium,S);
+        Case(M,At,43.*K,45.6,4.03,3.1,.58,S>0 ? -10.25 : -14.63,-5.72,Graphite,Aluminium,S);
         const double Y=70.62*K;
         Case(M,At,Y,45.6,.61,.61,.58,-2.64,-1.58,Black,Seven ? Plastic : Rim,S);
         Screw(M,At,Y,45.6,-1.47,S);
     }
 }
 
-// Две площадки держат передний номер на силовой панели, включая случай,
-// когда съёмный бампер уже отлетел. Штатная развёртка самого знака сохранена.
-inline void NumberBracket(FRefinedSection& M,FRefinedSection& Plates,bool Seven)
+// Развёртка исходной передней таблички до установки выбранного бруса.
+inline void NumberFace(FRefinedSection& Plates,bool Seven)
 {
     const double X=Seven ? 214.46 : 213.28,Z=Seven ? 45.36 : 34.88;
     for (auto& V:Plates.Vertices)
@@ -302,13 +301,6 @@ inline void NumberBracket(FRefinedSection& M,FRefinedSection& Plates,bool Seven)
         if (V.Position[0]<=0.f) continue;
         V.Position[0]=float(X+.021*(1.-std::pow(V.Position[1]/26.,2.)));
         V.Position[2]+=float(Z-34.5);
-    }
-    const auto At=[&](double Y,double H,double D,Finish F){return Metal({X+D,Y,H},F);};
-    Case(M,At,0.,Z,26.64,6.17,.67,-1.37,-.07,Graphite,Black,1);
-    for (int K:{-1,1})
-    {
-        Case(M,At,15.8*K,Z,1.64,3.31,.42,-14.74,-1.17,Smoked,Nickel,1);
-        Screw(M,At,20.1*K,Z,.18,1);
     }
 }
 
@@ -528,7 +520,7 @@ inline bool Apply(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
     }
     if (Has(0))
     {
-        NumberBracket(M,*Get(18),Seven);
+        NumberFace(*Get(18),Seven);
         for (int S:{-1,1}) RearLight(M,*Get(4),*Get(5),S,Seven);
         if (!Quarter(M,*Paint)) return false;
     }

@@ -1,7 +1,7 @@
 // c++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic unreal/Tests/PlateMount.cpp -o PlateMount
 // ./PlateMount unreal/Content/PosadkaData/runtime <каталог выгрузок Coachwork с подкаталогами 0…23>
 // Проверяем крепления переднего номера на треугольниках штатной таблички.
-// Для 2103/05/06/07 номер в основе кузова. Их результат выводим отдельно.
+// Для 2103/05/06/07 номер на узком брусе. Их результат выводим отдельно.
 #include "../Source/Posadka35/PosadkaBodies.h"
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include <filesystem>
@@ -66,10 +66,10 @@ struct Sign
         return Mm;
     }
 };
-Sign Measure(const fs::path& Folder,int Id,bool OnBody)
+Sign Measure(const fs::path& Folder,int Id)
 {
     const auto Source=PosadkaLineup::Cars[Id].Source;
-    const auto Name=std::string(Bodies::File(Source))+(OnBody ? "_0.p35":"_2.p35");
+    const auto Name=std::string(Bodies::File(Source))+"_2.p35";
     const auto Bytes=Read(Folder/std::to_string(Id)/Name);
     std::vector<FSection> Sections;
     if (const auto* Error=PosadkaBake::Parse(Bytes,Sections)) throw std::runtime_error(Error);
@@ -90,7 +90,7 @@ Sign Measure(const fs::path& Folder,int Id,bool OnBody)
 struct Impact {Vec At,Normal; double Speed,Radius,Slip;};
 struct Result {double Shared=0.,Final=0.;};
 
-Result Run(Bodies& Cars,const Sign& Plate,int Model,const Impact& Hit,bool OnBody)
+Result Run(Bodies& Cars,const Sign& Plate,int Model,const Impact& Hit)
 {
     Cars.Repair();
     if (Plate.Error(Cars.Grid)>.01) throw std::runtime_error("rest span");
@@ -105,15 +105,11 @@ Result Run(Bodies& Cars,const Sign& Plate,int Model,const Impact& Hit,bool OnBod
         Body.Step(1./120.);
         Rack.Step(1./120.,Body,{});
         if (!Cars.Refresh()) throw std::runtime_error("invalid field");
-        const Field* F=&Rack.Foundation(Cars.Grid,Buffer);
-        if (!OnBody)
+        const Field* F=Rack.Frozen(1);
+        if (!F)
         {
-            F=Rack.Frozen(1);
-            if (!F)
-            {
-                if (!Rack.BuildLive(1,Cars.Grid,Buffer)) throw std::runtime_error("missing bumper field");
-                F=&Buffer;
-            }
+            if (!Rack.BuildLive(1,Cars.Grid,Buffer)) throw std::runtime_error("missing bumper field");
+            F=&Buffer;
         }
         // Расстояние между точками одной детали не зависит от её позы.
         Peak.Final=std::max(Peak.Final,Plate.Error(*F));
@@ -130,16 +126,16 @@ int main(int Count,char** Args)
     for (int I=0;I<Bodies::Size;++I)
         if (!Cars.Load(I,Read(fs::path(Args[1])/(std::string(Bodies::File(I))+".soft")))) return 2;
     std::cout<<"model mount max_abs_span_error_mm corner wall oblique\n";
-    Result Bumper[3]{},Body[3]{};
+    Result Bumper[3]{},Rail[3]{};
     for (int I=0;I<PosadkaLineup::Count;++I)
     {
         const auto& Car=PosadkaLineup::Cars[I];
         if (!Cars.Select(Car.Base,I)) return 2;
         const int M=PosadkaPanels::Profile(I,Car.Base);
         const double X=PosadkaPanels::Shapes[M].FrontBumper;
-        const bool Base=PosadkaLineup::ClassicStyle(I);
-        const auto Plate=Measure(Args[2],I,Base);
-        std::cout<<Car.Spec.Type<<(Base ? " body":" bumper");
+        const bool Narrow=PosadkaLineup::ClassicStyle(I);
+        const auto Plate=Measure(Args[2],I);
+        std::cout<<Car.Spec.Type<<(Narrow ? " rail":" bumper");
         const Impact Hits[]={
             {{-.59,.45,X-.05},{.6,0,-.8},13.,.19,6.},
             {{0.,.45,X},{0,0,-1},33.,1.2,6.},
@@ -147,8 +143,8 @@ int main(int Count,char** Args)
         };
         for (int K=0;K<3;++K)
         {
-            const auto R=Run(Cars,Plate,M,Hits[K],Base);
-            auto& Record=Base ? Body[K] : Bumper[K];
+            const auto R=Run(Cars,Plate,M,Hits[K]);
+            auto& Record=Narrow ? Rail[K] : Bumper[K];
             Record.Final=std::max(Record.Final,R.Final);
             Record.Shared=std::max(Record.Shared,R.Shared);
             std::cout<<' '<<R.Final;
@@ -158,8 +154,8 @@ int main(int Count,char** Args)
     for (int K=0;K<3;++K)
     {
         const auto& Peak=Bumper[K];
-        std::cout<<"case "<<K<<" bumper "<<Peak.Final<<" shared "<<Peak.Shared<<" body "<<Body[K].Final<<'\n';
+        std::cout<<"case "<<K<<" bumper "<<Peak.Final<<" shared "<<Peak.Shared<<" rail "<<Rail[K].Final<<'\n';
         if (Peak.Final>10. || Peak.Final>.5*Peak.Shared) return 1;
-        if (Body[K].Final>10. || Body[K].Final>.5*Body[K].Shared) return 1;
+        if (Rail[K].Final>10. || Rail[K].Final>.5*Rail[K].Shared) return 1;
     }
 }

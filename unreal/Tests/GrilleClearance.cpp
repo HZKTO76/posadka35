@@ -1,4 +1,5 @@
 // Из unreal, C++20. ./GrilleClearance Content/PosadkaData/runtime Saved/ContactReview/fleet
+// С --fleet480 проверяются все 24 модели на каждом подшаге решателя.
 // ВАЗ-2110, удар о стену по Bench[3]. Измеряем минимальный зазор между
 // бампером (Rack 1 / P35M 2) и решёткой (Rack 5 / P35M 7) после отрыва обеих
 // деталей на каждом шаге 120 Гц вплоть до покоя, не менее секунды после удара.
@@ -83,9 +84,9 @@ void Nearest(const PanelMesh& A,const PanelMesh& B,unsigned I,unsigned J,double&
     }
 }
 
-bool Run(const fs::path& Runtime,const fs::path& Root)
+bool Run(const fs::path& Runtime,const fs::path& Root,int Id,bool Fleet)
 {
-    constexpr int Id=14;
+    static_assert(PosadkaDrive::StepTime==1./120.);
     const auto& Model=PosadkaLineup::Cars[Id];
     const auto File=Runtime/(std::string(Bodies::File(Model.Base))+".soft");
     Bodies Car;
@@ -104,36 +105,53 @@ bool Run(const fs::path& Runtime,const fs::path& Root)
     for (int Tick=1;Tick<=Steps;++Tick)
     {
         Car.Shell().Step(PosadkaDrive::StepTime);
-        Parts.Step(PosadkaDrive::StepTime,Car.Shell(),{},&World);
-        const auto A=Parts.Get(1,{}),B=Parts.Get(5,{});
-        if (A.Mode<2 || B.Mode<2)
+        int Samples=0;
+        const auto Check=[&](int Step)
         {
-            if (Started) throw std::runtime_error("unexpected reattachment");
-            continue;
-        }
-        Started=true;
-        bool Ready=false;
-        const auto Update=[&](int I,PanelMesh& PanelAt,const Pose& P)
-        {
-            const auto* Grid=Parts.Frozen(I);
-            if (!Grid)
+            const auto A=Parts.Get(1,{}),B=Parts.Get(5,{});
+            if (A.Mode<2 || B.Mode<2)
             {
-                if (!Ready) Ready=Car.Refresh();
-                if (!Ready || !Parts.BuildLive(I,Car.Grid,Temp)) throw std::runtime_error("missing field");
-                Grid=&Temp;
+                if (Started) throw std::runtime_error("unexpected reattachment");
+                return;
             }
-            PanelAt.Update(Grid,P);
+            Started=true;
+            bool Ready=false;
+            const auto Update=[&](int I,PanelMesh& PanelAt,const Pose& P)
+            {
+                const auto* Grid=Parts.Frozen(I);
+                if (!Grid)
+                {
+                    if (!Ready) Ready=Car.Refresh();
+                    if (!Ready || !Parts.BuildLive(I,Car.Grid,Temp)) throw std::runtime_error("missing field");
+                    Grid=&Temp;
+                }
+                PanelAt.Update(Grid,P);
+            };
+            Update(1,Trim,A);
+            Update(5,Grille,B);
+            const unsigned Hits=Trim.Count(Grille);
+            double Best=Hits ? 0.:1.e20;
+            if (!Hits) Nearest(Trim,Grille,0,0,Best);
+            if (!std::isfinite(Best) || Best>=1.e20) throw std::runtime_error("invalid distance");
+            const double Mm=10.*std::sqrt(Best);
+            std::cout<<Id<<','<<Model.Spec.Type<<','<<Step<<','<<A.Mode<<','<<B.Mode<<','<<Hits<<','<<Mm<<'\n';
+            if (Hits || Mm<=0.) Good=false;
         };
-        Update(1,Trim,A);
-        Update(5,Grille,B);
-        const unsigned Hits=Trim.Count(Grille);
-        double Best=Hits ? 0.:1.e20;
-        if (!Hits) Nearest(Trim,Grille,0,0,Best);
-        if (!std::isfinite(Best) || Best>=1.e20) throw std::runtime_error("invalid distance");
-        const double Mm=10.*std::sqrt(Best);
-        std::cout<<Id<<','<<Model.Spec.Type<<','<<Tick<<','<<A.Mode<<','<<B.Mode<<','<<Hits<<','<<Mm<<'\n';
-        if (Hits || Mm<=0.) Good=false;
-        if (A.Mode==3 && B.Mode==3 && Tick>=120) return Good;
+        if (Fleet)
+        {
+            Parts.StepObserved(PosadkaDrive::StepTime,Car.Shell(),{},&World,[&](int K,int N)
+            {
+                if (N!=4 || K!=Samples++) throw std::runtime_error("expected four 480 Hz substeps");
+                Check(4*(Tick-1)+K+1);
+            });
+            if (Samples!=4) throw std::runtime_error("missing 480 Hz samples");
+        }
+        else
+        {
+            Parts.Step(PosadkaDrive::StepTime,Car.Shell(),{},&World);
+            Check(Tick);
+        }
+        if (Started && Parts.Get(1,{}).Mode==3 && Parts.Get(5,{}).Mode==3 && Tick>=120) return Good;
     }
     throw std::runtime_error("bumper or grille failed to release and settle");
 }
@@ -142,9 +160,12 @@ bool Run(const fs::path& Runtime,const fs::path& Root)
 int main(int argc,char** argv)
 try
 {
-    if (argc!=3) return 2;
-    std::cout<<std::setprecision(9)<<"variant,car,step,bumper_mode,grille_mode,triangle_pairs,clearance_mm\n";
-    const bool Good=Run(argv[1],argv[2]);
+    const bool Fleet=argc==4 && std::string(argv[3])=="--fleet480";
+    if (argc!=3 && !Fleet) return 2;
+    std::cout<<std::setprecision(9)<<"variant,car,"<<(Fleet ? "substep" : "step")<<",bumper_mode,grille_mode,triangle_pairs,clearance_mm\n";
+    bool Good=true;
+    if (Fleet) for (int Id=0;Id<PosadkaLineup::Count;++Id) Good&=Run(argv[1],argv[2],Id,true);
+    else Good=Run(argv[1],argv[2],14,false);
     if (!std::cout.flush()) throw std::runtime_error("incomplete CSV");
     return Good ? 0:1;
 }

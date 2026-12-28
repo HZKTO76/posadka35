@@ -121,11 +121,13 @@ inline void Louvres(Optics& O,double From,double To)
         Grid(B.Mesh,3,8,[&](double U,double V)
             {return B.Point(Y,58.16+17.66*V,std::lerp(-1.53,.87,U),Nickel);},Y==To);
     // Отбортовка панели до опорной плоскости проёма.
+    // Лапки щитка идут над ПТФ и под поперечиной. На наружных
+    // блоках высоту ограничивает загиб проёма под капотом.
     for (double T:{.19,.81})
     {
         const auto Y=std::lerp(From,To,T);
         Grid(B.Mesh,4,5,[&](double U,double V)
-            {return B.Point(Y,58.45+17.*V,std::lerp(-11.,-1.44,U),Blade);},T>.5);
+            {return B.Point(Y,Centre ? 63.+5.*V : 58.45+14.25*V,std::lerp(-11.,-1.44,U),Blade);},T>.5);
     }
     for (double Z:{58.16,75.82})
         Grid(B.Mesh,int(std::ceil(std::abs(From-To)/3.)),2,[&](double U,double V)
@@ -294,7 +296,7 @@ inline void Bumper(FRefinedSection& M,int S,FRefinedSection& Lenses)
         {
             const double Y=Sign*25.;
             Case(M,At,Y,51.2,1.2,2.75,.75,-3.8,-.76,Blade,Nickel,1);
-            Case(M,At,Y,57.,6.74,4.71,1.13,-6.53,1.62,Blade,Chrome,1);
+            Case(M,At,Y,57.,6.74,4.71,1.13,-5.72,1.62,Blade,Chrome,1);
             Case(M,At,Y,57.,6.17,4.23,.83,1.5,1.85,Rubber,Blade,1);
             Case(M,At,Y,57.,5.88,3.93,.68,1.76,2.02,Nickel,Glass,1);
             Grid(Lenses,42,18,[&](double U,double V)
@@ -322,8 +324,6 @@ inline void Bumper(FRefinedSection& M,int S,FRefinedSection& Lenses)
     }
 }
 
-// Штатный знак спереди закреплён на панели 0, сзади на крышке.
-// В обоих случаях за ним остаётся площадка, даже при потере бампера.
 // Вытянутые воздухозаборники между подфарниками. Кант следует
 // штамповке фартука за сменным бампером, внутри по две тонкие ламели.
 inline bool Intakes(FRefinedSection& M)
@@ -776,7 +776,6 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         Remove(Lens,[](const FVertex& V){return V.Position[0]<-180.;});
         for (int S:{-1,1}) Tail(M,Stop,Lens,S);
         if (!Intakes(M)) return false;
-        Carrier(M,1);
         Cabin(M);
     }
     if (Whole || Panel==14) { Carrier(M,-1); Insignia(M); }

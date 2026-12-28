@@ -2,6 +2,7 @@
 #include "../../Posadka35/PosadkaSamaraParts.h"
 #include "P35SamaraFrontKit.h"
 #include "P35ClassicFrontKit.h"
+#include "P35ClassicRails.h"
 #include "P35ClassicRearKit.h"
 #include "P35SixFront.h"
 #include "P35TroykaFront.h"
@@ -43,10 +44,22 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
         return Panel==2 || Panel==3 ? LanosApron::Apply(Panel,Style,Parts,Storage) :
             LanosNose::Apply(Panel,Style,Parts,Storage);
     if (PosadkaLineup::ClassicStyle(Id))
-        return Panel==3 || Panel==14 ? ClassicRearKit::Apply(Id,Panel,Style,Parts,Storage) :
+    {
+        // BakeSamaraKits получает уже собранный брус. Убираем секцию
+        // номера перед заменой металла, затем ставим площадку и знак
+        // на новую деталь. При сборке с нуля это делает Lineup::Build.
+        const bool Mounted=Panel==2 && !Parts.empty() && Parts.back().Material==18;
+        if (Mounted)
+        {
+            Parts.pop_back();
+            Storage.pop_back();
+        }
+        const bool Built=Panel==3 || Panel==14 ? ClassicRearKit::Apply(Id,Panel,Style,Parts,Storage) :
             Id==PosadkaLineup::Troyka ? TroykaFront::Apply(Id,Panel,Style,Parts,Storage) :
             Id==PosadkaLineup::Klassik ? SixFront::Apply(Id,Panel,Style,Parts,Storage) :
             ClassicFrontKit::Apply(Id,Panel,Style,Parts,Storage);
+        return Built && (!Mounted || ClassicRails::Fit(Id,Panel,Parts,Storage));
+    }
     if (Id==PosadkaLineup::Kalina && Panel!=PosadkaSamara::RearWing.Panel) return Kalina::Build(Panel,Parts,Storage,Style);
     const auto Find=[&](unsigned Mat)
     {

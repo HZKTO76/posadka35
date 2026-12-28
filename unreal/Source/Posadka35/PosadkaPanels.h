@@ -79,7 +79,9 @@ constexpr Shape Shapes[]={
     {2.03,1.02,1.08,1.,.69,  .570,.810,.430},
     {2.04,1.001,.973,.716,.69,.5417,.6523,.3164, 2.135,2.150,2.1014}, // 2111
     {1.9618,.994,.9695,.6609,.707,.5111,.6356,.393, 2.02,2.02,1.9956,1.875,1.955,.610}, // 1118
-    {1.71,.85,.95,.73,.59,   .500,.740,.320},
+    // M150. Полоса Intake проходит под круглыми фарами. Её ширина
+    // независима от полуразмера самих блоков.
+    {1.71,.85,.95,.73,.59,   .500,.740,.4716,1.71,1.71,1.71,1.655,1.62055,.62725,.500-.320+.01},
     {2.,.98,.94,.636,.705,   .454,.562,.280},
     {1.9672,.82033,.9803,.784,.69347,.53512,.670,.37005, 2.072,2.044,1.94117,1.97216,1.97324,.66961,.1698}, // 2103
     {1.54,.72,.89,.695,.547, .445,.625,.322, 1.67,1.67,1.6475,1.561,1.58,.588,.126}, // Tico SX
@@ -312,19 +314,8 @@ struct Panel
             const double Reach=Wing ? S.Width+.055:S.LensX;
             if (Id==5)
             {
-                // У M150 решётка — нижняя полоса под круглыми фарами.
-                // Опоры ставим по границам Intake после формовки P35M,
-                // а не на высоте центра фары. Размеры в локальных метрах.
-                if (Model==12)
-                {
-                    Center={0,.62725,1.62055};
-                    Half={.4716,.06205,.04853};
-                }
-                else
-                {
-                    Center={0,S.GrilleHeight,S.GrilleAlong};
-                    Half={S.Grille,.087,.045};
-                }
+                Center={0,S.GrilleHeight,S.GrilleAlong};
+                Half=Model==12 ? Vec{S.Grille,.06205,.04853} : Vec{S.Grille,.087,.045};
             }
             else if (Light)
             {
@@ -971,6 +962,11 @@ public:
     }
     void Step(double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World=nullptr)
     {
+        StepObserved(Dt,Shell,F,World,[](int,int){});
+    }
+    template<class Sample>
+    void StepObserved(double Dt,const PosadkaSoft::Body& Shell,const Frame& F,const Scene* World,Sample&& Observe)
+    {
         if (!(Dt>0.) || Shell.Rest().empty()) return;
         const bool CheckRest=World && HasDebris() && Moved(F);
         if (!Active())
@@ -1031,6 +1027,7 @@ public:
                 }
             }
             if (World) Interact(Shell,F,StepTime,!World->Flat(),CheckRest && !K);
+            Observe(K,N);
         }
         for (int I=0;I<Count;++I)
         {
@@ -1093,10 +1090,10 @@ public:
         const auto Fit=Supports(I,Base);
         // Отдельная область для узкого бруса классики и высокой
         // облицовки. Включаем подвороты к арке и верхний край под фарой.
-        const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,BodyPlate() ? 10. : 32.} : Point{};
+        const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,NarrowBar() ? 18. : 32.} : Point{};
         // Учитываем закруглённые концы бампера и утопленную часть арки.
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
-            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover,I==1 && !BodyPlate());
+            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover,I==1);
     }
 private:
     bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)
@@ -1155,18 +1152,18 @@ private:
             case 13: return {204.6,0.,43.};
             case 15: return {167.,0.,35.25};
             case 16: return {203.7,0.,42.6};
-            case 14: return {205.31,0.,44.5};
-            case 20: return {213.29,0.,34.88};
-            case 21: return {214.47,0.,45.36};
-            case 22: return {214.62,0.,43.5};
+            case 14: return {205.6,0.,44.5};
+            case 20: return {214.5,0.,35.5};
+            case 21: return {214.7,0.,45.36};
+            case 22: return {215.,0.,43.5};
             default: return {100.*Shapes[Model].FrontBumper,0.,42.};
         }
     }
-    bool BodyPlate() const { return ModelId==14 || (ModelId>=20 && ModelId<=22); }
+    bool NarrowBar() const { return ModelId==14 || (ModelId>=20 && ModelId<=22); }
     Contact Supports(int I,const PosadkaDamage::Field& Shared) const
     {
         Contact Fit;
-        if (I==-1 || (I==1 && !BodyPlate()))
+        if (I==1)
         {
             // Плоская площадка регистрационного знака опирается на две
             // разнесённые точки бампера. Сохраняем расстояние между ними.
@@ -1174,7 +1171,7 @@ private:
             const auto Seat=[&](double Y)
             {
                 const auto P=Fit.At+Point{0.,Y,0.};
-                return I==-1 ? Shared.At(P) : BendSheet(Parts[1],P,Shared.At(P));
+                return BendSheet(Parts[1],P,Shared.At(P));
             };
             const auto L=Seat(-21.),R=Seat(21.);
             Fit.Shift=(R+L)*.5;
@@ -1198,8 +1195,10 @@ private:
             // за ней всё больше поперечины. Иначе узкая переходная зона
             // растягивается вместо распределения изгиба по ширине бруса.
             // По мере выбора хода последних креплений этот натяг уходит.
-            // У Нивы жёсткая балка, у классики знак стоит на фартуке.
-            if (!BodyPlate() && ModelId!=7 && ModelId!=9)
+            // У Нивы и классики узкий металлический брус.
+            // У узкого бруса изгиб от опор идёт до концевой накладки.
+            if (NarrowBar()) Fit.SeatSpan=ModelId==14 ? 32. : 50.;
+            else if (ModelId!=7 && ModelId!=9)
                 Fit.SeatSpan+=36.*(1.-Slack)*Fade(16.-std::abs(Fit.Shift.Y),12.);
             for (int K=0;K<2;++K)
             {
@@ -1213,7 +1212,7 @@ private:
                 const double Direct=std::max(0.,Edge.X-Face.X);
                 const double Wrap=1.6*(Edge.X-Corner.X);
                 const double Shortening=Direct+std::max(0.,Wrap-Direct)*Slack;
-                if (BodyPlate())
+                if (NarrowBar())
                 {
                     // У классики узкий брус и накладки на концах. До выбора
                     // люфта кронштейнов боковое смещение мало. Хром 2103
@@ -1391,9 +1390,9 @@ private:
     Point Surface(int I,const Contact& Fit,Point P,Point Base) const
     {
         auto D=BendSheet(Parts[I],P,Base);
-        if (I==1 && !BodyPlate()) D=Bracket(Fit,P,D);
         if (I==1)
         {
+            D=Bracket(Fit,P,D);
             const auto& ShapeAt=Shapes[ModelId];
             const double Edge=100.*ShapeAt.Width-std::abs(P.Y);
             const double Along=P.X-100.*ShapeAt.FrontBumper;
@@ -1475,17 +1474,8 @@ public:
     {
         return (ModelId==0 || ModelId==3) && Parts[1].Axis.Mode<2 ? LiveRevision(1) : 0;
     }
-    // 2103, 2105, 2107 и 2106 несут номер на фартуке, независимо от
-    // съёмного бампера. Только визуальное поле, положение ступиц не меняется.
     const PosadkaDamage::Field& Foundation(const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Buffer) const
     {
-        if (BodyPlate())
-        {
-            const auto Fit=Supports(-1,Shared);
-            if (!Buffer.Overlay(Shared,Fit.At,{38.,53.,31.},
-                [&](Point P,Point V){return Bracket(Fit,P,V);})) return Shared;
-            return Buffer;
-        }
         if (!HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
         if (ModelId==3)
         {

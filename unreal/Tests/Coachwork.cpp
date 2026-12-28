@@ -357,7 +357,10 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
 #ifdef P35_BEFORE_CONTOUR
         if (!Lineup::BeforeContour(Version,Panel,Parts,Storage,Style))
 #else
-        if (!Lineup::Build(Version,Panel,Parts,Storage,Style))
+        // Повторяем BakeVersions → BakeSamaraKits для сменного бруса.
+        const bool Rail=Panel==2 && Style && PosadkaLineup::ClassicStyle(Version);
+        if (!Lineup::Build(Version,Panel,Parts,Storage,Rail ? 0 : Style) ||
+            (Rail && !SamaraKits::Apply(Version,Panel,Style,Parts,Storage)))
 #endif
         {
             std::cerr<<"Failed version "<<Version<<" panel "<<Panel<<" file "<<File<<std::endl;

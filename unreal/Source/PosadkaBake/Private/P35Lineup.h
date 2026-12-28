@@ -37,6 +37,7 @@
 #include "P35FenderCrown.h"
 #include "P35BumperForm.h"
 #include "P35BodyContour.h"
+#include "P35ClassicRails.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -238,8 +239,9 @@ inline bool BeforeContour(int Id,int Panel,std::vector<FSection>& Parts,std::vec
 inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
 {
     if (!BeforeContour(Id,Panel,Parts,Storage,Style)) return false;
-    if (Panel< -1 || Panel>14 || Style) return true;
-    return RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
-        BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage);
+    if (Panel< -1 || Panel>14) return true;
+    if (!Style && !(RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
+        BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage))) return false;
+    return !PosadkaLineup::ClassicStyle(Id) || ClassicRails::Fit(Id,Panel,Parts,Storage);
 }
 }

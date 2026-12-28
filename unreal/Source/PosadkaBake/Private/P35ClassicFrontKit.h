@@ -420,7 +420,7 @@ struct Apron
             const auto Field=[&](double Y,double Z,double D,Finish F){return At(Y,Z,D,F);};
             for (int S:{-1,1})
             {
-                Case(M,Field,S*43.,45.6,4.03,3.1,.58,-14.5,.29,Graphite,Aluminium,1);
+                Case(M,Field,S*43.,45.6,4.03,3.1,.58,-7.72,.29,Graphite,Aluminium,1);
                 for (double Y:{35.4,68.42})
                 {
                     Case(M,Field,S*Y,45.55,.75,.75,.71,1.04,1.33,Black,Nickel,1);
