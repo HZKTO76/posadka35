@@ -1077,7 +1077,7 @@ public:
         const Point Cover=I==1 ? Point{100.*R.Z+32.,90.,BodyPlate() ? 10. : 32.} : Point{};
         // Учитываем закруглённые концы бампера и утопленную часть арки.
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
-            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover);
+            [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);},Cover,I==1 && !BodyPlate());
     }
 private:
     bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)

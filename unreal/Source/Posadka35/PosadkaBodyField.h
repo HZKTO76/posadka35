@@ -160,59 +160,6 @@ private:
         for (double& V:Out.Lift) V*=Lift;
     }
 
-    // Пластик подламывается при сжатии, но при растяжении тянет соседние
-    // участки за собой. Кроме рёбер проверяем обе диагонали в плане:
-    // без них угол облицовки может сдвигаться поперёк продольного ребра.
-    // Отношение предельных длин оценочное для сетки деформации.
-    void LimitStrain(const Field& Shared,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
-    {
-        constexpr double Limit=1.31;
-        constexpr Point A{Spacing.X,0.,0.},B{0.,Spacing.Y,0.},C{0.,0.,Spacing.Z};
-        const auto Move=[&](int I,Point P)
-        {
-            // Сохраняем податливость опоры до 15 см относительно каркаса.
-            const auto Anchor=Shared.Texels[I].Vector();
-            const auto D=P-Anchor;
-            Texels[I]=Pack(D.Dot(D)>225. ? Anchor+D*(15./D.Length()) : P);
-        };
-        // Середина поддерживается поперечиной, в том числе под
-        // площадкой номера. Не сдвигаем эти опоры при натяжении края.
-        const auto Fixed=[](int N)
-        {
-            const int Y=N/Width%Depth;
-            return Y>=5 && Y<=10;
-        };
-        const auto Pair=[&](int I,int J,Point Edge)
-        {
-            const auto P=Texels[I].Vector(),Q=Texels[J].Vector();
-            const auto E=Edge+(Q-P);
-            const double S=E.Dot(E),M=Edge.Dot(Edge)*Limit*Limit;
-            if (S<=M) return;
-            const auto V=E*(1.-std::sqrt(M/S));
-            if (!Fixed(I)) Move(I,P+V*(Fixed(J)?1.:.5));
-            if (!Fixed(J)) Move(J,Q-V*(Fixed(I)?1.:.5));
-        };
-        // Два прохода в противоположных направлениях. Исправленные
-        // длины учитываются при последующей проверке ориентации ячеек.
-        for (int Pass=0;Pass<2;++Pass)
-        for (int K=Z0;K<=Z1;++K)
-        for (int J=Y0;J<=Y1;++J)
-        for (int I=X0;I<=X1;++I)
-        {
-            const int X=Pass ? X1+X0-I:I,Y=Pass ? Y1+Y0-J:J,Z=Pass ? Z1+Z0-K:K;
-            if (Y>=5 && Y<10) continue;
-            const int N=Offset(X,Y,Z);
-            if (X<X1) Pair(N,N+1,A);
-            if (Y<Y1) Pair(N,N+Width,B);
-            if (Z<Z1) Pair(N,N+Width*Depth,C);
-            if (X<X1 && Y<Y1)
-            {
-                Pair(N,N+Width+1,A+B);
-                Pair(N+1,N+Width,B-A);
-            }
-        }
-    }
-
     // Локальное укорочение между соседними сечениями, без жёсткого
     // переноса и поворота. Залом крыла и загиб кромки у крепления бампера.
     void Crease(Point& D,Point P,int I,int X) const
@@ -258,12 +205,67 @@ private:
                                       std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
         Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
     }
+    // Облицовка подламывается при сжатии, но при растяжении тянет соседние
+    // участки за собой. Кроме рёбер проверяем обе диагонали в плане:
+    // без них угол облицовки может сдвигаться поперёк продольного ребра.
+    // Отношение предельных длин оценочное для сетки деформации.
+    void LimitStrain(const Field& Shared,bool PlateSeat,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    {
+        constexpr double Limit=1.31;
+        constexpr Point A{Spacing.X,0.,0.},B{0.,Spacing.Y,0.},C{0.,0.,Spacing.Z};
+        const auto Move=[&](int I,Point P)
+        {
+            // Сохраняем податливость опоры до 15 см относительно каркаса.
+            const auto Anchor=Shared.Texels[I].Vector();
+            const auto D=P-Anchor;
+            Texels[I]=Pack(D.Dot(D)>225. ? Anchor+D*(15./D.Length()) : P);
+        };
+        // Для номера на облицовке оставляем опоры под самой площадкой
+        // и ближайшим рядом ячеек под её кромками. У узкого бруса классики
+        // номер закреплён на фартуке и не может удерживать сам брус.
+        constexpr int SeatStart=int((100.-26.)/Spacing.Y);
+        constexpr int SeatEnd=Depth-1-SeatStart;
+        const auto Fixed=[PlateSeat](int N)
+        {
+            const int Y=N/Width%Depth;
+            return PlateSeat && Y>=SeatStart && Y<=SeatEnd;
+        };
+        const auto Pair=[&](int I,int J,Point Edge)
+        {
+            const auto P=Texels[I].Vector(),Q=Texels[J].Vector();
+            const auto E=Edge+(Q-P);
+            const double S=E.Dot(E),M=Edge.Dot(Edge)*Limit*Limit;
+            if (S<=M) return;
+            const auto V=E*(1.-std::sqrt(M/S));
+            if (!Fixed(I)) Move(I,P+V*(Fixed(J)?1.:.5));
+            if (!Fixed(J)) Move(J,Q-V*(Fixed(I)?1.:.5));
+        };
+        // Два прохода в противоположных направлениях. Исправленные
+        // длины учитываются при последующей проверке ориентации ячеек.
+        for (int Pass=0;Pass<2;++Pass)
+        for (int K=Z0;K<=Z1;++K)
+        for (int J=Y0;J<=Y1;++J)
+        for (int I=X0;I<=X1;++I)
+        {
+            const int X=Pass ? X1+X0-I:I,Y=Pass ? Y1+Y0-J:J,Z=Pass ? Z1+Z0-K:K;
+            if (PlateSeat && Y>=SeatStart && Y<SeatEnd) continue;
+            const int N=Offset(X,Y,Z);
+            if (X<X1) Pair(N,N+1,A);
+            if (Y<Y1) Pair(N,N+Width,B);
+            if (Z<Z1) Pair(N,N+Width*Depth,C);
+            if (X<X1 && Y<Y1)
+            {
+                Pair(N,N+Width+1,A+B);
+                Pair(N+1,N+Width,B-A);
+            }
+        }
+    }
+
     // Ограничение объёма у углов деформированной ячейки облицовки.
     // Три ребра от угла задают ориентированный объём. Его градиент
     // распределяет поправку между четырьмя узлами без переноса центра.
-    void KeepOrientation(const Field& Shared,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    void KeepOrientation(int X0,int X1,int Y0,int Y1,int Z0,int Z1)
     {
-        LimitStrain(Shared,X0,X1,Y0,Y1,Z0,Z1);
         constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
         constexpr double Margin=.08*Reference,Limit=.125*Reference;
         // Каждый узел зависит лишь от себя и шести соседей. После первого
@@ -474,7 +476,7 @@ public:
 
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
     // только участок листа с запасом на фильтрацию и производные на границе.
-    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,Point Protect={})
+    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,Point Protect={},bool PlateSeat=false)
     {
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
         Texels=Shared.Texels;
@@ -498,9 +500,11 @@ public:
             // Узлы за пределами облицовки нужны только для фильтрации.
             // Не переносим смятие этих пустых ячеек на видимые кромки.
             const Point A=Center-Protect-Location(0,0,0),B=Center+Protect-Location(0,0,0);
-            KeepOrientation(Shared,std::max(X0,int(std::floor(A.X/Spacing.X))),std::min(X1,int(std::ceil(B.X/Spacing.X))),
-                            std::max(Y0,int(std::floor(A.Y/Spacing.Y))),std::min(Y1,int(std::ceil(B.Y/Spacing.Y))),
-                            std::max(Z0,int(std::floor(A.Z/Spacing.Z))),std::min(Z1,int(std::ceil(B.Z/Spacing.Z))));
+            const int L=std::max(X0,int(std::floor(A.X/Spacing.X))),R=std::min(X1,int(std::ceil(B.X/Spacing.X)));
+            const int Front=std::max(Y0,int(std::floor(A.Y/Spacing.Y))),Back=std::min(Y1,int(std::ceil(B.Y/Spacing.Y)));
+            const int Bottom=std::max(Z0,int(std::floor(A.Z/Spacing.Z))),Top=std::min(Z1,int(std::ceil(B.Z/Spacing.Z)));
+            LimitStrain(Shared,PlateSeat,L,R,Front,Back,Bottom,Top);
+            KeepOrientation(L,R,Front,Back,Bottom,Top);
             // Внешние ряды поля лежат за габаритами машины. Ограничиваем
             // удлинение вспомогательных узлов после коррекции объёма.
             for (int Y:{0,Depth-1})
