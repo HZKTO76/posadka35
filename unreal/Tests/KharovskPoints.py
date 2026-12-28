@@ -42,8 +42,9 @@ def sub(a, b):
     return a[0]-b[0], a[1]-b[1]
 
 
-def sections(tile):
-    raw = (ref.DATA/"meshes"/(tile["mesh"]+".p35")).read_bytes()
+def sections(tile, meshes=None):
+    folder = ref.DATA/"meshes" if meshes is None else meshes
+    raw = (folder/(tile["mesh"]+".p35")).read_bytes()
     magic, version, n = struct.unpack_from("<4sII", raw)
     if magic != b"P35M" or version != 1:
         raise ValueError("expected P35M version 1")

@@ -1691,6 +1691,41 @@ void APosadkaMode::CheckWorld()
         Error = TEXT("Не загружен каталог наклеек мастерской");
         return;
     }
+    // Молодёжная, конец дороги 151. Сначала опора на настоящей плитке,
+    // затем объём кузова. Отсутствие коллизии всей улицы не означает успех.
+    {
+        const FVector End205(-157730.,-125080.,0.);
+        const FVector Along=FVector(-1240.,830.,0.).GetSafeNormal();
+        const FVector Across(Along.Y,-Along.X,0.);
+        Stream(End205,true);
+        if (!Error.IsEmpty()) return;
+        const auto* Pavement=FindModel(TEXT("city_96"));
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaMolodezhnaya),true,Car);
+        const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+        FHitResult Hit;
+        for (const double Longitudinal : {-900.,-400.,-100.})
+            for (const double Lateral : {-175.,0.,175.})
+            {
+                const FVector P=End205+Along*Longitudinal+Across*Lateral;
+                const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit,P+FVector(0.,0.,200.),
+                    P+FVector(0.,0.,90.),Static,Params);
+                const auto* Floor=Found ? Cast<UStaticMeshComponent>(Hit.GetComponent()) : nullptr;
+                if (!Pavement || !Floor || Floor->GetStaticMesh()!=Pavement ||
+                    Hit.ImpactPoint.Z<120. || Hit.ImpactPoint.Z>145. || Hit.ImpactNormal.Z<.9)
+                {
+                    Error=FString::Printf(TEXT("Молодёжная, узел 205. Нет опоры в точке %.0f, %.0f"),P.X,P.Y);
+                    return;
+                }
+            }
+        const FVector Centre=End205+FVector(0.,0.,245.);
+        const auto Box=FCollisionShape::MakeBox(FVector(200.,110.,85.));
+        if (GetWorld()->SweepSingleByObjectType(Hit,Centre-Along*800.,Centre-Along*200.,
+            Along.Rotation().Quaternion(),Static,Box,Params))
+        {
+            Error=FString::Printf(TEXT("Молодёжная, узел 205. Перекрыт проезд на %.0f см"),Hit.Distance);
+            return;
+        }
+    }
     const auto& Starts = Data->GetArrayField(TEXT("starts"));
     for (int32 I = -1; I < Starts.Num(); ++I)
     {
