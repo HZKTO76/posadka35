@@ -178,6 +178,14 @@ struct Shell : Niva::Car
                 return P;
             });
         }
+        // Задняя стенка передней облицовки составная. Глубокая часть
+        // подкрылка закреплена в арке и остаётся с крылом при отрыве.
+        Grid(Barrel,2,36,Forward*-1.,[&](double U,double T)
+        {
+            const double Z=std::lerp(LowLip(false),UpperLip(false),T);
+            const double Inset=std::lerp(FrontReturn(Z,LowLip(false))+.22,11.,U);
+            return Corner(false,S,1.,Z)-Right*(S*Inset)+Forward*(.38+.64*U);
+        });
         const auto Repeater=[&](double U,double V,double D)
             {return Skin(S,94.+4.5*Round(U),74.+2.03*Round(V),D);};
         Ring(Black,Right*S,.84,1.12,.55,.04,Repeater);
@@ -865,6 +873,11 @@ struct Shell : Niva::Car
 
     static double UpperLip(bool Back) {return Back ? 59. : 52.;}
     static double LowLip(bool Back) {return Back ? 24. : 20.;}
+    static double FrontReturn(double Z,double Base)
+    {
+        // Подвороты нижней и верхней кромок имеют глубину 56 и 16,6 мм.
+        return std::lerp(5.6,1.66,Smooth(Base,Base+9.,Z));
+    }
     static Vec Skirt(bool Back,double Q,double Z,double D=0.)
     {
         const double Fall=1.-Smooth(LowLip(Back),33.,Z);
@@ -901,8 +914,12 @@ struct Shell : Niva::Car
             const int S=K ? 1 : -1;
             Grid(Paint,32,36,Right*S,[&](double U,double T)
                 {return Corner(Back,S,U,std::lerp(Base,Top,T));});
-            Grid(Barrel,3,36,N*-1.,[&](double U,double T)
-                {return Corner(Back,S,1.,std::lerp(Base,Top,T))-Right*(S*11.*U);});
+            Grid(Barrel,Back ? 3 : 1,36,N*-1.,[&](double U,double T)
+            {
+                const double Z=std::lerp(Base,Top,T);
+                const double Depth=Back ? 11. : FrontReturn(Z,Base);
+                return Corner(Back,S,1.,Z)-Right*(S*Depth*U);
+            });
             for (int L:{0,1})
                 Grid(L ? Paint : Dark,32,4,Up*(L ? 1 : -1),[&](double U,double T)
                 {

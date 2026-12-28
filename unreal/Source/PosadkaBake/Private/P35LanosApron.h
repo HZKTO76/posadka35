@@ -100,8 +100,12 @@ struct Kit : Lanos::Shell
                 });
         }
         for (int S:{-1,1})
-            Grid(Barrel,3,34,Normal*-1.,[&](double U,double V)
-                {return Cheek(S,1.,std::lerp(Base,Top,V))-Right*(11.*S*U);});
+            Grid(Barrel,Back ? 3 : 1,34,Normal*-1.,[&](double U,double V)
+            {
+                const double Z=std::lerp(Base,Top,V);
+                const double Depth=Back ? 11. : FrontReturn(Z,Base);
+                return Cheek(S,1.,Z)-Right*(Depth*S*U);
+            });
     }
     double Chin() const {return Sport ? 19.9 : 21.1;}
     void Spoiler()
