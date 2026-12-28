@@ -1,5 +1,6 @@
 // Автономная проверка установки и hit-test. Данные поступают из настоящего world.json через unreal-style.mjs.
 #include "../Source/Posadka35/PosadkaCard.h"
+#include "../Source/Posadka35/PosadkaEstateParts.h"
 #include "../Source/Posadka35/PosadkaGarageSave.h"
 #include <cassert>
 #include <iomanip>
@@ -16,6 +17,25 @@ static int Number(const Catalog& C, const std::string& Id)
 {
     assert(C.Find(Id));
     return int(C.Find(Id)-C.Slots.data());
+}
+
+static void CheckSplitters(const Catalog& C)
+{
+    auto Parts=C.Installed;
+    const auto& Options=C.Find("splitter")->Options;
+    assert(Options.size()==6 && C.Find("fbumper")->Options.size()==8);
+    for (int B=0;B<8;++B)
+    for (int S=0;S<6;++S)
+    {
+        Parts.at("fbumper")=B;
+        Parts.at("splitter")=S;
+        const auto& Name=FittedMesh(Options[S],Parts);
+        const auto Mesh=PosadkaEstate::SplitterMesh(Name,B);
+        if (S==5 || (!S && (B==2 || B==5))) assert(Mesh.empty());
+        else if (!B) assert(Mesh==Options[S].Mesh && PosadkaEstate::SharedSplitter(Mesh));
+        else if (!S || B==1 || B==7) assert(Mesh==Options[S].Mesh+"_low");
+        else assert(Mesh==Name && Name.find("_fit")!=std::string::npos);
+    }
 }
 
 static void CheckFleet(Catalog C)
@@ -77,7 +97,8 @@ static void CheckFleet(Catalog C)
         assert(Has("Обвес доступен на «Ниве»")==((I==16 || I==18) && Paint));
         assert(Has("Обвесы доступны на «Тройке»")==(I==20 && Paint));
         assert(Has("Обвесы доступны на Lanos")==(I==22 && Paint));
-        assert(Has("Обвесы доступны на Matiz")==((I==19 || I==21) && Paint));
+        assert(Has("Обвесы доступны на Tico SX")==(I==21 && Paint));
+        assert(Has("Обвесы доступны на Matiz")==(I==19 && Paint));
         assert(Has("Обвесы доступны на «Шестёрке»")==(I==2 && Paint));
         assert(Has("Обвесы доступны на «Приоре»")==(I==5 && Paint));
         assert(Has("Обвесы доступны на «Калине»")==((I==6 || I==7) && Paint));
@@ -751,7 +772,7 @@ int main(int Argc, char** Argv)
         }
         return 0;
     }
-    if (Argc==1) { CheckFleet(C); Check(C); CheckPairs(C); CheckPins(C); CheckGallery(C); CheckSave(C); return 0; }
+    if (Argc==1) { CheckSplitters(C); CheckFleet(C); Check(C); CheckPairs(C); CheckPins(C); CheckGallery(C); CheckSave(C); return 0; }
     if (Argc<4) return 2;
     if (Argc>7)
     {

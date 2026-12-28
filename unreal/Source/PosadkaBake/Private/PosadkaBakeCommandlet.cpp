@@ -450,6 +450,13 @@ static bool Bake(const FString& File,int32& SplitCount)
         return false;
     }
     if (Restyle) Coachwork::MarkGlass(Sections,Shaped);
+    // До подъёма к штатному фартуку сохраняем исходную посадку для
+    // низких бамперов, использующих ту же деталь из каталога.
+    if (!Model && PosadkaEstate::SharedSplitter(WheelName))
+    {
+        const auto Low=PosadkaEstate::SplitterMesh(WheelName,1);
+        if (!SaveMesh(UTF8_TO_TCHAR(Low.c_str()),0,Sections)) return false;
+    }
     if (Restyle && !Lineup::Build(Model,Model ? -1 : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Shaped)) return false;
     if (!BakeMounts(TCHAR_TO_UTF8(*Name),Sections,[&](bool Second,const auto& Half)
     {

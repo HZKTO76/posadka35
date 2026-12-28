@@ -201,7 +201,7 @@ void Validate(const Catalog& Source)
 void Capacity(const Catalog& Source)
 {
     FleetWheels F;
-    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,10,11,12,13,14,15,16,21,23})
+    for (int Id:{1,2,3,4,5,6,Niva,Matiz,7,10,11,12,13,14,15,16,21,22,23})
     {
         Init(F,Source,Id);
         auto& C=F.Menu;
@@ -211,7 +211,9 @@ void Capacity(const Catalog& Source)
         F.Commit();
     }
     const auto Max=F.Encode();
-    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1450 && Max.size()<=FleetWheels::MaxBytes);
+    assert(Max.starts_with("P35WHEELS 7\n") && Max.size()>1490 && Max.size()<=FleetWheels::MaxBytes);
+    assert(Max.find("samara tico 2 2 2\n")!=Max.npos && Max.find("headlights tico 2\n")!=Max.npos);
+    assert(Max.find("spoiler tico")==Max.npos && Max.find("spoiler lanos")==Max.npos);
     assert(Max.find("samara lanos 2 2 2\n")!=Max.npos && Max.find("headlights lanos 2\n")!=Max.npos);
     FleetWheels Copy;
     assert(Copy.Restore(Max) && Copy.Encode()==Max);

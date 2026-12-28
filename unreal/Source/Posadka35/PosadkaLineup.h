@@ -62,10 +62,10 @@ inline constexpr bool ClassicSedan(int Id) { return Id==10 || Id==11; }
 inline constexpr bool ClassicStyle(int Id) { return Id==Klassik || Id==Troyka || ClassicSedan(Id); }
 inline constexpr bool SamaraRim(int Id) { return Samara(Id) || Samara2(Id) || TenFamily(Id) || Id==Kalina; }
 // У 2106, 2109, 2114, 2170 и 1118 сменный импорт заменяет исходные точки крепления.
-// Производные кузова и Lanos по-прежнему используют свои панели.
+// Производные кузова, включая Tico и Lanos, по-прежнему используют свои панели.
 inline constexpr bool SamaraKit(int Id,bool FactoryShell=true)
 {
-    if (Id==Lanos) return true;
+    if (Id==Tico || Id==Lanos) return true;
     if (ClassicStyle(Id)) return Id!=Klassik || FactoryShell;
     return SamaraRim(Id) && (FactoryShell || (Id!=SamaraBase && Id!=Torp && Id!=Kalina && Id!=Priora));
 }

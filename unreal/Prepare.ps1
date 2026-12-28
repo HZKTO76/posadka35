@@ -535,18 +535,20 @@ foreach ($Hub in 'vaz','daewoo','lanos','niva') {
 foreach ($Panel in $PanelNames) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Panel.uasset")
 }
-# Lanos использует свои панели и колёса даже при замене torp внешней моделью.
-foreach ($Index in 0..14) {
-    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_panel_lanos_$Index.uasset")
-}
-foreach ($Side in 'l','r') {
-    foreach ($Item in 'tyre','rim0','rim1','rim2','rim3') {
-        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_stock_lanos_${Item}_$Side.uasset")
+# Обе пятидверки используют собственные панели, колпаки и шины.
+foreach ($Hatch in 'tico','lanos') {
+    foreach ($Index in 0..14) {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_panel_${Hatch}_$Index.uasset")
+    }
+    foreach ($Side in 'l','r') {
+        foreach ($Item in 'tyre','rim0','rim1','rim2','rim3') {
+            [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_stock_${Hatch}_${Item}_$Side.uasset")
+        }
     }
 }
-foreach ($CarType in 'klassik','vaz2103','granit','partner','vaz21099','vaz2110','vaz2105','vaz2107','lanos') {
+foreach ($CarType in 'klassik','vaz2103','granit','partner','vaz21099','vaz2110','vaz2105','vaz2107','tico','lanos') {
     if ($CarType -in 'granit','partner' -and (Test-Path -LiteralPath "$Data\${CarType}_source.json")) { continue }
-    $PanelsToCheck = if ($CarType -eq 'lanos') { 2,3,5,6,7 }
+    $PanelsToCheck = if ($CarType -in 'tico','lanos') { 2,3,5,6,7 }
         elseif ($CarType -in 'klassik','vaz2103','vaz2105','vaz2107') { 2,3,5,6,7,14 }
         else { 14 }
     foreach ($Style in 1,2) {
@@ -574,6 +576,9 @@ foreach ($Type in 'steel','alloy') {
     }
 }
 foreach ($Mesh in $Expected) {
+    if ($Mesh -cmatch '^mod_splitter_[0-4]$') {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_${Mesh}_low.uasset")
+    }
     if ($Mesh -cmatch '^mod_(mirror|platebg|plateframe)_') {
         foreach ($Suffix in 'a','b') {
             [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_${Mesh}_$Suffix.uasset")

@@ -7,6 +7,8 @@
 #include "P35TroykaFront.h"
 #include "P35LanosNose.h"
 #include "P35LanosApron.h"
+#include "P35TicoNose.h"
+#include "P35TicoApron.h"
 #include "P35SamaraRearKit.h"
 #include "P35SamaraGrille.h"
 #include "P35TorpFrontKit.h"
@@ -34,6 +36,9 @@ inline bool Apply(int Id,int Panel,int Style,std::vector<FSection>& Parts,std::v
     if (!Style) return true;
     const auto* Slot=PosadkaSamara::ForPanel(Id,Panel);
     if (!Slot || Style<0 || Style>=Slot->Count) return false;
+    if (Id==PosadkaLineup::Tico)
+        return Panel==2 || Panel==3 ? TicoApron::Apply(Panel,Style,Parts,Storage) :
+            TicoNose::Apply(Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Lanos)
         return Panel==2 || Panel==3 ? LanosApron::Apply(Panel,Style,Parts,Storage) :
             LanosNose::Apply(Panel,Style,Parts,Storage);

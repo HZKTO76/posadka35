@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Posadka35/PosadkaLineup.h"
+#include "../../Posadka35/PosadkaEstateParts.h"
 #include "P35Vintage.h"
 #include "P35Samara.h"
 #include "P35Niva.h"
@@ -135,6 +136,7 @@ inline int WorkshopPanel(std::string_view Name)
     if (Name=="mod_taillight_0") return 15;
     if (Name=="mod_exhaust_0") return 16;
     if (Name=="mod_diffuser_0") return 17;
+    if (PosadkaEstate::SharedSplitter(Name)) return 18;
     for (int I=0;I<int(std::size(Files));++I) if (Name==Files[I]) return I;
     return -2;
 }
@@ -145,6 +147,8 @@ inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<F
     if (Style && !Trail && Id!=PosadkaLineup::Matiz &&
         !(PosadkaLineup::SamaraKit(Id) && PosadkaSamara::ForPanel(Id,Panel))) return false;
     if (Panel==-2) return !Style;
+    if (!Id && Panel==18)
+        return !Parts.empty() && Parts.size()==Storage.size() && EarlyClassic::FitSplitter(Storage);
     if (!Id && Panel>=15 && Panel<=17) return EarlyClassic::Apply(0,Panel,Parts,Storage);
     if (Id<0 || Id>=PosadkaLineup::Count || Panel< -1 || Panel>14 || Parts.size()!=Storage.size()) return false;
     if (Id==PosadkaLineup::Kalina)
@@ -153,7 +157,8 @@ inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<F
         return Troyka::Build(Panel,Parts,Storage) && ClassicGlass::Apply(Id,Panel,Parts,Storage) &&
             SamaraKits::Apply(Id,Panel,Style,Parts,Storage) &&
             (Panel>0 || Windscreen::Attach(Id,Parts,Storage,ClassicGlass::Front));
-    if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Tico)
+        return Tico::Build(Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Lanos)
         return Lanos::Build(Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Matiz)

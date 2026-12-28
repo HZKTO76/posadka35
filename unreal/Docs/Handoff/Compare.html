@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Посадка 35 · Передний левый угол</title><style>
+*{box-sizing:border-box}body{background:#12171d;color:#f3f6f7;font:17px/1.48 Arial,sans-serif;margin:0 auto;padding:24px;max-width:1240px}
+header,nav,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}header{padding-bottom:12px;border-bottom:1px solid #404950;font-size:15px;letter-spacing:.04em}header b{color:#fcb75b}h1{font-size:clamp(25px,4vw,44px);margin:12px 0 6px;letter-spacing:-.03em;line-height:1.13}p{margin:.5em 0;color:#c2ccd3}a{color:inherit}strong,.hot{color:#9ae7db}.line{font-size:16px;margin:14px 0 8px;font-weight:700}
+button{border:1px solid #50616c;cursor:pointer;font:inherit;font-size:15px;border-radius:8px;background:#1c242c;color:#dae1e6;padding:9px 12px}button[aria-pressed=true]{background:#a2e9dc;color:#0b2630;border-color:#a2e9dc}nav{justify-content:start;gap:8px;margin:18px 0 6px}.controls{display:flex;gap:8px;flex-wrap:wrap}.controls:last-child{margin-left:auto}
+figure{position:relative;margin:0;aspect-ratio:16/9;overflow:hidden;background:#080b0e}img{display:block;width:100%;height:100%;object-fit:contain}figure>img{position:absolute;inset:0}#cut{position:absolute;top:0;bottom:0;width:2px;background:white;box-shadow:0 0 4px #0007;pointer-events:none}#cut:before{content:"‹  ›";position:absolute;top:55%;left:1px;transform:translate(-50%,-50%);width:40px;text-align:center;border-radius:30px;color:#173342;background:white;font-weight:bold;line-height:36px;font-size:22px}input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}figure:focus-within{outline:3px solid #fcb75b}footer{color:#9baab4;font-size:14px;padding-top:13px;margin-top:20px;border-top:1px solid #434b52}section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}h3{font-size:17px;margin:4px 0 9px}
+@media(max-width:700px){body{padding:13px;font-size:15px}header{font-size:12px;gap:6px}.controls:last-child{margin-left:0}button{font-size:14px;padding:7px 9px}section{grid-template-columns:1fr}#cut:before{font-size:17px;width:28px;line-height:28px}.line{font-size:13px;gap:6px}}
+</style><body><header><span>ПОСАДКА 35　/　ТАЗ «САРАЙ»</span><b>Blender, не Unreal</b></header><h1>Косой удар в передний левый угол</h1><p>Скорость 72 км/ч, из них 16 м/с по нормали и 12 м/с вдоль препятствия. Обе версии показаны через 0,5 с после контакта.</p>
+<nav><div class=controls><button id=contact aria-pressed=true>Смятие</button><button id=shape aria-pressed=false>Бампер</button><button id=whole aria-pressed=false>До удара</button></div><div class=controls><button id=wide aria-pressed=true>Вид ¾</button><button id=zoom aria-pressed=false>Фара крупно</button></div></nav>
+<div class=line><span id=lhs></span><strong id=rhs></strong></div>
+<figure id=pair><img id=right alt="Новая версия"><img id=left alt="Исходный вариант"><div id=cut></div><input id=wipe type=range value=35 min=0 max=100 aria-label="Доля левого изображения"></figure>
+<p id=note></p><p>Перетащите разделитель или используйте стрелки на клавиатуре.</p>
+<section><div><h3>Модель до столкновения</h3><figure><img src="case-0.png" alt="Модель до столкновения"></figure></div><div><h3 class=hot>Фото ВАЗ-21041</h3><figure><img src="reference-21041.jpg" alt="Фото ВАЗ-21041"></figure></div></section><footer>Геометрия из проекта и расчёт деформации на C++. Рендер в Blender Cycles. Отрыв деталей, осколки и работу подвески в этих кадрах не показываем. Фотография служит ориентиром для пропорций целого кузова. Источник — <a href="https://commons.wikimedia.org/wiki/File:2006_VAZ_21041_%28%D0%A5W%D0%9A%29_blue_front.jpg">ВАЗ-21041, 2006 · Throwawayacc222 / Wikimedia Commons, CC0</a>.</footer>
+<script>
+const images=["case-0.png","case-1.png","case-2.png","case-3.png","case-4.png","case-5.png","apron-before.png","apron-before-detail.png"];
+const el=id=>document.getElementById(id);
+const groups=['contact','shape','whole'],views=['wide','zoom'];
+let mode=0,cam=0;
+function slide(){const pct=el('wipe').value;el('cut').style.left=pct+'%';el('left').style.clipPath='inset(0 '+(100-pct)+'% 0 0)'}
+function show(){
+const n=cam*3;
+const [a,b,l,r,msg]=[
+[n+1,n+2,'Прежний расчёт','С учётом скольжения','При тех же скорости и точке контакта левый угол сильнее уходит назад. В контрольной точке у левой фары продольное смятие выросло с 15,9 до 41,8 см.'],
+[6+cam,n,'До подгонки','После подгонки','Смотрите на нижнюю чёрную кромку под номером. Зазор в центре передка устранён. Лучше всего это видно на общем плане.'],
+[n,n+2,'Целый кузов','После удара','Одна модель до столкновения и через полсекунды после него. При расчёте каркаса учитывается скольжение вдоль препятствия.']
+][mode];
+el('left').src=images[a]; el('right').src=images[b]; el('lhs').textContent=l;el('rhs').textContent=r;el('note').textContent=msg;
+groups.forEach((id,i)=>el(id).setAttribute('aria-pressed',i===mode));views.forEach((id,i)=>el(id).setAttribute('aria-pressed',i===cam));slide()}
+groups.forEach((id,i)=>el(id).onclick=()=>{mode=i;show()});views.forEach((id,i)=>el(id).onclick=()=>{cam=i;show()});
+el('wipe').oninput=slide; show()
+</script></body></html>

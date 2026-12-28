@@ -1,0 +1,84 @@
+# Offline control-flow test only. No UE, Windows binaries, network, or GPU required.
+$ErrorActionPreference = 'Stop'
+$Source = Split-Path -Parent $PSScriptRoot
+$Tmp = Join-Path ([IO.Path]::GetTempPath()) ("P35 packaging " + [guid]::NewGuid().ToString('N'))
+$Tools = Join-Path $Tmp 'Engine/Build/BatchFiles'
+[void][IO.Directory]::CreateDirectory($Tools)
+
+# Replace only the external batch entrypoint in a fresh copy, so this works on Linux too.
+$Script = [IO.File]::ReadAllText((Join-Path $Source 'BuildWindows.ps1')).Replace('RunUAT.bat','Fixture.ps1')
+$Build = Join-Path $Tmp 'BuildWindows.ps1'
+[IO.File]::WriteAllText($Build, $Script)
+Copy-Item -LiteralPath (Join-Path $Source 'Play-RX6600.cmd') -Destination $Tmp
+@'
+param($Engine, [switch]$Smoke)
+if ($Smoke.IsPresent -eq $Only) { throw 'Unexpected editor smoke mode.' }
+if ($Fault -eq 'import') { throw 'Fixture import failed' }
+'@ | Set-Content -LiteralPath (Join-Path $Tmp 'Prepare.ps1')
+@'
+if ($Only) { throw 'Unexpected packaged game launch.' }
+if ($Fault -eq 'launch') { return 7 }
+[IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK')
+return 0
+'@ | Set-Content -LiteralPath (Join-Path $Tmp 'Invoke-PosadkaProcess.ps1')
+@'
+foreach ($Flag in 'BuildCookRun','-platform=Win64','-prereqs','-cook','-pak','-iostore','-archive') {
+    if ($args -notcontains $Flag) { throw "Missing option $Flag" }
+}
+if ($Fault -eq 'uat') { exit 7 }
+$Stage = Join-Path ($args[-1] -replace '^-archivedirectory=', '') 'Windows'
+foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
+    'Posadka35/Content/Paks/game.pak','Posadka35/Content/Paks/game.utoc','Posadka35/Content/Paks/game.ucas',
+    'Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','Engine/Binaries/runtime.dll',
+    'Manifest.txt','Posadka35/Saved/private.txt','Posadka35/Binaries/game.pdb','Engine/debug.log') {
+    $Path = Join-Path $Stage $Name
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    $Data = if ($Fault -and $Name.EndsWith($Fault)) { '' } else { 'synthetic test only' }
+    [IO.File]::WriteAllText($Path, $Data)
+}
+exit 0
+'@ | Set-Content -LiteralPath (Join-Path $Tools 'Fixture.ps1')
+
+function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '') {
+    $Output = Join-Path $Tmp ([guid]::NewGuid().ToString('N'))
+    $Failure = ''
+    try { & $Build -Engine $Tmp -Output $Output -PackageOnly:$Only }
+    catch { $Failure = $_.Exception.Message }
+    if ($Expected) {
+        if (-not $Failure.Contains($Expected)) { throw "For $Fault expected $Expected but saw '$Failure'." }
+    } elseif ($Failure) { throw $Failure }
+    $Files = @(if (Test-Path -LiteralPath $Output) { Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.zip' })
+    if ($Fault -or -not $Only) {
+        if ($Files.Count) { throw 'Unexpected published ZIP.' }
+        return
+    }
+    if ($Files.Count -ne 1) { throw 'Expected one completed ZIP.' }
+    $File = $Files[0]
+    $Metadata = Get-Content -Raw -LiteralPath (Join-Path $File.DirectoryName 'package.json') | ConvertFrom-Json
+    $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
+    try {
+        if ($Zip.Entries.Count -ne 8 -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
+            -not $Zip.GetEntry('Windows/Play-RX6600.cmd') -or
+            -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/game.ucas')) { throw 'Unexpected ZIP payload.' }
+        $Size = ($Zip.Entries | Measure-Object -Property Length -Sum).Sum
+        if ($Metadata.combinedBytes -ne ($Size + $File.Length) -or $Metadata.extractedBytes -ne $Size -or
+            $Metadata.downloadBytes -ne $File.Length -or $Metadata.sha256 -ne (Get-FileHash -LiteralPath $File.FullName).Hash) {
+            throw 'Invalid sizes or checksum.'
+        }
+    } finally { $Zip.Dispose() }
+}
+try {
+    [void][IO.Directory]::CreateDirectory((Join-Path $Tmp 'Saved/Logs'))
+    Test-Package $true
+    Test-Package $false
+    Test-Package $false launch 'smoke test failed'
+    Test-Package $true import 'Fixture import failed'
+    Test-Package $true uat 'BuildCookRun failed'
+    Test-Package $true 'Posadka35.exe' 'Missing executable'
+    Test-Package $true '.ucas' 'Missing .ucas'
+    Test-Package $true 'PrereqSetup_x64.exe' 'Missing Win64 prerequisites'
+    Write-Host 'Win64 fixture passed: default, package-only and six failure paths.'
+} finally {
+    # Only our newly generated synthetic fixture.
+    [IO.Directory]::Delete($Tmp, $true)
+}

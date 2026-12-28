@@ -127,6 +127,8 @@ static void Crossing(int I,int J)
     assert(Resolve(A,I,{},B,C));
     Near(C.Closing,6.);
     Near(B.SlideY,11.);
+    Near(C.Player.Slip,11.);
+    Near(C.Other.Slip,11.);
     Near(C.Other.Point.X,-E.Y*.01+.025);
     Near(C.Other.Point.Z,-.45);
     Near(C.Other.Normal.X,1.);
@@ -295,7 +297,7 @@ static void Pursuit(const std::string& Runtime)
         const std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(File),{});
         assert(Shell[I].Load(Bytes,Spec.Kg));
         const auto& P=Patch[I];
-        Shell[I].Hit(P.Point,P.Normal,P.Speed,C.Width);
+        Shell[I].Hit(P.Point,P.Normal,P.Speed,C.Width,P.Slip);
         Parts[I].Hit(Models[I],P.Point,P.Normal,P.Speed,C.Width,P.Slip);
     }
     // Первые 125 мс после удара. Штатные панели модели, а не общая шкала урона.

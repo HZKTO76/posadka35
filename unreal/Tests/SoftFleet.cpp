@@ -25,7 +25,7 @@ static void Crash(Body& Shell, Field& F, const PosadkaDamage::Scenario& S)
     Clear(Shell,F);
     const auto Local=[](Point P){return PosadkaSoft::Vec{P.X,P.Y,P.Z};};
     const auto UE=[](Point P){return Point{P.Z,-P.X,P.Y};};
-    Shell.Hit(Local(S.Centre),Local(S.Normal),S.Speed,S.Radius);
+    Shell.Hit(Local(S.Centre),Local(S.Normal),S.Speed,S.Radius,S.Slip);
     F.Scratch(Local(S.Centre),Local(S.Normal),S.Slip,S.Speed,S.Radius);
     assert(Shell.Active());
     for (int Frame=0;Frame<30 && Shell.Active();++Frame)
@@ -43,6 +43,42 @@ static void Crash(Body& Shell, Field& F, const PosadkaDamage::Scenario& S)
     Shell.Step(.1);
     assert(F.Update(Shell.Positions()) && F.At(Contact).Dot(Normal)==Dent);
     std::cout<<"  "<<Dent;
+}
+
+// Центр передка, одинаковое сближение, противоположное скольжение.
+// Проверяем остаточные смещения самих узлов, до добавления следов на краске.
+static void Oblique(Body& Shell)
+{
+    constexpr int Row=Field::NX*Field::NY;
+    const auto& Rest=Shell.Rest();
+    for (const double Slip:{-12.,12.,40.})
+    {
+        Shell.Reset();
+        const bool Graze=Slip==40.;
+        Shell.Hit({0.,.58,Rest.back().Z},{0.,0.,-1.},Graze ? 1.6 : 16.,.16,Slip);
+        assert(Shell.Active());
+        Shell.Step(.5);
+        assert(!Shell.Active());
+        double Left=0.,Right=0.,Side=0.;
+        for (int I=0;I<Field::Count;++I)
+        {
+            const auto D=Shell.Positions()[I]-Rest[I];
+            assert(D.Squared()<(Graze ? .05*.05 : 2.25*2.25));
+            if (I<Field::Count-Row) continue;
+            // Средний ход двух внешних колонок по краям бампера.
+            if (I%Field::NX<2) Right-=D.Z/(Field::NY*2);
+            if (I%Field::NX>=Field::NX-2) Left-=D.Z/(Field::NY*2);
+            Side-=D.X/Row;
+        }
+        if (Graze) assert(Shell.BrokenBeams()==0);
+        else
+        {
+            // Положительное скольжение при нормали -Z уводит металл вправо (-X).
+            assert(Slip>0. ? Right>Left+.10 && Side>.04 : Left>Right+.10 && Side<-.04);
+            assert(Shell.BrokenBeams()>0);
+        }
+    }
+    Shell.Reset();
 }
 
 int main(int Argc,char** Argv)
@@ -71,6 +107,7 @@ int main(int Argc,char** Argv)
         assert(Shell.Load(Data,Car.Kg));
         // У 1118 новый габарит и другая длина свесов исходной решётки.
         if (Model-1==5) PosadkaDamage::Bodies::FitShell(Shell,5);
+        Oblique(Shell);
         assert(F.Init(Shell.Rest()));
         Clear(Shell,F);
         // Слабый удар в передок не должен самопроизвольно сминать короткий
@@ -107,6 +144,7 @@ int main(int Argc,char** Argv)
         const int Base=PosadkaLineup::Cars[Id].Base;
         assert(Garage.Select(Base,Id) && !Garage.Damaged());
         assert(Garage.Shell().BrokenBeams()==0);
+        Oblique(Garage.Shell());
         const double X=PosadkaLineup::Layout(Id).Extent.X*.01;
         Garage.Shell().Hit({-.35,.56,X},{0,0,-1},19.,.32);
         Garage.Shell().Step(.15);
@@ -119,6 +157,7 @@ int main(int Argc,char** Argv)
         Garage.Repair();
         assert(!Garage.Damaged() && Garage.Shell().BrokenBeams()==0);
     }
+    std::cout<<"Oblique and grazing contact OK, "<<PosadkaLineup::Count<<" models\n";
     while (Model>0)
     {
         --Model;

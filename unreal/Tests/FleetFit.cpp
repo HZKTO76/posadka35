@@ -115,8 +115,9 @@ void Framing(const PosadkaStyle::Catalog& Menu,int Id)
 void Review(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const std::filesystem::path& Output)
 {
     using namespace PosadkaStyle;
-    const bool Lanos=Id==PosadkaLineup::Lanos;
-    assert(PosadkaLineup::TenFamily(Id) || Lanos);
+    const bool Tico=Id==PosadkaLineup::Tico,Lanos=Id==PosadkaLineup::Lanos;
+    const bool Daewoo=Tico || Lanos;
+    assert(PosadkaLineup::TenFamily(Id) || Daewoo);
     FleetWheels Wheels;
     assert(Wheels.Init(Source,PosadkaLineup::Cars[Id].Base,Center(Id,false),Center(Id,true),false,false,false,Id));
     auto& C=Wheels.Menu;
@@ -129,22 +130,23 @@ void Review(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const st
         assert(C.IsFitted(Option) && !C.Pending());
     };
     FitPart("kit",Kit);
-    if (Lanos) FitPart("headlights",Kit);
-    FitPart("rims",Lanos || PosadkaLineup::Rim14(Id) ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21));
+    if (Daewoo) FitPart("headlights",Kit);
+    FitPart("rims",Tico ? (Kit==1 ? 8 : 20) : Lanos || PosadkaLineup::Rim14(Id) ? (Kit==1 ? 16 : 18) : (Kit==1 ? 5 : 21));
+    if (Tico) FitPart("rimSize",Kit==1 ? 2 : 3);
     if (Lanos) FitPart("rimSize",Kit==1 ? 3 : 0);
-    FitPart("tyre",Lanos ? Kit : 1);
+    FitPart("tyre",Daewoo ? Kit : 1);
     FitPart("disc",1);
     FitPart("caliper",1);
     C.Close();
     for (const auto& Part:PosadkaSamara::Parts) assert(C.Installed.at(Part.Id)==Kit);
-    const int Height=Lanos ? (Kit==1 ? 143 : 132) : (Kit==1 ? 135 : 120);
-    const int Track=Lanos ? 2 : 0;
+    const int Height=Tico ? (Kit==1 ? 154 : 148) : Lanos ? (Kit==1 ? 143 : 132) : (Kit==1 ? 135 : 120);
+    const int Track=Tico ? 1 : Lanos ? 2 : 0;
     const Setup Tune{{Height,0,Track,Track,3,Kit==1 ? 4 : 5}};
     Motion Ride;
     Ride.Step(FleetFit{Id,&Map},C,Tune,0.,0,true);
-    if (Lanos)
+    if (Daewoo)
     {
-        std::cout<<"Lanos "<<Kit<<" drop "<<Ride.Drop*10<<" / "<<Ride.Limit*10<<" mm"<<std::endl;
+        std::cout<<(Tico ? "Tico " : "Lanos ")<<Kit<<" drop "<<Ride.Drop*10<<" / "<<Ride.Limit*10<<" mm"<<std::endl;
         Verify(Ride,C,Map,Id);
     }
     assert(Ride.Drop==Tune.Drop() && Ride.Limit>Ride.Drop);
@@ -157,7 +159,9 @@ void Review(const PosadkaStyle::Catalog& Source,Fit& Map,int Id,int Kit,const st
         Recipe<<"\n";
     }
     Trace<<std::setprecision(12);
-    for (const auto* Camera:{"0 430 406 151 0 0 71 48","1 -412 465 138 0 0 71 49","2 0 617 78 0 0 72 46"})
+    constexpr const char* Standard[]={"0 430 406 151 0 0 71 48","1 -412 465 138 0 0 71 49","2 0 617 78 0 0 72 46"};
+    constexpr const char* Compact[]={"0 367 346 143 0 0 70 48","1 -351 397 134 0 0 70 49","2 0 524 78 0 0 70 46"};
+    for (const auto* Camera:(Tico ? Compact : Standard))
     {
         Trace<<Camera<<" "<<Ride.Drop<<" "<<Ride.Applied.Pitch();
         for (int K=0;K<4;++K)

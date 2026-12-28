@@ -3,62 +3,72 @@
 #include "P35MatizCabin.h"
 #include "P35Vintage.h"
 #include "P35MatizMotor.h"
+#include "../../Posadka35/PosadkaTicoProfile.h"
 
 namespace PosadkaBake::Tico
 {
 using namespace Niva;
-inline constexpr double FH=101.5,RH=-132.,AZ=26.04,Opening=29.8;
-inline constexpr double APost=64.,BPost=-34.,Last=-164.75,Tip=156.6,Waist=88.,Rail=132.;
+using PosadkaTicoProfile::FH;
+using PosadkaTicoProfile::RH;
+using PosadkaTicoProfile::AZ;
+using PosadkaTicoProfile::Opening;
+using PosadkaTicoProfile::APost;
+using PosadkaTicoProfile::BPost;
+using PosadkaTicoProfile::Last;
+using PosadkaTicoProfile::Tip;
+using PosadkaTicoProfile::Waist;
+using PosadkaTicoProfile::Rail;
+using PosadkaTicoProfile::HatchX;
+using PosadkaTicoProfile::HeaderX;
 inline constexpr Surface Resin{1,0x181a1c,.53f,.19f},Graphite{1,0x0c0d10,.59f,.13f},
     Apricot{1,0xb73801,.23f,.22f},Ruby{1,0x770102,.18f,.25f};
 
 inline double Post(double Z) {return -101.5-13.1*Smooth(56.,78.,Z);}
-inline double Half(double X,double Z)
-{
-    const double D=std::hypot(X-(X<0 ? RH : FH),Z-AZ);
-    const double Lip=1.-Smooth(Opening+.7,Opening+4.8,D);
-    const double Turn=5.6*Smooth(135.,Tip,X)+2.35*Smooth(-154.,Last,X);
-    return 69.+Lip-Turn-3.15*Smooth(43.,20.,Z)-2.6*Smooth(73.,Waist,Z)
-        +.33*Smooth(1.7,.32,std::abs(Z-72.));
-}
-inline double Lid(double U)
-{
-    return Waist-8.4*U-8.75*U*U-1.46*std::pow(U,12.);
-}
-inline double RoofZ(double U,double Q)
-{
-    return 139.5-3.5*std::pow(2.*U-1.,4.)-4.*Q*Q;
-}
-inline double EndX(bool Back,double Q)
-{
-    return Back ? Last+1.72*(1.-Q*Q) : Tip+2.68*(1.-Q*Q)+.51*(1.-std::pow(Q,8.));
-}
+using PosadkaTicoProfile::Half;
+using PosadkaTicoProfile::Lid;
+using PosadkaTicoProfile::RoofZ;
+using PosadkaTicoProfile::EndX;
+using PosadkaTicoProfile::Shoulder;
 inline Vec SealLine(bool Back,double Q,double Z,double D=0.)
 {
     const double K=Back ? Last : Tip;
-    return {EndX(Back,Q)+(Back ? -D : D),Q*Half(K,Z),Z};
+    return {PosadkaTicoProfile::End(Back,Q,Z)+(Back ? -D : D),Q*Half(K,Z),Z};
 }
 inline double Eave(bool Back,double V)
 {
-    return Back ? std::lerp(Last,-148.,V) : std::lerp(APost,20.,V);
+    return Back ? std::lerp(Last,HatchX,V)-2.65*std::sin(Pi*V) :
+                  std::lerp(APost,HeaderX,V)+1.48*std::sin(Pi*V);
 }
+inline double RearPost(double T) {return Post(Waist)+12.2*T;}
 inline double PaneWidth(double X,double T)
 {
-    return std::lerp(Half(X,Waist),56.75,T)+.64*std::sin(T*Pi);
+    // На участке заворота задней стойки ширина меняется в системе
+    // координат стойки. Сечение не переламывается на X = −154 см.
+    const double Run=X-Eave(true,T);
+    return std::lerp(66.4,56.75,T)+.76*std::sin(T*Pi)-
+        2.35*(1.-T)*Smooth(10.75,0.,Run);
 }
 inline Vec Screen(bool Back,double Q,double T,double D=0.)
 {
     const double X=Eave(Back,T),Crown=1.-Q*Q;
-    const double Offset=Back ? 1.72*(1.-T)-1.52*std::sin(Pi*T) :
+    const double Offset=Back ? 1.72*(1.-T)-1.35*std::sin(Pi*T) :
                                 4.45*(1.-T)+2.27*std::sin(Pi*T);
-    return {X+Crown*Offset+(Back ? -D : D),Q*PaneWidth(X,T),
-            std::lerp(Waist,136.-4.*Q*Q,T)+D*(Back ? .21 : .65)};
+    return {X+Crown*Offset+(Back ? Shoulder(Q)*(1.-T)-D : D),Q*PaneWidth(X,T),
+            std::lerp(Waist,136.-4.*Q*Q,T)+D*(Back ? .38 : .65)};
+}
+inline double GateWidth(double T)
+{
+    return std::lerp(54.92,52.7,T)+.48*std::sin(Pi*T);
 }
 
 struct Body : Car
 {
     explicit Body(int K) : Car{false,K} {}
-    static Vec FlankPoint(int S,double X,double Z,double D=0.) {return {X,S*(Half(X,Z)+D),Z};}
+    static Vec FlankPoint(int S,double X,double Z,double D=0.)
+    {
+        const double Turn=2.15*Smooth(79.,Waist,Z)*Smooth(Last+6.,Last,X);
+        return {X+Turn,S*(Half(X,Z)+D),Z};
+    }
     static double Bound(int K,double U,double Z)
     {
         if (K==0) return std::lerp(APost+.18,Tip,U);
@@ -214,85 +224,98 @@ struct Body : Car
     }
     static Vec SideGlass(int S,int K,double U,double V,double D,double Lift)
     {
+        // Кромки двух стёкол и шов двери следуют одной наклонной стойке.
         const bool Outer=D<0.;
-        const double A=4.1+(K==3 ? 1.45 : 0.),B=4.8;
-        const double Round=Outer ? 0. : std::pow(std::abs(2.*U-1.),10.)*(K==1 ? 1.39 : .83);
-        const double T=Outer ? V : std::lerp(A+D+Round,44.-B-D-Round,V)/44.;
-        const double L=K==3 ? Eave(true,T) : (K==1 ? BPost : Post(Waist))+.18;
-        const double R=K==1 ? Eave(false,T) : (K==3 ? Post(Waist) : BPost)-.18;
-        const double I=Outer ? 0. : D+.86*std::pow(2.*V-1.,10.);
+        const double I=Outer ? 0. : .65*D;
+        const double Round=1.19*std::pow(2.*U-1.,10.);
+        const double T=Outer ? V : std::lerp(1.12+I+Round,41.73-I-Round,V)/44.;
+        const double L=K==3 ? Eave(true,T) : (K==1 ? BPost : RearPost(T))+.18;
+        const double R=K==1 ? Eave(false,T) : (K==3 ? RearPost(T) : BPost)-.18;
+        const double Edge=I+1.15*std::pow(2.*V-1.,10.);
         const double X=Outer ? std::lerp(L,R,U) :
-            std::lerp(L+(K==3 ? 7.52 : 3.45)+I,R-(K==1 ? 5.49 : 3.78)-I,U);
-        return {X,S*(PaneWidth(X,T)+Lift),std::lerp(Waist,Rail,T)};
+            std::lerp(L+(K==3 ? 8.62 : 2.67)+Edge,R-(K==1 ? 5.22 : 2.65)-Edge,U);
+        const double Turn=K==3 ? 2.15*(1.-T)*Smooth(L+6.,L,X) : 0.;
+        return {X+Turn,S*(PaneWidth(X,T)+.71*Lift),std::lerp(Waist,Rail,T)};
     }
     void SideFrame(int S,int K)
     {
-        Window(Right*S,24,[&](double U,double V,double D,double Lift)
-            {return SideGlass(S,K,U,V,D,Lift);},Black,16);
-        if (K==1)
+        Window(Right*S,K==3 ? 40 : 64,[&](double U,double V,double D,double Lift)
+            {return SideGlass(S,K,U,V,D,Lift);},Black,40);
+        if (K!=1) return;
+        Grid(Graphite,12,16,Right*S,[&](double U,double V)
         {
-            // Чёрное основание треугольной формы на передней кромке двери.
-            Grid(Graphite,7,10,Right*S,[&](double U,double V)
-            {
-                const double T=(5.1+11.1*V)/44.;
-                const double X=Eave(false,T)-2.95-(1.-V*.91)*12.15*U;
-                return Vec{X,S*(PaneWidth(X,T)+1.05),Waist+T*44.};
-            });
-            Rod({48.,S*64.2,96.55},{42.,S*72.,95.22},1.67,Black,14);
-            Box({41.6,S*73.7,97.96},{7.24,13.82,9.42},Resin,2.64);
-            Box({38.36,S*73.7,97.96},{1.23,12.,7.68},Seal,.58);
-            Box({37.84,S*73.7,97.96},{.55,11.41,7.05},Chrome,.24);
-        }
-        if (K==3)
+            const double T=(1.55+13.7*V)/44.;
+            const double X=Eave(false,T)-3.85-(1.-V*.92)*15.2*U;
+            return Vec{X,S*(PaneWidth(X,T)+.68),Waist+T*44.};
+        });
+        Rod({48.,S*64.2,93.55},{42.,S*72.,94.22},1.67,Black,14);
+        // Закруглённый колпак с отдельными бортиком и утопленным зеркалом.
+        const auto Housing=[&](double U,double X,double R)
         {
-            for (int J=0;J<3;++J)
-            {
-                const double T=.29+.063*J;
-                Grid(Barrel,4,2,Right*S,[&](double U,double V)
-                {
-                    const double H=T+.027*V,X=Eave(true,H)+1.09+4.65*U;
-                    return Vec{X,S*(PaneWidth(X,H)+.32),Waist+H*44.};
-                });
-            }
-        }
+            const double A=U*2.*Pi;
+            const auto Edge=[](double Q){return std::copysign(std::pow(std::abs(Q),.58),Q);};
+            const double Y=Edge(std::cos(A)),Z=Edge(std::sin(A));
+            return Vec{41.6+X+.85*Y,S*(73.7+6.98*R*Y),96.55+R*(4.58*Z+.42*Y)};
+        };
+        Grid(Resin,48,16,Forward,[&](double U,double V)
+        {
+            const double A=1.56*V;
+            return Housing(U,-1.15+5.1*std::sin(A),std::cos(A));
+        });
+        Grid(Seal,48,6,Forward*-1.,[&](double U,double V)
+            {return Housing(U,-1.15-2.23*V,1.-.034*V);});
+        Grid(Black,48,5,Forward*-1.,[&](double U,double V)
+            {return Housing(U,-3.38-.26*std::sin(Pi*V),.966-.126*V);});
+        Grid(Chrome,48,10,Forward*-1.,[&](double U,double V)
+            {return Housing(U,-3.38-.16*V,.84-.83*V);});
     }
     static Vec GlassPoint(bool Back,double U,double V,double D,double Lift)
     {
         const double Q=2.*U-1.;
-        if (D<0.) return Tico::Screen(Back,Q,V,Lift);
-        const double Round=1.62*std::pow(Q,10.);
-        const double T=std::lerp((Back ? 5.3 : 1.8)+D+Round,40.85-D-Round,V)/44.;
+        const double Round=1.55*std::pow(Q,12.);
+        const double I=.78*D;
+        const double T=D<0. ? V*(Back ? .992 : 1.) :
+            std::lerp((Back ? 1.32 : 1.52)+I+Round,41.42-I-Round,V)/44.;
         const double W=PaneWidth(Eave(Back,T),T);
-        const double Inset=Back ? std::lerp(11.,7.77,T) : 4.69;
-        return Tico::Screen(Back,Q*(W-Inset-D-1.34*std::pow(V*2.-1.,10.))/W,T,Lift);
+        const double Edge=Back ? GateWidth(T) : W;
+        const double Inset=D<0. ? 0. : (Back ? 1.38 : 3.26)+I+1.28*std::pow(V*2.-1.,12.);
+        return Tico::Screen(Back,Q*(Edge-Inset)/W,T,Lift);
     }
     void GlassFrame(bool Back)
     {
-        const auto N=Back ? Forward*-1.+Up*.34 : Forward+Up*.91;
-        Window(N,40,[&](double U,double V,double D,double Lift)
-            {return GlassPoint(Back,U,V,D,Lift);},Black,16);
+        const auto N=Back ? Forward*-1.+Up*.46 : Forward+Up*.94;
+        Window(N,96,[&](double U,double V,double D,double Lift)
+            {return GlassPoint(Back,U,V,D,Lift);},Black,52);
         if (Back)
         {
             constexpr Surface Wire{1,0x38241c,.52f,.42f};
-            for (int I=0;I<9;++I)
-                Grid(Wire,32,1,N,[&](double U,double V)
-                    {return GlassPoint(true,.044+.912*U,.11+.094*I+.003*V,2.68,.034);});
-            Box({-150.71,0.,127.64},{3.4,25.,3.15},Red,.81);
+            for (int I=0;I<10;++I)
+                Grid(Wire,52,1,N,[&](double U,double V)
+                    {return GlassPoint(true,.022+.956*U,.1+.087*I+.0026*V,2.68,-.052);});
+            for (int S:{-1,1})
+                Grid(Wire,2,20,N,[&](double U,double V)
+                    {return GlassPoint(true,.5+S*(.478+.003*U),.09+.81*V,2.68,-.052);});
+            Box({-143.4,0.,127.5},{4.52,24.,3.2},Graphite,.78);
+            Grid(Red,40,6,N,[&](double U,double V)
+                {return GlassPoint(true,.398+.204*U,.859+.055*V,2.68,-.67);});
         }
         for (int J=0;J<(Back ? 1 : 2);++J)
         {
             const auto Blade=[&](double U,double D)
             {
-                const double Y=Back ? .078+.463*U : .06+.43*J+.395*U;
-                return GlassPoint(Back,Y,(Back ? .098 : .069)+.027*U,2.68,D);
+                const double Y=Back ? .098+.613*U : .06+.43*J+.395*U;
+                return GlassPoint(Back,Y,Back ? .062+.005*U : .058+.027*U,2.68,D);
             };
-            const auto P=Back ? Vec{-164.19,0.,84.2} : Tico::Screen(false,-.82+.84*J,.041,1.04);
-            Rod(P-N*1.14,P+N*.55,.85,Graphite,10);
-            Rod(P+N*.41,Blade(.47,1.42),.46,Black,10);
+            const auto P=Back ? EndPoint(true,0.,83.34,.56) : Tico::Screen(false,-.82+.84*J,.035,1.04);
+            Rod(P-N*1.14,P+N*.74,1.23,Graphite,18);
+            Rod(P+N*.65,P+N*1.46,.69,ZincTrim,16);
+            const auto Knuckle=P+N*1.27;
+            Rod(Knuckle,Blade(.5,1.46),.54,Black,12);
+            Rod(Knuckle,Knuckle+(Blade(.5,1.46)-Knuckle)*.32,.81,Seal,12);
             for (int I=0;I<18;++I)
             {
-                Rod(Blade(I/18.,.46),Blade((I+1)/18.,.46),.34,Seal,8);
-                Rod(Blade(I/18.,.57+.87*std::sin(Pi*I/18.)),Blade((I+1)/18.,.57+.87*std::sin(Pi*(I+1)/18.)),.194,Barrel,6);
+                Rod(Blade(I/18.,.39),Blade((I+1)/18.,.39),.34,Seal,8);
+                Rod(Blade(I/18.,.53+.93*std::sin(Pi*I/18.)),Blade((I+1)/18.,.53+.93*std::sin(Pi*(I+1)/18.)),.194,Barrel,6);
             }
         }
     }
@@ -300,19 +323,34 @@ struct Body : Car
     void Top()
     {
         Grid(Paint,48,40,Up,[&](double U,double V)
-            {return Vec{std::lerp(-148.,20.,U),56.75*(V*2.-1.),RoofZ(U,V*2.-1.)};});
+            {return Vec{std::lerp(HatchX,HeaderX,U),56.75*(V*2.-1.),RoofZ(U,V*2.-1.)};});
         for (int S:{-1,1})
         {
             Grid(Paint,48,5,Right*S,[&](double U,double V)
             {
                 const double TopZ=RoofZ(U,1.);
-                return Vec{std::lerp(-148.,20.,U),S*(56.75+.56*std::sin(Pi*V)),
+                return Vec{std::lerp(HatchX,HeaderX,U),S*(56.75+.56*std::sin(Pi*V)),
                            std::lerp(TopZ,131.83,V)};
             });
-            Rod({-148.,56.98*S,Rail},{20.,56.98*S,Rail},.61,ZincTrim,10);
-            for (double X:{BPost,Post(Waist)})
+            Rod({HatchX,56.98*S,Rail},{HeaderX,56.98*S,Rail},.42,ZincTrim,12);
+            // Неподвижные водостоки и узкая канавка под кромкой двери.
+            const auto Return=[&](double U,double T,double D)
+            {
+                const double W=PaneWidth(Eave(true,T),T);
+                return Tico::Screen(true,S*std::lerp((GateWidth(T)+.34)/W,1.,U),T,D);
+            };
+            Grid(Paint,14,52,Forward*-1.,[&](double U,double T){return Return(U,T,0.);});
+            Grid(Seal,3,52,Forward*-1.,[&](double U,double T)
+            {
+                const auto P=Return(0.,.008+.992*T,-.22);
+                return P-Right*(S*(1.13*U-.24));
+            });
+            for (bool Rear:{false,true})
                 Grid(Seal,4,16,Right*S,[&](double U,double V)
-                    {return Vec{X+2.*U-1.,S*(PaneWidth(X,V)-.29),Waist+44.*V};});
+                    {
+                        const double X=Rear ? RearPost(V) : BPost;
+                        return Vec{X+2.*U-1.,S*(PaneWidth(X,V)-.29),Waist+44.*V};
+                    });
             for (double X:{APost,BPost})
                 Rod(FlankPoint(S,X,20.,-1.),FlankPoint(S,X,Waist,-1.),1.26,Barrel,8);
             for (int J=0;J<19;++J)
@@ -345,46 +383,105 @@ struct Body : Car
     }
     void Optics(int S)
     {
-        // Отдельный отражатель и прозрачный рассеиватель перед гнездом.
-        const auto N=Forward+Right*(S*.14);
-        const auto At=[&](double U,double V,double D)
+        // Цельная тыльная стенка перекрывает стык между фарой и узким
+        // указателем поворота. Обе секции наклоняются вместе с капотом.
+        const auto Seat=[&](double Y,double Z,double D)
         {
-            const double Y=S*(44.5+12.08*U*(1.-.083*std::pow(V,8.))+.45*V);
-            return EndPoint(false,Y,62.52+6.32*V,D);
+            // Под отогнутой кромкой капота глубина корпуса плавно
+            // уменьшается. Плоскость прозрачного колпака не меняется.
+            const double Relief=Smooth(65.1,67.62,Z)*Smooth(55.7,52.8,Y);
+            return EndPoint(false,S*Y,Z,D+.824*std::max(0.,.71-D)*Relief);
         };
-        Grid(Seal,14,10,N,[&](double U,double V){return At(2.11*U-1.055,2.12*V-1.06,-1.26);});
-        for (double K:{-1.,1.}) for (int AxisId:{0,1})
-            Grid(Chrome,20,4,N,[&](double U,double T)
-            {
-                const double Q=K*(.83+.18*T),B=(2.*U-1.)*std::abs(Q);
-                return At(AxisId ? Q : B,AxisId ? B : Q,-.46+1.27*T);
-            });
-        for (int J=0;J<20;++J)
-            Grid(Lamp,2,12,N,[&](double U,double V)
-            {
-                const double Q=(U+J)/10.-1.,B=V*2.-1.;
-                return At(Q*.91,B*.94,-1.04+1.5*(.35*Q*Q+.63*B*B)+.29*std::sin(Pi*U));
-            });
-        Grid(Chrome,24,5,N,[&](double U,double V)
+        Grid(Seal,32,20,Forward,[&](double U,double V)
+            {return Seat(32.22+31.18*U,55.66+13.65*V,-1.2);});
+        constexpr Surface Prism{1,0xd7dcd9,.22f,.36f},Mirror{1,0xe2e4df,.21f,.73f};
+        for (bool Turn:{false,true})
         {
-            const double R=.04+.84*V;
-            return At(R*.34*std::cos(Pi*2.*U),R*.66*std::sin(Pi*2.*U),.53-.95*V);
-        });
-        for (int J=-10;J<=10;++J)
-            Grid(White,2,8,N,[&](double U,double V)
+            const double Centre=Turn ? 60. : 44.5;
+            const double Width=Turn ? 3.24 : 12.12;
+            // На верхней кромке внешние углы огибают вырезы в крыле
+            // и в капоте, на вертикальном стыке радиус гораздо меньше.
+            const auto At=[&](double Q,double T,double Inset,double D)
             {
-                const double Q=.09*(J+.154*U),B=.92*(2.*V-1.);
-                return At(Q,B,.78+.29*(1.-Q*Q)*(1.-B*B));
+                const double W=Width-Inset,H=6.47-Inset;
+                const double TopRadius=Turn ? (Q>0. ? 2.23 : .92) : (Q<0. ? 3.08 : .92);
+                const double R=std::max(.26,std::lerp(.78,TopRadius,Smooth(-.38,.38,T))-.64*Inset);
+                const double A=std::max(0.,1.-W*(1.-std::abs(Q))/R);
+                const double B=std::max(0.,1.-H*(1.-std::abs(T))/R);
+                const double L=W*Q-std::copysign(R*A*(1.-std::sqrt(1.-.5*B*B)),Q);
+                const double Z=H*T-std::copysign(R*B*(1.-std::sqrt(1.-.5*A*A)),T);
+                return Seat(Centre+L,62.52+Z,D);
+            };
+            const auto Ease=[](double U){return U*(1.39-.39*U*U);};
+            const int W=Turn ? 16 : 28;
+            // Уплотнитель, завальцовка и кромка колпака. Профиль
+            // замкнут на каждом углу, точки последнего ряда совпадают
+            // с краем стекла, шаг вдоль прямых больше, чем на дугах.
+            for (int Side:{-1,1}) for (bool Lateral:{false,true})
+            {
+                const auto SideAt=[&](double U,double I,double D)
+                {
+                    const double T=Ease(2.*U-1.);
+                    return At(Lateral ? Side : T,Lateral ? T : Side,I,D);
+                };
+                const auto Rim=[&](Surface Mat,double A,double B,double X,double Y,double Bulge)
+                {
+                    const Vec N=(Lateral ? Right*(Side*S) : Up*Side)*(Y>X ? 1. : -1.)+Forward;
+                    Grid(Mat,Lateral ? 16 : W,4,N,[&](double U,double V)
+                        {return SideAt(U,std::lerp(A,B,V),std::lerp(X,Y,V)+Bulge*std::sin(Pi*V));});
+                };
+                Rim(Seal,0.,.18,-1.22,.78,.21);
+                Rim(Steel,.18,.32,.78,1.05,.045);
+                Rim(Chrome,.32,.5,1.05,1.14,.018);
+                Rim(Mirror,.5,.98,1.14,-.73,-.14);
+            }
+
+            // Одна непрерывная UV-сетка для свечения штатной лампы.
+            // Грани чаши видны сквозь вертикальные призмы колпака.
+            Grid(Turn ? Mirror : Lamp,Turn ? 18 : 48,14,Forward,[&](double U,double V)
+            {
+                const double Q=2.*U-1.,T=2.*V-1.;
+                const double Flute=.074*std::cos((Turn ? 18. : 48.)*Pi*U);
+                return At(Q,T,.78,-.54+.65*Q*Q+.39*T*T+Flute);
             });
-        Grid(Lens,28,12,N,[&](double U,double V)
-            {return At(U*2.-1.,V*2.-1.,.84+7.6*U*(1.-U)*V*(1.-V));});
-        Grid(Steel,9,12,N,[&](double U,double V)
-            {return EndPoint(false,S*(56.66+5.98*U),56.3+12.54*V,.22);});
-        for (int J=0;J<7;++J)
-            Grid(J==3 || J==4 ? Amber : White,2,8,N,[&](double U,double V)
-                {return EndPoint(false,S*(56.96+.76*J+.52*U),56.7+11.61*V,.46+.21*std::sin(Pi*U));});
-        Grid(Lens,6,8,N,[&](double U,double V)
-            {return EndPoint(false,S*(56.76+5.72*U),56.42+12.16*V,.79);});
+            if (Turn)
+            {
+                // Янтарная лампа за прозрачным стеклом, видимая вблизи.
+                Grid(Amber,12,12,Forward,[&](double U,double V)
+                {
+                    const double Q=2.*U-1.,T=2.*V-1.;
+                    const double L=Q*std::sqrt(1.-.5*T*T),H=T*std::sqrt(1.-.5*Q*Q);
+                    return At(.38*L,.19*H,0.,.59-.71*(L*L+H*H));
+                });
+            }
+            else
+            {
+                Grid(Chrome,36,6,Forward,[&](double U,double V)
+                {
+                    const double R=std::lerp(1.,.39,V);
+                    return At(.294*R*std::cos(Pi*2.*U),.54*R*std::sin(Pi*2.*U),0.,-.36+.94*V);
+                });
+                Grid(White,12,10,Forward,[&](double U,double V)
+                {
+                    const double Q=2.*U-1.,T=2.*V-1.;
+                    return At(.12*Q*std::sqrt(1.-.5*T*T),.22*T*std::sqrt(1.-.5*Q*Q),0.,
+                              .565+.17*(1.-Q*Q)*(1.-T*T));
+                });
+            }
+            const int Count=Turn ? 9 : 27;
+            for (int J=0;J<Count;++J)
+                Grid(Prism,3,12,Forward,[&](double U,double V)
+                {
+                    const double Q=2.*(J+.5+(Turn ? .51 : .32)*(U-.5))/Count-1.,T=2.*V-1.;
+                    const double Crown=(Turn ? .26 : .44)*(1.-Q*Q)*(1.-T*T);
+                    return At(Q,T,.65,.852+Crown+.074*std::sin(Pi*U));
+                });
+            Grid(Lens,W,16,Forward,[&](double U,double V)
+            {
+                const double Q=Ease(2.*U-1.),T=Ease(2.*V-1.);
+                return At(Q,T,.5,1.14+(Turn ? .28 : .49)*(1.-Q*Q)*(1.-T*T));
+            });
+        }
     }
 
     void Intake()
@@ -420,17 +517,53 @@ struct Body : Car
     static Vec BumperPoint(bool Back,double Q,double Z)
     {
         const double W=Back ? 59. : 62.1;
-        const double Bend=Back ? .42*Q*Q : 3.19*Q*Q+2.32*std::pow(Q,10.);
-        const double Return=(Smooth(27.,20.,Z)*1.72+Smooth(50.,55.,Z)*1.4)*(Back ? 1.-.90*Q*Q : 1.);
-        const double Rub=Smooth(41.,44.,Z)*Smooth(52.,49.8,Z);
-        const double Chin=Smooth(24.5,26.,Z)*Smooth(30.,28.5,Z);
-        return Vec{(Back ? -1. : 1.)*((Back ? 166.91 : 165.27)-Bend-Return
-            -(1.-.94*Q*Q)*(.88*(1.-Rub)+.38*(1.-Chin)+.73*Smooth(41.,36.,Z))+.38*(1.-Q*Q)),Q*W,Z};
+        return {PosadkaTicoProfile::BumperX(Back,Q,Z),Q*W,Z};
     }
+    static constexpr double FrontPlateZ=35.25,RearPlateZ=35.56;
+    void Insert(bool Back,int S)
+    {
+        // Вставки расположены на оси номера. Тонкий наружный кант
+        // заходит в панель, стекло следует выпуклости бампера.
+        const auto N=Forward*(Back ? -1. : 1.);
+        const auto At=[&](double U,double V,double D)
+        {
+            const double A=std::max(0.,(std::abs(U)-.89)/.11);
+            const double B=std::max(0.,(std::abs(V)-.76)/.24);
+            U-=std::copysign(.11*A*(1.-std::sqrt(1.-.5*B*B)),U);
+            V-=std::copysign(.24*B*(1.-std::sqrt(1.-.5*A*A)),V);
+            const double Y=Back ? 38.1+7.64*U-1.06*V : 47.31+8.41*U+.84*V;
+            const double Z=Back ? RearPlateZ+3.64*V : FrontPlateZ+3.83*V;
+            return BumperPoint(Back,S*Y/(Back ? 59. : 62.1),Z)+N*D;
+        };
+        Grid(Seal,16,10,N,[&](double U,double V)
+            {return At(2.*U-1.,2.*V-1.,.22);});
+        for (bool Vertical:{false,true}) for (int Edge:{-1,1})
+            Grid(Graphite,16,4,N,[&](double U,double V)
+            {
+                const double R=1.-.098*V,Q=(2.*U-1.)*R;
+                return At(Vertical ? R*Edge : Q,Vertical ? Q : R*Edge,-.12+.51*V+.12*std::sin(Pi*V));
+            });
+        const auto Core=Back ? (S>0 ? White : Ruby) : Apricot;
+        const int Count=Back ? 17 : 19;
+        for (int J=0;J<Count;++J)
+            Grid(Core,3,10,N,[&](double U,double V)
+                {return At(.923*(2.*(J+U)/Count-1.),.915*(2.*V-1.),.345+.146*std::sin(Pi*U));});
+        // У штатной передней вставки собственный цветной поликарбонат.
+        // Прозрачное стекло MI5 используется только на задней панели.
+        if (Back)
+            Grid(Lens,18,12,N,[&](double U,double V)
+                {return At(.923*(2.*U-1.),.915*(2.*V-1.),.56+.076*std::sin(Pi*V));});
+        else
+            for (int J:{-1,1})
+                Grid(Amber,16,2,N,[&](double U,double V)
+                    {return At((2.*U-1.)*.89,J*(.738+.062*V),.51+.041*std::sin(Pi*V));});
+    }
+
     void BumperSkin(bool Back)
     {
         const auto N=Forward*(Back ? -1. : 1.);
         const double Height=Back ? 54.4 : 55.66;
+        const int Width=Back ? 96 : 72;
         const auto Corn=[&](int S,double U,double Z)
         {
             const auto P=BumperPoint(Back,S,Z);
@@ -445,17 +578,37 @@ struct Body : Car
             return P*(V*V*V)+(P+Tangent*(Back ? 5.89 : 7.08))*(3.*V*V*U)
                 +(Tail+N*Reach+Right*(S*Flare))*(3.*U*U*V)+Tail*(U*U*U);
         };
-        constexpr double Levels[]={20.7,23.35,25.,41.47,43.,50.,52.1};
-        for (int Row=0;Row<7;++Row)
+        const auto Face=[&](double Q,double Z)
         {
-            const auto Mat=Row==6 || Row==3 || Row==1 ? Graphite : Resin;
-            const auto Z=[&](double V){return std::lerp(Levels[Row],Row<6 ? Levels[Row+1] : Height,V);};
-            Grid(Mat,48,5,N,[&](double U,double V){return BumperPoint(Back,U*2.-1.,Z(V));});
+            if (Back)
+                Z+=1.48*Smooth(8.8,3.2,std::abs(Q*59.+28.))*Smooth(24.54,20.7,Z);
+            return BumperPoint(Back,Q,Z);
+        };
+        const auto Band=[&](double L,double H,int Rows,Surface Mat)
+        {
+            const auto Z=[&](double V)
+            {
+                if (L<AZ) return std::lerp(L,H,V);
+                return AZ+Opening*std::sin(std::lerp(std::asin((L-AZ)/Opening),std::asin((H-AZ)/Opening),V));
+            };
+            Grid(Mat,Width,Rows,N,[&](double U,double V){return Face(2.*U-1.,Z(V));});
             for (int S:{-1,1})
-                Grid(Mat,18,5,Right*S,[&](double U,double V){return Corn(S,U,Z(V));});
-        }
-        Grid(Graphite,48,4,Up,[&](double U,double V)
+                Grid(Mat,18,Rows,Right*S,[&](double U,double V){return Corn(S,U,Z(V));});
+        };
+        Band(20.7,23.35,5,Resin);
+        Band(23.35,25.,4,Graphite);
+        Band(25.,AZ,3,Resin);
+        Band(AZ,29.6,7,Resin);
+        Band(29.6,41.47,19,Resin);
+        Band(41.47,43.,5,Graphite);
+        Band(43.,50.,8,Resin);
+        Band(50.,52.1,4,Graphite);
+        Band(52.1,Height,10,Resin);
+        Grid(Graphite,Width,4,Up,[&](double U,double V)
             {return BumperPoint(Back,U*2.-1.,Height)-N*(V*(Back ? 6. : 9.));});
+        const double Return=Back ? 2.27 : 4.18;
+        Grid(Graphite,Width,4,Up*-1.,[&](double U,double V)
+            {return Face(2.*U-1.,20.7)-N*(V*Return)-Up*(.18*std::sin(Pi*V));});
         for (int S:{-1,1})
         {
             Grid(Graphite,18,4,Up,[&](double U,double V)
@@ -465,36 +618,24 @@ struct Body : Car
                 const auto Shelf=Vec{std::lerp(BumperPoint(true,S,Height).X+6.,Rim.X+1.,U),S*(59.+7.95*U),Height};
                 return Rim*(1.-V)+Shelf*V;
             });
-            if (!Back)
+            // Полка под бампером заворачивает к подкрылку. Кромки арки
+            // и пятой двери остаются на штатных координатах.
+            Grid(Graphite,18,4,Up*-1.,[&](double U,double V)
             {
-                Grid(Black,8,6,N,[&](double U,double V)
-                    {return BumperPoint(false,S*(.599+.31*U),29.32+7.56*V)+Forward*.24;});
-                for (int I=0;I<19;++I)
-                    Grid(Apricot,3,3,N,[&](double U,double V)
-                    {
-                        const double Q=S*(.616+.0144*(I+U));
-                        return BumperPoint(false,Q,30.16+5.8*V)+Forward*(.57+.204*std::sin(Pi*U));
-                    });
-            }
+                const auto In=N*(Return*(1.-U))+Right*(S*3.81*U);
+                return Corn(S,U,20.7)-In*V-Up*(.18*std::sin(Pi*V));
+            });
+            Grid(Seal,3,8,N*-1.,[&](double U,double V)
+                {return Corn(S,1.,std::lerp(20.7,AZ,V))-Right*(3.81*S*U);});
+            Insert(Back,S);
         }
         if (Back)
         {
-            Number(true,-166.96,35.56);
+            // Тыльная площадка замыкает штамповку за рамкой номера.
+            Box({-164.48,0.,RearPlateZ},{2.82,54.22,12.91},Graphite,.42);
+            Number(true,-166.96,RearPlateZ);
             for (int S:{-1,1})
             {
-                const auto Insert=[&](double U,double V,double D)
-                {
-                    const double Q=S*(.491+.259*U-.047*V);
-                    return BumperPoint(true,Q,31.6+7.64*V)+N*D;
-                };
-                Grid(Seal,12,4,N,[&](double U,double V){return Insert(U,V,.31);});
-                for (int J=0;J<17;++J)
-                    Grid(S>0 ? White : Ruby,2,5,N,[&](double U,double V)
-                    {
-                        return Insert(.059+.879*(J+U)/17.,.091+.82*V,.47+.11*std::sin(Pi*U));
-                    });
-                Grid(Lens,12,4,N,[&](double U,double V)
-                    {return Insert(.046+.905*U,.07+.86*V,.62+.12*std::sin(Pi*V));});
                 // Отдельный брызговик примыкает к внутреннему подвороту арки.
                 Box({RH-Opening-1.4,60.*S,20.8},{1.37,12.82,13.66},Graphite,.61);
                 for (double Offset:{-4.65,4.65})
@@ -502,47 +643,82 @@ struct Body : Car
             }
             return;
         }
-        Grid(Dark,26,8,N,[&](double U,double V)
-            {return BumperPoint(false,(2.*U-1.)*(.541+.045*V),25.5+10.83*V)+Forward*.19;});
-        for (int K=0;K<3;++K)
-            Grid(Black,26,3,N,[&](double U,double V)
-                {return BumperPoint(false,(2.*U-1.)*(.54+.014*K),27.36+3.*K+.85*V)+Forward*(.29+.28*std::sin(Pi*V));});
-        Number(false,167.,43.2);
+        // Боковые каналы уходят за номер. Сами ламели следуют изгибу
+        // кожуха, на торцах входят под рамку и под шов горловины.
+        for (int S:{-1,1})
+        {
+            const auto Air=[&](double U,double V,double D)
+            {
+                const double Y=std::lerp(25.3,37.37-2.87*V,U);
+                return BumperPoint(false,S*Y/62.1,28.25+14.*V)+Forward*D;
+            };
+            Grid(Dark,10,18,N,[&](double U,double V){return Air(U,V,.26);});
+            Grid(Graphite,4,14,N,[&](double U,double V)
+                {return Air(.986+.096*U,V,-.05+.54*std::sin(Pi*U));});
+            for (int K=0;K<3;++K)
+                Grid(Graphite,10,6,N,[&](double U,double V)
+                    {return Air(U,.21+.268*K+.089*(V-.5),.17+.61*std::sin(Pi*V));});
+        }
+        Box({164.06,0.,FrontPlateZ},{4.56,53.76,12.66},Graphite,.78);
+        Number(false,167.,FrontPlateZ);
     }
+
     void Backlight(int S)
     {
         const auto N=Forward*-1.+Right*(S*.61);
-        // Общая линза огибает торец крыла. Поворотник под стоп-сигналом.
+        // Торец, радиус угла и боковой возврат имеют общие касательные.
+        // Все слои идут по одной дуге. Ребро крыла на высоте 72 см
+        // остаётся под корпусом и не проступает сквозь рассеиватель.
+        constexpr int RearSteps=9,ArcSteps=6,SideSteps=4;
+        constexpr int Steps=RearSteps+ArcSteps+SideSteps;
         const auto At=[&](double U,double Z,double D)
         {
-            const double H=(Z-54.4)/27.8;
-            const double Q=U*Pi*.5;
-            const double X=Last+5.7*U*U*U*U-.59-D*std::cos(Q);
-            const double Y=std::lerp(54.+1.24*H,Half(Last+5.7,Z)+.49,std::sin(Q))+D*std::sin(Q);
-            return Vec{X,S*Y,Z};
+            constexpr double CX=Last+1.20,CornerR=2.12;
+            const double FlankWidth=std::lerp(Half(Last,68.),Half(Last,Waist),Smooth(73.,Waist,Z));
+            const double CY=FlankWidth-1.19;
+            const double T=U*Steps;
+            if (T<=RearSteps)
+            {
+                const double Inner=54.+1.24*(Z-54.4)/27.8;
+                return Vec{CX-CornerR-D,S*std::lerp(Inner,CY,T/RearSteps),Z};
+            }
+            if (T<RearSteps+ArcSteps)
+            {
+                const double A=(T-RearSteps)*Pi/(2.*ArcSteps);
+                return Vec{CX-(CornerR+D)*std::cos(A),S*(CY+(CornerR+D)*std::sin(A)),Z};
+            }
+            const double Along=(T-RearSteps-ArcSteps)/SideSteps;
+            const double X=std::lerp(CX,Last+5.16,Along);
+            const double Taper=(Half(X,68.)-Half(CX,68.))*Smooth(0.,.36,Along);
+            return Vec{X,S*(CY+CornerR+D+Taper),Z};
         };
         Grid(Paint,10,16,Forward*-1.,[&](double U,double V)
             {return EndPoint(true,S*std::lerp(54.+1.24*V,Half(Last,54.4+33.6*V),U),54.4+33.6*V);});
-        Grid(Seal,20,20,N,[&](double U,double V){return At(U,54.42+28.05*V,.06);});
+        Grid(Seal,Steps,10,N,[&](double U,double V){return At(U,54.42+28.05*V,.06);});
         for (int E:{0,1})
         {
-            Grid(Seal,20,2,Up*(2.*E-1.),[&](double U,double V)
+            Grid(Seal,Steps,2,Up*(2.*E-1.),[&](double U,double V)
                 {return At(U,54.42+28.05*E,.06-1.53*V);});
-            Grid(Seal,2,20,E ? Forward : Right*(-S),[&](double U,double V)
+            Grid(Seal,2,10,E ? Forward : Right*(-S),[&](double U,double V)
                 {return At(E,54.42+28.05*V,.06-1.53*U);});
         }
-        constexpr double Levels[]={54.72,61.32,68.97,82.13};
+        constexpr double Levels[]={54.72,61.32,69.18,82.13};
+        constexpr int Ribs[]={7,8,13};
         constexpr Surface Colors[]={Amber,Ruby,Stop};
         for (int K=0;K<3;++K)
         {
+            // Над янтарной секцией широкая перегородка, между двумя
+            // красными — тонкий шов. Поперечные призмы за гладкой линзой.
             const auto PointAt=[&](double U,double V,double D)
             {
-                const double Z=std::lerp(Levels[K]+.14,Levels[K+1]-.14,V);
-                return At(.024+.923*U,Z,D+.13*std::sin(Pi*U));
+                const double Z=std::lerp(Levels[K]+(K==2 ? .05 : .18),
+                    Levels[K+1]-(K==1 ? .05 : .18),V);
+                return At(.018+.964*U,Z,D+.13*std::sin(Pi*U));
             };
-            Grid(Colors[K],20,6,N,[&](double U,double V){return PointAt(U,V,.24);});
-            Grid(Lens,20,24,N,[&](double U,double V)
-                {return PointAt(U,V,.32+.149*std::sin(V*Pi)+.031*std::cos(24.*Pi*V));});
+            Grid(Colors[K],Steps,3*Ribs[K],N,[&](double U,double V)
+                {return PointAt(U,V,.225+.055*std::sin(2.*Pi*Ribs[K]*V));});
+            Grid(Lens,Steps,7,N,[&](double U,double V)
+                {return PointAt(U,V,.36+.13*std::sin(V*Pi));});
         }
     }
 
@@ -580,16 +756,25 @@ struct Body : Car
         {
             const double Z=54.54+33.46*V;
             const double Y=(2.*U-1.)*(53.68+1.24*V);
-            const double Fold=.33*Smooth(58.,60.2,Z)*Smooth(66.,60.5,Z);
-            return EndPoint(true,Y,Z,.49*std::sin(V*Pi)+Fold);
+            return EndPoint(true,Y,Z,PosadkaTicoProfile::Relief(Z,V));
         });
-        for (int S:{-1,1}) Script(S);
-        Box({-143.88,0.,89.03},{35.4,109.,1.46},Graphite,.44);
+        // Проём продолжается от стенки фонаря к водостоку без просвета.
+        for (int S:{-1,1})
+        {
+            Script(S);
+            Grid(Graphite,3,24,Right*S,[&](double U,double V)
+            {
+                const double Z=54.54+33.46*V;
+                return EndPoint(true,S*(53.68+1.24*V),Z,PosadkaTicoProfile::Relief(Z,V)-1.18*U);
+            });
+        }
+        Socket(EndPoint(true,4.6,82.67,.47),Forward*-1.,1.04);
     }
 
     void ChassisSkin()
     {
         Top();
+        Box({-142.6,0.,86.45},{35.4,105.,1.46},Graphite,.44);
         GlassFrame(false);
         for (int S:{-1,1})
         {
@@ -683,9 +868,10 @@ struct Body : Car
             Box({37.,38.*S,22.69},{53.,40.,.91},Felt,.26);
             Rod({-33.,60.1*S,116.},{-28.,55.48*S,32.},1.,Seal,8);
         }
-        Rod({39.91,0.,118.93},{36.,0.,113.53},.56,Graphite);
-        Box({35.54,0.,112.49},{3.06,17.13,6.35},Black,.98);
-        Box({34.11,0.,112.49},{.62,15.82,5.59},Chrome,.27);
+        Box({14.6,0.,133.99},{4.57,5.3,1.51},Graphite,.46);
+        Rod({14.6,0.,133.83},{17.8,0.,127.51},.6,Graphite,12);
+        Box({17.96,0.,126.23},{3.06,17.13,6.35},Black,.98);
+        Box({16.53,0.,126.23},{.62,15.82,5.59},Chrome,.27);
         Join(Cabin.G,{1.,1.,1.},{});
     }
     void Card(int S,bool Back)
@@ -706,11 +892,7 @@ struct Body : Car
     {
         if (Has(0)) { ChassisSkin(); Interior(); }
         if (Has(1)) HoodSkin();
-        if (Has(2))
-        {
-            BumperSkin(false);
-            Box({165.26,0.,43.2},{2.16,53.76,12.66},Graphite,.78);
-        }
+        if (Has(2)) BumperSkin(false);
         if (Has(3)) BumperSkin(true);
         if (Has(4)) MotorBay();
         if (Has(7)) Intake();
@@ -726,6 +908,13 @@ struct Body : Car
         }
     }
 };
+
+inline Coachwork::V3 Slope(Coachwork::V3 P)
+{
+    const double H=std::clamp((P.Z-54.)/16.,0.,1.);
+    P.X-=6.42*Smooth(110.,154.,P.X)*H*H*(2.-H);
+    return P;
+}
 
 inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage)
 {
@@ -744,12 +933,7 @@ inline bool Build(int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSec
         // крыльев и оптики, включая внутреннюю поверхность и уплотнители.
         for (auto& V:Section.Vertices)
             if (V.Position[0]>110.f && V.Position[2]>54.f &&
-                !Vintage::Transform(V,[](Coachwork::V3 P)
-                {
-                    const double H=std::clamp((P.Z-54.)/16.,0.,1.);
-                    P.X-=6.42*Smooth(110.,154.,P.X)*H*H*(2.-H);
-                    return P;
-                })) return false;
+                !Vintage::Transform(V,Slope)) return false;
         Storage.push_back(std::move(Section));
         Parts.push_back(Storage.back().View(M));
     }

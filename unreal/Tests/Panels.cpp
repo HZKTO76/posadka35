@@ -50,6 +50,27 @@ void CheckProfiles()
                 std::abs(Shapes[I].LensY*100-P.Z)<.01,"lamp and mounting coordinates differ");
     }
     {
+        Name="tico";
+        constexpr int I=Profile(PosadkaLineup::Tico,2);
+        const auto& S=Shapes[I];
+        Panel Hood,Hatch;
+        Hood.Hit(I,0,{0.,.70,S.Nose},{0.,0.,-1.},14.,.17);
+        Hatch.Hit(I,12,{0.,.63,-S.RearBumper},{0.,0.,1.},14.,.17);
+        Require(Hood.Moving && Norm(Hood.Pivot-Vec{0.,.89,.72})<.00001,"Tico bonnet pivot");
+        Require(Hatch.Moving && Norm(Hatch.Pivot-Vec{0.,1.36,-1.42})<.00001 &&
+                std::abs(Hatch.Half.X-.5492)<.00001 && std::abs(Hatch.Joint[2].At.X-.37)<.00001,
+                "Tico hatch opening");
+        Require(std::abs(S.FrontBumper+S.RearBumper-3.34)<.00001,"Tico overhangs");
+        Hatch.Axis.Mode=1;
+        Hatch.Pitch=1.23;
+        const auto Open=Hatch.Local(12);
+        for (int K:{1,2})
+        {
+            const Vec Pin=Hatch.Joint[K].At;
+            Require(Norm(Open.Origin+Open.Apply(Pin)-Pin)<.00001,"Tico hinge moved");
+        }
+    }
+    {
         Name="lanos";
         constexpr int I=Profile(PosadkaLineup::Lanos,3);
         const auto& S=Shapes[I];
@@ -399,34 +420,34 @@ struct Fixture
         }
     }
 
-    void CheckLanos()
+    void CheckDaewoo(int Id)
     {
-        Name="lanos";
-        Model=Profile(PosadkaLineup::Lanos,3);
-        // Проводка идёт через верх двери. Отказ защёлки сам по себе
-        // не должен отключать верхний стоп-сигнал.
+        Name=PosadkaLineup::Cars[Id].Spec.Type;
+        Model=Profile(Id,PosadkaLineup::Cars[Id].Base);
+        const auto& S=Shapes[Model];
+        // Различаем отказ защёлки и отрыв пятой двери от кузова.
         for (double Speed:{2.,13.,25.})
         {
             Repair();
-            Hit({0.,.48,-2.03},{0.,0.,1.},Speed,.72);
+            Hit({0.,.48,-S.RearBumper},{0.,0.,1.},Speed,.72);
             Advance(12);
             const int State=Speed<10. ? 0 : Speed<20. ? 1 : 2;
             Require(Parts.Get(12,Road).Mode==State && Parts.HatchOnHinges()==(State!=2),
-                    "T100 latch/hinge state");
-            Require(!Parts.Broken(1),"T100 rear impact broke front lights");
+                    "Daewoo latch/hinge state");
+            Require(!Parts.Broken(1),"Daewoo rear impact broke front lights");
             if (State==2) Independent(12);
         }
         for (double Speed:{2.,17.})
         {
             Repair();
-            Hit({0.,.48,2.03},{0.,0.,-1.},Speed,.72);
+            Hit({0.,.48,S.FrontBumper},{0.,0.,-1.},Speed,.72);
             Advance(12);
             for (int K:{1,3,4,5})
-                Require(Parts.Get(K,Road).Mode==(Speed<10. ? 0 : 2),"T100 lamp, grille or bumper mount");
+                Require(Parts.Get(K,Road).Mode==(Speed<10. ? 0 : 2),"Daewoo lamp, grille or bumper mount");
             for (int Style:{0,1,2})
-                Require(PosadkaSamara::FogEnabled(true,PosadkaSamara::HasFog(PosadkaLineup::Lanos,Style),
-                    !Parts.Broken(1))==(Style!=0 && Speed<10.),"T100 fog lamp after impact");
-            Require(Parts.HatchOnHinges() && !Parts.Broken(12),"T100 front impact broke hatch");
+                Require(PosadkaSamara::FogEnabled(true,PosadkaSamara::HasFog(Id,Style),
+                    !Parts.Broken(1))==(Style!=0 && Speed<10.),"Daewoo fog lamp after impact");
+            Require(Parts.HatchOnHinges() && !Parts.Broken(12),"Daewoo front impact broke hatch");
         }
         Repair();
     }
@@ -613,6 +634,7 @@ int main(int Argc,char** Argv)
         const int Body=Source && I==2 ? Profile(8,I) : Source && I==1 ? 1 : Car.Model;
         Car.Run(Shapes[Body]);
         if (I==1) Car.CheckTroyka();
-        if (I==3) Car.CheckLanos();
+        if (I==2) Car.CheckDaewoo(PosadkaLineup::Tico);
+        if (I==3) Car.CheckDaewoo(PosadkaLineup::Lanos);
     }
 }

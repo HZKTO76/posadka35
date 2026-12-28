@@ -29,11 +29,13 @@ class Body
     double H=GridStep;
     struct Beam
     {
-        int A, B, Axis;
+        // В файле индексы 16-битные. Решётка содержит 700 узлов и три оси.
+        std::uint16_t A,B;
+        std::uint8_t Axis;
+        bool Broken=false;
         float K, L0, Yield, MaxRatio, Damping, Stop;
         double Length, Limit;
         double Strength=0.;
-        bool Broken=false;
     };
     struct Node
     {
@@ -43,7 +45,7 @@ class Body
     struct Contact
     {
         Vec Point, Normal, Side;
-        double Radius=0, Depth=0, Speed=0, Mass=0, Travel=0, Brake=0;
+        double Radius=0, Depth=0, Speed=0, Mass=0, Travel=0, Brake=0, Slide=0;
     } Wall;
     std::vector<Vec> Origin, P;
     std::vector<Node> State;
@@ -84,8 +86,8 @@ class Body
             // Точечные сварные связи обшивки рвутся от растяжения. После
             // смятия остаётся меньший запас прочности. Осевые лонжероны и
             // связи клетки салона продолжают работать в пластическом режиме.
-            if (B.Strength>0. && Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.) &&
-                Len>B.L0*(1.+1.65*B.Yield))
+            if (B.Strength>0. && Len>B.L0*(1.+1.65*B.Yield) &&
+                Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.))
             {
                 B.Broken=true;
                 ++Fractures;
@@ -119,7 +121,12 @@ class Body
         const double Move=std::min(Wall.Speed*H,Wall.Travel);
         Wall.Depth+=Move;
         Wall.Travel-=Move;
-        double Reaction=0;
+        // Точка препятствия перемещается вдоль кузова в системе решётки.
+        // Одинаковая касательная скорость для переноса пятна и трения:
+        // узлы, уже увлечённые препятствием, не получают повторный толчок.
+        const Vec Drift=Wall.Side*Wall.Slide;
+        Wall.Point=Wall.Point+Drift*H;
+        double Reaction=0, Shear=0;
         for (int I=0; I<Nodes; ++I)
         {
             const Vec Local=P[I]-Wall.Point;
@@ -131,11 +138,16 @@ class Body
             auto& N=State[I];
             const double Rate=N.Velocity.Dot(Wall.Normal)-Wall.Speed;
             const double Pressure=Fraction*std::clamp(Pen*1.2e6*(Rate>0 ? .1 : 1.)-Rate*500.,0.,1.2e5);
-            const Vec Slip=N.Velocity-Wall.Normal*N.Velocity.Dot(Wall.Normal);
+            const Vec Slip=N.Velocity-Wall.Normal*N.Velocity.Dot(Wall.Normal)-Drift;
             const double Friction=std::min(.4*Pressure/std::sqrt(Slip.Squared()+1e-9),.25*N.Mass/H);
             N.Force=N.Force+Wall.Normal*Pressure-Slip*Friction;
             Reaction+=Pressure;
+            Shear-=Slip.Dot(Wall.Side)*Friction;
         }
+        // Отдача трения снимает часть касательного импульса. Не меняем
+        // направление скольжения после остановки и не разгоняем опору.
+        Wall.Slide=std::clamp(Wall.Slide-H*Shear/Wall.Mass,
+                              std::min(0.,Wall.Slide),std::max(0.,Wall.Slide));
         Wall.Speed=std::min(Wall.Speed-H*Reaction/Wall.Mass,std::sqrt(Wall.Brake*Wall.Travel));
         if (Wall.Travel<=0 || Age>.16) Wall.Speed=0;
     }
@@ -201,7 +213,7 @@ public:
         double Stiffness[Nodes]{};
         for (auto& B:Fresh.Beams)
         {
-            B.A=U16(); B.B=U16();
+            B.A=std::uint16_t(U16()); B.B=std::uint16_t(U16());
             B.K=Float(); B.L0=Float(); B.Yield=Float(); B.MaxRatio=Float();
             B.Damping=Float();
             const float Axis=Float();
@@ -209,7 +221,7 @@ public:
             if (!(B.A<Nodes && B.B<Nodes && B.A!=B.B && B.K>0 && B.K<14.e6 && B.L0>.01 && B.L0<1.08 &&
                   B.Yield>0 && B.Yield<=.31 && B.MaxRatio>=1 && B.MaxRatio<3 && B.Damping>=0 &&
                   B.Damping<500 && B.Stop>0 && B.Stop<=2.6e6 && Axis>=0 && Axis<=3 && int(Axis)==Axis)) return false;
-            B.Axis=int(Axis);
+            B.Axis=std::uint8_t(Axis);
             const Vec Mid=(Fresh.Origin[B.A]+Fresh.Origin[B.B])*.5;
             if (!B.Axis && (std::abs(Mid.Z)>1.38 || std::abs(Mid.X)>.65))
                 B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
@@ -263,7 +275,9 @@ public:
         Awake=false;
     }
 
-    void Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres)
+    // SlipMS — скорость опоры относительно кузова вдоль (Nz,0,-Nx),
+    // в той же системе координат, что и след контакта в Field::Scratch.
+    void Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres, double SlipMS=0.)
     {
         if (P.empty() || !(SpeedMS>=1.5 && SpeedMS<1000 && HalfWidthMetres>0 && Point.Squared()<36 &&
             Inward.Squared()>1e-8 && Inward.Squared()<1e6)) return;
@@ -293,7 +307,9 @@ public:
         const double Room=.54+.45*std::abs(Normal.Z)-std::max(0.,Start-RestStart);
         const double Travel=std::min(Room,.046*(Speed-1.25));
         if (Travel<.002) return;
-        Wall={Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel};
+        // При ударе крышей горизонтальная касательная не определена.
+        const double Slide=Horizontal>.001 && std::isfinite(SlipMS) ? std::clamp(SlipMS,-40.,40.) : 0.;
+        Wall={Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel,Slide};
         Age=Quiet=0;
         Awake=true;
     }
