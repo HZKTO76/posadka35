@@ -174,9 +174,11 @@ struct Wheelhouse
         constexpr double H=StepTime, Inertia=1.35;
         constexpr double RollingMass=13.; // I/R² для колеса в сборе, кг
         const double C=std::cos(D.Yaw),S=std::sin(D.Yaw);
-        // По одному контакту за раз. После каждого меняется скорость
-        // следующей ступицы. Ограничение по эффективной массе включает
-        // рыскание относительно центра тяжести, в том числе при реверсе.
+        // Обе стороны оси встречают порог одновременно. Все импульсы
+        // считаем по одной скорости шасси, иначе появляется ложное рыскание.
+        // Каждый J не больше 0,22 эффективной массы, умноженной на |U|.
+        // Суммарно для четырёх колёс даже вдоль одной оси это меньше 1.
+        double HitX=0.,HitY=0.,HitYaw=0.;
         for (int I=0;I<4;++I)
         {
             auto& W=Wheel[I];
@@ -194,10 +196,13 @@ struct Wheelhouse
             W.RimWork=Hit.Work;
             W.RimAngle=Hit.Site;
             const double DU=std::copysign(Hit.Impulse,U)/D.Spec.Kg;
-            D.Vx-=(X*C-Y*S)*DU;
-            D.Vy-=(X*S+Y*C)*DU;
-            D.YawRate-=Arm*DU/Inertia;
+            HitX+=(X*C-Y*S)*DU;
+            HitY+=(X*S+Y*C)*DU;
+            HitYaw+=Arm*DU/Inertia;
         }
+        D.Vx-=HitX;
+        D.Vy-=HitY;
+        D.YawRate-=HitYaw;
         const double Grip=D.SurfaceGrip()*D.Spec.Grip;
         const double R=D.Spec.WheelRadius;
         double DX=0.,DY=0.,Turn=0.;

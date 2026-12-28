@@ -90,6 +90,44 @@ void Hit(int Wheel,int Speed,int Sense,double Air,double Height,bool Exposed)
     }
 }
 
+void Simultaneous()
+{
+    for (int Id=0;Id<PosadkaLineup::Count;++Id)
+    for (int Axle:{0,1,2}) // 2 — обе оси
+    for (int Speed:{-75,75,150})
+    for (double Height:{.08,.14})
+    {
+        Rig R(Id,1,0,Impact::Stock);
+        auto& D=R.D;
+        D.Tyres.RimScale=PosadkaLineup::WheelScale(Id);
+        D.Vx=Speed/3.6;
+        const double Before=Energy(D);
+        PosadkaDrive::Contact P[4]{};
+        const bool Down[4]={true,true,true,true};
+        for (int I=0;I<4;++I)
+        {
+            P[I]={R.H[I].X,R.H[I].Y,0.,true};
+            if (Axle!=2 && Axle!=I/2) continue;
+            D.Tyres.Pierce(I);
+            D.Tyres.Air[I]=0.;
+            R.Arch.RoadHit(D,I,Height,true,0.,0.);
+        }
+        R.Arch.Step(D,P,Down,R.Travel,R.Spin,false);
+        double Work=0.;
+        for (int I:{0,2})
+        {
+            if (Axle!=2 && Axle!=I/2) continue;
+            const auto& L=R.Arch.Wheel[I];
+            const auto& Right=R.Arch.Wheel[I+1];
+            Check(L.RimImpulse>0. && L.RimImpulse==Right.RimImpulse && L.RimWork==Right.RimWork &&
+                  D.Tyres.DentCM(I)==D.Tyres.DentCM(I+1),"asymmetric impulse on straight axle");
+            Work+=L.RimWork+Right.RimWork;
+        }
+        Check(D.YawRate==0. && D.Vy==0. && D.Vx*Speed>0.,"spurious rotation from paired impacts");
+        Check(Before-Energy(D)>=Work,"unfunded deformation on full width kerb");
+    }
+}
+
 void Grade()
 {
     // Ступица на плоскости с продольным и поперечным уклоном, затем перегиб.
@@ -125,6 +163,7 @@ void Grade()
 int main()
 {
     Grade();
+    Simultaneous();
     std::puts("corner,kmh,yaw_sign,pressure,rise_mm,exposed,impulse_ns,removed_j,plastic_j,depth_mm,angle_rad,yaw_delta_rads");
     for (int I=0;I<4;++I)
     for (int Speed:{-80,-45,-10,10,45,80})
