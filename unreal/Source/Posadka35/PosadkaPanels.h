@@ -1158,7 +1158,7 @@ private:
     struct Tyre
     {
         Point Rest{},Hub{};
-        double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,Pull=0.;
+        double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,Pull=0.,Spread=0.;
     };
     struct Contact
     {
@@ -1355,6 +1355,15 @@ private:
                         if (Parts[1].Axis.Mode>=2)
                             T.Pull=std::max(T.Pull,18.2*Fade(5.-Stroke,3.));
                     }
+                    // В глубокой арке 2110 свободный конец крыла подминает
+                    // внутрь и назад одновременно. При ходе стойки вниз
+                    // контакт по ширине доходит до загнутой полки арки.
+                    if (ModelId==6 && I!=1 && !Fit.Joined && T.Pull>9.)
+                    {
+                        const double Inward=J ? -A.Shift.Y : A.Shift.Y;
+                        const double Fold=std::min(Inward,-A.Shift.X);
+                        T.Spread=8.*Fade(5.-Fold,2.5)*Fade(.24+A.Shift.Z,.24)*Fade(18.2-T.Pull,9.2);
+                    }
                     T.Load=I==1 ? Fade(9.-Stroke,3.) : Fade(4.-Stroke,2.);
                     T.Cos=std::cos(A.Toe);
                     T.Sin=std::sin(A.Toe);
@@ -1384,7 +1393,7 @@ private:
         const double X=T.Cos*Delta.X+T.Sin*Delta.Y;
         const double Side=T.Cos*Delta.Y-T.Sin*Delta.X;
         const double Z=Delta.Z;
-        const double Width=Fade(std::abs(Side)-T.Width-3.,23.);
+        const double Width=Fade(std::abs(Side)-T.Width-3.,23.+T.Spread);
         if (!Width) return D;
         // Опора облицовки по касательной перед протектором. Запас —
         // часть ячейки поля (14,5 см) на интерполяцию и податливость
@@ -1636,17 +1645,20 @@ public:
             // берём из исходного поля до поправки, как и в AtStrut.
             constexpr double Radius=28.48;
             const double X=100.*Cut[ModelId].Front,Y=100.*Cut[ModelId].Side;
-            Point Center[2]{};
+            Point Center[2]{},Axle[2]{};
             double Load[2]{};
             for (int J=0;J<2;++J)
             {
-                const auto H=PosadkaDamage::StockHub(6,J);
+                const auto H=Axle[J]=PosadkaDamage::StockHub(6,J);
                 const auto D=PosadkaDamage::AtStrut(Shared,J,PosadkaDamage::StrutSite(J,H));
                 Center[J]=H+Point{D.Shift.X,D.Shift.Y,0.};
-                Load[J]=Fade(5.-D.Shift.Length(),3.);
+                // Передняя полка может войти в шину и при малом ходе
+                // стойки. Проверяем её сжатие по исходному полю.
+                const double Crush=-Shared.At(H+Point{33.,0.,0.}).X;
+                Load[J]=Fade(4.-std::max(D.Shift.Length(),.30*Crush),3.);
             }
             if (!(Load[0]>0. || Load[1]>0.)) return Shared;
-            if (!Buffer.Overlay(Shared,{X-15.,0.,45.},{65.,100.,44.},[&](Point P,Point V)
+            if (!Buffer.Overlay(Shared,{X+32.,0.,58.},{112.,100.,58.},[&](Point P,Point V)
             {
                 const int J=P.Y>0. ? 1 : 0;
                 const double W=Load[J]*Fade(X-P.X-5.,48.)*Fade(P.X-X-5.,32.)*
@@ -1660,6 +1672,24 @@ public:
                     // Запас на загиб стойки и интерполяцию 4 см.
                     const double Rear=Center[J].X-Radius+Height*Height/(2.*Radius);
                     V.X-=W*std::clamp(Edge.X-Rear+4.,0.,14.);
+                }
+                // Подкрылок опирается на протектор. У двери продолжаем
+                // использовать ход стойки. Спереди сминается свес за
+                // касательной, сохраняя 17% длины в предельном сжатии ограничителя.
+                const auto A=P-Axle[J];
+                const double Support=Load[J]*Fade(-A.X-12.,24.)*Fade(A.Z-34.,55.)*
+                    Fade(std::abs(Axle[J].Y)-std::abs(P.Y)-12.,60.);
+                if (Support>0.)
+                {
+                    auto Stop=Center[J]-Axle[J];
+                    const double Forward=std::max(0.,A.X-30.);
+                    Stop.X-=std::min(.83*Forward,std::max(0.,Stop.X-V.X));
+                    Stop.X-=4.*Fade(A.X+21.,22.);
+                    // Полка уходит под наружный лист. Часть поперечного
+                    // и вертикального хода каркаса остаётся в складке.
+                    Stop.Y+=.20*(V.Y-Stop.Y)-(J ? 8.:-8.)*Fade(-A.X,24.);
+                    Stop.Z=.20*V.Z;
+                    V=V+(Stop-V)*Support;
                 }
                 return V;
             })) return Shared;
