@@ -113,7 +113,6 @@ def render(manifest,out,scene,obj,material,row,sun,sky,bg):
 
 
 def board(folder):
-    from PIL import Image,ImageDraw,ImageFont
     data=json.loads((folder/'manifest.json').read_bytes())
     captions={
         'yard':'01    Ели у домов    /    Вид из двора',
@@ -127,6 +126,13 @@ def board(folder):
             or list(data['views'])!=list(captions) or data['mi62_clip']!=.33
             or tuple(data['mi62']['transmission_rgb'])!=TRANSMISSION):
         raise ValueError('expected final six positions, three views and three MI62 states')
+    draw_board(folder,data,titles,captions,'Ели на просвет','Light.jpg',
+               'MI62    /    У исходного материала нет реакции на дождь. Для Two Sided Foliage показаны значения RoadWetness 0 и 1.',
+               'P35M    /    Одинаковые камеры, геометрия и свет. Меняется только материал хвои.')
+
+
+def draw_board(folder,data,titles,captions,heading,filename,note,source,compression='BC7'):
+    from PIL import Image,ImageDraw,ImageFont
     w=data['width']
     if w<680:raise ValueError('render at full resolution')
     h=round(w*9/16)
@@ -135,8 +141,8 @@ def board(folder):
     def label(x,y,text,size,bold=False,fill='#eaf3f7',anchor='lm'):
         font=ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
         pen.text((x,y),text,font=font,fill=fill,anchor=anchor)
-    label(26,44,'Харовск    /    Ели на просвет',39,True)
-    label(img.width-26,44,'Blender Cycles    ·    Приближение без UE, BC7 и ветра',27,True,'#bed0e1','rm')
+    label(26,44,'Харовск    /    '+heading,39,True)
+    label(img.width-26,44,f'Blender Cycles    ·    Приближение без UE, {compression} и ветра',27,True,'#bed0e1','rm')
     sha={}
     rgb={}
     for j,(state,title) in enumerate(titles.items()):
@@ -153,10 +159,10 @@ def board(folder):
                 img.paste(frame,(x,y))
             if j==0:label(26,y+h+25,caption,24,fill='#d4dfe7')
     if len(set(rgb.values()))!=9:raise ValueError('duplicate frame')
-    label(26,img.height-49,'MI62    /    У исходного материала нет реакции на дождь. Для Two Sided Foliage показаны значения RoadWetness 0 и 1.',22,fill='#abc0d1')
-    label(26,img.height-20,'P35M    /    Одинаковые камеры, геометрия и свет. Меняется только материал хвои.',21,fill='#abc0d1')
+    label(26,img.height-49,note,22,fill='#abc0d1')
+    label(26,img.height-20,source,21,fill='#abc0d1')
     label(img.width-26,img.height-20,'© Участники OpenStreetMap    ·    ODbL 1.0',21,fill='#abc0d1',anchor='rm')
-    path=folder/'Light.jpg'
+    path=folder/filename
     img.save(path,quality=94,subsampling=0)
     sha[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
     data.update(output_sha256=sha,decoded_rgb_sha256=rgb)

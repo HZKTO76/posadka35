@@ -4,6 +4,7 @@ python3 -B Tests/CanopyBoard.py Saved/North/TreeRenders
 Use --spruce Before|After and --spruce-meshes for a fixed-position spruce asset comparison.
 Use --edge Edge.txt to compare yard tree positions with fixed --after roots and Near spruces.
 Add --spruce-light to --edge to render three MI62 states at the final six root positions.
+Or use --spruce-bark PATH for three MI61 states, with original --spruce-meshes and new bark meshes at PATH.
 The scene loading and diagnostic shaders follow Tests/StationPreview.py.
 © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -41,8 +42,11 @@ parser.add_argument('--spruce-meshes',type=Path,default=Path('Saved/Spruce/Near'
 parser.add_argument('--stand-only',action='store_true',help='Only render the conifer stand for a forced LOD comparison')
 parser.add_argument('--edge',type=Path,help='Compare three further yard placements with Near spruces, previous three roots fixed')
 parser.add_argument('--spruce-light',action='store_true',help='Use final --edge positions for the spruce shading comparison')
+parser.add_argument('--spruce-bark',type=Path,help='Revised Near spruce P35M files for the bark material comparison')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-if args.spruce_light and not args.edge:parser.error('--spruce-light requires --edge')
+if args.spruce_light and args.spruce_bark:parser.error('choose either MI61 or MI62')
+material_test=args.spruce_light or args.spruce_bark
+if material_test and not args.edge:parser.error('material comparisons require --edge')
 tip=np.array([-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
@@ -297,14 +301,18 @@ if args.spruce:
     manifest['spruce']=args.spruce
     manifest['normal_source']='P35M custom normals on nature_8/9/10'
 for stage in ((args.spruce,) if args.spruce else ('Before','After')):
-    if args.spruce_light and stage=='Before':continue
+    if material_test and stage=='Before':continue
     if not args.spruce and stage=='After':
         for objects,p,q in changes.values():
             for item in objects:item.location=((q-p)@rot).tolist()
-    if args.spruce_light:
+    if material_test:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
-        from SpruceLight import render
-        render(manifest,out,scene,obj,mats[62],M[62],sunobj,sky,bg)
+        if args.spruce_bark:
+            from SpruceBarkViews import render
+            render(manifest,out,scene,obj,mats,source,args.spruce_meshes,args.spruce_bark)
+        else:
+            from SpruceLight import render
+            render(manifest,out,scene,obj,mats[62],M[62],sunobj,sky,bg)
         break
     for name,(eye,aim,lens) in cams.items():
         obj.location=eye

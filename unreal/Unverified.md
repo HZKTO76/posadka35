@@ -1,5 +1,9 @@
 # Проверка совместимости с UE 5.6
 
+## Стыки коры и слот MI_61_0
+
+[Кора](Docs/Handoff/SpruceBark.md). На 7d1344f проверить Content/Python/make_materials.py SPRUCE_BARK, PosadkaBakeCommandlet.cpp строка 135, P35Spruce.h строка 152 и Prepare.ps1 строки 495, 520, 523. В UE проверить сжатие нормалей, касательные, альфу вершины, тени и назначение MI только трём елям.
+
 ## Хвоя MI62
 
 [Диагностика ветра и mip](Docs/Handoff/SpruceLight.md). Content/Python/make_materials.py на 55cb5d8, строки 1224, 1945, 2154, 3022 и Prepare.ps1 строки 495, 520. Нужны повторная подготовка, компиляция двухстороннего материала, осмотр ISM и мипов BC7 в UE. В пяти из 54 режимов на CPU вырос скачок покрытия на 320 м.
