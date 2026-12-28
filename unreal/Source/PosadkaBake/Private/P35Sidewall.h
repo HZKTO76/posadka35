@@ -63,21 +63,26 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
         Triangles.insert(Triangles.end(),{A,B,C});
     };
     // Профиль шрифта учитывает более короткую боковину и сжатие
-    // первой полосы в MatizRim::Bead14. Кольца и насечки не меняются.
+    // первой полосы в MatizRim::Bead14. Кольца рассчитываются отдельно.
     const bool Reduced=Tall && Size=="175/65 R14";
     const double End=(!Tall || Reduced) ? .16 : .08;
     const double Emboss=!Tall ? .085 : Reduced ? .094 : .110;
     const double Shift=!Tall ? .10 : Reduced ? -.05 : -.08;
     const double Radial=!Tall ? .84 : Reduced ? .98 : .96;
     // Полоса с двумя фасками. Концы открытых штрихов сходят в резину.
-    auto Stroke=[&](double A,double R,double B,double Q,double Width,double H,bool Ring=false,bool Letter=false)
+    auto Stroke=[&](double A,double R,double B,double Q,double Width,double H,bool Ring=false,bool Letter=false,
+                    double InnerEnd=.42)
     {
         const double L=(R+Q)*.5, X=(B-A)*L, Y=Q-R, D=std::hypot(X,Y);
         const double T=-Width*.5*Y/(D*L), Z=Width*.5*X/D;
         const double Inset=Ring ? 0 : Letter ? std::min(Reduced ? .12 : .20,End*Width/D) : std::min(.32,.42*Width/D);
+        // На длинных рисках и стрелках высокого профиля не даём
+        // сжатию у ступицы загнуть внутренний скос поперёк штриха.
+        // Наружный скос у плеча и посадка по краям остаются прежними.
+        const double Start=Tall && !Reduced ? std::min(Inset,InnerEnd*Width/D) : Inset;
         auto P=Point(A-T,R-Z,-.012), M=Point(A+T,R+Z,-.012);
         auto U=Point(B-T,Q-Z,-.012), V=Point(B+T,Q+Z,-.012);
-        auto E=Point(A+Inset*(B-A),R+Inset*Y,H), F=Point(B-Inset*(B-A),Q-Inset*Y,H);
+        auto E=Point(A+Start*(B-A),R+Start*Y,H), F=Point(B-Inset*(B-A),Q-Inset*Y,H);
         Tri(P,U,F); Tri(P,F,E); Tri(M,V,F); Tri(M,F,E);
         if (!Ring) { Tri(P,M,E); Tri(U,V,F); }
     };
@@ -99,11 +104,11 @@ inline bool Detail(int Side,const std::vector<FSection>& Source,std::vector<FVer
         {
             const double A=T+I*.017;
             const double Top=Radius[3]-.32-std::abs(I)*.063;
-            Stroke(A,Radius[2]+.3,A+.008,Top,.17,.046);
+            Stroke(A,Radius[2]+.3,A+.008,Top,.17,.046,false,false,.06);
         }
         if (J%3==0) continue;
         for (int Sign:{-1,1})
-            Stroke(T+Sign*.020,Inner-.41,T,Inner+.46,.20,.065);
+            Stroke(T+Sign*.020,Inner-.41,T,Inner+.46,.20,.065,false,false,.08);
     }
     // Каждая пара цифр задаёт X от 0 до 6 и Y от 0 до 9 на клейме.
     // Пробел разделяет штрихи. Базис сохраняет читаемость с обоих бортов.

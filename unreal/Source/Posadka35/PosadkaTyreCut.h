@@ -365,6 +365,12 @@ struct Builder
         }
         if (Length<=LimitSquared) return 0.;
         if (!Solid && PartialPrint && PrintBand(J,K)) return Length;
+        // Длинная хорда рельефного кольца у самого загиба пересекает
+        // прогнутую основу даже с обоими концами снаружи. Сохраняем
+        // опоры не реже четверти сектора (7,5° на радиусе 25,6 см).
+        if (!Solid && PartialPrint && Length>.84*.84 &&
+            std::max(std::abs(J.X),std::abs(K.X))<1.55 &&
+            std::max(J.Z,K.Z)>-1.65 && std::min(J.Z,K.Z)<1.65) return Length;
         if (!Shape.Near(J,K))
         {
             // Переход к длинным исходным рёбрам. За кромкой делим
