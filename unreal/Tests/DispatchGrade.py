@@ -16,7 +16,7 @@ from PartialGrade import KEY, PROFILES, load, mesh, normals, offset, seated, smo
 from TyreDispatch import compile_contact, dispatch
 
 
-def run(root, shader, rows, model, side, linear):
+def run(root, shader, rows, model, side, linear, *, free_lugs=True):
     path = root/f"stock_{PROFILES[model]}_tyre_{'r' if side>0 else 'l'}.p35"
     vertices, f = mesh(path)
     p = vertices[:, :3]
@@ -55,7 +55,8 @@ def run(root, shader, rows, model, side, linear):
                 blend = weight if linear else weight+(1.-weight)*float(smooth(0.,.25,weight))
                 axis = unit((1.-blend)*gravity+blend*road)
                 q = p+offset(p,drop,r["tear"],0.,side,rim,axis,True,r["shift"],r["angle"],r["arc"],heel=not linear)
-                expected = seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis, heel=not linear)
+                expected = seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis,
+                                  heel=not linear,free_lugs=free_lugs)
                 delta = 10.*np.linalg.norm((expected-result)*dims,axis=1)
                 low = 10.*(result[used]@plane+height).min()
                 turns = valid & (((normals(result,f)*ref)@metric)<0.)
@@ -79,7 +80,7 @@ def main():
         shader = dispatch(stack, compile_contact(args.dxc, src), 65536)
         for model in (3,17):
             for side in (-1,1):
-                for row in run(args.root,shader,rows,model,side,args.old is not None):
+                for row in run(args.root,shader,rows,model,side,args.old is not None,free_lugs=not args.old):
                     count += 1
                     out.writerow(row)
                     if (not np.isfinite(row).all() or row[9]>.1 or abs(row[10]-row[12])>.001

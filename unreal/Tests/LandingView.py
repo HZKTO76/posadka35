@@ -15,7 +15,7 @@ GRADE=3.
 
 def export(cuts,wheels,base,after,material,out):
     from contextlib import ExitStack
-    from LandingTrace import read, load, dims, plane, shape, SOURCE
+    from LandingTrace import read, SOURCE
     from TyreDispatch import dispatch,compile_contact
     with ExitStack() as stack:
         for name,src,folder in zip(STATES,(material,SOURCE),(base,after)):
@@ -25,24 +25,29 @@ def export(cuts,wheels,base,after,material,out):
                 r=data[m,-1,0,.03,-.02,29]
                 if r['support']>=0 or bool(r['weight'])!=(name=='after'):
                     raise ValueError('wrong contact phase')
-                v,f=load(cuts,m,-1)
-                n=unit(plane(r)/dims(r))
-                x=unit(np.array([n[2],0.,-n[0]]))
-                axes=np.column_stack((x,np.cross(n,x),n))
-                def world(points):
-                    return 10.*((points*dims(r))@axes+[0.,0.,r['height']])
-                tyre=world(shape(v,r,shader))
-                used=np.unique(f)
-                low=tyre[used[np.argmin(tyre[used,2])]]
-                xyz,faces,labels=[tyre],[f],[np.zeros(len(f),'i')]
-                count=len(tyre)
-                for pts,tri in rim(wheels/f'stock_{label}_rim2_l.p35'):
-                    xyz.append(world(pts))
-                    faces.append(tri+count)
-                    labels.append(np.ones(len(tri),'i'))
-                    count+=len(pts)
-                np.savez_compressed(out/f'{m}_{GRADE}_{name}.npz',xyz=np.vstack(xyz),
-                    faces=np.vstack(faces),labels=np.concatenate(labels),height=r['height']*10,low=low)
+                save_pair_member(cuts,wheels,out,m,label,r,shader,name,GRADE)
+
+
+def save_pair_member(cuts,wheels,out,m,label,r,shader,name,grade):
+    from LandingTrace import load,dims,plane,shape
+    v,f=load(cuts,m,-1)
+    n=unit(plane(r)/dims(r))
+    x=unit(np.array([n[2],0.,-n[0]]))
+    axes=np.column_stack((x,np.cross(n,x),n))
+    def world(points):
+        return 10.*((points*dims(r))@axes+[0.,0.,r['height']])
+    tyre=world(shape(v,r,shader))
+    used=np.unique(f)
+    low=tyre[used[np.argmin(tyre[used,2])]]
+    xyz,faces,labels=[tyre],[f],[np.zeros(len(f),'i')]
+    count=len(tyre)
+    for pts,tri in rim(wheels/f'stock_{label}_rim2_l.p35'):
+        xyz.append(world(pts))
+        faces.append(tri+count)
+        labels.append(np.ones(len(tri),'i'))
+        count+=len(pts)
+    np.savez_compressed(out/f'{m}_{grade}_{name}.npz',xyz=np.vstack(xyz),
+        faces=np.vstack(faces),labels=np.concatenate(labels),height=r['height']*10,low=low)
 
 
 def board(out,trace):

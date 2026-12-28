@@ -37,8 +37,8 @@ def replay(root, model, side, rows):
         down = -plane[[0, 2]]/np.linalg.norm(plane[[0, 2]])
         q = p+offset(p, drop, 1., 0., side, rim, down, True, r["shift"], r["angle"], r["arc"],heel=True)
         late = np.float32(smooth(.98, 1., r["loss"])*smooth(.01, .05, r["wear"]))
-        before = seated(p, q, plane, h, drop, rim, side, late, lugs=lugs, heel=True)
-        after = seated(p, q, plane, h, drop, rim, side, r["weight"], lugs=lugs, heel=True)
+        before = seated(p, q, plane, h, drop, rim, side, late, lugs=lugs, heel=True,samara=model==3)
+        after = seated(p, q, plane, h, drop, rim, side, r["weight"], lugs=lugs, heel=True,samara=model==3)
         if not np.isfinite(after).all():
             raise ValueError("Invalid WPO")
         depth = 10*(before[base_ids]@plane+h).min()

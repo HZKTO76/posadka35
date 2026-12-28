@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Переход от разгрузки к касанию](Docs/Handoff/TyreRelease.md)** · `codex/ue56-tyre-release` от `aeac46f`. [Тестовая высота, Blender](Docs/Handoff/TyreRelease/Boundary.jpg). На фиксированной позе устранён скачок у прежнего порога. В движении на 1344 шагах 495 → 156 разворотов граней. Далее проверить каркас в полёте, изломы дороги и переход через несколько шагов за кадр.
+
 **[C3, точность геометрии сквера](Docs/Handoff/SquarePrecision.md)** · `codex/ue56-square-precision` от `d2b691c`. [Два шага сетки в Blender](Docs/Handoff/Kharovsk/Precision/chain.jpg). При шаге 0,3125 мм на P35M сохранились все грани и опоры 12 колёс. Далее проверить реальную точность Nanite, память и восемь стыков в UE.
 
 **[Приземление повреждённой шины](Docs/Handoff/TyreLanding.md)** · `codex/ue56-tyre-landing` от `5b3a3fb`. [Пары в Blender](Docs/Handoff/TyreLanding/Touchdown.jpg). На 72 посадках максимум до возврата опоры 14,113 → 4,201 мм. Проверить форму во время полёта, слабую нагрузку, переходы и стоимость лучей в UE.

@@ -8,7 +8,7 @@ import csv
 import os
 from pathlib import Path
 import numpy as np
-from BankSurface import PROFILES, mesh, normals
+from BankSurface import PROFILES, mesh, normals, tread_mask
 from TyreDispatch import compile_contact, dispatch
 
 KEY=('id','side','wet','grade','cross','tick')
@@ -55,7 +55,7 @@ def run(cuts,base,after,out,before_material,dxc):
     a,b=read(base/'guard.csv'),read(after/'guard.csv')
     if a.keys()!=b.keys():
         raise ValueError('different frames')
-    change={'height','weight','rays','x','y','z','c20','c21','c22','c23'}
+    change={'height','weight','rays','x','y','z','c20','c21','c22','c23','probes'}
     for key in a:
         r,s=a[key],b[key]
         if any(s[k]!=r[k] for k in r.keys()-change) or (s['support']>=0 and any(r[k]!=s[k] for k in r)):
@@ -72,6 +72,7 @@ def run(cuts,base,after,out,before_material,dxc):
             for side in (-1,1):
                 v,faces=load(cuts,model,side)
                 used=np.unique(faces)
+                lugs=tread_mask(v,faces,np.arange(len(v))) if model==17 else np.zeros(len(v),bool)
                 ref=normals(v[:,:3],faces)
                 valid=np.linalg.norm(ref,axis=1)>1.e-6
                 for key,r in a.items():
@@ -88,8 +89,10 @@ def run(cuts,base,after,out,before_material,dxc):
                         return low,int(turned.sum()),area,q
                     lo,n,area,qa=sample(r,old)
                     hi,m,aperture,qb=sample(s,new)
-                    if not r['weight'] and not s['weight'] and not np.array_equal(qa,qb):
-                        raise ValueError(('free casing changed',key))
+                    if not r['weight'] and not s['weight']:
+                        delta=10.*np.linalg.norm((qb-qa)*dims(s),axis=1)
+                        if not np.array_equal(qa[~lugs],qb[~lugs]) or delta.max()>.40:
+                            raise ValueError(('free casing changed',key,delta.max()))
                     row=(*key,int(s['support']>=0),r['weight'],s['weight'],
                          10.*(r['height']-s['reach']),10.*(s['height']-s['reach']),lo,hi,n,m,
                          area,aperture,10.*s['lift'],s['rays'],s['probes'])

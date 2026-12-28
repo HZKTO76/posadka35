@@ -28,7 +28,15 @@ def landing(path):
     return row
 
 
-def poses(row):
+def poses(row,unloaded):
+    if unloaded:
+        yield 'air',-2.,0.,0.,720
+        yield 'soft',.01,.975,0.,72
+        yield 'light',.10,.975,0.,720
+        yield 'early',.20,.975,0.,72
+        yield 'landing',.41,.975,0.,72
+        yield 'unseated',.75,1.,-1.,72
+        return
     yield 'guard36',row['depth'],row['weight'],0.,1
     for name,depth in [('light',.10),('early',.20),('touch',.30),('landing',.41),('loaded',.63)]:
         yield name,depth,.975,0.,720 if name=='landing' else 72
@@ -36,7 +44,7 @@ def poses(row):
     yield 'air',-2.,0.,0.,72
 
 
-def sweep(out, row, path, shaders):
+def sweep(out, row, path, shaders, unloaded=False):
     v,f = mesh(path)
     dims = np.array([row['scale'],row['width'],row['scale']])
     lugs = tread_mask(v,f,np.arange(len(v)))
@@ -46,7 +54,7 @@ def sweep(out, row, path, shaders):
     ref = normals(v[ids,:3]*dims,faces)
     if len(subset)!=19082 or np.linalg.norm(ref,axis=1).min()<=1.e-6:
         raise ValueError(('review MT tread topology',len(subset)))
-    for label,depth,weight,shift,steps in poses(row):
+    for label,depth,weight,shift,steps in poses(row,unloaded):
         counts = np.zeros((2,2),int)
         low = np.full(2,np.inf)
         increased = delta = 0
@@ -63,9 +71,10 @@ def sweep(out, row, path, shaders):
                 height = ((28.48-row['drop'])*np.hypot(plane[0],plane[2])+10.23*abs(plane[1])-depth)
             cpd = [row['drop'],1.,0.,-1.,row['flange'],shift,0.,np.pi if shift else 0.,
                    *([0.]*12),*plane,height,weight,1.,1.]
-            source = v if steps==1 else v[ids]
+            whole = steps==1 or (unloaded and step==0)
+            source = v if whole else v[ids]
             before,after = (shader(source,cpd,up) for shader in shaders)
-            if steps==1:
+            if whole:
                 if not np.array_equal(before[~lugs],after[~lugs]):
                     raise ValueError('non-lug vertex moved')
                 before,after = before[ids],after[ids]
@@ -81,10 +90,10 @@ def sweep(out, row, path, shaders):
         out.writerow([label,steps,len(faces),round(depth*10.,6),weight,*counts.ravel(),
                       increased,*low,delta])
         sys.stdout.flush()
-        if (increased or delta>.40 or low[1]<low[0]-.001 or
-            (label in ('guard36','early','touch','landing','loaded','unseated') and counts[1,1]) or
-            (label in ('loaded','unseated','air') and delta!=0.) or
-            (label in ('guard36','landing') and not counts[0,1])):
+        if (increased or delta>.40 or low[1]<low[0]-.001 or counts[1,1] or
+            (label in ('loaded','unseated') and delta!=0.) or
+            (unloaded and label in ('early','landing') and delta!=0.) or
+            (label in (('light','air') if unloaded else ('guard36','landing')) and not counts[0,1])):
             raise ValueError(('tread regression',label,counts,increased,delta,low))
 
 
@@ -95,12 +104,13 @@ def main():
     cli.add_argument('before',type=Path)
     cli.add_argument('--after',type=Path,default=Path('Content/Python/make_materials.py'))
     cli.add_argument('--dxc',default='dxc')
+    cli.add_argument('--unloaded',action='store_true',help='compare the d2b691c material at release and first touch')
     args = cli.parse_args()
     writer = csv.writer(sys.stdout,lineterminator='\n')
     writer.writerow('case phases faces depth_mm weight old_phases old_flips new_phases new_flips added old_low_mm new_low_mm delta_mm'.split())
     with ExitStack() as stack:
         shaders = [dispatch(stack,compile_contact(args.dxc,path),65536) for path in (args.before,args.after)]
-        sweep(writer,landing(args.guard),args.onset/'cut/stock_niva_trail_tyre_l.p35',shaders)
+        sweep(writer,landing(args.guard),args.onset/'cut/stock_niva_trail_tyre_l.p35',shaders,args.unloaded)
 
 
 if __name__=='__main__':

@@ -127,7 +127,15 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
             Require(!Car.ContactPatch[I] && Car.SupportDrop[I]<0.,"inconsistent suspension");
             Require(lift>=-1.e-8 && (lift<1.e-8 || (Rays==1 && std::abs(d-rim)<1.e-8)),
                     "unsupported pull or extra stroke");
-            const bool Present=depth>0.;
+            // Независимое построение угла к рабочей хорде через atan2/acos.
+            // Опора есть, когда до плоскости уже достаёт хотя бы один конец.
+            const double tilt=std::abs(std::atan2(Up.X*Raw.Z-Up.Z*Raw.X,Up.X*Raw.X+Up.Z*Raw.Z));
+            const double arc=std::acos(1.-PosadkaTyres::MaterialDrop(tyre,I)/28.48);
+            const double span=28.48*std::hypot(Raw.X,Raw.Z)*
+                              (std::cos(std::max(0.,arc-tilt))-std::cos(arc));
+            const bool Present=depth+span>0.;
+            if (Present && depth<0.)
+                Require(std::abs(.25*(1.+depth/span)-w)<1.e-6,"incorrect approach weight");
             Require(bool(w)==Present && Car.TornState[I].bProjected==Present && Probes==int(Present),
                     "unconfirmed footprint or missed touchdown");
             if(Present) Require(std::abs(d-v[3])<3.e-6,"stale plane at touchdown");

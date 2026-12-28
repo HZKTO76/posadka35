@@ -11,7 +11,7 @@ from pathlib import Path
 
 os.environ["OPENBLAS_NUM_THREADS"]=os.environ["OMP_NUM_THREADS"]="1"
 import numpy as np
-from PartialGrade import PROFILES, mesh, offset, seated, tread_mask, unit, normals
+from PartialGrade import PROFILES, mesh, offset, seated, tread_mask, unit, normals, smooth
 from TyreDispatch import compile_contact, dispatch
 
 KEY=("road","id","side","wet","camber","tick","partial")
@@ -63,7 +63,8 @@ def run(folder, model, side, partial, poses, fixed, shader, original, out):
         unseated=None
         for phase,height,weight in states:
             q=shapes[int(weight>0.)]
-            expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=angles[int(weight>0.)],heel=phase!="base")
+            expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=angles[int(weight>0.)],
+                            heel=phase!="base",free_lugs=phase!="base",samara=model==3 and not partial)
             cpd=[drop,tear,0.,side,rim,r["shift"],r["angle"],r["arc"],*([0.]*12),*plane,height,weight,
                  float(model==17),1.]
             result=(original if phase=="base" else shader)(v,cpd,up)
@@ -110,9 +111,10 @@ def landings(folder, model, side, trace, shader, out):
             up=np.array([a[k] for k in ('ux','uy','uz')])
             plane=np.array([a[k] for k in ('nx','ny','nz')])
             panel=[a[k] for k in ('c20','c21','c22','c23')]
-            axis=-unit((plane if weight else up)[[0,2]])
+            blend=weight+(1.-weight)*smooth(0.,.25,weight)
+            axis=-unit((1.-blend)*unit(up[[0,2]])+blend*unit(plane[[0,2]]))
             q=p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,a['shift'],a['angle'],a['arc'],heel=True)
-            expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis,heel=True)
+            expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis,heel=True,samara=model==3)
             cpd=[drop,1.,0.,side,rim,a['shift'],a['angle'],a['arc'],*([0.]*12),
                  *panel,weight,float(model==17),1.]
             result=shader(v,cpd,up)

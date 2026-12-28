@@ -11,6 +11,31 @@ inline float MaterialDrop(const Damage& Tyre,int I)
     return Tyre.Overturned || std::abs(Tyre.Angle)>1.2 ? 0.f : float(28.08*Tyre.Collapse(I));
 }
 
+// При отрыве сплющенный каркас развёрнут по вертикали. На уклоне
+// сначала дороги касается конец хорды, затем вся плоскость. В см сетки
+// проецируем диск, отсечённый хордой, на нормаль дороги в плоскости XZ.
+// В этом промежутке CPD24 плавно поворачивает ось. Подъём шины в Seat
+// остаётся выключенным, пока не достигнута плоскость рабочей опоры.
+inline double LandingWeight(double Weight,double Drop,double X,double Y,double Z,
+                            double UpX,double UpZ,double Height)
+{
+    constexpr double Radius=28.48;
+    const double Floor=Radius-Drop;
+    const double Radial=std::hypot(X,Z);
+    if (!(Radial>.5 && Weight>0.)) return 0.;
+    const double Gap=Height-(Floor*Radial+10.23*std::abs(Y));
+    if (Gap<0.) return Weight;
+    const double Vertical=std::hypot(UpX,UpZ);
+    if (!(Vertical>.5 && Drop>0. && Floor>0. && Gap<Radial*Drop)) return 0.;
+    const double Cos=std::clamp((X*UpX+Z*UpZ)/(Radial*Vertical),-1.,1.);
+    const double Sin=std::abs(X*UpZ-Z*UpX)/(Radial*Vertical);
+    const double Extent=Radius*Cos<=Floor ? Radius :
+        Floor*Cos+Sin*std::sqrt(Drop*(Radius+Floor));
+    const double Span=Radial*(Extent-Floor);
+    // RoadContact.Axis достигает нормали при весе 0,25 на усиленной пятке.
+    return Span>Gap ? std::min(Weight,.25*(1.-Gap/Span)) : 0.;
+}
+
 // Огибающая внешней и внутренней закраин из профиля диска, см.
 // При развале более широкая внутренняя полка может коснуться дороги первой.
 inline double FlangeHeight(double Radius,double Radial,double Lateral,bool Factory,bool Whole)
