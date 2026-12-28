@@ -23,7 +23,7 @@ struct FleetWheels
 {
     Catalog Menu;
     using Paint=std::array<PosadkaLacquer::Mix,4>;
-    // Полный v7 вмещает пятнадцать комплектов, десять наборов фар и восемь спойлеров.
+    // Полный v7 вмещает шестнадцать комплектов, одиннадцать наборов фар и восемь спойлеров.
     static constexpr std::size_t MaxBytes=1536;
 
     static constexpr int BodyIndex(int Id,bool Imported=false)
@@ -101,7 +101,7 @@ struct FleetWheels
         if (!Imported)
         {
             Next.FactorySize=PosadkaFactory::Diameter(Steel);
-            Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с выпуклым колпаком SX и восемью узкими окнами. Шина 135/80 R12." :
+            Stock.Description=Cover==PosadkaLineup::Tico ? "Стальной диск с колпаком SX на восемь окон. Крепление 4×114,3. Шина 135/80 R12." :
                 Cover==PosadkaLineup::Lanos ? "Стальной диск с колпаком на шесть окон. Крепление 4×100. Шина 175/70 R13." :
                 PosadkaLineup::Rim14(Cover) ? "Стальной диск R14 с шестью продолговатыми окнами. Крепление 4×98. Шина 175/65 R14." :
                 PosadkaLineup::TenFamily(Cover) || Cover==PosadkaLineup::Kalina ?
@@ -121,6 +121,8 @@ struct FleetWheels
                 auto& OriginalSize=Next.Slots[Next.SectionOf("rimSize")].Options.front();
                 OriginalSize.Name=Cover==PosadkaLineup::Tico ? "Штатный R12" :
                     PosadkaLineup::Rim14(Cover) ? "Штатный R14" : (Compact || Samara || Cover==PosadkaLineup::Lanos) ? "Штатный R13" : "Штатный";
+                if (Cover==PosadkaLineup::Tico)
+                    OriginalSize.Description="Штатный комплект 135/80 R12. При смене размера обода внешний диаметр колеса сохраняется.";
                 if (Cover==PosadkaLineup::Lanos)
                     OriginalSize.Description="Штатный комплект 175/70 R13. При смене размера обода внешний диаметр колеса сохраняется.";
                 if (PosadkaLineup::Rim14(Cover))

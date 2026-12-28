@@ -905,10 +905,10 @@ bool APosadkaMode::CheckFleetWheels()
                         Rubber->GetMaterial()->GetFName()!=FName(TEXT("M_StockTyre"))) return false;
                     const auto* Disc=Fitted.FindRef(FString(TEXT("rims"))+FString::FromInt(K));
                     if (!Disc || Disc->GetAttachParent()!=Car->Wheels[K] || !Disc->IsVisible()) return false;
-                    if (Variant==PosadkaLineup::Lanos)
+                    if (PosadkaLineup::DaewooCover(Variant))
                     {
                         const auto TyreName=PosadkaFactory::PressedTyre(Variant,K);
-                        const auto RimName=PosadkaFactory::Daewoo(false,K,PosadkaFactory::Diameter(true));
+                        const auto RimName=PosadkaFactory::Daewoo(Variant==PosadkaLineup::Tico,K,PosadkaFactory::Diameter(true));
                         if (Stock->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(TyreName.c_str())) ||
                             Disc->GetStaticMesh()!=FindModel(UTF8_TO_TCHAR(RimName.c_str()))) return false;
                     }
@@ -1845,7 +1845,7 @@ void APosadkaMode::CheckWorld()
                     if (!Error.IsEmpty()) return;
                 }
             }
-            for (const int32 StyleId:{1,2})
+            for (const int32 StyleId:{1,2,0})
             {
                 Menu.Focus(Menu.BodyKitSection());
                 Menu.Pick(StyleId);
@@ -1863,6 +1863,11 @@ void APosadkaMode::CheckWorld()
                     }
                     const int32 BumperStyle=Menu.Visible().at("fbumper");
                     const bool Fogs=PosadkaSamara::HasFog(I,BumperStyle);
+                    if (I==PosadkaLineup::Tico && (HatchLens || !TailLens || TailLens->GetOuter()!=Parts[0]))
+                    {
+                        Error=TEXT("Фонари Tico должны оставаться на кузове");
+                        return;
+                    }
                     if (bool(FogLens)!=Fogs || (FogLens && (FogLens->GetOuter()!=FleetPanels[1] ||
                         FogLens->K2_GetScalarParameterValue(TEXT("Emission"))!=0.f)) ||
                         ((Fogs || !FogBeams.IsEmpty()) && FogBeams.Num()!=2) ||

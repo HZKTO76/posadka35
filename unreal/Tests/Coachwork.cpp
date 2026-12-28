@@ -329,6 +329,13 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 assert(Has(18)==(Panel==2 || Panel==14));
                 assert(Has(4)==(Panel==0));
             }
+            else if (Version==PosadkaLineup::Tico)
+            {
+                assert(Has(18)==(Panel==2 || Panel==3));
+                assert(Has(4)==(Panel==0));
+                assert(Has(2)==(Panel==0 || Panel>=10));
+                if (Panel==2 || Panel==3) assert(Has(1) && Has(17)==(Style!=0));
+            }
             else if (Version==PosadkaLineup::Lanos)
             {
                 assert(Has(18)==(Panel==2 || Panel==14));
@@ -342,9 +349,7 @@ static unsigned Inspect(const fs::path& File,int Model,const fs::path& Output={}
                 assert(Has(4)==(Panel==0 || (Panel==14 && Version!=PosadkaLineup::Ten)));
             }
             if (PosadkaLineup::SamaraKit(Version) && Panel==2) assert(Has(3)==PosadkaSamara::HasFog(Version,Style));
-            if (Version==PosadkaLineup::Tico && (Panel==2 || Panel==3))
-                assert(Has(1) && Has(18)); // Неокрашенные бамперы и оба номера SX.
-            else if (PosadkaLineup::RequiresEnamel(Version,Panel))
+            if (PosadkaLineup::RequiresEnamel(Version,Panel))
                 assert(Has(17) || Has(19) || Has(20) || Has(21) || Has(22) || Has(23));
         }
         for (std::size_t K=0;K<Parts.size();++K)

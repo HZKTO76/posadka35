@@ -146,7 +146,8 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         return Troyka::Build(Panel,Parts,Storage) && ClassicGlass::Apply(Id,Panel,Parts,Storage) &&
             SamaraKits::Apply(Id,Panel,Style,Parts,Storage) &&
             (Panel>0 || Windscreen::Attach(Id,Parts,Storage,ClassicGlass::Front));
-    if (Id==PosadkaLineup::Tico) return Tico::Build(Panel,Parts,Storage);
+    if (Id==PosadkaLineup::Tico)
+        return Tico::Build(Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Lanos)
         return Lanos::Build(Panel,Parts,Storage) && SamaraKits::Apply(Id,Panel,Style,Parts,Storage);
     if (Id==PosadkaLineup::Matiz)

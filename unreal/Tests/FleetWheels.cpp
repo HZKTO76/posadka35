@@ -251,9 +251,11 @@ void IndependentParts(const Catalog& Source,int Model)
     assert(!F.Menu.FactoryHubs && F.Mesh(*F.Menu.Find("disc"),0).empty());
 }
 
-void LanosHatch(const Catalog& Source)
+template<int Id>
+void DaewooHatch(const Catalog& Source)
 {
-    constexpr int Id=PosadkaLineup::Lanos;
+    constexpr bool Tico=Id==PosadkaLineup::Tico;
+    static_assert(Tico || Id==PosadkaLineup::Lanos);
     static_assert(FleetWheels::BodyIndex(Id)==Id && PosadkaLineup::PressedDisc(Id) &&
                   PosadkaLineup::CustomHubs(Id) && !PosadkaLineup::SamaraRim(Id));
     const auto Hub=[](int K)
@@ -265,31 +267,34 @@ void LanosHatch(const Catalog& Source)
     auto& C=F.Menu;
     for (bool Original:{true,false})
     {
-        // Если внешней моделью заменили 2114, у T100 всё равно свои панели и ступицы.
-        assert(F.Init(Source,3,Hub(1),Hub(3),false,false,false,Id,Original));
+        // У производного кузова собственные панели и ступицы.
+        assert(F.Init(Source,Tico ? 2 : 3,Hub(1),Hub(3),false,false,false,Id,Original));
         assert(C.FactoryHubs && C.FactorySize==2 && !C.FactoryAlloy && C.FactoryTint<0);
         assert(C.HasBodyKit() && C.PairedHeadlights() && !C.SedanSpoiler());
-        assert(C.Find("rimSize")->Options[0].Name=="Штатный R13");
+        assert(C.Find("rimSize")->Options[0].Name==(Tico ? "Штатный R12" : "Штатный R13"));
         const auto& Stock=C.Find("rims")->Options[0];
-        assert(Stock.Description.find("4×100")!=std::string::npos &&
-               Stock.Description.find("175/70 R13")!=std::string::npos);
-        assert((C.WheelCenters[0]-Vec{119.,70.25,28.08}).Length()<1.e-6);
-        assert((C.WheelCenters[1]-Vec{-133.,71.25,28.08}).Length()<1.e-6);
+        const auto SizeName=Tico ? "135/80 R12" : "175/70 R13";
+        assert(Stock.Description.find(Tico ? "4×114,3" : "4×100")!=std::string::npos &&
+               Stock.Description.find(SizeName)!=std::string::npos);
+        assert(C.Find("rimSize")->Options[0].Description.find(SizeName)!=std::string::npos);
+        assert((C.WheelCenters[0]-(Tico ? Vec{101.5,61.,26.04} : Vec{119.,70.25,28.08})).Length()<1.e-6);
+        assert((C.WheelCenters[1]-(Tico ? Vec{-132.,60.,26.04} : Vec{-133.,71.25,28.08})).Length()<1.e-6);
         const auto Check=[&](int Changed=-1)
         {
             for (int K=0;K<4;++K)
             {
                 for (int Size=0;Size<4;++Size)
-                    assert(Stock.BySize[Size][K]==PosadkaFactory::Daewoo(false,K,Size));
+                    assert(Stock.BySize[Size][K]==PosadkaFactory::Daewoo(Tico,K,Size));
                 if (K/2==Changed)
                 {
                     assert(F.Mesh(*C.Find("rims"),K)==C.Find("rims")->Options[4].BySize[0][K]);
                     continue;
                 }
                 assert(F.Original(K/2) && C.Lateral(K,false)==0. && C.Lateral(K,true)==0.);
-                assert(F.Mesh(*C.Find("rims"),K)==(K%2 ? "stock_lanos_rim2_r" : "stock_lanos_rim2_l"));
-                assert(PosadkaFactory::PressedTyre(Id,K)==(K%2 ? "stock_lanos_tyre_r" : "stock_lanos_tyre_l"));
-                assert(F.Mesh(*C.Find("disc"),K)==PosadkaFactory::Brake("torp",K));
+                const std::string Prefix=Tico ? "stock_tico_" : "stock_lanos_";
+                assert(F.Mesh(*C.Find("rims"),K)==Prefix+(K%2 ? "rim2_r" : "rim2_l"));
+                assert(PosadkaFactory::PressedTyre(Id,K)==Prefix+(K%2 ? "tyre_r" : "tyre_l"));
+                assert(F.Mesh(*C.Find("disc"),K)==PosadkaFactory::Brake(Tico ? "klin" : "torp",K));
                 assert(F.Mesh(*C.Find("caliper"),K).empty() && F.Mesh(*C.Find("tyre"),K).empty());
             }
         };
@@ -755,7 +760,8 @@ int main()
     CheckProfile(Source);
     CheckEnamel(Source);
     ClassicSedans(Source);
-    LanosHatch(Source);
+    DaewooHatch<PosadkaLineup::Tico>(Source);
+    DaewooHatch<PosadkaLineup::Lanos>(Source);
     assert(Source.Installed==Installed && Source.Find("rims")->Options[0].Name!="Заводские");
-    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2103/2105/2106/2107 steel wheels, Lanos R13 and imports\n";
+    std::cout<<"FleetWheels OK, 6 bases, 24 wheel paths, 2 axles, 76 choices, 4 diameters, 2103/2105/2106/2107 steel wheels, Tico R12, Lanos R13 and imports\n";
 }

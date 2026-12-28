@@ -77,7 +77,8 @@ static void CheckFleet(Catalog C)
         assert(Has("Обвес доступен на «Ниве»")==((I==16 || I==18) && Paint));
         assert(Has("Обвесы доступны на «Тройке»")==(I==20 && Paint));
         assert(Has("Обвесы доступны на Lanos")==(I==22 && Paint));
-        assert(Has("Обвесы доступны на Matiz")==((I==19 || I==21) && Paint));
+        assert(Has("Обвесы доступны на Tico SX")==(I==21 && Paint));
+        assert(Has("Обвесы доступны на Matiz")==(I==19 && Paint));
         assert(Has("Обвесы доступны на «Шестёрке»")==(I==2 && Paint));
         assert(Has("Обвесы доступны на «Приоре»")==(I==5 && Paint));
         assert(Has("Обвесы доступны на «Калине»")==((I==6 || I==7) && Paint));

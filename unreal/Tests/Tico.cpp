@@ -52,6 +52,7 @@ static std::size_t Inspect(const fs::path& Root,int Panel)
     std::array<unsigned,19> Counts{};
     Vec Min{300,300,300},Max{-300,-300,-300};
     double ArchDistance=100.;
+    double Sill=300.,Header=0.,Edge=0.;
     for (std::size_t K=0;K<Parts.size();++K)
     {
         const auto& S=Parts[K];
@@ -82,7 +83,14 @@ static std::size_t Inspect(const fs::path& Root,int Panel)
             assert(std::isfinite(X+Y+Z+V.UV[0]+V.UV[1]));
             const auto& N=V.Normal;
             assert(std::abs(std::hypot(N[0],N[1],N[2])-1.)<.01);
-            if (S.Material==2) assert(V.UV[0]>=2.f && V.UV[0]<=3.f);
+            if (S.Material==2)
+            {
+                assert(V.UV[0]>=2.f && V.UV[0]<=3.f);
+                Sill=std::min(Sill,Z);
+                Header=std::max(Header,Z);
+                Edge=std::max(Edge,std::abs(Y));
+                if (Panel==14) assert(X< -140. && std::abs(Y)<52.);
+            }
             if (S.Material==4) assert(X< -158. && std::abs(Y)>54. && Z>69. && Z<82.);
             if (S.Material==3) assert(X>150. && std::abs(Y)>32. && Z>56. && Z<69.);
             if (std::abs(Y)>51.5)
@@ -103,15 +111,51 @@ static std::size_t Inspect(const fs::path& Root,int Panel)
     }
     if (Panel<=0 || Panel==8 || Panel==9) assert(std::abs(ArchDistance-Tico::Opening)<.01);
     if (Panel<0 || Panel==5 || Panel==6) assert(Counts[3] && Counts[5]);
-    if (Panel>=10) assert(Counts[17] && Counts[2]);
+    if (Panel>=10)
+    {
+        assert(Counts[17] && Counts[2]);
+        assert(Sill>90. && Sill<92.);
+        if (Panel==14) assert(Header-Sill>39. && Edge>51.);
+        else assert(Header-Sill>36. && Header-Sill<38. && Edge>65.);
+    }
     if (Panel==3 || Panel==2) assert(Counts[18]);
     if (Panel==3) assert(Counts[5]);
     if (Panel<0) assert(std::abs(Max.X-Min.X-334.)<.1);
     return Triangles;
 }
 
+static void Apertures()
+{
+    using namespace Tico;
+    for (int S:{-1,1})
+    {
+        for (int I=0;I<=100;++I)
+        {
+            const double T=I/100.;
+            const auto Fixed=Body::SideGlass(S,3,1.,T,-1.,0.);
+            const auto Door=Body::SideGlass(S,2,0.,T,-1.,0.);
+            assert(std::abs(Door.X-Fixed.X-.36)<1.e-6);
+            assert(std::abs(Fixed.Y-Door.Y)<1.e-6 && Fixed.Z==Door.Z);
+            assert(std::abs(.5*(Fixed.X+Door.X)-Post(Waist)-12.2*T)<1.e-6);
+            for (bool Back:{false,true})
+            {
+                const auto P=Body::SideGlass(S,Back ? 3 : 1,Back ? 0. : 1.,T,-1.,0.);
+                const auto D=P-Tico::Screen(Back,S,T);
+                assert(D.Dot(D)<1.e-10);
+                const auto Top=Body::GlassPoint(Back,T,1.,-1.,0.);
+                if (Back) assert(Top.X<HatchX-.1);
+                else assert(std::abs(Top.X-HeaderX)<1.e-6);
+            }
+            const auto Bottom=Body::GlassPoint(true,T,0.,-1.,0.);
+            const auto Delta=Bottom-Body::EndPoint(true,(T*2.-1.)*54.92,Waist);
+            assert(Delta.Dot(Delta)<1.e-10);
+        }
+    }
+}
+
 int main(int argc,char** argv)
 {
+    Apertures();
     const fs::path Root=argc>1 ? argv[1] : "unreal/Content/PosadkaData";
     std::size_t Total=0;
     for (int Panel=0;Panel<15;++Panel) Total+=Inspect(Root,Panel);

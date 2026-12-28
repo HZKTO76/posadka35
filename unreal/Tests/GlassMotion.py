@@ -1,9 +1,9 @@
 """python3 unreal/Tests/GlassMotion.py <выгрузка_2114> <выгрузка_1118> <выгрузка_2104> <выгрузка_2106> <выгрузка_2103>
 
 Нужны NumPy и SciPy. Передайте один или несколько каталогов Coachwork
-с панелями torp_*.p35 (2114 или Lanos), granit_*.p35 (1118),
+с панелями klin_*.p35 (Tico), torp_*.p35 (2114 или Lanos), granit_*.p35 (1118),
 saray_*.p35 (2104) или klassik_*.p35 (2103/2105/2106/2107).
-У 2104, 2114 и Lanos движется стекло пятой двери, у седанов оба стекла остаются на кузове.
+У 2104, 2114, Tico и Lanos движется стекло пятой двери, у седанов оба стекла остаются на кузове.
 Проверяем открытие от закрытого положения до 1,23 рад при целых петлях.
 """
 
@@ -49,6 +49,23 @@ def sweep(moving, fixed, x, z, direction):
         rotation = np.array([[c, 0., -s], [0., 1., 0.], [s, 0., c]])
         door = Surface({name: (tri - pivot) @ rotation + pivot for name, tri in moving.items()})
         door.check(body, angle)
+
+
+def check_klin(folder):
+    metadata = folder / 'lineup.json'
+    if not metadata.is_file() or json.loads(metadata.read_text(encoding='utf-8')).get('variant') != 22:
+        raise ValueError('expected Tico SX in lineup.json')
+    fixed = panel(folder, 'klin', 0, (17, 2), ('front',))
+    side_windows(folder, 'klin', fixed, 69., 64., -34.)
+    sweep(panel(folder, 'klin', 1, (17,)), fixed, 72., 89., -1)
+    # Фонари закреплены на крыльях, оба номера на бамперах. Проверяем
+    # ход стекла, рамки, фурнитуры и щётки вместе с пятой дверью.
+    for m, tri in sections(folder / 'klin_0.p35', (1, 4, 5)).items():
+        fixed[f'klin_0 MI{m}'] = tri[tri[:, :, 0].min(axis=1) < -118.]
+    for material, xyz, faces in mesh(folder / 'klin_3.p35'):
+        fixed[f'klin_3 MI{material}'] = xyz[faces].astype(float)
+    hatch = panel(folder, 'klin', 14, (17, 1, 2), ('rear',))
+    sweep(hatch, fixed, -142., 136., 1)
 
 
 def check_torp(folder):
@@ -143,11 +160,11 @@ def main():
     failed = False
     for folder in parser.parse_args().folders:
         try:
-            tests = [test for name, test in (('torp', check_torp), ('granit', check_granit),
+            tests = [test for name, test in (('klin', check_klin), ('torp', check_torp), ('granit', check_granit),
                                               ('saray', check_estate), ('klassik', check_classic_sedan))
                      if (folder / f'{name}_0.p35').is_file()]
             if not tests:
-                raise ValueError('expected torp_0.p35, granit_0.p35, saray_0.p35 or klassik_0.p35')
+                raise ValueError('expected klin_0.p35, torp_0.p35, granit_0.p35, saray_0.p35 or klassik_0.p35')
             for test in tests:
                 test(folder)
         except (OSError, ValueError, struct.error) as exc:

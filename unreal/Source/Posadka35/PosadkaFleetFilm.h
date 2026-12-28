@@ -2,6 +2,7 @@
 // Меняем только точку пересечения луча. Развёртка VINYL общая для всех машин.
 #pragma once
 #include "PosadkaFleetOrbit.h"
+#include "PosadkaTicoProfile.h"
 
 namespace PosadkaFleetFilm
 {
@@ -73,7 +74,7 @@ inline constexpr Skin Bodies[]={
     {86.2,220,215,-93,33,144,-143,100,100,213,{95,95,91,84,73,65}},
     {73.6,173.4,174.7,-128,13.3,148.5,-167,96,87.2,166.8,{96.8,94.3,89.7,79.4,69.5,63.4}},
     {81.5,205,202,-97,42,145.5,-129,97,82,197,{97,97,96,94,89,83}},
-    {69.,166.5,167.,-148.,20.,139.5,-164.4,88.,72.,153.2,{89.4,87.2,84.1,79.9,75.3,70.8}},
+    {69.,167.,167.,PosadkaTicoProfile::HatchX,PosadkaTicoProfile::HeaderX,139.5,-164.4,88.,72.,153.2,{89.4,87.2,84.1,79.9,75.3,70.8}},
     {82.55,202.4,202.4,-134,10,143.2,-197,100,75.5,197,{94,91.4,86.33,79.96,74.74,72}}
 };
 static_assert(std::size(Bodies)==PosadkaLineup::Count);
@@ -197,6 +198,8 @@ inline double Top(const Skin& B,Vec P,int Id)
     const double Along=2.*Fraction(Rear,Front,P.X)-1.;
     const double Bend=Along*Along*Along*Along;
     double Roof=B.Height-4.5*Bend-4.*Q;
+    if (Id==PosadkaLineup::Tico)
+        Roof=PosadkaTicoProfile::RoofZ(Fraction(Rear,Front,P.X),std::clamp(P.Y/56.75,-1.,1.));
     if (Compact)
     {
         // Поперечная дуга и спад вдоль водостоков M150.
@@ -421,6 +424,8 @@ inline double Side(const Skin& B,Vec P,int Id)
         return std::lerp(Door,B.Side-1.14*Tail-.34*Smooth(35.85,37.65,R),
                          Smooth(47.65,37.65,R)*Smooth(18.,27.,P.Z));
     }
+    if (Id==PosadkaLineup::Tico)
+        return PosadkaTicoProfile::Half(P.X,P.Z);
     if (Id==PosadkaLineup::Lanos)
         return B.Side+1.35*Smooth(41.,34.,std::hypot(P.X-(P.X>0 ? 119. : -133.),P.Z-28.08))
             -4.5*Smooth(46.,22.,P.Z)-3.*Smooth(73.,93.,P.Z);
@@ -697,8 +702,21 @@ inline double End(const Skin& B,Vec P,bool Front,int Id)
                                   B.Rear-5.-5.1*W*W;
         return std::lerp(Lip-Foot,Above,Smooth(58.,63.,H));
     }
-    if (Id==PosadkaLineup::Tico && Front)
-        return B.Front-6.8*T-3.19*W*W-2.32*std::pow(W,10.)-6.42*Smooth(54.,70.,P.Z);
+    if (Id==PosadkaLineup::Tico)
+    {
+        if (Front && P.Z>55.66)
+            return B.Front-6.8*T-3.19*W*W-2.32*std::pow(W,10.)-6.42*Smooth(54.,70.,P.Z);
+        if (Front || P.Z<54.54)
+        {
+            const double Q=std::min(1.,std::abs(P.Y)/(Front ? 62.1 : 59.));
+            return std::abs(PosadkaTicoProfile::BumperX(!Front,Q,P.Z));
+        }
+        // Пятая дверь от щели над номером до нижнего канта стекла.
+        const double Z=std::min(P.Z,PosadkaTicoProfile::Waist);
+        const double Y=PosadkaTicoProfile::Half(PosadkaTicoProfile::Last,Z);
+        return -PosadkaTicoProfile::End(true,std::clamp(P.Y/Y,-1.,1.),Z)+
+            PosadkaTicoProfile::Relief(Z,Fraction(54.54,88.,Z));
+    }
     if (Id==PosadkaLineup::Lanos) return Front ? B.Front-5.4*T-13.2*W*W : LanosRear(P);
     return (Front ? B.Front : B.Rear)-4.*W*W*W-4.*T;
 }

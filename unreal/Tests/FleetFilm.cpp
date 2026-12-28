@@ -3,6 +3,7 @@
 #include "../Source/Posadka35/PosadkaRide.h"
 #include "../Source/PosadkaBake/Private/P35Matiz.h"
 #include "../Source/PosadkaBake/Private/P35Lanos.h"
+#include "../Source/PosadkaBake/Private/P35Tico.h"
 #include "../Source/PosadkaBake/Private/P35SamaraBumpers.h"
 #include "../Source/PosadkaBake/Private/P35TorpBumpers.h"
 #include "../Source/PosadkaBake/Private/P35FifteenBumper.h"
@@ -120,6 +121,32 @@ struct Test
             for (double X:{-51.,16.,49.}) Check({X,M.Y*Side,63.});
         else for (double Y:{-29.,25.}) Check({Side>0 ? M.Front : -M.Rear,Y,43.});
 
+        if (Id==PosadkaLineup::Tico)
+        {
+            namespace SX=PosadkaBake::Tico;
+            const auto Vertex=[&](PosadkaBake::Niva::Vec P){Check({P.X,P.Y,P.Z});};
+            if (Face==5)
+                for (double Along:{.02,.17,.5,.75,.94}) for (double Q:{-.92,0.,.92})
+                    Check({std::lerp(SX::HatchX,SX::HeaderX,Along),56.75*Q,SX::RoofZ(Along,Q)});
+            if (Face==1 || Face==3)
+                for (double X:{-151.,-131.,-107.,-50.,23.,76.,102.,144.})
+                    for (double Z:{59.,68.,72.,78.,83.})
+                        if (X<64. || Z<SX::Lid((X-64.)/(SX::Tip-64.)))
+                            Vertex(SX::Body::FlankPoint(Side,X,Z));
+            if (Face==2 || Face==4)
+                for (double Q:{-.94,-.76,-.5,0.,.5,.76,.94})
+                {
+                    for (double Z:{23.,27.,32.,43.,50.,53.})
+                        Vertex(SX::Body::BumperPoint(Face==2,Q,Z));
+                    if (Face==2)
+                        for (double Height:{.01,.13,.29,.46,.7,.84,.95,.99})
+                        {
+                            const double Z=54.54+33.46*Height;
+                            Vertex(SX::Body::EndPoint(true,Q*(53.68+1.24*Height),Z,
+                                .49*std::sin(Height*SX::Pi)+.33*SX::Smooth(58.,60.2,Z)*SX::Smooth(66.,60.5,Z)));
+                        }
+                }
+        }
         if (Id==PosadkaLineup::Lanos && Face==2)
         {
             using Body=PosadkaBake::Lanos::Shell;
