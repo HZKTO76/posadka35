@@ -179,7 +179,7 @@ struct Panel
     Sheet Metal;
     Pose Axis,Lamp;
     Vec LampGuide{};
-    double LampInset=0.;
+    double LampInset=0.,LampRatio=1.;
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{},HingeArm{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false,ShortCowl=false;
@@ -331,6 +331,9 @@ struct Panel
                     // Длинный корпус со скошенным указателем у крыла.
                     // Наклон в центре секции 2110 согласован с TenFront::Face.
                     LampInset=Model==4 ? .08 : 0.;
+                    // Вынесенное ухо срабатывает как рычаг. Передаточное
+                    // отношение оценочное, предел хода по-прежнему задаёт ухо.
+                    LampRatio=Model==4 ? 1.7 : 1.;
                     LampGuide=Model==4 ? Vec{Side*.30,.25,1.} : Vec{Side*.18,.30,1.};
                 }
                 else if (Model==11 || Model==14)
@@ -630,7 +633,7 @@ struct Panel
             if (LampGuide.Z>0.)
             {
                 const Vec Shift=Lamp.Origin+Lamp.Apply(Center)-Center;
-                const double Slide=std::clamp((-Shift.Z-.005)*LampGuide.Z,0.,Joint[0].Limit);
+                const double Slide=std::clamp((-Shift.Z-.005)*LampGuide.Z*LampRatio,0.,Joint[0].Limit);
                 Lamp.Origin=Lamp.Origin+LampGuide*Slide;
             }
             // Запоминаем ось подвеса перед разрывом последней опоры.
