@@ -1,0 +1,7 @@
+name,code,mode,valve_tyre,valve_brake,valve_metal,valve_other,other_tyre,other_brake,other_metal,cap_projection_mm2,visible_fraction,axial_brake_gap_mm
+stock_samara_rim2_r,1,rest,0,0,56,0,0,0,976,45.61,1.0,51.302522
+stock_samara_rim2_r,1,fixed,0,0,98,0,0,0,976,45.61,1.0,51.302522
+stock_samara_rim2_r,1,fit,0,0,11,0,0,0,976,45.61,1.0,43.709579
+mod_rims_5_s2_r,29,rest,0,0,22,0,0,0,154,59.85,1.0,73.672271
+mod_rims_5_s2_r,29,fixed,0,0,24,0,0,0,174,59.85,1.0,73.672271
+mod_rims_5_s2_r,29,fit,0,0,18,0,0,0,174,59.85,1.0,73.672271
