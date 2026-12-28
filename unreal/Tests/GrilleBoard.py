@@ -1,4 +1,5 @@
 """Compare StationPreview --id steel-a / steel-b. Run from unreal/ with Pillow."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -6,27 +7,47 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path('Saved/StationVisual')
-OUT = ROOT/'Grilles'
 
 
-def render():
-    OUT.mkdir(exist_ok=True)
-    folders = [ROOT/name for name in ('steel-a','steel-b')]
+def render(mode,close):
+    first,last,counts,captions = {
+        'Grilles': ('steel-a','steel-b',{'detail_39':3120},
+                    ('Платформа и исходные окна','Стальные решётки в пяти проёмах')),
+        'Transoms': ('steel-b','sash',{'city_39':374},
+                     ('Три плоские перекладины','Объёмная фрамуга и нижняя перекладина')),
+        'Combined': ('steel-a','sash',{'city_39':374,'detail_39':3120},
+                     ('Исходные окна','Переплёты 11 окон и пять стальных решёток')),
+    }[mode]
+    if close:
+        folders = {'steel-a':'windows-old','steel-b':'windows-intermediate','sash':'windows-new'}
+        first,last = folders[first],folders[last]
+    output = ROOT/mode
+    output.mkdir(exist_ok=True)
+    folders = [ROOT/name for name in (first,last)]
     left,right = [json.loads((d/'manifest.json').read_bytes()) for d in folders]
     for k in left.keys() | right.keys():
         if k not in ('meshes','triangles') and left[k]!=right[k]:
             raise ValueError(('render changed',k))
     changed = {k for k in left['meshes'] if left['meshes'][k]!=right['meshes'][k]}
-    if (left['meshes'].keys()!=right['meshes'].keys() or changed!={'detail_39'}
-            or right['triangles']-left['triangles']!=3120):
-        raise ValueError('expected only the five grilles')
+    if left['meshes'].keys()!=right['meshes'].keys() or changed!=set(counts):
+        raise ValueError(('unexpected mesh changes',changed))
+    if right['triangles']-left['triangles']!=sum(counts.values()):
+        raise ValueError('incorrect triangle count')
+    for name,n in counts.items():
+        if right['meshes'][name]['triangles']-left['meshes'][name]['triangles']!=n:
+            raise ValueError(('incorrect triangle count',name))
     data = {k:v for k,v in left.items() if k!='meshes'}
-    data.update(before=left['meshes']['detail_39'], after=right['meshes']['detail_39'],
-                triangles_after=right['triangles'])
+    for label,source in (('before',left),('after',right)):
+        data[label] = {name:source['meshes'][name] for name in counts}
+    data['triangles_after'] = right['triangles']
     w = left['width']
-    for key,desc in [('grille','Окно W4 в группе из трёх'),
-                     ('wing','Правое крыло  ·  W10 и W11'),
-                     ('facade','Общий вид  ·  камера по снимку 2013 года')]:
+    labels = {'grille':'Окно W4 в группе из трёх',
+              'wing':'Правое крыло  ·  W10 и W11',
+              'facade':'Общий вид  ·  камера по снимку 2013 года',
+              'central':'Центральная часть  ·  W6',
+              'right_wing':'Правое крыло  ·  W10 и W11'}
+    for key in left['views']:
+        desc = labels[key]
         h = left['views'][key].get('height',round(w*9/16))
         panel = Image.new('RGB',(w*2+78,h+218),'#101920')
         draw = ImageDraw.Draw(panel)
@@ -37,8 +58,8 @@ def render():
         text(28,44,'Станция Харовская  /  Фасад со стороны путей',35,bold=True)
         text(panel.width-28,44,desc,29,'#97d3d4',anchor='rm')
         draw.line((28,85,panel.width-28,85),fill='#324f60',width=2)
-        for i,(folder,label) in enumerate(zip(folders,['ДО    /    Платформа и исходные окна',
-                                                        'ПОСЛЕ    /    Стальные решётки в пяти проёмах'])):
+        for i,(folder,caption) in enumerate(zip(folders,captions)):
+            label = ('ДО','ПОСЛЕ')[i]+'    /    '+caption
             image = Image.open(folder/(key+'.png')).convert('RGB')
             if image.size!=(w,h):
                 raise ValueError('inconsistent size')
@@ -52,9 +73,13 @@ def render():
             panel.paste(image,(x,162))
         text(28,h+191,'Blender 4.3.2 Cycles   /   P35M из проекта   /   Одинаковые камеры и свет   /   Вне UE',22)
         text(panel.width-28,h+191,'© Участники OpenStreetMap  ·  ODbL 1.0',21,'#afc1d6',anchor='rm')
-        panel.save(OUT/(key+'.jpg'),quality=94,subsampling=0)
-    (OUT/'Pairs.json').write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+        panel.save(output/(key+'.jpg'),quality=94,subsampling=0)
+    (output/('Close.json' if close else 'Pairs.json')).write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
 
 
 if __name__=='__main__':
-    render()
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined'),default='Grilles')
+    cli.add_argument('--close',action='store_true',help='use the windows-* views')
+    args = cli.parse_args()
+    render(args.mode,args.close)

@@ -186,6 +186,8 @@ def wing(x,y,z):
 
 cams['grille']=(wing(-12.42,-2.7,3.36),wing(-10.6,2.,3.53),34.,0.)
 cams['wing']=(wing(13.9,-7.1,2.75),wing(19.15,.92,3.62),35.,0.)
+cams['right_wing']=(wing(18.3,-5.3,3.12),wing(19.25,.92,3.5),40.,0.)
+cams['central']=(wing(-.75,-7.8,3.6),wing(0.,0.,3.22),31.,0.)
 if args.facade:
     ref=json.loads(args.facade.read_bytes())
     photo_eye=rot@(np.array(ref['eye_m'])-tip)

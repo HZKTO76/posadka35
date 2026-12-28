@@ -165,13 +165,18 @@ def main():
     cli.add_argument('after', type=Path)
     cli.add_argument('--out', type=Path, default=ROOT/'Saved/StationRegression')
     cli.add_argument('--porches', type=Path, help='run the full CityWalls test with the fixed porches')
+    cli.add_argument('--grilles', type=Path, help='intermediate pair before the transom pass')
     cli.add_argument('--baseline', action='store_true', help='allow an identical PR46 pair')
     args = cli.parse_args()
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     check(hashlib.sha256((DATA/'runtime/world.json').read_bytes()).hexdigest() ==
           '991843321fbaa1a7939afa440bcad8e967ff116a34efcd9413905742d1f0f051', 'graph or tile metadata changed')
     tiles = {t['mesh']: t for t in world['tiles'] if t['mesh']}
-    compare(args.before, args.after, tiles['city_39'], args.baseline)
+    compare(args.before, args.grilles or args.after, tiles['city_39'], args.baseline)
+    if args.grilles:
+        import StationSash
+        StationSash.main(argparse.Namespace(photo=None, before=args.grilles,
+                                            after=args.after, out=args.out))
     station.main(argparse.Namespace(photo=None, meshes=args.after, fixed=True, out=args.out))
     reference = ROOT/'Docs/Handoff/Kharovsk/Station/After'
     for name in ('Station.csv', 'Gauges.csv', 'StationLights.csv', 'Occlusion.csv'):
