@@ -44,12 +44,13 @@ git log --first-parent --oneline 54a96ca..origin/codex/ue56-handoff
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\unreal\Shots.ps1 -Engine "C:\Program Files\Epic Games\UE_5.6" -Label Before
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\unreal\Shots.ps1 -Engine "C:\Program Files\Epic Games\UE_5.6" -Label After
+$before = Read-Host 'Before folder (Series)'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\unreal\Shots.ps1 -Engine "C:\Program Files\Epic Games\UE_5.6" -Label After -Baseline "$before"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\unreal\BuildWindows.ps1 -Engine "C:\Program Files\Epic Games\UE_5.6" -PackageOnly
 ```
 
 - Нужны 12 ракурсов с совпадающей камерой. Советская днём, двор, перекрёсток в сумерках, ливень ночью, лес, гараж, машина в три четверти, фара крупно, салон, лицо Царёва, фасад вблизи, общий план. Сохраняйте PNG, журнал, cameras.csv, samples.csv, timings.csv и run.json. Разберите пять главных расхождений с реальными фотографиями.
-- Для ноутбука с Radeon RX 6600 важны размер архива плюс распакованная папка при 50 ГБ свободного места и запуск без Unreal Editor. После успешной сборки передайте ссылку на ZIP из GitHub с SHA-256 и размером. У GitHub Actions ограничен срок хранения и может потребоваться вход. `Windows/Play-RX6600.cmd` запрашивает 1080p, TSR 75%, High для теней, отражений и глобального освещения. Основная серия замеров остаётся в 1440p. Реальный FPS, объём и работоспособность на ноутбуке не измерены.
+- Для ноутбука с Radeon RX 6600 важны размер архива плюс распакованная папка при 50 ГБ свободного места и запуск без Unreal Editor. Если доступен DX12, ключ `-ZipAfterSmoke` проверяет клиент перед упаковкой. После успешной сборки передайте ссылку на ZIP из GitHub с SHA-256 и размером. У GitHub Actions ограничен срок хранения и может потребоваться вход. `Windows/Play-RX6600.cmd` запрашивает 1080p, TSR 75%, High для теней, отражений и глобального освещения. Основная серия замеров остаётся в 1440p. Реальный FPS, объём и работоспособность на ноутбуке не измерены.
 - Оба workflow только ручные. Ветка передачи не публикует сборку автоматически. Для кнопки запуска упаковки требуется наличие workflow из PR №6 в основной ветке. Не добавляйте запуск из чужих pull request.
 
 ## Требования к дальнейшей работе

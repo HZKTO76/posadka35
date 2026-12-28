@@ -3,9 +3,11 @@
 param(
     [string]$Engine = $env:UE_ROOT,
     [string]$Output = (Join-Path $PSScriptRoot 'Saved/WindowsBuilds'),
-    [switch]$PackageOnly
+    [switch]$PackageOnly,
+    [switch]$ZipAfterSmoke
 )
 $ErrorActionPreference = 'Stop'
+if ($PackageOnly -and $ZipAfterSmoke) { throw 'Choose either -PackageOnly or -ZipAfterSmoke.' }
 if (-not $Engine) { $Engine = Join-Path $env:ProgramFiles 'Epic Games\UE_5.6' }
 $UAT = Join-Path $Engine 'Engine/Build/BatchFiles/RunUAT.bat'
 if (-not (Test-Path -LiteralPath $UAT -PathType Leaf)) { throw "Missing file: $UAT" }
@@ -37,7 +39,20 @@ foreach ($Ext in @('pak','utoc','ucas')) {
     if ($Containers.Count -eq 0) { throw "Missing .$Ext in $Paks" }
 }
 
-if ($PackageOnly) {
+if (-not $PackageOnly) {
+    # Launch the cooked game directly. Its log must belong to this run.
+    $LaunchArgs = '-PosadkaSmoke -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
+    $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Log
+    if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
+        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
+        (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
+        throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
+    }
+    Write-Host "Win64 Development ready: $Exe"
+    Write-Host "Keep the entire Windows folder: $Root"
+}
+
+if ($PackageOnly -or $ZipAfterSmoke) {
     # Create the archive locally. ZipFile streams large IoStore containers without the
     # 2 GB per-file restriction of Windows PowerShell's Compress-Archive.
     Add-Type -AssemblyName System.IO.Compression
@@ -77,20 +92,16 @@ if ($PackageOnly) {
         downloadBytes = $Bytes
         extractedBytes = [long]$ExtractedBytes
         combinedBytes = [long]$ExtractedBytes + $Bytes
+        within50GB = ([long]$ExtractedBytes + $Bytes -le 50000000000L)
+        runtimeSmokePassed = [bool]$ZipAfterSmoke
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Archive 'package.json') -Encoding UTF8
-    Write-Host "Win64 Development packaged. Both DX12 runtime checks skipped. SHA256 $Hash"
+    if ($PackageOnly) { Write-Host 'Both DX12 runtime checks skipped.' }
+    else { Write-Host 'Editor and packaged DX12 smoke checks passed before archiving.' }
+    if ([long]$ExtractedBytes + $Bytes -gt 50000000000L) {
+        Write-Warning 'ZIP and extracted files exceed 50 GB before runtime data.'
+    }
+    Write-Host "Win64 Development packaged. SHA256 $Hash"
     Write-Host "Download: $Bytes bytes. Extracted: $ExtractedBytes bytes. Together: $($Bytes + $ExtractedBytes) bytes plus runtime data."
     Write-Host "Archive: $ZipPath"
     return
 }
-
-# Launch the cooked game directly. Its log must belong to this run.
-$LaunchArgs = '-PosadkaSmoke -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
-$ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Log
-if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
-    -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
-    (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
-    throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
-}
-Write-Host "Win64 Development ready: $Exe"
-Write-Host "Keep the entire Windows folder: $Root"

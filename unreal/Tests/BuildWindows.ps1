@@ -18,6 +18,8 @@ if ($Fault -eq 'import') { throw 'Fixture import failed' }
 @'
 if ($Only) { throw 'Unexpected packaged game launch.' }
 if ($Fault -eq 'launch') { return 7 }
+if ($Fault -eq 'silent') { return 0 }
+if ($Fault -eq 'conflict') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK POSADKA_SMOKE_FAILED'); return 0 }
 [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK')
 return 0
 '@ | Set-Content -LiteralPath (Join-Path $Tmp 'Invoke-PosadkaProcess.ps1')
@@ -39,22 +41,25 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
 exit 0
 '@ | Set-Content -LiteralPath (Join-Path $Tools 'Fixture.ps1')
 
-function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '') {
+function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', [bool]$Tested = $false) {
     $Output = Join-Path $Tmp ([guid]::NewGuid().ToString('N'))
     $Failure = ''
-    try { & $Build -Engine $Tmp -Output $Output -PackageOnly:$Only }
+    try { & $Build -Engine $Tmp -Output $Output -PackageOnly:$Only -ZipAfterSmoke:$Tested }
     catch { $Failure = $_.Exception.Message }
     if ($Expected) {
         if (-not $Failure.Contains($Expected)) { throw "For $Fault expected $Expected but saw '$Failure'." }
     } elseif ($Failure) { throw $Failure }
     $Files = @(if (Test-Path -LiteralPath $Output) { Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.zip' })
-    if ($Fault -or -not $Only) {
+    if ($Fault -or $Expected -or (-not $Only -and -not $Tested)) {
         if ($Files.Count) { throw 'Unexpected published ZIP.' }
         return
     }
     if ($Files.Count -ne 1) { throw 'Expected one completed ZIP.' }
     $File = $Files[0]
     $Metadata = Get-Content -Raw -LiteralPath (Join-Path $File.DirectoryName 'package.json') | ConvertFrom-Json
+    if ($Metadata.runtimeSmokePassed -ne $Tested -or $Metadata.within50GB -ne $true) {
+        throw 'Invalid smoke or disk budget report.'
+    }
     $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
     try {
         if ($Zip.Entries.Count -ne 8 -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
@@ -77,7 +82,12 @@ try {
     Test-Package $true 'Posadka35.exe' 'Missing executable'
     Test-Package $true '.ucas' 'Missing .ucas'
     Test-Package $true 'PrereqSetup_x64.exe' 'Missing Win64 prerequisites'
-    Write-Host 'Win64 fixture passed: default, package-only and six failure paths.'
+    Test-Package $false '' '' $true
+    Test-Package $true '' 'Choose either' $true
+    Test-Package $false launch 'smoke test failed' $true
+    Test-Package $false silent 'smoke test failed' $true
+    Test-Package $false conflict 'smoke test failed' $true
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and ten failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)
