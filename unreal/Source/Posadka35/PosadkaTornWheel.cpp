@@ -227,6 +227,9 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     // CPD 25 описывает сетку, а не багажник. Передняя и задняя оси могут
     // иметь разные комплекты. При смене ассета создаётся новый компонент.
     if (State.bStamped && bTrail) Torn->SetCustomPrimitiveDataFloat(25,1.f);
+    // Фактически сформированная опора пятки. Без неё сохраняется
+    // постепенная смена оси при позднем сходе борта.
+    if (State.bStamped && State.bHeel) Torn->SetCustomPrimitiveDataFloat(26,1.f);
     Source->SetHiddenInGame(true);
     return true;
 }
@@ -325,7 +328,9 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
             bExpectHeel=Source->GetStaticMesh()->GetFName()==FName(*StockName);
         }
         const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
-        Passed=CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
+        const float HeelValue=CPD.IsValidIndex(26) ? CPD[26] : 0.f;
+        Passed=HeelValue==(TornState[Corner].bHeel ? 1.f : 0.f) &&
+            CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
             TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectHeel || (TornState[Corner].bStamped && TornState[Corner].bHeel));
     }
     bool Lip=false,Threads=false;
