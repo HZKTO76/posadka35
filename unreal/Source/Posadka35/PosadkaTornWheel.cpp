@@ -197,3 +197,51 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     Source->SetHiddenInGame(true);
     return true;
 }
+
+// Вызывается только из -PosadkaSmoke. Различаем обычный прокол, удар с
+// разрывом и ремонт на настоящих материалах, собранных командлетом.
+bool APosadkaCar::TestTornWheel(int32 Corner)
+{
+    using PosadkaDamage::Wheelhouse;
+    auto& Tyres=Drive.Tyres;
+    const auto Before=Tyres;
+    Tyres.Restore();
+    FitTyre(Corner);
+    const double Flange=Tyres.Flange(Corner);
+    bool Passed=Flange>0. && Tyres.Pierce(Corner);
+    FitTyre(Corner,false);
+    Passed=Passed && !TornWheel[Corner] && Tyres.Strike(Corner,PosadkaTyres::Failure::Sidewall,
+        12.,Wheelhouse::MassAt(Drive,Corner),Wheelhouse::Section(Drive,Corner),Corner%2 ? 0. : 3.133);
+    FitTyre(Corner,false);
+    auto* Surface=TornWheel[Corner];
+    auto* Source=TornState[Corner].Source.Get();
+    Passed=Passed && Source && Source->bHiddenInGame && Surface && Surface->IsRegistered() &&
+        Surface->GetAttachParent()==Wheels[Corner] && Surface->GetNumSections()==TornState[Corner].Slots.Num();
+    bool Lip=false,Threads=false;
+    if (Passed)
+    {
+        for (int32 K=0;K<Surface->GetNumSections();++K)
+        {
+            const auto* Section=Surface->GetProcMeshSection(K);
+            if (!Section || Section->bEnableCollision ||
+                Surface->GetMaterial(K)!=Source->GetMaterial(TornState[Corner].Slots[K]))
+            {
+                Passed=false;
+                break;
+            }
+            for (const auto& V:Section->ProcVertexBuffer)
+            {
+                Lip|=V.Color.A==251;
+                Threads|=V.Color.A==250;
+            }
+        }
+        FitTyre(Corner);
+        Passed=Passed && Lip && Threads && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
+    }
+    Tyres.Restore();
+    FitTyre(Corner);
+    Passed=Passed && !TornWheel[Corner] && !Source->bHiddenInGame && Source->IsVisible();
+    Tyres=Before;
+    FitTyre(Corner);
+    return Passed;
+}

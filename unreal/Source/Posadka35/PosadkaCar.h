@@ -136,6 +136,7 @@ private:
     };
     FTornWheelState TornState[4];
     UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];
+    bool TestTornWheel(int32 Corner);
     bool SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate);
     PosadkaStance::Fit ClearanceMap;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
