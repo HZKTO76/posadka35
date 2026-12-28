@@ -204,6 +204,74 @@ private:
                                       std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
         Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
     }
+    // Ограничение объёма у углов деформированной ячейки облицовки.
+    // Три ребра от угла задают ориентированный объём. Его градиент
+    // распределяет поправку между четырьмя узлами без переноса центра.
+    void KeepOrientation(int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    {
+        constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
+        constexpr double Margin=.08*Reference,Limit=.125*Reference;
+        for (int Pass=0;Pass<28;++Pass)
+        {
+            int MinX=X1,MaxX=X0,MinY=Y1,MaxY=Y0,MinZ=Z1,MaxZ=Z0;
+            const bool Reverse=Pass%2!=0;
+            for (int K=Z0;K<=Z1;++K)
+            for (int J=Y0;J<=Y1;++J)
+            for (int I=X0;I<=X1;++I)
+            {
+                const int X=Reverse ? X1+X0-I : I;
+                const int Y=Reverse ? Y1+Y0-J : J;
+                const int Z=Reverse ? Z1+Z0-K : K;
+                const int N=Offset(X,Y,Z);
+                for (int A=X==X0 ? 1 : -1;A<=(X==X1 ? -1 : 1);A+=2)
+                for (int B=Y==Y0 ? 1 : -1;B<=(Y==Y1 ? -1 : 1);B+=2)
+                for (int C=Z==Z0 ? 1 : -1;C<=(Z==Z1 ? -1 : 1);C+=2)
+                {
+                    const int L=N+A,W=N+B*Width,H=N+C*Width*Depth;
+                    const auto O=Texels[N].Vector();
+                    const auto U=Point{Spacing.X,0,0}+(Texels[L].Vector()-O)*A;
+                    const auto V=Point{0,Spacing.Y,0}+(Texels[W].Vector()-O)*B;
+                    const auto T=Point{0,0,Spacing.Z}+(Texels[H].Vector()-O)*C;
+                    const auto Normal=V.Cross(T);
+                    const double Volume=U.Dot(Normal);
+                    if (Volume>=Margin) continue;
+                    const auto GL=Normal*A,GW=T.Cross(U)*B,GH=U.Cross(V)*C;
+                    const auto G=GL+GW+GH;
+                    const double Sum=G.Dot(G)+GL.Dot(GL)+GW.Dot(GW)+GH.Dot(GH);
+                    if (Pass>=4 && Volume<0.)
+                    {
+                        // У полностью сложенной ячейки нормали могут
+                        // выродиться. Снимаем часть сдвига рёбер относительно
+                        // среднего смещения, сохраняя перенос всей детали.
+                        const auto Mean=(O+Texels[L].Vector()+Texels[W].Vector()+Texels[H].Vector())*.25;
+                        for (int Index:{N,L,W,H})
+                        {
+                            const auto D=Texels[Index].Vector();
+                            Texels[Index]=Pack(D+(Mean-D)*std::min(.125,-Volume/Reference));
+                        }
+                    }
+                    else
+                    {
+                        const double Scale=std::min((Limit-Volume)/std::max(1.e-6,Sum),
+                            2./std::sqrt(std::max(1.e-6,Sum)));
+                        Texels[N]=Pack(O-G*Scale);
+                        Texels[L]=Pack(Texels[L].Vector()+GL*Scale);
+                        Texels[W]=Pack(Texels[W].Vector()+GW*Scale);
+                        Texels[H]=Pack(Texels[H].Vector()+GH*Scale);
+                    }
+                    MinX=std::min(MinX,X); MaxX=std::max(MaxX,X);
+                    MinY=std::min(MinY,Y); MaxY=std::max(MaxY,Y);
+                    MinZ=std::min(MinZ,Z); MaxZ=std::max(MaxZ,Z);
+                }
+            }
+            if (MinX>MaxX) break;
+            // Повторяем только в зоне смятия и у её соседей. Поправка
+            // двигает узлы на один шаг от найденного угла.
+            X0=std::max(X0,MinX-2); X1=std::min(X1,MaxX+2);
+            Y0=std::max(Y0,MinY-2); Y1=std::min(Y1,MaxY+2);
+            Z0=std::max(Z0,MinZ-2); Z1=std::min(Z1,MaxZ+2);
+        }
+    }
 public:
     void ClearScratches() { Scars.clear(); }
     void CopyScratches(const Field& Other) { Scars=Other.Scars; }
@@ -309,7 +377,7 @@ public:
 
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
     // только участок листа с запасом на фильтрацию и производные на границе.
-    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust)
+    template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,Point Protect={})
     {
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
         Texels=Shared.Texels;
@@ -327,6 +395,15 @@ public:
             const Point D=Adjust(Location(X,Y,Z),Shared.Texels[N].Vector());
             if (!std::isfinite(D.Dot(D))) return false;
             Texels[N]=Pack(D);
+        }
+        if (Protect.Z>0.)
+        {
+            // Узлы за пределами облицовки нужны только для фильтрации.
+            // Не переносим смятие этих пустых ячеек на видимые кромки.
+            const Point A=Center-Protect-Location(0,0,0),B=Center+Protect-Location(0,0,0);
+            KeepOrientation(std::max(X0,int(std::floor(A.X/Spacing.X))),std::min(X1,int(std::ceil(B.X/Spacing.X))),
+                            std::max(Y0,int(std::floor(A.Y/Spacing.Y))),std::min(Y1,int(std::ceil(B.Y/Spacing.Y))),
+                            std::max(Z0,int(std::floor(A.Z/Spacing.Z))),std::min(Z1,int(std::ceil(B.Z/Spacing.Z))));
         }
         for (int Z=std::max(0,Z0-1);Z<=std::min(Height-1,Z1+1);++Z)
         for (int Y=std::max(0,Y0-1);Y<=std::min(Depth-1,Y1+1);++Y)
