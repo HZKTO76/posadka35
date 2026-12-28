@@ -16,7 +16,7 @@ inline bool Lip(FRefinedSection& Skin,FRefinedSection& Trim)
     // Высоту снимаем с треугольников крышки. В первых двух рядах сетки
     // разница с аналитической поверхностью сравнима с толщиной скотча.
     constexpr int N=104;
-    constexpr double Chord[]={0.,.44,1.28,2.65,4.13,5.6,6.85,7.84,8.19};
+    static constexpr double Chord[]={0.,.44,1.28,2.65,4.13,5.6,6.85,7.84,8.19};
     struct Station { double X,Y,W,H,Z[std::size(Chord)]; };
     Station Lines[N+1];
     for (int I=0;I<=N;++I)
