@@ -29,6 +29,43 @@ inline double MetalHeight(const Damage& Tyre,int Variant,int I,double Camber)
         Variant!=0 && !Tyre.RimDesign[Axle],Whole);
 }
 
+// Угол на дороге учитывает наклон кузова, поворот руля и нормаль
+// опоры. Axis — проекция оси +Y ступицы на нормаль, с сохранением знака.
+// Размеры обеих полок измерены по секциям металла до масштаба, см.
+struct RimPlane
+{
+    enum class Profile { Custom,Whole,Factory,Pressed,Niva };
+
+    static double Span(Profile Shape,double R,double C,double L)
+    {
+        if (Shape==Profile::Custom)
+            return std::max({R*C-8.60*L,(R-.20)*C+9.*L,(R-.10)*C-9.30*L});
+        if (Shape==Profile::Whole)
+            return std::max({R*C-7.525*L,(R-.20)*C+7.70*L,(R-.10)*C-8.05*L});
+        const double Lip=Shape==Profile::Niva ? 7.94 : Shape==Profile::Pressed ? 7.96 : 8.05;
+        return std::max({R*C-7.525*L,R*C+7.68*L,(R-.10)*C-Lip*L});
+    }
+
+    static double Reach(const Damage& T,int Id,int I,double Axis)
+    {
+        const double C=PosadkaLineup::WheelScale(Id)*std::sqrt(std::max(0.,1.-Axis*Axis));
+        const double L=PosadkaLineup::WheelWidthScale(Id)*(I%2 ? Axis : -Axis);
+        Profile Shape=Profile::Factory;
+        if (!Id || T.RimDesign[I/2]) Shape=Profile::Custom;
+        else if (T.StockFlange[I/2]>0. && !T.RimRadius[I/2]) Shape=Profile::Whole;
+        else if (PosadkaLineup::Offroad(Id)) Shape=Profile::Niva;
+        else if (PosadkaLineup::SplitRims(Id)) Shape=Profile::Pressed;
+        return Span(Shape,T.Flange(I),C,L);
+    }
+
+    // Проекция вдоль хода стойки. Distance — расстояние до плоскости
+    // от точки крепления при местной высоте 0. Угол берётся от кузова.
+    static double Stroke(double Radius,double Distance,double UpDotN,double MountZ)
+    {
+        return (Radius-Distance)/UpDotN-MountZ;
+    }
+};
+
 struct Seat
 {
     double Scale,Width,Cos,Sin,Collapse,Drop;
