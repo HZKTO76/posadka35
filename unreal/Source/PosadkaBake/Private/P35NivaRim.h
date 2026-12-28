@@ -86,7 +86,8 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         {17.8,7.525,Pressed},{17.66,6.13,Pressed},{17.5,5.775,Paint},
         {16.7,5.25,Paint},{16.52,4.9,Pressed},{16.1,2.566,Inside},
         {16.1,-6.125,Inside},{18.06,-7.68,Pressed},{19.1,-7.68,Inside},
-        {18.9,-6.86,Inside},{18.9,7.07,Inside},{19.1,7.525,Inside}};
+        // Ограничитель изгиба наружной закраины, как у MatizRim.
+        {18.9,-6.86,Inside},{18.9,5.4,Inside},{18.9,7.07,Inside},{19.1,7.525,Inside}};
     constexpr Step Plate[]={{10.75,Dish(10.75),Paint},{10.26,6.49,Paint},
         {9.82,6.43,Paint},{9.48,6.28,Paint},{9.12,5.98,Paint},{8.76,5.38,Paint},
         {8.45,4.56,Pressed},{8.22,4.15,Pressed},{7.95,3.97,Pressed},

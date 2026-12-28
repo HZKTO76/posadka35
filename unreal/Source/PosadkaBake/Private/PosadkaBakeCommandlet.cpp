@@ -15,6 +15,7 @@
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
 #include "P35TyreFlex.h"
+#include "P35RimBarrel.h"
 #include "P35OrbitRim.h"
 #include "P35Rotor.h"
 #include "P35Caliper.h"
@@ -98,7 +99,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // стекло и оптику, оставляем исходные имена слотов, но используем поле удара.
     const bool bPanel = Name.StartsWith(TEXT("panel_"));
     // Эти шины с клеймом отделены от штамповки. Просадку пятна контакта
-    // передаёт FitTyre через Custom Primitive Data, диск остаётся круглый.
+    // передаёт FitTyre через Custom Primitive Data. Изгиб металла задан отдельно.
     const bool bPressedTyre = Name.StartsWith(TEXT("stock_m150_tyre_")) ||
         Name.StartsWith(TEXT("stock_steel_tyre_")) || Name.StartsWith(TEXT("stock_alloy_tyre_")) ||
         Name.StartsWith(TEXT("stock_niva_trail_tyre_")) ||
@@ -189,6 +190,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     Mesh->GetSectionInfoMap().Clear();
     Mesh->GetOriginalSectionInfoMap().Clear();
     const bool bCity = Name.StartsWith(TEXT("city_"));
+    const std::string PartName=TCHAR_TO_UTF8(*Name);
 
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -224,6 +226,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             }
             Prepared=Flex.View(S.Material);
         }
+        else if (RimBarrel::Close(PartName,bStockWheel && I==0 && Sections.size()==2,S,Flex))
+            Prepared=Flex.View(S.Material);
         // Учитываем дополнительные грани при выборе Nanite и проверке коллизии.
         NumCorners += static_cast<int32>(Prepared.NumIndices) - static_cast<int32>(S.NumIndices);
         AddSection(Description, Attributes, Prepared, Slot);
