@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace PosadkaDamage
@@ -211,6 +212,22 @@ private:
     {
         constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
         constexpr double Margin=.08*Reference,Limit=.125*Reference;
+        // Каждый узел зависит лишь от себя и шести соседей. После первого
+        // прохода повторно проверяем только углы с изменившимися рёбрами.
+        // Одна маска на ряд X. По одному запасному слою на краях по Z.
+        static_assert(Width<=32);
+        std::uint32_t Dirty[(Height+2)*Depth];
+        for (auto& Row:Dirty) Row=~std::uint32_t{};
+        const auto Mark=[&](int Index)
+        {
+            const int Row=Index/Width+Depth;
+            const auto Bit=std::uint32_t{1}<<(Index%Width);
+            Dirty[Row]|=Bit|(Bit<<1)|(Bit>>1);
+            Dirty[Row-1]|=Bit;
+            Dirty[Row+1]|=Bit;
+            Dirty[Row-Depth]|=Bit;
+            Dirty[Row+Depth]|=Bit;
+        };
         for (int Pass=0;Pass<28;++Pass)
         {
             int MinX=X1,MaxX=X0,MinY=Y1,MaxY=Y0,MinZ=Z1,MaxZ=Z0;
@@ -223,6 +240,31 @@ private:
                 const int Y=Reverse ? Y1+Y0-J : J;
                 const int Z=Reverse ? Z1+Z0-K : K;
                 const int N=Offset(X,Y,Z);
+                auto& Row=Dirty[N/Width+Depth];
+                const auto Bit=std::uint32_t{1}<<X;
+                if (!(Row&Bit)) continue;
+                // Новая поправка может затронуть уже пройденные углы.
+                // Поэтому снимаем отметку до проверки, а не после.
+                Row&=~Bit;
+                // Если все восемь углов устойчивы, считаем шесть рёбер
+                // и четыре общие нормали ровно один раз. Иначе полная
+                // проверка ниже учтёт смещение ребра после каждой поправки.
+                if (X>X0 && X<X1 && Y>Y0 && Y<Y1 && Z>Z0 && Z<Z1)
+                {
+                    const auto O=Texels[N].Vector();
+                    const auto Left=Point{Spacing.X,0,0}+(O-Texels[N-1].Vector());
+                    const auto Right=Point{Spacing.X,0,0}+(Texels[N+1].Vector()-O);
+                    const auto Front=Point{0,Spacing.Y,0}+(O-Texels[N-Width].Vector());
+                    const auto Back=Point{0,Spacing.Y,0}+(Texels[N+Width].Vector()-O);
+                    const auto Top=Point{0,0,Spacing.Z}+(Texels[N+Width*Depth].Vector()-O);
+                    const auto Bottom=Point{0,0,Spacing.Z}+(O-Texels[N-Width*Depth].Vector());
+                    const auto Check=[&](Point Normal)
+                    {
+                        return Left.Dot(Normal)>=Margin && Right.Dot(Normal)>=Margin;
+                    };
+                    if (Check(Front.Cross(Bottom)) && Check(Back.Cross(Bottom)) &&
+                        Check(Front.Cross(Top)) && Check(Back.Cross(Top))) continue;
+                }
                 for (int A=X==X0 ? 1 : -1;A<=(X==X1 ? -1 : 1);A+=2)
                 for (int B=Y==Y0 ? 1 : -1;B<=(Y==Y1 ? -1 : 1);B+=2)
                 for (int C=Z==Z0 ? 1 : -1;C<=(Z==Z1 ? -1 : 1);C+=2)
@@ -259,6 +301,7 @@ private:
                         Texels[W]=Pack(Texels[W].Vector()+GW*Scale);
                         Texels[H]=Pack(Texels[H].Vector()+GH*Scale);
                     }
+                    Mark(N); Mark(L); Mark(W); Mark(H);
                     MinX=std::min(MinX,X); MaxX=std::max(MaxX,X);
                     MinY=std::min(MinY,Y); MaxY=std::max(MaxY,Y);
                     MinZ=std::min(MinZ,Z); MaxZ=std::max(MaxZ,Z);
