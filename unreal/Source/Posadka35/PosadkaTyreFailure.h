@@ -23,11 +23,13 @@ struct Casing
     double Common=0.;
     CordImpact Impacts{};
 
+    static double Opening(double Severity) { return std::clamp(.60+.30*(Severity-1.),.60,1.); }
+
     bool Rupture(Failure Why,double Severity,double LocalAngle)
     {
         if (Tear>0. || Why==Failure::None || !std::isfinite(LocalAngle) || !(Severity>=1.)) return false;
         Fatigue=1.;
-        Tear=std::clamp(.60+.30*(Severity-1.),.60,1.);
+        Tear=Opening(Severity);
         Angle=std::remainder(LocalAngle,2.*std::numbers::pi);
         Cause=Why;
         return true;
@@ -39,7 +41,7 @@ struct Casing
     bool Strike(Failure Why,double NormalSpeed,double SupportedMass,double Section,double Pressure,
                 double LocalAngle)
     {
-        if (Tear>0. || !std::isfinite(LocalAngle) || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
+        if (Tear>=1. || Why==Failure::None || !std::isfinite(LocalAngle) || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
         const bool Lateral=Why==Failure::Sidewall;
         const double Stroke=std::max(.022,Section*(Lateral ? .59 : .88)-.010);
         const double K=RadialStiffness(Pressure)*(Lateral ? .72 : 1.);
@@ -48,6 +50,19 @@ struct Casing
         const double Capacity=(.5*K*Stroke*Stroke+(Lateral ? 230. : 330.))*
             (1.-.52*std::min(1.,Common+Impacts.At(LocalAngle)));
         const double Ratio=Energy/Capacity;
+        if (Tear>0.)
+        {
+            // Повторный удар раскрывает прежнюю прорезь только в том же
+            // участке корда. За один шаг карты влияние убывает до нуля.
+            // Не переносим разрыв и не повторяем удар при статическом смятии.
+            const double Gap=std::abs(std::remainder(LocalAngle-Angle,CordImpact::Turn));
+            if (Gap>=CordImpact::Pitch) return false;
+            const double U=Gap/CordImpact::Pitch;
+            const double Next=Opening(Ratio*(1.-U*U*(3.-2.*U)));
+            if (!(Next>Tear)) return false;
+            Tear=Next;
+            return true;
+        }
         if (Ratio>=1.) return Rupture(Why,Ratio,LocalAngle);
         // Не суммируем мелкие касания и нормальную работу подвески.
         if (Ratio<=.45) return false;
