@@ -69,7 +69,7 @@ def export(folder, wheels, out):
                 q = p+offset(p, r['drop'], r['tear'], 0., -1, r['flange'], axis, True,
                              r['shift'], r['angle'], r['arc'],heel=name=="after")
                 v = seated(p, q, plane, r['height'], r['drop'], r['flange'], -1,
-                           weight, lugs=lugs, first_down=axis)
+                           weight, lugs=lugs, first_down=axis, heel=name=="after")
                 tyre = transform(v, r)
                 idx = used[np.argmin(tyre[used, 2])]
                 xyz, f, labels = [tyre], [faces], [np.zeros(len(faces), 'i')]
@@ -85,7 +85,7 @@ def export(folder, wheels, out):
                                     height=r['height']*10., weight=weight)
 
 
-def blender(out):
+def blender(out, grades=(-10, 10), fixed_camera=False):
     import bpy
     from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -121,7 +121,7 @@ def blender(out):
     lamp((.33, .15, .6), 26., .65)
     lamp((-.21, -.05, -.3), 11., .28)
     for m in MODELS:
-        for grade in (-10, 10):
+        for grade in grades:
             angle = np.arctan(.01*grade)
             c, s = np.cos(angle), np.sin(angle)
             for name in STATES:
@@ -168,7 +168,8 @@ def blender(out):
                     wide = kind == 'side'
                     cam.ortho_scale = (1.06 if m == 3 else 1.29) if wide else .180
                     scene.render.resolution_y = 510 if wide else 244
-                    eye.location = (0., -2., .001*data['height'] if wide else .006)
+                    centre = (300. if m==3 else 360.) if fixed_camera else data['height']
+                    eye.location = (0., -2., .001*centre if wide else .006)
                     scene.render.filepath = str(out/(stem+'_'+kind+'.png'))
                     bpy.ops.render.render(write_still=True)
                 bpy.data.objects.remove(obj, do_unlink=True)
