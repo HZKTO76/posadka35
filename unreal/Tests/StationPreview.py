@@ -27,12 +27,16 @@ parser.add_argument('--width',type=int,default=864)
 parser.add_argument('--samples',type=int,default=32)
 parser.add_argument('--views',nargs='+',default=['front','grade','track','platform'])
 parser.add_argument('--facade',type=Path,help='Camera.json from StationFacade.py for the 2013 frame')
+parser.add_argument('--square',action='store_true',help='Pushkina Street, orientation along UE axes')
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 tip=np.array([417.5392370327853,325.2302861914561,0.])
 x,y=.9879397270013122,.15483893506664503
 rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
+if args.square:
+    tip=np.array([206.3,-577.6,0.])
+    rot=np.diag([-1.,1.,1.])
 out=folder/args.id
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -202,6 +206,14 @@ if args.facade:
     focal=ref['lens_mm']*36./ref['assumed_sensor_width_mm']
     cams['facade']=(photo_eye.tolist(),(photo_eye+photo_forward).tolist(),focal,0.)
 
+
+if args.square:
+    cams={
+        'square':((17.,-19.,7.),(-3.45,-5.68,2.72),35.,0.),
+        'overhead':((-4.,-5.6,52.),(-4.,-5.6,0.),30.,48.),
+        'pushkina':((10.6,-10.1,2.92),(0.,0.,3.),33.,0.),
+        'head_on':((2.,-13.8,3.22),(0.,-3.2,3.59),41.,0.),
+        'profile':((16.4,-.83,3.08),(0.,0.,3.01),39.,0.)}
 
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     origin_m=tip.tolist(),basis=rot.tolist(),camera_component='Blender XYZ metres, 36 mm sensor',

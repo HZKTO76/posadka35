@@ -1,0 +1,40 @@
+zone,kind,distance_xy_m,name,section_or_line_or_tile,mi,item
+B2381,L_axis,159.229849,ул. Энергетиков,27,-1,7
+B2381,foliage_6m,4.633941,nature_1,"2,0",-1,29
+B2381,ground,0.0,city_18,2,78,4081
+B2381,house,0.0,city_18,3,70,6002
+B2381,lights,20.313807,"2,0",-1,-1,493
+B2381,poi,165.806106,дк,-1,-1,0
+B2381,road,14.27019,city_18,0,63,6646
+B2381,road_axis,40.452601,ул. Пушкина,106,-1,1
+B2381,solid,4.543805,city_18,5,65,86
+B2381,starts,190.201798,ул. Энергетиков,-1,-1,1
+B2381,train,4.654277,city_18,3,70,7910
+B2381,trunk,10.160333,nature_6,"2,0",-1,1
+B2381,visual,2.156998,detail_18,4,1,393
+old_plinth,L_axis,163.91289,ул. Энергетиков,27,-1,7
+old_plinth,foliage_6m,0.0,nature_6,"2,0",-1,3
+old_plinth,ground,0.0,city_18,2,78,4147
+old_plinth,house,4.128488,detail_18,3,66,212
+old_plinth,lights,26.226203,"2,0",-1,-1,493
+old_plinth,poi,168.625294,дк,-1,-1,0
+old_plinth,road,10.060588,city_18,0,63,6844
+old_plinth,road_axis,51.147169,ул. Пушкина,106,-1,2
+old_plinth,solid,12.201121,city_18,5,65,87
+old_plinth,starts,201.674914,ул. Энергетиков,-1,-1,1
+old_plinth,train,0.0,city_18,3,70,7908
+old_plinth,trunk,3.086988,nature_6,"2,0",-1,3
+old_plinth,visual,2.930142,detail_18,9,80,608
+relocation_test,L_axis,158.50689,ул. Энергетиков,27,-1,7
+relocation_test,foliage_6m,3.433938,nature_1,"2,0",-1,29
+relocation_test,ground,0.0,city_18,2,78,4081
+relocation_test,house,0.0,city_18,3,70,5994
+relocation_test,lights,19.114318,"2,0",-1,-1,493
+relocation_test,poi,164.950706,дк,-1,-1,0
+relocation_test,road,13.053471,city_18,0,63,6646
+relocation_test,road_axis,39.229057,ул. Пушкина,106,-1,1
+relocation_test,solid,4.093808,city_18,5,65,86
+relocation_test,starts,189.173153,ул. Энергетиков,-1,-1,1
+relocation_test,train,4.143681,city_18,3,70,7910
+relocation_test,trunk,9.710336,nature_6,"2,0",-1,1
+relocation_test,visual,0.961601,detail_18,4,1,393

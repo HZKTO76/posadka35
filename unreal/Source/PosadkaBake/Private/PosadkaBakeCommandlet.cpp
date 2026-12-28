@@ -7,6 +7,7 @@
 #include "P35StreetLamps.h"
 #include "P35Porches.h"
 #include "P35KharovskStation.h"
+#include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
 #include "P35Coachwork.h"
@@ -437,7 +438,10 @@ static bool Bake(const FString& File,int32& SplitCount)
     const std::string TileName=TCHAR_TO_UTF8(*Name);
     KharovskStation::Storage StationStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
-    const auto Partner=StationPair.empty() ? Porches::Partner(TileName) : StationPair;
+    KharovskLocomotive::Storage LocomotiveStorage;
+    const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
+    const auto Partner=!LocomotivePair.empty() ? LocomotivePair :
+        (StationPair.empty() ? Porches::Partner(TileName) : StationPair);
     if (!Partner.empty())
     {
         const FString Other=FPaths::GetPath(File) /
@@ -450,9 +454,13 @@ static bool Bake(const FString& File,int32& SplitCount)
         }
         const std::span<const uint8_t> MainData{Bytes.GetData(),static_cast<size_t>(Bytes.Num())};
         const std::span<const uint8_t> PairData{OtherBytes.GetData(),static_cast<size_t>(OtherBytes.Num())};
-        const bool Prepared=StationPair.empty()
-            ? Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage)
-            : KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
+        bool Prepared;
+        if (!LocomotivePair.empty())
+            Prepared=KharovskLocomotive::Prepare(TileName,MainData,PairData,Sections,LocomotiveStorage);
+        else if (!StationPair.empty())
+            Prepared=KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
+        else
+            Prepared=Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage);
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
