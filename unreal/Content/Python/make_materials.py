@@ -353,19 +353,31 @@ struct RoadContact
         // CPD 20..22 are the scaled coefficients of the road plane in tyre space.
         // CPD 23 is hub height above that plane in world cm. The default weight
         // of zero also covers the stock tyre in the garage and detached rubber.
-        [branch] if (Weight <= 0.) return offset;
-        float radial = length(N.xz);
-        float depth = (28.48-drop)*radial+10.23*abs(N.y)-Height;
-        [branch] if (radial <= .5 || depth <= (Heel && Trail ? 0. : .4) || depth >= 2.1) return offset;
+        // The separate tread blocks still follow a collapsed casing in
+        // the air. Preserve a slight taper on their bevels until rampIn
+        // takes over. The free tread must not depend on a stale road.
         float3 q = vertexCM+offset;
+        float radiusCM = length(vertexCM.xz);
+        bool lug = Trail && radiusCM > 26.01 && abs(vertexCM.y) < 8.45 && band > -12.95;
+        float radial = Weight > 0. ? length(N.xz) : 0.;
+        float depth = Weight > 0. ? (28.48-drop)*radial+10.23*abs(N.y)-Height : 0.;
+        [branch] if (lug && depth < .2)
+        {
+            float support = smoothstep(25.48-drop,28.48-drop,dot(q.xz,firstDown));
+            // No shift on the section through the axle used by PosadkaTyreSeat.
+            float bottomCM = dot(vertexCM.xz,firstDown);
+            float taper = .00375*smoothstep(0.,3.,drop)*smoothstep(0.,.4,radiusCM-bottomCM)
+                          *max(0.,28.48-bottomCM);
+            offset -= taper*support*(1.-smoothstep(0.,.2,depth))*float3(firstDown.x,0.,firstDown.y);
+        }
+        [branch] if (radial <= .5 || depth <= (Heel && Trail ? 0. : .4) || depth >= 2.1) return offset;
         float2 down = -N.xz/radial;
         float gain = Weight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
-        float radiusCM = length(vertexCM.xz);
         // P35NivaTyre: the grooves have UV0.x = -13. The two lug rows are
         // separate meshes above the cord, inside the last shoulder ring.
         // Load each tall block across its width. Clamping its individual
         // corners to a tilted plane would roll the thin bevel through itself.
-        [branch] if (Trail && radiusCM > 26.01 && abs(vertexCM.y) < 8.45 && band > -12.95)
+        [branch] if (lug)
         {
             bool outer = abs(vertexCM.y) > 4.;
             bool high = vertexCM.y*N.y > 0.;
