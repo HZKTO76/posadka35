@@ -719,6 +719,8 @@ struct Panel
 struct Spark
 {
     double X=0,Y=0,Z=0,Vx=0,Vy=0,Vz=0,Life=0,Heat=0;
+    bool AtWheel=false;
+    double RoadZ=0.;
 };
 class Rack
 {
@@ -891,7 +893,7 @@ private:
         Seed=Seed*1664525u+1013904223u;
         return (Seed>>8)*(1./16777216.);
     }
-    void Emit(Vec Location,Vec V,double Work)
+    void Emit(Vec Location,Vec V,double Work,bool AtWheel=false)
     {
         const int BurstCount=std::clamp(int(Work*1.6),1,26);
         for (int K=0;K<BurstCount;++K)
@@ -899,12 +901,18 @@ private:
             auto& S=Sparks[Cursor++%Sparks.size()];
             const double Speed=1.+Random()*std::min(6.,Work*.56);
             const Vec D=V*(.23+.59*Random())+Vec{Random()-.5,.69*Random(),Random()-.5}*Speed;
-            S={Location.Z,-Location.X,Location.Y,D.Z,-D.X,D.Y,.075+.24*Random(),.61+.39*Random()};
+            S={Location.Z,-Location.X,Location.Y,D.Z,-D.X,D.Y,.075+.24*Random(),.61+.39*Random(),AtWheel,Location.Y};
             Debris=std::max(Debris,S.Life);
         }
     }
 public:
     std::array<Spark,32> Sparks{};
+    // Координаты из дорожного луча, оси UE, метры. Кузов на просевшей
+    // стойке не задаёт высоту отскока для отлетевших крупиц металла.
+    void ScrapeRim(double X,double Y,double RoadZ,double Vx,double Vy,double Level)
+    {
+        if (Level>0.) Emit({-Y,RoadZ+.012,X},{-.45*Vy,.32,.45*Vx},Level,true);
+    }
     ClipFlight Fragments;
     PosadkaDamage::Field Wear;
     void Reset()
@@ -995,7 +1003,8 @@ public:
             S.Heat*=std::max(0.,1.-2.5*Dt);
             S.Vz-=12.*Dt;
             S.X+=Dt*S.Vx; S.Y+=Dt*S.Vy; S.Z+=Dt*S.Vz;
-            if(S.Z<F.Z+.012) { S.Z=F.Z+.012; S.Vz*= -.32; S.Heat*=.58; }
+            const double Floor=S.AtWheel ? S.RoadZ : F.Z+.012;
+            if(S.Z<Floor) { S.Z=Floor; S.Vz*= -.32; S.Heat*=.58; }
         }
         std::shared_ptr<PosadkaDamage::Field> Capture;
         const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));

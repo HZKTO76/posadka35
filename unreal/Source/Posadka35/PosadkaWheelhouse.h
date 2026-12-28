@@ -59,6 +59,24 @@ struct Wheelhouse
         // Одиночная кромка, без накопления реакции за прошлые шаги.
         double LastGrade=0.,EdgeRise=0.,RimImpulse=0.,RimWork=0.,RimAngle=0.;
         double Roll=1.,Pinch=0.,Force=0.,MetalSlip=0.;
+        double FrictionJ=0.,HotJ=0.;
+
+        // Визуальная оценка работы трения на закраине. Не возвращаем
+        // её в уравнения движения и не даём вспышку от чистого качения.
+        double SparkLevel(bool Steel,bool Asphalt,double Wetness)
+        {
+            if (!Steel || !Asphalt || !(FrictionJ>0.))
+            {
+                HotJ=0.;
+                return 0.;
+            }
+            const double Dry=1.-std::clamp(Wetness,0.,1.);
+            HotJ=.993*HotJ+FrictionJ*Dry*Dry;
+            if (HotJ<160.) return 0.;
+            const double Level=std::clamp(HotJ/90.,1.,4.);
+            HotJ=0.;
+            return Level;
+        }
     } Wheel[4]{};
 
     static double Section(const PosadkaDrive::State& D,int I)
@@ -209,6 +227,7 @@ struct Wheelhouse
 
     double Squeeze(PosadkaDrive::State& D,int I,double A,double Travel,double Spin)
     {
+        if (I<0 || I>=4) return Down;
         constexpr double H=PosadkaDrive::StepTime;
         auto& W=Wheel[I];
         if (D.Tyres.Bare(I))
@@ -241,7 +260,7 @@ struct Wheelhouse
     {
         for (auto& W:Wheel)
         {
-            W.RimImpulse=W.RimWork=W.RimAngle=W.MetalSlip=0.;
+            W.RimImpulse=W.RimWork=W.RimAngle=W.MetalSlip=W.FrictionJ=0.;
             if (D.Tyres.Overturned) W.EdgeRise=0.;
         }
         if (D.Tyres.Overturned) return;
@@ -328,7 +347,10 @@ struct Wheelhouse
                 const double V=D.Right()*X-D.Forward()*Y+D.YawRate*(Hub[I].X*X+Hub[I].Y*Y);
                 // При заблокированном диске нет вращения, скольжение остаётся.
                 const auto Metal=[&](){
-                    if (Load>0.) W.MetalSlip=std::hypot(U-(Held ? 0. : Speed*W.Roll),V);
+                    if (!(Load>0.)) return;
+                    W.MetalSlip=std::hypot(U-(Held ? 0. : Speed*W.Roll),V);
+                    if (W.MetalSlip>3.)
+                        W.FrictionJ=H*Load*Grip*D.Tyres.Grip(I,D.Wetness)*W.MetalSlip;
                 };
                 if (D.Tyres.Bare(I)) { Metal();continue; }
                 const double Radius=R*(1.-D.Tyres.Collapse(I));

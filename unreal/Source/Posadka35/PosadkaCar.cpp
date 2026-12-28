@@ -16,6 +16,7 @@
 #include "CollisionShape.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
@@ -499,7 +500,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     double RoadRate[4]{};
     FVector ProbeOffset[4];
     PosadkaDamage::Point Wall[4]{};
-    const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
+    bool Asphalt[4]{};
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
     const FQuat Attitude = RoadRotation().Quaternion();
     const FQuat Heading(FVector::UpVector, Drive.Yaw);
@@ -517,6 +519,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         Point.MountHeight=(Offset.Z+Shift[I].Z*WorldUp)*.01;
         FHitResult Hit;
         ProbeOffset[I]=Offset;
+        // Только для обнажённой заводской штамповки. У дорог и грунта
+        // один M_Road, различаем их параметром из make_materials.py.
+        Params.bReturnFaceIndex=Drive.Tyres.Bare(I) && PosadkaLineup::PressedDisc(Variant) &&
+                                !Drive.Tyres.RimDesign[I/2] && !Drive.Tyres.Overturned;
         const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
               Centre - FVector(0, 0, Reach), StaticObjects, Params);
         if (Found && Hit.ImpactNormal.Z<=.6)
@@ -525,6 +531,14 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         {
             Point.Hit = true;
             Point.Height = Hit.ImpactPoint.Z * 0.01;
+            if (Params.bReturnFaceIndex && Hit.FaceIndex>=0 && Hit.GetComponent())
+            {
+                int32 Section=INDEX_NONE;
+                const auto* Material=Hit.GetComponent()->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex,Section);
+                static const FMaterialParameterInfo Dirt{FName(TEXT("DirtRoad"))};
+                float Value=1.f;
+                Asphalt[I]=Material && Material->GetScalarParameterValue(Dirt,Value) && Value<.5f;
+            }
             const FVector& N=Hit.ImpactNormal;
             RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
                                                              Offset.X*.01,Offset.Y*.01);
@@ -554,6 +568,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const auto& P=Points[I];
         ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
     }
+    Params.bReturnFaceIndex=false;
     // Сечение стенки уступа между уже измеренными опорами, только при
     // резкой ступени. Вне этого события дополнительных лучей нет.
     const auto TraceEdge=[&](double X0,double Y0,double X1,double Y1,double Height,
@@ -586,6 +601,18 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         if (!Drive.Tyres.Bare(I)) Lost&=~(1u<<I);
         else Points[I].Height=.01*(RoadZ[I]-WheelBase(I).Z+
                                    PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I)));
+    }
+    for (int32 I=0;I<4;++I)
+    {
+        auto& W=Arches.Wheel[I];
+        if (!(W.FrictionJ>0. || W.HotJ>0.)) continue;
+        const bool Steel=PosadkaLineup::PressedDisc(Variant) && !Drive.Tyres.RimDesign[I/2];
+        const double Level=W.SparkLevel(Steel,Asphalt[I],Drive.Wetness);
+        if (Level>0.)
+        {
+            const FVector Site=Position+ProbeOffset[I];
+            Bodies.Panels().ScrapeRim(Site.X*.01,Site.Y*.01,RoadZ[I]*.01,Drive.Vx,Drive.Vy,Level);
+        }
     }
     if (Drive.Tyres.Impact>0.)
     {
