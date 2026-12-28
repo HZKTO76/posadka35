@@ -29,6 +29,7 @@
 
 class SWidget;
 struct FStreamableHandle;
+struct FPosadkaShotRun;
 class ACameraActor;
 class APosadkaShower;
 class UAudioComponent;
@@ -100,9 +101,17 @@ public:
     PosadkaStyle::Reveal Reveal;
     PosadkaRail::PartsTour BodyTour;
     bool bGarage = false, bMap = false;
+    bool TakingShots() const { return bTakingShots; }
     PosadkaWeather::Climate Weather;
 
 private:
+    bool bTakingShots=false;
+    UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;
+    TSharedPtr<FPosadkaShotRun> ShotRun;
+    void BeginShots();
+    void PlaceShot();
+    void TickShots();
+    void EndShots();
     UPROPERTY() APosadkaShower* Shower=nullptr;
     UPROPERTY() APlayerController* Driver = nullptr;
     UPROPERTY() TArray<USpotLightComponent*> Headlights;

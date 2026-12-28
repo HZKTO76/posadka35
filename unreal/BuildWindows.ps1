@@ -36,10 +36,10 @@ foreach ($Ext in @('pak','utoc','ucas')) {
 }
 
 # Launch the cooked game directly. Its log must belong to this run.
-$LaunchArgs = '-PosadkaSmoke -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
+$LaunchArgs = '-PosadkaSmoke -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
 $Result = Start-Process -FilePath $Binary -WorkingDirectory (Split-Path -Parent $Binary) -ArgumentList $LaunchArgs -Wait -PassThru
 if ($Result.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
-    -not (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_OK' -Quiet) -or
+    -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
     (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
     throw "Win64 packaged game smoke test failed. Inspect $Log"
 }

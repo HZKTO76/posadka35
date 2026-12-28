@@ -79,7 +79,7 @@ void APosadkaHud::DrawHUD()
 {
     Super::DrawHUD();
     const APosadkaMode* Mode = GetWorld()->GetAuthGameMode<APosadkaMode>();
-    if (!Canvas || !Mode || !GEngine || !Canvas->SizeX || !Canvas->SizeY) return;
+    if (!Canvas || !Mode || Mode->TakingShots() || !GEngine || !Canvas->SizeX || !Canvas->SizeY) return;
     Unit = FMath::Min(Canvas->SizeX / 1280.f, Canvas->SizeY / 720.f);
     const float W = Canvas->SizeX / Unit, H = Canvas->SizeY / Unit;
     if (!Mode->Error.IsEmpty())
@@ -288,7 +288,7 @@ void APosadkaHud::DrawHUD()
     const auto Conditions=Mode->Weather.Read();
     const int Minutes=Conditions.Clock();
     const FString Surface=Mode->Weather.Rain.Value()>.025 ? FString(TEXT("ДОЖДЬ")) : Conditions.Wet<.005 ? FString(TEXT("СУХО")) :
-        FString::Printf(TEXT("ВЛАЖНОСТЬ  %d%%"),FMath::RoundToInt(Conditions.Wet*100.));
+        FString::Printf(TEXT("ВЛАЖНОСТЬ  %d%%"),FMath::RoundToInt32(Conditions.Wet*100.));
     Label(FString::Printf(TEXT("ХАРОВСК    /    %02d:%02d    /    %s"),Minutes/60,Minutes%60,*Surface),
           46,45,16,Cyan,350);
     Label(Mode->Route, 46, 73, 24, White, 320);
@@ -302,7 +302,7 @@ void APosadkaHud::DrawHUD()
         if (Mode->BlockDistance>=0.)
         {
             Box(W*.5f-155,31,310,40,Panel);
-            Label(FString::Printf(TEXT("ЗАГРАЖДЕНИЕ И ШИПЫ   %d м"),FMath::RoundToInt(Mode->BlockDistance)),
+            Label(FString::Printf(TEXT("ЗАГРАЖДЕНИЕ И ШИПЫ   %d м"),FMath::RoundToInt32(Mode->BlockDistance)),
                   W*.5f,51,18,Amber,289,true);
         }
     }
