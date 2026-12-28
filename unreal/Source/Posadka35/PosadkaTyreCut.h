@@ -4,6 +4,7 @@
 #pragma once
 #include "PosadkaBodyField.h"
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <vector>
 
@@ -16,6 +17,9 @@ struct Vertex
     double U=0.,V=0.,Sign=1.;
     std::array<std::uint8_t,4> Color{};
 };
+// Запас для разреза штатной шины, не лимит. Используем и при чтении LOD0.
+inline constexpr std::size_t ExtraNodes=13000,ExtraIndices=27000;
+
 struct Mesh
 {
     std::vector<Vertex> Nodes;
@@ -37,7 +41,11 @@ inline Vertex Blend(const Vertex& A,const Vertex& B,double K)
     V.U=std::lerp(A.U,B.U,K);
     V.V=std::lerp(A.V,B.V,K);
     V.Sign=K<.5 ? A.Sign : B.Sign;
-    for (int I=0;I<4;++I) V.Color[I]=std::uint8_t(std::lround(std::lerp(double(A.Color[I]),double(B.Color[I]),K)));
+    // В середине ребра сумма байтов точна. При половине lround округляет вверх.
+    if (K==.5)
+        for (int I=0;I<4;++I) V.Color[I]=std::uint8_t((A.Color[I]+B.Color[I]+1)/2);
+    else
+        for (int I=0;I<4;++I) V.Color[I]=std::uint8_t(std::lround(std::lerp(double(A.Color[I]),double(B.Color[I]),K)));
     return V;
 }
 
@@ -63,25 +71,45 @@ struct Slit
         const double X=Radial.Dot(P)-Centre;
         return {Id,X,Along.Dot(P)+.52*X,Side*P.Y};
     }
-    double Distance(Sample P) const
+    // Профиль зависит от X. Используем только полные совпадения координат.
+    struct RidgeSample { double X{},Shift{},Radius{}; bool Valid=false; };
+    std::array<RidgeSample,128> RidgeCache{};
+    double Distance(Sample P)
     {
-        const double U=P.X/Half;
-        const double Wall=1.-U*U;
-        const double Shift=.113*std::sin(7.*P.X)+.062*std::sin(19.*P.X+.6)+.025*std::sin(36.*P.X);
-        const double Ridge=.85+.09*std::sin(13.*P.X+.9)+.057*std::sin(32.*P.X);
-        const double D=std::abs(P.Z+Shift)-Wide*Ridge*Wall;
+        // Подмешиваем старшие биты мантиссы. Коллизия приводит только к пересчёту.
+        const auto Key=std::bit_cast<std::uint64_t>(P.X);
+        auto& R=RidgeCache[(Key^(Key>>24)^(Key>>40))%RidgeCache.size()];
+        if (!R.Valid || R.X!=P.X)
+        {
+            const double U=P.X/Half;
+            const double Wall=1.-U*U;
+            const double Shift=.113*std::sin(7.*P.X)+.062*std::sin(19.*P.X+.6)+.025*std::sin(36.*P.X);
+            const double Ridge=.85+.09*std::sin(13.*P.X+.9)+.057*std::sin(32.*P.X);
+            R={P.X,Shift,Wide*Ridge*Wall,true};
+        }
+        const double D=std::abs(P.Z+R.Shift)-R.Radius;
         return std::abs(D)<.0002 ? 0. : D;
     }
     static constexpr double CurlWidth=.38,Margin=.6;
+    bool InCurl(Sample P) const
+    {
+        return P.Y>5. && std::abs(P.X)<Half && std::abs(P.Z)<=Wide+Margin;
+    }
+
     // Срез кромки заворачивается сильнее со стороны растяжения.
     // Функция одинакова у основания надписи и у самой надписи.
-    double Lift(Sample P) const
+    double Lift(Sample P)
     {
-        if (P.Y<=5. || std::abs(P.X)>Half+.25 || std::abs(P.Z)>Wide+Margin) return 0.;
+        if (!InCurl(P)) return 0.;
         const double Edge=std::clamp(1.-std::abs(Distance(P))/CurlWidth,0.,1.);
+        if (Edge==0.) return 0.;
         const double T=Edge*Edge*(3.-2.*Edge);
         const double K=std::max(0.,1.-P.X*P.X/(Half*Half));
         return Side*Wide*T*K*(.21+.12*std::sin(8.*P.X+P.Z)+.08*std::sin(15.*P.X-2.*P.Z)+.125*P.Z);
+    }
+    bool RadialSpan(double Low,double High) const
+    {
+        return Low<Half+.125 && High>-Half-.04;
     }
     bool Near(Sample A,Sample B,bool Broad=false) const
     {
@@ -90,7 +118,7 @@ struct Slit
         // На плече у протектора делим ещё 1,25 мм за концом разрыва.
         // На внутренней стороне оставляем исходный переход к борту.
         const double Pad=Stamped && Broad ? CurlWidth : .27;
-        return std::min(A.X,B.X)<Half+.125 && std::max(A.X,B.X)>-Half-.04 &&
+        return RadialSpan(std::min(A.X,B.X),std::max(A.X,B.X)) &&
                std::min(A.Z,B.Z)<Wide+Pad && std::max(A.Z,B.Z)>-Wide-Pad &&
                std::max(A.Y,B.Y)>6.;
     }
@@ -101,14 +129,15 @@ struct Builder
     using Index=std::uint32_t;
     using Sample=Slit::Sample;
     Mesh& Part;
-    const Slit Shape;
+    Slit Shape;
     std::vector<Index> Next;
     std::size_t Budget;
     bool Changed=false,Failed=false;
     int Walls=0;
-    Builder(Mesh& In,Slit S):Part(In),Shape(S),Budget(In.Nodes.size()+50000)
+    Builder(Mesh& In,double Side,double Flange,double Angle,double Amount,bool Stamped,bool Print):
+        Part(In),Shape(Side,Flange,Angle,Amount,Stamped,Print),Budget(In.Nodes.size()+50000)
     {
-        Next.reserve(In.Indices.size()+14000);
+        Next.reserve(In.Indices.size()+ExtraIndices);
     }
 
     Index Add(Vertex V)
@@ -131,19 +160,28 @@ struct Builder
 
     // Внутренняя поверхность проходит через четыре слоя. На верхнем
     // ребре точно повторяем координаты разрезанного треугольника.
-    void Strip(const Vertex& A,const Vertex& B,double Low,double High,std::uint8_t Tone)
+    struct Flank
     {
-        const auto Inset=[&](Point P,double Depth)
-        {
-            const auto S=Shape.Project(P,0);
-            const double Curl=Depth*(.46-Depth)*(.88+.28*std::sin(17.*S.X+3.*S.Z));
-            return P+Point{0.,Shape.Lift(S)-Shape.Side*Depth,0.}-Shape.Along*(Curl*S.Z)-Shape.Radial*(.15*Curl*S.X);
-        };
-        const Point P=Inset(A.P,Low),Q=Inset(B.P,Low),R=Inset(A.P,High),S=Inset(B.P,High);
-        const Point N=Unit((R-Q).Cross(P-Q));
+        Sample Site;
+        double Rise,Bend;
+    };
+    Flank Sidewall(Sample S)
+    {
+        return {S,Shape.Lift(S),.88+.28*std::sin(17.*S.X+3.*S.Z)};
+    }
+    Point Inset(const Flank& F,double Depth) const
+    {
+        const auto& S=F.Site;
+        const double Curl=Depth*(.46-Depth)*F.Bend;
+        return Part.Nodes[S.Id].P+Point{0.,F.Rise-Shape.Side*Depth,0.}-
+               Shape.Along*(Curl*S.Z)-Shape.Radial*(.15*Curl*S.X);
+    }
+    void Strip(const Vertex& A,const Vertex& B,Point P,Point Q,Point R,Point S,std::uint8_t Tone)
+    {
+        const Point N=Unit((R-Q).Cross(P-Q)),T=Unit(Q-P);
         const auto Make=[&](Vertex V,Point Pos)
         {
-            V.P=Pos;V.N=N;V.T=Unit(Q-P);V.Sign=1.;
+            V.P=Pos;V.N=N;V.T=T;V.Sign=1.;
             V.Color={Tone,Tone,std::uint8_t(Tone+1),251};
             if (Shape.Stamped) { V.U=-12.88;V.V=-12.; }
             return Add(V);
@@ -228,10 +266,17 @@ struct Builder
         const Vertex P=Part.Nodes[A.Id],Q=Part.Nodes[B.Id];
         if ((P.P-Q.P).Length()<1.e-7) return;
         ++Walls;
-        Strip(P,Q,0.,.054,6);
-        Strip(P,Q,.054,.19,3);
-        Strip(P,Q,.19,.27,10);
-        Strip(P,Q,.27,.46,2);
+        // Смещение и изгиб зависят от конца ребра, глубина меняется по слоям.
+        const auto U=Sidewall(A),V=Sidewall(B);
+        auto UpperA=Inset(U,0.),UpperB=Inset(V,0.);
+        constexpr double Depths[]={.054,.19,.27,.46};
+        constexpr std::uint8_t Tones[]={6,3,10,2};
+        for (int K=0;K<4;++K)
+        {
+            const auto LowerA=Inset(U,Depths[K]),LowerB=Inset(V,Depths[K]);
+            Strip(P,Q,UpperA,UpperB,LowerA,LowerB,Tones[K]);
+            UpperA=LowerA;UpperB=LowerB;
+        }
         // Задаём шаг по материалу, а не по числу треугольников на боковине.
         constexpr double Pitch=.117;
         const double L=std::min(A.X,B.X),H=std::max(A.X,B.X);
@@ -278,48 +323,66 @@ struct Builder
         }
         if (Solid && Cut) Edge(Exit,Enter);
     }
-    void Divide(Sample A,Sample B,Sample C,bool Solid,int Level=0)
+    static constexpr double LimitSquared=.178*.178;
+    double Measure(const Sample& J,const Sample& K,bool Solid)
+    {
+        const double DX=J.X-K.X,DZ=J.Z-K.Z;
+        double Length=DX*DX+DZ*DZ;
+        if (Shape.Stamped && !Solid)
+        {
+            // В координатах наклонной прорези длинная фаска буквы
+            // укорачивается. Для оттиска нужна длина до проекции.
+            const Point D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
+            Length=D.Dot(D);
+        }
+        if (Length<=LimitSquared) return 0.;
+        if (!Shape.Near(J,K))
+        {
+            // Переход к длинным исходным рёбрам. За кромкой делим
+            // только фаску оттиска внутри полосы загиба и края
+            // боковины у конца прорези, сохраняя сам контур разреза.
+            if (!Shape.Stamped || !Shape.Near(J,K,true)) return 0.;
+            if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half :
+                std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::Margin) return 0.;
+            if (std::min(Shape.Distance(J),Shape.Distance(K))<Slit::CurlWidth) return 0.;
+        }
+        return Length;
+    }
+    void Divide(const Sample& A,const Sample& B,const Sample& C,bool Solid,
+                double AB,double BC,double CA,int Level=0)
     {
         if (Failed) return;
         if (Level>26) { Failed=true;return; }
-        const Sample P[]={A,B,C};
+        const Sample* const P[]={&A,&B,&C};
+        const double Length[]={AB,BC,CA};
         int Split=-1;
-        double Best=.178*.178;
+        double Best=LimitSquared;
         for (int I=0;I<3;++I)
         {
-            const Sample J=P[I],K=P[(I+1)%3];
-            if (!Shape.Near(J,K))
-            {
-                // Переход к длинным исходным рёбрам. За кромкой делим
-                // только фаску оттиска внутри полосы загиба и края
-                // боковины у конца прорези, сохраняя сам контур разреза.
-                if (!Shape.Stamped || !Shape.Near(J,K,true)) continue;
-                if (Solid ? std::max(std::abs(J.X),std::abs(K.X))<Shape.Half :
-                    std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+Slit::Margin) continue;
-                if (std::min(Shape.Distance(J),Shape.Distance(K))<Slit::CurlWidth) continue;
-            }
-            const double DX=J.X-K.X,DZ=J.Z-K.Z;
-            double Length=DX*DX+DZ*DZ;
-            if (Shape.Stamped && !Solid)
-            {
-                // В координатах наклонной прорези длинная фаска буквы
-                // укорачивается. Для оттиска нужна длина до проекции.
-                const Point D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
-                Length=D.Dot(D);
-            }
-            if (Length>Best) { Best=Length;Split=I; }
+            if (Length[I]>Best) { Best=Length[I];Split=I; }
         }
         if (Split<0) { Clip(A,B,C,Solid);return; }
-        const auto U=P[Split],V=P[(Split+1)%3],W=P[(Split+2)%3];
+        const auto& U=*P[Split];
+        const auto& V=*P[(Split+1)%3];
+        const auto& W=*P[(Split+2)%3];
         const auto Mid=Mix(U,V,.5);
-        Divide(U,Mid,W,Solid,Level+1);
-        Divide(Mid,V,W,Solid,Level+1);
+        if (Failed) return;
+        // У дочерних треугольников два прежних ребра и один общий отрезок.
+        const double Across=Measure(Mid,W,Solid);
+        Divide(U,Mid,W,Solid,Measure(U,Mid,Solid),Across,Length[(Split+2)%3],Level+1);
+        Divide(Mid,V,W,Solid,Measure(Mid,V,Solid),Length[(Split+1)%3],Across,Level+1);
     }
 
     bool Run()
     {
         const auto Size=Part.Nodes.size();
-        Part.Nodes.reserve(Size+11000);
+        Part.Nodes.reserve(Size+ExtraNodes);
+        // Порядок и индексы вне прорези сохраняем непрерывными диапазонами.
+        std::size_t Begin=0;
+        const auto Flush=[&](std::size_t End)
+        {
+            if (End>Begin) Next.insert(Next.end(),Part.Indices.data()+Begin,Part.Indices.data()+End);
+        };
         for (std::size_t K=0;K<Part.Indices.size();K+=3)
         {
             const Index I=Part.Indices[K],J=Part.Indices[K+1],L=Part.Indices[K+2];
@@ -327,19 +390,20 @@ struct Builder
             const auto& A=Part.Nodes[I];
             const auto& B=Part.Nodes[J];
             const auto& C=Part.Nodes[L];
+            if (Shape.Side*A.P.Y<5. || Shape.Side*B.P.Y<5. || Shape.Side*C.P.Y<5.) continue;
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
-            if (std::min({U.Y,V.Y,W.Y})<5. || (!Shape.Near(U,V,true) && !Shape.Near(V,W,true) && !Shape.Near(W,U,true)))
-            {
-                Tri(I,J,L);
-                continue;
-            }
+            if (!Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X}))) continue;
+            if (!Shape.Near(U,V,true) && !Shape.Near(V,W,true) && !Shape.Near(W,U,true)) continue;
+            Flush(K);
+            Begin=K+3;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
             // разрезе получилось бы несколько пересекающихся торцов.
             const double Lo=std::min({A.U,B.U,C.U}),Hi=std::max({A.U,B.U,C.U});
             const bool Relief=Shape.Stamped && std::abs(Lo+12.79)<.005 &&
                 (std::abs(Hi+12.60)<.005 || std::abs(Hi+12.79)<.005);
-            Divide(U,V,W,!Relief && !Shape.Print);
+            const bool Solid=!Relief && !Shape.Print;
+            Divide(U,V,W,Solid,Measure(U,V,Solid),Measure(V,W,Solid),Measure(W,U,Solid));
             if (Failed) break;
         }
         if (Failed || !Changed || (!Shape.Print && Walls<3))
@@ -347,19 +411,37 @@ struct Builder
             Part.Nodes.resize(Size);
             return false;
         }
+        Flush(Part.Indices.size());
+        // После деления и на стыках UV несколько вершин имеют одну позицию.
+        // Повторно используем смещение и уклон только при точном совпадении.
+        struct Curl { Point Source{},Gradient{}; double Lift=0.; };
+        std::array<Curl,128> Cache{};
         for (auto& V:Part.Nodes)
         {
-            if (V.Color[3]==250 || V.Color[3]==251) continue;
+            if (V.Color[3]==250 || V.Color[3]==251 || V.P.Y*Shape.Side<=5.) continue;
             const auto P=Shape.Project(V.P,0);
-            const double D=Shape.Lift(P);
-            if (D==0.) continue;
-            V.P.Y+=D;
-            constexpr double H=.012;
-            const auto Gradient=[&](Point Axis)
+            if (!Shape.InCurl(P)) continue;
+            const auto Key=std::bit_cast<std::uint64_t>(V.P.X)^
+                           std::rotl(std::bit_cast<std::uint64_t>(V.P.Z),16);
+            Curl& C=Cache[(Key^(Key>>24)^(Key>>40))%Cache.size()];
+            if (C.Lift==0. || C.Source.X!=V.P.X || C.Source.Y!=V.P.Y || C.Source.Z!=V.P.Z)
             {
-                return (Shape.Lift(Shape.Project(V.P+Axis*H,0))-Shape.Lift(Shape.Project(V.P-Axis*H,0)))/(.02+2.*H);
-            };
-            V.N=Unit(V.N-(Shape.Radial*Gradient(Shape.Radial)+Shape.Along*Gradient(Shape.Along))*V.N.Y);
+                const double D=Shape.Lift(P);
+                if (D==0.) continue;
+                C.Source=V.P;
+                C.Lift=D;
+                V.P.Y+=D;
+                constexpr double H=.012;
+                const auto Slope=[&](Point Axis)
+                {
+                    const double Plus=Shape.Lift(Shape.Project(V.P+Axis*H,0));
+                    const double Minus=Shape.Lift(Shape.Project(V.P-Axis*H,0));
+                    return (Plus-Minus)/(.02+2.*H);
+                };
+                C.Gradient=Shape.Radial*Slope(Shape.Radial)+Shape.Along*Slope(Shape.Along);
+            }
+            else V.P.Y+=C.Lift;
+            V.N=Unit(V.N-C.Gradient*V.N.Y);
             V.T=Unit(V.T-V.N*V.N.Dot(V.T));
         }
         // На тонких фасках и обрезанных буквах градиент гладкой
@@ -402,6 +484,6 @@ inline bool Open(Mesh& Part,double Side,double Flange,double Angle,double Amount
     if (Side*Side!=1. || !(Amount>0. && Amount<=1.) || !std::isfinite(Angle) ||
         !(Flange>=19. && Flange<=24.) || Part.Indices.size()%3 || Part.Nodes.size()>200000 ||
         Part.Indices.size()>600000) return false;
-    return Builder(Part,Slit(Side,Flange,Angle,Amount,Stamped,Print)).Run();
+    return Builder(Part,Side,Flange,Angle,Amount,Stamped,Print).Run();
 }
 }
