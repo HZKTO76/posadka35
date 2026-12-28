@@ -572,7 +572,9 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     // Сжатая до упора стойка поднимает кузов, не вдавливая колесо в асфальт.
     Position.Z+=Drive.ResolveStrokes(Travel)*Vertical;
     MoveSwept(Position, FVector(Drive.Vx, Drive.Vy, 0) * (100.0 * PosadkaDrive::StepTime));
-    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius);
+    std::array<double,4> RimHits{};
+    for (int32 I=0;I<4;++I) RimHits[I]=Arches.Wheel[I].RimImpulse;
+    TyreAudio.Step(Drive.Tyres,Spin,ContactPatch,Drive.Spec.WheelRadius,RimHits);
 }
 
 void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
