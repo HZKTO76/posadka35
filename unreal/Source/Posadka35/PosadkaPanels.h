@@ -688,13 +688,18 @@ private:
             case 13: return {204.6,0.,43.};
             case 15: return {167.,0.,35.25};
             case 16: return {203.7,0.,42.6};
+            case 14: return {205.31,0.,44.5};
+            case 20: return {213.29,0.,34.88};
+            case 21: return {214.47,0.,45.36};
+            case 22: return {214.62,0.,43.5};
             default: return {100.*Shapes[Model].FrontBumper,0.,42.};
         }
     }
+    bool BodyPlate() const { return ModelId==14 || (ModelId>=20 && ModelId<=22); }
     Contact Supports(int I,const PosadkaDamage::Field& Shared) const
     {
         Contact Fit;
-        if (I==1)
+        if (I==-1 || (I==1 && !BodyPlate()))
         {
             // Плоская площадка регистрационного знака опирается на две
             // разнесённые точки бампера. Сохраняем расстояние между ними.
@@ -702,7 +707,7 @@ private:
             const auto Seat=[&](double Y)
             {
                 const auto P=Fit.At+Point{0.,Y,0.};
-                return BendSheet(Parts[1],P,Shared.At(P));
+                return I==-1 ? Shared.At(P) : BendSheet(Parts[1],P,Shared.At(P));
             };
             const auto L=Seat(-21.),R=Seat(21.);
             Fit.Shift=(R+L)*.5;
@@ -722,20 +727,21 @@ private:
         const double T=std::clamp(1.-Distance/Span,0.,1.);
         return T*T*(3.-2.*T);
     }
+    static Point Bracket(const Contact& Fit,Point P,Point Base)
+    {
+        const double Weight=Fade(std::abs(P.Y)-29.,24.)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
+            Fade(std::abs(P.X-Fit.At.X)-14.,24.);
+        // Короткая полка поворачивается вместе с осью креплений.
+        const auto Offset=P-Fit.At;
+        const Point Turn{Fit.Across.Z,0.,-Fit.Across.X};
+        const auto Delta=Turn.Cross(Offset);
+        const auto Rigid=Fit.Shift+Delta+Turn.Cross(Delta)*(1./(2.+Fit.Across.Y));
+        return Base+(Rigid-Base)*Weight;
+    }
     Point Surface(int I,const Contact& Fit,Point P,Point Base) const
     {
         auto D=BendSheet(Parts[I],P,Base);
-        if (I==1)
-        {
-            const double Weight=Fade(std::abs(P.Y)-29.,24.)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
-                Fade(std::abs(P.X-Fit.At.X)-14.,24.);
-            // Короткая полка поворачивается вместе с осью креплений.
-            const auto Offset=P-Fit.At;
-            const Point Turn{Fit.Across.Z,0.,-Fit.Across.X};
-            const auto Delta=Turn.Cross(Offset);
-            const auto Rigid=Fit.Shift+Delta+Turn.Cross(Delta)*(1./(2.+Fit.Across.Y));
-            D=D+(Rigid-D)*Weight;
-        }
+        if (I==1 && !BodyPlate()) D=Bracket(Fit,P,D);
         if (Fit.Joined)
         {
             // Нижняя часть крыла заходит ПОД облицовку. Сравниваем два
@@ -774,6 +780,37 @@ private:
         return D;
     }
 public:
+    // 2103, 2105, 2107 и 2106 несут номер на фартуке, независимо от
+    // съёмного бампера. Только визуальное поле, положение ступиц не меняется.
+    const PosadkaDamage::Field& Foundation(const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Buffer) const
+    {
+        if (BodyPlate())
+        {
+            const auto Fit=Supports(-1,Shared);
+            if (!Buffer.Overlay(Shared,Fit.At,{38.,53.,31.},
+                [&](Point P,Point V){return Bracket(Fit,P,V);})) return Shared;
+            return Buffer;
+        }
+        // У 2104 решётка усилителя и подкладка на основе находятся
+        // непосредственно за номером. Их ход ограничен задней поверхностью
+        // площадки, пока бампер удерживается на кузове.
+        if (ModelId!=0 || !HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
+        const auto Fit=Supports(1,Shared);
+        const auto Cover=Parts[1].Local(1);
+        if (!Buffer.Overlay(Shared,Fit.At,{43.,54.,29.},[&](Point P,Point V)
+        {
+            const double W=Fade(std::abs(P.Y)-30.,24.)*Fade(std::abs(P.Z-Fit.At.Z)-11.,18.)*
+                Fade(Fit.At.X-P.X-18.,25.);
+            if (W>0.)
+            {
+                const auto Q=P+Surface(1,Fit,P,V);
+                const double X=100.*Cover.Origin.Z+Cover.Apply({-Q.Y,Q.Z,Q.X}).Z;
+                V.X+=W*std::min(0.,X-P.X-V.X);
+            }
+            return V;
+        })) return Shared;
+        return Buffer;
+    }
     const PosadkaDamage::Field* Frozen(int I) const
     {
         return Snap[I].Texels.empty() ? nullptr : &Snap[I];

@@ -105,7 +105,7 @@ Result Run(Bodies& Cars,const Sign& Plate,int Model,const Impact& Hit,bool OnBod
         Body.Step(1./120.);
         Rack.Step(1./120.,Body,{});
         if (!Cars.Refresh()) throw std::runtime_error("invalid field");
-        const Field* F=&Cars.Grid;
+        const Field* F=&Rack.Foundation(Cars.Grid,Buffer);
         if (!OnBody)
         {
             F=Rack.Frozen(1);
@@ -160,5 +160,6 @@ int main(int Count,char** Args)
         const auto& Peak=Bumper[K];
         std::cout<<"case "<<K<<" bumper "<<Peak.Final<<" shared "<<Peak.Shared<<" body "<<Body[K].Final<<'\n';
         if (Peak.Final>10. || Peak.Final>.5*Peak.Shared) return 1;
+        if (Body[K].Final>10. || Body[K].Final>.5*Body[K].Shared) return 1;
     }
 }

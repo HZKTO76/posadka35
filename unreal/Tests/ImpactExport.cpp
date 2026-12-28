@@ -82,12 +82,15 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
 {
     if (fs::equivalent(Src,Dest)) throw std::runtime_error("need a separate output");
     if (fs::exists(Src/"lineup.json")) fs::copy_file(Src/"lineup.json",Dest/"lineup.json",fs::copy_options::overwrite_existing);
-    Field Scratch;
+    Field Scratch,Core;
+    const Field* Shared=&Frame;
+    if constexpr (requires { Panels.Foundation(Frame,Core); })
+        Shared=&Panels.Foundation(Frame,Core);
     for (int K=0;K<15;++K)
     {
         const int I=K==4 ? -1 : K<4 ? K-1 : K-2;
         Pose T{};
-        const Field* Grid=&Frame;
+        const Field* Grid=Shared;
         if (I>=0)
         {
             T=Panels.Get(I,{});
@@ -101,7 +104,7 @@ void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const 
             }
             else if (Lamp && T.Mode>=2) Grid=nullptr;
             std::cout<<I<<','<<T.Mode<<','<<Panels.Broken(I)<<','<<Panels.SheetBreaks(I)<<','
-                     <<(!Grid ? "rigid":Grid==&Frame ? "shared":Grid==&Scratch ? "sheet":"frozen")<<'\n';
+                     <<(!Grid ? "rigid":Grid==Shared ? "shared":Grid==&Scratch ? "sheet":"frozen")<<'\n';
         }
         const std::string File=Name+"_"+std::to_string(K)+".p35";
         Mesh(Src/File,Dest/File,Grid,T);

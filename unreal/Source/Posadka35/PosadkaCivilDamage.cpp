@@ -104,7 +104,7 @@ void APosadkaCivilCar::StepDamage(double Dt)
     Dents->Shell.Step(FMath::Min(.1,Dt));
     auto& Grid=Dents->Grid;
     if (!Grid.Update(Dents->Shell.Positions())) { ClearDamage(); return; }
-    PosadkaDamage::Upload(CrashField,Grid);
+    PosadkaDamage::Upload(CrashField,Dents->Rack.Foundation(Grid,Dents->PanelBuffer));
     Dents->Changed=true;
 
     for (int32 I=0;I<4;++I)

@@ -119,7 +119,7 @@ void APosadkaCar::BindDamage(UStaticMeshComponent* Only)
                 if(PanelField[K]) Texture=PanelField[K];
                 if (K==3 || K==4) Enabled=false;
             }
-            if (IsDamaged()) D->SetTextureParameterValue(TEXT("CrashField"),Texture);
+            if (Texture) D->SetTextureParameterValue(TEXT("CrashField"),Texture);
             D->SetScalarParameterValue(TEXT("CrashEnabled"),Enabled ? 1.f : 0.f);
         }
         if (Deform)
@@ -223,7 +223,7 @@ void APosadkaCar::UpdateDamage()
 
 void APosadkaCar::UploadDamage()
 {
-    PosadkaDamage::Upload(CrashField,Bodies.Grid);
+    PosadkaDamage::Upload(CrashField,Bodies.Panels().Foundation(Bodies.Grid,PanelBuffer));
     bFrameChanged=true;
 }
 
