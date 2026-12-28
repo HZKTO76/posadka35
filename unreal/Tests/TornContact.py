@@ -17,7 +17,7 @@ PROFILES = {0:"alloy", 1:"steel", 3:"samara", 5:"lanos", 9:"steel", 16:"vaz2112"
 
 
 def seated(p, q, normal, height, drop, flange, side, weight):
-    """CPU equivalent of TORN_CONTACT after TYRE_CONTACT."""
+    """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
     if weight <= 0. or radial <= .5 or not .4 < depth < 2.1:

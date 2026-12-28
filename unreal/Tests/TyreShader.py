@@ -21,24 +21,22 @@ float3 WPO(float3 LocalCM, float3 UpAxis, float Stamped, float InkCM,
            float BeadShift, float BeadAngle, float BeadArc, float RimDentCM, float RimAngle, float RimArc,
            float RimDentCM2, float RimAngle2, float RimArc2,
            float RimDentCM3, float RimAngle3, float RimArc3,
-           float RimDentCM4, float RimAngle4, float RimArc4)
+           float RimDentCM4, float RimAngle4, float RimArc4,
+           float PatchX,float PatchY,float PatchZ,float PatchHeight,float PatchWeight)
 {
 """ + codes["TYRE_CONTACT"] + """
 }
-#if STAMP
-float3 Seat(float3 LocalCM,float DropCM,float FlangeCM,float TearSide,float3 CasingOffset,
-            float PatchX,float PatchY,float PatchZ,float PatchHeight,float PatchWeight)
-{
-""" + codes["TORN_CONTACT"] + """
-}
-#endif
 float4 main(float3 p : POSITION) : SV_Position
 {
-    float3 delta = WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
-                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z);
 #if STAMP
-    delta = Seat(p,cpd.x,rim,cpd.w,delta,plane.x,plane.y,plane.z,plane.w,weight);
+    float4 n = plane;
+    float w = weight;
+#else
+    float4 n = 0.;
+    float w = 0.;
 #endif
+    float3 delta = WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
+                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z,n.x,n.y,n.z,n.w,w);
     return float4(p+delta,1.);
 }
 """

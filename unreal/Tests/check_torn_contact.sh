@@ -17,6 +17,8 @@ for mesh in "$input"/stock_*_tyre_[lr].p35; do
     "$q/Cord" "$input" "$q/cut" 0 1 "$name" > "$q/$name.csv"
 done
 python3 Tests/TornContact.py "$q/cut" "$q/poses.csv" > "$q/seats.csv"
+python3 Tests/SlopeProbe.py "$q" --partial > "$q/grade.csv"
+python3 Tests/FittingGraph.py
 if [[ -n ${DXC:-} ]]; then
     python3 Tests/TyreShader.py "$DXC" > "$q/dxc.log"
 else

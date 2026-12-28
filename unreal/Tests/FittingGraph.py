@@ -9,6 +9,30 @@ mock = runpy.run_path(str(ROOT.parent / "tools/test/test_make_materials.py"))
 
 
 class FittingGraph(unittest.TestCase):
+    def test_road_plane(self):
+        fixture = mock["MaterialImportTest"]()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.rows[1] = dict(fixture.rows[0], base="", normal="")
+        fixture.rows.append(dict(fixture.rows[0], normal="", metallic=0, roughness=1, emission=0))
+        fixture.write_mesh("klassik_wheel_fl", 1)
+        fixture.write_mesh("mod_tyre_0_l", 3, 2)
+        fixture.build()
+        output = fixture.ue.MaterialProperty.MP_WORLD_POSITION_OFFSET
+        for slot in ("StockTyre", "3", "2"):
+            parent = fixture.assets[mock["ROOT"] + "MI_" + slot].parent
+            contact = parent.inputs[output][0].inputs[""][0]
+            self.assertEqual(contact.code, fixture.script["TYRE_CONTACT"])
+            for i, key in enumerate(("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight"), 20):
+                param = contact.inputs[key][0]
+                if slot == "StockTyre":
+                    self.assertEqual(param.primitive_data_index, i)
+                    self.assertTrue(param.use_custom_primitive_data)
+                    self.assertEqual(param.default_value, 0.)
+                else:
+                    self.assertIs(param.cls, fixture.ue.MaterialExpressionConstant)
+                    self.assertEqual(param.r, 0.)
+
     def test_anchors(self):
         fixture = mock["MaterialImportTest"]()
         fixture.setUp()
