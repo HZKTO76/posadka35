@@ -61,6 +61,7 @@ def run(folder, rows, model, side, partial):
             weights = ((0., .5, 1.) if partial else (0., 1.)) if model == 17 else ((.5, 1.) if partial else (1.,))
             for weight in weights:
                 old = measure(gravity, weight)
+                # These cuts were built without --heel, so CPD 26 stays zero.
                 new_axis = (gravity if weight == 0. else down if weight == 1. else
                             unit((1.-weight)*gravity + weight*down))
                 new = aligned if weight == 1. else measure(new_axis, weight)

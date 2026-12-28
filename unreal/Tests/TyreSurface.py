@@ -88,7 +88,7 @@ def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds
 
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
            bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
-           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=()):
+           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -107,6 +107,8 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     free=smooth(.4,1.4,rad-flange)*(rise/(rise+.5))
     tread=.5+.5*smooth(1.5,6.,abs(y)-ink_cm)
     push=np.maximum(0.,signed)+.125*width*free*tread*roll*roll
+    if heel:
+        push+=.002*(1.-smooth(.65,1.,amount))*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,signed)
     wall=smooth(floor-3.5,floor,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
     # The bead wire slides along the barrel without ballooning.

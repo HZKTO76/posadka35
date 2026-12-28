@@ -77,7 +77,7 @@ class Tyre:
         down = -n[[0, 2]]/np.linalg.norm(n[[0, 2]])
         p = self.points
         q = p+offset(p, row['drop'], row['tear'], 0., self.side, row['flange'], down, True,
-                     row['shift'], row['angle'], row['arc'])
+                     row['shift'], row['angle'], row['arc'],heel=True)
         v = seated(p, q, n, row['height'], row['drop'], row['flange'],
                    self.side, row['weight'], lugs=self.lugs)
         return p*scale, v*scale
