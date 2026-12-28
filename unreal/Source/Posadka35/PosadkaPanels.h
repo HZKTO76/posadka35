@@ -1262,6 +1262,11 @@ private:
             // до самого выреза арки. Её подминает и при прямом ударе.
             if (ModelId==2 || ModelId==8 || ModelId==17)
                 Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.24*Face.X,0.,6.));
+            // У 21214 и 2131 торцевой башмак узкой балки подпирает
+            // передний край крыла. Ход кромки ограничен закруглением
+            // в 13,5 мм на боковой накладке (P35Niva.h).
+            else if (ModelId==7 || ModelId==9)
+                Fit.WingInset=std::max(Fit.WingInset,std::clamp(-.20*Face.X,0.,1.35));
             // У 2110 и родственных кузовов паз короче. Нижний край
             // крыла уходит за щиток, оставляя место верхней кромке.
             else if (ModelId==4 || ModelId==10 || ModelId==18 || ModelId==19)
@@ -1408,8 +1413,10 @@ private:
         if (Fit.WingInset>0.)
         {
             const auto& S=Shapes[ModelId];
+            // Центр передней балки Нивы находится на высоте 59 см.
+            const double Beam=(ModelId==7 || ModelId==9) ? 59. : 48.;
             const double W=Fade(100.*S.FrontBumper-P.X-35.,30.)*
-                Fade(P.Z-48.,19.)*Fade(58.-std::abs(P.Y),28.);
+                Fade(P.Z-Beam,19.)*Fade(58.-std::abs(P.Y),28.);
             D.Y-=std::copysign(Fit.WingInset*W,P.Y);
         }
         if (Fit.Joined)
