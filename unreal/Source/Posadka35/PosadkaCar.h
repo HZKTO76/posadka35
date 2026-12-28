@@ -153,6 +153,7 @@ private:
     void SyncWheelLinks();
     bool CheckWheelLinks(int32 ChangedAxles);
     PosadkaStance::Fit ClearanceMap;
+    double StandStroke(const PosadkaStyle::Catalog& Catalog,int32 I) const;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);
     FVector WheelBase(int32 I) const;

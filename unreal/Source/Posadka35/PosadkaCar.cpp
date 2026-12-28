@@ -219,6 +219,18 @@ void APosadkaCar::TurnWheel(double Angle)
     SteeringColumn->SetRelativeLocationAndRotation(Pivot-Turn.RotateVector(Pivot),Turn);
 }
 
+double APosadkaCar::StandStroke(const PosadkaStyle::Catalog& Catalog,int32 I) const
+{
+    double Lower=0.;
+    if (Drive.Tyres.Mask&(1u<<I))
+    {
+        const bool Separate=Drive.Tyres.Flange(I)>0. || SplitWheels();
+        const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I));
+        Lower=PosadkaStance::FleetFit{Variant,&ClearanceMap}.TyreSeat(Catalog,I,Seat);
+    }
+    return PosadkaTyres::StandTravel(Drive,Lower,Shift[I].Z);
+}
+
 void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Editor& Editor,
                                double Dt,bool Snap)
 {
@@ -231,14 +243,7 @@ void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const Posadka
     for (int32 I=0;I<4;++I)
     {
         Spin[I]=0;
-        double Lower=0.;
-        if (Drive.Tyres.Mask&(1u<<I))
-        {
-            const bool Separate=Drive.Tyres.Flange(I)>0. || SplitWheels();
-            const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I));
-            Lower=PosadkaStance::FleetFit{Variant,&ClearanceMap}.TyreSeat(Catalog,I,Seat);
-        }
-        Travel[I]=PosadkaTyres::StandTravel(Drive,Lower,Shift[I].Z);
+        Travel[I]=StandStroke(Catalog,I);
         SetMount(I,Rest[I]);
     }
     SyncWheelLinks();
@@ -369,7 +374,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
         // и выходе SetParked сбрасывает Accumulator. Перенос в гараж
         // сам по себе не должен пробуждать давно уснувшие детали.
         const bool Active=Bodies.Shell().Active() || Bodies.Panels().Active() ||
-                          Bodies.Panels().HasDebris() || Drive.Tyres.Leaking() || Tread.Moving();
+                          Bodies.Panels().HasDebris() || Drive.Tyres.NeedsStep() || Tread.Moving();
         bool Changed=false,Lower=false;
         if (Active) Accumulator+=FMath::Clamp(Seconds,0.,.1);
         constexpr double Dt=PosadkaDrive::StepTime;
@@ -379,7 +384,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
             if (Tread.Moving()) StepTread(GetActorLocation(),0);
             // Сохраняем тот же порядок, что на дороге. Пробой на текущем
             // шаге меняет давление со следующего шага, в том числе на стоянке.
-            if (Drive.Tyres.Leaking())
+            if (Drive.Tyres.NeedsStep())
             {
                 const auto Before=Drive.Tyres;
                 Drive.Tyres.Leak(Dt,0.);
@@ -401,7 +406,18 @@ void APosadkaCar::Tick(float DeltaSeconds)
         }
         if (Changed) UpdateDamage();
         if (Changed || Lower)
-            for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
+        {
+            // PreviewRide может пройти до Tick. В гараже пересчитываем
+            // конечную посадку по тому же профилю, включая развал. На
+            // улице остаётся дельта относительно последней позы на дороге.
+            const auto* Mode=Lower ? GetWorld()->GetAuthGameMode<APosadkaMode>() : nullptr;
+            for (int32 I=0;I<4;++I)
+            {
+                if (Mode && Mode->bGarage && (Drive.Tyres.Mask&(1u<<I)))
+                    Travel[I]=StandStroke(Mode->VehicleMenu(),I);
+                SetMount(I,Rest[I]);
+            }
+        }
         SyncPanels();
         DrawSparks();
         DrawTread();
@@ -632,7 +648,14 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     for (int32 I=0;Lost && I<4;++I)
     {
         if (!(Lost&(1u<<I))) continue;
-        if (!Drive.Tyres.Bare(I)) Lost&=~(1u<<I);
+        if (!Drive.Tyres.Bare(I))
+        {
+            Lost&=~(1u<<I);
+            // Advance уже сжал покрышку. Стойка и материал должны
+            // показывать один и тот же шаг, включая последний при Air=0.
+            if (Drive.Tyres.Yielding(I))
+                Points[I].Height=.01*RoadZ[I]-Drive.Tyres.Collapse(I)*Drive.Spec.WheelRadius;
+        }
         else Points[I].Height=.01*(RoadZ[I]-WheelBase(I).Z+
                                    PosadkaTyres::MetalHeight(Drive.Tyres,Variant,I,Ride.Camber(I)));
     }
