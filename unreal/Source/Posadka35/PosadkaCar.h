@@ -9,6 +9,7 @@
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
 #include "PosadkaBodies.h"
+#include "PosadkaWheelhouse.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaCrashSound.h"
 #include "PosadkaCar.generated.h"
@@ -50,7 +51,7 @@ public:
                                          const PosadkaStance::Setup& Settings) const;
     void Repair();
     const PosadkaTyres::Damage& TyreState() const { return Drive.Tyres; }
-    bool NeedsRepair() const { return IsDamaged() || Drive.Tyres.Mask!=0; }
+    bool NeedsRepair() const { return IsDamaged() || Drive.Tyres.Damaged(); }
     bool IsDamaged() const { return Bodies.Damaged(); }
     void SetMount(int32 Corner, const FVector& Local);
     void BindDamage(UStaticMeshComponent* Only=nullptr);
@@ -129,6 +130,7 @@ private:
     FVector WheelBase(int32 I) const;
     FQuat HubAngle(int32 I) const;
     PosadkaDamage::Bodies Bodies;
+    PosadkaDamage::Wheelhouse Arches;
     UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
     uint32 ClipRevision=0;
     UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;

@@ -58,6 +58,8 @@ UTexture2D* PosadkaDamage::CreateTexture()
 void APosadkaCar::SetMount(int32 I,const FVector& Local)
 {
     Rest[I]=Local;
+    // На стенде до первого физического шага стойки ещё не опрошены.
+    Arches.Wheel[I].Width=Variant ? 8.925*PosadkaLineup::WheelWidthScale(Variant) : 10.2;
     FitTyre(I);
     const FQuat Turn=HubAngle(I);
     const FVector Centre=WheelBase(I)+Shift[I]+FVector(0,0,Travel[I]);
@@ -67,28 +69,50 @@ void APosadkaCar::SetMount(int32 I,const FVector& Local)
 
 void APosadkaCar::AlignMounts(bool bIntermediate)
 {
-    PosadkaDamage::Point Sites[4],Moves[4];
+    PosadkaDamage::Wheelhouse::Probes Probe;
+    auto& Sites=Probe.Site;
+    auto& Moves=Probe.Move;
     for (int32 I=0;I<4;++I)
     {
         const auto P=WheelBase(I);
-        const auto S=PosadkaDamage::StrutSite(I,{P.X,P.Y,P.Z});
+        Probe.Set(I,{P.X,P.Y,P.Z},100.*Drive.Spec.WheelRadius);
+        const auto S=Sites[I];
         const auto Strut=Ride.Body({S.X,S.Y,S.Z},true);
         Sites[I]={Strut.X,Strut.Y,Strut.Z};
+        for (int K=I+4;K<16;K+=4)
+        {
+            const auto Q=Ride.Body({Sites[K].X,Sites[K].Y,Sites[K].Z},true);
+            Sites[K]={Q.X,Q.Y,Q.Z};
+        }
     }
     if (bIntermediate)
     {
         Bodies.Grid.CopyScratches(Bodies.Panels().Wear);
         if (!Bodies.Grid.SampleStruts(Bodies.Shell().Positions(),Sites,Moves)) return;
     }
+    else if (IsDamaged()) Probe.Read(Bodies.Grid);
     for (int32 I=0;I<4;++I)
     {
-        const auto Damage=bIntermediate ? PosadkaDamage::FromStrut(I,Moves[I]) : Bodies.AtStrut(I,Sites[I]);
+        const auto Damage=PosadkaDamage::FromStrut(I,Moves[I]);
         const auto D=Damage.Shift;
         const double PreviousZ=Shift[I].Z;
         Shift[I]=FVector(D.X,D.Y,D.Z);
         // Обновление поля после физического шага не отрывает шину от опоры.
         Travel[I]=FMath::Clamp(Travel[I]+PreviousZ-Shift[I].Z,-100.*Drive.Rebound(),100.*Drive.Compression());
         Toe[I]=Damage.Toe;
+        auto& W=Arches.Wheel[I];
+        W.Gap.Measure(Probe,I,D);
+        W.ShiftZ=D.Z;
+        W.Side=.01*WheelBase(I).Y;
+        W.Width=Variant ? 8.925*PosadkaLineup::WheelWidthScale(Variant) : 10.2;
+        W.Toe=Toe[I];
+        if (!bIntermediate && (bParked || !bInitialized))
+        {
+            // Возвращение в уже смятый кузов не является повторным ударом.
+            double At=0.;
+            W.LastPinch=W.Gap.Pinch(100.*Drive.Spec.WheelRadius,W.Width,W.Toe+Ride.Angle(I),
+                                    Travel[I]+W.ShiftZ,At);
+        }
         if (bIntermediate) continue;
         const double Side=I%2 ? 1 : -1;
         const double Edge=VehicleIndex ? PosadkaLineup::Layout(Variant).Extent.Y : 84.;
@@ -221,6 +245,14 @@ void APosadkaCar::SyncPanels()
 
 void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
 {
+    for (int32 I=0;I<4;++I)
+    {
+        const auto H=WheelBase(I)+Shift[I]+FVector(0.,0.,Travel[I]);
+        const auto P=Ride.Body({H.X,H.Y,H.Z},true);
+        PosadkaDamage::Wheelhouse::StrikeAt(Drive,I,{P.X*.01,P.Y*.01,P.Z*.01},
+            {Contact.X,Contact.Y,Contact.Z},{Normal.X,Normal.Y,Normal.Z},
+            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],Toe[I]+Ride.Angle(I));
+    }
     if (!CrashField) return;
     Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);
     if (!Bodies.Shell().Active()) return;
@@ -277,6 +309,7 @@ void APosadkaCar::Repair()
     const auto Before=Drive.Tyres;
     Drive.Tyres={};
     Drive.Tyres.RimRadius=Before.RimRadius;
+    Drive.Tyres.StockFlange=Before.StockFlange;
     TyreSets[Variant]=Drive.Tyres;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
@@ -285,6 +318,7 @@ void APosadkaCar::Repair()
         PanelState[I]={};
     }
     Bodies.Repair();
+    Arches={};
     SyncPanels();
     DrawSparks();
     bSlowImpact=false;

@@ -15,6 +15,7 @@
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
@@ -145,10 +146,31 @@ FQuat APosadkaCar::HubAngle(int32 I) const
 void APosadkaCar::FitTyre(int32 Corner)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
-    const bool Separate=Drive.Tyres.RimRadius[Corner/2]>0. || SplitWheels();
+    // У цельного заводского колеса после запекания есть отдельная
+    // секция резины. Старые и внешние меши без неё сохраняют свою посадку.
+    auto& Stock=Drive.Tyres.StockFlange[Corner/2];
+    Stock=0.;
+    if (PosadkaLineup::Rim14(Variant) && Drive.Tyres.RimRadius[Corner/2]>0.)
+    {
+        static const FName Pressed(TEXT("P35PressedR14"));
+        for (auto* Child:Wheels[Corner]->GetAttachChildren())
+            if (auto* Part=Cast<UStaticMeshComponent>(Child))
+                if (Part->IsVisible() && Part->GetMaterialIndex(Pressed)==0) Stock=20.37;
+    }
+    else if (!SplitWheels() && Drive.Tyres.RimRadius[Corner/2]==0.)
+    {
+        static const FName Tyre14(TEXT("P35StockTyre14")),Tyre17(TEXT("P35StockTyre17"));
+        for (auto* Child:Wheels[Corner]->GetAttachChildren())
+            if (auto* Part=Cast<UStaticMeshComponent>(Child))
+            {
+                if (Part->GetMaterialIndex(Tyre14)==1) Stock=19.1;
+                if (Part->GetMaterialIndex(Tyre17)==1) Stock=22.1;
+            }
+    }
+    const bool Separate=Drive.Tyres.Flange(Corner)>0. || SplitWheels();
     // Ширина цельного колеса уже задана при импорте. Сменный комплект
     // на той же машине сохраняет профиль и деформацию каталожной шины.
-    const double Width=bImportedWheels && !Separate ? 1. : PosadkaLineup::WheelWidthScale(Variant);
+    const double Width=bImportedWheels && Drive.Tyres.RimRadius[Corner/2]==0. ? 1. : PosadkaLineup::WheelWidthScale(Variant);
     const double Collapse=Drive.Tyres.Collapse(Corner);
     const double Size=Separate ? Scale : Scale*(1.-Collapse);
     // Параметр есть только у резины и надписей на ней. При вращении
@@ -157,7 +179,16 @@ void APosadkaCar::FitTyre(int32 Corner)
     {
         const float Drop=PosadkaTyres::MaterialDrop(Drive.Tyres,Corner);
         for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
-            if (auto* Part=Cast<UPrimitiveComponent>(Child)) Part->SetCustomPrimitiveDataFloat(0,Drop);
+            if (auto* Part=Cast<UPrimitiveComponent>(Child))
+            {
+                const auto& Cord=Drive.Tyres.Carcass[Corner];
+                const double Flange=Drive.Tyres.Flange(Corner);
+                Part->SetCustomPrimitiveDataFloat(0,Drop);
+                Part->SetCustomPrimitiveDataFloat(1,float(Cord.Tear));
+                Part->SetCustomPrimitiveDataFloat(2,float(Cord.Angle));
+                Part->SetCustomPrimitiveDataFloat(3,Corner%2 ? 1.f : -1.f);
+                Part->SetCustomPrimitiveDataFloat(4,float(Flange>0. ? Flange : 19.1));
+            }
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
     Wheels[Corner]->SetRelativeScale3D(FVector(Size,Width,Size));
@@ -187,7 +218,7 @@ void APosadkaCar::PreviewRide(const PosadkaStyle::Catalog& Catalog,const Posadka
         double Lower=0.;
         if (Drive.Tyres.Mask&(1u<<I))
         {
-            const bool Separate=Drive.Tyres.RimRadius[I/2]>0. || SplitWheels();
+            const bool Separate=Drive.Tyres.Flange(I)>0. || SplitWheels();
             const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I));
             Lower=PosadkaStance::FleetFit{Variant,&ClearanceMap}.TyreSeat(Catalog,I,Seat);
         }
@@ -227,6 +258,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     const double Wetness=Drive.TargetWetness;
     const auto Tyres=Drive.Tyres;
     Drive = {};
+    Arches={};
     Drive.Tyres=Tyres;
     Drive.AllWheelDrive=PosadkaLineup::Offroad(Variant);
     Drive.MassHeight=Drive.AllWheelDrive ? .72 : Variant==19 ? .47 : .53;
@@ -316,13 +348,39 @@ void APosadkaCar::Tick(float DeltaSeconds)
         // Остаток дробного шага храним до следующего кадра. При входе
         // и выходе SetParked сбрасывает Accumulator. Перенос в гараж
         // сам по себе не должен пробуждать давно уснувшие детали.
-        const bool Changed=(Bodies.Shell().Active() || Bodies.Panels().Active()) &&
-            PosadkaPanels::Advance(Accumulator,Seconds,Bodies.Shell(),Bodies.Panels(),Here,Here,Bay);
-        if (Changed)
+        const bool Active=Bodies.Shell().Active() || Bodies.Panels().Active() ||
+                          Bodies.Panels().HasDebris() || Drive.Tyres.Leaking();
+        bool Changed=false,Lower=false;
+        if (Active) Accumulator+=FMath::Clamp(Seconds,0.,.1);
+        constexpr double Dt=PosadkaDrive::StepTime;
+        while (Active && Accumulator+1.e-12>=Dt)
         {
-            UpdateDamage();
-            for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
+            Accumulator=FMath::Max(0.,Accumulator-Dt);
+            // Сохраняем тот же порядок, что на дороге. Пробой на текущем
+            // шаге меняет давление со следующего шага, в том числе на стоянке.
+            if (Drive.Tyres.Leaking())
+            {
+                const auto Before=Drive.Tyres;
+                Drive.Tyres.Leak(Dt,0.);
+                for (int32 I=0;I<4;++I)
+                {
+                    const double Drop=100.*Drive.Spec.WheelRadius*(Drive.Tyres.Collapse(I)-Before.Collapse(I));
+                    Travel[I]=FMath::Max(-100.*Drive.Rebound(),Travel[I]-Drop);
+                }
+                Lower=true;
+            }
+            double Fraction=0.;
+            if (PosadkaPanels::Advance(Fraction,Dt,Bodies.Shell(),Bodies.Panels(),Here,Here,Bay))
+            {
+                AlignMounts(true);
+                for (int32 I=0;I<4;++I)
+                    Arches.Squeeze(Drive,I,Toe[I]+Ride.Angle(I),Travel[I],Spin[I]);
+                Changed=true;
+            }
         }
+        if (Changed) UpdateDamage();
+        if (Changed || Lower)
+            for (int32 I=0;I<4;++I) SetMount(I,Rest[I]);
         SyncPanels();
         DrawSparks();
         return;
@@ -462,7 +520,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const auto& P=Points[I];
         ContactPatch[I]=!Drive.Tyres.Overturned && P.Hit && P.Height-P.MountHeight>=FMath::Max(Z,Ground.Height)-Drive.Rebound()*WorldUp;
     }
+    for (int32 I=0;I<4;++I)
+        Arches.RoadHit(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I]);
     Drive.Advance(Input, Ground, Z);
+    Arches.Step(Drive,Points,ContactPatch,Travel,Spin,Input.Handbrake);
     if (Drive.Tyres.Impact>0.)
     {
         const auto C=PosadkaLineup::Layout(Variant);
@@ -485,7 +546,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         if (!Drive.Tyres.Overturned && !(Input.Handbrake && I >= 2))
         {
             const double Speed=Drive.HubSpeed(Points[I],Mount.Y*.01,Toe[I])/(1.-Drive.Tyres.Collapse(I));
-            Spin[I] = std::remainder(Spin[I] + Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
+            Spin[I] = std::remainder(Spin[I] + Arches.Wheel[I].Roll * Speed * PosadkaDrive::StepTime, 2.0 * UE_DOUBLE_PI);
         }
         const double Base = Position.Z + Tilt.RotateVector(FVector(Mount.X+Shift[I].X, Mount.Y+Shift[I].Y, 0)).Z;
         Travel[I]=Drive.RestStroke((Points[I].Height*100-Base)/Vertical,Shift[I].Z,Points[I].Hit);
