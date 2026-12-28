@@ -1,8 +1,7 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
 #include "PosadkaNorthMap.h"
-#include "PosadkaNorthPlants.h"
-#include "PosadkaNorthCanopy.h"
+#include "PosadkaForest.h"
 #include "PosadkaPorchChecks.h"
 #include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
@@ -593,7 +592,7 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         const auto& Plants = Element->AsObject();
         const FString TreeName=Plants->GetStringField(TEXT("mesh"));
         UStaticMesh* Tree = FindModel(TreeName);
-        const int32 Spruce=bNorth ? (TreeName==TEXT("nature_9") ? 9 : TreeName==TEXT("nature_10") ? 10 : 0) : 0;
+        const int32 Species=TreeName.StartsWith(TEXT("nature_")) ? FCString::Atoi(*TreeName+7) : 0;
         if (!Tree) { Error = TEXT("Не загружены модели деревьев"); return; }
         auto* Inst = NewObject<UInstancedStaticMeshComponent>(Group);
         Inst->SetMobility(EComponentMobility::Static);
@@ -616,9 +615,7 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         {
             const auto& Values = Item->AsArray();
             FVector Point=ReadVector(Values);
-            if (bNorth && PosadkaNorthRoad::PlantOnRoad(Point.X,Point.Y)) continue;
-            if (Spruce && !PosadkaNorthRoad::PlaceSpruce(Spruce,Point.X,Point.Y,Point.Z))
-                PosadkaNorthRoad::PlaceEdgeSpruce(Spruce,Point.X,Point.Y,Point.Z);
+            if (!PosadkaForest::Place(bNorth,Species,Point.X,Point.Y,Point.Z)) continue;
             Batch.Emplace(FRotator(0, Values[3]->AsNumber(), 0), Point-Center, FVector(Values[4]->AsNumber()));
         }
         Inst->AddInstances(Batch, false, false, false);

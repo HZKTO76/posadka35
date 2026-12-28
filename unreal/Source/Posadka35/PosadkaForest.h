@@ -1,0 +1,19 @@
+// Одна и та же позиция для ISM и таблицы опада в материале грунта.
+// Вход и результат в сантиметрах мира, до вычитания центра плитки.
+#pragma once
+#include "PosadkaNorthPlants.h"
+#include "PosadkaNorthCanopy.h"
+
+namespace PosadkaForest
+{
+inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+{
+    if(North)
+    {
+        if(PosadkaNorthRoad::PlantOnRoad(X,Y)) return false;
+        if(Species>=8 && Species<=10 && !PosadkaNorthRoad::PlaceSpruce(Species,X,Y,Z))
+            PosadkaNorthRoad::PlaceEdgeSpruce(Species,X,Y,Z);
+    }
+    return true;
+}
+}

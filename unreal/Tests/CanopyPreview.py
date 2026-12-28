@@ -45,8 +45,12 @@ parser.add_argument('--edge',type=Path,help='Compare three further yard placemen
 parser.add_argument('--spruce-light',action='store_true',help='Use final --edge positions for the spruce shading comparison')
 parser.add_argument('--spruce-bark',type=Path,help='Revised Near spruce P35M files for the bark material comparison')
 parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the branch collars in --spruce-meshes')
+parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and streamed terrain near the spruces')
+parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
+parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar)))
+diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar,args.soil)))
+if args.soil and not args.meadow:parser.error('--soil requires --meadow')
 if diagnostics>1:parser.error('choose a single spruce comparison')
 if diagnostics and not args.edge:parser.error('spruce comparisons require final --edge positions')
 tip=np.array([-1572.,-1222.,0.])
@@ -192,11 +196,11 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if (args.spruce or args.edge) and path.stem in SPRUCE:
+        if ((args.spruce or args.edge) and path.stem in SPRUCE) or (args.soil and i in (78,194)):
             # Inverse transpose for world-space normals under the reflected basis.
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
-            if not np.isfinite(unit).all():raise ValueError('invalid spruce normal')
+            if not np.isfinite(unit).all():raise ValueError('invalid P35M normal')
             v.polygons.foreach_set('use_smooth',np.ones(len(ind),dtype=bool))
             v.normals_split_custom_set_from_vertices(unit.tolist())
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
@@ -211,6 +215,7 @@ def place(path,centers,yaw,scales):
 foliage={}
 changes={}
 found_fixed=set()
+roots=[]
 for tile in W['tiles']:
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
@@ -229,6 +234,9 @@ for tile in W['tiles']:
             if key in fixed:
                 pos=fixed[key]
                 found_fixed.add(key)
+            if args.soil and group['trunk']:
+                root=shifts.get(key,pos)
+                roots.append([*root,scale,int(key[1].split('_')[-1])])
             if args.spruce and key in shifts:
                 pos=shifts[key]
                 changes[key]=([],pos,pos)
@@ -243,6 +251,10 @@ for tile in W['tiles']:
 for key,vals in foliage.items():
     b=np.asarray(vals)
     place(vegetation(key),b[:,:3],b[:,3],b[:,4:])
+if args.soil:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from SoilPreview import meadow
+    lawn=meadow(args.meadow,D,W,place)
 if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
@@ -281,7 +293,7 @@ if args.edge:
         'roof':([-26.,-52.,12.],[-9.,-55.,8.6],18.),
     }
     manifest['fixed']={f'{name}_{i}':p.tolist() for (_,name,i),p in fixed.items()}
-    manifest['normal_source']='P35M custom normals on nature_8/9/10'
+    if not args.soil:manifest['normal_source']='P35M custom normals on nature_8/9/10'
 if args.spruce:
     del cams['outbound']
     cams.update({
@@ -309,7 +321,10 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
             for item in objects:item.location=((q-p)@rot).tolist()
     if diagnostics:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
-        if args.spruce_collar:
+        if args.soil:
+            from SoilPreview import render
+            render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
+        elif args.spruce_collar:
             from SpruceCollarViews import render
             render(manifest,out,scene,obj,mats,args.spruce_collar)
         elif args.spruce_bark:
