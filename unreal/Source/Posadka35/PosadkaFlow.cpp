@@ -6,6 +6,7 @@
 #include "PosadkaCrossing.h"
 #include "PosadkaWalker.h"
 #include "PosadkaPassAudio.h"
+#include "PosadkaNorthLanes.h"
 #include "Dom/JsonValue.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
@@ -27,7 +28,7 @@ bool APosadkaMode::LoadTraffic()
     const auto Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime/traffic.bin");
     const auto& Fleet=Data->GetArrayField(TEXT("vehicles"));
     if (Fleet.Num()<6 || !FFileHelper::LoadFileToArray(Bytes,*Path) ||
-        !Traffic.Load(Bytes.GetData(),Bytes.Num())) return false;
+        !Traffic.Load(Bytes.GetData(),Bytes.Num()) || !PosadkaNorthLanes::Extend(Traffic)) return false;
     Crossing=GetWorld()->SpawnActor<APosadkaCrossing>();
     if (!Crossing || !Crossing->Ready()) return false;
     for (int32 I=0;I<PosadkaTraffic::Flow::Capacity;++I)

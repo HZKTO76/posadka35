@@ -46,6 +46,20 @@ inline Plan Approach(const Route& R,double S,double Current,double Decel,double 
         }
         PreviousH=NextH;
     }
+    // Узкая улица с физическими неровностями. Меньшая дистанция
+    // наведения и торможение перед препятствием, без переноса машины.
+    const auto& Zone=R.Narrow;
+    const double Scan=15.+Current*Current/(1.5*Decel);
+    if(InLane && Zone.End>Zone.Begin && S<Zone.End && S+Scan>=Zone.Begin)
+    {
+        Result.Near=Result.Near || Zone.Contains(S);
+        const double End=std::min({Scan,Zone.End-S,Crossing});
+        for(double D=std::max(0.,Zone.Begin-S);D<=End;D+=2.)
+        {
+            const double V=R.At(S+D).Limit;
+            if(V<=Zone.HazardLimit) SlowFor(D-4.,V);
+        }
+    }
     return Result;
 }
 

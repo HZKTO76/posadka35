@@ -65,7 +65,7 @@ int main()
         Short.pop_back();
         Wrong.Data[I]=MakeShared<FJsonValueArray>(std::move(Short));
         Reject(Wrong);
-        for (int J=0;J<2;++J)
+        for (int J=0;J<(I==151 ? 2 : 5);++J)
         {
             const int K=I==151 ? 44+J : J;
             for (int M=0;M<2;++M)

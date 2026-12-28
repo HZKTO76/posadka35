@@ -468,7 +468,7 @@ private:
             // Уточняем ширину раз в 0,1 с только на дуге. Поправка
             // действует на точку наведения, перемещение остаётся физическим.
             A.RoomTime-=Dt;
-            if(!Bend || A.Bypass || A.Side)
+            if(!Bend || A.Bypass || A.Side || R.Narrow.Contains(A.S))
                 A.DesiredRoom=A.RoomTime=0.;
             else if(A.RoomTime<=1.e-9)
             {

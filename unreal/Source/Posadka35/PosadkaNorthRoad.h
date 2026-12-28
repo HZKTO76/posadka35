@@ -24,6 +24,11 @@ inline constexpr std::array<XY,4> Nodes{{
     {-1596.2693989,-1221.935526406}, {-1577.3,-1195.1}
 }};
 
+inline constexpr std::array<XY,5> Line229{{
+    Nodes[3],Next,{-1542.2,-1156.3},
+    {-1486.4,-1126.4},{-1428.3,-1107.0}
+}};
+
 struct Sample
 {
     double X,Y,DX,DY;

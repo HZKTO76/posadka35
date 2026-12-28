@@ -89,7 +89,7 @@ def test():
     check(len(control)==4,'OSM control count')
     shift = [distance(p,[a[:2] for a in axis]) for p in control]
     check(max(shift)<1.7 and max(shift[::3])<.04,'OSM controls')
-    print('Runtime map append, 299 unchanged lines, 16 mismatch/retry checks, 1001 curve probes')
+    print('Runtime map append, 299 unchanged lines, 22 mismatch/retry checks, 1001 curve probes')
     print('Components',sorted(map(len,original)),'to',sorted(map(len,revised)))
     print('Linked road indices 151 -> 299 -> 229, node sequence 85 -> 205 -> 206 -> 207')
     print(f'Axis {axis[-1][2]:.6f} m, map {length:.6f} m, worst chord deviation {delta*1000:.3f} mm')
