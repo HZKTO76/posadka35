@@ -19,6 +19,57 @@ def dot(a,b):
     return a[...,0]*b[0]+a[...,1]*b[1]
 
 
+def rim_depth(phase,folds):
+    if len(folds)>4:raise ValueError("At most four rim folds")
+    depth=np.zeros_like(phase,dtype=float)
+    for d,a,b in folds:
+        if d<=0.:continue
+        gap=abs(phase-a)
+        angle=np.minimum(gap,2.*np.pi-gap)
+        depth=np.maximum(depth,min(d,1.8)*(1.-smooth(0.,np.clip(b,.42,.8),angle)))
+    return depth
+
+
+def fittings_offset(points,tags,side,rim_folds=()):
+    """Rigid hardware and flexible valve notch. Tags are the raw alpha bytes from RimFittings::Mark."""
+    tags=np.asarray(tags)
+    assert len(points)==len(tags) and side in (-1,1)
+    delta=np.zeros((len(points),3))
+    if not len(rim_folds):return delta
+    for tag in np.unique(tags):
+        k=int(tag)
+        if not 1<=k<=30:continue
+        if k==30:
+            x,_,z=np.asarray(points)[tags==k].T
+            angle=np.arctan2(z,x)
+            r=np.hypot(x,z)
+            free=np.ones_like(r)
+            for d,a,_ in rim_folds:
+                gap=abs(angle-a)
+                u=np.clip(np.minimum(gap,2.*pi-gap)/1.4,0.,1.)
+                free*=1.-np.clip(d/1.8,0.,1.)*(1.-u)**3*(1.+3.*u)
+            load=1.8*(1.-free)
+            flex=smooth(8.,16.3,r)*2.*load/(1.+.48*load)
+            delta[tags==k]=np.column_stack((x,np.zeros_like(x),z))*(-flex/np.maximum(.001,r))[:,None]
+            continue
+        if k==29:phase=-7.*pi/8. if side>0 else -pi/8.
+        elif k==2:phase=.52-pi if side>0 else -.52
+        elif 3<=k<=26:phase=(k-3)*pi/12. if k<=15 else (k-27)*pi/12.
+        else:phase=2. if side>0 else pi-2.
+        depth=float(rim_depth(phase,rim_folds))
+        axial=0.
+        if k in (1,27,28):
+            extra=min(depth,.34)*(1.-smooth(.90,1.55,depth))
+            inward=min(1.06*depth+extra,1.55 if k==27 else 1.76)
+            if k==27:axial=.85*depth
+            elif k==28:axial=.68*depth
+            else:axial=.53*depth+.50*smooth(1.55,1.75,depth)
+        else:
+            inward=(.915 if k in (2,29) else .82)*depth
+        delta[tags==k]=[-np.cos(phase)*inward,-side*axial,-np.sin(phase)*inward]
+    return delta
+
+
 def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=()):
     """rim_folds overrides the old single bend with up to four (cm, radians, half-angle) triples."""
     points=np.asarray(points,dtype=float)
@@ -30,12 +81,7 @@ def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds
     face=smooth(5.4,7.2,points[:,1]*side)
     zone=smooth(flange-4.5,flange-.5,radius)
     phase=np.arctan2(p[:,1],p[:,0])
-    depth=np.zeros_like(radius)
-    for d,a,b in folds:
-        if d<=0.:continue
-        gap=abs(phase-a)
-        angle=np.minimum(gap,2.*np.pi-gap)
-        depth=np.maximum(depth,min(d,1.8)*(1.-smooth(0.,np.clip(b,.42,.8),angle)))
+    depth=rim_depth(phase,folds)
     dent=face*zone*depth
     return np.column_stack((p[:,0],np.zeros_like(radius),p[:,1]))*(-dent/np.maximum(.001,radius))[:,None]
 

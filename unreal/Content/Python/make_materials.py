@@ -221,18 +221,100 @@ RIM_PROFILE = r"""
     }
 """
 
-RIM_CONTACT = r"""
+# Основной металл и фурнитура получают одни CPD. Для цельного колеса
+# альфа 255 сохраняет обычный изгиб. В третьей секции раздельного диска
+# код крепления одинаков у всех вершин одной жёсткой детали.
+RIM_START = r"""
 float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
-[branch] if (!any(depths > 0.) || FlangeCM < 1. || LocalCM.y*TearSide <= 5.4)
-    return float3(0.,0.,0.);
+[branch] if (!any(depths > 0.) || FlangeCM < 1.) return float3(0.,0.,0.);
+float2 ray;
+float phase, bend;
+"""
+RIM_POLAR = r"""
+ray = LocalCM.xz/max(.001,radius);
+phase = atan2(LocalCM.z,LocalCM.x);
+"""
+RIM_SHEET = r"""
+[branch] if (LocalCM.y*TearSide <= 5.4) return float3(0.,0.,0.);
 float radius = length(LocalCM.xz);
 [branch] if (radius <= FlangeCM-4.5) return float3(0.,0.,0.);
-float2 ray = LocalCM.xz/max(.001,radius);
-float phase = atan2(LocalCM.z,LocalCM.x);
-""" + RIM_PROFILE + r"""
-// Stop at the first supporting shoulder, clear of the spoke roots.
-float bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
+""" + RIM_POLAR + r"""
+bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
+"""
+RIM_CONTACT = RIM_START + RIM_SHEET + RIM_PROFILE + r"""
 return -float3(ray.x,0.,ray.y)*(dent*bend);
+"""
+
+WHEEL_CONTACT = RIM_START + r"""
+// P35RimFittings.h. The valve and each screw follow their own seat,
+// even when the corresponding vertices straddle the angular seam.
+float anchor = round(saturate(AnchorAlpha)*255.);
+[branch] if (anchor == 255. || anchor == 30.)
+{
+    float radius = length(LocalCM.xz);
+    if (anchor == 255. && (LocalCM.y*TearSide <= 5.4 || radius <= FlangeCM-4.5))
+        return float3(0.,0.,0.);
+    if (radius <= 8.) return float3(0.,0.,0.);
+""" + RIM_POLAR + r"""
+    if (anchor == 30.)
+    {
+        // Flexible plastic spreads the load farther than metal. Combine
+        // sectors smoothly so that overlapping dents do not crease vents.
+        float4 gap = abs(phase-float4(RimAngle,RimAngle2,RimAngle3,RimAngle4));
+        float4 u = saturate(min(gap,6.283185307-gap)/1.40);
+        float4 tail = 1.-u;
+        float4 weight = tail*tail*tail*(1.+3.*u);
+        float4 free = 1.-weight*saturate(depths/1.8);
+        float load = 1.8*(1.-(free.x*free.y)*(free.z*free.w));
+        float flex = smoothstep(8.,16.3,radius)*2.*load/(1.+.48*load);
+        return -float3(ray.x,0.,ray.y)*flex;
+    }
+    bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
+}
+else
+{
+    if (anchor < 1. || anchor > 30.) return float3(0.,0.,0.);
+    const float pi = 3.141592654;
+    if (anchor == 2. || anchor == 29.)
+    {
+        float gap = anchor == 29. ? pi/8. : .52;
+        phase = TearSide > 0. ? gap-pi : -gap;
+        bend = .915;
+    }
+    else if (anchor >= 3. && anchor <= 26.)
+    {
+        phase = (anchor <= 15. ? anchor-3. : anchor-27.)*(pi/12.);
+        bend = .82;
+    }
+    else
+    {
+        phase = TearSide > 0. ? 2. : pi-2.;
+        bend = 1.06;
+    }
+    ray = float2(cos(phase),sin(phase));
+}
+""" + RIM_PROFILE + r"""
+float radial = dent*bend;
+float axial = 0.;
+if (anchor == 1. || anchor == 27. || anchor == 28.)
+{
+    // Keep the stem clear of the folded inner lip without lifting its
+    // foot off the seat. Limits in local cm, fitted to the three profiles.
+    float extra = min(dent,.34)*(1.-smoothstep(.90,1.55,dent));
+    radial = min(radial+extra,anchor == 27. ? 1.55 : 1.76);
+    axial = anchor == 27. ? .85*dent : (anchor == 28. ? .68*dent :
+            .53*dent+.50*smoothstep(1.55,1.75,dent));
+}
+return -float3(ray.x*radial,TearSide*axial,ray.y*radial);
+"""
+
+# На фурнитуре остаются исходные шероховатость и нормаль MI_1.
+FITTING_FINISH = """
+if (AnchorAlpha < .5)
+{
+    MouldSlope = float3(0.,0.,0.);
+    return SourceRough;
+}
 """
 
 # CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
@@ -2011,8 +2093,11 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
     if moulded:
         version += "-mould-" + hashlib.sha256(MOULD_FINISH.encode()).hexdigest()
     metal_rim = not crash and (kind in ("RimFace", "RimLip") or (kind == "StockWheel" and split_wheel))
+    tagged_wheel = metal_rim and kind == "StockWheel"
+    rim_code = WHEEL_CONTACT if tagged_wheel else RIM_CONTACT
+    hardware_finish = FITTING_FINISH if tagged_wheel else ""
     if metal_rim:
-        version += "-rim-" + hashlib.sha256(RIM_CONTACT.encode()).hexdigest()
+        version += "-rim-" + hashlib.sha256((rim_code + hardware_finish).encode()).hexdigest()
     if kind == "Tyre":
         version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
@@ -2248,7 +2333,9 @@ return float2(SourceRough, SourceMetal);""",
         connect(rubber, slope, "", "RubberSlope")
         tangent_normal = water_normal(tangent_normal, slope, 1200)
     if metal_rim or kind in ("Tyre", "StockTyre", "TyrePrint"):
-        configure(material, max_world_position_offset_displacement=2.5 if metal_rim else 12.0)
+        # Верхняя оценка для фурнитуры с масштабом Нивы — 2,60 см.
+        limit = 2.7 if tagged_wheel else 2.5 if metal_rim else 12.0
+        configure(material, max_world_position_offset_displacement=limit)
         pins = dict(LocalCM=node(ue.MaterialExpressionLocalPosition, -1730, 2370,
                                  local_origin=ue.LocalPositionOrigin.PRIMITIVE,
                                  included_offsets=ue.PositionIncludedOffsets.EXCLUDE_OFFSETS))
@@ -2266,13 +2353,15 @@ return float2(SourceRough, SourceMetal);""",
             pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                              parameter_name=key, default_value=0., use_custom_primitive_data=True,
                              primitive_data_index=index)
+        if tagged_wheel:
+            pins["AnchorAlpha"] = vertex
         contact = node(ue.MaterialExpressionCustom, -1180, 2430,
                        description="Bent wheel lip" if metal_rim else "Tyre contact patch",
-                       code=RIM_CONTACT if metal_rim else TYRE_CONTACT,
+                       code=rim_code if metal_rim else TYRE_CONTACT,
                        output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
                        inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
         for key, value in pins.items():
-            connect(value, contact, key)
+            connect(value, contact, key, "A" if key == "AnchorAlpha" else "")
         output(transform(contact, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -700, 2430),
                prop.MP_WORLD_POSITION_OFFSET)
     if kind == "Road":
@@ -2365,14 +2454,16 @@ return float2(SourceRough, SourceMetal);""",
         pins = dict(LocalCM=micro_pos, Pigment=rgb, Axis=axis_local, UV0=uv,
                     SourceMetal=metal, SourceRough=rough)
         channels = ue.CustomMaterialOutputType
+        if tagged_wheel:
+            pins["AnchorAlpha"] = vertex
         mould = node(ue.MaterialExpressionCustom, -970, 4260, description="Mould grain",
-                     code=f"#define P35_TYRE {int(not crash)}\n" + MOULD_FINISH + "\n#undef P35_TYRE",
+                     code=f"#define P35_TYRE {int(not crash)}\n" + hardware_finish + MOULD_FINISH + "\n#undef P35_TYRE",
                      output_type=channels.CMOT_FLOAT1,
                      additional_outputs=[configure(ue.CustomOutput(), output_name="MouldSlope",
                                                    output_type=channels.CMOT_FLOAT3)],
                      inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
         for key, value in pins.items():
-            connect(value, mould, key)
+            connect(value, mould, key, "A" if key == "AnchorAlpha" else "")
         grain = node(ue.MaterialExpressionTransform, -270, 4260,
                      transform_source_type=src.TRANSFORMSOURCE_LOCAL, transform_type=dst.TRANSFORM_WORLD)
         connect(mould, grain, "", "MouldSlope")
