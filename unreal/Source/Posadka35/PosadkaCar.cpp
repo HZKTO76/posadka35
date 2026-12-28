@@ -153,16 +153,17 @@ void APosadkaCar::FitTyre(int32 Corner)
     if (PosadkaLineup::Rim14(Variant) && Drive.Tyres.RimRadius[Corner/2]>0.)
     {
         static const FName Pressed(TEXT("P35PressedR14"));
-        for (auto* Child:Wheels[Corner]->GetAttachChildren())
+        for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
             if (auto* Part=Cast<UStaticMeshComponent>(Child))
                 if (Part->IsVisible() && Part->GetMaterialIndex(Pressed)==0) Stock=20.37;
     }
     else if (!SplitWheels() && Drive.Tyres.RimRadius[Corner/2]==0.)
     {
         static const FName Tyre14(TEXT("P35StockTyre14")),Tyre17(TEXT("P35StockTyre17"));
-        for (auto* Child:Wheels[Corner]->GetAttachChildren())
+        for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
             if (auto* Part=Cast<UStaticMeshComponent>(Child))
             {
+                if (!Part->IsVisible()) continue;
                 if (Part->GetMaterialIndex(Tyre14)==1) Stock=19.1;
                 if (Part->GetMaterialIndex(Tyre17)==1) Stock=22.1;
             }

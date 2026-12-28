@@ -48,10 +48,15 @@ struct Run
         D.SetRoadWetness(Wet,true);
         if (PosadkaLineup::SplitRims(Id))
             for (int I=0;I<2;++I) D.Tyres.SetRim(I,PosadkaFactory::Diameter(true));
-        else if (Id)
+        else if (!Id)
+        {
+            // В SyncWheels у «Сарая» обе оси комплектуются из каталога.
+            for (int I=0;I<2;++I) D.Tyres.SetRim(I,0);
+        }
+        else
         {
             // Маркировка P35StockTyre14 и P35StockTyre17 из запекания
-            // заводского колеса. У «Сарая» этих слотов нет.
+            // цельного заводского колеса.
             const bool Steel=PosadkaLineup::Cars[Id].Source==1;
             D.Tyres.StockFlange.fill(Steel ? 19.1 : 22.1);
         }
