@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Харовская, лестница и перила](Docs/Handoff/StationSteps.md)** · `codex/ue56-station-steps` от `3cdeb0b`. [Сравнение в Blender](Docs/Handoff/Kharovsk/Steps/stairs.jpg). Убраны 28 сквозных пар на перилах и щели у семи ступеней. Проверить коллизии в UE. Следующая проверка города в C3, привязка памятника на Пушкина.
+
 **[Харовская, два входа](Docs/Handoff/StationDoors.md)** · `codex/ue56-station-doors` от `0b1b9cc`. [Сравнение в Blender](Docs/Handoff/Kharovsk/Doors/left_door.jpg). Совмещение масок стекла по проёму 86,56 и 87,78%. В общей проекции ошибка центров 62,88 px. Проверить mip, блики и коллизии в UE 5.6. Следом идут лестница и перила.
 
 **[Харовская, переплёты 11 окон](Docs/Handoff/StationTransoms.md)** · `codex/ue56-station-transoms` от `9106c67`. [Сравнение в Blender](Docs/Handoff/Kharovsk/Transoms/Combined/right_wing.jpg). Вертикальная ошибка 22 полос на общей камере 27,29 → 23,58 px. Проверить в UE примыкания и стриминг. Дальше сверить двери, карниз и цоколь, уточнить высоту окон по второму снимку.
