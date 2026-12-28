@@ -12,6 +12,7 @@
 #include <iterator>
 #include <map>
 #include <stdexcept>
+#include <string_view>
 #include <string>
 
 namespace
@@ -24,12 +25,12 @@ using Profile=std::array<double,Count>;
 
 struct Point
 {
-    double X,Y,Z;
+    double X,Y,Z,Travel=0.;
     double R2() const { return X*X+Z*Z; }
     Point At(Point B,double H) const
     {
         const double T=(H-Y)/(B.Y-Y);
-        return {X+(B.X-X)*T,H,Z+(B.Z-Z)*T};
+        return {X+(B.X-X)*T,H,Z+(B.Z-Z)*T,Travel+(B.Travel-Travel)*T};
     }
 };
 
@@ -55,12 +56,13 @@ struct Polygon
     // грани. Радиусы трёх исходных вершин для этого недостаточны.
     std::pair<int,int> Span() const
     {
-        double L=1.e8,H=0.;
+        double L=1.e8,H=0.,Margin=0.;
         bool AllPositive=N>=3,AllNegative=N>=3;
         auto A=V[N-1];
         for (int I=0;I<N;++I)
         {
             const auto B=V[I];
+            Margin=std::max(Margin,B.Travel);
             const double Side=A.X*B.Z-A.Z*B.X;
             AllPositive&=Side>0.;
             AllNegative&=Side<0.;
@@ -70,8 +72,8 @@ struct Polygon
             H=std::max(H,B.R2());
             A=B;
         }
-        const int First=AllPositive || AllNegative ? 0 : std::max(0,int(std::floor(std::sqrt(L)*Resolution-1.e-7)));
-        return {First,int(std::floor(std::sqrt(H)*Resolution+1.e-7))};
+        const int First=AllPositive || AllNegative ? 0 : std::max(0,int(std::floor((std::sqrt(L)-Margin)*Resolution-1.e-7)));
+        return {First,int(std::floor((std::sqrt(H)+Margin)*Resolution+1.e-7))};
     }
 };
 
@@ -98,7 +100,23 @@ void Add(Profile& Face,const Polygon& Tri,bool Rim)
     }
 }
 
-Profile Load(const fs::path& Root,const std::string& Mesh,int Side,bool Rim)
+// Строгая внешняя оценка смещений вершин в RIM_CONTACT/WHEEL_CONTACT.
+// Угол удара и степень четырёх заминов произвольны. Максимум в вершинах
+// ограничивает смещение любой точки треугольника по барицентрическим весам.
+void Expand(Point& P,int Tag)
+{
+    if (Tag==1 || Tag==27 || Tag==28)
+    {
+        P.Travel=1.76;
+        P.Y-=1.53; // max(.85*1.8, .68*1.8, .53*1.8+.50)
+    }
+    else if (Tag==30)
+        P.Travel=1.94; // 2*1.8/(1+.48*1.8)
+    else if ((Tag>=2 && Tag<=29) || (Tag==255 && P.Y>5.3999))
+        P.Travel=1.8;
+}
+
+Profile Load(const fs::path& Root,const std::string& Mesh,int Side,bool Rim,bool Damage)
 {
     std::ifstream File(Root/(Mesh+".p35"),std::ios::binary);
     std::vector<std::uint8_t> Bytes{std::istreambuf_iterator<char>(File),{}};
@@ -116,7 +134,10 @@ Profile Load(const fs::path& Root,const std::string& Mesh,int Side,bool Rim)
             for (int K=0;K<3;++K)
             {
                 const auto V=S.Vertex(S.IndexAt(I+K));
-                Tri.V[Tri.N++]={V.Position[0],Side*V.Position[1],V.Position[2]};
+                const double Y=Side*V.Position[1];
+                auto& P=Tri.V[Tri.N++];
+                P={V.Position[0],Y,V.Position[2]};
+                if (Damage && Rim) Expand(P,S.Material==1 ? V.Color[3] : 255);
             }
             Add(Face,Tri,Rim);
         }
@@ -128,14 +149,15 @@ Profile Load(const fs::path& Root,const std::string& Mesh,int Side,bool Rim)
 int main(int Argc,char** Argv)
 try
 {
-    if (Argc!=5) return 2;
+    const bool Damage=Argc==6 && std::string_view(Argv[5])=="--dent-limit";
+    if (Argc!=5 && !Damage) return 2;
     const fs::path Wheels=Argv[1],Factory=Argv[2],Tuned=Argv[3];
     std::ifstream Cases(Argv[4]);
     std::map<std::pair<std::string,int>,Profile> Cache;
     const auto Get=[&](const fs::path& Root,const std::string& Name,int Side,bool Rim)->const Profile&
     {
         const auto [It,New]=Cache.try_emplace(std::pair{Name,Side});
-        if (New) It->second=Load(Root,Name,Side,Rim);
+        if (New) It->second=Load(Root,Name,Side,Rim,Damage);
         return It->second;
     };
     std::string Wheel,Brake;
