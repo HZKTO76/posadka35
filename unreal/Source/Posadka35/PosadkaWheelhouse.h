@@ -98,7 +98,7 @@ struct Wheelhouse
     static bool StrikeAt(PosadkaDrive::State& D,int I,Point Hub,Point Contact,Point Normal,
                          double HalfWidth,double Speed,double Span,double Spin,double Steering)
     {
-        if (!(Speed>1.5) || D.Tyres.Overturned || D.Tyres.Bare(I)) return false;
+        if (I<0 || I>=4 || !(Speed>1.5) || D.Tyres.Overturned || D.Tyres.Bare(I)) return false;
         const Point V=Contact-Hub;
         const double R=D.Spec.WheelRadius;
         const double C=std::cos(Steering),S=std::sin(Steering);
@@ -107,17 +107,25 @@ struct Wheelhouse
         const double In=-Side*(Normal.Y*C-Normal.X*S);
         const double Z=V.Z;
         if (In<.35 || Y*Side<-.025 || Y*Side>HalfWidth+.105 || std::abs(Z)>R) return false;
-        const double Edge=std::max(0.,std::abs(X)-std::min(.55,Span));
-        if (Edge*Edge+Z*Z>R*R) return false;
-        // При скользящем касании помогает только нормальная составляющая.
-        const double Overlap=std::clamp((R-std::hypot(Edge,Z))/.075,0.,1.);
-        const double Angle=std::atan2(Z,std::clamp(X,-R,R))+Spin;
+        // Горизонтальная полоса контакта должна пересечь резину между
+        // металлом и плечом. Узкий удар в центр диска корда не касается.
+        const double Flange=D.Tyres.Flange(I);
+        const double AtRim=Flange>0. ? .01*Flange*D.Tyres.RimScale : R-Section(D,I);
+        const double Reach=std::clamp(Span,0.,.55);
+        const double Edge=std::max(0.,std::abs(X)-Reach);
+        const double Inside=std::hypot(std::abs(X)+Reach,Z)-AtRim;
+        if (!(AtRim<R) || Inside<=0. || Edge*Edge+Z*Z>=R*R) return false;
+        // Первые 10 мм перекрытия над закраиной нагружают боковину частично.
+        const double Overlap=std::clamp(std::min((R-std::hypot(Edge,Z))/.075,Inside/.010),0.,1.);
+        // Центр широкой полосы может прийтись на обод или за пределы колеса.
+        // Выбираем ближайшую к нему точку на доступной хорде боковины.
+        const double Inner=std::sqrt(std::max(0.,AtRim*AtRim-Z*Z));
+        const double Outer=std::sqrt(R*R-Z*Z);
+        const double Site=std::copysign(std::clamp(std::abs(X),Inner,Outer),X);
+        const double Angle=std::atan2(Z,Site)+Spin;
         const double HitSpeed=Speed*In*std::sqrt(Overlap);
         const bool Cord=D.Tyres.Strike(I,PosadkaTyres::Failure::Sidewall,HitSpeed,MassAt(D,I),Section(D,I),Angle);
-        // Контакт по центру диска не передаёт боковине весь импульс.
-        const double AtRim=R-Section(D,I);
-        const bool Released=std::hypot(X,Z)+Span>=AtRim &&
-            D.Tyres.Bead[I].Impact(Side,HitSpeed,MassAt(D,I),HalfWidth*2.,D.Tyres.Air[I],Angle);
+        const bool Released=D.Tyres.Bead[I].Impact(Side,HitSpeed,MassAt(D,I),HalfWidth*2.,D.Tyres.Air[I],Angle);
         if (Released) D.Tyres.Mask|=1u<<I;
         return Cord || Released;
     }
