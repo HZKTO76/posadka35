@@ -59,9 +59,11 @@ bool Run(int Id,const fs::path& Runtime,const fs::path& Root)
                 Pairs+=N;
             }
             std::cout<<','<<Pairs<<'\n';
-            // Для 2114 проверена посадка всех пяти деталей. На 2131 и Tico
-            // проверена новая ось капота. Остальные случаи оставляем в CSV.
-            if (Pairs && (Id==3 || (K==1 && (Id==9 || Id==22))))
+            // После отрыва бампер не должен пересекать кузов ни на одной
+            // машине. Отдельно проверяем 2114 и капоты с новой осью.
+            const bool Hood=K==1 && (Id==9 || Id==17 || Id==18 ||
+                                     Id==PosadkaLineup::Matiz || Id==PosadkaLineup::Tico);
+            if (Pairs && (K==2 || Id==PosadkaLineup::Torp || Hood))
             {
                 if (Ok) std::cerr<<"variant "<<Id<<" step "<<Step<<" panel "<<K
                                  <<" crosses body ("<<Pairs<<" pairs)\n";

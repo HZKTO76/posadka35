@@ -1,5 +1,5 @@
 // c++ -O3 -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic Tests/BumperLoads.cpp -o BumperLoads
-// ./BumperLoads Content/PosadkaData/runtime Saved/Release/fleet [variant] > bumper.csv
+// ./BumperLoads Content/PosadkaData/runtime Saved/Supports/fleet [variant] > bumper.csv
 // Стена Bench[3] и зеркальные удары в угол, как в BumperClearance, с учётом
 // ширины и свеса. Скорость удара в м/с. Шаги по 1/120 с. Ищем отрыв на
 // первых шести шагах (0 — не было), при отрыве следим шесть шагов с него.
@@ -7,14 +7,14 @@
 // шестые ширины P35M. Пары считаем с тем же составом кузова, что DebrisBody.
 // Это счётчик пересечений, не глубина. out — наружу, crush — назад, down — вниз
 // в локальных мм бампера без движения оторванной детали как целого.
-#include "ReleaseMesh.h"
+#include "BumperTrials.h"
 #include <iomanip>
 
 namespace
 {
 using namespace ReleaseMesh;
 constexpr int Window=6;
-constexpr double Speeds[]={13.,Trial.Speed,25.};
+
 static_assert(PosadkaLineup::Count==24);
 
 struct Bend
@@ -117,7 +117,6 @@ void Run(int Id,const fs::path& Runtime,const fs::path& Root)
 {
     const auto& Model=PosadkaLineup::Cars[Id];
     const int Index=Profile(Id,Model.Base);
-    const auto& S=Shapes[Index];
     const auto File=Runtime/(std::string(Bodies::File(Model.Base))+".soft");
     Bodies Car;
     if (!Car.Load(Model.Base,Read(File)) || !Car.Select(Model.Base,Id)) throw std::runtime_error(File.string());
@@ -140,18 +139,10 @@ void Run(int Id,const fs::path& Runtime,const fs::path& Root)
     Row Stock;
     Stock.Sample(Zones,Panels,{},0);
 
-    for (double Speed:Speeds) for (int Side:{0,-1,1})
+    for (double Speed:BumperTrials::Speeds) for (int Side:{0,-1,1})
     {
-        Car.Repair();
-        const Vec P=Side ? Vec{-.81*Side*S.Width,.45,S.FrontBumper-.10}
-                         : Vec{Trial.Centre.X,Trial.Centre.Y,Trial.Centre.Z};
-        const Vec N=Side ? Vec{.6*Side,0.,-.8} : Vec{Trial.Normal.X,Trial.Normal.Y,Trial.Normal.Z};
-        const double Radius=Side ? .19 : Trial.Radius;
-        Car.Shell().Hit(P,N,Speed,Radius);
+        BumperTrials::Hit(Car,Index,Side,Speed,false);
         auto& Pieces=Car.Panels();
-        Pieces.Hit(Index,P,N,Speed,Radius);
-        if (!Car.Shell().Active()) throw std::runtime_error("missed shell");
-
         Field Core,Scratch;
         Row Rows[2*Window];
         int First=0,End=Window;
