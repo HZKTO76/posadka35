@@ -40,8 +40,29 @@ int main(int Count,char** Args)
     }
     assert(C.Read().SunLux==65000. && C.Read().Lamps==0.);
     assert(Meter(Sample(.5,0.),false).MaxEV<Meter(Sample(13.,0.),false).MinEV+2.f);
-    assert(std::abs(Sample(12.4,0).Azimuth-180.)<.1);
-    assert(Sample(5.,0.).Azimuth<90. && Sample(19.,0.).Azimuth>270.);
+    // Независимые топоцентрические координаты без рефракции, см. Docs/Sun.md.
+    struct Reference { int Minute; double Elevation, Azimuth; };
+    constexpr Reference ReferenceDay[]={
+        {0,-21.40446,338.20557}, {30,-22.54638,346.14505}, {387,-.81004,74.83442},
+        {720,34.76680,155.16872}, {780,36.81880,173.38373}, {1185,3.12323,278.64977},
+        {1217,-.78490,285.56556}, {1240,-3.51663,290.58109}, {1320,-12.17937,308.63042}
+    };
+    for (const auto& Ref:ReferenceDay)
+    {
+        const auto Sky=Sample(Ref.Minute/60.,0.);
+        assert(std::abs(Sky.Elevation-Ref.Elevation)<.01);
+        assert(std::abs(std::remainder(Sky.Azimuth-Ref.Azimuth,360.))<.01);
+    }
+    assert(std::abs(Sample(13.+21./60.+19./3600.,0.).Azimuth-180.)<.01);
+    for (auto PhaseId:{Phase::Sunset,Phase::Dawn})
+    {
+        Climate Horizon;
+        Horizon.Reset(PhaseId,false);
+        assert(std::abs(Horizon.Read().Elevation+.833)<.065);
+    }
+    const auto Before=Sample(24.-1.e-5,0.), After=Sample(1.e-5,0.);
+    assert(std::abs(Before.Elevation-After.Elevation)<.001);
+    assert(std::abs(Before.Azimuth-After.Azimuth)<.001);
     for (const int Hz : {24,30,60,120,144})
     {
         C.Reset(Phase::Day,false);
