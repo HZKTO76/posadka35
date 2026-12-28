@@ -1,37 +1,46 @@
 """Check TYRE_CONTACT and RIM_CONTACT with standalone DXC. This does not build the UE material graph."""
-import ast
+import runpy
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import Mock, patch
 
 materials = Path(__file__).resolve().parents[1] / "Content/Python/make_materials.py"
-codes = {node.targets[0].id: ast.literal_eval(node.value)
-         for node in ast.parse(materials.read_text(encoding="utf8")).body
-         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-         and node.targets[0].id in ("TYRE_CONTACT", "RIM_CONTACT")}
+with patch.dict(sys.modules, {"unreal": Mock()}):
+    codes = runpy.run_path(str(materials))
+for key in ("TYRE_CONTACT", "RIM_CONTACT"):
+    assert codes[key].count("atan2(")==1,key
 source = """
-cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; float3 dent; };
+cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; float3 dent, dent2, dent3, dent4; };
 float3 WPO(float3 LocalCM, float3 UpAxis, float Stamped, float InkCM,
            float DropCM, float TearAmount, float TearAngle, float TearSide, float FlangeCM,
-           float BeadShift, float BeadAngle, float BeadArc, float RimDentCM, float RimAngle, float RimArc)
+           float BeadShift, float BeadAngle, float BeadArc, float RimDentCM, float RimAngle, float RimArc,
+           float RimDentCM2, float RimAngle2, float RimArc2,
+           float RimDentCM3, float RimAngle3, float RimArc3,
+           float RimDentCM4, float RimAngle4, float RimArc4)
 {
 """ + codes["TYRE_CONTACT"] + """
 }
 float4 main(float3 p : POSITION) : SV_Position
 {
-    return float4(p + WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z),1.);
+    return float4(p + WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
+                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z),1.);
 }
 """
 rim = """
-cbuffer Params : register(b0) { float side; float flange; float3 dent; };
-float3 WPO(float3 LocalCM, float TearSide, float FlangeCM, float RimDentCM, float RimAngle, float RimArc)
+cbuffer Params : register(b0) { float side; float flange; float3 dent, dent2, dent3, dent4; };
+float3 WPO(float3 LocalCM, float TearSide, float FlangeCM, float RimDentCM, float RimAngle, float RimArc,
+           float RimDentCM2, float RimAngle2, float RimArc2,
+           float RimDentCM3, float RimAngle3, float RimArc3,
+           float RimDentCM4, float RimAngle4, float RimArc4)
 {
 """ + codes["RIM_CONTACT"] + """
 }
 float4 main(float3 p : POSITION) : SV_Position
 {
-    return float4(p + WPO(p,side,flange,dent.x,dent.y,dent.z),1.);
+    return float4(p + WPO(p,side,flange,dent.x,dent.y,dent.z,
+                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z),1.);
 }
 """
 with tempfile.TemporaryDirectory() as folder:

@@ -143,7 +143,7 @@ FQuat APosadkaCar::HubAngle(int32 I) const
     return FQuat(FVector::UpVector,Toe[I]+Ride.Angle(I))*FQuat(FVector::ForwardVector,Ride.Camber(I));
 }
 
-void APosadkaCar::FitTyre(int32 Corner)
+void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
 {
     const double Scale=PosadkaLineup::WheelScale(Variant);
     Drive.Tyres.RimScale=Scale;
@@ -175,11 +175,13 @@ void APosadkaCar::FitTyre(int32 Corner)
     const double Width=bImportedWheels && Drive.Tyres.RimRadius[Corner/2]==0. ? 1. : PosadkaLineup::WheelWidthScale(Variant);
     const double Collapse=Drive.Tyres.Collapse(Corner);
     const double Size=Separate ? Scale : Scale*(1.-Collapse);
-    // Параметр есть только у резины и надписей на ней. При вращении
-    // ориентацию пятна контакта материал берёт из преобразования колеса.
+    // Обод и пятка резины используют общие сектора. При установке
+    // передаём их всем секциям заново, в движении только после изменения.
     if (Separate)
     {
         const float Drop=PosadkaTyres::MaterialDrop(Drive.Tyres,Corner);
+        const auto Profile=Drive.Tyres.RimProfile(Corner);
+        const bool bUpdateRim=bRefit || Profile!=UploadedRim[Corner];
         for (USceneComponent* Child:Wheels[Corner]->GetAttachChildren())
             if (auto* Part=Cast<UPrimitiveComponent>(Child))
             {
@@ -194,12 +196,11 @@ void APosadkaCar::FitTyre(int32 Corner)
                 Part->SetCustomPrimitiveDataFloat(5,float(Bead.Shift));
                 Part->SetCustomPrimitiveDataFloat(6,float(Bead.Angle));
                 Part->SetCustomPrimitiveDataFloat(7,float(Bead.Arc));
-                const auto& Dent=Drive.Tyres.Rims[Corner];
-                const double DepthCM=Drive.Tyres.DentCM(Corner);
-                Part->SetCustomPrimitiveDataFloat(8,float(DepthCM));
-                Part->SetCustomPrimitiveDataFloat(9,DepthCM>0. ? float(Dent.Angle) : 0.f);
-                Part->SetCustomPrimitiveDataFloat(10,DepthCM>0. ? float(Dent.Arc) : 0.f);
+                if (bUpdateRim)
+                    for (int32 K=0;K<int32(Profile.size());++K)
+                        Part->SetCustomPrimitiveDataFloat(8+K,Profile[K]);
             }
+        UploadedRim[Corner]=Profile;
     }
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
     Wheels[Corner]->SetRelativeScale3D(FVector(Size,Width,Size));
@@ -475,7 +476,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
         const FVector Mounted=PivotShift+Tip.RotateVector(Centre);
         Hubs[I]->SetRelativeLocationAndRotation(Mounted, Tip*Turn);
         Wheels[I]->SetRelativeLocationAndRotation(Mounted, Tip*Rotation);
-        if (Drive.Tyres.Mask) FitTyre(I);
+        if (Drive.Tyres.Mask) FitTyre(I,false);
     }
     Body->SetRelativeLocationAndRotation(MountedBody.GetLocation(),MountedBody.GetRotation());
     SyncPanels();
