@@ -114,6 +114,51 @@ class Import(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '640'):
                 ingest()
 
+    def test_bark(self):
+        m, ue, graph = self.m, self.ue, self.graph
+        row = self.rows[61]
+        owners = {p.stem for p in (DATA/'meshes').glob('*.p35') if 61 in m['mesh_indices'](p, self.rows)}
+        self.assertEqual(owners - {p for p in owners if p.startswith('detail_')}, set(m['SPRUCE_MODELS']))
+        self.assertEqual(len(owners), 13)
+        self.assertNotIn(61, m['outdoor_indices'](DATA, self.rows)[1])
+        maps = {row[field]:Item(row[field]) for field in ('base', 'normal')}
+        weather = Item('MPC_Weather')
+        m['build_spruce_bark'](DATA, self.rows, maps, self.tools, weather, False)
+        instance, parent = graph.set_material_instance_parent.call_args.args
+        self.assertEqual((instance.name, parent.name), ('MI_SpruceBark', 'M_SpruceBark'))
+        self.assertEqual(parent.blend_mode, ue.BlendMode.BLEND_OPAQUE)
+        self.assertTrue(parent.tangent_space_normal and parent.used_with_instanced_static_meshes)
+        self.assertFalse(parent.two_sided)
+        outputs = {p:(item, output) for (item, output, p), _ in graph.connect_material_property.call_args_list}
+        links = {(dst, pin):(src, out) for (src, out, dst, pin), _ in graph.connect_material_expressions.call_args_list}
+        prop = ue.MaterialProperty
+        self.assertEqual(set(outputs), {prop.MP_BASE_COLOR, prop.MP_ROUGHNESS, prop.MP_NORMAL})
+        finish, name = outputs[prop.MP_NORMAL]
+        self.assertEqual(name, 'BarkNormal')
+        self.assertEqual(finish.code, m['SPRUCE_BARK'])
+        self.assertIs(links[outputs[prop.MP_ROUGHNESS][0], ''][0], finish)
+        self.assertTrue(outputs[prop.MP_ROUGHNESS][0].a)
+        self.assertIs(links[outputs[prop.MP_BASE_COLOR][0], ''][0], finish)
+        self.assertIs(links[finish, 'Wetness'][0].collection, weather)
+        vertex = links[finish, 'Pigment'][0]
+        self.assertEqual(vertex.name, ue.MaterialExpressionAppendVector)
+        masks, alpha = links[vertex, 'B']
+        self.assertEqual(alpha, 'A')
+        self.assertEqual(masks.name, ue.MaterialExpressionVertexColor)
+        self.assertIs(links[links[vertex, 'A'][0], ''][0], masks)
+        self.assertEqual(links[finish, 'NormalMap'][0].sampler_type, ue.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        for field, pin in (('base', 'BaseMap'), ('normal', 'NormalMap')):
+            self.assertIs(links[finish, pin][0].texture, maps[row[field]])
+            graph.set_material_instance_texture_parameter_value.assert_any_call(instance, pin, maps[row[field]])
+        graph.set_material_instance_scalar_parameter_value.assert_called_once_with(instance, 'Roughness', .9)
+        ue.log.assert_any_call('POSADKA_SPRUCE_BARK_OK instances=1')
+        rows = self.rows.copy()
+        rows[61] = dict(row, normal='')
+        with self.assertRaisesRegex(ValueError, 'MI_61'):
+            m['build_spruce_bark'](DATA, rows, maps, self.tools, weather, False)
+        with patch.dict(m, mesh_indices=lambda *_:{61, 57}), self.assertRaisesRegex(ValueError, 'nature_8'):
+            m['build_spruce_bark'](DATA, self.rows, maps, self.tools, weather, False)
+
     def test_graph(self):
         m, ue, graph = self.m, self.ue, self.graph
         row = self.rows[62]

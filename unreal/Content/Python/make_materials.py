@@ -1244,6 +1244,45 @@ return float4(albedo,rough);
 SPRUCE_TRANSMISSION = (0.31, 0.45, 0.25)
 SPRUCE_MAX_WPO = 4.0
 
+# Только три SM_nature с уровнями Spruce. Текстуры берём из исходного MI61.
+# A=1 у ствола. На ветке A хранит ширину развёртки, U идёт по всей окружности.
+SPRUCE_BARK = """
+float stem = step(0.90, Pigment.a);
+float t = UV0.x;
+float width = Pigment.a;
+float2 phase = frac(float2(dot(WorldCM,float3(0.0067,0.0091,0.0031)),
+                           dot(WorldCM,float3(-0.013,0.0042,0.016))));
+float2 ridge = 4.0*phase*(1.0-phase);
+ridge = ridge*ridge*(3.0-2.0*ridge);
+float2 warp = (ridge-0.5)*float2(0.055,0.028);
+float2 first = lerp(float2(0.16+t*width, UV0.y), float2(1.5*t,UV0.y)+warp, stem);
+float2 second = lerp(float2(0.16+(t-1.0)*width, UV0.y), UV0*float2(3.5,2.67)+float2(0.37,0.61)-warp, stem);
+float3 a = Texture2DSample(BaseMap,BaseMapSampler,first).rgb;
+float3 b = Texture2DSample(BaseMap,BaseMapSampler,second).rgb;
+float2 n = 2.0*Texture2DSample(NormalMap,NormalMapSampler,first).rg-1.0;
+float2 m = 2.0*Texture2DSample(NormalMap,NormalMapSampler,second).rg-1.0;
+// Neither coordinate wraps at the blend. Both sides of a limb seam sample the same phase.
+float join = smoothstep(0.18,0.82,t);
+float3 detail = a*(0.79+1.00*b);
+float3 bark = lerp(lerp(a,b,join),detail,stem);
+float2 slope = lerp(lerp(n,m,join),n+0.48*m,stem);
+float light = saturate(dot(bark,float3(0.2126,0.7152,0.0722)));
+float groove = 1.0-smoothstep(0.025,0.18,light);
+// Moist recesses at the foot. Evaluating the field in world space breaks repeats between trees.
+float field = dot(ridge,float2(0.61,0.39));
+float low = stem*smoothstep(0.10,0.97,UV0.y);
+float patchiness = smoothstep(0.39,0.98,field+0.24*groove-0.42*light);
+float moss = low*patchiness;
+float wet = saturate(Wetness)*saturate(0.69+0.17*field+0.14*groove);
+float3 shade = lerp(float3(0.90,0.88,0.89),float3(1.08,1.03,0.94),field);
+float3 base = bark*Pigment.rgb*shade*lerp(float3(1.0,1.0,1.0),float3(0.61,0.88,0.44),moss);
+base *= (1.0-0.11*groove)*(1.0-0.29*wet);
+float rough = clamp(SourceRough-0.10+0.08*groove+0.06*moss-0.28*wet,0.42,0.96);
+float2 xy = slope*(1.0-0.10*wet);
+BarkNormal = normalize(float3(xy,sqrt(max(0.08,1.0-dot(xy,xy)))));
+return float4(saturate(base),rough);
+"""
+
 PIGMENT = {"Paint": "PaintColor", "RimFace": "RimColor", "RimLip": "RimColor"}
 TYPES = ("Surface", "Glass", "Cutout", *PIGMENT, "Carbon")
 CRASH_TYPES = ("Surface", "Glass", "Cutout", "Paint", "Carbon")
@@ -2155,6 +2194,7 @@ def build_landscape(kind, tools, weather, refresh, defaults):
     """RGB содержит маски почвы либо цвет листьев и травы."""
     name = "M_" + kind
     path = f"{MATERIALS}/{name}"
+    bark = kind == "SpruceBark"
     spruce = kind == "Spruce"
     canopy = kind == "Canopy" or spruce
     vegetation = kind == "Meadow" or canopy
@@ -2164,7 +2204,7 @@ def build_landscape(kind, tools, weather, refresh, defaults):
     tint_code, wind_code = (CANOPY_TINT, CANOPY_WIND) if canopy else (MEADOW_TINT, MEADOW_WIND)
     if spruce:
         tint_code, wind_code = SPRUCE_TINT, SPRUCE_WIND
-    source = tint_code + wind_code if vegetation else GROUND
+    source = tint_code + wind_code if vegetation else SPRUCE_BARK if bark else GROUND
     if canopy:
         source += str(cut)
     if spruce:
@@ -2236,6 +2276,31 @@ def build_landscape(kind, tools, weather, refresh, defaults):
         pigment = node(ue.MaterialExpressionConstant3Vector, -730, 50,
                        constant=ue.LinearColor(*transmission, 1.0))
         output(multiply(rgb, pigment, -340, 50), prop.MP_SUBSURFACE_COLOR)
+    elif bark:
+        configure(material, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False,
+                  tangent_space_normal=True, used_with_instanced_static_meshes=True)
+        # Альфа хранит ширину развёртки на ветвях. Передаём её явно.
+        vertex_rgb = node(ue.MaterialExpressionComponentMask, -1230, -240, r=True, g=True, b=True, a=False)
+        connect(masks, vertex_rgb, "")
+        rgba = node(ue.MaterialExpressionAppendVector, -1060, -240)
+        connect(vertex_rgb, rgba, "A")
+        connect(masks, rgba, "B", "A")
+        pins = dict(UV0=uv, Pigment=rgba, Wetness=wet, WorldCM=world, SourceRough=rough)
+        sampler = ue.MaterialSamplerType
+        for i, (field, key) in enumerate((("base", "BaseMap"), ("normal", "NormalMap"))):
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1850, -1100+i*320,
+                             parameter_name=key, texture=defaults[field],
+                             sampler_type=sampler.SAMPLERTYPE_NORMAL if i else sampler.SAMPLERTYPE_COLOR)
+        finish = custom("Spruce bark", SPRUCE_BARK, pins, -470, channels.CMOT_FLOAT4,
+                        additional_outputs=[configure(ue.CustomOutput(), output_name="BarkNormal",
+                                                      output_type=channels.CMOT_FLOAT3)])
+        rgb = node(ue.MaterialExpressionComponentMask, -440, -490, r=True, g=True, b=True, a=False)
+        alpha = node(ue.MaterialExpressionComponentMask, -440, -330, r=False, g=False, b=False, a=True)
+        connect(finish, rgb, "")
+        connect(finish, alpha, "")
+        output(rgb, prop.MP_BASE_COLOR)
+        output(alpha, prop.MP_ROUGHNESS)
+        output(finish, prop.MP_NORMAL, "BarkNormal")
     else:
         configure(material, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False, tangent_space_normal=True)
         pins = dict(UV0=uv, Region=masks, WorldCM=world, Wetness=wet, SourceRough=rough)
@@ -3204,6 +3269,22 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
     save(instance, stamp)
 
 
+def build_spruce_bark(source, rows, textures, tools, weather, refresh):
+    # MI_61 нужен также 10 плиткам декора. Только Bake трёх елей с новой
+    # развёрткой выбирает MI_SpruceBark вместо общего экземпляра.
+    for name in SPRUCE_MODELS:
+        path = source / "meshes" / (name + ".p35")
+        if mesh_indices(path, rows) != {61, 62}:
+            raise ValueError(f"{name} — ожидаются MI_61 и MI_62")
+    row = rows[61]
+    if row["type"] != "Surface" or not row["base"] or not row["normal"]:
+        raise ValueError("MI_61 — ожидаются цвет и нормали коры")
+    defaults = {k: textures[row[k]] for k in ("base", "normal")}
+    parent = build_landscape("SpruceBark", tools, weather, refresh, defaults)
+    build_instance("SpruceBark", row, parent, textures, tools, landscape="SpruceBark")
+    ue.log("POSADKA_SPRUCE_BARK_OK instances=1")
+
+
 def main():
     root = ue.Paths.convert_relative_path_to_full(ue.Paths.project_content_dir())
     source = Path(root) / "PosadkaData"
@@ -3302,6 +3383,8 @@ def main():
         return len(parents)
 
     material_count = build_set(TYPES, range(len(rows)))
+    if spruce:
+        build_spruce_bark(source, rows, textures, tools, weather, refresh)
     if garage_path.exists():
         # Материалы общей фурнитуры не меняются вне SM_garage.
         indices = mesh_indices(garage_path, rows)
