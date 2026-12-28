@@ -113,7 +113,7 @@ struct Row
     }
 };
 
-void Run(int Id,const fs::path& Runtime,const fs::path& Root)
+bool Run(int Id,const fs::path& Runtime,const fs::path& Root)
 {
     const auto& Model=PosadkaLineup::Cars[Id];
     const int Index=Profile(Id,Model.Base);
@@ -136,6 +136,7 @@ void Run(int Id,const fs::path& Runtime,const fs::path& Root)
         Zones[Y< -Limit ? 0 : Y>Limit ? 2 : 1].Part.Faces.push_back({I,J,K});
     }
     for (auto& Z:Zones) Z.Prepare(Trim);
+    bool Good=true;
     Row Stock;
     Stock.Sample(Zones,Panels,{},0);
 
@@ -164,9 +165,18 @@ void Run(int Id,const fs::path& Runtime,const fs::path& Root)
             std::cout<<Id<<','<<Model.Spec.Type<<','<<(Side ? (Side<0 ? "left":"right") : "wall")
                      <<','<<Speed<<','<<Step<<','<<First;
             Rows[Step].Print(Side ? Side:1,Stock);
+            // Первый шаг может включать проход через полку крепления.
+            // Дальше кромка должна уйти от всех оставшихся частей кузова.
+            if (First && Step>First && Rows[Step].Pairs)
+            {
+                std::cerr<<"variant "<<Id<<" side "<<Side<<" speed "<<Speed<<" step "
+                         <<Step<<" after release: "<<Rows[Step].Pairs<<" crossing pairs\n";
+                Good=false;
+            }
         }
     }
     if (!std::cout.flush()) throw std::runtime_error("incomplete CSV");
+    return Good;
 }
 }
 
@@ -190,7 +200,9 @@ int main(int argc,char** argv)
             if (N!=Arg.size() || Id<0 || Id>=PosadkaLineup::Count) return 2;
         }
         const int End=argc==4 ? Id+1 : PosadkaLineup::Count;
-        for (;Id<End;++Id) Run(Id,argv[1],argv[2]);
+        bool Good=true;
+        for (;Id<End;++Id) Good&=Run(Id,argv[1],argv[2]);
+        return Good ? 0 : 1;
     }
     catch (const std::exception& Error)
     {

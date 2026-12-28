@@ -59,11 +59,11 @@ bool Run(int Id,const fs::path& Runtime,const fs::path& Root)
                 Pairs+=N;
             }
             std::cout<<','<<Pairs<<'\n';
-            // После отрыва бампер не должен пересекать кузов ни на одной
-            // машине. Отдельно проверяем 2114 и капоты с новой осью.
-            const bool Hood=K==1 && (Id==9 || Id==17 || Id==18 ||
-                                     Id==PosadkaLineup::Matiz || Id==PosadkaLineup::Tico);
-            if (Pairs && (K==2 || Id==PosadkaLineup::Torp || Hood))
+            // Ушки оптики могут ещё касаться маски на самом шаге отрыва.
+            // Со следующего шага проверяем все пять деталей без исключений.
+            const bool Lamp=(K==5 || K==6) &&
+                (Id==PosadkaLineup::Matiz || Id==PosadkaLineup::Lanos);
+            if (Pairs && (Step>First[K] || K==1 || K==2 || Lamp || Id==PosadkaLineup::Torp))
             {
                 if (Ok) std::cerr<<"variant "<<Id<<" step "<<Step<<" panel "<<K
                                  <<" crosses body ("<<Pairs<<" pairs)\n";
