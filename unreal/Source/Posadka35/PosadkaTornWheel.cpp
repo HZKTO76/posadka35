@@ -307,8 +307,14 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     Passed=Passed && !TornWheel[Corner] &&
         Tyres.Carcass[Corner].Rupture(PosadkaTyres::Failure::Sidewall,1.,Site);
     FitTyre(Corner,false);
+    const auto Heel=[](const UPrimitiveComponent* Wheel)
+    {
+        const auto& Data=Wheel->GetCustomPrimitiveData().Data;
+        return Data.IsValidIndex(26) ? Data[26] : 0.f;
+    };
     const auto* Partial=TornWheel[Corner];
     Passed=Passed && Partial && TornState[Corner].Amount==.60 && TornState[Corner].Angle==Site &&
+        Heel(Partial)==(TornState[Corner].bHeel ? 1.f : 0.f) &&
         Tyres.Strike(Corner,PosadkaTyres::Failure::Sidewall,
         12.,Wheelhouse::MassAt(Drive,Corner),Wheelhouse::Section(Drive,Corner),Corner%2 ? Site : Site-PosadkaTyres::CordImpact::Turn);
     FitTyre(Corner,false);
@@ -328,8 +334,7 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
             bExpectHeel=Source->GetStaticMesh()->GetFName()==FName(*StockName);
         }
         const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
-        const float HeelValue=CPD.IsValidIndex(26) ? CPD[26] : 0.f;
-        Passed=HeelValue==(TornState[Corner].bHeel ? 1.f : 0.f) &&
+        Passed=Heel(Surface)==(TornState[Corner].bHeel ? 1.f : 0.f) &&
             CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
             TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectHeel || (TornState[Corner].bStamped && TornState[Corner].bHeel));
     }
@@ -381,7 +386,8 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     }
     Tyres.Restore();
     FitTyre(Corner);
-    Passed=Passed && !TornWheel[Corner] && !Source->bHiddenInGame && Source->IsVisible();
+    Passed=Passed && !TornWheel[Corner] && !Source->bHiddenInGame && Source->IsVisible() &&
+        !TornState[Corner].bHeel && Heel(Source)==0.f;
     Tyres=Before;
     FitTyre(Corner);
     return Passed;
