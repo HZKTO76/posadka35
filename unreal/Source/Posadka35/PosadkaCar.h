@@ -135,11 +135,12 @@ private:
         TWeakObjectPtr<UStaticMesh> Asset;
         TArray<int32> Slots;
         TArray<int32> Rubber;
-        bool bBare=false;
+        bool bBare=false,bStamped=false,bProjected=false;
         double Angle=0.,Amount=0.,Flange=0.;
     };
     FTornWheelState TornState[4];
     UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];
+    void SetTornContact(int32 I,bool bOnRoad);
     bool TestTornWheel(int32 Corner);
     bool SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate);
     PosadkaTyres::Shreds::Cloud Tread;
