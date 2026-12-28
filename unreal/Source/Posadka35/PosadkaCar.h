@@ -124,7 +124,8 @@ private:
 
     PosadkaDrive::State Drive;
     std::array<PosadkaTyres::Damage,PosadkaLineup::Count> TyreSets{};
-    void FitTyre(int32 Corner);
+    PosadkaTyres::Damage::RimData UploadedRim[4]{};
+    void FitTyre(int32 Corner,bool bRefit=true);
     PosadkaStance::Fit ClearanceMap;
     void StepRide(const PosadkaStyle::Catalog& Catalog,const PosadkaStance::Setup& Wanted,
                   double Dt,int Turn,bool Snap,const PosadkaDrive::State* Road);

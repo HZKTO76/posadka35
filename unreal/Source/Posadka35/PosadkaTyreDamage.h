@@ -37,9 +37,26 @@ struct Damage
         for (int K=0;K<2;++K) Clean.RimDesign[K]=RimDesign[K];
         *this=Clean;
     }
-    double DentCM(int I) const
+    double DentCM(int I,int Sector=0) const
     {
-        return Rims[I].Matches(Flange(I),RimDesign[I/2]) ? Rims[I].Depth*100./RimScale : 0.;
+        return Rims[I].Matches(Flange(I),RimDesign[I/2]) ? Rims[I].Sector(Sector).Depth*100./RimScale : 0.;
+    }
+    // CPD 8–19. После ремонта и при смене диска обнуляем и невидимые
+    // сектора, чтобы прежняя деформация не вернулась со сменой материала.
+    using RimData=std::array<float,3*RimDamage::Limit>;
+    RimData RimProfile(int I) const
+    {
+        RimData Profile{};
+        const auto& Rim=Rims[I];
+        if (Rim.Matches(Flange(I),RimDesign[I/2]))
+            for (int K=0;K<RimDamage::Limit && Rim.Sector(K).Depth>0.;++K)
+            {
+                const auto& Dent=Rim.Sector(K);
+                Profile[3*K]=float(Dent.Depth*100./RimScale);
+                Profile[3*K+1]=float(Dent.Angle);
+                Profile[3*K+2]=float(Dent.Arc);
+            }
+        return Profile;
     }
     bool Damaged() const
     {
@@ -57,9 +74,10 @@ struct Damage
             Carcass[I].Rupture(Failure::Pinch,1.+(Compression-Section)/.025,LocalAngle))
             Mask|=1u<<I;
     }
-    void Work(int I,double Turns,double LoadRatio,double AbrasionJ,double LocalAngle)
+    void Work(int I,double Turns,double LoadRatio,double AbrasionJ,double FloorAngle,
+              double Sweep,double PinchOffset)
     {
-        if (!Overturned && Carcass[I].Work(Turns,LoadRatio,Air[I],AbrasionJ,LocalAngle))
+        if (!Overturned && Carcass[I].Work(Turns,LoadRatio,Air[I],AbrasionJ,FloorAngle,Sweep,PinchOffset))
             Mask|=1u<<I;
     }
     bool Leaking() const

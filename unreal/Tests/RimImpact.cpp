@@ -80,8 +80,8 @@ void Hit(int Wheel,int Speed,int Sense,double Air,double Height,bool Exposed)
         Check(!T.DentCM(Wheel),"dent on a different design");
         T.RimDesign[Wheel/2]=11;
         Check(T.DentCM(Wheel)>0. && !F.Matches(Seat+1.,11),"lost or transferred rim");
-        Check(F.Fold(300.,F.Angle+Pi,Seat,11,1.)==0. && F.Angle==Saved.Angle &&
-              F.Depth==Saved.Depth,"dent jumped to opposite sector");
+        Check(F.Fold(300.,F.Angle+Pi,Seat,11,1.)>0. && F.Count()==2 && F.Angle==Saved.Angle &&
+              F.Depth==Saved.Depth && F.At(F.Angle+Pi)>0.,"dent jumped to opposite sector");
         F.Fold(50.,F.Angle,Seat,11,1.);
         Check(F.Angle==Saved.Angle && F.Depth>=Saved.Depth,"repeat hit relaxed dent");
         T.Restore();

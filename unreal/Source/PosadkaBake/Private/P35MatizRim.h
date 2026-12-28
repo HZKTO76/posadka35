@@ -191,7 +191,9 @@ inline bool Build(int Corner,int Size,std::vector<FRefinedSection>& Storage,std:
         {17.86,7.19,Pressed},{17.79,6.12,Pressed},{17.51,5.77,Enamel},
         {16.79,5.34,Enamel},{16.54,4.87,Pressed},{16.12,2.57,Inside},
         {16.10,-6.125,Inside},{18.05,-7.68,Pressed},{19.10,-7.68,Inside},
-        {18.90,-6.88,Inside},{18.90,7.10,Inside},{19.10,7.525,Inside}};
+        // Кольцо на границе изгиба RIM_CONTACT. Иначе треугольники от
+        // одной закраины до другой утянут за собой середину бочки.
+        {18.90,-6.88,Inside},{18.90,5.40,Inside},{18.90,7.10,Inside},{19.10,7.525,Inside}};
     constexpr double Scale=PosadkaLineup::WheelScale(Model);
     constexpr bool Samara=PosadkaLineup::Samara(Model);
     constexpr double Bore=(Samara ? 2.93 : Model==PosadkaLineup::Lanos ? 2.83 : 3.455)/Scale;

@@ -206,20 +206,33 @@ return float3(value*PigmentGain, roadRough, 1.0-relief);
 # для рельефа высотой 1,75 мм. UV0 хранит обхват и поперечный профиль.
 # Используем физическую длину производных в сантиметрах, чтобы более
 # узкая боковина большого диска не меняла высоту клейма пресс-формы.
-# CPD 8 — остаточная глубина замятия в см сетки, 9 — угол, 10 — полуугол.
-# Один и тот же сектор в осях вращения для металла и посадки покрышки.
+# CPD 8–19 — до четырёх троек (глубина замятия в см, его угол и полуугол).
+# Используем огибающую по максимуму как в RimDamage::At. Для всех вмятин
+# достаточно одного полярного угла в локальных осях, включая стык ±π.
+RIM_PROFILE = r"""
+    float gap = abs(phase-RimAngle);
+    float dent = clamp(RimDentCM,0.,1.8)*(1.-smoothstep(0.,clamp(RimArc,.42,.8),min(gap,6.283185307-gap)));
+    [branch] if (any(depths.yzw > 0.))
+    {
+        float3 gaps = abs(phase-float3(RimAngle2,RimAngle3,RimAngle4));
+        float3 arcs = clamp(float3(RimArc2,RimArc3,RimArc4),.42,.8);
+        float3 extra = clamp(depths.yzw,0.,1.8)*(1.-smoothstep(0.,arcs,min(gaps,6.283185307-gaps)));
+        dent = max(max(dent,extra.x),max(extra.y,extra.z));
+    }
+"""
+
 RIM_CONTACT = r"""
-[branch] if (RimDentCM <= 0. || FlangeCM < 1. || LocalCM.y*TearSide <= 5.4)
+float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
+[branch] if (!any(depths > 0.) || FlangeCM < 1. || LocalCM.y*TearSide <= 5.4)
     return float3(0.,0.,0.);
 float radius = length(LocalCM.xz);
 [branch] if (radius <= FlangeCM-4.5) return float3(0.,0.,0.);
 float2 ray = LocalCM.xz/max(.001,radius);
-float2 hit = float2(cos(RimAngle),sin(RimAngle));
-float angle = abs(atan2(ray.x*hit.y-ray.y*hit.x,dot(ray,hit)));
-float sector = 1.-smoothstep(0.,clamp(RimArc,.42,.8),angle);
+float phase = atan2(LocalCM.z,LocalCM.x);
+""" + RIM_PROFILE + r"""
 // Stop at the first supporting shoulder, clear of the spoke roots.
 float bend = smoothstep(5.4,7.2,LocalCM.y*TearSide)*smoothstep(-4.5,-.5,radius-FlangeCM);
-return -float3(ray.x,0.,ray.y)*(min(RimDentCM,1.8)*sector*bend);
+return -float3(ray.x,0.,ray.y)*(dent*bend);
 """
 
 # CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
@@ -228,7 +241,9 @@ return -float3(ray.x,0.,ray.y)*(min(RimDentCM,1.8)*sector*bend);
 # Углы в радианах. У обода отдельный WPO без просадки, складки и схода борта.
 # Локальное направление вниз вращается против спиц вместе с локальными осями.
 TYRE_CONTACT = r"""
-[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && RimDentCM <= 0.) return float3(0.,0.,0.);
+float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
+bool bent = any(depths > 0.);
+[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && !bent) return float3(0.,0.,0.);
 float2 down = -UpAxis.xz * rsqrt(max(1.e-6,dot(UpAxis.xz,UpAxis.xz)));
 float bottom = dot(LocalCM.xz,down);
 float floorCM = 28.48 - DropCM;
@@ -238,30 +253,36 @@ float wall = smoothstep(floorCM-3.5,floorCM+1.1,bottom);
 float wallY = abs(LocalCM.y)-InkCM;
 float side = smoothstep(4.,8.6,wallY);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
+// Hold the outer bead wire against the deformable side of the barrel.
+// End the transition below the first shoulder carrying raised lettering.
+float2 p = LocalCM.xz;
+float radius = length(p);
+if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
 // The tear and the unseated bead can be on different sides of the tyre.
 float face = sign(LocalCM.y);
-float2 p = LocalCM.xz;
-float radius = length(p);
 float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
-float2 buckle = float2(0.,0.);
-// The unprinted heel sits 2 mm below the lip. End before the closest
-// stamp support, leaving the tread and the contact plane untouched.
-[branch] if (RimDentCM > 0. && FlangeCM >= 1. && radius < FlangeCM+.26 && LocalCM.y*TearSide > 5.4)
-{
-    float2 ray = p/max(.001,radius);
-    float2 hit = float2(cos(RimAngle),sin(RimAngle));
-    float angle = abs(atan2(ray.x*hit.y-ray.y*hit.x,dot(ray,hit)));
-    float arcWeight = 1.-smoothstep(0.,clamp(RimArc,.42,.8),angle);
-    float heel = 1.-smoothstep(-.12,.26,radius-FlangeCM);
-    buckle = -ray*(min(RimDentCM,1.8)*arcWeight*heel);
-    if (retreat == 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY);
-}
 float2 axis = float2(cos(TearAngle),sin(TearAngle));
 float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
 if (face*TearSide <= 0. || dot(p,axis) < .82*radius || radius <= FlangeCM) load = 0.;
-[branch] if (FlangeCM < 1. || (load <= 0. && retreat == 0.)) return seat;
+// The unprinted heel sits 2 mm below the lip. End before the closest
+// stamp support, leaving the tread and the contact plane untouched.
+bool heelBand = bent && radius < FlangeCM+.26 && LocalCM.y*TearSide > 5.4;
+bool folds = load > 0. || retreat != 0.;
+[branch] if (FlangeCM < 1. || (!heelBand && !folds)) return seat;
+bool embossed = Stamped > .5 && abs(LocalCM.y) >= 8.;
+float phase = 0.;
+[branch] if (heelBand || embossed) phase = atan2(p.y,p.x);
+float2 buckle = float2(0.,0.);
+[branch] if (heelBand)
+{
+""" + RIM_PROFILE + r"""
+    float heel = 1.-smoothstep(-.12,.26,radius-FlangeCM);
+    buckle = -p*(dent*heel/max(.001,radius));
+    if (retreat == 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY);
+    if (!folds) return seat;
+}
 
 // Test the arc in wheel space without a seam at ±pi. A completely
 // unseated tyre has no remaining fastened interval on this side.
@@ -323,12 +344,12 @@ TearShape crease;
 // The raised stamps lie on the 48 faceted sidewall of the factory mesh.
 // Interpolate the displacement of the supporting triangle at each stamp.
 // Local Y is deliberately excluded so the ink follows the same sidewall.
-[branch] if (Stamped > .5 && abs(LocalCM.y) >= 8.)
+[branch] if (embossed)
 {
     float4 rings = FlangeCM < 21. ? float4(FlangeCM < 20. ? 19.7 : 20.728668,23.11,23.796,26.148)
                                    : float4(22.7,24.76,25.236,26.868);
     const float pitch = .1308996938995747;
-    float a = floor(-face*atan2(p.y,p.x)/pitch)*pitch;
+    float a = floor(-face*phase/pitch)*pitch;
     float2 e0 = float2(cos(a),-face*sin(a));
     float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));
     float v = max(0.,dot(p,float2(face*e0.y,-face*e0.x))/.13052619222);
@@ -2237,8 +2258,10 @@ return float2(SourceRough, SourceMetal);""",
             # Печать в модульном комплекте выступает над боковиной на 0,85 мм.
             pins["InkCM"] = node(ue.MaterialExpressionConstant, -1970, 2570, r=.085 if kind == "TyrePrint" else 0.)
         for index, key in enumerate(("DropCM", "TearAmount", "TearAngle", "TearSide", "FlangeCM",
-                                     "BeadShift", "BeadAngle", "BeadArc", "RimDentCM", "RimAngle", "RimArc")):
-            if metal_rim and index not in (3, 4, 8, 9, 10):
+                                     "BeadShift", "BeadAngle", "BeadArc", "RimDentCM", "RimAngle", "RimArc",
+                                     "RimDentCM2", "RimAngle2", "RimArc2", "RimDentCM3", "RimAngle3", "RimArc3",
+                                     "RimDentCM4", "RimAngle4", "RimArc4")):
+            if metal_rim and index < 8 and index not in (3, 4):
                 continue
             pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                              parameter_name=key, default_value=0., use_custom_primitive_data=True,

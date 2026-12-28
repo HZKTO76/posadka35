@@ -258,7 +258,8 @@ struct Wheelhouse
             // растёт с числом рабочих циклов, а истирание — с работой.
             const double Rating=std::clamp(4600.*(R/.285)*(R/.285)*(W.Width/8.9),3300.,7300.);
             const double Turns=Path/(2.*std::numbers::pi*R*(1.-D.Tyres.Collapse(I)));
-            D.Tyres.Work(I,Turns,Load/Rating,Taken*Path,Spin[I]+(Taken>0. ? At : Down));
+            const double Arc=std::copysign(Turns*(2.*std::numbers::pi),Speed);
+            D.Tyres.Work(I,Turns,Load/Rating,Taken*Path,Spin[I]+Down,Arc,At-Down);
         }
         const double J=H/D.Spec.Kg;
         D.Vx+=(DX*C-DY*S)*J;

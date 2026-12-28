@@ -19,22 +19,30 @@ def dot(a,b):
     return a[...,0]*b[0]+a[...,1]*b[1]
 
 
-def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42):
+def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=()):
+    """rim_folds overrides the old single bend with up to four (cm, radians, half-angle) triples."""
     points=np.asarray(points,dtype=float)
-    if rim_dent<=0. or flange<1.:return np.zeros_like(points)
+    if len(rim_folds)>4:raise ValueError("At most four rim folds")
+    folds=rim_folds if len(rim_folds) else ((rim_dent,rim_angle,rim_arc),)
+    if flange<1. or not any(d>0. for d,_,_ in folds):return np.zeros_like(points)
     p=points[:,[0,2]]
     radius=np.linalg.norm(p,axis=1)
-    axis=(np.cos(rim_angle),np.sin(rim_angle))
     face=smooth(5.4,7.2,points[:,1]*side)
     zone=smooth(flange-4.5,flange-.5,radius)
-    lobe=1.-smooth(0.,np.clip(rim_arc,.42,.8),np.abs(np.arctan2(p[:,0]*axis[1]-p[:,1]*axis[0],dot(p,axis))))
-    dent=face*zone*lobe*np.clip(rim_dent,0.,1.8)
+    phase=np.arctan2(p[:,1],p[:,0])
+    depth=np.zeros_like(radius)
+    for d,a,b in folds:
+        if d<=0.:continue
+        gap=abs(phase-a)
+        angle=np.minimum(gap,2.*np.pi-gap)
+        depth=np.maximum(depth,min(d,1.8)*(1.-smooth(0.,np.clip(b,.42,.8),angle)))
+    dent=face*zone*depth
     return np.column_stack((p[:,0],np.zeros_like(radius),p[:,1]))*(-dent/np.maximum(.001,radius))[:,None]
 
 
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
            bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
-           rim_dent=0.,rim_angle=0.,rim_arc=.42):
+           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=()):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -45,16 +53,19 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     push=np.maximum(0.,bottom-floor)
     wall=smooth(floor-3.5,floor+1.1,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.6,abs(y)-ink_cm)
+    # The bead wire slides along the barrel without ballooning.
+    rad=np.hypot(p[:,0],p[:,1])
+    if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
+    bent=any(d>0. for d,_,_ in rim_folds) if len(rim_folds) else rim_dent>0.
     def buckle(support):
-        if rim_dent>0. and flange>=1.:
+        if bent and flange>=1.:
             h=np.hypot(support[:,0],support[:,2])-flange
-            seat[:]+=(1.-smooth(-.12,.26,h))[:,None]*rim_offset(support,side,flange,rim_dent,rim_angle,rim_arc)
+            seat[:]+=(1.-smooth(-.12,.26,h))[:,None]*rim_offset(support,side,flange,rim_dent,rim_angle,rim_arc,rim_folds)
         return seat
     if (amount<=0. and bead_shift==0.) or flange<1.:return buckle(points)
     axis=np.array([np.cos(angle),np.sin(angle)])
     tangent=np.array([-axis[1],axis[0]])
-    rad=np.hypot(p[:,0],p[:,1])
     torn=(side*y>5.)&(dot(p,axis)>=.82*rad)&(rad>flange)
     slipped=(np.sign(bead_shift)*y>5.)
     use=torn|slipped
@@ -132,7 +143,7 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
         lift=.05*smooth(0.,.30,abs(slip)/2.5)*(1.-smooth(-.18,.20,r-flange))
         lift=np.maximum(0.,np.minimum(lift,floor-bottom[use]-.25))
         seat[use]+=np.column_stack((p[:,0],np.zeros_like(r),p[:,1]))*(lift/np.maximum(.001,r))[:,None]
-        if rim_dent>0.:
+        if bent:
             # An unseated bead now rests on the barrel behind the bent lip.
             points=points.copy()
             points[use,1]-=slip

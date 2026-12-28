@@ -180,6 +180,19 @@ void CheckRim(const fs::path& Root,const fs::path& Output)
         {
             assert(MatizRim::Build<Model>(Corner,Size,Data,Rim));
             assert(Data.size()==3 && Rim.size()==3);
+            // После изгиба наружной закраины поверхность под бортом
+            // должна остаться на исходном радиусе вплоть до Y=5,4 см.
+            for (std::size_t J=0;J<Data[1].Indices.size();J+=3)
+            {
+                double Far=-10.,Near=10.;
+                for (int K=0;K<3;++K)
+                {
+                    const double Y=Side*Data[1].Vertices.at(Data[1].Indices.at(J+K)).Position[1];
+                    Far=std::max(Far,Y);
+                    Near=std::min(Near,Y);
+                }
+                assert(Far<5.401 || Near>4.);
+            }
             assert(Rim[0].Material==14 && Rim[1].Material==15 && Rim[2].Material==1);
             for (unsigned K=0;K<3;++K)
             {

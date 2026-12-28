@@ -46,15 +46,24 @@ struct Casing
     }
     // Чем ниже давление, тем сильнее гнётся боковина за оборот.
     // Работа трения о смятую арку независима от числа оборотов под нагрузкой.
-    bool Work(double Turns,double LoadRatio,double Pressure,double AbrasionJ,double LocalAngle)
+    bool Work(double Turns,double LoadRatio,double Pressure,double AbrasionJ,
+              double FloorAngle,double Sweep,double PinchOffset)
     {
         if (Tear>0.) return false;
         const double Excess=std::max(0.,LoadRatio/(.43+.57*Pressure)-1.);
         const double Flex=std::max(0.,Turns)*Excess*Excess*Excess/450.;
         const double Rub=std::max(0.,AbrasionJ)/36000.;
-        Fatigue+=Flex+Rub;
-        return Fatigue>=1. && Rupture(Rub>Flex ? Failure::Pinch : Failure::Overload,
-                                       1.+std::max(0.,Fatigue-1.),LocalAngle);
+        const double Remaining=1.-Fatigue;
+        const double Cost=Flex+Rub;
+        Fatigue+=Cost;
+        if (Fatigue<1. || !(Cost>0.)) return false;
+        // Порог пройден внутри шага. На скорости даже за 1/120 с
+        // материал шины успевает повернуться на десятки градусов.
+        const double Fraction=std::clamp(Remaining/Cost,0.,1.);
+        const bool Pinched=Rub>Flex;
+        const double Site=FloorAngle+(Pinched ? PinchOffset : 0.)+Sweep*Fraction;
+        return Rupture(Pinched ? Failure::Pinch : Failure::Overload,
+                       1.+std::max(0.,Fatigue-1.),Site);
     }
 };
 }

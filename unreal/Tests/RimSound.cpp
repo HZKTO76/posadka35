@@ -4,6 +4,7 @@
 #include "../Source/Posadka35/PosadkaTyreSound.h"
 #include <cstdio>
 #include <fstream>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -11,9 +12,9 @@ namespace
 using namespace BeadTest;
 using PosadkaSound::TyreNoise;
 using Clip=std::vector<std::int16_t>;
-constexpr int Block=TyreNoise::Samples,Edge=216;
+constexpr int Block=TyreNoise::Samples,Edge=216,Next=311;
 
-Clip Run(int Hz,int Chunk,bool Metal)
+Clip Run(int Hz,int Chunk,bool Metal,bool Pair)
 {
     Rig R(3,1,0,Impact::Sidewall);
     TyreNoise Audio;
@@ -27,14 +28,14 @@ Clip Run(int Hz,int Chunk,bool Metal)
         {
             PosadkaDrive::Controls Keys;
             if (Tick>=60 && Tick<210) Keys.Steering=-1.;
-            R.OnRoad(Keys,Tick==Edge ? .04 : 0.);
+            R.OnRoad(Keys,Tick==Edge ? .04 : Pair && Tick==Next ? .045 : 0.);
             std::array<double,4> Impulses{};
             for (int I=0;I<4;++I)
             {
                 const double J=R.Arch.Wheel[I].RimImpulse;
                 if (J>0.)
                 {
-                    Check(I==1 && Tick==Edge && R.Supported,"wrong corner or duplicate strike");
+                    Check(I==1 && (Tick==Edge || (Pair && Tick==Next)) && R.Supported,"wrong corner or duplicate strike");
                     ++Strikes;
                 }
                 if (Metal) Impulses[I]=J;
@@ -45,7 +46,7 @@ Clip Run(int Hz,int Chunk,bool Metal)
         for (int N=0;N<Block*Group;N+=Chunk)
             Audio.Mix(Samples.data()+K*Block+N,std::min(Chunk,Block*Group-N));
     }
-    Check(Strikes==1,"missing rim sound event");
+    Check(Strikes==1+int(Pair),"missing rim sound event");
     return Samples;
 }
 
@@ -95,20 +96,28 @@ void Silence()
 int main(int Argc,char** Argv)
 {
     Silence();
-    const auto S=Run(120,Block,true);
-    Check(S==Run(30,137,true) && S==Run(60,256,true),"frame dependent rim audio");
-    const auto B=Run(120,Block,false);
-    constexpr int On=Edge*Block,Off=On+TyreNoise::Rate/5;
-    Check(std::equal(S.begin(),S.begin()+On,B.begin()),"sound before impact");
-    Check(std::equal(S.begin()+Off,S.end(),B.begin()+Off),"lingering impact");
-    Check(S.at(On)!=B.at(On),"no impulse at contact time");
-    Check(Peak(S,On,Off)>Peak(B,On,Off) && Peak(S,0,int(S.size()))<32767,"invalid impact peak");
+    const bool Pair=Argc>1 && std::string_view(Argv[1])=="--pair";
+    const auto S=Run(120,Block,true,Pair);
+    Check(S==Run(30,137,true,Pair) && S==Run(60,256,true,Pair),"frame dependent rim audio");
+    const auto B=Run(120,Block,false,Pair);
+    int Previous=0;
+    for (const int Tick:{Edge,Next})
+    {
+        if (Tick==Next && !Pair) break;
+        const int On=Tick*Block,Off=On+TyreNoise::Rate/5;
+        Check(std::equal(S.begin()+Previous,S.begin()+On,B.begin()+Previous),"sound outside impact");
+        Check(S.at(On)!=B.at(On),"no impulse at contact time");
+        Check(Peak(S,On,Off)>Peak(B,On,Off),"invalid impact peak");
+        Previous=Off;
+    }
+    Check(std::equal(S.begin()+Previous,S.end(),B.begin()+Previous),"lingering impact");
+    Check(Peak(S,0,int(S.size()))<32767,"audio clipping");
     std::puts("time_s,peak_without_rim,peak_with_rim");
     for (int K=0;K<360;++K)
         std::printf("%.9f,%d,%d\n",K*StepTime,Peak(B,K*Block,(K+1)*Block),Peak(S,K*Block,(K+1)*Block));
-    if (Argc==2)
+    if (Argc==2+int(Pair))
     {
-        std::ofstream File(Argv[1],std::ios::binary);
+        std::ofstream File(Argv[1+int(Pair)],std::ios::binary);
         File.exceptions(std::ios::badbit|std::ios::failbit);
         File.write(reinterpret_cast<const char*>(S.data()),std::streamsize(S.size()*sizeof(S[0])));
     }

@@ -1,0 +1,7 @@
+version,frame,stage,band_pixels,rear_only,miss
+original,0,before,80060,3602,0
+original,0,after,80060,9841,0
+supported,0,before,80060,3,0
+supported,0,after,80060,28,0
+outer_heel,0,before,80060,0,0
+outer_heel,0,after,80060,17,0
