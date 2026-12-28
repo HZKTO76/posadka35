@@ -1,5 +1,6 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "PosadkaPorchChecks.h"
 #include "PosadkaWheelMount.h"
 #include "PosadkaEstateParts.h"
 #include "Engine/StaticMeshSocket.h"
@@ -1723,6 +1724,36 @@ void APosadkaMode::CheckWorld()
             Along.Rotation().Quaternion(),Static,Box,Params))
         {
             Error=FString::Printf(TEXT("Молодёжная, узел 205. Перекрыт проезд на %.0f см"),Hit.Distance);
+            return;
+        }
+    }
+    // Вдоль каждого бывшего крыльца. От боковой грани коробки до
+    // расчётной кромки дороги у центра проверки оставляем 25 см.
+    for (const auto& Station:PosadkaPorchChecks::Checks)
+    {
+        const FVector P=FVector(Station.X,Station.Y,Station.Height)*100.;
+        const FVector Along=FVector(Station.DX,Station.DY,0.).GetSafeNormal();
+        Stream(P,true);
+        if (!Error.IsEmpty()) return;
+        const auto* Pavement=FindModel(FString::Printf(TEXT("city_%d"),Station.Tile));
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaPorches),true,Car);
+        const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+        FHitResult Hit;
+        const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit,P+FVector(0.,0.,50.),
+            P-FVector(0.,0.,50.),Static,Params);
+        const auto* Floor=Found ? Cast<UStaticMeshComponent>(Hit.GetComponent()) : nullptr;
+        if (!Pavement || !Floor || Floor->GetStaticMesh()!=Pavement ||
+            FMath::Abs(Hit.ImpactPoint.Z-P.Z)>2. || Hit.ImpactNormal.Z<.9)
+        {
+            Error=FString::Printf(TEXT("Харовск. Не совпадает покрытие у дома B%d"),Station.Building);
+            return;
+        }
+        const FVector Centre(P.X,P.Y,Station.Top*100.+100.);
+        const auto Box=FCollisionShape::MakeBox(FVector(200.,110.,85.));
+        if (GetWorld()->SweepSingleByObjectType(Hit,Centre-Along*200.,Centre+Along*200.,
+            Along.Rotation().Quaternion(),Static,Box,Params))
+        {
+            Error=FString::Printf(TEXT("Харовск. Перекрыт проезд у дома B%d на %.0f см"),Station.Building,Hit.Distance);
             return;
         }
     }
