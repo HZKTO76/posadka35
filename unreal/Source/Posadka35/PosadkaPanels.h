@@ -839,6 +839,10 @@ private:
             auto& P=Parts[I];
             if (!P.Moving) continue;
             const auto& H=Bodies[I];
+            // Поджатый к дороге лист может получать от соседней детали
+            // поправку положения без импульса. Учитываем сопротивление
+            // при таком контакте даже до остановки самой соседней детали.
+            const bool Pressed=(P.Position-H.Position).Squared()>0.;
             P.Position=H.Position;
             P.Velocity=H.Velocity;
             P.Omega=H.Omega;
@@ -846,7 +850,7 @@ private:
             // Внизу нужен контакт с дорогой, кузовом или уже лежащей
             // деталью. Две летящие рядом панели не могут уснуть в воздухе.
             const unsigned Stable=H.Supports&~Moving;
-            if (Stable && P.Velocity.Squared()+P.Omega.Squared()*P.Half.Squared()<.09)
+            if ((Stable || (P.Grounded && Pressed)) && P.Velocity.Squared()+P.Omega.Squared()*P.Half.Squared()<.09)
             {
                 // Сопротивление качению у края и микроскольжение в зажиме.
                 const double Brake=1.-std::min(1.,Dt*72.);
