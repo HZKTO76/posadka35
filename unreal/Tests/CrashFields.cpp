@@ -128,12 +128,23 @@ double Run(Bodies& Cars,Field& Buffer,Replay& Ref,int Rate)
     Check(!Panels.BuildLive(Hit.Target,Cars.Grid,Cars.Grid),"in-place volume");
     auto& Stats=Times[Case][Rate];
     double Peak=0.;
+    // Независимый эталон формы кузова на такте отрыва. Позже машина
+    // продолжает сминаться, но разность с ней уже не является ходом листа.
+    Field AtRelease[Rack::Count];
     Snapshot Saved;
     Vec Released{};
     for (Step=1;Step<=Steps;++Step)
     {
         Body.Step(1./120.);
         Panels.Step(1./120.,Body,Road);
+        for (int I=0;I<Rack::Count;++I)
+        {
+            auto& Base=AtRelease[I];
+            if (!Base.Texels.empty() || Panels.Get(I,Road).Mode<2 || (!Panels.HasLive(I) && !Panels.Frozen(I))) continue;
+            Check(Base.Init(Body.Rest()),"release rest");
+            Base.CopyScratches(Panels.Wear);
+            Check(Base.Update(Body.Positions()),"release frame");
+        }
         if (Step%(120/Hz)) continue;
         Check(Cars.Refresh(),"refresh");
         double Elapsed=0.;
@@ -142,6 +153,7 @@ double Run(Bodies& Cars,Field& Buffer,Replay& Ref,int Rate)
             const auto P=Panels.Get(I,Road);
             Motion(P);
             const auto* Frozen=Panels.Frozen(I);
+            const auto& Base=P.Mode>=2 ? AtRelease[I]:Cars.Grid;
             if (I==3 || I==4)
                 Check(!Frozen && !Panels.HasLive(I) && !Panels.BuildLive(I,Cars.Grid,Buffer),"stretchable lamp");
             if (Frozen)
@@ -152,7 +164,8 @@ double Run(Bodies& Cars,Field& Buffer,Replay& Ref,int Rate)
                 {
                     if (Saved.empty())
                     {
-                        Check(Inspect(*Frozen,Cars.Grid)>.001,"flat snapshot");
+                        const double Local=Inspect(*Frozen,Base);
+                        Check(Local>.001 && Local<16.,"invalid detached bumper");
                         Saved=Frozen->Texels;
                         Released=P.Origin;
                     }
@@ -170,7 +183,7 @@ double Run(Bodies& Cars,Field& Buffer,Replay& Ref,int Rate)
             if (Step%4==0) Ref.Compare(I,Buffer);
             if (Step==4 || I==Hit.Target)
             {
-                const double Local=Inspect(Buffer,Cars.Grid);
+                const double Local=Inspect(Buffer,Base);
                 Check(Local<16.,"excessive local displacement");
                 if (I==Hit.Target) Peak=std::max(Peak,Local);
             }

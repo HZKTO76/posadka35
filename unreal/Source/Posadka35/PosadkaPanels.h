@@ -7,6 +7,7 @@
 #include "PosadkaBodyField.h"
 #include "PosadkaLampPose.h"
 #include <array>
+#include <memory>
 
 namespace PosadkaPanels
 {
@@ -171,7 +172,7 @@ struct Panel
     Sheet Metal;
     Pose Axis,Lamp;
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{};
-    double Pitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
+    double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false;
     Vec Contact{},Skid{},Support[45]{};
     int Contacts=0;
@@ -300,6 +301,7 @@ struct Panel
             }
             // Момент от эксцентричного удара скручивает петли в разные стороны.
             Rate+=Line*Local(0.)*.62;
+            if (Axis.Mode==1) Reanchor(Id,Mask());
             Twist=std::clamp(P.X,-.8,.8)*(1.-Broad);
             Stiffness=Line*(.9+.32*Broad);
         }
@@ -321,27 +323,26 @@ struct Panel
         Kick={(Id?-.27:.19)*Twist*Line+.14*Line*N.X,(Id?.048:.104)*Line,End*(Id?.161:.091)*Line};
         Moving=true;
     }
-    Pose Local(int Id) const
+    Pose Swing(int Id,int Bits) const
     {
         Pose R;
         R.Mode=Axis.Mode;
-        if (!R.Mode) return (Id==3 || Id==4) ? Lamp:R;
+        const double Angle=Pitch-AnchorPitch;
         if (Id>=8)
         {
             const bool Boot=Id==12;
-            const int Off=int(Joint[1].Broken)-int(Joint[2].Broken);
+            const int Off=((Bits>>1)&1)-((Bits>>2)&1);
             const Vec Pin=Off ? Joint[Off>0?2:1].At:Pivot;
-            if (Boot) R.Spin({1,0,0},Pitch);
-            else R.Spin({0,1,0},-Twist*Pitch);
-            if (Off) R.Spin({0,0,1},.32*Pitch*Off*(Boot?1.:Twist));
+            if (Boot) R.Spin({1,0,0},Angle);
+            else R.Spin({0,1,0},-Twist*Angle);
+            if (Off) R.Spin({0,0,1},.32*Angle*Off*(Boot?1.:Twist));
             R.Origin=Pin-R.Apply(Pin);
-            return R;
         }
-        if (!Id)
+        else if (!Id)
         {
-            R.Spin({1,0,0},-Pitch);
-            const int Diff=int(Joint[2].Broken)-int(Joint[1].Broken);
-            R.Spin({0,0,1},Pitch*(.13*Diff+.12*Twist));
+            R.Spin({1,0,0},-Angle);
+            const int Diff=((Bits>>2)&1)-((Bits>>1)&1);
+            R.Spin({0,0,1},Angle*(.13*Diff+.12*Twist));
             Vec Pin=Pivot; Pin.X=-Diff*.54;
             R.Origin=Pin-R.Apply(Pin);
         }
@@ -349,20 +350,32 @@ struct Panel
         {
             int Held=0;
             Vec Pin;
-            for(const auto& M:Joint) if(!M.Broken) { Pin=Pin+M.At; ++Held; }
+            for(int J=0;J<4;++J) if(!(Bits&(1<<J))) { Pin=Pin+Joint[J].At; ++Held; }
             if(Held) Pin=Pin*(1./Held); else Pin=(Id==3 || Id==4) ? Pivot:Center;
             if (Id>=6)
             {
-                R.Spin({0,1,0},Twist*Pitch*1.14);
-                R.Spin({1,0,0},.55*Pitch);
+                R.Spin({0,1,0},Twist*Angle*1.14);
+                R.Spin({1,0,0},.55*Angle);
             }
             else
             {
-                R.Spin({0,0,1},Pitch*std::clamp(Pin.X*2.,-1.,1.));
-                R.Spin({1,0,0},(Id==2?-1.:1.)*.68*Pitch);
+                R.Spin({0,0,1},Angle*std::clamp(Pin.X*2.,-1.,1.));
+                R.Spin({1,0,0},(Id==2?-1.:1.)*.68*Angle);
             }
-            R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Pitch,0};
+            R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Angle,0};
         }
+        PosadkaLampPose::Compose(R,Axis);
+        return R;
+    }
+    void Reanchor(int Id,int Previous)
+    {
+        Axis=Swing(Id,Previous);
+        AnchorPitch=Pitch;
+    }
+    Pose Local(int Id) const
+    {
+        if (!Axis.Mode) return (Id==3 || Id==4) ? Lamp:Axis;
+        Pose R=Swing(Id,Mask());
         if (Id==3 || Id==4) PosadkaLampPose::Compose(R,Lamp);
         return R;
     }
@@ -432,6 +445,7 @@ struct Panel
             if (Pins) Pivot=Pin*(1./Pins);
         }
         const int Count=Id && Id<8 ? 4:3;
+        const int Previous=Mask();
         int Held=Count;
         for(int I=0;I<Count;++I)
         {
@@ -446,6 +460,9 @@ struct Panel
             if (!Shell.Active()) { Moving=false; Rate=0.; }
             return;
         }
+        // Новая ось проходит через уцелевшие опоры в текущей позе.
+        // Уже пройденный угол вокруг неё заново не поворачиваем.
+        if (Axis.Mode==1 && Previous!=Mask()) Reanchor(Id,Previous);
         Axis.Mode=1;
         if (!Id && Joint[0].Broken)
         {
@@ -491,7 +508,14 @@ private:
     // Сетка каждой детали содержит узлы и связи. Семь машин в Bodies
     // иначе занимали бы весь стек игрового потока на Windows.
     std::vector<Panel> Parts=std::vector<Panel>(Count);
-    PosadkaDamage::Field Snap[Count],Builder;
+    PosadkaDamage::Field Snap[Count];
+    // Детали, сорванные на одном шаге, делят неизменную форму каркаса.
+    // Собственные колебания листов ещё продолжаются после разрыва.
+    struct Detached
+    {
+        std::shared_ptr<const PosadkaDamage::Field> Source;
+        double Remaining=0.;
+    } Free[Count];
     double Age=0;
     unsigned Seed=35,Cursor=0;
     int ModelId=0;
@@ -522,6 +546,7 @@ public:
     {
         for(auto& Part:Parts) Part={};
         for(auto& Field:Snap) Field.Texels.clear();
+        for(auto& Item:Free) Item={};
         Wear.ClearScratches();
         Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
         Age=0.;
@@ -595,18 +620,30 @@ public:
                 if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,Part.Axis.Mode>=2);
                 Part.Step(I,StepTime,Shell,F);
             }
+        std::shared_ptr<PosadkaDamage::Field> Capture;
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
             if(Part.Grind>1.2 && (I==0 || I>=6 || ((I==1||I==2) && ModelId==1)) && Norm(Part.Skid)>2.3)
                 Emit(Part.Contact,Part.Skid*.51,std::min(7.,Part.Grind));
             Part.Grind=0.;
-            if (Part.Axis.Mode<2 || !Part.Metal.Size() || !Snap[I].Texels.empty() || Age<.115) continue;
-            Builder.Init(Shell.Rest());
-            Builder.CopyScratches(Wear);
-            // Фиксируем именно последний видимый объём, включая опоры
-            // номера и остаточные складки. Не накладываем заломы повторно.
-            if (!Builder.Update(Shell.Positions()) || !BuildLive(I,Builder,Snap[I])) continue;
+            if (Part.Axis.Mode<2 || !HasLive(I)) continue;
+            auto& Loose=Free[I];
+            if (!Loose.Source)
+            {
+                if (!Capture)
+                {
+                    Capture=std::make_shared<PosadkaDamage::Field>();
+                    if (!Capture->Init(Shell.Rest())) return;
+                    Capture->CopyScratches(Wear);
+                    if (!Capture->Update(Shell.Positions())) return;
+                }
+                Loose.Source=Capture;
+                Loose.Remaining=.115-Age;
+            }
+            else Loose.Remaining-=Dt;
+            if (Loose.Remaining>0. || !BuildLive(I,*Loose.Source,Snap[I])) continue;
+            Loose={};
             Part.Contacts=Part.Metal.Size();
             for (int J=0;J<Part.Contacts;++J)
             {
@@ -630,19 +667,21 @@ public:
     // До поворота на петлях. Вход и результат в локальных сантиметрах UE.
     PosadkaDamage::Point Live(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Point P) const
     {
-        const auto Base=Shared.At(P);
-        return HasLive(I) ? Surface(I,Supports(I,Shared),P,Base) : Base;
+        if (!HasLive(I)) return Shared.At(P);
+        const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
+        return Surface(I,Supports(I,Base),P,Base.At(P));
     }
     // Временный буфер принадлежит только видимой машине. Снимок оторванной
     // панели остаётся у Rack при смене автомобиля.
     bool BuildLive(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Out) const
     {
-        if (!HasLive(I)) return false;
+        if (!HasLive(I) || &Shared==&Out) return false;
+        const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
         const auto& Part=Parts[I];
         const auto C=Part.Center,R=Part.Half;
-        const auto Fit=Supports(I,Shared);
+        const auto Fit=Supports(I,Base);
         // Учитываем закруглённые концы бампера и утопленную часть арки.
-        return Out.Overlay(Shared,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
+        return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
             [&](PosadkaDamage::Point P,PosadkaDamage::Point D){return Surface(I,Fit,P,D);});
     }
 private:
