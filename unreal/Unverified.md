@@ -1,5 +1,9 @@
 # Проверка совместимости с UE 5.6
 
+## Молодёжная, поворот 205–206
+
+`Source/PosadkaBake/Private/PosadkaBakeCommandlet.cpp:440–470`, `P35NorthRoad.h`, `Source/Posadka35/PosadkaMode.cpp:160–164,589–621,1742–1769`. [Данные и повторение](Docs/Handoff/NorthBend.md). В UE 5.6 проверить FJsonValue::TryGetArray, привязку карты к новой оси, MI75, стриминг, прохождение габарита через WorldStatic, сохранение 105 точек опоры и переход обочины в рельеф.
+
 ## Разгрузка повреждённой шины на уклоне
 
 `Source/Posadka35/PosadkaTyreSeat.h:14–38`, `PosadkaTornWheel.cpp:240–311`, `Content/Python/make_materials.py:353–383,467–478`. [Сравнения и воспроизведение](Docs/Handoff/TyreRelease.md). Проверить переход при отрыве и на кромке поребрика через Chaos, остаточные развороты мелких граней, уплощение в полёте, временное сглаживание движения и стоимость шейдера на RX 6600.
