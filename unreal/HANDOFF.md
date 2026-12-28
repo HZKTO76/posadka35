@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Повторный удар в боковину](Docs/Handoff/Reopen.md)** · `codex/ue56-tyre-first-contact` от `ed390b8`. [Кадры Blender](Docs/Handoff/Reopen/Pair.jpg). Проверены 9 216 серий на 24 машинах, 960 касаний и 13 824 позы. Следом проверить опору до схода борта и пересборку в UE 5.6.
+
 **[Молодёжная, узел 205](Docs/Handoff/Molodezhnaya.md)** · `codex/ue56-molodezhnaya-clearance` от `f3bac60`. [До и после, Blender](Docs/Handoff/Kharovsk/Molodezhnaya/Pair.jpg). В PosadkaBake устранён процедурный сарай на дороге. Проверить в UE девять опор и коллизии, затем кромку у узла, грядки и фактическое продолжение улицы до 206. Этап разрушений и последующая полная переработка графики остаются открытыми.
 
 **[Границы Харовска](Docs/Handoff/KharovskExtent.md)** · `codex/ue56-kharovsk-extent` от `e75dffb`. [Карта](Docs/Handoff/Kharovsk/Extent/Map.png). Найдены 24 обрыва у рамки. На Молодёжной у узла 205 стена пересекает полотно. Далее изолировать меш ошибочного сарая и проверить коллизии. Статус 1:1 пока не подтверждён.
