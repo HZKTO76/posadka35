@@ -406,6 +406,28 @@ inline V3 EstateApron(V3 P)
     return P;
 }
 
+// Резьбовые тяги сплиттера укорачиваем по прямой между креплениями.
+// Верх на высоте 40 см остаётся у бампера. Нижнее ухо входит в плиту
+// на 2–4 мм. Изгиб самого фартука на стержни не переносим.
+inline V3 SplitterStay(V3 P)
+{
+    const double T=(40.-P.Z)/(40.-17.6);
+    P.X-=5.6*T;
+    P.Z+=10.35*T;
+    return P;
+}
+
+inline bool FitSplitter(std::vector<FRefinedSection>& Storage)
+{
+    for (auto& Mesh:Storage)
+        for (auto& V:Mesh.Vertices)
+        {
+            const bool Stay=Match(V,.40,.50) || Match(V,.20,.95);
+            if (!Vintage::Transform(V,Stay ? SplitterStay : EstateApron)) return false;
+        }
+    return true;
+}
+
 inline void Furniture(FRefinedSection& M,bool Estate)
 {
     for (auto& V:M.Vertices)
