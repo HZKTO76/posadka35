@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Северная граница D1, Молодёжная](Docs/Handoff/NorthBend.md)** · `codex/ue56-molodezhnaya-bend` от `ca55288`. [Общий вид, Blender](Docs/Handoff/Kharovsk/Bend/Road.jpg) и [проезд у сарая](Docs/Handoff/Kharovsk/Bend/Verge.jpg). 67,117 м, 96 заездов вне UE. Далее проверить срезание поворотов ДПС, исчезновение у конца полосы и коллизию UE. Реальная ширина и профиль не установлены.
+
 **[Переход от разгрузки к касанию](Docs/Handoff/TyreRelease.md)** · `codex/ue56-tyre-release` от `aeac46f`. [Тестовая высота, Blender](Docs/Handoff/TyreRelease/Boundary.jpg). На фиксированной позе устранён скачок у прежнего порога. В движении на 1344 шагах 495 → 156 разворотов граней. Далее проверить каркас в полёте, изломы дороги и переход через несколько шагов за кадр.
 
 **[C3, точность геометрии сквера](Docs/Handoff/SquarePrecision.md)** · `codex/ue56-square-precision` от `d2b691c`. [Два шага сетки в Blender](Docs/Handoff/Kharovsk/Precision/chain.jpg). При шаге 0,3125 мм на P35M сохранились все грани и опоры 12 колёс. Далее проверить реальную точность Nanite, память и восемь стыков в UE.
