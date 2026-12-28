@@ -34,6 +34,19 @@ inline double MetalHeight(const Damage& Tyre,int Variant,int I,double Camber)
 // Размеры обеих полок измерены по секциям металла до масштаба, см.
 struct RimPlane
 {
+    // Даже под остатками каркаса обод не может пройти сквозь опору.
+    // Обе координаты задаются вдоль одной оси, вверх от одного начала.
+    // Разгружаем резину той же долей, что у сцепления и радиуса качения.
+    static bool Active(const Damage& T,int I)
+    {
+        return (T.Yielding(I) || T.Belt[I].Gone()) && T.Flange(I)>0.;
+    }
+    static double Support(const Damage& T,int I,double Rubber,double Metal)
+    {
+        if (Metal>=Rubber) return Metal;
+        return std::lerp(Rubber,Metal,T.RimShare(I));
+    }
+
     enum class Profile { Custom,Whole,Factory,Pressed,Niva };
 
     static Profile ShapeFor(const Damage& T,int Id,int I)
