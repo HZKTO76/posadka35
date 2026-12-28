@@ -1,0 +1,2 @@
+TyreCurb 50mm: cases=2304 traces=1152 grazing=768 prior_dents=692 new_dents=0 max_prior_loss=0.296430754 max_loss=0.000011773 m/s other_dents=1076 max_tangent=1.83e-15 m/s max_error=7.58e-11 J
+TyreCurb clear and gap: probes=4824 traces=0
