@@ -3,6 +3,7 @@ blender -b --factory-startup -t 3 --python-exit-code 1 -P Tests/CanopyPreview.py
 python3 -B Tests/CanopyBoard.py Saved/North/TreeRenders
 Use --spruce Before|After and --spruce-meshes for a fixed-position spruce asset comparison.
 Use --edge Edge.txt to compare yard tree positions with fixed --after roots and Near spruces.
+Add --spruce-light to --edge to render three MI62 states at the final six root positions.
 The scene loading and diagnostic shaders follow Tests/StationPreview.py.
 © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -39,7 +40,9 @@ parser.add_argument('--spruce',choices=('Before','After'),help='Keep all three c
 parser.add_argument('--spruce-meshes',type=Path,default=Path('Saved/Spruce/Near'))
 parser.add_argument('--stand-only',action='store_true',help='Only render the conifer stand for a forced LOD comparison')
 parser.add_argument('--edge',type=Path,help='Compare three further yard placements with Near spruces, previous three roots fixed')
+parser.add_argument('--spruce-light',action='store_true',help='Use final --edge positions for the spruce shading comparison')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
+if args.spruce_light and not args.edge:parser.error('--spruce-light requires --edge')
 tip=np.array([-1572.,-1222.,0.])
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
@@ -294,9 +297,15 @@ if args.spruce:
     manifest['spruce']=args.spruce
     manifest['normal_source']='P35M custom normals on nature_8/9/10'
 for stage in ((args.spruce,) if args.spruce else ('Before','After')):
+    if args.spruce_light and stage=='Before':continue
     if not args.spruce and stage=='After':
         for objects,p,q in changes.values():
             for item in objects:item.location=((q-p)@rot).tolist()
+    if args.spruce_light:
+        sys.path.insert(0,str(Path(__file__).resolve().parent))
+        from SpruceLight import render
+        render(manifest,out,scene,obj,mats[62],M[62],sunobj,sky,bg)
+        break
     for name,(eye,aim,lens) in cams.items():
         obj.location=eye
         obj.rotation_euler=(Vector(aim)-Vector(eye)).to_track_quat('-Z','Y').to_euler()

@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+**[Свет в кроне](Docs/Handoff/SpruceLight.md)** · `codex/ue56-spruce-light` от `842c892`. [Три ракурса и два состояния хвои в Blender](Docs/Handoff/Kharovsk/SpruceLight/Light.jpg). Далее устранить швы коры. В движке проверить ветви на просвет, ветер и исчезновение на 310–390 м.
+
 **[Кроны у домов](Docs/Handoff/SpruceEdge.md)** · `codex/ue56-spruce-clearance` от `0ecddbc`. [Три пары Blender](Docs/Handoff/Kharovsk/SpruceEdge/Edge.jpg). Далее проверить материал хвои на просвет и на расстоянии, загрузку шести деревьев и зазоры при ветре в UE.
 
 **[Ели Харовска](Docs/Handoff/Spruce.md)** · `codex/ue56-spruce-crowns` от `ed71ec5`. [Силуэт и ствол, Blender](Docs/Handoff/Kharovsk/Spruce/Spruce.jpg). По три LOD у 31 862 экземпляров. Следующий шаг — исправить пересечения с двумя домами и оградой на Молодёжной и проверить прозрачность хвои.
