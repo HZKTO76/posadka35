@@ -1,0 +1,5 @@
+grade,drop_m,pieces,beyond_edge,traces,substeps,mesh_depth_mm,rest_center_gap_mm
+0.08,0,24,24,847,596,0,2.43504
+-0.08,0,24,24,1085,810,0,2.43504
+0,0,24,24,956,689,0,2.42728
+0,0.16,24,24,1020,689,0,2.42728
