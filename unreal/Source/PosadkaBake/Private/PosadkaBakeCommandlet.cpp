@@ -292,6 +292,9 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // UE 5.6 использует резервный меш Nanite для коллизий. Не упрощаем эту сетку.
     FMeshNaniteSettings& Nanite = Mesh->NaniteSettings;
     Nanite.bEnabled = !Deform && !bCuttable && bOpaque && NumCorners >= 3 * 50000 && Materials.Num() <= 64;
+    // Кч4-276. На более грубой сетке теряются тонкие фаски и крепления.
+    // Шаг 2^-5 см проверен на всей плитке и её границах в CityPrecision.
+    if (Nanite.bEnabled && Name==TEXT("city_18")) Nanite.PositionPrecision=5;
     Nanite.GenerateFallback = ENaniteGenerateFallback::Enabled;
     Nanite.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
     Nanite.FallbackPercentTriangles = 1.f;
