@@ -178,7 +178,7 @@ struct Panel
     Mount Joint[4]{};
     Sheet Metal;
     Pose Axis,Lamp;
-    Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{};
+    Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{},HingeArm{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false;
     Vec Contact{},Skid{};
@@ -343,6 +343,10 @@ struct Panel
         if (!Id)
         {
             Pivot={0,S.Height,S.Hinge};
+            // Площадки болтов и поперечная ось рычага не совпадают.
+            // Плечи в метрах по задней кромке листа и накладке под стеклом.
+            HingeArm=Model==3 ? Vec{0.,0.,-.05} : Model==9 ? Vec{0.,-.02,-.09} :
+                Model==15 ? Vec{0.,.035,-.14} : Vec{};
             Center={0,(S.Height+S.Lip)*.5,(S.Hinge+S.Nose)*.5};
             Half={S.Width,.055,(S.Nose-S.Hinge)*.5};
             Joint[0].Load({0,S.Lip,S.Nose},Line*.52*Local(0.),.055);
@@ -395,7 +399,7 @@ struct Panel
             R.Spin({1,0,0},-Angle);
             const int Diff=((Bits>>2)&1)-((Bits>>1)&1);
             R.Spin({0,0,1},Angle*(.13*Diff+.12*Twist));
-            Vec Pin=Pivot; Pin.X=-Diff*.54;
+            Vec Pin=Pivot+HingeArm; Pin.X=-Diff*.54;
             R.Origin=Pin-R.Apply(Pin);
         }
         else
@@ -778,7 +782,7 @@ private:
             if (Stable && P.Velocity.Squared()+P.Omega.Squared()*P.Half.Squared()<.09)
             {
                 // Сопротивление качению у края и микроскольжение в зажиме.
-                const double Brake=1.-std::min(1.,Dt*28.);
+                const double Brake=1.-std::min(1.,Dt*72.);
                 P.Velocity=P.Velocity*Brake;
                 P.Omega=P.Omega*Brake;
             }
@@ -1014,6 +1018,7 @@ private:
     {
         Pose Wing{},Cover{};
         bool Joined=false;
+        double Flare[2]{};
         Point At{},Shift{},Across{};
     };
     // Центр штатной площадки в осях P35M. У внедорожников номер
@@ -1061,6 +1066,21 @@ private:
             Fit.Shift=(R+L)*.5;
             const auto Axis=Point{R.X-L.X,std::max(10.,42.+R.Y-L.Y),R.Z-L.Z};
             Fit.Across=Axis*(1./Axis.Length())-Point{0,1,0};
+        }
+        if (I==1 && !BodyPlate() && ModelId!=1)
+        {
+            // У пластиковой облицовки ход лицевой стенки больше, чем у
+            // возвратов к аркам. Часть укорочения высвобождает боковины.
+            const auto& ShapeAt=Shapes[ModelId];
+            const double Front=100.*ShapeAt.FrontBumper;
+            for (int K=0;K<2;++K)
+            {
+                const double Side=ShapeAt.Width*(K ? 100.:-100.);
+                const auto Face=Shared.At({Front,.50*Side,46.});
+                const auto Edge=Shared.At({Front-40.,Side,52.});
+                const double Shortening=std::max(0.,Edge.X-Face.X);
+                Fit.Flare[K]=std::min(6.5,.27*Shortening);
+            }
         }
         if ((I==6 || I==7) && Parts[I].Axis.Mode<2 && Parts[1].Axis.Mode<2 && HasLive(1))
         {
@@ -1170,6 +1190,13 @@ private:
     {
         auto D=BendSheet(Parts[I],P,Base);
         if (I==1 && !BodyPlate()) D=Bracket(Fit,P,D);
+        if (I==1)
+        {
+            const auto& ShapeAt=Shapes[ModelId];
+            const double Rim=Fade(100.*ShapeAt.Width-std::abs(P.Y),18.)*
+                Fade(P.X-100.*ShapeAt.FrontBumper+26.,22.);
+            D.Y+=std::copysign(Fit.Flare[P.Y>0. ? 1 : 0]*Rim,P.Y);
+        }
         if (Fit.Joined)
         {
             // Нижняя часть крыла заходит ПОД облицовку. Сравниваем два
