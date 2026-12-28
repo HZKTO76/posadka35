@@ -668,6 +668,29 @@ private:
         bool Joined=false;
         Point At{},Shift{},Across{};
     };
+    // Центр штатной площадки в осях P35M. У внедорожников номер
+    // находится выше бруса, на Tico установлен ниже замка капота.
+    static Point Plate(int Model)
+    {
+        switch (Model)
+        {
+            case 0: return {213.6,0.,43.5};
+            case 2: case 8: return {207.37,0.,53.56};
+            case 17: return {207.39,0.,51.96};
+            case 3: return {215.,0.,41.9};
+            case 4: return {216.6,0.,42.65};
+            case 6: return {220.6,0.,41.5};
+            case 7: return {187.,0.,58.5};
+            case 9: return {212.,0.,58.5};
+            case 10: case 18: case 19: return {213.5,0.,43.24};
+            case 11: return {202.,0.,45.8};
+            case 12: return {174.75,0.,42.6};
+            case 13: return {204.6,0.,43.};
+            case 15: return {167.,0.,35.25};
+            case 16: return {203.7,0.,42.6};
+            default: return {100.*Shapes[Model].FrontBumper,0.,42.};
+        }
+    }
     Contact Supports(int I,const PosadkaDamage::Field& Shared) const
     {
         Contact Fit;
@@ -675,7 +698,7 @@ private:
         {
             // Плоская площадка регистрационного знака опирается на две
             // разнесённые точки бампера. Сохраняем расстояние между ними.
-            Fit.At={100.*Shapes[ModelId].FrontBumper,0.,42.};
+            Fit.At=Plate(ModelId);
             const auto Seat=[&](double Y)
             {
                 const auto P=Fit.At+Point{0.,Y,0.};
@@ -719,7 +742,7 @@ private:
             // листа после поворота вокруг оставшихся креплений и разрешаем
             // скольжение вдоль стыка, но не выход подкрылка наружу.
             const auto& S=Shapes[ModelId];
-            const double W=Fade(P.Z-(100.*S.LensY-12.),13.)*Fade(100.*S.FrontBumper-P.X-13.,30.);
+            const double W=Fade(P.Z-(100.*S.LensY-6.),13.)*Fade(100.*S.FrontBumper-P.X-35.,30.);
             if (W>0.)
             {
                 const auto Place=[&](const Pose& R,Point V)
