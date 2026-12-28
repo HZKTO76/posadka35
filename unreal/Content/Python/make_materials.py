@@ -339,12 +339,23 @@ float side = smoothstep(4.,8.3,wallY);
 // Otherwise strips of constant Y project to a single line at the floor.
 // The central tread still lies exactly on the contact plane.
 float relief = .0005*smoothstep(7.,8.3,wallY)*max(0.,27.25-bottom);
-float push = max(0.,bottom-floorCM+relief);
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 // Hold the outer bead wire against the deformable side of the barrel.
 // End the transition below the first shoulder carrying raised lettering.
 float2 p = LocalCM.xz;
 float radius = length(p);
+// Round the bend on approach to the road. The quartic lift fades
+// to zero at both ends of the band. Leave the bead and the section
+// through the axle used by PosadkaTyreSeat at their original height.
+float gapCM = bottom-floorCM+relief;
+float widthCM = max(.0001,min(3.5,.9*DropCM));
+float rolling = saturate(1.-abs(gapCM)/widthCM);
+rolling *= rolling;
+float riseCM = max(0.,radius-bottom);
+float freeWall = smoothstep(.4,1.4,radius-FlangeCM)*(riseCM/(riseCM+.5));
+// Keep a longer flat contact in the centre than at the shoulder.
+float tread = .5+.5*smoothstep(1.5,6.,wallY);
+float push = max(0.,gapCM)+.125*widthCM*freeWall*tread*rolling*rolling;
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 

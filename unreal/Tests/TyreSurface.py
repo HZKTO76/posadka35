@@ -97,11 +97,19 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     bottom=dot(p,down)
     floor=28.48-drop
     relief=.0005*smooth(7.,8.3,abs(y)-ink_cm)*np.maximum(0.,27.25-bottom)
-    push=np.maximum(0.,bottom-floor+relief)
+    signed=bottom-floor+relief
+    rad=np.hypot(p[:,0],p[:,1])
+    # Round the transition from air to flat tread. The radial support
+    # section and the heel at the rim retain their measured positions.
+    width=max(.0001,min(3.5,.9*drop))
+    roll=np.maximum(0.,1.-abs(signed)/width)**2
+    rise=np.maximum(0.,rad-bottom)
+    free=smooth(.4,1.4,rad-flange)*(rise/(rise+.5))
+    tread=.5+.5*smooth(1.5,6.,abs(y)-ink_cm)
+    push=np.maximum(0.,signed)+.125*width*free*tread*roll*roll
     wall=smooth(floor-3.5,floor,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
     # The bead wire slides along the barrel without ballooning.
-    rad=np.hypot(p[:,0],p[:,1])
     if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
     bent=any(d>0. for d,_,_ in rim_folds) if len(rim_folds) else rim_dent>0.
