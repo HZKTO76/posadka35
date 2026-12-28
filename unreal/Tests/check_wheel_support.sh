@@ -19,6 +19,8 @@ check_support() {
     "$dest/WheelLanding" --trace > "$dest/VAZ2114.csv"
 }
 check_support Tests "$q"
+"${CXX:-g++}" "${flags[@]}" Tests/WheelReach.cpp -o "$q/WheelReach"
+"$q/WheelReach"
 if [[ ${1:-} == --baseline ]];then
     mkdir -p "$q/old/Tests"
     git archive fbb6122f8fbeceff7e878b3a702ed4f2f11dbab4 Source/Posadka35 Tests/BeadRig.h | tar -x -C "$q/old"
