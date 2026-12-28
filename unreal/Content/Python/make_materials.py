@@ -490,6 +490,37 @@ if (retreat != 0.) seat.xz += buckle*smoothstep(5.4,7.2,wallY-abs(retreat*direct
 return seat+crease.Displace(direct,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 """
 
+# Передаётся только на видимый разрез штатной шины. Плоскость измерена
+# после установки колеса. Остальные материалы не получают этот узел.
+TORN_CONTACT = r"""
+// CPD 20..22 are the scaled coefficients of the road plane in tyre space.
+// CPD 23 is hub height above that plane in world cm. The default weight
+// of zero also covers the stock tyre in the garage and detached rubber.
+[branch] if (PatchWeight <= 0.) return CasingOffset;
+float3 n = float3(PatchX,PatchY,PatchZ);
+float radial = length(n.xz);
+float depth = (28.48-DropCM)*radial+10.23*abs(n.y)-PatchHeight;
+[branch] if (radial <= .5 || depth <= .4 || depth >= 2.1) return CasingOffset;
+float3 q = LocalCM+CasingOffset;
+float2 down = -n.xz/radial;
+float penetration = -PatchHeight-dot(n,q);
+// A small wheel needs a longer ramp through the sidewall. Broaden
+// the contact transition in world space on the larger off-road rim.
+float reach = 4.3-.9*smoothstep(.95,.98,radial);
+float wall = smoothstep(.15,reach,length(q.xz)-FlangeCM);
+float width = (.50+.03*smoothstep(1.,1.15,radial))*wall;
+float ramp = saturate(1.-abs(penetration)/max(.00001,width));
+// Preserve a slope across embossed ribs and round the start of the patch.
+float load = max(0.,penetration)+.25*width*ramp*ramp;
+float relief = .01*wall*max(0.,28.48-dot(LocalCM.xz,down));
+float lift = (load/depth)*(depth-.397+relief)/radial;
+// Keep the outer bead wire seated against the lip even on shallow R14s.
+float spare = max(0.,length(LocalCM.xz)-FlangeCM-.225);
+lift -= smoothstep(5.,7.,TearSide*LocalCM.y)*max(0.,lift-spare);
+float gain = PatchWeight*smoothstep(.4,.58,depth)*(1.-smoothstep(1.6,2.1,depth));
+return CasingOffset-lift*gain*float3(down.x,0.,down.y);
+"""
+
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
 # P35M хранит roughness/metallic в UV0, потому высоту задаём в локальных
 # сантиметрах. Вдали остаётся только усреднённый отклик микрограней.
@@ -2119,6 +2150,8 @@ def build_material(kind, tools, color_texture, normal_texture, wrap_texture, cle
         version = "tyre-v1-" + hashlib.sha256(TYRE_SKIN.encode()).hexdigest()
     if kind in ("Tyre", "StockTyre", "TyrePrint"):
         version += "-contact-" + hashlib.sha256(TYRE_CONTACT.encode()).hexdigest()
+    if kind == "StockTyre":
+        version += "-plane-" + hashlib.sha256(TORN_CONTACT.encode()).hexdigest()
     if kind == "Road":
         version = "road-v5-" + hashlib.sha256(ROAD_FILM.encode()).hexdigest()
     if carbon:
@@ -2379,7 +2412,19 @@ return float2(SourceRough, SourceMetal);""",
                        inputs=[configure(ue.CustomInput(), input_name=key) for key in pins])
         for key, value in pins.items():
             connect(value, contact, key, "A" if key == "AnchorAlpha" else "")
-        output(transform(contact, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -700, 2430),
+        if kind == "StockTyre":
+            plane = {key:pins[key] for key in ("LocalCM", "DropCM", "FlangeCM", "TearSide")}
+            plane["CasingOffset"] = contact
+            for index, key in enumerate(("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight"), 20):
+                plane[key] = node(ue.MaterialExpressionScalarParameter, -1180, 3590+(index-20)*170,
+                                  parameter_name=key, default_value=0., use_custom_primitive_data=True,
+                                  primitive_data_index=index)
+            contact = node(ue.MaterialExpressionCustom, -750, 2780, description="Torn tyre on road",
+                           code=TORN_CONTACT, output_type=ue.CustomMaterialOutputType.CMOT_FLOAT3,
+                           inputs=[configure(ue.CustomInput(), input_name=key) for key in plane])
+            for key, value in plane.items():
+                connect(value, contact, key)
+        output(transform(contact, src.TRANSFORMSOURCE_LOCAL, dst.TRANSFORM_WORLD, -400, 2430),
                prop.MP_WORLD_POSITION_OFFSET)
     if kind == "Road":
         # Только дорожные MI получают этот граф. M_Surface, M_CrashSurface
