@@ -18,6 +18,7 @@ using PosadkaTraffic::Point;
 
 using PosadkaNorthRoad::Line229;
 inline constexpr double HumpStation=88.497;
+inline constexpr double PitSpeed=7.2;
 inline XY Position(const Point& P) { return {P.X,P.Y}; }
 
 struct Extension
@@ -109,8 +110,8 @@ struct Extension
                 // Отклоняемся внутри полосы, сбрасываем скорость заранее.
                 const double Gap=std::abs(Length-60.4-S);
                 const double T=std::clamp((16.-Gap)/11.,0.,1.);
-                LanePoint=LanePoint+XY{Travel.DY,-Travel.DX}*(.28*T*T*(3.-2.*T));
-                Speed=std::min(Speed,Cap(7.2,Gap-2.));
+                LanePoint=LanePoint+XY{Travel.DY,-Travel.DX}*(.24*T*T*(3.-2.*T));
+                Speed=std::min(Speed,Cap(PitSpeed,Gap-2.));
             }
             Add(LanePoint,Speed);
         }
@@ -144,10 +145,18 @@ inline bool Extend(Flow& F)
     for(auto& P:Back.Path) P.S+=Shift;
     for(auto& J:Back.Lights) J.Gap+=Shift;
     for(auto& Site:F.Sites) if(Site.Path==6) Site.S+=Shift;
-    Back.Path.insert(Back.Path.begin(),Inbound.Path.begin(),Inbound.Path.end()-1);
+    // Не оставляем в двух длинных векторах запас до удвоенной длины.
+    Inbound.Path.pop_back();
+    Inbound.Path.reserve(Inbound.Path.size()+Back.Path.size());
+    Inbound.Path.insert(Inbound.Path.end(),Back.Path.begin(),Back.Path.end());
+    Back.Path.swap(Inbound.Path);
+    Out.Path.reserve(Out.Path.size()+Outbound.Path.size()-1);
     Out.Path.insert(Out.Path.end(),Outbound.Path.begin()+1,Outbound.Path.end());
     Back.Length=Back.Path.back().S;
     Out.Length=Out.Path.back().S;
+    // От 207 до начала 229 с двухметровым запасом у стыка.
+    Back.Narrow={0.,179.,PitSpeed};
+    Out.Narrow={Out.Length-179.,Out.Length,PitSpeed};
     // Только прямые участки 229. Две стороны улицы, вдали от узких
     // дуг, конца полосы, старых точек и искусственной неровности.
     for(const int Id:{6,7})

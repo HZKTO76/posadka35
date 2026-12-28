@@ -34,6 +34,13 @@ struct Route
     std::vector<Junction> Lights;
     double Length=0;
     bool Loop=false;
+    // На отмеченном отрезке держим траекторию в пределах полосы.
+    // Локальные препятствия имеют свой предел даже при преследовании.
+    struct NarrowSection
+    {
+        double Begin=0.,End=0.,HazardLimit=0.;
+        bool Contains(double S) const { return End>Begin && S>=Begin && S<=End; }
+    } Narrow{};
 
     double Wrap(double S) const
     {

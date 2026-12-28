@@ -129,6 +129,10 @@ int main(int Argc,char** Argv)
     F=Old; F.Roads[7].Path.back().X+=.05;
     Check(!Extend(F) && F.Roads[6].Length==Old.Roads[6].Length,"mismatch");
     F=Old; Check(Extend(F) && !Extend(F),"repeat");
+    std::size_t Added=0;
+    for(int I:{6,7}) Added+=(F.Roads[I].Path.capacity()-Old.Roads[I].Path.capacity())*sizeof(Point);
+    std::cerr<<"Path capacity delta "<<Added<<" bytes, site payload "<<7*sizeof(Flow::Site)
+             <<" bytes, narrow profiles "<<F.Roads.size()*sizeof(Route::NarrowSection)<<" bytes\n";
     std::ofstream Trace;
     Trace.open(Argv[2]);
     Trace<<std::setprecision(12)<<"lane,s,x,y,heading,limit\n";
