@@ -129,6 +129,8 @@ private:
     FVector WheelBase(int32 I) const;
     FQuat HubAngle(int32 I) const;
     PosadkaDamage::Bodies Bodies;
+    UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
+    uint32 ClipRevision=0;
     UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;
     UPROPERTY(Transient) UStaticMeshComponent* Skin[13];
     UPROPERTY(Transient) UStaticMeshComponent* EngineFrame = nullptr;

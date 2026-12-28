@@ -59,6 +59,8 @@ private:
     UPROPERTY(Transient) TArray<UMaterialInterface*> TrafficPaint;
     UPROPERTY(Transient) UTexture2D* CrashField = nullptr;
     UPROPERTY(Transient) UTexture2D* PanelFields[13];
+    UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
+    uint32 ClipRevision=0;
     UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;
     TSharedPtr<FPosadkaCivilDamage> Dents;
     int32 VehicleIndex = 0, Variant=0;

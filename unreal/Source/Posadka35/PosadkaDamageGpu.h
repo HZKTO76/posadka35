@@ -19,5 +19,6 @@ struct PanelCache
 };
 UTexture2D* CreateTexture();
 void Upload(UTexture2D* Texture,const Field& Grid);
+void RenderClips(AActor* Owner,UProceduralMeshComponent*& Mesh,unsigned& Uploaded,const PosadkaPanels::Rack* Parts);
 void RenderSparks(AActor* Owner,UProceduralMeshComponent*& Mesh,const PosadkaPanels::Rack* Parts);
 }

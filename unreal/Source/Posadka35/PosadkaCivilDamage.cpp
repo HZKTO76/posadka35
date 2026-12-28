@@ -159,6 +159,7 @@ void APosadkaCivilCar::StepPanels(double Dt)
         PosadkaDamage::Upload(CrashField,Rack.Foundation(Dents->Grid,Dents->PanelBuffer));
         Dents->LastSupport=Rack.SupportRevision();
     }
+    PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,&Rack);
     PosadkaDamage::RenderSparks(this,SparkMesh,&Rack);
 
     // В полёте Rack выдаёт позу только относительно курса. Убираем крен и
@@ -204,6 +205,7 @@ void APosadkaCivilCar::ClearDamage()
 {
     if (!Dents) return;
     Dents.Reset();
+    PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,nullptr);
     PosadkaDamage::RenderSparks(this,SparkMesh,nullptr);
     for (bool& Lost:LostLight) Lost=false;
     SetPanels(TrafficMesh,TrafficPaint);

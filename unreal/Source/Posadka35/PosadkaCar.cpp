@@ -87,6 +87,8 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
 {
     // Баллон принадлежит «Сараю». У каждой машины свои остаточные деформации.
     if (!Bodies.Select(Index,Version)) return false;
+    // У разных машин ревизии обломков могут совпасть.
+    PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,nullptr);
     TyreSets[Variant]=Drive.Tyres;
     Variant=Version<0 ? Index : Version;
     bRackFitted=false;

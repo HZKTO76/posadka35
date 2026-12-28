@@ -1,6 +1,7 @@
 // Искры контакта металла. На весь пул один прозрачный меш, без частиц Niagara.
 #include "PosadkaCar.h"
 #include "PosadkaDamageGpu.h"
+#include "PosadkaClipMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
@@ -8,6 +9,7 @@
 
 void APosadkaCar::DrawSparks()
 {
+    PosadkaDamage::RenderClips(this,ClipMesh,ClipRevision,&Bodies.Panels());
     PosadkaDamage::RenderSparks(this,SparkMesh,&Bodies.Panels());
 }
 
@@ -102,4 +104,81 @@ void PosadkaDamage::RenderSparks(AActor* Owner,UProceduralMeshComponent*& SparkM
     }
     else SparkMesh->UpdateMeshSection(0,Positions,{},UV,Properties,{},{},Colors,{});
     SparkMesh->SetVisibility(Cursor>0);
+}
+
+void PosadkaDamage::RenderClips(AActor* Owner,UProceduralMeshComponent*& Mesh,uint32& Uploaded,
+                                const PosadkaPanels::Rack* Rack)
+{
+    if (Owner->GetNetMode()==NM_DedicatedServer) return;
+    if (!Rack || Rack->Fragments.Parts().empty())
+    {
+        if (Mesh && Mesh->IsVisible()) Mesh->SetVisibility(false);
+        Uploaded=0;
+        return;
+    }
+    const auto& Flight=Rack->Fragments;
+    if (Mesh && Uploaded==Flight.Revision()) return;
+    if (!Mesh)
+    {
+        auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/M_Surface.M_Surface"));
+        if (!Material) return;
+        Mesh=NewObject<UProceduralMeshComponent>(Owner);
+        Mesh->SetupAttachment(Owner->GetRootComponent());
+        Mesh->SetAbsolute(true,true,true);
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->SetCastShadow(false);
+        Mesh->SetMaterial(0,Material);
+        Mesh->RegisterComponent();
+    }
+    // Неподвижная мировая основа. Отъезд машины не увозит осколки,
+    // после остановки последней скобы обновления буфера прекращаются.
+    if (!Uploaded) Mesh->SetWorldLocation(Owner->GetActorLocation());
+    const auto Base=Mesh->GetComponentLocation();
+    const int32 Count=int32(Flight.Parts().size())*92*3;
+    TArray<FVector> Positions,Normals;
+    TArray<FProcMeshTangent> Tangents;
+    TArray<FColor> Colors;
+    TArray<FVector2D> Properties;
+    Positions.Reserve(Count);
+    Normals.Reserve(Count);
+    Tangents.Reserve(Count);
+    Colors.Reserve(Count);
+    Properties.Reserve(Count);
+    const auto Cm=[](PosadkaSoft::Vec P){return FVector(P.Z,-P.X,P.Y)*100.;};
+    for (const auto& Chip:Flight.Parts())
+    {
+        if (Chip.Length<=0.) continue;
+        PosadkaPanels::ClipMesh(Chip,[&](auto A,auto B,auto C,int Side)
+        {
+            const FVector First=Cm(A),Second=Cm(B),Third=Cm(C);
+            const FVector Normal=FVector::CrossProduct(Third-First,Second-First).GetSafeNormal();
+            const FProcMeshTangent Tangent((Second-First).GetSafeNormal(),false);
+            const bool Edge=Side!=0 && Side!=4;
+            const double Rough=Chip.Steel ? (Edge ? .23 : .36) : (Edge ? .48 : .62);
+            const FColor Tint=Chip.Steel ? FColor(132,136,141) :
+                (Edge ? FColor(18,17,16) : FColor(5,5,6));
+            for (const FVector& V:{First,Second,Third})
+            {
+                Positions.Add(V-Base);
+                Normals.Add(Normal);
+                Tangents.Add(Tangent);
+                Colors.Add(Tint);
+                Properties.Emplace(-12.-Rough,Chip.Steel ? -12.89 : -12.02);
+            }
+        });
+    }
+    auto* Previous=Mesh->GetProcMeshSection(0);
+    if (Positions.Num() && (!Previous || Previous->ProcVertexBuffer.Num()!=Positions.Num()))
+    {
+        TArray<int32> Indices;
+        Indices.Reserve(Positions.Num());
+        for (int32 I=0;I<Positions.Num();++I) Indices.Add(I);
+        Mesh->CreateMeshSection(0,Positions,Indices,Normals,Properties,Colors,Tangents,false);
+    }
+    else if (Positions.Num())
+        Mesh->UpdateMeshSection(0,Positions,Normals,Properties,Colors,Tangents);
+    Mesh->SetVisibility(Positions.Num()>0);
+    Uploaded=Flight.Revision();
 }
