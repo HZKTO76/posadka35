@@ -245,13 +245,30 @@ void APosadkaCar::SyncPanels()
 
 void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
 {
+    // Входные координаты принадлежат кузову. На крене и при клевке
+    // кузов и ступица повёрнуты по-разному. Переходим к шасси, затем
+    // к плоскости конкретного колеса до вращения материала покрышки.
+    const auto& Pose=Body->GetRelativeTransform();
+    FVector Site=Pose.TransformPosition(Contact*100.);
+    FVector Inward=Pose.GetRotation().RotateVector(Normal);
+    if (Drive.Tyres.Angle!=0.)
+    {
+        FQuat Tip;
+        FVector PivotShift;
+        ChassisMount(Tip,PivotShift);
+        Site=Tip.UnrotateVector(Site-PivotShift);
+        Inward=Tip.UnrotateVector(Inward);
+    }
     for (int32 I=0;I<4;++I)
     {
-        const auto H=WheelBase(I)+Shift[I]+FVector(0.,0.,Travel[I]);
-        const auto P=Ride.Body({H.X,H.Y,H.Z},true);
-        PosadkaDamage::Wheelhouse::StrikeAt(Drive,I,{P.X*.01,P.Y*.01,P.Z*.01},
-            {Contact.X,Contact.Y,Contact.Z},{Normal.X,Normal.Y,Normal.Z},
-            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],Toe[I]+Ride.Angle(I));
+        const auto Base=WheelBase(I);
+        const auto H=Base+Shift[I]+FVector(0.,0.,Travel[I]);
+        const double Turn=bParked ? Ride.Angle(I) : (I<2 ? Drive.WheelAngle(Base.Y*.01) : 0.);
+        const FQuat Hub=FQuat(FVector::UpVector,Toe[I]+Turn)*FQuat(FVector::ForwardVector,Ride.Camber(I));
+        const auto At=Hub.UnrotateVector(Site-H)*.01;
+        const auto N=Hub.UnrotateVector(Inward);
+        PosadkaDamage::Wheelhouse::StrikeAt(Drive,I,{},{At.X,At.Y,At.Z},{N.X,N.Y,N.Z},
+            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.);
     }
     if (!CrashField) return;
     Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);

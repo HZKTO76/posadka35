@@ -289,18 +289,28 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
     const double Flange=Tyres.Flange(Corner);
     bool Passed=Flange>0. && Tyres.Pierce(Corner);
     FitTyre(Corner,false);
-    Passed=Passed && !TornWheel[Corner] && Tyres.Strike(Corner,PosadkaTyres::Failure::Sidewall,
-        12.,Wheelhouse::MassAt(Drive,Corner),Wheelhouse::Section(Drive,Corner),Corner%2 ? 0. : 3.133);
+    const double Site=Corner%2 ? 0. : 3.133;
+    // Сначала частичный разрыв. Проверяем пересборку уже видимой
+    // прорези при следующем ударе, включая переход через ±π.
+    Passed=Passed && !TornWheel[Corner] &&
+        Tyres.Carcass[Corner].Rupture(PosadkaTyres::Failure::Sidewall,1.,Site);
+    FitTyre(Corner,false);
+    const auto* Partial=TornWheel[Corner];
+    Passed=Passed && Partial && TornState[Corner].Amount==.60 && TornState[Corner].Angle==Site &&
+        Tyres.Strike(Corner,PosadkaTyres::Failure::Sidewall,
+        12.,Wheelhouse::MassAt(Drive,Corner),Wheelhouse::Section(Drive,Corner),Corner%2 ? Site : Site-PosadkaTyres::CordImpact::Turn);
     FitTyre(Corner,false);
     auto* Surface=TornWheel[Corner];
     auto* Source=TornState[Corner].Source.Get();
-    Passed=Passed && Source && Source->bHiddenInGame && Surface && Surface->IsRegistered() &&
+    Passed=Passed && Surface!=Partial && TornState[Corner].Amount>.60 && TornState[Corner].Angle==Site &&
+        Source && Source->bHiddenInGame && Surface && Surface->IsRegistered() &&
         Surface->GetAttachParent()==Wheels[Corner] && Surface->GetNumSections()==TornState[Corner].Slots.Num();
     if (Passed)
     {
         const auto& CPD=Surface->GetCustomPrimitiveData().Data;
         const float TrailValue=CPD.IsValidIndex(25) ? CPD[25] : 0.f;
-        Passed=TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || TornState[Corner].bStamped);
+        Passed=CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
+            TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectTrail || TornState[Corner].bStamped);
     }
     bool Lip=false,Threads=false;
     if (Passed)
