@@ -48,6 +48,11 @@ def run(root, rows, model, side, *, dense=False):
     ref = normals(p, f)
     valid = np.linalg.norm(ref, axis=1) > 1.e-6
     active = model != 17  # In this fixture only 17 has the expedition tyres.
+    channel = None
+    if dense and model == 17:
+        channel = np.all(vertices[faces, 6] == -13., axis=1)
+        if not channel.any():
+            raise ValueError("Expedition channel missing")
     count = added = local = world_turns = local_turns = 0
     low = new = movement = 0.
     for row in rows:
@@ -69,6 +74,8 @@ def run(root, rows, model, side, *, dense=False):
         local_mask = valid & (after.sum(1) < 0.)
         added += np.count_nonzero(world_mask & (before@metric >= 0.))
         local += np.count_nonzero(local_mask & (before.sum(1) >= 0.))
+        if channel is not None and np.any(channel & (world_mask | local_mask)):
+            raise ValueError(f"Channel folded at {row}")
         world_turns += np.count_nonzero(world_mask)
         local_turns += np.count_nonzero(local_mask)
         low = min(low, 10.*(q[used]@normal+height).min())
@@ -81,48 +88,53 @@ def run(root, rows, model, side, *, dense=False):
     return result
 
 
-def check_steps(rows):
+def check_steps(rows, expected_steps):
     ticks = {}
     for row in rows:
         key = (row["side"], row["wet"], row["camber"])
         if key in ticks and row["tick"] != ticks[key]+1:
             raise ValueError(f"Skipped or duplicated step on {key}")
         ticks[key] = row["tick"]
-    if len(ticks) != 12 or len(rows) < 4000:
-        raise ValueError("Incomplete dense R14 replay")
+    if len(ticks) != 12 or len(rows) != expected_steps:
+        raise ValueError(f"Incomplete dense replay, expected {expected_steps} steps")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cut", type=Path)
     parser.add_argument("poses", type=Path)
-    parser.add_argument("--short-wall", action="store_true",
-                        help="use all steps of ReleaseActor.py --dense 16 for the R14 regression")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--short-wall", action="store_const", dest="model", const=16,
+                      help="use all steps of ReleaseActor.py --dense 16 for the R14 regression")
+    mode.add_argument("--trail", action="store_const", dest="model", const=17,
+                      help="use all steps of ReleaseActor.py --dense 17 with expedition tyres")
     args = parser.parse_args()
     with args.poses.open() as source:
         rows = [{k:float(v) for k,v in row.items()} for row in csv.DictReader(source)]
     cases = {(x["id"],x["side"],x["wet"],x["camber"]) for x in rows}
-    models = (16,) if args.short_wall else tuple(PROFILES)
+    dense = args.model is not None
+    models = (args.model,) if dense else tuple(PROFILES)
     expected = {(m,s,w,c) for m in models for s in (-1,1) for w in (0,1) for c in (0,10,20)}
-    if args.short_wall:
-        check_steps(rows)
+    if dense:
+        check_steps(rows, {16:4158, 17:5962}[args.model])
     if cases != expected or not all(.82 <= x["wear"] < 1. for x in rows):
         raise ValueError("Missing phases or incomplete fixture")
     table = csv.writer(sys.stdout, lineterminator="\n")
     fields = ["id","mesh","steps","active","old_min_mm","new_min_mm","added_local","added_world","max_wpo_mm"]
-    if args.short_wall:
+    if dense:
         fields.extend(("local_turns","world_turns"))
     table.writerow(fields)
     bad = []
     for model in models:
         for side in (-1, 1):
-            rec = run(args.cut, rows, model, side, dense=args.short_wall)
+            rec = run(args.cut, rows, model, side, dense=dense)
             table.writerow(rec)
             sys.stdout.flush()
             # Count surviving reversals as well as those added by the road correction.
-            # Observed upper bound for either R14 side at a zero-angle split.
-            if (args.short_wall and max(rec[9:]) > 70) or (not rec[2] or rec[6] or rec[7] or rec[8]>120. or
-                    (rec[3] and not rec[4] < -4. <= rec[5] <= -3.)):
+            # Upper bounds per side for the zero-angle regression runs.
+            folded = dense and max(rec[9:]) > {16:70, 17:3100}[model]
+            contact = rec[3] and not rec[4] < -4. <= rec[5] <= -3.
+            if folded or contact or not rec[2] or rec[6] or rec[7] or rec[8] > 120.:
                 bad.append(rec)
     if bad:
         raise ValueError(bad)
