@@ -1101,7 +1101,9 @@ def workshop_role(row):
 GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
                "yardBase": "YardMap", "yardNormal": "YardNormal",
                "mudBase": "MudMap", "mudNormal": "MudNormal"}
-LANDSCAPE_MAPS = {"Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"}}
+LANDSCAPE_MAPS = {"Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
+                  "Spruce": {"base": "BaseMap"}}
+SPRUCE_MODELS = ("nature_8", "nature_9", "nature_10")
 
 # Входы и маски ground3 из js/mats.js. Второй повёрнутый слой на каждый
 # материал скрывает повтор текстуры. Соседние участки используют общие UV0.
@@ -1215,6 +1217,32 @@ float3 albedo = Pigment.rgb*tint*(0.95+0.08*tip)*(1.0-0.24*wet);
 float rough = clamp(SourceRough*0.88-0.32*wet,0.36,0.92);
 return float4(albedo,rough);
 """
+
+# Массивы P35M у елей используют ту же ориентацию UV, что и MI57.
+# Жёсткие основания удерживаем на древесине, наружный край колеблется
+# слабее берёзовой ветки. Расстояние в сантиметрах, время в секундах.
+SPRUCE_CUT = 0.33
+SPRUCE_WIND = WIND_FIELD + """
+float tip = saturate(1.0-UV0.y);
+float flex = tip*tip*tip;
+float bend = flex*(1.75*gust+0.42*ripple+0.55);
+return float3(0.86*bend,0.47*bend,flex*ripple*0.32-0.012*bend*bend);
+"""
+
+SPRUCE_TINT = """
+float tip = saturate(1.0-UV0.y);
+float2 field = frac(float2(dot(WorldCM.xy,float2(0.00046,-0.00025)),
+                           dot(WorldCM.yz,float2(0.00037,0.00062))));
+float2 band = field*(1.0-field)*4.0;
+float sun = dot(band,float2(0.55,0.45));
+float3 tint = lerp(float3(0.87,0.96,1.05),float3(1.08,1.06,0.92),sun);
+float wet = saturate(Wetness)*(0.62+0.38*tip);
+float3 albedo = Pigment.rgb*tint*(0.92+0.15*tip)*(1.0-0.18*wet);
+float rough = clamp(0.83*SourceRough-0.31*wet-0.06*tip,0.38,0.94);
+return float4(albedo,rough);
+"""
+SPRUCE_TRANSMISSION = (0.31, 0.45, 0.25)
+SPRUCE_MAX_WPO = 4.0
 
 PIGMENT = {"Paint": "PaintColor", "RimFace": "RimColor", "RimLip": "RimColor"}
 TYPES = ("Surface", "Glass", "Cutout", *PIGMENT, "Carbon")
@@ -1786,7 +1814,7 @@ def save(asset, stamp):
 RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
-def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False):
+def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=()):
     folder = HERO + "/Textures" if hero else TEXTURES
     if hero:
         files = [source / (name + ".png") for names in HERO_MAPS.values() for name in names]
@@ -1828,6 +1856,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             preset = "tyre-bc7-v1-"
         if name in canopy:
             preset = f"canopy-bc7-v1-{CANOPY_CUT}-"
+        if name in spruce:
+            preset = f"spruce-bc7-v1-{SPRUCE_CUT}-"
         data = file.read_bytes()
         if hero:
             preset = "hero-v1-"
@@ -1837,6 +1867,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         size = (2048, 2048) if name in atlases else STICKER_SIZES.get(name)
         if name in RIM_UI:
             size = RIM_UI[name]
+        if name in spruce:
+            size = (640, 1024)
         if size and (len(data) < 26 or data[:8] != b"\x89PNG\r\n\x1a\n" or
                      struct.unpack_from(">IIBB", data, 16) != (*size, 8, 6)):
             raise ValueError(f"{name} — ожидается PNG {size[0]}×{size[1]} с RGBA8")
@@ -1904,14 +1936,20 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       lod_group=ue.TextureGroup.TEXTUREGROUP_VEHICLE,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_WRAP, address_y=ue.TextureAddress.TA_CLAMP)
-        elif name in canopy:
+        elif name in canopy or name in spruce:
+            # Ель 640×1024. Растяжение до 1024² сохраняет UV по всей ширине
+            # без полос заполнения и позволяет построить цепочку mip.
+            cut = CANOPY_CUT
+            if name in spruce:
+                configure(texture, power_of_two_mode=ue.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO)
+                cut = SPRUCE_CUT
             # Без сохранения покрытия тонкие ветки исчезают вдали, а слишком
             # плотная альфа собирает листья в сплошную стену.
             configure(texture, compression_settings=compression.TC_BC7,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP,
                       do_scale_mips_for_alpha_coverage=True,
-                      alpha_coverage_thresholds=ue.Vector4(0.0, 0.0, 0.0, CANOPY_CUT))
+                      alpha_coverage_thresholds=ue.Vector4(0.0, 0.0, 0.0, cut))
         elif name in atlases:
             # Простое усреднение 2×2 не смешивает соседние области до mip 4.
             # Фиксированная резидентность сохраняет исходную сетку и отступы BC7.
@@ -2117,12 +2155,20 @@ def build_landscape(kind, tools, weather, refresh, defaults):
     """RGB содержит маски почвы либо цвет листьев и травы."""
     name = "M_" + kind
     path = f"{MATERIALS}/{name}"
-    canopy = kind == "Canopy"
-    vegetation = kind in ("Meadow", "Canopy")
+    spruce = kind == "Spruce"
+    canopy = kind == "Canopy" or spruce
+    vegetation = kind == "Meadow" or canopy
+    cut = SPRUCE_CUT if spruce else CANOPY_CUT
+    transmission = SPRUCE_TRANSMISSION if spruce else (0.46, 0.54, 0.30)
+    max_wpo = SPRUCE_MAX_WPO if spruce else 9.0
     tint_code, wind_code = (CANOPY_TINT, CANOPY_WIND) if canopy else (MEADOW_TINT, MEADOW_WIND)
+    if spruce:
+        tint_code, wind_code = SPRUCE_TINT, SPRUCE_WIND
     source = tint_code + wind_code if vegetation else GROUND
     if canopy:
-        source += str(CANOPY_CUT)
+        source += str(cut)
+    if spruce:
+        source += str((transmission, max_wpo))
     source += "".join(texture.get_name() for texture in defaults.values())
     stamp = "landscape-v2-" + hashlib.sha256(source.encode()).hexdigest()
     material = generated(path, ue.Material)
@@ -2158,14 +2204,14 @@ def build_landscape(kind, tools, weather, refresh, defaults):
         configure(material, blend_mode=ue.BlendMode.BLEND_MASKED, two_sided=canopy,
                   shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
                   used_with_instanced_static_meshes=True, dither_opacity_mask=not canopy,
-                  max_world_position_offset_displacement=9.0)
+                  max_world_position_offset_displacement=max_wpo)
         wind = custom(kind + " wind", wind_code,
                       dict(UV0=uv, WorldCM=world, Seconds=node(ue.MaterialExpressionTime, -1420, 450)),
                       310, channels.CMOT_FLOAT3)
         output(wind, prop.MP_WORLD_POSITION_OFFSET)
         pins = dict(UV0=uv, Pigment=masks, Wetness=wet, SourceRough=rough)
         if canopy:
-            configure(material, opacity_mask_clip_value=CANOPY_CUT)
+            configure(material, opacity_mask_clip_value=cut)
             leaves = node(ue.MaterialExpressionTextureSampleParameter2D, -1820, -1120,
                           parameter_name="BaseMap", texture=defaults["base"],
                           sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_COLOR, const_coordinate=0)
@@ -2188,7 +2234,7 @@ def build_landscape(kind, tools, weather, refresh, defaults):
         output(rgb, prop.MP_BASE_COLOR)
         output(alpha, prop.MP_ROUGHNESS)
         pigment = node(ue.MaterialExpressionConstant3Vector, -730, 50,
-                       constant=ue.LinearColor(0.46, 0.54, 0.30, 1.0))
+                       constant=ue.LinearColor(*transmission, 1.0))
         output(multiply(rgb, pigment, -340, 50), prop.MP_SUBSURFACE_COLOR)
     else:
         configure(material, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False, tangent_space_normal=True)
@@ -2973,11 +3019,37 @@ def mesh_indices(path, rows):
     return indices
 
 
+def spruce_index(source, rows):
+    """В исходном пакете хвоя — обычный Cutout. Опознаём по моделям, без номера MI."""
+    ids = set()
+    for model in SPRUCE_MODELS:
+        path = source / "meshes" / (model + ".p35")
+        if not path.exists():
+            continue
+        cutouts = [i for i in mesh_indices(path, rows) if rows[i]["type"] == "Cutout"]
+        if len(cutouts) != 1:
+            raise ValueError(f"{model} — ожидается одна секция хвои")
+        ids.update(cutouts)
+    if not ids:
+        return None
+    index = min(ids)
+    row = rows[index]
+    if (len(ids) != 1 or not row.get("base") or row.get("normal") or
+            any(i != index and row["base"] in other.values() for i, other in enumerate(rows))):
+        raise ValueError(f"MI_{index} — нужна отдельная текстура хвои для трёх елей")
+    return index
+
+
 def outdoor_indices(source, rows, street=None):
     marked = any("roadSurface" in row for row in rows)
     candidates, landscape = {}, {}
+    spruce = spruce_index(source, rows)
     for index, row in enumerate(rows):
-        special = next((kind for kind in LANDSCAPE_MAPS if row.get(kind.lower())), None)
+        special = next((kind for kind in ("Ground", "Meadow", "Canopy") if row.get(kind.lower())), None)
+        if index == spruce:
+            if special:
+                raise ValueError(f"MI_{index} — хвоя помечена как {special}")
+            special = "Spruce"
         if special:
             landscape[index] = special
             continue
@@ -2999,6 +3071,8 @@ def outdoor_indices(source, rows, street=None):
             kind = landscape[index]
             if kind == "Meadow":
                 expected = re.fullmatch(r"tuft_[0-4]", path.stem)
+            elif kind == "Spruce":
+                expected = path.stem in SPRUCE_MODELS
             elif kind == "Canopy":
                 expected = urban or path.stem.startswith("nature_")
             else:
@@ -3088,7 +3162,7 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
 
     GRAPH.set_material_instance_parent(instance, parent)
     keys = ("Roughness",) if landscape else SCALARS
-    if landscape == "Canopy":
+    if landscape in ("Canopy", "Spruce"):
         keys = ("Roughness", "Opacity")
     scalars = {key: float(row[key.lower()]) for key in keys}
     if row["type"] == "Glass":
@@ -3154,7 +3228,8 @@ def main():
     for index, kind in landscape.items():
         if kind == "Ground":
             terrain.update(rows[index][key] for key in ("base", "yardBase", "mudBase"))
-    textures = import_textures(source / "textures", tools, canopy=canopy, terrain=terrain,
+    spruce = {rows[i]["base"] for i, kind in landscape.items() if kind == "Spruce"}
+    textures = import_textures(source / "textures", tools, canopy=canopy, terrain=terrain, spruce=spruce,
                                tyres={rows[i]["base"] for i in tyres})
     # UE требует допустимую текстуру даже при нулевом весе параметра.
     def first(normal, fallback):

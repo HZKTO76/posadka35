@@ -492,7 +492,7 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
         if (-not (Select-String -LiteralPath $Log -Pattern 'POSADKA_RAIN_OK materials=1\b' -Quiet)) {
             throw "Missing rain material. Inspect $Log"
         }
-        foreach ($Layer in 'GROUND','MEADOW','CANOPY') {
+        foreach ($Layer in 'GROUND','MEADOW','CANOPY','SPRUCE') {
             if (-not (Select-String -LiteralPath $Log -Pattern "POSADKA_${Layer}_OK instances=1\b" -Quiet)) {
                 throw "Missing $Layer shader. Inspect $Log"
             }
@@ -517,7 +517,7 @@ if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uass
 foreach ($Id in (@(1)+(27..35))) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Garage_$Id.uasset")
 }
-foreach ($Kind in 'Ground','Meadow','Canopy','Carbon','CrashCarbon','Rain') {
+foreach ($Kind in 'Ground','Meadow','Canopy','Spruce','Carbon','CrashCarbon','Rain') {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_$Kind.uasset")
 }
 foreach ($Name in @("MI_$CarbonIndex", "MI_Crash_$CarbonIndex")) {
