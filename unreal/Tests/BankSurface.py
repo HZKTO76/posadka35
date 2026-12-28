@@ -98,7 +98,7 @@ def landings(folder, model, side, trace, shader, out):
     lugs=tread_mask(v,f,np.arange(len(p))) if model==17 else None
     count=0
     for old,r in zip(trace,trace[1:]):
-        if (model,side)!=(r['id'],r['side']) or old['weight'] or not r['weight']:
+        if (model,side)!=(r['id'],r['side']) or old['support']>=0. or r['support']<0.:
             continue
         if any(old[k]!=r[k] for k in ('id','side','wet','grade','cross','hz')) or r['tick']-old['tick']!=120/r['hz']:
             raise ValueError(('bad contact interval',old,r))
@@ -117,8 +117,9 @@ def landings(folder, model, side, trace, shader, out):
                  *panel,weight,float(model==17),1.]
             result=shader(v,cpd,up)
             switch=0.
-            if not weight:
+            if a is old:
                 released=result
+            if not weight:
                 cpd[20:24]=[0.]*4
                 if not np.array_equal(result,shader(v,cpd,up)):
                     raise ValueError(('stale CPD',a))
@@ -136,7 +137,11 @@ def landings(folder, model, side, trace, shader, out):
             row=(model,side,int(a['wet']),int(a['hz']),100.*a['grade'],100.*a['cross'],int(a['tick']),weight,
                  low,abs(low-cpu),delta[used].max(),turns.sum(),wpo,step,switch)
             out.writerow(row)
-            if not np.isfinite(row).all() or row[9]>.001 or row[10]>.1 or wpo>120. or (weight and (turns.any() or low < -4.77)):
+            # The boundary is the first step with suspension load. A
+            # visual contact may now precede it, even at maximum droop.
+            area = np.linalg.norm(normals(result*dims,f)[turns],axis=1).max(initial=0.)*50.
+            if (not np.isfinite(row).all() or row[9]>.001 or row[10]>.1 or wpo>120. or
+                (a is r and (not weight or turns.any())) or (weight and (area>.001 or low < -4.77))):
                 raise ValueError(('landing mismatch',row))
     if count!=18:
         raise ValueError(('incomplete landings',count))

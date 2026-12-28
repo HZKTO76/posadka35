@@ -34,7 +34,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
-    if weight <= 0. or radial <= .5 or not .4 < depth < 2.1:
+    if weight <= 0. or radial <= .5 or not (0. if heel and lugs is not None else .4) < depth < 2.1:
         return q
     down = -normal[[0, 2]]/radial
     penetration = -height-q@normal
@@ -62,8 +62,12 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         support = smooth(floor-3., floor, q[lugs][:, [0, 2]]@first)
         lift[lugs] = (np.maximum(0., row_depth-.39)+relief)*support/radial
     gain = weight*smooth(.4, .58, depth)*(1.-smooth(1.6, 2.1, depth))
+    lift *= gain
+    if heel and lugs is not None:
+        ramp_in = .5*weight*smooth(0.,.2,depth)*(1.-smooth(.4,.58,depth))
+        lift[lugs] += relief*ramp_in*support/radial
     result = q.copy()
-    result[:, [0, 2]] -= lift[:, None]*gain*down
+    result[:, [0, 2]] -= lift[:, None]*down
     return result
 
 
