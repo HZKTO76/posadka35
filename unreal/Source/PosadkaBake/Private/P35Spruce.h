@@ -147,11 +147,25 @@ inline void Limb(FRefinedSection& S,const std::array<V3,N>& Path,double Root,int
             const double A=Circle*(I%Sides)/Sides;
             const auto K=std::uint32_t(S.Vertices.size());
             const auto Normal=Cross*std::cos(A)+Binormal*std::sin(A);
-            const double Shoulder=N==4 && J==1 ? 1.42 : 1.;
-            const auto P=Path[J]+Normal*(Root*(1.-.86*T)*Shoulder);
+            double Radius=Root*(1.-.86*T)*(N==4 && J==1 ? 1.42 : 1.);
+            V3 Outward=Normal+D*.018;
+            V3 Tint=Color*(.86+.14*T);
+            if constexpr(N==5)
+            {
+                // Сухой сучок выходит из плавного наплыва. Первые два
+                // кольца близки к нормали ствола, к третьему виден изгиб.
+                constexpr double Width[]{1.,.61,.35,.223,.055};
+                constexpr double Lift[]{.14,.32,.92,1.,1.};
+                constexpr double Slope[]{1.,.98,.29,.04,.018};
+                Radius=Root*Width[J];
+                const auto Across=V3{D.X,D.Y,0.}.Unit();
+                Outward=Normal*Lift[J]+(J<2 ? Across : D)*Slope[J];
+                Tint=Mix(V3{109.,99.,89.},Tint,Smooth(T*1.7));
+            }
+            const auto P=Path[J]+Normal*Radius;
             // M_SpruceBark сшивает две выборки в пределах оборота.
             // Ширина старой развёртки в A сохраняет масштаб коры. A=255 у ствола.
-            auto Vertex=Make(P,Normal+D*.018,double(I)/Sides,1.-Distance/73.,Color*(.86+.14*T));
+            auto Vertex=Make(P,Outward,double(I)/Sides,1.-Distance/73.,Tint);
             Vertex.Color[3]=std::uint8_t(.5+255.*std::min(.75,Circle*Root/62.));
             S.Vertices.push_back(Vertex);
             if(J && I)
@@ -321,15 +335,34 @@ inline void Snags(FRefinedSection& Bark,const Stem& Pine,const FSection& Old,int
     if(Lod==2) return;
     for(int I=0;I<7;++I)
     {
-        const auto A=Position(Old.Vertex(40+8*I)),B=Position(Old.Vertex(41+8*I));
+        const auto A=Position(Old.Vertex(40+8*I));
+        auto B=Position(Old.Vertex(41+8*I));
+        // Локальная разводка с соседними ветвями на трёх исходных моделях.
+        // Дальний уровень не содержит этих сучьев. Средний остаётся прежним.
+        if(!Lod && Pine.Id==10 && I==2) B=B-Up.Cross(B-A).Unit()*10.;
         const auto Root=Pine.Centre(A.Z);
         const auto Kink=Mix(Root,B,.58)-Up*(4.+(I%4));
         const auto End=Mix(Kink,B,.72);
         const double R=1.95+(I%3)*.26;
-        Limb<3>(Bark,{Root,Kink,End},R,Lod==0 ? 8 : 5,{96.,89.,80.});
-        if(!Lod)
+        if(Lod==1) Limb<3>(Bark,{Root,Kink,End},R,5,{96.,89.,80.});
+        else
         {
-            const auto Spur=Mix(Kink,B,.47)+Up*(5.+I)+Up.Cross(B-A).Unit()*(I%2 ? 8. : -8.);
+            // Ищем выход оси на поверхность с учётом сбежистости и
+            // корневых наплывов. Начальное кольцо спрятано под корой.
+            const bool Twin=Pine.Id==10 && I==6;
+            const bool Crowded=(Pine.Id==8 && I==5) || (Pine.Id==9 && I==4);
+            const auto Base=Pine.Centre(A.Z-(Twin ? 8. : Crowded ? 3. : 0.));
+            const double Angle=std::atan2(Kink.Y-Base.Y,Kink.X-Base.X)-(Twin ? .10 : 0.);
+            const auto Across=Facing(Angle);
+            const auto Dir=(Across*std::hypot(Kink.X-Base.X,Kink.Y-Base.Y)+Up*(Kink.Z-Base.Z)).Unit();
+            const double Inv=1./std::max(.1,Dir.Dot(Across));
+            double Exit=Pine.Radius(Base.Z)*Inv;
+            for(int Pass=0;Pass<3;++Pass)
+                Exit=(Pine.Point(Base.Z+Exit*Dir.Z,Angle)-Base).Dot(Across)*Inv;
+            const auto Seam=Base+Dir*Exit;
+            Limb<5>(Bark,{Seam-Dir*3.8,Seam+Dir*.9,Seam+Dir*4.5,Kink,End},R*2.55,8,{96.,89.,80.});
+            const double Fork=Pine.Id==9 && I==3 ? 2. : I%2 ? 8. : -8.;
+            const auto Spur=Mix(Kink,B,.47)+Up*(5.+I)+Up.Cross(B-A).Unit()*Fork;
             Limb<2>(Bark,{Kink,Spur},.83,5,{105.,97.,86.});
         }
     }
