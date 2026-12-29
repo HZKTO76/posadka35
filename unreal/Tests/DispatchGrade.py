@@ -56,7 +56,7 @@ def run(root, shader, rows, model, side, linear, *, free_lugs=True):
                 axis = unit((1.-blend)*gravity+blend*road)
                 q = p+offset(p,drop,r["tear"],0.,side,rim,axis,True,r["shift"],r["angle"],r["arc"],heel=not linear)
                 expected = seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis,
-                                  heel=not linear,free_lugs=free_lugs)
+                                  heel=not linear,free_lugs=free_lugs,tear=r["tear"])
                 delta = 10.*np.linalg.norm((expected-result)*dims,axis=1)
                 low = 10.*(result[used]@plane+height).min()
                 turns = valid & (((normals(result,f)*ref)@metric)<0.)

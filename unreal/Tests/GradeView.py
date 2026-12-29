@@ -69,7 +69,7 @@ def export(folder, wheels, out):
                 q = p+offset(p, r['drop'], r['tear'], 0., -1, r['flange'], axis, True,
                              r['shift'], r['angle'], r['arc'],heel=name=="after")
                 v = seated(p, q, plane, r['height'], r['drop'], r['flange'], -1,
-                           weight, lugs=lugs, first_down=axis, heel=name=="after")
+                           weight, lugs=lugs, first_down=axis, heel=name=="after", tear=r["tear"])
                 tyre = transform(v, r)
                 idx = used[np.argmin(tyre[used, 2])]
                 xyz, f, labels = [tyre], [faces], [np.zeros(len(faces), 'i')]

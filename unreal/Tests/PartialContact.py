@@ -28,7 +28,7 @@ def probe(root, model, side, poses):
         down = -n[[0, 2]]/np.linalg.norm(n[[0, 2]])
         q = p+offset(p, drop, row['tear'], 0., side, rim, down, True,
                      row['shift'], row['angle'], row['arc'],heel=True)
-        result = seated(p, q, n, h, drop, rim, side, row['weight'], lugs=lugs, heel=True)
+        result = seated(p, q, n, h, drop, rim, side, row['weight'], lugs=lugs, heel=True, tear=row["tear"])
         if not np.isfinite(result).all():
             raise ValueError('non-finite surface')
         before = normals(q, f)*ref
