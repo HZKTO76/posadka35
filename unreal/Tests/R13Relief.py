@@ -22,11 +22,13 @@ from TyreFootprint import normals
 
 
 def edges(v, faces, mask):
-    # One sector on either side of the cut. Match the two bevels by XYZ
+    # Two sectors on either side of the cut. Match the two bevels by XYZ
     # only for counting. Send the original render indices to the shader.
     f = faces[mask]
     e = f[:, [[0,1],[1,2],[2,0]]].reshape(-1,2)
-    e = e[(v[e,0].min(1)>22.5) & (np.abs(v[e,2]).max(1)<4.45)]
+    sector = (np.abs(np.degrees(np.arctan2(v[:,2],v[:,0])))<=15.001)
+    sector &= np.hypot(v[:,0],v[:,2])>22.5
+    e = e[sector[e].all(1)]
     groups = []
     for keep in (v[e,6] < -12.78999, v[e,6] > -12.60001):
         group = e[keep.all(1)]

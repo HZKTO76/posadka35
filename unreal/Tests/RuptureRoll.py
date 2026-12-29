@@ -107,7 +107,7 @@ def main():
     path = args.cut/'stock_samara_tyre_r.p35'
     v, f = mesh(path)
     # Both bevel densities keep the same critical tread edge.
-    if ((len(v),len(f)) not in ((34690,29504),(34750,29564)) or
+    if ((len(v),len(f)) not in ((34690,29504),(34918,29732)) or
             not np.array_equal(f[12486], [3192,3594,3595])):
         raise ValueError('wrong heel topology or slit')
     tags = np.frombuffer(path.read_bytes(), np.uint8, offset=24, count=len(v)*36)[35::36]
