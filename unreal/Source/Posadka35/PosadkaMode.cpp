@@ -1705,6 +1705,12 @@ void APosadkaMode::CheckWorld()
         Error = TEXT("Не загружен каталог наклеек мастерской");
         return;
     }
+    auto* TreeData=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Posadka/Textures/t_tree_cells.t_tree_cells"));
+    if (!TreeData || TreeData->GetSizeX()!=1024 || TreeData->GetSizeY()!=512)
+    {
+        Error=TEXT("Отсутствует таблица размещения деревьев либо изменён её размер");
+        return;
+    }
     // Молодёжная, конец дороги 151. Сначала опора на настоящей плитке,
     // затем объём кузова. Отсутствие коллизии всей улицы не означает успех.
     {
@@ -1757,6 +1763,10 @@ void APosadkaMode::CheckWorld()
             VerifySpruce(MoveTree);
             if (!Error.IsEmpty()) return;
         }
+        // Первой идёт ель №86 у крыши в уже загруженной плитке detail_96.
+        const auto& RoofTree=PosadkaTreePlacement::Roofs[0];
+        VerifySpruce({RoofTree.Kind,RoofTree.X,RoofTree.Y,RoofTree.Z,RoofTree.ToX,RoofTree.ToY,RoofTree.ToZ});
+        if (!Error.IsEmpty()) return;
         const auto* Pavement=FindModel(TEXT("city_96"));
         const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaMolodezhnaya),true,Car);
         const FCollisionObjectQueryParams Static(ECC_WorldStatic);
