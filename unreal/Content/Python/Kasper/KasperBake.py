@@ -289,7 +289,7 @@ def assemble(src, reference, *, melange=False):
     if not reference and not melange:
         import KasperMidface
         head, lid = KasperMidface.fit(head), KasperMidface.fit(lid)
-    follicles = head if not melange else None
+    follicles = head
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = fit_clothes(body, head)
@@ -301,6 +301,8 @@ def assemble(src, reference, *, melange=False):
             import KasperTension
             head, lid = KasperNeckline.throat(head), KasperNeckline.throat(lid)
             body = KasperNeckline.collar(KasperTension.fit(body))
+        import KasperProfile
+        head, lid = KasperProfile.fit(head, melange), KasperProfile.fit(lid, melange)
         body = KasperSkin.layout(body)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
@@ -329,7 +331,7 @@ def assemble(src, reference, *, melange=False):
         fringe, blink = KasperLashes.pair(head, lid)
     strands = []
     for group in ('scalp', 'brow', 'beard'):
-        layer = groom(bind if group == 'beard' else head, group, reference)
+        layer = groom(bind if group == 'beard' and not melange else head, group, reference)
         if melange and group in ('scalp', 'beard'):
             import KasperTrim
             layer = KasperTrim.fit(head, group, layer)

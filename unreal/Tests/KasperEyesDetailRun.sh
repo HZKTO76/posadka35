@@ -6,10 +6,12 @@ mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperEyesDetail.XXXXXXXX")
 echo "Output $d"
 base=ebee794ba66a6ef67f7653eba411126e244f4a43
-mkdir "$d"/{Red,Grey,Report,src}
+mkdir "$d"/{Red,Grey,Report,src,end}
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
+# Preserve the eye finish comparison before the later cheek and throat changes.
+git archive 50a44a84c8bd1d4ee445e35ce72eab62cf3523f9 Content/Python/Kasper | tar -xf - -C "$d/end"
 for name in Before After; do
-    src=Content/Python/Kasper
+    src=$d/end/Content/Python/Kasper
     if [[ $name == Before ]]; then src=$d/src/$src; fi
     python3 "$src/KasperBake.py" --seated --out "$d/$name"
     ln -s "../$name" "$d/Red/$name"
