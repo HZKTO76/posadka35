@@ -1,0 +1,4 @@
+view,x_cm,y_cm,z_cm,pitch_deg,yaw_deg,roll_deg,lens_mm,sensor_width_mm,sensor_height_mm,width_px,height_px,max_projection_error_px
+iris,34.7,11.4,167.0,-2.600946,-156.579268,0,234,36.0,20.508197,976,556,3.46e-05
+oblique,40.1,-22.8,167.3,-1.566624,140.796347,0,106,36.0,19.164927,958,510,1.288e-05
+aligned,105.0,4.02,170.8,-4.578819,-174.539339,0,66.8235,36.0,36.0,920,920,1.297e-05
