@@ -52,7 +52,8 @@ def report(left, right, out, fit=None):
         captions = ('ДО     /     Обычный взгляд', 'ПОСЛЕ     /     На объектив портретной камеры')
     elif fit in ('eyes-red', 'eyes-grey'):
         if fit == 'eyes-grey':
-            labels = dict(portrait='Портрет сидя', glasses='Брови и оправа', angle='Три четверти')
+            labels = dict(portrait='Портрет сидя', glasses='Очки крупным планом',
+                          open='Та же камера без очков', angle='Три четверти')
         else:
             labels = dict(open='Веки, брови и радужки', oblique='Внешний угол глаза',
                           closed='Смыкание век', aligned='По линии глаз', front='Анфас',

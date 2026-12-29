@@ -13,7 +13,7 @@ oblique = ((.401, .228, 1.673), (.146, .02, 1.664), 106, 958, 510)
 def render(args):
     grey = args.look == 'grey'
     if grey:
-        preview.VIEWS = dict(portrait=hero, glasses=eyes, angle=base['angle'])
+        preview.VIEWS = dict(portrait=hero, glasses=eyes, open=eyes, angle=base['angle'])
     else:
         preview.VIEWS = dict(open=eyes, oblique=oblique, closed=eyes, aligned=aligned,
                              front=base['front'], angle=base['angle'], profile=profile,
@@ -22,7 +22,7 @@ def render(args):
         args.views = list(preview.VIEWS)
     lamps = dict.fromkeys(preview.VIEWS, window)
     lamps.update(day=day, night=night, bay=workshop, aligned=day)
-    args.glasses_views = set(args.views) if grey else set()
+    args.glasses_views = (set(args.views)-{'open'}) if grey else set()
     preview.run(args, lamps)
 
 

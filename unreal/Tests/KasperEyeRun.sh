@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from unreal/. Set RENDER=1 to add sixteen Cycles comparisons.
+# Run from unreal/. Set RENDER=1 to add seventeen Cycles comparisons.
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p Saved
