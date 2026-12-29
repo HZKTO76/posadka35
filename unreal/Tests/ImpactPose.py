@@ -1,6 +1,8 @@
 """Из unreal/ — python3 -B Tests/ImpactPose.py. Сопоставляет положение
 разрыва из Crash и точку приложения силы к колесу из Tick. Без Chaos.
+С --band проверяет попадания краями балки при разных позах ступицы.
 """
+import argparse
 from pathlib import Path
 import os
 import subprocess
@@ -10,6 +12,9 @@ from ReleaseActor import extract
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--band", action="store_true")
+    args = parser.parse_args()
     root = Path("Source/Posadka35")
     header = (root / "PosadkaCar.h").read_text(encoding="utf-8")
     damage = (root / "PosadkaDamage.cpp").read_text(encoding="utf-8")
@@ -23,7 +28,7 @@ def main():
                           'bool bParked=false; ' + next(line for line in header.splitlines() if "void Crash(" in line))
     decl = header[header.index("    FPlane RimFloor["):header.index("    PosadkaDamage::Bodies Bodies;")]
     setup = setup.replace("// DECLARE", decl).replace("// STEP", extract())
-    probe = Path(__file__).with_suffix(".inl").read_text(encoding="utf-8")
+    probe = Path(__file__).with_name("BandPose.inl" if args.band else "ImpactPose.inl").read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as directory:
         file = Path(directory) / "Impact.cpp"
         file.write_text(setup+method+probe, encoding="utf-8")
