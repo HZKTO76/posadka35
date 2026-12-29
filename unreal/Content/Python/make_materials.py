@@ -1890,9 +1890,12 @@ def save(asset, stamp):
 RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
-def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False):
+def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False,
+                    fence=False):
     folder = HERO + "/Textures" if hero else TEXTURES
-    if hero:
+    if fence:
+        files = [source / (name + ".png") for name in ("FenceBase", "FenceNormal")]
+    elif hero:
         files = [source / (name + ".png") for names in HERO_MAPS.values() for name in names]
     else:
         files = sorted(p for p in source.glob("*") if p.is_file() and p.suffix.lower() == ".png")
@@ -1904,7 +1907,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         files = [file for file in files if file.stem in required]
     if not files:
         raise FileNotFoundError(f"Нет PNG для импорта в {source}")
-    if not hero and not workshop:
+    if not hero and not workshop and not fence:
         # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
         files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
     if forest:
@@ -1937,6 +1940,12 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         if name in spruce:
             preset = f"spruce-bc7-v1-{SPRUCE_CUT}-"
         data = file.read_bytes()
+        if fence:
+            channels = 6 if name == "FenceBase" else 2
+            if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
+                    struct.unpack_from(">IIBB", data, 16) != (2048, 1024, 8, channels)):
+                raise ValueError(f"{name} — ожидается PNG 2048×1024, тип {channels}")
+            preset = "fence-bc-v1-"
         if hero:
             preset = "hero-v1-"
             if (data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or len(data) < 26 or
@@ -1989,6 +1998,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             raise RuntimeError(f"Не удалось импортировать {expected}")
         texture = imported[0]
         normal = name.endswith("_n") if hero or workshop else name.startswith("n_")
+        if fence:
+            normal = name == "FenceNormal"
         compression = ue.TextureCompressionSettings
         # Исходные нормали имеют ось Y вверх. Инверсия G выполняется один
         # раз при сжатии в UE. Исходный PNG остаётся без изменений.
@@ -2008,6 +2019,13 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       power_of_two_mode=ue.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif fence:
+            # RGB в sRGB, линейная шероховатость в A. Высота панели занимает
+            # весь V, за нижнюю кромку не должны попадать тексели карниза.
+            configure(texture, compression_settings=compression.TC_NORMALMAP if normal else compression.TC_BC7,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=ue.TextureAddress.TA_WRAP, address_y=ue.TextureAddress.TA_CLAMP,
+                      do_scale_mips_for_alpha_coverage=False, lod_bias=0)
         elif workshop:
             border = ue.TextureAddress.TA_WRAP if name in WORKSHOP_SCANS + ("g_mineral", "g_concrete") else ue.TextureAddress.TA_CLAMP
             configure(texture, srgb=name in WORKSHOP_SRGB,
@@ -3324,6 +3342,84 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
     save(instance, stamp)
 
 
+FENCE = """
+// Encoded in alpha of the baked vertices, constant across each triangle.
+float sheet = step(.75,Role);
+float frame = step(.375,Role)-sheet;
+float zinc = step(.188,Role)-sheet-frame;
+float rubber = 1.-sheet-frame-zinc;
+float3 base = sheet*Pigment.rgb + frame*lerp(float3(.49,.49,.49),Pigment.rgb,.58)
+    + zinc*float3(.83,.85,.86) + rubber;
+float rough = sheet*(SheetRough+SourceRough-.45) + frame*(.53+.55*(SheetRough-.48))
+    + zinc*.34 + rubber*.79;
+// Oxidised and splashed areas have less specular metal showing through.
+float patina = smoothstep(.55,.81,SheetRough);
+float wet = saturate(Wetness)*(.62+.16*patina);
+FenceMetal = sheet*.30*(1.-patina) + frame*.33 + zinc*.94;
+FenceRough = clamp(lerp(rough,.10+.34*rough,wet),.10,.97);
+float relief = sheet+frame*.55+zinc*.20+rubber*.14;
+FenceNormal = normalize(float3(TangentNormal.xy*relief*(1.-.18*wet),max(.25,TangentNormal.z)));
+return saturate(Tint.rgb*base*(1.-wet*(.19-.15*FenceMetal)));
+"""
+
+
+def build_fence(source, rows, tools, weather, refresh):
+    # MI_79 по-прежнему обслуживает остальные ограды. Только новый профиль
+    # на двух плитках имеет развёртку и маркеры фурнитуры в альфе вершин.
+    paths = [source / "meshes" / (name + ".p35") for name in ("detail_15", "detail_34")]
+    if not any(path.exists() for path in paths):
+        return
+    for path in paths:
+        if not path.is_file() or 79 not in mesh_indices(path, rows):
+            raise ValueError(f"{path.name} — ожидается секция MI_79")
+    if rows[79]["type"] != "Surface" or rows[79]["roughness"] != .45:
+        raise ValueError("MI_79 — проверьте исходный материал ограды")
+    textures = import_textures(source.parent / "Python/Fence", tools, fence=True)
+    row = dict(rows[79], base="FenceBase", normal="FenceNormal")
+    name = "M_Fence"
+    stamp = "fence-v1-" + hashlib.sha256(FENCE.encode()).hexdigest()
+    parent = generated(f"{MATERIALS}/{name}", ue.Material)
+    if not parent or refresh or ASSETS.get_metadata_tag(parent, STAMP) != stamp:
+        if parent:
+            GRAPH.delete_all_material_expressions(parent)
+        else:
+            parent = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+            if not parent:
+                raise RuntimeError(f"Не удалось создать {name}")
+        configure(parent, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False, tangent_space_normal=True)
+        node, connect, output, _ = graph_helpers(parent)
+        sampler, prop = ue.MaterialSamplerType, ue.MaterialProperty
+        channel = ue.CustomMaterialOutputType
+        vertex = node(ue.MaterialExpressionVertexColor, -1280, -680)
+        base = node(ue.MaterialExpressionTextureSampleParameter2D, -1280, -440, parameter_name="BaseMap",
+                    texture=textures[row["base"]], sampler_type=sampler.SAMPLERTYPE_COLOR, const_coordinate=0)
+        normal = node(ue.MaterialExpressionTextureSampleParameter2D, -1280, -90, parameter_name="NormalMap",
+                      texture=textures[row["normal"]], sampler_type=sampler.SAMPLERTYPE_NORMAL, const_coordinate=0)
+        rough = node(ue.MaterialExpressionScalarParameter, -1280, 260,
+                     parameter_name="Roughness", default_value=.45)
+        wet = node(ue.MaterialExpressionCollectionParameter, -1280, 420,
+                   collection=weather, parameter_name="RoadWetness")
+        pins = dict(Tint=vertex, Role=vertex, Pigment=base, SheetRough=base, TangentNormal=normal,
+                    SourceRough=rough, Wetness=wet)
+        finish = node(ue.MaterialExpressionCustom, -650, -340, description="Fence weathering", code=FENCE,
+                      inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
+                      output_type=channel.CMOT_FLOAT3,
+                      additional_outputs=[configure(ue.CustomOutput(), output_name=k, output_type=width)
+                                          for k, width in (("FenceRough", channel.CMOT_FLOAT1),
+                                                           ("FenceMetal", channel.CMOT_FLOAT1),
+                                                           ("FenceNormal", channel.CMOT_FLOAT3))])
+        for key, value in pins.items():
+            connect(value, finish, key, "A" if key in ("Role", "SheetRough") else "")
+        output(finish, prop.MP_BASE_COLOR)
+        output(finish, prop.MP_ROUGHNESS, "FenceRough")
+        output(finish, prop.MP_METALLIC, "FenceMetal")
+        output(finish, prop.MP_NORMAL, "FenceNormal")
+        GRAPH.recompile_material(parent)
+        save(parent, stamp)
+    build_instance("Fence", row, parent, textures, tools, landscape="Fence")
+    ue.log("POSADKA_FENCE_OK instances=1")
+
+
 def build_spruce_bark(source, rows, textures, tools, weather, refresh):
     # MI_61 нужен также 10 плиткам декора. Только Bake трёх елей с новой
     # развёрткой выбирает MI_SpruceBark вместо общего экземпляра.
@@ -3441,6 +3537,7 @@ def main():
         return len(parents)
 
     material_count = build_set(TYPES, range(len(rows)))
+    build_fence(source, rows, tools, weather, refresh)
     if spruce:
         build_spruce_bark(source, rows, textures, tools, weather, refresh)
     if garage_path.exists():
