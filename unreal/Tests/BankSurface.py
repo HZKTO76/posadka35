@@ -64,7 +64,7 @@ def run(folder, model, side, partial, poses, fixed, shader, original, out):
         for phase,height,weight in states:
             q=shapes[int(weight>0.)]
             expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=angles[int(weight>0.)],
-                            heel=phase!="base",free_lugs=phase!="base",samara=model==3 and not partial)
+                            heel=phase!="base",free_lugs=phase!="base",samara=model==3 and not partial,tear=tear)
             cpd=[drop,tear,0.,side,rim,r["shift"],r["angle"],r["arc"],*([0.]*12),*plane,height,weight,
                  float(model==17),1.]
             result=(original if phase=="base" else shader)(v,cpd,up)
@@ -119,7 +119,7 @@ def landings(folder, model, side, trace, shader, out):
             q=p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,a['shift'],a['angle'],a['arc'],
                        heel=True,rebound=rebound)
             expected=seated(p,q,plane,height,drop*(1.-rebound),rim,side,weight,lugs=lugs,
-                            first_down=axis,heel=True,samara=model==3)
+                            first_down=axis,heel=True,samara=model==3,tear=1.)
             cpd=[drop,1.,0.,side,rim,a['shift'],a['angle'],a['arc'],*([0.]*12),
                  *panel,weight,float(model==17),1.,rebound]
             result=shader(v,cpd,up)

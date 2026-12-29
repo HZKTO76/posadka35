@@ -127,7 +127,7 @@ def summaries(rows):
                 yield result
 
 
-def run(cuts, guard, out, before, before_material, dxc):
+def run(cuts, guard, out, before, before_material, dxc, after_material=SOURCE):
     frames = read(guard)  # Also checks the matching 30/60 Hz presentation ticks.
     reference = read(before)
     if reference.keys() != frames.keys():
@@ -138,7 +138,7 @@ def run(cuts, guard, out, before, before_material, dxc):
     rows = []
     with ExitStack() as stack:
         old_shader = dispatch(stack, compile_contact(dxc, before_material), 65536)
-        shader = dispatch(stack, compile_contact(dxc, SOURCE), 65536)
+        shader = dispatch(stack, compile_contact(dxc, after_material), 65536)
         for model in (3, 17):
             for side in (-1, 1):
                 selected = ((k, r) for k, r in frames.items() if k[:2] == (model, side))
@@ -162,5 +162,6 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument('--before', type=Path, required=True)
     parser.add_argument('--before-material', type=Path, required=True)
+    parser.add_argument('--after-material', type=Path, default=SOURCE)
     parser.add_argument('--dxc', default=os.environ.get('DXC', 'dxc'))
     run(**vars(parser.parse_args()))

@@ -13,7 +13,7 @@ from PartialGrade import KEY, PROFILES, load, mesh, normals
 from TyreDispatch import compile_contact, dispatch
 
 
-def scan(root, shader, rows, model, side):
+def scan(root, shader, rows, model, side, reference=None):
     path = root/f"stock_{PROFILES[model]}_tyre_{'r' if side>0 else 'l'}.p35"
     vertices, faces = mesh(path)
     points = vertices[:, :3]
@@ -34,6 +34,8 @@ def scan(root, shader, rows, model, side):
         cpd = [r["drop"],r["tear"],0.,side,r["flange"],r["shift"],r["angle"],r["arc"],
                *([0.]*12),*plane,h,r["weight"],float(model==17),1.]
         result = shader(vertices,cpd,normal)
+        if reference is not None and not np.array_equal(result, reference(vertices,cpd,normal)):
+            raise ValueError(("partial tear vertex positions changed",key))
         n = normals(result*dims,faces)
         area = np.linalg.norm(n,axis=1)
         cosine = (n*ref).sum(1)/np.maximum(1.e-12,area)
@@ -50,7 +52,9 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
     cli.add_argument("--dxc", default="dxc")
-    cli.add_argument("--old", type=Path)
+    baseline = cli.add_mutually_exclusive_group()
+    baseline.add_argument("--old", type=Path)
+    baseline.add_argument("--unchanged-from", type=Path, help="Require matching vertices for every partial-tear pose")
     args = cli.parse_args()
     src = args.old or Path("Content/Python/make_materials.py")
     rows = load(args.root/"poses.csv")
@@ -60,9 +64,12 @@ def main():
     results = []
     with ExitStack() as stack:
         shader = dispatch(stack, compile_contact(args.dxc, src), 65536)
+        reference = None
+        if args.unchanged_from:
+            reference = dispatch(stack, compile_contact(args.dxc, args.unchanged_from), 65536)
         for model in (3,17):
             for side in (-1,1):
-                for row in scan(args.root,shader,rows,model,side):
+                for row in scan(args.root,shader,rows,model,side,reference):
                     out.writerow(row)
                     results.append(row)
                 sys.stdout.flush()
