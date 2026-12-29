@@ -18,12 +18,12 @@ def _unit(x):
     return x/n
 
 
-def _ring(part, shirt=False):
+def _ring(part, shirt=False, *, minimum=1465.):
     tri = part['triangles']
     if shirt:
         tri = tri[part['kind'][tri[:, 0]] == 1]
     t = part['positions'][tri].astype('f8')*1000 - [0., 0., 42.]
-    return t[(t[:, :, 1].min(1) < 1590) & (t[:, :, 1].max(1) > 1465)]
+    return t[(t[:, :, 1].min(1) < 1590) & (t[:, :, 1].max(1) > minimum)]
 
 
 def _hit(p, d, radius):

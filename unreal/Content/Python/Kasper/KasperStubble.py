@@ -4,9 +4,12 @@ from KasperCloth import _smooth
 from KasperGroom import _unit
 
 
-def build(head):
+def build(head, *, bind=None):
     # Sample by physical surface area. UV seams have no effect on coverage.
-    p = head['positions'].astype('f8')*1000.
+    # Keep the original follicles when the throat stretches with a garment.
+    # Otherwise even a tiny area change can move every hair on both cheeks.
+    source = head if bind is None else bind
+    p = source['positions'].astype('f8')*1000.
     f = head['triangles']
     a, b, c = p[f].transpose(1, 0, 2)
     cross = np.cross(b-a, c-a)
@@ -28,13 +31,23 @@ def build(head):
     q = np.sqrt(r)
     bary = np.column_stack((1.-q, q*(1.-t), q*t))
     root = np.sum(p[f[ids]]*bary[:, :, None], axis=1)
-    n = _unit(cross[ids])
     x, y, z = root.T
     # The goatee covers a tight inward fold. Keep the short hairs on
     # exposed skin rather than letting them grow into its opposite bank.
     exposed = (abs(x) > 36.) | (y > 1574.) | (y < 1544.)
-    ids, root, n, bary = (v[exposed] for v in (ids, root, n, bary))
+    ids, root, bary = (v[exposed] for v in (ids, root, bary))
     sweep, length, thick, light = (v[exposed] for v in (sweep, length, thick, light))
+    n = _unit(cross[ids])
+    lift = 0.
+    if bind is not None:
+        patch = head['positions'].astype('f8')[f[ids]]*1000.
+        root = np.sum(patch*bary[:, :, None], axis=1)
+        a, b, c = patch.transpose(1, 0, 2)
+        fitted = _unit(np.cross(b-a, c-a))
+        # Where the fold has bent the skin, sweep the hair away from
+        # the facing bank. The unmodified cheeks keep their exact curl.
+        lift = .48*_smooth(.01, .25, np.linalg.norm(fitted-n, axis=1))[:, None]
+        n = fitted
     number = len(ids)
     x, y, z = root.T
     side = np.sign(x)
@@ -42,7 +55,7 @@ def build(head):
     # around the beard. Embed only the very base of each triangular tip.
     fall = np.column_stack((side*(.10+.61*(sweep-.5)), -np.ones(number), .22*np.sin(.24*x)))
     tangent = _unit(fall-n*(fall*n).sum(1, keepdims=True))
-    growth = _unit(tangent+n*(.76+.30*light[:, None]))
+    growth = _unit(tangent+n*(.76+.30*light[:, None]+lift))
     span = (.53+.84*length)*(.79+.52*_smooth(68., 28., abs(x)))
     base = root-.035*n
     width = _unit(np.cross(growth, n))*(.044+.028*thick)[:, None]
