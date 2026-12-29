@@ -48,7 +48,7 @@ parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the 
 parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and streamed terrain near the spruces')
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
 parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
-parser.add_argument('--tree-clear',choices=('north','birch','block','herzen'),help='Compare building clearances at this location')
+parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fence15','fence34','shed99','bench5'),help='Compare tree placements at a roof or in a yard')
 parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
 parser.add_argument('--grass-sites',type=Path,help='Use final tree positions in the D1 meadow comparison')
@@ -244,7 +244,11 @@ if args.grass_sites:
     tree_sites=coordinates(args.grass_sites)
 for j,tile in enumerate(W['tiles']):
     center=np.array(tile['center'])/100.
-    if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
+    if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:
+        # Terrain at this garden fence is exported two tiles away.
+        if args.tree_clear=='fence15' and tile['mesh'] in ('city_5','city_17'):
+            place(D/'meshes'/(tile['mesh']+'.p35'),center[None],np.zeros(1),np.ones((1,3)))
+        continue
     for name in (tile['mesh'],tile['deco']):
         if not name: continue
         path=next(root/(name+'.p35') for root in (args.north/'After',args.porches,D/'meshes') if (root/(name+'.p35')).is_file())
@@ -289,7 +293,7 @@ if args.soil:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
     centers=[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None
-    lawn=meadow(args.meadow,D,W,place,centers,bool(args.grass_sites))
+    lawn=meadow(args.meadow,D,W,place,centers,bool(args.grass_sites),allow_empty=args.tree_clear=='fence34')
     if args.grass_sites:
         lawn['sites_sha256']=hashlib.sha256(args.grass_sites.read_bytes()).hexdigest()
 if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')

@@ -255,7 +255,7 @@ def ground(material,root,row,origin,path):
     return spacing,g.images
 
 
-def meadow(path,data,world,place,centers=None,grass=False):
+def meadow(path,data,world,place,centers=None,grass=False,allow_empty=False):
     plants=np.array(json.loads(path.read_bytes()))
     centers=centers or [(-1602.4032,-1235.6768),(-1602.73,-1235.97),(-1560.,-1263.5),(-1587.,-1206.)]
     if grass:
@@ -263,7 +263,7 @@ def meadow(path,data,world,place,centers=None,grass=False):
     limit=26. if grass else 18.
     distance=np.linalg.norm(plants[:,None,:2]-np.array(centers),axis=2)
     use=plants[distance.min(1)<=limit]
-    if len(plants)==0 or not len(use):raise ValueError('expected populated Flora export')
+    if len(plants)==0 or (not len(use) and not allow_empty):raise ValueError('expected populated Flora export')
     for i,name in enumerate(world['meadow']):
         p=use[use[:,6]==i]
         if len(p):place(data/'meshes'/(name+'.p35'),p[:,:3],p[:,3],p[:,[4,4,5]])
