@@ -17,6 +17,8 @@ from LandingTrace import load
 from RuptureRoll import SOURCE
 from TyreDispatch import compile_contact, dispatch
 from TyreFootprint import normals
+from TornContact import seated, tread_mask
+from TyreSurface import offset
 
 TICKS = (24, 25, 40, 80, 88, 160, 264)
 
@@ -37,10 +39,42 @@ def controls(shaders, v, side):
                 raise ValueError(('MT control changed', side, depth, i, abs(after-before).max()))
 
 
+def contact(r, car, side):
+    up = np.array([r['nx'],r['axis'],r['nz']])
+    scale = np.array([r['scale'],r['width'],r['scale']])
+    plane = up*scale
+    if not np.allclose(plane, [r['px'],r['py'],r['pz']]) or r['trail']!=(car==17):
+        raise ValueError(('unexpected tyre pose',car,side,r['tick']))
+    cpd = [r['drop'],r['tear'],r['cut'],side,r['flange'],r['shift'],r['angle'],r['arc']]
+    cpd += [r[k+str(i)] for i in range(4) for k in ('dent','site','span')]
+    cpd += [*plane,r['height'],r['weight'],r['trail'],1.]
+    return up, scale, plane, cpd
+
+
+def check_trail(v, lugs, side, r, plane, scale, before, after):
+    # Preserve bitwise comparison on the upright tyre, intact side and
+    # separate lug rows. Verify the folded outer shoulder against the CPU.
+    protected = lugs | (side*v[:,1] <= 7.)
+    if 10.23*abs(plane[1]) <= .2 or not r['weight']:
+        protected = np.ones(len(v),bool)
+    if not np.array_equal(before[protected],after[protected]):
+        raise ValueError(('unaffected MT vertices changed',side,r['tick']))
+    p = v[:,:3]
+    folds = [tuple(r[k+str(i)] for k in ('dent','site','span')) for i in range(4) if r['dent'+str(i)]]
+    q = p+offset(p,r['drop'],r['tear'],r['cut'],side,r['flange'],-plane[[0,2]],True,
+                 r['shift'],r['angle'],r['arc'],rim_folds=folds,heel=True)
+    expected = seated(p,q,plane,r['height'],r['drop'],r['flange'],side,r['weight'],
+                      lugs=lugs,heel=True,tear=r['tear'])
+    error = 10.*np.linalg.norm((after-expected)*scale,axis=1).max()
+    if not np.isfinite(error) or error>.1:
+        raise ValueError(('MT CPU mismatch',side,r['tick'],error))
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('cut', type=Path)
     cli.add_argument('before', type=Path)
+    cli.add_argument('--after',type=Path,help='replay a historical road-only change with exact MT controls')
     args = cli.parse_args()
     poses = {}
     for raw in csv.DictReader(sys.stdin):
@@ -55,25 +89,19 @@ def main():
     out.writerow('id side wet camber tick pressure drop_cm dent_cm weight before_mm after_mm max_motion_mm turns_before turns_after added'.split())
     with ExitStack() as stack:
         shaders = [dispatch(stack,compile_contact(os.environ.get('DXC','dxc'),path),65536)
-                   for path in (args.before,SOURCE)]
+                   for path in (args.before,args.after or SOURCE)]
         for car in (3,17):
             for side in (-1,1):
                 v, f = load(args.cut, car, side)
                 if car == 17:
                     controls(shaders, v, side)
+                    lugs = tread_mask(v,f,np.arange(len(v)))
                 for wet in (0,1):
                     for camber in (0,10,20):
                         for tick in TICKS:
                             key = car,side,wet,camber,tick
                             r = poses.pop(key)
-                            up = np.array([r['nx'],r['axis'],r['nz']])
-                            scale = np.array([r['scale'],r['width'],r['scale']])
-                            plane = up*scale
-                            if not np.allclose(plane, [r['px'],r['py'],r['pz']]) or r['trail']!=(car==17):
-                                raise ValueError(('unexpected tyre pose',key))
-                            cpd = [r['drop'],r['tear'],r['cut'],side,r['flange'],r['shift'],r['angle'],r['arc']]
-                            cpd += [r[k+str(i)] for i in range(4) for k in ('dent','site','span')]
-                            cpd += [*plane,r['height'],r['weight'],r['trail'],1.]
+                            up, scale, plane, cpd = contact(r, car, side)
                             a,b = [shader(v,cpd,up) for shader in shaders]
                             ref = normals(v[:,:3]*scale,f)
                             def turns(points):
@@ -84,7 +112,10 @@ def main():
                             added = (new & ~old).sum()
                             out.writerow([*key,r['air'],r['drop'],r['dent0'],r['weight'],*low,motion,
                                           old.sum(),new.sum(),added])
-                            if added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion):
+                            if car==17 and args.after is None:
+                                check_trail(v,lugs,side,r,plane,scale,a,b)
+                            strict = args.after is not None
+                            if added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion>(0. if strict else .08)):
                                 raise ValueError(('contact regression',key,low,added,motion))
     if poses:
         raise ValueError('unexpected series')
