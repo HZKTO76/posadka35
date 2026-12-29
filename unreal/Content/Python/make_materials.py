@@ -749,6 +749,26 @@ float2 buckle = float2(0.,0.);
     seat += crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 }
 float3 result = road.Seat(LocalCM,seat,DropCM*(1.-rebound),FlangeCM,TearSide,TreadUV.x,down);
+// Split tread compression. Keep the nominal 4 mm of rolling allowance
+// from swallowing the channels while the tyre still has travel. Map the
+// folded surface as one piece, including the cut lips and the MT blocks.
+// With under 9 mm between the chord and the lip, leave the bottomed-out
+// profile to the rim seat. Clearance and travel are in local centimetres.
+float travelCM = floorCM-FlangeCM;
+[branch] if (road.Heel && Stamped > .5 && PatchWeight > 0. && widest > .9 &&
+             FlangeCM > 18. && FlangeCM < 20. && travelCM > .9 && DropCM > 0.)
+{
+    float radial = length(road.N.xz);
+    float2 contactDown = -road.N.xz/max(.5,radial);
+    float gap = clamp(floorCM-road.Height/max(.5,radial),0.,.4);
+    float loadTread = smoothstep(.05,.25,PatchWeight)*smoothstep(.9,1.,widest)
+                    * smoothstep(0.,.06,DropCM)*smoothstep(.9,2.9,travelCM);
+    // Pin the bead and the first 3 mm above it. Retain a quarter of
+    // the allowance to keep a contact patch between adjacent vertices.
+    float reach = dot(LocalCM.xz+result.xz,contactDown);
+    float band = saturate((reach-FlangeCM-.3)/(travelCM-.3));
+    result.xz -= contactDown*(.75*gap*loadTread*band);
+}
 // CPD 30/31 point towards the pinch in rotating tyre space, in local cm.
 // Work on the already torn surface. The same map bends the cut lips,
 // threads and mould marks. No displacement below the bead or at the road.
