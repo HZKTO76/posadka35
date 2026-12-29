@@ -45,7 +45,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         support = 1.-parted
         if lugs is None:
             support += parted*flat_support
-            mask = wall > 7.
+            mask = np.ones(len(wall),bool) if tear < 1. else wall > 7.
         else:
             stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
             mask = (wall > 7.) & ~lugs
@@ -61,8 +61,14 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         bevel = np.where(ramp < .35, np.maximum(0.,ramp+.35)**2/1.4,
                          np.where(ramp > 3.65, 4.-np.maximum(0.,4.35-ramp)**2/1.4,ramp))
         corrected = gap+.006*support*smooth(0.,.25,weight)*band*bevel
+        if lugs is None and tear < 1.:
+            extra = max(0.,28.48-drop-height/max(.5,radial))
+            limit = max(0.,min(.50,28.48-drop-flange-.44))
+            gain = smooth(.05,.25,weight)*smooth(0.,.06,drop)*(1.-parted)
+            ease = max(0.,1.-abs(extra-limit)/.05)
+            corrected += gain*max(0.,min(extra,limit)-.0125*ease*ease)*smooth(0.,.05,extra)*smooth(0.,.08,limit)
         def push(d):
-            rolling = .125*width*free*np.maximum(0.,1.-abs(d)/width)**4
+            rolling = .125*width*free*(.5+.5*smooth(1.5,6.,wall[mask]))*np.maximum(0.,1.-abs(d)/width)**4
             slope = .002*(1.-parted)*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,d)
             return np.maximum(0.,d)+rolling+slope
         delta = push(corrected)-push(gap)
