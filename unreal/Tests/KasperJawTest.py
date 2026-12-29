@@ -16,6 +16,7 @@ from KasperContoursScan import _profiles
 from KasperGroomTest import hits
 from KasperSeatScan import _crossings
 from KasperSpecsTest import _clearance
+from KasperCurbTest import _linking
 
 
 def triangles(mesh):
@@ -53,7 +54,7 @@ class JawTest(unittest.TestCase):
         def sections(h):
             return _profiles(h['positions'].astype(float)*1000., h['triangles'])
         old = sections(self.old[0])
-        for head, _ in self.heads:
+        for grey, (head, _) in enumerate(self.heads):
             new = sections(head)
             fold = new['folds']['front_x0']
             self.assertTrue(.6 < fold['depth_below_chord_mm'] < 2.)
@@ -62,7 +63,11 @@ class JawTest(unittest.TestCase):
                 self.assertLess(v['degrees'], old['peak_turn'][k]['degrees'])
             for level in ('1560', '1580', '1600'):
                 delta = old['widths_mm_by_y'][level]-new['widths_mm_by_y'][level]
-                self.assertTrue(8. < delta < 27.)
+                if grey:
+                    self.assertTrue(8. < delta < 27.)
+                else:
+                    # The fourth portrait has fuller cheeks at mouth height.
+                    self.assertTrue(-6. < delta < -1.)
             print('Chin and under-ear width', fold, new['widths_mm_by_y']['1600'])
 
     def test_surface(self):
@@ -91,6 +96,12 @@ class JawTest(unittest.TestCase):
             chain = KasperCurb.build(head, body)
             self.assertEqual(len(_crossings(chain['positions'].astype(float)*1000., chain['triangles'])), 0)
             links = triangles(chain)
+            loops = chain['positions'].astype(float).reshape(112, 14, 6, 3).mean(2)*1000.
+            np.testing.assert_array_equal(np.abs(_linking(loops)), np.ones(112))
+            rings = links.reshape(112, -1, 3, 3)
+            gap = min(_clearance(rings[i-1], v, .4) for i, v in enumerate(rings))
+            print('Adjacent links gap (mm)', gap)
+            self.assertGreater(gap, .05)
             for skin in (head, shut):
                 gap = _clearance(links, triangles(skin), 1., vertex_edges=True)
                 self.assertGreater(gap, .05)

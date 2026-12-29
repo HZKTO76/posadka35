@@ -76,11 +76,11 @@ def _mesh(path, slopes):
     major, minor = .5*pitch+1.1, 2.35
     u, v = np.cos(phi)[:, None], np.sin(phi)[:, None]
     ring = (centres[:, None]+major*u*tangent[:, None]+minor*v*up[:, None]
-            +.39*(2.*u*v)*outer[:, None])
+            +.41*(2.*u*v)*outer[:, None])
     rim = _unit(minor*u*tangent[:, None]+major*v*up[:, None])
     roll = np.arange(6)[:, None]*2.*np.pi/6
     xyz = (ring[:, :, None]+.555*rim[:, :, None]*np.cos(roll)
-           +.24*outer[:, None, None]*np.sin(roll))
+           +.22*outer[:, None, None]*np.sin(roll))
     i = np.arange(xyz.size//3).reshape(xyz.shape[:-1])
     j, k = np.roll(i, -1, 1), np.roll(i, -1, 2)
     q = np.roll(j, -1, 2)

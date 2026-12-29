@@ -301,6 +301,9 @@ def assemble(src, reference, *, melange=False):
             layer = KasperTrim.fit(head, group, layer)
             if group == 'scalp':
                 layer = KasperWisps.fit(head, layer)
+        elif not reference and group == 'beard':
+            import KasperTuft
+            layer = KasperTuft.fit(head, layer)
         strands.append(layer)
     if not reference:
         import KasperStubble

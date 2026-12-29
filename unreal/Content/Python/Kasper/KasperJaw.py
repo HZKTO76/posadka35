@@ -40,6 +40,13 @@ def fit(head, melange=False):
     lateral *= outer*lower*ease(1629., 1580., y)
     scale = (10. if melange else 6.) + 2.2*ease(1562., 1600., y)
     carry = lateral*scale*(1.+.028*np.tanh(x/64.))
+    if not melange:
+        # Preserve the broader lower cheek on the standing portrait.
+        pad = outer*ease(56., 106., width)*ease(-50., 32., z)
+        pad *= ease(1518., 1560., y)*ease(1629., 1593., y)*ease(127., 59., z)
+        # Ease into the collar so the links can follow the neck.
+        pad *= .54+.46*ease(1535., 1598., y)
+        carry -= pad*(10.-1.1*np.tanh(x/64.))
     x -= np.sign(x)*carry
     z -= .23*carry*np.tanh((z-42.)/50.)
     # Redistribute the broad radial bend under the ear across the neck
