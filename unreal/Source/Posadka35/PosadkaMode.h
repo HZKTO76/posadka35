@@ -25,6 +25,7 @@
 #include "PosadkaLineup.h"
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
+#include "PosadkaStory.h"
 #include "PosadkaMode.generated.h"
 
 class SWidget;
@@ -68,6 +69,8 @@ public:
     TSharedPtr<FJsonObject> Data;
     UPROPERTY() APosadkaCar* Car = nullptr;
     UPROPERTY() APosadkaWalker* Walker = nullptr;
+    UPROPERTY(Transient) APosadkaWalker* Companion = nullptr;
+    bool CanBoard() const;
     FString Error, Route, Quality, Model;
     int32 Selection = 0, Variant = 0;
     PosadkaPursuit::Chase Pursuit;
@@ -104,8 +107,24 @@ public:
     bool bGarage = false, bMap = false;
     bool TakingShots() const { return bTakingShots; }
     PosadkaWeather::Climate Weather;
+    PosadkaStory::Campaign Story;
+    bool bStory=false;
+    FString StoryWarning;
+    double StoryDistance(PosadkaStory::Stop Destination) const;
+    FString StoryPoint() const;
 
 private:
+    bool bStoryPrimary=false,bStoryRehearsal=false,bStoryDriving=false;
+    UPROPERTY(Transient) ACameraActor* StoryCamera=nullptr;
+    TMap<FString,FVector2D> StoryPoints;
+    std::array<uint8_t,8> StoryDisk{};
+    bool ReadStory();
+    bool CheckStoryPair();
+    bool SaveStory();
+    void BeginStory();
+    void StoryCast();
+    bool TickStory(float Dt);
+    void EndStoryShot();
     bool bTakingShots=false;
     UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;
     TSharedPtr<FPosadkaShotRun> ShotRun;

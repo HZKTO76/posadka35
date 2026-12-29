@@ -1,0 +1,198 @@
+// Опциональная дорожная история для -PosadkaStory. Контрольные точки
+// относятся к общему делу, машина и её повреждения остаются в симуляции.
+#include "PosadkaStory.h"
+#include "PosadkaMode.h"
+#include "PosadkaTwoKeys.h"
+#include "PosadkaCar.h"
+#include "PosadkaWalker.h"
+#include "PosadkaHero.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/CameraTypes.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Dom/JsonValue.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+void APosadkaMode::BeginStory()
+{
+    using PosadkaStory::Stop;
+    bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
+    for (const auto& Entry:Data->GetArrayField(TEXT("poi")))
+    {
+        const auto& Object=Entry->AsObject();
+        const auto& P=Object->GetArrayField(TEXT("position"));
+        if (P.Num()>=2) StoryPoints.Add(Object->GetStringField(TEXT("id")),FVector2D(P[0]->AsNumber(),P[1]->AsNumber()));
+    }
+    for (Stop At:{Stop::Projector,Stop::Parts,Stop::Shop,Stop::Station,Stop::Paint,Stop::Square,Stop::Garage})
+    {
+        if (StoryPoints.Contains(UTF8_TO_TCHAR(PosadkaStory::PointId(At)))) continue;
+        bStory=false;
+        Error=TEXT("В карте Харовска нет точки маршрута «Два ключа»");
+        return;
+    }
+    if (!bStoryRehearsal && !ReadStory())
+    {
+        bStoryRehearsal=true;
+        StoryWarning=TEXT("Сохранение недоступно. Игра без записи.");
+    }
+    StoryCast();
+}
+
+void APosadkaMode::StoryCast()
+{
+    const bool bOther=Story.Lead==PosadkaStory::Hero::Utyug;
+    Car->Pilot->SetPartner(bOther);
+    if (IsValid(Walker))
+        if (auto* OnFoot=Walker->FindComponentByClass<UPosadkaHero>()) OnFoot->SetPartner(bOther);
+    if (IsValid(Companion))
+        if (auto* Waiting=Companion->FindComponentByClass<UPosadkaHero>()) Waiting->SetPartner(!bOther);
+}
+
+FString APosadkaMode::StoryPoint() const
+{
+    return UTF8_TO_TCHAR(PosadkaStory::PointId(Story.Place));
+}
+
+double APosadkaMode::StoryDistance(PosadkaStory::Stop Destination) const
+{
+    if (Destination==PosadkaStory::Stop::Start || Destination==PosadkaStory::Stop::End) return 0.;
+    const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(PosadkaStory::PointId(Destination)));
+    if (!Target || !Car) return -1.;
+    const auto P=Car->GetActorLocation();
+    return .01*FVector2D::Distance(FVector2D(P.X,P.Y),*Target);
+}
+
+void APosadkaMode::EndStoryShot()
+{
+    if (!bStoryDriving) return;
+    bStoryDriving=false;
+    Car->SetActorTickEnabled(true);
+    Driver->SetViewTarget(Car);
+}
+
+bool APosadkaMode::TickStory(float Dt)
+{
+    using PosadkaStory::Phase;
+    const bool bWasFramed=Story.Framed();
+    const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const bool bReset=Press(EKeys::PageDown) || Press(EKeys::R) || Press(EKeys::F6) ||
+        (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
+    const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
+    if (!bClear)
+    {
+        if (bWasFramed || Story.Mode==Phase::Brake) Story.Interrupt();
+        EndStoryShot();
+        return false;
+    }
+    PosadkaStory::Input In;
+    In.Metres=StoryDistance(Story.Place);
+    In.GarageMetres=StoryDistance(PosadkaStory::Stop::Garage);
+    In.SpeedKmh=(Walker ? Walker->GetVelocity() : Car->GetVelocity()).Size()*.036;
+    In.Press=Press(EKeys::Enter) && In.SpeedKmh<1.;
+    In.Skip=Press(EKeys::BackSpace);
+    In.Handbrake=Driver->IsInputKeyDown(EKeys::SpaceBar);
+    if (Story.Mode==Phase::Choice)
+        In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
+
+    const bool bSwap=Press(EKeys::Tab) && Story.Transfer(In.SpeedKmh,
+        !Walker || (IsValid(Companion) && CanBoard()),bClear,[this]()
+        {
+            if (!Walker) return true;
+            if (!Walker->HandOver(Companion,Driver)) return false;
+            Swap(Walker,Companion);
+            return true;
+        });
+    if (bSwap) StoryCast();
+    // В движении пробел остаётся реальным ручником. Успех требует
+    // фактической остановки по всем компонентам скорости.
+    // Тот же предел накопления, что у физики машины после паузы редактора.
+    const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
+    const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
+    if (bCheckpoint && !bStoryRehearsal && !SaveStory())
+    {
+        bStoryRehearsal=true;
+        StoryWarning=TEXT("Запись не удалась. Дальше без сохранения.");
+    }
+    if (!Story.Framed())
+    {
+        EndStoryShot();
+        return bWasFramed || bSwap;
+    }
+    if (!StoryCamera)
+    {
+        StoryCamera=GetWorld()->SpawnActor<ACameraActor>();
+        if (!StoryCamera)
+        {
+            Story.Interrupt();
+            StoryWarning=TEXT("Не удалось создать камеру сцены");
+            return true;
+        }
+        auto* Lens=StoryCamera->GetCameraComponent();
+        Lens->bConstrainAspectRatio=false;
+        Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
+    }
+    if (!bStoryDriving)
+    {
+        // Только на остановке. SetParked сбросил бы состояние подвески
+        // и спрятал водителя, поэтому приостанавливаем тик самого Pawn.
+        bStoryDriving=true;
+        Car->SetActorTickEnabled(false);
+    }
+    Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
+    const int Cut=PosadkaStory::Cut(Story.Time);
+    const auto Line=PosadkaStory::Dialogue(Story)[Cut];
+    const auto Frame=PosadkaStory::Frame(Line.Camera,(Story.Time-4.*Cut)*.25);
+    const auto T=Car->GetActorTransform();
+    const auto Aim=T.TransformPositionNoScale(FVector(Frame.AimX,Frame.AimY,Frame.AimZ));
+    auto Eye=T.TransformPositionNoScale(FVector(Frame.X,Frame.Y,Frame.Z));
+    FHitResult Hit;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaStoryShot),false,Car);
+    if (GetWorld()->SweepSingleByObjectType(Hit,Aim,Eye,FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionShape::MakeSphere(8.f),Query))
+    {
+        // У стены сохраняем внешний ракурс только если объектив ещё
+        // снаружи автомобиля. Иначе оставляем обычную игровую камеру.
+        Eye=Hit.Location;
+        const FVector Local=T.InverseTransformPositionNoScale(Eye);
+        if (Hit.bStartPenetrating || (FMath::Abs(Local.X)<222. && FMath::Abs(Local.Y)<101.))
+        {
+            Driver->SetViewTarget(Car);
+            return true;
+        }
+    }
+    StoryCamera->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
+    StoryCamera->GetCameraComponent()->SetFieldOfView(float(Frame.Fov));
+    if (Driver->GetViewTarget()!=StoryCamera) Driver->SetViewTarget(StoryCamera);
+    return true;
+}
+
+// Дополнение к -PosadkaSmoke -PosadkaStory. В штатном дымовом тесте
+// персонаж ещё не успел получить первый контакт с полом после спавна.
+bool APosadkaMode::CheckStoryPair()
+{
+    Walker=APosadkaWalker::Leave(Car,Driver,&Companion);
+    if (!Walker || !Companion || Walker==Companion || !Companion->HasHero()) return false;
+    StoryCast();
+    auto* const First=Walker;
+    auto* const Second=Companion;
+    const auto A=First->GetActorLocation(),B=Second->GetActorLocation();
+    if (FVector::Dist(A,B)<66. || !Walker->ToggleView()) return false;
+    for (int I=0;I<2;++I)
+    {
+        if (!Walker->HandOver(Companion,Driver)) return false;
+        Swap(Walker,Companion);
+        if (!Story.Swap(0.,true,true)) return false;
+        StoryCast();
+        if (Driver->GetPawn()!=Walker || Companion->GetController() || !Walker->ThirdPerson() ||
+            !First->GetActorLocation().Equals(A,.1) || !Second->GetActorLocation().Equals(B,.1)) return false;
+    }
+    if (Walker!=First || Story.Lead!=PosadkaStory::Hero::Tsarev || !TryReturn(true) ||
+        Walker || Companion || Driver->GetPawn()!=Car || !Car->DriverVisible()) return false;
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_STORY_PAIR_OK"));
+    return true;
+}
