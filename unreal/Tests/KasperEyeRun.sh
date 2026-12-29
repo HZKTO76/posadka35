@@ -13,7 +13,7 @@ d=$(mktemp -d "${KASPER_TMP:-Saved}/${suite}Test.XXXXXXXX")
 echo "Output $d"
 mkdir -p "$d/Red/Pairs" "$d/Grey/Pairs" "$d/src" "$d/stand"
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
-# Preserve the historical before/after topology. KasperNeckRun.sh tests the live red shirt.
+# Preserve the historical before/after topology. KasperLidRun.sh tests the live red shirt.
 variant=90001d10856fb052d5b0758901c32b8e0508b1b9
 if [[ $fit == eyes ]]; then variant=$eyes; fi
 mkdir "$d/variant"

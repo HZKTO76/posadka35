@@ -5,12 +5,15 @@ export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperNeckTest.XXXXXXXX")
 echo "Output $d"
-mkdir "$d/Pairs" "$d/src"
+mkdir "$d/Pairs" "$d/src" "$d/end"
 base=90001d10856fb052d5b0758901c32b8e0508b1b9
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
 "${CXX:-g++}" -std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic Tests/KasperFocus.cpp -o "$d/KasperFocus"
+# The moving eyelid fit adds four P35H vertices. Keep the garment-only
+# comparison on its original exports, including the previous blink normals.
+git archive 2d291b3fde7fdf1d11a2fc6e6e6bf9d44a265e84 Content/Python/Kasper | tar -xf - -C "$d/end"
 for name in Before After; do
-    code=Content/Python/Kasper
+    code=$d/end/Content/Python/Kasper
     if [[ $name == Before ]]; then code=$d/src/$code; fi
     m=$d/$name
     python3 "$code/KasperBake.py" --seated --out "$m"
