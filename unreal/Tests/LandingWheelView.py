@@ -60,7 +60,7 @@ def export(out, flex, cutter, before, after):
                                 scale=scale, height=r['height'])
 
 
-def render(out, wheels, brakes):
+def render(out, wheels, brakes, contact=False):
     import bpy
     from mathutils import Vector
     from ArchView import build, finish, normal, sections
@@ -92,6 +92,12 @@ def render(out, wheels, brakes):
         camera.ortho_scale = .748
         focus = Vector((0.,0.,.274))
         eye.location = focus+Vector((-.53,1.72,.215))
+        if contact:
+            # TreadSeat exports the same loaded mesh with two shader versions.
+            camera.ortho_scale = .268
+            scene.render.resolution_y = 460
+            focus = Vector((-.095, .013, .060))
+            eye.location = focus+Vector((-.91,1.60,.215))
         eye.rotation_euler = (focus-eye.location).to_track_quat('-Z','Y').to_euler()
         for at,power,span,rgb in [((.36,.65,1.),24.,.66,(1.,.82,.67)),
                                   ((-.55,.33,.49),12.,.48,(.62,.74,1.)),
@@ -124,4 +130,5 @@ def render(out, wheels, brakes):
 
 
 if __name__ == '__main__':
-    {'export':export,'render':render}[sys.argv[1]](*map(Path,sys.argv[2:]))
+    from functools import partial
+    {'export':export,'render':render,'contact':partial(render,contact=True)}[sys.argv[1]](*map(Path,sys.argv[2:]))

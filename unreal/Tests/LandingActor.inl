@@ -10,6 +10,12 @@ static void WheelPose(APosadkaCar& Car,FVector Pos,int Tick)
     const auto& C=T.Carcass[0];
     const auto Body=Car.RoadRotation().Quaternion();
     const auto& Hub=Car.Wheels[0]->pose;
+    // LandingWheelView and TreadSeat zero CPD 8..19 and 28..31.
+    // Fail if this landing starts to dent the rim or pinch the casing.
+    for (float Value:T.RimProfile(0))
+        if (Value!=0.f) throw std::runtime_error("wheel export needs a rim profile");
+    if (C.SecondTear!=0. || Car.bArchPressed[0])
+        throw std::runtime_error("wheel export needs another tear or arch pressure");
     auto& Surface=*Car.TornWheel[0];
     auto& P=Surface.Pose;
     P.Rotation=Body*Hub.GetRotation();
