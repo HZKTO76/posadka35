@@ -1,0 +1,27 @@
+{
+  "index": 2374,
+  "camera_xyz_m": [
+    -1216.8378102479903,
+    718.2208444662673,
+    2.5049689038803633
+  ],
+  "crop_xyxy_px": [
+    1071,
+    122,
+    1437,
+    258
+  ],
+  "crop_pixels": 49776,
+  "delta_48": 4060,
+  "renderer": "Blender Cycles 4.3.2",
+  "width": 1440,
+  "samples": 48,
+  "registered": [
+    6701,
+    7704
+  ],
+  "sha256": {
+    "Before": "13bb3bd08d526df2c9d0be967365871ec7d1e3012cf3339a0d697d1561f02f96",
+    "After": "fc8bb79fccaa1e9b1ffab9dec46d9abd0593d8ec1e2d296bdb3f3e1b4b833175"
+  }
+}
