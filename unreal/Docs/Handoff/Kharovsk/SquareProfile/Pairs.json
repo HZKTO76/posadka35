@@ -1,0 +1,386 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -198.0,
+    -104.0,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "joint": {
+      "eye": [
+        9.819999694824219,
+        2.740000009536743,
+        0.6200000047683716
+      ],
+      "target": [
+        9.520000457763672,
+        1.4900000095367432,
+        0.36500000953674316
+      ],
+      "lens_mm": 43.0,
+      "fill_m": [
+        9.977265357971191,
+        2.8579490184783936,
+        0.882108747959137
+      ],
+      "watts": 12.022671699523926,
+      "disc_m": 0.5766391754150391
+    },
+    "ramp": {
+      "eye": [
+        3.319999933242798,
+        2.7200000286102295,
+        1.0850000381469727
+      ],
+      "target": [
+        5.25,
+        1.6799999475479126,
+        0.6150000095367432
+      ],
+      "lens_mm": 32.0,
+      "fill_m": [
+        3.589062213897705,
+        2.9217967987060547,
+        1.5334373712539673
+      ],
+      "watts": 35.191802978515625,
+      "disc_m": 0.9865620732307434
+    },
+    "access": {
+      "eye": [
+        4.230000019073486,
+        4.769999980926514,
+        2.240000009536743
+      ],
+      "target": [
+        4.579999923706055,
+        0.8999999761581421,
+        0.7200000286102295
+      ],
+      "lens_mm": 32.0,
+      "fill_m": [
+        4.730700492858887,
+        5.1455254554748535,
+        3.0745010375976562
+      ],
+      "watts": 121.86859130859375,
+      "disc_m": 1.835902214050293
+    }
+  },
+  "meshes": {
+    "city_5": {
+      "sha256": "bf9b59f9900d3ea4e1a5793079d3dd4d9408321c979a3a0f2139efdffc0c36a1",
+      "instances": 1,
+      "triangles": 39441
+    },
+    "detail_5": {
+      "sha256": "fedd38a99069f1900c226dbf46afbe532cb60c1e07e09405bc1e0ab05f447d29",
+      "instances": 1,
+      "triangles": 124357
+    },
+    "city_11": {
+      "sha256": "741edfcba379933ca9976c3f0d4f8779cda3e55279f2f48aebb98f3650ca247f",
+      "instances": 1,
+      "triangles": 22614
+    },
+    "detail_11": {
+      "sha256": "fad14c046be92664d06fd2a46b1b2e3cbdec010c4a4e7cf632e3955e7b845afb",
+      "instances": 1,
+      "triangles": 74296
+    },
+    "city_12": {
+      "sha256": "62286a71ba19001da4b6608e2baa76e469fb17fd5fa95199909bd827cdaa2064",
+      "instances": 1,
+      "triangles": 26726
+    },
+    "detail_12": {
+      "sha256": "631a5d6b1710ccf417050e9ee39ce809acd3b12965b4bf3498a053be03c24b36",
+      "instances": 1,
+      "triangles": 41458
+    },
+    "city_13": {
+      "sha256": "7aa5b9c6d90e1aa453159f28a0d3c0a634548e80eb6f0b148fd2b141445df7f3",
+      "instances": 1,
+      "triangles": 11093
+    },
+    "detail_13": {
+      "sha256": "e20a81bb00f96e7838d5c0aae8ecd5b76b57f6aa0201ad7fb72b8ab98d334f0d",
+      "instances": 1,
+      "triangles": 24001
+    },
+    "city_14": {
+      "sha256": "2442ceb135f6ffe12ae5018c0301a96cecdfc5f98f3d00ae8434616363fe2de7",
+      "instances": 1,
+      "triangles": 16797
+    },
+    "detail_14": {
+      "sha256": "051d0ad0d744fe440b16853df030b39f6c8510508fd83ea13e1a0c0926851fbc",
+      "instances": 1,
+      "triangles": 75082
+    },
+    "detail_15": {
+      "sha256": "babb4a3ca1271a8e6c48be1c8b2989edaa05eacbe5e0f4e4fdec843714cf226b",
+      "instances": 1,
+      "triangles": 128648
+    },
+    "city_16": {
+      "sha256": "3c2a138958e4f8a7c373f39b3c77bbb632731830b669b2226fe0daf77a931246",
+      "instances": 1,
+      "triangles": 30334
+    },
+    "detail_16": {
+      "sha256": "5329182495153041677a21b9a5b2503cdc2fabb3b947043ce74ad35f57903067",
+      "instances": 1,
+      "triangles": 98638
+    },
+    "city_59": {
+      "sha256": "b03ea3d82205ebe30f54015a5b1154032af4dc05b67d1597d053ad44a85c46c4",
+      "instances": 1,
+      "triangles": 36644
+    },
+    "detail_59": {
+      "sha256": "f6975639786d02b2c4d1f636b9f9fe009fe29d76b707604a1e3747e80a6573a9",
+      "instances": 1,
+      "triangles": 108365
+    },
+    "nature_0": {
+      "sha256": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+      "instances": 17,
+      "triangles": 1224
+    },
+    "nature_1": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 8,
+      "triangles": 576
+    },
+    "nature_3": {
+      "sha256": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+      "instances": 7,
+      "triangles": 42
+    },
+    "nature_6": {
+      "sha256": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+      "instances": 27,
+      "triangles": 43767
+    },
+    "nature_7": {
+      "sha256": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+      "instances": 11,
+      "triangles": 17831
+    },
+    "nature_5": {
+      "sha256": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+      "instances": 24,
+      "triangles": 38904
+    },
+    "nature_2": {
+      "sha256": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+      "instances": 5,
+      "triangles": 30
+    },
+    "nature_9": {
+      "sha256": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+      "instances": 3,
+      "triangles": 32628
+    },
+    "nature_8": {
+      "sha256": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+      "instances": 2,
+      "triangles": 21600
+    },
+    "nature_10": {
+      "sha256": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+      "instances": 2,
+      "triangles": 21212
+    },
+    "tuft_0": {
+      "sha256": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+      "instances": 1617,
+      "triangles": 316932
+    },
+    "tuft_1": {
+      "sha256": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+      "instances": 1633,
+      "triangles": 320068
+    },
+    "tuft_2": {
+      "sha256": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+      "instances": 1707,
+      "triangles": 337986
+    },
+    "tuft_3": {
+      "sha256": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+      "instances": 1342,
+      "triangles": 265716
+    },
+    "tuft_4": {
+      "sha256": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+      "instances": 431,
+      "triangles": 386176
+    },
+    "tuft_5": {
+      "sha256": "9b1a5eac576c0b09d719a69963f218bc33a7aa57c88ca83cca5ea269165da218",
+      "instances": 120,
+      "triangles": 4800
+    }
+  },
+  "grass_limit_m": [
+    55,
+    55,
+    55,
+    55,
+    100,
+    30
+  ],
+  "tree_limit_m": 93.0,
+  "width": 720,
+  "samples": 22,
+  "seed": 205,
+  "mi62_clip": 0.33,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.15,
+  "trees": {},
+  "fixed": {},
+  "walk": {
+    "roots": {
+      "15/nature_5/6": [
+        -209.70000000000002,
+        -66.5,
+        -0.12275000000000001
+      ],
+      "15/nature_5/10": [
+        -210.4,
+        -99.5,
+        0.06987
+      ],
+      "15/nature_5/12": [
+        -210.8,
+        -136.8,
+        1.00033
+      ],
+      "15/nature_5/43": [
+        -210.3592,
+        -86.83709999999999,
+        -0.00756
+      ],
+      "15/nature_5/44": [
+        -212.9278,
+        -92.6735,
+        -0.08351000000000001
+      ],
+      "15/nature_9/3": [
+        -175.6302,
+        -93.3397,
+        1.03155
+      ],
+      "15/nature_6/15": [
+        -215.4,
+        -121.2,
+        0.40886000000000006
+      ],
+      "15/nature_6/34": [
+        -215.82840000000002,
+        -141.6001,
+        0.95938
+      ],
+      "15/nature_8/4": [
+        -211.28209999999999,
+        -60.491899999999994,
+        -0.1796
+      ],
+      "15/nature_10/4": [
+        -165.3528,
+        -136.6547,
+        2.01704
+      ]
+    },
+    "sites": "ec6f515a97fa7be8d03eeeec5c978bc9ad36e95fe1dec03a0586b85a9d076793",
+    "moves": null,
+    "lookup": "526f298b614ec871dc14d4def1fd48ddc7f5f88d088e2dcb2ce1829018ca9192",
+    "tufts": 6850,
+    "flora": "c8e384c14f9177f83881a73f0345de78fb86c23639e83acd8e628a454d833360",
+    "shrubs": "12b0ce0fa33582d8bf9bcdb798e80f41be10eb14d670f970d50e05c47b8d5ff9"
+  },
+  "mi78": {
+    "t_295b4205ee744e3f.png": "295b4205ee744e3f32a9fa32521dc12e51c4d78ef93ef51678075ad7839773b5",
+    "n_442532093aa25f16.png": "442532093aa25f167fcc25231fa6d42f490fbce5bd6fd60467ae105a4c13a725",
+    "t_65219d393c46ea54.png": "65219d393c46ea5400013aec14be39efa7e855922c00ff01d29f2ab9c34c586f",
+    "n_3d184ea80ccfca8c.png": "3d184ea80ccfca8c78c8d88aced62734bf37617a7ddf0126f65464f7826a29d6",
+    "t_683620995e58d9d9.png": "683620995e58d9d9c24a5e3b4d8443f3ac5659ed5c6a1220b9a62ed68c70aee9",
+    "n_e7de36a6626aa2d1.png": "e7de36a6626aa2d1e5828d0073730276f6b26913cbf659ca27bc0a3907ee929e"
+  },
+  "grass_union_xy_m": [
+    [
+      -220,
+      -78
+    ],
+    [
+      -202,
+      -131
+    ]
+  ],
+  "stages": {
+    "Before": {
+      "city_15": {
+        "sha256": "970de51cc8e2f4e071a8a25728516184cbcb5b58896d1631400a2af6ece18ad1",
+        "instances": 1,
+        "triangles": 66409
+      },
+      "triangles": 2734395
+    },
+    "After": {
+      "city_15": {
+        "sha256": "ddcf377788f84e52c84cf9cc520baafd541f4265c3bffd418644b902996aba0c",
+        "instances": 1,
+        "triangles": 67237
+      },
+      "triangles": 2735223
+    }
+  },
+  "triangles": [
+    2734395,
+    2735223
+  ],
+  "output_sha256": {
+    "Before/Before_joint.jpg": "6b3f2c5c52af0f2988f60bb240aaf7083f27b1fc1a4117aeea57a074290073ee",
+    "Before/Before_ramp.jpg": "92be9b098039f0315a02f536bb741761834f0eb212261b7a8f4603e8b6b52ee6",
+    "Before/Before_access.jpg": "d9f32f7c5b1b664ff481f16d9c75e346aab775b6d7ce366579786df8c48de4a1",
+    "After/After_joint.jpg": "d07dcabc4c944a8bf9bfd2c2e6cd6d343e8b51be9c50d924b675dad2a67c1e8c",
+    "After/After_ramp.jpg": "84e9d4a8c70452a8322ca6ec6cd1aed7febf6e21f24252cadb90ee8333a24bb1",
+    "After/After_access.jpg": "b610391ee3c65df650329cfa56b581f4c9728929df9fd3601e7aba384450607a",
+    "Paving.jpg": "3e308c477d8e625d4ce771c5e4b390fa4e20824e756e6a8379ce380396a5e585"
+  },
+  "decoded_rgb_sha256": {
+    "Before/Before_joint.jpg": "fb3caeaae41d50e935ee0df12bf34e1d3918b4f4529fc6eaabf3097c220d7619",
+    "Before/Before_ramp.jpg": "4f4b6105a97d564f9875e7af9fe0f0c0c79fab8a4e1fbfc41ac40c1d19041449",
+    "Before/Before_access.jpg": "62d62c9f2be25629937fa1cccbf91fc29074f6e79bea356cfab2594bfba87085",
+    "After/After_joint.jpg": "5c70d372b7affcf5e53cf5734e734d160ccf2738e9afa0088fb42fcc55e5cf41",
+    "After/After_ramp.jpg": "974e3bb9128bc8abcbdfbfd1032f6923171c752b430c75ca8868266abdf1d994",
+    "After/After_access.jpg": "d10be2b0c87108c06a8a33b9963473b5d1c76349db07f0b899ecc74a3d51903c"
+  }
+}
