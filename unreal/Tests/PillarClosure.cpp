@@ -140,11 +140,11 @@ int main(int Argc,char** Argv)
     }
     // За углом 0,44 рад в работу вступает ограничитель открытия.
     // У правой двери он не должен нагружать только нижнюю петлю.
-    for (double H:{.09,.18})
+    for (double H:{0.,.09,.18})
     {
         const auto L=Run(*Car,-1,"door",.8052,.76,-.42,16.,H,1);
         const auto R=Run(*Car, 1,"door",.8052,.76,-.42,16.,H,1);
-        Check(L[2]>.44 && L[1]>L[0],"hinge load distribution");
+        Check(L[2]>.44 && (!H || L[1]>L[0]),"hinge load distribution");
         for (int I=0;I<3;++I) Check(std::abs(L[I]-R[I])<.001,"asymmetric hinge or angle");
     }
 }

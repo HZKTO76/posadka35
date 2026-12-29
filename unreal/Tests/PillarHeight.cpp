@@ -188,7 +188,7 @@ int main(int Argc,char** Argv)
           "latch_mps,lower_hinge_mps,upper_hinge_mps\n";
     int Runs=0,Frames=0;
     double WorstMM=0.,NodeMM=0.;
-    for (char Section:{'A','B'}) for (int Speed:{3,7,12})
+    for (char Section:{'A','B'}) for (int Speed:{3,7,12,16})
     {
         Group Left[2];
         for (int Side:{-1,1})
@@ -220,8 +220,8 @@ int main(int Argc,char** Argv)
                     }
                     WorstMM=std::max({WorstMM,std::abs(A.UpperMM-B.UpperMM),std::abs(A.LeafMM-B.LeafMM)});
                 }
-                // Достаточно повторить ограниченные опоры справа при 7 м/с.
-                if (!K || Speed!=7) continue;
+                // Достаточно повторить ограниченные опоры справа при 7 и 16 м/с.
+                if (!K || (Speed!=7 && Speed!=16)) continue;
                 for (int Hz:{30,60})
                 {
                     const auto Replay=Run(*Car,Section,Side,Speed,Site,Half,Hz);

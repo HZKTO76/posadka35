@@ -308,7 +308,7 @@ struct Panel
         Rate+=Closing*Lever*(Swinging && Facing>0. ? -1.:1.);
         // После открытия момент на ограничителе распределяется в тех же
         // долях, что удар по петлям. Сторона машины задаёт знак поворота.
-        Twist=Band ? (Upper-Lower)/(Upper+Lower) : Boot ? std::clamp(P.X,-.8,.8) : Side;
+        Twist=Boot ? std::clamp(P.X,-.8,.8) : (Upper-Lower)/(Upper+Lower);
         Kick=Boot ? Vec{P.X*Closing*.14,.12*Closing,-.09*Closing} :
                     Vec{Side*.09*Closing,.042*Closing,.14*N.Z*Closing};
         if (Swinging)
