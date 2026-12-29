@@ -330,7 +330,9 @@ if (AnchorAlpha < .5)
 TYRE_CONTACT = r"""
 float4 depths = float4(RimDentCM,RimDentCM2,RimDentCM3,RimDentCM4);
 bool bent = any(depths > 0.);
-[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && !bent) return float3(0.,0.,0.);
+float2 arch = float2(ArchX,ArchZ);
+bool pressed = any(arch != 0.);
+[branch] if (DropCM <= 0.0 && TearAmount <= 0. && BeadShift == 0. && !bent && !pressed) return float3(0.,0.,0.);
 // On a grade the carcass must start bending towards the road normal
 // as the puncture opens. On reinforced heels blend over the first quarter of
 // contact; Seat still applies the pressure-dependent load throughout.
@@ -682,7 +684,23 @@ float2 buckle = float2(0.,0.);
     }
     seat += crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 }
-return road.Seat(LocalCM,seat,DropCM*(1.-rebound),FlangeCM,TearSide,TreadUV.x,down);
+float3 result = road.Seat(LocalCM,seat,DropCM*(1.-rebound),FlangeCM,TearSide,TreadUV.x,down);
+// CPD 30/31 point towards the pinch in rotating tyre space, in local cm.
+// Work on the already torn surface. The same map bends the cut lips,
+// threads and mould marks. No displacement below the bead or at the road.
+[branch] if (pressed)
+{
+    float2 normal = arch*rsqrt(max(1.e-12,dot(arch,arch)));
+    float span = max(1.,28.48-FlangeCM-.5);
+    float2 q = LocalCM.xz+result.xz;
+    float t = saturate((dot(q,normal)-FlangeCM-.5)/span);
+    float free = smoothstep(1.,5.,floorCM-bottom)*smoothstep(.10,.60,t);
+    // Peak travel <= 40% of the span. The quadratic ramp leaves at
+    // least 20% of the original tread depth, even against a locked wheel.
+    result.xz -= arch*(free*t*t);
+    result.y += (LocalCM.y+result.y)*(.042*free*16.*t*t*(1.-t)*(1.-t)*length(arch)/(.4*span));
+}
+return result;
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2842,7 +2860,7 @@ return float2(SourceRough, SourceMetal);""",
                 pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                   parameter_name=key, default_value=0., use_custom_primitive_data=True,
                                   primitive_data_index=index) if stock else no_plane)
-            for index, key in enumerate(("SecondTearAmount", "SecondTearAngle"), 28):
+            for index, key in enumerate(("SecondTearAmount", "SecondTearAngle", "ArchX", "ArchZ"), 28):
                 pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                  parameter_name=key, default_value=0., use_custom_primitive_data=True,
                                  primitive_data_index=index)
