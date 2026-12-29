@@ -265,8 +265,10 @@ def report(opt,world,trees,xyz,depth,owners,pick,contacts,road_gap):
     check(touch.sum()<=57 and low.sum()<=53,'new trunk conflict count')
 
 
-def configure():
+def configure(walk=False):
     cli = argparse.ArgumentParser(description=__doc__)
+    if walk:
+        cli.add_argument('--before-walk',action='store_true',help='replay pitch stage before C3')
     for name,default in [('out','Saved/SoilCheck'),('near','Saved/SpruceCollar/Final/Near'),
                          ('train','Saved/PrecisionFinal/P5'),('station','Saved/DoorKit/Combined/After'),
                          ('north','Saved/North/After'),('porches','Saved/Porches/g++-out/After'),

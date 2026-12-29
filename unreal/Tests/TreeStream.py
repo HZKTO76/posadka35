@@ -49,7 +49,7 @@ int main()
 """
 
 
-def replay(world,opt,trees,old):
+def replay(world,opt,trees,old,before_walk=False):
     rows = [(j,g['mesh'],i,*r) for j,t in enumerate(world['tiles']) for g in t['foliage']
             for i,r in enumerate(g['instances'])]
     north = [int(world['tiles'][r[0]]['deco']==NORTH) for r in rows]
@@ -59,7 +59,7 @@ def replay(world,opt,trees,old):
         exe = Path(tmp)/'Forest.exe'
         subprocess.run([os.getenv('CXX','g++'),'-std=c++20','-O2','-Wall','-Wextra','-Werror',
                         '-ISource/Posadka35','-x','c++','-','-o',exe],
-                       input=CHECK,text=True,check=True)
+                       input=CHECK.replace("::Place","::ClearPitch") if before_walk else CHECK,text=True,check=True)
         result = subprocess.check_output([exe],input=inp,text=True)
     changes = np.fromstring(result,sep=' ').reshape(-1,5)
     disabled = {rows[int(i)][:3] for i,flag,*_ in changes if not flag}
@@ -80,11 +80,14 @@ def replay(world,opt,trees,old):
     shrubs = positions(read_moves('ShrubMoves.csv'))
     check(len(shrubs)==6 and all(key[1] in ('nature_0','nature_1') and key in moved and
           np.array_equal(moved[key],value) for key,value in shrubs.items()),'wrong shrub placements')
-    requested = {**roofs,**yard,**branches}
+    walk = {} if before_walk else positions(read_moves('WalkMoves.csv'))
+    check(before_walk or set(walk)=={(4,'nature_10',0),(4,'nature_8',54),(4,'nature_6',2),(4,'nature_6',14),(4,'nature_9',50),(4,'nature_10',54)},
+          'unexpected path corrections')
+    requested = {**roofs,**yard,**branches,**walk}
     check(len(branches)==4,'missing four branch movements')
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==48 and len(ids)==len(requested)==36,'unexpected changes')
+    check(len(rows)==84922 and len(moved)==48+len(walk) and len(ids)==len(requested)==36+len(walk),'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
     roof_ids = [i for i in ids if trees[i][:3] in roofs]
     return applied,ids,roof_ids
@@ -221,14 +224,14 @@ def residual(scene,opt,trees,xyz,ids):
 
 
 def main():
-    opt = configure()
+    opt = configure(walk=True)
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     trees,old = objects(world,opt)
     omitted = excluded()
     keep = [k for k,r in enumerate(trees) if r[:3] not in omitted]
     trees,old = [trees[k] for k in keep],old[keep]
     check(len(trees)==50878,'unexpected pitch population')
-    xyz,ids,roof_ids = replay(world,opt,trees,old)
+    xyz,ids,roof_ids = replay(world,opt,trees,old,opt.before_walk)
     scene = list(files(opt,world))
     baseline = roofscan(opt,scene,trees,old)
     changed = roofscan(opt,scene,trees,xyz)

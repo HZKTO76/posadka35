@@ -172,7 +172,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=opt.out) as folder:
         for name in ('BranchMoves','TreeMoves','YardMoves','ShrubMoves'):
             shutil.copyfile(run/(name+'.csv'),Path(folder)/(name+'.csv'))
-        xyz,_,_=replay(world,SimpleNamespace(out=Path(folder)),trees,old)
+        xyz,_,_=replay(world,SimpleNamespace(out=Path(folder)),trees,old,before_walk=True)
     sites=coordinates(opt.sites)
     lookup={t[:3]:(*t[:3],*pt,*t[-2:]) for t,pt in zip(trees,xyz)}
     check(all(np.allclose(t[3:6],sites[world['tiles'][t[0]]['deco'] or f'tile_{t[0]}',t[1],t[2]],
