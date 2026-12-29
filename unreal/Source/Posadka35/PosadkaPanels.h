@@ -768,6 +768,8 @@ struct Spark
     double X=0,Y=0,Z=0,Vx=0,Vy=0,Vz=0,Life=0,Heat=0;
     bool AtWheel=false;
     double RoadZ=0.;
+    bool AtBody=false;
+    double SlopeX=0.,SlopeY=0.;
 };
 class Rack
 {
@@ -799,6 +801,8 @@ private:
     } Free[Count];
     double Age=0;
     unsigned Seed=35,Cursor=0;
+    unsigned SlideSeed=35,SlideCursor=0;
+    double SlideLife=0.;
     int ModelId=0;
     double Debris=0.,Pending=0.;
     Vec Source{},Direction{},Rubbing{};
@@ -1065,10 +1069,24 @@ private:
             if (!P.Moving && !P.Grounded) P.RestingOn=Stable;
         }
     }
-    double Random()
+    static void Scatter(Spark& S,Vec Location,Vec V,double Work,bool AtWheel,unsigned& State,bool Sliding=false)
     {
-        Seed=Seed*1664525u+1013904223u;
-        return (Seed>>8)*(1./16777216.);
+        const auto Random=[&State]()
+        {
+            State=State*1664525u+1013904223u;
+            return (State>>8)*(1./16777216.);
+        };
+        const double Speed=1.+Random()*std::min(6.,Work*.56);
+        // Для нового источника явно задаём порядок выборок и на MSVC.
+        // Старые эффекты сохраняют порядок своего компилятора.
+        Vec D;
+        if (Sliding)
+        {
+            const Vec ScatterDir{Random()-.5,.69*Random(),Random()-.5};
+            D=V*(.23+.59*Random())+ScatterDir*Speed;
+        }
+        else D=V*(.23+.59*Random())+Vec{Random()-.5,.69*Random(),Random()-.5}*Speed;
+        S={Location.Z,-Location.X,Location.Y,D.Z,-D.X,D.Y,.075+.24*Random(),.61+.39*Random(),AtWheel,Location.Y};
     }
     void Emit(Vec Location,Vec V,double Work,bool AtWheel=false)
     {
@@ -1076,10 +1094,38 @@ private:
         for (int K=0;K<BurstCount;++K)
         {
             auto& S=Sparks[Cursor++%Sparks.size()];
-            const double Speed=1.+Random()*std::min(6.,Work*.56);
-            const Vec D=V*(.23+.59*Random())+Vec{Random()-.5,.69*Random(),Random()-.5}*Speed;
-            S={Location.Z,-Location.X,Location.Y,D.Z,-D.X,D.Y,.075+.24*Random(),.61+.39*Random(),AtWheel,Location.Y};
+            Scatter(S,Location,V,Work,AtWheel,Seed);
             Debris=std::max(Debris,S.Life);
+        }
+    }
+    void StepParticles(double Dt,double BaseZ)
+    {
+        SlideLife=std::max(0.,SlideLife-Dt);
+        for(auto& S:Sparks) if(S.Life>0.)
+        {
+            S.Life-=Dt;
+            S.Heat*=std::max(0.,1.-2.5*Dt);
+            S.Vz-=12.*Dt;
+            S.X+=Dt*S.Vx; S.Y+=Dt*S.Vy; S.Z+=Dt*S.Vz;
+            if (S.AtBody) S.RoadZ+=Dt*(S.SlopeX*S.Vx+S.SlopeY*S.Vy);
+            const double Floor=(S.AtWheel || S.AtBody) ? S.RoadZ : BaseZ+.012;
+            if (S.Z<Floor)
+            {
+                S.Z=Floor;
+                if (S.AtBody)
+                {
+                    const double Approach=S.Vz-S.SlopeX*S.Vx-S.SlopeY*S.Vy;
+                    // Потери на слабых повторных касаниях зависят от
+                    // скорости сближения, а не от числа подшагов.
+                    const double Norm2=1.+S.SlopeX*S.SlopeX+S.SlopeY*S.SlopeY;
+                    S.Heat*=1.-.42*std::min(1.,Approach*Approach/Norm2);
+                    const double Bounce=-1.32*std::min(0.,Approach)/Norm2;
+                    S.Vx-=S.SlopeX*Bounce;
+                    S.Vy-=S.SlopeY*Bounce;
+                    S.Vz+=Bounce;
+                }
+                else { S.Vz*= -.32; S.Heat*=.58; }
+            }
         }
     }
 public:
@@ -1089,6 +1135,56 @@ public:
     void ScrapeRim(double X,double Y,double RoadZ,double Vx,double Vy,double Level)
     {
         if (Level>0.) Emit({-Y,RoadZ+.012,X},{-.45*Vy,.32,.45*Vx},Level,true);
+    }
+    // Скользящая кромка кузова. Запоминаем локальную плоскость в момент
+    // контакта, иначе перевёрнутый кузов увлекает частицы под асфальт.
+    void ScrapeBody(double X,double Y,double Z,double Vx,double Vy,double Vz,
+                    double Nx,double Ny,double Nz,double Level,
+                    double EdgeX=0.,double EdgeY=0.,double EdgeZ=0.)
+    {
+        if (!(Level>0. && Nz>.60)) return;
+        // Отдельная последовательность не сдвигает искры дисков и обломков.
+        // Пропускаем их живые слоты. При переполнении гасим лишнюю порцию.
+        int Left=std::clamp(int(Level*1.6),1,8);
+        for (unsigned K=0;K<Sparks.size() && Left>0;++K)
+        {
+            auto& S=Sparks[SlideCursor++%Sparks.size()];
+            if (S.Life>0.) continue;
+            Scatter(S,{-Y,Z,X},{-.48*Vy-.55*Ny,.48*Vz+.55*Nz,.48*Vx+.55*Nx},Level,false,SlideSeed,true);
+            // Между сводом и полотном крупица уходит вдоль металла
+            // к открытому краю. Перенаправляем часть нормальной скорости,
+            // не прибавляя энергии и не выбрасывая искры в салон.
+            if (EdgeX!=0. || EdgeY!=0. || EdgeZ!=0.)
+            {
+                const double Speed=std::hypot(S.Vx,S.Vy,S.Vz);
+                const double Up=Nx*S.Vx+Ny*S.Vy+Nz*S.Vz;
+                const double Bias=.72*Speed;
+                const double Dx=S.Vx-Up*Nx+EdgeX*Bias;
+                const double Dy=S.Vy-Up*Ny+EdgeY*Bias;
+                const double Dz=S.Vz-Up*Nz+EdgeZ*Bias;
+                const double Along=Speed/std::max(.001,std::hypot(Dx,Dy,Dz));
+                S.Vx=Dx*Along;
+                S.Vy=Dy*Along;
+                S.Vz=Dz*Along;
+            }
+            S.AtBody=true;
+            S.SlopeX=-Nx/Nz;
+            S.SlopeY=-Ny/Nz;
+            SlideLife=std::max(SlideLife,S.Life);
+            --Left;
+        }
+    }
+    // Когда панели спят, искры не должны будить решатель и его историю контактов.
+    void StepBodySparks(double Dt)
+    {
+        if (SlideLife>0.) StepParticles(Dt,0.);
+    }
+    void ClearBodySparks()
+    {
+        for (auto& S:Sparks) if (S.AtBody) S={};
+        SlideCursor=0;
+        SlideSeed=35;
+        SlideLife=0.;
     }
     ClipFlight Fragments;
     PosadkaDamage::Field Wear;
@@ -1100,7 +1196,7 @@ public:
         Bodies.clear();
         Wear.ClearScratches();
         Fragments.Reset();
-        Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
+        Sparks={}; Pending=Debris=0.; Seed=SlideSeed=35; Cursor=SlideCursor=0; SlideLife=0.;
         Age=0.;
         Trails={};
         LastSeat={};
@@ -1159,14 +1255,14 @@ public:
         const bool CheckRest=World && HasDebris() && Moved(F);
         if (!Active())
         {
-            if (!CheckRest) return;
+            if (!CheckRest) { StepBodySparks(Dt); return; }
             // После отъезда от кучи не пересобираем оболочки на каждом
             // шаге. Предел покрывает полудиагональ машины и всей панели.
             bool Near=false;
             for (const auto& P:Parts)
                 if (P.Axis.Mode==3 && ((P.RestingOn&(1u<<Count)) || (F.Place()-P.Position).Squared()<25.))
                     { Near=true; break; }
-            if (!Near) { Previous=F; return; }
+            if (!Near) { Previous=F; StepBodySparks(Dt); return; }
         }
         if (World && (!HasDebris() || CheckRest)) Previous=F;
         if (World && !World->Flat() && Dt<=1./30.) SweepLeaves(*World,F,Dt);
@@ -1183,15 +1279,7 @@ public:
             else Pending=std::min(Pending*.86,4.);
         }
         Debris=std::max(0.,Debris-Dt);
-        for(auto& S:Sparks) if(S.Life>0.)
-        {
-            S.Life-=Dt;
-            S.Heat*=std::max(0.,1.-2.5*Dt);
-            S.Vz-=12.*Dt;
-            S.X+=Dt*S.Vx; S.Y+=Dt*S.Vy; S.Z+=Dt*S.Vz;
-            const double Floor=S.AtWheel ? S.RoadZ : F.Z+.012;
-            if(S.Z<Floor) { S.Z=Floor; S.Vz*= -.32; S.Heat*=.58; }
-        }
+        StepParticles(Dt,F.Z);
         std::shared_ptr<Snapshot> Capture;
         const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));
         const double StepTime=std::min(Dt,.5)/N;
