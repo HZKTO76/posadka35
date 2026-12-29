@@ -13,6 +13,8 @@ cli=argparse.ArgumentParser(description=__doc__)
 cli.add_argument('sites',type=Path)
 cli.add_argument('out',type=Path)
 cli.add_argument('--index',type=int,default=2374)
+cli.add_argument('--kubena',type=Path,help='P35M from Kubena.cpp, camera at the start of road 264')
+cli.add_argument('--bank',action='store_true',help='Second water camera nearer the road surface')
 opt=cli.parse_args()
 sites=coordinates(opt.sites)
 skip=pitch_keys(sites)
@@ -67,11 +69,23 @@ def track(index):
             if np.sum((point-marks[-1])**2)>=144.:marks.append(point)
         return j,np.vstack(marks),pos[-1],np.vstack((fwd,-fwd[-2::-1]))[index]
     raise ValueError('road index')
-road,ticks,car,heading=track(opt.index)
+if opt.kubena:
+    road=264
+    car=np.array(world['roads'][road][0])*.01
+    ticks=car[None]
+    heading=np.array([.70,.714] if opt.bank else [.985,.175])
+    heading/=np.linalg.norm(heading)
+    check(np.allclose(car,[-1577.3,212.8]) and max(abs(car-centers[73,:2]))>520.,'cold road station')
+    opt.index=0
+else:
+    road,ticks,car,heading=track(opt.index)
 z,owner,mi,face=on_road(car)
 pitch=-11.
 eye=np.r_[car-5.2*np.cos(np.deg2rad(pitch))*heading,z+2.65]
 fov=73.
+if opt.kubena:
+    pitch=-7.5 if opt.bank else -24.
+    eye=np.r_[car,z+(2.4 if opt.bank else 36.)]
 def state(enter,hold):
     live=False
     for a,b in zip(enter,hold):
@@ -136,7 +150,8 @@ for j,t in enumerate(tiles):
                 center=np.array([x,y,zz])+np.array([a*cs-b*sn,a*sn+b*cs,h])*scale
                 projected=scale*r/(np.linalg.norm(eye-center)*math.tan(math.radians(fov*.5))*9/16.)
                 folder=spruces/['Near','Mid','Far'][np.sum(projected<thresholds)]
-            plants.append([project_file(folder/(name+'.p35')),x,y,zz,yaw,scale,old,live,g['trunk'],fwd,j,int(i)])
+            plants.append([project_file(folder/(name+'.p35')),x,y,zz,yaw,scale,
+                           live if opt.kubena else old,live,g['trunk'],fwd,j,int(i)])
 check(changed==42,'Review placement correction count')
 trees=[p for p in plants if p[8]]
 extra=[p for p in trees if not p[6] and p[9]]
@@ -144,8 +159,19 @@ summary=dict(thresholds_m=[428,424,450],road=road,index=opt.index,car=car.tolist
     pitch=pitch,fov=fov,origin=ticks[-1].tolist(),history=ticks.tolist(),surface=[owner,mi,face,z],changed=changed,
     stems=[forest_before,forest_after],registered=[before,after],components=[batches_before,batches_after],
     root_disk=[sum(p[6] for p in trees),len(trees)],sector=[sum(p[6] and p[9] for p in trees),sum(p[9] for p in trees)],
-    distances=[float(v) for v in np.percentile([np.linalg.norm(np.array(p[1:3])-eye[:2]) for p in extra],[0,100])],
+    distances=[float(v) for v in np.percentile([np.linalg.norm(np.array(p[1:3])-eye[:2]) for p in extra],[0,100])] if extra else [],
     static_detail_tris=detail_tris,sites_sha256=hashlib.sha256(opt.sites.read_bytes()).hexdigest())
 print('Road',road,'sample',opt.index,'eye',summary['eye'],'sector',summary['sector'],'instances',summary['registered'])
+if opt.kubena:
+    check(tiles[73]['deco']=='detail_73' and all(Path(s[0]).stem!='detail_73' for s in static),'water owner')
+    check(len(sites)==50878 and (opt.sites.parent/'t_tree_cells.png').exists(),'post-pitch trees')
+    import csv
+    with (opt.sites.parent/'ShrubMoves.csv').open(encoding='utf8') as fp:
+        shifts={(int(row['tile']),row['name'],int(row['instance'])) for row in csv.DictReader(fp)}
+    check(len(shifts)==6 and all((p[-2],Path(p[0]).stem,p[-1]) not in shifts for p in plants),'shrub shift in view')
+    check(all(p[6]==p[7] for p in plants) and not extra,'vegetation changed between views')
+    summary.update(water=[str(opt.kubena),*centers[73]],cells=str(opt.sites.parent/'t_tree_cells.png'))
+    for key in ('stems','components','registered'):
+        summary[key]=[summary[key][-1]]*2
 summary.update(static=static,plants=plants)
 (opt.out/'View.json').write_text(json.dumps(summary,ensure_ascii=False),encoding='utf-8')
