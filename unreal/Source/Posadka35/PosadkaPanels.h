@@ -1578,6 +1578,20 @@ private:
                         T.Spread=8.*Fade(5.-Fold,2.5)*Fade(.24+A.Shift.Z,.24)*Fade(18.2-T.Pull,9.2);
                     }
                     T.Load=I==1 ? Fade(9.-Stroke,3.) : Fade(4.-Stroke,2.);
+                    if (ModelId==3 && I!=1)
+                    {
+                        // Стойка может отскочить раньше, чем расправится
+                        // ниша. Учитываем и остаточное смятие перед шиной.
+                        const double Crush=-Shared.At(T.Rest+Point{33.,0.,0.}).X;
+                        T.Load=Fade(4.-std::max(Stroke,.30*Crush),2.);
+                        // 2114. Нижнее перо уходит под облицовку. Сначала
+                        // работает полка, затем при повороте крыла вокруг
+                        // стойки добавляется поперечный ход по радиусу шины.
+                        // Первые 2 см выбирают зазор до подкрылка.
+                        const double Arc=28.48*std::abs(Fit.Sheet.Forward.X);
+                        const double Reach=6.+std::clamp(Arc-2.,0.,5.);
+                        T.Pull=std::max(T.Pull,Reach*Fade(10.-Stroke,7.));
+                    }
                     T.Cos=std::cos(A.Toe);
                     T.Sin=std::sin(A.Toe);
                     T.Radius=28.48*PosadkaLineup::WheelScale(Id);
@@ -1593,7 +1607,7 @@ private:
         const double T=std::clamp(1.-Distance/Span,0.,1.);
         return T*T*(3.-2.*T);
     }
-    static Point ClearTyre(int I,const Contact& Fit,Point P,Point D)
+    Point ClearTyre(int I,const Contact& Fit,Point P,Point D) const
     {
         const auto& T=Fit.Wheels[P.Y>0. ? 1 : 0];
         if (T.Load<=0. || std::abs(P.Y)<36.) return D;
@@ -1623,6 +1637,9 @@ private:
             const double Unseated=Fit.Joined ? 0. : Fade(18.2-T.Pull,9.2);
             Stop=std::min(Radius+5.5+4.5*Unseated,T.Radius+13.5+10.5*Unseated);
         }
+        // Загнутая боковая полка 2114 перекрывает край арки. Нужна
+        // поправка на переход от узлов поля к касательной протектора.
+        if (ModelId==3 && I==1) Stop+=4.;
         const double Depth=Stop-X*U-Z*H;
         if (Depth<=0.) return D;
         const double Weight=T.Load*Fade(9.-Depth,7.)*Width*Fade(std::sqrt(X*X+Z*Z)-T.Radius-3.,19.);
@@ -1811,14 +1828,14 @@ private:
             const double Side=I==6 ? -1. : 1.;
             const auto& Opening=Cut[ModelId];
             const double Along=P.X-100.*Opening.Front;
-            // Длины изгиба оценены по вырезам P35M. Для профиля ДПС
+            // Длины изгиба оценены по вырезам P35M. У 2114 и ДПС
             // упор в стойку действует и при отрыве бампера. У остальных
             // уцелевшая верхняя опора остаётся у пояса. У Tico загиб
             // начинается выше короткого нижнего пера арки.
             const double Lap=ModelId==6 ? Fade(Along-8.,25.) :
                 Fade(Along,ModelId==12 ? 10. : 21.);
             double Lower=1.;
-            if (ModelId!=6 && !Fit.Joined)
+            if (ModelId!=6 && ModelId!=3 && !Fit.Joined)
                 Lower=Fade(std::max(79.,100.*Opening.Belt-20.)-P.Z,20.);
             else if (ModelId==15)
                 Lower=Fade(64.-P.Z,20.);
@@ -1850,9 +1867,9 @@ public:
     }
     const PosadkaDamage::Field& Foundation(const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Buffer) const
     {
-        if (ModelId==6)
+        if (ModelId==6 || ModelId==3)
         {
-            // Штатный передок двух вариантов ДПС (профиль 6).
+            // Колёсная ниша 2114 и двух вариантов ДПС на базе 2110.
             // Шина нагружает нижнюю часть стойки, пока свободный край
             // крыла скользит поверх внешней панели. Положение колеса
             // берём из исходного поля до поправки, как и в AtStrut.
@@ -1862,7 +1879,7 @@ public:
             double Load[2]{};
             for (int J=0;J<2;++J)
             {
-                const auto H=Axle[J]=PosadkaDamage::StockHub(6,J);
+                const auto H=Axle[J]=PosadkaDamage::StockHub(ModelId,J);
                 const auto D=PosadkaDamage::AtStrut(Shared,J,PosadkaDamage::StrutSite(J,H));
                 Center[J]=H+Point{D.Shift.X,D.Shift.Y,0.};
                 // Передняя полка может войти в шину и при малом ходе
@@ -1870,8 +1887,18 @@ public:
                 const double Crush=-Shared.At(H+Point{33.,0.,0.}).X;
                 Load[J]=Fade(4.-std::max(D.Shift.Length(),.30*Crush),3.);
             }
-            if (!(Load[0]>0. || Load[1]>0.)) return Shared;
-            if (!Buffer.Overlay(Shared,{X+32.,0.,58.},{112.,100.,58.},[&](Point P,Point V)
+            const bool Loaded=Load[0]>0. || Load[1]>0.;
+            PosadkaDamage::Field SheetGrid;
+            const bool Shield=ModelId==3 && HasLive(1) && Parts[1].Axis.Mode<2 &&
+                BuildLive(1,Shared,SheetGrid);
+            if (!Loaded && !Shield) return Shared;
+            const auto Cover=Shield ? Parts[1].Local(1) : Pose{};
+            const Point CenterBox=Loaded ? Point{X+32.,0.,58.} : Point{191.,0.,28.};
+            const Point Extent=Loaded ? Point{112.,100.,58.} : Point{39.,94.,29.};
+            // При обратном ходе стойки проверяем ориентацию ячеек
+            // под нижним фартуком, на отбортовке и за кромками дверей.
+            const Point Protect=ModelId==3 && Loaded ? Point{76.,85.,56.} : Point{};
+            if (!Buffer.Overlay(Shared,CenterBox,Extent,[&](Point P,Point V)
             {
                 const int J=P.Y>0. ? 1 : 0;
                 const double W=Load[J]*Fade(X-P.X-5.,48.)*Fade(P.X-X-5.,32.)*
@@ -1882,9 +1909,10 @@ public:
                     const auto Edge=Pin+Shared.At(Pin);
                     const double Height=Edge.Z-Center[J].Z;
                     // Задняя касательная, скруглённая по высоте.
-                    // Запас на загиб стойки и интерполяцию 4 см.
+                    // Запас на загиб стойки и интерполяцию 4 см у 2110, 6 см у 2114.
                     const double Rear=Center[J].X-Radius+Height*Height/(2.*Radius);
-                    V.X-=W*std::clamp(Edge.X-Rear+4.,0.,14.);
+                    const double Margin=ModelId==3 ? 6. : 4.;
+                    V.X-=W*std::clamp(Edge.X-Rear+Margin,0.,10.+Margin);
                 }
                 // Подкрылок опирается на протектор. У двери продолжаем
                 // использовать ход стойки. Спереди сминается свес за
@@ -1895,50 +1923,49 @@ public:
                 if (Support>0.)
                 {
                     auto Stop=Center[J]-Axle[J];
-                    const double Forward=std::max(0.,A.X-30.);
+                    const double Forward=std::max(0.,A.X-(ModelId==3 ? 32. : 30.));
                     Stop.X-=std::min(.83*Forward,std::max(0.,Stop.X-V.X));
                     Stop.X-=4.*Fade(A.X+21.,22.);
+                    // При смещении ступицы 2114 внутрь плечо шины подгибает
+                    // переднюю стенку ниши вперёд и к мотору. Зазор подкрылка
+                    // 2 см, после него нагрузка растёт с боковым ходом.
+                    if (ModelId==3)
+                    {
+                        const double Pinch=6.*Fade(5.-(J ? -Stop.Y : Stop.Y),3.);
+                        const double Shoulder=Pinch*Fade(32.-A.X,22.);
+                        Stop.X+=Shoulder;
+                        Stop.Y-=(J ? 1. : -1.)*Shoulder;
+                    }
                     // Полка уходит под наружный лист. Часть поперечного
                     // и вертикального хода каркаса остаётся в складке.
                     Stop.Y+=.20*(V.Y-Stop.Y)-(J ? 8.:-8.)*Fade(-A.X,24.);
                     Stop.Z=.20*V.Z;
                     V=V+(Stop-V)*Support;
                 }
+                // Нижний щиток 2114 остаётся за загнутой облицовкой.
+                // После её отрыва продолжает работать только упор колеса.
+                if (Shield)
+                {
+                    const double Across=std::abs(P.Y);
+                    const double Weight=Fade(37.-Across,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
+                    if (Weight>0.)
+                    {
+                        const auto Q=P+SheetGrid.At(P);
+                        const auto T=Cover.Origin*100.+Cover.Apply({-Q.Y,Q.Z,Q.X});
+                        const auto Gap=Point{T.Z,-T.X,T.Y}-P-V;
+                        const double Angle=.38+.80*Fade(74.-Across,27.);
+                        const Point N{std::cos(Angle),std::copysign(std::sin(Angle),P.Y),0.};
+                        // При складывании усилителя оставляем место под
+                        // толщину загнутого борта. В покое смещения нет.
+                        const double Limit=std::min(4.2,Gap.Length());
+                        V=V+N*(Weight*std::min(0.,Gap.Dot(N)-Limit));
+                    }
+                }
                 return V;
-            })) return Shared;
+            },Protect)) return Shared;
             return Buffer;
         }
         if (!HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
-        if (ModelId==3)
-        {
-            // У 2114 за загнутыми углами облицовки находятся нижний
-            // щиток и поддон. Ограничиваем выход наружу по нормали
-            // к углу после поворота бампера. Тангенциальный ход свободен.
-            // После ограничения объёма положение листа меняется. Считаем
-            // зазор до конечной формы, включая сжатие в соседних ячейках.
-            PosadkaDamage::Field SheetGrid;
-            if (!BuildLive(1,Shared,SheetGrid)) return Shared;
-            const auto Cover=Parts[1].Local(1);
-            if (!Buffer.Overlay(Shared,{191.,0.,28.},{39.,94.,29.},[&](Point P,Point V)
-            {
-                const double Y=std::abs(P.Y);
-                const double W=Fade(37.-Y,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
-                if (W>0.)
-                {
-                    const auto Q=P+SheetGrid.At(P);
-                    const auto T=Cover.Origin*100.+Cover.Apply({-Q.Y,Q.Z,Q.X});
-                    const auto Gap=Point{T.Z,-T.X,T.Y}-P-V;
-                    const double Angle=.38+.80*Fade(74.-Y,27.);
-                    const Point N{std::cos(Angle),std::copysign(std::sin(Angle),P.Y),0.};
-                    // При складывании усилителя оставляем место под
-                    // толщину загнутого борта. В покое смещения нет.
-                    const double Limit=std::min(4.2,Gap.Length());
-                    V=V+N*(W*std::min(0.,Gap.Dot(N)-Limit));
-                }
-                return V;
-            })) return Shared;
-            return Buffer;
-        }
         // У 2104 решётка усилителя и подкладка на основе находятся
         // непосредственно за номером. Их ход ограничен задней поверхностью
         // площадки, пока бампер удерживается на кузове.

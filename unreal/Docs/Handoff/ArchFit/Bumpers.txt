@@ -1,0 +1,9 @@
+BumperLoads.csv: 134/216 released
+  mounted: 622/640 crossing rows, 429322 triangle pairs
+  release: 65/134 crossing rows, 20043 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+BumperLoads.csv: 134/216 released
+  mounted: 622/640 crossing rows, 429931 triangle pairs
+  release: 65/134 crossing rows, 20043 triangle pairs
+  later: 0/670 crossing rows, 0 triangle pairs
+Loose contacts per step: 0 removed, 0 new
