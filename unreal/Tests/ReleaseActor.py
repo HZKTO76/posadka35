@@ -22,7 +22,7 @@ def extract():
         return cpp[start:cpp.index("\n}", start) + 2]
 
     out = [method(sig + "(") for sig in (
-        "FVector APosadkaCar::WheelBase", "FQuat APosadkaCar::HubAngle",
+        "FVector APosadkaCar::WheelBase", "FQuat APosadkaCar::HubAngle", "void APosadkaCar::SetArchContact",
         "FRotator APosadkaCar::RoadRotation", "FTransform APosadkaCar::ChassisMount",
         "double APosadkaCar::DrawRimStroke", "void APosadkaCar::Step")]
     tick = method("void APosadkaCar::Tick(")

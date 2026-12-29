@@ -450,10 +450,27 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
         }
         FitTyre(Corner);
         Passed=Passed && Lip==3 && Threads==3 && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
+        // Давим на передний край шины после смены сетки. Скрытый
+        // источник и оба разрыва должны получить один и тот же вектор.
+        auto& Gap=Arches.Wheel[Corner].Gap;
+        const auto OriginalGap=Gap;
+        Gap={20.,0.,0.};
+        const auto CheckArch=[&](bool Loaded)
+        {
+            const auto& A=Source->GetCustomPrimitiveData().Data;
+            const auto& B=Surface->GetCustomPrimitiveData().Data;
+            return A.IsValidIndex(31) && B.IsValidIndex(31) && A[30]==B[30] && A[31]==B[31] &&
+                ((A[30]!=0.f || A[31]!=0.f)==Loaded);
+        };
+        SetArchContact(Corner,Travel[Corner],false);
+        Passed=Passed && CheckArch(true);
         Tyres.Air[Corner]=0.;
         Tyres.Belt[Corner].Wear=1.;
         Tyres.Belt[Corner].Damage.fill(1.f);
         FitTyre(Corner,false);
+        SetArchContact(Corner,Travel[Corner],false);
+        Gap=OriginalGap;
+        Passed=Passed && TornWheel[Corner]==Surface && CheckArch(false);
         const auto& Layers=TornState[Corner].Rubber;
         Passed=Passed && TornWheel[Corner]==Surface && Layers.Num()>0;
         for (int32 K=0;Passed && K<Surface->GetNumSections();++K)

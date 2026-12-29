@@ -166,6 +166,8 @@ private:
     double SupportDrop[4]{-1.,-1.,-1.,-1.};
     double FreeTime[4]{};
     bool MissedFloor[4]{};
+    bool bArchPressed[4]{};
+    void SetArchContact(int32 I,double Stroke,bool bRefit);
     double DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const;
     PosadkaDamage::Bodies Bodies;
     PosadkaDamage::Wheelhouse Arches;
