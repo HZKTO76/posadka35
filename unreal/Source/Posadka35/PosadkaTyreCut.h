@@ -335,12 +335,15 @@ struct Builder
         // На фаске букв высота измеряется долями миллиметра. Если
         // прорезь ближе 10 мкм к вершине рельефа, используем саму
         // вершину, иначе при записи float остаются узкие иглы.
-        // Тот же допуск для основы у полной прорези R13.
-        const bool FullWall=Solid && SupportStroke && !PartialPrint;
+        // Тот же допуск для основы у полной прорези R13. На MT
+        // у наружного конца складки два среза могут остаться по разные
+        // стороны одной вершины. Подхватываем её в пределах 20 мкм.
+        const bool FullWall=Solid && (SupportStroke || TrailRing) && !PartialPrint;
+        const double Snap=Solid && TrailRing ? .002 : .001;
         const auto Distance=[&](Sample P)
         {
             const double Value=Shape.Distance(P);
-            return (!Solid || FullWall) && std::abs(Value)<.001 ? 0. : Value;
+            return (!Solid || FullWall) && std::abs(Value)<Snap ? 0. : Value;
         };
         const double D[]={Distance(A),Distance(B),Distance(C)};
         Sample Polygon[6]{},Exit{},Enter{};
