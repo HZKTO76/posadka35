@@ -15,7 +15,7 @@ import tempfile
 
 import numpy as np
 from TornContact import mesh, offset, seated, tread_mask
-from TyreDispatch import compile_contact, compile_body, contact_body, dispatch
+from TyreDispatch import compile_contact, compile_body, contact_body, dispatch, previous_sector
 
 
 def reference(directory):
@@ -64,8 +64,10 @@ def check_side(directory, side, shaders, cpu, writer, pre_taper=None):
             first = before(v,cpd,up)
             last = after(v,cpd,up)
             if trail and pre_taper is not None:
-                baseline = pre_taper(v,cpd,up)
-                if not np.array_equal(baseline[mask],first[mask]):
+                # The folded lettering can include the outside of an MT
+                # lug. Compare the historical sector on both sides here.
+                baseline, prior_sector = (s(v,cpd,up) for s in pre_taper)
+                if not np.array_equal(baseline[mask],prior_sector[mask]):
                     raise ValueError(('base lug motion changed',side,label,i))
             if not np.isfinite(last).all() or not np.array_equal(first[~mask],last[~mask]):
                 raise ValueError(('non-lug change or invalid coordinates',side,label,i))
@@ -108,11 +110,12 @@ def main():
         baseline = dispatch(stack,compile_contact(args.dxc,args.before),65536)
         if args.after is None:
             body = contact_body(Path('Content/Python/make_materials.py'))
+            control = dispatch(stack,compile_body(args.dxc,previous_sector(without_taper(body))),65536)
             shaders = [dispatch(stack,compile_body(args.dxc,text),65536) for text in (without_taper(body),body)]
         else:
             shaders = [baseline,dispatch(stack,compile_contact(args.dxc,args.after),65536)]
         for side in (-1,1):
-            check_side(args.onset/'cut',side,shaders,cpu,writer,baseline if args.after is None else None)
+            check_side(args.onset/'cut',side,shaders,cpu,writer,(baseline,control) if args.after is None else None)
 
 
 if __name__=='__main__':

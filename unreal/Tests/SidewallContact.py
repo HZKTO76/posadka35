@@ -3,22 +3,27 @@
 Use the 120 Hz solver stream. LandingTrace.read verifies the 30 and 60 Hz
 presentations against it. The shader runs through DXC and Vulkan outside UE.
 Lengths and triangle areas in the report are world mm and mm².
+old/new retain the original isolated shoulder comparison. By default the
+current_* fields also verify the actual material against the full CPU shape.
+Pass --after for a strict comparison of an explicit historical pair only.
 """
 import argparse
 from contextlib import ExitStack
 import csv
 import os
 from pathlib import Path
+import tempfile
 
 import numpy as np
 
-from LandingTrace import KEY, SOURCE, dims, load, plane, read, shape
+import TyreMotion
+from LandingTrace import KEY, dims, load, plane, read, shape
 from TyreDispatch import compile_contact, dispatch
 from TyreFootprint import normals
 from TornContact import tread_mask
 
 
-def measure(vertices, faces, rows, shaders, model):
+def measure(vertices, faces, rows, shaders, model, current=None):
     used = np.unique(faces)
     p = vertices[:, :3]
     ref = normals(p, faces)
@@ -26,6 +31,8 @@ def measure(vertices, faces, rows, shaders, model):
     protected = np.abs(p[:, 1]) <= (8.24 if model == 17 else 7.)
     if model == 17:
         protected |= tread_mask(vertices, faces, np.arange(len(vertices)))
+    if current is not None:
+        profile = TyreMotion.profile(vertices,faces,model)
     for key, row in rows:
         scale = dims(row)
         state = 'loaded' if row['support'] >= 0. else 'touchdown' if row['weight'] else 'clear'
@@ -49,10 +56,12 @@ def measure(vertices, faces, rows, shaders, model):
             out[phase+'_low_mm'] = 10.*((q[used]@plane(row)).min()+row['height'])
             out[phase+'_wpo_mm'] = 10.*np.linalg.norm((q[used]-p[used])*scale, axis=1).max()
         out['added'] = int((turns & ~before).sum())
+        if current is not None:
+            out.update(TyreMotion.compare(vertices,faces,row,profile,pair[1],current))
         yield out
 
 
-def replay(cuts, guard, before, after, dxc, out):
+def replay(cuts, guard, before, after, dxc, out, shoulder=None):
     frames = read(guard)
     # The old shader is identical, but its reference count depends on
     # whether we are checking the original cuts or paired bevel strips.
@@ -68,12 +77,17 @@ def replay(cuts, guard, before, after, dxc, out):
     if samara not in previous:
         raise ValueError(('unknown Samara reference meshes', samara))
     with ExitStack() as stack:
+        current = None
+        if after is None:
+            TyreMotion.validate_trace(frames)
+            after = shoulder or TyreMotion.shoulder_material(stack.enter_context(tempfile.TemporaryDirectory()))
+            current = TyreMotion.live_shaders(stack,dxc)
         shaders = [dispatch(stack, compile_contact(dxc, src), 65536) for src in (before, after)]
         results = []
         for model in (3, 17):
             for side in (-1, 1):
                 rows = ((k, r) for k, r in frames.items() if k[:2] == (model, side))
-                results.extend(measure(*load(cuts, model, side), rows, shaders, model))
+                results.extend(measure(*load(cuts, model, side), rows, shaders, model, current))
     with out.open('w') as stream:
         writer = csv.DictWriter(stream, fieldnames=list(results[0]), lineterminator='\n')
         writer.writeheader()
@@ -87,6 +101,8 @@ def replay(cuts, guard, before, after, dxc, out):
                   '->', sum(r['new_turns'] for r in group),
                   'lowest mm', min(r['new_low_mm'] for r in group),
                   'shift mm', max(r['shift_mm'] for r in group))
+    if current is not None:
+        TyreMotion.require_motion(results)
     for r in results:
         if (not all(np.isfinite(v) for k, v in r.items() if k != 'state') or
                 r['added'] or r['new_turns'] or r['new_min_cos'] <= 0. or r['new_wpo_mm'] > 120. or
@@ -99,6 +115,8 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('cuts', 'guard', 'before', 'out'):
         cli.add_argument(name, type=Path)
-    cli.add_argument('--after', type=Path, default=SOURCE)
+    source = cli.add_mutually_exclusive_group()
+    source.add_argument('--after', type=Path, help='strict historical pair only')
+    source.add_argument('--shoulder', type=Path, help='local copy of 653d6bc material for a shallow checkout')
     cli.add_argument('--dxc', default=os.environ.get('DXC', 'dxc'))
     replay(**vars(cli.parse_args()))

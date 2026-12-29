@@ -15,7 +15,7 @@ import numpy as np
 from RuptureContact import SOURCE, contact
 from LandingTrace import load
 from TornContact import tread_mask
-from TyreDispatch import compile_contact, dispatch
+from TyreDispatch import shoulder_pair
 from TyreFootprint import normals
 
 
@@ -100,8 +100,8 @@ def main():
     args.out.mkdir(exist_ok=True,parents=True)
     poses = trace(sys.stdin)
     with ExitStack() as stack, (args.out/'Roll.csv').open('w',newline='') as fp:
-        shaders = [dispatch(stack,compile_contact(os.environ.get('DXC','dxc'),src),65536)
-                   for src in (args.before,SOURCE)]
+        # Isolate shoulder travel with the same normalized basis on both materials.
+        shaders = shoulder_pair(stack,os.environ.get('DXC','dxc'),args.before,SOURCE)
         writer = csv.writer(fp,lineterminator='\n')
         writer.writerow('side wet camber poses turns_old turns_new min_old_mm2 min_new_mm2 max_height_change_mm max_motion_mm'.split())
         for side in (-1,1):
