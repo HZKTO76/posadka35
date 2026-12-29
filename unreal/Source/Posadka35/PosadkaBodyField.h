@@ -359,7 +359,7 @@ private:
     // Ограничение объёма у углов деформированной ячейки облицовки.
     // Три ребра от угла задают ориентированный объём. Его градиент
     // распределяет поправку между четырьмя узлами без переноса центра.
-    void KeepOrientation(const Field& Shared,bool Wheel,bool PlateSeat,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1)
+    void KeepOrientation(const Field& Shared,bool Wheel,bool PlateSeat,double Pull,int X0,int X1,int Y0,int Y1,int Z0,int Z1,Point Plate)
     {
         if (X0>=X1 || Y0>=Y1 || Z0>=Z1) return;
         constexpr double Reference=Spacing.X*Spacing.Y*Spacing.Z;
@@ -381,8 +381,19 @@ private:
             Dirty[Row-Depth]|=Bit;
             Dirty[Row+Depth]|=Bit;
         };
+        // Стандартная табличка 52 × 11,2 см. Не меняем узлы поля,
+        // из которых материал интерполирует её положение. При сгибе
+        // переносим поправку объёма на свободные узлы рядом с рамкой.
+        const auto Pinned=[Plate](int N)
+        {
+            if (!Plate.X) return false;
+            const auto D=Location(N%Width,N/Width%Depth,N/(Width*Depth))-Plate;
+            return std::abs(D.X)<Spacing.X && std::abs(D.Y)<26.+Spacing.Y &&
+                   std::abs(D.Z)<5.6+Spacing.Z;
+        };
         const auto Put=[&](int N,Point P)
         {
+            if (Pinned(N)) return;
             if (PlateSeat) { Texels[N]=Pack(P); return; }
             const auto Anchor=Shared.Texels[N].Vector();
             const auto Gap=P-Anchor;
@@ -448,7 +459,8 @@ private:
                     if (Volume>=Margin) continue;
                     const auto GL=Normal*A,GW=T.Cross(U)*B,GH=U.Cross(V)*C;
                     const auto G=GL+GW+GH;
-                    const double Sum=G.Dot(G)+GL.Dot(GL)+GW.Dot(GW)+GH.Dot(GH);
+                    const double Sum=(Pinned(N) ? 0. : G.Dot(G))+(Pinned(L) ? 0. : GL.Dot(GL))+
+                                     (Pinned(W) ? 0. : GW.Dot(GW))+(Pinned(H) ? 0. : GH.Dot(GH));
                     if (Pass>=4 && Volume<0.)
                     {
                         // У полностью сложенной ячейки нормали могут
@@ -651,7 +663,7 @@ public:
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
     // только участок листа с запасом на фильтрацию и производные на границе.
     template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,
-                                      Point Protect={},bool PlateSeat=false,bool Wheel=false,double Pull=0.)
+                                      Point Protect={},bool PlateSeat=false,bool Wheel=false,double Pull=0.,Point Plate={})
     {
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
         Current=false;
@@ -680,7 +692,7 @@ public:
             const int Front=std::max(Y0,int(std::floor(A.Y/Spacing.Y))),Back=std::min(Y1,int(std::ceil(B.Y/Spacing.Y)));
             const int Bottom=std::max(Z0,int(std::floor(A.Z/Spacing.Z))),Top=std::min(Z1,int(std::ceil(B.Z/Spacing.Z)));
             if (PlateSeat || Wheel) LimitStrain(Shared,PlateSeat,Wheel,Pull,FirstX,LastX,Front,Back,Bottom,Top);
-            if (!Wheel) KeepOrientation(Shared,false,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top);
+            if (!Wheel) KeepOrientation(Shared,false,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top,Plate);
             // Внешние ряды поля лежат за габаритами машины. Ограничиваем
             // удлинение вспомогательных узлов. При давлении шины объём
             // проверяем последним, чтобы сжатие края не вывернуло арку.
@@ -698,7 +710,7 @@ public:
                         Texels[N]=Pack(Anchor+Gap*(Travel/Gap.Length()));
                 }
             }
-            if (Wheel) KeepOrientation(Shared,true,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top);
+            if (Wheel) KeepOrientation(Shared,true,PlateSeat,Pull,FirstX,LastX,Front,Back,Bottom,Top,Plate);
         }
         for (int Z=std::max(0,Z0-1);Z<=std::min(Height-1,Z1+1);++Z)
         for (int Y=std::max(0,Y0-1);Y<=std::min(Depth-1,Y1+1);++Y)

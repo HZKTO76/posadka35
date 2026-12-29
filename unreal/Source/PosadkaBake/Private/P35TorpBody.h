@@ -188,7 +188,11 @@ inline bool Band(int Panel,FRefinedSection& Paint,FRefinedSection& Trim,
                                 Part>=10 ? Lead-.12 : 129.-Edge-.58;
                 const double X=std::lerp(X0,X1,U);
                 const double T=Step(.0,.85,std::min(X-X0,X1-X));
-                return SamaraBumpers::Vertex(X,S*(R.Y-1.9*(1.-T)),R.Z,R.F);
+                // На 2114 изнанка загиба молдинга у кромки крыла
+                // упиралась в завальцовку двери ещё в покое. Укорачиваем
+                // два внутренних ряда с обоих концов, сохраняя лицевую часть.
+                const double ReturnDepth=!Sedan && Part<10 && R.Y<78. ? .5 : 1.9;
+                return SamaraBumpers::Vertex(X,S*(R.Y-ReturnDepth*(1.-T)),R.Z,R.F);
             },S<0);
         }
         if (Panel<=0)
