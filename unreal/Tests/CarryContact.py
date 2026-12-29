@@ -40,12 +40,12 @@ def _grey(v, tri):
     return names
 
 
-def _load(data, poses, actor):
+def _load(data, poses, actor, prefix='after'):
     points, faces, labels = [], [], []
     start = 0
     body_checks = {}
     with (data/'runtime'/(actor+'.rig')).open('rb') as rig, \
-            (poses/('after-'+actor+'.bin')).open('rb') as pose:
+            (poses/(prefix+'-'+actor+'.bin')).open('rb') as pose:
         if struct.unpack('<4sII', rig.read(12)) != (b'P35H', 2, len(SECTIONS)) or pose.read(4) != b'WALK':
             raise ValueError('Expected P35H v2 and a WALK capture')
         rig.seek(36)
@@ -58,8 +58,12 @@ def _load(data, poses, actor):
                 continue  # Not rendered in the rehearsal.
             if name == 'Body':
                 labels.append((_suit if actor == 'utug' else _grey)(v, tri))
-                if actor == 'kasper':
-                    # Only Kasper's body changes in the new pose file.
+                if actor == 'utug':
+                    # Identify shoes in bind space, even on a raised or crossing foot.
+                    sole = (v['colors'][:, 0] == 102) & (v['p'][:, 1] < .025)
+                    body_checks['feet'] = [float(raw[sole & (v['p'][:, 0]*side > 0.), 2].min())*10.
+                                           for side in (1, -1)]
+                else:
                     xyz = raw[:, :3].astype(float)*10.
                     a, b, c = xyz[tri].transpose(1, 0, 2)
                     # P35H -> UE swaps handedness, keeping the original indices.
@@ -140,9 +144,9 @@ def _contact(part, surfaces, target):
                 gap_after_0_1_mm_lift=lifted)
 
 
-def scan(data, poses):
-    up, uf, ul, _ = _load(data, poses, 'utug')
-    kp, kf, kl, body_checks = _load(data, poses, 'kasper')
+def scan(data, poses, prefix='after'):
+    up, uf, ul, shoes = _load(data, poses, 'utug', prefix)
+    kp, kf, kl, body_checks = _load(data, poses, 'kasper', prefix)
     a, b = up[uf], kp[kf]
     p, q = _pairs(a, b)
     counts = Counter(x+'/'+y for x, y in zip(ul[p], kl[q]))
@@ -154,13 +158,12 @@ def scan(data, poses):
     # Kasper's right hand braces against the jacket near the shoulder.
     # Count the fingers separately from potential elbow/chest contact.
     shoulder = _gap(b[kl == 'brace'], a[ul == 'thighs_upper'])
-    feet = [float(up[(up[:, 2] < 80.) & (up[:, 1]*sign > 0.), 2].min()) for sign in (-1, 1)]
     return dict(visible_triangles=dict(utug=len(a), kasper=len(b)), crossings=len(p),
-                hand_to_jacket_mm=shoulder, lowest_sole_mm=feet, kasper_body=body_checks,
+                hand_to_jacket_mm=shoulder, lowest_sole_mm=shoes['feet'], kasper_body=body_checks,
                 by_region=dict(sorted(counts.items())), supports=arms)
 
 
-def check(report):
+def check(report, airborne=None):
     if report['crossings']:
         raise ValueError('Transverse intersections between the two characters')
     body = report['kasper_body']
@@ -168,8 +171,12 @@ def check(report):
         raise ValueError('Self-intersection, degenerate face or reversed normal on Kasper')
     if not 0. < report['hand_to_jacket_mm'] <= 2.:
         raise ValueError('No shoulder contact for Kasper')
-    if max(map(abs, report['lowest_sole_mm'])) > 1.:
-        raise ValueError('Witness shoes off the stage')
+    for index, height in enumerate(report['lowest_sole_mm']):
+        if index == airborne:
+            if not 70. < height < 95.:
+                raise ValueError('Missing mid-stride clearance')
+        elif not abs(height) <= 1.:
+            raise ValueError('Witness support foot off the stage')
     for target, patches in report['supports'].items():
         for name, measurement in patches.items():
             gap = measurement['target_gap_mm']

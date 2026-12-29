@@ -1,0 +1,411 @@
+{
+  "steps": {
+    "30": {
+      "samples": 136,
+      "left": {
+        "max_drift_bound_mm": 0.000292391022,
+        "peak_mm": 82.6382446,
+        "lowest_mm": -0.0724744797,
+        "travel_cm": 48.0
+      },
+      "right": {
+        "max_drift_bound_mm": 0.000367164612,
+        "peak_mm": 81.8574677,
+        "lowest_mm": 0.142450184,
+        "travel_cm": 48.0
+      }
+    },
+    "60": {
+      "samples": 271,
+      "left": {
+        "max_drift_bound_mm": 0.000292391022,
+        "peak_mm": 82.741745,
+        "lowest_mm": -0.0724744797,
+        "travel_cm": 48.0
+      },
+      "right": {
+        "max_drift_bound_mm": 0.000367164612,
+        "peak_mm": 82.31147,
+        "lowest_mm": 0.142412186,
+        "travel_cm": 48.0
+      }
+    },
+    "120": {
+      "samples": 541,
+      "left": {
+        "max_drift_bound_mm": 0.000327736663,
+        "peak_mm": 82.7555542,
+        "lowest_mm": -0.0724887848,
+        "travel_cm": 48.0
+      },
+      "right": {
+        "max_drift_bound_mm": 0.000381976017,
+        "peak_mm": 82.31147,
+        "lowest_mm": 0.142412186,
+        "travel_cm": 48.0
+      }
+    }
+  },
+  "poses": {
+    "001": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.9078940051691688,
+      "lowest_sole_mm": [
+        -0.0722503662109375,
+        0.1425933837890625
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.24716539521555714,
+        "min_corner_dot": 0.0510331757212982
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.3440663678832152,
+            "nearest_mm": 1.3440663678832152,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2724105088352644
+          },
+          "palm": {
+            "target_gap_mm": 0.8433088341412258,
+            "nearest_mm": 0.8433088341412258,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7707178080111134
+          },
+          "fingers": {
+            "target_gap_mm": 1.0482651068823543,
+            "nearest_mm": 1.0482651068823543,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9841400106175229
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821758232585694,
+            "nearest_mm": 0.7821758232585694,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7153746098685474
+          },
+          "palm": {
+            "target_gap_mm": 0.7249567366221754,
+            "nearest_mm": 0.7249567366221754,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.6583054059250344
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048453179858939,
+            "nearest_mm": 0.8048453179858939,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7478786161541393
+          }
+        }
+      }
+    },
+    "002": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.907941249889177,
+      "lowest_sole_mm": [
+        -0.07235199213027954,
+        0.14256805181503296
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.24715791334674655,
+        "min_corner_dot": 0.051004298353433467
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.3440365644177632,
+            "nearest_mm": 1.3440365644177632,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2758641325598887
+          },
+          "palm": {
+            "target_gap_mm": 0.8433265883631407,
+            "nearest_mm": 0.8433265883631407,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7741039651795631
+          },
+          "fingers": {
+            "target_gap_mm": 1.0482862578556933,
+            "nearest_mm": 1.0482862578556933,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9861040723769747
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821505426599629,
+            "nearest_mm": 0.7821505426599629,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7178872795156508
+          },
+          "palm": {
+            "target_gap_mm": 0.7249232374746271,
+            "nearest_mm": 0.7249232374746271,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.6608602755972015
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048342987133879,
+            "nearest_mm": 0.8048342987133879,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7439977288899513
+          }
+        }
+      }
+    },
+    "003": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.9078902810949785,
+      "lowest_sole_mm": [
+        81.92790031433105,
+        0.1426982879638672
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.24713412350370284,
+        "min_corner_dot": 0.0510951272622315
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.3439762118039198,
+            "nearest_mm": 1.3439762118039198,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2775856186314059
+          },
+          "palm": {
+            "target_gap_mm": 0.8432636496386294,
+            "nearest_mm": 0.8432636496386294,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7758867554388189
+          },
+          "fingers": {
+            "target_gap_mm": 1.048277466847253,
+            "nearest_mm": 1.048277466847253,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9891115280306622
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821110277950538,
+            "nearest_mm": 0.7821110277950538,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7160143789481026
+          },
+          "palm": {
+            "target_gap_mm": 0.72490911504309,
+            "nearest_mm": 0.72490911504309,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.6590420568506374
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048409673617698,
+            "nearest_mm": 0.8048409673617698,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7420409003278792
+          }
+        }
+      }
+    },
+    "004": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.9079769861147042,
+      "lowest_sole_mm": [
+        -0.07236003875732422,
+        0.14271259307861328
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.2471379560961685,
+        "min_corner_dot": 0.05097739550296669
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.3440350706600839,
+            "nearest_mm": 1.3440350706600839,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2743834404062682
+          },
+          "palm": {
+            "target_gap_mm": 0.8432746108584297,
+            "nearest_mm": 0.8432746108584297,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7726155631302163
+          },
+          "fingers": {
+            "target_gap_mm": 1.0483028618360777,
+            "nearest_mm": 1.0483028618360777,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9852018002218301
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821089436407647,
+            "nearest_mm": 0.7821089436407647,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7168977732628719
+          },
+          "palm": {
+            "target_gap_mm": 0.724908398681464,
+            "nearest_mm": 0.724908398681464,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.6598762606565742
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048599884571104,
+            "nearest_mm": 0.8048599884571104,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7456241761926776
+          }
+        }
+      }
+    },
+    "005": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.907869065136083,
+      "lowest_sole_mm": [
+        -0.0721895694732666,
+        82.14262008666992
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.2471866363007498,
+        "min_corner_dot": 0.05106523614703743
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.343986647736756,
+            "nearest_mm": 1.343986647736756,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2730028359402468
+          },
+          "palm": {
+            "target_gap_mm": 0.8433237029752263,
+            "nearest_mm": 0.8433237029752263,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7711914516081606
+          },
+          "fingers": {
+            "target_gap_mm": 1.0482284470950276,
+            "nearest_mm": 1.0482284470950276,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9812558413090642
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821747388882159,
+            "nearest_mm": 0.7821747388882159,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7210274958497394
+          },
+          "palm": {
+            "target_gap_mm": 0.72488602983276,
+            "nearest_mm": 0.72488602983276,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.663888701092219
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048438211741313,
+            "nearest_mm": 0.8048438211741313,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.747561565183787
+          }
+        }
+      }
+    },
+    "006": {
+      "visible_triangles": {
+        "utug": 185571,
+        "kasper": 295058
+      },
+      "crossings": 0,
+      "hand_to_jacket_mm": 1.9079282138029612,
+      "lowest_sole_mm": [
+        -0.0722503662109375,
+        0.1425933837890625
+      ],
+      "kasper_body": {
+        "self_crossings": 0,
+        "min_area_mm2": 0.24715916590196318,
+        "min_corner_dot": 0.05103086555142779
+      },
+      "by_region": {},
+      "supports": {
+        "back": {
+          "forearm": {
+            "target_gap_mm": 1.3440146915221476,
+            "nearest_mm": 1.3440146915221476,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 1.2752672148675401
+          },
+          "palm": {
+            "target_gap_mm": 0.8433035882109152,
+            "nearest_mm": 0.8433035882109152,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.7734860691946324
+          },
+          "fingers": {
+            "target_gap_mm": 1.0482788321592125,
+            "nearest_mm": 1.0482788321592125,
+            "nearest_region": "back",
+            "gap_after_0_1_mm_lift": 0.9851350281019222
+          }
+        },
+        "thighs": {
+          "forearm": {
+            "target_gap_mm": 0.7821329030664401,
+            "nearest_mm": 0.7821329030664401,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7184601229564578
+          },
+          "palm": {
+            "target_gap_mm": 0.7249110937262913,
+            "nearest_mm": 0.7249110937262913,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.6614287550067957
+          },
+          "fingers": {
+            "target_gap_mm": 0.8048340522779256,
+            "nearest_mm": 0.8048340522779256,
+            "nearest_region": "thighs",
+            "gap_after_0_1_mm_lift": 0.7446751829916423
+          }
+        }
+      }
+    }
+  }
+}

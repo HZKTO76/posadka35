@@ -1,6 +1,8 @@
 #include "PosadkaKros.h"
 #include "PosadkaCar.h"
 #include "PosadkaCarry.h"
+#include "PosadkaCarryStep.h"
+#include "PosadkaCarryCamera.h"
 #include "PosadkaGait.h"
 #include "PosadkaKasperBlink.h"
 #include "PosadkaKasperSeat.h"
@@ -24,18 +26,76 @@ FVector KrosVector(PosadkaRig::Vec P) { return FVector(P.X,P.Y,P.Z); }
 
 void KrosCamera(UCameraComponent* Lens,float Time)
 {
-    const auto Shot=PosadkaCarry::Camera(Time);
+    const auto Shot=PosadkaCarry::WalkingCamera(Time);
     const FVector Eye=KrosVector(Shot.Eye);
     Lens->SetRelativeLocationAndRotation(Eye,(KrosVector(Shot.Aim)-Eye).Rotation());
     Lens->SetFieldOfView(Shot.HorizontalFov());
+}
+
+// Опора в плоскости сцены. Высота поднятой ноги не должна позволить
+// принять ступеньку за продолжение проезжей части.
+bool KrosFooting(UWorld* World,const FTransform& Stage,const FVector& Normal,
+                 const FCollisionQueryParams& Query)
+{
+    constexpr int Samples=54;
+    const FCollisionObjectQueryParams Ground(ECC_WorldStatic);
+    PosadkaRig::Vec Last[2]{};
+    for (int I=0;I<=Samples;++I)
+    {
+        const auto Motion=PosadkaCarry::At(PosadkaCarry::WalkEnd*I/Samples);
+        for (int Side=0;Side<2;++Side)
+        {
+            const auto Ankle=Motion.Ankles[Side];
+            const auto Delta=Ankle+Last[Side]*(-1.f);
+            if (I && I<Samples && Delta.X*Delta.X+Delta.Y*Delta.Y<16.f) continue;
+            Last[Side]=Ankle;
+            // Обе подошвы развёрнуты наружу на 13°. Проверяем пятку,
+            // края опоры перед носком и сам носок в сантиметрах.
+            constexpr double C=.974370065;
+            const double S=Side ? .224951054 : -.224951054;
+            auto Supported=[&](double X,double Y)
+            {
+                const FVector P=Stage.TransformPosition(FVector(Ankle.X+C*X-S*Y,Ankle.Y+S*X+C*Y,0.));
+                FHitResult Hit;
+                return World->LineTraceSingleByObjectType(Hit,P+Normal*12.,P-Normal*12.,Ground,Query) &&
+                    !Hit.bStartPenetrating && FVector::DotProduct(Hit.ImpactNormal,Normal)>.995 &&
+                    FMath::Abs(FVector::DotProduct(Hit.ImpactPoint-P,Normal))<=.6;
+            };
+            if (!Supported(-5.,0.) || !Supported(11.,-4.) ||
+                !Supported(11.,4.) || !Supported(18.,0.)) return false;
+        }
+    }
+    return true;
 }
 
 struct FKrosPortrait
 {
     PosadkaRig::Model Model;
     float Bones[27*12]{};
-    PosadkaRig::Streams Face,Lashes,Eyes;
+    PosadkaRig::Streams Face,Lashes,Eyes,Suit;
     float Closed=0;
+
+    bool Step(UProceduralMeshComponent* Mesh,float Time,bool bCreate)
+    {
+        auto& Body=Model.Parts[PosadkaRig::Body];
+        const auto Motion=PosadkaCarry::At(FMath::Min(Time,PosadkaCarry::WalkEnd));
+        // Всегда исходим из исходного ключа. Фазы шага не накапливают
+        // ошибки в костях и не меняют опоры рук или положение глаз.
+        float Moving[27*12];
+        FMemory::Memcpy(Moving,Bones,sizeof(Moving));
+        if (!Motion.Apply(Moving)) return false;
+        const auto Rotation=FRotationMatrix::MakeFromXZ(KrosVector(Motion.World({1,0,0},false)),
+                                                       KrosVector(Motion.World({0,0,1},false)));
+        Mesh->SetRelativeLocationAndRotation(KrosVector(Motion.World({0,0,0},true)),Rotation.ToQuat());
+        Suit.Send(Mesh,PosadkaRig::Body,Body,Moving,0,bCreate);
+        if (Time>=PosadkaCarry::WalkEnd)
+        {
+            // Больше не нужны ни исходная сетка костюма, ни буферы обновлений.
+            Body={};
+            Suit={};
+        }
+        return true;
+    }
 
     bool Show(UProceduralMeshComponent* Mesh,bool bUtug,float Time,bool bCreate)
     {
@@ -47,6 +107,7 @@ struct FKrosPortrait
         Model.Gaze(Bones,Time,2,!bUtug);
         if (!bUtug && !PosadkaCarry::Look(Model,Bones)) return false;
         const auto& Parts=Model.Parts;
+        if (bUtug && !Parts[Body].Rest.empty() && !Step(Mesh,Time,bCreate)) return false;
         if (bCreate || FMemory::Memcmp(Previous,Bones+25*12,sizeof(Previous)))
             Eyes.Send(Mesh,PosadkaRig::Eyes,Parts[PosadkaRig::Eyes],Bones,0,bCreate);
         const float BlinkAmount=bUtug ? PosadkaRig::Blink(Time) : PosadkaKasper::Blink(Time);
@@ -59,9 +120,14 @@ struct FKrosPortrait
         if (bCreate)
         {
             Streams Fixed;
-            for (const auto LayerIndex:{Body,Hair,Teeth})
+            if (!bUtug)
+            {
+                Fixed.Send(Mesh,Body,Parts[Body],nullptr,0,true);
+                Model.Parts[Body]={};
+            }
+            for (const auto LayerIndex:{Hair,Teeth})
                 Fixed.Send(Mesh,LayerIndex,Parts[LayerIndex],bUtug ? Bones : nullptr,0,true);
-            for (const auto LayerIndex:{Body,Hair,Teeth,Glasses}) Model.Parts[LayerIndex]={};
+            for (const auto LayerIndex:{Hair,Teeth,Glasses}) Model.Parts[LayerIndex]={};
         }
         return true;
     }
@@ -83,6 +149,8 @@ struct FKrosPortrait
             PosadkaGait::Library Clips;
             if (!PosadkaUtug::IsWitness(Model) || !Read(TEXT("hero.gait")) ||
                 !Clips.Load(Bytes.GetData(),Bytes.Num()) || !PosadkaCarry::Pose(Clips,Bones)) return false;
+            PosadkaCarry::LockSoles(Model.Parts[PosadkaRig::Body],Bones);
+            PosadkaCarry::FitSuit(Model.Parts[PosadkaRig::Body]);
         }
         else if (!Read(TEXT("kasper_carry.pose")) ||
                  !PosadkaKasper::Seat::Apply(Model,Bytes.GetData(),Bytes.Num(),
@@ -117,9 +185,12 @@ APosadkaKros::APosadkaKros()
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Stage")));
     Utug=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Utug"));
     Kasper=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Kasper"));
+    // Центр сетки Утюга задаёт общую систему пары. Каспер наследует
+    // движение целиком, сохраняя относительную посадку на руках.
+    Utug->SetupAttachment(GetRootComponent());
+    Kasper->SetupAttachment(Utug.Get());
     for (auto* Mesh:{Utug.Get(),Kasper.Get()})
     {
-        Mesh->SetupAttachment(GetRootComponent());
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->SetGenerateOverlapEvents(false);
@@ -149,24 +220,26 @@ bool APosadkaKros::FindStage(const APosadkaCar& Car)
             Floor.bStartPenetrating || Floor.ImpactNormal.Z<.99) continue;
         const auto Rotation=FRotationMatrix::MakeFromZX(Floor.ImpactNormal,Forward).ToQuat();
         const FTransform Stage(Rotation,Floor.ImpactPoint);
-        if (GetWorld()->OverlapBlockingTestByChannel(Stage.TransformPosition(FVector(25,0,100)),Rotation,
-            ECC_Pawn,FCollisionShape::MakeBox(FVector(100,115,92)),Query)) continue;
-        // Коридор движения камеры и лучи к паре. Точки лежат на
-        // прямой, шаг меняется только из-за плавного разгона и торможения.
-        const auto StartView=PosadkaCarry::Camera(0);
-        const auto CloseView=PosadkaCarry::Camera(PosadkaCarry::Duration);
+        // Включаем начало движения за финальной отметкой и обе фазы опоры.
+        if (GetWorld()->OverlapBlockingTestByChannel(Stage.TransformPosition(FVector(0,0,100)),Rotation,
+            ECC_Pawn,FCollisionShape::MakeBox(FVector(125,115,94)),Query) ||
+            !KrosFooting(GetWorld(),Stage,Floor.ImpactNormal,Query)) continue;
+        // Кривая камеры. Проверяем хорды и направление взгляда каждые 0,25 с.
+        const auto StartView=PosadkaCarry::WalkingCamera(0);
         auto Blocked=[&](PosadkaRig::Vec A,PosadkaRig::Vec B)
         {
             return GetWorld()->SweepTestByChannel(Stage.TransformPosition(KrosVector(A)),
                 Stage.TransformPosition(KrosVector(B)),FQuat::Identity,ECC_Pawn,
                 FCollisionShape::MakeSphere(12.f),Query);
         };
-        if (Blocked(StartView.Eye,CloseView.Eye)) continue;
-        bool bBlocked=false;
-        for (int Step=0;Step<=12;++Step)
+        bool bBlocked=Blocked(StartView.Aim,StartView.Eye);
+        auto PreviousEye=StartView.Eye;
+        constexpr int Segments=int(PosadkaCarry::Duration*4);
+        for (int I=1;I<=Segments && !bBlocked;++I)
         {
-            const auto View=PosadkaCarry::Camera(1.5f+Step*(8.f/12));
-            if (Blocked(View.Aim,View.Eye)) { bBlocked=true; break; }
+            const auto View=PosadkaCarry::WalkingCamera(PosadkaCarry::Duration*I/Segments);
+            bBlocked=Blocked(PreviousEye,View.Eye) || Blocked(View.Aim,View.Eye);
+            PreviousEye=View.Eye;
         }
         if (bBlocked) continue;
         return SetActorTransform(Stage);
@@ -199,7 +272,7 @@ bool APosadkaKros::Start(APosadkaCar* Car,APlayerController* Driver)
         Hud->bShowHUD=false;
     }
     SetActorHiddenInGame(false);
-    UE_LOG(LogTemp,Display,TEXT("POSADKA_KROS_READY utug=1 melange=1 carry=1"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KROS_READY utug=1 melange=1 carry=1 walk=1"));
     return true;
 }
 
