@@ -24,7 +24,9 @@ class Inventory(unittest.TestCase):
                'PlatformBase','PlatformNormal','PlatformRuns','BallastBase','BallastNormal']
         main=fixture.script['main']
         main()
-        self.assertEqual(len(assets),494+2*len(special)+len(extra))
+        have_kasper=(content/'PosadkaData/kasper').is_dir() and (content/'PosadkaData/runtime/kasper.rig').is_file()
+        self.assertEqual(len(assets),494+2*len(special)+len(extra)+10*int(have_kasper))
+        self.assertEqual(sum(k.startswith('/Game/Posadka/Kasper/') for k in assets),10*int(have_kasper))
         first=assets.copy()
         main()
         self.assertEqual(assets,first)

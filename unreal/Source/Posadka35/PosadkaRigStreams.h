@@ -11,7 +11,7 @@ struct Streams
     TArray<FVector> P,N;
     TArray<FProcMeshTangent> Tangents;
 
-    void Send(UProceduralMeshComponent* Target,int32 Layer,const PosadkaRig::Section& Part,
+    void Send(UProceduralMeshComponent* Target,int32 LayerIndex,const PosadkaRig::Section& Part,
               const float* Matrices,float Closed,bool bCreate)
     {
         const int32 Size=int32(Part.Rest.size());
@@ -21,10 +21,10 @@ struct Streams
             N.SetNumUninitialized(Size);
             Tangents.SetNum(Size);
         }
-        PosadkaRig::Skin(Part,Matrices,Closed,[&](size_t I,Vec Vertex,Vec Normal,Vec Tangent)
+        PosadkaRig::Skin(Part,Matrices,Closed,[&](size_t I,Vec Position,Vec Normal,Vec Tangent)
         {
             const int32 J=int32(I);
-            P[J]=FVector(Vertex.X,Vertex.Y,Vertex.Z);
+            P[J]=FVector(Position.X,Position.Y,Position.Z);
             N[J]=FVector(Normal.X,Normal.Y,Normal.Z);
             // Обмен осей меняет ориентацию базиса.
             Tangents[J]=FProcMeshTangent(FVector(Tangent.X,Tangent.Y,Tangent.Z),Part.Rest[I].Sign>0);
@@ -34,7 +34,7 @@ struct Streams
         if (!bCreate)
         {
             // Геометрия меняется, данные UV и цвет сохраняются в секции.
-            Target->UpdateMeshSection(Layer,P,N,UV,Tint,Tangents);
+            Target->UpdateMeshSection(LayerIndex,P,N,UV,Tint,Tangents);
             return;
         }
         TArray<int32> Index;
@@ -46,7 +46,7 @@ struct Streams
             UV.Emplace(V.U,V.V);
             Tint.Emplace(V.Color[0],V.Color[1],V.Color[2],V.Color[3]);
         }
-        Target->CreateMeshSection(Layer,P,Index,N,UV,Tint,Tangents,false);
+        Target->CreateMeshSection(LayerIndex,P,Index,N,UV,Tint,Tangents,false);
     }
 };
 }
