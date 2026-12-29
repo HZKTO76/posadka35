@@ -1109,6 +1109,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             const auto* Component=Hit.GetComponent();
             const FVector Inward=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Normal));
             PosadkaImpact::HeightBand Band;
+            PosadkaDamage::StrikeAxes Axes;
             if (Component && !Civil && !bRackStrike && std::abs(Inward.Y)>=.55 &&
                 std::abs(Inward.Z)<=.35 && std::abs(Hit.ImpactNormal.Z)<=.35)
             {
@@ -1134,6 +1135,14 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                     Centre+=Rise*(Band.Centre-Z);
                     // Боковые лучи остаются на одной высоте кузова при его крене.
                     Across=Tangent-Rise*(.01*FVector::DotProduct(Tangent,Up));
+                    // Обе оси сохраняют измеренную длину. На наклонной
+                    // грани это параллелограмм, нормализация срежет край.
+                    const auto InBody=[&](const FVector& Axis)
+                    {
+                        const auto V=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Axis));
+                        return PosadkaDamage::Point{V.X,V.Y,V.Z};
+                    };
+                    Axes={InBody(Across),InBody(Rise*.01)};
                 }
             }
             if (Band.Half==0.) Centre.Z=FMath::Clamp(Centre.Z,Start.Z-39.,Start.Z+15.);
@@ -1159,7 +1168,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             const uint32 Key=Component ? Component->GetUniqueID() : 0;
             if (ImpactContacts.Accept(Key,{-Contact.Y,Contact.Z,Contact.X},
                                       {-Inward.Y,Inward.Z,Inward.X},Closing,Band.Half))
-                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half);
+                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes);
         }
         Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
         Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);

@@ -204,7 +204,7 @@ private:
     void StrikeTraffic(APosadkaCivilCar& Civil,int32 Model,const PosadkaPair::Contact& Pair);
     double Toe[4]{};
     FVector Shift[4]{FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
-    void Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip=0.,double HalfHeight=0.);
+    void Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip=0.,double HalfHeight=0.,PosadkaDamage::StrikeAxes Axes={});
     void UpdateDamage();
     void UploadDamage();
     void AlignMounts(bool bIntermediate=false);

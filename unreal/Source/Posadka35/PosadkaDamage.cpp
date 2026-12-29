@@ -252,14 +252,16 @@ void APosadkaCar::SyncPanels()
     bFrameChanged=false;
 }
 
-void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip,double HalfHeight)
+void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip,double HalfHeight,PosadkaDamage::StrikeAxes Axes)
 {
     // Входные координаты принадлежат кузову. На крене и при клевке
     // кузов и ступица повёрнуты по-разному. Переходим к шасси, затем
     // к плоскости конкретного колеса до вращения материала покрышки.
     const auto& Pose=Body->GetRelativeTransform();
     FVector Site=Pose.TransformPosition(Contact*100.);
-    FVector Inward=Pose.GetRotation().RotateVector(Normal);
+    FQuat BodyToChassis=Pose.GetRotation();
+    FVector Inward=BodyToChassis.RotateVector(Normal);
+    if (HalfHeight>0.) Axes.DefaultTangent({Normal.X,Normal.Y,Normal.Z});
     if (Drive.Tyres.Angle!=0.)
     {
         FQuat Tip;
@@ -267,6 +269,7 @@ void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Spee
         ChassisMount(Tip,PivotShift);
         Site=Tip.UnrotateVector(Site-PivotShift);
         Inward=Tip.UnrotateVector(Inward);
+        BodyToChassis=Tip.Inverse()*BodyToChassis;
     }
     for (int32 I=0;I<4;++I)
     {
@@ -276,8 +279,18 @@ void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Spee
         const FQuat Hub=FQuat(FVector::UpVector,Toe[I]+Turn)*FQuat(FVector::ForwardVector,Ride.Camber(I));
         const auto At=Hub.UnrotateVector(Site-H)*.01;
         const auto N=Hub.UnrotateVector(Inward);
+        PosadkaDamage::StrikeAxes Patch;
+        if (HalfHeight>0.)
+        {
+            const auto ToHub=[&](PosadkaDamage::Point Axis)
+            {
+                const auto V=Hub.UnrotateVector(BodyToChassis.RotateVector(FVector(Axis.X,Axis.Y,Axis.Z)));
+                return PosadkaDamage::Point{V.X,V.Y,V.Z};
+            };
+            Patch={ToHub(Axes.Across),ToHub(Axes.Rise)};
+        }
         PosadkaDamage::Wheelhouse::StrikeAt(Drive,I,{},{At.X,At.Y,At.Z},{N.X,N.Y,N.Z},
-            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.);
+            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.,HalfHeight,Patch);
     }
     if (!CrashField) return;
     if (!Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip,HalfHeight)) return;

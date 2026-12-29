@@ -1,0 +1,11 @@
+case,poses,expected_torn,torn,wrong_mask,unwanted_effects,wrong_angle,wrong_cause
+edge,2304,2304,2304,0,0,0,0
+offset,2304,2304,2304,0,0,0,0
+above_rim,2304,2304,2304,0,0,0,0
+direct,2304,2304,2304,0,0,0,0
+centre_only,2304,0,0,0,0,0,0
+thin,2304,0,0,0,0,0,0
+clear,2304,0,0,0,0,0,0
+ahead,2304,0,0,0,0,0,0
+rim,2304,0,0,0,0,0,0
+outward,2304,0,0,0,0,0,0

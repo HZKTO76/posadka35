@@ -29,8 +29,9 @@ struct Rig
     double Slip=0.,Ay=0.,Load=0.;
     bool Supported=false;
 
-    Rig(int Id,int Side,int Wet,Impact Hit,double NormalSpeed=9.): I(Side>0 ? 1 : 0)
+    Rig(int Id,int Side,int Wet,Impact Hit,double NormalSpeed=9.,double InitialSpin=0.): I(Side>0 ? 1 : 0)
     {
+        Spin[I]=InitialSpin;
         D.Spec=PosadkaLineup::Cars[Id].Spec;
         D.AllWheelDrive=PosadkaLineup::Offroad(Id);
         D.MassHeight=D.AllWheelDrive ? .72 : Id==19 ? .47 : .53;

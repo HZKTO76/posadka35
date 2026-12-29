@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaStrut.h"
 #include "PosadkaSideKerb.h"
+#include "PosadkaSidewallBand.h"
 
 namespace PosadkaDamage
 {
@@ -115,7 +116,8 @@ struct Wheelhouse
     // Contact и Normal в локальных осях кузова. Ширина препятствия
     // расширяет область только по касательной, не вглубь кузова.
     static bool StrikeAt(PosadkaDrive::State& D,int I,Point Hub,Point Contact,Point Normal,
-                         double HalfWidth,double Speed,double Span,double Spin,double Steering)
+                         double HalfWidth,double Speed,double Span,double Spin,double Steering,
+                         double HalfHeight=0.,StrikeAxes Axes={})
     {
         if (I<0 || I>=4 || !(Speed>1.5) || D.Tyres.Overturned || D.Tyres.Bare(I)) return false;
         const Point V=Contact-Hub;
@@ -125,23 +127,38 @@ struct Wheelhouse
         const double Side=I%2 ? 1. : -1.;
         const double In=-Side*(Normal.Y*C-Normal.X*S);
         const double Z=V.Z;
-        if (In<.35 || Y*Side<-.025 || Y*Side>HalfWidth+.105 || std::abs(Z)>R) return false;
-        // Горизонтальная полоса контакта должна пересечь резину между
-        // металлом и плечом. Узкий удар в центр диска корда не касается.
+        if (!(In>=.35 && HalfHeight>=0. && std::isfinite(HalfHeight))) return false;
         const double Flange=D.Tyres.Flange(I);
         const double AtRim=Flange>0. ? .01*Flange*D.Tyres.RimScale : R-Section(D,I);
-        const double Reach=std::clamp(Span,0.,.55);
-        const double Edge=std::max(0.,std::abs(X)-Reach);
-        const double Inside=std::hypot(std::abs(X)+Reach,Z)-AtRim;
-        if (!(AtRim<R) || Inside<=0. || Edge*Edge+Z*Z>=R*R) return false;
-        // Первые 10 мм перекрытия над закраиной нагружают боковину частично.
-        const double Overlap=std::clamp(std::min((R-std::hypot(Edge,Z))/.075,Inside/.010),0.,1.);
-        // Центр широкой полосы может прийтись на обод или за пределы колеса.
-        // Выбираем ближайшую к нему точку на доступной хорде боковины.
-        const double Inner=std::sqrt(std::max(0.,AtRim*AtRim-Z*Z));
-        const double Outer=std::sqrt(R*R-Z*Z);
-        const double Site=std::copysign(std::clamp(std::abs(X),Inner,Outer),X);
-        const double Angle=std::atan2(Z,Site)+Spin;
+        double Angle,Overlap;
+        if (HalfHeight>0.)
+        {
+            Axes.DefaultTangent(Normal);
+            const auto Local=[&](Point P){return Point{P.X*C+P.Y*S,P.Y*C-P.X*S,P.Z};};
+            const auto Hit=SidewallBand::Intersect({X,Y,Z},{Local(Axes.Across),Local(Axes.Rise)},
+                Span,HalfHeight,Side,HalfWidth,AtRim,R);
+            if (Hit.Overlap<=0.) return false;
+            Angle=Hit.Angle+Spin;
+            Overlap=Hit.Overlap;
+        }
+        else
+        {
+            if (Y*Side<-.025 || Y*Side>HalfWidth+.105 || std::abs(Z)>R) return false;
+            // Горизонтальная полоса контакта должна пересечь резину между
+            // металлом и плечом. Узкий удар в центр диска корда не касается.
+            const double Reach=std::clamp(Span,0.,.55);
+            const double Edge=std::max(0.,std::abs(X)-Reach);
+            const double Inside=std::hypot(std::abs(X)+Reach,Z)-AtRim;
+            if (!(AtRim<R) || Inside<=0. || Edge*Edge+Z*Z>=R*R) return false;
+            // Первые 10 мм перекрытия над закраиной нагружают боковину частично.
+            Overlap=std::clamp(std::min((R-std::hypot(Edge,Z))/.075,Inside/.010),0.,1.);
+            // Центр широкой полосы может прийтись на обод или за пределы колеса.
+            // Выбираем ближайшую к нему точку на доступной хорде боковины.
+            const double Inner=std::sqrt(std::max(0.,AtRim*AtRim-Z*Z));
+            const double Outer=std::sqrt(R*R-Z*Z);
+            const double Site=std::copysign(std::clamp(std::abs(X),Inner,Outer),X);
+            Angle=std::atan2(Z,Site)+Spin;
+        }
         const double HitSpeed=Speed*In*std::sqrt(Overlap);
         const bool Cord=D.Tyres.Strike(I,PosadkaTyres::Failure::Sidewall,HitSpeed,MassAt(D,I),Section(D,I),Angle);
         const bool Released=D.Tyres.Bead[I].Impact(Side,HitSpeed,MassAt(D,I),HalfWidth*2.,D.Tyres.Air[I],Angle);
