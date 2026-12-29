@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import json
+import os
 import sys
 from tempfile import TemporaryDirectory
 import shutil
@@ -23,6 +24,14 @@ VIEWS = {
 }
 
 
+def _stage(source, dest):
+    # Blender reads these files without writing to them.
+    try:
+        os.link(source.resolve(), dest)
+    except OSError:
+        shutil.copyfile(source, dest)
+
+
 def run(args, lighting=None):
     src, out = args.data, args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -36,11 +45,13 @@ def run(args, lighting=None):
         tmp = Path(tmp)
         for name in ('hero', 'runtime'):
             (tmp/name).mkdir()
-        shutil.copyfile(rig, tmp/'runtime/hero.rig')
+        _stage(rig, tmp/'runtime/hero.rig')
         for p in (src/'kasper').glob('*.png'):
-            shutil.copyfile(p, tmp/'hero'/p.name)
+            _stage(p, tmp/'hero'/p.name)
+        glasses = getattr(args, 'glasses_views', ('glasses',))
         for mode in ('neutral', 'closed', 'glasses'):
-            views = [k for k in args.views if (k if k in ('closed', 'glasses') else 'neutral') == mode]
+            views = [k for k in args.views if ('glasses' if k in glasses else
+                                               'closed' if k == 'closed' else 'neutral') == mode]
             if not views:
                 continue
             path = args.poses/('closed.bin' if mode == 'closed' else 'neutral.bin')

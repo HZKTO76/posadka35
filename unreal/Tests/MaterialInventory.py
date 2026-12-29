@@ -25,8 +25,11 @@ class Inventory(unittest.TestCase):
         main=fixture.script['main']
         main()
         have_kasper=(content/'PosadkaData/kasper').is_dir() and (content/'PosadkaData/runtime/kasper.rig').is_file()
-        self.assertEqual(len(assets),494+2*len(special)+len(extra)+10*int(have_kasper))
-        self.assertEqual(sum(k.startswith('/Game/Posadka/Kasper/') for k in assets),10*int(have_kasper))
+        have_melange=(have_kasper and (content/'PosadkaData/kasper/melange').is_dir() and
+                      (content/'PosadkaData/runtime/kasper_melange.rig').is_file())
+        character=10*int(have_kasper)+3*int(have_melange)
+        self.assertEqual(len(assets),494+2*len(special)+len(extra)+character)
+        self.assertEqual(sum(k.startswith('/Game/Posadka/Kasper/') for k in assets),character)
         first=assets.copy()
         main()
         self.assertEqual(assets,first)
