@@ -340,6 +340,11 @@ struct RoadContact
     float Height, Weight;
     bool Trail;
     bool Heel;
+    float StampBand;
+    bool IsLug(float r, float y, float u)
+    {
+        return Trail && r > 26.01 && abs(y) < 8.45 && u > -12.95;
+    }
     float3 Axis(float3 upAxis, float heel)
     {
         [branch] if (Weight <= 0.) return upAxis;
@@ -362,7 +367,7 @@ struct RoadContact
         // takes over. The free tread must not depend on a stale road.
         float3 q = vertexCM+offset;
         float radiusCM = length(vertexCM.xz);
-        bool lug = Trail && radiusCM > 26.01 && abs(vertexCM.y) < 8.45 && band > -12.95;
+        bool lug = IsLug(radiusCM,vertexCM.y,band);
         float radial = Weight > 0. ? length(N.xz) : 0.;
         float depth = Weight > 0. ? (28.48-drop)*radial+10.23*abs(N.y)-Height : 0.;
         [branch] if (lug && depth < .2)
@@ -416,6 +421,7 @@ struct RoadContact
         // small slope across the shoulder as the footprint flattens.
         // Trail lugs already use a separate seating profile above.
         float shoulder = (Heel && !Trail) ? smoothstep(.65,1.,-N.y*vertexCM.y) : 0.;
+        shoulder += 0.28*StampBand;
         float relief = (.01+.004*shoulder)*wall*max(0.,28.48-dot(vertexCM.xz,down));
         float lift = (load/depth)*(depth-(Trail ? .395 : .397)+relief)/radial;
         // Keep the outer bead wire seated against the lip even on shallow R14s.
@@ -430,6 +436,14 @@ road.Height = PatchHeight;
 road.Weight = PatchWeight;
 road.Trail = PatchTrail > .5;
 road.Heel = PatchHeel > .5;
+// The raised face of a fully parted MT tyre can fold across the flat
+// contact. Use the same band for the ink and the supporting rubber.
+float wallY = abs(LocalCM.y)-InkCM;
+// The tread-to-shoulder height difference is in world cm. Blend back
+// to the existing cambered seat when it takes the load on one side.
+float flatSupport = 1.-smoothstep(.4,.65,10.23*abs(road.N.y));
+road.StampBand = (road.Heel && road.Trail) ?
+    smoothstep(8.24,8.68,wallY)*smoothstep(.9,1.,TearAmount)*flatSupport : 0.;
 float2 vertical = road.Axis(UpAxis,PatchHeel).xz;
 float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
@@ -437,13 +451,24 @@ float floorCM = 28.48 - DropCM;
 // Stop widening on first contact. Different lateral offsets along a
 // flattened patch can invert the cut edge and the tread at the shoulder.
 float wall = smoothstep(floorCM-3.5,floorCM,bottom);
-// Evaluate the ink at its supporting surface, under the raised print.
-float wallY = abs(LocalCM.y)-InkCM;
 float side = smoothstep(4.,8.3,wallY);
 // Preserve a small slope on the compressed shoulder (under 0.05 mm).
 // Otherwise strips of constant Y project to a single line at the floor.
 // The central tread still lies exactly on the contact plane.
 float relief = .0005*smoothstep(7.,8.3,wallY)*max(0.,27.25-bottom);
+// The Samara lettering spans the middle rings. Keep a small radial
+// slope through the strokes after the casing flattens. Cap it at
+// 0.24 mm before the inner bead. Leave the airborne profile alone.
+if (road.Heel && !road.Trail && PatchWeight > 0. && TearAmount > .65)
+{
+    // Round both ends over 3.5 mm. The slope reaches zero at each
+    // plateau, even as a short bevel passes through the contact.
+    float ramp = 25.55-bottom;
+    float edge = saturate(1.-abs(abs(ramp-2.)-2.)/0.35);
+    float bevel = clamp(ramp,0.,4.) + sign(2.-ramp)*0.0875*edge*edge;
+    relief += .006*smoothstep(.65,1.,TearAmount)*smoothstep(0.,.25,PatchWeight)
+              *smoothstep(7.,8.3,wallY)*bevel*flatSupport;
+}
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 // Hold the outer bead wire against the deformable side of the barrel.
 // End the transition below the first shoulder carrying raised lettering.
@@ -461,6 +486,17 @@ float freeWall = smoothstep(.4,1.4,radius-FlangeCM)*(riseCM/(riseCM+.5));
 // Keep a longer flat contact in the centre than at the shoulder.
 float tread = .5+.5*smoothstep(1.5,6.,wallY);
 float push = max(0.,gapCM)+.125*widthCM*freeWall*tread*rolling*rolling;
+// Blend the slope across the stamped shoulder. Away from the centre
+// freeWall already covers that fraction of the slope change.
+// The independent tread blocks already have their own bending profile.
+if (road.StampBand > 0. && PatchWeight > 0. && !road.IsLug(radius,LocalCM.y,TreadUV.x))
+{
+    float band = road.StampBand*smoothstep(22.,24.,radius)*smoothstep(0.,.25,PatchWeight);
+    float width = min(widthCM,.65);
+    float u = saturate(1.-abs(gapCM)/width);
+    u *= u;
+    push += .125*width*(1.-freeWall)*u*u*band;
+}
 // A perfectly flat chord can round opposing tread edges onto the same
 // line in float32. Retain a 0.2% slope away from the radial support.
 // Fade out before the fully parted casing rolls onto its outer edge.
