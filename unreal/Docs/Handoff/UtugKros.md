@@ -45,7 +45,7 @@ bash Tests/TwoKeys.sh
 
 ## Проверка в Windows
 
-Нужны UE 5.6, инструменты C++, данные проекта, Python 3.10+, NumPy и Pillow с WebP на машине сборки. При отсутствии рига или одной из карт `Prepare.ps1` запускает конвертер. Для обновления существующих данных вызовите его явно. Из `unreal/` в PowerShell
+Нужны UE 5.6, инструменты C++, данные проекта, Python 3.10+, NumPy и Pillow с WebP на машине сборки. При отсутствии рига или карты, а также при [несоответствии роли](UtugIdentity.md) `Prepare.ps1` запускает конвертер. Для обновления существующих данных вызовите его явно. Из `unreal/` в PowerShell
 
 ```powershell
 python Content/Python/Utug/UtugBake.py
