@@ -470,7 +470,7 @@ float radius = length(p);
 bool lugVertex = road.IsLug(radius,LocalCM.y,TreadUV.x);
 // The lettering spans the middle rings. Keep a small radial
 // slope through the strokes after the casing flattens. Cap it at
-// 0.24 mm before the inner bead. Leave the airborne profile alone.
+// 0.24 mm before the inner bead. Rebound fades the seat below.
 if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
 {
     // Round both ends over 3.5 mm. The slope reaches zero at each
