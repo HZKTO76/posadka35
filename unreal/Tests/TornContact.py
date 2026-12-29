@@ -30,8 +30,27 @@ def tread_mask(vertices, faces, ids):
     return mask
 
 
-def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False, tear=0.):
+def compression(points, normal, height, drop, flange, weight, tear):
+    """Deform the seated surface along the road normal in radial space."""
+    travel = 28.48-drop-flange
+    if not (18.<flange<20. and weight>0. and tear>.9 and travel>.9 and drop>0.):
+        return points
+    n = normal[[0,2]]
+    scale = max(.5, np.linalg.norm(n))
+    travel_to_ground = height/scale-flange
+    extra = np.clip(travel-travel_to_ground,0.,.4)
+    strength = smooth(.05,.25,weight)*smooth(.9,1.,tear)*smooth(0.,.06,drop)*smooth(.9,2.9,travel)
+    fraction = np.clip((-points[:,[0,2]]@(n/scale)-flange-.3)/(travel-.3),0.,1.)
+    result = points.copy()
+    result[:,[0,2]] += (.75*strength*extra/scale)*fraction[:,None]*n
+    return result
+
+
+def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False, tear=0., compressed=True):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
+    def finish(points):
+        return compression(points,normal,height,drop,flange,weight,tear) if heel and compressed else points
+
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
     # The casing push precedes the plane projection. Apply only the
@@ -105,7 +124,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         relief = taper*support*(1.-smooth(0.,.2,depth if weight>0. else 0.))
         result[np.ix_(lugs,[0,2])] -= relief[:,None]*first
     if weight <= 0. or radial <= .5 or not (0. if heel and lugs is not None else .4) < depth < 2.1:
-        return result
+        return finish(result)
     down = -normal[[0, 2]]/radial
     penetration = -height-q@normal
     reach = 4.3-.9*smooth(.95, .98, radial)
@@ -138,7 +157,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         ramp_in = .5*weight*smooth(0.,.2,depth)*(1.-smooth(.4,.58,depth))
         lift[lugs] += relief*ramp_in*support/radial
     result[:, [0, 2]] -= lift[:, None]*down
-    return result
+    return finish(result)
 
 
 def run(root, rows, model, side, *, dense=False, angle=0., tear=1.):

@@ -32,10 +32,23 @@ def previous_sector(body):
     return swap_sector(body,legacy=True)
 
 
+def compression_stage(body):
+    start = '// Split tread compression.'
+    end = '// CPD 30/31'
+    if body.count(start)!=1 or body.count(end)!=1 or body.index(end)<body.index(start):
+        raise ValueError('expected one compression stage before arch contact')
+    return body[body.index(start):body.index(end)]
+
+
 def shoulder_pair(stack,dxc,before,live):
-    """Keep the same unit sector on both sides of a shoulder comparison."""
+    """Isolate shoulder movement with a common sector basis and tread seat."""
     prior = swap_sector(contact_body(before),legacy=False)
-    return [dispatch(stack,compile_body(dxc,body),65536) for body in (prior,contact_body(live))]
+    body = contact_body(live)
+    anchor = '// CPD 30/31'
+    if prior.count(anchor)!=1 or '// Split tread compression.' in prior:
+        raise ValueError('expected a pre-compression shoulder control')
+    prior = prior.replace(anchor,compression_stage(body)+anchor)
+    return [dispatch(stack,compile_body(dxc,src),65536) for src in (prior,body)]
 
 
 def compile_contact(compiler, materials):

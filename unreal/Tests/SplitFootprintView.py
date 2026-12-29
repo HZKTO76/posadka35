@@ -1,0 +1,104 @@
+"""Render the same loaded P35M tread from below after SplitFootprint.py.
+blender -b --factory-startup --python-exit-code 1 --python Tests/SplitFootprintView.py -- render DIR
+python3 -B Tests/SplitFootprintView.py sheet DIR
+"""
+from pathlib import Path
+import sys
+
+import numpy as np
+
+STATES = ('before','after')
+NAMES = {3:'ВАЗ-2114  /  R13',17:'Нива  /  MT'}
+WIDTH,HEIGHT = 506,278
+
+
+def render(out):
+    import bpy
+    from mathutils import Vector
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from ArchView import finish, build
+
+    for model in NAMES:
+        for state in STATES:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            scene = bpy.context.scene
+            scene.render.engine = 'CYCLES'
+            scene.cycles.samples,scene.cycles.max_bounces = 24,2
+            scene.cycles.use_denoising = False
+            scene.cycles.seed = 35
+            scene.render.resolution_x,scene.render.resolution_y = WIDTH,HEIGHT
+            scene.render.resolution_percentage = 100
+            scene.world = bpy.data.worlds.new('Studio')
+            scene.world.color = (.068,.098,.14)
+            cam = bpy.data.cameras.new('Under road')
+            cam.type,cam.ortho_scale = 'ORTHO',.46
+            eye = bpy.data.objects.new('Under road',cam)
+            eye.location,eye.rotation_euler = (0,0,-1),(np.pi,0.,0.)
+            scene.collection.objects.link(eye)
+            scene.camera = eye
+            for pos,power,rgb in [((-.22,.33,-.23),9.,(.91,.96,1.)),
+                                  ((.3,-.25,-.14),6.,(.66,.8,1.))]:
+                light = bpy.data.lights.new('Softbox','AREA')
+                light.energy,light.size,light.color = power,.29,rgb
+                lamp = bpy.data.objects.new('Softbox',light)
+                lamp.location = pos
+                lamp.rotation_euler = (-Vector(pos)).to_track_quat('-Z','Y').to_euler()
+                scene.collection.objects.link(lamp)
+            mat = finish('Road plane',(.023,.027,.032),.64,0.,1050.)
+            nodes = mat.node_tree.nodes
+            link = mat.node_tree.links.new
+            # Shade by the true signed distance after interpolation across
+            # the triangle. A vertex-only heatmap would exaggerate the patch.
+            split = nodes.new('ShaderNodeSeparateXYZ')
+            link(nodes.new('ShaderNodeNewGeometry').outputs['Position'],split.inputs[0])
+            depth = nodes.new('ShaderNodeMath')
+            depth.operation = 'MULTIPLY'
+            depth.inputs[1].default_value = -200.
+            link(split.outputs[2],depth.inputs[0])
+            ramp = nodes.new('ShaderNodeValToRGB')
+            link(depth.outputs[0],ramp.inputs[0])
+            stops = ramp.color_ramp.elements
+            stops[0].color = (.023,.027,.032,1.)
+            stops[1].color = (1.,.12,.022,1.)
+            stops.new(.001).color = (.048,.46,.37,1.)
+            stops.new(.4).color = (.12,.72,.55,1.)
+            stops.new(.401).color = (.96,.45,.045,1.)
+            link(ramp.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
+            name = f'{model}-{state}'
+            with np.load(out/(name+'.npz')) as src:
+                build(name,src['xyz'],src['faces'],[mat])
+            scene.render.filepath = str((out/(name+'.png')).resolve())
+            bpy.ops.render.render(write_still=True)
+
+
+def sheet(out):
+    from PIL import Image,ImageDraw,ImageFont
+    board = Image.new('RGB',(1060,827),'#0f1720')
+    draw = ImageDraw.Draw(board)
+    def line(x,y,s,size,color='#eef4fa',bold=False):
+        font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
+        draw.text((x,y),s,fill=color,font=font,anchor='lm')
+    line(18,32,'Пятно контакта после разрыва шины',29,bold=True)
+    line(18,69,'Вид снизу    /    Шаг 6    /    Правая передняя шина    /    Ширина каждого кадра 46 см',19,'#b8cfde')
+    for i,model in enumerate(NAMES):
+        y = 112+329*i
+        for j,state in enumerate(STATES):
+            x = 18+j*518
+            name = f'{model}-{state}'
+            with np.load(out/(name+'.npz')) as src:
+                mm = f"{-float(src['low']):.2f}".replace('.',',')
+            line(x,y,NAMES[model],19,bold=True)
+            line(x+228,y,('После' if j else 'До')+'     '+mm+' мм',20,'#76e8bd' if j else '#ffb071',True)
+            with Image.open(out/(name+'.png')) as img:
+                assert img.size==(WIDTH,HEIGHT)
+                board.paste(img,(x,y+21))
+    line(18,766,'Глубина под плоскостью дороги     ',18)
+    line(399,766,'до 2 мм',18,'#76e8bd',True)
+    line(544,766,'глубже 2 мм',18,'#ffb071',True)
+    line(18,802,'Blender 4.3 Cycles    /    P35M после HLSL    /    Диагностические цвета    /    Вне UE',18,'#b8cfde')
+    board.save(out/'Footprint.jpg',quality=84,subsampling=1)
+
+
+if __name__=='__main__':
+    mode,folder = sys.argv[-2:]
+    {'sheet':sheet,'render':render}[mode](Path(folder))

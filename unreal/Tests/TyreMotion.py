@@ -5,8 +5,8 @@ import subprocess
 import numpy as np
 
 from LandingTrace import SOURCE, dims, plane, shape
-from TyreDispatch import compile_body, contact_body, dispatch, previous_sector
-from TornContact import seated, tread_mask
+from TyreDispatch import compile_body, compression_stage, contact_body, dispatch, previous_sector
+from TornContact import compression, seated, tread_mask
 from TyreFootprint import normals
 from TyreSurface import offset, smooth
 
@@ -40,7 +40,7 @@ def unit(x):
     return x/np.linalg.norm(x)
 
 
-def cpu(p,r,lugs):
+def cpu(p,r,lugs,compressed=True):
     # Reconstruct the contact from C++ telemetry, independently of DXC.
     # Gravity and the road normal need not coincide on a banked landing.
     weight, rebound = r['weight'], r['rebound']
@@ -53,7 +53,7 @@ def cpu(p,r,lugs):
     q = p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,r['shift'],r['angle'],
                  r['arc'],heel=True,rebound=rebound,road_tread=road)
     return seated(p,q,n,r['height'],drop*(1.-rebound),rim,side,weight,
-                  lugs=lugs,first_down=axis,heel=True,samara=road,tear=1.)
+                  lugs=lugs,first_down=axis,heel=True,samara=road,tear=1.,compressed=compressed)
 
 
 def profile(vertices,faces,model):
@@ -70,13 +70,14 @@ def profile(vertices,faces,model):
 
 def live_shaders(stack,dxc):
     body = contact_body(SOURCE)
-    return tuple(dispatch(stack,compile_body(dxc,text),65536) for text in (previous_sector(body),body))
+    base = body.replace(compression_stage(body),'')
+    return tuple(dispatch(stack,compile_body(dxc,text),65536) for text in (previous_sector(base),base,body))
 
 
 def live_pose(vertices,r,mask,shoulder,shaders):
     """Isolate crown/shoulder travel from the stamped-sector correction."""
     p = vertices[:,:3]
-    prior,actual = (shape(vertices,r,s) for s in shaders)
+    prior,actual,live = (shape(vertices,r,s) for s in shaders)
     lugs,fixed = mask
     if lugs is not None:
         fixed = fixed | (r['side']*p[:,1]<=0.)
@@ -97,30 +98,39 @@ def live_pose(vertices,r,mask,shoulder,shaders):
     if (not np.isfinite([move,sector]).all() or sector>.15 or
             move>(.08 if lugs is not None else 1.9)):
         raise ValueError(('unexpected profile movement',r['id'],r['side'],r['tick'],move,sector))
-    return actual,prior,move,sector
+    expected = compression(actual,plane(r),r['height'],r['drop'],r['flange'],r['weight'],1.)
+    error = 10.*np.linalg.norm((live-expected)*scale,axis=1).max()
+    if (not np.isfinite(error) or error>.001 or
+            not np.array_equal(live[:,1],actual[:,1]) or
+            (expected is actual and not np.array_equal(live,actual))):
+        raise ValueError(('tread projection',r['id'],r['side'],r['tick'],error))
+    return live,actual,prior,move,sector
 
 
 def compare(vertices, faces, r, mask, shoulder, shaders):
     p = vertices[:,:3]
     scale = dims(r)
-    actual,prior,move,sector = live_pose(vertices,r,mask,shoulder,shaders)
+    actual,base,prior,move,sector = live_pose(vertices,r,mask,shoulder,shaders)
     expected = cpu(p,r,mask[0])
     ref = normals(p*scale,faces)
     n = normals(actual*scale,faces)
     area = np.linalg.norm(n,axis=1)*50.
     turns = int(((n*ref).sum(1)<0.).sum())
-    low = [10.*((q@plane(r)).min()+r['height']) for q in (shoulder,actual,expected)]
+    low = [10.*((q@plane(r)).min()+r['height']) for q in (shoulder,actual,expected,base)]
     def peak(delta):
         return 10.*np.linalg.norm(delta*scale,axis=1).max()
 
     error, wpo = peak(actual-expected), peak(actual-p)
-    values = dict(profile_mm=move, sector_mm=sector, prior_cpu_mm=peak(prior-expected),
+    cpu_base = cpu(p,r,mask[0],compressed=False) if not np.array_equal(base,actual) else expected
+    values = dict(profile_mm=move, sector_mm=sector, prior_cpu_mm=peak(prior-cpu_base),
                   cpu_mm=error, cpu_height_mm=abs(low[1]-low[2]),
                   current_low_mm=low[1], current_wpo_mm=wpo, current_turns=turns,
-                  current_min_mm2=area.min(), lift_mm=low[1]-low[0])
+                  current_min_mm2=area.min(), lift_mm=low[3]-low[0],
+                  prior_low_mm=low[3], tread_lift_mm=low[1]-low[3])
     if (not np.isfinite(list(values.values())).all() or turns or area.min()<=0. or
             wpo>120. or low[1]<-4.77 or not -.001<=values['lift_mm']<=.02 or
-            error>.005 or values['cpu_height_mm']>.001):
+            not -.001<=values['tread_lift_mm']<=3.*r['scale']+.001 or
+            (low[3]<0. and low[1]>.001) or error>.005 or values['cpu_height_mm']>.001):
         raise ValueError(('current tyre regression',r['id'],r['side'],r['tick'],values))
     return values
 
@@ -131,7 +141,7 @@ def require_motion(rows):
             group = [r for r in rows if (r['id'],r['side'])==(model,side)]
             peak = max(r['profile_mm'] for r in group)
             # Lower bounds reject an accidentally repeated baseline shader.
-            if peak < (1. if model==3 else .01):
+            if peak < (1. if model==3 else .01) or max(r['tread_lift_mm'] for r in group)<2.9:
                 raise ValueError(('missing profile response',model,side,peak))
             print(model,side,len(group),'profiles, max motion',peak,'mm, max CPU error',
                   max(r['cpu_mm'] for r in group),'mm, turns',sum(r['current_turns'] for r in group))
