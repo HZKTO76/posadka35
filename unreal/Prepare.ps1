@@ -511,6 +511,10 @@ Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimcards.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_rimmarks.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\t_tree_cells.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\FenceBase.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\FenceNormal.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_Fence.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Fence.uasset")
 if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uasset") -or
     -not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\Materials\M_Road.uasset")) {
     throw 'Weather collection or road material is missing.'
@@ -529,6 +533,8 @@ foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
 }
 Invoke-PosadkaImport 'meshes' "POSADKA_MESHES_OK $($Expected.Count)\b" @('-run=PosadkaBake')
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_fence_15.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_fence_34.uasset")
 foreach ($Hub in 'vaz','daewoo','lanos','niva') {
     foreach ($Cap in 0..3) {
         [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_mount_${Hub}_$Cap.uasset")
