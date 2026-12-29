@@ -140,7 +140,7 @@ struct Builder
     Mesh& Part;
     Slit Shape;
     double PrintReach;
-    bool PartialPrint;
+    bool PartialPrint,SupportRings;
     // В середине неполной прорези длинная фаска буквы изгибается
     // над осевшей боковиной. В пределах 5 мм от центра сохраняем
     // поперечный охват полного разрыва плюс полосу загиба. Оба
@@ -163,6 +163,7 @@ struct Builder
         // надо захватить и дальний. Отношение 15,805 / (10,309 − 3,8) ≈ 2,43.
         PrintReach(Trail && Stamped ? std::max(Slit::PrintMargin,1.43*Shape.Wide) : Slit::PrintMargin),
         PartialPrint(Support && Stamped && Amount<1. && std::abs(Flange-19.1)<1.e-6),
+        SupportRings(Support && Stamped && !Trail && !Print && std::abs(Flange-19.1)<1.e-6),
         Budget(In.Nodes.size()+50000)
     {
         Next.reserve(In.Indices.size()+ExtraIndices);
@@ -433,6 +434,75 @@ struct Builder
         Divide(Mid,V,W,Solid,Measure(Mid,V,Solid),Length[(Split+1)%3],Across,Level+1);
     }
 
+    // P35Sidewall::Stroke укладывает каждый скос кольца двумя треугольниками
+    // PUF и PFE. При делении по длиннейшему ребру на границе загиба остаются
+    // тонкие веера. Под нагрузкой их середина уходит за противоположную грань.
+    // Собираем скос по общей диагонали PF и режем поперёк, от основания до
+    // гребня. Порядок индексов после сборки статической сетки не фиксирован.
+    struct Bevel { Sample P,F,Third; };
+    std::vector<Bevel> Pending;
+    bool Ring(Sample A,Sample B,Sample C)
+    {
+        const auto Squared=[&](Sample J,Sample K)
+        {
+            const auto D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
+            return D.Dot(D);
+        };
+        // Радиусы 22,96 / 23,916 / 25,998 см дают хорды от 2,99 см.
+        // Короткое поперечное ребро меньше порога обычного деления.
+        // Исключаем буквы, риски и малое кольцо у обода.
+        for (int I=0;;++I)
+        {
+            if (Squared(A,B)<LimitSquared && Squared(A,C)>2.90*2.90 && Squared(B,C)>2.90*2.90) break;
+            if (I==2) return false;
+            const auto T=A; A=B; B=C; C=T;
+        }
+        const auto Low=[&](Sample V){ return Part.Nodes[V.Id].U<-12.70; };
+        if (Low(A)==Low(B)) return false;
+        const bool Lower=Low(C),Forward=Low(A)==Lower;
+        const auto P=Lower ? C : (Low(A) ? A : B);
+        const auto F=Lower ? (Low(A) ? B : A) : C;
+        const auto Third=Forward ? A : B;
+
+        // Оба скоса имеют одну вершину F. На этапе отбора восстанавливаем
+        // начало гребня поворотом на сектор 7,5°. Проверка по P дала бы
+        // разные решения для двух скосов кольца. В сетку попадает
+        // только настоящий E. Запас 1 мм покрывает полуширину скоса.
+        constexpr double Sin=.1305261922200516,Cos=.9914448613738104;
+        const auto V=Part.Nodes[F.Id].P;
+        const auto Start=Shape.Project({Cos*V.X-Shape.Side*Sin*V.Z,V.Y,Cos*V.Z+Shape.Side*Sin*V.X},0);
+        const double Reach=Shape.Wide+Slit::Margin+.10;
+        if (std::min(Start.Z,F.Z)>Reach || std::max(Start.Z,F.Z)<-Reach) return false;
+
+        for (auto& Pair:Pending)
+        {
+            if (Squared(Pair.P,P)>1.e-10 || Squared(Pair.F,F)>1.e-10) continue;
+            const auto E=Lower ? Pair.Third : Third;
+            const auto U=Lower ? Third : Pair.Third;
+            if (Low(E) || !Low(U)) { Failed=true;return true; }
+            // При 32 отрезках шаг не больше 1,07 мм. На гребне обе
+            // стороны вычисляют точки в одном направлении и без накопления.
+            constexpr int Count=32;
+            // На UV-шве нормали и касательные дублей могут различаться.
+            // В обоих порядках берём общую диагональ из PFE.
+            const auto StartP=Lower ? Pair.P : P, EndF=Lower ? Pair.F : F;
+            auto X=StartP,Y=E;
+            for (int J=1;J<=Count;++J)
+            {
+                const auto R=Mix(StartP,U,double(J)/Count),S=Mix(E,EndF,double(J)/Count);
+                if (Failed) return true;
+                if (Forward) { Clip(X,R,S,false); Clip(X,S,Y,false); }
+                else { Clip(X,S,R,false); Clip(X,Y,S,false); }
+                X=R; Y=S;
+            }
+            Pair=Pending.back();
+            Pending.pop_back();
+            return true;
+        }
+        Pending.push_back({P,F,Third});
+        return true;
+    }
+
     bool Run()
     {
         const auto Size=Part.Nodes.size();
@@ -454,21 +524,28 @@ struct Builder
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
             const bool Near=Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X})) &&
                 (Shape.Near(U,V,true) || Shape.Near(V,W,true) || Shape.Near(W,U,true));
-            if (!Near && (!PartialPrint || !(PrintBand(U,V) || PrintBand(V,W) || PrintBand(W,U)))) continue;
+            const bool Band=PartialPrint && (PrintBand(U,V) || PrintBand(V,W) || PrintBand(W,U));
+            // До проверки по гребню захватываем сектор целиком с обеих
+            // сторон. По Z достаточны 1,36 + 3,42 * sqrt(1 + 0,52²) + 0,1 см.
+            const bool Sector=SupportRings && std::abs(U.Z)<5.4 && std::abs(U.X)<2.5;
+            if (!Near && !Band && !Sector) continue;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
             // разрезе получилось бы несколько пересекающихся торцов.
             const double Lo=std::min({A.U,B.U,C.U}),Hi=std::max({A.U,B.U,C.U});
             const bool Relief=Shape.Stamped && std::abs(Lo+12.79)<.005 &&
                 (std::abs(Hi+12.60)<.005 || std::abs(Hi+12.79)<.005);
-            if (!Near && !Relief) continue;
+            const bool Paired=Sector && Relief && Hi>-12.61 && Ring(U,V,W);
+            if (Failed) break;
+            if (!Near && !Paired && !(Band && Relief)) continue;
             Flush(K);
             Begin=K+3;
+            if (Paired) continue;
             const bool Solid=!Relief && !Shape.Print;
             Divide(U,V,W,Solid,Measure(U,V,Solid),Measure(V,W,Solid),Measure(W,U,Solid));
             if (Failed) break;
         }
-        if (Failed || !Changed || (!Shape.Print && Walls<3))
+        if (Failed || !Pending.empty() || !Changed || (!Shape.Print && Walls<3))
         {
             Part.Nodes.resize(Size);
             return false;
