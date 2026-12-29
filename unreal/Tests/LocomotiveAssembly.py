@@ -15,7 +15,7 @@ from StationRegression import classify, EPS
 from StationSash import read, faces
 from KharovskStation import check
 
-COUNTS = {66:5784,71:24184,68:3264}
+COUNTS = {66:13268,71:24184,68:3264}
 
 
 def extract(data):

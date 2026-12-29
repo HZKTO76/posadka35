@@ -4,6 +4,7 @@
 
 #include "P35Mesh.h"
 #include "P35Kch4Front.h"
+#include "P35Kch4Cab.h"
 #include "P35Kch4Gear.h"
 #include <numbers>
 #include <string_view>
@@ -144,6 +145,7 @@ inline bool Prepare(std::string_view Name,std::span<const uint8_t> Data,std::spa
         {
             auto& B=Buffers[K];
             if (!Gear::Build(K,B.V,B.I) || !Front::Build(K,B.V,B.I)) return false;
+            if (K==6 && !Cab::Build(Parts[18],B.V,B.I)) return false;
             Parts[K]={Parts[K].Material,uint32_t(B.V.size()),uint32_t(B.I.size()),
                       reinterpret_cast<const uint8_t*>(B.V.data()),reinterpret_cast<const uint8_t*>(B.I.data())};
         }
