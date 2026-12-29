@@ -59,6 +59,7 @@ def report(left, right, out, fit=None):
             caption = 'Пропорции лица, волосы и кожа'
         else:
             labels['portrait'] = 'Портрет в очках'
+            labels['mouth'] = 'Губы и щетина'
             caption = 'Материал кожи и губ'
         captions = ('ДО     /     2f86843', 'ПОСЛЕ     /     '+caption)
     elif fit in ('eyes-red', 'eyes-grey'):

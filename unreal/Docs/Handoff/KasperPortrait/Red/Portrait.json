@@ -1,0 +1,268 @@
+{
+  "before": {
+    "sections": {
+      "Body": {
+        "vertices": 76226,
+        "triangles": 143560
+      },
+      "Face": {
+        "vertices": 18322,
+        "triangles": 35776
+      },
+      "Lashes": {
+        "vertices": 4080,
+        "triangles": 2720
+      },
+      "Eyes": {
+        "vertices": 4898,
+        "triangles": 9648
+      },
+      "Hair": {
+        "vertices": 152995,
+        "triangles": 105395
+      },
+      "Teeth": {
+        "vertices": 14914,
+        "triangles": 27440
+      },
+      "Glasses": {
+        "vertices": 6894,
+        "triangles": 13720
+      }
+    },
+    "vertices": 278329,
+    "triangles": 338259,
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.00046813319851126935,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 12125787,
+    "p35h_bytes": 21060640,
+    "opposed_face_corners": 25,
+    "min_corner_dot": -0.7891312525081502,
+    "collar_last_skin_y_px": {
+      "246": 687.25,
+      "307": 700.25,
+      "374": 698.5,
+      "441": 692.75,
+      "502": 675.75
+    }
+  },
+  "after": {
+    "sections": {
+      "Body": {
+        "vertices": 76226,
+        "triangles": 143560
+      },
+      "Face": {
+        "vertices": 18322,
+        "triangles": 35776
+      },
+      "Lashes": {
+        "vertices": 4080,
+        "triangles": 2720
+      },
+      "Eyes": {
+        "vertices": 4898,
+        "triangles": 9648
+      },
+      "Hair": {
+        "vertices": 156457,
+        "triangles": 108853
+      },
+      "Teeth": {
+        "vertices": 14914,
+        "triangles": 27440
+      },
+      "Glasses": {
+        "vertices": 6894,
+        "triangles": 13720
+      }
+    },
+    "vertices": 281791,
+    "triangles": 341717,
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.00046813319851126935,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 12128194,
+    "p35h_bytes": 21309828,
+    "opposed_face_corners": 0,
+    "min_corner_dot": 0.0013111469780218432,
+    "collar_last_skin_y_px": {
+      "246": 687.25,
+      "307": 700.25,
+      "374": 698.5,
+      "441": 692.75,
+      "502": 675.75
+    }
+  },
+  "maps": {
+    "body": {
+      "changed_texels": 0,
+      "total_texels": 2544640
+    },
+    "body_n": {
+      "changed_texels": 0,
+      "total_texels": 2544640
+    },
+    "face": {
+      "changed_texels": 41187,
+      "total_texels": 8388608
+    },
+    "face_n": {
+      "changed_texels": 13424,
+      "total_texels": 8388608
+    },
+    "face_r": {
+      "changed_texels": 9675,
+      "total_texels": 2097152
+    }
+  },
+  "camera": [
+    [
+      1.05,
+      -0.0402,
+      1.708
+    ],
+    [
+      0.119,
+      0.0488,
+      1.6331
+    ],
+    66.8235,
+    920,
+    920
+  ],
+  "landmarks": {
+    "nose_base": {
+      "vertex": 989,
+      "target_y_px": [
+        481.0,
+        484.0
+      ],
+      "before_px": [
+        376.1023,
+        491.4451
+      ],
+      "after_px": [
+        376.0683,
+        482.8109
+      ]
+    },
+    "lip_seam": {
+      "vertex": 1621,
+      "target_y_px": [
+        516.5,
+        519.0
+      ],
+      "before_px": [
+        374.7477,
+        526.5641
+      ],
+      "after_px": [
+        374.7138,
+        518.1135
+      ]
+    },
+    "lower_lip": {
+      "vertex": 2364,
+      "target_y_px": [
+        534.0,
+        536.0
+      ],
+      "before_px": [
+        374.0385,
+        544.2492
+      ],
+      "after_px": [
+        374.0044,
+        535.8047
+      ]
+    }
+  },
+  "face": {
+    "moved_vertices": 5724,
+    "max_mm": 4.450073,
+    "changed_triangles": 11452,
+    "probes": {
+      "under_chin": {
+        "vertices": 343,
+        "moved": 342,
+        "max_mm": 3.040314
+      },
+      "cheek_minus": {
+        "vertices": 258,
+        "moved": 46,
+        "max_mm": 0.974731
+      },
+      "cheek_plus": {
+        "vertices": 263,
+        "moved": 47,
+        "max_mm": 1.045685
+      },
+      "ears": {
+        "vertices": 1519,
+        "moved": 0,
+        "max_mm": 0.0
+      },
+      "eye_band": {
+        "vertices": 6081,
+        "moved": 494,
+        "max_mm": 2.399597
+      },
+      "mouth": {
+        "vertices": 2128,
+        "moved": 2128,
+        "max_mm": 4.450073
+      },
+      "base": {
+        "vertices": 666,
+        "moved": 0,
+        "max_mm": 0.0
+      }
+    },
+    "normal_rotation_deg_p50_p99_max": [
+      0.01036,
+      13.2798,
+      19.10621
+    ],
+    "max_rotation_triangle": 21303,
+    "opposed_corners": 0,
+    "min_corner_cosine": 0.005019,
+    "area_ratio_min_max": [
+      0.49027,
+      1.146814
+    ],
+    "changed_normals": 3073,
+    "changed_rgba": 225
+  },
+  "oral": {
+    "vertices": 4976,
+    "lift_mm": 4.45
+  }
+}
