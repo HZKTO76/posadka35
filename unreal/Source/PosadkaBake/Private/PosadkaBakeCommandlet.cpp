@@ -12,6 +12,7 @@
 #include "P35Pitch.h"
 #include "P35Goal.h"
 #include "P35Kubena.h"
+#include "P35StreamFit.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
@@ -546,6 +547,12 @@ static bool Bake(const FString& File,int32& SplitCount)
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;
         }
+    }
+    StreamFit::Storage StreamStorage;
+    if (StreamFit::Find(TileName) && !StreamFit::Prepare(TileName,Sections,StreamStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review stream geometry before baking"),*Name);
+        return false;
     }
     if (TileName=="detail_73")
     {
