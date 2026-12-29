@@ -23,6 +23,7 @@ private:
         FVector2D Point;
         FString Name;
         bool bGarage;
+        FString Id;
     };
 
     TWeakPtr<FJsonObject> MapSource;
@@ -37,6 +38,7 @@ private:
     UPROPERTY() TMap<int32,UTexture2D*> WrapCards;
 
     void ReadMap(const TSharedPtr<FJsonObject>& Data);
+    void DrawStory(const APosadkaMode& Mode,float W,float H);
     void DrawMap(const APosadkaMode& Mode, float W, float H);
     void Box(float X, float Y, float W, float H, FLinearColor Color);
     void Line(FVector2D A, FVector2D B, FLinearColor Color, float Thickness);

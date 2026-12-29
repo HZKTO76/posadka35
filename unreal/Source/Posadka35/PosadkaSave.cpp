@@ -10,6 +10,7 @@
 #include "PosadkaGarageSave.h"
 #include "PosadkaFleetStickers.h"
 #include <optional>
+#include <filesystem>
 
 namespace
 {
@@ -336,4 +337,75 @@ void APosadkaMode::SaveFilms()
                                PosadkaFleetStickers::MaxBytes,Films.Valid[Variant]);
     SaveStatus=OK ? TEXT("Наклейки сохранены") : TEXT("Ошибка записи. Наклейки изменены до выхода из игры");
     SaveTimer=OK ? 2.2f : 6.f;
+}
+
+namespace
+{
+FString StoryPath()
+{
+    return FPaths::ProjectSavedDir()/TEXT("SaveGames/Story.p35save");
+}
+
+bool StorySaveEnabled()
+{
+    return FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")) &&
+          !FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal")) &&
+          !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"));
+}
+
+bool ReadStoryPair(const FString& Path,PosadkaStory::Campaign& Campaign,bool& Primary)
+{
+    auto& Files=IFileManager::Get();
+    Primary=false;
+    bool Found=false;
+    for (bool Backup:{false,true})
+    {
+        const FString Candidate=Backup ? Path+TEXT(".bak") : Path;
+        const int64 Size=Files.FileSize(*Candidate);
+        if (Size<0)
+        {
+            // FileSize возвращает -1 и при отказе в доступе. Начинаем
+            // новую игру только при подтверждённом отсутствии обоих файлов.
+            const FString Local=Files.ConvertToAbsolutePathForExternalAppForRead(*Candidate);
+            if (Local.IsEmpty()) return false;
+            std::error_code Error;
+            const auto Status=std::filesystem::symlink_status(std::filesystem::path(*Local),Error);
+            if (Status.type()!=std::filesystem::file_type::not_found ||
+                (Error && Error!=std::errc::no_such_file_or_directory)) return false;
+            continue;
+        }
+        Found=true;
+        if (Size!=8) continue;
+        TArray<uint8> Bytes;
+        if (!FFileHelper::LoadFileToArray(Bytes,*Candidate) || Bytes.Num()!=Size) return false;
+        if (!Campaign.Decode(Bytes.GetData(),Bytes.Num())) continue;
+        Primary=!Backup;
+        return true;
+    }
+    return !Found;
+}
+}
+
+bool APosadkaMode::ReadStory()
+{
+    if (!StorySaveEnabled() || !ReadStoryPair(StoryPath(),Story,bStoryPrimary)) return false;
+    StoryDisk=Story.Encode();
+    return true;
+}
+
+bool APosadkaMode::SaveStory()
+{
+    if (!StorySaveEnabled()) return false;
+    const FString Path=StoryPath();
+    // Перед ротацией проверяем, что основной файл по-прежнему пригоден
+    // для копирования. После восстановления из .bak сохраняем копию.
+    PosadkaStory::Campaign Checkpoint;
+    bool Primary=false;
+    if (!ReadStoryPair(Path,Checkpoint,Primary) || Primary!=bStoryPrimary || Checkpoint.Encode()!=StoryDisk)
+        return false;
+    const auto Bytes=Story.Encode();
+    if (!WriteProfile(Path,std::string(reinterpret_cast<const char*>(Bytes.data()),Bytes.size()),8,bStoryPrimary))
+        return false;
+    StoryDisk=Bytes;
+    return true;
 }

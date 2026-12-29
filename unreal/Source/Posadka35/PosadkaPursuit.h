@@ -42,6 +42,9 @@ struct World
     bool (*OnCamera)(void*,const Pose&)=nullptr;
     void (*Guide)(void*,const Pose&,Pose&,double&,double)=nullptr;
     void (*Impact)(void*,int,Pose&)=nullptr;
+    // Ожидающий у машины напарник — препятствие на время вызова Advance.
+    // Не является целью погони и не сообщает местоположение игрока.
+    const Occupant* Companion=nullptr;
 };
 
 struct Patrol
@@ -287,6 +290,7 @@ private:
         {
             const double X=Target.X-P.X,Y=Target.Y-P.Y,D=Sq(X,Y);
             if (D<48.*48. || D>185.*185.) continue;
+            if (Scene.Companion && Sq(P.X-Scene.Companion->X,P.Y-Scene.Companion->Y)<48.*48.) continue;
             const auto& R=Traffic.Roads[P.Path];
             if (!R.Loop && R.Length-P.S<55.) continue;
             const auto Clear=[&](const auto& B){return !B.Active() || Sq(B.Car.X-P.X,B.Car.Y-P.Y)>14.*14.;};
@@ -516,6 +520,7 @@ private:
             return D>0. && D>PosadkaTraffic::Overlap(P,B);
         };
         bool Blocked=Walker && (Deeper(*Walker) || Deeper(Player));
+        if (Scene.Companion && Deeper(*Scene.Companion)) Blocked=true;
         for (const auto& B:Traffic.Slots) if (B.Active() && Deeper(PosadkaTraffic::Body(B.Car))) Blocked=true;
         for (const auto& B:Units) if (B.Active() && &B!=&A && Deeper(PosadkaTraffic::Body(B.Car))) Blocked=true;
         if (P.Wreck && Deeper(Player)) Blocked=true;

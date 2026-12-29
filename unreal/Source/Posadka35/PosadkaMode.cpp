@@ -278,7 +278,9 @@ void APosadkaMode::BeginPlay()
     }
     if (!Error.IsEmpty()) { Car->SetParked(true); return; }
     if (!Smoke && FParse::Param(FCommandLine::Get(),TEXT("Crossing"))) StartIndex=-1;
-    int32 First=0;
+    bStory=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk &&
+        FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory"));
+    int32 First=bStory ? PosadkaLineup::Torp : 0;
     FString WantedCar;
     if (!Smoke && FParse::Value(FCommandLine::Get(),TEXT("-Car="),WantedCar))
     {
@@ -299,6 +301,7 @@ void APosadkaMode::BeginPlay()
     SelectCar(First);
     if (!Error.IsEmpty()) return;
     GoToStart();
+    if (bStory && Error.IsEmpty()) BeginStory();
     if (Shop.Budget && Error.IsEmpty()) Workshop();
     if ((bBenchEnabled || bKharovsk) && Error.IsEmpty())
     {
@@ -1633,12 +1636,14 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     const auto Press = [this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
+    if (bStory && !bGarage && !bMap && TickStory(DeltaSeconds)) return;
     if (Press(EKeys::F8))
     {
         Upscale.Cycle();
         Quality = Upscale.Status();
     }
-    if (!Walker && Press(EKeys::G)) Workshop();
+    const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
+    if (!Walker && !bBrake && Press(EKeys::G)) Workshop();
     if (!Error.IsEmpty()) return;
     if (bGarage)
     {
@@ -1664,11 +1669,13 @@ void APosadkaMode::Tick(float DeltaSeconds)
         }
         return;
     }
-    if (Press(EKeys::M)) bMap = !bMap;
-    if (!bMap && Press(EKeys::F))
+    if (!bBrake && Press(EKeys::M)) bMap = !bMap;
+    if (!bMap && !bBrake && Press(EKeys::F))
     {
         if (Walker) TryReturn(false);
-        else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver);
+        else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
+            bStory && Variant==PosadkaLineup::Torp ? &Companion : nullptr);
+        if (bStory) StoryCast();
     }
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
     {
@@ -1709,10 +1716,18 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
+bool APosadkaMode::CanBoard() const
+{
+    return IsValid(Walker) && Walker->CanReturn(Car) && (!IsValid(Companion) || Companion->CanReturn(Car));
+}
+
 bool APosadkaMode::TryReturn(bool bForce)
 {
     if (!Walker) return true;
+    if (!bForce && IsValid(Companion) && !Companion->CanReturn(Car)) return false;
     if (!Walker->Return(Car, Driver, bForce)) return false;
+    if (IsValid(Companion)) Companion->Destroy();
+    Companion=nullptr;
     Walker = nullptr;
     return true;
 }
@@ -2161,6 +2176,11 @@ void APosadkaMode::CheckWorld()
         !TryReturn(true) || Walker || !Car->DriverVisible())
     {
         Error=TEXT("Ошибка выхода из машины, камеры или позы Царёва");
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")) && !CheckStoryPair())
+    {
+        Error=TEXT("Ошибка передачи управления между Царёвым и Утюгом");
         return;
     }
     Workshop();

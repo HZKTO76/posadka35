@@ -18,7 +18,8 @@ class POSADKA35_API APosadkaWalker : public ACharacter
 
 public:
     APosadkaWalker();
-    static APosadkaWalker* Leave(APosadkaCar* Car, APlayerController* PC);
+    static APosadkaWalker* Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger=nullptr);
+    bool HandOver(APosadkaWalker* Other,APlayerController* PC);
     bool CanReturn(const APosadkaCar* Car) const;
     bool Return(APosadkaCar* Car, APlayerController* PC, bool bForce = false);
     bool ThirdPerson() const { return bThirdPerson; }
@@ -35,6 +36,7 @@ private:
     UPROPERTY(VisibleAnywhere) UCameraComponent* Eyes;
     UPROPERTY(VisibleAnywhere) UPosadkaHero* Hero;
     UPROPERTY(Transient) UBoxComponent* ParkedCollision = nullptr;
+    bool bWaiting = false;
     bool bThirdPerson = false;
     float ZoomTarget = 0.f;
     float Zoom = 0.f;

@@ -58,13 +58,43 @@ def render(opt):
         scene=bpy.context.scene
         scene.render.engine='CYCLES'
         scene.cycles.samples=opt.samples
-        scene.cycles.use_denoising=False
+        scene.cycles.use_denoising=opt.two_keys
+        if opt.two_keys:
+            scene.render.threads_mode='FIXED'
+            scene.render.threads=2
         scene.cycles.seed=160
         scene.render.resolution_percentage=100
         scene.world=bpy.data.worlds.new('Studio')
         scene.world.color=(.105,.128,.16)
         file=opt.poses/(pose+'.bin')
         hero_preview.place(opt.data,file,Vector((0,0,0)),Matrix.Identity(3),(0,0,0,0),obj)
+        if opt.two_keys and opt.data.name=='Utyug':
+            body=bpy.data.objects['Body'].data
+            tint=body.color_attributes['Tint']
+            import numpy as np
+            rgba=np.empty((len(body.vertices),4),dtype='f4')
+            tint.data.foreach_get('color',rgba.ravel())
+            mask=rgba[:,1]==1.
+            print("G=255 body vertices",mask.sum(),flush=True)
+            assert mask.any()
+            rgba[mask,0]=174/255.
+            rgba[:,1]=mask
+            tint.data.foreach_set('color',rgba.ravel())
+            mat=body.materials[0]
+            nodes=mat.node_tree.nodes
+            link=mat.node_tree.links.new
+            bsdf=nodes.get('Principled BSDF')
+            color=bsdf.inputs['Base Color']
+            tex=color.links[0].from_socket
+            hue=nodes.new('ShaderNodeMixRGB')
+            hue.blend_type='MULTIPLY'
+            channels=next(n for n in nodes if n.bl_idname=='ShaderNodeSeparateColor')
+            link(channels.outputs[1],hue.inputs[0])
+            link(tex,hue.inputs[1])
+            hue.inputs[2].default_value=(.40,2.65,4.60,1)
+            link(hue.outputs[0],color)
+        if opt.two_keys:
+            assert 'Glasses' not in bpy.data.objects
         target=HEAD if pose!='car' else (-.24,.36,1.16)
         for xyz,pwr,col,size in STUDIO:
             a=obj('Softbox',bpy.data.lights.new('area',type='AREA'))
@@ -92,5 +122,6 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     for k in ('data','poses','out'):cli.add_argument(k,type=Path)
     cli.add_argument('--views',nargs='+',choices=VIEWS,default=['fold','other','open','closed','angle'])
+    cli.add_argument('--two-keys',action='store_true')
     cli.add_argument('--samples',type=int,default=48)
     render(cli.parse_args(sys.argv[sys.argv.index('--')+1:]))

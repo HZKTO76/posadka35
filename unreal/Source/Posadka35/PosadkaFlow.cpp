@@ -84,11 +84,12 @@ int32 APosadkaMode::UpdateTraffic(float Dt,bool Restart)
     const auto SkyState=Weather.Read();
     // Поток обновляется раньше ДПС. На этом шаге учитываем все оставшиеся
     // на дороге экипажи, включая отозванные и разбитые.
-    std::array<PosadkaTraffic::Occupant,PosadkaPursuit::Chase::Capacity> Bodies{};
+    std::array<PosadkaTraffic::Occupant,PosadkaPursuit::Chase::Capacity+1> Bodies{};
     std::size_t Count=0;
     if (Restart) Traffic.Reset(Player);
     else for (const auto& Unit:Pursuit.Units)
         if (Unit.Active()) Bodies[Count++]=PosadkaTraffic::Body(Unit.Car);
+    if (IsValid(Companion)) Bodies[Count++]=Obstacle(Companion,true);
     Traffic.Advance(Dt,Player,Walker ? &Pedestrian : nullptr,SkyState.Wet,{Bodies.data(),Count});
     UpdatePursuit(Dt,Restart);
     UpdateRoadblock(Dt,Restart);

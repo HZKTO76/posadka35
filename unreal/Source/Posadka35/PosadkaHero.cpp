@@ -3,6 +3,7 @@
 #include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
+#include "PosadkaUtyug.h"
 #include "PosadkaGait.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -15,6 +16,19 @@ struct FHeroData
 {
     PosadkaRig::Model Model;
     PosadkaGait::Library Clips;
+    TSharedPtr<PosadkaRig::Model> Partner;
+
+    const PosadkaRig::Model& Avatar(bool bPartner)
+    {
+        if (!bPartner) return Model;
+        if (!Partner)
+        {
+            Partner=MakeShared<PosadkaRig::Model>(Model);
+            if (!PosadkaUtyug::Fit(*Partner))
+                UE_LOG(LogTemp,Warning,TEXT("Утюг: не поддерживается топология hero.rig"));
+        }
+        return *Partner;
+    }
 
     static TSharedPtr<FHeroData> Load()
     {
@@ -46,6 +60,7 @@ struct FPosadkaHeroPose
     PosadkaRig::Streams Dynamic[4];
     float PreviousEyes[24]{};
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
+    float LastVertical=0;
     bool bSeated=false;
 };
 
@@ -104,6 +119,14 @@ void UPosadkaHero::BeginPlay()
     SetVisibility(Vehicle && !Vehicle->IsParked(),true);
 }
 
+void UPosadkaHero::SetPartner(bool bEnabled)
+{
+    if (bPartner==bEnabled) return;
+    bPartner=bEnabled;
+    // Перед BeginPlay флаг учитывается при первом создании всех секций.
+    if (Ready()) UpdatePose(Pose->LastVertical,Pose->LastSteer,true);
+}
+
 void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne)
 {
     if (!Ready()) return;
@@ -127,12 +150,14 @@ void UPosadkaHero::Drive(float DeltaSeconds,float Steer)
 void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
 {
     auto& S=*Pose;
-    const auto& Sections=S.Data->Model.Parts;
+    S.LastVertical=Vertical;
+    const auto& Avatar=S.Data->Avatar(bPartner);
+    const auto& Sections=Avatar.Parts;
     const float Closed=PosadkaRig::Blink(S.Seconds);
     const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     float Matrices[27*12];
-    S.Data->Model.Gaze(Matrices,S.Seconds,Steer,true);
+    Avatar.Gaze(Matrices,S.Seconds,Steer,true);
     const float* Eyes=Matrices+25*12;
     if (bCreate || FMemory::Memcmp(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes))!=0)
     {
@@ -161,5 +186,6 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             PosadkaRig::Streams Static;
             Static.Send(Head,I-PosadkaRig::Lashes,Sections[I],nullptr,0,true);
         }
+        if (S.bSeated) Head->SetMeshSectionVisible(PosadkaRig::Glasses-PosadkaRig::Lashes,!bPartner);
     }
 }

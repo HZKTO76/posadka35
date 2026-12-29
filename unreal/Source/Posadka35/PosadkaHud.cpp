@@ -11,6 +11,7 @@
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
 #include "PosadkaMode.h"
+#include "PosadkaTwoKeys.h"
 #include "PosadkaWalker.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -278,6 +279,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bStory)
+    {
+        DrawStory(*Mode,W,H);
+        if (Mode->Story.Framed()) return;
+    }
     Box(26, 24, 386, 70, Panel);
     Box(26, 24, 4, 70, Cyan);
     if (!Mode->Pursuit.Stars)
@@ -320,7 +326,7 @@ void APosadkaHud::DrawHUD()
         {
             Box(W-335, H-104, 309, 78, Panel);
             const int32 Range = FMath::RoundToInt(Mode->Walker->GetDistanceTo(Mode->Car)*.01f);
-            const FString Prompt = Mode->Walker->CanReturn(Mode->Car)
+            const FString Prompt = Mode->CanBoard()
                 ? FString(TEXT("F    Сесть в машину")) : FString::Printf(TEXT("До машины   %d м"), Range);
             Label(Mode->Model, W-313, H-81, 18, White, 265);
             Label(Prompt, W-313, H-49, 21, Amber, 265);
@@ -415,7 +421,7 @@ void APosadkaHud::ReadMap(const TSharedPtr<FJsonObject>& Data)
             if (P.Num() < 2) continue;
             const FString Id = Object->GetStringField(TEXT("id"));
             FPlace Place{EastSouth(P[0]->AsNumber(), P[1]->AsNumber()),
-                         PlaceName(Id, Object->GetStringField(TEXT("label"))), Id == TEXT("гараж")};
+                         PlaceName(Id, Object->GetStringField(TEXT("label"))), Id == TEXT("гараж"), Id};
             Bounds += Place.Point;
             if (Place.bGarage) Places.Insert(Place, 0);
             else Places.Add(Place);
@@ -466,12 +472,14 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
+    const FString TargetId=Mode.bStory ? Mode.StoryPoint() : FString{};
     const float Row = (Bottom-126) / FMath::Max(1, Places.Num());
     Label(TEXT("ТОЧКИ ИНТЕРЕСА"), Right+30, 102, 20, White, 255);
     for (int32 I = 0; I < Places.Num(); ++I)
     {
         const auto& Place = Places[I];
         const FVector2D Pin = Project(Place.Point);
+        const bool bTarget=!TargetId.IsEmpty() && TargetId==Place.Id;
         const FVector2D Half(Place.bGarage ? 53 : 14, 12);
         FVector2D Tag = Pin;
         bool bFound = false;
@@ -494,7 +502,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
                 }
         }
         Tags.Add(Tag);
-        const FLinearColor Accent = Place.bGarage ? Amber : Grey;
+        const FLinearColor Accent = bTarget ? Cyan : Place.bGarage ? Amber : Grey;
         if (Tag != Pin)
         {
             Line(Pin, Tag, Ink, 3.5f);
@@ -502,6 +510,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             Box(Pin.X-2.5f, Pin.Y-2.5f, 5, 5, Accent);
         }
         const float Mid = 119 + Row*(I+.5f);
+        if (bTarget) Box(Right+13,Mid-Row*.43f,4,Row*.86f,Cyan);
         if (Place.bGarage) Box(Right+21, Mid-Row*.48f, 284, Row*.96f, FLinearColor(.12f,.062f,.012f));
         Label(FString::Printf(TEXT("%02d"), I+1), Right+45, Mid, 18, Accent, 30, true);
         Label(Place.Name, Right+70, Mid, 18, Place.bGarage ? Amber : White, 234);
@@ -513,7 +522,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         const float HalfWidth = bShop ? 51 : 12;
         const FString Number = FString::Printf(TEXT("%02d"), I+1);
         Box(Tag.X-HalfWidth-1, Tag.Y-11, HalfWidth*2+2, 22, Ink);
-        Box(Tag.X-HalfWidth, Tag.Y-10, HalfWidth*2, 20, bShop ? Amber : White);
+        Box(Tag.X-HalfWidth, Tag.Y-10, HalfWidth*2, 20, !TargetId.IsEmpty() && TargetId==Places[I].Id ? Cyan : bShop ? Amber : White);
         Label(bShop ? Number+TEXT("  ГАРАЖ") : Number, Tag.X, Tag.Y, 16, Ink, HalfWidth*2-2, true);
     }
     if (bDriving)
@@ -538,4 +547,99 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
                   Right+20, H-34, 19, Amber, 290);
         }
     }
+}
+
+void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
+{
+    using PosadkaStory::Phase;
+    using PosadkaStory::Stop;
+    const auto& C=Mode.Story;
+    const float Middle=W*.5f;
+    const FString Lead=UTF8_TO_TCHAR(PosadkaStory::Name(C.Lead));
+    if (C.Framed())
+    {
+        const float Band=(H-W/2.39f)*.5f;
+        if (Band>0.f)
+        {
+            Box(0,0,W,Band,FLinearColor::Black);
+            Box(0,H-Band,W,Band,FLinearColor::Black);
+        }
+        else if (Band<0.f)
+        {
+            const float Side=-Band*2.39f;
+            Box(0,0,Side,H,FLinearColor::Black);
+            Box(W-Side,0,Side,H,FLinearColor::Black);
+        }
+        if (!Mode.StoryWarning.IsEmpty())
+            Label(Mode.StoryWarning,Middle,33,19,Amber,600,true);
+        if (C.Mode==Phase::Choice)
+        {
+            const float Top=H-50-44*C.Choices();
+            Box(Middle-311,Top-16,622,44*C.Choices()+32,Panel);
+            for (int I=1;I<=C.Choices();++I)
+            {
+                const float Y=Top+(I-.5f)*44;
+                Label(FString::FromInt(I),Middle-285,Y,22,I==4 ? Amber : Cyan,32);
+                Label(UTF8_TO_TCHAR(PosadkaStory::Option(C.Place,I)),Middle-240,Y,22,White,520);
+            }
+            return;
+        }
+        const auto Plan=PosadkaStory::Dialogue(C)[PosadkaStory::Cut(C.Time)];
+        if (Band<84.f) Box(Middle-496,H-84,992,84,Panel);
+        Label(UTF8_TO_TCHAR(Plan.Speaker),Middle,H-63,18,Cyan,560,true);
+        Label(UTF8_TO_TCHAR(Plan.Words),Middle,H-31,24,White,960,true);
+        const float Right=Middle+FMath::Min(W,2.39f*H)*.5f;
+        Box(Right-235,18,210,32,Panel);
+        Label(TEXT("Backspace    Пропустить"),Right-130,34,16,Grey,198,true);
+        return;
+    }
+    const bool bWarning=!Mode.StoryWarning.IsEmpty();
+    Box(26,106,548,bWarning ? 113 : 84,Panel);
+    Box(26,106,4,84,Cyan);
+    Label(Lead,46,128,19,Cyan,120);
+    if (bWarning) Label(Mode.StoryWarning,46,199,17,Amber,510);
+    const double Distance=Mode.StoryDistance(C.Place);
+    if (Distance>0.) Label(FString::Printf(TEXT("%d м"),FMath::RoundToInt32(Distance)),512,128,18,White,92,true);
+    if (C.Mode==Phase::Brake)
+    {
+        const auto& Q=C.Brake;
+        const TCHAR* Prompt=Q.Early() ? TEXT("Отпусти ручник и нажми снова после сигнала") :
+            Q.Open() ? TEXT("Сейчас!   Держи пробел до полной остановки") :
+            Q.Progress()==1. ? TEXT("Остановись полностью!") : TEXT("Жди сигнала напарника");
+        const FString Mate=UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner()));
+        Label(Mate+TEXT(" снимает двойника"),159,128,17,Grey,285);
+        Label(Prompt,46,160,21,Q.Open() ? Amber : White,508);
+        Box(46,179,508,4,Ink);
+        if (Q.Progress()>0.) Box(46,179,508.f*float(Q.Progress()),4,Amber);
+        return;
+    }
+    const bool bOnFoot=IsValid(Mode.Walker);
+    const bool bDriving=Mode.Variant==PosadkaLineup::Torp;
+    const bool bBlocked=Mode.Pursuit.Stars || Mode.Car->TyreState().Overturned;
+    const double ToGarage=C.Clue() ? Mode.StoryDistance(Stop::Garage) : -1.;
+    const bool bBonus=ToGarage>=0. && ToGarage<=C.Radius(Stop::Garage);
+    const bool bHere=bBonus || (C.CanStart() && Distance>=0. && Distance<=C.Radius() && C.Place!=Stop::Station);
+    FString Hint=TEXT("Tab   Сменить героя на остановке");
+    FString Objective=UTF8_TO_TCHAR(PosadkaStory::Task(C));
+    if (bBlocked)
+    {
+        Hint=TEXT("Задание приостановлено");
+        Objective=Mode.Pursuit.Stars ? TEXT("Уйди от погони") : TEXT("Верни машину на колёса");
+    }
+    else if (!bDriving)
+    {
+        Hint=TEXT("Задание приостановлено");
+        Objective=TEXT("Выбери 2114 «Торпеда» в гараже");
+    }
+    else if (bOnFoot)
+        Hint=!Mode.CanBoard() ? TEXT("Подойди к Читырке") : IsValid(Mode.Companion) ?
+            TEXT("Tab   Смена героя      F   Сесть") : TEXT("F   Сесть и сменить героя в салоне");
+    else if (bHere && Mode.Car->GetVelocity().Size()*.036<1.)
+        Hint=bBonus ? TEXT("Enter   Осмотреть бокс № 35") : TEXT("Enter   Начать       Tab   Смена героя");
+    else if (!C.CanStart())
+        Hint=TEXT("На остановке   ·   Tab   ")+FString(UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner())));
+    else if (C.Clue())
+        Hint=TEXT("Каспер узнал ваш гараж на фото");
+    Label(Hint,159,128,17,Grey,292);
+    Label(Objective,46,162,20,White,510);
 }

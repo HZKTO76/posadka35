@@ -4,6 +4,8 @@ param(
     [string]$Engine = $env:UE_ROOT,
     [switch]$Smoke,
     [switch]$Play,
+    [switch]$PosadkaStory,
+    [switch]$StoryRehearsal,
     [switch]$Sever35,
     [switch]$Kharovsk,
     [switch]$StanceTour,
@@ -21,7 +23,9 @@ param(
 if (($StanceTour -and $MotorTour) -or ($PartsTour -and ($StanceTour -or $MotorTour))) { throw 'Choose one tour per launch.' }
 if ($StanceTour -or $MotorTour -or $PartsTour) { $Sever35 = $true }
 if ($Car -and $Car -ne 'sarai' -and ($Sever35 -or $Kharovsk)) { throw 'The garage tours use -Car sarai.' }
-if ($Car -or $Stars) { $Play = $true }
+if ($StoryRehearsal) { $PosadkaStory = $true }
+if ($PosadkaStory -and ($Budget -or $Sever35 -or $Kharovsk)) { throw 'Use -PosadkaStory separately from garage demos and -Budget.' }
+if ($Car -or $Stars -or $PosadkaStory) { $Play = $true }
 if ($Budget -and ($Sever35 -or $Kharovsk)) { throw 'Use -Budget separately from demo builds and tours.' }
 if ($Kharovsk -and $Sever35) { throw 'Use -Kharovsk without -Sever35, -StanceTour, -MotorTour or -PartsTour.' }
 $ErrorActionPreference = 'Stop'
@@ -470,6 +474,10 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
         ($Name -eq 'smoke' -and (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet))) {
         throw "Posadka $Name failed (exit $ExitCode). Inspect $Log"
     }
+    if ($Name -eq 'smoke' -and $PosadkaStory -and
+        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STORY_PAIR_OK' -Quiet)) {
+        throw "Story handover did not pass. Inspect $Log"
+    }
     if ($Name -eq 'meshes' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STEERING_OK bodies=6\b' -Quiet)) {
         throw "Steering wheel separation failed. Inspect $Log"
     }
@@ -616,11 +624,15 @@ foreach ($Mesh in $Expected) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_$Mesh.uasset")
 }
 if ($Smoke) {
-    Invoke-PosadkaImport 'smoke' 'POSADKA_SMOKE_OK\b' @('-game','-dx12','-PosadkaSmoke','-windowed','-ResX=1280','-ResY=720','-nosound')
+    $SmokeOptions = @('-game','-dx12','-PosadkaSmoke','-windowed','-ResX=1280','-ResY=720','-nosound')
+    if ($PosadkaStory) { $SmokeOptions += '-PosadkaStory' }
+    Invoke-PosadkaImport 'smoke' 'POSADKA_SMOKE_OK\b' $SmokeOptions
 }
 Write-Host "Ready: $($Expected.Count) meshes, $($PanelNames.Count) body panels, $($Materials.Count) materials"
 if ($Play -or $Budget -or $Sever35 -or $Kharovsk -or $Dusk -or $Rain -or $Crossing) {
     $Options = @('-game', '-dx12', '-windowed', '-ResX=1600', '-ResY=900', '-log')
+    if ($PosadkaStory) { $Options += '-PosadkaStory' }
+    if ($StoryRehearsal) { $Options += '-StoryRehearsal' }
     if ($Budget) { $Options += "-Budget=$Budget" }
     if ($Stars) { $Options += "-Stars=$Stars" }
     if ($Car) { $Options += "-Car=$($Car.ToLowerInvariant())" }

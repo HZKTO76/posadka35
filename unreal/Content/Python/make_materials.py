@@ -2311,6 +2311,8 @@ def build_hero(kind, tools, textures, portrait=HERO):
     path = portrait + "/" + name
     tear_film = portrait == KASPER and kind == "Eye"
     version = "kasper-metal-v1-" if portrait == KASPER and kind == "Detail" else "hero-v3-"
+    if portrait == HERO and kind == "Body":
+        version = "hero-jacket-v1-"
     if tear_film:
         version = "kasper-tear-film-v1-"
     stamp = version + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
@@ -2338,7 +2340,19 @@ def build_hero(kind, tools, textures, portrait=HERO):
 
     vertex = node(ue.MaterialExpressionVertexColor, -1080, -640)
     if kind == "Body":
-        output(sample("body", sampler.SAMPLERTYPE_COLOR, -380), prop.MP_BASE_COLOR)
+        fabric = sample("body", sampler.SAMPLERTYPE_COLOR, -380)
+        if portrait == HERO:
+            # Зелёный канал равен нулю на всём исходном костюме Царёва.
+            # Только ткань куртки Утюга меняет цвет. Нормали и фактура общие.
+            dye = node(ue.MaterialExpressionConstant3Vector, -1080, -860,
+                       constant=ue.LinearColor(.40, 2.65, 4.60, 1.))
+            jacket = multiply(fabric, dye, -780, -540)
+            blend = node(ue.MaterialExpressionLinearInterpolate, -500, -460)
+            connect(fabric, blend, "A")
+            connect(jacket, blend, "B")
+            connect(vertex, blend, "Alpha", "G")
+            fabric = blend
+        output(fabric, prop.MP_BASE_COLOR)
         output(sample("body_n", sampler.SAMPLERTYPE_NORMAL, 0), prop.MP_NORMAL)
         output(vertex, prop.MP_ROUGHNESS, "R")
     elif kind == "Face":
