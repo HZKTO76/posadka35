@@ -51,6 +51,7 @@ parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/Af
 parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fence15','fence34','shed99','bench5'),help='Compare tree placements at a roof or in a yard')
 parser.add_argument('--fences',type=Path,help='Use Before/After MI79 exports for a fence15 or fence34 comparison')
 parser.add_argument('--fastener-only',action='store_true',help='Render the reference washer on fence15 only')
+parser.add_argument('--fence-branches',type=Path,help='Compare spruce positions at the revised fence15 or fence34 profile')
 parser.add_argument('--fence-metal',type=Path,help='Directory of revised dry FenceBase and FenceNormal maps')
 parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
@@ -69,6 +70,13 @@ moves={}
 panel=None
 if args.fastener_only and (not args.fences or args.tree_clear!='fence15' or args.soil!='After'):
     parser.error('--fastener-only needs --fences, --tree-clear fence15 and --soil After')
+branches={}
+if args.fence_branches:
+    if not args.fences or args.tree_clear not in ('fence15','fence34'):
+        parser.error('--fence-branches requires --fences and --tree-clear fence15 or fence34')
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from FenceFixPreview import movements
+    branches=movements(args.fence_branches,args.tree_clear)
 if args.fences:
     if args.tree_clear not in ('fence15','fence34') or not args.fence_metal:
         parser.error('--fences needs --tree-clear fence15 or fence34 and --fence-metal')
@@ -79,6 +87,7 @@ if args.tree_clear:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from TreePreview import survey
     tip,moves=survey(args.tree_clear,args.tree_moves)
+    if branches and args.tree_clear=='fence15':tip=next(iter(branches.values()))[0]
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
     omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
@@ -267,7 +276,7 @@ for j,tile in enumerate(W['tiles']):
         if name in ('city_95','detail_95') and path.parent!=args.porches:raise ValueError(name)
         if name in ('city_96','detail_96') and path.parent!=args.north/'After':raise ValueError(name)
         if args.north_end and name=='city_95':path=args.north_end/args.soil/(name+'.p35')
-        if name==panel:path=args.fences/args.soil/(name+'.p35')
+        if name==panel:path=args.fences/('After' if branches else args.soil)/(name+'.p35')
         place(path,center[None],np.zeros(1),np.ones((1,3)))
     for group in tile['foliage']:
         for i,(x,y,z,yaw,scale) in enumerate(group['instances']):
@@ -284,6 +293,11 @@ for j,tile in enumerate(W['tiles']):
                 old,new=moves[key]
                 if not np.allclose(pos,old,rtol=0,atol=1.e-5):raise ValueError('tree position changed')
                 if args.fences or args.soil=='After':pos=new
+                relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
+            if key in branches:
+                old,new=branches[key]
+                if not np.allclose(pos,old,rtol=0,atol=1.e-5):raise ValueError('unexpected prior spruce position')
+                if args.soil=='After':pos=new
                 relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
             if args.soil and group['trunk']:
                 root=shifts.get(key,pos)
@@ -306,6 +320,7 @@ if args.soil:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
     centers=[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None
+    if branches and args.tree_clear=='fence34':centers.extend(p[:2].tolist() for p,q in branches.values())
     lawn=meadow(args.meadow,D,W,place,centers,bool(args.grass_sites),allow_empty=args.tree_clear=='fence34')
     if args.grass_sites:
         lawn['sites_sha256']=hashlib.sha256(args.grass_sites.read_bytes()).hexdigest()
@@ -381,7 +396,10 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
                 manifest.update(site=args.tree_clear,relocated=relocated)
             elif args.north_end:from NorthEndPreview import render
             else:from SoilPreview import render
-            if args.fences:
+            if branches:
+                from FenceFixPreview import render_branches
+                render_branches(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal)
+            elif args.fences:
                 from FencePreview import compare
                 compare(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal,args.fastener_only)
             else:render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
