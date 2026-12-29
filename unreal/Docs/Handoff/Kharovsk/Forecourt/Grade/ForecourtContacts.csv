@@ -1,0 +1,5 @@
+stage,area,mesh,section,mi,hit,cut,coplanar,first,last
+before,main,city_39,5,70,209,209,0,834,1579
+before,west,city_39,13,86,10,10,0,1302,1331
+after,main,city_39,5,70,209,209,0,834,1579
+after,west,city_39,13,86,10,10,0,1302,1331
