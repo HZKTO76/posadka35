@@ -3,6 +3,7 @@
 #include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
+#include "PosadkaUtug.h"
 #include "PosadkaGait.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -32,6 +33,11 @@ struct FHeroData
         if (!Read(Name,File) || !Model->Load(File.GetData(),File.Num()))
         {
             UE_LOG(LogTemp,Warning,TEXT("Не удалось прочитать модель персонажа %s"),Name);
+            return nullptr;
+        }
+        if (bPartner!=PosadkaUtug::IsWitness(*Model))
+        {
+            UE_LOG(LogTemp,Error,TEXT("Модель не соответствует роли в %s. Проверьте данные персонажей и запустите Prepare.ps1."),Name);
             return nullptr;
         }
         // Поправки формы привязаны к исходным вершинам Царёва.
@@ -77,6 +83,11 @@ bool UPosadkaHero::Ready() const
 {
     return Pose.IsValid() && Pose->Avatar.IsValid() && IsValid(Head) && IsValid(Skin) &&
         Skin->GetNumSections()==PosadkaRig::Lashes && Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes;
+}
+
+bool UPosadkaHero::HasRole(bool bUtug) const
+{
+    return Ready() && bUtug==bPartner && PosadkaUtug::IsWitness(*Pose->Avatar)==bUtug;
 }
 
 void UPosadkaHero::BeginPlay()

@@ -216,6 +216,14 @@ bool APosadkaMode::CheckStoryPair()
     Walker=APosadkaWalker::Leave(Car,Driver,&Companion);
     if (!Walker || !Companion || Walker==Companion || !Companion->HasHero()) return false;
     StoryCast();
+    const auto CastReady=[this]() {
+        const bool bUtug=Story.Lead==PosadkaStory::Hero::Utyug;
+        auto* Active=Walker->FindComponentByClass<UPosadkaHero>();
+        auto* Other=Companion->FindComponentByClass<UPosadkaHero>();
+        return Active && Other && Active->HasRole(bUtug) && Other->HasRole(!bUtug) &&
+            Car->Pilot->HasRole(bUtug);
+    };
+    if (!CastReady()) return false;
     auto* const First=Walker;
     auto* const Second=Companion;
     const auto A=First->GetActorLocation(),B=Second->GetActorLocation();
@@ -226,11 +234,12 @@ bool APosadkaMode::CheckStoryPair()
         Swap(Walker,Companion);
         if (!Story.Swap(0.,true,true)) return false;
         StoryCast();
-        if (Driver->GetPawn()!=Walker || Companion->GetController() || !Walker->ThirdPerson() ||
+        if (!CastReady() || Driver->GetPawn()!=Walker || Companion->GetController() || !Walker->ThirdPerson() ||
             !First->GetActorLocation().Equals(A,.1) || !Second->GetActorLocation().Equals(B,.1)) return false;
     }
     if (Walker!=First || Story.Lead!=PosadkaStory::Hero::Tsarev || !TryReturn(true) ||
-        Walker || Companion || Driver->GetPawn()!=Car || !Car->DriverVisible()) return false;
+        Walker || Companion || Driver->GetPawn()!=Car || !Car->DriverVisible() ||
+        !Car->Pilot->HasRole(false)) return false;
     UE_LOG(LogTemp,Display,TEXT("POSADKA_STORY_PAIR_OK"));
     return true;
 }
