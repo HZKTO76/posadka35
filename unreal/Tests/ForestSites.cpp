@@ -9,8 +9,10 @@ int main(int argc,char** argv)
 {
     const bool Previous=argc==2 && std::string_view(argv[1])=="--before-pitch";
     const bool BeforeWalk=argc==2 && std::string_view(argv[1])=="--before-walk";
-    if(argc!=1 && !Previous && !BeforeWalk) return 3;
-    const auto Transform=Previous ? PosadkaForest::Align : BeforeWalk ? PosadkaForest::ClearPitch : PosadkaForest::Place;
+    const bool BeforeSquare=argc==2 && std::string_view(argv[1])=="--before-square";
+    if(argc!=1 && !Previous && !BeforeWalk && !BeforeSquare) return 3;
+    const auto Transform=Previous ? PosadkaForest::Align : BeforeWalk ? PosadkaForest::ClearPitch :
+                         BeforeSquare ? PosadkaForest::ClearWalk : PosadkaForest::Place;
     int North,Species;
     double X,Y,Z;
     unsigned Index=0;

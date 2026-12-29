@@ -36,7 +36,7 @@ int main()
         double A=X,B=Y,C=Z;
         const bool Old=PosadkaForest::Align(Tile==96,Kind,A,B,C) && !PosadkaPitch::Inside(.01*A,.01*B);
         Prior+=Old && (X!=A || Y!=B || Z!=C);
-        const bool Live=PosadkaForest::Place(Tile==96,Kind,X,Y,Z);
+        const bool Live=PosadkaForest::ClearWalk(Tile==96,Kind,X,Y,Z);
         ++Total;
         if(Old!=Live) return 4;
         if(!Live) continue;
@@ -47,7 +47,7 @@ int main()
         if(Target!=(X!=A || Y!=B || Z!=C)) return 5;
         Changes+=Target;
         const auto Dx=X,Dy=Y,Dz=Z;
-        if(!PosadkaForest::Place(Tile==96,Kind,X,Y,Z) || X!=Dx || Y!=Dy || Z!=Dz) return 6;
+        if(!PosadkaForest::ClearWalk(Tile==96,Kind,X,Y,Z) || X!=Dx || Y!=Dy || Z!=Dz) return 6;
         std::cout<<Total-1<<' '<<X<<' '<<Y<<' '<<Z<<'\n';
     }
     if(!std::cin.eof() || !std::cout || Total!=84922 || Kept!=84883 || Prior!=48 || Changes!=6) return 7;
