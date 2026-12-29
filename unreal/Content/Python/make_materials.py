@@ -752,22 +752,47 @@ float3 result = road.Seat(LocalCM,seat,DropCM*(1.-rebound),FlangeCM,TearSide,Tre
 // Split tread compression. Keep the nominal 4 mm of rolling allowance
 // from swallowing the channels while the tyre still has travel. Map the
 // folded surface as one piece, including the cut lips and the MT blocks.
-// With under 9 mm between the chord and the lip, leave the bottomed-out
-// profile to the rim seat. Clearance and travel are in local centimetres.
+// Clearance and travel are in local centimetres.
 float travelCM = floorCM-FlangeCM;
 [branch] if (road.Heel && Stamped > .5 && PatchWeight > 0. && widest > .9 &&
-             FlangeCM > 18. && FlangeCM < 20. && travelCM > .9 && DropCM > 0.)
+             FlangeCM > 18. && FlangeCM < 20. && travelCM > .3 && DropCM > 0.)
 {
     float radial = length(road.N.xz);
     float2 contactDown = -road.N.xz/max(.5,radial);
     float gap = clamp(floorCM-road.Height/max(.5,radial),0.,.4);
     float loadTread = smoothstep(.05,.25,PatchWeight)*smoothstep(.9,1.,widest)
-                    * smoothstep(0.,.06,DropCM)*smoothstep(.9,2.9,travelCM);
+                    * smoothstep(0.,.06,DropCM);
     // Pin the bead and the first 3 mm above it. Retain a quarter of
     // the allowance to keep a contact patch between adjacent vertices.
     float reach = dot(LocalCM.xz+result.xz,contactDown);
     float band = saturate((reach-FlangeCM-.3)/(travelCM-.3));
-    result.xz -= contactDown*(.75*gap*loadTread*band);
+    float stroke = .75*gap*loadTread*band;
+    [branch] if (travelCM < 2.9)
+    {
+        // At full crush only 4.5 mm remain above the protected strip.
+        // Limit strain and ease in from zero slope at the bead. Pulling
+        // the entire 3 mm through this strip would invert the cut lips.
+        float folded = band;
+        float taper = 1.;
+        if (road.Trail)
+        {
+            // Only the wide MT needs extra reach on its lower shoulder.
+            // Blend half the bank depth over 3.5 mm above the bead.
+            float camber = clamp(-(LocalCM.y+result.y)*road.N.y/max(.5,radial),0.,.3);
+            float shoulderBias = .5*camber*saturate((reach-FlangeCM-.3)/.35);
+            folded = saturate((reach-FlangeCM-.3+shoulderBias)/(travelCM-.3));
+            // Keep a radial slope through the thin exposed MT layers.
+            // In a banked landing a flat lip can collapse in float32.
+            float splitFace = saturate(sign(LocalCM.y)*TearSide)*smoothstep(.2,.4,10.23*abs(road.N.y));
+            taper -= .15*splitFace*smoothstep(7.,8.3,wallY)*smoothstep(21.55,25.55,dot(LocalCM.xz,contactDown));
+        }
+        // With a displaced MT bead two corners of the lip can already
+        // be pinned. Approach them more gently from the moving side.
+        float profile = road.Trail ? sqrt(folded) : sqrt(sqrt(folded));
+        float shortStroke = min(.75*gap,.45*(travelCM-.3))*loadTread*folded*profile*taper;
+        stroke = lerp(shortStroke,stroke,smoothstep(.9,2.9,travelCM));
+    }
+    result.xz -= contactDown*stroke;
 }
 // CPD 30/31 point towards the pinch in rotating tyre space, in local cm.
 // Work on the already torn surface. The same map bends the cut lips,

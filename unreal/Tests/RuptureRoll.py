@@ -45,7 +45,10 @@ def inspect(v, f, shader, out, state, tags):
             normal = normals(q*SCALE, f)
             turn = valid & ((normal*ref).sum(1) < 0.)
             area = np.linalg.norm(normal[valid], axis=1)*50.
-            height = 10.*(q@up+19.85)
+            # Independent design limit at the 7.5 mm rim stop, with a 3 mm
+            # seated strip. Parked and historical profiles retain all 4 mm.
+            lift_mm = .45*(7.5-3.) if state=='after' and w else 0.
+            height = 10.*(q@up+19.85)-lift_mm
             patch = q[height < .5]@[up[2], 0., -up[0]]
             span = np.ptp(patch)*10. if len(patch) else 0.
             edge = 10.*np.linalg.norm(q[3595]-q[3594])

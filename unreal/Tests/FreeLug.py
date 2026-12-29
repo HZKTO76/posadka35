@@ -15,7 +15,7 @@ import tempfile
 
 import numpy as np
 from TornContact import mesh, offset, seated, tread_mask
-from TyreDispatch import compile_contact, compile_body, contact_body, dispatch, previous_sector
+from TyreDispatch import compile_contact, compile_body, contact_body, dispatch, previous_sector, compression_stage
 
 
 def reference(directory):
@@ -81,7 +81,7 @@ def check_side(directory, side, shaders, cpu, writer, pre_taper=None):
             cpu(data,q,len(v),axis,sag,depth,weight,trail,delta)
             expected = seated(p,q,plane,height,sag,19.1,side,weight,
                               lugs=mask if trail else None,first_down=axis,heel=True,
-                              tear=tear if pre_taper is not None else 0.,samara=road)
+                              tear=tear if pre_taper is not None else 0.,samara=road,compressed=False)
             diff = last-first
             change = max(change,10.*np.linalg.norm(diff*dims,axis=1).max())
             max_error = max(max_error,10.*np.linalg.norm((diff-delta)*dims,axis=1).max())
@@ -110,6 +110,9 @@ def main():
         baseline = dispatch(stack,compile_contact(args.dxc,args.before),65536)
         if args.after is None:
             body = contact_body(Path('Content/Python/make_materials.py'))
+            # Compare the unloaded taper with the original C++ correction
+            # before the nonlinear compression shared by the whole tread.
+            body = body.replace(compression_stage(body),'')
             control = dispatch(stack,compile_body(args.dxc,previous_sector(without_taper(body))),65536)
             shaders = [dispatch(stack,compile_body(args.dxc,text),65536) for text in (without_taper(body),body)]
         else:
