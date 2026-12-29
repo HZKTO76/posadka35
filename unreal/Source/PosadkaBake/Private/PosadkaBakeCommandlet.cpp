@@ -20,6 +20,7 @@
 #include "P35KharovskStation.h"
 #include "P35Platform.h"
 #include "P35Forecourt.h"
+#include "P35ForecourtWest.h"
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
 #include "P35Catenary.h"
@@ -537,6 +538,7 @@ static bool Bake(const FString& File,int32& SplitCount)
     RailSection::Storage RailStorage;
     Platform::Storage DeckStorage;
     Platform::Part EntryStorage;
+    ForecourtWest::Storage WestStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
     KharovskLocomotive::Storage LocomotiveStorage;
     const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
@@ -579,6 +581,8 @@ static bool Bake(const FString& File,int32& SplitCount)
         // while OtherBytes is alive. EntryStorage owns the modified section.
         if (Prepared && !StationPair.empty())
             Prepared=Forecourt::Prepare(TileName,TileName=="city_39" ? MainData : PairData,Sections,EntryStorage);
+        if (Prepared && TileName=="city_39")
+            Prepared=ForecourtWest::Prepare(TileName,Sections,WestStorage);
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
