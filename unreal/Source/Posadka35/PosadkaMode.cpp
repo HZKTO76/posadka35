@@ -861,6 +861,15 @@ void APosadkaMode::SelectCar(int32 Index)
             return;
         }
     }
+    if (Variant==PosadkaNiva::Model)
+    {
+        for (int32 I=0;I<2;++I)
+        {
+            const auto Key=PosadkaNiva::Mirror(I);
+            Car->MirrorHead[I]=Place(FleetPanels[9+I],UTF8_TO_TCHAR(Key.c_str()),false,Error);
+            if (!Car->MirrorHead[I]) return;
+        }
+    }
     const bool FactoryDash=PosadkaLineup::Samara(Variant) && (Variant!=2 || FactoryShell);
     for (int32 I=0; FactoryDash && I<PosadkaSamaraDials::Count(Variant); ++I)
     {
@@ -2366,6 +2375,13 @@ void APosadkaMode::CheckWorld()
                 Menu.Comparing=Compare;
                 SyncStyle();
                 bool Valid=Error.IsEmpty() && bool(RackLens)==!Compare && RackBeam && !RackBeam->IsVisible();
+                for (int32 K=0;Valid && K<2;++K)
+                {
+                    const auto Key=PosadkaNiva::Mirror(K);
+                    const auto* Head=Car->MirrorHead[K];
+                    Valid=Head && Head->GetAttachParent()==FleetPanels[9+K] &&
+                          Head->GetStaticMesh() && Head->GetStaticMesh()==FindModel(UTF8_TO_TCHAR(Key.c_str()));
+                }
                 for (int32 K=0;Valid && K<=APosadkaCar::PanelMeshes;++K)
                 {
                     const auto Name=PosadkaNiva::Asset(K,!Compare);
@@ -2380,6 +2396,14 @@ void APosadkaMode::CheckWorld()
                     Valid=Parts[K+2]->IsVisible()==Compare && (Compare ? !Tyre :
                         Tyre && Tyre->GetAttachParent()==Car->Wheels[K] && Tyre->IsVisible() &&
                         Tyre->GetStaticMesh()==FindModel(UTF8_TO_TCHAR(TyreName.c_str())));
+                }
+                if (Valid)
+                {
+                    Car->MirrorRig.Side[0].Fold=.2;
+                    Car->SyncMirrors();
+                    Valid=Car->NeedsRepair() && !Car->MirrorHead[0]->GetRelativeRotation().IsNearlyZero();
+                    Car->Repair();
+                    Valid=Valid && !Car->MirrorRig.Broken() && Car->MirrorHead[0]->GetRelativeTransform().Equals(FTransform::Identity);
                 }
                 // При сравнении возвращается заводской профиль. После каждой
                 // замены проверяем разрыв, выбор профиля CPD и ремонт.

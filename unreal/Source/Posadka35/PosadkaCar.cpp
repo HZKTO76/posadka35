@@ -378,6 +378,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     ContactSlide.Clear();
     SlideLiftCM=0.;
     Bodies.Panels().ClearBodySparks();
+    MirrorRig.Pause();
     bGrounded = false;
     for (bool& Patch:ContactPatch) Patch=false;
     for (double& Seconds:FreeTime) Seconds=0.;
@@ -483,7 +484,8 @@ void APosadkaCar::Tick(float DeltaSeconds)
         // и выходе SetParked сбрасывает Accumulator. Перенос в гараж
         // сам по себе не должен пробуждать давно уснувшие детали.
         const bool Active=Bodies.Shell().Active() || Bodies.Panels().Active() ||
-                          Bodies.Panels().HasDebris() || Drive.Tyres.NeedsStep() || Tread.Moving();
+                          Bodies.Panels().HasDebris() || Drive.Tyres.NeedsStep() || Tread.Moving() ||
+                          (Variant==PosadkaNiva::Model && MirrorRig.Moving());
         bool Changed=false,Lower=false;
         if (Active) Accumulator+=FMath::Clamp(Seconds,0.,.1);
         constexpr double Dt=PosadkaDrive::StepTime;
@@ -491,6 +493,9 @@ void APosadkaCar::Tick(float DeltaSeconds)
         {
             Accumulator=FMath::Max(0.,Accumulator-Dt);
             if (Tread.Moving()) StepTread(GetActorLocation(),0);
+            // Водитель может выйти, пока сорванный корпус ещё летит.
+            if (Variant==PosadkaNiva::Model && MirrorRig.Moving())
+                for (auto& Head:MirrorRig.Side) Head.Fly(Dt,Bay);
             // Сохраняем тот же порядок, что на дороге. Пробой на текущем
             // шаге меняет давление со следующего шага, в том числе на стоянке.
             if (Drive.Tyres.NeedsStep())
@@ -588,6 +593,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
                  Pose,Drive.Vz,Drive.YawRate,Drive.Tyres.Rate},&Streets);
         }
         else Bodies.Panels().StepBodySparks(PosadkaDrive::StepTime);
+        if (Variant==PosadkaNiva::Model) StepMirrors(Position,Streets);
         Accumulator -= PosadkaDrive::StepTime;
         // На 30 Гц между кадрами проходят четыре физических шага. Следующий
         // шаг должен видеть уже погнутую стойку, как и при рендере на 120 Гц.

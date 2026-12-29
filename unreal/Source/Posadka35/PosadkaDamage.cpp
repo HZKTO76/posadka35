@@ -173,6 +173,14 @@ void APosadkaCar::Panels(const TArray<UStaticMeshComponent*>& Pieces)
     static_assert(UE_ARRAY_COUNT(PanelField)==PosadkaPanels::Rack::Count);
     const bool Mounted=Pieces.Num()==PanelMeshes;
     check(Mounted || Pieces.IsEmpty());
+    if (!Mounted)
+    {
+        for (auto*& Head:MirrorHead)
+        {
+            if (Head) Head->DestroyComponent();
+            Head=nullptr;
+        }
+    }
     EngineFrame=Mounted ? Pieces[3] : nullptr;
     for (int32 I=0;I<PosadkaPanels::Rack::Count;++I)
     {
@@ -240,6 +248,7 @@ void APosadkaCar::SyncPanels()
             Part->SetWorldLocationAndRotation(GetActorLocation()+Level.RotateVector(Offset),Level*Spin);
         else Part->SetRelativeLocationAndRotation(Offset,Spin);
     }
+    if (Variant==PosadkaNiva::Model) SyncMirrors();
     bFrameChanged=false;
 }
 
@@ -332,6 +341,7 @@ void APosadkaCar::Repair()
         PanelState[I]={};
     }
     Bodies.Repair();
+    if (Variant==PosadkaNiva::Model) MirrorRig={};
     ContactSlide.Clear();
     SlideLiftCM=0.;
     Arches={};
