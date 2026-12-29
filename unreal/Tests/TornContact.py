@@ -30,10 +30,44 @@ def tread_mask(vertices, faces, ids):
     return mask
 
 
-def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False):
+def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False, tear=0.):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height
+    # The casing push precedes the plane projection. Apply only the
+    # difference here so the same unloaded q can be used at several weights.
+    stamp = 0.
+    flat_support = 1.-smooth(.4,.65,10.23*abs(normal[1]))
+    if heel and weight > 0. and tear > .65 and flat_support > 0.:
+        first = -normal[[0,2]]/radial if first_down is None else first_down
+        wall = abs(p[:,1])
+        if lugs is None:
+            mask = wall > 7.
+        else:
+            stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
+            mask = (stamp > 0.) & ~lugs
+        bottom = p[mask][:,[0,2]]@first
+        radius = np.hypot(p[mask,0],p[mask,2])
+        band = smooth(7.,8.3,wall[mask])
+        gap = bottom-28.48+drop+.0005*band*np.maximum(0.,27.25-bottom)
+        rise = np.maximum(0.,radius-bottom)
+        free = smooth(.4,1.4,radius-flange)*rise/(rise+.5)
+        width = max(.0001,min(3.5,.9*drop))
+        if lugs is None:
+            # Independent piecewise quadratics on the lower and upper end.
+            ramp = 25.55-bottom
+            bevel = np.where(ramp < .35, np.maximum(0.,ramp+.35)**2/1.4,
+                             np.where(ramp > 3.65, 4.-np.maximum(0.,4.35-ramp)**2/1.4,ramp))
+            change = .006*smooth(.65,1.,tear)*smooth(0.,.25,weight)*band*bevel*flat_support
+            def push(d):
+                return np.maximum(0.,d)+.125*width*free*np.maximum(0.,1.-abs(d)/width)**4
+            delta = push(gap+change)-push(gap)
+        else:
+            w = min(.65,width)
+            slope = stamp[mask]*smooth(22.,24.,radius)*smooth(0.,.25,weight)
+            delta = .125*w*(1.-free)*np.maximum(0.,1.-abs(gap)/w)**4*slope
+        q = q.copy()
+        q[np.ix_(mask,[0,2])] -= delta[:,None]*first
     result = q.copy()
     if heel and samara and weight > 0. and depth < .4:
         # The Samara WPO applies this to the original push. The smooth
@@ -66,6 +100,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
     ramp = np.maximum(0., 1.-abs(penetration)/np.maximum(.00001, width))
     load = np.maximum(0., penetration)+.25*width*ramp*ramp
     shoulder = smooth(.65, 1., -normal[1]*p[:, 1]) if heel and lugs is None else 0.
+    shoulder += .28*stamp
     relief = (.01+.004*shoulder)*wall*np.maximum(0., 28.48-p[:, [0, 2]]@down)
     residual = .395 if lugs is not None else .397
     lift = load/depth*(depth-residual+relief)/radial

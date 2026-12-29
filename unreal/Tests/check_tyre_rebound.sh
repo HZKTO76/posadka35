@@ -34,9 +34,17 @@ for name in stock_{samara,niva_trail}_tyre_{l,r}; do
 done
 python3 Tests/BankSurface.py "$d/New" "$d" "$d" --before-material "$d/Base/material.py" \
     --landings-only --dxc "${DXC:-dxc}"
+# Сравниваем последовательно. В первом переходе неизменна вся нагруженная
+# сетка, во втором сохраняются свободная шина и протектор под нагрузкой.
+rebound=899857cc9e2bb7a8e5a221b92ab0d9876beb2385
+git show "$rebound:unreal/Content/Python/make_materials.py" > "$d/rebound.py"
 python3 Tests/ReboundMesh.py "$d/cut" "$d/New/guard.csv" "$d/New" \
-    --before "$d/Base/guard.csv" --before-material "$d/Base/material.py"
+    --after-material "$d/rebound.py" --before "$d/Base/guard.csv" --before-material "$d/Base/material.py"
+for test in SidewallContact SidewallRoll SidewallCross; do
+    python3 "Tests/$test.py" "$d/cut" "$d/New/guard.csv" "$d/rebound.py" "$d/New/$test.csv"
+done
 if [[ ${RENDER:-0} == 1 ]]; then
+    python3 Tests/SidewallView.py "$d/cut" "$d/New/guard.csv" "$d/rebound.py" "$d/Render"
     python3 Tests/ReboundView.py "$d/cut" "${2:?Нужны готовые P35M дисков}" "$d/Base" "$d/New" "$d/Render"
 fi
 echo "Tyre rebound OK   $d"
