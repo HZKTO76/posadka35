@@ -1,0 +1,113 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    417.5392370327853,
+    325.2302861914561,
+    0.0
+  ],
+  "basis": [
+    [
+      -0.9879397270013122,
+      -0.15483893506664503,
+      0.0
+    ],
+    [
+      -0.15483893506664503,
+      0.9879397270013122,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "shedrings": {
+      "eye": [
+        18.58,
+        2.1,
+        7.1
+      ],
+      "target": [
+        20.12,
+        0.89,
+        7.48
+      ],
+      "lens_mm": 49.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "dd745721f524aabdded5a3372551d92471e87fcfb07bd8ffa69ab56f18dbd363",
+      "after_rgb": "ac8ea40d4d1ad3c9080f50bbc1bf8181ff0d5405744a7e48656477e67943d4b7"
+    },
+    "suspension": {
+      "eye": [
+        11.0,
+        2.0,
+        2.98
+      ],
+      "target": [
+        22.0,
+        -0.75,
+        6.6
+      ],
+      "lens_mm": 26.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "a1b4e5b8f20481d40065defe612b5159874dbabfcdcb9788e0984ac829d9309d",
+      "after_rgb": "f2c02775dbb0f14709e84ba23d9903cd98c2cf74bf8026234997a5af1c1af01f"
+    },
+    "concourse": {
+      "eye": [
+        8.2,
+        -6.0,
+        3.3
+      ],
+      "target": [
+        20.0,
+        7.7,
+        4.3
+      ],
+      "lens_mm": 24.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "a8a96c5e9430df7baa0865dae479aa0e2a6b1eeecdde943abf15daff51d15b42",
+      "after_rgb": "4a00e62b27068f8f247e1f31d2bd81a2f5bef9198272a88a968793da2ed380c8"
+    }
+  },
+  "triangles": 333807,
+  "grass_limit_m": 0,
+  "tree_limit_m": 80.0,
+  "width": 1008,
+  "samples": 44,
+  "seed": 205,
+  "sky": "Nishita 31 degrees, rotation 222, strength 0.325",
+  "sun": [
+    -0.53,
+    0.87,
+    -0.67
+  ],
+  "sun_strength": 3.9,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.22,
+  "sun_angle": 1.8,
+  "sun_rgb": [
+    1.0,
+    0.908,
+    0.81
+  ],
+  "sites_sha256": "ceff3c12bdbab821ca77edbf28ca2caf82e384c5a009de7d1515dfc9dcf84b65",
+  "before": {
+    "detail_39": {
+      "sha256": "d55fc6d079b5ec01b65e63c7908f179888b342c7cf882ba8be58f1125e235f0b",
+      "instances": 1,
+      "triangles": 137696
+    }
+  },
+  "after": {
+    "detail_39": {
+      "sha256": "6cba42a3861fafd83f239d33334903681cf8b2fd9bde9355c268f770673f475f",
+      "instances": 1,
+      "triangles": 152396
+    }
+  },
+  "triangles_after": 348507
+}
