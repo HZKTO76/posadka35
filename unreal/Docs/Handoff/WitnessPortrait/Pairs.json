@@ -1,0 +1,149 @@
+{
+  "blender": "4.3.0",
+  "engine": "CYCLES",
+  "samples": 20,
+  "seed": 160,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "gait": "6067570a7a873dbb8dbf996e47804a8706c4e12fcf1de4affc80a1dfb322d658",
+  "views": {
+    "front": {
+      "pose": "idle",
+      "eye": [
+        0.88,
+        0.006,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "d121294a4773503d5f2d6cb4b205534780b8319d8544cf7129f8c1f243afe43a",
+        "5a43da0fbf37797b9218cb1cbe7815f4ae078b1818ecb7d51090e16da63d53e8"
+      ],
+      "image_sha": [
+        "0ec08d7fe3d0405b5747e9234e92b9739c199f70f39a8d93bb58ee87643fdaf9",
+        "66128b3de4de06ed17d6ad69dba126dc18199e539058bbb4a9b56eef667be363"
+      ],
+      "board_sha": "93e2b99ca9769de49ceff224091969200fa134f0fb86143b5094ab3ccf7931cd"
+    },
+    "angle": {
+      "pose": "idle",
+      "eye": [
+        0.696,
+        0.513,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "d121294a4773503d5f2d6cb4b205534780b8319d8544cf7129f8c1f243afe43a",
+        "5a43da0fbf37797b9218cb1cbe7815f4ae078b1818ecb7d51090e16da63d53e8"
+      ],
+      "image_sha": [
+        "d12191ca53f8d48cdbbe00285b0b5c05292712e3d31c918e762c4672fea33887",
+        "7e1d23e8c2bf0a634d8af87f0aad1c2e04f7c027488359221a244bc5656139d0"
+      ],
+      "board_sha": "fea6c1f6158e51fc1330608e6d345dbf0c66926107916b4cd5946dad1e18fa49"
+    },
+    "side": {
+      "pose": "idle",
+      "eye": [
+        0.092,
+        -0.782,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "d121294a4773503d5f2d6cb4b205534780b8319d8544cf7129f8c1f243afe43a",
+        "5a43da0fbf37797b9218cb1cbe7815f4ae078b1818ecb7d51090e16da63d53e8"
+      ],
+      "image_sha": [
+        "63b5a87e49e6c2a61ed1696eba9f30fbfd9bf8b174f68cf24deb1c77bea6e934",
+        "3d55da1a4f7367362a64ed81d19f0dc79de9122de02625a97bc7d882e9538d22"
+      ],
+      "board_sha": "d1312847c87bc78d460862c3bb6d602b7afe5b78c8a9ea6125de476c9f5f76e3"
+    }
+  },
+  "maps": [
+    {
+      "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+      "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+      "face.png": "80730e66adce87461ec46cceac08cd5ab13e8d1290e069ec7a477ba521d67571",
+      "face_n.png": "e36fb8259cef6dc2bd3eacb4d0b3cb9bb632948541c916a1a1c39c47babb5b2d",
+      "face_r.png": "fe4a0f319732cdb464c705970ec3a02ffb84a60ba29e0149f56d9844b2061026"
+    },
+    {
+      "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+      "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+      "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+      "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+      "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49"
+    }
+  ],
+  "rig": [
+    "1db0c011e299a91ee604ede0f2f3ca14650c74379125136a87dce5aa7b3b8d72",
+    "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f"
+  ],
+  "idle_s": 0.23
+}

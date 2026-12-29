@@ -1,0 +1,171 @@
+{
+  "engine": "CYCLES",
+  "blender": "4.3.0",
+  "seed": 151,
+  "samples": 22,
+  "scale": 100,
+  "lights": [
+    [
+      [
+        2.15,
+        1.55,
+        3.4
+      ],
+      167,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.9
+    ],
+    [
+      [
+        2.75,
+        -2.35,
+        1.78
+      ],
+      82,
+      [
+        0.76,
+        0.86,
+        1.0
+      ],
+      2.6
+    ],
+    [
+      [
+        -1.52,
+        -0.9,
+        2.85
+      ],
+      135,
+      [
+        1.0,
+        0.86,
+        0.67
+      ],
+      1.4
+    ]
+  ],
+  "views": {
+    "faces": [
+      [
+        2.26,
+        -1.55,
+        2.32
+      ],
+      [
+        0.265,
+        0.255,
+        1.52
+      ],
+      76,
+      1434,
+      600
+    ],
+    "cinema": [
+      [
+        2.7,
+        -2.46,
+        2.54
+      ],
+      [
+        0.31,
+        0.11,
+        1.29
+      ],
+      48,
+      1434,
+      600
+    ]
+  },
+  "stage": {
+    "faces": {
+      "eye_cm": [
+        226.0,
+        155.0,
+        232.0
+      ],
+      "aim_cm": [
+        26.5,
+        -25.5,
+        152.0
+      ],
+      "aspect": 2.39,
+      "horizontal_fov_deg": 26.64906252378157
+    },
+    "cinema": {
+      "eye_cm": [
+        270.0,
+        246.0,
+        254.0
+      ],
+      "aim_cm": [
+        31.0,
+        -11.0,
+        129.0
+      ],
+      "aspect": 2.39,
+      "horizontal_fov_deg": 41.112090439166934
+    }
+  },
+  "inputs": [
+    {
+      "rigs": {
+        "utug": "1db0c011e299a91ee604ede0f2f3ca14650c74379125136a87dce5aa7b3b8d72",
+        "kasper": "5e884976019309d5717632cfa5903daea116ae15750acc064857ca941cab66e5"
+      },
+      "maps": {
+        "utug/body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+        "utug/body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+        "utug/face.png": "80730e66adce87461ec46cceac08cd5ab13e8d1290e069ec7a477ba521d67571",
+        "utug/face_n.png": "e36fb8259cef6dc2bd3eacb4d0b3cb9bb632948541c916a1a1c39c47babb5b2d",
+        "utug/face_r.png": "fe4a0f319732cdb464c705970ec3a02ffb84a60ba29e0149f56d9844b2061026",
+        "kasper/body.png": "c795311e49c9607fd82fb1d59b08c1a12fc5157c8597ffd03e377a42611533d8",
+        "kasper/body_n.png": "198b9d69985353ab294b54fba1a61b05fe459d3f7d2f01858e03c9758ea721e1",
+        "kasper/face.png": "0bcc3de358e5e31ad78658f1bb10e1299c9be2f928a3901d82822de92110ced7",
+        "kasper/face_n.png": "f43e55857de271bf6f23b7bdc6bb917a6acf1bc4e2f889ef49222bdb543e9686",
+        "kasper/face_r.png": "d68a991669bd10ed4e215a376519d8980b08787bc6ace70934ae2577c6ddb3f8"
+      },
+      "poses": {
+        "after-utug.bin": "8131f356f956dd636eada78cad5d07b08baf745d1067a3a9b935786f7be5483b",
+        "after-kasper.bin": "3dc8f531c7e057d18399a6ad4e5dd2e46446eb8d13100e49e3a96b5331fdfb46"
+      },
+      "frames": {
+        "after-faces.png": "71f1754652f651d1d68221a13e6393e5f6c414c3ebf76554a57679bc5ae929f5",
+        "after-cinema.png": "7fc8b4a6cae28db4f2db96dc9cb1d7b4ff1c6164c5e48e167e3fcce1f2cef91c"
+      }
+    },
+    {
+      "rigs": {
+        "utug": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+        "kasper": "5e884976019309d5717632cfa5903daea116ae15750acc064857ca941cab66e5"
+      },
+      "maps": {
+        "utug/body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+        "utug/body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+        "utug/face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+        "utug/face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+        "utug/face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+        "kasper/body.png": "c795311e49c9607fd82fb1d59b08c1a12fc5157c8597ffd03e377a42611533d8",
+        "kasper/body_n.png": "198b9d69985353ab294b54fba1a61b05fe459d3f7d2f01858e03c9758ea721e1",
+        "kasper/face.png": "0bcc3de358e5e31ad78658f1bb10e1299c9be2f928a3901d82822de92110ced7",
+        "kasper/face_n.png": "f43e55857de271bf6f23b7bdc6bb917a6acf1bc4e2f889ef49222bdb543e9686",
+        "kasper/face_r.png": "d68a991669bd10ed4e215a376519d8980b08787bc6ace70934ae2577c6ddb3f8"
+      },
+      "poses": {
+        "after-utug.bin": "f549a1370348da01f3bc65e5024f8de0857d86cc14cfadc4f89ba7712011738d",
+        "after-kasper.bin": "3dc8f531c7e057d18399a6ad4e5dd2e46446eb8d13100e49e3a96b5331fdfb46"
+      },
+      "frames": {
+        "after-faces.png": "aaf836f27885616ee9df950c269a8cd514122925d1c04f55233b93b15b9ad494",
+        "after-cinema.png": "c9692166f45db0280136adb6f4e6219ff5edcdf26b91b84adc36338bbeae2fc1"
+      }
+    }
+  ],
+  "boards": {
+    "faces.jpg": "1efd1b15323b780cd0791fd106b1c06a5b579bb85f9d902b9f904683756211b1",
+    "cinema.jpg": "3cc95e5b4ee5d4eda93a774d3530cb26ac5867f6f374e5344e433568fece7184"
+  }
+}

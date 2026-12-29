@@ -1,0 +1,20 @@
+Rejected unversioned files without receipt
+Rejected legacy receipt with matching output hashes
+Missing or stale witness data. Rebuilding Utug from kros.
+Missing or stale witness data. Rebuilding Utug from kros.
+Rejected unexpected portrait 1 (Int32)
+Rejected unexpected portrait 2 (String)
+Rejected unexpected portrait 3 (Int32)
+Rejected another character in the receipt
+Rejected Tsarev face map with matching hash
+Rejected truncated P35H
+Rejected foreign nose on correct body with matching hash
+Rejected Tsarev under the witness file name
+Missing or stale witness data. Rebuilding Utug from kros.
+Rejected one changed byte in the face map
+Rejected broken receipt
+PASS kros/utug portrait upgrade, offline reuse, repair and Tsarev preservation
+Rejected missing jersey normal
+Rejected sitting pose
+Rejected wrong vertex count
+Kros preflight OK
