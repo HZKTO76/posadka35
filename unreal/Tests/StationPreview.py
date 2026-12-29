@@ -262,6 +262,12 @@ def place(path,centers,yaw,scales):
 print('loading tiles',flush=True)
 foliage={}
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+if args.south:
+    from StadiumPreview import entries,digest
+    banks=args.sites.parent/'BankMoves.csv'
+    shrubs=args.sites.parent/'ShrubMoves.csv'
+    relocations={**entries(shrubs),**entries(banks)}
+    shifts=[]
 if showcase:
     from ForestCells import coordinates
     roots=coordinates(args.sites)
@@ -283,6 +289,11 @@ for j,tile in enumerate(W['tiles']):
                     if args.sever:continue
                     raise ValueError('missing tree site')
                 px,py,pz=np.array(xyz)*100.
+            elif args.south and (j,group['mesh'],slot) in relocations:
+                move=relocations[j,group['mesh'],slot]
+                px,py,pz=(float(move['new_'+c+'_cm']) for c in 'xyz')
+                if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
+                    shifts.append([j,group['mesh'],slot,px,py,pz])
             if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
                 foliage.setdefault(group['mesh'],[]).append([px*.01,py*.01,pz*.01,np.radians(deg),size,size,size])
 for key,vals in foliage.items():
@@ -385,6 +396,14 @@ if args.south:
     def south(eye,aim,lens):
         return (point(*eye),point(*aim),lens,0.)
     cams={
+        'railgrade':south((536.,322.3,4.84),(558.,326.2,3.33),42.),
+        'dip':south((566.,309.,4.45),(558.7,326.44,3.65),34.),
+        'across':south((567.,310.,3.57),(558.,326.32,3.2),46.),
+        'along':south((578.4,328.7,4.91),(558.5,325.99,3.56),43.),
+        'toe':south((556.,320.,2.4),(557.,322.,2.12),40.),
+        'lowrail':south((570.,325.13,4.13),(561.,326.35,3.26),29.),
+        'bed':south((572.8,327.05,3.76),(570.4,327.08,3.53),34.),
+        'timber':south((531.75,320.83,3.6),(531.32,321.57,3.35),35.),
         'bankpost':south((554.03,319.83,2.64),(555.52,321.35,2.75),35.),
         'nearpost':south((556.65,320.9,2.49),(555.53,321.35,2.49),31.),
         'southpost':south((761.68,351.99,2.815),(761.26,352.265,2.837),45.),
@@ -416,6 +435,8 @@ manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     width=args.width,samples=args.samples,seed=205,
     sky=f'Nishita {elevation} degrees, rotation {rotation}, strength {ambient}',
     sun=direction,sun_strength=energy,color_transform='AgX Medium High Contrast',ev=args.ev)
+if args.south:
+    manifest.update(bank_moves=digest(banks),shrub_moves=digest(shrubs),shrub_sites=shifts)
 if showcase:
     manifest.update(sun_angle=angle,sun_rgb=rgb,sites_sha256=hashlib.sha256(args.sites.read_bytes()).hexdigest())
 if args.cab or args.sever:

@@ -1,0 +1,2 @@
+tile,name,instance,old_x_m,old_y_m,old_z_m,new_x_m,new_y_m,new_z_m,embed_m,tile_gap_m,plant_gap_m,object_gap_m,water_gap_capped_m,lane_gap_m,train_gap_m
+39,nature_1,17,503.90070000000003,317.9369,2.5316,502.7007,310.0369,2.54539,0.26580948338124255,14.23159531563126,0.24629841136535724,0.29408671416984733,20.0,114.47208782563602,2.997843199175529

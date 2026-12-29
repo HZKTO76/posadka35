@@ -1,0 +1,3 @@
+node,road46_index,tile,x_m,y_m,road_z_m,axis_error_m,closest_city_MI71,face,distance_to_MI71_m,sections_within_12m
+7017762416,6,40,550.10399,447.13765,2.30243,0.03786,city_40,606,99.00089,city_39/MI78 city_40/MI63 city_40/MI78
+5478732835,7,42,842.48879,577.26131,1.48262,0.04028,city_56,690,184.36182,city_41/MI78 city_42/MI63
