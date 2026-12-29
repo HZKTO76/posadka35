@@ -15,12 +15,20 @@ def fit(body):
     return _knuckles(posed)
 
 
-def _knuckles(body):
+def _knuckles(body, *, weld=False):
     # The area-weighted skin normals can turn behind narrow facets where
     # the fingers curl. Give the small facets a lower bound on influence.
     hands = (body['kind'] == 0) & (body['uv'][:, 0]*2240. < 410.)
     tri = body['triangles']
     f = tri[hands[tri].all(1)]
+    if weld:
+        # A UV cut can split a knuckle into two vertices. Correct their
+        # shared geometric normal once, keeping independent UV tangents.
+        _, first, group = np.unique(body['positions'][hands], axis=0,
+                                    return_index=True, return_inverse=True)
+        source = np.arange(len(hands))
+        source[hands] = np.flatnonzero(hands)[first[group.ravel()]]
+        f = source[f]
     a, b, c = body['positions'][f].astype(float).transpose(1, 0, 2)
     face = np.cross(b-a, c-a)
     face /= np.linalg.norm(face, axis=1)[:, None]
@@ -33,10 +41,15 @@ def _knuckles(body):
         idx = f[rows, cols]
         np.add.at(n, idx, face[rows]*(.07-dot[rows, cols])[:, None])
         n[idx] /= np.linalg.norm(n[idx], axis=1)[:, None]
-    return dict(body, normals=n)
+    return dict(body, normals=n[source] if weld else n)
 
 
-def encode(body, posed, pack):
+def encode(body, posed, pack, *, standing=False):
+    if standing:
+        # Refresh the fingerprint against the exported rest mesh, but
+        # keep the independently fitted lap, fingers and elbow frames.
+        import KasperHang
+        body = KasperHang.fit(body)
     for key in ('uv', 'triangles', 'weights', 'colors', 'joints', 'kind'):
         if not np.array_equal(body[key], posed[key]):
             raise ValueError('Seated pose changed '+key)

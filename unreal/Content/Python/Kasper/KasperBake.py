@@ -117,7 +117,7 @@ def pack(name, part, closed=None, *, fit_lids=False):
     return raw, dict(vertices=n, triangles=len(tri), blink=len(keys))
 
 
-def textures(src, out, head, reference, garment, *, melange=False):
+def textures(src, out, head, reference, garment, *, melange=False, ramen=False):
     # Match the two UV charts and the lower neck band of the P35H material.
     def read(suffix):
         with Image.open(src/('kasper'+suffix+'.webp')) as image:
@@ -140,16 +140,20 @@ def textures(src, out, head, reference, garment, *, melange=False):
         if 'cloth_positions' in garment:
             import KasperTension
             body = KasperTension.finish(cloth, *body)
-        if melange:
+        if melange or ramen:
             import KasperMelange
             body = KasperMelange.finish(garment, *body)
         body = KasperSkin.finish(garment, *body)
-        if not melange:
+        if ramen:
+            import KasperRamen
+            import KasperPlaid
+            body = KasperPlaid.finish(garment, *KasperRamen.finish(garment, *body))
+        elif not melange:
             body = KasperWebbing.finish(garment, *body)
             body = KasperPouch.finish(garment, *body)
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
-    if melange:
+    if melange or ramen:
         # Share the three skin maps and the original skin material.
         return
     x0, x1, y0, y1 = head['head_region']
@@ -188,7 +192,7 @@ def textures(src, out, head, reference, garment, *, melange=False):
         atlas.save(out/(name+'.png'))
 
 
-def fit_clothes(body, head):
+def fit_clothes(body, head, *, standing=False):
     import KasperStance
     import KasperCloth
     import KasperShoes
@@ -202,9 +206,18 @@ def fit_clothes(body, head):
     import KasperDrape
     body = KasperCloth.refine(KasperStance.fit(body))
     body = KasperShoes.fit(KasperTrousers.fit(body))
-    body = KasperHands.fit(KasperRelax.fit(body))
+    relaxed = KasperRelax.fit(body)
+    body = KasperHands.fit(relaxed)
     body = KasperDrape.fit(KasperShirt.fit(body))
-    return KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
+    body = KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
+    if standing:
+        # The sleeve and collar passes append geometry but preserve the
+        # original hand indices. Keep both shapes until the seating split.
+        fingers = KasperHands.fit(relaxed, hanging=True)
+        ids = np.flatnonzero((relaxed['kind'] == 0) & (relaxed['positions'][:, 1] < .795))
+        body['finger_ids'] = ids
+        body['finger_pose'] = fingers['positions'][ids]
+    return body
 
 
 def _contour(decoded):
@@ -274,7 +287,9 @@ def groom(head, group, reference=False, *, follow_skin=False):
     return layer
 
 
-def assemble(src, reference, *, melange=False):
+def assemble(src, reference, *, melange=False, ramen=False):
+    if ramen and (reference or melange):
+        raise ValueError('Ramen requires its own fitted outfit')
     if melange and reference:
         raise ValueError('Select either the source portrait or the grey outfit')
     head, lid = expressions(src/'kasper_cine.json', reference)
@@ -292,8 +307,8 @@ def assemble(src, reference, *, melange=False):
     follicles = head
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        body = fit_clothes(body, head)
-        if melange:
+        body = fit_clothes(body, head, standing=True)
+        if melange or ramen:
             import KasperGather
             body = KasperGather.fit(body)
         else:
@@ -307,7 +322,7 @@ def assemble(src, reference, *, melange=False):
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255
-    if melange:
+    if melange or ramen:
         import KasperCloth
         # Roughness of grey cotton in the existing character material.
         # Smoothly grade from stretched cloth to the brushed collar.
@@ -315,6 +330,9 @@ def assemble(src, reference, *, melange=False):
         _, y, z = body['positions'][shirt].T
         tension = KasperCloth._smooth(.08, .25, z)*KasperCloth._smooth(1.4, 1.28, y)
         body['colors'][shirt, 0] = np.rint(225.-19.*tension)
+        if ramen:
+            import KasperRamen
+            body['colors'][shirt, 0] = KasperRamen.roughness(body['positions'][shirt]*1000.)
     shade = KasperGroom.scalp_mask(head)
     if melange:
         import KasperWisps
@@ -362,6 +380,11 @@ def assemble(src, reference, *, melange=False):
     clothed = body
     eyes = KasperEyes.build(head['eyes'])
     if not reference:
+        # Keep the original garment as the source for cotton/skin maps
+        # and for the independent sitting pose. Only the standing export
+        # uses the open fingers and the new forearm line.
+        import KasperHang
+        clothed = KasperHang.fit(body)
         import KasperExpression
         import KasperCurb
         import KasperSling
@@ -370,19 +393,26 @@ def assemble(src, reference, *, melange=False):
         eyes = KasperIris.fit(KasperExpression.tint(eyes, head['eyes']), head['eyes'])
         import KasperSclera
         eyes = KasperSclera.fit(eyes, head['eyes'])
-        chain = KasperCurb.build(head, body, scooped=not melange)
+        if not ramen:
+            chain = KasperCurb.build(head, body, scooped=not melange)
+            chain['uv'][:, 0] = -1.
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.
-        chain['uv'][:, 0] = -1.
         for metal in (KasperSpecs.GOLD, KasperSpecs.SCREW):
             specs['uv'][np.all(specs['colors'] == metal, axis=1), 0] = -1.
-        if melange:
+        if ramen:
+            import KasperBracelet
+            details = merge([details, KasperBracelet.build(clothed)])
+            # Keep the yarn passes on their original charts. Separate the
+            # four turns only when packing and printing the new body.
+            clothed = KasperRamen.layout(clothed)
+        elif melange:
             details = merge([details, chain])
         else:
             webbing = KasperSling.build(body)
             pouch, pull = KasperPouch.build(webbing)
             details = merge([details, chain, pull])
-            clothed = merge([body, webbing, pouch])
+            clothed = merge([clothed, webbing, pouch])
         # Resolve the very tight lip folds after grooming, in both outfits.
         import KasperLip
         head, lid = KasperLip.shade(head), KasperLip.shade(lid)
@@ -404,16 +434,20 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _write(src, root, reference, melange):
-    name = 'kasper_melange' if melange else 'kasper'
-    raw, report, head, garment = assemble(src, reference, melange=melange)
+def _write(src, root, reference, melange, *, ramen=False):
+    variant = 'ramen' if ramen else 'melange' if melange else ''
+    name = 'kasper_'+variant if variant else 'kasper'
+    options = dict(melange=melange)
+    if ramen:
+        options['ramen'] = True
+    raw, report, head, garment = assemble(src, reference, **options)
     print(report, flush=True)
-    maps = root/'kasper/melange' if melange else root/'kasper'
-    textures(src, maps, head, reference, garment, melange=melange)
+    maps = root/'kasper'/variant
+    textures(src, maps, head, reference, garment, **options)
     rig = root/'runtime'/(name+'.rig')
     rig.write_bytes(raw)
     files = [rig, *maps.glob('*.png')]
-    if melange:
+    if variant:
         files.extend((root/'kasper').glob('face*.png'))
     info = dict(sections=report, inputs={p.name: digest(p) for p in sorted(src.glob('kasper*')) if p.is_file()},
                 outputs={p.relative_to(root).as_posix(): digest(p) for p in sorted(files)})
@@ -421,13 +455,15 @@ def _write(src, root, reference, melange):
     return garment
 
 
-def bake(src, dest, reference=False, *, melange=False, seated=False):
+def bake(src, dest, reference=False, *, melange=False, seated=False, ramen=False):
     # Keep an installed outfit in sync with the base face maps. A clean
     # destination still receives only the red outfit unless requested.
     seated = seated or (dest/'runtime/kasper_seated.pose').is_file()
     melange = (melange or seated or (dest/'kasper_melange.json').is_file()
                or (dest/'runtime/kasper_melange.rig').is_file())
-    if reference and melange:
+    ramen = (ramen or (dest/'kasper_ramen.json').is_file()
+             or (dest/'runtime/kasper_ramen.rig').is_file())
+    if reference and (melange or ramen):
         raise ValueError('An outfit requires a fitted base model')
     dest.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=dest) as tmp:
@@ -438,10 +474,12 @@ def bake(src, dest, reference=False, *, melange=False, seated=False):
             garment = _write(src, root, False, True)
             if seated:
                 import KasperSeat
-                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack)
+                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack, standing=True)
                 (root/'runtime/kasper_seated.pose').write_bytes(pose)
                 print('Kasper seated pose', len(pose), 'bytes', flush=True)
-        # Only publish once both outfits have been built successfully.
+        if ramen:
+            _write(src, root, False, False, ramen=True)
+        # Publish only after building every requested outfit successfully.
         files = sorted(p for p in root.rglob('*') if p.is_file() and p.parent != root)
         for file in files + sorted(root.glob('*.json')):
             target = dest/file.relative_to(root)
@@ -457,7 +495,10 @@ if __name__ == '__main__':
     look.add_argument('--melange', action='store_true', help='Also build the grey jersey and short stubble')
     look.add_argument('--seated', action='store_true', help='Build both outfits and the seated grey pose')
     look.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
+    parser.add_argument('--ramen', action='store_true', help='Also build the standing yellow outfit')
     opt = parser.parse_args()
+    if opt.reference and opt.ramen:
+        parser.error('Ramen requires a fitted base model')
     if opt.out.resolve() == Path('Content/PosadkaData').resolve():
         if opt.reference:
             parser.error('Use an isolated --out for the unfitted source')
@@ -465,4 +506,4 @@ if __name__ == '__main__':
             parser.error('Run RestoreData.ps1 first or choose an isolated --out')
     if opt.out.resolve() == opt.src.resolve():
         parser.error('Source and output directories must differ')
-    bake(opt.src, opt.out, opt.reference, melange=opt.melange, seated=opt.seated)
+    bake(opt.src, opt.out, opt.reference, melange=opt.melange, seated=opt.seated, ramen=opt.ramen)

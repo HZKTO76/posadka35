@@ -1,6 +1,7 @@
 """Exercise the complete restored UE content set twice through the shared material test doubles."""
 from pathlib import Path
 import runpy
+import shutil
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -8,10 +9,78 @@ mock=runpy.run_path(str(ROOT.parent/'tools/test/test_make_materials.py'))
 
 
 class Inventory(unittest.TestCase):
-    def test_two_imports_and_weather(self):
+    def setUp(self):
         fixture=mock['MaterialImportTest']()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
+        self.fixture=fixture
+
+    def check_outfits(self,source):
+        assets,ue=self.fixture.assets,self.fixture.ue
+        base='/Game/Posadka/Kasper/'
+        count=10 if (source/'runtime/kasper.rig').is_file() and (source/'kasper').is_dir() else 0
+        for name in ('melange','ramen'):
+            folder=base+name.title()+'/'
+            found={k[len(folder):] for k in assets if k.startswith(folder)}
+            if not (source/'runtime'/f'kasper_{name}.rig').is_file():
+                self.assertFalse(found)
+                continue
+            self.assertEqual(found,{'M_Body','Textures/body','Textures/body_n'})
+            body=assets[folder+'M_Body']
+            prop=ue.MaterialProperty
+            for key,pin in [('body',prop.MP_BASE_COLOR),('body_n',prop.MP_NORMAL)]:
+                texture=assets[folder+'Textures/'+key]
+                self.assertIsNot(texture,assets[base+'Textures/'+key])
+                self.assertIs(body.inputs[pin][0].texture,texture)
+                self.assertEqual(texture.srgb,key=='body')
+                self.assertEqual(texture.flip_green_channel,key=='body_n')
+            ue.log.assert_any_call(f'POSADKA_KASPER_{name.upper()}_OK materials=1 textures=2')
+            count+=3
+        self.assertEqual(sum(k.startswith(base) for k in assets),count)
+        return count
+
+    def check_repeat(self):
+        fixture=self.fixture
+        first=fixture.assets.copy()
+        ue=fixture.ue
+        imports=ue.AssetToolsHelpers.get_asset_tools.return_value.import_asset_tasks
+        writes=(imports,ue.MaterialEditingLibrary.recompile_material,ue.EditorAssetLibrary.save_loaded_asset)
+        before=[f.call_count for f in writes]
+        fixture.script['main']()
+        self.assertEqual(fixture.assets,first)
+        self.assertEqual([f.call_count for f in writes],before)
+
+    def test_ramen_without_melange(self):
+        f=self.fixture
+        f.write_hero()
+        source=f.source
+        shutil.copytree(source/'hero',source/'kasper')
+        (source/'runtime').mkdir(exist_ok=True)
+        (source/'runtime/kasper_ramen.rig').touch()
+        with self.assertRaisesRegex(FileNotFoundError,'--ramen'):
+            f.build()
+        (source/'runtime/kasper.rig').touch()
+        maps=source/'kasper/ramen'
+        maps.mkdir()
+        for name in ('body.png','body_n.png'):
+            with self.assertRaisesRegex(FileNotFoundError,name):
+                f.build()
+            self.assertFalse(f.assets)
+            shutil.copyfile(source/'hero'/name,maps/name)
+        f.build()
+        self.assertEqual(self.check_outfits(source),13)
+        self.check_repeat()
+        # A new shirt colour must not invalidate face or other outfits.
+        graph=f.ue.MaterialEditingLibrary
+        graph.recompile_material.reset_mock()
+        f.write_atlas('body.png',2240,1648,folder='kasper/ramen',color_type=2)
+        f.build()
+        graph.recompile_material.assert_called_once_with(f.assets['/Game/Posadka/Kasper/Ramen/M_Body'])
+        self.check_outfits(source)
+        self.check_repeat()
+
+    def test_two_imports_and_weather(self):
+        fixture=self.fixture
         content=ROOT/'Content'
         self.assertTrue((content/'PosadkaData/materials.json').is_file(),'restore input data first')
         fixture.ue.Paths.project_content_dir.return_value=str(content)
@@ -24,16 +93,10 @@ class Inventory(unittest.TestCase):
                'PlatformBase','PlatformNormal','PlatformRuns','BallastBase','BallastNormal']
         main=fixture.script['main']
         main()
-        have_kasper=(content/'PosadkaData/kasper').is_dir() and (content/'PosadkaData/runtime/kasper.rig').is_file()
-        have_melange=(have_kasper and (content/'PosadkaData/kasper/melange').is_dir() and
-                      (content/'PosadkaData/runtime/kasper_melange.rig').is_file())
-        character=10*int(have_kasper)+3*int(have_melange)
+        character=self.check_outfits(content/'PosadkaData')
         self.assertEqual(len(assets),494+2*len(special)+len(extra)+character)
-        self.assertEqual(sum(k.startswith('/Game/Posadka/Kasper/') for k in assets),character)
-        first=assets.copy()
-        main()
-        self.assertEqual(assets,first)
-        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count,len(first))
+        self.check_repeat()
+        self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count,len(assets))
         for name in original:
             self.assertIn(mat+name,assets)
         for name in special:

@@ -6,15 +6,17 @@ mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperCrown.XXXXXXXX")
 echo "Output $d"
 base=a0ad9ab20f88bed90a29c9ee83bf6e2098e488cf
-mkdir "$d"/{Report,src}
+mkdir "$d"/{Report,src,end}
+# Preserve the forelock comparison before the later standing arm adjustment.
+git archive f82bb18ce35711d13793b002eb947900cd87ee2a Content/Python/Kasper | tar -xf - -C "$d/end"
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
 flags=(-std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic)
 for test in Kasper KasperSeat KasperGaze KasperFocus; do
     "${CXX:-g++}" "${flags[@]}" "Tests/$test.cpp" -o "$d/$test"
 done
 for name in Before After; do
-    src=Content/Python/Kasper
-    if [[ $name == Before ]]; then src=$d/src/$src; fi
+    src=$d/end/Content/Python/Kasper
+    if [[ $name == Before ]]; then src=$d/src/Content/Python/Kasper; fi
     python3 "$src/KasperBake.py" --seated --out "$d/$name"
     p="$d/$name"
     rig="$p/runtime/kasper.rig"

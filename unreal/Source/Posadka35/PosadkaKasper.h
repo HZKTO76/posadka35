@@ -17,12 +17,16 @@ public:
     APosadkaKasper();
     virtual void Tick(float DeltaSeconds) override;
 
-    // Set before Play. Requires the additional KasperBake.py --melange files.
+    // Set before Play. The standing Ramen portrait takes priority over Melange and Seated.
     UPROPERTY(EditAnywhere, Category="Portrait")
+    bool bRamen = false;
+
+    // Requires the additional KasperBake.py --melange files.
+    UPROPERTY(EditAnywhere, Category="Portrait", meta=(EditCondition="!bRamen"))
     bool bMelange = false;
 
     // Choose before Play. This portrait pose keeps the head aligned to the standing camera.
-    UPROPERTY(EditAnywhere, Category="Portrait", meta=(EditCondition="bMelange"))
+    UPROPERTY(EditAnywhere, Category="Portrait", meta=(EditCondition="bMelange && !bRamen"))
     bool bSeated = false;
 
     UPROPERTY(EditAnywhere, Category="Portrait")
