@@ -1,7 +1,8 @@
 // Из unreal/ — c++ -std=c++20 -O3 Tests/CordCut.cpp -o Saved/Cord/CordCut
-// Saved/Cord/CordCut Saved/Cord/sources/mesh Saved/Cord/cut 0 1 [stock_samara_tyre_r [--heel]] > Saved/Cord/cut.csv
+// Saved/Cord/CordCut Saved/Cord/sources/mesh Saved/Cord/cut 0 1 [stock_samara_tyre_r [--heel]] [--second angle amount] > Saved/Cord/cut.csv
 // Сетка в локальных см до WPO, углы в радианах. На входе выход CordSource.
 #include "../Source/Posadka35/PosadkaTyreHeel.h"
+#include "../Source/Posadka35/PosadkaCasingMesh.h"
 #include "../Source/Posadka35/PosadkaTyreDamage.h"
 #include "../Source/Posadka35/PosadkaFactoryWheel.h"
 #include "../Source/PosadkaBake/Private/P35FactoryRim.h"
@@ -112,8 +113,9 @@ struct Report
     }
 };
 
-bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amount,bool Heel)
+bool Process(const fs::path& Path,const fs::path& Folder,const PosadkaTyres::Casing& Cord,bool Heel)
 {
+    const double Angle=Cord.Angle,Amount=Cord.Tear;
     const auto Name=Path.stem().string();
     const auto Check=[&](bool Ok,const char* Why)
     {
@@ -145,14 +147,15 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
     {
         auto& S=Parts[Index];
         Cut::Mesh M;
-        M.Nodes.reserve(S.NumVertices+Cut::ExtraNodes); // тот же запас, что в ReadSection
+        M.Nodes.reserve(S.NumVertices+Cut::CasingReserve(Cord)); // тот же запас, что в ReadSection
         for (unsigned K=0;K<S.NumVertices;++K) M.Nodes.push_back(Decode(S.Vertex(K)));
         M.Indices.resize(S.NumIndices);
         std::memcpy(M.Indices.data(),S.Indices,sizeof(std::uint32_t)*S.NumIndices);
         Stats.Before+=S.NumIndices/3;
         Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print,Trail) && Unchanged(M,S),"zero changed geometry");
         const auto Start=std::clock();
-        const bool Change=Cut::Open(M,Side,Flange,Angle,Amount,Stamped,Print,Trail,Heel);
+        const bool Change=Cut::OpenCasing(M,Side,Flange,Cord,Stamped,Print,Trail,Heel);
+        if (!Print && Cord.SecondTear>0.) Check(Change,"failed to cut both sites");
         if (Change && Heel && !Print)
             Check(Stamped && Cut::SupportHeel(M,Side,Flange),"heel profile mismatch");
         Stats.CPU+=1.e6*double(std::clock()-Start)/CLOCKS_PER_SEC;
@@ -208,11 +211,24 @@ bool Process(const fs::path& Path,const fs::path& Folder,double Angle,double Amo
 int main(int Argc,char** Argv)
 try
 {
+    PosadkaTyres::Casing Cord;
+    if (Argc>=8 && std::string(Argv[Argc-3])=="--second")
+    {
+        Cord.SecondAngle=std::stod(Argv[Argc-2]);
+        Cord.SecondTear=std::stod(Argv[Argc-1]);
+        if (!std::isfinite(Cord.SecondAngle) || !(Cord.SecondTear>0. && Cord.SecondTear<=1.)) return 2;
+        Argc-=3;
+    }
     const bool Heel=Argc==7 && std::string(Argv[6])=="--heel";
     if (Heel) --Argc;
     if (Argc!=5 && Argc!=6) return 2;
     const double Angle=std::stod(Argv[3]),Amount=std::stod(Argv[4]);
     if (!std::isfinite(Angle) || !(Amount>=0. && Amount<=1.)) return 2;
+    Cord.Angle=Angle;
+    Cord.Tear=Amount;
+    if (Cord.SecondTear>0. && (Amount==0. ||
+        std::abs(std::remainder(Angle-Cord.SecondAngle,PosadkaTyres::CordImpact::Turn))+1.e-12<Cord.Separation))
+        return 2;
     fs::create_directories(Argv[2]);
     if (fs::equivalent(Argv[1],Argv[2])) return 2;
     std::vector<fs::path> Paths;
@@ -221,7 +237,7 @@ try
     std::sort(Paths.begin(),Paths.end());
     std::cout<<"name,side,flange,slot,print_slot,cut,ink_cut,tris_before,tris_after,lip,cord,mixed,tiny,flipped,cpu_us,perpendicular,zero\n";
     std::size_t Count=0;
-    for (const auto& P:Paths) Count+=Process(P,Argv[2],Angle,Amount,Heel);
+    for (const auto& P:Paths) Count+=Process(P,Argv[2],Cord,Heel);
     std::cerr<<"CordCut files="<<Paths.size()<<" cut="<<Count<<'\n';
     return Paths.size()==(Argc==5 ? 132u : 1u) && Count==(Amount>0. ? Paths.size() : 0u) && std::cout ? 0 : 1;
 }

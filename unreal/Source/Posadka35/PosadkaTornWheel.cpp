@@ -2,6 +2,7 @@
 // борта и удары по диску дальше работают через тот же компонент колеса и CPD.
 #include "PosadkaCar.h"
 #include "PosadkaTyreHeel.h"
+#include "PosadkaCasingMesh.h"
 #include "PosadkaTyreSeat.h"
 #include "PosadkaFactoryWheel.h"
 #include "Components/StaticMeshComponent.h"
@@ -43,7 +44,7 @@ bool HasTyre(const UStaticMeshComponent& Part)
     return false;
 }
 
-bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,Mesh& Out,bool bWillCut)
+bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,Mesh& Out,std::size_t Reserve)
 {
     const auto& Positions=LOD.VertexBuffers.PositionVertexBuffer;
     const auto& Surface=LOD.VertexBuffers.StaticMeshVertexBuffer;
@@ -54,7 +55,7 @@ bool ReadSection(const FStaticMeshLODResources& LOD,const FStaticMeshSection& S,
         Surface.GetNumTexCoords()==0 || S.FirstIndex+3ull*S.NumTriangles>uint64(Ids.Num())) return false;
     const uint32 Count=S.MaxVertexIndex-S.MinVertexIndex+1;
     if (Count>200000 || (Colours.GetNumVertices() && S.MaxVertexIndex>=Colours.GetNumVertices())) return false;
-    Out.Nodes.reserve(Count+(bWillCut ? ExtraNodes : 0));
+    Out.Nodes.reserve(Count+Reserve);
     Out.Indices.reserve(3*S.NumTriangles);
     for (uint32 I=S.MinVertexIndex;I<=S.MaxVertexIndex;++I)
     {
@@ -118,11 +119,12 @@ UProceduralMeshComponent* Build(AActor* Owner,UStaticMeshComponent& Source,const
     {
         const auto Type=Identify(Source,S.MaterialIndex);
         Mesh Shape;
-        if (!ReadSection(LOD,S,Shape,!bBare && Type!=Layer::Rigid)) return nullptr;
+        const auto Extra=!bBare && Type!=Layer::Rigid ? CasingReserve(Cord) : 0;
+        if (!ReadSection(LOD,S,Shape,Extra)) return nullptr;
         if (Type!=Layer::Rigid)
         {
             Rubber.Add(Sections.Num());
-            const bool Changed=bBare || Open(Shape,Side,Flange,Cord.Angle,Cord.Tear,
+            const bool Changed=bBare || OpenCasing(Shape,Side,Flange,Cord,
                 Type==Layer::Stamped,Type==Layer::Ink,bTrail,bSupportHeel);
             if (Type!=Layer::Ink && !Changed) return nullptr;
             if (!bBare && bSupportHeel && Type==Layer::Stamped)
@@ -166,7 +168,8 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     if (!Needed && !Previous && !Torn) return false;
     const bool Same=Needed && Previous && Previous->IsVisible() &&
         Previous->GetStaticMesh()==State.Asset.Get() && State.Angle==Cord.Angle &&
-        State.Amount==Cord.Tear && State.Flange==Flange && (State.bBare==Bare || (Bare && Torn));
+        State.Amount==Cord.Tear && State.SecondAngle==Cord.SecondAngle &&
+        State.SecondAmount==Cord.SecondTear && State.Flange==Flange && (State.bBare==Bare || (Bare && Torn));
     // Резина и печать исчезают вместе. Ступица, фурнитура и все
     // сектора деформированного диска остаются в исходной системе колеса.
     if (Same && Bare && !State.bBare && Torn)
@@ -210,6 +213,8 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
     State.Asset=Source->GetStaticMesh();
     State.Angle=Cord.Angle;
     State.Amount=Cord.Tear;
+    State.SecondAngle=Cord.SecondAngle;
+    State.SecondAmount=Cord.SecondTear;
     State.Flange=Flange;
     State.bBare=Bare;
     bool bTrail=false;
@@ -219,8 +224,33 @@ bool APosadkaCar::SyncTornWheel(int32 Corner,bool bRefit,bool bSeparate)
         const FString Expected=FString(TEXT("SM_"))+UTF8_TO_TCHAR(Key.c_str());
         bTrail=Source->GetStaticMesh()->GetFName()==FName(*Expected);
     }
-    Torn=PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
-        Flange,Cord,State.Slots,State.Rubber,Bare,bTrail,Variant==PosadkaLineup::Torp || bTrail,State.bHeel);
+    const auto MakeSurface=[&](const PosadkaTyres::Casing& Cuts)
+    {
+        return PosadkaTyres::Cut::Build(this,*Source,Data->LODResources[0],Corner%2 ? 1. : -1.,
+            Flange,Cuts,State.Slots,State.Rubber,Bare,bTrail,Variant==PosadkaLineup::Torp || bTrail,State.bHeel);
+    };
+    Torn=MakeSurface(Cord);
+    if (!Bare && Cord.SecondTear>0.)
+    {
+        if (Torn)
+        {
+            // Только на новом компоненте. Исходник не получает параметров
+            // второго разрыва, поэтому ремонт не оставляет складку на нём.
+            Torn->SetCustomPrimitiveDataFloat(28,float(Cord.SecondTear));
+            Torn->SetCustomPrimitiveDataFloat(29,float(Cord.SecondAngle));
+        }
+        else
+        {
+            // При отказе деления второй фаски сохраняем первую прорезь.
+            // Собираем вместе с печатью из чистого LOD, без повторов на кадрах.
+            auto First=Cord;
+            First.SecondTear=0.;
+            State.Slots.Reset();
+            State.Rubber.Reset();
+            State.bHeel=false;
+            Torn=MakeSurface(First);
+        }
+    }
     if (!Torn) return false;
     for (int32 K:State.Rubber)
         if (PosadkaTyres::Cut::Identify(*Source,State.Slots[K])==PosadkaTyres::Cut::Layer::Stamped)
@@ -380,7 +410,26 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
             CPD.IsValidIndex(2) && CPD[1]==float(TornState[Corner].Amount) && CPD[2]==float(Site) &&
             TrailValue==(bExpectTrail ? 1.f : 0.f) && (!bExpectHeel || (TornState[Corner].bStamped && TornState[Corner].bHeel));
     }
-    bool Lip=false,Threads=false;
+    // Независимый удар с противоположной стороны и повторный Fit.
+    if (Passed)
+    {
+        const auto* Single=Surface;
+        Passed=Tyres.Strike(Corner,PosadkaTyres::Failure::Sidewall,
+            12.,Wheelhouse::MassAt(Drive,Corner),Wheelhouse::Section(Drive,Corner),
+            Site+.5*PosadkaTyres::CordImpact::Turn);
+        FitTyre(Corner,false);
+        Surface=TornWheel[Corner];
+        Passed=Passed && Surface && Surface!=Single && Surface->IsRegistered() && Source->bHiddenInGame;
+        if (Passed)
+        {
+            const auto& Data=Surface->GetCustomPrimitiveData().Data;
+            const auto& Cut=Tyres.Carcass[Corner];
+            Passed=Data.IsValidIndex(29) && Data[28]==float(Cut.SecondTear) &&
+                Data[29]==float(Cut.SecondAngle) && Data[1]==float(Cut.Tear) && Data[2]==float(Site) &&
+                Cut.SecondTear>0. && Cut.Angle==Site;
+        }
+    }
+    int Lip=0,Threads=0;
     if (Passed)
     {
         for (int32 K=0;K<Surface->GetNumSections();++K)
@@ -394,12 +443,13 @@ bool APosadkaCar::TestTornWheel(int32 Corner,bool bExpectTrail)
             }
             for (const auto& V:Section->ProcVertexBuffer)
             {
-                Lip|=V.Color.A==251;
-                Threads|=V.Color.A==250;
+                const int Bit=V.Position.X*std::cos(Site)+V.Position.Z*std::sin(Site)>0. ? 1 : 2;
+                if (V.Color.A==251) Lip|=Bit;
+                if (V.Color.A==250) Threads|=Bit;
             }
         }
         FitTyre(Corner);
-        Passed=Passed && Lip && Threads && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
+        Passed=Passed && Lip==3 && Threads==3 && Surface==TornWheel[Corner] && Tyres.Flange(Corner)==Flange;
         Tyres.Air[Corner]=0.;
         Tyres.Belt[Corner].Wear=1.;
         Tyres.Belt[Corner].Damage.fill(1.f);
