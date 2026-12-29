@@ -161,6 +161,9 @@ struct Builder
     static constexpr double CrossLimit=.27*.27;
 
     std::vector<Index> Next;
+    // U рельефа совпадает с частью диапазона U основы. Отмечаем
+    // только вершины оттиска, в том числе новые точки на срезе.
+    std::vector<std::uint8_t> Stamp;
     std::size_t Budget;
     bool Changed=false,Failed=false;
     int Walls=0;
@@ -377,6 +380,11 @@ struct Builder
             if (std::min(Quality(1),Quality(3))>std::min(Quality(0),Quality(2)))
                 std::rotate(Polygon,Polygon+1,Polygon+4);
         }
+        if (!Solid && SupportStroke && !PartialPrint && Count>=3)
+        {
+            if (Stamp.size()<Part.Nodes.size()) Stamp.resize(Part.Nodes.size()+ExtraNodes);
+            for (int I=0;I<Count;++I) Stamp[Polygon[I].Id]=1;
+        }
         for (int K=2;K<Count;++K)
         {
             const auto I=Polygon[0].Id,J=Polygon[K-1].Id,L=Polygon[K].Id;
@@ -536,8 +544,11 @@ struct Builder
             // гребень заканчивается перед плечом. Порог по общей точке F.
             const auto Q=Part.Nodes[P.Id].P;
             const double Begin=Q.X*Q.X+Q.Z*Q.Z,End=V.X*V.X+V.Z*V.Z;
+            // При полном разрыве до сгиба достают и соседние риски.
+            // Захватываем хорду сектора 7,5° и скос у конца гребня.
+            const double Span=SupportStroke && !PartialPrint ? 3.95 : 2.8;
             if (Begin<24.*24. || Begin>24.13*24.13 || End<25.28*25.28 ||
-                End>25.84*25.84 || std::abs(F.Z)>2.8) return false;
+                End>25.84*25.84 || std::abs(F.Z)>Span) return false;
         }
         else
         {
@@ -549,7 +560,14 @@ struct Builder
             constexpr double Sin=.1305261922200516,Cos=.9914448613738104;
             const auto Start=Shape.Project({Cos*V.X-Shape.Side*Sin*V.Z,V.Y,Cos*V.Z+Shape.Side*Sin*V.X},0);
             const double Reach=Shape.Wide+Slit::Margin+.10;
-            if (std::min(Start.Z,F.Z)>Reach || std::max(Start.Z,F.Z)<-Reach) return false;
+            if (SupportStroke && !PartialPrint)
+            {
+                // Две хорды по обе стороны складки. В координате Z
+                // учтён наклон разрыва, для сектора колеса убираем его.
+                const double AZ=Start.Z-.52*Start.X,BZ=F.Z-.52*F.X;
+                if (std::min(AZ,BZ)>3.5 || std::max(AZ,BZ)<-3.5) return false;
+            }
+            else if (std::min(Start.Z,F.Z)>Reach || std::max(Start.Z,F.Z)<-Reach) return false;
         }
 
         for (auto& Pair:Pending)
@@ -564,7 +582,12 @@ struct Builder
             // проходит через смену уклона. Там нужен половинный шаг.
             // В самой прорези сохраняем более широкие фаски у среза.
             const bool Outer=TrailRing && Radial && std::abs(F.Z)>Shape.Wide;
-            const int Count=(Text || (Radial && !Outer)) ? 16 : 32;
+            // Вне загиба кольцо следует за опорными хордами. Деления
+            // на восемь хватает при сжатии, шаг не более 4,3 мм.
+            const bool NextRing=SupportStroke && !PartialPrint && !Text && !Radial &&
+                (std::min(E.Z,F.Z)>Shape.Wide+Slit::Margin+.1 ||
+                 std::max(E.Z,F.Z)<-Shape.Wide-Slit::Margin-.1);
+            const int Count=NextRing ? 8 : ((Text || (Radial && !Outer)) ? 16 : 32);
             // На UV-шве нормали и касательные дублей могут различаться.
             // В обоих порядках берём общую диагональ из PFE.
             const auto StartP=Lower ? Pair.P : P, EndF=Lower ? Pair.F : F;
@@ -589,6 +612,7 @@ struct Builder
     {
         const auto Size=Part.Nodes.size();
         Part.Nodes.reserve(Size+ExtraNodes);
+        if (SupportStroke && !PartialPrint) Stamp.resize(Size+ExtraNodes);
         // Порядок и индексы вне прорези сохраняем непрерывными диапазонами.
         std::size_t Begin=0;
         const auto Flush=[&](std::size_t End)
@@ -613,15 +637,20 @@ struct Builder
             // сторон. По Z достаточны 1,36 + 3,42 * sqrt(1 + 0,52²) + 0,1 см.
             // Вдоль буквы от F до дальнего угла до 2,26 см до проекции.
             // Выбор не должен зависеть от первой вершины треугольника.
-            const bool Sector=(TrailRing || SupportStroke) && ((std::abs(U.Z)<5.4 && std::abs(U.X)<2.5) ||
+            // У R13 ещё одна хорда доходит до 3,5 + 3,42 см от оси.
+            // С учётом скоса, наклона и запаса обе грани входят в 8,6 см.
+            const bool Sector=(TrailRing || SupportStroke) && ((std::abs(U.Z)<(FullWall ? 8.6 : 5.4) && std::abs(U.X)<2.5) ||
                 (Letter(U.X) && std::abs(U.Z)<6.4 && U.X>-5.4));
-            if (!Near && !Base && !Band && !Sector) continue;
+            if (!Near && !Base && !Band && !Sector && !FullWall) continue;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
             // разрезе получилось бы несколько пересекающихся торцов.
             const double Lo=std::min({A.U,B.U,C.U}),Hi=std::max({A.U,B.U,C.U});
             const bool Relief=Shape.Stamped && std::abs(Lo+12.79)<.005 &&
                 (std::abs(Hi+12.60)<.005 || std::abs(Hi+12.79)<.005);
+            // Смежные грани и торцы могут не попасть в Clip. Помечаем
+            // и их исходные вершины, чтобы копии на швах сместились вместе.
+            if (FullWall && Relief && Hi>-12.61) Stamp[I]=Stamp[J]=Stamp[L]=1;
             const bool Paired=Sector && Relief && Hi>-12.61 && Stroke(U,V,W);
             if (Failed) break;
             if (!Near && !Paired && !(Base && !Relief) && !(Band && Relief)) continue;
@@ -649,6 +678,21 @@ struct Builder
             if ((TrailRing || SupportStroke) && std::abs(V.P.Z)<1.e-10) V.P.Z=0.;
             if (V.Color[3]==250 || V.Color[3]==251 || V.P.Y*Shape.Side<=5.) continue;
             const auto P=Shape.Project(V.P,0);
+            // На сгибе шейдер сдвигает опору и длинные скосы по разным
+            // хордам. Оставляем по 0,25 мм запаса с обеих сторон боковины.
+            // За двумя секторами запас плавно исчезает. Буквы ниже.
+            const auto Id=std::size_t(&V-Part.Nodes.data());
+            // Последнее кольцо заканчивается на 26,063 см. Дальше
+            // на плече встречается та же шероховатость, что у корня.
+            const double R2=V.P.X*V.P.X+V.P.Z*V.P.Z;
+            const bool Mark=Id<Stamp.size() && Stamp[Id] && P.X>-4. &&
+                R2>22.5*22.5 && R2<26.18*26.18;
+            const double Foot=Mark ? std::clamp((-12.60-V.U)/.19,0.,1.) : 0.;
+            if (Mark)
+            {
+                const double Band=std::clamp(8.-std::abs(Shape.Along.Dot(V.P)),0.,1.);
+                V.P.Y+=Shape.Side*Band*std::lerp(.025,-.025,Foot);
+            }
             if (!Shape.InCurl(P)) continue;
             const auto Key=std::bit_cast<std::uint64_t>(V.P.X)^
                            std::rotl(std::bit_cast<std::uint64_t>(V.P.Z),16);
@@ -670,6 +714,10 @@ struct Builder
                 C.Gradient=Shape.Radial*Slope(Shape.Radial)+Shape.Along*Slope(Shape.Along);
             }
             else V.P.Y+=C.Lift;
+            // На выпуклой кромке утапливаем основание ещё на 30 %
+            // подъёма (до 0,8 мм). На гребне добавка исчезает.
+            if (Mark && Shape.Side*C.Lift>0.)
+                V.P.Y-=Shape.Side*Foot*std::min(.08,.30*Shape.Side*C.Lift);
             V.N=Unit(V.N-C.Gradient*V.N.Y);
             V.T=Unit(V.T-V.N*V.N.Dot(V.T));
         }

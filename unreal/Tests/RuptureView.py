@@ -22,7 +22,8 @@ def load(out):
         with np.load(out/(state+'.npz')) as src:
             data = dict(src)
         xyz, faces, uv = data['xyz'], data['faces'], data['uv']
-        if (xyz.shape != (34690, 3) or faces.shape != (29504, 3) or not np.isfinite(xyz).all() or
+        if ((xyz.shape, faces.shape) not in (((34690, 3), (29504, 3)), ((34918, 3), (29732, 3))) or
+                not np.isfinite(xyz).all() or
                 uv.shape != (len(xyz), 2) or data['tags'].shape != (len(xyz),) or
                 not np.isin([250, 251], data['tags']).all() or faces.min() < 0 or faces.max() >= len(xyz) or
                 not np.array_equal(faces[12486], [3192, 3594, 3595]) or
