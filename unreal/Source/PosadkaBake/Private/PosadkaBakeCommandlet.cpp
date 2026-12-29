@@ -19,6 +19,7 @@
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35Platform.h"
+#include "P35Forecourt.h"
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
 #include "P35Catenary.h"
@@ -362,7 +363,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // Кч4-276. На более грубой сетке теряются тонкие фаски и крепления.
     // Шаг 2^-5 см проверен на всей плитке и её границах в CityPrecision.
     if (Nanite.bEnabled && Name==TEXT("city_18")) Nanite.PositionPrecision=5;
-    // После профилирования пути 53 061 треугольник. Бережём швы перрона
+    // После профилирования пути и крыльца бережём швы перрона
     // и переходы рельса. Проверки всей плитки и соседей в StationPrecision.
     if (Nanite.bEnabled && Name==TEXT("city_39")) Nanite.PositionPrecision=5;
     Nanite.GenerateFallback = ENaniteGenerateFallback::Enabled;
@@ -534,6 +535,8 @@ static bool Bake(const FString& File,int32& SplitCount)
     KharovskStation::Storage StationStorage;
     SleeperEnds::Storage SleeperStorage;
     RailSection::Storage RailStorage;
+    Platform::Storage DeckStorage;
+    Platform::Part EntryStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
     KharovskLocomotive::Storage LocomotiveStorage;
     const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
@@ -570,6 +573,12 @@ static bool Bake(const FString& File,int32& SplitCount)
             Prepared=SleeperEnds::Prepare(TileName,Sections,SleeperStorage);
         if (Prepared && !StationPair.empty())
             Prepared=RailSection::Prepare(TileName,PairData,Sections,RailStorage);
+        if (Prepared && TileName=="city_39")
+            Prepared=Platform::Prepare(TileName,Sections,DeckStorage);
+        // Both stair and handrails use the same city_39 landing. Read the partner
+        // while OtherBytes is alive. EntryStorage owns the modified section.
+        if (Prepared && !StationPair.empty())
+            Prepared=Forecourt::Prepare(TileName,TileName=="city_39" ? MainData : PairData,Sections,EntryStorage);
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
@@ -586,12 +595,6 @@ static bool Bake(const FString& File,int32& SplitCount)
     if (TileName=="detail_39" && !StationTruss::Prepare(TileName,Sections,WireStorage))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the five station crossbeams"),*Name);
-        return false;
-    }
-    Platform::Storage DeckStorage;
-    if (TileName=="city_39" && !Platform::Prepare(TileName,Sections,DeckStorage))
-    {
-        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the station deck and stripe geometry"),*Name);
         return false;
     }
     Mir::Storage MirStorage;

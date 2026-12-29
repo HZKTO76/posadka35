@@ -66,11 +66,6 @@ int main(int Argc,char** Argv)
         if(!Solid) Check(SleeperEnds::Prepare(Name,Parts,Ends));
         Check(RailSection::Prepare(Name,Other,Parts,Track));
         if(Solid) Check(Platform::Prepare(Name,Parts,Deck));
-        else
-        {
-            Check(Catenary::Prepare(Name,Parts,Wire));
-            Check(StationTruss::Prepare(Name,Parts,Wire));
-        }
         const unsigned Slot=Solid ? 5 : 1;
         Check(!Forecourt::Prepare("city_40",City,Parts,Entry));
         Check(!Forecourt::Prepare(Name,Detail,Parts,Entry));
@@ -82,6 +77,11 @@ int main(int Argc,char** Argv)
         Check(!Forecourt::Prepare(Name,City,Bad,Entry));
         Check(Forecourt::Prepare(Name,City,Parts,Entry));
         Check(!Forecourt::Prepare(Name,City,Parts,Entry));
+        if(!Solid)
+        {
+            Check(Catenary::Prepare(Name,Parts,Wire));
+            Check(StationTruss::Prepare(Name,Parts,Wire));
+        }
         const StreetLamps::Layout Layout(Name,Parts);
         KharovskStation::Storage Lit(Parts.size());
         unsigned Total=0;
