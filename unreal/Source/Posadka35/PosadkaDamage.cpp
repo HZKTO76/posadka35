@@ -252,7 +252,7 @@ void APosadkaCar::SyncPanels()
     bFrameChanged=false;
 }
 
-void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip,double HalfHeight,PosadkaDamage::StrikeAxes Axes)
+void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip,double HalfHeight,PosadkaDamage::StrikeAxes Axes,const FVector* SweepOrigin)
 {
     // Входные координаты принадлежат кузову. На крене и при клевке
     // кузов и ступица повёрнуты по-разному. Переходим к шасси, затем
@@ -279,6 +279,7 @@ void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Spee
         const FQuat Hub=FQuat(FVector::UpVector,Toe[I]+Turn)*FQuat(FVector::ForwardVector,Ride.Camber(I));
         const auto At=Hub.UnrotateVector(Site-H)*.01;
         const auto N=Hub.UnrotateVector(Inward);
+        PosadkaDamage::StrikeSupport Floor;
         PosadkaDamage::StrikeAxes Patch;
         if (HalfHeight>0.)
         {
@@ -288,9 +289,19 @@ void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Spee
                 return PosadkaDamage::Point{V.X,V.Y,V.Z};
             };
             Patch={ToHub(Axes.Across),ToHub(Axes.Rise)};
+            // Плоскость получена на этом шаге шасси. Актор ещё не перемещён,
+            // поэтому измеряем высоту именно в точке остановки sweep.
+            if (SweepOrigin && !bParked && ContactPatch[I] && RimFloor[I].Z>.60 &&
+                Drive.Tyres.Angle==0. && Drive.Tyres.Collapse(I)>0.)
+            {
+                const auto Level=RoadRotation().Quaternion();
+                const auto Up=(Level*Hub).UnrotateVector(RimFloor[I]);
+                const auto Centre=*SweepOrigin+Level.RotateVector(H);
+                Floor={{Up.X,Up.Y,Up.Z},.01*RimFloor[I].PlaneDot(Centre)};
+            }
         }
         PosadkaDamage::Wheelhouse::StrikeAt(Drive,I,{},{At.X,At.Y,At.Z},{N.X,N.Y,N.Z},
-            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.,HalfHeight,Patch);
+            Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.,HalfHeight,Patch,Floor);
     }
     if (!CrashField) return;
     if (!Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip,HalfHeight)) return;

@@ -1168,7 +1168,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             const uint32 Key=Component ? Component->GetUniqueID() : 0;
             if (ImpactContacts.Accept(Key,{-Contact.Y,Contact.Z,Contact.X},
                                       {-Inward.Y,Inward.Z,Inward.X},Closing,Band.Half))
-                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes);
+                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes,&Position);
         }
         Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
         Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);
