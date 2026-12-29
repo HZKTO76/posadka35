@@ -96,12 +96,27 @@ struct Bounds
     static bool Overlap(Span A,Span B) { return A.Low<=B.High+Eps && B.Low<=A.High+Eps; }
     int Bin(double XPos) const { return std::clamp(int(XPos+64.),0,127); }
 };
-}
 
-// Два массива по треугольникам оттиска. Каждый контакт считаем один раз на
-// фаску независимо от того, сколько опорных треугольников она задевает.
-extern "C" void StampCross(const Triangle* Base,int N,const Triangle* Stamps,int M,
-                           int Side,unsigned* Status,double* Heights)
+// На один штрих две записи, для погружения и выхода. Высоты в мм.
+// Normal и Axial относятся к одной пересечённой грани Face. Projection
+// хранит номер грани, давшей экстремум по всей проекции, даже при складке.
+struct Depth
+{
+    double Normal=-1.,Axial=0.,Face=-1.,Projection=-1.;
+    void Include(double Height,double Cosine,int Index)
+    {
+        if (Height*Cosine>Normal)
+        {
+            Normal=Height*Cosine;
+            Axial=Height;
+            Face=Index;
+        }
+    }
+};
+static_assert(sizeof(Depth)==4*sizeof(double));
+
+void Compare(const Triangle* Base,int N,const Triangle* Stamps,int M,
+             int Side,unsigned* Status,double* Heights,Depth* Pairs)
 {
     std::array<std::vector<int>,128> Bins;
     std::vector<Bounds> Boxes;
@@ -116,6 +131,7 @@ extern "C" void StampCross(const Triangle* Base,int N,const Triangle* Stamps,int
         const Bounds S(Stamps[I]);
         unsigned Code=0;
         double Low=std::numeric_limits<double>::infinity(),High=-Low;
+        Depth Both[2];
         const int First=S.Bin(S.X.Low-Eps);
         for (int K=First;K<=S.Bin(S.X.High+Eps);++K)
         {
@@ -124,12 +140,45 @@ extern "C" void StampCross(const Triangle* Base,int N,const Triangle* Stamps,int
                 const auto& B=Boxes[J];
                 if (K!=First && B.Bin(B.X.Low-Eps)!=K) continue;
                 if (!Bounds::Overlap(S.X,B.X) || !Bounds::Overlap(S.Z,B.Z)) continue;
-                Range(Stamps[I],Base[J],Side,Low,High);
-                if (Bounds::Overlap(S.Y,B.Y)) Code|=Contact(Stamps[I],Base[J]);
+                const unsigned Hit=Bounds::Overlap(S.Y,B.Y) ? Contact(Stamps[I],Base[J]) : 0u;
+                Code|=Hit;
+                if (!Pairs)
+                {
+                    Range(Stamps[I],Base[J],Side,Low,High);
+                    continue;
+                }
+                double L=std::numeric_limits<double>::infinity(),H=-L;
+                Range(Stamps[I],Base[J],Side,L,H);
+                if (L<Low) { Low=L; Both[0].Projection=J; }
+                if (H>High) { High=H; Both[1].Projection=J; }
+                if ((Hit&2u)==0 || L>H) continue;
+                // Разность вдоль оси Y в точке XZ переводим в расстояние
+                // до плоскости именно этого треугольника, до выбора максимума.
+                const auto& T=Base[J];
+                const Point Normal=(T[1]-T[0]).Cross(T[2]-T[0]);
+                const double Cosine=std::abs(Normal.Y)/Normal.Length();
+                Both[0].Include(-L,Cosine,J);
+                Both[1].Include(H,Cosine,J);
             }
         }
+        if (Pairs) std::copy_n(Both,2,Pairs+2*I);
         Status[I]=Code;
         Heights[I*2]=Low;
         Heights[I*2+1]=High;
     }
+}
+}
+
+// Два массива по треугольникам оттиска. Каждый контакт считаем один раз на
+// фаску независимо от того, сколько опорных треугольников она задевает.
+extern "C" void StampCross(const Triangle* Base,int N,const Triangle* Stamps,int M,
+                           int Side,unsigned* Status,double* Heights)
+{
+    Compare(Base,N,Stamps,M,Side,Status,Heights,nullptr);
+}
+
+extern "C" void StampDepth(const Triangle* Base,int N,const Triangle* Stamps,int M,
+                           int Side,unsigned* Status,double* Heights,Depth* Pairs)
+{
+    Compare(Base,N,Stamps,M,Side,Status,Heights,Pairs);
 }
