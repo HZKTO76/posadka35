@@ -54,7 +54,7 @@ def data(out):
     return pair
 
 
-def render(out):
+def render(out, frames=None):
     import bpy
     from mathutils import Vector
 
@@ -66,7 +66,7 @@ def render(out):
         node.inputs['Roughness'].default_value = .65
         return mat
 
-    for i, (state, frame) in enumerate(zip(STATES,data(out))):
+    for i, (state, frame) in enumerate(zip(STATES,frames if frames is not None else data(out))):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         s = bpy.context.scene
         s.render.engine = 'CYCLES'
