@@ -1,0 +1,15 @@
+{
+  "links": 112,
+  "triangles": 18816,
+  "min_corner_dot": 0.3189463173027973,
+  "min_area_mm2": 0.09883687756977445,
+  "closest_pair": [
+    80,
+    81
+  ],
+  "clearance_lower_bound_mm": {
+    "links": 0.12393385972370652,
+    "Face": 0.08355972547155943,
+    "Body": 0.2741654819441237
+  }
+}

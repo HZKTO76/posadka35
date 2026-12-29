@@ -1,0 +1,72 @@
+{
+  "view": "aligned",
+  "units": "Percent of sensor from top left. C++ mesh only.",
+  "before": {
+    "eye_centre": [
+      40.497,
+      45.197
+    ],
+    "eye_spacing_x": 10.9,
+    "face_rows": {
+      "54": {
+        "left": 19.889,
+        "right": 60.106,
+        "width": 40.218
+      },
+      "56": {
+        "left": 18.165,
+        "right": 61.578,
+        "width": 43.413
+      },
+      "58": {
+        "left": 17.04,
+        "right": 62.51,
+        "width": 45.47
+      },
+      "60": {
+        "left": 16.351,
+        "right": 63.158,
+        "width": 46.807
+      },
+      "62": {
+        "left": 16.142,
+        "right": 63.301,
+        "width": 47.158
+      }
+    }
+  },
+  "after": {
+    "eye_centre": [
+      40.497,
+      45.197
+    ],
+    "eye_spacing_x": 10.9,
+    "face_rows": {
+      "54": {
+        "left": 19.398,
+        "right": 60.138,
+        "width": 40.74
+      },
+      "56": {
+        "left": 17.692,
+        "right": 61.614,
+        "width": 43.922
+      },
+      "58": {
+        "left": 16.631,
+        "right": 62.378,
+        "width": 45.747
+      },
+      "60": {
+        "left": 16.028,
+        "right": 63.019,
+        "width": 46.992
+      },
+      "62": {
+        "left": 15.762,
+        "right": 63.224,
+        "width": 47.462
+      }
+    }
+  }
+}
