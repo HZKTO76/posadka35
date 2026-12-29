@@ -12,7 +12,7 @@ with patch.dict(sys.modules, {"unreal": Mock()}):
 for key in ("TYRE_CONTACT", "RIM_CONTACT", "WHEEL_CONTACT"):
     assert codes[key].count("atan2(")==1,key
 source = """
-cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; float3 dent, dent2, dent3, dent4; };
+cbuffer Params : register(b0) { float4 cpd; float rim; float3 up; float3 bead; float3 dent, dent2, dent3, dent4; float2 second;  };
 #if STAMP
 cbuffer Footprint : register(b1) { float4 plane; float weight, trail, heel, reboundCPD; };
 #endif
@@ -22,7 +22,8 @@ float3 WPO(float3 LocalCM, float3 UpAxis, float Stamped, float InkCM,
            float RimDentCM2, float RimAngle2, float RimArc2,
            float RimDentCM3, float RimAngle3, float RimArc3,
            float RimDentCM4, float RimAngle4, float RimArc4,
-           float PatchX,float PatchY,float PatchZ,float PatchHeight,float PatchWeight,float PatchTrail,float PatchHeel,float PatchRebound,float2 TreadUV)
+           float PatchX,float PatchY,float PatchZ,float PatchHeight,float PatchWeight,float PatchTrail,float PatchHeel,float PatchRebound,
+           float SecondTearAmount,float SecondTearAngle,float2 TreadUV)
 {
 """ + codes["TYRE_CONTACT"] + """
 }
@@ -36,7 +37,7 @@ float4 main(float3 p : POSITION, float2 uv : TEXCOORD0) : SV_Position
     float w = 0., mt = 0., patchHeel = 0., freeWeight = 0.;
 #endif
     float3 delta = WPO(p,up,STAMP,INK,cpd.x,cpd.y,cpd.z,cpd.w,rim,bead.x,bead.y,bead.z,dent.x,dent.y,dent.z,
-                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z,n.x,n.y,n.z,n.w,w,mt,patchHeel,freeWeight,uv);
+                          dent2.x,dent2.y,dent2.z,dent3.x,dent3.y,dent3.z,dent4.x,dent4.y,dent4.z,n.x,n.y,n.z,n.w,w,mt,patchHeel,freeWeight,second.x,second.y,uv);
     return float4(p+delta,1.);
 }
 """

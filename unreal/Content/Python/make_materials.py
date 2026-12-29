@@ -324,6 +324,7 @@ if (AnchorAlpha < .5)
 # CPD 0 — просадка в см сетки, 1 — раскрытие разрыва, 2 — atan2(Z,X)
 # в радианах до вращения, 3 — знак Y боковины, 4 — радиус фланца в см сетки.
 # CPD 5 — доля схода борта со знаком Y, 6 — середина дуги, 7 — её полуугол.
+# CPD 28 и 29 — размер и угол второй прорези только у сменной сетки.
 # Углы в радианах. У обода отдельный WPO без просадки, складки и схода борта.
 # Локальное направление вниз вращается против спиц вместе с локальными осями.
 TYRE_CONTACT = r"""
@@ -535,7 +536,19 @@ floorCM += DropCM*rebound;
 float face = sign(LocalCM.y);
 float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
 float2 axis = float2(cos(TearAngle),sin(TearAngle));
-float load = saturate(TearAmount)*smoothstep(5.,8.,wallY);
+// The two support sectors are disjoint (75 degrees minimum).
+// Evaluate just one crease per vertex. The seat and bead move only once.
+float opening = TearAmount;
+[branch] if (SecondTearAmount > 0.)
+{
+    float2 other = float2(cos(SecondTearAngle),sin(SecondTearAngle));
+    if (dot(p,other) >= .82*radius)
+    {
+        axis = other;
+        opening = SecondTearAmount;
+    }
+}
+float load = saturate(opening)*smoothstep(5.,8.,wallY);
 if (face*TearSide <= 0. || dot(p,axis) < .82*radius || radius <= FlangeCM) load = 0.;
 // The unprinted heel sits 2 mm below the lip. End before the closest
 // stamp support, leaving the tread and the contact plane untouched.
@@ -2812,6 +2825,10 @@ return float2(SourceRough, SourceMetal);""",
                 pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                   parameter_name=key, default_value=0., use_custom_primitive_data=True,
                                   primitive_data_index=index) if stock else no_plane)
+            for index, key in enumerate(("SecondTearAmount", "SecondTearAngle"), 28):
+                pins[key] = node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
+                                 parameter_name=key, default_value=0., use_custom_primitive_data=True,
+                                 primitive_data_index=index)
         contact = node(ue.MaterialExpressionCustom, -1180, 2430,
                        description="Bent wheel lip" if metal_rim else "Tyre contact patch",
                        code=rim_code if metal_rim else TYRE_CONTACT,
