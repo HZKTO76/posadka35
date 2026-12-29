@@ -10,7 +10,6 @@ using Platform::Part;
 using StationDoors::Writer;
 using StationDoors::Rect;
 
-
 inline Rect Pane(bool Right)
 {
     const double X=Right ? 1103. : 162.;
@@ -53,7 +52,7 @@ inline void Glaze(Writer& W)
         const auto Index=uint32_t(W.V.size());
         for(unsigned K=0;K<4;++K)
         {
-            const double U=(Id==1 ? 304. : 48.)+((K==1 || K==2) ? 32. : 0.);
+            const double U=(Id==1 ? 313. : 57.)+((K==1 || K==2) ? 14. : 0.);
             const double V=Top ? (K<2 ? 200. : 174.) : (K<2 ? 144. : 50.);
             W.V.push_back(W.Vertex(R.Corner(K),{0,1,0},U*1000./512.,V*1000./320.,178));
         }
@@ -63,6 +62,7 @@ inline void Glaze(Writer& W)
 
 inline void Hardware(Writer& W)
 {
+    const auto Start=W.V.size();
     W.Hinges(1941.,1872.);
     // One lock escutcheon below the inner stile, with an inset key slot.
     using StationDoors::Point;
@@ -78,6 +78,17 @@ inline void Hardware(Writer& W)
     W.A=W.Vertex(Point{325,0,150},{0,1,0},0,0,175);
     W.Pull(false);
     W.Pull(true);
+
+    // MI68 is also used for profiled roofing. Run the brushed grain along
+    // the steel and keep the transverse coordinate on one flat (texels 21..29).
+    auto Brushed=[](FVertex& V)
+    {
+        const float Along=V.UV[0];
+        V.UV[0]=(21.f+60.f*V.UV[1])/512.f;
+        V.UV[1]=1.f-Along;
+    };
+    for(uint32_t K=0;K<W.Capacity;++K) Brushed(W.V[W.Base+K]);
+    for(auto J=Start;J<W.V.size();++J) Brushed(W.V[J]);
 }
 
 // StreetNormals splits 54 MI66 edges before the entry, so the trim must be
