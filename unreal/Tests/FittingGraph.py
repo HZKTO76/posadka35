@@ -30,7 +30,7 @@ class FittingGraph(unittest.TestCase):
             else:
                 self.assertIs(mask.cls, fixture.ue.MaterialExpressionConstant)
                 self.assertEqual(mask.r, 0.)
-            for i, key in enumerate(("SecondTearAmount", "SecondTearAngle"), 28):
+            for i, key in enumerate(("SecondTearAmount", "SecondTearAngle", "ArchX", "ArchZ"), 28):
                 pin = contact.inputs[key][0]
                 self.assertEqual(pin.primitive_data_index, i)
                 self.assertTrue(pin.use_custom_primitive_data)

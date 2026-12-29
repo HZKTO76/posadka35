@@ -90,9 +90,15 @@ struct FTransform
 struct USceneComponent
 {
     FTransform pose;
+    std::array<USceneComponent*,2> Children{};
+    std::array<float,2> Press{};
+    const auto& GetAttachChildren()const{return Children;}
+    void SetCustomPrimitiveDataFloat(int I,float Value){Press.at(I-30)=Value;}
     FTransform GetRelativeTransform()const{return pose;}
     void SetRelativeLocationAndRotation(FVector v,FQuat q){pose={q,v};}
 };
+using UPrimitiveComponent=USceneComponent;
+template<class T> T* Cast(USceneComponent* Part){return static_cast<T*>(Part);}
 struct FPlane : public FVector
 {
     double W=0.;

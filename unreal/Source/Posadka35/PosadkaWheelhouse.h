@@ -63,6 +63,25 @@ struct Wheelhouse
         double Roll=1.,Pinch=0.,Force=0.,MetalSlip=0.;
         double FrictionJ=0.,HotJ=0.;
 
+        // Место зажатия закреплено на кузове. Материал вращается вместе
+        // с колесом. Считаем по конечной позе, не меняя историю удара.
+        Point Imprint(const PosadkaDrive::State& D,int I,double Angle,double Stroke,double Spin) const
+        {
+            if (Gap.Nose<=0. && Gap.Tail<=0. && Gap.Top<=0.) return {};
+            const auto& T=D.Tyres;
+            const double Lip=T.Flange(I);
+            if (!(Lip>0. && Lip<27.98 && T.RimScale>0.) || T.Bare(I)) return {};
+            double At=0.;
+            const double S=Gap.Pinch(100.*D.Spec.WheelRadius,Width,Angle,Stroke+ShiftZ,At);
+            if (!(S>0.)) return {};
+            // Зазор каркаса включает изгиб металла. Резина принимает
+            // только часть хода. Оставляем 5 мм вокруг закраины и
+            // положительный наклон протектора в TYRE_CONTACT.
+            const double Limit=.4*(28.48-Lip-.5);
+            const double Depth=Limit*std::tanh(100.*S/(T.RimScale*Limit));
+            return {Depth*std::cos(Spin+At),0.,Depth*std::sin(Spin+At)};
+        }
+
         // Визуальная оценка работы трения на закраине. Не возвращаем
         // её в уравнения движения и не даём вспышку от чистого качения.
         double SparkLevel(bool Steel,bool Asphalt,double Wetness)

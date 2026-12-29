@@ -267,6 +267,23 @@ void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
     Hubs[Corner]->SetRelativeScale3D(FVector(Scale,Width,Scale));
     Wheels[Corner]->SetRelativeScale3D(FVector(Size,Width,Size));
     if (TornWheel[Corner]) SetTornContact(Corner,!bRefit);
+    if (bRefit) SetArchContact(Corner,Travel[Corner],true);
+}
+
+void APosadkaCar::SetArchContact(int32 I,double Stroke,bool bRefit)
+{
+    const auto P=Arches.Wheel[I].Imprint(Drive,I,Toe[I]+Ride.Angle(I),Stroke,Spin[I]);
+    const bool Pressed=P.X!=0. || P.Z!=0.;
+    if (!Pressed && !bArchPressed[I] && !bRefit) return;
+    // При проколе вместе со статической секцией обновляем новую
+    // поверхность разрыва, при выходе из контакта очищаем обе.
+    for (USceneComponent* Child:Wheels[I]->GetAttachChildren())
+        if (auto* Part=Cast<UPrimitiveComponent>(Child))
+        {
+            Part->SetCustomPrimitiveDataFloat(30,float(P.X));
+            Part->SetCustomPrimitiveDataFloat(31,float(P.Z));
+        }
+    bArchPressed[I]=Pressed;
 }
 
 void APosadkaCar::TurnWheel(double Angle)
@@ -467,6 +484,9 @@ void APosadkaCar::Tick(float DeltaSeconds)
             }
         }
         if (Changed) UpdateDamage();
+        // SetParked сбрасывает состояние арок. Если на стоянке
+        // продолжается спуск, восстанавливаем зазоры до SetMount.
+        else if (Lower && IsDamaged()) AlignMounts();
         if (Changed || Lower)
         {
             // PreviewRide может пройти до Tick. В гараже пересчитываем
@@ -565,6 +585,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
         Hubs[I]->SetRelativeLocationAndRotation(Mounted, Tip*Turn);
         Wheels[I]->SetRelativeLocationAndRotation(Mounted, Tip*Rotation);
         if (Drive.Tyres.Mask) FitTyre(I,false);
+        SetArchContact(I,Stroke,false);
     }
     Body->SetRelativeLocationAndRotation(MountedBody.GetLocation(),MountedBody.GetRotation());
     SyncPanels();

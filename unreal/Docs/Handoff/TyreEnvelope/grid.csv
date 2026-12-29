@@ -1,0 +1,5 @@
+wheel,scan,samples,max_in_mm,max_out_y_mm,max_wpo_mm,bead_mm,pad_mm,turns,added_vs_rest
+Niva MT,sweep,1740,43.41334,4.07406,105.4778,0.0,0.0,0,0
+Niva MT,poses,120,43.41313,4.06577,105.47751,0.0,0.0,0,0
+Samara R13,sweep,864,35.52001,3.76594,86.30005,0.0,0.0,0,0
+Samara R13,poses,180,35.52,3.75828,86.30001,0.0,0.0,0,0
