@@ -150,6 +150,7 @@ struct FKrosPortrait
             if (!PosadkaUtug::IsWitness(Model) || !Read(TEXT("hero.gait")) ||
                 !Clips.Load(Bytes.GetData(),Bytes.Num()) || !PosadkaCarry::Pose(Clips,Bones)) return false;
             PosadkaCarry::LockSoles(Model.Parts[PosadkaRig::Body],Bones);
+            PosadkaCarry::FitSuit(Model.Parts[PosadkaRig::Body]);
         }
         else if (!Read(TEXT("kasper_carry.pose")) ||
                  !PosadkaKasper::Seat::Apply(Model,Bytes.GetData(),Bytes.Num(),

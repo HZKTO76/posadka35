@@ -9,6 +9,7 @@
 #include <iostream>
 #include <iomanip>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 
 namespace fs=std::filesystem;
@@ -143,10 +144,17 @@ int main(int Argc,char** Argv)
     const bool Clip=Argc==4 && std::string(Argv[3])=="--frames";
     if (Argc!=3 && !Clip) return 2;
     Pair Cast(Argv[1]);
+    auto Invalid=At(0.f);
+    Invalid.Ankles[0].X=200;
+    auto Bones=Cast.Rest;
+    Check(!Invalid.Apply(Bones.data()) && !At(0.f).Apply(nullptr),"invalid leg target");
+    Check(At(-1.f).Root.X==At(0.f).Root.X && At(99.f).Root.X==At(WalkEnd).Root.X &&
+          At(std::numeric_limits<float>::quiet_NaN()).Root.X==At(0.f).Root.X,"clip bounds");
     const fs::path Out=Argv[2],Stills=Out/"stills";
     fs::create_directories(Stills);
     Cast.Capture(Stills/"000",0,true);
     LockSoles(Cast.U.Parts[Body],Cast.Rest.data());
+    FitSuit(Cast.U.Parts[Body]);
     std::ofstream Trace(Out/"walk.csv"),Feet(Out/"feet.csv");
     Trace<<"hz,frame,time,x,y,z,aim_x,aim_y,aim_z,lens_mm,hfov_deg,rx,ry,rz,roll,pitch,yaw,lx,ly,lz,dx,dy,dz\n"
          <<std::setprecision(9);

@@ -82,7 +82,7 @@ inline void LockSoles(PosadkaRig::Section& Body,const float* Bones)
     using namespace Step;
     for (auto& V:Body.Rest)
     {
-        if (V.Color[0]!=102 || V.P.Y>.14f) continue;
+        if (V.Color[0]!=102 || V.P.Y>.113f) continue;
         const int Ankle=V.P.X>0 ? 15 : 19;
         const Transform Shoe=Read(Bones,Ankle);
         const Transform Old=PosadkaRig::Bone(Bones,V);
@@ -93,6 +93,79 @@ inline void LockSoles(PosadkaRig::Section& Body,const float* Bones)
         V.Joint[0]=uint8_t(Ankle);
         V.Weight[0]=255;
         for (int J=1;J<4;++J) V.Weight[J]=0;
+    }
+}
+
+// Локальная подгонка под наклон и широкий шаг в сцене kros.
+inline void FitSuit(PosadkaRig::Section& Body)
+{
+    using namespace Step;
+    // В смокинге обувь и носки используют один код ткани. Выше
+    // верхнего края ботинка (112 мм) должна работать голень.
+    for (auto& V:Body.Rest)
+    {
+        if (V.P.Y>1.02f) continue;
+        const bool bSock=V.Color[0]==102 && V.P.Y>.113f && V.P.Y<.23f;
+        if (V.Color[0]!=230 && !bSock) continue;
+        const float Y=V.P.Y,X=V.P.X;
+        bool bLeft=X>0;
+        bool bArm=false;
+        float Polarity=0;
+        for (int I=0;I<4;++I)
+        {
+            const int J=V.Joint[I];
+            if (!V.Weight[I]) continue;
+            if (J==13 || J==17) Polarity+=(J==13 ? 1 : -1)*V.Weight[I]/255.f;
+            if (J>=5 && J<=12) bArm=true;
+            if (I==0 && J>=13 && J<=20) bLeft=J<17;
+        }
+        if (bArm) continue;
+        const int Leg=bLeft ? 13 : 17;
+        auto Blend=[&](int A,int B,float W)
+        {
+            V.Joint[0]=uint8_t(A);
+            V.Joint[1]=uint8_t(B);
+            V.Weight[1]=uint8_t(W*255.f+.5f);
+            V.Weight[0]=uint8_t(255-V.Weight[1]);
+            V.Weight[2]=V.Weight[3]=0;
+        };
+        // В нейтральной сетке внутренний шов заходит за среднюю линию.
+        // Сторону определяет вес бедра, даже если X сменил знак.
+        if (!bSock) V.P.X+=.031f*Polarity*Phase(Y,.625f,.74f)*(1-Phase(std::abs(X),.02f,.09f));
+        if (bSock)
+        {
+            V.P.Z+=.013f*Phase(Y,.113f,.168f)*Phase(-V.P.Z,0.f,.04f);
+            Blend(Leg+2,Leg+1,Phase(Y,.14f,.22f));
+        }
+        else if (Y<.30f)
+        {
+            // Подтянуть низ брюк к щиколотке. У низа штанины и носка
+            // общий переход от ботинка к голени с 14 до 22 см.
+            V.P.Y+=.054f*(1-Phase(Y,.09f,.26f));
+            V.P.Z-=.002f*(1-Phase(Y,.14f,.3f));
+            Blend(Leg+2,Leg+1,Phase(V.P.Y,.14f,.22f));
+        }
+        else if (Y<.68f)
+        {
+            // Распределить сгиб на длину ткани по обе стороны колена.
+            Blend(Leg+1,Leg,Phase(Y,.32f,.68f));
+        }
+        else
+        {
+            // Общий переход у пояса удерживает полы пиджака над брюками.
+            const float Thigh=1-Phase(Y,.68f,.988f);
+            const float Left=Phase(V.P.X,-.09f,.09f);
+            const float T=Ease(Phase(Y,.70f,.82f));
+            const float Ratio=(bLeft ? 1-T : 0)+T*Left;
+            V.Joint[0]=0;
+            V.Joint[1]=13;
+            V.Joint[2]=17;
+            V.Joint[3]=1;
+            V.Weight[1]=uint8_t(Thigh*Ratio*255.f+.5f);
+            V.Weight[2]=uint8_t(Thigh*(1-Ratio)*255.f+.5f);
+            V.Weight[3]=uint8_t(.5f*255*Phase(Y,.94f,1.02f));
+            V.Weight[0]=uint8_t(255-V.Weight[1]-V.Weight[2]-V.Weight[3]);
+        }
     }
 }
 
