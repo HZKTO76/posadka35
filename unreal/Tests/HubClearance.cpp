@@ -8,72 +8,14 @@
 // --doors контролирует оба передних колеса и передние двери 10,11.
 // --folds проверяет металлическую ветвь CRASH_SHIFT на указанных панелях.
 #include "BumperTrials.h"
-#include "HubTyre.h"
-#include "DamageSampling.h"
+#include "HubAssembly.h"
 #include <iomanip>
 #include <iostream>
 
 namespace
 {
 using namespace ReleaseMesh;
-struct Assembly
-{
-    PanelMesh Rubber,Wheel,Brake;
-    bool Split=false;
-
-    void ReadMeshes(const fs::path& Wheels,const fs::path& Brakes,int Id,int Corner)
-    {
-        using namespace PosadkaLineup;
-        Split=SplitRims(Id);
-        HubTyre::Load(Rubber,Wheels,Id,Corner);
-        const int Size=PosadkaFactory::Diameter(true);
-        const auto Name=!Split ? HubTyre::Name(Id,Corner) :
-            Offroad(Id) ? PosadkaNiva::Rim(Corner,Size) :
-            Id==Matiz ? PosadkaFactory::Compact(Corner,Size) :
-            DaewooCover(Id) ? PosadkaFactory::Daewoo(Id==Tico,Corner,Size) :
-            Rim14(Id) ? PosadkaFactory::TwelveRim(Corner) : PosadkaFactory::Samara(Corner,Size);
-        Wheel.Load(Wheels/(Name+".p35"));
-        if (!Id)
-        {
-            // HubTyre достраивает посадочную кромку Сарая. Этих граней
-            // в целом P35M нет, вычитать её пересечения из суммы нельзя.
-            // Для обода берём секции после штатной шины (материал 13).
-            const auto Bytes=Read(Wheels/(Name+".p35"));
-            std::vector<PosadkaBake::FSection> Parts;
-            if (const auto* Error=PosadkaBake::Parse(Bytes,Parts)) throw std::runtime_error(Error);
-            const auto Skip=Parts.at(0).NumVertices;
-            std::erase_if(Wheel.Faces,[&](Triangle F){ return F[0]<Skip; });
-            if (Wheel.Faces.empty()) throw std::runtime_error("missing wagon rim");
-            Wheel.Tree.clear();
-            Wheel.Split(0,unsigned(Wheel.Faces.size()));
-            Split=true;
-        }
-        else
-            Brake.Load(Brakes/(PosadkaFactory::Brake(Bodies::File(Cars[Id].Base),Corner)+".p35"));
-        for (auto* Mesh:{&Wheel,&Brake}) for (auto& P:Mesh->Rest)
-            P={P.X*WheelScale(Id),P.Y*WheelWidthScale(Id),P.Z*WheelScale(Id)};
-    }
-
-    using Counts=std::array<std::array<unsigned,3>,15>;
-    Counts Measure(Point C,double Angle,const Collection& BodyMeshes)
-    {
-        Pose T;
-        T.Origin=Vec{-C.Y,C.Z,C.X}*.01;
-        T.Spin({0,1,0},-Angle);
-        for (auto* Mesh:{&Rubber,&Wheel,&Brake}) if (!Mesh->Faces.empty()) Mesh->Update(nullptr,T);
-        Counts R{};
-        for (int K=0;K<15;++K)
-        {
-            const auto& P=BodyMeshes[K];
-            const auto Tyre=Rubber.Count(P),Whole=Wheel.Count(P);
-            // В цельном заводском колесе покрышка HubTyre — подмножество
-            // исходных треугольников. Остаток включает обод и его крепёж.
-            if (!Split && Whole<Tyre) throw std::runtime_error("tyre outside whole wheel");
-            R[K]={Tyre,Split ? Whole : Whole-Tyre,Brake.Faces.empty() ? 0u : Brake.Count(P)};
-        }
-        return R;
-    }
-};
+using HubAssembly::Assembly;
 
 struct TrialSetup
 {
@@ -127,26 +69,7 @@ bool Run(const TrialSetup& A,char** Paths)
             Rack.Step(PosadkaDrive::StepTime,Car.Shell(),Road,A.Kind=="--corner" ? nullptr:&World);
             if (!Car.Refresh()) throw std::runtime_error("field");
         }
-        const Field& Base=Rack.Foundation(Car.Grid,Core);
-        for (int K=0;K<15;++K)
-        {
-            const int I=K==4 ? -1 : K<4 ? K-1 : K-2;
-            const Field* Grid=I>=0 ? Rack.Frozen(I):&Base;
-            if (!Grid) Grid=Rack.BuildLive(I,Car.Grid,Scratch) ? &Scratch : &Base;
-            if (I==3 || I==4 || !Tick) Grid=nullptr;
-            const auto T=Tick && I>=0 ? Rack.Get(I,Road) : Pose{};
-            auto& M=Meshes[K];
-            if (A.Folds && Grid && (K==2 || K==8 || K==9))
-            {
-                Field Half=*Grid;
-                DamageSampling::ToHalf(Half);
-                auto Rest=M.Rest;
-                for (auto& P:M.Rest) P=P+DamageSampling::Metal(Half,P);
-                M.Update(nullptr,T);
-                M.Rest.swap(Rest);
-            }
-            else M.Update(Grid,T);
-        }
+        HubAssembly::Place(Car,Meshes,Road,Tick,A.Folds,Core,Scratch);
         for (int N=0;N<4;++N)
         {
             const auto H=HubTyre::Centre(A.Id,N);
