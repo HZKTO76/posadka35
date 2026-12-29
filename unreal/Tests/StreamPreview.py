@@ -30,6 +30,8 @@ CAMERAS={
     'bank':((581.,310.,3.44),(576.,308.,2.1),30.),
     'low':((637.,256.,3.45),(641.,260.,2.25),32.),
 }
+BANK_CAMERAS={k:CAMERAS[k] for k in ('rail','lenina')}
+BANK_CAMERAS['birch']=((633.35,261.75,4.31),(638.1,263.7,2.77),26.)
 DATA=Path('Content/PosadkaData')
 
 
@@ -63,6 +65,10 @@ def render(args):
     rows=json.loads((DATA/'materials.json').read_bytes())
     sites=coordinates(args.sites/'Sites.csv')
     shrubs=entries(args.sites/'ShrubMoves.csv')
+    bank=entries(args.bank/'BankMoves.csv') if args.bank else {}
+    seen=[]
+    if args.bank and (not args.stream_flora or not args.bank_stage or len(bank)!=22):
+        raise ValueError('paired bank views require the fitted stream and shared P35F')
     assets={}
     materials={}
     waters={'Before':[],'After':[]}
@@ -227,7 +233,18 @@ def render(args):
                 elif (j,model,i) in shrubs:
                     row=shrubs[j,model,i]
                     pos=np.array([float(row['new_'+k+'_cm']) for k in 'xyz'])*.01
-                if np.linalg.norm(TARGETS-pos[:2],axis=1).min()>68.:continue
+                key=(j,model,i)
+                choose=pos
+                if key in bank:
+                    rec=bank[key]
+                    old,new=[np.array([float(rec[stage+'_'+k+'_cm']) for k in 'xyz'])*.01
+                             for stage in ('old','new')]
+                    choose=old
+                    if not group['trunk'] and args.bank_stage=='After':pos=new
+                    expected=old if args.bank_stage=='Before' else new
+                    if max(abs(pos-expected))>1.e-5:raise ValueError('incorrect bank placement')
+                    if np.linalg.norm(TARGETS-choose[:2],axis=1).min()<=68.:seen.append([*key,*pos])
+                if np.linalg.norm(TARGETS-choose[:2],axis=1).min()>68.:continue
                 plants.setdefault(model,[]).append([*pos,np.radians(yaw),scale,scale,scale])
     for model,group in plants.items():
         folder=args.near if model in ('nature_8','nature_9','nature_10') else DATA/'meshes'
@@ -253,6 +270,11 @@ def render(args):
         ground=images,water=rows[167],views=CAMERAS,version=bpy.app.version_string,
         seed=scene.cycles.seed,denoise=scene.cycles.use_denoising)
     folder=(args.stream_flora.parent if args.stream_flora else args.root)/args.folder
+    cameras=CAMERAS
+    if args.bank:
+        folder=args.bank/args.folder/args.bank_stage
+        cameras=BANK_CAMERAS
+        manifest.update(views=cameras,bank=digest(args.bank/'BankMoves.csv'),moved=seen)
     folder.mkdir(exist_ok=True,parents=True)
     camera=bpy.data.cameras.new('Crossings')
     camera.sensor_width=36.
@@ -262,13 +284,13 @@ def render(args):
         if args.stream_flora and stage=='Before':continue
         for key,objects in waters.items():
             for asset in objects:asset.hide_render=key!=stage
-        for name,(eye,aim,lens) in CAMERAS.items():
+        for name,(eye,aim,lens) in cameras.items():
             v,w=[Vector(((p-ORIGIN)@ROT).tolist()) for p in (eye,aim)]
             obj.location=v
             obj.rotation_euler=(w-v).to_track_quat('-Z','Y').to_euler()
             camera.lens=lens
             spacing.default_value=36./(args.width*lens)
-            scene.render.filepath=str(folder/f'{stage}_{name}.jpg')
+            scene.render.filepath=str(folder/f'{args.bank_stage or stage}_{name}.jpg')
             bpy.ops.render.render(write_still=True)
     (folder/'Manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 
@@ -288,6 +310,8 @@ if __name__=='__main__':
     cli.add_argument('root',type=Path)
     cli.add_argument('--folder',default='Views')
     cli.add_argument('--stream-flora',type=Path,help='Render only the fitted stream with this updated P35F JSON')
+    cli.add_argument('--bank',type=Path,help='Folder with BankMoves.csv')
+    cli.add_argument('--bank-stage',choices=('Before','After'),help='Bank comparison stage')
     cli.add_argument('--sites',type=Path,default=Path('Saved/Walk'))
     cli.add_argument('--near',type=Path,default=Path('Saved/SpruceCollar/Final/Near'))
     cli.add_argument('--station',type=Path,default=Path('Saved/DoorKit/Combined/After'))
