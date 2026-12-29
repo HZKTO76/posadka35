@@ -254,7 +254,7 @@ void Cost(Bodies& Car)
         std::sort(Samples.begin(),Samples.end());
         std::cerr<<(Test==Trial::Control?"control":"post")<<" samples "<<Samples.size()
                  <<" p50_us "<<Samples[Samples.size()/2]<<" p95_us "<<Samples[Samples.size()*95/100]
-                 <<" rays_per_step "<<double(Queries)/Samples.size()<<'\n';
+                 <<" p99_us "<<Samples[Samples.size()*99/100]<<" peak_us "<<Samples.back()<<" rays_per_step "<<double(Queries)/Samples.size()<<'\n';
     }
 }
 }
