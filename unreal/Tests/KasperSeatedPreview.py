@@ -26,6 +26,7 @@ if __name__ == '__main__':
         parser.add_argument(key, type=Path)
     parser.add_argument('--views', choices=preview.VIEWS, nargs='+', default=list(preview.VIEWS))
     parser.add_argument('--samples', type=int, default=36)
+    parser.add_argument('--tear-film', action='store_true', help='Use the current Kasper M_Eye finish')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     args.glasses_views = set(args.views)
     preview.run(args, lights)

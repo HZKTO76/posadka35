@@ -14,8 +14,10 @@ for name in Before Finish; do
     python3 Content/Python/Kasper/KasperBake.py --out "$data" "${flags[@]}"
     "$d/Kasper" "$data/runtime/kasper.rig" "$data"
     if [[ ${RENDER:-0} == 1 ]]; then
+        film=()
+        if [[ $name == Finish ]]; then film=(--tear-film); fi
         blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/KasperPreview.py -- \
-          "$data" "$data" "${data}Frames" --samples 36
+          "$data" "$data" "${data}Frames" --samples 36 "${film[@]}"
     fi
 done
 if [[ ${RENDER:-0} == 1 ]]; then

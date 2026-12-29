@@ -50,13 +50,17 @@ def report(left, right, out, fit=None):
     elif fit == 'focus':
         labels = dict(aligned='Направление взгляда', open='Взгляд крупным планом')
         captions = ('ДО     /     Обычный взгляд', 'ПОСЛЕ     /     На объектив портретной камеры')
-    elif fit == 'lids':
+    elif fit in ('lids', 'eye-detail'):
         names = dict(rest='Веки в покое', tear='Внутренний угол глаза', sweep='Внешний угол глаза',
                      seal='Сомкнутые веки', night='Ночной свет', bay='Свет мастерской',
                      grey='Серый образ', shades='В очках')
+        if fit == 'eye-detail':
+            names.update(iris='Глаз крупным планом', oblique='Взгляд сбоку', aligned='Портрет при дневном свете')
         a = json.loads((left.with_name(left.name+'Frames')/'cameras.json').read_text())
         labels = {k: names[k] for k in a['views']}
         captions = ('ДО     /     2d291b3', 'ПОСЛЕ     /     Нормали век')
+        if fit == 'eye-detail':
+            captions = ('ДО     /     ebee794', 'ПОСЛЕ     /     Ресницы и поверхность глаза')
     elif fit == 'neck':
         labels = dict(aligned='Портрет при дневном свете', binding='Горловина и цепочка',
                       strap='Ремень у плеча', cotton='Складки трикотажа', low='Ракурс снизу',
@@ -155,7 +159,7 @@ def report(left, right, out, fit=None):
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
-                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids'):
+                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids', 'eye-detail'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')

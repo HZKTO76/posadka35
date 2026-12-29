@@ -1,0 +1,2 @@
+view,x_cm,y_cm,z_cm,pitch_deg,yaw_deg,roll_deg,lens_mm,sensor_width_mm,sensor_height_mm,width_px,height_px,max_projection_error_px
+tear,33.1,-1.0,166.76,-2.779083,172.724995,0,256,36.0,20.924485,874,508,9.48e-06

@@ -1,0 +1,242 @@
+{
+  "Red": {
+    "bytes_before": 21310180,
+    "bytes_after": 21310180,
+    "maps": {
+      "kasper/face.png": {
+        "pixels": 12477,
+        "size": [
+          2048,
+          4096
+        ],
+        "bounds": [
+          1079,
+          1428,
+          1179,
+          1868
+        ],
+        "bytes": [
+          3921795,
+          3923227
+        ]
+      },
+      "kasper/face_n.png": {
+        "pixels": 8106,
+        "size": [
+          2048,
+          4096
+        ],
+        "bounds": [
+          1086,
+          1431,
+          1177,
+          1865
+        ],
+        "bytes": [
+          2986774,
+          2986077
+        ]
+      },
+      "kasper/face_r.png": {
+        "pixels": 2565,
+        "size": [
+          1024,
+          2048
+        ],
+        "bounds": [
+          542,
+          715,
+          588,
+          933
+        ],
+        "bytes": [
+          867023,
+          868323
+        ]
+      }
+    },
+    "changed_eye_vertices": 1354,
+    "before": {
+      "min_signed_double_area_mm2": 0.0011454897897307862,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.9649180349580154,
+      "triangles": 2720,
+      "vertices": 4080,
+      "keys": 4080,
+      "upper": {
+        "count": 460,
+        "width_mm": 0.04445584350686948,
+        "length_mm": 3.3912793302525923,
+        "dy_mm": 0.1977086067199707,
+        "projected_area_px2": 9.417365201294647
+      },
+      "lower": {
+        "count": 220,
+        "width_mm": 0.0442621958157475,
+        "length_mm": 0.9816987049429141,
+        "dy_mm": 0.22977590560913086,
+        "projected_area_px2": 2.9474075303975553
+      },
+      "distinct_rgba": 5
+    },
+    "after": {
+      "min_signed_double_area_mm2": 0.002693491172510949,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.8666459469682828,
+      "triangles": 2720,
+      "vertices": 4080,
+      "keys": 4080,
+      "upper": {
+        "count": 460,
+        "width_mm": 0.07648707876295531,
+        "length_mm": 4.7123661753049,
+        "dy_mm": 0.903695821762085,
+        "projected_area_px2": 51.15762256467893
+      },
+      "lower": {
+        "count": 220,
+        "width_mm": 0.049499268402398836,
+        "length_mm": 2.1655206267575124,
+        "dy_mm": -0.7063448429107666,
+        "projected_area_px2": 18.741146353007224
+      },
+      "distinct_rgba": 1041,
+      "bounds": [
+        {
+          "joint": 25,
+          "radius_mm": 15.274005272985457,
+          "clearance_mm": 0.1533449132122673,
+          "roots": 340,
+          "max_anchor_error_mm": 5.624003126925581e-05
+        },
+        {
+          "joint": 26,
+          "radius_mm": 15.425002004151164,
+          "clearance_mm": 0.14825812497655377,
+          "roots": 340,
+          "max_anchor_error_mm": 5.809083883127232e-05
+        }
+      ]
+    }
+  },
+  "Grey": {
+    "bytes_before": 19809800,
+    "bytes_after": 19809800,
+    "maps": {
+      "kasper/face.png": {
+        "pixels": 12477,
+        "size": [
+          2048,
+          4096
+        ],
+        "bounds": [
+          1079,
+          1428,
+          1179,
+          1868
+        ],
+        "bytes": [
+          3921795,
+          3923227
+        ]
+      },
+      "kasper/face_n.png": {
+        "pixels": 8106,
+        "size": [
+          2048,
+          4096
+        ],
+        "bounds": [
+          1086,
+          1431,
+          1177,
+          1865
+        ],
+        "bytes": [
+          2986774,
+          2986077
+        ]
+      },
+      "kasper/face_r.png": {
+        "pixels": 2565,
+        "size": [
+          1024,
+          2048
+        ],
+        "bounds": [
+          542,
+          715,
+          588,
+          933
+        ],
+        "bytes": [
+          867023,
+          868323
+        ]
+      }
+    },
+    "changed_eye_vertices": 1354,
+    "before": {
+      "min_signed_double_area_mm2": 0.0011454897897307862,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.9649180349580154,
+      "triangles": 2720,
+      "vertices": 4080,
+      "keys": 4080,
+      "upper": {
+        "count": 460,
+        "width_mm": 0.04445584350686948,
+        "length_mm": 3.3912793302525923,
+        "dy_mm": 0.1977086067199707,
+        "projected_area_px2": 9.417365201294647
+      },
+      "lower": {
+        "count": 220,
+        "width_mm": 0.0442621958157475,
+        "length_mm": 0.9816987049429141,
+        "dy_mm": 0.22977590560913086,
+        "projected_area_px2": 2.9474075303975553
+      },
+      "distinct_rgba": 5
+    },
+    "after": {
+      "min_signed_double_area_mm2": 0.002693491172510949,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.8666459469682828,
+      "triangles": 2720,
+      "vertices": 4080,
+      "keys": 4080,
+      "upper": {
+        "count": 460,
+        "width_mm": 0.07648707876295531,
+        "length_mm": 4.7123661753049,
+        "dy_mm": 0.903695821762085,
+        "projected_area_px2": 51.15762256467893
+      },
+      "lower": {
+        "count": 220,
+        "width_mm": 0.049499268402398836,
+        "length_mm": 2.1655206267575124,
+        "dy_mm": -0.7063448429107666,
+        "projected_area_px2": 18.741146353007224
+      },
+      "distinct_rgba": 1041,
+      "bounds": [
+        {
+          "joint": 25,
+          "radius_mm": 15.274005272985457,
+          "clearance_mm": 0.1533449132122673,
+          "roots": 340,
+          "max_anchor_error_mm": 5.624003126925581e-05
+        },
+        {
+          "joint": 26,
+          "radius_mm": 15.425002004151164,
+          "clearance_mm": 0.14825812497655377,
+          "roots": 340,
+          "max_anchor_error_mm": 5.809083883127232e-05
+        }
+      ]
+    }
+  }
+}

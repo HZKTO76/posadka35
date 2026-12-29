@@ -2242,7 +2242,10 @@ def build_rain(tools):
 def build_hero(kind, tools, textures, portrait=HERO):
     name = "M_" + kind
     path = portrait + "/" + name
+    tear_film = portrait == KASPER and kind == "Eye"
     version = "kasper-metal-v1-" if portrait == KASPER and kind == "Detail" else "hero-v3-"
+    if tear_film:
+        version = "kasper-tear-film-v1-"
     stamp = version + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
                                           for key in HERO_MAPS[kind])
     material = generated(path, ue.Material)
@@ -2307,6 +2310,11 @@ def build_hero(kind, tools, textures, portrait=HERO):
         output(vertex, prop.MP_ROUGHNESS, "A")
         if kind == "Hair":
             output(node(ue.MaterialExpressionConstant, -630, 100, r=0.17), prop.MP_SPECULAR)
+        if tear_film:
+            # Граница воздуха и слёзной плёнки. В UE для диэлектрика F0 = 0.08 × Specular.
+            ior = 1.336
+            f0 = ((ior - 1.) / (ior + 1.)) ** 2
+            output(node(ue.MaterialExpressionConstant, -630, 100, r=f0 / .08), prop.MP_SPECULAR)
         if portrait == KASPER and kind == "Detail":
             # Only the chain, gold-coloured frame and screws carry U=-1.
             uv = node(ue.MaterialExpressionTextureCoordinate, -980, 360, coordinate_index=0)

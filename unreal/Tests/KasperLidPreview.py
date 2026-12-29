@@ -4,16 +4,17 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path('Tests').resolve()))
-from KasperEyePreview import preview, eyes, window, night, workshop
+from KasperEyePreview import preview, eyes, window, night, workshop, aligned, day, oblique
 
 # Blender X corresponds to P35H Z. Look at the left edge of the fold
 # near Face[6101] and the tear duct of the opposite eye.
 outer = ((.328, .1084, 1.6668), (.142, .0396, 1.6592), 276, 874, 508)
 inner = ((.331, .010, 1.6676), (.143, -.014, 1.6584), 256, 874, 508)
 preview.VIEWS = dict(rest=eyes, tear=inner, sweep=outer, seal=eyes, bay=outer, night=outer,
-                     grey=inner, shades=eyes)
+                     grey=inner, shades=eyes, aligned=aligned, oblique=oblique,
+                     iris=((.347, -.114, 1.670), (.145, -.0265, 1.660), 234, 976, 556))
 lamps = dict.fromkeys(preview.VIEWS, window)
-lamps.update(bay=workshop, night=night)
+lamps.update(bay=workshop, night=night, aligned=day)
 
 
 if __name__ == '__main__':
@@ -22,6 +23,7 @@ if __name__ == '__main__':
         cli.add_argument(key, type=Path)
     cli.add_argument('--views', choices=preview.VIEWS, nargs='+', required=True)
     cli.add_argument('--samples', type=int, default=32)
+    cli.add_argument('--tear-film', action='store_true')
     args = cli.parse_args(sys.argv[sys.argv.index('--')+1:])
     args.glasses_views = {'shades'}
     args.poses = args.data

@@ -9,7 +9,7 @@ mkdir "$d/Pairs" "$d/source"
 rev=08cc30762bd10f51fdde31c79e581f09c5350ebc
 git archive "$rev" Content/Python/Kasper | tar -xf - -C "$d/source"
 # Isolate the original outfit change. Later portraits intentionally differ
-# in jaw shape and hair topology. KasperLidRun.sh tests the live bakes.
+# in jaw shape and hair topology. KasperEyesDetailRun.sh tests the live bakes.
 mkdir "$d/variant"
 git archive f5f194e12868e4d24e4d4631754650eca19666d0 Content/Python/Kasper | tar -xf - -C "$d/variant"
 PYTHONPATH=Content/Python/Kasper:Tests python3 -m unittest -v KasperGatherTest KasperMelangeTest \

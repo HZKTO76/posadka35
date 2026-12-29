@@ -24,7 +24,7 @@ for name in Before After; do
     "$d/read" "$model/runtime/kasper.rig" "$model" "${pose[@]}"
     if [[ ${RENDER:-0} == 1 ]]; then
         blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/KasperSeatedPreview.py -- \
-            "$model" "$model" "${model}Frames" --samples 36
+            "$model" "$model" "${model}Frames" --samples 36 --tear-film
     fi
 done
 python3 Tests/KasperSeatScan.py "$d/Before" "$d/After" "$d/Pairs/Seat.json" --check

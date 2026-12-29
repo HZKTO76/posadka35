@@ -322,7 +322,11 @@ def assemble(src, reference, *, melange=False):
         shade = KasperForelock.shade(head, shade)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
-    fringe, blink = KasperGroom.lash_pair(head, lid)
+    if reference:
+        fringe, blink = KasperGroom.lash_pair(head, lid)
+    else:
+        import KasperLashes
+        fringe, blink = KasperLashes.pair(head, lid)
     strands = []
     for group in ('scalp', 'brow', 'beard'):
         layer = groom(bind if group == 'beard' else head, group, reference)
@@ -357,6 +361,8 @@ def assemble(src, reference, *, melange=False):
         import KasperPouch
         import KasperIris
         eyes = KasperIris.fit(KasperExpression.tint(eyes, head['eyes']), head['eyes'])
+        import KasperSclera
+        eyes = KasperSclera.fit(eyes, head['eyes'])
         chain = KasperCurb.build(head, body, scooped=not melange)
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.
