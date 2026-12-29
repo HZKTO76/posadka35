@@ -32,13 +32,15 @@ def check(value,why):
 
 def catalog():
     world = json.loads(WORLD.read_bytes())
-    for tile in world['tiles']:
+    for j,tile in enumerate(world['tiles']):
+        # Foliage exists even on streaming tiles without a detail mesh.
+        key = tile['deco'] or f'tile_{j}'
         for group in tile['foliage']:
             kind = int(group['mesh'].removeprefix('nature_'))
             if 5<=kind<=10:
                 check(group['trunk'],'missing trunk')
                 for i,inst in enumerate(group['instances']):
-                    yield Tree(tile['deco'],kind,i,*inst)
+                    yield Tree(key,kind,i,*inst)
 
 
 def resolved(data):
@@ -55,6 +57,18 @@ def resolved(data):
         check(prior<i<len(data),'order')
         prior = i
         yield data[i]._replace(x=float(x),y=float(y),z=float(z))
+
+
+def coordinates(path):
+    """Positions in metres from this revision's ForestSites C++ export."""
+    if not path:
+        return {}
+    with path.open(encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    out = {(r['tile'],'nature_'+r['species'],int(r['index'])):
+           tuple(float(r[k])*.01 for k in 'xyz') for r in rows}
+    check(len(out)==len(rows)==50901,'incomplete site export or repeated key')
+    return out
 
 
 def grid(trees):
@@ -126,6 +140,7 @@ def main():
         w = csv.writer(f,lineterminator='\n')
         w.writerow(Tree._fields)
         w.writerows(sites)
+    coordinates(args.out/"Sites.csv")
     print('Retained trees',len(sites),'species',sorted(counts.items()))
     print('Nonempty cells by occupancy',sorted(hist.items()),'records',sum(k*v for k,v in hist.items()))
     print('RGBA8',len(raw),'bytes, source PNG',len(saved),'bytes, raw SHA256',hashlib.sha256(raw).hexdigest())
