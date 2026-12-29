@@ -470,7 +470,7 @@ float radius = length(p);
 bool lugVertex = road.IsLug(radius,LocalCM.y,TreadUV.x);
 // The lettering spans the middle rings. Keep a small radial
 // slope through the strokes after the casing flattens. Cap it at
-// 0.24 mm before the inner bead. Rebound fades the seat below.
+// 0.24 mm on the free wall (0.48 mm under load). Rebound fades the seat below.
 if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
 {
     // Round both ends over 3.5 mm. The slope reaches zero at each
@@ -487,7 +487,11 @@ if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
     // On the uphill wall of a split R13 the inclined plane no longer
     // supports the thin cut. Carry the free-wall slope into the bend.
     float highSide = saturate(sign(road.N.y*LocalCM.y));
-    float roadSupport = max(flatSupport,highSide*splitRoad);
+    // Before the lower wall leaves the flat patch its stamped layers
+    // can round onto the same line. Ease in a second bevel slope over
+    // the last millimetre of bank before the shoulder starts unloading.
+    float bank = smoothstep(.3,.4,10.23*abs(road.N.y));
+    float roadSupport = max(flatSupport*(1.+bank*splitRoad),highSide*splitRoad);
     float support = lerp(1.,road.Trail ? splitWall : roadSupport,smoothstep(.65,1.,widest));
     // Without a road plane a torn road tyre still rests on its folded
     // wall. Keep the thin edges of the cut apart while contact fades.
