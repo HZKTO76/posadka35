@@ -36,7 +36,14 @@ class Body
         std::uint8_t Axis;
         bool Broken=false;
         float K, L0, Yield, MaxRatio, Damping, Stop;
-        double Length, Limit;
+        double Length, Limit, Cap, Threshold;
+        // Вычисляем только после изменения длины или предела текучести.
+        // Порядок умножений для демпфера важен при повторном ударе.
+        void UpdateBounds()
+        {
+            Cap=.4*K*Limit*Length;
+            Threshold=Limit*Length;
+        }
         // Только для точек сварки. До этой длины прочность не нужна.
         double TearAt=NoTear;
         void SetWeld() { TearAt=L0*(1.+1.65*Yield); }
@@ -65,7 +72,7 @@ class Body
     // Предел текучести и потеря устойчивости листа из tools/wasm/c.c, flow.
     void Plastic(Beam& B, double Len, double Err, double Rate) const
     {
-        if (std::abs(Err)>B.Limit*B.Length)
+        if (std::abs(Err)>B.Threshold)
         {
             const double Target=Len/(Err>0 ? 1+B.Limit : 1-B.Limit);
             B.Length=std::clamp(Target,.22*B.L0,double(B.MaxRatio)*B.L0);
@@ -73,8 +80,13 @@ class Body
             const double Scale=Fold>0 ? 1-.45*std::min(1.,Fold*9)+3.4*std::max(0.,Fold-.5)
                                        : 1+std::min(.6,-Fold*1.6);
             B.Limit=B.Yield*Scale;
+            B.UpdateBounds();
         }
-        else if (Err<-.004*B.Length && Rate>.4) B.Length+=Err*(H==GridStep ? .005 : .0025);
+        else if (Err<-.004*B.Length && Rate>.4)
+        {
+            B.Length+=Err*(H==GridStep ? .005 : .0025);
+            B.UpdateBounds();
+        }
     }
 
     void Springs()
@@ -97,7 +109,7 @@ class Body
                 const Vec Edge=P[B.B]-Start;
                 const double Len=std::sqrt(Edge.Squared()+1e-12);
                 const double Rate=(D.Velocity-V).Dot(Edge)/Len;
-                const double Cap=.4*B.K*B.Limit*B.Length;
+                const double Cap=B.Cap;
                 const double Err=Len-B.Length;
                 const double Axial=B.K*Err+std::clamp(B.Damping*Rate,-Cap,Cap);
                 // Точечные сварные связи обшивки рвутся от растяжения. После
@@ -174,7 +186,6 @@ class Body
 
     void Integrate()
     {
-        for (auto& N:State) N.Force={};
         Springs();
         for (auto& W:Walls) Obstacle(W);
         if (!Walls.empty())
@@ -190,6 +201,9 @@ class Body
             const double Speed=V.Squared();
             if (Speed>6400) V=V*(80./std::sqrt(Speed));
             if (P[I].Y+V.Y*H<.025) V.Y=(.025-P[I].Y)/H;
+            // Сумма сил этого узла нужна только до вычисления скорости.
+            // Сбрасываем её здесь, пока узел ещё в кэше.
+            N.Force={};
             N.Velocity=V;
             P[I]=P[I]+V*H;
             Peak=std::max(Peak,Speed);
@@ -290,7 +304,7 @@ public:
     void Reset()
     {
         P=Origin;
-        for (auto& B:Beams) { B.Length=B.L0; B.Limit=B.Yield; B.Broken=false; }
+        for (auto& B:Beams) { B.Length=B.L0; B.Limit=B.Yield; B.Broken=false; B.UpdateBounds(); }
         Fractures=0;
         for (auto& N:State) { N.Velocity={}; N.Force={}; }
         Accumulator=Age=Quiet=0;
