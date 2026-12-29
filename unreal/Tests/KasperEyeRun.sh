@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From unreal/. RENDER=1 adds 17 historical eye pairs or 15 live --portrait pairs.
+# From unreal/. RENDER=1 adds 17 historical eye pairs or 15 historical --portrait pairs.
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p Saved
@@ -13,13 +13,12 @@ d=$(mktemp -d "${KASPER_TMP:-Saved}/${suite}Test.XXXXXXXX")
 echo "Output $d"
 mkdir -p "$d/Red/Pairs" "$d/Grey/Pairs" "$d/src" "$d/stand"
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
-live=Content/Python/Kasper
-if [[ $fit == eyes ]]; then
-    # Preserve the eyelid-only comparison, including the original hair topology.
-    mkdir "$d/variant"
-    git archive "$eyes" Content/Python/Kasper | tar -xf - -C "$d/variant"
-    live=$d/variant/Content/Python/Kasper
-fi
+# Preserve the historical before/after topology. KasperNeckRun.sh tests the live red shirt.
+variant=90001d10856fb052d5b0758901c32b8e0508b1b9
+if [[ $fit == eyes ]]; then variant=$eyes; fi
+mkdir "$d/variant"
+git archive "$variant" Content/Python/Kasper | tar -xf - -C "$d/variant"
+live=$d/variant/Content/Python/Kasper
 flags=(-std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic)
 for name in Kasper KasperSeat KasperGaze KasperFocus; do
     "${CXX:-g++}" "${flags[@]}" Tests/$name.cpp -o "$d/$name"
