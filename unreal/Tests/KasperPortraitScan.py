@@ -51,6 +51,45 @@ def landmarks(points):
     return result
 
 
+def _column(points, triangles, column, rows):
+    """Frontmost surface at a column, as reciprocal camera depth."""
+    q = project(points, ALIGNED)
+    xyz = points[:, [2, 0, 1]]*.001
+    depth = (xyz-ALIGNED[0])@np.subtract(ALIGNED[1], ALIGNED[0])
+    x = q[triangles, 0]
+    strip = triangles[(x.min(1) <= column) & (x.max(1) > column)]
+    a, b, c = q[strip].transpose(1, 0, 2)
+    r, s = b-a, c-a
+    w = r[:, 0]*s[:, 1]-s[:, 0]*r[:, 1]
+    active = abs(w) > 1.e-10
+    a, r, s, w = a[active], r[active], s[active], w[active, None]
+    dx, dy = column-a[:, :1], rows-a[:, 1:]
+    u = (dx*s[:, 1:]-dy*s[:, :1])/w
+    v = (dy*r[:, :1]-dx*r[:, 1:])/w
+    d = 1./depth[strip[active]]
+    hit = (1.-u-v)*d[:, :1]+u*d[:, 1:2]+v*d[:, 2:]
+    return np.where((u >= 0.) & (v >= 0.) & (u+v <= 1.), hit, -np.inf).max(0)
+
+
+def neckline(folder, rig):
+    # Include the back of the shirt in the depth test. Its top projects
+    # much higher than the visible collar and is hidden by the throat.
+    start = len(rig['Body'][0])
+    end = start+len(rig['Face'][0])
+    p = np.fromfile(folder/'neutral.bin', '<f4', count=6*end, offset=4).reshape(-1, 6)
+    p = p[:, [1, 2, 0]]*[-10., 10., 10.]
+    y = np.arange(550., 805., .25)
+    edge = {}
+    for column in (246, 307, 374, 441, 502):
+        face = _column(p[start:], rig['Face'][1], column, y)
+        body = _column(p[:start], rig['Body'][1], column, y)
+        crossing = np.flatnonzero((body[1:] > face[1:]) & (face[:-1] >= body[:-1]))
+        if len(crossing) != 1 or not np.isfinite(np.maximum(body, face)).all():
+            raise ValueError('Ambiguous collar transition at column '+str(column))
+        edge[str(column)] = float(y[crossing[0]])
+    return edge
+
+
 def red_checks(folder, a, b, poses):
     oral = a['Teeth'][0]['uv'][:, 0] != -1.
     for key in ('Body', 'Eyes', 'Glasses', 'Lashes', 'Face', 'Teeth'):
@@ -122,6 +161,10 @@ def compare(before, after, grey):
         report['changed_normals'] = int((frames[0][:, 3:] != frames[1][:, 3:]).any(1).sum())
     else:
         report.update(red_checks(after, a, b, poses))
+        for label, path, rig in (('before', before, a), ('after', after, b)):
+            report[label]['collar_last_skin_y_px'] = neckline(path, rig)
+        if report['before']['collar_last_skin_y_px'] != report['after']['collar_last_skin_y_px']:
+            raise ValueError('Unexpected change below the chin')
     return report, poses[1]['Face']*1000.
 
 
