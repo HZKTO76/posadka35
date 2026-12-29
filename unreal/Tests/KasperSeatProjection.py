@@ -3,6 +3,7 @@
 The numbers refer to model geometry, not measurements of a photograph.
 """
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -66,6 +67,43 @@ def measure(before, after, camera):
                 standing=silhouette(before, camera), seated=silhouette(after, camera))
 
 
+def cameras(views, points, dest):
+    """Convert the matched Blender views to local UE CineCamera transforms.
+
+    Check the rounded values as printed, including filmback dimensions for
+    vertical frames. This is a projection test, independent of rendering.
+    """
+    fields = ['view', 'x_cm', 'y_cm', 'z_cm', 'pitch_deg', 'yaw_deg', 'roll_deg',
+              'lens_mm', 'sensor_width_mm', 'sensor_height_mm', 'width_px', 'height_px',
+              'max_projection_error_px']
+    ue = points[:, [2, 0, 1]]*[.1, -.1, .1]
+    rows = []
+    for key, info in views.items():
+        eye, target, lens, w, h = camera = info['camera']
+        origin = np.round(np.multiply(eye, [100., -100., 100.]), 5)
+        x, y, z = np.subtract(target, eye)*[1., -1., 1.]
+        pitch, yaw = np.round(np.degrees([np.arctan2(z, np.hypot(x, y)), np.arctan2(y, x)]), 6)
+        film = np.round(36.*np.array([w, h])/max(w, h), 6)
+        # Recompute UE camera axes from FRotator (roll = 0).
+        p, a = np.radians([pitch, yaw])
+        f = np.array([np.cos(p)*np.cos(a), np.cos(p)*np.sin(a), np.sin(p)])
+        right = np.array([-np.sin(a), np.cos(a), 0.])
+        up = np.cross(f, right)
+        rays = ue-origin
+        xy = np.column_stack((rays@right, -rays@up))/(rays@f)[:, None]
+        sensor = (.5+xy*lens/film)*[w, h]
+        original = project(points, camera)
+        visible = ((original >= 0.) & (original < [w, h])).all(1)
+        if not visible.any():
+            raise ValueError('Empty frame '+key)
+        err = np.linalg.norm(sensor[visible]-original[visible], axis=1).max()
+        if not np.isfinite(err) or err > .001:
+            raise ValueError('Conversion mismatch '+key)
+        rows.append([key, *origin, pitch, yaw, 0, lens, *film, w, h, round(float(err), 8)])
+    with dest.open('w', encoding='utf-8', newline='') as output:
+        csv.writer(output, lineterminator='\n').writerows([fields, *rows])
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('before', 'after', 'pairs'):
@@ -75,4 +113,5 @@ if __name__ == '__main__':
     camera = data['after']['render']['views']['room']['camera']
     results = measure(args.before, args.after, camera)
     (args.pairs/'Silhouette.json').write_text(json.dumps(results, indent=2)+'\n')
+    cameras(data['after']['render']['views'], _read(args.after)[2], args.pairs/'Cameras.csv')
     print(results)
