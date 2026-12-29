@@ -1,4 +1,5 @@
 """Exercise the complete restored UE content set twice through the shared material test doubles."""
+from hashlib import sha256
 from pathlib import Path
 import runpy
 import shutil
@@ -39,6 +40,37 @@ class Inventory(unittest.TestCase):
         self.assertEqual(sum(k.startswith(base) for k in assets),count)
         return count
 
+    def check_utug(self,source):
+        assets,ue=self.fixture.assets,self.fixture.ue
+        actor='/Game/Posadka/Utug/'
+        found={k[len(actor):] for k in assets if k.startswith(actor)}
+        if not (source/'runtime/utug.rig').is_file():
+            self.assertFalse(found)
+            return 0
+        prop=ue.MaterialProperty
+        body=assets[actor+'M_Body'].inputs
+        face=assets[actor+'M_Face'].inputs
+        samples={
+            'body':body[prop.MP_BASE_COLOR][0],
+            'body_n':body[prop.MP_NORMAL][0],
+            'face':face[prop.MP_BASE_COLOR][0].inputs['A'][0],
+            'face_n':face[prop.MP_NORMAL][0].inputs['SkinNormal'][0],
+            'face_r':face[prop.MP_ROUGHNESS][0].inputs[''][0].inputs['A'][0],
+        }
+        materials={'M_Body','M_Face','M_Hair','M_Detail','M_Eye'}
+        self.assertEqual(found,materials|{'Textures/'+name for name in samples})
+        for key in found:
+            self.assertIsNot(assets[actor+key],assets[mock['HERO']+key])
+        for name,node in samples.items():
+            texture=assets[actor+'Textures/'+name]
+            self.assertIs(node.texture,texture)
+            self.assertEqual(texture.srgb,name in ('body','face'))
+            self.assertEqual(texture.flip_green_channel,name.endswith('_n'))
+            digest=sha256((source/'utug'/(name+'.png')).read_bytes()).hexdigest()
+            self.assertTrue(texture.metadata[self.fixture.script['STAMP']].endswith(digest))
+        ue.log.assert_any_call('POSADKA_UTUG_OK materials=5 textures=5')
+        return len(found)
+
     def check_repeat(self):
         fixture=self.fixture
         first=fixture.assets.copy()
@@ -49,6 +81,25 @@ class Inventory(unittest.TestCase):
         fixture.script['main']()
         self.assertEqual(fixture.assets,first)
         self.assertEqual([f.call_count for f in writes],before)
+
+    def test_utug_separate_body(self):
+        f=self.fixture
+        f.write_hero()
+        shutil.copytree(f.source/'hero',f.source/'utug')
+        f.build()
+        self.assertEqual(self.check_utug(f.source),0)
+        (f.source/'runtime').mkdir(exist_ok=True)
+        (f.source/'runtime/utug.rig').touch()
+        f.build()
+        self.assertEqual(self.check_utug(f.source),10)
+        self.check_repeat()
+        graph=f.ue.MaterialEditingLibrary
+        graph.recompile_material.reset_mock()
+        f.write_atlas('body.png',2240,1648,folder='utug',color_type=2)
+        f.build()
+        graph.recompile_material.assert_called_once_with(f.assets['/Game/Posadka/Utug/M_Body'])
+        self.check_utug(f.source)
+        self.check_repeat()
 
     def test_ramen_without_melange(self):
         f=self.fixture
@@ -94,6 +145,7 @@ class Inventory(unittest.TestCase):
         main=fixture.script['main']
         main()
         character=self.check_outfits(content/'PosadkaData')
+        character+=self.check_utug(content/'PosadkaData')
         self.assertEqual(len(assets),494+2*len(special)+len(extra)+character)
         self.check_repeat()
         self.assertEqual(ue.EditorAssetLibrary.save_loaded_asset.call_count,len(assets))

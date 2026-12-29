@@ -16,6 +16,7 @@ import unreal as ue
 TEXTURES = "/Game/Posadka/Textures"
 MATERIALS = "/Game/Posadka/Materials"
 HERO = "/Game/Posadka/Hero"
+UTUG = "/Game/Posadka/Utug"
 KASPER = "/Game/Posadka/Kasper"
 KASPER_MELANGE = KASPER + "/Melange"
 KASPER_RAMEN = KASPER + "/Ramen"
@@ -2329,8 +2330,6 @@ def build_hero(kind, tools, textures, portrait=HERO):
     path = portrait + "/" + name
     tear_film = portrait == KASPER and kind == "Eye"
     version = "kasper-metal-v1-" if portrait == KASPER and kind == "Detail" else "hero-v3-"
-    if portrait == HERO and kind == "Body":
-        version = "hero-jacket-v1-"
     if tear_film:
         version = "kasper-tear-film-v1-"
     stamp = version + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
@@ -2358,19 +2357,8 @@ def build_hero(kind, tools, textures, portrait=HERO):
 
     vertex = node(ue.MaterialExpressionVertexColor, -1080, -640)
     if kind == "Body":
-        fabric = sample("body", sampler.SAMPLERTYPE_COLOR, -380)
-        if portrait == HERO:
-            # Зелёный канал равен нулю на всём исходном костюме Царёва.
-            # Только ткань куртки Утюга меняет цвет. Нормали и фактура общие.
-            dye = node(ue.MaterialExpressionConstant3Vector, -1080, -860,
-                       constant=ue.LinearColor(.40, 2.65, 4.60, 1.))
-            jacket = multiply(fabric, dye, -780, -540)
-            blend = node(ue.MaterialExpressionLinearInterpolate, -500, -460)
-            connect(fabric, blend, "A")
-            connect(jacket, blend, "B")
-            connect(vertex, blend, "Alpha", "G")
-            fabric = blend
-        output(fabric, prop.MP_BASE_COLOR)
+        # Цвет ткани каждого персонажа уже задан в его собственном атласе.
+        output(sample("body", sampler.SAMPLERTYPE_COLOR, -380), prop.MP_BASE_COLOR)
         output(sample("body_n", sampler.SAMPLERTYPE_NORMAL, 0), prop.MP_NORMAL)
         output(vertex, prop.MP_ROUGHNESS, "R")
     elif kind == "Face":
@@ -3900,16 +3888,21 @@ def main():
     roads, landscape = outdoor_indices(source, rows, street)
     tyres = tyre_indices(source, rows)
     tools = ue.AssetToolsHelpers.get_asset_tools()
-    hero = source / "hero"
     kasper = source / "kasper"
-    have_kasper = kasper.is_dir() and (source / "runtime/kasper.rig").is_file()
+    portraits = {}
+    if (source / "hero").is_dir():
+        portraits[HERO] = source / "hero"
+    if (source / "runtime/utug.rig").is_file():
+        portraits[UTUG] = source / "utug"
+    if kasper.is_dir() and (source / "runtime/kasper.rig").is_file():
+        portraits[KASPER] = kasper
     # Только установленный P35H включает дополнительный образ. Проверяем
     # обе карты до импорта, чтобы не смешать новый цвет со старой нормалью.
     outfits = {}
     for name, portrait in KASPER_OUTFITS.items():
         if not (source / "runtime" / f"kasper_{name}.rig").is_file():
             continue
-        if not have_kasper:
+        if KASPER not in portraits:
             raise FileNotFoundError(f"Для {name.title()} нужна базовая модель Каспера. "
                                     f"Повторите KasperBake.py --{name}")
         for key in HERO_MAPS["Body"]:
@@ -3918,16 +3911,13 @@ def main():
                 raise FileNotFoundError(f"Нет {path}. Повторите KasperBake.py --{name}")
         outfits[name] = portrait
     folders = [TEXTURES, MATERIALS]
-    if hero.exists():
-        folders.extend([HERO, HERO + "/Textures"])
-    if have_kasper:
-        folders.extend([KASPER, KASPER + "/Textures"])
-    for portrait in outfits.values():
+    for portrait in (*portraits, *outfits.values()):
         folders.extend([portrait, portrait + "/Textures"])
     for folder in folders:
         if not ASSETS.does_directory_exist(folder) and not ASSETS.make_directory(folder):
             raise RuntimeError(f"Не удалось создать {folder}")
-    hero_textures = import_textures(hero, tools, hero=True) if hero.exists() else None
+    portrait_maps = {portrait: import_textures(folder, tools, hero=True, portrait=portrait)
+                     for portrait, folder in portraits.items()}
     canopy = {row["base"] for row in rows if row.get("canopy")}
     # На сером асфальте видны цветные квадраты DXT1. Сохраняем тонкие
     # переходы между зерном, грунтом и травой, сохраняя штатный стриминг.
@@ -4044,15 +4034,11 @@ def main():
     if deformable:
         crash_count = build_set(CRASH_TYPES, deformable, crash=True)
         ue.log(f"POSADKA_CRASH_OK materials={crash_count} instances={len(deformable)}")
-    if hero_textures:
+    for portrait, maps in portrait_maps.items():
         for kind in HERO_MAPS:
-            build_hero(kind, tools, hero_textures)
-        ue.log(f"POSADKA_HERO_OK materials={len(HERO_MAPS)} textures={len(hero_textures)}")
-    if have_kasper:
-        kasper_textures = import_textures(kasper, tools, hero=True, portrait=KASPER)
-        for kind in HERO_MAPS:
-            build_hero(kind, tools, kasper_textures, portrait=KASPER)
-        ue.log(f"POSADKA_KASPER_OK materials={len(HERO_MAPS)} textures={len(kasper_textures)}")
+            build_hero(kind, tools, maps, portrait=portrait)
+        actor = portraits[portrait].name.upper()
+        ue.log(f"POSADKA_{actor}_OK materials={len(HERO_MAPS)} textures={len(maps)}")
     for name, portrait in outfits.items():
         jersey = import_textures(kasper / name, tools, hero=True, portrait=portrait)
         build_hero("Body", tools, jersey, portrait=portrait)
