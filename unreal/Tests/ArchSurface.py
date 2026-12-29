@@ -22,8 +22,8 @@ def length(x):
     return np.linalg.norm(x, axis=1)
 
 
-def read_tyre(args, row, folder):
-    name = 'stock_samara_tyre_'+('r' if row['side']>0 else 'l')
+def read_tyre(args, row, folder, profile="samara"):
+    name = f'stock_{profile}_tyre_'+('r' if row['side']>0 else 'l')
     src = args.flex
     if row['tear']:
         subprocess.run([args.cutter, src, folder, str(row['phase']), str(row['tear']), name, '--heel'],
