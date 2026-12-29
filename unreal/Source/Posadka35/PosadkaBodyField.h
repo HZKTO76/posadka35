@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace PosadkaDamage
@@ -46,6 +47,13 @@ private:
     // высоты. Их отношение даёт центр узкой борозды между узлами сетки.
     struct Groove { float Pressure=0, Moment=0, DX=0, DY=0; };
     std::vector<Groove> Scars;
+    // Texels соответствует в точности текущим Base, Delta и Scars,
+    // без внешней поправки и без более свежей выборки для подвески.
+    bool Current=false;
+    template<class T> static bool Equal(const std::vector<T>& A,const std::vector<T>& B)
+    {
+        return A.size()==B.size() && (A.empty() || !std::memcmp(A.data(),B.data(),A.size()*sizeof(T)));
+    }
     static constexpr Point Spacing{450./(Width-1),200./(Depth-1),170./(Height-1)};
     static Point Location(int X,int Y,int Z) { return {X*Spacing.X-225,Y*Spacing.Y-100,Z*Spacing.Z}; }
     static int Offset(int X,int Y,int Z) { return X+Width*(Y+Depth*Z); }
@@ -162,11 +170,11 @@ private:
 
     // Локальное укорочение между соседними сечениями, без жёсткого
     // переноса и поворота. Залом крыла и загиб кромки у крепления бампера.
-    void Crease(Point& D,Point P,int I,int X) const
+    void Crease(Point& D,Point P,int X,Point Left,Point Right) const
     {
         const int Prev=X>0, Next=X<Width-1;
         const double DX=(Prev+Next)*Spacing.X;
-        const Point Edge=Point{DX,0,0}+Warp(Grid[I+Next])-Warp(Grid[I-Prev]);
+        const Point Edge=Point{DX,0,0}+Right-Left;
         const double Buckle=Ramp(.045,.58,1.-Edge.Length()/DX);
         if (Buckle<=0) return;
         const double Side=Ramp(47,79,std::abs(P.Y));
@@ -183,7 +191,8 @@ private:
     }
     template<class Range> bool PrepareFrame(const Range& Frame)
     {
-        if (Base.size()!=Count || Frame.size()!=Count) return false;
+        Current=false;
+        if (Base.size()!=Count || Delta.size()!=Count || Frame.size()!=Count) return false;
         for (int N=0;N<Count;++N)
         {
             const Point P{100*Frame[N].Z,-100*Frame[N].X,100*Frame[N].Y};
@@ -193,12 +202,12 @@ private:
         return true;
     }
     static constexpr auto Identity=[](Point,Point V){return V;};
-    template<class Bend> Pixel Displace(int X,int Y,int Z,const HoodStrip& Strip,Bend& Adjust) const
+    template<class Bend> Pixel Displace(int X,int Y,int Z,const HoodStrip& Strip,Bend& Adjust,Point Left,Point Mid,Point Right) const
     {
         const int N=Offset(X,Y,Z);
         const Point P=Location(X,Y,Z);
-        Point D=Adjust(P,Warp(Grid[N]));
-        Crease(D,P,N,X);
+        Point D=Adjust(P,Mid);
+        Crease(D,P,X,Left,Right);
         if (!Scars.empty())
         {
             const auto& G=Scars[N];
@@ -246,9 +255,13 @@ private:
         Texels[N+Band]=Pack(A,Pressure);
         Texels[N+2*Band]=Pack(B,Moment);
         Texels[N+3*Band]=Pack(C);
+        // При ходе меньше 7 мм множитель маски смятия равен нулю.
+        // У кофакторов и борозд нет такого порога, они уже записаны.
+        const auto Shift=Texels[N].Vector();
+        if (Shift.Dot(Shift)<.49) { Texels[N].A=0.f; return; }
         const double Strain=std::max({std::abs(L.Length()-1),std::abs(W.Length()-1),
                                       std::abs(H.Length()-1),std::abs(L.Dot(H))*.4});
-        Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Texels[N].Vector().Length()));
+        Texels[N].A=float(Ramp(.055,.56,Strain)*Ramp(.7,6,Shift.Length()));
     }
     // Облицовка подламывается при сжатии, но при растяжении тянет соседние
     // участки за собой. Кроме рёбер проверяем обе диагонали в плане:
@@ -472,8 +485,8 @@ private:
         }
     }
 public:
-    void ClearScratches() { Scars.clear(); }
-    void CopyScratches(const Field& Other) { Scars=Other.Scars; }
+    void ClearScratches() { Current=false; Scars.clear(); }
+    void CopyScratches(const Field& Other) { Current=false; Scars=Other.Scars; }
 
     // Метры Three.js. Slip — скорость контакта вдоль (Nz,0,-Nx).
     // Ширина и прижим задают зону смятия, скорость скольжения — длину.
@@ -482,6 +495,7 @@ public:
         const double Horizontal=std::hypot(Normal.X,Normal.Z), Slide=std::abs(Slip);
         if (!(Contact.Squared()<36. && Normal.Squared()<1.e6 && Horizontal>.001 &&
               Speed>.55 && Speed<1000. && Slide>.7 && Slide<1000. && WidthM>0 && std::isfinite(WidthM))) return;
+        Current=false;
         const Point Inward{Normal.Z/Horizontal,-Normal.X/Horizontal,0.};
         const Point Along=Point{Inward.Y,-Inward.X,0.}*(Slip<0 ? -1. : 1.);
         const Point Start{100.*Contact.Z,-100.*Contact.X,100.*Contact.Y};
@@ -514,13 +528,20 @@ public:
         }
     }
 
-    template<class Range> bool Init(const Range& Rest)
+    template<class Range> bool InitSites(const Range& Rest)
     {
         if (Rest.size()!=Count) return false;
         ClearScratches();
         Base.resize(Count);
         Delta.resize(Count);
         for (int N=0;N<Count;++N) Base[N]={100*Rest[N].Z,-100*Rest[N].X,100*Rest[N].Y};
+        Grid.clear();
+        Texels.clear();
+        return true;
+    }
+    template<class Range> bool Init(const Range& Rest)
+    {
+        if (!InitSites(Rest)) return false;
         Grid.resize(Band);
         Texels.resize(4*Band);
         for (int Z=0;Z<Height;++Z)
@@ -547,7 +568,12 @@ public:
                 Ready[Y]=true;
             }
             // Округление до float происходит до интерполяции, как в Update.
-            return Displace(X,Y,Z,Strips[Y],Identity).Vector();
+            const auto AtX=[&](int I)
+            {
+                return Warp(Grid.empty() ? Bind(Location(I,Y,Z)):Grid[Offset(I,Y,Z)]);
+            };
+            return Displace(X,Y,Z,Strips[Y],Identity,AtX(std::max(X-1,0)),AtX(X),
+                            AtX(std::min(X+1,Width-1))).Vector();
         };
         for (std::size_t I=0;I<N;++I) D[I]=Interpolate(Sites[I],Fetch);
         return true;
@@ -555,18 +581,32 @@ public:
 
     template<class Range> bool Update(const Range& Frame)
     {
-        return Update(Frame,Identity);
+        const bool Ok=Update(Frame,Identity);
+        Current=Ok;
+        return Ok;
     }
     template<class Range,class Bend> bool Update(const Range& Frame,Bend Adjust)
     {
-        if (!PrepareFrame(Frame)) return false;
+        if (!PrepareFrame(Frame) || Grid.size()!=Band || Texels.size()!=4*Band) return false;
+        Project(Adjust,Grid);
+        return true;
+    }
+private:
+    template<class Bend> void Project(Bend& Adjust,const std::vector<Binding>& Map)
+    {
         HoodStrip Strips[Depth];
         for (int Y=0;Y<Depth;++Y) Hood(Location(0,Y,0).Y,Strips[Y]);
         for (int Z=0;Z<Height;++Z)
         for (int Y=0;Y<Depth;++Y)
-        for (int X=0;X<Width;++X)
         {
-            Texels[Offset(X,Y,Z)]=Displace(X,Y,Z,Strips[Y],Adjust);
+            // Соседние заломы используют одни и те же три смещения.
+            // Сохраняем исходную точность до упаковки канала FP32.
+            Point Row[Width];
+            for (int X=0;X<Width;++X)
+                Row[X]=Warp(Map.empty() ? Bind(Location(X,Y,Z)):Map[Offset(X,Y,Z)]);
+            for (int X=0;X<Width;++X)
+                Texels[Offset(X,Y,Z)]=Displace(X,Y,Z,Strips[Y],Adjust,Row[std::max(X-1,0)],
+                                             Row[X],Row[std::min(X+1,Width-1)]);
         }
         for (int Z=0;Z<Height;++Z)
         for (int Y=0;Y<Depth;++Y)
@@ -575,7 +615,37 @@ public:
             const int N=Offset(X,Y,Z);
             Basis(X,Y,Z,Scars.empty() ? 0.f : Scars[N].Pressure,Scars.empty() ? 0.f : Scars[N].Moment);
         }
-        return true;
+    }
+public:
+    // Компактная копия предыдущего физического шага. Поле строится
+    // при первом запросе геометрии, даже если между кадрами было
+    // несколько шагов. Номер кадра не заменяет сравнение самих узлов.
+    template<class Range> bool CaptureSites(const Field& Sites,const Range& Positions)
+    {
+        // При повторном использовании снимка привязки от прежнего
+        // кузова недействительны. Сам снимок их не хранит.
+        Grid.clear();
+        Texels.clear();
+        Base=Sites.Base;
+        Delta.resize(Count);
+        CopyScratches(Sites);
+        if (PrepareFrame(Positions)) return true;
+        Delta.clear();
+        return false;
+    }
+    void Materialize(const Field* Rendered)
+    {
+        if (Base.size()!=Count || Delta.size()!=Count) return;
+        const bool Same=Rendered && Equal(Base,Rendered->Base);
+        if (Same && Rendered->Current && Rendered->Texels.size()==4*Band &&
+            Equal(Delta,Rendered->Delta) && Equal(Scars,Rendered->Scars))
+            Texels=Rendered->Texels;
+        else
+        {
+            Texels.resize(4*Band);
+            Project(Identity,Same ? Rendered->Grid:Grid);
+        }
+        Current=true;
     }
 
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
@@ -584,6 +654,7 @@ public:
                                       Point Protect={},bool PlateSeat=false,bool Wheel=false,double Pull=0.)
     {
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
+        Current=false;
         Texels=Shared.Texels;
         const auto Lo=[](double P,double D,int Size){return std::clamp(int(std::floor(P/D))-2,0,Size-1);};
         const auto Hi=[](double P,double D,int Size){return std::clamp(int(std::ceil(P/D))+2,0,Size-1);};

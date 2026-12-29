@@ -13,6 +13,7 @@
 #include "PosadkaLampPose.h"
 #include <array>
 #include <memory>
+#include <mutex>
 
 namespace PosadkaPanels
 {
@@ -765,9 +766,20 @@ private:
     PosadkaDamage::Field Snap[Count];
     // Створки, разгруженные в один момент, делят исходную форму каркаса.
     // Собственные колебания листов ещё продолжаются после разрыва.
+    struct Snapshot
+    {
+        PosadkaDamage::Field Image;
+        std::once_flag Ready;
+        const PosadkaDamage::Field& Read(const PosadkaDamage::Field* Rendered=nullptr)
+        {
+            // Несколько створок и копии машины могут делить один снимок.
+            std::call_once(Ready,[&]{ if (Image.Texels.empty()) Image.Materialize(Rendered); });
+            return Image;
+        }
+    };
     struct Detached
     {
-        std::shared_ptr<const PosadkaDamage::Field> Source;
+        std::shared_ptr<Snapshot> Source;
         std::vector<Vec> Skin;
         double Remaining=0.;
     } Free[Count];
@@ -793,6 +805,7 @@ private:
         bool Ready=false;
         PosadkaDamage::Field Projector;
         std::vector<Vec> Points;
+        PosadkaDamage::Point Pads[4][2]{};
     } LastSeat;
     void Remember(const PosadkaSoft::Body& Shell)
     {
@@ -804,7 +817,7 @@ private:
             auto& Field=LastSeat.Projector;
             if (!LastSeat.Ready)
             {
-                if (!Field.Init(Shell.Rest())) return;
+                if (!Field.InitSites(Shell.Rest())) return;
                 Field.CopyScratches(Wear);
                 LastSeat.Ready=true;
             }
@@ -829,7 +842,10 @@ private:
                 for (int J=0;J<2;++J)
                 {
                     if (Part.Joint[J+1].Broken) continue;
-                    const auto Pad=Free[I].Source ? Free[I].Source->At(Sites[J]):Body[J];
+                    // До контакта запоминаем только две точки листа.
+                    // Поворот петель не запрашивает всю текстуру.
+                    auto& Pad=LastSeat.Pads[I-8][J];
+                    if (!Free[I].Source) Pad=Body[J];
                     Shift=Shift+Local(Sites[J]+Body[J])-R.Origin-R.Apply(Local(Sites[J]+Pad));
                     ++Pins;
                 }
@@ -848,11 +864,8 @@ private:
     {
         Mask&=LastSeat.Clear;
         if (!Mask) return;
-        auto& Original=LastSeat.Projector;
-        Original.Texels.resize(4*PosadkaDamage::Field::Band);
-        if (!Original.Update(LastSeat.Points)) return;
-        auto Saved=std::make_shared<PosadkaDamage::Field>();
-        Saved->Texels=std::move(Original.Texels);
+        auto Saved=std::make_shared<Snapshot>();
+        if (!Saved->Image.CaptureSites(LastSeat.Projector,LastSeat.Points)) return;
         for (int I=8;I<Count;++I)
             if (Mask&(1u<<I)) Free[I].Source=Saved;
         LastSeat.Clear&=~Mask;
@@ -1165,7 +1178,7 @@ public:
             const double Floor=S.AtWheel ? S.RoadZ : F.Z+.012;
             if(S.Z<Floor) { S.Z=Floor; S.Vz*= -.32; S.Heat*=.58; }
         }
-        std::shared_ptr<PosadkaDamage::Field> Capture;
+        std::shared_ptr<Snapshot> Capture;
         const int N=std::max(1,int(std::ceil(std::min(Dt,.5)*480.)));
         const double StepTime=std::min(Dt,.5)/N;
         for (int K=0;K<N;++K)
@@ -1211,7 +1224,7 @@ public:
                     Loose.Skin=std::move(Skin);
                     if (!Loose.Source && !CaptureField(I,Shell,Capture)) return;
                     PosadkaDamage::Field First;
-                    if (BuildLive(I,*Loose.Source,First)) Part.Fit(Loose.Skin,&First);
+                    if (BuildLive(I,Loose.Source->Read(),First)) Part.Fit(Loose.Skin,&First);
                 }
             }
             Fragments.Step(StepTime,World);
@@ -1232,7 +1245,7 @@ public:
                 if (!CaptureField(I,Shell,Capture)) return;
             }
             else if (Loose.Source!=Capture) Loose.Remaining-=Dt;
-            if (Loose.Remaining>0. || !BuildLive(I,*Loose.Source,Snap[I])) continue;
+            if (Loose.Remaining>0. || !BuildLive(I,Loose.Source->Read(),Snap[I])) continue;
             if (!Loose.Skin.empty()) Part.Fit(Loose.Skin,&Snap[I]);
             else
             {
@@ -1268,7 +1281,7 @@ public:
     PosadkaDamage::Point Live(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Point P) const
     {
         if (!HasLive(I)) return Shared.At(P);
-        const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
+        const auto& Base=Free[I].Source ? Free[I].Source->Read(&Shared):Shared;
         if (I==0 && Parts[0].Axis.Mode) return Hood(P,Base.At(P),Section(Base,P),HoodTravel(Base));
         return Surface(I,Supports(I,Base),P,Base.At(P));
     }
@@ -1277,7 +1290,7 @@ public:
     bool BuildLive(int I,const PosadkaDamage::Field& Shared,PosadkaDamage::Field& Out) const
     {
         if (!HasLive(I) || &Shared==&Out) return false;
-        const auto& Base=Free[I].Source ? *Free[I].Source:Shared;
+        const auto& Base=Free[I].Source ? Free[I].Source->Read(&Shared):Shared;
         const auto& Part=Parts[I];
         const auto C=Part.Center,R=Part.Half;
         if (I==0 && Part.Axis.Mode) return BuildHood(Base,Out);
@@ -1301,14 +1314,14 @@ public:
             Cover,I==1,Loaded,Wing ? Fit.Wheels[I-6].Pull : 0.);
     }
 private:
-    bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<PosadkaDamage::Field>& Capture)
+    bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<Snapshot>& Capture)
     {
         if (!Capture)
         {
-            Capture=std::make_shared<PosadkaDamage::Field>();
-            if (!Capture->Init(Shell.Rest())) return false;
-            Capture->CopyScratches(Wear);
-            if (!Capture->Update(Shell.Positions())) return false;
+            Capture=std::make_shared<Snapshot>();
+            if (!Capture->Image.Init(Shell.Rest())) return false;
+            Capture->Image.CopyScratches(Wear);
+            if (!Capture->Image.Update(Shell.Positions())) return false;
         }
         Free[I].Source=Capture;
         Free[I].Remaining=.115-Age;
