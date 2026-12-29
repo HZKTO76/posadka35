@@ -1,0 +1,60 @@
+{
+  "engine": "Blender 4.3.2 / Cycles CPU, 8 samples + denoise, seed 35",
+  "image_px": [
+    960,
+    600
+  ],
+  "coordinates": "UE local, centimetres, horizontal FOV in degrees",
+  "tick": 40,
+  "seconds": 0.3333333333333333,
+  "poses": [
+    {
+      "eye": [
+        -353,
+        -540,
+        178
+      ],
+      "target": [
+        -19,
+        -1,
+        64
+      ],
+      "fov": 41.5
+    },
+    {
+      "eye": [
+        -322,
+        -176,
+        269
+      ],
+      "target": [
+        20,
+        -75,
+        80
+      ],
+      "fov": 38.5
+    }
+  ],
+  "model": "torp, variant 3, left front #8 = torp_10.p35",
+  "source_sha256": {
+    "torp_0.p35": "0a85a300be9e40d7b47bb33983591d37f191d9887bd4daaf6313267d163e779c",
+    "torp_1.p35": "d6be4d83254cccf4533ca33727210be3c58b278bb7309d4f62a7870cef9980f2",
+    "torp_10.p35": "7191a3d906145dc377cb7577d442e56ecb35a6bd24cf5e4890f02e00ddc864e6",
+    "torp_11.p35": "e8b713371f345130535015f475d0119dd9586e07d4ef662bda6dd9ce74888e8c",
+    "torp_12.p35": "4f4ae70664a05048c03761eb6ae22f9b04781d3f2c1038065d5b124bf31d5ee9",
+    "torp_13.p35": "77d295bfcd39c0654db35f2d0cf0f91765d467988023569425f66955ee854a0a",
+    "torp_14.p35": "5308258c8089eec438394b82acc51e0efc88ae07873f30f2c3387f6ce1689855",
+    "torp_2.p35": "e2f1ed13e9d56c1369f4a73c73da8d44f774b033d5506bba9f3d6b0789deaa66",
+    "torp_3.p35": "8932649f794230b18009a697b64f66ea407aa923b7b0cb6277b09ed4d9106944",
+    "torp_4.p35": "0863c4df0a8e0f191f93019e7abb20d0d2f04ace22e045aebc7c294569d13957",
+    "torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "torp_7.p35": "0e7d6255da16ebcde74987a925c0172fd2d51e95858fb683532abf6a9453d960",
+    "torp_8.p35": "4a8d14d6c7b5d69acfc8aab70d1882c9d51af10193e1fd4edbfc10497e2f3155",
+    "torp_9.p35": "d6d0c99386d8ffe28716bf2049bf4402adb4a4ed9d769582e07ca3020f497c65"
+  },
+  "export_sha256": {
+    "before": "7dee798e9eec44c94ae14feae796415a39870c8613f95371a0f77b4c9f1aa28c",
+    "after": "0d8884d62661ab2edbed431dd5492078995be6049509bde41ef85c477ab80045"
+  }
+}
