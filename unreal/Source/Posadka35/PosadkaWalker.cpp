@@ -51,14 +51,14 @@ static bool WithinReach(double X, double Y, double Z, int Model=0)
     return FMath::Abs(Z - HalfHeight) < 60. && DX*DX + DY*DY <= 130.*130.;
 }
 
-static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Out)
+static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Out,bool bRightFirst=false)
 {
     UWorld* World = Car.GetWorld();
     const FVector Origin = Car.GetActorLocation();
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaExit), false, &Car);
     const FCollisionShape Capsule = FCollisionShape::MakeCapsule(Radius, HalfHeight);
     const auto& Cabin=PosadkaLineup::Layout(Car.VersionIndex());
-    const double Door=Cabin.Driver.X+38., Side=Cabin.Parked.Y+66.;
+    const double Door=Cabin.Driver.X+38., Side=(Cabin.Parked.Y+66.)*(bRightFirst ? -1. : 1.);
     // Стояночный бокс появится после выхода. На косогоре он наклонён вместе с
     // автомобилем, поэтому учитываем проекцию вертикальной капсулы на его ось Y.
     const FTransform Pose=Car.GetActorTransform();
@@ -163,8 +163,9 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
     if (Hero->IsVisible() != bShow) Hero->SetVisibility(bShow, true);
 }
 
-APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC)
+APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger)
 {
+    if (Passenger && *Passenger) return nullptr;
     if (!IsValid(Car) || !IsValid(PC) || PC->GetPawn() != Car || !PC->HasAuthority() ||
         Car->IsParked() || Car->GetVelocity().SizeSquared() > FMath::Square(PosadkaWalk::MaxExitSpeed) ||
         Car->GetActorUpVector().Z < .85) return nullptr;
@@ -176,6 +177,23 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC)
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
     APosadkaWalker* Walker = Car->GetWorld()->SpawnActor<APosadkaWalker>(Location, Facing, Spawn);
     if (!Walker) return nullptr;
+
+    // Первый уже занимает капсулу. Повторный поиск учитывает её, ограды
+    // и свободную опору с пассажирской стороны. В тесном дворе выходим по одному.
+    APosadkaWalker* Other=nullptr;
+    if (Passenger && Walker->HasHero() && PosadkaWalk::FindExit(*Car,Facing,Location,true))
+    {
+        Other=Car->GetWorld()->SpawnActor<APosadkaWalker>(Location,Facing,Spawn);
+        if (Other)
+        {
+            if (!Other->HasHero()) { Other->Destroy(); Other=nullptr; }
+            else
+            {
+                Other->bWaiting=true;
+                Other->Hero->SetVisibility(true,true);
+            }
+        }
+    }
 
     // На стоянке кузов блокирует персонажа и орбитальную камеру.
     UBoxComponent* Box = NewObject<UBoxComponent>(Car);
@@ -198,6 +216,7 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC)
     PC->Possess(Walker);
     if (PC->GetPawn() != Walker)
     {
+        if (Other) Other->Destroy();
         Walker->Destroy();
         Car->SetParked(false);
         if (PC->GetPawn() != Car) PC->Possess(Car);
@@ -205,12 +224,58 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC)
     }
     PC->SetControlRotation(Facing);
     PC->SetViewTarget(Walker);
+    if (Passenger) *Passenger=Other;
     return Walker;
+}
+
+// Вызывается после проверки доступности обеих дверей. Оба персонажа
+// сохраняют позицию и анимацию. Бокс машины принадлежит только водителю.
+bool APosadkaWalker::HandOver(APosadkaWalker* Other,APlayerController* PC)
+{
+    if (!IsValid(PC) || !PC->HasAuthority() || PC->GetPawn()!=this || !IsValid(Other) ||
+        Other==this || Other->GetController() || !Other->bWaiting || !IsValid(ParkedCollision) ||
+        Other->ParkedCollision || !Other->HasHero() || !HasHero()) return false;
+    const FRotator OldView=PC->GetControlRotation();
+    const FRotator Heading(0,Other->GetActorRotation().Yaw,0);
+    PC->Possess(Other);
+    if (PC->GetPawn()!=Other)
+    {
+        if (PC->GetPawn()!=this) PC->Possess(this);
+        PC->SetControlRotation(OldView);
+        PC->SetViewTarget(this);
+        return false;
+    }
+    StopJumping();
+    ConsumeMovementInputVector();
+    GetCharacterMovement()->StopMovementImmediately();
+    Other->ParkedCollision=ParkedCollision;
+    ParkedCollision=nullptr;
+    bWaiting=true;
+    Other->bWaiting=false;
+    Hero->SetVisibility(true,true);
+    if (Other->bThirdPerson!=bThirdPerson) Other->ToggleView();
+    Other->Hero->SetVisibility(bThirdPerson,true);
+    PC->SetControlRotation(Heading);
+    PC->SetViewTarget(Other);
+    return true;
 }
 
 bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
 {
-    if (!IsValid(Car) || !Car->IsParked() || !GetCharacterMovement()->IsMovingOnGround()) return false;
+    if (!IsValid(Car) || !Car->IsParked()) return false;
+    // Без контроллера MovementMode не гарантирует актуального контакта
+    // с полом. Перед передачей проверяем опору у ног ожидающего героя.
+    if (bWaiting)
+    {
+        FHitResult Floor;
+        FCollisionQueryParams Support(SCENE_QUERY_STAT(PosadkaCompanionFloor),false,this);
+        Support.AddIgnoredActor(Car);
+        const FVector Start=GetActorLocation();
+        const FVector End=Start-FVector(0,0,PosadkaWalk::HalfHeight+8.);
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,Start,End,ECC_Pawn,Support) ||
+            Floor.bStartPenetrating || Floor.ImpactNormal.Z<.75) return false;
+    }
+    else if (!GetCharacterMovement()->IsMovingOnGround()) return false;
     const FVector Local = Car->GetActorTransform().InverseTransformPosition(GetActorLocation());
     if (!PosadkaWalk::WithinReach(Local.X, Local.Y, Local.Z, Car->VersionIndex())) return false;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaEnter), false, this);
@@ -248,6 +313,11 @@ void APosadkaWalker::EndPlay(const EEndPlayReason::Type Reason)
 void APosadkaWalker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bWaiting)
+    {
+        Hero->Advance(DeltaSeconds,0,0,false);
+        return;
+    }
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC || !PC->IsLocalController()) return;
     if (PC->WasInputKeyJustPressed(EKeys::V)) ToggleView();
