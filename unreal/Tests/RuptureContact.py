@@ -20,7 +20,10 @@ from TyreFootprint import normals
 from TornContact import seated, tread_mask
 from TyreSurface import offset
 
-TICKS = (24, 25, 40, 80, 88, 160, 264)
+# During the second loading of the unseated bead, the 3 mm boundary
+# can run through a single thin face of the split.
+HISTORICAL = (24, 25, 40, 80, 88, 160, 264)
+TICKS = sorted((*HISTORICAL, 115, 130, 144))
 
 
 def controls(shaders, v, side):
@@ -70,21 +73,52 @@ def check_trail(v, lugs, side, r, plane, scale, before, after):
         raise ValueError(('MT CPU mismatch',side,r['tick'],error))
 
 
+def recovery(cuts, poses, shader, file):
+    """Check every MT Step after the 80 mm impact, including partial unseating."""
+    writer = csv.writer(file,lineterminator='\n')
+    writer.writerow('id side wet camber tick turns lowest_mm face'.split())
+    for side in (1,-1):
+        v,f = load(cuts,17,side)
+        for wet in (0,1):
+            for camber in (0,10,20):
+                for tick in range(24,265):
+                    key = (17,side,wet,camber,tick)
+                    r = poses.pop(key)
+                    up,scale,plane,cpd = contact(r,17,side)
+                    q = shader(v,cpd,up)
+                    ref = normals(v[:,:3]*scale,f)
+                    n = normals(q*scale,f)
+                    low = 10.*(q@plane+r['height']).min()
+                    bad = np.flatnonzero((ref*n).sum(1)<=0.)
+                    writer.writerow([*key,len(bad),low,int(bad[0]) if len(bad) else -1])
+                    if len(bad) or not np.isfinite(q).all() or low< -4.71:
+                        raise ValueError(('MT recovery',key,bad,low))
+    if poses:
+        raise ValueError('unexpected recovery series')
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('cut', type=Path)
     cli.add_argument('before', type=Path)
-    cli.add_argument('--after',type=Path,help='replay a historical road-only change with exact MT controls')
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--recovery',type=Path,help='also write the complete MT recovery trace')
+    mode.add_argument('--after',type=Path,help='replay a historical road-only change with exact MT controls')
     args = cli.parse_args()
-    poses = {}
+    ticks = HISTORICAL if args.after is not None else TICKS
+    poses, full = {}, {}
     for raw in csv.DictReader(sys.stdin):
         r = {k:float(x) for k, x in raw.items()}
-        if r['hit'] != 24 or r['tick'] not in TICKS:
+        track = args.recovery is not None and r['id']==17 and r['tick']>=24
+        if r['hit'] != 24 or (r['tick'] not in ticks and not track):
             continue
         key = tuple(int(r[k]) for k in ('id','side','wet','camber','tick'))
-        if key in poses or r['rise_mm'] != 80. or r['tear']!=1. or r['cut']!=0.:
+        if key in poses or key in full or r['rise_mm'] != 80. or r['tear']!=1. or r['cut']!=0.:
             raise ValueError(('unexpected dent input', key))
-        poses[key] = r
+        if track:
+            full[key] = r
+        if r['tick'] in ticks:
+            poses[key] = r
     out = csv.writer(sys.stdout, lineterminator='\n')
     out.writerow('id side wet camber tick pressure drop_cm dent_cm weight before_mm after_mm max_motion_mm turns_before turns_after added'.split())
     with ExitStack() as stack:
@@ -101,7 +135,7 @@ def main():
                     lugs = tread_mask(v,f,np.arange(len(v)))
                 for wet in (0,1):
                     for camber in (0,10,20):
-                        for tick in TICKS:
+                        for tick in ticks:
                             key = car,side,wet,camber,tick
                             r = poses.pop(key)
                             up, scale, plane, cpd = contact(r, car, side)
@@ -118,8 +152,11 @@ def main():
                             if car==17 and args.after is None:
                                 check_trail(v,lugs,side,r,plane,scale,a,b)
                             strict = args.after is not None
-                            if added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion>(0. if strict else .08)):
+                            if (not strict and new.any()) or added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion>(0. if strict else .08)):
                                 raise ValueError(('contact regression',key,low,added,motion))
+        if args.recovery is not None:
+            with args.recovery.open('w',newline='') as file:
+                recovery(args.cut,full,shaders[1],file)
     if poses:
         raise ValueError('unexpected series')
 

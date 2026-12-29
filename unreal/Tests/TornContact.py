@@ -51,7 +51,7 @@ def compression(points, normal, height, drop, flange, weight, tear, *, rest, tra
         lower = np.clip((free+.5*camber*np.clip(free/.35,0.,1.))/(travel-.3),0.,1.)
         lip = (rest[:,1]*trail_side>0.)*smooth(.2,.4,10.23*abs(normal[1]))
         taper -= .15*lip*smooth(7.,8.3,abs(rest[:,1]))*smooth(21.55,25.55,rest[:,[0,2]]@down)
-    bottomed = min(.75*extra,.45*(travel-.3))*lower**1.25*taper
+    bottomed = min(.75*extra,.45*(travel-.3))*lower**(1.5 if trail_side else 1.25)*taper
     rise = bottomed+smooth(.9,2.9,travel)*(seated-bottomed)
     result[:,[0,2]] += (strength/scale)*rise[:,None]*n
     return result

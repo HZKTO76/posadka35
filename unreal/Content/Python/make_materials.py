@@ -786,7 +786,10 @@ float travelCM = floorCM-FlangeCM;
             float splitFace = saturate(sign(LocalCM.y)*TearSide)*smoothstep(.2,.4,10.23*abs(road.N.y));
             taper -= .15*splitFace*smoothstep(7.,8.3,wallY)*smoothstep(21.55,25.55,dot(LocalCM.xz,contactDown));
         }
-        float shortStroke = min(.75*gap,.45*(travelCM-.3))*loadTread*folded*sqrt(sqrt(folded))*taper;
+        // With a displaced MT bead two corners of the lip can already
+        // be pinned. Approach them more gently from the moving side.
+        float profile = road.Trail ? sqrt(folded) : sqrt(sqrt(folded));
+        float shortStroke = min(.75*gap,.45*(travelCM-.3))*loadTread*folded*profile*taper;
         stroke = lerp(shortStroke,stroke,smoothstep(.9,2.9,travelCM));
     }
     result.xz -= contactDown*stroke;
