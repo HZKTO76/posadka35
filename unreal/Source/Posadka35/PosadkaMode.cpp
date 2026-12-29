@@ -1896,6 +1896,8 @@ void APosadkaMode::CheckWorld()
     auto* River=IsValid(Kubena) ? Kubena->FindComponentByClass<UStaticMeshComponent>() : nullptr;
     if (DetailTiles.Contains(PosadkaKubena::Tile) || !River || !River->IsRegistered() ||
         River->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+        River->GetNumMaterials()!=1 || !River->GetMaterial(0) ||
+        River->GetMaterial(0)->GetFName()!=FName(TEXT("MI_Kubena")) ||
         !River->GetStaticMesh() || River->GetStaticMesh()!=FindModel(TEXT("kubena_73")) ||
         !River->GetComponentLocation().Equals(FVector(-143000.,-39000.,0.),.1))
     {

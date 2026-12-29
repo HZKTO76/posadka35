@@ -517,6 +517,11 @@ Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Fence.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_Pitch.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Pitch.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_Kubena.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Kubena.uasset")
+foreach ($Map in 'KubenaFlow','KubenaDepth') {
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\$Map.uasset")
+}
 foreach ($Map in 'PitchGrassBase','PitchGrassNormal','PitchTrackBase','PitchTrackNormal','PitchLayout') {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\$Map.uasset")
 }
