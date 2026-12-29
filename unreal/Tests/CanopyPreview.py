@@ -49,6 +49,7 @@ parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and s
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
 parser.add_argument('--walk',type=Path,help='Six C3 roots with Before and After site exports')
 parser.add_argument('--square',action='store_true',help='Use --walk with the Oktyabrskaya Square sites and cameras')
+parser.add_argument('--paving',type=Path,help='Compare a replacement city_15.p35 with --square')
 parser.add_argument('--stadium',type=Path,help='Existing forest sites and shrubs for the stadium cameras')
 parser.add_argument('--stadium-clear',type=Path,help='CSV for the stadium clearance paired comparison')
 parser.add_argument('--stadium-meshes',type=Path,help='Override P35M files for a fixed cleared stadium comparison')
@@ -73,13 +74,15 @@ if args.north_end and (not args.soil or args.instances!=90.):
 if args.grass_sites and (not args.soil or args.north_end or args.tree_clear or not args.tree_cells):
     parser.error('D1 grass comparison needs --soil and --tree-cells, without --north-end or --tree-clear')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
+if args.paving and not args.square:parser.error('--paving requires --square')
 if args.square and not args.walk:parser.error('--square requires --walk')
 if args.walk:
     if (not args.soil or not args.tree_cells or args.north_end or args.tree_clear or args.grass_sites
             or args.stadium or args.stadium_meshes):
         parser.error('--walk requires --soil and --tree-cells as a separate comparison')
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    if args.square:import SquarePreview as WalkPreview
+    if args.paving:import PavingPreview as WalkPreview
+    elif args.square:import SquarePreview as WalkPreview
     else:import WalkPreview
     tip=np.array(WalkPreview.ORIGIN)
 if args.stadium_close and not (args.stadium and args.stadium_meshes):
