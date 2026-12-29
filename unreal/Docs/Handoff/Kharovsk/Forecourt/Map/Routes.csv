@@ -1,0 +1,5 @@
+id,name,utc,order,node,role,way,history
+18674835,Станция Харовск - Нижне-Кубенский,2025-02-09T16:39:40Z,43,12571217805,stop_entry_only,151564858,https://www.openstreetmap.org/relation/18674835/history/1
+18674835,Станция Харовск - Нижне-Кубенский,2025-02-09T16:39:40Z,44,12571217804,platform_entry_only,151564858,https://www.openstreetmap.org/relation/18674835/history/1
+18674923,Нижне-Кубенский - Станция Харовск,2025-02-09T16:52:55Z,13,12571217805,stop_exit_only,151564858,https://www.openstreetmap.org/relation/18674923/history/1
+18674923,Нижне-Кубенский - Станция Харовск,2025-02-09T16:52:55Z,14,12571217804,platform_exit_only,151564858,https://www.openstreetmap.org/relation/18674923/history/1

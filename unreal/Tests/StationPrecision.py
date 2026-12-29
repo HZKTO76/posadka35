@@ -52,7 +52,7 @@ def main(opt):
     opt.out.mkdir(exist_ok=True,parents=True)
     world=json.loads((DATA/'runtime/world.json').read_bytes())
     materials=json.loads((DATA/'materials.json').read_bytes())
-    report=list(audit(root,53061,0,materials))
+    report=list(audit(root,53397 if opt.forecourt else 53061,0,materials))
     write(opt.out/'StationPrecision.csv','mesh stage nanite_eligible region faces precision step_mm rule '
           'zero_area reversed max_drift_mm bits_x bits_y bits_z largest_x largest_y largest_z',report)
     for row in report:
@@ -69,4 +69,5 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--joint',type=Path,default=Path('Saved/Platform/Line/Joint'))
     cli.add_argument('--out',type=Path,default=Path('Saved/RailSection'))
+    cli.add_argument("--forecourt",action="store_true",help="include the 336 additional city stair faces")
     main(cli.parse_args())

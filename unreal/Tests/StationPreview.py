@@ -34,6 +34,7 @@ parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 parser.add_argument('--ballast',action='store_true',help='station material on two surveyed track beds')
 mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--forecourt',action='store_true',help='city side and station bus stop')
 mode.add_argument('--south',choices=('bank','end'),help='south approach to Kharovskaya, detail_40')
 mode.add_argument('--platform',action='store_true',help='railway platform and sleeper views')
 mode.add_argument('--mir',action='store_true',help='cinema canopy and sign')
@@ -48,6 +49,10 @@ parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/
 parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 if args.mir_sign and not args.mir:parser.error('--mir-sign needs --mir')
+if args.forecourt:
+    args.platform=True
+    args.ballast=True
+    args.views=args.views or ['stop','arrival39','cityentry','steps39']
 if args.south:args.platform=True
 if args.ballast and not args.platform:parser.error('--ballast needs --platform or --south')
 showcase=bool(args.cab or args.postcard or args.sever or args.mir or args.platform)
@@ -77,6 +82,9 @@ rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
 if args.south:
     tip=np.array([555.,325.,0.]) if args.south=='bank' else np.array([761.,352.,0.])
     rot=np.diag([-1.,1.,1.])
+if args.forecourt:
+    tip=np.array([412.27091309,356.63251953,0.])
+    rot=np.array([[-.99393451,-.1099736,0.],[-.1099736,.99393451,0.],[0.,0.,1.]])
 if args.square:
     tip=np.array([206.3,-577.6,0.])
     rot=np.diag([-1.,1.,1.])
@@ -131,6 +139,9 @@ if args.mir:
 if args.platform:
     elevation,rotation,ambient=31,222,.325
     direction,energy,angle,rgb=(-.53,.87,-.67),3.9,1.8,(1.,.908,.81)
+if args.forecourt:
+    elevation,rotation,ambient=32,43,.36
+    direction,energy,angle,rgb=(-.62,-.84,-.72),3.7,1.9,(1.,.92,.835)
 if args.postcard:
     elevation,rotation,ambient=22,230,.26
     direction,energy,angle,rgb=(-.72,.69,-.4),4.5,1.1,(1.,.812,.604)
@@ -268,7 +279,7 @@ def place(path,centers,yaw,scales):
 print('loading tiles',flush=True)
 foliage={}
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-if args.south:
+if args.south or args.forecourt:
     from StadiumPreview import entries,digest
     banks=args.sites.parent/'BankMoves.csv'
     shrubs=args.sites.parent/'ShrubMoves.csv'
@@ -295,7 +306,7 @@ for j,tile in enumerate(W['tiles']):
                     if args.sever:continue
                     raise ValueError('missing tree site')
                 px,py,pz=np.array(xyz)*100.
-            elif args.south and (j,group['mesh'],slot) in relocations:
+            elif (args.south or args.forecourt) and (j,group['mesh'],slot) in relocations:
                 move=relocations[j,group['mesh'],slot]
                 px,py,pz=(float(move['new_'+c+'_cm']) for c in 'xyz')
                 if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
@@ -431,6 +442,23 @@ if args.sever:
         'svobody':((rot@(np.array([-437.525,-39.725,.0841])-tip)).tolist(),(0.,0.,.2),55.,0.),
     }
 
+if args.forecourt:
+    cams={
+        'westpaving':((23.1948,16.0657,3.4),(27.51255,13.4145,.67),35.,0.),
+        'westedge':((24.60767,14.66261,1.35),(27.38985,13.15946,.66),34.,0.),
+        'westair':((27.95,13.5,9.),(27.95,13.5,.65),34.,12.),
+        'flange':((3.03,18.75,1.12),(2.4,18.04,.90),43.,0.),
+        'grip':((2.88,18.9,2.5),(2.39,17.16,2.12),34.,0.),
+        'edge39':((-2.96,18.55,1.17),(-2.35,17.59,1.01),35.,0.),
+        'lane39':((16.2,39.7,2.02),(1.,13.9,3.28),22.,0.),
+        'stop':(point(410.61308,384.64834,2.29),(0.,13.8,3.55),24.,0.),
+        'arrival39':(point(409.2,397.8,1.98),(0.,13.8,3.4),24.,0.),
+        'cityentry':((3.6,22.5,2.34),(0.,14.0,3.52),31.,0.),
+        'steps39':((-4.6,19.72,1.8),(0.,16.6,.91),33.,0.),
+        'citydoor':((1.11,18.7,2.70),(0.,13.8,3.12),33.,0.),
+        'side39':((23.8,21.7,2.32),(4.7,13.2,3.26),32.,0.),
+        'plaza':((10.,25.,55.),(10.,25.,0.),34.,94.),
+    }
 if args.mir:
     cams={
         'mir':((-7.15,-.45,1.77),(0.,0.,2.29),32.,0.),
@@ -443,7 +471,7 @@ manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     width=args.width,samples=args.samples,seed=205,
     sky=f'Nishita {elevation} degrees, rotation {rotation}, strength {ambient}',
     sun=direction,sun_strength=energy,color_transform='AgX Medium High Contrast',ev=args.ev)
-if args.south:
+if args.south or args.forecourt:
     manifest.update(bank_moves=digest(banks),shrub_moves=digest(shrubs),shrub_sites=shifts)
 if showcase:
     manifest.update(sun_angle=angle,sun_rgb=rgb,sites_sha256=hashlib.sha256(args.sites.read_bytes()).hexdigest())

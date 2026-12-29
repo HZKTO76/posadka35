@@ -31,6 +31,8 @@ struct Writer
     std::vector<uint32_t>& I;
     double Ox,Oy,Oz,Dx,Dy;
     unsigned Used=0;
+    // The city flight has its own original quad range and a different pitch.
+    unsigned FirstSlot=640,Capacity=528;
 
     uint32_t Put(const FVertex& P)
     {
@@ -48,13 +50,13 @@ struct Writer
         // quads (528 vertex slots, same indices), so later objects keep
         // their exact offsets after compaction. Share new rings past them.
         int J=0;
-        for (;J<Q*4 && Used<528;++J)
+        for (;J<Q*4 && Used<Capacity;++J)
         {
             const Ring R(Q,J),S(Q,J+1);
-            V[640+Used++]=First(R);
-            V[640+Used++]=Last(R);
-            V[640+Used++]=Last(S);
-            V[640+Used++]=First(S);
+            V[FirstSlot+Used++]=First(R);
+            V[FirstSlot+Used++]=Last(R);
+            V[FirstSlot+Used++]=Last(S);
+            V[FirstSlot+Used++]=First(S);
         }
         if (J==Q*4) return;
         uint32_t A=Put(First(Ring(Q,J))),B=Put(Last(Ring(Q,J)));
@@ -86,10 +88,10 @@ struct Writer
         return A.Position[2]-Oz+((U*Cy-W*Cx)*(B.Position[2]-A.Position[2])+
             (Bx*W-By*U)*(C.Position[2]-A.Position[2]))/(Bx*Cy-By*Cx);
     }
-    void Post(double X,double T,double H,double Angle)
+    void Post(double X,double T,double H,double Angle,double SeatZ=0.)
     {
-        const bool Low=Angle>0.;
-        const double Z=Low ? Pavement(X,T) : 0.;
+        const bool Low=Angle>0. && SeatZ==0.;
+        const double Z=Low ? Pavement(X,T) : SeatZ;
         const double Up=std::acos(0.);
         const auto Seat=[&](double Radius,double Height,double A,uint8_t Tone)
         {
@@ -113,15 +115,16 @@ struct Writer
             return Point(X+R.X,T-R.Y,Top,R.X/Width[Leg],-R.Y/Width[Leg],0.,Top-Z,R.UV,194);
         });
     }
-    void Guard(double X)
+    void Guard(double X,double Step=16.,bool LandingFoot=false)
     {
         constexpr double Height=95.,Bend=21.,Radius=14.,First=-88.,Last=234.;
-        constexpr double Rear=-76.,Front=7.,Lower=220.;
-        const double Angle=std::atan(16./31.1),Lead=Radius*std::tan(Angle*.5);
+        constexpr double Rear=-76.,Front=7.;
+        const double Lower=LandingFoot ? 202. : 220.;
+        const double Angle=std::atan(Step/31.1),Lead=Radius*std::tan(Angle*.5);
         const auto Drop=[&](double T){return Height-(T-Bend)*std::tan(Angle);};
         Post(X,Rear,Height,0.);
         Post(X,Front,Height,0.);
-        Post(X,Lower,Drop(Lower),Angle);
+        Post(X,Lower,Drop(Lower),Angle,LandingFoot ? -6.*Step : 0.);
         const auto Tie=[&](Ring R,bool End)
         {
             const double Shift=std::sqrt(Width[Leg]*Width[Leg]-R.X*R.X);
