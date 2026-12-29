@@ -8,10 +8,14 @@ echo "Output $d"
 mkdir "$d/Pairs" "$d/source"
 rev=08cc30762bd10f51fdde31c79e581f09c5350ebc
 git archive "$rev" Content/Python/Kasper | tar -xf - -C "$d/source"
+# Isolate the original outfit change. Later portraits intentionally differ
+# in jaw shape and hair topology. KasperContoursRun.sh tests the live bakes.
+mkdir "$d/variant"
+git archive f5f194e12868e4d24e4d4631754650eca19666d0 Content/Python/Kasper | tar -xf - -C "$d/variant"
 PYTHONPATH=Content/Python/Kasper:Tests python3 -m unittest -v KasperGatherTest KasperMelangeTest \
     KasperTrimTest KasperWardrobeTest KasperOutfitTest
 python3 "$d/source/Content/Python/Kasper/KasperBake.py" --out "$d/Before"
-python3 Content/Python/Kasper/KasperBake.py --melange --out "$d/Game"
+python3 "$d/variant/Content/Python/Kasper/KasperBake.py" --melange --out "$d/Game"
 python3 Tests/KasperOutfit.py "$d/Game" "$d/After"
 for file in kasper.json runtime/kasper.rig kasper/{body,body_n,face,face_n,face_r}.png; do
     cmp "$d/Before/$file" "$d/Game/$file"

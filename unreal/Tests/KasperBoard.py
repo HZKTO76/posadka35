@@ -47,11 +47,19 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit in ('jaw-red', 'jaw-grey'):
+        labels = dict(portrait='Красная футболка' if fit == 'jaw-red' else 'Серая футболка и очки',
+                      front='Анфас', angle='Три четверти', profile='Профиль',
+                      cheek='Кожа и подбородок', crown='Волосы и виски', full='В полный рост',
+                      day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
+        if fit == 'jaw-red':
+            labels['aligned'] = 'Кадр по линии глаз'
+        captions = ('ДО     /     54a07cb', 'ПОСЛЕ     /     Контур лица и кожа')
     elif fit == 'seated':
         labels = dict(room='У окна', front='Анфас', angle='Три четверти', profile='Профиль',
                       full='Общий вид', chest='Складки', seam='Плечо и рукав', lap='Руки и колени',
                       hands='Кисть и бедро', day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
-        captions = ('ДО     /     f5f194e, стоя', 'ПОСЛЕ     /     Сидя')
+        captions = ('ДО     /     Стоя', 'ПОСЛЕ     /     Сидя')
     elif fit == 'melange':
         labels = dict(room='Портрет у окна', front='Анфас', angle='Три четверти', side='Профиль',
                       full='В полный рост', close='Щетина и очки', chest='Складки футболки',
@@ -97,10 +105,14 @@ def report(left, right, out, fit=None):
               'seated pose missing')
         file = right/'runtime/kasper_seated.pose'
         comparison['pose'] = dict(file=file.name, sha256=digest(file), bytes=file.stat().st_size)
+    if fit == 'jaw-grey':
+        for folder, info in zip((left, right), (a, b)):
+            pose = folder/'runtime/kasper_seated.pose'
+            info['seated'] = dict(sha256=digest(pose), bytes=pose.stat().st_size)
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
-        if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated'):
+        if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -129,5 +141,5 @@ if __name__ == '__main__':
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
-                                          'sling-light', 'expression', 'expression-light', 'melange', 'seated'])
+                                          'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey'])
     report(**vars(parser.parse_args()))
