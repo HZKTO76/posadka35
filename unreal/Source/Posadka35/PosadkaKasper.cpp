@@ -49,24 +49,31 @@ void APosadkaKasper::BeginPlay()
         const FString Path=Root/Leaf;
         return FFileHelper::LoadFileToArray(File,*Path) && State->Model.Load(File.GetData(),File.Num());
     };
-    UMaterialInterface* Jersey=nullptr;
-    if(bMelange)
+    UMaterialInterface* OutfitBody=nullptr;
+    if(bRamen || bMelange)
     {
-        if(LoadRig(TEXT("kasper_melange.rig")))
-            Jersey=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Kasper/Melange/M_Body.M_Body"));
-        if(!Jersey)
+        // Serialized levels can keep both flags set. Never mix one portrait's
+        // mesh with another one's UV layout, even when an asset is missing.
+        const TCHAR* Rig=bRamen ? TEXT("kasper_ramen.rig") : TEXT("kasper_melange.rig");
+        const TCHAR* Material=bRamen ? TEXT("/Game/Posadka/Kasper/Ramen/M_Body.M_Body") :
+                                      TEXT("/Game/Posadka/Kasper/Melange/M_Body.M_Body");
+        if(LoadRig(Rig))
+            OutfitBody=LoadObject<UMaterialInterface>(nullptr,Material);
+        if(!OutfitBody)
         {
-            UE_LOG(LogTemp,Warning,TEXT("Каспер: нет комплекта Melange. Используется основной образ."));
+            UE_LOG(LogTemp,Warning,TEXT("Каспер: нет комплекта %s. Используется основной образ."),
+                   bRamen ? TEXT("Ramen") : TEXT("Melange"));
             State=MakeShared<FPosadkaKasperPose>();
         }
     }
-    if(!Jersey && !LoadRig(TEXT("kasper.rig")))
+    if(!OutfitBody && !LoadRig(TEXT("kasper.rig")))
     {
         UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения kasper.rig в %s"),*Root);
         return;
     }
+    const bool bUseMelange=OutfitBody && !bRamen;
     bool bSitting=false;
-    if(Jersey && bSeated)
+    if(bUseMelange && bSeated)
     {
         TArray<uint8> File;
         const FString Path=Root/TEXT("kasper_seated.pose");
@@ -81,7 +88,7 @@ void APosadkaKasper::BeginPlay()
     for(int32 I=0;I<PosadkaRig::LayerCount;++I)
     {
         const FString Name=FString::Printf(TEXT("/Game/Posadka/Kasper/M_%s.M_%s"),Names[I],Names[I]);
-        Materials[I]=I==PosadkaRig::Body && Jersey ? Jersey : LoadObject<UMaterialInterface>(nullptr,*Name);
+        Materials[I]=I==PosadkaRig::Body && OutfitBody ? OutfitBody : LoadObject<UMaterialInterface>(nullptr,*Name);
         if(!Materials[I])
         {
             UE_LOG(LogTemp,Warning,TEXT("Каспер: отсутствует %s"),*Name);
@@ -104,8 +111,9 @@ void APosadkaKasper::BeginPlay()
     }
     Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
     SetActorTickEnabled(true);
-    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d seated=%d focus=%d"),
-           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses),int32(bSitting),int32(bFocused));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d seated=%d focus=%d ramen=%d"),
+           Portrait->GetNumSections(),int32(bUseMelange),int32(bGlasses),int32(bSitting),int32(bFocused),
+           int32(OutfitBody && bRamen));
 }
 
 void APosadkaKasper::Tick(float DeltaSeconds)

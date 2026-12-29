@@ -18,6 +18,8 @@ MATERIALS = "/Game/Posadka/Materials"
 HERO = "/Game/Posadka/Hero"
 KASPER = "/Game/Posadka/Kasper"
 KASPER_MELANGE = KASPER + "/Melange"
+KASPER_RAMEN = KASPER + "/Ramen"
+KASPER_OUTFITS = {"melange": KASPER_MELANGE, "ramen": KASPER_RAMEN}
 HERO_MAPS = {
     "Body": ("body", "body_n"),
     "Face": ("face", "face_n", "face_r"),
@@ -1910,7 +1912,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
     elif fence:
         files = [source / (name + ".png") for name in ("FenceBase", "FenceNormal")]
     elif hero:
-        groups = [HERO_MAPS["Body"]] if portrait == KASPER_MELANGE else HERO_MAPS.values()
+        groups = [HERO_MAPS["Body"]] if portrait in KASPER_OUTFITS.values() else HERO_MAPS.values()
         files = [source / (name + ".png") for names in groups for name in names]
     else:
         files = sorted(p for p in source.glob("*") if p.is_file() and p.suffix.lower() == ".png")
@@ -3800,17 +3802,27 @@ def main():
     hero = source / "hero"
     kasper = source / "kasper"
     have_kasper = kasper.is_dir() and (source / "runtime/kasper.rig").is_file()
-    melange = kasper / "melange"
-    have_melange = (source / "runtime/kasper_melange.rig").is_file()
-    if have_melange and not have_kasper:
-        raise FileNotFoundError("Для Melange нужна базовая модель Каспера. Повторите KasperBake.py --melange")
+    # Только установленный P35H включает дополнительный образ. Проверяем
+    # обе карты до импорта, чтобы не смешать новый цвет со старой нормалью.
+    outfits = {}
+    for name, portrait in KASPER_OUTFITS.items():
+        if not (source / "runtime" / f"kasper_{name}.rig").is_file():
+            continue
+        if not have_kasper:
+            raise FileNotFoundError(f"Для {name.title()} нужна базовая модель Каспера. "
+                                    f"Повторите KasperBake.py --{name}")
+        for key in HERO_MAPS["Body"]:
+            path = kasper / name / (key + ".png")
+            if not path.is_file():
+                raise FileNotFoundError(f"Нет {path}. Повторите KasperBake.py --{name}")
+        outfits[name] = portrait
     folders = [TEXTURES, MATERIALS]
     if hero.exists():
         folders.extend([HERO, HERO + "/Textures"])
     if have_kasper:
         folders.extend([KASPER, KASPER + "/Textures"])
-    if have_melange:
-        folders.extend([KASPER_MELANGE, KASPER_MELANGE + "/Textures"])
+    for portrait in outfits.values():
+        folders.extend([portrait, portrait + "/Textures"])
     for folder in folders:
         if not ASSETS.does_directory_exist(folder) and not ASSETS.make_directory(folder):
             raise RuntimeError(f"Не удалось создать {folder}")
@@ -3940,10 +3952,10 @@ def main():
         for kind in HERO_MAPS:
             build_hero(kind, tools, kasper_textures, portrait=KASPER)
         ue.log(f"POSADKA_KASPER_OK materials={len(HERO_MAPS)} textures={len(kasper_textures)}")
-    if have_melange:
-        jersey = import_textures(melange, tools, hero=True, portrait=KASPER_MELANGE)
-        build_hero("Body", tools, jersey, portrait=KASPER_MELANGE)
-        ue.log(f"POSADKA_KASPER_MELANGE_OK materials=1 textures={len(jersey)}")
+    for name, portrait in outfits.items():
+        jersey = import_textures(kasper / name, tools, hero=True, portrait=portrait)
+        build_hero("Body", tools, jersey, portrait=portrait)
+        ue.log(f"POSADKA_KASPER_{name.upper()}_OK materials=1 textures={len(jersey)}")
     ue.log(f"POSADKA_MATERIALS_OK materials={material_count} textures={len(textures)} instances={len(rows)}")
 
 
