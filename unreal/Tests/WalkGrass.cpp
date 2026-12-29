@@ -32,7 +32,7 @@ int main(int Argc,char** Argv)
     std::vector<std::uint8_t> Data(static_cast<std::size_t>(Bytes));
     File.seekg(0);
     PosadkaFlora::Field Field;
-    if(!File.read(reinterpret_cast<char*>(Data.data()),Bytes) || !Field.Load(Data.data(),Data.size())) return 4;
+    if(!File.read(reinterpret_cast<char*>(Data.data()),Bytes) || !Field.Load(Data.data(),Data.size(),{},false,true)) return 4;
     std::array<int,6> Removed{};
     std::size_t Original=0,Total=0;
     std::cout<<std::setprecision(17);
