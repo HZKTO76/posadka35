@@ -8,6 +8,7 @@
 #include "PosadkaShrubFence.h"
 #include "PosadkaPitch.h"
 #include "PosadkaTreeWalk.h"
+#include "PosadkaTreeSquare.h"
 
 namespace PosadkaForest
 {
@@ -33,11 +34,19 @@ inline bool ClearPitch(bool North,int Species,double& X,double& Y,double& Z)
     return Align(North,Species,X,Y,Z) && !PosadkaPitch::Inside(.01*X,.01*Y);
 }
 
-inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+inline bool ClearWalk(bool North,int Species,double& X,double& Y,double& Z)
 {
     if(!ClearPitch(North,Species,X,Y,Z)) return false;
     if(Species==6 || (Species>=8 && Species<=10))
         PosadkaTreeWalk::Place(Species,X,Y,Z);
+    return true;
+}
+
+inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+{
+    if(!ClearWalk(North,Species,X,Y,Z)) return false;
+    if(Species>=5 && Species<=10)
+        PosadkaTreeSquare::Place(Species,X,Y,Z);
     return true;
 }
 }
