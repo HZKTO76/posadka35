@@ -51,6 +51,7 @@ parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/Af
 parser.add_argument('--tree-clear',choices=('north','birch','block','herzen'),help='Compare building clearances at this location')
 parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
+parser.add_argument('--grass-sites',type=Path,help='Use final tree positions in the D1 meadow comparison')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar,args.soil)))
 if args.soil and not args.meadow:parser.error('--soil requires --meadow')
@@ -58,6 +59,8 @@ if diagnostics>1:parser.error('choose a single spruce comparison')
 if diagnostics and not args.edge:parser.error('spruce comparisons require final --edge positions')
 if args.north_end and (not args.soil or args.instances!=90.):
     parser.error('--north-end requires --soil and --instances 90 to include both terrain sections')
+if args.grass_sites and (not args.soil or args.north_end or args.tree_clear or not args.tree_cells):
+    parser.error('D1 grass comparison needs --soil and --tree-cells, without --north-end or --tree-clear')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
 moves={}
 if args.tree_clear:
@@ -235,7 +238,11 @@ changes={}
 found_fixed=set()
 roots=[]
 relocated={}
-for tile in W['tiles']:
+if args.grass_sites:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from ForestCells import coordinates
+    tree_sites=coordinates(args.grass_sites)
+for j,tile in enumerate(W['tiles']):
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
     for name in (tile['mesh'],tile['deco']):
@@ -250,6 +257,8 @@ for tile in W['tiles']:
             key=tile['deco'],group['mesh'],i
             if key in omit: continue
             pos=np.array([x,y,z])*.01
+            if args.grass_sites and group['trunk']:
+                pos=np.array(tree_sites[tile['deco'] or f'tile_{j}',key[1],i])
             if np.linalg.norm(pos[:2]-tip[:2])>args.instances:continue
             if key in fixed:
                 pos=fixed[key]
@@ -279,7 +288,10 @@ for key,vals in foliage.items():
 if args.soil:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
-    lawn=meadow(args.meadow,D,W,place,[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None)
+    centers=[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None
+    lawn=meadow(args.meadow,D,W,place,centers,bool(args.grass_sites))
+    if args.grass_sites:
+        lawn['sites_sha256']=hashlib.sha256(args.grass_sites.read_bytes()).hexdigest()
 if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
