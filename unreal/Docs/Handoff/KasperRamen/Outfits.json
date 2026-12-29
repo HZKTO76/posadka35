@@ -1,0 +1,14 @@
+{
+  "kasper": {
+    "vertices_moved": 3343,
+    "bytes": 21309984
+  },
+  "kasper_melange": {
+    "vertices_moved": 3343,
+    "bytes": 19809576
+  },
+  "kasper_ramen": {
+    "vertices_moved": 3343,
+    "bytes": 19905384
+  }
+}
