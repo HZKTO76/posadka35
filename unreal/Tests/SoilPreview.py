@@ -255,16 +255,19 @@ def ground(material,root,row,origin,path):
     return spacing,g.images
 
 
-def meadow(path,data,world,place,centers=None):
+def meadow(path,data,world,place,centers=None,grass=False):
     plants=np.array(json.loads(path.read_bytes()))
     centers=centers or [(-1602.4032,-1235.6768),(-1602.73,-1235.97),(-1560.,-1263.5),(-1587.,-1206.)]
+    if grass:
+        centers=centers+[(-1592.2155,-1230.3405),(-1566.4,-1238.7)]
+    limit=26. if grass else 18.
     distance=np.linalg.norm(plants[:,None,:2]-np.array(centers),axis=2)
-    use=plants[distance.min(1)<=18.]
+    use=plants[distance.min(1)<=limit]
     if len(plants)==0 or not len(use):raise ValueError('expected populated Flora export')
     for i,name in enumerate(world['meadow']):
         p=use[use[:,6]==i]
         if len(p):place(data/'meshes'/(name+'.p35'),p[:,:3],p[:,3],p[:,[4,4,5]])
-    return dict(visible=len(use),exported=len(plants),limit_m=18.,centers=centers,
+    return dict(visible=len(use),exported=len(plants),limit_m=limit,centers=centers,
                 instances_sha256=sha256(path.read_bytes()).hexdigest(),
                 source_sha256=sha256((data/'runtime/flora.bin').read_bytes()).hexdigest())
 
@@ -280,7 +283,8 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
     manifest['stem_count']=len(roots)
     manifest['stems_sha256']=sha256(json.dumps(roots).encode()).hexdigest()
     from ForestCells import ASSET
-    path=(cells or ASSET) if stage=='After' else None
+    grass='sites_sha256' in lawn
+    path=(cells or ASSET) if grass or stage=='After' else None
     spacing,images=ground(mats[78],data/'textures',rows[78],origin,path)
     fill=inspection(scene)
     manifest['fixed'].update({k:v['after'] for k,v in manifest.pop('trees').items()})
@@ -296,6 +300,9 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
         'lane':([-12.,-41.5,2.45],[-6.7,-45.3,1.45],38.),
         'stand':([15.,16.,2.45],[30.,12.,.9],60.),
     }
+    if grass:
+        cameras['bend']=([20.2155,-8.3405,2.47],[22.,.4,1.68],25.)
+        cameras['moved']=([-5.6,-16.7,2.1],[-2.83,-15.83,1.56],31.)
     for name,(eye,target,lens) in cameras.items():
         obj.location=eye
         obj.rotation_euler=(Vector(target)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
