@@ -1,5 +1,6 @@
 #include "PosadkaKasper.h"
 #include "PosadkaKasperBlink.h"
+#include "PosadkaKasperFocus.h"
 #include "PosadkaKasperSeat.h"
 #include "PosadkaRigStreams.h"
 #include "Materials/MaterialInterface.h"
@@ -14,6 +15,15 @@ struct FPosadkaKasperPose
     float Seconds=0;
     float Closed=0;
     float EyeTransforms[24]{};
+
+    bool Look(float* Bones,const APosadkaKasper& Actor) const
+    {
+        Model.Gaze(Bones,Seconds,2,true);
+        if(!Actor.bUseGazeTarget) return false;
+        const FVector& Target=Actor.LocalGazeTarget;
+        if(Target.ContainsNaN() || Target.GetAbsMax()>1.e6) return false;
+        return PosadkaKasper::Focus(Model,Bones,{float(Target.X),float(Target.Y),float(Target.Z)});
+    }
 };
 
 APosadkaKasper::APosadkaKasper()
@@ -81,7 +91,9 @@ void APosadkaKasper::BeginPlay()
     Pose=State;
     PosadkaRig::Streams Fixed;
     float Bones[27*12]{};
-    State->Model.Gaze(Bones,0,2,true);
+    const bool bFocused=State->Look(Bones,*this);
+    if(bUseGazeTarget && !bFocused)
+        UE_LOG(LogTemp,Warning,TEXT("Каспер: точка взгляда недоступна. Сохранён обычный взгляд."));
     FMemory::Memcpy(State->EyeTransforms,Bones+25*12,sizeof(State->EyeTransforms));
     for(int32 I=0;I<PosadkaRig::LayerCount;++I)
     {
@@ -92,8 +104,8 @@ void APosadkaKasper::BeginPlay()
     }
     Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
     SetActorTickEnabled(true);
-    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d seated=%d"),
-           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses),int32(bSitting));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d seated=%d focus=%d"),
+           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses),int32(bSitting),int32(bFocused));
 }
 
 void APosadkaKasper::Tick(float DeltaSeconds)
@@ -106,7 +118,7 @@ void APosadkaKasper::Tick(float DeltaSeconds)
     State.Seconds=FMath::Fmod(State.Seconds+DeltaSeconds,2512.f);
     const auto& Parts=State.Model.Parts;
     float Bones[27*12]{};
-    State.Model.Gaze(Bones,State.Seconds,2,true);
+    State.Look(Bones,*this);
     if(FMemory::Memcmp(State.EyeTransforms,Bones+25*12,sizeof(State.EyeTransforms)))
     {
         State.Eyes.Send(Portrait,PosadkaRig::Eyes,Parts[PosadkaRig::Eyes],Bones,0,false);

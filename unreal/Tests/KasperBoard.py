@@ -47,6 +47,19 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit == 'focus':
+        labels = dict(aligned='Направление взгляда', open='Взгляд крупным планом')
+        captions = ('ДО     /     Обычный взгляд', 'ПОСЛЕ     /     На объектив портретной камеры')
+    elif fit in ('eyes-red', 'eyes-grey'):
+        if fit == 'eyes-grey':
+            labels = dict(portrait='Портрет сидя', glasses='Очки крупным планом',
+                          open='Та же камера без очков', angle='Три четверти')
+        else:
+            labels = dict(open='Веки, брови и радужки', oblique='Внешний угол глаза',
+                          closed='Смыкание век', aligned='По линии глаз', front='Анфас',
+                          angle='Три четверти', profile='Профиль', full='В полный рост',
+                          day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
+        captions = ('ДО     /     9450606', 'ПОСЛЕ     /     Веки и взгляд')
     elif fit in ('jaw-red', 'jaw-grey'):
         labels = dict(portrait='Красная футболка' if fit == 'jaw-red' else 'Серая футболка и очки',
                       front='Анфас', angle='Три четверти', profile='Профиль',
@@ -99,20 +112,25 @@ def report(left, right, out, fit=None):
         check(a['render'][k] == b['render'][k], k)
     out.mkdir(parents=True, exist_ok=True)
     comparison = dict(before=a, after=b, boards={})
+    if fit == 'focus':
+        check(a['bake'] == b['bake'], 'same portrait and maps')
+        check(a['render']['views']['aligned']['pose_sha'] != b['render']['views']['aligned']['pose_sha'],
+              'focus pose missing')
     if fit == 'seated':
         check(a['bake'] == b['bake'], 'same standing model and maps')
         check(a['render']['views']['room']['pose_sha'] != b['render']['views']['room']['pose_sha'],
               'seated pose missing')
         file = right/'runtime/kasper_seated.pose'
         comparison['pose'] = dict(file=file.name, sha256=digest(file), bytes=file.stat().st_size)
-    if fit == 'jaw-grey':
+    if fit in ('jaw-grey', 'eyes-grey'):
         for folder, info in zip((left, right), (a, b)):
             pose = folder/'runtime/kasper_seated.pose'
             info['seated'] = dict(sha256=digest(pose), bytes=pose.stat().st_size)
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
-        if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey'):
+        if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
+                   'eyes-red', 'eyes-grey', 'focus'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -141,5 +159,6 @@ if __name__ == '__main__':
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
-                                          'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey'])
+                                          'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
+                                          'eyes-red', 'eyes-grey', 'focus'])
     report(**vars(parser.parse_args()))

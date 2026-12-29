@@ -264,10 +264,12 @@ def assemble(src, reference, *, melange=False):
         raise ValueError('Select either the source portrait or the grey outfit')
     head, lid = expressions(src/'kasper_cine.json', reference)
     if not reference:
+        import KasperAperture
         import KasperJaw
         # Let the collar, chain, beard and per-pose tangents follow the
         # final facial surface. Retain the original expression blend.
         head, lid = KasperJaw.fit(head, melange), KasperJaw.fit(lid, melange)
+        head, lid = KasperAperture.fit(head, lid)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = fit_clothes(body, head)
@@ -304,6 +306,9 @@ def assemble(src, reference, *, melange=False):
         elif not reference and group == 'beard':
             import KasperTuft
             layer = KasperTuft.fit(head, layer)
+        if not reference and group == 'brow':
+            import KasperBrowFibres
+            layer = KasperBrowFibres.fit(head, layer)
         strands.append(layer)
     if not reference:
         import KasperStubble
@@ -318,7 +323,8 @@ def assemble(src, reference, *, melange=False):
         import KasperCurb
         import KasperSling
         import KasperPouch
-        eyes = KasperExpression.tint(eyes, head['eyes'])
+        import KasperIris
+        eyes = KasperIris.fit(KasperExpression.tint(eyes, head['eyes']), head['eyes'])
         chain = KasperCurb.build(head, body)
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.

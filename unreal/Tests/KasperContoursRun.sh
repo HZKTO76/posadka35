@@ -7,13 +7,16 @@ d=$(mktemp -d Saved/KasperContoursTest.XXXXXXXX)
 echo "Output $d"
 mkdir -p "$d/Red/Pairs" "$d/Grey/Pairs" "$d/src" "$d/stand"
 git archive 54a07cbac131a1c3d6e52e7274afde27d2a5f6a7 Content/Python/Kasper | tar -xf - -C "$d/src"
+# Freeze both sides of the jaw-only check, including the original eye poses.
+mkdir "$d/variant"
+git archive 94506067eb8077922181e669b9a34c240523a283 Content/Python/Kasper | tar -xf - -C "$d/variant"
 flags=(-std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic)
 for name in Kasper KasperSeat KasperGaze; do
     "${CXX:-g++}" "${flags[@]}" Tests/$name.cpp -o "$d/$name"
 done
 for name in Before After; do
-    code=Content/Python/Kasper
-    if [[ $name == Before ]]; then code=$d/src/$code; fi
+    code=$d/variant/Content/Python/Kasper
+    if [[ $name == Before ]]; then code=$d/src/Content/Python/Kasper; fi
     red=$d/Red/$name
     grey=$d/Grey/$name
     python3 "$code/KasperBake.py" --seated --out "$red"
