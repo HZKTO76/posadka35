@@ -25,14 +25,30 @@ parser.add_argument('--patch',type=Path,help='P35M from KharovskStation.cpp')
 parser.add_argument('--id',default='before')
 parser.add_argument('--width',type=int,default=864)
 parser.add_argument('--samples',type=int,default=32)
-parser.add_argument('--views',nargs='+',default=['front','grade','track','platform'])
+parser.add_argument('--views',nargs='+')
 parser.add_argument('--facade',type=Path,help='Camera.json from StationFacade.py for the 2013 frame')
 parser.add_argument('--north',action='store_true',help='Molodezhnaya, 205 to 206')
 parser.add_argument('--clear-plants',type=Path,help='filtered Plants.csv from NorthPlants.py')
 parser.add_argument('--square',action='store_true',help='Pushkina Street, orientation along UE axes')
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--cab',type=Path,help='Kch4 cabin views with Flora.cpp JSON')
+mode.add_argument('--postcard',action='store_true',help='station with the full trackside foreground')
+parser.add_argument('--clean',action='store_true',help='also save lossless PNGs of the monument and gardens')
+parser.add_argument('--sites',type=Path,help='ForestSites CSV, alongside t_tree_cells.png for --cab')
+parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/Near'),help='final spruce P35M')
+parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
+showcase=bool(args.cab or args.postcard)
+if showcase:
+    if not args.patch or not args.sites or args.north or args.facade or args.square:
+        parser.error('--cab or --postcard needs --patch, --sites and its own camera basis')
+    args.square=bool(args.cab)
+    args.views=args.views or (['roof','window','monument','gardens'] if args.cab else ['Station'])
+    for name in (('city_18','detail_18') if args.cab else ('city_39','detail_39')):
+        if not (args.patch/(name+'.p35')).is_file():parser.error('missing '+name)
+else:args.views=args.views or ['front','grade','track','platform']
 tip=np.array([417.5392370327853,325.2302861914561,0.])
 x,y=.9879397270013122,.15483893506664503
 rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
@@ -48,12 +64,12 @@ if args.north:
         with args.clear_plants.open() as f:
             omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
         if len(omit)!=8:raise ValueError('north plant selection')
-out=folder/args.id
+out=args.out/args.id
 out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.render.threads_mode='FIXED';scene.render.threads=2
+scene.render.threads_mode='FIXED';scene.render.threads=4 if args.cab else 2
 scene.cycles.device='CPU';scene.cycles.samples=args.samples
 scene.cycles.use_denoising=False
 scene.cycles.use_adaptive_sampling=False
@@ -73,15 +89,24 @@ world=scene.world=bpy.data.worlds.new('Day')
 world.use_nodes=True
 sky=world.node_tree.nodes.new('ShaderNodeTexSky')
 sky.sky_type='NISHITA';sky.sun_disc=False
-sky.sun_elevation=math.radians(39.)
-sky.sun_rotation=math.radians(217.)
+elevation,rotation,ambient=39,217,.39
+direction,energy,angle,rgb=(-.62,.83,-.95),3.4,4.,(1.,.945,.875)
+if args.postcard:
+    elevation,rotation,ambient=22,230,.26
+    direction,energy,angle,rgb=(-.72,.69,-.4),4.5,1.1,(1.,.812,.604)
+if args.cab:
+    elevation,rotation,ambient=32,225,.275
+    direction,energy,angle,rgb=(-.76,.65,-.625),4.8,1.4,(1.,.846,.683)
+    scene.render.image_settings.file_format='JPEG';scene.render.image_settings.quality=97
+sky.sun_elevation=math.radians(elevation)
+sky.sun_rotation=math.radians(rotation)
 sky.air_density=1.1;sky.dust_density=1.2
 bg=world.node_tree.nodes.get('Background')
-world.node_tree.links.new(sky.outputs['Color'],bg.inputs[0]);bg.inputs[1].default_value=.39
-sun=bpy.data.lights.new('Sun','SUN');sun.energy=3.4;sun.angle=math.radians(4.)
-sun.color=(1.,.945,.875)
+world.node_tree.links.new(sky.outputs['Color'],bg.inputs[0]);bg.inputs[1].default_value=ambient
+sun=bpy.data.lights.new('Sun','SUN');sun.energy=energy;sun.angle=math.radians(angle)
+sun.color=rgb
 sunobj=bpy.data.objects.new('Sun',sun);scene.collection.objects.link(sunobj)
-sunobj.rotation_euler=Vector((-.62,.83,-.95)).to_track_quat('-Z','Y').to_euler()
+sunobj.rotation_euler=Vector(direction).to_track_quat('-Z','Y').to_euler()
 
 mats={};sources={};assets={};total=0
 def load(path):
@@ -162,6 +187,12 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
+        if args.postcard or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
+            unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
+            unit/=np.linalg.norm(unit,axis=1)[:,None]
+            if not np.isfinite(unit).all():raise ValueError('invalid P35M normal')
+            v.polygons.foreach_set('use_smooth',np.ones(len(ind),dtype=bool))
+            v.normals_split_custom_set_from_vertices(unit.tolist())
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
@@ -170,7 +201,11 @@ def place(path,centers,yaw,scales):
         total+=len(ind);report['triangles']+=len(ind)
 print('loading tiles',flush=True)
 foliage={}
-for tile in W['tiles']:
+if showcase:
+    sys.path.insert(0,str(Path('Tests').resolve()))
+    from ForestCells import coordinates
+    roots=coordinates(args.sites)
+for j,tile in enumerate(W['tiles']):
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
     for name in (tile['mesh'],tile['deco']):
@@ -180,11 +215,25 @@ for tile in W['tiles']:
     for group in tile['foliage']:
         for slot,(px,py,pz,deg,size) in enumerate(group['instances']):
             if (tile['deco'],group['mesh'],slot) in omit:continue
+            if showcase and group['trunk']:
+                xyz=roots[tile['deco'] or f'tile_{j}',group['mesh'],slot]
+                px,py,pz=np.array(xyz)*100.
             if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
                 foliage.setdefault(group['mesh'],[]).append([px*.01,py*.01,pz*.01,np.radians(deg),size,size,size])
 for key,vals in foliage.items():
     b=np.asarray(vals)
-    place(D/'meshes'/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
+    path=args.spruce if showcase and key in ('nature_8','nature_9','nature_10') else D/'meshes'
+    place(path/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
+if args.cab:
+    from SoilPreview import ground,meadow
+    from SpruceBarkViews import bark
+    from SpruceLight import foliage as needles
+    # Common set can be rebuilt from the four world-space eyes with Tests/Flora.cpp.
+    cells=args.sites.parent/'t_tree_cells.png'
+    lawn=meadow(args.cab,D,W,place,centers=[(201.60,-573.6),(202.27,-576.35),(196.1,-587.7),(190.5,-594.)])
+    spacing,images=ground(mats[78],D/'textures',M[78],tip,cells)
+    if 61 in mats:bark(mats[61],tip).default_value=0.
+    if 62 in mats:needles(mats[62],tip).default_value=0.
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new("Station")
 obj=scene.camera=bpy.data.objects.new(cam.name,cam);scene.collection.objects.link(obj)
@@ -240,12 +289,26 @@ if args.north:
         'bend':((-7.5,30.,5.2),(4.,3.,2.),29.,0.),
         'plan':((0.,0.,70.),(0.,0.,0.),30.,114.)}
 
+if args.postcard:
+    cams={'Station':((-8.15,-5.72,3.04),(-.5,31.,2.56),25.,0.)}
+if args.cab:
+    cams={
+        'roof':((4.7,4.,6.4),(.1,1.94,4.32),41.5,0.),
+        'window':((4.03,1.25,3.72),(.88,1.98,3.93),38.,0.),
+        'monument':((10.2,-10.1,2.76),(.0,-.33,3.08),36.,0.),
+        'gardens':((15.8,-16.4,8.18),(-1.1,-.42,3.06),34.,0.)}
+
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     origin_m=tip.tolist(),basis=rot.tolist(),camera_component='Blender XYZ metres, 36 mm sensor',
     views={},triangles=total,meshes=sources,grass_limit_m=0,tree_limit_m=args.instances,
     width=args.width,samples=args.samples,seed=205,
-    sky='Nishita 39 degrees, rotation 217, strength 0.39', sun=[-.62,.83,-.95],sun_strength=3.4,
-    color_transform='AgX Medium High Contrast',ev=args.ev)
+    sky=f'Nishita {elevation} degrees, rotation {rotation}, strength {ambient}',
+    sun=direction,sun_strength=energy,color_transform='AgX Medium High Contrast',ev=args.ev)
+if showcase:
+    manifest.update(sun_angle=angle,sun_rgb=rgb,sites_sha256=hashlib.sha256(args.sites.read_bytes()).hexdigest())
+if args.cab:
+    manifest.update(cells_sha256=hashlib.sha256(cells.read_bytes()).hexdigest(),
+                    mi78=images,meadow=lawn,grass_limit_m=lawn['limit_m'])
 for name in args.views:
     eye,aim,lens,ortho=cams[name]
     obj.location=eye
@@ -264,6 +327,11 @@ for name in args.views:
         obj.rotation_euler=Matrix(camera_basis.tolist()).to_euler()
         scene.render.resolution_y=round(args.width*ref['resolution'][1]/ref['resolution'][0])
         manifest['views'][name].update(basis=camera_basis.tolist(),height=scene.render.resolution_y)
-    scene.render.filepath=str(out/(name+'.png'))
+    if args.cab:spacing.default_value=36./(args.width*lens)
+    scene.render.filepath=str(out/(name+('.jpg' if args.cab else '.png')))
     bpy.ops.render.render(write_still=True)
+    if args.cab and args.clean and name in ('monument','gardens'):
+        scene.render.image_settings.file_format='PNG'
+        bpy.data.images['Render Result'].save_render(str(out/(name+'.png')),scene=scene)
+        scene.render.image_settings.file_format='JPEG'
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
