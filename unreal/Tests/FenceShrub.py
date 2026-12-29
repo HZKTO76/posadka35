@@ -231,7 +231,7 @@ def replay(opt,original,rows,xyz):
     }
 """
     check('int index, north, kind;' in CHECK,'review C++ replay')
-    source=CHECK.replace('int index, north, kind;',negative+'    int index, north, kind;')
+    source=CHECK.replace('PosadkaForest::Place','PosadkaForest::Align').replace('int index, north, kind;',negative+'    int index, north, kind;')
     data=''.join(f'{i} {int(j==96)} {name[7:]} {x} {y} {z}\n'
                  for i,(j,name,_,x,y,z,*_) in enumerate(original))
     with tempfile.TemporaryDirectory(dir=opt.out) as folder:

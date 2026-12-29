@@ -287,8 +287,10 @@ def main():
     check([i for i,m in enumerate(materials) if m.get('ground')]==[78],'review ground materials')
     trees,xyz,_ = layout(world,opt.out)
     if opt.sites:
-        from ForestCells import coordinates
+        from ForestCells import coordinates,pitch_keys
         sites = coordinates(opt.sites)
+        omitted = pitch_keys(sites)
+        trees = [r for r in trees if (world['tiles'][r[0]]['deco'],r[1],r[2]) not in omitted]
         xyz = np.array([sites[world['tiles'][j]['deco'] or f'tile_{j}',name,i] for j,name,i,*_ in trees])
     scene = list(files(opt,world))
     samples = sample_points(trees,xyz,opt)

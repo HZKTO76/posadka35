@@ -29,7 +29,7 @@ def positions():
     # Only the four reviewed instances revert to their world.json positions.
     # This also regenerates the baseline after installing the new C++ header.
     original = list(catalog())
-    current = list(resolved(original))
+    current = list(resolved(original,before_pitch=True))
     def key(s):
         return int(s.tile.split('_')[1]),'nature_'+str(s.species),s.index
     raw = {key(s):s for s in original}

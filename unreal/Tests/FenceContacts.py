@@ -34,7 +34,7 @@ def main():
     cli.add_argument('--near',type=Path,default=Path('Saved/SpruceCollar/Final/Near'))
     cli.add_argument('--out',type=Path,default=Path('Saved/FenceMetal/FenceTrees.csv'))
     opt=cli.parse_args()
-    trees=list(resolved(list(catalog())))
+    trees=list(resolved(list(catalog()),before_pitch=True))
     check(len(trees)==50901,'wrong tree count')
     pos=np.array([r[3:6] for r in trees])*.01
     scale=np.array([r.scale for r in trees])

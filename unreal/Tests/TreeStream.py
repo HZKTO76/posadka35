@@ -19,6 +19,7 @@ from SpruceCollar import contacts, mix
 from SpruceSoil import NORTH, SPECIES, configure, files, support
 from StationSash import read
 from TreeMove import radii
+from PitchSurvey import excluded
 from TreeRoofs import BIRCH, geometry, matrix, objects, roofscan
 
 CHECK = r"""
@@ -62,7 +63,7 @@ def replay(world,opt,trees,old):
         result = subprocess.check_output([exe],input=inp,text=True)
     changes = np.fromstring(result,sep=' ').reshape(-1,5)
     disabled = {rows[int(i)][:3] for i,flag,*_ in changes if not flag}
-    check(disabled=={(96,*k) for k in EXPECTED},'exclusion drift')
+    check(disabled==excluded()|{(96,*k) for k in EXPECTED},'exclusion drift')
     moved = {rows[int(i)][:3]:np.array(p)*.01 for i,flag,*p in changes if flag}
     def read_moves(name):
         with (opt.out/name).open(encoding='utf-8') as stream:
@@ -223,6 +224,10 @@ def main():
     opt = configure()
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     trees,old = objects(world,opt)
+    omitted = excluded()
+    keep = [k for k,r in enumerate(trees) if r[:3] not in omitted]
+    trees,old = [trees[k] for k in keep],old[keep]
+    check(len(trees)==50878,'unexpected pitch population')
     xyz,ids,roof_ids = replay(world,opt,trees,old)
     scene = list(files(opt,world))
     baseline = roofscan(opt,scene,trees,old)

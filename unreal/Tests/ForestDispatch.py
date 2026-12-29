@@ -109,7 +109,7 @@ def resources():
 def samples(folder):
     sites = np.loadtxt(folder/'Sites.csv',delimiter=',',skiprows=1,usecols=(3,4,5,7))
     sites[:,:3] *= .01
-    check(len(sites)==50901,'forest count')
+    check(len(sites)==50878,'forest count')
     rng = np.random.default_rng(205)
     angle = rng.uniform(-np.pi,np.pi,len(sites))
     # Normalised radii in the partial-contact and falloff ranges.

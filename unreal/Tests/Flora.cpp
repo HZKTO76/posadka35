@@ -137,7 +137,7 @@ static double Coordinate(const std::string& Text)
 // Все камеры повтора получают одни и те же растения. Записываем пересекающиеся
 // блоки только один раз, иначе в месте перекрытия появятся двойные тени.
 using Camera=std::array<double,2>;
-static void Export(const Field& F,const std::vector<Camera>& Views,const char* Path)
+static void Export(const Field& F,const std::vector<Camera>& Views,const char* Path,bool KeepPitch)
 {
     std::ofstream Out(Path);
     Out<<std::setprecision(15)<<'[';
@@ -150,7 +150,7 @@ static void Export(const Field& F,const std::vector<Camera>& Views,const char* P
     int N=0;
     for (int Id : Ids)
     {
-        for (const auto& P : F.Emit(Id))
+        for (const auto& P : F.Emit(Id,KeepPitch))
         {
             if (std::none_of(Views.begin(),Views.end(),[&](const Camera& Eye){
                 return std::hypot(P.X-Eye[0],P.Y-Eye[1])<=CullRadius(P.Type);
@@ -168,7 +168,7 @@ static void Export(const Field& F,const std::vector<Camera>& Views,const char* P
 int main(int argc,char** argv)
 try
 {
-    Check(argc==1 || argc==2 || (argc>=6 && argc%2==0 && std::string(argv[2])=="--json"),
+    Check(argc==1 || argc==2 || (argc>=6 && argc%2==0 && (std::string(argv[2])=="--json" || std::string(argv[2])=="--before-pitch")),
           "usage: Flora [flora.bin [--json X Y [X2 Y2 ...] output.json]]");
     Synthetic();
     if (argc==2) Verify(Read(argv[1]));
@@ -178,7 +178,7 @@ try
         Check(!std::filesystem::exists(Out) || !std::filesystem::equivalent(argv[1],Out),"output is input");
         std::vector<Camera> Views;
         for (int I=3;I<argc-1;I+=2) Views.push_back({Coordinate(argv[I]),Coordinate(argv[I+1])});
-        Export(Read(argv[1]),Views,Out);
+        Export(Read(argv[1]),Views,Out,std::string(argv[2])=="--before-pitch");
     }
     std::cout<<"flora OK\n";
     return 0;

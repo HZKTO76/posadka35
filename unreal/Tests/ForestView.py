@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 import hashlib,json,math
 import numpy as np
-from ForestCells import coordinates,WORLD
+from ForestCells import coordinates,WORLD,pitch_keys
 from NorthPlants import DATA,EXPECTED,parts,check
 from SpruceBudget import mesh,screens
 cli=argparse.ArgumentParser(description=__doc__)
@@ -15,6 +15,7 @@ cli.add_argument('out',type=Path)
 cli.add_argument('--index',type=int,default=2374)
 opt=cli.parse_args()
 sites=coordinates(opt.sites)
+skip=pitch_keys(sites)
 world=json.loads(WORLD.read_bytes())
 opt.out.mkdir(parents=True,exist_ok=True)
 def project_file(path):
@@ -100,6 +101,7 @@ for j,t in enumerate(tiles):
         species=int(name[7:])
         coords=[]
         for i,(x,y,zz,yaw,scale) in enumerate(g['instances']):
+            if (t['deco'],name,i) in skip:continue
             if t['deco']=='detail_96' and (name,i) in EXPECTED:continue
             point=np.array([x,y,zz])*.01
             if g['trunk']:
