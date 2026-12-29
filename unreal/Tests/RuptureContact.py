@@ -1,0 +1,94 @@
+"""Drive the unmodified TYRE_CONTACT shaders from DentOnset.inl poses.
+
+Pipe Tests/DentOnset.py into this script. Input P35M cuts are from CordCut
+at 0 radians and full separation with --heel on both Samara and Niva MT.
+A second, synthetic MT sweep verifies unloading and repaired positions.
+"""
+import argparse
+from contextlib import ExitStack
+import csv
+import os
+from pathlib import Path
+import sys
+
+import numpy as np
+
+from LandingTrace import load
+from RuptureRoll import SOURCE
+from TyreDispatch import compile_contact, dispatch
+from TyreFootprint import normals
+
+TICKS = (24, 25, 40, 80, 88, 160, 264)
+
+
+def controls(shaders, v, side):
+    # Like FreeLug, but compare the *same* MT geometry and CPD25=1
+    # across the current change. No historical reference to lug design.
+    for depth, weight, sag in [(-2.,0.,8.63),(.01,.975,8.63),(.1,.975,8.63),
+                               (.65,.975,8.63),(-2.,0.,0.),(1.2,1.,8.63)]:
+        for i in range(8):
+            a = (i+.1)*np.pi/4.
+            up = np.array([np.sin(a)*np.cos(.012),np.sin(.012),np.cos(a)*np.cos(.012)])
+            plane = up*[11./9., 1., 11./9.]
+            h = (28.48-sag)*np.hypot(plane[0],plane[2])+10.23*abs(plane[1])-depth
+            cpd = [sag,float(sag>0.),0.,side,19.1,*([0.]*15),*plane,h,weight,1.,1.]
+            before, after = [shader(v, cpd, up) for shader in shaders]
+            if not np.array_equal(before, after):
+                raise ValueError(('MT control changed', side, depth, i, abs(after-before).max()))
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('cut', type=Path)
+    cli.add_argument('before', type=Path)
+    args = cli.parse_args()
+    poses = {}
+    for raw in csv.DictReader(sys.stdin):
+        r = {k:float(x) for k, x in raw.items()}
+        if r['hit'] != 24 or r['tick'] not in TICKS:
+            continue
+        key = tuple(int(r[k]) for k in ('id','side','wet','camber','tick'))
+        if key in poses or r['rise_mm'] != 80. or r['tear']!=1. or r['cut']!=0.:
+            raise ValueError(('unexpected dent input', key))
+        poses[key] = r
+    out = csv.writer(sys.stdout, lineterminator='\n')
+    out.writerow('id side wet camber tick pressure drop_cm dent_cm weight before_mm after_mm max_motion_mm turns_before turns_after added'.split())
+    with ExitStack() as stack:
+        shaders = [dispatch(stack,compile_contact(os.environ.get('DXC','dxc'),path),65536)
+                   for path in (args.before,SOURCE)]
+        for car in (3,17):
+            for side in (-1,1):
+                v, f = load(args.cut, car, side)
+                if car == 17:
+                    controls(shaders, v, side)
+                for wet in (0,1):
+                    for camber in (0,10,20):
+                        for tick in TICKS:
+                            key = car,side,wet,camber,tick
+                            r = poses.pop(key)
+                            up = np.array([r['nx'],r['axis'],r['nz']])
+                            scale = np.array([r['scale'],r['width'],r['scale']])
+                            plane = up*scale
+                            if not np.allclose(plane, [r['px'],r['py'],r['pz']]) or r['trail']!=(car==17):
+                                raise ValueError(('unexpected tyre pose',key))
+                            cpd = [r['drop'],r['tear'],r['cut'],side,r['flange'],r['shift'],r['angle'],r['arc']]
+                            cpd += [r[k+str(i)] for i in range(4) for k in ('dent','site','span')]
+                            cpd += [*plane,r['height'],r['weight'],r['trail'],1.]
+                            a,b = [shader(v,cpd,up) for shader in shaders]
+                            ref = normals(v[:,:3]*scale,f)
+                            def turns(points):
+                                return (ref*normals(points*scale,f)).sum(1)<0.
+                            old, new = turns(a), turns(b)
+                            low = [10.*(q@plane+r['height']).min() for q in (a,b)]
+                            motion = 10.*np.linalg.norm((a-b)*scale, axis=1).max()
+                            added = (new & ~old).sum()
+                            out.writerow([*key,r['air'],r['drop'],r['dent0'],r['weight'],*low,motion,
+                                          old.sum(),new.sum(),added])
+                            if added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion):
+                                raise ValueError(('contact regression',key,low,added,motion))
+    if poses:
+        raise ValueError('unexpected series')
+
+
+if __name__ == '__main__':
+    main()
