@@ -1372,6 +1372,7 @@ private:
     {
         Point Rest{},Hub{};
         double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,LipLoad=0.,Pull=0.,Spread=0.;
+        double Flex=0.,Rebound=0.,Leading=0.;
     };
     struct Contact
     {
@@ -1578,23 +1579,49 @@ private:
                         T.Spread=8.*Fade(5.-Fold,2.5)*Fade(.24+A.Shift.Z,.24)*Fade(18.2-T.Pull,9.2);
                     }
                     T.Load=I==1 ? Fade(9.-Stroke,3.) : Fade(4.-Stroke,2.);
-                    if (ModelId==3 && I!=1)
+                    if (ModelId==3)
                     {
                         // Стойка может отскочить раньше, чем расправится
                         // ниша. Учитываем и остаточное смятие перед шиной.
                         const double Crush=-Shared.At(T.Rest+Point{33.,0.,0.}).X;
-                        const double Travel=std::max(Stroke,.30*Crush);
+                        // На полке бампера после отскока остаётся залом пластика.
+                        const double Travel=std::max(Stroke,(I==1 ? .40 : .30)*Crush);
                         T.Load=Fade(4.-Travel,2.);
-                        // Короткая полка у проёма выбирает свой зазор
-                        // раньше, чем крыло опирается на протектор.
-                        T.LipLoad=Fade(2.-Travel,1.);
-                        // 2114. Нижнее перо уходит под облицовку. Сначала
-                        // работает полка, затем при повороте крыла вокруг
-                        // стойки добавляется поперечный ход по радиусу шины.
-                        // Первые 2 см выбирают зазор до подкрылка.
-                        const double Arc=28.48*std::abs(Fit.Sheet.Forward.X);
-                        const double Reach=6.+std::clamp(Arc-2.,0.,5.);
-                        T.Pull=std::max(T.Pull,Reach*Fade(10.-Stroke,7.));
+                        if (I==1)
+                        {
+                            // Боковина бампера заходит под крыло и при его
+                            // смятии раньше опирается на плечо шины. При
+                            // вывороте .62 рад плечо смещается на 15 см.
+                            // Плавный спад на две ширины шины (2 × 16.5 см)
+                            // оставляет опору и под повёрнутым колесом.
+                            T.Spread=10.;
+                        }
+                        else
+                        {
+                            // Короткая полка у проёма выбирает свой зазор
+                            // раньше, чем крыло опирается на протектор.
+                            T.LipLoad=Fade(2.-Travel,1.);
+                            // 2114. Нижнее перо уходит под облицовку. Сначала
+                            // работает полка, затем при повороте крыла вокруг
+                            // стойки добавляется поперечный ход по радиусу шины.
+                            // Первые 2 см выбирают зазор до подкрылка.
+                            const double Arc=28.48*std::abs(Fit.Sheet.Forward.X);
+                            const double Reach=6.+std::clamp(Arc-2.,0.,5.);
+                            T.Pull=std::max(T.Pull,Reach*Fade(10.-Stroke,7.));
+                            // Ход полки относительно ступицы. При глубоком
+                            // смятии открытый край арки разгибается ещё на
+                            // полширины протектора, пока стойка на упоре.
+                            // При живом стыке бампер подаёт кромку к шине
+                            // на величину хода стойки, пока не выбран паз.
+                            const double Span=Fit.Joined ? std::clamp(Stroke,8.,13.) : 8.;
+                            T.Flex=8.*Fade(29.-Crush-A.Shift.X,Span);
+                            T.Pull+=T.Flex;
+                            // При отскоке стойки передний край по-прежнему
+                            // опирается на шину. Поворот крыла выбирает
+                            // остаток зазора, задняя кромка остаётся свободной.
+                            T.Rebound=T.LipLoad*Fade(7.-Crush,4.);
+                            T.Leading=T.Rebound*std::min(1.,.4+.1*Arc+T.Load*T.Load);
+                        }
                     }
                     T.Cos=std::cos(A.Toe);
                     T.Sin=std::sin(A.Toe);
@@ -1614,7 +1641,7 @@ private:
     Point ClearTyre(int I,const Contact& Fit,Point P,Point D) const
     {
         const auto& T=Fit.Wheels[P.Y>0. ? 1 : 0];
-        if (T.Load<=0. || std::abs(P.Y)<36.) return D;
+        if ((T.Load<=0. && T.Leading<=0.) || std::abs(P.Y)<36.) return D;
         // Из пространства листа через его живую ось в локальные оси
         // колеса. Изменение схождения разворачивает и нормаль контакта.
         const Point V=P+D;
@@ -1644,10 +1671,18 @@ private:
         // Загнутая боковая полка 2114 перекрывает край арки. Нужна
         // поправка на переход от узлов поля к касательной протектора.
         if (ModelId==3 && I==1) Stop+=4.;
-        const double Depth=Stop-X*U-Z*H;
+        const double Front=(T.Flex>0. || T.Leading>0.) ? Fade(22.-(P.X-T.Rest.X),19.) : 0.;
+        const double Flex=T.Flex*Front;
+        const double Depth=Stop+Flex-X*U-Z*H;
         if (Depth<=0.) return D;
-        const double Weight=T.Load*Fade(9.-Depth,7.)*Width*Fade(std::sqrt(X*X+Z*Z)-T.Radius-3.,19.);
-        const Vec Push=Vec{-U*T.Sin,H,U*T.Cos}*(Weight*std::min((I==1 ? .88 : 1.)*Depth,34.));
+        double Load=T.Load;
+        if (T.Leading>Load && Front>0.)
+        {
+            const double Lip=Front*Fade(P.X-185.,20.)*Fade(P.Z-50.,20.)*Fade(8.-Depth,7.);
+            Load=std::max(Load,Lip*T.Leading);
+        }
+        const double Weight=Load*Fade(9.-Depth,7.)*Width*Fade(std::sqrt(X*X+Z*Z)-T.Radius-3.,19.);
+        const Vec Push=Vec{-U*T.Sin,H,U*T.Cos}*(Weight*std::min((I==1 ? .88 : 1.)*Depth,34.+Flex));
         return D+Point{Push.Dot(R.Forward),-Push.Dot(R.Right),Push.Dot(R.Up)};
     }
     struct Layer
@@ -1834,6 +1869,13 @@ private:
         auto Move=ClearTyre(I,Fit,P,D);
         if (I==1) return Move;
         const auto& T=Fit.Wheels[I-6];
+        if (Fit.Joined && T.Rebound>0.)
+        {
+            // Пока облицовка держится, отошедшее от стойки перо
+            // подворачивается вверх вдоль внутренней полки бампера.
+            const double Fold=T.Rebound*(1.-T.Load)*Fade(195.-P.X,18.)*Fade(P.Z-46.,16.);
+            Move=Move+Point{0.,std::copysign(4.,P.Y),8.}*Fold;
+        }
         const double LipLoad=ModelId==3 ? T.LipLoad : T.Load;
         if (LipLoad>0.)
         {
@@ -1897,7 +1939,7 @@ public:
             constexpr double Radius=28.48;
             const double X=100.*Cut[ModelId].Front,Y=100.*Cut[ModelId].Side;
             Point Center[2]{},Axle[2]{};
-            double Load[2]{};
+            double Load[2]{},Spread[2]{},Relief=0.;
             for (int J=0;J<2;++J)
             {
                 const auto H=Axle[J]=PosadkaDamage::StockHub(ModelId,J);
@@ -1907,6 +1949,18 @@ public:
                 // стойки. Проверяем её сжатие по исходному полю.
                 const double Crush=-Shared.At(H+Point{33.,0.,0.}).X;
                 Load[J]=Fade(4.-std::max(D.Shift.Length(),.30*Crush),3.);
+                if (ModelId==3)
+                {
+                    // При ходе ступицы назад плечо повёрнутой шины захватывает
+                    // ещё до 10 см внутренней части стойки.
+                    Spread[J]=10.*Fade(18.+D.Shift.X,12.);
+                    // После исчерпания обычного хода коррекции ячеек полка
+                    // уходит в колесо. Даём узлам запас на измеренную глубину
+                    // смятия перед колесом за вычетом 2 см зазора подкрылка.
+                    const auto Front=H+Point{36.,0.,0.};
+                    const double Depth=Center[J].X+Radius-(Front.X+Shared.At(Front).X);
+                    Relief=std::max(Relief,std::clamp(Depth-2.,0.,32.));
+                }
             }
             const bool Loaded=Load[0]>0. || Load[1]>0.;
             PosadkaDamage::Field SheetGrid;
@@ -1942,16 +1996,16 @@ public:
             {
                 const int J=P.Y>0. ? 1 : 0;
                 const double W=Load[J]*Fade(X-P.X-5.,48.)*Fade(P.X-X-5.,32.)*
-                    Fade(P.Z-44.,24.)*Fade(Y-std::abs(P.Y)-10.,25.);
+                    Fade(P.Z-44.,24.)*Fade(Y-std::abs(P.Y)-10.-Spread[J],25.);
                 if (W>0.)
                 {
                     const Point Pin{X,J ? Y : -Y,P.Z};
                     const auto Edge=Pin+Shared.At(Pin);
                     const double Height=Edge.Z-Center[J].Z;
                     // Задняя касательная, скруглённая по высоте.
-                    // Запас на загиб стойки и интерполяцию 4 см у 2110, 6 см у 2114.
+                    // Запас на загиб стойки и интерполяцию 4 см у 2110, 6–8 см у 2114.
                     const double Rear=Center[J].X-Radius+Height*Height/(2.*Radius);
-                    const double Margin=ModelId==3 ? 6. : 4.;
+                    const double Margin=ModelId==3 ? 6.+.20*Spread[J] : 4.;
                     V.X-=W*std::clamp(Edge.X-Rear+Margin,0.,10.+Margin);
                 }
                 // Подкрылок опирается на протектор. У двери продолжаем
@@ -2005,10 +2059,16 @@ public:
                         // за облицовкой. При обратном ходе сохраняется
                         // свобода скольжения, растяжения за бампер нет.
                         V=V+Facing*(Seat*std::min(0.,(Target-V).Dot(Facing)));
+                        // Бампер оседает на уцелевшем болте уже после
+                        // отскока стойки. Вблизи шины полку подпирает
+                        // протектор даже при разгруженной подвеске.
+                        const double Reach=Fade(55.-Across,14.)*Fade(A.Z-21.,19.)*Fade(32.-A.X,14.);
+                        const double Bound=Center[J].X-Axle[J].X-.83*std::max(0.,A.X-32.);
+                        V.X+=Reach*std::max(0.,Bound-V.X);
                     }
                 }
                 return V;
-            },Protect)) return Shared;
+            },Protect,false,false,Relief)) return Shared;
             return Buffer;
         }
         if (!HasLive(1) || Parts[1].Axis.Mode>=2) return Shared;
