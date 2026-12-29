@@ -49,6 +49,9 @@ parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and s
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
 parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
 parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fence15','fence34','shed99','bench5'),help='Compare tree placements at a roof or in a yard')
+parser.add_argument('--fences',type=Path,help='Use Before/After MI79 exports for a fence15 or fence34 comparison')
+parser.add_argument('--fastener-only',action='store_true',help='Render the reference washer on fence15 only')
+parser.add_argument('--fence-metal',type=Path,help='Directory of revised dry FenceBase and FenceNormal maps')
 parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
 parser.add_argument('--grass-sites',type=Path,help='Use final tree positions in the D1 meadow comparison')
@@ -63,6 +66,13 @@ if args.grass_sites and (not args.soil or args.north_end or args.tree_clear or n
     parser.error('D1 grass comparison needs --soil and --tree-cells, without --north-end or --tree-clear')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
 moves={}
+panel=None
+if args.fastener_only and (not args.fences or args.tree_clear!='fence15' or args.soil!='After'):
+    parser.error('--fastener-only needs --fences, --tree-clear fence15 and --soil After')
+if args.fences:
+    if args.tree_clear not in ('fence15','fence34') or not args.fence_metal:
+        parser.error('--fences needs --tree-clear fence15 or fence34 and --fence-metal')
+    panel='detail_'+args.tree_clear[5:]
 if args.tree_clear:
     if args.north_end or not args.soil or not args.tree_moves or not args.tree_cells:
         parser.error('--tree-clear requires --soil, --tree-moves and --tree-cells')
@@ -141,10 +151,11 @@ def load(path):
         sources[path.stem]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'instances':0,'triangles':0}
     return assets[path]
 
-def shader(mi):
-    if mi in mats:return mats[mi]
+def shader(mi,profile=False):
+    key='panel' if profile else mi
+    if key in mats:return mats[key]
     row=M[mi]
-    m=mats[mi]=bpy.data.materials.new(f'MI_{mi}')
+    m=mats[key]=bpy.data.materials.new(f'MI_{key}')
     m.use_nodes=True
     tree=m.node_tree;connect=tree.links.new;add=tree.nodes.new;bs=tree.nodes.get('Principled BSDF')
     bs.inputs['Roughness'].default_value=row['roughness']
@@ -217,7 +228,8 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if ((args.spruce or args.edge) and path.stem in SPRUCE) or (args.soil and i in (78,194)):
+        profile=path.stem==panel and i==79
+        if profile or ((args.spruce or args.edge) and path.stem in SPRUCE) or (args.soil and i in (78,194)):
             # Inverse transpose for world-space normals under the reflected basis.
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
@@ -227,7 +239,7 @@ def place(path,centers,yaw,scales):
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
-        v.materials.append(shader(int(i)))
+        v.materials.append(shader(int(i),profile))
         o=bpy.data.objects.new(v.name,v);scene.collection.objects.link(o)
         total+=len(ind);report['triangles']+=len(ind)
 
@@ -255,6 +267,7 @@ for j,tile in enumerate(W['tiles']):
         if name in ('city_95','detail_95') and path.parent!=args.porches:raise ValueError(name)
         if name in ('city_96','detail_96') and path.parent!=args.north/'After':raise ValueError(name)
         if args.north_end and name=='city_95':path=args.north_end/args.soil/(name+'.p35')
+        if name==panel:path=args.fences/args.soil/(name+'.p35')
         place(path,center[None],np.zeros(1),np.ones((1,3)))
     for group in tile['foliage']:
         for i,(x,y,z,yaw,scale) in enumerate(group['instances']):
@@ -270,7 +283,7 @@ for j,tile in enumerate(W['tiles']):
             if key in moves:
                 old,new=moves[key]
                 if not np.allclose(pos,old,rtol=0,atol=1.e-5):raise ValueError('tree position changed')
-                if args.soil=='After':pos=new
+                if args.fences or args.soil=='After':pos=new
                 relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
             if args.soil and group['trunk']:
                 root=shifts.get(key,pos)
@@ -368,7 +381,10 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
                 manifest.update(site=args.tree_clear,relocated=relocated)
             elif args.north_end:from NorthEndPreview import render
             else:from SoilPreview import render
-            render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
+            if args.fences:
+                from FencePreview import compare
+                compare(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal,args.fastener_only)
+            else:render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
         elif args.spruce_collar:
             from SpruceCollarViews import render
             render(manifest,out,scene,obj,mats,args.spruce_collar)

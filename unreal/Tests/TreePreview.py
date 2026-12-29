@@ -64,7 +64,7 @@ def survey(site,path):
     return np.array(SITES[site]),changes
 
 
-def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
+def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells,prepare_only=False):
     import bpy
     from mathutils import Vector
     from SpruceLight import foliage
@@ -103,6 +103,7 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
         fill.location=Vector(eye)+Vector((.23,.27,.36))
         fill.rotation_euler=(Vector(aim)-fill.location).to_track_quat('-Z','Y').to_euler()
         manifest['inspection']=dict(watts=light.energy,disc_m=light.size,position=list(fill.location),target=aim)
+    if prepare_only:return spacing
     obj.location=eye
     obj.rotation_euler=(Vector(aim)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
     obj.data.lens=lens
@@ -110,6 +111,7 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
     manifest['views'][site]=dict(eye=eye,target=aim,lens_mm=lens)
     scene.render.filepath=str(out/(stage+'_'+site+'.jpg'))
     bpy.ops.render.render(write_still=True)
+    return spacing
 
 
 def board(folder,moves,yard=False):
