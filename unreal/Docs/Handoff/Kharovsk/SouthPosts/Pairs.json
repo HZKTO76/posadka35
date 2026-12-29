@@ -37,8 +37,8 @@
       ],
       "lens_mm": 35.0,
       "ortho_width_m": 0.0,
-      "before_rgb": "598e74bdfc18ad6bc34bb15fd10b4cdc72b7eb4f9af72c543dc5b574dfd1563c",
-      "after_rgb": "f955228df5f49aaaca7c37b28d4818bb4c12ff8bb40e209a492210d332fb6eda"
+      "before_rgb": "cc1b623725cca66d081eb5efea1fe2944ddb1b07b312a781d1b67c4d607d8232",
+      "after_rgb": "a17fe13e32590946d2211c936a26044fd0d4bc5b166d6392d4465689bf1bb1d1"
     },
     "nearpost": {
       "eye": [
@@ -53,8 +53,8 @@
       ],
       "lens_mm": 31.0,
       "ortho_width_m": 0.0,
-      "before_rgb": "d633971b9164cae390a1462e8e12ebf61e862073002655106ba1ac7ec48204a2",
-      "after_rgb": "b771dd8864fd9978843e912b0d21b2af33f685eac5489db2fffcac383a27d7f1"
+      "before_rgb": "606076ff1772a2db05fa2472d2317fe0e1ebd1cdc2c6d8d82d3b830eef259a03",
+      "after_rgb": "40562145cb5812c6a8976dcff60d3b05d9dbf3af4993f80a21ae3d31557b7f3f"
     }
   },
   "triangles": 164871,
@@ -72,6 +72,26 @@
   "sun_strength": 3.9,
   "color_transform": "AgX Medium High Contrast",
   "ev": -0.24,
+  "bank_moves": "4c2f523a4774644b0248888e0332fc8a98de6aad3b9946c7bee7af059a11e127",
+  "shrub_moves": "12b0ce0fa33582d8bf9bcdb798e80f41be10eb14d670f970d50e05c47b8d5ff9",
+  "shrub_sites": [
+    [
+      40,
+      "nature_0",
+      34,
+      55079.69,
+      31675.63,
+      286.206
+    ],
+    [
+      40,
+      "nature_1",
+      25,
+      55817.86,
+      31570.91,
+      186.7
+    ]
+  ],
   "sun_angle": 1.8,
   "sun_rgb": [
     1.0,
