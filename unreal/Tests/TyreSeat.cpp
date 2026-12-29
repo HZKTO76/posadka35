@@ -17,6 +17,8 @@ struct ProfileCheck
 {
     double Scale,Width,Angle,Collapse,Amount;
     bool Split;
+    bool Stock13=false;
+    double Opening=0.;
     template<class Rows>
     double Lower(const Rows& Profile) const
     {
@@ -32,7 +34,19 @@ struct ProfileCheck
                 const auto Edge=PosadkaDrive::Smooth(4.,8.3,std::abs(Y));
                 Side+=std::copysign(Wall*Edge*std::min(.31*Amount,1.28),Y);
                 const double Shoulder=PosadkaDrive::Smooth(7.,8.3,std::abs(Y));
-                X-=std::max(0.,X-Floor+.0005*Shoulder*std::max(0.,27.25-X));
+                const double Gap=X-Floor+.0005*Shoulder*std::max(0.,27.25-X);
+                double Push=std::max(0.,Gap);
+                if (Stock13)
+                {
+                    // Та же дуга TYRE_CONTACT в виде кусочной параболы.
+                    const double Chord=std::clamp(27.25-X,0.,7.);
+                    const double H=Gap+.015*Chord*Chord;
+                    const double Smooth=std::abs(H)<.78 ? (H+.78)*(H+.78)/3.12 : std::max(0.,H);
+                    const double Blend=PosadkaDrive::Smooth(7.25,8.3,std::abs(Y))*
+                        PosadkaDrive::Smooth(.75,4.,Amount)*(1.-PosadkaDrive::Smooth(0.,.25,Opening));
+                    Push+=Blend*std::max(0.,Smooth-Push);
+                }
+                X-=Push;
             }
             if (!Split) X*=1.-Collapse;
             Depth=std::max(Depth,X*Scale*std::cos(Angle)-Side*Width*std::sin(Angle));
@@ -57,16 +71,17 @@ void Test(int Id,const PosadkaStyle::Catalog& C,const PosadkaStance::Fit& Map,in
     auto& Damage=Drive.Tyres;
     assert(Damage.Pierce(I));
     if (Split) Damage.SetRim(I/2,C.Diameter(I>=2));
+    const bool Factory=Id!=0 && Fit.FactoryTyre(C,I>=2);
     for (double Tilt:{0.,.1,.2})
     for (double Air:{1.,.95,.5,0.})
     {
         Damage.Air[I]=Air;
-        ProfileCheck Check{Scale,Width,Tilt,0.,0.,Split};
+        ProfileCheck Check{Scale,Width,Tilt,0.,0.,Split,Factory && C.Diameter(I>=2)==2};
         const double Rest=Fit.TyreSeat(C,I,Check);
         Check.Collapse=Damage.Collapse(I);
         Check.Amount=PosadkaTyres::MaterialDrop(Damage,I);
         const double Height=Fit.TyreSeat(C,I,Check);
-        const auto Lower=Fit.TyreSeat(C,I,PosadkaTyres::Seat(Damage,Id,I,Split,Tilt));
+        const auto Lower=Fit.TyreSeat(C,I,PosadkaTyres::Seat(Damage,Id,I,Split,Tilt,Factory));
         assert(Lower>=0. && std::isfinite(Lower));
         if (Air==1.) assert(Lower==0.);
         const double Centre=Rest-Lower;
@@ -120,6 +135,69 @@ void Test(int Id,const PosadkaStyle::Catalog& C,const PosadkaStance::Fit& Map,in
     assert(PosadkaTyres::RepairedTravel(Drive,Damage,I,2.,false,true,1.)==0.);
     if (Split) assert(Fit.TyreSeat(C,I,PosadkaTyres::Seat(Damage,Id,I,true,.2))==0.);
 }
+// Штатная Самара до смены дисков. Замеряем высоту по ходу стойки, чтобы
+// случайное отключение нового профиля не скрылось в сводке по 24 машинам.
+void Samara(const PosadkaStyle::Catalog& C,const PosadkaStance::Fit& Map)
+{
+    constexpr int Id=PosadkaLineup::Torp;
+    const PosadkaStance::FleetFit Fit{Id,&Map};
+    double Change=0.,Gap=100.,Error=0.,Clamped=0.;
+    int Cases=0;
+    for (int I=0;I<4;++I)
+    {
+        assert(Fit.FactoryTyre(C,I>=2) && C.Diameter(I>=2)==2);
+        PosadkaDrive::State Drive;
+        Drive.Spec=PosadkaLineup::Cars[Id].Spec;
+        auto& T=Drive.Tyres;
+        T.SetRim(I/2,C.Diameter(I>=2));
+        assert(T.Pierce(I));
+        for (int Tilt=0;Tilt<=20;++Tilt)
+        for (int Air=0;Air<=100;++Air)
+        {
+            const double A=.01*Tilt;
+            T.Air[I]=.01*Air;
+            ProfileCheck Check{PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id),A,0.,0.,true,true};
+            const double Rest=Fit.TyreSeat(C,I,Check);
+            Check.Amount=PosadkaTyres::MaterialDrop(T,I);
+            const auto Lower=[&](bool Factory){return Fit.TyreSeat(C,I,PosadkaTyres::Seat(T,Id,I,true,A,Factory));};
+            const double Prior=Lower(false),Current=Lower(true);
+            const double Centre=Rest+PosadkaTyres::StandTravel(Drive,Current,0.);
+            const double Lip=(19.1*Check.Scale*std::cos(A)+7.68*Check.Width*std::sin(A));
+            const double Depth=Fit.TyreSeat(C,I,Check);
+            // При почти полном давлении плечо немного расширяется вбок.
+            // Штатный ограничитель не поднимает стойку выше исходной высоты.
+            if (Depth>Rest+1.e-9)
+            {
+                assert(Current==0. && Prior==0. && Check.Amount<=.75);
+                Clamped=std::max(Clamped,Depth-Rest);
+            }
+            Error=std::max(Error,std::abs(Centre-std::min(Rest,Depth)));
+            Gap=std::min(Gap,Centre-Lip);
+            Change=std::max(Change,Current-Prior);
+            assert(Current>=Prior-1.e-9);
+            if (!Tilt || Check.Amount<=.75) assert(std::abs(Current-Prior)<1.e-9);
+            ++Cases;
+        }
+        // Проверяем обе прорези и оба направления схода в зоне перехода.
+        T.Air[I]=0.;
+        for (int Source=0;Source<4;++Source)
+        for (double Amount:{.125,.25,1.})
+        {
+            T.Carcass[I].Tear=Source==0 ? Amount:0.;
+            T.Carcass[I].SecondTear=Source==1 ? Amount:0.;
+            T.Bead[I].Shift=Source==2 ? Amount : Source==3 ? -Amount:0.;
+            const PosadkaTyres::Seat Pose(T,Id,I,true,.2,true);
+            ProfileCheck Check{PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id),.2,0.,0.,true,true,Amount};
+            const double Rest=Fit.TyreSeat(C,I,Check);
+            Check.Amount=PosadkaTyres::MaterialDrop(T,I);
+            assert(std::abs(Rest-Fit.TyreSeat(C,I,Pose)-Fit.TyreSeat(C,I,Check))<1.e-6);
+        }
+    }
+    std::cerr<<"2114 R13 cases="<<Cases<<" max_change_mm="<<10.*Change<<" max_error_mm="<<10.*Error
+             <<" max_clamped_mm="<<10.*Clamped<<" min_lip_gap_mm="<<10.*Gap<<'\n';
+    assert(Cases==8484 && Change>.09 && Change<.1 && Error<1.e-6 && Gap>2.9 && Clamped<.013);
+}
+
 }
 
 int main(int argc,char** argv)
@@ -154,6 +232,7 @@ int main(int argc,char** argv)
                 PosadkaStyle::FleetWheels::BodyIndex(Id),true,PosadkaLineup::Offroad(Id))) return 2;
         }
         auto C=Id ? Wheels.Menu : Source;
+        if (Id==PosadkaLineup::Torp) Samara(C,Map);
         Result R;
         for (int I=0;I<4;++I) Test(Id,C,Map,I,!Id || PosadkaLineup::SplitRims(Id),R);
         for (int Size=0;Size<4;++Size)
