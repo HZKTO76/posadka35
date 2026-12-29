@@ -20,117 +20,11 @@
 #include "ClipTrack.h"
 #include "DoorTrial.h"
 #endif
-#include <array>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <iterator>
-#include <stdexcept>
-#include <string>
-
-namespace
-{
-namespace fs=std::filesystem;
-using PosadkaDamage::Field;
-using PosadkaDamage::Point;
-using PosadkaPanels::Pose;
-using PosadkaSoft::Vec;
-using U32=std::uint32_t;
-struct Vertex { float P[3],N[3],UV[2]; unsigned char Color[4]; };
-static_assert(sizeof(Vertex)==36);
-
-Point Turn(const Pose& T,Point A)
-{
-    const Vec Q=T.Apply({-A.Y,A.Z,A.X});
-    return {Q.Z,-Q.X,Q.Y};
-}
-void Store(float* Dest,Point P)
-{
-    if (!std::isfinite(P.Dot(P))) throw std::runtime_error("non-finite vertex");
-    Dest[0]=float(P.X);
-    Dest[1]=float(P.Y);
-    Dest[2]=float(P.Z);
-}
-void Mesh(const fs::path& Src,const fs::path& Dest,const Field* Grid,const Pose& T)
-{
-    std::ifstream In(Src,std::ios::binary);
-    In.exceptions(std::ios::failbit|std::ios::badbit);
-    std::ofstream Out(Dest,std::ios::binary);
-    Out.exceptions(std::ios::failbit|std::ios::badbit);
-    auto Copy=[&](auto& X)
-    {
-        In.read(reinterpret_cast<char*>(&X),sizeof(X));
-        Out.write(reinterpret_cast<const char*>(&X),sizeof(X));
-    };
-    U32 Header[3];
-    Copy(Header);
-    if (Header[0]!=0x4d353350 || Header[1]!=1 || Header[2]>256) throw std::runtime_error("bad P35M");
-    const Point Origin{100*T.Origin.Z,-100*T.Origin.X,100*T.Origin.Y};
-    for (U32 S=0;S<Header[2];++S)
-    {
-        U32 Section[3];
-        Copy(Section);
-        if (Section[1]>10000000 || Section[2]>60000000) throw std::runtime_error("bad section");
-        std::vector<Vertex> V(Section[1]);
-        In.read(reinterpret_cast<char*>(V.data()),sizeof(Vertex)*V.size());
-        for (auto& A:V)
-        {
-            const Point P{A.P[0],A.P[1],A.P[2]},N{A.N[0],A.N[1],A.N[2]};
-            Point D{},Axis=N;
-            if (Grid)
-            {
-                D=Grid->At(P);
-                const Point C=Grid->At(P,1)*N.X+Grid->At(P,2)*N.Y+Grid->At(P,3)*N.Z;
-                if (C.Dot(C)>1.e-10) Axis=C*(1./C.Length());
-            }
-            Store(A.P,Origin+Turn(T,P+D));
-            Store(A.N,Turn(T,Axis));
-        }
-        Out.write(reinterpret_cast<const char*>(V.data()),sizeof(Vertex)*V.size());
-        std::vector<U32> F(Section[2]);
-        In.read(reinterpret_cast<char*>(F.data()),sizeof(U32)*F.size());
-        Out.write(reinterpret_cast<const char*>(F.data()),sizeof(U32)*F.size());
-    }
-}
-
-template<class Rack>
-void Export(const Rack& Panels,const Field& Frame,const std::string& Name,const fs::path& Src,const fs::path& Dest,
-            PosadkaPanels::Frame Road)
-{
-    if (fs::equivalent(Src,Dest)) throw std::runtime_error("need a separate output");
-    if (fs::exists(Src/"lineup.json")) fs::copy_file(Src/"lineup.json",Dest/"lineup.json",fs::copy_options::overwrite_existing);
-    Field Scratch,Core;
-    const Field* Shared=&Frame;
-    if constexpr (requires { Panels.Foundation(Frame,Core); })
-        Shared=&Panels.Foundation(Frame,Core);
-    for (int K=0;K<15;++K)
-    {
-        const int I=K==4 ? -1 : K<4 ? K-1 : K-2;
-        Pose T{};
-        const Field* Grid=Shared;
-        if (I>=0)
-        {
-            T=Panels.Get(I,Road);
-            const bool Lamp=I==3 || I==4;
-            if (const auto* Frozen=Panels.Frozen(I)) Grid=Frozen;
-            // Тот же экспортёр можно скомпилировать с заголовками снимка 9f78081.
-            if constexpr (requires { Panels.BuildLive(I,Frame,Scratch); })
-            {
-                if (Lamp) Grid=nullptr;
-                else if (Panels.BuildLive(I,Frame,Scratch)) Grid=&Scratch;
-            }
-            else if (Lamp && T.Mode>=2) Grid=nullptr;
-            std::cout<<I<<','<<T.Mode<<','<<Panels.Broken(I)<<','<<Panels.SheetBreaks(I)<<','
-                     <<(!Grid ? "rigid":Grid==Shared ? "shared":Grid==&Scratch ? "sheet":"frozen")<<'\n';
-        }
-        const std::string File=Name+"_"+std::to_string(K)+".p35";
-        Mesh(Src/File,Dest/File,Grid,T);
-    }
-}
-}
+#include "ImpactMesh.h"
 
 int main(int argc,char** argv)
 {
+    using namespace ImpactMesh;
 #ifndef PREVIOUS
     // --sequence перед runtime. По каталогу на каждый шаг 120 Гц,
     // плюс исходная поза 0. Тот же профиль установки, что в BumperLoads.
