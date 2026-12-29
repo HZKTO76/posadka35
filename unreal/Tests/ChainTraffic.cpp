@@ -8,6 +8,7 @@
 #include "../Source/Posadka35/PosadkaImpactContacts.h"
 #endif
 #include "ImpactMesh.h"
+#include "ChainMeasure.h"
 #include <bit>
 #include <fstream>
 #include <iomanip>
@@ -59,8 +60,12 @@ Shape Read(Bodies& Car)
 }
 
 void Run(const std::string& Dir,int Gap,int Front,bool Baseline,
-         const char* Input=nullptr,const char* Output=nullptr)
+         const char* Input=nullptr,const char* Output=nullptr,ChainMeasure::Cost* Cost=nullptr)
 {
+    const int Stride=Cost ? 120/Cost->Hz : 1;
+    bool Dirty[3]{};
+    const bool Inspect=Input && !Output;
+    const ChainMeasure::Floor Floor(Inspect ? Input : nullptr);
     const int Id[]={Player,Side,Front};
     auto Car=std::make_unique<Bodies[]>(3);
     for (int I=0;I<3;++I)
@@ -169,10 +174,27 @@ void Run(const std::string& Dir,int Gap,int Front,bool Baseline,
                 PosadkaPanels::Frame{P.X,P.Y,0.,P.Heading,P.SlideX,P.SlideY,{},0.,P.Spin} :
                 PosadkaPanels::Frame{At.X,At.Y,0.,A.Yaw,A.Vx,A.Vy,{},0.,A.YawRate};
             auto& CarBody=Car[I];
-            const bool Active=CarBody.Shell().Active();
+            using Clock=ChainMeasure::Cost::Clock;
+            const auto Start=Cost ? Clock::now():Clock::time_point{};
+            Dirty[I]|=CarBody.Shell().Active();
             CarBody.Shell().Step(Dt);
+            const auto ShellEnd=Cost ? Clock::now():Clock::time_point{};
             CarBody.Panels().Step(Dt,CarBody.Shell(),Frame);
-            if (Active) Check(CarBody.Refresh(),"field");
+            const auto PanelEnd=Cost ? Clock::now():Clock::time_point{};
+            if (Dirty[I] && (T+1)%Stride==0)
+            {
+                Check(CarBody.Refresh(),"field");
+                Dirty[I]=false;
+            }
+            if (Cost)
+            {
+                const auto End=Clock::now();
+                Cost->Soft+=Cost->Ms(Start,ShellEnd);
+                Cost->Panel+=Cost->Ms(ShellEnd,PanelEnd);
+                Cost->Field+=Cost->Ms(PanelEnd,End);
+                if (I==2 && (T+1)%Stride==0) Cost->Print(T+1,Baseline);
+            }
+            if (Inspect && !I) Floor.Sample(T+1,CarBody,Frame);
             if (Output && !I && (T==7 || T==71))
             {
                 const auto Dest=std::filesystem::path(Output)/std::to_string(T+1);
@@ -198,6 +220,7 @@ void Run(const std::string& Dir,int Gap,int Front,bool Baseline,
         const auto Fresh=Read(Car[I]);
         Check(!Car[I].Damaged() && !Car[I].Shell().Active() && !Car[I].Panels().Active() &&
               Fresh.MaxMM==0. && Fresh.Beams==0 && Fresh.Fasteners==0,"repair");
+        if (Inspect || Cost || Output) continue;
         std::cout<<Baseline<<','<<Gap<<','<<I<<','<<Id[I]<<','<<C[0].Closing<<','<<C[1].Closing<<','
                  <<Before[I].MaxMM<<','<<V.MaxMM<<','<<V.SideMM<<','<<V.NoseMM<<','
                  <<V.Beams<<','<<V.Fasteners<<','<<Fresh.MaxMM<<'\n';
@@ -213,6 +236,24 @@ try
     if (Argc==Opt+3 && std::string(Argv[Opt])=="--export")
     {
         Run(Argv[1],0,PosadkaLineup::Priora,Baseline,Argv[Opt+1],Argv[Opt+2]);
+        return 0;
+    }
+    if (Argc==Opt+2 && !Baseline && std::string(Argv[Opt])=="--floor")
+    {
+        std::cout<<"step,file,vertices,min_z_mm\n"<<std::fixed<<std::setprecision(5);
+        Run(Argv[1],0,PosadkaLineup::Priora,false,Argv[Opt+1]);
+        return 0;
+    }
+    if (Argc==Opt+1 && std::string(Argv[Opt])=="--cost")
+    {
+        std::cout<<"baseline,hz,trial,frame,soft_ms,panels_ms,grid_ms,total_ms\n"
+                 <<std::fixed<<std::setprecision(6);
+        for (int Trial=0;Trial<=5;++Trial)
+            for (int Hz:{30,60,120})
+            {
+                ChainMeasure::Cost Measure{Hz,Trial};
+                Run(Argv[1],0,PosadkaLineup::Priora,Baseline,nullptr,nullptr,&Measure);
+            }
         return 0;
     }
     if (Argc!=Opt) return 2;
