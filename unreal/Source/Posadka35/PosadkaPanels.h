@@ -180,7 +180,7 @@ struct Panel
     Vec Center{},Half{},Pivot{},Position{},Velocity{},Omega{},Kick{},HingeArm{};
     double Pitch=0,AnchorPitch=0,Rate=0,Twist=0,Quiet=0,Floor=0,Stiffness=0;
     bool Moving=false,ShortCowl=false;
-    Vec Contact{},Skid{};
+    Vec Contact{},Skid{},SeatShift{};
     std::array<Vec,120> Support{};
     int Contacts=0;
     double Grind=0;
@@ -302,7 +302,11 @@ struct Panel
         Twist=Boot ? std::clamp(P.X,-.8,.8) : Side;
         Kick=Boot ? Vec{P.X*Closing*.14,.12*Closing,-.09*Closing} :
                     Vec{Side*.09*Closing,.042*Closing,.14*N.Z*Closing};
-        if (Swinging) Kick=Reaction*(.12*Closing);
+        if (Swinging)
+        {
+            Kick=Reaction*(.12*Closing);
+            Metal.Press(P,N,Closing,Width);
+        }
         Metal.Build(Id,Center,Half,Pivot,H.Belt);
         Moving=true;
         return true;
@@ -512,6 +516,7 @@ struct Panel
     {
         if (!Axis.Mode) return (Id==3 || Id==4) ? Lamp:Axis;
         Pose R=Swing(Id,Mask());
+        if (Id>=8) R.Origin=R.Origin+SeatShift;
         // У короткого передка нижняя полка щита уходит под мотор.
         // Петли опираются на верхнюю полку. Компенсируем оседание
         // нижних узлов один раз за позу, вне повторной смены оси.
@@ -758,7 +763,7 @@ private:
     // иначе занимали бы весь стек игрового потока на Windows.
     std::vector<Panel> Parts=std::vector<Panel>(Count);
     PosadkaDamage::Field Snap[Count];
-    // Детали, сорванные на одном шаге, делят неизменную форму каркаса.
+    // Створки, разгруженные в один момент, делят исходную форму каркаса.
     // Собственные колебания листов ещё продолжаются после разрыва.
     struct Detached
     {
@@ -779,6 +784,79 @@ private:
     std::vector<Hull> Bodies;
     Frame Previous{};
     std::array<LeafTrail,5> Trails{};
+    // Пока идёт первый удар, кузов ещё прожимает металл. Для нового
+    // удара нужен последний такт до него, включая старые потёртости.
+    // Один набор позиций на машину, без копии поля на каждом шаге.
+    struct LeafFrame
+    {
+        unsigned Clear=0;
+        bool Ready=false;
+        PosadkaDamage::Field Projector;
+        std::vector<Vec> Points;
+    } LastSeat;
+    void Remember(const PosadkaSoft::Body& Shell)
+    {
+        LastSeat.Clear=0;
+        for (int I=8;I<Count;++I)
+        {
+            auto& Part=Parts[I];
+            if (Part.Axis.Mode!=1 || !Part.Joint[0].Broken) continue;
+            auto& Field=LastSeat.Projector;
+            if (!LastSeat.Ready)
+            {
+                if (!Field.Init(Shell.Rest())) return;
+                Field.CopyScratches(Wear);
+                LastSeat.Ready=true;
+            }
+            const auto R=Part.Swing(I,Part.Mask());
+            // Крышка вращается вокруг закреплённой поперечной оси
+            // у стекла или крыши. Боковые двери следуют за стойкой.
+            if (I!=12)
+            {
+                // Обе площадки задают перенос листа целиком. Компенсируем
+                // поворот вокруг исходных осей при смещении стоек. Не тянем
+                // свободную кромку вглубь вслед за сминающимся проёмом.
+                Point Sites[2],Body[2];
+                for (int J=0;J<2;++J)
+                {
+                    const auto V=Part.Joint[J+1].At;
+                    Sites[J]={100.*V.Z,-100.*V.X,100.*V.Y};
+                }
+                if (!Field.SampleStruts(Shell.Positions(),Sites,Body)) return;
+                int Pins=0;
+                Vec Shift{};
+                const auto Local=[](Point P){return Vec{-P.Y,P.Z,P.X}*.01;};
+                for (int J=0;J<2;++J)
+                {
+                    if (Part.Joint[J+1].Broken) continue;
+                    const auto Pad=Free[I].Source ? Free[I].Source->At(Sites[J]):Body[J];
+                    Shift=Shift+Local(Sites[J]+Body[J])-R.Origin-R.Apply(Local(Sites[J]+Pad));
+                    ++Pins;
+                }
+                if (Pins) Part.SeatShift=Shift*(1./Pins);
+            }
+            if (Free[I].Source) continue;
+            const Vec Latch=Part.Joint[0].At;
+            const Vec Travel=R.Origin+R.Apply(Latch)-Latch;
+            // Язычок вышел за толщину листа с отбортовкой.
+            if (Travel.Squared()>.15*.15) LastSeat.Clear|=1u<<I;
+        }
+        if (!LastSeat.Clear) return;
+        LastSeat.Points=Shell.Positions();
+    }
+    void Isolate(unsigned Mask)
+    {
+        Mask&=LastSeat.Clear;
+        if (!Mask) return;
+        auto& Original=LastSeat.Projector;
+        Original.Texels.resize(4*PosadkaDamage::Field::Band);
+        if (!Original.Update(LastSeat.Points)) return;
+        auto Saved=std::make_shared<PosadkaDamage::Field>();
+        Saved->Texels=std::move(Original.Texels);
+        for (int I=8;I<Count;++I)
+            if (Mask&(1u<<I)) Free[I].Source=Saved;
+        LastSeat.Clear&=~Mask;
+    }
     void SweepLeaves(const Scene& World,const Frame& F,double Dt)
     {
         const auto Back=[&](Vec N)
@@ -801,7 +879,9 @@ private:
             const auto Place=[&](Vec V){return F.Place()+Turn(F.Bank.Origin+F.Bank.Apply(BodyPoint(V)),-F.Yaw);};
             const auto Strike=[&](Vec V,Vec N,double Speed)
             {
-                return Part.HitClosure(ModelId,I,BodyPoint(V),N,Speed,.045);
+                if (!Part.HitClosure(ModelId,I,BodyPoint(V),N,Speed,.045)) return false;
+                Isolate(1u<<I);
+                return true;
             };
             const Vec C=Part.Center,B=Part.Half;
             const double Edge=C.Z-B.Z+.032;
@@ -996,6 +1076,7 @@ public:
         Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
         Age=0.;
         Trails={};
+        LastSeat={};
     }
     unsigned RestingOn(int I) const { return Parts[I].RestingOn; }
     bool HasDebris() const { return !Bodies.empty(); }
@@ -1015,7 +1096,9 @@ public:
     void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;
+        Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
+        if (LastSeat.Ready) LastSeat.Projector.CopyScratches(Wear);
         for(int I=0;I<Count;++I)
         {
             if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
@@ -1092,7 +1175,13 @@ public:
                 auto& Part=Parts[I];
                 if (!Part.Moving) continue;
                 const bool Attached=Part.Axis.Mode<2;
-                if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,!Attached);
+                // После выхода замка лист продолжает колебаться, но уже
+                // не прижат всей плоскостью к решётке закрытого проёма.
+                auto& Loose=Free[I];
+                // После затухания первого удара лист оседает сам.
+                // Объёмный снимок нужен только при следующем контакте.
+                const bool Clear=(LastSeat.Clear&(1u<<I)) && !Shell.Active();
+                if (Snap[I].Texels.empty()) Part.Metal.Step(Shell,StepTime,!Attached || Loose.Source || Clear);
                 const bool Brittle=Attached && I>=3 && I<=5;
                 const int Before=Brittle ? Part.Mask() : 0;
                 Part.Step(I,StepTime,Shell,F,World);
@@ -1111,23 +1200,25 @@ public:
                         Fragments.Break(I,J,Origin,Place({0,0,1}),Place({0,1,0}),Velocity,M.Speed,F.Z);
                     }
                 }
-                if (!World || !Attached || Part.Axis.Mode<2) continue;
+                if (!Attached || Part.Axis.Mode<2) continue;
+                if (Loose.Source) Loose.Remaining=.115-Age;
+                if (!World) continue;
                 auto Skin=World->Skin(I);
                 if (Skin.empty()) continue;
                 if (!HasLive(I)) Part.Fit(Skin,nullptr);
                 else
                 {
-                    auto& Loose=Free[I];
                     Loose.Skin=std::move(Skin);
-                    if (!CaptureField(I,Shell,Capture)) return;
+                    if (!Loose.Source && !CaptureField(I,Shell,Capture)) return;
                     PosadkaDamage::Field First;
-                    if (BuildLive(I,*Capture,First)) Part.Fit(Loose.Skin,&First);
+                    if (BuildLive(I,*Loose.Source,First)) Part.Fit(Loose.Skin,&First);
                 }
             }
             Fragments.Step(StepTime,World);
             if (World) Interact(Shell,F,StepTime,!World->Flat(),CheckRest && !K);
             Observe(K,N);
         }
+        Remember(Shell);
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
@@ -1224,14 +1315,24 @@ private:
         return true;
     }
     static PosadkaDamage::Point BendSheet(const Panel& Part,PosadkaDamage::Point P,PosadkaDamage::Point Base,
-                                          const Sheet::Offsets* Cached=nullptr)
+                                          const Sheet::Offsets* Cached=nullptr,bool Leaf=false)
     {
         const Vec Q={-.01*P.Y,.01*P.Z,.01*P.X};
         double Weight=1.;
         for (const auto& Bolt:Part.Joint)
         {
             if (Bolt.Broken || Bolt.Limit<=0.) continue;
-            const double T=std::clamp((Q-Bolt.At).Squared()/(.16*.16),0.,1.);
+            auto Span=Q-Bolt.At;
+            // В точке петли GPU смешивает восемь соседних узлов. Если
+            // гасить изгиб только в центре, свободный лист уводит болт.
+            if (Leaf && &Bolt!=&Part.Joint[0])
+            {
+                using Grid=PosadkaDamage::Field;
+                Span={std::max(0.,std::abs(Span.X)-2./(Grid::Depth-1)),
+                      std::max(0.,std::abs(Span.Y)-1.7/(Grid::Height-1)),
+                      std::max(0.,std::abs(Span.Z)-4.5/(Grid::Width-1))};
+            }
+            const double T=std::clamp(Span.Squared()/(.16*.16),0.,1.);
             Weight=std::min(Weight,T*(2.-T));
         }
         const Vec V=Part.Metal.Correction(Q,!Part.Axis.Mode,Cached)*(100.*Weight);
@@ -1595,7 +1696,7 @@ private:
     Point Surface(int I,const Contact& Fit,Point P,Point Base,
                   const Sheet::Offsets* Local=nullptr,const Sheet::Offsets* CoverOffsets=nullptr) const
     {
-        auto D=BendSheet(Parts[I],P,Base,Local);
+        auto D=BendSheet(Parts[I],P,Base,Local,I>=8);
         if (I==1)
         {
             D=Bracket(Fit,P,D);

@@ -74,6 +74,23 @@ public:
             if (Id>=8 && Y>=2 && (X==0||X==A-1)) Join(I,I-2*A);
         }
     }
+    // Удар о кромку на петлях возбуждает только ближайшие узлы
+    // собственной штамповки. Не передаём вмятину в закрытый проём.
+    void Press(Vec At,Vec Direction,double Speed,double Width)
+    {
+        if (!Used || Kind<8) return;
+        const double Radius=.24+std::min(.25,Width);
+        for (int K=0;K<A*B;++K)
+        {
+            auto& N=Nodes[K];
+            const double D=(N.Rest-At).Squared()/(Radius*Radius);
+            if (D>=1.) continue;
+            const Vec Face=Out(K);
+            const double Into=Direction.Dot(Face);
+            const double Response=std::min(3.6,.18*Speed)*(1.-D)*(1.-D);
+            N.V=N.V+(Face*(.8*Into)+Direction*.2)*Response;
+        }
+    }
     void Step(const PosadkaSoft::Body& Shell,double Dt,bool Free)
     {
         if (!Used) return;
