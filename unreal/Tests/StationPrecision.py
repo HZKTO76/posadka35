@@ -52,7 +52,7 @@ def main(opt):
     opt.out.mkdir(exist_ok=True,parents=True)
     world=json.loads((DATA/'runtime/world.json').read_bytes())
     materials=json.loads((DATA/'materials.json').read_bytes())
-    expected=56293 if opt.door else 53397 if opt.forecourt else 53061
+    expected=58269 if opt.awning else 56293 if opt.door else 53397 if opt.forecourt else 53061
     report=list(audit(root,expected,0,materials))
     write(opt.out/'StationPrecision.csv','mesh stage nanite_eligible region faces precision step_mm rule '
           'zero_area reversed max_drift_mm bits_x bits_y bits_z largest_x largest_y largest_z',report)
@@ -71,6 +71,7 @@ if __name__=='__main__':
     cli.add_argument('--joint',type=Path,default=Path('Saved/Platform/Line/Joint'))
     cli.add_argument('--out',type=Path,default=Path('Saved/RailSection'))
     stage=cli.add_mutually_exclusive_group()
+    stage.add_argument("--awning",action="store_true",help="after the sloped roof and supports")
     stage.add_argument("--door",action="store_true",help="after the town entrance door")
     stage.add_argument("--forecourt",action="store_true",help="include the 336 additional city stair faces")
     main(cli.parse_args())
