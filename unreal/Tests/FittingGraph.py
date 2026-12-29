@@ -30,7 +30,7 @@ class FittingGraph(unittest.TestCase):
             else:
                 self.assertIs(mask.cls, fixture.ue.MaterialExpressionConstant)
                 self.assertEqual(mask.r, 0.)
-            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel")
+            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel", "PatchRebound")
             for i, key in enumerate(patch, 20):
                 param = contact.inputs[key][0]
                 if slot == "StockTyre":
