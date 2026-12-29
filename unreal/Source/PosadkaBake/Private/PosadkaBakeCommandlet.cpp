@@ -13,6 +13,7 @@
 #include "P35Goal.h"
 #include "P35Sever.h"
 #include "P35Mir.h"
+#include "P35SquareEdges.h"
 #include "P35Kubena.h"
 #include "P35StreamFit.h"
 #include "P35Spruce.h"
@@ -584,6 +585,12 @@ static bool Bake(const FString& File,int32& SplitCount)
     if (TileName=="detail_14" && !Sever::Prepare(TileName,FieldInput,Sections,SignStorage))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the sports centre sign and its supports"),*Name);
+        return false;
+    }
+    SquareEdges::Storage EdgeStorage;
+    if (TileName=="city_15" && !SquareEdges::Prepare(TileName,FieldInput,Sections,EdgeStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review square paving edges and terrain profiles"),*Name);
         return false;
     }
     if (Fence::Count(TileName))
