@@ -105,7 +105,7 @@ inline bool Resolve(PosadkaDrive::State& Drive,int Model,XY Origin,PosadkaTraffi
     const XY RA=At-A.Center,RB=At-B.Center;
     const double ArmA=RA.Cross(N),ArmB=RB.Cross(N);
     const XY VA{Drive.Vx,Drive.Vy};
-    const XY VB=P.Wreck ? XY{P.SlideX,P.SlideY} : B.Forward*P.Speed;
+    const XY VB=P.Wreck ? XY{P.SlideX,P.SlideY} : B.Forward*P.SignedSpeed();
     const double V=(VA-VB).Dot(N)+ArmA*Drive.YawRate-ArmB*P.Spin;
     const double Slide=(VB-VA).Dot(T)+RB.Cross(T)*P.Spin-RA.Cross(T)*Drive.YawRate;
     if (!(V>1.e-8)) return false;

@@ -493,17 +493,31 @@ struct Panel
             Vec Pin;
             for(int J=0;J<4;++J) if(!(Bits&(1<<J))) { Pin=Pin+Joint[J].At; ++Held; }
             if(Held) Pin=Pin*(1./Held); else Pin=(Id==3 || Id==4) ? Pivot:Center;
+            double Sag=Angle;
             if (Id>=6)
             {
+                // От передней пары остались пустые отверстия, задняя
+                // пара у стойки ещё держит лист. Свободный поворот — лишь
+                // вокруг вертикали. Поперечный ограничен податливостью
+                // кронштейнов, включая общее оседание. Для каждого болта
+                // смещение ограничено сверху суммой дуги и переноса.
+                if (Bits==0b1010)
+                {
+                    const double Arm=.5*Norm(Joint[2].At-Joint[0].At);
+                    const double Limit=std::min(Joint[0].Limit,Joint[2].Limit)/(.55*Arm+.054);
+                    const double Excess=std::abs(Angle)-.25*Limit;
+                    if (Excess>0.)
+                        Sag=std::copysign(.25*Limit+Excess/(1.+Excess/(.05*Limit)),Angle);
+                }
                 R.Spin({0,1,0},Twist*Angle*1.14);
-                R.Spin({1,0,0},.55*Angle);
+                R.Spin({1,0,0},.55*Sag);
             }
             else
             {
                 R.Spin({0,0,1},Angle*std::clamp(Pin.X*2.,-1.,1.));
                 R.Spin({1,0,0},(Id==2?-1.:1.)*.68*Angle);
             }
-            R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Angle,0};
+            R.Origin=Pin-R.Apply(Pin)+Vec{0,-.054*Sag,0};
         }
         PosadkaLampPose::Compose(R,Axis);
         return R;

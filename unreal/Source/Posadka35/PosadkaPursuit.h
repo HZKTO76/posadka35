@@ -458,7 +458,8 @@ private:
                     Goal=std::min(Goal,10.-2.*Wet);
                     return;
                 }
-                Follow(AheadBy-(B.Car.Wreck || B.Car.Speed<1. ? 13. : 6.),B.Car.Speed*std::cos(P.Heading-B.Car.Heading));
+                const auto Velocity=PosadkaTraffic::Body(B.Car);
+                Follow(AheadBy-(B.Car.Wreck || B.Car.Speed<1. ? 13. : 6.),Velocity.Vx*C+Velocity.Vy*S);
             };
             for(const auto& B:Traffic.Slots) WatchCar(B);
             for(const auto& B:Units) WatchCar(B);
@@ -501,7 +502,8 @@ private:
             const double Accel=Spec.Launch*(1.-.27*Wet)*std::max(.18,1.-.86*P.Speed/Spec.Maximum);
             Q.Speed+=std::clamp(Goal-P.Speed,-Decel*Dt,Accel*Dt);
             Q.Brake=Q.Speed<P.Speed-.01;
-            const double Signed=A.Reverse>0. ? -Q.Speed : Q.Speed;
+            Q.ReverseMotion=A.Reverse>0.;
+            const double Signed=Q.SignedSpeed();
             const double MaxYaw=std::min(1.25,Grip/std::max(Q.Speed,1.));
             Q.Heading+=std::clamp(Signed*std::tan(Q.Steer)/Spec.Wheelbase,-MaxYaw,MaxYaw)*Dt;
             Q.X+=Signed*std::cos(Q.Heading)*Dt;
@@ -522,10 +524,16 @@ private:
         {
             P.Brake=true;
             P.Speed=P.Spin=P.SlideX=P.SlideY=0.;
+            P.ReverseMotion=false;
         }
         else
         {
-            Q.Distance+=Q.Speed*Dt;
+            if (P.Wreck)
+            {
+                const double Mid=.5*(P.Heading+Q.Heading);
+                Q.Distance+=(Q.X-P.X)*std::cos(Mid)+(Q.Y-P.Y)*std::sin(Mid);
+            }
+            else Q.Distance+=Q.SignedSpeed()*Dt;
             P=Q;
             if (!P.Wreck && !Walker && Sq(P.X-Player.X,P.Y-Player.Y)<49. && Scene.Impact) Scene.Impact(Scene.Context,I,P);
         }
