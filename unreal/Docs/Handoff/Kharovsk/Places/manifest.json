@@ -1,0 +1,161 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    417.5392370327853,
+    325.2302861914561,
+    0.0
+  ],
+  "basis": [
+    [
+      -0.9879397270013122,
+      -0.15483893506664503,
+      0.0
+    ],
+    [
+      -0.15483893506664503,
+      0.9879397270013122,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "Station": {
+      "eye": [
+        -8.15,
+        -5.72,
+        3.04
+      ],
+      "target": [
+        -0.5,
+        31.0,
+        2.56
+      ],
+      "lens_mm": 25.0,
+      "ortho_width_m": 0.0
+    }
+  },
+  "triangles": 483619,
+  "meshes": {
+    "city_39": {
+      "sha256": "8084fc95cd307bb4bec4253a7943b699a734fb56619294d1e95ca9cd392ddb21",
+      "instances": 1,
+      "triangles": 22369
+    },
+    "detail_39": {
+      "sha256": "0c62baa468372e0771698fd104a1404ca0bcf1e4b4a91724bb4e9e887be2f24c",
+      "instances": 1,
+      "triangles": 91912
+    },
+    "city_40": {
+      "sha256": "8c31b9759f756e91834db92a8fa3775a425d3044d522aaea1f944f8e3861a2da",
+      "instances": 1,
+      "triangles": 8881
+    },
+    "detail_40": {
+      "sha256": "484f0e5b201d26200f9febc427722ea9f7c1ed173d9bf31d8562185d4dffb7b2",
+      "instances": 1,
+      "triangles": 15378
+    },
+    "city_54": {
+      "sha256": "626f8791a41b31977bd1bc3acabddd5b2ae351a2427be4d8c48f823a89327bd8",
+      "instances": 1,
+      "triangles": 16093
+    },
+    "detail_54": {
+      "sha256": "13e97836effe3c9e3f55d87bb744fb5ceed833ecd99352ad4ecb7e8bfb66b6eb",
+      "instances": 1,
+      "triangles": 82418
+    },
+    "city_55": {
+      "sha256": "6d84bfeb1658c890474952d44b4c7f359c9c73111393ded466a8dbebc8525b97",
+      "instances": 1,
+      "triangles": 7534
+    },
+    "detail_55": {
+      "sha256": "73441f58a08bb16e77d547edd932dba6c9b6d62c94808ef6c14f230d0614dd53",
+      "instances": 1,
+      "triangles": 28093
+    },
+    "nature_0": {
+      "sha256": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+      "instances": 20,
+      "triangles": 1440
+    },
+    "nature_1": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 10,
+      "triangles": 720
+    },
+    "nature_2": {
+      "sha256": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+      "instances": 2,
+      "triangles": 12
+    },
+    "nature_3": {
+      "sha256": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+      "instances": 7,
+      "triangles": 42
+    },
+    "nature_5": {
+      "sha256": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+      "instances": 9,
+      "triangles": 14589
+    },
+    "nature_6": {
+      "sha256": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+      "instances": 14,
+      "triangles": 22694
+    },
+    "nature_9": {
+      "sha256": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+      "instances": 3,
+      "triangles": 32628
+    },
+    "nature_8": {
+      "sha256": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+      "instances": 9,
+      "triangles": 97200
+    },
+    "nature_7": {
+      "sha256": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+      "instances": 6,
+      "triangles": 9726
+    },
+    "nature_10": {
+      "sha256": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+      "instances": 3,
+      "triangles": 31818
+    },
+    "nature_12": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 1,
+      "triangles": 72
+    }
+  },
+  "grass_limit_m": 0,
+  "tree_limit_m": 125.0,
+  "width": 1280,
+  "samples": 64,
+  "seed": 205,
+  "sky": "Nishita 22 degrees, rotation 230, strength 0.26",
+  "sun": [
+    -0.72,
+    0.69,
+    -0.4
+  ],
+  "sun_strength": 4.5,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.17,
+  "sun_angle": 1.1,
+  "sun_rgb": [
+    1.0,
+    0.812,
+    0.604
+  ],
+  "sites_sha256": "b14eb1460aca677b6906737f2e95fc488cdd3bae9e3051ea8903ea100da923b6"
+}
