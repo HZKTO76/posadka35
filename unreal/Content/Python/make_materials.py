@@ -1104,8 +1104,9 @@ GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
                "mudBase": "MudMap", "mudNormal": "MudNormal"}
 PITCH_MAPS = {key: "Pitch" + key for key in ("GrassBase", "GrassNormal", "TrackBase", "TrackNormal", "Layout")}
 KUBENA_MAPS = {"flow": "KubenaFlow", "depth": "KubenaDepth"}
+BALLAST_MAPS = {key: "Ballast" + key for key in ("Base", "Normal")}
 PLATFORM_MAPS = {key: "Platform" + key for key in ("Base", "Normal", "Runs")}
-LANDSCAPE_MAPS = {"Platform": PLATFORM_MAPS, "Kubena": KUBENA_MAPS, "Pitch": PITCH_MAPS, "Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
+LANDSCAPE_MAPS = {"Ballast": BALLAST_MAPS, "Platform": PLATFORM_MAPS, "Kubena": KUBENA_MAPS, "Pitch": PITCH_MAPS, "Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
                   "Spruce": {"base": "BaseMap"}}
 SPRUCE_MODELS = ("nature_8", "nature_9", "nature_10")
 
@@ -1894,9 +1895,11 @@ RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
 def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False,
-                    fence=False, pitch=False, kubena=False, platform=False):
+                    fence=False, pitch=False, kubena=False, platform=False, ballast=False):
     folder = HERO + "/Textures" if hero else TEXTURES
-    if platform:
+    if ballast:
+        files = [source / (name + ".png") for name in BALLAST_MAPS.values()]
+    elif platform:
         files = [source / (name + ".png") for name in PLATFORM_MAPS.values()]
     elif kubena:
         files = [source / (name + ".png") for name in KUBENA_MAPS.values()]
@@ -1916,7 +1919,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         files = [file for file in files if file.stem in required]
     if not files:
         raise FileNotFoundError(f"Нет PNG для импорта в {source}")
-    if not hero and not workshop and not fence and not pitch and not kubena and not platform:
+    if not hero and not workshop and not fence and not pitch and not kubena and not platform and not ballast:
         # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
         files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
     if forest:
@@ -1955,13 +1958,13 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                     struct.unpack_from(">IIBB", data, 16) != (w, 1024, 8, channels)):
                 raise ValueError(f"{name} — ожидается PNG {w}×1024, тип {channels}")
             preset = "kubena-bc7-v1-"
-        if platform:
+        if platform or ballast:
             w, h = (2048, 256) if name == "PlatformRuns" else (1024, 1024)
-            channels = 6 if name == "PlatformBase" else 2
+            channels = 6 if name.endswith("Base") else 2
             if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
                     struct.unpack_from(">IIBB", data, 16) != (w, h, 8, channels)):
                 raise ValueError(f"{name} — ожидается PNG {w}×{h}, тип {channels}")
-            preset = "platform-bc-v1-"
+            preset = "ballast-bc-v1-" if ballast else "platform-bc-v1-"
         if pitch:
             w, h = (4096, 2048) if name == "PitchLayout" else (1024, 1024)
             channels = 2 if name.endswith("Normal") else 6
@@ -2027,7 +2030,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             raise RuntimeError(f"Не удалось импортировать {expected}")
         texture = imported[0]
         normal = name.endswith("_n") if hero or workshop else name.startswith("n_")
-        if pitch or platform:
+        if pitch or platform or ballast:
             normal = name.endswith("Normal")
         if fence:
             normal = name == "FenceNormal"
@@ -2055,7 +2058,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             configure(texture, srgb=False, flip_green_channel=False, compression_settings=compression.TC_BC7,
                       address_x=mode, address_y=mode, mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       do_scale_mips_for_alpha_coverage=False, lod_bias=0)
-        elif pitch or platform:
+        elif pitch or platform or ballast:
             # Ground maps are already DirectX. RGBA layout is linear, no gamma or alpha coverage.
             mode = ue.TextureAddress.TA_CLAMP if name == "PitchLayout" else ue.TextureAddress.TA_WRAP
             configure(texture, srgb=name.endswith("Base"), flip_green_channel=False,
@@ -3534,6 +3537,30 @@ def build_pitch(source, rows, tools, weather, refresh):
     ue.log("POSADKA_PITCH_OK instances=1")
 
 
+BALLAST = r"""
+// The source planar mapping repeats at 0.31 cycles per physical metre.
+float2 p = UV0 / .31;
+float2 q = float2(-p.y,p.x)*.843 + float2(.38,.17);
+float4 a = Texture2DSample(BallastBase,BallastBaseSampler,p);
+float4 b = Texture2DSample(BallastBase,BallastBaseSampler,q);
+float2 n = Texture2DSample(BallastNormal,BallastNormalSampler,p).rg*2.-1.;
+float2 m = Texture2DSample(BallastNormal,BallastNormalSampler,q).rg*2.-1.;
+// Low frequencies vary the blend over a few metres. Rotate the slope back
+// into the UV basis before mixing. Do not rotate the normal's Z component.
+float patchA = sin(dot(p,float2(.73,1.31)));
+float patchB = sin(dot(p,float2(-1.63,.89))+.72*patchA);
+float mixRock = smoothstep(-.47,.47,patchA+.82*patchB);
+float4 stone = lerp(a,b,mixRock);
+float wet = saturate(Wetness*(.84+.055*patchB+.24*(stone.a-.8)));
+float dry = saturate(stone.a*SourceRough);
+BallastRough = clamp(lerp(dry,.12+.32*dry,wet),.17,.98);
+float2 xy = lerp(n,float2(m.y,-m.x),mixRock)*(1.-.27*wet);
+BallastNormalTS = normalize(float3(xy,sqrt(max(.012,1.-dot(xy,xy)))));
+float3 tint = Tint.rgb / float3(.67058824,.67843137,.69803922);
+return saturate(stone.rgb*tint*(1.+.066*patchB)*(1.-.41*wet));
+"""
+
+
 PLATFORM = r"""
 // UV0 in metres. Independent stain scales break up repetitions along the platform.
 float tone = saturate(Tint.r);
@@ -3575,8 +3602,35 @@ def build_platform(source, rows, tools, weather, refresh):
         raise ValueError("city_39 — проверьте исходное покрытие и разметку перрона")
     textures = import_textures(source.parent / "Python/Platform", tools, platform=True)
     row = dict(rows[70], roughness=1., **PLATFORM_MAPS)
-    name = "M_Platform"
-    stamp = "platform-v1-" + hashlib.sha256(PLATFORM.encode()).hexdigest()
+    station_material("Platform", row, PLATFORM_MAPS, PLATFORM, "Platform concrete, worn stripe and wet asphalt",
+                     textures, tools, weather, refresh)
+    ue.log("POSADKA_PLATFORM_OK instances=1")
+
+
+def build_ballast(source, rows, tools, weather, refresh):
+    paths = [source / "meshes" / f"city_{tile}.p35" for tile in (39, 40)]
+    paths = [p for p in paths if p.exists()]
+    if not paths:
+        return
+    # Use the same fallback as outdoor_indices for exports without surface roles.
+    marked = any("roadSurface" in row for row in rows)
+    for path in paths:
+        if 75 not in mesh_indices(path, rows):
+            raise ValueError(f"{path.stem} — отсутствует секция насыпи")
+        row = rows[75]
+        role = row.get("roadSurface") if marked else LEGACY_ROADS.get((row["base"], row["normal"]))
+        if row["type"] != "Surface" or role != "dirt":
+            raise ValueError(f"{path.stem} — проверьте исходный материал насыпи")
+    textures = import_textures(source.parent / "Python/Ballast", tools, ballast=True)
+    row = dict(rows[75], roughness=1., **BALLAST_MAPS)
+    station_material("Ballast", row, BALLAST_MAPS, BALLAST, "Crushed railway stone and rain",
+                     textures, tools, weather, refresh)
+    ue.log("POSADKA_BALLAST_OK instances=1")
+
+
+def station_material(surface, row, maps, code, description, textures, tools, weather, refresh):
+    name = "M_" + surface
+    stamp = surface.lower() + "-v1-" + hashlib.sha256(code.encode()).hexdigest()
     parent = generated(f"{MATERIALS}/{name}", ue.Material)
     if not parent or refresh or ASSETS.get_metadata_tag(parent, STAMP) != stamp:
         if parent:
@@ -3595,27 +3649,27 @@ def build_platform(source, rows, tools, weather, refresh):
                     Wetness=node(ue.MaterialExpressionCollectionParameter, -1340, -590,
                                  collection=weather, parameter_name="RoadWetness"))
         pins["Tint"] = node(ue.MaterialExpressionVertexColor, -1340, -1190)
-        for i, key in enumerate(PLATFORM_MAPS.values()):
+        for i, key in enumerate(maps.values()):
             kind = sampler.SAMPLERTYPE_NORMAL if key.endswith("Normal") else sampler.SAMPLERTYPE_COLOR
             if key == "PlatformRuns":
                 kind = sampler.SAMPLERTYPE_LINEAR_COLOR
             pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1340, -360+i*310,
                              parameter_name=key, texture=textures[key], sampler_type=kind)
-        finish = node(ue.MaterialExpressionCustom, -610, -380, description="Platform concrete, worn stripe and wet asphalt",
-                      code=PLATFORM, inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
+        finish = node(ue.MaterialExpressionCustom, -610, -380, description=description,
+                      code=code, inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
                       output_type=channel.CMOT_FLOAT3,
                       additional_outputs=[configure(ue.CustomOutput(), output_name=k, output_type=width)
-                                          for k, width in (("PlatformRough", channel.CMOT_FLOAT1),
-                                                           ("PlatformNormalTS", channel.CMOT_FLOAT3))])
+                                          for k, width in ((surface + "Rough", channel.CMOT_FLOAT1),
+                                                           (surface + "NormalTS", channel.CMOT_FLOAT3))])
         for key, value in pins.items():
             connect(value, finish, key)
         output(finish, prop.MP_BASE_COLOR)
-        output(finish, prop.MP_ROUGHNESS, "PlatformRough")
-        output(finish, prop.MP_NORMAL, "PlatformNormalTS")
+        output(finish, prop.MP_ROUGHNESS, surface + "Rough")
+        output(finish, prop.MP_NORMAL, surface + "NormalTS")
         GRAPH.recompile_material(parent)
         save(parent, stamp)
-    build_instance("Platform", row, parent, textures, tools, landscape="Platform")
-    ue.log("POSADKA_PLATFORM_OK instances=1")
+    build_instance(surface, row, parent, textures, tools, landscape=surface)
+
 
 
 FENCE = """
@@ -3816,6 +3870,7 @@ def main():
     build_fence(source, rows, tools, weather, refresh)
     build_pitch(source, rows, tools, weather, refresh)
     build_platform(source, rows, tools, weather, refresh)
+    build_ballast(source, rows, tools, weather, refresh)
     build_kubena(source, rows, tools, weather, refresh)
     if spruce:
         build_spruce_bark(source, rows, textures, tools, weather, refresh)
