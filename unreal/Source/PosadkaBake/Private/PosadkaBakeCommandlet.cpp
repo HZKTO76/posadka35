@@ -21,6 +21,7 @@
 #include "P35Platform.h"
 #include "P35Forecourt.h"
 #include "P35ForecourtWest.h"
+#include "P35TownDoor.h"
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
 #include "P35Catenary.h"
@@ -263,6 +264,13 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         std::vector<FVertex> StreetBuffer;
         std::vector<uint32_t> StreetIndices;
         FSection Prepared = StreetLayout.Prepare(TCHAR_TO_UTF8(*Name), S, StreetBuffer, StreetIndices);
+        // The street pass splits 54 edges in MI66. Use its final corner order.
+        Platform::Part DoorStorage;
+        if (Name==TEXT("city_39") && !TownDoor::Prepare(PartName, Sections, static_cast<unsigned>(I), Prepared, DoorStorage))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: review door after street normal processing"),*Name);
+            return false;
+        }
         FRefinedSection Flex;
         if (bPressedTyre || (bStockWheel && I==1))
         {

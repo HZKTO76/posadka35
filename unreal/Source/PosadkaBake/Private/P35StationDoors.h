@@ -36,7 +36,7 @@ struct Writer
     std::vector<uint32_t>& I;
     FVertex A;
     double Dx,Dy;
-    uint32_t Base,Used=0;
+    uint32_t Base,Used=0,Capacity=24;
 
     FVertex Vertex(Point P,Point N,double U,double W,uint8_t Shade) const
     {
@@ -51,14 +51,14 @@ struct Writer
         I.insert(I.end(),{A0,A1,A2,A0,A2,A3});
     }
 
-    // Each old frame and pull had exactly six quads. Keep their slots
+    // Each trackside frame and pull had six quads. Keep the source slots
     // occupied so no downstream vertex or face ranges need renumbering.
     void Flat(Point P,Point Q,Point R,Point S,uint8_t Shade)
     {
         const Point N=(R-P).Cross(Q-P);
         const double U=(Q-P).Length(),W=(S-P).Length();
-        const uint32_t Start=Used<24 ? Base+Used : uint32_t(V.size());
-        if (Used>=24)
+        const uint32_t Start=Used<Capacity ? Base+Used : uint32_t(V.size());
+        if (Used>=Capacity)
         {
             V.resize(Start+4);
             Quad(Start,Start+1,Start+2,Start+3);
@@ -217,10 +217,10 @@ struct Writer
         Sweep(Path,16,184,Mirror);
     }
 
-    void Hinges()
+    void Hinges(double Right=1291.,double Upper=1676.)
     {
-        for (double X:{59.,1291.})
-        for (double Z:{230.,953.,1676.})
+        for (double X:{59.,Right})
+        for (double Z:{230.,(230.+Upper)*.5,Upper})
         {
             const Rect Pad{X-23,Z-41,X+23,Z+41,72};
             Band(Pad.Inset(0,68),Pad,140);
