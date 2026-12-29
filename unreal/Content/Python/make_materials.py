@@ -486,6 +486,24 @@ float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 // to zero at both ends of the band. Leave the bead and the section
 // through the axle used by PosadkaTyreSeat at their original height.
 float gapCM = bottom-floorCM+relief;
+// A partial R13 split still carries its tread. The 28.48 cm mesh
+// extends 4 mm beyond the nominal rolling radius. Move the chord
+// before rounding the shoulder, leaving the sidewall bulge, bead
+// and the fully parted casing on their original paths.
+if (road.Heel && !road.Trail && PatchWeight > 0. && widest > 0. && widest < 1.)
+{
+    float radiusScale = max(.5,length(road.N.xz));
+    float extra = max(0.,28.48-DropCM-road.Height/radiusScale);
+    // Keep 4.4 mm above the flange including the bevel and a margin
+    // for the transition. Round the limit over half a millimetre.
+    float limit = max(0.,min(.50,floorCM-FlangeCM-.44));
+    float gain = smoothstep(.05,.25,PatchWeight)*smoothstep(0.,.06,DropCM)
+               * (1.-smoothstep(.65,1.,widest));
+    float ease = saturate(1.-abs(extra-limit)/.05);
+    gapCM += gain*max(0.,min(extra,limit)-.0125*ease*ease)
+              * smoothstep(0.,.05,extra)*smoothstep(0.,.08,limit);
+}
+
 float widthCM = max(.0001,min(3.5,.9*DropCM));
 float rolling = saturate(1.-abs(gapCM)/widthCM);
 rolling *= rolling;
