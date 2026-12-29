@@ -8,6 +8,7 @@
 #include "P35Porches.h"
 #include "P35NorthRoad.h"
 #include "P35NorthEnd.h"
+#include "P35Fence.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
@@ -107,6 +108,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
 
     // У цельных кузовов руль уже отделён. Во всех остальных секциях, включая
     // стекло и оптику, оставляем исходные имена слотов, но используем поле удара.
+    const bool bFence=Name==TEXT("fence_15") || Name==TEXT("fence_34");
+    if (bFence && (Sections.size()!=1 || Sections.front().Material!=79)) return false;
     const bool bPanel = Name.StartsWith(TEXT("panel_"));
     // Эти шины с клеймом отделены от штамповки. Просадку пятна контакта
     // передаёт FitTyre через Custom Primitive Data. Изгиб металла задан отдельно.
@@ -134,6 +137,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             (bStockWheel || (bMounted && Materials.Num()==2)) ? FString(TEXT("MI_StockWheel")) :
             // Только эти три модели кодируют ширину развёртки ветки в альфе.
             SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
+            bFence ? FString(TEXT("MI_Fence")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
@@ -328,6 +332,12 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // UE 5.6 использует резервный меш Nanite для коллизий. Не упрощаем эту сетку.
     FMeshNaniteSettings& Nanite = Mesh->NaniteSettings;
     Nanite.bEnabled = !Deform && !bCuttable && bOpaque && NumCorners >= 3 * 50000 && Materials.Num() <= 64;
+    if (bFence)
+    {
+        // На шаге 1,25 мм пропадают шайбы и торцы стали толщиной 0,7 мм.
+        if (!Nanite.bEnabled) return false;
+        Nanite.PositionPrecision=7;
+    }
     // Кч4-276. На более грубой сетке теряются тонкие фаски и крепления.
     // Шаг 2^-5 см проверен на всей плитке и её границах в CityPrecision.
     if (Nanite.bEnabled && Name==TEXT("city_18")) Nanite.PositionPrecision=5;
@@ -374,7 +384,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: incomplete factory brake LOD"),*Name);
         return false;
     }
-    if ((bCity || bPanel || BrakeLOD) && Mesh->GetNumTriangles(0) != NumCorners / 3)
+    if ((bCity || bPanel || BrakeLOD || bFence) && Mesh->GetNumTriangles(0) != NumCorners / 3)
     {
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: lost triangles: %d of %d"),
                *Name, Mesh->GetNumTriangles(0), NumCorners / 3);
@@ -529,6 +539,19 @@ static bool Bake(const FString& File,int32& SplitCount)
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
+            return false;
+        }
+    }
+    if (Fence::Count(TileName))
+    {
+        // Ограды загружаются вместе с участком. Не включаем Nanite для стекла
+        // и штакетника с маской, не оставляем старый лист под новым профилем.
+        Fence::Storage Profile;
+        const std::span<const uint8_t> Input(Bytes.GetData(),static_cast<size_t>(Bytes.Num()));
+        const FString Key=Name==TEXT("detail_15") ? TEXT("fence_15") : TEXT("fence_34");
+        if (!Fence::Split(TileName,Input,Sections,Profile) || !SaveMesh(Key,0,{Profile.View()}))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: review MI79 panel layout and fence material"),*Name);
             return false;
         }
     }
