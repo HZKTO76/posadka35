@@ -53,11 +53,11 @@ struct Wheelhouse
         SideKerb::Tracker Kerb;
         double ShiftZ=0.,Toe=0.,Side=0.,Width=0.;
         double Lost=0.,LastRoad=0.,LastPinch=0.;
-        bool WasDown=false;
+        bool WasDown=false,Airborne=false;
         // Координаты последней опоры и горизонтальная нормаль порога
         // в мировых осях. Нулевая нормаль — стенд с поперечным порогом.
         double ProbeX=0.,ProbeY=0.,EdgeX=0.,EdgeY=0.;
-        bool SteepGap=false,HaveProbe=false;
+        bool SteepGap=false,HaveProbe=false,Interrupted=false;
         // Одиночная кромка, без накопления реакции за прошлые шаги.
         double LastGrade=0.,EdgeRise=0.,RimImpulse=0.,RimWork=0.,RimAngle=0.;
         double Roll=1.,Pinch=0.,Force=0.,MetalSlip=0.;
@@ -156,8 +156,21 @@ struct Wheelhouse
         RoadHit(D,I,Road,DownNow,Spin,D.Forward()*std::tan(D.Pitch)-D.Right()*std::tan(D.Roll));
     }
 
+    // Недостоверный луч прерывает измерение перепада, но не полёт.
+    // Иначе на подъёме вычтем скорость дороги только за один из шагов
+    // и получим мнимую ступень при следующем попадании.
+    void InterruptRoad(int I)
+    {
+        auto& W=Wheel[I];
+        W.Interrupted=true;
+        W.SteepGap=W.HaveProbe=false;
+        W.EdgeRise=W.EdgeX=W.EdgeY=0.;
+        W.Kerb={};
+    }
+
     static double RiseAt(const Patch& W,double Road,double Grade)
     {
+        if (W.Interrupted) return 0.;
         // На переломе уклона одна касательная уже может стать горизонтальной.
         const double Elapsed=PosadkaDrive::StepTime*(W.SteepGap ? 2. : 1.);
         return Road-W.LastRoad-Elapsed*std::max(Grade,W.LastGrade);
@@ -168,7 +181,8 @@ struct Wheelhouse
     // и поперечный наезд. У фаски возможна одна проба без опоры между ними.
     template<class Probe>
     void RoadSample(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade,
-                    double X,double Y,Point Wall,Probe&& Trace,double OffsetX=0.,double OffsetY=0.)
+                    double X,double Y,Point Wall,Probe&& Trace,double OffsetX=0.,double OffsetY=0.,
+                    double NormalZ=1.)
     {
         auto& W=Wheel[I];
         // Если вертикальная проба попала в фаску, её нормаль уже известна.
@@ -219,7 +233,7 @@ struct Wheelhouse
             W.LastRoad=Road;
             W.LastGrade=Grade;
         }
-        else ApplyRoad(D,I,Road,DownNow,Spin,Grade,Speed,Along);
+        else ApplyRoad(D,I,Road,DownNow,Spin,Grade,Speed,Along,NormalZ);
         W.ProbeX=X;
         W.ProbeY=Y;
         W.HaveProbe=DownNow;
@@ -246,22 +260,28 @@ struct Wheelhouse
         auto& W=Wheel[I];
         W.HaveProbe=false;
         W.EdgeX=W.EdgeY=0.;
-        ApplyRoad(D,I,Road,DownNow,Spin,Grade,D.Forward(),1.);
+        ApplyRoad(D,I,Road,DownNow,Spin,Grade,D.Forward(),1.,1.);
     }
     void ApplyRoad(PosadkaDrive::State& D,int I,double Road,bool DownNow,double Spin,double Grade,
-                   double U,double Along)
+                   double U,double Along,double NormalZ)
     {
         auto& W=Wheel[I];
         W.EdgeRise=0.;
         const double Step=RiseAt(W,Road,Grade);
-        W.SteepGap=false;
+        W.Interrupted=W.SteepGap=false;
         const double R=D.Spec.WheelRadius;
         if (DownNow && !D.Tyres.Overturned)
         {
-            if (!W.WasDown && D.Vz<-.5)
+            if (!W.WasDown)
             {
-                D.Tyres.Strike(I,PosadkaTyres::Failure::BottomOut,Grade-D.Vz,MassAt(D,I),
-                    Section(D,I),Spin+Down);
+                // Grade — скорость изменения высоты под ступицей. Умножение
+                // на Nz даёт скорость сближения по нормали даже на подъёме
+                // и при движении поперёк склона. Первый луч при установке
+                // машины без истории отрыва сохраняет прежнюю проверку падения.
+                const double Closing=(Grade-D.Vz)*NormalZ;
+                if ((W.Airborne || D.Vz<-.5) && Closing>.5)
+                    D.Tyres.Strike(I,PosadkaTyres::Failure::BottomOut,Closing,MassAt(D,I),
+                        Section(D,I),Spin+Down);
             }
             else if (W.WasDown && Step>.018 && Step<R)
             {
@@ -275,6 +295,9 @@ struct Wheelhouse
                     Section(D,I),Spin+Down+PosadkaTyres::RimDamage::SiteOffset(Alpha,U,Along));
             }
         }
+        // Одиночная фаска в RoadSample возвращается до ApplyRoad.
+        // Потеря луча при перевороте также не означает прыжка.
+        W.Airborne=!DownNow && !D.Tyres.Overturned;
         W.WasDown=DownNow;
         W.LastRoad=Road;
         W.LastGrade=Grade;
