@@ -332,6 +332,8 @@ void APosadkaCar::Repair()
         PanelState[I]={};
     }
     Bodies.Repair();
+    ContactSlide.Clear();
+    SlideLiftCM=0.;
     Arches={};
     SyncPanels();
     DrawSparks();

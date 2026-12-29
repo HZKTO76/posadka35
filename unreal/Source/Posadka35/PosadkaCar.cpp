@@ -375,6 +375,9 @@ void APosadkaCar::SetParked(bool bNewParked)
     }
     Mixer.Reset();
     ImpactAudio.Reset();
+    ContactSlide.Clear();
+    SlideLiftCM=0.;
+    Bodies.Panels().ClearBodySparks();
     bGrounded = false;
     for (bool& Patch:ContactPatch) Patch=false;
     for (double& Seconds:FreeTime) Seconds=0.;
@@ -440,6 +443,8 @@ FTransform APosadkaCar::ChassisMount(FQuat& Tip,FVector& PivotShift) const
     const double RackRise=bRackFitted ? -Cosine*PosadkaNiva::RackTop+
         FMath::Abs(FMath::Sin(RollAngle))*PosadkaNiva::RackSide : 0.;
     PivotShift=FVector(0,0,FMath::Max(Rise,RackRise));
+    if (SlideLiftCM>0.)
+        PivotShift=PivotShift+RoadRotation().Quaternion().UnrotateVector(FVector(0.,0.,SlideLiftCM));
     double Lift = 0;
     for (int32 I = 0; I < 4; ++I)
     {
@@ -563,6 +568,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     {
         ImpactContacts.Step(PosadkaDrive::StepTime);
         Step(Position, Input);
+        ScrapeBody(Position);
         const bool bStepped=Bodies.Shell().Active();
         if (bStepped)
         {
@@ -581,6 +587,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
                 {Position.X*.01,Position.Y*.01,Position.Z*.01,Drive.Yaw,Drive.Vx,Drive.Vy,
                  Pose,Drive.Vz,Drive.YawRate,Drive.Tyres.Rate},&Streets);
         }
+        else Bodies.Panels().StepBodySparks(PosadkaDrive::StepTime);
         Accumulator -= PosadkaDrive::StepTime;
         // На 30 Гц между кадрами проходят четыре физических шага. Следующий
         // шаг должен видеть уже погнутую стойку, как и при рендере на 120 Гц.
@@ -623,6 +630,134 @@ void APosadkaCar::Tick(float DeltaSeconds)
     UpdateMotor();
     const float SpeedBlend = FMath::Clamp(GetSpeedKmh() / 165.0f, 0.0f, 1.0f);
     ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, 73.0f + 9.0f * SpeedBlend, DeltaSeconds, 4.0f));
+}
+
+// Локальная поза после перемещения. При перевороте Z актора может
+// лежать ниже полотна. Искры выпускает только подтверждённый асфальт.
+void APosadkaCar::ScrapeBody(const FVector& Position)
+{
+    using Contact=PosadkaDamage::SlideTrace::Surface;
+    const auto& T=Drive.Tyres;
+    const double Angle=FMath::Abs(T.Angle);
+    const bool Niva=Variant==PosadkaNiva::Model;
+    const bool Roof=Angle>2.35;
+    const bool Stopped=Drive.Vx*Drive.Vx+Drive.Vy*Drive.Vy<.0001 && FMath::Abs(T.Rate)<.001;
+    // У неподвижной машины сохраняем последнюю опору, в полёте сбрасываем.
+    if (T.Overturned && Stopped && bGrounded && (!Niva || SlideLiftCM>0.)) return ContactSlide.Clear();
+    SlideLiftCM=0.;
+    if (!T.Overturned || Angle<(Niva ? 1.20 : 1.36) || (Roof && Variant==8) || !bGrounded)
+        return ContactSlide.Clear();
+    FQuat Tip;
+    FVector Pivot;
+    const auto Mount=ChassisMount(Tip,Pivot);
+    const auto Rotation=RoadRotation().Quaternion();
+    const auto Layout=PosadkaLineup::Layout(Variant);
+    const double Side=T.Angle>0. ? 1. : -1.;
+    // Порог у центральной стойки, кромка крыши над дверью либо
+    // стальная поперечина дуги Нивы. У «Наташи» крыши нет.
+    auto Part=!Roof ? Contact::Side : bRackFitted ? Contact::Rack : Contact::Roof;
+    FVector Local=!Roof ? FVector(-14.,Side*Layout.Extent.Y,76.) :
+        bRackFitted ? FVector(24.,Side*60.,PosadkaNiva::RackTop) :
+        FVector(-45.,Side*39.,Layout.Parked.Z*2.-.7);
+    // На Ниве плоский габарит не совпадает со сводом. Выбираем
+    // самую низкую точку металла с учётом клевка и поперечного уклона.
+    // Координаты панели P35Niva в см, зеркала не служат жёсткой опорой.
+    if (Niva)
+    {
+        FVector Normal=Rotation.GetUpVector();
+        for (const auto& Plane:RimFloor)
+            if (Plane.Z>.60) { Normal=FVector(Plane.X,Plane.Y,Plane.Z); break; }
+        const auto Down=(Rotation*Mount.GetRotation()).UnrotateVector(-Normal);
+        const double Sign=Down.Y<0. ? -1. : 1.;
+        Local=FVector(-64.5,0.,164.);
+        Part=Contact::Roof;
+        const auto Consider=[&](double X,double Y,double Z)
+        {
+            const FVector P(X,Y*Sign,Z);
+            if (FVector::DotProduct(P-Local,Down)>0.) Local=P;
+        };
+        if (bRackFitted)
+        {
+            // P35NivaTrail. Задняя труба ниже козырька и передней дуги.
+            Consider(-147.,65.,174.45);
+            Consider(24.,66.5,186.55);
+            Consider(32.8,65.,185.81);
+            if (Local.Z>164.) Part=Contact::Rack;
+        }
+        else
+        {
+            Consider(-64.5,46.72,162.37);
+            Consider(-64.5,54.85,161.63);
+            for (const double X:{-.38,-128.62})
+            {
+                Consider(X,0.,163.01);
+                Consider(X,46.72,162.17);
+            }
+            for (const double X:{21.,-150.})
+            {
+                Consider(X,65.,160.28);
+                Consider(X,65.55,160.05);
+            }
+        }
+        // Арки колёс, углы бамперов и опора передней стойки.
+        // Концы зеркал не поднимают машину на своих шарнирах.
+        Consider(157.,84.,44.5);
+        Consider(-144.,84.,44.5);
+        Consider(175.4,83.8,59.5);
+        Consider(-175.4,83.8,59.5);
+        Consider(154.,82.8,85.9);
+        Consider(47.,80.9,119.1);
+        if (Local.Z<150.) Part=Contact::Side;
+    }
+    const FVector Arm=Rotation.RotateVector(Mount.TransformPosition(Local));
+    const FVector Site=Position+Arm;
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaBodySlide),true,this);
+    Params.bReturnFaceIndex=true;
+    if (!GetWorld()->LineTraceSingleByObjectType(Hit,Site+FVector(0.,0.,28.),Site-FVector(0.,0.,3.),
+        FCollisionObjectQueryParams(ECC_WorldStatic),Params) || Hit.bStartPenetrating ||
+        Hit.ImpactNormal.Z<=.60 || Hit.FaceIndex<0 || !Hit.GetComponent()) return ContactSlide.Clear();
+    const FVector& N=Hit.ImpactNormal;
+    double Gap=FVector::DotProduct(Site-Hit.ImpactPoint,N)*.01;
+    // Смещаем видимую опору целиком вместе с осями. Устраняем только
+    // измеренное проникновение. На отрыве машина не прилипает к полотну.
+    const double Along=FVector::DotProduct(Rotation.GetUpVector(),N);
+    if (Niva && Gap<0. && Gap>=-.15 && Along>.90)
+    {
+        SlideLiftCM=-100.*Gap/N.Z;
+        Gap=0.;
+    }
+    int32 Section=INDEX_NONE;
+    const auto* Material=Hit.GetComponent()->GetMaterialFromCollisionFaceIndex(Hit.FaceIndex,Section);
+    static const FMaterialParameterInfo Dirt{FName(TEXT("DirtRoad"))};
+    float Value=1.f;
+    if (!Material || !Material->GetScalarParameterValue(Dirt,Value) || !(Value<.5f))
+        return ContactSlide.Clear();
+    // При движении на крыше решатель гасит Vz. Восстанавливаем
+    // движение вдоль плоскости и добавляем скорость точки от вращения.
+    const double Vz=-(Drive.Vx*N.X+Drive.Vy*N.Y)/N.Z;
+    // Рыскание вокруг начала актора, крен вокруг оси Tip со смещением Pivot.
+    const auto Yaw=FVector::CrossProduct(FVector(0.,0.,Drive.YawRate),Arm);
+    const auto Roll=FVector::CrossProduct(Rotation.RotateVector(FVector(-T.Rate,0.,0.)),
+                                          Arm-Rotation.RotateVector(Pivot));
+    const FVector V=FVector(Drive.Vx,Drive.Vy,Vz)+(Yaw+Roll)*.01;
+    const FVector Slip=V-N*FVector::DotProduct(N,V);
+    const double Level=ContactSlide.Sample(Part,Gap,FMath::Sqrt(Slip.SizeSquared()),Drive.Spec.Kg,
+        N.Z,Drive.Wetness,T.Impact,PosadkaDrive::StepTime);
+    if (Level>0.)
+    {
+        FVector Edge=FVector::ZeroVector;
+        if (Part==Contact::Roof)
+        {
+            const FVector Out=(Rotation*Mount.GetRotation()).RotateVector(
+                FVector(0.,Local.Y>0. ? 1. : Local.Y<0. ? -1. : Side,0.));
+            Edge=Out-N*FVector::DotProduct(Out,N);
+            Edge=Edge*(1./FMath::Sqrt(FMath::Max(.0001,Edge.SizeSquared())));
+        }
+        const auto P=Hit.ImpactPoint*.01+N*(Part==Contact::Roof ? .003 : .012);
+        Bodies.Panels().ScrapeBody(P.X,P.Y,P.Z,Slip.X,Slip.Y,Slip.Z,N.X,N.Y,N.Z,Level,
+                                   Edge.X,Edge.Y,Edge.Z);
+    }
 }
 
 void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
