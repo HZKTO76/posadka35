@@ -2240,7 +2240,8 @@ def build_rain(tools):
 def build_hero(kind, tools, textures, portrait=HERO):
     name = "M_" + kind
     path = portrait + "/" + name
-    stamp = "hero-v3-" + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
+    version = "kasper-metal-v1-" if portrait == KASPER and kind == "Detail" else "hero-v3-"
+    stamp = version + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
                                           for key in HERO_MAPS[kind])
     material = generated(path, ue.Material)
     if material:
@@ -2304,6 +2305,16 @@ def build_hero(kind, tools, textures, portrait=HERO):
         output(vertex, prop.MP_ROUGHNESS, "A")
         if kind == "Hair":
             output(node(ue.MaterialExpressionConstant, -630, 100, r=0.17), prop.MP_SPECULAR)
+        if portrait == KASPER and kind == "Detail":
+            # Only the chain, gold-coloured frame and screws carry U=-1.
+            uv = node(ue.MaterialExpressionTextureCoordinate, -980, 360, coordinate_index=0)
+            tag = node(ue.MaterialExpressionComponentMask, -780, 360, r=True, g=False, b=False, a=False)
+            connect(uv, tag, "")
+            negative = node(ue.MaterialExpressionMultiply, -580, 360, const_b=-1.0)
+            connect(tag, negative, "A")
+            metal = node(ue.MaterialExpressionSaturate, -380, 360)
+            connect(negative, metal, "")
+            output(metal, prop.MP_METALLIC)
     GRAPH.recompile_material(material)
     save(material, stamp)
 
