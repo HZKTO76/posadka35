@@ -39,13 +39,31 @@ def update_pose(name, path, expected_size):
             mesh.normals_split_custom_set_from_vertices(v[:, 3:]*studio.hero_preview.AXIS)
 
 
-def render(data, frames, out, samples):
+def face_track(frames):
+    """Translate the closing two-shot with the C++ witness during the lift."""
+    # Landmark 893 is on the nose, independent of gaze and blinking.
+    points = []
+    for i in range(COUNT+1):
+        src = frames/f'{i:03d}-utug.bin'
+        point = np.fromfile(src, '<f4', 3, offset=4+24*(16782+893))
+        points.append(point*studio.hero_preview.AXIS*.01)
+    # Damp the sway of the steps without a frame of lag.
+    smooth = np.pad(np.array(points), ((4, 4), (0, 0)), mode='edge')
+    offsets = np.stack([np.convolve(col, [1, 8, 28, 56, 70, 56, 28, 8, 1], 'valid')
+                        for col in smooth.T], axis=1)/256.
+    return offsets-offsets[-1]
+
+
+def render(data, frames, out, samples, faces=False):
     out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.render.use_persistent_data = True
-    scene.render.resolution_x = scene.render.resolution_y = SIZE
+    camera = studio.VIEWS['faces'] if faces else WALK
+    size = (860, 360) if faces else (SIZE, SIZE)
+    track = face_track(frames) if faces else None
+    scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGB'
@@ -55,9 +73,9 @@ def render(data, frames, out, samples):
     scene.cycles.denoising_prefilter = 'FAST'
     scene.cycles.denoising_quality = 'BALANCED'
     studio.studio()
-    studio.aim(scene.camera, *WALK[:2])
-    scene.camera.data.lens = WALK[2]
-    record = dict(blender=bpy.app.version_string, camera=WALK[:3], size=SIZE, fps=FPS,
+    studio.aim(scene.camera, *camera[:2])
+    scene.camera.data.lens = camera[2]
+    record = dict(blender=bpy.app.version_string, camera=camera[:3], size=size if faces else SIZE, fps=FPS,
                   samples=samples, engine='CYCLES', frames={}, rigs={}, maps={})
     with TemporaryDirectory(dir=out) as tmp:
         sizes = {}
@@ -85,7 +103,10 @@ def render(data, frames, out, samples):
                 if i:
                     update_pose(name, src, sizes[name])
                 frame['poses'][name] = studio.digest(src)
-            frame['bounds_uv'] = studio.frame_bounds(scene, 'walk')
+            if faces:
+                frame['camera_offset_m'] = track[i].tolist()
+                studio.aim(scene.camera, camera[0]+track[i], camera[1]+track[i])
+            frame['bounds_uv'] = studio.frame_bounds(scene, 'faces' if faces else 'walk')
             scene.render.filepath = str(path.resolve())
             bpy.ops.render.render(write_still=True)
             frame['sha256'] = studio.digest(path)
@@ -109,6 +130,7 @@ if __name__ == '__main__':
     for key in ('data', 'frames', 'out', 'movie'):
         cli.add_argument(key, type=Path)
     cli.add_argument('--samples', type=int, default=3)
+    cli.add_argument('--faces', action='store_true', help='track the faces using the closing 76 mm camera')
     args = cli.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
-    render(args.data, args.frames, args.out, args.samples)
+    render(args.data, args.frames, args.out, args.samples, args.faces)
     encode(args.out, args.movie)
