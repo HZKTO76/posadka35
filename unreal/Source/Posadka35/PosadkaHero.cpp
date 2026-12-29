@@ -1,6 +1,7 @@
 #include "PosadkaHero.h"
 #include "PosadkaCar.h"
 #include "PosadkaRig.h"
+#include "PosadkaPortrait.h"
 #include "PosadkaGait.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -26,6 +27,10 @@ struct FHeroData
             !Data->Model.Load(File.GetData(),File.Num()) ||
             !FFileHelper::LoadFileToArray(File,*(Base/TEXT("hero.gait"))) ||
             !Data->Clips.Load(File.GetData(),File.Num())) return nullptr;
+        // Apply once to the validated bind mesh. Both character instances use
+        // these rest vertices and blink keys with the existing gait library.
+        if (!PosadkaPortrait::Fit(Data->Model))
+            UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомая топология, оставлена исходная модель"));
         Cache=Data;
         return Data;
     }
