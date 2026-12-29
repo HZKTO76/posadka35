@@ -11,6 +11,7 @@
 #include "P35Fence.h"
 #include "P35Pitch.h"
 #include "P35Goal.h"
+#include "P35Kubena.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
@@ -387,7 +388,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: incomplete factory brake LOD"),*Name);
         return false;
     }
-    if ((bCity || bPanel || BrakeLOD || bFence) && Mesh->GetNumTriangles(0) != NumCorners / 3)
+    if ((bCity || bPanel || BrakeLOD || bFence || Name==TEXT("kubena_73")) && Mesh->GetNumTriangles(0) != NumCorners / 3)
     {
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: lost triangles: %d of %d"),
                *Name, Mesh->GetNumTriangles(0), NumCorners / 3);
@@ -542,6 +543,15 @@ static bool Bake(const FString& File,int32& SplitCount)
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
+            return false;
+        }
+    }
+    if (TileName=="detail_73")
+    {
+        Kubena::Storage Water;
+        if (!Kubena::Split(TileName,Sections,Water) || !SaveMesh(TEXT("kubena_73"),0,{Water.View()}))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("detail_73: review the Kubena water plane"));
             return false;
         }
     }
