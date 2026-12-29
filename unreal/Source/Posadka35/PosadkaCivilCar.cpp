@@ -399,7 +399,7 @@ bool APosadkaCivilCar::Place(const PosadkaTraffic::Pose& State, bool Night, floa
         WorldVelocity=FVector(State.SlideX,State.SlideY,0)*100.;
         WorldVelocity.Z=-FVector::DotProduct(WorldVelocity,Up)/Vertical;
     }
-    else WorldVelocity = Heading.RotateVector(FVector(1,0,FMath::Tan(Pitch)))*(State.Speed*100.);
+    else WorldVelocity = Heading.RotateVector(FVector(1,0,FMath::Tan(Pitch)))*(State.SignedSpeed()*100.);
 
     // Свободные детали остаются в координатах мира и после остановки.
     if (IsDamaged())

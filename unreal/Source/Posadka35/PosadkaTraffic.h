@@ -18,6 +18,9 @@ struct Pose
     bool Brake=false;
     bool Wreck=false;
     double SlideX=0,SlideY=0,Spin=0;
+    // Speed остаётся модулем для расчёта разгона, торможения и радиуса поворота.
+    bool ReverseMotion=false;
+    double SignedSpeed() const { return ReverseMotion ? -Speed : Speed; }
 };
 struct Point
 {
@@ -178,7 +181,7 @@ inline bool Touch(const Pose& A,const Occupant& B) { return Overlap(A,B)>0.; }
 inline Occupant Body(const Pose& P)
 {
     if (P.Wreck) return {P.X,P.Y,P.Heading,P.SlideX,P.SlideY};
-    return {P.X,P.Y,P.Heading,P.Speed*std::cos(P.Heading),P.Speed*std::sin(P.Heading)};
+    return {P.X,P.Y,P.Heading,P.SignedSpeed()*std::cos(P.Heading),P.SignedSpeed()*std::sin(P.Heading)};
 }
 
 // Начало поездки по ключу -Crossing. Точка на правой полосе перед переходом.
