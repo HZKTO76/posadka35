@@ -1,0 +1,69 @@
+"""Match C++ portrait pose captures. Use only source models from the project."""
+import argparse
+import json
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from PortraitBoard import check, digest, font
+
+LABELS = {'front': 'Анфас', 'angle': 'Три четверти', 'side': 'Профиль', 'wear': 'Посадка футболки',
+          'glasses': 'Оправа и линзы', 'closed': 'Моргание', 'full': 'В полный рост'}
+
+
+def verify(data, views):
+    record = json.loads((views/'cameras.json').read_text())
+    bake = json.loads((data/'kasper.json').read_text())
+    for name, sha in bake['outputs'].items():
+        check(digest(data/name) == sha, name)
+    check(bake['outputs']['runtime/kasper.rig'] == record['rig'], 'rig')
+    for name, sha in record['maps'].items():
+        check(bake['outputs']['kasper/'+name] == sha, name)
+    for key, desc in record['views'].items():
+        pose = data/('closed.bin' if key == 'closed' else 'neutral.bin')
+        check(digest(pose) == desc['pose_sha'], key+' pose')
+        check(digest(views/(key+'.png')) == desc['image_sha'], key+' image')
+    sections = bake['sections'].values()
+    vertices = sum(s['vertices'] for s in sections)
+    triangles = sum(s['triangles'] for s in sections)
+    return dict(bake=bake, render=record, vertices=vertices, triangles=triangles,
+                bytes=(data/'runtime/kasper.rig').stat().st_size)
+
+
+def report(left, right, out):
+    captures = [p.with_name(p.name+'Frames') for p in (left, right)]
+    a, b = [verify(data, frames) for data, frames in zip((left, right), captures)]
+    check(a['bake']['inputs'] == b['bake']['inputs'], 'source files')
+    for k in ('samples', 'studio', 'seed', 'blender'):
+        check(a['render'][k] == b['render'][k], k)
+    out.mkdir(parents=True, exist_ok=True)
+    comparison = dict(before=a, after=b, boards={})
+    for key, title in LABELS.items():
+        va, vb = [r['render']['views'][key] for r in (a, b)]
+        check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
+        w, h = va['camera'][-2:]
+        board = Image.new('RGB', (2*w+48, h+172), '#10171f')
+        draw = ImageDraw.Draw(board)
+        draw.text((20, 14), 'Каспер   /   '+title, font=font(30, True), fill='#f3f5f7')
+        draw.text((board.width-20, 25), 'ПОСАДКА   35     /     ПЕРСОНАЖИ', anchor='rt',
+                  font=font(15, True), fill='#a2b1bd')
+        for i, label in enumerate(('ДО     /     Первый импорт', 'ПОСЛЕ     /     Подгонка по референсам')):
+            x = 20+i*(w+8)
+            color = ('#c8d1d9', '#86e7c2')[i]
+            draw.rectangle((x, 68, x+3, 88), fill=color)
+            draw.text((x+14, 66), label, font=font(17, True), fill=color)
+            with Image.open(captures[i]/(key+'.png')) as im:
+                check(im.size == (w, h), key)
+                board.paste(im, (x, 104))
+        line = 'Blender '+a['render']['blender']+' Cycles    /    P35H и поза из C++    /    Одинаковые камеры и свет    /    Вне UE'
+        draw.text((20, h+126), line, font=font(17), fill='#b5c3ce')
+        dest = out/(key+'.jpg')
+        board.save(dest, quality=95, subsampling=0, optimize=True)
+        comparison['boards'][key] = digest(dest)
+    (out/'Pairs.json').write_text(json.dumps(comparison, indent=2)+'\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for k in ('left', 'right', 'out'):
+        parser.add_argument(k, type=Path)
+    report(**vars(parser.parse_args()))
