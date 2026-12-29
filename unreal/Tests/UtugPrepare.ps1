@@ -32,19 +32,54 @@ try {
     foreach ($Name in 'hero','utug') {
         Copy-Item -LiteralPath (Join-Path $InputData "runtime/$Name.rig") -Destination (Join-Path $Stage 'runtime')
     }
-    $Original = (Get-FileHash -LiteralPath $Hero).Hash
-    $Witness = [IO.File]::ReadAllBytes($Rig)
+    $HeroFiles = @($Hero) + @(Get-ChildItem -LiteralPath (Join-Path $Stage 'hero') -File | ForEach-Object FullName)
+    $Original = (Get-FileHash -LiteralPath $HeroFiles).Hash
+    Assert-Rejected 'unversioned files without receipt'
+    $Legacy = [ordered]@{character = 'kros/utug'; output = @{}}
+    foreach ($Name in 'runtime/utug.rig','utug/body.png','utug/body_n.png','utug/face.png','utug/face_n.png','utug/face_r.png') {
+        $Legacy.output[$Name] = (Get-FileHash -LiteralPath (Join-Path $Stage $Name)).Hash
+    }
+    [IO.File]::WriteAllText($Receipt,($Legacy | ConvertTo-Json))
+    Assert-Rejected 'legacy receipt with matching output hashes'
+    $SavedPath = $env:PATH
+    try {
+        $env:PATH = ''
+        try {
+            & $Prepare -Data $Stage
+            throw 'Silently accepted the legacy portrait without Python'
+        } catch {
+            if ($_.Exception.Message -notlike 'UtugBake.py requires Python*') { throw }
+        }
+    } finally { $env:PATH = $SavedPath }
+    & $Prepare -Data $Stage | Out-Null
     & $Prepare -Data $Stage -CheckOnly
-    # Complete pre-receipt data must work even without a Python installation.
+    $Current = Get-Content -LiteralPath $Receipt -Raw
+    $Bake = $Current | ConvertFrom-Json
+    if ($Bake.portrait -ne 2) { throw 'Automatic portrait upgrade failed' }
+    $Witness = [IO.File]::ReadAllBytes($Rig)
+    # The current receipt and all six files must work without Python.
     $SavedPath = $env:PATH
     try {
         $env:PATH = ''
         & $Prepare -Data $Stage
     } finally { $env:PATH = $SavedPath }
-    if (Test-Path -LiteralPath $Receipt) { throw 'Valid legacy set was rewritten' }
+    foreach ($Revision in 1, '2', 3) {
+        $Bake.portrait = $Revision
+        [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+        Assert-Rejected "unexpected portrait $Revision ($($Revision.GetType().Name))"
+    }
+    $Bake = $Current | ConvertFrom-Json
+    $Bake.character = 'hero'
+    [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+    Assert-Rejected 'another character in the receipt'
+    $Bake = $Current | ConvertFrom-Json
+    $Correct = [IO.File]::ReadAllBytes($Face)
     Copy-Item -LiteralPath (Join-Path $Stage 'hero/face.png') -Destination $Face
-    Assert-Rejected 'copied legacy face map'
-    Copy-Item -LiteralPath (Join-Path $InputData 'utug/face.png') -Destination $Face
+    $Bake.output.'utug/face.png' = (Get-FileHash -LiteralPath $Face).Hash
+    [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+    Assert-Rejected 'Tsarev face map with matching hash'
+    [IO.File]::WriteAllBytes($Face,$Correct)
+    [IO.File]::WriteAllText($Receipt,$Current)
     [IO.File]::WriteAllBytes($Rig, $Witness[0..22])
     Assert-Rejected 'truncated P35H'
     $Wrong = $Witness.Clone()
@@ -54,13 +89,16 @@ try {
     $TargetNose = 48 + 60*16782 + 4*86439 + 12 + 60*893
     [Array]::Copy($HeroBytes,$SourceNose,$Wrong,$TargetNose,12)
     [IO.File]::WriteAllBytes($Rig,$Wrong)
-    Assert-Rejected 'foreign nose on correct body'
+    $Bake = $Current | ConvertFrom-Json
+    $Bake.output.'runtime/utug.rig' = (Get-FileHash -LiteralPath $Rig).Hash
+    [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+    Assert-Rejected 'foreign nose on correct body with matching hash'
     [IO.File]::WriteAllBytes($Rig,$HeroBytes)
     Assert-Rejected 'Tsarev under the witness file name'
     & $Prepare -Data $Stage | Out-Null
     & $Prepare -Data $Stage -CheckOnly
-    if (-not (Test-Path -LiteralPath $Receipt) -or (Get-FileHash -LiteralPath $Hero).Hash -ne $Original) {
-        throw 'Missing receipt or changed Tsarev'
+    if (Compare-Object $Original (Get-FileHash -LiteralPath $HeroFiles).Hash) {
+        throw 'Changed Tsarev data'
     }
     $Correct = [IO.File]::ReadAllBytes($Face)
     $Damaged = $Correct.Clone()
@@ -71,7 +109,7 @@ try {
     & $Prepare -Data $Stage -CheckOnly
     [IO.File]::WriteAllText($Receipt,'{')
     Assert-Rejected 'broken receipt'
-    Write-Host 'PASS kros/utug offline reuse, six rejections, repair and Tsarev preservation'
+    Write-Host 'PASS kros/utug portrait upgrade, offline reuse, repair and Tsarev preservation'
 } finally {
     [IO.Directory]::Delete($Stage,$true)
 }

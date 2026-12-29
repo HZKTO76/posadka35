@@ -1,0 +1,57 @@
+{
+  "source": {
+    "utug.json": "33994cc1027518a2f3c3f5dc4fec357a114db10a7436fa00356be9db050cb9f0",
+    "utug_cine.json": "4fe41b70bca1d1702f1a5116cc515f10a43713194b7bb758a7ad5f489e9479c4",
+    "utugc.webp": "8bb95511c45574621f1cc981d7c68908763055830e663a7f077fba3f835e1aba",
+    "utugn.webp": "ff13c228fb18e2ea0e60460ff95af4324c42ec9ff68045575c8f9aa2424f147e",
+    "utug_fc.webp": "d1b993277e32ef1cdb43e7615d3f58c750d82d9aef8ef57b7ac36ce6cfbcf9a9",
+    "utug_fn.webp": "a43e784261f28bbd34976560905bc8a938acf038f7011944cccf62bf2f48efe5",
+    "utug_fr.webp": "fb081edaf0e76a3c78a951a3dabef7520777a156feaf7d9b63784d0e521346ba",
+    "utug_hc.webp": "a78eac5026cacc03f2cfd70f003ff012a7f10c0e5f4f7789b5fe4df6024c9160"
+  },
+  "sections": {
+    "Body": {
+      "vertices": 16782,
+      "triangles": 28813,
+      "blink": 0
+    },
+    "Face": {
+      "vertices": 18322,
+      "triangles": 35776,
+      "blink": 2912
+    },
+    "Lashes": {
+      "vertices": 4080,
+      "triangles": 2720,
+      "blink": 4080
+    },
+    "Eyes": {
+      "vertices": 4898,
+      "triangles": 9648,
+      "blink": 0
+    },
+    "Hair": {
+      "vertices": 143328,
+      "triangles": 101046,
+      "blink": 0
+    },
+    "Teeth": {
+      "vertices": 4976,
+      "triangles": 7568,
+      "blink": 0
+    },
+    "Glasses": {
+      "vertices": 4126,
+      "triangles": 8232,
+      "blink": 0
+    }
+  },
+  "output": {
+    "utug/body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+    "utug/body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+    "utug/face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+    "utug/face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+    "utug/face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+    "runtime/utug.rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f"
+  }
+}
