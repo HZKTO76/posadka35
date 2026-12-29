@@ -17,6 +17,12 @@ done
 "$out/StoryBrake" > "$out/brake.csv"
 python3 Content/Python/Utug/UtugBake.py --out "$out/UtugData" > "$out/bake.json"
 python3 Tests/UtugSource.py "$out/UtugData"
+python3 Tests/UtugEyesTest.py "$out/UtugData"
+python3 Tests/UtugSkinTest.py "$out/UtugData" > "$out/skin.json"
+# Optional SciPy sweep of the eyelids and free lash segments.
+if [[ ${CHECK_BLINK:-0} == 1 ]]; then
+    python3 Tests/UtugBlinkTest.py "$out/UtugData" > "$out/blink.json"
+fi
 "$out/Utyug" "$data/runtime" --utug "$out/UtugData/runtime/utug.rig"
 if [[ ${RENDER:-0} != 1 ]]; then exit 0; fi
 

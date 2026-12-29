@@ -43,23 +43,25 @@ function Test-WitnessRig([string]$Path) {
 function Test-WitnessData {
     if (-not (Test-WitnessRig (Join-Path $Data 'runtime/utug.rig'))) { return $false }
     $Receipt = Join-Path $Data 'utug/kros.json'
-    $Recorded = Test-Path -LiteralPath $Receipt -PathType Leaf
-    if ($Recorded) {
-        try { $Bake = Get-Content -LiteralPath $Receipt -Raw | ConvertFrom-Json }
-        catch { return $false }
-        if ($Bake.character -cne 'kros/utug') { return $false }
-    }
+    # The original portrait and the new one share the same P35H v2
+    # landmarks. A pre-revision receipt cannot certify the new portrait.
+    if (-not (Test-Path -LiteralPath $Receipt -PathType Leaf)) { return $false }
+    try { $Bake = Get-Content -LiteralPath $Receipt -Raw | ConvertFrom-Json }
+    catch { return $false }
+    if ($Bake.character -isnot [string] -or $Bake.character -cne 'kros/utug' -or
+        ($Bake.portrait -isnot [int] -and $Bake.portrait -isnot [long]) -or
+        $Bake.portrait -ne 2) { return $false }
     foreach ($Name in 'runtime/utug.rig','utug/body.png','utug/body_n.png','utug/face.png','utug/face_n.png','utug/face_r.png') {
         $File = Get-Item -LiteralPath (Join-Path $Data $Name) -ErrorAction SilentlyContinue
         if (-not $File -or $File.PSIsContainer -or $File.Length -eq 0) { return $false }
-        if ($Recorded) {
-            if ($Bake.output.$Name -ne (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash) { return $false }
-        } elseif ($Name.StartsWith('utug/')) {
-            # Legacy bakes have no receipt. Keep working offline, but never reuse
-            # an atlas copied from Tsarev in place of the corresponding Utug map.
+        $Expected = $Bake.output.$Name
+        if ($Expected -isnot [string] -or $Expected -ne (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash) {
+            return $false
+        }
+        if ($Name.StartsWith('utug/')) {
             $Hero = Join-Path $Data ($Name.Replace('utug/','hero/'))
             if ((Test-Path -LiteralPath $Hero -PathType Leaf) -and
-                (Get-FileHash -LiteralPath $Hero).Hash -eq (Get-FileHash -LiteralPath $File.FullName).Hash) { return $false }
+                (Get-FileHash -LiteralPath $Hero).Hash -eq $Expected) { return $false }
         }
     }
     return $true
