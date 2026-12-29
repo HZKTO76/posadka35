@@ -1,0 +1,104 @@
+{
+  "Before": {
+    "guides": 8219,
+    "vertices": 69208,
+    "triangles": 52770,
+    "max_root_error_mm": 5.9151358898426505e-05,
+    "max_blink_root_error_mm": 0.11168728570874253,
+    "min_area_mm2": 0.0029631708333982083,
+    "min_normal_dot": 0.11783959169933272,
+    "ordinary": {
+      "guides": 7931,
+      "spans": 3,
+      "max_turn_deg": 27.32686957126689,
+      "min_root_rise_mm": 0.01790922538686668,
+      "median_tip_width_mm": 0.1729075558134566
+    },
+    "refined": {
+      "guides": 288,
+      "spans": 9,
+      "max_turn_deg": 26.508864862695233,
+      "min_root_rise_mm": 1.2206933644440368,
+      "median_tip_width_mm": 0.1379252229526964
+    },
+    "shaft_hits_by_blink": [
+      0,
+      0,
+      0
+    ],
+    "distal_root_lower_mm": 0.02501271960715612,
+    "free_lower_mm": 0.09885806523367946,
+    "glasses_lower_mm": 0.0760958066450712,
+    "scalp_visible": [
+      {
+        "eye_mm": [
+          51.0,
+          1700.0,
+          820.0
+        ],
+        "rays": 2385,
+        "fraction": 0.37106918238993714
+      },
+      {
+        "eye_mm": [
+          4.0,
+          1637.0,
+          1186.0
+        ],
+        "rays": 2535,
+        "fraction": 0.377120315581854
+      }
+    ]
+  },
+  "After": {
+    "guides": 8219,
+    "vertices": 69208,
+    "triangles": 52770,
+    "max_root_error_mm": 5.957004596431116e-05,
+    "max_blink_root_error_mm": 0.11168728570874253,
+    "min_area_mm2": 0.0029631708333982083,
+    "min_normal_dot": 0.11831970687533042,
+    "ordinary": {
+      "guides": 7931,
+      "spans": 3,
+      "max_turn_deg": 26.825175798283027,
+      "min_root_rise_mm": 0.1078651404409555,
+      "median_tip_width_mm": 0.1720200576390336
+    },
+    "refined": {
+      "guides": 288,
+      "spans": 9,
+      "max_turn_deg": 25.76711784787577,
+      "min_root_rise_mm": 1.2485536795313161,
+      "median_tip_width_mm": 0.1585298529148137
+    },
+    "shaft_hits_by_blink": [
+      0,
+      0,
+      0
+    ],
+    "distal_root_lower_mm": 0.025014481039762615,
+    "free_lower_mm": 0.09885982666628595,
+    "glasses_lower_mm": 0.0760958066450712,
+    "scalp_visible": [
+      {
+        "eye_mm": [
+          51.0,
+          1700.0,
+          820.0
+        ],
+        "rays": 2385,
+        "fraction": 0.23941299790356396
+      },
+      {
+        "eye_mm": [
+          4.0,
+          1637.0,
+          1186.0
+        ],
+        "rays": 2535,
+        "fraction": 0.2236686390532544
+      }
+    ]
+  }
+}
