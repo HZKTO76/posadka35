@@ -50,6 +50,7 @@ parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py
 parser.add_argument('--stadium',type=Path,help='Existing forest sites and shrubs for the stadium cameras')
 parser.add_argument('--stadium-clear',type=Path,help='CSV for the stadium clearance paired comparison')
 parser.add_argument('--stadium-meshes',type=Path,help='Override P35M files for a fixed cleared stadium comparison')
+parser.add_argument('--stadium-close',action='store_true',help='Only the goal joint and grass for extra sampling')
 parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
 parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fence15','fence34','shed99','bench5'),help='Compare tree placements at a roof or in a yard')
 parser.add_argument('--fences',type=Path,help='Use Before/After MI79 exports for a fence15 or fence34 comparison')
@@ -70,6 +71,8 @@ if args.north_end and (not args.soil or args.instances!=90.):
 if args.grass_sites and (not args.soil or args.north_end or args.tree_clear or not args.tree_cells):
     parser.error('D1 grass comparison needs --soil and --tree-cells, without --north-end or --tree-clear')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
+if args.stadium_close and not (args.stadium and args.stadium_meshes):
+    parser.error('--stadium-close requires --stadium and --stadium-meshes')
 if args.stadium:
     if not args.soil or not args.stadium_clear or not args.tree_cells or args.tree_clear or args.grass_sites or args.north_end:
         parser.error('--stadium needs --stadium-clear, --tree-cells and --soil as a separate comparison')
@@ -175,8 +178,8 @@ def load(path):
         sources[path.stem]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'instances':0,'triangles':0}
     return assets[path]
 
-def shader(mi,profile=False):
-    key='panel' if profile else mi
+def shader(mi,profile=False,special=None):
+    key=special or ('panel' if profile else mi)
     if key in mats:return mats[key]
     row=M[mi]
     m=mats[key]=bpy.data.materials.new(f'MI_{key}')
@@ -253,7 +256,11 @@ def place(path,centers,yaw,scales):
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
         profile=path.stem==panel and i==79
-        if profile or ((args.spruce or args.edge) and path.stem in SPRUCE) or (args.soil and i in (78,194)):
+        special=None
+        if args.stadium_meshes and args.soil=='After':
+            if path.stem=='city_66' and i==1:special='pitch'
+            if path.stem in ('detail_14','detail_66') and i==66:special='goal'
+        if profile or special or ((args.spruce or args.edge) and path.stem in SPRUCE) or (args.soil and i in (78,194)):
             # Inverse transpose for world-space normals under the reflected basis.
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
@@ -263,7 +270,7 @@ def place(path,centers,yaw,scales):
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
-        v.materials.append(shader(int(i),profile))
+        v.materials.append(shader(int(i),profile,special))
         o=bpy.data.objects.new(v.name,v);scene.collection.objects.link(o)
         total+=len(ind);report['triangles']+=len(ind)
 
