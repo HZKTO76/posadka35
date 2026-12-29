@@ -1,6 +1,7 @@
 // Standalone check of the actual P35H v2 mesh and the runtime blink/gaze path.
 // From unreal/: Kasper path/to/runtime/kasper.rig Saved/KasperPoses [Saved/Contact.bin]
 #include "../Source/Posadka35/PosadkaRig.h"
+#include "../Source/Posadka35/PosadkaKasperSeat.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -14,11 +15,18 @@ static void Check(bool OK)
 }
 int main(int Argc,char** Argv)
 {
-    if(Argc!=3 && Argc!=4) return 2;
+    const bool Seated=Argc==5 && std::strcmp(Argv[3],"--seated")==0;
+    if(Argc!=3 && Argc!=4 && !Seated) return 2;
     std::ifstream Input(Argv[1],std::ios::binary);
     std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(Input),{}};
     Model M;
     Check(M.Load(Bytes.data(),Bytes.size()));
+    if(Seated)
+    {
+        std::ifstream Stream(Argv[4],std::ios::binary);
+        std::vector<uint8_t> Pose{std::istreambuf_iterator<char>(Stream),{}};
+        Check(PosadkaKasper::Seat::Apply(M,Pose.data(),Pose.size()));
+    }
     size_t Total=0,Triangles=0;
     for(const auto& S:M.Parts)
     {

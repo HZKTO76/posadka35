@@ -21,6 +21,10 @@ public:
     UPROPERTY(EditAnywhere, Category="Portrait")
     bool bMelange = false;
 
+    // Choose before Play. This portrait pose keeps the head aligned to the standing camera.
+    UPROPERTY(EditAnywhere, Category="Portrait", meta=(EditCondition="bMelange"))
+    bool bSeated = false;
+
     UPROPERTY(EditAnywhere, Category="Portrait")
     bool bGlasses = false;
 

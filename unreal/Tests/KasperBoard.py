@@ -47,6 +47,11 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit == 'seated':
+        labels = dict(room='У окна', front='Анфас', angle='Три четверти', profile='Профиль',
+                      full='Общий вид', chest='Складки', seam='Плечо и рукав', lap='Руки и колени',
+                      hands='Кисть и бедро', day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
+        captions = ('ДО     /     f5f194e, стоя', 'ПОСЛЕ     /     Сидя')
     elif fit == 'melange':
         labels = dict(room='Портрет у окна', front='Анфас', angle='Три четверти', side='Профиль',
                       full='В полный рост', close='Щетина и очки', chest='Складки футболки',
@@ -86,10 +91,16 @@ def report(left, right, out, fit=None):
         check(a['render'][k] == b['render'][k], k)
     out.mkdir(parents=True, exist_ok=True)
     comparison = dict(before=a, after=b, boards={})
+    if fit == 'seated':
+        check(a['bake'] == b['bake'], 'same standing model and maps')
+        check(a['render']['views']['room']['pose_sha'] != b['render']['views']['room']['pose_sha'],
+              'seated pose missing')
+        file = right/'runtime/kasper_seated.pose'
+        comparison['pose'] = dict(file=file.name, sha256=digest(file), bytes=file.stat().st_size)
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
-        if fit in ('light', 'sling-light', 'expression-light', 'melange'):
+        if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -118,5 +129,5 @@ if __name__ == '__main__':
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
-                                          'sling-light', 'expression', 'expression-light', 'melange'])
+                                          'sling-light', 'expression', 'expression-light', 'melange', 'seated'])
     report(**vars(parser.parse_args()))

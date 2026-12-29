@@ -350,12 +350,15 @@ def _write(src, root, reference, melange):
     info = dict(sections=report, inputs={p.name: digest(p) for p in sorted(src.glob('kasper*')) if p.is_file()},
                 outputs={p.relative_to(root).as_posix(): digest(p) for p in sorted(files)})
     (root/(name+'.json')).write_text(json.dumps(info, indent=2)+'\n')
+    return garment
 
 
-def bake(src, dest, reference=False, *, melange=False):
+def bake(src, dest, reference=False, *, melange=False, seated=False):
     # Keep an installed outfit in sync with the base face maps. A clean
     # destination still receives only the red outfit unless requested.
-    melange = melange or (dest/'kasper_melange.json').is_file() or (dest/'runtime/kasper_melange.rig').is_file()
+    seated = seated or (dest/'runtime/kasper_seated.pose').is_file()
+    melange = (melange or seated or (dest/'kasper_melange.json').is_file()
+               or (dest/'runtime/kasper_melange.rig').is_file())
     if reference and melange:
         raise ValueError('An outfit requires a fitted base model')
     dest.mkdir(parents=True, exist_ok=True)
@@ -364,7 +367,12 @@ def bake(src, dest, reference=False, *, melange=False):
         (root/'runtime').mkdir()
         _write(src, root, reference, False)
         if melange:
-            _write(src, root, False, True)
+            garment = _write(src, root, False, True)
+            if seated:
+                import KasperSeat
+                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack)
+                (root/'runtime/kasper_seated.pose').write_bytes(pose)
+                print('Kasper seated pose', len(pose), 'bytes', flush=True)
         # Only publish once both outfits have been built successfully.
         files = sorted(p for p in root.rglob('*') if p.is_file() and p.parent != root)
         for file in files + sorted(root.glob('*.json')):
@@ -379,6 +387,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, default=Path('Content/PosadkaData'))
     look = parser.add_mutually_exclusive_group()
     look.add_argument('--melange', action='store_true', help='Also build the grey jersey and short stubble')
+    look.add_argument('--seated', action='store_true', help='Build both outfits and the seated grey pose')
     look.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
     opt = parser.parse_args()
     if opt.out.resolve() == Path('Content/PosadkaData').resolve():
@@ -388,4 +397,4 @@ if __name__ == '__main__':
             parser.error('Run RestoreData.ps1 first or choose an isolated --out')
     if opt.out.resolve() == opt.src.resolve():
         parser.error('Source and output directories must differ')
-    bake(opt.src, opt.out, opt.reference, melange=opt.melange)
+    bake(opt.src, opt.out, opt.reference, melange=opt.melange, seated=opt.seated)

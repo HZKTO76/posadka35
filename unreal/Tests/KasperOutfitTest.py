@@ -72,6 +72,22 @@ class Outfits(unittest.TestCase):
         for name, digest in json.loads(initial)['outputs'].items():
             self.assertEqual(hashlib.sha256((self.dest/name).read_bytes()).hexdigest(), digest)
 
+    def test_seated_refresh(self):
+        with patch('KasperSeat.fit') as fit, patch('KasperSeat.encode', side_effect=[b'pose1', b'pose2']):
+            KasperBake.bake(self.src, self.dest, seated=True)
+            pose = self.dest/'runtime/kasper_seated.pose'
+            self.assertEqual(pose.read_bytes(), b'pose1')
+            KasperBake.bake(self.src, self.dest)
+            self.assertEqual(pose.read_bytes(), b'pose2')
+            self.assertEqual(self.sequence, [False, True, False, True])
+            self.assertEqual(fit.call_count, 2)
+            fit.side_effect = ValueError('Defective sitting pose')
+            self.revision = b'failed'
+            with self.assertRaisesRegex(ValueError, 'Defective'):
+                KasperBake.bake(self.src, self.dest, seated=True)
+            self.assertEqual(pose.read_bytes(), b'pose2')
+            self.assertTrue((self.dest/'runtime/kasper_melange.rig').read_bytes().startswith(b'first'))
+
     def test_reject_stale_pair(self):
         KasperBake.bake(self.src, self.dest, melange=True)
         (self.dest/'kasper/melange/body.png').write_bytes(b'other')
