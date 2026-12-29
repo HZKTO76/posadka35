@@ -1,0 +1,239 @@
+{
+  "blender": "4.3.2",
+  "engine": "CYCLES",
+  "samples": 48,
+  "seed": 160,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "gait": "6067570a7a873dbb8dbf996e47804a8706c4e12fcf1de4affc80a1dfb322d658",
+  "maps": {
+    "body.png": "920aa579b08d1d964834c1983a77ba4faac87f52f528a1937de3b50f1f0340b0",
+    "body_n.png": "fc659a18a46eb9a25fcb125c42cfb2541e03677882bff31fdd237f9a82c0d8d6",
+    "face.png": "799e5db60280f7d9d09384f7ed1ba36001094cab05f1d64db11a70e361b6e706",
+    "face_n.png": "0ffff7eecdd85d7bb99b3fb8df36f5cb2c9247c69f184f8d14886aeea4728898",
+    "face_r.png": "89eabf242aaadb6c71767097f72878cbec5883ca1343938f6b42371283303a27"
+  },
+  "rig": [
+    "cbcefd7ba7d500d3777337d67ea7327fa824981a3a6bf72c902157925512e836",
+    "3c33676bef7d5c6357c86ddb80cf0f116178165541dcd3d9c6a38783db0d09bb"
+  ],
+  "views": {
+    "front": {
+      "pose": "idle",
+      "eye": [
+        0.88,
+        0.006,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "e12743288058052365739878e631a705338b74e7728ede6d5f5608efc85d1b90",
+        "7bd673f9cd73324b6ff726b73c150a5caf57eb77e57117fc9424b909a0fca45b"
+      ],
+      "board_sha": "9ae96e31b236b50873e94aea5ddbb6ba9961ed74bbd0d8b5c48c1e189ba70c73"
+    },
+    "angle": {
+      "pose": "idle",
+      "eye": [
+        0.696,
+        0.513,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "1f5518815d36de8e13f998a9db3a61f7aaaa94d2d5c58ead690c4d8cb07337cd",
+        "29d1f21505e73c1959c897976dd3487198f0c0752153f345dc9be8ee3da7541c"
+      ],
+      "board_sha": "c6efde1cd861356ed988a236e5ad2ded572ede14e9fda23570190ab3201e8d37"
+    },
+    "side": {
+      "pose": "idle",
+      "eye": [
+        0.092,
+        -0.782,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "274325fe460a7fc6892f1baa78979cac5d84583e8e7a6108c196077dc028e31d",
+        "f5d36254141a82d13c0a6bfe6d2d41b7dbba0a4028315ddeb6272abe1016e557"
+      ],
+      "board_sha": "923e6e10f4f94d00d4bedbddbbaeeb6fe90570586ce4f435346fbd711d0b839f"
+    },
+    "temple": {
+      "pose": "idle",
+      "eye": [
+        0.305,
+        0.384,
+        1.652
+      ],
+      "target": [
+        0.097,
+        0.08,
+        1.671
+      ],
+      "lens": 117,
+      "width": 684,
+      "height": 490,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "b25751e46430d34d46c7ad21826d16594a859eed2a9a58ac64d7c9a8e8ea7af5",
+        "b6a2dd8d24233bd39741ef3eb65a889a3b70ec48b24fcc59f69c7ee2e24b4a3e"
+      ],
+      "board_sha": "4b8b8444372884ca8fc868ad8f5094d9d8109441442fa5f899346a39cca455fb"
+    },
+    "fringe": {
+      "pose": "idle",
+      "eye": [
+        0.594,
+        -0.177,
+        1.797
+      ],
+      "target": [
+        0.123,
+        0,
+        1.71
+      ],
+      "lens": 100,
+      "width": 684,
+      "height": 490,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "2e3d57b430be80413bd57574024fd0d71b214106eaa3c9e4c9c4c8b1c6468fe9",
+        "5d472401f86d38febeb576470525bfac219f42feeb7b62547575dcb375581761"
+      ],
+      "board_sha": "863473217a2acaca8c0ff85b780a42789d7746ef412630d5f73145b3acb0a663"
+    },
+    "full": {
+      "pose": "idle",
+      "eye": [
+        3.59,
+        1.18,
+        0.996
+      ],
+      "target": [
+        0.03,
+        0.01,
+        0.865
+      ],
+      "lens": 60,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679",
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841"
+      ],
+      "image_sha": [
+        "c424bf9125fd8cd2779af244256a266d8d3880b11219848e6b58325501e523d6",
+        "24309e447a38083dc12cfde65a09907f9144b10ce5d6c04661f8a826473b1a33"
+      ],
+      "board_sha": "205cf938ebb49bb06dc5da9d7ec86c066016f768daf679a8c3232dbf473af4a6"
+    },
+    "driver": {
+      "pose": "car",
+      "eye": [
+        0.33,
+        0.14,
+        1.18
+      ],
+      "target": [
+        -0.24,
+        0.36,
+        1.16
+      ],
+      "lens": 35.327,
+      "width": 896,
+      "height": 504,
+      "pose_sha": [
+        "46f8a7e0b51d9c4b4ca36fd737064f6f8c4ffa15f9217b9339edadbf9e0bcb45",
+        "c32d7a4f66e1dff213154bbef12c3ce11c75675878d76a63d75ae67ecbfa9fe8"
+      ],
+      "image_sha": [
+        "e9890a6b6f8d13a8225bbfdf5616ae1ec472bd15fccd7f4f917e273be501964a",
+        "40d71214acbb977e868cffb57fc75833044bbb153337aedc633aa6f467ac3712"
+      ],
+      "board_sha": "738c5e2f8c37c16841f7b2f5ae7141722859b4d41b82839a83eeb82cf7f71655"
+    }
+  }
+}
