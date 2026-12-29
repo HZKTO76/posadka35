@@ -127,9 +127,14 @@ def _parts(head):
 
 def build(head):
     """One optional rigid Glasses section, joint 4. Coordinates in metres."""
+    return assemble(_parts(head))
+
+
+def assemble(parts):
+    """Pack closed frame and lens surfaces in millimetres as a rigid P35H section."""
     vertices, faces, colors = [], [], []
     start = 0
-    for _, p, f, color in _parts(head):
+    for _, p, f, color in parts:
         vertices.append(p)
         faces.append(f+start)
         colors.append(np.tile(color, (len(p), 1)))
