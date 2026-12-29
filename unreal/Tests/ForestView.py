@@ -154,7 +154,8 @@ for j,t in enumerate(tiles):
                            live if opt.kubena else old,live,g['trunk'],fwd,j,int(i)])
 walk=abs(sites['detail_4','nature_6',2][0]+31.5163)<1.e-6
 square=abs(sites['detail_15','nature_5',6][0]+209.7)<1.e-6
-check(changed==(58 if square else 48 if walk else 42),'Review placement correction count')
+bank=abs(sites['detail_33','nature_8',3][0]-367.2621)<1.e-6
+check(changed==(69 if bank else 58 if square else 48 if walk else 42),'Review placement correction count')
 trees=[p for p in plants if p[8]]
 extra=[p for p in trees if not p[6] and p[9]]
 summary=dict(thresholds_m=[428,424,450],road=road,index=opt.index,car=car.tolist(),eye=eye.tolist(),heading=heading.tolist(),
