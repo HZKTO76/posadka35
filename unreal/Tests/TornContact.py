@@ -38,14 +38,17 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
     # difference here so the same unloaded q can be used at several weights.
     stamp = 0.
     flat_support = 1.-smooth(.4,.65,10.23*abs(normal[1]))
-    if heel and weight > 0. and tear > .65 and flat_support > 0.:
+    if heel and weight > 0. and tear > 0. and drop > 0.:
         first = -normal[[0,2]]/radial if first_down is None else first_down
         wall = abs(p[:,1])
+        parted = smooth(.65,1.,tear)
+        support = 1.-parted
         if lugs is None:
+            support += parted*flat_support
             mask = wall > 7.
         else:
             stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
-            mask = (stamp > 0.) & ~lugs
+            mask = (wall > 7.) & ~lugs
         bottom = p[mask][:,[0,2]]@first
         radius = np.hypot(p[mask,0],p[mask,2])
         band = smooth(7.,8.3,wall[mask])
@@ -53,33 +56,35 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         rise = np.maximum(0.,radius-bottom)
         free = smooth(.4,1.4,radius-flange)*rise/(rise+.5)
         width = max(.0001,min(3.5,.9*drop))
-        if lugs is None:
-            # Independent piecewise quadratics on the lower and upper end.
-            ramp = 25.55-bottom
-            bevel = np.where(ramp < .35, np.maximum(0.,ramp+.35)**2/1.4,
-                             np.where(ramp > 3.65, 4.-np.maximum(0.,4.35-ramp)**2/1.4,ramp))
-            change = .006*smooth(.65,1.,tear)*smooth(0.,.25,weight)*band*bevel*flat_support
-            def push(d):
-                return np.maximum(0.,d)+.125*width*free*np.maximum(0.,1.-abs(d)/width)**4
-            delta = push(gap+change)-push(gap)
-        else:
+        # Independent piecewise quadratics on the lower and upper end.
+        ramp = 25.55-bottom
+        bevel = np.where(ramp < .35, np.maximum(0.,ramp+.35)**2/1.4,
+                         np.where(ramp > 3.65, 4.-np.maximum(0.,4.35-ramp)**2/1.4,ramp))
+        corrected = gap+.006*support*smooth(0.,.25,weight)*band*bevel
+        def push(d):
+            rolling = .125*width*free*np.maximum(0.,1.-abs(d)/width)**4
+            slope = .002*(1.-parted)*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,d)
+            return np.maximum(0.,d)+rolling+slope
+        delta = push(corrected)-push(gap)
+        if lugs is not None:
             w = min(.65,width)
             slope = stamp[mask]*smooth(22.,24.,radius)*smooth(0.,.25,weight)
-            delta = .125*w*(1.-free)*np.maximum(0.,1.-abs(gap)/w)**4*slope
+            delta += .125*w*(1.-free)*np.maximum(0.,1.-abs(corrected)/w)**4*slope
         q = q.copy()
         q[np.ix_(mask,[0,2])] -= delta[:,None]*first
+        if samara and tear == 1.:
+            # Loaded lower shoulder, unloaded grooves on the high side.
+            radius = np.hypot(p[:,0],p[:,2])
+            band = (radius>27.5)&(wall<7.25)
+            y = p[band,1]
+            bottom = p[band][:,[0,2]]@first
+            gap = bottom-28.48+drop+.0005*smooth(7.,8.3,abs(y))*np.maximum(0.,27.25-bottom)
+            bulge = np.sign(y)*min(1.28,.31*drop)*smooth(24.98-drop,28.48-drop,bottom)*smooth(4.,8.3,abs(y))
+            clearance = height+normal[1]*(y+bulge)-(28.48-drop)*radial
+            gain = smooth(0.,.03,weight)*np.maximum(1.-smooth(0.,.4,depth),smooth(.4,.8,clearance))
+            taper = .001*gain*smooth(0.,2.4,radius[band]-bottom)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,gap)
+            q[np.ix_(band,[0,2])] -= taper[:,None]*first
     result = q.copy()
-    if heel and samara and weight > 0. and depth < .4:
-        # The Samara WPO applies this to the original push. The smooth
-        # footprint is disabled throughout this range, so add it here.
-        first = -normal[[0, 2]]/radial if first_down is None else first_down
-        radius = np.hypot(p[:,0],p[:,2])
-        band = (radius>27.5)&(abs(p[:,1])<7.25)
-        bottom = p[band][:,[0,2]]@first
-        gap = bottom-28.48+drop+.0005*smooth(7.,8.3,abs(p[band,1]))*np.maximum(0.,27.25-bottom)
-        gain = smooth(0.,.03,weight)*(1.-smooth(0.,.4,depth))
-        taper = .001*gain*smooth(0.,2.4,radius[band]-bottom)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,gap)
-        result[np.ix_(band,[0,2])] -= taper[:,None]*first
     if free_lugs and lugs is not None and (weight <= 0. or depth < .2):
         first = -normal[[0, 2]]/radial if first_down is None else first_down
         support = smooth(25.48-drop,28.48-drop,q[lugs][:, [0, 2]]@first)

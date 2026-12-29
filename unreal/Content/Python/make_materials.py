@@ -456,24 +456,25 @@ float side = smoothstep(4.,8.3,wallY);
 // Otherwise strips of constant Y project to a single line at the floor.
 // The central tread still lies exactly on the contact plane.
 float relief = .0005*smoothstep(7.,8.3,wallY)*max(0.,27.25-bottom);
-// The Samara lettering spans the middle rings. Keep a small radial
+float2 p = LocalCM.xz;
+float radius = length(p);
+bool lugVertex = road.IsLug(radius,LocalCM.y,TreadUV.x);
+// The lettering spans the middle rings. Keep a small radial
 // slope through the strokes after the casing flattens. Cap it at
 // 0.24 mm before the inner bead. Leave the airborne profile alone.
-if (road.Heel && !road.Trail && PatchWeight > 0. && TearAmount > .65)
+if (road.Heel && !lugVertex && PatchWeight > 0.)
 {
     // Round both ends over 3.5 mm. The slope reaches zero at each
     // plateau, even as a short bevel passes through the contact.
     float ramp = 25.55-bottom;
     float edge = saturate(1.-abs(abs(ramp-2.)-2.)/0.35);
     float bevel = clamp(ramp,0.,4.) + sign(2.-ramp)*0.0875*edge*edge;
-    relief += .006*smoothstep(.65,1.,TearAmount)*smoothstep(0.,.25,PatchWeight)
-              *smoothstep(7.,8.3,wallY)*bevel*flatSupport;
+    // A partially torn carcass still carries the shoulder. As the
+    // split opens, hand over to the inclined seat or the MT stamp band.
+    float support = lerp(1.,road.Trail ? 0. : flatSupport,smoothstep(.65,1.,TearAmount));
+    relief += .006*support*smoothstep(0.,.25,PatchWeight)*smoothstep(7.,8.3,wallY)*bevel;
 }
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
-// Hold the outer bead wire against the deformable side of the barrel.
-// End the transition below the first shoulder carrying raised lettering.
-float2 p = LocalCM.xz;
-float radius = length(p);
 // Round the bend on approach to the road. The quartic lift fades
 // to zero at both ends of the band. Leave the bead and the section
 // through the axle used by PosadkaTyreSeat at their original height.
@@ -489,7 +490,7 @@ float push = max(0.,gapCM)+.125*widthCM*freeWall*tread*rolling*rolling;
 // Blend the slope across the stamped shoulder. Away from the centre
 // freeWall already covers that fraction of the slope change.
 // The independent tread blocks already have their own bending profile.
-if (road.StampBand > 0. && PatchWeight > 0. && !road.IsLug(radius,LocalCM.y,TreadUV.x))
+if (road.StampBand > 0. && PatchWeight > 0. && !lugVertex)
 {
     float band = road.StampBand*smoothstep(22.,24.,radius)*smoothstep(0.,.25,PatchWeight);
     float width = min(widthCM,.65);
@@ -510,11 +511,16 @@ if (PatchHeel > .5)
 if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
     TearAmount >= 1. && radius > 27.5 && wallY < 7.25)
 {
-    float depth = floorCM*length(road.N.xz)+10.23*abs(road.N.y)-road.Height;
-    float edge = smoothstep(0.,.03,PatchWeight)*(1.-smoothstep(0.,.4,depth));
+    float treadFloor = floorCM*length(road.N.xz);
+    float depth = treadFloor+10.23*abs(road.N.y)-road.Height;
+    // The lower shoulder can be under load while the opposite
+    // grooves are still several millimetres clear of the slope.
+    float freeTread = smoothstep(.4,.8,road.Height+road.N.y*(LocalCM.y+bulge)-treadFloor);
+    float edge = smoothstep(0.,.03,PatchWeight)*max(1.-smoothstep(0.,.4,depth),freeTread);
     push += .001*edge*smoothstep(0.,2.4,riseCM)
           * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
 }
+// Hold the outer bead wire against the deformable side of the barrel.
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
