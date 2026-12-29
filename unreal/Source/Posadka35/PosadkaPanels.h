@@ -1371,7 +1371,7 @@ private:
     struct Tyre
     {
         Point Rest{},Hub{};
-        double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,Pull=0.,Spread=0.;
+        double Cos=1.,Sin=0.,Radius=0.,Width=0.,Load=0.,LipLoad=0.,Pull=0.,Spread=0.;
     };
     struct Contact
     {
@@ -1583,7 +1583,11 @@ private:
                         // Стойка может отскочить раньше, чем расправится
                         // ниша. Учитываем и остаточное смятие перед шиной.
                         const double Crush=-Shared.At(T.Rest+Point{33.,0.,0.}).X;
-                        T.Load=Fade(4.-std::max(Stroke,.30*Crush),2.);
+                        const double Travel=std::max(Stroke,.30*Crush);
+                        T.Load=Fade(4.-Travel,2.);
+                        // Короткая полка у проёма выбирает свой зазор
+                        // раньше, чем крыло опирается на протектор.
+                        T.LipLoad=Fade(2.-Travel,1.);
                         // 2114. Нижнее перо уходит под облицовку. Сначала
                         // работает полка, затем при повороте крыла вокруг
                         // стойки добавляется поперечный ход по радиусу шины.
@@ -1830,7 +1834,8 @@ private:
         auto Move=ClearTyre(I,Fit,P,D);
         if (I==1) return Move;
         const auto& T=Fit.Wheels[I-6];
-        if (T.Load>0.)
+        const double LipLoad=ModelId==3 ? T.LipLoad : T.Load;
+        if (LipLoad>0.)
         {
             // Сжатая полка у стойки ложится поверх передней двери.
             // Сравниваем с ходом каркаса в том же узле после поворота
@@ -1843,7 +1848,7 @@ private:
             // уцелевшая верхняя опора остаётся у пояса. У Tico загиб
             // начинается выше короткого нижнего пера арки.
             const double Lap=ModelId==6 ? Fade(Along-8.,25.) :
-                Fade(Along,ModelId==12 ? 10. : 21.);
+                Fade(Along-(ModelId==3 ? 3. : 0.),ModelId==12 ? 10. : 21.);
             double Lower=1.;
             if (ModelId!=6 && ModelId!=3 && !Fit.Joined)
                 Lower=Fade(std::max(79.,100.*Opening.Belt-20.)-P.Z,20.);
@@ -1858,8 +1863,14 @@ private:
                 const Vec Q=R.Origin*100.+R.Apply({-V.Y,V.Z,V.X});
                 const double Push=std::max(0.,P.X+Base.X-Q.Z);
                 const double Out=Side*(-Q.X-P.Y-Base.Y);
-                const double Gap=std::min(ModelId==6 ? 9. : 10.,2.5*Push);
-                const double Lift=T.Load*Span*std::max(0.,Gap-Out)*Fade(3.-Push,3.);
+                // У 2114 свернувшаяся кромка должна огибать и выступ
+                // молдинга (высота 38,65–50,76 см). Переход начинается
+                // при закрытии шва между молдингами шириной около 5 мм.
+                const double Gap=ModelId==3 ?
+                    std::min(11.+4.*Fade(std::abs(P.Z-45.)-6.,18.),4.+3.*Push) :
+                    std::min(ModelId==6 ? 9. : 10.,2.5*Push);
+                const double Join=ModelId==3 ? .5 : 3.;
+                const double Lift=LipLoad*Span*std::max(0.,Gap-Out)*Fade(Join-Push,Join);
                 const Vec Shift={-Side*Lift,0.,0.};
                 Move=Move+Point{Shift.Dot(R.Forward),-Shift.Dot(R.Right),Shift.Dot(R.Up)};
             }
