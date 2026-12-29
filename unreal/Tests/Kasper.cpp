@@ -7,6 +7,7 @@
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 namespace fs=std::filesystem;
 using namespace PosadkaRig;
 static void Check(bool OK)
@@ -16,7 +17,16 @@ static void Check(bool OK)
 int main(int Argc,char** Argv)
 {
     const bool Seated=Argc==5 && std::strcmp(Argv[3],"--seated")==0;
-    if(Argc!=3 && Argc!=4 && !Seated) return 2;
+    const bool Phase=Argc==5 && std::strcmp(Argv[3],"--phase")==0;
+    if(Argc!=3 && Argc!=4 && !Seated && !Phase) return 2;
+    // Single-pose comparisons keep the same neutral gaze in every exposure.
+    float Weight=0.f;
+    if(Phase)
+    {
+        size_t End=0;
+        Weight=std::stof(Argv[4],&End);
+        Check(!Argv[4][End] && Weight>=0.f && Weight<=1.f);
+    }
     std::ifstream Input(Argv[1],std::ios::binary);
     std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(Input),{}};
     Model M;
@@ -37,9 +47,9 @@ int main(int Argc,char** Argv)
     std::cout<<"P35H "<<Bytes.size()<<" bytes "<<Total<<" vertices "<<Triangles<<" faces\n"<<std::flush;
     const fs::path Out=Argv[2];
     fs::create_directories(Out);
-    for(int Step=0;Step<=8;++Step)
+    for(int Step=0;Step<=(Phase ? 0 : 8);++Step)
     {
-        const float Closed=float(Step)/8.f;
+        const float Closed=Phase ? Weight : float(Step)/8.f;
         float Bones[27*12]{};
         M.Gaze(Bones,Step==0 || Step==8 ? 0.f : .91f*Step,2,true);
         std::ofstream Stream;
@@ -90,5 +100,5 @@ int main(int Argc,char** Argv)
     }
     Model Short;
     Check(!Short.Load(Bytes.data(),Bytes.size()-1));
-    std::cout<<"Kasper OK (9 poses)\n";
+    std::cout<<"Kasper OK ("<<(Phase ? 1 : 9)<<" poses)\n";
 }

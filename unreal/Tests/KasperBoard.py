@@ -50,6 +50,13 @@ def report(left, right, out, fit=None):
     elif fit == 'focus':
         labels = dict(aligned='Направление взгляда', open='Взгляд крупным планом')
         captions = ('ДО     /     Обычный взгляд', 'ПОСЛЕ     /     На объектив портретной камеры')
+    elif fit == 'lids':
+        names = dict(rest='Веки в покое', tear='Внутренний угол глаза', sweep='Внешний угол глаза',
+                     seal='Сомкнутые веки', night='Ночной свет', bay='Свет мастерской',
+                     grey='Серый образ', shades='В очках')
+        a = json.loads((left.with_name(left.name+'Frames')/'cameras.json').read_text())
+        labels = {k: names[k] for k in a['views']}
+        captions = ('ДО     /     2d291b3', 'ПОСЛЕ     /     Нормали век')
     elif fit == 'neck':
         labels = dict(aligned='Портрет при дневном свете', binding='Горловина и цепочка',
                       strap='Ремень у плеча', cotton='Складки трикотажа', low='Ракурс снизу',
@@ -148,7 +155,7 @@ def report(left, right, out, fit=None):
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
-                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck'):
+                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -178,5 +185,5 @@ if __name__ == '__main__':
         parser.add_argument(k, type=Path)
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
                                           'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
-                                          'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck'])
+                                          'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids'])
     report(**vars(parser.parse_args()))
