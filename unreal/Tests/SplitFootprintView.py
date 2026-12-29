@@ -12,6 +12,11 @@ NAMES = {3:'ВАЗ-2114  /  R13',17:'Нива  /  MT'}
 WIDTH,HEIGHT = 506,278
 
 
+def frame_cm(tick):
+    # At full collapse the MT footprint spans nearly 50 cm.
+    return 54 if tick==44 else 46
+
+
 def render(out):
     import bpy
     from mathutils import Vector
@@ -31,7 +36,7 @@ def render(out):
             scene.world = bpy.data.worlds.new('Studio')
             scene.world.color = (.068,.098,.14)
             cam = bpy.data.cameras.new('Under road')
-            cam.type,cam.ortho_scale = 'ORTHO',.46
+            cam.type = 'ORTHO'
             eye = bpy.data.objects.new('Under road',cam)
             eye.location,eye.rotation_euler = (0,0,-1),(np.pi,0.,0.)
             scene.collection.objects.link(eye)
@@ -66,6 +71,7 @@ def render(out):
             link(ramp.outputs[0],nodes.get('Principled BSDF').inputs['Base Color'])
             name = f'{model}-{state}'
             with np.load(out/(name+'.npz')) as src:
+                cam.ortho_scale = frame_cm(int(src.get('tick',6)))/100.
                 build(name,src['xyz'],src['faces'],[mat])
             scene.render.filepath = str((out/(name+'.png')).resolve())
             bpy.ops.render.render(write_still=True)
@@ -73,7 +79,8 @@ def render(out):
 
 def sheet(out):
     from PIL import Image,ImageDraw,ImageFont
-    board = Image.new('RGB',(1060,827),'#0f1720')
+    from TreadArea import projected_area
+    board = Image.new('RGB',(1060,868),'#0f1720')
     draw = ImageDraw.Draw(board)
     def line(x,y,s,size,color='#eef4fa',bold=False):
         font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
@@ -82,7 +89,7 @@ def sheet(out):
         tick = int(src.get('tick',6))
     title = 'Смятие разорванной шины у обода' if tick==44 else 'Пятно контакта после разрыва шины'
     line(18,32,title,29,bold=True)
-    line(18,69,f'Вид снизу    /    Шаг {tick}    /    Правая передняя шина    /    Ширина каждого кадра 46 см',19,'#b8cfde')
+    line(18,69,f'Вид снизу    /    Шаг {tick}    /    Правая передняя шина    /    Ширина каждого кадра {frame_cm(tick)} см',19,'#b8cfde')
     for i,model in enumerate(NAMES):
         y = 112+329*i
         for j,state in enumerate(STATES):
@@ -91,16 +98,27 @@ def sheet(out):
             with np.load(out/(name+'.npz')) as src:
                 if int(src.get('tick',6))!=tick:
                     raise ValueError('different suspension samples')
+                if tick==44:
+                    points = src['xyz']
+                    limit = frame_cm(tick)*.5*np.array([1.,HEIGHT/WIDTH])
+                    if (abs(points[points[:,2]<0.,:2])>=limit).any():
+                        raise ValueError(('cropped patch',name))
+                areas = [projected_area(src['xyz'],src['faces'],2.,pitch) for pitch in (.25,.125)]
+                if abs(areas[0]-areas[1])>1.:
+                    raise ValueError(('check area convergence',name,areas))
+                print(name,'cm2 deeper than 2 mm at 0.25 and 0.125 mm',*areas)
                 mm = f"{-float(src['low']):.2f}".replace('.',',')
             line(x,y,NAMES[model],19,bold=True)
-            line(x+228,y,('После' if j else 'До')+'     '+mm+' мм',20,'#76e8bd' if j else '#ffb071',True)
+            label = ('После' if j else 'До')+'   '+mm+f' мм   /   {areas[1]:.0f} см²'
+            line(x+208,y,label,18,'#76e8bd' if j else '#ffb071',True)
             with Image.open(out/(name+'.png')) as img:
                 assert img.size==(WIDTH,HEIGHT)
                 board.paste(img,(x,y+21))
-    line(18,766,'Глубина под плоскостью дороги     ',18)
-    line(399,766,'до 2 мм',18,'#76e8bd',True)
-    line(544,766,'глубже 2 мм',18,'#ffb071',True)
-    line(18,802,'Blender 4.3 Cycles    /    P35M после HLSL    /    Диагностические цвета    /    Вне UE',18,'#b8cfde')
+    line(18,766,'Глубина под плоскостью дороги',18)
+    line(384,766,'до 2 мм',18,'#76e8bd',True)
+    line(510,766,'глубже 2 мм',18,'#ffb071',True)
+    line(18,800,'Над кадром указаны максимальная глубина и площадь оранжевой зоны в проекции на дорогу.',18)
+    line(18,839,'Blender 4.3 Cycles    /    P35M после HLSL    /    Диагностические цвета    /    Вне UE',18,'#b8cfde')
     board.save(out/'Footprint.jpg',quality=84,subsampling=1)
 
 
