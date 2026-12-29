@@ -1,5 +1,6 @@
 // Соседние клетки собираются в участки 32×32 м и используют общий пул компонентов.
 #include "PosadkaMeadow.h"
+#include "PosadkaNorthGrass.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
@@ -20,7 +21,7 @@ bool APosadkaMeadow::Load(const TSharedPtr<FJsonObject>& WorldData)
     const auto Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime/flora.bin");
     const TArray<TSharedPtr<FJsonValue>>* Keys=nullptr;
     if (!WorldData->TryGetArrayField(TEXT("meadow"),Keys) || Keys->Num()!=6 ||
-        !FFileHelper::LoadFileToArray(Map,*Path) || !Lawn.Load(Map.GetData(),Map.Num())) return false;
+        !FFileHelper::LoadFileToArray(Map,*Path) || !Lawn.Load(Map.GetData(),Map.Num(),PosadkaFlora::NorthGrass)) return false;
     for (const auto& Item:*Keys)
     {
         const auto Id=Item->AsString();
