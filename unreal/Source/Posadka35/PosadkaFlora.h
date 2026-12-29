@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <numbers>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -24,6 +25,16 @@ constexpr int CullRadius(int Type)
 {
     return Type==4 ? 100 : Type==5 ? 30 : 55;
 }
+
+// Необязательный разреженный слой P35F. X,Y — метровая ячейка,
+// DX,DY — смещение в 1/256 м, Z — отметка опоры в миллиметрах.
+struct Seed
+{
+    std::int16_t X,Y;
+    std::uint8_t DX,DY;
+    std::int16_t Z;
+    std::uint8_t Height,Type;
+};
 
 class Field
 {
@@ -69,7 +80,7 @@ public:
         return It==Lookup.end() ? -1 : It->second;
     }
 
-    bool Load(const std::uint8_t* Data,std::size_t Size)
+    bool Load(const std::uint8_t* Data,std::size_t Size,std::span<const Seed> Extra={})
     {
         if (!Data || Size<12 || std::memcmp(Data,"P35F",4) || Word(Data+4)!=1) return false;
         const auto N=Word(Data+8);
@@ -77,8 +88,19 @@ public:
         // Проверяем весь файл до замены рабочего поля. В памяти оставляем ячейки
         // в исходных шести байтах, разворачиваем трансформы только для новых участков.
         Field Next;
-        Next.Blocks.reserve(N);
-        Next.Lookup.reserve(N);
+        // Резервируем верхнюю границу добавки, чтобы первый новый
+        // блок не вызвал перевыделение всего массива из десятков МБ.
+        std::size_t Capacity=N;
+        std::uint32_t Last=0;
+        for(const Seed& S:Extra)
+        {
+            const auto Id=Key(int(std::floor(double(S.X)/Side)),int(std::floor(double(S.Y)/Side)));
+            if(&S==Extra.data() || Id!=Last) ++Capacity;
+            Last=Id;
+        }
+        if(Capacity>0x7fffffffu) return false;
+        Next.Blocks.reserve(Capacity);
+        Next.Lookup.reserve(Capacity);
         const auto* P=Data+12;
         for (std::uint32_t Id=0;Id<N;++Id,P+=4+Payload)
         {
@@ -98,6 +120,26 @@ public:
                 ++B.Count;
             }
             Next.Blocks.push_back(B);
+        }
+        // Дополняем загруженные блоки до обмена, не копируя весь P35F.
+        // Чужую клетку не заменяем. Неудачный импорт сохраняет старое поле.
+        for(const Seed& S:Extra)
+        {
+            if(!S.Height || (S.Type!=0 && S.Type!=3 && S.Type!=4 && S.Type!=5)) return false;
+            const int X=int(std::floor(double(S.X)/Side)),Y=int(std::floor(double(S.Y)/Side));
+            const auto It=Next.Lookup.emplace(Key(X,Y),int(Next.Blocks.size()));
+            if(It.second) Next.Blocks.push_back(Block{X,Y,0,0,{}});
+            Block& B=Next.Blocks[It.first->second];
+            auto* C=B.Cells.data()+Step*((S.Y-Y*Side)*Side+S.X-X*Side);
+            if(C[4]) return false;
+            C[0]=S.DX;
+            C[1]=S.DY;
+            C[2]=std::uint8_t(S.Z);
+            C[3]=std::uint8_t(std::uint16_t(S.Z)>>8);
+            C[4]=S.Height;
+            C[5]=S.Type;
+            B.Radius=std::max(B.Radius,CullRadius(S.Type));
+            ++B.Count;
         }
         Lookup.swap(Next.Lookup);
         Blocks.swap(Next.Blocks);
