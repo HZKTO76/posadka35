@@ -1,0 +1,166 @@
+{
+  "source": "Blender Cycles, exported P35M, not Unreal Engine",
+  "width": 720,
+  "samples": 32,
+  "triangles": {
+    "common": 4356446,
+    "Before": 232,
+    "After": 2553
+  },
+  "assets": {
+    "Content/PosadkaData/meshes/city_33.p35": "81606925ab794153f465463b79516addf1fcef9821827467aac4759ebbea516f",
+    "Content/PosadkaData/meshes/detail_33.p35": "c23608194ea024561d59b419216826246dad65b396163508ffe052f6c508d6c8",
+    "Saved/StreamFit/After/detail_33.p35": "cf1211628edcea9dbf137df2111743aa2cd8af621e0392298d38232ecebb69d8",
+    "Saved/DoorKit/Combined/After/city_39.p35": "8084fc95cd307bb4bec4253a7943b699a734fb56619294d1e95ca9cd392ddb21",
+    "Saved/DoorKit/Combined/After/detail_39.p35": "0c62baa468372e0771698fd104a1404ca0bcf1e4b4a91724bb4e9e887be2f24c",
+    "Saved/StreamFit/After/detail_39.p35": "10943078b5bab78d2fab6831d4008fe2fbf5823a0823a80940f7dff4c5f6d368",
+    "Content/PosadkaData/meshes/city_40.p35": "8c31b9759f756e91834db92a8fa3775a425d3044d522aaea1f944f8e3861a2da",
+    "Content/PosadkaData/meshes/detail_40.p35": "484f0e5b201d26200f9febc427722ea9f7c1ed173d9bf31d8562185d4dffb7b2",
+    "Saved/StreamFit/After/detail_40.p35": "c2deb583acf623a0c3004c10e5b93eef1b0b17b09c2d91b3320686084af5941f",
+    "Content/PosadkaData/meshes/city_41.p35": "d37f196e687ee32c2c5c9c592851a5c2f5653653d1369ad00d35dd089bdb3fe6",
+    "Content/PosadkaData/meshes/detail_41.p35": "827c2f81ba714f8caa37ab2d3971eea753f781a685daba8f18ec364578fa562e",
+    "Content/PosadkaData/meshes/city_54.p35": "626f8791a41b31977bd1bc3acabddd5b2ae351a2427be4d8c48f823a89327bd8",
+    "Content/PosadkaData/meshes/detail_54.p35": "13e97836effe3c9e3f55d87bb744fb5ceed833ecd99352ad4ecb7e8bfb66b6eb",
+    "Content/PosadkaData/meshes/city_55.p35": "6d84bfeb1658c890474952d44b4c7f359c9c73111393ded466a8dbebc8525b97",
+    "Content/PosadkaData/meshes/detail_55.p35": "73441f58a08bb16e77d547edd932dba6c9b6d62c94808ef6c14f230d0614dd53",
+    "Saved/StreamFit/After/detail_55.p35": "af3b3d5dee7d151e9e55fa42d77f696a3d3be21fefac83e73c7e6f86ee3b08cf",
+    "Content/PosadkaData/meshes/city_56.p35": "e58af773b977773f49bc5afaa473590b38b05e0ca29773fef7764dbfc539370e",
+    "Content/PosadkaData/meshes/detail_56.p35": "8af38fab18f5beab0c659a24b08bb981167b10b9dd9ecd2dd55dc3b44342df37",
+    "Content/PosadkaData/meshes/city_138.p35": "08c4a067232336c0b95d1020ba56edeca2db9282b3f2a0dc07ca2659fdab8913",
+    "Content/PosadkaData/meshes/detail_138.p35": "a16c6d131c3cf9519900556acae13c4310f72b61b3d0dc17b10cb99f00a03b91",
+    "Saved/StreamFit/After/detail_138.p35": "54324ea5ad4acfb5b33b5b03aa10d592b205e37f0351951d4391001b414151b0",
+    "Content/PosadkaData/meshes/nature_0.p35": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+    "Content/PosadkaData/meshes/nature_1.p35": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+    "Content/PosadkaData/meshes/nature_5.p35": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+    "Content/PosadkaData/meshes/nature_6.p35": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+    "Saved/SpruceCollar/Final/Near/nature_9.p35": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+    "Saved/SpruceCollar/Final/Near/nature_8.p35": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+    "Content/PosadkaData/meshes/nature_7.p35": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+    "Saved/SpruceCollar/Final/Near/nature_10.p35": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+    "Content/PosadkaData/meshes/nature_3.p35": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+    "Content/PosadkaData/meshes/nature_2.p35": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+    "Content/PosadkaData/meshes/tuft_0.p35": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+    "Content/PosadkaData/meshes/tuft_1.p35": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+    "Content/PosadkaData/meshes/tuft_2.p35": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+    "Content/PosadkaData/meshes/tuft_3.p35": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+    "Content/PosadkaData/meshes/tuft_4.p35": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+    "Content/PosadkaData/meshes/tuft_5.p35": "9b1a5eac576c0b09d719a69963f218bc33a7aa57c88ca83cca5ea269165da218"
+  },
+  "sites": "b14eb1460aca677b6906737f2e95fc488cdd3bae9e3051ea8903ea100da923b6",
+  "shrubs": "12b0ce0fa33582d8bf9bcdb798e80f41be10eb14d670f970d50e05c47b8d5ff9",
+  "cells": "6ae4af40fc4067a77910426160625ef2155bbc6700408c8fed42a73ea0448c3b",
+  "tufts": 16813,
+  "flora": "55de5005c9a8ec1a7b7d11b2d833db2c9aaa8dc35fb47e7a900e235b2dde9e8b",
+  "ground": {
+    "t_295b4205ee744e3f.png": "295b4205ee744e3f32a9fa32521dc12e51c4d78ef93ef51678075ad7839773b5",
+    "n_442532093aa25f16.png": "442532093aa25f167fcc25231fa6d42f490fbce5bd6fd60467ae105a4c13a725",
+    "t_65219d393c46ea54.png": "65219d393c46ea5400013aec14be39efa7e855922c00ff01d29f2ab9c34c586f",
+    "n_3d184ea80ccfca8c.png": "3d184ea80ccfca8c78c8d88aced62734bf37617a7ddf0126f65464f7826a29d6",
+    "t_683620995e58d9d9.png": "683620995e58d9d9c24a5e3b4d8443f3ac5659ed5c6a1220b9a62ed68c70aee9",
+    "n_e7de36a6626aa2d1.png": "e7de36a6626aa2d1e5828d0073730276f6b26913cbf659ca27bc0a3907ee929e"
+  },
+  "water": {
+    "type": "Glass",
+    "base": "",
+    "normal": "",
+    "opacity": 0.93,
+    "roughness": 0.05,
+    "metallic": 0,
+    "emission": 0
+  },
+  "views": {
+    "arch": [
+      [
+        482.0,
+        418.0,
+        12.0
+      ],
+      [
+        498.6,
+        421.8,
+        1.67
+      ],
+      29.0
+    ],
+    "rail": [
+      [
+        522.0,
+        320.0,
+        28.0
+      ],
+      [
+        552.0,
+        337.0,
+        2.47
+      ],
+      27.0
+    ],
+    "lenina": [
+      [
+        628.0,
+        245.0,
+        14.0
+      ],
+      [
+        647.2,
+        255.2,
+        2.41
+      ],
+      28.0
+    ],
+    "bank": [
+      [
+        581.0,
+        310.0,
+        3.44
+      ],
+      [
+        576.0,
+        308.0,
+        2.1
+      ],
+      30.0
+    ],
+    "low": [
+      [
+        637.0,
+        256.0,
+        3.45
+      ],
+      [
+        641.0,
+        260.0,
+        2.25
+      ],
+      32.0
+    ]
+  },
+  "version": "4.3.2",
+  "seed": 167,
+  "denoise": false,
+  "output_sha256": {
+    "Before_arch.jpg": "9c25400b858010e5ec89e58a18f5d63e7f331d0be01b0080108794cc543c2cc5",
+    "Before_rail.jpg": "307eeb12fd3249213622598ba1f2b99c8b4b4253db3b6c6afb14bcb98dbf2843",
+    "Before_lenina.jpg": "a5534efba009c393c0cc31311cdf252bbbd3586e7348db496f65c0c0d2856122",
+    "Before_bank.jpg": "c0869ccba2ffed5d1fcdaa676f1a4e514bdb78a0cbcd4063c91db025708d9260",
+    "Before_low.jpg": "46a36c3d1d455ce47a82d76702ce385bb9009f1ea6ad3f04c9089a1a55f7252d",
+    "After_arch.jpg": "f9b06f3866f15eeeb9ce2075af84d6d93398129d085802c18800370eb51372a6",
+    "After_rail.jpg": "ac22baae71b6c4d14231759237270595533006705858dcde7bebd99b9c291405",
+    "After_lenina.jpg": "9fff0e3f0b763eb6769c3d8cb2fda161a650422f14cfa0c8135c107286ed050c",
+    "After_bank.jpg": "19901f8363570ad6d048379d5cd9f21c0ca2819b8f4701069fcb00e5adb7ffa2",
+    "After_low.jpg": "30c43fc583009a7ab8ec1f47c990bf62cb8e0d55d79740d4336b1dad201d06a4",
+    "Stream.jpg": "f7c74fe488e5db19b3cc0d269dfa4f9c8b4e036e9c85dd014588dd94b70aa4ce"
+  },
+  "decoded_rgb_sha256": {
+    "Before_arch.jpg": "a7ba7836046c44a6328b6184858d5de94ab5c19eabdf5584a32fe6e2aaa678be",
+    "Before_rail.jpg": "8026da7d25b654c7017253eab4795487915d512ea2819c4c45ab43a07fb72ae8",
+    "Before_lenina.jpg": "c5645a912d2e6dd98829f72edb9ecce5f2c5ab7b1c7664a2c2a3cc93b5915b53",
+    "Before_bank.jpg": "ef52b09bc0c1a3abdad9785401652a82ef9f717b4541bff0c73a812c37e14c22",
+    "Before_low.jpg": "827e185f3be2c81be766425c21f0b174ec2e04f99c315309afd91b4813928cc6",
+    "After_arch.jpg": "f46198af22d45027f06f2f61588f7762588012add9507287d61a6c35514375bc",
+    "After_rail.jpg": "3521db6ad85e92f8b99396bc8842173fb8a13070ab2bfd5e2712dfcdb1200dd9",
+    "After_lenina.jpg": "5eb9f1f1751d79ddd9a8d105ed8e0acca57dd99f9215a6db69e39fefddc20ee0",
+    "After_bank.jpg": "b13a30497cceca4113c2500e32e477d7fb52c9b0e1e2280a0397436fd0ca48f2",
+    "After_low.jpg": "de6a1b76317f786ce4e6694e89e6cfa6729063404c457c0dc78f5276074ab992"
+  }
+}
