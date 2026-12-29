@@ -18,6 +18,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
         'Station': ('StationBase','StationFinish',{'city_39':30692,'detail_39':60484},
                     ('Исходная станция','Перрон, пути и контактная сеть')),
         'Forecourt': ('Before','Stairs',{'city_39':336,'detail_39':2760},('Прежний марш','Ступени с насечками и поручни')),
+        'Awning': ('AwningBefore','AwningAfter',{'city_39':1976},('Плоский козырёк','Фальцы, опорный узел и подкосы')),
+        'TownFront': ('TownBase','AwningAfter',{'city_39':5208,'detail_39':2760},('До работ со стороны города','Крыльцо, входная группа и кровля')),
         'TownDoor': ('DoorBefore','DoorAfter',{'city_39':2896},('Одиночное поле остекления','Створки, скобы и фрамуга')),
         'West': ('WestBefore','WestAfter',{'city_39':0},('Грунт и асфальт на одной высоте','Исправленная кромка площадки')),
         'Ballast': ('GravelOld','GravelNew',{'city_39':0,'city_40':0},('Грунт на насыпи','Колотый щебень')),
@@ -131,6 +133,10 @@ def render(mode,close,root=ROOT,cab_delta=None):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
+        if mode=='Awning':
+            heading = 'Харовская   /   Козырёк и опоры'
+        if mode=='TownFront':
+            heading = 'Харовская   /   Городской фасад'
         if mode=='TownDoor':
             heading = 'Харовская   /   Городской вход'
         if mode=='Forecourt':
@@ -188,7 +194,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Platform','Forecourt','TownDoor','West','Ballast','StationStone','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','Forecourt','TownDoor','Awning','TownFront','West','Ballast','StationStone','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')

@@ -6,12 +6,13 @@
 #include "P35StreetLamps.h"
 #include "P35ForecourtWest.h"
 #include "P35TownDoor.h"
+#include "P35Awning.h"
 #include "StadiumIO.h"
 using namespace StadiumTests;
 
 int main(int Argc,char** Argv)
 {
-    Check(Argc==3);
+    Check(Argc==3 || (Argc==4 && std::string_view(Argv[3])=="awning"));
     const fs::path Raw(Argv[1]),After(Argv[2]);
     const auto City=Load(Raw/"city_39.p35"),Detail=Load(Raw/"detail_39.p35");
     for(const std::string Name:{"city_39","detail_39"})
@@ -49,8 +50,9 @@ int main(int Argc,char** Argv)
         for(unsigned K=0;K<Parts.size();++K)
         {
             auto A=Layout.Prepare(Name,Parts[K],Lit[K].V,Lit[K].I);
-            Platform::Part Door;
+            Platform::Part Door,Canopy;
             if(Solid) Check(TownDoor::Prepare(Name,Parts,K,A,Door));
+            if(Solid && Argc==4) Check(Awning::Prepare(Name,Parts,K,A,Canopy));
             const auto& B=Control[K];
             Check(A.Material==B.Material && A.NumVertices==B.NumVertices && A.NumIndices==B.NumIndices);
             Check(!std::memcmp(A.Vertices,B.Vertices,A.NumVertices*sizeof(FVertex)));
