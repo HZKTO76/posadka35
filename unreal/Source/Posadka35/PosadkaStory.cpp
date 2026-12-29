@@ -11,6 +11,7 @@
 #include "Camera/CameraTypes.h"
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
+#include "Components/RectLightComponent.h"
 #include "Dom/JsonValue.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -67,9 +68,44 @@ double APosadkaMode::StoryDistance(PosadkaStory::Stop Destination) const
     return .01*FVector2D::Distance(FVector2D(P.X,P.Y),*Target);
 }
 
+// Отражённый свет от передней панели. Малый радиус и только диффузная
+// составляющая, чтобы прямоугольник не читался на стекле и на кузове.
+void APosadkaMode::StoryLight(bool bDriverShot)
+{
+    if (!bDriverShot)
+    {
+        if (StoryFill && StoryFill->IsVisible()) StoryFill->SetVisibility(false);
+        return;
+    }
+    if (!StoryFill)
+    {
+        const FVector From(16,-51,110),To(-29,-36,117);
+        StoryFill=NewObject<URectLightComponent>(Car);
+        StoryFill->SetupAttachment(Car->Body);
+        StoryFill->SetMobility(EComponentMobility::Movable);
+        StoryFill->SetRelativeLocationAndRotation(From,(To-From).Rotation());
+        StoryFill->SetVisibility(false);
+        StoryFill->SetSourceWidth(32.f);
+        StoryFill->SetSourceHeight(15.f);
+        StoryFill->SetIntensityUnits(ELightUnits::Lumens);
+        StoryFill->SetLightColor(FLinearColor(1.f,.897f,.802f));
+        StoryFill->SetAttenuationRadius(88.f);
+        StoryFill->SetVolumetricScatteringIntensity(0.f);
+        StoryFill->SpecularScale=0.f;
+        StoryFill->SetCastShadows(false);
+        StoryFill->RegisterComponent();
+    }
+    if (!StoryFill->IsVisible())
+    {
+        StoryFill->SetIntensity(PosadkaStory::FillLumens(Weather.Read().SunLux));
+        StoryFill->SetVisibility(true);
+    }
+}
+
 void APosadkaMode::EndStoryShot()
 {
     if (!bStoryDriving) return;
+    StoryLight(false);
     bStoryDriving=false;
     Car->SetActorTickEnabled(true);
     Driver->SetViewTarget(Car);
@@ -161,10 +197,12 @@ bool APosadkaMode::TickStory(float Dt)
         const FVector Local=T.InverseTransformPositionNoScale(Eye);
         if (Hit.bStartPenetrating || (FMath::Abs(Local.X)<222. && FMath::Abs(Local.Y)<101.))
         {
+            StoryLight(false);
             Driver->SetViewTarget(Car);
             return true;
         }
     }
+    StoryLight(Line.Camera==PosadkaStory::Shot::Driver);
     StoryCamera->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
     StoryCamera->GetCameraComponent()->SetFieldOfView(float(Frame.Fov));
     if (Driver->GetViewTarget()!=StoryCamera) Driver->SetViewTarget(StoryCamera);

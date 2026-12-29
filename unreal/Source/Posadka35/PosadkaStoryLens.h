@@ -8,6 +8,13 @@ namespace PosadkaStory
 enum class Shot { Establish, Wheel, Driver, Rear };
 struct View { double X,Y,Z,AimX,AimY,AimZ,Fov; };
 
+// Мягкое заполнение у лица следует за интенсивностью дневного света.
+// Ночной минимум соответствует рассеянному свету приборов.
+inline float FillLumens(double SunLux)
+{
+    return 2.4f+.008f*float(std::clamp(SunLux,0.,65000.));
+}
+
 // T — время от начала текущего плана, делённое на четыре секунды.
 inline View Frame(Shot Id,double T)
 {

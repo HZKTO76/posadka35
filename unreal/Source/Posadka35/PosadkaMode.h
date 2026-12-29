@@ -41,6 +41,7 @@ class UPosadkaPassAudio;
 class APosadkaCrossing;
 class APosadkaMeadow;
 class USpotLightComponent;
+class URectLightComponent;
 class APosadkaCar;
 class UDirectionalLightComponent;
 class USkyLightComponent;
@@ -124,6 +125,8 @@ private:
     void BeginStory();
     void StoryCast();
     bool TickStory(float Dt);
+    UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;
+    void StoryLight(bool bDriverShot);
     void EndStoryShot();
     bool bTakingShots=false;
     UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;

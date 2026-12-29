@@ -2,6 +2,7 @@
 // ./StoryLens [Saved/PlateFit/lip/fleet/3 Saved/Fair/wheels]
 #include "../Source/Posadka35/PosadkaStoryLens.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
+#include "../Source/Posadka35/PosadkaWeather.h"
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include <array>
 #include <cmath>
@@ -134,6 +135,13 @@ int main(int argc,char** argv)
 try
 {
     if (argc!=1 && argc!=3) return 2;
+    for (int Hour=0;Hour<24;++Hour)
+    {
+        const float Dry=FillLumens(PosadkaWeather::Sample(Hour,0.).SunLux);
+        const float Wet=FillLumens(PosadkaWeather::Sample(Hour,1.).SunLux);
+        if (!(Wet>=2.4f && Dry>=Wet && Dry<523.f && (Hour!=0 || Dry==2.4f)))
+            throw std::runtime_error("unexpected cabin fill");
+    }
     std::cout<<"shot,hz,peak_cm_s,peak_deg_s,max_edge\n";
     for (auto S : {Shot::Establish,Shot::Wheel,Shot::Driver,Shot::Rear}) Check(S);
     if (argc==3) Meshes(argv[1],argv[2]);
