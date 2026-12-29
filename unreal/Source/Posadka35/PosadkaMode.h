@@ -169,6 +169,7 @@ private:
     void UpdateGauges();
     UPROPERTY() TMap<int32, AActor*> ActiveTiles;
     UPROPERTY() TMap<int32, AActor*> DetailTiles;
+    UPROPERTY() AActor* Kubena = nullptr;
     UPROPERTY() TMap<int32, UInstancedStaticMeshComponent*> TreeGroups;
 
     FTransform Saved;

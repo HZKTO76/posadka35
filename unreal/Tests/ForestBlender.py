@@ -129,6 +129,8 @@ def shader(mi,profile=False):
         connect(t.outputs[0],n.inputs['Color']);connect(n.outputs[0],bs.inputs['Normal'])
     if row.get('roadSurface')=='road':bs.inputs['Roughness'].default_value=.714
     if row.get('roadSurface')=='mark':color=mix(color,(4.1,4.1,4.1))
+    if mi==167 and 'water' in spec:
+        bs.inputs['Alpha'].default_value=row['opacity']
     connect(color,bs.inputs['Base Color'])
     return m
 
@@ -201,6 +203,15 @@ for (file,old),entries in batches.items():
     if not old:
         added.extend(set(scene.objects)-prior)
         added_tris+=total-before
+if 'water' in spec:
+    if added or 167 in mats:raise ValueError('water camera must exclude all other changes')
+    file,x,y,z=spec['water']
+    prior=set(scene.objects)
+    before=total
+    place(Path(file),np.array([[x,y,z]]),np.zeros(1),np.ones((1,3)))
+    added=list(set(scene.objects)-prior)
+    added_tris=total-before
+    if len(added)!=1 or added_tris!=274 or 167 not in mats:raise ValueError('Kubena layout')
 # Reuse the same dry material diagnostics as in the canopy and MI78 comparisons.
 sys.path.insert(0,str(Path('Tests').resolve()))
 from SpruceLight import foliage
@@ -208,7 +219,7 @@ from SpruceBarkViews import bark
 from SoilPreview import ground
 if 61 in mats:bark(mats[61],tip).default_value=0.
 if 62 in mats:foliage(mats[62],tip).default_value=0.
-spacing,_=ground(mats[78],D/'textures',M[78],tip,Path('Saved/FenceFinal4/t_tree_cells.png'))
+spacing,_=ground(mats[78],D/'textures',M[78],tip,Path(spec.get('cells','Saved/FenceFinal4/t_tree_cells.png')))
 spacing.default_value=2.*slope/args.width
 lawn=np.array(json.loads((out/'Flora.json').read_bytes()))
 lawn=lawn[np.linalg.norm(lawn[:,:2]-tip[:2],axis=1)<=35.]
@@ -234,4 +245,8 @@ report={k:spec[k] for k in ('thresholds_m','road','index','eye','car','pitch','h
 report.update(poses=poses,renderer='Blender Cycles '+bpy.app.version_string,source='P35M, Sites.csv and streaming reconstruction, no UE capture',meadow=len(lawn),
     samples=args.samples,width=args.width,seed=scene.cycles.seed,ev=args.ev,geometry=total,added_triangles=added_tris,
     caveats='390 m XY hard cutoff, approximated LOD, nearby meadow 35 m, no vehicle, WPO or weather, 42 m shadow margin',assets=sources)
+if 'water' in spec:
+    report.update(water=spec['water'],source='Blender Cycles on P35M, only change is MI167 registration, no UE capture',
+        tree_cells_sha256=hashlib.sha256(Path(spec['cells']).read_bytes()).hexdigest(),
+        meadow_sha256=hashlib.sha256((out/'Flora.json').read_bytes()).hexdigest())
 (out/'Blender.json').write_text(json.dumps(report,indent=2))

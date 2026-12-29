@@ -3,6 +3,7 @@
 #include "PosadkaNorthMap.h"
 #include "PosadkaForest.h"
 #include "PosadkaForestRange.h"
+#include "PosadkaKubena.h"
 #include "PosadkaPorchChecks.h"
 #include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
@@ -156,6 +157,20 @@ void APosadkaMode::BeginPlay()
         Data->GetArrayField(TEXT("vehicles")).Num()!=int32(PosadkaDrive::Fleet.size()) || Data->GetArrayField(TEXT("starts")).IsEmpty())
     {
         Error = TEXT("Не удалось загрузить данные Харовска. Проверьте Content/PosadkaData/runtime.");
+        return;
+    }
+    const auto& CityTiles=Data->GetArrayField(TEXT("tiles"));
+    const TSharedPtr<FJsonObject>* WaterTile=nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* WaterOrigin=nullptr;
+    FString WaterOwner;
+    if (!CityTiles.IsValidIndex(PosadkaKubena::Tile) || !CityTiles[PosadkaKubena::Tile] ||
+        !CityTiles[PosadkaKubena::Tile]->TryGetObject(WaterTile) || !*WaterTile ||
+        !(*WaterTile)->TryGetStringField(TEXT("deco"),WaterOwner) || WaterOwner!=TEXT("detail_73") ||
+        !(*WaterTile)->TryGetArrayField(TEXT("center"),WaterOrigin) || WaterOrigin->Num()!=3 ||
+        !(*WaterOrigin)[0] || !(*WaterOrigin)[1] || !(*WaterOrigin)[2] ||
+        !ReadVector(*WaterOrigin).Equals(FVector(-143000.,-39000.,0.),.1))
+    {
+        Error=TEXT("Изменился владелец поверхности Кубены. Проверьте world.json.");
         return;
     }
     if (!PosadkaNorthMap::Append(*Data))
@@ -683,6 +698,26 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
     if (!bForce && FVector::DistSquared2D(LastStream, Location)<FMath::Square(1200.0)) return;
     LastStream = Location;
     const auto& Tiles = Data->GetArrayField(TEXT("tiles"));
+    // Кубена простирается за пределы плитки декора на сотни метров.
+    // Сохраняем локальные координаты меша и независимую загрузку дворов.
+    const FVector WaterCenter=ReadVector(Tiles[PosadkaKubena::Tile]->AsObject()->GetArrayField(TEXT("center")));
+    const FVector WaterOffset=Location-WaterCenter;
+    const bool bNeedWater=PosadkaKubena::Wanted(WaterOffset.X,WaterOffset.Y,Kubena!=nullptr);
+    if (bNeedWater && !Kubena)
+    {
+        Kubena=MakeGroup(GetWorld(),WaterCenter);
+        if (!Place(Kubena->GetRootComponent(),TEXT("kubena_73"),false,Error))
+        {
+            Kubena->Destroy();
+            Kubena=nullptr;
+            return;
+        }
+    }
+    else if (!bNeedWater && Kubena)
+    {
+        Kubena->Destroy();
+        Kubena=nullptr;
+    }
     for (int32 I = 0; I < Tiles.Num(); ++I)
     {
         const FVector Center=ReadVector(Tiles[I]->AsObject()->GetArrayField(TEXT("center")));
@@ -1840,9 +1875,41 @@ void APosadkaMode::CheckWorld()
         }
         return true;
     };
+    Stream(FVector(-143000.,-39000.,0.),true);
+    if (!Error.IsEmpty()) return;
+    if (!IsValid(Kubena) || !DetailTiles.Contains(PosadkaKubena::Tile))
+    {
+        Error=TEXT("Не загружены Кубена и дворы в центре плитки 73");
+        return;
+    }
+    // Возврат на Набережную после выгрузки. В этой точке декор 73
+    // недоступен даже при тёплом старте, а берег уже в 15 м от дороги.
+    Stream(FVector(65000.,0.,0.),true);
+    if (!Error.IsEmpty()) return;
+    if (Kubena || DetailTiles.Contains(PosadkaKubena::Tile))
+    {
+        Error=TEXT("Кубена или дворы 73 остались загружены вдали от берега");
+        return;
+    }
+    Stream(FVector(-157730.,21280.,0.),true);
+    if (!Error.IsEmpty()) return;
+    auto* River=IsValid(Kubena) ? Kubena->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+    if (DetailTiles.Contains(PosadkaKubena::Tile) || !River || !River->IsRegistered() ||
+        River->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+        !River->GetStaticMesh() || River->GetStaticMesh()!=FindModel(TEXT("kubena_73")) ||
+        !River->GetComponentLocation().Equals(FVector(-143000.,-39000.,0.),.1))
+    {
+        Error=TEXT("Кубена не загрузилась отдельно от дворов у Набережной");
+        return;
+    }
     const FVector ForestEye(-15000.,-65000.,45.); // 05_forest
     Stream(ForestEye,true);
     if (!CheckTrees()) return;
+    if (Kubena || DetailTiles.Contains(PosadkaKubena::Tile))
+    {
+        Error=TEXT("Кубена или дворы 73 не выгружены при переходе в бор");
+        return;
+    }
     // Проверяем материал приготовленной плитки и шесть точек на обеих линиях ворот.
     {
         using namespace PosadkaPitch;
