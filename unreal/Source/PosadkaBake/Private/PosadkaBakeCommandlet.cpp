@@ -23,6 +23,7 @@
 #include "P35RailSection.h"
 #include "P35Catenary.h"
 #include "P35StationTruss.h"
+#include "P35SouthPosts.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -595,6 +596,12 @@ static bool Bake(const FString& File,int32& SplitCount)
     if (StreamFit::Find(TileName) && !StreamFit::Prepare(TileName,Sections,StreamStorage))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: review stream geometry before baking"),*Name);
+        return false;
+    }
+    SouthPosts::Storage PostStorage;
+    if (TileName=="detail_40" && !SouthPosts::Prepare(TileName,Sections,PostStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review southern portal feet and ground"),*Name);
         return false;
     }
     if (TileName=="detail_73")

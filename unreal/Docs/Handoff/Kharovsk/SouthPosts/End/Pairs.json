@@ -1,0 +1,81 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    761.0,
+    352.0,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "southpost": {
+      "eye": [
+        -0.67999999999995,
+        -0.009999999999990905,
+        2.815
+      ],
+      "target": [
+        -0.2599999999999909,
+        0.26499999999998636,
+        2.837
+      ],
+      "lens_mm": 45.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "e23cf9fda3ee5a75489f0bb242e0cba31d61b4bb6335dfaca8b718a45526ac1a",
+      "after_rgb": "df6628708addc32e6dbf2d43b034f1a8b2ac556713b87f59945b71491eabadb3"
+    }
+  },
+  "triangles": 86217,
+  "grass_limit_m": 0,
+  "tree_limit_m": 64.0,
+  "width": 844,
+  "samples": 40,
+  "seed": 205,
+  "sky": "Nishita 31 degrees, rotation 222, strength 0.325",
+  "sun": [
+    -0.53,
+    0.87,
+    -0.67
+  ],
+  "sun_strength": 3.9,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.24,
+  "sun_angle": 1.8,
+  "sun_rgb": [
+    1.0,
+    0.908,
+    0.81
+  ],
+  "sites_sha256": "ceff3c12bdbab821ca77edbf28ca2caf82e384c5a009de7d1515dfc9dcf84b65",
+  "before": {
+    "detail_40": {
+      "sha256": "25183ed54e5f9aab99fa3147e323d2990ad604c575109886743a4a3b29406a9e",
+      "instances": 1,
+      "triangles": 26458
+    }
+  },
+  "after": {
+    "detail_40": {
+      "sha256": "d866d2b6a493b29f4bfa66fda491752230c24edaccc102482f825822ded6be4b",
+      "instances": 1,
+      "triangles": 26458
+    }
+  },
+  "triangles_after": 86217
+}

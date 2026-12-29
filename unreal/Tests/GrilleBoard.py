@@ -17,6 +17,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
         'Truss': ('WiresNew','TrussNew',{'detail_39':14700},('Сплошная балка','Решётчатая ферма и опоры подвески')),
         'Station': ('StationBase','StationFinish',{'city_39':30692,'detail_39':60484},
                     ('Исходная станция','Перрон, пути и контактная сеть')),
+        'SouthPosts': ('Before','Posts',{'detail_40':0},('Просвет над склоном','Стойка заглублена в грунт')),
+        'SouthEnd': ('EndBefore','EndPosts',{'detail_40':0},('Зазор в основании','Полная опора по четырём углам')),
         'Wires': ('WiresOld','WiresNew',{'detail_39':14880},('Рамы над путями','Контактная сеть и изоляторы')),
         'Rail': ('OldRail','NewRail',{'city_39':28072,'detail_39':9856},('Прямые стенки','Шейка, подошва и клеммы')),
         'Sleeper': ('TiesOld','TiesNew',{'detail_39':21048},('Открытые торцы','Торцы, фаски и опора на балласт')),
@@ -78,6 +80,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'deck':'Кромка у пути', 'fascia':'Торец и поперечный шов',
               'line':'Вдоль перрона', 'edge':'Общий вид со стороны путей',
               'square39':'Вид со стороны путей','passenger':'Вдоль платформы','tiebeam':'Ригель и подвеска',
+              'bankpost':'У ручья','nearpost':'Основание у ручья','southpost':'Последняя рама',
               'suspension':'Подвеска над путями','shedrings':'Изолятор и зажимы','concourse':'Со стороны путей',
               'shoe':'Прижим у подкладки','web':'Шейка рельса','cross':'Путь у платформы','seats':'Опора рельса',
               'end':'Поперечный срез', 'trackbed':'Продольный вид',
@@ -110,6 +113,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
             heading = 'Харовская   /   Стальные фермы'
         if mode=='Station':
             heading = 'Станция Харовская   /   Сравнение пяти этапов'
+        if mode in ('SouthPosts','SouthEnd'):
+            heading = 'Харовская   /   Опоры на южном участке'
         if mode=='Wires':
             heading = 'Харовская   /   Контактная сеть'
         if mode=='Rail':
@@ -149,7 +154,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Platform','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')
