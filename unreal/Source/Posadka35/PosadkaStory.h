@@ -32,7 +32,11 @@ struct Campaign
 
     static Hero Other(Hero Who) { return Who==Hero::Tsarev ? Hero::Utyug : Hero::Tsarev; }
     Hero Partner() const { return Other(Lead); }
-    double Radius() const { return Place==Stop::Shop ? 45. : 35.; }
+    static constexpr double Radius(Stop At)
+    {
+        return At==Stop::Shop ? 45. : At==Stop::Station ? 55. : 35.;
+    }
+    double Radius() const { return Radius(Place); }
     bool CanStart() const
     {
         return (Place!=Stop::Projector || Lead==Hero::Tsarev) && (Place!=Stop::Parts || Lead==Hero::Utyug);
@@ -106,7 +110,7 @@ struct Campaign
             if (!(In.Metres>=0. && In.SpeedKmh>=0.)) break;
             if (Place==Stop::Station)
             {
-                if (In.Metres<=55. && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
+                if (In.Metres<=Radius() && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
                 {
                     Brake.Reset();
                     Mode=Phase::Brake;
@@ -115,7 +119,7 @@ struct Campaign
             }
             if (In.Press && In.SpeedKmh<1.)
             {
-                if (Clue() && In.GarageMetres>=0. && In.GarageMetres<=35.)
+                if (Clue() && In.GarageMetres>=0. && In.GarageMetres<=Radius(Stop::Garage))
                 {
                     Place=Stop::Garage;
                     Roll();

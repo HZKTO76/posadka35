@@ -258,9 +258,19 @@ void Records()
 }
 }
 
-int main()
+int main(int Count,char** Args)
 try
 {
+    if (Count==2 && std::string(Args[1])=="--points")
+    {
+        for (int I=int(Stop::Projector);I<int(Stop::End);++I)
+        {
+            const auto Place=Stop(I);
+            std::printf("%s,%.3f\n",PointId(Place),Campaign::Radius(Place));
+        }
+        return 0;
+    }
+    if (Count!=1) return 2;
     for (int Hz:{30,60,120})
     {
         Reached.clear();

@@ -1,4 +1,4 @@
-"""python3 Tests/StoryWorld.py [Content/PosadkaData/runtime/world.json]
+"""Saved/Story --points | python3 Tests/StoryWorld.py [Content/PosadkaData/runtime/world.json]
 
 Доступность точек «Два ключа» по дорожной сети world.json. Плоские
 координаты в см, как в StoryDistance. Соединяются только общие узлы.
@@ -10,27 +10,11 @@ import heapq
 import json
 import math
 from pathlib import Path
-import re
 import sys
 
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / "Source/Posadka35/PosadkaTwoKeys.h").is_file())
-SOURCE = ROOT / "Source/Posadka35"
+ROOT = Path(__file__).resolve().parents[1]
 STOPS = ("Projector", "Parts", "Shop", "Station", "Paint", "Square", "Garage")
-
-
-def radii():
-    # Читаем пороги непосредственно из тестируемого ядра истории. Если формат
-    # выражений изменится, тест должен запросить проверку вместо скрытого отката.
-    source = "".join((SOURCE/"PosadkaStory.h").read_text(encoding="utf-8").split())
-    shop = re.search(r"returnPlace==Stop::Shop\?([0-9.]+):([0-9.]+);", source)
-    station = re.search(r"In\.Metres<=([0-9.]+)&&In\.SpeedKmh>=6", source)
-    garage = re.search(r"In\.GarageMetres<=([0-9.]+)", source)
-    if not (shop and station and garage and "In.Metres<=Radius()" in source):
-        raise ValueError("Review trigger radii in Campaign::Advance")
-    result = dict.fromkeys(STOPS, float(shop[2]))
-    result.update(Shop=float(shop[1]), Station=float(station[1]), Garage=float(garage[1]))
-    return result
 
 
 def xy(position):
@@ -86,12 +70,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", nargs="?", type=Path, default=ROOT/"Content/PosadkaData/runtime/world.json")
     data = json.loads(parser.parse_args().world.read_text(encoding="utf-8-sig"))
-    header = (SOURCE/"PosadkaTwoKeys.h").read_text(encoding="utf-8")
-    names = dict(re.findall(r'case\s+Stop::(\w+)\s*:\s*return\s*"([^"]+)";',
-                            header.split("PointId(Stop At)", 1)[1].split("}", 1)[0]))
-    limits = radii()
-    if names.keys() != limits.keys():
-        raise ValueError("Update story stops and trigger radii for PointId")
+    targets = [(row[0], float(row[1])) for row in csv.reader(sys.stdin)]
+    if len(targets) != len(STOPS) or len({key for key, _ in targets}) != len(STOPS):
+        raise ValueError("Run Story --points and pipe the seven targets to this test")
+    if not all(0 < radius <= 55 for _, radius in targets):
+        raise ValueError("invalid trigger radius")
     points = {entry["id"]: xy(entry["position"]) for entry in data["poi"]}
     if len(points) != len(data["poi"]):
         raise ValueError("duplicate poi id")
@@ -107,8 +90,7 @@ def main():
     out.writerow(["stop", "poi", "road", "segment", "road_x_cm", "road_y_cm", "from_start_m",
                   "gap_m", "within_35m", "trigger_m", "margin_m"])
     missed = []
-    for stop, radius in limits.items():
-        key = names[stop]
+    for stop, (key, radius) in zip(STOPS, targets):
         gap, road, part, q, a, b = nearest(points[key], reachable)
         route = min(costs[v]+math.dist(v, q) for v in (a, b))
         if (road, part) == starts[0][1:3]:

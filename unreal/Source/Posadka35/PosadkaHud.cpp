@@ -606,7 +606,8 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         const TCHAR* Prompt=Q.Early() ? TEXT("Отпусти ручник и нажми снова после сигнала") :
             Q.Open() ? TEXT("Сейчас!   Держи пробел до полной остановки") :
             Q.Progress()==1. ? TEXT("Остановись полностью!") : TEXT("Жди сигнала напарника");
-        Label(TEXT("Съёмка двойника"),159,128,17,Grey,285);
+        const FString Mate=UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner()));
+        Label(Mate+TEXT(" снимает двойника"),159,128,17,Grey,285);
         Label(Prompt,46,160,21,Q.Open() ? Amber : White,508);
         Box(46,179,508,4,Ink);
         if (Q.Progress()>0.) Box(46,179,508.f*float(Q.Progress()),4,Amber);
@@ -616,7 +617,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     const bool bDriving=Mode.Variant==PosadkaLineup::Torp;
     const bool bBlocked=Mode.Pursuit.Stars || Mode.Car->TyreState().Overturned;
     const double ToGarage=C.Clue() ? Mode.StoryDistance(Stop::Garage) : -1.;
-    const bool bBonus=ToGarage>=0. && ToGarage<=35.;
+    const bool bBonus=ToGarage>=0. && ToGarage<=C.Radius(Stop::Garage);
     const bool bHere=bBonus || (C.CanStart() && Distance>=0. && Distance<=C.Radius() && C.Place!=Stop::Station);
     FString Hint=TEXT("Tab   Сменить героя на остановке");
     FString Objective=UTF8_TO_TCHAR(PosadkaStory::Task(C));
