@@ -35,7 +35,7 @@ def replay(root, model, side, rows):
         scale = np.array([s, w, s])
         plane = scale*np.array([r["nx"], r["axis"], r["nz"]])
         down = -plane[[0, 2]]/np.linalg.norm(plane[[0, 2]])
-        q = p+offset(p, drop, 1., 0., side, rim, down, True, r["shift"], r["angle"], r["arc"],heel=True)
+        q = p+offset(p, drop, 1., 0., side, rim, down, True, r["shift"], r["angle"], r["arc"],heel=True,road_tread=model==3)
         late = np.float32(smooth(.98, 1., r["loss"])*smooth(.01, .05, r["wear"]))
         before = seated(p, q, plane, h, drop, rim, side, late, lugs=lugs, heel=True,samara=model==3,tear=1.)
         after = seated(p, q, plane, h, drop, rim, side, r["weight"], lugs=lugs, heel=True,samara=model==3,tear=1.)

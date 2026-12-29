@@ -100,7 +100,7 @@ def stand(r,part,is_tyre):
     if is_tyre:
         old=p
         p=p+ns['offset'](p,r['drop'],r['tear'],r['cut'],1.,r['flange'],down=(a,-b),
-                         bead_shift=r['shift'],bead_angle=r['angle'],bead_arc=r['arc'],rim_folds=folds,heel=True)
+                         bead_shift=r['shift'],bead_angle=r['angle'],bead_arc=r['arc'],rim_folds=folds,heel=True,road_tread=r["id"]==3)
         mask=ns['tread_mask'](np.column_stack([old,n,uv]),f,np.arange(len(old))) if r['id']==17 else None
         p=ns['seated'](old,p,plane,r['height'],r['drop'],r['flange'],1.,r['wpo'],lugs=mask)
     elif m==1:

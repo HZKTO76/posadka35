@@ -88,7 +88,7 @@ def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds
 
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
            bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
-           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False,rebound=0.,stamp_u=None):
+           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False,rebound=0.,stamp_u=None,road_tread=False):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -97,6 +97,11 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     bottom=dot(p,down)
     floor=28.48-drop
     relief=.0005*smooth(7.,8.3,abs(y)-ink_cm)*np.maximum(0.,27.25-bottom)
+    split=smooth(.65,1.,amount) if road_tread and stamped and 18.<flange<20. else 0.
+    if split>0.:
+        ramp=25.55-bottom
+        bevel=np.clip(ramp,0.,4.)+.0875*np.sign(2.-ramp)*np.maximum(0.,1.-abs(abs(ramp-2.)-2.)/.35)**2
+        relief+=.006*split*smooth(7.,8.3,abs(y)-ink_cm)*bevel
     signed=bottom-floor+relief
     rad=np.hypot(p[:,0],p[:,1])
     # Round the transition from air to flat tread. The radial support
@@ -111,6 +116,13 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
         push+=.002*(1.-smooth(.65,1.,amount))*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,signed)
     wall=smooth(floor-3.5,floor,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
+    # RoadTyre's continuous tread. MT has separate lugs and its own
+    # projection. The two are fitted to the same diameter of rim.
+    if split>0.:
+        wall_y=abs(y)-ink_cm
+        recess=np.maximum(0.,28.48-.0032*wall_y**2-rad)
+        band=smooth(26.8,27.55,rad)*(1.-smooth(6.13,7.35,wall_y))
+        push+=.25*recess*band*smooth(0.,2.,bottom-floor)*split
     # Pass the mould U coordinates for the current stamped R13. Without
     # them this remains the reference seat for isolated tear deltas.
     release=max(amount,abs(bead_shift))

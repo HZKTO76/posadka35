@@ -60,7 +60,11 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         ramp = 25.55-bottom
         bevel = np.where(ramp < .35, np.maximum(0.,ramp+.35)**2/1.4,
                          np.where(ramp > 3.65, 4.-np.maximum(0.,4.35-ramp)**2/1.4,ramp))
-        corrected = gap+.006*support*smooth(0.,.25,weight)*band*bevel
+        # offset() includes the free road-tyre fold. Blend from that
+        # profile at contact instead of counting the same lift twice.
+        free_wall = parted if samara and 18.<flange<20. else 0.
+        gap += .006*free_wall*band*bevel
+        corrected = gap+.006*(support-free_wall)*smooth(0.,.25,weight)*band*bevel
         if lugs is None and tear < 1.:
             extra = max(0.,28.48-drop-height/max(.5,radial))
             limit = max(0.,min(.50,28.48-drop-flange-.44))
@@ -161,7 +165,7 @@ def run(root, rows, model, side, *, dense=False, angle=0., tear=1.):
         normal = dims*np.array([row["nx"], row["axis"], row["nz"]])
         height = row["height"]
         down = -normal[[0, 2]]/np.linalg.norm(normal[[0, 2]])
-        q = p+offset(p, row["drop"], tear, angle, side, row["flange"], down, True, side, 0., np.pi)
+        q = p+offset(p, row["drop"], tear, angle, side, row["flange"], down, True, side, 0., np.pi,road_tread=lugs is None)
         v = seated(p, q, normal, height, row["drop"], row["flange"], side, 1., lugs=lugs)
         if not np.isfinite(v).all():
             raise ValueError(f"Invalid displacement at {row}")
