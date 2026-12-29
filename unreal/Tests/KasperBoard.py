@@ -47,9 +47,16 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
-    elif fit == 'sling-light':
+    elif fit == 'expression':
+        labels = dict(front='Анфас', angle='Три четверти', side='Профиль', glasses='В очках',
+                      full='В полный рост', open='Взгляд', closed='Смыкание век', goatee='Усы и бородка',
+                      part='Пробор и макушка')
+        captions = ('ДО     /     2f1e0d6', 'ПОСЛЕ     /     Веки, щёки и волосы')
+    elif fit in ('sling-light', 'expression-light'):
         labels = dict(day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
         captions = ('ДО     /     b513722', 'ПОСЛЕ     /     Одежда и аксессуары')
+        if fit == 'expression-light':
+            captions = ('ДО     /     2f1e0d6', 'ПОСЛЕ     /     Веки, щёки и волосы')
     elif fit == 'sling':
         labels = dict(portrait='Портрет', wear='Футболка и ремень', turn='Три четверти', full='В полный рост',
                       binding='Плетение и кромка', neck='Цепочка под воротом', back='Вид со спины',
@@ -77,7 +84,7 @@ def report(left, right, out, fit=None):
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
-        if fit in ('light', 'sling-light'):
+        if fit in ('light', 'sling-light', 'expression-light'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -105,5 +112,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling', 'sling-light'])
+    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
+                                          'sling-light', 'expression', 'expression-light'])
     report(**vars(parser.parse_args()))

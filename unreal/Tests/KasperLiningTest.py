@@ -4,11 +4,7 @@ import unittest
 import numpy as np
 
 import KasperBake
-import KasperCorner
-import KasperEar
 import KasperHead
-import KasperLip
-import KasperSeal
 import KasperStubble
 from KasperLipTest import _mouth_pairs
 from KasperSpecsTest import _clearance
@@ -21,8 +17,8 @@ class LiningTest(unittest.TestCase):
         smile = dict(smileL=.16, smileR=.13)
         opened, shut = KasperBake._margins(KasperHead.decode(path, smile), KasperHead.decode(
             path, dict(smile, blinkL=1., blinkR=1.)))
-        cls.before = [KasperLip.fit(KasperEar.fit(m)) for m in
-                      (KasperCorner.fit(opened), KasperSeal.fit(shut))]
+        # Compare the lining against the actual exterior including both eyelid poses.
+        cls.before = [KasperBake._exterior(opened, False), KasperBake._exterior(shut, True)]
         cls.after = KasperBake.expressions(path)
 
     def test_unchanged_exterior_and_dentition(self):

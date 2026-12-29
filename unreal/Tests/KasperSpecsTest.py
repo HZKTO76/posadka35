@@ -29,7 +29,19 @@ def _pairs(a, b, margin):
             yield a[rows[mask]], b[cols[mask]]
 
 
-def _clearance(a, b, margin):
+def _edge_axes(u, v):
+    # In a vertex/edge closest pair, neither face normal nor the
+    # edge/edge cross products need to point along the separation.
+    for i in range(3):
+        edge = v[:, i-1]-v[:, i]
+        length2 = np.maximum((edge*edge).sum(1), 1.e-24)
+        for j in range(3):
+            delta = u[:, j]-v[:, i]
+            t = ((delta*edge).sum(1)/length2).clip(0., 1.)
+            yield delta-edge*t[:, None]
+
+
+def _clearance(a, b, margin, *, vertex_edges=False):
     """Lower bound in mm. Reject every pair lacking a separating axis, even
     coplanar. Prune only AABBs already separated by at least margin."""
     result = margin
@@ -38,6 +50,9 @@ def _clearance(a, b, margin):
         normals = [np.cross(e[:, 0], e[:, 1]) for e in (u, v)]
         diff = np.full(len(x), -np.inf)
         axes = normals + [np.cross(u[:, i], v[:, j]) for i in range(3) for j in range(3)]
+        if vertex_edges:
+            axes.extend(_edge_axes(x, y))
+            axes.extend(_edge_axes(y, x))
         for axis in axes:
             size = np.linalg.norm(axis, axis=1)
             axis /= np.maximum(size[:, None], 1.e-12)
