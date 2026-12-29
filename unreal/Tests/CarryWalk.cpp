@@ -97,7 +97,8 @@ struct Pair
 };
 
 static float Length(Vec V) { return std::sqrt(V.Size2()); }
-static void Sample(const Pair& Cast,int Hz,int Frame,float Time,std::ostream& Trace,std::ostream& Feet)
+static void Sample(const Pair& Cast,int Hz,int Frame,float Time,std::ostream& Trace,std::ostream& Feet,
+                   std::ostream& BodyPositions)
 {
     const auto C=WalkingCamera(Time);
     const auto Move=At(Time);
@@ -110,6 +111,14 @@ static void Sample(const Pair& Cast,int Hz,int Frame,float Time,std::ostream& Tr
     if (Frame>int(WalkEnd*Hz)) return;
     Skeleton Bones=Cast.Rest;
     Check(Move.Apply(Bones.data()),"reach at "+std::to_string(Time));
+    if (Hz==120)
+    {
+        Skin(Cast.U.Parts[Body],Bones.data(),0,[&](size_t,Vec Position,Vec,Vec)
+        {
+            const Vec World=Move.World(Position,true);
+            BodyPositions.write(reinterpret_cast<const char*>(&World),sizeof(World));
+        });
+    }
     Feet<<Hz<<','<<Frame<<','<<Time;
     for (int Side=0;Side<2;++Side)
     {
@@ -156,6 +165,7 @@ int main(int Argc,char** Argv)
     LockSoles(Cast.U.Parts[Body],Cast.Rest.data());
     FitSuit(Cast.U.Parts[Body]);
     std::ofstream Trace(Out/"walk.csv"),Feet(Out/"feet.csv");
+    std::ofstream BodyPositions(Out/"body120.bin",std::ios::binary);
     Trace<<"hz,frame,time,x,y,z,aim_x,aim_y,aim_z,lens_mm,hfov_deg,rx,ry,rz,roll,pitch,yaw,lx,ly,lz,dx,dy,dz\n"
          <<std::setprecision(9);
     Feet<<"hz,frame,time,left_min_mm,left_drift_mm,left_knee_x,left_knee_y,left_knee_z,"
@@ -165,13 +175,14 @@ int main(int Argc,char** Argv)
         double T=0;
         for (int Frame=0;Frame<=int(Duration*Hz);++Frame)
         {
-            Sample(Cast,Hz,Frame,float(T),Trace,Feet);
+            Sample(Cast,Hz,Frame,float(T),Trace,Feet,BodyPositions);
             T+=1.f/Hz;
         }
     }
     Trace.close();
     Feet.close();
-    Check(Trace.good() && Feet.good(),"telemetry");
+    BodyPositions.close();
+    Check(Trace.good() && Feet.good() && BodyPositions.good(),"telemetry");
     std::ofstream Times(Stills/"times.csv");
     Times<<"id,time\n000,0\n";
     int Id=1;

@@ -51,6 +51,9 @@ class _Rig:
             layers = []
             for section in SECTIONS:
                 vertices, faces, _ = read_layer(stream)
+                if section == 'Body':
+                    self.body_count = len(vertices)
+                    self.body_faces = len(faces)
                 if section == 'Body' and actor == 'utug':
                     self.parts = _parts(vertices, faces)
                     self.y = vertices['p'][faces, 1].mean(1)
