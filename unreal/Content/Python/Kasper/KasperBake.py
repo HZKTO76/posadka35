@@ -16,6 +16,7 @@ import KasperEyes
 import KasperGroom
 import KasperHead
 import KasperSpecs
+import KasperSkin
 
 VERTEX = np.dtype([('p', '<3f4'), ('n', '<3f4'), ('t', '<3f4'), ('sign', '<f4'),
                    ('uv', '<2f4'), ('colors', '4u1'), ('joints', '4u1'), ('weights', '4u1')])
@@ -123,6 +124,7 @@ def textures(src, out, head, reference, garment):
         import KasperShirt
         body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
         body = KasperShirt.finish(garment, *body)
+        body = KasperSkin.finish(garment, *body)
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
     x0, x1, y0, y1 = head['head_region']
@@ -157,6 +159,7 @@ def fit_clothes(body, head):
     import KasperTrousers
     import KasperRelax
     import KasperHands
+    import KasperWrist
     import KasperShirt
     import KasperCollar
     import KasperHem
@@ -164,7 +167,7 @@ def fit_clothes(body, head):
     body = KasperShoes.fit(KasperTrousers.fit(body))
     body = KasperHands.fit(KasperRelax.fit(body))
     body = KasperShirt.fit(body)
-    return KasperHem.fit(KasperCollar.fit(head, body))
+    return KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
 
 
 def assemble(src, reference):
@@ -178,7 +181,7 @@ def assemble(src, reference):
     lid = KasperEyes.close_lids(head, blink_pose)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        body = fit_clothes(body, head)
+        body = KasperSkin.layout(fit_clothes(body, head))
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255
