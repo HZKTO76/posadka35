@@ -148,6 +148,8 @@ def textures(src, out, head, reference, garment, *, melange=False, ramen=False):
             import KasperRamen
             import KasperPlaid
             body = KasperPlaid.finish(garment, *KasperRamen.finish(garment, *body))
+            import KasperAbdomenSkin
+            body = KasperAbdomenSkin.extend(*body)
         elif not melange:
             body = KasperWebbing.finish(garment, *body)
             body = KasperPouch.finish(garment, *body)
@@ -405,7 +407,8 @@ def assemble(src, reference, *, melange=False, ramen=False):
             details = merge([details, KasperBracelet.build(clothed)])
             # Keep the yarn passes on their original charts. Separate the
             # four turns only when packing and printing the new body.
-            clothed = KasperRamen.layout(clothed)
+            import KasperHemLift
+            clothed = KasperHemLift.fit(KasperRamen.layout(clothed))
         elif melange:
             details = merge([details, chain])
         else:

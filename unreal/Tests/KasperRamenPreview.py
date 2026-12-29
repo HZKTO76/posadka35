@@ -23,11 +23,20 @@ other = ((.676, .704, .897), (.156, .340, .794), 66, 702, 900)
 lateral = ((.175, -1.793, 1.172), (.126, -.255, .995), 64, 722, 939)
 
 
+# Match the raised hem and check the skin-to-waist seam from below.
+waist = ((1.225, -.22, 1.08), (.243, 0., 1.041), 48, 980, 620)
+under = ((1.12, .482, .518), (.237, 0., .951), 52, 912, 604)
+flank = ((.433, -1.544, 1.11), (.118, -.15, 1.035), 58, 816, 842)
+crease = ((.876, .133, 1.11), (.347, .0, 1.016), 60, 848, 546)
+
+
 def render(args):
     preview.VIEWS = dict(torso=torso, print=print_view, bracelet=bracelet, plaid=plaid, cuff=cuff,
                          turn=turn, back=back, full=base['full'], night=torso, bay=torso)
     if args.arms:
         preview.VIEWS = dict(forearm=forearm, palm=palm, other=other, lateral=lateral)
+    if args.hem:
+        preview.VIEWS = dict(waist=waist, under=under, flank=flank, crease=crease)
     args.views = args.views or list(preview.VIEWS)
     lamps = dict.fromkeys(args.views, window)
     lamps.update(torso=day, night=night, bay=workshop)
@@ -40,7 +49,9 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for key in ('data', 'poses', 'out'):
         cli.add_argument(key, type=Path)
-    cli.add_argument('--arms', action='store_true')
+    group = cli.add_mutually_exclusive_group()
+    group.add_argument('--hem', action='store_true')
+    group.add_argument('--arms', action='store_true')
     cli.add_argument('--views', nargs='+')
     cli.add_argument('--samples', type=int, default=20)
     render(cli.parse_args(sys.argv[sys.argv.index('--')+1:]))
