@@ -5,13 +5,15 @@ export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperHem.XXXXXXXX")
 echo "Output $d"
-mkdir -p "$d"/{src,Close}
+mkdir -p "$d"/{src,end,Close}
+# Keep the raised-hem comparison independent of later changes to the hands.
+git archive 9532ff498f3ffacdc9b3fd8683d541a3f4252795 Content/Python/Kasper | tar -xf - -C "$d/end"
 git archive 85e06e03a317003ebb77673a03c1da0a466b56bf Content/Python/Kasper | tar -xf - -C "$d/src"
 for name in Kasper KasperSeat; do
     "${CXX:-g++}" -std=c++20 -O2 -Wall -Wextra -Wshadow -pedantic -Werror "Tests/$name.cpp" -o "$d/$name"
 done
 python3 "$d/src/Content/Python/Kasper/KasperBake.py" --seated --ramen --out "$d/Previous"
-python3 Content/Python/Kasper/KasperBake.py --seated --ramen --out "$d/Data"
+python3 "$d/end/Content/Python/Kasper/KasperBake.py" --seated --ramen --out "$d/Data"
 python3 Tests/KasperOutfit.py "$d/Previous" "$d/Before" --outfit ramen
 python3 Tests/KasperOutfit.py "$d/Data" "$d/After" --outfit ramen
 for name in kasper kasper_melange; do

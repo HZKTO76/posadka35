@@ -51,4 +51,6 @@ def fit(body):
     depth += (16.+4.*sign)*carry
     q = p.copy()
     q[arm] = np.column_stack((sign*(a+lateral), y, z+depth))*.001
+    import KasperWristRoll
+    q = KasperWristRoll.fit(body, q)
     return _knuckles(dict(body, positions=q, normals=_normals(body, q)), weld=True)

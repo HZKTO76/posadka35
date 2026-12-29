@@ -30,6 +30,13 @@ flank = ((.433, -1.544, 1.11), (.118, -.15, 1.035), 58, 816, 842)
 crease = ((.876, .133, 1.11), (.347, .0, 1.016), 60, 848, 546)
 
 
+# Keep the tips inside the frame across the whole pronation of each hand.
+right = ((.535, -.346, .762), (.103, -.358, .762), 58, 716, 948)
+left = ((.551, .317, .774), (.144, .344, .774), 54, 716, 948)
+tips = ((.377, -.458, .533), (.087, -.361, .731), 61, 838, 690)
+thumb = ((.436, .204, .625), (.132, .315, .788), 63, 808, 711)
+
+
 def render(args):
     preview.VIEWS = dict(torso=torso, print=print_view, bracelet=bracelet, plaid=plaid, cuff=cuff,
                          turn=turn, back=back, full=base['full'], night=torso, bay=torso)
@@ -37,6 +44,8 @@ def render(args):
         preview.VIEWS = dict(forearm=forearm, palm=palm, other=other, lateral=lateral)
     if args.hem:
         preview.VIEWS = dict(waist=waist, under=under, flank=flank, crease=crease)
+    if args.hands:
+        preview.VIEWS = dict(right=right, left=left, tips=tips, thumb=thumb)
     args.views = args.views or list(preview.VIEWS)
     lamps = dict.fromkeys(args.views, window)
     lamps.update(torso=day, night=night, bay=workshop)
@@ -50,6 +59,7 @@ if __name__ == '__main__':
     for key in ('data', 'poses', 'out'):
         cli.add_argument(key, type=Path)
     group = cli.add_mutually_exclusive_group()
+    group.add_argument('--hands', action='store_true')
     group.add_argument('--hem', action='store_true')
     group.add_argument('--arms', action='store_true')
     cli.add_argument('--views', nargs='+')
