@@ -29,7 +29,7 @@ float3 Contact(float3 LocalCM, float2 TreadUV)
     float4 plane = Data[5];
     float PatchX = plane.x, PatchY = plane.y, PatchZ = plane.z, PatchHeight = plane.w;
     float PatchWeight = Data[6].x, PatchTrail = Data[6].y;
-    float PatchHeel = Data[6].z;
+    float PatchHeel = Data[6].z, PatchRebound = Data[6].w;
     float3 UpAxis = Data[7].xyz;
 """ + body + """
 }
@@ -116,10 +116,10 @@ def dispatch(stack, code, capacity):
 
     def run(vertices, cpd, up):
         count = len(vertices)
-        if count > capacity or len(cpd)!=27:
+        if count > capacity or len(cpd) not in (27,28):
             raise ValueError("wrong buffer dimensions")
         data[:7].fill(0.)
-        data[:7].reshape(-1)[:27] = cpd
+        data[:7].reshape(-1)[:len(cpd)] = cpd
         data[7] = (*up,count)
         points = data[8:8+count]
         points[:] = vertices[:,[0,1,2,6]]

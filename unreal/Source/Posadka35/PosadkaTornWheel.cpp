@@ -243,6 +243,29 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     if (!Part) return;
     auto& State=TornState[I];
     const auto& Tyre=Drive.Tyres;
+    const float Drop=PosadkaTyres::MaterialDrop(Tyre,I);
+    const bool Ready=bOnRoad && !bParked && bInitialized && State.bStamped && !State.bBare &&
+        !Tyre.Overturned && Tyre.Angle==0. && !Tyre.Bare(I);
+    const bool Landing=!ContactPatch[I];
+    float Rebound=0.f;
+    if (Ready && Landing && SupportDrop[I]<0. && State.bHeel && Tyre.Carcass[I].Tear>0. && FreeTime[I]>0.)
+    {
+        // Луч шага шасси не нашёл покрытия либо дал пригодную плоскость.
+        // Стена и попадание изнутри препятствия не подтверждают просвет.
+        double Space=MissedFloor[I] ? Drop : 0.;
+        if (RimFloor[I].Z>.60)
+        {
+            const auto& Hub=Part->GetComponentTransform();
+            const auto Normal=Hub.GetRotation().UnrotateVector(RimFloor[I])*Hub.GetScale3D();
+            const auto Vertical=Hub.GetRotation().UnrotateVector(FVector::UpVector);
+            Space=PosadkaTyres::FreeClearance(Drop,Normal.X,Normal.Y,Normal.Z,Vertical.X,Vertical.Z,
+                RimFloor[I].PlaneDot(Hub.GetLocation()));
+        }
+        Rebound=PosadkaTyres::ReboundFraction(Drop,FreeTime[I],Tyre.Air[I],Space);
+    }
+    // CPD0 задаёт исходную складку под нагрузкой. На отрыве убираем
+    // её постепенно, не перенося рёбра складки вдоль протектора.
+    Part->SetCustomPrimitiveDataFloat(27,Rebound);
     const auto Clear=[&]()
     {
         if (!State.bProjected) return;
@@ -250,15 +273,12 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
         Part->SetCustomPrimitiveDataFloat(24,0.f);
         State.bProjected=false;
     };
-    if (!bOnRoad || bParked || !bInitialized || !State.bStamped || State.bBare ||
-        RimFloor[I].Z<=.60 ||
-        Tyre.Overturned || Tyre.Angle!=0. || Tyre.Bare(I))
+    if (!Ready || RimFloor[I].Z<=.60)
         return Clear();
 
     // Drive.Support измеряет нагрузку в начале шага. При посадке шина
     // может достать дорогу до следующего шага. Подтверждаем это отдельно
     // в конечной позе, без изменения сил, звука, контакта шипов и ремонта.
-    const bool Landing=!ContactPatch[I];
     if (Landing ? !(SupportDrop[I]<0. && State.bHeel && Tyre.Carcass[I].Tear>0.)
                 : SupportDrop[I]<0.)
         return Clear();
@@ -281,7 +301,7 @@ void APosadkaCar::SetTornContact(int32 I,bool bOnRoad)
     const FVector Up=Landing ? Pose.GetRotation().UnrotateVector(FVector::UpVector) : FVector(0.,0.,1.);
     const auto Touch=[&](const FVector& Local,double Distance)
     {
-        return PosadkaTyres::LandingWeight(Weight,PosadkaTyres::MaterialDrop(Tyre,I),
+        return PosadkaTyres::LandingWeight(Weight,Drop,
             Local.X,Local.Y,Local.Z,Up.X,Up.Z,Distance);
     };
     if (Landing && !(Touch(Pose.GetRotation().UnrotateVector(RimFloor[I])*Pose.GetScale3D(),

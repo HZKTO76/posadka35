@@ -113,10 +113,15 @@ def landings(folder, model, side, trace, shader, out):
             panel=[a[k] for k in ('c20','c21','c22','c23')]
             blend=weight+(1.-weight)*smooth(0.,.25,weight)
             axis=-unit((1.-blend)*unit(up[[0,2]])+blend*unit(plane[[0,2]]))
-            q=p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,a['shift'],a['angle'],a['arc'],heel=True)
-            expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=axis,heel=True,samara=model==3)
+            rebound=a.get('rebound',0.)
+            if not 0.<=rebound<=1. or (weight and rebound):
+                raise ValueError(('unexpected free tyre response',a))
+            q=p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,a['shift'],a['angle'],a['arc'],
+                       heel=True,rebound=rebound)
+            expected=seated(p,q,plane,height,drop*(1.-rebound),rim,side,weight,lugs=lugs,
+                            first_down=axis,heel=True,samara=model==3)
             cpd=[drop,1.,0.,side,rim,a['shift'],a['angle'],a['arc'],*([0.]*12),
-                 *panel,weight,float(model==17),1.]
+                 *panel,weight,float(model==17),1.,rebound]
             result=shader(v,cpd,up)
             switch=0.
             if a is old:
@@ -201,15 +206,10 @@ def main():
     cli.add_argument('--landings-only',action='store_true')
     cli.add_argument('--quick',action='store_true',help='use only tick 22 on the six mapped roads')
     args=cli.parse_args()
-    before=read(args.root/'poses.csv')
-    after=read(args.root/'fixed.csv')
-    ticks=(22,) if args.quick else TICKS
-    before={key:r for key,r in before.items() if key[5] in ticks}
     with (args.root/'guard.csv').open() as fp:
         trace=[{k:float(v) for k,v in r.items()} for r in csv.DictReader(fp)]
     with ExitStack() as st:
         shader=dispatch(st,compile_contact(args.dxc,Path('Content/Python/make_materials.py')),65536)
-        original=dispatch(st,compile_contact(args.dxc,args.before_material),65536)
         with (args.root/'Landing.csv').open('w') as stream:
             out=csv.writer(stream,lineterminator='\n')
             out.writerow(('id','side','wet','hz','grade_pct','cross_pct','tick','weight','low_mm',
@@ -219,6 +219,11 @@ def main():
                     landings(args.full/'cut',model,side,trace,shader,out)
         if args.landings_only:
             return
+        before=read(args.root/'poses.csv')
+        after=read(args.root/'fixed.csv')
+        ticks=(22,) if args.quick else TICKS
+        before={key:r for key,r in before.items() if key[5] in ticks}
+        original=dispatch(st,compile_contact(args.dxc,args.before_material),65536)
         with (args.root/'contact.csv').open('w') as stream:
             out=csv.writer(stream,lineterminator='\n')
             out.writerow((*KEY,'phase','grade','cross','weight','rim_mm','low_mm','cpu_mm','height_err_mm',

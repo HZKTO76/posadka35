@@ -482,6 +482,13 @@ if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
 
+// CPD27 releases the loaded profile without moving the bend through
+// individual tread blocks. The split and the slipping bead remain present.
+// A wheel already touching the road always uses the loaded profile.
+float rebound = PatchWeight > 0. ? 0. : saturate(PatchRebound);
+seat *= 1.-rebound;
+floorCM += DropCM*rebound;
+
 // The tear and the unseated bead can be on different sides of the tyre.
 float face = sign(LocalCM.y);
 float retreat = face*BeadShift > 0. ? 2.5*clamp(BeadShift,-1.,1.)*smoothstep(5.,7.,wallY) : 0.;
@@ -617,7 +624,7 @@ float2 buckle = float2(0.,0.);
     }
     seat += crease.Displace(motion,load,retreat,p,radius,FlangeCM,floorCM-bottom);
 }
-return road.Seat(LocalCM,seat,DropCM,FlangeCM,TearSide,TreadUV.x,down);
+return road.Seat(LocalCM,seat,DropCM*(1.-rebound),FlangeCM,TearSide,TreadUV.x,down);
 """
 
 # Зерно матрицы на неокрашенном пластике и вулканизованной резине.
@@ -2758,7 +2765,7 @@ return float2(SourceRough, SourceMetal);""",
             if not stock:
                 no_plane = node(ue.MaterialExpressionConstant, -1900, 6160, r=0.)
             pins["TreadUV"] = uv if stock else no_plane
-            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel")
+            patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel", "PatchRebound")
             for index, key in enumerate(patch, 20):
                 pins[key] = (node(ue.MaterialExpressionScalarParameter, -1730, 2660+index*170,
                                   parameter_name=key, default_value=0., use_custom_primitive_data=True,

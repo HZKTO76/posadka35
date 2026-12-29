@@ -36,6 +36,8 @@ def shape(v,r,shader):
     up=np.array([r[k] for k in ('ux','uy','uz')])
     cpd=[r['drop'],1.,0.,r['side'],r['flange'],r['shift'],r['angle'],r['arc'],
          *([0.]*12),*[r[k] for k in ('c20','c21','c22','c23','weight')],float(r['id']==17),1.]
+    if 'rebound' in r:
+        cpd.append(r['rebound'])
     return shader(v,cpd,up)
 
 
@@ -89,14 +91,20 @@ def run(cuts,base,after,out,before_material,dxc):
                         return low,int(turned.sum()),area,q
                     lo,n,area,qa=sample(r,old)
                     hi,m,aperture,qb=sample(s,new)
+                    rebound=s.get('rebound',0.)
+                    if rebound and (s['weight'] or s['support']>=0. or hi<-.001 or m):
+                        raise ValueError(('invalid airborne response',key,hi,m))
                     if not r['weight'] and not s['weight']:
-                        delta=10.*np.linalg.norm((qb-qa)*dims(s),axis=1)
-                        if not np.array_equal(qa[~lugs],qb[~lugs]) or delta.max()>.40:
+                        # Isolate changes to the unloaded lugs at the same CPD27.
+                        # Keep reporting the actual profile in the output below.
+                        same=shape(v,dict(s,rebound=r.get('rebound',0.)),new) if rebound else qb
+                        delta=10.*np.linalg.norm((same-qa)*dims(s),axis=1)
+                        if not np.array_equal(qa[~lugs],same[~lugs]) or delta.max()>.40:
                             raise ValueError(('free casing changed',key,delta.max()))
                     row=(*key,int(s['support']>=0),r['weight'],s['weight'],
                          10.*(r['height']-s['reach']),10.*(s['height']-s['reach']),lo,hi,n,m,
                          area,aperture,10.*s['lift'],s['rays'],s['probes'])
-                    if not np.isfinite(row).all() or hi<lo-.001 or row[10]<-1.e-6:
+                    if not np.isfinite(row).all() or (not rebound and hi<lo-.001) or row[10]<-1.e-6:
                         raise ValueError(('geometry regression',row))
                     log.writerow(row)
                     stats.append(dict(zip(fields,row)))

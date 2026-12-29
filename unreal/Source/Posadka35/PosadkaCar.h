@@ -162,6 +162,8 @@ private:
     FPlane RimFloor[4]{};
     // Укорочение хода от колеса при последней опоре, вдоль стойки в см.
     double SupportDrop[4]{-1.,-1.,-1.,-1.};
+    double FreeTime[4]{};
+    bool MissedFloor[4]{};
     double DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const;
     PosadkaDamage::Bodies Bodies;
     PosadkaDamage::Wheelhouse Arches;
