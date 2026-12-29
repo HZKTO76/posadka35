@@ -1,0 +1,118 @@
+{
+  "engine": "Blender 4.3.2 / Cycles CPU, 8 samples + denoise, seed 35",
+  "image_px": [
+    960,
+    600
+  ],
+  "coordinates": "UE local, centimetres, horizontal FOV in degrees",
+  "tick": 72,
+  "seconds": 0.6,
+  "poses": [
+    {
+      "eye": [
+        -353,
+        -540,
+        178
+      ],
+      "target": [
+        -19,
+        -1,
+        64
+      ],
+      "fov": 41.5
+    },
+    {
+      "eye": [
+        -322,
+        -176,
+        269
+      ],
+      "target": [
+        20,
+        -75,
+        80
+      ],
+      "fov": 38.5
+    }
+  ],
+  "model": "torp, variant 3, left front #8 = torp_10.p35",
+  "source_sha256": {
+    "torp_0.p35": "0a85a300be9e40d7b47bb33983591d37f191d9887bd4daaf6313267d163e779c",
+    "torp_1.p35": "d6be4d83254cccf4533ca33727210be3c58b278bb7309d4f62a7870cef9980f2",
+    "torp_10.p35": "7191a3d906145dc377cb7577d442e56ecb35a6bd24cf5e4890f02e00ddc864e6",
+    "torp_11.p35": "e8b713371f345130535015f475d0119dd9586e07d4ef662bda6dd9ce74888e8c",
+    "torp_12.p35": "4f4ae70664a05048c03761eb6ae22f9b04781d3f2c1038065d5b124bf31d5ee9",
+    "torp_13.p35": "77d295bfcd39c0654db35f2d0cf0f91765d467988023569425f66955ee854a0a",
+    "torp_14.p35": "5308258c8089eec438394b82acc51e0efc88ae07873f30f2c3387f6ce1689855",
+    "torp_2.p35": "e2f1ed13e9d56c1369f4a73c73da8d44f774b033d5506bba9f3d6b0789deaa66",
+    "torp_3.p35": "8932649f794230b18009a697b64f66ea407aa923b7b0cb6277b09ed4d9106944",
+    "torp_4.p35": "0863c4df0a8e0f191f93019e7abb20d0d2f04ace22e045aebc7c294569d13957",
+    "torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "torp_7.p35": "0e7d6255da16ebcde74987a925c0172fd2d51e95858fb683532abf6a9453d960",
+    "torp_8.p35": "4a8d14d6c7b5d69acfc8aab70d1882c9d51af10193e1fd4edbfc10497e2f3155",
+    "torp_9.p35": "d6d0c99386d8ffe28716bf2049bf4402adb4a4ed9d769582e07ca3020f497c65"
+  },
+  "export_sha256": {
+    "doorway-before/3/torp_0.p35": "d85833df1f151c725b3d23276fc4eb3a7ef1a9a8d95dfa957e7598003d0c1795",
+    "doorway-before/3/torp_1.p35": "94ef199457227f60aae8c74d363147a24bf2faba4f2c741d48a5e141ba32577b",
+    "doorway-before/3/torp_10.p35": "d55d7fe49a0ea4cbd2f342dec577b97b0c06e741237a72e8bdebb174e241fb1a",
+    "doorway-before/3/torp_11.p35": "3e2045d0b23b0c1e3458c76980a3134aafdfe2549e67b9c28f9b2c27b255f263",
+    "doorway-before/3/torp_12.p35": "cf3cc4d1086f8a655655cb2f0bcd3231e695ab83d641a525bad31f7ba532fbad",
+    "doorway-before/3/torp_13.p35": "22ef488bdf25de602000038bd1d66d9c0d4006f7ec8a883803ef1677a6c985ab",
+    "doorway-before/3/torp_14.p35": "473bfd65cf26222c8d496c92adbdb35679f726178ccc036df61f4aafd70c1994",
+    "doorway-before/3/torp_2.p35": "5669cce7adb14d19f1ee546ca65a43600f70f30c8de8a4d4b242cf2e31aec0e9",
+    "doorway-before/3/torp_3.p35": "9f37385e77abb3ab24df0f59e6a984d0c99769d40179213376c957bdd7e43311",
+    "doorway-before/3/torp_4.p35": "7c8b540c445a183b863a2262c81ad9048fb6aff2f0f82cd927e01d548c7a79cd",
+    "doorway-before/3/torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "doorway-before/3/torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "doorway-before/3/torp_7.p35": "5117e1280df37a2360a18ecee504b987d9ebb03c96d348bcd1c179fad379817a",
+    "doorway-before/3/torp_8.p35": "e6107dedef7b6755bda56c7a0baae84dfb27af9cf433056487a44fa36f441929",
+    "doorway-before/3/torp_9.p35": "19ce2dc56ed5b4398f9b30d49126e37769206baaf13a576db2192bf15fb87e4e",
+    "doorway-after/3/torp_0.p35": "d85833df1f151c725b3d23276fc4eb3a7ef1a9a8d95dfa957e7598003d0c1795",
+    "doorway-after/3/torp_1.p35": "94ef199457227f60aae8c74d363147a24bf2faba4f2c741d48a5e141ba32577b",
+    "doorway-after/3/torp_10.p35": "333d46ce77cc3e3f86f5c381878eb7cb241cb09ee5f7e58382370c21976b8640",
+    "doorway-after/3/torp_11.p35": "3e2045d0b23b0c1e3458c76980a3134aafdfe2549e67b9c28f9b2c27b255f263",
+    "doorway-after/3/torp_12.p35": "cf3cc4d1086f8a655655cb2f0bcd3231e695ab83d641a525bad31f7ba532fbad",
+    "doorway-after/3/torp_13.p35": "22ef488bdf25de602000038bd1d66d9c0d4006f7ec8a883803ef1677a6c985ab",
+    "doorway-after/3/torp_14.p35": "473bfd65cf26222c8d496c92adbdb35679f726178ccc036df61f4aafd70c1994",
+    "doorway-after/3/torp_2.p35": "5669cce7adb14d19f1ee546ca65a43600f70f30c8de8a4d4b242cf2e31aec0e9",
+    "doorway-after/3/torp_3.p35": "9f37385e77abb3ab24df0f59e6a984d0c99769d40179213376c957bdd7e43311",
+    "doorway-after/3/torp_4.p35": "7c8b540c445a183b863a2262c81ad9048fb6aff2f0f82cd927e01d548c7a79cd",
+    "doorway-after/3/torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "doorway-after/3/torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "doorway-after/3/torp_7.p35": "5117e1280df37a2360a18ecee504b987d9ebb03c96d348bcd1c179fad379817a",
+    "doorway-after/3/torp_8.p35": "e6107dedef7b6755bda56c7a0baae84dfb27af9cf433056487a44fa36f441929",
+    "doorway-after/3/torp_9.p35": "19ce2dc56ed5b4398f9b30d49126e37769206baaf13a576db2192bf15fb87e4e",
+    "doorpost-before/3/torp_0.p35": "c10c2af94f439938a22079ae155b835a0176162515ab3ce43735d4d839cda071",
+    "doorpost-before/3/torp_1.p35": "32b8c805254521706f05efafd2ed3dad36df53560556d4f18b5449fd884ab2ae",
+    "doorpost-before/3/torp_10.p35": "6e4e3be5ab38aef4008953be5ceb9843572f89ece6d18833d187463129d1fa36",
+    "doorpost-before/3/torp_11.p35": "abf83bd64c75758c70533dadd23ffe519548ffb2a2a0160166180062c2feead5",
+    "doorpost-before/3/torp_12.p35": "36b7896bd034ce991f9ff050992195b13d1e4276d0cd4cedc8dcc7e988910fef",
+    "doorpost-before/3/torp_13.p35": "ff0d12777d3239c39c6d3da48f3c2c1050cb98856aa323ba9a23e022ad8ac011",
+    "doorpost-before/3/torp_14.p35": "73d27ede57035fde9b27e008140feaa036d0cadbe1af8f0eba9c755c56d9a59a",
+    "doorpost-before/3/torp_2.p35": "001d580c513153d02a9dda8af4736ba74a27bfce51036ddf356992bdce73f8bc",
+    "doorpost-before/3/torp_3.p35": "13a0934d0b9744087155ba4f73581ddcf0d8d32d4dbe1490cd31283f8537439c",
+    "doorpost-before/3/torp_4.p35": "6c8e17633b5fa7f0c6adcf350e2cb630f9c485a132f57d0c359ce5b72cc2f744",
+    "doorpost-before/3/torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "doorpost-before/3/torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "doorpost-before/3/torp_7.p35": "207769ad8f7b6bda398675ec99d1cb088f9ee8ed3041f5dc9d1dd51a3d942609",
+    "doorpost-before/3/torp_8.p35": "e2e748056c45b3b7a2bfc118e0dfbcc632fa39c869429c33ea727c6a3489efd6",
+    "doorpost-before/3/torp_9.p35": "c19ce5b8b789b23e65dfb18055fd4f7a2885a263561887a9a58e94fadb5cb988",
+    "doorpost-after/3/torp_0.p35": "c10c2af94f439938a22079ae155b835a0176162515ab3ce43735d4d839cda071",
+    "doorpost-after/3/torp_1.p35": "32b8c805254521706f05efafd2ed3dad36df53560556d4f18b5449fd884ab2ae",
+    "doorpost-after/3/torp_10.p35": "5367ba5979e110fb55618dfa673bc6e8dc481c0f3e0b6c8651ff5a84df262096",
+    "doorpost-after/3/torp_11.p35": "abf83bd64c75758c70533dadd23ffe519548ffb2a2a0160166180062c2feead5",
+    "doorpost-after/3/torp_12.p35": "36b7896bd034ce991f9ff050992195b13d1e4276d0cd4cedc8dcc7e988910fef",
+    "doorpost-after/3/torp_13.p35": "ff0d12777d3239c39c6d3da48f3c2c1050cb98856aa323ba9a23e022ad8ac011",
+    "doorpost-after/3/torp_14.p35": "73d27ede57035fde9b27e008140feaa036d0cadbe1af8f0eba9c755c56d9a59a",
+    "doorpost-after/3/torp_2.p35": "001d580c513153d02a9dda8af4736ba74a27bfce51036ddf356992bdce73f8bc",
+    "doorpost-after/3/torp_3.p35": "13a0934d0b9744087155ba4f73581ddcf0d8d32d4dbe1490cd31283f8537439c",
+    "doorpost-after/3/torp_4.p35": "6c8e17633b5fa7f0c6adcf350e2cb630f9c485a132f57d0c359ce5b72cc2f744",
+    "doorpost-after/3/torp_5.p35": "9937b9ec0bbebc37f680a1e96a5a5f880411823590f2d9ca1ef44668faf1a41e",
+    "doorpost-after/3/torp_6.p35": "5be6dbf1dfd286c8441bb24e82176229360811f79c90387a1007817199bb3ddf",
+    "doorpost-after/3/torp_7.p35": "207769ad8f7b6bda398675ec99d1cb088f9ee8ed3041f5dc9d1dd51a3d942609",
+    "doorpost-after/3/torp_8.p35": "e2e748056c45b3b7a2bfc118e0dfbcc632fa39c869429c33ea727c6a3489efd6",
+    "doorpost-after/3/torp_9.p35": "c19ce5b8b789b23e65dfb18055fd4f7a2885a263561887a9a58e94fadb5cb988"
+  }
+}

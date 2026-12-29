@@ -8,6 +8,8 @@
 // Для воспроизведения BumperLoads после скорости указать --load, номер
 // варианта и сторону (-1, 0, 1). Пример: 25 --load 14 -1.
 // Для удара в столб как в BumperStrain указать, например, 19.4 --post 0 -1.
+// Для повторного удара ВАЗ-2114 вместо скорости — doorway (проём)
+// или doorpost (выступающая кромка), например «72 doorpost».
 // hubs.csv содержит позы центров штатных колёс на ровной опоре.
 // Сами шины, вращение от пробега и эффекты материала не экспортируются.
 // wall70 — стенд «Стена», оптическая граница препятствия UE X=250 см.
@@ -16,6 +18,7 @@
 #ifndef PREVIOUS
 #include "BumperTrials.h"
 #include "ClipTrack.h"
+#include "DoorTrial.h"
 #endif
 #include <array>
 #include <filesystem>
@@ -136,8 +139,11 @@ int main(int argc,char** argv)
 #endif
     const bool Corner=argc==8 && std::string(argv[6])=="--corner";
     const bool Variant=argc==8 && std::string(argv[6])=="--variant";
-    bool Load=false;
+    bool Load=false,Door=false;
 #ifndef PREVIOUS
+    DoorTrial::Stand Stand;
+    Door=argc==6 && (std::string(argv[5])=="doorway" || std::string(argv[5])=="doorpost");
+    if (Door && std::string(argv[5])=="doorway") Stand.Test=DoorTrial::Trial::Aperture;
     int Side=0;
     const bool Post=argc==9 && std::string(argv[6])=="--post";
     Load=Post || (argc==9 && std::string(argv[6])=="--load");
@@ -160,7 +166,7 @@ int main(int argc,char** argv)
     const int Model=PosadkaPanels::Profile(Id,Entry.Base);
     const std::string Name=PosadkaDamage::Bodies::File(Entry.Source);
     constexpr auto Trial=DebrisFixture::Trial;
-    const double Speed=Wall ? Trial.Speed : Wagon ? 16. : std::stod(argv[5]);
+    const double Speed=Door ? 16. : Wall ? Trial.Speed : Wagon ? 16. : std::stod(argv[5]);
     if (Steps<1 || Steps>1200 || !(Speed>=2. && Speed<=40.)) return 2;
     PosadkaDamage::Bodies Car;
     std::ifstream In(fs::path(argv[1])/(std::string(PosadkaDamage::Bodies::File(Entry.Base))+".soft"),std::ios::binary);
@@ -179,6 +185,7 @@ int main(int argc,char** argv)
     if (Load) BumperTrials::Hit(Car,Model,Side,Speed,Post);
     else
 #endif
+    if (!Door)
     {
         Car.Shell().Hit(P,N,Speed,Width,Slide);
         Car.Panels().Hit(Model,P,N,Speed,Width,Slide);
@@ -213,6 +220,9 @@ int main(int argc,char** argv)
 #endif
     for (int I=0;I<Steps;++I)
     {
+#ifndef PREVIOUS
+        if (Door) { Stand.Advance(Car,I); continue; }
+#endif
         Car.Shell().Step(PosadkaDrive::StepTime);
 #ifndef PREVIOUS
         Car.Panels().Step(PosadkaDrive::StepTime,Car.Shell(),Road,(Wall || Load) ? &World:nullptr);

@@ -4,6 +4,7 @@
 #pragma once
 #include "PosadkaSoft.h"
 #include "PosadkaDebris.h"
+#include "PosadkaClosure.h"
 #include "PosadkaClips.h"
 #include "PosadkaPanelContact.h"
 #include "PosadkaPanelHull.h"
@@ -235,7 +236,7 @@ struct Panel
     }
     // Две разнесённые петли, ответная планка замка. Радиус контакта
     // определяет, какая часть проёма нагружена, в том числе у стыка дверей.
-    void HitClosure(int Model,int Id,Vec P,Vec N,double Speed,double Width)
+    bool HitClosure(int Model,int Id,Vec P,Vec N,double Speed,double Width)
     {
         const auto& H=Cut[Model];
         const double Side=Id%2 ? -1.:1.;
@@ -243,17 +244,37 @@ struct Panel
         const double Z0=Boot ? H.Deck : Rear ? H.Middle:H.Front;
         const double Z1=Boot ? -Shapes[Model].DeckEdge : Rear ? H.Back:H.Middle;
         const double Y0=Boot ? H.Bottom:.205, Y1=Boot ? H.Top:H.Roof;
-        const double Gap=Boot ? std::abs(P.Z-Z1) : std::abs(P.X-H.Side*Side);
-        if (Gap>.42 || Speed<2. || (Boot ? N.Z : -N.X*Side)<.17) return;
+        if (Speed<2.) return false;
+        const Vec C{Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
+        const Vec R{Boot ? H.DeckHalf:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
+        const Vec Reaction=N;
+        const bool Open=Axis.Mode==1;
+        double Facing=Boot ? N.Z:-N.X*Side;
+        double Overlap=1.;
+        if (Open)
+        {
+            LeafContact Strike;
+            if (!Strike.Locate(Local(Id),P,N,Width,Boot,C,R,H.Belt)) return false;
+            P=Strike.At;
+            N=Strike.Normal;
+            Width=Strike.Width;
+            Facing=Strike.Facing;
+        }
+        else
+        {
+            if (Facing<.17 || (Boot ? std::abs(P.Z-Z1):std::abs(P.X-H.Side*Side))>.42) return false;
+            // Высота центра пятна приблизительна (при ударе в бампер
+            // она ниже замка). Ширина по касательной не задаёт высоту.
+            const double Outside=std::max(Y0-P.Y,P.Y-Y1);
+            Overlap=std::clamp(((Boot ? .28:.145)-Outside)/.08,0.,1.);
+            const double Dist=std::max(0.,Boot ? std::abs(P.X)-R.X:std::max(Z1-P.Z,P.Z-Z0));
+            Overlap*=std::clamp((Width+.16-Dist)/(.16+std::min(.22,Width)),0.,1.);
+        }
         const double Along=Boot ? P.X:P.Z;
-        const double Start=Boot ? -.62:Z1,End=Boot ? .62:Z0;
-        const double Dist=std::max(0.,std::max(Start-Along,Along-End));
-        if (Dist>Width+.16) return;
-        const double Overlap=std::clamp((Width+.16-Dist)/(.16+std::min(.22,Width)),0.,1.);
-        const double Closing=(Speed-1.65)*(Boot ? N.Z:-N.X*Side)*Overlap;
-        if (Closing<=.4) return;
-        Center={Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
-        Half={Boot ? H.DeckHalf:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
+        const double Closing=(Speed-1.65)*std::abs(Facing)*Overlap;
+        if (Closing<=.4) return false;
+        Center=C;
+        Half=R;
         Pivot=Boot ? Vec{0,Y1,Z0}:Vec{Center.X,H.Belt-.34,Z0-.023};
         const Vec Latch{Center.X,Boot ? H.Bottom+.07:H.Belt-.19,Z1+(Boot ? H.DeckInset : .027)};
         const Vec Pin=Boot ? Vec{H.DeckPin,0,0}:Vec{0,.196,0};
@@ -273,12 +294,18 @@ struct Panel
         }
         const double Arm=std::clamp((Z0-P.Z)/(Z0-Z1),.17,1.);
         Stiffness=Closing;
-        Rate+=Closing*(Boot?.39:.28*Arm);
+        // Пока цел замок, срабатывает отскок смятого края. После
+        // открытия удар снаружи захлопывает дверь, изнутри распахивает.
+        const bool Swinging=Open && Joint[0].Broken;
+        const double Lever=Boot ? .39:.28*Arm;
+        Rate+=Closing*Lever*(Swinging && Facing>0. ? -1.:1.);
         Twist=Boot ? std::clamp(P.X,-.8,.8) : Side;
         Kick=Boot ? Vec{P.X*Closing*.14,.12*Closing,-.09*Closing} :
                     Vec{Side*.09*Closing,.042*Closing,.14*N.Z*Closing};
+        if (Swinging) Kick=Reaction*(.12*Closing);
         Metal.Build(Id,Center,Half,Pivot,H.Belt);
         Moving=true;
+        return true;
     }
     void Hit(int Model,int Id,Vec P,Vec N,double Speed,double Width)
     {
@@ -751,6 +778,49 @@ private:
     using Hull=PosadkaContact::Hull;
     std::vector<Hull> Bodies;
     Frame Previous{};
+    std::array<LeafTrail,5> Trails{};
+    void SweepLeaves(const Scene& World,const Frame& F,double Dt)
+    {
+        const auto Back=[&](Vec N)
+        {
+            const Vec V=Turn(N,F.Yaw);
+            return Vec{V.Dot(F.Bank.Right),V.Dot(F.Bank.Up),V.Dot(F.Bank.Forward)};
+        };
+        for (int I=8;I<Count;++I)
+        {
+            auto& Part=Parts[I];
+            auto& Trail=Trails[I-8];
+            if (Part.Axis.Mode!=1 || !Part.Moving || !Part.Joint[0].Broken)
+            {
+                Trail.Ready=false;
+                continue;
+            }
+            const auto& H=Cut[ModelId];
+            const Pose R=Part.Local(I);
+            const auto BodyPoint=[&](Vec V){ return R.Origin+R.Apply(V); };
+            const auto Place=[&](Vec V){return F.Place()+Turn(F.Bank.Origin+F.Bank.Apply(BodyPoint(V)),-F.Yaw);};
+            const auto Strike=[&](Vec V,Vec N,double Speed)
+            {
+                return Part.HitClosure(ModelId,I,BodyPoint(V),N,Speed,.045);
+            };
+            const Vec C=Part.Center,B=Part.Half;
+            const double Edge=C.Z-B.Z+.032;
+            if (I==12)
+            {
+                const double Low=H.Bottom+.05,Side=B.X-.046;
+                const double Bend=H.Top<=H.Belt+.25 ? H.Top-.06:H.Belt;
+                const Vec Points[]={{Side,Low,Edge},{-Side,Low,Edge},{0.,Low,Edge},
+                                    {0.,(Bend+H.Top)*.5,C.Z}};
+                Trail.Sweep(World,Dt,Points,Place,Back,Strike);
+            }
+            else
+            {
+                const Vec Points[]={{C.X,.27,Edge},{C.X,.57,Edge},{C.X,H.Belt-.03,Edge},
+                                    {C.X,.57,C.Z}};
+                Trail.Sweep(World,Dt,Points,Place,Back,Strike);
+            }
+        }
+    }
     // Сравниваем с последней обработанной позой, чтобы заметить и
     // медленный откат. Скорость при телепорте из координат не выводим.
     bool Moved(const Frame& F) const
@@ -925,6 +995,7 @@ public:
         Fragments.Reset();
         Sparks={}; Pending=Debris=0.; Seed=35; Cursor=0;
         Age=0.;
+        Trails={};
     }
     unsigned RestingOn(int I) const { return Parts[I].RestingOn; }
     bool HasDebris() const { return !Bodies.empty(); }
@@ -948,7 +1019,10 @@ public:
         for(int I=0;I<Count;++I)
         {
             if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
-            Parts[I].Hit(Model,I,At,Inward,std::min(Speed,40.),Radius);
+            if (I<8) Parts[I].Hit(Model,I,At,Inward,std::min(Speed,40.),Radius);
+            else if (Parts[I].Axis.Mode<2 &&
+                     Parts[I].HitClosure(Model,I,At,Inward,std::min(Speed,40.),Radius))
+                Trails[I-8].Ready=false; // не нагружать дважды на одном шаге
         }
         ModelId=Model;
         // Выше облицовки трётся лист, на торце нужен пробой до усилителя.
@@ -985,6 +1059,8 @@ public:
             if (!Near) { Previous=F; return; }
         }
         if (World && (!HasDebris() || CheckRest)) Previous=F;
+        if (World && !World->Flat() && Dt<=1./30.) SweepLeaves(*World,F,Dt);
+        else for (auto& Trail:Trails) Trail.Ready=false;
         Age+=Dt;
         // При скольжении очаг переходит по борту вслед за препятствием.
         while(Pending>0 && Age>=NextSpark)
