@@ -12,6 +12,9 @@ for test in CordCut RingOrder ArchMesh; do
     "${CXX:-c++}" -std=c++20 -O3 "Tests/$test.cpp" -o "$d/$test"
 done
 "$d/RingOrder" "$flex" > "$d/order.csv"
+python3 Tests/LetterSeam.py "$flex" "$d/CordCut" --sweep > "$d/letters.csv"
+python3 Tests/CasingWrap.py "$flex" "$d/CordCut" > "$d/wrap.csv"
+python3 Tests/ReliefSpin.py "$flex" "$d/CordCut" --tips > "$d/tips.csv"
 python3 Tests/ReliefSeam.py "$flex" "$d/CordCut" --tip > "$d/tip.csv"
 python3 Tests/ReliefSeam.py "$flex" "$d/CordCut" --sweep > "$d/seams.csv"
 python3 Tests/ReliefSpin.py "$flex" "$d/CordCut" > "$d/spin.csv"

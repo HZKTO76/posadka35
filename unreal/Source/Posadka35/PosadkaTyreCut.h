@@ -116,7 +116,7 @@ struct Slit
     {
         return Low<Half+(ShortWall ? .23 : .125) && High>-Half-.04;
     }
-    bool Near(Sample A,Sample B,bool Broad=false) const
+    bool Near(Sample A,Sample B,bool Broad=false,bool FullWall=false) const
     {
         // Оба треугольника общего ребра обязаны выбрать одни точки
         // деления. Иначе на складке между ними откроется щель после WPO.
@@ -126,7 +126,11 @@ struct Slit
         // Заходим на 0,2 мм внутрь обоих концов разрыва. На этом участке
         // длинная сторона фаски иначе выворачивается при сжатии об асфальт.
         const bool Tip=std::max(std::abs(A.X),std::abs(B.X))>=Half-TipInset;
-        const double Pad=Stamped && Broad ? (Tip ? TipMargin : CurlWidth) : .27;
+        // На полном разрыве R13 узкий веер вдоль щели может сложиться
+        // под нагрузкой. Поддерживаем такие рёбра до края полосы загиба.
+        const bool Parallel=FullWall && std::max(A.X,B.X)<Half+.125 &&
+            std::abs(A.Z-B.Z)<.20*std::abs(A.X-B.X);
+        const double Pad=Parallel ? Margin : (Stamped && Broad ? (Tip ? TipMargin : CurlWidth) : .27);
         return RadialSpan(std::min(A.X,B.X),std::max(A.X,B.X)) &&
                std::min(A.Z,B.Z)<Wide+Pad && std::max(A.Z,B.Z)>-Wide-Pad &&
                std::max(A.Y,B.Y)>6.;
@@ -150,6 +154,11 @@ struct Builder
         return std::min(A.X,B.X)<.50 && std::max(A.X,B.X)>-.50 &&
             std::min(A.Z,B.Z)<.66+Slit::CurlWidth && std::max(A.Z,B.Z)>-.66-Slit::CurlWidth;
     }
+
+    // При полном разрыве R13 верх букв (радиус до 22,4 см) попадает
+    // на внутренний конец складки. Центр щели находится на 24,0714 см.
+    bool Letter(double OuterX) const { return SupportStroke && !PartialPrint && OuterX<-1.6; }
+    static constexpr double CrossLimit=.27*.27;
 
     std::vector<Index> Next;
     std::size_t Budget;
@@ -325,10 +334,12 @@ struct Builder
         // На фаске букв высота измеряется долями миллиметра. Если
         // прорезь ближе 10 мкм к вершине рельефа, используем саму
         // вершину, иначе при записи float остаются узкие иглы.
+        // Тот же допуск для основы у полной прорези R13.
+        const bool FullWall=Solid && SupportStroke && !PartialPrint;
         const auto Distance=[&](Sample P)
         {
             const double Value=Shape.Distance(P);
-            return !Solid && std::abs(Value)<.001 ? 0. : Value;
+            return (!Solid || FullWall) && std::abs(Value)<.001 ? 0. : Value;
         };
         const double D[]={Distance(A),Distance(B),Distance(C)};
         Sample Polygon[6]{},Exit{},Enter{};
@@ -344,6 +355,23 @@ struct Builder
             if (D[I]>=0.) Exit=V; else Enter=V;
             Polygon[Count++]=V;
             Cut=true;
+        }
+        // У конца щели даже короткая диагональ иногда оставляет иглу.
+        // Из двух разбиений выбираем лучшее для худшей грани по отношению
+        // площади к сумме квадратов рёбер с учётом высоты рельефа.
+        if (Count==4 && (FullWall || (!Solid && Letter(std::max({A.X,B.X,C.X})))))
+        {
+            const auto Quality=[&](int I)
+            {
+                const Point P=Part.Nodes[Polygon[I].Id].P;
+                const Point U=Part.Nodes[Polygon[(I+1)%4].Id].P-P;
+                const Point V=Part.Nodes[Polygon[(I+2)%4].Id].P-P;
+                const Point W=U-V,N=U.Cross(V);
+                const double Sum=U.Dot(U)+V.Dot(V)+W.Dot(W);
+                return Sum>0. ? N.Dot(N)/(Sum*Sum) : 0.;
+            };
+            if (std::min(Quality(1),Quality(3))>std::min(Quality(0),Quality(2)))
+                std::rotate(Polygon,Polygon+1,Polygon+4);
         }
         for (int K=2;K<Count;++K)
         {
@@ -365,6 +393,8 @@ struct Builder
             Length=D.Dot(D);
         }
         if (Length<=LimitSquared) return 0.;
+        // Торцы штриха сохраняют целое поперечное ребро соседнего скоса.
+        if (!Solid && Length<CrossLimit && Letter(std::max(J.X,K.X))) return 0.;
         if (!Solid && PartialPrint && PrintBand(J,K)) return Length;
         // Длинная хорда рельефного кольца у самого загиба пересекает
         // прогнутую основу даже с обоими концами снаружи. Сохраняем
@@ -372,7 +402,7 @@ struct Builder
         if (!Solid && PartialPrint && Length>.84*.84 &&
             std::max(std::abs(J.X),std::abs(K.X))<1.55 &&
             std::max(J.Z,K.Z)>-1.65 && std::min(J.Z,K.Z)<1.65) return Length;
-        if (!Shape.Near(J,K))
+        if (!Shape.Near(J,K,false,Solid && SupportStroke && !PartialPrint))
         {
             // Переход к длинным исходным рёбрам. За кромкой делим
             // только фаску оттиска внутри полосы загиба и края
@@ -434,7 +464,7 @@ struct Builder
         Divide(Mid,V,W,Solid,Measure(Mid,V,Solid),Length[(Split+1)%3],Across,Level+1);
     }
 
-    // P35Sidewall::Stroke укладывает скосы колец и рисок двумя треугольниками
+    // P35Sidewall::Stroke укладывает скосы колец, рисок и букв двумя треугольниками
     // PUF и PFE. При делении по длиннейшему ребру на границе загиба остаются
     // тонкие веера. Под нагрузкой их середина уходит за противоположную грань.
     // Собираем скос по общей диагонали PF и режем поперёк, от основания до
@@ -448,12 +478,15 @@ struct Builder
             const auto D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
             return D.Dot(D);
         };
+        const bool Text=Letter(std::max({A.X,B.X,C.X}));
+        const double Cross=Text ? CrossLimit : LimitSquared;
+        const double Min=Text ? .54*.54 : 1.18*1.18;
         // Радиусы 22,96 / 23,916 / 25,998 см дают хорды от 2,99 см.
         // Короткое поперечное ребро меньше порога обычного деления.
         // У рисок длина от 1,27 см. Исключаем торцы и короткие скосы.
         for (int I=0;;++I)
         {
-            if (Squared(A,B)<LimitSquared && Squared(A,C)>1.18*1.18 && Squared(B,C)>1.18*1.18) break;
+            if (Squared(A,B)<Cross && Squared(A,C)>Min && Squared(B,C)>Min) break;
             if (I==2) return false;
             const auto T=A; A=B; B=C; C=T;
         }
@@ -466,7 +499,16 @@ struct Builder
 
         const auto V=Part.Nodes[F.Id].P;
         const bool Radial=Squared(P,F)<1.9*1.9;
-        if (Radial)
+        if (Text)
+        {
+            // Обе надписи укладываются в ±26,4° от оси Z. Исключаем
+            // стрелки и короткие штрихи. Отбор полосы по общему концу
+            // гребня F даёт одинаковое решение для левой и правой фаски.
+            const double R2=V.X*V.X+V.Z*V.Z;
+            if (Squared(P,F)<.65*.65 || std::abs(F.Z)>3.7 || V.X*V.X>.46*.46*R2 ||
+                R2>22.5*22.5 || R2<20.*20.) return false;
+        }
+        else if (Radial)
         {
             // Риска пресс-формы. Диагональ начинается на радиусе 24,096 см,
             // гребень заканчивается перед плечом. Порог по общей точке F.
@@ -494,9 +536,9 @@ struct Builder
             const auto E=Lower ? Pair.Third : Third;
             const auto U=Lower ? Third : Pair.Third;
             if (Low(E) || !Low(U)) { Failed=true;return true; }
-            // Шаг до 1,07 мм у кольца и до 1,09 мм у риски. На гребне обе
+            // Шаг до 1,1 мм у кольца и риски, до 1,42 мм у буквы. Обе
             // стороны вычисляют точки в одном направлении и без накопления.
-            const int Count=Radial ? 16 : 32;
+            const int Count=(Text || Radial) ? 16 : 32;
             // На UV-шве нормали и касательные дублей могут различаться.
             // В обоих порядках берём общую диагональ из PFE.
             const auto StartP=Lower ? Pair.P : P, EndF=Lower ? Pair.F : F;
@@ -536,12 +578,16 @@ struct Builder
             const auto& C=Part.Nodes[L];
             if (Shape.Side*A.P.Y<5. || Shape.Side*B.P.Y<5. || Shape.Side*C.P.Y<5.) continue;
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
+            const bool FullWall=SupportStroke && !PartialPrint;
             const bool Near=Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X})) &&
-                (Shape.Near(U,V,true) || Shape.Near(V,W,true) || Shape.Near(W,U,true));
+                (Shape.Near(U,V,true,FullWall) || Shape.Near(V,W,true,FullWall) || Shape.Near(W,U,true,FullWall));
             const bool Band=PartialPrint && (PrintBand(U,V) || PrintBand(V,W) || PrintBand(W,U));
             // До проверки по гребню захватываем сектор целиком с обеих
             // сторон. По Z достаточны 1,36 + 3,42 * sqrt(1 + 0,52²) + 0,1 см.
-            const bool Sector=SupportStroke && std::abs(U.Z)<5.4 && std::abs(U.X)<2.5;
+            // Вдоль буквы от F до дальнего угла до 2,26 см до проекции.
+            // Выбор не должен зависеть от первой вершины треугольника.
+            const bool Sector=SupportStroke && ((std::abs(U.Z)<5.4 && std::abs(U.X)<2.5) ||
+                (Letter(U.X) && std::abs(U.Z)<6.4 && U.X>-5.4));
             if (!Near && !Band && !Sector) continue;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
@@ -571,6 +617,9 @@ struct Builder
         std::array<Curl,128> Cache{};
         for (auto& V:Part.Nodes)
         {
+            // Отсчёты sin(2π) и sin(0) на стыке совпадают в резине,
+            // но разный знак нуля меняет ветвь atan2 в шейдере.
+            if (SupportStroke && std::abs(V.P.Z)<1.e-10) V.P.Z=0.;
             if (V.Color[3]==250 || V.Color[3]==251 || V.P.Y*Shape.Side<=5.) continue;
             const auto P=Shape.Project(V.P,0);
             if (!Shape.InCurl(P)) continue;
