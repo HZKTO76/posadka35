@@ -32,6 +32,7 @@ parser.add_argument('--clear-plants',type=Path,help='filtered Plants.csv from No
 parser.add_argument('--square',action='store_true',help='Pushkina Street, orientation along UE axes')
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
+parser.add_argument('--ballast',action='store_true',help='station material on two surveyed track beds')
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--south',choices=('bank','end'),help='south approach to Kharovskaya, detail_40')
 mode.add_argument('--platform',action='store_true',help='railway platform and sleeper views')
@@ -48,6 +49,7 @@ parser.add_argument('--out',type=Path,default=folder,help='parent of the --id ou
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 if args.mir_sign and not args.mir:parser.error('--mir-sign needs --mir')
 if args.south:args.platform=True
+if args.ballast and not args.platform:parser.error('--ballast needs --platform or --south')
 showcase=bool(args.cab or args.postcard or args.sever or args.mir or args.platform)
 if showcase:
     if not args.patch or not args.sites or args.north or args.facade or args.square:
@@ -252,7 +254,11 @@ def place(path,centers,yaw,scales):
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
-        if path.stem=='city_39' and k==18 and i==70:
+        if args.ballast and i==75 and (path.stem,k) in (('city_39',16),('city_40',5)):
+            from BallastPreview import shader as ballast_shader
+            report['ballast_maps']={}
+            v.materials.append(ballast_shader(report['ballast_maps']))
+        elif path.stem=='city_39' and k==18 and i==70:
             from PlatformPreview import shader as platform_shader
             report['platform_maps']={}
             v.materials.append(platform_shader(report['platform_maps']))
@@ -396,6 +402,8 @@ if args.south:
     def south(eye,aim,lens):
         return (point(*eye),point(*aim),lens,0.)
     cams={
+        'stone':south((560.15,324.59,3.84),(560.87,325.17,3.28),40.),
+        'slope':south((558.65,321.5,3.61),(560.041,322.909,2.618),37.),
         'railgrade':south((536.,322.3,4.84),(558.,326.2,3.33),42.),
         'dip':south((566.,309.,4.45),(558.7,326.44,3.65),34.),
         'across':south((567.,310.,3.57),(558.,326.32,3.2),46.),

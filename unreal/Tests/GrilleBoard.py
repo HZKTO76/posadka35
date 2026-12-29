@@ -17,6 +17,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
         'Truss': ('WiresNew','TrussNew',{'detail_39':14700},('Сплошная балка','Решётчатая ферма и опоры подвески')),
         'Station': ('StationBase','StationFinish',{'city_39':30692,'detail_39':60484},
                     ('Исходная станция','Перрон, пути и контактная сеть')),
+        'Ballast': ('GravelOld','GravelNew',{'city_39':0,'city_40':0},('Грунт на насыпи','Колотый щебень')),
+        'StationStone': ('GravelOld','GravelNew',{'city_39':0},('Грунт между шпалами','Колотый щебень')),
         'SouthTrack': ('Low','Grade',{'city_40':30,'detail_40':20448},('Путь до выравнивания','Профиль поверх насыпи')),
         'SouthPosts': ('Before','Posts',{'detail_40':0},('Просвет над склоном','Стойка заглублена в грунт')),
         'SouthEnd': ('EndBefore','EndPosts',{'detail_40':0},('Зазор в основании','Полная опора по четырём углам')),
@@ -55,6 +57,12 @@ def render(mode,close,root=ROOT,cab_delta=None):
     for k in left.keys() | right.keys():
         if k not in ('meshes','triangles') and left[k]!=right[k]:
             raise ValueError(('render changed',k))
+    if mode in ('Ballast','StationStone'):
+        expected={key:hashlib.sha256((Path('Content/Python/Ballast')/('Ballast'+key+'.png')).read_bytes()).hexdigest()
+                  for key in ('Base','Normal')}
+        for mesh in counts:
+            if right['meshes'][mesh]!=dict(left['meshes'][mesh],ballast_maps=expected):
+                raise ValueError(('only material maps should change',mesh))
     if mode=='Cab':
         baseline='b00075cfc0474a496c142838ca60a2d9fd66db21501dfb7943c5f196bda79dff'
         if left['meshes']['city_18']['sha256']!=baseline:
@@ -81,7 +89,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'deck':'Кромка у пути', 'fascia':'Торец и поперечный шов',
               'line':'Вдоль перрона', 'edge':'Общий вид со стороны путей',
               'square39':'Вид со стороны путей','passenger':'Вдоль платформы','tiebeam':'Ригель и подвеска',
-              'railgrade':'Южный путь','along':'В сторону станции','across':'С берега ручья',
+              'stone':'У торца шпалы','slope':'Крутой откос','railgrade':'Южный путь','along':'В сторону станции','across':'С берега ручья',
               'dip':'Боковой вид','toe':'Щебень у воды','lowrail':'Профиль насыпи','timber':'Торец шпалы',
               'bankpost':'У ручья','nearpost':'Основание у ручья','southpost':'Последняя рама',
               'suspension':'Подвеска над путями','shedrings':'Изолятор и зажимы','concourse':'Со стороны путей',
@@ -116,6 +124,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
             heading = 'Харовская   /   Стальные фермы'
         if mode=='Station':
             heading = 'Станция Харовская   /   Сравнение пяти этапов'
+        if mode in ('Ballast','StationStone'):
+            heading = 'Харовская   /   Щебень на путях'
         if mode=='SouthTrack':
             heading = 'Харовская   /   Пути над ручьём'
         if mode in ('SouthPosts','SouthEnd'):
@@ -159,7 +169,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Platform','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','Ballast','StationStone','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')
