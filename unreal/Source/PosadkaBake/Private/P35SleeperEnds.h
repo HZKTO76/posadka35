@@ -19,11 +19,11 @@ inline constexpr float Bevel=1.4f, Depth=20.f;
 
 // Три прежние грани сохраняют индексы. В плане размеры остаются 260 × 24 см.
 // Верх укорачивается только под фаску, подошва уходит под MI75.
-inline void Finish(Storage& Out,uint32_t Id)
+inline void Finish(Storage& Out,uint32_t Id,uint32_t Start=First)
 {
     auto& V=Out.Vertices;
     auto& I=Out.Indices;
-    const uint32_t Base=First+Id*12;
+    const uint32_t Base=Start+Id*12;
     auto Point=[&](uint32_t J)->FVertex&{ return V[Base+J]; };
     const float X=(Point(0).Position[0]-Point(1).Position[0])/260.f;
     const float Y=(Point(0).Position[1]-Point(1).Position[1])/260.f;
