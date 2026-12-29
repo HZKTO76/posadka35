@@ -1,0 +1,58 @@
+{
+  "red": {
+    "links": 112,
+    "interlink_mm": 0.09331177304262894,
+    "chain_skin_mm": 0.11645161832268514,
+    "beard_roots": 11000,
+    "max_root_error_mm": 0.00011636477310946941,
+    "stubble_roots": 2083,
+    "beard_skin_mm": 0.01672000972632759,
+    "stubble_skin_mm": 0.013252117726608503,
+    "face_crossings": 0,
+    "glasses_skin_mm_by_blink": [
+      0.40500778613206023,
+      0.40500778613206023,
+      0.40500778613206023
+    ],
+    "standing": {
+      "covered_front_links": 22,
+      "max_support_upper_mm": 0.7436179018748913,
+      "chain_collar_mm": 0.26467083060708774,
+      "chain_body_mm": 0.26467083060708774,
+      "face_collar_mm": 0.6609100835974004,
+      "face_body_mm": 0.6609100835974004
+    }
+  },
+  "grey": {
+    "links": 112,
+    "interlink_mm": 0.06956430005078573,
+    "chain_skin_mm": 0.059278488924292105,
+    "beard_roots": 11000,
+    "max_root_error_mm": 5.914416475687131e-05,
+    "stubble_roots": 2104,
+    "beard_skin_mm": 0.07722107685157198,
+    "stubble_skin_mm": 0.017884647140135712,
+    "face_crossings": 0,
+    "glasses_skin_mm_by_blink": [
+      0.40500778613206023,
+      0.40500778613206023,
+      0.40500778613206023
+    ],
+    "standing": {
+      "covered_front_links": 20,
+      "max_support_upper_mm": 0.742057981681668,
+      "chain_collar_mm": 0.12048988677247507,
+      "chain_body_mm": 0.12048988677247507,
+      "face_collar_mm": 0.7222764446325982,
+      "face_body_mm": 0.7222764446325982
+    },
+    "seated": {
+      "covered_front_links": 20,
+      "max_support_upper_mm": 0.742057981681668,
+      "chain_collar_mm": 0.12048988677247507,
+      "chain_body_mm": 0.12048988677247507,
+      "face_collar_mm": 0.7222764446325982,
+      "face_body_mm": 0.7222764446325982
+    }
+  }
+}
