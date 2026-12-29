@@ -71,6 +71,16 @@ class BrowTest(unittest.TestCase):
         ratio = np.median(b, axis=0)/np.median(a, axis=0)
         self.assertTrue(((ratio > 1.1) & (ratio < 1.3)).all())
 
+    def test_vertex_edge(self):
+        # The upper triangle's nearest vertex projects onto the middle
+        # of the lower triangle's long edge. Gap = hypot(.18, .24).
+        lower = np.array([[[-2., 0., 0.], [2., 0., 0.], [0., -1., 0.]]])
+        upper = np.array([[[0., .18, .24], [-1., 1., .24], [1., 1., .24]]])
+        for a, b in ((lower, upper), (upper, lower)):
+            self.assertAlmostEqual(_clearance(a, b, .4, vertex_edges=True), .30)
+        upper[0, 0] = [0., -.4, -.05]
+        self.assertLessEqual(_clearance(lower, upper, .4, vertex_edges=True), 0.)
+
     def test_blink_clearance(self):
         # The first section of each strip includes its embedded follicle.
         # Check the complete free section against the interpolated face,
@@ -83,7 +93,7 @@ class BrowTest(unittest.TestCase):
         for t in np.linspace(0., 1., 9):
             skin = (1.-t)*face+t*closed
             lash = (1.-t)*lashes+t*down
-            gap.append((_clearance(free, skin, .4), _clearance(strips, lash, .4)))
+            gap.append((_clearance(free, skin, .4), _clearance(strips, lash, .4, vertex_edges=True)))
         skin, lash = np.min(gap, axis=0)
         globe = _clearance(strips, _mesh(KasperEyes.build(self.head['eyes'])), 3.)
         frame = _clearance(strips, _mesh(KasperSpecs.build(self.head)), 3.)

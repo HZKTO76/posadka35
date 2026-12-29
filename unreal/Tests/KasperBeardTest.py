@@ -5,6 +5,7 @@ import numpy as np
 
 import KasperBake
 import KasperBeard
+import KasperWhisker
 import KasperGroom
 import KasperHead
 from KasperGroomTest import hits
@@ -35,7 +36,7 @@ class BeardTest(unittest.TestCase):
 
     def test_guides(self):
         g = self.after
-        repeat = KasperBeard.fit(self.head, self.before)
+        repeat = KasperWhisker.fit(self.head, KasperBeard.fit(self.head, self.before))
         for key, old in self.before.items():
             self.assertEqual(g[key].shape, old.shape)
             self.assertEqual(g[key].dtype, old.dtype)

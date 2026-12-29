@@ -191,14 +191,22 @@ def _contour(decoded):
     return KasperComplexion.layout(KasperContour.fit(KasperHead.portrait(decoded)))
 
 
-def _contact(head, closed):
+def _exterior(head, closed):
+    import KasperCheeks
+    import KasperChin
     import KasperCorner
     import KasperEar
     import KasperLip
-    import KasperLining
+    import KasperExpression
     import KasperSeal
     corrected = KasperSeal.fit(head) if closed else KasperCorner.fit(head)
-    return KasperLining.fit(KasperLip.fit(KasperEar.fit(corrected)))
+    skin = KasperLip.fit(KasperEar.fit(corrected))
+    return KasperChin.fit(KasperCheeks.fit(KasperExpression.fit(skin, closed)))
+
+
+def _contact(head, closed):
+    import KasperLining
+    return KasperLining.fit(_exterior(head, closed))
 
 
 def portrait(decoded):
@@ -222,7 +230,8 @@ def expressions(path, reference=False):
     if reference:
         return head, KasperEyes.close_lids(head, blink)
     opened, closed = _margins(head, blink)
-    return _contact(opened, False), _contact(closed, True)
+    import KasperExpression
+    return KasperExpression.seat(_contact(opened, False), _contact(closed, True))
 
 
 def groom(head, group, reference=False, *, follow_skin=False):
@@ -233,7 +242,14 @@ def groom(head, group, reference=False, *, follow_skin=False):
     import KasperBeard
     import KasperBrow
     fit = {'scalp': KasperPart.fit, 'beard': KasperBeard.fit, 'brow': KasperBrow.fit}
-    return fit[group](head, layer)
+    layer = fit[group](head, layer)
+    if group == 'scalp':
+        import KasperSweep
+        return KasperSweep.fit(head, layer)
+    if group == 'beard':
+        import KasperWhisker
+        return KasperWhisker.fit(head, layer)
+    return layer
 
 
 def assemble(src, reference):
@@ -247,7 +263,7 @@ def assemble(src, reference):
     shade = KasperGroom.scalp_mask(head)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
-    lashes, blink = KasperGroom.lash_pair(head, lid)
+    fringe, blink = KasperGroom.lash_pair(head, lid)
     strands = [groom(head, group, reference) for group in ('scalp', 'brow', 'beard')]
     if not reference:
         import KasperStubble
@@ -256,10 +272,13 @@ def assemble(src, reference):
     specs = KasperSpecs.build(head)
     details = mouth(head)
     clothed = body
+    eyes = KasperEyes.build(head['eyes'])
     if not reference:
+        import KasperExpression
         import KasperCurb
         import KasperSling
         import KasperPouch
+        eyes = KasperExpression.tint(eyes, head['eyes'])
         chain = KasperCurb.build(head, body)
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.
@@ -270,8 +289,7 @@ def assemble(src, reference):
         pouch, pull = KasperPouch.build(webbing)
         details = merge([details, chain, pull])
         clothed = merge([body, webbing, pouch])
-    parts = [clothed, head, lashes, KasperEyes.build(head['eyes']),
-             hair, details, specs]
+    parts = [clothed, head, fringe, eyes, hair, details, specs]
     endpoints = {'Face': lid, 'Lashes': blink}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
     raw.extend(head['eyes']['centers'].astype('<f4').tobytes())
