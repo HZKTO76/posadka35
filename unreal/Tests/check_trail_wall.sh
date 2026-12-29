@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 stock=${1:?WheelTrim stock directory}
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p Saved
-d=$(mktemp -d Saved/TrailWall.XXXXXX)
+d=$(mktemp -d "${P35_TEST_ROOT:-Saved}/TrailWall.XXXXXX")
 echo "$d"
 mkdir -p "$d/old"
 git -C .. archive 4d66865:unreal Tests/CordCut.cpp Tests/NivaTyre.cpp Source | tar -xf - -C "$d/old"

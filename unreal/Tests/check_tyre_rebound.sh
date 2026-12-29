@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 input=${1:?Укажите каталог P35M шин после TyreFlex}
 base=41d2a1e6ba4c442d28f9170f24525de28263585f
 mkdir -p Saved
-d=$(mktemp -d "$PWD/Saved/Rebound.XXXXXX")
+d=$(mktemp -d "${P35_TEST_ROOT:-$PWD/Saved}/Rebound.XXXXXX")
 echo "$d"
 mkdir "$d"/{Archive,Base,New}
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1

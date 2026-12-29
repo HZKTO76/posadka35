@@ -9,7 +9,7 @@ import numpy as np
 
 from LandingTrace import SOURCE, dims, load, plane, read, shape
 from TornContact import tread_mask
-from TyreDispatch import compile_contact, dispatch
+from TyreDispatch import shoulder_pair
 from TyreFootprint import normals
 
 
@@ -44,8 +44,8 @@ def main():
     args = cli.parse_args()
     frames = read(args.guard)
     with ExitStack() as stack, args.out.open('w',newline='') as fp:
-        shaders = [dispatch(stack,compile_contact(os.environ.get('DXC','dxc'),src),65536)
-                   for src in (args.before,SOURCE)]
+        # Isolate shoulder travel with the same normalized basis on both materials.
+        shaders = shoulder_pair(stack,os.environ.get('DXC','dxc'),args.before,SOURCE)
         writer = csv.writer(fp,lineterminator='\n')
         writer.writerow('side wet grade cross tick state old_mm new_mm motion_mm turns'.split())
         for side in (-1,1):

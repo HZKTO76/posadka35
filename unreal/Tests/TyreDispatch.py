@@ -10,9 +10,39 @@ import numpy as np
 import vulkan as vk
 
 
-def compile_contact(compiler, materials):
+def contact_body(materials):
     with patch.dict(sys.modules, {"unreal": Mock()}):
-        body = runpy.run_path(str(materials))["TYRE_CONTACT"]
+        return runpy.run_path(str(materials))["TYRE_CONTACT"]
+
+
+def swap_sector(body, *, legacy):
+    """Exchange only the stamped 48-chord basis for isolated comparisons."""
+    now = """float2 e0 = normalize(float2(cos(a),-face*sin(a)));
+        float2 e1 = .99144486137*e0+.13052619222*face*float2(e0.y,-e0.x);"""
+    then = """float2 e0 = float2(cos(a),-face*sin(a));
+        float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));"""
+    if not legacy:
+        now, then = then, now
+    if body.count(now) != 1:
+        raise ValueError('expected one stamp sector in TYRE_CONTACT')
+    return body.replace(now, then)
+
+
+def previous_sector(body):
+    return swap_sector(body,legacy=True)
+
+
+def shoulder_pair(stack,dxc,before,live):
+    """Keep the same unit sector on both sides of a shoulder comparison."""
+    prior = swap_sector(contact_body(before),legacy=False)
+    return [dispatch(stack,compile_body(dxc,body),65536) for body in (prior,contact_body(live))]
+
+
+def compile_contact(compiler, materials):
+    return compile_body(compiler, contact_body(materials))
+
+
+def compile_body(compiler, body):
     shader = """
 RWStructuredBuffer<float4> Data : register(u0);
 float3 Contact(float3 LocalCM, float2 TreadUV)

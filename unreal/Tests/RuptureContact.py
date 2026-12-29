@@ -1,4 +1,4 @@
-"""Drive the unmodified TYRE_CONTACT shaders from DentOnset.inl poses.
+"""Drive TYRE_CONTACT from DentOnset.inl, matching sector bases unless --after is supplied.
 
 Pipe Tests/DentOnset.py into this script. Input P35M cuts are from CordCut
 at 0 radians and full separation with --heel on both Samara and Niva MT.
@@ -15,7 +15,7 @@ import numpy as np
 
 from LandingTrace import load
 from RuptureRoll import SOURCE
-from TyreDispatch import compile_contact, dispatch
+from TyreDispatch import compile_contact, dispatch, shoulder_pair
 from TyreFootprint import normals
 from TornContact import seated, tread_mask
 from TyreSurface import offset
@@ -88,8 +88,11 @@ def main():
     out = csv.writer(sys.stdout, lineterminator='\n')
     out.writerow('id side wet camber tick pressure drop_cm dent_cm weight before_mm after_mm max_motion_mm turns_before turns_after added'.split())
     with ExitStack() as stack:
-        shaders = [dispatch(stack,compile_contact(os.environ.get('DXC','dxc'),path),65536)
-                   for path in (args.before,args.after or SOURCE)]
+        dxc = os.environ.get('DXC','dxc')
+        if args.after is None:
+            shaders = shoulder_pair(stack,dxc,args.before,SOURCE)
+        else:
+            shaders = [dispatch(stack,compile_contact(dxc,path),65536) for path in (args.before,args.after)]
         for car in (3,17):
             for side in (-1,1):
                 v, f = load(args.cut, car, side)
