@@ -25,7 +25,8 @@ def scan(path):
         for side in (-1, 1):
             file = path/f"stock_{name}_tyre_{'l' if side < 0 else 'r'}.p35"
             vertices, ids = mesh(file)
-            points, remap = np.unique(vertices[:, :3], axis=0, return_inverse=True)
+            points, remap = np.unique(vertices[:, [0, 1, 2, 6]], axis=0, return_inverse=True)
+            points, stamp_u = points[:, :3], points[:, 3]
             faces = remap.reshape(-1)[ids]
             scale = np.array([s, w, s])
             before = normals(points*scale, faces)
@@ -34,7 +35,7 @@ def scan(path):
                                (-pi/2-.70, 2.41488), (-.51, 3.0186)):
                 down = np.array([sin(spin), -cos(spin)])
                 drop = float(np.float32(drop))
-                q = points+offset(points, drop, 0., 0., side, 19.1, down=down)
+                q = points+offset(points, drop, 0., 0., side, 19.1, down=down, stamp_u=stamp_u)
                 after = normals(q*scale, faces)
                 bad = ((after*before).sum(axis=1) < 0.) & normal
                 if not np.isfinite(q).all() or not normal.any():

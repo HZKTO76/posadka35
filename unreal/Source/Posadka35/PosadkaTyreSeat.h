@@ -203,12 +203,20 @@ struct Seat
     double Scale,Width,Cos,Sin,Collapse,Drop;
     bool Split;
     double Metal;
+    double Shoulder=0.;
 
-    Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber)
+    Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber,bool Stamped=false)
         :Scale(PosadkaLineup::WheelScale(Variant)),Width(PosadkaLineup::WheelWidthScale(Variant)),
          Cos(std::cos(Camber)),Sin(std::abs(std::sin(Camber))),Collapse(Tyre.Collapse(I)),
          Drop(MaterialDrop(Tyre,I)),Split(Separate),
-         Metal(Tyre.Bare(I) ? MetalHeight(Tyre,Variant,I,Camber) : 0.) {}
+         Metal(Tyre.Bare(I) ? MetalHeight(Tyre,Variant,I,Camber) : 0.)
+    {
+        // В сечении под ступицей TYRE_CONTACT гнёт плечо штатной шины R13.
+        // При раскрытии любой прорези или срыве борта добавочная дуга уходит.
+        const double Release=std::max(Tyre.Carcass[I].Widest(),std::abs(Tyre.Bead[I].Shift));
+        if (Split && Stamped && Tyre.Flange(I)>18. && Tyre.Flange(I)<20. && Drop>.75 && Release<.25)
+            Shoulder=PosadkaDrive::Smooth(.75,4.,Drop)*(1.-PosadkaDrive::Smooth(0.,.25,Release));
+    }
 
     // На цельном колесе меняется масштаб только по радиусу. Разборное
     // колесо прижимает протектор как в TYRE_CONTACT из make_materials.py.
@@ -231,7 +239,15 @@ struct Seat
                 PosadkaDrive::Smooth(Floor-3.5,Floor,R)*PosadkaDrive::Smooth(4.,8.3,Out) : 0.;
             // Повторяем небольшой уклон сжатого плеча в TYRE_CONTACT.
             const double Relief=.0005*PosadkaDrive::Smooth(7.,8.3,Out)*std::max(0.,27.25-R);
-            const double Radius=Split ? std::min(R,Floor-Relief) : R*(1.-Collapse);
+            double Radius=Split ? std::min(R,Floor-Relief) : R*(1.-Collapse);
+            if (Shoulder>0. && Out>7.25)
+            {
+                const double Chord=std::clamp(27.25-R,0.,7.);
+                const double Gap=R-Floor+Relief+.015*Chord*Chord;
+                const double K=std::max(0.,1.-std::abs(Gap)/.78);
+                const double Bent=R-std::max(0.,Gap)-.195*K*K;
+                Radius=std::lerp(Radius,std::min(Radius,Bent),Shoulder*PosadkaDrive::Smooth(7.25,8.3,Out));
+            }
             After=std::max(After,Radius*Scale*Cos-(Y+std::copysign(Bulge,Y))*Width*Sin);
         }
         if (Metal>0.) return std::max(0.,Before-.4*Scale-Metal);

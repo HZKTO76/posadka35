@@ -120,16 +120,19 @@ def export(out, flex, cutter):
             np.savez_compressed(out/(state+'.npz'), xyz=xyz, faces=f, tags=tags, scale=scale, height=r['height'])
 
 
-def render(out, wheels, brakes):
+def render(out, wheels, brakes, *, macro_focus=None,
+           overview=((0., .079, .016), (0., .45, 0.), .270)):
     import bpy
     from mathutils import Vector
     from ArchView import finish, build, normal, sections
     print("Blender", bpy.app.version_string, "Cycles outside UE")
-    cut = np.load(out/'before.npz')
-    cord = cut['xyz'][cut['tags'] == 250]
-    centre = Vector(np.median(cord, axis=0)*[.01, -.01, .01])
+    if macro_focus is None:
+        cut = np.load(out/'before.npz')
+        cord = cut['xyz'][cut['tags'] == 250]
+        macro_focus = np.median(cord, axis=0)*[.01, -.01, .01]
+    target, offset, span_m = overview
     for state, wide in [(s, w) for w in (False, True) for s in STATES]:
-        focus = Vector((0., .079, .016)) if wide else centre
+        focus = Vector(target if wide else macro_focus)
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene.render.engine = 'CYCLES'
@@ -165,9 +168,9 @@ def render(out, wheels, brakes):
         eye = bpy.data.objects.new('Outer sidewall', camera)
         scene.collection.objects.link(eye)
         scene.camera = eye
-        camera.type, camera.ortho_scale = 'ORTHO', .270 if wide else .032
+        camera.type, camera.ortho_scale = 'ORTHO', span_m if wide else .032
         camera.clip_start = .001
-        eye.location = focus + Vector((0., .45, 0.) if wide else (-.018, .16, -.14))
+        eye.location = focus + Vector(offset if wide else (-.018, .16, -.14))
         eye.rotation_euler = (focus-eye.location).to_track_quat('-Z', 'Y').to_euler()
         for xyz, power, span, color in (((-.23, .06, -.12), 6., .13, (.7, .82, 1.)),
                                         ((.18, .09, .145), 5., .12, (1., .85, .65)),

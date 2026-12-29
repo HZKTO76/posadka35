@@ -66,15 +66,15 @@ private:
         return Arc;
     }
 
+public:
     bool FactoryTyre(const PosadkaStyle::Catalog& C,bool Rear) const
     {
         const auto& P=C.Visible();
-        return C.FactoryHubs && !P.at(PosadkaStyle::WheelKey("rims",Rear)) &&
+        return C.FactoryHubs && !P.empty() && !P.at(PosadkaStyle::WheelKey("rims",Rear)) &&
             !P.at(PosadkaStyle::WheelKey("tyre",Rear)) &&
             (PosadkaLineup::Rim14(Variant) ? !P.at(PosadkaStyle::WheelKey("rimSize",Rear)) : C.Diameter(Rear)==C.FactorySize);
     }
 
-public:
     // При потере давления опору ищем по тому же сечению, что и при примерке.
     template<class Measure>
     double TyreSeat(const PosadkaStyle::Catalog& C,int I,const Measure& Seat) const

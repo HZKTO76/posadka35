@@ -88,7 +88,7 @@ def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds
 
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
            bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
-           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False,rebound=0.):
+           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False,rebound=0.,stamp_u=None):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -111,6 +111,17 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
         push+=.002*(1.-smooth(.65,1.,amount))*smooth(0.,3.,rise)*np.maximum(0.,28.48-bottom)*smooth(0.,2.,signed)
     wall=smooth(floor-3.5,floor,bottom)
     bulge=np.sign(y)*min(1.28,.31*drop)*wall*smooth(4.,8.3,abs(y)-ink_cm)
+    # Pass the mould U coordinates for the current stamped R13. Without
+    # them this remains the reference seat for isolated tear deltas.
+    release=max(amount,abs(bead_shift))
+    if stamp_u is not None and stamped and 18.<flange<20. and release<.25 and drop>.75:
+        chord=np.clip(27.25-bottom,0.,7.)
+        gap=signed+.015*chord**2
+        curved=np.maximum(0.,gap)+.195*np.maximum(0.,1.-abs(gap)/.78)**2
+        gain=smooth(7.25,8.3,abs(y)-ink_cm)*smooth(.75,4.,drop)*(1.-smooth(0.,.25,release))
+        push+=gain*np.maximum(0.,curved-push)
+        roots=(abs(np.asarray(stamp_u)+12.79)<.005)&(rad>20.)&(rad<22.7)
+        bulge-=np.sign(y)*.085*smooth(.15,1.,rise)*smooth(floor-4.,floor-2.,bottom)*gain*roots
     # The bead wire slides along the barrel without ballooning.
     if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
