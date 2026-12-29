@@ -16,7 +16,14 @@ struct Casing
     double Fatigue=0.;      // расход запаса корда, 0..1
     double Tear=0.;         // размер местного разрыва, 0..1
     double Angle=0.;        // место в материале, вращается вместе с шиной
-    Failure Cause=Failure::None;
+    Failure Cause=Failure::None,SecondCause=Failure::None;
+    double SecondTear=0.,SecondAngle=0.;
+
+    // Полуширина области складки в TYRE_CONTACT равна acos(.82) ≈ 35°.
+    // Разделяем очаги минимум на 10 шагов карты (75°), в том числе
+    // после полного раскрытия обеих прорезей.
+    static constexpr double Separation=10.*CordImpact::Pitch;
+    double Widest() const { return std::max(Tear,SecondTear); }
 
     // Общая усталость от качения и трения о смятую арку растёт по старой
     // модели. Удар дополнительно ослабляет только затронутый участок.
@@ -41,7 +48,8 @@ struct Casing
     bool Strike(Failure Why,double NormalSpeed,double SupportedMass,double Section,double Pressure,
                 double LocalAngle)
     {
-        if (Tear>=1. || Why==Failure::None || !std::isfinite(LocalAngle) || !(NormalSpeed>0. && SupportedMass>0. && Section>0.)) return false;
+        if ((Tear>=1. && SecondTear>=1.) || Why==Failure::None || !std::isfinite(LocalAngle) ||
+            !(NormalSpeed>0. && SupportedMass>0. && Section>0.) || !std::isfinite(NormalSpeed)) return false;
         const bool Lateral=Why==Failure::Sidewall;
         const double Stroke=std::max(.022,Section*(Lateral ? .59 : .88)-.010);
         const double K=RadialStiffness(Pressure)*(Lateral ? .72 : 1.);
@@ -52,15 +60,27 @@ struct Casing
         const double Ratio=Energy/Capacity;
         if (Tear>0.)
         {
-            // Повторный удар раскрывает прежнюю прорезь только в том же
-            // участке корда. За один шаг карты влияние убывает до нуля.
-            // Не переносим разрыв и не повторяем удар при статическом смятии.
+            // Прежняя прорезь может только расшириться, её центр и причина
+            // остаются на месте. Один удар не обрабатываем сразу в двух зонах.
+            const auto Grow=[&](double& Amount,double Gap)
+            {
+                if (Gap>=CordImpact::Pitch) return false;
+                const double U=Gap/CordImpact::Pitch;
+                const double Next=Opening(Ratio*(1.-U*U*(3.-2.*U)));
+                if (!(Next>Amount)) return false;
+                Amount=Next;
+                return true;
+            };
             const double Gap=std::abs(std::remainder(LocalAngle-Angle,CordImpact::Turn));
-            if (Gap>=CordImpact::Pitch) return false;
-            const double U=Gap/CordImpact::Pitch;
-            const double Next=Opening(Ratio*(1.-U*U*(3.-2.*U)));
-            if (!(Next>Tear)) return false;
-            Tear=Next;
+            if (Gap<CordImpact::Pitch) return Grow(Tear,Gap);
+            if (SecondTear>0.)
+                return Grow(SecondTear,std::abs(std::remainder(LocalAngle-SecondAngle,CordImpact::Turn)));
+            // Отдельная прорезь требует энергии удара по этому участку.
+            // Повторная оценка хода смятия через Crush сюда не попадает.
+            if (Gap+1.e-12<Separation || !(Ratio>=1.)) return false;
+            SecondTear=Opening(Ratio);
+            SecondAngle=std::remainder(LocalAngle,CordImpact::Turn);
+            SecondCause=Why;
             return true;
         }
         if (Ratio>=1.) return Rupture(Why,Ratio,LocalAngle);

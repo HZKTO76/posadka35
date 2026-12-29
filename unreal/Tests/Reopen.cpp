@@ -9,7 +9,7 @@ namespace
 using namespace LocalStrikeRig;
 struct Result
 {
-    double Tear,Before,After,Drop;
+    double Tear,Before,After,Drop,Second,Angle;
     int Empty;
     bool operator==(const Result&) const =default;
 };
@@ -90,22 +90,28 @@ Result Pair(int Id,int I,double Limit,double Phase,double Turn,double Factor,int
             Before=T.Air[I];
             const auto Response=T.Radial[I];
             Drop=PosadkaTyres::MaterialDrop(T,I);
-            const bool Grew=Hit(R,Factor*Limit,Phase+Turn,X,Z,.10);
+            const bool Changed=Hit(R,Factor*Limit,Phase+Turn,X,Z,.10);
             Check(Before>.32 && T.Air[I]==Before && T.Radial[I].Stroke==Response.Stroke &&
                 T.Radial[I].Rate==Response.Rate && PosadkaTyres::MaterialDrop(T,I)==Drop,"instant collapse");
             Check(Cut.Angle==First.Angle && Cut.Cause==First.Cause && Cut.Tear>=First.Tear &&
                 T.Mask==(1u<<I) && !T.Bead[I].Loss(),"moved cut or wrong wheel");
-            Check(Grew==(Cut.Tear>First.Tear),"growth flag");
             const bool Close=std::abs(std::remainder(Turn,2.*Pi))<.10;
-            Passed=Grew==(Close && Factor>1.);
+            const bool Far=std::abs(std::remainder(Turn,2.*Pi))>3.;
+            const bool Grew=Cut.Tear>First.Tear,Split=Cut.SecondTear>0.;
+            Check(Changed==(Grew || Split),"growth flag");
+            Passed=Grew==(Close && Factor>1.) && Split==(Far && Factor>1.);
+            if (Split)
+                Check(Cut.SecondTear==1. && Cut.SecondCause==PosadkaTyres::Failure::Sidewall &&
+                    std::abs(std::remainder(Cut.SecondAngle-First.Angle-Turn,2.*Pi))<1.e-9,"wrong second site");
         }
         if (Step==5) After=T.Air[I];
         if (!Empty && T.Air[I]==0.) Empty=Step;
     }
     Check(Empty && !T.NeedsStep(),"leak not settled");
-    const Result Out{Cut.Tear,Before,After,Drop,Empty};
+    const Result Out{Cut.Tear,Before,After,Drop,Cut.SecondTear,Cut.SecondAngle,Empty};
     T.Restore();
     Check(!T.Damaged() && !T.Mask && T.Flange(I)==Flange && Cut.Tear==0. && Cut.Impacts.Peak==0. &&
+        Cut.SecondTear==0. && Cut.SecondAngle==0. && Cut.SecondCause==PosadkaTyres::Failure::None &&
         T.Air[I]==1. && T.Collapse(I)==0. && !T.NeedsStep() && !Hit(R,.97*Limit,Phase,X,Z,.10) &&
         !T.Mask && !Cut.Tear,"repair or pressure");
     return Out;
@@ -116,14 +122,14 @@ int main()
 try
 {
     int Errors=0,Chord=0,Order=0,Count=0;
-    std::puts("id,corner,phase_rad,rotation_deg,second_mps,hz,tear,air_before,air_next,drop_cm,empty_tick,pass");
+    std::puts("id,corner,phase_rad,rotation_deg,second_mps,hz,tear,air_before,air_next,drop_cm,empty_tick,pass,second,second_rad");
     for (int Id=0;Id<PosadkaLineup::Count;++Id) for (int I=0;I<4;++I)
     {
         const double Limit=Single(Id,I);
         Chord+=Geometry(Id,I,.32);
         for (double Phase:{.35,Pi-.003-Spot})
         {
-            Result Weak{},Near{},Full{};
+            Result Weak{},Near{},Full{},Opposite{};
             for (double Factor:{.50,1.55})
             for (double Shift:{-360.,-180.,-3.75,0.,3.75,7.5,180.,360.})
             {
@@ -136,14 +142,16 @@ try
                     else Check(Reference==A,"frame-dependent response");
                     if (!Pass) ++Errors;
                     ++Count;
-                    std::printf("%d,%d,%.10f,%.2f,%.9f,%d,%.9f,%.9f,%.9f,%.9f,%d,%d\n",
-                        Id,I,Phase,Shift,Factor*Limit,Hz,A.Tear,A.Before,A.After,A.Drop,A.Empty,int(Pass));
+                    std::printf("%d,%d,%.10f,%.2f,%.9f,%d,%.9f,%.9f,%.9f,%.9f,%d,%d,%.9f,%.12f\n",
+                        Id,I,Phase,Shift,Factor*Limit,Hz,A.Tear,A.Before,A.After,A.Drop,A.Empty,int(Pass),A.Second,A.Angle);
                 }
                 if (Shift==0.) (Factor<1. ? Weak : Full)=Reference;
+                if (Shift==180. && Factor>1.) Opposite=Reference;
                 if (Shift==3.75 && Factor>1.) Near=Reference;
             }
             if (!(Weak.Tear<Near.Tear && Near.Tear<Full.Tear && Full.Tear==1. &&
-                Full.After<Near.After && Near.After<Weak.After && Full.Empty<Weak.Empty)) ++Order;
+                Full.After<Near.After && Near.After<Weak.After && Full.Empty<Weak.Empty &&
+                Opposite.Tear==Weak.Tear && Opposite.After<Full.After && Opposite.Empty<Full.Empty)) ++Order;
         }
     }
     std::fprintf(stderr,"repeats %d, response errors %d, order errors %d, contact errors %d of %d\n",
