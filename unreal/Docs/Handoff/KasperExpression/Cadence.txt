@@ -1,0 +1,12 @@
+original cadence 30 fps, ticks 471, blinks 4, complete 2, lowest peak 0.989017, blink error 0.00102159, eye updates 44, lid updates 27, updated eye drift mm 0.00187069
+  captured seals 230/512
+fitted cadence 30 fps, ticks 471, blinks 4, complete 4, lowest peak 1, blink error 0.00102159, eye updates 44, lid updates 27, updated eye drift mm 0.00187069
+  captured seals 512/512
+original cadence 60 fps, ticks 942, blinks 4, complete 3, lowest peak 0.999731, blink error 0.00101697, eye updates 76, lid updates 48, updated eye drift mm 0.000885458
+  captured seals 462/512
+fitted cadence 60 fps, ticks 942, blinks 4, complete 4, lowest peak 1, blink error 0.00131726, eye updates 76, lid updates 43, updated eye drift mm 0.000885458
+  captured seals 512/512
+original cadence 120 fps, ticks 1884, blinks 4, complete 4, lowest peak 1, blink error 0.00221616, eye updates 142, lid updates 89, updated eye drift mm 0.00337252
+  captured seals 512/512
+fitted cadence 120 fps, ticks 1884, blinks 4, complete 4, lowest peak 1, blink error 0.00221616, eye updates 142, lid updates 79, updated eye drift mm 0.00337252
+  captured seals 512/512
