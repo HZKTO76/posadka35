@@ -203,9 +203,9 @@ struct Seat
     double Scale,Width,Cos,Sin,Collapse,Drop;
     bool Split;
     double Metal;
-    double Shoulder=0.;
+    double Shoulder=0.,TearSlope=0.;
 
-    Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber,bool Stamped=false)
+    Seat(const Damage& Tyre,int Variant,int I,bool Separate,double Camber,bool Stamped=false,bool Trail=false)
         :Scale(PosadkaLineup::WheelScale(Variant)),Width(PosadkaLineup::WheelWidthScale(Variant)),
          Cos(std::cos(Camber)),Sin(std::abs(std::sin(Camber))),Collapse(Tyre.Collapse(I)),
          Drop(MaterialDrop(Tyre,I)),Split(Separate),
@@ -213,9 +213,15 @@ struct Seat
     {
         // В сечении под ступицей TYRE_CONTACT гнёт плечо штатной шины R13.
         // При раскрытии любой прорези или срыве борта добавочная дуга уходит.
-        const double Release=std::max(Tyre.Carcass[I].Widest(),std::abs(Tyre.Bead[I].Shift));
-        if (Split && Stamped && Tyre.Flange(I)>18. && Tyre.Flange(I)<20. && Drop>.75 && Release<.25)
-            Shoulder=PosadkaDrive::Smooth(.75,4.,Drop)*(1.-PosadkaDrive::Smooth(0.,.25,Release));
+        if (Split && Stamped && Tyre.Flange(I)>18. && Tyre.Flange(I)<20. && Drop>0.)
+        {
+            const double Widest=Tyre.Carcass[I].Widest();
+            const double Release=std::max(Widest,std::abs(Tyre.Bead[I].Shift));
+            if (Drop>.75 && Release<.25)
+                Shoulder=PosadkaDrive::Smooth(.75,4.,Drop)*(1.-PosadkaDrive::Smooth(0.,.25,Release));
+            if (!Trail && Widest>.65)
+                TearSlope=.006*PosadkaDrive::Smooth(.65,1.,Widest);
+        }
     }
 
     // На цельном колесе меняется масштаб только по радиусу. Разборное
@@ -238,7 +244,17 @@ struct Seat
             const double Bulge=Split ? std::min(1.28,.31*Drop)*
                 PosadkaDrive::Smooth(Floor-3.5,Floor,R)*PosadkaDrive::Smooth(4.,8.3,Out) : 0.;
             // Повторяем небольшой уклон сжатого плеча в TYRE_CONTACT.
-            const double Relief=.0005*PosadkaDrive::Smooth(7.,8.3,Out)*std::max(0.,27.25-R);
+            const double Wall=PosadkaDrive::Smooth(7.,8.3,Out);
+            double Relief=.0005*Wall*std::max(0.,27.25-R);
+            if (TearSlope>0. && Wall>0.)
+            {
+                // Скос под надписью при нулевом весе дорожной плоскости.
+                // Как в TYRE_CONTACT, плавно сопрягаем оба конца за 3,5 мм.
+                const double Ramp=25.55-R;
+                const double Edge=std::max(0.,1.-std::abs(std::abs(Ramp-2.)-2.)/.35);
+                const double Bevel=std::clamp(Ramp,0.,4.)+std::copysign(.0875*Edge*Edge,2.-Ramp);
+                Relief+=TearSlope*Wall*Bevel;
+            }
             double Radius=Split ? std::min(R,Floor-Relief) : R*(1.-Collapse);
             if (Shoulder>0. && Out>7.25)
             {
