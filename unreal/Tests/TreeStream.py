@@ -91,9 +91,13 @@ def stream(world,scene,opt,trees,old,xyz,ids):
     # At all instants where the renderer may still show a tree, its supporting
     # active terrain tile must already exist. Consider relative owner centres.
     mode = Path('Source/Posadka35/PosadkaMode.cpp').read_text(encoding='utf-8')
-    for text in ('Gap < Radius','Gap > Radius+6000','-13000','33000 : 76000','Square(1200.0)',
+    for text in ('TreeGroups.FindRef','RootWanted(','PosadkaForestRange::Wanted(',
+                 'Gap < Radius','Gap > Radius+6000','-13000','33000 : 76000','Square(1200.0)',
                  'SetCullDistances(31000, 39000)','Point-Center'):
         check(text in mode,'review BuildTile/Stream constants '+text)
+    gate = Path('Source/Posadka35/PosadkaForestRange.h').read_text(encoding='utf-8')
+    for text in ('Enter=42800.', 'Hold=45000.', 'RootEnter=42400.', 'Half=13000.'):
+        check(text in gate,'review forest range '+text)
     centers = np.array([t['center'][:2] for t in world['tiles']])*.01
     radius = radii(opt,trees)
     rows = []
@@ -108,17 +112,20 @@ def stream(world,scene,opt,trees,old,xyz,ids):
             offset = abs(delta).max()
             embed = depth[k,0]
             edge = 130.-offset
-            load = 330.+edge-12.
-            hold = 390.+edge
-            ground = 760.+130.-abs(q-centers[owners[k]]).max()-12.
+            # Bounds in metres from camera to stem at the tick before a
+            # new stream update, accounting for both tile and group gates.
+            spill = np.linalg.norm(np.maximum(abs(delta)-130.,0.))
+            load = min(424.,428.-spill)-12.-6.09-9.00
+            hold = 450.-spill-12.-6.09-9.00
+            ground = 760.+130.-abs(q-centers[owners[k]]).max()-12.-6.09-9.00
             # Margin over a full 390 m cull range including the crown radius.
             surface = ground-390.-radius[i]
             # At the point an ISM tile is still active under hysteresis a
             # neighbouring ground tile also needs to remain loaded.
-            concurrent = (760.+130.)-(390.+130.)-abs(centers[j]-centers[owners[k]]).max()
+            concurrent = (760.+130.)-(450.+130.)-abs(centers[j]-centers[owners[k]]).max()
             # Quantisation of tile-local transforms to floats.
             err = abs((delta*100.).astype(np.float32).astype(float)*.01-delta).max()
-            check(edge>0. and load>310. and hold>390. and surface>0. and concurrent>0.,'stream gap')
+            check(edge>0. and load>390.+radius[i] and hold>load and surface>0. and concurrent>0.,'stream gap')
             reference = .06 if state=='before' and t[:3]==(66,'nature_5',37) else .05
             check(abs(embed-reference)<.0002 and err<.00001,'root offset')
             rows.append([state,*t[:3],owners[k],edge,load,hold,surface,concurrent,
