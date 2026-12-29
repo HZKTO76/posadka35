@@ -59,6 +59,10 @@ def replay(cuts, guard, before, after, dxc, out):
     samara = tuple(len(load(cuts, 3, side)[1]) for side in (-1, 1))
     previous = {(30429, 30176): 6, (29311, 29071): 3, (28798, 28691): 3,
                 (28775, 28716): 5}
+    # The 20 micron casing snap at full MT cuts removes eight folds
+    # under the old control shader. The current shader must still have zero.
+    trail = tuple(len(load(cuts, 17, side)[1]) for side in (-1, 1))
+    old_trail = 40 if trail == (36940, 36718) else 48
     if samara not in previous:
         raise ValueError(('unknown Samara reference meshes', samara))
     with ExitStack() as stack:
@@ -73,7 +77,7 @@ def replay(cuts, guard, before, after, dxc, out):
         writer.writeheader()
         writer.writerows(results)
     for model in (3, 17):
-        if sum(r['old_turns'] for r in results if r['id'] == model) != {3:previous[samara],17:48}[model]:
+        if sum(r['old_turns'] for r in results if r['id'] == model) != {3:previous[samara],17:old_trail}[model]:
             raise ValueError(('unexpected baseline wheel, material or poses',model))
         for state in ('clear', 'touchdown', 'loaded'):
             group = [r for r in results if r['id'] == model and r['state'] == state]

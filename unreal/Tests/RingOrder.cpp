@@ -9,6 +9,7 @@
 #include <numbers>
 #include <numeric>
 #include <random>
+#include <string_view>
 
 namespace
 {
@@ -16,7 +17,7 @@ using namespace CutTest;
 using PosadkaTyres::Casing;
 using Triangle=std::array<std::array<float,9>,3>;
 
-std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casing& Cord,int Mode)
+std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casing& Cord,int Mode,bool Trail)
 {
     // Переставляем всю секцию. Циклически сдвигаем кольца, риски и длинные штрихи.
     // Вне них обычный Clip может выбрать другую диагональ четырёхугольника.
@@ -38,11 +39,12 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
             const bool Slope=std::abs(std::min({A.U,B.U,C.U})+12.79)<.005 &&
                 std::abs(std::max({A.U,B.U,C.U})+12.60)<.005;
             const double Span=std::max({(A.P-B.P).Length(),(A.P-C.P).Length(),(B.P-C.P).Length()});
-            const bool Ring=Slope && Span>2.9;
+
             const double RA=std::hypot(A.P.X,A.P.Z),RB=std::hypot(B.P.X,B.P.Z),RC=std::hypot(C.P.X,C.P.Z);
-            const bool Mark=Slope && Span>1.18 && Span<1.9 && std::min({RA,RB,RC})>24. &&
+            const bool Ring=Slope && Span>2.9 && (!Trail || std::max({RA,RB,RC})<23.1);
+            const bool Mark=!Trail && Slope && Span>1.18 && Span<1.9 && std::min({RA,RB,RC})>24. &&
                 std::max({RA,RB,RC})>25.28;
-            const bool Glyph=Slope && Span>.65 && std::min({RA,RB,RC})>20.1 &&
+            const bool Glyph=!Trail && Slope && Span>.65 && std::min({RA,RB,RC})>20.1 &&
                 std::max({RA,RB,RC})<22.5 && std::abs(A.P.X)<.46*RA &&
                 std::abs(B.P.X)<.46*RB && std::abs(C.P.X)<.46*RC;
             if (Glyph) ++Letters;
@@ -50,9 +52,13 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
             if (Mark) ++Marks;
             for (int K=0;K<3;++K) Id[3*J+K]=I[(K+((Ring || Mark || Glyph) ? Mode-1 : 0))%3];
         }
-        if (Rings!=3*48*4 || Marks!=12*13*4 || Letters!=53*4) throw std::runtime_error("unexpected Samara pattern");
+        if (Trail)
+        {
+            if (Rings!=48*4) throw std::runtime_error("unexpected MT pattern");
+        }
+        else if (Rings!=3*48*4 || Marks!=12*13*4 || Letters!=53*4) throw std::runtime_error("unexpected Samara pattern");
     }
-    if (!Cut::OpenCasing(Shape,Side,Flange,Cord,true,false,false,true) || !Cut::SupportHeel(Shape,Side,Flange))
+    if (!Cut::OpenCasing(Shape,Side,Flange,Cord,true,false,Trail,true) || !Cut::SupportHeel(Shape,Side,Flange))
         throw std::runtime_error("failed to build reordered tyre");
     // Сравниваем геометрию и базис в float с учётом обхода и повторов, без зависимости от номеров вершин.
     std::vector<Triangle> Faces(Id.size()/3);
@@ -77,11 +83,13 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
 int main(int Argc,char** Argv)
 try
 {
-    if (Argc!=2) return 2;
+    const bool Trail=Argc==3 && std::string_view(Argv[2])=="--trail";
+    if (Argc!=2 && !Trail) return 2;
     std::cout<<"side,phase,tear,second,triangles\n";
     for (int Side:{-1,1})
     {
-        const Tyre T(fs::path(Argv[1])/(Side<0 ? "stock_samara_tyre_l.p35" : "stock_samara_tyre_r.p35"));
+        const std::string Profile=Trail ? "stock_niva_trail" : "stock_samara";
+        const Tyre T(fs::path(Argv[1])/(Profile+(Side<0 ? "_tyre_l.p35" : "_tyre_r.p35")));
         const auto Check=[&](double Phase,double Tear,double Second=0.)
         {
             Casing C;
@@ -89,12 +97,19 @@ try
             C.Tear=Tear;
             C.SecondAngle=std::remainder(Phase+Side*Casing::Separation,2.*std::numbers::pi);
             C.SecondTear=Second;
-            const auto Base=Surface(T.Data,Side,T.Flange,C,0);
+            const auto Base=Surface(T.Data,Side,T.Flange,C,0,Trail);
             for (int Mode:{1,2,3})
-                if (Base!=Surface(T.Data,Side,T.Flange,C,Mode))
+                if (Base!=Surface(T.Data,Side,T.Flange,C,Mode,Trail))
                     throw std::runtime_error("reordering changed the oriented triangles");
             std::cout<<Side<<','<<Phase<<','<<Tear<<','<<Second<<','<<Base.size()<<'\n';
         };
+        if (Trail)
+        {
+            for (const double Degrees:{0.,.05,1.7,2.8,3.35,4.15,4.75,5.083,6.9,7.4,93.75,180.,273.75})
+                Check(Degrees*std::numbers::pi/180.,1.);
+            Check(Side*(std::numbers::pi-.003),1.,1.);
+            continue;
+        }
         // На границе отбора противоположные фаски имеют разные проекции оснований.
         Check(1.6*std::numbers::pi/180.,.60);
         Check(1.7*std::numbers::pi/180.,.635);

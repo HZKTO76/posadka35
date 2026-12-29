@@ -144,7 +144,7 @@ struct Builder
     Mesh& Part;
     Slit Shape;
     double PrintReach;
-    bool PartialPrint,SupportStroke;
+    bool PartialPrint,SupportStroke,TrailRing;
     // В середине неполной прорези длинная фаска буквы изгибается
     // над осевшей боковиной. В пределах 5 мм от центра сохраняем
     // поперечный охват полного разрыва плюс полосу загиба. Оба
@@ -173,6 +173,7 @@ struct Builder
         PrintReach(Trail && Stamped ? std::max(Slit::PrintMargin,1.43*Shape.Wide) : Slit::PrintMargin),
         PartialPrint(Support && Stamped && Amount<1. && std::abs(Flange-19.1)<1.e-6),
         SupportStroke(Support && Stamped && !Trail && !Print && std::abs(Flange-19.1)<1.e-6),
+        TrailRing(Trail && Support && Stamped && !Print && Amount>=1. && std::abs(Flange-19.1)<1.e-6),
         Budget(In.Nodes.size()+50000)
     {
         Next.reserve(In.Indices.size()+ExtraIndices);
@@ -334,12 +335,15 @@ struct Builder
         // На фаске букв высота измеряется долями миллиметра. Если
         // прорезь ближе 10 мкм к вершине рельефа, используем саму
         // вершину, иначе при записи float остаются узкие иглы.
-        // Тот же допуск для основы у полной прорези R13.
-        const bool FullWall=Solid && SupportStroke && !PartialPrint;
+        // Тот же допуск для основы у полной прорези R13. На MT
+        // у наружного конца складки два среза могут остаться по разные
+        // стороны одной вершины. Подхватываем её в пределах 20 мкм.
+        const bool FullWall=Solid && (SupportStroke || TrailRing) && !PartialPrint;
+        const double Snap=Solid && TrailRing ? .002 : .001;
         const auto Distance=[&](Sample P)
         {
             const double Value=Shape.Distance(P);
-            return (!Solid || FullWall) && std::abs(Value)<.001 ? 0. : Value;
+            return (!Solid || FullWall) && std::abs(Value)<Snap ? 0. : Value;
         };
         const double D[]={Distance(A),Distance(B),Distance(C)};
         Sample Polygon[6]{},Exit{},Enter{};
@@ -380,6 +384,23 @@ struct Builder
         }
         if (Solid && Cut) Edge(Exit,Enter);
     }
+    // Основание внутреннего валика MT на полном разрыве. Проекция
+    // радиуса 22,96 см в пределах одной хорды с обеих сторон даёт
+    // X от −1,31 до −1,11 см и Z от −3,68 до 2,32 см. Общий отбор
+    // по ребру нужен и в соседней грани, иначе образуется щель.
+    bool SupportBase(const Sample& A,const Sample& B) const
+    {
+        if (!TrailRing || std::max(A.X,B.X)<=-1.32 || std::min(A.X,B.X)>=-1. ||
+            std::max(A.Z,B.Z)<=-4. || std::min(A.Z,B.Z)>=3.) return false;
+        // Ограничиваем поддержку полосой до ребра на 23,11 см. За ним
+        // боковина меняет уклон и тонкие треугольники загибаются при качении.
+        const auto Inner=[&](Sample S)
+        {
+            const auto& V=Part.Nodes[S.Id].P;
+            return V.X*V.X+V.Z*V.Z<23.111*23.111;
+        };
+        return Inner(A) && Inner(B);
+    }
     static constexpr double LimitSquared=.178*.178;
     double Measure(const Sample& J,const Sample& K,bool Solid)
     {
@@ -392,6 +413,7 @@ struct Builder
             const Point D=Part.Nodes[J.Id].P-Part.Nodes[K.Id].P;
             Length=D.Dot(D);
         }
+        if (Solid && SupportBase(J,K) && Length>.32*.32) return Length;
         if (Length<=LimitSquared) return 0.;
         // Торцы штриха сохраняют целое поперечное ребро соседнего скоса.
         if (!Solid && Length<CrossLimit && Letter(std::max(J.X,K.X))) return 0.;
@@ -499,6 +521,9 @@ struct Builder
 
         const auto V=Part.Nodes[F.Id].P;
         const bool Radial=Squared(P,F)<1.9*1.9;
+        // У Нивы только валик на радиусе 23,11 − 0,15 см (P35Sidewall).
+        // Отбор по гребню F одинаков для обоих скосов.
+        if (TrailRing && (Radial || std::abs(V.X*V.X+V.Z*V.Z-22.96*22.96)>.1)) return false;
         if (Text)
         {
             // Обе надписи укладываются в ±26,4° от оси Z. Исключаем
@@ -579,6 +604,7 @@ struct Builder
             if (Shape.Side*A.P.Y<5. || Shape.Side*B.P.Y<5. || Shape.Side*C.P.Y<5.) continue;
             const auto U=Shape.Project(A.P,I),V=Shape.Project(B.P,J),W=Shape.Project(C.P,L);
             const bool FullWall=SupportStroke && !PartialPrint;
+            const bool Base=SupportBase(U,V) || SupportBase(V,W) || SupportBase(W,U);
             const bool Near=Shape.RadialSpan(std::min({U.X,V.X,W.X}),std::max({U.X,V.X,W.X})) &&
                 (Shape.Near(U,V,true,FullWall) || Shape.Near(V,W,true,FullWall) || Shape.Near(W,U,true,FullWall));
             const bool Band=PartialPrint && (PrintBand(U,V) || PrintBand(V,W) || PrintBand(W,U));
@@ -586,9 +612,9 @@ struct Builder
             // сторон. По Z достаточны 1,36 + 3,42 * sqrt(1 + 0,52²) + 0,1 см.
             // Вдоль буквы от F до дальнего угла до 2,26 см до проекции.
             // Выбор не должен зависеть от первой вершины треугольника.
-            const bool Sector=SupportStroke && ((std::abs(U.Z)<5.4 && std::abs(U.X)<2.5) ||
+            const bool Sector=(TrailRing || SupportStroke) && ((std::abs(U.Z)<5.4 && std::abs(U.X)<2.5) ||
                 (Letter(U.X) && std::abs(U.Z)<6.4 && U.X>-5.4));
-            if (!Near && !Band && !Sector) continue;
+            if (!Near && !Base && !Band && !Sector) continue;
             // Отдельно обрезаем оттиск и выступающие грунтозацепы.
             // Для толщины берём только несущую боковину, иначе на одном
             // разрезе получилось бы несколько пересекающихся торцов.
@@ -597,7 +623,7 @@ struct Builder
                 (std::abs(Hi+12.60)<.005 || std::abs(Hi+12.79)<.005);
             const bool Paired=Sector && Relief && Hi>-12.61 && Stroke(U,V,W);
             if (Failed) break;
-            if (!Near && !Paired && !(Band && Relief)) continue;
+            if (!Near && !Paired && !(Base && !Relief) && !(Band && Relief)) continue;
             Flush(K);
             Begin=K+3;
             if (Paired) continue;
@@ -619,7 +645,7 @@ struct Builder
         {
             // Отсчёты sin(2π) и sin(0) на стыке совпадают в резине,
             // но разный знак нуля меняет ветвь atan2 в шейдере.
-            if (SupportStroke && std::abs(V.P.Z)<1.e-10) V.P.Z=0.;
+            if ((TrailRing || SupportStroke) && std::abs(V.P.Z)<1.e-10) V.P.Z=0.;
             if (V.Color[3]==250 || V.Color[3]==251 || V.P.Y*Shape.Side<=5.) continue;
             const auto P=Shape.Project(V.P,0);
             if (!Shape.InCurl(P)) continue;

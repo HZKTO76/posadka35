@@ -63,7 +63,7 @@ inline bool Build(int Corner,const FSection& Stock,std::vector<FRefinedSection>&
     // Сохраняем исходные боковины, включая посадочную кромку и литое клеймо.
     // Торцы плеча соединяются с 48 вершинами каждого исходного кольца.
     unsigned Seat=0;
-    std::array<std::array<bool,48>,2> Shoulder{};
+    std::array<std::array<Vec,48>,2> Shoulder{};
     for (unsigned I=0;I<Stock.NumIndices;I+=3)
     {
         FVertex V[3];
@@ -84,18 +84,22 @@ inline bool Build(int Corner,const FSection& Stock,std::vector<FRefinedSection>&
             const double R=FactoryRim::Radius(P);
             if (R<18.901 && std::abs(std::abs(Y)-7.525)<.001) ++Seat;
             if (std::abs(R-26.148)<.001 && std::abs(std::abs(Y)-8.6625)<.001)
-                Shoulder[Y>0][(48+int(std::lround(std::atan2(Z,X)*24./Pi)))%48]=true;
+                Shoulder[Y>0][(48+int(std::lround(std::atan2(Z,X)*24./Pi)))%48]={X,Y,Z};
             Mesh.Indices.push_back(std::uint32_t(Mesh.Vertices.size()));
             Mesh.Vertices.push_back(P);
         }
     }
     if (Seat!=288) return false;
-    for (const auto& Ring:Shoulder) if (std::find(Ring.begin(),Ring.end(),false)!=Ring.end()) return false;
+    for (const auto& Ring:Shoulder) for (const Vec P:Ring) if (P.Y==0.) return false;
     for (int J:{-1,1})
     {
         const int S=Corner%2 ? J : -J;
         G.Grid(Channel,48,5,Forward,[&](double U,double V)
         {
+            // Координаты границы берём из исходной боковины. Повторный
+            // расчёт через sin/cos даёт другой float и после деления
+            // разрыва оставляет разные вершины у канавки и боковины.
+            if (V==0.) return Shoulder[S>0][int(std::lround(48.*U))%48];
             constexpr double Profile[][2]={{8.6625,26.148},{8.46,26.42},{8.,26.62},
                                            {6.3,26.82},{3.8,26.91},{0.,26.95}};
             const auto& P=Profile[int(std::lround(5.*V))];

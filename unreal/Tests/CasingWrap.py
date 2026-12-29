@@ -1,5 +1,6 @@
-"""R13 carcass continuity at the tear and the ±pi wrap. Run from unreal/:
+"""R13 and Niva MT carcass continuity at the tear and the ±pi wrap. Run from unreal/:
 python3 Tests/CasingWrap.py Saved/CheckArch/flex Saved/CheckArch/CordCut > wrap.csv
+python3 Tests/CasingWrap.py FLEX CUTTER --trail > trail.csv
 """
 import argparse
 from contextlib import ExitStack
@@ -49,11 +50,13 @@ def inspect(v, faces, tags, side, phase):
 
 
 def scan(args, folder, shader):
+    profile = "niva_trail" if args.trail else "samara"
+    scale = [34.32/28.08, 1., 34.32/28.08] if args.trail else [1., 16.5/17.85, 1.]
     for side in (-1, 1):
         for k in range(24):
             angle = k*15 + (k%12)*.625
             phase = np.deg2rad(angle)
-            v, f, tags, _ = read_tyre(args, dict(phase=phase, side=side, tear=1.), folder)
+            v, f, tags, _ = read_tyre(args, dict(phase=phase, side=side, tear=1.), folder, profile)
             total, bad, a, b = inspect(v, f, tags, side, phase)
             gap = 0.
             if len(a):
@@ -62,9 +65,9 @@ def scan(args, folder, shader):
                     spin = phase + np.deg2rad(degree)
                     up = np.array([-np.sin(spin), 0., np.cos(spin)])
                     cpd = [8.63, 1., phase, side, 19.1, 0., 0., .45, *([0.]*12),
-                           *up, 19.45, .975, 0., 1., 0., 0., 0., 0., 0.]
+                           *up, 19.45, .975, float(args.trail), 1., 0., 0., 0., 0., 0.]
                     left, right = np.split(shader(vertices, cpd, up), 2)
-                    gap = max(gap, 10.*length((left-right)*[1.,16.5/17.85,1.]).max())
+                    gap = max(gap, 10.*length((left-right)*scale).max())
             yield side, angle, total, bad, len(a), gap
 
 
@@ -72,6 +75,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('flex', type=Path)
     cli.add_argument('cutter', type=Path)
+    cli.add_argument('--trail', action='store_true')
     args = cli.parse_args()
     with ExitStack() as stack:
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory()))
