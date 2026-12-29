@@ -15,6 +15,7 @@
 #include "PosadkaCrashSound.h"
 #include "PosadkaTyreSound.h"
 #include "PosadkaTyreShreds.h"
+#include "PosadkaSlideTrace.h"
 #include "PosadkaCar.generated.h"
 
 struct FPosadkaLinkCache;
@@ -162,6 +163,7 @@ private:
     FVector WheelBase(int32 I) const;
     FQuat HubAngle(int32 I) const;
     FPlane RimFloor[4]{};
+    double SlideLiftCM=0.;
     // Укорочение хода от колеса при последней опоре, вдоль стойки в см.
     double SupportDrop[4]{-1.,-1.,-1.,-1.};
     double FreeTime[4]{};
@@ -170,6 +172,8 @@ private:
     void SetArchContact(int32 I,double Stroke,bool bRefit);
     double DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const;
     PosadkaDamage::Bodies Bodies;
+    PosadkaDamage::SlideTrace ContactSlide;
+    void ScrapeBody(const FVector& Position);
     PosadkaDamage::Wheelhouse Arches;
     UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
     uint32 ClipRevision=0;
