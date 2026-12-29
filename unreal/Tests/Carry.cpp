@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
 #include <iterator>
 #include <stdexcept>
 namespace fs=std::filesystem;
@@ -27,6 +28,25 @@ int main(int Argc,char** Argv)
     if (Argc!=3) return 2;
     const fs::path Root=Argv[1],Out=Argv[2];
     fs::create_directories(Out);
+    std::ofstream Trace(Out/"camera.csv");
+    Trace<<"hz,frame,time,x,y,z,aim_x,aim_y,aim_z,lens_mm,hfov_deg\n"<<std::setprecision(9);
+    for (const int Hz:{30,60,120})
+    {
+        double Time=0;
+        float Previous=0;
+        for (int Frame=0;Frame<=int(PosadkaCarry::Duration*Hz);++Frame)
+        {
+            const auto C=PosadkaCarry::Camera(float(Time));
+            Check(C.Lens>=Previous-.0001f && C.Lens<=76.001f,"camera moved backwards");
+            Previous=C.Lens;
+            Trace<<Hz<<','<<Frame<<','<<Time<<','<<C.Eye.X<<','<<C.Eye.Y<<','<<C.Eye.Z<<','
+                 <<C.Aim.X<<','<<C.Aim.Y<<','<<C.Aim.Z<<','<<C.Lens<<','<<C.HorizontalFov()<<'\n';
+            Time+=1.f/Hz;
+        }
+    }
+    Trace.close();
+    Check(Trace.good(),"camera.csv");
+
     PosadkaGait::Library G;
     float Bones[27*12]{};
     Check(!PosadkaCarry::Pose(G,Bones),"missing gait");

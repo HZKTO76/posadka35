@@ -15,6 +15,7 @@ python3 Tests/UtugSource.py "$data"
 "${CXX:-c++}" -std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic Tests/Carry.cpp -o "$out/read"
 "$out/read" "$data/runtime" "$out/Poses"
 python3 Tests/CarryContact.py "$data" "$out/Poses" --check | tee "$out/contacts.json"
+python3 Tests/CarryFraming.py "$data" "$out/Poses" | tee "$out/framing.json"
 if [[ ${RENDER:-0} == 1 ]]; then
     if [[ -n ${BPY:-} ]]; then
         "$BPY" Tests/CarryView.py "$data" "$out/Poses" "$out/Frames" --samples 22

@@ -20,7 +20,15 @@
 
 namespace
 {
-const FVector KrosEye(270,246,254),KrosAim(31,-11,129);
+FVector KrosVector(PosadkaRig::Vec P) { return FVector(P.X,P.Y,P.Z); }
+
+void KrosCamera(UCameraComponent* Lens,float Time)
+{
+    const auto Shot=PosadkaCarry::Camera(Time);
+    const FVector Eye=KrosVector(Shot.Eye);
+    Lens->SetRelativeLocationAndRotation(Eye,(KrosVector(Shot.Aim)-Eye).Rotation());
+    Lens->SetFieldOfView(Shot.HorizontalFov());
+}
 
 struct FKrosPortrait
 {
@@ -119,11 +127,10 @@ APosadkaKros::APosadkaKros()
     }
     Lens=CreateDefaultSubobject<UCameraComponent>(TEXT("Lens"));
     Lens->SetupAttachment(GetRootComponent());
-    Lens->SetRelativeLocationAndRotation(KrosEye,(KrosAim-KrosEye).Rotation());
+    KrosCamera(Lens,0);
     Lens->bConstrainAspectRatio=true;
     Lens->SetAspectRatio(2.39f);
     Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
-    Lens->SetFieldOfView(41.11209f); // Объектив 48 мм, ширина кадрового окна 36 мм.
     SetActorHiddenInGame(true);
 }
 
@@ -144,8 +151,24 @@ bool APosadkaKros::FindStage(const APosadkaCar& Car)
         const FTransform Stage(Rotation,Floor.ImpactPoint);
         if (GetWorld()->OverlapBlockingTestByChannel(Stage.TransformPosition(FVector(25,0,100)),Rotation,
             ECC_Pawn,FCollisionShape::MakeBox(FVector(100,115,92)),Query)) continue;
-        if (GetWorld()->SweepTestByChannel(Stage.TransformPosition(KrosAim),Stage.TransformPosition(KrosEye),
-            FQuat::Identity,ECC_Pawn,FCollisionShape::MakeSphere(12.f),Query)) continue;
+        // Коридор движения камеры и лучи к паре. Точки лежат на
+        // прямой, шаг меняется только из-за плавного разгона и торможения.
+        const auto StartView=PosadkaCarry::Camera(0);
+        const auto CloseView=PosadkaCarry::Camera(PosadkaCarry::Duration);
+        auto Blocked=[&](PosadkaRig::Vec A,PosadkaRig::Vec B)
+        {
+            return GetWorld()->SweepTestByChannel(Stage.TransformPosition(KrosVector(A)),
+                Stage.TransformPosition(KrosVector(B)),FQuat::Identity,ECC_Pawn,
+                FCollisionShape::MakeSphere(12.f),Query);
+        };
+        if (Blocked(StartView.Eye,CloseView.Eye)) continue;
+        bool bBlocked=false;
+        for (int Step=0;Step<=12;++Step)
+        {
+            const auto View=PosadkaCarry::Camera(1.5f+Step*(8.f/12));
+            if (Blocked(View.Aim,View.Eye)) { bBlocked=true; break; }
+        }
+        if (bBlocked) continue;
         return SetActorTransform(Stage);
     }
     return false;
@@ -185,7 +208,8 @@ bool APosadkaKros::Advance(float Dt)
     if (!CastData || !Player.IsValid() || !Vehicle.IsValid() ||
         Player->GetViewTarget()!=this || Player->GetPawn()!=Vehicle.Get()) return false;
     Seconds+=Dt;
-    if (Seconds>=12.f) return false;
+    if (Seconds>=PosadkaCarry::Duration) return false;
+    KrosCamera(Lens,float(Seconds));
     return CastData->Witness.Show(Utug,true,float(Seconds),false) &&
            CastData->Friend.Show(Kasper,false,float(Seconds)+.52f,false);
 }

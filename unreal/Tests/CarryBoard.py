@@ -1,5 +1,6 @@
 """Pair full-resolution CarryView exposures, checking the pose and frame provenance."""
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -11,6 +12,18 @@ from PortraitBoard import check, digest, font
 def compare(data, poses, frames):
     record = json.loads((frames/'cameras.json').read_text())
     check(record['engine'] == 'CYCLES' and record['scale'] == 100, 'final Cycles frames')
+    # Verify both photographed endpoints against the C++ path used in UE.
+    with (poses/'camera.csv').open(newline='') as stream:
+        trace = list(csv.DictReader(stream))
+    for key, row in [('cinema', trace[0]), ('faces', trace[-1])]:
+        if key not in record['views']:
+            continue
+        camera = record['stage'][key]
+        check(abs(camera['aspect']-2.39) < .00001, 'scope aspect')
+        check(abs(camera['horizontal_fov_deg']-float(row['hfov_deg'])) < .0001, 'scope lens')
+        for vector, prefix in [('eye_cm', ''), ('aim_cm', 'aim_')]:
+            for axis, value in zip('xyz', camera[vector]):
+                check(abs(value-float(row[prefix+axis])) < .001, key+' '+vector)
     for name in ('utug', 'kasper'):
         check(digest(data/'runtime'/(name+'.rig')) == record['rigs'][name], name)
         pair = [state+'-'+name+'.bin' for state in ('before', 'after')]

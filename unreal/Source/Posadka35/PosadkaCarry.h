@@ -60,4 +60,23 @@ inline bool Look(const PosadkaRig::Model& Rig,float* Bones)
 {
     return PosadkaKasper::Focus(Rig,Bones,{255,-27,132});
 }
+
+// Сначала виден весь жест, в конце задерживаемся на реакции обоих.
+// Координаты площадки в см, фокусное расстояние в мм для кадра шириной 36 мм.
+struct Shot
+{
+    PosadkaRig::Vec Eye,Aim;
+    float Lens;
+    float HorizontalFov() const { return 114.591559f*std::atan(18.f/Lens); }
+};
+
+inline constexpr float Duration=12.f;
+inline Shot Camera(float Seconds)
+{
+    const float T=std::clamp((Seconds-1.5f)/8.f,0.f,1.f);
+    const float S=T*T*T*(10.f+T*(6.f*T-15.f));
+    using PosadkaRig::Vec;
+    return {Vec{270,246,254}+Vec{-44,-91,-22}*S,
+            Vec{31,-11,129}+Vec{-4.5f,-14.5f,23}*S,48+28*S};
+}
 }
