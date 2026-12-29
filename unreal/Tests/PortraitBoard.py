@@ -9,7 +9,7 @@ from PIL import Image,ImageDraw,ImageFont
 LABELS={'fold':'У крыла носа', 'other':'С обратной стороны', 'open':'Ресницы', 'closed':'Смыкание век',
         'front':'Анфас', 'angle':'Три четверти', 'side':'Профиль', 'driver':'За рулём', 'full':'В полный рост',
         'temple':'Висок', 'fringe':'Линия роста волос'}
-SECTIONS={'face':('Лицо','Полость рта, веки и ресницы'), 'hair':('Волосы','Виски, чёлка и макушка')}
+SECTIONS={'duo':('Два ключа',''), 'face':('Лицо','Полость рта, веки и ресницы'), 'hair':('Волосы','Виски, чёлка и макушка')}
 
 
 def check(ok,label):
@@ -45,10 +45,12 @@ def compare(left,right,out,stage):
         board=Image.new('RGB',(2*w+48,h+165),'#10171f')
         draw=ImageDraw.Draw(board)
         title,edit=SECTIONS[stage]
-        draw.text((20,15),'Царёв   /   '+LABELS[name],font=font(30,True),fill='#f4f6f5')
+        labels=['Царёв','Утюг    /    первый облик'] if stage=='duo' else ['ДО     /     Исходная сетка','ПОСЛЕ     /     '+edit]
+        prefix='' if stage=='duo' else 'Царёв   /   '
+        draw.text((20,15),prefix+LABELS[name],font=font(30,True),fill='#f4f6f5')
         draw.text((board.width-20,25),'ПОСАДКА   35     /     '+title.upper(),font=font(15,True),
                   fill='#9daebb',anchor='rt')
-        for i,(state,label,color) in enumerate(zip(states,['ДО     /     Исходная сетка','ПОСЛЕ     /     '+edit],
+        for i,(state,label,color) in enumerate(zip(states,labels,
                                                     ['#c8d1d9','#86e7c2'])):
             p=state/(name+'.png')
             check(image[i]==digest(p),str(p))
