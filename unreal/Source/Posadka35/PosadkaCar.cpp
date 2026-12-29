@@ -7,6 +7,7 @@
 #include "PosadkaFleet.h"
 #include "PosadkaFleetFit.h"
 #include "PosadkaPair.h"
+#include "PosadkaImpactHeight.h"
 #include "PosadkaMode.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaHero.h"
@@ -1048,6 +1049,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
         FHitResult Hit;
         bool Blocked=GetWorld()->SweepSingleByObjectType(Hit,Start,Start+Remaining,ShapeRotation,Objects,Shape,Params)
             && Hit.ImpactNormal.Z<=.65;
+        bool bRackStrike=false;
         if (bRackFitted)
         {
             // Проверяем багажник отдельно, иначе поднятая граница всего кузова
@@ -1061,6 +1063,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                 && Strike.ImpactNormal.Z<=.65 && (!Blocked || Strike.Time<Hit.Time))
             {
                 Hit=Strike;
+                bRackStrike=true;
                 Start=Roof;
                 Blocked=true;
             }
@@ -1100,31 +1103,63 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             // Боковые лучи различают плоскую стену, угол и тонкий столб.
             // Не используем габариты всего квартала как ширину контакта.
             const FVector Tangent(-Normal.Y,Normal.X,0);
+            FVector Across=Tangent;
             double Width[2]{};
             FVector Centre=Hit.ImpactPoint;
-            Centre.Z=FMath::Clamp(Centre.Z,Start.Z-39.,Start.Z+15.);
+            const auto* Component=Hit.GetComponent();
+            const FVector Inward=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Normal));
+            PosadkaImpact::HeightBand Band;
+            if (Component && !Civil && !bRackStrike && std::abs(Inward.Y)>=.55 &&
+                std::abs(Inward.Z)<=.35 && std::abs(Hit.ImpactNormal.Z)<=.35)
+            {
+                // Поднимаемся вдоль грани на метр по местной вертикали
+                // даже на уклоне. Не объединяем соседние элементы квартала.
+                const FVector Up=ShapeRotation.GetUpVector();
+                const FVector Face=Hit.ImpactNormal;
+                const FVector Along=Up-Normal*(FVector::DotProduct(Face,Up)/FVector::DotProduct(Face,Normal));
+                const FVector Rise=Along*(100./FVector::DotProduct(Along,Up));
+                const double Z=.01*BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Centre-Position)).Z;
+                const int Profile=PosadkaPanels::Profile(Variant,VehicleIndex);
+                Band=PosadkaImpact::Measure(Z,.01*(C.CenterZ-C.Extent.Z),
+                    std::max(.01*(C.CenterZ+C.Extent.Z),PosadkaPanels::Cut[Profile].Roof),[&](double Height)
+                {
+                    const FVector P=Centre+Rise*(Height-Z);
+                    FHitResult Test;
+                    return GetWorld()->LineTraceSingleByObjectType(Test,P+Normal*10.,P-Normal*10.,Objects,Params) &&
+                        Test.GetComponent()==Component && FVector::DotProduct(Test.ImpactNormal,Face)>.90 &&
+                        std::abs(FVector::DotProduct(Test.ImpactPoint-P,Normal))<5.;
+                });
+                if (Band.Half>0.)
+                {
+                    Centre+=Rise*(Band.Centre-Z);
+                    // Боковые лучи остаются на одной высоте кузова при его крене.
+                    Across=Tangent-Rise*(.01*FVector::DotProduct(Tangent,Up));
+                }
+            }
+            if (Band.Half==0.) Centre.Z=FMath::Clamp(Centre.Z,Start.Z-39.,Start.Z+15.);
             for (int32 K=0;K<2;++K)
                 for (double Depth : {22.,48.,88.,140.,190.})
                 {
                     FHitResult Test;
-                    const FVector P=Centre+Tangent*(K ? Depth : -Depth);
+                    const FVector P=Centre+Across*(K ? Depth : -Depth);
                     if (!GetWorld()->LineTraceSingleByObjectType(Test,P+Normal*24,P-Normal*31,Objects,Params) ||
+                        (Band.Half>0. && (Test.GetComponent()!=Component ||
+                            std::abs(FVector::DotProduct(Test.ImpactPoint-P,Normal))>=5.)) ||
                         FVector::DotProduct(Test.ImpactNormal,Normal)<.82) break;
                     Width[K]=Depth;
                 }
             const double Span=Width[0]+Width[1];
-            if (Span>0) Centre+=Tangent*((Width[1]-Width[0])*.5);
-            const FVector Inward=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Normal));
+            if (Span>0) Centre+=Across*((Width[1]-Width[0])*.5);
             FVector Contact=BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Centre-Position))*.01;
+            if (Band.Half>0.) Contact.Z=Band.Centre;
             Contact.X=FMath::Clamp(Contact.X,-2.14,2.16);
             Contact.Y=FMath::Clamp(Contact.Y,-.86,.86);
             const double Slide=(Drive.Vx-Surface.X)*Tangent.X+(Drive.Vy-Surface.Y)*Tangent.Y+
                 Drive.YawRate*(Arm.X*Tangent.Y-Arm.Y*Tangent.X);
-            const auto* Component=Hit.GetComponent();
             const uint32 Key=Component ? Component->GetUniqueID() : 0;
             if (ImpactContacts.Accept(Key,{-Contact.Y,Contact.Z,Contact.X},
-                                      {-Inward.Y,Inward.Z,Inward.X},Closing))
-                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide);
+                                      {-Inward.Y,Inward.Z,Inward.X},Closing,Band.Half))
+                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half);
         }
         Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
         Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);

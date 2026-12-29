@@ -42,8 +42,8 @@ def source(mirrors=False):
     PosadkaStance::Fit ClearanceMap;
     bool IsDamaged() const { return Bodies.Damaged(); }
     void AlignMounts(bool bIntermediate=false);
-    void Crash(const FVector&,const FVector&,double,double,double);
 """
+    fields += next(line for line in header.splitlines() if "void Crash(" in line) + "\n"
     setup = '#include "PosadkaBodies.h"\n#include "PosadkaFit.h"\n#include <fstream>\n'
     sig = "void APosadkaCar::ScrapeBody("
     if sig in actor:

@@ -252,7 +252,7 @@ void APosadkaCar::SyncPanels()
     bFrameChanged=false;
 }
 
-void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip)
+void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip,double HalfHeight)
 {
     // Входные координаты принадлежат кузову. На крене и при клевке
     // кузов и ступица повёрнуты по-разному. Переходим к шасси, затем
@@ -280,8 +280,8 @@ void APosadkaCar::Crash(const FVector& Contact,const FVector& Normal,double Spee
             Arches.Wheel[I].Width*.01,Speed,Radius,Spin[I],0.);
     }
     if (!CrashField) return;
-    if (!Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip)) return;
-    Bodies.Panels().Hit(PosadkaPanels::Profile(Variant,VehicleIndex),{-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip);
+    if (!Bodies.Shell().Hit({-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip,HalfHeight)) return;
+    Bodies.Panels().Hit(PosadkaPanels::Profile(Variant,VehicleIndex),{-Contact.Y,Contact.Z,Contact.X},{-Normal.Y,Normal.Z,Normal.X},Speed,Radius,Slip,HalfHeight);
     ImpactAudio.Hit(Speed,Radius);
 }
 
