@@ -1,0 +1,76 @@
+{
+  "views": {
+    "wheel": [
+      [
+        19.0,
+        114.0,
+        9.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      34.0
+    ],
+    "edge": [
+      [
+        32.0,
+        32.0,
+        25.0
+      ],
+      [
+        18.0,
+        8.0,
+        15.25
+      ],
+      59.0
+    ],
+    "close": [
+      [
+        19.0,
+        23.0,
+        17.0
+      ],
+      [
+        18.0,
+        8.0,
+        15.25
+      ],
+      82.0
+    ],
+    "oblique": [
+      [
+        24.0,
+        21.0,
+        10.0
+      ],
+      [
+        18.0,
+        8.0,
+        15.25
+      ],
+      72.0
+    ]
+  },
+  "seed": 22,
+  "samples": 28,
+  "width": 928,
+  "blender": "4.3.2",
+  "units": "cm in hub space, lens in mm",
+  "steer_rad": 0.32,
+  "spin_rad": 3.491592653589793,
+  "files": {
+    "after/stock_samara_tyre_r.p35": "2c3fe0b8247beab40f3d4d694d9b0bec43164269d37db3ddd9503eb1e530c1cd",
+    "after/wpo.npy": "6b02229a845d4aeeda5c9618ce74569e17e99ef4a8713c5361943dbf5fe2082f",
+    "before/stock_samara_tyre_r.p35": "3020697a293d712732a4b7815acb5ca85f0257b8878e383ba42fdc0ad08dfc23",
+    "before/wpo.npy": "24e456ee9f209309138e92e064b976f3a0e0943ef5cdc268dd74d01c6699fb88",
+    "frames/close-after.png": "3adede8594dca32143d3e3582a13e6a81fb67c021bd01d8e5f68a274f5db1fcd",
+    "frames/close-before.png": "59be120df2dee8d682239c1f1a2ca95e5dc8180e4c3bb7e85fb0edd12e5c848c",
+    "frames/edge-after.png": "8e84bc67756cef5f6a9a5069f9a336bf3f3ec9e43efbc915229f918f618af8dd",
+    "frames/edge-before.png": "845351fbee740d9033a374f847bebd59d03265e94b327ca9bd33bf8e0336d9f0",
+    "frames/wheel-after.png": "cfafc3706ba2e93025262636109a3ecbbecdcce09ac4497b96a688e10f6f6142",
+    "frames/wheel-before.png": "12b37bb722cbfce36d6d5166d7f652e68392e998187d0173abb2f0d9d084a437",
+    "stock_samara_rim2_r.p35": "27a6eaa59243b0175d710492345bd568424d1f586ac46a153006b070267c396f"
+  }
+}

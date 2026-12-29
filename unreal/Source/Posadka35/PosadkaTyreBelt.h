@@ -44,7 +44,7 @@ struct TreadBelt
         const double Work=Open*(1.-Pressure/.12)*(Flex+.24*std::max(0.,SlipJ)+.28*std::max(0.,PinchJ));
         if (!(Work>0.) || !std::isfinite(Work)) return;
         const double Capacity=60000.*std::clamp(WidthM/.175,.72,1.35)*
-            std::clamp(Radius/.195,.83,1.30)*(1.34-.34*Cord.Tear);
+            std::clamp(Radius/.195,.83,1.30)*(1.34-.34*Cord.Widest());
         const double Pitch=Tau/Count;
         const int Steps=int(std::ceil(std::clamp(std::abs(Sweep)*2./Pitch,1.,96.)));
         const double Portion=Count*Work/(Steps*Capacity);

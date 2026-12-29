@@ -17,7 +17,7 @@ public:
     {
         *this=TyreNoise{};
         for (int I=0;I<4;++I)
-            Last[I]={T.Air[I],T.Carcass[I].Tear,T.Bead[I].Shift,0.,false,T.Belt[I].Gone()};
+            Last[I]={T.Air[I],T.Carcass[I].Tear,T.Bead[I].Shift,0.,false,T.Belt[I].Gone(),T.Carcass[I].SecondTear};
     }
 
     void Step(const PosadkaTyres::Damage& T,const double (&Spin)[4],const bool (&Touch)[4],double Radius,
@@ -59,13 +59,14 @@ public:
                     }
                 }
                 F.Cut=true;
-                Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,true};
+                Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,true,C.SecondTear};
                 continue;
             }
             if (C.Tear>0. || B.Shift!=0. || T.Air[I]<1.) OtherRubber=true;
             const double Lost=std::max(0.,Old.Air-T.Air[I]);
             if (Lost>0.) F.Hiss+=std::sqrt(Lost*Old.Air);
             if (C.Tear>Old.Tear) F.Bang+=C.Tear*(.18+.82*Old.Air);
+            if (C.SecondTear>Old.SecondTear) F.Bang+=C.SecondTear*(.18+.82*Old.Air);
             if (B.Shift && !Old.Bead) F.Snap+=1.;
             if (Old.Contact && Contact && (C.Tear || B.Shift))
             {
@@ -73,17 +74,18 @@ public:
                 // Учитываем изменение знака вращения и переход через ±π.
                 constexpr double Pi=std::numbers::pi;
                 const double Change=std::remainder(Spin[I]-Old.Spin,2.*Pi);
-                const double Site=C.Tear ? C.Angle : B.Angle;
-                const double Ahead=std::remainder(Site+.5*Pi-Old.Spin,2.*Pi);
                 const double Speed=120.*std::abs(Change)*Radius*(1.-T.Collapse(I));
-                if (Speed>1. && Ahead*Change>0. && std::abs(Ahead)<=std::abs(Change))
+                const auto TapAt=[&](double Site,double Amount)
                 {
-                    const double Weight=T.Flat(I)*(.53*C.Tear+.74*B.Loss());
-                    F.Flaps[I]={std::clamp(int(Samples*Ahead/Change),0,Samples-1),
-                                Weight*std::min(1.,(Speed-1.)/20.)};
-                }
+                    const double Ahead=std::remainder(Site+.5*Pi-Old.Spin,2.*Pi);
+                    if (Speed>1. && Ahead*Change>0. && std::abs(Ahead)<=std::abs(Change))
+                        F.Flaps[F.Taps++]={std::clamp(int(Samples*Ahead/Change),0,Samples-1),
+                                          T.Flat(I)*Amount*std::min(1.,(Speed-1.)/20.)};
+                };
+                TapAt(C.Tear ? C.Angle : B.Angle,.53*C.Tear+.74*B.Loss());
+                if (C.SecondTear) TapAt(C.SecondAngle,.53*C.SecondTear);
             }
-            Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,false};
+            Old={T.Air[I],C.Tear,B.Shift,Spin[I],Contact,false,C.SecondTear};
         }
         // У соседней повреждённой шины может ещё затухать свой хлопок.
         F.Cut=F.Cut && !OtherRubber;
@@ -109,8 +111,7 @@ public:
                     ContactLevel=Coarse=Fine=Peel=0.;
                 }
             }
-            const bool Active=Tail || RingLeft || F.Bang || F.Snap || F.Hiss || F.Metal || F.Grind ||
-                F.Flaps[0].Level || F.Flaps[1].Level || F.Flaps[2].Level || F.Flaps[3].Level;
+            const bool Active=Tail || RingLeft || F.Bang || F.Snap || F.Hiss || F.Metal || F.Grind || F.Taps;
             if (Active)
                 for (int J=0;J<Take;++J)
                 {
@@ -127,13 +128,14 @@ public:
     }
 
 private:
-    struct Snapshot { double Air=1.,Tear=0.,Bead=0.,Spin=0.; bool Contact=false,Gone=false; };
+    struct Snapshot { double Air=1.,Tear=0.,Bead=0.,Spin=0.; bool Contact=false,Gone=false; double SecondTear=0.; };
     struct Tap { int At=0; double Level=0.; };
     struct Frame
     {
         double Hiss=0.,Bang=0.,Snap=0.,Metal=0.,Pitch=1.,Grind=0.,Release=0.;
         bool Cut=false;
-        Tap Flaps[4]{};
+        int Taps=0;
+        Tap Flaps[8]{}; // до двух очагов на каждом из четырёх колёс
     };
     static constexpr int Size=16;
     Snapshot Last[4]{};
@@ -210,8 +212,8 @@ private:
             Rubber+=F.Snap*.57;
             if (F.Hiss>0.) Tail=Rate/5;
         }
-        for (auto& Flap:F.Flaps)
-            if (At==Flap.At && Flap.Level>0.)
+        for (int I=0;I<F.Taps;++I)
+            if (const auto& Flap=F.Flaps[I]; At==Flap.At && Flap.Level>0.)
             {
                 Strike+=.078*Flap.Level;
                 Rubber+=.72*Flap.Level;

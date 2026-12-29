@@ -30,16 +30,17 @@ float3 Contact(float3 LocalCM, float2 TreadUV)
     float PatchX = plane.x, PatchY = plane.y, PatchZ = plane.z, PatchHeight = plane.w;
     float PatchWeight = Data[6].x, PatchTrail = Data[6].y;
     float PatchHeel = Data[6].z, PatchRebound = Data[6].w;
-    float3 UpAxis = Data[7].xyz;
+    float SecondTearAmount = Data[7].x, SecondTearAngle = Data[7].y;
+    float3 UpAxis = Data[8].xyz;
 """ + body + """
 }
 [numthreads(64,1,1)]
 void main(uint3 id : SV_DispatchThreadID)
 {
-    if (id.x >= (uint)Data[7].w) return;
-    float4 vertex = Data[8+id.x];
+    if (id.x >= (uint)Data[8].w) return;
+    float4 vertex = Data[9+id.x];
     float3 delta = Contact(vertex.xyz,float2(vertex.w,-12.));
-    Data[8+id.x] = float4(vertex.xyz+delta,1.);
+    Data[9+id.x] = float4(vertex.xyz+delta,1.);
 }
 """
     with tempfile.TemporaryDirectory() as tmp:
@@ -70,7 +71,7 @@ def dispatch(stack, code, capacity):
         stack.callback(getattr(vk,"vkDestroy"+name), device,obj,None)
         return obj
 
-    size = (8+capacity)*16
+    size = (9+capacity)*16
     buffer = vk.vkCreateBuffer(device,vk.VkBufferCreateInfo(
         size=size, usage=vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,sharingMode=vk.VK_SHARING_MODE_EXCLUSIVE),None)
     req = vk.vkGetBufferMemoryRequirements(device,buffer)
@@ -116,12 +117,12 @@ def dispatch(stack, code, capacity):
 
     def run(vertices, cpd, up):
         count = len(vertices)
-        if count > capacity or len(cpd) not in (27,28):
+        if count > capacity or len(cpd) not in (27,28,30):
             raise ValueError("wrong buffer dimensions")
-        data[:7].fill(0.)
-        data[:7].reshape(-1)[:len(cpd)] = cpd
-        data[7] = (*up,count)
-        points = data[8:8+count]
+        data[:8].fill(0.)
+        data[:8].reshape(-1)[:len(cpd)] = cpd
+        data[8] = (*up,count)
+        points = data[9:9+count]
         points[:] = vertices[:,[0,1,2,6]]
         vk.vkQueueSubmit(queue,1,[submit],vk.VK_NULL_HANDLE)
         vk.vkQueueWaitIdle(queue)

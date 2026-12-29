@@ -136,7 +136,7 @@ private:
         TArray<int32> Slots;
         TArray<int32> Rubber;
         bool bBare=false,bStamped=false,bHeel=false,bProjected=false;
-        double Angle=0.,Amount=0.,Flange=0.;
+        double Angle=0.,Amount=0.,SecondAngle=0.,SecondAmount=0.,Flange=0.;
     };
     FTornWheelState TornState[4];
     UPROPERTY(Transient) UProceduralMeshComponent* TornWheel[4];

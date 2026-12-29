@@ -69,7 +69,8 @@ struct Damage
     }
     bool Strike(int I,Failure Why,double NormalSpeed,double Mass,double Section,double AngleAtHit)
     {
-        if (I<0 || I>=4 || Overturned || !Carcass[I].Strike(Why,NormalSpeed,Mass,Section,Air[I],AngleAtHit)) return false;
+        if (I<0 || I>=4 || Overturned || Belt[I].Gone() ||
+            !Carcass[I].Strike(Why,NormalSpeed,Mass,Section,Air[I],AngleAtHit)) return false;
         Mask|=1u<<I;
         return true;
     }
@@ -108,7 +109,7 @@ struct Damage
     double RestCollapse(int I) const
     {
         const double Rim=Flange(I);
-        const double Extra=Rim>0. ? .16*std::max(Carcass[I].Tear,Bead[I].Loss()) : 0.;
+        const double Extra=Rim>0. ? .16*std::max(Carcass[I].Widest(),Bead[I].Loss()) : 0.;
         return std::min((.215+Extra*Flat(I))*Flat(I),1.-(Rim+.35)/28.08);
     }
     bool Yielding(int I) const { return Carcass[I].Tear>0. || Bead[I].Shift!=0.; }
@@ -161,7 +162,7 @@ struct Damage
                 // Саморез или шип оставляет узкий канал. Разрыв корда
                 // открывает большой разрез, в том числе на уже проколотом колесе.
                 const double Flow=.54+.041*std::min(52.,std::abs(Speed))+
-                    18.*Carcass[I].Tear+24.*std::abs(Bead[I].Shift);
+                    18.*(Carcass[I].Tear+Carcass[I].SecondTear)+24.*std::abs(Bead[I].Shift);
                 Air[I]=std::max(0.,Air[I]-Dt*Flow*std::sqrt(Air[I]));
                 if (Moving) Radial[I].Advance(Dt,Before,RestCollapse(I),Air[I]);
             }

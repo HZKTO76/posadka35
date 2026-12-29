@@ -30,6 +30,11 @@ class FittingGraph(unittest.TestCase):
             else:
                 self.assertIs(mask.cls, fixture.ue.MaterialExpressionConstant)
                 self.assertEqual(mask.r, 0.)
+            for i, key in enumerate(("SecondTearAmount", "SecondTearAngle"), 28):
+                pin = contact.inputs[key][0]
+                self.assertEqual(pin.primitive_data_index, i)
+                self.assertTrue(pin.use_custom_primitive_data)
+                self.assertEqual(pin.default_value, 0.)
             patch = ("PatchX", "PatchY", "PatchZ", "PatchHeight", "PatchWeight", "PatchTrail", "PatchHeel", "PatchRebound")
             for i, key in enumerate(patch, 20):
                 param = contact.inputs[key][0]
