@@ -86,7 +86,7 @@ def tangent_frame(layer, normal_map):
     return t, np.where(np.sum(b*np.cross(n, t), axis=1) < 0, -1, 1)
 
 
-def pack(name, part, closed=None):
+def pack(name, part, closed=None, *, fit_lids=False):
     n = len(part['positions'])
     tri = np.asarray(part['triangles'], dtype='<i4')
     if not (0 < n <= 160000 and 0 < len(tri) <= 4*n and tri.min() >= 0 and tri.max() < n):
@@ -98,6 +98,10 @@ def pack(name, part, closed=None):
         vertices[key] = part[key]
     if not np.all(vertices['weights'].sum(axis=1) == 255):
         raise ValueError(name+' skin')
+    if fit_lids:
+        import KasperLidFit
+        vertices, tri, closed = KasperLidFit.fit(vertices, tri, closed, part['eyes']['centers'])
+        n = len(vertices)
     keys = np.zeros(0, dtype=KEY)
     if closed:
         if not np.array_equal(tri, closed['triangles']):
@@ -373,7 +377,8 @@ def assemble(src, reference, *, melange=False):
     raw.extend(head['eyes']['centers'].astype('<f4').tobytes())
     report = {}
     for name, part in zip(SECTIONS, parts, strict=True):
-        data, report[name] = pack(name, part, endpoints.get(name))
+        data, report[name] = pack(name, part, endpoints.get(name),
+                                  fit_lids=name == 'Face' and not reference)
         raw.extend(data)
     if len(raw) > 32*1024*1024:
         raise ValueError('P35H too large')
