@@ -27,7 +27,7 @@ g++ -std=c++20 -O2 -Wall -Wextra -Werror -Wshadow -pedantic -ISource/PosadkaBake
 python3 -B Tests/StreamFitCheck.py --end Saved/NorthEnd --out "$d"
 python3 -B Tests/StreamPlants.py --end Saved/NorthEnd --out "$d"
 g++ -std=c++20 -O2 Tests/Flora.cpp -o "$d/Flora"
-"$d/Flora" Content/PosadkaData/runtime/flora.bin --json 498.62 421.78 546.95 343.33 647.23 255.15 "$d/Flora.json"
+"$d/Flora" Content/PosadkaData/runtime/flora.bin --before-stream 498.62 421.78 546.95 343.33 647.23 255.15 "$d/Flora.json"
 blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/StreamPreview.py -- "$d" --width 720 --samples 32
 python3 -B Tests/StreamPreview.py "$d"
 ```

@@ -4,6 +4,7 @@
 
 #include "PosadkaPitch.h"
 #include "PosadkaWalk.h"
+#include "PosadkaWaterFlora.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -82,7 +83,7 @@ public:
         return It==Lookup.end() ? -1 : It->second;
     }
 
-    bool Load(const std::uint8_t* Data,std::size_t Size,std::span<const Seed> Extra={})
+    bool Load(const std::uint8_t* Data,std::size_t Size,std::span<const Seed> Extra={},bool KeepStream=false)
     {
         if (!Data || Size<12 || std::memcmp(Data,"P35F",4) || Word(Data+4)!=1) return false;
         const auto N=Word(Data+8);
@@ -143,6 +144,29 @@ public:
             B.Radius=std::max(B.Radius,CullRadius(S.Type));
             ++B.Count;
         }
+        // Открытая вода MI167. Сверяем только исходные записи P35F после
+        // проверки всех блоков и добавок. На тиках поиска по маске нет.
+        if(!KeepStream)
+            for(const auto& Patch:PosadkaWaterFlora::Blocks)
+            {
+                const int Id=Next.Find(Patch.X,Patch.Y);
+                if(Id<0 || std::uint32_t(Id)>=N) continue;
+                auto& B=Next.Blocks[Id];
+                const auto* Raw=Data+12+std::size_t(Id)*(4+Payload)+4;
+                for(auto I=Patch.Begin;I<Patch.End;++I)
+                {
+                    const auto& Cell=PosadkaWaterFlora::Cells[I];
+                    const auto K=std::size_t(Cell[0])*Step;
+                    if(std::memcmp(Raw+K,Cell+1,Step)==0) B.Cells[K+4]=0;
+                }
+                B.Count=B.Radius=0;
+                for(std::size_t K=0;K<Payload;K+=Step)
+                    if(B.Cells[K+4])
+                    {
+                        ++B.Count;
+                        B.Radius=std::max(B.Radius,CullRadius(B.Cells[K+5]));
+                    }
+            }
         Lookup.swap(Next.Lookup);
         Blocks.swap(Next.Blocks);
         return true;
