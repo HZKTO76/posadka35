@@ -1,0 +1,97 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    417.5392370327853,
+    325.2302861914561,
+    0.0
+  ],
+  "basis": [
+    [
+      -0.9879397270013122,
+      -0.15483893506664503,
+      0.0
+    ],
+    [
+      -0.15483893506664503,
+      0.9879397270013122,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "end": {
+      "eye": [
+        -40.8251,
+        2.6605,
+        2.07
+      ],
+      "target": [
+        -40.3931,
+        2.0612,
+        1.93
+      ],
+      "lens_mm": 34.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "eb71a5c994607438ef62f7965ddcbb43f1ff8e1cbc0ccefd34c0ccb15adc1688",
+      "after_rgb": "cc4b320dc7ea5ce10b2ee24b88e23857710ea0f22f2e3c3e0626880c793325d8"
+    },
+    "trackbed": {
+      "eye": [
+        -41.9823,
+        2.6816,
+        2.21
+      ],
+      "target": [
+        -37.1191,
+        2.0064,
+        1.94
+      ],
+      "lens_mm": 31.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "bdb31ad8bef3f56f1d3979745cad5edee1dcefb73e561899ec6e06c23097d77d",
+      "after_rgb": "404cb099ae33d801bb56eb2f60f3c90440b7c735cd1e2f0ab2efad663c46190c"
+    }
+  },
+  "triangles": 259951,
+  "grass_limit_m": 0,
+  "tree_limit_m": 80.0,
+  "width": 896,
+  "samples": 48,
+  "seed": 205,
+  "sky": "Nishita 31 degrees, rotation 222, strength 0.325",
+  "sun": [
+    -0.53,
+    0.87,
+    -0.67
+  ],
+  "sun_strength": 3.9,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.22,
+  "sun_angle": 1.8,
+  "sun_rgb": [
+    1.0,
+    0.908,
+    0.81
+  ],
+  "sites_sha256": "ceff3c12bdbab821ca77edbf28ca2caf82e384c5a009de7d1515dfc9dcf84b65",
+  "before": {
+    "detail_39": {
+      "sha256": "0c62baa468372e0771698fd104a1404ca0bcf1e4b4a91724bb4e9e887be2f24c",
+      "instances": 1,
+      "triangles": 91912
+    }
+  },
+  "after": {
+    "detail_39": {
+      "sha256": "c5491dc782c81a89a05067322e46b965a2a09cfeaac4be1e017eafdfba76dd9f",
+      "instances": 1,
+      "triangles": 112960
+    }
+  },
+  "triangles_after": 280999
+}

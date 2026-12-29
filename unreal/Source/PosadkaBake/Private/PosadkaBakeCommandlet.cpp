@@ -19,6 +19,7 @@
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35Platform.h"
+#include "P35SleeperEnds.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -520,6 +521,7 @@ static bool Bake(const FString& File,int32& SplitCount)
     NorthEnd::Storage EndStorage;
     const std::string TileName=TCHAR_TO_UTF8(*Name);
     KharovskStation::Storage StationStorage;
+    SleeperEnds::Storage SleeperStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
     KharovskLocomotive::Storage LocomotiveStorage;
     const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
@@ -548,6 +550,8 @@ static bool Bake(const FString& File,int32& SplitCount)
             Prepared=NorthEnd::Prepare(TileName,MainData,PairData,Sections,EndStorage);
         else
             Prepared=Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage);
+        if (Prepared && TileName=="detail_39")
+            Prepared=SleeperEnds::Prepare(TileName,Sections,SleeperStorage);
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
