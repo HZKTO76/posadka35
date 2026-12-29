@@ -1,0 +1,80 @@
+{
+  "files_per_export": 16,
+  "verified_manifests": 6,
+  "identical_face_maps": [
+    "kasper/face.png",
+    "kasper/face_n.png",
+    "kasper/face_r.png"
+  ],
+  "identical_seated_payload_bytes": 2392400,
+  "consistent_arm_vertices": 3581,
+  "outfits": {
+    "kasper": {
+      "bytes": 21309984,
+      "arms": {
+        "vertices": 3581,
+        "moved": 3087,
+        "max_translation_mm": 116.56115769313202,
+        "normals_changed": 3135,
+        "tangents_changed": 3135
+      },
+      "changed_pixels": {
+        "body.png": {
+          "right": 1504,
+          "left": 1510
+        },
+        "body_n.png": {
+          "right": 1491,
+          "left": 1502
+        }
+      }
+    },
+    "kasper_melange": {
+      "bytes": 19809576,
+      "arms": {
+        "vertices": 3581,
+        "moved": 3087,
+        "max_translation_mm": 116.56115769313202,
+        "normals_changed": 3135,
+        "tangents_changed": 3135
+      },
+      "changed_pixels": {
+        "body.png": {
+          "right": 1504,
+          "left": 1510
+        },
+        "body_n.png": {
+          "right": 1491,
+          "left": 1502
+        }
+      }
+    },
+    "kasper_ramen": {
+      "bytes": 20929788,
+      "arms": {
+        "vertices": 3581,
+        "moved": 3087,
+        "max_translation_mm": 116.56115769313202,
+        "normals_changed": 3135,
+        "tangents_changed": 3135
+      },
+      "bracelet": {
+        "vertices": 9280,
+        "moved": 9280,
+        "max_translation_mm": 13.373086621920356,
+        "normals_changed": 9280,
+        "tangents_changed": 9280
+      },
+      "changed_pixels": {
+        "body.png": {
+          "right": 1504,
+          "left": 1510
+        },
+        "body_n.png": {
+          "right": 1491,
+          "left": 1502
+        }
+      }
+    }
+  }
+}
