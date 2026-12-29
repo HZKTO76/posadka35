@@ -47,6 +47,9 @@ parser.add_argument('--spruce-bark',type=Path,help='Revised Near spruce P35M fil
 parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the branch collars in --spruce-meshes')
 parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and streamed terrain near the spruces')
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
+parser.add_argument('--stadium',type=Path,help='Existing forest sites and shrubs for the stadium cameras')
+parser.add_argument('--stadium-clear',type=Path,help='CSV for the stadium clearance paired comparison')
+parser.add_argument('--stadium-meshes',type=Path,help='Override P35M files for a fixed cleared stadium comparison')
 parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
 parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fence15','fence34','shed99','bench5'),help='Compare tree placements at a roof or in a yard')
 parser.add_argument('--fences',type=Path,help='Use Before/After MI79 exports for a fence15 or fence34 comparison')
@@ -67,6 +70,12 @@ if args.north_end and (not args.soil or args.instances!=90.):
 if args.grass_sites and (not args.soil or args.north_end or args.tree_clear or not args.tree_cells):
     parser.error('D1 grass comparison needs --soil and --tree-cells, without --north-end or --tree-clear')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
+if args.stadium:
+    if not args.soil or not args.stadium_clear or not args.tree_cells or args.tree_clear or args.grass_sites or args.north_end:
+        parser.error('--stadium needs --stadium-clear, --tree-cells and --soil as a separate comparison')
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    import StadiumPreview
+    tip=np.array(StadiumPreview.ORIGIN)
 moves={}
 panel=None
 if args.fastener_only and (not args.fences or args.tree_clear!='fence15' or args.soil!='After'):
@@ -117,7 +126,7 @@ fixed={}
 if args.edge:
     if args.spruce or args.stand_only:parser.error('--edge is a separate pair of scenes')
     fixed,shifts=shifts,placements(args.edge,[('nature_9',i) for i in (69,100,104)])
-if args.north_end or (args.tree_clear and args.tree_clear!='north'):
+if args.stadium or args.north_end or (args.tree_clear and args.tree_clear!='north'):
     # The six earlier relocations are outside these views.
     if any(np.linalg.norm(p[:2]-tip[:2])<=args.instances for p in (*fixed.values(),*shifts.values())):
         raise ValueError('check distance to the six earlier tree movements')
@@ -269,7 +278,10 @@ if args.grass_sites:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from ForestCells import coordinates
     tree_sites=coordinates(args.grass_sites)
+if args.stadium:
+    stadium=StadiumPreview.load(args,W,D,place,vegetation)
 for j,tile in enumerate(W['tiles']):
+    if args.stadium:break
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:
         # Terrain at this garden fence is exported two tiles away.
@@ -328,7 +340,7 @@ for j,tile in enumerate(W['tiles']):
 for key,vals in foliage.items():
     b=np.asarray(vals)
     place(vegetation(key),b[:,:3],b[:,3],b[:,4:])
-if args.soil:
+if args.soil and not args.stadium:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
     centers=[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None
@@ -402,7 +414,9 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
             for item in objects:item.location=((q-p)@rot).tolist()
     if diagnostics:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
-        if args.soil:
+        if args.stadium:
+            StadiumPreview.render(manifest,out,scene,obj,mats,args,D,M,stadium)
+        elif args.soil:
             if args.tree_clear:
                 from TreePreview import render
                 manifest.update(site=args.tree_clear,relocated=relocated)

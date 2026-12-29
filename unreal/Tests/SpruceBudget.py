@@ -27,8 +27,9 @@ def rows(path):
 
 
 def forest(edge=None,sites=None):
-    from ForestCells import coordinates
+    from ForestCells import coordinates,pitch_keys
     resolved = coordinates(sites)
+    skip_pitch = pitch_keys(resolved)
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     skip = {(r['tile'],r['mesh'],int(r['instance'])) for r in rows(DOCS/'Bend/Plants.csv') if r['skip']=='1'}
     moved = {(r['tree'],int(r['instance'])):[float(r[k]) for k in ('root_x','root_y','root_z')]
@@ -46,7 +47,7 @@ def forest(edge=None,sites=None):
             if name not in NAMES:
                 continue
             for k,(x,y,z,yaw,scale) in enumerate(group['instances']):
-                if (tile['deco'],name,k) in skip:
+                if (tile['deco'],name,k) in skip or (tile['deco'],name,k) in skip_pitch:
                     continue
                 p = np.array((x,y,z))*.01
                 if tile['deco']=='detail_96':
@@ -54,7 +55,7 @@ def forest(edge=None,sites=None):
                 if resolved:
                     p = resolved[tile['deco'] or f'tile_{tile_id}',name,k]
                 instances.append([*p,math.radians(yaw),scale,tile_id,NAMES.index(name)])
-    if len(instances)!=31862 or len(moved)!=(6 if edge else 3):
+    if len(instances)!=(31857 if skip_pitch else 31862) or len(moved)!=(6 if edge else 3):
         raise ValueError('check tree count, moved roots and excluded instances')
     tiles = np.array([t['center'][:2] for t in world['tiles']])*.01
     return np.array(instances),tiles

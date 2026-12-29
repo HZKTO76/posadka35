@@ -11,13 +11,14 @@ import subprocess
 import sys
 
 import numpy as np
-from ForestCells import WORLD,coordinates
+from ForestCells import WORLD,coordinates,pitch_keys
 from NorthPlants import DATA,EXPECTED,parts,check
 from TreeRoofs import geometry
 
 exe,path,out=map(Path,sys.argv[1:])
 out.mkdir(exist_ok=True,parents=True)
 sites=coordinates(path)
+skip=pitch_keys(sites)
 world=json.loads(WORLD.read_bytes())
 near=Path('Saved/SpruceCollar/Final/Near')
 radius={i:max(np.linalg.norm(geometry(near,f'nature_{i}',s)[1][:,:,:2],axis=2).max()
@@ -35,7 +36,7 @@ for j,t in enumerate(world['tiles']):
     for g in t['foliage']:
         m=g['mesh']
         kind=int(m[7:])
-        keep=[(k,r) for k,r in enumerate(g['instances']) if deco!='detail_96' or (m,k) not in EXPECTED]
+        keep=[(k,r) for k,r in enumerate(g['instances']) if (deco,m,k) not in skip and (deco!='detail_96' or (m,k) not in EXPECTED)]
         check(bool(keep),'empty group')
         if not g['trunk']:
             models|=1<<kind

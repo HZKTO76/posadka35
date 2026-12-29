@@ -84,8 +84,9 @@ def run(args):
         print('All post-Bake vertices buffered by',args.wpo,'m after placement changes')
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     lines = list(segments(world))
-    from ForestCells import coordinates
+    from ForestCells import coordinates,pitch_keys
     sites = coordinates(args.sites)
+    omitted = pitch_keys(sites)
     moved = positions(args.after)
     file = args.out or args.folder/'Clearance.csv'
     edge = replacements(world,file.parent)
@@ -121,6 +122,7 @@ def run(args):
         dest = edge.get((name,i),root) if tile=='detail_96' else root
         # Preserve the three historical edge tests. Any other relocation
         # uses the current site in both passes, including the traffic bounds.
+        if (tile,name,i) in omitted: continue
         if sites and trunk:
             current = np.array(sites[tile,name,i])
             if tile=='detail_96' and (name,i) in edge:
@@ -134,7 +136,7 @@ def run(args):
     trunks = np.array(trunks)
     all_roots = np.array([obj[3][:2] for obj in trees])
     max_r = max(np.linalg.norm(mesh[:,:,:2],axis=2).max() for mesh in meshes.values())
-    check(len(trees)==31862 and max_r*max(t[-1] for t in trees)<8.,'review spruce bounds')
+    check(len(trees)==(31857 if omitted else 31862) and max_r*max(t[-1] for t in trees)<8.,'review spruce bounds')
     chosen = neighbourhood.query(all_roots)[0]<=15.
     destinations = np.array([obj[4][:2] for obj in trees])
     changed = np.flatnonzero((destinations!=all_roots).any(1))

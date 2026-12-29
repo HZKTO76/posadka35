@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from StationSash import read
-from ForestCells import coordinates
+from ForestCells import coordinates,pitch_keys
 from NorthPlants import DATA, EXPECTED, check, parts, write
 from NorthLaneSupport import surface
 from NorthContinuation import sources, segments
@@ -31,6 +31,7 @@ def hash01(i,j,k):
 def moved_trees(world,path):
     # Full post-placement transform table, including NorthCanopy and TreeMoves.
     moved = coordinates(path)
+    omitted = pitch_keys(moved)
     roots,centres = [],[]
     for j,t in enumerate(world['tiles']):
         for g in t['foliage']:
@@ -38,6 +39,7 @@ def moved_trees(world,path):
             for i,(x,y,z,_,scale) in enumerate(g['instances']):
                 if t['deco']=='detail_96' and (name,i) in EXPECTED:
                     continue
+                if (t['deco'],name,i) in omitted: continue
                 if g['trunk']:
                     x,y,z = moved[t['deco'] or f'tile_{j}',name,i]
                 else:

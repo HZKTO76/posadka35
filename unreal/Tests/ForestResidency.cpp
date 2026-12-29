@@ -48,7 +48,7 @@ int main()
             }
         }
     }
-    if(Total!=50901) return 4;
+    if(Total!=50878 && Total!=50901) return 4;
     double X,Y,U,V,Arm,Fov,A=0.,B=0.;
     int Begin,Force;
     while(std::cin>>Begin>>Force>>X>>Y>>U>>V>>Arm>>Fov)
