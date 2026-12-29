@@ -1,4 +1,5 @@
 #include "PosadkaKasper.h"
+#include "PosadkaKasperBlink.h"
 #include "PosadkaRigStreams.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -83,7 +84,7 @@ void APosadkaKasper::Tick(float DeltaSeconds)
         State.Eyes.Send(Portrait,PosadkaRig::Eyes,Parts[PosadkaRig::Eyes],Bones,0,false);
         FMemory::Memcpy(State.EyeTransforms,Bones+25*12,sizeof(State.EyeTransforms));
     }
-    const float Closed=PosadkaRig::Blink(State.Seconds);
+    const float Closed=PosadkaKasper::Blink(State.Seconds);
     if(Closed!=State.Closed)
     {
         State.Face.Send(Portrait,PosadkaRig::Face,Parts[PosadkaRig::Face],nullptr,Closed,false);
