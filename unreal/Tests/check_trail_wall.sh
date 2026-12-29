@@ -38,7 +38,8 @@ flex=$d/after-flex
 "$d/order" "$flex" --trail > "$d/order.csv"
 python3 Tests/CasingWrap.py "$flex" "$d/after" --trail > "$d/wrap.csv"
 python3 Tests/TrailDepth.py "$d/after-cut" "$d/guard.csv" --before "$d/before-cut" \
-    --out "$d/depth.csv" --details "$d/hits.csv" --check --limit-mm .035
+    --out "$d/depth.csv" --details "$d/hits.csv" --check --limit-mm .001
+python3 Tests/TrailMarks.py "$d/after-cut" "$d/guard.csv" --check > "$d/marks.csv"
 python3 Tests/TrailPose.py "$d/guard.csv" "$d/before-cut" "$d/after-cut" "$d/view"
 python3 Tests/TrailSeam.py "$flex" "$d/after" --sweep > "$d/seam.csv"
 git show 899857c:unreal/Content/Python/make_materials.py > "$d/rebound.py"

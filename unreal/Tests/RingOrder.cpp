@@ -41,8 +41,8 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
             const double Span=std::max({(A.P-B.P).Length(),(A.P-C.P).Length(),(B.P-C.P).Length()});
 
             const double RA=std::hypot(A.P.X,A.P.Z),RB=std::hypot(B.P.X,B.P.Z),RC=std::hypot(C.P.X,C.P.Z);
-            const bool Ring=Slope && Span>2.9 && (!Trail || std::max({RA,RB,RC})<23.1);
-            const bool Mark=!Trail && Slope && Span>1.18 && Span<1.9 && std::min({RA,RB,RC})>24. &&
+            const bool Ring=Slope && Span>2.9;
+            const bool Mark=Slope && Span>1.18 && Span<1.9 && std::min({RA,RB,RC})>24. &&
                 std::max({RA,RB,RC})>25.28;
             const bool Glyph=!Trail && Slope && Span>.65 && std::min({RA,RB,RC})>20.1 &&
                 std::max({RA,RB,RC})<22.5 && std::abs(A.P.X)<.46*RA &&
@@ -54,7 +54,7 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
         }
         if (Trail)
         {
-            if (Rings!=48*4) throw std::runtime_error("unexpected MT pattern");
+            if (Rings!=3*48*4 || Marks!=12*13*4) throw std::runtime_error("unexpected MT pattern");
         }
         else if (Rings!=3*48*4 || Marks!=12*13*4 || Letters!=53*4) throw std::runtime_error("unexpected Samara pattern");
     }
