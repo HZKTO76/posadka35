@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From unreal/. RENDER=1 adds fourteen pairs from identical Cycles cameras.
+# From unreal/. RENDER=1 adds fifteen pairs from identical Cycles cameras.
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${KASPER_TMP:-Saved}"
@@ -35,4 +35,12 @@ if [[ ${RENDER:-0} == 1 ]]; then
         render "$d/Close/$name" --hem
     done
     python3 Tests/KasperHemScan.py "$d" --pairs
+    # Additional view from the original arm pose through both changes.
+    mkdir -p "$d/old"
+    git archive 3947293d1093eb26646a4606f7315fc1eaa74eab Content/Python/Kasper | tar -xf - -C "$d/old"
+    python3 "$d/old/Content/Python/Kasper/KasperBake.py" --ramen --out "$d/First"
+    python3 Tests/KasperOutfit.py "$d/First" "$d/Standing" --outfit ramen
+    "$d/Kasper" "$d/Standing/runtime/kasper.rig" "$d/Standing"
+    render "$d/Standing" --views torso
+    python3 Tests/KasperBoard.py "$d/Standing" "$d/After" "$d/Report/Standing" --fit standing
 fi

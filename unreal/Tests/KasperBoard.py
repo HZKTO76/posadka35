@@ -61,7 +61,7 @@ def report(left, right, out, fit=None):
         captions = ('ДО     /     2d291b3', 'ПОСЛЕ     /     Нормали век')
         if fit == 'eye-detail':
             captions = ('ДО     /     ebee794', 'ПОСЛЕ     /     Ресницы и поверхность глаза')
-    elif fit in ('ramen', 'hands', 'detail', 'lift', 'waist'):
+    elif fit in ('ramen', 'hands', 'detail', 'lift', 'waist', 'standing'):
         labels = dict(torso='Поза стоя', print='Принт на футболке', bracelet='Браслет',
                       plaid='Рисунок брюк', cuff='Рукав', turn='Три четверти', back='Со спины',
                       full='В полный рост', night='Ночной свет', bay='Свет мастерской')
@@ -76,6 +76,9 @@ def report(left, right, out, fit=None):
                           flank='Боковой шов', crease='Кожа и складки')
         if fit in ('lift', 'waist'):
             captions = ('ДО     /     85e06e0', 'ПОСЛЕ     /     Подгиб и пояс')
+        if fit == 'standing':
+            labels = dict(torso='Руки и посадка футболки')
+            captions = ('ДО     /     3947293', 'ПОСЛЕ     /     3bdcd1d')
     elif fit == 'crown':
         labels = dict(aligned='Дневной портрет', fringe='Пробор и чёлка', crown='Вид сверху',
                       side='У виска', angle='Три четверти', profile='Профиль', rear='Затылок',
@@ -192,7 +195,7 @@ def report(left, right, out, fit=None):
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
                    'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids', 'eye-detail',
-                   'profile-red', 'profile-grey', 'crown', 'ramen', 'hands', 'detail', 'lift', 'waist'):
+                   'profile-red', 'profile-grey', 'crown', 'ramen', 'hands', 'detail', 'lift', 'waist', 'standing'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -223,5 +226,5 @@ if __name__ == '__main__':
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
                                           'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
                                           'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids',
-                                          'profile-red', 'profile-grey', 'crown', 'ramen', 'hands', 'detail', 'lift', 'waist'])
+                                          'profile-red', 'profile-grey', 'crown', 'ramen', 'hands', 'detail', 'lift', 'waist', 'standing'])
     report(**vars(parser.parse_args()))
