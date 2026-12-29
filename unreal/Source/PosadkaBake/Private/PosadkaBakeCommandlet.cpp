@@ -22,6 +22,7 @@
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
 #include "P35Catenary.h"
+#include "P35StationTruss.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -570,6 +571,12 @@ static bool Bake(const FString& File,int32& SplitCount)
     if (TileName=="detail_39" && !Catenary::Prepare(TileName,Sections,WireStorage))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: review overhead anchors on the station portals"),*Name);
+        return false;
+    }
+    // The truss reuses the beam slots and the MI71 buffer owning the overhead wire.
+    if (TileName=="detail_39" && !StationTruss::Prepare(TileName,Sections,WireStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the five station crossbeams"),*Name);
         return false;
     }
     Platform::Storage DeckStorage;

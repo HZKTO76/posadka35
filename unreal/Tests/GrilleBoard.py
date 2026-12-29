@@ -14,6 +14,9 @@ def render(mode,close,root=ROOT,cab_delta=None):
         'Cab': ('Before','After',{'city_18':cab_delta},
                 ('Форма кабины до доработки','Окна, стенки и крыша кабины')),
         'Platform': ('Before','After',{'city_39':2620},('Разметка над поверхностью','Бетонные плиты и полоса по бетону')),
+        'Truss': ('WiresNew','TrussNew',{'detail_39':14700},('Сплошная балка','Решётчатая ферма и опоры подвески')),
+        'Station': ('StationBase','StationFinish',{'city_39':30692,'detail_39':60484},
+                    ('Исходная станция','Перрон, пути и контактная сеть')),
         'Wires': ('WiresOld','WiresNew',{'detail_39':14880},('Рамы над путями','Контактная сеть и изоляторы')),
         'Rail': ('OldRail','NewRail',{'city_39':28072,'detail_39':9856},('Прямые стенки','Шейка, подошва и клеммы')),
         'Sleeper': ('TiesOld','TiesNew',{'detail_39':21048},('Открытые торцы','Торцы, фаски и опора на балласт')),
@@ -74,6 +77,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'monument':'Вид со стороны сцепки', 'gardens':'Сквер у дома № 9',
               'deck':'Кромка у пути', 'fascia':'Торец и поперечный шов',
               'line':'Вдоль перрона', 'edge':'Общий вид со стороны путей',
+              'square39':'Вид со стороны путей','passenger':'Вдоль платформы','tiebeam':'Ригель и подвеска',
               'suspension':'Подвеска над путями','shedrings':'Изолятор и зажимы','concourse':'Со стороны путей',
               'shoe':'Прижим у подкладки','web':'Шейка рельса','cross':'Путь у платформы','seats':'Опора рельса',
               'end':'Поперечный срез', 'trackbed':'Продольный вид',
@@ -102,6 +106,10 @@ def render(mode,close,root=ROOT,cab_delta=None):
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
         if mode=='Platform':
             heading = 'Харовская   /   Пассажирская платформа'
+        if mode=='Truss':
+            heading = 'Харовская   /   Стальные фермы'
+        if mode=='Station':
+            heading = 'Станция Харовская   /   Сравнение пяти этапов'
         if mode=='Wires':
             heading = 'Харовская   /   Контактная сеть'
         if mode=='Rail':
@@ -141,7 +149,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Platform','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')
