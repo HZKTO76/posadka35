@@ -443,8 +443,11 @@ float wallY = abs(LocalCM.y)-InkCM;
 // The tread-to-shoulder height difference is in world cm. Blend back
 // to the existing cambered seat when it takes the load on one side.
 float flatSupport = 1.-smoothstep(.4,.65,10.23*abs(road.N.y));
+// Use the weaker support of the two openings, independently of hit order.
+// The local creases below still have their own individual amplitudes.
+float widest = max(TearAmount,SecondTearAmount);
 road.StampBand = (road.Heel && road.Trail) ?
-    smoothstep(8.24,8.68,wallY)*smoothstep(.9,1.,TearAmount)*flatSupport : 0.;
+    smoothstep(8.24,8.68,wallY)*smoothstep(.9,1.,widest)*flatSupport : 0.;
 float2 vertical = road.Axis(UpAxis,PatchHeel).xz;
 float2 down = -vertical*rsqrt(max(1.e-6,dot(vertical,vertical)));
 float bottom = dot(LocalCM.xz,down);
@@ -472,7 +475,7 @@ if (road.Heel && !lugVertex && PatchWeight > 0.)
     float bevel = clamp(ramp,0.,4.) + sign(2.-ramp)*0.0875*edge*edge;
     // A partially torn carcass still carries the shoulder. As the
     // split opens, hand over to the inclined seat or the MT stamp band.
-    float support = lerp(1.,road.Trail ? 0. : flatSupport,smoothstep(.65,1.,TearAmount));
+    float support = lerp(1.,road.Trail ? 0. : flatSupport,smoothstep(.65,1.,widest));
     relief += .006*support*smoothstep(0.,.25,PatchWeight)*smoothstep(7.,8.3,wallY)*bevel;
 }
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
@@ -504,13 +507,13 @@ if (road.StampBand > 0. && PatchWeight > 0. && !lugVertex)
 // Fade out before the fully parted casing rolls onto its outer edge.
 // Keep the section through the axle at its original height.
 if (PatchHeel > .5)
-    push += .002*(1.-smoothstep(.65,1.,TearAmount))*smoothstep(0.,3.,riseCM)
+    push += .002*(1.-smoothstep(.65,1.,widest))*smoothstep(0.,3.,riseCM)
           * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
 // Across the Samara tread a fully split casing can lose its last
 // radial slope during the transition from free fall to the road.
 // Keep only a small taper, away from the axis and the stamped wall.
 if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
-    TearAmount >= 1. && radius > 27.5 && wallY < 7.25)
+    widest >= 1. && radius > 27.5 && wallY < 7.25)
 {
     float treadFloor = floorCM*length(road.N.xz);
     float depth = treadFloor+10.23*abs(road.N.y)-road.Height;
