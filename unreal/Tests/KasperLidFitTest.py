@@ -6,6 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 import KasperBake
+import KasperHead
 import KasperLidFit
 from KasperLidScan import decode, deltas, envelope, _min_cubic
 
@@ -45,6 +46,14 @@ class LidFitTest(unittest.TestCase):
         with patch.object(KasperLidFit, 'fit', side_effect=AssertionError):
             raw, _, _, _ = KasperBake.assemble(Path('../ppl'), True)
         self.assertEqual(len(decode(raw)['Face'][0]), 18322)
+
+    def test_input_topology(self):
+        # An inconsistent closed mesh must fail before generating any copies.
+        head = KasperHead.decode('../ppl/kasper_cine.json')
+        head['colors'] = np.zeros((len(head['positions']), 4), dtype='u1')
+        closed = dict(head, triangles=head['triangles'][::-1])
+        with self.assertRaisesRegex(ValueError, 'Inconsistent eyelid topology'):
+            KasperBake.pack('Face', head, closed, fit_lids=True)
 
     def test_near_pole(self):
         n, t, _ = np.eye(3)

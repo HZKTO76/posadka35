@@ -98,14 +98,16 @@ def pack(name, part, closed=None, *, fit_lids=False):
         vertices[key] = part[key]
     if not np.all(vertices['weights'].sum(axis=1) == 255):
         raise ValueError(name+' skin')
+    if closed and not np.array_equal(tri, closed['triangles']):
+        raise ValueError('Inconsistent eyelid topology')
     if fit_lids:
         import KasperLidFit
         vertices, tri, closed = KasperLidFit.fit(vertices, tri, closed, part['eyes']['centers'])
         n = len(vertices)
+        if n > 160000:
+            raise ValueError('Face too large after eyelid split')
     keys = np.zeros(0, dtype=KEY)
     if closed:
-        if not np.array_equal(tri, closed['triangles']):
-            raise ValueError('Inconsistent eyelid topology')
         dp = closed['positions']-vertices['p']
         dn = closed['normals']-vertices['n']
         ids = np.flatnonzero((dp != 0).any(axis=1) | (dn != 0).any(axis=1))
