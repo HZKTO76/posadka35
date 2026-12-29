@@ -52,6 +52,7 @@ parser.add_argument('--tree-clear',choices=('north','birch','block','herzen','fe
 parser.add_argument('--fences',type=Path,help='Use Before/After MI79 exports for a fence15 or fence34 comparison')
 parser.add_argument('--fastener-only',action='store_true',help='Render the reference washer on fence15 only')
 parser.add_argument('--fence-branches',type=Path,help='Compare spruce positions at the revised fence15 or fence34 profile')
+parser.add_argument('--fence-shrubs',type=Path,help='Compare shrubs at fixed --fence-branches final positions')
 parser.add_argument('--fence-metal',type=Path,help='Directory of revised dry FenceBase and FenceNormal maps')
 parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
@@ -77,6 +78,11 @@ if args.fence_branches:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from FenceFixPreview import movements
     branches=movements(args.fence_branches,args.tree_clear)
+shrubs={}
+if args.fence_shrubs:
+    if not branches:parser.error('--fence-shrubs requires --fence-branches')
+    from FenceShrubPreview import shrubs_at
+    shrubs=shrubs_at(args.fence_shrubs,args.tree_clear)
 if args.fences:
     if args.tree_clear not in ('fence15','fence34') or not args.fence_metal:
         parser.error('--fences needs --tree-clear fence15 or fence34 and --fence-metal')
@@ -87,7 +93,7 @@ if args.tree_clear:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from TreePreview import survey
     tip,moves=survey(args.tree_clear,args.tree_moves)
-    if branches and args.tree_clear=='fence15':tip=next(iter(branches.values()))[0]
+    if branches and not shrubs and args.tree_clear=='fence15':tip=next(iter(branches.values()))[0]
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
     omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
@@ -297,6 +303,12 @@ for j,tile in enumerate(W['tiles']):
             if key in branches:
                 old,new=branches[key]
                 if not np.allclose(pos,old,rtol=0,atol=1.e-5):raise ValueError('unexpected prior spruce position')
+                if shrubs or args.soil=='After':pos=new
+                relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
+            if key in shrubs:
+                old,new=shrubs[key]
+                if group['trunk'] or not np.allclose(pos,old,rtol=0,atol=1.e-5):
+                    raise ValueError('unexpected prior shrub position')
                 if args.soil=='After':pos=new
                 relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
             if args.soil and group['trunk']:
@@ -398,7 +410,13 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
             else:from SoilPreview import render
             if branches:
                 from FenceFixPreview import render_branches
-                render_branches(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal)
+                cameras=None
+                if shrubs:
+                    from FenceShrubPreview import VIEWS
+                    cameras=VIEWS[args.tree_clear]
+                    manifest.update(shrubs_sha256=hashlib.sha256(args.fence_shrubs.read_bytes()).hexdigest(),
+                        spruces_sha256=hashlib.sha256(args.fence_branches.read_bytes()).hexdigest())
+                render_branches(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal,cameras)
             elif args.fences:
                 from FencePreview import compare
                 compare(render,manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells,args.fence_metal,args.fastener_only)
