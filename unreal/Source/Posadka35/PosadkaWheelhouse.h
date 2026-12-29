@@ -117,7 +117,7 @@ struct Wheelhouse
     // расширяет область только по касательной, не вглубь кузова.
     static bool StrikeAt(PosadkaDrive::State& D,int I,Point Hub,Point Contact,Point Normal,
                          double HalfWidth,double Speed,double Span,double Spin,double Steering,
-                         double HalfHeight=0.,StrikeAxes Axes={})
+                         double HalfHeight=0.,StrikeAxes Axes={},StrikeSupport Floor={})
     {
         if (I<0 || I>=4 || !(Speed>1.5) || D.Tyres.Overturned || D.Tyres.Bare(I)) return false;
         const Point V=Contact-Hub;
@@ -136,7 +136,7 @@ struct Wheelhouse
             Axes.DefaultTangent(Normal);
             const auto Local=[&](Point P){return Point{P.X*C+P.Y*S,P.Y*C-P.X*S,P.Z};};
             const auto Hit=SidewallBand::Intersect({X,Y,Z},{Local(Axes.Across),Local(Axes.Rise)},
-                Span,HalfHeight,Side,HalfWidth,AtRim,R);
+                Span,HalfHeight,Side,HalfWidth,AtRim,R,{Local(Floor.Up),Floor.Height});
             if (Hit.Overlap<=0.) return false;
             Angle=Hit.Angle+Spin;
             Overlap=Hit.Overlap;
