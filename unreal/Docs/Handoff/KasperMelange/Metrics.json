@@ -1,0 +1,103 @@
+{
+  "before": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 11973739
+  },
+  "after": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 12063405
+  },
+  "differences": {
+    "Body": {
+      "existing_vertices": 59810,
+      "moved": 6953,
+      "maximum_mm": 5.065664649009705
+    },
+    "Face": {
+      "existing_vertices": 18322,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Lashes": {
+      "existing_vertices": 4080,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Eyes": {
+      "existing_vertices": 4898,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Hair": {
+      "existing_vertices": 146752,
+      "moved": 90996,
+      "maximum_mm": 62.68287804995032
+    },
+    "Teeth": {
+      "existing_vertices": 4976,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Glasses": {
+      "existing_vertices": 6894,
+      "moved": 0,
+      "maximum_mm": 0.0
+    }
+  },
+  "accessories": {
+    "Body": {
+      "before": {
+        "vertices": 16416,
+        "triangles": 30368
+      },
+      "after": {
+        "vertices": 0,
+        "triangles": 0
+      }
+    },
+    "Teeth": {
+      "before": {
+        "vertices": 9938,
+        "triangles": 19872
+      },
+      "after": {
+        "vertices": 9408,
+        "triangles": 18816
+      }
+    }
+  },
+  "stubble_triangles": {
+    "before": 2088,
+    "after": 2088
+  }
+}
