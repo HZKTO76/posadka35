@@ -1,0 +1,13 @@
+version,trial,runs,first_mismatch,no_failure,front,all,wrong_steps
+before,ascending,144,144,144,0,0,4320
+before,descent,144,0,0,0,144,0
+before,flat,144,0,0,0,144,0
+before,oblique,144,126,144,0,0,3654
+before,rise,144,90,144,0,0,2610
+before,soft,144,0,144,0,0,0
+after,ascending,144,0,0,0,144,0
+after,descent,144,0,0,0,144,0
+after,flat,144,0,0,0,144,0
+after,oblique,144,0,18,60,66,0
+after,rise,144,0,54,66,24,0
+after,soft,144,0,144,0,0,0
