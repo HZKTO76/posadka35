@@ -1,0 +1,70 @@
+{
+  "camera": [
+    [
+      0.966,
+      0.365,
+      1.442
+    ],
+    [
+      0.11,
+      0.034,
+      1.45
+    ],
+    40,
+    702,
+    936
+  ],
+  "units": "Column and top in percent, openings in lower 45% of sensor in pixels",
+  "standing": {
+    "10": {
+      "top_pct": 51.412,
+      "opening_px": 0.0
+    },
+    "15": {
+      "top_pct": 48.568,
+      "opening_px": 0.0
+    },
+    "80": {
+      "top_pct": 43.663,
+      "opening_px": 0.0
+    },
+    "85": {
+      "top_pct": 44.938,
+      "opening_px": 8.451
+    },
+    "90": {
+      "top_pct": 47.017,
+      "opening_px": 58.604
+    },
+    "95": {
+      "top_pct": 49.837,
+      "opening_px": 92.473
+    }
+  },
+  "seated": {
+    "10": {
+      "top_pct": 43.253,
+      "opening_px": 0.0
+    },
+    "15": {
+      "top_pct": 42.091,
+      "opening_px": 0.0
+    },
+    "80": {
+      "top_pct": 36.185,
+      "opening_px": 0.0
+    },
+    "85": {
+      "top_pct": 36.28,
+      "opening_px": 0.0
+    },
+    "90": {
+      "top_pct": 36.916,
+      "opening_px": 0.0
+    },
+    "95": {
+      "top_pct": 37.626,
+      "opening_px": 0.0
+    }
+  }
+}
