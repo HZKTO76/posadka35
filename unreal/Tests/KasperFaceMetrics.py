@@ -64,6 +64,27 @@ def _guides(v, t):
     return v[:size], t[:last], int(len(t)-last)
 
 
+def _accessories(name, v, t):
+    # Preserve the topology comparison of the actual body and mouth.
+    # The separate pieces at the end have no vertex correspondence
+    # between different necklaces or outfits.
+    if name == 'Teeth':
+        accessory = v['uv'][:, 0] == -1.
+    else:
+        accessory = np.isin(v['colors'][:, 0], [148, 177, 103, 186])
+        x, y = (v['uv']*np.array([2240, 1136])).T
+        strap = (x > 1776) & (x < 2224) & (y > 492) & (y < 620)
+        bag = (x > 18) & (x < 390) & (y > 412) & (y < 581)
+        if not np.array_equal(accessory, strap | bag):
+            raise ValueError('Unexpected apparel UVs')
+    count = int((~accessory).sum())
+    triangles = int((t[:, 0] < count).sum())
+    if (not count or accessory[:count].any() or (t[:triangles] >= count).any()
+            or (t[triangles:] < count).any()):
+        raise ValueError('Unexpected '+name+' accessory topology')
+    return v[:count], t[:triangles], dict(vertices=len(v)-count, triangles=len(t)-triangles)
+
+
 def report(before, after):
     prev, new = packed(before), packed(after)
     ids = KasperHead.decode('../ppl/kasper_cine.json', {})['source_vertex']
@@ -73,6 +94,10 @@ def report(before, after):
     for name in prev:
         a, t = prev[name]
         b, u = new[name]
+        if name in ('Body', 'Teeth') and (len(a) != len(b) or len(t) != len(u)):
+            a, t, left = _accessories(name, a, t)
+            b, u, right = _accessories(name, b, u)
+            data.setdefault('accessories', {})[name] = dict(before=left, after=right)
         if name == 'Hair':
             a, t, old_count = _guides(a, t)
             b, u, new_count = _guides(b, u)

@@ -1,0 +1,118 @@
+{
+  "before": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 11800337
+  },
+  "after": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 11971478
+  },
+  "differences": {
+    "Body": {
+      "existing_vertices": 59810,
+      "moved": 4104,
+      "maximum_mm": 3.5947486758232117
+    },
+    "Face": {
+      "existing_vertices": 18322,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Lashes": {
+      "existing_vertices": 4080,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Eyes": {
+      "existing_vertices": 4898,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Hair": {
+      "existing_vertices": 146752,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Teeth": {
+      "existing_vertices": 4976,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Glasses": {
+      "existing_vertices": 6894,
+      "moved": 0,
+      "maximum_mm": 0.0
+    }
+  },
+  "accessories": {
+    "Body": {
+      "before": {
+        "vertices": 0,
+        "triangles": 0
+      },
+      "after": {
+        "vertices": 16416,
+        "triangles": 30368
+      }
+    },
+    "Teeth": {
+      "before": {
+        "vertices": 9912,
+        "triangles": 19824
+      },
+      "after": {
+        "vertices": 9938,
+        "triangles": 19872
+      }
+    }
+  },
+  "stubble_triangles": {
+    "before": 2090,
+    "after": 2090
+  },
+  "triangles": {
+    "strap": 20736,
+    "pouch": 9632,
+    "clothing": 113192,
+    "necklace": 18816,
+    "slider": 1056
+  },
+  "cpp_lower_bounds_mm_capped_at_2": {
+    "strap_clothing": 0.8844919598856222,
+    "strap_necklace": 2.0,
+    "pouch_clothing": 0.825223571823301,
+    "pouch_strap": 1.0564103933256206,
+    "slider_pouch": 0.20105976402669512,
+    "necklace_clothing": 0.08644131487443474
+  }
+}

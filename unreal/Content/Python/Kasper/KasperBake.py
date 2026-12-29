@@ -122,9 +122,15 @@ def textures(src, out, head, reference, garment):
         import KasperCloth
         import KasperTrousers
         import KasperShirt
+        import KasperDrape
+        import KasperWebbing
+        import KasperPouch
         body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
         body = KasperShirt.finish(garment, *body)
+        body = KasperDrape.finish(garment, *body)
         body = KasperSkin.finish(garment, *body)
+        body = KasperWebbing.finish(garment, *body)
+        body = KasperPouch.finish(garment, *body)
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
     x0, x1, y0, y1 = head['head_region']
@@ -171,10 +177,11 @@ def fit_clothes(body, head):
     import KasperShirt
     import KasperCollar
     import KasperHem
+    import KasperDrape
     body = KasperCloth.refine(KasperStance.fit(body))
     body = KasperShoes.fit(KasperTrousers.fit(body))
     body = KasperHands.fit(KasperRelax.fit(body))
-    body = KasperShirt.fit(body)
+    body = KasperDrape.fit(KasperShirt.fit(body))
     return KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
 
 
@@ -248,16 +255,22 @@ def assemble(src, reference):
     hair = merge(strands)
     specs = KasperSpecs.build(head)
     details = mouth(head)
+    clothed = body
     if not reference:
-        import KasperChain
-        chain = KasperChain.build(head, body)
+        import KasperCurb
+        import KasperSling
+        import KasperPouch
+        chain = KasperCurb.build(head, body)
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.
         chain['uv'][:, 0] = -1.
         for metal in (KasperSpecs.GOLD, KasperSpecs.SCREW):
             specs['uv'][np.all(specs['colors'] == metal, axis=1), 0] = -1.
-        details = merge([details, chain])
-    parts = [body, head, lashes, KasperEyes.build(head['eyes']),
+        webbing = KasperSling.build(body)
+        pouch, pull = KasperPouch.build(webbing)
+        details = merge([details, chain, pull])
+        clothed = merge([body, webbing, pouch])
+    parts = [clothed, head, lashes, KasperEyes.build(head['eyes']),
              hair, details, specs]
     endpoints = {'Face': lid, 'Lashes': blink}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))

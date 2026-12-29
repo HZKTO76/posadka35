@@ -1,0 +1,576 @@
+{
+  "before": {
+    "bake": {
+      "sections": {
+        "Body": {
+          "vertices": 59810,
+          "triangles": 113192,
+          "blink": 0
+        },
+        "Face": {
+          "vertices": 18322,
+          "triangles": 35776,
+          "blink": 6694
+        },
+        "Lashes": {
+          "vertices": 4080,
+          "triangles": 2720,
+          "blink": 4080
+        },
+        "Eyes": {
+          "vertices": 4898,
+          "triangles": 9648,
+          "blink": 0
+        },
+        "Hair": {
+          "vertices": 153022,
+          "triangles": 105404,
+          "blink": 0
+        },
+        "Teeth": {
+          "vertices": 14888,
+          "triangles": 27392,
+          "blink": 0
+        },
+        "Glasses": {
+          "vertices": 6894,
+          "triangles": 13720,
+          "blink": 0
+        }
+      },
+      "inputs": {
+        "kasper.json": "bbebec140cf269ce54372ef42a5fb5670c493bd1c497e90a63eb80567934f82b",
+        "kasper_cine.json": "10b8b6e847ca0e1b9631ec2877f93bc873be3c8d4456bf79b39979f37d7e2271",
+        "kasper_fc.webp": "17d72f183d79e8be7c69d1acb2aef8e0db19fe7d888d295349f692a65ff92c00",
+        "kasper_fn.webp": "96eadb87681b429a8532f91c2e70489366cd990eae28d4d370ed54479ac0d53e",
+        "kasper_fr.webp": "1afa006e5bd656824d3bd70611961f50f125df4c2ab6e214d464c61c982e9190",
+        "kasper_fw.webp": "401117e84bb8f3608bfb774df471d906b705822ff71be51371eb5c2a8430f24a",
+        "kasper_hc.webp": "7dab916396704138dd54cd87aceb884d4b26ad9dcd7ed24e2746e9ece5bc70c3",
+        "kasperc.webp": "fa46956d5f5440c0b64827f43c7804f0ce410b6e89f9493100de5aeba33037b5",
+        "kaspern.webp": "aacde3624421b6d9314388de5d6b796c18da955c82b90b30909731c048596b3e"
+      },
+      "outputs": {
+        "kasper/body.png": "30b848a6aa1b1d3507210815aae47fd4b26a64fdeeded07265b501d7cf5a16e5",
+        "kasper/body_n.png": "be7f2edca5165dfc247f4931989be0acfe524516a888ea84091fd74d8836b894",
+        "kasper/face.png": "7ba73d2c07ab17ee3322f78cd08842f681e867adb7d4c1458559171b5a3ad610",
+        "kasper/face_n.png": "83019b60233d0bfc7e9b672988fa170c10ba227d81c182584e242ee199805c4f",
+        "kasper/face_r.png": "981f9a4395dc1d781019c8fc4876dc50653c143d3d550f6b6044355d2ce4e53a",
+        "runtime/kasper.rig": "1882591b157e000c4f94cbbbcbf7d852b0f28c09ab3943686ba9aec9704508ff"
+      }
+    },
+    "render": {
+      "rig": "1882591b157e000c4f94cbbbcbf7d852b0f28c09ab3943686ba9aec9704508ff",
+      "maps": {
+        "body.png": "30b848a6aa1b1d3507210815aae47fd4b26a64fdeeded07265b501d7cf5a16e5",
+        "body_n.png": "be7f2edca5165dfc247f4931989be0acfe524516a888ea84091fd74d8836b894",
+        "face.png": "7ba73d2c07ab17ee3322f78cd08842f681e867adb7d4c1458559171b5a3ad610",
+        "face_n.png": "83019b60233d0bfc7e9b672988fa170c10ba227d81c182584e242ee199805c4f",
+        "face_r.png": "981f9a4395dc1d781019c8fc4876dc50653c143d3d550f6b6044355d2ce4e53a"
+      },
+      "samples": 36,
+      "seed": 151,
+      "studio": [
+        [
+          [
+            1.1,
+            -0.81,
+            1.0
+          ],
+          33,
+          [
+            1.0,
+            0.86,
+            0.73
+          ],
+          1.05
+        ],
+        [
+          [
+            1.1,
+            0.98,
+            0.24
+          ],
+          14,
+          [
+            0.73,
+            0.84,
+            1.0
+          ],
+          1.3
+        ],
+        [
+          [
+            -0.77,
+            0.47,
+            0.68
+          ],
+          32,
+          [
+            1.0,
+            0.84,
+            0.67
+          ],
+          0.76
+        ]
+      ],
+      "blender": "4.3.2",
+      "views": {
+        "portrait": {
+          "camera": [
+            [
+              1.043,
+              0.0,
+              1.596
+            ],
+            [
+              0.123,
+              0.017,
+              1.565
+            ],
+            56,
+            830,
+            780
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "3a7fa3455b4bff781e309240796f6f6f0f49b6c168163b47fedea3bfced2bf19"
+        },
+        "wear": {
+          "camera": [
+            [
+              1.54,
+              0.095,
+              1.702
+            ],
+            [
+              0.104,
+              0,
+              1.3
+            ],
+            49,
+            704,
+            854
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "51a2adb7077ab033711457c04f983c58a688131eb96533fc74ebbdbdbbb3dba2"
+        },
+        "full": {
+          "camera": [
+            [
+              3.2,
+              0.87,
+              0.995
+            ],
+            [
+              0.065,
+              0,
+              0.896
+            ],
+            57,
+            640,
+            880
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "15422be0ed9df4d3d7b01877cb97fc4d9b9c822010a8b6a2073345ce31515998"
+        },
+        "turn": {
+          "camera": [
+            [
+              1.35,
+              1.09,
+              1.482
+            ],
+            [
+              0.086,
+              0,
+              1.263
+            ],
+            54,
+            736,
+            806
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "4c31fbc9e8acc2863ecbd74da5f4ca16b6c5c7c3f4608b8521ba36552e4fd3bb"
+        },
+        "binding": {
+          "camera": [
+            [
+              0.577,
+              0.335,
+              1.563
+            ],
+            [
+              0.167,
+              0.105,
+              1.405
+            ],
+            81,
+            824,
+            614
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "c43cfa128d551e15572191c9a9eb76e3d7da3a8aaf1f529a8d51fdae755c1d9a"
+        },
+        "pouch": {
+          "camera": [
+            [
+              -0.976,
+              -0.265,
+              1.283
+            ],
+            [
+              -0.172,
+              -0.053,
+              1.204
+            ],
+            72,
+            768,
+            676
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "fb37d7764d3a322f9b6adcf3c14bbb109fd5d7e81cb40ad1bc964895aae3fa6d"
+        },
+        "neck": {
+          "camera": [
+            [
+              0.516,
+              0.341,
+              1.609
+            ],
+            [
+              0.095,
+              0.093,
+              1.508
+            ],
+            76,
+            800,
+            612
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "562cd8b8414c324a190570f61470dbed05aa013d509e5142c4b3277085474029"
+        },
+        "back": {
+          "camera": [
+            [
+              -1.53,
+              -0.54,
+              1.435
+            ],
+            [
+              0.036,
+              0,
+              1.235
+            ],
+            55,
+            712,
+            798
+          ],
+          "pose_sha": "3003f532a0c008c28a57924ac704e08beed13ddc46b0398c7c45227d19a26fd5",
+          "glasses": false,
+          "image_sha": "c8fd12683a2397badbf1762abd94ae759efaa6e104565e2cce84a7daa1ad888c"
+        }
+      }
+    },
+    "vertices": 261914,
+    "triangles": 307852,
+    "bytes": 19710856
+  },
+  "after": {
+    "bake": {
+      "sections": {
+        "Body": {
+          "vertices": 76226,
+          "triangles": 143560,
+          "blink": 0
+        },
+        "Face": {
+          "vertices": 18322,
+          "triangles": 35776,
+          "blink": 6694
+        },
+        "Lashes": {
+          "vertices": 4080,
+          "triangles": 2720,
+          "blink": 4080
+        },
+        "Eyes": {
+          "vertices": 4898,
+          "triangles": 9648,
+          "blink": 0
+        },
+        "Hair": {
+          "vertices": 153022,
+          "triangles": 105404,
+          "blink": 0
+        },
+        "Teeth": {
+          "vertices": 14914,
+          "triangles": 27440,
+          "blink": 0
+        },
+        "Glasses": {
+          "vertices": 6894,
+          "triangles": 13720,
+          "blink": 0
+        }
+      },
+      "inputs": {
+        "kasper.json": "bbebec140cf269ce54372ef42a5fb5670c493bd1c497e90a63eb80567934f82b",
+        "kasper_cine.json": "10b8b6e847ca0e1b9631ec2877f93bc873be3c8d4456bf79b39979f37d7e2271",
+        "kasper_fc.webp": "17d72f183d79e8be7c69d1acb2aef8e0db19fe7d888d295349f692a65ff92c00",
+        "kasper_fn.webp": "96eadb87681b429a8532f91c2e70489366cd990eae28d4d370ed54479ac0d53e",
+        "kasper_fr.webp": "1afa006e5bd656824d3bd70611961f50f125df4c2ab6e214d464c61c982e9190",
+        "kasper_fw.webp": "401117e84bb8f3608bfb774df471d906b705822ff71be51371eb5c2a8430f24a",
+        "kasper_hc.webp": "7dab916396704138dd54cd87aceb884d4b26ad9dcd7ed24e2746e9ece5bc70c3",
+        "kasperc.webp": "fa46956d5f5440c0b64827f43c7804f0ce410b6e89f9493100de5aeba33037b5",
+        "kaspern.webp": "aacde3624421b6d9314388de5d6b796c18da955c82b90b30909731c048596b3e"
+      },
+      "outputs": {
+        "kasper/body.png": "f0d7f6505018fcc815ab242b4887c17b03f86c12caa70d61d68818401a9cbf5e",
+        "kasper/body_n.png": "18520ab99b558266521826ceff4be3333615373a1512eaf5451697804644a4a2",
+        "kasper/face.png": "7ba73d2c07ab17ee3322f78cd08842f681e867adb7d4c1458559171b5a3ad610",
+        "kasper/face_n.png": "83019b60233d0bfc7e9b672988fa170c10ba227d81c182584e242ee199805c4f",
+        "kasper/face_r.png": "981f9a4395dc1d781019c8fc4876dc50653c143d3d550f6b6044355d2ce4e53a",
+        "runtime/kasper.rig": "359fee6c3a1ac58a86aaa0324f5a624a20b34985fef4bf62a49f6f0379820ac3"
+      }
+    },
+    "render": {
+      "rig": "359fee6c3a1ac58a86aaa0324f5a624a20b34985fef4bf62a49f6f0379820ac3",
+      "maps": {
+        "body.png": "f0d7f6505018fcc815ab242b4887c17b03f86c12caa70d61d68818401a9cbf5e",
+        "body_n.png": "18520ab99b558266521826ceff4be3333615373a1512eaf5451697804644a4a2",
+        "face.png": "7ba73d2c07ab17ee3322f78cd08842f681e867adb7d4c1458559171b5a3ad610",
+        "face_n.png": "83019b60233d0bfc7e9b672988fa170c10ba227d81c182584e242ee199805c4f",
+        "face_r.png": "981f9a4395dc1d781019c8fc4876dc50653c143d3d550f6b6044355d2ce4e53a"
+      },
+      "samples": 36,
+      "seed": 151,
+      "studio": [
+        [
+          [
+            1.1,
+            -0.81,
+            1.0
+          ],
+          33,
+          [
+            1.0,
+            0.86,
+            0.73
+          ],
+          1.05
+        ],
+        [
+          [
+            1.1,
+            0.98,
+            0.24
+          ],
+          14,
+          [
+            0.73,
+            0.84,
+            1.0
+          ],
+          1.3
+        ],
+        [
+          [
+            -0.77,
+            0.47,
+            0.68
+          ],
+          32,
+          [
+            1.0,
+            0.84,
+            0.67
+          ],
+          0.76
+        ]
+      ],
+      "blender": "4.3.2",
+      "views": {
+        "portrait": {
+          "camera": [
+            [
+              1.043,
+              0.0,
+              1.596
+            ],
+            [
+              0.123,
+              0.017,
+              1.565
+            ],
+            56,
+            830,
+            780
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "298b1763b8b9765d26f281479e04efe525f93c2dfc0c74cf7cca122a22fd41f9"
+        },
+        "wear": {
+          "camera": [
+            [
+              1.54,
+              0.095,
+              1.702
+            ],
+            [
+              0.104,
+              0,
+              1.3
+            ],
+            49,
+            704,
+            854
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "a0c790b0da96c4c89f79494dbbe80a8d60dc8f3c794b0786f9e07e38f3a0e80a"
+        },
+        "full": {
+          "camera": [
+            [
+              3.2,
+              0.87,
+              0.995
+            ],
+            [
+              0.065,
+              0,
+              0.896
+            ],
+            57,
+            640,
+            880
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "b45dd7d93a0b642f3526560290cfb8036e695abb0e341db404c1f90a5162daad"
+        },
+        "turn": {
+          "camera": [
+            [
+              1.35,
+              1.09,
+              1.482
+            ],
+            [
+              0.086,
+              0,
+              1.263
+            ],
+            54,
+            736,
+            806
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "787a2537c5e61f1691766ffc92b75b138ab5a7f983982302ba15c3e247d1ac1b"
+        },
+        "binding": {
+          "camera": [
+            [
+              0.577,
+              0.335,
+              1.563
+            ],
+            [
+              0.167,
+              0.105,
+              1.405
+            ],
+            81,
+            824,
+            614
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "988a252f33b748e8c079250a77d0b21844a9207e8674b66c094e4f83dbe2ee30"
+        },
+        "pouch": {
+          "camera": [
+            [
+              -0.976,
+              -0.265,
+              1.283
+            ],
+            [
+              -0.172,
+              -0.053,
+              1.204
+            ],
+            72,
+            768,
+            676
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "42b128c8e24e3ef7a60c5604e9ef0d982561d5cbaa9930dae7d40303bdde550d"
+        },
+        "neck": {
+          "camera": [
+            [
+              0.516,
+              0.341,
+              1.609
+            ],
+            [
+              0.095,
+              0.093,
+              1.508
+            ],
+            76,
+            800,
+            612
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "a3b0b1e1c0de7c65d940f686ae0605513ca1c3ea74ae00551062b48f55e27a68"
+        },
+        "back": {
+          "camera": [
+            [
+              -1.53,
+              -0.54,
+              1.435
+            ],
+            [
+              0.036,
+              0,
+              1.235
+            ],
+            55,
+            712,
+            798
+          ],
+          "pose_sha": "e2da446bcb1fa687b1c92d6e72b863fdb4acd609ddd0ad5f51eb4749be3ae364",
+          "glasses": false,
+          "image_sha": "04fa77911cbac70efe02bddd56a6cf16fb07d8a04328837c0f11c3cba9b784cf"
+        }
+      }
+    },
+    "vertices": 278356,
+    "triangles": 338268,
+    "bytes": 21062368
+  },
+  "boards": {
+    "portrait": "49f87523ef161d4dd97838d00731d84ce18f16d4c756bb08bbf2b6ff8725d6f2",
+    "wear": "2e34c4741926948442cc6de22cc96bb2f207759b76074298e3ccbe6f9c7686f1",
+    "turn": "866e0d2698423d0a65b7875b3532f6b9f004778851fcf0e2327ebf357de50a50",
+    "full": "d44f5896f72ef82812589f44ca9e8716a0b1e958aab86298bebed2e583e8fbac",
+    "binding": "a19b585361a29ac6d83dfc43f92cba5fead6a5877e556f0890b3d46225bb3ea0",
+    "neck": "9ae8783a464c4f4fb82fbfbc673fd343c61469317db473324e2cd141d1292ca0",
+    "back": "0e5018d8ab9a200e36c5c440d5f8d812aee420ba0fbeb945c0637cb180745e42",
+    "pouch": "cc0c1f3c5a3297eca23696b1ec497f7ff3e091da3a3d92652cc878a1788745ea"
+  }
+}
