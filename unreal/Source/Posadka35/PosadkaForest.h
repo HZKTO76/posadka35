@@ -9,6 +9,7 @@
 #include "PosadkaPitch.h"
 #include "PosadkaTreeWalk.h"
 #include "PosadkaTreeSquare.h"
+#include "PosadkaTreeBank.h"
 
 namespace PosadkaForest
 {
@@ -42,11 +43,19 @@ inline bool ClearWalk(bool North,int Species,double& X,double& Y,double& Z)
     return true;
 }
 
-inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+inline bool ClearSquare(bool North,int Species,double& X,double& Y,double& Z)
 {
     if(!ClearWalk(North,Species,X,Y,Z)) return false;
     if(Species>=5 && Species<=10)
         PosadkaTreeSquare::Place(Species,X,Y,Z);
+    return true;
+}
+
+inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+{
+    if(!ClearSquare(North,Species,X,Y,Z)) return false;
+    if(Species==0 || Species==1 || (Species>=5 && Species<=11))
+        PosadkaTreeBank::Place(Species,X,Y,Z);
     return true;
 }
 }

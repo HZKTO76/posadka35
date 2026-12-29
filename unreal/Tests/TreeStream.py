@@ -49,7 +49,7 @@ int main()
 """
 
 
-def replay(world,opt,trees,old,before_walk=False,before_square=False):
+def replay(world,opt,trees,old,before_walk=False,before_square=False,before_bank=False):
     rows = [(j,g['mesh'],i,*r) for j,t in enumerate(world['tiles']) for g in t['foliage']
             for i,r in enumerate(g['instances'])]
     north = [int(world['tiles'][r[0]]['deco']==NORTH) for r in rows]
@@ -57,7 +57,8 @@ def replay(world,opt,trees,old,before_walk=False,before_square=False):
                   for i,(_,m,_,x,y,z,*_) in enumerate(rows))
     with tempfile.TemporaryDirectory(dir=opt.out) as tmp:
         exe = Path(tmp)/'Forest.exe'
-        stage = '::ClearPitch' if before_walk else '::ClearWalk' if before_square else '::Place'
+        stage = ('::ClearPitch' if before_walk else '::ClearWalk' if before_square
+                 else '::ClearSquare' if before_bank else '::Place')
         subprocess.run([os.getenv('CXX','g++'),'-std=c++20','-O2','-Wall','-Wextra','-Werror',
                         '-ISource/Posadka35','-x','c++','-','-o',exe],
                        input=CHECK.replace("::Place",stage),text=True,check=True)
@@ -88,11 +89,18 @@ def replay(world,opt,trees,old,before_walk=False,before_square=False):
     check(before_walk or before_square or set(square)=={(15,'nature_'+str(k),i) for k,i in
           ((8,4),(10,4),(5,6),(5,10),(5,12),(5,43),(5,44),(6,15),(6,34),(9,3))},
           'unexpected square corrections')
-    requested = {**roofs,**yard,**branches,**walk,**square}
+    previous = before_walk or before_square or before_bank
+    bank = {} if previous else positions(read_moves('BankMoves.csv'))
+    stems = {k:p for k,p in bank.items() if 5<=int(k[1][7:])<=10}
+    check(previous or (len(bank)==22 and len(stems)==11 and
+          all(k in moved and np.array_equal(moved[k],p) for k,p in bank.items())),
+          'wrong bank placements')
+    requested = {**roofs,**yard,**branches,**walk,**square,**stems}
     check(len(branches)==4,'missing four branch movements')
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==48+len(walk)+len(square) and len(ids)==len(requested)==36+len(walk)+len(square),'unexpected changes')
+    check(len(rows)==84922 and len(moved)==48+len(walk)+len(square)+len(bank) and
+          len(ids)==len(requested)==36+len(walk)+len(square)+len(stems),'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
     roof_ids = [i for i in ids if trees[i][:3] in roofs]
     return applied,ids,roof_ids
@@ -138,7 +146,7 @@ def stream(world,scene,opt,trees,old,xyz,ids):
             # Quantisation of tile-local transforms to floats.
             err = abs((delta*100.).astype(np.float32).astype(float)*.01-delta).max()
             check(edge>0. and load>390.+radius[i] and hold>load and surface>0. and concurrent>0.,'stream gap')
-            reference = .06 if state=='before' and t[:3]==(66,'nature_5',37) else .05
+            reference = .06 if state=='before' and t[:3] in {(66,'nature_5',37),(110,'nature_10',41)} else .05
             check(abs(embed-reference)<.0002 and err<.00001,'root offset')
             rows.append([state,*t[:3],owners[k],edge,load,hold,surface,concurrent,
                          load-390.,err*1000.,embed])
@@ -236,7 +244,7 @@ def main():
     keep = [k for k,r in enumerate(trees) if r[:3] not in omitted]
     trees,old = [trees[k] for k in keep],old[keep]
     check(len(trees)==50878,'unexpected pitch population')
-    xyz,ids,roof_ids = replay(world,opt,trees,old,opt.before_walk,opt.before_square)
+    xyz,ids,roof_ids = replay(world,opt,trees,old,opt.before_walk,opt.before_square,opt.before_bank)
     scene = list(files(opt,world))
     baseline = roofscan(opt,scene,trees,old)
     changed = roofscan(opt,scene,trees,xyz)

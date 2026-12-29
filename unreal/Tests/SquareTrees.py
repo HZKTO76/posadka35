@@ -1,6 +1,6 @@
 """From unreal/ after RestoreData, the current spruce LODs and the fence export:
 python3 -B Tests/ForestCells.py --before-square --out Saved/Square/Before
-python3 -B Tests/ForestCells.py --out Saved/Square
+python3 -B Tests/ForestCells.py --before-bank --out Saved/Square
 python3 -B Tests/SquareTrees.py --out Saved/Square
 Replay of C++ placements, P35M geometry and OSM reference, not a UE run.
 Map data © OpenStreetMap contributors, ODbL 1.0. World XY in metres unless marked.
