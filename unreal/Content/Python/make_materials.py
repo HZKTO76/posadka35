@@ -16,6 +16,7 @@ import unreal as ue
 TEXTURES = "/Game/Posadka/Textures"
 MATERIALS = "/Game/Posadka/Materials"
 HERO = "/Game/Posadka/Hero"
+KASPER = "/Game/Posadka/Kasper"
 HERO_MAPS = {
     "Body": ("body", "body_n"),
     "Face": ("face", "face_n", "face_r"),
@@ -1895,8 +1896,8 @@ RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
 def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False,
-                    fence=False, pitch=False, kubena=False, platform=False, ballast=False):
-    folder = HERO + "/Textures" if hero else TEXTURES
+                    fence=False, pitch=False, kubena=False, platform=False, ballast=False, portrait=HERO):
+    folder = portrait + "/Textures" if hero else TEXTURES
     if ballast:
         files = [source / (name + ".png") for name in BALLAST_MAPS.values()]
     elif platform:
@@ -2236,9 +2237,9 @@ def build_rain(tools):
     save(material, stamp)
 
 
-def build_hero(kind, tools, textures):
+def build_hero(kind, tools, textures, portrait=HERO):
     name = "M_" + kind
-    path = HERO + "/" + name
+    path = portrait + "/" + name
     stamp = "hero-v3-" + kind + "".join(ASSETS.get_metadata_tag(textures[key], STAMP)
                                           for key in HERO_MAPS[kind])
     material = generated(path, ue.Material)
@@ -2247,7 +2248,7 @@ def build_hero(kind, tools, textures):
             return
         GRAPH.delete_all_material_expressions(material)
     else:
-        material = tools.create_asset(name, HERO, ue.Material, ue.MaterialFactoryNew())
+        material = tools.create_asset(name, portrait, ue.Material, ue.MaterialFactoryNew())
         if not material:
             raise RuntimeError(f"Не удалось создать {path}")
 
@@ -3776,9 +3777,13 @@ def main():
     tyres = tyre_indices(source, rows)
     tools = ue.AssetToolsHelpers.get_asset_tools()
     hero = source / "hero"
+    kasper = source / "kasper"
+    have_kasper = kasper.is_dir() and (source / "runtime/kasper.rig").is_file()
     folders = [TEXTURES, MATERIALS]
     if hero.exists():
         folders.extend([HERO, HERO + "/Textures"])
+    if have_kasper:
+        folders.extend([KASPER, KASPER + "/Textures"])
     for folder in folders:
         if not ASSETS.does_directory_exist(folder) and not ASSETS.make_directory(folder):
             raise RuntimeError(f"Не удалось создать {folder}")
@@ -3903,6 +3908,11 @@ def main():
         for kind in HERO_MAPS:
             build_hero(kind, tools, hero_textures)
         ue.log(f"POSADKA_HERO_OK materials={len(HERO_MAPS)} textures={len(hero_textures)}")
+    if have_kasper:
+        kasper_textures = import_textures(kasper, tools, hero=True, portrait=KASPER)
+        for kind in HERO_MAPS:
+            build_hero(kind, tools, kasper_textures, portrait=KASPER)
+        ue.log(f"POSADKA_KASPER_OK materials={len(HERO_MAPS)} textures={len(kasper_textures)}")
     ue.log(f"POSADKA_MATERIALS_OK materials={material_count} textures={len(textures)} instances={len(rows)}")
 
 
