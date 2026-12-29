@@ -1,4 +1,4 @@
-// Царёв в салоне и в пешем режиме. Отрисовка полностью в runtime-модуле.
+// Царёв и Утюг в салоне и в пешем режиме. Отрисовка полностью в runtime-модуле.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,6 +15,7 @@ class POSADKA35_API UPosadkaHero : public USceneComponent
 
 public:
     bool Ready() const;
+    void SetPartner(bool bEnabled);
     void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne);
     void Drive(float DeltaSeconds,float Steer);
 
@@ -25,5 +26,6 @@ private:
     void UpdatePose(float Vertical,float Steer,bool bCreate);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
+    bool bPartner=false;
     TSharedPtr<FPosadkaHeroPose> Pose;
 };
