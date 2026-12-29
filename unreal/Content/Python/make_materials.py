@@ -480,7 +480,11 @@ if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
     float bevel = clamp(ramp,0.,4.) + sign(2.-ramp)*0.0875*edge*edge;
     // A partially torn carcass still carries the shoulder. As the
     // split opens, hand over to the inclined seat or the MT stamp band.
-    float support = lerp(1.,road.Trail ? 0. : flatSupport,smoothstep(.65,1.,widest));
+    // On MT the split wall can fold flat even above the loaded
+    // shoulder. Retain up to 0.06 mm of slope through the rubber and
+    // exposed cut layers. Opposite wall and separate lugs stay put.
+    float splitWall = .25*saturate(sign(LocalCM.y)*TearSide)*smoothstep(.2,.4,10.23*abs(road.N.y));
+    float support = lerp(1.,road.Trail ? splitWall : flatSupport,smoothstep(.65,1.,widest));
     // Without a road plane a torn road tyre still rests on its folded
     // wall. Keep the thin edges of the cut apart while contact fades.
     float load = road.Heel ? smoothstep(0.,.25,PatchWeight) : 0.;

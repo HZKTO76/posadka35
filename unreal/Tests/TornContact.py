@@ -49,6 +49,7 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         else:
             stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
             mask = (wall > 7.) & ~lugs
+            support += .25*parted*(p[mask,1]*side > 0.)*smooth(.2,.4,10.23*abs(normal[1]))
         bottom = p[mask][:,[0,2]]@first
         radius = np.hypot(p[mask,0],p[mask,2])
         band = smooth(7.,8.3,wall[mask])
