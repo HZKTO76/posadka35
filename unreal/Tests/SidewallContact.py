@@ -54,6 +54,12 @@ def measure(vertices, faces, rows, shaders, model):
 
 def replay(cuts, guard, before, after, dxc, out):
     frames = read(guard)
+    # The old shader is identical, but its reference count depends on
+    # whether we are checking the original cuts or paired bevel strips.
+    samara = tuple(len(load(cuts, 3, side)[1]) for side in (-1, 1))
+    previous = {(30429, 30176): 6, (29311, 29071): 3, (28798, 28691): 3}
+    if samara not in previous:
+        raise ValueError(('unknown Samara reference meshes', samara))
     with ExitStack() as stack:
         shaders = [dispatch(stack, compile_contact(dxc, src), 65536) for src in (before, after)]
         results = []
@@ -66,7 +72,7 @@ def replay(cuts, guard, before, after, dxc, out):
         writer.writeheader()
         writer.writerows(results)
     for model in (3, 17):
-        if sum(r['old_turns'] for r in results if r['id'] == model) != {3:6,17:48}[model]:
+        if sum(r['old_turns'] for r in results if r['id'] == model) != {3:previous[samara],17:48}[model]:
             raise ValueError(('unexpected baseline wheel, material or poses',model))
         for state in ('clear', 'touchdown', 'loaded'):
             group = [r for r in results if r['id'] == model and r['state'] == state]

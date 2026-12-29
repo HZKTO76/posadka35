@@ -12,7 +12,7 @@ python3 Tests/PlaneProbe.py > "$q/plane.csv"
 python3 Tests/TyreOnset.py > "$q/after.csv"
 "${CXX:-g++}" "${flags[@]}" Tests/CordCut.cpp -o "$q/Cord"
 for name in stock_{samara,niva_trail}_tyre_{l,r}; do
-    "$q/Cord" "$input" "$q/before" 0 1 "$name" > "$q/$name-original.csv"
+    "$q/Cord" "$input" "$q/before" 0 1 "$name" --before-heel > "$q/$name-original.csv"
     "$q/Cord" "$input" "$q/cut" 0 1 "$name" --heel > "$q/$name.csv"
 done
 python3 Tests/HeelContact.py "$q" > "$q/seat.csv"

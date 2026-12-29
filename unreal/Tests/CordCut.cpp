@@ -1,5 +1,5 @@
 // Из unreal/ — c++ -std=c++20 -O3 Tests/CordCut.cpp -o Saved/Cord/CordCut
-// Saved/Cord/CordCut Saved/Cord/sources/mesh Saved/Cord/cut 0 1 [stock_samara_tyre_r [--heel]] [--second angle amount] > Saved/Cord/cut.csv
+// Saved/Cord/CordCut Saved/Cord/sources/mesh Saved/Cord/cut 0 1 [stock_samara_tyre_r [--heel|--before-heel]] [--second angle amount] > Saved/Cord/cut.csv
 // Сетка в локальных см до WPO, углы в радианах. На входе выход CordSource.
 #include "../Source/Posadka35/PosadkaTyreHeel.h"
 #include "../Source/Posadka35/PosadkaCasingMesh.h"
@@ -113,7 +113,7 @@ struct Report
     }
 };
 
-bool Process(const fs::path& Path,const fs::path& Folder,const PosadkaTyres::Casing& Cord,bool Heel)
+bool Process(const fs::path& Path,const fs::path& Folder,const PosadkaTyres::Casing& Cord,bool Support,bool Heel)
 {
     const double Angle=Cord.Angle,Amount=Cord.Tear;
     const auto Name=Path.stem().string();
@@ -137,7 +137,7 @@ bool Process(const fs::path& Path,const fs::path& Folder,const PosadkaTyres::Cas
     const double Profile=std::round((Inner+(Mod ? .39 : .2))*100.)*.01;
     PosadkaTyres::Damage Mounted;
     Mounted.SetRim(0,PosadkaFactory::Diameter(true));
-    const double Flange=Heel ? Mounted.Flange(Side>0 ? 1 : 0) : Profile;
+    const double Flange=Support ? Mounted.Flange(Side>0 ? 1 : 0) : Profile;
     Check(std::abs(Flange-Profile)<1.e-6,"incorrect fitted rim");
     const bool Ink=Mod && Parts.size()==2;
     if (Ink) Check(Parts[1].Material>=49 && Parts[1].Material<=56,"not a print slot");
@@ -152,9 +152,9 @@ bool Process(const fs::path& Path,const fs::path& Folder,const PosadkaTyres::Cas
         M.Indices.resize(S.NumIndices);
         std::memcpy(M.Indices.data(),S.Indices,sizeof(std::uint32_t)*S.NumIndices);
         Stats.Before+=S.NumIndices/3;
-        Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print,Trail) && Unchanged(M,S),"zero changed geometry");
+        Check(!Cut::Open(M,Side,Flange,Angle,0.,Stamped,Print,Trail,Support) && Unchanged(M,S),"zero changed geometry");
         const auto Start=std::clock();
-        const bool Change=Cut::OpenCasing(M,Side,Flange,Cord,Stamped,Print,Trail,Heel);
+        const bool Change=Cut::OpenCasing(M,Side,Flange,Cord,Stamped,Print,Trail,Support);
         if (!Print && Cord.SecondTear>0.) Check(Change,"failed to cut both sites");
         if (Change && Heel && !Print)
             Check(Stamped && Cut::SupportHeel(M,Side,Flange),"heel profile mismatch");
@@ -220,7 +220,10 @@ try
         Argc-=3;
     }
     const bool Heel=Argc==7 && std::string(Argv[6])=="--heel";
-    if (Heel) --Argc;
+    // Один и тот же разрез для проверки до и после SupportHeel.
+    // Так замер пятки не включает смену сетки штампа при разрезе.
+    const bool Support=Heel || (Argc==7 && std::string(Argv[6])=="--before-heel");
+    if (Support) --Argc;
     if (Argc!=5 && Argc!=6) return 2;
     const double Angle=std::stod(Argv[3]),Amount=std::stod(Argv[4]);
     if (!std::isfinite(Angle) || !(Amount>=0. && Amount<=1.)) return 2;
@@ -237,7 +240,7 @@ try
     std::sort(Paths.begin(),Paths.end());
     std::cout<<"name,side,flange,slot,print_slot,cut,ink_cut,tris_before,tris_after,lip,cord,mixed,tiny,flipped,cpu_us,perpendicular,zero\n";
     std::size_t Count=0;
-    for (const auto& P:Paths) Count+=Process(P,Argv[2],Cord,Heel);
+    for (const auto& P:Paths) Count+=Process(P,Argv[2],Cord,Support,Heel);
     std::cerr<<"CordCut files="<<Paths.size()<<" cut="<<Count<<'\n';
     return Paths.size()==(Argc==5 ? 132u : 1u) && Count==(Amount>0. ? Paths.size() : 0u) && std::cout ? 0 : 1;
 }

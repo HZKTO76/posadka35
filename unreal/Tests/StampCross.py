@@ -68,7 +68,11 @@ class Tyre:
         self.prints = (~shell & rubber & (depth > 8.) & (radius < 26.18)
                        & (u.min(1) >= -12.7901) & (u.max(1) <= -12.5999))
         self.base = shell & rubber & (depth > 5.)
-        if self.base.sum() < 7000 or self.prints.sum() < 4000:
+        # Парные скосы Самары используют меньше граней. У полной и
+        # частичной прорезей проверяем также число отдельных оттисков.
+        paired = (model == 3 and self.prints.sum() >= 3700 and
+                  len(np.unique(self.labels[self.prints])) >= 281)
+        if self.base.sum() < 7000 or (self.prints.sum() < 4000 and not paired):
             raise ValueError("incomplete stamp or shell")
 
     def deform(self, row):
