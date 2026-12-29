@@ -149,6 +149,8 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
     const auto Foot=Walker ? BodyAt(Walker,true) : Occupant{};
     const auto WeatherNow=Weather.Read();
     PosadkaPursuit::World Scene;
+    const auto Waiting=IsValid(Companion) ? BodyAt(Companion,true) : Occupant{};
+    if (IsValid(Companion)) Scene.Companion=&Waiting;
     Scene.Context=this;
     Scene.OnCamera=[](void* Context,const Pose& P)
     {
