@@ -2,6 +2,7 @@
 #include "PosadkaCar.h"
 #include "PosadkaRig.h"
 #include "PosadkaPortrait.h"
+#include "PosadkaScalp.h"
 #include "PosadkaGait.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -31,6 +32,8 @@ struct FHeroData
         // these rest vertices and blink keys with the existing gait library.
         if (!PosadkaPortrait::Fit(Data->Model))
             UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомая топология, оставлена исходная модель"));
+        else if (!PosadkaScalp::Fit(Data->Model))
+            UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомые пряди, оставлена исходная причёска"));
         Cache=Data;
         return Data;
     }
