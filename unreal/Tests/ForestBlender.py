@@ -32,6 +32,11 @@ cli.add_argument('out',type=Path)
 cli.add_argument('--width',type=int,default=1440)
 cli.add_argument('--samples',type=int,default=48)
 cli.add_argument('--threads',type=int,default=3)
+cli.add_argument('--ripple',type=Path,help='Render the water material comparison against the prior Kubena scene')
+cli.add_argument('--ripple-textures',type=Path,default=Path('Content/Python/Kubena'))
+cli.add_argument('--macro',action='store_true',help='38 mm shoreline detail from the same low eye')
+cli.add_argument('--rain',action='store_true',help='Full rain on the water material only, same Bank lighting')
+cli.add_argument('--shore',action='store_true',help='Low camera, 1.2 m above the measured bank near road 264')
 args=cli.parse_args(sys.argv[sys.argv.index('--')+1:])
 out=args.out
 spec=json.loads((out/'View.json').read_bytes())
@@ -234,19 +239,24 @@ cam.lens=18./slope
 cam.clip_start=.05
 cam.clip_end=1200.
 obj.rotation_euler=Vector(np.r_[fwd,math.tan(math.radians(spec['pitch']))]@rot).to_track_quat('-Z','Y').to_euler()
-poses={}
-for state in ('Before','After'):
-    poses[state]=[list(obj.location),list(obj.rotation_euler),cam.lens,cam.sensor_width,scene.cycles.seed]
-    for tree in added:tree.hide_render=state=='Before'
-    scene.render.filepath=str((out/(state+'.png')).resolve())
-    bpy.ops.render.render(write_still=True)
-if poses['Before']!=poses['After']:raise ValueError('camera drift')
-report={k:spec[k] for k in ('thresholds_m','road','index','eye','car','pitch','heading','fov','origin','surface','sector','distances','root_disk','registered','components','sites_sha256')}
-report.update(poses=poses,renderer='Blender Cycles '+bpy.app.version_string,source='P35M, Sites.csv and streaming reconstruction, no UE capture',meadow=len(lawn),
-    samples=args.samples,width=args.width,seed=scene.cycles.seed,ev=args.ev,geometry=total,added_triangles=added_tris,
-    caveats='390 m XY hard cutoff, approximated LOD, nearby meadow 35 m, no vehicle, WPO or weather, 42 m shadow margin',assets=sources)
-if 'water' in spec:
-    report.update(water=spec['water'],source='Blender Cycles on P35M, only change is MI167 registration, no UE capture',
-        tree_cells_sha256=hashlib.sha256(Path(spec['cells']).read_bytes()).hexdigest(),
-        meadow_sha256=hashlib.sha256((out/'Flora.json').read_bytes()).hexdigest())
-(out/'Blender.json').write_text(json.dumps(report,indent=2))
+if args.ripple:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from KubenaRipple import render
+    render(args,spec,scene,obj,mats,sources,total)
+else:
+    poses={}
+    for state in ('Before','After'):
+        poses[state]=[list(obj.location),list(obj.rotation_euler),cam.lens,cam.sensor_width,scene.cycles.seed]
+        for tree in added:tree.hide_render=state=='Before'
+        scene.render.filepath=str((out/(state+'.png')).resolve())
+        bpy.ops.render.render(write_still=True)
+    if poses['Before']!=poses['After']:raise ValueError('camera drift')
+    report={k:spec[k] for k in ('thresholds_m','road','index','eye','car','pitch','heading','fov','origin','surface','sector','distances','root_disk','registered','components','sites_sha256')}
+    report.update(poses=poses,renderer='Blender Cycles '+bpy.app.version_string,source='P35M, Sites.csv and streaming reconstruction, no UE capture',meadow=len(lawn),
+        samples=args.samples,width=args.width,seed=scene.cycles.seed,ev=args.ev,geometry=total,added_triangles=added_tris,
+        caveats='390 m XY hard cutoff, approximated LOD, nearby meadow 35 m, no vehicle, WPO or weather, 42 m shadow margin',assets=sources)
+    if 'water' in spec:
+        report.update(water=spec['water'],source='Blender Cycles on P35M, only change is MI167 registration, no UE capture',
+            tree_cells_sha256=hashlib.sha256(Path(spec['cells']).read_bytes()).hexdigest(),
+            meadow_sha256=hashlib.sha256((out/'Flora.json').read_bytes()).hexdigest())
+    (out/'Blender.json').write_text(json.dumps(report,indent=2))

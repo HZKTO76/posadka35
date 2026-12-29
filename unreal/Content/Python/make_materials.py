@@ -1103,7 +1103,8 @@ GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
                "yardBase": "YardMap", "yardNormal": "YardNormal",
                "mudBase": "MudMap", "mudNormal": "MudNormal"}
 PITCH_MAPS = {key: "Pitch" + key for key in ("GrassBase", "GrassNormal", "TrackBase", "TrackNormal", "Layout")}
-LANDSCAPE_MAPS = {"Pitch": PITCH_MAPS, "Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
+KUBENA_MAPS = {"flow": "KubenaFlow", "depth": "KubenaDepth"}
+LANDSCAPE_MAPS = {"Kubena": KUBENA_MAPS, "Pitch": PITCH_MAPS, "Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
                   "Spruce": {"base": "BaseMap"}}
 SPRUCE_MODELS = ("nature_8", "nature_9", "nature_10")
 
@@ -1892,9 +1893,11 @@ RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
 def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False,
-                    fence=False, pitch=False):
+                    fence=False, pitch=False, kubena=False):
     folder = HERO + "/Textures" if hero else TEXTURES
-    if pitch:
+    if kubena:
+        files = [source / (name + ".png") for name in KUBENA_MAPS.values()]
+    elif pitch:
         files = [source / (name + ".png") for name in PITCH_MAPS.values()]
     elif fence:
         files = [source / (name + ".png") for name in ("FenceBase", "FenceNormal")]
@@ -1910,7 +1913,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         files = [file for file in files if file.stem in required]
     if not files:
         raise FileNotFoundError(f"Нет PNG для импорта в {source}")
-    if not hero and not workshop and not fence and not pitch:
+    if not hero and not workshop and not fence and not pitch and not kubena:
         # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
         files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
     if forest:
@@ -1943,6 +1946,12 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         if name in spruce:
             preset = f"spruce-bc7-v1-{SPRUCE_CUT}-"
         data = file.read_bytes()
+        if kubena:
+            w, channels = (2048, 2) if name == "KubenaDepth" else (1024, 6)
+            if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
+                    struct.unpack_from(">IIBB", data, 16) != (w, 1024, 8, channels)):
+                raise ValueError(f"{name} — ожидается PNG {w}×1024, тип {channels}")
+            preset = "kubena-bc7-v1-"
         if pitch:
             w, h = (4096, 2048) if name == "PitchLayout" else (1024, 1024)
             channels = 2 if name.endswith("Normal") else 6
@@ -2031,6 +2040,11 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       power_of_two_mode=ue.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif kubena:
+            mode = ue.TextureAddress.TA_CLAMP if name == "KubenaDepth" else ue.TextureAddress.TA_WRAP
+            configure(texture, srgb=False, flip_green_channel=False, compression_settings=compression.TC_BC7,
+                      address_x=mode, address_y=mode, mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      do_scale_mips_for_alpha_coverage=False, lod_bias=0)
         elif pitch:
             # Pitch maps are already DirectX. RGBA layout is linear, no gamma or alpha coverage.
             mode = ue.TextureAddress.TA_CLAMP if name == "PitchLayout" else ue.TextureAddress.TA_WRAP
@@ -3322,7 +3336,7 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
     if landscape in ("Canopy", "Spruce"):
         keys = ("Roughness", "Opacity")
     scalars = {key: float(row[key.lower()]) for key in keys}
-    if row["type"] == "Glass":
+    if row["type"] == "Glass" and landscape != "Kubena":
         scalars["VehicleLens"] = float(crash and index == 5)
         scalars["Windscreen"] = float(not row["base"] and not row["normal"] and row["opacity"] == .34)
     if parent.get_name() == "M_Street":
@@ -3359,6 +3373,80 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
             raise RuntimeError(f"{name} — ошибка задания {key}={value}")
     GRAPH.update_material_instance(instance)
     save(instance, stamp)
+
+
+KUBENA = """
+// UV.x points toward -Y, UV.y toward +X in UE. Keep phase continuous across the
+// full river. Every displacement per period is an integer number of repeats.
+float phase = frac(GameSeconds / 256.);
+float2 p = UV0 * float2(1700.,1100.);
+float4 depth = Texture2DSample(KubenaDepth,KubenaDepthSampler,UV0);
+float4 swell = Texture2DSample(KubenaFlow,KubenaFlowSampler,p/12.+phase*float2(-10.,-4.));
+float4 wave = Texture2DSample(KubenaFlow,KubenaFlowSampler,float2(-p.y,p.x)/3.7+phase*float2(11.,-27.));
+float4 drop = Texture2DSample(KubenaFlow,KubenaFlowSampler,p/.94+phase*float2(87.,-95.));
+float rain = saturate(Rain);
+float2 small = wave.rg-.5;
+float2 slope = (swell.rg-.5)+.41*float2(small.y,-small.x)+.95*rain*(drop.rg-.5);
+slope *= .50*(.48+.52*depth.g);
+RiverNormal = float3(slope,sqrt(saturate(1.-dot(slope,slope))));
+RiverRough = clamp(SourceRough+.033+.032*wave.b+.032*(1.-depth.g)+rain*(.082+.045*drop.b),.06,.40);
+RiverOpacity = lerp(.49,.945,depth.r);
+return lerp(float3(.084,.069,.038),float3(.016,.038,.039),depth.r)*(.87+.26*swell.b);
+"""
+
+
+def build_kubena(source, rows, tools, weather, refresh):
+    path = source / "meshes/detail_73.p35"
+    if not path.exists():
+        return
+    if (167 not in mesh_indices(path, rows) or rows[167]["type"] != "Glass" or
+            rows[167]["roughness"] != .05 or rows[167]["opacity"] != .93):
+        raise ValueError("detail_73 — проверьте исходную воду MI_167")
+    textures = import_textures(source.parent / "Python/Kubena", tools, kubena=True)
+    row = dict(rows[167], **KUBENA_MAPS)
+    name = "M_Kubena"
+    stamp = "kubena-v1-" + hashlib.sha256(KUBENA.encode()).hexdigest()
+    parent = generated(f"{MATERIALS}/{name}", ue.Material)
+    if not parent or refresh or ASSETS.get_metadata_tag(parent, STAMP) != stamp:
+        if parent:
+            GRAPH.delete_all_material_expressions(parent)
+        else:
+            parent = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+            if not parent:
+                raise RuntimeError(f"Не удалось создать {name}")
+        configure(parent, blend_mode=ue.BlendMode.BLEND_TRANSLUCENT, two_sided=False, tangent_space_normal=True,
+                  translucency_lighting_mode=ue.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        node, connect, output, _ = graph_helpers(parent)
+        prop, channel = ue.MaterialProperty, ue.CustomMaterialOutputType
+        pins = dict(UV0=node(ue.MaterialExpressionTextureCoordinate, -1300, -760, coordinate_index=0),
+                    SourceRough=node(ue.MaterialExpressionScalarParameter, -1300, -560,
+                                     parameter_name="Roughness", default_value=.05),
+                    GameSeconds=node(ue.MaterialExpressionTime, -1300, -360),
+                    Rain=node(ue.MaterialExpressionCollectionParameter, -1300, -150,
+                              collection=weather, parameter_name="RainAmount"))
+        for i, key in enumerate(KUBENA_MAPS.values()):
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1300, 110+i*320,
+                             parameter_name=key, texture=textures[key],
+                             sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        finish = node(ue.MaterialExpressionCustom, -610, -380, description="Kubena wind, shallow water and rain",
+                      code=KUBENA, inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
+                      output_type=channel.CMOT_FLOAT3,
+                      additional_outputs=[configure(ue.CustomOutput(), output_name=k, output_type=width)
+                                          for k, width in (("RiverRough", channel.CMOT_FLOAT1),
+                                                           ("RiverOpacity", channel.CMOT_FLOAT1),
+                                                           ("RiverNormal", channel.CMOT_FLOAT3))])
+        for key, value in pins.items():
+            connect(value, finish, key)
+        output(finish, prop.MP_BASE_COLOR)
+        output(finish, prop.MP_ROUGHNESS, "RiverRough")
+        output(finish, prop.MP_NORMAL, "RiverNormal")
+        output(finish, prop.MP_OPACITY, "RiverOpacity")
+        # Water IOR 1.333, normal incidence F0 ~0.0204. UE dielectric specular = F0 / 0.08.
+        output(node(ue.MaterialExpressionConstant, -490, 360, r=.255), prop.MP_SPECULAR)
+        GRAPH.recompile_material(parent)
+        save(parent, stamp)
+    build_instance("Kubena", row, parent, textures, tools, landscape="Kubena")
+    ue.log("POSADKA_KUBENA_OK instances=1")
 
 
 PITCH = """
@@ -3632,6 +3720,7 @@ def main():
     material_count = build_set(TYPES, range(len(rows)))
     build_fence(source, rows, tools, weather, refresh)
     build_pitch(source, rows, tools, weather, refresh)
+    build_kubena(source, rows, tools, weather, refresh)
     if spruce:
         build_spruce_bark(source, rows, textures, tools, weather, refresh)
     if garage_path.exists():

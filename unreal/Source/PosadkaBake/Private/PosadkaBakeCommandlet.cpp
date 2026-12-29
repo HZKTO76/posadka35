@@ -140,6 +140,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             (bStockWheel || (bMounted && Materials.Num()==2)) ? FString(TEXT("MI_StockWheel")) :
             // Только эти три модели кодируют ширину развёртки ветки в альфе.
             SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
+            Name==TEXT("kubena_73") && S.Material==167 ? FString(TEXT("MI_Kubena")) :
             bFence ? FString(TEXT("MI_Fence")) :
             Name==TEXT("city_66") && S.Material==1 ? FString(TEXT("MI_Pitch")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
