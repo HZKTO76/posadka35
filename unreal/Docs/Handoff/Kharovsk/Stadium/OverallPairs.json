@@ -1,0 +1,240 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -531.0,
+    -26.0,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "width": 688,
+  "samples": 24,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "tree_limit_m": 245.0,
+  "seed": 205,
+  "ev": 0.05,
+  "color_transform": "AgX Medium High Contrast",
+  "views": {
+    "roof": {
+      "eye": [
+        6.0,
+        -66.0,
+        128.0
+      ],
+      "target": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "lens_mm": 29.5
+    },
+    "bank": {
+      "eye": [
+        61.0,
+        -18.0,
+        2.0999999046325684
+      ],
+      "target": [
+        59.0,
+        -6.0,
+        0.3499999940395355
+      ],
+      "lens_mm": 26.0
+    },
+    "track": {
+      "eye": [
+        -54.0,
+        25.0,
+        1.7000000476837158
+      ],
+      "target": [
+        -53.0,
+        14.0,
+        0.10000000149011612
+      ],
+      "lens_mm": 28.0
+    },
+    "gate": {
+      "eye": [
+        34.0,
+        1.0,
+        1.600000023841858
+      ],
+      "target": [
+        48.0,
+        0.0,
+        0.15000000596046448
+      ],
+      "lens_mm": 34.0
+    }
+  },
+  "stages": {
+    "Before": {
+      "stadium": {
+        "sites": "79f85c97bcb29229f6565d052635310999aeb92124669678e902acc4b3582284",
+        "global_changes": 48,
+        "shrubs": "12b0ce0fa33582d8bf9bcdb798e80f41be10eb14d670f970d50e05c47b8d5ff9",
+        "meadow": "cccddb4f88052baa6fb231d1ba54a2b8e42acbb1fede0b618b35c12efffa4bf3",
+        "tufts": 16566,
+        "changes": [
+          [
+            66,
+            "nature_5",
+            37,
+            -610.9807,
+            -254.218,
+            -4.12971
+          ]
+        ],
+        "removed": 0,
+        "placement_csv": "b092b992a9ad40f38f231c215431f4b470e17dc046d441692744006d2b2f3af1",
+        "lookup": "94077941c3d6a372a1e167e37f83af4605156d959b4b8af7058b3217658b19cb"
+      },
+      "triangles": 5593656,
+      "section_hashes": {
+        "city_13": "7aa5b9c6d90e1aa453159f28a0d3c0a634548e80eb6f0b148fd2b141445df7f3",
+        "detail_13": "e20a81bb00f96e7838d5c0aae8ecd5b76b57f6aa0201ad7fb72b8ab98d334f0d",
+        "city_14": "2442ceb135f6ffe12ae5018c0301a96cecdfc5f98f3d00ae8434616363fe2de7",
+        "detail_14": "051d0ad0d744fe440b16853df030b39f6c8510508fd83ea13e1a0c0926851fbc",
+        "city_49": "0667a18b90f4df1af320c3cc7e1a9b28b7404e5b1d6977e12a2758ec5e729ad8",
+        "detail_49": "07efbe0af57452c580c8ee2e0e3b14f982140f4d07120323543d8082e4784f27",
+        "city_50": "aa9071b2a1993d90648c8613d2f7f3bea009740ddfe5bf384f695d7cae8c6862",
+        "detail_50": "d732569bbc7ed82798f5468cfe435a2d4c791c587c26ccdcb1427dac86505b90",
+        "city_59": "b03ea3d82205ebe30f54015a5b1154032af4dc05b67d1597d053ad44a85c46c4",
+        "detail_59": "f6975639786d02b2c4d1f636b9f9fe009fe29d76b707604a1e3747e80a6573a9",
+        "city_63": "c6ccdea815d3a3e6fd46f52b4b9182a9e3ebff2a1442b552001cf2ab592cf273",
+        "detail_63": "b363e9ac528ce60c2e5f1490a3964da4a676459cf57c1baaad2ff32f52799651",
+        "city_66": "77ca79b402bae219377a7c53b36cd18d7fd0680bd860633e1beda81e7a53dcf2",
+        "detail_66": "b05da48a716ee06948f3bd4625bb867e58d0de48a18445da7e4b480959f7511c",
+        "city_115": "974eb4ec5fdc5dcb53abaa56922a0e9478a0a5a16a187632c52ac8bba08550ce",
+        "detail_115": "aa8280d6e3287fb20517ce1e69dcb96b380d29ca4c96f57cc33e0baa8851373b",
+        "nature_0": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+        "nature_1": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+        "nature_3": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+        "nature_2": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+        "nature_7": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+        "nature_6": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+        "nature_5": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+        "nature_8": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+        "nature_9": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+        "nature_10": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+        "nature_4": "5b6370b7c4d137bb61db7769969d6554b89254a128accf8c586e904181eccb42",
+        "nature_12": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+        "nature_11": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+        "tuft_0": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+        "tuft_1": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+        "tuft_2": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+        "tuft_3": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+        "tuft_4": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+        "tuft_5": "9b1a5eac576c0b09d719a69963f218bc33a7aa57c88ca83cca5ea269165da218"
+      }
+    },
+    "After": {
+      "stadium": {
+        "sites": "860c927a9634f820bfec6577ff6976623b172f0fb734d179b1877166eed9d3ff",
+        "global_changes": 48,
+        "shrubs": "12b0ce0fa33582d8bf9bcdb798e80f41be10eb14d670f970d50e05c47b8d5ff9",
+        "meadow": "ab28807981dcc4c6e3e6d7f66ec718be4af02b0884903dd23cff6ee3e808f0a1",
+        "tufts": 11190,
+        "changes": [
+          [
+            66,
+            "nature_5",
+            37,
+            -610.9807,
+            -254.218,
+            -4.12971
+          ]
+        ],
+        "removed": 31,
+        "placement_csv": "b092b992a9ad40f38f231c215431f4b470e17dc046d441692744006d2b2f3af1",
+        "lookup": "6df0a8a264d2d76db3f3a0864d4d8a78998e10820ec5b18f9c82681508358d08"
+      },
+      "triangles": 4385931,
+      "section_hashes": {
+        "city_13": "7aa5b9c6d90e1aa453159f28a0d3c0a634548e80eb6f0b148fd2b141445df7f3",
+        "detail_13": "e20a81bb00f96e7838d5c0aae8ecd5b76b57f6aa0201ad7fb72b8ab98d334f0d",
+        "city_14": "2442ceb135f6ffe12ae5018c0301a96cecdfc5f98f3d00ae8434616363fe2de7",
+        "detail_14": "2a8db6c53079da8ce0fe6306f479188c80f1038223e3bcc4d01b5fc1b5dad800",
+        "city_49": "0667a18b90f4df1af320c3cc7e1a9b28b7404e5b1d6977e12a2758ec5e729ad8",
+        "detail_49": "07efbe0af57452c580c8ee2e0e3b14f982140f4d07120323543d8082e4784f27",
+        "city_50": "aa9071b2a1993d90648c8613d2f7f3bea009740ddfe5bf384f695d7cae8c6862",
+        "detail_50": "d732569bbc7ed82798f5468cfe435a2d4c791c587c26ccdcb1427dac86505b90",
+        "city_59": "b03ea3d82205ebe30f54015a5b1154032af4dc05b67d1597d053ad44a85c46c4",
+        "detail_59": "f6975639786d02b2c4d1f636b9f9fe009fe29d76b707604a1e3747e80a6573a9",
+        "city_63": "c6ccdea815d3a3e6fd46f52b4b9182a9e3ebff2a1442b552001cf2ab592cf273",
+        "detail_63": "b363e9ac528ce60c2e5f1490a3964da4a676459cf57c1baaad2ff32f52799651",
+        "city_66": "0c6095230285983f1d094a38465c6265418c634dd5310fed1332d5d9fde7e971",
+        "detail_66": "232e69eeed74049b7644d00029accaf66add0ba36e43c80e32505898d1a32bee",
+        "city_115": "974eb4ec5fdc5dcb53abaa56922a0e9478a0a5a16a187632c52ac8bba08550ce",
+        "detail_115": "aa8280d6e3287fb20517ce1e69dcb96b380d29ca4c96f57cc33e0baa8851373b",
+        "nature_0": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+        "nature_1": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+        "nature_3": "d836f825e2954139201552c0b9ac938b926b19e2a3077b3f92f6372b265bc671",
+        "nature_2": "b50931c9168303b129e7727f022e305137f0091f371a3fd3d948fb460ad3546d",
+        "nature_7": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+        "nature_6": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+        "nature_5": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+        "nature_8": "7e49b6e3bd481444b17567e2987e587b62100a04a50772885f6821d8906370a7",
+        "nature_9": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+        "nature_10": "88236acac358bc3669ee55f2509275633534e019cfa6dfe1f0d30903c9c93b80",
+        "nature_4": "5b6370b7c4d137bb61db7769969d6554b89254a128accf8c586e904181eccb42",
+        "nature_12": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+        "nature_11": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+        "tuft_0": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+        "tuft_1": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+        "tuft_2": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+        "tuft_3": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+        "tuft_4": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+        "tuft_5": "9b1a5eac576c0b09d719a69963f218bc33a7aa57c88ca83cca5ea269165da218"
+      }
+    }
+  },
+  "triangles": [
+    5593656,
+    4385931
+  ],
+  "output_sha256": {
+    "Before/Before_roof.jpg": "59660eb5b605cb3e70b6c475854a7da905463c14693ea2d622720b697e83c125",
+    "Before/Before_bank.jpg": "0e5c29d199630e5d12699a4182a2cb9c330e84cd7fb0ebe3523240daa6183717",
+    "Before/Before_track.jpg": "f9af88bc6e63910130c3bf7dd1ece1c79a3092df604e61c2c99b48b146a82e88",
+    "Before/Before_gate.jpg": "8cb87549b96e2dae901e74dcbe5e46791fc86d4aa95bba888a3de0ba902c6fcb",
+    "After/After_roof.jpg": "1693df8f1427f8886573f249ccbeafdb1d8da4a92e89bbc8ecb5a15c365cc7c7",
+    "After/After_bank.jpg": "94718a7b067564a97417018f19fb1927e4f740813f43f063f4cf5532f85a83dd",
+    "After/After_track.jpg": "7b6e2af5316a7130d1f1c31c7e5ce9d8024e2fc7f68c18189db101caaba53f9d",
+    "After/After_gate.jpg": "20ab12bcc3a4cf5e4dd4eb10fa3118579a909e25231bc9d1d270e1d2d34ce2a5",
+    "Overall.jpg": "82f63566496b1c2d09b1bb6a01ddadaa3a15f977580782a35752125bc7747a78"
+  },
+  "decoded_rgb_sha256": {
+    "Before/Before_roof.jpg": "cd113d1b923d3881f05a8c663fefa57fb10c6c7ad9a110a6ecf34d2169e34c59",
+    "Before/Before_bank.jpg": "7cd8d30e843b33efb3c610db8e4221f26e8cf63f63cae233dc17eb7659e14e50",
+    "Before/Before_track.jpg": "0c42c9c68645538542fe1b7a3f132ba6282e4c4531282436ac1c43bd9dff6117",
+    "Before/Before_gate.jpg": "ab6223bc96de8dd790ad472e5f71b73b489490006dea1ac6f2a8444777c220d6",
+    "After/After_roof.jpg": "08dc1e1a06991f9b7597390a0e23729702001192f6c37ab9ff02f341d770cf8f",
+    "After/After_bank.jpg": "ac9df2ab5074bcebad5d5f96ca89e9a913d8010941e8704819361416869fa579",
+    "After/After_track.jpg": "2d45cbe2e3ce85bd660c2ddcd3f7b58429f6900ab114c0c1c5a98bea638ad479",
+    "After/After_gate.jpg": "3aaf3835e34a965555114e049a93826894f1ef7d2d6e0fffb955a0d6e56567f8"
+  }
+}
