@@ -1,5 +1,6 @@
 #include "PosadkaKasper.h"
 #include "PosadkaKasperBlink.h"
+#include "PosadkaKasperSeat.h"
 #include "PosadkaRigStreams.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -54,6 +55,16 @@ void APosadkaKasper::BeginPlay()
         UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения kasper.rig в %s"),*Root);
         return;
     }
+    bool bSitting=false;
+    if(Jersey && bSeated)
+    {
+        TArray<uint8> File;
+        const FString Path=Root/TEXT("kasper_seated.pose");
+        bSitting=FFileHelper::LoadFileToArray(File,*Path) &&
+                 PosadkaKasper::Seat::Apply(State->Model,File.GetData(),File.Num());
+        if(!bSitting)
+            UE_LOG(LogTemp,Warning,TEXT("Каспер: сидячая поза отсутствует или не подходит. Сохранена стойка."));
+    }
     const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
     static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::LayerCount);
     UMaterialInterface* Materials[PosadkaRig::LayerCount]{};
@@ -81,8 +92,8 @@ void APosadkaKasper::BeginPlay()
     }
     Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
     SetActorTickEnabled(true);
-    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d"),
-           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d seated=%d"),
+           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses),int32(bSitting));
 }
 
 void APosadkaKasper::Tick(float DeltaSeconds)
