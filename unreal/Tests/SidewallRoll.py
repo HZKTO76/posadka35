@@ -59,7 +59,7 @@ def wheel(cuts, model, side, source, shaders, current=None):
             else:
                 shoulder = shape(v, frame, shaders[1])
                 after = shoulder[ids]
-                live, _, delta, sector = TyreMotion.live_pose(v,frame,profile,shoulder,current)
+                live, _, _, delta, sector = TyreMotion.live_pose(v,frame,profile,shoulder,current)
                 sector_peak = max(sector_peak,sector)
                 n = normals(live*scale, f)
                 flipped = int(((n*rest).sum(1) < 0.).sum())
