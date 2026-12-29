@@ -1,5 +1,5 @@
 // Standalone check of the actual P35H v2 mesh and the runtime blink/gaze path.
-// From unreal/: Kasper path/to/runtime/kasper.rig Saved/KasperPoses
+// From unreal/: Kasper path/to/runtime/kasper.rig Saved/KasperPoses [Saved/Contact.bin]
 #include "../Source/Posadka35/PosadkaRig.h"
 #include <filesystem>
 #include <fstream>
@@ -14,7 +14,7 @@ static void Check(bool OK)
 }
 int main(int Argc,char** Argv)
 {
-    if(Argc!=3) return 2;
+    if(Argc!=3 && Argc!=4) return 2;
     std::ifstream Input(Argv[1],std::ios::binary);
     std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(Input),{}};
     Model M;
@@ -63,6 +63,22 @@ int main(int Argc,char** Argv)
             Stream.close();
             Check(Stream.good());
         }
+    }
+    if(Argc==4)
+    {
+        // Store the actual UE-space face stream for a denser contact test.
+        std::ofstream Sweep(Argv[3],std::ios::binary);
+        Check(Sweep.good());
+        for(int Step=0;Step<=32;++Step)
+        {
+            Skin(M.Parts[Face],nullptr,float(Step)/32.f,[&](size_t,Vec P,Vec N,Vec)
+            {
+                Sweep.write(reinterpret_cast<const char*>(&P),sizeof(P));
+                Sweep.write(reinterpret_cast<const char*>(&N),sizeof(N));
+            });
+        }
+        Sweep.close();
+        Check(Sweep.good());
     }
     Model Short;
     Check(!Short.Load(Bytes.data(),Bytes.size()-1));

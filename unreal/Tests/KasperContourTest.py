@@ -34,12 +34,18 @@ class ContourTest(unittest.TestCase):
         head = KasperHead.portrait(KasperHead.decode(path, smile))
         shut = KasperHead.portrait(KasperHead.decode(path, dict(smile, blinkL=1., blinkR=1.)))
         cls.before = head, KasperEyes.close_lids(head, shut)
+        cls.contour = KasperBake._margins(KasperHead.decode(path, smile),
+                                          KasperHead.decode(path, dict(smile, blinkL=1., blinkR=1.)))
         cls.after = KasperBake.expressions(path)
 
     def test_topology_and_contour(self):
         for src, dst in zip(self.before, self.after):
             for key in ('triangles', 'joints', 'weights', 'source_vertex', 'source_uv'):
                 np.testing.assert_array_equal(src[key], dst[key])
+        # Guard the original contour deformation before the contact pass.
+        # The latter deliberately turns folded edges away from the old
+        # direction. Its final winding is checked in KasperContactTest.
+        for src, dst in zip(self.before, self.contour):
             n, a = _normals(src)
             m, b = _normals(dst)
             self.assertGreater((n*m).sum(1).min(), .35)
@@ -54,6 +60,7 @@ class ContourTest(unittest.TestCase):
             old = set(map(tuple, crossings(src)))
             new = set(map(tuple, crossings(dst)))
             self.assertFalse(new-old, len(new-old))
+            self.assertFalse(new, len(new))
 
     def test_mouth_chart(self):
         src, dst = self.before[0], self.after[0]

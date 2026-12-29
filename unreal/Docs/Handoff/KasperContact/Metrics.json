@@ -1,0 +1,77 @@
+{
+  "before": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 11800311
+  },
+  "after": {
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.0004038077572153674,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 11800337
+  },
+  "differences": {
+    "Body": {
+      "existing_vertices": 59810,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Face": {
+      "existing_vertices": 18322,
+      "moved": 2285,
+      "maximum_mm": 3.963934131066202
+    },
+    "Lashes": {
+      "existing_vertices": 4080,
+      "moved": 858,
+      "maximum_mm": 0.5396396290799381
+    },
+    "Eyes": {
+      "existing_vertices": 4898,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Hair": {
+      "existing_vertices": 153055,
+      "moved": 250,
+      "maximum_mm": 1.3432629936021176
+    },
+    "Teeth": {
+      "existing_vertices": 14888,
+      "moved": 0,
+      "maximum_mm": 0.0
+    },
+    "Glasses": {
+      "existing_vertices": 6894,
+      "moved": 0,
+      "maximum_mm": 0.0
+    }
+  }
+}

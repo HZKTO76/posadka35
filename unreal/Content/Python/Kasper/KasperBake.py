@@ -184,9 +184,27 @@ def _contour(decoded):
     return KasperComplexion.layout(KasperContour.fit(KasperHead.portrait(decoded)))
 
 
+def _contact(head, closed):
+    import KasperCorner
+    import KasperEar
+    import KasperLip
+    import KasperSeal
+    corrected = KasperSeal.fit(head) if closed else KasperCorner.fit(head)
+    return KasperLip.fit(KasperEar.fit(corrected))
+
+
 def portrait(decoded):
     import KasperLids
-    return KasperLids.fit(_contour(decoded))
+    return _contact(KasperLids.fit(_contour(decoded)), False)
+
+
+def _margins(head, blink):
+    import KasperLids
+    head = _contour(head)
+    # Fit the closed margin first. The same corneal adjustment can then
+    # be applied to both endpoints without pinching the halfway pose.
+    lid = KasperEyes.close_lids(head, _contour(blink))
+    return KasperLids.fit(head), KasperLids.fit(lid)
 
 
 def expressions(path, reference=False):
@@ -195,12 +213,8 @@ def expressions(path, reference=False):
     blink = KasperHead.decode(path, dict(expression, blinkL=1., blinkR=1.))
     if reference:
         return head, KasperEyes.close_lids(head, blink)
-    import KasperLids
-    head = _contour(head)
-    # Fit the closed margin first. The same corneal adjustment can then
-    # be applied to both endpoints without pinching the halfway pose.
-    lid = KasperEyes.close_lids(head, _contour(blink))
-    return KasperLids.fit(head), KasperLids.fit(lid)
+    opened, closed = _margins(head, blink)
+    return _contact(opened, False), _contact(closed, True)
 
 
 def groom(head, group, reference=False, *, follow_skin=False):

@@ -47,6 +47,10 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit == 'contact':
+        labels = dict(front='Анфас', angle='Три четверти', open='Уголки глаз', closed='Смыкание век',
+                      mouth='Смыкание губ', earA='Мочка и щека · A', earB='Мочка и щека · Б')
+        captions = ('ДО     /     1652dc4', 'ПОСЛЕ     /     Складки кожи')
     elif fit in ('face', 'light'):
         if fit == 'light':
             labels = dict(day='Дневной свет', night='Ночной свет', bay='Свет мастерской',
@@ -90,5 +94,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light'])
+    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact'])
     report(**vars(parser.parse_args()))
