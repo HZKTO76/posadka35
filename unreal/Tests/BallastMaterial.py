@@ -65,6 +65,14 @@ class Ballast(unittest.TestCase):
         graph.set_material_instance_scalar_parameter_value.assert_called_once_with(mi,'Roughness',1.)
         ue.log.assert_any_call('POSADKA_BALLAST_OK instances=1')
 
+    def test_legacy_export(self):
+        rows=[{k:v for k,v in row.items() if k!='roadSurface'} for row in self.rows]
+        with patch.dict(rows[75],normal='n_unrelated'):
+            with self.assertRaisesRegex(ValueError,'city_39'):
+                self.m['build_ballast'](DATA,rows,self.tools,None,False)
+        self.m['build_ballast'](DATA,rows,self.tools,Item('MPC_Weather'),False)
+        self.ue.log.assert_any_call('POSADKA_BALLAST_OK instances=1')
+
     def test_wrong_inputs(self):
         with tempfile.TemporaryDirectory() as folder:
             self.m['build_ballast'](Path(folder),self.rows,self.tools,None,False)

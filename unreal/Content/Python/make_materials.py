@@ -3609,13 +3609,17 @@ def build_platform(source, rows, tools, weather, refresh):
 
 def build_ballast(source, rows, tools, weather, refresh):
     paths = [source / "meshes" / f"city_{tile}.p35" for tile in (39, 40)]
-    if not any(p.exists() for p in paths):
+    paths = [p for p in paths if p.exists()]
+    if not paths:
         return
+    # Use the same fallback as outdoor_indices for exports without surface roles.
+    marked = any("roadSurface" in row for row in rows)
     for path in paths:
-        if not path.exists():
-            continue
-        if (75 not in mesh_indices(path, rows) or rows[75]["type"] != "Surface" or
-                rows[75].get("roadSurface") != "dirt"):
+        if 75 not in mesh_indices(path, rows):
+            raise ValueError(f"{path.stem} — отсутствует секция насыпи")
+        row = rows[75]
+        role = row.get("roadSurface") if marked else LEGACY_ROADS.get((row["base"], row["normal"]))
+        if row["type"] != "Surface" or role != "dirt":
             raise ValueError(f"{path.stem} — проверьте исходный материал насыпи")
     textures = import_textures(source.parent / "Python/Ballast", tools, ballast=True)
     row = dict(rows[75], roughness=1., **BALLAST_MAPS)
