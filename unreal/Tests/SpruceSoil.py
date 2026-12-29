@@ -66,6 +66,8 @@ def files(opt,world):
             if not name:
                 continue
             folder = overrides.get(int(name.split('_')[-1]),DATA/'meshes')
+            if name=='city_95' and opt.end:
+                folder = opt.end/'After'
             yield j,key,folder/(name+'.p35'),np.array(t['center'])*.01
 
 
@@ -270,6 +272,8 @@ def configure():
                          ('north','Saved/North/After'),('porches','Saved/Porches/g++-out/After'),
                          ('paths','Saved/Lanes/GCC/Paths.csv'),('coverage','Saved/SpruceCollar/Compare/Clearance.csv')]:
         cli.add_argument('--'+name,type=Path,default=Path(default))
+    cli.add_argument('--sites',type=Path,help='SpruceSoil only, override the six-move baseline with ForestCells Sites.csv')
+    cli.add_argument('--end',type=Path,help='NorthEnd output with city_95.p35 in After/')
     return cli.parse_args()
 
 
@@ -282,6 +286,10 @@ def main():
           [(63,'road'),(69,'mark'),(75,'dirt')],'review road materials')
     check([i for i,m in enumerate(materials) if m.get('ground')]==[78],'review ground materials')
     trees,xyz,_ = layout(world,opt.out)
+    if opt.sites:
+        from ForestCells import coordinates
+        sites = coordinates(opt.sites)
+        xyz = np.array([sites[world['tiles'][j]['deco'] or f'tile_{j}',name,i] for j,name,i,*_ in trees])
     scene = list(files(opt,world))
     samples = sample_points(trees,xyz,opt)
     depth,owners = support(scene,samples)
@@ -290,7 +298,7 @@ def main():
         north = {(r['tile'],r['name'],int(r['index'])) for r in csv.DictReader(f) if r['stage']=='Near'}
     names = [world['tiles'][r[0]]['deco'] for r in trees]
     pick = np.array([(name,r[1],r[2]) in north for name,r in zip(names,trees)])
-    check(pick.sum()==15,'review coverage')
+    check(pick.sum()==len(north) and pick.sum()>=15,'review coverage')
     show('North',pick,depth)
     show('all',np.ones(len(trees),bool),depth)
     print('parents',len(set(r[0] for r in trees)),'foreign support',sum(o!=r[0] for o,r in zip(owners,trees)))
