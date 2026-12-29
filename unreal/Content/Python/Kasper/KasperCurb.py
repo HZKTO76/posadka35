@@ -27,17 +27,24 @@ def _collar(shirt, rays):
     return y
 
 
-def _path(head, body):
-    neck = _ring(head)
+def _path(head, body, *, scooped=False):
+    # Extend the support below the lowest tucked link on the red tee.
+    minimum = 1427. if scooped else 1465.
+    neck = _ring(head, minimum=minimum)
     phi = np.deg2rad(np.arange(360))
     rays = np.stack((np.sin(phi), np.zeros_like(phi), np.cos(phi)), axis=1)
-    collar = _collar(_ring(body, True), rays)
+    collar = _collar(_ring(body, True, minimum=minimum), rays)
     # At the front the chain slips between the neck and the top of the
     # knit. Leave a small asymmetry and reduce the standoff in both slots.
-    u = np.cos(np.deg2rad(37.))-np.cos(phi-.025)
+    u = np.cos(np.deg2rad(40. if scooped else 37.))-np.cos(phi-.025)
     t = np.tanh(6.*u)
     height = collar+84.*t/(10.+4.*t)  # -14 mm under the front, +6 mm behind.
-    distance = 1.15-.38*np.exp(-(u/.108)**2)
+    if scooped:
+        # The steeper neckline already provides a channel. A shallower
+        # radial dip here keeps the inside of each link off the throat.
+        distance = 1.18-.10*np.exp(-(u/.16)**2)
+    else:
+        distance = 1.15-.38*np.exp(-(u/.108)**2)
     low, high = neck[:, :, 1].min(1), neck[:, :, 1].max(1)
     path, slopes = [], []
     for y, axis, radius in zip(height, rays, distance):
@@ -55,7 +62,7 @@ def _path(head, body):
     return np.asarray(path), np.asarray(slopes)
 
 
-def _mesh(path, slopes):
+def _mesh(path, slopes, *, scooped=False):
     # Equal arc-length pitch. Each oval climbs over the next link along
     # one side and passes underneath on its return, including the last pair.
     count = 112
@@ -73,14 +80,18 @@ def _mesh(path, slopes):
     outer = np.cross(tangent, up)
     phi = np.arange(14)*2*np.pi/14
     phi -= .075*np.sin(2.*phi)
-    major, minor = .5*pitch+1.1, 2.35
+    # A flatter wire and a little more twist let successive links pass
+    # each other where the scooped collar turns steeply over the shoulder.
+    major = .5*pitch+1.1
+    minor, twist, width, gauge = ((2.40, .47, .50, .22) if scooped
+                                  else (2.35, .43, .555, .24))
     u, v = np.cos(phi)[:, None], np.sin(phi)[:, None]
     ring = (centres[:, None]+major*u*tangent[:, None]+minor*v*up[:, None]
-            +.43*(2.*u*v)*outer[:, None])
+            +twist*(2.*u*v)*outer[:, None])
     rim = _unit(minor*u*tangent[:, None]+major*v*up[:, None])
     roll = np.arange(6)[:, None]*2.*np.pi/6
-    xyz = (ring[:, :, None]+.555*rim[:, :, None]*np.cos(roll)
-           +.24*outer[:, None, None]*np.sin(roll))
+    xyz = (ring[:, :, None]+width*rim[:, :, None]*np.cos(roll)
+           +gauge*outer[:, None, None]*np.sin(roll))
     i = np.arange(xyz.size//3).reshape(xyz.shape[:-1])
     j, k = np.roll(i, -1, 1), np.roll(i, -1, 2)
     q = np.roll(j, -1, 2)
@@ -102,9 +113,9 @@ def _mesh(path, slopes):
     return xyz.reshape(-1, 3), n.reshape(-1, 3), faces, colors.reshape(-1, 4)
 
 
-def build(head, body):
+def build(head, body, *, scooped=False):
     """Build after the final collar, before merging with the detail layer."""
-    xyz, normals, tri, rgba = _mesh(*_path(head, body))
+    xyz, normals, tri, rgba = _mesh(*_path(head, body, scooped=scooped), scooped=scooped)
     # Negative U selects the metallic branch before and after the P35H merge.
     uv = np.column_stack((-np.ones(len(xyz)), (xyz[:, 1]-1400.)/200.))
     return dict(positions=(xyz*.001).astype('<f4'), normals=normals.astype('<f4'),

@@ -126,8 +126,14 @@ def textures(src, out, head, reference, garment, *, melange=False):
         import KasperWebbing
         import KasperPouch
         body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
-        body = KasperShirt.finish(garment, *body)
-        body = KasperDrape.finish(garment, *body)
+        # Sample the cotton before lowering the front of the opening.
+        # Its UVs carry the original relief through the new drape.
+        cloth = dict(garment, positions=garment.get('cloth_positions', garment['positions']))
+        body = KasperShirt.finish(cloth, *body, fitted_binding='cloth_positions' in garment)
+        body = KasperDrape.finish(cloth, *body)
+        if 'cloth_positions' in garment:
+            import KasperTension
+            body = KasperTension.finish(cloth, *body)
         if melange:
             import KasperMelange
             body = KasperMelange.finish(garment, *body)
@@ -277,12 +283,18 @@ def assemble(src, reference, *, melange=False):
     if not reference and not melange:
         import KasperMidface
         head, lid = KasperMidface.fit(head), KasperMidface.fit(lid)
+    follicles = head if not melange else None
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = fit_clothes(body, head)
         if melange:
             import KasperGather
             body = KasperGather.fit(body)
+        else:
+            import KasperNeckline
+            import KasperTension
+            head, lid = KasperNeckline.throat(head), KasperNeckline.throat(lid)
+            body = KasperNeckline.collar(KasperTension.fit(body))
         body = KasperSkin.layout(body)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
@@ -326,7 +338,7 @@ def assemble(src, reference, *, melange=False):
         strands.append(layer)
     if not reference:
         import KasperStubble
-        strands.append(KasperStubble.build(head))
+        strands.append(KasperStubble.build(head, bind=follicles))
     hair = merge(strands)
     specs = KasperSpecs.build(head)
     details = mouth(head)
@@ -339,7 +351,7 @@ def assemble(src, reference, *, melange=False):
         import KasperPouch
         import KasperIris
         eyes = KasperIris.fit(KasperExpression.tint(eyes, head['eyes']), head['eyes'])
-        chain = KasperCurb.build(head, body)
+        chain = KasperCurb.build(head, body, scooped=not melange)
         # Detail has no sampled maps. Reserve negative U for metals, retaining
         # vertex RGB for base colour and vertex alpha for roughness.
         chain['uv'][:, 0] = -1.

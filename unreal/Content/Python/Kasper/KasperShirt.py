@@ -60,7 +60,7 @@ def fit(body):
     return dict(body, positions=q, normals=_normals(body, q))
 
 
-def finish(body, color, normal):
+def finish(body, color, normal, *, fitted_binding=False):
     """Press sleeve seams and short tension lines into the existing cotton maps."""
     from PIL import Image
     if color.size != (2240, 1136) or normal.size != color.size:
@@ -89,6 +89,9 @@ def finish(body, color, normal):
     waves = (.68*np.sin(.22*phase+.39*np.sin(.059*x))+.33*np.sin(.37*phase+.6))
     neck = y-1491.-.0017*x*x+.028*x
     binding = ease(90, 142, z)*ease(145, 92, side)
+    if fitted_binding:
+        # The red tee gets a metric double row from its actual sewn edge.
+        binding = 0.
     bead = np.exp(-((abs(neck)-3.4)/1.68)**2)*binding
     # Directional puckering beneath sleeve and across the midriff.
     pull = y-1252.+.43*(251.-side)-.0011*(251.-side)**2+.041*x
