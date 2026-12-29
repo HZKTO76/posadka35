@@ -5,13 +5,15 @@ export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperHang.XXXXXXXX")
 echo "Output $d"
-mkdir -p "$d"/{src,Final/Arms}
+mkdir -p "$d"/{src,end,Final/Arms}
+# Freeze both sides before the raised hem changed the Ramen atlas and Body topology.
+git archive 85e06e03a317003ebb77673a03c1da0a466b56bf Content/Python/Kasper | tar -xf - -C "$d/end"
 git archive 3947293d1093eb26646a4606f7315fc1eaa74eab Content/Python/Kasper | tar -xf - -C "$d/src"
 for name in Kasper KasperSeat; do
     "${CXX:-g++}" -std=c++20 -O2 -Wall -Wextra -Wshadow -pedantic -Werror "Tests/$name.cpp" -o "$d/$name"
 done
 python3 "$d/src/Content/Python/Kasper/KasperBake.py" --seated --ramen --out "$d/Data"
-python3 Content/Python/Kasper/KasperBake.py --seated --ramen --out "$d/Final/Data"
+python3 "$d/end/Content/Python/Kasper/KasperBake.py" --seated --ramen --out "$d/Final/Data"
 python3 Tests/KasperOutfit.py "$d/Data" "$d/Before"
 python3 Tests/KasperOutfit.py "$d/Data" "$d/After" --outfit ramen
 python3 Tests/KasperOutfit.py "$d/Final/Data" "$d/Final/After" --outfit ramen

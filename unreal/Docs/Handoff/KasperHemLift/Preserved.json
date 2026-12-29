@@ -1,0 +1,48 @@
+{
+  "files_per_export": 16,
+  "verified_manifests": 6,
+  "byte_identical": [
+    "kasper.json",
+    "kasper/body.png",
+    "kasper/body_n.png",
+    "kasper/face.png",
+    "kasper/face_n.png",
+    "kasper/face_r.png",
+    "kasper/melange/body.png",
+    "kasper/melange/body_n.png",
+    "kasper_melange.json",
+    "runtime/kasper.rig",
+    "runtime/kasper_melange.rig",
+    "runtime/kasper_seated.pose"
+  ],
+  "unchanged_rgb_rows": {
+    "kasper/ramen/body.png": 1136,
+    "kasper/ramen/body_n.png": 1136
+  },
+  "unchanged_sections": [
+    "Face",
+    "Lashes",
+    "Eyes",
+    "Hair",
+    "Teeth",
+    "Glasses"
+  ],
+  "arms": {
+    "vertices": 3581,
+    "triangles": 6332,
+    "moved": 0,
+    "max_uv_error_px": [
+      0.0,
+      5.340576171875e-05
+    ],
+    "max_tangent_delta": 4.7815186338371635e-05,
+    "body_vertices": [
+      59810,
+      72075
+    ],
+    "body_triangles": [
+      113192,
+      137234
+    ]
+  }
+}
