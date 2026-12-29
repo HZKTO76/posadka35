@@ -57,7 +57,7 @@ def replay(cuts, guard, before, after, dxc, out):
     # The old shader is identical, but its reference count depends on
     # whether we are checking the original cuts or paired bevel strips.
     samara = tuple(len(load(cuts, 3, side)[1]) for side in (-1, 1))
-    previous = {(30429, 30176): 6, (29311, 29071): 3}
+    previous = {(30429, 30176): 6, (29311, 29071): 3, (28798, 28691): 3}
     if samara not in previous:
         raise ValueError(('unknown Samara reference meshes', samara))
     with ExitStack() as stack:

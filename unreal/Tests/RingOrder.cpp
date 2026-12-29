@@ -18,7 +18,7 @@ using Triangle=std::array<std::array<float,9>,3>;
 
 std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casing& Cord,int Mode)
 {
-    // Переставляем всю секцию. Циклически сдвигаем только три кольца.
+    // Переставляем всю секцию. Циклически сдвигаем три кольца и длинные риски.
     // Вне них обычный Clip может выбрать другую диагональ четырёхугольника.
     auto& Id=Shape.Indices;
     if (Mode)
@@ -28,20 +28,25 @@ std::vector<Triangle> Surface(Cut::Mesh Shape,int Side,double Flange,const Casin
         std::iota(Order.begin(),Order.end(),0);
         if (Mode==1) std::reverse(Order.begin(),Order.end());
         else std::shuffle(Order.begin(),Order.end(),std::mt19937(2114));
-        int Rings=0;
+        int Rings=0,Marks=0;
         for (size_t J=0;J<Order.size();++J)
         {
             const auto* I=Source.data()+3*Order[J];
             const auto& A=Shape.Nodes[I[0]];
             const auto& B=Shape.Nodes[I[1]];
             const auto& C=Shape.Nodes[I[2]];
-            const bool Ring=std::abs(std::min({A.U,B.U,C.U})+12.79)<.005 &&
-                std::abs(std::max({A.U,B.U,C.U})+12.60)<.005 &&
-                std::max({(A.P-B.P).Length(),(A.P-C.P).Length(),(B.P-C.P).Length()})>2.9;
+            const bool Slope=std::abs(std::min({A.U,B.U,C.U})+12.79)<.005 &&
+                std::abs(std::max({A.U,B.U,C.U})+12.60)<.005;
+            const double Span=std::max({(A.P-B.P).Length(),(A.P-C.P).Length(),(B.P-C.P).Length()});
+            const bool Ring=Slope && Span>2.9;
+            const double RA=std::hypot(A.P.X,A.P.Z),RB=std::hypot(B.P.X,B.P.Z),RC=std::hypot(C.P.X,C.P.Z);
+            const bool Mark=Slope && Span>1.18 && Span<1.9 && std::min({RA,RB,RC})>24. &&
+                std::max({RA,RB,RC})>25.28;
             if (Ring) ++Rings;
-            for (int K=0;K<3;++K) Id[3*J+K]=I[(K+(Ring ? Mode-1 : 0))%3];
+            if (Mark) ++Marks;
+            for (int K=0;K<3;++K) Id[3*J+K]=I[(K+((Ring || Mark) ? Mode-1 : 0))%3];
         }
-        if (Rings!=3*48*4) throw std::runtime_error("unexpected Samara rings");
+        if (Rings!=3*48*4 || Marks!=12*13*4) throw std::runtime_error("unexpected Samara pattern");
     }
     if (!Cut::OpenCasing(Shape,Side,Flange,Cord,true,false,false,true) || !Cut::SupportHeel(Shape,Side,Flange))
         throw std::runtime_error("failed to build reordered tyre");
