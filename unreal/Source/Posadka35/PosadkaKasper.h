@@ -17,6 +17,10 @@ public:
     APosadkaKasper();
     virtual void Tick(float DeltaSeconds) override;
 
+    // Set before Play. Requires the additional KasperBake.py --melange files.
+    UPROPERTY(EditAnywhere, Category="Portrait")
+    bool bMelange = false;
+
     UPROPERTY(EditAnywhere, Category="Portrait")
     bool bGlasses = false;
 

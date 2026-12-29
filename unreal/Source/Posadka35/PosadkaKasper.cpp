@@ -30,12 +30,28 @@ APosadkaKasper::APosadkaKasper()
 void APosadkaKasper::BeginPlay()
 {
     Super::BeginPlay();
-    const FString Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime/kasper.rig");
-    TArray<uint8> File;
+    const FString Root=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime");
     auto State=MakeShared<FPosadkaKasperPose>();
-    if(!FFileHelper::LoadFileToArray(File,*Path) || !State->Model.Load(File.GetData(),File.Num()))
+    auto LoadRig=[&](const TCHAR* Leaf)
     {
-        UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения %s"),*Path);
+        TArray<uint8> File;
+        const FString Path=Root/Leaf;
+        return FFileHelper::LoadFileToArray(File,*Path) && State->Model.Load(File.GetData(),File.Num());
+    };
+    UMaterialInterface* Jersey=nullptr;
+    if(bMelange)
+    {
+        if(LoadRig(TEXT("kasper_melange.rig")))
+            Jersey=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Kasper/Melange/M_Body.M_Body"));
+        if(!Jersey)
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Каспер: нет комплекта Melange. Используется основной образ."));
+            State=MakeShared<FPosadkaKasperPose>();
+        }
+    }
+    if(!Jersey && !LoadRig(TEXT("kasper.rig")))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения kasper.rig в %s"),*Root);
         return;
     }
     const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
@@ -44,7 +60,7 @@ void APosadkaKasper::BeginPlay()
     for(int32 I=0;I<PosadkaRig::LayerCount;++I)
     {
         const FString Name=FString::Printf(TEXT("/Game/Posadka/Kasper/M_%s.M_%s"),Names[I],Names[I]);
-        Materials[I]=LoadObject<UMaterialInterface>(nullptr,*Name);
+        Materials[I]=I==PosadkaRig::Body && Jersey ? Jersey : LoadObject<UMaterialInterface>(nullptr,*Name);
         if(!Materials[I])
         {
             UE_LOG(LogTemp,Warning,TEXT("Каспер: отсутствует %s"),*Name);
@@ -65,7 +81,8 @@ void APosadkaKasper::BeginPlay()
     }
     Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
     SetActorTickEnabled(true);
-    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d"),Portrait->GetNumSections());
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d melange=%d glasses=%d"),
+           Portrait->GetNumSections(),int32(Jersey!=nullptr),int32(bGlasses));
 }
 
 void APosadkaKasper::Tick(float DeltaSeconds)
