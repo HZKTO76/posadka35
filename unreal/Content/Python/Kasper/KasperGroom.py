@@ -89,7 +89,7 @@ def _lash_clearance(head, mid):
     return extension
 
 
-def build(head, group, *, follow_skin=False, refine=False, profile=None):
+def build(head, group, *, follow_skin=False, refine=False, profile=None, scalp_stride=5):
     """Return indexed mesh arrays. strand_ids maps each strip to its guide.
 
     refine=True combs the crown and softens the facial hair while retaining
@@ -102,7 +102,7 @@ def build(head, group, *, follow_skin=False, refine=False, profile=None):
         raise ValueError('Unsupported Kasper hair group')
     width, scale, curl, gravity, variation, taper, steps = _PROFILE[group] if profile is None else profile
     guide = head['hair'][group]
-    ids = np.flatnonzero(guide['length'] > 0)[::5 if group == 'scalp' else 1].astype('i4')
+    ids = np.flatnonzero(guide['length'] > 0)[::scalp_stride if group == 'scalp' else 1].astype('i4')
     tri = head['triangles'][guide['triangle'][ids]]
     bary = guide['barycentric'][ids].astype(float)
     bary /= bary.sum(1, keepdims=True)
