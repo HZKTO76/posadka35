@@ -449,6 +449,8 @@ float flatSupport = 1.-smoothstep(.4,.65,10.23*abs(road.N.y));
 // Use the weaker support of the two openings, independently of hit order.
 // The local creases below still have their own individual amplitudes.
 float widest = max(TearAmount,SecondTearAmount);
+float splitRoad = (Stamped > .5 && !road.Trail && FlangeCM > 18. && FlangeCM < 20.)
+                ? smoothstep(.65,1.,widest) : 0.;
 road.StampBand = (road.Heel && road.Trail) ?
     smoothstep(8.24,8.68,wallY)*smoothstep(.9,1.,widest)*flatSupport : 0.;
 float2 vertical = road.Axis(UpAxis,PatchHeel).xz;
@@ -468,8 +470,8 @@ float radius = length(p);
 bool lugVertex = road.IsLug(radius,LocalCM.y,TreadUV.x);
 // The lettering spans the middle rings. Keep a small radial
 // slope through the strokes after the casing flattens. Cap it at
-// 0.24 mm before the inner bead. Leave the airborne profile alone.
-if (road.Heel && !lugVertex && PatchWeight > 0.)
+// 0.24 mm before the inner bead. Rebound fades the seat below.
+if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
 {
     // Round both ends over 3.5 mm. The slope reaches zero at each
     // plateau, even as a short bevel passes through the contact.
@@ -479,7 +481,10 @@ if (road.Heel && !lugVertex && PatchWeight > 0.)
     // A partially torn carcass still carries the shoulder. As the
     // split opens, hand over to the inclined seat or the MT stamp band.
     float support = lerp(1.,road.Trail ? 0. : flatSupport,smoothstep(.65,1.,widest));
-    relief += .006*support*smoothstep(0.,.25,PatchWeight)*smoothstep(7.,8.3,wallY)*bevel;
+    // Without a road plane a torn road tyre still rests on its folded
+    // wall. Keep the thin edges of the cut apart while contact fades.
+    float load = road.Heel ? smoothstep(0.,.25,PatchWeight) : 0.;
+    relief += .006*lerp(splitRoad,support,load)*smoothstep(7.,8.3,wallY)*bevel;
 }
 float bulge = sign(LocalCM.y)*min(1.28,.31*DropCM)*wall*side;
 // Round the bend on approach to the road. The quartic lift fades
@@ -544,6 +549,18 @@ if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
     float edge = smoothstep(0.,.03,PatchWeight)*max(1.-smoothstep(0.,.4,depth),freeTread);
     push += .001*edge*smoothstep(0.,2.4,riseCM)
           * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
+}
+// The continuous R13 road tread folds its two channel walls onto
+// each other when the projecting edge becomes parallel to gravity.
+// Approximate the crown through RoadTyre rows (0,28.48), (6.13,28.36).
+// Retain a quarter of the recess at full separation. Work in rest
+// coordinates so duplicated vertices at material seams move together.
+// Fade before the outer seat (Y=7.35) and the separate MT lug rows.
+[branch] if (splitRoad > 0.)
+{
+    float recess = max(0.,28.48-.0032*wallY*wallY-radius);
+    float band = smoothstep(26.8,27.55,radius)*(1.-smoothstep(6.13,7.35,wallY));
+    push += .25*recess*band*smoothstep(0.,2.,bottom-floorCM)*splitRoad;
 }
 // On a punctured stock R13 the three raised mould ribs used to
 // collapse to almost the same plane as the tread. Roll the rubber

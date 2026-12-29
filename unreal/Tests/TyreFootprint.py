@@ -38,7 +38,7 @@ def run(path, torn, fine=False):
         phases = [k*pi/360 for k in range(720)]
     for i, spin in enumerate(phases):
         down = (sin(spin), -cos(spin))
-        delta = offset(points, drop, float(torn), -pi/2, 1, 19.1, down, stamp_u=stamp_u, **damage)
+        delta = offset(points, drop, float(torn), -pi/2, 1, 19.1, down, stamp_u=stamp_u, road_tread=True, **damage)
         new = points+delta
         after = normals(new, faces)
         turns = ((ref*after).sum(1) < 0.) & valid
@@ -115,7 +115,7 @@ def main():
         count = sum(r['turns'] for r in cases)
         peak = max(r['area_mm2'] for r in cases)
         print(f'torn / {len(cases)} fine poses / {count} turns / peak {peak:.7f} mm2', file=sys.stderr)
-        if not args.report and (count > 1 or peak > .0004 or max(abs(r['gap_mm']) for r in cases) > .001):
+        if not args.report and (count or peak > 0. or max(abs(r['gap_mm']) for r in cases) > .001):
             raise ValueError('regression in the half-degree sweep')
 
 

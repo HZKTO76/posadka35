@@ -329,7 +329,8 @@ double APosadkaCar::StandStroke(const PosadkaStyle::Catalog& Catalog,int32 I) co
         const bool Separate=Drive.Tyres.Flange(I)>0. || SplitWheels();
         const PosadkaStance::FleetFit Fit{Variant,&ClearanceMap};
         const bool Stamped=Variant!=0 && Fit.FactoryTyre(Catalog,I>=2);
-        const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I),Stamped);
+        const bool Trail=Stamped && Variant==PosadkaNiva::Model && Catalog.Visible().at(PosadkaNiva::Id)!=0;
+        const PosadkaTyres::Seat Seat(Drive.Tyres,Variant,I,Separate,Ride.Camber(I),Stamped,Trail);
         Lower=Fit.TyreSeat(Catalog,I,Seat);
     }
     return PosadkaTyres::StandTravel(Drive,Lower,Shift[I].Z);

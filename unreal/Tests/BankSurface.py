@@ -56,13 +56,15 @@ def run(folder, model, side, partial, poses, fixed, shader, original, out):
         if not (abs(tear-.61212)<1.e-6 if partial else tear==1.):
             raise ValueError(("tear changed",key))
         angles=[-unit(up[[0,2]]),-unit(plane[[0,2]])]
-        shapes=[p+offset(p,drop,tear,0.,side,rim,a.copy(),True,r["shift"],r["angle"],r["arc"],heel=True)
-                for a in angles]
+        # The original material predates the retained depth of the road tread.
+        def shape(axis, road):
+            return p+offset(p,drop,tear,0.,side,rim,axis.copy(),True,r["shift"],r["angle"],r["arc"],
+                            heel=True,road_tread=road)
         states=[("base",h,r["weight"]),("loss",fixed[key]["height"],0.),("fixed",fixed[key]["height"],r["weight"])]
         turns0=None
         unseated=None
         for phase,height,weight in states:
-            q=shapes[int(weight>0.)]
+            q=shape(angles[int(weight>0.)], model==3 and phase!='base')
             expected=seated(p,q,plane,height,drop,rim,side,weight,lugs=lugs,first_down=angles[int(weight>0.)],
                             heel=phase!="base",free_lugs=phase!="base",samara=model==3 and not partial,tear=tear)
             cpd=[drop,tear,0.,side,rim,r["shift"],r["angle"],r["arc"],*([0.]*12),*plane,height,weight,
@@ -117,7 +119,7 @@ def landings(folder, model, side, trace, shader, out):
             if not 0.<=rebound<=1. or (weight and rebound):
                 raise ValueError(('unexpected free tyre response',a))
             q=p+offset(p,drop,1.,0.,side,rim,axis.copy(),True,a['shift'],a['angle'],a['arc'],
-                       heel=True,rebound=rebound)
+                       heel=True,rebound=rebound,road_tread=model==3)
             expected=seated(p,q,plane,height,drop*(1.-rebound),rim,side,weight,lugs=lugs,
                             first_down=axis,heel=True,samara=model==3,tear=1.)
             cpd=[drop,1.,0.,side,rim,a['shift'],a['angle'],a['arc'],*([0.]*12),

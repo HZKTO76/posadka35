@@ -40,7 +40,7 @@ def series(root, model, side, traces, report):
             down = -plane[[0, 2]]/np.linalg.norm(plane[[0, 2]])
             folds = [tuple(r[f"{key}{i}"] for key in ("dent","site","span")) for i in range(4) if r[f"dent{i}"]]
             q = p+offset(p, drop, r["tear"], r["cut"], side, rim, down, True, r["shift"], r["angle"],
-                         r["arc"], rim_folds=folds,heel=True)
+                         r["arc"], rim_folds=folds,heel=True,road_tread=model==3)
             def sample(weight):
                 return seated(p, q, plane, height, drop, rim, side, weight, lugs=lugs, heel=True, samara=model == 3, tear=r["tear"])
             prior = np.float32(r["late"] if folds else r["full"])

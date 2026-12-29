@@ -43,7 +43,7 @@ def replay(root, cuts, flex, model, full, shader, out):
             observed[heel,phase] = result
             blend = weight+(1.-weight)*float(smooth(0.,.25,weight)) if heel else weight
             axis = unit((1.-blend)*gravity + blend*road)
-            q = p+offset(p,drop,tear,0.,-1.,rim,axis.copy(),True,r["shift"],r["angle"],r["arc"],heel=heel)
+            q = p+offset(p,drop,tear,0.,-1.,rim,axis.copy(),True,r["shift"],r["angle"],r["arc"],heel=heel,road_tread=model==3)
             ref = seated(p,q,plane,h,drop,rim,-1.,weight,lugs=lugs,first_down=axis, heel=heel,samara=model==3 and full,tear=tear)
             err = 10.*np.linalg.norm((ref-result)*dims,axis=1)
             change = 10.*np.linalg.norm((observed[True,phase]-result)*dims,axis=1)

@@ -18,7 +18,7 @@ struct ProfileCheck
     double Scale,Width,Angle,Collapse,Amount;
     bool Split;
     bool Stock13=false;
-    double Opening=0.;
+    double Opening=0.,Tear=0.;
     template<class Rows>
     double Lower(const Rows& Profile) const
     {
@@ -34,7 +34,17 @@ struct ProfileCheck
                 const auto Edge=PosadkaDrive::Smooth(4.,8.3,std::abs(Y));
                 Side+=std::copysign(Wall*Edge*std::min(.31*Amount,1.28),Y);
                 const double Shoulder=PosadkaDrive::Smooth(7.,8.3,std::abs(Y));
-                const double Gap=X-Floor+.0005*Shoulder*std::max(0.,27.25-X);
+                double Gap=X-Floor+.0005*Shoulder*std::max(0.,27.25-X);
+                if (Stock13 && Tear>.65)
+                {
+                    const auto Round=[](double H)
+                    {
+                        const double T=std::clamp(H+.35,0.,.70);
+                        return T*T/1.4+std::max(0.,H-.35);
+                    };
+                    const double Bevel=Round(25.55-X)-Round(21.55-X);
+                    Gap+=.006*Shoulder*PosadkaDrive::Smooth(.65,1.,Tear)*Bevel;
+                }
                 double Push=std::max(0.,Gap);
                 if (Stock13)
                 {
@@ -187,7 +197,7 @@ void Samara(const PosadkaStyle::Catalog& C,const PosadkaStance::Fit& Map)
             T.Carcass[I].SecondTear=Source==1 ? Amount:0.;
             T.Bead[I].Shift=Source==2 ? Amount : Source==3 ? -Amount:0.;
             const PosadkaTyres::Seat Pose(T,Id,I,true,.2,true);
-            ProfileCheck Check{PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id),.2,0.,0.,true,true,Amount};
+            ProfileCheck Check{PosadkaLineup::WheelScale(Id),PosadkaLineup::WheelWidthScale(Id),.2,0.,0.,true,true,Amount,Source<2 ? Amount : 0.};
             const double Rest=Fit.TyreSeat(C,I,Check);
             Check.Amount=PosadkaTyres::MaterialDrop(T,I);
             assert(std::abs(Rest-Fit.TyreSeat(C,I,Pose)-Fit.TyreSeat(C,I,Check))<1.e-6);
@@ -196,6 +206,71 @@ void Samara(const PosadkaStyle::Catalog& C,const PosadkaStance::Fit& Map)
     std::cerr<<"2114 R13 cases="<<Cases<<" max_change_mm="<<10.*Change<<" max_error_mm="<<10.*Error
              <<" max_clamped_mm="<<10.*Clamped<<" min_lip_gap_mm="<<10.*Gap<<'\n';
     assert(Cases==8484 && Change>.09 && Change<.1 && Error<1.e-6 && Gap>2.9 && Clamped<.013);
+}
+
+// Реальные оси колёс и профиль из каталога. Дискретизируем весь ход от
+// первого удара до упора, отдельно проверяем вторую прорезь и шины МТ.
+void Torn(int Id,PosadkaStyle::FleetWheels Wheels,const PosadkaStance::Fit& Map,bool Trail)
+{
+    auto& C=Wheels.Menu;
+    if (Trail) C.Installed.at(PosadkaNiva::Id)=1;
+    const PosadkaStance::FleetFit Fit{Id,&Map};
+    const double Scale=PosadkaLineup::WheelScale(Id),Width=PosadkaLineup::WheelWidthScale(Id);
+    double Change=0.,Full=0.,Gap=100.,Error=0.;
+    int Cases=0;
+    for (int I=0;I<4;++I)
+    {
+        assert(Fit.FactoryTyre(C,I>=2) && C.Diameter(I>=2)==2 && Wheels.TrailTyre(I>=2)==Trail);
+        PosadkaDrive::State Drive;
+        Drive.Spec=PosadkaLineup::Cars[Id].Spec;
+        auto& T=Drive.Tyres;
+        T.SetRim(I/2,C.Diameter(I>=2));
+        assert(T.Pierce(I));
+        T.Air[I]=0.;
+        for (double Opening:{.65,.825,1.})
+        for (int Tilt=0;Tilt<=20;++Tilt)
+        {
+            T.Carcass[I].Tear=Opening==.825 ? .60 : Opening;
+            T.Carcass[I].SecondTear=Opening==.825 ? Opening : 0.;
+            const double A=.01*Tilt;
+            ProfileCheck Check{Scale,Width,A,0.,0.,true,!Trail,Opening,Opening};
+            const double Rest=Fit.TyreSeat(C,I,Check);
+            for (int K=0;K<=863;++K)
+            {
+                T.Radial[I].Stroke=.01*K/28.08;
+                Check.Amount=PosadkaTyres::MaterialDrop(T,I);
+                const double Depth=Fit.TyreSeat(C,I,Check);
+                const double Prior=Fit.TyreSeat(C,I,PosadkaTyres::Seat(T,Id,I,true,A));
+                const double Lower=Fit.TyreSeat(C,I,PosadkaTyres::Seat(T,Id,I,true,A,true,Trail));
+                const double Centre=Rest+PosadkaTyres::StandTravel(Drive,Lower,0.);
+                Error=std::max(Error,std::abs(Centre-std::min(Rest,Depth)));
+                Gap=std::min(Gap,Centre-PosadkaTyres::MetalHeight(T,Id,I,A));
+                assert(Lower>=Prior-1.e-9);
+                if (Trail || !Tilt || Opening==.65) assert(Lower==Prior);
+                Change=std::max(Change,Lower-Prior);
+                if (K==863 && Opening==1.) Full=std::max(Full,Lower-Prior);
+                ++Cases;
+            }
+        }
+        // Между опорными кольцами каталога проверяем оба скругления
+        // на полностью просевшей шине. Один ряд исключает влияние соседей.
+        const PosadkaTyres::Seat Pose(T,Id,I,true,0.,true,Trail);
+        assert(std::abs(Pose.Drop-8.63)<1.e-5);
+        for (double End:{21.55,25.55})
+        for (int K=-40;K<=40;++K)
+        {
+            const std::array<std::array<double,2>,1> Row{{{-8.925,End+.01*K}}};
+            ProfileCheck Check{Scale,Width,0.,0.,0.,true,!Trail,1.,1.};
+            const double Rest=Check.Lower(Row);
+            Check.Amount=Pose.Drop;
+            assert(std::abs(Rest-Pose.Lower(Row)-Check.Lower(Row))<1.e-8);
+        }
+    }
+    std::cerr<<PosadkaLineup::Cars[Id].Spec.Type<<" torn R13 trail="<<Trail<<" cases="<<Cases
+             <<" max_change_mm="<<10.*Change<<" full_change_mm="<<10.*Full<<" max_error_mm="<<10.*Error
+             <<" min_lip_gap_mm="<<10.*Gap<<'\n';
+    assert(Cases==217728 && Gap>.349 && Error<1.e-6);
+    assert(Trail ? Change==0. : Full>.001 && Change<=.024*Scale+1.e-9);
 }
 
 }
@@ -233,6 +308,8 @@ int main(int argc,char** argv)
         }
         auto C=Id ? Wheels.Menu : Source;
         if (Id==PosadkaLineup::Torp) Samara(C,Map);
+        if (Id==PosadkaLineup::Torp || Id==PosadkaNiva::Model) Torn(Id,Wheels,Map,false);
+        if (Id==PosadkaNiva::Model) Torn(Id,Wheels,Map,true);
         Result R;
         for (int I=0;I<4;++I) Test(Id,C,Map,I,!Id || PosadkaLineup::SplitRims(Id),R);
         for (int Size=0;Size<4;++Size)

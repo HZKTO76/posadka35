@@ -35,7 +35,16 @@ def run(args, current, old):
         for p in (params(side, 0.), params(side, .75), params(side, 6., 20.37),
                   params(side, 6., 22.1), params(side, 8.63, tear=1.), params(side, 6., shift=.5)):
             for up in ([0., 0., 1.], [.6, 0., .8]):
-                if not np.array_equal(current(v, p, up), old(v, p, up)):
+                a, b = current(v, p, up), old(v, p, up)
+                if p[1] == 1.:
+                    # The later full-split treatment retains tread grooves
+                    # and the folded sidewall even with no plane (CPD24=0).
+                    # Compare that pose independently with the CPU reference.
+                    cpu = v[:, :3]+offset(v[:, :3], p[0], p[1], p[2], side, p[4],
+                                           down=-np.array(up)[[0, 2]], road_tread=True)
+                    if 10.*abs(cpu-a).max() > .01:
+                        raise ValueError(('split R13 profile mismatch', side, up))
+                elif not np.array_equal(a, b):
                     raise ValueError(('unexpected change to a control', side, p, up))
         ref = normals(v[:, :3]*scale, f)
         valid = np.linalg.norm(ref, axis=1) > 1.e-6
