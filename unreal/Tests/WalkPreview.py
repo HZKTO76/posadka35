@@ -38,21 +38,23 @@ def moved(path):
                for prefix in ('old','new')] for k,row in table.items()}
 
 
-def load(args,world,data,place,vegetation):
+def load(args,world,data,place,vegetation,origin=ORIGIN,region=None):
     from ForestCells import coordinates
     folder=args.walk
-    sites=coordinates(folder/'Sites.csv')
-    changes=moved(folder)
+    source=folder/'Sites.csv'
+    if region and args.soil=='Before':source=folder/'Before/Sites.csv'
+    sites=coordinates(source)
+    changes=moved(folder) if region is None else region
     shrubs=entries(folder/'ShrubMoves.csv')
     state=int(args.soil=='After')
     expected=folder if state else folder/'Before'
     if len(sites)!=50878 or len(shrubs)!=6 or digest(args.tree_cells)!=digest(expected/'t_tree_cells.png'):
         raise ValueError('unexpected source or ground lookup')
-    tip=np.array(ORIGIN)
+    tip=np.array(origin)
     plants,relocated={},{}
     for j,tile in enumerate(world['tiles']):
         base=np.array(tile['center'])*.01
-        near=np.linalg.norm(np.maximum(0.,abs(base[:2]-tip[:2])-130.))<=args.instances+5.
+        near=np.linalg.norm(np.maximum(0.,abs(base[:2]-tip[:2])-130.))<=(225. if region else args.instances+5.)
         for name in ((tile['mesh'],tile['deco']) if near else ()):
             if not name:continue
             path=(Path('Saved/PrecisionFinal/P5') if j==18 else data/'meshes')/(name+'.p35')
@@ -65,7 +67,9 @@ def load(args,world,data,place,vegetation):
                 p=np.array([x,y,z])*.01
                 if group['trunk']:
                     q=sites[tile['deco'] or f'tile_{j}',name,index]
-                    if key in changes:
+                    if key in changes and region is not None:
+                        relocated['/'.join(map(str,key))]=list(q)
+                    elif key in changes:
                         before,after=changes[key]
                         if not np.allclose([p,q],[before,after],atol=.00001,rtol=0.):
                             raise ValueError('wrong root position')
@@ -76,7 +80,7 @@ def load(args,world,data,place,vegetation):
                 if ((p[:2]-tip[:2])**2).sum()<=args.instances**2:
                     plants.setdefault(name,[]).append([*p,np.radians(yaw),scale,scale,scale])
                 elif key in changes:raise ValueError('missing target')
-    if len(relocated)!=6:raise ValueError('missing root')
+    if len(relocated)!=len(changes):raise ValueError('missing root')
     for name,rows in plants.items():
         b=np.array(rows)
         place(vegetation(name),b[:,:3],b[:,3],b[:,4:])
@@ -86,29 +90,29 @@ def load(args,world,data,place,vegetation):
         for start in range(0,len(selected),500):
             b=selected[start:start+500]
             place(data/'meshes'/(name+'.p35'),b[:,:3],b[:,3],b[:,[4,4,5]])
-    return dict(roots=relocated,sites=digest(folder/'Sites.csv'),moves=digest(folder/'WalkMoves.csv'),
+    return dict(roots=relocated,sites=digest(source),moves=None if region else digest(folder/'WalkMoves.csv'),
                 lookup=digest(args.tree_cells),tufts=len(grass),flora=digest(args.meadow),
                 shrubs=digest(folder/'ShrubMoves.csv'))
 
 
-def render(manifest,out,scene,obj,mats,args,D,M,walk):
+def render(manifest,out,scene,obj,mats,args,D,M,walk,base=ORIGIN,views=VIEWS,centres=None):
     import bpy
     from mathutils import Vector
     from SpruceLight import foliage
     from SpruceBarkViews import bark
     from SoilPreview import ground
-    origin=np.array(ORIGIN)
-    bark(mats[61],ORIGIN).default_value=0.
-    foliage(mats[62],ORIGIN).default_value=0.
-    spacing,images=ground(mats[78],D/'textures',M[78],ORIGIN,args.tree_cells)
+    origin=np.array(base)
+    bark(mats[61],base).default_value=0.
+    foliage(mats[62],base).default_value=0.
+    spacing,images=ground(mats[78],D/'textures',M[78],base,args.tree_cells)
     manifest.update(walk=walk,comparison=args.soil,mi78=images,views={},grass_limit_m=[55,55,55,55,100,30],
-                    grass_union_xy_m=[[-45,-681],[-108,-685]])
+                    grass_union_xy_m=centres or [[-45,-681],[-108,-685]])
     # Diagnostic fill to make shaded joints visible in both views.
     lamp=bpy.data.lights.new('Inspection','AREA')
     lamp.shape='DISK'
     fill=bpy.data.objects.new('Inspection',lamp)
     scene.collection.objects.link(fill)
-    for key,(eye,aim,lens) in VIEWS.items():
+    for key,(eye,aim,lens) in views.items():
         a,b=[Vector(((p-origin)*[-1.,1.,1.]).tolist()) for p in (eye,aim)]
         obj.location=a;obj.rotation_euler=(b-a).to_track_quat('-Z','Y').to_euler()
         obj.data.lens=lens;spacing.default_value=36./(args.width*lens)

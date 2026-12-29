@@ -3,6 +3,7 @@ From unreal/ after RestoreData: python3 -B Tests/SquareGrass.py --out Saved/OctG
 The regenerated header goes to --out, never to Source. Map data © OpenStreetMap contributors, ODbL 1.0.
 """
 import argparse
+import csv
 import json
 from pathlib import Path
 import struct
@@ -67,7 +68,10 @@ inline constexpr std::uint8_t Cells[][7]={
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--out', type=Path, default=Path('Saved/OctGrass'))
-    folder = cli.parse_args().out
+    cli.add_argument('--removed', type=Path, help='cross-check C++ removed seed CSV')
+    cli.add_argument('--views', type=Path, help='folder containing Before and After Flora.json')
+    args = cli.parse_args()
+    folder = args.out
     folder.mkdir(exist_ok=True, parents=True)
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     tile = world['tiles'][15]
@@ -86,6 +90,22 @@ def main():
     write(folder/'SquareGrass.csv', 'x_m y_m z_m seed_type path_z_m gap_m keep block_x block_y cell',
           [(*xy[i], z[i], raw[i, 5], level[i], level[i]-z[i], int(not drop[i]), *tiles[i], indices[i])
            for i in np.flatnonzero(inside)])
+    expected = {tuple(p): (base, kind) for p, base, kind in zip(xy[drop], z[drop], raw[drop, 5])}
+    if args.removed:
+        with args.removed.open(encoding='utf-8') as file:
+            rows = list(csv.DictReader(file))
+        check(len(rows) == len(expected), 'wrong C++ count')
+        for row in rows:
+            key = tuple(float(row[s]) for s in ('x_m', 'y_m'))
+            base, kind = expected.pop(key)
+            t = int(row['type'])
+            check(base == float(row['z_m']) and (kind == t if kind else t < 3), 'root mismatch')
+        check(not expected, 'missing C++ records')
+    if args.views:
+        a, b = [json.loads((args.views/k/'Flora.json').read_bytes()) for k in ('Before', 'After')]
+        centres = set(map(tuple, xy[drop]))
+        check([p for p in a if tuple(p[:2]) not in centres] == b and len(a) > len(b), 'camera export mismatch')
+        print('Camera union', len(a), 'to', len(b))
     print('Removed', drop.sum(), 'grass roots. Kept', (inside & ~drop).sum(), 'gravel. P35F blocks', blocks)
     print('Path level minus roots in m', (level-z)[drop].min(), (level-z)[drop].max())
 
