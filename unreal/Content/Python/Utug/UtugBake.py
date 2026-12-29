@@ -17,11 +17,13 @@ PROJECT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parents[1] / 'Kasper'))
 import KasperBake as rig
 import KasperBody
-import KasperEyes
 import KasperGroom
 import KasperHead
 import KasperSpecs
 import UtugLids
+import UtugEyes
+import UtugPortrait
+import UtugSkin
 
 SOURCES = ['utug.json', 'utug_cine.json'] + [
     f'utug{suffix}.webp' for suffix in ('c', 'n', '_fc', '_fn', '_fr', '_hc')]
@@ -100,20 +102,24 @@ def assemble(src, smile=.45):
     # Keep the slight resting squint from the Utug cine profile. Use
     # the character's own blendshapes for the asymmetric smile.
     face = src/'utug_cine.json'
-    controls = dict(squintL=.06, squintR=.06, smileL=smile, smileR=.86*smile)
+    controls = dict(squintL=.20, squintR=.17, browDnL=.10, browDnR=.11, smileL=smile, smileR=.86*smile)
     head = KasperHead.decode(face, controls)
-    lid = KasperEyes.close_lids(head, KasperHead.decode(face, dict(controls, blinkL=1., blinkR=1.)))
-    lid = UtugLids.fit(head, lid)
+    head, lid = UtugLids.fit(head)
+    head, lid = UtugPortrait.sculpt(head), UtugPortrait.sculpt(lid)
+    jaw = UtugPortrait.sculpt(KasperHead.decode(face, dict(controls, jaw=.28)))
+    head, lid = UtugPortrait.lip_seal(head, lid, jaw)
     body = tuxedo(src/'utug.json', float(head['cut'][0]))
     shade = KasperGroom.scalp_mask(head)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
-    head['colors'] = np.rint(255*np.column_stack((ao*(1-.56*shade[:, None]), 1-.88*shade))).astype('u1')
-    lashes, closed = KasperGroom.lash_pair(head, lid)
+    ao = UtugPortrait.complexion(head, ao)
+    head['colors'] = np.rint(255*np.column_stack((ao*(1-.66*shade[:, None]), 1-.88*shade))).astype('u1')
+    globe = UtugEyes.build(head['eyes'])
+    lashes, closed = UtugLids.lash_pair(head, lid, globe)
     # Guide lengths and root positions come from Utug. Width is in mm.
     hair = rig.merge([crop(head),
-                      KasperGroom.build(head, 'brow'),
-                      KasperGroom.build(head, 'beard', profile=(.013*2.1, .72,.14,.06,.09,.7,1))])
-    parts = [body, head, lashes, KasperEyes.build(head['eyes']), hair, rig.mouth(head),
+                      KasperGroom.build(head, 'brow', profile=(.070, .83, .05, .03, .06, .85, 2)),
+                      KasperGroom.build(head, 'beard', profile=(.019*2.1, .79,.14,.06,.09,.7,1))])
+    parts = [body, head, lashes, globe, hair, rig.mouth(head),
              KasperSpecs.assemble(frames(head['eyes']))]
     keys = {'Face':lid, 'Lashes':closed}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
@@ -132,13 +138,14 @@ def bake(src, out):
     with TemporaryDirectory(dir=out) as folder:
         stage = Path(folder)
         rig.textures(src, stage/'utug', head, True, None, character='utug')
+        UtugSkin.finish(head, stage/'utug')
         (stage/'runtime').mkdir()
         (stage/'runtime/utug.rig').write_bytes(payload)
         names = [f'utug/{name}.png' for name in ('body', 'body_n', 'face', 'face_n', 'face_r')]
         names.append('runtime/utug.rig')
         report = dict(source=source, sections=info, output={n:rig.digest(stage/n) for n in names})
         # Publish the receipt last so a partial update cannot validate a mixed set.
-        receipt = dict(character='kros/utug', output=report['output'])
+        receipt = dict(character='kros/utug', portrait=2, output=report['output'])
         (stage/'utug/kros.json').write_text(json.dumps(receipt), encoding='utf-8')
         for name in [*names, 'utug/kros.json']:
             (out/name).parent.mkdir(exist_ok=True)

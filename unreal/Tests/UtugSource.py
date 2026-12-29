@@ -15,7 +15,11 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT.parent/'ppl'
 sys.path.insert(0, str(ROOT/'Content/Python/Kasper'))
+sys.path.insert(0, str(ROOT/'Content/Python/Utug'))
 import KasperHead
+import UtugLids
+import UtugPortrait
+from KasperStanceTest import crossings
 from KasperBake import KEY, VERTEX
 
 
@@ -36,8 +40,13 @@ def check(out):
 
     # Compare the actual render vertices, including UV splits. Independent of
     # the packer, equal topology alone must not pass for another character.
-    controls = dict(smileL=.45, smileR=.45*.86, squintL=.06, squintR=.06)
-    head = KasperHead.decode(SRC/'utug_cine.json', controls)
+    controls = dict(smileL=.45, smileR=.45*.86, squintL=.20, squintR=.17,
+                    browDnL=.10, browDnR=.11)
+    src = SRC/'utug_cine.json'
+    raw = KasperHead.decode(src, controls)
+    head, lid = UtugLids.fit(raw)
+    jaw = KasperHead.decode(src, dict(controls, jaw=.28))
+    head, lid = UtugPortrait.lip_seal(*map(UtugPortrait.sculpt, (head, lid, jaw)))
     np.testing.assert_array_equal(eyes, head['eyes']['centers'].astype('<f4'))
     np.testing.assert_array_equal(triangles, head['triangles'])
     for field, name in [('p', 'positions'), ('n', 'normals'), ('uv', 'uv'),
@@ -45,6 +54,40 @@ def check(out):
         np.testing.assert_array_equal(face[field], head[name].astype(face[field].dtype))
     if not len(keys) or not np.any(keys['p']):
         raise ValueError('Missing blink')
+
+    # Independent landmarks in millimetres on both sides. Confirm the
+    # new expression as well as the original witness's nose landmark.
+    actual = face['p'].astype(float)*1000.
+    landmarks = {
+        893: (-.57, 1628.11, 183.31), 10315: (20.27, 1622.35, 163.52),
+        1218: (-33.02, 1608.21, 149.86), 10424: (32.98, 1610.34, 149.27),
+        16470: (51.76, 1627.21, 148.78), 6620: (.89, 1559.24, 156.77),
+        9974: (29.47, 1672.24, 158.97), 8987: (-75.77, 1641.25, 53.42),
+        18037: (75.13, 1639.57, 53.09)}
+    np.testing.assert_allclose(actual[list(landmarks)], list(landmarks.values()), atol=.03, rtol=0.)
+    source = raw['positions'].astype(float)*1000.
+    keep = (source[:, 1] <= 1530.) | (source[:, 1] >= 1698.) | (source[:, 2] <= 30.)
+    np.testing.assert_array_equal(actual[keep], source[keep])
+    distance = np.linalg.norm(actual-source, axis=1)
+    if distance.max() > 8.5:
+        raise ValueError('Unexpected portrait displacement')
+    if len(np.unique(keys['id'])) != len(keys):
+        raise ValueError('Repeated blink index')
+    for field, name in [('p', 'positions'), ('n', 'normals')]:
+        delta = np.zeros_like(face[field])
+        delta[keys['id']] = keys[field]
+        np.testing.assert_array_equal(delta, lid[name]-face[field])
+    # The mouth must be stationary during a blink. Scan both lips together,
+    # including their hidden returns, for transverse self-intersections.
+    mouth = (actual[:, 1] > 1560) & (actual[:, 1] < 1638) & (actual[:, 2] > 120)
+    if np.any(mouth[keys['id']]):
+        raise ValueError('Blink changes the mouth')
+    selected = triangles[mouth[triangles].any(axis=1)]
+    hits = crossings(dict(positions=face['p'], triangles=selected))
+    if len(hits):
+        raise ValueError(f'Witness mouth intersections: {len(hits)}')
+    print(f'Utug portrait: max correction {distance.max():.3f} mm, '
+          f'no intersections in {len(selected)} lower face triangles')
 
     # Decode the original quantised LOD0 directly. The compacted suit must
     # only contain positions from the witness, except for one placket sample.
