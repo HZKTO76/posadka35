@@ -3,7 +3,6 @@
 #include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
-#include "PosadkaUtyug.h"
 #include "PosadkaGait.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -14,40 +13,48 @@ namespace
 {
 struct FHeroData
 {
-    PosadkaRig::Model Model;
     PosadkaGait::Library Clips;
-    TSharedPtr<PosadkaRig::Model> Partner;
+    TSharedPtr<const PosadkaRig::Model> Avatars[2];
 
-    const PosadkaRig::Model& Avatar(bool bPartner)
+    static bool Read(const TCHAR* Name,TArray<uint8>& Bytes)
     {
-        if (!bPartner) return Model;
-        if (!Partner)
+        const FString Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime")/Name;
+        return FFileHelper::LoadFileToArray(Bytes,*Path);
+    }
+
+    TSharedPtr<const PosadkaRig::Model> Avatar(bool bPartner)
+    {
+        auto& Cached=Avatars[bPartner ? 1 : 0];
+        if (Cached) return Cached;
+        const TCHAR* Name=bPartner ? TEXT("utug.rig") : TEXT("hero.rig");
+        TArray<uint8> File;
+        auto Model=MakeShared<PosadkaRig::Model>();
+        if (!Read(Name,File) || !Model->Load(File.GetData(),File.Num()))
         {
-            Partner=MakeShared<PosadkaRig::Model>(Model);
-            if (!PosadkaUtyug::Fit(*Partner))
-                UE_LOG(LogTemp,Warning,TEXT("Утюг: не поддерживается топология hero.rig"));
+            UE_LOG(LogTemp,Warning,TEXT("Не удалось прочитать модель персонажа %s"),Name);
+            return nullptr;
         }
-        return *Partner;
+        // Поправки формы привязаны к исходным вершинам Царёва.
+        if (!bPartner)
+        {
+            if (!PosadkaPortrait::Fit(*Model))
+                UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомая топология, оставлена исходная модель"));
+            else if (!PosadkaScalp::Fit(*Model))
+                UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомые пряди, оставлена исходная причёска"));
+        }
+        Cached=Model;
+        return Cached;
     }
 
     static TSharedPtr<FHeroData> Load()
     {
-        // Отдельные экземпляры в машине и на улице используют один набор ключей и весов.
+        // Ключи движения общие, у каждого персонажа своя сетка и веса.
         static TWeakPtr<FHeroData> Cache;
         if (auto Existing=Cache.Pin()) return Existing;
         auto Data=MakeShared<FHeroData>();
-        const FString Base=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime");
         TArray<uint8> File;
-        if (!FFileHelper::LoadFileToArray(File,*(Base/TEXT("hero.rig"))) ||
-            !Data->Model.Load(File.GetData(),File.Num()) ||
-            !FFileHelper::LoadFileToArray(File,*(Base/TEXT("hero.gait"))) ||
+        if (!Read(TEXT("hero.gait"),File) ||
             !Data->Clips.Load(File.GetData(),File.Num())) return nullptr;
-        // Apply once to the validated bind mesh. Both character instances use
-        // these rest vertices and blink keys with the existing gait library.
-        if (!PosadkaPortrait::Fit(Data->Model))
-            UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомая топология, оставлена исходная модель"));
-        else if (!PosadkaScalp::Fit(Data->Model))
-            UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомые пряди, оставлена исходная причёска"));
         Cache=Data;
         return Data;
     }
@@ -57,17 +64,19 @@ struct FHeroData
 struct FPosadkaHeroPose
 {
     TSharedPtr<FHeroData> Data;
+    TSharedPtr<const PosadkaRig::Model> Avatar;
     PosadkaRig::Streams Dynamic[4];
     float PreviousEyes[24]{};
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
     float LastVertical=0;
     bool bSeated=false;
+    int32 Layers=PosadkaRig::Glasses;
 };
 
 bool UPosadkaHero::Ready() const
 {
-    return Pose.IsValid() && IsValid(Head) && IsValid(Skin) &&
-        Skin->GetNumSections()==2 && Head->GetNumSections()==(Pose->bSeated?5:4);
+    return Pose.IsValid() && Pose->Avatar.IsValid() && IsValid(Head) && IsValid(Skin) &&
+        Skin->GetNumSections()==PosadkaRig::Lashes && Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes;
 }
 
 void UPosadkaHero::BeginPlay()
@@ -76,25 +85,13 @@ void UPosadkaHero::BeginPlay()
     auto Data=FHeroData::Load();
     if (!Data)
     {
-        UE_LOG(LogTemp,Warning,TEXT("Царёв: ошибка чтения hero.rig / hero.gait"));
+        UE_LOG(LogTemp,Warning,TEXT("Ошибка чтения библиотеки движений hero.gait"));
         return;
-    }
-    const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
-    static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::LayerCount);
-    UMaterialInterface* Materials[PosadkaRig::LayerCount]{};
-    for (int32 I=0;I<PosadkaRig::LayerCount;++I)
-    {
-        const FString Path=FString::Printf(TEXT("/Game/Posadka/Hero/M_%s.M_%s"),Names[I],Names[I]);
-        Materials[I]=LoadObject<UMaterialInterface>(nullptr,*Path);
-        if (!Materials[I])
-        {
-            UE_LOG(LogTemp,Warning,TEXT("Царёв: отсутствует %s"),*Path);
-            return;
-        }
     }
     const auto* Vehicle=Cast<APosadkaCar>(GetOwner());
     Pose=MakeShared<FPosadkaHeroPose>();
     Pose->bSeated=Vehicle!=nullptr;
+    Pose->LastSteer=Vehicle ? 0.f : 2.f;
     Pose->Data=Data;
     auto Add=[this]()
     {
@@ -109,22 +106,57 @@ void UPosadkaHero::BeginPlay()
     };
     Skin=Add();
     Head=Add();
-    for (int32 I=0;I<PosadkaRig::LayerCount;++I)
+    RebuildAvatar();
+    SetVisibility(Vehicle && !Vehicle->IsParked(),true);
+}
+
+void UPosadkaHero::RebuildAvatar()
+{
+    auto& S=*Pose;
+    // Не оставляем прежнюю сетку при ошибке загрузки или смене числа секций.
+    // Сохраняем фазу шага, положение руля и текущее моргание.
+    if (S.Avatar)
     {
-        if (I==PosadkaRig::Glasses && !Vehicle) break;
+        S.Avatar.Reset();
+        for (auto* Mesh:{Skin,Head})
+        {
+            for (int32 I=0;I<Mesh->GetNumSections();++I) Mesh->SetMaterial(I,nullptr);
+            Mesh->ClearAllMeshSections();
+        }
+    }
+    const auto Avatar=S.Data->Avatar(bPartner);
+    if (!Avatar) return;
+    // Очки нужны только Царёву за рулём.
+    S.Layers=S.bSeated && !bPartner ? PosadkaRig::LayerCount : PosadkaRig::Glasses;
+    const TCHAR* Folder=bPartner ? TEXT("Utug") : TEXT("Hero");
+    const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
+    static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::LayerCount);
+    UMaterialInterface* Materials[PosadkaRig::LayerCount]{};
+    for (int32 I=0;I<S.Layers;++I)
+    {
+        const FString Path=FString::Printf(TEXT("/Game/Posadka/%s/M_%s.M_%s"),Folder,Names[I],Names[I]);
+        Materials[I]=LoadObject<UMaterialInterface>(nullptr,*Path);
+        if (!Materials[I])
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Отсутствует материал персонажа %s"),*Path);
+            return;
+        }
+    }
+    S.Avatar=Avatar;
+    for (int32 I=0;I<S.Layers;++I)
+    {
         const bool Rigid=I>=PosadkaRig::Lashes;
         (Rigid?Head:Skin)->SetMaterial(Rigid?I-PosadkaRig::Lashes:I,Materials[I]);
     }
-    UpdatePose(0,Vehicle?0.f:2.f,true);
-    SetVisibility(Vehicle && !Vehicle->IsParked(),true);
+    UpdatePose(S.LastVertical,S.LastSteer,true);
 }
 
 void UPosadkaHero::SetPartner(bool bEnabled)
 {
-    if (bPartner==bEnabled) return;
+    if (bPartner==bEnabled && Ready()) return;
     bPartner=bEnabled;
     // Перед BeginPlay флаг учитывается при первом создании всех секций.
-    if (Ready()) UpdatePose(Pose->LastVertical,Pose->LastSteer,true);
+    if (Pose.IsValid() && IsValid(Skin) && IsValid(Head)) RebuildAvatar();
 }
 
 void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne)
@@ -151,7 +183,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
 {
     auto& S=*Pose;
     S.LastVertical=Vertical;
-    const auto& Avatar=S.Data->Avatar(bPartner);
+    const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
     const float Closed=PosadkaRig::Blink(S.Seconds);
     const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
@@ -181,11 +213,10 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bBlink) S.Dynamic[2].Send(Head,0,Sections[PosadkaRig::Lashes],nullptr,Closed,bCreate);
     if (bCreate)
     {
-        for (int32 I=PosadkaRig::Hair;I<(S.bSeated?PosadkaRig::LayerCount:PosadkaRig::Glasses);++I)
+        for (int32 I=PosadkaRig::Hair;I<S.Layers;++I)
         {
             PosadkaRig::Streams Static;
             Static.Send(Head,I-PosadkaRig::Lashes,Sections[I],nullptr,0,true);
         }
-        if (S.bSeated) Head->SetMeshSectionVisible(PosadkaRig::Glasses-PosadkaRig::Lashes,!bPartner);
     }
 }
