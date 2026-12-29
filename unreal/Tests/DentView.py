@@ -34,7 +34,7 @@ ns = {"np":np, "pi":math.pi}
 hashes = {}
 for path, functions in (
     ("Tests/TyreSurface.py", ("smooth","dot","rim_depth","fittings_offset","rim_offset","offset")),
-    ("Tests/TornContact.py", ("tread_mask","seated"))):
+    ("Tests/TornContact.py", ("tread_mask","compression","seated"))):
     raw = Path(path).read_bytes()
     hashes[path] = hashlib.sha256(raw).hexdigest()
     defs = [f for f in ast.parse(raw).body if isinstance(f,ast.FunctionDef) and f.name in functions]
@@ -102,7 +102,8 @@ def stand(r,part,is_tyre):
         p=p+ns['offset'](p,r['drop'],r['tear'],r['cut'],1.,r['flange'],down=(a,-b),
                          bead_shift=r['shift'],bead_angle=r['angle'],bead_arc=r['arc'],rim_folds=folds,heel=True,road_tread=r["id"]==3)
         mask=ns['tread_mask'](np.column_stack([old,n,uv]),f,np.arange(len(old))) if r['id']==17 else None
-        p=ns['seated'](old,p,plane,r['height'],r['drop'],r['flange'],1.,r['wpo'],lugs=mask)
+        p=ns['seated'](old,p,plane,r['height'],r['drop'],r['flange'],1.,r['wpo'],lugs=mask,
+                       heel=True,samara=r['id']==3,tear=r['tear'])
     elif m==1:
         tags=c[:,3]
         delta=ns['fittings_offset'](p,tags,1,folds)

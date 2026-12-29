@@ -16,7 +16,7 @@ TIP, FACE = 42913, 35671
 
 def capture(out,cuts,guard,material):
     from LandingTrace import SOURCE, dims, load, read, shape
-    from TyreDispatch import compile_contact, dispatch
+    from TyreDispatch import contact_body, compile_body, compression_stage, dispatch
     from TyreMotion import cpu, profile
 
     out.mkdir(parents=True,exist_ok=True)
@@ -24,13 +24,17 @@ def capture(out,cuts,guard,material):
     if not np.array_equal(f[FACE],[42911,TIP,42912]):
         raise ValueError('unexpected Niva incision topology')
     row = read(guard)[17,-1,0,0,0,46]
-    expected = cpu(v[:,:3],row,profile(v,f,17)[0])[TIP]
+    expected = cpu(v[:,:3],row,profile(v,f,17)[0],compressed=False)[TIP]
     used = np.flatnonzero(np.isin(f,f[FACE]).any(axis=1))
     ids, remap = np.unique(f[used],return_inverse=True)
     local = np.flatnonzero(used==FACE).item()
     with ExitStack() as stack:
         for state,source in zip(studio.STATES,(material,SOURCE)):
-            shader = dispatch(stack,compile_contact(os.getenv('DXC','dxc'),source),65536)
+            # Inspect sector rounding before the shared tread compression.
+            body = contact_body(source)
+            if source==SOURCE:
+                body = body.replace(compression_stage(body),'')
+            shader = dispatch(stack,compile_body(os.getenv('DXC','dxc'),body),65536)
             xyz = 10.*(shape(v,row,shader)-expected)*dims(row)
             err = np.linalg.norm(xyz[TIP])
             if not np.array_equal(xyz[TIP],xyz[42916]) or not np.isfinite(xyz).all():
