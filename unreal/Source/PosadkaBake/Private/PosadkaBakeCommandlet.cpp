@@ -24,6 +24,7 @@
 #include "P35Catenary.h"
 #include "P35StationTruss.h"
 #include "P35SouthPosts.h"
+#include "P35SouthTrack.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -533,7 +534,9 @@ static bool Bake(const FString& File,int32& SplitCount)
     const auto StationPair=KharovskStation::Partner(TileName);
     KharovskLocomotive::Storage LocomotiveStorage;
     const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
-    const auto Partner=!LocomotivePair.empty() ? LocomotivePair :
+    SouthTrack::Storage SouthStorage;
+    const auto SouthPair=SouthTrack::Partner(TileName);
+    const auto Partner=!SouthPair.empty() ? SouthPair : !LocomotivePair.empty() ? LocomotivePair :
         (StationPair.empty() ? Porches::Partner(TileName) : StationPair);
     if (!Partner.empty())
     {
@@ -548,7 +551,9 @@ static bool Bake(const FString& File,int32& SplitCount)
         const std::span<const uint8_t> MainData{Bytes.GetData(),static_cast<size_t>(Bytes.Num())};
         const std::span<const uint8_t> PairData{OtherBytes.GetData(),static_cast<size_t>(OtherBytes.Num())};
         bool Prepared;
-        if (!LocomotivePair.empty())
+        if (!SouthPair.empty())
+            Prepared=SouthTrack::Prepare(TileName,MainData,PairData,Sections,SouthStorage);
+        else if (!LocomotivePair.empty())
             Prepared=KharovskLocomotive::Prepare(TileName,MainData,PairData,Sections,LocomotiveStorage);
         else if (!StationPair.empty())
             Prepared=KharovskStation::Prepare(TileName,MainData,PairData,Sections,StationStorage);
