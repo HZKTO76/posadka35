@@ -30,7 +30,7 @@ def load(out):
                 not np.allclose(uv[faces[12486], 0], [-12.79, -12.79, -12.973333]) or
                 not np.isclose(data['height'], 19.45) or not np.allclose(data['scale'], [1., 16.5/17.85, 1.]) or
                 not np.allclose(xyz[3594, :2], [13.18472, 6.249729], atol=.005) or
-                abs(xyz[faces, 2].min()+.40) > .001):
+                abs(xyz[faces, 2].min()+(.40 if state=="before" else .1975)) > .001):
             raise ValueError(f'{state} not the 101 degree, torn right front reference')
         if pair and any(not np.array_equal(pair[0][k], data[k]) for k in ('faces', 'tags', 'uv')):
             raise ValueError('mismatched topology')

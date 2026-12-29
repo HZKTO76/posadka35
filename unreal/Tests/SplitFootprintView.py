@@ -78,14 +78,19 @@ def sheet(out):
     def line(x,y,s,size,color='#eef4fa',bold=False):
         font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
         draw.text((x,y),s,fill=color,font=font,anchor='lm')
-    line(18,32,'Пятно контакта после разрыва шины',29,bold=True)
-    line(18,69,'Вид снизу    /    Шаг 6    /    Правая передняя шина    /    Ширина каждого кадра 46 см',19,'#b8cfde')
+    with np.load(out/'3-before.npz') as src:
+        tick = int(src.get('tick',6))
+    title = 'Смятие разорванной шины у обода' if tick==44 else 'Пятно контакта после разрыва шины'
+    line(18,32,title,29,bold=True)
+    line(18,69,f'Вид снизу    /    Шаг {tick}    /    Правая передняя шина    /    Ширина каждого кадра 46 см',19,'#b8cfde')
     for i,model in enumerate(NAMES):
         y = 112+329*i
         for j,state in enumerate(STATES):
             x = 18+j*518
             name = f'{model}-{state}'
             with np.load(out/(name+'.npz')) as src:
+                if int(src.get('tick',6))!=tick:
+                    raise ValueError('different suspension samples')
                 mm = f"{-float(src['low']):.2f}".replace('.',',')
             line(x,y,NAMES[model],19,bold=True)
             line(x+228,y,('После' if j else 'До')+'     '+mm+' мм',20,'#76e8bd' if j else '#ffb071',True)

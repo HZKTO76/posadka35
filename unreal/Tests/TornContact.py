@@ -30,26 +30,40 @@ def tread_mask(vertices, faces, ids):
     return mask
 
 
-def compression(points, normal, height, drop, flange, weight, tear):
+def compression(points, normal, height, drop, flange, weight, tear, *, rest, trail_side):
     """Deform the seated surface along the road normal in radial space."""
     travel = 28.48-drop-flange
-    if not (18.<flange<20. and weight>0. and tear>.9 and travel>.9 and drop>0.):
+    if not (18.<flange<20. and weight>0. and tear>.9 and travel>.3 and drop>0.):
         return points
     n = normal[[0,2]]
     scale = max(.5, np.linalg.norm(n))
     travel_to_ground = height/scale-flange
     extra = np.clip(travel-travel_to_ground,0.,.4)
-    strength = smooth(.05,.25,weight)*smooth(.9,1.,tear)*smooth(0.,.06,drop)*smooth(.9,2.9,travel)
-    fraction = np.clip((-points[:,[0,2]]@(n/scale)-flange-.3)/(travel-.3),0.,1.)
+    strength = smooth(.05,.25,weight)*smooth(.9,1.,tear)*smooth(0.,.06,drop)
+    down = -n/scale
+    free = points[:,[0,2]]@down-flange-.3
+    fraction = np.clip(free/(travel-.3),0.,1.)
     result = points.copy()
-    result[:,[0,2]] += (.75*strength*extra/scale)*fraction[:,None]*n
+    seated = .75*extra*fraction
+    lower, taper = fraction, 1.
+    if trail_side:
+        camber = np.clip(-points[:,1]*normal[1]/scale,0.,.3)
+        lower = np.clip((free+.5*camber*np.clip(free/.35,0.,1.))/(travel-.3),0.,1.)
+        lip = (rest[:,1]*trail_side>0.)*smooth(.2,.4,10.23*abs(normal[1]))
+        taper -= .15*lip*smooth(7.,8.3,abs(rest[:,1]))*smooth(21.55,25.55,rest[:,[0,2]]@down)
+    bottomed = min(.75*extra,.45*(travel-.3))*lower**1.25*taper
+    rise = bottomed+smooth(.9,2.9,travel)*(seated-bottomed)
+    result[:,[0,2]] += (strength/scale)*rise[:,None]*n
     return result
 
 
 def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first_down=None, heel=False, free_lugs=True, samara=False, tear=0., compressed=True):
     """CPU equivalent of RoadContact.Seat after the casing deformation."""
     def finish(points):
-        return compression(points,normal,height,drop,flange,weight,tear) if heel and compressed else points
+        if not heel or not compressed:
+            return points
+        return compression(points,normal,height,drop,flange,weight,tear,rest=p,
+                           trail_side=side if lugs is not None else 0.)
 
     radial = np.linalg.norm(normal[[0, 2]])
     depth = (28.48-drop)*radial+10.23*abs(normal[1])-height

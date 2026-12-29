@@ -98,7 +98,8 @@ def live_pose(vertices,r,mask,shoulder,shaders):
     if (not np.isfinite([move,sector]).all() or sector>.15 or
             move>(.08 if lugs is not None else 1.9)):
         raise ValueError(('unexpected profile movement',r['id'],r['side'],r['tick'],move,sector))
-    expected = compression(actual,plane(r),r['height'],r['drop'],r['flange'],r['weight'],1.)
+    expected = compression(actual,plane(r),r['height'],r['drop'],r['flange'],r['weight'],1.,
+                           rest=p,trail_side=r['side'] if lugs is not None else 0.)
     error = 10.*np.linalg.norm((live-expected)*scale,axis=1).max()
     if (not np.isfinite(error) or error>.001 or
             not np.array_equal(live[:,1],actual[:,1]) or
