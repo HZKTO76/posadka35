@@ -1,0 +1,8 @@
+{
+  "samples": 541,
+  "hz": 120,
+  "body_vertices": 16782,
+  "leg_crossings": 0,
+  "clearance_lower_bound_mm": 27.539142301372166,
+  "min_body_margin": 0.10193520852822918
+}

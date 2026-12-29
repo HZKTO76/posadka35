@@ -1,0 +1,55 @@
+{
+  "baseline": {
+    "jacket": 0,
+    "knee": 1,
+    "other": 0,
+    "seat": 7,
+    "shoe": 150,
+    "sock": 0
+  },
+  "duration_s": 4.5,
+  "hz": 24,
+  "jacket": {
+    "affected_frames": 81,
+    "first_peak_frame": 0,
+    "peak_new_pairs": 61,
+    "peak_pairs": 61
+  },
+  "kasper": {
+    "affected_frames": 0,
+    "first_peak_frame": 0,
+    "peak_pairs": 0
+  },
+  "knee": {
+    "affected_frames": 106,
+    "first_peak_frame": 0,
+    "peak_new_pairs": 57,
+    "peak_pairs": 57
+  },
+  "min_clearance_lower_bound_mm": 33.18877210447053,
+  "other": {
+    "affected_frames": 6,
+    "first_peak_frame": 51,
+    "peak_new_pairs": 4,
+    "peak_pairs": 4
+  },
+  "samples": 109,
+  "seat": {
+    "affected_frames": 109,
+    "first_peak_frame": 0,
+    "peak_new_pairs": 21,
+    "peak_pairs": 22
+  },
+  "shoe": {
+    "affected_frames": 109,
+    "first_peak_frame": 0,
+    "peak_new_pairs": 99,
+    "peak_pairs": 157
+  },
+  "sock": {
+    "affected_frames": 68,
+    "first_peak_frame": 69,
+    "peak_new_pairs": 32,
+    "peak_pairs": 32
+  }
+}
