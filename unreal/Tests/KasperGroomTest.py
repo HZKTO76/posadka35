@@ -65,8 +65,12 @@ def hits(head, groom):
     return result
 
 
-def inspect(head, group, contacts, refine=False):
-    g = build(head, group, refine=refine)
+def inspect(head, group, contacts, refine=False, fitted=None):
+    def generate(blend=False):
+        if fitted is not None:
+            return fitted(head, group, follow_skin=blend)
+        return build(head, group, follow_skin=blend, refine=refine)
+    g = generate()
     tri, p = g['triangles'], g['positions']
     count = len(g['strand_ids'])
     check(np.isfinite(p).all() and tri.min() == 0 and tri.max() == len(p)-1, 'position')
@@ -91,7 +95,7 @@ def inspect(head, group, contacts, refine=False):
     check((np.diff(width, axis=1) < 0).all(), 'taper')
     check((g['weights'].sum(1) == 255).all() and
           (g['joints'][g['weights'] > 0] == 4).all(), 'P35H rigid joint')
-    blended = build(head, group, follow_skin=True, refine=refine)
+    blended = generate(True)
     check((blended['weights'].sum(1) == 255).all() and
           np.array_equal(blended['positions'], p), 'blended joints')
     print('refined' if refine else 'source', group, count, 'strands', len(p), 'vertices', len(tri), 'triangles',

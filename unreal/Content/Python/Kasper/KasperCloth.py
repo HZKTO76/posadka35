@@ -136,10 +136,10 @@ def jersey(color, normal):
             Image.fromarray(np.clip(np.rint(127.5*(n+1)), 0, 255).astype('u1')))
 
 
-def chart_positions(body, faces, box):
+def chart_positions(body, faces, box, atlas_size=(2240, 1136)):
     """Rasterize interpolated P35H coordinates at texel centres in one atlas region."""
     x0, y0, x1, y1 = box
-    uv = body['uv']*(2240, 1136)-(x0+.5, y0+.5)
+    uv = body['uv']*atlas_size-(x0+.5, y0+.5)
     xyz = np.zeros((y1-y0, x1-x0, 3), dtype='f4')
     # Limit temporary buffers while processing many small UV triangles.
     for offset in range(0, len(faces), 4096):
