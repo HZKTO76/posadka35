@@ -2,7 +2,7 @@
 After StreamFit.cpp, Walk and Collar, from unreal/:
 d=Saved/StreamFit
 g++ -std=c++20 -O2 Tests/Flora.cpp -o "$d/Flora"
-"$d/Flora" Content/PosadkaData/runtime/flora.bin --json 498.62 421.78 546.95 343.33 647.23 255.15 "$d/Flora.json"
+"$d/Flora" Content/PosadkaData/runtime/flora.bin --before-stream 498.62 421.78 546.95 343.33 647.23 255.15 "$d/Flora.json"
 blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/StreamPreview.py -- "$d" --width 720 --samples 32
 python3 -B Tests/StreamPreview.py "$d"
 Placements © OpenStreetMap contributors, ODbL 1.0. Heights from P35M only.
@@ -233,7 +233,7 @@ def render(args):
         folder=args.near if model in ('nature_8','nature_9','nature_10') else DATA/'meshes'
         a=np.array(group)
         place(folder/(model+'.p35'),a[:,:3],a[:,3],a[:,4:])
-    meadow=args.root/'Flora.json'
+    meadow=args.stream_flora or args.root/'Flora.json'
     b=np.array(json.loads(meadow.read_bytes()))
     for i,model in enumerate(world['meadow']):
         a=b[b[:,6]==i]
@@ -252,13 +252,14 @@ def render(args):
         shrubs=digest(args.sites/'ShrubMoves.csv'),cells=digest(cells),tufts=len(b),flora=digest(meadow),
         ground=images,water=rows[167],views=CAMERAS,version=bpy.app.version_string,
         seed=scene.cycles.seed,denoise=scene.cycles.use_denoising)
-    folder=args.root/args.folder
+    folder=(args.stream_flora.parent if args.stream_flora else args.root)/args.folder
     folder.mkdir(exist_ok=True,parents=True)
     camera=bpy.data.cameras.new('Crossings')
     camera.sensor_width=36.
     obj=scene.camera=bpy.data.objects.new('Survey',camera)
     scene.collection.objects.link(obj)
     for stage in waters:
+        if args.stream_flora and stage=='Before':continue
         for key,objects in waters.items():
             for asset in objects:asset.hide_render=key!=stage
         for name,(eye,aim,lens) in CAMERAS.items():
@@ -286,6 +287,7 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('root',type=Path)
     cli.add_argument('--folder',default='Views')
+    cli.add_argument('--stream-flora',type=Path,help='Render only the fitted stream with this updated P35F JSON')
     cli.add_argument('--sites',type=Path,default=Path('Saved/Walk'))
     cli.add_argument('--near',type=Path,default=Path('Saved/SpruceCollar/Final/Near'))
     cli.add_argument('--station',type=Path,default=Path('Saved/DoorKit/Combined/After'))
