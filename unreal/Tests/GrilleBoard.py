@@ -9,8 +9,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path('Saved/StationVisual')
 
 
-def render(mode,close):
+def render(mode,close,root=ROOT,cab_delta=None):
     first,last,counts,captions = {
+        'Cab': ('Before','After',{'city_18':cab_delta},
+                ('Форма кабины до доработки','Окна, стенки и крыша кабины')),
         'Precision': ('grid-1','grid-5',{'city_18':0},
                       ('Контрольная сетка 5 мм','Выбранный шаг 0,3125 мм')),
         'Kch4': ('kch-before','kch-finish',{'city_18':31666},
@@ -33,13 +35,19 @@ def render(mode,close):
     if close:
         folders = {'steel-a':'windows-old','steel-b':'windows-intermediate','sash':'windows-new'}
         first,last = folders[first],folders[last]
-    output = ROOT/mode
+    output = root/mode
     output.mkdir(exist_ok=True)
-    folders = [ROOT/name for name in (first,last)]
+    folders = [root/name for name in (first,last)]
     left,right = [json.loads((d/'manifest.json').read_bytes()) for d in folders]
     for k in left.keys() | right.keys():
         if k not in ('meshes','triangles') and left[k]!=right[k]:
             raise ValueError(('render changed',k))
+    if mode=='Cab':
+        baseline='b00075cfc0474a496c142838ca60a2d9fd66db21501dfb7943c5f196bda79dff'
+        if left['meshes']['city_18']['sha256']!=baseline:
+            raise ValueError('expected the full precision Kch4 mechanism')
+        if set(left['views'])!={'roof','window','monument','gardens'}:
+            raise ValueError('expected four cabin cameras')
     changed = {k for k in left['meshes'] if left['meshes'][k]!=right['meshes'][k]}
     if left['meshes'].keys()!=right['meshes'].keys() or changed!=set(counts):
         raise ValueError(('unexpected mesh changes',changed))
@@ -55,6 +63,8 @@ def render(mode,close):
     w = left['width']
     labels = {'square':'Общий вид сквера', 'head_on':'Со стороны передней сцепки',
               'overhead':'Вид сверху  ·  ширина 48 м', 'pushkina':'Вид сбоку',
+              'roof':'Свес крыши и стенки кабины', 'window':'Окно машиниста',
+              'monument':'Вид со стороны сцепки', 'gardens':'Сквер у дома № 9',
               'door':'Крышка дымовой коробки','case':'Котёл и буферная балка',
               'driving':'Колёсные пары и тяги',
               'chain':'Цепь и крепление','clamp':'Прижим крышки',
@@ -75,7 +85,7 @@ def render(mode,close):
         def text(x,y,title,size,color='#e1ebed',bold=False,anchor='lm'):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
-        heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3') else 'Станция Харовская  /  Фасад со стороны путей'
+        heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
         if mode=='Precision':
             heading = 'Кч4-276   /   Округление координат P35M'
         text(28,44,heading,35,bold=True)
@@ -84,7 +94,7 @@ def render(mode,close):
         for i,(folder,caption) in enumerate(zip(folders,captions)):
             prefix = ('P = 1','P = 5') if mode=='Precision' else ('ДО','ПОСЛЕ')
             label = prefix[i]+'    /    '+caption
-            image = Image.open(folder/(key+'.png')).convert('RGB')
+            image = Image.open(folder/(key+('.jpg' if mode=='Cab' else '.png'))).convert('RGB')
             if image.size!=(w,h):
                 raise ValueError('inconsistent size')
             digest = hashlib.sha256(image.tobytes()).hexdigest()
@@ -105,7 +115,11 @@ def render(mode,close):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
+    cli.add_argument('--root',type=Path,default=ROOT)
+    cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')
     args = cli.parse_args()
-    render(args.mode,args.close)
+    if args.mode=='Cab' and (not args.cab_delta or args.close):
+        cli.error('--mode Cab needs --cab-delta and four full views')
+    render(args.mode,args.close,args.root,args.cab_delta)

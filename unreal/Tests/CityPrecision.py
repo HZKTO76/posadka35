@@ -194,7 +194,7 @@ def main():
     mats = json.loads((DATA / 'materials.json').read_bytes())
     world = json.loads((DATA / 'runtime/world.json').read_bytes())
     rows = []
-    for stage, count, train in [('Before', 50388, 1566), ('After', 50240, 1566), ('Mechanism', 81906, 33232)]:
+    for stage, count, train in [('Before', 50388, 1566), ('After', 50240, 1566), ('Mechanism', 89390, 40716)]:
         rows.extend(audit(a.locomotive / stage / 'city_18.p35', count, train, mats))
     for stage, count in [('Before', 15559), ('After', 22369)]:
         rows.extend(audit(a.station / stage / 'city_39.p35', count, 0, mats))
