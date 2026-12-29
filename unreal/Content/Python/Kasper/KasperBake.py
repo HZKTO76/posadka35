@@ -464,10 +464,11 @@ def _write(src, root, reference, melange, *, ramen=False):
     return garment
 
 
-def bake(src, dest, reference=False, *, melange=False, seated=False, ramen=False):
+def bake(src, dest, reference=False, *, melange=False, seated=False, ramen=False, carry=False):
     # Keep an installed outfit in sync with the base face maps. A clean
     # destination still receives only the red outfit unless requested.
-    seated = seated or (dest/'runtime/kasper_seated.pose').is_file()
+    carry = carry or (dest/'runtime/kasper_carry.pose').is_file()
+    seated = seated or carry or (dest/'runtime/kasper_seated.pose').is_file()
     melange = (melange or seated or (dest/'kasper_melange.json').is_file()
                or (dest/'runtime/kasper_melange.rig').is_file())
     ramen = (ramen or (dest/'kasper_ramen.json').is_file()
@@ -483,9 +484,17 @@ def bake(src, dest, reference=False, *, melange=False, seated=False, ramen=False
             garment = _write(src, root, False, True)
             if seated:
                 import KasperSeat
-                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack, standing=True)
+                rest = KasperSeat.fit(garment)
+                pose = KasperSeat.encode(garment, rest, pack, standing=True)
                 (root/'runtime/kasper_seated.pose').write_bytes(pose)
                 print('Kasper seated pose', len(pose), 'bytes', flush=True)
+                if carry:
+                    import KasperCarry
+                    import KasperHang
+                    held = KasperCarry.fit(KasperHang.fit(garment), rest)
+                    # Same geometry checksums as P35S, distinct role on disk.
+                    key = KasperSeat.encode(garment, held, pack, standing=True)
+                    (root/'runtime/kasper_carry.pose').write_bytes(b'P35C'+key[4:])
         if ramen:
             _write(src, root, False, False, ramen=True)
         # Publish only after building every requested outfit successfully.
@@ -502,6 +511,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, default=Path('Content/PosadkaData'))
     look = parser.add_mutually_exclusive_group()
     look.add_argument('--melange', action='store_true', help='Also build the grey jersey and short stubble')
+    look.add_argument('--carry', action='store_true', help='Also build seated and kros poses')
     look.add_argument('--seated', action='store_true', help='Build both outfits and the seated grey pose')
     look.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
     parser.add_argument('--ramen', action='store_true', help='Also build the standing yellow outfit')
@@ -515,4 +525,4 @@ if __name__ == '__main__':
             parser.error('Run RestoreData.ps1 first or choose an isolated --out')
     if opt.out.resolve() == opt.src.resolve():
         parser.error('Source and output directories must differ')
-    bake(opt.src, opt.out, opt.reference, melange=opt.melange, seated=opt.seated, ramen=opt.ramen)
+    bake(opt.src, opt.out, opt.reference, melange=opt.melange, seated=opt.seated, ramen=opt.ramen, carry=opt.carry)

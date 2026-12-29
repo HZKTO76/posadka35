@@ -6,6 +6,7 @@
 #include "PosadkaCar.h"
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
+#include "PosadkaKros.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraTypes.h"
@@ -23,6 +24,8 @@ void APosadkaMode::BeginStory()
 {
     using PosadkaStory::Stop;
     bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
+    // Только явная репетиция. Ошибка чтения сохранения ниже тоже выставляет bStoryRehearsal.
+    bKrosPending=bStoryRehearsal && FParse::Param(FCommandLine::Get(),TEXT("KrosCarry"));
     for (const auto& Entry:Data->GetArrayField(TEXT("poi")))
     {
         const auto& Object=Entry->AsObject();
@@ -119,6 +122,26 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bReset=Press(EKeys::PageDown) || Press(EKeys::R) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
+    if (bKrosPending)
+    {
+        bKrosPending=false;
+        if (bClear && !Walker && !Press(EKeys::BackSpace))
+        {
+            Kros=GetWorld()->SpawnActor<APosadkaKros>();
+            if (Kros && Kros->Start(Car,Driver)) return true;
+            if (Kros) Kros->Destroy();
+            Kros=nullptr;
+            UE_LOG(LogTemp,Warning,TEXT("POSADKA_KROS_SKIPPED"));
+        }
+    }
+    if (IsValid(Kros))
+    {
+        if (bClear && !Press(EKeys::BackSpace) && Kros->Advance(Dt)) return true;
+        Kros->Stop();
+        Kros->Destroy();
+        Kros=nullptr;
+        if (bClear) return true;
+    }
     if (!bClear)
     {
         if (bWasFramed || Story.Mode==Phase::Brake) Story.Interrupt();

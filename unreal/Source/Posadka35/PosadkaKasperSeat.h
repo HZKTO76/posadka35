@@ -1,4 +1,4 @@
-// Optional static sitting posture for the grey jersey. All distances in P35H metres.
+// Optional seated and carried postures for the grey jersey. All distances in P35H metres.
 #pragma once
 #include "PosadkaRig.h"
 
@@ -34,10 +34,12 @@ inline uint32_t Checksum(const void* Data,size_t Bytes,uint32_t Initial=1)
     return (B<<16)|A;
 }
 
-inline bool Apply(PosadkaRig::Model& Model,const uint8_t* Data,size_t Size)
+enum class Kind { Sitting, Carry };
+
+inline bool Apply(PosadkaRig::Model& Model,const uint8_t* Data,size_t Size,Kind Expected=Kind::Sitting)
 {
     constexpr size_t Header=20;
-    if(!Data || Size<Header || std::memcmp(Data,"P35S",4)) return false;
+    if(!Data || Size<Header || std::memcmp(Data,Expected==Kind::Carry ? "P35C" : "P35S",4)) return false;
     uint32_t Fields[4];
     std::memcpy(Fields,Data+4,sizeof(Fields));
     auto& Body=Model.Parts[PosadkaRig::Body];

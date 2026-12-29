@@ -6,6 +6,7 @@ param(
     [switch]$Play,
     [switch]$PosadkaStory,
     [switch]$StoryRehearsal,
+    [switch]$KrosCarry,
     [switch]$Sever35,
     [switch]$Kharovsk,
     [switch]$StanceTour,
@@ -23,6 +24,12 @@ param(
 if (($StanceTour -and $MotorTour) -or ($PartsTour -and ($StanceTour -or $MotorTour))) { throw 'Choose one tour per launch.' }
 if ($StanceTour -or $MotorTour -or $PartsTour) { $Sever35 = $true }
 if ($Car -and $Car -ne 'sarai' -and ($Sever35 -or $Kharovsk)) { throw 'The garage tours use -Car sarai.' }
+if ($KrosCarry) {
+    if ($Stars -or ($Car -and $Car -notin 'torp','vaz2114')) {
+        throw 'The kros rehearsal needs the VAZ-2114 and zero wanted stars.'
+    }
+    $StoryRehearsal = $true
+}
 if ($StoryRehearsal) { $PosadkaStory = $true }
 if ($PosadkaStory -and ($Budget -or $Sever35 -or $Kharovsk)) { throw 'Use -PosadkaStory separately from garage demos and -Budget.' }
 if ($Car -or $Stars -or $PosadkaStory) { $Play = $true }
@@ -119,6 +126,7 @@ foreach ($Body in $FleetKg.Keys) {
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
 & (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
+if ($KrosCarry) { & (Join-Path $PSScriptRoot 'PrepareCarry.ps1') -Data $Data }
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
     [void](Get-PosadkaInputSize "$Data\utug\$Name.png")
@@ -566,6 +574,11 @@ foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\M_$Kind.uasset")
 }
+if ($KrosCarry) {
+    foreach ($Leaf in 'M_Face','M_Hair','M_Eye','M_Detail','Melange/M_Body') {
+        [void](Get-PosadkaInputSize "$PSScriptRoot/Content/Posadka/Kasper/$Leaf.uasset")
+    }
+}
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\Textures\$Name.uasset")
 }
@@ -650,6 +663,7 @@ if ($Play -or $Budget -or $Sever35 -or $Kharovsk -or $Dusk -or $Rain -or $Crossi
     $Options = @('-game', '-dx12', '-windowed', '-ResX=1600', '-ResY=900', '-log')
     if ($PosadkaStory) { $Options += '-PosadkaStory' }
     if ($StoryRehearsal) { $Options += '-StoryRehearsal' }
+    if ($KrosCarry) { $Options += '-KrosCarry' }
     if ($Budget) { $Options += "-Budget=$Budget" }
     if ($Stars) { $Options += "-Stars=$Stars" }
     if ($Car) { $Options += "-Car=$($Car.ToLowerInvariant())" }

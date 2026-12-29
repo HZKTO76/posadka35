@@ -145,6 +145,23 @@ public:
         return true;
     }
 
+    // Постановочный ключ. Тот же скелет, порядок XYZW и длины костей,
+    // что у походки. При ошибке не трогаем буфер последнего кадра.
+    bool Keyframe(float HipHeight,const float (&Local)[Bones][4],float* Out) const
+    {
+        if (!Out || Keys.empty() || !(HipHeight>0 && HipHeight<2.f)) return false;
+        Pose Frame{};
+        Frame.Hips={0,HipHeight,0};
+        for (int I=0; I<Bones; ++I)
+        {
+            const auto& Q=Local[I];
+            Frame.Local[I]={Q[0],Q[1],Q[2],Q[3]};
+            if (!(std::abs(Dot(Frame.Local[I],Frame.Local[I])-1.f)<.0001f)) return false;
+        }
+        Skin(Frame,Out);
+        return true;
+    }
+
     // Полный цикл, от контакта левой пятки до следующего. Длины из
     // Human.pose при 2 и 5.5 м/с. Фазу увеличиваем на путь / StrideCm.
     static float StrideCm(float Run01)

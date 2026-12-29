@@ -88,6 +88,23 @@ class Outfits(unittest.TestCase):
             self.assertEqual(pose.read_bytes(), b'pose2')
             self.assertTrue((self.dest/'runtime/kasper_melange.rig').read_bytes().startswith(b'first'))
 
+    def test_carry_refresh(self):
+        with patch('KasperSeat.fit'), patch('KasperHang.fit'), patch('KasperCarry.fit') as held, \
+                patch('KasperSeat.encode', side_effect=[b'P35S1', b'P35Sa', b'P35S2', b'P35Sb', b'P35S3']):
+            KasperBake.bake(self.src, self.dest, carry=True)
+            pair = self.dest/'runtime/kasper_carry.pose'
+            sitting = self.dest/'runtime/kasper_seated.pose'
+            self.assertEqual(pair.read_bytes(), b'P35Ca')
+            self.assertEqual(sitting.read_bytes(), b'P35S1')
+            KasperBake.bake(self.src, self.dest)
+            self.assertEqual(pair.read_bytes(), b'P35Cb')
+            self.assertEqual(sitting.read_bytes(), b'P35S2')
+            held.side_effect = ValueError('Broken elbow')
+            with self.assertRaisesRegex(ValueError, 'Broken elbow'):
+                KasperBake.bake(self.src, self.dest)
+            self.assertEqual(pair.read_bytes(), b'P35Cb')
+            self.assertEqual(sitting.read_bytes(), b'P35S2')
+
     def test_reject_stale_pair(self):
         KasperBake.bake(self.src, self.dest, melange=True)
         (self.dest/'kasper/melange/body.png').write_bytes(b'other')
