@@ -33,6 +33,8 @@ parser.add_argument('--square',action='store_true',help='Pushkina Street, orient
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--mir',action='store_true',help='cinema canopy and sign')
+parser.add_argument('--mir-sign',type=Path,help='single-section replacement from Mir.cpp')
 mode.add_argument('--cab',type=Path,help='Kch4 cabin views with Flora.cpp JSON')
 mode.add_argument('--sever',type=Path,help='sports centre MI122 with Flora.cpp JSON')
 parser.add_argument('--pitch',type=Path,default=Path('Saved/PitchFinal/After'),help='pitch and goal directory')
@@ -42,12 +44,16 @@ parser.add_argument('--sites',type=Path,help='ForestSites CSV, alongside t_tree_
 parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/Near'),help='final spruce P35M')
 parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-showcase=bool(args.cab or args.postcard or args.sever)
+if args.mir_sign and not args.mir:parser.error('--mir-sign needs --mir')
+showcase=bool(args.cab or args.postcard or args.sever or args.mir)
 if showcase:
     if not args.patch or not args.sites or args.north or args.facade or args.square:
         parser.error('showcase needs --patch, --sites and its own camera basis')
     args.square=bool(args.cab)
-    if args.sever:
+    if args.mir:
+        names=('city_18','detail_18')
+        args.views=args.views or ['mir','lip']
+    elif args.sever:
         names=('detail_14',)
         args.views=args.views or ['sever','svobody']
     else:
@@ -64,6 +70,9 @@ if args.square:
     rot=np.diag([-1.,1.,1.])
 if args.sever:
     tip=np.array([-479.28937988,-97.87797119,0.])
+    rot=np.diag([-1.,1.,1.])
+if args.mir:
+    tip=np.array([19.37356445,-641.79592041,0.])
     rot=np.diag([-1.,1.,1.])
 omit=set()
 if args.north:
@@ -104,6 +113,9 @@ direction,energy,angle,rgb=(-.62,.83,-.95),3.4,4.,(1.,.945,.875)
 if args.sever:
     elevation,rotation,ambient=31,50,.305
     direction,energy,angle,rgb=(.55,-.835,-.601),4.25,1.9,(1.,.884,.765)
+if args.mir:
+    elevation,rotation,ambient=30,115,.325
+    direction,energy,angle,rgb=(.818,-.575,-.577),3.75,1.5,(1.,.875,.739)
 if args.postcard:
     elevation,rotation,ambient=22,230,.26
     direction,energy,angle,rgb=(-.72,.69,-.4),4.5,1.1,(1.,.812,.604)
@@ -127,6 +139,19 @@ def load(path):
     if path not in assets:
         assets[path]=list(source(path))
         sources[path.stem]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'instances':0,'triangles':0}
+        if args.mir_sign and path.stem=='detail_18':
+            # Replace only the four vertices in memory. Keep the source digest alongside
+            # the separate patch digest, with no second copy of detail_18 on disk.
+            patch,=source(args.mir_sign)
+            original=assets[path][27]
+            if patch[1]!=144 or original[1]!=144:raise ValueError('review cinema sign material')
+            target=original[2].copy()
+            target[:,2]-=6.
+            if not np.array_equal(patch[2],target) or any(
+                not np.array_equal(a,b) for a,b in zip(original[3:],patch[3:])):
+                raise ValueError('unexpected cinema geometry')
+            assets[path][27]=(27,*patch[1:])
+            sources[path.stem]['sign_sha256']=hashlib.sha256(args.mir_sign.read_bytes()).hexdigest()
     return assets[path]
 
 def shader(mi):
@@ -200,7 +225,7 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if args.postcard or args.sever or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
+        if args.postcard or args.sever or args.mir or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
             if not np.isfinite(unit).all():raise ValueError('invalid P35M normal')
@@ -322,6 +347,12 @@ if args.sever:
     cams={
         'sever':((-5.1,10.0,-.68),(.1,0.,-.35),32.,0.),
         'svobody':((rot@(np.array([-437.525,-39.725,.0841])-tip)).tolist(),(0.,0.,.2),55.,0.),
+    }
+
+if args.mir:
+    cams={
+        'mir':((-7.15,-.45,1.77),(0.,0.,2.29),32.,0.),
+        'lip':((-1.33,-2.89,2.74),(.08,-2.38,3.22),42.,0.),
     }
 
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
