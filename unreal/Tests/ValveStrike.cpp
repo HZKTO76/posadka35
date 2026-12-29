@@ -11,7 +11,11 @@ using namespace BeadTest;
 void Run(bool Mod)
 {
     constexpr int Id=PosadkaLineup::Torp,I=1;
-    Rig R(Id,1,0,Impact::Sidewall);
+    // С осадкой оболочки после пробоя меняется пройденный угол до
+    // ступени. Выставляем колесо до первого удара, чтобы под прежней
+    // ступенью на шагах 297 и 354 оказался именно вентиль.
+    const double InitialSpin=Mod ? 1.18095 : 1.16858;
+    Rig R(Id,1,0,Impact::Sidewall,9.,InitialSpin);
     auto& D=R.D;
     auto& T=D.Tyres;
     T.RimScale=PosadkaLineup::WheelScale(Id);
