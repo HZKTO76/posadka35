@@ -104,14 +104,18 @@ inline void Shoulders(Storage& Work)
         const Vec P=Read(A.Position),D=Read(B.Position)-P,Down{0,0,-1};
         const bool Reverse=W.A%10==8;
         const Vec N=Down.Cross(D).Unit()*(Reverse ? -1. : 1.);
+        // Unfold along the bank edge. One metre spans .31 UV units,
+        // including on the newly closed vertical faces.
+        const double DU=B.UV[0]-A.UV[0],DV=B.UV[1]-A.UV[1];
+        const double Step=(Reverse ? -.0031 : .0031)/std::hypot(DU,DV);
         const auto Put=[&](double T,double Drop)
         {
             FVertex R=A;
             const auto Point=P+D*T+Down*Drop;
             R.Position[0]=float(Point.X); R.Position[1]=float(Point.Y); R.Position[2]=float(Point.Z);
             Normal(R,N);
-            for(unsigned K=0;K<2;++K)
-                R.UV[K]=float(A.UV[K]+(B.UV[K]-A.UV[K])*T+(K==1 ? Drop*.01 : 0.));
+            R.UV[0]=float(A.UV[0]+DU*T-DV*Step*Drop);
+            R.UV[1]=float(A.UV[1]+DV*T+DU*Step*Drop);
             for(unsigned K=0;K<3;++K)
                 R.Color[K]=uint8_t(std::round((A.Color[K]+(B.Color[K]-A.Color[K])*T)*(Drop ? .78 : 1.)));
             V.push_back(R);
@@ -126,7 +130,7 @@ inline void Shoulders(Storage& Work)
 inline void Ballast(Storage& Work,const Grade (&Lines)[3])
 {
     // The second strip spans the three southern tracks. Bank edges are
-    // immutable. Keep both ends of the strip and the original material UVs.
+    // immutable. Keep both ends of the strip and the original planar mapping.
     auto& V=Work.Bed;
     for(unsigned J=0;J<8;++J)
     {
@@ -145,7 +149,11 @@ inline void Ballast(Storage& Work,const Grade (&Lines)[3])
             {
                 const auto& Edge=V[Start+K-1];
                 for(unsigned Axis=0;Axis<2;++Axis)
-                    P.Position[Axis]+=float((Edge.Position[Axis]-P.Position[Axis])*(40./300.));
+                {
+                    const float Delta=float((Edge.Position[Axis]-P.Position[Axis])*(40./300.));
+                    P.Position[Axis]+=Delta;
+                    P.UV[1-Axis]-=Delta*.0031f;
+                }
             }
         }
     }
