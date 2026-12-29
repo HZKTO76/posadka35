@@ -49,6 +49,7 @@ def main():
     result,summary = [],[]
     for i in ids:
         tree = trees[i]
+        if tree[0]!=34: continue  # No wood hits on panel 15, see NeedleWitness.py.
         for lod in ('Near','Mid','Far'):
             mi,vertices,faces = next(iter(parts(opt.near.parent/lod/(tree[1]+'.p35'))))
             check(mi==61,'wood slot')

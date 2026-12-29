@@ -77,10 +77,10 @@ def replay(world,opt,trees,old):
     check(len(roofs)==19 and len(yard)==13 and not (roofs.keys()&yard.keys()),'unexpected overlap')
     branches = positions(read_moves('BranchMoves.csv'))
     requested = {**roofs,**yard,**branches}
-    check(len(branches)==3,'missing three branch movements')
+    check(len(branches)==4,'missing four branch movements')
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==41 and len(ids)==len(requested)==35,'unexpected changes')
+    check(len(rows)==84922 and len(moved)==42 and len(ids)==len(requested)==36,'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
     roof_ids = [i for i in ids if trees[i][:3] in roofs]
     return applied,ids,roof_ids

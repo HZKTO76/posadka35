@@ -1,4 +1,4 @@
-"""Remove three solid branch/profiled fence conflicts in the existing detail_34.
+"""Clear three wooden branches and one spray of needles from profiled fences.
 From unreal/ after Tests/Fence.cpp. Run with --out Saved/FenceTrees --end Saved/NorthEnd.
 No UE visibility test or external survey. Map © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -17,16 +17,16 @@ from FenceProfile import section
 from ForestCells import WORLD, catalog, resolved, grid, png
 from KharovskPoints import cell
 from NorthPlants import write, check
-from TreeMove import (roads, radii, geometry, matrix, files, collect, verify,
+from TreeMove import (adjust, roads, radii, geometry, matrix, files, collect, verify,
                       split, soil_z, configure, CLEAR)
 from TreeYard import stream
 
-KEYS = ((34,'nature_9',4),(34,'nature_8',2),(34,'nature_8',6))
+KEYS = ((15,'nature_8',3),(34,'nature_9',4),(34,'nature_8',2),(34,'nature_8',6))
 WIND = .04
 
 
 def positions():
-    # Only the three reviewed instances revert to their world.json positions.
+    # Only the four reviewed instances revert to their world.json positions.
     # This also regenerates the baseline after installing the new C++ header.
     original = list(catalog())
     current = list(resolved(original))
@@ -42,10 +42,10 @@ def positions():
     return current,sites,trees,ids,old
 
 
-def profile(root,origin):
-    base,_,_ = section(root/'Before/detail_34.p35')
+def profile(root,origin,j):
+    base,_,_ = section(root/f'Before/detail_{j}.p35')
     sheets = base[:,:3].reshape(-1,4,3)*.01+origin
-    panel,_,f = section(root/'After/detail_34.p35')
+    panel,_,f = section(root/f'After/detail_{j}.p35')
     return sheets,panel[f,:3]*.01+origin
 
 
@@ -87,7 +87,7 @@ def shift(t,start,soil,source,fence,near,radius):
 
 
 def emit(path,trees,ids,old,xyz):
-    header = """// World centimetres. Clearance to the profiled MI79 in detail_34.
+    header = """// World centimetres. Clearance to the profiled MI79 in detail_15 and detail_34.
 // Map data © OpenStreetMap contributors, ODbL 1.0.
 #pragma once
 #include "PosadkaTreeMoves.h"
@@ -170,10 +170,22 @@ def main():
              for j,k,path,o in files(opt,source)]
     chunks = collect(scene,old[ids,:2])
     r = radii(opt,trees)
-    origin = np.array(source['tiles'][34]['center'])*.01
-    sheets,fence = profile(folder,origin)
+    panels = {j:profile(folder,np.array(source['tiles'][j]['center'])*.01,j) for j in (15,34)}
+    lanes = cKDTree(np.loadtxt(opt.paths,delimiter=',',skiprows=1)[:,2:4])
+    route = roads(source)
     rows=[]
     for i,c in zip(ids,chunks):
+        if trees[i][0]==15:
+            # The normal alone leaves the spruce inside the envelope of birch 11.
+            # Find the nearest decimetre-grid position clearing both birches and fence.
+            result = adjust(opt,i,source,trees,old,split(c),r,route,lanes)
+            check(result and result[1]<3.,'no local solution near birch 11')
+            xyz[i] = result[0]
+            check(cell(*xyz[i,:2])==cell(*old[i,:2]),'crossed survey cell')
+            write(opt.out/'NeedleStep.csv','tile name instance cell shift_m geometry_gap_m stem_gap_m',
+                  [[*trees[i][:3],cell(*xyz[i,:2]),*result[1:4]]])
+            continue
+        sheets,fence = panels[trees[i][0]]
         xyz[i],row = shift(trees[i],old[i],split(c)['soil'],sheets,fence,opt.near,r[i])
         rows.append(row)
         print(row,old[i],'->',xyz[i])
@@ -191,11 +203,10 @@ def main():
     raw,bins = grid(sites)
     (opt.out/'t_tree_cells.png').write_bytes(png(raw,sha256(WORLD.read_bytes()).hexdigest().encode('ascii')))
     print(dict(sorted(bins.items())))
-    lanes = cKDTree(np.loadtxt(opt.paths,delimiter=',',skiprows=1)[:,2:4])
     with tempfile.TemporaryDirectory(dir=opt.out) as tmp:
         test = SimpleNamespace(**vars(opt))
         test.out = Path(tmp)
-        verify(test,source,scene,trees,ids,chunks,old,xyz,r,roads(source),lanes)
+        verify(test,source,scene,trees,ids,chunks,old,xyz,r,route,lanes)
         stream(source,scene,test,trees,old,xyz,ids)
         for suffix in ('Moves','Proof','Stream'):
             (test.out/f'Tree{suffix}.csv').replace(opt.out/f'Branch{suffix}.csv')
