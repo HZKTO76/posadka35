@@ -61,6 +61,12 @@ def report(left, right, out, fit=None):
         captions = ('ДО     /     2d291b3', 'ПОСЛЕ     /     Нормали век')
         if fit == 'eye-detail':
             captions = ('ДО     /     ebee794', 'ПОСЛЕ     /     Ресницы и поверхность глаза')
+    elif fit == 'crown':
+        labels = dict(aligned='Дневной портрет', fringe='Пробор и чёлка', crown='Вид сверху',
+                      side='У виска', angle='Три четверти', profile='Профиль', rear='Затылок',
+                      low='Ракурс снизу', front='Анфас', full='В полный рост',
+                      night='Ночной свет', bay='Свет мастерской')
+        captions = ('ДО     /     a0ad9ab', 'ПОСЛЕ     /     Макушка и укладка волос')
     elif fit in ('profile-red', 'profile-grey'):
         labels = dict(front='Анфас', angle='Три четверти', profile='Профиль',
                       night='Ночной свет', bay='Свет мастерской')
@@ -171,7 +177,7 @@ def report(left, right, out, fit=None):
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
                    'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids', 'eye-detail',
-                   'profile-red', 'profile-grey'):
+                   'profile-red', 'profile-grey', 'crown'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -202,5 +208,5 @@ if __name__ == '__main__':
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
                                           'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
                                           'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids',
-                                          'profile-red', 'profile-grey'])
+                                          'profile-red', 'profile-grey', 'crown'])
     report(**vars(parser.parse_args()))
