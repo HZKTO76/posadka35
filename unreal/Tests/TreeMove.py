@@ -128,6 +128,7 @@ def emit(path,targets,trees,old,new):
 // © OpenStreetMap contributors, ODbL 1.0.
 #pragma once
 #include <cmath>
+#include <cstddef>
 
 namespace PosadkaTreePlacement
 {
@@ -145,10 +146,11 @@ inline constexpr Change Roofs[]={
         text += f'    {{{name.split("_")[1]},{coord}}}, // detail_{tile}, {instance}\n'
     text += """};
 
-inline bool Place(int Kind,double& X,double& Y,double& Z)
+template<std::size_t N>
+inline bool Apply(const Change (&Moves)[N],int Kind,double& X,double& Y,double& Z)
 {
     if(!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z)) return false;
-    for(const auto& M:Roofs)
+    for(const auto& M:Moves)
     {
         if(Kind!=M.Kind || std::abs(X-M.X)>.001 || std::abs(Y-M.Y)>.001 || std::abs(Z-M.Z)>.001) continue;
         X=M.ToX;
@@ -157,6 +159,11 @@ inline bool Place(int Kind,double& X,double& Y,double& Z)
         return true;
     }
     return false;
+}
+
+inline bool Place(int Kind,double& X,double& Y,double& Z)
+{
+    return Apply(Roofs,Kind,X,Y,Z);
 }
 }
 """

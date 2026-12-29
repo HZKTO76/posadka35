@@ -2,6 +2,7 @@
 // © OpenStreetMap contributors, ODbL 1.0.
 #pragma once
 #include <cmath>
+#include <cstddef>
 
 namespace PosadkaTreePlacement
 {
@@ -33,10 +34,11 @@ inline constexpr Change Roofs[]={
     {6,-156020.240,52482.440,143.310,-156020.240,53852.440,125.185}, // detail_44, 24
 };
 
-inline bool Place(int Kind,double& X,double& Y,double& Z)
+template<std::size_t N>
+inline bool Apply(const Change (&Moves)[N],int Kind,double& X,double& Y,double& Z)
 {
     if(!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z)) return false;
-    for(const auto& M:Roofs)
+    for(const auto& M:Moves)
     {
         if(Kind!=M.Kind || std::abs(X-M.X)>.001 || std::abs(Y-M.Y)>.001 || std::abs(Z-M.Z)>.001) continue;
         X=M.ToX;
@@ -45,5 +47,10 @@ inline bool Place(int Kind,double& X,double& Y,double& Z)
         return true;
     }
     return false;
+}
+
+inline bool Place(int Kind,double& X,double& Y,double& Z)
+{
+    return Apply(Roofs,Kind,X,Y,Z);
 }
 }

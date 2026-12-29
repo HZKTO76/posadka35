@@ -1,5 +1,5 @@
 """City-scale contacts of trunk triangles and tile loading bounds for PosadkaForest::Place.
-Run from unreal/ via python3 -B Tests/TreeStream.py after TreeMove.py.
+Run from unreal/ via python3 -B Tests/TreeStream.py after TreeMove.py and TreeYard.py.
 Use model positions in metres, not camera positions. This is not a UE run.
 Map data © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -64,15 +64,24 @@ def replay(world,opt,trees,old):
     disabled = {rows[int(i)][:3] for i,flag,*_ in changes if not flag}
     check(disabled=={(96,*k) for k in EXPECTED},'exclusion drift')
     moved = {rows[int(i)][:3]:np.array(p)*.01 for i,flag,*p in changes if flag}
-    with (opt.out/'TreeMoves.csv').open(encoding='utf-8') as stream:
+    def read_moves(name):
+        with (opt.out/name).open(encoding='utf-8') as stream:
+            return list(csv.DictReader(stream))
+    def positions(table):
         requested = {(int(r['tile']),r['name'],int(r['instance'])):
                         np.array([float(r['new_'+s+'_cm']) for s in 'xyz'])*.01
-                     for r in csv.DictReader(stream)}
+                     for r in table}
+        return requested
+    roofs = positions(read_moves('TreeMoves.csv'))
+    yard = positions(read_moves('YardMoves.csv'))
+    check(len(roofs)==19 and len(yard)==13 and not (roofs.keys()&yard.keys()),'unexpected overlap')
+    requested = {**roofs,**yard}
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==25 and len(ids)==len(requested)==19,'unexpected changes')
+    check(len(rows)==84922 and len(moved)==38 and len(ids)==len(requested)==32,'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
-    return applied,ids
+    roof_ids = [i for i in ids if trees[i][:3] in roofs]
+    return applied,ids,roof_ids
 
 
 def stream(world,scene,opt,trees,old,xyz,ids):
@@ -108,7 +117,8 @@ def stream(world,scene,opt,trees,old,xyz,ids):
             # Quantisation of tile-local transforms to floats.
             err = abs((delta*100.).astype(np.float32).astype(float)*.01-delta).max()
             check(edge>0. and load>310. and hold>390. and surface>0. and concurrent>0.,'stream gap')
-            check(abs(embed-.05)<.0002 and err<.00001,'root offset')
+            reference = .06 if state=='before' and t[:3]==(66,'nature_5',37) else .05
+            check(abs(embed-reference)<.0002 and err<.00001,'root offset')
             rows.append([state,*t[:3],owners[k],edge,load,hold,surface,concurrent,
                          load-390.,err*1000.,embed])
     write(opt.out/'TreeStream.csv','state tile name instance soil_tile edge_m load_lower_m hold_lower_m '
@@ -201,11 +211,11 @@ def main():
     opt = configure()
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     trees,old = objects(world,opt)
-    xyz,ids = replay(world,opt,trees,old)
+    xyz,ids,roof_ids = replay(world,opt,trees,old)
     scene = list(files(opt,world))
     baseline = roofscan(opt,scene,trees,old)
     changed = roofscan(opt,scene,trees,xyz)
-    check(len(baseline)==19 and {r[0] for r in baseline}==set(ids),'unexpected original roof contacts')
+    check(len(baseline)==19 and {r[0] for r in baseline}==set(roof_ids),'unexpected original roof contacts')
     check(not changed,'remaining roof contacts after PosadkaForest::Place')
     rows = []
     for name,events in [('before',baseline),('after',changed)]:

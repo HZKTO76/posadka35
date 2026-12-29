@@ -15,6 +15,21 @@ for stage in Before After; do
     done
 done
 python3 -B Tests/TreePreview.py "$d/Final" Saved/TreeClear/TreeMoves.csv
+For yard placements, using the same prerequisite exports and the two current
+lookups from TreeClear (before) and TreeYard (after), run:
+d=Saved/TreeYardPreview
+mkdir -p "$d"
+g++ -std=c++20 -O2 Tests/Flora.cpp -o "$d/Flora"
+"$d/Flora" Content/PosadkaData/runtime/flora.bin --json -87.8301 -195.1269 -1584.3153 1030.6222 -230.6937 -355.8425 -554.5248 -857.3084 "$d/Flora.json"
+for stage in Before After; do
+    cells=Saved/TreeClear/t_tree_cells.png
+    if [ "$stage" = After ]; then cells=Saved/TreeYard/t_tree_cells.png; fi
+    for site in fence15 fence34 bench5 shed99; do
+        blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --edge Saved/SpruceCollar/Edge.txt --spruce-meshes Saved/SpruceCollar/Near --porches Saved/TreePreview/Porches --soil "$stage" --meadow "$d/Flora.json" --tree-cells "$cells" --tree-clear "$site" --tree-moves Saved/TreeYard/YardMoves.csv --width 720 --samples 20 --instances 38 --ev .15 --out "$d/Final/$site/$stage"
+    done
+done
+python3 -B Tests/TreePreview.py "$d/Final" Saved/TreeYard/YardMoves.csv --yard
+A 38 m plant radius excludes the earlier 19 roof moves on both sides.
 Blender Cycles approximation. No UE, texture compression or wind.
 Map data © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -29,7 +44,14 @@ SITES={
     'birch':(-1560.,525.,0.),
     'block':(-1570.,500.,0.),
     'herzen':(-1570.,1928.,0.),
+    'fence15':(-87.8301,-195.1269,3.9191),
+    'fence34':(-1584.3153,1030.6222,.2435),
+    'shed99':(-554.5248,-857.3084,1.5081),
+    'bench5':(-230.6937,-355.8425,1.9711),
 }
+
+
+YARDS=('fence15','fence34','shed99','bench5')
 
 
 def survey(site,path):
@@ -38,7 +60,7 @@ def survey(site,path):
         for row in csv.DictReader(src):
             key=('detail_'+row['tile'],row['name'],int(row['instance']))
             changes[key]=[np.array([float(row[f'{k}_{a}_cm']) for a in 'xyz'])*.01 for k in ('old','new')]
-    if len(changes)!=19:raise ValueError('expected 19 tree moves')
+    if len(changes)!=(13 if site in YARDS else 19):raise ValueError('unexpected tree move count')
     return np.array(SITES[site]),changes
 
 
@@ -62,8 +84,25 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
         'birch':([0.,26.,23.62],[0.,2.,10.],28.),
         'block':([-20.6,26.6,28.56],[1.,4.,10.5],28.),
         'herzen':([24.,-4.,21.16],[-1.,-2.,6.2],28.),
+        'fence15':([2.92,-1.0,2.7],[.26,.40,1.04],31.),
+        'fence34':([-2.6,1.4,2.34],[.02,.11,1.13],30.),
+        'shed99':([-1.8,-2.58,4.82],[.11,.07,2.17],30.),
+        'bench5':([1.5,.74,1.37],[0.,-.34,.54],30.),
     }
     eye,aim,lens=cameras[site]
+    if site in YARDS:
+        # A soft inspection lamp reveals the contact edge in the trunk shadow.
+        if site=='fence15' and not {'city_5','city_17'}<=manifest['meshes'].keys():
+            raise ValueError('expected both adjacent MI78 sections')
+        light=bpy.data.lights.new('Inspection','AREA')
+        light.energy=8.*(Vector(eye)-Vector(aim)).length_squared
+        light.shape='DISK'
+        light.size=1.55
+        fill=bpy.data.objects.new('Inspection',light)
+        scene.collection.objects.link(fill)
+        fill.location=Vector(eye)+Vector((.23,.27,.36))
+        fill.rotation_euler=(Vector(aim)-fill.location).to_track_quat('-Z','Y').to_euler()
+        manifest['inspection']=dict(watts=light.energy,disc_m=light.size,position=list(fill.location),target=aim)
     obj.location=eye
     obj.rotation_euler=(Vector(aim)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
     obj.data.lens=lens
@@ -73,7 +112,7 @@ def render(manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells):
     bpy.ops.render.render(write_still=True)
 
 
-def board(folder,moves):
+def board(folder,moves,yard=False):
     import shutil
     from SpruceLight import draw_board
     captions={
@@ -89,7 +128,21 @@ def board(folder,moves):
         'block':{'detail_133/nature_8/5','detail_133/nature_10/8','detail_133/nature_8/10'},
         'herzen':{'detail_132/nature_10/61','detail_132/nature_9/63'},
     }
-    _,changes=survey('north',moves)
+    if yard:
+        titles={'Before':'ДО     /     Пересечения во дворах','After':'ПОСЛЕ     /     Деревья перенесены'}
+        captions={
+            'fence15':'01    Дерево №24 у ограды    /    Перенос на 4,44 м',
+            'fence34':'02    Дерево №1 у ограды    /    Перенос на 7,21 м',
+            'bench5':'03    Берёза №6 у скамьи    /    Перенос на 12,02 м',
+            'shed99':'04    Берёза №9 между постройками    /    Перенос на 6,26 м',
+        }
+        expected={
+            'fence15':{'detail_15/nature_5/24'},
+            'fence34':{'detail_34/nature_5/1'},
+            'bench5':{'detail_5/nature_6/6'},
+            'shed99':{'detail_99/nature_5/9'},
+        }
+    _,changes=survey(next(iter(captions)),moves)
     sites,lookup,common={}, {}, {}
     for site in captions:
         stages={}
@@ -120,8 +173,9 @@ def board(folder,moves):
     if lookup['Before']==lookup['After']:raise ValueError('expected updated MI78 lookup')
     common.update(sites=sites,lookup_sha256=lookup,moves_sha256=sha256(moves.read_bytes()).hexdigest(),
                   triangles={s:m['triangles'] for s,m in sites.items()})
-    draw_board(folder,common,titles,captions,'Деревья у зданий','Trees.jpg',
-               'P35M    /    Семь из 19 перенесённых деревьев. В каждой паре совпадают камера, свет и геометрия моделей.',
+    heading,filename,count=('Дворы','Yards.jpg','Четыре из 13') if yard else ('Деревья у зданий','Trees.jpg','Семь из 19')
+    draw_board(folder,common,titles,captions,heading,filename,
+               f'P35M    /    {count} перенесённых деревьев. В каждой паре совпадают камера, свет и геометрия моделей.',
                'Изменены позиции деревьев и карта подстилки MI78.',
                'BC-сжатия',grouped=True)
 
@@ -131,5 +185,6 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('folder',type=Path)
     cli.add_argument('moves',type=Path)
+    cli.add_argument('--yard',action='store_true',help='Compare yard positions using YardMoves.csv')
     options=cli.parse_args()
-    board(options.folder,options.moves)
+    board(options.folder,options.moves,options.yard)

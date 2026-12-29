@@ -3,7 +3,7 @@
 #pragma once
 #include "PosadkaNorthPlants.h"
 #include "PosadkaNorthCanopy.h"
-#include "PosadkaTreeMoves.h"
+#include "PosadkaTreeYard.h"
 
 namespace PosadkaForest
 {
@@ -15,7 +15,8 @@ inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
         if(Species>=8 && Species<=10 && !PosadkaNorthRoad::PlaceSpruce(Species,X,Y,Z))
             PosadkaNorthRoad::PlaceEdgeSpruce(Species,X,Y,Z);
     }
-    if(Species>=5 && Species<=10) PosadkaTreePlacement::Place(Species,X,Y,Z);
+    if(Species>=5 && Species<=10 && !PosadkaTreePlacement::Place(Species,X,Y,Z))
+        PosadkaTreeYard::Place(Species,X,Y,Z);
     return true;
 }
 }
