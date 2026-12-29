@@ -702,8 +702,11 @@ float2 buckle = float2(0.,0.);
                                        : float4(22.7,24.76,25.236,26.868);
         const float pitch = .1308996938995747;
         float a = floor(-face*phase/pitch)*pitch;
-        float2 e0 = float2(cos(a),-face*sin(a));
-        float2 e1 = float2(cos(a+pitch),-face*sin(a+pitch));
+        // sin/cos may shorten the sector axis enough to select a different
+        // supporting ring. Restore its length and rotate by one 7.5 degree
+        // chord, using the same constants as the barycentric projection.
+        float2 e0 = normalize(float2(cos(a),-face*sin(a)));
+        float2 e1 = .99144486137*e0+.13052619222*face*float2(e0.y,-e0.x);
         float v = max(0.,dot(p,float2(face*e0.y,-face*e0.x))/.13052619222);
         float r = dot(p,e0)+v*(1.-.99144486137);
         if (r >= rings.x-.001 && r <= rings.w+.001)
