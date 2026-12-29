@@ -17,6 +17,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
         'Truss': ('WiresNew','TrussNew',{'detail_39':14700},('Сплошная балка','Решётчатая ферма и опоры подвески')),
         'Station': ('StationBase','StationFinish',{'city_39':30692,'detail_39':60484},
                     ('Исходная станция','Перрон, пути и контактная сеть')),
+        'Forecourt': ('Before','Stairs',{'city_39':336,'detail_39':2760},('Прежний марш','Ступени с насечками и поручни')),
+        'West': ('WestBefore','WestAfter',{'city_39':0},('Грунт и асфальт на одной высоте','Исправленная кромка площадки')),
         'Ballast': ('GravelOld','GravelNew',{'city_39':0,'city_40':0},('Грунт на насыпи','Колотый щебень')),
         'StationStone': ('GravelOld','GravelNew',{'city_39':0},('Грунт между шпалами','Колотый щебень')),
         'SouthTrack': ('Low','Grade',{'city_40':30,'detail_40':20448},('Путь до выравнивания','Профиль поверх насыпи')),
@@ -80,6 +82,10 @@ def render(mode,close,root=ROOT,cab_delta=None):
     data = {k:v for k,v in left.items() if k!='meshes'}
     for label,source in (('before',left),('after',right)):
         data[label] = {name:source['meshes'][name] for name in counts}
+    if mode=='Forecourt':
+        # Share the same camera run with the door pass. Keep only the approach angles here.
+        data['views']={k:v for k,v in left['views'].items() if k in ('steps39','flange','grip','stop','edge39')}
+        if len(data['views'])!=5:raise ValueError('expected five approach views')
     data['triangles_after'] = right['triangles']
     w = left['width']
     labels = {'square':'Общий вид сквера', 'head_on':'Со стороны передней сцепки',
@@ -108,7 +114,11 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'facade':'Общий вид  ·  камера по снимку 2013 года',
               'central':'Центральная часть  ·  W6',
               'right_wing':'Правое крыло  ·  W10 и W11'}
-    for key in left['views']:
+    labels.update(steps39='Со стороны площади',flange='Опора у нижней ступени',grip='Изгиб поручня',
+                  stop='С точки ожидания автобуса',edge39='Боковые грани ступеней',westedge='У торца здания',
+                  westpaving='Угол покрытия',lane39='С Архангельской',cityentry='Со стороны города',
+                  citydoor='Городской вход')
+    for key in data['views']:
         desc = labels[key]
         h = left['views'][key].get('height',round(w*9/16))
         panel = Image.new('RGB',(w*2+78,h+218),'#101920')
@@ -118,6 +128,10 @@ def render(mode,close,root=ROOT,cab_delta=None):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
+        if mode=='Forecourt':
+            heading = 'Харовская   /   Крыльцо со стороны города'
+        if mode=='West':
+            heading = 'Харовская   /   Асфальт у вокзала'
         if mode=='Platform':
             heading = 'Харовская   /   Пассажирская платформа'
         if mode=='Truss':
@@ -169,7 +183,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Platform','Ballast','StationStone','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','Forecourt','West','Ballast','StationStone','SouthTrack','SouthPosts','SouthEnd','Truss','Station','Wires','Rail','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')
