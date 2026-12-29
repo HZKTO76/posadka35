@@ -2,15 +2,14 @@
 from pathlib import Path
 import unittest
 import numpy as np
+import KasperBake
 import KasperBody
-import KasperCloth
 import KasperEyes
 import KasperGroom
 import KasperGroomTest
 import KasperHead
 import KasperSpecs
 import KasperSpecsTest
-import KasperStance
 import KasperStanceTest
 
 
@@ -49,15 +48,10 @@ class PoseTest(unittest.TestCase):
 
     def test_final_clothes(self):
         body = KasperBody.decode('../ppl/kasper.json')
-        fitted = KasperCloth.refine(KasperStance.fit(body))
+        fitted = KasperBake.fit_clothes(body)
         pairs = KasperStanceTest.crossings(fitted)
-        arms = np.isin(fitted['joints'], [5, 6, 7, 8, 9, 10, 11, 12, 21, 22, 23, 24])
-        selected = (arms & (fitted['weights'] > 0)).any(1)
-        vertices = fitted['triangles'][pairs]
-        self.assertFalse(selected[vertices].any())
-        height = fitted['positions'][vertices, 1].max(initial=0.)
-        self.assertLess(height, .93)
-        print('Post-subdivision body intersections', len(pairs), 'upper bound in metres', height)
+        print('Post-fit body crossings', len(pairs))
+        self.assertEqual(len(pairs), 0)
 
 
 if __name__ == '__main__':

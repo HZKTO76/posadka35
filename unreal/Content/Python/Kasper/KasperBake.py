@@ -110,7 +110,7 @@ def pack(name, part, closed=None):
     return raw, dict(vertices=n, triangles=len(tri), blink=len(keys))
 
 
-def textures(src, out, head, reference):
+def textures(src, out, head, reference, garment):
     # Match the two UV charts and the lower neck band of the P35H material.
     def read(suffix):
         with Image.open(src/('kasper'+suffix+'.webp')) as image:
@@ -119,7 +119,8 @@ def textures(src, out, head, reference):
     body = [read(key).convert('RGB') for key in ('c', 'n')]
     if not reference:
         import KasperCloth
-        body = KasperCloth.jersey(*body)
+        import KasperTrousers
+        body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
     x0, x1, y0, y1 = head['head_region']
@@ -147,6 +148,15 @@ def textures(src, out, head, reference):
         atlas.save(out/(name+'.png'))
 
 
+def fit_clothes(body):
+    import KasperStance
+    import KasperCloth
+    import KasperShoes
+    import KasperTrousers
+    body = KasperCloth.refine(KasperStance.fit(body))
+    return KasperShoes.fit(KasperTrousers.fit(body))
+
+
 def assemble(src, reference):
     path = src/'kasper_cine.json'
     expression = {} if reference else {'smileL': .16, 'smileR': .13}
@@ -158,9 +168,7 @@ def assemble(src, reference):
     lid = KasperEyes.close_lids(head, blink_pose)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        import KasperStance
-        import KasperCloth
-        body = KasperCloth.refine(KasperStance.fit(body))
+        body = fit_clothes(body)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255
@@ -192,7 +200,7 @@ def assemble(src, reference):
         raw.extend(data)
     if len(raw) > 32*1024*1024:
         raise ValueError('P35H too large')
-    return raw, report, head
+    return raw, report, head, body
 
 
 def digest(path):
@@ -200,12 +208,12 @@ def digest(path):
 
 
 def bake(src, dest, reference=False):
-    raw, report, head = assemble(src, reference)
+    raw, report, head, garment = assemble(src, reference)
     print(report, flush=True)
     dest.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=dest) as tmp:
         root = Path(tmp)
-        textures(src, root/'kasper', head, reference)
+        textures(src, root/'kasper', head, reference, garment)
         (root/'runtime').mkdir()
         (root/'runtime/kasper.rig').write_bytes(raw)
         files = sorted(p.relative_to(root) for p in root.glob('*/*'))

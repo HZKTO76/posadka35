@@ -29,7 +29,13 @@ def verify(data, views):
                 bytes=(data/'runtime/kasper.rig').stat().st_size)
 
 
-def report(left, right, out):
+def report(left, right, out, fit=None):
+    labels = LABELS
+    captions = ('ДО     /     Первый импорт', 'ПОСЛЕ     /     Подгонка по референсам')
+    if fit == 'lower':
+        labels = dict(legs='Брюки', belt='Пояс спереди', seat='Посадка сзади',
+                      shoes='Обувь', heels='Пятки', standing='В полный рост')
+        captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Брюки и обувь')
     captures = [p.with_name(p.name+'Frames') for p in (left, right)]
     a, b = [verify(data, frames) for data, frames in zip((left, right), captures)]
     check(a['bake']['inputs'] == b['bake']['inputs'], 'source files')
@@ -37,7 +43,7 @@ def report(left, right, out):
         check(a['render'][k] == b['render'][k], k)
     out.mkdir(parents=True, exist_ok=True)
     comparison = dict(before=a, after=b, boards={})
-    for key, title in LABELS.items():
+    for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         w, h = va['camera'][-2:]
@@ -46,7 +52,7 @@ def report(left, right, out):
         draw.text((20, 14), 'Каспер   /   '+title, font=font(30, True), fill='#f3f5f7')
         draw.text((board.width-20, 25), 'ПОСАДКА   35     /     ПЕРСОНАЖИ', anchor='rt',
                   font=font(15, True), fill='#a2b1bd')
-        for i, label in enumerate(('ДО     /     Первый импорт', 'ПОСЛЕ     /     Подгонка по референсам')):
+        for i, label in enumerate(captions):
             x = 20+i*(w+8)
             color = ('#c8d1d9', '#86e7c2')[i]
             draw.rectangle((x, 68, x+3, 88), fill=color)
@@ -66,4 +72,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
+    parser.add_argument('--fit', choices=['lower'])
     report(**vars(parser.parse_args()))
