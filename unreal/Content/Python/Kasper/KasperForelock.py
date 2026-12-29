@@ -20,7 +20,7 @@ def shade(head, mask):
     return (shadow*(1.-.17*split-.14*fade)).astype('f4')
 
 
-def fit(head, layer):
+def fit(head, layer, *, crown=None):
     ids = layer['strand_ids']
     guides = head['hair']['scalp']
     tri = head['triangles'][guides['triangle'][ids]]
@@ -84,7 +84,11 @@ def fit(head, layer):
     result = dict(layer, positions=(pos*.001).reshape(-1, 3).astype('f4'),
                   normals=normal.reshape(-1, 3).astype('f4'),
                   colors=np.rint(rgba).reshape(-1, 4).astype('u1'))
+    if crown is not None:
+        import KasperCrown
+        result = KasperCrown.comb(crown, result)
+        bent = result['positions'].astype(float).reshape(-1, 4, 2, 3).mean(2)
     tangent = _unit(np.diff(bent, axis=1))
     change = 1.-(tangent[:, 1:]*tangent[:, :-1]).sum(2).min(1)
-    rank = change*ease(1705., 1714., y)+.008*front*(loose+edge)
+    rank = change if crown is not None else change*ease(1705., 1714., y)+.008*front*(loose+edge)
     return _refine(result, np.sort(np.argsort(-rank, kind='stable')[:288]))

@@ -338,7 +338,12 @@ def assemble(src, reference, *, melange=False):
             if group == 'scalp':
                 layer = KasperWisps.fit(head, layer)
         elif not reference and group == 'scalp':
-            layer = KasperForelock.fit(head, layer)
+            import KasperCrown
+            # Style against the original guides, then fit the same roots
+            # to the revised scalp before selecting the high-curvature hairs.
+            crown = KasperCrown.fit(head)
+            layer = KasperForelock.fit(head, layer, crown=crown)
+            head, lid = crown, KasperCrown.fit(lid)
         elif not reference and group == 'beard':
             import KasperTuft
             import KasperGoatee

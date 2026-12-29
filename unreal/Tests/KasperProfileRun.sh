@@ -6,14 +6,16 @@ mkdir -p "${KASPER_TMP:-Saved}"
 d=$(mktemp -d "${KASPER_TMP:-Saved}/KasperProfile.XXXXXXXX")
 echo "Output $d"
 base=50a44a84c8bd1d4ee445e35ce72eab62cf3523f9
-mkdir "$d"/{Red,Grey,Report,src}
+mkdir "$d"/{Red,Grey,Report,src,end}
 git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
+# Preserve the jaw comparison before the later crown and forelock update.
+git archive a0ad9ab20f88bed90a29c9ee83bf6e2098e488cf Content/Python/Kasper | tar -xf - -C "$d/end"
 flags=(-std=c++20 -O2 -Wall -Wextra -Wshadow -Werror -pedantic)
 for test in Kasper KasperSeat KasperGaze KasperFocus; do
     "${CXX:-g++}" "${flags[@]}" "Tests/$test.cpp" -o "$d/$test"
 done
 for name in Before After; do
-    src=Content/Python/Kasper
+    src=$d/end/Content/Python/Kasper
     if [[ $name == Before ]]; then src=$d/src/$src; fi
     python3 "$src/KasperBake.py" --seated --out "$d/$name"
     python3 Tests/KasperOutfit.py "$d/$name" "$d/Grey/$name"
