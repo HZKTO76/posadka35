@@ -153,6 +153,9 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
             Name==TEXT("kubena_73") && S.Material==167 ? FString(TEXT("MI_Kubena")) :
             bFence ? FString(TEXT("MI_Fence")) :
+            // MI75 is also used by ordinary dirt roads. Limit stone to the two checked rail beds.
+            S.Material==75 && ((Name==TEXT("city_39") && Materials.Num()==16) ||
+                               (Name==TEXT("city_40") && Materials.Num()==5)) ? FString(TEXT("MI_Ballast")) :
             // Slot 18 is a separate UV layout for the platform, not the station steps in MI70.
             Name==TEXT("city_39") && Materials.Num()==18 && S.Material==70 ? FString(TEXT("MI_Platform")) :
             Name==TEXT("city_66") && S.Material==1 ? FString(TEXT("MI_Pitch")) :
