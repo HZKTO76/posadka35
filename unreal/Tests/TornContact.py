@@ -81,8 +81,10 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         support = 1.-parted
         if lugs is None:
             mask = np.ones(len(wall),bool) if tear < 1. else wall > 7.
-            bank = (normal[1]*p[mask,1] > 0.) if samara and 18.<flange<20. else 0.
-            support += parted*np.maximum(flat_support,parted*bank)
+            split = parted if samara and 18.<flange<20. else 0.
+            high_side = normal[1]*p[mask,1] > 0.
+            bank = smooth(.3,.4,10.23*abs(normal[1]))
+            support += parted*np.maximum(flat_support*(1.+bank*split),high_side*split)
         else:
             stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
             mask = (wall > 7.) & ~lugs
