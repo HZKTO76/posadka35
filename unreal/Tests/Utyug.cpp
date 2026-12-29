@@ -2,6 +2,7 @@
 // Saved/Utyug Content/PosadkaData/runtime [--utug путь_к_rig] [--export новый_файл.rig] [файл_для_сверки]
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
+#include "../Source/Posadka35/PosadkaUtug.h"
 #include "../Source/Posadka35/PosadkaGait.h"
 #include "ReleaseMesh.h"
 
@@ -247,6 +248,18 @@ try
     const auto Original=Pack(Base);
     Check(Partner.Load(Data.data(),Data.size()) && Pack(Partner)==Data,"utug.rig P35H round-trip");
     if (!Compare.empty()) Check(Read(Compare)==Data,"mismatch with external export");
+    Check(!PosadkaUtug::IsWitness(Base),"Tsarev accepted as Utug");
+    Check(PosadkaUtug::IsWitness(Partner),"wrong wedding witness");
+    // Обе головы имеют 18 322 вершины. Проверяем и смешанную модель.
+    std::swap(Base.Parts[Face],Partner.Parts[Face]);
+    Check(!PosadkaUtug::IsWitness(Partner),"borrowed face");
+    std::swap(Base.Parts[Face],Partner.Parts[Face]);
+    std::swap(Base.Parts[Body],Partner.Parts[Body]);
+    Check(!PosadkaUtug::IsWitness(Partner),"borrowed body");
+    std::swap(Base.Parts[Body],Partner.Parts[Body]);
+    std::swap(Base.Centers[0],Partner.Centers[0]);
+    Check(!PosadkaUtug::IsWitness(Partner),"borrowed eye");
+    std::swap(Base.Centers[0],Partner.Centers[0]);
     CheckRig(Base,Partner);
     CheckMotion(Partner,Gait);
     size_t Reversed=0;

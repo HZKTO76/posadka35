@@ -118,30 +118,7 @@ foreach ($Body in $FleetKg.Keys) {
 # Utug uses his own P35H and atlases with the shared hero.gait library.
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
-function Initialize-PosadkaUtug {
-    $Inputs = @("$Data\runtime\utug.rig") + @($CharacterMaps | ForEach-Object { "$Data\utug\$_.png" })
-    $Missing = $Inputs | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }
-    if (-not $Missing) { return }
-    $Bake = Join-Path $PSScriptRoot 'Content\Python\Utug\UtugBake.py'
-    [void](Get-PosadkaInputSize $Bake)
-    Push-Location -LiteralPath $PSScriptRoot
-    try {
-        foreach ($Launcher in 'python', 'py', 'python3') {
-            $Python = Get-Command $Launcher -CommandType Application -ErrorAction SilentlyContinue
-            if (-not $Python) { continue }
-            $Options = @()
-            if ($Launcher -eq 'py') { $Options = @('-3') }
-            # UtugBake uses strict zip and reads the compressed WebP originals.
-            & $Python.Source @Options -c "import sys, numpy; from PIL import features; sys.exit(sys.version_info < (3, 10) or not features.check('webp'))"
-            if ($LASTEXITCODE -ne 0) { continue }
-            & $Python.Source @Options $Bake
-            if ($LASTEXITCODE -ne 0) { throw "UtugBake.py failed ($LASTEXITCODE)" }
-            return
-        }
-        throw 'UtugBake.py requires Python 3.10+ with NumPy and Pillow (WebP). Install with python -m pip install numpy Pillow.'
-    } finally { Pop-Location }
-}
-Initialize-PosadkaUtug
+& (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
     [void](Get-PosadkaInputSize "$Data\utug\$Name.png")

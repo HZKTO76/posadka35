@@ -137,7 +137,10 @@ def bake(src, out):
         names = [f'utug/{name}.png' for name in ('body', 'body_n', 'face', 'face_n', 'face_r')]
         names.append('runtime/utug.rig')
         report = dict(source=source, sections=info, output={n:rig.digest(stage/n) for n in names})
-        for name in names:
+        # Publish the receipt last so a partial update cannot validate a mixed set.
+        receipt = dict(character='kros/utug', output=report['output'])
+        (stage/'utug/kros.json').write_text(json.dumps(receipt), encoding='utf-8')
+        for name in [*names, 'utug/kros.json']:
             (out/name).parent.mkdir(exist_ok=True)
             (stage/name).replace(out/name)
     return report
