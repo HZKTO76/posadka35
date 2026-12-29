@@ -161,6 +161,9 @@ struct Builder
     static constexpr double CrossLimit=.27*.27;
 
     std::vector<Index> Next;
+    // U рельефа совпадает с частью диапазона U основы. Отмечаем
+    // только вершины оттиска, в том числе новые точки на срезе.
+    std::vector<std::uint8_t> Stamp;
     std::size_t Budget;
     bool Changed=false,Failed=false;
     int Walls=0;
@@ -377,6 +380,11 @@ struct Builder
             if (std::min(Quality(1),Quality(3))>std::min(Quality(0),Quality(2)))
                 std::rotate(Polygon,Polygon+1,Polygon+4);
         }
+        if (!Solid && SupportStroke && !PartialPrint && Count>=3)
+        {
+            if (Stamp.size()<Part.Nodes.size()) Stamp.resize(Part.Nodes.size()+ExtraNodes);
+            for (int I=0;I<Count;++I) Stamp[Polygon[I].Id]=1;
+        }
         for (int K=2;K<Count;++K)
         {
             const auto I=Polygon[0].Id,J=Polygon[K-1].Id,L=Polygon[K].Id;
@@ -560,10 +568,13 @@ struct Builder
             if (Low(E) || !Low(U)) { Failed=true;return true; }
             // Шаг до 1,1 мм у кольца и риски, до 1,42 мм у буквы. Обе
             // стороны вычисляют точки в одном направлении и без накопления.
-            // Если конец риски MT лежит вне полосы разрыва, её гребень
-            // проходит через смену уклона. Там нужен половинный шаг.
-            // В самой прорези сохраняем более широкие фаски у среза.
-            const bool Outer=TrailRing && Radial && std::abs(F.Z)>Shape.Wide;
+            // Гребень риски, выходящей за разрыв, проходит через смену
+            // уклона. У полной R13 делим шаг пополам только при пересечении
+            // с зоной загиба. У двух скосов общие точки E и F.
+            const double Reach=Shape.Wide+Slit::Margin;
+            const bool BentMark=SupportStroke && !PartialPrint &&
+                std::min(E.Z,F.Z)<Reach && std::max(E.Z,F.Z)>-Reach;
+            const bool Outer=(TrailRing || BentMark) && Radial && std::abs(F.Z)>Shape.Wide;
             const int Count=(Text || (Radial && !Outer)) ? 16 : 32;
             // На UV-шве нормали и касательные дублей могут различаться.
             // В обоих порядках берём общую диагональ из PFE.
@@ -670,6 +681,16 @@ struct Builder
                 C.Gradient=Shape.Radial*Slope(Shape.Radial)+Shape.Along*Slope(Shape.Along);
             }
             else V.P.Y+=C.Lift;
+            // На выпуклом краю щели основание фаски получало полный
+            // подъём, хотя опора между узлами каркаса идёт по хорде.
+            // Утапливаем корень до 0,8 мм, постепенно сводя добавку к
+            // нулю на гребне. Нагрузку, сам каркас и буквы не меняем.
+            const auto Id=std::size_t(&V-Part.Nodes.data());
+            if (Id<Stamp.size() && Stamp[Id] && !Letter(P.X) && Shape.Side*C.Lift>0.)
+            {
+                const double Foot=std::clamp((-12.60-V.U)/.19,0.,1.);
+                V.P.Y-=Shape.Side*Foot*std::min(.08,.45*Shape.Side*C.Lift);
+            }
             V.N=Unit(V.N-C.Gradient*V.N.Y);
             V.T=Unit(V.T-V.N*V.N.Dot(V.T));
         }
