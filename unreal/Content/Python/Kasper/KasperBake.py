@@ -144,6 +144,8 @@ def textures(src, out, head, reference, garment, *, melange=False, ramen=False):
             import KasperMelange
             body = KasperMelange.finish(garment, *body)
         body = KasperSkin.finish(garment, *body)
+        import KasperNailBed
+        body = KasperNailBed.finish(garment, *body)
         if ramen:
             import KasperRamen
             import KasperPlaid
@@ -206,6 +208,7 @@ def fit_clothes(body, head, *, standing=False):
     import KasperCollar
     import KasperHem
     import KasperDrape
+    rest = body['positions']
     body = KasperCloth.refine(KasperStance.fit(body))
     body = KasperShoes.fit(KasperTrousers.fit(body))
     relaxed = KasperRelax.fit(body)
@@ -219,6 +222,7 @@ def fit_clothes(body, head, *, standing=False):
         ids = np.flatnonzero((relaxed['kind'] == 0) & (relaxed['positions'][:, 1] < .795))
         body['finger_ids'] = ids
         body['finger_pose'] = fingers['positions'][ids]
+        body['finger_rest'] = rest
     return body
 
 
