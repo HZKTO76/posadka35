@@ -13,6 +13,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
     first,last,counts,captions = {
         'Cab': ('Before','After',{'city_18':cab_delta},
                 ('Форма кабины до доработки','Окна, стенки и крыша кабины')),
+        'Sever': ('Before','After',{'detail_14':666},
+                   ('Вывеска у цоколя','Крепление между окнами')),
         'Precision': ('grid-1','grid-5',{'city_18':0},
                       ('Контрольная сетка 5 мм','Выбранный шаг 0,3125 мм')),
         'Kch4': ('kch-before','kch-finish',{'city_18':31666},
@@ -65,6 +67,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'overhead':'Вид сверху  ·  ширина 48 м', 'pushkina':'Вид сбоку',
               'roof':'Свес крыши и стенки кабины', 'window':'Окно машиниста',
               'monument':'Вид со стороны сцепки', 'gardens':'Сквер у дома № 9',
+              'sever':'Фасад со двора', 'svobody':'Улица Свободы   /   точка B',
               'door':'Крышка дымовой коробки','case':'Котёл и буферная балка',
               'driving':'Колёсные пары и тяги',
               'chain':'Цепь и крепление','clamp':'Прижим крышки',
@@ -86,6 +89,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
+        if mode=='Sever':
+            heading = 'Харовск   /   Спорткомплекс «Север»'
         if mode=='Precision':
             heading = 'Кч4-276   /   Округление координат P35M'
         text(28,44,heading,35,bold=True)
@@ -115,7 +120,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')

@@ -1,0 +1,123 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -479.28937988,
+    -97.87797119,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "sever": {
+      "eye": [
+        -5.1,
+        10.0,
+        -0.68
+      ],
+      "target": [
+        0.1,
+        0.0,
+        -0.35
+      ],
+      "lens_mm": 32.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "7ecf2a301e0779e0e3c932484e2962ad6ac915a90de63999cc6604733ca74e1f",
+      "after_rgb": "d0590f69e672647071334d91a6d777acf4bb35756cf8f973234ec17f19a57d35"
+    },
+    "svobody": {
+      "eye": [
+        -41.764379880000035,
+        58.152971189999995,
+        0.0841
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.2
+      ],
+      "lens_mm": 55.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "aa23554e0f2ea165264b828f8412c090da232b21aefada316e5c2fd86c268f53",
+      "after_rgb": "391f813874e74e23dba77485005c8fcf13b0f6c4ffade995b30aa0ac0e01d9fd"
+    }
+  },
+  "triangles": 511488,
+  "grass_limit_m": 18.0,
+  "tree_limit_m": 85.0,
+  "width": 784,
+  "samples": 26,
+  "seed": 205,
+  "sky": "Nishita 31 degrees, rotation 50, strength 0.305",
+  "sun": [
+    0.55,
+    -0.835,
+    -0.601
+  ],
+  "sun_strength": 4.25,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.0,
+  "sun_angle": 1.9,
+  "sun_rgb": [
+    1.0,
+    0.884,
+    0.765
+  ],
+  "sites_sha256": "b14eb1460aca677b6906737f2e95fc488cdd3bae9e3051ea8903ea100da923b6",
+  "cells_sha256": "6ae4af40fc4067a77910426160625ef2155bbc6700408c8fed42a73ea0448c3b",
+  "mi78": {
+    "t_295b4205ee744e3f.png": "295b4205ee744e3f32a9fa32521dc12e51c4d78ef93ef51678075ad7839773b5",
+    "n_442532093aa25f16.png": "442532093aa25f167fcc25231fa6d42f490fbce5bd6fd60467ae105a4c13a725",
+    "t_65219d393c46ea54.png": "65219d393c46ea5400013aec14be39efa7e855922c00ff01d29f2ab9c34c586f",
+    "n_3d184ea80ccfca8c.png": "3d184ea80ccfca8c78c8d88aced62734bf37617a7ddf0126f65464f7826a29d6",
+    "t_683620995e58d9d9.png": "683620995e58d9d9c24a5e3b4d8443f3ac5659ed5c6a1220b9a62ed68c70aee9",
+    "n_e7de36a6626aa2d1.png": "e7de36a6626aa2d1e5828d0073730276f6b26913cbf659ca27bc0a3907ee929e"
+  },
+  "meadow": {
+    "visible": 1161,
+    "exported": 7485,
+    "limit_m": 18.0,
+    "centers": [
+      [
+        -474.18938,
+        -87.87797
+      ],
+      [
+        -437.525,
+        -39.725
+      ]
+    ],
+    "instances_sha256": "6d60b29e347f02d5b8ea34264b3d63cb6271f5abfd2c887ebee66561ad4ee307",
+    "source_sha256": "586b32fa72685dbcffb04aa059f9a7eeefaeac880ba040a6cd83dfd7cfcf5300"
+  },
+  "before": {
+    "detail_14": {
+      "sha256": "2a8db6c53079da8ce0fe6306f479188c80f1038223e3bcc4d01b5fc1b5dad800",
+      "instances": 1,
+      "triangles": 89766
+    }
+  },
+  "after": {
+    "detail_14": {
+      "sha256": "7c18b7cdf15f84393fc7da95eb36023d184266bf0d697548f2d362cab5947c35",
+      "instances": 1,
+      "triangles": 90432
+    }
+  },
+  "triangles_after": 512154
+}

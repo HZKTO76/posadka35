@@ -11,6 +11,7 @@
 #include "P35Fence.h"
 #include "P35Pitch.h"
 #include "P35Goal.h"
+#include "P35Sever.h"
 #include "P35Kubena.h"
 #include "P35StreamFit.h"
 #include "P35Spruce.h"
@@ -570,6 +571,12 @@ static bool Bake(const FString& File,int32& SplitCount)
         (Goal::Selected(TileName) && !Goal::Prepare(TileName,FieldInput,Sections,GoalStorage)))
     {
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: review pitch or goal source geometry"),*Name);
+        return false;
+    }
+    Sever::Storage SignStorage;
+    if (TileName=="detail_14" && !Sever::Prepare(TileName,FieldInput,Sections,SignStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the sports centre sign and its supports"),*Name);
         return false;
     }
     if (Fence::Count(TileName))

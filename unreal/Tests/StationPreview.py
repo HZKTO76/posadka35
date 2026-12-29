@@ -34,19 +34,26 @@ parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--cab',type=Path,help='Kch4 cabin views with Flora.cpp JSON')
+mode.add_argument('--sever',type=Path,help='sports centre MI122 with Flora.cpp JSON')
+parser.add_argument('--pitch',type=Path,default=Path('Saved/PitchFinal/After'),help='pitch and goal directory')
 mode.add_argument('--postcard',action='store_true',help='station with the full trackside foreground')
 parser.add_argument('--clean',action='store_true',help='also save lossless PNGs of the monument and gardens')
 parser.add_argument('--sites',type=Path,help='ForestSites CSV, alongside t_tree_cells.png for --cab')
 parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/Near'),help='final spruce P35M')
 parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
-showcase=bool(args.cab or args.postcard)
+showcase=bool(args.cab or args.postcard or args.sever)
 if showcase:
     if not args.patch or not args.sites or args.north or args.facade or args.square:
-        parser.error('--cab or --postcard needs --patch, --sites and its own camera basis')
+        parser.error('showcase needs --patch, --sites and its own camera basis')
     args.square=bool(args.cab)
-    args.views=args.views or (['roof','window','monument','gardens'] if args.cab else ['Station'])
-    for name in (('city_18','detail_18') if args.cab else ('city_39','detail_39')):
+    if args.sever:
+        names=('detail_14',)
+        args.views=args.views or ['sever','svobody']
+    else:
+        names=('city_18','detail_18') if args.cab else ('city_39','detail_39')
+        args.views=args.views or (['roof','window','monument','gardens'] if args.cab else ['Station'])
+    for name in names:
         if not (args.patch/(name+'.p35')).is_file():parser.error('missing '+name)
 else:args.views=args.views or ['front','grade','track','platform']
 tip=np.array([417.5392370327853,325.2302861914561,0.])
@@ -54,6 +61,9 @@ x,y=.9879397270013122,.15483893506664503
 rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
 if args.square:
     tip=np.array([206.3,-577.6,0.])
+    rot=np.diag([-1.,1.,1.])
+if args.sever:
+    tip=np.array([-479.28937988,-97.87797119,0.])
     rot=np.diag([-1.,1.,1.])
 omit=set()
 if args.north:
@@ -91,6 +101,9 @@ sky=world.node_tree.nodes.new('ShaderNodeTexSky')
 sky.sky_type='NISHITA';sky.sun_disc=False
 elevation,rotation,ambient=39,217,.39
 direction,energy,angle,rgb=(-.62,.83,-.95),3.4,4.,(1.,.945,.875)
+if args.sever:
+    elevation,rotation,ambient=31,50,.305
+    direction,energy,angle,rgb=(.55,-.835,-.601),4.25,1.9,(1.,.884,.765)
 if args.postcard:
     elevation,rotation,ambient=22,230,.26
     direction,energy,angle,rgb=(-.72,.69,-.4),4.5,1.1,(1.,.812,.604)
@@ -187,7 +200,7 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if args.postcard or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
+        if args.postcard or args.sever or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
             if not np.isfinite(unit).all():raise ValueError('invalid P35M normal')
@@ -207,16 +220,21 @@ if showcase:
     roots=coordinates(args.sites)
 for j,tile in enumerate(W['tiles']):
     center=np.array(tile['center'])/100.
-    if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
+    # The ground directly below the sign belongs to city_49, beyond the nearby decor tiles.
+    if not (args.sever and j==49) and np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
     for name in (tile['mesh'],tile['deco']):
         if not name:continue
         path=(args.patch if args.patch and (args.patch/(name+'.p35')).is_file() else D/'meshes')/(name+'.p35')
+        if args.sever and name in ('detail_66','city_66'):path=args.pitch/(name+'.p35')
         place(path,center[None],np.zeros(1),np.ones((1,3)))
     for group in tile['foliage']:
         for slot,(px,py,pz,deg,size) in enumerate(group['instances']):
             if (tile['deco'],group['mesh'],slot) in omit:continue
             if showcase and group['trunk']:
-                xyz=roots[tile['deco'] or f'tile_{j}',group['mesh'],slot]
+                xyz=roots.get((tile['deco'] or f'tile_{j}',group['mesh'],slot))
+                if xyz is None:
+                    if args.sever:continue
+                    raise ValueError('missing tree site')
                 px,py,pz=np.array(xyz)*100.
             if np.hypot(px*.01-tip[0],py*.01-tip[1])<=args.instances:
                 foliage.setdefault(group['mesh'],[]).append([px*.01,py*.01,pz*.01,np.radians(deg),size,size,size])
@@ -224,13 +242,15 @@ for key,vals in foliage.items():
     b=np.asarray(vals)
     path=args.spruce if showcase and key in ('nature_8','nature_9','nature_10') else D/'meshes'
     place(path/(key+'.p35'),b[:,:3],b[:,3],b[:,4:])
-if args.cab:
+if args.cab or args.sever:
     from SoilPreview import ground,meadow
     from SpruceBarkViews import bark
     from SpruceLight import foliage as needles
-    # Common set can be rebuilt from the four world-space eyes with Tests/Flora.cpp.
+    # Common set can be rebuilt from the world-space eyes with Tests/Flora.cpp.
     cells=args.sites.parent/'t_tree_cells.png'
-    lawn=meadow(args.cab,D,W,place,centers=[(201.60,-573.6),(202.27,-576.35),(196.1,-587.7),(190.5,-594.)])
+    eyes=[(201.60,-573.6),(202.27,-576.35),(196.1,-587.7),(190.5,-594.)]
+    if args.sever:eyes=[(-474.18938,-87.87797),(-437.525,-39.725)]
+    lawn=meadow(args.cab or args.sever,D,W,place,centers=eyes)
     spacing,images=ground(mats[78],D/'textures',M[78],tip,cells)
     if 61 in mats:bark(mats[61],tip).default_value=0.
     if 62 in mats:needles(mats[62],tip).default_value=0.
@@ -298,6 +318,12 @@ if args.cab:
         'monument':((10.2,-10.1,2.76),(.0,-.33,3.08),36.,0.),
         'gardens':((15.8,-16.4,8.18),(-1.1,-.42,3.06),34.,0.)}
 
+if args.sever:
+    cams={
+        'sever':((-5.1,10.0,-.68),(.1,0.,-.35),32.,0.),
+        'svobody':((rot@(np.array([-437.525,-39.725,.0841])-tip)).tolist(),(0.,0.,.2),55.,0.),
+    }
+
 manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     origin_m=tip.tolist(),basis=rot.tolist(),camera_component='Blender XYZ metres, 36 mm sensor',
     views={},triangles=total,meshes=sources,grass_limit_m=0,tree_limit_m=args.instances,
@@ -306,7 +332,7 @@ manifest=dict(source='Posadka35 P35M, Blender Cycles '+bpy.app.version_string,
     sun=direction,sun_strength=energy,color_transform='AgX Medium High Contrast',ev=args.ev)
 if showcase:
     manifest.update(sun_angle=angle,sun_rgb=rgb,sites_sha256=hashlib.sha256(args.sites.read_bytes()).hexdigest())
-if args.cab:
+if args.cab or args.sever:
     manifest.update(cells_sha256=hashlib.sha256(cells.read_bytes()).hexdigest(),
                     mi78=images,meadow=lawn,grass_limit_m=lawn['limit_m'])
 for name in args.views:
@@ -327,7 +353,7 @@ for name in args.views:
         obj.rotation_euler=Matrix(camera_basis.tolist()).to_euler()
         scene.render.resolution_y=round(args.width*ref['resolution'][1]/ref['resolution'][0])
         manifest['views'][name].update(basis=camera_basis.tolist(),height=scene.render.resolution_y)
-    if args.cab:spacing.default_value=36./(args.width*lens)
+    if args.cab or args.sever:spacing.default_value=36./(args.width*lens)
     scene.render.filepath=str(out/(name+('.jpg' if args.cab else '.png')))
     bpy.ops.render.render(write_still=True)
     if args.cab and args.clean and name in ('monument','gardens'):
