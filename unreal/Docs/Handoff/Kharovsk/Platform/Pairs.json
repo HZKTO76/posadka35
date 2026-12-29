@@ -1,0 +1,134 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    417.5392370327853,
+    325.2302861914561,
+    0.0
+  ],
+  "basis": [
+    [
+      -0.9879397270013122,
+      -0.15483893506664503,
+      0.0
+    ],
+    [
+      -0.15483893506664503,
+      0.9879397270013122,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "deck": {
+      "eye": [
+        -22.0,
+        1.2,
+        3.77
+      ],
+      "target": [
+        -13.8,
+        5.78,
+        1.95
+      ],
+      "lens_mm": 32.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "23f1c380cd38c21fafb802e30ebc52b9635312e7bf8c04abdef420e53dcb55d9",
+      "after_rgb": "9bce788f3de7c747d444d979521d01b8d2fc32f3ba1f514bbfe4e28438e81952"
+    },
+    "fascia": {
+      "eye": [
+        -10.55,
+        1.94,
+        1.89
+      ],
+      "target": [
+        -8.87,
+        3.32,
+        1.746
+      ],
+      "lens_mm": 40.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "f7154d77650769e74aee4b5572c21357a320e0a422ff781fde3b6f218778e436",
+      "after_rgb": "206580571029215fef83e747611e4d0b62eee64ff611b8b41695e64df774ae96"
+    },
+    "line": {
+      "eye": [
+        -21.0,
+        4.13,
+        3.09
+      ],
+      "target": [
+        -13.5,
+        3.94,
+        1.83
+      ],
+      "lens_mm": 32.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "31de551b7f3dfb7854e914bea1504e4f7b4b8a5648c29519d6d9076c1e070498",
+      "after_rgb": "87c95b36e796239367d84e616bbba296a588ae2802d797670b93ee61448e04cd"
+    },
+    "edge": {
+      "eye": [
+        -23.7,
+        -1.32,
+        3.28
+      ],
+      "target": [
+        -12.6,
+        17.8,
+        2.78
+      ],
+      "lens_mm": 24.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "405dbd04c3fb49df2c45882297f040816dfebc68e50cc108bbddb2a97e9b98cf",
+      "after_rgb": "8677f87bdb72121f26569233e5db6e39fe50bf5cec8abca2465ad9a155409141"
+    }
+  },
+  "triangles": 257331,
+  "grass_limit_m": 0,
+  "tree_limit_m": 80.0,
+  "width": 896,
+  "samples": 48,
+  "seed": 205,
+  "sky": "Nishita 31 degrees, rotation 222, strength 0.325",
+  "sun": [
+    -0.53,
+    0.87,
+    -0.67
+  ],
+  "sun_strength": 3.9,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.22,
+  "sun_angle": 1.8,
+  "sun_rgb": [
+    1.0,
+    0.908,
+    0.81
+  ],
+  "sites_sha256": "ceff3c12bdbab821ca77edbf28ca2caf82e384c5a009de7d1515dfc9dcf84b65",
+  "before": {
+    "city_39": {
+      "sha256": "8084fc95cd307bb4bec4253a7943b699a734fb56619294d1e95ca9cd392ddb21",
+      "instances": 1,
+      "triangles": 22369
+    }
+  },
+  "after": {
+    "city_39": {
+      "sha256": "72d009cb9716872ff84b870ec9bffd052f20987a3b57b17476870a725a2205ee",
+      "instances": 1,
+      "triangles": 24989,
+      "platform_maps": {
+        "Base": "466e0e663af5e1f255e4ebd610b0d960dc8ef59942bef96560cf6215307373cb",
+        "Normal": "11dba5e4ddd8887233c535e34f87e95633a0dfd99573f936fb76f6b9d37a498d",
+        "Runs": "95214f31a46d20148dedbfa67ebe52741617676df81c92ff2399d5dace3867bd"
+      }
+    }
+  },
+  "triangles_after": 259951
+}

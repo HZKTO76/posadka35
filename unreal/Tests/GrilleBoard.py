@@ -13,6 +13,8 @@ def render(mode,close,root=ROOT,cab_delta=None):
     first,last,counts,captions = {
         'Cab': ('Before','After',{'city_18':cab_delta},
                 ('Форма кабины до доработки','Окна, стенки и крыша кабины')),
+        'Platform': ('Before','After',{'city_39':2620},('Разметка над поверхностью','Бетонные плиты и полоса по бетону')),
+        'Sleeper': ('TiesOld','TiesNew',{'detail_39':21048},('Открытые торцы','Торцы, фаски и опора на балласт')),
         'Mir': ('Before','After',{'detail_18':370},('50 мм внутри козырька','Корпус, опоры и зазоры по 6 мм')),
         'Sever': ('Before','After',{'detail_14':666},
                    ('Вывеска у цоколя','Крепление между окнами')),
@@ -68,6 +70,9 @@ def render(mode,close,root=ROOT,cab_delta=None):
               'overhead':'Вид сверху  ·  ширина 48 м', 'pushkina':'Вид сбоку',
               'roof':'Свес крыши и стенки кабины', 'window':'Окно машиниста',
               'monument':'Вид со стороны сцепки', 'gardens':'Сквер у дома № 9',
+              'deck':'Кромка у пути', 'fascia':'Торец и поперечный шов',
+              'line':'Вдоль перрона', 'edge':'Общий вид со стороны путей',
+              'end':'Поперечный срез', 'trackbed':'Продольный вид',
               'mir':'Главный вход', 'lip':'Сопряжение с козырьком',
               'sever':'Фасад со двора', 'svobody':'Улица Свободы   /   точка B',
               'door':'Крышка дымовой коробки','case':'Котёл и буферная балка',
@@ -91,6 +96,10 @@ def render(mode,close,root=ROOT,cab_delta=None):
             font = ImageFont.truetype('DejaVuSans'+('-Bold' if bold else '')+'.ttf',size)
             draw.text((x,y),title,font=font,fill=color,anchor=anchor)
         heading = 'Харовск   /   Пушкина, 9   /   Кч4-276' if mode in ('Locomotive','Kch4','C3','Cab') else 'Станция Харовская  /  Фасад со стороны путей'
+        if mode=='Platform':
+            heading = 'Харовская   /   Пассажирская платформа'
+        if mode=='Sleeper':
+            heading = 'Харовская   /   Шпалы у вокзала'
         if mode=='Mir':
             heading = 'Харовск   /   Энергетиков, 11   /   «Мир»'
         if mode=='Sever':
@@ -124,7 +133,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
 
 if __name__=='__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--mode',choices=('Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
+    cli.add_argument('--mode',choices=('Platform','Sleeper','Mir','Sever','Cab','Grilles','Transoms','Combined','Doors','Steps','Locomotive','Kch4','C3','Precision'),default='Grilles')
     cli.add_argument('--close',action='store_true',help='use the windows-* views')
     cli.add_argument('--root',type=Path,default=ROOT)
     cli.add_argument('--cab-delta',type=int,help='expected city_18 triangle increase for Cab')

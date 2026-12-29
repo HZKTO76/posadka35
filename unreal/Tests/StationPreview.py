@@ -33,6 +33,7 @@ parser.add_argument('--square',action='store_true',help='Pushkina Street, orient
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--platform',action='store_true',help='railway platform and sleeper views')
 mode.add_argument('--mir',action='store_true',help='cinema canopy and sign')
 parser.add_argument('--mir-sign',type=Path,help='MI144.p35 beside MirMetal.p35 from Mir.cpp')
 mode.add_argument('--cab',type=Path,help='Kch4 cabin views with Flora.cpp JSON')
@@ -45,7 +46,7 @@ parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/
 parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 if args.mir_sign and not args.mir:parser.error('--mir-sign needs --mir')
-showcase=bool(args.cab or args.postcard or args.sever or args.mir)
+showcase=bool(args.cab or args.postcard or args.sever or args.mir or args.platform)
 if showcase:
     if not args.patch or not args.sites or args.north or args.facade or args.square:
         parser.error('showcase needs --patch, --sites and its own camera basis')
@@ -58,6 +59,7 @@ if showcase:
         args.views=args.views or ['sever','svobody']
     else:
         names=('city_18','detail_18') if args.cab else ('city_39','detail_39')
+        if args.platform:args.views=args.views or ['deck','fascia','line','edge']
         args.views=args.views or (['roof','window','monument','gardens'] if args.cab else ['Station'])
     for name in names:
         if not (args.patch/(name+'.p35')).is_file():parser.error('missing '+name)
@@ -88,7 +90,7 @@ out.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.render.threads_mode='FIXED';scene.render.threads=4 if args.cab else 2
+scene.render.threads_mode='FIXED';scene.render.threads=4 if args.cab or args.platform else 2
 scene.cycles.device='CPU';scene.cycles.samples=args.samples
 scene.cycles.use_denoising=False
 scene.cycles.use_adaptive_sampling=False
@@ -116,6 +118,9 @@ if args.sever:
 if args.mir:
     elevation,rotation,ambient=30,115,.325
     direction,energy,angle,rgb=(.818,-.575,-.577),3.75,1.5,(1.,.875,.739)
+if args.platform:
+    elevation,rotation,ambient=31,222,.325
+    direction,energy,angle,rgb=(-.53,.87,-.67),3.9,1.8,(1.,.908,.81)
 if args.postcard:
     elevation,rotation,ambient=22,230,.26
     direction,energy,angle,rgb=(-.72,.69,-.4),4.5,1.1,(1.,.812,.604)
@@ -230,7 +235,7 @@ def place(path,centers,yaw,scales):
         v.loops.add(ind.size);v.loops.foreach_set('vertex_index',ind.ravel())
         v.polygons.add(len(ind));v.polygons.foreach_set('loop_start',np.arange(0,ind.size,3,dtype='i'))
         v.update(calc_edges=True)
-        if args.postcard or args.sever or args.mir or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
+        if args.postcard or args.sever or args.mir or args.platform or (args.cab and (path.stem=='city_18' or path.stem.startswith('nature_') or i==78)):
             unit=(normals@np.linalg.inv(matrices).transpose(0,2,1)).reshape(-1,3)
             unit/=np.linalg.norm(unit,axis=1)[:,None]
             if not np.isfinite(unit).all():raise ValueError('invalid P35M normal')
@@ -239,13 +244,17 @@ def place(path,centers,yaw,scales):
         tex=v.uv_layers.new(name='UV0');tex.data.foreach_set('uv',uv[ind.ravel()].astype('f').ravel())
         attr=v.color_attributes.new(name='Source',type='FLOAT_COLOR',domain='POINT')
         attr.data.foreach_set('color',rgba.ravel())
-        v.materials.append(shader(int(i)))
+        if path.stem=='city_39' and k==18 and i==70:
+            from PlatformPreview import shader as platform_shader
+            report['platform_maps']={}
+            v.materials.append(platform_shader(report['platform_maps']))
+        else:v.materials.append(shader(int(i)))
         o=bpy.data.objects.new(v.name,v);scene.collection.objects.link(o)
         total+=len(ind);report['triangles']+=len(ind)
 print('loading tiles',flush=True)
 foliage={}
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 if showcase:
-    sys.path.insert(0,str(Path('Tests').resolve()))
     from ForestCells import coordinates
     roots=coordinates(args.sites)
 for j,tile in enumerate(W['tiles']):
@@ -339,6 +348,15 @@ if args.north:
         'bend':((-7.5,30.,5.2),(4.,3.,2.),29.,0.),
         'plan':((0.,0.,70.),(0.,0.,0.),30.,114.)}
 
+if args.platform:
+    cams={
+        'deck':((-22.,1.20,3.77),(-13.8,5.78,1.95),32.,0.),
+        'fascia':((-10.55,1.94,1.89),(-8.87,3.32,1.746),40.,0.),
+        'line':((-21.,4.13,3.09),(-13.5,3.94,1.83),32.,0.),
+        'edge':((-23.7,-1.32,3.28),(-12.6,17.8,2.78),24.,0.),
+        'end':((-40.8251,2.6605,2.07),(-40.3931,2.0612,1.93),34.,0.),
+        'trackbed':((-41.9823,2.6816,2.21),(-37.1191,2.0064,1.94),31.,0.),
+    }
 if args.postcard:
     cams={'Station':((-8.15,-5.72,3.04),(-.5,31.,2.56),25.,0.)}
 if args.cab:

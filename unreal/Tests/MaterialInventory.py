@@ -18,9 +18,10 @@ class Inventory(unittest.TestCase):
         assets,ue=fixture.assets,fixture.ue
         mat,tex=mock['ROOT'],mock['TEX']
         original=['MI_1','M_Ground','M_Street','MI_66','MI_79']
-        special=['SpruceBark','Fence','Pitch','Kubena']
+        special=['SpruceBark','Fence','Pitch','Kubena','Platform']
         extra=['t_tree_cells','FenceBase','FenceNormal','PitchGrassBase','PitchTrackBase',
-               'PitchGrassNormal','PitchTrackNormal','PitchLayout','KubenaFlow','KubenaDepth']
+               'PitchGrassNormal','PitchTrackNormal','PitchLayout','KubenaFlow','KubenaDepth',
+               'PlatformBase','PlatformNormal','PlatformRuns']
         main=fixture.script['main']
         main()
         self.assertEqual(len(assets),494+2*len(special)+len(extra))
@@ -42,18 +43,23 @@ class Inventory(unittest.TestCase):
         self.assertIsNot(assets[mat+'MI_Fence'].parent,assets[mat+'MI_79'].parent)
         self.assertIs(assets[mat+'MI_66'].parent,assets[mat+'M_Street'])
         river=assets[mat+'MI_Kubena']
-        for name in extra[8:]:
+        for name in extra[8:10]:
             self.assertIs(river.parameters[name],assets[tex+name])
         self.assertIsNot(river.parent,assets[mat+'MI_167'].parent)
         self.assertEqual(set(river.parameters),{'KubenaFlow','KubenaDepth','Roughness'})
+        deck=assets[mat+'MI_Platform']
+        self.assertIsNot(deck.parent,assets[mat+'MI_70'].parent)
+        self.assertEqual(set(deck.parameters),set(extra[10:])|{'Roughness'})
+        for name in extra[10:]:
+            self.assertIs(deck.parameters[name],assets[tex+name])
         wet=assets[mock['WEATHER']]
         graph=ue.MaterialEditingLibrary
         graph.recompile_material.reset_mock()
         wet.scalar_parameters.clear()
         main()
         updated={call.args[0].get_name() for call in graph.recompile_material.call_args_list}
-        self.assertTrue({'M_Pitch','M_Fence','M_Ground','M_Street','M_Kubena'}<=updated,updated)
-        for name in ('M_Pitch','M_Fence','M_Ground'):
+        self.assertTrue({'M_Pitch','M_Fence','M_Ground','M_Street','M_Kubena','M_Platform'}<=updated,updated)
+        for name in ('M_Pitch','M_Fence','M_Ground','M_Platform'):
             custom=assets[mat+name].inputs[ue.MaterialProperty.MP_BASE_COLOR][0]
             self.assertIs(custom.inputs['Wetness'][0].collection,wet)
 

@@ -18,6 +18,7 @@
 #include "P35StreamFit.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
+#include "P35Platform.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -146,6 +147,8 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
             Name==TEXT("kubena_73") && S.Material==167 ? FString(TEXT("MI_Kubena")) :
             bFence ? FString(TEXT("MI_Fence")) :
+            // Slot 18 is a separate UV layout for the platform, not the station steps in MI70.
+            Name==TEXT("city_39") && Materials.Num()==18 && S.Material==70 ? FString(TEXT("MI_Platform")) :
             Name==TEXT("city_66") && S.Material==1 ? FString(TEXT("MI_Pitch")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
@@ -550,6 +553,12 @@ static bool Bake(const FString& File,int32& SplitCount)
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;
         }
+    }
+    Platform::Storage DeckStorage;
+    if (TileName=="city_39" && !Platform::Prepare(TileName,Sections,DeckStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the station deck and stripe geometry"),*Name);
+        return false;
     }
     Mir::Storage MirStorage;
     if (TileName=="detail_18" && !Mir::Prepare(TileName,Sections,MirStorage))

@@ -1,0 +1,7 @@
+mesh,section,mi,touching_pairs,penetrating_pairs
+self,18,70,18160,0
+city,5,70,412,0
+city,16,75,147,143
+city,17,78,139,139
+detail,3,71,124,38
+old_top_detail,3,71,116,30
