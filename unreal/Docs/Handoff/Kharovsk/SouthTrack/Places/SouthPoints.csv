@@ -1,0 +1,17 @@
+feature,id,osm_date,source,x_m,y_m,nominal_tile,cell,delta_m
+Вокзал Харовская,w730217439,2019-11-28T17:56:30Z,https://www.openstreetmap.org/way/730217439/history/2,408.88081,364.27581,39,B3,
+Платформа · OSM 1131208679,w1131208679,2023-01-12T17:23:58Z,https://www.openstreetmap.org/way/1131208679/history/1,415.50753,321.84335,39,B3,
+Платформа · OSM 1131208680,w1131208680,2023-01-12T17:23:58Z,https://www.openstreetmap.org/way/1131208680/history/1,266.93997,314.05825,39,B3,
+Остановка у вокзала,n12571217804,2025-02-09T15:25:20Z,https://www.openstreetmap.org/node/12571217804/history/1,410.61308,384.64834,39,B3,
+Переезд,n7017762416,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/7017762416/history/3,550.10399,447.13765,40,B3,
+Переезд,n5478732835,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/5478732835/history/3,842.48879,577.26131,42,B4,
+Соединение путей,n7017762408,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/7017762408/history/2,713.96463,391.15794,40,B4,
+Соединение путей,n7017762420,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/7017762420/history/2,674.68681,378.87287,40,B4,
+buffer_stop,n10543506778,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/10543506778/history/1,660.13088,339.7679,40,B4,
+buffer_stop,n10543506783,2023-01-12T17:23:58Z,https://www.openstreetmap.org/node/10543506783/history/1,575.61654,365.64488,40,B3,
+Пожарный поезд ст. Харовская,n5654151265,2023-10-24T04:08:26Z,https://www.openstreetmap.org/node/5654151265/history/16,979.52,388.06414,56,B4,
+B2292 MI64,w730783003,2019-10-02T14:00:45Z,https://www.openstreetmap.org/way/730783003/history/1,673.4734,403.50807,40,B4,0.05393
+B2310 MI64,w730783004,2019-10-02T14:00:45Z,https://www.openstreetmap.org/way/730783004/history/1,708.79776,409.43048,40,B4,0.03751
+Архангельская ул.,w722838460,2023-08-27T06:36:33Z,https://www.openstreetmap.org/way/722838460/history/15,503.96327,424.21251,39,B3,5.87173
+ул. Ленина,w722838462,2023-08-27T04:47:57Z,https://www.openstreetmap.org/way/722838462/history/12,647.6141,255.226,55,B4,0.38822
+rail,w722838457,2025-12-08T09:24:05Z,https://www.openstreetmap.org/way/722838457/history/2,557.12629,341.24977,40,B3,10.38374
