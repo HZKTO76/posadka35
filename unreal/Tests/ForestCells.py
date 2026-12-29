@@ -43,13 +43,13 @@ def catalog():
                     yield Tree(key,kind,i,*inst)
 
 
-def resolved(data):
+def resolved(data,before_pitch=False):
     text = ''.join(f'{int(s.tile=="detail_96")} {s.species} {s.x} {s.y} {s.z}\n' for s in data)
     with tempfile.TemporaryDirectory() as folder:
         exe = Path(folder)/'ForestSites.exe'
         subprocess.run([os.environ.get('CXX','g++'),'-std=c++20','-O2','-Wall','-Wextra','-Werror',
                         '-Wshadow','-pedantic','-ISource/Posadka35','Tests/ForestSites.cpp','-o',exe],check=True)
-        lines = subprocess.check_output([exe],input=text,text=True).splitlines()
+        lines = subprocess.check_output([exe]+(['--before-pitch'] if before_pitch else []),input=text,text=True).splitlines()
     prior = -1
     for line in lines:
         i,x,y,z = line.split()
@@ -57,6 +57,14 @@ def resolved(data):
         check(prior<i<len(data),'order')
         prior = i
         yield data[i]._replace(x=float(x),y=float(y),z=float(z))
+
+
+def pitch_keys(table):
+    # Both the pre-pitch and current site exports are used in paired tests.
+    if len(table)!=50878:
+        return set()
+    from PitchSurvey import excluded
+    return {('detail_'+str(j),name,i) for j,name,i in excluded()}
 
 
 def coordinates(path):
@@ -67,7 +75,11 @@ def coordinates(path):
         rows = list(csv.DictReader(f))
     out = {(r['tile'],'nature_'+r['species'],int(r['index'])):
            tuple(float(r[k])*.01 for k in 'xyz') for r in rows}
-    check(len(out)==len(rows)==50901,'incomplete site export or repeated key')
+    check(len(out)==len(rows) and len(out) in (50901,50878),'incomplete site export or repeated key')
+    original={(r.tile,'nature_'+str(r.species),r.index) for r in catalog()}
+    original.difference_update({('detail_96','nature_6',0),('detail_96','nature_8',63),
+                                ('detail_96','nature_9',80)})
+    check(out.keys()==original-pitch_keys(out),'unexpected missing tree or wrong key')
     return out
 
 
@@ -115,13 +127,20 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--out',type=Path,default=Path('Saved/Forest'))
     cli.add_argument('--write',action='store_true',help='update the tracked source PNG')
+    cli.add_argument('--before-pitch',action='store_true',help='replay the previous 48 movements without the pitch filter')
     args = cli.parse_args()
+    check(not (args.before_pitch and args.write),'cannot install the historical mask')
     all_sites = list(catalog())
-    sites = list(resolved(all_sites))
+    sites = list(resolved(all_sites,args.before_pitch))
     counts = collections.Counter(t.species for t in sites)
     dropped = {(t.tile,t.species,t.index) for t in all_sites}-{(t.tile,t.species,t.index) for t in sites}
-    check(dropped=={('detail_96',6,0),('detail_96',8,63),('detail_96',9,80)},'excluded trees')
-    check(len(sites)==50901 and sum(counts[k] for k in (8,9,10))==31862,'review population')
+    expected={('detail_96',6,0),('detail_96',8,63),('detail_96',9,80)}
+    if not args.before_pitch:
+        from PitchSurvey import excluded
+        expected.update(('detail_'+str(j),int(name[7:]),idx) for j,name,idx in excluded() if 5<=int(name[7:])<=10)
+    check(dropped==expected,'excluded trees')
+    check((len(sites),sum(counts[k] for k in (8,9,10)))==
+          ((50901,31862) if args.before_pitch else (50878,31857)),'review population')
     raw,hist = grid(sites)
     digest = hashlib.sha256(WORLD.read_bytes()).hexdigest().encode('ascii')
     packed = png(raw,digest)
@@ -131,11 +150,15 @@ def main():
     if args.write:
         ASSET.parent.mkdir(parents=True,exist_ok=True)
         ASSET.write_bytes(packed)
-    saved = ASSET.read_bytes()
-    # Compare decompressed rows across different zlib versions.
-    check(saved[:ASSET_OFFSET]==packed[:ASSET_OFFSET] and
-          zlib.decompress(saved[ASSET_OFFSET+8:])==zlib.decompress(packed[ASSET_OFFSET+8:]),
-          'rebuild tree lookup using --write')
+    saved = packed if args.before_pitch else ASSET.read_bytes()
+    if args.before_pitch:
+        check(hashlib.sha256(raw).hexdigest()=='f9aca2657135608cdd688e5bb55c2acdab4ddd4e755dc90532b2d21788db9ec6',
+              'prior tree lookup changed')
+    else:
+        # Compare decompressed rows across different zlib versions.
+        check(saved[:ASSET_OFFSET]==packed[:ASSET_OFFSET] and
+              zlib.decompress(saved[ASSET_OFFSET+8:])==zlib.decompress(packed[ASSET_OFFSET+8:]),
+              'rebuild tree lookup using --write')
     with (args.out/'Sites.csv').open('w',encoding='utf-8',newline='') as f:
         w = csv.writer(f,lineterminator='\n')
         w.writerow(Tree._fields)

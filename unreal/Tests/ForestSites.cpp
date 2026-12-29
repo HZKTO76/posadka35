@@ -3,9 +3,13 @@
 #include "PosadkaForest.h"
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 
-int main()
+int main(int argc,char** argv)
 {
+    const bool Previous=argc==2 && std::string_view(argv[1])=="--before-pitch";
+    if(argc!=1 && !Previous) return 3;
+    const auto Transform=Previous ? PosadkaForest::Align : PosadkaForest::Place;
     int North,Species;
     double X,Y,Z;
     unsigned Index=0;
@@ -14,7 +18,7 @@ int main()
     {
         if((North!=0 && North!=1) || Species<5 || Species>10 ||
            !std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z)) return 1;
-        if(PosadkaForest::Place(North!=0,Species,X,Y,Z))
+        if(Transform(North!=0,Species,X,Y,Z))
             std::cout<<Index<<' '<<X<<' '<<Y<<' '<<Z<<'\n';
         ++Index;
     }

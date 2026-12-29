@@ -6,10 +6,11 @@
 #include "PosadkaTreeYard.h"
 #include "PosadkaTreeFence.h"
 #include "PosadkaShrubFence.h"
+#include "PosadkaPitch.h"
 
 namespace PosadkaForest
 {
-inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+inline bool Align(bool North,int Species,double& X,double& Y,double& Z)
 {
     if(North)
     {
@@ -23,5 +24,11 @@ inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
        !PosadkaTreeYard::Place(Species,X,Y,Z))
         PosadkaTreeFence::Place(Species,X,Y,Z);
     return true;
+}
+
+// Keep the source transforms available for comparing the previous stage.
+inline bool Place(bool North,int Species,double& X,double& Y,double& Z)
+{
+    return Align(North,Species,X,Y,Z) && !PosadkaPitch::Inside(.01*X,.01*Y);
 }
 }

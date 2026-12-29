@@ -2,6 +2,7 @@
 // Координаты мировые в метрах UE, азимут в радианах, размеры — множители модели.
 #pragma once
 
+#include "PosadkaPitch.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -177,7 +178,7 @@ public:
         return Ids;
     }
 
-    std::vector<Plant> Emit(int BlockId) const
+    std::vector<Plant> Emit(int BlockId,bool KeepPitch=false) const
     {
         if (BlockId<0 || BlockId>=Count()) return {};
         const auto& B=Blocks[BlockId];
@@ -188,12 +189,14 @@ public:
             const auto* C=B.Cells.data()+K*Step;
             if (!C[4]) continue;
             const int X=B.X*Side+K%Side, Y=B.Y*Side+K/Side;
+            const double WorldX=X+C[0]/256., WorldY=Y+C[1]/256.;
+            if (!KeepPitch && PosadkaPitch::Inside(WorldX,WorldY)) continue;
             // В Three.js +x влево, +z вперёд. При отражении интервала [Y,Y+1)
             // индекс соответствующей клетки меняется на -Y-1.
             const int I=-Y-1, J=X;
             const int Type=C[5] ? C[5] : int(3.*Hash(I,J,11));
             // Высота земли уже измерена под корнем, заглубление задано в меше.
-            Out.push_back({X+C[0]/256.,Y+C[1]/256.,Signed(C+2)*.001,
+            Out.push_back({WorldX,WorldY,Signed(C+2)*.001,
                            -2.*std::numbers::pi*Hash(I,J,6),.75+.45*Hash(I,J,5),
                            .4+.9*(C[4]-1)/254.,Type});
         }
