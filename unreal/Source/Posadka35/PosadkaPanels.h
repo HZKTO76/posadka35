@@ -1923,9 +1923,19 @@ public:
                 if (Support>0.)
                 {
                     auto Stop=Center[J]-Axle[J];
-                    const double Forward=std::max(0.,A.X-30.);
+                    const double Forward=std::max(0.,A.X-(ModelId==3 ? 32. : 30.));
                     Stop.X-=std::min(.83*Forward,std::max(0.,Stop.X-V.X));
                     Stop.X-=4.*Fade(A.X+21.,22.);
+                    // При смещении ступицы 2114 внутрь плечо шины подгибает
+                    // переднюю стенку ниши вперёд и к мотору. Зазор подкрылка
+                    // 2 см, после него нагрузка растёт с боковым ходом.
+                    if (ModelId==3)
+                    {
+                        const double Pinch=6.*Fade(5.-(J ? -Stop.Y : Stop.Y),3.);
+                        const double Shoulder=Pinch*Fade(32.-A.X,22.);
+                        Stop.X+=Shoulder;
+                        Stop.Y-=(J ? 1. : -1.)*Shoulder;
+                    }
                     // Полка уходит под наружный лист. Часть поперечного
                     // и вертикального хода каркаса остаётся в складке.
                     Stop.Y+=.20*(V.Y-Stop.Y)-(J ? 8.:-8.)*Fade(-A.X,24.);

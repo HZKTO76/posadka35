@@ -20,7 +20,6 @@ double ClockUs()
 #endif
 }
 
-
 struct Sample
 {
     unsigned Count=0,Bad=0;
