@@ -7,13 +7,13 @@ mkdir -p "$d"
 cp Saved/TreeYardPreview/Flora.json "$d/"
 for stage in Before After; do
     for site in fence15 fence34; do
-        blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --edge Saved/SpruceCollar/Edge.txt --spruce-meshes Saved/SpruceCollar/Near --porches Saved/TreePreview/Porches --soil "$stage" --meadow "$d/Flora.json" --tree-cells Saved/YardRun/t_tree_cells.png --tree-clear "$site" --tree-moves Saved/YardRun/YardMoves.csv --fences Saved/Fences --fence-metal Content/Python/Fence --width 720 --samples 40 --instances 38 --ev .15 --out "$d/Final/$site/$stage"
+        blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --edge Saved/SpruceCollar/Edge.txt --spruce-meshes Saved/SpruceCollar/Near --porches Saved/TreePreview/Porches --soil "$stage" --meadow "$d/Flora.json" --tree-cells Saved/TreeYard/t_tree_cells.png --tree-clear "$site" --tree-moves Saved/TreeYard/YardMoves.csv --fences Saved/Fences --fence-metal Content/Python/Fence --width 720 --samples 40 --instances 38 --ev .15 --out "$d/Final/$site/$stage"
     done
 done
 python3 -B Tests/FencePreview.py "$d/Final"
 
 Optional reference using the twelve-sector geometry for a second screw pair:
-blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --edge Saved/SpruceCollar/Edge.txt --spruce-meshes Saved/SpruceCollar/Near --porches Saved/TreePreview/Porches --soil After --meadow "$d/Flora.json" --tree-cells Saved/YardRun/t_tree_cells.png --tree-clear fence15 --tree-moves Saved/YardRun/YardMoves.csv --fences Saved/FenceStudy/Reference12 --fence-metal Content/Python/Fence --width 720 --samples 40 --instances 38 --ev .15 --fastener-only --out "$d/Reference/fence15/After"
+blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/CanopyPreview.py -- --after Saved/North/Canopy/After.txt --edge Saved/SpruceCollar/Edge.txt --spruce-meshes Saved/SpruceCollar/Near --porches Saved/TreePreview/Porches --soil After --meadow "$d/Flora.json" --tree-cells Saved/TreeYard/t_tree_cells.png --tree-clear fence15 --tree-moves Saved/TreeYard/YardMoves.csv --fences Saved/FenceStudy/Reference12 --fence-metal Content/Python/Fence --width 720 --samples 40 --instances 38 --ev .15 --fastener-only --out "$d/Reference/fence15/After"
 python3 -B Tests/FencePreview.py "$d/Final" --reference "$d/Reference/fence15/After"
 All screw views use 128 samples. The four other views follow --samples.
 

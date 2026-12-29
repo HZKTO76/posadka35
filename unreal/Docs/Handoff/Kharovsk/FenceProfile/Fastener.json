@@ -1,0 +1,220 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    -87.8301,
+    -195.1269,
+    3.9191
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "screw": {
+      "eye": [
+        -0.053235968168296566,
+        0.0834627764207989,
+        1.655494906244519
+      ],
+      "target": [
+        -0.03100051683685996,
+        0.25250523646894374,
+        1.619375593678714
+      ],
+      "lens_mm": 73.0,
+      "watts": 0.18224626779556274,
+      "disc_m": 0.15685421228408813,
+      "position": [
+        -0.0218651220202446,
+        0.10611949861049652,
+        1.713008165359497
+      ],
+      "samples": 128
+    }
+  },
+  "meshes": {
+    "city_5": {
+      "sha256": "bf9b59f9900d3ea4e1a5793079d3dd4d9408321c979a3a0f2139efdffc0c36a1",
+      "instances": 1,
+      "triangles": 39441
+    },
+    "city_15": {
+      "sha256": "970de51cc8e2f4e071a8a25728516184cbcb5b58896d1631400a2af6ece18ad1",
+      "instances": 1,
+      "triangles": 66409
+    },
+    "city_17": {
+      "sha256": "691a1e5e64d4b717b4a7243a3d6738f06687a9e827212399803bb442851f8892",
+      "instances": 1,
+      "triangles": 39729
+    },
+    "nature_0": {
+      "sha256": "f5a04cad95706ca56bd6ad4bc6c75714b547d118d6bce5f7916d86d83b4b7bfd",
+      "instances": 11,
+      "triangles": 792
+    },
+    "nature_1": {
+      "sha256": "ff98f97963b21f5b2c83afd591160b215f842c33752baa5a43f2b1711b8130f5",
+      "instances": 5,
+      "triangles": 360
+    },
+    "nature_5": {
+      "sha256": "0fe60bd564d66ff2f9febba5f71dc8382f092979d695f8257b6e3b58b7d853c3",
+      "instances": 4,
+      "triangles": 6484
+    },
+    "nature_9": {
+      "sha256": "1f729cb5ff5989bc55aac739db6c615783a00ca9a75752b2878f91c3a36baed6",
+      "instances": 3,
+      "triangles": 32628
+    },
+    "nature_6": {
+      "sha256": "f61d5a869e8ef95bf0d846a430889a26ed5b618bd00e363b5a401072b730e2eb",
+      "instances": 1,
+      "triangles": 1621
+    },
+    "nature_7": {
+      "sha256": "fe865383b78d3c8a5eda320512bbb2ee9a1d7bb8331d83d8d314e1bec3bad6d5",
+      "instances": 3,
+      "triangles": 4863
+    },
+    "tuft_0": {
+      "sha256": "f1be7dea11c3811c0165a269ab7091a51319267098f8146ed8d7274567f2f5a9",
+      "instances": 115,
+      "triangles": 22540
+    },
+    "tuft_1": {
+      "sha256": "68872396dd7736e6f0556a522493d5c9e55bfcf1bffd0a2c1bb095bf075b5f47",
+      "instances": 118,
+      "triangles": 23128
+    },
+    "tuft_2": {
+      "sha256": "9d30437a057649dc3fa347dcdddcb15637d87ddb7cd94640a4cefb97b188166b",
+      "instances": 141,
+      "triangles": 27918
+    },
+    "tuft_3": {
+      "sha256": "4078534eb1af3020b2f6eb7202db3f596534ddcb233eaa44d9df1b529c353be0",
+      "instances": 246,
+      "triangles": 48708
+    },
+    "tuft_4": {
+      "sha256": "08ac2445c99f642f4da604483068fbf02e5ff2c9da06df7acc4188a5c8d6270d",
+      "instances": 41,
+      "triangles": 36736
+    }
+  },
+  "grass_limit_m": 18.0,
+  "tree_limit_m": 38.0,
+  "width": 720,
+  "samples": 128,
+  "seed": 205,
+  "mi62_clip": 0.33,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.15,
+  "fixed": {},
+  "site": "fence15",
+  "relocated": {
+    "detail_15/nature_5/24": [
+      -90.43010000000001,
+      -198.7269,
+      3.90647
+    ]
+  },
+  "panel_maps": {
+    "FenceBase.png": "e89bea9d8410c2c8c398143a8e83a846c1ef419a9a2ec8033292de3e6fb2c036",
+    "FenceNormal.png": "d7ab245a577e3acebd29b972f5548b12d3eed87c597a285957fcea4625181bc1"
+  },
+  "camera_backface_culling": true,
+  "comparison": "After",
+  "meadow": {
+    "visible": 661,
+    "exported": 16611,
+    "limit_m": 18.0,
+    "centers": [
+      [
+        -87.8301,
+        -195.1269
+      ]
+    ],
+    "instances_sha256": "222105367e24c26b512328a17a39b942725ccc646ceb8a94feaaf0c3b4b2b14e",
+    "source_sha256": "586b32fa72685dbcffb04aa059f9a7eeefaeac880ba040a6cd83dfd7cfcf5300"
+  },
+  "mi78": {
+    "textures": {
+      "t_295b4205ee744e3f.png": "295b4205ee744e3f32a9fa32521dc12e51c4d78ef93ef51678075ad7839773b5",
+      "n_442532093aa25f16.png": "442532093aa25f167fcc25231fa6d42f490fbce5bd6fd60467ae105a4c13a725",
+      "t_65219d393c46ea54.png": "65219d393c46ea5400013aec14be39efa7e855922c00ff01d29f2ab9c34c586f",
+      "n_3d184ea80ccfca8c.png": "3d184ea80ccfca8c78c8d88aced62734bf37617a7ddf0126f65464f7826a29d6",
+      "t_683620995e58d9d9.png": "683620995e58d9d9c24a5e3b4d8443f3ac5659ed5c6a1220b9a62ed68c70aee9",
+      "n_e7de36a6626aa2d1.png": "e7de36a6626aa2d1e5828d0073730276f6b26913cbf659ca27bc0a3907ee929e"
+    }
+  },
+  "lookup": "5b2879a6b57930cb633f06fd59514b615f855b0c56693028efbf4c107dbea94a",
+  "inspection": {
+    "watts": 94.32960510253906,
+    "disc_m": 1.5499999523162842,
+    "position": [
+      3.1500000953674316,
+      -0.7300000190734863,
+      3.059999942779541
+    ],
+    "target": [
+      0.26,
+      0.4,
+      1.04
+    ]
+  },
+  "stages": {
+    "12": {
+      "mesh": {
+        "sha256": "c2e3d7224c2ba74991c1868c85f653d3a55a11b961f27c9fa91b40a0230a4d3f",
+        "instances": 1,
+        "triangles": 232816
+      },
+      "triangles": 584173
+    },
+    "28": {
+      "mesh": {
+        "sha256": "025a91dd62806712b1af4cda6ed5d5b637351e6d7e4cb0d0470fdc5687c9ad1c",
+        "instances": 1,
+        "triangles": 291184
+      },
+      "triangles": 642541
+    }
+  },
+  "triangles": {
+    "12": 584173,
+    "28": 642541
+  },
+  "output_sha256": {
+    "12_screw.jpg": "12161e131bcb4057a55b0659f4862c04cd2a6dd7943fdc6cc7b7466a1f75bd85",
+    "28_screw.jpg": "e9cbb634a7fb6a0504f5b0f30dc22845e86f939671c3c40a30cc06ea14d466bc",
+    "Fastener.jpg": "9c450170abdf88bce7b3b0115099fb8f5077311e129991508726a690bce5fe64"
+  },
+  "decoded_rgb_sha256": {
+    "12_screw.jpg": "2d65b73f9194e32a15c39ff588b2133491760926291917ad15ebbdc09d14ff47",
+    "28_screw.jpg": "70fd1b2f81d8e430b97f12a08e69ac5dff37af0d6178efbf49db2c912128947b"
+  }
+}
