@@ -21,6 +21,7 @@
 #include "P35Platform.h"
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
+#include "P35Catenary.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -564,6 +565,12 @@ static bool Bake(const FString& File,int32& SplitCount)
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;
         }
+    }
+    Catenary::Storage WireStorage;
+    if (TileName=="detail_39" && !Catenary::Prepare(TileName,Sections,WireStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review overhead anchors on the station portals"),*Name);
+        return false;
     }
     Platform::Storage DeckStorage;
     if (TileName=="city_39" && !Platform::Prepare(TileName,Sections,DeckStorage))
