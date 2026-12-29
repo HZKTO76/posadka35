@@ -111,7 +111,7 @@ def pack(name, part, closed=None):
     return raw, dict(vertices=n, triangles=len(tri), blink=len(keys))
 
 
-def textures(src, out, head, reference, garment):
+def textures(src, out, head, reference, garment, *, melange=False):
     # Match the two UV charts and the lower neck band of the P35H material.
     def read(suffix):
         with Image.open(src/('kasper'+suffix+'.webp')) as image:
@@ -128,11 +128,18 @@ def textures(src, out, head, reference, garment):
         body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
         body = KasperShirt.finish(garment, *body)
         body = KasperDrape.finish(garment, *body)
+        if melange:
+            import KasperMelange
+            body = KasperMelange.finish(garment, *body)
         body = KasperSkin.finish(garment, *body)
-        body = KasperWebbing.finish(garment, *body)
-        body = KasperPouch.finish(garment, *body)
+        if not melange:
+            body = KasperWebbing.finish(garment, *body)
+            body = KasperPouch.finish(garment, *body)
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
+    if melange:
+        # Share the three skin maps and the original skin material.
+        return
     x0, x1, y0, y1 = head['head_region']
     u0, u1, v0, v1 = head['face_region']
     fc = read('_fc')
@@ -252,19 +259,39 @@ def groom(head, group, reference=False, *, follow_skin=False):
     return layer
 
 
-def assemble(src, reference):
+def assemble(src, reference, *, melange=False):
+    if melange and reference:
+        raise ValueError('Select either the source portrait or the grey outfit')
     head, lid = expressions(src/'kasper_cine.json', reference)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        body = KasperSkin.layout(fit_clothes(body, head))
+        body = fit_clothes(body, head)
+        if melange:
+            import KasperGather
+            body = KasperGather.fit(body)
+        body = KasperSkin.layout(body)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255
+    if melange:
+        import KasperCloth
+        # Roughness of grey cotton in the existing character material.
+        # Smoothly grade from stretched cloth to the brushed collar.
+        shirt = KasperCloth._shirt(body)
+        _, y, z = body['positions'][shirt].T
+        tension = KasperCloth._smooth(.08, .25, z)*KasperCloth._smooth(1.4, 1.28, y)
+        body['colors'][shirt, 0] = np.rint(225.-19.*tension)
     shade = KasperGroom.scalp_mask(head)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
     fringe, blink = KasperGroom.lash_pair(head, lid)
-    strands = [groom(head, group, reference) for group in ('scalp', 'brow', 'beard')]
+    strands = []
+    for group in ('scalp', 'brow', 'beard'):
+        layer = groom(head, group, reference)
+        if melange and group in ('scalp', 'beard'):
+            import KasperTrim
+            layer = KasperTrim.fit(head, group, layer)
+        strands.append(layer)
     if not reference:
         import KasperStubble
         strands.append(KasperStubble.build(head))
@@ -285,10 +312,13 @@ def assemble(src, reference):
         chain['uv'][:, 0] = -1.
         for metal in (KasperSpecs.GOLD, KasperSpecs.SCREW):
             specs['uv'][np.all(specs['colors'] == metal, axis=1), 0] = -1.
-        webbing = KasperSling.build(body)
-        pouch, pull = KasperPouch.build(webbing)
-        details = merge([details, chain, pull])
-        clothed = merge([body, webbing, pouch])
+        if melange:
+            details = merge([details, chain])
+        else:
+            webbing = KasperSling.build(body)
+            pouch, pull = KasperPouch.build(webbing)
+            details = merge([details, chain, pull])
+            clothed = merge([body, webbing, pouch])
     parts = [clothed, head, fringe, eyes, hair, details, specs]
     endpoints = {'Face': lid, 'Lashes': blink}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
@@ -306,29 +336,50 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def bake(src, dest, reference=False):
-    raw, report, head, garment = assemble(src, reference)
+def _write(src, root, reference, melange):
+    name = 'kasper_melange' if melange else 'kasper'
+    raw, report, head, garment = assemble(src, reference, melange=melange)
     print(report, flush=True)
+    maps = root/'kasper/melange' if melange else root/'kasper'
+    textures(src, maps, head, reference, garment, melange=melange)
+    rig = root/'runtime'/(name+'.rig')
+    rig.write_bytes(raw)
+    files = [rig, *maps.glob('*.png')]
+    if melange:
+        files.extend((root/'kasper').glob('face*.png'))
+    info = dict(sections=report, inputs={p.name: digest(p) for p in sorted(src.glob('kasper*')) if p.is_file()},
+                outputs={p.relative_to(root).as_posix(): digest(p) for p in sorted(files)})
+    (root/(name+'.json')).write_text(json.dumps(info, indent=2)+'\n')
+
+
+def bake(src, dest, reference=False, *, melange=False):
+    # Keep an installed outfit in sync with the base face maps. A clean
+    # destination still receives only the red outfit unless requested.
+    melange = melange or (dest/'kasper_melange.json').is_file() or (dest/'runtime/kasper_melange.rig').is_file()
+    if reference and melange:
+        raise ValueError('An outfit requires a fitted base model')
     dest.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=dest) as tmp:
         root = Path(tmp)
-        textures(src, root/'kasper', head, reference, garment)
         (root/'runtime').mkdir()
-        (root/'runtime/kasper.rig').write_bytes(raw)
-        files = sorted(p.relative_to(root) for p in root.glob('*/*'))
-        info = dict(sections=report, inputs={p.name: digest(p) for p in sorted(src.glob('kasper*')) if p.is_file()},
-                    outputs={p.as_posix(): digest(root/p) for p in files})
-        (root/'kasper.json').write_text(json.dumps(info, indent=2)+'\n')
-        for name in files+[Path('kasper.json')]:
-            (dest/name).parent.mkdir(exist_ok=True)
-            (root/name).replace(dest/name)
+        _write(src, root, reference, False)
+        if melange:
+            _write(src, root, False, True)
+        # Only publish once both outfits have been built successfully.
+        files = sorted(p for p in root.rglob('*') if p.is_file() and p.parent != root)
+        for file in files + sorted(root.glob('*.json')):
+            target = dest/file.relative_to(root)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            file.replace(target)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--src', type=Path, default=Path('../ppl'))
     parser.add_argument('--out', type=Path, default=Path('Content/PosadkaData'))
-    parser.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
+    look = parser.add_mutually_exclusive_group()
+    look.add_argument('--melange', action='store_true', help='Also build the grey jersey and short stubble')
+    look.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
     opt = parser.parse_args()
     if opt.out.resolve() == Path('Content/PosadkaData').resolve():
         if opt.reference:
@@ -337,4 +388,4 @@ if __name__ == '__main__':
             parser.error('Run RestoreData.ps1 first or choose an isolated --out')
     if opt.out.resolve() == opt.src.resolve():
         parser.error('Source and output directories must differ')
-    bake(opt.src, opt.out, opt.reference)
+    bake(opt.src, opt.out, opt.reference, melange=opt.melange)
