@@ -1,0 +1,189 @@
+{
+  "blender": "4.3.2",
+  "engine": "CYCLES",
+  "samples": 48,
+  "seed": 160,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "gait": "6067570a7a873dbb8dbf996e47804a8706c4e12fcf1de4affc80a1dfb322d658",
+  "maps": {
+    "body.png": "920aa579b08d1d964834c1983a77ba4faac87f52f528a1937de3b50f1f0340b0",
+    "body_n.png": "fc659a18a46eb9a25fcb125c42cfb2541e03677882bff31fdd237f9a82c0d8d6",
+    "face.png": "799e5db60280f7d9d09384f7ed1ba36001094cab05f1d64db11a70e361b6e706",
+    "face_n.png": "0ffff7eecdd85d7bb99b3fb8df36f5cb2c9247c69f184f8d14886aeea4728898",
+    "face_r.png": "89eabf242aaadb6c71767097f72878cbec5883ca1343938f6b42371283303a27"
+  },
+  "rig": [
+    "6bce0b3965b0e286ba69070dc14633f64f079d793c7e81d2b5a6b804204f8b71",
+    "cbcefd7ba7d500d3777337d67ea7327fa824981a3a6bf72c902157925512e836"
+  ],
+  "views": {
+    "fold": {
+      "pose": "idle",
+      "eye": [
+        0.327,
+        0.234,
+        1.609
+      ],
+      "target": [
+        0.172,
+        0.023,
+        1.598
+      ],
+      "lens": 113,
+      "width": 684,
+      "height": 490,
+      "pose_sha": [
+        "bcb288d7c89cac6eb804a5bed4402bc87a6f265e15e4b46b866b0449c39358dc",
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679"
+      ],
+      "image_sha": [
+        "a751df2810a68cf4620cc42af40b83df193e5918309b3b4c89fe214d98429471",
+        "4e765a038b8b3a147bc650bae47d8afdc2f4511ccc3f0008e12c4862dc709ee3"
+      ],
+      "board_sha": "7b69c31e4f71d527627b254d5b4230de808523809896355098a4f3250666aa62"
+    },
+    "other": {
+      "pose": "idle",
+      "eye": [
+        0.365,
+        -0.208,
+        1.61
+      ],
+      "target": [
+        0.174,
+        -0.007,
+        1.599
+      ],
+      "lens": 112,
+      "width": 684,
+      "height": 490,
+      "pose_sha": [
+        "bcb288d7c89cac6eb804a5bed4402bc87a6f265e15e4b46b866b0449c39358dc",
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679"
+      ],
+      "image_sha": [
+        "1336173f73e7a00805d85a9a004cd67321b94170e7a073d624860fe43274081b",
+        "1fbeecde87e7abfc15f9d86098bd5f570a3793cc5777639e808277b36f7ad934"
+      ],
+      "board_sha": "0313cdb6e98ff86e584a2ea9769cbe315b095d7aebe8d2b5486ceeb0410d5adc"
+    },
+    "open": {
+      "pose": "idle",
+      "eye": [
+        0.381,
+        -0.034,
+        1.63
+      ],
+      "target": [
+        0.16,
+        -0.02,
+        1.643
+      ],
+      "lens": 117,
+      "width": 684,
+      "height": 412,
+      "pose_sha": [
+        "bcb288d7c89cac6eb804a5bed4402bc87a6f265e15e4b46b866b0449c39358dc",
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679"
+      ],
+      "image_sha": [
+        "d2b569d6e6b4dd783bf95a2651583fb4d415e3d2566d24198f3c1ec6159e9f87",
+        "4b13423311a92c95ebabf74efb36c45c02d2f8802f9eb86f2d86bb78d37e9bc8"
+      ],
+      "board_sha": "24698f8c5d03a1a646e3534b17680c4d4234c6cba87dcdf0b02c7f6694d6ca88"
+    },
+    "angle": {
+      "pose": "idle",
+      "eye": [
+        0.696,
+        0.513,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "bcb288d7c89cac6eb804a5bed4402bc87a6f265e15e4b46b866b0449c39358dc",
+        "7dd346781f1c4d9aac96fc260d54ac2204ed7eaca5511b6ef688c8320e55b679"
+      ],
+      "image_sha": [
+        "3d586817f225c2b8331857d77228ab775e995e81fad29d76566a728d633758ff",
+        "525be62a80781df566bdc9e451d8778beb5cd7269c4e67426972c69288f8b3ee"
+      ],
+      "board_sha": "e6dba9040f866ca6772e1c14aa128958fb14eaf8442dd8314a65dcb45921c4d2"
+    },
+    "closed": {
+      "pose": "blink",
+      "eye": [
+        0.35,
+        0.051,
+        1.61
+      ],
+      "target": [
+        0.142,
+        0.058,
+        1.65
+      ],
+      "lens": 118,
+      "width": 684,
+      "height": 412,
+      "pose_sha": [
+        "66de94121cf12cf3567be32ffea2e3e8465a721736cbf1ce981a3b2f620727e7",
+        "836e8ca47174efac1d6749f16249c927116fa8252dd6035f8f8c3e2b42cd4bdf"
+      ],
+      "image_sha": [
+        "7d374310ccef5db43b73e129703933512140d921c38372f3c383bb562bb02fd1",
+        "0f4bb919574cebfa74b186eb81ee02aac6dab730cc96aa66a9f164d2989c155b"
+      ],
+      "board_sha": "15e1a2bb55f8baad84b71f1bb0c61b8e91f24c50bd2ff5f3403a47f88ac61644"
+    }
+  }
+}
