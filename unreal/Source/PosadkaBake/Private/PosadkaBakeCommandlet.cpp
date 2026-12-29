@@ -22,6 +22,7 @@
 #include "P35Forecourt.h"
 #include "P35ForecourtWest.h"
 #include "P35TownDoor.h"
+#include "P35Awning.h"
 #include "P35SleeperEnds.h"
 #include "P35RailSection.h"
 #include "P35Catenary.h"
@@ -269,6 +270,12 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         if (Name==TEXT("city_39") && !TownDoor::Prepare(PartName, Sections, static_cast<unsigned>(I), Prepared, DoorStorage))
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review door after street normal processing"),*Name);
+            return false;
+        }
+        Platform::Part CanopyStorage;
+        if (Name==TEXT("city_39") && !Awning::Prepare(PartName, Sections, static_cast<unsigned>(I), Prepared, CanopyStorage))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: review awning after entrance hardware"),*Name);
             return false;
         }
         FRefinedSection Flex;
