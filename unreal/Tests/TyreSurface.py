@@ -88,7 +88,7 @@ def rim_offset(points,side,flange,rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds
 
 def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
            bead_shift=0.,bead_angle=0.,bead_arc=.45,ink_cm=0.,
-           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False):
+           rim_dent=0.,rim_angle=0.,rim_arc=.42,rim_folds=(),*,heel=False,rebound=0.):
     points=np.asarray(points,dtype=np.float64)
     down=np.asarray(down,dtype=float)
     down/=max(.001,np.hypot(*down))
@@ -114,6 +114,8 @@ def offset(points,drop,amount,angle,side,flange,down=(0.,-1.),stamped=True,
     # The bead wire slides along the barrel without ballooning.
     if flange>=1.:bulge*=np.where(y*side>0.,smooth(-.14,.1,rad-flange),1.)
     seat=np.stack([-down[0]*push,bulge,-down[1]*push],axis=1) if drop>0 else np.zeros_like(points)
+    seat*=1.-rebound
+    floor+=drop*rebound
     bent=any(d>0. for d,_,_ in rim_folds) if len(rim_folds) else rim_dent>0.
     def buckle(support):
         if bent and flange>=1.:
