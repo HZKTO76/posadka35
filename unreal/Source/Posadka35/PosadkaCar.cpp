@@ -106,7 +106,7 @@ bool APosadkaCar::SetModel(int32 Index,int32 Version,bool bLocalWheels)
     SetParked(true);
     Ride={};
     Drive.FrontToe=Drive.RearToe=0.;
-    ImpactCooldown=0.;
+    ImpactContacts={};
     for (int32 I=0; I<4; ++I)
     {
         Toe[I]=Spin[I]=Travel[I]=0.;
@@ -321,6 +321,7 @@ bool APosadkaCar::DriverVisible() const
 void APosadkaCar::SetParked(bool bNewParked)
 {
     bParked = bNewParked;
+    ImpactContacts={};
     Pilot->SetVisibility(!bParked,true);
     if (!bParked) { TurnWheel(0); Pilot->Drive(0,0); }
     bSlowImpact=false;
@@ -515,7 +516,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     const PosadkaPanels::StaticScene Streets(this,Skin,false);
     while (Accumulator >= PosadkaDrive::StepTime)
     {
-        ImpactCooldown=FMath::Max(0.,ImpactCooldown-PosadkaDrive::StepTime);
+        ImpactContacts.Step(PosadkaDrive::StepTime);
         Step(Position, Input);
         const bool bStepped=Bodies.Shell().Active();
         if (bStepped)
@@ -886,14 +887,8 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             {
                 PosadkaPair::Contact Pair;
                 if (PosadkaPair::Resolve(Drive,VehicleIndex,{.01*Position.X,.01*Position.Y},*Other,Pair,
-                                         {-Normal.X,-Normal.Y},Variant,Mode->PatrolVersion(Civil)) && Pair.Width>0. && ImpactCooldown<=0.)
-                {
-                    const auto& P=Pair.Player;
-                    const auto& B=Pair.Other;
-                    Crash(FVector(P.Point.Z,-P.Point.X,P.Point.Y),FVector(P.Normal.Z,-P.Normal.X,P.Normal.Y),
-                          P.Speed,Pair.Width,P.Slip);
-                    Civil->Strike(Bodies.Source(Other->Type),B.Point,B.Normal,B.Speed,Pair.Width,B.Slip);
-                }
+                                         {-Normal.X,-Normal.Y},Variant,Mode->PatrolVersion(Civil)))
+                    StrikeTraffic(*Civil,Other->Type,Pair);
                 // При расхождении Resolve не даёт импульс. До следующего Place у компонента
                 // остаётся старая скорость, поэтому не обрабатываем его повторно как стену.
                 Remaining=FVector::VectorPlaneProject(Remaining*(1.-Hit.Time),Normal);
@@ -904,7 +899,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
         const FVector Surface=Civil ? Civil->VelocityAt(Hit.ImpactPoint)*.01 : FVector::ZeroVector;
         const double Closing=-((Drive.Vx-Surface.X)*Normal.X+(Drive.Vy-Surface.Y)*Normal.Y+
             Drive.YawRate*(Arm.X*Normal.Y-Arm.Y*Normal.X));
-        if (Closing>1.5 && ImpactCooldown<=0 && !Hit.bStartPenetrating)
+        if (Closing>1.5 && !Hit.bStartPenetrating)
         {
             // Боковые лучи различают плоскую стену, угол и тонкий столб.
             // Не используем габариты всего квартала как ширину контакта.
@@ -929,12 +924,28 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             Contact.Y=FMath::Clamp(Contact.Y,-.86,.86);
             const double Slide=(Drive.Vx-Surface.X)*Tangent.X+(Drive.Vy-Surface.Y)*Tangent.Y+
                 Drive.YawRate*(Arm.X*Tangent.Y-Arm.Y*Tangent.X);
-            Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide);
+            const auto* Component=Hit.GetComponent();
+            const uint32 Key=Component ? Component->GetUniqueID() : 0;
+            if (ImpactContacts.Accept(Key,{-Contact.Y,Contact.Z,Contact.X},
+                                      {-Inward.Y,Inward.Z,Inward.X},Closing))
+                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide);
         }
         Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
         Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);
         if (Remaining.IsNearlyZero()) return;
     }
+}
+
+// Оба пути встречи с экипажем используют ключ одной машины. Импульс
+// Resolve уже приложен. Отфильтровываем только повтор того же смятия.
+void APosadkaCar::StrikeTraffic(APosadkaCivilCar& Civil,int32 Model,const PosadkaPair::Contact& Pair)
+{
+    const auto& P=Pair.Player;
+    const auto& B=Pair.Other;
+    if (!ImpactContacts.AcceptPair(Civil.GetUniqueID(),Pair)) return;
+    Crash(FVector(P.Point.Z,-P.Point.X,P.Point.Y),FVector(P.Normal.Z,-P.Normal.X,P.Normal.Y),
+          P.Speed,Pair.Width,P.Slip);
+    Civil.Strike(Bodies.Source(Model),B.Point,B.Normal,B.Speed,Pair.Width,B.Slip);
 }
 
 bool APosadkaCar::LoadMotor()

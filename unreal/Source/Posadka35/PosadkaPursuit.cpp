@@ -204,13 +204,8 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
             FMath::Abs(Unit->GetActorLocation().Z-Vehicle->GetActorLocation().Z)>145.) return;
         const auto At=Vehicle->GetActorLocation()*.01;
         PosadkaPair::Contact Contact;
-        if (!PosadkaPair::Resolve(Vehicle->Drive,Vehicle->ModelIndex(),{At.X,At.Y},P,Contact,{},Mode->Variant,Chase::Model(I)) ||
-            Contact.Width<=0. || Vehicle->ImpactCooldown>0.) return;
-        const auto& A=Contact.Player;
-        const auto& B=Contact.Other;
-        Vehicle->Crash(FVector(A.Point.Z,-A.Point.X,A.Point.Y),FVector(A.Normal.Z,-A.Normal.X,A.Normal.Y),
-                       A.Speed,Contact.Width,A.Slip);
-        Unit->Strike(Vehicle->StockBody(P.Type),B.Point,B.Normal,B.Speed,Contact.Width,B.Slip);
+        if (PosadkaPair::Resolve(Vehicle->Drive,Vehicle->ModelIndex(),{At.X,At.Y},P,Contact,{},Mode->Variant,Chase::Model(I)))
+            Vehicle->StrikeTraffic(*Unit,P.Type,Contact);
     };
 
     Pursuit.Advance(Dt,Traffic,Player,Walker ? &Foot : nullptr,Car->IsDamaged(),WeatherNow.Wet,Scene);

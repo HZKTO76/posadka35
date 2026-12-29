@@ -9,6 +9,7 @@
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
 #include "PosadkaBodies.h"
+#include "PosadkaImpactContacts.h"
 #include "PosadkaWheelhouse.h"
 #include "PosadkaDamageGpu.h"
 #include "PosadkaCrashSound.h"
@@ -17,6 +18,7 @@
 #include "PosadkaCar.generated.h"
 
 struct FPosadkaLinkCache;
+class APosadkaCivilCar;
 class UPosadkaHero;
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -184,7 +186,8 @@ private:
     PosadkaSound::TyreNoise TyreAudio;
     UPROPERTY(Transient) UTexture2D* CrashField = nullptr;
     bool bSlowImpact = false;
-    double ImpactCooldown = 0;
+    PosadkaImpact::History ImpactContacts;
+    void StrikeTraffic(APosadkaCivilCar& Civil,int32 Model,const PosadkaPair::Contact& Pair);
     double Toe[4]{};
     FVector Shift[4]{FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector,FVector::ZeroVector};
     void Crash(const FVector& Contact,const FVector& Normal,double Speed,double Radius,double Slip=0.);
