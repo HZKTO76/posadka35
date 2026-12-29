@@ -1,0 +1,31 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "PosadkaKasper.generated.h"
+
+class UProceduralMeshComponent;
+struct FPosadkaKasperPose;
+
+// Placeable character for portrait review. Does not spawn in gameplay or replace the player.
+UCLASS()
+class POSADKA35_API APosadkaKasper : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    APosadkaKasper();
+    virtual void Tick(float DeltaSeconds) override;
+
+    UPROPERTY(EditAnywhere, Category="Portrait")
+    bool bGlasses = false;
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    UPROPERTY(VisibleAnywhere, Category="Portrait")
+    TObjectPtr<UProceduralMeshComponent> Portrait;
+
+    TSharedPtr<FPosadkaKasperPose> Pose;
+};

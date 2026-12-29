@@ -1,0 +1,233 @@
+"""Build a separate P35H v2 portrait from project assets. Run from unreal/.
+Uses only Python, NumPy and Pillow, independently of the UE Python interpreter.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from PIL import Image, ImageOps
+
+import KasperBody
+import KasperEyes
+import KasperGroom
+import KasperHead
+import KasperSpecs
+
+VERTEX = np.dtype([('p', '<3f4'), ('n', '<3f4'), ('t', '<3f4'), ('sign', '<f4'),
+                   ('uv', '<2f4'), ('colors', '4u1'), ('joints', '4u1'), ('weights', '4u1')])
+KEY = np.dtype([('id', '<u4'), ('p', '<3f4'), ('n', '<3f4')])
+SECTIONS = ('Body', 'Face', 'Lashes', 'Eyes', 'Hair', 'Teeth', 'Glasses')
+
+
+def unit(v):
+    m = np.linalg.norm(v, axis=1)
+    if not np.all(np.isfinite(m) & (m > 1.e-13)):
+        raise ValueError('Invalid normal or tangent')
+    return v / m[:, None]
+
+
+def mouth(head):
+    result = []
+    for part in head['solids'].values():
+        p, tri = part['positions'], part['triangles']
+        n = np.zeros_like(p, dtype='f8')
+        a, b, c = p[tri].transpose(1, 0, 2)
+        np.add.at(n, tri.ravel(), np.repeat(np.cross(b-a, c-a), 3, axis=0))
+        joints = np.zeros((len(p), 4), dtype='u1')
+        joints[:, 0] = 4
+        result.append(dict(positions=p, normals=unit(n), uv=np.zeros((len(p), 2)),
+                           triangles=tri, joints=joints, weights=(joints == 4).astype('u1')*255,
+                           colors=np.column_stack((np.rint(part['colors']*.23), np.full(len(p), 89))).astype('u1')))
+    return merge(result)
+
+
+def merge(parts):
+    keys = ('positions', 'normals', 'uv', 'colors', 'joints', 'weights')
+    sizes = [len(x['positions']) for x in parts]
+    offsets = np.cumsum([0]+sizes[:-1])
+    triangles = np.concatenate([x['triangles']+i for x, i in zip(parts, offsets)])
+    return dict(triangles=triangles, **{k: np.concatenate([x[k] for x in parts]) for k in keys})
+
+
+def tangent_frame(layer, normal_map):
+    n = layer['normals'].astype('f8')
+    t = np.zeros_like(n)
+    b = np.zeros_like(n)
+    if normal_map:
+        ids = layer['triangles']
+        a, x, y = layer['positions'][ids].astype('f8').transpose(1, 0, 2)
+        p, q = x-a, y-a
+        # Some internal islands in the runtime atlas are clamped to its
+        # border. Keep their native chart for the tangent differential.
+        uv = layer['uv'][ids].astype('f8')
+        def jacobian(c):
+            d = c[:, 1:]-c[:, :1]
+            u, v = d[:, 0].T
+            r, s = d[:, 1].T
+            return u, v, r, s, u*s-v*r
+        u, v, r, s, det = jacobian(uv)
+        bad = np.abs(det) < 1.e-14
+        if np.any(bad):
+            uv[bad] = layer['source_uv'][ids[bad]]
+            u, v, r, s, det = jacobian(uv)
+        if not np.all(np.abs(det) > 1.e-14):
+            raise ValueError('Invalid UV chart')
+        for dst, col in ((t, p*s[:, None]-q*v[:, None]), (b, q*u[:, None]-p*r[:, None])):
+            np.add.at(dst, ids.ravel(), np.repeat(unit(col/det[:, None]), 3, axis=0))
+    t -= n*np.sum(n*t, axis=1, keepdims=True)
+    fallback = np.linalg.norm(t, axis=1) < 1.e-7
+    t[fallback] = np.cross(np.eye(3)[np.abs(n[fallback]).argmin(axis=1)], n[fallback])
+    t = unit(t)
+    return t, np.where(np.sum(b*np.cross(n, t), axis=1) < 0, -1, 1)
+
+
+def pack(name, part, closed=None):
+    n = len(part['positions'])
+    tri = np.asarray(part['triangles'], dtype='<i4')
+    if not (0 < n <= 160000 and 0 < len(tri) <= 4*n and tri.min() >= 0 and tri.max() < n):
+        raise ValueError(name+' geometry')
+    vertices = np.zeros(n, dtype=VERTEX)
+    vertices['p'], vertices['n'] = part['positions'], part['normals']
+    vertices['t'], vertices['sign'] = tangent_frame(part, name in ('Body', 'Face'))
+    for key in ('uv', 'colors', 'weights', 'joints'):
+        vertices[key] = part[key]
+    if not np.all(vertices['weights'].sum(axis=1) == 255):
+        raise ValueError(name+' skin')
+    keys = np.zeros(0, dtype=KEY)
+    if closed:
+        if not np.array_equal(tri, closed['triangles']):
+            raise ValueError('Inconsistent eyelid topology')
+        dp = closed['positions']-vertices['p']
+        dn = closed['normals']-vertices['n']
+        ids = np.flatnonzero((dp != 0).any(axis=1) | (dn != 0).any(axis=1))
+        keys = np.zeros(len(ids), dtype=KEY)
+        keys['id'], keys['p'], keys['n'] = ids, dp[ids], dn[ids]
+    raw = struct.pack('<III', n, tri.size, len(keys))+vertices.tobytes()+tri.tobytes()+keys.tobytes()
+    return raw, dict(vertices=n, triangles=len(tri), blink=len(keys))
+
+
+def textures(src, out, head, reference):
+    # Match the two UV charts and the lower neck band of the P35H material.
+    def read(suffix):
+        with Image.open(src/('kasper'+suffix+'.webp')) as image:
+            return image.convert('RGBA')
+    out.mkdir(exist_ok=True, parents=True)
+    body = [read(key).convert('RGB') for key in ('c', 'n')]
+    if not reference:
+        import KasperCloth
+        body = KasperCloth.jersey(*body)
+    for sheet, name in zip(body, ('body', 'body_n')):
+        sheet.save(out/(name+'.png'))
+    x0, x1, y0, y1 = head['head_region']
+    u0, u1, v0, v1 = head['face_region']
+    fc = read('_fc')
+    for key, name, w, base in [('_fc', 'face', 2048, None), ('_fn', 'face_n', 2048, '#8080ff'),
+                                ('_fr', 'face_r', 1024, '#8fff00')]:
+        h = 2*w
+        top = 13*h//16
+        atlas = Image.new('RGB', (w, h), base or '#000000')
+        if base is None:
+            atlas.paste(read('_hc').convert('RGB').resize((w, top)), (0, 0))
+        tile = read(key).convert('RGB')
+        x, y = w/(x1-x0), top/(y1-y0)
+        size = (round((u1-u0)*x), round((v1-v0)*y))
+        atlas.paste(tile.resize(size), (round((u0-x0)*x), round((v0-y0)*y)), fc.getchannel('A').resize(size))
+        patch = tile.crop(tuple(round(a*b) for a, b in zip((.492, .214, .660, .340), tile.size*2)))
+        for i in range(6):
+            for j in range(3):
+                sub = ImageOps.mirror(patch) if i % 2 else patch
+                if j % 2:
+                    sub = ImageOps.flip(sub)
+                th = (h-top)//3
+                atlas.paste(sub.resize(((i+1)*w//6-i*w//6, th)), (i*w//6, top+j*th))
+        atlas.save(out/(name+'.png'))
+
+
+def assemble(src, reference):
+    path = src/'kasper_cine.json'
+    expression = {} if reference else {'smileL': .16, 'smileR': .13}
+    head = KasperHead.decode(path, expression)
+    blink_pose = KasperHead.decode(path, dict(expression, blinkL=1., blinkR=1.))
+    if not reference:
+        head = KasperHead.portrait(head)
+        blink_pose = KasperHead.portrait(blink_pose)
+    lid = KasperEyes.close_lids(head, blink_pose)
+    body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
+    if not reference:
+        import KasperStance
+        import KasperCloth
+        body = KasperCloth.refine(KasperStance.fit(body))
+    body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
+    body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
+    body['colors'][:, 3] = 255
+    shade = KasperGroom.scalp_mask(head)
+    ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
+    head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
+    lashes, blink = KasperGroom.lash_pair(head, lid)
+    kwargs = {} if reference else {'refine': True}
+    hair = merge([KasperGroom.build(head, k, **kwargs) for k in ('scalp', 'brow', 'beard')])
+    specs = KasperSpecs.build(head)
+    details = mouth(head)
+    if not reference:
+        import KasperChain
+        chain = KasperChain.build(head, body)
+        # Detail has no sampled maps. Reserve negative U for metals, retaining
+        # vertex RGB for base colour and vertex alpha for roughness.
+        chain['uv'][:, 0] = -1.
+        for metal in (KasperSpecs.GOLD, KasperSpecs.SCREW):
+            specs['uv'][np.all(specs['colors'] == metal, axis=1), 0] = -1.
+        details = merge([details, chain])
+    parts = [body, head, lashes, KasperEyes.build(head['eyes']),
+             hair, details, specs]
+    endpoints = {'Face': lid, 'Lashes': blink}
+    raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
+    raw.extend(head['eyes']['centers'].astype('<f4').tobytes())
+    report = {}
+    for name, part in zip(SECTIONS, parts, strict=True):
+        data, report[name] = pack(name, part, endpoints.get(name))
+        raw.extend(data)
+    if len(raw) > 32*1024*1024:
+        raise ValueError('P35H too large')
+    return raw, report, head
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def bake(src, dest, reference=False):
+    raw, report, head = assemble(src, reference)
+    print(report, flush=True)
+    dest.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest) as tmp:
+        root = Path(tmp)
+        textures(src, root/'kasper', head, reference)
+        (root/'runtime').mkdir()
+        (root/'runtime/kasper.rig').write_bytes(raw)
+        files = sorted(p.relative_to(root) for p in root.glob('*/*'))
+        info = dict(sections=report, inputs={p.name: digest(p) for p in sorted(src.glob('kasper*')) if p.is_file()},
+                    outputs={p.as_posix(): digest(root/p) for p in files})
+        (root/'kasper.json').write_text(json.dumps(info, indent=2)+'\n')
+        for name in files+[Path('kasper.json')]:
+            (dest/name).parent.mkdir(exist_ok=True)
+            (root/name).replace(dest/name)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--src', type=Path, default=Path('../ppl'))
+    parser.add_argument('--out', type=Path, default=Path('Content/PosadkaData'))
+    parser.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
+    opt = parser.parse_args()
+    if opt.out.resolve() == Path('Content/PosadkaData').resolve():
+        if opt.reference:
+            parser.error('Use an isolated --out for the unfitted source')
+        if not (opt.out/'materials.json').is_file():
+            parser.error('Run RestoreData.ps1 first or choose an isolated --out')
+    if opt.out.resolve() == opt.src.resolve():
+        parser.error('Source and output directories must differ')
+    bake(opt.src, opt.out, opt.reference)

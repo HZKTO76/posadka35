@@ -1,6 +1,6 @@
 #include "PosadkaHero.h"
 #include "PosadkaCar.h"
-#include "PosadkaRig.h"
+#include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
 #include "PosadkaGait.h"
@@ -38,57 +38,12 @@ struct FHeroData
         return Data;
     }
 };
-
-struct FHeroStreams
-{
-    TArray<FVector> P,N;
-    TArray<FProcMeshTangent> Tangents;
-
-    void Send(UProceduralMeshComponent* Target,int32 Layer,const PosadkaRig::Section& Part,
-              const float* Matrices,float Closed,bool bCreate)
-    {
-        const int32 Size=int32(Part.Rest.size());
-        if (bCreate)
-        {
-            P.SetNumUninitialized(Size);
-            N.SetNumUninitialized(Size);
-            Tangents.SetNum(Size);
-        }
-        using PosadkaRig::Vec;
-        PosadkaRig::Skin(Part,Matrices,Closed,[&](size_t I,Vec Vertex,Vec Normal,Vec Tangent)
-        {
-            const int32 J=int32(I);
-            P[J]=FVector(Vertex.X,Vertex.Y,Vertex.Z);
-            N[J]=FVector(Normal.X,Normal.Y,Normal.Z);
-            // Обмен осей меняет ориентацию базиса.
-            Tangents[J]=FProcMeshTangent(FVector(Tangent.X,Tangent.Y,Tangent.Z),Part.Rest[I].Sign>0);
-        });
-        TArray<FColor> Tint;
-        TArray<FVector2D> UV;
-        if (!bCreate)
-        {
-            // Геометрия меняется, данные UV и цвет сохраняются в секции.
-            Target->UpdateMeshSection(Layer,P,N,UV,Tint,Tangents);
-            return;
-        }
-        TArray<int32> Index;
-        Index.Append(Part.Index.data(),int32(Part.Index.size()));
-        UV.Reserve(Size);
-        Tint.Reserve(Size);
-        for (const auto& V:Part.Rest)
-        {
-            UV.Emplace(V.U,V.V);
-            Tint.Emplace(V.Color[0],V.Color[1],V.Color[2],V.Color[3]);
-        }
-        Target->CreateMeshSection(Layer,P,Index,N,UV,Tint,Tangents,false);
-    }
-};
 }
 
 struct FPosadkaHeroPose
 {
     TSharedPtr<FHeroData> Data;
-    FHeroStreams Dynamic[4];
+    PosadkaRig::Streams Dynamic[4];
     float PreviousEyes[24]{};
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
     bool bSeated=false;
@@ -203,7 +158,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     {
         for (int32 I=PosadkaRig::Hair;I<(S.bSeated?PosadkaRig::LayerCount:PosadkaRig::Glasses);++I)
         {
-            FHeroStreams Static;
+            PosadkaRig::Streams Static;
             Static.Send(Head,I-PosadkaRig::Lashes,Sections[I],nullptr,0,true);
         }
     }

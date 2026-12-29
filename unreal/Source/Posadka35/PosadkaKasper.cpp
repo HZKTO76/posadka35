@@ -1,0 +1,93 @@
+#include "PosadkaKasper.h"
+#include "PosadkaRigStreams.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
+
+struct FPosadkaKasperPose
+{
+    PosadkaRig::Model Model;
+    PosadkaRig::Streams Face, Lashes, Eyes;
+    float Seconds=0;
+    float Closed=0;
+    float EyeTransforms[24]{};
+};
+
+APosadkaKasper::APosadkaKasper()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=false;
+    Portrait=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Portrait"));
+    SetRootComponent(Portrait);
+    Portrait->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Portrait->SetCanEverAffectNavigation(false);
+    Portrait->SetGenerateOverlapEvents(false);
+    Portrait->SetCastShadow(true);
+}
+
+void APosadkaKasper::BeginPlay()
+{
+    Super::BeginPlay();
+    const FString Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime/kasper.rig");
+    TArray<uint8> File;
+    auto State=MakeShared<FPosadkaKasperPose>();
+    if(!FFileHelper::LoadFileToArray(File,*Path) || !State->Model.Load(File.GetData(),File.Num()))
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения %s"),*Path);
+        return;
+    }
+    const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
+    static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::LayerCount);
+    UMaterialInterface* Materials[PosadkaRig::LayerCount]{};
+    for(int32 I=0;I<PosadkaRig::LayerCount;++I)
+    {
+        const FString Name=FString::Printf(TEXT("/Game/Posadka/Kasper/M_%s.M_%s"),Names[I],Names[I]);
+        Materials[I]=LoadObject<UMaterialInterface>(nullptr,*Name);
+        if(!Materials[I])
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Каспер: отсутствует %s"),*Name);
+            return;
+        }
+    }
+    Pose=State;
+    PosadkaRig::Streams Fixed;
+    float Bones[27*12]{};
+    State->Model.Gaze(Bones,0,2,true);
+    FMemory::Memcpy(State->EyeTransforms,Bones+25*12,sizeof(State->EyeTransforms));
+    for(int32 I=0;I<PosadkaRig::LayerCount;++I)
+    {
+        auto& Stream=I==PosadkaRig::Face ? State->Face : I==PosadkaRig::Lashes ? State->Lashes :
+                     I==PosadkaRig::Eyes ? State->Eyes : Fixed;
+        Portrait->SetMaterial(I,Materials[I]);
+        Stream.Send(Portrait,I,State->Model.Parts[I],I==PosadkaRig::Eyes ? Bones : nullptr,0,true);
+    }
+    Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
+    SetActorTickEnabled(true);
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_KASPER_READY sections=%d"),Portrait->GetNumSections());
+}
+
+void APosadkaKasper::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if(!Pose.IsValid()) return;
+    if(Portrait->IsMeshSectionVisible(PosadkaRig::Glasses)!=bGlasses)
+        Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
+    auto& State=*Pose;
+    State.Seconds=FMath::Fmod(State.Seconds+DeltaSeconds,2512.f);
+    const auto& Parts=State.Model.Parts;
+    float Bones[27*12]{};
+    State.Model.Gaze(Bones,State.Seconds,2,true);
+    if(FMemory::Memcmp(State.EyeTransforms,Bones+25*12,sizeof(State.EyeTransforms)))
+    {
+        State.Eyes.Send(Portrait,PosadkaRig::Eyes,Parts[PosadkaRig::Eyes],Bones,0,false);
+        FMemory::Memcpy(State.EyeTransforms,Bones+25*12,sizeof(State.EyeTransforms));
+    }
+    const float Closed=PosadkaRig::Blink(State.Seconds);
+    if(Closed!=State.Closed)
+    {
+        State.Face.Send(Portrait,PosadkaRig::Face,Parts[PosadkaRig::Face],nullptr,Closed,false);
+        State.Lashes.Send(Portrait,PosadkaRig::Lashes,Parts[PosadkaRig::Lashes],nullptr,Closed,false);
+        State.Closed=Closed;
+    }
+}
