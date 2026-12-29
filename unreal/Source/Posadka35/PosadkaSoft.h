@@ -50,7 +50,11 @@ class Body
     {
         Vec Point, Normal, Side;
         double Radius=0, Depth=0, Speed=0, Mass=0, Travel=0, Brake=0, Slide=0;
-    } Wall;
+        double Elapsed=0.;
+    };
+    // Контакты действуют в течение нескольких подшагов. Следующий
+    // автомобиль или столб не отменяет уже приложенную нагрузку.
+    std::vector<Contact> Walls;
     std::vector<Vec> Origin, P;
     std::vector<Node> State;
     std::vector<Beam> Beams;
@@ -130,7 +134,7 @@ class Body
         return 1.9*Edge*Edge;
     }
 
-    void Obstacle()
+    void Obstacle(Contact& Wall)
     {
         if (Wall.Speed<=0) return;
         const double Move=std::min(Wall.Speed*H,Wall.Travel);
@@ -164,14 +168,17 @@ class Body
         Wall.Slide=std::clamp(Wall.Slide-H*Shear/Wall.Mass,
                               std::min(0.,Wall.Slide),std::max(0.,Wall.Slide));
         Wall.Speed=std::min(Wall.Speed-H*Reaction/Wall.Mass,std::sqrt(Wall.Brake*Wall.Travel));
-        if (Wall.Travel<=0 || Age>.16) Wall.Speed=0;
+        if (Wall.Travel<=0 || Wall.Elapsed>.16) Wall.Speed=0;
+        Wall.Elapsed+=H;
     }
 
     void Integrate()
     {
         for (auto& N:State) N.Force={};
         Springs();
-        Obstacle();
+        for (auto& W:Walls) Obstacle(W);
+        if (!Walls.empty())
+            std::erase_if(Walls,[](const Contact& W){return W.Speed<=0.;});
         double Peak=0;
         const double Drag=Age<.1 ? 12 : 52;
         for (int I=0; I<Nodes; ++I)
@@ -188,10 +195,11 @@ class Body
             Peak=std::max(Peak,Speed);
         }
         Age+=H;
-        Quiet=Wall.Speed<=0 && Peak<.01 ? Quiet+H : 0.;
+        Quiet=Walls.empty() && Peak<.01 ? Quiet+H : 0.;
         if (Quiet>.02 || Age>.45)
         {
             Awake=false;
+            Walls.clear();
             for (auto& N:State) N.Velocity={};
         }
     }
@@ -286,16 +294,16 @@ public:
         Fractures=0;
         for (auto& N:State) { N.Velocity={}; N.Force={}; }
         Accumulator=Age=Quiet=0;
-        Wall={};
+        Walls.clear();
         Awake=false;
     }
 
     // SlipMS — скорость опоры относительно кузова вдоль (Nz,0,-Nx),
     // в той же системе координат, что и след контакта в Field::Scratch.
-    void Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres, double SlipMS=0.)
+    bool Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres, double SlipMS=0.)
     {
         if (P.empty() || !(SpeedMS>=1.5 && SpeedMS<1000 && HalfWidthMetres>0 && Point.Squared()<36 &&
-            Inward.Squared()>1e-8 && Inward.Squared()<1e6)) return;
+            Inward.Squared()>1e-8 && Inward.Squared()<1e6)) return false;
         const Vec Normal=Inward*(1./std::sqrt(Inward.Squared()));
         const double Horizontal=std::hypot(Normal.X,Normal.Z);
         const Vec Side=Horizontal>.001 ? Vec{Normal.Z/Horizontal,0,-Normal.X/Horizontal} : Vec{1,0,0};
@@ -312,7 +320,7 @@ public:
             if (std::abs(Offset)<Radius+.18)
                 RestStart=std::min(RestStart,Original.Dot(Normal)+Relief(Offset,Radius));
         }
-        if (Start>1.2 || Start<-2.5) return;
+        if (Start>1.2 || Start<-2.5) return false;
         const double Arm=Point.Dot(Side);
         // Приведённая масса уменьшается при ударе со смещением от центра.
         const double Effective=820./(1.+Arm*Arm/1.7);
@@ -321,12 +329,41 @@ public:
         // контакта, а сами панели продолжают двигаться по инерции и отскакивать.
         const double Room=.54+.45*std::abs(Normal.Z)-std::max(0.,Start-RestStart);
         const double Travel=std::min(Room,.046*(Speed-1.25));
-        if (Travel<.002) return;
+        if (Travel<.002) return false;
         // При ударе крышей горизонтальная касательная не определена.
         const double Slide=Horizontal>.001 && std::isfinite(SlipMS) ? std::clamp(SlipMS,-40.,40.) : 0.;
-        Wall={Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel,Slide};
+        const Contact Fresh{Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel,Slide};
+        // Повторный нажим на одну и ту же площадку заменяет нагрузку,
+        // иначе два сообщения об одной грани удвоили бы усилие.
+        const auto Same=[&](const Contact& W)
+        {
+            const Vec Gap=W.Point-Point;
+            const double Reach=std::max(.08,.5*std::min(W.Radius,Radius));
+            return W.Normal.Dot(Normal)>.94 && std::abs(Gap.Dot(Normal))<.30 &&
+                (Gap-Normal*Gap.Dot(Normal)).Squared()<Reach*Reach;
+        };
+        const auto Match=std::find_if(Walls.begin(),Walls.end(),Same);
+        const auto Energy=[](const Contact& W){return W.Mass*W.Speed*W.Speed;};
+        if (Match!=Walls.end())
+        {
+            // Слабое касание соседнего коллайдера не снимает уже
+            // приложенный сильный удар до первого подшага решётки.
+            if (Energy(Fresh)<=Energy(*Match)) return false;
+            *Match=Fresh;
+        }
+        else if (Walls.size()<4) Walls.push_back(Fresh);
+        else
+        {
+            // При пяти и более одновременных упорах сохраняем четыре
+            // с наибольшей оставшейся нормальной кинетической энергией.
+            auto Least=std::min_element(Walls.begin(),Walls.end(),[&](const Contact& A,const Contact& B)
+                {return Energy(A)<Energy(B);});
+            if (Energy(Fresh)<=Energy(*Least)) return false;
+            *Least=Fresh;
+        }
         Age=Quiet=0;
         Awake=true;
+        return true;
     }
 
     void Step(double Dt)
