@@ -34,7 +34,7 @@ parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument('--mir',action='store_true',help='cinema canopy and sign')
-parser.add_argument('--mir-sign',type=Path,help='single-section replacement from Mir.cpp')
+parser.add_argument('--mir-sign',type=Path,help='MI144.p35 beside MirMetal.p35 from Mir.cpp')
 mode.add_argument('--cab',type=Path,help='Kch4 cabin views with Flora.cpp JSON')
 mode.add_argument('--sever',type=Path,help='sports centre MI122 with Flora.cpp JSON')
 parser.add_argument('--pitch',type=Path,default=Path('Saved/PitchFinal/After'),help='pitch and goal directory')
@@ -140,7 +140,7 @@ def load(path):
         assets[path]=list(source(path))
         sources[path.stem]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'instances':0,'triangles':0}
         if args.mir_sign and path.stem=='detail_18':
-            # Replace only the four vertices in memory. Keep the source digest alongside
+            # Replace the label, then append the separate MI71 range. Keep the source digest alongside
             # the separate patch digest, with no second copy of detail_18 on disk.
             patch,=source(args.mir_sign)
             original=assets[path][27]
@@ -151,6 +151,11 @@ def load(path):
                 not np.array_equal(a,b) for a,b in zip(original[3:],patch[3:])):
                 raise ValueError('unexpected cinema geometry')
             assets[path][27]=(27,*patch[1:])
+            metal=args.mir_sign.with_name('MirMetal.p35')
+            extra,=source(metal)
+            if extra[1]!=71 or len(extra[-1])!=370:raise ValueError('cinema metal budget')
+            assets[path].append((len(assets[path]),*extra[1:]))
+            sources[path.stem]['case_sha256']=hashlib.sha256(metal.read_bytes()).hexdigest()
             sources[path.stem]['sign_sha256']=hashlib.sha256(args.mir_sign.read_bytes()).hexdigest()
     return assets[path]
 

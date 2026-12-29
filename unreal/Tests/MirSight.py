@@ -56,6 +56,26 @@ def inspect(opt):
     check(np.max(abs(cap[:,:,2]-top))<.0001 and np.max(abs(headers[:,:,2]-bottom))<.0001 and
           cap[:,:,1].max()>.16 and cap[:,:,1].min()<-.08,'MI68 and three MI86 openings')
     check(abs(top-bottom-.88)<.0001,'available height')
+    (material,v,f),=parts(opt.sign.with_name('MirMetal.p35'))
+    check(material==71 and len(f)==370 and len(np.unique(f))==len(v)==836,'case geometry')
+    tri=v[f]+shift
+    cross=np.cross(tri[:,2]-tri[:,0],tri[:,1]-tri[:,0])
+    check(np.linalg.norm(cross,axis=1).min()>1.e-7,'collapsed face')
+    section=(v+shift-end)@basis
+    check(abs(section[:,2].max()-.434)<.00002 and abs(section[:,2].min()+.434)<.00002,'case height')
+    clear=1000*np.array([top+.06-section[:,2].max(),section[:,2].min()-.06-bottom])
+    check(np.max(abs(clear-6))<.1,'case fouls canopy or doors')
+    pads=[]
+    for a,b,c in np.unique(section.round(6),axis=0):
+        if b>-.0799:continue
+        pos=end+basis@np.array([a,b,c])
+        mi,r=hit(pos+n*.01,-n*.05,obstacles)
+        check(mi==86 and abs(r-.01)<.00003,'mount to wall')
+        pads.append((a,c,(r-.01)*1000))
+    check(len(pads)==20,'five mount ends')
+    print('case clearances mm',clear,'pad error mm',np.max(np.abs(np.array(pads)[:,2])))
+    write(out/'Mounts.csv','across_m up_m gap_mm',pads)
+    metal=tri,np.full(len(tri),71)
     gaps=[];views=[];rays=[]
     for stage,pos,top_mm,door_mm,supported in [('Before',start,-50,70,18),('After',end,10,10,27)]:
         dz=pos[2]-start[2]
@@ -82,6 +102,11 @@ def inspect(opt):
             check(samples[len(samples)//2][0]==0 and
                   ((stage=='Before' and set(obstructed)=={68}) or
                    (stage=='After' and not obstructed)),'road view')
+            if stage=='After':
+                # 5 mm inside each edge. The outer line meets the folded seam.
+                for u in np.linspace(-width*.5+.005,width*.5-.005,21):
+                    for v in np.linspace(-height*.5+.005,height*.5-.005,11):
+                        check(not hit(eye,pos+u*x+v*up-eye,metal)[0],'case obscures label')
             delta=pos-eye
             pitch=np.degrees(np.arctan2(delta[2],np.linalg.norm(delta[:2])))
             views.append((stage,view,*eye,round(pitch,4),len(samples),len(obstructed),' '.join(map(str,sorted(set(obstructed))))))
@@ -93,7 +118,7 @@ def inspect(opt):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--approaches',type=Path,default=Path('Saved/Places/Local/Approaches.csv'))
+    p.add_argument('--approaches',type=Path,default=Path('Docs/Handoff/Kharovsk/Places/Approaches.csv'))
     p.add_argument('--before',type=Path,default=Path('Saved/Cab/Mechanism'))
     p.add_argument('--sign',type=Path,default=Path('Saved/Mir/After/MI144.p35'))
     p.add_argument('--out',type=Path,default=Path('Saved/Mir/Report'))

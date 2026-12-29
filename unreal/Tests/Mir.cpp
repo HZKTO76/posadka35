@@ -46,18 +46,47 @@ void Run(const fs::path& Root,const fs::path& Baseline,const fs::path& Out,bool 
             Bad=Base;Bad[27].Material=145;Reject(Bad);
             Bad=Base;Bad[27].Vertices=nullptr;Reject(Bad);
             Mir::Storage Moved=Sign;
-            Moved[0].UV[1]+=.01f;
-            Bad=Base;Bad[27].Vertices=reinterpret_cast<const uint8_t*>(Moved.data());Reject(Bad);
+            Moved.Label[0].UV[1]+=.01f;
+            Bad=Base;Bad[27].Vertices=reinterpret_cast<const uint8_t*>(Moved.Label.data());Reject(Bad);
             auto Second=Base;
             Mir::Storage Other;
             Check(Mir::Prepare(Name,Second,Other));
             Same(Second[27],Parts[27]);
+            Same(Second[6],Parts[6]);
         }
         const StreetLamps::Layout Layout(Name,Parts);
         Train Lit(Parts.size());
         for(size_t K=0;K<Parts.size();++K)
         {
             const auto Final=Layout.Prepare(Name,Parts[K],Lit[K].V,Lit[K].I);
+            if(!IsCity && K==6)
+            {
+                Check(Base[K].NumVertices==Expected[K].NumVertices && Base[K].NumIndices==Expected[K].NumIndices);
+                const auto Count=Base[K].NumVertices;
+                const auto Start=Base[K].NumIndices;
+                Check(Final.NumVertices==Count+836 && Final.NumIndices==Start+370*3);
+                Check(!std::memcmp(Final.Vertices,Expected[K].Vertices,Count*sizeof(FVertex)));
+                Check(!std::memcmp(Final.Indices,Expected[K].Indices,Start*sizeof(uint32_t)));
+                std::vector<uint32_t> Local;
+                for(uint32_t J=Start;J<Final.NumIndices;++J)
+                {
+                    const auto I=Final.IndexAt(J);
+                    Check(I>=Count && I<Final.NumVertices);
+                    Local.push_back(I-Count);
+                }
+                const FSection Extra{71,836,370*3,Final.Vertices+Count*sizeof(FVertex),
+                    reinterpret_cast<const uint8_t*>(Local.data())};
+                const auto Path=Out/"MirMetal.p35";
+                if(Verify)
+                {
+                    const auto Saved=Load(Path);
+                    Mesh Test;
+                    Check(!Parse(Saved,Test) && Test.size()==1);
+                    Same(Test[0],Extra);
+                }
+                else Save(Path,{Extra});
+                continue;
+            }
             if(IsCity || K!=27)
             {
                 Check(Base[K].Vertices==Parts[K].Vertices && Base[K].Indices==Parts[K].Indices);
@@ -85,7 +114,7 @@ void Run(const fs::path& Root,const fs::path& Baseline,const fs::path& Out,bool 
         }
         std::cout<<Name<<" checked "<<Parts.size()<<" sections, "<<Layout.Lamps.size()<<" lamps.\n";
     }
-    std::cout<<"MI144 Z -60 mm, four vertices only, eight bad inputs rejected.\n";
+    std::cout<<"MI144 Z -60 mm, MI71 +370 triangles, eight bad inputs rejected.\n";
 }
 }
 int main(int Argc,char** Argv)

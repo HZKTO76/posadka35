@@ -13,7 +13,7 @@ def render(mode,close,root=ROOT,cab_delta=None):
     first,last,counts,captions = {
         'Cab': ('Before','After',{'city_18':cab_delta},
                 ('Форма кабины до доработки','Окна, стенки и крыша кабины')),
-        'Mir': ('Before','After',{'detail_18':0},('50 мм внутри козырька','По 10 мм до кромок')),
+        'Mir': ('Before','After',{'detail_18':370},('50 мм внутри козырька','Корпус, опоры и зазоры по 6 мм')),
         'Sever': ('Before','After',{'detail_14':666},
                    ('Вывеска у цоколя','Крепление между окнами')),
         'Precision': ('grid-1','grid-5',{'city_18':0},
