@@ -36,6 +36,7 @@ class APosadkaShower;
 class UAudioComponent;
 class USoundWaveProcedural;
 class APosadkaWalker;
+class APosadkaKros;
 class APosadkaCivilCar;
 class UPosadkaPassAudio;
 class APosadkaCrossing;
@@ -116,6 +117,8 @@ public:
 
 private:
     bool bStoryPrimary=false,bStoryRehearsal=false,bStoryDriving=false;
+    bool bKrosPending=false;
+    UPROPERTY(Transient) APosadkaKros* Kros=nullptr;
     UPROPERTY(Transient) ACameraActor* StoryCamera=nullptr;
     TMap<FString,FVector2D> StoryPoints;
     std::array<uint8_t,8> StoryDisk{};
