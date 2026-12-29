@@ -8,7 +8,6 @@ import KasperCollarTest
 import KasperEyes
 import KasperGroom
 import KasperGroomTest
-import KasperHead
 import KasperSpecs
 import KasperSpecsTest
 import KasperStanceTest
@@ -17,15 +16,11 @@ import KasperStanceTest
 class PoseTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        pose = {'smileL': .16, 'smileR': .13}
-        path = Path('../ppl/kasper_cine.json')
-        cls.head = KasperHead.portrait(KasperHead.decode(path, pose))
-        blink = KasperHead.portrait(KasperHead.decode(path, dict(pose, blinkL=1., blinkR=1.)))
-        cls.shut = KasperEyes.close_lids(cls.head, blink)
+        cls.head, cls.shut = KasperBake.expressions(Path('../ppl/kasper_cine.json'))
 
     def test_groom(self):
         for group in ('scalp', 'brow', 'beard'):
-            KasperGroomTest.inspect(self.head, group, True, refine=group != 'brow')
+            KasperGroomTest.inspect(self.head, group, True, fitted=KasperBake.groom)
 
     def test_fitted_eyes(self):
         glasses = KasperSpecs.build(self.head)

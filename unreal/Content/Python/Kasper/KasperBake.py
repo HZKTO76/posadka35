@@ -130,6 +130,7 @@ def textures(src, out, head, reference, garment):
     x0, x1, y0, y1 = head['head_region']
     u0, u1, v0, v1 = head['face_region']
     fc = read('_fc')
+    sheets = {}
     for key, name, w, base in [('_fc', 'face', 2048, None), ('_fn', 'face_n', 2048, '#8080ff'),
                                 ('_fr', 'face_r', 1024, '#8fff00')]:
         h = 2*w
@@ -141,6 +142,9 @@ def textures(src, out, head, reference, garment):
         x, y = w/(x1-x0), top/(y1-y0)
         size = (round((u1-u0)*x), round((v1-v0)*y))
         atlas.paste(tile.resize(size), (round((u0-x0)*x), round((v0-y0)*y)), fc.getchannel('A').resize(size))
+        sheets[name] = atlas
+        if not reference:
+            continue
         patch = tile.crop(tuple(round(a*b) for a, b in zip((.492, .214, .660, .340), tile.size*2)))
         for i in range(6):
             for j in range(3):
@@ -149,6 +153,10 @@ def textures(src, out, head, reference, garment):
                     sub = ImageOps.flip(sub)
                 th = (h-top)//3
                 atlas.paste(sub.resize(((i+1)*w//6-i*w//6, th)), (i*w//6, top+j*th))
+    if not reference:
+        import KasperComplexion
+        KasperComplexion.finish(head, list(sheets.values()))
+    for name, atlas in sheets.items():
         atlas.save(out/(name+'.png'))
 
 
@@ -170,15 +178,44 @@ def fit_clothes(body, head):
     return KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
 
 
-def assemble(src, reference):
-    path = src/'kasper_cine.json'
+def _contour(decoded):
+    import KasperContour
+    import KasperComplexion
+    return KasperComplexion.layout(KasperContour.fit(KasperHead.portrait(decoded)))
+
+
+def portrait(decoded):
+    import KasperLids
+    return KasperLids.fit(_contour(decoded))
+
+
+def expressions(path, reference=False):
     expression = {} if reference else {'smileL': .16, 'smileR': .13}
     head = KasperHead.decode(path, expression)
-    blink_pose = KasperHead.decode(path, dict(expression, blinkL=1., blinkR=1.))
-    if not reference:
-        head = KasperHead.portrait(head)
-        blink_pose = KasperHead.portrait(blink_pose)
-    lid = KasperEyes.close_lids(head, blink_pose)
+    blink = KasperHead.decode(path, dict(expression, blinkL=1., blinkR=1.))
+    if reference:
+        return head, KasperEyes.close_lids(head, blink)
+    import KasperLids
+    head = _contour(head)
+    # Fit the closed margin first. The same corneal adjustment can then
+    # be applied to both endpoints without pinching the halfway pose.
+    lid = KasperEyes.close_lids(head, _contour(blink))
+    return KasperLids.fit(head), KasperLids.fit(lid)
+
+
+def groom(head, group, reference=False, *, follow_skin=False):
+    layer = KasperGroom.build(head, group, refine=not reference, follow_skin=follow_skin)
+    if reference:
+        return layer
+    import KasperPart
+    import KasperBeard
+    import KasperBrow
+    fit = {'scalp': KasperPart.fit, 'beard': KasperBeard.fit, 'brow': KasperBrow.fit}
+    return fit[group](head, layer)
+
+
+def assemble(src, reference):
+    head, lid = expressions(src/'kasper_cine.json', reference)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = KasperSkin.layout(fit_clothes(body, head))
@@ -189,8 +226,11 @@ def assemble(src, reference):
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
     lashes, blink = KasperGroom.lash_pair(head, lid)
-    kwargs = {} if reference else {'refine': True}
-    hair = merge([KasperGroom.build(head, k, **kwargs) for k in ('scalp', 'brow', 'beard')])
+    strands = [groom(head, group, reference) for group in ('scalp', 'brow', 'beard')]
+    if not reference:
+        import KasperStubble
+        strands.append(KasperStubble.build(head))
+    hair = merge(strands)
     specs = KasperSpecs.build(head)
     details = mouth(head)
     if not reference:

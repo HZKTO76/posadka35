@@ -47,6 +47,11 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit in ('face', 'light'):
+        if fit == 'light':
+            labels = dict(day='Дневной свет', night='Ночной свет', bay='Свет мастерской',
+                          eyes='Веки и брови', beard='Усы и бородка')
+        captions = ('ДО     /     b468549', 'ПОСЛЕ     /     Портрет')
     captures = [p.with_name(p.name+'Frames') for p in (left, right)]
     a, b = [verify(data, frames) for data, frames in zip((left, right), captures)]
     check(a['bake']['inputs'] == b['bake']['inputs'], 'source files')
@@ -57,6 +62,8 @@ def report(left, right, out, fit=None):
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
+        if fit == 'light':
+            check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
         draw = ImageDraw.Draw(board)
@@ -83,5 +90,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary'])
+    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light'])
     report(**vars(parser.parse_args()))

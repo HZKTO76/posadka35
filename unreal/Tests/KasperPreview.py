@@ -23,7 +23,7 @@ VIEWS = {
 }
 
 
-def run(args):
+def run(args, lighting=None):
     src, out = args.data, args.out
     out.mkdir(parents=True, exist_ok=True)
     rig = src/'runtime/kasper.rig'
@@ -75,13 +75,21 @@ def run(args):
                 graph.links.new(coords.outputs['UV'], split.inputs[0])
                 graph.links.new(split.outputs['X'], flip.inputs[0])
                 graph.links.new(flip.outputs[0], graph.nodes.get('Principled BSDF').inputs['Metallic'])
+            lamps = []
             for xyz, power, col, size in STUDIO:
                 lamp = obj('Area', bpy.data.lights.new('lamp', type='AREA'))
                 lamp.data.energy, lamp.data.size, lamp.data.color = power, size, col
                 aim(lamp, Vector(CENTRE)+Vector(xyz), CENTRE)
+                lamps.append(lamp)
             cam = obj('Camera', bpy.data.cameras.new('Camera'))
             scene.camera = cam
             for k in views:
+                if lighting is not None:
+                    ambient, areas = lighting[k]
+                    scene.world.color = ambient
+                    for lamp, (offset, watts, tint, size) in zip(lamps, areas, strict=True):
+                        lamp.data.energy, lamp.data.color, lamp.data.size = watts, tint, size
+                        aim(lamp, Vector(CENTRE)+Vector(offset), CENTRE)
                 eye, at, lens, w, h = VIEWS[k]
                 aim(cam, eye, at)
                 cam.data.lens = lens
@@ -90,6 +98,9 @@ def run(args):
                 scene.render.filepath = str(dest.resolve())
                 bpy.ops.render.render(write_still=True)
                 report['views'][k] = dict(camera=VIEWS[k], pose_sha=digest(path), glasses=specs, image_sha=digest(dest))
+    if lighting is not None:
+        for k, entry in report['views'].items():
+            entry['lighting'] = lighting[k]
     (out/'cameras.json').write_text(json.dumps(report, indent=2)+'\n')
 
 

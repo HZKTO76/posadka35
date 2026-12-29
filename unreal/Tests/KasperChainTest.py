@@ -6,8 +6,6 @@ import numpy as np
 import KasperBody
 import KasperChain
 import KasperBake
-import KasperEyes
-import KasperHead
 from KasperSpecsTest import _bounds, _clearance
 
 
@@ -49,11 +47,7 @@ def _threaded(loops):
 class ChainTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = '../ppl/kasper_cine.json'
-        pose = {'smileL': .16, 'smileR': .13}
-        cls.head = KasperHead.portrait(KasperHead.decode(path, pose))
-        shut = KasperHead.portrait(KasperHead.decode(path, dict(pose, blinkL=1., blinkR=1.)))
-        cls.closed = KasperEyes.close_lids(cls.head, shut)
+        cls.head, cls.closed = KasperBake.expressions('../ppl/kasper_cine.json')
         body = KasperBody.decode(
             '../ppl/kasper.json', float(cls.head['cut'][0]))
         cls.body = KasperBake.fit_clothes(body, cls.head)
