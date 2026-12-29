@@ -579,17 +579,33 @@ struct Panel
     // Трение считаем после нормальной реакции и ограничиваем импульсом
     // до остановки, чтобы точка не начинала скользить в обратную сторону.
     static constexpr double Clearance=.012,PinchGap=.0002;
-    double Resolve(const Plane& Surface)
+    // На полноразмерном листе компенсируем разреженность точек.
+    // Для внешней оболочки маленькой детали запас уже входит в её форму.
+    double ContactGap=Clearance;
+    // У короткой преграды плоскость контакта заканчивается у кромки.
+    // Фильтр действует только на ту же грань, не на асфальт под ней.
+    struct Edge
+    {
+        Plane Face,Limit;
+        bool Applies(const Plane& Other) const
+        {
+            return std::abs(Other.Normal.Dot(Face.Normal))>.995 &&
+                   std::abs((Other.At-Face.At).Dot(Face.Normal))<.01;
+        }
+        bool Outside(Vec V) const { return (V-Limit.At).Dot(Limit.Normal)<0.; }
+    };
+    double Resolve(const Plane& Surface,const Edge* Border=nullptr)
     {
         const Vec N=Surface.Normal;
-        const double Distance=(Position-Surface.At).Dot(N)-Clearance;
+        const bool Clipped=Border && Border->Applies(Surface);
+        const double Distance=(Position-Surface.At).Dot(N)-ContactGap;
         double Depth=0.;
         const double Inv=3./std::max(.0004,Half.Squared());
         for (int J=0;J<(Contacts?Contacts:8);++J)
         {
             const Vec Arm=ArmAt(J);
             const double Gap=-Distance-Arm.Dot(N);
-            if (Gap<0.) continue;
+            if (Gap<0. || (Clipped && Border->Outside(Position+Arm))) continue;
             Depth=std::max(Depth,Gap);
             const double Into=(Velocity+Cross(Omega,Arm)).Dot(N);
             if (Into>=0.) continue;
@@ -628,7 +644,7 @@ struct Panel
         Nearby.Remaining=0.;
         Velocity=Omega={};
     }
-    void Fly(double Dt,const Scene* World=nullptr,bool Coupled=false)
+    void Fly(double Dt,const Scene* World=nullptr,bool Coupled=false,const Edge* Border=nullptr)
     {
         if (World)
         {
@@ -646,17 +662,17 @@ struct Panel
         const double RateNow=Norm(Omega);
         if (RateNow>1e-8) Axis.Spin(Omega*(1./RateNow),RateNow*Dt);
         Launched=true;
-        Grounded=Constrain(World!=nullptr);
+        Grounded=Constrain(World!=nullptr,Border);
         if (!Coupled) Settle(Dt,Grounded);
     }
-    bool Constrain(bool Street)
+    bool Constrain(bool Street,const Edge* Border=nullptr)
     {
         if (!Street) return Resolve({{0,Floor,0},{0,1,0}})>0.;
         bool Touched=false;
         for (int J=0;J<Nearby.Count;++J)
         {
             const auto& Face=Nearby.Faces[J];
-            if (Resolve(Face)>0. && Face.Normal.Y>.60) Touched=true;
+            if (Resolve(Face,Border)>0. && Face.Normal.Y>.60) Touched=true;
         }
         return Touched;
     }
@@ -668,7 +684,7 @@ struct Panel
         if (Nearby.Count<2) return false;
         const auto& Face=Nearby.Faces[0];
         if (Face.Normal.Y<=.60) return false;
-        const double Distance=(Position-Face.At).Dot(Face.Normal)-Clearance;
+        const double Distance=(Position-Face.At).Dot(Face.Normal)-ContactGap;
         for (int J=0;J<(Contacts?Contacts:8);++J)
         {
             const Vec Arm=ArmAt(J);

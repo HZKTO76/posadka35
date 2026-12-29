@@ -163,6 +163,7 @@ void APosadkaMode::WarmCatalog()
     for (int Side=0;Side<2;++Side)
     {
         Collect(PosadkaNiva::TrailTyre(Side));
+        Collect(PosadkaNiva::Mirror(Side));
         Collect(PosadkaFactory::TwelveRim(Side));
         for (int Id:{PosadkaLineup::Tico,PosadkaLineup::Lanos,PosadkaLineup::SamaraBase,PosadkaLineup::Twelve})
             Collect(PosadkaFactory::PressedTyre(Id,Side));

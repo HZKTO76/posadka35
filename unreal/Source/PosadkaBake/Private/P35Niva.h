@@ -465,7 +465,7 @@ struct Car
             });
     }
 
-    void DoorMirror(int S)
+    void DoorMirror(int S,FRefinedSection* SeparateMirror=nullptr)
     {
         // Пятка крепится к нижнему углу рамки и повторяет наклон стойки.
         const auto Foot=[&](double U,double T,double D)
@@ -479,8 +479,60 @@ struct Car
             Grid(Seal,10,1,Forward*(2.*Edge-1.),[&](double T,double D){return Foot(Edge,T,1.48*D);});
             Grid(Barrel,6,1,Up*(2.*Edge-1.),[&](double U,double D){return Foot(U,Edge,1.48*D);});
         }
-        Rod({54.,S*77.,113.},{49.,S*83.5,114.6},2.16,Black,16);
-        Rod({49.,S*83.5,114.6},{45.,S*84.2,115.2},2.61,Barrel,16);
+        if (!SeparateMirror) return MirrorArm(S,false);
+        // После срыва на пятке остаются уплотнение и головка болта.
+        MirrorPin({54.,S*78.5,113.},{54.,S*79.63,113.},1.24,Seal,24);
+        MirrorPin({54.,S*79.5,113.},{54.,S*79.96,113.},.65,Steel,6);
+        Car Loose{false,Panel};
+        Loose.MirrorArm(S,true);
+        // Нельзя молча потерять отражатель при смене его материала.
+        for (unsigned K=0;K<Loose.Out.size();++K)
+            if ((K==1)==Loose.Out[K].Indices.empty()) Loose.Valid=false;
+        Valid=Valid && Loose.Valid;
+        *SeparateMirror=std::move(Loose.Out[1]);
+    }
+
+    // Закрытые торцы с фаской. Штоки видны и со стороны оторванной пятки.
+    void MirrorPin(Vec A,Vec B,double R,Surface Mat,int N)
+    {
+        Rod(A,B,R,Mat,N);
+        const auto D=(B-A).Unit(),X=D.Cross(Up).Unit(),Y=D.Cross(X);
+        const double Bevel=std::min(.16,R*.13);
+        for (int End:{0,1})
+        {
+            const auto P=End ? B : A,Normal=D*(End ? 1. : -1.);
+            auto& G=Out[Mat.Id];
+            Grid(Mat,N,3,X,[&](double U,double T)
+            {
+                const auto Radial=X*std::cos(2.*Pi*U)+Y*std::sin(2.*Pi*U);
+                return P+Radial*(R-Bevel*(1.-std::cos(.5*Pi*T)))+Normal*(Bevel*std::sin(.5*Pi*T));
+            });
+            const Id Center=Id(G.Vertices.size()),Ring=Center-Id(N+1);
+            FVertex V=G.Vertices.back();
+            V.Position[0]=float(P.X+Bevel*Normal.X);
+            V.Position[1]=float(P.Y+Bevel*Normal.Y);
+            V.Position[2]=float(P.Z+Bevel*Normal.Z);
+            V.Normal[0]=float(Normal.X);
+            V.Normal[1]=float(Normal.Y);
+            V.Normal[2]=float(Normal.Z);
+            G.Vertices.push_back(V);
+            for (int J=0;J<N;++J)
+            {
+                const auto K=Ring+Id(J);
+                G.Indices.insert(G.Indices.end(),{Center,K+Id(End),K+Id(1-End)});
+            }
+        }
+    }
+
+    void MirrorArm(int S,bool Closed)
+    {
+        const auto Stem=[&](Vec A,Vec B,double R,Surface Mat)
+        {
+            if (Closed) MirrorPin(A,B,R,Mat,16);
+            else Rod(A,B,R,Mat,16);
+        };
+        Stem({54.,S*77.,113.},{49.,S*83.5,114.6},2.16,Black);
+        Stem({49.,S*83.5,114.6},{45.,S*84.2,115.2},2.61,Barrel);
 
         // Замкнутый корпус, завальцованный обод и утопленный отражатель.
         // Край обеих чаш строится по тем же узлам, что и боковина обода.
@@ -512,7 +564,7 @@ struct Car
         }
     }
 
-    void Door(int S)
+    void Door(int S,FRefinedSection* SeparateMirror=nullptr)
     {
         Flank(S,false,true);
         SideWindow(S,false);
@@ -520,7 +572,7 @@ struct Car
         Box({DoorPost()+16.,S*80.94,96.4},{14,1.7,4.7},Seal,.75);
         Box({DoorPost()+16.,S*81.9,97.2},{12,.9,1.48},Chrome,.32);
         Rod({DoorPost()+7.,80.*S,96.6},{DoorPost()+7.,81.8*S,96.6},1.2,Steel,16);
-        DoorMirror(S);
+        DoorMirror(S,SeparateMirror);
         if (Police) Marking(S);
     }
 
@@ -910,7 +962,7 @@ struct Car
         });
     }
 
-    void Body()
+    void Body(FRefinedSection* SeparateMirror=nullptr)
     {
         if (Has(0))
         {
@@ -939,7 +991,7 @@ struct Car
                 Box({151.,S*81.54,85.},{8.4,1.3,3.3},Black,.57);
                 Box({151.,S*82.12,85.},{7.2,1.,2.5},Amber,.42);
             }
-            if (Has(10+I)) Door(S);
+            if (Has(10+I)) Door(S,SeparateMirror);
             if (Extended && Has(12+I)) RearDoor(S);
             if (Has(Extended ? 0 : 12+I))
             {
@@ -954,11 +1006,14 @@ struct Car
 
 // Геометрия 2106 к этому моменту уже прошла Finish. Временные ссылки
 // на исходные секции не должны пережить замену векторов на новую развертку.
-inline bool Assemble(bool Police,bool Extended,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Trail=false)
+inline bool Assemble(bool Police,bool Extended,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,bool Trail=false,
+                     FRefinedSection* Mirror=nullptr)
 {
     if (Panel< -1 || Panel>14 || Parts.empty() || Parts.size()!=Storage.size()) return false;
     if (Trail && (Police || Extended)) return false;
+    if (Mirror && (Police || Extended || (Panel!=10 && Panel!=11))) return false;
     Car B{Police,Panel,Extended,Trail};
+    if (Mirror) *Mirror={};
     if (B.Has(0) || Panel==4)
     {
         const auto It=std::find_if(Parts.begin(),Parts.end(),[](const auto& P){return P.Material==1;});
@@ -969,8 +1024,8 @@ inline bool Assemble(bool Police,bool Extended,int Panel,std::vector<FSection>& 
         B.Donor(Original);
         if (B.Out[1].Indices.empty()) return false;
     }
-    B.Body();
-    if (!B.Valid) return false;
+    B.Body(Mirror);
+    if (!B.Valid || (Mirror && (Mirror->Indices.empty() || B.Out[1].Indices.empty()))) return false;
     Storage.clear();
     Parts.clear();
     for (const unsigned M:{17,1,2,3,4,5,18,26})

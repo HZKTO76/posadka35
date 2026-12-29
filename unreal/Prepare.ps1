@@ -593,6 +593,9 @@ foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\Textures\$Name.uasset")
 }
 Invoke-PosadkaImport 'meshes' "POSADKA_MESHES_OK $($Expected.Count)\b" @('-run=PosadkaBake')
+foreach ($Side in 'l','r') {
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_niva_mirror_$Side.uasset")
+}
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_fence_15.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_fence_34.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_kubena_73.uasset")

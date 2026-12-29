@@ -17,6 +17,10 @@ inline std::string Rim(int Corner,int Size)
 {
     return "stock_niva_rim"+std::to_string(Size)+(Corner%2 ? "_r" : "_l");
 }
+inline std::string Mirror(int Side)
+{
+    return Side ? "niva_mirror_r" : "niva_mirror_l";
+}
 inline std::string TrailTyre(int Corner)
 {
     return Corner%2 ? "stock_niva_trail_tyre_r" : "stock_niva_trail_tyre_l";

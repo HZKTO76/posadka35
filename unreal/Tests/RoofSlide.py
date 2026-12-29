@@ -23,7 +23,7 @@ def method(source, signature):
     return source[start:source.index("\n}", start)+2]
 
 
-def source():
+def source(mirrors=False):
     actor = (ROOT/"PosadkaCar.cpp").read_text(encoding="utf-8")
     header = (ROOT/"PosadkaCar.h").read_text(encoding="utf-8")
     damage = (ROOT/"PosadkaDamage.cpp").read_text(encoding="utf-8")
@@ -60,13 +60,25 @@ def source():
     else:
         fields += "    void ScrapeBody(const FVector&) {}\n"
         scrape = ""
+    mirror_step = ""
+    if mirrors:
+        hook = "if (Variant==PosadkaNiva::Model) StepMirrors(Position,Streets);"
+        if tick.count(hook) != 1 or not (tick.index("Bodies.Panels().Step(") < tick.index(hook)
+                < tick.index("Accumulator -= PosadkaDrive::StepTime;")):
+            raise ValueError("StepMirrors must follow the panels inside the fixed step")
+        setup = '#define TRACK_MIRRORS 1\n#include "PosadkaMirror.h"\n' + setup
+        fields += "    PosadkaMirror::Pair MirrorRig;\n"
+        fields += "    void StepMirrors(const FVector&,const PosadkaPanels::Scene&);\n"
+        mirror_step = method((ROOT/"PosadkaMirror.cpp").read_text(encoding="utf-8"),
+                             "void APosadkaCar::StepMirrors(")
+        mirror_step = mirror_step.replace("PosadkaPanels::StaticScene::Basis(", "Basis(")
     kit = kit[:start]+fields+kit[kit.index("    void FitTyre", start):]
     decl = header[header.index("    FPlane RimFloor["):header.index("    PosadkaDamage::Wheelhouse Arches;")]
     kit = kit.replace("// DECLARE", decl).replace("// STEP", extract())
     basis = debris[debris.index("    static Pose Basis("):debris.index("    bool Flat()")].replace("static Pose Basis", "static PosadkaPanels::Pose Basis")
     return "\n".join((setup, kit, method(damage, "void APosadkaCar::Crash("),
                       method(damage, "void APosadkaCar::AlignMounts("), scrape,
-                      "using namespace PosadkaPanels;", basis, cases))
+                      "using namespace PosadkaPanels;", basis, mirror_step, cases))
 
 
 def checks(result, previous, report):
@@ -118,11 +130,12 @@ def main():
     parser.add_argument("--panels", type=Path, help="stock Niva 17 directory from Coachwork")
     parser.add_argument("--out", type=Path, help="output directory for deformed P35M panels")
     parser.add_argument("--tick", type=int, help="physics step of asphalt, side=-1, 120 Hz")
+    parser.add_argument("--mirrors", type=Path, help="both Niva wing mirrors, world poses at every step")
     args = parser.parse_args()
     if args.panels or args.out or args.tick is not None:
         if not (args.panels and args.out and args.tick and 1 <= args.tick <= 540):
             parser.error("panel export needs --panels, --out and --tick 1..540")
-        if args.sparks or args.wheels or args.compare or args.report:
+        if args.sparks or args.wheels or args.mirrors or args.compare or args.report:
             parser.error("run panel export separately from telemetry")
         model = json.loads((args.panels/"lineup.json").read_text(encoding="utf-8"))
         if model["variant"] != 17 or model.get("expedition"):
@@ -131,7 +144,7 @@ def main():
             parser.error("output cannot replace the input meshes")
     with tempfile.TemporaryDirectory() as tmp:
         cpp = Path(tmp)/"RoofSlide.cpp"
-        cpp.write_text(source(), encoding="utf-8")
+        cpp.write_text(source(bool(args.mirrors)), encoding="utf-8")
         exe = cpp.with_suffix(".exe")
         subprocess.run([os.getenv("CXX","g++"), "-std=c++20", "-O2", "-Wall", "-Werror",
                         "-Wextra", "-Wshadow", "-pedantic", "-ITests", "-ISource/Posadka35",
@@ -140,7 +153,10 @@ def main():
             args.out.mkdir(parents=True, exist_ok=True)
             subprocess.run([str(exe), str(args.panels), str(args.out), str(args.tick)], check=True)
             return
-        result = subprocess.check_output([str(exe), str(args.sparks or ""), str(args.wheels or "")], text=True)
+        cmd = [str(exe), str(args.sparks or ""), str(args.wheels or "")]
+        if args.mirrors:
+            cmd.extend(["--mirrors", str(args.mirrors)])
+        result = subprocess.check_output(cmd, text=True)
     sys.stdout.write(result)
     checks(result, args.compare, args.report)
 

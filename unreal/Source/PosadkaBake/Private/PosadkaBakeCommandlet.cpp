@@ -500,7 +500,16 @@ static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Origin
         auto Parts=Original;
         if (Parts.size()!=Storage.size()) return false;
         for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
-        if (!Lineup::Build(Id,Panel,Parts,Storage)) return false;
+        // Неподвижная пятка входит в поле двери. Оба штока и отражатель
+        // используют обычный MI_1 и вращаются вместе как одна жёсткая деталь.
+        FRefinedSection Head;
+        const bool SplitMirror=Id==PosadkaNiva::Model && (Panel==10 || Panel==11);
+        if (!Lineup::Build(Id,Panel,Parts,Storage,0,SplitMirror ? &Head : nullptr)) return false;
+        if (SplitMirror)
+        {
+            const auto Name=PosadkaNiva::Mirror(Panel-10);
+            if (Head.Indices.empty() || !SaveMesh(UTF8_TO_TCHAR(Name.c_str()),0,{Head.View(1)})) return false;
+        }
         const FString Key(UTF8_TO_TCHAR(Entry.Spec.Type));
         const FString Asset=Panel<0 ? TEXT("drive_")+Key : TEXT("panel_")+Key+TEXT("_")+FString::FromInt(Panel);
         if (!SaveMesh(Asset,Panel<=0 ? Entry.Base : 0,Parts)) return false;
@@ -516,7 +525,7 @@ static bool BakeVersions(int Model,int Panel,const std::vector<FSection>& Origin
                 Storage=Source;
                 Parts=Original;
                 for (std::size_t K=0;K<Parts.size();++K) Parts[K]=Storage[K].View(Parts[K].Material);
-                if (!Lineup::Build(Id,Panel,Parts,Storage,Style)) return false;
+                if (!Lineup::Build(Id,Panel,Parts,Storage,Style,SplitMirror ? &Head : nullptr)) return false;
                 const auto Name=Niva ? PosadkaNiva::Asset(Panel,true) : PosadkaMatiz::Asset(Panel,Style);
                 if (!SaveMesh(UTF8_TO_TCHAR(Name.c_str()),Panel==0 ? Entry.Base : 0,Parts)) return false;
             }

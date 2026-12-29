@@ -16,6 +16,7 @@
 #include "PosadkaTyreSound.h"
 #include "PosadkaTyreShreds.h"
 #include "PosadkaSlideTrace.h"
+#include "PosadkaMirror.h"
 #include "PosadkaCar.generated.h"
 
 struct FPosadkaLinkCache;
@@ -58,7 +59,10 @@ public:
                                          const PosadkaStance::Setup& Settings) const;
     void Repair();
     const PosadkaTyres::Damage& TyreState() const { return Drive.Tyres; }
-    bool NeedsRepair() const { return IsDamaged() || Drive.Tyres.Damaged(); }
+    bool NeedsRepair() const
+    {
+        return IsDamaged() || Drive.Tyres.Damaged() || (Variant==PosadkaNiva::Model && MirrorRig.Broken());
+    }
     bool IsDamaged() const { return Bodies.Damaged(); }
     void SetMount(int32 Corner, const FVector& Local);
     void BindDamage(UStaticMeshComponent* Only=nullptr);
@@ -175,6 +179,10 @@ private:
     PosadkaDamage::SlideTrace ContactSlide;
     void ScrapeBody(const FVector& Position);
     PosadkaDamage::Wheelhouse Arches;
+    PosadkaMirror::Pair MirrorRig;
+    UPROPERTY(Transient) UStaticMeshComponent* MirrorHead[2];
+    void StepMirrors(const FVector& Position,const PosadkaPanels::Scene& Streets);
+    void SyncMirrors();
     UPROPERTY(Transient) UProceduralMeshComponent* ClipMesh = nullptr;
     uint32 ClipRevision=0;
     UPROPERTY(Transient) UProceduralMeshComponent* SparkMesh = nullptr;

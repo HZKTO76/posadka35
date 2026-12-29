@@ -145,8 +145,10 @@ inline int WorkshopPanel(std::string_view Name)
     return -2;
 }
 
-inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,
+                     int Style=0,FRefinedSection* Mirror=nullptr)
 {
+    if (Mirror && (Id!=PosadkaNiva::Model || (Panel!=10 && Panel!=11))) return false;
     const bool Trail=Id==PosadkaNiva::Model && Style==1 && PosadkaNiva::TrailPanel(Panel);
     if (Style && !Trail && Id!=PosadkaLineup::Matiz &&
         !(PosadkaLineup::SamaraKit(Id) && PosadkaSamara::ForPanel(Id,Panel))) return false;
@@ -168,10 +170,10 @@ inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<F
     if (Id==PosadkaLineup::Matiz)
         return Matiz::Build(Panel,Parts,Storage,Style) && MatizMotor::Build(Panel,Parts,Storage) &&
             MatizCabin::Build(Panel,Parts,Storage);
-    if (Trail)
+    if (Trail || Mirror)
     {
-        if (!Niva::Assemble(false,false,Panel,Parts,Storage,true) ||
-            !NivaTrail::Apply(Panel,Parts,Storage)) return false;
+        if (!Niva::Assemble(false,false,Panel,Parts,Storage,Trail,Mirror) ||
+            (Trail && !NivaTrail::Apply(Panel,Parts,Storage))) return false;
     }
     else if (Id==PosadkaLineup::Priora)
     {
@@ -229,9 +231,10 @@ inline bool Assemble(int Id,int Panel,std::vector<FSection>& Parts,std::vector<F
 
 // После всех замен кузова и оптики. Те же данные получают BakeVersions,
 // штатные панели и автономный экспорт для контроля посадки.
-inline bool BeforeContour(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+inline bool BeforeContour(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,
+                          int Style=0,FRefinedSection* Mirror=nullptr)
 {
-    if (!Assemble(Id,Panel,Parts,Storage,Style)) return false;
+    if (!Assemble(Id,Panel,Parts,Storage,Style,Mirror)) return false;
     // У 2104 отдельный штатный блок mod_taillight_0 в мастерской.
     if (!Id && Panel==15) return OpticsDetail::Apply(Id,Panel,Parts,Storage);
     if (Panel< -1 || Panel>14 || Style) return true;
@@ -239,9 +242,10 @@ inline bool BeforeContour(int Id,int Panel,std::vector<FSection>& Parts,std::vec
         OpticsDetail::Apply(Id,Panel,Parts,Storage);
 }
 
-inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,int Style=0)
+inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRefinedSection>& Storage,
+                  int Style=0,FRefinedSection* Mirror=nullptr)
 {
-    if (!BeforeContour(Id,Panel,Parts,Storage,Style)) return false;
+    if (!BeforeContour(Id,Panel,Parts,Storage,Style,Mirror)) return false;
     if (Panel< -1 || Panel>14) return true;
     if (!Style && !(RoofCrown::Apply(Id,Panel,Parts,Storage) && FenderCrown::Apply(Id,Panel,Parts,Storage) &&
         BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage))) return false;

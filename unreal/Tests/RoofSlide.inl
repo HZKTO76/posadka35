@@ -30,7 +30,7 @@ struct World final: PosadkaPanels::Scene
 {
     bool Missing=false;
     mutable FPrimitive Surface;
-    mutable int Rays=0;
+    mutable int Rays=0,Traces=0;
     bool LineTraceSingleByObjectType(FHitResult& Hit,FVector A,FVector B,
         const FCollisionObjectQueryParams&,const FCollisionQueryParams& Params) const
     {
@@ -44,6 +44,7 @@ struct World final: PosadkaPanels::Scene
     }
     bool Trace(PosadkaSoft::Vec A,PosadkaSoft::Vec B,PosadkaPanels::Plane& Hit) const override
     {
+        ++Traces;
         if (Missing || A.Y<0. || B.Y>=0.) return false;
         Hit={A+(B-A)*(A.Y/(A.Y-B.Y)),{0.,1.,0.}};
         return true;
@@ -53,8 +54,11 @@ struct World final: PosadkaPanels::Scene
 // REPLAY
 #include "ImpactMesh.h"
 #include <cstdlib>
+#ifdef TRACK_MIRRORS
+#include "MirrorRoll.h"
+#endif
 static std::ofstream Particles,WheelPoses;
-static void Run(std::string_view Trial,int Side,int Hz,int Shot=0,const char* Input=nullptr,const char* Output=nullptr)
+static void Run(std::string_view Trial,int Side,int Hz,int Shot=0,const char* Input="",const char* Output="")
 {
     constexpr int Id=PosadkaNiva::Model;
     constexpr int Base=PosadkaLineup::Cars[Id].Base;
@@ -118,6 +122,12 @@ static void Run(std::string_view Trial,int Side,int Hz,int Shot=0,const char* In
                 Parts.Step(Dt,Shell,{Pos.X*.01,Pos.Y*.01,Pos.Z*.01,D.Yaw,D.Vx,D.Vy,
                     PoseNow,D.Vz,D.YawRate,T.Rate},&Car.Map);
             int Live=0;
+#ifdef TRACK_MIRRORS
+            const auto CarPose=Basis(Road*Mount.GetRotation(),Pos+Road.RotateVector(Mount.GetLocation()));
+            Car.Map.Traces=0;
+            Car.StepMirrors(Pos,Car.Map);
+            TrackMirrors(Car.MirrorRig,CarPose,Parts,Body.Grid,Trial,Side,Hz,Tick,Car.Map.Traces);
+#endif
             double Energy=0.;
             for (size_t K=0;K<Parts.Sparks.size();++K)
             {
@@ -186,6 +196,12 @@ static void Run(std::string_view Trial,int Side,int Hz,int Shot=0,const char* In
 
 int main(int Argc,char** Argv)
 {
+#ifdef TRACK_MIRRORS
+    if (Argc!=5 || std::string_view(Argv[3])!="--mirrors") return 2;
+    MirrorTrack.exceptions(std::ios::badbit|std::ios::failbit);
+    MirrorTrack.open(Argv[4]);
+    MirrorTrack<<std::setprecision(12)<<"trial,side,hz,tick,door,mode,angle,x,y,z,rx,ry,rz,ux,uy,uz,fx,fy,fz,pair_rays\n";
+#endif
     if (Argc==4)
     {
         Run("asphalt",-1,120,std::atoi(Argv[3]),Argv[1],Argv[2]);
