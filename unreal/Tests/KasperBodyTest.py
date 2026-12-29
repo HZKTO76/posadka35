@@ -1,4 +1,4 @@
-"""From unreal/: python3 -B Tests/KasperBodyTest.py."""
+"""From unreal/: PYTHONPATH=Content/Python/Kasper python3 -B Tests/KasperBodyTest.py."""
 import json
 from pathlib import Path
 import struct

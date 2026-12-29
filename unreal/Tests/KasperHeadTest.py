@@ -1,4 +1,4 @@
-"""From unreal/ run python3 -B Tests/KasperHeadTest.py.
+"""From unreal/ run PYTHONPATH=Content/Python/Kasper python3 -B Tests/KasperHeadTest.py.
 
 The P35H control is read for static topology, atlas and skin bindings only.
 No positions, normals, expressions or colours are copied from other actors.

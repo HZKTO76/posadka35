@@ -1,4 +1,4 @@
-"""Run in unreal/ via python3 -B Tests/KasperEyesTest.py."""
+"""Run in unreal/ via PYTHONPATH=Content/Python/Kasper python3 -B Tests/KasperEyesTest.py."""
 import unittest
 import numpy as np
 

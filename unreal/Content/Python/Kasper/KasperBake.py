@@ -223,6 +223,11 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, default=Path('Content/PosadkaData'))
     parser.add_argument('--reference', action='store_true', help='Unfitted project source for comparison')
     opt = parser.parse_args()
-    if opt.reference and opt.out.resolve() == Path('Content/PosadkaData').resolve():
-        parser.error('Use an isolated --out for the unfitted source')
+    if opt.out.resolve() == Path('Content/PosadkaData').resolve():
+        if opt.reference:
+            parser.error('Use an isolated --out for the unfitted source')
+        if not (opt.out/'materials.json').is_file():
+            parser.error('Run RestoreData.ps1 first or choose an isolated --out')
+    if opt.out.resolve() == opt.src.resolve():
+        parser.error('Source and output directories must differ')
     bake(opt.src, opt.out, opt.reference)

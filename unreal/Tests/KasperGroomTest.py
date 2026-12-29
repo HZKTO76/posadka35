@@ -1,4 +1,4 @@
-"""Run from unreal/: python3 Tests/KasperGroomTest.py
+"""Run from unreal/: PYTHONPATH=Content/Python/Kasper python3 Tests/KasperGroomTest.py
 
 NumPy only unless --contacts (SciPy). Both cases read Kasper's project
 data locally. The optional check tests the free ribbon segments against
