@@ -47,6 +47,14 @@ def report(left, right, out, fit=None):
     elif fit == 'summary':
         labels = dict(figure='Стойка, одежда и руки')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
+    elif fit == 'sling-light':
+        labels = dict(day='Дневной свет', night='Ночной свет', bay='Свет мастерской')
+        captions = ('ДО     /     b513722', 'ПОСЛЕ     /     Одежда и аксессуары')
+    elif fit == 'sling':
+        labels = dict(portrait='Портрет', wear='Футболка и ремень', turn='Три четверти', full='В полный рост',
+                      binding='Плетение и кромка', neck='Цепочка под воротом', back='Вид со спины',
+                      pouch='Молния и швы')
+        captions = ('ДО     /     b513722', 'ПОСЛЕ     /     Одежда и аксессуары')
     elif fit == 'lining':
         labels = dict(front='Анфас', mouth='Контур губ и щетина')
         captions = ('ДО     /     83a0230', 'ПОСЛЕ     /     Внутренняя поверхность рта')
@@ -69,7 +77,7 @@ def report(left, right, out, fit=None):
     for key, title in labels.items():
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
-        if fit == 'light':
+        if fit in ('light', 'sling-light'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -97,5 +105,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining'])
+    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling', 'sling-light'])
     report(**vars(parser.parse_args()))
