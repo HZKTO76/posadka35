@@ -390,6 +390,17 @@ struct Builder
                 // На R14 фаска идёт вдоль хорды 7,5°. Делим её целиком,
                 // даже если дальний конец выходит за загиб. У кромки
                 // оставляем полосу исходного рельефа, у плеча она уже.
+                // На длинной хорде порог принадлежит концу фаски.
+                // Иначе длинное общее ребро остаётся целым, а его
+                // медианы уточняются до вырождения дочерних граней.
+                if (Length>.84*.84)
+                {
+                    const auto NearFold=[&](const Sample& S)
+                    {
+                        return Shape.Distance(S)<(S.X>.25*Shape.Half ? .45 : .62);
+                    };
+                    return NearFold(J) || NearFold(K) ? 0. : Length;
+                }
                 Fold=std::min(J.X,K.X)>.25*Shape.Half ? .45 : .62;
             }
             else if (std::max(std::abs(J.Z),std::abs(K.Z))>Shape.Wide+PrintReach) return 0.;
