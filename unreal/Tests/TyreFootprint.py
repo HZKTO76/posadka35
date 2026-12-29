@@ -20,7 +20,8 @@ def normals(points, faces):
 
 def run(path, torn, fine=False):
     vertices, indices = mesh(path)
-    points, ix = np.unique(vertices[:, :3], axis=0, return_inverse=True)
+    points, ix = np.unique(vertices[:, [0, 1, 2, 6]], axis=0, return_inverse=True)
+    points, stamp_u = points[:, :3], points[:, 3]
     faces = ix.reshape(-1)[indices]
     used = np.unique(faces)
     ref = normals(points, faces)
@@ -37,7 +38,7 @@ def run(path, torn, fine=False):
         phases = [k*pi/360 for k in range(720)]
     for i, spin in enumerate(phases):
         down = (sin(spin), -cos(spin))
-        delta = offset(points, drop, float(torn), -pi/2, 1, 19.1, down, **damage)
+        delta = offset(points, drop, float(torn), -pi/2, 1, 19.1, down, stamp_u=stamp_u, **damage)
         new = points+delta
         after = normals(new, faces)
         turns = ((ref*after).sum(1) < 0.) & valid
@@ -72,6 +73,13 @@ def supports():
             expected = np.maximum(0., -p[:, 2]-(28.48-drop)+relief)
             if not np.allclose(shift[:, 2], expected, rtol=0., atol=1.e-10):
                 raise ValueError("radial support changed")
+            if drop <= 28.08*.215:
+                # The R13 shoulder can rise, but the loaded tread centre
+                # and the seat of an inflated tyre retain their support.
+                loaded = offset(p, drop, 0., 0., side, 19.1, stamp_u=-12.6)
+                fixed = (abs(p[:, 1]) <= 7.25) | (drop <= .75)
+                if not np.array_equal(loaded[fixed], shift[fixed]) or (loaded[:, 2] < shift[:, 2]).any():
+                    raise ValueError("contact plane or tread centre changed")
 
 
 def main():

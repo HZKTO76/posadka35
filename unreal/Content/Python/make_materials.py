@@ -545,6 +545,27 @@ if (PatchHeel > .5 && PatchTrail <= .5 && PatchWeight > 0. &&
     push += .001*edge*smoothstep(0.,2.4,riseCM)
           * max(0.,28.48-bottom)*smoothstep(0.,2.,gapCM);
 }
+// On a punctured stock R13 the three raised mould ribs used to
+// collapse to almost the same plane as the tread. Roll the rubber
+// under them together with the stamp. Blend the straight sidewall
+// into a parabola over 7.8 mm on each side of the bend. Keep the
+// tread centre, rim seat and fully torn or unseated tyre unchanged.
+// PosadkaTyres::Seat evaluates the same profile for the parked car.
+float release = max(widest,abs(BeadShift));
+[branch] if (Stamped > .5 && FlangeCM > 18. && FlangeCM < 20. && release < .25 && DropCM > .75)
+{
+    float chord = clamp(27.25-bottom,0.,7.);
+    float gap = gapCM+.015*chord*chord;
+    float k = saturate(1.-abs(gap)/.78);
+    float curved = max(0.,gap)+.195*k*k;
+    float gain = smoothstep(7.25,8.3,wallY)*smoothstep(.75,4.,DropCM)*(1.-smoothstep(0.,.25,release));
+    // The bases of long letters span several shell chords. In the
+    // widening zone, embed their roots up to another 0.85 mm. Keep
+    // the crest and the shell fixed. U = -12.79 in Sidewall::Stroke.
+    if (abs(TreadUV.x+12.79) < .005 && radius > 20. && radius < 22.7)
+        bulge -= sign(LocalCM.y)*.085*smoothstep(.15,1.,riseCM)*smoothstep(floorCM-4.,floorCM-2.,bottom)*gain;
+    push += gain*max(0.,curved-push);
+}
 // Hold the outer bead wire against the deformable side of the barrel.
 if (FlangeCM >= 1. && LocalCM.y*TearSide > 0.) bulge *= smoothstep(-.14,.1,radius-FlangeCM);
 float3 seat = DropCM > 0. ? float3(-down.x*push,bulge,-down.y*push) : float3(0.,0.,0.);
