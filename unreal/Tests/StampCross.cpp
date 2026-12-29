@@ -182,3 +182,37 @@ extern "C" void StampDepth(const Triangle* Base,int N,const Triangle* Stamps,int
 {
     Compare(Base,N,Stamps,M,Side,Status,Heights,Pairs);
 }
+
+// Independent finite segment test for exposed ridges and embedded feet.
+// A bevel normally cuts through the sidewall. Its two edges should stay on
+// opposite sides. Unlike Range, this does not project across distant folds.
+extern "C" void StampEdges(const Triangle* Base,int N,const Point* Edges,int M,unsigned* Hits)
+{
+    std::array<std::vector<int>,128> Bins;
+    std::vector<Bounds> Boxes;
+    Boxes.reserve(N);
+    for (int I=0;I<N;++I)
+    {
+        const auto& Box=Boxes.emplace_back(Base[I]);
+        for (int K=Box.Bin(Box.X.Low);K<=Box.Bin(Box.X.High);++K) Bins[K].push_back(I);
+    }
+    for (int I=0;I<M;++I)
+    {
+        const Point P=Edges[2*I],Q=Edges[2*I+1];
+        const Bounds S(Triangle{P,Q,Q});
+        Hits[I]=0;
+        for (int K=S.Bin(S.X.Low);K<=S.Bin(S.X.High) && !Hits[I];++K)
+        {
+            for (int J:Bins[K])
+            {
+                const auto& B=Boxes[J];
+                if (!Bounds::Overlap(S.X,B.X) || !Bounds::Overlap(S.Y,B.Y) || !Bounds::Overlap(S.Z,B.Z)) continue;
+                if (Face{Base[J][0],Base[J][1],Base[J][2]}.Cuts(P,Q))
+                {
+                    Hits[I]=1;
+                    break;
+                }
+            }
+        }
+    }
+}

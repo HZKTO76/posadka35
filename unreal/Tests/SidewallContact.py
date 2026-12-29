@@ -67,7 +67,7 @@ def replay(cuts, guard, before, after, dxc, out, shoulder=None):
     # whether we are checking the original cuts or paired bevel strips.
     samara = tuple(len(load(cuts, 3, side)[1]) for side in (-1, 1))
     previous = {(30429, 30176): 6, (29311, 29071): 3, (28798, 28691): 3,
-                (28775, 28716): 5}
+                (28775, 28716): 5, (28895, 28776): 5}
     # The 20 micron casing snap at full MT cuts removes eight folds
     # under the old control shader. The current shader must still have zero.
     trail = tuple(len(load(cuts, 17, side)[1]) for side in (-1, 1))
