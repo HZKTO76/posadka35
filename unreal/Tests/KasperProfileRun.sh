@@ -16,7 +16,7 @@ for test in Kasper KasperSeat KasperGaze KasperFocus; do
 done
 for name in Before After; do
     src=$d/end/Content/Python/Kasper
-    if [[ $name == Before ]]; then src=$d/src/$src; fi
+    if [[ $name == Before ]]; then src=$d/src/Content/Python/Kasper; fi
     python3 "$src/KasperBake.py" --seated --out "$d/$name"
     python3 Tests/KasperOutfit.py "$d/$name" "$d/Grey/$name"
     cp "$d/$name/runtime/kasper_seated.pose" "$d/Grey/$name/runtime/"

@@ -12,7 +12,7 @@ git archive "$base" Content/Python/Kasper | tar -xf - -C "$d/src"
 git archive 50a44a84c8bd1d4ee445e35ce72eab62cf3523f9 Content/Python/Kasper | tar -xf - -C "$d/end"
 for name in Before After; do
     src=$d/end/Content/Python/Kasper
-    if [[ $name == Before ]]; then src=$d/src/$src; fi
+    if [[ $name == Before ]]; then src=$d/src/Content/Python/Kasper; fi
     python3 "$src/KasperBake.py" --seated --out "$d/$name"
     ln -s "../$name" "$d/Red/$name"
     python3 Tests/KasperOutfit.py "$d/$name" "$d/Grey/$name"
