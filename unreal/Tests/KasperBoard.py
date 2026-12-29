@@ -40,6 +40,13 @@ def report(left, right, out, fit=None):
         labels = dict(figure='Силуэт', turn='Три четверти', chest='Плечи и горловина',
                       collar='Воротник и цепочка', cuff='Рукав', grip='Кисть', standing='В полный рост')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Стойка и одежда')
+    elif fit == 'arms':
+        labels = dict(wrist='Запястье', wristR='Вторая кисть', grip='Пальцы',
+                      elbow='Предплечье', figure='Общий вид')
+        captions = ('ДО     /     e66f946', 'ПОСЛЕ     /     Кожа рук и нормали')
+    elif fit == 'summary':
+        labels = dict(figure='Стойка, одежда и руки')
+        captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Итоговая подгонка')
     captures = [p.with_name(p.name+'Frames') for p in (left, right)]
     a, b = [verify(data, frames) for data, frames in zip((left, right), captures)]
     check(a['bake']['inputs'] == b['bake']['inputs'], 'source files')
@@ -76,5 +83,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower', 'upper'])
+    parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary'])
     report(**vars(parser.parse_args()))
