@@ -1,0 +1,58 @@
+{
+  "Red": {
+    "before": {
+      "min_signed_double_area_mm2": -0.14810319247999187,
+      "opposed_corners": 93,
+      "min_tangent_projection": 0.008710418671095285,
+      "triangles": 35776,
+      "vertices": 18322,
+      "keys": 6693
+    },
+    "after": {
+      "min_signed_double_area_mm2": 5.369954827865939e-05,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.25999996923758756,
+      "triangles": 35776,
+      "vertices": 18326,
+      "keys": 6697
+    },
+    "split_from": [
+      87,
+      6131,
+      9336,
+      15220
+    ],
+    "changed_rest": 2,
+    "changed_deltas": 61,
+    "max_eye_distance_mm": 18.310047149658203,
+    "bytes_added": 352
+  },
+  "Grey": {
+    "before": {
+      "min_signed_double_area_mm2": -0.14810319247999187,
+      "opposed_corners": 93,
+      "min_tangent_projection": 0.008710418671095285,
+      "triangles": 35776,
+      "vertices": 18322,
+      "keys": 6694
+    },
+    "after": {
+      "min_signed_double_area_mm2": 5.369954827865939e-05,
+      "opposed_corners": 0,
+      "min_tangent_projection": 0.25999996923758756,
+      "triangles": 35776,
+      "vertices": 18326,
+      "keys": 6698
+    },
+    "split_from": [
+      87,
+      6131,
+      9336,
+      15220
+    ],
+    "changed_rest": 2,
+    "changed_deltas": 61,
+    "max_eye_distance_mm": 18.310047149658203,
+    "bytes_added": 352
+  }
+}
