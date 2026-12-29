@@ -352,6 +352,9 @@ def assemble(src, reference, *, melange=False):
             pouch, pull = KasperPouch.build(webbing)
             details = merge([details, chain, pull])
             clothed = merge([body, webbing, pouch])
+        # Resolve the very tight lip folds after grooming, in both outfits.
+        import KasperLip
+        head, lid = KasperLip.shade(head), KasperLip.shade(lid)
     parts = [clothed, head, fringe, eyes, hair, details, specs]
     endpoints = {'Face': lid, 'Lashes': blink}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
