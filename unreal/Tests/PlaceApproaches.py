@@ -2,6 +2,7 @@
 Run after Tests/KharovskPlaces.py, with measured P35M tile pairs and the Kubena test executable.
 OpenStreetMap contributors, ODbL 1.0. These probes do not simulate traffic or renderer culling.
 """
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -41,7 +42,7 @@ def between(origin,goal,triangles):
     return int(mi[k])
 
 
-def collect(out,world,scene,exe):
+def collect(out,world,scene,exe,sever):
     with (out/'Places.csv').open(encoding='utf8') as f:
         places=list(csv.DictReader(f))
     centres=np.array([(float(r['x_south_m']),float(r['y_west_m'])) for r in places])
@@ -56,6 +57,7 @@ def collect(out,world,scene,exe):
     for tile,key,path,offset in scene:
         if targets.query(offset[:2],p=np.inf)[0]>370:continue
         if key=='deco' and tile not in {s[0] for s in SIGNS.values()}:continue
+        if tile==14 and key=='deco' and sever:path=sever/path.name
         for mi,v,f in parts(path):
             if key=='deco':
                 if mi in SIGNS:
@@ -140,7 +142,11 @@ def collect(out,world,scene,exe):
 
 
 if __name__=='__main__':
-    exe=Path(sys.argv.pop(1))
+    cli=argparse.ArgumentParser(add_help=False)
+    cli.add_argument('exe',type=Path)
+    cli.add_argument('--sever',type=Path,help='directory with the updated detail_14.p35')
+    local,sys.argv[1:]=cli.parse_known_args()
+    exe=local.exe
     opt=configure()
     world=json.loads((DATA/'runtime/world.json').read_bytes())
-    collect(opt.out,world,files(opt,world),exe)
+    collect(opt.out,world,files(opt,world),exe,local.sever)
