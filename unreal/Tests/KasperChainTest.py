@@ -5,10 +5,9 @@ import numpy as np
 
 import KasperBody
 import KasperChain
-import KasperCloth
+import KasperBake
 import KasperEyes
 import KasperHead
-import KasperStance
 from KasperSpecsTest import _bounds, _clearance
 
 
@@ -55,8 +54,9 @@ class ChainTest(unittest.TestCase):
         cls.head = KasperHead.portrait(KasperHead.decode(path, pose))
         shut = KasperHead.portrait(KasperHead.decode(path, dict(pose, blinkL=1., blinkR=1.)))
         cls.closed = KasperEyes.close_lids(cls.head, shut)
-        cls.body = KasperCloth.refine(KasperStance.fit(KasperBody.decode(
-            '../ppl/kasper.json', float(cls.head['cut'][0]))))
+        body = KasperBody.decode(
+            '../ppl/kasper.json', float(cls.head['cut'][0]))
+        cls.body = KasperBake.fit_clothes(body, cls.head)
         cls.mesh = KasperChain.build(cls.head, cls.body)
         cls.vertices = cls.mesh['positions'].astype('f8')*1000
         cls.tri = cls.mesh['triangles']

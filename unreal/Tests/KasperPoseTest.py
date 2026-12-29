@@ -4,6 +4,7 @@ import unittest
 import numpy as np
 import KasperBake
 import KasperBody
+import KasperCollarTest
 import KasperEyes
 import KasperGroom
 import KasperGroomTest
@@ -48,10 +49,15 @@ class PoseTest(unittest.TestCase):
 
     def test_final_clothes(self):
         body = KasperBody.decode('../ppl/kasper.json')
-        fitted = KasperBake.fit_clothes(body)
+        fitted = KasperBake.fit_clothes(body, self.head)
         pairs = KasperStanceTest.crossings(fitted)
         print('Post-fit body crossings', len(pairs))
         self.assertEqual(len(pairs), 0)
+        self.assertFalse(KasperCollarTest._contacts(self.head, fitted).any())
+        p, x, shirt, throat, face = KasperCollarTest._surfaces(self.head, fitted)
+        distance = KasperSpecsTest._clearance(x[face]*1000., p[shirt]*1000., 2.)
+        print('Final collar clearance mm', distance)
+        self.assertGreater(distance, .6)
 
 
 if __name__ == '__main__':

@@ -120,7 +120,9 @@ def textures(src, out, head, reference, garment):
     if not reference:
         import KasperCloth
         import KasperTrousers
+        import KasperShirt
         body = KasperTrousers.twill(garment, *KasperCloth.jersey(*body))
+        body = KasperShirt.finish(garment, *body)
     for sheet, name in zip(body, ('body', 'body_n')):
         sheet.save(out/(name+'.png'))
     x0, x1, y0, y1 = head['head_region']
@@ -148,13 +150,21 @@ def textures(src, out, head, reference, garment):
         atlas.save(out/(name+'.png'))
 
 
-def fit_clothes(body):
+def fit_clothes(body, head):
     import KasperStance
     import KasperCloth
     import KasperShoes
     import KasperTrousers
+    import KasperRelax
+    import KasperHands
+    import KasperShirt
+    import KasperCollar
+    import KasperHem
     body = KasperCloth.refine(KasperStance.fit(body))
-    return KasperShoes.fit(KasperTrousers.fit(body))
+    body = KasperShoes.fit(KasperTrousers.fit(body))
+    body = KasperHands.fit(KasperRelax.fit(body))
+    body = KasperShirt.fit(body)
+    return KasperHem.fit(KasperCollar.fit(head, body))
 
 
 def assemble(src, reference):
@@ -168,7 +178,7 @@ def assemble(src, reference):
     lid = KasperEyes.close_lids(head, blink_pose)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        body = fit_clothes(body)
+        body = fit_clothes(body, head)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255

@@ -13,6 +13,6 @@ for name in Before Finish; do
     python3 "$path/KasperBake.py" --out "$d/$name"
     "$d/read" "$d/$name/runtime/kasper.rig" "$d/$name"
     blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/KasperFitPreview.py -- \
-        "$d/$name" "$d/$name" "$d/${name}Frames" --views legs belt seat shoes heels standing
+        "$d/$name" "$d/$name" "$d/${name}Frames" --views figure turn chest collar cuff grip standing
 done
-python3 Tests/KasperBoard.py "$d/Before" "$d/Finish" "$d/Pairs" --fit lower
+python3 Tests/KasperBoard.py "$d/Before" "$d/Finish" "$d/Pairs" --fit upper

@@ -1,7 +1,7 @@
 """Recover the inner leg seams from the fitted garment, working in millimetres."""
 import numpy as np
 
-from KasperCloth import _weld, _smooth as ease
+from KasperCloth import chart_positions, _weld, _smooth as ease
 from KasperStance import _normals
 
 
@@ -89,24 +89,7 @@ def twill(body, color, normal):
     tri = body['triangles']
     f = tri[select[tri[:, 0]]]
     h, w = y1-y0, x1-x0
-    xyz = np.zeros((h, w, 3), dtype='f4')
-    # Interpolate the actual mesh through its UV split. The leg is a pair
-    # of independent charts, so a row in one chart need not match the other.
-    for ids in f:
-        a, b, c = uv[ids]
-        lo, hi = np.min(uv[ids], axis=0), np.max(uv[ids], axis=0)
-        left, top = np.ceil(lo).astype(int)
-        right, bottom = np.floor(hi).astype(int)
-        if left > right or top > bottom:
-            continue
-        y, x = np.ogrid[top:bottom+1, left:right+1]
-        e, g = b-a, c-a
-        det = e[0]*g[1]-e[1]*g[0]
-        u = ((x-a[0])*g[1]-(y-a[1])*g[0])/det
-        v = ((y-a[1])*e[0]-(x-a[0])*e[1])/det
-        valid = (u >= 0.) & (v >= 0.) & (u+v <= 1.)
-        m, n = np.nonzero(valid)
-        xyz[top+m, left+n] = np.column_stack((1-u[valid]-v[valid], u[valid], v[valid])) @ body['positions'][ids]
+    xyz = chart_positions(body, f, (x0, y0, x1, y1))
     x, y, z = np.moveaxis(xyz*1000., -1, 0)
     inside = y > 0
     if not 215000 < inside.sum() < 240000:
