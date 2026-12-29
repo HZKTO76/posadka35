@@ -1,0 +1,174 @@
+{
+  "blender": "4.3.0",
+  "engine": "CYCLES",
+  "samples": 20,
+  "seed": 160,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "gait": "6067570a7a873dbb8dbf996e47804a8706c4e12fcf1de4affc80a1dfb322d658",
+  "maps": {
+    "body.png": "920aa579b08d1d964834c1983a77ba4faac87f52f528a1937de3b50f1f0340b0",
+    "body_n.png": "fc659a18a46eb9a25fcb125c42cfb2541e03677882bff31fdd237f9a82c0d8d6",
+    "face.png": "799e5db60280f7d9d09384f7ed1ba36001094cab05f1d64db11a70e361b6e706",
+    "face_n.png": "0ffff7eecdd85d7bb99b3fb8df36f5cb2c9247c69f184f8d14886aeea4728898",
+    "face_r.png": "89eabf242aaadb6c71767097f72878cbec5883ca1343938f6b42371283303a27"
+  },
+  "rig": [
+    "3c33676bef7d5c6357c86ddb80cf0f116178165541dcd3d9c6a38783db0d09bb",
+    "bf596d98986510c1bc2a784b2c65587064f89419e2792a165085c684ab985cf5"
+  ],
+  "views": {
+    "front": {
+      "pose": "idle",
+      "eye": [
+        0.88,
+        0.006,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841",
+        "a4eafa21d8a2325c370a1efabc501efab1f168f7326c448a8a53cba70e520dc8"
+      ],
+      "image_sha": [
+        "43adccd4f57e07f597154a84d4d45c50faecac77d2227b61e6c87ec733e19b82",
+        "d4cca362b9c920b7a6d8dc5c71abcb2eb3fcb651de9c08d269171e0c7a3c6198"
+      ],
+      "board_sha": "50424f315b8949f495179d33350f110e1b42fa82fbdd64223317400366d94824"
+    },
+    "angle": {
+      "pose": "idle",
+      "eye": [
+        0.696,
+        0.513,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841",
+        "a4eafa21d8a2325c370a1efabc501efab1f168f7326c448a8a53cba70e520dc8"
+      ],
+      "image_sha": [
+        "64c08af216ffcd53ebc53f0073a8f7c79e8ec109387552064b0490867dcfd951",
+        "8fbc1c43c9c92c1a15e8f2f212a9a266da2833b61029f408ddd5019d5182834c"
+      ],
+      "board_sha": "f79b2a3af9128365564bbf5c687f8290a5b8f96903414741cb3e320780487505"
+    },
+    "side": {
+      "pose": "idle",
+      "eye": [
+        0.092,
+        -0.782,
+        1.614
+      ],
+      "target": [
+        0.092,
+        0.006,
+        1.595
+      ],
+      "lens": 85,
+      "width": 576,
+      "height": 704,
+      "pose_sha": [
+        "98eed898c33ddb57531068a405d0f1b5ebe2050a0bdccfd9a7fd54a701ec6841",
+        "a4eafa21d8a2325c370a1efabc501efab1f168f7326c448a8a53cba70e520dc8"
+      ],
+      "image_sha": [
+        "dc9b0b08aa01052e44c69148496c342a5e928629d8cbe2279a9bf459bf874dcb",
+        "c03a451ae89f2ad27f89b6a380fa411d2f8d989a5546331a64c5139999aaf518"
+      ],
+      "board_sha": "860e9c12fc17afbb84e84edd4e0aa902be4ffcbd59fffccaec62c3e89a65427d"
+    }
+  },
+  "source": "Blender Cycles, P35H and C++ idle 0.23 s, not Unreal Engine output",
+  "denoising": true,
+  "glasses": false,
+  "blink": 0,
+  "visible_triangles": 165789,
+  "Tsarev": [
+    "PosadkaPortrait::Fit",
+    "PosadkaScalp::Fit"
+  ],
+  "Utyug": [
+    "PosadkaPortrait::Fit",
+    "PosadkaScalp::Fit",
+    "PosadkaUtyug::Fit"
+  ],
+  "jacket_Utyug": {
+    "mask": "Body.G == 255",
+    "count": 7551,
+    "linear_multiplier": [
+      0.4,
+      2.65,
+      4.6
+    ],
+    "roughness": 0.6823529411764706
+  },
+  "sha256": {
+    "Hero.cpp": "5297f4abb7964d61f869cab6f02b9cab6b4c34e07cd760136f1c547c4b28a445",
+    "Portrait.cpp": "41c9e5e72131b183f6b9b46fe14348441ad243c9854de8b0bd05a26fc70bf775",
+    "hero.rig": "6bce0b3965b0e286ba69070dc14633f64f079d793c7e81d2b5a6b804204f8b71",
+    "PosadkaPortrait.h": "5ce565dc3a25221115a70c8fb20680e89febe2a276098348d8ad537cd686c2fc",
+    "PosadkaScalp.h": "98d6ce841c3fae0ce574501e2bce5af0b3c545c6bfb54aa308b9c994784bf78e",
+    "hero_preview.py": "3c1a4455f06b92d8038004cf5b235739d5ab17627ebd24a323b137b05b114c03",
+    "PosadkaUtyug.h": "059130b660cba25b2bfd6290a651fc288d80820af7066a7ae74eb1c82de3720c",
+    "PortraitPreview.py": "6ae921456a4de8b288c7eeeae5de07a4acfe8aa6f995c1069d292f604213b7d8",
+    "Utyug.cpp": "5f2c5ae94a72752200778dfb8ce7cefc9ba0f09fc01d9ba577e28edf86f3fbde"
+  }
+}
