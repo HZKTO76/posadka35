@@ -1,0 +1,99 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    19.37356445,
+    -641.79592041,
+    0.0
+  ],
+  "basis": [
+    [
+      -1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "mir": {
+      "eye": [
+        -7.15,
+        -0.45,
+        1.77
+      ],
+      "target": [
+        0.0,
+        0.0,
+        2.29
+      ],
+      "lens_mm": 32.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "4460eb1e25a5735fa1a6c2498218fdc854672915acf37119137e8249dbb8252a",
+      "after_rgb": "d410994981206281c6e232a19f4c87f5a3457366217385809453e92cba6f1a36"
+    },
+    "lip": {
+      "eye": [
+        -1.33,
+        -2.89,
+        2.74
+      ],
+      "target": [
+        0.08,
+        -2.38,
+        3.22
+      ],
+      "lens_mm": 42.0,
+      "ortho_width_m": 0.0,
+      "before_rgb": "feff3a599b67d614929ae84f6a795c2612c66f9cdf5a721a500de5cbb1717d65",
+      "after_rgb": "112e8d7c347be1f950ee280d59ee6fda4cd3016f2e66f9d59f1d4066133709b5"
+    }
+  },
+  "triangles": 375883,
+  "grass_limit_m": 0,
+  "tree_limit_m": 50.0,
+  "width": 800,
+  "samples": 32,
+  "seed": 205,
+  "sky": "Nishita 30 degrees, rotation 115, strength 0.325",
+  "sun": [
+    0.818,
+    -0.575,
+    -0.577
+  ],
+  "sun_strength": 3.75,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": 0.0,
+  "sun_angle": 1.5,
+  "sun_rgb": [
+    1.0,
+    0.875,
+    0.739
+  ],
+  "sites_sha256": "b14eb1460aca677b6906737f2e95fc488cdd3bae9e3051ea8903ea100da923b6",
+  "before": {
+    "detail_18": {
+      "sha256": "72f0222f18104e17cc4c5211cb966cc9ff61571b4a92b943705215971fac5617",
+      "instances": 1,
+      "triangles": 149671
+    }
+  },
+  "after": {
+    "detail_18": {
+      "sha256": "72f0222f18104e17cc4c5211cb966cc9ff61571b4a92b943705215971fac5617",
+      "instances": 1,
+      "triangles": 150041,
+      "case_sha256": "e9dd926b4135ca1c37141142bf3530860e9f03046dd813cb047fbdf7f70414fe",
+      "sign_sha256": "558f465e8fd8c68ba8c9aa182caead2ce20fe0c20f96bbbab9e851708158cb52"
+    }
+  },
+  "triangles_after": 376253
+}

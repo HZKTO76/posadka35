@@ -12,6 +12,7 @@
 #include "P35Pitch.h"
 #include "P35Goal.h"
 #include "P35Sever.h"
+#include "P35Mir.h"
 #include "P35Kubena.h"
 #include "P35StreamFit.h"
 #include "P35Spruce.h"
@@ -548,6 +549,12 @@ static bool Bake(const FString& File,int32& SplitCount)
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;
         }
+    }
+    Mir::Storage MirStorage;
+    if (TileName=="detail_18" && !Mir::Prepare(TileName,Sections,MirStorage))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review the entrance sign at Mir"),*Name);
+        return false;
     }
     StreamFit::Storage StreamStorage;
     if (StreamFit::Find(TileName) && !StreamFit::Prepare(TileName,Sections,StreamStorage))

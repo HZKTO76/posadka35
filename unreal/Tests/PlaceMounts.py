@@ -88,6 +88,7 @@ def probe(opt):
         return np.asarray(tiles[tile]['center'])*.01
     def read(mi):
         tile=SIGNS[mi][0]
+        if mi==144 and opt.mir:return read_sign(opt.mir,mi,center(tile))
         return read_sign(file(tile,'deco'),mi,center(tile))
     poses={mi:read(mi) for mi in SIGNS}
     tree=cKDTree([s[0][:2] for s in poses.values()])
@@ -146,4 +147,5 @@ if __name__=='__main__':
     p.add_argument('--sever',type=Path)
     p.add_argument('--train',type=Path,default=Path('Saved/CabFinal/Mechanism'))
     p.add_argument('--station',type=Path,default=Path('Saved/DoorKit/Combined/After'))
+    p.add_argument('--mir',type=Path,help='single MI144 section from Mir.cpp')
     probe(p.parse_args())
