@@ -235,21 +235,23 @@ struct Panel
         for (int I=0;I<4;++I) if (Joint[I].Broken) Bits|=1<<I;
         return Bits;
     }
+    static constexpr double DoorSide(int Id) { return Id%2 ? -1.:1.; }
     // Две разнесённые петли, ответная планка замка. Радиус контакта
     // определяет, какая часть проёма нагружена, в том числе у стыка дверей.
-    bool HitClosure(int Model,int Id,Vec P,Vec N,double Speed,double Width)
+    bool HitClosure(int Model,int Id,Vec P,Vec N,double Speed,double Width,double HalfHeight=0.)
     {
         const auto& H=Cut[Model];
-        const double Side=Id%2 ? -1.:1.;
+        const double Side=DoorSide(Id);
         const bool Boot=Id==12,Rear=Id>=10;
         const double Z0=Boot ? H.Deck : Rear ? H.Middle:H.Front;
         const double Z1=Boot ? -Shapes[Model].DeckEdge : Rear ? H.Back:H.Middle;
         const double Y0=Boot ? H.Bottom:.205, Y1=Boot ? H.Top:H.Roof;
-        if (Speed<2.) return false;
+        if (Speed<2. || !std::isfinite(HalfHeight) || HalfHeight<0.) return false;
         const Vec C{Boot ? 0.:Side*(H.Side-.042),(Y0+Y1)*.5,(Z0+Z1)*.5};
         const Vec R{Boot ? H.DeckHalf:.071,(Y1-Y0)*.5,(Z0-Z1)*.5};
         const Vec Reaction=N;
         const bool Open=Axis.Mode==1;
+        const bool Band=!Boot && !Open && HalfHeight>0.;
         double Facing=Boot ? N.Z:-N.X*Side;
         double Overlap=1.;
         if (Open)
@@ -264,10 +266,11 @@ struct Panel
         else
         {
             if (Facing<.17 || (Boot ? std::abs(P.Z-Z1):std::abs(P.X-H.Side*Side))>.42) return false;
-            // Высота центра пятна приблизительна (при ударе в бампер
-            // она ниже замка). Ширина по касательной не задаёт высоту.
+            // При неизвестной высоте оставляем прежний допуск на центр
+            // удара. У ограниченного контакта учитываем край полосы.
             const double Outside=std::max(Y0-P.Y,P.Y-Y1);
-            Overlap=std::clamp(((Boot ? .28:.145)-Outside)/.08,0.,1.);
+            Overlap=Band ? std::clamp((HalfHeight-Outside)/std::min(.08,2.*HalfHeight),0.,1.) :
+                std::clamp(((Boot ? .28:.145)-Outside)/.08,0.,1.);
             const double Dist=std::max(0.,Boot ? std::abs(P.X)-R.X:std::max(Z1-P.Z,P.Z-Z0));
             Overlap*=std::clamp((Width+.16-Dist)/(.16+std::min(.22,Width)),0.,1.);
         }
@@ -282,17 +285,20 @@ struct Panel
         const auto Local=[&](Vec Anchor)
         {
             const double D=std::max(0.,std::abs((Boot?Anchor.X:Anchor.Z)-Along)-Width);
-            return .49+.51/(1.+8.*D*D);
+            const double Share=.49+.51/(1.+8.*D*D);
+            if (!Band) return Share;
+            // Половина разноса петель задаёт длину передачи прямого
+            // импульса вдоль рамки. Смещение самих опор считает Mount.
+            const double Gap=std::max(0.,std::abs(Anchor.Y-P.Y)-HalfHeight)/Pin.Y;
+            return Share/(1.+Gap*Gap);
         };
         // На петлях больше сечение, чем на язычке. При ударе в замок
         // сминается задний край и разгружается петлевая сторона.
         Joint[0].Load(Latch,Closing*.46*Local(Latch),Boot?.061:.052);
-        for(int J=1;J<=2;++J)
-        {
-            const Vec Bolt=Pivot+Pin*(J==1?-1.:1.);
-            Joint[J].Load(Bolt,Closing*(Boot?.307:.285)*Local(Bolt),
-                          Boot?.092:(J==1?.091:.108));
-        }
+        const double Lower=Local(Pivot-Pin),Upper=Local(Pivot+Pin);
+        const double Pull=Closing*(Boot?.307:.285);
+        Joint[1].Load(Pivot-Pin,Pull*Lower,Boot?.092:.091);
+        Joint[2].Load(Pivot+Pin,Pull*Upper,Boot?.092:.108);
         const double Arm=std::clamp((Z0-P.Z)/(Z0-Z1),.17,1.);
         Stiffness=Closing;
         // Пока цел замок, срабатывает отскок смятого края. После
@@ -300,7 +306,9 @@ struct Panel
         const bool Swinging=Open && Joint[0].Broken;
         const double Lever=Boot ? .39:.28*Arm;
         Rate+=Closing*Lever*(Swinging && Facing>0. ? -1.:1.);
-        Twist=Boot ? std::clamp(P.X,-.8,.8) : Side;
+        // После открытия момент на ограничителе распределяется в тех же
+        // долях, что удар по петлям. Сторона машины задаёт знак поворота.
+        Twist=Boot ? std::clamp(P.X,-.8,.8) : (Upper-Lower)/(Upper+Lower);
         Kick=Boot ? Vec{P.X*Closing*.14,.12*Closing,-.09*Closing} :
                     Vec{Side*.09*Closing,.042*Closing,.14*N.Z*Closing};
         if (Swinging)
@@ -468,8 +476,8 @@ struct Panel
             const int Off=((Bits>>1)&1)-((Bits>>2)&1);
             const Vec Pin=Off ? Joint[Off>0?2:1].At:Pivot;
             if (Boot) R.Spin({1,0,0},Angle);
-            else R.Spin({0,1,0},-Twist*Angle);
-            if (Off) R.Spin({0,0,1},.32*Angle*Off*(Boot?1.:Twist));
+            else R.Spin({0,1,0},-DoorSide(Id)*Angle);
+            if (Off) R.Spin({0,0,1},.32*Angle*Off*(Boot?1.:DoorSide(Id)));
             R.Origin=Pin-R.Apply(Pin);
         }
         else if (!Id)
@@ -559,7 +567,7 @@ struct Panel
             Vec{-.54*Rate,2.8*Twist,3.6*Twist});
         if (Id>=8)
         {
-            const Vec W=Id==12 ? Vec{Rate,Twist,0}:Vec{0,-Twist*Rate,0};
+            const Vec W=Id==12 ? Vec{Rate,Twist,0}:Vec{0,-DoorSide(Id)*Rate,0};
             Omega=Direction(W);
             Velocity=Velocity+Cross(Omega,Turn(L.Apply(Center-Pivot),-F.Yaw));
         }
@@ -1232,9 +1240,10 @@ public:
         const auto& Gate=Parts[12];
         return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
     }
-    void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.)
+    void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.,double HalfHeight=0.)
     {
-        if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7) return;
+        if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7 ||
+            !std::isfinite(HalfHeight) || HalfHeight<0.) return;
         Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
         if (LastSeat.Ready) LastSeat.Projector.CopyScratches(Wear);
@@ -1243,7 +1252,7 @@ public:
             if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
             if (I<8) Parts[I].Hit(Model,I,At,Inward,std::min(Speed,40.),Radius);
             else if (Parts[I].Axis.Mode<2 &&
-                     Parts[I].HitClosure(Model,I,At,Inward,std::min(Speed,40.),Radius))
+                     Parts[I].HitClosure(Model,I,At,Inward,std::min(Speed,40.),Radius,HalfHeight))
                 Trails[I-8].Ready=false; // не нагружать дважды на одном шаге
         }
         ModelId=Model;

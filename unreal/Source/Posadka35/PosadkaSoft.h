@@ -57,7 +57,7 @@ class Body
     {
         Vec Point, Normal, Side;
         double Radius=0, Depth=0, Speed=0, Mass=0, Travel=0, Brake=0, Slide=0;
-        double Elapsed=0.;
+        double Elapsed=0.,HalfHeight=0.;
     };
     // Контакты действуют в течение нескольких подшагов. Следующий
     // автомобиль или столб не отменяет уже приложенную нагрузку.
@@ -146,6 +146,19 @@ class Body
         return 1.9*Edge*Edge;
     }
 
+    // Ограниченный по высоте упор. Между соседними рядами решётки до
+    // 38 см. За краем площадки нагрузка плавно уходит на ближайший ряд,
+    // иначе узкая балка между двумя уровнями проходит сквозь кузов.
+    static constexpr double Shoulder=.23;
+    static double Outside(double Y,double HalfHeight)
+    {
+        return HalfHeight>0. ? std::max(0.,std::abs(Y)-HalfHeight) : 0.;
+    }
+    static double Lip(double OutsideMetres)
+    {
+        return 3.6*OutsideMetres*OutsideMetres;
+    }
+
     void Obstacle(Contact& Wall)
     {
         if (Wall.Speed<=0) return;
@@ -164,11 +177,13 @@ class Body
             const double Side=Local.Dot(Wall.Side);
             const double Fraction=std::clamp((Wall.Radius+.2-std::abs(Side))/.2,0.,1.);
             if (Fraction<=0) continue;
-            const double Pen=Wall.Depth-Local.Dot(Wall.Normal)-Relief(Side,Wall.Radius);
+            const double Beyond=Outside(Local.Y,Wall.HalfHeight);
+            if (Beyond>=Shoulder) continue;
+            const double Pen=Wall.Depth-Local.Dot(Wall.Normal)-Relief(Side,Wall.Radius)-Lip(Beyond);
             if (Pen<=0) continue;
             auto& N=State[I];
             const double Rate=N.Velocity.Dot(Wall.Normal)-Wall.Speed;
-            const double Pressure=Fraction*std::clamp(Pen*1.2e6*(Rate>0 ? .1 : 1.)-Rate*500.,0.,1.2e5);
+            const double Pressure=Fraction*(1.-Beyond/Shoulder)*std::clamp(Pen*1.2e6*(Rate>0 ? .1 : 1.)-Rate*500.,0.,1.2e5);
             const Vec Slip=N.Velocity-Wall.Normal*N.Velocity.Dot(Wall.Normal)-Drift;
             const double Friction=std::min(.4*Pressure/std::sqrt(Slip.Squared()+1e-9),.25*N.Mass/H);
             N.Force=N.Force+Wall.Normal*Pressure-Slip*Friction;
@@ -314,8 +329,10 @@ public:
 
     // SlipMS — скорость опоры относительно кузова вдоль (Nz,0,-Nx),
     // в той же системе координат, что и след контакта в Field::Scratch.
-    bool Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres, double SlipMS=0.)
+    bool Hit(Vec Point, Vec Inward, double SpeedMS, double HalfWidthMetres, double SlipMS=0.,
+             double HalfHeight=0.)
     {
+        if (!std::isfinite(HalfHeight) || HalfHeight<0.) return false;
         if (P.empty() || !(SpeedMS>=1.5 && SpeedMS<1000 && HalfWidthMetres>0 && Point.Squared()<36 &&
             Inward.Squared()>1e-8 && Inward.Squared()<1e6)) return false;
         const Vec Normal=Inward*(1./std::sqrt(Inward.Squared()));
@@ -327,12 +344,14 @@ public:
         {
             const Vec Delta=P[I]-Point;
             const double S=Delta.Dot(Side);
-            if (std::abs(S)<Radius+.18)
-                Start=std::min(Start,Delta.Dot(Normal)+Relief(S,Radius));
+            const double Beyond=Outside(Delta.Y,HalfHeight);
+            if (std::abs(S)<Radius+.18 && Beyond<Shoulder)
+                Start=std::min(Start,Delta.Dot(Normal)+Relief(S,Radius)+Lip(Beyond));
             const Vec Original=Origin[I]-Point;
             const double Offset=Original.Dot(Side);
-            if (std::abs(Offset)<Radius+.18)
-                RestStart=std::min(RestStart,Original.Dot(Normal)+Relief(Offset,Radius));
+            const double OriginalGap=Outside(Original.Y,HalfHeight);
+            if (std::abs(Offset)<Radius+.18 && OriginalGap<Shoulder)
+                RestStart=std::min(RestStart,Original.Dot(Normal)+Relief(Offset,Radius)+Lip(OriginalGap));
         }
         if (Start>1.2 || Start<-2.5) return false;
         const double Arm=Point.Dot(Side);
@@ -346,12 +365,13 @@ public:
         if (Travel<.002) return false;
         // При ударе крышей горизонтальная касательная не определена.
         const double Slide=Horizontal>.001 && std::isfinite(SlipMS) ? std::clamp(SlipMS,-40.,40.) : 0.;
-        const Contact Fresh{Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel,Slide};
+        const Contact Fresh{Point,Normal,Side,Radius,Start,Speed,Effective,Travel,4.*Speed*Speed/Travel,Slide,0.,HalfHeight};
         // Повторный нажим на одну и ту же площадку заменяет нагрузку,
         // иначе два сообщения об одной грани удвоили бы усилие.
         const auto Same=[&](const Contact& W)
         {
             const Vec Gap=W.Point-Point;
+            if (W.HalfHeight>0. && HalfHeight>0. && std::abs(Gap.Y)>W.HalfHeight+HalfHeight) return false;
             const double Reach=std::max(.08,.5*std::min(W.Radius,Radius));
             return W.Normal.Dot(Normal)>.94 && std::abs(Gap.Dot(Normal))<.30 &&
                 (Gap-Normal*Gap.Dot(Normal)).Squared()<Reach*Reach;

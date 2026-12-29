@@ -40,6 +40,14 @@ struct FVector
     FVector operator*(double k)const{return {X*k,Y*k,Z*k};}
     static double DotProduct(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
     static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-b.Y*a.Z,a.Z*b.X-b.Z*a.X,a.X*b.Y-b.X*a.Y};}
+    FVector& operator+=(FVector v){return *this=*this+v;}
+    bool IsNearlyZero()const{return SizeSquared()<1.e-12;}
+    FVector GetSafeNormal2D()const
+    {
+        const double r=std::hypot(X,Y);
+        return r>1.e-8 ? FVector{X/r,Y/r,0.}:FVector{};
+    }
+    static FVector VectorPlaneProject(FVector v,FVector n){return v-n*DotProduct(v,n);}
     double SizeSquared()const{return X*X+Y*Y+Z*Z;}
     static const FVector UpVector,RightVector,ForwardVector,ZeroVector;
 };
@@ -84,6 +92,8 @@ struct FTransform
     FQuat rotation{};
     FVector position{};
     FVector TransformPosition(FVector p)const{return rotation.RotateVector(p)+position;}
+    FVector InverseTransformPosition(FVector p)const{return rotation.UnrotateVector(p-position);}
+    FVector InverseTransformVectorNoScale(FVector v)const{return rotation.UnrotateVector(v);}
     FQuat GetRotation()const{return rotation;}
     FVector GetLocation()const{return position;}
 };

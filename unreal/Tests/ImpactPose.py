@@ -16,11 +16,11 @@ def main():
     start = damage.index("void APosadkaCar::Crash(")
     end = damage.index("    if (!CrashField)", start)
     # До передачи удара оболочке и панелям исполняем игровой код целиком.
-    method = damage[start:end] + "    (void)Slip;\n}\n"
+    method = damage[start:end] + "    (void)Slip; (void)HalfHeight;\n}\n"
     kit = Path(__file__).with_name("ReleaseActor.inl").read_text(encoding="utf-8")
     setup = kit[:kit.index("// Проверяем восстановление")]
     setup = setup.replace('void Crash(FVector,FVector,double,double,double){throw std::runtime_error("rollover");}',
-                          'bool bParked=false; void Crash(const FVector&,const FVector&,double,double,double);')
+                          'bool bParked=false; ' + next(line for line in header.splitlines() if "void Crash(" in line))
     decl = header[header.index("    FPlane RimFloor["):header.index("    PosadkaDamage::Bodies Bodies;")]
     setup = setup.replace("// DECLARE", decl).replace("// STEP", extract())
     probe = Path(__file__).with_suffix(".inl").read_text(encoding="utf-8")
