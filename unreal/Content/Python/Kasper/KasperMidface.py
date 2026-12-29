@@ -47,8 +47,8 @@ def carry(bind, head, layer):
     triangles = bind['triangles'][guide['triangle'][ids]]
     weights = guide['barycentric'][ids].astype(float)
     weights /= weights.sum(1, keepdims=True)
-    shift = (head['positions']-bind['positions'])[triangles, 1]
-    dy = np.einsum('ij,ij->i', weights, shift)
+    shift = (head['positions']-bind['positions'])[triangles]
+    delta = np.einsum('ij,ijk->ik', weights, shift)
     p = layer['positions'].copy()
-    p.reshape(len(ids), 6, 3)[:, :, 1] += dy[:, None]
+    p.reshape(len(ids), 6, 3)[:] += delta[:, None, :]
     return dict(layer, positions=p)

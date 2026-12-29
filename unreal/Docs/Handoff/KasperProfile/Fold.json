@@ -1,0 +1,236 @@
+{
+  "source": "P35H runtime/kasper.rig, neutral Face and Body",
+  "camera": [
+    [
+      1.05,
+      -0.0402,
+      1.708
+    ],
+    [
+      0.119,
+      0.0488,
+      1.6331
+    ],
+    66.8235,
+    920,
+    920
+  ],
+  "y_step_mm": 0.5,
+  "before": {
+    "sections": {
+      "-25": {
+        "fold_mm": [
+          -25.0,
+          1497.5,
+          140.7188
+        ],
+        "peak_mm": [
+          -25.0,
+          1520.5,
+          157.0599
+        ],
+        "fold_depth_mm": 1.7998,
+        "width_at_half_depth_mm": 5.6891,
+        "pad_height_mm": 23.0,
+        "pad_depth_mm": 16.3411,
+        "peak_turn": {
+          "degrees": 53.41572,
+          "y_mm": 1520.5,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          327.5437,
+          715.001
+        ],
+        "peak_px": [
+          327.8369,
+          679.1753
+        ],
+        "fold_height_pct": 77.7175,
+        "fold_to_collar_fraction": 0.38575,
+        "collar_y_px": 737.5,
+        "skin_below_fold_px": 22.499
+      },
+      "0": {
+        "fold_mm": [
+          0.0,
+          1498.0,
+          137.8717
+        ],
+        "peak_mm": [
+          0.0,
+          1524.5,
+          154.2973
+        ],
+        "fold_depth_mm": 5.877,
+        "width_at_half_depth_mm": 8.8528,
+        "pad_height_mm": 26.5,
+        "pad_depth_mm": 16.4256,
+        "peak_turn": {
+          "degrees": 71.40423,
+          "y_mm": 1498.0,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          373.6934,
+          711.8932
+        ],
+        "peak_px": [
+          374.8839,
+          669.7415
+        ],
+        "fold_height_pct": 77.3797,
+        "fold_to_collar_fraction": 0.47151,
+        "collar_y_px": 749.5,
+        "skin_below_fold_px": 37.6068
+      },
+      "25": {
+        "fold_mm": [
+          25.0,
+          1498.5,
+          139.7963
+        ],
+        "peak_mm": [
+          25.0,
+          1534.0,
+          154.4967
+        ],
+        "fold_depth_mm": 5.8517,
+        "width_at_half_depth_mm": 11.6373,
+        "pad_height_mm": 35.5,
+        "pad_depth_mm": 14.7005,
+        "peak_turn": {
+          "degrees": 57.98421,
+          "y_mm": 1499.0,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          419.9613,
+          710.7912
+        ],
+        "peak_px": [
+          421.8227,
+          651.2908
+        ],
+        "fold_height_pct": 77.2599,
+        "fold_to_collar_fraction": 0.44371,
+        "collar_y_px": 758.25,
+        "skin_below_fold_px": 47.4588
+      }
+    }
+  },
+  "after": {
+    "sections": {
+      "-25": {
+        "fold_mm": [
+          -25.0,
+          1495.0,
+          143.0573
+        ],
+        "peak_mm": [
+          -25.0,
+          1516.5,
+          161.9388
+        ],
+        "fold_depth_mm": 0.2698,
+        "width_at_half_depth_mm": 2.2596,
+        "pad_height_mm": 21.5,
+        "pad_depth_mm": 18.8815,
+        "peak_turn": {
+          "degrees": 57.61993,
+          "y_mm": 1516.5,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          327.6516,
+          720.5693
+        ],
+        "peak_px": [
+          328.0543,
+          688.5994
+        ],
+        "fold_height_pct": 78.3227,
+        "fold_to_collar_fraction": 0.34955,
+        "collar_y_px": 737.75,
+        "skin_below_fold_px": 17.1807
+      },
+      "0": {
+        "fold_mm": [
+          0.0,
+          1491.5,
+          142.5742
+        ],
+        "peak_mm": [
+          0.0,
+          1521.5,
+          159.3958
+        ],
+        "fold_depth_mm": 2.6901,
+        "width_at_half_depth_mm": 4.6963,
+        "pad_height_mm": 30.0,
+        "pad_depth_mm": 16.8215,
+        "peak_turn": {
+          "degrees": 68.74951,
+          "y_mm": 1491.5,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          374.1343,
+          725.7264
+        ],
+        "peak_px": [
+          375.3474,
+          677.2872
+        ],
+        "fold_height_pct": 78.8833,
+        "fold_to_collar_fraction": 0.32922,
+        "collar_y_px": 749.5,
+        "skin_below_fold_px": 23.7736
+      },
+      "25": {
+        "fold_mm": [
+          25.0,
+          1493.5,
+          144.3522
+        ],
+        "peak_mm": [
+          25.0,
+          1519.0,
+          158.6446
+        ],
+        "fold_depth_mm": 1.8301,
+        "width_at_half_depth_mm": 6.1406,
+        "pad_height_mm": 25.5,
+        "pad_depth_mm": 14.2923,
+        "peak_turn": {
+          "degrees": 49.27467,
+          "y_mm": 1493.5,
+          "secant_height_mm": 6.0
+        },
+        "fold_px": [
+          420.5853,
+          721.8147
+        ],
+        "peak_px": [
+          422.4439,
+          680.7195
+        ],
+        "fold_height_pct": 78.4581,
+        "fold_to_collar_fraction": 0.47165,
+        "collar_y_px": 758.5,
+        "skin_below_fold_px": 36.6853
+      }
+    }
+  },
+  "central_shift_mm": [
+    0.0,
+    -6.5,
+    4.7025
+  ],
+  "central_down_px": 13.8332,
+  "down_px_by_x_mm": {
+    "-25": 5.5683,
+    "0": 13.8332,
+    "25": 11.0235
+  }
+}

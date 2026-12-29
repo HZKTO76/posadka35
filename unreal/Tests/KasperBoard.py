@@ -61,6 +61,17 @@ def report(left, right, out, fit=None):
         captions = ('ДО     /     2d291b3', 'ПОСЛЕ     /     Нормали век')
         if fit == 'eye-detail':
             captions = ('ДО     /     ebee794', 'ПОСЛЕ     /     Ресницы и поверхность глаза')
+    elif fit in ('profile-red', 'profile-grey'):
+        labels = dict(front='Анфас', angle='Три четверти', profile='Профиль',
+                      night='Ночной свет', bay='Свет мастерской')
+        if fit == 'profile-red':
+            labels.update(aligned='Дневной свет', binding='Подбородок и горловина',
+                          low='Ракурс снизу', full='В полный рост')
+            detail = 'Скулы, щёки и складка под подбородком'
+        else:
+            labels.update(portrait='Портрет сидя в очках', cheek='Щека крупным планом')
+            detail = 'Контур щёк'
+        captions = ('ДО     /     50a44a8', 'ПОСЛЕ     /     '+detail)
     elif fit == 'neck':
         labels = dict(aligned='Портрет при дневном свете', binding='Горловина и цепочка',
                       strap='Ремень у плеча', cotton='Складки трикотажа', low='Ракурс снизу',
@@ -151,7 +162,7 @@ def report(left, right, out, fit=None):
               'seated pose missing')
         file = right/'runtime/kasper_seated.pose'
         comparison['pose'] = dict(file=file.name, sha256=digest(file), bytes=file.stat().st_size)
-    if fit in ('jaw-grey', 'eyes-grey', 'portrait-grey'):
+    if fit in ('jaw-grey', 'eyes-grey', 'portrait-grey', 'profile-grey'):
         for folder, info in zip((left, right), (a, b)):
             pose = folder/'runtime/kasper_seated.pose'
             info['seated'] = dict(sha256=digest(pose), bytes=pose.stat().st_size)
@@ -159,7 +170,8 @@ def report(left, right, out, fit=None):
         va, vb = [r['render']['views'][key] for r in (a, b)]
         check(va['camera'] == vb['camera'] and va['glasses'] == vb['glasses'], key)
         if fit in ('light', 'sling-light', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
-                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids', 'eye-detail'):
+                   'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids', 'eye-detail',
+                   'profile-red', 'profile-grey'):
             check(va['lighting'] == vb['lighting'], key+' lamps')
         w, h = va['camera'][-2:]
         board = Image.new('RGB', (2*w+48, h+172), '#10171f')
@@ -189,5 +201,6 @@ if __name__ == '__main__':
         parser.add_argument(k, type=Path)
     parser.add_argument('--fit', choices=['lower', 'upper', 'arms', 'summary', 'face', 'light', 'contact', 'lining', 'sling',
                                           'sling-light', 'expression', 'expression-light', 'melange', 'seated', 'jaw-red', 'jaw-grey',
-                                          'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids'])
+                                          'eyes-red', 'eyes-grey', 'focus', 'portrait-red', 'portrait-grey', 'neck', 'lids',
+                                          'profile-red', 'profile-grey'])
     report(**vars(parser.parse_args()))
