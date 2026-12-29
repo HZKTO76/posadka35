@@ -9,7 +9,7 @@ from PIL import Image,ImageDraw,ImageFont
 LABELS={'fold':'У крыла носа', 'other':'С обратной стороны', 'open':'Ресницы', 'closed':'Смыкание век',
         'front':'Анфас', 'angle':'Три четверти', 'side':'Профиль', 'driver':'За рулём', 'full':'В полный рост',
         'temple':'Висок', 'fringe':'Линия роста волос'}
-SECTIONS={'duo':('Два ключа',''), 'face':('Лицо','Полость рта, веки и ресницы'), 'hair':('Волосы','Виски, чёлка и макушка')}
+SECTIONS={'witness':('Свадьба',''), 'duo':('Два ключа',''), 'face':('Лицо','Полость рта, веки и ресницы'), 'hair':('Волосы','Виски, чёлка и макушка')}
 
 
 def check(ok,label):
@@ -30,10 +30,23 @@ def compare(left,right,out,stage):
     records=[json.loads((p/'cameras.json').read_text()) for p in states]
     views=[record.pop('views') for record in records]
     rigs=[record.pop('rig') for record in records]
+    separate=stage in ('duo','witness')
+    if separate:
+        maps=[record.pop('maps') for record in records]
+        for folder,atlas in zip(states,maps):
+            check(set(atlas)=={'body.png','body_n.png','face.png','face_n.png','face_r.png'},'atlas')
+            for key,value in atlas.items():
+                check(digest(folder/'hero'/key)==value,key)
+        check(maps[0]['face.png']!=maps[1]['face.png'],'identical faces')
+        check(maps[0]['body.png']!=maps[1]['body.png'],'identical outfits')
+    if stage=='witness':
+        views=[{k:v[k] for k in ('front','angle','side')} for v in views]
     check(records[0]==records[1],'lighting, renderer, motion or materials')
     check(rigs[0]!=rigs[1],'identical rigs')
     check(views[0].keys()==views[1].keys() and views[0],'view names')
     pairs=dict(**records[0],rig=rigs,views={})
+    if separate:
+        pairs['maps']=maps
     out.mkdir(parents=True,exist_ok=True)
     for name in views[0]:
         rows=[v[name] for v in views]
@@ -45,8 +58,15 @@ def compare(left,right,out,stage):
         board=Image.new('RGB',(2*w+48,h+165),'#10171f')
         draw=ImageDraw.Draw(board)
         title,edit=SECTIONS[stage]
-        labels=['Царёв','Утюг    /    первый облик'] if stage=='duo' else ['ДО     /     Исходная сетка','ПОСЛЕ     /     '+edit]
-        prefix='' if stage=='duo' else 'Царёв   /   '
+        if stage=='witness':
+            labels=['До    /    На основе Царёва','После    /    Утюг из миссии с Каспером']
+            prefix='Утюг   /   '
+        elif stage=='duo':
+            labels=['Царёв','Утюг']
+            prefix=''
+        else:
+            labels=['ДО     /     Исходная сетка','ПОСЛЕ     /     '+edit]
+            prefix='Царёв   /   '
         draw.text((20,15),prefix+LABELS[name],font=font(30,True),fill='#f4f6f5')
         draw.text((board.width-20,25),'ПОСАДКА   35     /     '+title.upper(),font=font(15,True),
                   fill='#9daebb',anchor='rt')

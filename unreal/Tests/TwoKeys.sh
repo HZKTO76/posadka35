@@ -15,7 +15,9 @@ done
 "$out/StoryLens" "$@"
 "$out/StoryTraffic"
 "$out/StoryBrake" > "$out/brake.csv"
-"$out/Utyug" "$data/runtime" --export "$out/hero.rig"
+python3 Content/Python/Utug/UtugBake.py --out "$out/UtugData" > "$out/bake.json"
+python3 Tests/UtugSource.py "$out/UtugData"
+"$out/Utyug" "$data/runtime" --utug "$out/UtugData/runtime/utug.rig"
 if [[ ${RENDER:-0} != 1 ]]; then exit 0; fi
 
 for test in Hero Portrait; do
@@ -24,12 +26,13 @@ done
 for name in Tsarev Utyug; do
     folder="$out/$name"
     mkdir -p "$folder/runtime"
-    cp -R "$data/hero" "$folder/"
     cp "$data/runtime/hero.gait" "$folder/runtime/"
     if [[ $name == Tsarev ]]; then
+        cp -R "$data/hero" "$folder/"
         "$out/Portrait" "$data/runtime/hero.rig" "$folder/runtime/hero.rig"
     else
-        cp "$out/hero.rig" "$folder/runtime/"
+        cp -R "$out/UtugData/utug" "$folder/hero"
+        cp "$out/UtugData/runtime/utug.rig" "$folder/runtime/hero.rig"
     fi
     "$out/Hero" "$folder/runtime" --pose "$folder/idle.bin" idle .23
     blender -b --factory-startup -t 2 --python-exit-code 1 -P Tests/PortraitPreview.py -- \

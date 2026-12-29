@@ -117,10 +117,12 @@ def pack(name, part, closed=None, *, fit_lids=False):
     return raw, dict(vertices=n, triangles=len(tri), blink=len(keys))
 
 
-def textures(src, out, head, reference, garment, *, melange=False, ramen=False):
+def textures(src, out, head, reference, garment, *, melange=False, ramen=False, character='kasper'):
+    if character != 'kasper' and (not reference or melange or ramen):
+        raise ValueError('Custom garments require the Kasper profile')
     # Match the two UV charts and the lower neck band of the P35H material.
     def read(suffix):
-        with Image.open(src/('kasper'+suffix+'.webp')) as image:
+        with Image.open(src/(character+suffix+'.webp')) as image:
             return image.convert('RGBA')
     out.mkdir(exist_ok=True, parents=True)
     body = [read(key).convert('RGB') for key in ('c', 'n')]

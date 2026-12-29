@@ -115,29 +115,59 @@ $FleetKg = @{saray=1060; klassik=1030; klin=945; torp=970; partner=1090; granit=
 foreach ($Body in $FleetKg.Keys) {
     Assert-PosadkaBodyGrid "$Data\runtime\$Body.soft" $FleetKg[$Body]
 }
-foreach ($Name in @('body', 'body_n', 'face', 'face_n', 'face_r')) {
-    [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
+# Utug uses his own P35H and atlases with the shared hero.gait library.
+# Only the bake needs external Python. A complete data set is reusable offline.
+$CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
+function Initialize-PosadkaUtug {
+    $Inputs = @("$Data\runtime\utug.rig") + @($CharacterMaps | ForEach-Object { "$Data\utug\$_.png" })
+    $Missing = $Inputs | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }
+    if (-not $Missing) { return }
+    $Bake = Join-Path $PSScriptRoot 'Content\Python\Utug\UtugBake.py'
+    [void](Get-PosadkaInputSize $Bake)
+    Push-Location -LiteralPath $PSScriptRoot
+    try {
+        foreach ($Launcher in 'python', 'py', 'python3') {
+            $Python = Get-Command $Launcher -CommandType Application -ErrorAction SilentlyContinue
+            if (-not $Python) { continue }
+            $Options = @()
+            if ($Launcher -eq 'py') { $Options = @('-3') }
+            # UtugBake uses strict zip and reads the compressed WebP originals.
+            & $Python.Source @Options -c "import sys, numpy; from PIL import features; sys.exit(sys.version_info < (3, 10) or not features.check('webp'))"
+            if ($LASTEXITCODE -ne 0) { continue }
+            & $Python.Source @Options $Bake
+            if ($LASTEXITCODE -ne 0) { throw "UtugBake.py failed ($LASTEXITCODE)" }
+            return
+        }
+        throw 'UtugBake.py requires Python 3.10+ with NumPy and Pillow (WebP). Install with python -m pip install numpy Pillow.'
+    } finally { Pop-Location }
 }
-foreach ($Suffix in @('rig', 'gait')) {
-    $Path = "$Data\runtime\hero.$Suffix"
-    $Magic = if ($Suffix -eq 'rig') { 'P35H' } else { 'P35G' }
-    $HeroVersion = if ($Suffix -eq 'rig') { 2 } else { 1 }
-    $ExpectedCount = if ($Suffix -eq 'rig') { 7 } else { 25 }
-    [void](Get-PosadkaInputSize $Path)
+Initialize-PosadkaUtug
+foreach ($Name in $CharacterMaps) {
+    [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
+    [void](Get-PosadkaInputSize "$Data\utug\$Name.png")
+}
+foreach ($Name in 'hero.rig', 'hero.gait', 'utug.rig') {
+    $Path = "$Data\runtime\$Name"
+    $Rig = $Name.EndsWith('.rig')
+    $Magic = if ($Rig) { 'P35H' } else { 'P35G' }
+    $HeroVersion = if ($Rig) { 2 } else { 1 }
+    $ExpectedCount = if ($Rig) { 7 } else { 25 }
+    if ((Get-PosadkaInputSize $Path) -gt 32MB) { throw "Oversized character data: $Path" }
     $Reader = [IO.BinaryReader]::new([IO.File]::OpenRead((Convert-Path -LiteralPath $Path)))
     try {
         if ([Text.Encoding]::ASCII.GetString($Reader.ReadBytes(4)) -cne $Magic -or
             $Reader.ReadUInt32() -ne $HeroVersion -or $Reader.ReadUInt32() -ne $ExpectedCount) {
             throw "Invalid character data: $Path"
         }
-        if ($Suffix -eq 'rig') {
+        if ($Rig) {
             [void]$Reader.BaseStream.Seek(24, [IO.SeekOrigin]::Current)
             for ($i = 0; $i -lt 7; $i++) {
                 $Vertices = $Reader.ReadUInt32()
                 $Indices = $Reader.ReadUInt32()
                 $DeltaCount = $Reader.ReadUInt32()
                 if ($Vertices -lt 1 -or $Vertices -gt 160000 -or $Indices -lt 3 -or
-                    $Indices -gt 12*$Vertices -or $Indices % 3 -or $DeltaCount -gt $Vertices) {
+                    $Indices -gt 12*$Vertices -or $Indices % 3 -or $DeltaCount -gt $Vertices -or
+                    (($DeltaCount -gt 0) -ne ($i -in 1,2))) {
                     throw "Invalid character section $i in $Path"
                 }
                 $Bytes = 60*$Vertices + 4*$Indices + 28*$DeltaCount
@@ -490,6 +520,9 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_HERO_OK materials=5 textures=5\b' -Quiet)) {
         throw "Missing character materials. Inspect $Log"
     }
+    if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_UTUG_OK materials=5 textures=5\b' -Quiet)) {
+        throw "Missing Utug materials. Inspect $Log"
+    }
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_WEATHER_OK roads=3\b' -Quiet)) {
         throw "Road shader import failed. Inspect $Log"
     }
@@ -554,6 +587,10 @@ foreach ($Name in @("MI_$CarbonIndex", "MI_Crash_$CarbonIndex")) {
 }
 foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\M_$Kind.uasset")
+}
+foreach ($Name in $CharacterMaps) {
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\Textures\$Name.uasset")
 }
 Invoke-PosadkaImport 'meshes' "POSADKA_MESHES_OK $($Expected.Count)\b" @('-run=PosadkaBake')
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_fence_15.uasset")

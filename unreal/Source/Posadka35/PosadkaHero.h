@@ -23,6 +23,7 @@ protected:
     virtual void BeginPlay() override;
 
 private:
+    void RebuildAvatar();
     void UpdatePose(float Vertical,float Steer,bool bCreate);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
