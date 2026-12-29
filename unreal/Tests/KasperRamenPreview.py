@@ -15,9 +15,19 @@ cuff = ((.748, .725, 1.373), (.064, .317, 1.28), 69, 826, 590)
 back = ((-2.016, -.445, 1.356), (.05, 0., 1.261), 61, 740, 878)
 
 
+# Additional lenses keep both elbow and fingertips in frame, including
+# the newly relaxed fingers that extend below the original chest crop.
+forearm = ((1.294, -.721, 1.088), (.045, -.269, .981), 59, 702, 942)
+palm = ((.407, -.712, .829), (.119, -.345, .777), 55, 646, 884)
+other = ((.676, .704, .897), (.156, .340, .794), 66, 702, 900)
+lateral = ((.175, -1.793, 1.172), (.126, -.255, .995), 64, 722, 939)
+
+
 def render(args):
     preview.VIEWS = dict(torso=torso, print=print_view, bracelet=bracelet, plaid=plaid, cuff=cuff,
                          turn=turn, back=back, full=base['full'], night=torso, bay=torso)
+    if args.arms:
+        preview.VIEWS = dict(forearm=forearm, palm=palm, other=other, lateral=lateral)
     args.views = args.views or list(preview.VIEWS)
     lamps = dict.fromkeys(args.views, window)
     lamps.update(torso=day, night=night, bay=workshop)
@@ -30,6 +40,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for key in ('data', 'poses', 'out'):
         cli.add_argument(key, type=Path)
+    cli.add_argument('--arms', action='store_true')
     cli.add_argument('--views', nargs='+')
     cli.add_argument('--samples', type=int, default=20)
     render(cli.parse_args(sys.argv[sys.argv.index('--')+1:]))

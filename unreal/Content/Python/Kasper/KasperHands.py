@@ -24,7 +24,7 @@ def _wrist(body, p):
     p[band] = q[weld.ravel()]
 
 
-def fit(body):
+def fit(body, *, hanging=False):
     """Close the four fingers along an arc and oppose the thumb separately."""
     p = body['positions'].astype(np.float64)
     moved = (body['kind'] == 0) & (p[:, 1] < 1.07)
@@ -40,10 +40,23 @@ def fit(body):
     cs, sn = np.cos(.410), np.sin(.410)
     r, t = cs*dx-sn*dy, -sn*dx-cs*dy
     radius = .090-.009*ray**2+.006*ray
+    if hanging:
+        # Extend each ray along its original arc before the forearm roll.
+        # The shorter ring and little fingers retain a little more curl.
+        radius = .185+.008*sign+.019*ray-.02*ray**2
     bend = np.clip(t/radius, 0., 1.26)*_smooth(.783, .759, y)
     tail = t-radius*bend
     dr = (radius+r)*(np.cos(bend)-1.)-tail*np.sin(bend)
     dt = (radius+r)*np.sin(bend)-radius*bend+tail*(np.cos(bend)-1.)
+    if hanging:
+        # Open the metacarpophalangeal joint before twisting the hand.
+        # Blend through the proximal palm instead of rotating the already
+        # curled mesh around a line at a single world height.
+        extension = (.40-.012*sign)*_smooth(-.028, .014, t)*_smooth(.824, .783, y)
+        c, s = np.cos(extension), np.sin(extension)
+        cr, ct = r+dr, t+dt
+        dr += (c-1.)*cr+s*ct
+        dt += (c-1.)*ct-s*cr
     thumb = (_smooth(.343, .267, x)*_smooth(.863, .799, y)*
              _smooth(.760, .782, y)*_smooth(.032, .076, z-zmid))
     x = x+cs*dr-sn*dt+.004*thumb

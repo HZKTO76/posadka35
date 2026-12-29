@@ -7,6 +7,7 @@ import KasperBake
 import KasperBody
 import KasperBracelet
 import KasperGather
+import KasperHang
 import KasperHead
 import KasperSkin
 from KasperChainTest import _nearest
@@ -21,7 +22,7 @@ class BraceletTest(unittest.TestCase):
         head = KasperBake.portrait(KasperHead.decode(
             '../ppl/kasper_cine.json', dict(smileL=.16, smileR=.13)))
         raw = KasperBody.decode('../ppl/kasper.json', float(head['cut'][0]))
-        cls.body = KasperSkin.layout(KasperGather.fit(KasperBake.fit_clothes(raw, head)))
+        cls.body = KasperHang.fit(KasperSkin.layout(KasperGather.fit(KasperBake.fit_clothes(raw, head, standing=True))))
         for value in cls.body.values():
             value.flags.writeable = False
         cls.mesh = KasperBracelet.build(cls.body)
@@ -109,7 +110,7 @@ class BraceletTest(unittest.TestCase):
         camera = ((1.88, -.031, 1.56), (.112, .0, 1.236), 52, 830, 1010)
         xy = project(self.p, camera)
         self.assertTrue((self.p[:, 0] < -245.).all())
-        self.assertTrue(((xy > [100., 740.]) & (xy < [250., 820.])).all())
+        self.assertTrue(((xy > [80., 730.]) & (xy < [250., 820.])).all())
         print('Body clearance and largest per-bead gap upper bound mm', gap, max(distances))
 
 

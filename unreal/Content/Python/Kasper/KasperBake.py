@@ -192,7 +192,7 @@ def textures(src, out, head, reference, garment, *, melange=False, ramen=False):
         atlas.save(out/(name+'.png'))
 
 
-def fit_clothes(body, head):
+def fit_clothes(body, head, *, standing=False):
     import KasperStance
     import KasperCloth
     import KasperShoes
@@ -206,9 +206,18 @@ def fit_clothes(body, head):
     import KasperDrape
     body = KasperCloth.refine(KasperStance.fit(body))
     body = KasperShoes.fit(KasperTrousers.fit(body))
-    body = KasperHands.fit(KasperRelax.fit(body))
+    relaxed = KasperRelax.fit(body)
+    body = KasperHands.fit(relaxed)
     body = KasperDrape.fit(KasperShirt.fit(body))
-    return KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
+    body = KasperWrist.fit(KasperHem.fit(KasperCollar.fit(head, body)))
+    if standing:
+        # The sleeve and collar passes append geometry but preserve the
+        # original hand indices. Keep both shapes until the seating split.
+        fingers = KasperHands.fit(relaxed, hanging=True)
+        ids = np.flatnonzero((relaxed['kind'] == 0) & (relaxed['positions'][:, 1] < .795))
+        body['finger_ids'] = ids
+        body['finger_pose'] = fingers['positions'][ids]
+    return body
 
 
 def _contour(decoded):
@@ -298,7 +307,7 @@ def assemble(src, reference, *, melange=False, ramen=False):
     follicles = head
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
-        body = fit_clothes(body, head)
+        body = fit_clothes(body, head, standing=True)
         if melange or ramen:
             import KasperGather
             body = KasperGather.fit(body)
@@ -371,6 +380,11 @@ def assemble(src, reference, *, melange=False, ramen=False):
     clothed = body
     eyes = KasperEyes.build(head['eyes'])
     if not reference:
+        # Keep the original garment as the source for cotton/skin maps
+        # and for the independent sitting pose. Only the standing export
+        # uses the open fingers and the new forearm line.
+        import KasperHang
+        clothed = KasperHang.fit(body)
         import KasperExpression
         import KasperCurb
         import KasperSling
@@ -388,17 +402,17 @@ def assemble(src, reference, *, melange=False, ramen=False):
             specs['uv'][np.all(specs['colors'] == metal, axis=1), 0] = -1.
         if ramen:
             import KasperBracelet
-            details = merge([details, KasperBracelet.build(body)])
+            details = merge([details, KasperBracelet.build(clothed)])
             # Keep the yarn passes on their original charts. Separate the
             # four turns only when packing and printing the new body.
-            clothed = KasperRamen.layout(body)
+            clothed = KasperRamen.layout(clothed)
         elif melange:
             details = merge([details, chain])
         else:
             webbing = KasperSling.build(body)
             pouch, pull = KasperPouch.build(webbing)
             details = merge([details, chain, pull])
-            clothed = merge([body, webbing, pouch])
+            clothed = merge([clothed, webbing, pouch])
         # Resolve the very tight lip folds after grooming, in both outfits.
         import KasperLip
         head, lid = KasperLip.shade(head), KasperLip.shade(lid)
@@ -460,7 +474,7 @@ def bake(src, dest, reference=False, *, melange=False, seated=False, ramen=False
             garment = _write(src, root, False, True)
             if seated:
                 import KasperSeat
-                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack)
+                pose = KasperSeat.encode(garment, KasperSeat.fit(garment), pack, standing=True)
                 (root/'runtime/kasper_seated.pose').write_bytes(pose)
                 print('Kasper seated pose', len(pose), 'bytes', flush=True)
         if ramen:
