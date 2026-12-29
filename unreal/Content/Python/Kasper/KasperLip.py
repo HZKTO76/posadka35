@@ -135,3 +135,37 @@ def fit(head):
     normals = head['normals'].copy()
     normals[dirty[ids]] = result[ids[dirty[ids]]]
     return dict(head, positions=out[ids], normals=normals)
+
+
+def shade(head):
+    """Keep each normal inside the visible half-space of its incident faces.
+
+    At the lip corners the skin turns through almost 180 degrees. An
+    area-weighted mean there can face away from a tiny triangle even when
+    the triangle's average shading passes the winding test.
+    """
+    from itertools import combinations
+    p = head['positions'].astype(float)*1000.
+    tri = head['triangles']
+    a, b, c = p[tri].transpose(1, 0, 2)
+    faces = _unit(np.cross(b-a, c-a))
+    normals = head['normals'].copy()
+    opposed = np.sum(faces[:, None]*normals[tri], axis=2) <= 0.
+    x, y, z = p.T
+    corners = (abs(abs(x)-23.) < 6.) & (abs(y-1604.) < 7.) & (z > 141.)
+    for vertex in np.unique(tri[opposed & corners[tri]]):
+        ring = faces[(tri == vertex).any(1)]
+        # The smallest spherical cap covering the fan is supported by one,
+        # two or three face directions. Test their possible centres.
+        candidates = list(ring)
+        candidates.extend(a+b for a, b in combinations(ring, 2))
+        for a, b, c in combinations(ring, 3):
+            pole = np.cross(b-a, c-a)
+            candidates.extend((pole, -pole))
+        candidates = np.array(candidates)
+        units = _unit(candidates[np.linalg.norm(candidates, axis=1) > 1.e-10])
+        score = (units@ring.T).min(1)
+        if score.max() <= 0.:
+            raise ValueError('Folded lip corner needs a mesh correction')
+        normals[vertex] = units[score.argmax()]
+    return dict(head, normals=normals)

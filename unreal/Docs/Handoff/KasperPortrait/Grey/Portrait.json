@@ -1,0 +1,134 @@
+{
+  "before": {
+    "sections": {
+      "Body": {
+        "vertices": 59810,
+        "triangles": 113192
+      },
+      "Face": {
+        "vertices": 18322,
+        "triangles": 35776
+      },
+      "Lashes": {
+        "vertices": 4080,
+        "triangles": 2720
+      },
+      "Eyes": {
+        "vertices": 4898,
+        "triangles": 9648
+      },
+      "Hair": {
+        "vertices": 154984,
+        "triangles": 107338
+      },
+      "Teeth": {
+        "vertices": 14384,
+        "triangles": 26384
+      },
+      "Glasses": {
+        "vertices": 6894,
+        "triangles": 13720
+      }
+    },
+    "vertices": 263372,
+    "triangles": 308778,
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.00046813319851126935,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 12215054,
+    "p35h_bytes": 19809448,
+    "opposed_face_corners": 25,
+    "min_corner_dot": -0.7891312525081502
+  },
+  "after": {
+    "sections": {
+      "Body": {
+        "vertices": 59810,
+        "triangles": 113192
+      },
+      "Face": {
+        "vertices": 18322,
+        "triangles": 35776
+      },
+      "Lashes": {
+        "vertices": 4080,
+        "triangles": 2720
+      },
+      "Eyes": {
+        "vertices": 4898,
+        "triangles": 9648
+      },
+      "Hair": {
+        "vertices": 154984,
+        "triangles": 107338
+      },
+      "Teeth": {
+        "vertices": 14384,
+        "triangles": 26384
+      },
+      "Glasses": {
+        "vertices": 6894,
+        "triangles": 13720
+      }
+    },
+    "vertices": 263372,
+    "triangles": 308778,
+    "collapsed_uv": 0,
+    "seam_vertices": 96,
+    "seam_bilinear_byte_error": {
+      "face": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_n": {
+        "mean": 0.0,
+        "maximum": 0.0
+      },
+      "face_r": {
+        "mean": 0.00046813319851126935,
+        "maximum": 0.05661061406135559
+      }
+    },
+    "png_bytes": 12217461,
+    "p35h_bytes": 19809448,
+    "opposed_face_corners": 0,
+    "min_corner_dot": 0.0013111469780218432
+  },
+  "maps": {
+    "body": {
+      "changed_texels": 0,
+      "total_texels": 2544640
+    },
+    "body_n": {
+      "changed_texels": 0,
+      "total_texels": 2544640
+    },
+    "face": {
+      "changed_texels": 41187,
+      "total_texels": 8388608
+    },
+    "face_n": {
+      "changed_texels": 13424,
+      "total_texels": 8388608
+    },
+    "face_r": {
+      "changed_texels": 9675,
+      "total_texels": 2097152
+    }
+  },
+  "unchanged_geometry_and_pose": true,
+  "changed_normals": 11
+}

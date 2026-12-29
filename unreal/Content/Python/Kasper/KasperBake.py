@@ -168,7 +168,10 @@ def textures(src, out, head, reference, garment, *, melange=False):
                 atlas.paste(sub.resize(((i+1)*w//6-i*w//6, th)), (i*w//6, top+j*th))
     if not reference:
         import KasperComplexion
-        KasperComplexion.finish(head, list(sheets.values()))
+        # Both outfits share the face atlas. Paint in the original bind
+        # pose so that the lip pigment travels with the displaced UVs.
+        surface = dict(head, positions=head.get('complexion_positions', head['positions']))
+        KasperComplexion.finish(surface, list(sheets.values()))
     for name, atlas in sheets.items():
         atlas.save(out/(name+'.png'))
 
@@ -270,6 +273,10 @@ def assemble(src, reference, *, melange=False):
         # final facial surface. Retain the original expression blend.
         head, lid = KasperJaw.fit(head, melange), KasperJaw.fit(lid, melange)
         head, lid = KasperAperture.fit(head, lid)
+    bind = head
+    if not reference and not melange:
+        import KasperMidface
+        head, lid = KasperMidface.fit(head), KasperMidface.fit(lid)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = fit_clothes(body, head)
@@ -292,20 +299,27 @@ def assemble(src, reference, *, melange=False):
     if melange:
         import KasperWisps
         shade = KasperWisps.shade(head, shade)
+    elif not reference:
+        import KasperForelock
+        shade = KasperForelock.shade(head, shade)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
     fringe, blink = KasperGroom.lash_pair(head, lid)
     strands = []
     for group in ('scalp', 'brow', 'beard'):
-        layer = groom(head, group, reference)
+        layer = groom(bind if group == 'beard' else head, group, reference)
         if melange and group in ('scalp', 'beard'):
             import KasperTrim
             layer = KasperTrim.fit(head, group, layer)
             if group == 'scalp':
                 layer = KasperWisps.fit(head, layer)
+        elif not reference and group == 'scalp':
+            layer = KasperForelock.fit(head, layer)
         elif not reference and group == 'beard':
             import KasperTuft
-            layer = KasperTuft.fit(head, layer)
+            import KasperGoatee
+            layer = KasperGoatee.fit(bind, KasperTuft.fit(bind, layer))
+            layer = KasperMidface.carry(bind, head, layer)
         if not reference and group == 'brow':
             import KasperBrowFibres
             layer = KasperBrowFibres.fit(head, layer)
@@ -338,6 +352,9 @@ def assemble(src, reference, *, melange=False):
             pouch, pull = KasperPouch.build(webbing)
             details = merge([details, chain, pull])
             clothed = merge([body, webbing, pouch])
+        # Resolve the very tight lip folds after grooming, in both outfits.
+        import KasperLip
+        head, lid = KasperLip.shade(head), KasperLip.shade(lid)
     parts = [clothed, head, fringe, eyes, hair, details, specs]
     endpoints = {'Face': lid, 'Lashes': blink}
     raw = bytearray(struct.pack('<4sII', b'P35H', 2, len(parts)))
