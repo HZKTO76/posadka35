@@ -16,11 +16,18 @@ if ($Smoke.IsPresent -eq $Only) { throw 'Unexpected editor smoke mode.' }
 if ($Fault -eq 'import') { throw 'Fixture import failed' }
 '@ | Set-Content -LiteralPath (Join-Path $Tmp 'Prepare.ps1')
 @'
+param($Binary,$WorkingDirectory,$Arguments,$Log)
 if ($Only) { throw 'Unexpected packaged game launch.' }
+if ($Arguments -notmatch '\B-PosadkaStory\b' -or $Arguments -notmatch '\B-PosadkaSmoke\b') {
+    throw 'Missing packaged witness check'
+}
 if ($Fault -eq 'launch') { return 7 }
 if ($Fault -eq 'silent') { return 0 }
-if ($Fault -eq 'conflict') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK POSADKA_SMOKE_FAILED'); return 0 }
-[IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK')
+if ($Fault -eq 'pair') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK'); return 0 }
+if ($Fault -eq 'pairOnly') { [IO.File]::WriteAllText($Log, 'POSADKA_STORY_PAIR_OK'); return 0 }
+$Message = 'POSADKA_SMOKE_OK POSADKA_STORY_PAIR_OK'
+if ($Fault -eq 'conflict') { $Message += ' POSADKA_SMOKE_FAILED' }
+[IO.File]::WriteAllText($Log, $Message)
 return 0
 '@ | Set-Content -LiteralPath (Join-Path $Tmp 'Invoke-PosadkaProcess.ps1')
 @'
@@ -86,8 +93,10 @@ try {
     Test-Package $true '' 'Choose either' $true
     Test-Package $false launch 'smoke test failed' $true
     Test-Package $false silent 'smoke test failed' $true
+    Test-Package $false pair 'smoke test failed' $true
+    Test-Package $false pairOnly 'smoke test failed' $true
     Test-Package $false conflict 'smoke test failed' $true
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and ten failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and twelve failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)
