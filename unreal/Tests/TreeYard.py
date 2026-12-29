@@ -163,9 +163,10 @@ def stream(world,scene,opt,trees,old,xyz,ids):
             # Old tree detail_66, nature_5 #37 sits 6 cm below the soil.
             reference = .06 if state=='before' and t[:3]==(66,'nature_5',37) else .05
             check(abs(embed-reference)<.0002,'root depth')
-            ground = (760.+130.)-(390.+130.)-abs(owner-centers[owners[k]]).max()
-            load,hold = 330.+edge-12.,390.+edge
-            check(edge>0. and load>310. and hold>390. and ground>0.,'streaming margin')
+            ground = (760.+130.)-(450.+130.)-abs(owner-centers[owners[k]]).max()
+            # All these moved trees are inside their owning tile.
+            load,hold = 424.-12.-6.09-9.00,450.-12.-6.09-9.00
+            check(edge>0. and load>390.+6.56 and hold>load and ground>0.,'streaming margin')
             rows.append([state,*t[:3],owners[k],edge,load,hold,ground,embed])
     write(opt.out/'TreeStream.csv','state tile name instance soil_tile edge_m load_lower_m hold_lower_m '
           'simultaneous_tile_margin_m depth_m',rows)

@@ -2,6 +2,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaNorthMap.h"
 #include "PosadkaForest.h"
+#include "PosadkaForestRange.h"
 #include "PosadkaPorchChecks.h"
 #include "PosadkaStationLights.h"
 #include "PosadkaWheelMount.h"
@@ -593,21 +594,64 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         const FString Panels=Mesh==TEXT("detail_15") ? TEXT("fence_15") : TEXT("fence_34");
         if (!Place(Group->GetRootComponent(),Panels,false,Error)) return;
     }
-    const bool bNorth=Mesh==TEXT("detail_96");
+    UpdatePlants(Index,Group,Center,Center,false);
+}
+
+void APosadkaMode::UpdatePlants(int32 Index,AActor* Group,const FVector& Center,const FVector& Location,bool bTrees)
+{
+    const auto& Tile=Data->GetArrayField(TEXT("tiles"))[Index]->AsObject();
+    const bool bNorth=Tile->GetStringField(TEXT("deco"))==TEXT("detail_96");
+    const FVector D=Location-Center;
+    const double Gap=FMath::Max(FMath::Abs(D.X),FMath::Abs(D.Y))-PosadkaForestRange::Half;
     for (const auto& Element : Tile->GetArrayField(TEXT("foliage")))
     {
         const auto& Plants = Element->AsObject();
+        bool Trunk=false;
+        Plants->TryGetBoolField(TEXT("trunk"),Trunk);
+        if (Trunk!=bTrees) continue;
         const FString TreeName=Plants->GetStringField(TEXT("mesh"));
-        UStaticMesh* Tree = FindModel(TreeName);
         const int32 Species=TreeName.StartsWith(TEXT("nature_")) ? FCString::Atoi(*TreeName+7) : 0;
+        const auto& Items=Plants->GetArrayField(TEXT("instances"));
+        if (Trunk)
+        {
+            if (Species<PosadkaForestRange::First || Species>=PosadkaForestRange::First+PosadkaForestRange::Count)
+            {
+                Error=FString::Printf(TEXT("Неизвестный вид дерева %s"),*TreeName);
+                return;
+            }
+            const int32 Id=PosadkaForestRange::Key(Index,Species);
+            auto* Existing=TreeGroups.FindRef(Id);
+            const bool bLive=Existing!=nullptr;
+            bool bNeeded=PosadkaForestRange::InDetail(Gap,bLive);
+            if (!bNeeded && PosadkaForestRange::Wanted(D.X,D.Y,bLive))
+            {
+                // В дальнем кольце достаточно одного подходящего дерева.
+                // Загружается вся группа с прежним порядком экземпляров.
+                for (const auto& Item:Items)
+                {
+                    FVector P=ReadVector(Item->AsArray());
+                    if (PosadkaForest::Place(bNorth,Species,P.X,P.Y,P.Z) &&
+                        PosadkaForestRange::RootWanted(P.X-Location.X,P.Y-Location.Y,bLive))
+                    {
+                        bNeeded=true;
+                        break;
+                    }
+                }
+            }
+            if (Existing && !bNeeded)
+            {
+                TreeGroups.Remove(Id);
+                Existing->DestroyComponent();
+            }
+            if (bLive || !bNeeded) continue;
+        }
+        UStaticMesh* Tree = FindModel(TreeName);
         if (!Tree) { Error = TEXT("Не загружены модели деревьев"); return; }
         auto* Inst = NewObject<UInstancedStaticMeshComponent>(Group);
         Inst->SetMobility(EComponentMobility::Static);
         Inst->SetupAttachment(Group->GetRootComponent());
         Inst->SetStaticMesh(Tree);
         // У дерева только ствол участвует в столкновениях. Ветви и листья прозрачны для камеры.
-        bool Trunk=false;
-        Plants->TryGetBoolField(TEXT("trunk"),Trunk);
         Inst->SetCanEverAffectNavigation(false);
         Inst->SetGenerateOverlapEvents(false);
         Inst->SetCollisionEnabled(Trunk ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
@@ -618,7 +662,8 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         }
         Inst->SetCullDistances(31000, 39000);
         TArray<FTransform> Batch;
-        for (const auto& Item : Plants->GetArrayField(TEXT("instances")))
+        Batch.Reserve(Items.Num());
+        for (const auto& Item : Items)
         {
             const auto& Values = Item->AsArray();
             FVector Point=ReadVector(Values);
@@ -627,6 +672,7 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         }
         Inst->AddInstances(Batch, false, false, false);
         Inst->RegisterComponent();
+        if (Trunk) TreeGroups.Add(PosadkaForestRange::Key(Index,Species),Inst);
     }
 }
 
@@ -639,18 +685,42 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
     const auto& Tiles = Data->GetArrayField(TEXT("tiles"));
     for (int32 I = 0; I < Tiles.Num(); ++I)
     {
-        const FVector D = Location - ReadVector(Tiles[I]->AsObject()->GetArrayField(TEXT("center")));
+        const FVector Center=ReadVector(Tiles[I]->AsObject()->GetArrayField(TEXT("center")));
+        const FVector D=Location-Center;
+        const bool bInRange=PosadkaForestRange::Wanted(D.X,D.Y,true);
+        // Стволы принадлежат основной плитке. Очищаем ссылки до её удаления,
+        // в том числе при смене стартовой позиции и ракурса Shots.
+        if (!bInRange && ActiveTiles.Contains(I))
+        {
+            for (int32 K=0;K<PosadkaForestRange::Count;++K)
+            {
+                UInstancedStaticMeshComponent* Tree=nullptr;
+                if (TreeGroups.RemoveAndCopyValue(PosadkaForestRange::Key(I,PosadkaForestRange::First+K),Tree))
+                    Tree->DestroyComponent();
+            }
+        }
         const double Gap = FMath::Max(FMath::Abs(D.X), FMath::Abs(D.Y))-13000;
         for (int32 Layer = 0; Layer < 2; ++Layer)
         {
             auto& Loaded = Layer ? DetailTiles : ActiveTiles;
             const double Radius = Layer ? 33000 : 76000;
-            if (Gap < Radius && !Loaded.Contains(I)) BuildTile(I, Layer != 0);
+            if (Gap < Radius && !Loaded.Contains(I))
+            {
+                BuildTile(I, Layer != 0);
+                if (!Error.IsEmpty()) return;
+            }
             else if (Gap > Radius+6000 && Loaded.Contains(I))
             {
                 Loaded.FindChecked(I)->Destroy();
                 Loaded.Remove(I);
             }
+        }
+        if (bInRange)
+        {
+            AActor* Group=ActiveTiles.FindRef(I);
+            if (!Group) { Error=TEXT("Отсутствует основная плитка для деревьев"); return; }
+            UpdatePlants(I,Group,Center,Location,true);
+            if (!Error.IsEmpty()) return;
         }
     }
 }
@@ -1619,6 +1689,7 @@ void APosadkaMode::CheckWeather()
     const auto Original=Weather;
     const auto Geometry=ActiveTiles;
     const auto Decor=DetailTiles;
+    const auto Vegetation=TreeGroups;
     auto* Values=GetWorld()->GetParameterCollectionInstance(WeatherParams);
     const FVector Position=Car->GetActorLocation();
     for (const auto P : {Phase::Blue,Phase::Night,Phase::Dawn,Phase::Day})
@@ -1645,6 +1716,7 @@ void APosadkaMode::CheckWeather()
         if (!Values || !Values->GetScalarParameterValue(TEXT("RoadWetness"),Surface) ||
             !FMath::IsNearlyEqual(Surface,float(State.Wet)) ||
             !Geometry.OrderIndependentCompareEqual(ActiveTiles) || !Decor.OrderIndependentCompareEqual(DetailTiles) ||
+            !Vegetation.OrderIndependentCompareEqual(TreeGroups) ||
             !HeadLens || !RightLens || HeadLens==RightLens || !TailLens || !StreetGlass || bool(LensMask&1)!=State.Headlights ||
             (HeadLens->K2_GetScalarParameterValue(TEXT("Emission"))>0.f)!=(State.Headlights && Car->LampIntact(0)) ||
             (RightLens->K2_GetScalarParameterValue(TEXT("Emission"))>0.f)!=(State.Headlights && Car->LampIntact(1)) ||
@@ -1718,6 +1790,59 @@ void APosadkaMode::CheckWorld()
         Error=TEXT("Отсутствует таблица размещения деревьев либо изменён её размер");
         return;
     }
+    // В Smoke проверяем и владельца каждой группы, и обратную связь.
+    // Сверка указателей при смене погоды сама по себе не ловит потерю регистрации.
+    const auto CheckTrees=[this]()
+    {
+        if (!Error.IsEmpty()) return false;
+        const auto& Tiles=Data->GetArrayField(TEXT("tiles"));
+        int32 Registered=0;
+        for (const auto& Pair:ActiveTiles)
+        {
+            TInlineComponentArray<UInstancedStaticMeshComponent*> Components;
+            Pair.Value->GetComponents(Components);
+            Registered+=Components.Num();
+            const auto& Tile=Tiles[Pair.Key]->AsObject();
+            const bool bNorth=Tile->GetStringField(TEXT("deco"))==TEXT("detail_96");
+            for (const auto& Entry:Tile->GetArrayField(TEXT("foliage")))
+            {
+                const auto& Plants=Entry->AsObject();
+                if (!Plants->GetBoolField(TEXT("trunk"))) continue;
+                const FString TreeName=Plants->GetStringField(TEXT("mesh"));
+                const int32 Kind=FCString::Atoi(*TreeName+7);
+                const int32 Id=PosadkaForestRange::Key(Pair.Key,Kind);
+                auto* Inst=TreeGroups.FindRef(Id);
+                int32 Expected=0;
+                bool bRequired=DetailTiles.Contains(Pair.Key);
+                for (const auto& Item:Plants->GetArrayField(TEXT("instances")))
+                {
+                    FVector Root=ReadVector(Item->AsArray());
+                    if (!PosadkaForest::Place(bNorth,Kind,Root.X,Root.Y,Root.Z)) continue;
+                    ++Expected;
+                    if (FVector::DistSquared2D(LastStream,Root)<=FMath::Square(39000.0)) bRequired=true;
+                }
+                if (!Inst && !bRequired) continue;
+                if (!IsValid(Inst) || !Inst->IsRegistered() || !Components.Contains(Inst) ||
+                    Inst->GetOwner()!=Pair.Value || !Inst->GetStaticMesh() ||
+                    Inst->GetStaticMesh()!=FindModel(TreeName) || Inst->GetInstanceCount()!=Expected ||
+                    Inst->GetCollisionEnabled()!=ECollisionEnabled::QueryOnly ||
+                    Inst->GetCollisionObjectType()!=ECC_WorldStatic)
+                {
+                    Error=FString::Printf(TEXT("Нарушена загрузка деревьев %d, %s"),Pair.Key,*TreeName);
+                    return false;
+                }
+            }
+        }
+        if (Registered!=TreeGroups.Num())
+        {
+            Error=TEXT("Остались лишние компоненты деревьев или потеряна связь с плиткой");
+            return false;
+        }
+        return true;
+    };
+    const FVector ForestEye(-15000.,-65000.,45.); // 05_forest
+    Stream(ForestEye,true);
+    if (!CheckTrees()) return;
     // Молодёжная, конец дороги 151. Сначала опора на настоящей плитке,
     // затем объём кузова. Отсутствие коллизии всей улицы не означает успех.
     {
@@ -1725,7 +1850,7 @@ void APosadkaMode::CheckWorld()
         const FVector Along=FVector(-1240.,830.,0.).GetSafeNormal();
         const FVector Across(Along.Y,-Along.X,0.);
         Stream(End205,true);
-        if (!Error.IsEmpty()) return;
+        if (!CheckTrees()) return;
         // Проверяем позиции на зарегистрированных экземплярах после стриминга.
         // Коллизия у елей есть только на стволе, проход коробки не видит хвою.
         const auto VerifySpruce=[this](const PosadkaNorthRoad::SpruceMove& MoveTree)
@@ -1734,7 +1859,7 @@ void APosadkaMode::CheckWorld()
             const FVector OldRoot(MoveTree.OldX,MoveTree.OldY,MoveTree.OldZ);
             const FVector NewRoot(MoveTree.NewX,MoveTree.NewY,MoveTree.NewZ);
             int32 Matches=0;
-            for(const auto& Pair:DetailTiles)
+            for(const auto& Pair:ActiveTiles)
             {
                 TInlineComponentArray<UInstancedStaticMeshComponent*> Components;
                 Pair.Value->GetComponents(Components);
@@ -1832,6 +1957,8 @@ void APosadkaMode::CheckWorld()
             Last=Current;
         }
     }
+    Stream(ForestEye,true);
+    if (!CheckTrees()) return;
     // Вдоль каждого бывшего крыльца. От боковой грани коробки до
     // расчётной кромки дороги у центра проверки оставляем 25 см.
     for (const auto& Station:PosadkaPorchChecks::Checks)
@@ -1867,7 +1994,7 @@ void APosadkaMode::CheckWorld()
     {
         StartIndex = I;
         GoToStart();
-        if (!Error.IsEmpty()) return;
+        if (!CheckTrees()) return;
         if (Meadow->Population()<50 || Meadow->IsHidden())
         {
             Error=FString::Printf(TEXT("Нет придорожной растительности на старте %d"),I);

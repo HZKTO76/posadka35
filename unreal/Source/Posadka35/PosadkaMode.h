@@ -51,6 +51,7 @@ class UMaterialParameterCollection;
 class UMaterialInstanceDynamic;
 class UTexture2D;
 class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
 
 UCLASS()
@@ -168,6 +169,7 @@ private:
     void UpdateGauges();
     UPROPERTY() TMap<int32, AActor*> ActiveTiles;
     UPROPERTY() TMap<int32, AActor*> DetailTiles;
+    UPROPERTY() TMap<int32, UInstancedStaticMeshComponent*> TreeGroups;
 
     FTransform Saved;
     FVector LastStream = FVector::ZeroVector;
@@ -260,6 +262,7 @@ private:
     void TimeOfDay();
     void Stream(const FVector& Location, bool bForce);
     void BuildTile(int32 Index, bool bDetail);
+    void UpdatePlants(int32 Index, AActor* Group, const FVector& Center, const FVector& Location, bool bTrees);
     void GoToStart();
     void SelectCar(int32 Index);
     void Workshop();
