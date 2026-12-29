@@ -6,6 +6,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -27,6 +28,7 @@ class Body
     static constexpr int Nodes=7*5*20, Links=8363;
     static constexpr double GridStep=1./2200;
     double H=GridStep;
+    static constexpr double NoTear=std::numeric_limits<double>::max();
     struct Beam
     {
         // В файле индексы 16-битные. Решётка содержит 700 узлов и три оси.
@@ -35,7 +37,9 @@ class Body
         bool Broken=false;
         float K, L0, Yield, MaxRatio, Damping, Stop;
         double Length, Limit;
-        double Strength=0.;
+        // Только для точек сварки. До этой длины прочность не нужна.
+        double TearAt=NoTear;
+        void SetWeld() { TearAt=L0*(1.+1.65*Yield); }
     };
     struct Node
     {
@@ -72,38 +76,49 @@ class Body
     void Springs()
     {
         constexpr Vec Axes[]={{},{1,0,0},{0,1,0},{0,0,1}};
-        for (auto& B:Beams)
+        // В P35S соседние связи часто начинаются в одном узле. До смены
+        // узла копим его силу локально. Порядок сложения остаётся прежним
+        // и для несортированного файла. Петли A == B запрещены при загрузке.
+        for (std::size_t I=0;I<Beams.size();)
         {
-            if (B.Broken) continue;
-            Node& A=State[B.A];
-            Node& D=State[B.B];
-            const Vec Edge=P[B.B]-P[B.A];
-            const double Len=std::sqrt(Edge.Squared()+1e-12);
-            const double Rate=(D.Velocity-A.Velocity).Dot(Edge)/Len;
-            const double Cap=.4*B.K*B.Limit*B.Length;
-            const double Err=Len-B.Length;
-            const double Axial=B.K*Err+std::clamp(B.Damping*Rate,-Cap,Cap);
-            // Точечные сварные связи обшивки рвутся от растяжения. После
-            // смятия остаётся меньший запас прочности. Осевые лонжероны и
-            // связи клетки салона продолжают работать в пластическом режиме.
-            if (B.Strength>0. && Len>B.L0*(1.+1.65*B.Yield) &&
-                Axial>B.Strength*std::clamp(B.Length/B.L0,.55,1.))
+            const auto Id=Beams[I].A;
+            auto& A=State[Id];
+            const auto Start=P[Id],V=A.Velocity;
+            auto Net=A.Force;
+            do
             {
-                B.Broken=true;
-                ++Fractures;
-                continue;
-            }
-            Vec F=Edge*(Axial/Len);
-            if (B.Axis)
-            {
-                // Упор не даёт соседним слоям свободно пройти друг сквозь друга.
-                const Vec Axis=Axes[B.Axis];
-                const double Gap=.28*B.L0-Edge.Dot(Axis);
-                if (Gap>0) F=F-Axis*(B.Stop*Gap-260*std::min(0.,Rate));
-            }
-            A.Force=A.Force+F;
-            D.Force=D.Force-F;
-            Plastic(B,Len,Err,Rate);
+                auto& B=Beams[I++];
+                if (B.Broken) continue;
+                Node& D=State[B.B];
+                const Vec Edge=P[B.B]-Start;
+                const double Len=std::sqrt(Edge.Squared()+1e-12);
+                const double Rate=(D.Velocity-V).Dot(Edge)/Len;
+                const double Cap=.4*B.K*B.Limit*B.Length;
+                const double Err=Len-B.Length;
+                const double Axial=B.K*Err+std::clamp(B.Damping*Rate,-Cap,Cap);
+                // Точечные сварные связи обшивки рвутся от растяжения. После
+                // смятия остаётся меньший запас прочности. Осевые лонжероны и
+                // связи клетки салона продолжают работать в пластическом режиме.
+                if (Len>B.TearAt &&
+                    Axial>std::max(520.,1.04*B.K*B.L0*B.Yield)*std::clamp(B.Length/B.L0,.55,1.))
+                {
+                    B.Broken=true;
+                    ++Fractures;
+                    continue;
+                }
+                Vec F=Edge*(Axial/Len);
+                if (B.Axis)
+                {
+                    // Упор не даёт соседним слоям свободно пройти друг сквозь друга.
+                    const Vec Axis=Axes[B.Axis];
+                    const double Gap=.28*B.L0-(B.Axis==1 ? Edge.X:B.Axis==2 ? Edge.Y:Edge.Z);
+                    if (Gap>0) F=F-Axis*(B.Stop*Gap-260*std::min(0.,Rate));
+                }
+                Net=Net+F;
+                D.Force=D.Force-F;
+                Plastic(B,Len,Err,Rate);
+            } while (I<Beams.size() && Beams[I].A==Id);
+            A.Force=Net;
         }
     }
 
@@ -224,7 +239,7 @@ public:
             B.Axis=std::uint8_t(Axis);
             const Vec Mid=(Fresh.Origin[B.A]+Fresh.Origin[B.B])*.5;
             if (!B.Axis && (std::abs(Mid.Z)>1.38 || std::abs(Mid.X)>.65))
-                B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
+                B.SetWeld();
             const Vec Edge=Fresh.Origin[B.B]-Fresh.Origin[B.A];
             if (std::abs(std::sqrt(Edge.Squared())-B.L0)>.0001) return false;
             Stiffness[B.A]+=B.K;
@@ -259,7 +274,7 @@ public:
             B.K*=float(Factor);
             B.Damping*=float(Factor);
             B.Stop*=float(Factor);
-            if (B.Strength>0.) B.Strength=std::max(520.,1.04*B.K*B.L0*B.Yield);
+            if (B.TearAt!=NoTear) B.SetWeld();
         }
         Reset();
     }
