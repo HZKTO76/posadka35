@@ -586,6 +586,13 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
         }
     }
     if (!bDetail) return;
+    // Профлист раньше был частью декора без коллизии. Владелец, начало
+    // координат, время загрузки и выгрузки остаются общими с этой плиткой.
+    if (Mesh==TEXT("detail_15") || Mesh==TEXT("detail_34"))
+    {
+        const FString Panels=Mesh==TEXT("detail_15") ? TEXT("fence_15") : TEXT("fence_34");
+        if (!Place(Group->GetRootComponent(),Panels,false,Error)) return;
+    }
     const bool bNorth=Mesh==TEXT("detail_96");
     for (const auto& Element : Tile->GetArrayField(TEXT("foliage")))
     {
