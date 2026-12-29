@@ -72,6 +72,11 @@ def run(args, lighting=None):
             scene.world.color = (.105, .128, .16)
             pivot = Vector((.24, -.36, -.245) if specs else (0, 0, 0))
             hero_preview.place(tmp, pose, pivot, Matrix.Identity(3), (0, 0, 0, 0), obj)
+            if getattr(args, 'tear_film', False):
+                graph = bpy.data.objects['Eye'].data.materials[0].node_tree
+                bsdf = graph.nodes['Principled BSDF']
+                bsdf.inputs['IOR'].default_value = 1.336
+                report['eye_ior'] = bsdf.inputs['IOR'].default_value
             for name in ('Glasses', 'Teeth'):
                 part = bpy.data.objects.get(name)
                 if part is None:
@@ -121,4 +126,5 @@ if __name__ == '__main__':
         cli.add_argument(key, type=Path)
     cli.add_argument('--views', choices=VIEWS, nargs='+', default=list(VIEWS))
     cli.add_argument('--samples', type=int, default=32)
+    cli.add_argument('--tear-film', action='store_true', help='Use the current Kasper M_Eye finish')
     run(cli.parse_args(sys.argv[sys.argv.index('--')+1:]))
