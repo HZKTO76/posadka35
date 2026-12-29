@@ -484,7 +484,11 @@ if ((road.Heel && !lugVertex && PatchWeight > 0.) || splitRoad > 0.)
     // shoulder. Retain up to 0.06 mm of slope through the rubber and
     // exposed cut layers. Opposite wall and separate lugs stay put.
     float splitWall = .25*saturate(sign(LocalCM.y)*TearSide)*smoothstep(.2,.4,10.23*abs(road.N.y));
-    float support = lerp(1.,road.Trail ? splitWall : flatSupport,smoothstep(.65,1.,widest));
+    // On the uphill wall of a split R13 the inclined plane no longer
+    // supports the thin cut. Carry the free-wall slope into the bend.
+    float highSide = saturate(sign(road.N.y*LocalCM.y));
+    float roadSupport = max(flatSupport,highSide*splitRoad);
+    float support = lerp(1.,road.Trail ? splitWall : roadSupport,smoothstep(.65,1.,widest));
     // Without a road plane a torn road tyre still rests on its folded
     // wall. Keep the thin edges of the cut apart while contact fades.
     float load = road.Heel ? smoothstep(0.,.25,PatchWeight) : 0.;
@@ -772,15 +776,21 @@ float travelCM = floorCM-FlangeCM;
         // At full crush only 4.5 mm remain above the protected strip.
         // Limit strain and ease in from zero slope at the bead. Pulling
         // the entire 3 mm through this strip would invert the cut lips.
-        float folded = band;
+        // The folded shoulder can project onto the bead in a banked
+        // landing. Use its undeformed radius to keep the seated wire
+        // fixed while allowing the outside rubber to move closer in.
+        float allowanceCM = .20*smoothstep(.30,.60,radius-FlangeCM);
+        float clearance = reach-FlangeCM-.3+allowanceCM;
+        float spanCM = travelCM-.3+allowanceCM;
+        float folded = saturate(clearance/spanCM);
         float taper = 1.;
         if (road.Trail)
         {
             // Only the wide MT needs extra reach on its lower shoulder.
             // Blend half the bank depth over 3.5 mm above the bead.
             float camber = clamp(-(LocalCM.y+result.y)*road.N.y/max(.5,radial),0.,.3);
-            float shoulderBias = .5*camber*saturate((reach-FlangeCM-.3)/.35);
-            folded = saturate((reach-FlangeCM-.3+shoulderBias)/(travelCM-.3));
+            float shoulderBias = .5*camber*saturate(clearance/.35);
+            folded = saturate((clearance+shoulderBias)/spanCM);
             // Keep a radial slope through the thin exposed MT layers.
             // In a banked landing a flat lip can collapse in float32.
             float splitFace = saturate(sign(LocalCM.y)*TearSide)*smoothstep(.2,.4,10.23*abs(road.N.y));
