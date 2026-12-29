@@ -1,5 +1,5 @@
 """City-scale contacts of trunk triangles and tile loading bounds for PosadkaForest::Place.
-Run from unreal/ via python3 -B Tests/TreeStream.py after TreeMove.py and TreeYard.py.
+Run from unreal/ via python3 -B Tests/TreeStream.py after TreeMove.py, TreeYard.py and FenceBranches.py.
 Use model positions in metres, not camera positions. This is not a UE run.
 Map data © OpenStreetMap contributors, ODbL 1.0.
 """
@@ -75,10 +75,12 @@ def replay(world,opt,trees,old):
     roofs = positions(read_moves('TreeMoves.csv'))
     yard = positions(read_moves('YardMoves.csv'))
     check(len(roofs)==19 and len(yard)==13 and not (roofs.keys()&yard.keys()),'unexpected overlap')
-    requested = {**roofs,**yard}
+    branches = positions(read_moves('BranchMoves.csv'))
+    requested = {**roofs,**yard,**branches}
+    check(len(branches)==3,'missing three branch movements')
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==38 and len(ids)==len(requested)==32,'unexpected changes')
+    check(len(rows)==84922 and len(moved)==41 and len(ids)==len(requested)==35,'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
     roof_ids = [i for i in ids if trees[i][:3] in roofs]
     return applied,ids,roof_ids

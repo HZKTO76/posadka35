@@ -75,7 +75,12 @@ def main():
           'high_m after_hits',selected)
     print('matched',dict(zip(tags,counts)),'after 0, all remaining rows identical')
     # Verify integration separately; permit using the script on the parent revision.
-    runtime = list(resolved(list(catalog())))
+    # Recover the yard-stage mask before the three subsequent fence adjustments.
+    if 'PosadkaTreeFence' in Path('Source/Posadka35/PosadkaForest.h').read_text(encoding='utf-8'):
+        from FenceBranches import positions as fence_positions
+        _,runtime,_,_,_ = fence_positions()
+    else:
+        runtime = list(resolved(list(catalog())))
     locations = {(s.tile,'nature_'+str(s.species),s.index):[s.x,s.y,s.z] for s in runtime}
     positions = .01*np.array([locations[world['tiles'][j]['deco'] or f'tile_{j}',name,i]
                        for j,name,i,*_ in trees])
