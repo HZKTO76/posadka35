@@ -43,13 +43,13 @@ def catalog():
                     yield Tree(key,kind,i,*inst)
 
 
-def resolved(data,before_pitch=False):
+def resolved(data,before_pitch=False,before_walk=False):
     text = ''.join(f'{int(s.tile=="detail_96")} {s.species} {s.x} {s.y} {s.z}\n' for s in data)
     with tempfile.TemporaryDirectory() as folder:
         exe = Path(folder)/'ForestSites.exe'
         subprocess.run([os.environ.get('CXX','g++'),'-std=c++20','-O2','-Wall','-Wextra','-Werror',
                         '-Wshadow','-pedantic','-ISource/Posadka35','Tests/ForestSites.cpp','-o',exe],check=True)
-        lines = subprocess.check_output([exe]+(['--before-pitch'] if before_pitch else []),input=text,text=True).splitlines()
+        lines = subprocess.check_output([exe]+(['--before-pitch'] if before_pitch else ['--before-walk'] if before_walk else []),input=text,text=True).splitlines()
     prior = -1
     for line in lines:
         i,x,y,z = line.split()
@@ -127,11 +127,14 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--out',type=Path,default=Path('Saved/Forest'))
     cli.add_argument('--write',action='store_true',help='update the tracked source PNG')
-    cli.add_argument('--before-pitch',action='store_true',help='replay the previous 48 movements without the pitch filter')
+    prior=cli.add_mutually_exclusive_group()
+    prior.add_argument('--before-walk',action='store_true',help='replay pitch clearance before six path movements')
+    prior.add_argument('--before-pitch',action='store_true',help='replay the previous 48 movements without the pitch filter')
     args = cli.parse_args()
-    check(not (args.before_pitch and args.write),'cannot install the historical mask')
+    historical=args.before_pitch or args.before_walk
+    check(not (historical and args.write),'cannot install the historical mask')
     all_sites = list(catalog())
-    sites = list(resolved(all_sites,args.before_pitch))
+    sites = list(resolved(all_sites,args.before_pitch,args.before_walk))
     counts = collections.Counter(t.species for t in sites)
     dropped = {(t.tile,t.species,t.index) for t in all_sites}-{(t.tile,t.species,t.index) for t in sites}
     expected={('detail_96',6,0),('detail_96',8,63),('detail_96',9,80)}
@@ -150,8 +153,11 @@ def main():
     if args.write:
         ASSET.parent.mkdir(parents=True,exist_ok=True)
         ASSET.write_bytes(packed)
-    saved = packed if args.before_pitch else ASSET.read_bytes()
-    if args.before_pitch:
+    saved = packed if historical else ASSET.read_bytes()
+    if args.before_walk:
+        check(hashlib.sha256(raw).hexdigest()=='f0ade7cc27187d8fbde6c7b05538aa0ef9e95052dc9862ba1c2e67775870a04c',
+              'pre-walkway tree lookup changed')
+    elif args.before_pitch:
         check(hashlib.sha256(raw).hexdigest()=='f9aca2657135608cdd688e5bb55c2acdab4ddd4e755dc90532b2d21788db9ec6',
               'prior tree lookup changed')
     else:

@@ -152,7 +152,8 @@ for j,t in enumerate(tiles):
                 folder=spruces/['Near','Mid','Far'][np.sum(projected<thresholds)]
             plants.append([project_file(folder/(name+'.p35')),x,y,zz,yaw,scale,
                            live if opt.kubena else old,live,g['trunk'],fwd,j,int(i)])
-check(changed==42,'Review placement correction count')
+walk=abs(sites['detail_4','nature_6',2][0]+31.5163)<1.e-6
+check(changed==(48 if walk else 42),'Review placement correction count')
 trees=[p for p in plants if p[8]]
 extra=[p for p in trees if not p[6] and p[9]]
 summary=dict(thresholds_m=[428,424,450],road=road,index=opt.index,car=car.tolist(),eye=eye.tolist(),heading=heading.tolist(),

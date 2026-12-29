@@ -86,7 +86,7 @@ def compile_ground(dxc,body):
         return out.read_bytes()
 
 
-def resources():
+def resources(asset=ASSET):
     root = WORLD.parent.parent
     row = json.loads((root/'materials.json').read_bytes())[78]
     out = []
@@ -99,7 +99,7 @@ def resources():
             rgb = np.where(rgb<.04045,rgb/12.92,((rgb+.055)/1.055)**2.4)
         check(len(rgb)==512*512,key)
         out.append(rgb)
-    with Image.open(ASSET) as image:
+    with Image.open(asset) as image:
         rgba = np.asarray(image,np.float32).reshape(-1,4)
     rgba[:,2] += 256.*rgba[:,3]
     out.append(rgba[:,:3])
@@ -171,13 +171,14 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('dxc')
     cli.add_argument('folder',type=Path)
+    cli.add_argument('--historical-lookup',action='store_true',help='use the separately verified old lookup in folder')
     opt = cli.parse_args()
     with patch.dict(sys.modules,unreal=Mock()):
         body = runpy.run_path('Content/Python/make_materials.py')['GROUND']
     code = compile_ground(opt.dxc,body)
     parts = samples(opt.folder)
     total = sum(map(len,parts.values()))
-    textures = resources()
+    textures = resources(opt.folder/ASSET.name if opt.historical_lookup else ASSET)
     points = np.zeros((total*4+len(textures),7),dtype=np.float32)
     points[:,6] = 1.
     k = 0

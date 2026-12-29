@@ -28,18 +28,18 @@
 d=Saved/Pitch
 python3 -B Tests/PitchSurvey.py --out "$d"
 python3 -B Tests/ForestCells.py --before-pitch --out "$d/Before"
-python3 -B Tests/ForestCells.py --out "$d"
+python3 -B Tests/ForestCells.py --before-walk --out "$d"
 cp Saved/ShrubRun/{TreeMoves,YardMoves,BranchMoves,ShrubMoves}.csv "$d"
 cp Docs/Handoff/Kharovsk/Pitch/Before.csv "$d/Before/TreeResidual.csv"
 cp "$d"/*Moves.csv "$d/Before/"
 python3 -B Tests/RootSurvey.py --sites "$d/Before/Sites.csv" --out "$d" --end Saved/NorthEnd
-python3 -B Tests/TreeStream.py --out "$d" --end Saved/NorthEnd
+python3 -B Tests/TreeStream.py --before-walk --out "$d" --end Saved/NorthEnd
 g++ -std=c++20 -O2 Tests/Flora.cpp -o "$d/Flora"
 for flag in --json --before-pitch; do
   "$d/Flora" Content/PosadkaData/runtime/flora.bin "$flag" -531 -26 -590 -47 -590 -17 -472 -10 -472 -40 "$d/$flag.json"
 done
 python3 -B Tests/PitchCheck.py --out "$d"
-python3 -B Tests/ForestDispatch.py dxc "$d"
+python3 -B Tests/ForestDispatch.py dxc "$d" --historical-lookup
 ```
 
 Windows UE 5.6 после пересборки через Prepare.ps1 с -Smoke -Car vaz2114. На координатах X −530 м, Y −27 м проверить появление и выгрузку кустов, травы, опада и капсул при двух подъездах, смене LOD и перезапуске. Повторить [Shots](../../Shots.md). Проверка UE и RX 6600 остаётся открытой.

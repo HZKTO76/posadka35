@@ -3,6 +3,7 @@
 #pragma once
 
 #include "PosadkaPitch.h"
+#include "PosadkaWalk.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -178,7 +179,7 @@ public:
         return Ids;
     }
 
-    std::vector<Plant> Emit(int BlockId,bool KeepPitch=false) const
+    std::vector<Plant> Emit(int BlockId,bool KeepPitch=false,bool KeepWalk=false) const
     {
         if (BlockId<0 || BlockId>=Count()) return {};
         const auto& B=Blocks[BlockId];
@@ -191,6 +192,7 @@ public:
             const int X=B.X*Side+K%Side, Y=B.Y*Side+K/Side;
             const double WorldX=X+C[0]/256., WorldY=Y+C[1]/256.;
             if (!KeepPitch && PosadkaPitch::Inside(WorldX,WorldY)) continue;
+            if (!KeepWalk && PosadkaWalk::Inside(WorldX,WorldY)) continue;
             // В Three.js +x влево, +z вперёд. При отражении интервала [Y,Y+1)
             // индекс соответствующей клетки меняется на -Y-1.
             const int I=-Y-1, J=X;
