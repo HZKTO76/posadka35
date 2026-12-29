@@ -45,7 +45,7 @@ def movements(path,site):
     return selected
 
 
-def render_branches(render,manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells,metal):
+def render_branches(render,manifest,out,scene,obj,mats,stage,data,rows,lawn,roots,cells,metal,views=None):
     import bpy
     from mathutils import Vector
     from FencePreview import shader
@@ -70,6 +70,7 @@ def render_branches(render,manifest,out,scene,obj,mats,stage,data,rows,lawn,root
             'wide':(point(3.2,2.95,1.55),point(2.18,.015,1.05),34.),
             'tip':(point(2.47,.28,.922),point(2.198,.02,.835),65.),
         }
+    if views is not None:cameras=views
     def local(v):
         return ((np.array(v)-manifest['origin_m'])*[-1.,1.,1.]).tolist()
     fill=scene.objects['Inspection']
@@ -80,7 +81,7 @@ def render_branches(render,manifest,out,scene,obj,mats,stage,data,rows,lawn,root
         obj.data.lens=lens
         spacing.default_value=36./(manifest['width']*lens)
         distance=(Vector(p)-Vector(q)).length
-        needle=manifest['site']=='fence15'
+        needle=manifest['site']=='fence15' and views is None
         fill.location=Vector(p)+(distance*Vector((.08,.11,.20)) if needle else Vector((.22,.12,.45)))
         fill.rotation_euler=(Vector(q)-fill.location).to_track_quat('-Z','Y').to_euler()
         fill.data.size=.52*distance if needle else 1.5
@@ -125,7 +126,7 @@ def board(folder,path):
             if not np.allclose(roots[name],locations[i],rtol=0,atol=.00001):
                 raise ValueError('wrong spruce position')
         stages[stage]=dict(positions_m=roots,lookup=m.pop('lookup'))
-        if common and common!=m:raise ValueError('only the three trees and the forest lookup may change')
+        if common and common!=m:raise ValueError('only the selected spruces and the forest lookup may change')
         common=m
     if stages['Before']['lookup']==stages['After']['lookup']:
         raise ValueError('missing updated forest lookup')
