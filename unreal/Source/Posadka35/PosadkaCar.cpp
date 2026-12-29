@@ -205,6 +205,7 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
 
 void APosadkaCar::FitTyre(int32 Corner,bool bRefit)
 {
+    if (bRefit) FreeTime[Corner]=0.;
     const double Scale=PosadkaLineup::WheelScale(Variant);
     Drive.Tyres.RimScale=Scale;
     // У цельного заводского колеса после запекания есть отдельная
@@ -333,6 +334,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     ImpactAudio.Reset();
     bGrounded = false;
     for (bool& Patch:ContactPatch) Patch=false;
+    for (double& Seconds:FreeTime) Seconds=0.;
     for (int32 I=0;I<4;++I) if (TornWheel[I]) SetTornContact(I,false);
     // Выход пешком и посещение гаража не заправляют баллон.
     const double Remaining=Drive.Tank;
@@ -608,6 +610,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
                                 !Drive.Tyres.RimDesign[I/2] && !Drive.Tyres.Overturned;
         const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
               Centre - FVector(0, 0, Reach), StaticObjects, Params);
+        MissedFloor[I]=!Found;
         if (Found && Hit.ImpactNormal.Z<=.6)
             Wall[I]={Hit.ImpactNormal.X,Hit.ImpactNormal.Y,0.};
         else if (Found)
@@ -673,7 +676,14 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     Drive.Support(Ground,Points,WorldUp,Z);
     // Те же опоры с учётом отбоя, что и для сцепления и сопротивления.
     for (int32 I=0;I<4;++I)
+    {
         ContactPatch[I]=!Drive.Tyres.Overturned && Ground.Touch[I];
+        // Длительность разгрузки по шагам шасси. Только для отображения
+        // порванной покрышки, без влияния на опору, давление и сцепление.
+        const bool Free=!ContactPatch[I] && Drive.Tyres.Carcass[I].Tear>0. &&
+            !Drive.Tyres.Overturned && Drive.Tyres.Angle==0. && !Drive.Tyres.Bare(I);
+        FreeTime[I]=Free ? FMath::Min(.5,FreeTime[I]+PosadkaDrive::StepTime) : 0.;
+    }
     Params.bReturnFaceIndex=false;
     // Сечение стенки уступа между уже измеренными опорами, только при
     // резкой ступени. Дополнительный луч между опорами нужен только здесь.

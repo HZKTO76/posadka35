@@ -101,7 +101,9 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
         P.Rotation=Body*Hub.GetRotation();
         P.Location=Pos+Body.RotateVector(Hub.GetLocation());
         P.Scale={D.Tyres.RimScale,PosadkaLineup::WheelWidthScale(Id),D.Tyres.RimScale};
+        const int PreviousWrites=Surface.ReboundWrites;
         Car.SetTornContact(I,true);
+        Require(Surface.ReboundWrites==PreviousWrites+1,"missing or duplicate CPD27");
         const int Probes=World::Calls-Rays;
         const float w=Surface.CPD[4];
         const auto& tyre=D.Tyres;
@@ -156,7 +158,8 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
                  <<Up.X<<','<<Up.Y<<','<<Up.Z<<','<<Raw.X<<','<<Raw.Y<<','<<Raw.Z<<','
                  <<P.Scale.X<<','<<P.Scale.Y<<','<<PosadkaTyres::MaterialDrop(tyre,I)<<','<<tyre.Flange(I)<<','
                  <<bead.Shift<<','<<bead.Angle<<','<<bead.Arc<<','
-                 <<v[0]<<','<<v[1]<<','<<v[2]<<','<<v[3]<<','<<rim<<','<<lift<<','<<depth<<','<<Probes<<'\n';
+                 <<v[0]<<','<<v[1]<<','<<v[2]<<','<<v[3]<<','<<rim<<','<<lift<<','<<depth<<','<<Probes<<','
+                 <<(1.f-Surface.Rebound)*PosadkaTyres::MaterialDrop(tyre,I)<<','<<Surface.Rebound<<'\n';
     }
     Require(N && Missing && Resume && Loaded && Lost && Regained,"incomplete launch");
     D.Tyres.Restore();
@@ -166,7 +169,7 @@ static void Air(int Id,int Side,int Wet,int Hz,double grade,double cross)
 int main()
 {
     std::cout<<std::setprecision(17);
-    std::cout<<"id,side,wet,hz,grade,cross,tick,height,weight,rays,travel,support,x,y,z,ux,uy,uz,nx,ny,nz,scale,width,drop,flange,shift,angle,arc,c20,c21,c22,c23,reach,lift,depth,probes\n";
+    std::cout<<"id,side,wet,hz,grade,cross,tick,height,weight,rays,travel,support,x,y,z,ux,uy,uz,nx,ny,nz,scale,width,drop,flange,shift,angle,arc,c20,c21,c22,c23,reach,lift,depth,probes,visual_drop,rebound\n";
     for(int id:{3,17})for(int side:{-1,1})for(int wet:{0,1})
     {
         Geometry(id,side,wet);

@@ -14,11 +14,14 @@ struct FTransform
 struct UProceduralMeshComponent
 {
     FTransform Pose{};
+    float Rebound=0.f;
+    int ReboundWrites=0;
     std::array<float,5> CPD{};
     int Writes=0,LastIndex=INDEX_NONE;
     const FTransform& GetComponentTransform()const{return Pose;}
     void SetCustomPrimitiveDataFloat(int Index,float Value)
     {
+        if (Index==27) { Rebound=Value; ++ReboundWrites; return; }
         CPD.at(Index-20)=Value;
         LastIndex=Index;
         ++Writes;
@@ -52,7 +55,8 @@ struct APosadkaCar
     const World* GetWorld()const{return &Map;}
     bool ContactPatch[4]{},bInitialized=true,bParked=false;
     FPlane RimFloor[4]{};
-    double SupportDrop[4]{};
+    double SupportDrop[4]{},FreeTime[4]{};
+    bool MissedFloor[4]{};
     struct FTornState { bool bBare=false,bStamped=false,bHeel=false,bProjected=false; };
     FTornState TornState[4]{};
     UProceduralMeshComponent* TornWheel[4]{};

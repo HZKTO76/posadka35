@@ -11,27 +11,54 @@ inline float MaterialDrop(const Damage& Tyre,int I)
     return Tyre.Overturned || std::abs(Tyre.Angle)>1.2 ? 0.f : float(28.08*Tyre.Collapse(I));
 }
 
-// При отрыве сплющенный каркас развёрнут по вертикали. На уклоне
-// сначала дороги касается конец хорды, затем вся плоскость. В см сетки
-// проецируем диск, отсечённый хордой, на нормаль дороги в плоскости XZ.
+// Проекция круга, отсечённого хордой, на нормаль дороги в плоскости XZ.
+// Расстояние от ступицы в см сетки. Учитываем оба конца пятна контакта.
+inline double ChordExtent(double Drop,double X,double Z,double UpX,double UpZ,double Radial,double Vertical)
+{
+    constexpr double Radius=28.48;
+    const double Floor=Radius-Drop;
+    const double Cos=std::clamp((X*UpX+Z*UpZ)/(Radial*Vertical),-1.,1.);
+    const double Sin=std::abs(X*UpZ-Z*UpX)/(Radial*Vertical);
+    return Radius*Cos<=Floor ? Radius :
+        Floor*Cos+Sin*std::sqrt(Drop*(Radius+Floor));
+}
+
+// Возвращаем форму каркаса за время отбоя. Разрыв и сход борта остаются
+// на своих местах. Как в RadialResponse, приведённая масса колеса 32 кг.
+// Критически затухающий отклик от последнего нагруженного состояния.
+inline float ReboundFraction(float Drop,double Seconds,double Pressure,double Clearance)
+{
+    if (!(Drop>0.f && Seconds>0. && Clearance>0. && Pressure>=0. && Pressure<=1.)) return 0.f;
+    const double T=Seconds*std::sqrt(Casing::RadialStiffness(Pressure)/32.);
+    const double Gain=1.-(1.+T)*std::exp(-T);
+    return float(std::max(0.,std::min(Gain,Clearance/Drop)));
+}
+
+// До следующей опоры зазор измеряем от прежней хорды. При увеличении
+// радиуса на h проекция вырастает максимум на h. Оставляем запас 1 мм
+// для перехода к прежней осадке до первого касания.
+inline double FreeClearance(double Drop,double X,double Y,double Z,double UpX,double UpZ,double Height)
+{
+    const double Radial=std::hypot(X,Z),Vertical=std::hypot(UpX,UpZ);
+    if (!(Radial>.5 && Vertical>.5 && Drop>0. && Drop<28.48)) return 0.;
+    const double Extent=ChordExtent(Drop,X,Z,UpX,UpZ,Radial,Vertical);
+    return std::max(0.,(Height-10.23*std::abs(Y)-.1)/Radial-Extent);
+}
+
+// На уклоне сначала дороги касается конец хорды, затем вся плоскость.
 // В этом промежутке CPD24 плавно поворачивает ось. Подъём шины в Seat
 // остаётся выключенным, пока не достигнута плоскость рабочей опоры.
 inline double LandingWeight(double Weight,double Drop,double X,double Y,double Z,
                             double UpX,double UpZ,double Height)
 {
-    constexpr double Radius=28.48;
-    const double Floor=Radius-Drop;
+    const double Floor=28.48-Drop;
     const double Radial=std::hypot(X,Z);
     if (!(Radial>.5 && Weight>0.)) return 0.;
     const double Gap=Height-(Floor*Radial+10.23*std::abs(Y));
     if (Gap<0.) return Weight;
     const double Vertical=std::hypot(UpX,UpZ);
     if (!(Vertical>.5 && Drop>0. && Floor>0. && Gap<Radial*Drop)) return 0.;
-    const double Cos=std::clamp((X*UpX+Z*UpZ)/(Radial*Vertical),-1.,1.);
-    const double Sin=std::abs(X*UpZ-Z*UpX)/(Radial*Vertical);
-    const double Extent=Radius*Cos<=Floor ? Radius :
-        Floor*Cos+Sin*std::sqrt(Drop*(Radius+Floor));
-    const double Span=Radial*(Extent-Floor);
+    const double Span=Radial*(ChordExtent(Drop,X,Z,UpX,UpZ,Radial,Vertical)-Floor);
     // RoadContact.Axis достигает нормали при весе 0,25 на усиленной пятке.
     return Span>Gap ? std::min(Weight,.25*(1.-Gap/Span)) : 0.;
 }
