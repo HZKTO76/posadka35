@@ -62,7 +62,9 @@ def replay(cuts, guard, before, after, dxc, out):
     # The 20 micron casing snap at full MT cuts removes eight folds
     # under the old control shader. The current shader must still have zero.
     trail = tuple(len(load(cuts, 17, side)[1]) for side in (-1, 1))
-    old_trail = 40 if trail == (36940, 36718) else 48
+    # Paired radial strips change the facet count again. Require the exact
+    # count on the legacy shader and keep the zero-turn rule for the new one.
+    old_trail = {(36940, 36718): 40, (36192, 36235): 22}.get(trail, 48)
     if samara not in previous:
         raise ValueError(('unknown Samara reference meshes', samara))
     with ExitStack() as stack:
