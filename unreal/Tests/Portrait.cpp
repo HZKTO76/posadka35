@@ -1,6 +1,7 @@
 // Export a temporary P35H of the model after the same pass as FHeroData::Load.
 // The original source remains intact. Tests/Hero.cpp poses both versions.
 #include "../Source/Posadka35/PosadkaPortrait.h"
+#include "../Source/Posadka35/PosadkaScalp.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -46,6 +47,9 @@ static Bytes WriteModel(const Model& M)
 
 int main(int Argc,char** Argv)
 {
+    if(Argc<3 || Argc>5) return 2;
+    const bool FaceOnly=std::string(Argv[Argc-1])=="--face";
+    if(FaceOnly) --Argc;
     if(Argc!=3 && Argc!=4) return 2;
     const fs::path Source=Argv[1],Dest=Argv[2];
     Check(fs::weakly_canonical(Source)!=fs::weakly_canonical(Dest));
@@ -55,7 +59,9 @@ int main(int Argc,char** Argv)
     Check(WriteModel(Base)==BytesIn);
     auto Modified=Base;
     Check(PosadkaPortrait::Fit(Modified));
+    if(!FaceOnly) Check(PosadkaScalp::Fit(Modified));
     const auto Output=WriteModel(Modified);
+    if(!FaceOnly) Check(!PosadkaScalp::Fit(Modified) && WriteModel(Modified)==Output);
     Check(!PosadkaPortrait::Fit(Modified) && WriteModel(Modified)==Output);
     Check(Modified.Load(Output.data(),Output.size()));
     Check(WriteModel(Modified)==Output);
@@ -85,7 +91,7 @@ int main(int Argc,char** Argv)
             Check(A.Blink[I].Id==B.Blink[I].Id);
             if(std::memcmp(&A.Blink[I],&B.Blink[I],sizeof(BlinkKey))) ++Keys;
         }
-        if(L!=Face && L!=Lashes) Check(!Moved && !Keys);
+        if(L!=Face && L!=Lashes && (L!=Hair || FaceOnly)) Check(!Moved && !Keys);
         std::cout<<"layer "<<L<<" vertices "<<B.Rest.size()<<" changed "<<Moved<<" keys "<<Keys
                  <<" faces "<<A.Index.size()/3<<" -> "<<B.Index.size()/3<<'\n';
     }
@@ -107,6 +113,7 @@ int main(int Argc,char** Argv)
         Modified=Base;
         const auto Begin=Clock::now();
         Check(PosadkaPortrait::Fit(Modified));
+        if(!FaceOnly) Check(PosadkaScalp::Fit(Modified));
         T=std::chrono::duration<double,std::milli>(Clock::now()-Begin).count();
     }
     std::sort(Times.begin(),Times.end());

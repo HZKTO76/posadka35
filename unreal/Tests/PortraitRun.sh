@@ -19,7 +19,7 @@ for grid in 10 20; do
     "$d/Eyelids" "$src" --fit >"$d/fit$suffix.csv"
 done
 python3 Tests/EyelidPlot.py "$d"
-for state in Before Face; do
+for state in Before Face Hair; do
     root=$d/$state
     mkdir -p "$root"
     if [[ $state == Before ]]; then
@@ -30,7 +30,9 @@ for state in Before Face; do
         cp "$c"/hero/*.png "$data/hero"
         cp "$c/runtime/hero.gait" "$data/runtime"
         cp "$c/meshes/saray_steering.p35" "$data/meshes"
-        "$d/Portrait" "$src" "$data/runtime/hero.rig"
+        opts=()
+        if [[ $state == Face ]]; then opts=(--face); fi
+        "$d/Portrait" "$src" "$data/runtime/hero.rig" "${opts[@]}"
     fi
     r=$data/runtime
     "$d/Hero" "$r"
@@ -41,10 +43,16 @@ for state in Before Face; do
     "$d/Hero" "$r" --pose "$root/car.bin" car .23
     "$d/Hero" "$r" --pose "$root/blink.bin" idle 2.89
     if [[ ${RENDER:-0} == 1 ]]; then
-        blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/PortraitPreview.py -- "$data" "$root" "$d/Views/$state"
+        render=(blender -b --factory-startup -t 4 --python-exit-code 1 -P Tests/PortraitPreview.py -- "$data" "$root")
+        if [[ $state != Hair ]]; then "${render[@]}" "$d/Views/$state"; fi
+        if [[ $state != Before ]]; then
+            "${render[@]}" "$d/Views/${state}Scalp" --views front angle side temple fringe full driver
+        fi
     fi
 done
+python3 Tests/Scalp.py "$d/Face/runtime/hero.rig" "$d/Hair/runtime/hero.rig" --out "$d/Scalp.csv"
 python3 Tests/PortraitCheck.py "$src" "$d/Face/runtime/hero.rig" "$d/Face.csv"
 if [[ ${RENDER:-0} == 1 ]]; then
+    python3 Tests/PortraitBoard.py "$d/Views/FaceScalp" "$d/Views/HairScalp" "$d/ScalpPairs" hair
     python3 Tests/PortraitBoard.py "$d/Views/Before" "$d/Views/Face" "$d/Pairs" face
 fi
