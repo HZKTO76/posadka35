@@ -28,6 +28,14 @@ public:
     UPROPERTY(EditAnywhere, Category="Portrait")
     bool bGlasses = false;
 
+    // Optional portrait fixation point, in local Unreal centimetres.
+    // Defaults to the lens position of the aligned red-shirt comparison.
+    UPROPERTY(EditAnywhere, Category="Portrait")
+    bool bUseGazeTarget = false;
+
+    UPROPERTY(EditAnywhere, Category="Portrait", meta=(EditCondition="bUseGazeTarget", MakeEditWidget="true"))
+    FVector LocalGazeTarget = FVector(105.0,4.02,170.8);
+
 protected:
     virtual void BeginPlay() override;
 
