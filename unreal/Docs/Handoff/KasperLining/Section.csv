@@ -1,0 +1,11 @@
+surface_a,surface_b,before,after
+skin,skin,0,0
+skin,lining,0,0
+skin,teeth,0,0
+skin,tongue,0,0
+lining,lining,0,0
+lining,teeth,121,0
+lining,tongue,108,0
+teeth,teeth,2993,2993
+teeth,tongue,401,401
+tongue,tongue,0,0

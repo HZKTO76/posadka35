@@ -188,9 +188,10 @@ def _contact(head, closed):
     import KasperCorner
     import KasperEar
     import KasperLip
+    import KasperLining
     import KasperSeal
     corrected = KasperSeal.fit(head) if closed else KasperCorner.fit(head)
-    return KasperLip.fit(KasperEar.fit(corrected))
+    return KasperLining.fit(KasperLip.fit(KasperEar.fit(corrected)))
 
 
 def portrait(decoded):

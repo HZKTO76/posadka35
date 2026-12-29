@@ -18,6 +18,9 @@ def build(head):
     # Keep the side planes of the cheeks, excluding interior or undercut
     # surfaces, the goatee, lip margins and the lower contact with the shirt.
     density = area*weight*_smooth(.34, .68, cross[:, 2]/(area*2))
+    # The back of the oral chart may face forward behind the cheek.
+    # Its shape must never seed follicles or change exterior sampling.
+    density[(head['source_uv'][f, 1] > .86).any(1)] = 0.
     rng = np.random.default_rng(3544)
     number = 2190
     ids = rng.choice(len(area), number, p=density/density.sum())

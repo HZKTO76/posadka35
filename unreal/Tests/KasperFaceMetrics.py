@@ -53,6 +53,17 @@ def measure(folder, face, ids):
                 png_bytes=sum(p.stat().st_size for p in (folder/'kasper').glob('*.png')))
 
 
+def _guides(v, t):
+    # The end of Hair may contain a variable number of independently
+    # sampled single-triangle stubble tips. They have no persistent IDs.
+    count = np.bincount(t.ravel(), minlength=len(v))
+    last = np.flatnonzero((count[t] > 1).any(axis=1))[-1]+1
+    size = int(t[:last].max())+1
+    if not np.array_equal(t[last:].ravel(), np.arange(size, len(v))):
+        raise ValueError('Unexpected Kasper stubble topology')
+    return v[:size], t[:last], int(len(t)-last)
+
+
 def report(before, after):
     prev, new = packed(before), packed(after)
     ids = KasperHead.decode('../ppl/kasper_cine.json', {})['source_vertex']
@@ -63,9 +74,9 @@ def report(before, after):
         a, t = prev[name]
         b, u = new[name]
         if name == 'Hair':
-            if not np.array_equal(t, u[:len(t)]):
-                raise ValueError('Hair triangle order changed')
-            b, u = b[:len(a)], u[:len(t)]
+            a, t, old_count = _guides(a, t)
+            b, u, new_count = _guides(b, u)
+            data['stubble_triangles'] = dict(before=old_count, after=new_count)
         if (not np.array_equal(t, u) or not np.array_equal(a['joints'], b['joints'])
                 or not np.array_equal(a['weights'], b['weights'])):
             raise ValueError('Unexpected topology or skin change in '+name)
