@@ -89,7 +89,7 @@ inline bool Fit(PosadkaRig::Model& Model)
             if(Shift>0)
             {
                 const float Blend=std::clamp((-.001f-Key.P.Y)/.0025f,0.f,1.f);
-                const Vec Move=(Positive ? Vec{0,-.00006f,.00005f} : Vec{0,-.00057f,.00076f})*Blend;
+                const Vec Move=(Positive ? Vec{0,-.00009f,.00007f} : Vec{0,-.00057f,.00076f})*Blend;
                 Key.P=Key.P+Move*Shift;
                 // Inverse transpose of I + Move * Gradient^T.
                 const Vec N=Vertex.N+Key.N;

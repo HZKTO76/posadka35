@@ -24,15 +24,15 @@ inline Vec Cross(Vec A,Vec B)
 inline Vec Recess(Vec P)
 {
     const float X=std::abs(P.X);
-    const float W=Ramp(1603,1613,P.Y)*Ramp(1638,1628,P.Y)*Ramp(124,139,P.Z)*
+    const float W=Ramp(1609,1616,P.Y)*Ramp(1638,1628,P.Y)*Ramp(124,139,P.Z)*
                   Ramp(175,160,P.Z)*Ramp(2,13,X)*Ramp(31,22,X);
-    return Vec{P.X>0 ? -2.15f : 2.15f,0,-2.15f}*W;
+    return Vec{P.X>0 ? -2.1f : 2.1f,0,-1.65f}*W;
 }
 
 inline void Lining(Vec& Position,Vec& N,Vec* T)
 {
     const auto P=Position*1000;
-    if(P.Y<1602 || P.Y>1639 || P.Z<123 || P.Z>176 || std::abs(P.X)>32) return;
+    if(P.Y<1608 || P.Y>1639 || P.Z<123 || P.Z>176 || std::abs(P.X)>32) return;
     const auto Column=[&](Vec A)
     {
         constexpr float H=.05f;
@@ -49,7 +49,7 @@ inline void RecessMouth(PosadkaRig::Section& Face)
     for(auto& Key:Face.Blink)
     {
         const auto& V=Face.Rest[Key.Id];
-        if(V.V<.81f || V.P.Y<1.602f || V.P.Y>1.639f || V.P.Z<.123f || std::abs(V.P.X)>.032f)
+        if(V.V<.81f || V.P.Y<1.608f || V.P.Y>1.639f || V.P.Z<.123f || std::abs(V.P.X)>.032f)
             continue;
         Vec P=V.P,N=V.N,End=P+Key.P,Closed=N+Key.N;
         Lining(P,N,nullptr);
