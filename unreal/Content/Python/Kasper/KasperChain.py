@@ -108,7 +108,7 @@ def _links(path, slopes):
     # an even count so the last pair closes like every other pair.
     p = np.vstack((path, path[0]))
     arc = np.r_[0., np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-    count = 2*round(arc[-1]/12.5)
+    count = 2*round(arc[-1]/12.75)
     pitch = arc[-1]/count
     if not 92 <= count <= 118:
         raise ValueError('Kasper necklace outside fit range')

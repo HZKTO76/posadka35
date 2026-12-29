@@ -134,3 +134,40 @@ def jersey(color, normal):
     n /= np.maximum(.001, np.linalg.norm(n, axis=2, keepdims=True))
     return (Image.fromarray(np.clip(np.rint(rgb), 0, 255).astype('u1')),
             Image.fromarray(np.clip(np.rint(127.5*(n+1)), 0, 255).astype('u1')))
+
+
+def chart_positions(body, faces, box):
+    """Rasterize interpolated P35H coordinates at texel centres in one atlas region."""
+    x0, y0, x1, y1 = box
+    uv = body['uv']*(2240, 1136)-(x0+.5, y0+.5)
+    xyz = np.zeros((y1-y0, x1-x0, 3), dtype='f4')
+    # Limit temporary buffers while processing many small UV triangles.
+    for offset in range(0, len(faces), 4096):
+        f = faces[offset:offset+4096]
+        points = uv[f]
+        lo = np.ceil(points.min(1)).astype(int)
+        hi = np.floor(points.max(1)).astype(int)
+        if (lo < 0).any() or (hi >= (x1-x0, y1-y0)).any():
+            raise ValueError('Garment outside atlas region')
+        w, h = (hi-lo+1).T
+        count = w*h
+        if count.sum() > 2000000:
+            raise ValueError('Oversized UV triangles')
+        ids = np.repeat(np.arange(len(f)), count)
+        local = np.arange(len(ids))-(np.cumsum(count)-count)[ids]
+        col = lo[ids, 0]+local%w[ids]
+        row = lo[ids, 1]+local//w[ids]
+        a, b, c = points.transpose(1, 0, 2)
+        e, g = b-a, c-a
+        det = e[:, 0]*g[:, 1]-e[:, 1]*g[:, 0]
+        if np.any(abs(det) < 1.e-9):
+            raise ValueError('Collapsed garment UV')
+        x = col-a[ids, 0]
+        y = row-a[ids, 1]
+        u = (x*g[ids, 1]-y*g[ids, 0])/det[ids]
+        v = (y*e[ids, 0]-x*e[ids, 1])/det[ids]
+        live = (u >= 0.) & (v >= 0.) & (u+v <= 1.)
+        weights = np.column_stack((1-u[live]-v[live], u[live], v[live]))
+        p = body['positions'][f[ids[live]]]
+        xyz[row[live], col[live]] = (weights[:, None, :]@p)[:, 0]
+    return xyz

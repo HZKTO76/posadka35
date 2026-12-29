@@ -36,6 +36,10 @@ def report(left, right, out, fit=None):
         labels = dict(legs='Брюки', belt='Пояс спереди', seat='Посадка сзади',
                       shoes='Обувь', heels='Пятки', standing='В полный рост')
         captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Брюки и обувь')
+    elif fit == 'upper':
+        labels = dict(figure='Силуэт', turn='Три четверти', chest='Плечи и горловина',
+                      collar='Воротник и цепочка', cuff='Рукав', grip='Кисть', standing='В полный рост')
+        captions = ('ДО     /     191fa71', 'ПОСЛЕ     /     Стойка и одежда')
     captures = [p.with_name(p.name+'Frames') for p in (left, right)]
     a, b = [verify(data, frames) for data, frames in zip((left, right), captures)]
     check(a['bake']['inputs'] == b['bake']['inputs'], 'source files')
@@ -72,5 +76,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for k in ('left', 'right', 'out'):
         parser.add_argument(k, type=Path)
-    parser.add_argument('--fit', choices=['lower'])
+    parser.add_argument('--fit', choices=['lower', 'upper'])
     report(**vars(parser.parse_args()))
