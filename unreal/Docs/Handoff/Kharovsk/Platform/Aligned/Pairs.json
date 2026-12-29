@@ -1,0 +1,97 @@
+{
+  "source": "Posadka35 P35M, Blender Cycles 4.3.2",
+  "origin_m": [
+    417.5392370327853,
+    325.2302861914561,
+    0.0
+  ],
+  "basis": [
+    [
+      -0.9879397270013122,
+      -0.15483893506664503,
+      0.0
+    ],
+    [
+      -0.15483893506664503,
+      0.9879397270013122,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_component": "Blender XYZ metres, 36 mm sensor",
+  "views": {
+    "facade": {
+      "eye": [
+        -34.92047729888825,
+        -6.3088301783325775,
+        2.3
+      ],
+      "target": [
+        -34.28562867533691,
+        -5.5390563488651825,
+        2.3664490529809643
+      ],
+      "lens_mm": 34.7973693652452,
+      "ortho_width_m": 0.0,
+      "basis": [
+        [
+          0.7721960487666164,
+          -0.026086154262206236,
+          -0.6348486235513423
+        ],
+        [
+          -0.63503951339258,
+          -0.06459928712622288,
+          -0.7697738294673955
+        ],
+        [
+          -0.02093032965198483,
+          0.9975702705366636,
+          -0.06644905298096468
+        ]
+      ],
+      "height": 580,
+      "before_rgb": "1cfd3a93bd31b92145f032d76d62efdd495e76663bb9f4dcee9171aa3dec4be4",
+      "after_rgb": "8ee5019b87fd641222d1407ac2549b428d09f2a04baa0f793b4f25762793bc4b"
+    }
+  },
+  "triangles": 247448,
+  "grass_limit_m": 0,
+  "tree_limit_m": 95.0,
+  "width": 1096,
+  "samples": 48,
+  "seed": 205,
+  "sky": "Nishita 39 degrees, rotation 217, strength 0.39",
+  "sun": [
+    -0.62,
+    0.83,
+    -0.95
+  ],
+  "sun_strength": 3.4,
+  "color_transform": "AgX Medium High Contrast",
+  "ev": -0.22,
+  "before": {
+    "city_39": {
+      "sha256": "8084fc95cd307bb4bec4253a7943b699a734fb56619294d1e95ca9cd392ddb21",
+      "instances": 1,
+      "triangles": 22369
+    }
+  },
+  "after": {
+    "city_39": {
+      "sha256": "72d009cb9716872ff84b870ec9bffd052f20987a3b57b17476870a725a2205ee",
+      "instances": 1,
+      "triangles": 24989,
+      "platform_maps": {
+        "Base": "466e0e663af5e1f255e4ebd610b0d960dc8ef59942bef96560cf6215307373cb",
+        "Normal": "11dba5e4ddd8887233c535e34f87e95633a0dfd99573f936fb76f6b9d37a498d",
+        "Runs": "95214f31a46d20148dedbfa67ebe52741617676df81c92ff2399d5dace3867bd"
+      }
+    }
+  },
+  "triangles_after": 250068
+}
