@@ -1,0 +1,39 @@
+30 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+60 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+120 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+starts=5 connected_nodes=725/774 connected_segments=793/839
+30 Hz: hold 14 frames, timeout 78 frames
+60 Hz: hold 27 frames, timeout 156 frames
+120 Hz: hold 54 frames, timeout 312 frames
+shot,hz,peak_cm_s,peak_deg_s,max_edge
+0,30,39.0709,2.69444,0.799323
+0,60,39.0763,2.69446,0.799323
+0,120,39.0777,2.69455,0.799323
+1,30,22.1018,6.00797,0.857113
+1,60,22.1049,6.00826,0.857113
+1,120,22.1057,6.00833,0.857113
+2,30,16.774,2.68375,0.69399
+2,60,16.7763,2.68386,0.69399
+2,120,16.7769,2.6839,0.69399
+3,30,21.4461,5.99453,0.702602
+3,60,21.4491,5.99525,0.702602
+3,120,21.4499,5.9954,0.702602
+30 Hz wet=0 companion clear, pursuit target unchanged
+60 Hz wet=0 companion clear, pursuit target unchanged
+120 Hz wet=0 companion clear, pursuit target unchanged
+30 Hz wet=1 companion clear, pursuit target unchanged
+60 Hz wet=1 companion clear, pursuit target unchanged
+120 Hz wet=1 companion clear, pursuit target unchanged
+30 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+30 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+Utug sources match: 18322 face vertices, 16782 suit/body vertices, both suit maps
+eye_spacing_mm=60.9147 layer_0_vertices=16782 face_changed=18242 layer_1_vertices=18322 layer_4_vertices=143328
+Face blink_turns=0 max_mm2=0
+Lashes blink_turns=0 max_mm2=0
+scalp_ribbons=13441 brow=2500 beard=5200
+scalp_crossings=0 reversed=0
+OK blink=33 poses=7
