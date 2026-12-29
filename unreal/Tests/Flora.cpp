@@ -91,7 +91,7 @@ static void Synthetic()
     }
 }
 
-static Field Read(const char* Path,bool KeepStream=false)
+static Field Read(const char* Path,bool KeepStream=false,bool KeepSquare=false)
 {
     std::ifstream In(Path,std::ios::binary|std::ios::ate);
     const std::streamoff Size=In.tellg();
@@ -99,7 +99,7 @@ static Field Read(const char* Path,bool KeepStream=false)
     In.seekg(0);
     Bytes Data(static_cast<std::size_t>(Size));
     Field F;
-    Check(In.read(reinterpret_cast<char*>(Data.data()),Size) && F.Load(Data.data(),Data.size(),{},KeepStream),"invalid P35F file");
+    Check(In.read(reinterpret_cast<char*>(Data.data()),Size) && F.Load(Data.data(),Data.size(),{},KeepStream,KeepSquare),"invalid P35F file");
     return F;
 }
 
@@ -170,8 +170,8 @@ try
 {
     Check(argc==1 || argc==2 || (argc>=6 && argc%2==0 && (std::string(argv[2])=="--json" ||
           std::string(argv[2])=="--before-pitch" || std::string(argv[2])=="--before-walk" ||
-          std::string(argv[2])=="--before-stream")),
-          "usage: Flora [flora.bin [--json|--before-pitch|--before-walk|--before-stream X Y [X2 Y2 ...] output.json]]");
+          std::string(argv[2])=="--before-stream" || std::string(argv[2])=="--before-square")),
+          "usage: Flora [flora.bin [--json|--before-pitch|--before-walk|--before-stream|--before-square X Y [X2 Y2 ...] output.json]]");
     Synthetic();
     if (argc==2) Verify(Read(argv[1]));
     if (argc>=6)
@@ -181,7 +181,8 @@ try
         std::vector<Camera> Views;
         for (int I=3;I<argc-1;I+=2) Views.push_back({Coordinate(argv[I]),Coordinate(argv[I+1])});
         const std::string Stage=argv[2];
-        Export(Read(argv[1],Stage!="--json"),Views,Out,Stage=="--before-pitch",
+        const bool KeepStream=Stage!="--json" && Stage!="--before-square";
+        Export(Read(argv[1],KeepStream,Stage!="--json"),Views,Out,Stage=="--before-pitch",
                Stage=="--before-walk" || Stage=="--before-pitch");
     }
     std::cout<<"flora OK\n";

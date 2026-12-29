@@ -49,7 +49,7 @@ int main()
 """
 
 
-def replay(world,opt,trees,old,before_walk=False):
+def replay(world,opt,trees,old,before_walk=False,before_square=False):
     rows = [(j,g['mesh'],i,*r) for j,t in enumerate(world['tiles']) for g in t['foliage']
             for i,r in enumerate(g['instances'])]
     north = [int(world['tiles'][r[0]]['deco']==NORTH) for r in rows]
@@ -57,9 +57,10 @@ def replay(world,opt,trees,old,before_walk=False):
                   for i,(_,m,_,x,y,z,*_) in enumerate(rows))
     with tempfile.TemporaryDirectory(dir=opt.out) as tmp:
         exe = Path(tmp)/'Forest.exe'
+        stage = '::ClearPitch' if before_walk else '::ClearWalk' if before_square else '::Place'
         subprocess.run([os.getenv('CXX','g++'),'-std=c++20','-O2','-Wall','-Wextra','-Werror',
                         '-ISource/Posadka35','-x','c++','-','-o',exe],
-                       input=CHECK.replace("::Place","::ClearPitch") if before_walk else CHECK,text=True,check=True)
+                       input=CHECK.replace("::Place",stage),text=True,check=True)
         result = subprocess.check_output([exe],input=inp,text=True)
     changes = np.fromstring(result,sep=' ').reshape(-1,5)
     disabled = {rows[int(i)][:3] for i,flag,*_ in changes if not flag}
@@ -83,11 +84,15 @@ def replay(world,opt,trees,old,before_walk=False):
     walk = {} if before_walk else positions(read_moves('WalkMoves.csv'))
     check(before_walk or set(walk)=={(4,'nature_10',0),(4,'nature_8',54),(4,'nature_6',2),(4,'nature_6',14),(4,'nature_9',50),(4,'nature_10',54)},
           'unexpected path corrections')
-    requested = {**roofs,**yard,**branches,**walk}
+    square = {} if before_walk or before_square else positions(read_moves('SquareMoves.csv'))
+    check(before_walk or before_square or set(square)=={(15,'nature_'+str(k),i) for k,i in
+          ((8,4),(10,4),(5,6),(5,10),(5,12),(5,43),(5,44),(6,15),(6,34),(9,3))},
+          'unexpected square corrections')
+    requested = {**roofs,**yard,**branches,**walk,**square}
     check(len(branches)==4,'missing four branch movements')
     applied = np.array([moved.get(t[:3],np.array(t[3:6])*.01) for t in trees])
     ids = np.where(np.any(applied!=old,axis=1))[0]
-    check(len(rows)==84922 and len(moved)==48+len(walk) and len(ids)==len(requested)==36+len(walk),'unexpected changes')
+    check(len(rows)==84922 and len(moved)==48+len(walk)+len(square) and len(ids)==len(requested)==36+len(walk)+len(square),'unexpected changes')
     check(all(np.array_equal(applied[i],requested[trees[i][:3]]) for i in ids),'wrong coordinates')
     roof_ids = [i for i in ids if trees[i][:3] in roofs]
     return applied,ids,roof_ids
@@ -231,7 +236,7 @@ def main():
     keep = [k for k,r in enumerate(trees) if r[:3] not in omitted]
     trees,old = [trees[k] for k in keep],old[keep]
     check(len(trees)==50878,'unexpected pitch population')
-    xyz,ids,roof_ids = replay(world,opt,trees,old,opt.before_walk)
+    xyz,ids,roof_ids = replay(world,opt,trees,old,opt.before_walk,opt.before_square)
     scene = list(files(opt,world))
     baseline = roofscan(opt,scene,trees,old)
     changed = roofscan(opt,scene,trees,xyz)

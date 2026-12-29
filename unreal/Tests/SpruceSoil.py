@@ -268,7 +268,9 @@ def report(opt,world,trees,xyz,depth,owners,pick,contacts,road_gap):
 def configure(walk=False):
     cli = argparse.ArgumentParser(description=__doc__)
     if walk:
-        cli.add_argument('--before-walk',action='store_true',help='replay pitch stage before C3')
+        prior = cli.add_mutually_exclusive_group()
+        prior.add_argument('--before-walk',action='store_true',help='replay pitch stage before C3')
+        prior.add_argument('--before-square',action='store_true',help='replay C3 before the square')
     for name,default in [('out','Saved/SoilCheck'),('near','Saved/SpruceCollar/Final/Near'),
                          ('train','Saved/PrecisionFinal/P5'),('station','Saved/DoorKit/Combined/After'),
                          ('north','Saved/North/After'),('porches','Saved/Porches/g++-out/After'),

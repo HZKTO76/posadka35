@@ -104,7 +104,8 @@ void Drive(const Field& F,const std::set<Key>& Excluded)
 void Run(const Bytes& Data,const char* Path)
 {
     Field Before,After;
-    Check(Before.Load(Data.data(),Data.size(),NorthGrass,true) && After.Load(Data.data(),Data.size(),NorthGrass));
+    Check(Before.Load(Data.data(),Data.size(),NorthGrass,true,true) &&
+          After.Load(Data.data(),Data.size(),NorthGrass,false,true));
     Check(Before.Count()==After.Count());
     std::set<Key> Removed;
     std::ofstream File(Path);
