@@ -1102,7 +1102,8 @@ TREE_CELLS = "t_tree_cells"
 GROUND_MAPS = {"base": "BaseMap", "normal": "NormalMap",
                "yardBase": "YardMap", "yardNormal": "YardNormal",
                "mudBase": "MudMap", "mudNormal": "MudNormal"}
-LANDSCAPE_MAPS = {"Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
+PITCH_MAPS = {key: "Pitch" + key for key in ("GrassBase", "GrassNormal", "TrackBase", "TrackNormal", "Layout")}
+LANDSCAPE_MAPS = {"Pitch": PITCH_MAPS, "Ground": GROUND_MAPS, "Meadow": {}, "Canopy": {"base": "BaseMap"},
                   "Spruce": {"base": "BaseMap"}}
 SPRUCE_MODELS = ("nature_8", "nature_9", "nature_10")
 
@@ -1891,9 +1892,11 @@ RIM_UI = {"t_rimcards": (2048, 1024), "t_rimmarks": (1024, 256)}
 
 
 def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), workshop=False, spruce=(), forest=False,
-                    fence=False):
+                    fence=False, pitch=False):
     folder = HERO + "/Textures" if hero else TEXTURES
-    if fence:
+    if pitch:
+        files = [source / (name + ".png") for name in PITCH_MAPS.values()]
+    elif fence:
         files = [source / (name + ".png") for name in ("FenceBase", "FenceNormal")]
     elif hero:
         files = [source / (name + ".png") for names in HERO_MAPS.values() for name in names]
@@ -1907,7 +1910,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         files = [file for file in files if file.stem in required]
     if not files:
         raise FileNotFoundError(f"Нет PNG для импорта в {source}")
-    if not hero and not workshop and not fence:
+    if not hero and not workshop and not fence and not pitch:
         # Карточки сделаны по геометрии после Bake и поставляются вместе с проектом.
         files.extend(source.parent.parent / "Python/Workshop" / (key + ".png") for key in RIM_UI)
     if forest:
@@ -1940,6 +1943,13 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
         if name in spruce:
             preset = f"spruce-bc7-v1-{SPRUCE_CUT}-"
         data = file.read_bytes()
+        if pitch:
+            w, h = (4096, 2048) if name == "PitchLayout" else (1024, 1024)
+            channels = 2 if name.endswith("Normal") else 6
+            if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
+                    struct.unpack_from(">IIBB", data, 16) != (w, h, 8, channels)):
+                raise ValueError(f"{name} — ожидается PNG {w}×{h}, тип {channels}")
+            preset = "pitch-bc-v1-"
         if fence:
             channels = 6 if name == "FenceBase" else 2
             if (len(data) < 26 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or
@@ -1998,6 +2008,8 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
             raise RuntimeError(f"Не удалось импортировать {expected}")
         texture = imported[0]
         normal = name.endswith("_n") if hero or workshop else name.startswith("n_")
+        if pitch:
+            normal = name.endswith("Normal")
         if fence:
             normal = name == "FenceNormal"
         compression = ue.TextureCompressionSettings
@@ -2019,6 +2031,13 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
                       power_of_two_mode=ue.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO,
                       mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
                       address_x=ue.TextureAddress.TA_CLAMP, address_y=ue.TextureAddress.TA_CLAMP)
+        elif pitch:
+            # Pitch maps are already DirectX. RGBA layout is linear, no gamma or alpha coverage.
+            mode = ue.TextureAddress.TA_CLAMP if name == "PitchLayout" else ue.TextureAddress.TA_WRAP
+            configure(texture, srgb=name.endswith("Base"), flip_green_channel=False,
+                      compression_settings=compression.TC_NORMALMAP if normal else compression.TC_BC7,
+                      mip_gen_settings=ue.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                      address_x=mode, address_y=mode, do_scale_mips_for_alpha_coverage=False, lod_bias=0)
         elif fence:
             # RGB в sRGB, линейная шероховатость в A. Высота панели занимает
             # весь V, за нижнюю кромку не должны попадать тексели карниза.
@@ -3342,6 +3361,80 @@ def build_instance(index, row, parent, textures, tools, crash=False, road=None, 
     save(instance, stamp)
 
 
+PITCH = """
+float2 detail = UV0*.5;
+float4 field = Texture2DSample(PitchGrassBase,PitchGrassBaseSampler,detail);
+float4 track = Texture2DSample(PitchTrackBase,PitchTrackBaseSampler,detail);
+float2 turfN = Texture2DSample(PitchGrassNormal,PitchGrassNormalSampler,detail).rg*2.-1.;
+float2 trackN = Texture2DSample(PitchTrackNormal,PitchTrackNormalSampler,detail).rg*2.-1.;
+float4 marks = Texture2DSample(PitchLayout,PitchLayoutSampler,UV0/float2(160.,80.)+.5);
+float paint = saturate(marks.r);
+float lane = saturate(marks.g);
+float soil = saturate(marks.b)*(1.-.62*lane);
+float wet = saturate(Wetness);
+float3 base = lerp(field.rgb,track.rgb,lane);
+base = lerp(base,float3(.15,.099,.055),soil)*(.66+.68*marks.a);
+base = lerp(base,float3(.67,.64,.525),paint);
+float rough = lerp(lerp(field.a,track.a,lane),.73,paint)*SourceRough;
+float pooling = saturate(.16+.51*lane+.68*soil+.17*(1.-marks.a));
+PitchRough = clamp(lerp(rough,.12+.18*rough,wet*(.28+.72*pooling)),.12,.98);
+float2 slope = lerp(turfN,trackN,lane)*(1.-.48*soil)*(1.-.27*wet*pooling);
+PitchNormal = normalize(float3(slope,sqrt(max(.025,1.-dot(slope,slope)))));
+return saturate(base*(1.-wet*(.15+.22*pooling)));
+"""
+
+
+def build_pitch(source, rows, tools, weather, refresh):
+    path = source / "meshes/city_66.p35"
+    if not path.exists():
+        return
+    if (1 not in mesh_indices(path, rows) or rows[1]["type"] != "Surface" or
+            rows[1]["roughness"] != 1 or rows[1]["base"] or rows[1]["normal"]):
+        raise ValueError("city_66 — проверьте исходное покрытие MI_1")
+    textures = import_textures(source.parent / "Python/Pitch", tools, pitch=True)
+    row = dict(rows[1], **PITCH_MAPS)
+    name = "M_Pitch"
+    stamp = "pitch-v1-" + hashlib.sha256(PITCH.encode()).hexdigest()
+    parent = generated(f"{MATERIALS}/{name}", ue.Material)
+    if not parent or refresh or ASSETS.get_metadata_tag(parent, STAMP) != stamp:
+        if parent:
+            GRAPH.delete_all_material_expressions(parent)
+        else:
+            parent = tools.create_asset(name, MATERIALS, ue.Material, ue.MaterialFactoryNew())
+            if not parent:
+                raise RuntimeError(f"Не удалось создать {name}")
+        configure(parent, blend_mode=ue.BlendMode.BLEND_OPAQUE, two_sided=False, tangent_space_normal=True)
+        node, connect, output, _ = graph_helpers(parent)
+        sampler, prop = ue.MaterialSamplerType, ue.MaterialProperty
+        channel = ue.CustomMaterialOutputType
+        pins = dict(UV0=node(ue.MaterialExpressionTextureCoordinate, -1340, -1020, coordinate_index=0),
+                    SourceRough=node(ue.MaterialExpressionScalarParameter, -1340, -810,
+                                     parameter_name="Roughness", default_value=1.),
+                    Wetness=node(ue.MaterialExpressionCollectionParameter, -1340, -590,
+                                 collection=weather, parameter_name="RoadWetness"))
+        for i, key in enumerate(PITCH_MAPS.values()):
+            kind = sampler.SAMPLERTYPE_NORMAL if key.endswith("Normal") else sampler.SAMPLERTYPE_COLOR
+            if key == "PitchLayout":
+                kind = sampler.SAMPLERTYPE_LINEAR_COLOR
+            pins[key] = node(ue.MaterialExpressionTextureObjectParameter, -1340, -360+i*310,
+                             parameter_name=key, texture=textures[key], sampler_type=kind)
+        finish = node(ue.MaterialExpressionCustom, -610, -380, description="Pitch markings and wet ground",
+                      code=PITCH, inputs=[configure(ue.CustomInput(), input_name=k) for k in pins],
+                      output_type=channel.CMOT_FLOAT3,
+                      additional_outputs=[configure(ue.CustomOutput(), output_name=k, output_type=width)
+                                          for k, width in (("PitchRough", channel.CMOT_FLOAT1),
+                                                           ("PitchNormal", channel.CMOT_FLOAT3))])
+        for key, value in pins.items():
+            connect(value, finish, key)
+        output(finish, prop.MP_BASE_COLOR)
+        output(finish, prop.MP_ROUGHNESS, "PitchRough")
+        output(finish, prop.MP_NORMAL, "PitchNormal")
+        GRAPH.recompile_material(parent)
+        save(parent, stamp)
+    build_instance("Pitch", row, parent, textures, tools, landscape="Pitch")
+    ue.log("POSADKA_PITCH_OK instances=1")
+
+
 FENCE = """
 // Encoded in alpha of the baked vertices, constant across each triangle.
 float sheet = step(.75,Role);
@@ -3538,6 +3631,7 @@ def main():
 
     material_count = build_set(TYPES, range(len(rows)))
     build_fence(source, rows, tools, weather, refresh)
+    build_pitch(source, rows, tools, weather, refresh)
     if spruce:
         build_spruce_bark(source, rows, textures, tools, weather, refresh)
     if garage_path.exists():

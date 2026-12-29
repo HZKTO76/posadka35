@@ -1843,6 +1843,45 @@ void APosadkaMode::CheckWorld()
     const FVector ForestEye(-15000.,-65000.,45.); // 05_forest
     Stream(ForestEye,true);
     if (!CheckTrees()) return;
+    // Проверяем материал приготовленной плитки и шесть точек на обеих линиях ворот.
+    {
+        using namespace PosadkaPitch;
+        const FVector PitchCentre(100.*X0,100.*Y0,0.);
+        Stream(PitchCentre,true);
+        if (!CheckTrees()) return;
+        const auto* FieldMesh=FindModel(TEXT("city_66"));
+        if (!FieldMesh || !ActiveTiles.Contains(66) || !DetailTiles.Contains(14) || !DetailTiles.Contains(66))
+        {
+            Error=TEXT("У стадиона не зарегистрированы поле или плитки ворот");
+            return;
+        }
+        int32 PitchSlots=0;
+        for (const auto& Slot:FieldMesh->GetStaticMaterials())
+            if (Slot.MaterialInterface && Slot.MaterialInterface->GetFName()==FName(TEXT("MI_Pitch"))) ++PitchSlots;
+        if (PitchSlots!=1)
+        {
+            Error=TEXT("Стадион. Проверьте назначение MI_Pitch после запекания");
+            return;
+        }
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaPitchGround),true,Car);
+        const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+        for (const double D : {-4800.,4800.})
+            for (const double W : {-371.,0.,371.})
+            {
+                const double H=100.*(D<0. ? GroundLeft : GroundRight);
+                const FVector Point=PitchCentre+FVector(D*LX-W*LY,D*LY+W*LX,H);
+                FHitResult Hit;
+                const bool bHit=GetWorld()->LineTraceSingleByObjectType(Hit,Point+FVector(0.,0.,55.),
+                    Point-FVector(0.,0.,25.),Static,Params);
+                const auto* Floor=bHit ? Cast<UStaticMeshComponent>(Hit.GetComponent()) : nullptr;
+                if (!Floor || Floor->GetStaticMesh()!=FieldMesh || FMath::Abs(Hit.ImpactPoint.Z-H)>.3 ||
+                    Hit.ImpactNormal.Z<.99)
+                {
+                    Error=FString::Printf(TEXT("Стадион. Нет опоры под воротами в %.0f, %.0f"),Point.X,Point.Y);
+                    return;
+                }
+            }
+    }
     // Молодёжная, конец дороги 151. Сначала опора на настоящей плитке,
     // затем объём кузова. Отсутствие коллизии всей улицы не означает успех.
     {

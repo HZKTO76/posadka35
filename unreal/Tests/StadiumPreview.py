@@ -64,7 +64,7 @@ def load(args,world,data,place,vegetation):
         for name in ((tile['mesh'],tile['deco']) if near else ()):
             if not name:continue
             path=data/'meshes'/(name+'.p35')
-            if args.stadium_meshes and (args.stadium_meshes/path.name).exists():
+            if args.stadium_meshes and args.soil=='After' and name in ('city_66','detail_14','detail_66'):
                 path=args.stadium_meshes/path.name
             place(path,center[None],np.zeros(1),np.ones((1,3)))
         for group in tile['foliage']:
@@ -120,11 +120,20 @@ def render(manifest,out,scene,obj,mats,args,D,M,stadium):
     foliage(mats[62],ORIGIN).default_value=0.
     spacing,images=ground(mats[78],D/'textures',M[78],ORIGIN,args.tree_cells)
     manifest.update(stadium=stadium,comparison=args.soil,mi78=images,views={})
-    for key,(eye,aim,lens) in CAMERAS.items():
+    cameras=dict(CAMERAS)
+    if args.stadium_meshes:
+        from StadiumSurface import DETAIL,surface
+        cameras.update(DETAIL)
+        if args.stadium_close:cameras={k:cameras[k] for k in ('weld','line')}
+        if args.soil=='After':manifest['surface']=surface(mats,Path('Content/Python/Pitch'))
+    for key,(eye,aim,lens) in cameras.items():
         a,b=[Vector(((p-origin)*[-1.,1.,1.]).tolist()) for p in (eye,aim)]
         obj.location=a;obj.rotation_euler=(b-a).to_track_quat('-Z','Y').to_euler()
         obj.data.lens=lens;spacing.default_value=36./(args.width*lens)
         manifest['views'][key]=dict(eye=list(a),target=list(b),lens_mm=lens)
+        if args.stadium_meshes and key not in CAMERAS:
+            scene.cycles.samples=args.samples+args.samples//2
+            manifest['views'][key]['samples']=scene.cycles.samples
         scene.render.filepath=str(out/f'{args.soil}_{key}.jpg')
         bpy.ops.render.render(write_still=True)
 

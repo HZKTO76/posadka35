@@ -515,6 +515,11 @@ Invoke-PosadkaImport 'materials' "POSADKA_MATERIALS_OK materials=7 .*instances=$
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\FenceNormal.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_Fence.uasset")
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Fence.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\M_Pitch.uasset")
+[void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_Pitch.uasset")
+foreach ($Map in 'PitchGrassBase','PitchGrassNormal','PitchTrackBase','PitchTrackNormal','PitchLayout') {
+    [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Textures\$Map.uasset")
+}
 if (-not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\MPC_Weather.uasset") -or
     -not (Test-Path -LiteralPath "$PSScriptRoot\Content\Posadka\Materials\M_Road.uasset")) {
     throw 'Weather collection or road material is missing.'

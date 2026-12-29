@@ -1,0 +1,6 @@
+name,width,height,format,png_bytes,level0_estimate_bytes,full_mips_estimate_bytes,levels
+PitchGrassBase.png,1024,1024,BC7,2969186,1048576,1398128,11
+PitchGrassNormal.png,1024,1024,BC5,2444314,1048576,1398128,11
+PitchLayout.png,4096,2048,BC7,8887207,8388608,11184848,13
+PitchTrackBase.png,1024,1024,BC7,2943628,1048576,1398128,11
+PitchTrackNormal.png,1024,1024,BC5,2188297,1048576,1398128,11

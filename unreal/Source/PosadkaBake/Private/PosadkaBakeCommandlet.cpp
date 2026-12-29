@@ -9,6 +9,8 @@
 #include "P35NorthRoad.h"
 #include "P35NorthEnd.h"
 #include "P35Fence.h"
+#include "P35Pitch.h"
+#include "P35Goal.h"
 #include "P35Spruce.h"
 #include "P35KharovskStation.h"
 #include "P35KharovskLocomotive.h"
@@ -138,6 +140,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             // Только эти три модели кодируют ширину развёртки ветки в альфе.
             SpruceLODs && S.Material==61 ? FString(TEXT("MI_SpruceBark")) :
             bFence ? FString(TEXT("MI_Fence")) :
+            Name==TEXT("city_66") && S.Material==1 ? FString(TEXT("MI_Pitch")) :
             Name==TEXT("garage") ? FString::Printf(TEXT("MI_Garage_%u"),S.Material) :
             Deform ? FString::Printf(TEXT("MI_Crash_%u"),S.Material) : FString::Printf(TEXT("MI_%u"),S.Material);
         const FString Path = FString::Printf(TEXT("/Game/Posadka/Materials/%s.%s"), *Id,*Id);
@@ -541,6 +544,15 @@ static bool Bake(const FString& File,int32& SplitCount)
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
             return false;
         }
+    }
+    Pitch::Storage FieldStorage;
+    Goal::Storage GoalStorage;
+    const std::span<const uint8_t> FieldInput(Bytes.GetData(),static_cast<size_t>(Bytes.Num()));
+    if ((TileName=="city_66" && !Pitch::Prepare(TileName,FieldInput,Sections,FieldStorage)) ||
+        (Goal::Selected(TileName) && !Goal::Prepare(TileName,FieldInput,Sections,GoalStorage)))
+    {
+        UE_LOG(LogPosadkaBake,Error,TEXT("%s: review pitch or goal source geometry"),*Name);
+        return false;
     }
     if (Fence::Count(TileName))
     {
