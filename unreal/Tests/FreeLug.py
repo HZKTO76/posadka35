@@ -1,5 +1,7 @@
 """Check the unloaded Niva MT correction against the C++ reference on both P35M cuts.
-Run from unreal/ with the d2b691c material as the reference:
+Use the pre-taper material (d2b691c) as an independent reference for the
+lugs. Isolate the taper on today's shader to compare all remaining vertices.
+For an exact historical pair, pass the original --after explicitly.
 python3 -B Tests/FreeLug.py "$onset" "$before" --dxc "$DXC" > FreeLug.csv
 """
 import argparse
@@ -13,7 +15,7 @@ import tempfile
 
 import numpy as np
 from TornContact import mesh, offset, seated, tread_mask
-from TyreDispatch import compile_contact, dispatch
+from TyreDispatch import compile_contact, compile_body, contact_body, dispatch
 
 
 def reference(directory):
@@ -27,7 +29,16 @@ def reference(directory):
     return check
 
 
-def check_side(directory, side, shaders, cpu, writer):
+def without_taper(body):
+    # Isolate only the independent MT blocks. Refuse a stale or ambiguous
+    # selector rather than silently measuring the same shader twice.
+    line = "offset -= taper*support*(1.-smoothstep(0.,.2,depth))*float3(firstDown.x,0.,firstDown.y);"
+    if body.count(line)!=1:
+        raise ValueError('expected one MT taper in TYRE_CONTACT')
+    return body.replace(line, '')
+
+
+def check_side(directory, side, shaders, cpu, writer, pre_taper=None):
     sign = 'l' if side<0 else 'r'
     v,f = mesh(directory/f'stock_niva_trail_tyre_{sign}.p35')
     data = np.ascontiguousarray(v,dtype=np.float64)
@@ -52,17 +63,23 @@ def check_side(directory, side, shaders, cpu, writer):
             cpd = [sag,tear,0.,side,19.1,*([0.]*15),*plane,height,weight,float(trail),1.]
             first = before(v,cpd,up)
             last = after(v,cpd,up)
+            if trail and pre_taper is not None:
+                baseline = pre_taper(v,cpd,up)
+                if not np.array_equal(baseline[mask],first[mask]):
+                    raise ValueError(('base lug motion changed',side,label,i))
             if not np.isfinite(last).all() or not np.array_equal(first[~mask],last[~mask]):
                 raise ValueError(('non-lug change or invalid coordinates',side,label,i))
             if not weight:
                 cpd[20:24] = [0.]*4
                 if not np.array_equal(after(v,cpd,up),last):
                     raise ValueError(('stale plane dependence',side,label,i))
-            q = p+offset(p,sag,tear,0.,side,19.1,axis.copy(),True,0.,0.,0.,heel=True)
+            road = pre_taper is not None and not trail
+            q = p+offset(p,sag,tear,0.,side,19.1,axis.copy(),True,0.,0.,0.,heel=True,road_tread=road)
             delta = np.zeros_like(q)
             cpu(data,q,len(v),axis,sag,depth,weight,trail,delta)
             expected = seated(p,q,plane,height,sag,19.1,side,weight,
-                              lugs=mask if trail else None,first_down=axis,heel=True)
+                              lugs=mask if trail else None,first_down=axis,heel=True,
+                              tear=tear if pre_taper is not None else 0.,samara=road)
             diff = last-first
             change = max(change,10.*np.linalg.norm(diff*dims,axis=1).max())
             max_error = max(max_error,10.*np.linalg.norm((diff-delta)*dims,axis=1).max())
@@ -81,16 +98,21 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('onset',type=Path)
     cli.add_argument('before',type=Path)
-    cli.add_argument('--after',type=Path,default=Path('Content/Python/make_materials.py'))
+    cli.add_argument('--after',type=Path,help='strict historical pair, including non-lug vertices')
     cli.add_argument('--dxc',default='dxc')
     args = cli.parse_args()
     writer = csv.writer(sys.stdout,lineterminator='\n')
     writer.writerow('side case poses vertices delta_mm cxx_error_mm prior_error_mm python_error_mm'.split())
     with ExitStack() as stack:
         cpu = reference(stack.enter_context(tempfile.TemporaryDirectory()))
-        shaders = [dispatch(stack,compile_contact(args.dxc,path),65536) for path in (args.before,args.after)]
+        baseline = dispatch(stack,compile_contact(args.dxc,args.before),65536)
+        if args.after is None:
+            body = contact_body(Path('Content/Python/make_materials.py'))
+            shaders = [dispatch(stack,compile_body(args.dxc,text),65536) for text in (without_taper(body),body)]
+        else:
+            shaders = [baseline,dispatch(stack,compile_contact(args.dxc,args.after),65536)]
         for side in (-1,1):
-            check_side(args.onset/'cut',side,shaders,cpu,writer)
+            check_side(args.onset/'cut',side,shaders,cpu,writer,baseline if args.after is None else None)
 
 
 if __name__=='__main__':

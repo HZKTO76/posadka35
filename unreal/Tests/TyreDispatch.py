@@ -10,9 +10,16 @@ import numpy as np
 import vulkan as vk
 
 
-def compile_contact(compiler, materials):
+def contact_body(materials):
     with patch.dict(sys.modules, {"unreal": Mock()}):
-        body = runpy.run_path(str(materials))["TYRE_CONTACT"]
+        return runpy.run_path(str(materials))["TYRE_CONTACT"]
+
+
+def compile_contact(compiler, materials):
+    return compile_body(compiler, contact_body(materials))
+
+
+def compile_body(compiler, body):
     shader = """
 RWStructuredBuffer<float4> Data : register(u0);
 float3 Contact(float3 LocalCM, float2 TreadUV)
