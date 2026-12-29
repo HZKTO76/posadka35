@@ -33,6 +33,7 @@ parser.add_argument('--square',action='store_true',help='Pushkina Street, orient
 parser.add_argument('--instances',type=float,default=72.)
 parser.add_argument('--ev',type=float,default=0.)
 mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--south',choices=('bank','end'),help='south approach to Kharovskaya, detail_40')
 mode.add_argument('--platform',action='store_true',help='railway platform and sleeper views')
 mode.add_argument('--mir',action='store_true',help='cinema canopy and sign')
 parser.add_argument('--mir-sign',type=Path,help='MI144.p35 beside MirMetal.p35 from Mir.cpp')
@@ -46,12 +47,16 @@ parser.add_argument('--spruce',type=Path,default=Path('Saved/SpruceCollar/Final/
 parser.add_argument('--out',type=Path,default=folder,help='parent of the --id output directory')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 if args.mir_sign and not args.mir:parser.error('--mir-sign needs --mir')
+if args.south:args.platform=True
 showcase=bool(args.cab or args.postcard or args.sever or args.mir or args.platform)
 if showcase:
     if not args.patch or not args.sites or args.north or args.facade or args.square:
         parser.error('showcase needs --patch, --sites and its own camera basis')
     args.square=bool(args.cab)
-    if args.mir:
+    if args.south:
+        names=('city_40','detail_40')
+        args.views=args.views or (['bankpost','nearpost'] if args.south=='bank' else ['southpost'])
+    elif args.mir:
         names=('city_18','detail_18')
         args.views=args.views or ['mir','lip']
     elif args.sever:
@@ -67,6 +72,9 @@ else:args.views=args.views or ['front','grade','track','platform']
 tip=np.array([417.5392370327853,325.2302861914561,0.])
 x,y=.9879397270013122,.15483893506664503
 rot=np.array([[-x,-y,0.],[-y,x,0.],[0.,0.,1.]])
+if args.south:
+    tip=np.array([555.,325.,0.]) if args.south=='bank' else np.array([761.,352.,0.])
+    rot=np.diag([-1.,1.,1.])
 if args.square:
     tip=np.array([206.3,-577.6,0.])
     rot=np.diag([-1.,1.,1.])
@@ -372,6 +380,14 @@ if args.platform:
         'edge':((-23.7,-1.32,3.28),(-12.6,17.8,2.78),24.,0.),
         'end':((-40.8251,2.6605,2.07),(-40.3931,2.0612,1.93),34.,0.),
         'trackbed':((-41.9823,2.6816,2.21),(-37.1191,2.0064,1.94),31.,0.),
+    }
+if args.south:
+    def south(eye,aim,lens):
+        return (point(*eye),point(*aim),lens,0.)
+    cams={
+        'bankpost':south((554.03,319.83,2.64),(555.52,321.35,2.75),35.),
+        'nearpost':south((556.65,320.9,2.49),(555.53,321.35,2.49),31.),
+        'southpost':south((761.68,351.99,2.815),(761.26,352.265,2.837),45.),
     }
 if args.postcard:
     cams={'Station':((-8.15,-5.72,3.04),(-.5,31.,2.56),25.,0.)}
