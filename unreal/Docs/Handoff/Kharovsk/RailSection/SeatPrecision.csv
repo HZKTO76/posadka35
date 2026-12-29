@@ -1,0 +1,3 @@
+rule,samples,plate_min_mm,plate_max_mm,toe_min_mm,toe_max_mm
+even,1232,-0.154266,0.155182,-0.154877,0.155869
+up,1232,-0.154266,0.155182,-0.154877,0.155869

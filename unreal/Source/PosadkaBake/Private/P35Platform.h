@@ -88,8 +88,11 @@ inline void Transition(Part& B,const Slice (&R)[4],int K)
     Add(R[0],Coarse);
     for(const auto& Row:R) Add(Row,Fine);
     Add(R[3],Coarse);
-    for(uint32_t J=1;J<=4;++J)
-        B.I.insert(B.I.end(),{Base,Base+J+uint32_t(K==10),Base+J+uint32_t(K==1)});
+    // Each short end must use its own corner. A fan from 0 to edge 3-4
+    // inverts after snapping the 3 m run to Nanite's position grid.
+    constexpr uint32_t Faces[][3]={{0,1,2},{0,2,3},{0,3,5},{3,4,5}};
+    for(const auto& F:Faces)
+        B.I.insert(B.I.end(),{Base+F[0],Base+F[1+(K==10)],Base+F[1+(K==1)]});
 }
 
 inline void End(Part& B,const Slice& R,Vec Outward)

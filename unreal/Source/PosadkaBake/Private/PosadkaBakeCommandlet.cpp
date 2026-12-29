@@ -20,6 +20,7 @@
 #include "P35KharovskStation.h"
 #include "P35Platform.h"
 #include "P35SleeperEnds.h"
+#include "P35RailSection.h"
 #include "P35KharovskLocomotive.h"
 #include "P35Refine.h"
 #include "P35Mounts.h"
@@ -354,6 +355,9 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
     // Кч4-276. На более грубой сетке теряются тонкие фаски и крепления.
     // Шаг 2^-5 см проверен на всей плитке и её границах в CityPrecision.
     if (Nanite.bEnabled && Name==TEXT("city_18")) Nanite.PositionPrecision=5;
+    // После профилирования пути 53 061 треугольник. Бережём швы перрона
+    // и переходы рельса. Проверки всей плитки и соседей в StationPrecision.
+    if (Nanite.bEnabled && Name==TEXT("city_39")) Nanite.PositionPrecision=5;
     Nanite.GenerateFallback = ENaniteGenerateFallback::Enabled;
     Nanite.FallbackTarget = ENaniteFallbackTarget::PercentTriangles;
     Nanite.FallbackPercentTriangles = 1.f;
@@ -522,6 +526,7 @@ static bool Bake(const FString& File,int32& SplitCount)
     const std::string TileName=TCHAR_TO_UTF8(*Name);
     KharovskStation::Storage StationStorage;
     SleeperEnds::Storage SleeperStorage;
+    RailSection::Storage RailStorage;
     const auto StationPair=KharovskStation::Partner(TileName);
     KharovskLocomotive::Storage LocomotiveStorage;
     const auto LocomotivePair=KharovskLocomotive::Partner(TileName);
@@ -552,6 +557,8 @@ static bool Bake(const FString& File,int32& SplitCount)
             Prepared=Porches::Prepare(TileName,MainData,PairData,Sections,StreetStorage);
         if (Prepared && TileName=="detail_39")
             Prepared=SleeperEnds::Prepare(TileName,Sections,SleeperStorage);
+        if (Prepared && !StationPair.empty())
+            Prepared=RailSection::Prepare(TileName,PairData,Sections,RailStorage);
         if (!Prepared)
         {
             UE_LOG(LogPosadkaBake,Error,TEXT("%s: review city/detail pair before baking"),*Name);
