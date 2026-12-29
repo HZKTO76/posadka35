@@ -1325,7 +1325,7 @@ public:
         if (Fit.Joined) CoverOffsets=Parts[1].Metal.Prepare(!Parts[1].Axis.Mode);
         return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
             [&](Point P,Point D){return Surface(I,Fit,P,D,&Local,Fit.Joined ? &CoverOffsets : nullptr);},
-            Cover,I==1,Loaded,Wing ? Fit.Wheels[I-6].Pull : 0.);
+            Cover,I==1,Loaded,Wing ? Fit.Wheels[I-6].Pull : 0.,I==1 && ModelId==3 ? Fit.At : Point{});
     }
 private:
     bool CaptureField(int I,const PosadkaSoft::Body& Shell,std::shared_ptr<Snapshot>& Capture)
@@ -1726,9 +1726,13 @@ private:
                 return Hood(P,D,Col,Limit);
             });
     }
-    static Point Bracket(const Contact& Fit,Point P,Point Base)
+    Point Bracket(const Contact& Fit,Point P,Point Base) const
     {
-        const double Weight=Fade(std::abs(P.Y)-29.,Fit.SeatSpan)*Fade(std::abs(P.Z-Fit.At.Z)-10.,21.)*
+        // На 2114 в плоскость таблички попадают и соседние ячейки
+        // трилинейной выборки, до Y=33,33 и Z=56,67 см.
+        const double Edge=ModelId==3 ? 34. : 29.;
+        const double Height=ModelId==3 ? 15. : 10.;
+        const double Weight=Fade(std::abs(P.Y)-Edge,Fit.SeatSpan)*Fade(std::abs(P.Z-Fit.At.Z)-Height,21.)*
             Fade(std::abs(P.X-Fit.At.X)-14.,24.);
         // Короткая полка поворачивается вместе с осью креплений.
         const auto Offset=P-Fit.At;
@@ -1751,7 +1755,7 @@ private:
             const double Flare=Fit.Flare[Side];
             if (Fit.Drop[0]>0. || Fit.Drop[1]>0.)
             {
-                const double Top=Fade(52.-P.Z,37.);
+                const double Top=ModelId==3 ? Fade(34.-P.Z,25.) : Fade(52.-P.Z,37.);
                 const double Y=std::abs(P.Y);
                 // Плавно разворачиваем боковую полку от площадки номера
                 // до арки. На наружной кромке ход больше не уменьшается.
@@ -1760,7 +1764,7 @@ private:
                 // опорами, края следуют за ходом своего кронштейна.
                 const double Drop=Fit.Drop[Side];
                 const double Middle=.5*(Fit.Drop[0]+Fit.Drop[1]);
-                const double Face=Fade(Y-32.,30.);
+                const double Face=Fade(Y-(ModelId==3 ? 34. : 32.),30.);
                 D.Z-=Top*(Drop+(Middle-Drop)*Face);
                 D.Y+=std::copysign(Flare*Rim,P.Y);
             }
@@ -1812,7 +1816,13 @@ private:
             if (Travel>11.)
             {
                 const double Over=Travel-11.;
-                D=Base+Gap*((11.+4.*Over/std::sqrt(16.+Over*Over))/Travel);
+                // У 2114 знак не повторяет складку. Смятие переходит
+                // на материал вокруг рамки за границей её ячеек.
+                const double Seat=I==1 && ModelId==3 ?
+                    Fade(std::abs(P.Y)-34.,20.)*Fade(std::abs(P.Z-Fit.At.Z)-15.,19.)*
+                    Fade(std::abs(P.X-Fit.At.X)-10.,26.) : 0.;
+                const double Scale=(11.+4.*Over/std::sqrt(16.+Over*Over))/Travel;
+                D=Base+Gap*(Scale+(1.-Scale)*Seat);
             }
             D.Z=std::max(D.Z,-std::max(0.,P.Z-6.));
         }
@@ -1893,11 +1903,30 @@ public:
                 BuildLive(1,Shared,SheetGrid);
             if (!Loaded && !Shield) return Shared;
             const auto Cover=Shield ? Parts[1].Local(1) : Pose{};
+            // У 2114 штатный знак опирается на бампер. Ось площадки
+            // в пространстве кузова меняется даже при одном живом болте.
+            Point Facing{};
+            if (Shield)
+            {
+                const auto At=Plate(ModelId);
+                const auto Place=[&](Point P)
+                {
+                    const auto V=P+SheetGrid.At(P);
+                    const auto T=Cover.Apply({-V.Y,V.Z,V.X});
+                    return Point{T.Z,-T.X,T.Y};
+                };
+                const Point Across{0.,21.,0.},Up{0.,0.,5.6};
+                const auto N=(Place(At+Across)-Place(At-Across)).Cross(Place(At+Up)-Place(At-Up));
+                Facing=N*(1./std::max(.001,N.Length()));
+            }
             const Point CenterBox=Loaded ? Point{X+32.,0.,58.} : Point{191.,0.,28.};
             const Point Extent=Loaded ? Point{112.,100.,58.} : Point{39.,94.,29.};
             // При обратном ходе стойки проверяем ориентацию ячеек
             // под нижним фартуком, на отбортовке и за кромками дверей.
-            const Point Protect=ModelId==3 && Loaded ? Point{76.,85.,56.} : Point{};
+            // При косом ударе крепление бампера может тянуть фартук,
+            // даже если стойки уже разгружены.
+            const Point Protect=ModelId==3 && Loaded ? Point{76.,85.,56.} :
+                Shield ? Point{34.,78.,40.} : Point{};
             if (!Buffer.Overlay(Shared,CenterBox,Extent,[&](Point P,Point V)
             {
                 const int J=P.Y>0. ? 1 : 0;
@@ -1948,17 +1977,23 @@ public:
                 {
                     const double Across=std::abs(P.Y);
                     const double Weight=Fade(37.-Across,20.)*Fade(177.-P.X,24.)*Fade(P.Z-45.,21.);
-                    if (Weight>0.)
+                    const double Seat=Fade(Across-33.,22.)*Fade(188.-P.X,38.)*Fade(P.Z-53.,19.);
+                    if (Weight>0. || Seat>0.)
                     {
                         const auto Q=P+SheetGrid.At(P);
                         const auto T=Cover.Origin*100.+Cover.Apply({-Q.Y,Q.Z,Q.X});
-                        const auto Gap=Point{T.Z,-T.X,T.Y}-P-V;
+                        const auto Target=Point{T.Z,-T.X,T.Y}-P;
+                        const auto Gap=Target-V;
                         const double Angle=.38+.80*Fade(74.-Across,27.);
                         const Point N{std::cos(Angle),std::copysign(std::sin(Angle),P.Y),0.};
                         // При складывании усилителя оставляем место под
                         // толщину загнутого борта. В покое смещения нет.
                         const double Limit=std::min(4.2,Gap.Length());
                         V=V+N*(Weight*std::min(0.,Gap.Dot(N)-Limit));
+                        // Усилитель и рёбра воздухозаборника сминаются
+                        // за облицовкой. При обратном ходе сохраняется
+                        // свобода скольжения, растяжения за бампер нет.
+                        V=V+Facing*(Seat*std::min(0.,(Target-V).Dot(Facing)));
                     }
                 }
                 return V;
