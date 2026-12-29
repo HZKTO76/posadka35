@@ -148,7 +148,7 @@ FQuat APosadkaCar::HubAngle(int32 I) const
 }
 
 // После MoveSwept и настройки подвески ступица уже не над прежним лучом.
-// Для открытого обода и разорванной шины на уклоне проверяем конечную опору.
+// На уклоне проверяем конечную опору, в том числе до первого разрыва.
 // Визуальная поправка не возвращается в подвеску или расчёт импульса.
 double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector& Mount,const FQuat& Turn) const
 {
@@ -157,7 +157,14 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
         return Held;
     const bool Bare=Drive.Tyres.Bare(I);
     const bool Landing=!ContactPatch[I];
-    if (Landing)
+    const bool Intact=!(Drive.Tyres.Mask&(1u<<I)) && !Drive.Tyres.Yielding(I) && !Bare;
+    if (Intact)
+    {
+        // Ищем опору для целой шины только при заметном смещении
+        // по склону. Не переносим высоту отремонтированного обода.
+        if (SupportDrop[I]>=0. || (RimFloor[I].X==0. && RimFloor[I].Y==0.)) return Held;
+    }
+    else if (Landing)
     {
         if (Bare || SupportDrop[I]>=0. || Drive.Tyres.Carcass[I].Tear<=0. ||
             !PosadkaTyres::RimPlane::Active(Drive.Tyres,I)) return Held;
@@ -167,7 +174,17 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
     const FVector Base=Position+Tilt.RotateVector(FVector(Mount.X,Mount.Y,0.));
     // На стыке треугольников берём ту же вертикаль, что и SetTornContact.
     const FVector Centre=Bare ? Base : Base+Tilt.GetUpVector()*(Mount.Z+Held);
-    if (Landing)
+    double Blend=1.;
+    if (Intact)
+    {
+        const double Delta=WheelBase(I).Z-RimFloor[I].PlaneDot(Centre);
+        if (FMath::Abs(Delta)<=.5 || (Landing && Delta<0.)) return Held;
+        // Плавно включаем поправку между 5 и 10 мм, чтобы в момент
+        // появления контрольного луча не было скачка хода стойки.
+        const double A=std::clamp((FMath::Abs(Delta)-.5)*2.,0.,1.);
+        Blend=A*A*(3.-2.*A);
+    }
+    else if (Landing)
     {
         // Не тянем неподрессоренную массу к дороге. Учитываем только
         // уже возникшее пересечение металла в конечной позе.
@@ -186,6 +203,14 @@ double APosadkaCar::DrawRimStroke(int32 I,const FVector& Position,const FVector&
     if (N.Z<=.60 || FMath::Abs(RimFloor[I].PlaneDot(Hit.ImpactPoint))>.3) return Held;
     const double Along=FVector::DotProduct(Tilt.GetUpVector(),N);
     if (Along<=.60) return Held;
+    if (Intact)
+    {
+        if (FVector::DotProduct(RimFloor[I],N)<.995) return Held;
+        const double Delta=WheelBase(I).Z-FVector::DotProduct(Centre-Hit.ImpactPoint,N);
+        const double Desired=Held+Blend*Delta/Along;
+        if (Landing && Desired<Held) return Held;
+        return std::clamp(Desired,-100.*Drive.Rebound(),100.*Drive.Compression());
+    }
     const double Radius=PosadkaTyres::RimPlane::AlongNormal(Drive.Tyres,Variant,I,
         (Tilt*Turn).UnrotateVector(N),Spin[I]);
     const double Distance=FVector::DotProduct(Base-Hit.ImpactPoint,N);
@@ -578,7 +603,8 @@ void APosadkaCar::Tick(float DeltaSeconds)
         const FQuat Turn=HubAngle(I);
         const FQuat Rotation = Turn * FQuat(FVector::RightVector, Spin[I]);
         const FVector P=WheelBase(I);
-        const bool CheckFloor=Drive.Tyres.Bare(I) || Drive.Tyres.Carcass[I].Tear>0.;
+        const bool CheckFloor=Drive.Tyres.Bare(I) || Drive.Tyres.Carcass[I].Tear>0. ||
+            (!(Drive.Tyres.Mask&(1u<<I)) && RimFloor[I].Z>.60 && (RimFloor[I].X!=0. || RimFloor[I].Y!=0.));
         const double Stroke=CheckFloor ? DrawRimStroke(I,Position,P+Shift[I],Turn) : Travel[I];
         const FVector Centre = P + Shift[I] + FVector(0, 0, Stroke);
         const FVector Mounted=PivotShift+Tip.RotateVector(Centre);
@@ -605,7 +631,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     double RoadRate[4]{};
     FVector ProbeOffset[4];
     PosadkaDamage::Point Wall[4]{},RoadNormal[4]{};
-    bool Asphalt[4]{};
+    bool Asphalt[4]{},Inside[4]{};
     FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaWheel), true, this);
     const FCollisionObjectQueryParams StaticObjects(ECC_WorldStatic);
     const FQuat Attitude = RoadRotation().Quaternion();
@@ -633,6 +659,10 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const bool Found=GetWorld()->LineTraceSingleByObjectType(Hit, Centre + FVector(0, 0, 45),
               Centre - FVector(0, 0, Reach), StaticObjects, Params);
         MissedFloor[I]=!Found;
+        Inside[I]=Found && Hit.bStartPenetrating;
+        // Внутри геометрии Hit не задаёт плоскость. Ложная опора
+        // погасила бы нормальную скорость до настоящего приземления.
+        if (Inside[I]) continue;
         if (Found && Hit.ImpactNormal.Z<=.6)
             Wall[I]={Hit.ImpactNormal.X,Hit.ImpactNormal.Y,0.};
         else if (Found)
@@ -649,8 +679,8 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
             }
             const FVector& N=Hit.ImpactNormal;
             RoadNormal[I]={N.X,N.Y,N.Z};
-            if (!Hit.bStartPenetrating && Drive.Tyres.Mask)
-                RimFloor[I]=FPlane(Hit.ImpactPoint,N);
+            // Новый разрыв возможен ниже, в RoadSample этого же шага.
+            RimFloor[I]=FPlane(Hit.ImpactPoint,N);
             RoadRate[I]=PosadkaTyres::RimDamage::SurfaceRate(N.X,N.Y,N.Z,Drive.Vx,Drive.Vy,Drive.YawRate,
                                                              Offset.X*.01,Offset.Y*.01);
         }
@@ -721,9 +751,13 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
     };
     for (int32 I=0;I<4;++I)
     {
+        // Луч изнутри геометрии не подтверждает ни отрыв, ни удар.
+        // Оставляем последнее достоверное состояние стойки до новой пробы.
+        if (Inside[I]) { Arches.InterruptRoad(I); continue; }
         const FVector& Offset=ProbeOffset[I];
         Arches.RoadSample(Drive,I,RoadZ[I]*.01,ContactPatch[I],Spin[I],RoadRate[I],
-            (Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,Wall[I],TraceEdge,Offset.X*.01,Offset.Y*.01);
+            (Position.X+Offset.X)*.01,(Position.Y+Offset.Y)*.01,Wall[I],TraceEdge,Offset.X*.01,Offset.Y*.01,
+            RoadNormal[I].Z);
     }
     Drive.Advance(Input, Ground, Z);
     // Ищем низкую вертикальную грань до движения ступицы. Высокие
@@ -756,7 +790,7 @@ void APosadkaCar::Step(FVector& Position, const PosadkaDrive::Controls& Input)
         const PosadkaDamage::SideKerb::Surface Side{
             {(Position.X+ProbeOffset[I].X)*.01,(Position.Y+ProbeOffset[I].Y)*.01,RoadZ[I]*.01},
             RoadNormal[I],Gap,Rise,Ride.Camber(I),Variant,{P.X,P.Y,0.}};
-        Arches.SideSample(Drive,I,Side,ContactPatch[I],Spin[I],Input.Handbrake && I>=2,TraceSide);
+        Arches.SideSample(Drive,I,Side,ContactPatch[I] && !Inside[I],Spin[I],Input.Handbrake && I>=2,TraceSide);
     }
     uint32 Lost=0;
     if (Drive.Tyres.Mask)
