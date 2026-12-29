@@ -3,6 +3,9 @@
 Pipe Tests/DentOnset.py into this script. Input P35M cuts are from CordCut
 at 0 radians and full separation with --heel on both Samara and Niva MT.
 A second, synthetic MT sweep verifies unloading and repaired positions.
+For an entire R13 or MT recovery use --r13-recovery or --recovery.
+--reference compiles a complete baseline material for this second CSV.
+The first CSV still isolates shoulder motion with a common compression.
 """
 import argparse
 from contextlib import ExitStack
@@ -56,43 +59,62 @@ def contact(r, car, side):
 
 def check_trail(v, lugs, side, r, plane, scale, before, after):
     # Preserve bitwise comparison on the upright tyre, intact side and
-    # separate lug rows. Verify the folded outer shoulder against the CPU.
+    # separate lug rows. The CPU comparison below covers both tyres.
     protected = lugs | (side*v[:,1] <= 7.)
     if 10.23*abs(plane[1]) <= .2 or not r['weight']:
         protected = np.ones(len(v),bool)
     if not np.array_equal(before[protected],after[protected]):
         raise ValueError(('unaffected MT vertices changed',side,r['tick']))
+
+
+def cpu_error(v, lugs, side, r, plane, scale, after):
+    # Include all four rim dents and the same rotation of the contact
+    # plane as Step. Only the stamped R13 uses the free-wall profile.
     p = v[:,:3]
+    road = lugs is None
+    down = -plane[[0,2]]/np.linalg.norm(plane[[0,2]])
     folds = [tuple(r[k+str(i)] for k in ('dent','site','span')) for i in range(4) if r['dent'+str(i)]]
-    q = p+offset(p,r['drop'],r['tear'],r['cut'],side,r['flange'],-plane[[0,2]],True,
-                 r['shift'],r['angle'],r['arc'],rim_folds=folds,heel=True)
+    q = p+offset(p,r['drop'],r['tear'],r['cut'],side,r['flange'],down,True,
+                 r['shift'],r['angle'],r['arc'],rim_folds=folds,heel=True,road_tread=road)
     expected = seated(p,q,plane,r['height'],r['drop'],r['flange'],side,r['weight'],
-                      lugs=lugs,heel=True,tear=r['tear'])
+                      lugs=lugs,heel=True,samara=road,tear=r['tear'])
     error = 10.*np.linalg.norm((after-expected)*scale,axis=1).max()
     if not np.isfinite(error) or error>.1:
-        raise ValueError(('MT CPU mismatch',side,r['tick'],error))
+        raise ValueError(('CPU mismatch',r['id'],side,r['tick'],error))
+    return error
 
 
-def recovery(cuts, poses, shader, file):
-    """Check every MT Step after the 80 mm impact, including partial unseating."""
+def recovery(cuts, poses, shader, file, car=17, baseline=None):
+    """Check each Step after the 80 mm impact, including partial unseating."""
     writer = csv.writer(file,lineterminator='\n')
-    writer.writerow('id side wet camber tick turns lowest_mm face'.split())
+    fields = 'id side wet camber tick turns lowest_mm face'
+    if baseline is not None:
+        fields += ' before_turns before_mm before_face'
+    writer.writerow(fields.split())
     for side in (1,-1):
-        v,f = load(cuts,17,side)
+        v,f = load(cuts,car,side)
         for wet in (0,1):
             for camber in (0,10,20):
                 for tick in range(24,265):
-                    key = (17,side,wet,camber,tick)
+                    key = (car,side,wet,camber,tick)
                     r = poses.pop(key)
-                    up,scale,plane,cpd = contact(r,17,side)
+                    up,scale,plane,cpd = contact(r,car,side)
                     q = shader(v,cpd,up)
                     ref = normals(v[:,:3]*scale,f)
                     n = normals(q*scale,f)
                     low = 10.*(q@plane+r['height']).min()
                     bad = np.flatnonzero((ref*n).sum(1)<=0.)
-                    writer.writerow([*key,len(bad),low,int(bad[0]) if len(bad) else -1])
+                    values = [*key,len(bad),low,int(bad[0]) if len(bad) else -1]
+                    if baseline is not None:
+                        a = baseline(v,cpd,up)
+                        old = np.flatnonzero((ref*normals(a*scale,f)).sum(1)<=0.)
+                        old_low = 10.*(a@plane+r['height']).min()
+                        if not np.isfinite(a).all() or low<old_low-.001 or (old_low<0. and low>.001):
+                            raise ValueError(('recovery contact regression',key,old_low,low))
+                        values.extend((len(old),old_low,int(old[0]) if len(old) else -1))
+                    writer.writerow(values)
                     if len(bad) or not np.isfinite(q).all() or low< -4.71:
-                        raise ValueError(('MT recovery',key,bad,low))
+                        raise ValueError(('tyre recovery',key,bad,low))
     if poses:
         raise ValueError('unexpected recovery series')
 
@@ -104,12 +126,18 @@ def main():
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument('--recovery',type=Path,help='also write the complete MT recovery trace')
     mode.add_argument('--after',type=Path,help='replay a historical road-only change with exact MT controls')
+    mode.add_argument('--r13-recovery', type=Path, help='write the complete R13 recovery trace instead of MT')
+    cli.add_argument('--reference', type=Path, help='unmodified material for before/after recovery columns')
     args = cli.parse_args()
+    track_car = 3 if args.r13_recovery else 17
+    trace = args.r13_recovery or args.recovery
+    if args.reference and trace is None:
+        cli.error('--reference requires --recovery or --r13-recovery')
     ticks = HISTORICAL if args.after is not None else TICKS
     poses, full = {}, {}
     for raw in csv.DictReader(sys.stdin):
         r = {k:float(x) for k, x in raw.items()}
-        track = args.recovery is not None and r['id']==17 and r['tick']>=24
+        track = trace is not None and r['id']==track_car and r['tick']>=24
         if r['hit'] != 24 or (r['tick'] not in ticks and not track):
             continue
         key = tuple(int(r[k]) for k in ('id','side','wet','camber','tick'))
@@ -119,6 +147,7 @@ def main():
             full[key] = r
         if r['tick'] in ticks:
             poses[key] = r
+    peak = {}
     out = csv.writer(sys.stdout, lineterminator='\n')
     out.writerow('id side wet camber tick pressure drop_cm dent_cm weight before_mm after_mm max_motion_mm turns_before turns_after added'.split())
     with ExitStack() as stack:
@@ -130,6 +159,7 @@ def main():
         for car in (3,17):
             for side in (-1,1):
                 v, f = load(args.cut, car, side)
+                lugs = None
                 if car == 17:
                     controls(shaders, v, side)
                     lugs = tread_mask(v,f,np.arange(len(v)))
@@ -151,12 +181,18 @@ def main():
                                           old.sum(),new.sum(),added])
                             if car==17 and args.after is None:
                                 check_trail(v,lugs,side,r,plane,scale,a,b)
+                            if args.after is None:
+                                error = cpu_error(v,lugs,side,r,plane,scale,b)
+                                peak[car] = max(error,peak.get(car,0.))
                             strict = args.after is not None
                             if (not strict and new.any()) or added or low[1] < low[0]-.001 or low[1]<-4.71 or (car==17 and motion>(0. if strict else .08)):
                                 raise ValueError(('contact regression',key,low,added,motion))
-        if args.recovery is not None:
-            with args.recovery.open('w',newline='') as file:
-                recovery(args.cut,full,shaders[1],file)
+        for car,error in peak.items():
+            print(f'{car} max CPU error {error:.7f} mm',file=sys.stderr)
+        if trace is not None:
+            baseline = dispatch(stack,compile_contact(dxc,args.reference),65536) if args.reference else None
+            with trace.open('w',newline='') as file:
+                recovery(args.cut,full,shaders[1],file,track_car,baseline)
     if poses:
         raise ValueError('unexpected series')
 

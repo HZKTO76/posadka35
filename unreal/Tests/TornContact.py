@@ -45,10 +45,13 @@ def compression(points, normal, height, drop, flange, weight, tear, *, rest, tra
     fraction = np.clip(free/(travel-.3),0.,1.)
     result = points.copy()
     seated = .75*extra*fraction
-    lower, taper = fraction, 1.
+    radius = np.hypot(rest[:,0],rest[:,2])
+    release = .20*smooth(.30,.60,radius-flange)
+    room = free+release
+    lower, taper = np.clip(room/(travel-.3+release),0.,1.), 1.
     if trail_side:
         camber = np.clip(-points[:,1]*normal[1]/scale,0.,.3)
-        lower = np.clip((free+.5*camber*np.clip(free/.35,0.,1.))/(travel-.3),0.,1.)
+        lower = np.clip((room+.5*camber*np.clip(room/.35,0.,1.))/(travel-.3+release),0.,1.)
         lip = (rest[:,1]*trail_side>0.)*smooth(.2,.4,10.23*abs(normal[1]))
         taper -= .15*lip*smooth(7.,8.3,abs(rest[:,1]))*smooth(21.55,25.55,rest[:,[0,2]]@down)
     bottomed = min(.75*extra,.45*(travel-.3))*lower**(1.5 if trail_side else 1.25)*taper
@@ -77,8 +80,9 @@ def seated(p, q, normal, height, drop, flange, side, weight, *, lugs=None, first
         parted = smooth(.65,1.,tear)
         support = 1.-parted
         if lugs is None:
-            support += parted*flat_support
             mask = np.ones(len(wall),bool) if tear < 1. else wall > 7.
+            bank = (normal[1]*p[mask,1] > 0.) if samara and 18.<flange<20. else 0.
+            support += parted*np.maximum(flat_support,parted*bank)
         else:
             stamp = smooth(8.24,8.68,wall)*smooth(.9,1.,tear)*flat_support
             mask = (wall > 7.) & ~lugs
