@@ -111,6 +111,8 @@ def _surface(head, maps, faces, throat):
     dy, dx = np.gradient(relief)
     n[:, :, 0] -= mask*dx
     n[:, :, 1] += mask*dy
+    import KasperDermis
+    KasperDermis.apply(xyz, rgb, n, packed)
     n /= np.maximum(.01, np.linalg.norm(n, axis=2, keepdims=True))
     packed[:, :, 0] += mask*(5.*grain+7.*beard-22.*lip-7.*flush)
     values = np.concatenate((rgb, 127.5*(n+1.), packed), axis=2)

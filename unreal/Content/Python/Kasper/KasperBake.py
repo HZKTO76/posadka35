@@ -263,6 +263,11 @@ def assemble(src, reference, *, melange=False):
     if melange and reference:
         raise ValueError('Select either the source portrait or the grey outfit')
     head, lid = expressions(src/'kasper_cine.json', reference)
+    if not reference:
+        import KasperJaw
+        # Let the collar, chain, beard and per-pose tangents follow the
+        # final facial surface. Retain the original expression blend.
+        head, lid = KasperJaw.fit(head, melange), KasperJaw.fit(lid, melange)
     body = KasperBody.decode(src/'kasper.json', float(head['cut'][0]))
     if not reference:
         body = fit_clothes(body, head)
@@ -282,6 +287,9 @@ def assemble(src, reference, *, melange=False):
         tension = KasperCloth._smooth(.08, .25, z)*KasperCloth._smooth(1.4, 1.28, y)
         body['colors'][shirt, 0] = np.rint(225.-19.*tension)
     shade = KasperGroom.scalp_mask(head)
+    if melange:
+        import KasperWisps
+        shade = KasperWisps.shade(head, shade)
     ao = (.06+.94*head['ao']/255.)[:, None]**np.array([.72, 1.05, 1.18])
     head['colors'] = np.rint(255*np.column_stack((ao*(1-.78*shade[:, None]), 1-.95*shade))).astype('u1')
     fringe, blink = KasperGroom.lash_pair(head, lid)
@@ -291,6 +299,8 @@ def assemble(src, reference, *, melange=False):
         if melange and group in ('scalp', 'beard'):
             import KasperTrim
             layer = KasperTrim.fit(head, group, layer)
+            if group == 'scalp':
+                layer = KasperWisps.fit(head, layer)
         strands.append(layer)
     if not reference:
         import KasperStubble
