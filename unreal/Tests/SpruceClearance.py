@@ -84,6 +84,8 @@ def run(args):
         print('All post-Bake vertices buffered by',args.wpo,'m after placement changes')
     world = json.loads((DATA/'runtime/world.json').read_bytes())
     lines = list(segments(world))
+    from ForestCells import coordinates
+    sites = coordinates(args.sites)
     moved = positions(args.after)
     file = args.out or args.folder/'Clearance.csv'
     edge = replacements(world,file.parent)
@@ -106,13 +108,25 @@ def run(args):
                                   for road,_,a,b,_,length in lines if road==target]) for target in (151,229)]
     neighbourhood = cKDTree(np.vstack((*approaches,poses[:,2:4])))
     trees,trunks = [],[]
-    for tile,name,i,trunk,x,y,z,yaw,scale in catalog(world):
+    def indexed():
+        for j,t in enumerate(world['tiles']):
+            for tile,*rest in catalog({'tiles':[t]}):
+                yield tile or f'tile_{j}',*rest
+    for tile,name,i,trunk,x,y,z,yaw,scale in indexed():
         if tile=='detail_96' and (name,i) in EXPECTED:
             continue
         root = np.array([x,y,z])*.01
         if tile=='detail_96':
             root = moved.get((name,i),root)
         dest = edge.get((name,i),root) if tile=='detail_96' else root
+        # Preserve the three historical edge tests. Any other relocation
+        # uses the current site in both passes, including the traffic bounds.
+        if sites and trunk:
+            current = np.array(sites[tile,name,i])
+            if tile=='detail_96' and (name,i) in edge:
+                check(np.allclose(dest,current,rtol=0.,atol=.00001),'edge moved twice')
+            else:
+                root = dest = current
         if trunk:
             trunks.append([*dest[:2],.22*scale])
         if name in NAMES:
@@ -179,5 +193,6 @@ if __name__=='__main__':
     cli.add_argument('--after',type=Path,default=Path('Saved/North/Canopy/After.txt'))
     cli.add_argument('--paths',type=Path,default=Path('Saved/North/Lanes/Paths.csv'))
     cli.add_argument('--out',type=Path)
+    cli.add_argument('--sites',type=Path,help='Use resolved ForestCells Sites.csv for trees outside the three edge cases')
     cli.add_argument('--wpo',type=float,default=0.,help='max WPO distance in metres, e.g. 0.04')
     run(cli.parse_args())

@@ -48,6 +48,8 @@ parser.add_argument('--spruce-collar',choices=('Before','After'),help='View the 
 parser.add_argument('--soil',choices=('Before','After'),help='Preview MI78 and streamed terrain near the spruces')
 parser.add_argument('--tree-cells',type=Path,help='Use a specific ForestCells.py PNG in --soil After')
 parser.add_argument('--north-end',type=Path,help='Compare city_95 from Before/After subdirectories at node 207 using --soil')
+parser.add_argument('--tree-clear',choices=('north','birch','block','herzen'),help='Compare building clearances at this location')
+parser.add_argument('--tree-moves',type=Path,help='CSV of final tree positions for --tree-clear')
 parser.add_argument('--meadow',type=Path,help='Tests/Flora.cpp --json for the soil cameras')
 args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 diagnostics=sum(map(bool,(args.spruce_light,args.spruce_bark,args.spruce_collar,args.soil)))
@@ -57,6 +59,13 @@ if diagnostics and not args.edge:parser.error('spruce comparisons require final 
 if args.north_end and (not args.soil or args.instances!=90.):
     parser.error('--north-end requires --soil and --instances 90 to include both terrain sections')
 tip=np.array([-1428.3,-1107.,0.] if args.north_end else [-1572.,-1222.,0.])
+moves={}
+if args.tree_clear:
+    if args.north_end or not args.soil or not args.tree_moves or not args.tree_cells:
+        parser.error('--tree-clear requires --soil, --tree-moves and --tree-cells')
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from TreePreview import survey
+    tip,moves=survey(args.tree_clear,args.tree_moves)
 rot=np.diag([-1.,1.,1.])
 with (args.north/'Plants.csv').open() as f:
     omit={(r['tile'],r['mesh'],int(r['instance'])) for r in csv.DictReader(f) if r['skip']=='1'}
@@ -80,11 +89,10 @@ fixed={}
 if args.edge:
     if args.spruce or args.stand_only:parser.error('--edge is a separate pair of scenes')
     fixed,shifts=shifts,placements(args.edge,[('nature_9',i) for i in (69,100,104)])
-if args.north_end:
-    # The six spruce relocations are outside the 207 view. Both exports keep
-    # the corrected placements and use identical tree transforms here.
+if args.north_end or (args.tree_clear and args.tree_clear!='north'):
+    # The six earlier relocations are outside these views.
     if any(np.linalg.norm(p[:2]-tip[:2])<=args.instances for p in (*fixed.values(),*shifts.values())):
-        raise ValueError('check tree distance at 207')
+        raise ValueError('check distance to the six earlier tree movements')
     shifts.clear()
     fixed.clear()
 out=args.out
@@ -226,6 +234,7 @@ foliage={}
 changes={}
 found_fixed=set()
 roots=[]
+relocated={}
 for tile in W['tiles']:
     center=np.array(tile['center'])/100.
     if np.linalg.norm(np.maximum(0.,abs(center[:2]-tip[:2])-130.))>args.instances:continue
@@ -245,6 +254,11 @@ for tile in W['tiles']:
             if key in fixed:
                 pos=fixed[key]
                 found_fixed.add(key)
+            if key in moves:
+                old,new=moves[key]
+                if not np.allclose(pos,old,rtol=0,atol=1.e-5):raise ValueError('tree position changed')
+                if args.soil=='After':pos=new
+                relocated[f'{key[0]}/{key[1]}/{i}']=pos.tolist()
             if args.soil and group['trunk']:
                 root=shifts.get(key,pos)
                 roots.append([*root,scale,int(key[1].split('_')[-1])])
@@ -265,7 +279,7 @@ for key,vals in foliage.items():
 if args.soil:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from SoilPreview import meadow
-    lawn=meadow(args.meadow,D,W,place,[tip[:2].tolist()] if args.north_end else None)
+    lawn=meadow(args.meadow,D,W,place,[tip[:2].tolist()] if (args.north_end or args.tree_clear) else None)
 if changes.keys()!=shifts.keys() or found_fixed!=fixed.keys():raise ValueError('incomplete scene')
 print('loaded',len(sources),total,flush=True)
 cam=bpy.data.cameras.new('Molodezhnaya')
@@ -333,7 +347,10 @@ for stage in ((args.spruce,) if args.spruce else ('Before','After')):
     if diagnostics:
         sys.path.insert(0,str(Path(__file__).resolve().parent))
         if args.soil:
-            if args.north_end:from NorthEndPreview import render
+            if args.tree_clear:
+                from TreePreview import render
+                manifest.update(site=args.tree_clear,relocated=relocated)
+            elif args.north_end:from NorthEndPreview import render
             else:from SoilPreview import render
             render(manifest,out,scene,obj,mats,args.soil,D,M,lawn,roots,args.tree_cells)
         elif args.spruce_collar:

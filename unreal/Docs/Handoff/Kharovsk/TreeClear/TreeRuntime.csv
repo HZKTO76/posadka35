@@ -1,0 +1,5 @@
+state,species,trunks,confirmed_roofs,edge_hits
+before,spruce,31862,17,3140
+before,birch,19039,2,132
+after,spruce,31862,0,0
+after,birch,19039,0,0
