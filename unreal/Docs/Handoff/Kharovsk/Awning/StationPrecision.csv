@@ -1,0 +1,15 @@
+mesh,stage,nanite_eligible,region,faces,precision,step_mm,rule,zero_area,reversed,max_drift_mm,bits_x,bits_y,bits_z,largest_x,largest_y,largest_z
+city_39,Awning,1,tile,58269,0,10.0,even,6768,193,8.443385,15,16,12,13,12,11
+city_39,Awning,1,tile,58269,0,10.0,up,6772,195,8.443385,15,16,12,13,12,11
+city_39,Awning,1,tile,58269,1,5.0,even,1023,44,4.236834,16,17,13,14,13,12
+city_39,Awning,1,tile,58269,1,5.0,up,1023,44,4.236834,16,17,13,14,13,12
+city_39,Awning,1,tile,58269,2,2.5,even,95,6,2.135948,17,18,14,15,14,13
+city_39,Awning,1,tile,58269,2,2.5,up,95,6,2.135948,17,18,14,15,14,13
+city_39,Awning,1,tile,58269,3,1.25,even,8,0,1.059487,18,19,15,16,15,14
+city_39,Awning,1,tile,58269,3,1.25,up,8,0,1.059487,18,19,15,16,15,14
+city_39,Awning,1,tile,58269,4,0.625,even,2,0,0.535205,19,20,16,17,16,15
+city_39,Awning,1,tile,58269,4,0.625,up,2,0,0.535205,19,20,16,17,16,15
+city_39,Awning,1,tile,58269,5,0.3125,even,0,0,0.269577,20,21,17,18,17,16
+city_39,Awning,1,tile,58269,5,0.3125,up,0,0,0.269577,20,21,17,18,17,16
+city_39,Awning,1,tile,58269,6,0.15625,even,0,0,0.134965,21,22,18,19,18,17
+city_39,Awning,1,tile,58269,6,0.15625,up,0,0,0.134965,21,22,18,19,18,17
