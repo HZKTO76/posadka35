@@ -42,6 +42,8 @@ struct World
     FVector Point,Face,Up;
     double Low=0.,High=0.,Origin=0.;
     bool Wall=false,Rack=false,Absent=false;
+    double HalfSpan=18.,Post=0.,PostTop=152.,Recess=0.;
+    bool Separate=false,Local=false;
     template<class T> T* GetAuthGameMode()const{return nullptr;}
     bool SweepSingleByObjectType(FHitResult& Hit,FVector,FVector,FQuat,const FCollisionObjectQueryParams&,
                                  FCollisionShape,const FCollisionQueryParams&)const
@@ -62,13 +64,16 @@ struct World
         const double U=FVector::DotProduct(Point-A,Face)/Den;
         if (U<0. || U>1.) return false;
         const auto P=A+D*U;
-        const auto Side=FVector::CrossProduct(FVector::UpVector,Face.GetSafeNormal2D());
-        if (std::abs(FVector::DotProduct(P-Point,Side))>18.) return false;
+        const auto Side=Local ? FVector::CrossProduct(Up,Face) : FVector::CrossProduct(FVector::UpVector,Face.GetSafeNormal2D());
+        const double Across=FVector::DotProduct(P-Point,Side);
+        if (std::abs(Across)>HalfSpan) return false;
         const double Z=Origin+FVector::DotProduct(P-Point,Up);
         Hit.ImpactNormal=Face;
         Hit.ImpactPoint=P;
         // Coplanar, unrelated collider outside this band.
-        Hit.Component=Wall || (Z>=Low && Z<=High) ? &Surface : &Nearby;
+        const bool Raised=Post && std::abs(Across-Post)<=7. && !Separate;
+        if (Raised && Z>High) Hit.ImpactPoint=P-Face*Recess;
+        Hit.Component=Wall || (Z>=Low && Z<=(Raised ? PostTop:High)) ? &Surface : &Nearby;
         return true;
     }
 };

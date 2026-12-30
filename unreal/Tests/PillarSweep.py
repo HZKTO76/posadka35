@@ -11,11 +11,13 @@ import tempfile
 from RoofSlide import ROOT, method, source
 
 
-def fixture(tyres=False):
+def fixture(tyres=False, hood=False):
     game = (ROOT / "PosadkaCar.cpp").read_text(encoding="utf-8")
     scene, checks = Path(__file__).with_suffix(".inl").read_text(encoding="utf-8").split("// RUN")
     if tyres:
         checks = Path(__file__).with_name("BandSweep.inl").read_text(encoding="utf-8")
+    if hood:
+        checks = Path(__file__).with_name("HoodSweep.inl").read_text(encoding="utf-8")
     setup = source().split("using namespace PosadkaPanels;\n    static PosadkaPanels::Pose Basis")[0]
     material = setup[setup.index("struct FMaterial\n"):setup.index("struct FPrimitive")]
     setup = setup[:setup.index("struct FCollisionQueryParams")] + material + scene + setup[setup.index("struct APosadkaCar"):]
@@ -33,13 +35,24 @@ def fixture(tyres=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tyres", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--tyres", action="store_true")
+    group.add_argument("--hood", type=Path, help="Path to the torp coachwork export")
+    parser.add_argument("--baseline", action="store_true", help="Record pre-fix hood contact")
+    parser.add_argument("--export", type=Path, help="Output directory for hood comparison")
     options = parser.parse_args()
+    if (options.baseline or options.export) and not options.hood:
+        parser.error("--baseline and --export require --hood")
     with tempfile.TemporaryDirectory() as folder:
         src = Path(folder)/"sweep.cpp"
-        src.write_text(fixture(options.tyres), encoding="utf-8")
+        src.write_text(fixture(options.tyres, options.hood), encoding="utf-8")
         binary = src.with_suffix(".exe")
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall", "-Wextra",
                         "-Werror", "-Wshadow", "-pedantic", "-ITests", "-ISource/Posadka35",
                         "-ISource/PosadkaBake/Private", str(src), "-o", str(binary)], check=True)
-        subprocess.run([str(binary)], check=True)
+        args = []
+        if options.hood:
+            args = [str(options.hood), "baseline" if options.baseline else "check"]
+            if options.export:
+                args.append(str(options.export))
+        subprocess.run([str(binary), *args], check=True)
