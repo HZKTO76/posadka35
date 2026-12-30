@@ -199,6 +199,41 @@ void checkV2(const fs::path& root,Ending expected)
     load(repaired,switched,true,c.Partner());
 }
 
+// Утюг едет к «Запчастям» по старому v1. Копия сама по себе уже
+// требует v2. Длину, флаги и контрольную сумму сверяем с эталоном.
+void checkReceipt(const fs::path& root)
+{
+    FPaths::Root=root.string();
+    const auto path=root/"SaveGames/Story.p35save";
+    const fs::path backup=path.string()+".bak";
+    constexpr Bytes parts{'P','3','5',1,2,16,0,111};
+    constexpr Bytes shop{'P','3','5',2,3,16,32,90};
+    put(path,parts);
+    APosadkaMode first;
+    selectSlot(first,false);
+    first.RestoreLead();
+    auto& c=first.Story;
+    assert(c.Place==Stop::Parts && c.Lead==Hero::Utyug && !c.Receipt);
+    assert(!c.Advance(.01,Input{.Press=true}) && c.Mode==Phase::Scene);
+    assert(c.Advance(.01,Input{.Skip=true}) && c.Place==Stop::Shop);
+    c.Receipt=true;
+    first.RecordLead();
+    assert(get(path)==shop && get(backup)==parts);
+    APosadkaMode next;
+    selectSlot(next,false);
+    next.RestoreLead();
+    assert(next.Story.Receipt && next.Story.Place==Stop::Shop && !next.Story.Film);
+    switchLead(next);
+    assert(next.Story.Receipt && get(backup)==shop);
+    auto broken=get(path);
+    broken[6]^=32;
+    put(path,broken);
+    APosadkaMode recovered;
+    selectSlot(recovered,false);
+    recovered.RestoreLead();
+    assert(!recovered.bStoryPrimary && recovered.Story.Receipt && recovered.Story.Encode()==shop);
+}
+
 int main(int argc,char** argv)
 {
     assert(argc==2);
@@ -267,6 +302,8 @@ int main(int argc,char** argv)
     for (auto end:{Ending::Premiere,Ending::TsarevAlone,Ending::UtyugAlone,Ending::SecondTake})
         checkV2(root/("v2-"+std::to_string(int(end))),end);
     assert(get(story)==secondStory && get(storyBak)==Legacy && get(freeFile)==Legacy && get(freeBak)==firstFree);
+    checkReceipt(root/"receipt");
+    std::puts("DuoSave mock: v1 Parts to receipt-only v2 Shop, swap and damaged receipt backup OK");
     std::puts("DuoSave mock: v1 to v2, 4 endings, replay, hero swaps and v2 backup recovery OK");
     std::puts("DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK");
 }

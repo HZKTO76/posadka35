@@ -28,6 +28,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaProjector.h"
+#include "PosadkaWaybill.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaFinaleAudio.h"
@@ -144,6 +145,11 @@ public:
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> ProjectorFrames;
     bool LoadProjector();
     void ReleaseProjector();
+    PosadkaStory::Waybill Order;
+    UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> WaybillFrames;
+    bool LoadWaybills();
+    bool LoadReceipt();
+    void ReleaseWaybills();
     PosadkaStory::Confrontation Dispute;
     PosadkaStory::Proof Trial;
     PosadkaStory::KrosCue Memory;

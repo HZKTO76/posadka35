@@ -4,6 +4,7 @@
 #include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaPhoneTake.h"
 #include "../Source/Posadka35/PosadkaProjector.h"
+#include "../Source/Posadka35/PosadkaWaybill.h"
 #include "../Source/Posadka35/PosadkaSideJob.h"
 #include <cassert>
 #include <cstdio>
@@ -21,6 +22,8 @@ void Reload(Campaign& C)
     const auto B=C.Encode();
     Campaign Next;
     assert(Next.Decode(B.data(),B.size()) && Next.Encode()==B);
+    assert(Next.Receipt==C.Receipt && Next.WitnessStopsLive()==C.WitnessStopsLive());
+    if (C.Receipt) assert(B[3]==2 && (B[6]&32) && !C.Film && C.Place>=Stop::Shop);
     assert(Next.Lead==C.Lead && Next.Compared==C.Compared && Next.Keys==C.Keys && Next.Mix==C.Mix);
     assert(Next.StationDriver==C.StationDriver && Next.Live==C.Live && Next.Final==C.Final && !Next.Legacy);
     assert(Next.Mode==(C.Place==Stop::End ? Phase::Finished:Phase::Travel));
@@ -37,6 +40,38 @@ void Reload(Campaign& C)
     }
     Saves.insert(B);
     C=Next;
+}
+
+void Compatibility()
+{
+    // Ранний v2. При отсутствии снимка прямой эфир привёл к трагедии.
+    // Те же решения с накладной дают премьеру. Смена одного лишь
+    // исхода недопустима, даже если у записи верная контрольная сумма.
+    constexpr Record Before{'P','3','5',2,40,2,18,81},After{'P','3','5',2,40,2,49,18};
+    Campaign C;
+    assert(C.Decode(Before.data(),8) && C.Tragedy() && !C.Receipt && !C.WitnessStopsLive());
+    assert(C.Encode()==Before && C.Final==Ending::TsarevAlone);
+    assert(C.Decode(After.data(),8) && C.Receipt && C.WitnessStopsLive());
+    assert(C.Encode()==After && C.Final==Ending::Premiere);
+    const auto Reject=[&](const Campaign& Bad)
+    {
+        const auto Data=Bad.Encode();
+        assert(!C.Decode(Data.data(),8) && C.Encode()==After);
+    };
+    Campaign Bad=C;
+    Bad.Receipt=false;
+    Reject(Bad);
+    Bad=C;
+    Bad.Final=Ending::TsarevAlone;
+    Reject(Bad);
+    for (auto Where:{Stop::Start,Stop::Projector,Stop::Parts,Stop::Shop,Stop::Station,Stop::Paint,Stop::Square})
+    {
+        Bad={};
+        Bad.Place=Where;
+        Bad.Receipt=true;
+        Bad.Film=Where==Stop::Projector || Where>=Stop::Shop;
+        Reject(Bad);
+    }
 }
 
 void Read(const Campaign& C)
@@ -126,6 +161,33 @@ struct Trip
         assert(C.Advance(Dt,{.Skip=true}) && C.Place==Stop::Shop);
         Reload(C);
     }
+    void Copy()
+    {
+        assert(C.Place==Stop::Parts && C.Lead==Hero::Utyug && !C.Receipt);
+        Waybill Order;
+        Order.Start();
+        const auto Play=[&](int Dir,bool E,bool Hold,bool Tab=false)
+        {
+            return Order.Tick(Dt,Dir,Dir!=0,E,Hold,Tab,false,false,[&](){
+                if (!C.Swap(0,true,true)) return false;
+                Reload(C);
+                return true;
+            });
+        };
+        assert(!Play(1,false,false) && !Play(1,false,false) && !Play(0,true,true));
+        assert(!Play(0,false,false,true) && C.Lead==Hero::Tsarev && !C.Receipt);
+        for (int Dir:{-1,1})
+        {
+            for (int I=0;I<(Dir<0 ? Hz:2*Hz);++I) assert(!Play(Dir,false,false));
+            for (int I=0;I<Hz/2;++I) assert(!Play(0,!I,true));
+            assert(!Play(0,false,false));
+        }
+        assert(Play(0,true,true) && Order.Copied && !C.Receipt);
+        C.Mode=Phase::Scene;
+        assert(C.Advance(Dt,{.Skip=true}) && C.Place==Stop::Shop && !C.Film);
+        C.Receipt=Order.Copied;
+        Reload(C);
+    }
     void Station(bool Hit)
     {
         if (Hit)
@@ -195,21 +257,26 @@ struct Trip
 int main()
 {
     using namespace PosadkaStory;
-    std::puts("hz,routes,bpan,tsarev_alone,utyug_alone,secret,records,bit_errors_rejected");
+    Compatibility();
+    std::puts("hz,routes,bpan,tsarev_alone,utyug_alone,secret,records,bit_errors_rejected,receipts,rescues");
     for (int Hz:{30,60,120})
     {
         Saves.clear();
-        int Routes=0;
-        std::array<int,5> Totals{};
-        for (int Path=0;Path<3;++Path) for (auto Mix:{Job::Missed,Job::Kept,Job::Broken})
+        int Routes=0,Receipts=0,Rescues=0;
+        std::array<int,5> Totals{},Original{};
+        for (int Path=0;Path<3;++Path) for (bool Receipt:{false,true})
+        for (auto Mix:{Job::Missed,Job::Kept,Job::Broken})
         for (auto Keys:{Job::Missed,Job::Kept,Job::Broken}) for (bool Friend:{false,true})
         for (bool Hit:{false,true}) for (Hero Driver:{Hero::Tsarev,Hero::Utyug})
         {
+            if (Receipt && Path!=0) continue;
             Trip T(Hz);
             T.StopHere(true);
             T.Pick(Path ? 1:2);
             T.Change(Path ? Hero::Tsarev:Hero::Utyug);
-            if (Path==2) T.Film(); else T.StopHere(false);
+            if (Path==2) T.Film();
+            else if (Receipt) T.Copy();
+            else T.StopHere(false);
             T.Extra(Mix,Hero::Tsarev);
             T.StopHere(true);
             T.Pick(Friend ? 1:2);
@@ -224,6 +291,18 @@ int main()
                 const auto Result=A.Finish(Box!=0,Last);
                 ++Routes;
                 ++Totals.at(int(Result));
+                if (!Receipt) ++Original.at(int(Result));
+                const bool Rescue=Receipt && Last==2 && Friend && !Hit &&
+                    ((Mix==Job::Broken && Keys==Job::Missed) || (Keys==Job::Broken && Mix==Job::Missed));
+                assert(A.C.Receipt==Receipt && A.C.WitnessStopsLive()==Rescue);
+                Campaign Without=A.C;
+                Without.Receipt=false;
+                const auto Prior=Without.Resolve(Last);
+                if (Rescue) assert(Result==Ending::Premiere &&
+                    Prior==(Mix==Job::Broken ? Ending::TsarevAlone:Ending::UtyugAlone));
+                else assert(Result==Prior);
+                Receipts+=Receipt;
+                Rescues+=Rescue;
                 const bool Secret=Box && Path==2 && Mix==Job::Kept && Keys==Job::Kept && Last==1;
                 assert(Secret==(Result==Ending::SecondTake));
                 if (Mix==Job::Kept || Keys==Job::Kept || (Friend && Hit)) assert(!A.C.Tragedy());
@@ -233,7 +312,9 @@ int main()
                     assert(Result==(Path ? Ending::TsarevAlone:Ending::UtyugAlone));
             }
         }
-        assert(!Totals[0] && Totals[1] && Totals[2] && Totals[3] && Totals[4]==4);
+        assert((Original==std::array<int,5>{0,884,68,52,4}));
+        assert(Receipts==288 && Rescues==8);
+        assert((Totals==std::array<int,5>{0,1140,76,76,4}));
         for (const auto& Saved:Saves)
         {
             Campaign Copy;
@@ -245,6 +326,7 @@ int main()
                 assert(!Copy.Decode(Bad.data(),Bad.size()) && Copy.Encode()==Saved);
             }
         }
-        std::printf("%d,%d,%d,%d,%d,%d,%zu,%zu\n",Hz,Routes,Totals[1],Totals[2],Totals[3],Totals[4],Saves.size(),Saves.size()*64);
+        std::printf("%d,%d,%d,%d,%d,%d,%zu,%zu,%d,%d\n",Hz,Routes,Totals[1],Totals[2],Totals[3],
+                    Totals[4],Saves.size(),Saves.size()*64,Receipts,Rescues);
     }
 }

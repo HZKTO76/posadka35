@@ -31,7 +31,7 @@ struct Campaign
     Phase Mode=Phase::Travel;
     bool Film=false,Together=false,Caught=false,Negative=false,SecondPass=false;
     Job Mix=Job::Missed,Keys=Job::Missed;
-    bool Compared=false,Live=false,Legacy=false;
+    bool Compared=false,Live=false,Legacy=false,Receipt=false;
     Cue Brake;
     double Time=0.,Focus=0.;
     NumberView Framing=NumberView::Hidden;
@@ -89,11 +89,13 @@ struct Campaign
     // Гром собирает ложное признание из рэп-куплета. Исходник защищает
     // Царёва от подмены, трезвый сменщик не даёт использовать фургон.
     // Улики и свидетель дают друзьям время вмешаться до эфира.
+    bool WitnessStopsLive() const { return Live && ReceiptRescues(); }
     Ending Resolve(int Pick) const
     {
         const bool Private=Pick==1;
         if (Negative && Compared && Mix==Job::Kept && Keys==Job::Kept && Private)
             return Ending::SecondTake;
+        if (Pick==2 && ReceiptRescues()) return Ending::Premiere;
         const bool Cut=Mix==Job::Broken && Keys!=Job::Kept;
         const bool Van=Keys==Job::Broken && Mix!=Job::Kept;
         const bool Heard=Together || Caught;
@@ -117,10 +119,10 @@ struct Campaign
         const auto Flags=uint8_t(int(Film)+2*Together+4*Caught+8*Negative+
                                  16*int(Lead)+32*int(StationDriver)+64*SecondPass);
         // Не расширяем профиль. В v2 два исхода заданий занимают старшие
-        // биты точки, сверка и способ передачи записи — старшие биты финала.
+        // биты точки. Сверка, эфир и копия накладной — биты 3–5 финала.
         const uint8_t At=uint8_t(int(Place)+16*int(Mix)+64*int(Keys));
-        const uint8_t End=uint8_t(int(Final)+8*Compared+16*Live);
-        const bool Extended=Compared || Mix!=Job::Missed || Keys!=Job::Missed ||
+        const uint8_t End=uint8_t(int(Final)+8*Compared+16*Live+32*Receipt);
+        const bool Extended=Receipt || Compared || Mix!=Job::Missed || Keys!=Job::Missed ||
                             (Place==Stop::End && !Legacy);
         return {'P','3','5',uint8_t(Extended ? 2:1),At,Flags,End,
                 uint8_t(73+11*At+17*Flags+31*End)};
@@ -142,6 +144,7 @@ struct Campaign
             C.Keys=Job(Data[4]>>6);
             C.Compared=Data[6]&8;
             C.Live=Data[6]&16;
+            C.Receipt=Data[6]&32;
             if (C.Mix>Job::Broken || C.Keys>Job::Broken ||
                 (C.Mix!=Job::Missed && C.Place<Stop::Shop) ||
                 (C.Keys!=Job::Missed && C.Place<Stop::Station) ||
@@ -166,6 +169,7 @@ struct Campaign
             (C.Negative && !(C.Film && C.Together && C.Caught)) ||
             (C.Final==Ending::SecondTake && !C.Negative) ||
             (C.Compared && (!C.Film || C.Place<Stop::Shop)) ||
+            (C.Receipt && (C.Film || C.Place<Stop::Shop)) ||
             (V2 && C.Place==Stop::End && C.Final!=C.Resolve(C.Live ? 2:1))) return false;
         C.Interrupt();
         *this=C;
@@ -261,6 +265,14 @@ struct Campaign
     }
 
 private:
+    bool ReceiptRescues() const
+    {
+        // Каспер узнаёт фургон по накладной, пока Гром успел только
+        // навредить одному из друзей. С мастером, сменщиком или фото
+        // этот исход и раньше обходился без трагедии.
+        return Receipt && !Film && Together && !Caught &&
+            ((Mix==Job::Broken && Keys==Job::Missed) || (Keys==Job::Broken && Mix==Job::Missed));
+    }
     bool WithoutPhoto()
     {
         Go(Stop::Paint);

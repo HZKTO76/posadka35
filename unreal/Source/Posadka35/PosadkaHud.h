@@ -40,6 +40,8 @@ private:
     void ReadMap(const TSharedPtr<FJsonObject>& Data);
     void DrawDraft(const APosadkaMode& Mode,float W,float H);
     void DrawSideJob(const APosadkaMode& Mode,float W,float H);
+    void DrawWaybillProof(const APosadkaMode& Mode,float Right,float Top);
+    void DrawWaybill(const APosadkaMode& Mode,float W,float H);
     void DrawProjector(const APosadkaMode& Mode,float W,float H);
     void DrawStory(const APosadkaMode& Mode,float W,float H);
     void DrawMap(const APosadkaMode& Mode, float W, float H);

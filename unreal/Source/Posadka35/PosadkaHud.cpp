@@ -346,6 +346,7 @@ void APosadkaHud::DrawHUD()
             return;
         }
         if (Mode->Errand.Open()) { DrawSideJob(*Mode,W,H); return; }
+        if (Mode->Order.Open()) { DrawWaybill(*Mode,W,H); return; }
         if (Mode->Reel.Open()) { DrawProjector(*Mode,W,H); return; }
         auto* LocalPlayer=GetOwningPlayerController();
         if (LocalPlayer && LocalPlayer->IsInputKeyDown(EKeys::I) && !Mode->Walker &&
@@ -711,6 +712,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
             ShowPrint(PictureRight-420,FMath::Max(62.f,Band+12),384);
         if (C.Mode==Phase::Choice && Review.Open())
         {
+            if (Review.ShowingReceipt(C)) DrawWaybillProof(Mode,PictureRight,FMath::Max(66.f,Band+8));
             const bool bAsk=Review.Asking();
             const auto Line=Review.Exchange(C);
             const float Bottom=H-32;
@@ -780,7 +782,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
             }
             return;
         }
-        const auto Plan=PosadkaStory::CurrentLine(C,Mode.Reel.Solved);
+        const auto Plan=PosadkaStory::CurrentLine(C,Mode.Reel.Solved,Mode.Order.Copied);
         const float Fade=PosadkaStory::Blackout(C);
         if (Fade>0.f) Box(0,0,W,H,FLinearColor(0.f,0.f,0.f,Fade));
         if (Band<84.f) Box(Middle-496,H-84,992,84,Panel);

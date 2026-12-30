@@ -186,21 +186,36 @@ bool APosadkaMode::TickStory(float Dt)
     using PosadkaStory::Phase;
     const bool bWasFramed=Story.Framed();
     const bool bComparing=Reel.Open();
+    const bool bInspecting=Order.Open();
+    const bool bParts=Story.Place==PosadkaStory::Stop::Parts;
+    if (Order.Copied && (!bParts || !bWasFramed)) Order={};
     const bool bDebut=Debut.Open();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bComparing && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
+    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bComparing && !bInspecting && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
     if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
     if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
-    if (!bClear || Walker || IsValid(Kros)) Dispute={};
-    if ((bComparing || Errand.Open()) && (!bClear || Walker || IsValid(Kros) || bKrosPending ||
-        Story.Mode!=Phase::Travel || (bComparing && Story.Place!=PosadkaStory::Stop::Projector) ||
+    if (!bClear || Walker || IsValid(Kros))
+    {
+        if (Dispute.ShowingReceipt(Story)) ReleaseWaybills();
+        Dispute={};
+    }
+    const double InspectDistance=bInspecting && bParts ? StoryDistance(Story.Place):0.;
+    if ((bInspecting || bComparing || Errand.Open()) && (!bClear || Walker || IsValid(Kros) || bKrosPending ||
+        Story.Mode!=Phase::Travel || (bInspecting && (!bParts || !CanPassKey() ||
+            !(InspectDistance>=0. && InspectDistance<=Story.Radius()) || Order.Reverse()!=(Story.Lead==PosadkaStory::Hero::Tsarev))) ||
+        (bComparing && Story.Place!=PosadkaStory::Stop::Projector) ||
         Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car))
     {
         // Вернуть ход машине, не перехватывая управление чужой камерой.
         Errand={};
+        if (bInspecting)
+        {
+            Order={};
+            ReleaseWaybills();
+        }
         if (bComparing)
         {
             Reel={};
@@ -247,6 +262,7 @@ bool APosadkaMode::TickStory(float Dt)
     }
     if (!bClear)
     {
+        Order={};
         if (bWasFramed || Story.Mode==Phase::Brake) Story.Interrupt();
         EndStoryShot();
         return false;
@@ -277,7 +293,39 @@ bool APosadkaMode::TickStory(float Dt)
         Car->SetActorTickEnabled(false);
         return true;
     }
-    if (bComparing)
+    if (bInspecting)
+    {
+        const bool Left=Press(EKeys::Left),Right=Press(EKeys::Right);
+        const int Direction=int(Right || Driver->IsInputKeyDown(EKeys::Right))-
+                            int(Left || Driver->IsInputKeyDown(EKeys::Left));
+        if (!Order.Tick(Dt,Direction,Left || Right,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),
+            Press(EKeys::Tab) && !Press(EKeys::F),Press(EKeys::R),In.Skip,[this]
+            {
+                if (!PassKey()) return false;
+                RecordLead(); // пока только смена водителя
+                return true;
+            })) return true;
+        ReleaseWaybills();
+        // Заказ нашёл Утюг, а копию держит Царёв. Не проверять CanStart
+        // повторно и не пропускать диалог тем же нажатием Backspace.
+        Story.Time=0.;
+        Story.Mode=Phase::Scene;
+    }
+    else if (!Walker && bParts && Story.Mode==Phase::Travel && In.Press)
+    {
+        In.Press=!In.Skip && !Press(EKeys::Tab) && !Press(EKeys::F) && Story.CanStart() &&
+            In.Metres>=0. && In.Metres<=Story.Radius() && CanPassKey();
+        Order={};
+        if (In.Press && LoadWaybills())
+        {
+            Talk.StopTalking();
+            Order.Start();
+            bStoryDriving=true;
+            Car->SetActorTickEnabled(false);
+            return true;
+        }
+    }
+    else if (bComparing)
     {
         // До выхода из просмотра остаёмся в Travel с камерой машины.
         // Обычный PassKey проверяет право управления и меняет сетку водителя.
@@ -330,7 +378,13 @@ bool APosadkaMode::TickStory(float Dt)
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
-    const bool bConsumed=bDebut || bComparing || (!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick));
+    const bool bReading=Dispute.ShowingReceipt(Story);
+    const bool bConsumed=bDebut || bComparing || bInspecting || (!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick));
+    if (bReading!=Dispute.ShowingReceipt(Story))
+    {
+        if (bReading) ReleaseWaybills();
+        else LoadReceipt(); // Две фотографии, в том числе после загрузки профиля.
+    }
     const bool bSwap=!bConsumed && Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
     // В движении пробел остаётся реальным ручником. Успех требует
     // фактической остановки по всем компонентам скорости.
@@ -340,6 +394,11 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bCheckpoint=bSwap || (!Walker && !bConsumed && Story.Advance(Step,In));
     if (bCheckpoint)
     {
+        if (bParts && bWasFramed && Story.Place==PosadkaStory::Stop::Shop)
+        {
+            Story.Receipt=Order.Copied;
+            Order={};
+        }
         if (bShooting && Story.Caught) TakeStationPhoto(In.Plate);
         if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
         RecordLead();
@@ -390,7 +449,7 @@ bool APosadkaMode::TickStory(float Dt)
     Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
     const double Clock=Dispute.Open() ? Dispute.Time : Story.Time;
     const int Cut=PosadkaStory::Cut(Clock);
-    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved);
+    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied);
     using PosadkaStory::Shot;
     const auto Plan=Line.Camera==Shot::Witness && (!IsValid(Passenger) || !Passenger->IsVisible())
         ? Shot::Establish:Line.Camera;

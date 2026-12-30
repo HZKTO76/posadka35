@@ -12,6 +12,7 @@ struct Sheet
 {
     const TCHAR* Folder;
     int32 Count,Width,Height;
+    int32 First=0;
 };
 
 // У кадров ProjectorFilm.py трёхкомпонентный JPEG. Проверяем размер до
@@ -54,7 +55,7 @@ static bool Load(TArray<TObjectPtr<UTexture2D>>& Frames,const Sheet& Spec)
     TArray<uint8> Bytes;
     for (int32 I=0;I<Spec.Count;++I)
     {
-        const FString Path=FPaths::ProjectContentDir()/FString::Printf(TEXT("PosadkaStory/%s/frame%d.jpg"),Spec.Folder,I);
+        const FString Path=FPaths::ProjectContentDir()/FString::Printf(TEXT("PosadkaStory/%s/frame%d.jpg"),Spec.Folder,Spec.First+I);
         const int64 Size=IFileManager::Get().FileSize(*Path);
         if (Size<=0 || Size>2*1024*1024 || !FFileHelper::LoadFileToArray(Bytes,*Path) ||
             Bytes.Num()!=Size || !Header(Bytes.GetData(),Bytes.Num(),Spec))
@@ -86,5 +87,27 @@ bool APosadkaMode::LoadProjector()
 {
     if (!PosadkaFilm::Load(ProjectorFrames,{TEXT("Projector"),8,960,540})) return false;
     UE_LOG(LogTemp,Display,TEXT("POSADKA_PROJECTOR_OK frames=%d"),ProjectorFrames.Num());
+    return true;
+}
+
+void APosadkaMode::ReleaseWaybills()
+{
+    check(IsInGameThread());
+    WaybillFrames.Reset();
+}
+
+bool APosadkaMode::LoadWaybills()
+{
+    if (!PosadkaFilm::Load(WaybillFrames,{TEXT("Kopirka"),7,1560,876})) return false;
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_WAYBILL_OK frames=%d"),WaybillFrames.Num());
+    return true;
+}
+
+// Для сверки из тетради нужны только два проявленных ракурса оборота.
+// Число кадров отличает эту пару от полного набора из семи листов.
+bool APosadkaMode::LoadReceipt()
+{
+    if (!PosadkaFilm::Load(WaybillFrames,{TEXT("Kopirka"),2,1560,876,5})) return false;
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_RECEIPT_OK frames=%d"),WaybillFrames.Num());
     return true;
 }
