@@ -125,6 +125,80 @@ void checkFailures(bool freeRoam,const fs::path& file)
     put(backup,prior);
 }
 
+// Each case upgrades a real v1 file, commits a v2 checkpoint and reaches
+// the ending through both the scene and the choice. Reopen every disk state.
+void checkV2(const fs::path& root,Ending expected)
+{
+    FPaths::Root=root.string();
+    const auto path=root/"SaveGames/Story.p35save";
+    const fs::path backup=path.string()+".bak";
+    put(path,Legacy);
+    APosadkaMode before;
+    restart(before,false,Hero::Tsarev);
+    auto& c=before.Story;
+    const bool broken=expected==Ending::TsarevAlone || expected==Ending::UtyugAlone;
+    c.Film=c.Compared=expected!=Ending::UtyugAlone;
+    c.Together=c.Caught=!broken;
+    c.Negative=expected==Ending::SecondTake;
+    c.Mix=c.Keys=broken ? Job::Broken:Job::Kept;
+    before.RecordLead();
+    const auto checkpoint=get(path);
+    assert(checkpoint[3]==2 && checkpoint==c.Encode() && get(backup)==Legacy);
+
+    const auto load=[](APosadkaMode& mode,const Bytes& saved,bool primary,Hero lead)
+    {
+        selectSlot(mode,false);
+        mode.RestoreLead();
+        assert(!mode.bStoryRehearsal && !mode.bLeadPending && mode.StoryWarning.empty());
+        assert(mode.bStoryPrimary==primary && mode.StoryDisk==saved && mode.Story.Encode()==saved);
+        assert(mode.Story.Lead==lead && mode.Model.HasRole(lead==Hero::Utyug));
+    };
+    // A failed first write leaves only a version 1 backup.
+    Bytes interrupted=checkpoint;
+    interrupted[4]^=16;
+    put(path,interrupted);
+    APosadkaMode fallback;
+    load(fallback,Legacy,false,c.Lead);
+    assert(fallback.Story.Mix==Job::Missed && fallback.Story.Keys==Job::Missed && !fallback.Story.Compared);
+    put(path,checkpoint);
+
+    APosadkaMode play;
+    load(play,checkpoint,true,c.Lead);
+    auto& game=play.Story;
+    assert(game.Place==Stop::Square && game.Mode==Phase::Travel && game.Compared==c.Compared);
+    assert(game.Mix==c.Mix && game.Keys==c.Keys && game.StationDriver==c.StationDriver);
+    assert(!game.Advance(.01,Input{.GarageMetres=1000.,.Press=true}) && game.Mode==Phase::Scene);
+    assert(!game.Advance(.01,Input{.Skip=true}) && game.Mode==Phase::Choice);
+    assert(game.Advance(.01,Input{.Pick=broken ? 2:1}) && game.Final==expected);
+    play.RecordLead();
+    const auto ending=get(path);
+    assert(ending[3]==2 && ending==game.Encode() && get(backup)==checkpoint);
+
+    APosadkaMode epilogue;
+    load(epilogue,ending,true,c.Lead);
+    assert(epilogue.Story.Mode==Phase::Finished && epilogue.Story.Final==expected && !epilogue.Story.Legacy);
+    switchLead(epilogue);
+    const auto switched=get(path);
+    assert(switched!=ending && get(backup)==ending);
+    APosadkaMode again;
+    load(again,switched,true,c.Partner());
+    assert(again.Story.Final==expected && again.Story.Live==broken && again.Story.StationDriver==c.StationDriver);
+    assert(!again.Story.Advance(.01,Input{.Press=true}));
+    assert(again.Story.Mode==Phase::Scene && again.Story.Duration()==32.);
+    assert(!again.Story.Advance(32.,{}) && again.Story.Mode==Phase::Finished && get(path)==switched);
+
+    Bytes damaged=switched;
+    damaged[7]^=1;
+    put(path,damaged);
+    APosadkaMode restored;
+    load(restored,ending,false,c.Lead);
+    assert(restored.Story.Final==expected && get(path)==damaged && get(backup)==ending);
+    switchLead(restored);
+    assert(get(path)==switched && get(backup)==ending);
+    APosadkaMode repaired;
+    load(repaired,switched,true,c.Partner());
+}
+
 int main(int argc,char** argv)
 {
     assert(argc==2);
@@ -190,5 +264,9 @@ int main(int argc,char** argv)
     put(created,secondFree); // another session created a valid primary with matching bytes
     assert(absent.Story.Swap(0.,true,true) && !absent.SaveStory());
     assert(get(created)==secondFree && !fs::exists(created.string()+".bak"));
+    for (auto end:{Ending::Premiere,Ending::TsarevAlone,Ending::UtyugAlone,Ending::SecondTake})
+        checkV2(root/("v2-"+std::to_string(int(end))),end);
+    assert(get(story)==secondStory && get(storyBak)==Legacy && get(freeFile)==Legacy && get(freeBak)==firstFree);
+    std::puts("DuoSave mock: v1 to v2, 4 endings, replay, hero swaps and v2 backup recovery OK");
     std::puts("DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK");
 }

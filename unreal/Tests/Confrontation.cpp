@@ -10,7 +10,8 @@ namespace
 {
 using namespace PosadkaStory;
 using Beat=Confrontation::Beat;
-void Play(const Campaign& Initial,int Hz,bool Skip,int Extra)
+using Counts=std::array<int,5>;
+void Play(const Campaign& Initial,int Hz,bool Skip,int Extra,Counts& Ends)
 {
     const auto Before=Initial.Encode();
     Campaign C;
@@ -102,6 +103,7 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra)
         Send(false,2,true);
     }
     assert(!Q.Open() && C.Mode==Phase::Choice);
+    assert(C.Choices()==2);
     for (int End=1;End<=4;++End)
     {
         Campaign Finish=C;
@@ -110,10 +112,24 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra)
         assert(!Q.Tick(Finish,Dt,false,false,End));
         const bool Allowed=End<=C.Choices();
         assert(Finish.Advance(Dt,Pick)==Allowed);
-        if (!Allowed) { assert(Finish.Final==Ending::Pending); continue; }
-        assert(Finish.Final==Ending(End) && !Confrontation::KeepPhoto(Finish));
+        if (!Allowed)
+        {
+            assert(Finish.Mode==Phase::Choice && Finish.Final==Ending::Pending && Finish.Encode()==C.Encode());
+            continue;
+        }
+        const auto Expected=C.Resolve(End);
+        assert(Finish.Final==Expected && !Confrontation::KeepPhoto(Finish));
         const auto Data=Finish.Encode();
-        assert(Finish.Decode(Data.data(),Data.size()) && Finish.Final==Ending(End));
+        for (int Frame=0;Frame<32*Hz;++Frame)
+        {
+            assert(Finish.Mode==Phase::Scene);
+            assert(PhoneTake::Seated(Finish)==(!Finish.Tragedy() || Frame<12*Hz));
+            assert(!Finish.Advance(Dt,{}));
+        }
+        assert(!PhoneTake::Seated(Finish) && Finish.Mode==Phase::Finished);
+        assert(Data[3]==2 && Finish.Decode(Data.data(),Data.size()) && Finish.Final==Expected);
+        assert(Finish.Live==(End==2) && !Finish.Legacy && Finish.Encode()==Data);
+        ++Ends.at(int(Expected));
     }
 }
 
@@ -167,6 +183,7 @@ int main()
     for (int Hz:{30,60,120})
     {
         int Count=0,Garage=0;
+        Counts Ends{};
         for (auto Lead:{Hero::Tsarev,Hero::Utyug})
         {
             Lift(Hz,Lead);
@@ -183,9 +200,12 @@ int main()
                 C.Film=Film;
                 C.Together=Together;
                 C.Negative=Negative;
+                for (auto JobState:{Job::Missed,Job::Broken,Job::Kept})
                 for (bool Skip:{false,true}) for (int Extra:{0,1,2})
                 {
-                    Play(C,Hz,Skip,Extra);
+                    C.Mix=C.Keys=JobState;
+                    C.Compared=Film && JobState==Job::Kept;
+                    Play(C,Hz,Skip,Extra,Ends);
                     ++Count;
                     Garage+=int(!Extra && C.Clue());
                 }
@@ -196,6 +216,8 @@ int main()
                 assert(!Q.Tick(C,.1,false,false,0) && !Q.Open());
             }
         }
-        std::printf("%d Hz: %d confrontations, %d garage returns, both roles, 4 ending slots checked each\n",Hz,Count,Garage);
+        assert(Count==648 && Garage==24 && (Ends==Counts{0,1072,96,96,32}));
+        std::printf("%d Hz: %d confrontations, %d garage returns, 2 choices and 2 obsolete keys each, endings=%d/%d/%d/%d\n",
+                    Hz,Count,Garage,Ends[1],Ends[2],Ends[3],Ends[4]);
     }
 }

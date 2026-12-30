@@ -152,11 +152,11 @@ void Cancel(Campaign& C)
     CHECK(C.SecondPass && C.Encode()==Saved);
 }
 
-void Finish(Campaign C,int Pick,double Dt)
+Ending Finish(Campaign C,int Pick,double Dt,bool Detour)
 {
     Input In;
     In.Press=true;
-    if (Pick==4)
+    if (Detour)
     {
         CHECK(C.Clue());
         In.Metres=1000.;
@@ -168,10 +168,13 @@ void Finish(Campaign C,int Pick,double Dt)
     In.GarageMetres=1000.;
     CHECK(!C.Advance(Dt,In) && C.Place==Stop::Square);
     CHECK(!C.Advance(Dt,Input{.Skip=true}) && C.Mode==Phase::Choice);
-    if (Pick!=4) CHECK(!C.Advance(Dt,Input{.Pick=4}) && C.Mode==Phase::Choice);
-    CHECK(C.Advance(Dt,Input{.Pick=Pick}) && C.Place==Stop::End);
+    CHECK(C.Choices()==2);
+    for (int Old:{3,4}) CHECK(!C.Advance(Dt,Input{.Pick=Old}) && C.Mode==Phase::Choice);
+    const Ending Expected=C.Resolve(Pick);
+    CHECK(C.Advance(Dt,Input{.Pick=Pick}) && C.Place==Stop::End && C.Encode()[3]==2);
     Reload(C);
-    CHECK(C.Final==Ending(Pick) && C.Negative==(Pick==4) && !C.SecondPass);
+    CHECK(C.Final==Expected && C.Negative==Detour && !C.SecondPass && C.Live==(Pick==2) && !C.Legacy);
+    return C.Final;
 }
 
 void Routes(int Hz)
@@ -210,12 +213,31 @@ void Routes(int Hz)
         }
         Drive(C,Hz,Attempt::Late);
         CHECK(C.Caught && C.Clue()==(Film && Together));
-        for (int Pick=1;Pick<=(C.Clue() ? 4:3);++Pick)
+        for (int Pick:{1,2})
         {
-            Finish(C,Pick,Dt);
-            ++Endings[Pick];
+            ++Endings.at(int(Finish(C,Pick,Dt,false)));
+            if (C.Clue()) ++Endings.at(int(Finish(C,Pick,Dt,true)));
+        }
+        for (auto Decision:{Job::Kept,Job::Broken})
+        {
+            // Смена водителя и новый заезд не сбрасывают поручения.
+            if (Decision==Job::Kept && !(Film && Together)) continue;
+            Campaign Saved;
+            Saved.Place=Stop::Station;
+            Saved.Lead=Driver;
+            Saved.Film=Saved.Compared=Film;
+            Saved.Together=Together;
+            Saved.Mix=Saved.Keys=Decision;
+            Reload(Saved);
+            Drive(Saved,Hz,Attempt::Late);
+            Reshoot(Saved);
+            if (Swap) CHECK(Saved.Swap(0.,true,true));
+            Drive(Saved,Hz,Attempt::Late);
+            CHECK(Saved.Compared==Film && Saved.Mix==Decision && Saved.Keys==Decision);
+            for (int Pick:{1,2}) ++Endings.at(int(Finish(Saved,Pick,Dt,Saved.Clue())));
         }
     }
+    CHECK(Failures==80 && (Endings==std::array<int,5>{0,68,4,4,4}));
     std::printf("%d Hz completed retries after errors=%d endings=%d/%d/%d/%d\n",
                 Hz,Failures,Endings[1],Endings[2],Endings[3],Endings[4]);
 }

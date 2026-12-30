@@ -11,8 +11,11 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "PosadkaMode.h"
 #include "PosadkaTwoKeys.h"
+#include "PosadkaPhoneClose.h"
+#include "PosadkaFinale.h"
 #include "PosadkaProofLines.h"
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
@@ -315,6 +318,15 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bStory)
     {
+        if (Mode->Errand.Open()) { DrawSideJob(*Mode,W,H); return; }
+        if (Mode->Reel.Open()) { DrawProjector(*Mode,W,H); return; }
+        auto* LocalPlayer=GetOwningPlayerController();
+        if (LocalPlayer && LocalPlayer->IsInputKeyDown(EKeys::I) && !Mode->Walker &&
+            !Mode->InMemory() && Mode->Variant==PosadkaLineup::Torp && Mode->CanPassKey())
+        {
+            DrawDraft(*Mode,W,H);
+            return;
+        }
         DrawStory(*Mode,W,H);
         if (Mode->InMemory() || Mode->Story.Framed()) return;
     }
@@ -533,6 +545,9 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
     const FString TargetId=Mode.bStory ? Mode.StoryPoint() : FString{};
+    const auto SideStop=PosadkaStory::SideJob::Destination(Mode.Story);
+    const FString JobId=Mode.bStory && SideStop!=PosadkaStory::Stop::End ?
+        FString(UTF8_TO_TCHAR(PosadkaStory::PointId(SideStop))):FString{};
     const float Row = (Bottom-126) / FMath::Max(1, Places.Num());
     Label(TEXT("ТОЧКИ ИНТЕРЕСА"), Right+30, 102, 20, White, 255);
     for (int32 I = 0; I < Places.Num(); ++I)
@@ -562,7 +577,8 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
                 }
         }
         Tags.Add(Tag);
-        const FLinearColor Accent = bTarget ? Cyan : Place.bGarage ? Amber : Grey;
+        const bool bJob=!JobId.IsEmpty() && JobId==Place.Id;
+        const FLinearColor Accent = bTarget ? Cyan : (Place.bGarage || bJob) ? Amber : Grey;
         if (Tag != Pin)
         {
             Line(Pin, Tag, Ink, 3.5f);
@@ -570,7 +586,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             Box(Pin.X-2.5f, Pin.Y-2.5f, 5, 5, Accent);
         }
         const float Mid = 119 + Row*(I+.5f);
-        if (bTarget) Box(Right+13,Mid-Row*.43f,4,Row*.86f,Cyan);
+        if (bTarget || bJob) Box(Right+13,Mid-Row*.43f,4,Row*.86f,Accent);
         if (Place.bGarage) Box(Right+21, Mid-Row*.48f, 284, Row*.96f, FLinearColor(.12f,.062f,.012f));
         Label(FString::Printf(TEXT("%02d"), I+1), Right+45, Mid, 18, Accent, 30, true);
         Label(Place.Name, Right+70, Mid, 18, Place.bGarage ? Amber : White, 234);
@@ -579,10 +595,11 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     {
         const FVector2D Tag = Tags[I];
         const bool bShop = Places[I].bGarage;
+        const bool bJob=!JobId.IsEmpty() && JobId==Places[I].Id;
         const float HalfWidth = bShop ? 51 : 12;
         const FString Number = FString::Printf(TEXT("%02d"), I+1);
         Box(Tag.X-HalfWidth-1, Tag.Y-11, HalfWidth*2+2, 22, Ink);
-        Box(Tag.X-HalfWidth, Tag.Y-10, HalfWidth*2, 20, !TargetId.IsEmpty() && TargetId==Places[I].Id ? Cyan : bShop ? Amber : White);
+        Box(Tag.X-HalfWidth, Tag.Y-10, HalfWidth*2, 20, !TargetId.IsEmpty() && TargetId==Places[I].Id ? Cyan : (bShop || bJob) ? Amber : White);
         Label(bShop ? Number+TEXT("  ГАРАЖ") : Number, Tag.X, Tag.Y, 16, Ink, HalfWidth*2-2, true);
     }
     if (bDriving)
@@ -644,7 +661,9 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     };
     if (C.Framed())
     {
-        const float Band=(H-W/2.39f)*.5f;
+        const bool bInsert=PosadkaPassenger::PhoneInsert(C);
+        const float Ratio=bInsert ? 980.f/514.f:2.39f;
+        const float Band=(H-W/Ratio)*.5f;
         if (Band>0.f)
         {
             Box(0,0,W,Band,FLinearColor::Black);
@@ -652,7 +671,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         }
         else if (Band<0.f)
         {
-            const float Side=-Band*2.39f;
+            const float Side=-Band*Ratio;
             Box(0,0,Side,H,FLinearColor::Black);
             Box(W-Side,0,Side,H,FLinearColor::Black);
         }
@@ -661,7 +680,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         const auto& Review=Mode.Dispute;
         const float PictureRight=Middle+FMath::Min(W,2.39f*H)*.5f;
         const bool bPrint=C.Place==Stop::Square && C.Caught && IsValid(Mode.StationPhoto);
-        if (bPrint && C.Mode==Phase::Scene && C.Time<4.)
+        if (bPrint && !bInsert && C.Mode==Phase::Scene && C.Time<4.)
             ShowPrint(PictureRight-420,FMath::Max(62.f,Band+12),384);
         if (C.Mode==Phase::Choice && Review.Open())
         {
@@ -713,9 +732,16 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         if (C.Mode==Phase::Choice)
         {
             const float Top=H-50-44*C.Choices();
+            if (C.Place==Stop::Start || C.Place==Stop::Square)
+            {
+                const float Y=Top-(C.Place==Stop::Square ? 132.f:43.f);
+                Box(Middle-311,Y-21,622,42,Panel);
+                Label(TEXT("Решение Царёва"),Middle,Y,19,Cyan,578,true);
+            }
             if (C.Place==Stop::Square)
             {
-                Box(Middle-311,Top-64,622,44,Panel);
+                Box(Middle-311,Top-106,622,86,Panel);
+                Label(UTF8_TO_TCHAR(PosadkaStory::BeforeBroadcast(C)),Middle,Top-83,19,Amber,578,true);
                 Label(TEXT("E    Оспорить слова Грома"),Middle,Top-42,21,Cyan,572,true);
             }
             Box(Middle-311,Top-16,622,44*C.Choices()+32,Panel);
@@ -727,7 +753,9 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
             }
             return;
         }
-        const auto Plan=PosadkaStory::Dialogue(C)[PosadkaStory::Cut(C.Time)];
+        const auto Plan=PosadkaStory::CurrentLine(C,Mode.Reel.Solved);
+        const float Fade=PosadkaStory::Blackout(C);
+        if (Fade>0.f) Box(0,0,W,H,FLinearColor(0.f,0.f,0.f,Fade));
         if (Band<84.f) Box(Middle-496,H-84,992,84,Panel);
         Label(UTF8_TO_TCHAR(Plan.Speaker),Middle,H-63,18,Cyan,560,true);
         Label(UTF8_TO_TCHAR(Plan.Words),Middle,H-31,24,White,960,true);
@@ -839,6 +867,25 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Hint=TEXT("Каспер оставил свёрток в гараже");
     if (bDriving && !bBlocked && C.Mode==Phase::Travel)
     {
+        using Job=PosadkaStory::SideJob;
+        const auto Extra=Job::Destination(C);
+        if (!bOnFoot && Extra!=Stop::End)
+        {
+            const double Metres=Mode.StoryDistance(Extra);
+            if (Metres>=0.)
+            {
+                const float Top=bWarning ? 226.f:197.f;
+                const bool bAt=Mode.CanPassKey() && Job::At(C,Metres,Mode.Car->GetVelocity().Size()*.036);
+                Box(26,Top,548,58,Panel);
+                Box(26,Top,4,58,Amber);
+                Label(UTF8_TO_TCHAR(Job::Offer(C)),46,Top+16,17,White,516);
+                const FString Action=bAt ? TEXT("E    Взять поручение") :
+                    !Job::RightHero(C) ? TEXT("Tab    Сменить героя на остановке") :
+                    Metres<=C.Radius(Extra) ? TEXT("Остановись для поручения") : TEXT("M   На карте отмечено жёлтым");
+                Label(Action,46,Top+42,16,Amber,414);
+                Label(FString::Printf(TEXT("%d м"),FMath::RoundToInt32(Metres)),512,Top+42,16,Grey,92,true);
+            }
+        }
         if (!bOnFoot && C.Caught && C.Place==Stop::Square && Mode.Talk.ShowPhoto() && IsValid(Mode.StationPhoto))
         {
             // Оставляем проезжую часть в центре и приборы внизу открытыми.
@@ -852,6 +899,14 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
             Label(UTF8_TO_TCHAR(PosadkaStory::Name(bOnFoot ? Mode.StreetTalk.Speaker():Mode.Talk.Speaker())),Middle,Top+18,17,Cyan,Width-20.f,true);
             Label(UTF8_TO_TCHAR(Words),Middle,Top+46,21,White,Width-20.f,true);
         }
+    }
+    if (bDriving && !bOnFoot && !bBlocked && Mode.CanPassKey())
+    {
+        const float Top=bWarning ? 226.f:197.f;
+        const bool bExtra=PosadkaStory::SideJob::Destination(C)!=Stop::End;
+        const float Y=Top+(bExtra ? 65.f:0.f);
+        Box(26,Y,332,31,Panel);
+        Label(TEXT("I    Удерживать    /    Черновики Царёва"),42,Y+15,16,Grey,304);
     }
     Label(Hint,159,128,17,Grey,292);
     Label(Objective,46,162,20,White,510);

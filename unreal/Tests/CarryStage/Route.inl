@@ -2,20 +2,22 @@
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
 #include "PosadkaConfrontation.h"
+#include "PosadkaProjector.h"
+#include "PosadkaSideJob.h"
 #include "PosadkaWalkTalk.h"
 #include <utility>
 
-namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F,Q }; }
+namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F,Q,Left,Right }; }
 using FKey=EKeys::Key;
 namespace PosadkaLineup { constexpr int Torp=1; }
 template<class T> bool IsValid(T* ptr){return ptr!=nullptr;}
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 struct Keys: APlayerController
 {
-    FKey pressed=EKeys::None;
+    FKey pressed=EKeys::None,chord=EKeys::None,arrow=EKeys::None;
     bool held=false;
-    bool WasInputKeyJustPressed(FKey key)const{return key==pressed;}
-    bool IsInputKeyDown(FKey key)const{return (key==EKeys::E || key==EKeys::SpaceBar)&&held;}
+    bool WasInputKeyJustPressed(FKey key)const{return key==pressed || key==chord;}
+    bool IsInputKeyDown(FKey key)const{return key==arrow || ((key==EKeys::E || key==EKeys::SpaceBar)&&held);}
 };
 struct Stationary: APosadkaCar
 {
@@ -31,6 +33,14 @@ struct Stationary: APosadkaCar
 struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
+    PosadkaStory::Projector Reel;
+    PosadkaStory::SideJob Errand;
+    double club=1000.,garage=1000.,parts=1000.,square=1000.;
+    float frameTime=.1f;
+    bool support=true,driverReady=true,hasFilm=true;
+    int requests=0,releases=0,passes=0;
+    bool LoadProjector(){++requests;return hasFilm;}
+    void ReleaseProjector(){++releases;}
     PosadkaStory::Confrontation Dispute;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
@@ -51,11 +61,34 @@ struct APosadkaMode
     APosadkaKros* Kros=nullptr;
     APosadkaMode* GetWorld(){return this;}
     template<class T>T* SpawnActor(){stage=std::make_unique<T>();return stage.get();}
-    bool PassKey(){return Story.Swap(0.,true,true);}
+    bool CanPassKey()const
+    {
+        return support && !Walker && Driver->GetPawn()==Car && Driver->GetViewTarget()==Car &&
+            !Pursuit.Stars && Car->speed*.036<1.;
+    }
+    bool PassKey()
+    {
+        ++passes;
+        return Story.Transfer(Car->speed*.036,true,CanPassKey(),[this]{return driverReady;});
+    }
     void RecordLead(){if(!bStoryRehearsal)assert(SaveStory());}
     void StoryLight(bool){}
+    void StopFinaleAudio(){}
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
-    double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:s==PosadkaStory::Stop::Station?station:1000.;}
+    double StoryDistance(PosadkaStory::Stop s)const
+    {
+        using PosadkaStory::Stop;
+        switch (s)
+        {
+        case Stop::Projector: return club;
+        case Stop::Shop: return shop;
+        case Stop::Station: return station;
+        case Stop::Garage: return garage;
+        case Stop::Parts: return parts;
+        case Stop::Square: return square;
+        default: return 1000.;
+        }
+    }
     int prints=0;
     int* StationPhoto=nullptr;
     PosadkaStory::NumberView view=PosadkaStory::NumberView::Hidden;
@@ -73,11 +106,278 @@ struct APosadkaMode
     bool tick(FKey key=EKeys::None)
     {
         Driver->pressed=key;
-        return TickStory(.1f);
+        return TickStory(frameTime);
     }
 };
+// Exercise the actual TickStory input ordering around the projector. Images,
+// wheel support, the driver asset swap and the eight-byte store are substitutes.
+static void testProjector()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    using Step=Projector::Phase;
+    enum Path { Missing,SkipFirst,SkipSecond,Solve,Correct,AfterSolve,Page,Police,Wanted,Camera };
+    int cases=0;
+    fail=Fault::None;
+    for (int hz:{30,60,120})
+    for (auto path:{Missing,SkipFirst,SkipSecond,Solve,Correct,AfterSolve,Page,Police,Wanted,Camera})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        pc.pawn=pc.target=g.Car;
+        g.frameTime=1.f/hz;
+        c.Place=Stop::Projector;
+        c.Film=true;
+        g.club=35.01;
+        assert(!g.tick(Enter));
+        g.club=35.;
+        g.vehicle.speed=28.; // cm/s
+        assert(!g.tick(Enter));
+        g.vehicle.speed=0.;
+        g.support=false;
+        assert(!g.tick(Enter));
+        g.support=true;
+        c.Lead=Hero::Utyug;
+        assert(!g.tick(Enter));
+        c.Lead=Hero::Tsarev;
+        g.Walker=&g.vehicle;
+        assert(!g.tick(Enter));
+        g.Walker=nullptr;
+        assert(!g.requests && !g.saves && c.Mode==Phase::Travel && g.Car->tick);
+        g.hasFilm=path!=Missing;
+        assert(g.tick(Enter) && g.requests==1);
+        if (path!=Missing)
+        {
+            assert(g.Reel.Step==Step::First && g.bStoryDriving && !g.Car->tick);
+            assert(c.Mode==Phase::Travel && pc.target==g.Car);
+            assert(g.tick(Right) && g.tick(R) && g.Reel.Index==0);
+            if (path==SkipFirst) assert(g.tick(BackSpace) && !g.saves);
+            else
+            {
+                assert(g.tick(Right));
+                if (path!=Correct) assert(g.tick(Right));
+                assert(g.tick(E) && g.Reel.Step==Step::Pass);
+                pc.chord=F;
+                assert(g.tick(Tab) && !g.saves && !g.passes);
+                pc.chord=None;
+                g.driverReady=false;
+                assert(g.tick(Tab) && !g.saves && g.passes==1 && c.Lead==Hero::Tsarev);
+                g.driverReady=true;
+                assert(g.tick(Tab) && g.saves==1 && g.passes==2 && !g.Talk.Words());
+                assert(g.Reel.Step==Step::Second && c.Lead==Hero::Utyug && !g.Car->tick);
+                Campaign loaded;
+                assert(loaded.Decode(g.checkpoint.data(),g.checkpoint.size()));
+                assert(loaded.Lead==Hero::Utyug && !loaded.CanStart() && loaded.Place==Stop::Projector);
+                if (path>=Page)
+                {
+                    AActor other;
+                    if (path==Camera) pc.target=&other;
+                    if (path==Wanted) g.Pursuit.Stars=1;
+                    assert(!g.tick(path==Page ? PageDown:path==Police ? F6:None));
+                    assert(!g.bStoryDriving && g.Car->tick && !g.Reel.Open() && g.releases==1);
+                    assert(g.saves==1 && c.Encode()==g.checkpoint && c.Mode==Phase::Travel);
+                    assert(pc.target==(path==Camera ? &other:g.Car));
+                    continue;
+                }
+                if (path==SkipSecond) assert(g.tick(BackSpace));
+                else
+                {
+                    if (path==Correct)
+                    {
+                        assert(g.tick(E) && g.Reel.Mistakes==1 && g.tick(Tab));
+                        assert(g.saves==2 && c.Lead==Hero::Tsarev && g.Reel.Index==1);
+                        assert(g.tick(Right) && g.tick(E) && g.tick(Tab) && g.saves==3);
+                    }
+                    assert(g.tick(Left) && g.tick(R) && g.Reel.Index==4 && g.Reel.Pinned==2);
+                    assert(g.tick(Right) && g.tick(Right) && g.tick(E) && g.Reel.Step==Step::Align);
+                    pc.arrow=Left;
+                    for (int n=0;n<hz;++n) assert(g.tick());
+                    pc.arrow=None;
+                    assert(g.Reel.Aligned());
+                    pc.held=true;
+                    for (int n=0;n<hz/2;++n) assert(g.tick(n ? None:E));
+                    assert(g.Reel.Step==Step::Found && g.tick());
+                    pc.held=false;
+                    assert(g.tick() && g.tick(E) && g.Reel.Solved);
+                }
+            }
+            assert(g.releases==1 && !g.Reel.Open());
+        }
+        assert(c.Mode==Phase::Scene && c.Time==0. && c.Place==Stop::Projector);
+        const int keys=path==Correct ? 3 : path==Missing || path==SkipFirst ? 0:1;
+        assert(g.saves==keys && c.Lead==(keys ? Hero::Utyug:Hero::Tsarev));
+        assert(g.Reel.Solved==(path==Solve || path==Correct || path==AfterSolve) && c.Compared==g.Reel.Solved);
+        const auto scene=Dialogue(c,g.Reel.Solved);
+        assert(scene[2].Camera==Shot::Driver && std::string(scene[2].Speaker)==Name(c.Lead));
+        assert((std::string(scene[0].Words).find("5872")!=std::string::npos)==g.Reel.Solved);
+        if (path==AfterSolve)
+        {
+            assert(!g.tick(R) && !c.Compared && c.Mode==Phase::Travel && g.Car->tick);
+            assert(g.saves==1 && c.Encode()==g.checkpoint);
+            assert(g.tick(Tab) && g.saves==2 && c.Lead==Hero::Tsarev);
+            assert(g.tick(Enter) && g.Reel.Open() && !g.Reel.Solved && !c.Compared);
+            assert(g.tick(BackSpace) && g.tick(BackSpace) && !c.Compared && g.Car->tick);
+            continue;
+        }
+        if (path==Solve) for (int n=0;n<12*hz;++n) assert(g.tick());
+        else assert(g.tick(BackSpace));
+        assert(g.Car->tick && !g.bStoryDriving && c.Place==Stop::Shop && c.Mode==Phase::Travel);
+        assert(g.saves==keys+1 && g.checkpoint==c.Encode() && !g.tick() && g.saves==keys+1);
+        Campaign saved;
+        assert(saved.Decode(g.checkpoint.data(),g.checkpoint.size()));
+        assert(saved.Compared==(path==Solve || path==Correct) && saved.Lead==c.Lead);
+    }
+    std::cerr<<"Projector adapter cases="<<cases<<" rates=30/60/120 duplicate saves=0\n";
+}
+
+// While either offer is open E and Tab belong to the stopped vehicle.
+// Confirmations, retries, camera changes and the next save use TickStory.
+static void testErrands()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    enum Path { Keep,Release,Leave,Reset,Pursued,TakeView };
+    int cases=0;
+    for (int hz:{30,60,120})
+    for (bool mix:{false,true})
+    for (auto path:{Keep,Release,Leave,Reset,Pursued,TakeView})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        pc.target=pc.pawn=g.Car;
+        g.frameTime=1.f/hz;
+        c.Place=mix ? Stop::Shop:Stop::Station;
+        c.Film=c.Compared=true;
+        c.Lead=mix ? Hero::Utyug:Hero::Tsarev;
+        double& distance=mix ? g.garage:g.parts;
+        distance=35.;
+        assert(!g.tick(E) && !g.Errand.Open());
+        c.Lead=c.Partner();
+        const auto before=c.Encode();
+        distance=35.01;
+        assert(!g.tick(E) && !g.Errand.Open());
+        distance=35.;
+        g.support=false;
+        assert(!g.tick(E) && !g.Errand.Open());
+        g.support=true;
+        assert(g.tick(E) && g.Errand.Open() && g.Errand.IsMix()==mix);
+        assert(!g.Car->tick && g.bStoryDriving && g.tick(Tab) && !g.passes);
+        assert(g.tick(Enter) && g.tick(path==Release ? Two:One));
+        assert(g.Errand.Open() && !g.saves && c.Encode()==before);
+        if (path>=Leave)
+        {
+            AActor other;
+            if (path==TakeView) pc.target=&other;
+            if (path==Pursued) g.Pursuit.Stars=2;
+            assert(g.tick(path==Leave ? BackSpace:path==Reset ? R:None)==(path==Leave));
+            assert(g.Car->tick && !g.bStoryDriving && !g.Errand.Open() && !g.saves);
+            assert(pc.target==(path==TakeView ? &other:g.Car));
+            assert(c.Encode()==before);
+            continue;
+        }
+        if (!mix && path==Keep)
+        {
+            for (int i=0;i<5*hz/2;++i) assert(g.Errand.Waiting() && g.tick());
+            assert(!g.Errand.Waiting() && g.Errand.Progress==0.);
+        }
+        pc.held=true;
+        const int frames=mix ? 3*hz/2:hz;
+        for (int i=0;i<frames;++i) assert(!g.saves && g.tick(i ? None:E));
+        assert(!g.Errand.Open() && g.Car->tick && !g.bStoryDriving);
+        pc.held=false;
+        assert(g.saves==1 && g.checkpoint==c.Encode() && !g.tick(E) && g.saves==1);
+        Campaign saved;
+        assert(saved.Decode(g.checkpoint.data(),g.checkpoint.size()));
+        assert((mix ? saved.Mix:saved.Keys)==(path==Keep ? Job::Kept:Job::Broken));
+        assert(saved.Compared && saved.Lead==c.Lead && saved.Place==c.Place);
+    }
+    std::cerr<<"Errand adapter cases="<<cases<<" rates=30/60/120 duplicate saves=0\n";
+}
+
+// No direct mutations of Campaign. Move between mocked addresses, feed the
+// real story inputs and check a complete secret route, including its replay.
+static void testSecretRoute()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    for (int hz:{30,60,120})
+    {
+        world={}; loads=0; fail=Fault::None;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        pc.target=pc.pawn=g.Car;
+        g.frameTime=1.f/hz;
+        g.shop=1000.;
+        const auto hold=[&](int frames)
+        {
+            pc.held=true;
+            for (int i=0;i<frames;++i) assert(g.tick(i ? None:E));
+            pc.held=false;
+            const bool reviewing=g.Reel.Open();
+            assert(g.tick()==reviewing && !g.Errand.Open());
+        };
+        assert(g.tick(Enter) && g.tick(BackSpace) && g.tick(One));
+        assert(c.Place==Stop::Projector && g.saves==1);
+        g.club=10.;
+        assert(g.tick(Enter) && g.tick(Right) && g.tick(Right) && g.tick(E));
+        assert(g.tick(Tab) && g.tick(Right) && g.tick(Right) && g.tick(E));
+        pc.arrow=Left;
+        for (int i=0;i<hz;++i) assert(g.tick());
+        pc.arrow=None;
+        hold(hz/2);
+        assert(g.tick(E) && g.tick(BackSpace) && c.Compared && c.Place==Stop::Shop);
+        assert(g.saves==3 && c.Lead==Hero::Utyug);
+        g.garage=10.;
+        assert(g.tick(Tab) && g.tick(E) && g.tick(One));
+        hold(3*hz/2);
+        assert(c.Mix==Job::Kept && g.saves==5);
+        g.garage=1000.;
+        g.shop=10.;
+        assert(g.tick(Enter) && g.tick(BackSpace) && g.tick(One));
+        assert(c.Together && g.InMemory() && g.tick(BackSpace) && !g.InMemory());
+        g.shop=1000.;
+        g.parts=10.;
+        assert(g.tick(Tab) && g.tick(E) && g.tick(One));
+        for (int i=0;i<5*hz/2;++i) assert(g.tick());
+        hold(hz);
+        assert(c.Keys==Job::Kept && g.saves==8 && c.Lead==Hero::Utyug);
+        g.station=40.;
+        g.view=NumberView::Front;
+        g.vehicle.speed=500.;
+        assert(!g.tick() && c.Mode==Phase::Brake);
+        for (int i=0;i<3*hz/5;++i) assert(!g.tick());
+        assert(c.Brake.Open());
+        pc.held=true;
+        g.vehicle.speed=0.;
+        for (int i=0;i<hz && !c.Caught;++i) assert(!g.tick());
+        pc.held=false;
+        assert(c.Clue() && g.prints==1 && g.saves==9);
+        g.garage=10.;
+        assert(g.tick(Enter) && c.Place==Stop::Garage && g.tick(BackSpace));
+        assert(c.Negative && g.saves==10);
+        g.garage=1000.;
+        g.square=10.;
+        assert(g.tick(Enter) && g.tick(BackSpace) && g.tick(One));
+        assert(c.Final==Ending::SecondTake && g.saves==11);
+        Campaign loaded;
+        assert(loaded.Decode(g.checkpoint.data(),g.checkpoint.size()));
+        assert(loaded.Final==c.Final && loaded.Mode==Phase::Finished && loaded.Lead==c.Lead);
+        assert(g.tick(BackSpace) && g.tick(Enter) && g.tick(BackSpace));
+        assert(c.Mode==Phase::Finished && g.passes==3 && g.saves==11 && c.Encode()==g.checkpoint);
+        std::cerr<<"Secret route hz="<<hz<<" passes="<<g.passes<<" saves="<<g.saves<<" replay OK\n";
+    }
+}
+
 static void testRoute()
 {
+    testSecretRoute();
+    testProjector();
+    testErrands();
     using namespace PosadkaStory;
     using namespace EKeys;
     enum Path { Leave, NoCast, NoRoom, Skip, ResetStart, Wanted, OtherView, Replay, Complete };
@@ -180,6 +480,7 @@ static void testRoute()
     for(int path=0;path<6;++path)
     {
         APosadkaMode game;
+        game.controller.pawn=game.controller.target=game.Car;
         auto& s=game.Story;
         s.Place=Stop::Station;
         s.Lead=lead;
@@ -231,8 +532,8 @@ static void testRoute()
         assert(game.tick(E) && game.tick(Two));
         assert(game.tick(E) && game.tick(E) && game.Dispute.Answered());
         assert(game.tick(One) && game.tick(Two) && game.StationPhoto);
-        assert(game.tick(BackSpace) && game.tick(Three));
-        assert(s.Final==Ending::Sale && game.saves==3 && !game.StationPhoto);
+        assert(game.tick(BackSpace) && game.tick(One));
+        assert(s.Final==Ending::Premiere && game.saves==3 && !game.StationPhoto);
     }
     std::cerr<<"Station adapter 24 cases, both roles, front/rear prints, cancellation and recovery OK\n";
     std::cerr<<"Shop routes="<<count<<" leads=2 replays=2 duplicate saves=0\n";

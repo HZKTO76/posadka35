@@ -1,7 +1,7 @@
 // Из unreal/ — c++ -std=c++20 -O2 Tests/StoryLines.cpp -o /tmp/StoryLines && /tmp/StoryLines
 // Story.cpp проверяет достижимость. Здесь проверяем реплики при каждой
 // комбинации ролей, в том числе после смены водителя и загрузки эпилога.
-#include "../Source/Posadka35/PosadkaTwoKeys.h"
+#include "../Source/Posadka35/PosadkaFinale.h"
 #include <cstdio>
 #include <stdexcept>
 #include <string_view>
@@ -11,7 +11,8 @@ namespace
 using namespace PosadkaStory;
 using Text=std::string_view;
 constexpr Hero Heroes[]={Hero::Tsarev,Hero::Utyug};
-int Scenes=0,Endings=0,Longest=0;
+int Scenes=0,Endings=0,Legacy=0,Longest=0;
+std::array<int,5> Counts{};
 
 void Check(bool Ok,const char* Why)
 {
@@ -48,29 +49,35 @@ Scene Read(const Campaign& C)
     return Plans;
 }
 
-void Epilogue(Campaign C,int Pick)
+void ReplayLines(const Campaign& C)
 {
-    C.Mode=Phase::Choice;
-    Input In;
-    In.Pick=Pick;
-    Check(C.Advance(.01,In) && C.Place==Stop::End && C.Final==Ending(Pick),"ending choice");
     const auto Plans=Read(C);
     const auto Record=C.Encode();
     Campaign Replay;
     Check(Replay.Decode(Record.data(),Record.size()),"ending load");
-    In={};
-    In.Press=true;
-    Replay.Advance(.01,In);
-    Check(Replay.Mode==Phase::Scene && Replay.Encode()==Record,"ending replay");
-    const auto Loaded=Dialogue(Replay);
+    Check(!Replay.Advance(.01,Input{.Press=true}),"unexpected write");
+    Check(Replay.Mode==Phase::Scene && Replay.Encode()==Record && Replay.Legacy==C.Legacy,"ending replay");
     for (int I=0;I<3;++I)
-        Check(Text(Loaded[I].Words)==Plans[I].Words && Text(Loaded[I].Speaker)==Plans[I].Speaker &&
-              Loaded[I].Camera==Plans[I].Camera,"changed after load");
+    {
+        Replay.Time=(C.Legacy ? 0.:20.)+4.*I;
+        const auto Loaded=CurrentLine(Replay);
+        Check(Text(Loaded.Words)==Plans[I].Words && Text(Loaded.Speaker)==Plans[I].Speaker &&
+              Loaded.Camera==Plans[I].Camera,"changed after load");
+    }
 
+    if (C.Tragedy())
+    {
+        const auto Remaining=C.Final==Ending::TsarevAlone ? Hero::Tsarev:Hero::Utyug;
+        Check(!C.Legacy && Text(Plans[0].Speaker)==Name(Remaining) && Text(Plans[1].Speaker)=="Каспер" &&
+              Text(Plans[2].Speaker)==Name(Remaining),"wrong voices at memorial");
+        return;
+    }
     const Text Answer=Speech(Plans,"Каспер");
     Campaign Other=C;
     Other.Lead=C.Partner();
-    Check(Speech(Plans,Name(C.Lead))!=Speech(Dialogue(Other),Name(Other.Lead)),"same protagonist line");
+    const int Driver=C.Final==Ending::SecondTake || (C.Legacy && C.Final==Ending::TsarevAlone) ? 1:2;
+    Check(Text(Plans[Driver].Speaker)==Name(C.Lead) && Text(Plans[Driver].Words)!=Dialogue(Other)[Driver].Words,
+          "same protagonist line");
     if (C.Final==Ending::SecondTake)
         Check(C.Together && C.Negative && Answer.find("остались")!=Text::npos,"missing payoff");
     else if (!C.Negative)
@@ -80,7 +87,34 @@ void Epilogue(Campaign C,int Pick)
         Other.Together=!C.Together;
         Check(Answer!=Speech(Dialogue(Other),"Каспер"),"choice had no effect on Kasper");
     }
+}
+
+void Epilogue(Campaign C,int Pick)
+{
+    C.Mode=Phase::Choice;
+    const Ending Expected=C.Resolve(Pick);
+    Check(C.Advance(.01,Input{.Pick=Pick}) && C.Place==Stop::End && C.Final==Expected,"ending choice");
+    Check(!C.Legacy && C.Encode()[3]==2 && C.Live==(Pick==2),"ending version");
+    ReplayLines(C);
     ++Endings;
+    ++Counts.at(int(C.Final));
+}
+
+void OldEpilogue(const Campaign& C,int Index)
+{
+    // Фиксированные старые индексы. При воспроизведении значение 2
+    // по-прежнему означает экспертизу, 3 означает продажу Читырки.
+    const int Flags=C.Film+2*C.Together+4*C.Caught+8*C.Negative+16*int(C.Lead)+32*int(C.StationDriver);
+    const std::array<uint8_t,8> Data={'P','3','5',1,8,uint8_t(Flags),uint8_t(Index),
+                                     uint8_t(73+11*8+17*Flags+31*Index)};
+    Campaign Old;
+    Check(Old.Decode(Data.data(),Data.size()) && Old.Legacy && !Old.Tragedy() && Old.Encode()==Data,"v1 ending");
+    const Text Opening=Dialogue(Old)[0].Words;
+    if (Index==2) Check(Opening.find("эксперт")!=Text::npos,"lost expert ending");
+    if (Index==3) Check(Opening.find("Без Читырки")!=Text::npos || Opening.find("продали")!=Text::npos,
+                        "lost sale ending");
+    ReplayLines(Old);
+    ++Legacy;
 }
 
 void Meeting(Campaign C)
@@ -88,9 +122,23 @@ void Meeting(Campaign C)
     const auto Plans=Read(C);
     Check(Text(Plans[0].Speaker)==Name(C.Caught ? Campaign::Other(C.StationDriver) : C.Partner()),
           "wrong witness at square");
-    Check(C.Choices()==(C.Negative ? 4:3),"wrong number of choices");
+    Check(Text(Plans[2].Speaker)=="Царёв","decision changes with driver");
+    Check(C.Choices()==2 && Text(Option(C.Place,1))!=Option(C.Place,2),"wrong choices");
     if (!C.Together) Check(Text(Plans[2].Words).find("Каспер")==Text::npos,"named a private witness");
-    for (int Pick=1;Pick<=C.Choices();++Pick) Epilogue(C,Pick);
+    for (int Old=1;Old<=(C.Negative ? 4:3);++Old) OldEpilogue(C,Old);
+    for (int Pick:{1,2})
+    {
+        Epilogue(C,Pick);
+        Campaign Changed=C;
+        Changed.Mix=Changed.Keys=Job::Broken;
+        Epilogue(Changed,Pick);
+        if (C.Negative)
+        {
+            Changed.Compared=true;
+            Changed.Mix=Changed.Keys=Job::Kept;
+            Epilogue(Changed,Pick);
+        }
+    }
     if (!C.Clue()) return;
     Input In;
     In.Press=true;
@@ -112,7 +160,8 @@ try
         Campaign C;
         C.Lead=Lead;
         const auto Opening=Read(C);
-        Check(Text(Opening[0].Speaker)==Name(C.Partner()),"caller");
+        Check(Text(Opening[0].Speaker)=="Царёв" && Text(Opening[1].Speaker)=="Утюг" &&
+              Text(Opening[2].Speaker)=="Царёв","opening POV changed with driver");
         C.Place=Lead==Hero::Tsarev ? Stop::Projector:Stop::Parts;
         C.Film=C.Place==Stop::Projector;
         Read(C);
@@ -140,8 +189,9 @@ try
             Meeting(C);
         }
     }
-    Check(Endings==112,"missing endings");
-    std::printf("scenes=%d epilogues=%d longest_caption=%d\n",Scenes,Endings,Longest);
+    Check(Legacy==112 && Endings==152 && Counts==std::array<int,5>{0,116,16,16,4},"missing endings");
+    std::printf("scenes=%d epilogues_v1=%d epilogues_v2=%d endings=%d/%d/%d/%d longest_caption=%d\n",
+                Scenes,Legacy,Endings,Counts[1],Counts[2],Counts[3],Counts[4],Longest);
     return 0;
 }
 catch (const std::exception& Error)

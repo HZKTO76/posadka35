@@ -1,5 +1,8 @@
 // Вырезку из DrawStory готовит Tests/Passenger.sh. Здесь нет шрифтов и рендера UE.
 #include "PosadkaConfrontation.h"
+#include "PosadkaProjector.h"
+#include "PosadkaPhoneClose.h"
+#include "PosadkaFinale.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -20,7 +23,14 @@ struct FString:std::string
     bool IsEmpty() const {return empty();}
     static FString FromInt(int i){return std::to_string(i);}
 };
-enum class FLinearColor{Black,White,Grey,Cyan,Amber,Panel};
+struct FLinearColor
+{
+    enum Code { Black,White,Grey,Cyan,Amber,Panel };
+    Code Id;
+    FLinearColor(Code Value):Id(Value) {}
+    FLinearColor(float,float,float,float):Id(Black) {}
+    bool operator==(Code Value) const { return Id==Value; }
+};
 constexpr auto White=FLinearColor::White,Grey=FLinearColor::Grey,Cyan=FLinearColor::Cyan,
                Amber=FLinearColor::Amber,Panel=FLinearColor::Panel;
 constexpr int BLEND_Opaque=1,Token=71;
@@ -29,6 +39,7 @@ bool IsValid(int handle){return handle==Token;}
 struct MockMode
 {
     Campaign Story;
+    Projector Reel;
     Confrontation Dispute;
     FString StoryWarning;
     int StationPhoto=0;
@@ -110,10 +121,10 @@ struct Harness
         auto& r=mode.Dispute;
         demand(c.Framed(),"expected framed campaign");
         draw(mode,Screen.w/Unit,Screen.h/Unit);
-        demand(black==2,"missing mattes");
+        demand(black==2+int(Blackout(c)>0),"missing mattes or cut");
         const bool scene=c.Mode==Phase::Scene;
         const bool denial=!scene && r.Now==Step::Denial;
-        const bool card=c.Place==Stop::Square && (denial || (scene && c.Time<4.));
+        const bool card=c.Place==Stop::Square && (denial || (scene && c.Time<4. && !(c.Caught && c.StationDriver==c.Lead && c.Time<1.9)));
         const bool photo=card && c.Caught && IsValid(mode.StationPhoto);
         const bool fallback=denial && !photo;
         const std::string author=Name(Campaign::Other(c.StationDriver));
@@ -148,7 +159,7 @@ struct Harness
         }
         if (scene)
         {
-            auto plan=Dialogue(c)[Cut(c.Time)];
+            auto plan=CurrentLine(c,mode.Reel.Solved);
             demand(count(plan.Words)==1 && count(plan.Speaker)==1,"scene text");
             ++scenes;
         }
@@ -168,12 +179,33 @@ struct Harness
         }
         else
         {
+            demand(count("Решение Царёва")==int(c.Place==Stop::Square || c.Place==Stop::Start),"wrong author");
             for(int i=1;i<=c.Choices();++i) demand(count(Option(c.Place,i))==1,"choice");
             ++choices;
         }
     }
     void run()
     {
+        for (auto lead:{Hero::Tsarev,Hero::Utyug})
+        {
+            MockMode mode;
+            auto& c=mode.Story;
+            c.Lead=lead;
+            c.Mode=Phase::Scene;
+            for (int i=0;i<3;++i) { c.Time=4.*i; sample(mode); }
+            c.Mode=Phase::Choice;
+            sample(mode);
+            c.Place=Stop::Shop;
+            sample(mode);
+            c.Place=Stop::End;
+            c.Mode=Phase::Scene;
+            for (auto end:{Ending::Premiere,Ending::SecondTake,Ending::TsarevAlone,Ending::UtyugAlone})
+            {
+                c.Final=end;
+                for (int i=0;i<8;++i) { c.Time=4.*i; sample(mode); }
+                for (double t:{19.,19.15,19.99,21.24,21.25,31.999}) { c.Time=t; sample(mode); }
+            }
+        }
         for (int mask=0;mask<256;++mask)
         {
             MockMode mode;
@@ -186,7 +218,7 @@ struct Harness
             if (mask&64) mode.StationPhoto=Token; // also check stale texture after a miss
             if (mask&128) mode.StoryWarning="Сохранение недоступно. Игра без записи.";
             c.Mode=Phase::Scene;
-            for (double time:{0.,3.99999,4.,7.99999,8.,11.99999}) {c.Time=time;sample(mode);}
+            for (double time:{0.,1.89999,1.9,3.99999,4.,7.99999,8.,11.99999}) {c.Time=time;sample(mode);}
             c.Mode=Phase::Choice; c.Time=0;
             sample(mode);
             auto& review=mode.Dispute;
