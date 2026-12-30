@@ -1,0 +1,11 @@
+First take adapter cases=60 rates=30/60/120 writes before choice=0
+Second key adapter cases=60 rates=30/60/120 writes before choice=0
+Secret route hz=30 passes=3 saves=11 replay OK
+Secret route hz=60 passes=3 saves=11 replay OK
+Secret route hz=120 passes=3 saves=11 replay OK
+Projector adapter cases=30 rates=30/60/120 duplicate saves=0
+Waybill adapter cases=45 rates=30/60/120 premature copies=0 duplicate saves=0
+Square adapter cases=96 rates=30/60/120 duplicate reads=0 writes=0
+Errand adapter cases=36 rates=30/60/120 duplicate saves=0
+Station adapter 24 cases, both roles, front/rear prints, cancellation and recovery OK
+Shop routes=18 leads=2 replays=2 duplicate saves=0
