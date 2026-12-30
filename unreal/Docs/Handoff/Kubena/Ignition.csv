@@ -1,0 +1,4 @@
+phase,catch_ms,stop_ms,left_peak,right_peak,before_rms,fire_rms,bed_rms,tail_rms
+cold,1050,1900,12518,12715,635.02,3353.21,445.06,130.66
+warm,740,1650,13904,13923,681.80,3444.09,1975.85,53.96
+running,0,1300,9863,10593,0.00,2114.84,2206.87,0.90

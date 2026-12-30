@@ -14,6 +14,8 @@
 #include "../Source/Posadka35/PosadkaUtug.h"
 #include "../Source/Posadka35/PosadkaWardrobe.h"
 #include "AttachedEyes.h"
+#include "../Source/Posadka35/PosadkaCafeCounter.h"
+#include "../Source/Posadka35/PosadkaCafePose.h"
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -47,9 +49,8 @@ void WriteMesh(const fs::path& File,const Mesh& Item)
     if (!Out.flush()) throw std::runtime_error(File.string());
 }
 
-Mesh KeyMesh(float Time,float Hold)
+Mesh KeyMesh(PosadkaFirst::KeyFrame Frame)
 {
-    const auto Frame=PosadkaFirst::Key(Time,Hold);
     auto Item=PosadkaFirst::BoxKey::Build();
     auto Put=[](float (&A)[3],Vec P)
     {
@@ -65,16 +66,18 @@ Mesh KeyMesh(float Time,float Hold)
     return Item;
 }
 
-void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold,bool Encore)
+void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold,bool Encore,
+                const PosadkaCafe::Take* Cafe=nullptr)
 {
     float Bones[27*12]{};
-    const auto Cue=PosadkaFace::Recording(Friend,Encore,Time,Hold);
+    const auto Cue=Cafe ? PosadkaCafe::Face(*Cafe):PosadkaFace::Recording(Friend,Encore,Time,Hold);
     Section Expression=Rig.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Friend);
     Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
-    const float Blink=Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
-    const auto Root=PosadkaFirst::Stage(Friend);
+    const float Blink=Cafe ? PosadkaCafe::Pose(*Cafe,Gait,Rig,Bones):
+        Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
+    const auto Root=Cafe ? PosadkaCafe::Actor:PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
     const Vec Offset{Root.X,Root.Y,Root.Z};
     auto Rotate=[&](Vec P){return Vec{P.X*C-P.Y*S,P.X*S+P.Y*C,P.Z};};
@@ -116,7 +119,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
         Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Blink),[&](size_t K,Vec P,Vec N,Vec)
         {
             const auto& V=Bind.Rest[K];
-            if (!Encore && Friend && L==Body) PosadkaFirst::Gather(Time,Bones,V,P,&N);
+            if (!Cafe && !Encore && Friend && L==Body) PosadkaFirst::Gather(Time,Bones,V,P,&N);
             // Lips are already skinned with their corrected shading basis.
             // Only the dental layer still needs the jaw offset.
             if (L==Teeth) PosadkaFirst::Mouth(Friend,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
@@ -160,9 +163,11 @@ int main(int argc,char** argv)
         if (!PosadkaWardrobe::Read(Actors[Friend].Parts[Body],Friend,Slot,Bytes.data(),Bytes.size())) return 6;
         std::ofstream(Out/(Id.substr(0,4)+".slot"))<<Slot;
     }
-    WriteMesh(Out/"chairs.p35",BuildStatic());
+    const bool Cafe=std::string(argv[5])=="--cafe";
+    if (Cafe && argc<10) return 10;
+    WriteMesh(Out/"chairs.p35",Cafe ? PosadkaCafe::Backdrop():BuildStatic());
     std::ofstream Lamps(Out/"lights.csv");
-    const auto O=PosadkaFirst::Origin;
+    const auto O=Cafe ? PosadkaFirst::Point{}:PosadkaFirst::Origin;
     Lamps<<O.X<<','<<O.Y<<','<<O.Z<<'\n';
     auto Add=[&](const PosadkaBay::Lamp& P)
     {
@@ -170,10 +175,40 @@ int main(int argc,char** argv)
             <<P.Lumens<<','<<P.Width<<','<<P.Height<<','<<P.Range<<','
             <<P.R<<','<<P.G<<','<<P.B<<','<<P.Shadow<<'\n';
     };
-    for (auto P:PosadkaBay::Fixtures) Add(P);
-    for (auto P:PosadkaFirst::Practical) Add(P);
+    if (Cafe) for (auto P:PosadkaCafe::Light) Add(P);
+    else
+    {
+        for (auto P:PosadkaBay::Fixtures) Add(P);
+        for (auto P:PosadkaFirst::Practical) Add(P);
+    }
     std::ofstream Shots(Out/"shots.csv");
     Shots<<"name,cut,x,y,z,ax,ay,az,fov\n";
+    if (Cafe)
+    {
+        PosadkaCafe::Take Scene{true,std::stoi(argv[6])!=0,std::stoi(argv[7])!=0,true,std::stoi(argv[8]),0};
+        if (Scene.Pick<1 || Scene.Pick>3) return 11;
+        for (int I=9;I<argc;++I)
+        {
+            const std::string Name=argv[I];
+            Scene.T=std::stod(Name);
+            if (!(Scene.T>=0 && Scene.T<=Scene.Duration)) return 12;
+            const auto F=PosadkaCafe::Camera(Scene);
+            Shots<<std::setprecision(10)<<Name<<','<<F.Cut<<','<<F.Eye.X<<','<<F.Eye.Y<<','<<F.Eye.Z<<','
+                 <<F.Target.X<<','<<F.Target.Y<<','<<F.Target.Z<<','<<F.Fov<<'\n';
+            const bool Friend=!Scene.Author();
+            WriteActor(Out/(Name+(Friend ? "-utug.bin":"-hero.bin")),Gait,Actors[Friend],Friend,float(Scene.T),0,false,&Scene);
+            if (Scene.Return || Scene.Pick==1)
+                WriteMesh(Out/(Name+"-transport.p35"),KeyMesh({PosadkaCafe::KeyAt(Scene),{0,1,0},{-1,0,0},{0,0,1}}));
+            else if (Friend) WriteMesh(Out/(Name+"-transport.p35"),PosadkaCafe::Recorder());
+        }
+        std::ofstream Words(Out/"cafe.tsv");
+        for (int I=0;I<1000;++I)
+        {
+            Scene.T=I*.01;
+            Words<<I<<'\t'<<Scene.Subtitle()<<'\n';
+        }
+        return Shots.flush() && Lamps.flush() && Words.flush() ? 0:5;
+    }
     const bool Encore=std::string(argv[5])=="--encore";
     const bool Late=std::string(argv[5])=="--late";
     using Take=PosadkaStory::FirstTake;
@@ -195,7 +230,7 @@ int main(int argc,char** argv)
              <<F.Target.X<<','<<F.Target.Y<<','<<F.Target.Z<<','<<F.Fov<<'\n';
         WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold,Encore);
         WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold,Encore);
-        if (!Encore) WriteMesh(Out/(Name+"-key.p35"),KeyMesh(float(Time),Hold));
+        if (!Encore) WriteMesh(Out/(Name+"-key.p35"),KeyMesh(PosadkaFirst::Key(float(Time),Hold)));
         WriteMesh(Out/(Name+"-transport.p35"),Encore ? BuildEncore(Clock):BuildMoving(Clock,Late ? .72:0.));
     }
     return Shots.flush() && Lamps.flush() ? 0:5;
