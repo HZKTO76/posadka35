@@ -176,7 +176,7 @@ struct Route
         int Index=0;
         for (int Step:{4,12,22,24,45,49,66,76,90,91})
         {
-            if (N==Step && N==76 && R.OptionsNow().Count()==3 && Index<(Score+10)/2) return 3;
+            if (N==Step && (N==22 || N==76) && R.OptionsNow().Count()==3 && Index<(Score+10)/2) return 3;
             if (N==Step) return Index>=(Score+10)/2 ? 2 : N==12 && Bonus ? 3:1;
             ++Index;
         }
@@ -221,6 +221,7 @@ int Run(int Hz,Route Path)
         assert(R.Page==N && !R.Finished());
         const bool Extra=R.OptionsNow().Count()==3;
         if (N==15) assert(Extra==R.Extra(11));
+        if (N==22) assert(Extra==(R.Choice[18]==2));
         if (N==25) assert(Extra==(R.DriverWitness() && R.Extra(5)));
         if (N==31) assert(Extra==(R.First(30) && R.First(26)));
         if (N==37) assert(Extra==(R.Choice[2]!=2));

@@ -9,6 +9,7 @@
 #include "PosadkaPair.h"
 #include "PosadkaImpactHeight.h"
 #include "PosadkaMode.h"
+#include "PosadkaBeatPose.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaHero.h"
 #include "PosadkaDelivery.h"
@@ -623,6 +624,9 @@ void APosadkaCar::Tick(float DeltaSeconds)
         if (Mode->bStory && Mode->Story.Mode==PosadkaStory::Phase::Brake)
             DriverFace=PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false);
         else if (Mode->bStory) DriverFace=PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==18 && Mode->BeatRide.Taken &&
+                 !Mode->Walker && Mode->Car==this && Mode->Story.Lead==PosadkaStory::Hero::Utyug && Pilot->HasRole(true))
+            DriverFace=PosadkaBeat::Expression(Mode->BeatRide,true,Mode->BeatRide.Track(Mode->Chapters.Book));
         else if (LoadBox && !Mode->Walker && !Mode->Pursuit.Stars && !Mode->bMap && !Mode->bGarage &&
                  Mode->Story.Lead==PosadkaStory::Hero::Tsarev && Pilot->HasRole(false))
             DriverFace=PosadkaVerse::RoadSpeech(Mode->Freight);

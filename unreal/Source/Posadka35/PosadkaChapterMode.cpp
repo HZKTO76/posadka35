@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !Gate.Load(ChapterDisk,Chapters.Book,Ditch,Freight,CafeRoad)))
+        !BeatRide.Load(ChapterDisk,Chapters.Book,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,7 +57,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad);
+    const auto State=BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -94,6 +94,11 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (Chapters.Book.Page==18 && !Chapters.Open)
+    {
+        const bool Used=TickBeatDrive(Dt);
+        if (Used || !Driver->WasInputKeyJustPressed(EKeys::I)) return Used;
+    }
     if (PosadkaRiver::Page(Chapters.Book.Page) && !Chapters.Open &&
         (Walker || River.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRiver(Dt);
     if (!Remix.Open() && !Chapters.Open && (Chapters.Book.Page==13 || Chapters.Book.Page==14) &&
@@ -202,6 +207,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==18) BeatRide={};
         if (PosadkaRiver::Page(Before)) River.Start(PosadkaRiver::Beat::Street);
         if (Before>=6 && Before<=8) Gate={};
         if (Before==5) Ditch={};

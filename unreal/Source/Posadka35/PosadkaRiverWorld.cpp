@@ -3,6 +3,7 @@
 #include "PosadkaWalker.h"
 #include "PosadkaRiverProps.h"
 #include "PosadkaStranded.h"
+#include "PosadkaGurney.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -33,6 +34,7 @@ void RiverBlock(USceneComponent* Root,FVector Middle,FVector Half)
 
 void APosadkaMode::ClearRiver()
 {
+    RemoveRiverActor(ClinicCart);
     RemoveRiverActor(StrandedBus);
     RemoveRiverActor(RiverStore);
     RemoveRiverActor(RiverPier);
@@ -75,17 +77,17 @@ void APosadkaMode::UpdateRiverWorld()
         StoreDoor=StoreBag=RiverPlank=nullptr;
     }
     auto* World=GetWorld();
-    const auto Place=[&](AActor*& Out,Site At,double Height,bool Wheels)
+    const auto Place=[&](AActor*& Out,Site At,double Height,bool Wheels,bool Trolley=false)
     {
         // Высоты из P35M служат только началом поиска. Машину и пешехода
         // проверяем до появления коллизии, чтобы не вытолкнуть их со стоянки.
-        const double Reach=Wheels ? 4.5:2.5;
+        const double Reach=Wheels ? 4.5:Trolley ? 1.25:2.5;
         if (At.Range(X,Y)<Reach+2.45 || (Foot && At.Range(P,Q)<Reach+.5)) return false;
         const double Co=std::cos(At.Yaw),Si=std::sin(At.Yaw);
         double Sum=0.,Slope=0.,Banking=0.;
         for (double I:{-1.,1.}) for (double J:{-1.,1.})
         {
-            const double Ahead=(Wheels ? 207.:22.)*I,Side=(Wheels ? 106.:52.)*J;
+            const double Ahead=(Wheels ? 207.:Trolley ? 30.:22.)*I,Side=(Wheels ? 106.:Trolley ? 79.5:52.)*J;
             const FVector L(At.X*100.+Co*Ahead-Si*Side,At.Y*100.+Si*Ahead+Co*Side,Height);
             FHitResult Hit;
             if (!World->LineTraceSingleByObjectType(Hit,L+FVector(0,0,100),L-FVector(0,0,100),
@@ -95,17 +97,32 @@ void APosadkaMode::UpdateRiverWorld()
             Sum+=Z; Slope+=Z*I; Banking+=Z*J;
         }
         if (Wheels && (std::abs(Slope)>124. || std::abs(Banking)>63.)) return false;
+        if (Trolley && (std::abs(Slope)>18. || std::abs(Banking)>45.)) return false;
         Out=World->SpawnActor<AActor>();
         if (!IsValid(Out)) return false;
         auto* Root=NewObject<USceneComponent>(Out);
         Out->SetRootComponent(Root);
-        const double Pitch=Wheels ? std::atan(Slope/828.):0.;
-        const double Roll=Wheels ? -std::atan(Banking/424.):0.;
+        const double Pitch=Wheels ? std::atan(Slope/828.):Trolley ? std::atan(Slope/120.):0.;
+        const double Roll=Wheels ? -std::atan(Banking/424.):Trolley ? -std::atan(Banking/318.):0.;
         Root->SetWorldLocationAndRotation(FVector(At.X*100.,At.Y*100.,Sum*.25),
             FRotator(FMath::RadiansToDegrees(Pitch),FMath::RadiansToDegrees(At.Yaw),FMath::RadiansToDegrees(Roll)));
         Root->RegisterComponent();
         return true;
     };
+    const auto& Ward=PosadkaBeat::Cot;
+    const double NearWard=std::min(Ward.Range(X,Y),Ward.Range(P,Q));
+    if (NearWard>110.) RemoveRiverActor(ClinicCart);
+    if (N==18 && NearWard<80. && !IsValid(ClinicCart) && Place(ClinicCart,Ward,-21.5,false,true))
+    {
+        auto* Root=ClinicCart->GetRootComponent();
+        auto* Bed=PosadkaStory::MakeProp(Root,PosadkaBeat::Gurney(),nullptr);
+        if (!IsValid(Bed)) RemoveRiverActor(ClinicCart);
+        else
+        {
+            Bed->SetVisibility(true);
+            RiverBlock(Root,FVector(0,0,53),FVector(47,112,53));
+        }
+    }
     if (N==15 && NearBus<145. && !IsValid(StrandedBus) && Place(StrandedBus,Bus,-234.,true))
     {
         auto* Root=StrandedBus->GetRootComponent();

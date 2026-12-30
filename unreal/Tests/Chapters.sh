@@ -5,7 +5,7 @@ out=${1:?Usage: bash Tests/Chapters.sh OUTPUT}
 mkdir -p "$out"
 src=Source/Posadka35
 sed '/^struct Avatar/,$d' Tests/DuoSave/Mimic.h > "$out/ChapterFileMock.h"
-sed '/^#include/d' "$src/PosadkaChapterMode.cpp" "$src/PosadkaCafeMode.cpp" "$src/PosadkaDebtMode.cpp" "$src/PosadkaFreightMode.cpp" "$src/PosadkaDitchMode.cpp" "$src/PosadkaGateMode.cpp" "$src/PosadkaBoxMode.cpp" "$src/PosadkaRowMode.cpp" "$src/PosadkaRiverMode.cpp" > "$out/LiveChapterMode.inl"
+sed '/^#include/d' "$src/PosadkaChapterMode.cpp" "$src/PosadkaCafeMode.cpp" "$src/PosadkaDebtMode.cpp" "$src/PosadkaFreightMode.cpp" "$src/PosadkaDitchMode.cpp" "$src/PosadkaGateMode.cpp" "$src/PosadkaBoxMode.cpp" "$src/PosadkaRowMode.cpp" "$src/PosadkaRiverMode.cpp" "$src/PosadkaBeatMode.cpp" > "$out/LiveChapterMode.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
@@ -13,7 +13,8 @@ for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
     if [[ $name == ChapterMode ]]; then
         profile=$(mktemp -d "$out/profile.XXXXXXXX")
         "$out/$name" "$profile"
-        cp "$profile/river-frames.csv" "$out/"
+        cp "$profile/river-frames.csv" "$profile/beat-runs.csv" "$out/"
+        if [[ -f "$profile/beat-trip.csv" ]]; then cp "$profile/beat-trip.csv" "$out/"; fi
     elif [[ $name == ChapterSound ]]; then
         "$out/$name" "$out/Left.pcm" > "$out/$name.csv"
     else
