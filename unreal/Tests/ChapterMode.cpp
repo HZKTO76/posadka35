@@ -10,6 +10,8 @@
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaRiver.h"
+#include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
@@ -66,6 +68,10 @@ struct APosadkaMode
     bool ActorReady=true;
     PosadkaBox::Pose Here{};
     int Spotters=0,TracksPlayed=0,Responses=0;
+    PosadkaRiver::Visit River;
+    bool TickRiver(float);
+    std::vector<PosadkaRiver::Cue> RiverAudio;
+    void RiverSound(PosadkaRiver::Cue C){RiverAudio.push_back(C);}
     PosadkaRow::Visit RowScene;
     int RowStarts=0,RowEchoes=0;
     bool TickRow(float);
@@ -456,6 +462,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "GateMode.inl"
 #include "BoxMode.inl"
 #include "RowMode.inl"
+#include "RiverMode.inl"
 
 void CorruptTrip()
 {
@@ -536,6 +543,8 @@ int main(int argc,char** argv)
     CheckGate(Root);
     CheckBoxes(Root);
     CheckRow(Root);
+    CheckRiver(Root);
+    RiverFrames(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

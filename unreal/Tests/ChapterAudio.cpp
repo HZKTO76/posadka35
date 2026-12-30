@@ -11,6 +11,7 @@
 #include "PosadkaSoundcheck.h"
 #include "PosadkaRow.h"
 #include "PosadkaRowSound.h"
+#include "PosadkaRiverSound.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
 #include <cassert>
@@ -89,6 +90,7 @@ struct APosadkaMode
     void BoxContact(double Side,double Kmh);
     void PlayCheck(int32 I);
     PosadkaRow::Visit RowScene;
+    void RiverSound(PosadkaRiver::Cue);
     void RowSound(bool);
     void StopRowSound();
     void StopCheck();
@@ -213,6 +215,11 @@ int main()
     const double RightHit=Energy(.69,8.);
     assert(RightHit==Energy(-.69,8.) && RightHit>2.*Energy(.69,2.));
     assert(Energy(0.,12.)>RightHit && Device.Starts==Device.Stops && Device.Stops==31);
+    for (auto C:{PosadkaRiver::Cue::Start,PosadkaRiver::Cue::Warning,PosadkaRiver::Cue::Tap,PosadkaRiver::Cue::Ambush})
+    {
+        M.RiverSound(C);
+        assert(Stream.Queued==PosadkaRiver::Sound(C));
+    }
     M.RowScene.Start(false,1,false,false);
     M.RowSound(false);
     assert(Stream.Queued==PosadkaRow::Front(nullptr,1,false));
@@ -228,6 +235,6 @@ int main()
     const auto Recording=PosadkaRow::Capture();
     assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),Recording.begin()+2*size_t(6.70*48000.),Recording.end()));
     M.StopRowSound();
-    assert(Device.Starts==Device.Stops && Device.Stops==36);
+    assert(Device.Starts==Device.Stops && Device.Stops==40);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

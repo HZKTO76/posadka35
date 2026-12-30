@@ -74,6 +74,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                 const double D=Mode.ChapterDistance();
                 const bool Locked=I==3 && Options.MapId && !(D>=0. && D<=45.);
                 FString Text=Key+TEXT("     ")+UTF8_TO_TCHAR(Options.Label(I));
+                if (R.Page==15 && I==3 && !Locked) Text+=TEXT("    ·    Встань за автобусом");
                 if (Locked && D<0.) Text+=TEXT("    ·    Точка недоступна");
                 else if (Locked) Text+=FString::Printf(TEXT("    ·    M   %s   %d м"),UTF8_TO_TCHAR(Options.Spot),FMath::RoundToInt32(D));
                 Row(Text,359.f+float(I)*38,20,Locked ? Muted:Paper);

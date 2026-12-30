@@ -83,6 +83,7 @@ bool APosadkaMode::ChapterRole() const
 
 double APosadkaMode::ChapterDistance() const
 {
+    if (Chapters.Book.Page==15) return River.BusM;
     const auto* Point=ChapterPoint();
     if (!Point || !IsValid(Car)) return -1.;
     const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(Point));
@@ -93,6 +94,8 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (PosadkaRiver::Page(Chapters.Book.Page) && !Chapters.Open &&
+        (Walker || River.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRiver(Dt);
     if (!Remix.Open() && !Chapters.Open && (Chapters.Book.Page==13 || Chapters.Book.Page==14) &&
         (RowScene.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRow(Dt);
     if (!Chapters.Open && (Chapters.Book.Page==10 || Chapters.Book.Page==11) &&
@@ -153,6 +156,12 @@ bool APosadkaMode::TickChapters(float Dt)
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     if (Before==5 && Ditch.Called && Pick && Pick!=3 && Chapters.Open && Safe &&
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
+    if (Before==15 && Chapters.Open && Safe && Pick==3 && !Press(EKeys::I) && !Press(EKeys::BackSpace))
+    {
+        if (!(River.Ready && River.Stopped && D>=0. && D<=45. && Chapters.Book.Extra(11))) return true;
+        Chapters.Close();
+        return TickRiver(Dt);
+    }
     if ((Before==13 || Before==14) && Chapters.Open && Safe && Pick==3 && Chapters.Book.OptionsNow().Count()==3 &&
         D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))
     {
@@ -193,6 +202,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (PosadkaRiver::Page(Before)) River.Start(PosadkaRiver::Beat::Street);
         if (Before>=6 && Before<=8) Gate={};
         if (Before==5) Ditch={};
         if (Before==4 || Before==3) Freight={};

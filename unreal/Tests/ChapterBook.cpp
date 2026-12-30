@@ -36,14 +36,15 @@ int main()
             if (O.Count()==3) ++Thirds;
             std::cout << (R.BeatTest() ? "\n**По сигналу E** · ":"\n**Решение** · ") << O.A << " / " << O.B;
             if (O.C) std::cout << " / " << O.C;
-            if (O.Spot) std::cout << " (до 45 м от точки «" << (N==0 ? "Кубена":O.Spot) << "»)";
+            if (N==15) std::cout << " (остановись за автобусом)";
+            else if (O.Spot) std::cout << " (до 45 м от точки «" << (N==0 ? "Кубена":O.Spot) << "»)";
             std::cout << "\n";
         }
         int Pick=O.Count()==3 ? 3:1;
         if (N==53 || N==71) Pick=2;
         if (!R.Record(Pick,true)) return 1;
     }
-    assert(ChoicesCount==72 && Thirds==22);
+    assert(ChoicesCount==73 && Thirds==23);
     std::cout << "\n### " << Cards[R.Page].Name << "\n\n" << Cards[R.Page].Action << " "
               << Cards[R.Page].Beat << "\n";
     for (int Path=0;Path<3;++Path)

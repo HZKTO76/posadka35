@@ -1,6 +1,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaChapterSound.h"
 #include "PosadkaRowSound.h"
+#include "PosadkaRiverSound.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
@@ -33,6 +34,12 @@ void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Sign
         Sound->StopDelayed(float(Count)/(2.f*PosadkaEncore::Detail::Rate)+.08f);
     }
 }
+}
+
+void APosadkaMode::RiverSound(PosadkaRiver::Cue Sound)
+{
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,Sound==PosadkaRiver::Cue::Tap ? GateEcho:ChapterSignal,PosadkaRiver::Sound(Sound),0.);
 }
 
 void APosadkaMode::ChapterReply(bool bBell)
