@@ -29,7 +29,14 @@ void selectSlot(APosadkaMode& mode,bool freeRoam)
 void restart(APosadkaMode& mode,bool freeRoam,Hero lead)
 {
     selectSlot(mode,freeRoam);
+    const auto before=mode.Story.Encode();
+    mode.Model.Begun=false;
     mode.RestoreLead();
+    assert(mode.bLeadPending && !mode.bStoryRehearsal && mode.StoryWarning.empty());
+    assert(before==mode.Story.Encode() && mode.StoryDisk==Bytes{});
+    mode.Model.Begun=true;
+    mode.RestoreLead();
+    assert(!mode.bLeadPending);
     assert(!mode.bStoryRehearsal && mode.StoryWarning.empty());
     assert(mode.Story.Lead==lead && mode.Model.HasRole(lead==Hero::Utyug));
     assert(mode.Story.Encode()==mode.StoryDisk);

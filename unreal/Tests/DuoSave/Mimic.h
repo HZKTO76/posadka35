@@ -102,6 +102,8 @@ namespace FFileHelper
 struct Avatar
 {
     bool Utyug=false,Missing=false;
+    bool Begun=true;
+    bool HasBegunPlay() const {return Begun;}
     bool SetPartner(bool other)
     {
         if (other && Missing) return false;
@@ -121,6 +123,7 @@ struct APosadkaMode
     FString StoryWarning;
     bool ReadStory();
     bool SaveStory();
+    bool bLeadPending=false;
     void RestoreLead();
     void RecordLead();
 };

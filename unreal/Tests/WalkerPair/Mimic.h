@@ -137,6 +137,8 @@ class UPosadkaHero : public Object
 public:
     bool Loaded=true,Visible=false,Utug=false,Missing=false;
     bool HasRole(bool utug) const {return Loaded && Utug==utug;}
+    bool Begun=true;
+    bool HasBegunPlay() const {return Begun;}
     bool SetPartner(bool utug){if (Missing) return false; Utug=utug; return true;}
     bool Ready() const {return Loaded;}
     void SetVisibility(bool show,bool){Visible=show;}
@@ -175,6 +177,7 @@ struct APosadkaMode
     bool ReadStory(){return true;}
     bool CanPassKey() const;
     bool PassKey();
+    bool bLeadPending=false;
     void RestoreLead();
     void RecordLead();
     bool TickDuo();

@@ -124,6 +124,7 @@ public:
     FString StoryPoint() const;
 
 private:
+    bool bLeadPending=false;
     bool bStoryPrimary=false,bStoryRehearsal=false,bStoryDriving=false;
     bool bKrosPending=false,bMissingCast=false;
     UPROPERTY(Transient) APosadkaKros* Kros=nullptr;

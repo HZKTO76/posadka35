@@ -1634,6 +1634,11 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     if (!Driver || !Car || !Error.IsEmpty()) return;
+    if (bLeadPending)
+    {
+        RestoreLead();
+        if (bLeadPending) return;
+    }
     if (bGarage || bMap) Talk.StopTalking();
     UpdateGauges();
     if (bGarage && Shop.Dialog.Active())

@@ -52,6 +52,10 @@ bool APosadkaMode::PassKey()
 
 void APosadkaMode::RestoreLead()
 {
+    // Режим может получить уже созданную машину до BeginPlay её компонентов.
+    // Читаем слот один раз, когда можно отличить отсутствие сетки от порядка запуска.
+    bLeadPending=!Car->Pilot->HasBegunPlay();
+    if (bLeadPending) return;
     if (!bStoryRehearsal && !ReadStory())
     {
         bStoryRehearsal=true;
