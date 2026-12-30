@@ -4,6 +4,8 @@
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
+#include "PosadkaVerse.h"
+#include "PosadkaVerseSound.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -65,6 +67,11 @@ struct APosadkaMode
     void ChapterReply(bool);
     void CafeSound();
     void StarterSound(PosadkaCafe::Ignition::Event);
+    PosadkaSound::Master StoryMaster;
+    PosadkaVerse::Recording Verse;
+    void LoadStoryMaster() {}
+    void PlayVerse();
+    void StopVerseSound();
     void PlayDebt();
     void PlayIdent(int);
     void CloseDebt();
@@ -124,6 +131,13 @@ int main()
     }
     M.ChapterReply(true);
     assert(Stream.Queued==PosadkaChapters::RoofReply(true));
-    assert(Device.Starts==Device.Stops && Device.Starts==14);
+    M.Verse.Start(true,false,true);
+    M.PlayVerse();
+    assert(Stream.Queued==PosadkaVerse::TakeAudio(nullptr,true,false));
+    assert(std::abs(Device.Duration-8.08f)<.0001f);
+    const int Fades=Device.Fades;
+    M.StopVerseSound();
+    assert(Device.Fades==Fades+1);
+    assert(Device.Starts==Device.Stops && Device.Starts==15);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

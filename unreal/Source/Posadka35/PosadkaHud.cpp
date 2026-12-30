@@ -307,6 +307,11 @@ void APosadkaHud::DrawHUD()
         DrawCafe(*Mode,W,H);
         return;
     }
+    if (Mode->bChapters && (Mode->Freight.Offer || Mode->Verse.Now!=PosadkaVerse::Recording::State::Idle))
+    {
+        DrawFreight(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && Mode->Debt.Active())
     {
         DrawDebt(*Mode,W,H);
@@ -406,6 +411,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==3 || Mode->Chapters.Book.Page==4) FreightDirection(*Mode,Top,W,H);
             else
             {
                 Box(26,Top,386,38,Panel);
@@ -619,7 +625,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    const auto* ChapterId=Mode.bChapters ? PosadkaCafe::Target(Mode.Chapters.Book,Mode.CafeRoad):nullptr;
+    const auto* ChapterId=Mode.bChapters ? Mode.ChapterPoint():nullptr;
     const FString TargetId=ChapterId ? FString(UTF8_TO_TCHAR(ChapterId)) :
         Mode.bStory ? Mode.StoryPoint() : FString{};
     const auto SideStop=PosadkaStory::SideJob::Destination(Mode.Story);
