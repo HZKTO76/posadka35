@@ -1,4 +1,4 @@
-"""№23–24, 28–30 и 33. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24, 28–30, 33–34. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -17,6 +17,8 @@ def frame(args, t, output, cache=None):
     out = args.out.resolve()
 
     def get(s):
+        if getattr(args, "home", None):
+            return subprocess.check_output([out/'HomeExport', args.data, args.utug, out, str(args.home), str(s)], text=True)
         if getattr(args, "checkout", False):
             return subprocess.check_output([out/'CheckoutExport', args.data, args.utug, out, str(s)], text=True)
         if args.delights:
@@ -28,13 +30,15 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
     names = 'desk bedroom key satchel openbag statue disk recorder torch slider'.split()
     if getattr(args, "checkout", False):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
+    if getattr(args, "home", None):
+        names = ['home', 'loan', 'own']
     if args.steps:
         names = ['balcony', 'recorder']
     if args.delights:
@@ -117,6 +121,7 @@ if __name__ == '__main__':
     cli.add_argument('out', type=Path)
     cli.add_argument('utug', type=Path)
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--home', type=int, choices=[1, 2, 3])
     mode.add_argument('--checkout', action='store_true')
     mode.add_argument('--delights', type=int, choices=[1, 2, 3])
     mode.add_argument('--steps', type=int, choices=[1, 2, 3])
@@ -138,8 +143,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

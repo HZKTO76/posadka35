@@ -16,6 +16,7 @@
 #include "PosadkaFairSound.h"
 #include "PosadkaFamiliarMix.h"
 #include "PosadkaCheckoutSound.h"
+#include "PosadkaHomeSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -269,6 +270,19 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::HomeSound(PosadkaHome::Foley::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    if (Cue==PosadkaHome::Foley::Event::Demo) LoadStoryMaster();
+    PlayChapterSignal(this,HomeNotice,PosadkaHome::Foley::Sound(Cue,&StoryMaster),0.,true);
+}
+
+void APosadkaMode::StopHomeSound()
+{
+    if (HomeNotice.IsValid()) HomeNotice->Stop();
+    HomeNotice=nullptr;
 }
 
 void APosadkaMode::CheckoutSound(PosadkaCheckout::Foley::Event Cue)

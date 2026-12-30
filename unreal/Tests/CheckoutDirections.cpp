@@ -63,7 +63,7 @@ struct Trip
         }
     }
 
-    void Pin(D::Point Goal,const char* Name)
+    void Pin(D::Point Goal,const char* Name,bool CountHere=true)
     {
         M.bMap=true;H.Map(M,H.W0,H.H0);M.bMap=false;
         assert(H.Messages.size()==1 && H.Messages[0]==Name && H.Lines.size()==1);
@@ -75,7 +75,7 @@ struct Trip
         assert(Near(H.Lines[0].B,{H.Boxes[1].X+71.,H.Boxes[1].Y+13.}));
         for (double X:{-4.,4.}) for (double Y:{-4.,4.})
             assert(H.Occupied.Intersects(P+FVector2D{X,Y},{0.,0.}));
-        ++Pins;
+        if (CountHere) ++Pins;
     }
 
     void Drive(D::Point Goal,const char* Name,const char* Action,const char* Context)
@@ -220,8 +220,9 @@ struct Trip
         Drive(D::Start,"Харовск · ЦРБ","Позвонить Роме",Choice==1 ? "Сумка у нас":Choice==2 ? "Данк едет с нами":"гости выбрались");
         assert(Book.Record(Choice,true) && Book.Page==34);
         M.Evac={};
-        H.Map(M,H.W0,H.H0);
-        assert(H.Messages.empty() && H.Lines.empty() && H.Boxes.empty());
+        // На смене главы остаётся ровно одна метка, уже из №34.
+        Pin(Book.First(19) ? PosadkaHome::Road::Roma:PosadkaHome::Road::Ash,
+            Book.First(19) ? "Двор Ромы":"Пепелище",false);
         assert(Pins==(Choice==1 ? 2:3) && Arrows==32*Pins);
         std::printf("%d,%d,%d,%.0f,%.0f,%d,%d,%d\n",Hz,int(Exit),Choice,H.W0,H.H0,Arrows,Pins,LitFrames);
     }

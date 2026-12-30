@@ -60,6 +60,11 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaHome::Drive ReturnRide;
+    bool TickHome(float Dt);
+    std::vector<PosadkaHome::Event> HomeCues;
+    void HomeSound(PosadkaHome::Event Cue){HomeCues.push_back(Cue);}
+    void StopHomeSound(){HomeCues.clear();}
     PosadkaCheckout::Journey Evac;
     bool TickCheckout(float);
     std::vector<PosadkaCheckout::Foley::Event> CheckoutCues;
@@ -127,7 +132,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -595,6 +600,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "FairMode.inl"
 #include "FamiliarMode.inl"
 #include "CheckoutMode.inl"
+#include "HomeMode.inl"
 
 void CorruptTrip()
 {
@@ -692,6 +698,7 @@ int main(int argc,char** argv)
     FairRuns(Root);
     FamiliarRuns(Root);
     CheckoutRuns(Root);
+    HomeRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

@@ -1,0 +1,3 @@
+plan,stop_at_ash,to_ash_m,to_roma_m,total_m,ash_kph,moving_s,poses,contacts,building_gap_m,max_fl_mm,max_fr_mm,max_rl_mm,max_rr_mm
+direct,0,2047.855,62.841,2110.696,11.25,275.84,8479,33916,2.4944,37.47,44.09,40.25,46.94
+via_ash,1,2047.855,62.841,2110.696,0.0,277.596,8479,33916,2.4944,37.47,44.09,40.25,46.94

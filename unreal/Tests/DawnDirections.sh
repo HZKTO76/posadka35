@@ -6,6 +6,7 @@ out=${1:?Usage: bash Tests/DawnDirections.sh output-directory}
 src=Source/Posadka35
 case ${2:-Dawn} in
     Dawn) mission=Dawn; report=dawn ;;
+    Home) mission=Home; report=home ;;
     Checkout) mission=Checkout; report=checkout ;;
     Fair) mission=Fair; report=fair ;;
     Familiar) mission=Familiar; report=familiar ;;

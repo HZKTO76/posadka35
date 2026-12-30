@@ -10,6 +10,7 @@
 #include "PosadkaDelightsProps.h"
 #include "PosadkaDelightsDesk.h"
 #include "PosadkaBronze.h"
+#include "PosadkaHomeDesk.h"
 #include "PosadkaRiverProps.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -35,6 +36,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==34 && (!Motel.Home.Active() || Walker)) return false;
     if (Motel.Number==33 && (!Motel.Escape.Local() || Walker)) return false;
     if (Motel.Number==30 && !Motel.Show.Active()) return false;
     if (Motel.Number==29 && !Motel.Steps.Active()) return false;
@@ -50,7 +52,13 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==33)
+    if (Motel.Number==34)
+    {
+        Add(PosadkaHome::Desk::Set());
+        Add(PosadkaHome::Desk::Keys(true));
+        Add(PosadkaHome::Desk::Keys(false));
+    }
+    else if (Motel.Number==33)
     {
         Add(S::Room::Desk());
         Add(PosadkaCheckout::Set::Frame());
@@ -150,7 +158,7 @@ bool APosadkaMode::UpdateStarlet()
         if (!IsValid(Light)) return false;
         const auto& Spec=S::Lights(Motel)[I];
         if (Cut) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Motel.Number==28 || Motel.Number==33 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
@@ -181,6 +189,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==34) StopHomeSound();
     if (Motel.Number==33) StopCheckoutSound();
     if (Motel.Number==28) StopDawnSound();
     if (Motel.Number==30) StopDelightsSound();
