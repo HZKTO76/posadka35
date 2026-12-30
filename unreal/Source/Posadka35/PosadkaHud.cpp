@@ -310,6 +310,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && Mode->WestRun.Active())
+    {
+        WestDirection(*Mode,22.f);
+        return;
+    }
     if (Mode->bChapters && Mode->River.Open())
     {
         DrawRiver(*Mode,W,H);
@@ -439,6 +444,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==22) WestDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==21) WardDirection(*Mode,Top);
             else if (PosadkaSmoke::Page(Mode->Chapters.Book.Page)) AshDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==18) BeatDirection(*Mode,Top);
@@ -661,7 +667,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Chapters.Book.Page==21 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -678,7 +684,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         };
         const auto N=Mode.Chapters.Book.Page;
         if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
-        if (N==21) Stop(PosadkaWard::PullOver,TEXT("Приёмный"),false);
+        if (N==21 || N==22) Stop(PosadkaWard::PullOver,TEXT("Приёмный"),false);
         else if (PosadkaSmoke::Page(N))
         {
             const bool Escort=Mode.AshYard.Now==PosadkaSmoke::Step::Lead;

@@ -40,6 +40,8 @@
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
 #include "PosadkaWard.h"
+#include "PosadkaWestDrive.h"
+#include "PosadkaWestSound.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -195,6 +197,30 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaWest::Escape WestRun;
+    PosadkaWest::Memory WestNote;
+    PosadkaWest::Cabin WestAudio;
+    UPROPERTY(Transient) UAudioComponent* WestEngine=nullptr;
+    UPROPERTY(Transient) USoundWaveProcedural* WestLoop=nullptr;
+    TWeakObjectPtr<UAudioComponent> WestNotice;
+    void LoadWestSound();
+    void WestMotor(double SpeedMs,bool Siren);
+    void StopWestSound();
+    void WestAnswer(int Pick);
+    bool TickWest(float Dt);
+    void UpdateWestWorld(float Dt);
+    bool bWestStream=false;
+    void WestStream(bool Run);
+    void WestReturn();
+    void UpdateWestSignals();
+    void ClearWestSignals();
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> WestMarkers;
+    UPROPERTY(Transient) UPointLightComponent* WestLamp=nullptr;
+    void ClearWest();
+    UPROPERTY(Transient) AActor* WestVan=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* WestPilot=nullptr;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> WestParts;
+    UPROPERTY(Transient) TArray<UPointLightComponent*> WestLights;
     PosadkaWard::Rescue WardRun;
     bool TickWard(float Dt);
     void WardSound(bool Start,bool Caught);

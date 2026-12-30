@@ -1,0 +1,2 @@
+nodes,total_m,poses,contacts,offset_poses,offset_contacts,door_gap_m,building_gap_m,curb_mm,other_step_mm,soil_contacts,triangle_pairs_per_sweep
+1762,3875.689379,19380,77520,6900,27600,0.200003,2.258647,161.720539,46.764847,81,2204447

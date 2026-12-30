@@ -6,7 +6,7 @@
 #include <fstream>
 
 inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& Hero,
-                     std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug)
+                     std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug,bool AtHandle=true)
 {
     using namespace PosadkaRig;
     using PosadkaReunion::Gesture::Get;
@@ -41,7 +41,7 @@ inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& 
                 PosadkaFace::Brow(V,Delta,Cue.Brow,Utug);
                 P=P+Head.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
             }
-            if (Utug)
+            if (Utug && AtHandle)
             {
                 P={-P.Y,P.X+float(PosadkaWard::AtHead),P.Z};
                 N={-N.Y,N.X,N.Z};

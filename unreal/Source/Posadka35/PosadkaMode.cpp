@@ -768,6 +768,11 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
             }
             else if (Gap > Radius+6000 && Loaded.Contains(I))
             {
+                // В №22 камера уезжает со скорой. Под капсулой Утюга и
+                // припаркованной Читыркой оставляем только основу с коллизией.
+                if (bWestStream && !Layer &&
+                    ((IsValid(Walker) && FVector::DistSquared2D(Center,Walker->GetActorLocation())<FMath::Square(25000.)) ||
+                     (IsValid(Car) && FVector::DistSquared2D(Center,Car->GetActorLocation())<FMath::Square(25000.)))) continue;
                 Loaded.FindChecked(I)->Destroy();
                 Loaded.Remove(I);
             }
@@ -1679,8 +1684,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
-    if (bChapters && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier ||
-                       Chapters.Book.Page==18 || Chapters.Book.Page==21 || ClinicCart))
+    if (bChapters && !WestRun.Active() && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier ||
+                       Chapters.Book.Page==18 || Chapters.Book.Page==21 || Chapters.Book.Page==22 || ClinicCart))
         UpdateRiverWorld();
     if (bChapters && (PosadkaSmoke::Page(Chapters.Book.Page) || YardFence || SmokeMist || SmokeFire))
         UpdateSmokeWorld(DeltaSeconds);
@@ -1714,6 +1719,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
         if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
+        if (bChapters && (Chapters.Book.Page==22 || WestVan)) UpdateWestWorld(DeltaSeconds);
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
@@ -1829,6 +1835,8 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     if (GateEcho.IsValid()) GateEcho->Stop();
     CloseSpotter();
     ClearSmokeWorld();
+    bWestStream=false; // Во время выгрузки мира не возвращаем трафик и плитки ЦРБ.
+    ClearWest();
     ClearRiver();
     if (IsValid(BoxSite)) BoxSite->Destroy();
     BoxSite=nullptr;

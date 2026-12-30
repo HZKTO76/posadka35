@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
 namespace PosadkaCafe { struct Take; }
+namespace PosadkaWest { struct Escape; }
 namespace PosadkaWard { struct Rescue; }
 namespace PosadkaGate { struct Take; }
 namespace PosadkaRow { struct Take; }
@@ -41,6 +42,8 @@ public:
     bool ForEncore();
     void RecordTake(float Seconds,float Hold);
     void GateTake(const PosadkaGate::Take& Shot);
+    void ForMedicDriver();
+    void WestTake(const PosadkaWest::Escape& Shot);
     void WardTake(const PosadkaWard::Rescue& Shot);
     void CafeTake(const PosadkaCafe::Take& Shot);
 
@@ -50,12 +53,13 @@ protected:
 private:
     bool RebuildAvatar(bool bRequested);
     void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr,
-                    const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr);
+                    const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr,
+                    const PosadkaWest::Escape* West=nullptr);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* EncoreBand = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* EncoreCape = nullptr;
-    bool bPartner=false,bPassenger=false;
+    bool bPartner=false,bPassenger=false,bMedic=false;
     int32 TakeOutfit=INDEX_NONE;
     TSharedPtr<FPosadkaHeroPose> Pose;
 };
