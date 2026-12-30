@@ -228,10 +228,39 @@ void WestRuns(const fs::path& Root)
             assert(!Duty.Active() && Chapter.Page==27 && N.Story.Lead==Hero::Utyug && N.Walker);
             assert(Read()==Chapter.Encode() && Chapter.ShiftHelp==(Style!=2));
             assert(Chapter.WestPass==Finish.Pass() && Chapter.OptionsNow().Count()==1+int(Style!=2));
+            // Смена, эвакуация и обратный путь за врачом без переинициализации героя.
+            const auto AtClinic=Read();
+            using Bay=PosadkaBill::Phase;
+            const auto& Clinic=N.BillRun;
+            const auto Reach=[&](Bay Goal,K Held=K::None)
+            {
+                for (int I=0;I<10*Hz && Clinic.Now!=Goal;++I) Go(Held);
+                assert(Clinic.Now==Goal && !Duty.Active() && !N.Chapters.Open && Read()==AtClinic);
+            };
+            Go(K::E);Reach(Bay::Push);
+            assert(Clinic.Trusted==(Style!=2) && Clinic.Hurt==!Hit);
+            Reach(Bay::Shots,K::W);
+            if (Hit)
+            {
+                for (int I=0;I<Hz*4/5;++I) Go(K::None);
+                Go(K::E);
+            }
+            Reach(Hit ? Bay::Brake:Bay::Jam);
+            Reach(Bay::Fork,Hit ? K::None:K::E);
+            Go(Style==2 ? K::One:K::Two);
+            Reach(Bay::Run);
+            for (int I=0;I<Hz*3/2;++I) Go(Style==2 ? K::D:K::A);
+            Reach(Bay::Shelter,K::W);
+            for (int I=0;I<2*Hz;++I) Go(K::None);
+            Go(K::E);Reach(Bay::Review);Go(K::E);
+            assert(!Clinic.Active() && Chapter.Page==28 && N.Story.Lead==Hero::Utyug && N.Walker);
+            assert(Chapter.BackDoor()==(Style!=2) && Read()==Chapter.Encode());
             // Посадка заменена флагом. Откат новости должен точно вернуть
             // журнал после №24. Захватить тот же выбор теперь через читку.
             N.Walker=false;
             Go(K::I);Go(K::BackSpace);
+            assert(Chapter.Page==27 && Read()==AtClinic);
+            Go(K::BackSpace);
             assert(Chapter.Page==26 && !Chapter.ShiftHelp && Read()==OnDisk);
             Go(K::BackSpace);
             assert(N.Chapters.Open && Chapter.Page==25 && Read()==Front);

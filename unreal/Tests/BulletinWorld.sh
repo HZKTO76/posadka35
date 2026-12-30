@@ -11,9 +11,12 @@ sed -n '/^struct FVector$/,/^struct APosadkaMode$/ { /^struct APosadkaMode$/!p; 
         s/StarletTake(const Story::Night/BulletinTake(const Story::Take/
         p
         s/BulletinTake(const Story::Take/ShiftTake(const PosadkaShift::Take/
+        p
+        s/ShiftTake(const PosadkaShift::Take/BillTake(const PosadkaBill::Take/
     }' > "$out/BulletinActors.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     -I"$src" -I"$out" Tests/BulletinWorld.cpp -o "$out/BulletinWorld"
 "$out/BulletinWorld" | tee "$out/bulletin-world.csv"
 "$out/BulletinWorld" --shift | tee "$out/shift-world.csv"
+"$out/BulletinWorld" --bill | tee "$out/bill-world.csv"

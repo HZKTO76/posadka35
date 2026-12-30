@@ -24,13 +24,16 @@ inline PosadkaFace::Cue Look(const Rescue& V)
     return C;
 }
 
-inline float Push(const Rescue& V,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
+// В ФАПе тот же поручень. Длину шага и реакцию задаёт движение игрока.
+struct Motion {float Clock,Path,Speed,Jolt,Pitch,Yaw;};
+inline float Push(const Rescue& V,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones,
+                  const Motion* Move=nullptr)
 {
     using namespace PosadkaReunion::Gesture;
     using PosadkaRig::Vec;
     using PosadkaFace::Beat;
-    const float T=float(V.T);
-    const float Flinch=Beat(T,3.45f,3.57f,3.65f,4.20f);
+    const float T=Move ? Move->Clock:float(V.T);
+    const float Flinch=Move ? Move->Jolt:Beat(T,3.45f,3.57f,3.65f,4.20f);
     const float Hurt=V.Caught ? 0.f:Beat(T,5.f,5.26f,5.47f,6.85f);
     const float Reply=V.Knock ? Beat(T-float(V.ReplyAt),.01f,.16f,.19f,.40f):0.f;
     auto Layer=PosadkaDuoPose::State{}.Frame(T,true,false);
@@ -42,11 +45,18 @@ inline float Push(const Rescue& V,const PosadkaGait::Library& Gait,const Posadka
     P.Shoulders=.037f*Flinch-.036f*Hurt+.014f*float(V.Pressure);
     Layer.EyePitch=-.14f-.07f*Reply+.23f*Flinch;
     Layer.EyeYaw=-.13f-.20f*Flinch;
+    if (Move)
+    {
+        Layer.EyePitch=Move->Pitch;
+        Layer.EyeYaw=Move->Yaw;
+        P.Turn=Move->Yaw-.24f*Flinch;
+        P.Pitch=Move->Pitch;
+    }
     Layer.Gaze(Rig,Bones,2.f);
     Rescue Prior=V,Next=V;
     Prior.T-=.02;Next.T+=.02;
-    const float Speed=float((Next.Travel()-Prior.Travel())/.04);
-    const float Phase=std::fmod(float(V.Travel())/PosadkaGait::Library::StrideCm(0),1.f);
+    const float Speed=Move ? Move->Speed:float((Next.Travel()-Prior.Travel())/.04);
+    const float Phase=std::fmod((Move ? Move->Path:float(V.Travel()))/PosadkaGait::Library::StrideCm(0),1.f);
     Gait.Sample(T,Phase,std::min(1.f,std::abs(Speed)*.005f),0,0,0,2.f,Bones,&P);
     PosadkaFooting::Align(Rig,Bones,0,0,0);
     PosadkaFirst::Bow(Bones,.39f+.12f*Flinch+.09f*Hurt+.075f*float(V.Pressure));

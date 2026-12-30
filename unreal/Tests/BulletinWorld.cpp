@@ -1,10 +1,14 @@
 // bash Tests/BulletinWorld.sh Saved/BulletinWorld
-// Исполняем код сцены с реальной геометрией кафе. Движок, загрузку кадров
+// Исполняем код сцены с реальной геометрией кафе и ФАПа. Движок, загрузку кадров
 // и звук заменяют заглушки. Игровые решения проверяются отдельно.
 #include "PosadkaBulletinStage.h"
 #include "PosadkaBulletinCafe.h"
 #include "PosadkaShiftStage.h"
 #include "PosadkaShiftProps.h"
+#include "PosadkaBillStage.h"
+#include "PosadkaBillRoom.h"
+#include "PosadkaBillCart.h"
+#include "PosadkaBillGate.h"
 #include <string_view>
 #include <cassert>
 #include <cstdio>
@@ -13,6 +17,7 @@
 
 namespace Story=PosadkaBulletin;
 namespace Shift=PosadkaShift;
+namespace Bill=PosadkaBill;
 #include "BulletinActors.inl"
 
 static bool ValidLens=true;
@@ -31,6 +36,8 @@ struct APosadkaMode
     struct {int Stars=0;} Pursuit;
     Story::Take Broadcast;
     Shift::Take Duty;
+    Bill::Take BillRun;
+    bool BillPlaying=false;
     AActor* BulletinRoom=nullptr;
     ACameraActor* BulletinEye=nullptr;
     ReturnActor BulletinReturn,BulletinCar;
@@ -50,9 +57,8 @@ struct APosadkaMode
         Book.Page=25;
         Broadcast.Begin(Book);
     }
-    void BeginShift(int Selected=0)
+    static PosadkaChapters::Reading ShiftBook(int Selected)
     {
-        Broadcast={};
         PosadkaChapters::Reading Book;
         while (Book.Page<26)
         {
@@ -63,9 +69,24 @@ struct APosadkaMode
             if (I==25) Pick=Selected==0 ? 1:Selected==1 ? 3:2;
             assert(Book.Record(Pick,true));
         }
-        Duty.Begin(Book);
+        return Book;
+    }
+    void BeginShift(int Selected=0)
+    {
+        Broadcast={};
+        Duty.Begin(ShiftBook(Selected));
         ShiftPlaying=true;
     }
+    void BeginBill(bool Trusted=false)
+    {
+        Broadcast={};
+        auto Book=ShiftBook(Trusted ? 2:0);
+        assert(Book.Record(1,true));
+        Book.ShiftHelp=Trusted;
+        BillRun.Begin(Book);
+        BillPlaying=true;
+    }
+    void StopBillSound(){BillPlaying=false;}
     void StopShiftSound(){ShiftPlaying=false;}
     bool CanPassKey() const{return Suitable;}
     World* GetWorld(){return &Stage;}
@@ -86,12 +107,13 @@ struct APosadkaMode
 
 static unsigned Verify(APosadkaMode& M)
 {
-    const bool Serving=M.Duty.Active();
-    assert(Serving!=M.Broadcast.Active());
-    const auto View=Serving ? Shift::Camera(M.Duty):Story::Camera(M.Broadcast);
+    const bool Serving=M.Duty.Active(),Clinic=M.BillRun.Active();
+    assert(int(Serving)+int(Clinic)+int(M.Broadcast.Active())==1);
+    const auto View=Clinic ? Bill::Camera(M.BillRun):Serving ? Shift::Camera(M.Duty):Story::Camera(M.Broadcast);
     assert(M.BulletinCut==View.Cut && M.User.View==M.BulletinEye && !M.Car->Ticking);
-    assert(M.BulletinFrames.Num()==(Serving ? 0:2) && M.Playing!=Serving && M.ShiftPlaying==Serving);
-    assert(M.BulletinParts.Num()==(Serving ? 5:2) && M.BulletinLights.size()==std::size(Story::Lamps));
+    assert(M.BulletinFrames.Num()==(M.Broadcast.Active() ? 2:0) && M.Playing==M.Broadcast.Active());
+    assert(M.ShiftPlaying==Serving && M.BillPlaying==Clinic);
+    assert(M.BulletinParts.Num()==(Clinic ? 6:Serving ? 5:2) && M.BulletinLights.size()==std::size(Story::Lamps));
     const auto* LensData=M.BulletinEye->GetCameraComponent();
     assert(LensData->Horizontal && LensData->bConstrainAspectRatio && LensData->Ratio==2.39f);
     assert(LensData->Fov==float(View.Fov));
@@ -99,7 +121,16 @@ static unsigned Verify(APosadkaMode& M)
     assert(Near(M.BulletinEye->Axis,At(View.Target)-At(View.Eye)));
     for (const auto* Part:M.BulletinParts) assert(Part->Triangles && Part->Registered);
     assert(M.BulletinParts[0]->Visible && Near(M.BulletinParts[0]->Location,{}));
-    if (!Serving)
+    if (Clinic)
+    {
+        for (int I=0;I<5;++I)
+        {
+            const auto* Part=M.BulletinParts[I+1];
+            assert(Part->Visible && Near(Part->Location,At(Bill::Prop(M.BillRun,I))));
+            assert(Part->Rotation.Yaw==0. && Part->Rotation.Pitch==0. && Part->Rotation.Roll==0.);
+        }
+    }
+    else if (!Serving)
         assert(M.Loads==1 && M.BulletinParts[1]->Visible && Near(M.BulletinParts[1]->Location,At(Story::Pad)));
     else for (int I=0;I<4;++I)
     {
@@ -112,22 +143,23 @@ static unsigned Verify(APosadkaMode& M)
     for (int I=0;I<M.BulletinLights.Num();++I)
     {
         const auto* L=M.BulletinLights[I];
-        const auto& Spec=Story::Lamps[I];
+        const auto& Spec=Clinic ? Bill::Lamps[I]:Story::Lamps[I];
         assert(L->Visible && Near(L->Location,At(Spec.P)) && L->Range==Spec.Range);
         assert(L->Color.R==Spec.R && L->Color.G==Spec.G && L->Color.B==Spec.B);
-        assert(L->Power==float(Serving ? Shift::Output(M.Duty,I):Story::Output(M.Broadcast,I)));
+        assert(L->Power==float(Clinic ? Bill::Output(M.BillRun,I):Serving ? Shift::Output(M.Duty,I):Story::Output(M.Broadcast,I)));
         Shadows+=L->Shadows;
     }
     assert(Shadows>=1 && Shadows<=2);
     const auto* Friend=M.BulletinFriend;
-    assert(M.BulletinRoom->Cast.size()==1 && Friend->HasRole(true) && Friend->Visible && Friend->Stamp==(Serving ? M.Duty.Clock:M.Broadcast.Clock));
-    const auto& P=Serving ? Shift::Partner:Story::Partner;
+    assert(M.BulletinRoom->Cast.size()==1 && Friend->HasRole(true) && Friend->Visible && Friend->Stamp==(Clinic ? M.BillRun.Clock:Serving ? M.Duty.Clock:M.Broadcast.Clock));
+    const auto P=Clinic ? Bill::Actor(M.BillRun):Serving ? Shift::Partner:Story::Partner;
     assert(Near(Friend->Location,{P.X,P.Y,P.Z}) && Friend->Rotation.Yaw==P.Yaw);
     assert(View.Cut>=0 && View.Cut<31);
     return 1u<<View.Cut;
 }
 static void Restored(APosadkaMode& M,bool Ticking)
 {
+    assert(!M.BillRun.Active() && !M.BillPlaying);
     assert(!M.Duty.Active() && !M.ShiftPlaying);
     assert(!M.Broadcast.Active() && !M.BulletinRoom && !M.BulletinEye && !M.BulletinFriend);
     assert(!M.bBulletinPaused && !M.BulletinReturn.IsValid() && !M.BulletinCar.IsValid());
@@ -227,12 +259,13 @@ static unsigned Run(int Hz,bool Foot,double Margin)
     return Seen;
 }
 
-static void Failures(bool Serving=false)
+static void Failures(int Page=25)
 {
     for (int Fail=0;Fail<18;++Fail)
     {
         APosadkaMode M;
-        if (Serving) M.BeginShift();
+        if (Page==26) M.BeginShift();
+        if (Page==27) M.BeginBill();
         if (Fail==0) M.Stage.FailRoom=true;
         if (Fail==1) M.Stage.FailEye=true;
         if (Fail==2) M.Stage.FailAt=0;
@@ -254,7 +287,7 @@ static void Failures(bool Serving=false)
             if (Fail==14) M.User.Pawn=&M.Other;
             if (Fail==15) {M.Other.Ticking=false;M.Car=&M.Other;}
             if (Fail==16) ValidLens=false;
-            if (Fail==17) {M.Broadcast={};M.Duty={};}
+            if (Fail==17) {M.Broadcast={};M.Duty={};M.BillRun={};}
             assert(!M.UpdateBulletin());
         }
         M.StopBulletin();
@@ -264,10 +297,12 @@ static void Failures(bool Serving=false)
         Restored(M,true);
     }
 }
+#include "BillWorld.inl"
 static int ShiftCases();
 int main(int argc,char** argv)
 {
     if (argc==2 && std::string_view(argv[1])=="--shift") return ShiftCases();
+    if (argc==2 && std::string_view(argv[1])=="--bill") return BillCases();
     if (argc!=1) return 2;
     APosadkaMode M;
     assert(M.CanEnterBulletin());
@@ -355,7 +390,7 @@ static unsigned RunShift(int Hz,bool Foot,int Selected)
 static int ShiftCases()
 {
     CheckShiftFraming();
-    Failures(true);
+    Failures(26);
     for (int I=2;I<=4;++I)
     {
         APosadkaMode M;

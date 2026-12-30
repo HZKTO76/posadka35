@@ -24,6 +24,7 @@
 #include "PosadkaWestStage.h"
 #include "PosadkaBulletinStage.h"
 #include "PosadkaShiftStage.h"
+#include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
 #include "PosadkaWardPush.h"
 #include "PosadkaReunionLook.h"
@@ -445,6 +446,12 @@ void UPosadkaHero::ForMedicDriver()
     bMedic=true;
 }
 
+void UPosadkaHero::BillTake(const PosadkaBill::Take& Shot)
+{
+    if (!HasRole(true) || Pose->bSeated || TakeOutfit==INDEX_NONE || !Shot.Active()) return;
+    UpdatePose(0,2.f,false,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&Shot);
+}
+
 void UPosadkaHero::ShiftTake(const PosadkaShift::Take& Shot)
 {
     if (!HasRole(true) || Pose->bSeated || TakeOutfit==INDEX_NONE || !Shot.Active()) return;
@@ -486,14 +493,14 @@ void UPosadkaHero::RecordTake(float Seconds,float Hold)
 
 void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide,const PosadkaRow::Take* Row,const PosadkaWard::Rescue* Ward,
                               const PosadkaWest::Escape* West,const PosadkaStarlet::Night* Motel,const PosadkaBulletin::Take* News,
-                              const PosadkaShift::Take* Service)
+                              const PosadkaShift::Take* Service,const PosadkaBill::Take* Clinic)
 {
     auto& S=*Pose;
     S.LastVertical=Vertical;
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
-    if (!Ward && !West && !Motel && !News && !Service && S.Weight>0.f)
+    if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
         else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
@@ -504,9 +511,10 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const bool bDirected=Service || News || Motel || West || Ward || Row || Guide || S.bRecording;
+    const bool bDirected=Clinic || Service || News || Motel || West || Ward || Row || Guide || S.bRecording;
     const float FilmTime=Ward ? float(std::max(0.,Ward->T)):0.f;
-    const auto Face=Service ? PosadkaShift::Face(*Service):
+    const auto Face=Clinic ? PosadkaBill::Face(*Clinic):
+        Service ? PosadkaShift::Face(*Service):
         News ? PosadkaBulletin::Face(*News):
         Motel ? PosadkaStarlet::Face(*Motel,bPartner):
         West ? PosadkaWest::Face(*West,false):
@@ -518,7 +526,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=Service ? PosadkaShift::Pose(*Service,S.Data->Clips,Avatar,Matrices)
+    const float Blink=Clinic ? PosadkaBill::Pose(*Clinic,S.Data->Clips,Avatar,Matrices)
+        : Service ? PosadkaShift::Pose(*Service,S.Data->Clips,Avatar,Matrices)
         : News ? PosadkaBulletin::Pose(*News,S.Data->Clips,Avatar,Matrices)
         : Motel ? PosadkaStarlet::Pose(*Motel,bPartner,S.Data->Clips,Avatar,Matrices)
         : West ? PosadkaWest::Patient(*West,S.Data->Clips,Avatar,Matrices,Face)
@@ -553,7 +562,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     S.Closed=Closed;
     if (!bDirected) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
-    if (!Ward && !West && !Motel && !News && !Service && S.Weight>0.f)
+    if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);

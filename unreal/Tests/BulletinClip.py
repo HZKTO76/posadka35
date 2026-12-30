@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""№25 и №26. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
+"""№25–27. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
 from functools import lru_cache
 from pathlib import Path
 import argparse
@@ -28,6 +28,8 @@ def display(out, portraits, frame, commands, title):
     label(pen, 772, 21, 470, 36, '#c9d7e4', 'Blender Cycles   ·   вне UE')
     for code, x, y, w, h, rgb, words in commands:
         x, y, w, h = map(float, (x, y, w, h))
+        if y < 87 and title.startswith('27'):
+            y += 76  # Первый ряд пробы занят заголовком и источником.
         bounds = tuple(map(round, (x, y, x+w, y+h)))
         if code == 'B':
             pen.rectangle(bounds, '#'+rgb)
@@ -47,23 +49,27 @@ def display(out, portraits, frame, commands, title):
     return target
 
 
-def main(out, folder, sample, shift):
-    seconds = 21 if shift else 25
-    name = 'Shift' if shift else 'Bulletin'
-    title = '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
+def main(out, folder, sample, shift, bill, miss):
+    seconds = 27 if bill else 21 if shift else 25
+    rate = 6 if bill else 8
+    name = 'Bill' if bill else 'Shift' if shift else 'Bulletin'
+    title = '27   /   ДОКТОР БИЛЛ' if bill else '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
     player = out / (name + 'Hud')
+    route = [str(bill)] if bill else []
+    if miss:
+        route.append("--miss")
     movie = name + '.mp4'
-    if shift and not sample:
+    if (shift or bill) and not sample:
         from BulletinTrack import export
-        rows = subprocess.check_output([player, '--audio'], text=True).splitlines()
+        rows = subprocess.check_output([player, '--audio', *route], text=True).splitlines()
         events = [(int(t), int(cue), None) for t, cue, _ in map(str.split, rows)]
-        export(out/'ShiftSound', out/'mix.wav', events, seconds)
+        export(out/(name + 'Sound'), out/'mix.wav', events, seconds)
     portraits = []
-    for i in range(0 if shift else 2):
+    for i in range(0 if shift or bill else 2):
         with Image.open(folder/f'frame{i}.jpg') as photo:
             portraits.append(photo.convert('RGB'))
-    lines = subprocess.check_output([player, '--frames'], encoding='utf-8')
-    frames = [[] for _ in range(seconds*8)]
+    lines = subprocess.check_output([player, '--frames', *route], encoding='utf-8')
+    frames = [[] for _ in range(seconds*rate)]
     for row in lines.splitlines():
         index, *data = row.split('\t')
         frames[int(index)].append(data)
@@ -73,7 +79,7 @@ def main(out, folder, sample, shift):
             display(out, portraits, frame, frames[frame], title).save(out/f'preview{frame}.jpg', quality=93)
         return
     args = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-s', '576x324', '-pix_fmt', 'rgb24',
-            '-r', '8', '-i', 'pipe:0', '-i', 'mix.wav', '-c:v', 'libx264', '-crf', '26',
+            '-r', str(rate), '-i', 'pipe:0', '-i', 'mix.wav', '-c:v', 'libx264', '-crf', '26',
             '-pix_fmt', 'yuv420p', '-threads', '2', '-preset', 'slow', '-c:a', 'aac',
             '-b:a', '56k', '-movflags', '+faststart', '-t', str(seconds), movie]
     with subprocess.Popen(args, cwd=out, stdin=subprocess.PIPE) as encoder:
@@ -89,7 +95,12 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('out', type=Path)
     cli.add_argument('--portraits', default=Path('Content/PosadkaStory/Bulletin'), type=Path)
-    cli.add_argument('--shift', action='store_true')
+    scene = cli.add_mutually_exclusive_group()
+    scene.add_argument('--shift', action='store_true')
+    cli.add_argument('--miss', action='store_true', help='№27. Позднее нажатие и освобождение колеса')
+    scene.add_argument('--bill', type=int, choices=[1, 2], help='Тот же выход, что при рендере')
     cli.add_argument('--sample', type=int, nargs='+')
     args = cli.parse_args()
-    main(args.out, args.portraits, args.sample, args.shift)
+    if args.miss and not args.bill:
+        cli.error("--miss requires --bill")
+    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss)

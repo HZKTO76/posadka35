@@ -20,6 +20,7 @@
 #include "PosadkaStarlet.h"
 #include "PosadkaBulletin.h"
 #include "PosadkaShiftCues.h"
+#include "PosadkaBillCues.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSmokeSound.h"
@@ -47,6 +48,12 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaBill::Take BillRun;
+    bool TickBill(float);
+    int BillSilences=0;
+    std::vector<PosadkaBill::Foley::Event> BillSounds;
+    void BillSound(PosadkaBill::Foley::Event Cue){BillSounds.push_back(Cue);}
+    void StopBillSound(){++BillSilences;}
     PosadkaShift::Take Duty;
     bool TickShift(float);
     int ShiftSilences=0;
@@ -59,11 +66,11 @@ struct APosadkaMode
     std::vector<std::pair<Sound25,int>> NewsSounds;
     bool TickBulletin(float);
     bool CanEnterBulletin() const {return Steady && !Pursuit.Stars && IsValid(Car) && !Car->Overturned;}
-    bool StartBulletin(){assert(Broadcast.Active()!=Duty.Active());++NewsStarts;return Stage && UpdateBulletin();}
-    bool UpdateBulletin(){assert(Broadcast.Active()!=Duty.Active());++NewsUpdates;return Camera;}
+    bool StartBulletin(){assert(int(Broadcast.Active())+int(Duty.Active())+int(BillRun.Active())==1);++NewsStarts;return Stage && UpdateBulletin();}
+    bool UpdateBulletin(){assert(int(Broadcast.Active())+int(Duty.Active())+int(BillRun.Active())==1);++NewsUpdates;return Camera;}
     void BulletinSound(Sound25 Cue,int Offset=0){NewsSounds.emplace_back(Cue,Offset);}
     void StopBulletinSound(){++NewsSilences;}
-    void StopBulletin(bool=true){StopBulletinSound();StopShiftSound();++NewsStops;Broadcast={};Duty={};}
+    void StopBulletin(bool=true){StopBulletinSound();StopShiftSound();StopBillSound();++NewsStops;Broadcast={};Duty={};BillRun={};}
     PosadkaStarlet::Night Motel;
     int MotelStarts=0,MotelStops=0,MotelUpdates=0,MotelSilences=0;
     std::vector<PosadkaStarlet::Foley::Event> MotelSounds;
@@ -534,6 +541,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "StarletMode.inl"
 #include "BulletinMode.inl"
 #include "ShiftMode.inl"
+#include "BillMode.inl"
 
 void CorruptTrip()
 {
@@ -624,6 +632,7 @@ int main(int argc,char** argv)
     StarletRuns(Root);
     BulletinRuns(Root);
     ShiftRuns(Root);
+    BillRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})
