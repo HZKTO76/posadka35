@@ -6,7 +6,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 {
     sed -n '/^bool APosadkaMode::ChapterRole() const/,/^}/p' "$src/PosadkaChapterMode.cpp"
-    sed '/^#include/d' "$src/PosadkaChapterHud.cpp"
+    sed '/^#include/d' "$src/PosadkaChapterHud.cpp" "$src/PosadkaCafeHud.cpp"
 } > "$out/ChapterHud.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \

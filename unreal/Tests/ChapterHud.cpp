@@ -1,6 +1,9 @@
 // Из unreal/ через bash Tests/ChapterHud.sh <временный каталог>.
 // Проверка команд игрового HUD. Шрифты и растеризация Canvas требуют UE.
 #include "PosadkaChapters.h"
+#include "PosadkaCafe.h"
+#include "PosadkaFirstCamera.h"
+namespace PosadkaLineup { constexpr int Torp=3; }
 #include "PosadkaTwoKeys.h"
 #include <cassert>
 #include <cstdarg>
@@ -20,6 +23,7 @@ struct FString:std::string
     using std::string::string;
     FString(std::string s):std::string(std::move(s)) {}
     static bool Start(char c) {return (static_cast<unsigned char>(c)&0xc0)!=0x80;}
+    bool IsEmpty() const {return empty();}
     int Len() const {return int(std::count_if(begin(),end(),Start));}
     size_t Offset(int index) const
     {
@@ -49,11 +53,19 @@ FString FString::Printf(const char* fmt,...)
 namespace FMath {int RoundToInt32(double n) {return int(std::round(n));}}
 struct FLinearColor
 {
+    static const FLinearColor Black;
     float r,g,b,a=1;
     bool operator==(const FLinearColor&) const=default;
 };
+inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
+    PosadkaCafe::Take Cafe;
+    PosadkaCafe::Trip CafeRoad;
+    PosadkaCafe::Ignition Starter;
+    bool bCafeMenu=false,Walker=false;
+    int Variant=3;
+    bool CanPassKey() const {return true;}
     PosadkaChapters::Rehearsal Chapters;
     PosadkaStory::Campaign Story;
     FString ChapterWarning;
@@ -80,21 +92,24 @@ struct APosadkaHud
     struct Draw {Rect bounds; FLinearColor color; FString text;};
     Rect screen;
     std::vector<Draw> boxes,labels;
+    bool Film=false;
+    void DrawCafe(const APosadkaMode&,float,float);
+    void CafeDirection(const APosadkaMode&,float);
     void DrawChapters(const APosadkaMode&,float,float);
     void Box(float x,float y,float w,float h,FLinearColor color)
     {
         const Rect b{x,y,w,h};
         // Ширина индикатора равна нулю на первом кадре.
-        assert(b.inside(screen) && (boxes.empty() || b.inside(boxes.front().bounds)));
+        assert(b.inside(screen) && (Film || boxes.empty() || b.inside(boxes.front().bounds)));
         for (const auto& r:labels) assert(!r.bounds.overlaps(b));
         boxes.push_back({b,color,{}});
     }
-    void Label(const FString& s,float x,float y,float size,FLinearColor color,float limit)
+    void Label(const FString& s,float x,float y,float size,FLinearColor color,float limit,bool middle=false)
     {
         if (s.empty()) return;
-        const Rect b{x,y-size*.5f,limit,size};
-        assert(limit>0 && !boxes.empty() && b.inside(boxes.front().bounds));
-        for (size_t i=1;i<boxes.size();++i) assert(!b.overlaps(boxes[i].bounds));
+        const Rect b{x-(middle ? limit*.5f:0.f),y-size*.5f,limit,size};
+        assert(limit>0 && !boxes.empty() && b.inside(Film ? screen:boxes.front().bounds));
+        if (!Film) for (size_t i=1;i<boxes.size();++i) assert(!b.overlaps(boxes[i].bounds));
         for (const auto& r:labels) assert(!b.overlaps(r.bounds));
         labels.push_back({b,color,s});
     }
@@ -262,10 +277,66 @@ void Check(int w,int h,Coverage& seen)
 }
 }
 
+void CafeChecks(int Width,int Height)
+{
+    const float Unit=std::min(Width/1280.f,Height/720.f);
+    const Rect Screen{0,0,Width/Unit,Height/Unit};
+    const auto Draw=[&](const APosadkaMode& M,bool Film)
+    {
+        APosadkaHud Hud{Screen,{},{},Film};
+        if (Film) Hud.DrawCafe(M,Screen.w,Screen.h); else Hud.CafeDirection(M,145);
+        return Hud;
+    };
+    APosadkaMode M;
+    M.bCafeMenu=true;
+    assert(Draw(M,true).find("Записать для него"));
+    M.bCafeMenu=false;
+    int Count=0;
+    for (bool Return:{false,true}) for (int Pick:{1,2,3}) for (bool Hit:{false,true})
+    {
+        for (int I=0;I<300;++I)
+        {
+            M.Cafe={true,Return,false,Hit && I>=82,Pick,I/30.};
+            auto H=Draw(M,true);
+            assert(H.find("Backspace") && H.find("Повтор"));
+            assert(bool(H.find(M.Cafe.Action()))==M.Cafe.Window());
+            if (*M.Cafe.Subtitle()) assert(H.find(M.Cafe.Subtitle()));
+            ++Count;
+        }
+    }
+    M.Cafe={};
+    for (int P=0;P<4;++P) for (double D:{-1.,0.,35.,35.01,45.,45.01,4200.})
+        for (auto Driver:{Hero::Utyug,Hero::Tsarev})
+        {
+            M.CafeRoad.Next=static_cast<PosadkaCafe::Stop>(P);
+            M.Story.Lead=Driver;
+            M.Range=D;
+            M.ChapterWarning=D==0. ? "Журнал изменился":"";
+            auto H=Draw(M,false);
+            assert(H.find(P ? "Backspace":"читке"));
+            if (D<0) assert(H.find("недоступна"));
+            else if (D>(P ? 35.:45.)) assert(H.find("отметку"));
+            else if ((P==0 || P==2)!=(Driver==Hero::Utyug)) assert(H.find("Tab"));
+            else assert(H.find("E"));
+            ++Count;
+        }
+    M.Story.Lead=Hero::Utyug;
+    M.CafeRoad.Next=PosadkaCafe::Stop::Lot;
+    M.Range=0.;
+    for (bool Paid:{false,true}) for (double T:{.5,.75,1.1,1.6})
+    {
+        M.Starter={T,Paid,false};
+        assert(Draw(M,false).find(M.Starter.Window() ? "Отпусти":"Держи"));
+        ++Count;
+    }
+    std::printf("Cafe HUD %dx%d %d checks\n",Width,Height,Count+1);
+}
+
 int main()
 {
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
+        CafeChecks(w,h);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);

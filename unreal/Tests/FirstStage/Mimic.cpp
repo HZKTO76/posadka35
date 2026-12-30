@@ -1,4 +1,4 @@
-// Real FirstTake, Encore, shared recording stage, camera tracks, QTE and deck.
+// Real FirstTake, Encore, Cafe, shared recording stage, camera tracks, QTE and deck.
 // Doubles record calls to UE, actor/prop factories, wardrobe, RecordTake, lights and audio.
 // No TickStory, GC, skinning, rendering, sound playback or Unreal runtime assumed.
 #include "PosadkaFirstCamera.h"
@@ -7,6 +7,9 @@
 #include "PosadkaFirstDeck.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaEncorePose.h"
+#include "PosadkaCafePose.h"
+#include "PosadkaCafeCounter.h"
+#include <type_traits>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -43,7 +46,9 @@ public:
     USceneComponent* Root=nullptr;
     UProceduralMeshComponent* Prop=nullptr,*Key=nullptr;
     FVector At;
-    bool Visible=false;
+    bool Visible=false,Active=false;
+    void SetWorldLocation(FVector P) {At=P;}
+    void RegisterComponent() {assert(!Active); Active=true;}
     void SetupAttachment(USceneComponent* P) {Root=P;}
     void SetRelativeLocation(FVector P) {At=P;}
     FVector GetComponentLocation() const {return Root ? Root->At+At:At;}
@@ -68,12 +73,20 @@ struct UPosadkaHero:USceneComponent
                !(Utug && Root->Fail==Fault::Outfit);
         return Encore;
     }
+    void CafeTake(const PosadkaCafe::Take& Shot)
+    {
+        assert(Visible && Registered && Utug!=Shot.Author());
+        Clock=float(Shot.T);
+    }
     void RecordTake(float T,float Hold) {assert(Visible && Registered); Clock=T; KeyHold=Hold;}
 };
 class UProceduralMeshComponent:public USceneComponent
 {
 public:
     FRotationMatrix Basis;
+    std::size_t Indices=0;
+    double Yaw=0;
+    void SetRelativeLocationAndRotation(FVector P,FRotator R) {At=P; Yaw=R.Yaw;}
     void SetRelativeLocationAndRotation(FVector P,FRotationMatrix B) {At=P; Basis=B;}
     Mesh Moving;
     int Updates=0;
@@ -89,15 +102,17 @@ namespace PosadkaStory
 UProceduralMeshComponent* MakeProp(USceneComponent* Root,const Mesh& Static,const Mesh* Moving)
 {
     assert(Root && Root->Prop && !Static.Indices.empty() && Root->Key);
-    if (!Moving)
+    if (!Moving && Root->Prop->Root)
     {
         if (Root->Fail==Fault::Key) return nullptr;
         Root->Key->SetupAttachment(Root);
+        Root->Key->Indices=Static.Indices.size();
         return Root->Key;
     }
     if (Root->Fail==Fault::Prop) return nullptr;
     Root->Prop->SetupAttachment(Root);
-    Root->Prop->Moving=*Moving;
+    Root->Prop->Indices=Static.Indices.size();
+    if (Moving) Root->Prop->Moving=*Moving;
     return Root->Prop;
 }
 void UploadProp(UProceduralMeshComponent* P,int Section,const Mesh& Model,bool Create)
@@ -107,15 +122,47 @@ void UploadProp(UProceduralMeshComponent* P,int Section,const Mesh& Model,bool C
     ++P->Updates;
 }
 }
+enum class EComponentMobility {Movable};
+enum class ELightUnits {Lumens};
+struct FLinearColor {float R,G,B;};
+struct URectLightComponent:USceneComponent
+{
+    FVector Aim;
+    FLinearColor Color{};
+    float Power=0,Width=0,Height=0,Range=0;
+    bool Shadows=false,Movable=false,Lumens=false;
+    void SetMobility(EComponentMobility M) {Movable=M==EComponentMobility::Movable;}
+    void SetRelativeLocationAndRotation(FVector P,FVector D) {At=P; Aim=P+D;}
+    void SetIntensityUnits(ELightUnits U) {Lumens=U==ELightUnits::Lumens;}
+    void SetIntensity(float Value) {Power=Value;}
+    void SetLightColor(FLinearColor C) {Color=C;}
+    void SetSourceWidth(float W) {Width=W;}
+    void SetSourceHeight(float H) {Height=H;}
+    void SetAttenuationRadius(float R) {Range=R;}
+    void SetCastShadows(bool V) {Shadows=V;}
+};
 struct AActor:Object
 {
     USceneComponent Root;
     UPosadkaHero Cast[2];
     int Count=0;
+    URectLightComponent Lamps[std::size(PosadkaCafe::Light)];
+    std::size_t LampCount=0;
+    void SetRootComponent(USceneComponent* P) {assert(P==&Root);}
+    FVector GetActorLocation() const {return Root.At;}
     USceneComponent* GetRootComponent() {return &Root;}
     void Destroy() {assert(Alive); Alive=false;}
 };
-template<class T> T* NewObject(AActor* Room) {assert(Room->Count<2); return &Room->Cast[Room->Count++];}
+template<class T> T* NewObject(AActor* Room)
+{
+    if constexpr (std::is_same_v<T,USceneComponent>) return &Room->Root;
+    else if constexpr (std::is_same_v<T,URectLightComponent>)
+    {
+        assert(Room->LampCount<std::size(Room->Lamps));
+        return &Room->Lamps[Room->LampCount++];
+    }
+    else {assert(Room->Count<2); return &Room->Cast[Room->Count++];}
+}
 enum AxisMode { AspectRatio_MaintainXFOV };
 struct ACameraActor:AActor
 {
@@ -171,13 +218,30 @@ struct APosadkaMode
         {
             // Fresh component storage on the next call, same mode and player.
             const auto Root=Room.Root;
-            Room={}; Device={}; Key={}; Prop={}; Room.Root=Root;
+            Room={}; Device={}; Key={}; Prop={}; Room.Root=Root; Room.Root.Active=false;
         }
         return &Room;
     }
     APosadkaMode* GetWorld() {return this;}
-    template<class T> T* SpawnActor() {return Room.Root.Fail==Fault::Camera ? nullptr:&Device;}
-    void TimeOfDay() {assert((Lights%2==0)==(Debut.Open() || Remix.Open())); ++Lights;}
+    template<class T> T* SpawnActor()
+    {
+        if constexpr (std::is_same_v<T,AActor>) {FString Dummy; return CreateBay(Dummy);}
+        else return Room.Root.Fail==Fault::Camera ? nullptr:&Device;
+    }
+    PosadkaCafe::Take Cafe;
+    struct Signal
+    {
+        bool Playing=false;
+        int Calls=0;
+        bool IsValid() const {return Playing;}
+        Signal* operator->() {return this;}
+        void Stop() {assert(Playing); Playing=false; ++Calls;}
+    } ChapterSignal;
+    void CafeSound() {assert(Cafe.Open); ChapterSignal.Playing=true;}
+    bool StartCafe();
+    bool UpdateCafe();
+    void StopCafe();
+    void TimeOfDay() {assert((Lights%2==0)==(Debut.Open() || Remix.Open() || Cafe.Open)); ++Lights;}
     void GarageAudio(int Event=0) {if (Event==-1) ++Stops; else {assert(!Event && (Debut.Open()!=Remix.Open())); ++Audio;}}
     PosadkaStory::FirstTake Debut;
     PosadkaStory::Encore Remix;
@@ -338,10 +402,150 @@ static void Run(Hero Lead,int Hz,int Screen)
     std::printf("%s,%d,%d,%d,%d,%d,%d\n",Lead==Hero::Tsarev ? "Tsarev":"Utyug",Hz,Screen,Calls,S.Prop.Updates,S.User.Cuts-Before-1,S.Stops);
 }
 #include "Encore.inl"
+
+// Exercise the real cafe stage at the boundary where TickCafe hands over a take.
+// Lamp and component ownership is checked through their room, without emulating GC.
+static void CafeFrame(const APosadkaMode& S)
+{
+    const auto& Take=S.Cafe;
+    const auto& Root=S.Room.Root;
+    const auto& Eye=S.Device;
+    const auto Shot=PosadkaCafe::Camera(Take);
+    assert(S.FirstRoom==&S.Room && S.FirstEye==&Eye && S.User.View==&Eye);
+    assert(Root.Active && Root.At.X==0 && Root.At.Y==0 && Root.At.Z==-18000.);
+    assert(!S.Player.Tick && S.FirstClock==Take.T && S.Lights%2==1 && S.ChapterSignal.Playing);
+    assert(S.FirstFriend==&S.Room.Cast[0] && S.FirstAuthor==&S.Room.Cast[1]);
+    assert(S.Room.Count==2 && S.FirstCut==Shot.Cut);
+    for (bool Friend:{false,true})
+    {
+        const auto& H=Friend ? *S.FirstFriend:*S.FirstAuthor;
+        const auto P=PosadkaCafe::Actor;
+        assert(H.Root==&Root && H.Registered && H.Utug==Friend && H.Slot==PosadkaFirst::Costume(Friend));
+        assert(H.Visible==(Friend!=Take.Author()) && (!H.Visible || H.Clock==float(Take.T)));
+        assert(H.Yaw==P.Yaw && (H.At-FVector(P.X,P.Y,P.Z)).Size()<1e-6);
+    }
+    assert(S.FirstDeck==&S.Prop && S.SpareKey==&S.Key);
+    assert(S.Prop.Root==&Root && S.Prop.Visible && !S.Prop.Updates && S.Prop.At.Size()==0.);
+    assert(S.Key.Root==&Root && !S.Key.Updates);
+    assert(S.Key.Visible==(!Take.Author() || Take.Return || Take.Actual()==1));
+    if (Take.Return || Take.Pick==1)
+    {
+        const auto K=PosadkaCafe::KeyAt(Take);
+        assert(S.Key.Yaw==90. && (S.Key.At-FVector(K.X,K.Y,K.Z)).Size()<1e-6);
+    }
+    else assert(S.Key.At.Size()==0. && S.Key.Yaw==0.);
+    const auto& Lens=Eye.PostProcessSettings;
+    assert(Eye.Axis && !Eye.bConstrainAspectRatio && Eye.Fov==float(PosadkaFirst::Gate(S.User.Screen,1080).Fov(Shot.Fov)));
+    assert(Lens.bOverride_DepthOfFieldSensorWidth && Lens.DepthOfFieldSensorWidth==36);
+    assert(Lens.bOverride_DepthOfFieldFstop && Lens.DepthOfFieldFstop==((Shot.Cut==2 || Shot.Cut==4) ? 6.3f:3.6f));
+    assert(Lens.bOverride_DepthOfFieldFocalDistance && Lens.DepthOfFieldFocalDistance==float(Eye.Aim.Size()));
+    auto World=[&](PosadkaFirst::Point P){return Root.At+FVector(P.X,P.Y,P.Z);};
+    assert((Eye.At-World(Shot.Eye)).Size()<1e-6 && (Eye.At+Eye.Aim-World(Shot.Target)).Size()<1e-6);
+}
+static void StopCafeStage(APosadkaMode& S,bool Enabled=true)
+{
+    auto* Room=S.FirstRoom;
+    auto* Eye=S.FirstEye;
+    const bool Lit=S.FirstCut>=0;
+    const int Stops=S.ChapterSignal.Calls;
+    S.StopCafe();
+    S.StopCafe();
+    assert(!IsValid(Room) && !IsValid(Eye) && !S.Cafe.Open && !S.FirstRoom && !S.FirstEye);
+    assert(!S.FirstAuthor && !S.FirstFriend && !S.FirstDeck && !S.SpareKey);
+    assert(!S.bFirstPaused && S.Player.Tick==Enabled && S.FirstCut==-1 && S.FirstClock==-1.);
+    assert(!S.ChapterSignal.Playing && S.ChapterSignal.Calls==Stops+int(Lit));
+}
+static void CafeFailures()
+{
+    APosadkaMode A;
+    A.Cafe={true,false,false,false,2};
+    A.Car=nullptr; assert(!A.StartCafe()); A.Car=&A.Player;
+    A.Driver=nullptr; assert(!A.StartCafe()); A.Driver=&A.User;
+    A.User.Owned=&A.External; assert(!A.StartCafe()); A.User.Owned=A.Car;
+    A.User.View=&A.External; assert(!A.StartCafe() && !A.FirstRoom);
+    for (auto F:{Fault::Room,Fault::Author,Fault::Friend,Fault::Prop,Fault::Key,Fault::Camera,Fault::View})
+    {
+        APosadkaMode S(F);
+        S.Cafe={true,false,false,false,1};
+        assert(!S.StartCafe());
+        StopCafeStage(S);
+        assert(!S.Lights && !S.Audio && !S.Stops && S.User.View==S.Car && !S.User.Cuts);
+        S.Room.Root.Fail=Fault::None;
+        S.User.Reject=false;
+        S.Cafe={true,false,false,false,3};
+        assert(S.StartCafe());
+        CafeFrame(S);
+        StopCafeStage(S);
+    }
+    for (auto F:{Fault::View,Fault::Author,Fault::Friend,Fault::Prop,Fault::Key})
+    {
+        APosadkaMode S;
+        S.Player.Tick=false;
+        S.Cafe={true,true,true,false,2};
+        assert(S.StartCafe());
+        CafeFrame(S);
+        if (F==Fault::View) S.User.View=&S.External;
+        if (F==Fault::Author) S.FirstAuthor->Alive=false;
+        if (F==Fault::Friend) S.FirstFriend->Alive=false;
+        if (F==Fault::Prop) S.FirstDeck->Alive=false;
+        if (F==Fault::Key) S.SpareKey->Alive=false;
+        assert(!S.UpdateCafe());
+        StopCafeStage(S,false);
+        assert(S.User.View==(F==Fault::View ? &S.External:S.Car) && S.User.Cuts==(F==Fault::View ? 1:2));
+        assert(!S.Audio && S.Lights==2 && S.Stops==1);
+    }
+}
+static void RunCafe(int Pick,bool Return,int Hz,int Width)
+{
+    APosadkaMode S;
+    S.User.Screen=Width;
+    auto& Take=S.Cafe;
+    Take={true,Return,Width==3840,false,Pick};
+    assert(S.StartCafe() && !S.StartCafe());
+    CafeFrame(S);
+    static const auto Backdrop=PosadkaCafe::Backdrop().Indices.size();
+    static const auto Key=PosadkaFirst::BoxKey::Build().Indices.size();
+    static const auto Recorder=PosadkaCafe::Recorder().Indices.size();
+    assert(Key!=Recorder && S.Prop.Indices==Backdrop && S.Key.Indices==(Return || Pick==1 ? Key:Recorder));
+    assert(S.Room.LampCount==std::size(PosadkaCafe::Light));
+    for (std::size_t I=0;I<S.Room.LampCount;++I)
+    {
+        const auto& L=S.Room.Lamps[I];
+        const auto& P=PosadkaCafe::Light[I];
+        assert(L.Active && L.Root==&S.Room.Root && L.Movable && L.Lumens && L.Shadows==P.Shadow);
+        assert((L.At-FVector(P.X,P.Y,P.Z)).Size()<1e-6 && (L.Aim-FVector(P.AimX,P.AimY,P.AimZ)).Size()<1e-6);
+        assert(L.Power==P.Lumens && L.Width==P.Width && L.Height==P.Height && L.Range==P.Range);
+        assert(L.Color.R==P.R && L.Color.G==P.G && L.Color.B==P.B);
+    }
+    const double Dt=1./Hz;
+    while (Take.T<8.)
+    {
+        assert(!Take.Advance(Dt,Take.Window()) && S.UpdateCafe());
+        CafeFrame(S);
+    }
+    assert(Take.Hit && S.FirstCut==5 && S.User.Cuts==6);
+    const int Before=S.User.Cuts;
+    Take.T=0.; Take.Hit=false; // R in TickCafe
+    assert(S.UpdateCafe() && S.User.Cuts==Before+1 && S.FirstCut==0);
+    CafeFrame(S);
+    while (!Take.Advance(Dt,Width==3840 && Take.Window()))
+    {
+        assert(S.UpdateCafe() && S.User.Cuts==Before+1+S.FirstCut);
+        CafeFrame(S);
+    }
+    assert(Take.Hit==(Width==3840) && S.FirstCut==5 && S.User.Cuts==Before+6);
+    StopCafeStage(S);
+    assert(S.User.View==S.Car && S.User.Cuts==Before+7 && S.Lights==2 && S.Stops==1);
+}
+
 int main()
 {
     Failures();
     EncoreFailures();
+    CafeFailures();
+    for (int Pick:{1,2,3}) for (bool Return:{false,true}) for (int Hz:{30,60,120})
+        for (int W:{1920,3840}) RunCafe(Pick,Return,Hz,W);
+    std::fprintf(stderr,"Cafe stage OK, 36 runs with rewind, 7 creation failures and 5 interruptions\n");
     std::puts("lead,hz,width,frames_including_retry,section1_updates,cuts_complete_pass,audio_stops");
     for (Hero H:{Hero::Tsarev,Hero::Utyug}) for (int Hz:{30,60,120}) for (int W:{1920,3840}) Run(H,Hz,W);
     for (Job Result:{Job::Kept,Job::Broken}) for (int Hz:{30,60,120})

@@ -29,6 +29,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaChapters.h"
+#include "PosadkaCafe.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
 #include "PosadkaEncore.h"
@@ -178,6 +179,16 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaCafe::Take Cafe;
+    PosadkaCafe::Trip CafeRoad;
+    PosadkaCafe::Ignition Starter;
+    void StarterSound(PosadkaCafe::Ignition::Event Turn);
+    bool bCafeMenu=false;
+    bool StartCafe();
+    bool UpdateCafe();
+    void StopCafe();
+    void CafeSound();
+    bool TickCafe(float Dt);
     bool bChapters=false;
     PosadkaChapters::Rehearsal Chapters;
     FString ChapterWarning;

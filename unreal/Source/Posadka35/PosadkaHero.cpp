@@ -4,6 +4,7 @@
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaFirstPose.h"
+#include "PosadkaCafePose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
@@ -120,6 +121,7 @@ struct FPosadkaHeroPose
     TSharedPtr<const PosadkaRig::Model> Avatar;
     TSharedPtr<const PosadkaRig::Section> Garment;
     int32 Outfit=0,Moment=-1;
+    PosadkaCafe::Take Cafe;
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
@@ -388,6 +390,15 @@ bool UPosadkaHero::ForEncore()
     return true;
 }
 
+void UPosadkaHero::CafeTake(const PosadkaCafe::Take& Shot)
+{
+    if (!Ready() || Pose->bSeated || bPartner==Shot.Author() || TakeOutfit==INDEX_NONE) return;
+    Pose->Cafe=Shot;
+    Pose->bRecording=true;
+    Pose->Seconds=float(Shot.T);
+    UpdatePose(0,2.f,false);
+}
+
 void UPosadkaHero::RecordTake(float Seconds,float Hold)
 {
     if (!Ready() || Pose->bSeated) return;
@@ -414,10 +425,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     }
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const auto Face=S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
+    const auto Face=S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=S.bEncore
+    const float Blink=S.Cafe.Open
+        ? PosadkaCafe::Pose(S.Cafe,S.Data->Clips,Avatar,Matrices)
+        : S.bEncore
         ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
         : S.bRecording
         ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
@@ -452,7 +465,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
         }
-        else if (S.bRecording && !S.bEncore && bPartner && S.Seconds>=10.38f)
+        else if (S.bRecording && !S.bEncore && !S.Cafe.Open && bPartner && S.Seconds>=10.38f)
         {
             S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)

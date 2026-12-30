@@ -1812,6 +1812,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
 void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
+    if (Cafe.Open) StopCafe();
     StopRescue();
     StopFinaleAudio();
     GarageAudio(-1);
