@@ -21,6 +21,8 @@ KASPER = "/Game/Posadka/Kasper"
 KASPER_MELANGE = KASPER + "/Melange"
 KASPER_RAMEN = KASPER + "/Ramen"
 KASPER_OUTFITS = {"melange": KASPER_MELANGE, "ramen": KASPER_RAMEN}
+WARDROBE = {f"{actor}_{slot}": f"/Game/Posadka/Wardrobe/{actor}_{slot}"
+            for actor in ("hero", "utug") for slot in (1, 2, 3)}
 HERO_MAPS = {
     "Body": ("body", "body_n"),
     "Face": ("face", "face_n", "face_r"),
@@ -2130,7 +2132,7 @@ def import_textures(source, tools, hero=False, canopy=(), terrain=(), tyres=(), 
     elif fence:
         files = [source / (name + ".png") for name in ("FenceBase", "FenceNormal")]
     elif hero:
-        groups = [HERO_MAPS["Body"]] if portrait in KASPER_OUTFITS.values() else HERO_MAPS.values()
+        groups = [HERO_MAPS["Body"]] if portrait in (*KASPER_OUTFITS.values(), *WARDROBE.values()) else HERO_MAPS.values()
         files = [source / (name + ".png") for names in groups for name in names]
     else:
         files = sorted(p for p in source.glob("*") if p.is_file() and p.suffix.lower() == ".png")
@@ -4044,8 +4046,14 @@ def main():
             if not path.is_file():
                 raise FileNotFoundError(f"Нет {path}. Повторите KasperBake.py --{name}")
         outfits[name] = portrait
+    clothes = {}
+    if (source / "wardrobe" / "receipt.json").is_file():
+        for key, folder in WARDROBE.items():
+            if not (source / "runtime" / "wardrobe" / (key + ".wear")).is_file():
+                raise FileNotFoundError("Missing wardrobe mesh " + key)
+            clothes[key] = folder
     folders = [TEXTURES, MATERIALS]
-    for portrait in (*portraits, *outfits.values()):
+    for portrait in (*portraits, *outfits.values(), *clothes.values()):
         folders.extend([portrait, portrait + "/Textures"])
     for folder in folders:
         if not ASSETS.does_directory_exist(folder) and not ASSETS.make_directory(folder):
@@ -4173,6 +4181,10 @@ def main():
             build_hero(kind, tools, maps, portrait=portrait)
         actor = portraits[portrait].name.upper()
         ue.log(f"POSADKA_{actor}_OK materials={len(HERO_MAPS)} textures={len(maps)}")
+    for key, portrait in clothes.items():
+        maps = import_textures(source / "wardrobe" / key, tools, hero=True, portrait=portrait)
+        build_hero("Body", tools, maps, portrait=portrait)
+    ue.log(f"POSADKA_WARDROBE_OK outfits={len(clothes)}")
     for name, portrait in outfits.items():
         jersey = import_textures(kasper / name, tools, hero=True, portrait=portrait)
         build_hero("Body", tools, jersey, portrait=portrait)

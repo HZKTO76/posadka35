@@ -126,6 +126,7 @@ foreach ($Body in $FleetKg.Keys) {
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
 & (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
+$WardrobeReady = & (Join-Path $PSScriptRoot 'PrepareWardrobe.ps1') -Data $Data
 # A complete insert works offline. Never silently drop a damaged installed
 # pose, a failed bake or an incomplete set of imported character materials.
 function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required) {
@@ -539,6 +540,9 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
         -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_KASPER_MELANGE_OK materials=1 textures=2\b' -Quiet))) {
         throw "Missing Kasper wedding materials. Inspect $Log"
     }
+    if ($WardrobeReady -and $Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_WARDROBE_OK outfits=6\b' -Quiet)) {
+        throw "Missing wardrobe materials. Inspect $Log"
+    }
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_WEATHER_OK roads=3\b' -Quiet)) {
         throw "Road shader import failed. Inspect $Log"
     }
@@ -600,6 +604,15 @@ foreach ($Kind in 'Ground','Meadow','Canopy','Spruce','SpruceBark','Carbon','Cra
 [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\MI_SpruceBark.uasset")
 foreach ($Name in @("MI_$CarbonIndex", "MI_Crash_$CarbonIndex")) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Materials\$Name.uasset")
+}
+if ($WardrobeReady) {
+    foreach ($Role in 'hero','utug') {
+        foreach ($Slot in 1..3) {
+            foreach ($Leaf in 'M_Body','Textures/body','Textures/body_n') {
+                [void](Get-PosadkaInputSize "$PSScriptRoot/Content/Posadka/Wardrobe/${Role}_$Slot/$Leaf.uasset")
+            }
+        }
+    }
 }
 foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
