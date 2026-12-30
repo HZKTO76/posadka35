@@ -129,6 +129,7 @@ struct Run
     {
         CHECK(C.Place==Stop::Station && C.Mode==Phase::Travel);
         Input In;
+        In.Plate=NumberView::Front;
         In.Metres=55.;
         for (double Speed:{0.,5.9,30.1})
         {

@@ -186,6 +186,7 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
     if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
+    if (!Talk.Words() || Press(EKeys::Tab) || Press(EKeys::F)) StationPhoto=nullptr;
     if (bKrosPending)
     {
         bKrosPending=false;
@@ -222,6 +223,10 @@ bool APosadkaMode::TickStory(float Dt)
         return true;
     }
     In.Handbrake=Driver->IsInputKeyDown(EKeys::SpaceBar);
+    const bool bShooting=Story.Mode==Phase::Brake;
+    if (!Walker && Story.Place==PosadkaStory::Stop::Station && In.Metres>=0. && In.Metres<=65. &&
+        (bShooting || Story.PhotoSpeed(In.SpeedKmh)))
+        In.Plate=StationPlate();
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
@@ -232,7 +237,11 @@ bool APosadkaMode::TickStory(float Dt)
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
     const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
-    if (bCheckpoint) RecordLead();
+    if (bCheckpoint)
+    {
+        if (bShooting && Story.Caught) TakeStationPhoto(In.Plate);
+        RecordLead();
+    }
     const bool Walking=bClear && !bSwap && IsValid(Walker) && IsValid(Companion) &&
         Companion->Follows() && !In.Skip && !Press(EKeys::F) && !Press(EKeys::Q) && !Press(EKeys::BackSpace);
     StreetTalk.Tick(Story,Step,Walking,Walking ? Walker->GetDistanceTo(Companion):0.);

@@ -58,7 +58,7 @@ struct Run
         C.Place=Stop::Station;
         C.Lead=Driver;
         C.Film=C.Together=true;
-        Input Approach{.Metres=50.,.SpeedKmh=19.};
+        Input Approach{.Metres=50.,.SpeedKmh=19.,.Plate=NumberView::Front};
         CHECK(!C.Advance(Dt,Approach) && C.Mode==Phase::Brake);
         for (int N=1;N<=13*Hz/5;++N) CHECK(C.Advance(Dt,Approach)==(N==13*Hz/5));
         CHECK(C.Place==Stop::Paint && C.Mode==Phase::Travel && C.StationDriver==Driver);
@@ -299,7 +299,7 @@ void Reshoot(Run& R)
     R.S.Camera={14.,-155.*R.Side,89.};
     CHECK(NearCar(R.S.Driver) && NearCar(R.S.Camera));
     R.P.Cancel();
-    Input In{.Metres=50.,.SpeedKmh=19.};
+    Input In{.Metres=50.,.SpeedKmh=19.,.Plate=NumberView::Front};
     CHECK(!Reload.Advance(R.Dt,In) && Reload.Mode==Phase::Brake);
     for (int N=0;N<8*R.Hz/3;++N) CHECK(!Reload.Advance(R.Dt,In));
     CHECK(Reload.Brake.Open()); // original 2.6 s deadline has already passed

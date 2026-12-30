@@ -79,6 +79,7 @@ private:
     int32 LensMask = -1;
     float BeamPower = 0.f;
     bool LostLight[2]{};
+    UPROPERTY(Transient) UProceduralMeshComponent* TaxiSign=nullptr;
     bool bPlaced = false;
 
     void Lights(bool Night, bool Brake);

@@ -27,7 +27,7 @@ void Watch(int Hz,Hero Lead,bool Second,bool Film,bool Together,Action Move)
     C.SecondPass=Second;
     const double Dt=1./Hz;
     HandoffTalk Talk;
-    Input In{.Metres=40.,.SpeedKmh=18.};
+    Input In{.Metres=40.,.SpeedKmh=18.,.Plate=NumberView::Front};
     assert(!C.Advance(Dt,In));
     assert(C.Mode==Phase::Brake);
     const auto Line=Handoff(C);
