@@ -92,6 +92,7 @@ class APosadkaCivilCar;
 class UPosadkaPassAudio;
 class APosadkaCrossing;
 class APosadkaMeadow;
+class APosadkaKasper;
 class USpotLightComponent;
 class UPointLightComponent;
 class URectLightComponent;
@@ -214,6 +215,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaWarm::Order WarmOrder;
+    bool bWarmMissing=false;
+    bool TickWarm(float Dt);
+    void WarmSound(PosadkaWarm::Event Cue);
+    void StopWarmSound();
+    TWeakObjectPtr<UAudioComponent> WarmNotice;
     PosadkaSpot::Order SpotOrder;
     bool bSpotMissing=false;
     bool TickSpot(float Dt);
@@ -310,6 +317,7 @@ public:
     TWeakObjectPtr<UAudioComponent> StarletNotice;
     UPROPERTY(Transient) AActor* StarletRoom=nullptr;
     UPROPERTY(Transient) ACameraActor* StarletEye=nullptr;
+    UPROPERTY(Transient) APosadkaKasper* WarmGuest=nullptr;
     UPROPERTY(Transient) TArray<UStaticMeshComponent*> SpotCars;
     UPROPERTY(Transient) TArray<UProceduralMeshComponent*> StarletParts;
     UPROPERTY(Transient) TArray<UPointLightComponent*> StarletLights;

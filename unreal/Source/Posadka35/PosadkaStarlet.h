@@ -5,6 +5,7 @@
 #include "PosadkaCheckoutRun.h"
 #include "PosadkaHomeRun.h"
 #include "PosadkaSpotRun.h"
+#include "PosadkaWarmRun.h"
 #include "PosadkaDawn.h"
 #include "PosadkaSteps.h"
 #include "PosadkaDelights.h"
@@ -25,6 +26,7 @@ struct Command
 };
 struct Night
 {
+    PosadkaWarm::Take Warm;
     PosadkaSpot::Take Spot;
     PosadkaHome::Scene Home;
     PosadkaCheckout::Take Escape;

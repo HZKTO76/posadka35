@@ -9,6 +9,9 @@
 #include "PosadkaHomeDesk.h"
 #include "PosadkaSpotSet.h"
 #include "PosadkaSpotStage.h"
+#include "PosadkaWarmStage.h"
+#include "PosadkaWarmSet.h"
+#include "PosadkaWarmProps.h"
 #include "DelightsReview.h"
 #include "CheckoutReview.h"
 #include "HomeReview.h"
@@ -195,12 +198,48 @@ struct ACameraActor : AActor
     Lens* GetCameraComponent(){assert(Alive);return &Camera;}
     void SetActorLocationAndRotation(FVector Eye,FVector Aim){Home.Location=Eye;Axis=Aim;}
 };
+// Только жизненный цикл актёра. Геометрию и мимику проверяет WarmKasper.cpp.
+struct FTransform {FRotator Rotation;FVector Location;};
+struct APosadkaKasper : AActor
+{
+    bool Ready=true,bMelange=false,Finished=false;
+    static int StaticClass(){return 37;}
+    void FinishSpawning(const FTransform& Place)
+    {
+        assert(bMelange && !Finished);
+        Finished=true;
+        Home.Location=Place.Location;
+        Home.Rotation=Place.Rotation;
+    }
+    int Calls=0;
+    PosadkaWarm::Take Last;
+    bool WarmTake(const PosadkaWarm::Take& V)
+    {
+        assert(Alive && V.Active() && Finished && bMelange);
+        if (!Ready) return false;
+        Last=V;
+        ++Calls;
+        SetActorTickEnabled(false);
+        return true;
+    }
+};
 struct World
 {
     bool FailRoom=false,FailEye=false;
     int FailAt=-1;
     std::deque<AActor> Rooms;
     std::deque<ACameraActor> Cameras;
+    std::deque<APosadkaKasper> Guests;
+    bool FailGuest=false,FailRig=false;
+    template<class T> T* SpawnActorDeferred(int Type,const FTransform&)
+    {
+        static_assert(std::is_same_v<T,APosadkaKasper>);
+        if (FailGuest) return nullptr;
+        auto& A=Guests.emplace_back();
+        assert(Type==APosadkaKasper::StaticClass());
+        A.Ready=!FailRig;
+        return &A;
+    }
     template<class T> T* SpawnActor()
     {
         if constexpr(std::is_same_v<T,ACameraActor>) return FailEye ? nullptr:&Cameras.emplace_back();
@@ -307,6 +346,9 @@ struct APosadkaMode
     bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Offset) const;
     bool PlaceSpotCars(USceneComponent* Root);
     bool UpdateSpotCars();
+    APosadkaKasper* WarmGuest=nullptr;
+    int WarmStops=0;
+    void StopWarmSound(){++WarmStops;}
     int SpotStops=0;
     void StopSpotSound(){++SpotStops;}
     int HomeStops=0;
@@ -376,7 +418,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -386,6 +428,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==37) {assert(View.Cut>=111 && View.Cut<=123);return 1ull<<(View.Cut-111);}
     if (N.Number==36) {assert(View.Cut>=100 && View.Cut<=111);return 1ull<<(View.Cut-100);}
     if (N.Number==34) {assert(View.Cut>=80 && View.Cut<=92);return 1ull<<(View.Cut-80);}
     if (N.Number==33) {assert(View.Cut>=71 && View.Cut<=79);return 1ull<<(View.Cut-71);}
@@ -397,6 +440,8 @@ static void Restored(APosadkaMode& M,bool Ticking)
     assert(!M.Motel.Active() && !M.StarletRoom && !M.StarletEye && !M.StarletPatient && !M.StarletFriend);
     assert(!M.bStarletPaused && !M.StarletReturn.IsValid() && !M.StarletCar.IsValid() && M.StarletCut==-1 && M.Car->Ticking==Ticking);
     assert(!M.StarletLights.Num() && !M.StarletParts.Num() && !M.SpotCars.Num());
+    assert(!M.WarmGuest);
+    for (const auto& Guest:M.Stage.Guests) assert(!Guest.Alive);
     for (const auto& Room:M.Stage.Rooms) assert(!Room.Alive);
     for (const auto& Eye:M.Stage.Cameras) assert(!Eye.Alive);
     const int Cuts=M.User.Cuts;
@@ -487,6 +532,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "CheckoutWorld.inl"
 #include "HomeWorld.inl"
 #include "SpotWorld.inl"
+#include "WarmWorld.inl"
 
 int main(int argc,char** argv)
 {
@@ -494,6 +540,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
+    if (argc==2 && std::string_view(argv[1])=="--warm") return WarmCases();
     if (argc==2 && std::string_view(argv[1])=="--spot") return SpotCases();
     if (argc==2 && std::string_view(argv[1])=="--home") return HomeCases();
     if (argc!=1) return 2;

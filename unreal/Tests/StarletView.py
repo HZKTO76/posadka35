@@ -1,4 +1,4 @@
-"""№23–24, 28–30, 33–34, 36. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24, 28–30, 33–34, 36–37. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -13,12 +13,32 @@ from RiverView import render
 from preview import op, point
 
 
+class StationSource:
+    """Тот же комплект, что у bMelange в APosadkaKasper."""
+    def __init__(self, folder):
+        self.folder = folder
+
+    def __truediv__(self, key):
+        if key == 'runtime/hero.rig':
+            return self.folder/'runtime/kasper_melange.rig'
+        if key == 'hero':
+            return self
+        if key in ('body.png', 'body_n.png'):
+            return self.folder/'kasper/melange'/key
+        return self.folder/'kasper'/key
+
+
 def frame(args, t, output, cache=None):
     out = args.out.resolve()
 
     spot = getattr(args, "spot", None)
 
+    warm = getattr(args, "warm", None)
+
     def get(s):
+        if warm:
+            return subprocess.check_output([out/'WarmExport', args.data, args.utug, args.cast or args.data,
+                                            out, str(warm), str(s)], text=True)
         if spot:
             return subprocess.check_output([out/'SpotExport', args.data, args.utug, out, str(spot), str(s)], text=True)
         if getattr(args, "home", None):
@@ -34,7 +54,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -43,6 +63,8 @@ def frame(args, t, output, cache=None):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if getattr(args, "home", None):
         names = ['home', 'loan', 'own']
+    if warm:
+        names = [f'warm{i}' for i in range(8)]
     if spot:
         names = ['dk', 'guest', 'owner']
         for key in ['torp', 'klassik' if spot == 3 else 'klin']:
@@ -55,8 +77,9 @@ def frame(args, t, output, cache=None):
         names = 'hall desk packet lera left right'.split()
     end = 9+6*len(names)
     transforms = np.array(values[9:end]).reshape(-1, 6)
-    actors = np.array(values[end:end+8]).reshape(-1, 4)
-    lights = np.array(values[end+8:]).reshape(-1, 7)
+    size = 12 if warm else 8
+    actors = np.array(values[end:end+size]).reshape(-1, 4)
+    lights = np.array(values[end+size:]).reshape(-1, 7)
     if args.dawn:
         names[0] = f'dawn-pack{args.dawn}'
         indices = [0, 1, 5, 7]
@@ -91,7 +114,8 @@ def frame(args, t, output, cache=None):
     def model(name, folder, base, yaw):
         pose = out/(name+'.bin')
         if name not in cache:
-            studio.actor(Source(folder, name), pose, name)
+            source = StationSource(folder) if name == 'kasper' else Source(folder, name)
+            studio.actor(source, pose, name)
             cache[name] = True
         else:
             with pose.open('rb') as src:
@@ -115,6 +139,8 @@ def frame(args, t, output, cache=None):
     if not lobby:
         model('hero', args.data, actors[0, :3], actors[0, 3])
     model('utug', args.utug, actors[1, :3], actors[1, 3])
+    if warm:
+        model('kasper', args.cast or args.data, actors[2, :3], actors[2, 3])
     for i, light in enumerate(lights):
         xyz, color, flux = light[:3], light[3:6], light[6]
         if i not in cache:
@@ -133,6 +159,8 @@ if __name__ == '__main__':
     cli.add_argument('out', type=Path)
     cli.add_argument('utug', type=Path)
     mode = cli.add_mutually_exclusive_group()
+    cli.add_argument('--cast', type=Path)
+    mode.add_argument('--warm', type=int, choices=[1, 2, 3])
     mode.add_argument('--spot', type=int, choices=[1, 2, 3])
     mode.add_argument('--home', type=int, choices=[1, 2, 3])
     mode.add_argument('--checkout', action='store_true')
@@ -156,8 +184,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

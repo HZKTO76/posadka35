@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !SpotOrder.Load(ChapterDisk,Chapters.Book,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !WarmOrder.Load(ChapterDisk,Chapters.Book,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -59,7 +59,7 @@ void APosadkaMode::SaveChapters()
     }
     const auto Previous=Evac.Save(Chapters.Book,Fair.Save(Chapters.Book,Motel.Trip.Save(Chapters.Book,WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
         BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)))))));
-    const auto State=SpotOrder.Save(Chapters.Book,Delivery.Save(Chapters.Book,ReturnRide.Save(Chapters.Book,Previous)));
+    const auto State=WarmOrder.Save(Chapters.Book,SpotOrder.Save(Chapters.Book,Delivery.Save(Chapters.Book,ReturnRide.Save(Chapters.Book,Previous))));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -97,6 +97,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Warm.Active() || (Page==37 && !Chapters.Open))
+    {
+        if (TickWarm(Dt)) return true;
+        if (WarmOrder.Active()) return false;
+    }
     if (Motel.Spot.Active() || (Page==36 && !Chapters.Open))
     {
         if (TickSpot(Dt)) return true;
@@ -296,6 +301,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==37 || Chapters.Book.Page==37) {WarmOrder={};bWarmMissing=false;StopWarmSound();}
         if (Before==36 || Chapters.Book.Page==36) {SpotOrder={};bSpotMissing=false;StopSpotSound();}
         if (Before==35 || Chapters.Book.Page==35) {Delivery={};StopDeliverySound();}
         if (Before==22) {WestNote={};WestRun={};}
