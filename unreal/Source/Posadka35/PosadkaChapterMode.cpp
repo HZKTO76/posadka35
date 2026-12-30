@@ -91,7 +91,10 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
-    if (TickCafe(Dt)) return true;
+    // Выбор у окна и поворот ключа происходят в живом городе.
+    // Пропускаем ввод читки, но оставляем погоду и трафик в Tick.
+    if (TickCafe(Dt)) return !bCafeMenu && !Starter.Active();
+    if (TickDebt(Dt)) return Driver->WasInputKeyJustPressed(EKeys::R);
     const auto Press=[this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
     // «На спор» использует ту же сцену, музыку, одежду и живой сигнал,
     // но только журнал глав хранит её результат. До конца дубля на диске
@@ -99,7 +102,7 @@ bool APosadkaMode::TickChapters(float Dt)
     if (Remix.Open())
     {
         const bool Sampled=Remix.Sampled;
-        const bool Interrupted=Walker || Pursuit.Stars || Press(EKeys::F6) || Press(EKeys::PageDown) ||
+        const bool Interrupted=!OwnsStage() || Walker || Pursuit.Stars || Press(EKeys::F6) || Press(EKeys::PageDown) ||
             Car->TyreState().Overturned || Driver->GetPawn()!=Car;
         const bool Playing=!Interrupted && Remix.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) ||
             Press(EKeys::E),Press(EKeys::BackSpace),Press(EKeys::R));

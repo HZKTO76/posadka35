@@ -254,7 +254,8 @@ struct APosadkaMode
     bool bFirstPaused=false;
     bool StartRecording();
     bool UpdateRecording();
-    void StopRecording();
+    bool OwnsStage() const;
+    void StopRecording(bool bReturnToRoad=true);
     bool StartEncore();
     bool UpdateEncore();
     void StopEncore();
@@ -457,6 +458,15 @@ static void StopCafeStage(APosadkaMode& S,bool Enabled=true)
 }
 static void CafeFailures()
 {
+    {
+        APosadkaMode S;
+        S.Cafe={true,false,false,false,1};
+        assert(S.StartCafe() && S.OwnsStage());
+        S.StopRecording(false);
+        assert(!S.OwnsStage());
+        assert(!S.FirstRoom && !S.FirstEye && !S.bFirstPaused);
+        assert(S.Lights==1 && !S.Stops && !S.Player.Tick);
+    }
     APosadkaMode A;
     A.Cafe={true,false,false,false,2};
     A.Car=nullptr; assert(!A.StartCafe()); A.Car=&A.Player;

@@ -2,6 +2,7 @@
 #include "PosadkaChapterSound.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
+#include "PosadkaDebtSound.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -49,4 +50,24 @@ void APosadkaMode::StarterSound(PosadkaCafe::Ignition::Event Turn)
     if (Turn==E::Crank) PlayChapterSignal(this,ChapterSignal,PosadkaCafe::Crank(Starter.Paid),0.);
     else if (Turn==E::Started) PlayChapterSignal(this,ChapterSignal,PosadkaCafe::Running(),0.);
     else if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
+}
+
+void APosadkaMode::PlayDebt()
+{
+    const auto& Samples=Debt.Kiosk ? PosadkaDebt::Station():PosadkaDebt::Garage();
+    Debt.Waveform(Samples);
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,Samples,0.);
+}
+
+void APosadkaMode::PlayIdent(int Cuts)
+{
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,PosadkaDebt::Ident(Cuts),0.);
+}
+
+void APosadkaMode::CloseDebt()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
+    Debt={};
 }

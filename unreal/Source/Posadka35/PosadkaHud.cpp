@@ -307,6 +307,11 @@ void APosadkaHud::DrawHUD()
         DrawCafe(*Mode,W,H);
         return;
     }
+    if (Mode->bChapters && Mode->Debt.Active())
+    {
+        DrawDebt(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && Mode->Chapters.Open)
     {
         DrawChapters(*Mode,W,H);
@@ -400,6 +405,7 @@ void APosadkaHud::DrawHUD()
         {
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else
             {
                 Box(26,Top,386,38,Panel);

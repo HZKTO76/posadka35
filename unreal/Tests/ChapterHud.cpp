@@ -2,6 +2,7 @@
 // Проверка команд игрового HUD. Шрифты и растеризация Canvas требуют UE.
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
+#include "PosadkaDebt.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
 #include "PosadkaTwoKeys.h"
@@ -60,6 +61,7 @@ struct FLinearColor
 inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
+    PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
     PosadkaCafe::Ignition Starter;
@@ -93,6 +95,8 @@ struct APosadkaHud
     Rect screen;
     std::vector<Draw> boxes,labels;
     bool Film=false;
+    void DrawDebt(const APosadkaMode&,float,float);
+    void DebtDirection(const APosadkaMode&,float);
     void DrawCafe(const APosadkaMode&,float,float);
     void CafeDirection(const APosadkaMode&,float);
     void DrawChapters(const APosadkaMode&,float,float);
@@ -332,11 +336,15 @@ void CafeChecks(int Width,int Height)
     std::printf("Cafe HUD %dx%d %d checks\n",Width,Height,Count+1);
 }
 
-int main()
+#include "DebtPanel.inl"
+
+int main(int argc,char** argv)
 {
+    assert(argc<=2);
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
         CafeChecks(w,h);
+        DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);

@@ -30,6 +30,7 @@
 #include "PosadkaStory.h"
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
+#include "PosadkaDebt.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
 #include "PosadkaEncore.h"
@@ -146,7 +147,8 @@ public:
     AActor* CreateBay(FString& Reason);
     bool StartRecording();
     bool UpdateRecording();
-    void StopRecording();
+    bool OwnsStage() const;
+    void StopRecording(bool bReturnToRoad=true);
     bool StartFirstTake();
     bool UpdateFirstTake();
     void StopFirstTake();
@@ -179,6 +181,7 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
     PosadkaCafe::Ignition Starter;
@@ -189,6 +192,10 @@ public:
     void StopCafe();
     void CafeSound();
     bool TickCafe(float Dt);
+    bool TickDebt(float Dt);
+    void PlayDebt();
+    void PlayIdent(int Cuts);
+    void CloseDebt();
     bool bChapters=false;
     PosadkaChapters::Rehearsal Chapters;
     FString ChapterWarning;

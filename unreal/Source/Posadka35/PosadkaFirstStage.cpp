@@ -81,6 +81,12 @@ bool APosadkaMode::StartRecording()
     return true;
 }
 
+bool APosadkaMode::OwnsStage() const
+{
+    return IsValid(FirstEye) && IsValid(Driver) && Driver->GetViewTarget()==FirstEye &&
+        IsValid(FirstRoom) && IsValid(FirstDeck) && IsValid(FirstAuthor) && IsValid(FirstFriend);
+}
+
 bool APosadkaMode::UpdateRecording()
 {
     const bool bEncore=Remix.Open();
@@ -131,13 +137,13 @@ bool APosadkaMode::UpdateRecording()
     return true;
 }
 
-void APosadkaMode::StopRecording()
+void APosadkaMode::StopRecording(bool bReturnToRoad)
 {
     // Camera ownership can change independently, including during Backspace.
     const bool bLit=FirstCut>=0;
     if (IsValid(FirstEye))
     {
-        if (IsValid(Driver) && Driver->GetViewTarget()==FirstEye && IsValid(Car))
+        if (bReturnToRoad && IsValid(Driver) && Driver->GetViewTarget()==FirstEye && IsValid(Car))
         {
             Driver->SetViewTarget(Car);
             if (Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
@@ -152,9 +158,9 @@ void APosadkaMode::StopRecording()
     SpareKey=nullptr;
     FirstCut=-1;
     FirstClock=-1.;
-    if (bFirstPaused && IsValid(Car)) Car->SetActorTickEnabled(true);
+    if (bReturnToRoad && bFirstPaused && IsValid(Car)) Car->SetActorTickEnabled(true);
     bFirstPaused=false;
-    if (bLit)
+    if (bReturnToRoad && bLit)
     {
         GarageAudio(-1);
         TimeOfDay();

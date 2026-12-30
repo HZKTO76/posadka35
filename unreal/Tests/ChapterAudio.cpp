@@ -1,0 +1,129 @@
+// Жизненный цикл звука в настоящих методах главы. AudioComponent и очередь заменены.
+#include "PosadkaCafe.h"
+#include "PosadkaDebt.h"
+#include "PosadkaCafeFoley.h"
+#include "PosadkaCafeStart.h"
+#include "PosadkaDebtSound.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+
+using int16=int16_t;
+using int32=int32_t;
+using uint8=uint8_t;
+constexpr int NM_DedicatedServer=1;
+constexpr float INDEFINITELY_LOOPING_DURATION=10000.f;
+struct USoundWaveProcedural
+{
+    int NumChannels=0;
+    float Duration=0;
+    std::vector<int16> Queued;
+    void SetSampleRate(int Hz,bool) {assert(Hz==48000);}
+    void QueueAudio(const uint8* Bytes,int32 Count)
+    {
+        assert(Count>0 && Count%4==0 && NumChannels==2 && Duration==INDEFINITELY_LOOPING_DURATION);
+        Queued.resize(Count/2);
+        std::memcpy(Queued.data(),Bytes,Count);
+    }
+} Stream;
+
+struct UAudioComponent
+{
+    int Starts=0,Stops=0,Fades=0;
+    float Duration=0.;
+    void Play() {++Starts;}
+    void StopDelayed(float Seconds) {Duration=Seconds; ++Stops;}
+    void FadeOut(float Seconds,float Final) {assert(Seconds>0 && Seconds<.02f && Final==0); ++Fades;}
+} Device;
+
+struct APosadkaMode;
+template<typename T> struct TWeakObjectPtr
+{
+    T* P=nullptr;
+    bool IsValid() const {return P!=nullptr;}
+    void operator=(T* Value) {P=Value;}
+    T* operator->() {return P;}
+};
+template<typename T> T* NewObject(APosadkaMode*) {Stream={};return &Stream;}
+struct UGameplayStatics
+{
+    static inline bool Muted=false;
+    static UAudioComponent* CreateSound2D(APosadkaMode*,USoundWaveProcedural* Wave)
+    {
+        assert(Wave==&Stream);
+        return Muted ? nullptr:&Device;
+    }
+};
+struct APosadkaMode
+{
+    PosadkaDebt::Session Debt;
+    PosadkaCafe::Take Cafe;
+    PosadkaCafe::Ignition Starter;
+    TWeakObjectPtr<UAudioComponent> ChapterSignal;
+    int Mode=0;
+    int GetNetMode() const {return Mode;}
+    void ChapterReply(bool);
+    void CafeSound();
+    void StarterSound(PosadkaCafe::Ignition::Event);
+    void PlayDebt();
+    void PlayIdent(int);
+    void CloseDebt();
+};
+#include "ChapterAudio.inl"
+
+int main()
+{
+    APosadkaMode M;
+    using Turn=PosadkaCafe::Ignition::Event;
+    M.Mode=NM_DedicatedServer;
+    M.PlayDebt();
+    M.PlayIdent(5);
+    M.StarterSound(Turn::Crank);
+    M.CafeSound();
+    M.ChapterReply(false);
+    assert(Device.Starts==0 && Stream.Queued.empty());
+    M.Mode=0;
+    UGameplayStatics::Muted=true;
+    M.Debt.Replay();
+    M.PlayDebt();
+    assert(!Device.Starts && *std::max_element(M.Debt.Peaks.begin(),M.Debt.Peaks.end())==1.f);
+    M.CloseDebt();
+    UGameplayStatics::Muted=false;
+    for (bool Kiosk:{false,true})
+    {
+        M.Debt.Kiosk=Kiosk;
+        M.Debt.Replay();
+        M.PlayDebt();
+        assert(Stream.Queued==(Kiosk ? PosadkaDebt::Station():PosadkaDebt::Garage()));
+        assert(std::abs(Device.Duration-6.08f)<.0001f);
+        int Before=Device.Fades;
+        M.PlayDebt();
+        M.CloseDebt();
+        assert(!M.Debt.Active() && Device.Fades==Before+2);
+    }
+    for (int Mask:{3,5,6,7})
+    {
+        M.PlayIdent(Mask);
+        assert(Stream.Queued==PosadkaDebt::Ident(Mask));
+    }
+    M.Cafe={true,false,false,false,1,3.625};
+    M.CafeSound();
+    const auto Voice=PosadkaCafe::Foley(false,2,false);
+    assert(Stream.Queued.size()==Voice.size()-348000);
+    assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),Voice.begin()+348000));
+    for (bool Warm:{false,true})
+    {
+        M.Starter.Paid=Warm;
+        M.StarterSound(Turn::Crank);
+        assert(Stream.Queued==PosadkaCafe::Crank(Warm));
+        int Before=Device.Fades;
+        M.StarterSound(Turn::Release);
+        assert(Device.Fades==Before+1);
+        M.StarterSound(Turn::Started);
+        assert(Stream.Queued==PosadkaCafe::Running());
+    }
+    M.ChapterReply(true);
+    assert(Stream.Queued==PosadkaChapters::RoofReply(true));
+    assert(Device.Starts==Device.Stops && Device.Starts==14);
+    std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
+}
