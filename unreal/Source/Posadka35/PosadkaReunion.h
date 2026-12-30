@@ -6,6 +6,11 @@
 
 namespace PosadkaReunion
 {
+inline double SoloSeconds(int Beat,double Entry)
+{
+    return Beat>=4 ? std::max(3.,5.-Entry):3.;
+}
+
 struct Moment
 {
     int Beat=-1;
@@ -13,11 +18,15 @@ struct Moment
     double Seconds=0.;
     const char* Opening=nullptr;
     const char* Answer=nullptr;
+    double Entry=0.; // сколько секунд жеста уже прошло к моменту передачи
     bool Active() const {return Beat>=0;}
+    double Duration() const {return Pair ? 6.:SoloSeconds(Beat,Entry);}
     bool Reply() const {return Pair && Seconds>=3.-1.e-6;}
     bool SpeakerUtug() const {return Reply() ? !Utug:Utug;}
     const char* Words() const {return Reply() ? Answer:Opening;}
 };
+
+enum class Place { Street, Club, Shop, Station, Garage };
 
 struct Situation
 {
@@ -30,6 +39,15 @@ struct Situation
     bool Night=false;
     bool ByCar=false;
     double Gap=0.;
+    Place Near=Place::Street;
+};
+
+struct Activity
+{
+    Situation Start;
+    int Beat=-1;
+    double Elapsed=0.;
+    bool Playing() const {return Beat>=0 && Elapsed<(Beat>=4 ? 5.:3.)-1.e-6;}
 };
 
 inline Moment Choose(const Situation& S,int Beat)
@@ -38,7 +56,12 @@ inline Moment Choose(const Situation& S,int Beat)
     switch (Beat)
     {
     case 0:
-        if (S.Night)
+        if (S.Near==Place::Station)
+        {
+            M.Opening=S.Utug ? "Сверил часы с вокзалом. Две минуты в запасе." : "Вокзальные встали. Опять без четверти.";
+            M.Answer=S.Utug ? "Отдай одну. Я со вчера опаздываю." : "Успеем. Тут ещё даже не объявили.";
+        }
+        else if (S.Night)
         {
             M.Opening=S.Utug ? "Последний на Вологду ушёл.": "Гудок с моста слышно. Уже полночь?";
             M.Answer=S.Utug ? "А ты кого провожал?" : "Маневровый. Он тут всю ночь.";
@@ -50,7 +73,12 @@ inline Moment Choose(const Situation& S,int Beat)
         }
         break;
     case 1:
-        if (S.Rain)
+        if (S.Near==Place::Shop)
+        {
+            M.Opening=S.Utug ? "У Кубены пахнет корицей. С утра держусь." : "Знаешь, чем тут руки грели до нас?";
+            M.Answer=S.Utug ? "Один тебе. Второй Касперу оставь." : "Стаканом чая за десять копеек?";
+        }
+        else if (S.Rain)
         {
             M.Opening=S.Utug ? "Руки ледяные. А обещали к обеду ясно.": "Перчатки на батарее. В гараже.";
             M.Answer=S.Utug ? "В прогнозе не сказали, к чьему." : "Я запасные под сиденье кинул.";
@@ -62,7 +90,12 @@ inline Moment Choose(const Situation& S,int Beat)
         }
         break;
     case 2:
-        if (S.ByCar)
+        if (S.Near==Place::Garage)
+        {
+            M.Opening=S.Utug ? "Пружину на воротах надо бы подтянуть." : "Плечом поддел. Ворота опять просели.";
+            M.Answer=S.Utug ? "Подержу. Только ключ у тебя." : "Вечером вдвоём петли поправим.";
+        }
+        else if (S.ByCar)
         {
             M.Opening=S.Utug ? "Всё. Запаска больше не гремит.": "Вот зачем я один таскал эти диски…";
             M.Answer=S.Utug ? "Ты ей колыбельную спел?" : "Я бы помог. Ты бы позвал.";
@@ -72,6 +105,22 @@ inline Moment Choose(const Situation& S,int Beat)
             M.Opening=S.Utug ? "Дотащил баян до ДК. До сих пор звон в ухе.": "Соседка попросила стол подвинуть.";
             M.Answer=S.Utug ? "Ты же за нотами ходил." : "И на какой этаж?";
         }
+        break;
+    case 4:
+        if (S.Near==Place::Club)
+        {
+            M.Opening=S.Utug ? "Слышишь? В ДК опять мимо доли." : "Я эту сбивку со школы помню.";
+            M.Answer=S.Utug ? "Зайди, покажи им как." : "Ты ж тогда за кулисами стоял!";
+        }
+        else
+        {
+            M.Opening=S.Utug ? "Вот так у нас печка на второй стучит." : "Раз, два… Дальше бас вступает.";
+            M.Answer=S.Utug ? "На третьей целый оркестр." : "Дай угадаю. Опять тот диск?";
+        }
+        break;
+    case 5:
+        M.Opening=S.Utug ? "Ну вот. Зря я голову сушил." : "Капля за шиворот. Метко.";
+        M.Answer=S.Utug ? "Полотенце в багажнике." : "Капюшон для красоты пришили?";
         break;
     default:
         if (S.Rain)
@@ -98,9 +147,10 @@ class Life
 public:
     static constexpr double Threshold=90.,Window=30.;
     const Moment& Now() const {return Scene;}
+    int Last() const {return Previous;}
     void Interrupt() {Scene={};}
     void Leave() {Apart=Grace=0.; Interrupt();}
-    void Tick(double Dt,const Situation& S,unsigned Draw)
+    void Tick(double Dt,const Situation& S,unsigned Draw,const Activity* Lived=nullptr)
     {
         const double Step=std::isfinite(Dt) ? std::clamp(Dt,0.,.125):0.;
         if (!S.Present || !std::isfinite(S.Gap) || S.Gap<0.)
@@ -113,7 +163,7 @@ public:
             Scene.Seconds+=Step;
             if (S.Cancel || S.Switched || Scene.Utug!=S.Utug ||
                 (Scene.Pair && (!S.Clear || S.Gap>600.)) ||
-                Scene.Seconds>=(Scene.Pair ? 6.:3.)-1.e-6) Interrupt();
+                Scene.Seconds>=Scene.Duration()-1.e-6) Interrupt();
             return;
         }
         const bool OutOfSight=!S.Clear;
@@ -131,6 +181,19 @@ public:
         const bool Ready=Grace>1.e-6 && !S.Cancel && S.Gap>=100. && S.Gap<=3000.;
         Apart=Grace=0.;
         if (!Ready) return;
+        // Место и погода относятся к поступку, слышимость ответа — к встрече.
+        if (Lived && Lived->Beat>=0 && Lived->Beat<6 && Lived->Beat!=Previous &&
+            Lived->Start.Utug==S.Utug)
+        {
+            auto Context=Lived->Start;
+            Context.Clear=S.Clear;
+            Context.Gap=S.Gap;
+            Previous=Lived->Beat;
+            Scene=Choose(Context,Previous);
+            // Не повторяем только что закончившийся жест с первого кадра.
+            if (Lived->Elapsed<SoloSeconds(Previous,0.)+2.-1.e-5) Scene.Entry=Lived->Elapsed;
+            return;
+        }
         // Дождь, стоянка и ночь повышают шанс подходящей зарисовки.
         int Pool[8]={0,1,2,3};
         int Count=4;
