@@ -2,6 +2,7 @@
 #include "PosadkaChapterSound.h"
 #include "PosadkaRowSound.h"
 #include "PosadkaRiverSound.h"
+#include "PosadkaBeatSound.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
@@ -194,4 +195,19 @@ void APosadkaMode::RowSound(bool bReply)
         StopRowSound();
         PlayChapterSignal(this,ChapterSignal,PosadkaRow::Call(S.Pick),0.);
     }
+}
+
+void APosadkaMode::BeatSound(bool bReply)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    const int Mix=BeatRide.Track(Chapters.Book);
+    if (!bReply)
+    {
+        StopRowSound();
+        LoadStoryMaster();
+        PlayChapterSignal(this,ChapterSignal,PosadkaBeat::Phrase(&StoryMaster,BeatRide.Line,Mix),0.);
+        return;
+    }
+    const double At=std::clamp(BeatRide.T,2.4,4.2);
+    PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
 }

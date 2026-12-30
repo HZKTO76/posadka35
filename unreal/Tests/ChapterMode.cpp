@@ -1,6 +1,8 @@
 // Checks the actual game-mode methods with a temporary Saved folder, real journal
 // files and the real Remix clock. Camera ownership and actor spawning are mocked.
 #include "ChapterFileMock.h"
+#include <cstdlib>
+#include <sstream>
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
@@ -11,6 +13,7 @@
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
 #include "PosadkaRiver.h"
+#include "PosadkaBeatDrive.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
@@ -21,20 +24,21 @@ enum class EKeys {None,F6,PageDown,E,BackSpace,R,F,G,M,Tab,One,Two,Three,I,Enter
 using FKey=EKeys;
 struct FVector2D
 {
-    double X,Y;
+    double X,Y,Z=0.;
     static double Distance(FVector2D A,FVector2D B){return std::hypot(A.X-B.X,A.Y-B.Y);}
 };
 struct Vehicle
 {
     bool Overturned=false;
-    FVector2D At{};
+    FVector2D At{},Forward{1.,0.};
     FVector2D GetActorLocation() const {return At;}
-    FVector2D GetActorForwardVector() const {return {1.,0.};}
+    FVector2D GetActorForwardVector() const {return Forward;}
     const Vehicle& TyreState() const {return *this;}
 };
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaBeat::Drive BeatRide;
     PosadkaChapters::Rehearsal Chapters;
     PosadkaBox::Run BoxRun;
     bool bBoxMenu=false;
@@ -70,6 +74,9 @@ struct APosadkaMode
     int Spotters=0,TracksPlayed=0,Responses=0;
     PosadkaRiver::Visit River;
     bool TickRiver(float);
+    bool TickBeatDrive(float);
+    int Phrases=0,Hits=0,Misses=0;
+    void BeatSound(bool Reply){if (!Reply) ++Phrases;else if (BeatRide.Hit) ++Hits; else ++Misses;}
     std::vector<PosadkaRiver::Cue> RiverAudio;
     void RiverSound(PosadkaRiver::Cue C){RiverAudio.push_back(C);}
     PosadkaRow::Visit RowScene;
@@ -463,6 +470,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "BoxMode.inl"
 #include "RowMode.inl"
 #include "RiverMode.inl"
+#include "BeatMode.inl"
 
 void CorruptTrip()
 {
@@ -545,6 +553,8 @@ int main(int argc,char** argv)
     CheckRow(Root);
     CheckRiver(Root);
     RiverFrames(Root);
+    BeatDriveRuns(Root);
+    BeatRoad(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

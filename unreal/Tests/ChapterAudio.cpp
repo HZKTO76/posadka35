@@ -12,6 +12,8 @@
 #include "PosadkaRow.h"
 #include "PosadkaRowSound.h"
 #include "PosadkaRiverSound.h"
+#include "PosadkaBeatDrive.h"
+#include "PosadkaBeatSound.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
 #include <cassert>
@@ -68,6 +70,7 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    PosadkaBeat::Drive BeatRide;
     PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Ignition Starter;
@@ -91,6 +94,8 @@ struct APosadkaMode
     void PlayCheck(int32 I);
     PosadkaRow::Visit RowScene;
     void RiverSound(PosadkaRiver::Cue);
+    struct {PosadkaChapters::Reading Book;} Chapters;
+    void BeatSound(bool);
     void RowSound(bool);
     void StopRowSound();
     void StopCheck();
@@ -220,6 +225,19 @@ int main()
         M.RiverSound(C);
         assert(Stream.Queued==PosadkaRiver::Sound(C));
     }
+    M.BeatRide.Line=1;
+    M.Chapters.Book.Choice[13]=1;
+    M.BeatSound(false);
+    assert(Stream.Queued==PosadkaBeat::Phrase(nullptr,1,1));
+    for (bool Hit:{false,true})
+    {
+        M.BeatRide.Hit=Hit;
+        M.BeatRide.T=Hit ? 3.:4.22;
+        M.BeatSound(true);
+        const double At=Hit ? 3.:4.2;
+        const auto Audio=PosadkaBeat::Echo(nullptr,1,1,Hit,At);
+        assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),Audio.begin()+2*size_t(At*48000.),Audio.end()));
+    }
     M.RowScene.Start(false,1,false,false);
     M.RowSound(false);
     assert(Stream.Queued==PosadkaRow::Front(nullptr,1,false));
@@ -235,6 +253,6 @@ int main()
     const auto Recording=PosadkaRow::Capture();
     assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),Recording.begin()+2*size_t(6.70*48000.),Recording.end()));
     M.StopRowSound();
-    assert(Device.Starts==Device.Stops && Device.Stops==40);
+    assert(Device.Starts==Device.Stops && Device.Stops==43);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }
