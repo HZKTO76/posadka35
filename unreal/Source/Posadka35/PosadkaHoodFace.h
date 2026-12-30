@@ -16,6 +16,7 @@ struct HoodFace
     Vec At,Normal;
     std::function<bool(Vec,double)> Covered;
     HoodStop Confirmed{};
+    std::function<bool(Vec,Vec,Vec&)> Locate{};
 };
 
 class HoodFootprint
@@ -318,6 +319,67 @@ class HoodFootprint
         }
         return false;
     }
+    // Лучи могут пройти с обеих сторон узкой стойки. Один проход
+    // тонкой полосы на высоте нижнего края даёт лишь ориентир по T.
+    // Удар разрешают только точные лучи через реальные точки металла.
+    bool CheckSpan(const HoodFace& Face,Vec& Point) const
+    {
+        const auto N=Face.Normal;
+        if (!Face.Locate || std::abs(N.Z)>.25 || std::abs(N.Y)>.4 ||
+            std::abs(N.Squared()-1.)>.001 || Stored+BackCount<=Limit) return false;
+        const auto Samples=[&](const auto& Visit)
+        {
+            for (int I=0;I<Stored;++I) Visit(Spare[I]);
+            for (int I=0;I<BackCount;++I) Visit(Back[I]);
+        };
+        double Low=1.e9,Left=1.e9,Right=-1.e9;
+        Samples([&](const Site& P)
+        {
+            if (P.Depth<.001) return;
+            Low=std::min(Low,P.At.Y);
+            Left=std::min(Left,P.T);
+            Right=std::max(Right,P.T);
+        });
+        if (!(Right-Left>.04)) return false;
+        const Vec Axis{N.Z,0.,-N.X};
+        const double D=Axis.Squared();
+        const Vec Origin=Face.At+Vec{-N.X*N.Y,D,-N.Z*N.Y}*((Low-Face.At.Y)/D);
+        Vec Hint{};
+        if (!Face.Locate(Origin+Axis*(Left/D),Origin+Axis*(Right/D),Hint)) return false;
+        const double Target=(Hint-Face.At).Dot(Axis);
+        const double Recess=(Face.At-Hint).Dot(N);
+        if (!(Target>=Left-.01 && Target<=Right+.01 && std::abs(Recess)<.05)) return false;
+
+        // На плоской грани контакт коробки может лежать на любом краю.
+        // Сохранить по одной точке с каждой стороны, не сдвигая плечо.
+        const Site* Best[2]={};
+        double Cost[2]={1.e9,1.e9};
+        Samples([&](const Site& P)
+        {
+            const double Gap=P.T-Target;
+            if (P.Depth<.001 || P.Depth-Recess<.001 || std::abs(Gap)>.04) return;
+            const int J=Gap>0.;
+            const double Score=std::abs(Gap)+.06*(P.At.Y-Low)-.08*P.Depth;
+            if (Score<Cost[J]) {Best[J]=&P;Cost[J]=Score;}
+        });
+        if (Cost[0]>Cost[1]) std::swap(Best[0],Best[1]);
+        // SampleSkin округляет каждую координату до миллиметра. На самом
+        // краю округление может перенести точку внутрь стойки. Проверяем
+        // запас с обеих сторон и сверху. Последний луч идёт строго через
+        // металл и даёт исходную точку и глубину для следующего шага.
+        const Vec Lift=Vec{-N.X*N.Y,D,-N.Z*N.Y}*(.001/D);
+        for (const Site* P:Best)
+        {
+            if (!P) break;
+            const Vec Side=Axis*((P->T>Target ? .001:-.001)/std::sqrt(D));
+            if (!Face.Covered(P->At+Lift+Side,P->Depth)) continue;
+            if (!Face.Covered(P->At+Lift-Side,P->Depth) ||
+                !Face.Covered(P->At,P->Depth) || !(Face.Confirmed.InitialDepth>=.001)) return false;
+            Point=P->At;
+            return true;
+        }
+        return false;
+    }
 public:
     void Consider(const HoodFace& Face,Vec V)
     {
@@ -358,7 +420,7 @@ public:
                 Point=S.At;
             }
         }
-        return Best>=0. || Retry(Face,Keep,Point);
+        return Best>=0. || Retry(Face,Keep,Point) || CheckSpan(Face,Point);
     }
 };
 }

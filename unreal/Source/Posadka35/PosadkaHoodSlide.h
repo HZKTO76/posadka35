@@ -13,6 +13,7 @@ struct HoodStop
     Plane Surface{};
     unsigned Component=0;
     double InitialDepth=0.;
+    bool Narrow=false;
 };
 
 class HoodSlide
@@ -209,9 +210,16 @@ public:
         })) {Leave();return;}
         std::sort(Pool,Pool+6,[](const Site& A,const Site& B){return A.Depth>B.Depth;});
         const auto N=Stop.Surface.Normal;
+        // Если обычные лучи пропустили стойку, ближайшая проба часто
+        // оказывается сбоку от неё. Проверим соседнюю ячейку, пока хотя
+        // бы один отсчёт в зоне движения. Зазор сам по себе не мнёт лист.
+        constexpr double Cell=.022;
+        const double Search=Stop.Narrow && Pool[0].Depth>-Margin ? Margin+Cell:Margin;
+        int Queries=0;
         for (const auto& S:Pool)
         {
-            if (S.Depth<=-Margin) break;
+            if (S.Depth<=-Search) break;
+            ++Queries;
             const Vec Project=R.Origin+R.Apply(S.At)+N*S.Depth;
             Plane Hit;
             if (!World.TraceHood(Project+N*.025,Project-N*.025,Stop.Component,Hit) ||
@@ -220,7 +228,7 @@ public:
             const double Into=S.Depth+(Hit.At-Project).Dot(N);
             // Округление P35M до мм и запас на интерполяцию поля между пробами.
             const auto Before=Revision;
-            if (Into>0.)
+            if (Into>0. || (Stop.Narrow && Into>-Cell && Queries<6))
             {
                 // По обе стороны грани два отсчёта могут находиться снаружи,
                 // а соединяющий их край листа проходит через стойку.
@@ -228,18 +236,37 @@ public:
                 // только после подтверждения опоры под самой точкой.
                 double Edge=0.;
                 bool Interpolate=false;
+                const Site* Deepest=nullptr;
                 for (const auto& Other:Pool)
                 {
                     if (&Other==&S || Other.Depth<=-1. || (Other.Rest-S.Rest).Squared()>.07*.07 ||
                         (Other.At-S.At).Squared()>.07*.07) continue;
                     const double Span=std::abs((Other.At-S.At).Dot(Side));
-                    if (Span>=.04) continue;
+                    if (Span>=(Stop.Narrow ? 2.*Cell:.04)) continue;
                     Interpolate=true;
-                    Edge=std::max(Edge,std::min(.022,Other.Depth-S.Depth));
+                    if (!Deepest && Other.Depth>S.Depth) // Pool отсортирован по глубине
+                    {
+                        Edge=std::min(Cell,Other.Depth-S.Depth);
+                        Deepest=&Other;
+                    }
                 }
                 // Раздельный допуск на округление текущей точки и
                 // интерполяцию в соседнем сечении поля.
-                Indent(S.Rest,Normal,Into+Edge+(Interpolate?2.:1.)*Rounding,Dt,Offset);
+                if (Into>0.) Indent(S.Rest,Normal,Into+Edge+(Interpolate?2.:1.)*Rounding,Dt,Offset);
+                else if (Deepest && Into+.5*Edge>Rounding)
+                {
+                    // Одна проба перед гранью, вторая сбоку. Проверяем
+                    // середину короткого отрезка в пределах тех же шести
+                    // лучей. Для ступеньки, зазора или другой грани смятия нет.
+                    const auto Mid=(S.At+Deepest->At)*.5;
+                    const double Depth=.5*(S.Depth+Deepest->Depth);
+                    const auto P=R.Origin+R.Apply(Mid)+N*Depth;
+                    Plane Support;
+                    if (World.TraceHood(P+N*.025,P-N*.025,Stop.Component,Support) &&
+                        Support.Normal.Dot(N)>=.98 && std::abs((Support.At-P).Dot(N))<=.004 &&
+                        Depth+(Support.At-P).Dot(N)>Rounding)
+                        Indent(S.Rest,Normal,Into+Edge+2.*Rounding,Dt,Offset);
+                }
             }
             // Снять неподвижную опору после паузы, чтобы работа старого
             // удара не тратилась при новом движении машины.
