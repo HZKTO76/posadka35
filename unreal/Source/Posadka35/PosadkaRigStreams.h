@@ -21,6 +21,15 @@ struct Streams
     void SendShaped(UProceduralMeshComponent* Target,int32 LayerIndex,const PosadkaRig::Section& Part,
                     const float* Matrices,float Closed,bool bCreate,Shape Adjust)
     {
+        SendOriented(Target,LayerIndex,Part,Matrices,Closed,bCreate,
+            [&](const Vertex& V,Vec& Position,Vec&,Vec&){ Adjust(V,Position); });
+    }
+
+    // A joint below a shared finger bone must rotate its shading basis too.
+    template<class Shape>
+    void SendOriented(UProceduralMeshComponent* Target,int32 LayerIndex,const PosadkaRig::Section& Part,
+                      const float* Matrices,float Closed,bool bCreate,Shape Adjust)
+    {
         const int32 Size=int32(Part.Rest.size());
         if (bCreate)
         {
@@ -30,7 +39,7 @@ struct Streams
         }
         PosadkaRig::Skin(Part,Matrices,Closed,[&](size_t I,Vec Position,Vec Normal,Vec Tangent)
         {
-            Adjust(Part.Rest[I],Position);
+            Adjust(Part.Rest[I],Position,Normal,Tangent);
             const int32 J=int32(I);
             P[J]=FVector(Position.X,Position.Y,Position.Z);
             N[J]=FVector(Normal.X,Normal.Y,Normal.Z);

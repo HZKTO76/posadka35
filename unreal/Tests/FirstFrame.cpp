@@ -1,8 +1,10 @@
 // From unreal/ after RestoreData and UtugBake. Export the actual recording set,
 // camera transforms, skinned actors and light specs in local UE centimetres.
 #include "../Source/Posadka35/PosadkaFirstCamera.h"
+#include "../Source/Posadka35/PosadkaFirstTake.h"
 #include "../Source/Posadka35/PosadkaFirstPose.h"
 #include "../Source/Posadka35/PosadkaFirstDeck.h"
+#include "../Source/Posadka35/PosadkaBoxKey.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
@@ -40,11 +42,29 @@ void WriteMesh(const fs::path& File,const Mesh& Item)
     if (!Out.flush()) throw std::runtime_error(File.string());
 }
 
-void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time)
+Mesh KeyMesh(float Time,float Hold)
+{
+    const auto Frame=PosadkaFirst::Key(Time,Hold);
+    auto Item=PosadkaFirst::BoxKey::Build();
+    auto Put=[](float (&A)[3],Vec P)
+    {
+        A[0]=P.X; A[1]=P.Y; A[2]=P.Z;
+    };
+    for (auto& Vertex:Item.Vertices)
+    {
+        const auto& P=Vertex.Position;
+        const auto& N=Vertex.Normal;
+        Put(Vertex.Position,Frame.Point({P[0],P[1],P[2]}));
+        Put(Vertex.Normal,Frame.Vector({N[0],N[1],N[2]}));
+    }
+    return Item;
+}
+
+void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold)
 {
     float Bones[27*12]{};
     const auto Diction=PosadkaFirst::Speech(Friend,Time);
-    const float Blink=PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones);
+    const float Blink=PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
     const auto Root=PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
     const Vec Offset{Root.X,Root.Y,Root.Z};
@@ -67,6 +87,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
     for (const auto& Piece:Rig.Parts)
         Skin(Piece,Bones,Blink,[&](size_t K,Vec P,Vec N,Vec)
         {
+            if (Friend && &Piece==&Rig.Parts[Body]) PosadkaFirst::Gather(Time,Bones,Piece.Rest[K],P,&N);
             if (&Piece==&Rig.Parts[Face]) PosadkaFirst::Mouth(Friend,Diction,Bones,Piece.Rest[K],P);
             P=Offset+Rotate(P);
             N=Rotate(N);
@@ -115,18 +136,27 @@ int main(int argc,char** argv)
     std::ofstream Shots(Out/"shots.csv");
     Shots<<"name,cut,x,y,z,ax,ay,az,fov\n";
     const bool Late=std::string(argv[5])=="--late";
-    if (Late && argc<7) return 7;
-    for (int I=Late ? 6:5;I<argc;++I)
+    using Take=PosadkaStory::FirstTake;
+    const bool Held=std::string(argv[5])=="--hold";
+    const int Start=Held ? 7:Late ? 6:5;
+    if (argc<=Start) return 7;
+    const double Stop=Held ? std::stod(argv[6]):0.;
+    if (!(std::abs(Stop)<=Take::MaxWait)) return 8;
+    for (int I=Start;I<argc;++I)
     {
         const std::string Name=argv[I];
-        const double Time=std::stod(Name);
-        if (!(Time>=0. && Time<=12.)) return 4;
-        const auto F=PosadkaFirst::Camera(Time);
+        const double Clock=std::stod(Name);
+        const double Wait=std::clamp(Clock-Take::KeyContact,0.,std::abs(Stop));
+        const float Hold=float(std::copysign(Wait,Stop));
+        const double Time=Clock-Wait;
+        if (!(Time>=0. && Time<=Take::Duration)) return 4;
+        const auto F=PosadkaFirst::Camera(Time,Wait);
         Shots<<std::setprecision(10)<<Name<<','<<F.Cut<<','<<F.Eye.X<<','<<F.Eye.Y<<','<<F.Eye.Z<<','
              <<F.Target.X<<','<<F.Target.Y<<','<<F.Target.Z<<','<<F.Fov<<'\n';
-        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time));
-        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time));
-        WriteMesh(Out/(Name+"-transport.p35"),BuildMoving(Time,Late ? .72:0.));
+        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold);
+        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold);
+        WriteMesh(Out/(Name+"-key.p35"),KeyMesh(float(Time),Hold));
+        WriteMesh(Out/(Name+"-transport.p35"),BuildMoving(Clock,Late ? .72:0.));
     }
     return Shots.flush() && Lamps.flush() ? 0:5;
 }

@@ -8,6 +8,7 @@ namespace PosadkaStory
 struct FirstTake
 {
     static constexpr double Duration=12.;
+    static constexpr double KeySignal=8.,KeyContact=10.25,MaxWait=1.2;
     double Time=0.;
     Hero Lead=Hero::Tsarev;
 
@@ -35,6 +36,17 @@ struct FirstTake
     // механики один непрерывный дубль и нажатие всегда приходится на 5,6 с.
     double Delay() const { return Late() ? .72:0.; }
 
+    // Здесь нет проигрыша. Царёв удерживает ключ, Утюг — ладонь
+    // открытой. На отпускании E заканчивают жест вместе.
+    bool KeyLine() const { return Open() && Time+Epsilon>=KeySignal; }
+    bool KeyCue() const { return KeyLine() && Time<=KeyContact && Wait<MaxWait; }
+    bool HoldingKey() const { return Open() && Grip==Hand::Held; }
+    bool WaitingKey() const { return HoldingKey() && Time==KeyContact; }
+    double KeyWait() const { return Wait; }
+    // −Y к Царёву, +Y к Утюгу. Знак нужен только скелетам и ключу.
+    float KeyHold() const { return float(Lead==Hero::Tsarev ? -Wait:Wait); }
+    bool Hesitated() const { return Wait+Epsilon>=.45; }
+
     bool Advance(double Dt,bool Down,bool Skip,bool Retry)
     {
         if (!Open()) return false;
@@ -51,8 +63,23 @@ struct FirstTake
         if (!std::isfinite(Dt) || Dt<=0.) return true;
         // Состояние на входе в кадр. Удержание до подсказки не считается.
         if (Down && !WasDown && Window()) State=Outcome::Success;
+        // Зажатая с записи клавиша не продлевает встречу. Отпустил
+        // заранее — доверил другу закончить жест без паузы.
+        if (KeyCue() && Grip==Hand::Idle && Down && !WasDown) Grip=Hand::Held;
+        if (Grip==Hand::Held && !Down) Grip=Hand::Released;
         WasDown=Down;
+        const double Before=Time;
         Time+=std::min(Dt,.1);
+        if (Before<KeyContact && std::abs(Time-KeyContact)<Epsilon) Time=KeyContact;
+        if (Grip==Hand::Held && Time>KeyContact)
+        {
+            // Контакт приходится между кадрами при 30 Гц. Делим dt
+            // и на входе в паузу, и на автоматическом продолжении.
+            const double Total=Wait+(Time-KeyContact);
+            Wait=Total+Epsilon>=MaxWait ? MaxWait:Total;
+            Time=KeyContact+std::max(0.,Total-MaxWait);
+            if (Wait==MaxWait) Grip=Hand::Released;
+        }
         if (Time+Epsilon>=Deadline() && State==Outcome::Waiting) State=Outcome::Miss;
         if (Time+Epsilon>=Duration)
         {
@@ -72,8 +99,19 @@ struct FirstTake
     const char* Playback(const Campaign& C,const char* Fallback) const
     {
         if (Time<Duration || C.Place!=Stop::Start || C.Mode!=Phase::Scene || C.Time>=4.) return Fallback;
-        return Good() ? "Слышишь дождь? Я из него бит собрал. Десять лет назад." :
-                        "Кассета съела полстроки. Я вместо слов пустил дождь.";
+        // Царёв за кадром вспоминает собственный жест либо ответ друга.
+        const bool Artist=Lead==Hero::Tsarev;
+        if (Good())
+        {
+            if (Artist) return Hesitated() ? "Слышишь мой бит из дождя? Я тогда замер с ключом." :
+                                             "Слышишь мой бит из дождя? Ключ я отдал на слове «свой».";
+            return Hesitated() ? "Слышишь мой бит из дождя? Ты ещё кивка ждал." :
+                                 "Слышишь мой бит из дождя? Ты взял ключ как свой.";
+        }
+        if (Artist) return Hesitated() ? "Кассета съела полстроки. А я всё ключ не отпускал." :
+                                         "Кассета съела полстроки. Ключ я сразу тебе отдал.";
+        return Hesitated() ? "Кассета съела полстроки. Ты ещё ждал, пока кивну." :
+                             "Кассета съела полстроки. Ты ключ взял без слов.";
     }
 
     Hero Speaker() const { return Time+Epsilon>=2. && Time+Epsilon<4. ? Hero::Utyug:Hero::Tsarev; }
@@ -92,6 +130,15 @@ struct FirstTake
     {
         if (!Open()) return "";
         const bool Artist=Lead==Hero::Tsarev;
+        if (KeyLine())
+        {
+            if (!KeyCue()) return "Идёт запись";
+            if (HoldingKey()) return Artist ? "Отпусти E    ·    Передай ключ" : "Отпусти E    ·    Прими ключ";
+            if (Grip==Hand::Released) return Artist ? "Довериться    ·    Отдать без паузы" :
+                                                      "Довериться    ·    Принять без паузы";
+            if (WasDown) return "Отпусти E, затем зажми для передачи";
+            return Artist ? "Зажми E    ·    Удерживай ключ" : "Зажми E    ·    Раскрой ладонь";
+        }
         if (Late()) return Artist ? "Запоздал со знаком. Начало срезано." : "Запись пошла поздно. Начало срезано.";
         if (Good())
         {
@@ -105,6 +152,9 @@ struct FirstTake
 
 private:
     static constexpr double Epsilon=1.e-6;
+    enum class Hand { Idle,Held,Released };
+    Hand Grip=Hand::Idle;
+    double Wait=0.;
     bool Playing=false,WasDown=false;
     Outcome State=Outcome::Waiting;
 };

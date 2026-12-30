@@ -43,7 +43,7 @@ struct Shot
     int Cut;
 };
 
-inline Shot Camera(double Seconds)
+inline Shot Camera(double Seconds,double Wait=0.)
 {
     auto Track=[Seconds](int Cut,double Begin,double End,Point From,Point To,Point Aim,Point Last,double Fov)
     {
@@ -62,7 +62,7 @@ inline Shot Camera(double Seconds)
     if (Seconds<3.92) return Track(1,2,3.92,{-37,-94,161},{-39,-86,161},
         {7,39,161},{5,36,160},38.);
     if (Seconds<4.96) return Track(2,3.92,4.96,{-41,54,154},{-37,49,154},
-        {-5,-57,158},{-5,-57,156},46.);
+        {-5,-57,158},{-5,-57,154},47.);
     // Врезка на движении руки. Читаются ход клавиши и включение индикатора.
     if (Seconds<6.18) return Track(3,4.96,6.18,{-45,-5,96},{-42,1,92},
         {-2,8,74},{-3,6,71},45.);
@@ -70,9 +70,23 @@ inline Shot Camera(double Seconds)
         {-6,-59,154},{-7,-57,157},42.);
     // Финальную строчку оставляем за Царёвым, на реакции возвращаем
     // слушателя в один кадр с другом, за кадром больше никого нет.
-    if (Seconds<10.92) return Track(5,8.96,10.92,{-52,13,165},{-46,7,165},
-        {-4,-61,165},{-5,-62,165},43.);
-    return Track(6,10.92,12,{-191,7,161},{-199,5,160},
+    if (Seconds<9.48) return Track(5,8.96,9.48,{-52,13,165},{-46,7,165},
+        {-4,-61,164},{-5,-62,161},48.);
+    if (Seconds<11.16)
+    {
+        // Подхватываем взгляд Царёва. При задержке ключа продолжаем
+        // короткий наезд без смещения общей точки хвата.
+        auto Insert=Track(6,9.48,11.16,{-61,-22,158},{-53,-6,155},
+            {-18,-19,115},{-15,-9,115},42.);
+        const auto Follow=std::clamp((Seconds-10.56)/.96,0.,1.);
+        const auto Lift=Follow*Follow*(3.-2.*Follow);
+        Insert.Target.X+=5.*Lift;
+        Insert.Target.Y+=10.*Lift;
+        Insert.Target.Z+=4.*Lift;
+        Insert.Eye.X+=std::clamp(Wait,0.,1.2)*2.;
+        return Insert;
+    }
+    return Track(7,11.16,12,{-191,7,161},{-199,5,160},
         {6,-12,152},{6,-12,151},54.);
 }
 }

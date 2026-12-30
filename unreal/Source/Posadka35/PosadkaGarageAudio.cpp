@@ -67,8 +67,9 @@ void APosadkaMode::GarageAudio(int32 Event)
         if (Debut.Open())
         {
             static_assert(FRoom::Rate==48000 && FRoom::Channels==2);
-            const double At=PosadkaFirst::Packet(FirstAudioNext,Debut.Time,Target-Frames,Frames);
-            PosadkaFirst::Foley(Buffer,Frames,At,Debut.Delay());
+            const double Wait=Debut.KeyWait();
+            const double At=PosadkaFirst::Packet(FirstAudioNext,Debut.Time+Wait,Target-Frames,Frames);
+            PosadkaFirst::Foley(Buffer,Frames,At,Debut.Delay(),Wait);
         }
         if (bBenchEnabled)
         {

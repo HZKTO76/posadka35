@@ -1,0 +1,5 @@
+file,delay_s,wait_s,frames,duration_s,touch_s,touch_peak,transfer_s,transfer_peak,full_peak_pcm
+pass.wav,0,0,576000,12.0,10.16,1748,10.39,1435,11906
+short.wav,0,0.55,602400,12.55,10.16,1748,10.94,1199,11906
+wait.wav,0,1.2,633600,13.2,10.16,1748,11.59,1444,11906
+late-wait.wav,0.72,1.2,633600,13.2,10.16,1748,11.59,1444,10494

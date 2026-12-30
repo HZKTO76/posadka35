@@ -70,8 +70,12 @@ struct Layout
         if (Text==Debut.Prompt())
         {
             Prompt=true;
-            assert((Tone==Cyan)==Debut.Window());
-            assert(Text.starts_with("E ")==Debut.Window());
+            assert((Tone==Cyan)==((Debut.Window() && !Debut.Early()) || Debut.HoldingKey()));
+            assert((Tone==Amber)==(Debut.Early() || (Debut.Late() && !Debut.KeyLine())));
+            assert(Text.starts_with("E ")==(Debut.Window() && !Debut.Early()));
+            if (Debut.HoldingKey()) assert(Text.starts_with("Отпусти E") && Size>=24);
+            if (Debut.KeyLine()) assert(Tone!=Amber);
+            if (Debut.WaitingKey()) assert(Tone==Cyan);
         }
         if (Text.find("Backspace")!=Text.npos && Text.find("R ")!=Text.npos) Controls=true;
         if (Text==PosadkaStory::Name(Debut.Speaker())) Speaker=true;
@@ -111,6 +115,7 @@ int main()
                               std::pair{3440,1440},std::pair{3840,1080}})
     for (auto Hero:{PosadkaStory::Hero::Tsarev,PosadkaStory::Hero::Utyug})
     for (bool Hit:{true,false})
+    for (int Release:{0,9*60,11*60,14*60})
     {
         Layout L(Width,Height);
         L.Debut.Start(Hero,false);
@@ -120,11 +125,13 @@ int main()
             L.Check();
             Words+=L.Words;
             Buttons+=L.Strips;
-            L.Debut.Advance(1.f/60,Hit && Frames==int(L.Debut.Signal()*60)+15,false,false);
+            const bool Rec=Hit && Frames==int(L.Debut.Signal()*60)+15;
+            L.Debut.Advance(1.f/60,Rec || (Frames>=480 && Frames<Release),false,false);
             ++Frames;
         }
-        assert(Frames==720 && Words==(Hit ? 720:676) && Buttons==(Hit ? 16:60));
+        const int Delay=std::clamp(Release-615,0,72);
+        assert(Frames==720+Delay && Words==(Hit ? 720:676)+Delay && Buttons==(Hit ? 16:60));
         Total+=Frames;
     }
-    std::printf("FirstTake HUD: 5 resolutions, 2 leads, 2 outcomes, %d frames OK\n",Total);
+    std::printf("FirstTake HUD: 5 resolutions, 2 leads, 2 REC outcomes, 4 handovers, %d frames OK\n",Total);
 }

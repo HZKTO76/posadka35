@@ -331,8 +331,9 @@ void APosadkaHud::DrawHUD()
                 Box(0,Gate.Band,Gate.Side,H-2*Gate.Band,FLinearColor::Black);
                 Box(W-Gate.Side,Gate.Band,Gate.Side,H-2*Gate.Band,FLinearColor::Black);
             }
-            const bool bReady=Take.Window() && !Take.Early();
-            const auto Tone=Take.Late() || Take.Early() ? Amber:bReady ? Cyan:White;
+            const bool bReady=(Take.Window() && !Take.Early()) || Take.HoldingKey();
+            const bool bWarning=Take.Early() || (Take.Late() && !Take.KeyLine());
+            const auto Tone=bWarning ? Amber:bReady ? Cyan:White;
             Label(TEXT("ПЕРВЫЙ РЯД"),Mid-583,39,18,Amber,188);
             Label(UTF8_TO_TCHAR(Take.Prompt()),Mid,39,bReady ? 24:20,Tone,558,true);
             Label(TEXT("R   Заново      Backspace   Пропустить"),Mid+296,39,16,Grey,293);

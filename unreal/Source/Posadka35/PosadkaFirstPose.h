@@ -1,34 +1,14 @@
 // Пролог «Первый ряд». P35G и P35H в метрах, площадка и реквизит в см UE.
 #pragma once
 #include "PosadkaFooting.h"
-#include "PosadkaReunionPose.h"
+#include "PosadkaKeyPose.h"
 
 namespace PosadkaFirst
 {
-using PosadkaRig::Vec;
-using PosadkaReunion::Gesture::Ramp;
-using PosadkaReunion::Gesture::Window;
-using PosadkaReunion::Gesture::Get;
-using PosadkaReunion::Gesture::Axes;
-using PosadkaReunion::Gesture::Cross;
-
-struct Mark { float X,Y,Z,Yaw; };
-inline constexpr Mark Stage(bool Utug)
-{
-    return Utug ? Mark{15,47,0,-100}:Mark{0,-73,0,102};
-}
-
 inline float Press(float Seconds)
 {
     // Механическая клавиша остаётся внизу после отпускания.
     return Ramp((Seconds-5.4f)/.2f);
-}
-
-inline Vec Local(Mark M,Vec Point)
-{
-    const float A=M.Yaw*.01745329252f,C=std::cos(A),S=std::sin(A);
-    const float X=Point.X-M.X,Y=Point.Y-M.Y;
-    return Vec{X*S-Y*C,Point.Z-M.Z,X*C+Y*S}*.01f;
 }
 
 // Наклон от поясницы. Оставляем таз и подошвы на местах, не растягивая
@@ -94,21 +74,11 @@ inline void Record(float* Bones,float Time)
 inline void Verse(float* Bones,float T)
 {
     using PosadkaReunion::Gesture::Reach;
-    const float Cue=Window(T,3.77f,4.42f,4.84f,5.47f);
-    const float Drop=Window(T,4.42f,4.82f,4.93f,5.65f);
-    const float Rhyme=Window(T,5.54f,6.21f,11.43f,12.34f);
     const float Strike=Window(T,6.05f,6.34f,6.4f,6.82f)+Window(T,7.38f,7.56f,7.74f,8.02f)+
                        Window(T,8.34f,8.57f,8.66f,8.97f)+Window(T,10.85f,11.21f,11.33f,11.84f);
     const float Give=Window(T,8.92f,9.64f,10.19f,10.85f);
-    const float Sway=std::sin(5.4f*(T-6.2f));
-    if (Cue>0)
-        Reach(Bones,-1,{-.202f,1.465f-.251f*Drop,.285f+.074f*Drop},
-              {.46f,.84f-1.34f*Drop,.46f+.32f*Drop},{.75f,-.2f,-.52f},Cue,-.41f);
-    if (Rhyme>0)
-        Reach(Bones,-1,{-.179f+.041f*Sway+.067f*Give,1.242f+.061f*Sway-.083f*Strike,.29f+.1f*Strike},
-              {.58f,.32f-.81f*Strike,.73f},{.78f,-.48f,-.46f},Rhyme,-.46f);
     const float Answer=Window(T,.27f,.93f,1.65f,2.4f);
-    const float Other=Window(T,6.56f,7.24f,10.19f,11.36f);
+    const float Other=Window(T,6.56f,7.24f,8.52f,9.31f);
     if (Other>0 || Answer>0)
         Reach(Bones,1,{.167f-.065f*Give,1.126f+.089f*Give+.046f*Strike,.296f+.142f*Give},
               {-.41f,.17f+.21f*Give,.86f},{.03f,-1.f,.04f},Other+Answer,-.23f);
@@ -116,7 +86,7 @@ inline void Verse(float* Bones,float T)
 
 // Поза для UpdatePose. Возвращает закрытие век; сферы глаз остаются
 // в пространстве головы, как у пешеходов и пассажира.
-inline float Pose(bool Utug,float Seconds,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Avatar,float* Bones)
+inline float Pose(bool Utug,float Seconds,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Avatar,float* Bones,float Hold=0)
 {
     if (!Bones) return 0;
     const float T=std::isfinite(Seconds) ? std::clamp(Seconds,0.f,12.f):0.f;
@@ -146,15 +116,33 @@ inline float Pose(bool Utug,float Seconds,const PosadkaGait::Library& Gait,const
         Layer.EyeYaw=-.04f+.044f*Rap;
         Layer.EyePitch=-.222f*Start;
     }
+    const float Watch=Window(T,9.04f,9.87f,10.59f,11.34f);
+    const float Offer=Window(T,9.15f,9.92f,10.65f,11.54f);
+    P.Pitch+=(-.47f-P.Pitch)*Watch;
+    P.Turn+=((Utug ? -.31f:.072f)-P.Turn)*Watch;
+    // Вернувшись на общий план, видим, кто уговаривал. Если Утюг
+    // помедлил, Царёв кивает первым. Если ключ задержал Царёв,
+    // Утюг отвечает ему первым. Второй жест тише и на четверть секунды позже.
+    if (T>11.16f && std::isfinite(Hold))
+    {
+        const float Weight=Ramp((std::abs(Hold)-.10f)/.35f);
+        const bool First=Utug==(Hold<0.f);
+        const float Phase=T-(First ? 0.f:.25f);
+        const float Nod=Weight*Window(Phase,11.16f,11.36f,11.40f,11.71f);
+        P.Pitch-=(First ? .17f:.095f)*Nod;
+        Layer.EyePitch+=.046f*Nod;
+    }
     Layer.Gaze(Avatar,Bones,2);
     Gait.Sample(T,0,0,0,0,0,2,Bones,&P);
     PosadkaFooting::Align(Avatar,Bones,0,0,0);
+    Bow(Bones,.445f*Bowing+(Utug ? .229f:.10f)*Offer);
     if (Utug)
     {
-        Bow(Bones,.445f*Bowing);
         Record(Bones,T);
     }
     else Verse(Bones,T);
+    Exchange(Utug,T,Bones,Hold);
+    if (Watch>0) WatchKey(Utug,T,Avatar,Layer,Bones,Watch,Hold);
     return Layer.Closed;
 }
 
