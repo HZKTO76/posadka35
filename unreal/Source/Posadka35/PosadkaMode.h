@@ -215,6 +215,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaMarket::Order MarketOrder;
+    bool bMarketMissing=false;
+    bool TickMarket(float Dt);
+    void MarketSound(PosadkaMarket::Event Cue);
+    void StopMarketSound();
+    TWeakObjectPtr<UAudioComponent> MarketNotice;
     PosadkaWarm::Order WarmOrder;
     bool bWarmMissing=false;
     bool TickWarm(float Dt);

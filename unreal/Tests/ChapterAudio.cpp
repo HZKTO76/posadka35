@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaMarketSound.h"
 #include "PosadkaWarmSound.h"
 #include <deque>
 #include <fstream>
@@ -127,6 +128,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> MarketNotice;
+    void MarketSound(PosadkaMarket::Event);
+    void StopMarketSound();
     TWeakObjectPtr<UAudioComponent> WarmNotice;
     void WarmSound(PosadkaWarm::Event);
     void StopWarmSound();
@@ -228,6 +232,25 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckMarketAudio()
+{
+    using PosadkaMarket::Event;using PosadkaMarket::Foley::Sound;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.MarketSound(Event::Thermos);M.Mode=0;
+    UGameplayStatics::Paused=true;M.MarketSound(Event::Bus);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.MarketNotice.IsValid());
+    for (auto Cue:{Event::Market,Event::Thermos,Event::Till,Event::Bus,Event::Fish,Event::Bird,
+                  Event::Anchor,Event::Wrong,Event::Buzzer,Event::Knock,Event::Line,Event::Stamp,Event::Promise,Event::Ident})
+    {
+        M.MarketSound(Cue);
+        assert(M.MarketNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==Sound(Cue,&M.StoryMaster));
+    }
+    M.StopMarketSound();M.StopMarketSound();
+    assert(!M.MarketNotice.IsValid() && !Device.Playing && Device.Starts==Before+14);
+}
 
 void CheckWarmAudio()
 {
@@ -1017,6 +1040,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckMarketAudio();
     CheckWarmAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

@@ -472,7 +472,7 @@ int main(int argc,char** argv)
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
         assert(c.wrongHero && c.locked && c.optional.size()==11);
-        for (int i:{19,20,34,44,31,33,37,52,54,68,76,81,89,93}) assert(c.third.count(i));
+        for (int i:{19,20,34,44,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
     }
