@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 #include "PosadkaStory.h"
+#include "PosadkaFollow.h"
 #define TEXT(s) s
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16};}
@@ -145,7 +146,9 @@ public:
 };
 struct Movement
 {
-    bool Grounded=true,Stopped=false;
+    bool Grounded=true,Stopped=false,bRunPhysicsWithNoController=false;
+    bool Falling=false;
+    bool IsFalling() const {return Falling;}
     bool IsMovingOnGround() const {return Grounded;}
     void StopMovementImmediately(){Stopped=true;}
 };

@@ -161,6 +161,7 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bReset=Press(EKeys::PageDown) || (!IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
+    if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
     if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
     if (bKrosPending)
     {
@@ -209,6 +210,9 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
     const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
     if (bCheckpoint) RecordLead();
+    const bool Walking=bClear && !bSwap && IsValid(Walker) && IsValid(Companion) &&
+        Companion->Follows() && !In.Skip && !Press(EKeys::F) && !Press(EKeys::Q) && !Press(EKeys::BackSpace);
+    StreetTalk.Tick(Story,Step,Walking,Walking ? Walker->GetDistanceTo(Companion):0.);
     Talk.Tick(Story,Step,!Walker && !In.Skip && !Press(EKeys::F),bSwap);
     if (!Story.Framed())
     {

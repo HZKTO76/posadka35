@@ -346,14 +346,24 @@ void APosadkaHud::DrawHUD()
             Label(TEXT("Мышь   Обзор      Колесо   Приближение"),46,H-129,16,White,367);
         }
         Label(TEXT("M   Карта    K   Время    N   День / ночь    B   Влага    J   Дождь    R   На старт"), 46, H-49, 18, Cyan, 580);
+        if (IsValid(Mode->Companion))
+        {
+            const auto* Mate=Mode->Companion;
+            Box(W-335,H-146,309,40,Panel);
+            Label(Mode->Walker->GetDistanceTo(Mate)>PosadkaFollow::CallRange ? TEXT("Подойди ближе к напарнику") :
+                Mate->PathBlocked() ? TEXT("Путь закрыт   ·   Q   Ждать") :
+                Mate->Follows() ? TEXT("Q    Подожди здесь") : TEXT("Q    За мной"),
+                W-313,H-126,18,Mate->PathBlocked() ? Amber : Cyan,271);
+        }
         if (IsValid(Mode->Car))
         {
             Box(W-335, H-104, 309, 78, Panel);
             const int32 Range = FMath::RoundToInt(Mode->Walker->GetDistanceTo(Mode->Car)*.01f);
             FString Prompt = Mode->CanBoard()
                 ? FString(TEXT("F    Сесть в машину")) : FString::Printf(TEXT("До машины   %d м"), Range);
-            if (IsValid(Mode->Companion) && Mode->Walker->CanReturn(Mode->Car) && !Mode->Companion->CanReturn(Mode->Car))
-                Prompt=Mode->Pursuit.Stars ? TEXT("Сначала уйди от погони") : TEXT("Подведи напарника к двери");
+            if (IsValid(Mode->Companion) && Mode->Walker->CanReturn(Mode->Car) && !Mode->Companion->ReadyToBoard(Mode->Car))
+                Prompt=Mode->Walker->GetDistanceTo(Mode->Companion)>PosadkaFollow::CallRange ?
+                    TEXT("Вернись к напарнику") : Mode->Companion->Follows() ? TEXT("Дождись напарника") : TEXT("Q    Позови напарника");
             Label(Mode->Model, W-313, H-81, 18, White, 265);
             Label(Prompt, W-313, H-49, 21, Amber, 265);
         }
@@ -687,14 +697,15 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Hint=TEXT("На остановке   ·   Tab   ")+FString(UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner())));
     else if (C.Clue())
         Hint=TEXT("Каспер узнал ваш гараж на фото");
-    if (!bOnFoot && bDriving && !bBlocked && C.Mode==Phase::Travel)
+    if (bDriving && !bBlocked && C.Mode==Phase::Travel)
     {
-        if (const char* Words=Mode.Talk.Words())
+        if (const char* Words=bOnFoot ? Mode.StreetTalk.Words():Mode.Talk.Words())
         {
             const float Width=FMath::Clamp(W-506.f,150.f,780.f);
-            Box(Middle-.5f*Width,H-194,Width,66,Panel);
-            Label(UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Talk.Speaker())),Middle,H-176,17,Cyan,Width-20.f,true);
-            Label(UTF8_TO_TCHAR(Words),Middle,H-148,21,White,Width-20.f,true);
+            const float Top=H-(bOnFoot ? 222.f:194.f);
+            Box(Middle-.5f*Width,Top,Width,66,Panel);
+            Label(UTF8_TO_TCHAR(PosadkaStory::Name(bOnFoot ? Mode.StreetTalk.Speaker():Mode.Talk.Speaker())),Middle,Top+18,17,Cyan,Width-20.f,true);
+            Label(UTF8_TO_TCHAR(Words),Middle,Top+46,21,White,Width-20.f,true);
         }
     }
     Label(Hint,159,128,17,Grey,292);

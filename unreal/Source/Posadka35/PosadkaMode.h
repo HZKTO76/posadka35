@@ -27,6 +27,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaHandoff.h"
+#include "PosadkaWalkTalk.h"
 #include "PosadkaKrosCue.h"
 #include "PosadkaMode.generated.h"
 
@@ -114,6 +115,7 @@ public:
     PosadkaStory::Campaign Story;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
+    PosadkaStory::WalkTalk StreetTalk;
     bool InMemory() const;
     bool CanRecallWedding() const;
     bool bKrosObstructed=false;

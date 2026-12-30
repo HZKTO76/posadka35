@@ -1,0 +1,10 @@
+tsarev-before t=1.5 s, lead 0, distance 4.63299 m, mesh gap along centres 420.535 cm
+tsarev-after t=1.5 s, lead 0, distance 2.20527 m, mesh gap along centres 149.192 cm
+utug-before t=7.5 s, lead 1, distance 3.16398 m, mesh gap along centres 241.569 cm
+utug-after t=7.5 s, lead 1, distance 2.11541 m, mesh gap along centres 105.43 cm
+tsarev route 8.97107 m, integrated speed 8.97107 m, cycles 5.64218, straight midstance pairs 47, peak ankle XY delta 0.00856949 mm
+base lowest shoe vertex -36.1991..22.5951 mm, mean absolute 8.17302 mm, >5 mm 1006/1201
+aligned lowest shoe vertex -5.58794e-06..6.51926e-06 mm, mean absolute 7.08815e-07 mm, >5 mm 0/1201
+utug route 12.4632 m, integrated speed 12.4632 m, cycles 7.83847, straight midstance pairs 39, peak ankle XY delta 0.393338 mm
+base lowest shoe vertex -26.6551..25.1243 mm, mean absolute 5.33675 mm, >5 mm 350/1201
+aligned lowest shoe vertex -5.58794e-06..3.72529e-06 mm, mean absolute 6.40808e-07 mm, >5 mm 0/1201

@@ -87,6 +87,14 @@ int main()
                 ++runs;
             }
 
+    Pair running;
+    running.Second.Velocity.X=490.;
+    assert(running.Second.CanReturn(&running.Car) && !running.Mode.CanBoard() && !running.Mode.TryReturn(false));
+    running.Second.Velocity.X=0.;
+    running.Second.Move.Falling=true;
+    assert(!running.Mode.CanBoard() && !running.Mode.TryReturn(false));
+    running.Second.Move.Falling=false;
+    running.Board();
     Pair away;
     const FVector left=away.First.Position,right=away.Second.Position;
     away.First.Position.X=1500;
