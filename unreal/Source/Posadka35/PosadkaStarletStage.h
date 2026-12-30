@@ -1,0 +1,197 @@
+// «Старлет». Сцена на отдельной площадке. Координаты и камеры в см UE.
+// Перекладка предметов в склейках. Ракурсы используют те же опоры, что и меши.
+#pragma once
+#include "PosadkaStarlet.h"
+#include "PosadkaFirstCamera.h"
+#include "PosadkaFirstPose.h"
+#include "PosadkaWardPose.h"
+
+namespace PosadkaStarlet
+{
+using PosadkaFirst::Mark;
+using PosadkaFirst::Point;
+using PosadkaFirst::Shot;
+inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
+inline Mark Partner(const Night& N)
+{
+    if (N.Lobby()) return Counter;
+    return N.Number==24 ? Mark{133.f,95.f,0.f,-90.f}:Chair;
+}
+enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torch, Slider, Parts };
+struct Prop {Point P;double Yaw=0.,Pitch=0.;};
+inline Prop Position(const Night& N,int I)
+{
+    switch (I)
+    {
+    case Torch:return {{-8.,-18.,105.02}};
+    case Tag:
+        return N.Lobby() ? Prop{{-4.-11.*Ease((N.T-.30)/.49),0.,105.02}}:Prop{{86.,-37.,76.02},23.};
+    case ClosedCase: return {{110.,42.,12.38}};
+    case Slider:
+    {
+        // Бегунок один раз спотыкается о подкладку и коротко идёт назад.
+        const double T=N.Now==Step::Unzip ? N.T:0.;
+        const double D=12.*Ease((T-.25)/.26)-1.2*Ease((T-.51)/.085)+17.2*Ease((T-.63)/.36);
+        return {{117.7,28.+D,100.20}};
+    }
+    case OpenCase:return {{118.,42.,76.}};
+    case Bird:return {{104.,14.,76.},-21.};
+    case Drive:return {{96.,-17.,76.491},-18.,-90.};
+    case Memo:return {{88.,-6.,77.05},12.,-90.};
+    default:return {{}};
+    }
+}
+inline bool Visible(const Night& N,int I)
+{
+    const bool Open=N.Number==24 && N.Now!=Step::Bag && N.Now!=Step::Unzip;
+    switch (I)
+    {
+    case Reception:case Torch:return N.Lobby();
+    case Suite:return !N.Lobby();
+    case Tag:return N.Now==Step::Key || !N.Lobby();
+    case ClosedCase:case Slider:return !N.Lobby() && !Open;
+    case OpenCase:case Bird:case Drive:return Open;
+    case Memo:return Open && N.Carry;
+    default:return false;
+    }
+}
+inline double Power(const Night& N)
+{
+    if (!N.Lobby()) return 1.;
+    if (N.Now==Step::Key) return .18+.82*Ease(N.T/.24);
+    if (N.Now==Step::Wire) return .14+.60*Ease(N.Held/.65);
+    return .12;
+}
+struct Lamp {Point P;float R,G,B,Flux,Range;bool Lobby;};
+inline constexpr Lamp Lamps[]={
+    {{10,-67,130},1.f,.57f,.26f,247.f,222.f,true},
+    {{74,-10,228},1.f,.8f,.54f,754.f,352.f,true},
+    {{-111,90,184},.36f,.59f,1.f,258.f,329.f,true},
+    {{126,-53,97},1.f,.55f,.21f,234.f,231.f,false},
+    {{-4,-87,176},1.f,.69f,.42f,175.f,235.f,false},
+    {{151,114,170},.32f,.54f,1.f,375.f,327.f,false},
+    {{-109,78,224},.65f,.79f,1.f,125.f,254.f,false},
+    {{-6.9,-18,111.2},.78f,.88f,1.f,21.f,130.f,true},
+    {{80,62,214},1.f,.79f,.61f,116.f,222.f,false}
+};
+inline float Output(const Night& N,int I)
+{
+    if (I==1) return Lamps[I].Flux*float(Power(N));
+    if (I==7) return N.Now==Step::Wire && N.Held>0. ? Lamps[I].Flux:0.f;
+    return Lamps[I].Flux;
+}
+inline Shot Camera(const Night& N)
+{
+    const double T=N.T;
+    switch (N.Now)
+    {
+    case Step::Desk:return {{-157.-7.*Ease(T/3.),-63.,161.},{22.,-10.,150.},65.,0};
+    case Step::Wrap:return {{-13.,-51.+9.*T,137.},{-39.,9.,121.},46.,1};
+    case Step::Wire:return {{-30.,-67.,133.},{-13.,-16.,111.},51.,2};
+    case Step::Key:return {{-33.,-48.+7.*Ease(T),137.},{-10.,4.,106.},41.,3};
+    case Step::Bed:
+        if (T<.86) return {{-111.,146.-13.*T,147.},{-23.,-38.,127.},77.,4};
+        return {{-48.,-7.,108.},{0.,-66.,88.},46.-3.*Ease((T-.86)/1.59),5};
+    case Step::Guard:return {{-23.,-47.,139.},{-86.,-19.,155.},54.,6};
+    case Step::Bag:return {{37.,74.,151.},{120.,44.,109.},62.,7};
+    case Step::Unzip:return {{111.,-14.+10.*Ease(T),150.},{118.,43.+5.*Ease(T),101.},47.,8};
+    case Step::Study:
+        if (N.Item==1)
+        {
+            if (T<.78) return {{51.+3.*Ease(T/.78),46.,97.},{104.,14.,88.},63.,9};
+            return {{78.+4.*Ease((T-.78)/.65),24.,80.},{99.6,15.7,77.3},29.,16};
+        }
+        if (T<.78) return {{82.+3.*Ease(T/.78),-5.,113.},{100.75,-18.54,76.5},48.,10};
+        return {{88.+2.*Ease((T-.78)/.65),-15.,87.},{103.36,-21.28,76.98},27.,17};
+    case Step::Search:case Step::Decide:return {{95.,4.,225.},{108.,0.,78.},66.,11};
+    case Step::Word:
+        if (T<2.15 && N.Choice==3) return {{64.,18.,106.},{93.,-5.,79.},41.,12};
+        if (T<2.15) return {{92.,54.,149.},{128.,84.,154.},58.,13};
+        return {{-32.,-12.-6.*Ease((T-2.15)/2.),112.},{0.,-66.,88.},46.,14};
+    default:return {{-104.,150.,145.},{-16.,-51.,96.},65.,15};
+    }
+}
+inline PosadkaFace::Cue Face(const Night& N,bool Friend)
+{
+    const float T=float(N.T);
+    const bool Talk=N.Now==Step::Bed || N.Now==Step::Guard || N.Now==Step::Word;
+    const bool Speaking=Talk && Friend==SpeakingUtug(N) && *Line(N);
+    const float S=Speaking ? T-((!Friend && N.Now==Step::Word) ? 2.15f:0.f):0.f;
+    const float Flinch=N.Now==Step::Wrap ? PosadkaFace::Beat(T,.1f,.4f,.85f,1.48f):0.f;
+    const float Listen=Talk ? PosadkaFace::Beat(T,.06f,.36f,1.65f,2.1f):0.f;
+    PosadkaFace::Cue C;
+    if (Friend)
+    {
+        C.Tension=.66f+.32f*Flinch+.24f*Listen;
+        C.Brow=-.43f-.34f*Flinch+.24f*Listen;
+        C.Squint=.15f+.38f*Flinch;
+        C.Glance=N.Lobby() ? .09f:N.Number==24 ? -.10f:-.07f+.053f*Listen;
+        C.Pitch=N.Now==Step::Wire ? -.23f:-.12f;
+    }
+    else
+    {
+        C.Tension=.22f+.24f*Listen;
+        C.Brow=-.23f+.19f*Listen;
+        C.Glance=-.08f-.125f*Listen+.05f*PosadkaFace::Beat(T,.39f,.47f,.8f,.89f);
+        C.Pitch=.047f+.062f*Listen;
+        const float Wake= N.Now==Step::Bed ? Listen :
+            N.Now==Step::Word && N.Choice==1 ? PosadkaFace::Beat(T,1.51f,2.23f,3.8f,4.39f):0.f;
+        C.Squint=1.f-.76f*Wake;
+    }
+    if (Speaking) PosadkaFace::Say(C,Line(N),S,2.05f);
+    return C;
+}
+inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
+{
+    using PosadkaFace::Beat;
+    const auto C=Face(N,Friend);
+    const float Clock=float(std::fmod(N.Clock,2512.)),T=float(N.T);
+    if (!Friend) return PosadkaWard::Pose(7.f,!N.Hurt,Gait,Rig,Bones,&C,Clock,N.Now==Step::Bed ? .72f:.97f);
+    auto Layer=PosadkaDuoPose::State{}.Frame(Clock,true,false);
+    const float Wrap=N.Now==Step::Wrap ? Beat(T,0,.32f,1.18f,1.56f):0.f;
+    const float Hand=N.Now==Step::Key ? Beat(T,0,.27f,.78f,1.08f):0.f;
+    const float Hold=N.Now==Step::Wire ? float(Ease(T/.53)):0.f;
+    const float Nod=N.Now==Step::Guard ? Beat(T,.19f,.51f,.69f,1.1f):0.f;
+    const bool Zip=N.Number==24 && (N.Now==Step::Bag || N.Now==Step::Unzip);
+    const float Pull=N.Now==Step::Unzip ? Beat(T,0,.24f,.99f,1.15f):0.f;
+    auto& P=Layer.Posture;
+    P.Focus=1;
+    P.Pitch=(N.Lobby() ? -.17f:-.31f)-.13f*Nod-.18f*Hold-.15f*Hand-.21f*Wrap;
+    P.Turn=N.Number==24 ? (N.Now==Step::Word && N.Choice!=3 ? -.49f:-.165f):-.12f+.05f*Nod;
+    P.Shoulders=.068f*Hold-.037f*Wrap;
+    Layer.EyePitch=C.Pitch;Layer.EyeYaw=C.Glance;
+    Layer.Gaze(Rig,Bones,2.f);
+    Gait.Sample(Clock,0,0,0,0,0,2,Bones,&P);
+    PosadkaFooting::Align(Rig,Bones,0,0,0);
+    PosadkaFirst::Bow(Bones,(N.Lobby() ? .04f:.16f)+.34f*Zip+.35f*(Hand+Hold)+.092f*Wrap+.067f*Nod);
+    if (Zip)
+    {
+        const auto K=Position(N,Slider).P;
+        PosadkaFirst::TouchPadIK(Bones,1.f,PosadkaFirst::Local(Partner(N),
+            {float(K.X),float(K.Y+2.53),float(K.Z+1.07+4.*(1.-Pull))}));
+    }
+    // В первом кадре вставки локоть уже согнут. На подлёте кисть
+    // проходит над столешницей, не по дуге от бедра сквозь стойку.
+    if (N.Now==Step::Key)
+    {
+        const auto K=Position(N,Tag).P;
+        PosadkaFirst::TouchPadIK(Bones,1.f,PosadkaFirst::Local(Counter,
+            {float(-29.+(K.X+29.)*Hand),float(K.Y-8.*(1.-Hand)),float(K.Z+1.2+16.*(1.-Hand))}));
+    }
+    if (N.Now==Step::Wire)
+    {
+        // Кнопка под указательным пальцем на тыльной стороне корпуса.
+        const auto K=Position(N,Torch).P;
+        const float Above=N.Held>0. ? 0.f:1.65f;
+        PosadkaFirst::TouchPadIK(Bones,1.f,PosadkaFirst::Local(Counter,
+            {float(K.X-3.29-Above*.6-16.*(1.-Hold)),float(K.Y+10.*(1.-Hold)),float(K.Z+6.19+Above+14.*(1.-Hold))}));
+    }
+    if (N.Now==Step::Wrap)
+    {
+        using PosadkaReunion::Gesture::Reach;
+        Reach(Bones,1.f,{.08f,1.31f-.05f*Wrap,.27f+.05f*Wrap},{-.4f,.03f,.86f},{0,1,0},1.f,-.59f);
+        Reach(Bones,-1.f,{-.137f+.06f*Wrap,1.25f-.05f*Wrap,.29f+.03f*Wrap},{.81f,.36f,.5f},{0,-1,.1f},1.f,-.55f);
+    }
+    return Layer.Closed;
+}
+}

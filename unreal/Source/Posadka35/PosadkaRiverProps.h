@@ -63,7 +63,7 @@ inline Mesh Hatch()
     Shutter(M,30.-HingeX,-HingeY,0.,35);
     return M;
 }
-inline Mesh Satchel()
+inline Mesh Satchel(bool Packed=true)
 {
     Mesh M;
     Shell(M,{8.,0.,64.62},Axis::Top,40.,24.,2.,.94,Rubber);
@@ -73,7 +73,7 @@ inline Mesh Satchel()
     Shell(M,{7.7,0,87.4},Axis::Top,32.,1.4,.33,.55,Ebony);
     for (int K=-23;K<=23;++K)
         Shell(M,{7.7,0.64*K,87.7},Axis::Top,.36,.82,.15,.14,Trim,1);
-    Shell(M,{7.7,-14.,87.82},Axis::Top,4.1,1.3,.4,.37,Nickel);
+    if (Packed) Shell(M,{7.7,-14.,87.82},Axis::Top,4.1,1.3,.4,.37,Nickel);
     // Потёртый кант, лямки с закрепками и ручки из свёрнутой кожи.
     Tube(M,Welt,.22,8,3.,{{20.,-14.,67.},{20.,-14.,84.},{17.,-12.,86.},
                            {17.,12.,86.},{20.,14.,84.},{20.,14.,67.}});
@@ -88,7 +88,11 @@ inline Mesh Satchel()
             Shell(M,{X+.32*S,Y,81.},Axis::Top,4.,1.,2.5,.38,Steel);
             Shell(M,{X+.78*S,Y,82.1},S>0 ? Axis::Back:Axis::Face,1.2,1.2,.26,.60,Nickel,4);
         }
-        Tube(M,Welt,1.18,12,3.8,{{X,-10.,82.6},{X,-10.,88.},{X-4.*S,-7.,H-1.},
+        // Перед осмотром ручки откинуты в стороны от молнии.
+        if (!Packed)
+            Tube(M,Welt,1.18,12,3.8,{{X,-10.,82.6},{X,-10.,88.},{X+3.*S,-7.,93.},
+                {X+4.*S,-3.,95.},{X+4.*S,4.,95.},{X+2.*S,8.,93.},{X,10.,87.},{X,10.,82.6}});
+        else Tube(M,Welt,1.18,12,3.8,{{X,-10.,82.6},{X,-10.,88.},{X-4.*S,-7.,H-1.},
             {X-6.*S,-3.,H},{X-6.*S,4.,H},{X-3.*S,8.,H-2.},{X,10.,87.},{X,10.,82.6}});
         for (double Y:{-10.,10.})
             Shell(M,{X,Y,83.6},Axis::Top,2.69,2.69,.75,1.345,Vinyl,4);

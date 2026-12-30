@@ -368,6 +368,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     bFreshExit=false;
     const auto* LiveMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
+    if (LiveMode && LiveMode->bChapters && LiveMode->Walker==this && LiveMode->Motel.Active()) return;
     if (ActWest(LiveMode) || ActWard(LiveMode)) return;
     const bool Speaking=LiveMode && LiveMode->bStory && LiveMode->StreetTalk.Words();
     Hero->Converse(Speaking ? PosadkaFace::Passing(LiveMode->Story,

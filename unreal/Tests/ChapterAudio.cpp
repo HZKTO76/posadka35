@@ -17,6 +17,7 @@
 #include "PosadkaSmokeSound.h"
 #include "PosadkaWardSound.h"
 #include "PosadkaWestSound.h"
+#include "PosadkaStarletSound.h"
 #include <deque>
 #include <limits>
 #include "PosadkaBoxRide.h"
@@ -110,6 +111,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> StarletNotice;
+    void StarletSound(PosadkaStarlet::Foley::Event);
+    void StopStarletSound();
     PosadkaWest::Cabin WestAudio;
     UAudioComponent* WestEngine=nullptr;
     USoundWaveProcedural* WestLoop=nullptr;
@@ -166,6 +170,38 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckStarletAudio()
+{
+    using namespace PosadkaStarlet::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.StarletSound(Event::Key);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.StarletSound(Event::Repair);
+    UGameplayStatics::Paused=false;
+    M.StarletSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.StarletSound(Event::Bell);
+    UGameplayStatics::Muted=false;
+    assert(Device.Starts==Before && !M.StarletNotice.IsValid());
+    for (int I=0;I<=int(Event::Hush);++I)
+    {
+        M.StarletSound(Event(I));
+        assert(M.StarletNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I));
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I);
+    }
+    assert(Device.Starts==Before+11 && Device.Starts==Device.Stops);
+    UGameplayStatics::Paused=true;
+    M.StopStarletSound();
+    M.StopStarletSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.StarletNotice.IsValid() && !Device.Playing);
+}
 
 void CheckWestAudio()
 {
@@ -515,5 +551,6 @@ int main()
     CheckSmokeAudio();
     CheckWardAudio();
     CheckWestAudio();
+    CheckStarletAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

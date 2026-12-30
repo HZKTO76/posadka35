@@ -14,6 +14,7 @@
 #include "PosadkaSmoke.h"
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
+#include "PosadkaStarlet.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -78,6 +79,9 @@ struct APosadkaMode
     PosadkaWard::Rescue WardRun;
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
+    PosadkaStarlet::Night Motel;
+    bool MotelAccess=true;
+    bool CanEnterStarlet() const {return MotelAccess;}
     PosadkaRiver::Visit River;
     PosadkaRow::Visit RowScene;
     PosadkaBox::Run BoxRun;
@@ -128,6 +132,7 @@ struct APosadkaHud
     void AshDirection(const APosadkaMode&,float);
     void WardDirection(const APosadkaMode&,float);
     void WestDirection(const APosadkaMode&,float);
+    void StarletDirection(const APosadkaMode&,float);
     void DrawRow(const APosadkaMode&,float,float);
     void RowDirection(const APosadkaMode&,float);
     void DrawBoxMenu(const APosadkaMode&,float,float);
@@ -388,6 +393,7 @@ void CafeChecks(int Width,int Height)
 #include "SmokePanels.inl"
 #include "WardPanels.inl"
 #include "WestPanels.inl"
+#include "StarletPanels.inl"
 
 int main(int argc,char** argv)
 {
@@ -404,6 +410,7 @@ int main(int argc,char** argv)
         SmokePanels(w,h);
         WardPanels(w,h);
         WestPanels(w,h);
+        StarletPanels(w,h);
         RiverPanels(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;

@@ -1,0 +1,169 @@
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "PosadkaWalker.h"
+#include "PosadkaHero.h"
+#include "PosadkaStarletStage.h"
+#include "PosadkaStarletRoom.h"
+#include "PosadkaBronze.h"
+#include "PosadkaRiverProps.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "ProceduralMeshComponent.h"
+
+bool APosadkaMode::CanEnterStarlet() const
+{
+    if (!IsValid(Driver) || !IsValid(Car) || bMap || bGarage || !bChapters || Pursuit.Stars || Car->TyreState().Overturned) return false;
+    if (!Walker) return CanPassKey();
+    // У ЦРБ второго пешего актёра нет. Передавать ключи для входа не нужно.
+    return IsValid(Walker) && Driver->GetPawn()==Walker && Driver->GetViewTarget()==Walker &&
+        Car->IsParked() && Walker->HasHero() && Walker->GetVelocity().SizeSquared()<100. &&
+        Walker->GetCharacterMovement()->IsMovingOnGround();
+}
+
+bool APosadkaMode::StartStarlet()
+{
+    namespace S=PosadkaStarlet;
+    if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
+    StarletReturn=Driver->GetViewTarget();
+    StarletCar=Car;
+    StarletRoom=GetWorld()->SpawnActor<AActor>();
+    if (!IsValid(StarletRoom)) return false;
+    auto* Root=NewObject<USceneComponent>(StarletRoom);
+    StarletRoom->SetRootComponent(Root);
+    Root->SetWorldLocation(FVector(0.,0.,-18000.));
+    Root->RegisterComponent();
+    const auto Add=[&](const PosadkaStory::Handset::Mesh& M)
+    {
+        StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
+    };
+    Add(S::Room::Desk());
+    Add(S::Room::Bedroom());
+    Add(S::Room::Key());
+    Add(PosadkaRiver::Props::Satchel(false));
+    Add(S::Find::OpenBag());
+    Add(S::Find::Statuette());
+    Add(S::Find::Disk());
+    Add(S::Find::Recorder());
+    Add(S::Room::Torch());
+    Add(S::Find::Slider());
+    for (const auto& L:S::Lamps)
+    {
+        auto* Light=NewObject<UPointLightComponent>(StarletRoom);
+        Light->SetupAttachment(Root);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetRelativeLocation(FVector(L.P.X,L.P.Y,L.P.Z));
+        Light->SetSourceRadius(7.f);
+        Light->SetIntensityUnits(ELightUnits::Lumens);
+        Light->SetAttenuationRadius(L.Range);
+        Light->SetLightColor(FLinearColor(L.R,L.G,L.B));
+        Light->SetCastShadows(L.P.Z<145.);
+        Light->RegisterComponent();
+        StarletLights.Add(Light);
+    }
+    const auto CastLead=[&](bool Partner)
+    {
+        auto* Hero=NewObject<UPosadkaHero>(StarletRoom);
+        Hero->SetupAttachment(Root);
+        Hero->ForRecording(Partner,0);
+        Hero->RegisterComponent();
+        Hero->SetVisibility(false,true);
+        return Hero;
+    };
+    StarletPatient=CastLead(false);
+    StarletFriend=CastLead(true);
+    StarletEye=GetWorld()->SpawnActor<ACameraActor>();
+    if (!IsValid(StarletEye)) return false;
+    auto* Lens=StarletEye->GetCameraComponent();
+    Lens->bConstrainAspectRatio=true;
+    Lens->SetAspectRatio(2.39f);
+    Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
+    bStarletPaused=Car->IsActorTickEnabled();
+    if (bStarletPaused) Car->SetActorTickEnabled(false);
+    return UpdateStarlet();
+}
+
+bool APosadkaMode::UpdateStarlet()
+{
+    namespace S=PosadkaStarlet;
+    if (!IsValid(StarletRoom) || !IsValid(StarletEye) || !IsValid(Driver) || !IsValid(Car) ||
+        !StarletReturn.IsValid() || StarletCar.Get()!=Car || Driver->GetPawn()!=StarletReturn.Get() ||
+        (StarletCut>=0 && Driver->GetViewTarget()!=StarletEye) ||
+        !IsValid(StarletPatient) || !StarletPatient->HasRole(false) ||
+        !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
+        StarletParts.Num()!=S::Parts || StarletLights.Num()!=int(std::size(S::Lamps))) return false;
+    const auto Frame=S::Camera(Motel);
+    const bool Cut=StarletCut!=Frame.Cut;
+    for (int I=0;I<StarletParts.Num();++I)
+    {
+        auto* Mesh=StarletParts[I];
+        if (!IsValid(Mesh)) return false;
+        const bool Show=S::Visible(Motel,I);
+        if (Cut) Mesh->SetVisibility(Show);
+        if (Show && (Cut || I==S::Slider || (I==S::Tag && Motel.Lobby())))
+        {
+            const auto Prop=S::Position(Motel,I);
+            Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,0.));
+        }
+    }
+    for (int I=0;I<StarletLights.Num();++I)
+    {
+        auto* Light=StarletLights[I];
+        if (!IsValid(Light)) return false;
+        const auto& Spec=S::Lamps[I];
+        if (Cut) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
+        if (Cut || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+    }
+    const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
+    {
+        if (Cut)
+        {
+            Actor->SetVisibility(Show,true);
+            Actor->SetRelativeLocationAndRotation(FVector(Where.X,Where.Y,Where.Z),FRotator(0.,Where.Yaw,0.));
+        }
+        if (Show) Actor->StarletTake(Motel);
+    };
+    Perform(StarletPatient,S::Patient,!Motel.Lobby());
+    Perform(StarletFriend,S::Partner(Motel),true);
+    const auto WorldPoint=[&](S::Point V){return StarletRoom->GetActorLocation()+FVector(V.X,V.Y,V.Z);};
+    const FVector Eye=WorldPoint(Frame.Eye),Target=WorldPoint(Frame.Target);
+    StarletEye->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
+    auto* Lens=StarletEye->GetCameraComponent();
+    Lens->SetFieldOfView(float(Frame.Fov));
+    if (StarletCut<0)
+    {
+        Driver->SetViewTarget(StarletEye);
+        if (Driver->GetViewTarget()!=StarletEye) return false;
+    }
+    if (Cut && Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
+    StarletCut=Frame.Cut;
+    return true;
+}
+
+void APosadkaMode::StopStarlet(bool bResume)
+{
+    StopStarletSound();
+    // Не трогаем чужой ракурс. При смене пешки под нашей камерой отдать вид новой.
+    if (bResume && StarletEye && IsValid(Driver) && Driver->GetViewTarget()==StarletEye && IsValid(Driver->GetPawn()))
+    {
+        Driver->SetViewTarget(Driver->GetPawn());
+        if (Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
+    }
+    if (IsValid(StarletEye)) StarletEye->Destroy();
+    if (IsValid(StarletRoom)) StarletRoom->Destroy();
+    if (bResume && bStarletPaused && StarletCar.IsValid()) StarletCar.Get()->SetActorTickEnabled(true);
+    StarletCar=nullptr;
+    bStarletPaused=false;
+    StarletReturn=nullptr;
+    StarletRoom=nullptr;
+    StarletEye=nullptr;
+    StarletCut=-1;
+    StarletPatient=StarletFriend=nullptr;
+    StarletParts.Reset();
+    StarletLights.Reset();
+    Motel={};
+}

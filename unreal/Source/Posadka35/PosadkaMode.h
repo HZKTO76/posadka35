@@ -42,6 +42,8 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaWestSound.h"
+#include "PosadkaStarlet.h"
+#include "PosadkaStarletSound.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -197,6 +199,24 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaStarlet::Night Motel;
+    bool TickStarlet(float Dt);
+    bool CanEnterStarlet() const;
+    bool StartStarlet();
+    bool UpdateStarlet();
+    void StopStarlet(bool bResume=true);
+    void StarletSound(PosadkaStarlet::Foley::Event Cue);
+    void StopStarletSound();
+    TWeakObjectPtr<UAudioComponent> StarletNotice;
+    UPROPERTY(Transient) AActor* StarletRoom=nullptr;
+    UPROPERTY(Transient) ACameraActor* StarletEye=nullptr;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> StarletParts;
+    UPROPERTY(Transient) TArray<UPointLightComponent*> StarletLights;
+    UPROPERTY(Transient) UPosadkaHero* StarletPatient=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* StarletFriend=nullptr;
+    TWeakObjectPtr<AActor> StarletReturn,StarletCar;
+    bool bStarletPaused=false;
+    int32 StarletCut=-1;
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     PosadkaWest::Cabin WestAudio;
