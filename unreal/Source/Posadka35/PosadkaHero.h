@@ -27,7 +27,7 @@ public:
     void Converse(const PosadkaFace::Cue& Line);
     void PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot=nullptr);
     void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
-                 float FloorGapCm=0);
+                 float FloorGapCm=0,float LatchTime=-1.f,bool bFreed=false);
     void SeatPassenger(bool bUtug);
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds,const PosadkaFace::Cue* Line=nullptr);
     void Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line=nullptr);

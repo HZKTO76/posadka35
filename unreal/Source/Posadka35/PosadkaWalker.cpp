@@ -142,7 +142,7 @@ bool APosadkaWalker::ToggleView()
 void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime, OutResult);
-    if (MomentCamera(OutResult)) return;
+    if (DitchCamera(OutResult) || MomentCamera(OutResult)) return;
     if (bMomentVisible)
     {
         Hero->SetVisibility(bThirdPerson,true);
@@ -400,7 +400,20 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     }
     APlayerController* PC = Cast<APlayerController>(GetController());
     if (!PC || !PC->IsLocalController()) return;
-    if (PC->WasInputKeyJustPressed(EKeys::V)) ToggleView();
+    const bool Pull=LiveMode && LiveMode->bChapters && LiveMode->Walker==this && LiveMode->Ditch.Pull;
+    if (!Pull && PC->WasInputKeyJustPressed(EKeys::V)) ToggleView();
+    bUseControllerRotationYaw=!Pull && !bThirdPerson;
+    float Approach=0.f;
+    if (Pull)
+    {
+        const auto Site=PosadkaDitch::NearClub(LiveMode->Chapters.Book.First(3));
+        const FVector From=GetActorLocation();
+        const FVector Step=FVector(100.*Site.DoorX(),100.*Site.DoorY(),From.Z)-From;
+        AddActorWorldOffset(Step*Site.StepFraction(.01*Step.Size(),DeltaSeconds),true);
+        const double Door=FMath::RadiansToDegrees(Site.Yaw)-90.;
+        SetActorRotation(FRotator(0,FMath::FixedTurn(GetActorRotation().Yaw,Door,480.*double(DeltaSeconds)),0));
+        if (DeltaSeconds>0.f) Approach=float((GetActorLocation()-From).Size()/DeltaSeconds);
+    }
     if (bThirdPerson)
     {
         float Steps = PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
@@ -411,12 +424,13 @@ void APosadkaWalker::Tick(float DeltaSeconds)
         Zoom += (ZoomTarget-Zoom)*(1.f-FMath::Exp(-10.f*DeltaSeconds));
         const FVector V = GetVelocity();
         const double Yaw = GetActorRotation().Yaw;
-        const double Turned = PosadkaWalk::BodyYaw(Yaw, V, DeltaSeconds);
+        const double Turned = Pull ? Yaw:PosadkaWalk::BodyYaw(Yaw, V, DeltaSeconds);
         if (Turned != Yaw) SetActorRotation(FRotator(0,Turned,0));
     }
     // Не замораживаем фазу походки скрытого героя в виде от первого лица.
     const FVector Motion=GetVelocity();
-    Hero->Advance(DeltaSeconds,float(Motion.Size2D()),float(Motion.Z),MotionComponent->IsFalling(),FVector::ZeroVector,Gap);
+    Hero->Advance(DeltaSeconds,FMath::Max(Approach,float(Motion.Size2D())),float(Motion.Z),MotionComponent->IsFalling(),FVector::ZeroVector,Gap,
+        Pull ? float(LiveMode->Ditch.T):-1.f,Pull && LiveMode->Ditch.Hit);
     float DX = 0, DY = 0;
     PC->GetInputMouseDelta(DX, DY);
     FRotator View = PC->GetControlRotation();
