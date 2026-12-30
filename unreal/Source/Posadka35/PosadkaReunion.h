@@ -50,6 +50,27 @@ struct Activity
     bool Playing() const {return Beat>=0 && Elapsed<(Beat>=4 ? 5.:3.)-1.e-6;}
 };
 
+// Одна и та же привязка к месту для ожидания и нового жеста при встрече.
+// Из шести занятий всегда доступны хотя бы три даже после исключений.
+inline int PickActivity(const Situation& S,int Last,int Prior,unsigned Choice)
+{
+    // Песню у ДК, часы у вокзала и капли под дождём замечают чаще.
+    const int Weights[]={1+3*int(S.Near==Place::Station)+int(S.Night),
+        1+3*int(S.Near==Place::Shop)+int(S.Rain),
+        1+3*int(S.Near==Place::Garage)+int(S.ByCar),1+int(S.Rain),
+        1+4*int(S.Near==Place::Club),4*int(S.Rain)};
+    int Total=0;
+    for (int I=0;I<6;++I) if (I!=Last && I!=Prior) Total+=Weights[I];
+    int Draw=int(Choice%unsigned(Total));
+    for (int I=0;I<6;++I)
+    {
+        if (I==Last || I==Prior) continue;
+        Draw-=Weights[I];
+        if (Draw<0) return I;
+    }
+    return -1;
+}
+
 inline Moment Choose(const Situation& S,int Beat)
 {
     Moment M{Beat,S.Utug,S.Clear && S.Gap<=500.};
@@ -139,6 +160,46 @@ inline Moment Choose(const Situation& S,int Beat)
     return M;
 }
 
+// Первая реплика нового действия может закончить историю предыдущего.
+// Герой ещё помнит, что делал несколько секунд назад. После длинной
+// паузы подходит обычная реплика, как и при смене погоды.
+inline Moment FollowUp(const Situation& S,int Beat,const Activity& Last)
+{
+    auto M=Choose(S,Beat);
+    if (Last.Elapsed>=SoloSeconds(Last.Beat,0.)+6.-1.e-6 || S.Rain!=Last.Start.Rain) return M;
+    const auto Say=[&](const char* First,const char* Reply)
+    {
+        M.Opening=First;
+        if (M.Pair) M.Answer=Reply;
+    };
+    if (S.Near==Place::Station && Last.Beat==0 && Beat==1)
+    {
+        if (S.Utug) Say("Чай остыл, пока вагоны считал.","Ты опять со второго начал?");
+        else Say("Пока ждал, часы два раза завёл.","Они ж у тебя на батарейке.");
+    }
+    else if (S.Near==Place::Club && Last.Beat==4 && Beat==2)
+    {
+        if (S.Utug) Say("Плечо гудит в такт. Колонку заносил.","Ты ж говорил, что ты там диджей.");
+        else Say("Бас вернули. Спину бы ещё вернуть.","Тебе ж тележку у входа оставили!");
+    }
+    else if (S.Near==Place::Shop && Last.Beat==1 && Beat==3)
+    {
+        if (S.Utug) Say("Каспер просил без соуса. Весь на мне.","Скажи, что взял удар на себя.");
+        else Say("Крошки на груди. Спалился я.","Каспер уже третью булку ищет.");
+    }
+    else if (S.Near==Place::Garage && Last.Beat==2 && Beat==3)
+    {
+        if (S.Utug) Say("Ворота поддались. Петля вся в мазуте.","Теперь и ты. Зато в цвет машины.");
+        else Say("Ржавчину с ворот на себя собрал.","Ещё два раза и можно красить.");
+    }
+    else if (Last.Beat==5 && S.Rain && Beat==3)
+    {
+        if (S.Utug) Say("Всё. За шиворот уже не помещается.","Подставь второй карман.");
+        else Say("Только высох. И опять насквозь.","Могу газету дать. Вчерашнюю.");
+    }
+    return M;
+}
+
 class Life
 {
     double Apart=0.,Grace=0.;
@@ -166,17 +227,15 @@ public:
                 Scene.Seconds>=Scene.Duration()-1.e-6) Interrupt();
             return;
         }
-        const bool OutOfSight=!S.Clear;
-        if (OutOfSight)
+        // После встречи новая короткая потеря видимости не останавливает
+        // часы. Полностью обновить окно можно лишь после новой разлуки.
+        Grace=std::max(0.,Grace-Step);
+        if (!S.Clear)
         {
             Apart=std::min(Threshold,Apart+Step);
             if (Apart>=Threshold-1.e-6) Grace=Window;
         }
-        else
-        {
-            Apart=0.;
-            Grace=std::max(0.,Grace-Step);
-        }
+        else Apart=0.;
         if (!S.Switched) return;
         const bool Ready=Grace>1.e-6 && !S.Cancel && S.Gap>=100. && S.Gap<=3000.;
         Apart=Grace=0.;
@@ -185,13 +244,24 @@ public:
         if (Lived && Lived->Beat>=0 && Lived->Beat<6 && Lived->Beat!=Previous &&
             Lived->Start.Utug==S.Utug)
         {
-            auto Context=Lived->Start;
-            Context.Clear=S.Clear;
-            Context.Gap=S.Gap;
-            Previous=Lived->Beat;
-            Scene=Choose(Context,Previous);
-            // Не повторяем только что закончившийся жест с первого кадра.
-            if (Lived->Elapsed<SoloSeconds(Previous,0.)+2.-1.e-5) Scene.Entry=Lived->Elapsed;
+            if (Lived->Playing())
+            {
+                auto Context=Lived->Start;
+                Context.Clear=S.Clear;
+                Context.Gap=S.Gap;
+                Previous=Lived->Beat;
+                Scene=Choose(Context,Previous);
+                Scene.Entry=Lived->Elapsed;
+            }
+            else
+            {
+                // В паузе начинаем новый жест со своей репликой. Напарник
+                // остался на месте, но дождь или освещение могли измениться.
+                auto Context=S;
+                Context.Near=Lived->Start.Near;
+                Previous=PickActivity(Context,Previous,Lived->Beat,Draw);
+                Scene=FollowUp(Context,Previous,*Lived);
+            }
             return;
         }
         // Дождь, стоянка и ночь повышают шанс подходящей зарисовки.

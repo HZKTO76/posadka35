@@ -77,10 +77,17 @@ int main()
             Near.Night=!Night;
             L.Tick(0.,Near,0,&P.LastAction());
             const auto& Shot=L.Now();
-            assert(Shot.Active() && Shot.Pair && Shot.Beat==Sequence.back());
+            assert(Shot.Active() && Shot.Pair);
+            const auto& Last=P.LastAction();
+            assert((Shot.Beat==Sequence.back())==Last.Playing());
+            assert(Shot.Entry==(Last.Playing() ? Last.Elapsed:0.));
+            auto ContextNow=Near;
+            ContextNow.Near=S.Near;
+            assert(Shot.Beat!=5 || (Last.Playing() ? S.Rain:Near.Rain));
             if (Hz==30) Clock=Shot.Entry;
             assert(std::abs(Shot.Entry-Clock)<1.e-5);
-            assert(std::string(Shot.Opening)==Choose(S,Shot.Beat).Opening);
+            // Weather changed between waiting and the new shot.
+            assert(std::string(Shot.Opening)==Choose(Last.Playing() ? S:ContextNow,Shot.Beat).Opening);
             for (int B=0;B<6;++B)
             {
                 auto Context=S;
