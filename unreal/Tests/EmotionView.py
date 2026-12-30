@@ -50,6 +50,9 @@ def render(args):
     info = dict(blender=bpy.app.version_string, rig=digest(rig), eye=eye, target=aim_at, lens=mm,
                 studio=STUDIO, samples=args.samples, seed=160, width=WIDTH, height=HEIGHT, poses={}, maps={})
     poses, reaction = POSES, {}
+    if args.take:
+        poses = {f'{i:03d}': i for i in range(100)}
+        info['gait'] = digest(args.take)
     if args.impact:
         poses = {'0': 'Удар', '10': '+83 мс', '18': '+150 мс', '36': '+300 мс', '180': '+1,5 с'}
         with args.impact.open(encoding='utf8') as stream:
@@ -98,8 +101,10 @@ def render(args):
             previous = key == 'before' and args.previous
             exe = args.previous if previous else args.frame
             expression = 'impact' if reaction else ('neutral' if previous else key)
-            result = subprocess.check_output([exe.resolve(), rig, args.role, expression, pose],
-                                             text=True, input=reaction.get(key))
+            cmd = [exe.resolve(), rig, args.role, 'take' if args.take else expression, pose]
+            if args.take:
+                cmd.append(args.take)
+            result = subprocess.check_output(cmd, text=True, input=key if args.take else reaction.get(key))
             hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
             assert 'Glasses' not in bpy.data.objects
             dest = out/(key+'.png')
@@ -112,12 +117,25 @@ def render(args):
             bpy.data.orphans_purge(do_recursive=True)
     if args.previous:
         info['previous'] = digest(args.previous)
-    if reaction:
+    if args.take:
+        if len({p['pose'] for p in info['poses'].values()}) < 70:
+            raise ValueError('Frozen actor during the reply')
+        name = 'Утюг' if args.role == 'utug' else 'Царёв'
+        filters = ('pad=iw:ih+64:0:32:0x10171f,'
+                   f"drawtext=font=DejaVu Sans:fontsize=16:fontcolor=white:x=10:y=6:text='{name}    /    На спор   ·   2–7 с',"
+                   "drawtext=font=DejaVu Sans:fontsize=14:fontcolor=0x89e5cc:x=10:y=h-23:"
+                   "text='Студия    /    Blender Cycles вне UE'")
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', '20', '-i', '%03d.png',
+                        '-frames:v', '100', '-vf', filters, '-an', '-c:v', 'libx264', '-crf', '22',
+                        '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+                        args.role+'.mp4'], cwd=out, check=True)
+    elif reaction:
         assert info['poses']['0']['pose'] == info['poses']['180']['pose']
         assert info['poses']['18']['pose'] != info['poses']['36']['pose']
     elif len({row['pose'] for row in info['poses'].values()}) != 5:
         raise ValueError('Unexpected number of distinct expressions')
-    sheet(out, args.role, poses, reaction)
+    if not args.take:
+        sheet(out, args.role, poses, reaction)
     (out/'studio.json').write_text(json.dumps(info, indent=2)+'\n')
 
 
@@ -126,8 +144,10 @@ if __name__ == '__main__':
     for arg in ('data', 'frame', 'out'):
         parser.add_argument(arg, type=Path)
     parser.add_argument('--role', choices=('utug', 'hero'), default='utug')
-    parser.add_argument('--previous', type=Path)
-    parser.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--previous', type=Path)
+    mode.add_argument('--take', type=Path, help='hero.gait for the studio performance of On The Bet')
+    mode.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')
     parser.add_argument('--samples', type=int, default=12)
     parser.add_argument('--threads', type=int, default=4)
     render(parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None))

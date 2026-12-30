@@ -13,6 +13,7 @@
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
 #include "../Source/Posadka35/PosadkaWardrobe.h"
+#include "AttachedEyes.h"
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -77,19 +78,8 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
     const Vec Offset{Root.X,Root.Y,Root.Z};
     auto Rotate=[&](Vec P){return Vec{P.X*C-P.Y*S,P.X*S+P.Y*C,P.Z};};
-    // Head is a separate attached component in UE. The offline stream has
-    // one world matrix, so concatenate it with the two eye rotations here.
+    AttachEyes(Bones,Rig);
     const auto Head=PosadkaFirst::Get(Bones,4);
-    for (int Eye:{25,26})
-    {
-        float* M=Bones+12*Eye;
-        for (int J=0;J<4;++J)
-        {
-            const Vec Local{M[J],M[J+4],M[J+8]};
-            const Vec V=J<3 ? Head.Rotate(Local):Head.Point(Local);
-            M[J]=V.X; M[J+4]=V.Y; M[J+8]=V.Z;
-        }
-    }
     if (Encore && Friend)
     {
         Mesh Both;

@@ -17,6 +17,9 @@ for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion Emot
             for role in utug hero; do
                 rig=${rigs[0]}
                 if [[ $role == hero ]]; then rig=${rigs[1]}; fi
+                for frame in 0 23 38 79 96; do
+                    "$out/$test" "$rig" "$role" take "$out/frame.bin" "$data/runtime/hero.gait" <<< "$frame"
+                done
                 for pose in before neutral smile concern line; do
                     "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
                 done
