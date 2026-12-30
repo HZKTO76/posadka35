@@ -88,6 +88,8 @@ struct APosadkaMode
     bool RightHero=true,bStory=false,bFreeDuo=true,bChapters=true,bMap=false,bGarage=false;
     int Variant=PosadkaLineup::Torp,Companion=0;
     PosadkaStarlet::Night Motel;
+    PosadkaSpot::Order SpotOrder;
+    bool bSpotMissing=false;
     PosadkaDelivery::Trip Delivery;
     PosadkaHome::Drive ReturnRide;
     PosadkaCheckout::Journey Evac;
@@ -189,6 +191,7 @@ struct APosadkaHud
 #endif
     }
     void FairDirection(const APosadkaMode&,float);
+    void SpotDirection(const APosadkaMode&,float,float,float);
     void DeliveryDirection(const APosadkaMode&,float);
     void HomeDirection(const APosadkaMode&,float,float,float);
     void CheckoutDirection(const APosadkaMode&,float,float,float);
@@ -224,7 +227,7 @@ static bool Near(FVector2D A,FVector2D B)
 }
 #endif
 
-#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS)
+#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;

@@ -11,6 +11,7 @@
 #include "PosadkaDelightsDesk.h"
 #include "PosadkaBronze.h"
 #include "PosadkaHomeDesk.h"
+#include "PosadkaSpotSet.h"
 #include "PosadkaRiverProps.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -36,6 +37,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==36 && (!Motel.Spot.Active() || Walker)) return false;
     if (Motel.Number==34 && (!Motel.Home.Active() || Walker)) return false;
     if (Motel.Number==33 && (!Motel.Escape.Local() || Walker)) return false;
     if (Motel.Number==30 && !Motel.Show.Active()) return false;
@@ -52,7 +54,14 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==34)
+    if (Motel.Number==36)
+    {
+        if (!PlaceSpotCars(Root)) return false;
+        Add(PosadkaSpot::Set::Stage());
+        Add(PosadkaSpot::Set::Flag(true));
+        Add(PosadkaSpot::Set::Flag(false));
+    }
+    else if (Motel.Number==34)
     {
         Add(PosadkaHome::Desk::Set());
         Add(PosadkaHome::Desk::Keys(true));
@@ -138,6 +147,8 @@ bool APosadkaMode::UpdateStarlet()
         !IsValid(StarletPatient) || !StarletPatient->HasRole(false) ||
         !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
+    const bool Spot=Motel.Number==36;
+    if (Spot && !UpdateSpotCars()) return false;
     const auto Frame=S::Camera(Motel);
     const bool Cut=StarletCut!=Frame.Cut;
     for (int I=0;I<StarletParts.Num();++I)
@@ -145,8 +156,8 @@ bool APosadkaMode::UpdateStarlet()
         auto* Mesh=StarletParts[I];
         if (!IsValid(Mesh)) return false;
         const bool Show=S::Visible(Motel,I);
-        if (Cut || (Motel.Number==33 && I>=3)) Mesh->SetVisibility(Show);
-        if (Show && (Cut || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
+        if (Cut || Spot || (Motel.Number==33 && I>=3)) Mesh->SetVisibility(Show);
+        if (Show && (Cut || Spot || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
             const auto Prop=S::Position(Motel,I);
             Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,0.));
@@ -157,13 +168,14 @@ bool APosadkaMode::UpdateStarlet()
         auto* Light=StarletLights[I];
         if (!IsValid(Light)) return false;
         const auto& Spec=S::Lights(Motel)[I];
-        if (Cut) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Spot) Light->SetRelativeLocation(FVector(Spec.P.X,Spec.P.Y,Spec.P.Z));
+        if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
+        if (Cut || Spot || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
         if (Cut) Actor->SetVisibility(Show,true);
-        if (Cut || Motel.Number==29 || Motel.Number==33)
+        if (Cut || Spot || Motel.Number==29 || Motel.Number==33)
         {
             Actor->SetRelativeLocationAndRotation(FVector(Where.X,Where.Y,Where.Z),FRotator(0.,Where.Yaw,0.));
         }
@@ -189,6 +201,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==36) StopSpotSound();
     if (Motel.Number==34) StopHomeSound();
     if (Motel.Number==33) StopCheckoutSound();
     if (Motel.Number==28) StopDawnSound();
@@ -210,6 +223,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     StarletEye=nullptr;
     StarletCut=-1;
     StarletPatient=StarletFriend=nullptr;
+    SpotCars.Reset();
     StarletParts.Reset();
     StarletLights.Reset();
     Motel={};

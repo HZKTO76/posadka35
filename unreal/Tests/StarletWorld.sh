@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Из unreal/. Проверка сцены мотеля с реальными данными и заглушками объектов UE.
 set -euo pipefail
-out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights]}
+out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot]}
 src=Source/Posadka35
-if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights) ]]; then exit 2; fi
+if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot) ]]; then exit 2; fi
 mkdir -p "$out"
-sed '/^#include/d' "$src/PosadkaStarletWorld.cpp" > "$out/StarletWorld.inl"
+sed '/^#include/d' "$src/PosadkaSpotLocal.cpp" "$src/PosadkaSpotCars.cpp" "$src/PosadkaStarletWorld.cpp" > "$out/StarletWorld.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     -I"$src" -I"$out" Tests/StarletWorld.cpp -o "$out/StarletWorld"
@@ -16,4 +16,9 @@ if [[ "$#" -eq 1 ]]; then
     "$out/StarletWorld" --checkout | tee "$out/checkout-world.csv"
     "$out/StarletWorld" --steps | tee "$out/steps-world.csv"
 fi
-"$out/StarletWorld" --delights | tee "$out/delights-world.csv"
+if [[ "${2-}" != --delights ]]; then
+    "$out/StarletWorld" --spot | tee "$out/spot-world.csv"
+fi
+if [[ "${2-}" != --spot ]]; then
+    "$out/StarletWorld" --delights | tee "$out/delights-world.csv"
+fi

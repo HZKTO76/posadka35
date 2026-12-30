@@ -7,6 +7,8 @@
 #include "PosadkaStarletRoom.h"
 #include "PosadkaBronze.h"
 #include "PosadkaHomeDesk.h"
+#include "PosadkaSpotSet.h"
+#include "PosadkaSpotStage.h"
 #include "DelightsReview.h"
 #include "CheckoutReview.h"
 #include "HomeReview.h"
@@ -49,6 +51,8 @@ public:
     bool Alive=true,Registered=false,Visible=false;
     AActor* Owner=nullptr;
     USceneComponent* Parent=nullptr;
+    AActor* GetOwner() const{return Owner;}
+    bool IsRegistered() const{return Registered;}
     FVector Location;
     FRotator Rotation;
     void RegisterComponent(){assert(Alive && !Registered && IsValid(Owner));Registered=true;}
@@ -61,6 +65,42 @@ public:
     void SetRelativeLocation(FVector P){assert(Parent && Alive);Location=P;}
     void SetRelativeLocationAndRotation(FVector P,FRotator R){SetRelativeLocation(P);Rotation=R;}
     void SetVisibility(bool Show,bool=false){assert(Registered && Alive);Visible=Show;}
+};
+// Сохраняем полный путь и число загрузок. В кадре допустимы только перемещения.
+struct FString
+{
+    std::string Value;
+    FString(const char* Text):Value(Text){}
+    const char* operator*() const{return Value.c_str();}
+    static FString Printf(const char* Format,const char* A,const char* B)
+    {
+        char Buffer[256];
+        const int Size=std::snprintf(Buffer,sizeof(Buffer),Format,A,B);
+        assert(Size>0 && size_t(Size)<sizeof(Buffer));
+        return Buffer;
+    }
+};
+struct UStaticMesh{std::string Path;bool Alive=true;};
+static std::deque<UStaticMesh> Loaded;
+static int Missing=-1;
+template<class T> T* LoadObject(std::nullptr_t,const char* Path)
+{
+    static_assert(std::is_same_v<T,UStaticMesh>);
+    if (int(Loaded.size())==Missing) return nullptr;
+    return &Loaded.emplace_back(UStaticMesh{Path});
+}
+enum class ECollisionEnabled{NoCollision};
+class UStaticMeshComponent: public USceneComponent
+{
+public:
+    UStaticMesh* Model=nullptr;
+    bool Moving=false,Solid=true,Overlap=true,Nav=true;
+    void SetStaticMesh(UStaticMesh* Asset){assert(IsValid(Asset));Model=Asset;Visible=true;}
+    UStaticMesh* GetStaticMesh() const{return Model;}
+    void SetMobility(EComponentMobility){Moving=true;}
+    void SetCollisionEnabled(ECollisionEnabled){Solid=false;}
+    void SetGenerateOverlapEvents(bool Enable){Overlap=Enable;}
+    void SetCanEverAffectNavigation(bool Enable){Nav=Enable;}
 };
 class UProceduralMeshComponent: public USceneComponent
 {
@@ -95,6 +135,7 @@ struct AActor
     bool Alive=true,Ticking=true,Parked=false;
     int Attempts=0,FailAt=-1;
     USceneComponent Home;
+    std::deque<UStaticMeshComponent> Cars;
     std::deque<UProceduralMeshComponent> Meshes;
     std::deque<UPointLightComponent> Lamps;
     std::deque<UPosadkaHero> Cast;
@@ -109,6 +150,7 @@ struct AActor
     {
         assert(Alive);
         Alive=Home.Alive=false;
+        for (auto& P:Cars) P.Alive=false;
         for (auto& P:Meshes) P.Alive=false;
         for (auto& P:Lamps) P.Alive=false;
         for (auto& P:Cast) P.Alive=false;
@@ -120,6 +162,7 @@ template<class T> T* NewObject(AActor* A)
     T* P;
     if constexpr(std::is_same_v<T,USceneComponent>) P=&A->Home;
     else if constexpr(std::is_same_v<T,UPosadkaHero>) P=&A->Cast.emplace_back();
+    else if constexpr(std::is_same_v<T,UStaticMeshComponent>) P=&A->Cars.emplace_back();
     else P=&A->Lamps.emplace_back();
     P->Owner=A;
     return P;
@@ -219,10 +262,53 @@ struct APosadkaMode
     int StarletCut=-1;
     explicit APosadkaMode(bool OnFoot=true)
     {
+        LocalCars(0);
         if (!OnFoot) Walker=nullptr;
         Parked.Parked=OnFoot;
         User.Pawn=User.View=OnFoot ? Walker:Car;
     }
+    TArray<UStaticMeshComponent*> SpotCars;
+    // Минимальный мир с разными точками крепления привезённых колёс.
+    struct Entry
+    {
+        std::vector<Entry> Items;
+        bool Imported=false;
+        double Value=0.;
+        const Entry* operator->() const {return this;}
+        const Entry* AsObject() const {return this;}
+        bool HasField(std::string_view Field) const {assert(Field=="localOverride");return Imported;}
+        FString GetStringField(std::string_view Field) const {assert(Field=="model");return "local_wheel";}
+        double AsNumber() const {return Value;}
+        const auto& GetArrayField(std::string_view Field) const
+        {
+            assert(Field=="vehicles" || Field=="wheels" || Field=="position");
+            return Items;
+        }
+    } Data;
+    void LocalCars(int Mask)
+    {
+        Data.Items.resize(4);
+        for (int Id=1;Id<=3;++Id)
+        {
+            auto& Row=Data.Items[Id];
+            Row.Imported=(Mask&(Id==3 ? 1:2))!=0;
+            Row.Items.resize(4);
+            for (int Corner=0;Corner<4;++Corner)
+            {
+                auto& XYZ=Row.Items[Corner].Items;
+                XYZ.resize(3);
+                XYZ[0].Value=Corner<2 ? 121.:-118.;
+                XYZ[1].Value=Corner%2 ? 71.:-71.;
+                XYZ[2].Value=30.+Corner*.2;
+            }
+        }
+    }
+    bool bSpotLocal[2]={};
+    bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Offset) const;
+    bool PlaceSpotCars(USceneComponent* Root);
+    bool UpdateSpotCars();
+    int SpotStops=0;
+    void StopSpotSound(){++SpotStops;}
     int HomeStops=0;
     void StopHomeSound(){++HomeStops;}
     int CheckoutStops=0;
@@ -241,7 +327,13 @@ struct APosadkaMode
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
 };
+#define TEXT(X) (X)
+#define TCHAR_TO_UTF8(X) (X)
+#define UTF8_TO_TCHAR(X) (X)
 #include "StarletWorld.inl"
+#undef TCHAR_TO_UTF8
+#undef UTF8_TO_TCHAR
+#undef TEXT
 
 using Story::Step;
 static void Open(APosadkaMode& M,int Page,bool Carry)
@@ -284,7 +376,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -294,6 +386,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==36) {assert(View.Cut>=100 && View.Cut<=111);return 1ull<<(View.Cut-100);}
     if (N.Number==34) {assert(View.Cut>=80 && View.Cut<=92);return 1ull<<(View.Cut-80);}
     if (N.Number==33) {assert(View.Cut>=71 && View.Cut<=79);return 1ull<<(View.Cut-71);}
     assert(View.Cut>=0 && View.Cut<64);
@@ -303,7 +396,7 @@ static void Restored(APosadkaMode& M,bool Ticking)
 {
     assert(!M.Motel.Active() && !M.StarletRoom && !M.StarletEye && !M.StarletPatient && !M.StarletFriend);
     assert(!M.bStarletPaused && !M.StarletReturn.IsValid() && !M.StarletCar.IsValid() && M.StarletCut==-1 && M.Car->Ticking==Ticking);
-    assert(!M.StarletLights.Num() && !M.StarletParts.Num());
+    assert(!M.StarletLights.Num() && !M.StarletParts.Num() && !M.SpotCars.Num());
     for (const auto& Room:M.Stage.Rooms) assert(!Room.Alive);
     for (const auto& Eye:M.Stage.Cameras) assert(!Eye.Alive);
     const int Cuts=M.User.Cuts;
@@ -393,6 +486,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "DelightsWorld.inl"
 #include "CheckoutWorld.inl"
 #include "HomeWorld.inl"
+#include "SpotWorld.inl"
 
 int main(int argc,char** argv)
 {
@@ -400,6 +494,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
+    if (argc==2 && std::string_view(argv[1])=="--spot") return SpotCases();
     if (argc==2 && std::string_view(argv[1])=="--home") return HomeCases();
     if (argc!=1) return 2;
     APosadkaMode M;

@@ -100,7 +100,12 @@ void Run(int Hz,int Plan,int Width,int Height)
     }
     assert(B.Record(Plan,true) && B.Page==36);
     V={};H.Map(M,H.W0,H.H0);
-    assert(H.Messages.empty() && H.Lines.empty() && H.Boxes.empty());
+    assert(H.Messages.size()==1 && H.Has("ДК · Показ") && H.Lines.size()==1);
+    const auto Target=PosadkaSpot::Road::DK;
+    const double Z=std::min((H.W0-438.)/356080.,(H.H0-192.)/291230.);
+    const FVector2D Next{(H.W0-314.)*.5+(19200.-100.*Target.Y)*Z,
+                         (H.H0+8.)*.5+(12115.+100.*Target.X)*Z};
+    assert(Near(H.Lines.front().A,Next));
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d\n",Hz,Plan,Width,Height,Pins,Views,Frames,Signals);
 }
 }
