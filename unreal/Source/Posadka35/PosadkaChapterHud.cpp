@@ -54,6 +54,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==39) Row(TEXT("В читке оттиска не будет. Чтобы снять номер, нажми I и зайди в лавку."),352,18,Cool);
         if (!Mode.ChapterRole())
             Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);
         else if (R.BeatTest())
