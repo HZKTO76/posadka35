@@ -114,29 +114,78 @@ void APosadkaMode::EndStoryShot()
     Driver->SetViewTarget(Car);
 }
 
+bool APosadkaMode::InMemory() const
+{
+    return IsValid(Kros) && Driver && Driver->GetViewTarget()==Kros;
+}
+
+bool APosadkaMode::CanRecallWedding() const
+{
+    using PosadkaStory::Stop;
+    if (!Story.Together || Story.Mode!=PosadkaStory::Phase::Travel || Story.Place!=Stop::Station ||
+        bMissingCast || Walker || !Car || !Driver || Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car ||
+        Pursuit.Stars || Variant!=PosadkaLineup::Torp || Car->TyreState().Overturned ||
+        !(Car->GetVelocity().Size()*.036<1.)) return false;
+    const double Metres=StoryDistance(Stop::Shop);
+    return Metres>=0. && Metres<=PosadkaStory::Campaign::Radius(Stop::Shop);
+}
+
+bool APosadkaMode::StartKros()
+{
+    bKrosObstructed=false;
+    Kros=GetWorld()->SpawnActor<APosadkaKros>();
+    if (!Kros || !Kros->Start(Car,Driver))
+    {
+        bMissingCast=Kros && Kros->MissingCast();
+        bKrosObstructed=!bMissingCast;
+        if (Kros) Kros->Destroy();
+        Kros=nullptr;
+        UE_LOG(LogTemp,Warning,TEXT("POSADKA_KROS_SKIPPED"));
+        return false;
+    }
+    Memory.Reset(Story.Lead,Driver->IsInputKeyDown(EKeys::E));
+    // Мягкий свет из дверей у края кадра. Источник принадлежит сцене,
+    // без теней и блика на мокром асфальте. Днём хватает солнца.
+    if (Weather.Read().SunLux<1000.)
+    {
+        auto* Bounce=NewObject<URectLightComponent>(Kros);
+        Bounce->SetupAttachment(Kros->GetRootComponent());
+        Bounce->SetMobility(EComponentMobility::Movable);
+        const FVector From(182,-145,225);
+        Bounce->SetRelativeLocationAndRotation(From,(FVector(18,0,136)-From).Rotation());
+        Bounce->SetSourceWidth(120.f);
+        Bounce->SetSourceHeight(180.f);
+        Bounce->SetIntensityUnits(ELightUnits::Lumens);
+        Bounce->SetIntensity(850.f);
+        Bounce->SetLightColor(FLinearColor(1.f,.79f,.59f));
+        Bounce->SetAttenuationRadius(385.f);
+        Bounce->SpecularScale=0.f;
+        Bounce->SetVolumetricScatteringIntensity(0.f);
+        Bounce->SetCastShadows(false);
+        Bounce->RegisterComponent();
+    }
+    return true;
+}
+
 bool APosadkaMode::TickStory(float Dt)
 {
     using PosadkaStory::Phase;
     const bool bWasFramed=Story.Framed();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || Press(EKeys::R) || Press(EKeys::F6) ||
+    const bool bReset=Press(EKeys::PageDown) || (!IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (bKrosPending)
     {
         bKrosPending=false;
-        if (bClear && !Walker && !Press(EKeys::BackSpace))
-        {
-            Kros=GetWorld()->SpawnActor<APosadkaKros>();
-            if (Kros && Kros->Start(Car,Driver)) return true;
-            if (Kros) Kros->Destroy();
-            Kros=nullptr;
-            UE_LOG(LogTemp,Warning,TEXT("POSADKA_KROS_SKIPPED"));
-        }
+        if (bClear && !Walker && !Press(EKeys::BackSpace) && StartKros()) return true;
     }
     if (IsValid(Kros))
     {
-        if (bClear && !Press(EKeys::BackSpace) && Kros->Advance(Dt)) return true;
+        // Повтор перезапускает только воспоминание. R не сбрасывает машину.
+        if (bClear && InMemory() && Memory.Advance(FMath::Min(double(Dt),.1),
+            Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E),Press(EKeys::BackSpace),Press(EKeys::R)) &&
+            Kros->Advance(float(Memory.Actors()),float(Memory.Camera()))) return true;
         Kros->Stop();
         Kros->Destroy();
         Kros=nullptr;
@@ -154,6 +203,13 @@ bool APosadkaMode::TickStory(float Dt)
     In.SpeedKmh=(Walker ? Walker->GetVelocity() : Car->GetVelocity()).Size()*.036;
     In.Press=Press(EKeys::Enter) && In.SpeedKmh<1.;
     In.Skip=Press(EKeys::BackSpace);
+    // До вокзала у «Кубены» можно переиграть эпизод от лица напарника.
+    // Уже сделанный выбор не повторяется и не вызывает SaveStory.
+    if (In.Press && !In.Skip && !Press(EKeys::Tab) && CanRecallWedding())
+    {
+        StartKros();
+        return true;
+    }
     In.Handbrake=Driver->IsInputKeyDown(EKeys::SpaceBar);
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
@@ -171,6 +227,7 @@ bool APosadkaMode::TickStory(float Dt)
     // фактической остановки по всем компонентам скорости.
     // Тот же предел накопления, что у физики машины после паузы редактора.
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
+    const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
     const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
     if (bCheckpoint && !bStoryRehearsal && !SaveStory())
     {
@@ -180,6 +237,10 @@ bool APosadkaMode::TickStory(float Dt)
     if (!Story.Framed())
     {
         EndStoryShot();
+        // В журнал попадает решение игрока. Пропуск, перезапуск, отсутствие
+        // площадки или загрузка той же записи не повторяют выбор у магазина.
+        if (bShopChoice && bCheckpoint && Story.Together && Story.Place==PosadkaStory::Stop::Station)
+            StartKros();
         return bWasFramed || bSwap;
     }
     if (!StoryCamera)

@@ -10,7 +10,7 @@ static void run(int hz,int mode)
     car.tick=pc.hud.bShowHUD=mode!=4;
     fail=mode==4?Fault::FirstSpot:Fault::None;
     assert(actor.Start(&car,&pc));
-    assert(pc.target==&actor&&!pc.hud.bShowHUD&&!car.tick&&!actor.hidden);
+    assert(pc.target==&actor&&pc.hud.bShowHUD&&!car.tick&&!actor.hidden);
     assert(world.floor==(mode==4?2:1)&&world.feet>16&&world.sweep>20);
     auto* witness=dynamic_cast<UProceduralMeshComponent*>(actor.components[1].get());
     auto* friendMesh=dynamic_cast<UProceduralMeshComponent*>(actor.components[2].get());
@@ -57,11 +57,12 @@ static void run(int hz,int mode)
         ++n;
         if(mode>0&&mode<4&&n==hz*2)
         {
-            if(mode==2){pc.SetViewTarget(&other);assert(!actor.Advance(.1f));}
+            if(mode==2){pc.SetViewTarget(&other);assert(!actor.Advance(.1f,.1f));}
             if(mode==3)actor.EndPlay(EEndPlayReason::Destroyed);
             break;
         }
-        if(!actor.Advance(1.f/hz))break;
+        const float next=float(n*double(1.f/hz));
+        if(!actor.Advance(next,next))break;
         assert(n<13*hz);
     }
     if(mode==0||mode==4)
@@ -91,6 +92,7 @@ int main(int argc,char** argv)
         assert(pc.target==&car&&pc.hud.bShowHUD&&car.tick&&actor.hidden);
         if(fail>=Fault::NoRoad&&fail<=Fault::Sight)assert(world.floor==3&&loads==0);
     }
+    testRoute();
     std::cout<<"hz,mode,ticks,body_updates,loads,max_kasper_error_cm,foot_traces,sweeps"<<std::endl;
     for(int hz:{30,60,120})for(int mode=0;mode<5;++mode)run(hz,mode);
 }

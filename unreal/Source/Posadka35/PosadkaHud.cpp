@@ -282,7 +282,7 @@ void APosadkaHud::DrawHUD()
     if (Mode->bStory)
     {
         DrawStory(*Mode,W,H);
-        if (Mode->Story.Framed()) return;
+        if (Mode->InMemory() || Mode->Story.Framed()) return;
     }
     Box(26, 24, 386, 70, Panel);
     Box(26, 24, 4, 70, Cyan);
@@ -556,6 +556,23 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     const auto& C=Mode.Story;
     const float Middle=W*.5f;
     const FString Lead=UTF8_TO_TCHAR(PosadkaStory::Name(C.Lead));
+    if (Mode.InMemory())
+    {
+        const auto& Beat=Mode.Memory;
+        const bool bReady=Beat.Open() && !Beat.Early();
+        const auto Tone=bReady ? Cyan : (Beat.Early() || Beat.Result()==PosadkaStory::Outcome::Miss ? Amber:White);
+        const float Strip=(H-W/2.39f)*.5f;
+        if (Strip<74.f) Box(Middle-500,H-74,1000,74,Panel);
+        Label(UTF8_TO_TCHAR(Beat.Line()),Middle,H-38,23,White,964,true);
+        Box(Middle-350,18,700,48,Panel);
+        Label(UTF8_TO_TCHAR(Beat.Prompt()),Middle,41,19,Tone,670,true);
+        if (bReady)
+        {
+            const double Remaining=(Beat.Deadline-Beat.Time)/(Beat.Deadline-Beat.Signal);
+            Box(Middle-350,63,700.f*float(Remaining),3,Cyan);
+        }
+        return;
+    }
     if (C.Framed())
     {
         const float Band=(H-W/2.39f)*.5f;
@@ -634,6 +651,11 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     else if (bOnFoot)
         Hint=!Mode.CanBoard() ? TEXT("Подойди к Читырке") : IsValid(Mode.Companion) ?
             TEXT("Tab   Смена героя      F   Сесть") : TEXT("F   Сесть и сменить героя в салоне");
+    else if (Mode.CanRecallWedding())
+    {
+        Hint=TEXT("Enter   Свадьба     Tab   Смена героя");
+        if (Mode.bKrosObstructed) Objective=TEXT("Для повтора найди свободное место у «Кубены»");
+    }
     else if (bHere && Mode.Car->GetVelocity().Size()*.036<1.)
         Hint=bBonus ? TEXT("Enter   Осмотреть бокс № 35") : TEXT("Enter   Начать       Tab   Смена героя");
     else if (!C.CanStart())

@@ -74,6 +74,8 @@ struct FKrosPortrait
     float Bones[27*12]{};
     PosadkaRig::Streams Face,Lashes,Eyes,Suit;
     float Closed=0;
+    bool bSettled=false;
+    PosadkaCarry::Acting::Smile Smile;
 
     bool Step(UProceduralMeshComponent* Mesh,float Time,bool bCreate)
     {
@@ -88,12 +90,9 @@ struct FKrosPortrait
                                                        KrosVector(Motion.World({0,0,1},false)));
         Mesh->SetRelativeLocationAndRotation(KrosVector(Motion.World({0,0,0},true)),Rotation.ToQuat());
         Suit.Send(Mesh,PosadkaRig::Body,Body,Moving,0,bCreate);
-        if (Time>=PosadkaCarry::WalkEnd)
-        {
-            // Больше не нужны ни исходная сетка костюма, ни буферы обновлений.
-            Body={};
-            Suit={};
-        }
+        // Воспоминание можно переиграть с начала. При остановке сохраняем
+        // исходные данные, пропуская повторную выгрузку неподвижного костюма.
+        bSettled=Time>=PosadkaCarry::WalkEnd;
         return true;
     }
 
@@ -106,17 +105,21 @@ struct FKrosPortrait
         FMemory::Memcpy(Previous,Bones+25*12,sizeof(Previous));
         Model.Gaze(Bones,Time,2,!bUtug);
         if (!bUtug && !PosadkaCarry::Look(Model,Bones)) return false;
-        const auto& Parts=Model.Parts;
-        if (bUtug && !Parts[Body].Rest.empty() && !Step(Mesh,Time,bCreate)) return false;
+        const auto Cue=PosadkaCarry::Acting::At(Time,bUtug);
+        PosadkaCarry::Acting::Glance(Model,Bones,bUtug,Cue.Glance);
+        auto& Parts=Model.Parts;
+        if (bUtug && (bCreate || !bSettled || Time<PosadkaCarry::WalkEnd) && !Step(Mesh,Time,bCreate))
+            return false;
         if (bCreate || FMemory::Memcmp(Previous,Bones+25*12,sizeof(Previous)))
             Eyes.Send(Mesh,PosadkaRig::Eyes,Parts[PosadkaRig::Eyes],Bones,0,bCreate);
-        const float BlinkAmount=bUtug ? PosadkaRig::Blink(Time) : PosadkaKasper::Blink(Time);
-        if (bCreate || BlinkAmount!=Closed)
-        {
-            Closed=BlinkAmount;
+        const float BlinkAmount=Cue.Lids(bUtug ? PosadkaRig::Blink(Time) : PosadkaKasper::Blink(Time));
+        const bool bLids=bCreate || BlinkAmount!=Closed;
+        Closed=BlinkAmount;
+        const bool bSmile=bUtug && Smile.Apply(Parts[PosadkaRig::Face],Cue.Smile);
+        if (bLids || bSmile)
             Face.Send(Mesh,PosadkaRig::Face,Parts[PosadkaRig::Face],bUtug ? Bones : nullptr,Closed,bCreate);
+        if (bLids)
             Lashes.Send(Mesh,PosadkaRig::Lashes,Parts[PosadkaRig::Lashes],bUtug ? Bones : nullptr,Closed,bCreate);
-        }
         if (bCreate)
         {
             Streams Fixed;
@@ -151,6 +154,7 @@ struct FKrosPortrait
                 !Clips.Load(Bytes.GetData(),Bytes.Num()) || !PosadkaCarry::Pose(Clips,Bones)) return false;
             PosadkaCarry::LockSoles(Model.Parts[PosadkaRig::Body],Bones);
             PosadkaCarry::FitSuit(Model.Parts[PosadkaRig::Body]);
+            Smile.Prepare(Model.Parts[PosadkaRig::Face]);
         }
         else if (!Read(TEXT("kasper_carry.pose")) ||
                  !PosadkaKasper::Seat::Apply(Model,Bytes.GetData(),Bytes.Num(),
@@ -170,7 +174,7 @@ struct FKrosPortrait
             }
             Mesh->SetMaterial(I,Material);
         }
-        return Show(Mesh,bUtug,0,true) && Mesh->GetNumSections()==PosadkaRig::Glasses;
+        return Show(Mesh,bUtug,bUtug ? 0.f : PosadkaCarry::Acting::FriendOffset,true) && Mesh->GetNumSections()==PosadkaRig::Glasses;
     }
 };
 }
@@ -207,7 +211,7 @@ APosadkaKros::APosadkaKros()
 
 bool APosadkaKros::FindStage(const APosadkaCar& Car)
 {
-    // Участок загруженной дороги для репетиции, не координаты ЗАГСа.
+    // Для вставки выбираем свободный участок загруженной дороги. Координаты ЗАГСа не привязаны.
     const FVector Forward=Car.GetActorForwardVector().GetSafeNormal2D();
     const FVector Up(0,0,140);
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaKrosStage),true,this);
@@ -251,7 +255,11 @@ bool APosadkaKros::Start(APosadkaCar* Car,APlayerController* Driver)
 {
     if (Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car || !FindStage(*Car)) return false;
     auto Pair=MakeShared<FPosadkaKrosCast>();
-    if (!Pair->Witness.Prepare(Utug,true) || !Pair->Friend.Prepare(Kasper,false)) return false;
+    if (!Pair->Witness.Prepare(Utug,true) || !Pair->Friend.Prepare(Kasper,false))
+    {
+        bMissingCast=true;
+        return false;
+    }
     const auto Place=[](PosadkaRig::Vec In,bool bPoint)
     {
         const auto Out=PosadkaCarry::Place(In,bPoint);
@@ -266,25 +274,26 @@ bool APosadkaKros::Start(APosadkaCar* Car,APlayerController* Driver)
     CastData=Pair;
     bRestoreTick=Car->IsActorTickEnabled();
     Car->SetActorTickEnabled(false);
-    if (auto* Hud=Driver->GetHUD(); Hud && Hud->bShowHUD)
+    // В режиме воспоминания HUD оставляет только субтитры и сигнал шага.
+    if (auto* Hud=Driver->GetHUD(); Hud && !Hud->bShowHUD)
     {
-        HiddenHud=Hud;
-        Hud->bShowHUD=false;
+        PreviouslyHidden=Hud;
+        Hud->bShowHUD=true;
     }
     SetActorHiddenInGame(false);
     UE_LOG(LogTemp,Display,TEXT("POSADKA_KROS_READY utug=1 melange=1 carry=1 walk=1"));
     return true;
 }
 
-bool APosadkaKros::Advance(float Dt)
+bool APosadkaKros::Advance(float Time,float CameraTime)
 {
     if (!CastData || !Player.IsValid() || !Vehicle.IsValid() ||
         Player->GetViewTarget()!=this || Player->GetPawn()!=Vehicle.Get()) return false;
-    Seconds+=Dt;
-    if (Seconds>=PosadkaCarry::Duration) return false;
-    KrosCamera(Lens,float(Seconds));
-    return CastData->Witness.Show(Utug,true,float(Seconds),false) &&
-           CastData->Friend.Show(Kasper,false,float(Seconds)+.52f,false);
+    if (!(Time>=0 && Time<PosadkaCarry::Duration && CameraTime>=0 && CameraTime<=PosadkaCarry::Duration))
+        return false;
+    KrosCamera(Lens,CameraTime);
+    return CastData->Witness.Show(Utug,true,Time,false) &&
+           CastData->Friend.Show(Kasper,false,Time+PosadkaCarry::Acting::FriendOffset,false);
 }
 
 void APosadkaKros::Release()
@@ -292,7 +301,7 @@ void APosadkaKros::Release()
     if (!CastData) return;
     SetActorHiddenInGame(true);
     if (Vehicle.IsValid() && bRestoreTick) Vehicle->SetActorTickEnabled(true);
-    if (HiddenHud.IsValid()) HiddenHud->bShowHUD=true;
+    if (PreviouslyHidden.IsValid()) PreviouslyHidden->bShowHUD=false;
     CastData.Reset();
     UE_LOG(LogTemp,Display,TEXT("POSADKA_KROS_END"));
 }
