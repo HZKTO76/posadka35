@@ -81,6 +81,12 @@ if __name__ == '__main__':
     parser.add_argument('--threads', type=int, default=3)
     parser.add_argument('--width', type=int, default=840)
     parser.add_argument('--no-denoise', action='store_true')
+    parser.add_argument('--fps', type=int, choices=range(1, 61),
+                        help='Render four seconds of the successful take from one fixed camera')
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
-    render(args, 1.8, 'Ditch.png')
-    render(args, 3.15, 'DitchOpen.png')
+    if args.fps:
+        for frame in range(4 * args.fps):
+            render(args, frame / args.fps, f'latch-{frame:03d}.png')
+    else:
+        render(args, 1.8, 'Ditch.png')
+        render(args, 3.15, 'DitchOpen.png')

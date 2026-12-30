@@ -1,6 +1,6 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
-В [№5 «Минус один»](Docs/Handoff/Ditch.md) ищите машину Сани за ДК по звуку. У правой двери держите **E** до щелчка. [Захват](Docs/Handoff/Ditch/Ditch.jpg) и [рывок](Docs/Handoff/Ditch/DitchOpen.jpg) в Blender вне UE.
+В [№5 «Минус один»](Docs/Handoff/Ditch.md) ищите машину Сани за ДК по звуку. У правой двери держите **E** до щелчка. [Рывок со звуком, Blender вне UE, 4 с, 172 КБ](Docs/Handoff/Ditch/Latch.mp4).
 
 [В №3 и №4](Docs/Handoff/Freight.md) у вокзала нажмите **E** за Царёва. Довезите груз, вернитесь и запишите ответ Утюгу. [Ролик Blender вне UE, 8 с, 134 КБ](Docs/Handoff/Freight/Voice.mp4).
 
