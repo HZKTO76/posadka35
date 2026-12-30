@@ -92,6 +92,50 @@ def compare_reach(reference, actual):
         raise ValueError("no improvement on the far-post fixture")
 
 
+def compare_span(reference, actual):
+    """Compare each trajectory to the same observation in the old simulation."""
+    def rows(lines):
+        data = list(csv.DictReader(lines))
+        fields = ("angle_deg", "post_cm", "width_cm", "side", "mode", "hz", "tick")
+        index = {tuple(r[f] for f in fields): r for r in data}
+        if len(index) != 504 or len(index) != len(data):
+            raise ValueError("expected 504 distinct span observations")
+        return index
+
+    before = rows(reference.read_text(encoding="utf-8").splitlines())
+    after = rows(actual.splitlines())
+    if before.keys() != after.keys():
+        raise ValueError("different span conditions")
+    recovered = missed = penetrating = empty = 0
+    for key, old in before.items():
+        new = after[key]
+        if old["hit"] not in ("0", "1") or new["hit"] not in ("0", "1"):
+            raise ValueError(f"invalid span impulse {key}")
+        if new["span_boxes"] not in ("0", "1") or (old["hit"] == "1" and new["span_boxes"] != "0"):
+            raise ValueError(f"unexpected strip query {key}")
+        if old["inside"] == "0" and new["inside"] != "0":
+            raise ValueError(f"new vertex penetration {key}")
+        if new["hz"] == "120":
+            penetrating += int(new["inside"]) > 0
+            empty += not new["gap_mm"]
+        for name in ("time_ms", "along_cm", "initial_inside", "initial_gap_mm", "control_27", "control_36"):
+            if old[name] != new[name]:
+                raise ValueError(f"changed geometry, time or control {key}, {name}")
+        if old["hit"] == "1":
+            for name in ("hit", "pitch_27", "pitch_36", "mask_27", "mask_36", "pitch", "mask", "queries",
+                         "hits", "peak_queries", "inside", "gap_mm", "fold_36_mm"):
+                if old[name] != new[name]:
+                    raise ValueError(f"changed previously detected impact {key}, {name}")
+        if (new["mode"], new["hz"], new["tick"]) == ("slow", "120", "1"):
+            recovered += old["hit"] == "0" and new["hit"] == "1"
+            missed += new["hit"] == "0"
+    print(f"Span: {recovered} of 12 impacts recovered, {missed} still missed. "
+          f"Of 288 samples, {penetrating} have penetration and {empty} have no vertices in the strip.",
+          file=sys.stderr)
+    if not recovered or missed or penetrating:
+        raise ValueError("expected full recovery and no penetrating vertices on the span fixture")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
@@ -100,18 +144,20 @@ if __name__ == "__main__":
     poses = parser.add_mutually_exclusive_group()
     poses.add_argument("--timeline", action="store_true", help="Record the raised hood at each of the next twelve physics ticks")
     poses.add_argument("--slide", action="store_true", help="Sustained contact against a finite raised post")
+    poses.add_argument("--span", action="store_true", help="Replay 100 ms of travel along distant posts")
     poses.add_argument("--reach", action="store_true", help="Check posts near the far end of the raised hood")
     poses.add_argument("--retry", action="store_true", help="Second-pass contacts at 86 to 89 degrees")
     poses.add_argument("--glance", action="store_true", help="Run thin posts at 81 to 88 degrees")
     poses.add_argument("--ridge", action="store_true", help="Run narrow posts at oblique angles")
     parser.add_argument("--baseline", action="store_true", help="Record pre-fix hood contact")
-    parser.add_argument("--reference", type=Path, help="Compare --reach to the original --baseline CSV")
+    parser.add_argument("--reference", type=Path, help="Compare --reach or --span to the original --baseline CSV")
     parser.add_argument("--export", type=Path, help="Output directory for hood comparison")
     options = parser.parse_args()
-    if (options.baseline or options.export or options.ridge or options.glance or options.retry or options.reach or options.slide or options.timeline) and not options.hood:
-        parser.error("--baseline, --ridge, --glance, --retry, --reach, --timeline, --slide and --export require --hood")
-    if options.reference and (not options.reach or options.baseline):
-        parser.error("--reference requires --reach without --baseline")
+    if not options.hood and (options.baseline or options.export or options.ridge or options.glance or
+                             options.retry or options.span or options.reach or options.slide or options.timeline):
+        parser.error("--baseline, --ridge, --glance, --retry, --reach, --span, --timeline, --slide and --export require --hood")
+    if options.reference and (not (options.reach or options.span) or options.baseline):
+        parser.error("--reference requires --reach or --span without --baseline")
     with tempfile.TemporaryDirectory() as folder:
         src = Path(folder)/"sweep.cpp"
         src.write_text(fixture(options.tyres, options.hood), encoding="utf-8")
@@ -130,6 +176,8 @@ if __name__ == "__main__":
                 args[1] = "timeline"
             if options.slide or options.timeline:
                 args.append("--slide")
+            if options.span:
+                args.append("--span")
             if options.reach:
                 args.append("--reach")
             if options.retry:
@@ -141,6 +189,7 @@ if __name__ == "__main__":
         if options.reference:
             result = subprocess.run([str(binary), *args], stdout=subprocess.PIPE, text=True, check=True)
             sys.stdout.write(result.stdout)
-            compare_reach(options.reference, result.stdout)
+            compare = compare_span if options.span else compare_reach
+            compare(options.reference, result.stdout)
         else:
             subprocess.run([str(binary), *args], check=True)

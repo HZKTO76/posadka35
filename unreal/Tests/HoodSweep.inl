@@ -52,6 +52,9 @@ double Pitch(Bodies& Car)
     return std::atan2(V.Y,V.Z)*180./std::numbers::pi;
 }
 
+// The comparison also runs on the original line-only World.
+template<class T> concept CountsSpans=requires(const T& W){W.SpanBoxes;};
+
 struct Record
 {
     double Angle=0.;
@@ -62,7 +65,7 @@ struct Record
     double FinalAngle=0.;
     int FinalMask=0;
     double Gap=0.;
-    int Inside=0,Rays=0;
+    int Inside=0,Rays=0,Boxes=-1;
 };
 
 struct Ridge
@@ -161,6 +164,11 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
         Result.Inside=Inside;
         Result.Gap=Gap;
         Result.Rays=Map.Rays;
+        Result.Boxes=[](const auto& W)
+        {
+            if constexpr (CountsSpans<decltype(W)>) return W.SpanBoxes;
+            else return -1;
+        }(Map);
         return Result;
     }
     if (Post.Degrees) std::cout<<Post.Degrees<<','<<Map.Post<<','<<Post.Width<<',';
@@ -175,6 +183,7 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
 }
 
 #include "HoodSlide.inl"
+#include "HoodSpan.inl"
 
 namespace HoodSweep
 {
@@ -243,6 +252,8 @@ try
 {
     using namespace HoodSweep;
     if (argc>=4 && std::string_view(argv[3])=="--slide") return SlidingTrial::Check(argc,argv);
+    if ((argc==4 || argc==5) && std::string_view(argv[3])=="--span")
+        return SlidingTrial::Span(argv[1],argc==5 ? argv[4]:"");
     const bool Reach=argc>3 && std::string_view(argv[3])=="--reach";
     const bool Retry=argc>3 && std::string_view(argv[3])=="--retry";
     const bool Slide=Retry || (argc>3 && std::string_view(argv[3])=="--glance");
