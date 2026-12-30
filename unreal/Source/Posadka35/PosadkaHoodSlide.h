@@ -30,6 +30,75 @@ class HoodSlide
     Vec LastOrigin{};
     bool Started=false;
     unsigned Revision=0;
+    // Максимум производной профиля равен 1,5 / Width. Для единичных
+    // нормалей оставляем наклон поля < 0,91. Центр и радиус в плоскости XZ.
+    static constexpr double Core=.1,Width=.43,Radius=Core+Width,StackLimit=.26;
+    double Allow(int Index,Vec Center,double Request) const
+    {
+        const double Old=Index<0 ? 0.:Creases[Index].Depth;
+        const auto Distance2=[](Vec A,Vec B)
+        {
+            const Vec D=A-B;
+            return D.X*D.X+D.Z*D.Z;
+        };
+        Vec Points[6]{};
+        double Depths[6]{};
+        double Sum=Old+Request;
+        int Count=0;
+        for (int I=0;I<Used;++I)
+        {
+            const auto& C=Creases[I];
+            if (I==Index || Distance2(C.Center,Center)>=4.*Radius*Radius) continue;
+            Points[Count]=C.Center;
+            Depths[Count++]=C.Depth;
+            Sum+=C.Depth;
+        }
+        if (Sum<=StackLimit) return Request;
+        // До пяти соседей. На двух кругах с расстоянием D между центрами
+        // r1+r2 >= D. Пики производных при r=Core+Width/2 не всегда
+        // достижимы одновременно. Вычитаем только одну доказанную потерю.
+        Points[Count]=Center;
+        double Separation[6][6]{};
+        for (int I=0;I<Count;++I) for (int J=I+1;J<=Count;++J)
+        {
+            const double D=std::sqrt(Distance2(Points[I],Points[J]));
+            const double T=std::max(0.,D-(2.*Core+Width))/(.5*Width);
+            Separation[I][J]=D>=2.*Radius ? -1.:T*T;
+        }
+        const auto Fits=[&](double Extra)
+        {
+            Depths[Count]=Old+Extra;
+            for (int Bits=1;Bits<(1<<Count);++Bits)
+            {
+                double Total=Depths[Count],Drop=0.;
+                bool Common=true;
+                for (int I=0;I<Count && Common;++I)
+                {
+                    if (!(Bits&(1<<I))) continue;
+                    const double A=Depths[I];
+                    Total+=A;
+                    for (int J=I+1;J<=Count;++J)
+                    {
+                        if (J!=Count && !(Bits&(1<<J))) continue;
+                        const double Q=Separation[I][J];
+                        if (Q<0.) {Common=false;break;}
+                        const double B=Depths[J];
+                        Drop=std::max(Drop,A*B*Q/(A+B));
+                    }
+                }
+                if (Common && Total-Drop>StackLimit) return false;
+            }
+            return true;
+        };
+        if (Fits(Request)) return Request;
+        double Low=0.,High=Request;
+        for (int I=0;I<14;++I)
+        {
+            const double Mid=.5*(Low+High);
+            if (Fits(Mid)) Low=Mid; else High=Mid;
+        }
+        return Low;
+    }
     void Indent(Vec Rest,Vec Normal,double Depth,double Dt)
     {
         // Оценка работы смятия тонкой отбортовки. При исчерпании запаса
@@ -43,15 +112,18 @@ class HoodSlide
             const auto& C=Creases[I];
             if (C.Normal.Dot(Normal)>.94 && (Rest-C.Center).Squared()<.16*.16) {Index=I;break;}
         }
+        if (Index<0 && Used==int(Creases.size())) return;
+        const double Remaining=.205-(Index<0 ? 0.:Creases[Index].Depth);
+        if (!(Remaining>.0001)) {Work=0.;return;}
+        const Vec Center=Index<0 ? Rest:Creases[Index].Center;
+        const double Push=Allow(Index,Center,std::min(Advance,Remaining));
+        if (!(Push>.0001)) return;
         if (Index<0)
         {
-            if (Used==int(Creases.size())) return;
             Index=Used++;
             Creases[Index]={Rest,Normal,0.};
         }
         auto& C=Creases[Index];
-        const double Push=std::min(Advance,.205-C.Depth);
-        if (!(Push>.0001)) {Work=0.;return;}
         C.Depth+=Push;
         Work=std::max(0.,Work-Push*Resistance);
         ++Revision;
@@ -80,8 +152,8 @@ public:
             // Один профиль на обе стороны листа. У задней кромки затухает
             // с расстоянием от зоны удара. Ограничиваем крутизну складки.
             const double R2=D.X*D.X+D.Z*D.Z;
-            if (R2>=.53*.53) continue;
-            const double T=std::clamp((std::sqrt(R2)-.1)/.43,0.,1.);
+            if (R2>=Radius*Radius) continue;
+            const double T=std::clamp((std::sqrt(R2)-Core)/Width,0.,1.);
             const double W=1.-T*T*(3.-2.*T);
             Result=Result+C.Normal*(W*C.Depth);
         }
