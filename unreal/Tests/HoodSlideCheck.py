@@ -40,17 +40,23 @@ def panels(file):
 
 
 
-def post_gap(file):
-    # In the stationary 89 degree shot the P35M origin is the car at contact.
+def post_gap(file, side=1, travel_cm=0., expected_vertex_gap=None):
+    # The 89-degree P35M export follows the car. Transform the mesh to post
+    # coordinates using the same side and signed travel as SlidingTrial::Drive.
     # Clip every triangle to the 40 x 1080 mm post window, including triangles
     # spanning its edges without any vertex projecting onto the post.
     c, s = math.cos(math.radians(89)), math.sin(math.radians(89))
-    axes = np.array([[s, -c, 0.], [0., 0., 1.], [-c, -s, 0.]])
+    axes = np.array([[s*side, -c, 0.], [0., 0., 1.], [-c, -s*side, 0.]])
     nearest = math.inf
     crossing = 0
+    nearest_vertex = math.inf
     for _, indices, points, _ in panels(file):
-        vertices = (points - [194., 53., 0.]) @ axes.T
-        vertices[:, 0] += 37.5
+        vertices = (points - [194., 53.*side, 0.]) @ axes.T
+        vertices[:, 0] += side*(37.5 + travel_cm)
+        if expected_vertex_gap is not None:
+            visible = (np.abs(vertices[:, 0]) <= 2.) & (vertices[:, 1] >= 44.) & (vertices[:, 1] <= 152.)
+            if visible.any():
+                nearest_vertex = min(nearest_vertex, vertices[visible, 2].min()*10.)
         triangles = vertices[indices]
         lo, hi = triangles.min(axis=1), triangles.max(axis=1)
         possible = (lo[:, 0] <= 2.) & (hi[:, 0] >= -2.) & (lo[:, 1] <= 152.) & (hi[:, 1] >= 44.)
@@ -72,6 +78,8 @@ def post_gap(file):
                 crossing += gap < 0.
     if not math.isfinite(nearest):
         raise ValueError("post outside mesh")
+    if expected_vertex_gap is not None and abs(nearest_vertex-expected_vertex_gap) > .01:
+        raise ValueError(f'{file}: exported gap {nearest_vertex:.6f} vs {expected_vertex_gap:.6f} mm')
     return nearest, crossing
 
 

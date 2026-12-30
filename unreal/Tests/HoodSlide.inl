@@ -38,8 +38,10 @@ struct Readout
 };
 
 Readout Drive(const Surface& Road,const Cloud& Mesh,const fs::path& Src,int Side,int Tilt,
-              Ridge Post,std::string_view Case,int Hz,const fs::path& ExportPath)
+              Ridge Post,std::string_view Case,int Hz,const fs::path& ExportPath,int EndTick=12,bool SheetOnly=false)
 {
+    if (EndTick<1 || EndTick>12 || (EndTick*Hz)%120)
+        throw std::runtime_error("unaligned capture");
     Readout R;
     Run(Road,Mesh,Src,{},Side,Tilt,"post",Post,[&](APosadkaCar& Car,FVector Start,FQuat Basis)
     {
@@ -58,7 +60,7 @@ Readout Drive(const Surface& Road,const Cloud& Mesh,const fs::path& Src,int Side
         Level.Map=&Map;
         Level.Case=Case;
         FVector Position=Start;
-        for (int Frame=0;Frame<Hz/10;++Frame) for (int I=0;I<120/Hz;++I)
+        for (int Frame=0;Frame<EndTick*Hz/120;++Frame) for (int I=0;I<120/Hz;++I)
         {
             const int Tick=++Level.Tick;
             double Slide=Case=="slow" ? .8:Case=="fast" ? 3.:0.;
@@ -97,8 +99,18 @@ Readout Drive(const Surface& Road,const Cloud& Mesh,const fs::path& Src,int Side
             R.Gap=std::min(R.Gap,Gap);
             R.Inside+=Gap<0.;
         }
+        if (!ExportPath.empty())
+        {
+            const auto Dest=ExportPath/std::to_string(24+EndTick);
+            if (SheetOnly)
+            {
+                fs::create_directories(Dest);
+                if (fs::equivalent(Src,Dest)) throw std::runtime_error("separate output required");
+                ImpactMesh::Mesh(Src/"torp_1.p35",Dest/"torp_1.p35",&Sheet,Body.Panels().Get(0,{}));
+            }
+            else Export(Body,Src,Dest);
+        }
         R.Texels=std::move(Sheet.Texels);
-        if (!ExportPath.empty()) Export(Body,Src,ExportPath/"36");
         Body.Panels().Reset();
         if (Body.Panels().RaisedHood() || Body.Panels().LiveRevision(0)) throw std::runtime_error("repair");
     });
@@ -117,9 +129,43 @@ double Compare(const Readout& Base,const Readout& R)
     return 10.*Max;
 }
 
+// Replay a fresh impact up to each sample. Refresh, BuildLive and Reset
+// stay at the end, so a measurement cannot affect subsequent motion.
+int Timeline(const fs::path& Src,const fs::path& Out)
+{
+    const auto Mesh=DebrisFixture::Mesh(Src/"torp_1.p35");
+    Surface Road;
+    Road.Samples=PosadkaPanels::SampleSkin(Mesh);
+    const Ridge Post{89.,37.5,4.};
+    std::cout<<"angle_deg,post_cm,width_cm,case,side,tilt,hz,tick,time_ms,queries,hits,inside,gap_mm,pitch,mask\n"
+             <<std::setprecision(10);
+    for (int Side:{1,-1}) for (std::string_view Mode:{"still","slow","back","fast"})
+    for (int Tick=1;Tick<=12;++Tick)
+    {
+        Readout Ref;
+        for (int Hz:{120,60,30})
+        {
+            if ((Tick*Hz)%120) continue;
+            const auto Where=Hz==120 && !Out.empty() ?
+                Out/(std::string(Mode)+"-"+std::to_string(Side)):fs::path{};
+            const auto R=Drive(Road,Mesh,Src,Side,0,Post,Mode,Hz,Where,Tick,true);
+            if (Hz==120) Ref=R;
+            else if (Compare(Ref,R)!=0. || R.Queries!=Ref.Queries || R.Hits!=Ref.Hits ||
+                     R.Gap!=Ref.Gap || R.Inside!=Ref.Inside) throw std::runtime_error("timeline mismatch");
+            std::cout<<Post.Degrees<<','<<-Post.Offset*Side<<','<<Post.Width<<','<<Mode<<','<<Side
+                     <<",0,"<<Hz<<','<<Tick<<','<<1000.*Tick/120.<<','<<R.Queries<<','<<R.Hits<<','
+                     <<R.Inside<<',';
+            if (R.Gap<1.e5) std::cout<<R.Gap;
+            std::cout<<','<<R.Deg<<','<<R.Mask<<std::endl;
+        }
+    }
+    return 0;
+}
+
 int Check(int argc,char** argv)
 {
     const fs::path Src=argv[1],Out=argc>4 ? argv[4]:"";
+    if (std::string_view(argv[2])=="timeline") return Timeline(Src,Out);
     const bool Original=std::string_view(argv[2])=="baseline";
     const auto Mesh=DebrisFixture::Mesh(Src/"torp_1.p35");
     Surface Road;

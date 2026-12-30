@@ -61,6 +61,7 @@ if __name__ == "__main__":
     group.add_argument("--tyres", action="store_true")
     group.add_argument("--hood", type=Path, help="Path to the torp coachwork export")
     poses = parser.add_mutually_exclusive_group()
+    poses.add_argument("--timeline", action="store_true", help="Record the raised hood at each of the next twelve physics ticks")
     poses.add_argument("--slide", action="store_true", help="Sustained contact against a finite raised post")
     poses.add_argument("--retry", action="store_true", help="Second-pass contacts at 86 to 89 degrees")
     poses.add_argument("--glance", action="store_true", help="Run thin posts at 81 to 88 degrees")
@@ -68,8 +69,8 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", action="store_true", help="Record pre-fix hood contact")
     parser.add_argument("--export", type=Path, help="Output directory for hood comparison")
     options = parser.parse_args()
-    if (options.baseline or options.export or options.ridge or options.glance or options.retry or options.slide) and not options.hood:
-        parser.error("--baseline, --ridge, --glance, --retry, --slide and --export require --hood")
+    if (options.baseline or options.export or options.ridge or options.glance or options.retry or options.slide or options.timeline) and not options.hood:
+        parser.error("--baseline, --ridge, --glance, --retry, --timeline, --slide and --export require --hood")
     with tempfile.TemporaryDirectory() as folder:
         src = Path(folder)/"sweep.cpp"
         src.write_text(fixture(options.tyres, options.hood), encoding="utf-8")
@@ -82,7 +83,11 @@ if __name__ == "__main__":
             args = [str(options.hood), "baseline" if options.baseline else "check"]
             if options.ridge:
                 args.append("--ridge")
-            if options.slide:
+            if options.timeline:
+                if options.baseline:
+                    parser.error("--timeline does not take --baseline")
+                args[1] = "timeline"
+            if options.slide or options.timeline:
                 args.append("--slide")
             if options.retry:
                 args.append("--retry")
