@@ -29,7 +29,10 @@ inline const char* Task(const Campaign& C)
     case Stop::Projector: return "Царёв   ·   Взять запись у киномеханика в ДК";
     case Stop::Parts: return "Утюг   ·   Сверить заказ в автозапчастях";
     case Stop::Shop: return C.Film ? "«Кубена»   ·   Сверь время с чеком Каспера" : "«Кубена»   ·   Покажи Касперу заказ";
-    case Stop::Station: return C.Lead==Hero::Tsarev ? "К вокзалу на 6–30 км/ч   ·   Утюг снимает" :
+    case Stop::Station:
+        if (C.SecondPass) return C.Lead==Hero::Tsarev ? "Вокзал   ·   6–30 км/ч   ·   Утюг готов" :
+            "Вокзал   ·   6–30 км/ч   ·   Царёв готов";
+        return C.Lead==Hero::Tsarev ? "К вокзалу на 6–30 км/ч   ·   Утюг снимает" :
         "К вокзалу на 6–30 км/ч   ·   Царёв снимает";
     case Stop::Paint: return "Номер смазан   ·   Проверь адрес малярки";
     case Stop::Square: return C.Negative ? "Площадь   ·   Оригинал у нас" :
@@ -93,7 +96,7 @@ inline Scene Dialogue(const Campaign& C)
                                          : "Такси с вашим номером. В 00:35 к вокзалу."}}};
     case Stop::Paint:
         return {{{Wheel,Name(C.StationDriver),C.StationDriver==Hero::Tsarev ?
-                    "Поздно встал. Хоть номер видно?" : "Дёрнуло тебя? Что там на снимке?"},
+                    "Хоть одну цифру можно разобрать?" : "Что-нибудь на снимке осталось?"},
                  {Rear,Name(Photographer),Photographer==Hero::Tsarev ?
                     "Номер плывёт. На рамке адрес малярки." : "Только наклейка малярки вышла резко."},
                  {Driver,Me,Tsarev ? "Маляр сохранил фото. На такси наш номер."
