@@ -1,5 +1,6 @@
 #pragma once
 #include "PosadkaPastime.h"
+#include "PosadkaExpression.h"
 #include "PosadkaDuoPose.h"
 #include "PosadkaWalkTalk.h"
 #include "PosadkaProof.h"
@@ -88,13 +89,14 @@ struct UPosadkaHero
         float Weight=0,MomentTime=0,TalkTime=-1,TalkYaw=0,TalkPitch=0;
         float Seconds=0,Phase=0,Movement=0,Run=0,Air=0,FloorGapCm=0;
         PosadkaDuoPose::State Duo;
+        PosadkaFace::Cue Line;
     } Current,*Pose=&Current;
     bool bPartner=false,Seen=false;
     bool Ready() const{return true;}
     bool IsVisible() const{return Seen;}
     void SetVisibility(bool Show,bool){Seen=Show;}
     void UpdatePose(float,float,bool){}
-    void PerformMoment(int,bool,float);
+    void PerformMoment(int,bool,float,const PosadkaReunion::Moment*);
     void LookAtPartner(float,float,float);
     void Advance(float,float,float,bool,const FVector&,float);
     int ActiveBeat() const{return Pose->bActing ? Pose->Moment:-1;}
@@ -127,7 +129,7 @@ struct APosadkaWalker:Actor
     bool RestingOnGround() const{return bWaiting && Ground;}
     void CallPartner(){Follow=!Follow;}
     bool Follows() const{return Follow;}
-    void PlayMoment(int,bool,float,APosadkaWalker*,float=0);
+    void PlayMoment(int,bool,float,APosadkaWalker*,float=0,const PosadkaReunion::Moment* =nullptr);
     void LookAtPartner(const APosadkaWalker&,float);
 };
 struct Controller

@@ -1,0 +1,123 @@
+// c++ -std=c++20 -O2 Tests/LipMotion.cpp -o Saved/LipMotion
+// Saved/LipMotion Data/runtime/utug.rig Content/PosadkaData/runtime/hero.rig
+#include "../Source/Posadka35/PosadkaDelivery.h"
+#include "../Source/Posadka35/PosadkaPortrait.h"
+#include "../Source/Posadka35/PosadkaUtug.h"
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+
+namespace
+{
+using namespace PosadkaRig;
+using PosadkaFace::Cue;
+#define CHECK(x) do {if (!(x)) throw std::runtime_error("LipMotion.cpp "+std::to_string(__LINE__)+" " #x); } while(false)
+
+// Head-local centimetres. Compare each triangle with its own bind-pose
+// orientation, including the inner lip and the independent dental section.
+struct Surface
+{
+    const Section& source;
+    std::vector<Vec> points,reference;
+    Vec area(size_t start) const
+    {
+        const auto& ids=source.Index;
+        const Vec origin=points[ids[start]]*(-1.f);
+        return PosadkaPortrait::Cross(points[ids[start+1]]+origin,points[ids[start+2]]+origin);
+    }
+    explicit Surface(const Section& section):source(section)
+    {
+        for (const auto& v:source.Rest) points.push_back(v.P.UE(100));
+        for (size_t i=0;i<source.Index.size();i+=3)
+        {
+            const auto n=area(i);
+            CHECK(n.Size2()>0);
+            reference.push_back(n*(1.f/n.Size2()));
+        }
+    }
+    float sample(const Section& posed,bool utug,Cue c,const float* bones)
+    {
+        for (size_t i=0;i<points.size();++i)
+        {
+            points[i]=posed.Rest[i].P.UE(100);
+            PosadkaFirst::Mouth(utug,{c.Jaw,c.Round},bones,source.Rest[i],points[i]);
+        }
+        float ratio=1;
+        for (size_t i=0;i<reference.size();++i)
+        {
+            const float projected=area(i*3).Dot(reference[i]);
+            if (!(projected>.04f)) std::fprintf(stderr,"triangle=%zu face=%d ratio=%g jaw=%g round=%g smile=%g tension=%g\n",i,int(bones!=nullptr),projected,c.Jaw,c.Round,c.Smile,c.Tension);
+            CHECK(projected>.04f);
+            ratio=std::min(ratio,projected);
+        }
+        return ratio;
+    }
+};
+
+void check(const char* path,bool utug)
+{
+    std::ifstream input(path,std::ios::binary);
+    const std::vector<uint8_t> data{std::istreambuf_iterator<char>(input),{}};
+    Model model;
+    CHECK(model.Load(data.data(),data.size()) && PosadkaUtug::IsWitness(model)==utug);
+    if (!utug) CHECK(PosadkaPortrait::Fit(model));
+    Surface face(model.Parts[Face]),teeth(model.Parts[Teeth]);
+    auto posed=face.source;
+    PosadkaFace::Patch patch;
+    patch.Prepare(face.source,utug);
+    float bones[25*12];
+    for (int i=0;i<25;++i) std::copy_n(Identity.M,12,bones+i*12);
+    const auto run=[&](const char* scene,auto play)
+    {
+        int speech=0,mixed=0;
+        float skin=1,dental=1,maxGap=0;
+        play([&](Cue c)
+        {
+            patch.Apply(posed,c.Smile,c.Tension);
+            skin=std::min(skin,face.sample(posed,utug,c,bones));
+            dental=std::min(dental,teeth.sample(teeth.source,utug,c,nullptr));
+            // Two opposing points at the middle of the lip seam in P35H.
+            const float gap=10.f*(face.points.at(1621).Z-face.points.at(2254).Z);
+            if (c.Jaw==0) CHECK(gap>=0 && gap<.8f);
+            else
+            {
+                ++speech;
+                if (c.Smile>.05f || c.Tension>.05f) ++mixed;
+                if (c.Jaw>=.8f) CHECK(gap>4.5f);
+                maxGap=std::max(maxGap,gap);
+            }
+        });
+        CHECK(speech>0 && mixed>0 && maxGap>4.5f);
+        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f\n",utug?"utug":"tsarev",scene,speech,mixed,skin,dental,maxGap);
+    };
+    for (bool encore:{false,true})
+        run(encore?"encore":"prologue",[&](auto frame)
+        {
+            for (int i=0;i<=(encore?16:12)*30;++i) frame(PosadkaFace::Recording(utug,encore,i/30.f));
+        });
+    run("vowels",[&](auto frame)
+    {
+        for (float smile:{0.f,.5f,1.f})
+        for (float tension:{0.f,.5f,1.f})
+        {
+            frame(Cue{smile,tension});
+            for (const auto* text:{"а","у","о","и","е"})
+            {
+                Cue c{smile,tension};
+                PosadkaFace::Say(c,text,.21f,4.f);
+                CHECK(c.Jaw>.3f);
+                frame(c);
+            }
+        }
+    });
+}
+}
+
+int main(int argc,char** argv)
+{
+    CHECK(argc==3);
+    std::puts("actor,scene,speech_frames,expressive_frames,min_face_projection,min_teeth_projection,max_seam_mm");
+    check(argv[1],true);
+    check(argv[2],false);
+}

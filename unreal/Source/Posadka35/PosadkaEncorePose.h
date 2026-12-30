@@ -87,14 +87,4 @@ inline PosadkaFirst::Diction Speech(bool Utug,float T)
     };
     return Utug ? Sample(B):Sample(A);
 }
-
-inline void Mouth(bool Utug,float T,PosadkaFirst::Diction D,const float* Bones,const PosadkaRig::Vertex& V,PosadkaRig::Vec& P)
-{
-    PosadkaFirst::Mouth(Utug,D,Bones,V,P);
-    if (!Utug || V.P.Z<.08f || V.P.Y<1.54f || V.P.Y>1.617f) return;
-    const float X=std::abs(V.P.X);
-    const float Grin=Window(T,3.2f,3.66f,5.64f,6.5f)+Window(T,11.25f,12.3f,13.74f,14.64f);
-    const float W=Grin*Window(X,.008f,.029f,.034f,.056f)*Window(V.P.Y,1.54f,1.566f,1.585f,1.617f);
-    P=P+Get(Bones,4).Rotate({V.P.X>0 ? W*.11f:-W*.11f,W*.24f,-W*.05f}).UE();
-}
 }

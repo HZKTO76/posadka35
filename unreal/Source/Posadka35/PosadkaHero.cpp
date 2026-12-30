@@ -1,5 +1,6 @@
 #include "PosadkaHero.h"
 #include "PosadkaPhoneClose.h"
+#include "PosadkaDelivery.h"
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaFirstPose.h"
@@ -122,13 +123,16 @@ struct FPosadkaHeroPose
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
     bool bActing=false,bRecording=false,bEncore=false;
     float KeyHold=0.f;
-    PosadkaRig::Streams Dynamic[4];
+    PosadkaRig::Streams Dynamic[4],Brows,Teeth;
+    PosadkaRig::Section Expression,BrowHair;
+    PosadkaFace::Patch Cheeks;
+    PosadkaFace::Cue Line,Previous;
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
-    bool bSeated=false;
-    PosadkaPassenger::Frame Grip{};
+    bool bSeated=false,bWasClose=false;
+    PosadkaPassenger::Frame Grip{},PreviousGrip{};
     int32 RequestedOutfit=-1;
     int32 Layers=PosadkaRig::Glasses;
 };
@@ -136,7 +140,7 @@ struct FPosadkaHeroPose
 bool UPosadkaHero::Ready() const
 {
     return Pose.IsValid() && Pose->Avatar.IsValid() && IsValid(Head) && IsValid(Skin) &&
-        Skin->GetNumSections()==PosadkaRig::Lashes && Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes;
+        Skin->GetNumSections()==PosadkaRig::Lashes && Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes+int32(!Pose->BrowHair.Rest.empty());
 }
 
 bool UPosadkaHero::HasRole(bool bUtug) const
@@ -222,9 +226,13 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             Mesh->ClearAllMeshSections();
         }
     }
+    if (!bPassenger && bPartner!=bRequested) S.Line={};
     bPartner=bRequested;
     S.Layers=Layers;
     S.Avatar=Avatar;
+    S.Expression=Avatar->Parts[PosadkaRig::Face];
+    S.Cheeks.Prepare(S.Expression,bPartner);
+    S.Previous={};
     for (int32 I=0;I<S.Layers;++I)
     {
         const bool Rigid=I>=PosadkaRig::Lashes;
@@ -281,10 +289,16 @@ bool UPosadkaHero::SetPartner(bool bEnabled)
     return IsValid(Skin) && IsValid(Head) && RebuildAvatar(bEnabled);
 }
 
-void UPosadkaHero::PerformMoment(int Beat,bool First,float Seconds)
+void UPosadkaHero::Converse(const PosadkaFace::Cue& Line)
+{
+    if (Ready() && !Pose->bActing && !Pose->bSeated) Pose->Line=Line;
+}
+
+void UPosadkaHero::PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot)
 {
     if (!Ready() || Pose->bSeated) return;
     Pose->bActing=Beat>=0;
+    Pose->Line=Pose->bActing && Shot ? PosadkaFace::Exchange(*Shot,First,bPartner):PosadkaFace::Cue{};
     if (!Pose->bActing) return;
     Pose->TalkTime=-1.f;
     Pose->Moment=Beat;
@@ -326,10 +340,11 @@ void UPosadkaHero::SeatPassenger(bool bUtug)
     SetRelativeLocation(FVector(-30,36,24.5));
 }
 
-bool UPosadkaHero::Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds)
+bool UPosadkaHero::Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds,const PosadkaFace::Cue* Line)
 {
     if (!bPassenger || !Pose.IsValid() || !Pose->bSeated || !IsValid(Head) || !IsValid(Skin)) return false;
     Pose->Grip=Grip;
+    Pose->Line=Line ? *Line:PosadkaFace::Cue{};
     Pose->Seconds=Seconds;
     if (!HasRole(bUtug) || Pose->RequestedOutfit!=Pose->Data->Chosen[bUtug])
         return RebuildAvatar(bUtug) && HasRole(bUtug);
@@ -337,9 +352,10 @@ bool UPosadkaHero::Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,flo
     return true;
 }
 
-void UPosadkaHero::Drive(float DeltaSeconds,float Steer)
+void UPosadkaHero::Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line)
 {
     if (!Ready()) return;
+    Pose->Line=Line ? *Line:PosadkaFace::Cue{};
     Pose->Seconds=FMath::Fmod(Pose->Seconds+DeltaSeconds,2512.f);
     UpdatePose(0,FMath::Clamp(Steer,-1.f,1.f),false);
 }
@@ -396,12 +412,16 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     }
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const float Closed=S.bEncore
+    const auto Face=S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
+    if (S.bSeated && !(bPassenger && S.Grip.Close))
+        PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
+    const float Blink=S.bEncore
         ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
         : S.bRecording
         ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
         : Layer.Closed;
-    const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
+    const float Closed=Face.Lids(Blink);
+    const bool bTurn=bCreate || (bPassenger && S.Grip!=S.PreviousGrip) || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     if (!S.bRecording) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
@@ -410,7 +430,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         S.Dynamic[3].Send(Head,1,Sections[PosadkaRig::Eyes],Matrices,0,bCreate);
         FMemory::Memcpy(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes));
     }
-    if (!bBlink && !bTurn) return;
+    if (!bBlink && !bTurn && Face==S.Previous) return;
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     if (!S.bRecording) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
@@ -453,29 +473,45 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             EncoreCape->SetRelativeLocationAndRotation(FVector(CP.X,CP.Y,CP.Z),Tilt.ToQuat());
         }
     }
-    if (S.bEncore)
+    // Не меняем общую голову, даже если водитель и актёр в боксе
+    // используют один P35H. Артикуляция читает исходную линию губ.
+    S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension);
+    const auto& Bind=Sections[PosadkaRig::Face];
+    const auto Skull=PosadkaFirst::Get(Matrices,4);
+    const bool bClose=bPassenger && S.Grip.Close;
+    const auto ShapeBrow=[&](const auto& V,auto& P)
     {
-        const auto Diction=PosadkaEncore::Speech(bPartner,S.Seconds);
-        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
-            [&](const auto& V,auto& P){ PosadkaEncore::Mouth(bPartner,S.Seconds,Diction,Matrices,V,P); });
-    }
-    else if (S.bRecording)
-    {
-        const auto Diction=PosadkaFirst::Speech(bPartner,S.Seconds);
-        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
-            [&](const auto& V,auto& P){ PosadkaFirst::Mouth(bPartner,Diction,Matrices,V,P); });
-    }
-    else if (bPassenger && S.Grip.Close)
-        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
-            [&](const auto& V,auto& P){ PosadkaPassenger::Brow(Avatar,V,P); });
-    else S.Dynamic[1].Send(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate);
+        if (bClose) PosadkaPassenger::Brow(Avatar,V,P);
+        else PosadkaFace::Brow(V,P,Face.Brow,bPartner);
+    };
+    S.Dynamic[1].SendShaped(Skin,1,S.Expression,Matrices,Closed,bCreate,
+        [&](const auto& V,auto& P)
+        {
+            const auto& Reference=Bind.Rest[&V-S.Expression.Rest.data()];
+            PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},Matrices,Reference,P);
+            PosadkaRig::Vec Delta{};
+            ShapeBrow(Reference,Delta);
+            if (Delta.Size2()>0) P=P+Skull.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
+        });
     if (bBlink) S.Dynamic[2].Send(Head,0,Sections[PosadkaRig::Lashes],nullptr,Closed,bCreate);
+    const int32 BrowSlot=S.Layers-PosadkaRig::Lashes;
     if (bCreate)
     {
-        for (int32 I=PosadkaRig::Hair;I<S.Layers;++I)
-        {
-            PosadkaRig::Streams Static;
-            Static.Send(Head,I-PosadkaRig::Lashes,Sections[I],nullptr,0,true);
-        }
+        // Не обновляем всю причёску при движении бровей.
+        PosadkaRig::Streams Static;
+        auto Hair=Sections[PosadkaRig::Hair];
+        S.BrowHair=PosadkaFace::SplitBrow(Hair,bPartner);
+        Static.Send(Head,PosadkaRig::Hair-PosadkaRig::Lashes,Hair,nullptr,0,true);
+        if (!S.BrowHair.Rest.empty()) Head->SetMaterial(BrowSlot,Head->GetMaterial(PosadkaRig::Hair-PosadkaRig::Lashes));
+        if (S.Layers>PosadkaRig::Glasses)
+            Static.Send(Head,PosadkaRig::Glasses-PosadkaRig::Lashes,Sections[PosadkaRig::Glasses],nullptr,0,true);
     }
+    if (!S.BrowHair.Rest.empty() && (bCreate || Face.Brow!=S.Previous.Brow || bClose!=S.bWasClose))
+        S.Brows.SendShaped(Head,BrowSlot,S.BrowHair,nullptr,0,bCreate,ShapeBrow);
+    if (bCreate || Face.Jaw!=S.Previous.Jaw || Face.Round!=S.Previous.Round)
+        S.Teeth.SendShaped(Head,PosadkaRig::Teeth-PosadkaRig::Lashes,Sections[PosadkaRig::Teeth],nullptr,0,bCreate,
+            [&](const auto& V,auto& P){PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},nullptr,V,P);});
+    S.PreviousGrip=S.Grip;
+    S.Previous=Face;
+    S.bWasClose=bClose;
 }

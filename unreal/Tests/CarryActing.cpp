@@ -109,11 +109,11 @@ void Same(const Buffer& A,const Buffer& B)
     assert(A.size()==B.size() && !std::memcmp(A.data(),B.data(),sizeof(A[0])*A.size()));
 }
 
-void CheckSmile(const Section& Original)
+void CheckSmile(const Section& Original,bool Witness)
 {
     auto FacePart=Original;
     Acting::Smile Patch;
-    Patch.Prepare(FacePart);
+    Patch.Prepare(FacePart,Witness);
     const auto Area=[](const Section& S,size_t K)
     {
         const auto P=[&](size_t I){return S.Rest[S.Index[K+I]].P;};
@@ -127,6 +127,8 @@ void CheckSmile(const Section& Original)
         for (size_t J=0;J<Original.Rest.size();++J)
         {
             const auto& V=FacePart.Rest[J];
+            if (Witness && std::abs(V.P.X)<=.020f)
+                assert(!std::memcmp(&V,&Original.Rest[J],sizeof(V)));
             assert(std::abs(V.N.Dot(V.T))<.0011f && std::abs(V.N.Size2()-1.f)<.0011f);
         }
         for (size_t J=0;J<Original.Index.size();J+=3)
@@ -143,7 +145,22 @@ void Run(int Hz)
 {
     Actor U(true),K(false);
     const auto Rest=U.Cast.Model.Parts[Face];
-    if (Hz==30) CheckSmile(Rest);
+    const auto FriendRest=K.Cast.Model.Parts[Face];
+    if (Hz==30)
+    {
+        CheckSmile(Rest,true);
+        CheckSmile(FriendRest,false);
+        // Guard against uncorrected portrait vertices and double neutralisation.
+        TArray<uint8> Data;
+        Model Base;
+        assert(FFileHelper::LoadFileToArray(Data,"utug.rig") && Base.Load(Data.GetData(),Data.Num()));
+        PosadkaFace::Patch Neutral;
+        auto& Raw=Base.Parts[Face];
+        Neutral.Prepare(Raw,true);
+        assert(Neutral.Apply(Raw,0,0));
+        Same(Raw.Rest,Rest.Rest);
+        Same(Raw.Blink,Rest.Blink);
+    }
     const auto Start=U.Mesh.vertices[Body];
     const auto FriendBody=K.Mesh.vertices[Body];
     U.Show(PosadkaCarry::WalkEnd);
@@ -167,11 +184,23 @@ void Run(int Hz)
         for (size_t I=0;I<Rest.Rest.size();++I)
             Peak=std::max(Peak,std::abs(U.Cast.Model.Parts[Face].Rest[I].P.Y-Rest.Rest[I].P.Y)*1000.f);
         if (T>=8.56f && T<=9.33f) assert(Peak>2.6f && Peak<3.6f);
+        float Reply=0;
+        for (size_t I=0;I<FriendRest.Rest.size();++I)
+            Reply=std::max(Reply,(K.Cast.Model.Parts[Face].Rest[I].P.Y-FriendRest.Rest[I].P.Y)*1000.f);
+        if (T<8.59f || T>=10.39f) assert(Reply==0);
+        if (T>=9.09f && T<=9.52f) assert(Reply>1.15f && Reply<1.51f && DeltaK>13);
         std::cout<<Hz<<','<<Tick<<','<<T<<','<<DeltaU<<','<<DeltaK<<','<<U.Cast.Closed
-                 <<','<<K.Cast.Closed<<','<<Peak<<'\n';
+                 <<','<<K.Cast.Closed<<','<<Peak<<','<<Reply<<'\n';
     }
     assert(U.Mesh.bodyUpdates==Changes && K.Mesh.bodyUpdates==0);
     Same(U.Cast.Model.Parts[Face].Rest,Rest.Rest);
+    Same(K.Cast.Model.Parts[Face].Rest,FriendRest.Rest);
+    K.Show(9.18f);
+    const auto Answer=K.Mesh.vertices[Face];
+    K.Show(0);
+    Same(K.Cast.Model.Parts[Face].Rest,FriendRest.Rest);
+    K.Show(9.18f);
+    Same(K.Mesh.vertices[Face],Answer);
     // A replay during the response must rebuild the initial crouch on the same actor.
     U.Show(8.96f);
     const auto Live=U.Mesh.vertices;
@@ -199,7 +228,7 @@ int main(int argc,char** argv)
             A.Save(fs::path(argv[2])/"after",Time,false);
         }
     }
-    std::cout<<"hz,frame,time,utug_toward_deg,kasper_toward_deg,utug_lids,kasper_lids,smile_mm\n"
+    std::cout<<"hz,frame,time,utug_toward_deg,kasper_toward_deg,utug_lids,kasper_lids,smile_mm,kasper_smile_mm\n"
              <<std::setprecision(8);
     for (int Hz:{30,60,120}) Run(Hz);
 }

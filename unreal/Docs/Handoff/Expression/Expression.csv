@@ -1,0 +1,7 @@
+hz,driver,actor_frames,articulated,partner_glance,tension,tsarev_closed_frames,utug_closed_frames
+30,tsarev,12720,2641,874,2860,4,5
+30,utug,12720,2601,874,2860,4,5
+60,tsarev,25440,5274,1729,5746,9,9
+60,utug,25440,5200,1729,5746,9,9
+120,tsarev,50880,10558,3458,11486,17,19
+120,utug,50880,10418,3458,11486,17,19

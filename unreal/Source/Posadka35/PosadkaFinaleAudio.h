@@ -1,7 +1,7 @@
 // Звуковой монтаж эпилога. Все источники — собственные шумы и отклики
 // материалов. Абсолютное время сэмпла позволяет начать с любого плана.
 #pragma once
-#include "PosadkaFinale.h"
+#include "PosadkaRescue.h"
 #include "PosadkaMaster.h"
 #include <algorithm>
 #include <cmath>
@@ -14,6 +14,7 @@ class FinaleTrack
     using Ending=PosadkaStory::Ending;
     using Campaign=PosadkaStory::Campaign;
     Ending Version=Ending::Pending;
+    bool CutMix=false;
     int First=0,Cursor=0,Last=0;
 
     struct Stereo
@@ -137,6 +138,45 @@ class FinaleTrack
         S.Put(.096*Knock(T-25.47,4.3),.21);
     }
 
+    // Каспер убирает из эфира канал Грома. Уличный фон остаётся
+    // непрерывным. Микрофон на стойке подключён к соседнему каналу.
+    static void Mixer(Stereo& S,double T)
+    {
+        if (T<=8. || T>=19.) return;
+        // Далёкий перегруженный рупор и наводка от сетевого блока.
+        // По мере движения ползунка старый канал уходит в ноль.
+        const double Travel=PosadkaStory::Rescue::Slide(T);
+        if (Travel<1.)
+        {
+            const double Level=Fade((T-8.)/.35)*(1.-Travel)*(1.-Travel);
+            const double Flutter=.78+.29*Grain(T,6.,4347)+.19*Grain(T,19.,4348);
+            const double Buzz=.022*Wave(T*100.)+.014*Wave(T*200.)+.01*Wave(T*300.);
+            S.Put(Level*(Buzz+Flutter*(.116*Grain(T,772.,7264)+.055*Grain(T,2240.,9301))),-.24);
+            S.Put(Level*.027*Grain(T-.036,772.,7264),.68);
+        }
+        // Палец касается колпачка, ползунок шуршит в пазу, затем
+        // останавливается у края. Треск контакта слышен только в движении.
+        if (T>13.14 && T<14.14)
+        {
+            S.Put(.17*Knock(T-13.14,3.6)+.31*Knock(T-13.66,4.2),.32);
+            const double Drag=4.*Travel*(1.-Travel);
+            const double Dirt=std::max(0.,Grain(T,83.,3101));
+            S.Put(Drag*(.058*Grain(T,1278.,935)+(.075+.16*Dirt)*Grain(T,9550.,6021)),.37);
+        }
+        // Слабое шипение открытой линии, подвижка стойки, затем пара
+        // несинхронных хлопков из первого ряда в ответ на строчку Царёва.
+        const double Live=Window(T,13.78,19.,.29);
+        S.Put(Live*(.021*Grain(T,11752.,491)+.028*Grain(T,518.,1141)),.08);
+        S.Put(.13*Knock(T-14.07,1.42)+.058*Knock(T-14.14,1.97),.12);
+        for (int I:{0,1})
+        {
+            const double U=T-(I ? 18.29:18.12);
+            if (U<=0. || U>=.17) continue;
+            const double Air=.16*Grain(U,2570.,930+I)+.18*Grain(U,9820.,511+I);
+            S.Put(Fade(U/.001)*Fade((.17-U)/.06)*std::exp(-41.*U)*Air,I ? -.63:.45);
+        }
+    }
+
     static void Collision(Stereo& S,double T,bool Van)
     {
         if (T<Impact)
@@ -206,11 +246,12 @@ public:
     bool Restart(const Campaign& C,int Pending) const
     {
         const int Now=At(C.Time);
-        return Version!=C.Final || Now<Last || std::abs(Cursor-Pending-Now)>Rate/10;
+        return Version!=C.Final || CutMix!=PosadkaStory::Rescue::Mixer(C) || Now<Last || std::abs(Cursor-Pending-Now)>Rate/10;
     }
     void Start(const Campaign& C)
     {
         Version=C.Final;
+        CutMix=PosadkaStory::Rescue::Mixer(C);
         Cursor=First=Last=At(C.Time);
     }
     // Только в обычной премьере. Вмешательство Каспера, гибель друга
@@ -234,6 +275,7 @@ public:
             Stereo S=Yard(T);
             if (Trouble) Collision(S,T,Version==Ending::UtyugAlone);
             else Gathering(S,T,Version==Ending::SecondTake);
+            if (CutMix) Mixer(S,T);
             const double Gain=Fade((Cursor-First)/(.006*Rate))*Fade((C.Duration()-T)/.51);
             Output[2*I]=PCM(S.L*Gain);
             Output[2*I+1]=PCM(S.R*Gain);

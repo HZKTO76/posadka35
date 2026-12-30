@@ -106,8 +106,8 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
         return;
     }
     if (IsValid(Walker)) Walker->PlayMoment(Shot.Beat,true,float(Shot.Seconds),
-        Shot.Pair ? Companion:nullptr,float(Shot.Entry));
-    if (IsValid(Companion)) Companion->PlayMoment(Shot.Pair ? Shot.Beat:-1,false,float(Shot.Seconds),nullptr);
+        Shot.Pair ? Companion:nullptr,float(Shot.Entry),&Shot);
+    if (IsValid(Companion)) Companion->PlayMoment(Shot.Pair ? Shot.Beat:-1,false,float(Shot.Seconds),nullptr,0.f,&Shot);
     if (Shot.Pair && IsValid(Walker) && IsValid(Companion))
     {
         Walker->LookAtPartner(*Companion,float(Shot.Seconds));
@@ -126,7 +126,7 @@ void APosadkaWalker::LookAtPartner(const APosadkaWalker& Other,float Seconds)
         Hero->LookAtPartner(Seconds,float(std::atan2(Right,Ahead)),float(std::atan2(Delta.Z,Distance)));
 }
 
-void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry)
+void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry,const PosadkaReunion::Moment* Shot)
 {
     MomentBeat=First ? Beat:-1;
     MomentTime=Other ? Seconds:float(3.*Seconds/PosadkaReunion::SoloSeconds(Beat,Entry));
@@ -136,7 +136,7 @@ void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker
         if (HasHero()) Hero->SetVisibility(bWaiting || bThirdPerson,true);
         bMomentVisible=false;
     }
-    if (HasHero()) Hero->PerformMoment(Beat,First,Seconds+Entry);
+    if (HasHero()) Hero->PerformMoment(Beat,First,Seconds+Entry,Shot);
 }
 
 bool APosadkaWalker::MomentCamera(FMinimalViewInfo& Out)

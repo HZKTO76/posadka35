@@ -1,0 +1,7 @@
+actor,scene,speech_frames,expressive_frames,min_face_projection,min_teeth_projection,max_seam_mm
+utug,prologue,53,50,0.5993,0.2493,7.340
+utug,encore,156,133,0.6021,0.3177,6.494
+utug,vowels,45,40,0.4775,0.3058,6.802
+tsarev,prologue,280,63,0.1604,0.7052,5.589
+tsarev,encore,272,82,0.2199,0.7497,5.189
+tsarev,vowels,45,40,0.1968,0.7279,5.417

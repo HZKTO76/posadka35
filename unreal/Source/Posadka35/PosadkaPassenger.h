@@ -17,6 +17,7 @@ struct Frame
     float HeadPitch,HeadYaw;
     float Glance=0;
     bool Close=false;
+    bool operator==(const Frame&) const=default;
 };
 
 inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,float Turn=0.f)

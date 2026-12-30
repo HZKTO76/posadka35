@@ -11,6 +11,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaHero.h"
+#include "PosadkaDelivery.h"
 
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
@@ -606,8 +607,12 @@ void APosadkaCar::Tick(float DeltaSeconds)
     // За кадр возможно несколько подшагов. Меши обновляем только по итоговой позе.
     if (Redraw) UpdateDamage();
     SetActorLocationAndRotation(Position, RoadRotation());
+    PosadkaFace::Cue DriverFace;
     if (const auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>())
     {
+        if (Mode->bStory && Mode->Story.Mode==PosadkaStory::Phase::Brake)
+            DriverFace=PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false);
+        else if (Mode->bStory) DriverFace=PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
         const auto& Catalog=Mode->VehicleMenu();
         StepRide(Catalog,Catalog.Ride,DeltaSeconds,0,false,&Drive);
     }
@@ -636,7 +641,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     DrawTread();
     SyncWheelLinks();
     TurnWheel(Drive.Steer);
-    Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62));
+    Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62),&DriverFace);
     UpdateMotor();
     const float SpeedBlend = FMath::Clamp(GetSpeedKmh() / 165.0f, 0.0f, 1.0f);
     ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, 73.0f + 9.0f * SpeedBlend, DeltaSeconds, 4.0f));

@@ -5,6 +5,7 @@
 #include "GameFramework/Character.h"
 #include "PosadkaFollow.h"
 #include "PosadkaWalker.generated.h"
+namespace PosadkaReunion { struct Moment; }
 
 class APosadkaCar;
 class APlayerController;
@@ -38,7 +39,7 @@ public:
     bool PathBlocked() const { return bWaiting && Route.WaitingForPath(); }
     bool RestingOnGround() const {return bWaiting && Supported();}
     void LookAtPartner(const APosadkaWalker& Other,float Seconds);
-    void PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry=0.f);
+    void PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry=0.f,const PosadkaReunion::Moment* Shot=nullptr);
     bool ToggleView();
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;

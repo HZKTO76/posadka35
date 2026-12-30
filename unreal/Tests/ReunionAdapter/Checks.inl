@@ -50,7 +50,19 @@ int main()
             }
             else
             {
-                if (Reason==3) for (int I=0;I<4*Hz;++I) M.TickReunion(Dt,false);
+                if (Reason==3)
+                {
+                    int Talk[2]{};
+                    for (int I=0;I<4*Hz;++I)
+                    {
+                        M.TickReunion(Dt,false);
+                        const auto& Opening=M.B.Model.Current.Line;
+                        const auto& Answer=M.A.Model.Current.Line;
+                        assert((Shot.Reply() ? Opening:Answer).Jaw==0.f);
+                        if ((Shot.Reply() ? Answer:Opening).Jaw>0.f) ++Talk[Shot.Reply()];
+                    }
+                    assert(Talk[0]>Hz/4 && Talk[1]>Hz/6);
+                }
                 const int Looks=M.A.Model.Looks;
                 assert(Looks==(Reason==3 ? 4*Hz+1:1) && M.B.Model.Looks==Looks);
                 switch (Reason)
@@ -74,6 +86,7 @@ int main()
                 M.TickReunion(Dt,false);
                 assert(M.A.Model.Looks==Looks && M.B.Model.Looks==Looks);
             }
+            assert(M.A.Model.Current.Line==PosadkaFace::Cue{} && M.B.Model.Current.Line==PosadkaFace::Cue{});
             assert(!Shot.Active() && !M.B.MomentCamera(Camera) && M.B.Hero->ActiveBeat()<0);
             assert(M.B.Hero->Seen==(Reason==17) && M.User.Pawn==M.Walker);
             assert(M.A.Here.X==0 && M.B.Here.X==232);

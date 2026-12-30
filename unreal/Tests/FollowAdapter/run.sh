@@ -9,7 +9,7 @@ mkdir -p "$out"
     # Share basic math, possession, box owner and avatar stubs with WalkerPair.
     sed '/^struct FVector$/,$d; /^#pragma once/d' Tests/WalkerPair/Mimic.h
     echo '#include "Geometry.h"'
-    sed -n '/^struct APlayerController;$/,/^struct Movement$/{ /^struct Movement$/!p; }' Tests/WalkerPair/Mimic.h
+    sed -n '/^class APlayerController;$/,/^struct Movement$/{ /^struct Movement$/!p; }' Tests/WalkerPair/Mimic.h
     echo '#include "Motion.h"'
     sed -E '/^#|^    APosadkaWalker\(\);|^    virtual void /d
         s/^(private|protected):/public:/' "$src/PosadkaWalker.h"

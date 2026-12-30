@@ -62,6 +62,7 @@ public:
         }
     }
     Hero Speaker() const {return Seconds<3.5-1.e-6 ? First:Campaign::Other(First);}
+    float LineTime() const { return float(Seconds<3.5-1.e-6 ? Seconds:Seconds-3.5); }
     const char* Words() const {return Seconds<3.5-1.e-6 ? Lines.First:Lines.Answer;}
 };
 }

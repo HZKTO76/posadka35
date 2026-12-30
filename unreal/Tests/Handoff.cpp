@@ -1,5 +1,6 @@
 // From unreal/ with a C++20 compiler. No engine or profile required.
 #include "../Source/Posadka35/PosadkaHandoff.h"
+#include "../Source/Posadka35/PosadkaDraft.h"
 #include <cassert>
 #include <cstdio>
 #include <string_view>
@@ -47,10 +48,43 @@ static void Check(Campaign C,int Hz)
     }
 }
 
+static void ChangedWork(int Hz)
+{
+    for (auto At:{Stop::Shop,Stop::Station})
+    for (auto Choice:{Job::Kept,Job::Broken})
+    for (bool Immediate:{false,true})
+    {
+        Campaign C;
+        C.Place=At;
+        C.Lead=At==Stop::Shop ? Hero::Tsarev:Hero::Utyug;
+        HandoffTalk T;
+        T.Tick(C,0,true,true);
+        assert(T.Words());
+        T.StopTalking();
+        (At==Stop::Shop ? C.Mix:C.Keys)=Choice;
+        if (!Immediate) T.Tick(C,1./Hz,true,false);
+        assert(C.Swap(0,true,true));
+        T.Tick(C,1./Hz,true,true);
+        const auto Expected=Handoff(C);
+        assert(T.Words() && std::string_view(T.Words())==Expected.First && T.Speaker()==C.Partner());
+        for (int I=0;I<Hz*4;++I) T.Tick(C,1./Hz,true,false);
+        assert(T.Words() && std::string_view(T.Words())==Expected.Answer && T.Speaker()==C.Lead);
+        assert(C.Swap(0,true,true));
+        T.Tick(C,1./Hz,true,true);
+        assert(!T.Words());
+    }
+    Campaign Station;
+    Station.Place=Stop::Station;
+    assert(std::string_view(Draft(Station)[2]).find("Позвонить")!=std::string_view::npos);
+    Station.SecondPass=true;
+    assert(std::string_view(Draft(Station)[2]).find("Позвонить")==std::string_view::npos);
+}
+
 int main()
 {
     for (int Hz:{30,60,120})
     {
+        ChangedWork(Hz);
         int Cases=0;
         for (Hero H:{Hero::Tsarev,Hero::Utyug})
         {

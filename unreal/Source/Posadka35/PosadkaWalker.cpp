@@ -4,6 +4,8 @@
 #include "PosadkaCabin.h"
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
+#include "PosadkaDelivery.h"
+#include "PosadkaMode.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraTypes.h"
 #include "CollisionQueryParams.h"
@@ -365,6 +367,10 @@ void APosadkaWalker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     bFreshExit=false;
+    const auto* LiveMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
+    const bool Speaking=LiveMode && LiveMode->bStory && LiveMode->StreetTalk.Words();
+    Hero->Converse(Speaking ? PosadkaFace::Passing(LiveMode->Story,
+        bWaiting ? LiveMode->Story.Partner():LiveMode->Story.Lead,LiveMode->StreetTalk):PosadkaFace::Cue{});
     const auto* MotionComponent=GetCharacterMovement();
     const float Gap=MotionComponent->IsMovingOnGround() && MotionComponent->CurrentFloor.IsWalkableFloor()
         ? MotionComponent->CurrentFloor.GetDistanceToFloor() : 0.f;

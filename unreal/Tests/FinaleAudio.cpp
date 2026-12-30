@@ -112,6 +112,62 @@ void CheckResume(Campaign C,const Samples& PCM)
     }
 }
 
+Samples CheckMixer(const Samples& Normal)
+{
+    using PosadkaStory::Job;
+    auto C=Scene(Ending::Premiere);
+    C.Together=C.Receipt=C.Live=true;
+    C.Mix=Job::Broken;
+    assert(C.WitnessStopsLive() && C.Resolve(2)==C.Final);
+    auto Copy=C;
+    const auto Bytes=C.Encode();
+    assert(Copy.Decode(Bytes.data(),Bytes.size()));
+    assert(!Copy.Advance(.01,{.Press=true}) && PosadkaStory::Finale(Copy));
+    const auto PCM=Render(C,30);
+    assert(PCM==Render(Copy,60));
+    Copy.Lead=Copy.Partner();
+    assert(PCM==Render(Copy,120));
+    CheckResume(C,PCM);
+    // Не подмешивать спецэффекты в обычную премьеру и не глушить площадь.
+    assert(std::equal(PCM.begin(),PCM.begin()+At(8.),Normal.begin()));
+    assert(std::equal(PCM.begin()+At(19.),PCM.end(),Normal.begin()+At(19.)));
+    Samples Difference(PCM.size());
+    for (std::size_t I=0;I<PCM.size();++I)
+    {
+        const int Delta=int(PCM[I])-Normal[I];
+        assert(std::abs(Delta)<30000 && std::abs(int(PCM[I]))<30200);
+        Difference[I]=std::int16_t(Delta);
+    }
+    const auto Meter=[&](double A,double B){return RMS(Difference,A,B);};
+    // Выключается только линия. Шум площади остаётся в паузе.
+    const auto PA=Meter(12.,13.),Drag=Meter(13.32,13.48),Gap=Meter(13.72,13.78);
+    const auto Mic=Meter(15.,17.),Reply=Meter(18.12,18.16);
+    assert(PA>1000. && Drag>PA && Gap<PA*.05 && RMS(PCM,13.72,13.78)>300.);
+    assert(Mic>200. && Mic<PA*.6 && Reply>Mic*2.);
+    assert(Meter(13.66,13.665)>Drag);
+    std::cerr<<"Mixer Rescue delta RMS: PA="<<PA<<" slide="<<Drag<<" gap="<<Gap
+             <<" mic="<<Mic<<" response="<<Reply<<'\n';
+    // Пауза фокуса прямо во время движения фейдера. После шестимиллисекундного
+    // входа волна совпадает до отсчёта с непрерывной дорожкой.
+    Track Mix;
+    C.Time=13.61;
+    Mix.Start(C);
+    std::array<std::int16_t,Track::Buffer*Channels> Packet{};
+    assert(Mix.Fill(C,0,Packet.data())==Track::Buffer);
+    assert(std::equal(Packet.begin()+At(.006),Packet.end(),PCM.begin()+At(C.Time)+At(.006)));
+    assert(!Mix.Restart(C,Track::Buffer));
+    C.Live=false;
+    assert(Mix.Restart(C,Track::Buffer) && Render(C,60)==Normal);
+    C.Live=true;
+    C.Caught=true;
+    assert(Mix.Restart(C,Track::Buffer) && Render(C,60)==Normal);
+    C.Caught=false;
+    C.Mix=Job::Missed;
+    C.Keys=Job::Broken;
+    assert(C.WitnessStopsLive() && Mix.Restart(C,Track::Buffer) && Render(C,60)==Normal);
+    return PCM;
+}
+
 void Verify(Campaign C,const Samples& PCM,const char* Name)
 {
     int Peak=0;
@@ -154,6 +210,11 @@ int main(int argc,char** argv)
         assert(PCM==Render(C,60) && PCM==Render(C,120));
         CheckResume(C,PCM);
         Verify(C,PCM,Name);
+        if (Version==Ending::Premiere)
+        {
+            const auto Rescue=CheckMixer(PCM);
+            if (Save) Wave(Folder/"MixerRescue.wav",Rescue);
+        }
         if (Version==Ending::TsarevAlone) FirstCrash=PCM;
         if (Version==Ending::UtyugAlone)
         {

@@ -41,8 +41,8 @@ inline Line CurrentLine(const Campaign& C,bool ProjectorSolved=false,bool Copied
 
     if (C.Final==Ending::Premiere && C.WitnessStopsLive())
     {
-        // Каспер у пульта за кадром. Номер Читырки в ответ на его голос,
-        // взгляд друга, затем общий план с открытым микрофоном.
+        // Общий план у машины остаётся запасным при недоступности
+        // сцены за пультом. Действия у фургона пока слышны за кадром.
         const bool Van=C.Keys==Job::Broken;
         if (C.Time<8.) return {Rear,"Каспер","За вами х 713! В 00:12 он был у киоска!"};
         if (C.Time<12.) return Voice(Hero::Utyug,Van ?

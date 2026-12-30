@@ -4,7 +4,7 @@
 #include "PosadkaWaybill.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaPhoneClose.h"
-#include "PosadkaFinale.h"
+#include "PosadkaRescue.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -44,6 +44,7 @@ struct MockMode
     Projector Reel;
     Waybill Order;
     FirstTake Debut;
+    Rescue::Signal MixerSignal;
     Confrontation Dispute;
     FString StoryWarning;
     int StationPhoto=0;
@@ -176,7 +177,8 @@ struct Harness
         if (scene)
         {
             auto plan=CurrentLine(c,mode.Reel.Solved,mode.Order.Copied);
-            demand(count(plan.Words)==1 && count(plan.Speaker)==1,"scene text");
+            demand(count(mode.MixerSignal.Reply(c,plan.Words))==1 && count(plan.Speaker)==1,"scene text");
+            if (const auto* Action=mode.MixerSignal.Prompt(c)) demand(count(Action)==1,"missing signal");
             ++scenes;
         }
         else if (r.Open())
@@ -220,6 +222,21 @@ struct Harness
                 c.Final=end;
                 for (int i=0;i<8;++i) { c.Time=4.*i; sample(mode); }
                 for (double t:{19.,19.15,19.99,21.24,21.25,31.999}) { c.Time=t; sample(mode); }
+            }
+        }
+        for (bool called:{false,true}) for (bool warning:{false,true})
+        {
+            MockMode mode;
+            if (warning) mode.StoryWarning="Сохранение недоступно. Игра без записи.";
+            auto& c=mode.Story;
+            c.Place=Stop::End; c.Mode=Phase::Scene; c.Final=Ending::Premiere;
+            c.Together=c.Receipt=c.Live=true;
+            c.Mix=Job::Broken;
+            for (double t:{8.4,8.5,10.,11.5,12.,13.6,13.66,15.95,16.})
+            {
+                c.Time=t;
+                mode.MixerSignal.Tick(c,called && t==10.);
+                sample(mode);
             }
         }
         for (int mask=0;mask<512;++mask)

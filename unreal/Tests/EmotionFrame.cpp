@@ -1,0 +1,64 @@
+// c++ -std=c++20 -O2 -UNDEBUG Tests/EmotionFrame.cpp -o EmotionFrame
+// EmotionFrame utug.rig utug neutral face.bin
+#include "../Source/Posadka35/PosadkaExpression.h"
+#include "../Source/Posadka35/PosadkaFirstPose.h"
+#include "../Source/Posadka35/PosadkaPortrait.h"
+#include "../Source/Posadka35/PosadkaScalp.h"
+#include "../Source/Posadka35/PosadkaUtug.h"
+#include <cassert>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+
+int main(int argc,char** argv)
+{
+    using namespace PosadkaRig;
+    if (argc!=5) return 2;
+    const std::string_view Who=argv[2],Name=argv[3];
+    const bool Utug=Who=="utug",Before=Name=="before";
+    if (!Utug && Who!="hero") return 2;
+    PosadkaFace::Cue Cue;
+    if (Name=="smile") Cue={.7f,0,.24f,.1f};
+    else if (Name=="concern") Cue={0,.92f,-.68f,.15f};
+    else if (Name=="line") Cue={.03f,.08f,.22f,.03f,.6f,.36f};
+    else if (Name!="neutral" && !Before) return 2;
+
+    std::ifstream File(argv[1],std::ios::binary);
+    std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(File),{}};
+    Model Rig;
+    if (!Rig.Load(Bytes.data(),Bytes.size()) || PosadkaUtug::IsWitness(Rig)!=Utug) return 3;
+    if (!Utug && (!PosadkaPortrait::Fit(Rig) || !PosadkaScalp::Fit(Rig))) return 4;
+    const auto& Bind=Rig.Parts[Face];
+    Section Local=Bind;
+    if (!Before)
+    {
+        PosadkaFace::Patch Patch;
+        Patch.Prepare(Bind,Utug);
+        if (!Patch.Apply(Local,Cue.Smile,Cue.Tension)) return 5;
+        assert(!Patch.Apply(Local,Cue.Smile,Cue.Tension) && Bind.Index==Local.Index);
+    }
+    float Bones[27*12];
+    for (int I=0;I<27;++I) std::memcpy(Bones+I*12,Identity.M,sizeof(Identity.M));
+    std::ofstream Out(argv[4],std::ios::binary);
+    Out.exceptions(std::ios::failbit|std::ios::badbit);
+    Out.write("WALK",4);
+    float Max=0;
+    for (int I=0;I<LayerCount;++I)
+    {
+        const auto& Part=I==Face ? Local:Rig.Parts[I];
+        Skin(Part,Bones,Cue.Lids(0),[&](size_t K,Vec P,Vec N,Vec T)
+        {
+            const auto& V=Rig.Parts[I].Rest[K];
+            if (I==Face || I==Hair) PosadkaFace::Brow(V,P,Cue.Brow,Utug);
+            if (I==Face || I==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P);
+            assert(P.Valid(270) && std::abs(N.Size2()-1)<.001f && std::abs(N.Dot(T))<.001f);
+            const float Delta=std::sqrt((P+V.P.UE(-100)).Size2())*10;
+            if (I==Face) Max=std::max(Max,Delta);
+            if (Before || I==Body || I==Eyes || I==Glasses) assert(Delta<.001f);
+            Out.write(reinterpret_cast<const char*>(&P),sizeof(P));
+            Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
+        });
+    }
+    assert(Max<20.f && ((Max>.1f)==(!Before && (Utug || Name!="neutral"))));
+    std::printf("%s,%s,%.4f\n",argv[2],argv[3],Max);
+}

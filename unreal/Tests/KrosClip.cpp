@@ -29,12 +29,12 @@ void Read(const fs::path& File,Load LoadBytes)
 struct Delivery
 {
     Motion Move;
-    float Glance[2]{},Lids[2]{},Smile=0;
+    float Glance[2]{},Lids[2]{},Smile[2]{};
     void Append(std::ostream& Out) const
     {
         for (Vec V:{Move.Root,Move.Ankles[0],Move.Ankles[1]})
             Out<<','<<V.X<<','<<V.Y<<','<<V.Z;
-        Out<<','<<Glance[0]<<','<<Glance[1]<<','<<Lids[0]<<','<<Lids[1]<<','<<Smile;
+        Out<<','<<Glance[0]<<','<<Glance[1]<<','<<Lids[0]<<','<<Lids[1]<<','<<Smile[0]<<','<<Smile[1];
     }
 };
 
@@ -42,7 +42,7 @@ struct Stage
 {
     Model U,K;
     std::array<float,27*12> Rest{};
-    Acting::Smile Smile;
+    Acting::Smile Response[2];
     explicit Stage(const fs::path& Root)
     {
         PosadkaGait::Library Gait;
@@ -56,7 +56,8 @@ struct Stage
         if (!Pose(Gait,Rest.data())) throw std::runtime_error("utug pose");
         LockSoles(U.Parts[Body],Rest.data());
         FitSuit(U.Parts[Body]);
-        Smile.Prepare(U.Parts[Face]);
+        Acting::BindFace(U.Parts[Face],true,Response[0]);
+        Acting::BindFace(K.Parts[Face],false,Response[1]);
     }
 
     Delivery Export(const fs::path& Dir,float Time)
@@ -73,11 +74,11 @@ struct Stage
             if (!Witness && !Look(K,Bones.data())) throw std::runtime_error("look");
             const auto Cue=Acting::At(T,Witness);
             Acting::Glance(Mesh,Bones.data(),Witness,Cue.Glance);
-            if (Witness) Smile.Apply(U.Parts[Face],Cue.Smile);
+            Response[!Witness].Apply(Mesh.Parts[Face],Cue.Smile);
             const float Lid=Cue.Lids(Witness ? Blink(T) : PosadkaKasper::Blink(T));
             Sample.Glance[!Witness]=Cue.Glance;
             Sample.Lids[!Witness]=Lid;
-            if (Witness) Sample.Smile=Cue.Smile;
+            Sample.Smile[!Witness]=Cue.Smile;
             std::ofstream File(Dir/(Witness ? "utug.bin":"kasper.bin"),std::ios::binary);
             File.write("WALK",4);
             for (const auto& S:Mesh.Parts)
@@ -112,7 +113,7 @@ int main(int argc,char** argv)
              <<"frame,time_s,actor_s,camera_s,eye_x_cm,eye_y_cm,eye_z_cm,aim_x_cm,aim_y_cm,aim_z_cm,"
                "lens_mm,key_s,outcome,line,prompt,root_x_cm,root_y_cm,root_z_cm,"
                "left_ankle_x_cm,left_ankle_y_cm,left_ankle_z_cm,right_ankle_x_cm,right_ankle_y_cm,right_ankle_z_cm,"
-               "utug_glance,kasper_glance,utug_lids,kasper_lids,utug_smile"<<std::endl;
+               "utug_glance,kasper_glance,utug_lids,kasper_lids,utug_smile,kasper_smile"<<std::endl;
     for (int Tick=0;Tick<120*12;++Tick)
     {
         if (!(Tick%(120/Fps)))
