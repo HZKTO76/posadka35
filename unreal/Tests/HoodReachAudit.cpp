@@ -1,0 +1,188 @@
+// Run from unreal/ with all 24 Coachwork exports in BAKED/{0..23}.
+// git show 1a522fe:unreal/Source/Posadka35/PosadkaHoodFace.h | sed 's/namespace PosadkaPanels/namespace PreviousReach/;s/HoodStop Confirmed/PosadkaPanels::HoodStop Confirmed/' > /tmp/OldReach.h
+// c++ -std=c++20 -O2 -I/tmp -ISource/Posadka35 Tests/HoodReachAudit.cpp -o /tmp/audit
+// /tmp/audit Content/PosadkaData/runtime BAKED > audit.csv
+#include "DebrisFixture.h"
+#include "OldReach.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+#include <numbers>
+
+namespace
+{
+using namespace DebrisFixture;
+struct Road final : Scene
+{
+    Cloud SkinPoints;
+    Cloud Skin(int I) const override { return I==0 ? SkinPoints:Cloud{}; }
+    bool Trace(Vec,Vec,Plane&) const override { return false; }
+};
+
+struct Clouds { Cloud Full,Sample; };
+
+// One oblique load on the frame, then freeze the open hood at 200 ms.
+// Both implementations receive the same rounded SampleSkin cloud.
+Clouds Freeze(const fs::path& Runtime,const fs::path& Baked,int Id,int Side)
+{
+    const auto& E=PosadkaLineup::Cars[Id];
+    const int Model=Profile(Id,E.Base);
+    const std::string Source=Bodies::File(E.Source),Base=Bodies::File(E.Base);
+    Clouds Data;
+    Data.Full=Mesh(Baked/std::to_string(Id)/(Source+"_1.p35"));
+    Road World;
+    World.SkinPoints=SampleSkin(Data.Full);
+    auto Car=std::make_unique<Bodies>();
+    if (!Car->Load(E.Base,Read(Runtime/(Base+".soft"))) || !Car->Select(E.Base,Id))
+        throw std::runtime_error("body");
+    const Vec P{.59*Side,.45,Shapes[Model].FrontBumper-.05},N{-.6*Side,0.,-.8};
+    if (!Car->Shell().Hit(P,N,13.,.19,6.*Side)) throw std::runtime_error("first contact");
+    Car->Panels().Hit(Model,P,N,13.,.19,6.*Side);
+    for (int I=0;I<24;++I)
+    {
+        Car->Shell().Step(PosadkaDrive::StepTime);
+        Car->Panels().Step(PosadkaDrive::StepTime,Car->Shell(),{},&World);
+    }
+    Field Image;
+    if (!Car->Refresh() || !Car->Panels().RaisedHood() || !Car->Panels().BuildLive(0,Car->Grid,Image))
+        throw std::runtime_error("raised hood");
+    const auto Pose=Car->Panels().Get(0,{});
+    Data.Sample=World.SkinPoints;
+    for (Cloud* Points:{&Data.Full,&Data.Sample}) for (Vec& V:*Points)
+    {
+        const auto D=Image.At({100.*V.Z,-100.*V.X,100.*V.Y});
+        V=Pose.Origin+Pose.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
+        if (!std::isfinite(V.Squared())) throw std::runtime_error("invalid vertex");
+    }
+    return Data;
+}
+
+constexpr int Radius=70,StepMM=15;
+struct Slice
+{
+    int WidthMM,InsetMM;
+    Vec Origin,Normal,Tangent;
+    double Offset(Vec V) const { return 1000.*(V-Origin).Dot(Tangent); }
+    bool Within(Vec V,int Centre) const
+    {
+        return V.Y>=.44 && std::abs(Offset(V)-Centre*StepMM)<=WidthMM*.5;
+    }
+};
+
+// Build the independent height threshold for every post centre from ALL
+// exported vertices. The physical threshold excludes the trace's 1 mm slack.
+using Heights=std::array<double,2*Radius+1>;
+Heights Thresholds(const Slice& S,const Cloud& Points)
+{
+    Heights Min;
+    Min.fill(10.);
+    for (const auto P:Points)
+    {
+        if (1000.*(S.Origin-P).Dot(S.Normal)<S.InsetMM) continue;
+        const int J=int(std::round(S.Offset(P)/StepMM));
+        const int Count=(S.WidthMM+2*StepMM-1)/(2*StepMM);
+        for (int C=std::max(-Radius,J-Count);C<=std::min(Radius,J+Count);++C)
+            if (S.Within(P,C)) Min[C+Radius]=std::min(Min[C+Radius],P.Y);
+    }
+    return Min;
+}
+
+struct Totals
+{
+    int Truth=0,Before=0,After=0,New=0,Lost=0,FalseBefore=0,FalseAfter=0,Moved=0,MaxRays=0;
+    int OldRays=0,NewRays=0,NewFalse=0;
+};
+Totals Test(const Slice& S,const Clouds& Data,int TopMM)
+{
+    const auto Ref=Thresholds(S,Data.Full);
+    const double Top=.001*TopMM;
+    int Centre=0,Rays=0;
+    auto Covers=[&](Vec P,double Depth,HoodStop& Stop)
+    {
+        if (!(Depth>=0. && Depth<=.09) || std::abs((P-S.Origin).Dot(S.Normal))>1.e-9)
+            throw std::runtime_error("invalid probe");
+        ++Rays;
+        if (!S.Within(P,Centre) || P.Y>Top || S.InsetMM>1000.*Depth+1.) return false;
+        // Same component and unit normal. Like Edge.Covered in PosadkaCar,
+        // keep the signed penetration even within the 1 mm trace tolerance.
+        const double Gap=.001*S.InsetMM;
+        Stop={{P-S.Normal*Gap,S.Normal},17,Depth-Gap};
+        return true;
+    };
+    PreviousReach::HoodFace A{S.Origin,S.Normal,{}};
+    HoodFace B{S.Origin,S.Normal,{}};
+    A.Covered=[&](Vec P,double D){ return Covers(P,D,A.Confirmed); };
+    B.Covered=[&](Vec P,double D){ return Covers(P,D,B.Confirmed); };
+    PreviousReach::HoodFootprint Old;
+    HoodFootprint Updated;
+    for (auto V:Data.Sample) { Old.Consider(A,V);Updated.Consider(B,V); }
+    Totals R;
+    for (Centre=-Radius;Centre<=Radius;++Centre)
+    {
+        Vec U{},V{};
+        A.Confirmed={}; B.Confirmed={};
+        Rays=0;
+        const bool Found=Old.Find(A,U);
+        R.OldRays+=Rays;
+        Rays=0;
+        const bool Now=Updated.Find(B,V);
+        if (Now && (B.Confirmed.Component!=17 ||
+            (V-B.Confirmed.Surface.At-S.Normal*(.001*S.InsetMM)).Squared()>1.e-24 ||
+            (Found ? A.Confirmed.InitialDepth!=B.Confirmed.InitialDepth:B.Confirmed.InitialDepth<0.)))
+            throw std::runtime_error("confirmation mismatch");
+        R.NewRays+=Rays;
+        R.MaxRays=std::max(R.MaxRays,Rays);
+        R.Lost+=Found && !Now;
+        R.Moved+=Found && Now && (U-V).Squared()!=0.;
+        if (Ref[Centre+Radius]<=Top)
+        {
+            ++R.Truth;
+            R.Before+=Found;
+            R.After+=Now;
+            R.New+=Now && !Found;
+        }
+        else
+        {
+            R.FalseBefore+=Found;
+            R.FalseAfter+=Now;
+            R.NewFalse+=Now && !Found;
+        }
+    }
+    return R;
+}
+}
+
+int main(int argc,char** argv)
+try
+{
+    if (argc!=3) return 2;
+    std::cout<<"id,side,angle_deg,width_mm,recess_mm,top_mm,poses,true,hit_before,hit_after,"
+               "added_true,lost_contacts,changed_lever,fp_before,fp_after,max_rays,rays_before,rays_after,added_fp\n";
+    int Errors=0,Added=0;
+    for (int Id=0;Id<PosadkaLineup::Count;++Id) for (int Side:{1,-1})
+    {
+        const auto Data=Freeze(argv[1],argv[2],Id,Side);
+        const auto& Shape=Shapes[Profile(Id,PosadkaLineup::Cars[Id].Base)];
+        for (double Angle:{76.5,78.5,80.5,82.5,84.5,86.5,88.5})
+        for (int Width:{40,65}) for (int Inset:{0,25}) for (int Top:{1030,1290,1550})
+        {
+            const double A=Angle*std::numbers::pi/180.;
+            const Slice S{Width,Inset,{-.75*Shape.Width*Side,.28,Shape.FrontBumper-.13},
+                {Side*std::sin(A),0.,-std::cos(A)},{Side*std::cos(A),0.,std::sin(A)}};
+            const auto R=Test(S,Data,Top);
+            Added+=R.New;
+            Errors+=R.Lost+R.Moved+R.NewFalse+(R.MaxRays>28);
+            std::cout<<Id<<','<<Side<<','<<Angle<<','<<Width<<','<<Inset<<','<<Top<<','
+                     <<2*Radius+1<<','<<R.Truth<<','<<R.Before<<','<<R.After<<','<<R.New<<','
+                     <<R.Lost<<','<<R.Moved<<','<<R.FalseBefore<<','<<R.FalseAfter<<','<<R.MaxRays
+                     <<','<<R.OldRays<<','<<R.NewRays<<','<<R.NewFalse<<'\n';
+        }
+    }
+    return !std::cout.flush() || Errors || !Added ? 1:0;
+}
+catch (const std::exception& E)
+{
+    std::cerr<<E.what()<<'\n';
+    return 1;
+}

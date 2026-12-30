@@ -36,10 +36,47 @@ int Check(double Centre,int Side,double Width,int Mode)
     if (Rays>26) throw std::runtime_error("more than two outside probes");
     return Rays;
 }
+
+// A 4 cm post outside a full strip. A small positive gap is tolerated by
+// the trace but must not start a new impulse on the last two probes.
+void CheckRemainder(double Centre,int Side,bool Bridge,double Offset,int Expected)
+{
+    for (double Clearance:{-.002,0.,.0005})
+    {
+        int Rays=0;
+        HoodFace Face{};
+        Face.Normal={1.,0.,0.};
+        const double Target=Centre+Side*Offset;
+        Face.Covered=[&](Vec P,double Depth)
+        {
+            if (++Rays>28) throw std::runtime_error("exhausted ray budget");
+            if (std::abs(-P.Z-Target)>.02) return false;
+            const double Recess=.025+Clearance;
+            Face.Confirmed.InitialDepth=Depth-Recess;
+            return Recess<=Depth+.001;
+        };
+        HoodFootprint Strip;
+        for (int J=0;J<24;++J) Strip.Consider(Face,{-.045,.87,-(Centre+(J-11.5)*.03)});
+        const auto Add=[&](double T){ Strip.Consider(Face,{-.025,.87,-(Centre+Side*T)}); };
+        Add(.385);
+        if (Bridge) {Add(.421);Add(.457);}
+        else for (double T:{.425,.465,.505,.545}) Add(T);
+        Vec Hit{};
+        const bool Found=Strip.Find(Face,Hit);
+        if (Found!=(Clearance<=0.) || (Found && (Rays!=Expected || std::abs(-Hit.Z-Target)>1.e-10)))
+            throw std::runtime_error("unexpected contact outside strip");
+    }
+}
 }
 
 int main()
 {
+    for (double Centre:{-1.,0.,1.}) for (int Side:{-1,1})
+    {
+        CheckRemainder(Centre,Side,false,.545,27);
+        CheckRemainder(Centre,Side,false,.465,28);
+        CheckRemainder(Centre,Side,true,.421,27);
+    }
     std::cout<<"centre_m,side,width_m,case,rays\n";
     for (double Centre:{-1.,0.,1.}) for (int Side:{-1,1}) for (double Width:{.04,.06})
     {
