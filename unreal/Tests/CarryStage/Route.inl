@@ -2,6 +2,7 @@
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
 #include "PosadkaFirstTake.h"
+#include "PosadkaEncore.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
@@ -36,6 +37,7 @@ struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
     PosadkaStory::FirstTake Debut;
+    PosadkaStory::Encore Remix;
     PosadkaStory::Projector Reel;
     PosadkaStory::Waybill Order;
     bool hasBills=false;
@@ -110,6 +112,34 @@ struct APosadkaMode
         if (paused) Car->SetActorTickEnabled(true);
         paused=false;
         Debut.Close();
+    }
+    int encores=0,encoreStops=0;
+    bool StartEncore()
+    {
+        // EndStoryShot has returned the original view and unpaused the car.
+        assert(!bStoryDriving && Car->tick && Driver->GetViewTarget()==Car);
+        assert(!Errand.Open() && !Debut.Open() && Remix.Open() && Remix.Time==0.);
+        assert(Story.Mix!=PosadkaStory::Job::Missed && saves>0 && checkpoint==Story.Encode());
+        assert(Remix.Mix==Story.Mix && Remix.Down==Driver->IsInputKeyDown(EKeys::E));
+        ++encores;
+        if (missingSet) return false;
+        Driver->SetViewTarget(&recorder);
+        Car->SetActorTickEnabled(false);
+        paused=true;
+        return true;
+    }
+    bool UpdateEncore()
+    {
+        assert(Remix.Open() && paused && !Car->tick);
+        return !lostSet && Driver->GetViewTarget()==&recorder;
+    }
+    void StopEncore()
+    {
+        ++encoreStops;
+        if (Driver->GetViewTarget()==&recorder) Driver->SetViewTarget(Car);
+        if (paused) Car->SetActorTickEnabled(true);
+        paused=false;
+        Remix.Close();
     }
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
     double StoryDistance(PosadkaStory::Stop s)const
@@ -313,7 +343,7 @@ static void testErrands()
             assert(g.tick(path==Leave ? BackSpace:path==Reset ? R:None)==(path==Leave));
             assert(g.Car->tick && !g.bStoryDriving && !g.Errand.Open() && !g.saves);
             assert(pc.target==(path==TakeView ? &other:g.Car));
-            assert(c.Encode()==before);
+            assert(c.Encode()==before && !g.Remix.Open() && !g.encores);
             continue;
         }
         if (!mix && path==Keep)
@@ -324,6 +354,8 @@ static void testErrands()
         pc.held=true;
         const int frames=mix ? 3*hz/2:hz;
         for (int i=0;i<frames;++i) assert(!g.saves && g.tick(i ? None:E));
+        assert(g.Remix.Open()==mix && g.encores==int(mix));
+        if (mix) assert(g.tick(BackSpace) && g.encoreStops==1);
         assert(!g.Errand.Open() && g.Car->tick && !g.bStoryDriving);
         pc.held=false;
         assert(g.saves==1 && g.checkpoint==c.Encode() && !g.tick(E) && g.saves==1);
@@ -355,6 +387,7 @@ static void testSecretRoute()
             pc.held=true;
             for (int i=0;i<frames;++i) assert(g.tick(i ? None:E));
             pc.held=false;
+            if (g.Remix.Open()) assert(g.tick(BackSpace) && !g.Remix.Open());
             const bool reviewing=g.Reel.Open();
             assert(g.tick()==reviewing && !g.Errand.Open());
         };
@@ -375,7 +408,7 @@ static void testSecretRoute()
         g.garage=10.;
         assert(g.tick(Tab) && g.tick(E) && g.tick(One));
         hold(3*hz/2);
-        assert(c.Mix==Job::Kept && g.saves==5);
+        assert(c.Mix==Job::Kept && g.saves==5 && g.encores==1 && g.encoreStops==1);
         g.garage=1000.;
         g.shop=10.;
         assert(g.tick(Enter) && g.tick(BackSpace) && g.tick(One));
@@ -735,6 +768,103 @@ static void testShowCopy()
     std::cerr<<"Square adapter cases="<<cases<<" rates=30/60/120 duplicate reads=0 writes=0\n";
 }
 
+// The side job commits before the garage shot. Retrying the shot replays
+// the performance without asking the player to confirm the side job again.
+static void testEncore()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    enum Path { Finish,Retry,Skip,Missing,Lost,Camera,Reset,Police,Wanted };
+    int cases=0;
+    for (int hz:{30,60,120})
+    for (bool film:{false,true})
+    for (Job result:{Job::Kept,Job::Broken})
+    for (auto path:{Finish,Retry,Skip,Missing,Lost,Camera,Reset,Police,Wanted})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        const auto& take=g.Remix;
+        c.Place=Stop::Shop;
+        c.Lead=Hero::Tsarev;
+        c.Film=c.Compared=film;
+        c.Receipt=!film;
+        g.frameTime=1.f/hz;
+        pc.target=pc.pawn=g.Car;
+        g.garage=10.;
+        g.shop=1000.;
+        g.missingSet=path==Missing;
+        assert(g.tick(E) && g.tick(result==Job::Kept ? One:Two));
+        pc.held=true;
+        for (int i=0;i<3*hz/2;++i)
+        {
+            assert(g.Errand.Open() && !g.saves && !g.encores && !take.Open());
+            assert(g.tick(i ? None:E));
+        }
+        assert(!g.Errand.Open() && !g.bStoryDriving && g.encores==1 && g.saves==1);
+        const auto checkpoint=g.checkpoint;
+        Campaign saved;
+        assert(saved.Decode(checkpoint.data(),8) && saved.Place==Stop::Shop && saved.Mix==result);
+        assert(saved.Compared==film && saved.Receipt!=film && saved.Lead==Hero::Tsarev);
+        AActor other;
+        if (path!=Missing)
+        {
+            assert(take.Open() && take.Time==0. && pc.target==&g.recorder && !g.Car->tick);
+            // The held copy key survives the transition, but cannot
+            // confirm the choice again or transfer the driver's seat.
+            for (int i=0;i<hz;++i) assert(g.tick(i ? None:Tab) && !g.passes);
+            if (path==Retry)
+            {
+                pc.held=false;
+                for (int i=hz;i<8*hz;++i) assert(g.tick());
+                pc.held=true;
+                assert(take.Window() && g.tick(E) && take.Sampled);
+                assert(g.tick(R) && take.Open() && take.Time==0. && !g.encoreStops && g.encores==1);
+                assert(!take.Sampled && take.Down && take.Mix==result);
+            }
+            if (path==Retry || path==Finish)
+            {
+                for (int i=path==Retry ? 0:hz;i<16*hz;++i)
+                {
+                    assert(take.Open() && std::abs(take.Time-i/double(hz))<2.e-6);
+                    assert(pc.target==&g.recorder && !g.Car->tick && g.saves==1 && c.Encode()==checkpoint);
+                    // Holding E from the copy is not a new input. A fresh
+                    // press on the replay must still sample the ring.
+                    pc.held=path==Finish && i<9*hz;
+                    assert(take.Sampled==(path==Retry && i>8*hz));
+                    if (i==15*hz)
+                        assert(std::string(take.Line()).starts_with(result==Job::Kept ? "Оба голоса":"Я выложил"));
+                    assert(g.tick(path==Retry && i==8*hz ? E:None));
+                }
+            }
+            else
+            {
+                if (path==Lost) g.lostSet=true;
+                if (path==Camera) pc.target=&other;
+                if (path==Wanted) g.Pursuit.Stars=1;
+                assert(g.tick(path==Skip ? BackSpace:path==Reset ? PageDown:path==Police ? F6:None)==(path<Reset));
+            }
+        }
+        assert(!take.Open() && !g.bStoryDriving && g.Car->tick && !g.paused);
+        assert(g.encores==1 && g.encoreStops==1 && !g.starts && !g.passes);
+        assert(pc.target==(path==Camera ? &other:g.Car));
+        assert(c.Mix==result && c.Place==Stop::Shop && c.Mode==Phase::Travel);
+        assert(g.saves==1 && c.Encode()==checkpoint && g.checkpoint==checkpoint);
+        // The completed job cannot reopen. Travel to the shop remains available.
+        g.Pursuit.Stars=0;
+        pc.target=g.Car;
+        pc.held=false;
+        assert(!g.tick(E) && g.saves==1 && !g.Errand.Open());
+        g.garage=1000.;
+        g.shop=10.;
+        assert(g.tick(Enter) && c.Mode==Phase::Scene && !take.Open());
+        assert(g.tick(BackSpace) && c.Mode==Phase::Choice && g.saves==1);
+        assert(g.tick(Two) && c.Place==Stop::Station && c.Mix==result && g.saves==2);
+    }
+    std::cerr<<"Encore adapter cases="<<cases<<" rates=30/60/120 lost choices=0 duplicate saves=0\n";
+}
+
 static void testRoute()
 {
     testFirstTake();
@@ -744,6 +874,7 @@ static void testRoute()
     testWaybill();
     testShowCopy();
     testErrands();
+    testEncore();
     using namespace PosadkaStory;
     using namespace EKeys;
     enum Path { Leave, NoCast, NoRoom, Skip, ResetStart, Wanted, OtherView, Replay, Complete };

@@ -319,6 +319,27 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bStory)
     {
+        if (Mode->Remix.Open())
+        {
+            const auto& Take=Mode->Remix;
+            const float Mid=W*.5f;
+            const auto Gate=PosadkaFirst::Gate(W,H);
+            Box(0,0,W,Gate.Band,FLinearColor::Black);
+            Box(0,H-Gate.Band,W,Gate.Band,FLinearColor::Black);
+            if (Gate.Side>0.f)
+            {
+                Box(0,Gate.Band,Gate.Side,H-2*Gate.Band,FLinearColor::Black);
+                Box(W-Gate.Side,Gate.Band,Gate.Side,H-2*Gate.Band,FLinearColor::Black);
+            }
+            const auto Tone=Take.Window() || Take.Sampled ? Cyan:White;
+            Label(TEXT("НА СПОР"),Mid-583,39,18,Amber,188);
+            Label(UTF8_TO_TCHAR(Take.Prompt()),Mid,39,Take.Window() ? 23:20,Tone,558,true);
+            Label(TEXT("R   Заново      Backspace   Пропустить"),Mid+296,39,16,Grey,293);
+            if (Take.Window()) Box(Mid-256,60,512.f*float((Take.Out-Take.Time)/(Take.Out-Take.In)),3,Tone);
+            Label(UTF8_TO_TCHAR(PosadkaStory::Name(Take.Speaker())),Mid,H-58,17,Amber,790,true);
+            Label(UTF8_TO_TCHAR(Take.Line()),Mid,H-29,24,White,790,true);
+            return;
+        }
         if (Mode->Debut.Open())
         {
             const auto& Take=Mode->Debut;

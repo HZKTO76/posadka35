@@ -19,6 +19,7 @@
 #include "PosadkaStickers.h"
 #include "PosadkaFilmLibrary.h"
 #include "PosadkaRoomTone.h"
+#include "PosadkaMaster.h"
 #include "PosadkaTill.h"
 #include "PosadkaStreet.h"
 #include "PosadkaTraffic.h"
@@ -29,6 +30,7 @@
 #include "PosadkaStory.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
+#include "PosadkaEncore.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaFinaleAudio.h"
@@ -138,6 +140,9 @@ public:
     double FirstClock=-1.,FirstAudioNext=-1.;
     bool bFirstPaused=false;
     AActor* CreateBay(FString& Reason);
+    bool StartRecording();
+    bool UpdateRecording();
+    void StopRecording();
     bool StartFirstTake();
     bool UpdateFirstTake();
     void StopFirstTake();
@@ -145,6 +150,10 @@ public:
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> ProjectorFrames;
     bool LoadProjector();
     void ReleaseProjector();
+    PosadkaStory::Encore Remix;
+    bool StartEncore();
+    bool UpdateEncore();
+    void StopEncore();
     PosadkaStory::Waybill Order;
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> WaybillFrames;
     bool LoadWaybills();
@@ -283,6 +292,8 @@ private:
     UPROPERTY() UAudioComponent* RoomAudio = nullptr;
     UPROPERTY() USoundWaveProcedural* RoomWave = nullptr;
     PosadkaSound::RoomTone RoomTone;
+    PosadkaSound::Master StoryMaster;
+    void LoadStoryMaster();
     void GarageAudio(int32 Event = 0);
     PosadkaOrbit::Camera Rig;
     PosadkaOrbit::View ReturnView = PosadkaOrbit::Overview;

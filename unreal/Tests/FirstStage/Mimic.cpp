@@ -1,22 +1,24 @@
-// Real Start/Update/StopFirstTake, camera tracks, QTE, blocking, costumes and deck.
-// Doubles record calls to UE, actor/prop factories, RecordTake, lighting and audio.
+// Real FirstTake, Encore, shared recording stage, camera tracks, QTE and deck.
+// Doubles record calls to UE, actor/prop factories, wardrobe, RecordTake, lights and audio.
 // No TickStory, GC, skinning, rendering, sound playback or Unreal runtime assumed.
 #include "PosadkaFirstCamera.h"
 #include "PosadkaBoxKey.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaFirstDeck.h"
 #include "PosadkaFirstTake.h"
+#include "PosadkaEncorePose.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <string>
 
 using PosadkaStory::Hero;
+using PosadkaStory::Job;
 using PosadkaStory::Handset::Mesh;
 using FString=std::string;
 using int32=std::int32_t;
 #define UE_LOG(...) ((void)0)
-enum class Fault { None,Room,Author,Friend,Prop,Key,Camera,View };
+enum class Fault { None,Room,Author,Friend,Outfit,Seated,Prop,Key,Camera,View };
 struct FVector
 {
     double X=0,Y=0,Z=0;
@@ -50,13 +52,22 @@ public:
 struct UPosadkaHero:USceneComponent
 {
     int Slot=-1;
-    bool Utug=false,Registered=false;
+    bool Utug=false,Registered=false,Encore=false;
     double Yaw=0.;
     float Clock=-1,KeyHold=0;
     void ForRecording(bool U,int S) {assert(!Registered && Slot<0); Utug=U; Slot=S;}
     void SetRelativeLocationAndRotation(FVector P,FRotator R) {At=P; Yaw=R.Yaw;}
     void RegisterComponent() {assert(Root && Slot>=0 && !Registered); Registered=true;}
     bool HasRole(bool U) const {return Registered && U==Utug && Root->Fail!=(U ? Fault::Friend:Fault::Author);}
+    // Refuse the outfit when the hero factory reports a missing costume or
+    // a seated performer. Production ForEncore is outside this stage test.
+    bool ForEncore()
+    {
+        assert(HasRole(Utug) && !Encore);
+        Encore=Slot==PosadkaFirst::Costume(Utug) && !(!Utug && Root->Fail==Fault::Seated) &&
+               !(Utug && Root->Fail==Fault::Outfit);
+        return Encore;
+    }
     void RecordTake(float T,float Hold) {assert(Visible && Registered); Clock=T; KeyHold=Hold;}
 };
 class UProceduralMeshComponent:public USceneComponent
@@ -153,12 +164,23 @@ struct APosadkaMode
         User.Owned=User.View=Car; User.Reject=F==Fault::View;
         Room.Root.Fail=F; Room.Root.Prop=&Prop; Room.Root.Key=&Key; Room.Root.At={387.,-565.,40.};
     }
-    AActor* CreateBay(FString&) {return Room.Root.Fail==Fault::Room ? nullptr:&Room;}
+    AActor* CreateBay(FString&)
+    {
+        if (Room.Root.Fail==Fault::Room) return nullptr;
+        if (!Room.Alive)
+        {
+            // Fresh component storage on the next call, same mode and player.
+            const auto Root=Room.Root;
+            Room={}; Device={}; Key={}; Prop={}; Room.Root=Root;
+        }
+        return &Room;
+    }
     APosadkaMode* GetWorld() {return this;}
     template<class T> T* SpawnActor() {return Room.Root.Fail==Fault::Camera ? nullptr:&Device;}
-    void TimeOfDay() {assert((Lights==0)==Debut.Open()); ++Lights;}
-    void GarageAudio(int Event=0) {if (Event==-1) ++Stops; else {assert(!Event && Debut.Open()); ++Audio;}}
+    void TimeOfDay() {assert((Lights%2==0)==(Debut.Open() || Remix.Open())); ++Lights;}
+    void GarageAudio(int Event=0) {if (Event==-1) ++Stops; else {assert(!Event && (Debut.Open()!=Remix.Open())); ++Audio;}}
     PosadkaStory::FirstTake Debut;
+    PosadkaStory::Encore Remix;
     AActor* FirstRoom=nullptr;
     ACameraActor* FirstEye=nullptr;
     UPosadkaHero *FirstAuthor=nullptr,*FirstFriend=nullptr;
@@ -166,23 +188,28 @@ struct APosadkaMode
     int FirstCut=-1;
     double FirstClock=-1.;
     bool bFirstPaused=false;
+    bool StartRecording();
+    bool UpdateRecording();
+    void StopRecording();
+    bool StartEncore();
+    bool UpdateEncore();
+    void StopEncore();
     bool StartFirstTake();
     bool UpdateFirstTake();
     void StopFirstTake();
 };
 #include "FirstStage.inl"
 
-static void Stop(APosadkaMode& S,bool Enabled=true)
+static void Stop(APosadkaMode& S,bool Enabled=true,bool Encore=false)
 {
     // TickStory calls Stop even on partial creation. Capture the owned actors
     // before cleanup, without simulating GC of their components.
     auto* Room=S.FirstRoom;
     auto* Eye=S.FirstEye;
-    S.StopFirstTake();
-    S.StopFirstTake();
+    for (int I=0;I<2;++I) {if (Encore) S.StopEncore(); else S.StopFirstTake();}
     assert(!IsValid(Room) && !IsValid(Eye));
     assert(!S.FirstAuthor && !S.FirstFriend && !S.FirstRoom && !S.FirstDeck && !S.SpareKey && !S.FirstEye);
-    assert(S.FirstClock==-1. && S.FirstCut==-1 && !S.bFirstPaused && !S.Debut.Open() && S.Player.Tick==Enabled);
+    assert(S.FirstClock==-1. && S.FirstCut==-1 && !S.bFirstPaused && !S.Debut.Open() && !S.Remix.Open() && S.Player.Tick==Enabled);
 }
 static void Failures()
 {
@@ -222,23 +249,29 @@ static void Failures()
 }
 static void Frame(const APosadkaMode& S)
 {
-    const double T=S.Debut.Time;
-    assert(!S.Player.Tick && S.User.View==&S.Device && S.FirstClock==T && S.Lights==1);
+    const bool Encore=S.Remix.Open();
+    assert(Encore!=S.Debut.Open());
+    const double T=Encore ? S.Remix.Time:S.Debut.Time;
+    assert(!S.Player.Tick && S.User.View==&S.Device && S.FirstClock==T && S.Lights%2==1);
     const auto O=PosadkaFirst::Origin;
     const FVector Here{O.X,O.Y,O.Z};
     for (bool U:{false,true})
     {
         const auto& H=S.Room.Cast[U];
         const auto P=PosadkaFirst::Stage(U);
-        assert(H.Root==&S.Room.Root && H.Clock==float(T) && H.KeyHold==S.Debut.KeyHold() && H.Utug==U && H.Slot==(U ? 1:2));
+        assert(H.Root==&S.Room.Root && H.Clock==float(T) && H.KeyHold==(Encore ? 0.f:S.Debut.KeyHold()) && H.Encore==Encore && H.Utug==U && H.Slot==(U ? 1:2));
         assert(H.Yaw==P.Yaw && (H.At-Here-FVector(P.X,P.Y,P.Z)).Size()<1e-6);
     }
-    const auto K=PosadkaFirst::Key(float(T),S.Debut.KeyHold());
-    auto V=[](PosadkaRig::Vec P){return FVector(P.X,P.Y,P.Z);};
-    assert(S.SpareKey==&S.Key && S.Key.Root==&S.Room.Root && S.Key.Visible && !S.Key.Updates);
-    assert((S.Key.At-Here-V(K.At)).Size()<1e-5);
-    assert((S.Key.Basis.X-V(K.X)).Size()<1e-5 && (S.Key.Basis.Y-V(K.Y)).Size()<1e-5);
-    const auto Shot=PosadkaFirst::Camera(T,S.Debut.KeyWait());
+    if (Encore) assert(!S.SpareKey && !S.Key.Root && !S.Key.Visible);
+    else
+    {
+        const auto K=PosadkaFirst::Key(float(T),S.Debut.KeyHold());
+        auto V=[](PosadkaRig::Vec P){return FVector(P.X,P.Y,P.Z);};
+        assert(S.SpareKey==&S.Key && S.Key.Root==&S.Room.Root && S.Key.Visible && !S.Key.Updates);
+        assert((S.Key.At-Here-V(K.At)).Size()<1e-5);
+        assert((S.Key.Basis.X-V(K.X)).Size()<1e-5 && (S.Key.Basis.Y-V(K.Y)).Size()<1e-5);
+    }
+    const auto Shot=Encore ? PosadkaEncore::Camera(T):PosadkaFirst::Camera(T,S.Debut.KeyWait());
     const auto& Eye=S.Device;
     const auto& Lens=Eye.PostProcessSettings;
     assert(Shot.Cut==S.FirstCut && Eye.Axis && !Eye.bConstrainAspectRatio);
@@ -253,7 +286,7 @@ static void Frame(const APosadkaMode& S)
     assert(Lens.DepthOfFieldFstop==((Shot.Cut==3 || Shot.Cut==6) ? 6.3f:3.6f) && Lens.DepthOfFieldFocalDistance==float(Eye.Aim.Size()));
     auto World=[&](PosadkaFirst::Point P){return S.Room.Root.At+Here+FVector(P.X,P.Y,P.Z);};
     assert((Eye.At-World(Shot.Eye)).Size()<1e-6 && (Eye.At+Eye.Aim-World(Shot.Target)).Size()<1e-6);
-    assert(S.Prop.Visible && std::abs(S.Prop.Top()-PosadkaStory::FirstDeck::KeyZ(T))<.0001);
+    assert(S.Prop.Visible && std::abs(S.Prop.Top()-PosadkaStory::FirstDeck::KeyZ(T+(Encore ? 6.:0.)))<.0001);
 }
 static void Run(Hero Lead,int Hz,int Screen)
 {
@@ -304,9 +337,13 @@ static void Run(Hero Lead,int Hz,int Screen)
     assert(D.Good() && S.User.View==S.Car && S.User.Cuts==Before+9 && S.Stops==2 && S.Lights==2);
     std::printf("%s,%d,%d,%d,%d,%d,%d\n",Lead==Hero::Tsarev ? "Tsarev":"Utyug",Hz,Screen,Calls,S.Prop.Updates,S.User.Cuts-Before-1,S.Stops);
 }
+#include "Encore.inl"
 int main()
 {
     Failures();
+    EncoreFailures();
     std::puts("lead,hz,width,frames_including_retry,section1_updates,cuts_complete_pass,audio_stops");
     for (Hero H:{Hero::Tsarev,Hero::Utyug}) for (int Hz:{30,60,120}) for (int W:{1920,3840}) Run(H,Hz,W);
+    for (Job Result:{Job::Kept,Job::Broken}) for (int Hz:{30,60,120})
+        for (int W:{1920,3840}) RunEncore(Result,Hz,W);
 }

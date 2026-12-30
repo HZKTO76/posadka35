@@ -1,6 +1,9 @@
 // From unreal/ after RestoreData and UtugBake. Export the actual recording set,
 // camera transforms, skinned actors and light specs in local UE centimetres.
 #include "../Source/Posadka35/PosadkaFirstCamera.h"
+#include "../Source/Posadka35/PosadkaEncorePose.h"
+#include "../Source/Posadka35/PosadkaEncoreHead.h"
+#include "../Source/Posadka35/PosadkaEncoreTrim.h"
 #include "../Source/Posadka35/PosadkaFirstTake.h"
 #include "../Source/Posadka35/PosadkaFirstPose.h"
 #include "../Source/Posadka35/PosadkaFirstDeck.h"
@@ -60,11 +63,11 @@ Mesh KeyMesh(float Time,float Hold)
     return Item;
 }
 
-void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold)
+void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold,bool Encore)
 {
     float Bones[27*12]{};
-    const auto Diction=PosadkaFirst::Speech(Friend,Time);
-    const float Blink=PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
+    const auto Diction=Encore ? PosadkaEncore::Speech(Friend,Time):PosadkaFirst::Speech(Friend,Time);
+    const float Blink=Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
     const auto Root=PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
     const Vec Offset{Root.X,Root.Y,Root.Z};
@@ -82,13 +85,45 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
             M[J]=V.X; M[J+4]=V.Y; M[J+8]=V.Z;
         }
     }
+    if (Encore && Friend)
+    {
+        Mesh Both;
+        const auto Attach=[&](Mesh Part,int Joint)
+        {
+            const auto Bone=PosadkaFirst::Get(Bones,Joint);
+            const auto Base=uint32_t(Both.Vertices.size());
+            for (auto V:Part.Vertices)
+            {
+                auto Transform=[&](float* XYZ,bool Position)
+                {
+                    const Vec Local{-XYZ[1],XYZ[2],XYZ[0]};
+                    const auto Global=Position ? Offset+Rotate(Bone.Point(Local*.01f).UE(100)):Rotate(Bone.Rotate(Local).UE());
+                    if (!Global.Valid(Position ? 255:1.001f)) throw std::runtime_error("encore export");
+                    XYZ[0]=Global.X; XYZ[1]=Global.Y; XYZ[2]=Global.Z;
+                };
+                Transform(V.Position,true);
+                Transform(V.Normal,false);
+                Both.Vertices.push_back(V);
+            }
+            for (auto I:Part.Indices) Both.Indices.push_back(Base+I);
+        };
+        Attach(PosadkaEncore::Headwear(),4);
+        Attach(PosadkaEncore::Cape(),2);
+        Attach(PosadkaEncore::Trim(Bones,Time),2);
+        const auto Stem=File.stem().string();
+        WriteMesh(File.parent_path()/(Stem.substr(0,Stem.size()-5)+"-bell.p35"),Both);
+    }
     std::ofstream Out(File,std::ios::binary);
     Out.write("WALK",4);
     for (const auto& Piece:Rig.Parts)
         Skin(Piece,Bones,Blink,[&](size_t K,Vec P,Vec N,Vec)
         {
-            if (Friend && &Piece==&Rig.Parts[Body]) PosadkaFirst::Gather(Time,Bones,Piece.Rest[K],P,&N);
-            if (&Piece==&Rig.Parts[Face]) PosadkaFirst::Mouth(Friend,Diction,Bones,Piece.Rest[K],P);
+            if (!Encore && Friend && &Piece==&Rig.Parts[Body]) PosadkaFirst::Gather(Time,Bones,Piece.Rest[K],P,&N);
+            if (&Piece==&Rig.Parts[Face])
+            {
+                if (Encore) PosadkaEncore::Mouth(Friend,Time,Diction,Bones,Piece.Rest[K],P);
+                else PosadkaFirst::Mouth(Friend,Diction,Bones,Piece.Rest[K],P);
+            }
             P=Offset+Rotate(P);
             N=Rotate(N);
             if (!P.Valid(255) || std::abs(N.Size2()-1)>.0001f)
@@ -135,10 +170,11 @@ int main(int argc,char** argv)
     for (auto P:PosadkaFirst::Practical) Add(P);
     std::ofstream Shots(Out/"shots.csv");
     Shots<<"name,cut,x,y,z,ax,ay,az,fov\n";
+    const bool Encore=std::string(argv[5])=="--encore";
     const bool Late=std::string(argv[5])=="--late";
     using Take=PosadkaStory::FirstTake;
     const bool Held=std::string(argv[5])=="--hold";
-    const int Start=Held ? 7:Late ? 6:5;
+    const int Start=Held ? 7:(Late || Encore) ? 6:5;
     if (argc<=Start) return 7;
     const double Stop=Held ? std::stod(argv[6]):0.;
     if (!(std::abs(Stop)<=Take::MaxWait)) return 8;
@@ -149,14 +185,14 @@ int main(int argc,char** argv)
         const double Wait=std::clamp(Clock-Take::KeyContact,0.,std::abs(Stop));
         const float Hold=float(std::copysign(Wait,Stop));
         const double Time=Clock-Wait;
-        if (!(Time>=0. && Time<=Take::Duration)) return 4;
-        const auto F=PosadkaFirst::Camera(Time,Wait);
+        if (!(Time>=0. && Time<=(Encore ? PosadkaStory::Encore::Duration:Take::Duration))) return 4;
+        const auto F=Encore ? PosadkaEncore::Camera(Time):PosadkaFirst::Camera(Time,Wait);
         Shots<<std::setprecision(10)<<Name<<','<<F.Cut<<','<<F.Eye.X<<','<<F.Eye.Y<<','<<F.Eye.Z<<','
              <<F.Target.X<<','<<F.Target.Y<<','<<F.Target.Z<<','<<F.Fov<<'\n';
-        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold);
-        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold);
-        WriteMesh(Out/(Name+"-key.p35"),KeyMesh(float(Time),Hold));
-        WriteMesh(Out/(Name+"-transport.p35"),BuildMoving(Clock,Late ? .72:0.));
+        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold,Encore);
+        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold,Encore);
+        if (!Encore) WriteMesh(Out/(Name+"-key.p35"),KeyMesh(float(Time),Hold));
+        WriteMesh(Out/(Name+"-transport.p35"),Encore ? BuildEncore(Clock):BuildMoving(Clock,Late ? .72:0.));
     }
     return Shots.flush() && Lamps.flush() ? 0:5;
 }

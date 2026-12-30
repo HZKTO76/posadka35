@@ -1,4 +1,4 @@
-"""Check the FirstTake branch of DrawHUD with C++ Canvas substitutes.
+"""Check the FirstTake and Encore branches of DrawHUD with C++ Canvas substitutes.
 
 From unreal/ run python3 -B Tests/FirstHud.py --check with a C++20 compiler.
 The assertions cover label bounds and cue timing, not Unreal font rasterization.
@@ -20,13 +20,13 @@ def main():
     hud = (code / "PosadkaHud.cpp").read_text(encoding="utf-8")
     # Use the indentation of the outer braces, ignoring nested if blocks.
     blocks = list(re.finditer(
-        r"^([ \t]+)if \(Mode->Debut\.Open\(\)\)\n\1\{\n.*?^\1\}$",
+        r"^([ \t]+)if \(Mode->(?:Debut|Remix)\.Open\(\)\)\n\1\{\n.*?^\1\}$",
         hud, re.MULTILINE | re.DOTALL))
-    if len(blocks) != 1:
-        raise RuntimeError("Expected one Debut.Open() block in PosadkaHud.cpp")
+    if len(blocks) != 2:
+        raise RuntimeError("Expected Debut.Open() and Remix.Open() blocks in PosadkaHud.cpp")
     with tempfile.TemporaryDirectory(prefix="p35-first-hud-") as tmp:
         work = Path(tmp)
-        (work / "TakeHud.inl").write_text(blocks[0].group() + "\n", encoding="utf-8")
+        (work / "TakeHud.inl").write_text("\n".join(b.group() for b in blocks) + "\n", encoding="utf-8")
         exe = work / ("hud.exe" if os.name == "nt" else "hud")
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra",
                         "-Wshadow", "-Werror", "-pedantic", "-UNDEBUG", "-I", code,

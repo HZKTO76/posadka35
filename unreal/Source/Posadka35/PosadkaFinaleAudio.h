@@ -2,6 +2,7 @@
 // материалов. Абсолютное время сэмпла позволяет начать с любого плана.
 #pragma once
 #include "PosadkaFinale.h"
+#include "PosadkaMaster.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -211,6 +212,16 @@ public:
     {
         Version=C.Final;
         Cursor=First=Last=At(C.Time);
+    }
+    // Только в обычной премьере. Вмешательство Каспера, гибель друга
+    // и сверка стуков с записью в тайном финале требуют чистого фона.
+    void Playback(const Campaign& C,const Master& Tape,int Count,std::int16_t* Output) const
+    {
+        using PosadkaStory::Job;
+        static_assert(Rate==32000 && Channels==2);
+        if (Version==Ending::Premiere && PosadkaStory::Finale(C) && !C.WitnessStopsLive() &&
+            C.Mix!=Job::Missed && Count>0)
+            Tape.Premiere(Output,Count,Cursor-Count,C.Mix==Job::Kept);
     }
     int Fill(const Campaign& C,int Pending,std::int16_t* Output)
     {

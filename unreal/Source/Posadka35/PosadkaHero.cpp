@@ -3,6 +3,9 @@
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaFirstPose.h"
+#include "PosadkaEncorePose.h"
+#include "PosadkaEncoreHead.h"
+#include "PosadkaEncoreTrim.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
 #include "PosadkaUtug.h"
@@ -117,7 +120,7 @@ struct FPosadkaHeroPose
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
-    bool bActing=false,bRecording=false;
+    bool bActing=false,bRecording=false,bEncore=false;
     float KeyHold=0.f;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
@@ -350,6 +353,23 @@ void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
 
 // Only the two on-foot components owned by the memory enter this path.
 // The live pilot, walker and passenger keep their own clocks.
+bool UPosadkaHero::ForEncore()
+{
+    if (!Ready() || Pose->bSeated || TakeOutfit==INDEX_NONE || Pose->Outfit!=TakeOutfit) return false;
+    if (Pose->bEncore) return true;
+    if (bPartner)
+    {
+        // Эти компоненты принадлежат только актёру воспоминания.
+        EncoreBand=PosadkaStory::MakeProp(Head,PosadkaEncore::Headwear(),nullptr);
+        EncoreCape=PosadkaStory::MakeProp(this,PosadkaEncore::Cape(),&PosadkaEncore::TrimRest().Bind);
+        if (!IsValid(EncoreBand) || !IsValid(EncoreCape)) return false;
+        EncoreBand->SetVisibility(true);
+        EncoreCape->SetVisibility(true);
+    }
+    Pose->bEncore=true;
+    return true;
+}
+
 void UPosadkaHero::RecordTake(float Seconds,float Hold)
 {
     if (!Ready() || Pose->bSeated) return;
@@ -376,7 +396,9 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     }
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const float Closed=S.bRecording
+    const float Closed=S.bEncore
+        ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
+        : S.bRecording
         ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
         : Layer.Closed;
     const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
@@ -408,7 +430,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
         }
-        else if (S.bRecording && bPartner && S.Seconds>=10.38f)
+        else if (S.bRecording && !S.bEncore && bPartner && S.Seconds>=10.38f)
         {
             S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
@@ -422,8 +444,22 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         const auto X=Bone.Rotate({0,0,1}).UE(),Z=Bone.Rotate({0,1,0}).UE(),P=Bone.Point({0,0,0}).UE(100);
         const auto Rotation=FRotationMatrix::MakeFromXZ(FVector(X.X,X.Y,X.Z),FVector(Z.X,Z.Y,Z.Z));
         Head->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),Rotation.ToQuat());
+        if (S.bEncore && IsValid(EncoreCape))
+        {
+            PosadkaStory::UploadProp(EncoreCape,1,PosadkaEncore::Trim(Matrices,S.Seconds),false);
+            const auto Chest=PosadkaFirst::Get(Matrices,2);
+            const auto CX=Chest.Rotate({0,0,1}).UE(),CZ=Chest.Rotate({0,1,0}).UE(),CP=Chest.Point({0,0,0}).UE(100);
+            const auto Tilt=FRotationMatrix::MakeFromXZ(FVector(CX.X,CX.Y,CX.Z),FVector(CZ.X,CZ.Y,CZ.Z));
+            EncoreCape->SetRelativeLocationAndRotation(FVector(CP.X,CP.Y,CP.Z),Tilt.ToQuat());
+        }
     }
-    if (S.bRecording)
+    if (S.bEncore)
+    {
+        const auto Diction=PosadkaEncore::Speech(bPartner,S.Seconds);
+        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
+            [&](const auto& V,auto& P){ PosadkaEncore::Mouth(bPartner,S.Seconds,Diction,Matrices,V,P); });
+    }
+    else if (S.bRecording)
     {
         const auto Diction=PosadkaFirst::Speech(bPartner,S.Seconds);
         S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,

@@ -4,6 +4,7 @@
 
 | Файлы | Источник и использование |
 |---|---|
+| [На спор](Docs/Handoff/BellTake.md) | Игровые сетки и позы проекта, рендеры Blender Cycles. Звук гаража и реквизита из C++. YA TSAREV — предоставленный для проекта трек `audio/r/r02.mp3`, тот же объект Git в `Content/PosadkaStory/Music`. Музыка не распространяется по свободной лицензии. [CC0](ThirdParty/minimp3/LICENSE) относится только к декодеру minimp3. |
 | `Oblique-72.mp4`, `impact.csv` | Собственная запись расчёта кузова проекта. Видеоряд отрендерен в Blender Cycles без аудиодорожки. Исходный расчёт см. в [BodyField.cpp](Tests/BodyField.cpp). |
 | `case-*.png`, `apron-before*.png`, `Tico-*.png` | Собственные рендеры автомобилей и гаража проекта в Blender Cycles. Изображения используют геометрию и материалы из проекта. |
 | `reference-21041.jpg`, фото в `Crash.jpg` и `Compare.html` | [2006 VAZ 21041 (ХWК) blue front.jpg](https://commons.wikimedia.org/wiki/File:2006_VAZ_21041_%28%D0%A5W%D0%9A%29_blue_front.jpg), Throwawayacc222, 2 ноября 2025, Wikimedia Commons, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). В составе сравнения использована фотография целого автомобиля. |

@@ -1,6 +1,6 @@
 // «Первый ряд». Стулья и кассетник в сантиметрах UE, лицом к −X.
 // Формат MI_1 и тела вращения общие с телефоном. Мебель и корпус
-// создаются один раз, на такте обновляется только BuildMoving.
+// создаются один раз, на такте обновляется только секция механизма.
 #pragma once
 #include "PosadkaHandset.h"
 #include <algorithm>
@@ -412,7 +412,7 @@ inline Mesh BuildStatic(double SecondX=ChairX,double SecondY=ChairY)
     return M;
 }
 
-inline Mesh BuildMoving(double Seconds,double Delay=0.)
+inline Mesh Transport(double Seconds,double Delay,double Running)
 {
     using namespace Detail;
     Mesh M;
@@ -422,7 +422,6 @@ inline Mesh BuildMoving(double Seconds,double Delay=0.)
     Shell(M,{-4.,12.,Height-1.22},Axis::Top,2.239,3.67,1.208,.219,Record,4,.145);
     // Метка записи на клавише. На верхней грани остаётся точка прижатия.
     Shell(M,{-4.,12.,Height-.024},Axis::Top,.76,.76,.024,.38,Ivory,5);
-    const double Running=std::clamp(Seconds-5.6,0.,7.6);
     const bool On=Seconds>=5.6+Delay;
     // Скорость протяжки 4,76 см/с. Валы связаны лентой, их радиусы различаются.
     for (double Side:{-1.,1.})
@@ -446,5 +445,16 @@ inline Mesh BuildMoving(double Seconds,double Delay=0.)
                   I>=Count ? Panel:(I>=7 ? Scarlet:(I>=5 ? Amber:Finish{0x4dea58,.3f,.02f})));
     }
     return M;
+}
+
+inline Mesh BuildMoving(double Seconds,double Delay=0.)
+{
+    return Transport(Seconds,Delay,std::clamp(Seconds-5.6,0.,7.6));
+}
+
+// Вечером перед сходкой лента уже идёт и не останавливается до склейки.
+inline Mesh BuildEncore(double Seconds)
+{
+    return Transport(Seconds+6.,0.,Seconds+.4);
 }
 }
