@@ -11,10 +11,24 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
+void APosadkaMode::ToggleCompanion()
+{
+    Companion->CallPartner();
+    if (!Companion->Follows()) StreetTalk.StopTalking();
+    else
+    {
+        // Q обрабатывается после TickReunion. Уже на следующем кадре Tab
+        // может сбросить маршрут и скорость в HandOver.
+        Downtime.Clear();
+        Companion->PlayMoment(-1,true,0.f,nullptr);
+    }
+}
+
 void APosadkaMode::TickReunion(float Dt,bool Switched)
 {
     using namespace PosadkaReunion;
     const bool WasActive=Reunion.Now().Active();
+    const bool WasPlaying=Downtime.LastAction().Playing();
     Situation S;
     S.Present=(bStory || bFreeDuo) && IsValid(Walker) && IsValid(Companion) &&
         !bGarage && !bMap && !IsValid(Kros) && !Pursuit.Stars && !Car->TyreState().Overturned &&
@@ -23,6 +37,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
     if (!S.Present)
     {
         Reunion.Leave();
+        Downtime.Clear();
     }
     else
     {
@@ -56,7 +71,25 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
             S.Night=Weather.Read().Lamps>.5;
             S.ByCar=Walker->GetDistanceTo(Car)<600.;
         }
-        Reunion.Tick(Dt,S,Switched ? unsigned(FMath::RandHelper(840)):0u);
+        if (!Switched && !WasActive)
+        {
+            const bool Idle=!Companion->Follows() && Companion->GetVelocity().SizeSquared()<=25.;
+            Downtime.Wait(Dt,Idle,!S.Clear || S.Gap>500.,!S.Utug,Reunion.Last(),[&]()
+            {
+                Situation Context;
+                Context.Present=Companion->RestingOnGround();
+                Context.Utug=!S.Utug;
+                Context.Rain=Weather.Rain.Value()>.025;
+                Context.Night=Weather.Read().Lamps>.5;
+                Context.ByCar=Companion->GetDistanceTo(Car)<600.;
+                const auto IdleAt=Companion->GetActorLocation();
+                Context.Near=Downtime.Town.At(IdleAt.X,IdleAt.Y);
+                return Context;
+            });
+        }
+        // После успешного Tab бывший Companion уже стал Walker.
+        Reunion.Tick(Dt,S,Switched ? unsigned(FMath::RandHelper(840)):0u,&Downtime.LastAction());
+        if (Switched || WasActive) Downtime.Clear();
     }
     const auto& Shot=Reunion.Now();
     if (Shot.Active())
@@ -64,22 +97,29 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
         StreetTalk.StopTalking();
         Talk.StopTalking();
     }
-    if (!WasActive && !Shot.Active()) return;
-    if (IsValid(Walker)) Walker->PlayMoment(Shot.Beat,true,float(Shot.Seconds),Shot.Pair ? Companion:nullptr);
+    if (!WasActive && !Shot.Active() && !Switched)
+    {
+        const auto& Action=Downtime.LastAction();
+        if (IsValid(Companion) && (Action.Playing() || WasPlaying))
+            Companion->PlayMoment(Action.Playing() ? Action.Beat:-1,true,float(Action.Elapsed),nullptr);
+        return;
+    }
+    if (IsValid(Walker)) Walker->PlayMoment(Shot.Beat,true,float(Shot.Seconds),
+        Shot.Pair ? Companion:nullptr,float(Shot.Entry));
     if (IsValid(Companion)) Companion->PlayMoment(Shot.Pair ? Shot.Beat:-1,false,float(Shot.Seconds),nullptr);
 }
 
-void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other)
+void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry)
 {
     MomentBeat=First ? Beat:-1;
-    MomentTime=Seconds;
+    MomentTime=Other ? Seconds:float(3.*Seconds/PosadkaReunion::SoloSeconds(Beat,Entry));
     ReplyActor=Other;
     if (MomentBeat<0 && bMomentVisible)
     {
         if (HasHero()) Hero->SetVisibility(bWaiting || bThirdPerson,true);
         bMomentVisible=false;
     }
-    if (HasHero()) Hero->PerformMoment(Beat,First,Seconds);
+    if (HasHero()) Hero->PerformMoment(Beat,First,Seconds+Entry);
 }
 
 bool APosadkaWalker::MomentCamera(FMinimalViewInfo& Out)

@@ -1,5 +1,5 @@
 #pragma once
-#include "PosadkaReunion.h"
+#include "PosadkaPastime.h"
 #include "PosadkaWalkTalk.h"
 #include <cassert>
 #include <cstdio>
@@ -64,7 +64,8 @@ struct APosadkaWalker:Actor
         bool Seen=false,First=false;
         int Beat=-1;
         void SetVisibility(bool Show,bool){Seen=Show;}
-        void PerformMoment(int B,bool F,float){Beat=B;First=F;}
+        float PoseTime=0;
+        void PerformMoment(int B,bool F,float T){PoseTime=T;Beat=B;First=F;}
     } Model,*Hero=&Model;
     struct Ref
     {
@@ -77,7 +78,11 @@ struct APosadkaWalker:Actor
     int MomentBeat=-1;
     float MomentTime=0;
     bool MomentCamera(FMinimalViewInfo&);
-    void PlayMoment(int,bool,float,APosadkaWalker*);
+    bool Ground=true,Follow=false;
+    bool RestingOnGround() const{return bWaiting && Ground;}
+    void CallPartner(){Follow=!Follow;}
+    bool Follows() const{return Follow;}
+    void PlayMoment(int,bool,float,APosadkaWalker*,float=0);
 };
 struct Controller
 {
@@ -100,7 +105,7 @@ struct APosadkaMode:Actor
     struct Sky
     {
         double Lamps=0;
-        struct Moisture {double Value() const{return 0.;}} Rain;
+        struct Moisture {double Wet=0;double Value() const{return Wet;}} Rain;
         const Sky& Read() const{return *this;}
     } Weather;
     struct Cops {int Stars=0;} Pursuit;
@@ -112,6 +117,7 @@ struct APosadkaMode:Actor
     PosadkaStory::WalkTalk StreetTalk;
     PosadkaStory::HandoffTalk Talk;
     PosadkaReunion::Life Reunion;
+    PosadkaReunion::Pastime Downtime;
     World Level;
     APosadkaMode()
     {
@@ -120,6 +126,7 @@ struct APosadkaMode:Actor
         B.bWaiting=true;
         User.Pawn=&A;
     }
+    void ToggleCompanion();
     void TickReunion(float,bool);
     void Pass()
     {

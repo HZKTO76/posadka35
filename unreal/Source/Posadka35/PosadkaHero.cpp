@@ -8,7 +8,7 @@
 #include "PosadkaDuoPose.h"
 #include "PosadkaFooting.h"
 #include "PosadkaWardrobe.h"
-#include "PosadkaReunionPose.h"
+#include "PosadkaWaitingPose.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -311,7 +311,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
-    if (S.Weight>0.f) PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
+    if (S.Weight>0.f)
+    {
+        if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
+        else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
+    }
     const float Closed=Layer.Closed;
     const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
@@ -327,7 +331,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
-    if (S.Weight>0.f) PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
+    if (S.Weight>0.f)
+    {
+        if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
+        else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
+    }
     if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {

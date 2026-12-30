@@ -20,18 +20,41 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+void APosadkaMode::ReadStoryPoints()
+{
+    Downtime.Seed(FPlatformTime::Cycles());
+    const TArray<TSharedPtr<FJsonValue>>* Points=nullptr;
+    if (!Data->TryGetArrayField(TEXT("poi"),Points)) return;
+    for (const auto& Entry:*Points)
+    {
+        const TSharedPtr<FJsonObject>* Object=nullptr;
+        const TArray<TSharedPtr<FJsonValue>>* P=nullptr;
+        FString Id;
+        double X,Y;
+        if (!Entry || !Entry->TryGetObject(Object) || !*Object ||
+            !(*Object)->TryGetStringField(TEXT("id"),Id) || Id.IsEmpty() ||
+            !(*Object)->TryGetArrayField(TEXT("position"),P) || P->Num()<2 ||
+            !(*P)[0] || !(*P)[1] || !(*P)[0]->TryGetNumber(X) || !(*P)[1]->TryGetNumber(Y) ||
+            !FMath::IsFinite(X) || !FMath::IsFinite(Y)) continue;
+        StoryPoints.Add(Id,FVector2D(X,Y));
+    }
+    for (auto& Point:Downtime.Town.Points)
+    {
+        if (const auto* Coord=StoryPoints.Find(UTF8_TO_TCHAR(Point.Name())))
+        {
+            Point.X=Coord->X;
+            Point.Y=Coord->Y;
+            Point.Valid=true;
+        }
+    }
+}
+
 void APosadkaMode::BeginStory()
 {
     using PosadkaStory::Stop;
     bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
     // Только явная репетиция. Ошибка чтения сохранения ниже тоже выставляет bStoryRehearsal.
     bKrosPending=bStoryRehearsal && FParse::Param(FCommandLine::Get(),TEXT("KrosCarry"));
-    for (const auto& Entry:Data->GetArrayField(TEXT("poi")))
-    {
-        const auto& Object=Entry->AsObject();
-        const auto& P=Object->GetArrayField(TEXT("position"));
-        if (P.Num()>=2) StoryPoints.Add(Object->GetStringField(TEXT("id")),FVector2D(P[0]->AsNumber(),P[1]->AsNumber()));
-    }
     for (Stop At:{Stop::Projector,Stop::Parts,Stop::Shop,Stop::Station,Stop::Paint,Stop::Square,Stop::Garage})
     {
         if (StoryPoints.Contains(UTF8_TO_TCHAR(PosadkaStory::PointId(At)))) continue;
@@ -277,6 +300,9 @@ bool APosadkaMode::TickStory(float Dt)
 // персонаж ещё не успел получить первый контакт с полом после спавна.
 bool APosadkaMode::CheckStoryPair()
 {
+    ReadStoryPoints();
+    for (const auto& P:Downtime.Town.Points)
+        if (!P.Valid || Downtime.Town.At(P.X,P.Y)!=P.Label) return false;
     Walker=APosadkaWalker::Leave(Car,Driver,&Companion);
     if (!Walker || !Companion || Walker==Companion || !Companion->HasHero()) return false;
     TGuardValue<bool> EnableStory(bStory,true);
@@ -299,16 +325,29 @@ bool APosadkaMode::CheckStoryPair()
         PosadkaReunion::Situation Away;
         Away.Present=true;
         Away.Gap=3100.;
-        for (int Step=0;Step<720;++Step) Reunion.Tick(.125,Away,0);
+        Away.Utug=Story.Partner()==PosadkaStory::Hero::Utyug;
+        Away.Rain=I==1;
+        Away.Near=PosadkaReunion::Place::Club;
+        for (int Step=0;Step<1024;++Step)
+        {
+            Reunion.Tick(.125,Away,0);
+            Downtime.Wait(.125,true,true,Away.Utug,Reunion.Last(),[&](){return Away;});
+            const auto& Pending=Downtime.LastAction();
+            if (Step>=719 && Pending.Playing() && Pending.Elapsed>=1.) break;
+        }
+        const auto Waited=Downtime.LastAction();
+        if (!Waited.Playing() || !Companion->RestingOnGround()) return false;
+        Companion->PlayMoment(Waited.Beat,true,float(Waited.Elapsed),nullptr);
         if (!PassKey()) return false;
         TickReunion(0.f,true);
-        if (!Reunion.Now().Active()) return false;
+        if (!Reunion.Now().Active() || Reunion.Now().Beat!=Waited.Beat ||
+            Reunion.Now().Entry!=Waited.Elapsed || Downtime.LastAction().Playing()) return false;
         const auto Before=Story.Encode();
         auto* Actor=Walker->FindComponentByClass<UPosadkaHero>();
         auto* Listener=Companion->FindComponentByClass<UPosadkaHero>();
         if (!Actor || !Listener) return false;
-        const bool Both=Reunion.Now().Pair;
-        for (int Step=0;Step<(Both ? 96:48);++Step)
+        const int Frames=FMath::CeilToInt(Reunion.Now().Duration()*16.);
+        for (int Step=0;Step<Frames;++Step)
         {
             FMinimalViewInfo View;
             Walker->CalcCamera(.0625f,View);
