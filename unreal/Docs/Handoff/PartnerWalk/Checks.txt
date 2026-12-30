@@ -1,0 +1,78 @@
+FollowAdapter mock: 30/60/120 Hz, movement, floor, steps, wall, stop, loss, doors and handover OK
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
+Footing OK: 18 poses + null, 25 bones + 2 local eyes, weighted contact -20.0000 mm
+FollowObstacles fence=0 runs=288 arrived=288 ready=288 contacts=0 maxProbes=12 maxGap=138.4 cm
+FollowObstacles fence=1 runs=288 arrived=288 ready=288 contacts=0 maxProbes=12 maxGap=138.6 cm
+WalkTalk 36 exchanges, 5 interruptions each, profile unchanged
+Handoff 60 Hz: 24 exchanges, both speakers, interrupted and skipped OK
+Handoff 120 Hz: 24 exchanges, both speakers, interrupted and skipped OK
+60 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+120 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+scenes=176 epilogues=112 longest_caption=44
+3,60,21.4491,5.99525,0.702602
+3,120,21.4499,5.9954,0.702602
+30 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+30 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120,30,1,space_s,0.608333,0.808333,1.800000,0.983593,44.236977,1.075000,4.127563,1
+120,30,1,early,0.608333,0.000000,2.600000,5.002495,42.462031,3.116667,12.904836,0
+60 Hz wet=1 companion clear, pursuit target unchanged
+120 Hz wet=1 companion clear, pursuit target unchanged
+60 Hz: hold 27 frames, timeout 156 frames
+120 Hz: hold 54 frames, timeout 312 frames
+utyug,120,held,359,11.96666729,11.96666729,-0.000000,8.405000,7.860000,232.000000,76.000000
+utyug,120,held,360,12.00000000,12.00000000,-0.000000,8.405000,7.860000,232.000000,76.000000
+starts=5 connected_nodes=725/774 connected_segments=793/839
+corner 30 Hz, gap=137.7 cm
+30 Hz final x=879.62 1015.40 cm, probes=101
+corner 60 Hz, gap=137.5 cm
+60 Hz final x=881.19 1016.50 cm, probes=101
+corner 120 Hz, gap=136.9 cm
+120 Hz final x=881.81 1016.82 cm, probes=101
+tsarev-before t=1.5 s, lead 0, distance 4.65561 m, mesh gap along centres 422.975 cm
+tsarev-after t=1.5 s, lead 0, distance 2.16577 m, mesh gap along centres 150.372 cm
+utug-before t=7.5 s, lead 1, distance 3.18422 m, mesh gap along centres 242.545 cm
+utug-after t=7.5 s, lead 1, distance 2.08507 m, mesh gap along centres 98.488 cm
+tsarev route 8.95852 m, integrated speed 8.95851 m, cycles 5.63429, straight midstance pairs 7, peak ankle XY delta 0.00214473 mm
+base lowest shoe vertex -36.0377..22.0786 mm, mean absolute 8.18607 mm, >5 mm 252/301
+aligned lowest shoe vertex -3.72529e-06..5.58794e-06 mm, mean absolute 6.59429e-07 mm, >5 mm 0/301
+utug route 12.4654 m, integrated speed 12.4654 m, cycles 7.83985, straight midstance pairs 5, peak ankle XY delta 0.0646771 mm
+base lowest shoe vertex -25.7843..23.0973 mm, mean absolute 5.18809 mm, >5 mm 82/301
+aligned lowest shoe vertex -3.72529e-06..3.72529e-06 mm, mean absolute 6.1387e-07 mm, >5 mm 0/301
+corner 30 Hz, gap=137.7 cm
+30 Hz final x=879.62 1015.40 cm, probes=101
+corner 60 Hz, gap=137.5 cm
+60 Hz final x=881.19 1016.50 cm, probes=101
+corner 120 Hz, gap=136.9 cm
+120 Hz final x=881.81 1016.82 cm, probes=101
+tsarev-before t=1.5 s, lead 0, distance 4.63299 m, mesh gap along centres 420.535 cm
+tsarev-after t=1.5 s, lead 0, distance 2.20527 m, mesh gap along centres 149.192 cm
+utug-before t=7.5 s, lead 1, distance 3.16398 m, mesh gap along centres 241.569 cm
+utug-after t=7.5 s, lead 1, distance 2.11541 m, mesh gap along centres 105.43 cm
+tsarev route 8.97107 m, integrated speed 8.97107 m, cycles 5.64218, straight midstance pairs 47, peak ankle XY delta 0.00856949 mm
+base lowest shoe vertex -36.1991..22.5951 mm, mean absolute 8.17302 mm, >5 mm 1006/1201
+aligned lowest shoe vertex -5.58794e-06..6.51926e-06 mm, mean absolute 7.08815e-07 mm, >5 mm 0/1201
+utug route 12.4632 m, integrated speed 12.4632 m, cycles 7.83847, straight midstance pairs 39, peak ankle XY delta 0.393338 mm
+base lowest shoe vertex -26.6551..25.1243 mm, mean absolute 5.33675 mm, >5 mm 350/1201
+aligned lowest shoe vertex -5.58794e-06..3.72529e-06 mm, mean absolute 6.40808e-07 mm, >5 mm 0/1201
+corner 30 Hz, gap=137.7 cm
+30 Hz final x=879.62 1015.40 cm, probes=101
+corner 60 Hz, gap=137.5 cm
+60 Hz final x=881.19 1016.50 cm, probes=101
+corner 120 Hz, gap=136.9 cm
+120 Hz final x=881.81 1016.82 cm, probes=101
+tsarev-before t=1.5 s, lead 0, distance 4.641 m, mesh gap along centres 421.421 cm
+tsarev-after t=1.5 s, lead 0, distance 2.19237 m, mesh gap along centres 149.547 cm
+utug-before t=7.5 s, lead 1, distance 3.16883 m, mesh gap along centres 241.651 cm
+utug-after t=7.5 s, lead 1, distance 2.10577 m, mesh gap along centres 103.076 cm
+tsarev route 8.96553 m, integrated speed 8.96552 m, cycles 5.63869, straight midstance pairs 20, peak ankle XY delta 0.00643419 mm
+base lowest shoe vertex -36.0464..22.0782 mm, mean absolute 8.15257 mm, >5 mm 500/601
+aligned lowest shoe vertex -3.72529e-06..7.45058e-06 mm, mean absolute 7.18395e-07 mm, >5 mm 0/601
+utug route 12.4611 m, integrated speed 12.4611 m, cycles 7.83719, straight midstance pairs 18, peak ankle XY delta 0.524988 mm
+base lowest shoe vertex -26.7761..24.7418 mm, mean absolute 5.30471 mm, >5 mm 170/601
+aligned lowest shoe vertex -5.58794e-06..3.72529e-06 mm, mean absolute 6.79388e-07 mm, >5 mm 0/601
