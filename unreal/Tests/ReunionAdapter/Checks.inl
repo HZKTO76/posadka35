@@ -1,6 +1,8 @@
+#include "Idle.inl"
 int main()
 {
     using PosadkaStory::Phase;
+    CheckIdle();
     int Cases=0;
     for (int Hz:{30,60,120}) for (bool Free:{false,true}) for (bool Reverse:{false,true})
     {
@@ -17,12 +19,13 @@ int main()
             assert(!M.Reunion.Now().Active());
             M.B.Here.X=232;
             M.Level.Hidden=Reason==2;
+            const int Pending=M.Downtime.LastAction().Beat;
             M.Pass();
             const auto& Shot=M.Reunion.Now();
             ++Cases;
             if (!Reason) {assert(!Shot.Active());continue;}
             assert(Shot.Active() && Shot.Pair==(Reason!=2) && Shot.Utug!=Reverse);
-            assert(M.B.Hero->First && M.B.Hero->Beat==2 && !M.A.Hero->First);
+            assert(M.B.Hero->First && Pending>=0 && M.B.Hero->Beat==Pending && !M.A.Hero->First);
             FMinimalViewInfo Camera;
             assert(M.B.MomentCamera(Camera) && Camera.Location.Y>0 && Camera.FOV==66 && M.B.Hero->Seen);
             M.Level.Obstacle=1;
@@ -32,7 +35,7 @@ int main()
             M.Level.Obstacle=0;
             if (Reason==1 || Reason==2)
             {
-                for (int I=0;I<3*Hz;++I) M.TickReunion(Dt,false);
+                for (int I=0,Count=int(std::ceil((Reason==2 ? Shot.Duration():3.)*Hz));I<Count;++I) M.TickReunion(Dt,false);
                 if (Reason==1)
                 {
                     assert(Shot.Reply() && M.B.MomentCamera(Camera) && Camera.Location.Y<0 && Camera.Location.X<200.);

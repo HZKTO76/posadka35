@@ -303,6 +303,7 @@ void APosadkaMode::BeginPlay()
     SelectCar(First);
     if (!Error.IsEmpty()) return;
     GoToStart();
+    if ((bStory || bFreeDuo) && Error.IsEmpty()) ReadStoryPoints();
     if (bStory && Error.IsEmpty()) BeginStory();
     else if (bFreeDuo && Error.IsEmpty())
     {
@@ -1666,7 +1667,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
-    else if (Reunion.Now().Active()) TickReunion(0.f,false);
+    else TickReunion(0.f,false);
     if (Press(EKeys::F8))
     {
         Upscale.Cycle();
@@ -1724,8 +1725,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         Walker->GetDistanceTo(Companion)<=PosadkaFollow::CallRange &&
         !Press(EKeys::F) && !Press(EKeys::Tab) && !Press(EKeys::R) && !Press(EKeys::PageDown))
     {
-        Companion->CallPartner();
-        if (!Companion->Follows()) StreetTalk.StopTalking();
+        ToggleCompanion();
     }
     if (!bMap && !bBrake && Press(EKeys::F))
     {
