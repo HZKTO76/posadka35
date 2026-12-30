@@ -7,6 +7,8 @@ import csv
 from math import radians, tan
 from pathlib import Path
 import sys
+import subprocess
+from tempfile import TemporaryDirectory
 
 import bpy
 from mathutils import Vector
@@ -28,6 +30,30 @@ class Outfit(Costume):
         self.wear = args.wear/'runtime/wardrobe'/f'{role}_{self.slot}.wear'
 
 
+def export_frame(args, folder, name):
+    subprocess.run([str(args.encore_motion.resolve()), str(args.data), str(args.utug),
+                    str(folder), str(args.wear), '--encore', name], check=True)
+    with (folder/'shots.csv').open() as f:
+        return list(csv.reader(f))[1]
+
+
+def stream(args, dest):
+    # Keep only a single exported pose on disk. A full uncompressed
+    # double cast with trim takes over 3 GB for a 16-second take.
+    for frame in range(16*args.fps):
+        if (dest/f'{frame:04d}.png').is_file():
+            continue
+        with TemporaryDirectory(dir=dest) as job:
+            name = f'{(frame+.5)/args.fps:09.6f}'
+            yield Path(job), export_frame(args, Path(job), name), dest/f'{frame:04d}.png'
+
+
+def export_stills(folder):
+    with (folder/'shots.csv').open() as f:
+        for row in list(csv.reader(f))[1:]:
+            yield folder, row, folder/(row[0]+'.png')
+
+
 def render(args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -43,7 +69,7 @@ def render(args):
     scene.render.image_settings.color_mode = 'RGB'
     scene.cycles.seed = 35
     scene.cycles.samples = args.samples
-    scene.cycles.max_bounces = 4
+    scene.cycles.max_bounces = 2 if args.encore_motion else 4
     scene.cycles.transparent_max_bounces = 10
     scene.cycles.use_denoising = True
     scene.cycles.sample_clamp_indirect = 4
@@ -55,6 +81,9 @@ def render(args):
     scene.camera.data.sensor_fit = 'HORIZONTAL'
     scene.camera.data.clip_start = .1
     folder = args.frames.resolve()
+    if args.encore_motion:
+        folder.mkdir(parents=True, exist_ok=True)
+        export_frame(args, folder, '0.0')
     with (folder/'lights.csv').open() as f:
         rows = csv.reader(f)
         offset = Vector(point(tuple(map(float, next(rows)))))
@@ -74,30 +103,30 @@ def render(args):
     furniture = Reader(args.data)
     furniture.place(str(folder/'chairs'), (0., 0., 0.))
     fixed = set(scene.objects)
-    with (folder/'shots.csv').open() as f:
-        for name, cut, *lens in list(csv.reader(f))[1:]:
-            if args.only and name not in args.only:
-                continue
-            xyz = list(map(float, lens))
-            studio.aim(scene.camera, point(xyz[:3]), point(xyz[3:6]))
-            scene.camera.data.lens = 18/tan(radians(xyz[6]/2))
-            lens = scene.camera.data
-            lens.dof.use_dof = True
-            lens.dof.focus_distance = (point(xyz[:3])-point(xyz[3:6])).length
-            lens.dof.aperture_fstop = 6.3 if int(cut) in (3, 6) else 3.6
-            Reader(args.data).place(str(folder/(name+'-transport')), (0., 0., 0.))
-            # Also read the preceding version's exported controls without a key.
-            if (folder/(name+'-bell.p35')).is_file():
-                Reader(args.data).place(str(folder/(name+'-bell')), (0., 0., 0.))
-            elif (folder/(name+'-key.p35')).is_file():
-                Reader(args.data).place(str(folder/(name+'-key')), (0., 0., 0.))
-            for actor in ('hero', 'utug'):
-                studio.actor(Outfit(args, actor), folder/(name+'-'+actor+'.bin'), actor)
-            scene.render.filepath = str(folder/(name+'.png'))
-            bpy.ops.render.render(write_still=True)
-            for item in set(scene.objects)-fixed:
-                bpy.data.objects.remove(item, do_unlink=True)
-            bpy.data.orphans_purge(do_recursive=True)
+    jobs = stream(args, folder) if args.encore_motion else export_stills(folder)
+    for folder, (name, cut, *lens), output in jobs:
+        if args.only and name not in args.only:
+            continue
+        xyz = list(map(float, lens))
+        studio.aim(scene.camera, point(xyz[:3]), point(xyz[3:6]))
+        scene.camera.data.lens = 18/tan(radians(xyz[6]/2))
+        lens = scene.camera.data
+        lens.dof.use_dof = True
+        lens.dof.focus_distance = (point(xyz[:3])-point(xyz[3:6])).length
+        lens.dof.aperture_fstop = 6.3 if int(cut) in (3, 6) else 3.6
+        Reader(args.data).place(str(folder/(name+'-transport')), (0., 0., 0.))
+        # Also read the preceding version's exported controls without a key.
+        if (folder/(name+'-bell.p35')).is_file():
+            Reader(args.data).place(str(folder/(name+'-bell')), (0., 0., 0.))
+        elif (folder/(name+'-key.p35')).is_file():
+            Reader(args.data).place(str(folder/(name+'-key')), (0., 0., 0.))
+        for actor in ('hero', 'utug'):
+            studio.actor(Outfit(args, actor), folder/(name+'-'+actor+'.bin'), actor)
+        scene.render.filepath = str(output)
+        bpy.ops.render.render(write_still=True)
+        for item in set(scene.objects)-fixed:
+            bpy.data.objects.remove(item, do_unlink=True)
+        bpy.data.orphans_purge(do_recursive=True)
 
 
 if __name__ == '__main__':
@@ -109,4 +138,6 @@ if __name__ == '__main__':
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--scope', action='store_true')
     parser.add_argument('--only', nargs='+')
+    parser.add_argument('--encore-motion', type=Path, help='Path to FirstFrame executable, use a fresh folder')
+    parser.add_argument('--fps', type=int, default=15)
     render(parser.parse_args())

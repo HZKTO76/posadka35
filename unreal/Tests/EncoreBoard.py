@@ -1,6 +1,6 @@
-"""«На спор». Монтаж семи стоп-кадров Cycles для успешной записи обеих дорожек.
-python3 Tests/EncoreBoard.py <shots> <bet.wav> <output>
-Нужны C++20 (CXX), FFmpeg (drawtext, libx264, AAC), DejaVu Sans и ffprobe.
+"""«На спор». Галерея и мобильная версия анимированной сцены Cycles.
+python3 Tests/EncoreBoard.py <shots> <bet.wav> <output> [--motion <frames>]
+Нужны C++20 (CXX), FFmpeg (drawtext, libass, libx264, AAC), DejaVu Sans и ffprobe.
 """
 import argparse
 import json
@@ -8,11 +8,12 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from FirstClip import HEADER
 
 NAMES = ('1.5', '4.4', '7.65', '8.86', '10.2', '12.2', '15.2')
-FPS = 20
+FPS = 15
 # Реплики и границы склеек берём из той же ветки, что используется в игре.
-# На 8,25 с Царёв нажимает E. Через один кадр видим результат, в 8,86 с
+# После сигнала Царёв нажимает E. Через один кадр видим результат, в 8,86 с
 # звучит бубенец из bet.wav. Вторая дорожка оставлена в мастер-записи.
 READ_TAKE = r"""
 #include "PosadkaEncorePose.h"
@@ -22,14 +23,14 @@ int main()
     using namespace PosadkaStory;
     Encore Scene;
     Scene.Start(Hero::Tsarev,Job::Kept,false);
-    for (int I=0;I<320;++I)
+    Scene.Time=.5/15.;
+    for (int I=0;I<240;++I)
     {
-        Scene.Time=I/20.;
         const auto Shot=PosadkaEncore::Camera(Scene.Time);
         std::printf("%d\t%s\t%s\t%s\n",Shot.Cut,Scene.Speaker()==Hero::Tsarev ? "Царёв":"Утюг",
                     Scene.Line(),Scene.Prompt());
-        Scene.Advance(1./20.,I==165,false,false);
-        if (I==165 && !Scene.Sampled) return 1;
+        Scene.Advance(1./15.,I==123,false,false);
+        if (I==123 && !Scene.Sampled) return 1;
     }
     return 0;
 }
@@ -93,7 +94,7 @@ def galleries(images, dest):
     picture([images[n] for n, _ in cells], ';'.join(parts+[','.join(labels)]), dest/'OnTheBet.jpg')
 
 
-def video_frames(images, dest):
+def captions(dest):
     exe = dest/('captions.exe' if os.name == 'nt' else 'captions')
     source = Path(__file__).resolve().parents[1]/'Source'/'Posadka35'
     subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-I', str(source), '-x', 'c++', '-',
@@ -102,40 +103,52 @@ def video_frames(images, dest):
     if len(lines) != FPS*16:
         raise ValueError('Unexpected length of the C++ scene')
     marks = [i for i, line in enumerate(lines) if not i or line != lines[i-1]]+[len(lines)]
-    # Титры набираются один раз на каждый отдельный план или смену реплики.
-    duration = []
-    for i, (start, stop) in enumerate(zip(marks, marks[1:])):
-        shot, name, words, cue = lines[start].split('\t')
-        index = int(shot)
-        accent = GOLD if name == 'Царёв' else MINT
-        layers = [f'[0:v]scale=1440:602:flags=lanczos,setsar=1,pad=1440:810:0:92:{BG}',
-                  text('На спор', 30, 42, 44, WHITE, True),
-                  text(cue, 23, RIGHT, 44, GOLD, True),
-                  box(42, 715, 4, 32, accent), text(name, 27, 64, 730, accent, True),
-                  text(words, 30, 215, 730),
-                  text(ORIGIN, 19, 42, 782, DIM),
-                  text('YA TSAREV    ·    Эффекты C++    ·    Без озвучки реплик', 19, RIGHT, 782, DIM)]
-        path = dest/f'{i}.png'
-        picture([images[index]], ','.join(layers), path)
-        duration.append((path, stop-start))
-    return duration
+    def stamp(index):
+        t = round(index*100/FPS)
+        return f'0:00:{t//100:02d}.{t%100:02d}'
+
+    script = HEADER.replace('Sans,24,', 'Sans,28,').replace('Sans,18,', 'Sans,21,')
+    for start, stop in zip(marks, marks[1:]):
+        _, name, words, cue = lines[start].split('\t')
+        shade = '&HB0E4FF&' if name == 'Царёв' else '&HD1E882&'
+        speaker = r'{\b1\c'+shade+'}'+name+r'{\rLine}'
+        # Оставляем полную ширину активного кадра, включая обе кисти и уши.
+        for style, coord, body in (
+                ('Cue', '24,34', cue), ('Tag', '936,34', 'НА СПОР    /    YA TSAREV    ·    Cycles вне UE'),
+                ('Line', '480,504', speaker+'    '+words)):
+            script += f'Dialogue: 0,{stamp(start)},{stamp(stop)},{style},,0,0,0,,'
+            script += r'{\pos('+coord+')}'+body+'\n'
+    (dest/'lines.ass').write_text(script, encoding='utf-8')
 
 
-def mux(frames, audio, dest, crf):
-    # Длительность каждого плана в целых кадрах убирает округления concat
-    # на последнем стоп-кадре и точно сохраняет границы QTE.
-    inputs = []
-    for path, count in frames:
-        inputs.extend(['-threads', '1', '-loop', '1', '-framerate', '20',
-                       '-t', str(count/FPS), '-i', str(path)])
-    graph = ''.join(f'[{i}:v]' for i in range(len(frames)))+f'concat=n={len(frames)}:v=1:a=0[v]'
-    run(*inputs, '-i', str(audio), '-filter_complex', graph, '-map', '[v]', '-map', f'{len(frames)}:a:0',
-        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '3', '-preset', 'veryfast',
-        '-r', '20', '-crf', str(crf), '-c:a', 'aac', '-b:a', '144k', '-movflags', '+faststart',
-        '-t', '16', str(dest/'OnTheBet.mp4'))
+def compact(motion, audio, dest):
+    for i in range(FPS*16):
+        if not (motion/f'{i:04d}.png').is_file():
+            raise ValueError(f'Missing Cycles frame {i}')
+    captions(dest)
+    target = dest/'OnTheBet.mp4'
+    graph = ('hqdn3d=1:1:2:2,scale=640:268:flags=lanczos,setsar=1,'
+             'pad=640:360:0:46:0x0c1219,ass=lines.ass')
+    base = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-filter_threads', '1',
+            '-framerate', str(FPS), '-i', str(motion.resolve()/'%04d.png'), '-i', str(audio.resolve()),
+            '-vf', graph, '-c:v', 'libx264', '-preset', 'slow', '-pix_fmt', 'yuv420p',
+            '-threads', '2', '-t', '16', '-g', '45']
+    for rate in (154, 142, 130):
+        options = base+['-b:v', f'{rate}k', '-passlogfile', 'rate']
+        subprocess.run(options+['-pass', '1', '-an', '-f', 'null', os.devnull], check=True, cwd=dest)
+        subprocess.run(options+['-pass', '2', '-c:a', 'aac', '-b:a', '80k',
+                                '-movflags', '+faststart', target.name], check=True, cwd=dest)
+        if target.stat().st_size < 500000:
+            break
+    streams = info(target)
+    if (target.stat().st_size >= 500000 or int(streams['video']['nb_frames']) != FPS*16 or
+            streams['audio']['channels'] != 2 or streams['audio']['sample_rate'] != '48000' or
+            any(abs(float(streams[k]['duration'])-16.) > .001 for k in ('audio', 'video'))):
+        raise ValueError('Check size, stereo or duration in encoded scene')
+    print(f'{FPS*16} Cycles frames, 16 s, 640x360, AAC, {target.stat().st_size} bytes')
 
 
-def build(shots, wav, out):
+def build(shots, wav, out, motion):
     images = [shots/(name+'.png') for name in NAMES]
     missing = [p.name for p in images if not p.is_file()]
     if missing:
@@ -146,28 +159,21 @@ def build(shots, wav, out):
     if abs(float(sound['duration'])-16.) > .001 or sound['channels'] != 2 or sound['sample_rate'] != '48000':
         raise ValueError('Expected 16 seconds of stereo sound from Tests/EncoreFoley.cpp')
     out.mkdir(parents=True, exist_ok=True)
-    names = ['Utug.jpg', 'OnTheBet.jpg', 'OnTheBet.mp4']
+    names = ['Utug.jpg', 'OnTheBet.jpg']
     with tempfile.TemporaryDirectory(dir=out) as folder:
         dest = Path(folder)
         galleries(images, dest)
-        frames = video_frames(images, dest)
-        for crf in (17, 21, 25):
-            mux(frames, wav, dest, crf)
-            total = sum((dest/name).stat().st_size for name in names)
-            if total < 3_000_000:
-                break
-        streams = info(dest/'OnTheBet.mp4')
-        if (int(streams['video']['nb_frames']) != 320 or
-                any(abs(float(streams[k]['duration'])-16.) > .001 for k in ('audio', 'video'))):
-            raise ValueError('Incorrect duration in muxed file')
+        if motion:
+            compact(motion, wav, dest)
+            names.append('OnTheBet.mp4')
         for name in names:
             (dest/name).replace(out/name)
-        print(f'7 stills, 320 frames, 16 s, 1440x810, AAC, {total} bytes total')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('shots', 'wav', 'out'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--motion', type=Path)
     args = parser.parse_args()
-    build(args.shots, args.wav, args.out)
+    build(args.shots, args.wav, args.out, args.motion)
