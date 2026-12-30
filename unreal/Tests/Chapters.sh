@@ -5,7 +5,7 @@ out=${1:?Usage: bash Tests/Chapters.sh OUTPUT}
 mkdir -p "$out"
 src=Source/Posadka35
 sed '/^struct Avatar/,$d' Tests/DuoSave/Mimic.h > "$out/ChapterFileMock.h"
-sed '/^#include/d' "$src/PosadkaChapterMode.cpp" "$src/PosadkaCafeMode.cpp" "$src/PosadkaDebtMode.cpp" "$src/PosadkaFreightMode.cpp" "$src/PosadkaDitchMode.cpp" "$src/PosadkaGateMode.cpp" "$src/PosadkaBoxMode.cpp" "$src/PosadkaRowMode.cpp" "$src/PosadkaRiverMode.cpp" "$src/PosadkaBeatMode.cpp" "$src/PosadkaSmokeMode.cpp" "$src/PosadkaWardMode.cpp" "$src/PosadkaWestMode.cpp" "$src/PosadkaStarletMode.cpp" "$src/PosadkaBulletinMode.cpp" "$src/PosadkaShiftMode.cpp" "$src/PosadkaBillMode.cpp" "$src/PosadkaDawnMode.cpp" "$src/PosadkaStepsMode.cpp" "$src/PosadkaDelightsMode.cpp" "$src/PosadkaFairMode.cpp" "$src/PosadkaFamiliarMode.cpp" > "$out/LiveChapterMode.inl"
+sed '/^#include/d' "$src/PosadkaChapterMode.cpp" "$src/PosadkaCafeMode.cpp" "$src/PosadkaDebtMode.cpp" "$src/PosadkaFreightMode.cpp" "$src/PosadkaDitchMode.cpp" "$src/PosadkaGateMode.cpp" "$src/PosadkaBoxMode.cpp" "$src/PosadkaRowMode.cpp" "$src/PosadkaRiverMode.cpp" "$src/PosadkaBeatMode.cpp" "$src/PosadkaSmokeMode.cpp" "$src/PosadkaWardMode.cpp" "$src/PosadkaWestMode.cpp" "$src/PosadkaStarletMode.cpp" "$src/PosadkaBulletinMode.cpp" "$src/PosadkaShiftMode.cpp" "$src/PosadkaBillMode.cpp" "$src/PosadkaDawnMode.cpp" "$src/PosadkaStepsMode.cpp" "$src/PosadkaDelightsMode.cpp" "$src/PosadkaFairMode.cpp" "$src/PosadkaFamiliarMode.cpp" "$src/PosadkaCheckoutMode.cpp" > "$out/LiveChapterMode.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
@@ -13,7 +13,7 @@ for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
     if [[ $name == ChapterMode ]]; then
         profile=$(mktemp -d "$out/profile.XXXXXXXX")
         "$out/$name" "$profile"
-        cp "$profile/river-frames.csv" "$profile/beat-runs.csv" "$profile/smoke-runs.csv" "$profile/ward-runs.csv" "$profile/west-runs.csv" "$profile/starlet-runs.csv" "$profile/bulletin-runs.csv" "$profile/shift-runs.csv" "$profile/bill-runs.csv" "$profile/dawn-runs.csv" "$profile/steps-runs.csv" "$profile/delights-runs.csv" "$profile/fair-runs.csv" "$profile/familiar-runs.csv" "$profile/familiar-call.csv" "$out/"
+        cp "$profile/river-frames.csv" "$profile/beat-runs.csv" "$profile/smoke-runs.csv" "$profile/ward-runs.csv" "$profile/west-runs.csv" "$profile/starlet-runs.csv" "$profile/bulletin-runs.csv" "$profile/shift-runs.csv" "$profile/bill-runs.csv" "$profile/dawn-runs.csv" "$profile/steps-runs.csv" "$profile/delights-runs.csv" "$profile/fair-runs.csv" "$profile/familiar-runs.csv" "$profile/familiar-call.csv" "$profile/checkout-runs.csv" "$out/"
         if [[ -f "$profile/beat-trip.csv" ]]; then cp "$profile/beat-trip.csv" "$out/"; fi
     elif [[ $name == ChapterSound ]]; then
         "$out/$name" "$out/Left.pcm" > "$out/$name.csv"

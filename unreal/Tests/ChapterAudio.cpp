@@ -27,6 +27,7 @@
 #include "PosadkaFairSound.h"
 #include "PosadkaFair.h"
 #include "PosadkaFamiliarMix.h"
+#include "PosadkaCheckoutSound.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -122,6 +123,10 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> CheckoutNotice;
+    TWeakObjectPtr<UAudioComponent> CheckoutSignal;
+    void CheckoutSound(PosadkaCheckout::Foley::Event);
+    void StopCheckoutSound();
     PosadkaFamiliar::Call Familiar;
     TWeakObjectPtr<UAudioComponent> FamiliarNotice;
     void FamiliarSound();
@@ -207,6 +212,26 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckCheckoutAudio()
+{
+    using namespace PosadkaCheckout::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.CheckoutSound(Event::Alarm);M.Mode=0;
+    UGameplayStatics::Paused=true;M.CheckoutSound(Event::Shutter);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.CheckoutNotice.IsValid());
+    for (int I=0;I<=int(Event::Home);++I)
+    {
+        const Event Cue=Event(I);
+        M.CheckoutSound(Cue);
+        assert((CueMs(Cue) ? M.CheckoutSignal:M.CheckoutNotice).IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==Sound(Cue));
+        assert(Device.Duration==float(Device.Wave->Queued.size())/96000.f+.08f);
+    }
+    M.StopCheckoutSound();M.StopCheckoutSound();
+    assert(!M.CheckoutSignal.IsValid() && !M.CheckoutNotice.IsValid() && !Device.Playing && Device.Starts==Before+12);
+}
 
 void CheckFamiliarAudio()
 {
@@ -900,5 +925,6 @@ int main()
     CheckDelightsAudio();
     CheckFairAudio();
     CheckFamiliarAudio();
+    CheckCheckoutAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

@@ -213,6 +213,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaCheckout::Journey Evac;
+    bool TickCheckout(float Dt);
+    void CheckoutSound(PosadkaCheckout::Foley::Event Cue);
+    void StopCheckoutSound();
+    TWeakObjectPtr<UAudioComponent> CheckoutNotice;
+    TWeakObjectPtr<UAudioComponent> CheckoutSignal;
     PosadkaFamiliar::Call Familiar;
     bool TickFamiliar(float Dt);
     void FamiliarSound();
