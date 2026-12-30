@@ -1,0 +1,2 @@
+part,vertices,triangles,bytes,min_x,max_x,min_y,max_y,min_z,max_z,max_roughness,max_metal
+proof,68661,96632,3631380,-527.500,395.500,-445.000,445.000,0.000,355.000,0.890,0.880
