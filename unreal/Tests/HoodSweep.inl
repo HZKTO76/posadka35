@@ -4,6 +4,7 @@
 #include "ImpactMesh.h"
 #include <iomanip>
 #include <numbers>
+#include <span>
 #include <string_view>
 
 namespace HoodSweep
@@ -58,10 +59,17 @@ struct Record
     unsigned Tyres=0;
     std::array<double,4> Air{};
     Cloud Frame;
+    double FinalAngle=0.;
+    int FinalMask=0;
+};
+
+struct Ridge
+{
+    double Degrees=0.,Offset=22.,Width=14.;
 };
 
 Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const fs::path& Out,
-           int Side,int Tilt,std::string_view Case)
+           int Side,int Tilt,std::string_view Case,Ridge Post)
 {
     auto Ptr=std::make_unique<APosadkaCar>();
     auto& Car=*Ptr;
@@ -78,7 +86,7 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Body.Panels().Hit(3,Corner,Inward,13.,.19,6.*Side);
     for (int I=0;I<24;++I) Step(Body,Road);
     if (!Body.Refresh() || Body.Panels().Broken(0)!=1) throw std::runtime_error("latch");
-    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty();
+    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty() && (!Post.Degrees || Post.Degrees==45.);
     if (Save) Export(Body,Src,Out/"24");
 
     auto& Map=Car.Map;
@@ -89,7 +97,8 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Map.Origin=28.;
     Map.Separate=Case=="nearby";
     Map.Recess=Case=="behind" ? 4.:0.;
-    Map.Post=Case=="low" || Case=="high" ? 0. : (Case=="opposite" ? 22.:-22.)*Side;
+    Map.PostHalf=Post.Width*.5;
+    Map.Post=Case=="low" || Case=="high" ? 0. : (Case=="opposite" ? Post.Offset:-Post.Offset)*Side;
     if (Case=="short") Map.PostTop=110.;
     Drive.Yaw=.63;
     Drive.Pitch=.06*Tilt;
@@ -97,7 +106,8 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Car.Body->pose.rotation=FQuat(FVector::ForwardVector,.025*Tilt);
     const auto Basis=Car.RoadRotation().Quaternion()*Car.Body->pose.rotation;
     Map.Up=Basis.GetUpVector();
-    Map.Face=Basis.RotateVector({-.8,-.6*Side,0.});
+    const double A=Post.Degrees*std::numbers::pi/180.;
+    Map.Face=Basis.RotateVector(Post.Degrees ? FVector{-std::cos(A),-std::sin(A)*Side,0.}:FVector{-.8,-.6*Side,0.});
     const auto N=Map.Face.GetSafeNormal2D();
     FVector Position{-105100.,-39987.,88.};
     Map.Point=Position+Basis.RotateVector({194.,53.*Side,Map.Origin});
@@ -119,7 +129,7 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
         const auto Q=Position+Basis.RotateVector({100.*V.Z,-100.*V.X,100.*V.Y})-Map.Point;
         const double T=FVector::DotProduct(Q,Tangent);
         if (std::abs(T)>Map.HalfSpan || V.Y*100.<Map.Low) continue;
-        const bool Raised=Map.Post && !Map.Separate && std::abs(T-Map.Post)<=7.;
+        const bool Raised=Map.Post && !Map.Separate && std::abs(T-Map.Post)<=Map.PostHalf;
         if (V.Y*100.>(Raised ? Map.PostTop:Map.High)) continue;
         const double Depth=10.*(FVector::DotProduct(Q,Map.Face)+Map.Recess);
         Gap=std::min(Gap,Depth);
@@ -133,11 +143,14 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Record Result{Pitch(Body),Body.Panels().Broken(0),Drive.Tyres.Mask,{},Body.Shell().Positions()};
     for (int I=0;I<4;++I) Result.Air[I]=Drive.Tyres.Air[I];
     for (int I=3;I<12;++I) Step(Body,Road);
+    Result.FinalAngle=Pitch(Body);
+    Result.FinalMask=Body.Panels().Broken(0);
     if (Save) Export(Body,Src,Out/"36");
+    if (Post.Degrees) std::cout<<Post.Degrees<<','<<Map.Post<<','<<Post.Width<<',';
     std::cout<<Case<<','<<Side<<','<<Tilt<<','<<Map.Rays<<','<<100.*Car.Measured.Z<<','<<200.*Car.Half<<',';
     if (Gap<1.e9) std::cout<<Gap;
-    std::cout<<','<<Inside<<','<<Result.Angle<<','<<Result.Mask<<','<<Pitch(Body)<<','
-             <<Body.Panels().Broken(0)<<','<<Result.Tyres<<'\n';
+    std::cout<<','<<Inside<<','<<Result.Angle<<','<<Result.Mask<<','<<Result.FinalAngle<<','
+             <<Result.FinalMask<<','<<Result.Tyres<<'\n';
     if ((Inside>0)!=(Case=="post" || Case=="high")) throw std::runtime_error("invalid fixture");
     return Result;
 }
@@ -147,27 +160,45 @@ int main(int argc,char** argv)
 try
 {
     using namespace HoodSweep;
-    if (argc<3 || argc>4) return 2;
+    const bool Narrow=argc>3 && std::string_view(argv[3])=="--ridge";
+    const int Last=Narrow ? 4:3;
+    if (argc<Last || argc>Last+1) return 2;
+    const fs::path Out=argc>Last ? argv[Last]:"";
     const auto Vertices=DebrisFixture::Mesh(fs::path(argv[1])/"torp_1.p35");
     Surface Road;
     Road.Samples=PosadkaPanels::SampleSkin(Vertices);
+    if (Narrow) std::cout<<"angle_deg,post_cm,width_cm,";
     std::cout<<std::setprecision(10)<<"case,side,tilt,rays,centre_cm,height_cm,gap_mm,vertices_inside,"
         "pitch_27,mask_27,pitch_36,mask_36,tyres\n";
     int Errors=0;
+    // Угол нормали к продольной оси, смещение и полная ширина стойки в см.
+    const Ridge Posts[]={{40.,25.,4.},{42.,19.,6.},{45.,19.,4.},{47.,18.5,4.},{50.,27.5,6.},
+                         {52.,27.5,6.},{55.,25.,4.},{57.,31.,6.},{70.,19.,4.},{85.,6.5,4.}};
+    const Ridge Standard[]={{}};
+    for (const auto Post:Narrow ? std::span<const Ridge>(Posts):std::span<const Ridge>(Standard))
     for (int Side:{1,-1}) for (int Tilt:{0,1,-1})
     {
-        const auto Replay=[&](const char* Name){return Run(Road,Vertices,argv[1],argc==4 ? argv[3]:"",Side,Tilt,Name);};
+        const auto Replay=[&](const char* Name){return Run(Road,Vertices,argv[1],Out,Side,Tilt,Name,Post);};
         const auto Control=Replay("low");
         for (std::string_view Case:{"post","opposite","short","nearby","behind","gap","high"})
         {
+            if (Narrow && Case!="post" && Case!="opposite" && Case!="nearby") continue;
             const auto R=Replay(Case.data());
             if (Case=="gap" || Case=="high") continue;
             if (R.Tyres!=Control.Tyres || R.Air!=Control.Air) throw std::runtime_error("tyre impulse");
             for (std::size_t J=0;J<Control.Frame.size();++J)
                 if ((R.Frame.at(J)-Control.Frame[J]).Squared()!=0.) throw std::runtime_error("frame impulse");
             const double D=std::abs(Control.Angle-R.Angle);
-            if (Case=="post") Errors+=D<1. && R.Mask==Control.Mask;
-            else if (D>.0001 || R.Mask!=Control.Mask) throw std::runtime_error("phantom impact");
+            if (Case=="post")
+            {
+                // При скольжении плечо силы мало. Угол после 25 мс сравниваем
+                // с учётом проекции нормали, а через 100 мс проверяем расхождение.
+                const double MinAngle=std::cos(Post.Degrees*std::numbers::pi/180.);
+                Errors+=D<MinAngle && R.Mask==Control.Mask;
+                if (Narrow) Errors+=R.FinalAngle-Control.FinalAngle<.25;
+            }
+            else if (D>.0001 || R.Mask!=Control.Mask || R.FinalMask!=Control.FinalMask ||
+                     std::abs(R.FinalAngle-Control.FinalAngle)>.0001) throw std::runtime_error("phantom impact");
         }
     }
     if (Errors && std::string_view(argv[2])!="baseline") throw std::runtime_error("missed stepped edge");

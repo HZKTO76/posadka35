@@ -42,7 +42,7 @@ struct World
     FVector Point,Face,Up;
     double Low=0.,High=0.,Origin=0.;
     bool Wall=false,Rack=false,Absent=false;
-    double HalfSpan=18.,Post=0.,PostTop=152.,Recess=0.;
+    double HalfSpan=18.,Post=0.,PostHalf=7.,PostTop=152.,Recess=0.;
     bool Separate=false,Local=false;
     template<class T> T* GetAuthGameMode()const{return nullptr;}
     bool SweepSingleByObjectType(FHitResult& Hit,FVector,FVector,FQuat,const FCollisionObjectQueryParams&,
@@ -71,7 +71,7 @@ struct World
         Hit.ImpactNormal=Face;
         Hit.ImpactPoint=P;
         // Coplanar, unrelated collider outside this band.
-        const bool Raised=Post && std::abs(Across-Post)<=7. && !Separate;
+        const bool Raised=Post && std::abs(Across-Post)<=PostHalf && !Separate;
         if (Raised && Z>High) Hit.ImpactPoint=P-Face*Recess;
         Hit.Component=Wall || (Z>=Low && Z<=(Raised ? PostTop:High)) ? &Surface : &Nearby;
         return true;

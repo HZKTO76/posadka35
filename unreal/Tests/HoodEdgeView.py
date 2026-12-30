@@ -13,7 +13,7 @@ STATES = ('before','after')
 W,H = 816,520
 
 
-def obstacle():
+def obstacle(ridge):
     # Three (x,y,z) -> Blender (z,x,y). Metres from the C++ contact scene.
     # The test planes are at normal offset zero. Rear faces run 9 cm
     # away from the car for visibility. Neither mesh affects the C++ pose.
@@ -21,12 +21,13 @@ def obstacle():
     from math import atan2
     from mathutils import Vector
     origin = Vector((1.94,-.53,.35))
-    normal = Vector((-.8,.6,0.))
-    tangent = Vector((.6,.8,0.))
+    x,y = (2**-.5,2**-.5) if ridge else (.6,.8)
+    normal = Vector((-y,x,0.))
+    tangent = Vector((x,y,0.))
     def bar(name,left,right,low,high,colour):
         centre = origin + tangent*((left+right)*.5) - normal*.045
         centre.z = (low+high)*.5
-        bpy.ops.mesh.primitive_cube_add(size=1.,location=centre,rotation=(0.,0.,atan2(.8,.6)))
+        bpy.ops.mesh.primitive_cube_add(size=1.,location=centre,rotation=(0.,0.,atan2(y,x)))
         obj = bpy.context.object
         obj.name = name
         obj.scale = (right-left,.09,high-low)
@@ -38,7 +39,8 @@ def obstacle():
         shader.inputs['Roughness'].default_value = .43
         obj.data.materials.append(mat)
     bar('Lower rail',-.55,.55,.26,.44,(.28,.32,.38))
-    bar('Raised edge',-.29,-.15,.44,1.52,(.86,.22,.026))
+    left,right = (-.21,-.17) if ridge else (-.29,-.15)
+    bar('Raised edge',left,right,.44,1.52,(.86,.22,.026))
 
 
 def render(args):
@@ -78,7 +80,7 @@ def render(args):
                     if tick==24 and obj.location.z>2.5:
                         obj.location.x += 2.8
                     obj.rotation_euler = (Vector((1.16,0.,1.05))-obj.location).to_track_quat('-Z','Y').to_euler()
-            obstacle()
+            obstacle(args.ridge)
             reader = Reader(args.data.resolve())
             for k in range(15):
                 reader.place(str(folder.resolve()/f'torp_{k}'),(0.,0.,0.))
@@ -103,7 +105,7 @@ def sheet(args):
     def label(x,y,s,size,color='#eff6fc',bold=False,anchor='lm'):
         font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor=anchor)
-    label(24,40,'ВАЗ-2114  /  Повторный удар у ступенчатого края',35,bold=True)
+    label(24,40,'ВАЗ-2114  /  Узкая стойка шириной 4 см, удар под 45°' if args.ridge else 'ВАЗ-2114  /  Повторный удар у ступенчатого края',35,bold=True)
     label(24,88,'Скорость 13 м/с    /    Балка 26–44 см    /    Верх стойки 152 см    /    Оранжевым показана проверочная стойка',24,'#bfd0de')
     for i,tick in enumerate(TICKS):
         top = 161+i*(H+62)
@@ -116,7 +118,7 @@ def sheet(args):
                     raise ValueError('expected full-size renders')
                 board.paste(img,(x,top))
     label(24,2*H+251,'Blender Cycles    /    Панели P35M и ступицы из C++    /    Камеры в парах совпадают    /    Студийный свет    /    Вне UE',22,'#bfd0de')
-    board.save(args.out/'Edge.jpg',quality=94,subsampling=0)
+    board.save(args.out/('Ridge.jpg' if args.ridge else 'Edge.jpg'),quality=94,subsampling=0)
 
 
 if __name__=='__main__':
@@ -124,6 +126,7 @@ if __name__=='__main__':
     cli.add_argument('mode',choices=['render','sheet'])
     cli.add_argument('out',type=Path)
     cli.add_argument('--data',type=Path,default=Path('Content/PosadkaData'))
+    cli.add_argument('--ridge',action='store_true',help='4 cm upright at 45 degrees')
     cli.add_argument('--threads',type=int,default=1)
     cli.add_argument('--samples',type=int,default=24)
     cli.add_argument('--percent',type=int,default=100)
