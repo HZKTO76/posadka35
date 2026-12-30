@@ -7,7 +7,7 @@ python Tests/PassengerView.py sheet OUT
 """
 import argparse
 import csv
-from math import radians
+from math import radians, tan
 import json
 from pathlib import Path
 import sys
@@ -83,7 +83,14 @@ def render(args):
     added = set(scene.objects)-baseline
 
     for view in args.views:
-        eye, focus, lens = VIEWS[view]
+        if view == 'witness':
+            source = (args.frames/'Witness.csv').read_text().strip().split(',')
+            x, y, z, ax, ay, az, field = map(float, source)
+            eye, focus, lens = (x, y, z), (ax, ay, az), 18 / tan(radians(field/2))
+            scene.render.resolution_x, scene.render.resolution_y = 1148, 480
+        else:
+            eye, focus, lens = VIEWS[view]
+            scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
         studio.aim(scene.camera, point(eye), point(focus))
         scene.camera.data.lens = lens
         for stage in args.stages:
@@ -140,9 +147,28 @@ def sheet(out):
     board.save(out/'Passenger.jpg', quality=94, subsampling=0)
 
 
+def witness_sheet(out):
+    from PIL import Image, ImageDraw, ImageFont
+
+    sheet = Image.new('RGB', (1196, 1140), '#101923')
+    ink = ImageDraw.Draw(sheet)
+    bold = ImageFont.truetype('DejaVuSans-Bold.ttf', 23)
+    normal = ImageFont.truetype('DejaVuSans.ttf', 21)
+    ink.text((24, 22), 'Два ключа    /    Разговор на площади', '#f2f7fa', bold)
+    ink.text((1172, 22), 'Blender Cycles   /   P35H + P35M   /   вне UE', '#c2d2df', normal, anchor='ra')
+    for y, stage, label in ((93, 'before', 'ДО    /    Пассажирское место пустует'),
+                            (627, 'after', 'ПОСЛЕ    /    Утюг поворачивается к Царёву')):
+        with Image.open(out/f'utug-3-witness-{stage}.png') as im:
+            if im.size != (1148, 480):
+                raise ValueError('Use full resolution')
+            sheet.paste(im, (24, y))
+        ink.text((24, y-31), label, '#8ae6d1' if stage == 'after' else '#c2d2df', normal)
+    sheet.save(out/'Witness.jpg', quality=94, subsampling=0)
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('mode', choices=('render', 'sheet'))
+    cli.add_argument('mode', choices=('render', 'sheet', 'witness'))
     cli.add_argument('out', type=Path)
     cli.add_argument('--data', type=Path, default=Path('Content/PosadkaData'))
     cli.add_argument('--utug', type=Path)
@@ -150,8 +176,8 @@ if __name__ == '__main__':
     cli.add_argument('--car', type=Path, default=Path('Saved/Torp'))
     cli.add_argument('--phone', type=Path, default=Path('Saved/Passenger/phone.p35'))
     cli.add_argument('--role', choices=('hero', 'utug'), default='utug')
-    cli.add_argument('--phase', type=int, choices=range(3), default=2)
-    cli.add_argument('--views', choices=VIEWS, nargs='+', default=tuple(VIEWS))
+    cli.add_argument('--phase', type=int, choices=range(4), default=2)
+    cli.add_argument('--views', choices=(*VIEWS, "witness"), nargs='+', default=tuple(VIEWS))
     cli.add_argument('--stages', choices=STAGES, nargs='+', default=STAGES)
     cli.add_argument('--percent', type=int, default=100)
     cli.add_argument('--samples', type=int, default=10)
@@ -160,5 +186,7 @@ if __name__ == '__main__':
     args.out.mkdir(parents=True, exist_ok=True)
     if args.mode == 'render':
         render(args)
+    elif args.mode == 'witness':
+        witness_sheet(args.out)
     else:
         sheet(args.out)

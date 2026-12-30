@@ -38,8 +38,8 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
     if (Frame)
     {
-        Layer.EyePitch=-.075f;
-        Layer.EyeYaw=-.025f;
+        Layer.EyePitch=-.075f*(1.f-Frame->Glance);
+        Layer.EyeYaw=-.025f-.15f*Frame->Glance;
     }
     Layer.Gaze(Avatar,Bones,0);
     Gait.Sample(Time,0,0,0,0,0,0,Bones,&Layer.Posture);
@@ -102,15 +102,22 @@ try
         C.Lead=Utug ? Hero::Tsarev:Hero::Utyug;
         PhoneTake Take;
         Take.Tick(C,0.f,-8.f,-1.f);
-        constexpr float Times[]={0.f,.24536f,1.f};
-        for (int I=0;I<3;++I)
+        constexpr float Times[]={0.f,.24536f,1.f,3.f};
+        for (int I=0;I<4;++I)
         {
-            for (int N=0;N<64 && Take.Seconds<Times[I];++N)
+            if (I==3)
+            {
+                C.Place=Stop::Square;
+                C.Mode=Phase::Scene;
+                C.Caught=true;
+            }
+            for (int N=0;N<126 && Take.Seconds<Times[I];++N)
                 Take.Tick(C,std::min(1.f/60,Times[I]-Take.Seconds),-8.f,-1.f);
             if (Take.Seconds!=Times[I] || Take.Actor!=C.Partner() || Take.Ready()!=(I==2) ||
                 (I==1 && std::abs(Take.Raise()-.55f)>.001f))
                 throw std::runtime_error("Phone timing changed");
-            const auto F=PosadkaPassenger::At(Utug,Take.Raise(),Take.Yaw,Take.Pitch,Take.Seconds);
+            const auto F=PosadkaPassenger::At(Utug,Take.Raise(),Take.Yaw,Take.Pitch,Take.Seconds,Take.Turn);
+            if (I==3 && (F.Glance!=1.f || F.HeadYaw>-30.f)) throw std::runtime_error("Missing turn");
             const auto File=Name+"-"+std::to_string(I)+".bin";
             Save(Dir/("seat-"+File),Gait,Rig,&F,Times[I]);
             Save(Dir/("drive-"+File),Gait,Rig,nullptr,Times[I]);
@@ -118,6 +125,11 @@ try
                   <<F.Pitch<<','<<F.Yaw<<','<<F.Roll<<'\n';
         }
     }
+    // Середина первого плана разговора на площади, FOV по горизонтали.
+    std::ofstream ShotFile(Dir/"Witness.csv");
+    const auto View=PosadkaStory::Frame(PosadkaStory::Shot::Witness,.5);
+    ShotFile<<View.X<<','<<View.Y<<','<<View.Z<<','<<View.AimX<<','<<View.AimY<<','<<View.AimZ<<','<<View.Fov<<'\n';
+    if (!ShotFile.flush()) throw std::runtime_error("Witness.csv");
     if (!Report.flush()) throw std::runtime_error("Frames.csv");
     return 0;
 }

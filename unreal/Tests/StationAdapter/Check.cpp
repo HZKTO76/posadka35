@@ -14,6 +14,7 @@ struct FVector
     double X,Y,Z;
     FVector operator-(FVector B) const { return {X-B.X,Y-B.Y,Z-B.Z}; }
     static double DotProduct(FVector A,FVector B) { return A.X*B.X+A.Y*B.Y+A.Z*B.Z; }
+    double Size() const {return std::hypot(X,Y,Z);}
     FVector GetSafeNormal() const
     {
         const double D=std::hypot(X,Y,Z);
@@ -146,6 +147,11 @@ static void Check(int Slot,bool Front)
     Game.PhoneTake.Lift=1.f;
     W.Origin={39972.,39008.412,165.19};
     for (int I=0;I<5;++I) { Read(I); Read(); }
+    Phone.Pose.C=1.; Phone.Pose.S=0.;
+    W.Rays=0;
+    assert(Game.StationPlate()==NumberView::Hidden && W.Rays==0);
+    Phone.Pose.C=0.; Phone.Pose.S=1.;
+    Read();
     Phone.Visible=false;
     W.Origin={39964.,38976.,165.};
     Read();

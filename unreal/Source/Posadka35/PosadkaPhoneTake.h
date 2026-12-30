@@ -6,7 +6,7 @@ namespace PosadkaStory
 {
 struct PhoneTake
 {
-    float Lift=0,Seconds=0,Yaw=0,Pitch=-1,Pause=0,Idle=0;
+    float Lift=0,Seconds=0,Yaw=0,Pitch=-1,Pause=0,Idle=0,Turn=0;
     Hero Actor=Hero::Tsarev;
     bool Active=false,Shooting=false;
 
@@ -30,6 +30,10 @@ struct PhoneTake
         }
         const float T=std::clamp(Dt,0.f,.1f);
         Seconds=std::fmod(Seconds+T,2512.f);
+        // На площади пассажир отрывается от экрана и поворачивается к водителю.
+        const float Look=C.Place==Stop::Square && C.Framed() ? 1.f:0.f;
+        const bool Turning=Look!=Turn;
+        Turn+=std::clamp(Look-Turn,-T/.64f,T/.64f);
         const bool Before=Shooting;
         Shooting=C.Mode==Phase::Brake;
         if (Before && !Shooting && C.Caught) Pause=.42f;
@@ -53,7 +57,7 @@ struct PhoneTake
         }
         // В покое достаточно 24 обновлений мимики в секунду.
         Idle+=T;
-        const bool Change=Fresh || Before || Shooting || Previous>0;
+        const bool Change=Fresh || Turning || Before || Shooting || Previous>0;
         if (!Change && Idle<1.f/24.f) return false;
         Idle=Change ? 0.f:std::fmod(Idle,1.f/24.f);
         return true;

@@ -62,7 +62,7 @@ void APosadkaMode::TickPassenger(float Dt)
     }
     if (!IsValid(HandsetMesh) || !IsValid(Passenger)) return;
     if (!bFresh && !Passenger->IsVisible()) return;
-    const auto Grip=PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds);
+    const auto Grip=PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
     if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds))
     {
         // При нехватке ассетов не оставляем копию водителя или висящий предмет.

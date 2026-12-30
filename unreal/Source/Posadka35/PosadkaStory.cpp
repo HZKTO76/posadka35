@@ -67,7 +67,7 @@ void APosadkaMode::BeginStory()
 
 FString APosadkaMode::StoryPoint() const
 {
-    return UTF8_TO_TCHAR(PosadkaStory::PointId(Story.Place));
+    return UTF8_TO_TCHAR(PosadkaStory::PointId(Dispute.Target(Story)));
 }
 
 double APosadkaMode::StoryDistance(PosadkaStory::Stop Destination) const
@@ -81,7 +81,7 @@ double APosadkaMode::StoryDistance(PosadkaStory::Stop Destination) const
 
 // Отражённый свет от передней панели. Малый радиус и только диффузная
 // составляющая, чтобы прямоугольник не читался на стекле и на кузове.
-void APosadkaMode::StoryLight(bool bDriverShot)
+void APosadkaMode::StoryLight(bool bDriverShot,bool bRight)
 {
     if (!bDriverShot)
     {
@@ -90,11 +90,9 @@ void APosadkaMode::StoryLight(bool bDriverShot)
     }
     if (!StoryFill)
     {
-        const FVector From(16,-51,110),To(-29,-36,117);
         StoryFill=NewObject<URectLightComponent>(Car);
         StoryFill->SetupAttachment(Car->Body);
         StoryFill->SetMobility(EComponentMobility::Movable);
-        StoryFill->SetRelativeLocationAndRotation(From,(To-From).Rotation());
         StoryFill->SetVisibility(false);
         StoryFill->SetSourceWidth(32.f);
         StoryFill->SetSourceHeight(15.f);
@@ -106,8 +104,11 @@ void APosadkaMode::StoryLight(bool bDriverShot)
         StoryFill->SetCastShadows(false);
         StoryFill->RegisterComponent();
     }
-    if (!StoryFill->IsVisible())
+    if (!StoryFill->IsVisible() || (StoryFill->GetRelativeLocation().Y>0.)!=bRight)
     {
+        const double Side=bRight ? 1.:-1.;
+        const FVector From(16,51*Side,110),To(-29,36*Side,117);
+        StoryFill->SetRelativeLocationAndRotation(From,(To-From).Rotation());
         StoryFill->SetIntensity(PosadkaStory::FillLumens(Weather.Read().SunLux));
         StoryFill->SetVisibility(true);
     }
@@ -186,7 +187,8 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
     if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
-    if (!Talk.Words() || Press(EKeys::Tab) || Press(EKeys::F)) StationPhoto=nullptr;
+    if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
+    if (!bClear || Walker || IsValid(Kros)) Dispute={};
     if (bKrosPending)
     {
         bKrosPending=false;
@@ -230,16 +232,18 @@ bool APosadkaMode::TickStory(float Dt)
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
-    const bool bSwap=Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
+    const bool bQuestion=!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick);
+    const bool bSwap=!bQuestion && Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
     // В движении пробел остаётся реальным ручником. Успех требует
     // фактической остановки по всем компонентам скорости.
     // Тот же предел накопления, что у физики машины после паузы редактора.
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
-    const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
+    const bool bCheckpoint=bSwap || (!Walker && !bQuestion && Story.Advance(Step,In));
     if (bCheckpoint)
     {
         if (bShooting && Story.Caught) TakeStationPhoto(In.Plate);
+        if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
         RecordLead();
     }
     const bool Walking=bClear && !bSwap && IsValid(Walker) && IsValid(Companion) &&
@@ -276,9 +280,13 @@ bool APosadkaMode::TickStory(float Dt)
         Car->SetActorTickEnabled(false);
     }
     Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
-    const int Cut=PosadkaStory::Cut(Story.Time);
-    const auto Line=PosadkaStory::Dialogue(Story)[Cut];
-    const auto Frame=PosadkaStory::Frame(Line.Camera,(Story.Time-4.*Cut)*.25);
+    const double Clock=Dispute.Open() ? Dispute.Time : Story.Time;
+    const int Cut=PosadkaStory::Cut(Clock);
+    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::Dialogue(Story)[Cut];
+    using PosadkaStory::Shot;
+    const auto Plan=Line.Camera==Shot::Witness && (!IsValid(Passenger) || !Passenger->IsVisible())
+        ? Shot::Establish:Line.Camera;
+    const auto Frame=PosadkaStory::Frame(Plan,(Clock-4.*Cut)*.25);
     const auto T=Car->GetActorTransform();
     const auto Aim=T.TransformPositionNoScale(FVector(Frame.AimX,Frame.AimY,Frame.AimZ));
     auto Eye=T.TransformPositionNoScale(FVector(Frame.X,Frame.Y,Frame.Z));
@@ -298,7 +306,7 @@ bool APosadkaMode::TickStory(float Dt)
             return true;
         }
     }
-    StoryLight(Line.Camera==PosadkaStory::Shot::Driver);
+    StoryLight(Plan==Shot::Driver || Plan==Shot::Witness,Plan==Shot::Witness);
     StoryCamera->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
     StoryCamera->GetCameraComponent()->SetFieldOfView(float(Frame.Fov));
     if (Driver->GetViewTarget()!=StoryCamera) Driver->SetViewTarget(StoryCamera);

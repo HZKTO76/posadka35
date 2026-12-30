@@ -57,8 +57,9 @@ void Check(Shot Plan)
             const auto& V=C.V;
             if (Fields(V)!=Fields(Frame(Plan,double(I*(120/Hz))/480.)))
                 throw std::runtime_error("frame drift");
-            // Остаёмся с водительской стороны относительно всей продольной оси.
-            if (!(V.Y < -100. && V.AimY>V.Y && V.Z>=25. && V.Fov==Prev.V.Fov &&
+            // Только ответный план обходит автомобиль с правой стороны.
+            const double Side=Plan==Shot::Witness ? -1.:1.;
+            if (!(V.Y*Side < -100. && V.AimY*Side>V.Y*Side && V.Z>=25. && V.Fov==Prev.V.Fov &&
                   C.Half>.3 && C.Half<.5)) throw std::runtime_error("camera axis or lens");
             const auto Mark=[&](Point P){Edge=std::max(Edge,C.Edge(P));};
             if (Plan==Shot::Establish)
@@ -71,12 +72,12 @@ void Check(Shot Plan)
             }
             if (Plan==Shot::Wheel)
                 for (double Z : {-28.48,28.48}) Mark({Hub.X,Hub.Y,Hub.Z+Z});
-            if (Plan==Shot::Driver)
+            if (Plan==Shot::Driver || Plan==Shot::Witness)
             {
                 // Поза hero.gait при Steer=0. Уровень глаз и линия плеч.
-                Mark({Seat.X+1,Seat.Y-3,Seat.Z+94.5});
-                Mark({Seat.X-5,Seat.Y,Seat.Z+105.5});
-                Mark({Seat.X-7,Seat.Y-16,Seat.Z+71.5});
+                Mark({Seat.X+1,Side*(Seat.Y-3),Seat.Z+94.5});
+                Mark({Seat.X-5,Side*Seat.Y,Seat.Z+105.5});
+                Mark({Seat.X-7,Side*(Seat.Y-16),Seat.Z+71.5});
             }
             if (Plan==Shot::Rear)
             {
@@ -143,7 +144,7 @@ try
             throw std::runtime_error("unexpected cabin fill");
     }
     std::cout<<"shot,hz,peak_cm_s,peak_deg_s,max_edge\n";
-    for (auto S : {Shot::Establish,Shot::Wheel,Shot::Driver,Shot::Rear}) Check(S);
+    for (auto S : {Shot::Establish,Shot::Wheel,Shot::Driver,Shot::Rear,Shot::Witness}) Check(S);
     if (argc==3) Meshes(argv[1],argv[2]);
 }
 catch (const std::exception& E)

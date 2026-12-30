@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# From unreal/. Supply prepared PosadkaData, utug.rig root and Coachwork torp 3 panels.
+set -euo pipefail
+out=${1:?usage: Passenger.sh out data utug panels}
+data=$2
+utug=$3
+panels=$4
+src=Source/Posadka35
+mkdir -p "$out"
+read -ra opts <<< "${FLAGS:--O2}"
+awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
+for test in Confrontation HudFramed Handset PassengerClearance PassengerFrame StoryLens StoryLines; do
+    "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
+        -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
+done
+"$out/Confrontation"
+"$out/HudFramed" > "$out/Layout.csv"
+"$out/Handset" "$out/phone.p35"
+"$out/PassengerClearance" "$data" "$utug" "$panels" > "$out/Clearance.csv"
+"$out/PassengerFrame" "$data" "$utug" "$out/poses"
+"$out/StoryLens" > "$out/Camera.csv"
+"$out/StoryLines"
+bash Tests/Station.sh "$out" "$data" "$panels"
+for test in StationRun StationTraffic; do
+    "$out/$test" "$data/runtime/traffic.bin" --physical > "$out/$test-physical.csv"
+done
+python3 -B Tests/PassengerRays.py "$out" "$panels"

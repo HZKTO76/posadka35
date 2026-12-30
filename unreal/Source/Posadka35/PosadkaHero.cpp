@@ -355,7 +355,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
                 S.Weight,Layer,S.Moment,S.MomentTime);
     }
     const float Closed=Layer.Closed;
-    if (bPassenger) { Layer.EyePitch=-.075f; Layer.EyeYaw=-.025f; }
+    if (bPassenger)
+    {
+        Layer.EyePitch=-.075f*(1.f-S.Grip.Glance);
+        Layer.EyeYaw=-.025f-.15f*S.Grip.Glance;
+    }
     const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     float Matrices[27*12];

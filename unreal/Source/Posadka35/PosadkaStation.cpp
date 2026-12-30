@@ -41,6 +41,14 @@ PosadkaStory::NumberView APosadkaMode::StationPlate() const
     const auto& Shell=Taxi->Body->GetComponentTransform();
     const FVector Eye=StationEye(Cabin);
     const FVector At=Shell.InverseTransformPosition(Eye);
+    if (PhoneTake.Ready() && IsValid(HandsetMesh) && HandsetMesh->IsVisible())
+    {
+        const auto Facing=At.X>0. ? NumberView::Front:NumberView::Rear;
+        const FVector Aim=Shell.TransformPosition(FVector(StationLens::X(Facing),0.,StationLens::CentreZ))-Eye;
+        const auto Axis=HandsetMesh->GetComponentTransform().GetUnitAxis(EAxis::X);
+        if (!StationLens::Fits(FVector::DotProduct(Aim.GetSafeNormal(),Axis),Aim.Size()))
+            return NumberView::Hidden;
+    }
     FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaStation),false,Car);
     Query.AddIgnoredActor(Taxi);
     return StationLens::Inspect(At.X,At.Y,At.Z,[&](double X,double Z)

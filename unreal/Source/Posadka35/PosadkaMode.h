@@ -28,6 +28,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaPhoneTake.h"
+#include "PosadkaConfrontation.h"
 #include "PosadkaProof.h"
 #include "PosadkaHandoff.h"
 #include "PosadkaWalkTalk.h"
@@ -120,6 +121,7 @@ public:
     bool TakingShots() const { return bTakingShots; }
     PosadkaWeather::Climate Weather;
     PosadkaStory::Campaign Story;
+    PosadkaStory::Confrontation Dispute;
     PosadkaStory::Proof Trial;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
@@ -160,7 +162,7 @@ private:
     bool TickStory(float Dt);
     void TickProof(float Dt);
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;
-    void StoryLight(bool bDriverShot);
+    void StoryLight(bool bDriverShot,bool bRight=false);
     void EndStoryShot();
     bool bTakingShots=false;
     UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;

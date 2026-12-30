@@ -633,6 +633,15 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         }
         return;
     }
+    const auto ShowPrint=[&](float Left,float Top,float Width)
+    {
+        const float Height=Width*9.f/16.f;
+        Box(Left,Top,Width+6,Height+34,Panel);
+        DrawTexture(Mode.StationPhoto,(Left+3)*Unit,(Top+3)*Unit,Width*Unit,Height*Unit,
+                    0,0,1,1,FLinearColor::White,BLEND_Opaque);
+        const FString Author=UTF8_TO_TCHAR(PosadkaStory::Name(PosadkaStory::Campaign::Other(C.StationDriver)));
+        Label(Author+TEXT("   /   Привокзальная площадь"),Left+12,Top+Height+18,16,White,Width-18);
+    };
     if (C.Framed())
     {
         const float Band=(H-W/2.39f)*.5f;
@@ -649,9 +658,66 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         }
         if (!Mode.StoryWarning.IsEmpty())
             Label(Mode.StoryWarning,Middle,33,19,Amber,600,true);
+        const auto& Review=Mode.Dispute;
+        const float PictureRight=Middle+FMath::Min(W,2.39f*H)*.5f;
+        const bool bPrint=C.Place==Stop::Square && C.Caught && IsValid(Mode.StationPhoto);
+        if (bPrint && C.Mode==Phase::Scene && C.Time<4.)
+            ShowPrint(PictureRight-420,FMath::Max(62.f,Band+12),384);
+        if (C.Mode==Phase::Choice && Review.Open())
+        {
+            const bool bAsk=Review.Asking();
+            const auto Line=Review.Exchange(C);
+            const float Bottom=H-32;
+            using Beat=PosadkaStory::Confrontation::Beat;
+            Box(PictureRight-287,18,263,34,Panel);
+            Label(TEXT("Backspace    К решению"),PictureRight-155,35,17,Grey,236,true);
+            if (bAsk && Review.Now==Beat::Denial)
+            {
+                if (bPrint) ShowPrint(PictureRight-548,FMath::Max(66.f,Band+8),510);
+                else
+                {
+                    // После загрузки текстура утрачена. Факты и диалог остаются.
+                    Box(PictureRight-464,76,440,52,Panel);
+                    const FString Source=C.Caught ? FString(TEXT("Вокзал   /   Снимал "))+
+                        UTF8_TO_TCHAR(PosadkaStory::Name(PosadkaStory::Campaign::Other(C.StationDriver))) :
+                        FString(TEXT("Малярка   /   Снимок при приёмке"));
+                    Label(Source,PictureRight-444,102,20,White,402);
+                }
+            }
+            const float Top=Bottom-(bAsk ? 194.f:146.f);
+            Box(Middle-477,Top,954,Bottom-Top,Panel);
+            Label(UTF8_TO_TCHAR(Line.Speaker),Middle,Top+23,18,Cyan,870,true);
+            Label(UTF8_TO_TCHAR(Line.Words),Middle,Top+56,23,White,910,true);
+            if (bAsk)
+            {
+                for (int I=1;I<=2;++I)
+                {
+                    const float Y=Top+64+44*I;
+                    Label(FString::FromInt(I),Middle-280,Y,21,Cyan,24);
+                    Label(UTF8_TO_TCHAR(Review.OptionText(C,I)),Middle-238,Y,21,White,547);
+                }
+            }
+            else
+            {
+                FString Prompt=TEXT("E    Дальше");
+                if (Review.Answered())
+                {
+                    Prompt=Review.Now==Beat::Coda ? TEXT("") :
+                           Review.Matched(C) ? TEXT("1    Ещё вопрос        ") : TEXT("1    Другая улика        ");
+                    Prompt+=Review.Detour(C) ? TEXT("E    Вернуться за руль и проверить бокс") : TEXT("E    К решению");
+                }
+                Label(Prompt,Middle,Bottom-36,20,Cyan,907,true);
+            }
+            return;
+        }
         if (C.Mode==Phase::Choice)
         {
             const float Top=H-50-44*C.Choices();
+            if (C.Place==Stop::Square)
+            {
+                Box(Middle-311,Top-64,622,44,Panel);
+                Label(TEXT("E    Оспорить слова Грома"),Middle,Top-42,21,Cyan,572,true);
+            }
             Box(Middle-311,Top-16,622,44*C.Choices()+32,Panel);
             for (int I=1;I<=C.Choices();++I)
             {
@@ -675,7 +741,8 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     Box(26,106,4,84,Cyan);
     Label(Lead,46,128,19,Cyan,120);
     if (bWarning) Label(Mode.StoryWarning,46,199,17,Amber,510);
-    const double Distance=Mode.StoryDistance(C.Place);
+    const bool bBox=Mode.Dispute.Target(C)!=C.Place;
+    const double Distance=Mode.StoryDistance(Mode.Dispute.Target(C));
     if (Distance>0.) Label(FString::Printf(TEXT("%d м"),FMath::RoundToInt32(Distance)),512,128,18,White,92,true);
     if (C.Mode==Phase::Brake)
     {
@@ -737,7 +804,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         return;
     }
     FString Hint=TEXT("Tab   Сменить героя на остановке");
-    FString Objective=UTF8_TO_TCHAR(PosadkaStory::Task(C));
+    FString Objective=bBox ? TEXT("Бокс № 35   ·   Найди оригинал плёнки") : UTF8_TO_TCHAR(PosadkaStory::Task(C));
     if (bBlocked)
     {
         Hint=TEXT("Задание приостановлено");
@@ -757,6 +824,8 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
             Mode.StationTaxi() ? TEXT("Ищи оранжевую шашку") : TEXT("Ждём такси у вокзала");
         Objective=TEXT("Держи номер впереди   ·   6–30 км/ч");
     }
+    else if (bBox && !bBonus)
+        Hint=Mode.StoryDistance(Stop::Square)<=C.Radius() ? TEXT("Enter   Остаться на площади") : TEXT("M   Бокс на карте");
     else if (Mode.CanRecallWedding())
     {
         Hint=TEXT("Enter   Свадьба     Tab   Смена героя");
@@ -770,15 +839,10 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Hint=TEXT("Каспер оставил свёрток в гараже");
     if (bDriving && !bBlocked && C.Mode==Phase::Travel)
     {
-        if (!bOnFoot && C.Caught && C.Place==Stop::Square && Mode.Talk.Words() && IsValid(Mode.StationPhoto))
+        if (!bOnFoot && C.Caught && C.Place==Stop::Square && Mode.Talk.ShowPhoto() && IsValid(Mode.StationPhoto))
         {
             // Оставляем проезжую часть в центре и приборы внизу открытыми.
-            const float Left=W-352.f;
-            Box(Left,78,326,214,Panel);
-            DrawTexture(Mode.StationPhoto,(Left+3)*Unit,81*Unit,320*Unit,180*Unit,
-                        0,0,1,1,FLinearColor::White,BLEND_Opaque);
-            const FString Author=UTF8_TO_TCHAR(PosadkaStory::Name(PosadkaStory::Campaign::Other(C.StationDriver)));
-            Label(Author+TEXT("   /   Привокзальная площадь"),Left+12,276,16,White,302);
+            ShowPrint(W-352.f,78.f,320.f);
         }
         if (const char* Words=bOnFoot ? Mode.StreetTalk.Words():Mode.Talk.Words())
         {

@@ -1,6 +1,7 @@
 // Minimal engine surfaces used by TickStory through the shop checkpoint.
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
+#include "PosadkaConfrontation.h"
 #include "PosadkaWalkTalk.h"
 #include <utility>
 
@@ -30,6 +31,7 @@ struct Stationary: APosadkaCar
 struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
+    PosadkaStory::Confrontation Dispute;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
     PosadkaStory::WalkTalk StreetTalk;
@@ -215,8 +217,22 @@ static void testRoute()
         }
         assert(game.saves==1 && game.prints==(path==0) && s.Caught==(path==0));
         assert(s.StationDriver==lead && s.Place==(s.Caught ? Stop::Square:Stop::Paint));
-        assert((game.StationPhoto!=nullptr)==s.Caught);
-        assert(!game.tick(BackSpace) && !game.StationPhoto && game.saves==1);
+        assert((game.StationPhoto!=nullptr)==s.Caught && game.Talk.ShowPhoto()==s.Caught);
+        assert(!game.tick(BackSpace) && (game.StationPhoto!=nullptr)==s.Caught && game.saves==1);
+        if (!s.Caught) continue;
+        for(int i=0;i<80;++i) assert(!game.tick() && game.StationPhoto);
+        assert(game.tick(Tab) && s.Lead!=lead && game.saves==2 && game.StationPhoto);
+        assert(!game.Talk.ShowPhoto());
+        s.Mode=Phase::Choice;
+        s.Time=12.;
+        assert(game.tick(E) && game.Dispute.Open());
+        assert(game.tick(One) && s.Place==Stop::Square && game.saves==2);
+        assert(game.tick(BackSpace) && !game.Dispute.Open() && game.StationPhoto);
+        assert(game.tick(E) && game.tick(Two));
+        assert(game.tick(E) && game.tick(E) && game.Dispute.Answered());
+        assert(game.tick(One) && game.tick(Two) && game.StationPhoto);
+        assert(game.tick(BackSpace) && game.tick(Three));
+        assert(s.Final==Ending::Sale && game.saves==3 && !game.StationPhoto);
     }
     std::cerr<<"Station adapter 24 cases, both roles, front/rear prints, cancellation and recovery OK\n";
     std::cerr<<"Shop routes="<<count<<" leads=2 replays=2 duplicate saves=0\n";

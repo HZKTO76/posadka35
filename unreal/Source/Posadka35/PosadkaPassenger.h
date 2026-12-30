@@ -15,9 +15,10 @@ struct Frame
 {
     float X,Y,Z,Pitch,Yaw,Roll;
     float HeadPitch,HeadYaw;
+    float Glance=0;
 };
 
-inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds)
+inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,float Turn=0.f)
 {
     const float A=std::clamp(Raise,0.f,1.f);
     const float Rest=1.f-A;
@@ -26,12 +27,13 @@ inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds)
     const float Side=Utug ? -1.2f:1.f;
     const float Yaw=std::clamp(YawDeg,-18.f,18.f);
     const float Pitch=std::clamp(PitchDeg,-6.f,8.f);
+    const float Look=Turn*Turn*(3.f-2.f*Turn)*Rest;
     return {12.f-4.f*A+1.5f*Lift,
             36.f+Side*Rest+Yaw*.27f*A,
             103.f+10.f*A+Breath*.25f*Rest,
             -9.f*Rest+Pitch*A,Yaw*A+Side*Rest,0.f,
-            (-13.f+Breath*.55f)*Rest+A*(-4.f+Pitch*.26f),
-            Yaw*.49f*A+Side*Rest};
+            (-13.f+Breath*.55f)*Rest+A*(-4.f+Pitch*.26f)+Look*(12.f+Breath*.8f),
+            Yaw*.49f*A+Side*Rest-Look*(Utug ? 35.f:32.f),Look};
 }
 
 // Базис в осях P35H. У телефона +X направлена от экрана к объективам.
