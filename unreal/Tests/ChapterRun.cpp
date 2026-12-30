@@ -176,6 +176,7 @@ struct Route
         int Index=0;
         for (int Step:{4,12,22,24,45,49,66,76,90,91})
         {
+            if (N==Step && N==76 && R.OptionsNow().Count()==3 && Index<(Score+10)/2) return 3;
             if (N==Step) return Index>=(Score+10)/2 ? 2 : N==12 && Bonus ? 3:1;
             ++Index;
         }
@@ -186,6 +187,8 @@ struct Route
         case 30: return Bonus ? 1:2;
         case 36: return Plan.Stage36;
         case 44: return Violent && Bonus ? 2:1;
+        case 42: case 51: return Bonus ? 1:2;
+        case 71: return Bonus ? 2:1;
         case 53: return Plan.Path53;
         case 54: return Plan.Bus54;
         case 56: return Plan.Door56;
@@ -219,6 +222,9 @@ int Run(int Hz,Route Path)
         const bool Extra=R.OptionsNow().Count()==3;
         if (N==31) assert(Extra==(R.First(30) && R.First(26)));
         if (N==37) assert(Extra==(R.Choice[2]!=2));
+        if (N==52) assert(Extra==(R.First(42) && R.First(51)));
+        if (N==76) assert(Extra==(R.Choice[71]==2 && R.First(72)));
+        if (N==81) assert(Extra==(R.First(45) && R.Extra(52)));
         if (N==54) assert(Extra==(R.Extra(37) && R.Choice[53]==2));
         if (N==68) assert(Extra==R.Extra(12));
         if (N==89) assert(Extra==(R.First(87) || R.First(88)));
@@ -248,8 +254,50 @@ int Run(int Hz,Route Path)
 }
 }
 
+// Check each prerequisite in isolation, including save replay and losing an
+// unlocked branch on rewind. A choice hidden on that route cannot be injected.
+static void GarageAndTribute()
+{
+    for (int Mask=0;Mask<32;++Mask)
+    {
+        Reading R;
+        for (int N=0;N<=81;++N)
+        {
+            int Pick=1;
+            if (N==42 && !(Mask&1)) Pick=2;
+            if (N==51 && !(Mask&2)) Pick=2;
+            if (N==45 && !(Mask&4)) Pick=2;
+            if (N==71 && (Mask&8)) Pick=2;
+            if (N==72 && !(Mask&16)) Pick=2;
+            if (N==52 || N==76 || N==81)
+            {
+                const int Need=N==52 ? 3:N==76 ? 24:7;
+                const bool Unlocked=(Mask&Need)==Need;
+                auto Forged=R.Encode();
+                Forged.insert(Forged.size()-1,"3");
+                Reading Probe;
+                assert(Probe.Decode(Forged)==Unlocked);
+                assert(R.Record(3,false)==Unlocked);
+                if (!Unlocked) assert(R.Record(1,false));
+                assert(*R.Recall());
+                if (Unlocked)
+                {
+                    assert(R.Encode()==Probe.Encode() && std::string_view(R.Recall())==Probe.Recall());
+                    assert(R.Undo() && R.Record(3,false));
+                }
+            }
+            else assert(R.Record(Pick,false));
+        }
+        assert(R.Extra(52)==((Mask&3)==3));
+        assert(R.Extra(76)==((Mask&24)==24));
+        assert(R.Extra(81)==((Mask&7)==7));
+        assert(R.Undo() && R.Record(1,false) && !R.Extra(81));
+    }
+}
+
 int main()
 {
+    GarageAndTribute();
     std::array<int,7> Chapters{};
     for (const auto& C:Cards)
     {
