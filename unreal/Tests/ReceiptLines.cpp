@@ -168,7 +168,10 @@ void EndingRoute(Campaign C,int Pick)
         if (Beat==2) Check(Who=="Утюг" && Has(L.Words,Van ? "Тормозов":"Брат меня продал"),"wrong emergency");
         if (Beat==3) Check(Who=="Каспер" && Has(L.Words,Van ? "упоры":"эфира"),"wrong intervention");
         if (Beat==4) Check(Who=="Царёв","lost protagonist");
-        if (Beat==7) Check(L.Camera==Shot::Driver && Has(L.Words,"перв") && Has(L.Words,"стул"),"missing callback");
+        if (Beat==5) Check(Who=="Утюг" && L.Camera==(C.Lead==Hero::Utyug ? Shot::Driver:Shot::Witness),
+                           "missing reaction to the scrape");
+        if (Beat==7) Check(Who=="Царёв" && L.Camera==(C.Lead==Hero::Tsarev ? Shot::Driver:Shot::Witness) &&
+                           Has(L.Words,"перв") && Has(L.Words,"стул"),"lost author of invitation");
     }
     if (Saved)
     {

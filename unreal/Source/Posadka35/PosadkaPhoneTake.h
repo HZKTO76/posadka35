@@ -44,6 +44,15 @@ struct PhoneTake
             // отворачивается к стеклу до ухода камеры из салона.
             if (C.Time<3.6) Look=C.Live ? .22f:1.f;
             else if (C.Time<7.5) Look=C.Final==Ending::SecondTake ? .58f:.06f;
+            // В конце спасения Утюг на скреже смотрит на друга. Слушая
+            // Каспера, пассажир опускает взгляд к телефону. Царёв решает,
+            // кого посадить в первый ряд, прежде чем ищет взгляд Утюга.
+            else if (C.WitnessStopsLive() && C.Time>=20.)
+            {
+                const bool Answer=C.Time>=(Actor==Hero::Tsarev ? 28.18:28.52);
+                const bool Scrape=C.Time>=20.94 && C.Time<24.;
+                Look=Answer || Scrape ? 1.f:.18f;
+            }
             else if (C.Tragedy()) Look=C.Time<10.9 ? 1.f:.12f;
             else Look=C.Time<12. || C.Time>=24. ? 1.f:.24f;
         }

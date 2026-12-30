@@ -76,6 +76,12 @@ void ReplayLines(const Campaign& C)
     Campaign Other=C;
     Other.Lead=C.Partner();
     const int Driver=C.Final==Ending::SecondTake || (C.Legacy && C.Final==Ending::TsarevAlone) ? 1:2;
+    if (C.WitnessStopsLive())
+    {
+        Check(Text(Plans[2].Speaker)=="Царёв" && Text(Plans[2].Words)==Dialogue(Other)[2].Words &&
+              Plans[2].Camera!=Dialogue(Other)[2].Camera,"the invitation belongs to Tsarev");
+        return;
+    }
     Check(Text(Plans[Driver].Speaker)==Name(C.Lead) && Text(Plans[Driver].Words)!=Dialogue(Other)[Driver].Words,
           "same protagonist line");
     if (C.Final==Ending::SecondTake)
@@ -132,6 +138,15 @@ void Meeting(Campaign C)
         Campaign Changed=C;
         Changed.Mix=Changed.Keys=Job::Broken;
         Epilogue(Changed,Pick);
+        if (Pick==2 && !C.Film && C.Together && !C.Caught)
+        {
+            Changed.Receipt=true;
+            Changed.Mix=Job::Missed;
+            Epilogue(Changed,Pick);
+            Changed.Mix=Job::Broken;
+            Changed.Keys=Job::Missed;
+            Epilogue(Changed,Pick);
+        }
         if (C.Negative)
         {
             Changed.Compared=true;
@@ -189,7 +204,7 @@ try
             Meeting(C);
         }
     }
-    Check(Legacy==112 && Endings==152 && Counts==std::array<int,5>{0,116,16,16,4},"missing endings");
+    Check(Legacy==112 && Endings==160 && Counts==std::array<int,5>{0,124,16,16,4},"missing endings");
     std::printf("scenes=%d epilogues_v1=%d epilogues_v2=%d endings=%d/%d/%d/%d longest_caption=%d\n",
                 Scenes,Legacy,Endings,Counts[1],Counts[2],Counts[3],Counts[4],Longest);
     return 0;

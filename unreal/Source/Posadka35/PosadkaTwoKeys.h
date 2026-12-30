@@ -157,8 +157,7 @@ inline Scene Dialogue(const Campaign& C,bool Solved=false,bool Copied=false)
             if (!C.Legacy && C.WitnessStopsLive())
                 return {{{Wheel,"Утюг","Слышишь? БПАН порогами в такт скребёт."},
                          {Rear,"Каспер","Гром порвал расписку. Бокс ваш, парни!"},
-                         {Driver,Me,Tsarev ? "Каспер, в первом ряду теперь три стула."
-                                            : "Царёв, ещё стул в первый ряд. Для Каспера."}}};
+                         {Tsarev ? Driver:Witness,"Царёв","Каспер, в первом ряду теперь три стула."}}};
             if (!C.Legacy)
                 return {{{Wheel,"Утюг","Днище скребёт. Сколько там до асфальта?"},
                          {Rear,"Каспер",C.Together ? "Дай микрофон. Я расскажу, зачем там был."

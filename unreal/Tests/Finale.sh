@@ -4,7 +4,7 @@ set -euo pipefail
 out=${1:?Usage: bash Tests/Finale.sh results}
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
-for test in Projector SideJob Waybill EndingPaths ReceiptLines FinaleAudio; do
+for test in Projector SideJob Waybill EndingPaths ReceiptLines ThirdChair FinaleAudio; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         "Tests/$test.cpp" -o "$out/$test"
     args=()

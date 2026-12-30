@@ -11,10 +11,19 @@ inline bool Finale(const Campaign& C)
     return C.Place==Stop::End && !C.Legacy && C.Mode==Phase::Scene;
 }
 
+inline constexpr double ScrapeCut=21.4;
+
 inline Line CurrentLine(const Campaign& C,bool ProjectorSolved=false,bool Copied=false)
 {
     if (!Finale(C)) return Dialogue(C,ProjectorSolved,Copied)[Cut(C.Time)];
-    if (C.Time>=20.) return Dialogue(C)[Cut(C.Time-20.)];
+    if (C.Time>=20.)
+    {
+        auto Reply=Dialogue(C)[Cut(C.Time-20.)];
+        // Начало реплики на колесе. Не сбрасываем субтитр на склейке.
+        if (C.WitnessStopsLive() && C.Time>=ScrapeCut && C.Time<24.)
+            Reply.Camera=C.Lead==Hero::Utyug ? Shot::Driver:Shot::Witness;
+        return Reply;
+    }
 
     using enum Shot;
     const auto Voice=[&](Hero H,const char* Words)
@@ -108,6 +117,8 @@ inline View FinalCamera(const Campaign& C,Shot Plan)
             V.Fov-=5.*T*T*(3.-2.*T);
         if (C.Time>=12. && C.Time<16. && Plan==Shot::Establish)
             V=Frame(Plan,1.-T);
+        if (C.Time>=ScrapeCut && C.Time<24. && (Plan==Shot::Driver || Plan==Shot::Witness))
+            V=Frame(Plan,(C.Time-ScrapeCut)/(24.-ScrapeCut));
     }
     if (C.Tragedy() && C.Time>=16.)
     {
