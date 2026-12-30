@@ -33,11 +33,9 @@ inline void Bow(float* Bones,float Angle)
     }
 }
 
-inline void Record(float* Bones,float Time)
+// Контакт указательного пальца с поверхностью. Цель в локальных метрах скелета.
+inline void Touch(float* Bones,float W,Vec Button)
 {
-    const float W=Window(Time,4.31f,5.2f,6.18f,6.94f);
-    if (W<=0) return;
-    const float Hover=1.f-Window(Time,5.08f,5.4f,5.9f,6.23f);
     const auto Chest=Get(Bones,2);
     const Vec Shoulder{.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
     const Vec Start=Chest.Point(Shoulder);
@@ -47,8 +45,6 @@ inline void Record(float* Bones,float Time)
     const Vec Up=Vec{.525f,.77f,-.37f}.Unit();
     const Vec Side=Cross(Up,{.855f,-.50f,.17f}).Unit(),Front=Cross(Side,Up);
     const Vec Pad=Tip+Wrist*(-1);
-    const float Arc=4.f*W*(1.f-W);
-    const Vec Button=Local(Stage(true),{-4.f-8.f*Arc,12,75.f-.6f*Press(Time)+4.3f*Hover+3.1f*Arc});
     const Vec D=Button+Vec{Side.Dot(Pad),Up.Dot(Pad),Front.Dot(Pad)}*(-1)+Start*(-1);
     const float Length=std::clamp(std::sqrt(D.Size2()),.0351f,.5449f);
     const Vec Axis=D.Unit(),Pole{1.f,-.2f,-.62f};
@@ -68,6 +64,16 @@ inline void Record(float* Bones,float Time)
     const auto Knuckle=Set(8,{.1783f,.723f,-.0027f},Hand,Palm);
     Set(21,{.1673f,.6914f,-.0081f},Knuckle,Palm);
     Set(23,{.1463f,.7826f,.0413f},Hand,Palm);
+}
+
+inline void Record(float* Bones,float Time)
+{
+    const float W=Window(Time,4.31f,5.2f,6.18f,6.94f);
+    if (W<=0) return;
+    const float Hover=1.f-Window(Time,5.08f,5.4f,5.9f,6.23f);
+    const float Arc=4.f*W*(1.f-W);
+    const Vec Button=Local(Stage(true),{-4.f-8.f*Arc,12,75.f-.6f*Press(Time)+4.3f*Hover+3.1f*Arc});
+    Touch(Bones,W,Button);
 }
 
 // Противоход кистей. Короткий замах перед кивком отличается от двух
