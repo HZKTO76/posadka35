@@ -3,6 +3,7 @@
 #include "ChapterFileMock.h"
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
+#include "PosadkaDebt.h"
 #include "PosadkaEncore.h"
 
 #define UTF8_TO_TCHAR(X) (X)
@@ -25,6 +26,7 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
     PosadkaCafe::Ignition Starter;
@@ -41,6 +43,12 @@ struct APosadkaMode
     void StopCafe() {Cafe={};--Lives;}
     void CafeSound() {++Tracks;}
     bool TickCafe(float Dt);
+    bool TickDebt(float Dt);
+    int Plays=0,Edits=0;
+    bool WithRoof=false;
+    void PlayIdent(int Cuts) {++Edits; WithRoof=Cuts!=7;}
+    void PlayDebt() {assert(Debt.Now==PosadkaDebt::Phase::Listen); ++Plays;}
+    void CloseDebt() {Debt={};}
     PosadkaStory::Campaign Story;
     PosadkaStory::Encore Remix;
     struct Points
@@ -282,6 +290,112 @@ void CafeTake(int Hz,int Pick,bool Hit,bool Paid,bool Kasper)
     assert(R.Page==10);
 }
 
+// Живые развилки во дворах БПАН и у вокзала, включая загрузку между ними.
+void EarlyJobs(int Hz,int Intro,int First,int Second)
+{
+    using PosadkaDebt::Phase;
+    APosadkaMode M;
+    auto& B=M.Chapters.Book;
+    assert(B.Record(Intro,true));
+    M.SaveChapters();
+    for (int Page:{1,2})
+    {
+        const int Pick=Page==1 ? First:Second;
+        auto& D=M.Debt;
+        assert(B.Page==Page && !M.Chapters.Open);
+        M.Story.Lead=Hero::Utyug;
+        M.Key(K::E);
+        assert(!D.Active());
+        M.Story.Lead=Hero::Tsarev;
+        M.Car->At.X=4501;
+        M.Key(K::E);
+        assert(!D.Active());
+        M.Car->At.X=4500;
+        for (auto Interrupt:{K::Tab,K::M,K::F,K::PageDown,K::G,K::F6,K::I,K::None})
+        {
+            M.Key(K::E);
+            assert(D.Now==Phase::Offer);
+            M.Key(K::Three);
+            M.Steady=Interrupt!=K::None;
+            M.Key(Interrupt);
+            M.Steady=true;
+            assert(B.Page==Page && !D.Active());
+            if (M.Chapters.Open) M.Key(K::I);
+        }
+        M.Key(K::E);
+        M.Key(K::Three);
+        assert(D.Now==Phase::Listen && D.Kiosk==(Page==2));
+        M.Key(K::BackSpace);
+        assert(D.Now==Phase::Offer);
+        M.Key(K::BackSpace);
+        assert(!D.Active());
+        M.Key(K::E);
+        if (Pick!=3) M.Key(Pick==1 ? K::One:K::Two);
+        else
+        {
+            const auto Run=[&](int Mask)
+            {
+                assert(D.Now==Phase::Listen);
+                for (int I=0;I<6*Hz;++I)
+                {
+                    const int At=D.Window();
+                    M.Key(At>=0 && (Mask&(1<<At)) ? K::E:K::None,Hz);
+                }
+                assert(D.Now!=Phase::Listen && D.Marks==Mask && B.Page==Page);
+                APosadkaMode Resume;
+                Resume.BeginChapters();
+                assert(!Resume.Debt.Active() && Resume.Chapters.Book.Encode()==B.Encode());
+            };
+            M.Key(K::Three);
+            Run(0);
+            assert(D.Now==Phase::Miss);
+            M.Key(K::R);
+            if (Page==2)
+            {
+                Run(1);
+                assert(D.Now==Phase::Check && D.Original==(First==3));
+                assert(D.Match(1)!=D.Match(2) && !D.Match(3));
+                assert(D.Receipt(D.Match(1) ? 1:2)==(First==3 ? 29:32)+(Intro==1 ? -1:Intro==3 ? 2:1));
+                M.Key(D.Match(1) ? K::Two:K::One);
+                assert(D.Now==Phase::Miss);
+                M.Key(K::E);
+                assert(B.Page==2);
+                M.Key(K::R);
+                Run(1);
+                assert(D.Now==Phase::Check && !D.Answer);
+                M.Key(D.Match(1) ? K::One:K::Two);
+            }
+            else
+            {
+                Run(5);
+                if (Intro!=3)
+                {
+                    assert(D.Now==Phase::Miss);
+                    M.Key(K::R);
+                    Run(7);
+                }
+                assert(D.UsedKnocks()==(Intro==3));
+            }
+            assert(D.Now==Phase::Ready && B.Page==Page);
+            M.Key(K::E);
+        }
+        assert(!D.Active() && B.Page==Page+1 && B.Choice[Page]==Pick);
+        assert(M.Chapters.Open==(Page==2));
+        APosadkaMode Next;
+        Next.BeginChapters();
+        assert(Next.Chapters.Book.Encode()==B.Encode());
+    }
+    assert(M.Edits==(First==3) && M.WithRoof==(Intro==3 && First==3));
+    while (B.Page<9) assert(B.Record(B.Page==6 ? 2:1,true));
+    PosadkaCafe::Trip Trip;
+    Trip.Start(B,true);
+    assert(Trip.Next==(Second==2 ? PosadkaCafe::Stop::Advance:PosadkaCafe::Stop::Lot));
+    assert(B.Record(1,false));
+    assert((std::string_view(B.Recall()).find("эвакуатор")!=std::string_view::npos)==(First!=2));
+    while (B.Page<37) assert(B.Record(1,true));
+    assert(B.OptionsNow().Count()==(Second==2 ? 2:3));
+}
+
 void CorruptTrip()
 {
     PosadkaChapters::Reading Book;
@@ -356,6 +470,14 @@ int main(int argc,char** argv)
     FPaths::Root=(Root/"disk").string();
     Disk();
     CorruptTrip();
+    int Jobs=0;
+    for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
+        for (int First:{1,2,3}) for (int Second:{1,2,3})
+        {
+            FPaths::Root=(Root/("jobs-"+std::to_string(++Jobs))).string();
+            EarlyJobs(Hz,Intro,First,Second);
+        }
+    std::printf("Debt: %d pairs, interruptions, receipt, backup, garage and Kasper effects OK\n",Jobs);
     int Count=0;
     for (int Hz:{30,60,120}) for (int Pick:{1,2,3})
         for (bool Hit:{false,true}) for (bool Paid:{false,true}) for (bool Kasper:{false,true})

@@ -94,6 +94,7 @@ bool APosadkaMode::TickChapters(float Dt)
     // Выбор у окна и поворот ключа происходят в живом городе.
     // Пропускаем ввод читки, но оставляем погоду и трафик в Tick.
     if (TickCafe(Dt)) return !bCafeMenu && !Starter.Active();
+    if (TickDebt(Dt)) return Driver->WasInputKeyJustPressed(EKeys::R);
     const auto Press=[this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
     // «На спор» использует ту же сцену, музыку, одежду и живой сигнал,
     // но только журнал глав хранит её результат. До конца дубля на диске
