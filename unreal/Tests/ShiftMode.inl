@@ -43,6 +43,17 @@ void ShiftRuns(const fs::path& Root)
             assert(R.Record(Door,true) && R.BackDoor()==(Door==2));
             PosadkaChapters::Reading Loaded;
             assert(Loaded.Decode(R.Encode()) && Loaded.BackDoor()==(Door==2));
+            const bool Factory=Door==2 && Loaded.Choice[24]==1 && Loaded.Choice[25]==3 && Pick==3;
+            const bool Ride=Loaded.Choice[24]==3 && Loaded.SoftRun() && Loaded.Choice[22]!=2;
+            assert(Loaded.FoundryRide()==Factory && Loaded.PharmacyRide()==Ride);
+            assert(Loaded.OptionsNow().Count()==2+int(Factory || Ride));
+            auto Detour=Loaded;
+            assert(Detour.Record(3,true)==(Factory || Ride));
+            if (Factory || Ride)
+            {
+                assert(Detour.Decode(Detour.Encode()) && Detour.Extra(28));
+                assert(Detour.Undo() && Detour.Encode()==Loaded.Encode());
+            }
             assert(Loaded.Record(1,true) && Loaded.Record(1,true));
             for (int Pay:{1,2})
             {
