@@ -61,5 +61,40 @@ int main()
         Sample(.23);
     }
     Check(std::abs(Contact.Shift({}).X-.205)<1.e-6);
-    std::cout<<"Separating hinge, work limit, locality, idle contact and crease cap OK\n";
+    // A pre-existing overlap only buys travel on the very first tick.
+    auto Entered=Wall;
+    Entered.InitialDepth=.04;
+    Contact={};
+    Contact.Start(Entered,13.);
+    Sample(.2);
+    const double First=Contact.Shift({}).X;
+    Check(First>.148 && First<.150);
+    Sample(.2);
+    const double Additional=Contact.Shift({}).X-First;
+    Check(Additional>0. && Additional<=Dt*std::sqrt(13.*13.-2.*First*2100./7.)+1.e-9);
+    Contact={};
+    Contact.Start(Entered,3.);
+    Sample(.2);
+    Check(std::abs(Contact.Shift({}).X-.015)<1.e-9);
+    Contact={};
+    Contact.Start(Entered,13.);
+    Sample(-.001);
+    Check(!Contact.Version());
+    Sample(.2);
+    Check(std::abs(Contact.Shift({}).X-Dt*13.)<1.e-9);
+    // A single sample gets only the rounding allowance. A nearby sample
+    // can account for a crossing edge, a remote one must have no effect.
+    for (double Z:{0.,.025,.055})
+    {
+        Contact={};
+        Contact.Start(Wall,13.);
+        Contact.Follow(World,Dt,R,[&](auto Visit)
+        {
+            Visit(Vec{},Vec{-.04,0,0});
+            if (Z>0.) Visit(Vec{0,0,Z},Vec{-.035,0,Z});
+            return true;
+        });
+        Check(std::abs(Contact.Shift({}).X-(Z==.025 ? .043:.0415))<1.e-9);
+    }
+    std::cout<<"Separating hinge, first-step overlap, work limit, locality, idle contact and crease cap OK\n";
 }

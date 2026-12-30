@@ -1194,7 +1194,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                         if (!(std::abs(Gap)<5. && Gap<=Depth*100.+.10)) return false;
                         const auto& W=Test.ImpactPoint;
                         Edge.Confirmed={{{-.01*W.Y,.01*W.Z,.01*W.X},
-                                         {-StepNormal.Y,StepNormal.Z,StepNormal.X}},Key};
+                                         {-StepNormal.Y,StepNormal.Z,StepNormal.X}},Key,Depth-.01*Gap};
                         return true;
                     };
                 }
