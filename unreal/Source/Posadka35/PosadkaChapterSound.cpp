@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaChapterSound.h"
+#include "PosadkaRowSound.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
@@ -153,4 +154,37 @@ void APosadkaMode::StopCheck()
     if (GateEcho.IsValid()) GateEcho->FadeOut(.012f,0.f);
     CheckSet={};
     bBoxMenu=false;
+}
+
+void APosadkaMode::StopRowSound()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->Stop();
+    if (GateEcho.IsValid()) GateEcho->Stop();
+}
+
+void APosadkaMode::RowSound(bool bReply)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    const auto& S=RowScene.Scene;
+    if (RowScene.Live())
+    {
+        if (bReply)
+            PlayChapterSignal(this,GateEcho,PosadkaRow::Handoff(S.Pick),S.T);
+        else
+        {
+            StopRowSound();
+            LoadStoryMaster();
+            PlayChapterSignal(this,ChapterSignal,PosadkaRow::Front(&StoryMaster,S.Pick,S.Refusal),0.);
+        }
+    }
+    else if (bReply)
+    {
+        PlayChapterSignal(this,ChapterSignal,PosadkaRow::Call(1),S.T);
+        PlayChapterSignal(this,GateEcho,PosadkaRow::Capture(),S.T);
+    }
+    else
+    {
+        StopRowSound();
+        PlayChapterSignal(this,ChapterSignal,PosadkaRow::Call(S.Pick),0.);
+    }
 }

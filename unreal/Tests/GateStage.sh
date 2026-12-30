@@ -6,11 +6,11 @@ src=Source/Posadka35
 mkdir -p "$out"
 {
     sed -e '/^#include "FirstStage.inl"/,$d' \
-        -e '/^    void CafeTake/i\    void GateTake(const PosadkaGate::Take\& Scene) {assert(Registered \&\& Visible); Clock=float(Scene.T); KeyHold=float(Scene.Hit);}' \
-        -e '/^    PosadkaCafe::Take Cafe;/a\    PosadkaGate::Visit Gate; bool StartGate(); bool UpdateGate(); void StopGate();' \
+        -e '/^    void CafeTake/i\    void RowTake(const PosadkaRow::Take\& Scene) {assert(Registered \&\& Visible); Clock=float(Scene.T);KeyHold=float(Scene.Hit); } void GateTake(const PosadkaGate::Take\& Scene) {assert(Registered \&\& Visible); Clock=float(Scene.T); KeyHold=float(Scene.Hit);}' \
+        -e '/^    PosadkaCafe::Take Cafe;/a\    PosadkaRow::Visit RowScene; void RowSound(bool) {ChapterSignal.Playing=true; ++Audio;} PosadkaGate::Visit Gate; bool StartGate(); bool UpdateGate(); void StopGate();' \
         -e 's/} ChapterSignal;/} ChapterSignal,GateEcho;/' \
         -e '/^    void CafeSound/i\    void GateSound() {assert(Gate.Scene.Open); ChapterSignal.Playing=true; ++Audio;}' \
-        -e 's/Remix.Open() || Cafe.Open/Remix.Open() || Cafe.Open || Gate.Scene.Open/' \
+        -e 's/Debut.Open() || Remix.Open() || Cafe.Open/IsValid(FirstRoom)/' \
         -e 's/Lamps\[std::size(PosadkaCafe::Light)\]/Lamps[std::size(PosadkaGate::Light)]/' \
         Tests/FirstStage/Mimic.cpp
     sed -n '/^void APosadkaMode::StopRecording(/,/^}/p' "$src/PosadkaFirstStage.cpp"

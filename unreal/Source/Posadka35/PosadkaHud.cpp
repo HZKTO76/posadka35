@@ -306,6 +306,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && Mode->RowScene.Open())
+    {
+        DrawRow(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && Mode->bBoxMenu)
     {
         DrawBoxMenu(*Mode,W,H);
@@ -425,6 +430,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==13 || Mode->Chapters.Book.Page==14) RowDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==10 || Mode->Chapters.Book.Page==11) BoxDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=6 && Mode->Chapters.Book.Page<=8) GateDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==5) DitchDirection(*Mode,Top);

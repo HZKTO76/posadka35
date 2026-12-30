@@ -4,6 +4,8 @@
 #include "PosadkaGate.h"
 #include "PosadkaGatePose.h"
 #include "PosadkaGateYard.h"
+#include "PosadkaRowPose.h"
+#include "PosadkaRowSet.h"
 #include "GateStage.inl"
 
 static void Geometry(const Mesh& M)
