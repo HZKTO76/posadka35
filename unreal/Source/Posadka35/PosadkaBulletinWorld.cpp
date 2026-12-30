@@ -1,4 +1,4 @@
-// №25–26. Одна площадка для двух сцен в кафе. Управляемая
+// №25–27. Общие камера, свет и возврат из кафе и ФАПа. Управляемая
 // пешка остаётся на карте, камера и персонаж сцены живут до выхода.
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
@@ -8,6 +8,10 @@
 #include "PosadkaBulletinCafe.h"
 #include "PosadkaShiftStage.h"
 #include "PosadkaShiftProps.h"
+#include "PosadkaBillStage.h"
+#include "PosadkaBillRoom.h"
+#include "PosadkaBillCart.h"
+#include "PosadkaBillGate.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -30,9 +34,9 @@ bool APosadkaMode::CanEnterBulletin() const
 bool APosadkaMode::StartBulletin()
 {
     namespace S=PosadkaBulletin;
-    const bool bShift=Duty.Active();
+    const bool bShift=Duty.Active(),bBill=BillRun.Active();
     auto* World=GetWorld();
-    if (!World || !CanEnterBulletin() || Broadcast.Active()==bShift || BulletinRoom || BulletinEye) return false;
+    if (!World || !CanEnterBulletin() || int(Broadcast.Active())+int(bShift)+int(bBill)!=1 || BulletinRoom || BulletinEye) return false;
     BulletinReturn=Driver->GetViewTarget();
     BulletinCar=Car;
     BulletinRoom=World->SpawnActor<AActor>();
@@ -42,8 +46,15 @@ bool APosadkaMode::StartBulletin()
     Root->SetWorldLocation(FVector(0.,0.,-18000.));
     Root->RegisterComponent();
 
-    BulletinParts.Add(PosadkaStory::MakeProp(Root,S::Cafe::Room(),nullptr));
-    if (bShift)
+    BulletinParts.Add(PosadkaStory::MakeProp(Root,bBill ? PosadkaBill::Props::Room():S::Cafe::Room(),nullptr));
+    if (bBill)
+    {
+        BulletinParts.Add(PosadkaStory::MakeProp(Root,PosadkaBill::Props::Cart(),nullptr));
+        BulletinParts.Add(PosadkaStory::MakeProp(Root,PosadkaBill::Props::Bag(),nullptr));
+        const auto Grille=PosadkaBill::Props::PanelMesh();
+        for (int I=0;I<3;++I) BulletinParts.Add(PosadkaStory::MakeProp(Root,Grille,nullptr));
+    }
+    else if (bShift)
     {
         for (int I=0;I<3;++I)
             BulletinParts.Add(PosadkaStory::MakeProp(Root,PosadkaShift::Props::Ticket(34+I),nullptr));
@@ -52,13 +63,15 @@ bool APosadkaMode::StartBulletin()
     else BulletinParts.Add(PosadkaStory::MakeProp(Root,S::Cafe::Remote(),nullptr));
     for (auto* Part:BulletinParts) if (!IsValid(Part)) return false;
     BulletinParts[0]->SetVisibility(true);
-    if (!bShift)
+    if (!bShift && !bBill)
     {
         BulletinParts[1]->SetRelativeLocation(FVector(S::Pad.X,S::Pad.Y,S::Pad.Z));
         BulletinParts[1]->SetVisibility(true);
     }
 
-    for (const auto& L:S::Lamps)
+    static_assert(std::size(S::Lamps)==std::size(PosadkaBill::Lamps));
+    const auto& Fixtures=bBill ? PosadkaBill::Lamps:S::Lamps;
+    for (const auto& L:Fixtures)
     {
         auto* Light=NewObject<UPointLightComponent>(BulletinRoom);
         Light->SetupAttachment(Root);
@@ -77,7 +90,7 @@ bool APosadkaMode::StartBulletin()
     BulletinFriend->SetupAttachment(Root);
     BulletinFriend->ForRecording(true,0);
     BulletinFriend->RegisterComponent();
-    const auto& Mark=bShift ? PosadkaShift::Partner:S::Partner;
+    const auto Mark=bBill ? PosadkaBill::Actor(BillRun):bShift ? PosadkaShift::Partner:S::Partner;
     BulletinFriend->SetRelativeLocationAndRotation(FVector(Mark.X,Mark.Y,Mark.Z),FRotator(0.,Mark.Yaw,0.));
     BulletinFriend->SetVisibility(true,true);
 
@@ -90,19 +103,19 @@ bool APosadkaMode::StartBulletin()
     Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
     bBulletinPaused=Car->IsActorTickEnabled();
     if (bBulletinPaused) Car->SetActorTickEnabled(false);
-    if (!bShift) LoadBulletinFrames();
+    if (!bShift && !bBill) LoadBulletinFrames();
     return UpdateBulletin();
 }
 
 bool APosadkaMode::UpdateBulletin()
 {
     namespace S=PosadkaBulletin;
-    const bool bShift=Duty.Active();
-    if (Broadcast.Active()==bShift || !IsValid(BulletinRoom) || !IsValid(BulletinEye) || !IsValid(Driver) ||
+    const bool bShift=Duty.Active(),bBill=BillRun.Active();
+    if (int(Broadcast.Active())+int(bShift)+int(bBill)!=1 || !IsValid(BulletinRoom) || !IsValid(BulletinEye) || !IsValid(Driver) ||
         !IsValid(Car) || Car!=BulletinCar.Get() || !BulletinReturn.IsValid() || Driver->GetPawn()!=BulletinReturn.Get() ||
         (BulletinCut>=0 && Driver->GetViewTarget()!=BulletinEye) ||
         !IsValid(BulletinFriend) || !BulletinFriend->HasRole(true) ||
-        BulletinParts.Num()!=(bShift ? 5:2) || BulletinLights.Num()!=int(std::size(S::Lamps))) return false;
+        BulletinParts.Num()!=(bBill ? 6:bShift ? 5:2) || BulletinLights.Num()!=int(std::size(S::Lamps))) return false;
     for (auto* Part:BulletinParts) if (!IsValid(Part)) return false;
     auto* Lens=BulletinEye->GetCameraComponent();
     if (!IsValid(Lens)) return false;
@@ -110,9 +123,21 @@ bool APosadkaMode::UpdateBulletin()
     {
         auto* Light=BulletinLights[I];
         if (!IsValid(Light)) return false;
-        Light->SetIntensity(bShift ? PosadkaShift::Output(Duty,I):S::Output(Broadcast,I));
+        Light->SetIntensity(bBill ? PosadkaBill::Output(BillRun,I):bShift ? PosadkaShift::Output(Duty,I):S::Output(Broadcast,I));
     }
-    if (bShift)
+    if (bBill)
+    {
+        for (int I=0;I<5;++I)
+        {
+            const auto At=PosadkaBill::Prop(BillRun,I);
+            BulletinParts[I+1]->SetRelativeLocation(FVector(At.X,At.Y,At.Z));
+            BulletinParts[I+1]->SetVisibility(true);
+        }
+        const auto Mark=PosadkaBill::Actor(BillRun);
+        BulletinFriend->SetRelativeLocationAndRotation(FVector(Mark.X,Mark.Y,Mark.Z),FRotator(0.,Mark.Yaw,0.));
+        BulletinFriend->BillTake(BillRun);
+    }
+    else if (bShift)
     {
         for (int I=0;I<4;++I)
         {
@@ -124,7 +149,7 @@ bool APosadkaMode::UpdateBulletin()
         BulletinFriend->ShiftTake(Duty);
     }
     else BulletinFriend->BulletinTake(Broadcast);
-    const auto Frame=bShift ? PosadkaShift::Camera(Duty):S::Camera(Broadcast);
+    const auto Frame=bBill ? PosadkaBill::Camera(BillRun):bShift ? PosadkaShift::Camera(Duty):S::Camera(Broadcast);
     const auto Origin=BulletinRoom->GetActorLocation();
     const FVector Eye=Origin+FVector(Frame.Eye.X,Frame.Eye.Y,Frame.Eye.Z);
     const FVector Target=Origin+FVector(Frame.Target.X,Frame.Target.Y,Frame.Target.Z);
@@ -145,6 +170,7 @@ void APosadkaMode::StopBulletin(bool bResume)
 {
     StopBulletinSound();
     StopShiftSound();
+    StopBillSound();
     BulletinFrames.Reset();
     // При смене пешки вернуть вид её новому владельцу. Стороннюю камеру
     // не трогаем. Во время выгрузки мира ничего не запускаем заново.
@@ -167,4 +193,5 @@ void APosadkaMode::StopBulletin(bool bResume)
     BulletinCut=-1;
     Broadcast={};
     Duty={};
+    BillRun={};
 }

@@ -1678,10 +1678,10 @@ void APosadkaMode::Tick(float DeltaSeconds)
         SetActorTickEnabled(false);
         return;
     }
-    if ((Motel.Active() || Broadcast.Active() || Duty.Active()) && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
+    if ((Motel.Active() || Broadcast.Active() || Duty.Active() || BillRun.Active()) && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
     {
         if (Motel.Active()) StopStarlet();
-        if (Broadcast.Active() || Duty.Active()) StopBulletin();
+        if (Broadcast.Active() || Duty.Active() || BillRun.Active()) StopBulletin();
         return;
     }
     if (!Driver || !Car || !Error.IsEmpty()) return;

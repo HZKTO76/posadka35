@@ -20,6 +20,7 @@
 #include "PosadkaStarletSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaShiftSound.h"
+#include "PosadkaBillSound.h"
 #include <deque>
 #include <limits>
 #include "PosadkaBoxRide.h"
@@ -113,6 +114,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> BillNotice;
+    void BillSound(PosadkaBill::Foley::Event);
+    void StopBillSound();
     TWeakObjectPtr<UAudioComponent> ShiftNotice;
     void ShiftSound(PosadkaShift::Foley::Event);
     void StopShiftSound();
@@ -178,6 +182,38 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckBillAudio()
+{
+    using namespace PosadkaBill::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.BillSound(Event::Shots);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.BillSound(Event::Bump);
+    UGameplayStatics::Paused=false;
+    M.BillSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.BillSound(Event::Entry);
+    UGameplayStatics::Muted=false;
+    assert(Device.Starts==Before && !M.BillNotice.IsValid());
+    for (int I=0;I<=int(Event::Return);++I)
+    {
+        M.BillSound(Event(I));
+        assert(M.BillNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I));
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I);
+    }
+    assert(Device.Starts==Before+8 && Device.Starts==Device.Stops);
+    UGameplayStatics::Paused=true;
+    M.StopBillSound();
+    M.StopBillSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.BillNotice.IsValid() && !Device.Playing);
+}
 
 void CheckShiftAudio()
 {
@@ -632,5 +668,6 @@ int main()
     CheckStarletAudio();
     CheckBulletinAudio();
     CheckShiftAudio();
+    CheckBillAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }
