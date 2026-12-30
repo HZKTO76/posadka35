@@ -5,6 +5,7 @@
 #include "PosadkaRigStreams.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaCafePose.h"
+#include "PosadkaGatePose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
@@ -122,6 +123,7 @@ struct FPosadkaHeroPose
     TSharedPtr<const PosadkaRig::Model> Avatar;
     TSharedPtr<const PosadkaRig::Section> Garment;
     int32 Outfit=0,Moment=-1;
+    PosadkaGate::Take Meeting;
     PosadkaCafe::Take Cafe;
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
@@ -394,6 +396,15 @@ bool UPosadkaHero::ForEncore()
     return true;
 }
 
+void UPosadkaHero::GateTake(const PosadkaGate::Take& Shot)
+{
+    if (!Ready() || !Shot.Open || Pose->bSeated || TakeOutfit==INDEX_NONE) return;
+    Pose->Meeting=Shot;
+    Pose->bRecording=true;
+    Pose->Seconds=float(Shot.T);
+    UpdatePose(0,2.f,false);
+}
+
 void UPosadkaHero::CafeTake(const PosadkaCafe::Take& Shot)
 {
     if (!Ready() || Pose->bSeated || bPartner==Shot.Author() || TakeOutfit==INDEX_NONE) return;
@@ -431,10 +442,13 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
     const auto Face=S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
+        S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=S.Cafe.Open
+    const float Blink=S.Meeting.Open
+        ? PosadkaGate::Pose(S.Meeting,bPartner,S.Data->Clips,Avatar,Matrices)
+        : S.Cafe.Open
         ? PosadkaCafe::Pose(S.Cafe,S.Data->Clips,Avatar,Matrices)
         : S.bEncore
         ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
@@ -476,6 +490,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             const PosadkaPassenger::Mount Support(S.Grip);
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
+        }
+        else if (S.Meeting.Open)
+        {
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    PosadkaGate::Grip(S.Meeting,bPartner,Matrices,V,P,&N,&Tangent);
+                });
         }
         else if (S.bRecording && !S.bEncore && !S.Cafe.Open && bPartner && S.Seconds>=10.38f)
         {

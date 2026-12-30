@@ -34,6 +34,9 @@ FString DuoHint(const APosadkaMode& Mode)
     const FString Other=UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Story.Partner()));
     if (Mode.Pursuit.Stars) return TEXT("Сначала уйди от погони");
     if (Mode.Car->TyreState().Overturned) return TEXT("Верни машину на колёса");
+    if (Mode.bChapters && !Mode.Chapters.Open && Mode.Chapters.Book.Page>=6 &&
+        Mode.Chapters.Book.Page<=8 && !Mode.Gate.Handoff && Mode.Story.Lead==PosadkaStory::Hero::Tsarev)
+        return TEXT("До встречи у ворот");
     if (IsValid(Mode.Walker))
     {
         if (!IsValid(Mode.Companion)) return TEXT("Смени героя в салоне");
@@ -302,6 +305,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && (Mode->Gate.Scene.Open || Mode->Gate.Menu!=PosadkaGate::Desk::Closed))
+    {
+        DrawGate(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && (Mode->Cafe.Open || Mode->bCafeMenu))
     {
         DrawCafe(*Mode,W,H);
@@ -411,6 +419,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page>=6 && Mode->Chapters.Book.Page<=8) GateDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==5) DitchDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==3 || Mode->Chapters.Book.Page==4) FreightDirection(*Mode,Top,W,H);
             else

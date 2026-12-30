@@ -1779,7 +1779,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
-            (bStory || bFreeDuo) && !(bChapters && Chapters.Book.Page>0 && Chapters.Book.Page<8)
+            (bStory || bFreeDuo) && !(bChapters && Chapters.Book.Page>0 && Chapters.Book.Page<=8)
                 ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (Walker && PhoneTake.Active) HidePassenger();
@@ -1816,6 +1816,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
+    if (GateEcho.IsValid()) GateEcho->Stop();
     // Мир уже разбирается. Не включать свет, управление и камеру заново.
     StopBeacon();
     ClearLostCar();

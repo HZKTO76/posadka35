@@ -33,6 +33,7 @@
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
 #include "PosadkaDitch.h"
+#include "PosadkaGate.h"
 #include "PosadkaVerse.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
@@ -184,6 +185,14 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaGate::Visit Gate;
+    bool TickGate(float Dt);
+    bool StartGate();
+    bool UpdateGate();
+    void StopGate();
+    void GateSound();
+    void GateReply();
+    TWeakObjectPtr<UAudioComponent> GateEcho;
     PosadkaDitch::Search Ditch;
     UPROPERTY(Transient) APosadkaCivilCar* LostCar=nullptr;
     double LostRetryAt=0.;

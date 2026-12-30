@@ -6,6 +6,7 @@
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
 #include "PosadkaDitch.h"
+#include "PosadkaGate.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
@@ -23,12 +24,14 @@ struct Vehicle
     bool Overturned=false;
     FVector2D At{};
     FVector2D GetActorLocation() const {return At;}
+    FVector2D GetActorForwardVector() const {return {1.,0.};}
     const Vehicle& TyreState() const {return *this;}
 };
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaGate::Visit Gate;
     PosadkaDitch::Search Ditch;
     PosadkaFreight::Trip Freight;
     PosadkaVerse::Recording Verse;
@@ -53,6 +56,18 @@ struct APosadkaMode
     int Pulls=0,Releases=0;
     void BeginPull() {++Pulls;}
     void StopPull() {++Releases;}
+    int GateStarts=0,GateEnds=0,GatePlays=0,Replies=0;
+    bool ActorReady=true;
+    bool TickGate(float Dt);
+    bool StartGate(){++GateStarts;return Stage;}
+    bool UpdateGate() const {return Camera;}
+    void StopGate(){++GateEnds;Gate.Scene={};}
+    void GateSound(){++GatePlays;}
+    void GateReply(){++Replies;}
+    bool PassKey()
+    {
+        return CanPassKey() && Story.Transfer(0.,true,true,[this](){return ActorReady;});
+    }
     bool TickDitch(float Dt);
     bool TickFreight(float Dt);
     const char* ChapterPoint() const;
@@ -75,7 +90,7 @@ struct APosadkaMode
         bool Valid=true;
         const FVector2D* Find(const char* S) const
         {
-            assert(std::string_view(S)=="гараж" || std::string_view(S)=="продукты" ||
+            assert(std::string_view(S)=="леспром" || std::string_view(S)=="гараж" || std::string_view(S)=="продукты" ||
                    std::string_view(S)=="полиция" || std::string_view(S)=="запчасти" || std::string_view(S)=="площадь" ||
                    std::string_view(S)=="привокзал" || std::string_view(S)=="стадион" || std::string_view(S)=="дк" || std::string_view(S)=="азс");
             return Valid ? &Here:nullptr;
@@ -417,6 +432,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 
 #include "FreightMode.inl"
 #include "DitchMode.inl"
+#include "GateMode.inl"
 
 void CorruptTrip()
 {
@@ -494,6 +510,7 @@ int main(int argc,char** argv)
     CorruptTrip();
     CheckFreight(Root);
     CheckDitch(Root);
+    CheckGate(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

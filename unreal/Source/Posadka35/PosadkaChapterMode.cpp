@@ -40,10 +40,12 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !Ditch.Load(ChapterDisk,Chapters.Book,Freight,CafeRoad)))
+        !Gate.Load(ChapterDisk,Chapters.Book,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
+    else if (Chapters.Book.Page==9 && (!CafeRoad.Active() || CafeRoad.WantsFriend()))
+        Story.Lead=PosadkaStory::Hero::Utyug;
 }
 
 void APosadkaMode::SaveChapters()
@@ -55,7 +57,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=Ditch.Save(Chapters.Book,Freight,CafeRoad);
+    const auto State=Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -91,6 +93,12 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (!Chapters.Open && Chapters.Book.Page>=6 && Chapters.Book.Page<=8)
+    {
+        if (Gate.Scene.Open || Gate.Handoff || !Driver->WasInputKeyJustPressed(EKeys::I))
+            return TickGate(Dt);
+        Gate.Menu=PosadkaGate::Desk::Closed;
+    }
     if (Chapters.Book.Page==5 && !Chapters.Open && (!Driver->WasInputKeyJustPressed(EKeys::I) || Walker))
         return TickDitch(Dt);
     if (!Chapters.Open && (Chapters.Book.Page==3 || Chapters.Book.Page==4 || Verse.Live()))
@@ -136,6 +144,8 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     const double D=ChapterDistance();
     const int Before=Chapters.Book.Page;
+    if (Before==7 && Gate.Missed && Pick==3 && Chapters.Open && Safe &&
+        !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     if (Before==5 && Ditch.Called && Pick && Pick!=3 && Chapters.Open && Safe &&
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     // Третий ответ — живая запись. Кнопка читки сама по себе не даёт демку.
@@ -163,6 +173,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before>=6 && Before<=8) Gate={};
         if (Before==5) Ditch={};
         if (Before==4 || Before==3) Freight={};
         if (Chapters.Book.Page==Before+1)

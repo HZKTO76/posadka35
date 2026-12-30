@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
 namespace PosadkaCafe { struct Take; }
+namespace PosadkaGate { struct Take; }
 namespace PosadkaReunion { struct Moment; }
 
 class UProceduralMeshComponent;
@@ -34,6 +35,7 @@ public:
     void ForRecording(bool bUtug,int32 Slot);
     bool ForEncore();
     void RecordTake(float Seconds,float Hold);
+    void GateTake(const PosadkaGate::Take& Shot);
     void CafeTake(const PosadkaCafe::Take& Shot);
 
 protected:
