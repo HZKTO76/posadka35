@@ -1,5 +1,5 @@
 // From unreal/: c++ -std=c++20 -O2 Tests/WaitingPose.cpp -o Saved/WaitingPose
-// Saved/WaitingPose DATA UTUGDATA [WALK.bin beat newLead utug seconds [blend]]
+// Saved/WaitingPose DATA UTUGDATA [WALK.bin beat newLead utug seconds [blend [entry_s]]]
 #include "../Source/Posadka35/PosadkaWaitingPose.h"
 #include "../Source/Posadka35/PosadkaFooting.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
@@ -46,22 +46,22 @@ struct Take
     int Beat;
     bool Lead,Utug;
 
-    Layer make(const Library& gait,const Model& model,float t,float blend,Bones& b,float start=1.2f) const
+    Layer make(const Library& gait,const Model& model,float t,float blend,Bones& b,float start=1.2f,float entry=0.f) const
     {
         const float time=start+t;
         auto acting=PosadkaDuoPose::State().Frame(time,Utug,false);
-        Perform(Beat,Lead,Utug,t,blend,acting);
+        Perform(Beat,Lead,Utug,t+entry,blend,acting);
         acting.Gaze(model,b.data(),2.f);
         gait.Sample(time,0,0,0,0,0,2.f,b.data(),&acting.Posture);
-        Hands(Beat,Lead,Utug,t,blend,b.data());
+        Hands(Beat,Lead,Utug,t+entry,blend,b.data());
         return acting;
     }
 };
 
-void write(const fs::path& path,const Model& rig,const Library& gait,Take take,float t,float blend)
+void write(const fs::path& path,const Model& rig,const Library& gait,Take take,float t,float blend,float entry)
 {
     Bones b;
-    const auto acting=take.make(gait,rig,t,blend,b);
+    const auto acting=take.make(gait,rig,t,blend,b,1.2f,entry);
     PosadkaFooting::Align(rig,b.data(),0,0,0);
     const auto head=Gesture::Get(b.data(),4);
     for (int i:{25,26})
@@ -310,7 +310,7 @@ void audit(const Model& model,const Skeleton& skeleton,const Library& gait,Take 
 
 int main(int argc,char** argv)
 {
-    if (argc!=3 && argc!=8 && argc!=9) return 2;
+    if (argc!=3 && (argc<8 || argc>10)) return 2;
     Library gait;
     Skeleton skeleton;
     load(gait,fs::path(argv[1])/"runtime/hero.gait",&skeleton);
@@ -320,6 +320,8 @@ int main(int argc,char** argv)
     {
         const int beat=std::stoi(argv[4]);
         const float t=std::stof(argv[7]);
+        const float entry=argc==10 ? std::stof(argv[9]):0.f;
+        if (!(entry>=0 && entry<=7)) return 2;
         if (beat<4 || beat>=6 || !(t>=0 && t<=6)) return 2;
         for (int i:{5,6,8}) if (i<argc && std::string(argv[i])!="0" && std::string(argv[i])!="1") return 2;
     }
@@ -332,7 +334,8 @@ int main(int argc,char** argv)
         if (!utug) require(PosadkaPortrait::Fit(model) && PosadkaScalp::Fit(model),"hero topology");
         if (argc>=8)
         {
-            write(argv[3],model,gait,{std::stoi(argv[4]),bool(std::stoi(argv[5])),utug},std::stof(argv[7]),argc==9 ? std::stof(argv[8]):1.f);
+            write(argv[3],model,gait,{std::stoi(argv[4]),bool(std::stoi(argv[5])),utug},std::stof(argv[7]),
+                  argc>=9 ? std::stof(argv[8]):1.f,argc==10 ? std::stof(argv[9]):0.f);
             return 0;
         }
         for (int beat=4;beat<6;++beat) for (bool lead:{false,true})
