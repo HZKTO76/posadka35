@@ -7,15 +7,19 @@ out=$3
 mkdir -p "$out"
 read -ra flags <<< "${FLAGS:--O2}"
 rigs=("$utug/runtime/utug.rig" "$data/runtime/hero.rig")
-for test in Expression FacePatch BrowPatch LipMotion EmotionFrame WalkTalk Handoff; do
+for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion EmotionFrame WalkTalk Handoff; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
         "Tests/$test.cpp" -o "$out/$test"
     case $test in
-        Expression|WalkTalk|Handoff) "$out/$test" > "$out/$test.csv" ;;
+        Expression|SpokenClues|WalkTalk|Handoff) "$out/$test" > "$out/$test.csv" ;;
+        UtugTongue) "$out/$test" "${rigs[0]}" > "$out/$test.csv" ;;
         EmotionFrame)
             for role in utug hero; do
                 rig=${rigs[0]}
                 if [[ $role == hero ]]; then rig=${rigs[1]}; fi
+                for frame in 0 23 38 79 96; do
+                    "$out/$test" "$rig" "$role" take "$out/frame.bin" "$data/runtime/hero.gait" <<< "$frame"
+                done
                 for pose in before neutral smile concern line; do
                     "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
                 done
@@ -24,5 +28,10 @@ for test in Expression FacePatch BrowPatch LipMotion EmotionFrame WalkTalk Hando
     esac
     echo "$test OK"
 done
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
+    Tests/RoadFace.cpp Source/Posadka35/PosadkaRoadFace.cpp -o "$out/RoadFace"
+"$out/RoadFace" > "$out/RoadFace.csv"
+"$out/RoadFace" "$out/Impact.csv" > /dev/null
+echo "RoadFace OK"
 bash Tests/FaceStage/run.sh "${rigs[1]}" "${rigs[0]}" "$data/runtime/hero.gait" "$out/actor"
 bash Tests/ReunionAdapter/run.sh "$out/meet"

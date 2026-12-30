@@ -86,7 +86,7 @@ struct Actor
         const std::string Tag=Other ? "utug":"hero";
         Load(Rig,Data/"runtime"/(Tag+".rig"));
         if (Other!=PosadkaUtug::IsWitness(Rig) ||
-            (!Other && (!PosadkaPortrait::Fit(Rig) || !PosadkaScalp::Fit(Rig))))
+            (!Other && (!PosadkaPortrait::Fit(Rig) || !PosadkaScalp::Fit(Rig))) || !PosadkaOral::Fit(Rig,Other))
             throw std::runtime_error("Unexpected head");
         Local=Rig.Parts[Face];
         Cheeks.Prepare(Local,Other);
@@ -190,7 +190,7 @@ struct Probe
         {
             auto& A=Actors[I];
             const auto Expression=PosadkaFace::Recording(I,false,float(T));
-            A.Cheeks.Apply(A.Local,Expression.Smile,Expression.Tension);
+            A.Cheeks.Apply(A.Local,Expression.Smile,Expression.Tension,Expression.Jaw,Expression.Round);
             Shut[I]=Expression.Lids(PosadkaFirst::Pose(I,float(T),Gait,A.Rig,Bones[I].data()));
             if (!Focus[I]) continue;
             const auto Head=PosadkaFirst::Get(Bones[I].data(),4);
@@ -204,7 +204,6 @@ struct Probe
             }
             const auto& Lip=A.Rig.Parts[Face].Rest[A.UpperLip];
             auto P=Bone(Bones[I].data(),Lip).Point(A.Local.Rest[A.UpperLip].P).UE(100);
-            PosadkaFirst::Mouth(I,PosadkaFirst::Speech(I,float(T)),Bones[I].data(),Lip,P);
             P=A.World(P);
             Rays.push_back({P,Lens.Map(P),I,-1,true});
         }
@@ -223,7 +222,6 @@ struct Probe
         {
             const Actor& A=Actors[I];
             const auto* M=Bones[I].data();
-            const auto Diction=PosadkaFirst::Speech(I,float(T));
             const auto Expression=PosadkaFace::Recording(I,false,float(T));
             const auto Head=PosadkaFirst::Get(M,4);
             const auto Shift=[&](const auto& V,Vec P)
@@ -262,7 +260,6 @@ struct Probe
                     Skin(Id==Face ? A.Local:Part,M,Shut[I],[&](std::size_t J,Vec P,Vec,Vec)
                     {
                         if (I && Id==Body) PosadkaFirst::Gather(float(T),M,Part.Rest[J],P);
-                        if (Id==Face) PosadkaFirst::Mouth(I,Diction,M,Part.Rest[J],P);
                         Record(J,Id==Face ? Shift(Part.Rest[J],P):P);
                     });
                 Surface(Lens,Part,Id,I);

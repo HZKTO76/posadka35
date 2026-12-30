@@ -1,0 +1,19 @@
+585c8cab2ea28dc56265acc214c2cb0a7a13e67a
+Pursuit PASS
+Pursuit OK: levels 0-5, speed, lane, signal, crash, escape, 6 starts
+Roadblock PASS
+514 safe locations on 10 routes
+Roadblock OK: levels, sight line, bypass, cooldown, geometry, swept wheel contacts
+SpikeRun PASS
+turn=0, pierced at 2.516667 s, 126.78892 km/h, final mask=10, angle=0.000000 rad, impacts=0
+turn=1, pierced at 2.516667 s, 126.78892 km/h, final mask=10, angle=3.141593 rad, impacts=2
+TyreDamage PASS
+24 cars. 130 km/h outside flat, full lock, tip 1.467s, side + roof. Straight and 30 km/h stable.
+Traffic PASS
+Start 0, cars 9, min 8, distance 2921.35m, stopped 361.05s
+Start 1, cars 9, min 8, distance 4437.86m, stopped 104.35s
+Start 2, cars 9, min 8, distance 6368.12m, stopped 41.3167s
+Start 3, cars 9, min 8, distance 4429.2m, stopped 107.417s
+Start 4, cars 9, min 7, distance 6004.75m, stopped 57.7s
+Start 5, cars 9, min 8, distance 4916.92m, stopped 103.15s
+Passed 8, red light 17.2167s

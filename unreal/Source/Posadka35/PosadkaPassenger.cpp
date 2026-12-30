@@ -50,7 +50,9 @@ void APosadkaMode::TickPassenger(float Dt)
     }
     const bool bFresh=!PhoneTake.Active || PhoneTake.Actor!=Story.Partner();
     const bool bInsert=PosadkaPassenger::PhoneInsert(Story);
-    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && bPhoneInsert==bInsert) return;
+    const bool bReact=Story.Mode==PosadkaStory::Phase::Travel && !bInsert && Car->RoadFace.Active();
+    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && bPhoneInsert==bInsert &&
+        !(bReact && Car->RoadFace.Reflex())) return;
     bPhoneInsert=bInsert;
     const bool bUtug=PhoneTake.Actor==PosadkaStory::Hero::Utyug;
     if (bFresh)
@@ -68,11 +70,12 @@ void APosadkaMode::TickPassenger(float Dt)
     if (!bFresh && !Passenger->IsVisible()) return;
     const auto Grip=bInsert ? PosadkaPassenger::ShowPrint(bUtug,float(Story.Time)) :
         PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
-    const auto Reaction=Story.Mode==PosadkaStory::Phase::Travel ?
+    auto Reaction=Story.Mode==PosadkaStory::Phase::Travel ?
         PosadkaFace::Passing(Story,Story.Partner(),Talk) :
         PosadkaFace::Story(Story,Story.Partner(),
             Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied),
             Dispute.Open() ? Dispute.Time:Story.Time,Dispute.Open());
+    if (bReact) Car->RoadFace.Blend(Reaction,true,bUtug);
     if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds,&Reaction))
     {
         // При нехватке ассетов не оставляем копию водителя или висящий предмет.

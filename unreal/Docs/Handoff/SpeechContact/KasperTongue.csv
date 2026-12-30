@@ -1,0 +1,4 @@
+path,neutral_pairs_before,grid_pairs_after,continuous_clearance_lower_mm,desk_max_fold_pairs_or_minus_one
+kasper.rig,401,0,0.47157,-1
+kasper_melange.rig,401,0,0.47157,0
+kasper_ramen.rig,401,0,0.47157,-1

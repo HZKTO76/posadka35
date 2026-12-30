@@ -1699,6 +1699,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const auto PreviousLead=Story.Lead;
         const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
+        // Передача ключей и остановка тика для диалога завершают дорожную реакцию.
+        if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;

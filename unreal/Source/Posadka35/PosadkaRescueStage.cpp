@@ -3,6 +3,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaRescuePose.h"
+#include "PosadkaKasperTongue.h"
 #include "PosadkaRescueSet.h"
 #include "PosadkaSoundDesk.h"
 #include "Camera/CameraActor.h"
@@ -51,6 +52,7 @@ struct FPosadkaRescueStage
             const FString Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime/kasper_melange.rig");
             if (!FFileHelper::LoadFileToArray(File,*Path) || !Model.Load(File.GetData(),File.Num())) return false;
         }
+        PosadkaKasper::FitTongue(Model);
         Body=StageMesh(Room);
         Hair=StageMesh(Room);
         const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail")};

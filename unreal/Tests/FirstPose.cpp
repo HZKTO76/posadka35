@@ -170,7 +170,7 @@ void Run(const Set& Props,const PosadkaGait::Library& Gait,const Model& Avatar,c
         if (Utug && Time>=5.4f && Time<=5.6f) CHECK(Look.Y<-.9f);
         const auto& Lip=Avatar.Parts[Face].Rest.at(2317);
         Vec Change{};
-        Mouth(Utug,Speech(Utug,Time),Bones,Lip,Change);
+        Mouth(Utug,Speech(Utug,Time),Bones,Lip,Change,2317);
         CHECK(Change.Valid(1));
         if (Utug!=(Time>=2 && Time<4)) CHECK(Change.Size2()==0);
         Jaw=std::max(Jaw,std::sqrt(Change.Size2()));
@@ -232,6 +232,7 @@ try
         Model Avatar;
         CHECK(Avatar.Load(Rig.data(),Rig.size()) && PosadkaUtug::IsWitness(Avatar)==Utug);
         if (!Utug) CHECK(PosadkaPortrait::Fit(Avatar) && PosadkaScalp::Fit(Avatar));
+        CHECK(PosadkaOral::Fit(Avatar,Utug));
         // Compare actual head axes in the same frame. The friend who
         // did not hesitate should lead the two nods. Both recover by 12 s.
         const auto Head=[&](float T,float Hold)

@@ -78,9 +78,13 @@ inline float Pose(const PosadkaRig::Model& Rig,float* Bones,double T,bool Called
     const float Look=Ease(T,Cue+.12,Cue+.58)-Ease(T,14.06,14.64);
     const float Nod=Ease(T,14.77,15.01)-Ease(T,15.02,15.37);
     const Vec Pivot{5,0,155};
-    const auto Head=Turn(Pivot,Pivot,-.325f*Look-.079f*Nod,.21f+.19f*Look);
+    // При наклоне к пульту Каспер вытягивает шею. Иначе подбородок
+    // проваливается в складку над воротом при повороте к микшеру.
+    const Vec Lift{0,0,2.9f*Look+.4f*Nod};
+    const auto Head=Turn(Pivot,Pivot+Lift,-.325f*Look-.079f*Nod,.21f+.19f*Look);
     Head.Write(Bones,4);
-    Turn(Pivot,Pivot,-.13f*Look-.04f*Nod,.06f+.11f*Look).Write(Bones,3);
+    const Vec Neck{.5f*Look,0,.8f*Look+.05f*Nod};
+    Turn(Pivot,Pivot+Neck,-.208f*Look-.0556f*Nod,.12f+.142f*Look).Write(Bones,3);
     for (int I=0;I<2;++I)
     {
         const auto P=Rig.Centers[I].UE(100);

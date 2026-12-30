@@ -1,0 +1,98 @@
+{
+  "blender": "4.3.0",
+  "rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+  "eye": [
+    0.88,
+    0.006,
+    1.639
+  ],
+  "target": [
+    0.092,
+    0.006,
+    1.6199999999999999
+  ],
+  "lens": 85,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "samples": 16,
+  "seed": 160,
+  "width": 324,
+  "height": 396,
+  "poses": {
+    "before": {
+      "pose": "2ddb080c35a4668675328f5b28a48e5f9b8cd2a1a26f8842914135f743ea3bc4",
+      "frame": "8e58aca0ac494cde019d62bae501029a9dafc783eaaee0fbfbc34dfb4db79cf6",
+      "max_mm": 7.8928
+    },
+    "neutral": {
+      "pose": "784347e710567cb0c97e7ee69fecbd0378c823e613d76383aa93ee5b803313d8",
+      "frame": "df7641941be47ca0c578e221e399c3028301d82ebe3ee86fe882dcf1bab28bcf",
+      "max_mm": 8.9999
+    },
+    "smile": {
+      "pose": "e151d38cd7e8c7d9b59fb05c209fa515639bd6b46772b9183629df475acb6c6a",
+      "frame": "0ac78c79766b961c36432ba9b0208533b820f77d593a1c0b6cea241831ead1cd",
+      "max_mm": 2.7
+    },
+    "concern": {
+      "pose": "680fc083588796d6b27d97b023ed0e69d0f7ae53ec3d544249d4652677ebea2f",
+      "frame": "a8a78d380e9bfcf1e8a841189928fb72e99db001e975c41a2f9ffd9bf2d9d7f2",
+      "max_mm": 11.16
+    },
+    "line": {
+      "pose": "6a8e9ca9cc8cc5eade13444bf1f3bada50a1e2b7e60158528bb47f9f1ff8f9e1",
+      "frame": "df1a53f0c1c135a2253b92fc78ce4214b5b615f7dcbee3c040ca7ab12b945a0e",
+      "max_mm": 11.6447
+    }
+  },
+  "maps": {
+    "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+    "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+    "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+    "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+    "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643"
+  },
+  "previous": "84ffc707483e84e2e3151134ae92a20abb116e540557aa2d842862b8503c6287"
+}

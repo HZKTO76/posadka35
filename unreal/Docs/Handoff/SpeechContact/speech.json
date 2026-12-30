@@ -1,0 +1,260 @@
+{
+  "blender": "4.3.0",
+  "eye": [
+    0.462,
+    0.001,
+    1.594
+  ],
+  "target": [
+    0.16,
+    0.001,
+    1.593
+  ],
+  "lens": 100,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "width": 360,
+  "height": 192,
+  "samples": 20,
+  "seed": 160,
+  "builds": {
+    "before": "a8c4c73c8458c45d1bd3fa1b409662901b4c4d6bdfc351de2dc5b891bfc6b407",
+    "after": "5d345566fd30f0b808c2a2d96e3e9052f679a1b1c0e99126dc89d23a1e6579e1"
+  },
+  "actors": {
+    "hero": {
+      "rig": "6bce0b3965b0e286ba69070dc14633f64f079d793c7e81d2b5a6b804204f8b71",
+      "maps": {
+        "face.png": "799e5db60280f7d9d09384f7ed1ba36001094cab05f1d64db11a70e361b6e706",
+        "body_n.png": "fc659a18a46eb9a25fcb125c42cfb2541e03677882bff31fdd237f9a82c0d8d6",
+        "body.png": "920aa579b08d1d964834c1983a77ba4faac87f52f528a1937de3b50f1f0340b0",
+        "face_r.png": "89eabf242aaadb6c71767097f72878cbec5883ca1343938f6b42371283303a27",
+        "face_n.png": "0ffff7eecdd85d7bb99b3fb8df36f5cb2c9247c69f184f8d14886aeea4728898"
+      },
+      "poses": {
+        "before": {
+          "rest": {
+            "cue": [
+              0.0,
+              0.0
+            ],
+            "face_max_mm": 0.0,
+            "teeth_max_mm": 0.0,
+            "pose": "1b1259e129937000a448451696cdf7883b647406f20a80f049e645af2c33b931",
+            "frame": "ecc5d3beef4228ac2870404c860658d54a6917c231e3ef550750154eed7d0f48"
+          },
+          "a": {
+            "cue": [
+              0.86,
+              0.0
+            ],
+            "face_max_mm": 7.09582,
+            "teeth_max_mm": 7.09582,
+            "pose": "e233266179e533a7bb8f431bb144db9f04610fd0d8ccf8b09ca3a3bec8521b6f",
+            "frame": "017fd8ac586b22ebe3bbd483fb8c9d7ace547c8cdd4b5f998965891048429850"
+          },
+          "u": {
+            "cue": [
+              0.37,
+              0.93
+            ],
+            "face_max_mm": 3.27742,
+            "teeth_max_mm": 3.2777,
+            "pose": "2b6ba0837dd366537b62f1cd9d0c1c9bf2f00d39a0f05adb123c692db4f8deee",
+            "frame": "be3b77b831c97e4016f16fc837afb3a3cfe8246a29f80141ec8fd4882a2abf9a"
+          },
+          "i": {
+            "cue": [
+              0.32,
+              -0.53
+            ],
+            "face_max_mm": 2.97562,
+            "teeth_max_mm": 2.9765,
+            "pose": "ac43437b7c8101b0daa77530363fada66c8d3744f7cd76c20da41fbc7cb11be8",
+            "frame": "5b0b6346bb4b3747ec9f077b74c7e425610e827351c1276a6419399b033b5eb5"
+          }
+        },
+        "after": {
+          "rest": {
+            "cue": [
+              0.0,
+              0.0
+            ],
+            "face_max_mm": 0.0,
+            "teeth_max_mm": 0.0,
+            "pose": "0ca31029b0b333cc439fade7575c1fa8c385bd30366d856d47999f2e3a6f0f91",
+            "frame": "50ec2b72770b7656a13a862826dfaa9f4a977b48ee65870404755c35ef24a495"
+          },
+          "a": {
+            "cue": [
+              0.86,
+              0.0
+            ],
+            "face_max_mm": 7.03011,
+            "teeth_max_mm": 5.98852,
+            "pose": "b971afca8caa8afdfb0cfe186538302828ae494a64c32744caa10f43621a3fd4",
+            "frame": "90db3c12232fda2339289e4cc34ae0394fa9dfe18fdd305176bdd19c67d4737e"
+          },
+          "u": {
+            "cue": [
+              0.37,
+              0.93
+            ],
+            "face_max_mm": 6.88666,
+            "teeth_max_mm": 2.57651,
+            "pose": "537f2c1907dcfceca36af56795f81c05889a3aa37dcf78d41e9be220a782a7e4",
+            "frame": "8ce885b68f332d66bb29a5ef86bd8fcd1956c6317775beaebdff34ec361b6ddd"
+          },
+          "i": {
+            "cue": [
+              0.32,
+              -0.53
+            ],
+            "face_max_mm": 3.42794,
+            "teeth_max_mm": 2.22837,
+            "pose": "960b51e29762185ab5cbccab7a81bc541b0c2acbc12f0cbdde6bd87f30e32cbe",
+            "frame": "01fa7a35425db8d692fa9e82a695af73582c27b84867bb6ad518d837cd759135"
+          }
+        }
+      }
+    },
+    "utug": {
+      "rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+      "maps": {
+        "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+        "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+        "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+        "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643",
+        "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe"
+      },
+      "poses": {
+        "before": {
+          "rest": {
+            "cue": [
+              0.0,
+              0.0
+            ],
+            "face_max_mm": 0.0,
+            "teeth_max_mm": 0.0,
+            "pose": "2ddb080c35a4668675328f5b28a48e5f9b8cd2a1a26f8842914135f743ea3bc4",
+            "frame": "9077a5a044a8d8e9684ac4bfed81dad5d730403513308b7e51ebe79a9437c70c"
+          },
+          "a": {
+            "cue": [
+              0.86,
+              0.0
+            ],
+            "face_max_mm": 6.48264,
+            "teeth_max_mm": 6.48264,
+            "pose": "34c34dbcaaafd872cbafa453ac6e08afbde3c5a3b7fbaffe800ab0c11dc21989",
+            "frame": "0776487b5034677e49998ddc1000863e3646e1c8d979d4fd98de71fe32d08222"
+          },
+          "u": {
+            "cue": [
+              0.37,
+              0.93
+            ],
+            "face_max_mm": 3.05995,
+            "teeth_max_mm": 3.05999,
+            "pose": "671ca085ce8b659a94b2f0e3505a34c2eccf40f815066cc8c37aa5bb7f6b9559",
+            "frame": "df2a5d770ed87244da0dd1f5bd0739ca4450d259d2e1c0c45d63339337492b95"
+          },
+          "i": {
+            "cue": [
+              0.32,
+              -0.53
+            ],
+            "face_max_mm": 2.76281,
+            "teeth_max_mm": 2.76288,
+            "pose": "f981d4c4054d4f609b880513c7502710923c9449768054e32430da847c50e0bc",
+            "frame": "4c0a0a7f65a76894c83c0c1d8d4aa1c68874cb722b6dca76c3d7119f69d0ea7b"
+          }
+        },
+        "after": {
+          "rest": {
+            "cue": [
+              0.0,
+              0.0
+            ],
+            "face_max_mm": 0.0,
+            "teeth_max_mm": 0.0,
+            "pose": "784347e710567cb0c97e7ee69fecbd0378c823e613d76383aa93ee5b803313d8",
+            "frame": "854e37c3dbbcb47866906cbf5f1ac7d5330a932982f3c87422da2c6cff6b426f"
+          },
+          "a": {
+            "cue": [
+              0.86,
+              0.0
+            ],
+            "face_max_mm": 6.59074,
+            "teeth_max_mm": 5.98852,
+            "pose": "adbed775787303ff8b513e669a52a2a7e585436fad03ff565e880495b0a916dd",
+            "frame": "7f4e91c95373dea2a4cb70569d89739232e5f199cdc7a55168787edd98246767"
+          },
+          "u": {
+            "cue": [
+              0.37,
+              0.93
+            ],
+            "face_max_mm": 6.89089,
+            "teeth_max_mm": 2.57651,
+            "pose": "19c81f05ddc91cad514c8e8791e8bd2825b3bc2e480ab63216d544e0f13403f3",
+            "frame": "3cfa6e4ca4a9da3193aa920aa4581ad405a62df2577dfd218596af9c57e13320"
+          },
+          "i": {
+            "cue": [
+              0.32,
+              -0.53
+            ],
+            "face_max_mm": 3.60452,
+            "teeth_max_mm": 2.22837,
+            "pose": "8d9fc9e89efe410efa5a93c5a58bb3a0c27fda0ff16fbabd8d01884b4578a82d",
+            "frame": "478498d505e3e0096ea16f23c5a4465608026ea4ce3f26f5349563fd5325b2c8"
+          }
+        }
+      }
+    }
+  }
+}

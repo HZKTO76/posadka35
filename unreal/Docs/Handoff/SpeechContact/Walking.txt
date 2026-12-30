@@ -1,0 +1,3 @@
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+Proof: 12 paired runs with interrupted exposure, visibility, single save and boarding OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
