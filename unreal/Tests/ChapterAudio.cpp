@@ -84,6 +84,7 @@ struct APosadkaMode
     PosadkaSoundcheck::Set CheckSet;
     PosadkaGate::Visit Gate;
     void GateSound();
+    void BoxContact(double Side,double Kmh);
     void PlayCheck(int32 I);
     void StopCheck();
     void GateReply();
@@ -189,5 +190,23 @@ int main()
         assert(Device.Fades==Last+2 && !M.bBoxMenu && !M.CheckSet.Active);
     }
     assert(Device.Starts==Device.Stops && Device.Stops==27);
+    const auto Energy=[&](double B,double Speed)
+    {
+        M.BoxContact(B,Speed);
+        assert(Stream.Queued.size()==530*48*2);
+        double L=0.,R=0.;
+        for (size_t N=0;N<Stream.Queued.size();N+=2)
+        {
+            const int Left=Stream.Queued[N],Right=Stream.Queued[N+1];
+            assert(std::abs(Left)<32767 && std::abs(Right)<32767);
+            L+=Left*Left;
+            R+=Right*Right;
+        }
+        assert((B>0. && R>2.*L) || (B<0. && L>2.*R) || (B==0. && R==L));
+        return L+R;
+    };
+    const double RightHit=Energy(.69,8.);
+    assert(RightHit==Energy(-.69,8.) && RightHit>2.*Energy(.69,2.));
+    assert(Energy(0.,12.)>RightHit && Device.Starts==Device.Stops && Device.Stops==31);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

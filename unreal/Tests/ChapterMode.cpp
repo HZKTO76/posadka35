@@ -70,6 +70,8 @@ struct APosadkaMode
     bool ShowSpotter(float) {if (Stage) ++Spotters; return Stage;}
     void CloseSpotter() {Spotters=0;}
     void StopCheck() {bBoxMenu=false; CheckSet={};}
+    int Scrapes=0;
+    void BoxContact(double Side,double Kmh) {assert(Side>0. && Kmh==7.2); ++Scrapes;}
     void PlayCheck(int I) {if (I<0) ++TracksPlayed; else ++Responses;}
     bool TickGate(float Dt);
     bool StartGate(){++GateStarts;return Stage;}

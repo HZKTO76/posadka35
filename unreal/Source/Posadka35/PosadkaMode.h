@@ -200,6 +200,7 @@ public:
     bool ShowSpotter(float Dt);
     void CloseSpotter();
     bool TickBoxes(float Dt);
+    void BoxContact(double Side,double Kmh);
     void PlayCheck(int32 I);
     void StopCheck();
     PosadkaGate::Visit Gate;

@@ -30,7 +30,9 @@ bool APosadkaMode::TickBoxes(float Dt)
         }
         const auto P=BoxPosition();
         if (!P.Valid()) {End();return false;}
+        const bool WasDriving=BoxRun.Now==Phase::Drive;
         BoxRun.Move(P,Dt);
+        if (WasDriving && BoxRun.Now==Phase::Scrape) BoxContact(BoxRun.ContactB,P.Kmh);
         if (!BoxRun.Running())
         {
             if (Trigger && Still && BoxRun.Ready && P.Aligned())

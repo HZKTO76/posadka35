@@ -73,6 +73,7 @@ void CheckBoxes(const fs::path& Root)
         M.Steady=true;
         M.Here.Kmh=0.;
         Key(K::E);
+        assert(M.Scrapes==int(Tow));
         assert(B.Page==11 && B.First(10)==!Tow && B.FullFare()==(Tow && !Helped));
         assert(!M.Spotters && !C.Running());
         Reload();

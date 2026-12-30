@@ -64,7 +64,7 @@ struct Run
     Field Land;
     Pose Here;
     int Passed=0;
-    double Lowest=1000.;
+    double Lowest=1000.,ContactB=0.;
     bool Ready=false;
     bool Running() const {return Now!=Phase::Approach;}
     // Время увидеть жест и заложить поворот до подхода переднего свеса.
@@ -101,12 +101,12 @@ struct Run
             if (std::abs(P.S+X-12.5)>9.) continue;
             const double Gap=P.Gap(X,Y,Land);
             Lowest=std::min(Lowest,Gap);
-            if (Gap<=0.) { Now=Phase::Scrape; return; }
+            if (Gap<=0.) { ContactB=Y; Now=Phase::Scrape; return; }
         }
         if (Passed<2 && std::abs(P.S-Crest(Passed))<=1.65 && P.Kmh>12.)
             Now=Phase::Miss;
         else if (Passed<2 && P.S>=Crest(Passed)+3.65) ++Passed;
-        if (Passed==2 && P.S>=23.) Now=Phase::Finish;
+        if (Passed==2 && P.S>=23. && std::abs(P.B)<=1.7) Now=Phase::Finish;
     }
     void Move(Pose P,double Dt)
     {
