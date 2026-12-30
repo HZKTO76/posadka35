@@ -1,0 +1,60 @@
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+
+bool APosadkaMode::TickDitch(float Dt)
+{
+    auto& Book=Chapters.Book;
+    const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const bool Leave=Press(EKeys::F) || Press(EKeys::Tab) || Press(EKeys::PageDown) ||
+        Press(EKeys::F6) || Press(EKeys::G) || Press(EKeys::M) || Press(EKeys::R);
+    if (Leave || Press(EKeys::BackSpace) || !ChapterRole() || Pursuit.Stars || !Ditch.Ear.Ready ||
+        Variant!=PosadkaLineup::Torp || !Car || Car->TyreState().Overturned)
+    {
+        if (Ditch.Pull) StopPull();
+        Ditch.Cancel();
+        return false;
+    }
+    if (Ditch.Pull)
+    {
+        if (!Ditch.Ear.AtDoor() || (Ditch.T>.93 && Ditch.Ear.Door>.035))
+        {
+            StopPull();
+            Ditch.Cancel();
+            Ditch.Retry=true;
+        }
+        else if (Ditch.Step(Dt,Driver->IsInputKeyDown(EKeys::E)))
+        {
+            StopPull();
+            if (Ditch.Freed) SaveChapters();
+        }
+        return true;
+    }
+    if (Ditch.CanCall(Book) && Press(EKeys::Three))
+    {
+        Ditch.Called=true;
+        SaveChapters();
+        return true;
+    }
+    if (!Ditch.Ear.AtDoor()) return false;
+    if (Ditch.Freed)
+    {
+        const int Pick=Ditch.Called ? (Press(EKeys::E) ? 3:0):
+            Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:0;
+        if (Pick && Book.Record(Pick,true))
+        {
+            Ditch={};
+            SaveChapters();
+            return true;
+        }
+    }
+    else if (Press(EKeys::E))
+    {
+        Ditch.Cancel();
+        Ditch.Pull=true;
+        BeginPull();
+        return true;
+    }
+    return false;
+}

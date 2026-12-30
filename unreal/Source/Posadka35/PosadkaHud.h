@@ -38,6 +38,7 @@ private:
     UPROPERTY() TMap<int32,UTexture2D*> WrapCards;
 
     void ReadMap(const TSharedPtr<FJsonObject>& Data);
+    void DitchDirection(const APosadkaMode& Mode,float Top);
     void DrawFreight(const APosadkaMode& Mode,float W,float H);
     void FreightDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void DrawDebt(const APosadkaMode& Mode,float W,float H);

@@ -68,6 +68,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         {
             for (int I=1;I<=Options.Count();++I)
             {
+                if (R.Page==5 && Mode.Ditch.Called && I<3) continue;
                 const FString Key=Options.Count()==1 ? FString(TEXT("Enter")):FString::FromInt(I);
                 const double D=Mode.ChapterDistance();
                 const bool Locked=I==3 && Options.MapId && !(D>=0. && D<=45.);

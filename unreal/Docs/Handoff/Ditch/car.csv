@@ -1,0 +1,4 @@
+hz,frames,lit,edges,spawns,builds,traces,rebound_mps,opening_deg,handle_y_cm,door_updates
+30,240,110,20,1,1,4,-1.44,13.00,104.06,19
+60,480,220,20,1,1,4,-1.44,13.00,104.06,36
+120,960,440,20,1,1,4,-1.44,13.00,104.06,72

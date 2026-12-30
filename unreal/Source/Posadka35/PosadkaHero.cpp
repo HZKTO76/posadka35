@@ -16,6 +16,7 @@
 #include "PosadkaFooting.h"
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
+#include "PosadkaDitchPose.h"
 #include "PosadkaReunionLook.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
@@ -126,7 +127,8 @@ struct FPosadkaHeroPose
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
     bool bActing=false,bRecording=false,bEncore=false;
-    float KeyHold=0.f;
+    float KeyHold=0.f,Latch=-1.f;
+    bool bFreed=false;
     PosadkaRig::Streams Dynamic[4],Brows,Teeth;
     PosadkaRig::Section Expression,BrowHair;
     PosadkaFace::Patch Cheeks;
@@ -320,9 +322,11 @@ void UPosadkaHero::LookAtPartner(float Seconds,float Yaw,float Pitch)
 }
 
 void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus,
-                           float FloorGapCm)
+                           float FloorGapCm,float LatchTime,bool bFreed)
 {
     if (!Ready()) return;
+    Pose->Latch=LatchTime;
+    Pose->bFreed=bFreed;
     const float Dt=FMath::Clamp(DeltaSeconds,0.f,.1f);
     auto& S=*Pose;
     S.Seconds=FMath::Fmod(S.Seconds+Dt,2512.f);
@@ -423,9 +427,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             PosadkaReunion::Look(S.bFirst,bPartner,S.TalkTime,S.TalkYaw,S.TalkPitch,
                 S.Weight,Layer,S.Moment,S.MomentTime);
     }
+    if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const auto Face=S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
+    const auto Face=S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
+        S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
     const float Blink=S.Cafe.Open
@@ -455,11 +461,17 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
     }
+    if (S.Latch>=0.f) PosadkaDitch::Hands(S.bFreed,S.Latch,1.f,Matrices);
     if (!S.bSeated && !S.bRecording) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
         const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];
-        if (bPassenger && S.Grip.Close)
+        if (S.Latch>=0.f)
+        {
+            S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P){ PosadkaDitch::Grip(S.bFreed,S.Latch,V,P); });
+        }
+        else if (bPassenger && S.Grip.Close)
         {
             const PosadkaPassenger::Mount Support(S.Grip);
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,

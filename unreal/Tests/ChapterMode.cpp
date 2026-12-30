@@ -5,6 +5,7 @@
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
+#include "PosadkaDitch.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
@@ -28,6 +29,7 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaDitch::Search Ditch;
     PosadkaFreight::Trip Freight;
     PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
@@ -48,6 +50,10 @@ struct APosadkaMode
     void CafeSound() {++Tracks;}
     bool TickCafe(float Dt);
     bool TickDebt(float Dt);
+    int Pulls=0,Releases=0;
+    void BeginPull() {++Pulls;}
+    void StopPull() {++Releases;}
+    bool TickDitch(float Dt);
     bool TickFreight(float Dt);
     const char* ChapterPoint() const;
     int Takes=0,Stops=0,Playback=0;
@@ -81,7 +87,8 @@ struct APosadkaMode
         EKeys Key=EKeys::None;
         Vehicle* Pawn=nullptr;
         bool WasInputKeyJustPressed(EKeys K) const {return Key==K;}
-        bool IsInputKeyDown(EKeys K) const {return Key==K;}
+        bool HoldingE=false;
+        bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE);}
         Vehicle* GetPawn() const {return Pawn;}
     } User,*Driver=&User;
     struct Heat { int Stars=0; } Pursuit;
@@ -409,6 +416,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 }
 
 #include "FreightMode.inl"
+#include "DitchMode.inl"
 
 void CorruptTrip()
 {
@@ -485,6 +493,7 @@ int main(int argc,char** argv)
     Disk();
     CorruptTrip();
     CheckFreight(Root);
+    CheckDitch(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

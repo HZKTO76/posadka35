@@ -1679,6 +1679,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
+    if (bChapters && (Chapters.Book.Page==5 || LostCar || DitchAudio)) UpdateDitchWorld(DeltaSeconds);
     if (bGarage || bMap) { Talk.StopTalking(); StreetTalk.StopTalking(); }
     UpdateGauges();
     if (bGarage && Shop.Dialog.Active())
@@ -1778,7 +1779,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
-            (bStory || bFreeDuo) ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
+            (bStory || bFreeDuo) && !(bChapters && Chapters.Book.Page>0 && Chapters.Book.Page<8)
+                ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (Walker && PhoneTake.Active) HidePassenger();
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
@@ -1815,6 +1817,8 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     CloseLetterBox();
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     // Мир уже разбирается. Не включать свет, управление и камеру заново.
+    StopBeacon();
+    ClearLostCar();
     if (Verse.Live()) StopVerse(false);
     if (FirstRoom || FirstEye) StopRecording(false);
     Starter={};

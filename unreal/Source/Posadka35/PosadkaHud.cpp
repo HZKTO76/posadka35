@@ -411,6 +411,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==5) DitchDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==3 || Mode->Chapters.Book.Page==4) FreightDirection(*Mode,Top,W,H);
             else
             {
