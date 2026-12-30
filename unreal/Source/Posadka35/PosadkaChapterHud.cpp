@@ -1,0 +1,83 @@
+// Читка сценария на остановке. Обе роли проходят через обычную передачу ключа.
+#include "PosadkaHud.h"
+#include "PosadkaMode.h"
+#include "PosadkaTwoKeys.h"
+
+void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
+{
+    using namespace PosadkaChapters;
+    const auto& Play=Mode.Chapters;
+    const auto& R=Play.Book;
+    const auto Past=R.History();
+    const auto Options=R.OptionsNow();
+    const auto* Bond=Past.Bond==Trust::Split ? TEXT("Врозь"):Past.Bond==Trust::InSync ? TEXT("Спелись"):TEXT("Напарники");
+    const FLinearColor Background(.006f,.012f,.018f,.97f),Paper(.88f,.91f,.91f),Cool(.1f,.77f,.89f),
+        Warm(1.f,.56f,.16f),Muted(.57f,.63f,.66f);
+    const float X=(W-1060.f)*.5f,Y=(H-600.f)*.5f;
+    Box(X,Y,1060,600,Background);
+    Box(X,Y,4,600,Cool);
+    auto Row=[&](const FString& Words,float Top,float Size,FLinearColor Color)
+    {
+        Label(Words,X+36,Y+Top,Size,Color,988);
+    };
+    Row(FString::Printf(TEXT("НА ДВОИХ     /     ЧИТКА     •     %s     /     %s     •     %s     •     $%lld"),
+        UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Story.Lead)),Bond,Past.Record==Profile::Clean ?
+            TEXT("Без жестокости"):TEXT("Была драка"),static_cast<long long>(Past.GarageDollars)),36,18,Cool);
+    Box(X+36,Y+64,988,2,Muted);
+    Box(X+36,Y+64,988*float(R.Page)/float(std::size(Cards)),2,Cool);
+    if (const auto End=R.Result())
+    {
+        Row(UTF8_TO_TCHAR(Title(End->Id)),131,36,Paper);
+        Row(UTF8_TO_TCHAR(Epilogue(*End)),203,22,Paper);
+        Row(UTF8_TO_TCHAR(R.Place()),269,20,Cool);
+        Row(End->Adapted ? TEXT("Предварительная ветка") : TEXT("Эпилог"),316,18,Warm);
+    }
+    else
+    {
+        const auto& C=Cards[R.Page];
+        const auto Part=C.Chapter==0 ? FString(TEXT("ПРОЛОГ")):C.Chapter==6 ? FString(TEXT("ФИНАЛ")):
+            FString::Printf(TEXT("ГЛАВА %d     /     %02d из 91"),C.Chapter,C.Number);
+        Row(Part+TEXT("     •     ")+UTF8_TO_TCHAR(R.Place()),98,18,Muted);
+        Row(UTF8_TO_TCHAR(C.Name),143,32,Paper);
+        Row(UTF8_TO_TCHAR(C.Action),191,23,Paper);
+        // У длинной сцены две строки, разрыв по пробелу.
+        FString Beat=UTF8_TO_TCHAR(C.Beat);
+        int32 BreakAt=Beat.Len();
+        if (BreakAt>80)
+        {
+            BreakAt=70;
+            while (BreakAt>0 && Beat[BreakAt]!=TEXT(' ')) --BreakAt;
+            if (!BreakAt) BreakAt=Beat.Len();
+        }
+        Row(Beat.Left(BreakAt),232,20,Muted);
+        if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
+        Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (!Mode.ChapterRole())
+            Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);
+        else if (R.BeatTest())
+        {
+            if (!Play.Running()) Row(TEXT("Enter     Начать дубль. Нажми E, когда загорится полоса."),395,21,Paper);
+            else
+            {
+                Row(Play.Window() ? TEXT("E     Сейчас!"):TEXT("Жди сигнала…"),395,24,Cool);
+                Box(X+36,Y+433,982,6,Muted);
+                Box(X+36,Y+433,982.f*float(Play.Elapsed/1.45),6,Play.Window() ? Cool:Warm);
+            }
+        }
+        else
+        {
+            for (int I=1;I<=Options.Count();++I)
+            {
+                const FString Key=Options.Count()==1 ? FString(TEXT("Enter")):FString::FromInt(I);
+                const double D=Mode.ChapterDistance();
+                const bool Locked=I==3 && Options.MapId && !(D>=0. && D<=45.);
+                FString Text=Key+TEXT("     ")+UTF8_TO_TCHAR(Options.Label(I));
+                if (Locked && D<0.) Text+=TEXT("    ·    Точка недоступна");
+                else if (Locked) Text+=FString::Printf(TEXT("    ·    M   %s   %d м"),UTF8_TO_TCHAR(Options.Spot),FMath::RoundToInt32(D));
+                Row(Text,359.f+float(I)*38,20,Locked ? Muted:Paper);
+            }
+        }
+    }
+    Row(Mode.ChapterWarning,514,17,Warm);
+    Row(TEXT("I    К дороге      •      Tab    Смена героя      •      Backspace    Назад      •      M    Карта"),558,17,Muted);
+}

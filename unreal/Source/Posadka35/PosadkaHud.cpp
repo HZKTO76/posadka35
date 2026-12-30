@@ -302,6 +302,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && Mode->Chapters.Open)
+    {
+        DrawChapters(*Mode,W,H);
+        return;
+    }
     const auto& Moment=Mode->Reunion.Now();
     if (Moment.Active() && IsValid(Mode->Walker) && !Mode->bMap && !Mode->Pursuit.Stars)
     {
@@ -317,7 +322,7 @@ void APosadkaHud::DrawHUD()
         Label(TEXT("Backspace   Пропустить"),W-219,25,15,Grey,205);
         return;
     }
-    if (Mode->bStory)
+    if (Mode->bStory || (Mode->bChapters && Mode->Remix.Open()))
     {
         if (Mode->Remix.Open())
         {
@@ -386,6 +391,12 @@ void APosadkaHud::DrawHUD()
         Label(UTF8_TO_TCHAR(PosadkaStory::Name(Mode->Story.Lead)),46,119,18,Cyan,84);
         Label(DuoHint(*Mode),139,119,16,White,260);
         if (bWarning) Label(Mode->StoryWarning,46,149,16,Amber,345);
+        if (Mode->bChapters)
+        {
+            const float Top=bWarning ? 176.f:145.f;
+            Box(26,Top,386,38,Panel);
+            Label(TEXT("На двоих    ·    I в стоящей Читырке"),46,Top+19,16,White,345);
+        }
     }
     Box(26, 24, 386, 70, Panel);
     Box(26, 24, 4, 70, Cyan);
@@ -593,7 +604,9 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    const FString TargetId=Mode.bStory ? Mode.StoryPoint() : FString{};
+    const auto* ChapterId=Mode.bChapters ? Mode.Chapters.Book.OptionsNow().MapId:nullptr;
+    const FString TargetId=ChapterId ? FString(UTF8_TO_TCHAR(ChapterId)) :
+        Mode.bStory ? Mode.StoryPoint() : FString{};
     const auto SideStop=PosadkaStory::SideJob::Destination(Mode.Story);
     const FString JobId=Mode.bStory && SideStop!=PosadkaStory::Stop::End ?
         FString(UTF8_TO_TCHAR(PosadkaStory::PointId(SideStop))):FString{};

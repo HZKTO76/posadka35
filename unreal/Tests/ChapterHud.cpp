@@ -1,0 +1,277 @@
+// Из unreal/ через bash Tests/ChapterHud.sh <временный каталог>.
+// Проверка команд игрового HUD. Шрифты и растеризация Canvas требуют UE.
+#include "PosadkaChapters.h"
+#include "PosadkaTwoKeys.h"
+#include <cassert>
+#include <cstdarg>
+#include <cstdio>
+#include <set>
+#include <utility>
+#include <vector>
+
+using int32=int;
+#define TEXT(x) (x)
+#define UTF8_TO_TCHAR(x) (x)
+
+// Карточки используют символы BMP. Len, Left и Mid в UE считают
+// позиции в строке, а не байты UTF-8.
+struct FString:std::string
+{
+    using std::string::string;
+    FString(std::string s):std::string(std::move(s)) {}
+    static bool Start(char c) {return (static_cast<unsigned char>(c)&0xc0)!=0x80;}
+    int Len() const {return int(std::count_if(begin(),end(),Start));}
+    size_t Offset(int index) const
+    {
+        assert(index>=0);
+        for (size_t i=0;i<size();++i)
+            if (Start(at(i)) && index--==0) return i;
+        assert(index==0);
+        return size();
+    }
+    char operator[](int i) const {return at(Offset(i));}
+    FString Left(int n) const {return substr(0,Offset(n));}
+    FString Mid(int i) const {return substr(Offset(i));}
+    static FString FromInt(int n) {return std::to_string(n);}
+    static FString Printf(const char* fmt,...) __attribute__((format(printf,1,2)));
+};
+FString FString::Printf(const char* fmt,...)
+{
+    char text[2048];
+    va_list args;
+    va_start(args,fmt);
+    const int n=std::vsnprintf(text,sizeof(text),fmt,args);
+    va_end(args);
+    assert(n>=0 && n<int(sizeof(text)));
+    return text;
+}
+
+namespace FMath {int RoundToInt32(double n) {return int(std::round(n));}}
+struct FLinearColor
+{
+    float r,g,b,a=1;
+    bool operator==(const FLinearColor&) const=default;
+};
+struct APosadkaMode
+{
+    PosadkaChapters::Rehearsal Chapters;
+    PosadkaStory::Campaign Story;
+    FString ChapterWarning;
+    double Range=-1.;
+    double ChapterDistance() const {return Range;}
+    bool ChapterRole() const;
+};
+
+struct Rect
+{
+    float x,y,w,h;
+    bool inside(Rect outer) const
+    {
+        return w>=0 && h>0 && x>=outer.x-.01f && x+w<=outer.x+outer.w+.01f &&
+            y>=outer.y-.01f && y+h<=outer.y+outer.h+.01f;
+    }
+    bool overlaps(Rect p) const
+    {
+        return x<p.x+p.w && x+w>p.x && y<p.y+p.h && y+h>p.y;
+    }
+};
+struct APosadkaHud
+{
+    struct Draw {Rect bounds; FLinearColor color; FString text;};
+    Rect screen;
+    std::vector<Draw> boxes,labels;
+    void DrawChapters(const APosadkaMode&,float,float);
+    void Box(float x,float y,float w,float h,FLinearColor color)
+    {
+        const Rect b{x,y,w,h};
+        // Ширина индикатора равна нулю на первом кадре.
+        assert(b.inside(screen) && (boxes.empty() || b.inside(boxes.front().bounds)));
+        for (const auto& r:labels) assert(!r.bounds.overlaps(b));
+        boxes.push_back({b,color,{}});
+    }
+    void Label(const FString& s,float x,float y,float size,FLinearColor color,float limit)
+    {
+        if (s.empty()) return;
+        const Rect b{x,y-size*.5f,limit,size};
+        assert(limit>0 && !boxes.empty() && b.inside(boxes.front().bounds));
+        for (size_t i=1;i<boxes.size();++i) assert(!b.overlaps(boxes[i].bounds));
+        for (const auto& r:labels) assert(!b.overlaps(r.bounds));
+        labels.push_back({b,color,s});
+    }
+    const Draw* find(std::string_view needle) const
+    {
+        for (const auto& l:labels) if (l.text.find(needle)!=std::string::npos) return &l;
+        return nullptr;
+    }
+};
+#include "ChapterHud.inl"
+
+namespace
+{
+using namespace PosadkaChapters;
+using PosadkaStory::Hero;
+struct Coverage
+{
+    std::set<int> pages,third,optional,finals,timed;
+    int renders=0,locked=0,wrongHero=0;
+};
+void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
+{
+    const float unit=std::min(width/1280.f,height/720.f);
+    APosadkaHud hud{{0,0,width/unit,height/unit},{},{}};
+    hud.DrawChapters(m,hud.screen.w,hud.screen.h);
+    ++seen.renders;
+    const auto& run=m.Chapters;
+    const auto& r=run.Book;
+    assert(hud.boxes.size()>=4 && !hud.labels.empty());
+    const auto& head=hud.labels.front().text;
+    assert(head.find(PosadkaStory::Name(m.Story.Lead))!=std::string::npos);
+    assert(head.find("$"+std::to_string(r.History().GarageDollars))!=std::string::npos);
+    assert(hud.find("Backspace") && (m.ChapterWarning.empty() || hud.find(m.ChapterWarning)));
+    assert(std::abs(hud.boxes[3].bounds.w/hud.boxes[2].bounds.w-float(r.Page)/std::size(Cards))<1.e-6);
+    if (const auto end=r.Result())
+    {
+        seen.finals.insert(int(end->Id));
+        assert(hud.find(Title(end->Id)) && hud.find(Epilogue(*end)) && hud.find(r.Place()));
+        assert(hud.find(end->Adapted ? "Предварительная ветка":"Эпилог"));
+        assert(hud.boxes.size()==4);
+        return;
+    }
+
+    const auto& c=Cards[r.Page];
+    seen.pages.insert(r.Page);
+    assert(hud.find(c.Name) && hud.find(c.Action) && hud.find(r.Place()));
+    assert(hud.find(c.Chapter==0 ? "ПРОЛОГ":c.Chapter==6 ? "ФИНАЛ":"ГЛАВА"));
+    if (*r.Recall()) assert(hud.find(r.Recall()));
+    // Обе строки сцены вместе должны воспроизвести исходный текст без потерь.
+    const auto& lines=hud.labels;
+    assert(lines.size()>5);
+    const FString beat=c.Beat;
+    if (beat.Len()>80) assert(lines[4].text+" "+lines[5].text==beat);
+    else assert(lines[4].text==beat);
+    const auto opts=r.OptionsNow();
+    const bool role=c.Role=='B' || c.Role==(m.Story.Lead==Hero::Tsarev ? 'T':'U');
+    assert(role==m.ChapterRole());
+    if (!role)
+    {
+        ++seen.wrongHero;
+        assert(hud.find(c.Role=='U' ? "Передай руль Утюгу":"Передай руль Царёву"));
+        assert(!hud.find("Начать дубль") && !hud.find("Сейчас!"));
+        for (const auto& l:lines)
+            for (auto key:{"1     ","2     ","3     ","Enter     "}) assert(!l.text.starts_with(key));
+        return;
+    }
+
+    assert(!hud.find("Передай руль"));
+    if (r.BeatTest())
+    {
+        seen.timed.insert(r.Page);
+        if (!run.Running()) assert(hud.find("Начать дубль") && hud.boxes.size()==4);
+        else
+        {
+            assert(hud.find(run.Window() ? "Сейчас!":"Жди сигнала") && hud.boxes.size()==6);
+            const auto& progress=hud.boxes[5];
+            assert(progress.bounds.inside(hud.boxes[4].bounds));
+            assert(std::abs(progress.bounds.w/hud.boxes[4].bounds.w-run.Elapsed/1.45)<1.e-6);
+            assert((progress.color==hud.boxes[1].color)==run.Window());
+        }
+        return;
+    }
+
+    for (int i=1;i<=opts.Count();++i)
+    {
+        const std::string key=opts.Count()==1 ? "Enter":std::to_string(i);
+        const auto* line=hud.find(key+"     "+opts.Label(i));
+        assert(line);
+        if (i!=3) continue;
+        seen.third.insert(r.Page);
+        const bool locked=opts.MapId && !(m.Range>=0. && m.Range<=45.);
+        if (opts.MapId) seen.optional.insert(r.Page);
+        assert((line->color==hud.boxes[2].color)==locked);
+        if (locked)
+        {
+            ++seen.locked;
+            if (m.Range<0.) assert(hud.find("Точка недоступна") && !hud.find("-1 м"));
+            else assert(hud.find(opts.Spot) && hud.find(std::to_string(int(std::round(m.Range)))+" м"));
+        }
+    }
+    if (opts.Count()<3) for (const auto& l:lines) assert(!l.text.starts_with("3     "));
+}
+
+// Четыре маршрута охватывают разрыв дружбы, нехватку денег, жестокость
+// и спасение обоих. Последние два решения перебираем во всех сочетаниях.
+void Check(int w,int h,Coverage& seen)
+{
+    APosadkaMode m;
+    m.Chapters.Open=true;
+    const auto show=[&]()
+    {
+        for (auto who:{Hero::Tsarev,Hero::Utyug})
+        {
+            m.Story.Lead=who;
+            m.ChapterWarning=who==Hero::Utyug ? "Журнал изменился. Дальше без записи.":"";
+            Draw(m,w,h,seen);
+        }
+    };
+    auto& r=m.Chapters.Book;
+    for (int path=0;path<4;++path)
+    {
+        r={};
+        while (r.Page<FinaleIndex)
+        {
+            const auto opts=r.OptionsNow();
+            m.Range=45.;
+            show();
+            if (opts.MapId) for (double d:{-1.,0.,45.01,19037.})
+            {
+                m.Range=d;
+                show();
+            }
+            if (r.BeatTest())
+            {
+                for (double t:{0.,.64,.65,1.449})
+                {
+                    m.Chapters.Elapsed=t;
+                    show();
+                }
+                m.Chapters.Elapsed=-1.;
+            }
+            int pick=1;
+            if (path==1) pick=std::min(opts.Count(),2);
+            if (path==2 && r.Page==26) pick=2;
+            if (path==3 && (r.Page==53 || r.Page==59)) pick=2;
+            else if (path==3 && opts.Count()==3) pick=3;
+            assert(r.Record(pick,true));
+        }
+        show();
+        const auto convoy=r;
+        for (int pick:{1,2})
+        {
+            r=convoy;
+            assert(r.Record(pick,false));
+            show();
+            const auto last=r;
+            for (int branch=1;branch<=last.OptionsNow().Count();++branch)
+            {
+                r=last;
+                assert(r.Record(branch,false) && r.Result());
+                show();
+            }
+        }
+    }
+}
+}
+
+int main()
+{
+    for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
+    {
+        Coverage c;
+        Check(w,h,c);
+        assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
+        assert(c.wrongHero && c.locked && c.optional.size()==5);
+        for (int i:{31,37,54,68,89,93}) assert(c.third.count(i));
+        std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
+                    w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
+    }
+}

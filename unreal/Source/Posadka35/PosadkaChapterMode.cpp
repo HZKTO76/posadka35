@@ -1,0 +1,148 @@
+// Проверка ветвлений за рулём. Журнал хранится отдельно от слотов «Двух ключей» и свободной поездки.
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "InputCoreTypes.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include <filesystem>
+
+namespace
+{
+FString ChapterFile()
+{
+    return FPaths::ProjectSavedDir()/TEXT("SaveGames/ChapterReading.p35story");
+}
+bool ReadChapters(std::string& Out)
+{
+    auto& Files=IFileManager::Get();
+    const FString Path=ChapterFile();
+    const auto Size=Files.FileSize(*Path);
+    if (Size<0)
+    {
+        const FString Local=Files.ConvertToAbsolutePathForExternalAppForRead(*Path);
+        if (Local.IsEmpty()) return false;
+        std::error_code Ec;
+        const auto Status=std::filesystem::symlink_status(std::filesystem::path(*Local),Ec);
+        if (Status.type()!=std::filesystem::file_type::not_found ||
+            (Ec && Ec!=std::errc::no_such_file_or_directory)) return false;
+        Out.clear();
+        return true;
+    }
+    TArray<uint8> Bytes;
+    if (Size<=0 || Size>128 || !FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()!=Size) return false;
+    Out.assign(reinterpret_cast<const char*>(Bytes.GetData()),Bytes.Num());
+    return true;
+}
+}
+
+void APosadkaMode::BeginChapters()
+{
+    if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
+        !Chapters.Book.Decode(ChapterDisk)))
+    {
+        ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
+    }
+}
+
+void APosadkaMode::SaveChapters()
+{
+    if (!ChapterWarning.IsEmpty()) return;
+    std::string Check;
+    if (!ReadChapters(Check) || Check!=ChapterDisk)
+    {
+        ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
+        return;
+    }
+    const auto State=Chapters.Book.Encode();
+    TArray<uint8> Bytes;
+    Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
+    const FString Path=ChapterFile();
+    const FString Temp=Path+TEXT(".tmp");
+    auto& Files=IFileManager::Get();
+    if (!Files.MakeDirectory(*FPaths::GetPath(Path),true) ||
+        !FFileHelper::SaveArrayToFile(Bytes,*Temp) ||
+        !ReadChapters(Check) || Check!=ChapterDisk ||
+        !Files.Move(*Path,*Temp,true))
+    {
+        ChapterWarning=TEXT("Не удалось записать журнал. Дальше без записи.");
+        return;
+    }
+    ChapterDisk=State;
+}
+
+bool APosadkaMode::ChapterRole() const
+{
+    if (Chapters.Book.Finished()) return true;
+    const char Role=PosadkaChapters::Cards[Chapters.Book.Page].Role;
+    return Role=='B' || Role==(Story.Lead==PosadkaStory::Hero::Tsarev ? 'T':'U');
+}
+
+double APosadkaMode::ChapterDistance() const
+{
+    const auto Job=Chapters.Book.OptionsNow();
+    if (!Job.MapId || !IsValid(Car)) return -1.;
+    const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(Job.MapId));
+    if (!Target) return -1.;
+    const auto P=Car->GetActorLocation();
+    return .01*FVector2D::Distance(FVector2D(P.X,P.Y),*Target);
+}
+
+bool APosadkaMode::TickChapters(float Dt)
+{
+    const auto Press=[this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
+    // «На спор» использует ту же сцену, музыку, одежду и живой сигнал,
+    // но только журнал глав хранит её результат. До конца дубля на диске
+    // остаётся страница 12 — при прерывании процесса её можно переиграть.
+    if (Remix.Open())
+    {
+        const bool Sampled=Remix.Sampled;
+        const bool Interrupted=Walker || Pursuit.Stars || Press(EKeys::F6) || Press(EKeys::PageDown) ||
+            Car->TyreState().Overturned || Driver->GetPawn()!=Car;
+        const bool Playing=!Interrupted && Remix.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) ||
+            Press(EKeys::E),Press(EKeys::BackSpace),Press(EKeys::R));
+        if (Playing && UpdateEncore()) return true;
+        StopEncore();
+        if (Interrupted || Playing)
+        {
+            Chapters.Book.Undo();
+            Chapters.Close();
+            return true;
+        }
+        // Дубль сохранили, но без звона не будет условного сигнала в главе 4.
+        if (!Sampled && Chapters.Book.Extra(12)) Chapters.Book.Choice[12]=1;
+        Chapters.Open=true;
+        SaveChapters();
+        return true;
+    }
+    const bool Safe=!Walker && CanPassKey() && Variant==PosadkaLineup::Torp &&
+        !Press(EKeys::F) && !Press(EKeys::F6) && !Press(EKeys::G) && !Press(EKeys::M) &&
+        !Press(EKeys::R) && !Press(EKeys::PageDown);
+    // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
+    if (Safe && Press(EKeys::Tab))
+    {
+        Chapters.Elapsed=-1.;
+        return false;
+    }
+    const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+    const double D=ChapterDistance();
+    const int Before=Chapters.Book.Page;
+    const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
+        Press(EKeys::E),Pick,D>=0. && D<=45.,ChapterRole());
+    if (Changed && Before==12 && Chapters.Book.Page==13)
+    {
+        const auto Mix=Chapters.Book.Choice[12]==2 ? PosadkaStory::Job::Broken:PosadkaStory::Job::Kept;
+        LoadStoryMaster();
+        Remix.Start(Story.Lead,Mix,Driver->IsInputKeyDown(EKeys::E));
+        if (StartEncore())
+        {
+            Chapters.Close();
+            return true;
+        }
+        StopEncore();
+        if (Chapters.Book.Extra(12)) Chapters.Book.Choice[12]=1;
+    }
+    if (Changed) SaveChapters();
+    return Chapters.Open && (Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
+}
