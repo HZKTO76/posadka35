@@ -1,8 +1,10 @@
 #include "Idle.inl"
+#include "Gaze.inl"
 int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
+    CheckGaze();
     int Cases=0;
     for (int Hz:{30,60,120}) for (bool Free:{false,true}) for (bool Reverse:{false,true})
     {
@@ -25,10 +27,10 @@ int main()
             ++Cases;
             if (!Reason) {assert(!Shot.Active());continue;}
             assert(Shot.Active() && Shot.Pair==(Reason!=2) && Shot.Utug!=Reverse);
-            assert(M.B.Hero->First && Pending.Beat>=0 && M.B.Hero->Beat==Shot.Beat && !M.A.Hero->First);
+            assert(M.B.Hero->Pose->bFirst && Pending.Beat>=0 && M.B.Hero->ActiveBeat()==Shot.Beat && !M.A.Hero->Pose->bFirst);
             assert((Shot.Beat==Pending.Beat)==Pending.Playing());
             assert(Shot.Entry==(Pending.Playing() ? Pending.Elapsed:0.));
-            assert(M.B.Hero->PoseTime==float(Shot.Entry));
+            assert(M.B.Hero->Pose->MomentTime==float(Shot.Entry));
             FMinimalViewInfo Camera;
             assert(M.B.MomentCamera(Camera) && Camera.Location.Y>0 && Camera.FOV==66 && M.B.Hero->Seen);
             M.Level.Obstacle=1;
@@ -41,12 +43,16 @@ int main()
                 for (int I=0,Count=int(std::ceil((Reason==2 ? Shot.Duration():3.)*Hz));I<Count;++I) M.TickReunion(Dt,false);
                 if (Reason==1)
                 {
-                    assert(Shot.Reply() && M.B.MomentCamera(Camera) && Camera.Location.Y<0 && Camera.Location.X<200.);
+                    assert(Shot.Reply() && M.B.MomentCamera(Camera) &&
+                        FVector::DotProduct(Camera.Location-M.A.Here,M.A.GetActorRightVector())<0. && Camera.Location.X<0.);
                     for (int I=0;I<3*Hz;++I) M.TickReunion(Dt,false);
                 }
             }
             else
             {
+                if (Reason==3) for (int I=0;I<4*Hz;++I) M.TickReunion(Dt,false);
+                const int Looks=M.A.Model.Looks;
+                assert(Looks==(Reason==3 ? 4*Hz+1:1) && M.B.Model.Looks==Looks);
                 switch (Reason)
                 {
                     case 3: M.User.Key=EKeys::W; break;
@@ -66,10 +72,12 @@ int main()
                     case 17: M.Pass(); break;
                 }
                 M.TickReunion(Dt,false);
+                assert(M.A.Model.Looks==Looks && M.B.Model.Looks==Looks);
             }
-            assert(!Shot.Active() && !M.B.MomentCamera(Camera) && M.B.Hero->Beat<0);
+            assert(!Shot.Active() && !M.B.MomentCamera(Camera) && M.B.Hero->ActiveBeat()<0);
             assert(M.B.Hero->Seen==(Reason==17) && M.User.Pawn==M.Walker);
             assert(M.A.Here.X==0 && M.B.Here.X==232);
+            if (Reason==3) CheckRelease(M,Hz);
         }
     }
     std::printf("%d adapter runs: sight, both camera sides, cancellation and restoration OK\n",Cases);

@@ -1,5 +1,6 @@
 #pragma once
 #include "PosadkaPastime.h"
+#include "PosadkaDuoPose.h"
 #include "PosadkaWalkTalk.h"
 #include <cassert>
 #include <cstdio>
@@ -19,18 +20,29 @@ struct FMinimalViewInfo {FVector Location,Rotation; float FOV=0;};
 struct FQuat {static constexpr int Identity=0;};
 struct FCollisionShape {static float MakeSphere(float R){return R;}};
 #define SCENE_QUERY_STAT(x) 1
+struct Actor;
 struct FCollisionQueryParams
 {
-    const void* Owner;
-    FCollisionQueryParams(int,bool,const void* Who):Owner(Who){}
-    void AddIgnoredActor(const void* Other){assert(Owner!=Other);}
+    const Actor* Owner;
+    const Actor* Ignored=nullptr;
+    FCollisionQueryParams(int,bool,const Actor* Who):Owner(Who){}
+    void AddIgnoredActor(const Actor* Other){assert(Owner!=Other);Ignored=Other;}
 };
 enum {ECC_Visibility,ECC_Camera};
 namespace FMath
 {
     using std::abs;
     double Abs(double V){return abs(V);}
-    double Clamp(double V,double A,double B){return std::clamp(V,A,B);}
+    template<class T> T Clamp(T V,T A,T B){return std::clamp(V,A,B);}
+    float Max(float A,float B){return std::max(A,B);}
+    float Fmod(float A,float B){return std::fmod(A,B);}
+    float FInterpConstantTo(float V,float Target,float Dt,float Rate)
+    {return V+Clamp(Target-V,-Dt*Rate,Dt*Rate);}
+    float SmoothStep(float A,float B,float V)
+    {
+        const float T=Clamp((V-A)/(B-A),0.f,1.f);
+        return T*T*(3.f-2.f*T);
+    }
     int RandHelper(int N){assert(N==840);return 2;}
     FVector Lerp(FVector A,FVector B,double T){return A+(B-A)*T;}
 }
@@ -38,8 +50,7 @@ struct World
 {
     int Obstacle=0;
     bool Hidden=false;
-    bool LineTraceTestByChannel(FVector A,FVector B,int Channel,const FCollisionQueryParams&) const
-    {assert(Channel==ECC_Visibility && A.Z==162 && B.Z==162);return Hidden;}
+    bool LineTraceTestByChannel(FVector A,FVector B,int Channel,const FCollisionQueryParams&) const;
     bool SweepTestByChannel(FVector,FVector End,int,int Channel,float Radius,const FCollisionQueryParams&) const
     {assert(Channel==ECC_Camera && Radius==14);return Obstacle==2 || (Obstacle==1 && End.Y>0);}
 };
@@ -50,22 +61,55 @@ struct Actor
     FVector Here{0,0,89},Motion{},Facing{1,0,0};
     FVector GetActorLocation() const{return Here;}
     FVector GetActorForwardVector() const{return Facing;}
-    FVector GetActorRightVector() const{return {0,1,0};}
+    FVector GetActorRightVector() const{return {-Facing.Y,Facing.X,0};}
     FVector GetControlRotation() const{return Facing;}
     FVector GetVelocity() const{return Motion;}
     double GetDistanceTo(const Actor* A) const{return std::sqrt((A->Here-Here).SizeSquared());}
     World* GetWorld() const{return Stage;}
 };
+bool World::LineTraceTestByChannel(FVector A,FVector B,int Channel,const FCollisionQueryParams& Q) const
+{
+    const FVector Eye{0,0,73};
+    assert(Channel==ECC_Visibility && Q.Owner && Q.Ignored);
+    assert((A-(Q.Owner->Here+Eye)).SizeSquared()==0.);
+    assert((B-(Q.Ignored->Here+Eye)).SizeSquared()==0.);
+    return Hidden;
+}
 bool IsValid(Actor* A){return A && A->Alive;}
+// The three UPosadkaHero methods come directly from PosadkaHero.cpp.
+// Only state storage and the rendering boundary are stand-ins.
+struct UPosadkaHero
+{
+    struct State
+    {
+        int Moment=-1;
+        bool bActing=false,bFirst=false,bSeated=false;
+        float Weight=0,MomentTime=0,TalkTime=-1,TalkYaw=0,TalkPitch=0;
+        float Seconds=0,Phase=0,Movement=0,Run=0,Air=0,FloorGapCm=0;
+        PosadkaDuoPose::State Duo;
+    } Current,*Pose=&Current;
+    bool bPartner=false,Seen=false;
+    bool Ready() const{return true;}
+    bool IsVisible() const{return Seen;}
+    void SetVisibility(bool Show,bool){Seen=Show;}
+    void UpdatePose(float,float,bool){}
+    void PerformMoment(int,bool,float);
+    void LookAtPartner(float,float,float);
+    void Advance(float,float,float,bool,const FVector&,float);
+    int ActiveBeat() const{return Pose->bActing ? Pose->Moment:-1;}
+};
 struct APosadkaWalker:Actor
 {
-    struct Appearance
+    struct Appearance:UPosadkaHero
     {
-        bool Seen=false,First=false;
-        int Beat=-1;
-        void SetVisibility(bool Show,bool){Seen=Show;}
-        float PoseTime=0;
-        void PerformMoment(int B,bool F,float T){PoseTime=T;Beat=B;First=F;}
+        int Looks=0;
+        void LookAtPartner(float T,float H,float V)
+        {
+            assert(Pose->bActing && Pose->TalkTime<0 && T>=0 && T<6);
+            UPosadkaHero::LookAtPartner(T,H,V);
+            assert(Pose->TalkTime==T);
+            ++Looks;
+        }
     } Model,*Hero=&Model;
     struct Ref
     {
@@ -83,6 +127,7 @@ struct APosadkaWalker:Actor
     void CallPartner(){Follow=!Follow;}
     bool Follows() const{return Follow;}
     void PlayMoment(int,bool,float,APosadkaWalker*,float=0);
+    void LookAtPartner(const APosadkaWalker&,float);
 };
 struct Controller
 {
@@ -132,6 +177,8 @@ struct APosadkaMode:Actor
     {
         std::swap(Walker,Companion);
         Story.Lead=Story.Partner();
+        Walker->Hero->bPartner=Story.Lead==PosadkaStory::Hero::Utyug;
+        Companion->Hero->bPartner=!Walker->Hero->bPartner;
         Walker->bWaiting=false;
         Companion->bWaiting=true;
         User.Pawn=Walker;

@@ -30,26 +30,27 @@ void CheckIdle()
         {
             M.TickReunion(Dt,false);
             assert(!M.A.MomentCamera(View) && !M.B.MomentCamera(View));
-            assert(M.User.Pawn==&M.A && M.A.Hero->Beat<0 && !M.Reunion.Now().Active());
+            assert(M.User.Pawn==&M.A && M.A.Hero->ActiveBeat()<0 && !M.Reunion.Now().Active());
             if (Action.Playing())
             {
                 assert(Action.Start.Near==Place::Club && Action.Start.Rain==Wet && Action.Start.Utug!=Reverse);
-                assert(M.B.Hero->Beat==Action.Beat && M.B.Hero->First);
+                assert(M.B.Hero->ActiveBeat()==Action.Beat && M.B.Hero->Pose->bFirst);
                 if (Action.Elapsed<Dt*.5) ++Started;
                 if (I>=Delay*Hz && Action.Elapsed>=1.1) break;
             }
-            else assert(M.B.Hero->Beat<0);
+            else assert(M.B.Hero->ActiveBeat()<0);
         }
         ++Cases;
+        assert(M.A.Model.Looks==0 && M.B.Model.Looks==0);
         assert(M.Story.Encode()==Before && !M.A.bMomentVisible && !M.B.bMomentVisible);
         if (Reason==9 || Reason==10) {assert(!Started && Action.Beat<0);continue;}
         assert(Action.Playing() && Started>=(Delay ? 3:1));
         const int Beat=Action.Beat;
-        const float Time=M.B.Hero->PoseTime;
+        const float Time=M.B.Hero->Pose->MomentTime;
         if (Reason==11)
         {
             M.ToggleCompanion();
-            assert(!Action.Playing() && Action.Beat<0 && M.B.Hero->Beat<0);
+            assert(!Action.Playing() && Action.Beat<0 && M.B.Hero->ActiveBeat()<0);
             M.B.Follow=false;
             M.Pass();
             assert(M.Reunion.Now().Active() && M.Reunion.Now().Entry==0.);
@@ -64,7 +65,7 @@ void CheckIdle()
             if (Reason==7) M.Story.Mode=PosadkaStory::Phase::Brake;
             if (Reason==8) M.User.Pawn=M.Car;
             M.TickReunion(Dt,false);
-            assert(!Action.Playing() && Action.Beat<0 && M.B.Hero->Beat<0);
+            assert(!Action.Playing() && Action.Beat<0 && M.B.Hero->ActiveBeat()<0);
             continue;
         }
         M.Level.Hidden=Reason==2;
@@ -74,11 +75,13 @@ void CheckIdle()
         const auto& Shot=M.Reunion.Now();
         if (Reason==1)
         {
-            assert(!Shot.Active() && !M.B.MomentCamera(View) && M.B.Hero->Beat<0);
+            assert(!Shot.Active() && !M.B.MomentCamera(View) && M.B.Hero->ActiveBeat()<0);
             continue;
         }
         assert(Shot.Active() && Shot.Beat==Beat && Shot.Utug!=Reverse && Shot.Pair==(Reason==0));
-        assert(M.B.Hero->Beat==Beat && M.B.Hero->PoseTime==Time && M.B.MomentCamera(View));
+        assert(M.B.Hero->ActiveBeat()==Beat && M.B.Hero->Pose->MomentTime==Time && M.B.MomentCamera(View));
+        assert(M.A.Model.Looks==int(Shot.Pair) && M.B.Model.Looks==int(Shot.Pair));
+        if (Shot.Pair) assert(M.B.Model.Pose->TalkTime==0 && M.A.Model.Pose->TalkTime==0);
         const double Duration=Shot.Duration();
         for (int I=1;I<=6*Hz && Shot.Active();++I)
         {
@@ -86,12 +89,14 @@ void CheckIdle()
             if (Shot.Active())
             {
                 assert(M.B.MomentCamera(View));
-                assert(std::abs(M.B.Hero->PoseTime-Time-I*Dt)<.00001);
+                if (Shot.Pair) assert(M.B.Model.Pose->TalkTime==float(Shot.Seconds) && M.A.Model.Pose->TalkTime==M.B.Model.Pose->TalkTime);
+                else assert(M.A.Model.Looks==0 && M.B.Model.Looks==0);
+                assert(std::abs(M.B.Hero->Pose->MomentTime-Time-I*Dt)<.00001);
                 assert(Shot.Reply()==(Reason==0 && I>=3*Hz));
             }
             else assert(std::abs(I*Dt-Duration)<Dt+.00001);
         }
-        assert(!Shot.Active() && M.B.Hero->Beat<0 && M.A.Hero->Beat<0);
+        assert(!Shot.Active() && M.B.Hero->ActiveBeat()<0 && M.A.Hero->ActiveBeat()<0);
     }
     std::printf("%d waiting actor runs: clock, eyes, weather, place, follow, floor and interruption OK\n",Cases);
 }
