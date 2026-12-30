@@ -34,7 +34,7 @@ inline void Bow(float* Bones,float Angle)
 }
 
 // Контакт указательного пальца с поверхностью. Цель в локальных метрах скелета.
-inline void Touch(float* Bones,float W,Vec Button)
+inline void TouchPadIK(float* Bones,float W,Vec Button)
 {
     const auto Chest=Get(Bones,2);
     const Vec Shoulder{.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
@@ -73,7 +73,7 @@ inline void Record(float* Bones,float Time)
     const float Hover=1.f-Window(Time,5.08f,5.4f,5.9f,6.23f);
     const float Arc=4.f*W*(1.f-W);
     const Vec Button=Local(Stage(true),{-4.f-8.f*Arc,12,75.f-.6f*Press(Time)+4.3f*Hover+3.1f*Arc});
-    Touch(Bones,W,Button);
+    TouchPadIK(Bones,W,Button);
 }
 
 // Противоход кистей. Короткий замах перед кивком отличается от двух
