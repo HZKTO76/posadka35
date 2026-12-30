@@ -1,0 +1,4 @@
+leg,length_m,reverse_m,poses,contacts,building_gap_m,max_wheel_step_mm
+Fair,995.401,0.884,3999,15996,5.9787,58.67
+Ward,2908.282,0.0,11678,46712,2.4746,53.41
+Cash,995.672,0.884,4000,16000,5.979,58.67
