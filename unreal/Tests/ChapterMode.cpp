@@ -7,6 +7,8 @@
 #include "PosadkaFreight.h"
 #include "PosadkaDitch.h"
 #include "PosadkaGate.h"
+#include "PosadkaSoundcheck.h"
+#include "PosadkaBoxRide.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
@@ -31,6 +33,9 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaBox::Run BoxRun;
+    bool bBoxMenu=false;
+    PosadkaSoundcheck::Set CheckSet;
     PosadkaGate::Visit Gate;
     PosadkaDitch::Search Ditch;
     PosadkaFreight::Trip Freight;
@@ -58,6 +63,16 @@ struct APosadkaMode
     void StopPull() {++Releases;}
     int GateStarts=0,GateEnds=0,GatePlays=0,Replies=0;
     bool ActorReady=true;
+    PosadkaBox::Pose Here{};
+    int Spotters=0,TracksPlayed=0,Responses=0;
+    bool TickBoxes(float);
+    PosadkaBox::Pose BoxPosition() const {return Here;}
+    bool ShowSpotter(float) {if (Stage) ++Spotters; return Stage;}
+    void CloseSpotter() {Spotters=0;}
+    void StopCheck() {bBoxMenu=false; CheckSet={};}
+    int Scrapes=0;
+    void BoxContact(double Side,double Kmh) {assert(Side>0. && Kmh==7.2); ++Scrapes;}
+    void PlayCheck(int I) {if (I<0) ++TracksPlayed; else ++Responses;}
     bool TickGate(float Dt);
     bool StartGate(){++GateStarts;return Stage;}
     bool UpdateGate() const {return Camera;}
@@ -433,6 +448,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "FreightMode.inl"
 #include "DitchMode.inl"
 #include "GateMode.inl"
+#include "BoxMode.inl"
 
 void CorruptTrip()
 {
@@ -511,6 +527,7 @@ int main(int argc,char** argv)
     CheckFreight(Root);
     CheckDitch(Root);
     CheckGate(Root);
+    CheckBoxes(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

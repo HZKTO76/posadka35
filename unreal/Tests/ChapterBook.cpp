@@ -43,7 +43,7 @@ int main()
         if (N==53 || N==71) Pick=2;
         if (!R.Record(Pick,true)) return 1;
     }
-    assert(ChoicesCount==71 && Thirds==20);
+    assert(ChoicesCount==72 && Thirds==21);
     std::cout << "\n### " << Cards[R.Page].Name << "\n\n" << Cards[R.Page].Action << " "
               << Cards[R.Page].Beat << "\n";
     for (int Path=0;Path<3;++Path)

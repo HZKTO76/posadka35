@@ -39,6 +39,8 @@ private:
 
     void ReadMap(const TSharedPtr<FJsonObject>& Data);
     void GateDirection(const APosadkaMode& Mode,float Top);
+    void DrawBoxMenu(const APosadkaMode& Mode,float W,float H);
+    void BoxDirection(const APosadkaMode& Mode,float Top);
     void DrawGate(const APosadkaMode& Mode,float W,float H);
     void DitchDirection(const APosadkaMode& Mode,float Top);
     void DrawFreight(const APosadkaMode& Mode,float W,float H);

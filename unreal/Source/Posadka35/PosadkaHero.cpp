@@ -6,6 +6,7 @@
 #include "PosadkaFirstPose.h"
 #include "PosadkaCafePose.h"
 #include "PosadkaGatePose.h"
+#include "PosadkaSpotterPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
@@ -377,6 +378,15 @@ void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
     TakeOutfit=Slot;
 }
 
+// Состояние жестов ведёт миссия. Не удерживаем ссылку между
+// кадрами и не включаем запись с обменом ключом на длинном ожидании.
+void UPosadkaHero::SpotterTake(const PosadkaSpotter::Cue& Shot)
+{
+    if (!Ready() || TakeOutfit==INDEX_NONE || Pose->bSeated || Pose->bRecording ||
+        Pose->bEncore || Pose->Latch>=0.f || Pose->Weight>0.f) return;
+    UpdatePose(0,2.f,false,&Shot);
+}
+
 // Only the two on-foot components owned by the memory enter this path.
 // The live pilot, walker and passenger keep their own clocks.
 bool UPosadkaHero::ForEncore()
@@ -423,7 +433,7 @@ void UPosadkaHero::RecordTake(float Seconds,float Hold)
     UpdatePose(0,2.f,false);
 }
 
-void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
+void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide)
 {
     auto& S=*Pose;
     S.LastVertical=Vertical;
@@ -441,12 +451,16 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const auto Face=S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
+    const bool bDirected=Guide || S.bRecording;
+    const auto Face=Guide ? PosadkaSpotter::Face(*Guide,bPartner):
+        S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
         S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=S.Meeting.Open
+    const float Blink=Guide
+        ? PosadkaSpotter::Pose(*Guide,bPartner,S.Data->Clips,Avatar,Matrices)
+        : S.Meeting.Open
         ? PosadkaGate::Pose(S.Meeting,bPartner,S.Data->Clips,Avatar,Matrices)
         : S.Cafe.Open
         ? PosadkaCafe::Pose(S.Cafe,S.Data->Clips,Avatar,Matrices)
@@ -458,7 +472,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     const float Closed=Face.Lids(Blink);
     const bool bTurn=bCreate || (bPassenger && S.Grip!=S.PreviousGrip) || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
-    if (!S.bRecording) Layer.Gaze(Avatar,Matrices,Steer);
+    if (!bDirected) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
     if (bCreate || FMemory::Memcmp(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes))!=0)
     {
@@ -468,7 +482,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (!bBlink && !bTurn && Face==S.Previous) return;
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
-    if (!S.bRecording) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    if (!bDirected) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
     if (S.Weight>0.f)
     {
@@ -476,7 +490,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
     }
     if (S.Latch>=0.f) PosadkaDitch::Hands(S.bFreed,S.Latch,1.f,Matrices);
-    if (!S.bSeated && !S.bRecording) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
+    if (!S.bSeated && !bDirected) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
         const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];

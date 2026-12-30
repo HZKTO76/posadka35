@@ -112,3 +112,45 @@ void APosadkaMode::GateReply()
     if (GetNetMode()!=NM_DedicatedServer)
         PlayChapterSignal(this,GateEcho,PosadkaGate::Reply(),Gate.Scene.T);
 }
+
+// Удар подрамника, короткая гребёнка щебня и звон ослабшего щитка.
+// Единственный сигнал при переходе Drive → Scrape. Сторона по месту удара.
+void APosadkaMode::BoxContact(double Side,double Kmh)
+{
+    if (GetNetMode()==NM_DedicatedServer || !std::isfinite(Side+Kmh)) return;
+    using namespace PosadkaCafe::WindowSound;
+    static const Impulses Metal;
+    const double Gain=std::clamp(.26+.063*Kmh,.26,1.);
+    const double Pan=std::clamp(Side,-.8,.8);
+    Pcm Out(2*Ms*530);
+    Place(Out,0,525,Pan,[Gain,Rough=Air{}](int I) mutable
+    {
+        const double Low=std::sin(I*Tau*97./Rate)*std::exp(-I/1740.);
+        const double Grain=Rough.Band(Noise(I+7431),.064,.57)*
+            (.82+.43*std::sin(.0077*I)+.23*std::sin(.0113*I))*std::exp(-I/7350.);
+        return Gain*(7600.*Low+10800.*Grain+5500.*Impulses::At(Metal.Sheet,I)+
+            2800.*Impulses::At(Metal.Steel,I-61*Ms)+1800.*Impulses::At(Metal.Sheet,I-135*Ms));
+    });
+    PlayChapterSignal(this,ChapterSignal,Out,0.);
+}
+
+void APosadkaMode::PlayCheck(int32 I)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    if (I<0)
+    {
+        if (GateEcho.IsValid()) GateEcho->Stop();
+        LoadStoryMaster();
+        PlayChapterSignal(this,ChapterSignal,PosadkaSoundcheck::Bed(&StoryMaster,CheckSet.Tape),0.);
+    }
+    else if (I<3)
+        PlayChapterSignal(this,GateEcho,PosadkaSoundcheck::Answer(&StoryMaster,CheckSet,I),CheckSet.T);
+}
+
+void APosadkaMode::StopCheck()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.012f,0.f);
+    if (GateEcho.IsValid()) GateEcho->FadeOut(.012f,0.f);
+    CheckSet={};
+    bBoxMenu=false;
+}

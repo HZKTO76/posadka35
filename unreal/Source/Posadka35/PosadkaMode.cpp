@@ -1679,6 +1679,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
+    if (bChapters && (Chapters.Book.Page==10 || BoxSite)) UpdateBoxSite();
     if (bChapters && (Chapters.Book.Page==5 || LostCar || DitchAudio)) UpdateDitchWorld(DeltaSeconds);
     if (bGarage || bMap) { Talk.StopTalking(); StreetTalk.StopTalking(); }
     UpdateGauges();
@@ -1817,6 +1818,9 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     CloseLetterBox();
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     if (GateEcho.IsValid()) GateEcho->Stop();
+    CloseSpotter();
+    if (IsValid(BoxSite)) BoxSite->Destroy();
+    BoxSite=nullptr;
     // Мир уже разбирается. Не включать свет, управление и камеру заново.
     StopBeacon();
     ClearLostCar();

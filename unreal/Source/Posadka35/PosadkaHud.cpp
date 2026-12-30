@@ -37,6 +37,7 @@ FString DuoHint(const APosadkaMode& Mode)
     if (Mode.bChapters && !Mode.Chapters.Open && Mode.Chapters.Book.Page>=6 &&
         Mode.Chapters.Book.Page<=8 && !Mode.Gate.Handoff && Mode.Story.Lead==PosadkaStory::Hero::Tsarev)
         return TEXT("До встречи у ворот");
+    if (Mode.bChapters && Mode.BoxRun.Running()) return TEXT("Напарник у съезда");
     if (IsValid(Mode.Walker))
     {
         if (!IsValid(Mode.Companion)) return TEXT("Смени героя в салоне");
@@ -305,6 +306,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && Mode->bBoxMenu)
+    {
+        DrawBoxMenu(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && (Mode->Gate.Scene.Open || Mode->Gate.Menu!=PosadkaGate::Desk::Closed))
     {
         DrawGate(*Mode,W,H);
@@ -419,6 +425,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==10 || Mode->Chapters.Book.Page==11) BoxDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=6 && Mode->Chapters.Book.Page<=8) GateDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==5) DitchDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==3 || Mode->Chapters.Book.Page==4) FreightDirection(*Mode,Top,W,H);

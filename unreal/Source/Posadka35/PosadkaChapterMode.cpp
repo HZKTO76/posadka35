@@ -93,6 +93,9 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (!Chapters.Open && (Chapters.Book.Page==10 || Chapters.Book.Page==11) &&
+        (BoxRun.Running() || bBoxMenu || !Driver->WasInputKeyJustPressed(EKeys::I)))
+        return TickBoxes(Dt);
     if (!Chapters.Open && Chapters.Book.Page>=6 && Chapters.Book.Page<=8)
     {
         if (Gate.Scene.Open || Gate.Handoff || !Driver->WasInputKeyJustPressed(EKeys::I))
@@ -148,6 +151,14 @@ bool APosadkaMode::TickChapters(float Dt)
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     if (Before==5 && Ditch.Called && Pick && Pick!=3 && Chapters.Open && Safe &&
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
+    // Аппаратуру дают только после пробы. В читке 3 открывает тот же сет.
+    if (Before==11 && Chapters.Open && Safe && Pick==3 && Chapters.Book.OptionsNow().Count()==3 &&
+        D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))
+    {
+        Chapters.Close();
+        bBoxMenu=true;
+        return TickBoxes(Dt);
+    }
     // Третий ответ — живая запись. Кнопка читки сама по себе не даёт демку.
     if (Before==4 && Chapters.Open && Safe && Pick==3 && !Chapters.Book.DemoDamaged &&
         D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))

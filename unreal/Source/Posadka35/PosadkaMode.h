@@ -34,6 +34,9 @@
 #include "PosadkaFreight.h"
 #include "PosadkaDitch.h"
 #include "PosadkaGate.h"
+#include "PosadkaBoxRide.h"
+#include "PosadkaSpotterPose.h"
+#include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
@@ -185,6 +188,21 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaBox::Run BoxRun;
+    PosadkaSpotter::Cue BoxCue;
+    PosadkaSoundcheck::Set CheckSet;
+    bool bBoxMenu=false;
+    double BoxFootZ=0.,BoxRetryAt=0.;
+    UPROPERTY(Transient) AActor* BoxSite=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* BoxGuide=nullptr;
+    PosadkaBox::Pose BoxPosition() const;
+    void UpdateBoxSite();
+    bool ShowSpotter(float Dt);
+    void CloseSpotter();
+    bool TickBoxes(float Dt);
+    void BoxContact(double Side,double Kmh);
+    void PlayCheck(int32 I);
+    void StopCheck();
     PosadkaGate::Visit Gate;
     bool TickGate(float Dt);
     bool StartGate();

@@ -6,6 +6,7 @@
 const char* APosadkaMode::ChapterPoint() const
 {
     const auto Page=Chapters.Book.Page;
+    if (Page==10 || Page==11) return "гараж";
     if (Page>=6 && Page<=8) return PosadkaGate::Visit::Point(Page);
     if (Page==5) return "дк";
     return Page==3 || Page==4 ? Freight.Point():PosadkaCafe::Target(Chapters.Book,CafeRoad);
