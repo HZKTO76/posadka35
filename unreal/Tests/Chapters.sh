@@ -7,11 +7,13 @@ src=Source/Posadka35
 sed '/^struct Avatar/,$d' Tests/DuoSave/Mimic.h > "$out/ChapterFileMock.h"
 sed '/^#include/d' "$src/PosadkaChapterMode.cpp" > "$out/LiveChapterMode.inl"
 read -ra opts <<< "${FLAGS:--O2}"
-for name in ChapterEnding ChapterRun ChapterMode; do
+for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$name.cpp" -o "$out/$name"
     if [[ $name == ChapterMode ]]; then
         "$out/$name" "$(mktemp -d "$out/profile.XXXXXXXX")"
+    elif [[ $name == ChapterSound ]]; then
+        "$out/$name" "$out/Left.pcm" > "$out/$name.csv"
     else
         "$out/$name" > "$out/$name.csv"
     fi

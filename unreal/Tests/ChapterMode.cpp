@@ -53,6 +53,8 @@ struct APosadkaMode
     FString ChapterWarning;
     APosadkaMode(){User.Pawn=Car;}
     bool CanPassKey() const {return Steady && !Pursuit.Stars && !Remix.Open();}
+    int Bell=0,Tap=0;
+    void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
     bool StartEncore() {assert(Remix.Open());return Stage;}
     bool UpdateEncore() const {return Camera;}
     void StopEncore() {++Closed;Remix.Close();}
@@ -106,6 +108,13 @@ void Stage(int Hz,int Which)
         auto& L=Loaded.Chapters.Book;
         while (L.Page<68) assert(L.Record(1,false));
         assert(L.OptionsNow().Count()==(Which==0 ? 3:2));
+        Loaded.Key(K::I);
+        Loaded.Key(K::Three);
+        assert(Loaded.Bell==(Which==0 ? 1:0));
+        if (Which!=0) Loaded.Key(K::One);
+        assert(L.Page==69 && Loaded.Tap==(Which==0 ? 0:1));
+        Loaded.Key(K::BackSpace);
+        assert(L.Page==68 && Loaded.Bell+Loaded.Tap==1);
     }
 }
 void Disk()
@@ -121,7 +130,7 @@ void Disk()
     assert(!M.Chapters.Book.Page);
     M.Car->At.X=4500;
     M.Key(K::Three);
-    assert(M.Chapters.Book.Extra(0) && !M.ChapterRole());
+    assert(M.Chapters.Book.Extra(0) && !M.ChapterRole() && M.Tap==1);
     M.Story.Lead=Hero::Tsarev;
     M.StoryPoints.Valid=false;
     M.Key(K::Three);

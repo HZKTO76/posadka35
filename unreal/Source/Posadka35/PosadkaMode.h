@@ -205,6 +205,8 @@ private:
     bool SaveStory();
     void BeginStory();
     bool StartKros();
+    TWeakObjectPtr<UAudioComponent> ChapterSignal;
+    void ChapterReply(bool bBell);
     std::string ChapterDisk;
     void BeginChapters();
     bool TickChapters(float Dt);

@@ -143,6 +143,15 @@ bool APosadkaMode::TickChapters(float Dt)
         StopEncore();
         if (Chapters.Book.Extra(12)) Chapters.Book.Choice[12]=1;
     }
-    if (Changed) SaveChapters();
+    if (Changed)
+    {
+        if (Chapters.Book.Page==Before+1)
+        {
+            if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91)))
+                ChapterReply(false);
+            if (Before==68 && Pick!=2) ChapterReply(Chapters.Book.Extra(68));
+        }
+        SaveChapters();
+    }
     return Chapters.Open && (Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
 }
