@@ -296,6 +296,21 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    const auto& Moment=Mode->Reunion.Now();
+    if (Moment.Active() && IsValid(Mode->Walker) && !Mode->bMap && !Mode->Pursuit.Stars)
+    {
+        const float Bar=FMath::Max(0.f,(H-W/2.39f)*.5f);
+        Box(0,0,W,Bar,FLinearColor::Black);
+        Box(0,H-Bar,W,Bar,FLinearColor::Black);
+        const float Centre=W*.5f;
+        const float Width=FMath::Min(800.f,W-32.f);
+        const float Y=H-FMath::Max(74.f,Bar*.62f+36.f);
+        Box(Centre-Width*.5f,Y,Width,68,Panel);
+        Label(Moment.SpeakerUtug() ? TEXT("Утюг"):TEXT("Царёв"),Centre,Y+17,17,Cyan,Width-20,true);
+        Label(UTF8_TO_TCHAR(Moment.Words()),Centre,Y+45,21,White,Width-20,true);
+        Label(TEXT("Backspace   Пропустить"),W-219,25,15,Grey,205);
+        return;
+    }
     if (Mode->bStory)
     {
         DrawStory(*Mode,W,H);

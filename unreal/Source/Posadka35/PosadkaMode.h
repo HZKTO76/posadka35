@@ -28,6 +28,7 @@
 #include "PosadkaStory.h"
 #include "PosadkaHandoff.h"
 #include "PosadkaWalkTalk.h"
+#include "PosadkaReunion.h"
 #include "PosadkaKrosCue.h"
 #include "PosadkaMode.generated.h"
 
@@ -117,6 +118,8 @@ public:
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
     PosadkaStory::WalkTalk StreetTalk;
+    PosadkaReunion::Life Reunion;
+    void TickReunion(float Dt,bool Switched);
     bool InMemory() const;
     bool CanRecallWedding() const;
     bool bKrosObstructed=false;
