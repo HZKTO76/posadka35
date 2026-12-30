@@ -2,6 +2,7 @@
 // матрицы позы возвращаются в исходном базисе P35H и в метрах.
 #pragma once
 #include "PosadkaCarry.h"
+#include "PosadkaCarryActing.h"
 
 namespace PosadkaCarry
 {
