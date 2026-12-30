@@ -1,0 +1,47 @@
+GCC 14.2, C++20, Linux, standalone, no UE
+Tests/Station.sh
+600 speed checks 6..30 km/h + 120 runs on both lanes at 30/60/120 Hz, both drivers, dry/wet OK
+StationTraffic: 96 photos, dry/wet, 30/60/120 Hz, nine slots on reset
+StationPlate OK: 2 slots x front/rear, 5 blocked rays, 18 invalid states and recovery
+Roof contact, 4 x 16 points per ring, mm -0.788..-0.354 / 0.710..1.164
+TaxiSign OK: 2388 triangles, Z 139.301..155.050 cm, 4 feet, 2 x 8 checks
+TrafficGround: 1394 poses, 5576 contacts, max pitch/roll 0.0623803 / 0.0781752 rad, max stroke 1.33768 cm
+road 46, nearest other road 34 at 167.30 m
+lane 4 +10 m: S=2352.9714 XYZ=409.746,399.631,0.518 yaw=10.96°, stop gap ≥26.36 m, max wheel step 29.74 mm
+  369/384 in range, 15 out of range, 1845 photo rays, 75 distant rays, 60 entry rays, 15.46…33.71 m, yaw Δ-13.79…-6.32°, pitch -3.31…-1.86°
+lane 5 +10 m: S=1032.3821 XYZ=390.638,392.841,0.564 yaw=-169.97°, stop gap ≥22.54 m, max wheel step 32.08 mm
+  369/384 in range, 15 out of range, 1845 photo rays, 75 distant rays, 60 entry rays, 15.56…33.83 m, yaw Δ-13.81…-6.11°, pitch -1.96…-0.46°
+UBSan / Station.sh: PASS, both CSVs identical
+Tests/CarryStage/run.sh, simulated engine
+Station adapter 24 cases, both roles, front/rear prints, cancellation and recovery OK
+Shop routes=18 leads=2 replays=2 duplicate saves=0
+Tests/SecondPass.sh
+30 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+30 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+Proof: 12 paired runs with interrupted exposure, visibility, single save and boarding OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
+288 waiting actor runs: clock, eyes, weather, place, follow, floor and interruption OK
+27 partner gaze runs: local yaw, pitch, timing and vertical separation OK
+216 adapter runs: sight, both camera sides, cancellation and restoration OK
+30 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+60 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+120 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+scenes=176 epilogues=112 longest_caption=45
+30 Hz: 4 routes, 21 frames to expose, early E, interruptions, reload and station retry OK
+60 Hz: 4 routes, 42 frames to expose, early E, interruptions, reload and station retry OK
+120 Hz: 4 routes, 84 frames to expose, early E, interruptions, reload and station retry OK
+30 Hz completed retries after errors=80 endings=16/16/16/4
+60 Hz completed retries after errors=80 endings=16/16/16/4
+120 Hz completed retries after errors=80 endings=16/16/16/4
+Traffic PASS, matches 5d2868b (7 lines)
+Pursuit PASS, matches 5d2868b (7 lines)
+Pair PASS, matches 5d2868b (4 lines)
+NorthTraffic PASS, matches 5d2868b (46 lines)
+TrafficEnds PASS, matches 5d2868b (301 lines)
+StoryTraffic PASS, matches 5d2868b (6 lines)
