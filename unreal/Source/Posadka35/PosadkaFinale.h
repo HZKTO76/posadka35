@@ -11,9 +11,9 @@ inline bool Finale(const Campaign& C)
     return C.Place==Stop::End && !C.Legacy && C.Mode==Phase::Scene;
 }
 
-inline Line CurrentLine(const Campaign& C,bool ProjectorSolved=false)
+inline Line CurrentLine(const Campaign& C,bool ProjectorSolved=false,bool Copied=false)
 {
-    if (!Finale(C)) return Dialogue(C,ProjectorSolved)[Cut(C.Time)];
+    if (!Finale(C)) return Dialogue(C,ProjectorSolved,Copied)[Cut(C.Time)];
     if (C.Time>=20.) return Dialogue(C)[Cut(C.Time-20.)];
 
     using enum Shot;
@@ -30,6 +30,22 @@ inline Line CurrentLine(const Campaign& C,bool ProjectorSolved=false)
         return Voice(Hero::Tsarev,"Утюг, сперва тебе. Как в первом гараже.");
     }
 
+    if (C.Final==Ending::Premiere && C.WitnessStopsLive())
+    {
+        // Каспер у пульта за кадром. Номер Читырки в ответ на его голос,
+        // взгляд друга, затем общий план с открытым микрофоном.
+        const bool Van=C.Keys==Job::Broken;
+        if (C.Time<8.) return {Rear,"Каспер","За вами х 713! В 00:12 он был у киоска!"};
+        if (C.Time<12.) return Voice(Hero::Utyug,Van ?
+            "Царёв, не лезь в кабину! Тормозов нет!" :
+            "«Брат меня продал»?! Я Грому сейчас…");
+        if (C.Time<16.) return {Establish,"Каспер",Van ?
+            "Стой, Царёв! Я подложил упоры. Всё." :
+            "Убрал Грома из эфира. Царёв, допой!"};
+        return Voice(Hero::Tsarev,Van ?
+            "Чуть не сел за руль. Спасибо, Каспер." :
+            "«…за два билета в первый ряд». Помнишь?");
+    }
     if (C.Final==Ending::TsarevAlone)
     {
         if (C.Time<8.) return {Rear,"Из чата",C.Keys==Job::Broken ?
@@ -84,6 +100,15 @@ inline View FinalCamera(const Campaign& C,Shot Plan)
 {
     const double T=std::clamp(C.Time/4.-std::floor(C.Time/4.),0.,1.);
     auto V=Frame(Plan,T);
+    if (Finale(C) && C.Final==Ending::Premiere && C.WitnessStopsLive())
+    {
+        // Номер уходит из общего в деталь. После реакции Утюга
+        // отъезжаем от машины, освобождая место для голоса со сцены.
+        if (C.Time>=4. && C.Time<8. && Plan==Shot::Rear)
+            V.Fov-=5.*T*T*(3.-2.*T);
+        if (C.Time>=12. && C.Time<16. && Plan==Shot::Establish)
+            V=Frame(Plan,1.-T);
+    }
     if (C.Tragedy() && C.Time>=16.)
     {
         // Короткий наезд на колесо перед затемнением и статичная деталь после.

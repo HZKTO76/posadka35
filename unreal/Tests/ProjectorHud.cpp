@@ -1,11 +1,13 @@
 // Tests/ProjectorHud.py подставляет тела методов из игрового .cpp.
 // Записываем команды рисования, шрифты и цветовой вывод UE здесь недоступны.
 #include "PosadkaProjector.h"
+#include "PosadkaWaybill.h"
 #include "PosadkaDraft.h"
 #include "PosadkaSideJob.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -20,7 +22,7 @@ struct FString:std::string
     FString(std::string text):std::string(std::move(text)) {}
     static FString Printf(const char* fmt,int value)
     {
-        char s[24];
+        char s[128];
         std::snprintf(s,sizeof(s),fmt,value);
         return s;
     }
@@ -44,14 +46,17 @@ struct Pictures
     };
     std::array<Ptr,8> items{};
     Pictures() {int i=0;for(auto& c:items) c.value.index=i++;}
-    bool IsValidIndex(int i) const {return i>=0 && i<8;}
+    int count=8;
+    int Num() const {return count;}
+    bool IsValidIndex(int i) const {return i>=0 && i<count;}
     const Ptr& operator[](int i) const {return items.at(i);}
 };
 struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
     PosadkaStory::Projector Reel;
-    Pictures ProjectorFrames;
+    Pictures ProjectorFrames,WaybillFrames;
+    PosadkaStory::Waybill Order;
     PosadkaStory::SideJob Errand;
 };
 struct Rect
@@ -70,6 +75,9 @@ struct APosadkaHud
     std::vector<Rect> text,photos;
     std::vector<std::string> words;
     int fades=0;
+    bool forms=false;
+    void DrawWaybillProof(const APosadkaMode&,float,float);
+    void DrawWaybill(const APosadkaMode&,float,float);
     double shift;
     void DrawProjector(const APosadkaMode&,float,float);
     void DrawSideJob(const APosadkaMode&,float,float);
@@ -120,16 +128,23 @@ struct APosadkaHud
         for (auto& l:text) assert(!l.overlaps(p));
         if (b==BLEND_Translucent)
         {
-            assert(photos.size()==1 && photos[0].overlaps(p) && c.a==.5f && t->index==6);
-            assert(std::abs(960*u-326-shift)<.001 && std::abs(v*540-100)<.001);
+            assert(photos.size()==1 && photos[0].overlaps(p));
+            if (forms) assert(c.a>0 && c.a<=1 && (t->index==5 || t->index==6));
+            else
+            {
+                assert(c.a==.5f && t->index==6);
+                assert(std::abs(960*u-326-shift)<.001 && std::abs(v*540-100)<.001);
+            }
             ++fades;
         }
         else for (auto& q:photos) assert(!q.overlaps(p));
-        if (du<1 && b==BLEND_Opaque)
+        if (du<1 && forms)
+            assert(du==.5f && dv==1 && v==0 && u==.5f*photos.size() && t->index==5+int(photos.size()));
+        if (du<1 && b==BLEND_Opaque && !forms)
             assert(t->index==2 && std::abs(960*u-326)<.001 && std::abs(v*540-99)<.001);
         photos.push_back(p);
         assert(u>=0 && v>=0 && du>0 && dv>0 && u+du<=1.00001 && v+dv<=1.00001);
-        assert(std::abs((w/h)/(du/dv)-16.f/9)<.0001f);
+        assert(std::abs((w/h)/(du/dv)-(forms ? 780.f/438:16.f/9))<.0001f);
         out<<"T "<<t->index<<' '<<x/Unit<<' '<<y/Unit<<' '<<w/Unit<<' '<<h/Unit
            <<' '<<u<<' '<<v<<' '<<du<<' '<<dv<<' '<<c.a<<'\n';
     }
@@ -137,6 +152,8 @@ struct APosadkaHud
 };
 
 #include "ProjectorHud.inl"
+#include "WaybillHud.inl"
+#include "CheckWaybill.inl"
 
 int main()
 {
@@ -146,6 +163,7 @@ int main()
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{2560,1080},{3840,1080},{1920,1080}})
     {
         APosadkaMode m;
+        CheckWaybill(m,w,h);
         auto& r=m.Reel;
         const auto film=[&](const std::string& key,bool empty=false)
         {
@@ -250,6 +268,10 @@ int main()
         // в самой кампании проверяют отдельно сценарные тесты.
         const auto jobsDone={Job::Missed,Job::Kept,Job::Broken};
         story.Place=Stop::Shop;
+        draft("nocopy");
+        story.Receipt=true;
+        draft("copy");
+        story.Receipt=false;
         for (int clue:{0,1,2}) for (Job result:jobsDone)
         {
             story.Film=clue!=0;
@@ -285,5 +307,5 @@ int main()
         story.Legacy=true;
         draft("");
     }
-    std::cout<<"Projector "<<films<<", side jobs "<<jobs<<", drafts "<<drafts<<" OK (outside UE)\n";
+    std::cout<<"Waybill "<<5*(360+5+4)<<", projector "<<films<<", side jobs "<<jobs<<", drafts "<<drafts<<" OK (outside UE)\n";
 }

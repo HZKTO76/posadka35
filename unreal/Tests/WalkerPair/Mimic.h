@@ -97,7 +97,7 @@ struct UWorld
         return Wall;
     }
 };
-struct APlayerController;
+class APlayerController;
 template<class Actor> using TWeakObjectPtr=Actor*;
 struct APawn : Object
 {
@@ -109,8 +109,9 @@ struct APawn : Object
     APlayerController* GetController() const {return Controller;}
     FVector GetVelocity() const {return Velocity;}
 };
-struct APlayerController : Object
+class APlayerController : public Object
 {
+public:
     APawn *Pawn=nullptr,*Target=nullptr,*Reject=nullptr;
     FRotator View;
     bool Authority=true;

@@ -28,7 +28,9 @@ inline const char* Task(const Campaign& C)
     case Stop::Start: return "Царёв   ·   Первый трек для БПАН";
     case Stop::Projector: return "Царёв   ·   Взять запись у киномеханика в ДК";
     case Stop::Parts: return "Утюг   ·   Сверить заказ в автозапчастях";
-    case Stop::Shop: return C.Film ? "«Кубена»   ·   Сверь время с чеком Каспера" : "«Кубена»   ·   Покажи Касперу заказ";
+    case Stop::Shop:
+        if (C.Receipt && !C.Film) return "«Кубена»   ·   Спроси Каспера про х 713";
+        return C.Film ? "«Кубена»   ·   Сверь время с чеком Каспера" : "«Кубена»   ·   Покажи Касперу заказ";
     case Stop::Station:
         if (C.SecondPass) return C.Lead==Hero::Tsarev ? "Вокзал   ·   6–30 км/ч   ·   Утюг готов" :
             "Вокзал   ·   6–30 км/ч   ·   Царёв готов";
@@ -45,6 +47,13 @@ inline const char* Task(const Campaign& C)
 
 inline const char* BeforeBroadcast(const Campaign& C)
 {
+    // В момент выбора Live ещё не установлен. Предупреждаем о риске,
+    // сохраняя решение за Царёвым и не выдавая развязку.
+    auto Broadcast=C;
+    Broadcast.Live=true;
+    if (Broadcast.WitnessStopsLive())
+        return C.Keys==Job::Broken ? "Каспер узнал х 713. У фургона нет тормозов."
+                                   : "Каспер узнал х 713. Из фургона слышен обрывок.";
     if (C.Mix==Job::Broken && C.Keys==Job::Broken)
         return C.Film ? "Гром взял из чата панч Царёва. Микрофон открыт."
                       : "Гром забрал накладную. Эфир может идти.";
@@ -71,7 +80,7 @@ struct Line
 };
 using Scene=std::array<Line,3>;
 
-inline Scene Dialogue(const Campaign& C,bool Solved=false)
+inline Scene Dialogue(const Campaign& C,bool Solved=false,bool Copied=false)
 {
     using enum Shot;
     const char* Me=Name(C.Lead);
@@ -96,10 +105,21 @@ inline Scene Dialogue(const Campaign& C,bool Solved=false)
                  {Wheel,"Утюг","Та же вмятина у двери. А гудок один."},
                  {Driver,Me,"Каспер ждал заказ у путей. Сверим время."}}};
     case Stop::Parts:
+        // Даже при пропуске после Tab водитель уже мог смениться.
+        // До вокзала второго героя в кресле нет, он говорит по связи.
+        if (Copied && !C.Film)
+            return {{{Wheel,"Утюг","«Царёв». Ты со мной был. Мы припев писали."},
+                     {Tsarev ? Driver:Rear,"Царёв","Узнаю росчерк Грома. Он ручкой лист продавил."},
+                     {Tsarev ? Rear:Driver,"Утюг","Киоск. В 00:12 там был фургон х 713."}}};
         return {{{Wheel,"Утюг","Наш цвет. Два литра. Заказ на твоё имя."},
-                 {Rear,"Царёв","Я тут год не был. Кто забирал краску?"},
-                 {Driver,"Утюг","Подпись Грома. Доставили к киоску."}}};
+                 {Tsarev ? Driver:Rear,"Царёв","Я тут год не был. Кто забирал краску?"},
+                 {Tsarev ? Rear:Driver,"Утюг","Подпись Грома. Доставили к киоску."}}};
     case Stop::Shop:
+        if (C.Receipt && !C.Film)
+            return {{{Establish,"Каспер","Опять тянет за шаурмой. Я даже чеки прятал."},
+                     {Driver,Me,Tsarev ? "Я рядом. В 00:12 у киоска стоял х 713?"
+                                       : "Посидим? Ты видел х 713 у киоска в 00:12?"},
+                     {Rear,"Каспер","Да. В 00:35 у вокзала такси с вашим номером."}}};
         return {{{Establish,"Каспер","Опять тянет за шаурмой. Я даже чеки прятал."},
                  {Driver,Me,C.Film ?
                     (Tsarev ? "Я рядом. Во сколько поезд прошёл?" : "Посидим? Ты гудок слышал, пока ждал?") :
@@ -134,6 +154,11 @@ inline Scene Dialogue(const Campaign& C,bool Solved=false)
         switch (C.Final)
         {
         case Ending::Premiere:
+            if (!C.Legacy && C.WitnessStopsLive())
+                return {{{Wheel,"Утюг","Слышишь? БПАН порогами в такт скребёт."},
+                         {Rear,"Каспер","Гром порвал расписку. Бокс ваш, парни!"},
+                         {Driver,Me,Tsarev ? "Каспер, в первом ряду теперь три стула."
+                                            : "Царёв, ещё стул в первый ряд. Для Каспера."}}};
             if (!C.Legacy)
                 return {{{Wheel,"Утюг","Днище скребёт. Сколько там до асфальта?"},
                          {Rear,"Каспер",C.Together ? "Дай микрофон. Я расскажу, зачем там был."

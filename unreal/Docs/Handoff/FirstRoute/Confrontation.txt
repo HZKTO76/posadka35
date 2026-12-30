@@ -1,0 +1,6 @@
+30 Hz: 192 receipt confrontations, endings=288/48/48/0
+30 Hz: 648 confrontations, 24 garage returns, 2 choices and 2 obsolete keys each, endings=1072/96/96/32
+60 Hz: 192 receipt confrontations, endings=288/48/48/0
+60 Hz: 648 confrontations, 24 garage returns, 2 choices and 2 obsolete keys each, endings=1072/96/96/32
+120 Hz: 192 receipt confrontations, endings=288/48/48/0
+120 Hz: 648 confrontations, 24 garage returns, 2 choices and 2 obsolete keys each, endings=1072/96/96/32

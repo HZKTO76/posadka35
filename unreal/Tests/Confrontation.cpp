@@ -16,6 +16,7 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra,Counts& Ends)
     const auto Before=Initial.Encode();
     Campaign C;
     assert(C.Decode(Before.data(),Before.size()));
+    assert(C.Receipt==Initial.Receipt);
     const float Dt=1.f/Hz;
     Confrontation Q;
     const auto Enter=[&]
@@ -34,6 +35,8 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra,Counts& Ends)
     {
         assert(Q.Tick(C,Dt,E,Back,Key) && C.Encode()==Before);
         assert(C.Final==Ending::Pending);
+        const bool Proof=C.Receipt && Q.Now==Beat::Answer && Q.Subject==2 && Q.Time<8.;
+        assert(Q.ShowingReceipt(C)==Proof);
         if (Q.Open()) assert(C.Mode==Phase::Choice && Q.Exchange(C).Words && Q.Exchange(C).Speaker);
     };
     const auto Lines=[&]
@@ -42,16 +45,39 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra,Counts& Ends)
         {
             assert(!Q.Answered() && Cut(Q.Time)==I);
             if (!I) assert(std::string_view(Q.Exchange(C).Speaker)==Name(C.Lead));
+            if (Q.ShowingReceipt(C))
+            {
+                const auto Line=Q.Exchange(C);
+                const std::string_view Text=Line.Words;
+                if (I==0)
+                {
+                    assert(Text.find("Х 713")!=Text.npos && Text.find("00:12")!=Text.npos);
+                    assert(Line.Camera==Shot::Driver);
+                }
+                else assert(std::string_view(Line.Speaker)=="Гром" && Text.find("двери")!=Text.npos);
+                auto Interrupted=C;
+                Interrupted.Interrupt();
+                assert(!Q.ShowingReceipt(Interrupted));
+                Interrupted=C;
+                Interrupted.Place=Stop::Shop;
+                assert(!Q.ShowingReceipt(Interrupted));
+                Interrupted=C;
+                Interrupted.Film=true;
+                assert(!Q.ShowingReceipt(Interrupted));
+                auto Cancel=Q;
+                assert(Cancel.Tick(C,Dt,false,true,0) && !Cancel.ShowingReceipt(C) && C.Encode()==Before);
+            }
             if (Skip) Send(true);
             else for (int N=0;N<4*Hz;++N) Send(false,N%2 ? 4:3);
             assert(Q.Time==4.*(I+1));
         }
-        assert(Q.Answered() && Cut(Q.Time)==2);
+        assert(Q.Answered() && Cut(Q.Time)==2 && !Q.ShowingReceipt(C));
     };
     Send(true,3);
     Send(false,4);
     assert(Q.Now==Beat::Denial);
     for (int Pick:{1,2}) assert(*Q.OptionText(C,Pick));
+    assert((std::string_view(Q.OptionText(C,2)).find("накладной")!=std::string_view::npos)==C.Receipt);
     Send(false,C.Film ? 2:1);
     Lines();
     assert(!Q.Matched(C) && !Q.Detour(C));
@@ -129,6 +155,8 @@ void Play(const Campaign& Initial,int Hz,bool Skip,int Extra,Counts& Ends)
         assert(!PhoneTake::Seated(Finish) && Finish.Mode==Phase::Finished);
         assert(Data[3]==2 && Finish.Decode(Data.data(),Data.size()) && Finish.Final==Expected);
         assert(Finish.Live==(End==2) && !Finish.Legacy && Finish.Encode()==Data);
+        assert(Finish.Receipt==Initial.Receipt);
+        if (Initial.Receipt) assert(Finish.WitnessStopsLive()==(End==2 && C.Together && !C.Caught));
         ++Ends.at(int(Expected));
     }
 }
@@ -182,8 +210,8 @@ int main()
 {
     for (int Hz:{30,60,120})
     {
-        int Count=0,Garage=0;
-        Counts Ends{};
+        int Count=0,Garage=0,Proofs=0;
+        Counts Ends{},Copies{};
         for (auto Lead:{Hero::Tsarev,Hero::Utyug})
         {
             Lift(Hz,Lead);
@@ -209,6 +237,19 @@ int main()
                     ++Count;
                     Garage+=int(!Extra && C.Clue());
                 }
+                // The parts route can carry a proof, with or without a
+                // station photo. Test each single broken job independently.
+                if (!Film)
+                {
+                    C.Receipt=true;
+                    for (bool Mix:{false,true}) for (bool Skip:{false,true}) for (int Extra:{0,1,2})
+                    {
+                        C.Mix=Mix ? Job::Broken:Job::Missed;
+                        C.Keys=Mix ? Job::Missed:Job::Broken;
+                        Play(C,Hz,Skip,Extra,Copies);
+                        ++Proofs;
+                    }
+                }
                 Confrontation Q;
                 C.Mode=Phase::Choice;
                 assert(Q.Tick(C,.1,true,false,0));
@@ -217,6 +258,9 @@ int main()
             }
         }
         assert(Count==648 && Garage==24 && (Ends==Counts{0,1072,96,96,32}));
+        assert(Proofs==192 && (Copies==Counts{0,288,48,48,0}));
+        std::printf("%d Hz: %d receipt confrontations, endings=%d/%d/%d/%d\n",
+                    Hz,Proofs,Copies[1],Copies[2],Copies[3],Copies[4]);
         std::printf("%d Hz: %d confrontations, %d garage returns, 2 choices and 2 obsolete keys each, endings=%d/%d/%d/%d\n",
                     Hz,Count,Garage,Ends[1],Ends[2],Ends[3],Ends[4]);
     }

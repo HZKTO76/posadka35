@@ -1,6 +1,7 @@
 // Вырезку из DrawStory готовит Tests/Passenger.sh. Здесь нет шрифтов и рендера UE.
 #include "PosadkaConfrontation.h"
 #include "PosadkaProjector.h"
+#include "PosadkaWaybill.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaPhoneClose.h"
 #include "PosadkaFinale.h"
@@ -41,6 +42,7 @@ struct MockMode
 {
     Campaign Story;
     Projector Reel;
+    Waybill Order;
     FirstTake Debut;
     Confrontation Dispute;
     FString StoryWarning;
@@ -67,7 +69,7 @@ struct Harness
     Rect Screen;
     float Unit;
     int scenes=0,denials=0,answers=0,follow=0,codas=0,choices=0;
-    int textures=0,stationText=0,shopText=0,labels=0,black=0;
+    int textures=0,stationText=0,shopText=0,labels=0,black=0,proofs=0;
     float minGap=1.e6f;
     std::vector<Rect> Panels,Text,Images;
     explicit Harness(float w,float h):Screen{0,0,w,h,"screen"},Unit(std::min(w/1280.f,h/720.f)) {}
@@ -109,6 +111,14 @@ struct Harness
                colour==White && std::abs(w/h-16.f/9)<1.e-5,"texture source or aspect");
         add(Images,{x,y,w,h,"photo"});
     }
+    // DrawStory is real. Only the bounds of the separate proof panel
+    // are simulated here, not its paper texture or internal lettering.
+    void DrawWaybillProof(const MockMode& mode,float right,float top)
+    {
+        demand(mode.Dispute.ShowingReceipt(mode.Story),"unexpected waybill");
+        Box(right-556,top,532,338,Panel);
+        ++proofs;
+    }
     void draw(const MockMode& Mode,float W,float H)
     {
         const auto& C=Mode.Story;
@@ -122,7 +132,11 @@ struct Harness
         auto& c=mode.Story;
         auto& r=mode.Dispute;
         demand(c.Framed(),"expected framed campaign");
+        const bool proof=c.Place==Stop::Square && c.Mode==Phase::Choice && c.Receipt && !c.Film &&
+                         r.Now==Step::Answer && r.Subject==2 && r.Time<8.;
+        const int previous=proofs;
         draw(mode,Screen.w/Unit,Screen.h/Unit);
+        demand(proofs==previous+int(proof),"missing or duplicate waybill");
         demand(black==2+int(Blackout(c)>0),"missing mattes or cut");
         const bool scene=c.Mode==Phase::Scene;
         const bool denial=!scene && r.Now==Step::Denial;
@@ -161,7 +175,7 @@ struct Harness
         }
         if (scene)
         {
-            auto plan=CurrentLine(c,mode.Reel.Solved);
+            auto plan=CurrentLine(c,mode.Reel.Solved,mode.Order.Copied);
             demand(count(plan.Words)==1 && count(plan.Speaker)==1,"scene text");
             ++scenes;
         }
@@ -208,7 +222,7 @@ struct Harness
                 for (double t:{19.,19.15,19.99,21.24,21.25,31.999}) { c.Time=t; sample(mode); }
             }
         }
-        for (int mask=0;mask<256;++mask)
+        for (int mask=0;mask<512;++mask)
         {
             MockMode mode;
             auto& c=mode.Story;
@@ -216,6 +230,8 @@ struct Harness
             c.Lead=(mask&1)?Hero::Utyug:Hero::Tsarev;
             c.StationDriver=(mask&2)?Hero::Utyug:Hero::Tsarev;
             c.Caught=mask&4; c.Film=mask&8; c.Together=mask&16; c.Negative=mask&32;
+            c.Receipt=mask&256;
+            if (c.Receipt && c.Film) continue;
             if (c.Negative && !(c.Film && c.Caught && c.Together)) continue;
             if (mask&64) mode.StationPhoto=Token; // also check stale texture after a miss
             if (mask&128) mode.StoryWarning="Сохранение недоступно. Игра без записи.";
@@ -231,7 +247,17 @@ struct Harness
             {
                 review=denial; review.Tick(c,0,false,false,pick);
                 demand(review.Now==Step::Answer,"answer");
-                for(int i=0;i<3;++i){sample(mode); if(i!=2)review.Tick(c,0,true,false,0);}
+                for (int i=0;i<3;++i)
+                {
+                    sample(mode);
+                    if (i==2) break;
+                    if (c.Receipt && pick==2)
+                    {
+                        review.Time=4.*(i+1)-.00001;
+                        sample(mode);
+                    }
+                    review.Tick(c,0,true,false,0);
+                }
                 const bool matched=review.Matched(c);
                 review.Tick(c,0,false,false,1);
                 if (!matched){demand(review.Now==Step::Denial,"retry");sample(mode);continue;}
@@ -245,15 +271,16 @@ struct Harness
                 }
             }
         }
+        demand(proofs==256,"waybill coverage");
         std::cout<<Screen.w<<','<<Screen.h<<','<<scenes+choices+denials+answers+follow+codas<<','
                  <<scenes<<','<<choices<<','<<denials<<','<<answers<<','<<follow<<','<<codas<<','
-                 <<textures<<','<<stationText<<','<<shopText<<','<<labels<<','<<minGap<<'\n';
+                 <<textures<<','<<stationText<<','<<shopText<<','<<labels<<','<<minGap<<','<<proofs<<'\n';
     }
 };
 
 int main()
 {
-    std::cout<<"width,height,frames,scenes,choices,denials,answers,follow,codas,texture,station_text,paint_text,labels,min_photo_panel_gap_units\n";
+    std::cout<<"width,height,frames,scenes,choices,denials,answers,follow,codas,texture,station_text,paint_text,labels,min_photo_panel_gap_units,waybill\n";
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{2520,1080},{3840,1080},{3440,1440},{1920,1080}})
         Harness(w,h).run();
 }

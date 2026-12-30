@@ -1,0 +1,1 @@
+routes=1152 rescues=8 frames_120hz=30720 max_caption=45 max_note=49 plate_edge=0.827409

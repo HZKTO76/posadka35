@@ -18,6 +18,11 @@ struct Confrontation
     }
     bool Open() const { return Now!=Beat::Closed; }
     bool Matched(const Campaign& C) const { return Subject==(C.Film ? 1:2); }
+    bool ShowingReceipt(const Campaign& C) const
+    {
+        return C.Place==Stop::Square && C.Mode==Phase::Choice && C.Receipt && !C.Film &&
+               Now==Beat::Answer && Subject==2 && Time<8.;
+    }
     bool Asking() const { return Now==Beat::Denial || Now==Beat::Follow; }
     bool Answered() const { return !Asking() && Open() && Time>=8.; }
     bool Detour(const Campaign& C) const { return Answered() && (Now==Beat::Coda || Matched(C)) && C.Clue(); }
@@ -89,7 +94,8 @@ struct Confrontation
             return I==1 ? "Спросить, зачем Грому наш гараж" :
                    C.Together ? "Дать слово Касперу" : "Закрыть имя на чеке";
         if (C.Film) return I==1 ? "Прокрутить вагон с вмятиной" : "Показать время на чеке";
-        return I==1 ? "Сравнить цвет обеих машин" : "Прочитать адрес доставки";
+        return I==1 ? "Сравнить цвет обеих машин" :
+               C.Receipt ? "Показать Грому оборот накладной" : "Прочитать адрес доставки";
     }
 
     Line Exchange(const Campaign& C) const
@@ -130,6 +136,14 @@ struct Confrontation
             return {Witness,Mate,C.Negative ? "У нас есть начало. Восемь секунд до гудка."
                                    : C.Clue() ? "Каспер, ты сказал, у нас в боксе есть оригинал?"
                                               : "Значит, до гудка ты уже стоял у путей."};
+        }
+        if (Matched(C) && C.Receipt)
+        {
+            if (Time<4.) return {Driver,Me,First ? "Х 713. В 00:12 ты расписался у киоска."
+                                                : "Твой росчерк, Гром. Х 713. В 00:12."};
+            if (Time<8.) return {Rear,"Гром","К гудку краска на двери уже высохла."};
+            return {Witness,Mate,First ? "Царёв, ты ему про дверь говорил?"
+                                      : "Утюг, а ведь про дверь мы не спрашивали."};
         }
         if (Matched(C))
         {

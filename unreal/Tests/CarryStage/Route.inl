@@ -4,6 +4,7 @@
 #include "PosadkaFirstTake.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProjector.h"
+#include "PosadkaWaybill.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaWalkTalk.h"
 #include <utility>
@@ -36,6 +37,12 @@ struct APosadkaMode
     PosadkaStory::Campaign Story;
     PosadkaStory::FirstTake Debut;
     PosadkaStory::Projector Reel;
+    PosadkaStory::Waybill Order;
+    bool hasBills=false;
+    int billRequests=0,billReleases=0,receiptLoads=0;
+    bool LoadReceipt(){++receiptLoads;return hasBills;}
+    bool LoadWaybills(){++billRequests;return hasBills;}
+    void ReleaseWaybills(){++billReleases;}
     PosadkaStory::SideJob Errand;
     double club=1000.,garage=1000.,parts=1000.,square=1000.;
     float frameTime=.1f;
@@ -556,12 +563,186 @@ static void testSecondKey()
     std::cerr<<"Second key adapter cases="<<cases<<" rates=30/60/120 writes before choice=0\n";
 }
 
+// Real TickStory until the in-car camera. The order stays temporary
+// through the dialogue, including after the saved handover to Tsarev.
+static void testWaybill()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    using Step=Waybill::Phase;
+    enum Path { Missing,SkipFile,SkipLight,SkipProof,Copy,Reverse,Retry,Reset,Police,Camera,Wanted,Airborne,NoLocation,TooFar,AbortScene };
+    int cases=0;
+    fail=Fault::None;
+    for (int hz:{30,60,120})
+    for (auto path:{Missing,SkipFile,SkipLight,SkipProof,Copy,Reverse,Retry,Reset,Police,Camera,Wanted,Airborne,NoLocation,TooFar,AbortScene})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        const auto& order=g.Order;
+        pc.pawn=pc.target=g.Car;
+        g.frameTime=1.f/hz;
+        c.Place=Stop::Parts;
+        g.parts=35.;
+        assert(!g.tick(Enter)); // Tsarev cannot identify the original order
+        c.Lead=Hero::Utyug;
+        g.parts=35.01;
+        assert(!g.tick(Enter));
+        g.parts=35.;
+        g.vehicle.speed=28.;
+        assert(!g.tick(Enter));
+        g.vehicle.speed=0.;
+        g.support=false;
+        assert(!g.tick(Enter));
+        g.support=true;
+        g.Walker=&g.vehicle;
+        assert(!g.tick(Enter));
+        g.Walker=nullptr;
+        assert(!g.billRequests && !g.saves && c.Mode==Phase::Travel && g.Car->tick);
+        g.hasBills=path!=Missing;
+        assert(g.tick(Enter) && g.billRequests==1 && !c.Receipt);
+        if (path!=Missing)
+        {
+            assert(order.Step==Step::File && order.Index==0 && !g.Car->tick && g.bStoryDriving);
+            assert(g.tick(E) && order.Mismatch && g.tick(Right) && g.tick(R) && !order.Index);
+            if (path==SkipFile) assert(g.tick(BackSpace));
+            else
+            {
+                assert(g.tick(Right) && g.tick(Right) && g.tick(E) && order.Step==Step::Pass);
+                pc.chord=F;
+                assert(g.tick(Tab) && !g.passes && !g.saves);
+                pc.chord=None;
+                g.driverReady=false;
+                assert(g.tick(Tab) && g.passes==1 && !g.saves && order.Refused && c.Lead==Hero::Utyug);
+                g.driverReady=true;
+                assert(g.tick(Tab) && order.Step==Step::Light && !order.Refused && !g.Talk.Words());
+                assert(!c.Receipt && c.Lead==Hero::Tsarev && c.Mode==Phase::Travel && g.passes==2 && g.saves==1);
+                Campaign resumed;
+                assert(resumed.Decode(g.checkpoint.data(),8) && !resumed.Receipt && !resumed.CanStart());
+                assert(resumed.Place==Stop::Parts && resumed.Lead==Hero::Tsarev);
+                if (path>=Reset && path<=TooFar)
+                {
+                    AActor other;
+                    if (path==Camera) pc.target=&other;
+                    if (path==Wanted) g.Pursuit.Stars=1;
+                    if (path==Airborne) g.support=false;
+                    if (path==TooFar) g.parts=35.001;
+                    if (path==NoLocation) g.parts=-1.;
+                    assert(!g.tick(path==Reset ? PageDown:path==Police ? F6:None));
+                    assert(!g.bStoryDriving && g.Car->tick && !order.Open() && g.billReleases==1);
+                    assert(!order.Copied && !c.Receipt && g.saves==1 && c.Encode()==g.checkpoint);
+                    assert(c.Mode==Phase::Travel && pc.target==(path==Camera ? &other:g.Car));
+                    continue;
+                }
+                if (path==SkipLight) assert(g.tick(BackSpace));
+                else
+                {
+                    const auto photograph=[&](FKey arrow,int seconds)
+                    {
+                        pc.arrow=arrow;
+                        for (int i=0;i<seconds*hz;++i) assert(g.tick());
+                        pc.arrow=None;
+                        assert(order.Lit()==(arrow==Left ? 1:2));
+                        pc.held=true;
+                        for (int i=0;i<hz/2;++i) assert(g.tick(i ? None:E));
+                        assert(g.tick() && !order.Copied); // no auto-confirm while held
+                        pc.held=false;
+                        assert(g.tick() && !c.Receipt && g.saves==1);
+                    };
+                    photograph(path==Reverse ? Right:Left,1);
+                    if (path==Retry)
+                    {
+                        assert(order.Marks==1 && g.tick(R) && !order.Marks && order.Angle==0.);
+                        assert(order.Step==Step::Light && c.Lead==Hero::Tsarev && g.saves==1);
+                        photograph(Left,1);
+                    }
+                    photograph(path==Reverse ? Left:Right,2);
+                    assert(order.Step==Step::Proof && g.tick(path==SkipProof ? BackSpace:E));
+                }
+            }
+            assert(!order.Open() && g.billReleases==1);
+        }
+        const bool copied=path==Copy || path==Reverse || path==Retry || path==AbortScene;
+        const int swaps=path==Missing || path==SkipFile ? 0:1;
+        assert(order.Copied==copied && !c.Receipt && !c.Film && c.Place==Stop::Parts);
+        assert(c.Mode==Phase::Scene && c.Time==0. && g.saves==swaps && g.passes==2*swaps);
+        if (path==AbortScene)
+        {
+            assert(!g.tick(R) && !order.Copied && !c.Receipt && c.Mode==Phase::Travel);
+            assert(c.Encode()==g.checkpoint && g.saves==1 && g.Car->tick);
+            assert(g.tick(Tab) && c.Lead==Hero::Utyug && g.saves==2 && c.CanStart());
+            assert(g.tick(Enter) && order.Open() && !order.Copied);
+            assert(g.tick(BackSpace) && g.tick(BackSpace) && !c.Receipt);
+            assert(c.Place==Stop::Shop && g.saves==3);
+            continue;
+        }
+        if (path==Copy)
+        {
+            for (int i=0;i<12*hz;++i) assert(!c.Receipt && g.saves==1 && g.tick());
+        }
+        else assert(g.tick(BackSpace));
+        assert(g.Car->tick && !g.bStoryDriving && c.Place==Stop::Shop && c.Mode==Phase::Travel);
+        assert(c.Receipt==copied && !order.Copied && g.saves==swaps+1 && !g.tick() && g.saves==swaps+1);
+        Campaign loaded;
+        assert(loaded.Decode(g.checkpoint.data(),8) && loaded.Place==Stop::Shop && !loaded.Film);
+        assert(loaded.Receipt==copied && loaded.Lead==c.Lead && g.checkpoint==c.Encode());
+    }
+    std::cerr<<"Waybill adapter cases="<<cases<<" rates=30/60/120 premature copies=0 duplicate saves=0\n";
+}
+
+static void testShowCopy()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    int cases=0;
+    for (int hz:{30,60,120})
+    for (auto hero:{Hero::Tsarev,Hero::Utyug})
+    for (bool receipt:{false,true})
+    for (bool available:{false,true})
+    for (int path=0;path<4;++path)
+    {
+        ++cases;
+        APosadkaMode g;
+        g.controller.pawn=g.controller.target=g.Car;
+        g.frameTime=1.f/hz;
+        g.square=0.;
+        g.hasBills=available;
+        Campaign saved;
+        saved.Place=Stop::Square;
+        saved.Receipt=receipt;
+        saved.Lead=hero;
+        auto data=saved.Encode();
+        auto& c=g.Story;
+        assert(c.Decode(data.data(),8) && c.Receipt==receipt);
+        assert(g.tick(Enter) && g.tick(BackSpace) && c.Mode==Phase::Choice);
+        assert(g.tick(E) && g.tick(One) && !g.receiptLoads && g.tick(BackSpace));
+        assert(g.tick(E) && !g.receiptLoads && g.tick(Two));
+        assert(g.receiptLoads==receipt && !g.billRequests && !g.billReleases);
+        for (int i=0;i<hz;++i)
+            assert(g.Dispute.ShowingReceipt(c)==receipt && g.tick() && g.receiptLoads==receipt);
+        if (path==0) assert(g.tick(BackSpace));
+        if (path==1) assert(!g.tick(F6));
+        if (path==2) assert(g.tick(E) && g.tick(E) && g.Dispute.Answered());
+        if (path==3)
+        {
+            for (int i=hz;i<8*hz;++i) assert(!g.billReleases && g.tick());
+            assert(g.Dispute.Answered() && g.tick(One) && g.tick(Two));
+        }
+        assert(!g.Dispute.ShowingReceipt(c) && g.billReleases==receipt && g.receiptLoads==receipt);
+        assert(c.Encode()==data && !g.saves);
+    }
+    std::cerr<<"Square adapter cases="<<cases<<" rates=30/60/120 duplicate reads=0 writes=0\n";
+}
+
 static void testRoute()
 {
     testFirstTake();
     testSecondKey();
     testSecretRoute();
     testProjector();
+    testWaybill();
+    testShowCopy();
     testErrands();
     using namespace PosadkaStory;
     using namespace EKeys;

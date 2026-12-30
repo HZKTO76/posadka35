@@ -1,7 +1,7 @@
-"""Replay DrawProjector, DrawSideJob and DrawDraft commands with Canvas test doubles.
+"""Replay DrawProjector, DrawWaybill, DrawSideJob and DrawDraft with Canvas test doubles.
 
 From unreal/: python3 -B Tests/ProjectorHud.py /path/to/output
-Requires a C++20 compiler. Optional JPEG previews use Pillow and a local font
+--waybill-clip uses ffmpeg with libx264. Requires a C++20 compiler. Optional JPEG previews use Pillow and a local font
 (--font /path/to/font.ttf). Use --check to run only the C++ assertions.
 """
 import argparse
@@ -19,6 +19,9 @@ def verify(work):
     source = (CODE / "PosadkaProjectorHud.cpp").read_text(encoding="utf-8")
     start = source.index("void APosadkaHud::DrawProjector(")
     (work / "ProjectorHud.inl").write_text(source[start:], encoding="utf-8")
+    source = (CODE / "PosadkaWaybillHud.cpp").read_text(encoding="utf-8")
+    start = source.index("void APosadkaHud::DrawWaybill(")
+    (work / "WaybillHud.inl").write_text(source[start:], encoding="utf-8")
     exe = work / ("hud.exe" if os.name == "nt" else "hud")
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra",
                     "-Werror", "-I", CODE, "-I", work, TESTS / "ProjectorHud.cpp",
@@ -32,7 +35,7 @@ def rgb(channels):
     return tuple(encode(float(v)) for v in channels[:3])
 
 
-def preview(work, dest, fontfile):
+def preview(work, dest, fontfile, clip):
     from PIL import Image, ImageDraw, ImageFont
 
     def font(size):
@@ -52,9 +55,12 @@ def preview(work, dest, fontfile):
                 draw.line(tuple(map(float, a[:4])), fill=rgb(a[5:]), width=round(float(a[4])))
             elif op == "T":
                 frame, x, y, w, h, u, v, du, dv, alpha = map(float, a)
-                with Image.open(FILM / f"frame{int(frame)}.jpg") as pic:
-                    assert pic.size == (960, 540)
-                    cropped = pic.crop((u*960, v*540, (u+du)*960, (v+dv)*540))
+                form = key.startswith("bill")
+                folder = FILM.parent/"Kopirka" if form else FILM
+                with Image.open(folder / f"frame{int(frame)}.jpg") as pic:
+                    assert pic.size == ((1560, 876) if form else (960, 540))
+                    px, py = pic.size
+                    cropped = pic.crop((u*px, v*py, (u+du)*px, (v+dv)*py))
                     size = (round(w), round(h))
                     image.paste(cropped.resize(size, Image.Resampling.LANCZOS),
                                 (round(x), round(y)), Image.new("L", size, round(255*alpha)))
@@ -81,6 +87,29 @@ def preview(work, dest, fontfile):
         board.save(dest / filename, quality=94, subsampling=0)
 
     dest.mkdir(parents=True, exist_ok=True)
+    sheet("Waybill.jpg", "Два ключа    /    Копирка    /    Команды DrawWaybill из C++",
+          (("bill_wrong", "Утюг замечает ошибку в объёме"), ("bill_match", "Передаёт Царёву заказ на эмаль"),
+           ("bill_left", "Слева проступает подпись Грома"), ("bill_proof", "Справа видны время и номер фургона")),
+          "Оригинальные накладные проекта. Команды Canvas воспроизведены с локальным шрифтом. Наложение света приближённое.")
+    sheet("WaybillCompare.jpg", "Копирка    /    Один ракурс, два состояния    /    Команды C++",
+          (("bill_neutral", "Царёв держит фонарь прямо"), ("bill_left", "Скользящий свет слева проявляет росчерк"),
+           ("nocopy_a", "У «Кубены» без копии"), ("copy_a", "Там же с двумя снимками")),
+          "Два прохождения текущей версии. Вывод Canvas воспроизведён с локальным шрифтом. Смешивание света приближённое.")
+    if clip:
+        with subprocess.Popen([
+            "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+            "-s", "1280x760", "-r", "30", "-i", "pipe:0", "-an", "-c:v", "libx264",
+            "-threads", "3", "-pix_fmt", "yuv420p", "-crf", "16", "-movflags", "+faststart",
+            dest / "Waybill.mp4"], stdin=subprocess.PIPE) as movie:
+            canvas = Image.new("RGB", (1280, 760), "#0c121b")
+            ImageDraw.Draw(canvas).text((44, 740),
+                "ПОСАДКА 35    /    КОПИРКА    ·    Команды C++ с заменой Canvas и шрифта    ·    ВНЕ UE",
+                font=font(17), anchor="lm", fill="#b0c0d5")
+            for frame in range(360):
+                canvas.paste(render(f"bill{frame}"), (0, 0))
+                movie.stdin.write(canvas.tobytes())
+        if movie.returncode:
+            raise subprocess.CalledProcessError(movie.returncode, movie.args)
     sheet("ProjectorHud.jpg", "Кинозал ДК    /    Проверка команд DrawProjector из C++",
           (("first", "Царёв выбирает кадр"), ("pair", "Утюг сравнивает катушки"),
            ("align", "Начало совмещения"), ("holding", "Удержание на совпавшей паре")),
@@ -98,12 +127,16 @@ def preview(work, dest, fontfile):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dest", nargs="?", type=Path)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--waybill-clip", action="store_true")
     parser.add_argument("--font", default="DejaVuSans.ttf")
     args = parser.parse_args()
     if not args.check and not args.dest:
         parser.error("provide an output folder or --check")
     with tempfile.TemporaryDirectory() as tmp:
+        if args.waybill_clip:
+            os.environ["P35_WAYBILL_CLIP"] = "1"
         verify(Path(tmp))
         if not args.check:
-            preview(Path(tmp), args.dest, args.font)
+            preview(Path(tmp), args.dest, args.font, args.waybill_clip)
