@@ -112,3 +112,24 @@ void APosadkaMode::GateReply()
     if (GetNetMode()!=NM_DedicatedServer)
         PlayChapterSignal(this,GateEcho,PosadkaGate::Reply(),Gate.Scene.T);
 }
+
+void APosadkaMode::PlayCheck(int32 I)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    if (I<0)
+    {
+        if (GateEcho.IsValid()) GateEcho->Stop();
+        LoadStoryMaster();
+        PlayChapterSignal(this,ChapterSignal,PosadkaSoundcheck::Bed(&StoryMaster,CheckSet.Tape),0.);
+    }
+    else if (I<3)
+        PlayChapterSignal(this,GateEcho,PosadkaSoundcheck::Answer(&StoryMaster,CheckSet,I),CheckSet.T);
+}
+
+void APosadkaMode::StopCheck()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.012f,0.f);
+    if (GateEcho.IsValid()) GateEcho->FadeOut(.012f,0.f);
+    CheckSet={};
+    bBoxMenu=false;
+}

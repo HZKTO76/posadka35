@@ -8,6 +8,8 @@
 #include "PosadkaVerseSound.h"
 #include "PosadkaDitchSound.h"
 #include "PosadkaGate.h"
+#include "PosadkaSoundcheck.h"
+#include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
 #include <cassert>
 #include <cstdio>
@@ -77,8 +79,13 @@ struct APosadkaMode
     void LoadStoryMaster() {}
     void BeginPull();
     void StopPull();
+    PosadkaBox::Run BoxRun;
+    bool bBoxMenu=false;
+    PosadkaSoundcheck::Set CheckSet;
     PosadkaGate::Visit Gate;
     void GateSound();
+    void PlayCheck(int32 I);
+    void StopCheck();
     void GateReply();
     TWeakObjectPtr<UAudioComponent> GateEcho;
     void StopBeacon() {}
@@ -161,5 +168,26 @@ int main()
     assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),PosadkaGate::Reply().begin()+312000));
     M.GateSound();
     assert(Device.Starts==Device.Stops && Device.Starts==19);
+    for (bool Tape:{false,true})
+    {
+        M.bBoxMenu=true;
+        M.CheckSet.Start(Tape);
+        M.PlayCheck(-1);
+        assert(Stream.Queued==PosadkaSoundcheck::Bed(nullptr,Tape));
+        for (int I=0;I<3;++I)
+        {
+            M.CheckSet.T=M.CheckSet.At(I)+.71;
+            M.CheckSet.Hits=I==1 ? 1:7;
+            M.PlayCheck(I);
+            const auto Answer=PosadkaSoundcheck::Answer(nullptr,M.CheckSet,I);
+            const size_t Begin=2*size_t(M.CheckSet.T*48000.);
+            assert(Answer.size()==Stream.Queued.size()+Begin &&
+                   std::equal(Stream.Queued.begin(),Stream.Queued.end(),Answer.begin()+Begin));
+        }
+        const int Last=Device.Fades;
+        M.StopCheck();
+        assert(Device.Fades==Last+2 && !M.bBoxMenu && !M.CheckSet.Active);
+    }
+    assert(Device.Starts==Device.Stops && Device.Stops==27);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }
