@@ -368,6 +368,7 @@ bool APosadkaCar::DriverVisible() const
 void APosadkaCar::SetParked(bool bNewParked)
 {
     bParked = bNewParked;
+    RoadFace={};
     ImpactContacts={};
     Pilot->SetVisibility(!bParked,true);
     if (!bParked) { TurnWheel(0); Pilot->Drive(0,0); }
@@ -578,6 +579,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     {
         ImpactContacts.Step(PosadkaDrive::StepTime);
         Step(Position, Input);
+        RoadFace.Step(Drive);
         ScrapeBody(Position);
         const bool bStepped=Bodies.Shell().Active();
         if (bStepped)
@@ -608,8 +610,11 @@ void APosadkaCar::Tick(float DeltaSeconds)
     if (Redraw) UpdateDamage();
     SetActorLocationAndRotation(Position, RoadRotation());
     PosadkaFace::Cue DriverFace;
+    bool bRoadExpression=true;
     if (const auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>())
     {
+        bRoadExpression=!Mode->bStory || Mode->Story.Mode==PosadkaStory::Phase::Travel ||
+                        Mode->Story.Mode==PosadkaStory::Phase::Finished;
         if (Mode->bStory && Mode->Story.Mode==PosadkaStory::Phase::Brake)
             DriverFace=PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false);
         else if (Mode->bStory) DriverFace=PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
@@ -641,6 +646,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     DrawTread();
     SyncWheelLinks();
     TurnWheel(Drive.Steer);
+    if (bRoadExpression) RoadFace.Blend(DriverFace,false,Pilot->HasRole(true));
     Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62),&DriverFace);
     UpdateMotor();
     const float SpeedBlend = FMath::Clamp(GetSpeedKmh() / 165.0f, 0.0f, 1.0f);

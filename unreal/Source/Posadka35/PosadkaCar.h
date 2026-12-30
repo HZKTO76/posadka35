@@ -8,6 +8,7 @@
 #include "PosadkaRide.h"
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
+#include "PosadkaRoadFace.h"
 #include "PosadkaBodies.h"
 #include "PosadkaImpactContacts.h"
 #include "PosadkaWheelhouse.h"
@@ -133,6 +134,7 @@ private:
     void TurnWheel(double Angle);
 
     PosadkaDrive::State Drive;
+    PosadkaFace::RoadFace RoadFace;
     std::array<PosadkaTyres::Damage,PosadkaLineup::Count> TyreSets{};
     PosadkaTyres::Damage::RimData UploadedRim[4]{};
     void FitTyre(int32 Corner,bool bRefit=true);
