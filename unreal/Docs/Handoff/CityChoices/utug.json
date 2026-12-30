@@ -1,0 +1,105 @@
+{
+  "blender": "4.3.0",
+  "rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+  "eye": [
+    0.88,
+    0.006,
+    1.639
+  ],
+  "target": [
+    0.092,
+    0.006,
+    1.6199999999999999
+  ],
+  "lens": 85,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "samples": 16,
+  "seed": 160,
+  "width": 324,
+  "height": 396,
+  "poses": {
+    "before": {
+      "pose": "89afaa124116969bec9a09f6ff907fe0a6b211865b20734905bfd394aacc3dbc",
+      "frame": "c0965f0e18626fd57bc2c5b5ba8790e848f15da55a12a20db60594a19e3108c8",
+      "max_mm": 7.8467
+    },
+    "ask": {
+      "pose": "950704870ae7629e267b4e3206be93579c3741bb0b0a068366d660d0c2c1dd25",
+      "frame": "fde039d23f8329534122e5611bb1ce5eec7f8749716c7078aeb3d38f2da6dc7b",
+      "max_mm": 11.0879
+    },
+    "worry": {
+      "pose": "40a850aba0357b63d678bf8854890fac8553baca7de03d112db40fa0c855799b",
+      "frame": "b0b3e8ca888f3f92cf38ce9fe207896f5a9414e04e571b8881ceecc01f95d2b6",
+      "max_mm": 9.7278
+    },
+    "reply": {
+      "pose": "0b97b34cb952e1ee8e153bd880aee313aaab721b2cef46f92826b6ea7f9b223e",
+      "frame": "c496ac70e756d2c04928a0d94ed5b0d8f50c065a61e3966364a60c1a821a2f44",
+      "max_mm": 2.16
+    },
+    "rest": {
+      "pose": "784347e710567cb0c97e7ee69fecbd0378c823e613d76383aa93ee5b803313d8",
+      "frame": "0d61b91640c9f2754fa666e9e489f8f10c91d283313837f1115ba95a10df6ff8",
+      "max_mm": 8.9999
+    }
+  },
+  "maps": {
+    "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+    "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+    "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+    "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+    "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643"
+  },
+  "previous": "9e381bcdc66468dbc6d166f37129e11b09e7246c63e64b0cbee7f5a7a1cc0ee9",
+  "times": {
+    "before": 1.1,
+    "ask": 1.1,
+    "worry": 2.8,
+    "reply": 4.9,
+    "rest": 5.99
+  }
+}
