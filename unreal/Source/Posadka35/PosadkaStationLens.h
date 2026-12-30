@@ -15,6 +15,14 @@ struct StationLens
     static double X(NumberView V) { return V==NumberView::Front ? 215.:-193.99; }
     static double Z(NumberView V) { return V==NumberView::Front ? 41.9:69.98; }
 
+    // Горизонтальный охват 4,4 м. В кадре остаются колёса и фонарь.
+    static constexpr int Width=640,Height=360;
+    static constexpr double CentreZ=78.;
+    static double Field(double DistanceCm)
+    {
+        return 2.*std::atan2(220.,DistanceCm)*57.29577951308232;
+    }
+
     // Eye — положение объектива в системе такси. Aim — направление от
     // объектива к центру номера в системе нашей машины, нормированное.
     template<class Direction,class Blocked>

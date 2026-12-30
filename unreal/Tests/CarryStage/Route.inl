@@ -14,7 +14,7 @@ struct Keys: APlayerController
     FKey pressed=EKeys::None;
     bool held=false;
     bool WasInputKeyJustPressed(FKey key)const{return key==pressed;}
-    bool IsInputKeyDown(FKey key)const{return key==EKeys::E&&held;}
+    bool IsInputKeyDown(FKey key)const{return (key==EKeys::E || key==EKeys::SpaceBar)&&held;}
 };
 struct Stationary: APosadkaCar
 {
@@ -41,7 +41,7 @@ struct APosadkaMode
     struct {int Stars=0;} Pursuit;
     bool bKrosPending=false,bStoryDriving=false,bStoryRehearsal=false;
     bool bMissingCast=false,bKrosObstructed=false;
-    double shop=0.;
+    double shop=0.,station=1000.;
     bool CanRecallWedding()const;
     std::array<uint8_t,8> checkpoint{};
     FString StoryWarning;
@@ -53,8 +53,17 @@ struct APosadkaMode
     void RecordLead(){if(!bStoryRehearsal)assert(SaveStory());}
     void StoryLight(bool){}
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
-    double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:1000.;}
-    PosadkaStory::NumberView StationPlate() const {return PosadkaStory::NumberView::Hidden;}
+    double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:s==PosadkaStory::Stop::Station?station:1000.;}
+    int prints=0;
+    int* StationPhoto=nullptr;
+    PosadkaStory::NumberView view=PosadkaStory::NumberView::Hidden;
+    PosadkaStory::NumberView StationPlate() const {return view;}
+    void TakeStationPhoto(PosadkaStory::NumberView plate)
+    {
+        assert(plate==view && plate!=PosadkaStory::NumberView::Hidden);
+        ++prints;
+        StationPhoto=&prints;
+    }
     bool TickStory(float dt);
     bool InMemory()const;
     bool StartKros();
@@ -164,5 +173,51 @@ static void testRoute()
             assert(game.checkpoint==story.Encode()&&pc.target==game.Car&&game.Car->tick);
         }
     }
+    for(auto lead:{Hero::Tsarev,Hero::Utyug})
+    for(auto view:{NumberView::Front,NumberView::Rear})
+    for(int path=0;path<6;++path)
+    {
+        APosadkaMode game;
+        auto& s=game.Story;
+        s.Place=Stop::Station;
+        s.Lead=lead;
+        game.shop=1000.;
+        game.station=40.;
+        game.Car->speed=500.;
+        // On the point, but no target yet. No accidental brake prompts.
+        for(int i=0;i<15;++i) assert(!game.tick() && s.Mode==Phase::Travel);
+        if(path==1)
+        {
+            game.Car->speed=0.;
+            assert(!game.tick(Enter) && s.Place==Stop::Paint);
+        }
+        else
+        {
+            game.view=view;
+            assert(!game.tick() && s.Mode==Phase::Brake);
+            if(path==2 || path==3)
+            {
+                game.Pursuit.Stars=path==2;
+                assert(!game.tick(path==3 ? R:None) && s.Mode==Phase::Travel);
+                assert(!game.prints && !game.saves && !s.Caught);
+                continue;
+            }
+            if(path==4) assert(!game.tick(BackSpace));
+            else
+            {
+                for(int i=0;i<6;++i) assert(!game.tick());
+                assert(s.Brake.Open());
+                game.Car->speed=0.;
+                game.controller.held=true;
+                if(path==5) game.view=NumberView::Hidden;
+                for(int i=0;i<42 && !game.saves;++i) assert(!game.tick());
+            }
+        }
+        assert(game.saves==1 && game.prints==(path==0) && s.Caught==(path==0));
+        assert(s.StationDriver==lead && s.Place==(s.Caught ? Stop::Square:Stop::Paint));
+        assert((game.StationPhoto!=nullptr)==s.Caught);
+        assert(!game.tick(BackSpace) && !game.StationPhoto && game.saves==1);
+    }
+    std::cerr<<"Station adapter 24 cases, both roles, front/rear prints, cancellation and recovery OK\n";
     std::cerr<<"Shop routes="<<count<<" leads=2 replays=2 duplicate saves=0\n";
 }

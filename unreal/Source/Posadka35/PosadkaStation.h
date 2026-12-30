@@ -68,8 +68,11 @@ struct StationRun
     void Dispatch(Flow& F,const Occupant& Player,const Occupant* Walker,
                   std::span<const Occupant> Others) const
     {
-        if (F.Reserved<0 || F.Slots[F.Reserved].Active() || Lanes[1].Path<0 ||
-            PosadkaTraffic::Sq(Player.X-X,Player.Y-Y)>183.*183.) return;
+        if (F.Reserved<0 || F.Slots[F.Reserved].Active() || Lanes[1].Path<0) return;
+        // На 6 км/ч путь от границы квартала дольше стоянки. Отправляем
+        // такси позже, сохраняя 150 м запаса и обычную скорость движения.
+        const double Approach=std::clamp(45.+30.*std::hypot(Player.Vx,Player.Vy),82.,106.);
+        if (PosadkaTraffic::Sq(Player.X-X,Player.Y-Y)>Approach*Approach) return;
         const auto& First=Lanes[0];
         const double H=F.Roads[First.Path].Bearing(First.S);
         const double Along=(Player.X-X)*std::cos(H)+(Player.Y-Y)*std::sin(H);

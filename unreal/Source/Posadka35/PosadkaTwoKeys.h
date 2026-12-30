@@ -92,7 +92,7 @@ inline Scene Dialogue(const Campaign& C)
                  {Driver,Me,C.Film ?
                     (Tsarev ? "Я рядом. Во сколько поезд прошёл?" : "Посидим? Ты гудок слышал, пока ждал?") :
                     (Tsarev ? "Садись к нам. Видел, кто забрал краску?" : "Я с тобой. Помнишь машину с краской?")},
-                 {Rear,"Каспер",C.Film ? "По чеку в 00:35. Ваш двойник шёл к вокзалу."
+                 {Rear,"Каспер",C.Film ? "В 00:35. К вокзалу шло такси с вашим номером."
                                          : "Такси с вашим номером. В 00:35 к вокзалу."}}};
     case Stop::Paint:
         return {{{Wheel,Name(C.StationDriver),C.StationDriver==Hero::Tsarev ?

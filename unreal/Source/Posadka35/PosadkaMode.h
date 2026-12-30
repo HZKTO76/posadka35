@@ -38,6 +38,7 @@ class SWidget;
 struct FStreamableHandle;
 struct FPosadkaShotRun;
 class ACameraActor;
+class UTextureRenderTarget2D;
 class APosadkaShower;
 class UAudioComponent;
 class USoundWaveProcedural;
@@ -128,6 +129,7 @@ public:
     void TickReunion(float Dt,bool Switched);
     bool InMemory() const;
     bool CanRecallWedding() const;
+    UPROPERTY(Transient) UTextureRenderTarget2D* StationPhoto=nullptr;
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
@@ -184,6 +186,7 @@ private:
     PosadkaTraffic::Flow Traffic;
     PosadkaStory::StationRun StationPickup;
     PosadkaStory::NumberView StationPlate() const;
+    void TakeStationPhoto(PosadkaStory::NumberView Plate);
     UPROPERTY() TArray<APosadkaCivilCar*> Patrols;
     bool bPendingStars=true;
     PosadkaRoadblock::Block Roadblock;

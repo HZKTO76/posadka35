@@ -41,6 +41,11 @@ struct Campaign
         return At==Stop::Shop ? 45. : At==Stop::Station ? 55. : 35.;
     }
     double Radius() const { return Radius(Place); }
+    static bool PhotoSpeed(double Kmh)
+    {
+        // Обе границы включены после перевода из м/с и см/с.
+        return Kmh>=6.-1.e-7 && Kmh<=30.+1.e-7;
+    }
     bool CanStart() const
     {
         return (Place!=Stop::Projector || Lead==Hero::Tsarev) && (Place!=Stop::Parts || Lead==Hero::Utyug);
@@ -130,7 +135,7 @@ struct Campaign
             {
                 if (In.Metres<=Radius() && In.Press && In.SpeedKmh<1.)
                     return WithoutPhoto(); // очередь, авария или решение не ждать такси
-                if (In.Plate!=NumberView::Hidden && In.Metres<=Radius() && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
+                if (In.Plate!=NumberView::Hidden && In.Metres<=Radius() && PhotoSpeed(In.SpeedKmh))
                 {
                     Framing=In.Plate;
                     Focus=0.;

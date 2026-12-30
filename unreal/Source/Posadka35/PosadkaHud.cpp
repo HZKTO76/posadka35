@@ -9,6 +9,7 @@
 #include "PosadkaLacquerPanel.h"
 #include "PosadkaPerfPanel.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/PlayerController.h"
 #include "PosadkaMode.h"
 #include "PosadkaTwoKeys.h"
@@ -688,6 +689,8 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Label(Mate+(C.SecondPass ? TEXT(" готов   ·   +0,6 с"):TEXT(" снимает двойника")),159,128,17,Grey,285);
         Label(Prompt,46,160,21,Q.Open() ? Amber : White,508);
         Box(46,179,508,4,Ink);
+        Box(26,197+(bWarning ? 29:0),295,31,Panel);
+        Label(TEXT("Backspace   Продолжить без фото"),42,212+(bWarning ? 29:0),16,Grey,266);
         if (!Q.TooLate() && Q.Progress()>0.) Box(46,179,508.f*float(Q.Progress()),4,Amber);
         else if (Q.WindowLeft()>0.) Box(46,179,508.f*float(Q.WindowLeft()),4,Cyan);
         return;
@@ -747,7 +750,7 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     }
     else if (bOnFoot)
         Hint=DuoHint(Mode);
-    else if (C.Place==Stop::Station && Distance>=0. && Distance<=185.)
+    else if (C.Place==Stop::Station && Distance>=0. && Distance<=110.)
     {
         const bool bStop=Mode.Car->GetVelocity().Size()*.036<1.;
         Hint=Distance<=C.Radius() && bStop ? TEXT("Enter   Ехать к маляру без фото") :
@@ -767,6 +770,16 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Hint=TEXT("Каспер оставил свёрток в гараже");
     if (bDriving && !bBlocked && C.Mode==Phase::Travel)
     {
+        if (!bOnFoot && C.Caught && C.Place==Stop::Square && Mode.Talk.Words() && IsValid(Mode.StationPhoto))
+        {
+            // Оставляем проезжую часть в центре и приборы внизу открытыми.
+            const float Left=W-352.f;
+            Box(Left,78,326,214,Panel);
+            DrawTexture(Mode.StationPhoto,(Left+3)*Unit,81*Unit,320*Unit,180*Unit,
+                        0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            const FString Author=UTF8_TO_TCHAR(PosadkaStory::Name(PosadkaStory::Campaign::Other(C.StationDriver)));
+            Label(Author+TEXT("   /   Привокзальная площадь"),Left+12,276,16,White,302);
+        }
         if (const char* Words=bOnFoot ? Mode.StreetTalk.Words():Mode.Talk.Words())
         {
             const float Width=FMath::Clamp(W-506.f,150.f,780.f);
