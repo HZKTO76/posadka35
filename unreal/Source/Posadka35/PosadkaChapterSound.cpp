@@ -3,6 +3,8 @@
 #include "PosadkaRowSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaBeatSound.h"
+#include "PosadkaSmokeSound.h"
+#include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
@@ -16,7 +18,7 @@
 namespace
 {
 void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Signal,
-                       const std::vector<int16_t>& Samples,double Begin)
+                       const std::vector<int16_t>& Samples,double Begin,bool bWorldTime=false)
 {
     if (Signal.IsValid()) Signal->FadeOut(.008f,0.f);
     const auto First=2*size_t(Begin*PosadkaEncore::Detail::Rate);
@@ -31,9 +33,51 @@ void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Sign
     if (auto* Sound=UGameplayStatics::CreateSound2D(Owner,Wave))
     {
         Signal=Sound;
+        if (bWorldTime) Sound->bIsUISound=false;
         Sound->Play();
         Sound->StopDelayed(float(Count)/(2.f*PosadkaEncore::Detail::Rate)+.08f);
     }
+}
+
+// Для точки в мире оставляем панорамирование движку. В собственных стерео
+// примерах у кашля правая сторона, здесь человек может обойти калитку.
+std::vector<int16> SmokeMono(PosadkaSmoke::Cue Event)
+{
+    auto Pcm=PosadkaSmoke::Sound(Event);
+    for (size_t I=0;I<Pcm.size()/2;++I)
+        Pcm[I]=int16((int32(Pcm[I*2])+int32(Pcm[I*2+1]))/2);
+    Pcm.resize(Pcm.size()/2);
+    return Pcm;
+}
+
+UAudioComponent* SmokeEmitter(APosadkaMode* Owner,USoundWaveProcedural* Wave,
+                              const FVector& Position,bool bTransient)
+{
+    auto* Sound=NewObject<UAudioComponent>(Owner);
+    Sound->bAutoActivate=false;
+    Sound->bAutoDestroy=bTransient;
+    Sound->bIsUISound=false;
+    Sound->bAllowSpatialization=true;
+    Sound->bOverrideAttenuation=true;
+    auto& Range=Sound->AttenuationOverrides;
+    Range.bAttenuate=true;
+    Range.bSpatialize=true;
+    Range.AttenuationShape=EAttenuationShape::Sphere;
+    Range.AttenuationShapeExtents=FVector(bTransient ? 230.:410.,0.,0.);
+    Range.FalloffDistance=bTransient ? 2800.f:5400.f;
+    Sound->SetSound(Wave);
+    Sound->RegisterComponent();
+    Sound->SetWorldLocation(Position);
+    return Sound;
+}
+
+USoundWaveProcedural* SmokeWave(APosadkaMode* Owner)
+{
+    auto* Wave=NewObject<USoundWaveProcedural>(Owner);
+    Wave->SetSampleRate(48000,false);
+    Wave->NumChannels=1;
+    Wave->Duration=INDEFINITELY_LOOPING_DURATION;
+    return Wave;
 }
 }
 
@@ -166,6 +210,8 @@ void APosadkaMode::StopCheck()
 
 void APosadkaMode::StopRowSound()
 {
+    if (SmokeAlert.IsValid()) SmokeAlert->Stop();
+    SmokeAlert=nullptr;
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     if (GateEcho.IsValid()) GateEcho->Stop();
 }
@@ -210,4 +256,56 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::SmokeSound(PosadkaSmoke::Cue Event)
+{
+    using PosadkaSmoke::Cue;
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    if (Event==Cue::Fire) return; // бесшовной петлёй управляет только SmokeAmbience
+    if (Event!=Cue::Cough && Event!=Cue::Signal)
+    {
+        PlayChapterSignal(this,ChapterSignal,PosadkaSmoke::Sound(Event),0.,true);
+        return;
+    }
+    if (!IsValid(SmokeFire) || !IsValid(SmokeLoop)) return;
+    if (SmokeAlert.IsValid()) SmokeAlert->Stop();
+    const auto Pcm=SmokeMono(Event);
+    auto* Wave=SmokeWave(this);
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Pcm.data()),int32(Pcm.size()*sizeof(int16)));
+    SmokeAlert=SmokeEmitter(this,Wave,SmokeSource,true);
+    SmokeAlert->Play();
+    SmokeAlert->StopDelayed(float(Pcm.size())/48000.f+.08f);
+}
+
+void APosadkaMode::SmokeAmbience(bool Enabled,float X,float Y)
+{
+    const bool Active=Enabled && GetNetMode()!=NM_DedicatedServer && std::isfinite(X) &&
+        std::isfinite(Y) && !UGameplayStatics::IsGamePaused(this);
+    if (!Active || !IsValid(SmokeFire) || !IsValid(SmokeLoop))
+    {
+        if (SmokeAlert.IsValid()) SmokeAlert->Stop();
+        SmokeAlert=nullptr;
+        if (IsValid(SmokeFire))
+        {
+            SmokeFire->Stop();
+            SmokeFire->SetSound(nullptr);
+            SmokeFire->DestroyComponent();
+        }
+        SmokeFire=nullptr;
+        SmokeLoop=nullptr;
+        if (!Active) return;
+        SmokeLoop=SmokeWave(this);
+        SmokeFire=SmokeEmitter(this,SmokeLoop,FVector(21428.1261,54670.3725,205.),false);
+    }
+    SmokeSource=FVector(100.*X,100.*Y,130.);
+    if (SmokeAlert.IsValid()) SmokeAlert->SetWorldLocation(SmokeSource);
+    // В очереди максимум один четырёхсекундный цикл и 250 мс предыдущего.
+    // Новые данные добавляет только игровой поток, без обрыва на границе.
+    if (SmokeLoop->GetAvailableAudioByteCount()<=48000*int32(sizeof(int16))/4)
+    {
+        static const auto Noise=SmokeMono(PosadkaSmoke::Cue::Fire);
+        SmokeLoop->QueueAudio(reinterpret_cast<const uint8*>(Noise.data()),int32(Noise.size()*sizeof(int16)));
+    }
+    if (!SmokeFire->IsPlaying()) SmokeFire->Play();
 }

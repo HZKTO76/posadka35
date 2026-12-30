@@ -58,6 +58,8 @@ private:
     TWeakObjectPtr<APosadkaWalker> ReplyActor;
     bool bLatchBlocked=false;
     bool bRiverBlocked=false;
+    bool bYardBlocked=false;
+    bool YardCamera(struct FMinimalViewInfo& Out);
     bool RiverCamera(struct FMinimalViewInfo& Out);
     bool DitchCamera(struct FMinimalViewInfo& Out);
     bool MomentCamera(struct FMinimalViewInfo& Out);

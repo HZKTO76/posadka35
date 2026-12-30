@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !BeatRide.Load(ChapterDisk,Chapters.Book,Gate,Ditch,Freight,CafeRoad)))
+        !AshYard.Load(ChapterDisk,Chapters.Book,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,7 +57,8 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad));
+    const auto State=AshYard.Save(Chapters.Book,
+        BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -94,6 +95,14 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    const int Page=Chapters.Book.Page;
+    // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
+    if (Page>=19 && Page<=21 && Driver->WasInputKeyJustPressed(EKeys::Tab)) return ChapterRole();
+    if (PosadkaSmoke::Page(Page) && !Chapters.Open)
+    {
+        const bool Used=TickSmoke(Dt);
+        if (Used || Walker || !Driver->WasInputKeyJustPressed(EKeys::I)) return Used;
+    }
     if (Chapters.Book.Page==18 && !Chapters.Open)
     {
         const bool Used=TickBeatDrive(Dt);
@@ -207,6 +216,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (PosadkaSmoke::Page(Before)) AshYard={};
         if (Before==18) BeatRide={};
         if (PosadkaRiver::Page(Before)) River.Start(PosadkaRiver::Beat::Street);
         if (Before>=6 && Before<=8) Gate={};

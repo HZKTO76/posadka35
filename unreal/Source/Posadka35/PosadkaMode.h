@@ -38,6 +38,7 @@
 #include "PosadkaRow.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
+#include "PosadkaSmoke.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -74,6 +75,7 @@ class UPosadkaPassAudio;
 class APosadkaCrossing;
 class APosadkaMeadow;
 class USpotLightComponent;
+class UPointLightComponent;
 class URectLightComponent;
 class APosadkaCar;
 class UDirectionalLightComponent;
@@ -192,6 +194,23 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaSmoke::Yard AshYard;
+    bool TickSmoke(float Dt);
+    void UpdateSmokeWorld(float Dt);
+    void ClearSmokeWorld();
+    UPROPERTY(Transient) AActor* YardFence=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* YardLeaf=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* YardGrip=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* SmokeMist=nullptr;
+    UPROPERTY(Transient) UPointLightComponent* SmokeLight=nullptr;
+    double SmokeSeconds=0.;
+    void SmokePlume(float Dt,bool Enabled);
+    UPROPERTY(Transient) UAudioComponent* SmokeFire=nullptr;
+    UPROPERTY(Transient) USoundWaveProcedural* SmokeLoop=nullptr;
+    TWeakObjectPtr<UAudioComponent> SmokeAlert;
+    FVector SmokeSource=FVector::ZeroVector;
+    void SmokeSound(PosadkaSmoke::Cue Cue);
+    void SmokeAmbience(bool Enabled,float X,float Y);
     PosadkaBeat::Drive BeatRide;
     bool TickBeatDrive(float Dt);
     void BeatSound(bool bReply);
