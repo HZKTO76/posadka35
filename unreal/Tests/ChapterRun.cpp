@@ -228,7 +228,8 @@ int Run(int Hz,Route Path)
         if (N==25) assert(Extra==(R.DriverWitness() && R.Extra(5)));
         if (N==31) assert(Extra==(R.First(30) && (R.First(26) || R.Extra(26))));
         if (N==37) assert(Extra==(R.Choice[2]!=2));
-        if (N==52) assert(Extra==(R.First(42) && R.First(51)));
+        if (N==47) assert(Extra==((R.First(35) || R.Extra(35)) && R.First(36)));
+        if (N==52) assert(Extra==((R.First(42) || R.Extra(47)) && R.First(51)));
         if (N==76) assert(Extra==(R.Choice[71]==2 && R.First(72)));
         if (N==81) assert(Extra==(R.First(45) && R.Extra(52)));
         if (N==54) assert(Extra==(R.Extra(37) && R.Choice[53]==2));

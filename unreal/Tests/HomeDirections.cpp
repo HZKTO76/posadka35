@@ -109,7 +109,11 @@ void Run(int Hz,int Plan,int Width,int Height)
     M.StopStarlet();D={};
     assert(B.Record(Plan,true));
     H.Reset();H.Map(M,H.W0,H.H0);
-    assert(H.Messages.empty() && H.Lines.empty() && H.Boxes.empty());
+    assert(B.Page==35 && H.Messages.size()==1 && H.Has("Двор Ромы"));
+    const auto Start=PosadkaDelivery::Road::Start;
+    const FVector2D From{(H.W0-314.)*.5+(19200.-100.*Start.Y)*Scale,
+                         (H.H0+8.)*.5+(12115.+100.*Start.X)*Scale};
+    assert(H.Lines.size()==1 && Near(H.Lines.front().A,From));
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d\n",Hz,Plan,Width,Height,Pins,Views,Frames,Lit);
 }
 }

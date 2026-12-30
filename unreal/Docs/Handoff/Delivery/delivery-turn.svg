@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="972" height="432" viewBox="0 0 972 432">
+<title>№35 · Нагрузка на стропы в повороте при 36 км/ч</title>
+<rect width="972" height="432" fill="#0b151f"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="30" y="42" font-size="25" fill="#f4f6f7" font-weight="700" text-anchor="start">35   /   Как держатся стойки в повороте</text>
+<text x="944" y="42" font-size="16" fill="#79e4c1" font-weight="400" text-anchor="end">36 км/ч    ·    30 / 60 / 120 Гц</text>
+<text x="30" y="78" font-size="15" fill="#afc1ce" font-weight="400" text-anchor="start">Ускорение после фильтра, м/с²</text>
+<text x="59" y="337" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="end">0</text>
+<polyline points="69.0,332.0 643.0,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="59" y="282.0" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="end">2,5</text>
+<polyline points="69.0,277.0 643.0,277.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="59" y="227" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="end">5</text>
+<polyline points="69.0,222.0 643.0,222.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="59" y="172.0" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="end">7,5</text>
+<polyline points="69.0,167.0 643.0,167.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="59" y="117" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="end">10</text>
+<polyline points="69.0,112.0 643.0,112.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="69" y="358" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="middle">0 с</text>
+<polyline points="69.0,100.0 69.0,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="212.5" y="358" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="middle">0,5 с</text>
+<polyline points="212.5,100.0 212.5,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="356" y="358" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="middle">1 с</text>
+<polyline points="356.0,100.0 356.0,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="499.5" y="358" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="middle">1,5 с</text>
+<polyline points="499.5,100.0 499.5,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<text x="643" y="358" font-size="14" fill="#afc1ce" font-weight="400" text-anchor="middle">2 с</text>
+<polyline points="643.0,100.0 643.0,332.0" fill="none" stroke="#2c3c49" stroke-width="1" stroke-dasharray="none"/>
+<polyline points="69.0,167.0 643.0,167.0" fill="none" stroke="#ffcb80" stroke-width="2" stroke-dasharray="5 5"/>
+<polyline points="69.0,332.0 78.6,332.0 88.1,332.0 97.7,332.0 107.3,332.0 116.8,332.0 126.4,332.0 136.0,332.0 145.5,332.0 155.1,332.0 164.7,332.0 174.2,332.0 183.8,332.0 193.4,332.0 202.9,332.0 212.5,332.0 222.1,313.4 231.6,298.0 241.2,285.1 250.8,274.5 260.3,265.6 269.9,258.2 279.5,252.1 289.0,247.1 298.6,242.8 308.2,239.4 317.7,236.5 327.3,234.1 336.9,232.1 346.4,230.4 356.0,229.0 365.6,227.9 375.1,227.0 384.7,226.2 394.3,225.5 403.8,225.0 413.4,224.5 423.0,224.2 432.5,223.9 442.1,223.6 451.7,223.4 461.2,223.2 470.8,223.1 480.4,223.0 489.9,222.9 499.5,222.8 509.1,241.3 518.6,256.6 528.2,269.4 537.8,279.9 547.3,288.7 556.9,296.1 566.5,302.1 576.0,307.2 585.6,311.4 595.2,314.9 604.7,317.8 614.3,320.2 623.9,322.2 633.4,323.8 643.0,325.2" fill="none" stroke="#79e4c1" stroke-width="3" stroke-dasharray="none"/>
+<polyline points="69.0,332.0 78.6,332.0 88.1,332.0 97.7,332.0 107.3,332.0 116.8,332.0 126.4,332.0 136.0,332.0 145.5,332.0 155.1,332.0 164.7,332.0 174.2,332.0 183.8,332.0 193.4,332.0 202.9,332.0 212.5,332.0 222.1,294.8 231.6,263.9 241.2,238.3 250.8,217.0 260.3,199.3 269.9,184.7 279.5,172.5 289.0,162.5 298.6,154.1 308.2,147.3 317.7,141.6 327.3,136.9 336.9,133.0 346.4,129.8 356.0,127.2 365.6,125.0 375.1,123.3 384.7,121.8 394.3,120.6 403.8,119.6 413.4,118.9 423.0,118.2 432.5,117.7 442.1,117.2 451.7,116.9 461.2,116.6 470.8,116.4 480.4,116.2 489.9,116.1 499.5,115.9 509.1,152.5 518.6,182.8 528.2,208.0 537.8,229.0 547.3,246.4 556.9,260.9 566.5,272.9 576.0,282.9 585.6,291.2 595.2,298.1 604.7,303.8 614.3,308.6 623.9,312.5 633.4,315.8 643.0,318.6" fill="none" stroke="#ff8779" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="289.04" cy="162.46" r="5" fill="#f4f6f7"/>
+<text x="677" y="117" font-size="19" fill="#ff8779" font-weight="700" text-anchor="start">Радиус 10 м</text>
+<text x="677" y="143" font-size="15" fill="#f4f6f7" font-weight="400" text-anchor="start">Нужно подтянуть ремень</text>
+<text x="677" y="197" font-size="17" fill="#ffcb80" font-weight="700" text-anchor="start">Порог 7,5 м/с²</text>
+<text x="677" y="222" font-size="15" fill="#afc1ce" font-weight="400" text-anchor="start">Игровая настройка</text>
+<text x="677" y="270" font-size="19" fill="#79e4c1" font-weight="700" text-anchor="start">Радиус 20 м</text>
+<text x="677" y="296" font-size="15" fill="#f4f6f7" font-weight="400" text-anchor="start">Можно ехать дальше</text>
+<text x="30" y="406" font-size="15" fill="#afc1ce" font-weight="400" text-anchor="start">Стенд C++   /   Вход в поворот на 0,5 с, выход на 1,5 с.   Данные DeliveryCargo, вне UE.</text>
+</g></svg>

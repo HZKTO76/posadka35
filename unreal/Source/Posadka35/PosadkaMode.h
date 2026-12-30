@@ -55,6 +55,7 @@
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
+#include "PosadkaDeliveryRun.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
@@ -213,6 +214,11 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaDelivery::Trip Delivery;
+    bool TickDelivery(float Dt);
+    void DeliverySound(PosadkaDelivery::Foley::Event Cue);
+    void StopDeliverySound();
+    TWeakObjectPtr<UAudioComponent> DeliveryNotice;
     PosadkaHome::Drive ReturnRide;
     bool TickHome(float Dt);
     void HomeSound(PosadkaHome::Foley::Event Cue);
