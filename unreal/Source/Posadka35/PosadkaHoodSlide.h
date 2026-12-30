@@ -31,8 +31,8 @@ class HoodSlide
     bool Started=false;
     unsigned Revision=0;
     // Максимум производной профиля равен 1,5 / Width. Для единичных
-    // нормалей оставляем наклон поля < 0,91. Центр и радиус в плоскости XZ.
-    static constexpr double Core=.1,Width=.43,Radius=Core+Width,StackLimit=.26;
+    // нормалей оставляем наклон поля < 0,88. Центр и радиус в плоскости XZ.
+    static constexpr double Core=.1,Width=.43,Radius=Core+Width,StackLimit=.25;
     double Allow(int Index,Vec Center,double Request) const
     {
         const double Old=Index<0 ? 0.:Creases[Index].Depth;

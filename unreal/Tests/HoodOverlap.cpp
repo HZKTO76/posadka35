@@ -49,7 +49,7 @@ int main()
     }
     const double Edge=(X(.31)-X(.30))*1000.;
     std::cout<<"reversed,min_ratio,edge_mm\n"<<Reversed<<','<<Worst<<','<<Edge<<'\n';
-    Check(Reversed==0 && Worst>=1.-1.5*.26/.43-1.e-8 && Edge>0.);
+    Check(Reversed==0 && Worst>=1.-1.5*.25/.43-1.e-8 && Edge>0.);
     // The footprints overlap but their steepest rings cannot coincide.
     for (double Half:{.45,.475})
     {

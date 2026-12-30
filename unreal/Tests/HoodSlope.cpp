@@ -100,5 +100,5 @@ int main(int argc,char** argv)
     }
     std::cerr<<"2000 runs, 512000 segments, reversed "<<Total.Reversed<<", min ratio "<<Total.Min<<", peak slope "<<Total.Peak<<'\n';
     if (Before) return Total.Reversed ? 0:1;
-    return Total.Reversed || Total.Min<=0. || Total.Peak>=1.5*.26/.43+1.e-8;
+    return Total.Reversed || Total.Min<=0. || Total.Peak>=1.5*.25/.43+1.e-8;
 }
