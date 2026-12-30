@@ -12,6 +12,7 @@ struct HoodStop
 {
     Plane Surface{};
     unsigned Component=0;
+    double InitialDepth=0.;
 };
 
 class HoodSlide
@@ -99,12 +100,12 @@ class HoodSlide
         }
         return Low;
     }
-    void Indent(Vec Rest,Vec Normal,double Depth,double Dt)
+    void Indent(Vec Rest,Vec Normal,double Depth,double Dt,double Offset)
     {
         // Оценка работы смятия тонкой отбортовки. При исчерпании запаса
         // энергии опора не может продолжать мять стоящую машину по времени.
         constexpr double Resistance=2100.;
-        const double Advance=std::min({Depth,Dt*std::sqrt(2.*Work/7.),Work/Resistance});
+        const double Advance=std::min({Depth,Offset+Dt*std::sqrt(2.*Work/7.),Work/Resistance});
         if (!(Advance>.0001)) return;
         int Index=-1;
         for (int I=0;I<Used;++I)
@@ -177,6 +178,12 @@ public:
         if (!Active()) return;
         if (!(Dt>0. && Dt<=1./30.) || World.Flat() || !(Work>.21) ||
             (Started && (R.Origin-LastOrigin).Squared()>100.*100.*Dt*Dt)) {Leave();return;}
+        // Выступ мог уже войти в лист к первому касанию основного бокса.
+        // Этот замер действует только один шаг после повторной проверки
+        // грани. Начальное перекрытие тоже расходует запас работы.
+        constexpr double Rounding=.0015;
+        const double Offset=Started || !(Stop.InitialDepth>0.) ? 0.:
+            std::min(Stop.InitialDepth+Rounding,.09);
         const Vec Motion=R.Origin-LastOrigin;
         // При быстром скольжении перед кромкой складки есть небольшой
         // зазор. Проверяем и вход следующего участка в стойку.
@@ -213,7 +220,27 @@ public:
             const double Into=S.Depth+(Hit.At-Project).Dot(N);
             // Округление P35M до мм и запас на интерполяцию поля между пробами.
             const auto Before=Revision;
-            if (Into>0.) Indent(S.Rest,Normal,Into+.0015,Dt);
+            if (Into>0.)
+            {
+                // По обе стороны грани два отсчёта могут находиться снаружи,
+                // а соединяющий их край листа проходит через стойку.
+                // Учитываем разницу глубины в пределах ячейки SampleSkin
+                // только после подтверждения опоры под самой точкой.
+                double Edge=0.;
+                bool Interpolate=false;
+                for (const auto& Other:Pool)
+                {
+                    if (&Other==&S || Other.Depth<=-1. || (Other.Rest-S.Rest).Squared()>.07*.07 ||
+                        (Other.At-S.At).Squared()>.07*.07) continue;
+                    const double Span=std::abs((Other.At-S.At).Dot(Side));
+                    if (Span>=.04) continue;
+                    Interpolate=true;
+                    Edge=std::max(Edge,std::min(.022,Other.Depth-S.Depth));
+                }
+                // Раздельный допуск на округление текущей точки и
+                // интерполяцию в соседнем сечении поля.
+                Indent(S.Rest,Normal,Into+Edge+(Interpolate?2.:1.)*Rounding,Dt,Offset);
+            }
             // Снять неподвижную опору после паузы, чтобы работа старого
             // удара не тратилась при новом движении машины.
             Idle=Before==Revision ? Idle+Dt:0.;

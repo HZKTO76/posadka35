@@ -61,5 +61,26 @@ int main()
         Sample(.23);
     }
     Check(std::abs(Contact.Shift({}).X-.205)<1.e-6);
-    std::cout<<"Separating hinge, work limit, locality, idle contact and crease cap OK\n";
+    // A pre-existing overlap only buys travel on the very first tick.
+    auto Entered=Wall;
+    Entered.InitialDepth=.04;
+    Contact={};
+    Contact.Start(Entered,13.);
+    Sample(.2);
+    const double First=Contact.Shift({}).X;
+    Check(First>.148 && First<.150);
+    Sample(.2);
+    const double Additional=Contact.Shift({}).X-First;
+    Check(Additional>0. && Additional<=Dt*std::sqrt(13.*13.-2.*First*2100./7.)+1.e-9);
+    Contact={};
+    Contact.Start(Entered,3.);
+    Sample(.2);
+    Check(std::abs(Contact.Shift({}).X-.015)<1.e-9);
+    Contact={};
+    Contact.Start(Entered,13.);
+    Sample(-.001);
+    Check(!Contact.Version());
+    Sample(.2);
+    Check(std::abs(Contact.Shift({}).X-Dt*13.)<1.e-9);
+    std::cout<<"Separating hinge, first-step overlap, work limit, locality, idle contact and crease cap OK\n";
 }
