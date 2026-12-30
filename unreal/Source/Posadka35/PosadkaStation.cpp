@@ -2,6 +2,7 @@
 // не открывает обзор через грузовик или здание.
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaHandset.h"
 #include "PosadkaCivilCar.h"
 #include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,6 +11,20 @@
 #include "Misc/App.h"
 #include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
+
+// Поиск такси до подъёма — от глаз пассажира. После подъёма и до конца
+// экспозиции все пять лучей и снимок исходят из одной линзы, в том числе
+// в кадре, где Campaign уже перевела игрока на площадь.
+FVector APosadkaMode::StationEye(const FTransform& Cabin) const
+{
+    using PosadkaStory::StationLens;
+    if (PhoneTake.Ready() && IsValid(HandsetMesh) && HandsetMesh->IsVisible())
+    {
+        using namespace PosadkaStory::Handset;
+        return HandsetMesh->GetComponentTransform().TransformPosition(FVector(LensX,LensY,LensZ));
+    }
+    return Cabin.TransformPosition(FVector(StationLens::EyeX,StationLens::EyeY,StationLens::EyeZ));
+}
 
 PosadkaStory::NumberView APosadkaMode::StationPlate() const
 {
@@ -24,7 +39,7 @@ PosadkaStory::NumberView APosadkaMode::StationPlate() const
         return NumberView::Hidden;
     const auto& Cabin=Car->Body->GetComponentTransform();
     const auto& Shell=Taxi->Body->GetComponentTransform();
-    const FVector Eye=Cabin.TransformPosition(FVector(StationLens::EyeX,StationLens::EyeY,StationLens::EyeZ));
+    const FVector Eye=StationEye(Cabin);
     const FVector At=Shell.InverseTransformPosition(Eye);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaStation),false,Car);
     Query.AddIgnoredActor(Taxi);
@@ -50,7 +65,7 @@ void APosadkaMode::TakeStationPhoto(PosadkaStory::NumberView Plate)
         !Civilians.IsValidIndex(Index) || !IsValid(Civilians[Index])) return;
     const auto& Cabin=Car->Body->GetComponentTransform();
     const auto& Shell=Civilians[Index]->Body->GetComponentTransform();
-    const FVector Eye=Cabin.TransformPosition(FVector(StationLens::EyeX,StationLens::EyeY,StationLens::EyeZ));
+    const FVector Eye=StationEye(Cabin);
     const FVector Aim=Shell.TransformPosition(FVector(StationLens::X(Plate),0.,StationLens::CentreZ))-Eye;
     auto* Print=NewObject<UTextureRenderTarget2D>(this);
     Print->RenderTargetFormat=RTF_RGBA8_SRGB;

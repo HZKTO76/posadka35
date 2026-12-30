@@ -7,6 +7,7 @@
 
 class UProceduralMeshComponent;
 struct FPosadkaHeroPose;
+namespace PosadkaPassenger { struct Frame; }
 
 UCLASS()
 class POSADKA35_API UPosadkaHero : public USceneComponent
@@ -23,6 +24,8 @@ public:
     void PerformMoment(int Beat,bool First,float Seconds);
     void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
                  float FloorGapCm=0);
+    void SeatPassenger(bool bUtug);
+    bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds);
     void Drive(float DeltaSeconds,float Steer);
 
 protected:
@@ -33,6 +36,6 @@ private:
     void UpdatePose(float Vertical,float Steer,bool bCreate);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
-    bool bPartner=false;
+    bool bPartner=false,bPassenger=false;
     TSharedPtr<FPosadkaHeroPose> Pose;
 };

@@ -27,6 +27,7 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
+#include "PosadkaPhoneTake.h"
 #include "PosadkaProof.h"
 #include "PosadkaHandoff.h"
 #include "PosadkaWalkTalk.h"
@@ -43,6 +44,7 @@ class APosadkaShower;
 class UAudioComponent;
 class USoundWaveProcedural;
 class APosadkaWalker;
+class UPosadkaHero;
 class APosadkaKros;
 class APosadkaCivilCar;
 class UPosadkaPassAudio;
@@ -185,6 +187,12 @@ private:
     UPROPERTY() UPosadkaPassAudio* PassAudio=nullptr;
     PosadkaTraffic::Flow Traffic;
     PosadkaStory::StationRun StationPickup;
+    UPROPERTY(Transient) UPosadkaHero* Passenger=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* HandsetMesh=nullptr;
+    PosadkaStory::PhoneTake PhoneTake;
+    void TickPassenger(float Dt);
+    void HidePassenger();
+    FVector StationEye(const FTransform& Cabin) const;
     PosadkaStory::NumberView StationPlate() const;
     void TakeStationPhoto(PosadkaStory::NumberView Plate);
     UPROPERTY() TArray<APosadkaCivilCar*> Patrols;

@@ -1,0 +1,62 @@
+// Постановка у вокзала. Время и жесты не влияют на таймер ручника и сейв.
+#pragma once
+#include "PosadkaStory.h"
+
+namespace PosadkaStory
+{
+struct PhoneTake
+{
+    float Lift=0,Seconds=0,Yaw=0,Pitch=-1,Pause=0,Idle=0;
+    Hero Actor=Hero::Tsarev;
+    bool Active=false,Shooting=false;
+
+    static bool Seated(Stop Place)
+    {
+        return Place==Stop::Station || Place==Stop::Paint || Place==Stop::Square || Place==Stop::Garage;
+    }
+    float Raise() const { return Lift*Lift*(3.f-2.f*Lift); }
+    bool Ready() const { return Active && Shooting && Lift>=1.f; }
+
+    // Вызывается после шага истории. Никогда не отыгрываем второй спуск при
+    // возврате к машине, подмене водителя или чтении контрольной точки.
+    bool Tick(const Campaign& C,float Dt,float Horizontal,float Vertical)
+    {
+        const bool Fresh=!Active || Actor!=C.Partner();
+        if (Fresh)
+        {
+            *this={};
+            Actor=C.Partner();
+            Active=true;
+        }
+        const float T=std::clamp(Dt,0.f,.1f);
+        Seconds=std::fmod(Seconds+T,2512.f);
+        const bool Before=Shooting;
+        Shooting=C.Mode==Phase::Brake;
+        if (Before && !Shooting && C.Caught) Pause=.42f;
+        const float Previous=Lift;
+        if (Shooting)
+        {
+            // К сигналу на 0,60 с аппарат уже поднят и стабилизирован.
+            Lift=std::min(1.f,Lift+T/.46f);
+            const auto Follow=[T](float From,float To)
+            {
+                return From+std::clamp(To-From,-90.f*T,90.f*T);
+            };
+            Yaw=Follow(Yaw,std::clamp(Horizontal,-18.f,18.f));
+            Pitch=Follow(Pitch,std::clamp(Vertical,-6.f,8.f));
+        }
+        else
+        {
+            const float Waiting=std::min(T,Pause);
+            Pause-=Waiting;
+            Lift=std::max(0.f,Lift-(T-Waiting)/.72f);
+        }
+        // В покое достаточно 24 обновлений мимики в секунду.
+        Idle+=T;
+        const bool Change=Fresh || Before || Shooting || Previous>0;
+        if (!Change && Idle<1.f/24.f) return false;
+        Idle=Change ? 0.f:std::fmod(Idle,1.f/24.f);
+        return true;
+    }
+};
+}

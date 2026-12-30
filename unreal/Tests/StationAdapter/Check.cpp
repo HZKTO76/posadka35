@@ -1,5 +1,7 @@
 // Адаптер UE. Проверяем вызовы StationPlate и геометрию лучей, а не работу Chaos.
 #include "PosadkaStation.h"
+#include "PosadkaHandset.h"
+#include "PosadkaPhoneTake.h"
 #include "PosadkaStationLens.h"
 #include <array>
 #include <cassert>
@@ -38,6 +40,8 @@ struct FTransform
 struct Mesh
 {
     FTransform Pose{};
+    bool Visible=true;
+    bool IsVisible() const {return Visible;}
     const FTransform& GetComponentTransform() const { return Pose; }
 };
 struct Sign
@@ -74,10 +78,11 @@ struct World
     const CivilActor* Taxi;
     int Block=-1,Rays=0;
     std::array<FVector,5> Ends{};
+    FVector Origin{39964.,38976.,165.};
     bool LineTraceTestByChannel(FVector A,FVector B,Channel,const FCollisionQueryParams& Query)
     {
         assert(Query.Self==Player && Query.Ignore==Taxi);
-        assert(Rays<5 && A.X==39964. && A.Y==38976. && A.Z==165.);
+        assert(Rays<5 && std::abs(A.X-Origin.X)<1e-6 && std::abs(A.Y-Origin.Y)<1e-6 && std::abs(A.Z-Origin.Z)<1e-6);
         Ends.at(Rays)=B;
         return Rays++==Block;
     }
@@ -90,6 +95,9 @@ struct APosadkaMode
     PosadkaTraffic::Flow Traffic{};
     Pool Civilians{};
     World* GetWorld() const { return Level; }
+    Mesh* HandsetMesh=nullptr;
+    PosadkaStory::PhoneTake PhoneTake{};
+    FVector StationEye(const FTransform&) const;
     NumberView StationPlate() const;
 };
 #include "StationPlate.inl"
@@ -131,6 +139,18 @@ static void Check(int Slot,bool Front)
     };
     Read();
     for (int I=0;I<5;++I) { Read(I); Read(); }
+    Mesh Phone{{{39966.,39008.,163.},0.,1.}};
+    Game.HandsetMesh=&Phone;
+    Read();
+    Game.PhoneTake.Active=Game.PhoneTake.Shooting=true;
+    Game.PhoneTake.Lift=1.f;
+    W.Origin={39972.,39008.412,165.19};
+    for (int I=0;I<5;++I) { Read(I); Read(); }
+    Phone.Visible=false;
+    W.Origin={39964.,38976.,165.};
+    Read();
+    Game.HandsetMesh=nullptr;
+    Read();
     const auto Reject=[&](auto& Field,auto Bad)
     {
         const auto Saved=Field;
