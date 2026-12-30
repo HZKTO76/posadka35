@@ -70,45 +70,65 @@ void DebtChecks(int Width,int Height,const char* Snapshot)
     }
     std::printf("Debt HUD %dx%d %d checks\n",Width,Height,Counter);
     if (!Snapshot || Width!=1280) return;
-    std::ofstream Out(Snapshot);
-    Out<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"900\" height=\"884\" viewBox=\"0 0 900 884\">\n"
-          "<rect width=\"900\" height=\"884\" fill=\"#172733\"/>\n"
-          "<g xml:space=\"preserve\" font-family=\"DejaVu Sans, sans-serif\">\n"
-          "<text x=\"25\" y=\"39\" fill=\"#d2ddeb\" font-size=\"18\">ПОСАДКА 35     /     Команды HUD из C++      ·      Два задания Царёва      ·      Вне UE</text>\n";
-    auto Ink=[&](FLinearColor C)
+    for (bool Before:{false,true})
     {
-        auto Byte=[](float V){return int(std::round(255.*std::pow(double(V),1./2.2)));};
-        Out<<" fill=\"rgb("<<Byte(C.r)<<","<<Byte(C.g)<<","<<Byte(C.b)<<")\"";
-    };
-    for (int Page:{1,2})
-    {
-        auto& B=M.Chapters.Book;
-        B={}; assert(B.Record(3,true));
-        if (Page==2) assert(B.Record(3,true));
-        D.Begin(B);
-        D.Replay();
-        D.Waveform(D.Kiosk ? PosadkaDebt::Station():PosadkaDebt::Garage());
-        for (int I=0;I<(Page==1 ? 176:360);++I)
-            D.Listen(1./60.,I==78 || I==168);
-        const auto H=Draw();
-        Out<<"<g transform=\"translate(-190 "<<(Page==1 ? -240:160)<<")\">\n";
-        for (const auto& V:H.boxes)
+        std::ofstream Out(Before ? std::string(Snapshot)+".reader.svg":std::string(Snapshot));
+        if (Before)
+            Out<<R"(<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1320" viewBox="0 0 1100 1320">
+    <rect width="1100" height="1320" fill="#172733"/>
+    <g xml:space="preserve" font-family="DejaVu Sans, sans-serif">
+    <text x="25" y="39" fill="#d2ddeb" font-size="18">ПОСАДКА 35     /     Команды HUD из C++      ·      Читка до игровых заданий      ·      Вне UE</text>
+    )";
+        else Out<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"900\" height=\"884\" viewBox=\"0 0 900 884\">\n"
+              "<rect width=\"900\" height=\"884\" fill=\"#172733\"/>\n"
+              "<g xml:space=\"preserve\" font-family=\"DejaVu Sans, sans-serif\">\n"
+              "<text x=\"25\" y=\"39\" fill=\"#d2ddeb\" font-size=\"18\">ПОСАДКА 35     /     Команды HUD из C++      ·      Два задания Царёва      ·      Вне UE</text>\n";
+        auto Ink=[&](FLinearColor C)
         {
-            auto R=V.bounds;
-            Out<<"<rect x=\""<<R.x<<"\" y=\""<<R.y<<"\" width=\""<<R.w<<"\" height=\""<<R.h<<"\"";
-            Ink(V.color);
-            Out<<"/>\n";
-        }
-        for (const auto& V:H.labels)
+            auto Byte=[](float V){return int(std::round(255.*std::pow(double(V),1./2.2)));};
+            Out<<" fill=\"rgb("<<Byte(C.r)<<","<<Byte(C.g)<<","<<Byte(C.b)<<")\"";
+        };
+        for (int Page:{1,2})
         {
-            auto R=V.bounds;
-            assert(V.text.find_first_of("&<>")==std::string::npos);
-            Out<<"<text x=\""<<R.x<<"\" y=\""<<R.y+.84f*R.h<<"\" font-size=\""<<R.h<<"\"";
-            Ink(V.color);
-            Out<<">"<<V.text<<"</text>\n";
+            auto& B=M.Chapters.Book;
+            B={}; assert(B.Record(3,true));
+            if (Page==2) assert(B.Record(3,true));
+            D.Begin(B);
+            D.Replay();
+            D.Waveform(D.Kiosk ? PosadkaDebt::Station():PosadkaDebt::Garage());
+            for (int I=0;I<(Page==1 ? 176:360);++I)
+                D.Listen(1./60.,I==78 || I==168);
+            APosadkaHud H{Screen,{},{},false};
+            if (Before)
+            {
+                M.Chapters.Open=true;
+                H.DrawChapters(M,Screen.w,Screen.h);
+                M.Chapters.Open=false;
+                Out<<"<g transform=\"translate(-90 "<<(Page==1 ? 4:624)<<")\">\n";
+            }
+            else
+            {
+                H=Draw();
+                Out<<"<g transform=\"translate(-190 "<<(Page==1 ? -240:160)<<")\">\n";
+            }
+            for (const auto& V:H.boxes)
+            {
+                auto R=V.bounds;
+                Out<<"<rect x=\""<<R.x<<"\" y=\""<<R.y<<"\" width=\""<<R.w<<"\" height=\""<<R.h<<"\"";
+                Ink(V.color);
+                Out<<"/>\n";
+            }
+            for (const auto& V:H.labels)
+            {
+                auto R=V.bounds;
+                assert(V.text.find_first_of("&<>")==std::string::npos);
+                Out<<"<text x=\""<<R.x<<"\" y=\""<<R.y+.84f*R.h<<"\" font-size=\""<<R.h<<"\"";
+                Ink(V.color);
+                Out<<">"<<V.text<<"</text>\n";
+            }
+            Out<<"</g>\n";
         }
-        Out<<"</g>\n";
+        Out<<"</g></svg>\n";
+        assert(Out.flush());
     }
-    Out<<"</g></svg>\n";
-    assert(Out.flush());
 }

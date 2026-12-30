@@ -4,9 +4,13 @@ set -euo pipefail
 data=${1:?path to PosadkaData}
 out=${2:?scratch directory}
 mkdir -p "$out"
+sed '/^#include/d' Source/Posadka35/PosadkaChapterSound.cpp > "$out/ChapterAudio.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     Tests/DebtSound.cpp -o "$out/Sound"
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
+    -I"$out" -ISource/Posadka35 Tests/ChapterAudio.cpp -o "$out/Audio"
+"$out/Audio"
 "$out/Sound" "$out/garage.raw" "$out/station.raw" "$out/ident.raw" > "$out/sound.csv"
 "${CXX:-c++}" -std=c++20 "${opts[@]}" -UNDEBUG Tests/TrafficGround.cpp -o "$out/TrafficGround"
 python3 -B Tests/DebtRoute.py "$data" "$out" --ground "$out/TrafficGround"

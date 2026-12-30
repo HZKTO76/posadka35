@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1320" viewBox="0 0 1100 1320">
+    <rect width="1100" height="1320" fill="#172733"/>
+    <g xml:space="preserve" font-family="DejaVu Sans, sans-serif">
+    <text x="25" y="39" fill="#d2ddeb" font-size="18">ПОСАДКА 35     /     Команды HUD из C++      ·      Читка до игровых заданий      ·      Вне UE</text>
+    <g transform="translate(-90 4)">
+<rect x="110" y="60" width="1060" height="600" fill="rgb(25,34,41)"/>
+<rect x="110" y="60" width="4" height="600" fill="rgb(90,226,242)"/>
+<rect x="146" y="124" width="988" height="2" fill="rgb(198,207,211)"/>
+<rect x="146" y="124" width="10.5106" height="2" fill="rgb(90,226,242)"/>
+<text x="146" y="102.12" font-size="18" fill="rgb(90,226,242)">НА ДВОИХ     /     ЧИТКА     •     Царёв     /     Напарники     •     Без жестокости     •     $0</text>
+<text x="146" y="164.12" font-size="18" fill="rgb(198,207,211)">ГЛАВА 1     /     01 из 91     •     Харовск, гаражи БПАН</text>
+<text x="146" y="213.88" font-size="32" fill="rgb(241,244,244)">На гражданке</text>
+<text x="146" y="258.82" font-size="23" fill="rgb(241,244,244)">Собери долги для Дюши. Реши, оставить ли Михе деньги на лекарства.</text>
+<text x="146" y="298.8" font-size="20" fill="rgb(198,207,211)">После службы Царёв ищет любой заработок. Заплатишь за Миху из своей</text>
+<text x="146" y="328.8" font-size="20" fill="rgb(198,207,211)">доли — он выручит тебя с эвакуатором.</text>
+<text x="146" y="376.8" font-size="20" fill="rgb(255,196,111)">Царёв зациклил два удара по крыше. Так начинается их первый бит.</text>
+<text x="146" y="463.8" font-size="20" fill="rgb(241,244,244)">1     Закрыть долг Михи из своей доли</text>
+<text x="146" y="501.8" font-size="20" fill="rgb(241,244,244)">2     Забрать деньги</text>
+<text x="146" y="539.8" font-size="20" fill="rgb(241,244,244)">3     Оставить лекарства, отработать в боксе</text>
+<text x="146" y="623.78" font-size="17" fill="rgb(198,207,211)">I    К дороге      •      Tab    Смена героя      •      Backspace    Назад      •      M    Карта</text>
+</g>
+<g transform="translate(-90 624)">
+<rect x="110" y="60" width="1060" height="600" fill="rgb(25,34,41)"/>
+<rect x="110" y="60" width="4" height="600" fill="rgb(90,226,242)"/>
+<rect x="146" y="124" width="988" height="2" fill="rgb(198,207,211)"/>
+<rect x="146" y="124" width="21.0213" height="2" fill="rgb(90,226,242)"/>
+<text x="146" y="102.12" font-size="18" fill="rgb(90,226,242)">НА ДВОИХ     /     ЧИТКА     •     Царёв     /     Напарники     •     Без жестокости     •     $0</text>
+<text x="146" y="164.12" font-size="18" fill="rgb(198,207,211)">ГЛАВА 1     /     02 из 91     •     Ларёк у вокзала</text>
+<text x="146" y="213.88" font-size="32" fill="rgb(241,244,244)">Два без лука</text>
+<text x="146" y="258.82" font-size="23" fill="rgb(241,244,244)">Выслушай Каспера и сверь чеки с записями Дюши под шум товарняка.</text>
+<text x="146" y="298.8" font-size="20" fill="rgb(198,207,211)">Каспер жил на одной шаурме. Хозяин забрал всю зарплату за долги. Реши,</text>
+<text x="146" y="328.8" font-size="20" fill="rgb(198,207,211)">с кого спросить за недостачу.</text>
+<text x="146" y="463.8" font-size="20" fill="rgb(241,244,244)">1     Встать на сторону Каспера</text>
+<text x="146" y="501.8" font-size="20" fill="rgb(241,244,244)">2     Взыскать с Каспера</text>
+<text x="146" y="539.8" font-size="20" fill="rgb(241,244,244)">3     Сверить время по гудку товарняка</text>
+<text x="146" y="623.78" font-size="17" fill="rgb(198,207,211)">I    К дороге      •      Tab    Смена героя      •      Backspace    Назад      •      M    Карта</text>
+</g>
+</g></svg>
