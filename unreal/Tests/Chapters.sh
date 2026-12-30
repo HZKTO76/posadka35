@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run from unreal/. No game build or save profile required.
+set -euo pipefail
+out=${1:?Usage: bash Tests/Chapters.sh OUTPUT}
+mkdir -p "$out"
+src=Source/Posadka35
+sed '/^struct Avatar/,$d' Tests/DuoSave/Mimic.h > "$out/ChapterFileMock.h"
+sed '/^#include/d' "$src/PosadkaChapterMode.cpp" > "$out/LiveChapterMode.inl"
+read -ra opts <<< "${FLAGS:--O2}"
+for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
+    "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
+        -I"$out" -I"$src" "Tests/$name.cpp" -o "$out/$name"
+    if [[ $name == ChapterMode ]]; then
+        "$out/$name" "$(mktemp -d "$out/profile.XXXXXXXX")"
+    elif [[ $name == ChapterSound ]]; then
+        "$out/$name" "$out/Left.pcm" > "$out/$name.csv"
+    else
+        "$out/$name" > "$out/$name.csv"
+    fi
+done
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic -UNDEBUG -I"$src" Tests/ChapterBook.cpp -o "$out/ChapterBook"
+"$out/ChapterBook" > "$out/Missions.md"
+cmp "$out/Missions.md" Docs/Handoff/Chapters/Missions.md
+bash Tests/ChapterHud.sh "$out/hud"
+bash Tests/DuoSave/run.sh "$out/duo"
+python3 -B Tests/FirstHud.py --check

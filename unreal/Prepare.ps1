@@ -5,6 +5,7 @@ param(
     [switch]$Smoke,
     [switch]$Play,
     [switch]$PosadkaStory,
+    [switch]$PosadkaChapters,
     [switch]$StoryRehearsal,
     [switch]$KrosCarry,
     [switch]$Sever35,
@@ -31,6 +32,12 @@ if ($KrosCarry) {
     $StoryRehearsal = $true
 }
 if ($StoryRehearsal) { $PosadkaStory = $true }
+if ($PosadkaChapters) {
+    if ($PosadkaStory -or $Budget -or $Kharovsk -or $Sever35 -or ($Car -and $Car -notin 'torp','vaz2114')) {
+        throw 'Use -PosadkaChapters with a VAZ-2114 separately from other story or garage modes.'
+    }
+    $Play = $true
+}
 if ($PosadkaStory -and ($Budget -or $Sever35 -or $Kharovsk)) { throw 'Use -PosadkaStory separately from garage demos and -Budget.' }
 if ($Car -or $Stars -or $PosadkaStory) { $Play = $true }
 if ($Budget -and ($Sever35 -or $Kharovsk)) { throw 'Use -Budget separately from demo builds and tours.' }
@@ -712,6 +719,7 @@ Write-Host "Ready: $($Expected.Count) meshes, $($PanelNames.Count) body panels, 
 if ($Play -or $Budget -or $Sever35 -or $Kharovsk -or $Dusk -or $Rain -or $Crossing) {
     $Options = @('-game', '-dx12', '-windowed', '-ResX=1600', '-ResY=900', '-log')
     if ($PosadkaStory) { $Options += '-PosadkaStory' }
+    if ($PosadkaChapters) { $Options += '-PosadkaChapters' }
     if ($StoryRehearsal) { $Options += '-StoryRehearsal' }
     if ($KrosCarry) { $Options += '-KrosCarry' }
     if ($Budget) { $Options += "-Budget=$Budget" }

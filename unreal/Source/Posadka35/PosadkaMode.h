@@ -28,6 +28,7 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
+#include "PosadkaChapters.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
 #include "PosadkaEncore.h"
@@ -177,6 +178,11 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    bool bChapters=false;
+    PosadkaChapters::Rehearsal Chapters;
+    FString ChapterWarning;
+    bool ChapterRole() const;
+    double ChapterDistance() const;
     bool CanPassKey() const;
     FString StoryWarning;
     double StoryDistance(PosadkaStory::Stop Destination) const;
@@ -199,6 +205,12 @@ private:
     bool SaveStory();
     void BeginStory();
     bool StartKros();
+    TWeakObjectPtr<UAudioComponent> ChapterSignal;
+    void ChapterReply(bool bBell);
+    std::string ChapterDisk;
+    void BeginChapters();
+    bool TickChapters(float Dt);
+    void SaveChapters();
     bool TickStory(float Dt);
     void TickProof(float Dt);
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;

@@ -285,7 +285,8 @@ void APosadkaMode::BeginPlay()
     bStory=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk &&
         FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory"));
     bFreeDuo=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
-    int32 First=bStory ? PosadkaLineup::Torp : 0;
+    bChapters=bFreeDuo && FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters"));
+    int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
     FString WantedCar;
     if (!Smoke && FParse::Value(FCommandLine::Get(),TEXT("-Car="),WantedCar))
     {
@@ -314,7 +315,8 @@ void APosadkaMode::BeginPlay()
     }
     else if (bFreeDuo && Error.IsEmpty())
     {
-        bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
+        bStoryRehearsal=bChapters || FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
+        if (bChapters) BeginChapters();
         RestoreLead();
     }
     if (Shop.Budget && Error.IsEmpty()) Workshop();
@@ -1697,7 +1699,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
     if (!bGarage && !bMap)
     {
         const auto PreviousLead=Story.Lead;
-        const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
+        const bool Handled=(bChapters && TickChapters(DeltaSeconds)) ||
+            (bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
         // Передача ключей и остановка тика для диалога завершают дорожную реакцию.
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
