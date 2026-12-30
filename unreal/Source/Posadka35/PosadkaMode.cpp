@@ -1685,6 +1685,12 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (Broadcast.Active() || Duty.Active() || BillRun.Active()) StopBulletin();
         return;
     }
+    if ((FairGround || FairCamera || Fair.Active()) && (!IsValid(Driver) || !IsValid(Car) ||
+        !Error.IsEmpty() || !bChapters || bMap || bGarage))
+    {
+        if (bMap || bGarage) {CloseFairView();StopFairSound();}
+        else ClearFairWorld();
+    }
     if (!Driver || !Car || !Error.IsEmpty()) return;
     if (bLeadPending)
     {
@@ -1725,6 +1731,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         // Передача ключей и остановка тика для диалога завершают дорожную реакцию.
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
+        if (FairGround || FairCamera || (bChapters && Chapters.Book.Page==31)) UpdateFairWorld();
         if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
         if (bChapters && (Chapters.Book.Page==22 || WestVan)) UpdateWestWorld(DeltaSeconds);
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
@@ -1844,6 +1851,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     ClearSmokeWorld();
     bWestStream=false; // Во время выгрузки мира не возвращаем трафик и плитки ЦРБ.
     StopBulletin(false);
+    ClearFairWorld();
     StopStarlet(false);
     ClearWest();
     ClearRiver();

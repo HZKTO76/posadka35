@@ -2,6 +2,7 @@
 // Исполняем DawnDirection, TickDawn, CanPassKey и проекцию маркера DrawMap.
 // Здесь проверяем команды рисования. Шрифт и работу Canvas проверяют в UE.
 #include "PosadkaDawnRoad.h"
+#include "PosadkaFair.h"
 #include "PosadkaDawnDisplay.h"
 #include "PosadkaDawnCues.h"
 #include "PosadkaStarlet.h"
@@ -19,7 +20,7 @@ using uint8=unsigned char;
 #include "DawnText.inl"
 static const char* operator*(const FString& S){return S.c_str();}
 namespace PosadkaLineup {constexpr int Torp=3;}
-namespace PosadkaStory {enum class Phase{Travel,Finished};}
+namespace PosadkaStory {enum class Phase{Travel,Finished};enum class Hero{Tsarev,Utyug};}
 namespace FMath
 {
 double Abs(double X){return std::abs(X);}
@@ -82,10 +83,15 @@ struct APosadkaMode
     bool RightHero=true,bStory=false,bFreeDuo=true,bChapters=true,bMap=false,bGarage=false;
     int Variant=PosadkaLineup::Torp,Companion=0;
     PosadkaStarlet::Night Motel;
+    PosadkaFair::Trip Fair;
     PosadkaChapters::Rehearsal Chapters;
     PosadkaSmoke::Yard AshYard;
     PosadkaBeat::Drive BeatRide;
-    struct {PosadkaStory::Phase Mode=PosadkaStory::Phase::Travel;} Story;
+    struct
+    {
+        PosadkaStory::Phase Mode=PosadkaStory::Phase::Travel;
+        PosadkaStory::Hero Lead=PosadkaStory::Hero::Tsarev;
+    } Story;
     struct {int Stars=0;} Pursuit;
     Vehicle Auto;
     Vehicle* Car=&Auto;
@@ -164,6 +170,7 @@ struct APosadkaHud
         Point(Left,Y-Size*.5);Point(Left+Width,Y+Size*.5);
         Messages.push_back(Text);
     }
+    void FairDirection(const APosadkaMode&,float);
     void DawnDirection(const APosadkaMode&,float,float,float);
     void Paint(const APosadkaMode& M)
     {
@@ -193,6 +200,7 @@ static bool Near(FVector2D A,FVector2D B)
     return std::hypot(A.X-B.X,A.Y-B.Y)<.0001;
 }
 
+#ifndef P35_FAIR_DIRECTIONS
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;
@@ -347,3 +355,4 @@ int main()
         Run(Route,Hz,1280,960);
     }
 }
+#endif

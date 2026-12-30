@@ -49,6 +49,8 @@
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
 #include "PosadkaDelightsSound.h"
+#include "PosadkaFair.h"
+#include "PosadkaFairSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
@@ -210,6 +212,20 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaFair::Trip Fair;
+    bool TickFair(float Dt);
+    void FairSound(PosadkaFair::Foley::Event Cue);
+    void StopFairSound();
+    TWeakObjectPtr<UAudioComponent> FairNotice;
+    bool FairStopped() const;
+    void UpdateFairWorld();
+    void ClearFairWorld();
+    void CloseFairView();
+    UPROPERTY(Transient) AActor* FairGround=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* FairBag=nullptr;
+    UPROPERTY(Transient) ACameraActor* FairCamera=nullptr;
+    TWeakObjectPtr<AActor> FairReturn;
+    int FairCut=-1;
     bool TickDelights(float Dt);
     void DelightsSound(PosadkaDelights::Foley::Event Cue,unsigned Late=0);
     void StopDelightsSound();

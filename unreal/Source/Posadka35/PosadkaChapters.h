@@ -50,6 +50,7 @@ struct Reading
     int WestPass=0;
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
     unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
+    bool FairKey=false; // №31. Кассир доверил друзьям ключ за мягкую поездку.
     bool DelightsPass=false; // №30. Лера договорилась с прачечной.
     bool StepsTogether=false; // №29. На ленте шаги обоих и отсчёт Утюга.
     bool CountIn() const {return First(29) || Extra(29);}
@@ -70,7 +71,7 @@ struct Reading
     bool HornExit() const {return HornCut() && Choice[32]==2 && (First(31) || Extra(31));}
     // Царёв сохранил отсчёт друга. Кассир отдаст ключ от аппаратной
     // только если его вытащили. Вики уже слышала их сирену в ту ночь.
-    bool SoundCheck() const {return WestPass && !QuietRun() && BagSecured() && CountIn() && (First(31) || Extra(31));}
+    bool SoundCheck() const {return FairKey || (WestPass && !QuietRun() && BagSecured() && CountIn() && (First(31) || Extra(31)));}
     // Оба видели клеймо. Вики позвала отца, а знакомый по сходке
     // отозвался на запись. При обычном выходе не будет адреса от медсестры.
     bool FoundryRide() const {return First(24) && Extra(25) && Extra(26) && BackDoor();}
@@ -376,13 +377,15 @@ struct Reading
             HornCut() ? (First(31) || Extra(31) ?
             "Данк сбился на припеве. Царёв узнал код. «Дай два гудка из выпуска. Кассир откроет калитку».":
             "Данк сбился на припеве. Вики ждёт условный сигнал, но за ключом от калитки идти некому.") :
-            Extra(31) ? "Кассир жив. Выручка с Вики. В трубке играет припев.":
+            FairKey ? "Кассир отдал ключ от аппаратной. «Руки трясутся, а доехал, как в поезде. Вот, держи». Утюг выстукивает на двери перестук колёс.":
+            Extra(31) ? "Кассир жив. Вики звонит, как договаривались. Выручка цела. В трубке играет припев.":
             First(31) ? "Кассир жив. Сумка с деньгами осталась у прилавка.":"Вместо музыки в голове Царёва всё ещё крик кассира.";
         case 33: return Laundry() ?
             "На окне прачечной бумажная звезда с конверта. «Лера звонила. Забирайте людей, у меня во дворе фургон».":
             HornExit() ?
             "Вики у калитки. «За забором наш автобус. Дашь два гудка — поведу людей».":
             Choice[32]==2 ? "Вики слышит гудки. Калитка заперта. Утюг ищет другой выход.":
+            FairKey ? "Утюг открыл аппаратную. Вместо сирены Царёв пустил в колонки стук колёс. Вики узнала ритм. «На четыре?»":
             SoundCheck() ?
             "Кассир открыл рубку. Царёв наложил вой скорой на отсчёт Утюга. Вики ждёт у пульта. «На четыре?»":
             Extra(25) ? "Водитель и пассажир Сани подтвердили время выстрела. Рома вывел постояльцев со двора.":
@@ -392,6 +395,9 @@ struct Reading
             "Данк помог усадить гостей в фургон. В дороге Царёв узнал в кабине свой трек. Лера успела скинуть матери запись.":
             Extra(33) && HornExit() ?
             "Вики усадила Данка в автобус. Вместо голоса свидетеля в мешапе два коротких гудка. На стоянке БПАН ответили сразу пять машин.":
+            Extra(33) && FairKey ? (FireLead() ?
+            "Данк вытащил из рубки ключ, Утюг вывел людей через кухню. Царёв не выронил запись с пожара и номер фургона.":
+            "Самодельный стук колёс ещё гремел в кухне, когда Утюг вывел Данка. На улице Царёв показал другу ключ. «Должок за тихий рейс»."):
             Extra(33) ? (FireLead() ?
             "Пока сирена гремела во дворе, Утюг вывел Данка. На руках у друзей голос с пожара и номер фургона.":
             "Вики дала звук во двор. На «четыре» Утюг вывел последнего гостя. В сумке у Царёва остался ключ от рубки."):
@@ -467,6 +473,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=31) FairKey=false;
         if (Page<=30) DelightsPass=false;
         if (Page<=29) {StepsTogether=false;StepsLate=0;}
         if (Page<=28) DawnEcho=false;
@@ -492,12 +499,15 @@ struct Reading
             S=std::string{'L',char('0'+StepsLate/8),char('0'+StepsLate%8),'/'}+S;
         if (StepsTogether && Page>29) S="B29/"+S;
         if (DelightsPass && Page>30) S="E30/"+S;
+        if (FairKey && Page>31) S="K/"+S;
         for (int I=0;I<Page;++I) S+=char('0'+Choice[I]);
         return S+".";
     }
     bool Decode(std::string_view S)
     {
         Reading R;
+        R.FairKey=S.starts_with("K/");
+        if (R.FairKey) S.remove_prefix(2);
         R.DelightsPass=S.starts_with("E30/");
         if (R.DelightsPass) S.remove_prefix(4);
         R.StepsTogether=S.starts_with("B29/");
@@ -530,6 +540,7 @@ struct Reading
         S.remove_suffix(1);
         if ((R.DemoDamaged && S.size()<4) || (R.WestPass && S.size()<23)) return false;
         for (char Ch:S) if (!R.Record(Ch-'0',true)) return false;
+        if (R.FairKey && !R.First(31) && !R.Extra(31)) return false;
         if (R.DelightsPass && !R.First(30) && !R.Extra(30)) return false;
         if ((R.StepsTogether || R.StepsLate) && !R.CountIn()) return false;
         if (R.DawnEcho && R.Page<29) return false;
