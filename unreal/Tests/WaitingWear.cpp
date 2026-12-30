@@ -1,6 +1,8 @@
 // From unreal/, see Tests/WaitingWear.sh. Export actual C++ skinning as WALK.
 // WaitingWear DATA UTUG CLOTH [WALK.bin beat lead utug seconds slot [blend]]
+// WaitingWear DATA UTUG CLOTH [--look-left|--look-right] checks both dialogue roles.
 #include "../Source/Posadka35/PosadkaWaitingPose.h"
+#include "../Source/Posadka35/PosadkaReunionLook.h"
 #include "../Source/Posadka35/PosadkaFooting.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
@@ -35,6 +37,7 @@ struct Take
 {
     int Beat;
     bool Lead,Utug;
+    int Side=0;
     float pose(Bones& bones,const Library& gait,const Model& model,float time,float blend) const
     {
         const float idle=1.2f+time;
@@ -42,6 +45,7 @@ struct Take
         const auto act=Beat<4 ? PosadkaReunion::Perform:PosadkaWaiting::Perform;
         const auto hands=Beat<4 ? PosadkaReunion::Hands:PosadkaWaiting::Hands;
         act(Beat,Lead,Utug,time,blend,layer);
+        if (Side) PosadkaReunion::Look(Lead,Utug,time,Side*.91f,Side*.14f,blend,layer,Beat,time);
         layer.Gaze(model,bones.data(),2.f);
         gait.Sample(idle,0,0,0,0,0,2.f,bones.data(),&layer.Posture);
         hands(Beat,Lead,Utug,time,blend,bones.data());
@@ -311,13 +315,13 @@ struct Crown
 // Check each distinct time at the highest rate. Lower-rate frames coincide
 // exactly, verified using every bone matrix, including both eyes.
 int issues=0;
-void audit(const Library& gait,const Model& model,const Section& body,bool utug,int slot)
+void audit(const Library& gait,const Model& model,const Section& body,bool utug,int slot,int direction)
 {
     Mesh mesh(body);
     const Crown crown(model);
     for (int beat=0;beat<6;++beat) for (bool lead:{false,true})
     {
-        const Take take{beat,lead,utug};
+        const Take take{beat,lead,utug,direction};
         int hand=0,arm=0,coat=0,head=0,open=0,samples=0;
         float wrist=0;
         const auto test=[&](const Bones& bones)
@@ -374,8 +378,15 @@ void audit(const Library& gait,const Model& model,const Section& body,bool utug,
 }
 int main(int argc,char** argv)
 {
-    if (argc!=4 && argc!=10 && argc!=11) return 2;
-    const bool exporting=argc>4;
+    int direction=0;
+    if (argc==5)
+    {
+        if (std::string(argv[4])=="--look-left") direction=-1;
+        else if (std::string(argv[4])=="--look-right") direction=1;
+        else return 2;
+    }
+    else if (argc!=4 && argc!=10 && argc!=11) return 2;
+    const bool exporting=argc>=10;
     if (exporting)
     {
         const auto t=std::stof(argv[8]);
@@ -407,7 +418,7 @@ int main(int argc,char** argv)
                       std::stof(argv[8]),argc==11 ? std::stof(argv[10]):1.f);
                 return 0;
             }
-            audit(gait,model,body,utug,slot);
+            audit(gait,model,body,utug,slot,direction);
         }
     }
     if (issues) std::cerr<<issues<<" failing outfit/gesture runs\n";

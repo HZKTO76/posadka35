@@ -9,6 +9,7 @@
 #include "PosadkaFooting.h"
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
+#include "PosadkaReunionLook.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -113,6 +114,7 @@ struct FPosadkaHeroPose
     int32 Outfit=0,Moment=-1;
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
+    float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
     bool bActing=false;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
@@ -274,10 +276,19 @@ void UPosadkaHero::PerformMoment(int Beat,bool First,float Seconds)
     if (!Ready() || Pose->bSeated) return;
     Pose->bActing=Beat>=0;
     if (!Pose->bActing) return;
+    Pose->TalkTime=-1.f;
     Pose->Moment=Beat;
     Pose->bFirst=First;
     Pose->MomentTime=Seconds;
     Pose->Weight=1.f;
+}
+
+void UPosadkaHero::LookAtPartner(float Seconds,float Yaw,float Pitch)
+{
+    if (!Ready() || !Pose->bActing || Pose->bSeated) return;
+    Pose->TalkTime=Seconds;
+    Pose->TalkYaw=Yaw;
+    Pose->TalkPitch=Pitch;
 }
 
 void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus,
@@ -315,6 +326,9 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     {
         if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
         else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
+        if (S.TalkTime>=0.f)
+            PosadkaReunion::Look(S.bFirst,bPartner,S.TalkTime,S.TalkYaw,S.TalkPitch,
+                S.Weight,Layer,S.Moment,S.MomentTime);
     }
     const float Closed=Layer.Closed;
     const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;

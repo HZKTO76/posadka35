@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include <cmath>
 
 void APosadkaMode::ToggleCompanion()
 {
@@ -107,6 +108,22 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
     if (IsValid(Walker)) Walker->PlayMoment(Shot.Beat,true,float(Shot.Seconds),
         Shot.Pair ? Companion:nullptr,float(Shot.Entry));
     if (IsValid(Companion)) Companion->PlayMoment(Shot.Pair ? Shot.Beat:-1,false,float(Shot.Seconds),nullptr);
+    if (Shot.Pair && IsValid(Walker) && IsValid(Companion))
+    {
+        Walker->LookAtPartner(*Companion,float(Shot.Seconds));
+        Companion->LookAtPartner(*Walker,float(Shot.Seconds));
+    }
+}
+
+void APosadkaWalker::LookAtPartner(const APosadkaWalker& Other,float Seconds)
+{
+    if (!HasHero()) return;
+    const auto Delta=Other.GetActorLocation()-GetActorLocation();
+    const double Ahead=FVector::DotProduct(GetActorForwardVector(),Delta);
+    const double Right=FVector::DotProduct(GetActorRightVector(),Delta);
+    const double Distance=std::hypot(Ahead,Right);
+    if (Distance>45.)
+        Hero->LookAtPartner(Seconds,float(std::atan2(Right,Ahead)),float(std::atan2(Delta.Z,Distance)));
 }
 
 void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry)
