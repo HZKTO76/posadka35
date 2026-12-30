@@ -6,6 +6,7 @@
 #include "PosadkaDebtSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaVerseSound.h"
+#include "PosadkaDitchSound.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -70,6 +71,9 @@ struct APosadkaMode
     PosadkaSound::Master StoryMaster;
     PosadkaVerse::Recording Verse;
     void LoadStoryMaster() {}
+    void BeginPull();
+    void StopPull();
+    void StopBeacon() {}
     void PlayVerse();
     void StopVerseSound();
     void PlayDebt();
@@ -138,6 +142,9 @@ int main()
     const int Fades=Device.Fades;
     M.StopVerseSound();
     assert(Device.Fades==Fades+1);
-    assert(Device.Starts==Device.Stops && Device.Starts==15);
+    M.BeginPull();
+    assert(Stream.Queued==PosadkaDitch::RescueAudio() && std::abs(Device.Duration-4.08f)<.0001f);
+    M.StopPull();
+    assert(Device.Starts==Device.Stops && Device.Starts==16);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

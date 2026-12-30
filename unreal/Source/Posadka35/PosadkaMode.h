@@ -32,6 +32,7 @@
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
+#include "PosadkaDitch.h"
 #include "PosadkaVerse.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
@@ -183,6 +184,16 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaDitch::Search Ditch;
+    UPROPERTY(Transient) APosadkaCivilCar* LostCar=nullptr;
+    double LostRetryAt=0.;
+    bool PlaceLostCar(double X,double Y,double Yaw,float Dt);
+    void ClearLostCar();
+    bool TickDitch(float Dt);
+    void BeginPull();
+    void StopPull();
+    void StopBeacon();
+    void UpdateDitchWorld(float Dt);
     PosadkaFreight::Trip Freight;
     PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
@@ -234,6 +245,9 @@ private:
     bool SaveStory();
     void BeginStory();
     bool StartKros();
+    PosadkaDitch::Radio DitchMix;
+    UPROPERTY(Transient) UAudioComponent* DitchAudio=nullptr;
+    UPROPERTY(Transient) USoundWaveProcedural* DitchWave=nullptr;
     TWeakObjectPtr<UAudioComponent> ChapterSignal;
     void ChapterReply(bool bBell);
     std::string ChapterDisk;

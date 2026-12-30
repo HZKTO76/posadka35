@@ -4,6 +4,7 @@
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
+#include "PosadkaDitch.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -63,6 +64,7 @@ struct FLinearColor
 inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
+    PosadkaDitch::Search Ditch;
     PosadkaFreight::Trip Freight;
     PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
@@ -99,6 +101,7 @@ struct APosadkaHud
     Rect screen;
     std::vector<Draw> boxes,labels;
     bool Film=false;
+    void DitchDirection(const APosadkaMode&,float);
     void DrawFreight(const APosadkaMode&,float,float);
     void FreightDirection(const APosadkaMode&,float,float,float);
     void DrawDebt(const APosadkaMode&,float,float);
@@ -344,6 +347,7 @@ void CafeChecks(int Width,int Height)
 
 #include "DebtPanel.inl"
 #include "FreightPanel.inl"
+#include "DitchPanel.inl"
 
 int main(int argc,char** argv)
 {
@@ -352,6 +356,7 @@ int main(int argc,char** argv)
     {
         CafeChecks(w,h);
         FreightChecks(w,h);
+        DitchChecks(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);

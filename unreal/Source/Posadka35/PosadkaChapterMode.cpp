@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !Freight.Load(ChapterDisk,Chapters.Book,CafeRoad)))
+        !Ditch.Load(ChapterDisk,Chapters.Book,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -55,7 +55,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=Freight.Save(Chapters.Book,CafeRoad);
+    const auto State=Ditch.Save(Chapters.Book,Freight,CafeRoad);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -91,6 +91,8 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (Chapters.Book.Page==5 && !Chapters.Open && (!Driver->WasInputKeyJustPressed(EKeys::I) || Walker))
+        return TickDitch(Dt);
     if (!Chapters.Open && (Chapters.Book.Page==3 || Chapters.Book.Page==4 || Verse.Live()))
         return TickFreight(Dt);
     // Выбор у окна и поворот ключа происходят в живом городе.
@@ -134,6 +136,8 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     const double D=ChapterDistance();
     const int Before=Chapters.Book.Page;
+    if (Before==5 && Ditch.Called && Pick && Pick!=3 && Chapters.Open && Safe &&
+        !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     // Третий ответ — живая запись. Кнопка читки сама по себе не даёт демку.
     if (Before==4 && Chapters.Open && Safe && Pick==3 && !Chapters.Book.DemoDamaged &&
         D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))
@@ -159,6 +163,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==5) Ditch={};
         if (Before==4 || Before==3) Freight={};
         if (Chapters.Book.Page==Before+1)
         {

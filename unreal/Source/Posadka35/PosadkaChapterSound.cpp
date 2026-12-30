@@ -4,6 +4,7 @@
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
 #include "PosadkaVerseSound.h"
+#include "PosadkaDitchSound.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -84,4 +85,16 @@ void APosadkaMode::PlayVerse()
 void APosadkaMode::StopVerseSound()
 {
     if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
+}
+
+void APosadkaMode::BeginPull()
+{
+    StopBeacon();
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,PosadkaDitch::RescueAudio(),0.);
+}
+
+void APosadkaMode::StopPull()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.012f,0.f);
 }
