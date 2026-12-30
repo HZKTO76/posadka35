@@ -1,5 +1,6 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "Components/AudioComponent.h"
 #include "PosadkaRescueSet.h"
 #include "PosadkaNorthMap.h"
 #include "PosadkaForest.h"
@@ -1812,7 +1813,10 @@ void APosadkaMode::Tick(float DeltaSeconds)
 void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
-    if (Cafe.Open) StopCafe();
+    if (ChapterSignal.IsValid()) ChapterSignal->Stop();
+    // Мир уже разбирается. Не включать свет, управление и камеру заново.
+    if (FirstRoom || FirstEye) StopRecording(false);
+    Starter={};
     StopRescue();
     StopFinaleAudio();
     GarageAudio(-1);

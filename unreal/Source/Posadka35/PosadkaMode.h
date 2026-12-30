@@ -146,7 +146,8 @@ public:
     AActor* CreateBay(FString& Reason);
     bool StartRecording();
     bool UpdateRecording();
-    void StopRecording();
+    bool OwnsStage() const;
+    void StopRecording(bool bReturnToRoad=true);
     bool StartFirstTake();
     bool UpdateFirstTake();
     void StopFirstTake();

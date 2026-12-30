@@ -74,6 +74,7 @@ struct APosadkaMode
     int Bell=0,Tap=0;
     void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
     bool StartEncore() {assert(Remix.Open());return Stage;}
+    bool OwnsStage() const {return Camera;}
     bool UpdateEncore() const {return Camera;}
     void StopEncore() {++Closed;Remix.Close();}
     void LoadStoryMaster() {++Loads;}
@@ -108,6 +109,11 @@ void Stage(int Hz,int Which)
         if (Which==2) M.Key(K::BackSpace);
         if (Which==3) M.Key(K::F6);
         if (Which==4) M.Camera=false;
+        if (Which==7)
+        {
+            M.Remix.Time=M.Remix.Duration-.5/Hz;
+            M.Camera=false;
+        }
         for (int I=0;I<18*Hz && M.Remix.Open();++I)
         {
             const bool Sample=Which==0 && I==8*Hz;
@@ -115,7 +121,7 @@ void Stage(int Hz,int Which)
         }
     }
     assert(!M.Remix.Open() && M.Closed==1);
-    const bool Aborted=Which==3 || Which==4;
+    const bool Aborted=Which==3 || Which==4 || Which==7;
     assert(R.Page==(Aborted ? 12:13) && M.Chapters.Open!=Aborted);
     assert(R.Choice[12]==(Aborted ? 0:Which==0 ? 3:Which==6 ? 2:1));
     APosadkaMode Loaded;
@@ -358,10 +364,10 @@ int main(int argc,char** argv)
             CafeTake(Hz,Pick,Hit,Paid,Kasper);
         }
     std::printf("Cafe: %d paired visits, route saves, wrong drivers, boundaries, retries and fallback OK\n",Count);
-    for (int Hz:{30,60,120}) for (int Which=0;Which<7;++Which)
+    for (int Hz:{30,60,120}) for (int Which=0;Which<8;++Which)
     {
         FPaths::Root=(Root/(std::to_string(Hz)+"-"+std::to_string(Which))).string();
         Stage(Hz,Which);
     }
-    std::puts("ChapterMode mock OK: driver, map, 45 m, journal conflict, 4 corrupt files, move failure, 21 takes and returns to #68");
+    std::puts("ChapterMode mock OK: driver, map, 45 m, journal conflict, 4 corrupt files, move failure, 24 takes and returns to #68");
 }
