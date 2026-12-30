@@ -86,6 +86,7 @@ int main()
             assert(Shot.Beat!=5 || (Last.Playing() ? S.Rain:Near.Rain));
             if (Hz==30) Clock=Shot.Entry;
             assert(std::abs(Shot.Entry-Clock)<1.e-5);
+            // Weather changed between waiting and the new shot.
             assert(std::string(Shot.Opening)==Choose(Last.Playing() ? S:ContextNow,Shot.Beat).Opening);
             for (int B=0;B<6;++B)
             {

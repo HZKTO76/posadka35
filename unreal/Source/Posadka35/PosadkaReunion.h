@@ -160,6 +160,46 @@ inline Moment Choose(const Situation& S,int Beat)
     return M;
 }
 
+// Первая реплика нового действия может закончить историю предыдущего.
+// Герой ещё помнит, что делал несколько секунд назад. После длинной
+// паузы подходит обычная реплика, как и при смене погоды.
+inline Moment FollowUp(const Situation& S,int Beat,const Activity& Last)
+{
+    auto M=Choose(S,Beat);
+    if (Last.Elapsed>=SoloSeconds(Last.Beat,0.)+6.-1.e-6 || S.Rain!=Last.Start.Rain) return M;
+    const auto Say=[&](const char* First,const char* Reply)
+    {
+        M.Opening=First;
+        if (M.Pair) M.Answer=Reply;
+    };
+    if (S.Near==Place::Station && Last.Beat==0 && Beat==1)
+    {
+        if (S.Utug) Say("Чай остыл, пока вагоны считал.","Ты опять со второго начал?");
+        else Say("Пока ждал, часы два раза завёл.","Они ж у тебя на батарейке.");
+    }
+    else if (S.Near==Place::Club && Last.Beat==4 && Beat==2)
+    {
+        if (S.Utug) Say("Плечо гудит в такт. Колонку заносил.","Ты ж говорил, что ты там диджей.");
+        else Say("Бас вернули. Спину бы ещё вернуть.","Тебе ж тележку у входа оставили!");
+    }
+    else if (S.Near==Place::Shop && Last.Beat==1 && Beat==3)
+    {
+        if (S.Utug) Say("Каспер просил без соуса. Весь на мне.","Скажи, что взял удар на себя.");
+        else Say("Крошки на груди. Спалился я.","Каспер уже третью булку ищет.");
+    }
+    else if (S.Near==Place::Garage && Last.Beat==2 && Beat==3)
+    {
+        if (S.Utug) Say("Ворота поддались. Петля вся в мазуте.","Теперь и ты. Зато в цвет машины.");
+        else Say("Ржавчину с ворот на себя собрал.","Ещё два раза и можно красить.");
+    }
+    else if (Last.Beat==5 && S.Rain && Beat==3)
+    {
+        if (S.Utug) Say("Всё. За шиворот уже не помещается.","Подставь второй карман.");
+        else Say("Только высох. И опять насквозь.","Могу газету дать. Вчерашнюю.");
+    }
+    return M;
+}
+
 class Life
 {
     double Apart=0.,Grace=0.;
@@ -220,7 +260,7 @@ public:
                 auto Context=S;
                 Context.Near=Lived->Start.Near;
                 Previous=PickActivity(Context,Previous,Lived->Beat,Draw);
-                Scene=Choose(Context,Previous);
+                Scene=FollowUp(Context,Previous,*Lived);
             }
             return;
         }
