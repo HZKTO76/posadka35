@@ -26,6 +26,7 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
+#include "PosadkaHandoff.h"
 #include "PosadkaKrosCue.h"
 #include "PosadkaMode.generated.h"
 
@@ -112,15 +113,18 @@ public:
     PosadkaWeather::Climate Weather;
     PosadkaStory::Campaign Story;
     PosadkaStory::KrosCue Memory;
+    PosadkaStory::HandoffTalk Talk;
     bool InMemory() const;
     bool CanRecallWedding() const;
     bool bKrosObstructed=false;
-    bool bStory=false;
+    bool bStory=false,bFreeDuo=false;
+    bool CanPassKey() const;
     FString StoryWarning;
     double StoryDistance(PosadkaStory::Stop Destination) const;
     FString StoryPoint() const;
 
 private:
+    bool bLeadPending=false;
     bool bStoryPrimary=false,bStoryRehearsal=false,bStoryDriving=false;
     bool bKrosPending=false,bMissingCast=false;
     UPROPERTY(Transient) APosadkaKros* Kros=nullptr;
@@ -128,11 +132,14 @@ private:
     TMap<FString,FVector2D> StoryPoints;
     std::array<uint8_t,8> StoryDisk{};
     bool ReadStory();
+    bool PassKey();
+    bool TickDuo();
+    void RestoreLead();
+    void RecordLead();
     bool CheckStoryPair();
     bool SaveStory();
     void BeginStory();
     bool StartKros();
-    void StoryCast();
     bool TickStory(float Dt);
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;
     void StoryLight(bool bDriverShot);

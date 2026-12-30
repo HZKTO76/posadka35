@@ -1,0 +1,91 @@
+// Одна передача управления для поездки по городу и эпизодов «Двух ключей».
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "PosadkaHero.h"
+#include "PosadkaWalker.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+
+bool APosadkaMode::CanPassKey() const
+{
+    if ((!bStory && !bFreeDuo) || bMap || bGarage || !IsValid(Driver) || !Driver->HasAuthority() ||
+        !IsValid(Car) || !IsValid(Car->Pilot) || Pursuit.Stars || Car->TyreState().Overturned ||
+        (Story.Mode!=PosadkaStory::Phase::Travel && Story.Mode!=PosadkaStory::Phase::Finished))
+        return false;
+    if (Walker)
+        return IsValid(Walker) && Car->IsParked() && Walker->HoldsCar(Car) && Walker->CanHandOver(Companion,Driver);
+
+    // На вершине прыжка мгновенная скорость может быть почти нулевой.
+    // Не менять водителя до опоры, пока машина вращается или падает.
+    return Driver->GetPawn()==Car && Driver->GetViewTarget()==Car && !Car->IsParked() &&
+        Car->bGrounded && Car->GetActorUpVector().Z>=.85 &&
+        FMath::Abs(Car->Drive.YawRate)<.15 && Car->GetVelocity().Size()*.036<1.;
+}
+
+bool APosadkaMode::PassKey()
+{
+    if (!CanPassKey()) return false;
+    const bool bUtug=Story.Partner()==PosadkaStory::Hero::Utyug;
+    const double Speed=(Walker ? Walker->GetVelocity() : Car->GetVelocity()).Size()*.036;
+    return Story.Transfer(Speed,true,true,[this,bUtug]()
+    {
+        // На улице у каждого остаётся собственный актор, координаты и фаза шага.
+        // Скрытому водителю также понадобится новая сетка при посадке.
+        if (Walker)
+        {
+            const auto* Current=Walker->FindComponentByClass<UPosadkaHero>();
+            const auto* Waiting=Companion->FindComponentByClass<UPosadkaHero>();
+            if (!IsValid(Current) || !IsValid(Waiting) ||
+                !Current->HasRole(!bUtug) || !Waiting->HasRole(bUtug)) return false;
+        }
+        if (!Car->Pilot->SetPartner(bUtug)) return false;
+        if (!Walker) return true;
+        if (!Walker->HandOver(Companion,Driver))
+        {
+            Car->Pilot->SetPartner(!bUtug);
+            return false;
+        }
+        Swap(Walker,Companion);
+        return true;
+    });
+}
+
+void APosadkaMode::RestoreLead()
+{
+    // Режим может получить уже созданную машину до BeginPlay её компонентов.
+    // Читаем слот один раз, когда можно отличить отсутствие сетки от порядка запуска.
+    bLeadPending=!Car->Pilot->HasBegunPlay();
+    if (bLeadPending) return;
+    if (!bStoryRehearsal && !ReadStory())
+    {
+        bStoryRehearsal=true;
+        StoryWarning=TEXT("Сохранение недоступно. Игра без записи.");
+    }
+    if (!Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug))
+    {
+        bStoryRehearsal=true;
+        StoryWarning=TEXT("Модель недоступна. Игра без записи.");
+        if (Car->Pilot->HasRole(false)) Story.Lead=PosadkaStory::Hero::Tsarev;
+    }
+}
+
+void APosadkaMode::RecordLead()
+{
+    if (!bStoryRehearsal && !SaveStory())
+    {
+        bStoryRehearsal=true;
+        StoryWarning=TEXT("Запись не удалась. Дальше без сохранения.");
+    }
+}
+
+// Вне активной миссии, включая поездку за другой машиной между сценами.
+// Здесь нет продвижения маршрута и выбора реплик.
+bool APosadkaMode::TickDuo()
+{
+    if (!Driver->WasInputKeyJustPressed(EKeys::Tab) ||
+        Driver->WasInputKeyJustPressed(EKeys::F6) || Driver->WasInputKeyJustPressed(EKeys::PageDown) ||
+        Driver->WasInputKeyJustPressed(EKeys::R) || Driver->WasInputKeyJustPressed(EKeys::F) ||
+        !PassKey()) return false;
+    RecordLead();
+    return true;
+}

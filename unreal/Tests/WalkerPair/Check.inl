@@ -1,0 +1,185 @@
+// Room at both doors. Feet are 2 cm above the plane, as in FindExit.
+struct Pair
+{
+    APosadkaWalker First{},Second{};
+    APosadkaCar Car;
+    APlayerController PC;
+    UPosadkaHero A,B;
+    UBoxComponent Box;
+    APosadkaMode Mode{&First,&Second,&Car,&PC};
+
+    Pair(int model=PosadkaLineup::Torp,bool third=false)
+    {
+        Car.Model=model;
+        const double side=PosadkaLineup::Layout(model).Parked.Y+66.;
+        First.Position={0,-side,91};
+        Second.Position={0,side,91};
+        First.Rotation.Yaw=-43;
+        Second.Rotation.Yaw=159;
+        First.Hero=&A;
+        Second.Hero=&B;
+        First.bFreshExit=Second.bFreshExit=false;
+        Box.Owner=&Car;
+        First.ParkedCollision=&Box;
+        Second.bWaiting=true;
+        Second.Watch(&First);
+        B.Visible=true;
+        PC.Possess(&First);
+        PC.SetViewTarget(&First);
+        PC.View={-17,83,0};
+        if (third)
+        {
+            assert(First.ToggleView());
+            First.Zoom=.375f;
+            First.ZoomTarget=.75f;
+            First.ArmFraction=.56f;
+        }
+        else assert(Second.ToggleView()); // force an actual view change on handover
+    }
+
+    void Handover()
+    {
+        auto* from=Mode.Walker;
+        auto* to=Mode.Companion;
+        const auto view=PC.View;
+        const auto a=from->Position,b=to->Position;
+        const auto yaw=from->ThirdPerson()?view.Yaw:to->Rotation.Yaw;
+        from->Jumping=from->Input=true;
+        assert(from->CanHandOver(to,&PC));
+        assert(from->HandOver(to,&PC));
+        std::swap(Mode.Walker,Mode.Companion);
+        assert(from->bWaiting && !to->bWaiting && !from->ParkedCollision && to->ParkedCollision==&Box);
+        assert(Car.Parked && Box.Alive && !from->Controller && to->Controller==&PC);
+        assert(from->Partner==to && !to->Partner);
+        assert(!from->Jumping && !from->Input && from->Move.Stopped);
+        assert(PC.Pawn==to && PC.Target==to && PC.View.Pitch==view.Pitch && PC.View.Yaw==yaw);
+        assert(to->ThirdPerson()==from->ThirdPerson() && to->Hero->Visible==to->ThirdPerson());
+        assert(from->Hero->Visible && to->Zoom==from->Zoom && to->ZoomTarget==from->ZoomTarget);
+        assert(to->ArmFraction==from->ArmFraction && to->bUseControllerRotationYaw==!to->ThirdPerson());
+        assert(FVector::DistSquared(from->Position,a)==0 && FVector::DistSquared(to->Position,b)==0);
+        assert(First.Hero==&A && Second.Hero==&B);
+    }
+
+    void Board()
+    {
+        assert(Mode.CanBoard() && Mode.TryReturn(false));
+        assert(!Mode.Walker && !Mode.Companion && !First.Alive && !Second.Alive);
+        assert(!Box.Alive && !Car.Parked && Car.Controller==&PC && PC.Pawn==&Car && PC.Target==&Car);
+    }
+};
+
+#include "Switch.inl"
+
+int main()
+{
+    CheckSwitch();
+    // Each model and both camera modes: board as either hero after one or two switches.
+    int runs=0;
+    for (int model=0;model<PosadkaLineup::Count;++model)
+        for (bool third:{false,true})
+            for (bool back:{false,true})
+            {
+                Pair p(model,third);
+                assert(p.Mode.CanBoard());
+                p.Handover();
+                if (back) p.Handover();
+                p.Board();
+                ++runs;
+            }
+
+    Pair away;
+    const FVector left=away.First.Position,right=away.Second.Position;
+    away.First.Position.X=1500;
+    assert(!away.Mode.CanBoard() && !away.Mode.TryReturn(false));
+    away.Handover();
+    assert(!away.Mode.CanBoard() && !away.Mode.TryReturn(false));
+    away.Second.Position.X=1800;
+    assert(!away.First.CanReturn(&away.Car) && !away.Second.CanReturn(&away.Car));
+    away.Handover();
+    away.First.Position=left;
+    assert(!away.Mode.TryReturn(false)); // the other hero is still 18 m away
+    away.Handover();
+    away.Second.Position=right;
+    away.Board();
+
+    Pair exit;
+    exit.First.bFreshExit=true;
+    exit.First.Move.Grounded=false;
+    assert(exit.First.Supported()); // movement component hasn't ticked yet
+    exit.First.World.Floor=false;
+    assert(!exit.First.Supported());
+    exit.First.World.Floor=true;
+    exit.First.bFreshExit=false;
+    assert(!exit.First.Supported());
+    exit.First.Move.Grounded=true;
+    exit.Second.World.Probe.ImpactPoint.Z=14.; // 91 - 14 = 77
+    assert(exit.Second.Supported());
+    exit.Second.World.Probe.ImpactPoint.Z=14.1;
+    assert(!exit.Second.Supported());
+    exit.Second.World.Probe.ImpactPoint.Z=0;
+    exit.Second.Position={0,exit.First.Position.Y+3000.,91};
+    assert(exit.First.CanHandOver(&exit.Second,&exit.PC));
+    exit.Second.Position.Y+=.01;
+    assert(!exit.First.CanHandOver(&exit.Second,&exit.PC));
+
+    int refused=0;
+    auto blocked=[&](auto reason)
+    {
+        Pair p;
+        reason(p);
+        auto* target=p.PC.Target;
+        auto* owner=p.PC.Pawn;
+        auto* active=p.First.ParkedCollision;
+        auto* waiting=p.Second.ParkedCollision;
+        assert(!p.First.CanHandOver(&p.Second,&p.PC) && !p.First.HandOver(&p.Second,&p.PC));
+        assert(p.PC.Target==target && p.PC.Pawn==owner && p.First.ParkedCollision==active);
+        assert(p.Second.ParkedCollision==waiting && p.Car.Parked && p.Box.Alive);
+        ++refused;
+    };
+    blocked([](Pair& p){p.PC.Authority=false;});
+    blocked([](Pair& p){p.PC.Pawn=&p.Car;});
+    blocked([](Pair& p){p.PC.Target=&p.Car;});
+    blocked([](Pair& p){p.Second.Controller=&p.PC;});
+    blocked([](Pair& p){p.First.ParkedCollision=nullptr;});
+    blocked([](Pair& p){p.Second.ParkedCollision=&p.Box;});
+    blocked([](Pair& p){p.Second.bWaiting=false;});
+    blocked([](Pair& p){p.A.Loaded=false;});
+    blocked([](Pair& p){p.B.Loaded=false;});
+    blocked([](Pair& p){p.First.Velocity.Z=100./3.6;});
+    blocked([](Pair& p){p.Second.Velocity.Y=-28;});
+    blocked([](Pair& p){p.First.Move.Grounded=false;});
+    blocked([](Pair& p){p.Second.World.Floor=false;});
+    blocked([](Pair& p){p.Second.World.Probe.ImpactNormal.Z=.74;});
+    blocked([](Pair& p){p.Second.World.Probe.bStartPenetrating=true;});
+    blocked([](Pair& p){p.Second.Position.X=3100;});
+
+    Pair reset;
+    reset.Second.Position.X=6000;
+    assert(!reset.Mode.TryReturn(false) && reset.Mode.TryReturn(true));
+    assert(reset.PC.Pawn==&reset.Car && !reset.Box.Alive && !reset.First.Alive && !reset.Second.Alive);
+
+    Pair fail;
+    fail.PC.Reject=&fail.Second;
+    assert(!fail.First.HandOver(&fail.Second,&fail.PC));
+    assert(fail.PC.Pawn==&fail.First && fail.PC.Target==&fail.First);
+    assert(fail.PC.View.Pitch==-17 && fail.PC.View.Yaw==83);
+    assert(!fail.First.Partner && fail.Second.Partner==&fail.First);
+    assert(fail.First.ParkedCollision==&fail.Box && !fail.Second.ParkedCollision);
+    assert(!fail.First.bWaiting && fail.Second.bWaiting);
+    for (auto* pawn:{&fail.First,&fail.Second})
+    {
+        pawn->World.Wall=true;
+        assert(!fail.Mode.CanBoard() && !fail.Mode.TryReturn(false));
+        pawn->World.Wall=false;
+    }
+    fail.Box.Owner=nullptr;
+    assert(!fail.Mode.TryReturn(false) && !fail.Mode.TryReturn(true));
+    fail.Box.Owner=&fail.Car;
+    fail.PC.Reject=&fail.Car;
+    assert(!fail.Mode.TryReturn(false));
+    assert(fail.PC.Pawn==&fail.First && fail.PC.Target==&fail.First);
+    assert(fail.PC.View.Pitch==-17 && fail.PC.View.Yaw==83 && fail.Box.Alive);
+    fail.PC.Reject=nullptr;
+    fail.Board();
+    std::printf("WalkerPair mock: %d boarding runs, %d handover guards, both remote heroes, floor, walls, camera and possession rollback OK\n",runs,refused);
+}

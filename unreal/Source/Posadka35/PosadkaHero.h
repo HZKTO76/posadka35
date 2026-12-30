@@ -16,15 +16,15 @@ class POSADKA35_API UPosadkaHero : public USceneComponent
 public:
     bool Ready() const;
     bool HasRole(bool bUtug) const;
-    void SetPartner(bool bEnabled);
-    void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne);
+    bool SetPartner(bool bEnabled);
+    void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector);
     void Drive(float DeltaSeconds,float Steer);
 
 protected:
     virtual void BeginPlay() override;
 
 private:
-    void RebuildAvatar();
+    bool RebuildAvatar(bool bRequested);
     void UpdatePose(float Vertical,float Steer,bool bCreate);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
