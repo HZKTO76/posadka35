@@ -158,6 +158,13 @@ def _torso(cut, style, liner=False):
     if liner:
         fold -= .005*(1.-_smooth(.9, 1., q))
     x = (rx+fold)*sn
+    if sport:
+        x -= .010*sn**3*_bell(y-1.18, .09)
+    if style == 'plaid':
+        # Take in both layers at the side seams below the armhole.
+        # The open front, pockets and shoulder attachment keep their depth.
+        x -= .016*sn**5*(1.-_smooth(1.14, 1.31, y))
+        x -= .007*sn**3*(1.-_smooth(.87, .95, y))
     z = (front+rear)*.5+((front-rear)*.5+fold)*cs*(1.+.23*sn**2)
     p = np.stack((x,y,z), axis=-1)
     cut.panel(p, _LINER if liner else _TORSO, roughness, closed=not jacket)
@@ -177,23 +184,78 @@ def _torso(cut, style, liner=False):
         cut.panel(collar, (20, 643, 940, 68), 183 if sport else 174, closed=not jacket)
 
 
+def _forearm(cut, p, side):
+    """Join the open 20-edge P35H wrist directly to the 40-edge arm."""
+    hand = cut.parts[0]
+    x, y, _ = hand['p'].T
+    rim = hand[(hand['color'][:, 0] == 128) & (side*x > .12) & (y > .862) & (y < .88)]
+    # The hand has a duplicated vertex at its UV seam. Order the physical
+    # ring like the sleeve, starting on the inside of the wrist.
+    _, keep = np.unique(rim['p'], axis=0, return_index=True)
+    if len(keep) != 20:
+        raise ValueError('Unexpected Tsarev wrist boundary')
+    rim = rim[keep]
+    x, _, z = rim['p'].T
+    angle = np.arctan2(x-.185*side, z-.015) + side*np.pi*.5
+    order = np.argsort((angle+np.pi/20) % (2*np.pi))
+    rim = rim[np.r_[order, order[0]]]
+
+    # Extend each edge along the hand tangent before rounding into the
+    # muscle. Midpoints guide the new rings but do not split the hand mesh.
+    def refine(a):
+        return np.interp(np.arange(41)*.5, np.arange(21), a)
+
+    base = np.stack([refine(a) for a in rim['p'].T], axis=-1)
+    n = rim['n'].astype(float)
+    along = _unit([0., 1., 0.]-n*n[:, 1:2])
+    flow = np.stack([refine(a) for a in along.T], axis=-1)
+    distance = p[:, :, 1]-.868
+    ease = _smooth(0., .054, distance)
+    start = base + flow*distance[..., None]
+    p = start + (p-start)*ease[..., None]
+
+    # Duplicate the exact rim for the arm UV island. Keeping the hand's
+    # original joint indices and byte weights prevents gaps in any pose.
+    left, top, width, height = _ARM
+    rim['uv'] = np.column_stack((np.full(21, left), np.linspace(top+height, top, 21)))/cut.size
+    rim['t'] = along
+    rim['sign'] = 1.
+    first = cut.count
+    cut.parts.append(rim)
+    cut.count += len(rim)
+    a = first+np.arange(20)
+    b = cut.count+2*np.arange(20)
+    cut.faces.append(np.column_stack((a, a+1, b+1, a, b+1, b, a+1, b+2, b+1)).reshape(-1, 3))
+
+    step = width/len(p)
+    cut.panel(p[1:], (left+step, top, width-step, height), 133, side)
+    # Transfer the asymmetric carpal blend to the first rings, then fade to
+    # full forearm influence. Leave elbow and upper-arm weights untouched.
+    joint = 7 if side > 0 else 11
+    wrist = refine(np.where(rim['joint'] == joint, rim['weight'], 0).sum(axis=1))
+    w = cut.parts[-1]['weight'].reshape(len(p)-1, 41, 4)
+    blend = np.rint(wrist*(1.-_smooth(0., .044, distance[1:])))
+    near = distance[1:] < .044
+    w[..., 2][near] = 255-blend[near]
+    w[..., 3][near] = blend[near]
+
+
 def _sleeve(cut, style, side, skin=False):
     north = style == 'north'
-    u, q = np.meshgrid(np.linspace(0., 1., 37), np.linspace(0., 1., 35 if skin or north else 61))
+    u, q = np.meshgrid(np.linspace(0., 1., 41 if skin else 37), np.linspace(0., 1., 35 if skin or north else 61))
     theta = (2*u-1.)*np.pi+side*np.pi*.5
     sn, cs = np.sin(theta), np.cos(theta)
     if skin:
         # Forearm tapers at the wrist, broadens below the elbow and
         # narrows at the joint. It ends under the rolled cotton hem.
         y, cx, cz, rx, rz = _profile(q, [
-            (0., .817, .182, .016, .024, .037), (.10, .857, .185, .015, .025, .034),
-            (.24, .925, .192, .010, .032, .042), (.43, 1.015, .195, .004, .042, .051),
+            (0., .868, .185, .015, .024, .028), (.055, .891, .187, .013, .027, .032),
+            (.16, .930, .191, .010, .032, .039), (.39, 1.015, .195, .004, .042, .051),
             (.55, 1.071, .195, -.002, .043, .049), (.64, 1.108, .195, -.011, .036, .044),
             (.72, 1.145, .195, -.008, .041, .049), (.90, 1.229, .194, -.005, .047, .057),
             (1., 1.274, .192, -.008, .046, .054)])
         bump = .0026*np.cos(3*theta+2.*q)*np.sin(q*np.pi)
         bump += .004*_bell(q-.62, .046)*np.maximum(-cs, 0.)
-        roughness = 133
     else:
         start = 1.212 if north else .809
         y = start+(1.483-start)*q
@@ -214,6 +276,10 @@ def _sleeve(cut, style, side, skin=False):
             bump += .004*_bell(q-.064, .024)
             if style == 'plaid':
                 bump += .008*cuff
+                # Ease the padded inner elbow without shifting the outer silhouette.
+                inset = .016*_smooth(.83, .925, y)*(1.-_smooth(1.145, 1.30, y))
+                cx += .5*inset
+                rx -= .5*inset
             for height, amp, slope in ((.91, .0046, -.025), (.974, .0035, .032),
                                       (1.073, .005, -.026), (1.118, .005, .031),
                                       (1.177, .004, .035), (1.31, .0036, -.044)):
@@ -221,7 +287,10 @@ def _sleeve(cut, style, side, skin=False):
                 bump += amp*(_bell(d, .014)-.55*_bell(d-.019, .015))*cuff
             roughness = 155 if style == 'sport' else 193
     p = np.stack((side*cx+(rx+bump)*sn, y, cz+(rz+bump)*cs), axis=-1)
-    cut.panel(p, _ARM if skin else _SLEEVE, roughness, side)
+    if skin:
+        _forearm(cut, p, side)
+    else:
+        cut.panel(p, _SLEEVE, roughness, side)
 
 
 def _polar_print():

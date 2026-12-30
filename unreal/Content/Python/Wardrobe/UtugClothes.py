@@ -136,6 +136,9 @@ def _torso(phi, h, style, lift=0):
     fold += np.sin(pull)*3*np.abs(s)**3*np.exp(-((h-1260)/123)**2)
     radial = fold+loose+lift
     x = s*(width+radial)
+    if style == 'school':
+        # Shape the side seam under the knitted sleeve, clear of the placket.
+        x -= 15*s**5*(1-_ease(1140, 1310, h))
     y = h-65*front**3*_ease(1380, 1520, h)+bias*.44*waist
     z = (back+chest)*.5+f*((chest-back)*.5+radial)
     return np.stack(np.broadcast_arrays(x, y, z), axis=-1)
@@ -159,6 +162,11 @@ def _arms(cut, style, side):
             wrinkle = 3.6*tension*np.sin(h*.165+2.8*f+side*s)
             wrinkle += (2.1*np.sin(phi*6+.021*h)+2.2*np.cos(3*phi-.085*h))*(1-_ease(1390, 1475, h))
             rim = rim+wrinkle
+            if school:
+                # Compress the inside of the sleeve at the crook of the arm.
+                inset = 17*_ease(840, 930, h)*(1-_ease(1145, 1300, h))
+                x += .5*inset
+                rx -= .5*inset
         else:
             rx = _profile(h, [(818, 14), (836, 20.5), (858, 24), (909, 31), (1010, 40),
                               (1060, 41), (1100, 37), (1140, 41), (1230, 47), (1290, 45)])
@@ -171,7 +179,7 @@ def _arms(cut, style, side):
     if not school:
         phi, h = _grid(820, 1270, 48, 48)
         cut.panel(tube(phi, h, False), 'skin', 139, arm=True)
-    hem = {'teal': 1211, 'wine': 1185, 'school': 830}[style]
+    hem = {'teal': 1211, 'wine': 1200, 'school': 830}[style]
     phi, h = _grid(hem, 1475, 71 if school else 37, 56)
     cut.panel(tube(phi, h, True), 'sleeve', 215, arm=True)
     phi, h = _grid(hem-3, hem+(49 if school else 16), 12, 56)
