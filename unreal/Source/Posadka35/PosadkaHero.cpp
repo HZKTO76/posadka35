@@ -6,6 +6,7 @@
 #include "PosadkaFirstPose.h"
 #include "PosadkaCafePose.h"
 #include "PosadkaGatePose.h"
+#include "PosadkaRowPose.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
@@ -387,6 +388,13 @@ void UPosadkaHero::SpotterTake(const PosadkaSpotter::Cue& Shot)
     UpdatePose(0,2.f,false,&Shot);
 }
 
+void UPosadkaHero::RowTake(const PosadkaRow::Take& Shot)
+{
+    if (!Ready() || TakeOutfit==INDEX_NONE || Pose->bSeated || Pose->bRecording ||
+        Pose->bEncore || Pose->Latch>=0.f || Pose->Weight>0.f) return;
+    UpdatePose(0,2.f,false,nullptr,&Shot);
+}
+
 // Only the two on-foot components owned by the memory enter this path.
 // The live pilot, walker and passenger keep their own clocks.
 bool UPosadkaHero::ForEncore()
@@ -433,7 +441,7 @@ void UPosadkaHero::RecordTake(float Seconds,float Hold)
     UpdatePose(0,2.f,false);
 }
 
-void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide)
+void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide,const PosadkaRow::Take* Row)
 {
     auto& S=*Pose;
     S.LastVertical=Vertical;
@@ -451,14 +459,17 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const bool bDirected=Guide || S.bRecording;
-    const auto Face=Guide ? PosadkaSpotter::Face(*Guide,bPartner):
+    const bool bDirected=Row || Guide || S.bRecording;
+    const auto Face=Row ? PosadkaRow::Face(*Row,bPartner):
+        Guide ? PosadkaSpotter::Face(*Guide,bPartner):
         S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
         S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=Guide
+    const float Blink=Row
+        ? PosadkaRow::Pose(*Row,bPartner,S.Data->Clips,Avatar,Matrices)
+        : Guide
         ? PosadkaSpotter::Pose(*Guide,bPartner,S.Data->Clips,Avatar,Matrices)
         : S.Meeting.Open
         ? PosadkaGate::Pose(S.Meeting,bPartner,S.Data->Clips,Avatar,Matrices)
@@ -504,6 +515,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
             const PosadkaPassenger::Mount Support(S.Grip);
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
+        }
+        else if (Row)
+        {
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    PosadkaRow::Grip(*Row,bPartner,Matrices,V,P,&N,&Tangent);
+                });
         }
         else if (S.Meeting.Open)
         {

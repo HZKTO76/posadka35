@@ -6,6 +6,7 @@
 #include "PosadkaCafePose.h"
 #include "PosadkaGatePose.h"
 #include "PosadkaSpotterPose.h"
+#include "PosadkaRowPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
@@ -132,10 +133,11 @@ struct UPosadkaHero
     bool RebuildAvatar(bool);
     bool Photograph(bool,const PosadkaPassenger::Frame&,float,const PosadkaFace::Cue* =nullptr);
     void ForRecording(bool,int32);
+    void RowTake(const PosadkaRow::Take&);
     void SpotterTake(const PosadkaSpotter::Cue&);
     void GateTake(const PosadkaGate::Take&);
     void Drive(float,float,const PosadkaFace::Cue* =nullptr);
-    void UpdatePose(float,float,bool,const PosadkaSpotter::Cue* =nullptr);
+    void UpdatePose(float,float,bool,const PosadkaSpotter::Cue* =nullptr,const PosadkaRow::Take* =nullptr);
 };
 #include "Hero.inl"
 
@@ -467,6 +469,35 @@ void SpotterActor(const TSharedPtr<FHeroData>& Data,bool Utug)
     Cue={};
     Send();
     assert(BodyMesh.P==Easy);
+    // Switch to the same actor's concert. Check the upload of the gripping
+    // fingers against the exported mesh, including a rewind after refusal.
+    int Frames=0;
+    for (const PosadkaRow::Take& Shot: {PosadkaRow::Take{1,false,false,false,1.55},
+         {1,false,true,false,7.27},{1,false,true,false,8.90},{3,false,true,false,8.90},
+         {1,true,false,false,8.90},{1,false,false,true,0.}})
+    {
+        Actor.RowTake(Shot);
+        ++Frames;
+        assert(Actor.HasRole(Utug) && !S.bRecording && S.Seconds==Clock);
+        const auto Expression=PosadkaRow::Face(Shot,Utug);
+        float Bones[27*12]{};
+        const auto Blink=PosadkaRow::Pose(Shot,Utug,Data->Clips,Avatar,Bones);
+        assert(S.Previous==Expression && S.Closed==Expression.Lids(Blink));
+        assert(BodyMesh.Updates==Samples+Frames && Actor.Main.Parts[Face].Updates==Samples+Frames);
+        const auto Vector=[](Vec V){return FVector{V.X,V.Y,V.Z};};
+        int Curled=0;
+        Skin(BodyPart,Bones,0,[&](size_t I,Vec P,Vec N,Vec Tangent)
+        {
+            const Vec Raw=P;
+            PosadkaRow::Grip(Shot,Utug,Bones,BodyPart.Rest[I],P,&N,&Tangent);
+            if ((Raw+P*(-1)).Size2()>.01f) ++Curled;
+            assert(BodyMesh.P[I]==Vector(P));
+        });
+        if (Shot.T==7.27) assert(Curled>100);
+        Skin(Avatar.Parts[Eyes],Bones,0,[&](size_t I,Vec P,Vec,Vec){assert(EyesMesh.P[I]==Vector(P));});
+    }
+    std::fprintf(stderr,"front actor=%s slot=%d vertices=%zu samples=%d\n",
+        Utug ? "Utug":"Tsarev",S.Outfit,BodyMesh.P.size(),Frames);
     // Directing neither enables recording nor changes the persistent idle
     // clock. The next undirected tick must restore the original pose.
     Actor.UpdatePose(0,2.f,false);
@@ -474,6 +505,7 @@ void SpotterActor(const TSharedPtr<FHeroData>& Data,bool Utug)
     Actor.GateTake({true,false,false,true,4.65});
     const int Before=BodyMesh.Updates;
     Actor.SpotterTake(Cue);
+    Actor.RowTake({});
     assert(BodyMesh.Updates==Before && S.Meeting.Open);
     std::fprintf(stderr,"spotter actor=%s slot=%d vertices=%zu samples=%d\n",
         Utug ? "Utug":"Tsarev",S.Outfit,BodyMesh.P.size(),Samples);
