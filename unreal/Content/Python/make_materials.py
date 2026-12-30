@@ -806,6 +806,18 @@ float travelCM = floorCM-FlangeCM;
         float shortStroke = min(.75*gap,.45*(travelCM-.3))*loadTread*folded*profile*taper;
         stroke = lerp(shortStroke,stroke,smoothstep(.9,2.9,travelCM));
     }
+    // With strong camber the hub can be clear while one shoulder still
+    // crosses the road. Measure that wall after seating, in world cm.
+    // Spread the lift across the fold to avoid shearing the MT bevels.
+    float yCM = LocalCM.y+result.y;
+    // Use one tilt weight for the whole bank so adjacent MT blocks
+    // and the thin layers behind them load together.
+    float bankLoad = smoothstep(.85,1.25,-10.23*road.N.y*sign(yCM));
+    float overlapCM = -(road.Height+dot(road.N,LocalCM+result))-radial*stroke;
+    float rimGuard = smoothstep(.30,.60,radius-FlangeCM)*smoothstep(6.,9.,abs(yCM));
+    float crush = 1.-smoothstep(.9,2.9,travelCM);
+    float liftCM = .22*min(.45,max(0.,overlapCM))*smoothstep(0.,.15,overlapCM);
+    stroke += liftCM*crush*bankLoad*rimGuard*loadTread/max(.5,radial);
     result.xz -= contactDown*stroke;
 }
 // CPD 30/31 point towards the pinch in rotating tyre space, in local cm.
