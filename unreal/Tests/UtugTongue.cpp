@@ -87,8 +87,18 @@ int main(int argc,char** argv)
     assert(file && model.Load(bytes.data(),bytes.size()) && PosadkaUtug::IsWitness(model));
     auto& part=model.Parts[Teeth];
     const auto raw=part;
+    assert(PosadkaOral::OriginalTongue(part));
+    // Same buffer counts with a different triangle order or landmark.
+    // A refused bake must not leave either arch partially shifted.
+    std::swap(part.Index.front(),part.Index.back());
+    assert(!PosadkaOral::Fit(model,true));
+    assert(!std::memcmp(part.Rest.data(),raw.Rest.data(),part.Rest.size()*sizeof(Vertex)));
+    part=raw;
+    part.Rest[4712].P.Z-=.002f;
+    assert(!PosadkaOral::Fit(model,true) && part.Rest.front().P.Z==raw.Rest.front().P.Z);
+    part=raw;
     assert(PosadkaOral::Fit(model,true));
-    assert(!PosadkaOral::Tongue(part) && part.Index==raw.Index);
+    assert(!PosadkaOral::OriginalTongue(part) && part.Index==raw.Index);
     for (size_t i=4712;i<4976;++i)
     {
         const auto& v=part.Rest.at(i);

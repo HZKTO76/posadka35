@@ -64,6 +64,8 @@ void check(const char* path,bool utug)
         CHECK(area>.5f && orthogonal<.001f && !added && after.empty());
         if (!smile && !tension)
             CHECK(std::abs(rise(1470))<1.f && std::abs(rise(10670))<1.f);
+        if (utug && !smile && !tension)
+            CHECK(rise(1470)<0 && rise(10670)<0);
         if (utug && !smile && tension==1)
             CHECK(rise(1470)<-1.5f && rise(10670)<-1.5f);
         if (utug && smile==1 && !tension)

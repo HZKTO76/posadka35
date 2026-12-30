@@ -2,6 +2,7 @@
 #include "../Source/Posadka35/PosadkaRoadFace.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaExpression.h"
+#include "../Source/Posadka35/PosadkaPhoneTake.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -36,6 +37,12 @@ static Trace Run(Trial Test,int Hz,bool Wet,std::ostream* Poses=nullptr)
     RoadFace Response;
     Trace Shared{};
     Frame Peak{};
+    PosadkaStory::Campaign Story;
+    Story.Place=PosadkaStory::Stop::Station;
+    Story.Mode=PosadkaStory::Phase::Travel;
+    PosadkaStory::PhoneTake Take;
+    int Draws=0,Extra=0;
+    Cue Screen;
     int First[4]={-1,-1,-1,-1};
     for (int I=0;I<=360;++I)
     {
@@ -77,9 +84,23 @@ static Trace Run(Trial Test,int Hz,bool Wet,std::ostream* Poses=nullptr)
                       <<Face.Tension<<','<<Face.Brow<<','<<Face.Squint<<'\n';
             }
         }
+        // Sample the actual idle timer. Only bypass it for the blink.
+        const bool Regular=Take.Tick(Story,1.f/float(Hz),0,0);
+        if (Regular || Response.Reflex())
+        {
+            Screen=Faces[3];
+            ++Draws;
+            if (!Regular) ++Extra;
+        }
+        // Utug in the passenger seat reaches full closure at 72+66 ms,
+        // between steps 16 and 17. All three rates sample step 20.
+        if (Test==Trial::Crash && I>=77 && I<=80) assert(Screen.Squint==1.f);
+        if (Test==Trial::Crash && I==76) assert(Screen.Squint>.95f && Screen.Squint<1.f);
         if (I%4==0) Shared[I/4]=Faces;
     }
-    assert(!Response.Active() && Shared.back()==Frame{});
+    assert(!Response.Active() && Shared.back()==Frame{} && Screen==Cue{});
+    assert(Draws-Extra<=73 && Draws-Extra>=72);
+    assert(Extra<=(Test>=Trial::Spikes ? (Hz*28+99)/100:0));
     if (Test>=Trial::Brake) assert(Peak[0].Tension>.01f && Peak[3].Tension>.01f);
     if (Test>=Trial::Spikes)
     {
@@ -88,9 +109,9 @@ static Trace Run(Trial Test,int Hz,bool Wet,std::ostream* Poses=nullptr)
         assert(Peak[0].Squint==(Test==Trial::Crash ? 1.f:.53f));
         if (Test==Trial::Spikes) assert(Shared[23][0].Squint<.2f); // no second blink
     }
-    std::printf("%s,%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f\n",
+    std::printf("%s,%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%d,%d\n",
         Names[int(Test)],int(Wet),Hz,First[0],First[1],First[2],First[3],
-        Peak[0].Squint,Peak[0].Tension,Peak[3].Tension,D.Vx);
+        Peak[0].Squint,Peak[0].Tension,Peak[3].Tension,D.Vx,Draws,Extra);
     return Shared;
 }
 
@@ -105,7 +126,7 @@ int main(int argc,char** argv)
         return 0;
     }
     if (argc!=1) return 2;
-    std::puts("trial,wet,hz,driver_ts_tick,driver_ut_tick,partner_ts_tick,partner_ut_tick,driver_ts_blink,driver_ts_tension,partner_ut_tension,end_vx");
+    std::puts("trial,wet,hz,driver_ts_tick,driver_ut_tick,partner_ts_tick,partner_ut_tick,driver_ts_blink,driver_ts_tension,partner_ut_tension,end_vx,partner_updates,extra_updates");
     for (bool Wet:{false,true})
     for (int I=0;I<=int(Trial::Crash);++I)
     {

@@ -88,7 +88,7 @@ class Patch
         // из UtugPortrait.lip_seal, затем плавно гасим подъём в щеке.
         const float D=std::clamp(A-29.f,0.f,7.f);
         const float X=std::min(A,29.f)+D*(1.f-D/14.f);
-        return (.0065f*X+.032f*Side)*X*Mask;
+        return (.00755f*X+.032f*Side)*X*Mask;
     }
     Field Sample(Vec P,bool Strain) const
     {
@@ -156,8 +156,8 @@ public:
             V.P.Y=D.P.Y+D.Cheer.Lift*S+D.Strain.Lift*Tension;
             const auto G=D.Cheer.Gradient*S+D.Strain.Gradient*Tension;
             // Якобиан сдвига J для касательной, J^(-T) для нормали.
-            // Подъём до 4,54 мм и спад до 10,26 мм при ширине переходов
-            // 32 и 61 мм удерживают det J = 1 + G.Y выше 0,74.
+            // Подъём до 4,54 мм и спад до 11,37 мм при ширине переходов
+            // 32 и 61 мм удерживают det J = 1 + G.Y выше 0,71.
             V.N=G.Size2()==0 ? D.N:(D.N+G*(-D.N.Y/(1.f+G.Y))).Unit();
             V.T=G.Size2()==0 ? D.T:(D.T+Vec{0,G.Dot(D.T),0}).Unit();
         }

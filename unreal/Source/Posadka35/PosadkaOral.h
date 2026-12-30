@@ -116,6 +116,7 @@ inline bool Fit(PosadkaRig::Model& Actor,bool Witness)
     // Reject a different bake or a second fit before touching either layer.
     if (std::abs(Teeth.Rest[0].P.Z-(Witness ? .15227f:.148077f))>.0001f ||
         (!Witness && std::abs(Face.Rest[2254].P.Z-.157263f)>.0001f)) return false;
+    if (Witness && !OriginalTongue(Teeth)) return false;
     if (!Witness) Seal(Face);
     // Keep the posterior anchor of the gum shell. At the front shift the
     // complete incisors behind the lining without flattening their relief.
@@ -131,7 +132,8 @@ inline bool Fit(PosadkaRig::Model& Actor,bool Witness)
         V.N=(V.N+Vec{0,0,-D.Dot(V.N)/(1+D.Z)}).Unit();
         V.T=(V.T+D*V.T.Z).Unit();
     }
-    return !Witness || Tongue(Teeth);
+    if (Witness) SeatTongue(Teeth);
+    return true;
 }
 
 // The lower incisors and molars move as units. The gum sheet bridges

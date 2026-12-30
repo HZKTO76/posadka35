@@ -1,22 +1,28 @@
-// Только P35H Утюга. Зубные дуги и язык уже смещены внутрь рта в Fit.
+// Только P35H Утюга. Проверяем исходные опоры до смещения зубных дуг.
 #pragma once
 #include "PosadkaRig.h"
 
 namespace PosadkaOral
 {
-inline bool Tongue(PosadkaRig::Section& Teeth)
+inline bool OriginalTongue(const PosadkaRig::Section& Teeth)
 {
     constexpr size_t First=4712,End=4976;
     constexpr size_t Arch=7120*3,Last=Arch+448*3;
     if (Teeth.Rest.size()!=End || Teeth.Index.size()!=Last) return false;
     // Точки кончика и корня также исключают повторное применение.
     const auto Tip=Teeth.Rest[First].P,Root=Teeth.Rest.back().P;
-    if (std::abs(Tip.Y-1.59039f)>.0001f || std::abs(Tip.Z-.14454f)>.0001f ||
+    if (std::abs(Tip.Y-1.59039f)>.0001f || std::abs(Tip.Z-.14894f)>.0001f ||
         std::abs(Root.X-.00530f)>.0001f || std::abs(Root.Z-.08756f)>.0001f) return false;
     for (size_t I=0;I<Last;++I)
         if ((Teeth.Index[I]>=int(First))!=(I>=Arch)) return false;
 
-    for (size_t I=First;I<End;++I)
+    return true;
+}
+
+// Fit уже сместил дуги и язык внутрь рта.
+inline void SeatTongue(PosadkaRig::Section& Teeth)
+{
+    for (size_t I=4712;I<4976;++I)
     {
         auto& V=Teeth.Rest[I];
         auto& P=V.P;
@@ -37,6 +43,5 @@ inline bool Tongue(PosadkaRig::Section& Teeth)
         V.N=PosadkaRig::Vec{N.X/Width,N.Y,(N.Z-Side*N.X/Width-Up*N.Y)/Depth}.Unit();
         V.T=PosadkaRig::Vec{Width*T.X+Side*T.Z,T.Y+Up*T.Z,Depth*T.Z}.Unit();
     }
-    return true;
 }
 }
