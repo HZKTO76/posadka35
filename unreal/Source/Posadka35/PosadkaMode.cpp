@@ -2267,10 +2267,30 @@ void APosadkaMode::CheckWorld()
         Error=TEXT("Ошибка выхода из машины, камеры или позы Царёва");
         return;
     }
-    if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")) && !CheckStoryPair())
+    if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")))
     {
-        Error=TEXT("Ошибка передачи управления между Царёвым и Утюгом");
-        return;
+        // Win64 smoke also runs with -nosound. Read from the mounted package
+        // and check actual decoded stereo without requiring an audio device.
+        LoadStoryMaster();
+        int16 MusicCheck[1024]{};
+        StoryMaster.OnTheBet(MusicCheck,512,9.54);
+        int32 LeftPeak=0,RightPeak=0;
+        for (int32 J=0;J<512;++J)
+        {
+            LeftPeak=FMath::Max(LeftPeak,FMath::Abs(int32(MusicCheck[2*J])));
+            RightPeak=FMath::Max(RightPeak,FMath::Abs(int32(MusicCheck[2*J+1])));
+        }
+        if (LeftPeak<500 || RightPeak<500)
+        {
+            Error=TEXT("Не читается стереозапись YA TSAREV из PosadkaStory/Music");
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("POSADKA_STORY_MUSIC_OK left=%d right=%d"),LeftPeak,RightPeak);
+        if (!CheckStoryPair())
+        {
+            Error=TEXT("Ошибка передачи управления между Царёвым и Утюгом");
+            return;
+        }
     }
     Workshop();
     if (!Error.IsEmpty()) return;

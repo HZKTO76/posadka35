@@ -186,6 +186,16 @@ void VerifyMusic(PosadkaSound::Master& Master,const std::filesystem::path& Sourc
     Data[3000]^=1;
     assert(Master.Load(Data.data(),int(Data.size())) && Master.Ready());
 
+    // The same two-channel probe used by -PosadkaSmoke -PosadkaStory.
+    int16_t Check[1024]{};
+    Master.OnTheBet(Check,512,9.54);
+    for (int Side:{0,1})
+    {
+        int High=0;
+        for (int J=0;J<512;++J) High=std::max(High,std::abs(int(Check[2*J+Side])));
+        assert(High>=500);
+        std::fprintf(stderr,"YA TSAREV channel %d peak %d\n",Side,High);
+    }
     CheckFinale(Master);
     // Номер отсчёта задаётся с начала сцены. Дубль после R должен совпадать
     // при любой длине пакета, в том числе по обе стороны сигнала REC.
