@@ -15,6 +15,7 @@
 #include "PosadkaBeatDrive.h"
 #include "PosadkaBeatSound.h"
 #include "PosadkaSmokeSound.h"
+#include "PosadkaWardSound.h"
 #include <deque>
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
@@ -99,13 +100,16 @@ struct UGameplayStatics
     static UAudioComponent* CreateSound2D(APosadkaMode*,USoundWaveProcedural* Wave)
     {
         assert(Wave && Wave->NumChannels==2);
-        Stream=std::move(*Wave);
+        Device.SetSound(Wave);
+        Stream=*Wave;
         Device.bIsUISound=true;
         return Muted ? nullptr:&Device;
     }
 };
 struct APosadkaMode
 {
+    USoundWaveProcedural* WardReel=nullptr;
+    void WardSound(bool,bool);
     UAudioComponent* SmokeFire=nullptr;
     USoundWaveProcedural* SmokeLoop=nullptr;
     TWeakObjectPtr<UAudioComponent> SmokeAlert;
@@ -152,6 +156,52 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckWardAudio()
+{
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;
+    M.WardSound(true,false);
+    assert(!M.WardReel);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.WardSound(true,false);
+    UGameplayStatics::Paused=false;
+    UGameplayStatics::Muted=true;
+    M.WardSound(true,false);
+    UGameplayStatics::Muted=false;
+    assert(!M.WardReel && Device.Starts==Before);
+    M.WardSound(true,false);
+    auto* Cancel=M.WardReel;
+    assert(Cancel && Device.Wave==Cancel && Cancel->Queued.size()==480000);
+    M.StopRowSound();
+    M.WardSound(false,true);
+    assert(!M.WardReel && !Device.Playing && Cancel->Queued.size()==480000);
+    for (const bool Hit:{false,true})
+    {
+        const auto Reference=PosadkaWard::Sound(Hit);
+        for (const int Hz:{30,60,120,0})
+        {
+            M.WardSound(true,false);
+            auto* Wave=M.WardReel;
+            assert(Wave && Wave!=Cancel && Wave==Device.Wave && !Device.bIsUISound && Device.Playing);
+            assert(Wave->Queued.size()==480000 && std::abs(Device.Duration-7.08f)<.0001f);
+            assert(std::equal(Wave->Queued.begin(),Wave->Queued.end(),Reference.begin()));
+            // На неравномерном шаге допускаем до 100 мс между кадрами.
+            constexpr int Jitter[]={800,3200,2496,1472,9600};
+            for (int I=0;Wave->Read<460800;++I) Wave->Read+=Hz ? 96000/Hz:Jitter[I%5];
+            assert(Wave->GetAvailableAudioByteCount()>=19200);
+            const int32 Remaining=Wave->GetAvailableAudioByteCount();
+            M.WardSound(false,Hit);
+            M.WardSound(false,!Hit);
+            assert(!M.WardReel && Device.Playing && Device.Wave==Wave && Wave->Queued==Reference);
+            assert(Wave->GetAvailableAudioByteCount()==Remaining+384000);
+            M.StopRowSound();
+        }
+    }
+    assert(Device.Starts==Before+9 && Device.Stops==Device.Starts);
+}
 
 // Точка пожара постоянна, кашель и стук следуют за соседкой. Истечение
 // очереди моделируется по числу реально потреблённых моносэмплов.
@@ -382,5 +432,6 @@ int main()
     M.StopRowSound();
     assert(Device.Starts==Device.Stops && Device.Stops==43);
     CheckSmokeAudio();
+    CheckWardAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

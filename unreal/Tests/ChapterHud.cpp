@@ -12,6 +12,7 @@
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
+#include "PosadkaWard.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -73,6 +74,7 @@ struct APosadkaMode
 {
     PosadkaBeat::Drive BeatRide;
     PosadkaSmoke::Yard AshYard;
+    PosadkaWard::Rescue WardRun;
     PosadkaRiver::Visit River;
     PosadkaRow::Visit RowScene;
     PosadkaBox::Run BoxRun;
@@ -121,6 +123,7 @@ struct APosadkaHud
     void RiverDirection(const APosadkaMode&,float);
     void BeatDirection(const APosadkaMode&,float);
     void AshDirection(const APosadkaMode&,float);
+    void WardDirection(const APosadkaMode&,float);
     void DrawRow(const APosadkaMode&,float,float);
     void RowDirection(const APosadkaMode&,float);
     void DrawBoxMenu(const APosadkaMode&,float,float);
@@ -379,6 +382,7 @@ void CafeChecks(int Width,int Height)
 #include "RiverPanel.inl"
 #include "BeatPanels.inl"
 #include "SmokePanels.inl"
+#include "WardPanels.inl"
 
 int main(int argc,char** argv)
 {
@@ -393,6 +397,7 @@ int main(int argc,char** argv)
         RowChecks(w,h);
         BeatPanels(w,h);
         SmokePanels(w,h);
+        WardPanels(w,h);
         RiverPanels(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;

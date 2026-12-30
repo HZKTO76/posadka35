@@ -39,6 +39,8 @@ FString DuoHint(const APosadkaMode& Mode)
         return TEXT("До встречи у ворот");
     if (Mode.bChapters && Mode.Chapters.Book.Page>=19 && Mode.Chapters.Book.Page<=21)
         return Mode.ChapterRole() ? TEXT("Царёв в больнице"):TEXT("Передай руль Утюгу");
+    if (Mode.bChapters && Mode.WardRun.Ready && Mode.Chapters.Book.Page>21)
+        return TEXT("Утюг у приёмного покоя");
     if (Mode.bChapters && Mode.BoxRun.Running()) return TEXT("Напарник у съезда");
     if (IsValid(Mode.Walker))
     {
@@ -437,6 +439,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==21) WardDirection(*Mode,Top);
             else if (PosadkaSmoke::Page(Mode->Chapters.Book.Page)) AshDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==18) BeatDirection(*Mode,Top);
             else if (PosadkaRiver::Page(Mode->Chapters.Book.Page)) RiverDirection(*Mode,Top);
@@ -658,7 +661,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Chapters.Book.Page==21 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -675,7 +678,8 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         };
         const auto N=Mode.Chapters.Book.Page;
         if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
-        if (PosadkaSmoke::Page(N))
+        if (N==21) Stop(PosadkaWard::PullOver,TEXT("Приёмный"),false);
+        else if (PosadkaSmoke::Page(N))
         {
             const bool Escort=Mode.AshYard.Now==PosadkaSmoke::Step::Lead;
             Stop(Escort ? PosadkaSmoke::Outside:PosadkaSmoke::PullIn,Escort ? TEXT("Выход"):TEXT("У дома"),false);

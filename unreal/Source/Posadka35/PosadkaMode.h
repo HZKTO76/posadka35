@@ -39,6 +39,7 @@
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
+#include "PosadkaWard.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -194,6 +195,15 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaWard::Rescue WardRun;
+    bool TickWard(float Dt);
+    void WardSound(bool Start,bool Caught);
+    UPROPERTY(Transient) USoundWaveProcedural* WardReel=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* WardBase=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* WardPatient=nullptr;
+    bool bWardAnimated=false;
+    bool PlacePatient();
+    void UpdateWardWorld();
     PosadkaSmoke::Yard AshYard;
     bool TickSmoke(float Dt);
     void UpdateSmokeWorld(float Dt);

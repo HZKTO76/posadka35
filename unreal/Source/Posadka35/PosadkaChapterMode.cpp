@@ -97,7 +97,15 @@ bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
     // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
-    if (Page>=19 && Page<=21 && Driver->WasInputKeyJustPressed(EKeys::Tab)) return ChapterRole();
+    // Пока раненый ещё виден на каталке, нельзя посадить его копию за руль.
+    if (Page>21 && WardRun.Ready && Driver->WasInputKeyJustPressed(EKeys::Tab)) return true;
+    if (Page>=19 && Page<=21 && Driver->WasInputKeyJustPressed(EKeys::Tab)
+        && !(Page==21 && WardRun.Open() && ChapterRole())) return ChapterRole();
+    if (Page==21 && !Chapters.Open)
+    {
+        const bool Used=TickWard(Dt);
+        if (Used || Walker || !Driver->WasInputKeyJustPressed(EKeys::I)) return Used;
+    }
     if (PosadkaSmoke::Page(Page) && !Chapters.Open)
     {
         const bool Used=TickSmoke(Dt);
@@ -216,6 +224,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==21) WardRun={};
         if (PosadkaSmoke::Page(Before)) AshYard={};
         if (Before==18) BeatRide={};
         if (PosadkaRiver::Page(Before)) River.Start(PosadkaRiver::Beat::Street);

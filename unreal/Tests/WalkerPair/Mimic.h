@@ -197,8 +197,9 @@ struct ACharacter : APawn
     void Destroy(){assert(Alive); Alive=false; EndPlay(EEndPlayReason::Destroyed);}
 };
 class APosadkaWalker;
-struct APosadkaMode
+class APosadkaMode
 {
+public:
     APosadkaWalker *Walker,*Companion;
     APosadkaCar* Car;
     APlayerController* Driver;

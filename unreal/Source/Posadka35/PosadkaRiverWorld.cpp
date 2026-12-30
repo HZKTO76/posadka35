@@ -1,6 +1,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaWalker.h"
+#include "PosadkaHero.h"
 #include "PosadkaRiverProps.h"
 #include "PosadkaStranded.h"
 #include "PosadkaGurney.h"
@@ -35,6 +36,10 @@ void RiverBlock(USceneComponent* Root,FVector Middle,FVector Half)
 void APosadkaMode::ClearRiver()
 {
     RemoveRiverActor(ClinicCart);
+    WardBase=nullptr;
+    WardPatient=nullptr;
+    bWardAnimated=false;
+    WardRun={};
     RemoveRiverActor(StrandedBus);
     RemoveRiverActor(RiverStore);
     RemoveRiverActor(RiverPier);
@@ -111,18 +116,41 @@ void APosadkaMode::UpdateRiverWorld()
     };
     const auto& Ward=PosadkaBeat::Cot;
     const double NearWard=std::min(Ward.Range(X,Y),Ward.Range(P,Q));
-    if (NearWard>110.) RemoveRiverActor(ClinicCart);
-    if (N==18 && NearWard<80. && !IsValid(ClinicCart) && Place(ClinicCart,Ward,-21.5,false,true))
+    // Старый слот может открыться за Царёва. Не создавать второго,
+    // пока водитель сам не передаст управление Утюгу.
+    const bool Patient=N==21 && ChapterRole();
+    if ((N==21 && !Patient) || NearWard>110. || (N==18 && WardBase) || (N==21 && IsValid(ClinicCart) &&
+        (!IsValid(WardBase) || !IsValid(WardPatient) || !WardPatient->HasRole(false))))
+    {
+        RemoveRiverActor(ClinicCart);
+        WardBase=nullptr;
+        WardPatient=nullptr;
+        bWardAnimated=false;
+        WardRun.Ready=WardRun.AtGrip=WardRun.Ground=false;
+    }
+    if ((N==18 || Patient) && NearWard<80. && !IsValid(ClinicCart) && Place(ClinicCart,Ward,-21.5,false,true))
     {
         auto* Root=ClinicCart->GetRootComponent();
-        auto* Bed=PosadkaStory::MakeProp(Root,PosadkaBeat::Gurney(),nullptr);
+        auto* Bed=PosadkaStory::MakeProp(Root,PosadkaBeat::Gurney(N!=21),nullptr);
         if (!IsValid(Bed)) RemoveRiverActor(ClinicCart);
         else
         {
             Bed->SetVisibility(true);
-            RiverBlock(Root,FVector(0,0,53),FVector(47,112,53));
+            if (N==21)
+            {
+                WardBase=Bed;
+                if (PlacePatient()) RiverBlock(Bed,FVector(0,0,53),FVector(47,112,53));
+                else
+                {
+                    RemoveRiverActor(ClinicCart);
+                    WardBase=nullptr;
+                    WardPatient=nullptr;
+                }
+            }
+            else RiverBlock(Root,FVector(0,0,53),FVector(47,112,53));
         }
     }
+    if (N==21 || WardBase) UpdateWardWorld();
     if (N==15 && NearBus<145. && !IsValid(StrandedBus) && Place(StrandedBus,Bus,-234.,true))
     {
         auto* Root=StrandedBus->GetRootComponent();
