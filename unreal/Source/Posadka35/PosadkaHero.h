@@ -6,6 +6,7 @@
 #include "PosadkaHero.generated.h"
 namespace PosadkaCafe { struct Take; }
 namespace PosadkaGate { struct Take; }
+namespace PosadkaSpotter { struct Cue; }
 namespace PosadkaReunion { struct Moment; }
 
 class UProceduralMeshComponent;
@@ -33,6 +34,7 @@ public:
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds,const PosadkaFace::Cue* Line=nullptr);
     void Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line=nullptr);
     void ForRecording(bool bUtug,int32 Slot);
+    void SpotterTake(const PosadkaSpotter::Cue& Shot);
     bool ForEncore();
     void RecordTake(float Seconds,float Hold);
     void GateTake(const PosadkaGate::Take& Shot);
@@ -43,7 +45,7 @@ protected:
 
 private:
     bool RebuildAvatar(bool bRequested);
-    void UpdatePose(float Vertical,float Steer,bool bCreate);
+    void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* EncoreBand = nullptr;

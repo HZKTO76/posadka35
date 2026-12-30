@@ -5,6 +5,7 @@
 #include "PosadkaFirstPose.h"
 #include "PosadkaCafePose.h"
 #include "PosadkaGatePose.h"
+#include "PosadkaSpotterPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
@@ -131,9 +132,10 @@ struct UPosadkaHero
     bool RebuildAvatar(bool);
     bool Photograph(bool,const PosadkaPassenger::Frame&,float,const PosadkaFace::Cue* =nullptr);
     void ForRecording(bool,int32);
+    void SpotterTake(const PosadkaSpotter::Cue&);
     void GateTake(const PosadkaGate::Take&);
     void Drive(float,float,const PosadkaFace::Cue* =nullptr);
-    void UpdatePose(float,float,bool);
+    void UpdatePose(float,float,bool,const PosadkaSpotter::Cue* =nullptr);
 };
 #include "Hero.inl"
 
@@ -146,6 +148,7 @@ std::vector<uint8_t> Read(const char* Name)
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
 void GateActor(const TSharedPtr<FHeroData>&,bool);
+void SpotterActor(const TSharedPtr<FHeroData>&,bool);
 int main(int argc,char** argv)
 {
     assert(argc==4 || argc==5);
@@ -166,6 +169,7 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) Check(Data,U);
     Dialogue(Data);
     for (bool U:{false,true}) GateActor(Data,U);
+    for (bool U:{false,true}) SpotterActor(Data,U);
 }
 // Share one cached actor between a driver and a passenger. The former may
 // turn or speak while the latter holds the same shot, and vice versa.
@@ -404,4 +408,73 @@ void GateActor(const TSharedPtr<FHeroData>& Data,bool Utug)
     assert(!std::memcmp(Cached.data(),Avatar.Parts[Face].Rest.data(),Cached.size()*sizeof(Vertex)));
     std::fprintf(stderr,"gate actor=%s slot=%d vertices=%zu samples=%d speech=%d eyebrows=%d eyes=%d teeth=%d\n",
         Utug ? "Utug":"Tsarev",S.Outfit,BodyMesh.P.size(),Samples,Spoken,BrowMesh.Updates,EyesMesh.Updates,TeethMesh.Updates);
+}
+
+// Drive the real component with a cue supplied by the run. Check every
+// uploaded vertex even after 10.38 s, when the other take bends Utug's fingers.
+void SpotterActor(const TSharedPtr<FHeroData>& Data,bool Utug)
+{
+    using namespace PosadkaRig;
+    using PosadkaSpotter::Sign;
+    PosadkaSpotter::Cue Cue;
+    const auto Slot=PosadkaFirst::Costume(Utug);
+    UPosadkaHero Actor;
+    Actor.SpotterTake(Cue);
+    assert(!Actor.Pose);
+    Actor.ForRecording(Utug,Slot);
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(Utug) && S.Outfit==(FHeroData::Wardrobe ? Slot:0));
+    const auto& Avatar=*S.Avatar;
+    const auto& BodyPart=S.Garment ? *S.Garment:Avatar.Parts[Body];
+    const auto& BodyMesh=Actor.Main.Parts[Body];
+    const auto& EyesMesh=Actor.Top.Parts[Eyes-Lashes];
+    const auto Original=BodyMesh.P;
+    Actor.TakeOutfit=INDEX_NONE;
+    Actor.SpotterTake(Cue);
+    Actor.TakeOutfit=Slot;
+    S.bSeated=true;
+    Actor.SpotterTake(Cue);
+    S.bSeated=false;
+    const auto Clock=S.Seconds;
+    assert(BodyMesh.Updates==0);
+    int Samples=0;
+    const auto Send=[&]()
+    {
+        Actor.SpotterTake(Cue);
+        ++Samples;
+        assert(Actor.HasRole(Utug) && !S.bRecording && S.Seconds==Clock);
+        const auto Mood=PosadkaSpotter::Face(Cue,Utug);
+        float Bones[27*12]{};
+        const auto Blink=PosadkaSpotter::Pose(Cue,Utug,Data->Clips,Avatar,Bones);
+        assert(S.Previous==Mood && S.Closed==Mood.Lids(Blink));
+        assert(BodyMesh.Updates==Samples && Actor.Main.Parts[Face].Updates==Samples);
+        const auto Vector=[](Vec V){return FVector{V.X,V.Y,V.Z};};
+        Skin(BodyPart,Bones,0,[&](size_t I,Vec P,Vec,Vec){assert(BodyMesh.P[I]==Vector(P));});
+        Skin(Avatar.Parts[Eyes],Bones,0,[&](size_t I,Vec P,Vec,Vec){assert(EyesMesh.P[I]==Vector(P));});
+        assert(Actor.Top.Forward==Vector(PosadkaFirst::Get(Bones,4).Rotate({0,0,1}).UE()));
+    };
+    Send();
+    const auto Easy=BodyMesh.P;
+    for (auto Next:{Sign::Left,Sign::Right,Sign::Brake,Sign::Stuck,Sign::Clear,Sign::Easy})
+        for (double Dt:{.05,.15,1.95})
+        {
+            Cue.Advance(Next,Dt);
+            Send();
+        }
+    assert(Cue.T>12 && EyesMesh.Updates>0 && Easy!=Original);
+    Cue={};
+    Send();
+    assert(BodyMesh.P==Easy);
+    // Directing neither enables recording nor changes the persistent idle
+    // clock. The next undirected tick must restore the original pose.
+    Actor.UpdatePose(0,2.f,false);
+    assert(BodyMesh.P==Original);
+    Actor.GateTake({true,false,false,true,4.65});
+    const int Before=BodyMesh.Updates;
+    Actor.SpotterTake(Cue);
+    assert(BodyMesh.Updates==Before && S.Meeting.Open);
+    std::fprintf(stderr,"spotter actor=%s slot=%d vertices=%zu samples=%d\n",
+        Utug ? "Utug":"Tsarev",S.Outfit,BodyMesh.P.size(),Samples);
 }
