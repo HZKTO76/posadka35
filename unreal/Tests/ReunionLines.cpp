@@ -15,9 +15,12 @@ struct Pairing
     Place Near;
     const char* Name;
     int Previous,Next;
+    bool Car=false,Night=false;
 };
 constexpr Pairing Items[]={{Place::Station,"station",0,1},{Place::Club,"club",4,2},
-    {Place::Shop,"shop",1,3},{Place::Garage,"garage",2,3},{Place::Street,"rain",5,3}};
+    {Place::Shop,"shop",1,3},{Place::Garage,"garage",2,3},{Place::Street,"rain",5,3},
+    {Place::Station,"train",0,4},{Place::Club,"song",4,0},{Place::Shop,"queue",3,0},
+    {Place::Garage,"oil",3,1},{Place::Street,"tool",2,0,true},{Place::Street,"lights",1,0,false,true}};
 void Check(bool Value)
 {
     if (!Value) throw std::runtime_error("unexpected handover line");
@@ -37,6 +40,8 @@ int main()
         for (const auto& Row:Items)
         {
             S.Near=Row.Near;
+            S.ByCar=Row.Car;
+            S.Night=Row.Night;
             S.Rain=Row.Previous==5;
             const double End=Row.Previous>=4 ? 5.:3.;
             const auto Play=[&](double Time,bool Visible,bool Changed,unsigned Draw)
@@ -70,11 +75,23 @@ int main()
             Check(std::string(Fresh.Opening)==Solo.Opening && std::string(Fresh.Opening)!=Ordinary.Opening);
             Check(std::string(Ordinary.Opening)==Choose(S,Row.Next).Opening);
             Check(std::string(Changed.Opening)==Choose(Other,Changed.Beat).Opening);
+            if (Row.Car || Row.Night)
+            {
+                auto Different=S;
+                Different.ByCar=Different.Night=false;
+                for (bool Initially:{true,false})
+                {
+                    const Activity Done{Initially ? S:Different,Row.Previous,End+1.};
+                    const auto Now=Initially ? Different:S;
+                    const auto Plain=FollowUp(Now,Row.Next,Done);
+                    Check(std::string(Plain.Opening)==Choose(Now,Row.Next).Opening);
+                }
+            }
             Lines.insert(Fresh.Opening);
             Lines.insert(Fresh.Answer);
             std::cout<<Hz<<','<<(U ? "utug":"tsarev")<<','<<Row.Name<<','<<Row.Previous<<','
                 <<Row.Next<<','<<Draw<<','<<std::quoted(Fresh.Opening)<<','<<std::quoted(Fresh.Answer)<<'\n';
         }
     }
-    Check(Lines.size()==20);
+    Check(Lines.size()==4*std::size(Items));
 }

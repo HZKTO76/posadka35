@@ -6,7 +6,7 @@ data=${2:-Content/PosadkaData}
 partner=${3:-"$data"}
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
-for t in Pastime WaitingPose SwitchWindow ReunionLines; do
+for t in Pastime WaitingPose SwitchWindow ReunionLines ReunionLook; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
         "Tests/$t.cpp" -o "$out/$t"
 done
@@ -21,4 +21,5 @@ with open(sys.argv[1],encoding="utf-8") as f:
             print(item["id"],*item["position"][:2])
 PY
 "$out/WaitingPose" "$data" "$partner" > "$out/gestures.csv"
+"$out/ReunionLook" "$data" "$partner" > "$out/look.csv"
 bash Tests/Reunion.sh "$out/reunion" "$data" "$partner"
