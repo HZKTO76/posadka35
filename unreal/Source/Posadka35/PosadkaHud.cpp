@@ -831,6 +831,17 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     if (Distance>0.) Label(FString::Printf(TEXT("%d м"),FMath::RoundToInt32(Distance)),512,128,18,White,92,true);
     if (C.Mode==Phase::Brake)
     {
+        if (C.Tripod)
+        {
+            const float Done=FMath::Clamp(float(C.Focus/C.TripodExposure),0.f,1.f);
+            Label(TEXT("Съёмка с места   ·   держи E"),159,128,17,Grey,285);
+            const TCHAR* What=C.Time<C.TripodLift ? TEXT("Напарник поднимает телефон") :
+                C.Focus>0. ? TEXT("Держи номер в кадре") : TEXT("Ждём просвет. Отпусти E для отмены");
+            Label(What,46,160,21,White,508);
+            Box(46,179,508,4,Ink);
+            if (Done>0.f) Box(46,179,508.f*Done,4,Cyan);
+            return;
+        }
         const auto& Q=C.Brake;
         const TCHAR* Prompt=Q.TooLate() ? TEXT("Машина ушла из кадра") :
             Q.Early() ? TEXT("Отпусти ручник и нажми снова после сигнала") :
@@ -907,7 +918,14 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         const bool bStop=Mode.Car->GetVelocity().Size()*.036<1.;
         Hint=Distance<=C.Radius() && bStop ? TEXT("Enter   Ехать к маляру без фото") :
             Mode.StationTaxi() ? TEXT("Ищи оранжевую шашку") : TEXT("Ждём такси у вокзала");
-        Objective=TEXT("Держи номер впереди   ·   6–30 км/ч");
+        if (C.TripodArmed)
+        {
+            Hint=TEXT("Засада   ·   отпусти E для отмены");
+            Objective=Distance<=C.Radius() && bStop ? TEXT("Ждём номер такси перед капотом") :
+                TEXT("Остановись за 30 м до вокзала");
+        }
+        else Objective=Distance<=C.Radius() && bStop ? TEXT("Номер впереди   ·   Держи E для снимка") :
+            TEXT("На ходу 6–30 км/ч   ·   Зажми E для засады");
     }
     else if (bBox && !bBonus)
         Hint=Mode.StoryDistance(Stop::Square)<=C.Radius() ? TEXT("Enter   Остаться на площади") : TEXT("M   Бокс на карте");

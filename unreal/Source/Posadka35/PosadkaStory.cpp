@@ -392,8 +392,11 @@ bool APosadkaMode::TickStory(float Dt)
     }
     In.Handbrake=Driver->IsInputKeyDown(EKeys::SpaceBar);
     const bool bShooting=Story.Mode==Phase::Brake;
+    In.TripodHeld=!Walker && Driver->IsInputKeyDown(EKeys::E);
+    In.Tripod=In.TripodHeld && Press(EKeys::E) && !Press(EKeys::Tab) && !Press(EKeys::F) &&
+        !In.Press && !In.Skip;
     if (!Walker && Story.Place==PosadkaStory::Stop::Station && In.Metres>=0. && In.Metres<=65. &&
-        (bShooting || Story.PhotoSpeed(In.SpeedKmh)))
+        (bShooting || ((In.Tripod || Story.TripodArmed) && In.SpeedKmh<1.) || Story.PhotoSpeed(In.SpeedKmh)))
         In.Plate=StationPlate();
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;

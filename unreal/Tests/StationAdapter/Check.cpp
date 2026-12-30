@@ -97,6 +97,8 @@ struct APosadkaMode
     Pool Civilians{};
     World* GetWorld() const { return Level; }
     Mesh* HandsetMesh=nullptr;
+    Mesh* Passenger=nullptr;
+    PosadkaStory::Campaign Story{};
     PosadkaStory::PhoneTake PhoneTake{};
     FVector StationEye(const FTransform&) const;
     NumberView StationPlate() const;
@@ -143,9 +145,16 @@ static void Check(int Slot,bool Front)
     Mesh Phone{{{39966.,39008.,163.},0.,1.}};
     Game.HandsetMesh=&Phone;
     Read();
+    Game.Story.Tripod=true;
+    Game.Passenger=&Cabin;
+    W.Rays=0;
+    assert(Game.StationPlate()==NumberView::Hidden && W.Rays==0);
     Game.PhoneTake.Active=Game.PhoneTake.Shooting=true;
     Game.PhoneTake.Lift=1.f;
     W.Origin={39972.,39008.412,165.19};
+    Cabin.Visible=false;
+    assert(Game.StationPlate()==NumberView::Hidden && W.Rays==0);
+    Cabin.Visible=true;
     for (int I=0;I<5;++I) { Read(I); Read(); }
     Phone.Pose.C=1.; Phone.Pose.S=0.;
     W.Rays=0;
@@ -153,6 +162,9 @@ static void Check(int Slot,bool Front)
     Phone.Pose.C=0.; Phone.Pose.S=1.;
     Read();
     Phone.Visible=false;
+    W.Rays=0;
+    assert(Game.StationPlate()==NumberView::Hidden && W.Rays==0);
+    Game.Story.Tripod=false;
     W.Origin={39964.,38976.,165.};
     Read();
     Game.HandsetMesh=nullptr;
