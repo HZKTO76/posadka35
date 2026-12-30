@@ -87,12 +87,13 @@ inline PosadkaFace::Cue Face(float Seconds,bool Caught)
 }
 
 inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
-                  const PosadkaRig::Model& Avatar,float* Bones)
+                  const PosadkaRig::Model& Avatar,float* Bones,
+                  const PosadkaFace::Cue* Riding=nullptr,float ClockTime=0.f,float Relax=0.f)
 {
     using namespace Patient;
     if (!Bones) return 0;
     const float T=Clock(Seconds),Kick=Shock(T),Hold=Brace(T,Caught),Seek=Call(T);
-    const float Breath=(.49f+.49f*std::sin(2.88f*T-.71f))*(1.f-.89f*Hold);
+    const float Breath=(.49f+.49f*std::sin(2.88f*(Riding ? ClockTime:T)-.71f))*(1.f-.89f*Hold);
     const float Inhale=Beat(T,1.42f,1.79f,1.96f,2.96f);
     const float Lift=Beat(T,.27f,.91f,1.73f,2.59f);
     const float Exhale=Ramp(T,5.f,6.42f)*(Caught ? 1.f:.42f);
@@ -125,7 +126,7 @@ inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
     }
     if (!Gait.Keyframe(.94f,Q,Bones)) Gait.Sample(0,0,0,0,0,0,2,Bones);
     Arm(Bones,true,{.14f,1.084f,.276f+.007f*Breath+.002f*Appeal+.018f*Hold+.019f*Kick},
-        {-.98f,-.37f,-.063f},{0,0,1},.082f+.226f*Hold);
+        {-.98f,-.37f,-.063f},{0,0,1},Riding ? .944f-.856f*Relax:.082f+.226f*Hold);
     Arm(Bones,false,{-.285f+.011f*Lift-.04877f*Tap(T),.88f+.015f*Lift+.033f*Kick,
         -.01f+.064f*Lift+.064f*Kick+.020f*Hold},{-.05f-.245f*Lift-.314f*Tap(T),-1,.04f+.23f*Lift},{1,0,0},.19f+.69f*Lift+.4f*Hold);
     // В UE (+X, +Y, +Z) = (левая рука, ноги, лицо). Глаза остаются
@@ -141,11 +142,12 @@ inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
             V[8]=A.M[J];
         }
     }
-    const auto Cue=Face(T,Caught);
+    const auto Cue=Riding ? *Riding:Face(T,Caught);
     PosadkaDuoPose::Layer Layer;
     Layer.EyeYaw=Cue.Glance;
     Layer.EyePitch=Cue.Pitch;
     Layer.Gaze(Avatar,Bones,2.f);
+    if (Riding) return PosadkaRig::Blink(ClockTime);
     return Beat(T,-.1f,0,.04f,.34f)+Beat(T,1.58f,1.64f,1.67f,1.8f)+
         Beat(T,3.45f,3.514f,3.69f,3.98f)+Beat(T,5.08f,5.21f,5.39f,5.9f)*(Caught ? 1.f:.45f);
 }
