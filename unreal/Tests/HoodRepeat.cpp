@@ -1,6 +1,6 @@
 // c++ -std=c++20 -O2 Tests/HoodRepeat.cpp -o HoodRepeat
 // ./HoodRepeat Content/PosadkaData/runtime Saved/torp_1.p35 [--baseline] > hood.csv
-// Вместо CSV используйте --export DIR для сравнения полных панелей.
+// --export DIR выгружает полные панели, --timing замеряет время на CPU.
 // ВАЗ-2114, поднятый капот после первого углового удара из RepeatImpact.
 // no_hit: только первый удар. shell_only: второй удар только в каркас,
 // вместе с нагрузкой через опоры Mount::Step. actual: второй удар также в Rack.
@@ -8,6 +8,7 @@
 #include "ImpactMesh.h"
 #include "../Source/Posadka35/PosadkaPanelClock.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <iomanip>
 #include <numbers>
@@ -218,6 +219,43 @@ void Recovery(Bodies Car,const BenchScene& Road,const Cloud& Mesh)
     Check(Restored.Mask==1 && std::abs(Restored.Pitch-43.66572)<.01,"repaired replay");
 }
 
+// Время одного события на CPU без подготовки сетки и без GPU.
+// Пять прогревов перед серией. Сортируем только время, не состояния машины.
+void Timing(const Bodies& Fresh,const BenchScene& Road)
+{
+    using Clock=std::chrono::steady_clock;
+    std::cout<<"case,samples,open_median_us,open_p95_us,impact_median_us,impact_p95_us,"
+               "follow_median_us,follow_p95_us\n";
+    for (int K:{1,3,4})
+    {
+        std::vector<double> First,Hit,Next;
+        for (int I=0;I<55;++I)
+        {
+            Bodies Car=Fresh;
+            const auto A=Clock::now();
+            Open(Car,Road);
+            const auto B=Clock::now();
+            Second(Car,Cases[K],true);
+            const auto C=Clock::now();
+            for (int J=0;J<12;++J) Step(Car,&Road);
+            const auto D=Clock::now();
+            Check(Car.Panels().Broken(0)!=0,"missing latch failure");
+            if (I<5) continue;
+            using Microseconds=std::chrono::duration<double,std::micro>;
+            First.push_back(Microseconds(B-A).count());
+            Hit.push_back(Microseconds(C-B).count());
+            Next.push_back(Microseconds(D-C).count());
+        }
+        std::cout<<Cases[K].Name<<','<<Road.SkinPoints.size();
+        for (auto* V:{&First,&Hit,&Next})
+        {
+            std::sort(V->begin(),V->end());
+            std::cout<<','<<((*V)[24]+(*V)[25])*.5<<','<<(*V)[47];
+        }
+        std::cout<<'\n';
+    }
+}
+
 void Clocks(const Bodies& Fresh,const BenchScene& Road,const Cloud& Mesh)
 {
     std::vector<Sample> Reference;
@@ -253,13 +291,19 @@ try
 {
     const bool Baseline=argc==4 && std::string_view(argv[3])=="--baseline";
     const bool Export=argc==5 && std::string_view(argv[3])=="--export";
-    if (argc!=3 && !Baseline && !Export) return 2;
+    const bool Measure=argc==4 && std::string_view(argv[3])=="--timing";
+    if (argc!=3 && !Baseline && !Export && !Measure) return 2;
     const auto Hood=Mesh(argv[2]);
     Bodies Car;
     Check(Car.Load(Model,Read(fs::path(argv[1])/"torp.soft")) && Car.Select(Model,Model),"torp");
     BenchScene Road;
     Road.SkinPoints=SampleSkin(Hood);
     Check(!Road.SkinPoints.empty(),"missing sample points");
+    if (Measure)
+    {
+        Timing(Car,Road);
+        return 0;
+    }
     Bodies Fresh=Car;
     Open(Car,Road);
     if (Export)
