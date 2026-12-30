@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
+namespace PosadkaCafe { struct Take; }
 namespace PosadkaReunion { struct Moment; }
 
 class UProceduralMeshComponent;
@@ -33,6 +34,7 @@ public:
     void ForRecording(bool bUtug,int32 Slot);
     bool ForEncore();
     void RecordTake(float Seconds,float Hold);
+    void CafeTake(const PosadkaCafe::Take& Shot);
 
 protected:
     virtual void BeginPlay() override;

@@ -1,0 +1,103 @@
+// Ветка у кофейни доступна через E из поездки. I остаётся быстрым
+// способом читать сценарий, в том числе без актёров и карты.
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+
+bool APosadkaMode::TickCafe(float Dt)
+{
+    const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    auto& Book=Chapters.Book;
+    if (Cafe.Open)
+    {
+        if (Walker || Pursuit.Stars || Driver->GetPawn()!=Car || Car->TyreState().Overturned ||
+            Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::BackSpace))
+        {
+            StopCafe();
+            return true;
+        }
+        if (Press(EKeys::R))
+        {
+            Cafe.T=0.;
+            Cafe.Hit=false;
+            CafeSound();
+        }
+        const bool WasMissed=Cafe.Missed();
+        const bool Done=Cafe.Advance(Dt,Press(EKeys::E));
+        // Потеря камеры даже на последнем кадре отменяет незавершённый дубль.
+        if (!UpdateCafe())
+        {
+            StopCafe();
+            return true;
+        }
+        if (Done)
+        {
+            if (Cafe.Return) CafeRoad.Start(Book,Cafe.Hit);
+            else Book.Record(Cafe.Actual(),true);
+            StopCafe();
+            SaveChapters();
+            return true;
+        }
+        if (!WasMissed && Cafe.Missed() && !Cafe.Return && Cafe.Pick!=2) CafeSound();
+        return true;
+    }
+    if (Remix.Open() || Chapters.Open || (Book.Page!=0 && Book.Page!=9)) return false;
+    const bool Ready=!Walker && CanPassKey() && Variant==PosadkaLineup::Torp &&
+        !Press(EKeys::F) && !Press(EKeys::F6) && !Press(EKeys::G) &&
+        !Press(EKeys::PageDown) && !Press(EKeys::M) && !Press(EKeys::R);
+    const bool Friend=Story.Lead==PosadkaStory::Hero::Utyug;
+    if (CafeRoad.Active())
+    {
+        // При отказе от выезда остаёмся перед стойкой. Закончить можно
+        // и через читку, если точка пропала из локальных данных карты.
+        const bool Cancel=Press(EKeys::BackSpace),Tab=Press(EKeys::Tab);
+        const double Metres=ChapterDistance();
+        const bool AtLot=CafeRoad.Next==PosadkaCafe::Stop::Lot;
+        const bool Cranking=Ready && !Tab && !Cancel && Friend && AtLot && Metres>=0. && Metres<=35.;
+        const auto Turn=Starter.Tick(Dt,Cranking,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),Book.First(6));
+        if (Turn!=PosadkaCafe::Ignition::Event::None) StarterSound(Turn);
+        if (Cancel)
+        {
+            CafeRoad={};
+            SaveChapters();
+            return true;
+        }
+        const bool Confirm=AtLot ? Turn==PosadkaCafe::Ignition::Event::Started:Press(EKeys::E);
+        if (Ready && !Tab && Confirm && CafeRoad.Arrive(Book,Friend,Metres))
+        {
+            if (!CafeRoad.Active()) Chapters.Open=true;
+            SaveChapters();
+            return true;
+        }
+        return Starter.Active() || (Press(EKeys::I) && !Tab);
+    }
+    if (!Ready || !Friend || Press(EKeys::Tab) || Press(EKeys::I) || Press(EKeys::BackSpace))
+    {
+        bCafeMenu=false;
+        return false;
+    }
+    const double Distance=ChapterDistance();
+    if (!(Distance>=0. && Distance<=45.))
+    {
+        bCafeMenu=false;
+        return false;
+    }
+    if (!bCafeMenu && !Press(EKeys::E)) return false;
+    if (Book.Page==0 && !bCafeMenu)
+    {
+        bCafeMenu=true;
+        return true;
+    }
+    const int Pick=Book.Page==9 ? Book.Choice[0]:
+        Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+    if (!Pick) return true;
+    bCafeMenu=false;
+    Cafe={true,Book.Page==9,Book.First(6),false,Pick,0.,Book.Choice[2]!=2};
+    if (!StartCafe())
+    {
+        StopCafe();
+        Chapters.Open=true;
+    }
+    return true;
+}

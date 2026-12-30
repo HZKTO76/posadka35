@@ -2,6 +2,7 @@
 // files and the real Remix clock. Camera ownership and actor spawning are mocked.
 #include "ChapterFileMock.h"
 #include "PosadkaChapters.h"
+#include "PosadkaCafe.h"
 #include "PosadkaEncore.h"
 
 #define UTF8_TO_TCHAR(X) (X)
@@ -24,6 +25,22 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaCafe::Take Cafe;
+    PosadkaCafe::Trip CafeRoad;
+    PosadkaCafe::Ignition Starter;
+    int Cranks=0,Fires=0;
+    void StarterSound(PosadkaCafe::Ignition::Event Ev)
+    {
+        if (Ev==PosadkaCafe::Ignition::Event::Crank) ++Cranks;
+        if (Ev==PosadkaCafe::Ignition::Event::Started) ++Fires;
+    }
+    bool bCafeMenu=false;
+    int Lives=0,Tracks=0;
+    bool StartCafe() {++Lives; return Stage;}
+    bool UpdateCafe() const {return Camera;}
+    void StopCafe() {Cafe={};--Lives;}
+    void CafeSound() {++Tracks;}
+    bool TickCafe(float Dt);
     PosadkaStory::Campaign Story;
     PosadkaStory::Encore Remix;
     struct Points
@@ -33,6 +50,7 @@ struct APosadkaMode
         const FVector2D* Find(const char* S) const
         {
             assert(std::string_view(S)=="гараж" || std::string_view(S)=="продукты" ||
+                   std::string_view(S)=="полиция" || std::string_view(S)=="запчасти" || std::string_view(S)=="площадь" ||
                    std::string_view(S)=="привокзал" || std::string_view(S)=="стадион");
             return Valid ? &Here:nullptr;
         }
@@ -117,6 +135,158 @@ void Stage(int Hz,int Which)
         assert(L.Page==68 && Loaded.Bell+Loaded.Tap==1);
     }
 }
+void CafeTake(int Hz,int Pick,bool Hit,bool Paid,bool Kasper)
+{
+    using PosadkaCafe::Stop;
+    APosadkaMode M;
+    M.BeginChapters();
+    M.Key(K::E);
+    assert(!M.bCafeMenu);
+    M.Story.Lead=Hero::Utyug;
+    M.Car->At.X=4501;
+    M.Key(K::E);
+    assert(!M.bCafeMenu);
+    M.Car->At.X=4500;
+    M.Key(K::E);
+    assert(M.bCafeMenu);
+    M.Key(K::BackSpace);
+    assert(!M.bCafeMenu);
+    M.Key(K::E);
+    M.Key(Pick==1 ? K::One:Pick==2 ? K::Two:K::Three);
+    auto& R=M.Chapters.Book;
+    assert(M.Cafe.Open && M.Cafe.Pick==Pick && !M.Cafe.Return && M.Lives==1);
+    M.Key(K::F6);
+    assert(!M.Cafe.Open && !M.Lives && !R.Page);
+    M.Key(K::E);
+    M.Key(Pick==1 ? K::One:Pick==2 ? K::Two:K::Three);
+    auto Play=[&]()
+    {
+        for (int I=0;I<3*Hz;++I) M.Key(I==Hz*5/2 ? K::E:K::None,Hz);
+        assert(M.Cafe.Hit);
+        M.Key(K::R,Hz);
+        assert(!M.Cafe.Hit && M.Cafe.T<.04);
+        int Frames=1;
+        while (M.Cafe.Open && Frames<11*Hz)
+        {
+            M.Key((Frames==Hz || (Hit && Frames==Hz*5/2)) ? K::E:K::None,Hz);
+            ++Frames;
+            if (Frames==7*Hz)
+            {
+                APosadkaMode Again;
+                Again.BeginChapters();
+                assert(Again.Chapters.Book.Encode()==R.Encode() && !Again.CafeRoad.Active());
+            }
+        }
+        assert(!M.Lives && Frames==10*Hz);
+    };
+    Play();
+    assert(R.Page==1 && R.Choice[0]==(Hit ? Pick:2));
+    while (R.Page<9)
+    {
+        M.Story.Lead=PosadkaChapters::Cards[R.Page].Role=='U' ? Hero::Utyug:Hero::Tsarev;
+        if (!M.Chapters.Open) M.Key(K::I);
+        const auto I=R.Page;
+        M.Key(R.OptionsNow().Count()==1 ? K::Enter:((I==6 && !Paid) || (I==2 && !Kasper)) ? K::Two:K::One);
+        assert(R.Page==I+1);
+    }
+    M.Key(K::I);
+    assert(!M.Chapters.Open);
+    M.Story.Lead=Hero::Utyug;
+    M.Key(K::E);
+    assert(M.Cafe.Open && M.Cafe.Return && M.Cafe.Paid==Paid && M.Cafe.Help==Kasper);
+    M.Key(K::BackSpace);
+    assert(!M.Cafe.Open && R.Page==9 && !M.CafeRoad.Active());
+    M.Key(K::E);
+    Play();
+    assert(R.Page==9 && M.CafeRoad.Next==(Paid || (Hit && Kasper) ? Stop::Lot:Stop::Advance));
+    M.Car->At.X=3500;
+    int Arrivals=0;
+    while (M.CafeRoad.Active())
+    {
+        const auto Here=M.CafeRoad.Next;
+        assert(++Arrivals<=3);
+        APosadkaMode Saved;
+        Saved.BeginChapters();
+        assert(Saved.CafeRoad.Next==Here && Saved.Chapters.Book.Encode()==R.Encode());
+        assert(std::string_view(PosadkaCafe::Target(R,M.CafeRoad))==
+            (Here==Stop::Lot ? "полиция":Here==Stop::Advance ? "запчасти":"площадь"));
+        M.Key(K::I);
+        assert(!M.Chapters.Open);
+        M.Story.Lead=Here==Stop::Lot ? Hero::Tsarev:Hero::Utyug;
+        M.Key(K::E);
+        assert(M.CafeRoad.Next==Here);
+        M.Story.Lead=Here==Stop::Lot ? Hero::Utyug:Hero::Tsarev;
+        M.Steady=false;
+        M.Key(K::E);
+        M.Steady=true;
+        M.Pursuit.Stars=1;
+        M.Key(K::E);
+        M.Pursuit.Stars=0;
+        M.StoryPoints.Valid=false;
+        M.Key(K::E);
+        M.StoryPoints.Valid=true;
+        M.Car->At.X=3501;
+        M.Key(K::E);
+        assert(M.CafeRoad.Next==Here && R.Page==9);
+        M.Car->At.X=3500;
+        M.Key(K::E);
+        if (Here==Stop::Lot)
+        {
+            assert(M.Starter.Active() && M.Cranks==1);
+            M.Key(K::None,Hz); // слишком рано
+            assert(M.Starter.Missed && !M.Starter.Active() && !M.Fires);
+            for (int I=0;I<=2*Hz;++I) M.Key(K::E,Hz);
+            assert(!M.Fires);
+            M.Key(K::M,Hz);
+            assert(!M.Starter.Active() && M.CafeRoad.Next==Stop::Lot);
+            for (int I=0;I<=int(1.2*Hz);++I) M.Key(K::E,Hz);
+            assert(M.Starter.Window() && M.Starter.Paid==Paid);
+            M.Key(K::None,Hz);
+            assert(M.Fires==1);
+        }
+        assert(M.CafeRoad.Next!=Here && M.ChapterWarning.IsEmpty());
+    }
+    assert(R.Page==10 && M.Chapters.Open && Arrivals==(Paid || (Hit && Kasper) ? 2:3));
+    APosadkaMode End;
+    End.BeginChapters();
+    assert(!End.CafeRoad.Active() && End.Chapters.Book.Encode()==R.Encode());
+    M.Key(K::BackSpace);
+    M.Key(K::I);
+    assert(R.Page==9 && !M.CafeRoad.Active());
+    M.Story.Lead=Hero::Utyug;
+    M.Key(K::E);
+    // Закрытие камеры ровно перед записью маршрута не выдаёт машину.
+    M.Cafe.T=PosadkaCafe::Take::Duration-.5/Hz;
+    M.Camera=false;
+    M.Key(K::None,Hz);
+    assert(!M.Cafe.Open && !M.Lives && R.Page==9 && !M.CafeRoad.Active());
+    M.Camera=true;
+    M.Key(K::E);
+    M.Cafe.T=PosadkaCafe::Take::Duration-.5/Hz;
+    M.Key(K::None,Hz);
+    assert(M.CafeRoad.Active());
+    M.Key(K::BackSpace,Hz);
+    APosadkaMode Cancelled;
+    Cancelled.BeginChapters();
+    assert(!Cancelled.CafeRoad.Active() && Cancelled.Chapters.Book.Encode()==R.Encode());
+    M.Stage=false;
+    M.Key(K::E);
+    assert(!M.Lives && !M.Cafe.Open && M.Chapters.Open && R.Page==9);
+    M.Key(K::Enter);
+    assert(R.Page==10);
+}
+
+void CorruptTrip()
+{
+    PosadkaChapters::Reading Book;
+    PosadkaCafe::Trip Drive;
+    for (auto File:{"K1/1/P35C1/111111111.", "K1/0/P35C1/111111111.", "K1/3/P35C1/11111111.",
+                    "K1/2/P35C1/1111111111.", "K1/3/P35C1/911111111.", "K1/", "K1/9/"})
+        assert(!Drive.Load(File,Book) && !Book.Page && !Drive.Active());
+    assert(Drive.Load("K1/3/P35C1/111111111.",Book) && Drive.Active());
+    assert(Drive.Load("P35C1/111111111.",Book) && !Drive.Active());
+}
+
 void Disk()
 {
     APosadkaMode M;
@@ -179,6 +349,15 @@ int main(int argc,char** argv)
     const fs::path Root(argv[1]);
     FPaths::Root=(Root/"disk").string();
     Disk();
+    CorruptTrip();
+    int Count=0;
+    for (int Hz:{30,60,120}) for (int Pick:{1,2,3})
+        for (bool Hit:{false,true}) for (bool Paid:{false,true}) for (bool Kasper:{false,true})
+        {
+            FPaths::Root=(Root/("window-"+std::to_string(++Count))).string();
+            CafeTake(Hz,Pick,Hit,Paid,Kasper);
+        }
+    std::printf("Cafe: %d paired visits, route saves, wrong drivers, boundaries, retries and fallback OK\n",Count);
     for (int Hz:{30,60,120}) for (int Which=0;Which<7;++Which)
     {
         FPaths::Root=(Root/(std::to_string(Hz)+"-"+std::to_string(Which))).string();

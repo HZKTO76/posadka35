@@ -1,24 +1,52 @@
 #include "PosadkaMode.h"
 #include "PosadkaChapterSound.h"
+#include "PosadkaCafeFoley.h"
+#include "PosadkaCafeStart.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
 
-void APosadkaMode::ChapterReply(bool bBell)
+namespace
 {
-    if (GetNetMode()==NM_DedicatedServer) return;
-    if (ChapterSignal.IsValid()) ChapterSignal->Stop();
-    const auto Samples=PosadkaChapters::RoofReply(bBell);
-    auto* Wave=NewObject<USoundWaveProcedural>(this);
+void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Signal,
+                       const std::vector<int16_t>& Samples,double Begin)
+{
+    if (Signal.IsValid()) Signal->FadeOut(.008f,0.f);
+    const auto First=2*size_t(Begin*PosadkaEncore::Detail::Rate);
+    if (First>=Samples.size()) return;
+    const auto Count=Samples.size()-First;
+    auto* Wave=NewObject<USoundWaveProcedural>(Owner);
     Wave->SetSampleRate(PosadkaEncore::Detail::Rate,false);
     Wave->NumChannels=2;
     Wave->Duration=INDEFINITELY_LOOPING_DURATION;
-    Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.data()),int32(Samples.size()*sizeof(int16)));
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.data()+First),int32(Count*sizeof(int16)));
     // У процедурной волны нет события конца файла. Закрываем и при паузе ввода.
-    if (auto* Sound=UGameplayStatics::CreateSound2D(this,Wave))
+    if (auto* Sound=UGameplayStatics::CreateSound2D(Owner,Wave))
     {
-        ChapterSignal=Sound;
+        Signal=Sound;
         Sound->Play();
-        Sound->StopDelayed(float(Samples.size())/(2.f*PosadkaEncore::Detail::Rate)+.08f);
+        Sound->StopDelayed(float(Count)/(2.f*PosadkaEncore::Detail::Rate)+.08f);
     }
+}
+}
+
+void APosadkaMode::ChapterReply(bool bBell)
+{
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,PosadkaChapters::RoofReply(bBell),0.);
+}
+
+void APosadkaMode::CafeSound()
+{
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,PosadkaCafe::Foley(Cafe.Return,Cafe.Actual(),Cafe.Paid),Cafe.T);
+}
+
+void APosadkaMode::StarterSound(PosadkaCafe::Ignition::Event Turn)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    using E=PosadkaCafe::Ignition::Event;
+    if (Turn==E::Crank) PlayChapterSignal(this,ChapterSignal,PosadkaCafe::Crank(Starter.Paid),0.);
+    else if (Turn==E::Started) PlayChapterSignal(this,ChapterSignal,PosadkaCafe::Running(),0.);
+    else if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
 }

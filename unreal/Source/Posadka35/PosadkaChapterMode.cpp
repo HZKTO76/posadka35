@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !Chapters.Book.Decode(ChapterDisk)))
+        !CafeRoad.Load(ChapterDisk,Chapters.Book)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -55,7 +55,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=Chapters.Book.Encode();
+    const auto State=CafeRoad.Save(Chapters.Book);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -81,9 +81,9 @@ bool APosadkaMode::ChapterRole() const
 
 double APosadkaMode::ChapterDistance() const
 {
-    const auto Job=Chapters.Book.OptionsNow();
-    if (!Job.MapId || !IsValid(Car)) return -1.;
-    const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(Job.MapId));
+    const auto* Point=PosadkaCafe::Target(Chapters.Book,CafeRoad);
+    if (!Point || !IsValid(Car)) return -1.;
+    const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(Point));
     if (!Target) return -1.;
     const auto P=Car->GetActorLocation();
     return .01*FVector2D::Distance(FVector2D(P.X,P.Y),*Target);
@@ -91,6 +91,7 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (TickCafe(Dt)) return true;
     const auto Press=[this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
     // «На спор» использует ту же сцену, музыку, одежду и живой сигнал,
     // но только журнал глав хранит её результат. До конца дубля на диске
