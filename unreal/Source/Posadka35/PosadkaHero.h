@@ -19,6 +19,7 @@ public:
     bool SetPartner(bool bEnabled);
     bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
     FString OutfitName() const;
+    void LookAtPartner(float Seconds,float Yaw,float Pitch);
     void PerformMoment(int Beat,bool First,float Seconds);
     void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
                  float FloorGapCm=0);

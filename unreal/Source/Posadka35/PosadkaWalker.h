@@ -37,6 +37,7 @@ public:
     bool Follows() const { return bWaiting && Route.Following(); }
     bool PathBlocked() const { return bWaiting && Route.WaitingForPath(); }
     bool RestingOnGround() const {return bWaiting && Supported();}
+    void LookAtPartner(const APosadkaWalker& Other,float Seconds);
     void PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry=0.f);
     bool ToggleView();
     virtual void Tick(float DeltaSeconds) override;
