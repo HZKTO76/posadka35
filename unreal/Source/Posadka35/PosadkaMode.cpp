@@ -1678,6 +1678,11 @@ void APosadkaMode::Tick(float DeltaSeconds)
         SetActorTickEnabled(false);
         return;
     }
+    if (Motel.Active() && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
+    {
+        StopStarlet();
+        return;
+    }
     if (!Driver || !Car || !Error.IsEmpty()) return;
     if (bLeadPending)
     {
@@ -1836,6 +1841,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     CloseSpotter();
     ClearSmokeWorld();
     bWestStream=false; // Во время выгрузки мира не возвращаем трафик и плитки ЦРБ.
+    StopStarlet(false);
     ClearWest();
     ClearRiver();
     if (IsValid(BoxSite)) BoxSite->Destroy();

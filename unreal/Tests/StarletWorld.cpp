@@ -1,0 +1,392 @@
+// bash Tests/StarletWorld.sh Saved/StarletWorld
+// Вход, захват и возврат камеры, распределение ролей, видимость предметов,
+// пауза и отказ создания. Реальные позы костей и сам кадр проверяются отдельно.
+#include "PosadkaStarletStage.h"
+#include "PosadkaStarletRoom.h"
+#include "PosadkaBronze.h"
+#include <cassert>
+#include <cstdio>
+#include <deque>
+#include <type_traits>
+
+namespace Story=PosadkaStarlet;
+struct FVector
+{
+    double X=0.,Y=0.,Z=0.;
+    FVector operator+(FVector R) const{return {X+R.X,Y+R.Y,Z+R.Z};}
+    FVector operator-(FVector R) const{return {X-R.X,Y-R.Y,Z-R.Z};}
+    double SizeSquared() const{return X*X+Y*Y+Z*Z;}
+    FVector Rotation() const{return *this;}
+};
+static FVector At(Story::Point P){return {P.X,P.Y,P.Z};}
+static bool Near(FVector A,FVector B){return (A-B).SizeSquared()<1.e-9;}
+struct FRotator{double Pitch=0.,Yaw=0.,Roll=0.;};
+struct FLinearColor{float R=0.f,G=0.f,B=0.f;};
+enum class EComponentMobility{Movable};
+enum class ELightUnits{Lumens};
+enum {AspectRatio_MaintainXFOV};
+template<class T> bool IsValid(const T* A){return A && A->Alive;}
+template<class T> struct TArray:std::vector<T>
+{
+    int Num() const{return int(this->size());}
+    void Add(T Item){this->push_back(Item);}
+    void Reset(){this->clear();}
+};
+struct AActor;
+class USceneComponent
+{
+public:
+    bool Alive=true,Registered=false,Visible=false;
+    AActor* Owner=nullptr;
+    USceneComponent* Parent=nullptr;
+    FVector Location;
+    FRotator Rotation;
+    void RegisterComponent(){assert(Alive && !Registered && IsValid(Owner));Registered=true;}
+    void SetupAttachment(USceneComponent* P)
+    {
+        assert(IsValid(P) && P->Registered && !Registered && Owner==P->Owner);
+        Parent=P;
+    }
+    void SetWorldLocation(FVector P){assert(!Parent);Location=P;}
+    void SetRelativeLocation(FVector P){assert(Parent && Alive);Location=P;}
+    void SetRelativeLocationAndRotation(FVector P,FRotator R){SetRelativeLocation(P);Rotation=R;}
+    void SetVisibility(bool Show,bool=false){assert(Registered && Alive);Visible=Show;}
+};
+class UProceduralMeshComponent: public USceneComponent
+{
+public:
+    size_t Triangles=0;
+};
+class UPointLightComponent: public USceneComponent
+{
+public:
+    float Power=0.f,Range=0.f;
+    bool Shadows=false;
+    FLinearColor Color;
+    void SetMobility(EComponentMobility){}
+    void SetSourceRadius(float R){assert(R>0.f);}
+    void SetIntensityUnits(ELightUnits){}
+    void SetAttenuationRadius(float R){Range=R;}
+    void SetLightColor(FLinearColor C){Color=C;}
+    void SetCastShadows(bool On){Shadows=On;}
+    void SetIntensity(float P){assert(P>=0.f && Registered && Alive);Power=P;}
+};
+class UPosadkaHero: public USceneComponent
+{
+public:
+    bool Utug=false;
+    double Stamp=-1.;
+    void ForRecording(bool Partner,int Index){assert(Parent && !Registered && Index==0);Utug=Partner;}
+    bool HasRole(bool Partner) const{return Alive && Registered && Utug==Partner;}
+    void StarletTake(const Story::Night& N){assert(Alive && Visible && N.Active());Stamp=N.Clock;}
+};
+struct AActor
+{
+    bool Alive=true,Ticking=true,Parked=false;
+    int Attempts=0,FailAt=-1;
+    USceneComponent Home;
+    std::deque<UProceduralMeshComponent> Meshes;
+    std::deque<UPointLightComponent> Lamps;
+    std::deque<UPosadkaHero> Cast;
+    void SetRootComponent(USceneComponent* P){assert(P==&Home);}
+    FVector GetActorLocation() const{return Home.Location;}
+    bool IsActorTickEnabled() const{return Ticking;}
+    void SetActorTickEnabled(bool V){assert(Alive);Ticking=V;}
+    bool Overturned=false;
+    const AActor& TyreState() const{return *this;}
+    bool IsParked() const{return Parked;}
+    void Destroy()
+    {
+        assert(Alive);
+        Alive=Home.Alive=false;
+        for (auto& P:Meshes) P.Alive=false;
+        for (auto& P:Lamps) P.Alive=false;
+        for (auto& P:Cast) P.Alive=false;
+    }
+};
+template<class T> T* NewObject(AActor* A)
+{
+    assert(IsValid(A));
+    T* P;
+    if constexpr(std::is_same_v<T,USceneComponent>) P=&A->Home;
+    else if constexpr(std::is_same_v<T,UPosadkaHero>) P=&A->Cast.emplace_back();
+    else P=&A->Lamps.emplace_back();
+    P->Owner=A;
+    return P;
+}
+UProceduralMeshComponent* PosadkaStory::MakeProp(USceneComponent* Root,const Handset::Mesh& Model,
+                                                 const Handset::Mesh* Moving)
+{
+    assert(!Moving && IsValid(Root) && !Model.Indices.empty() && Model.Indices.size()%3==0);
+    auto* A=Root->Owner;
+    if (A->Attempts++==A->FailAt) return nullptr;
+    auto& M=A->Meshes.emplace_back();
+    M.Owner=A;
+    M.Triangles=Model.Indices.size()/3;
+    M.SetupAttachment(Root);
+    M.RegisterComponent();
+    return &M;
+}
+struct Lens
+{
+    bool bConstrainAspectRatio=false,Horizontal=false;
+    float Ratio=0.f,Fov=0.f;
+    void SetAspectRatio(float R){Ratio=R;}
+    void SetAspectRatioAxisConstraint(int Constraint){Horizontal=Constraint==AspectRatio_MaintainXFOV;}
+    void SetFieldOfView(float F){assert(F>=10.f && F<110.f);Fov=F;}
+};
+struct ACameraActor : AActor
+{
+    Lens Camera;
+    FVector Axis;
+    Lens* GetCameraComponent(){assert(Alive);return &Camera;}
+    void SetActorLocationAndRotation(FVector Eye,FVector Aim){Home.Location=Eye;Axis=Aim;}
+};
+struct World
+{
+    bool FailRoom=false,FailEye=false;
+    int FailAt=-1;
+    std::deque<AActor> Rooms;
+    std::deque<ACameraActor> Cameras;
+    template<class T> T* SpawnActor()
+    {
+        if constexpr(std::is_same_v<T,ACameraActor>) return FailEye ? nullptr:&Cameras.emplace_back();
+        else
+        {
+            if (FailRoom) return nullptr;
+            auto& A=Rooms.emplace_back();
+            A.FailAt=FailAt;
+            return &A;
+        }
+    }
+};
+struct Pedestrian : AActor
+{
+    FVector Velocity;
+    bool Hero=true,Ground=true;
+    bool HasHero() const{return Hero;}
+    FVector GetVelocity() const{return Velocity;}
+    Pedestrian* GetCharacterMovement(){return this;}
+    bool IsMovingOnGround() const{return Ground;}
+};
+struct Controller
+{
+    AActor *Pawn=nullptr,*View=nullptr;
+    bool Alive=true,Refuse=false;
+    int Cuts=0;
+    Controller* PlayerCameraManager=this;
+    AActor* GetPawn() const{return Pawn;}
+    AActor* GetViewTarget() const{return View;}
+    void SetViewTarget(AActor* A){assert(Alive && IsValid(A));if (!Refuse) View=A;}
+    void SetGameCameraCutThisFrame(){++Cuts;}
+};
+struct ReturnActor
+{
+    AActor* P=nullptr;
+    bool IsValid() const{return ::IsValid(P);}
+    AActor* Get() const{return P;}
+    void operator=(AActor* A){P=A;}
+};
+struct APosadkaMode
+{
+    World Stage;
+    AActor Parked,Other;
+    Pedestrian Foot;
+    Controller User;
+    AActor* Car=&Parked;
+    Controller* Driver=&User;
+    Pedestrian* Walker=&Foot;
+    bool bChapters=true,bMap=false,bGarage=false,Suitable=true;
+    struct {int Stars=0;} Pursuit;
+    Story::Night Motel;
+    AActor* StarletRoom=nullptr;
+    ACameraActor* StarletEye=nullptr;
+    ReturnActor StarletReturn,StarletCar;
+    UPosadkaHero *StarletPatient=nullptr,*StarletFriend=nullptr;
+    TArray<UProceduralMeshComponent*> StarletParts;
+    TArray<UPointLightComponent*> StarletLights;
+    bool bStarletPaused=false;
+    int StarletCut=-1;
+    explicit APosadkaMode(bool OnFoot=true)
+    {
+        if (!OnFoot) Walker=nullptr;
+        Parked.Parked=OnFoot;
+        User.Pawn=User.View=OnFoot ? Walker:Car;
+    }
+    bool CanPassKey() const{return Suitable;}
+    World* GetWorld(){return &Stage;}
+    void StopStarletSound(){}
+    bool CanEnterStarlet() const;
+    bool StartStarlet();
+    bool UpdateStarlet();
+    void StopStarlet(bool bResume=true);
+};
+#include "StarletWorld.inl"
+
+using Story::Step;
+static void Open(APosadkaMode& M,int Page,bool Carry)
+{
+    auto& N=M.Motel;
+    N={};
+    N.Number=Page;
+    N.Voice=N.Carry=Carry;
+    N.Hurt=true;
+    N.Cut(Page==23 ? Step::Desk:Step::Bag);
+}
+static unsigned Verify(APosadkaMode& M)
+{
+    auto& N=M.Motel;
+    const auto View=Story::Camera(N);
+    assert(M.StarletCut==View.Cut && M.StarletEye==M.User.View && !M.Car->Ticking);
+    assert(M.StarletParts.Num()==Story::Parts && M.StarletLights.size()==std::size(Story::Lamps));
+    const auto* LensData=M.StarletEye->GetCameraComponent();
+    assert(LensData->Horizontal && LensData->bConstrainAspectRatio && LensData->Ratio==2.39f);
+    assert(LensData->Fov==float(View.Fov));
+    assert(Near(M.StarletEye->GetActorLocation(),M.StarletRoom->GetActorLocation()+At(View.Eye)));
+    assert(Near(M.StarletEye->Axis,At(View.Target)-At(View.Eye)));
+    for (int I=0;I<M.StarletParts.Num();++I)
+    {
+        const auto* Part=M.StarletParts[I];
+        assert(Part->Triangles && Part->Visible==Story::Visible(N,I));
+        if (Part->Visible)
+        {
+            const auto P=Story::Position(N,I);
+            assert(Near(Part->Location,At(P.P)) && Part->Rotation.Yaw==P.Yaw && Part->Rotation.Pitch==P.Pitch);
+        }
+    }
+    assert(M.StarletParts[Story::OpenCase]->Visible!=M.StarletParts[Story::ClosedCase]->Visible || N.Lobby());
+    for (int I=0;I<M.StarletLights.Num();++I)
+    {
+        const auto* L=M.StarletLights[I];
+        const auto Spec=Story::Lamps[I];
+        assert(L->Visible==(Spec.Lobby==N.Lobby()) && Near(L->Location,At(Spec.P)));
+        assert(L->Range==Spec.Range && L->Shadows==(Spec.P.Z<145.));
+        if (L->Visible) assert(L->Power==Story::Output(N,I));
+    }
+    assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Lobby()) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
+    const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
+    {
+        assert(Actor->HasRole(Role) && Actor->Visible==Visible);
+        assert(Near(Actor->Location,{P.X,P.Y,P.Z}) && Actor->Rotation.Yaw==P.Yaw);
+        if (Visible) assert(Actor->Stamp==N.Clock);
+    };
+    Check(M.StarletPatient,false,Story::Patient,!N.Lobby());
+    Check(M.StarletFriend,true,Story::Partner(N),true);
+    return 1u<<View.Cut;
+}
+static void Restored(APosadkaMode& M,bool Ticking)
+{
+    assert(!M.Motel.Active() && !M.StarletRoom && !M.StarletEye && !M.StarletPatient && !M.StarletFriend);
+    assert(!M.bStarletPaused && !M.StarletReturn.IsValid() && !M.StarletCar.IsValid() && M.StarletCut==-1 && M.Car->Ticking==Ticking);
+    assert(!M.StarletLights.Num() && !M.StarletParts.Num());
+    for (const auto& Room:M.Stage.Rooms) assert(!Room.Alive);
+    for (const auto& Eye:M.Stage.Cameras) assert(!Eye.Alive);
+    const int Cuts=M.User.Cuts;
+    M.StopStarlet();
+    assert(Cuts==M.User.Cuts);
+}
+
+static unsigned Run(int Hz,int Page,bool Foot)
+{
+    APosadkaMode M(Foot);
+    const bool Ticking=M.Car->Ticking=Foot;
+    assert(!M.StartStarlet() && M.CanEnterStarlet());
+    Open(M,Page,Foot);
+    assert(M.StartStarlet() && !M.StartStarlet());
+    auto& N=M.Motel;
+    int Frames=0;
+    unsigned Seen=Verify(M);
+    while (!N.Ready() && Frames<Hz*18)
+    {
+        Story::Command Keys;
+        if (N.Now==Step::Desk) Keys.Pick=2;
+        if (N.InWindow()){Keys.Held=true;Keys.Act=N.Held==0.;}
+        if (N.Now==Step::Bag || N.Now==Step::Key || N.Now==Step::Study) Keys.Act=true;
+        if (N.Now==Step::Search) Keys.Pick=N.Seen==0 ? 1:2;
+        if (N.Now==Step::Decide) Keys.Pick=Foot ? 3:1;
+        const int Last=M.StarletCut,Cuts=M.User.Cuts;
+        N.Advance(1./Hz,Keys);
+        assert(M.UpdateStarlet());
+        Seen|=Verify(M);
+        assert(M.User.Cuts==Cuts+int(Last!=M.StarletCut));
+        ++Frames;
+    }
+    assert(N.Ready() && (Page==23 ? N.Helped:N.Seen==3));
+    std::printf("%d,%d,%d,%d,%d,%04x\n",Hz,Page,Foot,Frames,M.User.Cuts,Seen);
+    // Повтор до подтверждения использует прежние объекты, затем полный выход.
+    Open(M,Page,Foot);
+    assert(M.UpdateStarlet() && M.Stage.Rooms.size()==1 && M.Stage.Cameras.size()==1);
+    Verify(M);
+    M.StopStarlet();
+    assert(M.User.View==M.User.Pawn);
+    Restored(M,Ticking);
+    return Seen;
+}
+
+static void Failures()
+{
+    for (int Fail=0;Fail<15;++Fail)
+    {
+        APosadkaMode M;
+        Open(M,24,true);
+        if (Fail==0) M.Stage.FailRoom=true;
+        if (Fail==1) M.Stage.FailEye=true;
+        if (Fail==2) M.Stage.FailAt=Story::Bird;
+        if (Fail==3) M.User.Refuse=true;
+        if (Fail<4) assert(!M.StartStarlet());
+        else
+        {
+            assert(M.StartStarlet());
+            if (Fail==4) M.StarletPatient->Utug=true;
+            if (Fail==5) M.StarletFriend->Utug=false;
+            if (Fail==6) M.StarletLights[1]->Alive=false;
+            if (Fail==7) M.StarletParts[Story::Memo]->Alive=false;
+            if (Fail==8) M.User.View=&M.Other;
+            if (Fail==9) M.User.View=M.User.Pawn=&M.Other;
+            if (Fail==10) M.StarletEye->Destroy();
+            if (Fail==11) M.StarletRoom->Destroy();
+            if (Fail==12) M.StarletParts.pop_back();
+            if (Fail==13) M.User.Pawn=&M.Other;
+            if (Fail==14) {M.Other.Ticking=false;M.Car=&M.Other;}
+            assert(!M.UpdateStarlet());
+        }
+        M.StopStarlet();
+        assert(M.User.View==((Fail==8 || Fail==9 || Fail==13) ? &M.Other:&M.Foot));
+        if (Fail==14) {assert(!M.Other.Ticking && M.Parked.Ticking);M.Car=&M.Parked;}
+        Restored(M,true);
+    }
+}
+int main()
+{
+    APosadkaMode M;
+    assert(M.CanEnterStarlet());
+    for (auto* Flag:{&M.bMap,&M.bGarage}){*Flag=true;assert(!M.CanEnterStarlet());*Flag=false;}
+    for (auto* Flag:{&M.bChapters,&M.Foot.Hero,&M.Foot.Ground,&M.Parked.Parked,&M.User.Alive})
+    {
+        *Flag=false;assert(!M.CanEnterStarlet());*Flag=true;
+    }
+    M.Pursuit.Stars=1;assert(!M.CanEnterStarlet());M.Pursuit.Stars=0;
+    M.Parked.Overturned=true;assert(!M.CanEnterStarlet());M.Parked.Overturned=false;
+    M.Foot.Velocity.X=10.;assert(!M.CanEnterStarlet());
+    M.Foot.Velocity.X=9.99;assert(M.CanEnterStarlet());
+    M.User.View=&M.Other;assert(!M.CanEnterStarlet());
+    M.Walker=nullptr;M.Suitable=false;assert(!M.CanEnterStarlet());
+    Failures();
+    {
+        APosadkaMode Leaving;
+        Open(Leaving,23,true);
+        assert(Leaving.StartStarlet());
+        const int Before=Leaving.User.Cuts;
+        Leaving.StopStarlet(false);
+        assert(Before==Leaving.User.Cuts);
+        Restored(Leaving,false);
+    }
+    std::puts("hz,page,foot,frames,cuts,shot_mask_hex");
+    for (int Hz:{30,60,120})
+    {
+        unsigned Seen=0;
+        for (int Page:{23,24}) for (bool Foot:{false,true}) Seen|=Run(Hz,Page,Foot);
+        assert(Seen==0x3ffffu);
+    }
+}

@@ -41,7 +41,7 @@ void WardRuns(const fs::path& Root)
                     M.Key(Hit && I==Hz ? K::E:K::None,Hz);
                 assert(B.Choice[21]==(Hit ? 1:2));
             }
-            else M.Key(Page==23 ? K::Enter:K::One,Hz);
+            else M.Key(K::One,Hz);
             assert(B.Page==Page+1 && M.ChapterWarning.IsEmpty() && M.WardStarts==0);
             if (Page>=21) assert(B.First(21)==Hit);
             ++Rehearsals;

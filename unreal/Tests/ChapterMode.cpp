@@ -17,6 +17,8 @@
 #include "PosadkaSmoke.h"
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
+#include "PosadkaStarlet.h"
+#include "PosadkaStarletSound.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
@@ -42,6 +44,16 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaStarlet::Night Motel;
+    int MotelStarts=0,MotelStops=0,MotelUpdates=0,MotelSilences=0;
+    std::vector<PosadkaStarlet::Foley::Event> MotelSounds;
+    bool TickStarlet(float);
+    bool CanEnterStarlet() const {return Walker || Steady;}
+    bool StartStarlet(){assert(Motel.Active());++MotelStarts;return Stage;}
+    bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
+    void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
+    void StopStarletSound(){++MotelSilences;}
+    void StopStarlet(){StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -499,6 +511,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SmokeMode.inl"
 #include "WardMode.inl"
 #include "WestMode.inl"
+#include "StarletMode.inl"
 
 void CorruptTrip()
 {
@@ -586,6 +599,7 @@ int main(int argc,char** argv)
     SmokeRuns(Root);
     WardRuns(Root);
     WestRuns(Root);
+    StarletRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

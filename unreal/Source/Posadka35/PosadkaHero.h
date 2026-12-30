@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
 namespace PosadkaCafe { struct Take; }
+namespace PosadkaStarlet { struct Night; }
 namespace PosadkaWest { struct Escape; }
 namespace PosadkaWard { struct Rescue; }
 namespace PosadkaGate { struct Take; }
@@ -43,6 +44,7 @@ public:
     void RecordTake(float Seconds,float Hold);
     void GateTake(const PosadkaGate::Take& Shot);
     void ForMedicDriver();
+    void StarletTake(const PosadkaStarlet::Night& Shot);
     void WestTake(const PosadkaWest::Escape& Shot);
     void WardTake(const PosadkaWard::Rescue& Shot);
     void CafeTake(const PosadkaCafe::Take& Shot);
@@ -54,7 +56,8 @@ private:
     bool RebuildAvatar(bool bRequested);
     void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr,
                     const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr,
-                    const PosadkaWest::Escape* West=nullptr);
+                    const PosadkaWest::Escape* West=nullptr,
+                    const PosadkaStarlet::Night* Motel=nullptr);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* EncoreBand = nullptr;
