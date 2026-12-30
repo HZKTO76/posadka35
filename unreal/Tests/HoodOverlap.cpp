@@ -1,6 +1,7 @@
 // c++ -std=c++20 -O2 -Wall -Wextra Tests/HoodOverlap.cpp -o HoodOverlap
 #include "../Source/Posadka35/PosadkaPanels.h"
 #include <iostream>
+#include <string_view>
 #include <stdexcept>
 namespace
 {
@@ -31,8 +32,10 @@ void Strike(HoodSlide& Sheet,double Z)
 }
 void Check(bool Ok) {if (!Ok) throw std::runtime_error("overlapping hood displacements");}
 }
-int main()
+int main(int argc,char** argv)
 {
+    const bool Before=argc==2 && std::string_view(argv[1])=="--baseline";
+    if (argc!=1 && !Before) return 2;
     HoodSlide S;
     Strike(S,-.081);
     Check(std::abs(S.Shift({0,0,-.081}).X-.205)<1.e-9);
@@ -49,6 +52,7 @@ int main()
     }
     const double Edge=(X(.31)-X(.30))*1000.;
     std::cout<<"reversed,min_ratio,edge_mm\n"<<Reversed<<','<<Worst<<','<<Edge<<'\n';
+    if (Before) return 0;
     Check(Reversed==0 && Worst>=1.-1.5*.25/.43-1.e-8 && Edge>0.);
     // The footprints overlap but their steepest rings cannot coincide.
     for (double Half:{.45,.475})

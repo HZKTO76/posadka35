@@ -94,7 +94,7 @@ def main(root, ref, require_clear):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('root', type=Path)
-    cli.add_argument('--reference', type=Path, default=Path(__file__).resolve().parents[1]/'Docs/Handoff/HoodSlide/after.csv')
+    cli.add_argument('--reference', type=Path, help="defaults to DIR/after.csv")
     cli.add_argument('--require-clear', action='store_true')
     args = cli.parse_args()
-    main(args.root, args.reference, args.require_clear)
+    main(args.root, args.reference or args.root/'after.csv', args.require_clear)

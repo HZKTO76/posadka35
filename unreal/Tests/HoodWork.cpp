@@ -82,5 +82,19 @@ int main()
     Check(!Contact.Version());
     Sample(.2);
     Check(std::abs(Contact.Shift({}).X-Dt*13.)<1.e-9);
+    // A single sample gets only the rounding allowance. A nearby sample
+    // can account for a crossing edge, a remote one must have no effect.
+    for (double Z:{0.,.025,.055})
+    {
+        Contact={};
+        Contact.Start(Wall,13.);
+        Contact.Follow(World,Dt,R,[&](auto Visit)
+        {
+            Visit(Vec{},Vec{-.04,0,0});
+            if (Z>0.) Visit(Vec{0,0,Z},Vec{-.035,0,Z});
+            return true;
+        });
+        Check(std::abs(Contact.Shift({}).X-(Z==.025 ? .043:.0415))<1.e-9);
+    }
     std::cout<<"Separating hinge, first-step overlap, work limit, locality, idle contact and crease cap OK\n";
 }
