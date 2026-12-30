@@ -7,6 +7,7 @@
 #include "PosadkaStarletRoom.h"
 #include "PosadkaBronze.h"
 #include "DelightsReview.h"
+#include "CheckoutReview.h"
 #include "PosadkaDelightsRoom.h"
 #include "PosadkaDelightsProps.h"
 #include "PosadkaDelightsDesk.h"
@@ -220,6 +221,8 @@ struct APosadkaMode
         Parked.Parked=OnFoot;
         User.Pawn=User.View=OnFoot ? Walker:Car;
     }
+    int CheckoutStops=0;
+    void StopCheckoutSound(){++CheckoutStops;}
     int DelightsStops=0;
     void StopDelightsSound(){++DelightsStops;}
     int StepsStops=0;
@@ -277,7 +280,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=29 && N.Number!=30) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=29 && N.Number!=30 && N.Number!=33) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -287,6 +290,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==33) {assert(View.Cut>=71 && View.Cut<=79);return 1ull<<(View.Cut-71);}
     assert(View.Cut>=0 && View.Cut<64);
     return 1ull<<View.Cut;
 }
@@ -339,12 +343,13 @@ static unsigned long long Run(int Hz,int Page,bool Foot)
     return Seen;
 }
 
-static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false)
+static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool Checkout=false)
 {
     for (int Fail=0;Fail<15;++Fail)
     {
-        APosadkaMode M(!Dawn);
-        if (Delights) M.Motel=DelightsReview::Start(1);
+        APosadkaMode M(!Dawn && !Checkout);
+        if (Checkout) M.Motel=CheckoutReview::Start();
+        else if (Delights) M.Motel=DelightsReview::Start(1);
         else if (Steps) M.Motel=StepsReview::Start();
         else if (Dawn) M.Motel=DawnReview::Start(3);
         else Open(M,24,true);
@@ -371,6 +376,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false)
         }
         M.StopStarlet();
         assert(M.DawnStops==int(Dawn) && M.StepsStops==int(Steps) && M.DelightsStops==int(Delights));
+        assert(M.CheckoutStops==int(Checkout));
         assert(M.User.View==((Fail==8 || Fail==9) ? &M.Other:M.User.Pawn));
         if (Fail==14) {assert(!M.Other.Ticking && M.Parked.Ticking);M.Car=&M.Parked;}
         Restored(M,true);
@@ -379,12 +385,14 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false)
 #include "DawnWorld.inl"
 #include "StepsWorld.inl"
 #include "DelightsWorld.inl"
+#include "CheckoutWorld.inl"
 
 int main(int argc,char** argv)
 {
     if (argc==2 && std::string_view(argv[1])=="--dawn") return DawnCases();
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
+    if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
     if (argc!=1) return 2;
     APosadkaMode M;
     assert(M.CanEnterStarlet());

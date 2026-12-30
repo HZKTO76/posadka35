@@ -12,6 +12,7 @@ read -ra opts <<< "${FLAGS:--O2}"
 if [[ "$#" -eq 1 ]]; then
     "$out/StarletWorld" | tee "$out/starlet-world.csv"
     "$out/StarletWorld" --dawn | tee "$out/dawn-world.csv"
+    "$out/StarletWorld" --checkout | tee "$out/checkout-world.csv"
     "$out/StarletWorld" --steps | tee "$out/steps-world.csv"
 fi
 "$out/StarletWorld" --delights | tee "$out/delights-world.csv"

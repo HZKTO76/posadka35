@@ -15,6 +15,7 @@
 #include "PosadkaDelightsSound.h"
 #include "PosadkaFairSound.h"
 #include "PosadkaFamiliarMix.h"
+#include "PosadkaCheckoutSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -268,6 +269,22 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::CheckoutSound(PosadkaCheckout::Foley::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Clip=PosadkaCheckout::Foley::Sound(Cue);
+    // Команда в центре окна не должна заглушать сам удар замка или гудок.
+    auto& Layer=PosadkaCheckout::Foley::CueMs(Cue) ? CheckoutSignal:CheckoutNotice;
+    if (!Clip.empty()) PlayChapterSignal(this,Layer,Clip,0.,true);
+}
+
+void APosadkaMode::StopCheckoutSound()
+{
+    if (CheckoutNotice.IsValid()) CheckoutNotice->Stop();
+    if (CheckoutSignal.IsValid()) CheckoutSignal->Stop();
+    CheckoutNotice=nullptr;CheckoutSignal=nullptr;
 }
 
 void APosadkaMode::FamiliarSound()

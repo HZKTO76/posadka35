@@ -2,6 +2,7 @@
 // Без таймера на чтение и осмотр. Оба предмета остаются при любом ответе.
 #pragma once
 #include "PosadkaChapters.h"
+#include "PosadkaCheckoutRun.h"
 #include "PosadkaDawn.h"
 #include "PosadkaSteps.h"
 #include "PosadkaDelights.h"
@@ -22,6 +23,7 @@ struct Command
 };
 struct Night
 {
+    PosadkaCheckout::Take Escape;
     PosadkaDawn::Take Trip;
     PosadkaSteps::Take Steps;
     PosadkaDelights::Take Show;

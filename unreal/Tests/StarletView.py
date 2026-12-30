@@ -1,4 +1,4 @@
-"""№23–24 и 28–30. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24, 28–30 и 33. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -17,6 +17,8 @@ def frame(args, t, output, cache=None):
     out = args.out.resolve()
 
     def get(s):
+        if getattr(args, "checkout", False):
+            return subprocess.check_output([out/'CheckoutExport', args.data, args.utug, out, str(s)], text=True)
         if args.delights:
             return subprocess.check_output([out/'DelightsCast', args.data, args.utug, out, str(args.delights), str(s)], text=True)
         if args.steps:
@@ -26,11 +28,13 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
     names = 'desk bedroom key satchel openbag statue disk recorder torch slider'.split()
+    if getattr(args, "checkout", False):
+        names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if args.steps:
         names = ['balcony', 'recorder']
     if args.delights:
@@ -66,7 +70,7 @@ def frame(args, t, output, cache=None):
     for obj, (show, px, py, pz, yaw, pitch) in zip(objects, transforms):
         obj.location = point((px, py, pz))
         obj.rotation_euler = (0., -math.radians(pitch), -math.radians(yaw))
-        obj.hide_render = not show
+        obj.hide_render = not show or (getattr(args, "bare", False) and obj != objects[0])
 
     def model(name, folder, base, yaw):
         pose = out/(name+'.bin')
@@ -113,6 +117,7 @@ if __name__ == '__main__':
     cli.add_argument('out', type=Path)
     cli.add_argument('utug', type=Path)
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--checkout', action='store_true')
     mode.add_argument('--delights', type=int, choices=[1, 2, 3])
     mode.add_argument('--steps', type=int, choices=[1, 2, 3])
     mode.add_argument('--dawn', type=int, choices=[1, 2, 3, 4])
@@ -122,17 +127,21 @@ if __name__ == '__main__':
     cli.add_argument('--times', nargs='+', type=float,
                      default=[.5, 1.9, 2.63, 3.72, 4.9, 6.53, 8.9, 9.69, 10.5, 11.2, 11.8, 13., 13.6, 15.55, 17.6])
     cli.add_argument('--slip', action='store_true', help='Срыв в №29, только отдельные кадры')
+    cli.add_argument('--bare', action='store_true', help='№33 без декораций двора, масок и сумки')
     cli.add_argument('--sequence', action='store_true')
     cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
     if a.slip and (not a.steps or a.sequence or max(a.times) > 9.):
         cli.error('--slip requires --steps and --times up to 9 s')
+    if a.bare and (not a.checkout or a.sequence):
+        cli.error('--bare requires --checkout and --times')
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 162 if a.delights else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:
-            frame(a, time, a.out/f't{time:.2f}.jpg', cache)
+            prefix = 'base' if a.bare else 't'
+            frame(a, time, a.out/f'{prefix}{time:.2f}.jpg', cache)
