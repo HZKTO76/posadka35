@@ -57,6 +57,8 @@ private:
     bool bMomentVisible=false;
     TWeakObjectPtr<APosadkaWalker> ReplyActor;
     bool bLatchBlocked=false;
+    bool bRiverBlocked=false;
+    bool RiverCamera(struct FMinimalViewInfo& Out);
     bool DitchCamera(struct FMinimalViewInfo& Out);
     bool MomentCamera(struct FMinimalViewInfo& Out);
     PosadkaFollow::Trail Route;

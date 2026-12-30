@@ -220,6 +220,8 @@ int Run(int Hz,Route Path)
     {
         assert(R.Page==N && !R.Finished());
         const bool Extra=R.OptionsNow().Count()==3;
+        if (N==15) assert(Extra==R.Extra(11));
+        if (N==25) assert(Extra==(R.DriverWitness() && R.Extra(5)));
         if (N==31) assert(Extra==(R.First(30) && R.First(26)));
         if (N==37) assert(Extra==(R.Choice[2]!=2));
         if (N==52) assert(Extra==(R.First(42) && R.First(51)));

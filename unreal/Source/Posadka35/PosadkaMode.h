@@ -36,6 +36,7 @@
 #include "PosadkaGate.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaRiver.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -189,6 +190,18 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaRiver::Visit River;
+    bool TickRiver(float Dt);
+    void RiverSound(PosadkaRiver::Cue Sound);
+    void UpdateRiverWorld();
+    void ClearRiver();
+    UPROPERTY(Transient) AActor* StrandedBus=nullptr;
+    UPROPERTY(Transient) AActor* RiverStore=nullptr;
+    UPROPERTY(Transient) AActor* RiverPier=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* RiverLamps=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* StoreDoor=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* StoreBag=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* RiverPlank=nullptr;
     PosadkaRow::Visit RowScene;
     bool TickRow(float Dt);
     void RowSound(bool bReply);

@@ -306,6 +306,11 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
+    if (Mode->bChapters && Mode->River.Open())
+    {
+        DrawRiver(*Mode,W,H);
+        return;
+    }
     if (Mode->bChapters && Mode->RowScene.Open())
     {
         DrawRow(*Mode,W,H);
@@ -430,6 +435,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (PosadkaRiver::Page(Mode->Chapters.Book.Page)) RiverDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==13 || Mode->Chapters.Book.Page==14) RowDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==10 || Mode->Chapters.Book.Page==11) BoxDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=6 && Mode->Chapters.Book.Page<=8) GateDirection(*Mode,Top);
@@ -648,6 +654,24 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
+    if (Mode.bChapters && PosadkaRiver::Page(Mode.Chapters.Book.Page))
+    {
+        const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
+        {
+            const auto Pin=Project(EastSouth(100.*Place.X,100.*Place.Y));
+            const double X=FMath::Clamp(Pin.X-71.,28.,double(Right)-146.);
+            const double Y=FMath::Clamp(Pin.Y+(Alternate ? -48.:22.),78.,double(Bottom)-30.);
+            const auto Tint=Alternate ? Amber:Cyan;
+            Line(Pin,FVector2D(X+71.,Y+13.),Tint,1.8f);
+            Box(Pin.X-4.,Pin.Y-4.,8,8,Tint);
+            Box(X,Y,142,26,Ink);
+            Label(Name,X+71,Y+13,16,Tint,140,true);
+            Occupied.Emplace(FVector2D(X,Y),FVector2D(X+142,Y+26));
+        };
+        const auto N=Mode.Chapters.Book.Page;
+        if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
+        Stop(N==17 ? PosadkaRiver::Landing:PosadkaRiver::Parking,N==17 ? TEXT("Трап"):TEXT("Турцентр"),false);
+    }
     const auto* ChapterId=Mode.bChapters ? Mode.ChapterPoint():nullptr;
     const FString TargetId=ChapterId ? FString(UTF8_TO_TCHAR(ChapterId)) :
         Mode.bStory ? Mode.StoryPoint() : FString{};

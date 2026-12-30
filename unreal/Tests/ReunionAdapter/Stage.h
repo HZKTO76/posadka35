@@ -161,6 +161,8 @@ struct APosadkaMode:Actor
     Actor* Kros=nullptr;
     Controller User,*Driver=&User;
     APosadkaWalker A,B,*Walker=&A,*Companion=&B;
+    struct {struct {int Page=0;} Book;} Chapters;
+    bool bChapters=false;
     bool bStory=true,bFreeDuo=false,bGarage=false,bMap=false;
     PosadkaStory::Campaign Story;
     PosadkaStory::Proof Trial;
