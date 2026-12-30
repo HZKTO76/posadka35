@@ -115,7 +115,7 @@ struct FKrosPortrait
         const float BlinkAmount=Cue.Lids(bUtug ? PosadkaRig::Blink(Time) : PosadkaKasper::Blink(Time));
         const bool bLids=bCreate || BlinkAmount!=Closed;
         Closed=BlinkAmount;
-        const bool bSmile=bUtug && Smile.Apply(Parts[PosadkaRig::Face],Cue.Smile);
+        const bool bSmile=Smile.Apply(Parts[PosadkaRig::Face],Cue.Smile);
         if (bLids || bSmile)
             Face.Send(Mesh,PosadkaRig::Face,Parts[PosadkaRig::Face],bUtug ? Bones : nullptr,Closed,bCreate);
         if (bLids)
@@ -154,12 +154,12 @@ struct FKrosPortrait
                 !Clips.Load(Bytes.GetData(),Bytes.Num()) || !PosadkaCarry::Pose(Clips,Bones)) return false;
             PosadkaCarry::LockSoles(Model.Parts[PosadkaRig::Body],Bones);
             PosadkaCarry::FitSuit(Model.Parts[PosadkaRig::Body]);
-            Smile.Prepare(Model.Parts[PosadkaRig::Face]);
         }
         else if (!Read(TEXT("kasper_carry.pose")) ||
                  !PosadkaKasper::Seat::Apply(Model,Bytes.GetData(),Bytes.Num(),
                                               PosadkaKasper::Seat::Kind::Carry)) return false;
 
+        PosadkaCarry::Acting::BindFace(Model.Parts[PosadkaRig::Face],bUtug,Smile);
         const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail")};
         static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::Glasses);
         for (int32 I=0;I<PosadkaRig::Glasses;++I)

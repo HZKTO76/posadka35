@@ -2,6 +2,7 @@
 // Ключи привязаны к времени сцены. Нет накопления поворотов при перемотке.
 #pragma once
 #include "PosadkaCarry.h"
+#include "PosadkaFacePatch.h"
 
 namespace PosadkaCarry::Acting
 {
@@ -23,8 +24,12 @@ inline Cue At(float Time,bool Witness)
         return U*U*(3.f-2.f*U);
     };
     if (!Witness)
+    {
+        // Каспер ловит взгляд Утюга, замечает улыбку и отвечает чуть позже.
         return {Ramp(7.24f,7.38f)-Ramp(10.46f,10.67f),
-                .21f*(Ramp(8.76f,9.09f)-Ramp(9.28f,9.79f)),0};
+                .21f*(Ramp(8.76f,9.09f)-Ramp(9.28f,9.79f)),
+                Ramp(8.59f,9.08f)-Ramp(9.53f,10.38f)};
+    }
     // После двойного моргания сначала взгляд, затем улыбка.
     const float Turn=Ramp(7.65f,7.78f)-Ramp(10.16f,10.34f);
     // Внешний край века сопровождает поворот глаза. Оставляем просвет
@@ -84,7 +89,7 @@ inline void Glance(const PosadkaRig::Model& Rig,float* Bones,bool Witness,float 
     }
 }
 
-// Подъём углов закрытого рта Утюга и мягкой части щёк в метрах P35H.
+// Подъём углов закрытого рта и мягкой части щёк в метрах P35H.
 // Сохраняем только задетые точки. Обе губы следуют одному полю смещений.
 // Волосы, верхняя половина лица, ресницы, зубы и костюм остаются на месте.
 class Smile
@@ -98,22 +103,28 @@ class Smile
     std::vector<Node> Patch;
     float Last=0;
 public:
-    void Prepare(const PosadkaRig::Section& Face)
+    void Prepare(const PosadkaRig::Section& Face,bool Witness)
     {
         Patch.clear();
         Last=0;
+        // У Melange угол рта ближе к центру. Поле гаснет ниже век.
+        const Vec Centre=Witness ? Vec{.034f,1.605f,.155f}:Vec{.026f,1.604f,.151f};
+        const Vec Width=Witness ? Vec{.031f,.027f,.052f}:Vec{.021f,.021f,.042f};
         for (size_t I=0;I<Face.Rest.size();++I)
         {
             const auto& V=Face.Rest[I];
-            const float X=V.P.X+.001f;
+            const float X=V.P.X+(Witness ? .001f:0.f);
             const float Side=X<0.f ? -1.f : 1.f;
-            const float U=(std::abs(X)-.034f)/.031f;
-            const float Y=(V.P.Y-1.605f)/.027f;
-            const float Z=(V.P.Z-.155f)/.052f;
+            // Не тянем внутренний край губ за зубную дугу Утюга. Снаружи
+            // сохраняем широкий спад на щеке. В вершине обе касательные нулевые.
+            const float Span=Witness && std::abs(X)<Centre.X ? .013f:Width.X;
+            const float U=(std::abs(X)-Centre.X)/Span;
+            const float Y=(V.P.Y-Centre.Y)/Width.Y;
+            const float Z=(V.P.Z-Centre.Z)/Width.Z;
             if (std::abs(U)>=1.f || std::abs(Y)>=1.f || std::abs(Z)>=1.f) continue;
             const float A=1.f-U*U,B=1.f-Y*Y,C=1.f-Z*Z;
-            const float Lift=.0031f+.0004f*Side;
-            const Vec Gradient={Side*U*B*C/.031f,Y*A*C/.027f,Z*A*B/.052f};
+            const float Lift=Witness ? .0031f+.0004f*Side:.00135f-.00015f*Side;
+            const Vec Gradient={Side*U*B*C/Span,Y*A*C/Width.Y,Z*A*B/Width.Z};
             Patch.push_back({I,V.P,V.N,V.T,Gradient*(-4.f*Lift*A*B*C),Lift*A*A*B*B*C*C});
         }
     }
@@ -135,4 +146,17 @@ public:
         return true;
     }
 };
+
+// Оба пути получают свежие P35H. Убираем портретную улыбку Утюга
+// однократно перед настройкой ключей, вне Show и перемотки.
+inline void BindFace(PosadkaRig::Section& Face,bool Witness,Smile& Response)
+{
+    if (Witness)
+    {
+        PosadkaFace::Patch Neutral;
+        Neutral.Prepare(Face,true);
+        Neutral.Apply(Face,0.f,0.f);
+    }
+    Response.Prepare(Face,Witness);
+}
 }
