@@ -477,9 +477,89 @@ static void testFirstTake()
     std::cerr<<"First take adapter cases="<<cases<<" rates=30/60/120 writes before choice=0\n";
 }
 
+// Hold E through the hand contact in TickStory, including the frames that
+// consume retry and skip. The gesture never transfers control of the car.
+static void testSecondKey()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    enum Path { Quick,Think,Automatic,Retry,Skip };
+    int cases=0;
+    fail=Fault::None;
+    for (int hz:{30,60,120})
+    for (auto who:{Hero::Tsarev,Hero::Utyug})
+    for (bool good:{false,true})
+    for (auto path:{Quick,Think,Automatic,Retry,Skip})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        const auto& take=g.Debut;
+        const bool artist=who==Hero::Tsarev;
+        pc.pawn=pc.target=g.Car;
+        c.Lead=who;
+        g.frameTime=1.f/hz;
+        const auto before=c.Encode();
+        assert(g.tick(Enter) && take.Open());
+        const auto play=[&](int frames,int release,bool rec)
+        {
+            for (int i=0;i<frames;++i)
+            {
+                assert(take.Open() && !g.Car->tick && pc.target==&g.recorder);
+                assert(c.Mode==Phase::Scene && c.Time==0. && !g.saves && !g.passes);
+                pc.held=i>=8*hz && i<release;
+                assert(g.tick((rec && i==(artist?3:4)*hz) || i==8*hz ? E:None));
+                if (i==41*hz/4)
+                    assert(take.WaitingKey() && take.Time==FirstTake::KeyContact);
+            }
+        };
+        if (path==Retry || path==Skip)
+        {
+            play(11*hz,14*hz,!good);
+            assert(take.Hesitated() && take.WaitingKey() && pc.held);
+            assert(g.tick(path==Retry ? R:BackSpace));
+            assert(!take.Hesitated() && !take.HoldingKey() && take.KeyWait()==0.);
+            if (path==Retry) assert(take.Open() && take.Time==0. && take.Early() && !g.stops);
+        }
+        if (path!=Skip)
+        {
+            const int release=path==Automatic ? 14*hz : path==Think ? 11*hz : 104*hz/10;
+            const double pause=path==Automatic ? 1.2 : path==Think ? .75:.15;
+            play(int(std::ceil((12.+pause)*hz-1.e-6)),release,good);
+            assert(std::abs(take.KeyWait()-pause)<1.e-6 && take.Good()==good);
+            assert(take.Hesitated()==(path==Think || path==Automatic));
+        }
+        pc.held=false;
+        assert(!take.Open() && g.starts==1 && g.stops==1 && pc.target==g.Car && g.Car->tick);
+        assert(c.Encode()==before && c.Mode==Phase::Scene && c.Time==0. && c.Lead==who);
+        const auto first=Dialogue(c,g.Reel.Solved)[0];
+        const std::string words=take.Playback(c,first.Words);
+        assert(std::string(first.Speaker)=="Царёв");
+        if (path==Skip) assert(words==first.Words);
+        else
+        {
+            assert(words.starts_with(good ? "Слышишь":"Кассета"));
+            if (artist) assert(words.find(take.Hesitated() ? (good ? "Я тогда замер":"я всё ключ") :
+                                                      "Ключ я")!=std::string::npos);
+            else assert(words.find(take.Hesitated() ? "Ты ещё" : (good ? "Ты взял ключ":"Ты ключ взял"))!=std::string::npos);
+        }
+        // Resume the next line in the car, then select a route for this lead.
+        for (int i=0;i<4*hz;++i) assert(g.tick());
+        const auto second=Dialogue(c,g.Reel.Solved)[1];
+        assert(std::string(take.Playback(c,second.Words))==second.Words);
+        assert(g.tick(BackSpace) && c.Mode==Phase::Choice && !g.saves && !g.passes);
+        assert(g.tick(artist ? One:Two) && c.Mode==Phase::Travel && c.CanStart());
+        assert(c.Place==(artist ? Stop::Projector:Stop::Parts) && c.Lead==who);
+        assert(!g.tick() && g.saves==1 && g.checkpoint==c.Encode() && !g.passes);
+    }
+    std::cerr<<"Second key adapter cases="<<cases<<" rates=30/60/120 writes before choice=0\n";
+}
+
 static void testRoute()
 {
     testFirstTake();
+    testSecondKey();
     testSecretRoute();
     testProjector();
     testErrands();

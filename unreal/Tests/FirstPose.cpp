@@ -183,7 +183,9 @@ void Run(const Set& Props,const PosadkaGait::Library& Gait,const Model& Avatar,c
         for (size_t I=0;I<Suit.Rest.size();++I)
         {
             const auto& V=Suit.Rest[I];
-            const Vec P=World(Bone(Bones,V).Point(V.P).UE(100));
+            auto LocalPoint=Bone(Bones,V).Point(V.P).UE(100);
+            if (Utug) Gather(Time,Bones,V,LocalPoint);
+            const Vec P=World(LocalPoint);
             CHECK(P.Valid(255));
             SkinPoints[I]=P;
             Floor=std::min(Floor,P.Z);
@@ -230,6 +232,19 @@ try
         Model Avatar;
         CHECK(Avatar.Load(Rig.data(),Rig.size()) && PosadkaUtug::IsWitness(Avatar)==Utug);
         if (!Utug) CHECK(PosadkaPortrait::Fit(Avatar) && PosadkaScalp::Fit(Avatar));
+        // Compare actual head axes in the same frame. The friend who
+        // did not hesitate should lead the two nods. Both recover by 12 s.
+        const auto Head=[&](float T,float Hold)
+        {
+            float B[27*12]{};
+            Pose(Utug,T,Gait,Avatar,B,Hold);
+            return Get(B,4).Rotate({0,0,1});
+        };
+        const float First=Utug ? -.75f:.75f;
+        CHECK((Head(11.38f,First)-Head(11.38f,0)).Size2()>.005f);
+        CHECK((Head(11.38f,-First)-Head(11.38f,0)).Size2()<1.e-9f);
+        CHECK((Head(11.63f,-First)-Head(11.63f,0)).Size2()>.002f);
+        CHECK((Head(12,First)-Head(12,0)).Size2()<1.e-9f);
         for (int Slot=0;Slot<(Argc==4 ? PosadkaWardrobe::Count:1);++Slot)
         {
             Section Wear;

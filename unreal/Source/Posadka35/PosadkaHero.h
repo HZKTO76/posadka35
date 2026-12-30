@@ -28,7 +28,7 @@ public:
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds);
     void Drive(float DeltaSeconds,float Steer);
     void ForRecording(bool bUtug,int32 Slot);
-    void RecordTake(float Seconds);
+    void RecordTake(float Seconds,float Hold);
 
 protected:
     virtual void BeginPlay() override;

@@ -25,6 +25,7 @@ render_board() {
     done
     height=$((88+count/2*376+12))
     local layout='0_0|790_0'
+    if ((count==4)); then layout+='|0_376|790_376';fi
     if ((count==6)); then layout+='|0_376|790_376|0_752|790_752';fi
     filters+="$stream""xstack=inputs=$count:layout=$layout:fill=$frame,pad=1606:$height:24:92:color=$frame"
     filters+=",drawtext=$font:fontsize=33:x=24:y=26:fontcolor=$primary:text='$title'"
@@ -32,12 +33,20 @@ render_board() {
     ffmpeg -y -hide_banner -loglevel error "${inputs[@]}" -filter_complex_threads 2 \
         -filter_complex "$filters$notes" -frames:v 1 -q:v 2 -threads 1 "$out/$file.jpg"
 }
+if [[ ${4:-} == key ]]; then
+    render_board SecondKey 'ДВА КЛЮЧА     /     Ты свой. Не стучи.' \
+        "$stills/10.25.png" 'До     /     10,25 с     ·     Контрольный ракурс' \
+        "$late/10.25.png" 'После     /     10,25 с     ·     Тот же ракурс' \
+        "$out/hands/10.25.png" 'Царёв ещё держит кольцо     /     10,25 с' \
+        "$out/hands/11.1.png" 'Утюг принимает ключ от бокса     /     11,10 с'
+    exit 0
+fi
 render_board FirstTake 'ДВА КЛЮЧА     /     Первый ряд' \
     "$stills/0.85.png"  '01      Царёв   /   А на БПАН меня кто услышит?' \
     "$stills/2.55.png"  '02      Утюг   /   Я. Весь первый ряд выкупил.' \
     "$stills/4.42.png"  '03      Царёв подаёт знак другу' \
     "$stills/5.62.png"  '04      Утюг нажимает на клавишу записи' \
-    "$stills/10.1.png"  '05      Царёв   /   Держи второй ключ.' \
+    "$stills/10.25.png"  '05      Царёв   /   Держи второй ключ.' \
     "$stills/11.56.png" '06      Ты свой. Не стучи.'
 render_board Signal 'ПЕРВЫЙ РЯД     /     Один ракурс, 5,62 с' \
     "$stills/5.62.png" 'Вовремя    /    Горит индикатор, шкала показывает уровень' \

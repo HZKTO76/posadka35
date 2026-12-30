@@ -2,6 +2,8 @@
 // машины, её водителя или пешеходов. В кадре нет коллизий и запросов физики.
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaBoxKey.h"
+#include "Math/RotationMatrix.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaFirstDeck.h"
 #include "PosadkaFirstPose.h"
@@ -46,6 +48,9 @@ bool APosadkaMode::StartFirstTake()
     if (!IsValid(FirstDeck)) return false;
     FirstDeck->SetRelativeLocation(Here);
     FirstDeck->SetVisibility(true);
+    SpareKey=PosadkaStory::MakeProp(Root,PosadkaFirst::BoxKey::Build(),nullptr);
+    if (!IsValid(SpareKey)) return false;
+    SpareKey->SetVisibility(true);
     FirstEye=GetWorld()->SpawnActor<ACameraActor>();
     if (!IsValid(FirstEye)) return false;
     auto* Lens=FirstEye->GetCameraComponent();
@@ -65,17 +70,24 @@ bool APosadkaMode::StartFirstTake()
 
 bool APosadkaMode::UpdateFirstTake()
 {
-    if (!IsValid(FirstRoom) || !IsValid(FirstEye) || !IsValid(FirstDeck) ||
+    if (!IsValid(FirstRoom) || !IsValid(FirstEye) || !IsValid(FirstDeck) || !IsValid(SpareKey) ||
         !IsValid(FirstAuthor) || !IsValid(FirstFriend) || !IsValid(Driver) ||
         (FirstCut>=0 && Driver->GetViewTarget()!=FirstEye)) return false;
     const double T=Debut.Time;
-    FirstAuthor->RecordTake(float(T));
-    FirstFriend->RecordTake(float(T));
+    FirstAuthor->RecordTake(float(T),Debut.KeyHold());
+    FirstFriend->RecordTake(float(T),Debut.KeyHold());
+    // Keep one rigid component in the room. The two grips share its frame
+    // during contact, so a change of ownership cannot move it by a socket offset.
+    const auto GripFrame=PosadkaFirst::Key(float(T),Debut.KeyHold());
+    const auto Origin=PosadkaFirst::Origin;
+    auto Axis=[](PosadkaRig::Vec V){return FVector(V.X,V.Y,V.Z);};
+    SpareKey->SetRelativeLocationAndRotation(FVector(Origin.X,Origin.Y,Origin.Z)+Axis(GripFrame.At),
+        FRotationMatrix::MakeFromXY(Axis(GripFrame.X),Axis(GripFrame.Y)).ToQuat());
     // The shell and upholstery stay in section 0. Nothing moves before
     // contact. A retake still has to lift the key and reset the reels.
     if (T>=5.4 || FirstClock>=5.4)
-        PosadkaStory::UploadProp(FirstDeck,1,PosadkaStory::FirstDeck::BuildMoving(T,Debut.Delay()),false);
-    const auto Frame=PosadkaFirst::Camera(T);
+        PosadkaStory::UploadProp(FirstDeck,1,PosadkaStory::FirstDeck::BuildMoving(T+Debut.KeyWait(),Debut.Delay()),false);
+    const auto Frame=PosadkaFirst::Camera(T,Debut.KeyWait());
     auto Position=[this](PosadkaFirst::Point P){return FirstDeck->GetComponentLocation()+FVector(P.X,P.Y,P.Z);};
     const FVector Eye=Position(Frame.Eye),Aim=Position(Frame.Target);
     FirstEye->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
@@ -84,7 +96,7 @@ bool APosadkaMode::UpdateFirstTake()
     Driver->GetViewportSize(Width,Height);
     Lens->SetFieldOfView(float(PosadkaFirst::Gate(Width,Height).Fov(Frame.Fov)));
     Lens->PostProcessSettings.DepthOfFieldFocalDistance=float((Aim-Eye).Size());
-    Lens->PostProcessSettings.DepthOfFieldFstop=Frame.Cut==3 ? 6.3f:3.6f;
+    Lens->PostProcessSettings.DepthOfFieldFstop=(Frame.Cut==3 || Frame.Cut==6) ? 6.3f:3.6f;
     if (FirstCut<0)
     {
         Driver->SetViewTarget(FirstEye);
@@ -117,6 +129,7 @@ void APosadkaMode::StopFirstTake()
     FirstRoom=nullptr;
     FirstAuthor=FirstFriend=nullptr;
     FirstDeck=nullptr;
+    SpareKey=nullptr;
     FirstCut=-1;
     FirstClock=-1.;
     Debut.Close();

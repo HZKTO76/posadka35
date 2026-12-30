@@ -174,7 +174,7 @@ struct Probe
         const auto Shot=PosadkaFirst::Camera(T);
         const Screen Lens(Shot);
         const int K=Shot.Cut;
-        const bool Both=K==0 || K==6;
+        const bool Both=K==0 || K==7;
         const bool Focus[]={Both || K==2 || K==4 || K==5,Both || K==1};
         Report Result;
         Result.Cut=K;
@@ -248,6 +248,7 @@ struct Probe
                 else
                     Skin(Part,M,Shut[I],[&](std::size_t J,Vec P,Vec,Vec)
                     {
+                        if (I && Id==Body) PosadkaFirst::Gather(float(T),M,Part.Rest[J],P);
                         if (Id==Face) PosadkaFirst::Mouth(I,Diction,M,Part.Rest[J],P);
                         Record(J,P);
                     });
@@ -301,7 +302,7 @@ int main(int argc,char** argv)
     }
     bool Pass=true;
     std::cout<<"hz,cut,frames,eye_px,head_px,crown_px,rec_px,eye_blocked_frames,arm_eye_frames,rec_min_of_25,rec_centre_occluded,head_crop_frames,mouth_px,mouth_blocked_frames\n";
-    for (int Hz:{30,60,120}) for (int Cut=0;Cut<=6;++Cut)
+    for (int Hz:{30,60,120}) for (int Cut=0;Cut<=7;++Cut)
     {
         float Eye=Ignore,Head=Ignore,Crown=Ignore,Key=Ignore;
         int Count=0,Blocked=0,Arms=0,Seen=25,Hidden=0,Cropped=0,Lips=0;
@@ -326,9 +327,8 @@ int main(int argc,char** argv)
                  <<Number(Key)<<','<<Blocked<<','<<Arms<<','<<(Key==Ignore ? -1:Seen)<<','<<Hidden<<','<<Cropped<<','
                  <<Number(Mouth)<<','<<Lips<<'\n';
         Pass&=Count>0 && Eye>0 && Key>0 && !Blocked && Seen>0 && Mouth>0 && !Lips;
-        if (Cut!=3) Pass&=Eye<Ignore && Mouth<Ignore && Head<Ignore;
+        if (Cut!=3 && Cut!=6) Pass&=Eye<Ignore && Mouth<Ignore && Head>=0 && Head<Ignore;
         if (Cut==0 || Cut==3) Pass&=Key<Ignore;
-        if (Cut==0 || Cut==6) Pass&=Head>=0;
     }
     return Pass ? 0:1;
 }

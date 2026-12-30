@@ -118,6 +118,7 @@ struct FPosadkaHeroPose
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
     bool bActing=false,bRecording=false;
+    float KeyHold=0.f;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
@@ -349,10 +350,11 @@ void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
 
 // Only the two on-foot components owned by the memory enter this path.
 // The live pilot, walker and passenger keep their own clocks.
-void UPosadkaHero::RecordTake(float Seconds)
+void UPosadkaHero::RecordTake(float Seconds,float Hold)
 {
     if (!Ready() || Pose->bSeated) return;
     Pose->bRecording=true;
+    Pose->KeyHold=Hold;
     Pose->Seconds=Seconds;
     UpdatePose(0,2.f,false);
 }
@@ -375,7 +377,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
     const float Closed=S.bRecording
-        ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
+        ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
         : Layer.Closed;
     const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
@@ -405,6 +407,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             const PosadkaPassenger::Mount Support(S.Grip);
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
+        }
+        else if (S.bRecording && bPartner && S.Seconds>=10.38f)
+        {
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    PosadkaFirst::Gather(S.Seconds,Matrices,V,P,&N,&Tangent);
+                });
         }
         else S.Dynamic[0].Send(Skin,0,BodyPart,Matrices,0,bCreate);
         PosadkaRig::Transform Bone;

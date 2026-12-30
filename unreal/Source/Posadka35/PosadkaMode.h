@@ -132,6 +132,7 @@ public:
     UPROPERTY(Transient) UPosadkaHero* FirstAuthor=nullptr;
     UPROPERTY(Transient) UPosadkaHero* FirstFriend=nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* FirstDeck=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* SpareKey=nullptr;
     int32 FirstCut=-1;
     double FirstClock=-1.,FirstAudioNext=-1.;
     bool bFirstPaused=false;
