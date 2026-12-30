@@ -196,6 +196,11 @@ class HoodFootprint
         if (Keep.Used<Limit || std::abs(Face.Normal.Z)>.25) return false;
         const double Width=.04*std::hypot(Face.Normal.X,Face.Normal.Z);
         if (!(Width>.001)) return false;
+        const auto Samples=[&](const auto& Visit)
+        {
+            for (int I=0;I<Stored;++I) Visit(Spare[I]);
+            for (int I=0;I<BackCount;++I) Visit(Back[I]);
+        };
         struct Hole {double A,B,Score;const Site* Pick;};
         std::array<Hole,Limit-1> Gaps;
         int Holes=0;
@@ -221,11 +226,7 @@ class HoodFootprint
                 break;
             }
         };
-        if (Holes)
-        {
-            for (int I=0;I<Stored;++I) Offer(Spare[I]);
-            for (int I=0;I<BackCount;++I) Offer(Back[I]);
-        }
+        if (Holes) Samples(Offer);
         int Used=0;
         for (int K=0;K<4 && K<Holes;++K)
         {
@@ -241,6 +242,7 @@ class HoodFootprint
         // раньше листа. Только после промаха проверяем до двух опорных
         // точек вне диапазона. Тратим остаток тех же четырёх лучей.
         double Edge[2]={-Keep.Points[0].T,Keep.Points[Limit-1].T};
+        Hole Bridge{};
         for (int Probe=0;Probe<2 && Used<4;++Probe)
         {
             const Site* Pick=nullptr;
@@ -254,12 +256,65 @@ class HoodFootprint
                 const double Score=std::min(Span,Width)/(1.+std::abs(Span-Width));
                 if (Score>Best) {Best=Score;Pick=&P;Side=J;}
             };
-            for (int I=0;I<Stored;++I) Try(Spare[I]);
-            for (int I=0;I<BackCount;++I) Try(Back[I]);
+            Samples(Try);
             if (!Pick) break;
+            const double Prev=Side ? Edge[Side]:-Edge[Side];
+            if (std::abs(Pick->T-Prev)>Bridge.B-Bridge.A)
+                Bridge={std::min(Pick->T,Prev),std::max(Pick->T,Prev),0.,nullptr};
             Edge[Side]=Side ? Pick->T:-Pick->T;
             ++Used;
             if (Face.Covered(Pick->At,Pick->Depth)) {Point=Pick->At;return true;}
+        }
+        if (Used==4) return false;
+        // На утопленной стойке допуск трассы в 1 мм может скрыть зазор.
+        // Для новых проб требуем касания именно найденной поверхности.
+        const auto Confirm=[&](const Site& S)
+        {
+            if (!Face.Covered(S.At,S.Depth) || !(Face.Confirmed.InitialDepth>=0.)) return false;
+            Point=S.At;
+            return true;
+        };
+        // Оставшиеся лучи проверяют кромку за двумя первыми пробами.
+        // Сначала край. При наличии ещё одного луча закрываем разрыв
+        // со стороны уже проверенной полосы, не сдвигая точку удара.
+        double Far[2]={Edge[0],Edge[1]};
+        for (int Probe=0;Probe<2 && Used<4;++Probe)
+        {
+            const Site* Pick=nullptr;
+            double Best=0.;
+            int Side=0;
+            const auto Try=[&](const Site& P)
+            {
+                const int J=P.T>Edge[1] ? 1:0;
+                const double Out=J ? P.T:-P.T;
+                const double Span=Out-Edge[J];
+                if (Span<.5*Width || P.Depth<.001) return;
+                const double Range=Far[J]-Edge[J];
+                double Score=std::min(Span,Width)*(1.+Span);
+                if (Range>0.)
+                {
+                    if (Range-Span<.5*Width) return;
+                    Score=std::min({Span,Range-Span,.75*Width,Range-Width})/(1.+Span);
+                }
+                if (Score>Best) {Best=Score;Pick=&P;Side=J;}
+            };
+            Samples(Try);
+            if (!Pick) break;
+            Far[Side]=Side ? Pick->T:-Pick->T;
+            ++Used;
+            if (Confirm(*Pick)) return true;
+        }
+        if (Used<4 && Bridge.B-Bridge.A>Width)
+        {
+            const auto ConsiderGap=[&](const Site& P)
+            {
+                const double L=P.T-Bridge.A,R=Bridge.B-P.T;
+                if (std::min(L,R)<Width*.5 || P.Depth<.001) return;
+                const double Score=std::min(L,R);
+                if (Score>Bridge.Score) {Bridge.Pick=&P; Bridge.Score=Score;}
+            };
+            Samples(ConsiderGap);
+            return Bridge.Pick && Confirm(*Bridge.Pick);
         }
         return false;
     }
