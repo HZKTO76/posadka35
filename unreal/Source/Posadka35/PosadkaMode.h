@@ -214,6 +214,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaSpot::Order SpotOrder;
+    bool bSpotMissing=false;
+    bool TickSpot(float Dt);
+    void SpotSound(PosadkaSpot::Foley::Event Cue);
+    void StopSpotSound();
+    TWeakObjectPtr<UAudioComponent> SpotNotice;
     PosadkaDelivery::Trip Delivery;
     bool TickDelivery(float Dt);
     void DeliverySound(PosadkaDelivery::Foley::Event Cue);
@@ -292,6 +298,10 @@ public:
     PosadkaStarlet::Night Motel;
     bool TickStarlet(float Dt);
     bool CanEnterStarlet() const;
+    bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Position) const;
+    bool bSpotLocal[2]={};
+    bool PlaceSpotCars(USceneComponent* Root);
+    bool UpdateSpotCars();
     bool StartStarlet();
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
@@ -300,6 +310,7 @@ public:
     TWeakObjectPtr<UAudioComponent> StarletNotice;
     UPROPERTY(Transient) AActor* StarletRoom=nullptr;
     UPROPERTY(Transient) ACameraActor* StarletEye=nullptr;
+    UPROPERTY(Transient) TArray<UStaticMeshComponent*> SpotCars;
     UPROPERTY(Transient) TArray<UProceduralMeshComponent*> StarletParts;
     UPROPERTY(Transient) TArray<UPointLightComponent*> StarletLights;
     UPROPERTY(Transient) UPosadkaHero* StarletPatient=nullptr;

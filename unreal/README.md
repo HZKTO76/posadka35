@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№36, «Сантиметр славы»](Docs/Handoff/Spot.md). За Утюга проведите показ БПАН под мешап Царёва. Выберите участника, поймайте три сигнала и решите, какой кадр пойдёт на афишу. [Ролик со звуком, Blender вне UE](Docs/Handoff/Spot/Spot.mp4) · [Две дороги к ДК](Docs/Handoff/Spot/spot-road.svg).
+
 [№35, «До первой получки»](Docs/Handoff/Delivery.md). За Царёва заберите заказ у Ромы. Утюг может вести, в поворотах следите за креплением стоек. [Три маршрута](Docs/Handoff/Delivery/delivery-road.svg) · [Что происходит в крутом повороте](Docs/Handoff/Delivery/delivery-turn.svg).
 
 [№34, «Не глуши»](Docs/Handoff/Home.md). На карте после ЦРБ ищите Читырку у Ромы или на пепелище. Если не удаётся завести с первого раза, передайте руль другу по **Tab**. [Сцена со звуком, Blender, 19 с, 491 КБ](Docs/Handoff/Home/Home.mp4) · [Маршрут](Docs/Handoff/Home/home-road.svg).

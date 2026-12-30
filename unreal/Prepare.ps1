@@ -679,6 +679,9 @@ foreach ($CarType in 'klassik','vaz2103','granit','partner','vaz21099','vaz2110'
 }
 foreach ($Body in $FleetKg.Keys) {
     if ($Body -ne 'saray') { [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_drive_$Body.uasset") }
+    if ($Body -in 'torp','klin','klassik' -and -not (Test-Path -LiteralPath "$Data\${Body}_source.json")) {
+        [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Meshes\SM_spot_$Body.uasset")
+    }
     # Тормоза исходной 2114 также запекаются для Lanos из панели-донора.
     if ($Body -eq 'saray' -or ($Body -ne 'torp' -and (Test-Path -LiteralPath "$Data\$($Body)_source.json"))) { continue }
     foreach ($Corner in 0..3) {

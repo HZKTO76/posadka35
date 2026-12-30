@@ -37,6 +37,7 @@
 #include "../../Posadka35/PosadkaMatizParts.h"
 #include "P35BayDetails.h"
 #include "P35Steering.h"
+#include "P35SpotBody.h"
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
 #include "P35TyreFlex.h"
@@ -687,6 +688,7 @@ static bool Bake(const FString& File,int32& SplitCount)
         }
     }
     const int32 Model=PosadkaFleet::SplitIndex(TCHAR_TO_UTF8(*Name));
+    const FSection OriginalMetal=Model && Sections.size()>1 ? Sections[1]:FSection{};
     std::vector<std::uint8_t> Trimmed;
     if (Model)
     {
@@ -795,6 +797,17 @@ static bool Bake(const FString& File,int32& SplitCount)
         }
     }
     const bool Restyle=Model ? !CustomBody(File,Name) : Coachwork::WorkshopModule(TCHAR_TO_UTF8(*Name));
+    if (Restyle && SpotBody::Supported(Model))
+    {
+        std::vector<FSection> SpotSections;
+        std::vector<FRefinedSection> SpotStorage;
+        if (!SpotBody::Build(Model,Sections,OriginalMetal,SpotSections,SpotStorage) ||
+            !SaveMesh(TEXT("spot_")+Name,Model,SpotSections))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("%s: cannot bake independent brake mounts for the show"),*Name);
+            return false;
+        }
+    }
     std::vector<std::vector<FVertex>> Fitted;
     if (Restyle) Coachwork::SeatRails(Model,Sections,Fitted);
     FRefinedSection Arches;
