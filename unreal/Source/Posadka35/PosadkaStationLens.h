@@ -44,8 +44,8 @@ struct StationLens
         // Не снимаем сквозь спинку сиденья, боковину такси или свой капот.
         if (!(D>=450. && D<=3400. && Face>=.78*D && Aim(X(V),Z(V))>=.75)) return NumberView::Hidden;
         if (Occluded(X(V),0.,Z(V))) return NumberView::Hidden;
-        for (double Side:{-23.,23.}) for (double Height:{-4.,4.})
-            if (Occluded(X(V),Side,Z(V)+Height)) return NumberView::Hidden;
+        for (double Side:{-23.,23.}) for (double CornerZ:{-4.,4.})
+            if (Occluded(X(V),Side,Z(V)+CornerZ)) return NumberView::Hidden;
         return V;
     }
 };
