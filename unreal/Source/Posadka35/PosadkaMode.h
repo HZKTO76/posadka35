@@ -46,6 +46,7 @@
 #include "PosadkaShift.h"
 #include "PosadkaBill.h"
 #include "PosadkaBillSound.h"
+#include "PosadkaDawnSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
@@ -206,6 +207,11 @@ public:
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
+    void LeaveDawn();
+    bool TickDawn(float Dt);
+    void DawnSound(PosadkaDawn::Foley::Event Cue);
+    void StopDawnSound();
+    TWeakObjectPtr<UAudioComponent> DawnNotice;
     bool TickBill(float Dt);
     void BillSound(PosadkaBill::Foley::Event Cue);
     void StopBillSound();

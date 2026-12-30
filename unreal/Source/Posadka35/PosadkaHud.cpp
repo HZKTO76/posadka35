@@ -1,6 +1,7 @@
 // Рисуем в координатах макета 1280×720. На широком экране карта занимает всю доступную ширину.
 #include "PosadkaHud.h"
 #include "PosadkaFirstCamera.h"
+#include "PosadkaDawnRoad.h"
 
 #include "PosadkaCar.h"
 #include "PosadkaCard.h"
@@ -39,6 +40,7 @@ FString DuoHint(const APosadkaMode& Mode)
         return TEXT("До встречи у ворот");
     if (Mode.bChapters && Mode.Chapters.Book.Page>=19 && Mode.Chapters.Book.Page<=21)
         return Mode.ChapterRole() ? TEXT("Царёв в больнице"):TEXT("Передай руль Утюгу");
+    if (Mode.bChapters && Mode.Motel.Trip.Route && Mode.ChapterRole()) return TEXT("Царёв ждёт в мотеле");
     if (Mode.bChapters && Mode.WardRun.Ready && Mode.Chapters.Book.Page>21)
         return TEXT("Утюг у приёмного покоя");
     if (Mode.bChapters && Mode.BoxRun.Running()) return TEXT("Напарник у съезда");
@@ -317,7 +319,8 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bChapters && Mode->Motel.Active())
     {
-        StarletDirection(*Mode,Mode->Motel.PanelTop(H,!Mode->ChapterWarning.IsEmpty()));
+        if (Mode->Motel.Trip.Inside()) DawnDirection(*Mode,0,W,H);
+        else StarletDirection(*Mode,Mode->Motel.PanelTop(H,!Mode->ChapterWarning.IsEmpty()));
         return;
     }
     if (Mode->bChapters && Mode->WestRun.Active())
@@ -455,6 +458,7 @@ void APosadkaHud::DrawHUD()
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
             else if (PosadkaStarlet::Page(Mode->Chapters.Book.Page)) StarletDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==22) WestDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==21) WardDirection(*Mode,Top);
@@ -679,7 +683,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Motel.Trip.Route || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -690,13 +694,20 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             const auto Tint=Alternate ? Amber:Cyan;
             Line(Pin,FVector2D(X+71.,Y+13.),Tint,1.8f);
             Box(Pin.X-4.,Pin.Y-4.,8,8,Tint);
+            // У проходной №28 номер «леспром» иначе закроет метку задания.
+            Occupied.Emplace(Pin-FVector2D(6,6),Pin+FVector2D(6,6));
             Box(X,Y,142,26,Ink);
             Label(Name,X+71,Y+13,16,Tint,140,true);
             Occupied.Emplace(FVector2D(X,Y),FVector2D(X+142,Y+26));
         };
         const auto N=Mode.Chapters.Book.Page;
         if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
-        if (N==21 || N==22) Stop(PosadkaWard::PullOver,TEXT("Приёмный"),false);
+        if (Mode.Motel.Trip.Route)
+        {
+            const auto P=PosadkaDawn::Road::Target(Mode.Motel.Trip.Destination());
+            Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Motel.Trip.Address()),false);
+        }
+        else if (N==21 || N==22) Stop(PosadkaWard::PullOver,TEXT("Приёмный"),false);
         else if (PosadkaSmoke::Page(N))
         {
             const bool Escort=Mode.AshYard.Now==PosadkaSmoke::Step::Lead;

@@ -21,6 +21,9 @@
 #include "PosadkaBulletin.h"
 #include "PosadkaShiftCues.h"
 #include "PosadkaBillCues.h"
+#include "PosadkaDawnCues.h"
+#include "DawnReview.h"
+#include "PosadkaDawnRoad.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSmokeSound.h"
@@ -49,6 +52,11 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    void LeaveDawn();
+    bool TickDawn(float);
+    std::vector<PosadkaDawn::Foley::Event> DawnSounds;
+    void DawnSound(PosadkaDawn::Foley::Event Cue){DawnSounds.push_back(Cue);}
+    void StopDawnSound(){}
     bool TickBill(float);
     int BillSilences=0;
     std::vector<PosadkaBill::Foley::Event> BillSounds;
@@ -542,6 +550,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "BulletinMode.inl"
 #include "ShiftMode.inl"
 #include "BillMode.inl"
+#include "DawnMode.inl"
 
 void CorruptTrip()
 {
@@ -633,6 +642,7 @@ int main(int argc,char** argv)
     BulletinRuns(Root);
     ShiftRuns(Root);
     BillRuns(Root);
+    DawnRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})
