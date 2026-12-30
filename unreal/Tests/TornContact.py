@@ -56,6 +56,12 @@ def compression(points, normal, height, drop, flange, weight, tear, *, rest, tra
         taper -= .15*lip*smooth(7.,8.3,abs(rest[:,1]))*smooth(21.55,25.55,rest[:,[0,2]]@down)
     bottomed = min(.75*extra,.45*(travel-.3))*lower**(1.5 if trail_side else 1.25)*taper
     rise = bottomed+smooth(.9,2.9,travel)*(seated-bottomed)
+    y = points[:,1]
+    bank = smooth(.85,1.25,-10.23*normal[1]*np.sign(y))
+    overlap = -(height+points@normal)-scale*strength*rise
+    guard = smooth(.30,.60,radius-flange)*smooth(6.,9.,abs(y))
+    lift = .22*np.clip(overlap,0.,.45)*smooth(0.,.15,overlap)
+    rise += lift*(1.-smooth(.9,2.9,travel))*bank*guard/scale
     result[:,[0,2]] += (strength/scale)*rise[:,None]*n
     return result
 
