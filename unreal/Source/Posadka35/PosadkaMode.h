@@ -43,6 +43,8 @@
 #include "PosadkaWestDrive.h"
 #include "PosadkaWestSound.h"
 #include "PosadkaBulletin.h"
+#include "PosadkaShift.h"
+#include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaStarletSound.h"
@@ -201,6 +203,11 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaShift::Take Duty;
+    bool TickShift(float Dt);
+    void ShiftSound(PosadkaShift::Foley::Event Cue);
+    void StopShiftSound();
+    TWeakObjectPtr<UAudioComponent> ShiftNotice;
     PosadkaBulletin::Take Broadcast;
     bool TickBulletin(float Dt);
     bool CanEnterBulletin() const;

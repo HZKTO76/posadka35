@@ -102,21 +102,25 @@ def cues(folder):
     return [tuple(map(int, line.split())) for line in events.splitlines()]
 
 
-def export(player, path):
+def export(player, path, events=None, seconds=SECONDS):
     path.parent.mkdir(parents=True, exist_ok=True)
-    events = cues(path.parent)
-    mix = array("h", [0]) * (SECONDS * RATE * 2)
+    if events is None:
+        events = cues(path.parent)
+    mix = array("h", [0]) * (seconds * RATE * 2)
     # PlayChapterSignal запускает новый сигнал сразу и за 8 мс гасит предыдущий.
     # Вне событий оставляем тишину, как в игре без фонового канала мира.
     for index, (tick, cue, offset) in enumerate(events):
         start = tick * STEP
-        stop = events[index + 1][0] * STEP if index + 1 < len(events) else SECONDS * RATE
-        assert 0 <= start < stop <= SECONDS * RATE
-        pcm = array("h", subprocess.check_output([player, str(cue), str(offset)]))
+        stop = events[index + 1][0] * STEP if index + 1 < len(events) else seconds * RATE
+        assert 0 <= start < stop <= seconds * RATE
+        command = [player, str(cue)]
+        if offset is not None:
+            command.append(str(offset))
+        pcm = array("h", subprocess.check_output(command))
         if sys.byteorder != "little":
             pcm.byteswap()
         assert pcm and len(pcm) % 2 == 0
-        length = min(len(pcm) // 2, SECONDS * RATE - start)
+        length = min(len(pcm) // 2, seconds * RATE - start)
         total = min(length, stop - start + FADE)
         assert total >= FADE
         for i in range(2 * FADE):
@@ -127,15 +131,15 @@ def export(player, path):
             for ch in (0, 1):
                 j = 2 * frame + ch
                 mix[j] = round(mix[j] * gain)
-        print(f"{start / RATE:8.4f} s  event {cue}  offset {offset:+d}", file=sys.stderr)
+        print(f"{start / RATE:8.4f} s  event {cue}  offset {offset or 0:+d}", file=sys.stderr)
     peak = max(max(mix), -min(mix))
-    assert len(mix) == SECONDS * RATE * 2 and 0 < peak < 32767
+    assert len(mix) == seconds * RATE * 2 and 0 < peak < 32767
     if sys.byteorder != "little":
         mix.byteswap()
     with wave.open(str(path), "wb") as dest:
         dest.setparams((2, 2, RATE, 0, "NONE", "not compressed"))
         dest.writeframes(mix.tobytes())
-    print(f"{path}: {SECONDS}s stereo {RATE}Hz PCM16 peak {peak}", file=sys.stderr)
+    print(f"{path}: {seconds}s stereo {RATE}Hz PCM16 peak {peak}", file=sys.stderr)
 
 
 if __name__ == "__main__":

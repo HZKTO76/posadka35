@@ -19,6 +19,7 @@
 #include "PosadkaWestSound.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaBulletinSound.h"
+#include "PosadkaShiftSound.h"
 #include <deque>
 #include <limits>
 #include "PosadkaBoxRide.h"
@@ -112,6 +113,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> ShiftNotice;
+    void ShiftSound(PosadkaShift::Foley::Event);
+    void StopShiftSound();
     TWeakObjectPtr<UAudioComponent> BulletinNotice;
     void BulletinSound(PosadkaBulletin::Foley::Event,int Offset=0);
     void StopBulletinSound();
@@ -174,6 +178,38 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckShiftAudio()
+{
+    using namespace PosadkaShift::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.ShiftSound(Event::Paper);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.ShiftSound(Event::Slide);
+    UGameplayStatics::Paused=false;
+    M.ShiftSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.ShiftSound(Event::Service);
+    UGameplayStatics::Muted=false;
+    assert(Device.Starts==Before && !M.ShiftNotice.IsValid());
+    for (int I=0;I<=int(Event::Latch);++I)
+    {
+        M.ShiftSound(Event(I));
+        assert(M.ShiftNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I));
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I);
+    }
+    assert(Device.Starts==Before+10 && Device.Starts==Device.Stops);
+    UGameplayStatics::Paused=true;
+    M.StopShiftSound();
+    M.StopShiftSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.ShiftNotice.IsValid() && !Device.Playing);
+}
 
 void CheckBulletinAudio()
 {
@@ -595,5 +631,6 @@ int main()
     CheckWestAudio();
     CheckStarletAudio();
     CheckBulletinAudio();
+    CheckShiftAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

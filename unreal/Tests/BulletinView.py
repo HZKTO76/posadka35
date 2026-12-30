@@ -1,4 +1,4 @@
-"""№25. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№25 и №26. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -13,17 +13,23 @@ from RiverView import render
 from preview import op, point
 
 
-def frame(args, t, output, cache=None):
+def frame(args, t, output, cache=None, shift=False):
     out = args.out.resolve()
 
     def get(s):
-        return subprocess.check_output([out/'BulletinCast', args.data, args.utug, out, str(s)], text=True)
+        return subprocess.check_output([out/('ShiftCast' if shift else 'BulletinCast'), args.data, args.utug, out, str(s)], text=True)
 
     values = list(map(float, get(round(t*120)).split(',')))
     x, y, z, u, v, w, fov, cut = values[:8]
-    pad, actor = values[8:11], values[11:15]
-    lights = np.array(values[15:]).reshape(-1, 7)
-    names = ['cafe', 'remote']
+    if shift:
+        actor = values[8:12]
+        props = np.array(values[12:36]).reshape(-1, 6)
+        names = ['cafe', 'ticket34', 'ticket35', 'ticket36', 'glass']
+    else:
+        pad, actor = values[8:11], values[11:15]
+        props = [(1, *pad, 0, 0)]
+        names = ['cafe', 'remote']
+    lights = np.array(values[36 if shift else 15:]).reshape(-1, 7)
     if cache is None:
         cache = {}
     if not cache:
@@ -43,7 +49,10 @@ def frame(args, t, output, cache=None):
     scene.render.resolution_y = 2*round(args.width/4.8)
     scene.render.image_settings.quality = 92
 
-    objects[1].location = point(pad)
+    for item, (show, px, py, pz, yaw, pitch) in zip(objects[1:], props, strict=True):
+        item.hide_render = not show
+        item.location = point((px, py, pz))
+        item.rotation_euler = (0., -math.radians(pitch), -math.radians(yaw))
 
     def model(name, folder, base, yaw):
         pose = out/(name+'.bin')
@@ -90,14 +99,15 @@ if __name__ == '__main__':
     cli.add_argument('--times', nargs='+', type=float,
                      default=[1, 4, 6, 8.5, 10.15, 12, 18.5, 22.5, 24.8])
     cli.add_argument('--sequence', action='store_true')
-    cli.add_argument('--span', type=int, nargs=2, default=(0, 200))
+    cli.add_argument('--shift', action='store_true', help='№26. Дежурная смена')
+    cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*a.span):
+        for i in range(*(a.span or (0, 168 if a.shift else 200))):
             t = i/8
-            frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
+            frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache, a.shift)
     else:
         for time in a.times:
-            frame(a, time, a.out/f't{time:.2f}.jpg', cache)
+            frame(a, time, a.out/f't{time:.2f}.jpg', cache, a.shift)

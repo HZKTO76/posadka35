@@ -98,6 +98,10 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
     // Пока раненый ещё виден на каталке, нельзя посадить его копию за руль.
+    if (Duty.Active() || (Page==26 && !Chapters.Open))
+    {
+        if (TickShift(Dt)) return true;
+    }
     if (Broadcast.Active() || (Page==25 && !Chapters.Open))
     {
         if (TickBulletin(Dt)) return true;
