@@ -2,6 +2,7 @@
 #include "PosadkaPastime.h"
 #include "PosadkaDuoPose.h"
 #include "PosadkaWalkTalk.h"
+#include "PosadkaProof.h"
 #include <cassert>
 #include <cstdio>
 namespace EKeys {enum Key {None,W,A,S,D,SpaceBar,BackSpace,F,Q,M,V,O,R,F6,PageDown,MouseWheelAxis};}
@@ -159,6 +160,7 @@ struct APosadkaMode:Actor
     APosadkaWalker A,B,*Walker=&A,*Companion=&B;
     bool bStory=true,bFreeDuo=false,bGarage=false,bMap=false;
     PosadkaStory::Campaign Story;
+    PosadkaStory::Proof Trial;
     PosadkaStory::WalkTalk StreetTalk;
     PosadkaStory::HandoffTalk Talk;
     PosadkaReunion::Life Reunion;

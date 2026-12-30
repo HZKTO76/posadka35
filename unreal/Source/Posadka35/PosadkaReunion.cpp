@@ -32,7 +32,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
     const bool WasPlaying=Downtime.LastAction().Playing();
     Situation S;
     S.Present=(bStory || bFreeDuo) && IsValid(Walker) && IsValid(Companion) &&
-        !bGarage && !bMap && !IsValid(Kros) && !Pursuit.Stars && !Car->TyreState().Overturned &&
+        !bGarage && !bMap && !Trial.Marked() && !IsValid(Kros) && !Pursuit.Stars && !Car->TyreState().Overturned &&
         Driver->GetPawn()==Walker && Driver->GetViewTarget()==Walker &&
         (Story.Mode==PosadkaStory::Phase::Travel || Story.Mode==PosadkaStory::Phase::Finished);
     if (!S.Present)

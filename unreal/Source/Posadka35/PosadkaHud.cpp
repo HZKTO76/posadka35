@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "PosadkaMode.h"
 #include "PosadkaTwoKeys.h"
+#include "PosadkaProofLines.h"
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
 #include "Dom/JsonObject.h"
@@ -678,14 +679,16 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     if (C.Mode==Phase::Brake)
     {
         const auto& Q=C.Brake;
-        const TCHAR* Prompt=Q.Early() ? TEXT("Отпусти ручник и нажми снова после сигнала") :
+        const TCHAR* Prompt=Q.TooLate() ? TEXT("Машина ушла из кадра") :
+            Q.Early() ? TEXT("Отпусти ручник и нажми снова после сигнала") :
             Q.Open() ? TEXT("Сейчас!   Держи пробел до полной остановки") :
             Q.Progress()==1. ? TEXT("Остановись полностью!") : TEXT("Жди сигнала напарника");
         const FString Mate=UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner()));
-        Label(Mate+TEXT(" снимает двойника"),159,128,17,Grey,285);
+        Label(Mate+(C.SecondPass ? TEXT(" готов   ·   +0,6 с"):TEXT(" снимает двойника")),159,128,17,Grey,285);
         Label(Prompt,46,160,21,Q.Open() ? Amber : White,508);
         Box(46,179,508,4,Ink);
-        if (Q.Progress()>0.) Box(46,179,508.f*float(Q.Progress()),4,Amber);
+        if (!Q.TooLate() && Q.Progress()>0.) Box(46,179,508.f*float(Q.Progress()),4,Amber);
+        else if (Q.WindowLeft()>0.) Box(46,179,508.f*float(Q.WindowLeft()),4,Cyan);
         return;
     }
     const bool bOnFoot=IsValid(Mode.Walker);
@@ -694,6 +697,41 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     const double ToGarage=C.Clue() ? Mode.StoryDistance(Stop::Garage) : -1.;
     const bool bBonus=ToGarage>=0. && ToGarage<=C.Radius(Stop::Garage);
     const bool bHere=bBonus || (C.CanStart() && Distance>=0. && Distance<=C.Radius() && C.Place!=Stop::Station);
+    const auto& Trial=Mode.Trial;
+    const bool bStudy=bOnFoot && Trial.Next()!=PosadkaStory::Instruction::None;
+    const bool bOffer=!bOnFoot && C.Place==Stop::Paint && bHere && Mode.Car->GetVelocity().Size()*.036<1.;
+    if (bDriving && !bBlocked && C.Mode==Phase::Travel && (bOffer || bStudy))
+    {
+        const auto Text=PosadkaStory::Direct(C,Trial);
+        Label(UTF8_TO_TCHAR(Text.Key),159,128,17,Cyan,292);
+        Label(UTF8_TO_TCHAR(Text.Goal),46,162,20,White,510);
+        if (Text.Voice && Text.Words)
+        {
+            const float Width=FMath::Min(760.f,W-40.f),Top=H-(bOnFoot ? 222.f:194.f);
+            Box(Middle-Width*.5f,Top,Width,66,Panel);
+            Label(UTF8_TO_TCHAR(Text.Voice),Middle,Top+18,17,Cyan,Width-20.f,true);
+            Label(UTF8_TO_TCHAR(Text.Words),Middle,Top+46,21,White,Width-20.f,true);
+        }
+        if (Trial.Finder())
+        {
+            const auto Tone=Trial.Next()==PosadkaStory::Instruction::Expose ? Cyan:Amber;
+            const float Y=H*.5f;
+            // Уголки видоискателя оставляют сам номер и руки на виду.
+            for (float X:{-1.f,1.f}) for (float V:{-1.f,1.f})
+            {
+                const FVector2D At(Middle+X*115.f,Y+V*48.f);
+                Line(At,At-FVector2D(X*24.f,0.),Tone,2.f);
+                Line(At,At-FVector2D(0.,V*15.f),Tone,2.f);
+            }
+            Box(Middle-2,Y-2,4,4,Tone);
+            Box(Middle-115,Y+59,230,4,Ink);
+            if (Trial.Progress()>0.) Box(Middle-115,Y+59,float(230.*Trial.Progress()),4,Tone);
+            Label(FString::Printf(TEXT("%.1f м"),Trial.Distance()),Middle,Y+82,16,White,130,true);
+        }
+        if (Trial.Next()==PosadkaStory::Instruction::Print && Trial.SincePrint()<.17)
+            Box(0,0,W,H,FLinearColor(0.f,0.f,0.f,float((.17-Trial.SincePrint())*4.)));
+        return;
+    }
     FString Hint=TEXT("Tab   Сменить героя на остановке");
     FString Objective=UTF8_TO_TCHAR(PosadkaStory::Task(C));
     if (bBlocked)

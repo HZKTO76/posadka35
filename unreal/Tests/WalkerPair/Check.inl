@@ -69,10 +69,12 @@ struct Pair
 };
 
 #include "Switch.inl"
+#include "Proof.inl"
 
 int main()
 {
     CheckSwitch();
+    CheckProof();
     // Each model and both camera modes: board as either hero after one or two switches.
     int runs=0;
     for (int model=0;model<PosadkaLineup::Count;++model)
