@@ -16,7 +16,9 @@
 #include "PosadkaBeatSound.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaWardSound.h"
+#include "PosadkaWestSound.h"
 #include <deque>
+#include <limits>
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
 #include <cassert>
@@ -108,6 +110,14 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    PosadkaWest::Cabin WestAudio;
+    UAudioComponent* WestEngine=nullptr;
+    USoundWaveProcedural* WestLoop=nullptr;
+    TWeakObjectPtr<UAudioComponent> WestNotice;
+    void LoadWestSound();
+    void WestMotor(double,bool);
+    void WestAnswer(int);
+    void StopWestSound();
     USoundWaveProcedural* WardReel=nullptr;
     void WardSound(bool,bool);
     UAudioComponent* SmokeFire=nullptr;
@@ -156,6 +166,77 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckWestAudio()
+{
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;
+    M.LoadWestSound();
+    M.WestMotor(8.,true);
+    M.WestAnswer(3);
+    assert(Device.Starts==Before && !M.WestNotice.IsValid() && !M.WestEngine && !M.WestLoop);
+    M.Mode=0;
+    M.WestAnswer(4);
+    M.WestAnswer(0);
+    assert(Device.Starts==Before);
+    M.LoadWestSound();
+    assert(M.WestNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+    assert(Device.Wave->Queued==PosadkaWest::Loading() && Device.Duration==7.08f);
+    M.StopWestSound();
+    assert(!M.WestNotice.IsValid() && !Device.Playing);
+    std::vector<int16> Reference;
+    for (const int Hz:{30,60,120})
+    {
+        for (int I=0;I<=6*Hz;++I)
+        {
+            M.WestMotor(13.,I>=Hz && I<4*Hz);
+            auto* Sound=M.WestEngine;
+            auto* Wave=M.WestLoop;
+            assert(IsValid(Sound) && IsValid(Wave) && Sound->Registered && !Sound->bAutoActivate);
+            assert(!Sound->bIsUISound && !Sound->bAllowSpatialization && !Sound->bAutoDestroy);
+            assert(Sound->Wave==Wave && Sound->Starts==1 && Sound->Playing && !Sound->Stops);
+            const int Bytes=Wave->GetAvailableAudioByteCount();
+            assert(Bytes>=15360 && Bytes<23040);
+            if (I==2*Hz)
+            {
+                UGameplayStatics::Paused=true;
+                M.WestMotor(0.,false);
+                assert(M.WestLoop==Wave && M.WestEngine==Sound && Bytes==Wave->GetAvailableAudioByteCount());
+                UGameplayStatics::Paused=false;
+            }
+            if (I==3*Hz)
+            {
+                for (int Pick:{1,2,3})
+                {
+                    M.WestAnswer(Pick);
+                    assert(Device.Wave->Queued==PosadkaWest::Answer(Pick) && M.WestNotice.IsValid());
+                    assert(!Device.bIsUISound && std::abs(Device.Duration-.78f)<.001f);
+                    assert(Sound->Starts==1 && Sound->Playing && Sound->Wave==Wave);
+                }
+            }
+            Wave->Read+=96000/Hz;
+        }
+        if (Hz==30) Reference=M.WestLoop->Queued;
+        else assert(M.WestLoop->Queued==Reference);
+        auto* Last=M.WestEngine;
+        M.StopWestSound();
+        M.StopWestSound();
+        assert(!Last->Wave && !Last->Playing && Last->Destroyed);
+        assert(!M.WestEngine && !M.WestLoop && !M.WestNotice.IsValid() && !M.WestAudio.Index);
+        M.WestMotor(13.,false);
+        auto* Restart=M.WestLoop;
+        assert(std::equal(Restart->Queued.begin(),Restart->Queued.end(),Reference.begin()));
+        M.WestEngine->Stop();
+        M.WestEngine->DestroyComponent(); // устройство потеряно
+        M.WestMotor(13.,false);
+        assert(M.WestLoop!=Restart && M.WestLoop->Queued==Restart->Queued);
+        M.WestMotor(std::numeric_limits<double>::quiet_NaN(),false);
+        assert(!M.WestLoop && !M.WestEngine);
+    }
+    assert(Device.Starts==Before+10 && Device.Starts==Device.Stops);
+    std::puts("West: 7s loading, 3 answers, pause, reset and identical 6s queue at 30/60/120 Hz OK");
+}
 
 void CheckWardAudio()
 {
@@ -433,5 +514,6 @@ int main()
     assert(Device.Starts==Device.Stops && Device.Stops==43);
     CheckSmokeAudio();
     CheckWardAudio();
+    CheckWestAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

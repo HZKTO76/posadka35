@@ -60,6 +60,9 @@ private:
     bool bLatchBlocked=false;
     bool bRiverBlocked=false;
     bool bYardBlocked=false;
+    bool bOnWest=false;
+    bool ActWest(const APosadkaMode* Mode);
+    bool WestCamera(struct FMinimalViewInfo& Out);
     bool bOnWard=false;
     bool bWardBlocked=false;
     bool ActWard(const APosadkaMode* Mode);

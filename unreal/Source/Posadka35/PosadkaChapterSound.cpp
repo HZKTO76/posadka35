@@ -5,6 +5,7 @@
 #include "PosadkaBeatSound.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaWardSound.h"
+#include "PosadkaWestSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -258,6 +259,72 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::LoadWestSound()
+{
+    StopWestSound();
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,WestNotice,PosadkaWest::Loading(),0.,true);
+}
+
+void APosadkaMode::WestAnswer(int Pick)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this) || Pick<1 || Pick>3) return;
+    PlayChapterSignal(this,WestNotice,PosadkaWest::Answer(Pick),0.,true);
+}
+
+void APosadkaMode::StopWestSound()
+{
+    if (WestNotice.IsValid()) WestNotice->Stop();
+    WestNotice=nullptr;
+    if (IsValid(WestEngine))
+    {
+        WestEngine->Stop();
+        WestEngine->SetSound(nullptr);
+        WestEngine->DestroyComponent();
+    }
+    WestEngine=nullptr;
+    WestLoop=nullptr;
+    WestAudio={};
+}
+
+void APosadkaMode::WestMotor(double SpeedMs,bool Siren)
+{
+    if (GetNetMode()==NM_DedicatedServer || !std::isfinite(SpeedMs))
+    {
+        StopWestSound();
+        return;
+    }
+    if (UGameplayStatics::IsGamePaused(this)) return;
+    if (!IsValid(WestEngine) || !IsValid(WestLoop))
+    {
+        if (WestEngine || WestLoop) StopWestSound();
+        WestLoop=NewObject<USoundWaveProcedural>(this);
+        WestLoop->SetSampleRate(48000,false);
+        WestLoop->NumChannels=2;
+        WestLoop->Duration=INDEFINITELY_LOOPING_DURATION;
+        WestEngine=NewObject<UAudioComponent>(this);
+        WestEngine->bAutoActivate=false;
+        WestEngine->bAutoDestroy=false;
+        WestEngine->bIsUISound=false;
+        WestEngine->bAllowSpatialization=false;
+        WestEngine->SetSound(WestLoop);
+        WestEngine->RegisterComponent();
+    }
+    // Запас 80–120 мс. Ввод сирены и обороты меняются без рестарта компонента.
+    PosadkaWest::Cabin::Block Samples;
+    constexpr int32 Size=sizeof(Samples);
+    const int32 Ready=std::max(0,WestLoop->GetAvailableAudioByteCount());
+    for (int32 Bytes=Ready;Bytes<4*Size;Bytes+=2*Size)
+    {
+        for (int I=0;I<2;++I)
+        {
+            WestAudio.Render(Samples,SpeedMs,Siren);
+            WestLoop->QueueAudio(reinterpret_cast<const uint8*>(Samples.data()),Size);
+        }
+    }
+    if (!WestEngine->IsPlaying()) WestEngine->Play();
 }
 
 void APosadkaMode::WardSound(bool Start,bool Caught)

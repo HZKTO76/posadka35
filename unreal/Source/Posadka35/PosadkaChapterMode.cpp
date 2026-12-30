@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !AshYard.Load(ChapterDisk,Chapters.Book,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !WestNote.Load(ChapterDisk,Chapters.Book,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,8 +57,8 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=AshYard.Save(Chapters.Book,
-        BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)));
+    const auto State=WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
+        BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad))));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -98,7 +98,12 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
     // Пока раненый ещё виден на каталке, нельзя посадить его копию за руль.
-    if (Page>21 && WardRun.Ready && Driver->WasInputKeyJustPressed(EKeys::Tab)) return true;
+    if (Page>21 && WardRun.Ready && !WestRun.Active() && Driver->WasInputKeyJustPressed(EKeys::Tab)) return true;
+    if (Page==22 && !Chapters.Open)
+    {
+        const bool Used=TickWest(Dt);
+        if (Used || Walker || !Driver->WasInputKeyJustPressed(EKeys::I)) return Used;
+    }
     if (Page>=19 && Page<=21 && Driver->WasInputKeyJustPressed(EKeys::Tab)
         && !(Page==21 && WardRun.Open() && ChapterRole())) return ChapterRole();
     if (Page==21 && !Chapters.Open)
@@ -224,6 +229,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==22) {WestNote={};WestRun={};}
         if (Before==21) WardRun={};
         if (PosadkaSmoke::Page(Before)) AshYard={};
         if (Before==18) BeatRide={};

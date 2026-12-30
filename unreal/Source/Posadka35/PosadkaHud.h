@@ -41,6 +41,7 @@ private:
     void GateDirection(const APosadkaMode& Mode,float Top);
     void DrawRiver(const APosadkaMode& Mode,float W,float H);
     void RiverDirection(const APosadkaMode& Mode,float Top);
+    void WestDirection(const APosadkaMode& Mode,float Top);
     void WardDirection(const APosadkaMode& Mode,float Top);
     void AshDirection(const APosadkaMode& Mode,float Top);
     void BeatDirection(const APosadkaMode& Mode,float Top);

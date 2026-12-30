@@ -118,8 +118,9 @@ void APosadkaMode::UpdateRiverWorld()
     const double NearWard=std::min(Ward.Range(X,Y),Ward.Range(P,Q));
     // Старый слот может открыться за Царёва. Не создавать второго,
     // пока водитель сам не передаст управление Утюгу.
-    const bool Patient=N==21 && ChapterRole();
-    if ((N==21 && !Patient) || NearWard>110. || (N==18 && WardBase) || (N==21 && IsValid(ClinicCart) &&
+    const bool Rescue=N==21 || N==22;
+    const bool Patient=Rescue && ChapterRole();
+    if ((Rescue && !Patient) || NearWard>110. || (!Rescue && WardBase) || (Patient && IsValid(ClinicCart) &&
         (!IsValid(WardBase) || !IsValid(WardPatient) || !WardPatient->HasRole(false))))
     {
         RemoveRiverActor(ClinicCart);
@@ -128,15 +129,18 @@ void APosadkaMode::UpdateRiverWorld()
         bWardAnimated=false;
         WardRun.Ready=WardRun.AtGrip=WardRun.Ground=false;
     }
-    if ((N==18 || Patient) && NearWard<80. && !IsValid(ClinicCart) && Place(ClinicCart,Ward,-21.5,false,true))
+    // После повторной загрузки №22 проверяем также конечное положение каталки.
+    const Site Rolled{Ward.X-2.25*std::sin(Ward.Yaw),Ward.Y+2.25*std::cos(Ward.Yaw),Ward.Yaw};
+    const bool Occupied=N==22 && (Rolled.Range(X,Y)<3.7 || (Foot && Rolled.Range(P,Q)<1.62));
+    if ((N==18 || Patient) && !Occupied && NearWard<80. && !IsValid(ClinicCart) && Place(ClinicCart,Ward,-21.5,false,true))
     {
         auto* Root=ClinicCart->GetRootComponent();
-        auto* Bed=PosadkaStory::MakeProp(Root,PosadkaBeat::Gurney(N!=21),nullptr);
+        auto* Bed=PosadkaStory::MakeProp(Root,PosadkaBeat::Gurney(!Patient),nullptr);
         if (!IsValid(Bed)) RemoveRiverActor(ClinicCart);
         else
         {
             Bed->SetVisibility(true);
-            if (N==21)
+            if (Patient)
             {
                 WardBase=Bed;
                 if (PlacePatient()) RiverBlock(Bed,FVector(0,0,53),FVector(47,112,53));
@@ -150,7 +154,7 @@ void APosadkaMode::UpdateRiverWorld()
             else RiverBlock(Root,FVector(0,0,53),FVector(47,112,53));
         }
     }
-    if (N==21 || WardBase) UpdateWardWorld();
+    if (Rescue || WardBase) UpdateWardWorld();
     if (N==15 && NearBus<145. && !IsValid(StrandedBus) && Place(StrandedBus,Bus,-234.,true))
     {
         auto* Root=StrandedBus->GetRootComponent();

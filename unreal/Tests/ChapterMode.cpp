@@ -16,6 +16,7 @@
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
 #include "PosadkaWard.h"
+#include "PosadkaWestDrive.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
@@ -23,7 +24,7 @@
 
 #define UTF8_TO_TCHAR(X) (X)
 namespace PosadkaLineup { constexpr int Torp=3; }
-enum class EKeys {None,F6,PageDown,E,BackSpace,R,F,G,M,Tab,One,Two,Three,I,Enter};
+enum class EKeys {None,W,S,A,D,H,F6,PageDown,E,BackSpace,R,F,G,M,Tab,One,Two,Three,I,Enter};
 using FKey=EKeys;
 struct FVector2D
 {
@@ -41,6 +42,14 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaWest::Escape WestRun;
+    PosadkaWest::Memory WestNote;
+    int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
+    void LoadWestSound(){++WestStarts;}
+    void WestAnswer(int Pick){assert(Pick>0 && Pick<=3);++WestWords;}
+    void WestMotor(double Speed,bool){assert(Speed>=0 && Speed<22.);++WestMotors;}
+    void StopWestSound(){++WestEnds;}
+    bool TickWest(float);
     PosadkaWard::Rescue WardRun;
     bool TickWard(float);
     int WardStarts=0,WardTails=0,RowStops=0;
@@ -152,8 +161,8 @@ struct APosadkaMode
         EKeys Key=EKeys::None;
         Vehicle* Pawn=nullptr;
         bool WasInputKeyJustPressed(EKeys K) const {return Key==K;}
-        bool HoldingE=false;
-        bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE);}
+        bool HoldingE=false,WestGas=false;
+        bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE) || (K==EKeys::W && WestGas);}
         Vehicle* GetPawn() const {return Pawn;}
     } User,*Driver=&User;
     struct Heat { int Stars=0; } Pursuit;
@@ -489,6 +498,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "BeatMode.inl"
 #include "SmokeMode.inl"
 #include "WardMode.inl"
+#include "WestMode.inl"
 
 void CorruptTrip()
 {
@@ -575,6 +585,7 @@ int main(int argc,char** argv)
     BeatRoad(Root);
     SmokeRuns(Root);
     WardRuns(Root);
+    WestRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})
