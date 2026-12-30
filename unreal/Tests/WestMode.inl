@@ -152,6 +152,40 @@ void WestRuns(const fs::path& Root)
         const auto Done=Read();
         assert(!Road.Active() && !N.WestNote.Pick && N.ChapterWarning.IsEmpty());
         assert(Done.starts_with("P35C3/") && Chapter.Page==23 && Chapter.Choice[22]==Pick);
+        // Сразу из скорой, без перезагрузки карты или подмены Утюга.
+        {
+            using PosadkaStarlet::Step;
+            assert(N.Walker && N.Story.Lead==Hero::Utyug);
+            const auto Go=[&](K Value){N.Key(Value,Hz);};
+            const auto Until=[&](Step Target)
+            {
+                for (int I=0;I<6*Hz && N.Motel.Now!=Target;++I) Go(K::None);
+                assert(N.Motel.Now==Target);
+            };
+            Go(K::E);assert(N.Motel.Now==Step::Desk && !Road.Active());
+            Go(K::One);Until(Step::Key);
+            for (int I=0;I<Hz;++I) Go(K::None);
+            Go(K::E);Until(Step::Review);Go(K::E);
+            assert(Chapter.Page==24 && Read()==Chapter.Encode() && !N.Motel.Active());
+            Go(K::E);Go(K::E);Until(Step::Search);
+            for (K Item:{K::Two,K::One})
+            {
+                Go(Item);
+                for (int I=0;I<Hz*6/5;++I) Go(K::None);
+                Go(K::E);
+            }
+            assert(N.Motel.Now==Step::Decide && N.Motel.Voice==(Style==0 || Style==3));
+            Go(N.Motel.Voice ? K::Three:K::One);
+            Until(Step::Review);Go(K::E);
+            assert(N.Walker && Chapter.Page==25 && N.Story.Lead==Hero::Utyug);
+            assert(!N.Motel.Active() && Read()==Chapter.Encode() && Chapter.WestPass==Finish.Pass());
+            // Посадка здесь заменена флагом. Проверяем совместимость с прежней читкой.
+            N.Walker=false;
+            Go(K::I);Go(K::One);
+            assert(Chapter.Page==26 && N.Chapters.Open && Read()==Chapter.Encode());
+            for (int J=0;J<3;++J) Go(K::BackSpace);
+            assert(Read()==Done && Chapter.Page==23);
+        }
         APosadkaMode Check;
         Check.BeginChapters();
         auto Future=Check.Chapters.Book;
