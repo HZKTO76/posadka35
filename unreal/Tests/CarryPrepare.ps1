@@ -21,6 +21,27 @@ $Guard = $Ast.Find({
         $Node.Extent.Text.Contains('POSADKA_KASPER_MELANGE_OK')
 }, $true)
 if (-not $Function -or -not $Guard) { throw 'Missing story carry checks' }
+# Exercise the same mode selector that gates the bake, independently of the editor.
+$Selector = $Ast.Find({
+    param($Node)
+    $Node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $Node.Left.Extent.Text -eq '$CarryReady'
+}, $true)
+if (-not $Selector) { throw 'Missing Kasper mode selector' }
+& {
+    function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required) {
+        if ($Required.IsPresent -ne $KrosCarry) { throw 'Unexpected mandatory portrait' }
+        return $true
+    }
+    $Data = $InputData
+    $Select = [scriptblock]::Create($Selector.Right.Extent.Text)
+    foreach ($Mode in 'Drive','Story','Wedding','Chapters') {
+        $KrosCarry = $Mode -eq 'Wedding'
+        $PosadkaStory = $KrosCarry -or $Mode -eq 'Story'
+        $PosadkaChapters = $Mode -eq 'Chapters'
+        if ((& $Select) -ne ($Mode -ne 'Drive')) { throw "Wrong Kasper setup in $Mode" }
+    }
+}
 . ([scriptblock]::Create($Function.Extent.Text))
 $Materials = [scriptblock]::Create($Guard.Extent.Text)
 $Root = Join-Path $Stage 'unreal'

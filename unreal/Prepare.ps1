@@ -152,7 +152,7 @@ function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required
         $File = Join-Path $Root "../ppl/$Leaf"
         if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
             if ($Required) { throw "Missing kros source $File" }
-            Write-Warning "Missing kros source $File. Story continues without the wedding memory."
+            Write-Warning "Missing kros source $File. Kasper scenes unavailable. Chapter 37 remains accessible via journal (I)."
             return $false
         }
     }
@@ -160,12 +160,14 @@ function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required
         & $Check -Data $Data | Out-Host
     } catch {
         if ($Required -or $_.Exception.Message -notlike 'KasperBake.py requires Python *') { throw }
-        Write-Warning "$($_.Exception.Message) Story continues without the wedding memory."
+        Write-Warning "$($_.Exception.Message) Kasper scenes unavailable. Chapter 37 remains accessible via journal (I)."
         return $false
     }
     return $true
 }
-$CarryReady = $PosadkaStory -and (Initialize-PosadkaCarry -Root $PSScriptRoot -Data $Data -Required:$KrosCarry)
+# Chapter 37 uses the standing melange rig from the existing carry pack.
+$CarryReady = ($PosadkaStory -or $PosadkaChapters) -and
+    (Initialize-PosadkaCarry -Root $PSScriptRoot -Data $Data -Required:$KrosCarry)
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
     [void](Get-PosadkaInputSize "$Data\utug\$Name.png")
