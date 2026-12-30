@@ -104,6 +104,27 @@ void DawnRuns(const fs::path& Root)
         Key(K::E);
         assert(B.Page==29 && B.Choice[28]==std::min(Route,3) && B.DawnEcho==Echo);
         assert(!V.Active() && !M.Motel.Active() && Read()==B.Encode() && !M.ChapterRole());
+        // Тот же контроллер и та же Читырка после передачи руля. Проверяем,
+        // что дорога из №28 не перехватит клавиши балкона и не воскреснет при откате.
+        const auto Balcony=Read();
+        assert(M.PassKey() && M.ChapterRole() && M.Story.Lead==Hero::Tsarev);
+        Key(K::E);
+        const auto& Steps=M.Motel.Steps;
+        assert(Steps.Active() && Steps.Echo==Echo);
+        for (int I=0;I<StepsReview::Ticks;I+=120/Hz)
+        {
+            const auto K29=StepsReview::Keys(I,Echo ? 3:1);
+            Key(K29.Left ? K::A:K29.Right ? K::D:K29.Act ? K::E:K29.Pick==1 ? K::One:
+                K29.Pick==3 ? K::Three:K::None);
+        }
+        assert(Steps.Saved() && Steps.Together() && Steps.Hits==6 && Balcony==Read());
+        Key(K::E);
+        assert(B.Page==30 && !M.Motel.Active() && B.StepsTogether && !M.ChapterRole());
+        assert(M.PassKey() && M.Story.Lead==Hero::Utyug && M.ChapterRole());
+        Key(K::I);Key(K::Three);
+        assert(B.Page==31 && B.Extra(30) && B.Encode()==Read());
+        Key(K::BackSpace);Key(K::BackSpace);
+        assert(B.Page==29 && !B.StepsTogether && Read()==Balcony && B.Encode()==Balcony);
         APosadkaMode Resume;
         Resume.BeginChapters();Resume.Story.Lead=Hero::Utyug;
         assert(!Resume.ChapterRole() && Resume.PassKey() && Resume.ChapterRole());

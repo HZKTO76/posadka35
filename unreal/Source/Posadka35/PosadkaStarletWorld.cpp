@@ -5,6 +5,7 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaStarletRoom.h"
 #include "PosadkaDawnParcel.h"
+#include "PosadkaStepsBalcony.h"
 #include "PosadkaBronze.h"
 #include "PosadkaRiverProps.h"
 #include "Camera/CameraActor.h"
@@ -31,6 +32,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==29 && !Motel.Steps.Active()) return false;
     StarletReturn=Driver->GetViewTarget();
     StarletCar=Car;
     StarletRoom=GetWorld()->SpawnActor<AActor>();
@@ -43,17 +45,25 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    Add(Motel.Number==28 ? PosadkaDawn::Parcel::Pack(Motel.Trip.Route):S::Room::Desk());
-    Add(S::Room::Bedroom());
-    Add(S::Room::Key());
-    Add(PosadkaRiver::Props::Satchel(false));
-    Add(S::Find::OpenBag());
-    Add(S::Find::Statuette());
-    Add(S::Find::Disk());
-    Add(S::Find::Recorder());
-    Add(S::Room::Torch());
-    Add(S::Find::Slider());
-    for (const auto& L:S::Lamps)
+    if (Motel.Number==29)
+    {
+        Add(PosadkaSteps::Set::Balcony());
+        Add(S::Find::Recorder());
+    }
+    else
+    {
+        Add(Motel.Number==28 ? PosadkaDawn::Parcel::Pack(Motel.Trip.Route):S::Room::Desk());
+        Add(S::Room::Bedroom());
+        Add(S::Room::Key());
+        Add(PosadkaRiver::Props::Satchel(false));
+        Add(S::Find::OpenBag());
+        Add(S::Find::Statuette());
+        Add(S::Find::Disk());
+        Add(S::Find::Recorder());
+        Add(S::Room::Torch());
+        Add(S::Find::Slider());
+    }
+    for (const auto& L:S::Lights(Motel))
     {
         auto* Light=NewObject<UPointLightComponent>(StarletRoom);
         Light->SetupAttachment(Root);
@@ -63,7 +73,7 @@ bool APosadkaMode::StartStarlet()
         Light->SetIntensityUnits(ELightUnits::Lumens);
         Light->SetAttenuationRadius(L.Range);
         Light->SetLightColor(FLinearColor(L.R,L.G,L.B));
-        Light->SetCastShadows(L.P.Z<145.);
+        Light->SetCastShadows(S::Shadows(Motel,StarletLights.Num()));
         Light->RegisterComponent();
         StarletLights.Add(Light);
     }
@@ -97,7 +107,7 @@ bool APosadkaMode::UpdateStarlet()
         (StarletCut>=0 && Driver->GetViewTarget()!=StarletEye) ||
         !IsValid(StarletPatient) || !StarletPatient->HasRole(false) ||
         !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
-        StarletParts.Num()!=S::Parts || StarletLights.Num()!=int(std::size(S::Lamps))) return false;
+        StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const auto Frame=S::Camera(Motel);
     const bool Cut=StarletCut!=Frame.Cut;
     for (int I=0;I<StarletParts.Num();++I)
@@ -116,20 +126,20 @@ bool APosadkaMode::UpdateStarlet()
     {
         auto* Light=StarletLights[I];
         if (!IsValid(Light)) return false;
-        const auto& Spec=S::Lamps[I];
+        const auto& Spec=S::Lights(Motel)[I];
         if (Cut) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
         if (Cut || Motel.Number==28 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
-        if (Cut)
+        if (Cut) Actor->SetVisibility(Show,true);
+        if (Cut || Motel.Number==29)
         {
-            Actor->SetVisibility(Show,true);
             Actor->SetRelativeLocationAndRotation(FVector(Where.X,Where.Y,Where.Z),FRotator(0.,Where.Yaw,0.));
         }
         if (Show) Actor->StarletTake(Motel);
     };
-    Perform(StarletPatient,S::Patient,!Motel.Lobby());
+    Perform(StarletPatient,S::Writer(Motel),!Motel.Lobby());
     Perform(StarletFriend,S::Partner(Motel),true);
     const auto WorldPoint=[&](S::Point V){return StarletRoom->GetActorLocation()+FVector(V.X,V.Y,V.Z);};
     const FVector Eye=WorldPoint(Frame.Eye),Target=WorldPoint(Frame.Target);
@@ -150,6 +160,7 @@ void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
     if (Motel.Number==28) StopDawnSound();
+    if (Motel.Number==29) StopStepsSound();
     // Не трогаем чужой ракурс. При смене пешки под нашей камерой отдать вид новой.
     if (bResume && StarletEye && IsValid(Driver) && Driver->GetViewTarget()==StarletEye && IsValid(Driver->GetPawn()))
     {

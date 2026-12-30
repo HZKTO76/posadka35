@@ -22,7 +22,9 @@
 #include "PosadkaShiftSound.h"
 #include "PosadkaBillSound.h"
 #include "PosadkaDawnSound.h"
+#include "PosadkaStepsSound.h"
 #include <deque>
+#include <fstream>
 #include <limits>
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
@@ -115,6 +117,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> StepsNotice;
+    void StepsSound(PosadkaSteps::Foley::Event,unsigned=0);
+    void StopStepsSound();
     TWeakObjectPtr<UAudioComponent> DawnNotice;
     void DawnSound(PosadkaDawn::Foley::Event);
     void StopDawnSound();
@@ -158,7 +163,8 @@ struct APosadkaMode
     void StarterSound(PosadkaCafe::Ignition::Event);
     PosadkaSound::Master StoryMaster;
     PosadkaVerse::Recording Verse;
-    void LoadStoryMaster() {}
+    int MasterRequests=0;
+    void LoadStoryMaster() {++MasterRequests;}
     void BeginPull();
     void StopPull();
     PosadkaBox::Run BoxRun;
@@ -186,6 +192,53 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckStepsAudio()
+{
+    using namespace PosadkaSteps::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.StepsSound(Event::Voice);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.StepsSound(Event::Duet);
+    UGameplayStatics::Paused=false;
+    M.StepsSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.StepsSound(Event::Left);
+    UGameplayStatics::Muted=false;
+    assert(!M.MasterRequests && Device.Starts==Before && !M.StepsNotice.IsValid());
+    // Старый стенд запускается и без папки Content. Если запись есть,
+    // проверяем очередь на настоящих отсчётах мастер-файла.
+    std::ifstream Song("Content/PosadkaStory/Music/r02.mp3",std::ios::binary);
+    if (Song)
+    {
+        std::vector<uint8> Data(M.StoryMaster.Bytes);
+        assert(Song.read(reinterpret_cast<char*>(Data.data()),M.StoryMaster.Bytes));
+        assert(Song.peek()==EOF && M.StoryMaster.Load(Data.data(),M.StoryMaster.Bytes));
+    }
+    for (int I=0;I<=int(Event::HelpRight);++I)
+    {
+        M.StepsSound(Event(I));
+        assert(M.StepsNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I),&M.StoryMaster);
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I && M.MasterRequests==std::clamp(I-6,0,3));
+    }
+    M.StepsSound(Event::Duet);
+    auto* First=Device.Wave;
+    M.StepsSound(Event::Duet);
+    assert(Device.Wave!=First && Device.Wave->Queued==First->Queued && Device.Duration==6.08f);
+    UGameplayStatics::Paused=true;
+    M.StepsSound(Event::Clean);
+    assert(Device.Starts==Before+14 && Device.Stops==Device.Starts && Device.Fades==Previous+13);
+    assert(M.MasterRequests==5 && Device.Playing);
+    M.StopStepsSound();
+    M.StopStepsSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.StepsNotice.IsValid() && !Device.Playing);
+}
 
 void CheckDawnAudio()
 {
@@ -706,5 +759,6 @@ int main()
     CheckShiftAudio();
     CheckBillAudio();
     CheckDawnAudio();
+    CheckStepsAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

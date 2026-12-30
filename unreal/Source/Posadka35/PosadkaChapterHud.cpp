@@ -68,6 +68,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
+            if (R.Page==30) Row(TEXT("E     Снова послушать запись Царёва"),352,18,Cool);
             for (int I=1;I<=Options.Count();++I)
             {
                 if (R.Page==5 && Mode.Ditch.Called && I<3) continue;

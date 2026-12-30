@@ -15,6 +15,7 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaStarlet.h"
+#include "PosadkaStepsDisplay.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -65,8 +66,11 @@ FString FString::Printf(const char* fmt,...)
 }
 
 namespace FMath {int RoundToInt32(double n) {return int(std::round(n));}}
+using uint8=unsigned char;
+struct FColor {uint8 r,g,b;};
 struct FLinearColor
 {
+    static FLinearColor FromSRGBColor(FColor C){return {C.r/255.f,C.g/255.f,C.b/255.f,1.f};}
     static const FLinearColor Black;
     float r,g,b,a=1;
     bool operator==(const FLinearColor&) const=default;
@@ -132,6 +136,7 @@ struct APosadkaHud
     void AshDirection(const APosadkaMode&,float);
     void WardDirection(const APosadkaMode&,float);
     void WestDirection(const APosadkaMode&,float);
+    void StepsDirection(const APosadkaMode&,float,float,float);
     void StarletDirection(const APosadkaMode&,float);
     void DrawRow(const APosadkaMode&,float,float);
     void RowDirection(const APosadkaMode&,float);
@@ -394,6 +399,7 @@ void CafeChecks(int Width,int Height)
 #include "WardPanels.inl"
 #include "WestPanels.inl"
 #include "StarletPanels.inl"
+#include "StepsPanels.inl"
 
 int main(int argc,char** argv)
 {
@@ -411,6 +417,7 @@ int main(int argc,char** argv)
         WardPanels(w,h);
         WestPanels(w,h);
         StarletPanels(w,h);
+        StepsPanels(w,h);
         RiverPanels(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
