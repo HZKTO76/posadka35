@@ -206,7 +206,7 @@ inline void Fabric(Mesh& M,Point Centre,double W,double H,double Rise,bool Pillo
 }
 }
 
-inline PosadkaStory::Handset::Mesh Gurney()
+inline PosadkaStory::Handset::Mesh Gurney(bool Cover=true)
 {
     using namespace Trolley;
     Mesh M;
@@ -214,6 +214,11 @@ inline PosadkaStory::Handset::Mesh Gurney()
     Rails(M);
     Shell(M,{0.,0.,74.15},Axis::Top,198.,73.,8.85,6.8,Canvas,7,2.3);
     Shell(M,{0.,0.,78.13},Axis::Top,198.7,73.7,.81,7.1,Nylon,7,.32);
+    if (!Cover)
+    {
+        Fabric(M,{0.,-79.,82.95},28.5,16.5,15.7,true);
+        return M;
+    }
     Fabric(M,{1.,-73.,82.95},31.,19.,12.3,true);
     Fabric(M,{-1.,64.,82.98},31.7,24.,3.87,false);
     Fabric(M,{-.55,63.,85.46},30.8,23.65,3.47,false);
