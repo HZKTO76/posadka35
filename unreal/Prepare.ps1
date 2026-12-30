@@ -517,7 +517,8 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
         throw "Posadka $Name failed (exit $ExitCode). Inspect $Log"
     }
     if ($Name -eq 'smoke' -and $PosadkaStory -and
-        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STORY_PAIR_OK' -Quiet)) {
+        (-not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STORY_PAIR_OK' -Quiet) -or
+         -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_REUNION_OK' -Quiet))) {
         throw "Story handover did not pass. Inspect $Log"
     }
     if ($Name -eq 'meshes' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_STEERING_OK bodies=6\b' -Quiet)) {

@@ -140,6 +140,12 @@ bool APosadkaWalker::ToggleView()
 void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime, OutResult);
+    if (MomentCamera(OutResult)) return;
+    if (bMomentVisible)
+    {
+        Hero->SetVisibility(bThirdPerson,true);
+        bMomentVisible=false;
+    }
     if (!bThirdPerson) return;
     const FRotator View = GetControlRotation();
     // При приближении смещаем оптическую ось с плеча к лицу, сужаем угол

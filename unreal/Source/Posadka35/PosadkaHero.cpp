@@ -8,6 +8,7 @@
 #include "PosadkaDuoPose.h"
 #include "PosadkaFooting.h"
 #include "PosadkaWardrobe.h"
+#include "PosadkaReunionPose.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -109,7 +110,10 @@ struct FPosadkaHeroPose
     TSharedPtr<FHeroData> Data;
     TSharedPtr<const PosadkaRig::Model> Avatar;
     TSharedPtr<const PosadkaRig::Section> Garment;
-    int32 Outfit=0;
+    int32 Outfit=0,Moment=-1;
+    bool bFirst=false;
+    float MomentTime=0.f,Weight=0.f;
+    bool bActing=false;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
@@ -265,6 +269,17 @@ bool UPosadkaHero::SetPartner(bool bEnabled)
     return IsValid(Skin) && IsValid(Head) && RebuildAvatar(bEnabled);
 }
 
+void UPosadkaHero::PerformMoment(int Beat,bool First,float Seconds)
+{
+    if (!Ready() || Pose->bSeated) return;
+    Pose->bActing=Beat>=0;
+    if (!Pose->bActing) return;
+    Pose->Moment=Beat;
+    Pose->bFirst=First;
+    Pose->MomentTime=Seconds;
+    Pose->Weight=1.f;
+}
+
 void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus,
                            float FloorGapCm)
 {
@@ -272,6 +287,7 @@ void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,boo
     const float Dt=FMath::Clamp(DeltaSeconds,0.f,.1f);
     auto& S=*Pose;
     S.Seconds=FMath::Fmod(S.Seconds+Dt,2512.f);
+    if (!S.bActing) S.Weight=FMath::Max(0.f,S.Weight-6.f*Dt);
     S.Movement=FMath::FInterpConstantTo(S.Movement,FMath::Clamp(SpeedCm/200.f,0.f,1.f),Dt,9.f);
     S.Run=FMath::SmoothStep(220.f,400.f,SpeedCm);
     S.Air=FMath::FInterpConstantTo(S.Air,bAirborne?1.f:0.f,Dt,12.f);
@@ -294,7 +310,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     S.LastVertical=Vertical;
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
-    const auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
+    auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
+    if (S.Weight>0.f) PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
     const float Closed=Layer.Closed;
     const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
@@ -310,6 +327,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    if (S.Weight>0.f) PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
     if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {

@@ -294,13 +294,38 @@ bool APosadkaMode::CheckStoryPair()
     if (FVector::Dist(A,B)<66. || !Walker->ToggleView()) return false;
     for (int I=0;I<2;++I)
     {
+        // Отсутствие имитируем только на стенде. Передача, камера,
+        // материалы, жесты и восстановление проверяются на акторах уровня.
+        PosadkaReunion::Situation Away;
+        Away.Present=true;
+        Away.Gap=3100.;
+        for (int Step=0;Step<720;++Step) Reunion.Tick(.125,Away,0);
         if (!PassKey()) return false;
+        TickReunion(0.f,true);
+        if (!Reunion.Now().Active()) return false;
+        const auto Before=Story.Encode();
+        auto* Actor=Walker->FindComponentByClass<UPosadkaHero>();
+        auto* Listener=Companion->FindComponentByClass<UPosadkaHero>();
+        if (!Actor || !Listener) return false;
+        const bool Both=Reunion.Now().Pair;
+        for (int Step=0;Step<(Both ? 96:48);++Step)
+        {
+            FMinimalViewInfo View;
+            Walker->CalcCamera(.0625f,View);
+            if (View.Location.ContainsNaN() || View.Rotation.ContainsNaN() ||
+                !FMath::IsFinite(View.FOV) || View.FOV<30.f || View.FOV>100.f) return false;
+            Actor->Advance(.0625f,0,0,false);
+            Listener->Advance(.0625f,0,0,false);
+            TickReunion(.0625f,false);
+        }
+        if (Reunion.Now().Active() || Story.Encode()!=Before) return false;
         if (!CastReady(I==0) || Driver->GetPawn()!=Walker || Companion->GetController() || !Walker->ThirdPerson() ||
             !First->GetActorLocation().Equals(A,.1) || !Second->GetActorLocation().Equals(B,.1)) return false;
     }
     if (Walker!=First || Story.Lead!=PosadkaStory::Hero::Tsarev || !TryReturn(true) ||
         Walker || Companion || Driver->GetPawn()!=Car || !Car->DriverVisible() ||
         !Car->Pilot->HasRole(false)) return false;
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_REUNION_OK"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_STORY_PAIR_OK"));
     return true;
 }

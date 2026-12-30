@@ -1660,9 +1660,13 @@ void APosadkaMode::Tick(float DeltaSeconds)
     const auto Press = [this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
     if (!bGarage && !bMap)
     {
-        if (bStory && TickStory(DeltaSeconds)) return;
-        if ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo()) return;
+        const auto PreviousLead=Story.Lead;
+        const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
+            ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
+        TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
+        if (Handled) return;
     }
+    else if (Reunion.Now().Active()) TickReunion(0.f,false);
     if (Press(EKeys::F8))
     {
         Upscale.Cycle();

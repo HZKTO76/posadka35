@@ -36,6 +36,7 @@ public:
     }
     bool Follows() const { return bWaiting && Route.Following(); }
     bool PathBlocked() const { return bWaiting && Route.WaitingForPath(); }
+    void PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other);
     bool ToggleView();
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
@@ -48,6 +49,11 @@ private:
     UPROPERTY(VisibleAnywhere) UCameraComponent* Eyes;
     UPROPERTY(VisibleAnywhere) UPosadkaHero* Hero;
     UPROPERTY(Transient) UBoxComponent* ParkedCollision = nullptr;
+    int MomentBeat=-1;
+    float MomentTime=0.f;
+    bool bMomentVisible=false;
+    TWeakObjectPtr<APosadkaWalker> ReplyActor;
+    bool MomentCamera(struct FMinimalViewInfo& Out);
     PosadkaFollow::Trail Route;
     void GuideCompanion(float Dt,APosadkaWalker* Leader);
     void Watch(APosadkaWalker* Target) { Partner=Target; Route.Reset(); }
