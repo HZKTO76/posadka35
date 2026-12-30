@@ -1,6 +1,7 @@
 // Царёв и Утюг меняются местами только после успешной передачи ключей.
 // Обе фигуры и телефон двигаются вместе с подрессоренным кузовом.
 #include "PosadkaPhoneClose.h"
+#include "PosadkaDelivery.h"
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaCivilCar.h"
@@ -67,7 +68,12 @@ void APosadkaMode::TickPassenger(float Dt)
     if (!bFresh && !Passenger->IsVisible()) return;
     const auto Grip=bInsert ? PosadkaPassenger::ShowPrint(bUtug,float(Story.Time)) :
         PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
-    if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds))
+    const auto Reaction=Story.Mode==PosadkaStory::Phase::Travel ?
+        PosadkaFace::Passing(Story,Story.Partner(),Talk) :
+        PosadkaFace::Story(Story,Story.Partner(),
+            Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied),
+            Dispute.Open() ? Dispute.Time:Story.Time,Dispute.Open());
+    if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds,&Reaction))
     {
         // При нехватке ассетов не оставляем копию водителя или висящий предмет.
         Passenger->SetVisibility(false,true);

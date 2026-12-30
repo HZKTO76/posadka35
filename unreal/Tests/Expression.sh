@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Run in unreal/ after Prepare.ps1. The first two directories may be the same.
+set -euo pipefail
+data=${1:?Usage: bash Tests/Expression.sh DATA UTUG_DATA OUTPUT}
+utug=$2
+out=$3
+mkdir -p "$out"
+read -ra flags <<< "${FLAGS:--O2}"
+rigs=("$utug/runtime/utug.rig" "$data/runtime/hero.rig")
+for test in Expression FacePatch BrowPatch LipMotion EmotionFrame WalkTalk Handoff; do
+    "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
+        "Tests/$test.cpp" -o "$out/$test"
+    case $test in
+        Expression|WalkTalk|Handoff) "$out/$test" > "$out/$test.csv" ;;
+        EmotionFrame)
+            for role in utug hero; do
+                rig=${rigs[0]}
+                if [[ $role == hero ]]; then rig=${rigs[1]}; fi
+                for pose in before neutral smile concern line; do
+                    "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
+                done
+            done > "$out/$test.csv" ;;
+        *) "$out/$test" "${rigs[@]}" > "$out/$test.csv" ;;
+    esac
+    echo "$test OK"
+done
+bash Tests/FaceStage/run.sh "${rigs[1]}" "${rigs[0]}" "$data/runtime/hero.gait" "$out/actor"
+bash Tests/ReunionAdapter/run.sh "$out/meet"

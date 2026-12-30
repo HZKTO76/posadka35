@@ -158,6 +158,7 @@ public:
             if (Seconds>=7.-1.e-6) Lines={};
         }
     }
+    float LineTime() const { return float(Seconds<3.5-1.e-6 ? Seconds:Seconds-3.5); }
     const char* Words() const {return Seconds<3.5-1.e-6 ? Lines.First : Lines.Answer;}
     bool ShowPhoto() const {return Print && Words();}
     Hero Speaker() const {return Seconds<3.5-1.e-6 ? Campaign::Other(Listener) : Listener;}

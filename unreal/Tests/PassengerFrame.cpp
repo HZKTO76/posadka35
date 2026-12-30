@@ -1,6 +1,7 @@
 // From unreal/: c++ -std=c++20 -O2 Tests/PassengerFrame.cpp -o PassengerFrame
 // PassengerFrame DATA UTUGDATA OUT. Positions in the car frame, centimetres UE.
 #include "../Source/Posadka35/PosadkaDuoPose.h"
+#include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaPhoneTake.h"
@@ -29,14 +30,28 @@ void Load(T& Object,const fs::path& Path)
 }
 
 void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Avatar,
-          const PosadkaPassenger::Frame* Frame,float Time)
+          const PosadkaPassenger::Frame* Frame,float Time,PosadkaStory::Campaign Story)
 {
     constexpr auto Seat=PosadkaLineup::Layout(PosadkaLineup::Torp).Driver;
     const Vec Offset{float(Seat.X),float(Frame ? -Seat.Y:Seat.Y),float(Seat.Z)};
     float Bones[27*12]{};
     const bool Utug=PosadkaUtug::IsWitness(Avatar);
+    // Each .rig is exported in both seats. The driver file belongs to
+    // the other run, in which this actor was at the wheel at the station.
+    if (!Frame) Story.Lead=Story.Partner();
+    Story.StationDriver=Story.Lead;
+    const auto Actor=Frame ? Story.Partner():Story.Lead;
+    const auto Cue=PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
+    const bool Close=Frame && Frame->Close;
+    if (Close && (!PosadkaPassenger::PhoneInsert(Story) || Cue!=PosadkaFace::Cue{}))
+        throw std::runtime_error("Dialogue overrides phone insert");
+    Section Expression=Avatar.Parts[Face];
+    PosadkaFace::Patch Cheeks;
+    Cheeks.Prepare(Expression,Utug);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension);
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
     if (Frame) PosadkaPassenger::Focus(*Frame,Layer);
+    if (!Close) PosadkaFace::SeatEyes(Layer,Cue,Utug,Time);
     Layer.Gaze(Avatar,Bones,0);
     Gait.Sample(Time,0,0,0,0,0,0,Bones,&Layer.Posture);
     if (Frame) PosadkaPassenger::Pose(*Frame,Bones);
@@ -58,17 +73,28 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     // Saray pivot because here all vertices already include the Torp seat.
     Out.write(!Frame && !Utug ? "CAR1":"WALK",4);
     const PosadkaPassenger::Mount Rig(Frame ? *Frame:PosadkaPassenger::Frame{});
-    for (const auto& Part:Avatar.Parts)
-        Skin(Part,Bones,Layer.Closed,[&](size_t K,Vec P,Vec N,Vec)
+    for (int L=0;L<LayerCount;++L)
+    {
+        const auto& Bind=Avatar.Parts[L];
+        Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Layer.Closed),[&](size_t K,Vec P,Vec N,Vec)
         {
-            if (Frame && Frame->Close && &Part==&Avatar.Parts[Body]) PosadkaPassenger::Fingers(Rig,Part.Rest[K],P);
-            if (Frame && Frame->Close && &Part==&Avatar.Parts[Face]) PosadkaPassenger::Brow(Avatar,Part.Rest[K],P);
+            const auto& V=Bind.Rest[K];
+            if (Close && L==Body) PosadkaPassenger::Fingers(Rig,V,P);
+            if (L==Face || L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P);
+            if (L==Face || L==Hair)
+            {
+                Vec Delta{};
+                if (Close) PosadkaPassenger::Brow(Avatar,V,Delta);
+                else PosadkaFace::Brow(V,Delta,Cue.Brow,Utug);
+                P=P+Head.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
+            }
             P=P+Offset;
             if (!P.Valid(210) || !(std::abs(N.Size2()-1)<.0001f))
                 throw std::runtime_error("Invalid passenger geometry");
             Out.write(reinterpret_cast<const char*>(&P),sizeof(P));
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
         });
+    }
     if (!Out.flush()) throw std::runtime_error(File.string());
 }
 }
@@ -117,21 +143,24 @@ try
                 throw std::runtime_error("Phone timing changed");
             const auto F=PosadkaPassenger::At(Utug,Take.Raise(),Take.Yaw,Take.Pitch,Take.Seconds,Take.Turn);
             if (I==3 && (F.Glance!=1.f || F.HeadYaw>-30.f)) throw std::runtime_error("Missing turn");
+            // The square shot starts after the 1 s station sample.
+            C.Time=I==3 ? Times[I]-Times[I-1]:Times[I];
             const auto File=Name+"-"+std::to_string(I)+".bin";
-            Save(Dir/("seat-"+File),Gait,Rig,&F,Times[I]);
-            Save(Dir/("drive-"+File),Gait,Rig,nullptr,Times[I]);
+            Save(Dir/("seat-"+File),Gait,Rig,&F,Times[I],C);
+            Save(Dir/("drive-"+File),Gait,Rig,nullptr,Times[I],C);
             Report<<Name<<','<<I<<','<<Take.Seconds<<','<<Take.Raise()<<','<<F.X<<','<<F.Y<<','<<F.Z<<','
                   <<F.Pitch<<','<<F.Yaw<<','<<F.Roll<<'\n';
         }
         // Исходный поворот к водителю, для сравнения в том же объективе.
+        C.Time=.85;
         const auto Previous=PosadkaPassenger::At(Utug,0,0,0,.85f,1.f);
-        Save(Dir/("seat-"+Name+"-5.bin"),Gait,Rig,&Previous,.85f);
-        Save(Dir/("drive-"+Name+"-5.bin"),Gait,Rig,nullptr,.85f);
+        Save(Dir/("seat-"+Name+"-5.bin"),Gait,Rig,&Previous,.85f,C);
+        Save(Dir/("drive-"+Name+"-5.bin"),Gait,Rig,nullptr,.85f,C);
         Report<<Name<<",5,0.85,0,"<<Previous.X<<','<<Previous.Y<<','<<Previous.Z<<','
               <<Previous.Pitch<<','<<Previous.Yaw<<','<<Previous.Roll<<'\n';
         const auto F=PosadkaPassenger::ShowPrint(Utug,.85f);
-        Save(Dir/("seat-"+Name+"-4.bin"),Gait,Rig,&F,.85f);
-        Save(Dir/("drive-"+Name+"-4.bin"),Gait,Rig,nullptr,.85f);
+        Save(Dir/("seat-"+Name+"-4.bin"),Gait,Rig,&F,.85f,C);
+        Save(Dir/("drive-"+Name+"-4.bin"),Gait,Rig,nullptr,.85f,C);
         Report<<Name<<",4,0.85,0,"<<F.X<<','<<F.Y<<','<<F.Z<<','<<F.Pitch<<','<<F.Yaw<<','<<F.Roll<<'\n';
     }
     std::ofstream CloseFile(Dir/"Close.csv");

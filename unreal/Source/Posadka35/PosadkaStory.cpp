@@ -5,6 +5,7 @@
 #include "PosadkaTwoKeys.h"
 #include "PosadkaPhoneClose.h"
 #include "PosadkaFinale.h"
+#include "PosadkaDelivery.h"
 #include "Components/StaticMeshComponent.h"
 #include "PosadkaCar.h"
 #include "PosadkaWalker.h"
@@ -301,13 +302,19 @@ bool APosadkaMode::TickStory(float Dt)
         }
         return true;
     }
+    const auto PauseConversation=[this]()
+    {
+        Talk.StopTalking();
+        // При остановке тика нельзя оставить водителя на середине гласной.
+        if (IsValid(Car->Pilot)) Car->Pilot->Drive(0.f,float(Car->Drive.Steer/.62));
+        bStoryDriving=true;
+        Car->SetActorTickEnabled(false);
+    };
     if (!Walker && !In.Press && !In.Skip && Press(EKeys::E) && !Press(EKeys::Tab) && !Press(EKeys::F) &&
         PosadkaStory::SideJob::RightHero(Story) && CanPassKey() &&
         Errand.Start(Story,StoryDistance(PosadkaStory::SideJob::Destination(Story)),In.SpeedKmh))
     {
-        Talk.StopTalking();
-        bStoryDriving=true;
-        Car->SetActorTickEnabled(false);
+        PauseConversation();
         return true;
     }
     if (bInspecting)
@@ -335,10 +342,8 @@ bool APosadkaMode::TickStory(float Dt)
         Order={};
         if (In.Press && LoadWaybills())
         {
-            Talk.StopTalking();
+            PauseConversation();
             Order.Start();
-            bStoryDriving=true;
-            Car->SetActorTickEnabled(false);
             return true;
         }
     }
@@ -373,10 +378,8 @@ bool APosadkaMode::TickStory(float Dt)
         // Если кадры недоступны, Advance запускает исходную сцену из ДК.
         if (In.Press && LoadProjector())
         {
-            Talk.StopTalking();
+            PauseConversation();
             Reel.Start();
-            bStoryDriving=true;
-            Car->SetActorTickEnabled(false);
             return true;
         }
     }
@@ -463,12 +466,14 @@ bool APosadkaMode::TickStory(float Dt)
         Car->SetActorTickEnabled(false);
     }
     FinaleAudio();
-    Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
     MixerSignal.Tick(Story,Press(EKeys::E));
     if (ShowRescue()) return true;
     const double Clock=Dispute.Open() ? Dispute.Time : Story.Time;
     const int Cut=PosadkaStory::Cut(Clock);
-    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied);
+    auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied);
+    Line.Words=MixerSignal.Reply(Story,Debut.Playback(Story,Line.Words));
+    const auto Delivery=PosadkaFace::Story(Story,Story.Lead,Line,Clock,Dispute.Open());
+    Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62),&Delivery);
     using PosadkaStory::Shot;
     const auto Plan=Line.Camera==Shot::Witness && (!IsValid(Passenger) || !Passenger->IsVisible())
         ? Shot::Establish:Line.Camera;

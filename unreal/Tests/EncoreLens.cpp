@@ -3,7 +3,7 @@
 // Проекция относительно активной области 1920 / 2,39. Без трассировки
 // перекрытий. Лицо P35H от подбородка, ободок и плюш по обе стороны,
 // точка бубенца и запас на сдвиг по каждой оси до 1 см.
-#include "../Source/Posadka35/PosadkaEncorePose.h"
+#include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaEncoreHead.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
@@ -81,7 +81,8 @@ struct Stat
 };
 
 std::array<float,Count> Frame(double T,PosadkaFirst::Shot Shot,const PosadkaGait::Library& Gait,
-                              const PosadkaRig::Model (&Cast)[2],const PosadkaStory::Handset::Mesh& Crown)
+                              const PosadkaRig::Model (&Cast)[2],const PosadkaStory::Handset::Mesh& Crown,
+                              PosadkaFace::Patch (&Cheeks)[2],PosadkaRig::Section (&Local)[2])
 {
     std::array<float,Count> Result;
     Result.fill(Far);
@@ -120,11 +121,16 @@ std::array<float,Count> Frame(double T,PosadkaFirst::Shot Shot,const PosadkaGait
             }
         }
         const auto& Face=Cast[Id].Parts[PosadkaRig::Face];
-        const auto Voice=PosadkaEncore::Speech(Friend,float(T));
-        PosadkaRig::Skin(Face,Bones,Closed,[&](size_t I,Vec P,Vec,Vec)
+        const auto Voice=PosadkaFace::Recording(Friend,true,float(T));
+        Cheeks[Id].Apply(Local[Id],Voice.Smile,Voice.Tension);
+        const auto Skull=PosadkaFirst::Get(Bones,4);
+        PosadkaRig::Skin(Local[Id],Bones,Voice.Lids(Closed),[&](size_t I,Vec P,Vec,Vec)
         {
             if (Face.Rest[I].P.Y<1.54f) return;
-            PosadkaEncore::Mouth(Friend,float(T),Voice,Bones,Face.Rest[I],P);
+            PosadkaFirst::Mouth(Friend,{Voice.Jaw,Voice.Round},Bones,Face.Rest[I],P);
+            Vec Delta{};
+            PosadkaFace::Brow(Face.Rest[I],Delta,Voice.Brow,Friend);
+            P=P+Skull.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
             Check(Friend ? Mate:Author,P);
         });
     }
@@ -144,12 +150,15 @@ int main(int argc,char** argv)
     if (!PosadkaUtug::IsWitness(Cast[1]) || !PosadkaPortrait::Fit(Cast[0]) ||
         !PosadkaScalp::Fit(Cast[0])) return 3;
     const auto Crown=PosadkaEncore::Headwear();
+    PosadkaFace::Patch Cheeks[2];
+    PosadkaRig::Section Local[2]{Cast[0].Parts[PosadkaRig::Face],Cast[1].Parts[PosadkaRig::Face]};
+    for (int I=0;I<2;++I) Cheeks[I].Prepare(Local[I],I);
     Stat Scores[3][7][Count]{};
     for (int I=0;I<16*120;++I)
     {
         const double T=I/120.;
         const auto Shot=PosadkaEncore::Camera(T);
-        const auto Margins=Frame(T,Shot,Gait,Cast,Crown);
+        const auto Margins=Frame(T,Shot,Gait,Cast,Crown,Cheeks,Local);
         for (int R=0;R<3;++R) if (I%(4>>R)==0)
             for (int F=0;F<Count;++F) if (Margins[F]<Far)
                 Scores[R][Shot.Cut][F].Add(Margins[F],T);

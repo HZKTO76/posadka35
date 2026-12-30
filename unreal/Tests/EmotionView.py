@@ -1,0 +1,108 @@
+"""Compare the same P35H in the PortraitPreview studio. Blender 4.3 + FFmpeg.
+From unreal/ with bpy: python Tests/EmotionView.py DATA EmotionFrame OUT [--role hero]
+"""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+import bpy
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from PortraitPreview import HEAD, STUDIO, VIEWS, aim, digest, hero_preview, obj
+
+POSES = dict(before='До', neutral='После   /   Покой', smile='Улыбка', concern='Тревога', line='Реплика')
+WIDTH, HEIGHT = 324, 396
+
+
+def sheet(out, role):
+    hero = 'Утюг' if role == 'utug' else 'Царёв'
+    ff = ['ffmpeg', '-y', '-v', 'error']
+    for key in POSES:
+        ff.extend(['-i', str(out / (key+'.png'))])
+    filters = [''.join(f'[{i}:v]' for i in range(5)) + 'hstack=inputs=5,pad=iw+40:ih+116:20:74:0x10171f']
+    filters.append(f"drawtext=font=DejaVu Sans:fontsize=22:fontcolor=white:x=20:y=13:text='{hero}   /   Два ключа'")
+    for i, label in enumerate(POSES.values()):
+        color = '0xB7C7D4' if not i else '0x89E5CC'
+        filters.append(f"drawtext=font=DejaVu Sans:fontsize=18:fontcolor={color}:x={20+WIDTH*i}:y=47:text='{label}'")
+    footer = 'Blender Cycles   /   P35H и позы C++   /   Одна камера 85 мм и общий свет   /   Вне UE'
+    filters.append(f"drawtext=font=DejaVu Sans:fontsize=17:fontcolor=0xB7C7D4:x=20:y=h-29:text='{footer}'")
+    subprocess.run(ff+['-filter_complex', ','.join(filters), '-frames:v', '1', '-q:v', '3',
+                       str(out / (role+'.jpg'))], check=True)
+
+
+def render(args):
+    source = args.data.resolve()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    rig = source/'runtime'/(args.role+'.rig')
+    _, eye, aim_at, mm, w, h = VIEWS['front']
+    # Identity standing pose is taller than the old idle at 0.23 s.
+    eye = (*eye[:2], eye[2]+.025)
+    aim_at = (*aim_at[:2], aim_at[2]+.025)
+    assert WIDTH*h == HEIGHT*w
+    info = dict(blender=bpy.app.version_string, rig=digest(rig), eye=eye, target=aim_at, lens=mm,
+                studio=STUDIO, samples=args.samples, seed=160, width=WIDTH, height=HEIGHT, poses={}, maps={})
+    with TemporaryDirectory(dir=out) as job:
+        root = Path(job)
+        (root/'runtime').mkdir()
+        (root/'hero').mkdir()
+        # Alias only for the read-only studio importer. No writes into PosadkaData.
+        (root/'runtime/hero.rig').symlink_to(rig)
+        for name in ('face', 'face_n', 'face_r', 'body', 'body_n'):
+            image = source/args.role/(name+'.png')
+            (root/'hero'/image.name).symlink_to(image)
+            info['maps'][image.name] = digest(image)
+
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = args.samples
+        scene.cycles.seed = info['seed']
+        scene.cycles.use_denoising = True
+        scene.render.threads_mode = 'FIXED'
+        scene.render.threads = args.threads
+        scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
+        scene.render.resolution_percentage = 100
+        scene.render.image_settings.file_format = 'PNG'
+        scene.render.image_settings.color_mode = 'RGB'
+        scene.world = bpy.data.worlds.new('Studio')
+        scene.world.color = (.105, .128, .16)
+        for xyz, power, tint, size in STUDIO:
+            light = obj('Softbox', bpy.data.lights.new('area', type='AREA'))
+            light.data.energy, light.data.color, light.data.size = power, tint, size
+            aim(light, Vector(HEAD)+Vector(xyz), HEAD)
+        scene.camera = obj('Camera', bpy.data.cameras.new('Camera'))
+        aim(scene.camera, eye, aim_at)
+        scene.camera.data.lens = mm
+        keep = set(scene.objects)
+        pose = root/'face.bin'
+        for key in POSES:
+            result = subprocess.check_output([args.frame.resolve(), rig, args.role, key, pose], text=True)
+            hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
+            assert 'Glasses' not in bpy.data.objects
+            dest = out/(key+'.png')
+            scene.render.filepath = str(dest)
+            bpy.ops.render.render(write_still=True)
+            info['poses'][key] = dict(pose=digest(pose), frame=digest(dest),
+                                      max_mm=float(result.strip().split(',')[-1]))
+            for item in set(scene.objects)-keep:
+                bpy.data.objects.remove(item, do_unlink=True)
+            bpy.data.orphans_purge(do_recursive=True)
+    if len({row['pose'] for row in info['poses'].values()}) != (5 if args.role == 'utug' else 4):
+        raise ValueError('Unexpected number of distinct expressions')
+    sheet(out, args.role)
+    (out/'studio.json').write_text(json.dumps(info, indent=2)+'\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ('data', 'frame', 'out'):
+        parser.add_argument(arg, type=Path)
+    parser.add_argument('--role', choices=('utug', 'hero'), default='utug')
+    parser.add_argument('--samples', type=int, default=12)
+    parser.add_argument('--threads', type=int, default=4)
+    render(parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None))

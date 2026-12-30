@@ -24,6 +24,12 @@ struct Keys: APlayerController
 };
 struct Stationary: APosadkaCar
 {
+    struct { double Steer=.31; } Drive;
+    struct DriverPose
+    {
+        int Closed=0;
+        void Drive(float Dt,float Steer) { assert(Dt==0 && Steer==.5f); ++Closed; }
+    } DriverFace,*Pilot=&DriverFace;
     double speed=0.;
     struct Speed{double cms;double Size()const{return cms;}};
     struct Tyres{bool Overturned=false;};
@@ -220,7 +226,7 @@ static void testProjector()
         assert(g.tick(Enter) && g.requests==1);
         if (path!=Missing)
         {
-            assert(g.Reel.Step==Step::First && g.bStoryDriving && !g.Car->tick);
+            assert(g.Car->Pilot->Closed>0 && g.Reel.Step==Step::First && g.bStoryDriving && !g.Car->tick);
             assert(c.Mode==Phase::Travel && pc.target==g.Car);
             assert(g.tick(Right) && g.tick(R) && g.Reel.Index==0);
             if (path==SkipFirst) assert(g.tick(BackSpace) && !g.saves);
@@ -335,7 +341,7 @@ static void testErrands()
         assert(!g.tick(E) && !g.Errand.Open());
         g.support=true;
         assert(g.tick(E) && g.Errand.Open() && g.Errand.IsMix()==mix);
-        assert(!g.Car->tick && g.bStoryDriving && g.tick(Tab) && !g.passes);
+        assert(g.Car->Pilot->Closed>0 && !g.Car->tick && g.bStoryDriving && g.tick(Tab) && !g.passes);
         assert(g.tick(Enter) && g.tick(path==Release ? Two:One));
         assert(g.Errand.Open() && !g.saves && c.Encode()==before);
         if (path>=Leave)
@@ -640,7 +646,7 @@ static void testWaybill()
         assert(g.tick(Enter) && g.billRequests==1 && !c.Receipt);
         if (path!=Missing)
         {
-            assert(order.Step==Step::File && order.Index==0 && !g.Car->tick && g.bStoryDriving);
+            assert(g.Car->Pilot->Closed>0 && order.Step==Step::File && order.Index==0 && !g.Car->tick && g.bStoryDriving);
             assert(g.tick(E) && order.Mismatch && g.tick(Right) && g.tick(R) && !order.Index);
             if (path==SkipFile) assert(g.tick(BackSpace));
             else

@@ -1,0 +1,142 @@
+// Эмоции обоих героев. Параметры относятся к одному экземпляру актёра.
+// Время берём из сцены, поэтому перемотка не накапливает деформацию.
+#pragma once
+#include "PosadkaFacePatch.h"
+#include "PosadkaSplitHair.h"
+#include "PosadkaReunion.h"
+#include <string_view>
+
+namespace PosadkaFace
+{
+using PosadkaRig::Vec;
+struct Cue
+{
+    float Smile=0,Tension=0,Brow=0,Squint=0,Jaw=0,Round=0,Glance=0,Pitch=0;
+    bool operator==(const Cue&) const=default;
+    float Lids(float Blink) const {return Blink+(1-Blink)*Squint;}
+};
+inline float Ramp(float T,float A,float B)
+{
+    const float U=std::clamp((T-A)/(B-A),0.f,1.f);
+    return U*U*(3.f-2.f*U);
+}
+inline float Beat(float T,float Start,float Peak,float Hold,float End)
+{
+    return Ramp(T,Start,Peak)*(1-Ramp(T,Hold,End));
+}
+
+// Кожа и волоски бровей перемещаются вместе. Отсечение ниже линии
+// бровей оставляет ресницы и разрез глаз во власти штатного моргания.
+inline void Brow(const PosadkaRig::Vertex& V,Vec& P,float Amount,bool Utug)
+{
+    if (Amount==0 || V.P.Y<1.665f || V.P.Y>1.704f || V.P.Z<.088f) return;
+    const float X=std::abs(V.P.X+.001f);
+    const float W=Beat(V.P.Y,1.665f,1.674f,1.686f,1.704f)*
+        Beat(X,.002f,.014f,.041f,.061f)*Ramp(V.P.Z,.088f,.133f);
+    const float Inner=1-Ramp(X,.017f,.046f);
+    const float S=V.P.X<0.f ? -1.f:1.f;
+    P.Z+=Amount*W*(Amount>0 ? (Utug ? .25f:.215f)+S*.039f:.11f+.17f*Inner);
+    P.Y+=S*W*Inner*.092f*std::max(-Amount,0.f);
+}
+
+// Вместо равномерного открытия рта берём огибающую каждой гласной
+// из произносимой строки. Это приближение для субтитров без фонограммы.
+inline void Say(Cue& C,std::string_view Text,float T,float Duration)
+{
+    if (T<=0 || T>=Duration || Duration<.4f) return;
+    struct Vowel { float At,Open,Round; };
+    std::array<Vowel,48> Marks{};
+    std::array<float,48> Closures{};
+    float Cursor=0.f;
+    std::size_t N=0,Closed=0;
+    for (size_t K=0;K<Text.size();++K)
+    {
+        auto Code=static_cast<unsigned char>(Text[K]);
+        if (Code==0xd0 || Code==0xd1)
+        {
+            if (++K>=Text.size()) break;
+            int Letter=((Code&31)<<6)|(Text[K]&63);
+            if (Letter>=0x410 && Letter<=0x42f) Letter+=32;
+            if (Letter==0x401) Letter=0x451;
+            float Jaw=0.f,Round=0.f;
+            switch (Letter)
+            {
+            case U'а': case U'я': Jaw=.86f; break;
+            case U'у': case U'ю': Jaw=.37f; Round=.93f; break;
+            case U'о': case U'ё': Jaw=.65f; Round=.59f; break;
+            case U'ы': case U'и': Jaw=.32f; Round=-.53f; break;
+            case U'е': case U'э': Jaw=.56f; Round=-.27f; break;
+            }
+            if ((Letter==U'п' || Letter==U'б' || Letter==U'м') && Closed<Closures.size())
+                Closures[Closed++]=Cursor+.32f;
+            if (Jaw>0 && N<Marks.size()) Marks[N++]={Cursor+.62f,Jaw,Round};
+            Cursor+=Jaw>0 ? 1.24f:.64f;
+        }
+        else if (Code==' ') Cursor+=.67f;
+        else if (Code==',' || Code=='.' || Code=='!' || Code=='?') Cursor+=1.65f;
+        else if (Code==0xe2 && Text.substr(K,3)=="…") Cursor+=2.38f;
+    }
+    if (!N) return;
+    const float Span=std::min(Duration-.32f,Cursor*.096f);
+    float Total=0,Round=0,Peak=0;
+    for (size_t I=0;I<N;++I)
+    {
+        const auto& V=Marks[I];
+        const float At=.15f+V.At*Span/Cursor;
+        const float W=Beat(T,At-.123f,At-.017f,At+.016f,At+.14f);
+        C.Jaw=std::max(C.Jaw,W*V.Open);
+        Peak=std::max(Peak,W);
+        Round+=W*V.Round;
+        Total+=W;
+    }
+    // Переход между соседними гласными без скачка ширины рта.
+    if (Total>0) C.Round=Peak*Round/Total;
+    for (size_t I=0;I<Closed;++I)
+    {
+        const float At=.15f+Closures[I]*Span/Cursor;
+        const float Part=1-Beat(T,At-.066f,At-.014f,At+.013f,At+.081f);
+        C.Jaw*=Part;
+        C.Round*=Part;
+    }
+}
+
+inline Cue Encounter(int Moment,bool First,float T,float Weight,bool Utug)
+{
+    Cue Result;
+    if (Moment<0 || Weight<=0 || T<0.f || T>=6.f) return Result;
+    const float U=T-(First ? 0.f:3.f);
+    const float Turn=Beat(U,-.26f,.13f,1.44f,2.87f)*Weight;
+    const float Listen=Beat(T,First ? 3.23f:.32f,First ? 3.52f:.54f,First ? 4.84f:1.67f,First ? 5.79f:2.62f)*Weight;
+    const bool Warm=Moment==1 || Moment==2 || Moment==4;
+    Result.Smile=Warm ? (.31f*Turn+.54f*Listen)*(Utug ? 1.f:.8f):0.f;
+    Result.Tension=Warm ? 0.f:.23f*Turn+.15f*Listen;
+    Result.Brow=(Warm ? .35f:-.31f)*Turn+.23f*Listen;
+    Result.Squint=.10f*Listen;
+    return Result;
+}
+
+// Жест мог начаться до Tab. Голос следует часам диалога, без Entry.
+inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
+{
+    if (!Shot.Active() || (!Shot.Pair && (!First || Shot.Seconds>=3.))) return {};
+    const float T=float(Shot.Seconds);
+    Cue C=Encounter(Shot.Beat,First,T,1.f,Utug);
+    if (Shot.SpeakerUtug()==Utug && Shot.Words())
+        Say(C,Shot.Words(),T-(Shot.Reply() ? 3.f:0.f),3.f);
+    return C;
+}
+
+inline PosadkaRig::Section SplitBrow(PosadkaRig::Section& Hair,bool Utug)
+{
+    return SplitHair(Hair,[Utug](const auto& V)
+    {
+        Vec Shift{};
+        Brow(V,Shift,1.f,Utug);
+        // The phone insert also pulls the brow at the midline. Cover
+        // both actors' eye centres plus the 9..48 mm PhoneClose band.
+        const bool Phone=std::abs(V.P.X)<.056f && V.P.Y>=1.666f &&
+            V.P.Y<=1.713f && V.P.Z>.104f;
+        return Phone || Shift.Size2()>0;
+    });
+}
+}

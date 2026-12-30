@@ -1,6 +1,7 @@
 // From unreal/ after RestoreData and UtugBake. Export the actual recording set,
 // camera transforms, skinned actors and light specs in local UE centimetres.
 #include "../Source/Posadka35/PosadkaFirstCamera.h"
+#include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaEncorePose.h"
 #include "../Source/Posadka35/PosadkaEncoreHead.h"
 #include "../Source/Posadka35/PosadkaEncoreTrim.h"
@@ -66,7 +67,11 @@ Mesh KeyMesh(float Time,float Hold)
 void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold,bool Encore)
 {
     float Bones[27*12]{};
-    const auto Diction=Encore ? PosadkaEncore::Speech(Friend,Time):PosadkaFirst::Speech(Friend,Time);
+    const auto Cue=PosadkaFace::Recording(Friend,Encore,Time,Hold);
+    Section Expression=Rig.Parts[Face];
+    PosadkaFace::Patch Cheeks;
+    Cheeks.Prepare(Expression,Friend);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension);
     const float Blink=Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
     const auto Root=PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
@@ -115,14 +120,21 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
     }
     std::ofstream Out(File,std::ios::binary);
     Out.write("WALK",4);
-    for (const auto& Piece:Rig.Parts)
-        Skin(Piece,Bones,Blink,[&](size_t K,Vec P,Vec N,Vec)
+    for (int L=0;L<LayerCount;++L)
+    {
+        const auto& Bind=Rig.Parts[L];
+        Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Blink),[&](size_t K,Vec P,Vec N,Vec)
         {
-            if (!Encore && Friend && &Piece==&Rig.Parts[Body]) PosadkaFirst::Gather(Time,Bones,Piece.Rest[K],P,&N);
-            if (&Piece==&Rig.Parts[Face])
+            const auto& V=Bind.Rest[K];
+            if (!Encore && Friend && L==Body) PosadkaFirst::Gather(Time,Bones,V,P,&N);
+            // The stream already includes the head transform. Rotate local
+            // offsets once, using the original lip line to drive articulation.
+            if (L==Face || L==Teeth) PosadkaFirst::Mouth(Friend,{Cue.Jaw,Cue.Round},Bones,V,P);
+            if (L==Face || L==Hair)
             {
-                if (Encore) PosadkaEncore::Mouth(Friend,Time,Diction,Bones,Piece.Rest[K],P);
-                else PosadkaFirst::Mouth(Friend,Diction,Bones,Piece.Rest[K],P);
+                Vec Delta{};
+                PosadkaFace::Brow(V,Delta,Cue.Brow,Friend);
+                P=P+Head.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
             }
             P=Offset+Rotate(P);
             N=Rotate(N);
@@ -131,6 +143,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
             Out.write(reinterpret_cast<const char*>(&P),sizeof(P));
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
         });
+    }
     if (!Out.flush()) throw std::runtime_error(File.string());
 }
 }

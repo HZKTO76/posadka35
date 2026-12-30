@@ -194,21 +194,24 @@ inline Diction Speech(bool Utug,float T)
 
 inline void Mouth(bool Utug,Diction D,const float* Bones,const PosadkaRig::Vertex& V,Vec& P)
 {
-    if (!Bones || V.P.Y<1.52f || V.P.Y>1.613f || V.P.Z<.079f || std::abs(V.P.X)>.064f) return;
+    if (V.P.Y<1.52f || V.P.Y>1.613f || V.P.Z<.079f || std::abs(V.P.X)>.064f) return;
     if (D.Jaw==0 && D.Round==0) return;
     const float X=V.P.X*100.f,Y=V.P.Y*100.f,Z=V.P.Z*100.f;
     const float Front=Ramp((Z-7.9f)/6.f)*Ramp((Y-152.f)/2.2f);
     // В P35H верх и низ почти смыкаются. Уточняем линию по нормали
     // внутренней кромки, чтобы нижняя губа уходила вместе с подбородком.
     const float Split=(Utug ? 159.765f:159.31f)+.048f*X*X;
-    const float Lower=Ramp(.5f+(Split-Y+.105f*V.N.Y)*4.2f);
+    // За губами у соседних вершин щёк и зубов нормали могут смотреть
+    // в разные стороны. Там ведём челюсть только по высоте без складок.
+    const float LipNormal=.105f*V.N.Y*Ramp((Z-14.5f)/1.1f);
+    const float Lower=Ramp(.5f+(Split-Y+LipNormal)*3.2f);
     const float Lips=Ramp((3.4f-std::abs(X))/2.48f)*Ramp((1.3f-std::abs(Y-Split))/.76f);
     const float Jaw=Lower*Ramp((6.4f-std::abs(X))/5.5f);
     const float Open=D.Jaw*(Utug ? .74f:.81f);
     const Vec Shift{-.084f*X*Lips*D.Round,
                     Open*(.085f*Lips*(1.f-Lower)-Jaw),
                     .166f*Lips*D.Round-.194f*Jaw*Open};
-    P=P+Get(Bones,4).Rotate(Shift*Front).UE();
+    P=P+(Bones ? Get(Bones,4).Rotate(Shift*Front):Shift*Front).UE();
 }
 
 }
