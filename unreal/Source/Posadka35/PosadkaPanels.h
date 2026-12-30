@@ -949,7 +949,7 @@ private:
     // Верх ограниченной преграды ниже всего поднятого листа. Проверяем
     // форму до нового удара, включая прежние вмятины, перекос и ход петель.
     // Без выборки из пакета уверенно исключить контакт нельзя.
-    bool BelowHood(double Top)
+    bool BelowHood(double Top,const PosadkaDamage::Field* Rendered)
     {
         if (!LastSeat.Raised || Parts[0].Axis.Mode!=1) return false;
         auto Saved=Free[0].Source;
@@ -958,16 +958,19 @@ private:
             Saved=std::make_shared<Snapshot>();
             if (!Saved->Image.CaptureSites(LastSeat.Projector,LastSeat.Points)) return false;
         }
-        PosadkaDamage::Field Skin;
-        if (!BuildHood(Saved->Read(),Skin)) return false;
         const auto R=Parts[0].Local(0);
-        for (const auto V:LastSeat.HoodSkin)
+        const auto Test=[&](const auto& At)
         {
-            const auto D=Skin.At({100.*V.Z,-100.*V.X,100.*V.Y});
-            const Vec P=R.Origin+R.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
-            // Запас больше диагонали ячейки SampleSkin (22 мм) с округлением.
-            if (!(P.Y>Top+.05)) return false;
-        }
+            for (const auto V:LastSeat.HoodSkin)
+            {
+                const auto D=At({100.*V.Z,-100.*V.X,100.*V.Y});
+                const Vec P=R.Origin+R.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
+                // Запас больше диагонали ячейки SampleSkin (22 мм) с округлением.
+                if (!(P.Y>Top+.05)) return false;
+            }
+            return true;
+        };
+        if (!ProbeHood(Saved->Read(Rendered),Test)) return false;
         // Передок больше не давит на лист через воздух. Усилия от рамы
         // по-прежнему передаются через живые петли в Mount::Step.
         Free[0].Source=Saved;
@@ -1311,11 +1314,12 @@ public:
         const auto& Gate=Parts[12];
         return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
     }
-    void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.,double HalfHeight=0.)
+    void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.,double HalfHeight=0.,
+             const PosadkaDamage::Field* Rendered=nullptr)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7 ||
             !std::isfinite(HalfHeight) || HalfHeight<0.) return;
-        const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight);
+        const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight,Rendered);
         Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
         if (LastSeat.Ready) LastSeat.Projector.CopyScratches(Wear);
@@ -1879,7 +1883,7 @@ private:
     // После открытия замка лист и штампованные профили гнутся вместе.
     // Сечение берём посередине пакета. При сжатии передка независимая
     // выборка по высоте кузова могла протащить усилитель сквозь краску.
-    Layer Section(const PosadkaDamage::Field& Base,Point P) const
+    Layer Section(const PosadkaDamage::Field& Base,Point P,const Sheet::Offsets* Cached=nullptr) const
     {
         const auto& S=Shapes[ModelId];
         const auto Height=[&](double X)
@@ -1893,7 +1897,7 @@ private:
         const auto Shift=[&](double X,double Y)
         {
             const Point Q{X,Y,Height(X)};
-            return BendSheet(Parts[0],Q,Base.At(Q));
+            return BendSheet(Parts[0],Q,Base.At(Q),Cached);
         };
         // Усилитель распределяет сдвиг по соседним ячейкам, не сглаживая
         // высоту гребня. Наклон по секущим поворачивает пакет по толщине.
@@ -1925,31 +1929,40 @@ private:
         const double Skew=(Base.At({164.,42.,67.})-Base.At({164.,-42.,67.})).Length();
         return 15.+std::clamp(Skew-8.,0.,22.);
     }
-    Point Hood(Point P,Point Base,const Layer& LayerAt,double Limit) const
+    Point Hood(Point P,Point Base,const Layer& LayerAt,double Limit,const Sheet::Offsets* Cached=nullptr) const
     {
         const double Z=P.Z-LayerAt.Z;
         const double Weight=Fade(100.*Shapes[ModelId].Hinge+38.-P.X,22.)*Fade(std::abs(Z)-(ModelId==12?24.:12.),12.);
-        const auto D=BendSheet(Parts[0],P,Base);
+        const auto D=BendSheet(Parts[0],P,Base,Cached);
         if (!Weight) return D;
         auto Delta=(LayerAt.Move+LayerAt.Lean*Z-Base);
         Delta=Delta*(Limit/std::max(Limit,Delta.Length()));
         return D+(Base+Delta-D)*Weight;
     }
-    bool BuildHood(const PosadkaDamage::Field& Base,PosadkaDamage::Field& Out) const
+    template<class Apply> bool WithHood(const PosadkaDamage::Field& Base,Apply Use) const
     {
         using Field=PosadkaDamage::Field;
         const auto C=Parts[0].Center,R=Parts[0].Half;
         const double Limit=HoodTravel(Base);
         Layer Columns[Field::Width*Field::Depth]{};
-        return Out.Overlay(Base,{100*C.Z,-100*C.X,100*C.Y},{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
+        const auto Cached=Parts[0].Metal.Prepare(!Parts[0].Axis.Mode);
+        return Use(Point{100*C.Z,-100*C.X,100*C.Y},Point{100*R.Z+32.,100*R.X+18.,100*R.Y+18.},
             [&](Point P,Point D)
             {
                 const int X=int((P.X+225.)*(Field::Width-1)/450.+.5);
                 const int Y=int((P.Y+100.)*(Field::Depth-1)/200.+.5);
                 auto& Col=Columns[Y*Field::Width+X];
-                if (!Col.Z) Col=Section(Base,P);
-                return Hood(P,D,Col,Limit);
+                if (!Col.Z) Col=Section(Base,P,&Cached);
+                return Hood(P,D,Col,Limit,&Cached);
             });
+    }
+    bool BuildHood(const PosadkaDamage::Field& Base,PosadkaDamage::Field& Out) const
+    {
+        return WithHood(Base,[&](Point C,Point R,auto Bend){return Out.Overlay(Base,C,R,Bend);});
+    }
+    template<class Test> bool ProbeHood(const PosadkaDamage::Field& Base,Test Check) const
+    {
+        return WithHood(Base,[&](Point C,Point R,auto Bend){return Base.Probe(C,R,Bend,Check);});
     }
     Point Bracket(const Contact& Fit,Point P,Point Base) const
     {

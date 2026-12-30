@@ -52,7 +52,7 @@ void Step(Bodies& Car,const Scene* World=nullptr)
 void Strike(Bodies& Car,Vec P,Vec N,double Speed,double Radius,double Slip,double Half,bool Direct)
 {
     Check(Car.Shell().Hit(P,N,Speed,Radius,Slip,Half),"rejected contact");
-    if (Direct) Car.Panels().Hit(Model,P,N,Speed,Radius,Slip,Half);
+    if (Direct) Car.Panels().Hit(Model,P,N,Speed,Radius,Slip,Half,&Car.Grid);
 }
 
 struct Sample
