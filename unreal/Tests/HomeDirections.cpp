@@ -12,6 +12,22 @@ void Run(int Hz,int Plan,int Width,int Height)
     APosadkaMode M{1};
     APosadkaHud H(Width,Height);
     auto& B=M.Chapters.Book;
+    // Пройти смену глав для всех трёх звонков. Первая метка №34
+    // должна сразу заменить ЦРБ, в том числе при прямом выезде к Роме.
+    B={};
+    while (B.Page<34)
+    {
+        const int N=B.Page;
+        const int Pick=N==19 ? Plan:N==7 || N==8 || N==11 || N==20 ? 3:N==18 ? 2:1;
+        assert(B.Record(Pick,true));
+    }
+    H.Map(M,H.W0,H.H0);
+    assert(H.Messages.size()==1 && H.Has(Plan==1 ? "Двор Ромы":"Пепелище"));
+    const auto Goal=Plan==1 ? X::Road::Roma:X::Road::Ash;
+    const double Scale=std::min((H.W0-438.)/356080.,(H.H0-192.)/291230.);
+    const FVector2D Pin{(H.W0-314.)*.5+(19200.-100.*Goal.Y)*Scale,
+                        (H.H0+8.)*.5+(12115.+100.*Goal.X)*Scale};
+    assert(H.Lines.size()==1 && Near(H.Lines.front().A,Pin));
     B=HomeReview::Book();
     auto& C=M.Auto;
     auto& D=M.ReturnRide;
