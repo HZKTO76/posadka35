@@ -12,6 +12,13 @@
 
 namespace PosadkaGait
 {
+// Локальный слой верхней части тела. Радианы в осях UE (вправо, вверх).
+// Базовая походка и касание подошв остаются на исходной фазе.
+struct UpperBody
+{
+    float IdleTime=0,Focus=0,Shoulders=0,Turn=0,Pitch=0,Lean=0,ArmSwing=0;
+};
+
 class Library
 {
     static constexpr int Bones=25, Idle=320, Stride=96, Steering=33, Period=16;
@@ -85,6 +92,37 @@ class Library
                                   Curve(P.Z,Q.Z,R.Z,S.Z),Curve(P.W,Q.W,R.W,S.W)});
         }
         return Result;
+    }
+
+    static void Overlay(Pose& P,const UpperBody& A,float Move,float Air,float Phase)
+    {
+        const auto Spin=[&](int JointIndex,float Yaw,float Pitch,float Roll)
+        {
+            const float Y=-.5f*Yaw,X=-.5f*Pitch,Z=.5f*Roll;
+            const auto Q=Product({0,std::sin(Y),0,std::cos(Y)},{std::sin(X),0,0,std::cos(X)});
+            P.Local[JointIndex]=Product(Product(Q,{0,0,std::sin(Z),std::cos(Z)}),P.Local[JointIndex]);
+        };
+        // Стопы и таз следуют контактной фазе. Меняется ритм рук Утюга.
+        if (A.ArmSwing!=0 && Move>0)
+        {
+            const float Swing=A.ArmSwing*Move*(1.f-Air)*std::sin(6.283185307f*Phase);
+            Spin(5,0,Swing,0);
+            Spin(9,0,-Swing,0);
+        }
+        // При передаче управления герой может сразу пойти. Направление
+        // головы отпускает собственная пружина, не быстрый вес шага.
+        const float Rest=1.f-Air;
+        if (Rest<=0) return;
+        Spin(2,A.Shoulders*Rest,0,A.Lean*Rest*(1.f-Move));
+        // Сохраняем кивок и наклон старого ключа, гасим только горизонтальный
+        // обзор, чтобы он не суммировался со взглядом на собеседника.
+        for (int I:{3,4})
+        {
+            const auto Q=P.Local[I];
+            const float Base=std::atan2(-2.f*(Q.X*Q.Z+Q.W*Q.Y),1.f-2.f*(Q.X*Q.X+Q.Y*Q.Y));
+            const float Fraction=I==3 ? .53f : .47f;
+            Spin(I,Rest*(A.Turn*Fraction-A.Focus*Base),Rest*A.Pitch*Fraction,0);
+        }
     }
 
     void Skin(const Pose& P,float* Out) const
@@ -170,7 +208,7 @@ public:
     }
 
     void Sample(float Seconds,float StridePhase01,float Move01,float Run01,float Airborne01,
-                float VerticalCmPerSecond,float Steer,float* Out) const
+                float VerticalCmPerSecond,float Steer,float* Out,const UpperBody* Acting=nullptr) const
     {
         if (!Out) return;
         if (Keys.empty())
@@ -197,14 +235,25 @@ public:
                 return Run==0 ? Walk : Mix(Walk,Loop(Start+Idle+Stride,Stride,Phase),Run);
             };
             if (Move==1) return Moving();
-            const Pose Rest=Loop(Start,Idle,Clean(Seconds)/Period);
+            Pose Rest=Loop(Start,Idle,Clean(Seconds)/Period);
+            if (Acting && Acting->IdleTime!=0 && !State)
+            {
+                const Pose Personal=Loop(Start,Idle,Clean(Acting->IdleTime)/Period);
+                for (int I=1;I<=12;++I) Rest.Local[I]=Personal.Local[I];
+                for (int I=21;I<Bones;++I) Rest.Local[I]=Personal.Local[I];
+            }
             return Move==0 ? Rest : Mix(Rest,Moving(),Move);
         };
-        if (Air==0) { Skin(Motion(0),Out); return; }
+        auto Finish=[&](Pose P)
+        {
+            if (Acting && Air<1) Overlay(P,*Acting,Move,Air,Phase);
+            Skin(P,Out);
+        };
+        if (Air==0) { Finish(Motion(0)); return; }
         const float V=std::clamp(Clean(VerticalCmPerSecond)*.0012f,-1.f,1.f);
         const Pose Apex=Motion(2);
         const Pose Jump=V==0 ? Apex : Mix(Apex,Motion(V<0 ? 1 : 3),std::abs(V));
-        Skin(Air==1 ? Jump : Mix(Motion(0),Jump,Air),Out);
+        Finish(Air==1 ? Jump : Mix(Motion(0),Jump,Air));
     }
 };
 }
