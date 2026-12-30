@@ -18,6 +18,9 @@ for name in ChapterEnding ChapterRun ChapterSound ChapterMode; do
         "$out/$name" > "$out/$name.csv"
     fi
 done
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic -UNDEBUG -I"$src" Tests/ChapterBook.cpp -o "$out/ChapterBook"
+"$out/ChapterBook" > "$out/Missions.md"
+cmp "$out/Missions.md" Docs/Handoff/Chapters/Missions.md
 bash Tests/ChapterHud.sh "$out/hud"
 bash Tests/DuoSave/run.sh "$out/duo"
 python3 -B Tests/FirstHud.py --check
