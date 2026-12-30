@@ -1,6 +1,6 @@
 // Проверка меняющейся по ширине грани в системе координат кузова, метры.
 #pragma once
-#include "PosadkaSoft.h"
+#include "PosadkaHoodSlide.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,6 +15,7 @@ struct HoodFace
     using Vec=PosadkaSoft::Vec;
     Vec At,Normal;
     std::function<bool(Vec,double)> Covered;
+    HoodStop Confirmed{};
 };
 
 class HoodFootprint
