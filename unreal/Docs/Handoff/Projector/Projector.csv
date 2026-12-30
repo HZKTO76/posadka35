@@ -1,0 +1,4 @@
+hz,pairs,matches,mismatches,shift_px,lock_frames,lock_seconds,driver_writes
+30,16,1,15,44.000,15,0.500,1
+60,16,1,15,44.000,30,0.500,1
+120,16,1,15,44.000,60,0.500,1
