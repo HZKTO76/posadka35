@@ -319,7 +319,8 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bChapters && Mode->Motel.Active())
     {
-        if (Mode->Motel.Trip.Inside()) DawnDirection(*Mode,0,W,H);
+        if (Mode->Motel.Steps.Active()) StepsDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Trip.Inside()) DawnDirection(*Mode,0,W,H);
         else StarletDirection(*Mode,Mode->Motel.PanelTop(H,!Mode->ChapterWarning.IsEmpty()));
         return;
     }
@@ -459,6 +460,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==29) StepsDirection(*Mode,Top,W,H);
             else if (PosadkaStarlet::Page(Mode->Chapters.Book.Page)) StarletDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==22) WestDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==21) WardDirection(*Mode,Top);

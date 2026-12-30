@@ -3,6 +3,8 @@
 #pragma once
 #include "PosadkaStarlet.h"
 #include "PosadkaDawnStage.h"
+#include "PosadkaStepsStage.h"
+#include <span>
 #include "PosadkaFirstCamera.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaWardPose.h"
@@ -13,15 +15,23 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Point;
 using PosadkaFirst::Shot;
 inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
+inline Mark Writer(const Night& N)
+{
+    return N.Number==29 ? PosadkaSteps::Where(N.Steps,false):Patient;
+}
 inline Mark Partner(const Night& N)
 {
+    if (N.Number==29) return PosadkaSteps::Where(N.Steps,true);
     if (N.Lobby()) return Counter;
     return N.Number==24 ? Mark{133.f,95.f,0.f,-90.f}:Chair;
 }
 enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torch, Slider, Parts };
+// Для №29 монтируются только балкон и диктофон.
+inline int PartCount(const Night& N){return N.Number==29 ? 2:int(Parts);}
 struct Prop {Point P;double Yaw=0.,Pitch=0.;};
 inline Prop Position(const Night& N,int I)
 {
+    if (N.Number==29) return I==1 ? Prop{{126.6,0.,105.07},0.,-90.}:Prop{{}};
     if (N.Number==28 && I==Reception) return {{112.,49.,76.02}};
     if (N.Number==28 && I==Bird)
     {
@@ -50,6 +60,7 @@ inline Prop Position(const Night& N,int I)
 }
 inline bool Visible(const Night& N,int I)
 {
+    if (N.Number==29) return I==0 || I==1;
     if (N.Number==28)
         return I==Suite || I==Reception || I==Memo || (I==Bird && N.Trip.Now>=PosadkaDawn::Phase::Bird);
     const bool Open=N.Number==24 && N.Now!=Step::Bag && N.Now!=Step::Unzip;
@@ -83,8 +94,24 @@ inline constexpr Lamp Lamps[]={
     {{-6.9,-18,111.2},.78f,.88f,1.f,21.f,130.f,true},
     {{80,62,214},1.f,.79f,.61f,116.f,222.f,false}
 };
+inline constexpr Lamp BalconyLamps[]={
+    {{-184,-61,225},1.f,.61f,.31f,320.f,256.f,false},
+    {{-184,61,225},1.f,.61f,.31f,270.f,256.f,false},
+    {{194,-114,236},1.f,.80f,.58f,1170.f,541.f,false},
+    {{-15,193,228},.54f,.73f,1.f,825.f,440.f,false},
+    {{210,4,134},.89f,.94f,1.f,208.f,333.f,false},
+    {{-43,470,240},.56f,.70f,1.f,1200.f,920.f,false},
+    {{-43,-470,240},.56f,.70f,1.f,1200.f,920.f,false}
+};
+inline std::span<const Lamp> Lights(const Night& N)
+{
+    if (N.Number==29) return BalconyLamps;
+    return Lamps;
+}
+inline bool Shadows(const Night& N,int I){return N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
 inline float Output(const Night& N,int I)
 {
+    if (N.Number==29) return BalconyLamps[I].Flux;
     if (N.Number==28 && (I==5 || I==6)) return Lamps[I].Flux*(1.38f+.48f*float(Ease(N.Trip.Clock/22.)));
     if (I==1) return Lamps[I].Flux*float(Power(N));
     if (I==7) return N.Now==Step::Wire && N.Held>0. ? Lamps[I].Flux:0.f;
@@ -92,6 +119,7 @@ inline float Output(const Night& N,int I)
 }
 inline Shot Camera(const Night& N)
 {
+    if (N.Number==29) return PosadkaSteps::Camera(N.Steps);
     if (N.Number==28) return PosadkaDawn::Camera(N.Trip);
     const double T=N.T;
     switch (N.Now)
@@ -125,6 +153,7 @@ inline Shot Camera(const Night& N)
 inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 {
     const float T=float(N.T);
+    if (N.Number==29) return PosadkaSteps::Face(N.Steps,Friend);
     if (N.Number==28) return PosadkaDawn::Face(N.Trip,Friend);
     const bool Talk=N.Now==Step::Bed || N.Now==Step::Guard || N.Now==Step::Word;
     const bool Speaking=Talk && Friend==SpeakingUtug(N) && *Line(N);
@@ -155,6 +184,7 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 }
 inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (N.Number==29) return PosadkaSteps::Perform(N.Steps,Friend,Gait,Rig,Bones);
     if (N.Number==28) return PosadkaDawn::Pose(N.Trip,Friend,Gait,Rig,Bones);
     using PosadkaFace::Beat;
     const auto C=Face(N,Friend);

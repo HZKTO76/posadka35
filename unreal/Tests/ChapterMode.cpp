@@ -22,7 +22,8 @@
 #include "PosadkaShiftCues.h"
 #include "PosadkaBillCues.h"
 #include "PosadkaDawnCues.h"
-#include "DawnReview.h"
+#include "PosadkaStepsCues.h"
+#include "StepsReview.h"
 #include "PosadkaDawnRoad.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
@@ -52,6 +53,12 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    bool TickSteps(float);
+    std::vector<PosadkaSteps::Foley::Event> StepsSounds;
+    unsigned LastStepsMask=0;
+    void StepsSound(PosadkaSteps::Foley::Event Cue,unsigned Late=0){StepsSounds.push_back(Cue);LastStepsMask=Late;}
+    void StopStepsSound(){++StepsStops;}
+    int StepsStops=0;
     void LeaveDawn();
     bool TickDawn(float);
     std::vector<PosadkaDawn::Foley::Event> DawnSounds;
@@ -88,7 +95,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -551,6 +558,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "ShiftMode.inl"
 #include "BillMode.inl"
 #include "DawnMode.inl"
+#include "StepsMode.inl"
 
 void CorruptTrip()
 {
@@ -643,6 +651,7 @@ int main(int argc,char** argv)
     ShiftRuns(Root);
     BillRuns(Root);
     DawnRuns(Root);
+    StepsRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

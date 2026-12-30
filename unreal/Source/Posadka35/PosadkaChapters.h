@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaChapterEnding.h"
 #include <array>
+#include <bit>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -48,6 +49,8 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
+    unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
+    bool StepsTogether=false; // №29. На ленте шаги обоих и отсчёт Утюга.
     bool CountIn() const {return First(29) || Extra(29);}
     bool ShiftHelp=false; // №26. Сверил счёт сразу, поймал чай и не ударил гостя.
     bool BackDoor() const {return ShiftHelp && Choice[27]==2;}
@@ -180,8 +183,9 @@ struct Reading
             PharmacyRide() ? "Встретить попутку БПАН с лекарствами":nullptr};
         case 29: return {"Оставить голос Утюга","Стереть отсчёт",
             DawnEcho ? "Свести два стука Утюга с его отсчётом":nullptr};
-        case 30: return {"Отдать танцовщице свою долю","Увезти выручку"};
-        case 31: return {"Помочь кассиру","Спасать деньги", (First(30) || BackDoor()) && (First(26) || Extra(26)) ? "Позвать Вики. Успеем за обоими":nullptr};
+        case 30: return {"Отдать танцовщице свою долю","Увезти выручку",
+            StepsTogether ? "Дать ей соло под наши шаги. Вики заберёт конверт с зарплатой":nullptr};
+        case 31: return {"Помочь кассиру","Спасать деньги", (First(30) || Extra(30) || BackDoor()) && (First(26) || Extra(26)) ? "Позвать Вики. Успеем за обоими":nullptr};
         case 32: return HornCut() ?
             OptionsAt{"Ответить Данку и ехать к мотелю","Послать Вики два гудка вместо припева"}:OptionsAt{};
         case 33: return {"Оставить сумку у себя","Доверить её Роме",
@@ -342,9 +346,13 @@ struct Reading
         case 29: return Extra(28) && FoundryRide() ? "Из-за проходной два раза бибикнула низкая «девятка». В пакете лекарства и записка для Царёва. «Второй куплет за тобой».":
             Extra(28) ? "Лекарства привезли в коробке из-под динамиков. Царёв вписал позывной водителя в титры мешапа.":
             First(28) ? "Утюг не спал всю ночь по дороге из аптеки.":"Утюг расплатился с Данком у двери. Чтобы не будить друга, последние монеты пересчитал на рукаве.";
-        case 30: return Extra(29) ? "Перед первым шагом Вики стучит два раза. Царёв оставил в мешапе и голос друга, и ту ночь в мотеле.":
+        case 30: return StepsTogether ? "Танцовщица попросила Вики оставить в записи шаги. «На шестой я выйду одна. Сумеешь забрать у него мою зарплату?»":
+            Extra(29) ? "Перед первым шагом Вики стучит два раза. Царёв оставил в мешапе и голос друга, и ту ночь в мотеле.":
             First(29) ? "Вики слышала, как Утюг считает шаги Царёва. Теперь под этот счёт выходит на сцену.":"Вики выучила куплет, но вступает раньше бита.";
-        case 31: return BackDoor() ? "На звонок Вики ответила знакомая медсестра. Её машина рядом с ярмаркой. Можно успеть и за кассиром, и за выручкой.":"";
+        case 31: return Extra(30) ? (Choice[26]==2 ?
+            "Под шесть шагов Вики забрала конверт и вернула его танцовщице. После драки в столовой она не хочет ехать с Утюгом.":
+            "Вики вернула танцовщице всю зарплату. «До ярмарки вас довезу я. У нас с тобой один ритм, помнишь?»"):
+            BackDoor() ? "На звонок Вики ответила знакомая медсестра. Её машина рядом с ярмаркой. Можно успеть и за кассиром, и за выручкой.":"";
         case 32: return HornCut() ? (First(31) || Extra(31) ?
             "Данк сбился на припеве. Царёв узнал код. «Дай два гудка из выпуска. Кассир откроет калитку».":
             "Данк сбился на припеве. Вики ждёт условный сигнал, но за ключом от калитки идти некому.") :
@@ -435,6 +443,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=29) {StepsTogether=false;StepsLate=0;}
         if (Page<=28) DawnEcho=false;
         if (Page<=26) ShiftHelp=false;
         if (Page<=22) WestPass=0;
@@ -454,12 +463,24 @@ struct Reading
         }
         if (ShiftHelp && Page>26) S="S26/"+S;
         if (DawnEcho && Page>28) S="D28/"+S;
+        if (StepsLate && Page>29 && CountIn())
+            S=std::string{'L',char('0'+StepsLate/8),char('0'+StepsLate%8),'/'}+S;
+        if (StepsTogether && Page>29) S="B29/"+S;
         for (int I=0;I<Page;++I) S+=char('0'+Choice[I]);
         return S+".";
     }
     bool Decode(std::string_view S)
     {
         Reading R;
+        R.StepsTogether=S.starts_with("B29/");
+        if (R.StepsTogether) S.remove_prefix(4);
+        if (S.starts_with("L"))
+        {
+            if (S.size()<4 || S[1]<'0' || S[1]>'7' || S[2]<'0' || S[2]>'7' || S[3]!='/') return false;
+            R.StepsLate=8u*(S[1]-'0')+(S[2]-'0');
+            if (!R.StepsLate || (R.StepsTogether && std::popcount(R.StepsLate)>3)) return false;
+            S.remove_prefix(4);
+        }
         R.DawnEcho=S.starts_with("D28/");
         if (R.DawnEcho) S.remove_prefix(4);
         R.ShiftHelp=S.starts_with("S26/");
@@ -481,6 +502,7 @@ struct Reading
         S.remove_suffix(1);
         if ((R.DemoDamaged && S.size()<4) || (R.WestPass && S.size()<23)) return false;
         for (char Ch:S) if (!R.Record(Ch-'0',true)) return false;
+        if ((R.StepsTogether || R.StepsLate) && !R.CountIn()) return false;
         if (R.DawnEcho && R.Page<29) return false;
         if (R.ShiftHelp && (R.Page<27 || R.Choice[26]==2)) return false;
         *this=R;

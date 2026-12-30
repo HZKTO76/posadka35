@@ -3,9 +3,10 @@
 // пауза и отказ создания. Реальные позы костей и сам кадр проверяются отдельно.
 #include "PosadkaStarletStage.h"
 #include "PosadkaDawnParcel.h"
+#include "PosadkaStepsBalcony.h"
 #include "PosadkaStarletRoom.h"
 #include "PosadkaBronze.h"
-#include "DawnReview.h"
+#include "StepsReview.h"
 #include <string_view>
 #include <cassert>
 #include <cstdio>
@@ -216,6 +217,8 @@ struct APosadkaMode
         Parked.Parked=OnFoot;
         User.Pawn=User.View=OnFoot ? Walker:Car;
     }
+    int StepsStops=0;
+    void StopStepsSound(){++StepsStops;}
     int DawnStops=0;
     void StopDawnSound(){++DawnStops;}
     bool CanPassKey() const{return Suitable;}
@@ -243,7 +246,7 @@ static unsigned long long Verify(APosadkaMode& M)
     auto& N=M.Motel;
     const auto View=Story::Camera(N);
     assert(M.StarletCut==View.Cut && M.StarletEye==M.User.View && !M.Car->Ticking);
-    assert(M.StarletParts.Num()==Story::Parts && M.StarletLights.size()==std::size(Story::Lamps));
+    assert(M.StarletParts.Num()==Story::PartCount(N) && M.StarletLights.size()==Story::Lights(N).size());
     const auto* LensData=M.StarletEye->GetCameraComponent();
     assert(LensData->Horizontal && LensData->bConstrainAspectRatio && LensData->Ratio==2.39f);
     assert(LensData->Fov==float(View.Fov));
@@ -259,17 +262,17 @@ static unsigned long long Verify(APosadkaMode& M)
             assert(Near(Part->Location,At(P.P)) && Part->Rotation.Yaw==P.Yaw && Part->Rotation.Pitch==P.Pitch);
         }
     }
-    if (N.Number!=28) assert(M.StarletParts[Story::OpenCase]->Visible!=M.StarletParts[Story::ClosedCase]->Visible || N.Lobby());
+    if (N.Number!=28 && N.Number!=29) assert(M.StarletParts[Story::OpenCase]->Visible!=M.StarletParts[Story::ClosedCase]->Visible || N.Lobby());
     for (int I=0;I<M.StarletLights.Num();++I)
     {
         const auto* L=M.StarletLights[I];
-        const auto Spec=Story::Lamps[I];
+        const auto Spec=Story::Lights(N)[I];
         assert(L->Visible==(Spec.Lobby==N.Lobby()) && Near(L->Location,At(Spec.P)));
         assert(L->Color.R==Spec.R && L->Color.G==Spec.G && L->Color.B==Spec.B);
-        assert(L->Range==Spec.Range && L->Shadows==(Spec.P.Z<145.));
+        assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=29) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby()) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -277,7 +280,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(Near(Actor->Location,{P.X,P.Y,P.Z}) && Actor->Rotation.Yaw==P.Yaw);
         if (Visible) assert(Actor->Stamp==N.Clock);
     };
-    Check(M.StarletPatient,false,Story::Patient,!N.Lobby());
+    Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
     assert(View.Cut>=0 && View.Cut<64);
     return 1ull<<View.Cut;
@@ -331,16 +334,17 @@ static unsigned long long Run(int Hz,int Page,bool Foot)
     return Seen;
 }
 
-static void Failures(bool Dawn=false)
+static void Failures(bool Dawn=false,bool Steps=false)
 {
     for (int Fail=0;Fail<15;++Fail)
     {
         APosadkaMode M(!Dawn);
-        if (Dawn) M.Motel=DawnReview::Start(3);
+        if (Steps) M.Motel=StepsReview::Start();
+        else if (Dawn) M.Motel=DawnReview::Start(3);
         else Open(M,24,true);
         if (Fail==0) M.Stage.FailRoom=true;
         if (Fail==1) M.Stage.FailEye=true;
-        if (Fail==2) M.Stage.FailAt=Dawn ? Story::Reception:Story::Bird;
+        if (Fail==2) M.Stage.FailAt=Steps ? 1:Dawn ? Story::Reception:Story::Bird;
         if (Fail==3) M.User.Refuse=true;
         if (Fail<4) assert(!M.StartStarlet());
         else
@@ -349,7 +353,7 @@ static void Failures(bool Dawn=false)
             if (Fail==4) M.StarletPatient->Utug=true;
             if (Fail==5) M.StarletFriend->Utug=false;
             if (Fail==6) M.StarletLights[1]->Alive=false;
-            if (Fail==7) M.StarletParts[Story::Memo]->Alive=false;
+            if (Fail==7) M.StarletParts[Steps ? 0:Story::Memo]->Alive=false;
             if (Fail==8) M.User.View=&M.Other;
             if (Fail==9) M.User.View=M.User.Pawn=&M.Other;
             if (Fail==10) M.StarletEye->Destroy();
@@ -360,17 +364,19 @@ static void Failures(bool Dawn=false)
             assert(!M.UpdateStarlet());
         }
         M.StopStarlet();
-        assert(M.DawnStops==int(Dawn));
+        assert(M.DawnStops==int(Dawn) && M.StepsStops==int(Steps));
         assert(M.User.View==((Fail==8 || Fail==9) ? &M.Other:M.User.Pawn));
         if (Fail==14) {assert(!M.Other.Ticking && M.Parked.Ticking);M.Car=&M.Parked;}
         Restored(M,true);
     }
 }
 #include "DawnWorld.inl"
+#include "StepsWorld.inl"
 
 int main(int argc,char** argv)
 {
     if (argc==2 && std::string_view(argv[1])=="--dawn") return DawnCases();
+    if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc!=1) return 2;
     APosadkaMode M;
     assert(M.CanEnterStarlet());

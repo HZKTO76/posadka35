@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""№25–27. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
+"""№25–29. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
 from functools import lru_cache
 from pathlib import Path
 import argparse
@@ -49,25 +49,27 @@ def display(out, portraits, frame, commands, title):
     return target
 
 
-def main(out, folder, sample, shift, bill, miss, dawn=None):
-    seconds = 27 if bill else 21 if shift else 25
-    rate = 6 if bill or dawn else 8
-    name = 'Dawn' if dawn else 'Bill' if bill else 'Shift' if shift else 'Bulletin'
+def main(out, folder, sample, shift, bill, miss, dawn=None, steps=None):
+    seconds = 31 if steps else 27 if bill else 21 if shift else 25
+    rate = 6 if bill or dawn or steps else 8
+    name = 'Steps' if steps else 'Dawn' if dawn else 'Bill' if bill else 'Shift' if shift else 'Bulletin'
     title = '27   /   ДОКТОР БИЛЛ' if bill else '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
     if dawn:
         title = '28   /   ДО ПЕРВЫХ ПЕТУХОВ'
+    if steps:
+        title = '29   /   ОТ СТЕНЫ ДО СТЕНЫ'
     player = out / (name + 'Hud')
-    route = [str(bill or dawn)] if bill or dawn else []
+    route = [str(bill or dawn or steps)] if bill or dawn or steps else []
     if miss:
         route.append("--miss")
     movie = name + '.mp4'
-    if (shift or bill or dawn) and not sample:
+    if (shift or bill or dawn or steps) and not sample:
         from BulletinTrack import export
         rows = subprocess.check_output([player, '--audio', *route], text=True).splitlines()
         events = [(int(t), int(cue), None) for t, cue, _ in map(str.split, rows)]
         export(out/(name + 'Sound'), out/'mix.wav', events, seconds)
     portraits = []
-    for i in range(0 if shift or bill or dawn else 2):
+    for i in range(0 if shift or bill or dawn or steps else 2):
         with Image.open(folder/f'frame{i}.jpg') as photo:
             portraits.append(photo.convert('RGB'))
     lines = subprocess.check_output([player, '--frames', *route], encoding='utf-8')
@@ -101,9 +103,10 @@ if __name__ == '__main__':
     scene.add_argument('--shift', action='store_true')
     cli.add_argument('--miss', action='store_true', help='№27. Позднее нажатие и освобождение колеса')
     scene.add_argument('--bill', type=int, choices=[1, 2], help='Тот же выход, что при рендере')
+    scene.add_argument('--steps', type=int, choices=[1, 2, 3], help='Версия записи из StarletView')
     scene.add_argument('--dawn', type=int, choices=[1, 2, 3, 4], help='Номер дороги из StarletView')
     cli.add_argument('--sample', type=int, nargs='+')
     args = cli.parse_args()
     if args.miss and not args.bill:
         cli.error("--miss requires --bill")
-    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss, args.dawn)
+    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss, args.dawn, args.steps)

@@ -96,6 +96,10 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Steps.Active() || (Page==29 && !Chapters.Open))
+    {
+        if (TickSteps(Dt)) return true;
+    }
     // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
     // Пока раненый ещё виден на каталке, нельзя посадить его копию за руль.
     if (Motel.Trip.Active() || (Page==28 && !Chapters.Open))
@@ -195,6 +199,7 @@ bool APosadkaMode::TickChapters(float Dt)
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     if (Safe && Press(EKeys::Tab))
     {
+        if (Page==30 && Chapters.Open) StopStepsSound();
         Chapters.Elapsed=-1.;
         return false;
     }
@@ -234,8 +239,17 @@ bool APosadkaMode::TickChapters(float Dt)
         Verse.Now=PosadkaVerse::Recording::State::Choose;
         return true;
     }
+    const bool WasCabaret=Before==30 && Chapters.Open;
     const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Pick,D>=0. && D<=45.,ChapterRole());
+    if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
+    if (!Changed && Before==30 && Chapters.Open && ChapterRole() && (Press(EKeys::I) || Press(EKeys::E)))
+    {
+        // Слышен монтаж, который друг действительно оставил на балконе.
+        using Clip=PosadkaSteps::Foley::Event;
+        StepsSound(Chapters.Book.Extra(29) ? Clip::Duet:Chapters.Book.First(29) ? Clip::Voice:Clip::Clean,
+            Chapters.Book.StepsLate);
+    }
     if (Changed && Before==12 && Chapters.Book.Page==13)
     {
         const auto Mix=Chapters.Book.Choice[12]==2 ? PosadkaStory::Job::Broken:PosadkaStory::Job::Kept;

@@ -115,15 +115,15 @@ inline void Frame(const S::Night& N)
     const auto C=S::Camera(N);
     std::printf("%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d",C.Eye.X,C.Eye.Y,C.Eye.Z,C.Target.X,C.Target.Y,C.Target.Z,
         C.Fov,int(C.Cut),int(N.Lobby()));
-    for (int I=0;I<S::Parts;++I)
+    for (int I=0;I<S::PartCount(N);++I)
     {
         const auto P=S::Position(N,I);
         std::printf(",%d,%.6f,%.6f,%.6f,%.6f,%.6f",int(S::Visible(N,I)),P.P.X,P.P.Y,P.P.Z,P.Yaw,P.Pitch);
     }
-    for (const auto& P:{S::Patient,S::Partner(N)})
+    for (const auto& P:{S::Writer(N),S::Partner(N)})
         std::printf(",%f,%f,%f,%f",P.X,P.Y,P.Z,P.Yaw);
     int I=0;
-    for (const auto& L:S::Lamps)
+    for (const auto& L:S::Lights(N))
     {
         const double F=L.Lobby!=N.Lobby()?0.:S::Output(N,I);
         std::printf(",%f,%f,%f,%f,%f,%f,%f",L.P.X,L.P.Y,L.P.Z,L.R,L.G,L.B,F);
