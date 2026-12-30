@@ -7,17 +7,19 @@
 
 namespace PosadkaStory
 {
-UProceduralMeshComponent* MakeHandset(USceneComponent* Parent)
+void UploadProp(UProceduralMeshComponent* Mesh,int Section,const Handset::Mesh& Model,bool bCreate)
 {
-    if (!IsValid(Parent) || !IsValid(Parent->GetOwner())) return nullptr;
-    auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/MI_1.MI_1"));
-    if (!Material) return nullptr;
-    const auto Model=Handset::Build();
     TArray<FVector> Positions,Normals;
     TArray<FProcMeshTangent> Tangents;
     TArray<int32> Indices;
     TArray<FVector2D> UV;
     TArray<FColor> Colours;
+    const int32 Count=int32(Model.Vertices.size());
+    Positions.Reserve(Count);
+    Normals.Reserve(Count);
+    Tangents.Reserve(Count);
+    UV.Reserve(Count);
+    Colours.Reserve(Count);
     for (const auto& V:Model.Vertices)
     {
         const FVector N(V.Normal[0],V.Normal[1],V.Normal[2]);
@@ -28,7 +30,22 @@ UProceduralMeshComponent* MakeHandset(USceneComponent* Parent)
         UV.Emplace(V.UV[0],V.UV[1]);
         Colours.Emplace(V.Color[0],V.Color[1],V.Color[2],V.Color[3]);
     }
+    if (!bCreate)
+    {
+        Mesh->UpdateMeshSection(Section,Positions,Normals,UV,Colours,Tangents);
+        return;
+    }
+    Indices.Reserve(int32(Model.Indices.size()));
     for (const auto I:Model.Indices) Indices.Add(int32(I));
+    Mesh->CreateMeshSection(Section,Positions,Indices,Normals,UV,Colours,Tangents,false);
+}
+
+UProceduralMeshComponent* MakeProp(USceneComponent* Parent,const Handset::Mesh& Model,
+                                    const Handset::Mesh* Moving)
+{
+    if (!IsValid(Parent) || !IsValid(Parent->GetOwner())) return nullptr;
+    auto* Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/MI_1.MI_1"));
+    if (!Material) return nullptr;
     auto* Mesh=NewObject<UProceduralMeshComponent>(Parent->GetOwner());
     Mesh->SetupAttachment(Parent);
     Mesh->SetMobility(EComponentMobility::Movable);
@@ -36,9 +53,19 @@ UProceduralMeshComponent* MakeHandset(USceneComponent* Parent)
     Mesh->SetGenerateOverlapEvents(false);
     Mesh->SetCanEverAffectNavigation(false);
     Mesh->SetVisibility(false);
-    Mesh->CreateMeshSection(0,Positions,Indices,Normals,UV,Colours,Tangents,false);
+    UploadProp(Mesh,0,Model,true);
     Mesh->SetMaterial(0,Material);
+    if (Moving)
+    {
+        UploadProp(Mesh,1,*Moving,true);
+        Mesh->SetMaterial(1,Material);
+    }
     Mesh->RegisterComponent();
     return Mesh;
+}
+
+UProceduralMeshComponent* MakeHandset(USceneComponent* Parent)
+{
+    return MakeProp(Parent,Handset::Build(),nullptr);
 }
 }
