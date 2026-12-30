@@ -660,6 +660,44 @@ public:
         Current=true;
     }
 
+private:
+    struct OverlayRegion
+    {
+        int X0,X1,Y0,Y1,Z0,Z1;
+        OverlayRegion(Point Center,Point Half)
+        {
+            const auto Lo=[](double P,double D,int Size){return std::clamp(int(std::floor(P/D))-2,0,Size-1);};
+            const auto Hi=[](double P,double D,int Size){return std::clamp(int(std::ceil(P/D))+2,0,Size-1);};
+            const Point L=Center-Half-Location(0,0,0),H=Center+Half-Location(0,0,0);
+            X0=Lo(L.X,Spacing.X,Width); X1=Hi(H.X,Spacing.X,Width);
+            Y0=Lo(L.Y,Spacing.Y,Depth); Y1=Hi(H.Y,Spacing.Y,Depth);
+            Z0=Lo(L.Z,Spacing.Z,Height); Z1=Hi(H.Z,Spacing.Z,Height);
+        }
+    };
+public:
+    // Только смещение, с теми же округлениями, краем поля и трилинейной
+    // выборкой. Из восьми соседей точки считаем только ещё не посещённые.
+    template<class Bend,class Test> bool Probe(Point Center,Point Half,Bend Adjust,Test Check) const
+    {
+        if (Texels.size()!=4*Band) return false;
+        const auto [X0,X1,Y0,Y1,Z0,Z1]=OverlayRegion(Center,Half);
+        std::vector<Pixel> Samples(Band);
+        const auto Fetch=[&](int X,int Y,int Z)
+        {
+            const int N=Offset(X,Y,Z);
+            auto& Sample=Samples[N];
+            if (!Sample.A)
+            {
+                Point D=Texels[N].Vector();
+                if (X>=X0 && X<=X1 && Y>=Y0 && Y<=Y1 && Z>=Z0 && Z<=Z1)
+                    D=Adjust(Location(X,Y,Z),D);
+                Sample=Pack(D,1.); // A отмечает готовность только в локальном буфере.
+            }
+            return Sample.Vector();
+        };
+        return Check([&](Point P){return Interpolate(P,Fetch);});
+    }
+
     // В копии уже есть смятие силового каркаса и царапины. Пересчитываем
     // только участок листа с запасом на фильтрацию и производные на границе.
     template<class Bend> bool Overlay(const Field& Shared,Point Center,Point Half,Bend Adjust,
@@ -668,12 +706,7 @@ public:
         if (this==&Shared || Shared.Texels.size()!=4*Band) return false;
         Current=false;
         Texels=Shared.Texels;
-        const auto Lo=[](double P,double D,int Size){return std::clamp(int(std::floor(P/D))-2,0,Size-1);};
-        const auto Hi=[](double P,double D,int Size){return std::clamp(int(std::ceil(P/D))+2,0,Size-1);};
-        const Point L=Center-Half-Location(0,0,0),H=Center+Half-Location(0,0,0);
-        const int X0=Lo(L.X,Spacing.X,Width),X1=Hi(H.X,Spacing.X,Width);
-        const int Y0=Lo(L.Y,Spacing.Y,Depth),Y1=Hi(H.Y,Spacing.Y,Depth);
-        const int Z0=Lo(L.Z,Spacing.Z,Height),Z1=Hi(H.Z,Spacing.Z,Height);
+        const auto [X0,X1,Y0,Y1,Z0,Z1]=OverlayRegion(Center,Half);
         for (int Z=Z0;Z<=Z1;++Z)
         for (int Y=Y0;Y<=Y1;++Y)
         for (int X=X0;X<=X1;++X)

@@ -1,0 +1,4 @@
+case,samples,open_median_us,open_p95_us,impact_median_us,impact_p95_us,follow_median_us,follow_p95_us
+miss,3134,75421.9,84628.3,800.17,2060.34,40236.7,54832.1
+high,3134,74482,83707.9,645.06,868.363,39997,45744
+wall,3134,75802.7,89570.1,19.339,24.397,41597.2,52674
