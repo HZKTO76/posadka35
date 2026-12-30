@@ -47,6 +47,8 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
+    bool CountIn() const {return First(29) || Extra(29);}
     bool ShiftHelp=false; // №26. Сверил счёт сразу, поймал чай и не ударил гостя.
     bool BackDoor() const {return ShiftHelp && Choice[27]==2;}
     bool QuietRun() const {return (WestPass&1)!=0;}
@@ -60,11 +62,11 @@ struct Reading
     bool FullFare() const {return Choice[10]==2 && Choice[1]==2;}
     // В выпуск попала пара гудков с автобуса. В №32 Царёв может вернуть их
     // в мешап, не выдавая свидетеля. Этот сигнал сработает и после тихой поездки.
-    bool HornCut() const {return Extra(25) && First(29);}
+    bool HornCut() const {return Extra(25) && CountIn();}
     bool HornExit() const {return HornCut() && Choice[32]==2 && (First(31) || Extra(31));}
     // Царёв сохранил отсчёт друга. Кассир отдаст ключ от аппаратной
     // только если его вытащили. Вики уже слышала их сирену в ту ночь.
-    bool SoundCheck() const {return WestPass && !QuietRun() && BagSecured() && First(29) && (First(31) || Extra(31));}
+    bool SoundCheck() const {return WestPass && !QuietRun() && BagSecured() && CountIn() && (First(31) || Extra(31));}
     // Оба видели клеймо. Вики позвала отца, а знакомый по сходке
     // отозвался на запись. При обычном выходе не будет адреса от медсестры.
     bool FoundryRide() const {return First(24) && Extra(25) && Extra(26) && BackDoor();}
@@ -82,7 +84,8 @@ struct Reading
     // Дружба переживёт один промах. Три ссоры без примирения разрывают дуэт.
     int Friendship() const
     {
-        int Balance=0;
+        // Утюг узнал два удара, которые Царёв сохранил в мешапе.
+        int Balance=Extra(29) ? (First(91) ? 2:1):0;
         for (int N:{4,12,22,24,45,49,66,76,90,91})
             if (Choice[N]) Balance+=Choice[N]==2 ? -1:1;
         return Balance;
@@ -175,7 +178,8 @@ struct Reading
         case 28: return {"Поехать в дальнюю аптеку","Заплатить Данку",
             FoundryRide() ? "Забрать лекарства у ребят из БПАН за проходной":
             PharmacyRide() ? "Встретить попутку БПАН с лекарствами":nullptr};
-        case 29: return {"Оставить голос Утюга","Стереть отсчёт"};
+        case 29: return {"Оставить голос Утюга","Стереть отсчёт",
+            DawnEcho ? "Свести два стука Утюга с его отсчётом":nullptr};
         case 30: return {"Отдать танцовщице свою долю","Увезти выручку"};
         case 31: return {"Помочь кассиру","Спасать деньги", (First(30) || BackDoor()) && (First(26) || Extra(26)) ? "Позвать Вики. Успеем за обоими":nullptr};
         case 32: return HornCut() ?
@@ -337,8 +341,9 @@ struct Reading
             First(24) ? "Друзья вместе объясняют Вики, откуда статуэтка.":"Царёв впервые видит бронзу в руках Вики. «Ты давно знал?»";
         case 29: return Extra(28) && FoundryRide() ? "Из-за проходной два раза бибикнула низкая «девятка». В пакете лекарства и записка для Царёва. «Второй куплет за тобой».":
             Extra(28) ? "Лекарства привезли в коробке из-под динамиков. Царёв вписал позывной водителя в титры мешапа.":
-            First(28) ? "Утюг не спал всю ночь по дороге из аптеки.":"Данк ждёт плату за помощь у двери.";
-        case 30: return First(29) ? "Вики слышала, как Утюг считает шаги Царёва. Теперь под этот счёт выходит на сцену.":"Вики выучила куплет, но вступает раньше бита.";
+            First(28) ? "Утюг не спал всю ночь по дороге из аптеки.":"Утюг расплатился с Данком у двери. Чтобы не будить друга, последние монеты пересчитал на рукаве.";
+        case 30: return Extra(29) ? "Перед первым шагом Вики стучит два раза. Царёв оставил в мешапе и голос друга, и ту ночь в мотеле.":
+            First(29) ? "Вики слышала, как Утюг считает шаги Царёва. Теперь под этот счёт выходит на сцену.":"Вики выучила куплет, но вступает раньше бита.";
         case 31: return BackDoor() ? "На звонок Вики ответила знакомая медсестра. Её машина рядом с ярмаркой. Можно успеть и за кассиром, и за выручкой.":"";
         case 32: return HornCut() ? (First(31) || Extra(31) ?
             "Данк сбился на припеве. Царёв узнал код. «Дай два гудка из выпуска. Кассир откроет калитку».":
@@ -412,7 +417,8 @@ struct Reading
         case 87: return First(86) ? "Рома спрятал Читырку в гараже.":"Читырка всё ещё под башней.";
         case 90: return Extra(89) ? "Шкипер и Рокко вернулись на берег вместе.":
             First(89) ? "Шкипер в больнице. Ошейник Рокко висит на зеркале.":"Рокко до утра ждёт шкипера у воды.";
-        case 92: return First(91) ? "Двойной стук за стеной. Утюг не согласился бросить друга.":"Царёв так и не услышал ответа из соседней комнаты.";
+        case 92: return Extra(29) && First(91) ? "Утюг ответил через стену. Две доли из «Старлета». «Одно место? Тогда мы оба остаёмся».":
+            First(91) ? "Двойной стук за стеной. Утюг не согласился бросить друга.":"Царёв так и не услышал ответа из соседней комнаты.";
         case 93: return Captain()==Vitya::Deal ? "Дюша и Рома помогли забрать диск. У выхода из башни уже ждёт Витя.":
             "Гоша погиб при штурме. Дюша и Рома вывезли друзей к мосту. Впереди оцепление.";
         default: return "";
@@ -429,6 +435,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=28) DawnEcho=false;
         if (Page<=26) ShiftHelp=false;
         if (Page<=22) WestPass=0;
         if (Page<=3) DemoDamaged=false;
@@ -446,12 +453,15 @@ struct Reading
             S+='/';
         }
         if (ShiftHelp && Page>26) S="S26/"+S;
+        if (DawnEcho && Page>28) S="D28/"+S;
         for (int I=0;I<Page;++I) S+=char('0'+Choice[I]);
         return S+".";
     }
     bool Decode(std::string_view S)
     {
         Reading R;
+        R.DawnEcho=S.starts_with("D28/");
+        if (R.DawnEcho) S.remove_prefix(4);
         R.ShiftHelp=S.starts_with("S26/");
         if (R.ShiftHelp) S.remove_prefix(4);
         if (S.starts_with("P35C3/"))
@@ -471,6 +481,7 @@ struct Reading
         S.remove_suffix(1);
         if ((R.DemoDamaged && S.size()<4) || (R.WestPass && S.size()<23)) return false;
         for (char Ch:S) if (!R.Record(Ch-'0',true)) return false;
+        if (R.DawnEcho && R.Page<29) return false;
         if (R.ShiftHelp && (R.Page<27 || R.Choice[26]==2)) return false;
         *this=R;
         return true;

@@ -88,7 +88,7 @@ inline PosadkaFace::Cue Face(float Seconds,bool Caught)
 
 inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Avatar,float* Bones,
-                  const PosadkaFace::Cue* Riding=nullptr,float ClockTime=0.f,float Relax=0.f)
+                  const PosadkaFace::Cue* Riding=nullptr,float ClockTime=0.f,float Relax=0.f,float HeadTurn=0.f)
 {
     using namespace Patient;
     if (!Bones) return 0;
@@ -111,7 +111,7 @@ inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
     const float Appeal=Beat(T,1.56f,2.15f,3.3f,3.62f);
     Turn(1,.002f+Rise,-.008f*Seek);
     Turn(2,.051f*Appeal+.039f-1.21f*Rise,-.014f*Seek-.031f*Kick);
-    const float Look=.442f*Appeal-.24f-.41f*Seek+.32f*Kick+.14f*Hold+.12f*Exhale;
+    const float Look=.442f*Appeal-.24f-.41f*Seek+.32f*Kick+.14f*Hold+.12f*Exhale+HeadTurn;
     Turn(3,.138f*Appeal+.119f-1.35f*Rise-.011f*Hold+.018f*(1.f-Seek)*(1.f-Hold),.43f*Look);
     Turn(4,-.498f*Appeal+.049f+.043f*Lift+.118f*Kick+.03f*Hold-.043f*Exhale,.57f*Look);
     // Левая нога слегка поджата, стопы расходятся под своим весом.

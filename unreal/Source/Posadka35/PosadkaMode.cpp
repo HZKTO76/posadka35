@@ -1680,7 +1680,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
     }
     if ((Motel.Active() || Broadcast.Active() || Duty.Active() || BillRun.Active()) && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
     {
-        if (Motel.Active()) StopStarlet();
+        if (Motel.Trip.Inside()) LeaveDawn();
+        else if (Motel.Active()) StopStarlet();
         if (Broadcast.Active() || Duty.Active() || BillRun.Active()) StopBulletin();
         return;
     }
@@ -1800,7 +1801,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
             (bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
-                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || WardRun.Ready))
+                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready))
                 ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (Walker && PhoneTake.Active) HidePassenger();

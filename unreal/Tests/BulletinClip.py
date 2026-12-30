@@ -49,23 +49,25 @@ def display(out, portraits, frame, commands, title):
     return target
 
 
-def main(out, folder, sample, shift, bill, miss):
+def main(out, folder, sample, shift, bill, miss, dawn=None):
     seconds = 27 if bill else 21 if shift else 25
-    rate = 6 if bill else 8
-    name = 'Bill' if bill else 'Shift' if shift else 'Bulletin'
+    rate = 6 if bill or dawn else 8
+    name = 'Dawn' if dawn else 'Bill' if bill else 'Shift' if shift else 'Bulletin'
     title = '27   /   ДОКТОР БИЛЛ' if bill else '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
+    if dawn:
+        title = '28   /   ДО ПЕРВЫХ ПЕТУХОВ'
     player = out / (name + 'Hud')
-    route = [str(bill)] if bill else []
+    route = [str(bill or dawn)] if bill or dawn else []
     if miss:
         route.append("--miss")
     movie = name + '.mp4'
-    if (shift or bill) and not sample:
+    if (shift or bill or dawn) and not sample:
         from BulletinTrack import export
         rows = subprocess.check_output([player, '--audio', *route], text=True).splitlines()
         events = [(int(t), int(cue), None) for t, cue, _ in map(str.split, rows)]
         export(out/(name + 'Sound'), out/'mix.wav', events, seconds)
     portraits = []
-    for i in range(0 if shift or bill else 2):
+    for i in range(0 if shift or bill or dawn else 2):
         with Image.open(folder/f'frame{i}.jpg') as photo:
             portraits.append(photo.convert('RGB'))
     lines = subprocess.check_output([player, '--frames', *route], encoding='utf-8')
@@ -99,8 +101,9 @@ if __name__ == '__main__':
     scene.add_argument('--shift', action='store_true')
     cli.add_argument('--miss', action='store_true', help='№27. Позднее нажатие и освобождение колеса')
     scene.add_argument('--bill', type=int, choices=[1, 2], help='Тот же выход, что при рендере')
+    scene.add_argument('--dawn', type=int, choices=[1, 2, 3, 4], help='Номер дороги из StarletView')
     cli.add_argument('--sample', type=int, nargs='+')
     args = cli.parse_args()
     if args.miss and not args.bill:
         cli.error("--miss requires --bill")
-    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss)
+    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss, args.dawn)

@@ -1,0 +1,349 @@
+// bash Tests/DawnDirections.sh Saved/DawnDirections
+// Исполняем DawnDirection, TickDawn, CanPassKey и проекцию маркера DrawMap.
+// Здесь проверяем команды рисования. Шрифт и работу Canvas проверяют в UE.
+#include "PosadkaDawnRoad.h"
+#include "PosadkaDawnDisplay.h"
+#include "PosadkaDawnCues.h"
+#include "PosadkaStarlet.h"
+#include "PosadkaSmoke.h"
+#include "PosadkaWard.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdarg>
+#include <cstdio>
+#include <numbers>
+#include <utility>
+#include <vector>
+
+using uint8=unsigned char;
+#include "DawnText.inl"
+static const char* operator*(const FString& S){return S.c_str();}
+namespace PosadkaLineup {constexpr int Torp=3;}
+namespace PosadkaStory {enum class Phase{Travel,Finished};}
+namespace FMath
+{
+double Abs(double X){return std::abs(X);}
+double Clamp(double X,double A,double B){return std::clamp(X,A,B);}
+double Min(double X,double Y){return std::min(X,Y);}
+double Max(double X,double Y){return std::max(X,Y);}
+}
+struct FColor{uint8 R,G,B;};
+struct FLinearColor
+{
+    unsigned RGB;
+    static FLinearColor FromSRGBColor(FColor C){return {unsigned((C.R<<16)|(C.G<<8)|C.B)};}
+};
+struct FVector
+{
+    double X=0.,Y=0.,Z=0.;
+    double Size() const{return std::hypot(X,Y,Z);}
+};
+struct FVector2D
+{
+    double X,Y;
+    FVector2D operator+(FVector2D P) const{return {X+P.X,Y+P.Y};}
+    FVector2D operator-(FVector2D P) const{return {X-P.X,Y-P.Y};}
+    FVector2D operator*(double S) const{return {X*S,Y*S};}
+};
+#include "DawnAxes.inl"
+struct Vehicle
+{
+    bool bGrounded=true,Overturned=false,Parked=false;
+    int* Pilot=nullptr;
+    FVector Location,Forward{1.,0.,0.},Up{0.,0.,1.},Speed;
+    struct {double YawRate=0.;} Drive;
+    FVector GetActorLocation() const{return Location;}
+    FVector GetActorForwardVector() const{return Forward;}
+    FVector GetActorUpVector() const{return Up;}
+    FVector GetVelocity() const{return Speed;}
+    const Vehicle& TyreState() const{return *this;}
+    bool IsParked() const{return Parked;}
+};
+enum class EKeys {None,One,Two,Three,E,I,BackSpace,R,Tab,M,F,F6,PageDown,G};
+using FKey=EKeys;
+struct Controller
+{
+    Vehicle* Target=nullptr;
+    FKey Key=FKey::None;
+    bool WasInputKeyJustPressed(FKey K) const{return Key==K;}
+    bool HasAuthority() const{return true;}
+    Vehicle* GetPawn() const{return Target;}
+    Vehicle* GetViewTarget() const{return Target;}
+};
+struct Pedestrian
+{
+    bool HoldsCar(Vehicle*) const{return true;}
+    bool CanHandOver(int,Controller*) const{return true;}
+};
+template<class T> bool IsValid(T* P){return P!=nullptr;}
+
+struct APosadkaMode
+{
+    bool RightHero=true,bStory=false,bFreeDuo=true,bChapters=true,bMap=false,bGarage=false;
+    int Variant=PosadkaLineup::Torp,Companion=0;
+    PosadkaStarlet::Night Motel;
+    PosadkaChapters::Rehearsal Chapters;
+    PosadkaSmoke::Yard AshYard;
+    PosadkaBeat::Drive BeatRide;
+    struct {PosadkaStory::Phase Mode=PosadkaStory::Phase::Travel;} Story;
+    struct {int Stars=0;} Pursuit;
+    Vehicle Auto;
+    Vehicle* Car=&Auto;
+    Controller Input{Car};
+    Controller* Driver=&Input;
+    Pedestrian Foot,*Walker=nullptr;
+    FString ChapterWarning;
+    explicit APosadkaMode(int Path)
+    {
+        Auto.Pilot=&Companion;
+        auto& B=Chapters.Book;
+        B.Page=28;
+        B.Choice[21]=B.Choice[22]=1;
+        B.Choice[24]=Path==4 ? 3:1;
+        if (Path==3) { B.ShiftHelp=true; B.Choice[25]=B.Choice[26]=3; B.Choice[27]=2; }
+        if (Path==4) B.WestPass=15;
+    }
+    bool CanPassKey() const;
+    bool CanEnterStarlet() const{return Walker || CanPassKey();}
+    bool ChapterRole() const{return RightHero;}
+    void LeaveDawn();
+    bool TickDawn(float Dt);
+    bool Tap(FKey K,int Hz){Input.Key=K;return TickDawn(1.f/Hz);}
+    void SaveChapters(){}
+    void StopDawnSound(){}
+    void DawnSound(PosadkaDawn::Foley::Event){}
+    bool StartStarlet(){return Motel.Trip.Inside();}
+    bool UpdateStarlet(){return true;}
+    void StopStarlet(){Motel={};}
+};
+#include "DawnJourney.inl"
+
+struct APosadkaHud
+{
+    struct Segment {FVector2D A,B;};
+    struct Rect {double X,Y,W,H;};
+    std::vector<FString> Messages;
+    std::vector<Segment> Lines;
+    std::vector<Rect> Boxes;
+    struct Reserved
+    {
+        std::vector<Rect> Areas;
+        void Emplace(FVector2D A,FVector2D B){Areas.push_back({A.X,A.Y,B.X-A.X,B.Y-A.Y});}
+        bool Intersects(FVector2D P,FVector2D Half) const
+        {
+            for (const auto& A:Areas)
+                if (A.X<=P.X+Half.X && A.X+A.W>=P.X-Half.X &&
+                    A.Y<=P.Y+Half.Y && A.Y+A.H>=P.Y-Half.Y) return true;
+            return false;
+        }
+    } Occupied;
+    float W0,H0;
+    explicit APosadkaHud(float Width,float Height):W0(Width),H0(Height){}
+    void Reset(){Messages.clear();Lines.clear();Boxes.clear();}
+    bool Has(const char* Word) const
+    {
+        return std::any_of(Messages.begin(),Messages.end(),[&](auto& S){return S.find(Word)!=S.npos;});
+    }
+    void Point(double X,double Y) const {assert(X>=0. && X<=W0 && Y>=0. && Y<=H0);}
+    void Line(FVector2D A,FVector2D B,FLinearColor C,float Size)
+    {
+        assert(C.RGB && Size>0.f);
+        Point(A.X,A.Y);Point(B.X,B.Y);
+        Lines.push_back({A,B});
+    }
+    void Box(float X,float Y,float W,float H,FLinearColor C)
+    {
+        assert(C.RGB && W>0 && H>0);
+        Point(X,Y);Point(X+W,Y+H);
+        Boxes.push_back({X,Y,W,H});
+    }
+    void Label(const FString& Text,float X,float Y,float Size,FLinearColor C,float Width,bool Center=false)
+    {
+        assert(C.RGB && !Text.empty() && Width>0 && Size>0);
+        const double Left=Center ? X-.5*Width:X;
+        Point(Left,Y-Size*.5);Point(Left+Width,Y+Size*.5);
+        Messages.push_back(Text);
+    }
+    void DawnDirection(const APosadkaMode&,float,float,float);
+    void Paint(const APosadkaMode& M)
+    {
+        Reset();
+        DawnDirection(M,M.ChapterWarning.IsEmpty() ? 145.f:176.f,W0,H0);
+    }
+    // Полные границы roads и poi stock world.json, см. EastSouth.
+    void Map(const APosadkaMode& Mode,float W,float H)
+    {
+        Reset();
+        struct
+        {
+            FVector2D GetSize() const{return {356080.,291230.};}
+            FVector2D GetCenter() const{return {-19200.,-12115.};}
+        } Bounds;
+        Occupied.Areas.clear();
+        const FLinearColor Amber{0xffc672},Cyan{0x7deadd},Ink{0x0b1621};
+#include "DawnMap.inl"
+    }
+};
+#include "DawnHud.inl"
+
+using namespace PosadkaDawn;
+namespace D=PosadkaDawn::Road;
+static bool Near(FVector2D A,FVector2D B)
+{
+    return std::hypot(A.X-B.X,A.Y-B.Y)<.0001;
+}
+
+static void Pin(APosadkaMode& M,APosadkaHud& H)
+{
+    M.bMap=true;
+    H.Map(M,H.W0,H.H0);
+    const auto& V=M.Motel.Trip;
+    assert(H.Messages.size()==1 && H.Messages.front()==V.Address() && H.Lines.size()==1);
+    assert(H.Boxes.size()==2 && H.Boxes[0].W==8.);
+    const auto Goal=D::Target(V.Destination());
+    const double Z=std::min((H.W0-438.)/356080.,(H.H0-192.)/291230.);
+    const FVector2D Expected{(H.W0-314.)*.5+(19200.-Goal.Y*100.)*Z,
+                            (H.H0+8.)*.5+(12115.+Goal.X*100.)*Z};
+    assert(Near(H.Lines[0].A,Expected));
+    assert(Near({H.Boxes[0].X+4.,H.Boxes[0].Y+4.},Expected));
+    for (double DX:{-4.,4.}) for (double DY:{-4.,4.})
+        assert(H.Occupied.Intersects(Expected+FVector2D{DX,DY},{0.,0.}));
+    if (V.Destination()==3)
+    {
+        // world.json, точка «леспром». Номер перекрыл бы метку проходной.
+        const auto Pin=Expected+EastSouth(-51991.313274-Goal.X*100.,28449.199323-Goal.Y*100.)*Z;
+        assert(std::hypot(Pin.X-Expected.X,Pin.Y-Expected.Y)<4.);
+        assert(H.Occupied.Intersects(Pin,{14.,12.}));
+    }
+    M.bMap=false;
+}
+
+static int Bearings(APosadkaMode& M,APosadkaHud& H)
+{
+    auto& Car=*M.Car;
+    const auto& V=M.Motel.Trip;
+    const auto Goal=D::Target(V.Destination());
+    int Angles=0;
+    for (double Yaw:{0.,.72,-1.56,2.9}) for (int I=0;I<8;++I)
+    {
+        const double A=I*std::numbers::pi/4.,X=std::cos(Yaw+A),Y=std::sin(Yaw+A);
+        Car.Location={100.*Goal.X-X*4000.,100.*Goal.Y-Y*4000.,0.};
+        Car.Forward={std::cos(Yaw)*.99,std::sin(Yaw)*.99,.14};
+        H.Paint(M);
+        assert(H.Lines.size()==3 && H.Has(V.Address()) && H.Has("40.0 м") && H.Has("Карта"));
+        const FVector2D Dir{std::sin(A),-std::cos(A)},Wing{-Dir.Y,Dir.X};
+        const FVector2D Origin{459.,M.ChapterWarning.IsEmpty() ? 168.:199.};
+        assert(Near(H.Lines[0].A,Origin-Dir*12.) && Near(H.Lines[0].B,Origin+Dir*14.));
+        for (int J:{1,2})
+        {
+            assert(Near(H.Lines[J].A,H.Lines[0].B));
+            assert(Near(H.Lines[J].B,Origin+Dir*3.+Wing*(J==1 ? -7.:7.)));
+        }
+        ++Angles;
+    }
+    return Angles;
+}
+
+static void Park(APosadkaMode& M,APosadkaHud& H,int Hz)
+{
+    auto& Car=*M.Car;
+    const auto& V=M.Motel.Trip;
+    const auto Goal=D::Target(V.Destination());
+    const auto Was=V.Now;
+    Car.Location={100.*Goal.X+100.*D::Radius+.01,100.*Goal.Y,0.};
+    H.Paint(M);
+    assert(H.Lines.size()==3 && H.Has("Подъедь ближе") && !M.Tap(EKeys::E,Hz) && Was==V.Now);
+    Car.Location.X-=.02;
+    M.Walker=&M.Foot;
+    H.Paint(M);
+    assert(H.Lines.empty() && H.Has("Садись") && !M.Tap(EKeys::E,Hz));
+    M.Walker=nullptr;
+    for (int I=0;I<6;++I)
+    {
+        Car.bGrounded=I!=0;
+        Car.Speed.X=I==1 ? 28.:27.7;
+        Car.Drive.YawRate=I==2 ? -.15:.149;
+        Car.Up.Z=I==3 ? .849:.85;
+        Car.Parked=I==4;
+        M.Input.Target=I==5 ? nullptr:M.Car;
+        H.Paint(M);
+        assert(H.Lines.empty() && H.Has("Остановись") && !M.Tap(EKeys::E,Hz) && Was==V.Now);
+    }
+    M.Input.Target=M.Car;
+    H.Paint(M);
+    assert(H.Lines.empty() && H.Has(Was==Phase::Home ? "Подняться":"Сверить посылку"));
+    assert(M.Tap(EKeys::E,Hz));
+    assert(V.Now==(Was==Phase::Home ? Phase::Knock:Phase::Collect));
+}
+
+static void Run(int Route,int Hz,float W,float H)
+{
+    APosadkaMode M(Route);
+    APosadkaHud Hud(W,H);
+    auto& V=M.Motel.Trip;
+    Hud.Paint(M);
+    assert(Hud.Has("Сверить адреса") && Hud.Lines.empty());
+    M.RightHero=false;
+    Hud.Paint(M);
+    assert(Hud.Has("Утюгу") && !M.Tap(EKeys::E,Hz));
+    M.RightHero=true;
+    M.Variant=0;
+    Hud.Paint(M);
+    assert(Hud.Has("Читырку") && !M.Tap(EKeys::E,Hz));
+    M.Variant=PosadkaLineup::Torp;
+    M.Pursuit.Stars=1;
+    Hud.Paint(M);
+    assert(Hud.Has("погони") && !M.Tap(EKeys::E,Hz));
+    M.Pursuit.Stars=0;
+    M.Car->Overturned=true;
+    Hud.Paint(M);
+    assert(Hud.Has("колёса") && !M.Tap(EKeys::E,Hz));
+    M.Car->Overturned=false;
+    assert(M.Tap(EKeys::E,Hz));
+    Hud.Paint(M);
+    assert(Hud.Has("дальнюю") && Hud.Has("Данку"));
+    assert(Hud.Has("попутки нет")==(Route<=2));
+    assert(Hud.Has("проходной")==(Route==3) && Hud.Has("со сходки")==(Route==4));
+    assert(M.Tap(Route==1 ? EKeys::One:Route==2 ? EKeys::Two:EKeys::Three,Hz));
+    assert(V.Route==Route);
+    if (Hz==120) M.ChapterWarning=FString("Журнал");
+    int Angles=0;
+    for (int Pass=0;Pass<(Route==2 ? 1:2);++Pass)
+    {
+        Pin(M,Hud);
+        Angles+=Bearings(M,Hud);
+        assert(Hud.Has("Журнал")==!M.ChapterWarning.IsEmpty());
+        Park(M,Hud,Hz);
+        Hud.Paint(M);
+        if (V.Now==Phase::Collect)
+        {
+            assert(Hud.Has(V.Hint()) && Hud.Has("Птица") && Hud.Has("Чек") && Hud.Has("Динамик"));
+            const int Seal=Route==1 ? 2:Route==3 ? 1:3;
+            assert(Seal==V.Seal());
+            assert(M.Tap(Seal==1 ? EKeys::Two:EKeys::One,Hz));
+            Hud.Paint(M);
+            assert(Hud.Has("Чужой пакет") && V.Now==Phase::Collect);
+            Pin(M,Hud);
+            assert(M.Tap(Seal==1 ? EKeys::One:Seal==2 ? EKeys::Two:EKeys::Three,Hz));
+            assert(V.Now==Phase::Home && V.Destination()==2);
+        }
+    }
+    assert(V.Now==Phase::Knock && Hud.Has("УТЮГ"));
+    assert(M.Tap(EKeys::BackSpace,Hz) && V.Now==Phase::Home);
+    Pin(M,Hud);
+    assert(M.Tap(EKeys::BackSpace,Hz) && !V.Active());
+    Hud.Map(M,W,H);
+    assert(Hud.Boxes.empty() && Hud.Lines.empty());
+    std::printf("%d,%d,%.0f,%.0f,%d,%d\n",Route,Hz,W,H,Angles,Route==2 ? 1:2);
+}
+
+int main()
+{
+    std::puts("route,hz,width,height,bearings,stops");
+    for (int Hz:{30,60,120}) for (int Route=1;Route<=4;++Route)
+    {
+        Run(Route,Hz,1280,720);
+        Run(Route,Hz,1720,720);
+        Run(Route,Hz,1280,960);
+    }
+}

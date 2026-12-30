@@ -9,3 +9,4 @@ read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     -I"$src" -I"$out" Tests/StarletWorld.cpp -o "$out/StarletWorld"
 "$out/StarletWorld" | tee "$out/starlet-world.csv"
+"$out/StarletWorld" --dawn | tee "$out/dawn-world.csv"

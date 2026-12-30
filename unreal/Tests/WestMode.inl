@@ -255,10 +255,25 @@ void WestRuns(const fs::path& Root)
             Go(K::E);Reach(Bay::Review);Go(K::E);
             assert(!Clinic.Active() && Chapter.Page==28 && N.Story.Lead==Hero::Utyug && N.Walker);
             assert(Chapter.BackDoor()==(Style!=2) && Read()==Chapter.Encode());
-            // Посадка заменена флагом. Откат новости должен точно вернуть
-            // журнал после №24. Захватить тот же выбор теперь через читку.
-            N.Walker=false;
-            Go(K::I);Go(K::BackSpace);
+            // Выехали за лекарством. Внутри одного объекта у ЦРБ, через
+            // «Старлет», ФАП и назад в номер. Маршрут задаём остановками.
+            const auto AfterClinic=Read();
+            Go(K::E);Go(K::Two);N.Walker=false;
+            const auto P=PosadkaDawn::Road::Motel;
+            N.Auto.At={100.*P.X,100.*P.Y,0.};
+            Go(K::E);
+            using Morning=PosadkaDawn::Phase;
+            const auto ReachDawn=[&](Morning Mark)
+            {
+                for (int J=0;J<18*Hz && N.Motel.Trip.Now!=Mark;++J) Go(K::None);
+                assert(N.Motel.Trip.Now==Mark && Chapter.Page==28 && !Clinic.Active());
+            };
+            ReachDawn(Morning::Ask);Go(K::Two);ReachDawn(Morning::Review);Go(K::E);
+            assert(Chapter.Page==29 && !Chapter.DawnEcho && !N.ChapterRole());
+            assert(N.PassKey() && N.Story.Lead==Hero::Tsarev);
+            Go(K::I);Go(K::BackSpace);assert(Read()==AfterClinic && Chapter.Page==28);
+            assert(N.PassKey() && N.Story.Lead==Hero::Utyug);
+            Go(K::BackSpace);
             assert(Chapter.Page==27 && Read()==AtClinic);
             Go(K::BackSpace);
             assert(Chapter.Page==26 && !Chapter.ShiftHelp && Read()==OnDisk);

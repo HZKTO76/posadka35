@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !WestNote.Load(ChapterDisk,Chapters.Book,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !Motel.Trip.Load(ChapterDisk,Chapters.Book,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,8 +57,8 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
-        BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad))));
+    const auto State=Motel.Trip.Save(Chapters.Book,WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
+        BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)))));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -98,6 +98,12 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Утюг один, пока Царёв в больнице. Из старого слота можно передать ему руль.
     // Пока раненый ещё виден на каталке, нельзя посадить его копию за руль.
+    if (Motel.Trip.Active() || (Page==28 && !Chapters.Open))
+    {
+        if (TickDawn(Dt)) return true;
+        // В дороге продолжают работать карта, педали и прохожие.
+        if (Motel.Trip.Active()) return false;
+    }
     if (BillRun.Active() || (Page==27 && !Chapters.Open))
     {
         if (TickBill(Dt)) return true;

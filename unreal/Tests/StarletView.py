@@ -1,4 +1,4 @@
-"""№23–24. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24 и №28. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -17,9 +17,11 @@ def frame(args, t, output, cache=None):
     out = args.out.resolve()
 
     def get(s):
+        if args.dawn:
+            return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not (out/'satchel.p35').exists():
+    if not args.dawn and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -28,6 +30,11 @@ def frame(args, t, output, cache=None):
     transforms = np.array(values[9:end]).reshape(-1, 6)
     actors = np.array(values[end:end+8]).reshape(-1, 4)
     lights = np.array(values[end+8:]).reshape(-1, 7)
+    if args.dawn:
+        names[0] = f'dawn-pack{args.dawn}'
+        indices = [0, 1, 5, 7]
+        names = [names[i] for i in indices]
+        transforms = transforms[indices]
     if cache is None:
         cache = {}
     if not cache:
@@ -96,19 +103,20 @@ if __name__ == '__main__':
     cli.add_argument('data', type=Path)
     cli.add_argument('out', type=Path)
     cli.add_argument('utug', type=Path)
+    cli.add_argument('--dawn', type=int, choices=[1, 2, 3, 4])
     cli.add_argument('--samples', type=int, default=6)
     cli.add_argument('--threads', type=int, default=5)
     cli.add_argument('--width', type=int, default=576)
     cli.add_argument('--times', nargs='+', type=float,
                      default=[.5, 1.9, 2.63, 3.72, 4.9, 6.53, 8.9, 9.69, 10.5, 11.2, 11.8, 13., 13.6, 15.55, 17.6])
     cli.add_argument('--sequence', action='store_true')
-    cli.add_argument('--span', type=int, nargs=2, default=(0, 228))
+    cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*a.span):
-            t = i/12
+        for i in range(*(a.span or (0, 150 if a.dawn else 228))):
+            t = i/(6 if a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

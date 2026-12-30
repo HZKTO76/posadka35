@@ -4,6 +4,7 @@
 #include "PosadkaHero.h"
 #include "PosadkaStarletStage.h"
 #include "PosadkaStarletRoom.h"
+#include "PosadkaDawnParcel.h"
 #include "PosadkaBronze.h"
 #include "PosadkaRiverProps.h"
 #include "Camera/CameraActor.h"
@@ -29,6 +30,7 @@ bool APosadkaMode::StartStarlet()
 {
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
+    if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
     StarletReturn=Driver->GetViewTarget();
     StarletCar=Car;
     StarletRoom=GetWorld()->SpawnActor<AActor>();
@@ -41,7 +43,7 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    Add(S::Room::Desk());
+    Add(Motel.Number==28 ? PosadkaDawn::Parcel::Pack(Motel.Trip.Route):S::Room::Desk());
     Add(S::Room::Bedroom());
     Add(S::Room::Key());
     Add(PosadkaRiver::Props::Satchel(false));
@@ -104,7 +106,7 @@ bool APosadkaMode::UpdateStarlet()
         if (!IsValid(Mesh)) return false;
         const bool Show=S::Visible(Motel,I);
         if (Cut) Mesh->SetVisibility(Show);
-        if (Show && (Cut || I==S::Slider || (I==S::Tag && Motel.Lobby())))
+        if (Show && (Cut || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
             const auto Prop=S::Position(Motel,I);
             Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,0.));
@@ -116,7 +118,7 @@ bool APosadkaMode::UpdateStarlet()
         if (!IsValid(Light)) return false;
         const auto& Spec=S::Lamps[I];
         if (Cut) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Motel.Number==28 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
@@ -147,6 +149,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==28) StopDawnSound();
     // Не трогаем чужой ракурс. При смене пешки под нашей камерой отдать вид новой.
     if (bResume && StarletEye && IsValid(Driver) && Driver->GetViewTarget()==StarletEye && IsValid(Driver->GetPawn()))
     {

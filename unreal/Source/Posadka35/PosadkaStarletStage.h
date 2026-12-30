@@ -2,6 +2,7 @@
 // Перекладка предметов в склейках. Ракурсы используют те же опоры, что и меши.
 #pragma once
 #include "PosadkaStarlet.h"
+#include "PosadkaDawnStage.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaWardPose.h"
@@ -21,6 +22,12 @@ enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torc
 struct Prop {Point P;double Yaw=0.,Pitch=0.;};
 inline Prop Position(const Night& N,int I)
 {
+    if (N.Number==28 && I==Reception) return {{112.,49.,76.02}};
+    if (N.Number==28 && I==Bird)
+    {
+        const double D=N.Trip.Now==PosadkaDawn::Phase::Bird ? 1.-PosadkaDawn::Ease(N.Trip.T/.24):0.;
+        return {{104.,14.,76.+3.8*D},-21.};
+    }
     switch (I)
     {
     case Torch:return {{-8.,-18.,105.02}};
@@ -43,6 +50,8 @@ inline Prop Position(const Night& N,int I)
 }
 inline bool Visible(const Night& N,int I)
 {
+    if (N.Number==28)
+        return I==Suite || I==Reception || I==Memo || (I==Bird && N.Trip.Now>=PosadkaDawn::Phase::Bird);
     const bool Open=N.Number==24 && N.Now!=Step::Bag && N.Now!=Step::Unzip;
     switch (I)
     {
@@ -76,12 +85,14 @@ inline constexpr Lamp Lamps[]={
 };
 inline float Output(const Night& N,int I)
 {
+    if (N.Number==28 && (I==5 || I==6)) return Lamps[I].Flux*(1.38f+.48f*float(Ease(N.Trip.Clock/22.)));
     if (I==1) return Lamps[I].Flux*float(Power(N));
     if (I==7) return N.Now==Step::Wire && N.Held>0. ? Lamps[I].Flux:0.f;
     return Lamps[I].Flux;
 }
 inline Shot Camera(const Night& N)
 {
+    if (N.Number==28) return PosadkaDawn::Camera(N.Trip);
     const double T=N.T;
     switch (N.Now)
     {
@@ -114,6 +125,7 @@ inline Shot Camera(const Night& N)
 inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 {
     const float T=float(N.T);
+    if (N.Number==28) return PosadkaDawn::Face(N.Trip,Friend);
     const bool Talk=N.Now==Step::Bed || N.Now==Step::Guard || N.Now==Step::Word;
     const bool Speaking=Talk && Friend==SpeakingUtug(N) && *Line(N);
     const float S=Speaking ? T-((!Friend && N.Now==Step::Word) ? 2.15f:0.f):0.f;
@@ -143,6 +155,7 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 }
 inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (N.Number==28) return PosadkaDawn::Pose(N.Trip,Friend,Gait,Rig,Bones);
     using PosadkaFace::Beat;
     const auto C=Face(N,Friend);
     const float Clock=float(std::fmod(N.Clock,2512.)),T=float(N.T);
