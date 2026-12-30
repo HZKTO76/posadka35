@@ -18,6 +18,8 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaStarlet.h"
+#include "PosadkaDeliveryRun.h"
+#include "CheckoutReview.h"
 #include "PosadkaBulletin.h"
 #include "PosadkaShiftCues.h"
 #include "PosadkaBillCues.h"
@@ -60,6 +62,11 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaDelivery::Trip Delivery;
+    bool TickDelivery(float Dt);
+    std::vector<PosadkaDelivery::Event> DeliveryCues;
+    void DeliverySound(PosadkaDelivery::Event Cue){DeliveryCues.push_back(Cue);}
+    void StopDeliverySound(){DeliveryCues.clear();}
     PosadkaHome::Drive ReturnRide;
     bool TickHome(float Dt);
     std::vector<PosadkaHome::Event> HomeCues;
@@ -601,6 +608,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "FamiliarMode.inl"
 #include "CheckoutMode.inl"
 #include "HomeMode.inl"
+#include "DeliveryMode.inl"
 
 void CorruptTrip()
 {
@@ -699,6 +707,7 @@ int main(int argc,char** argv)
     FamiliarRuns(Root);
     CheckoutRuns(Root);
     HomeRuns(Root);
+    DeliveryRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})
