@@ -26,6 +26,7 @@
 #include "PosadkaDelightsSound.h"
 #include "PosadkaFairSound.h"
 #include "PosadkaFair.h"
+#include "PosadkaFamiliarMix.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -121,6 +122,10 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    PosadkaFamiliar::Call Familiar;
+    TWeakObjectPtr<UAudioComponent> FamiliarNotice;
+    void FamiliarSound();
+    void StopFamiliarSound();
     PosadkaFair::Trip Fair;
     void FairSound(PosadkaFair::Foley::Event);
     void StopFairSound();
@@ -202,6 +207,55 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckFamiliarAudio()
+{
+    using namespace PosadkaFamiliar;
+    APosadkaMode M;
+    auto& B=M.Chapters.Book;
+    while (B.Page<32) assert(B.Record(1,true));
+    auto& V=M.Familiar;
+    const int Start=Device.Starts;
+    V.Cut(Phase::Listen);
+    M.Mode=NM_DedicatedServer;M.FamiliarSound();M.Mode=0;
+    UGameplayStatics::Paused=true;M.FamiliarSound();UGameplayStatics::Paused=false;
+    assert(!M.MasterRequests && Device.Starts==Start);
+    std::ifstream Song("Content/PosadkaStory/Music/r02.mp3",std::ios::binary);
+    if (Song)
+    {
+        std::vector<uint8> Bytes(M.StoryMaster.Bytes);
+        assert(Song.read(reinterpret_cast<char*>(Bytes.data()),M.StoryMaster.Bytes));
+        assert(Song.peek()==EOF && M.StoryMaster.Load(Bytes.data(),M.StoryMaster.Bytes));
+    }
+    const auto Bare=Receiver(B,nullptr);
+    for (int I=0;I<=int(Phase::Reply);++I)
+    {
+        V.Cut(Phase(I));V.Pick=1;M.FamiliarSound();
+        assert(M.FamiliarNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Signal(V,B,&M.StoryMaster);
+        assert(!Clip.empty() && Device.Wave->Queued==Clip);
+        if (V.Now==Phase::Listen)
+        {
+            assert((Clip!=Bare)==M.StoryMaster.Ready());
+            assert(Clip.size()==4*96000);
+            const auto End=96*(PosadkaSteps::FootMs(3,0)-220);
+            assert(std::all_of(Clip.begin()+End,Clip.end(),[](auto X){return !X;}));
+            B.StepsLate=8;
+            const auto Shifted=Receiver(B,&M.StoryMaster);
+            assert(Shifted!=Clip && std::all_of(Shifted.begin()+End+96*165,Shifted.end(),[](auto X){return !X;}));
+        }
+    }
+    V.Cut(Phase::Decide);
+    const auto Skip=Signal(V,B);
+    V.Relay=true;
+    const auto Answer=Signal(V,B);
+    assert(Answer!=Skip && Skip==Foley::Sound(Foley::Event::Lift));
+    V.First=2;
+    assert(Signal(V,B)!=Answer);
+    assert(M.MasterRequests==1 && Device.Starts==Start+8 && Device.Stops==Device.Starts);
+    M.StopFamiliarSound();M.StopFamiliarSound();
+    assert(!M.FamiliarNotice.IsValid() && !Device.Playing);
+}
 
 void CheckFairAudio()
 {
@@ -845,5 +899,6 @@ int main()
     CheckStepsAudio();
     CheckDelightsAudio();
     CheckFairAudio();
+    CheckFamiliarAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

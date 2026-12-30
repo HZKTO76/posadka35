@@ -3,6 +3,10 @@
 // Здесь проверяем команды рисования. Шрифт и работу Canvas проверяют в UE.
 #include "PosadkaDawnRoad.h"
 #include "PosadkaFair.h"
+#ifdef P35_FAMILIAR_DIRECTIONS
+#include "PosadkaFamiliar.h"
+#include "PosadkaWeather.h"
+#endif
 #include "PosadkaDawnDisplay.h"
 #include "PosadkaDawnCues.h"
 #include "PosadkaStarlet.h"
@@ -84,6 +88,10 @@ struct APosadkaMode
     int Variant=PosadkaLineup::Torp,Companion=0;
     PosadkaStarlet::Night Motel;
     PosadkaFair::Trip Fair;
+#ifdef P35_FAMILIAR_DIRECTIONS
+    PosadkaFamiliar::Call Familiar;
+    PosadkaWeather::Climate Weather;
+#endif
     PosadkaChapters::Rehearsal Chapters;
     PosadkaSmoke::Yard AshYard;
     PosadkaBeat::Drive BeatRide;
@@ -162,6 +170,9 @@ struct APosadkaHud
         assert(C.RGB && W>0 && H>0);
         Point(X,Y);Point(X+W,Y+H);
         Boxes.push_back({X,Y,W,H});
+#ifdef P35_FAMILIAR_DIRECTIONS
+        Trace("box",X,Y,W,H,C.RGB,0,"");
+#endif
     }
     void Label(const FString& Text,float X,float Y,float Size,FLinearColor C,float Width,bool Center=false)
     {
@@ -169,8 +180,12 @@ struct APosadkaHud
         const double Left=Center ? X-.5*Width:X;
         Point(Left,Y-Size*.5);Point(Left+Width,Y+Size*.5);
         Messages.push_back(Text);
+#ifdef P35_FAMILIAR_DIRECTIONS
+        Trace("text",Left,Y,Width,Size,C.RGB,Size,Text.c_str());
+#endif
     }
     void FairDirection(const APosadkaMode&,float);
+    void FamiliarDirection(const APosadkaMode&,float);
     void DawnDirection(const APosadkaMode&,float,float,float);
     void Paint(const APosadkaMode& M)
     {
@@ -195,12 +210,14 @@ struct APosadkaHud
 
 using namespace PosadkaDawn;
 namespace D=PosadkaDawn::Road;
+#ifndef P35_FAMILIAR_DIRECTIONS
 static bool Near(FVector2D A,FVector2D B)
 {
     return std::hypot(A.X-B.X,A.Y-B.Y)<.0001;
 }
+#endif
 
-#ifndef P35_FAIR_DIRECTIONS
+#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;

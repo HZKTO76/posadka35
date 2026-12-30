@@ -40,6 +40,8 @@ FString DuoHint(const APosadkaMode& Mode)
         return TEXT("До встречи у ворот");
     if (Mode.bChapters && Mode.Chapters.Book.Page>=19 && Mode.Chapters.Book.Page<=21)
         return Mode.ChapterRole() ? TEXT("Царёв в больнице"):TEXT("Передай руль Утюгу");
+    if (Mode.bChapters && Mode.Familiar.Active())
+        return Mode.Familiar.Now==PosadkaFamiliar::Phase::Pass ? TEXT("Tab    Передать руль"):TEXT("На связи с мотелем");
     if (Mode.bChapters && Mode.Fair.Pilot && Mode.Fair.Pilot!=(Mode.Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2))
         return TEXT("E    Верни руль водителю рейса");
     if (Mode.bChapters && Mode.Fair.Pilot && (Mode.Fair.Local() || Mode.Fair.Now==PosadkaFair::Phase::Review))
@@ -465,6 +467,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==32) FamiliarDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==31) FairDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==30) DelightsDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==29) StepsDirection(*Mode,Top,W,H);
