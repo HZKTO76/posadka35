@@ -15,7 +15,7 @@ mkdir -p "$out"
     sed -n '/^constexpr float Radius /p; /^constexpr float HalfHeight /p;
         /^static bool WithinReach(/,/^}/p' "$src/PosadkaWalker.cpp"
     echo '}'
-    sed -En '/^bool APosadkaWalker::(HasHero|HoldsCar|ToggleView|Supported|CanHandOver|HandOver|CanReturn|Return)\(/,/^}/p
+    sed -En '/^bool APosadkaWalker::(HasHero|HoldsCar|ToggleView|Supported|CanHandOver|HandOver|ReadyToBoard|CanReturn|Return)\(/,/^}/p
         /^void APosadkaWalker::EndPlay\(/,/^}/p' "$src/PosadkaWalker.cpp"
     sed -En '/^bool APosadkaMode::(CanBoard|TryReturn)\(/,/^}/p' "$src/PosadkaMode.cpp"
     sed '/^#include/d' "$src/PosadkaDuo.cpp"

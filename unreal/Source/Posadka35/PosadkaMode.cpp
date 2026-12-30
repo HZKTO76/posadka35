@@ -1639,7 +1639,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
-    if (bGarage || bMap) Talk.StopTalking();
+    if (bGarage || bMap) { Talk.StopTalking(); StreetTalk.StopTalking(); }
     UpdateGauges();
     if (bGarage && Shop.Dialog.Active())
     {
@@ -1695,6 +1695,13 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     if (!bBrake && Press(EKeys::M)) bMap = !bMap;
+    if (!bMap && !bBrake && IsValid(Walker) && IsValid(Companion) && Press(EKeys::Q) &&
+        Walker->GetDistanceTo(Companion)<=PosadkaFollow::CallRange &&
+        !Press(EKeys::F) && !Press(EKeys::Tab) && !Press(EKeys::R) && !Press(EKeys::PageDown))
+    {
+        Companion->CallPartner();
+        if (!Companion->Follows()) StreetTalk.StopTalking();
+    }
     if (!bMap && !bBrake && Press(EKeys::F))
     {
         if (Walker) TryReturn(false);
@@ -1742,13 +1749,13 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 
 bool APosadkaMode::CanBoard() const
 {
-    return IsValid(Walker) && Walker->CanReturn(Car) && (!IsValid(Companion) || Companion->CanReturn(Car));
+    return IsValid(Walker) && Walker->CanReturn(Car) && (!IsValid(Companion) || Companion->ReadyToBoard(Car));
 }
 
 bool APosadkaMode::TryReturn(bool bForce)
 {
     if (!Walker) return true;
-    if (!bForce && IsValid(Companion) && !Companion->CanReturn(Car)) return false;
+    if (!bForce && IsValid(Companion) && !Companion->ReadyToBoard(Car)) return false;
     if (!Walker->Return(Car, Driver, bForce)) return false;
     if (IsValid(Companion)) Companion->Destroy();
     Companion=nullptr;

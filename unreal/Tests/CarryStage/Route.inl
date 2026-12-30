@@ -1,10 +1,10 @@
 // Minimal engine surfaces used by TickStory through the shop checkpoint.
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
-#include "PosadkaHandoff.h"
+#include "PosadkaWalkTalk.h"
 #include <utility>
 
-namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F }; }
+namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F,Q }; }
 using FKey=EKeys::Key;
 namespace PosadkaLineup { constexpr int Torp=1; }
 template<class T> bool IsValid(T* ptr){return ptr!=nullptr;}
@@ -23,6 +23,8 @@ struct Stationary: APosadkaCar
     struct Tyres{bool Overturned=false;};
     Speed GetVelocity()const{return {speed};}
     Tyres TyreState()const{return {};}
+    bool Follows() const {return false;}
+    double GetDistanceTo(Stationary*) const {return 0.;}
     bool HandOver(Stationary*,Keys*){return false;}
 };
 struct APosadkaMode
@@ -30,6 +32,7 @@ struct APosadkaMode
     PosadkaStory::Campaign Story;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
+    PosadkaStory::WalkTalk StreetTalk;
     Stationary vehicle;
     Keys controller;
     Stationary *Car=&vehicle,*Walker=nullptr,*Companion=nullptr;

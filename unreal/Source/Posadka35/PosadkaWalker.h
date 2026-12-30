@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "PosadkaFollow.h"
 #include "PosadkaWalker.generated.h"
 
 class APosadkaCar;
@@ -23,9 +24,18 @@ public:
     bool CanHandOver(const APosadkaWalker* Other,const APlayerController* PC) const;
     bool HandOver(APosadkaWalker* Other,APlayerController* PC);
     bool CanReturn(const APosadkaCar* Car) const;
+    bool ReadyToBoard(const APosadkaCar* Car) const;
     bool Return(APosadkaCar* Car, APlayerController* PC, bool bForce = false);
     bool ThirdPerson() const { return bThirdPerson; }
     bool HasHero() const;
+    void CallPartner()
+    {
+        if (!bWaiting || GetController()) return;
+        Route.Toggle();
+        if (!Route.Following()) ConsumeMovementInputVector();
+    }
+    bool Follows() const { return bWaiting && Route.Following(); }
+    bool PathBlocked() const { return bWaiting && Route.WaitingForPath(); }
     bool ToggleView();
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
@@ -38,7 +48,9 @@ private:
     UPROPERTY(VisibleAnywhere) UCameraComponent* Eyes;
     UPROPERTY(VisibleAnywhere) UPosadkaHero* Hero;
     UPROPERTY(Transient) UBoxComponent* ParkedCollision = nullptr;
-    void Watch(APosadkaWalker* Target) { Partner=Target; }
+    PosadkaFollow::Trail Route;
+    void GuideCompanion(float Dt,APosadkaWalker* Leader);
+    void Watch(APosadkaWalker* Target) { Partner=Target; Route.Reset(); }
     TWeakObjectPtr<APosadkaWalker> Partner;
     bool Supported() const;
     bool bFreshExit = true;

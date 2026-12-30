@@ -274,6 +274,9 @@ bool APosadkaWalker::HandOver(APosadkaWalker* Other,APlayerController* PC)
     StopJumping();
     ConsumeMovementInputVector();
     GetCharacterMovement()->StopMovementImmediately();
+    Other->ConsumeMovementInputVector();
+    Other->GetCharacterMovement()->StopMovementImmediately();
+    Other->GetCharacterMovement()->bRunPhysicsWithNoController=false;
     Other->ParkedCollision=ParkedCollision;
     ParkedCollision=nullptr;
     bWaiting=true;
@@ -304,6 +307,12 @@ bool APosadkaWalker::Supported() const
     return GetWorld()->LineTraceSingleByChannel(Floor,Start,End,ECC_Pawn,Support) &&
         !Floor.bStartPenetrating && Floor.ImpactNormal.Z>=.75 &&
         Start.Z-Floor.ImpactPoint.Z>=PosadkaWalk::HalfHeight-12.;
+}
+
+bool APosadkaWalker::ReadyToBoard(const APosadkaCar* Car) const
+{
+    return GetVelocity().SizeSquared()<FMath::Square(100./3.6) &&
+        !GetCharacterMovement()->IsFalling() && CanReturn(Car);
 }
 
 bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
@@ -350,8 +359,16 @@ void APosadkaWalker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     bFreshExit=false;
+    const auto* MotionComponent=GetCharacterMovement();
+    const float Gap=MotionComponent->IsMovingOnGround() && MotionComponent->CurrentFloor.IsWalkableFloor()
+        ? MotionComponent->CurrentFloor.GetDistanceToFloor() : 0.f;
     if (bWaiting)
     {
+        GuideCompanion(DeltaSeconds,Partner.Get());
+        const FVector VelocityNow=GetVelocity();
+        const double Heading=GetActorRotation().Yaw;
+        const double Facing=PosadkaWalk::BodyYaw(Heading,VelocityNow,DeltaSeconds);
+        if (Heading!=Facing) SetActorRotation(FRotator(0,Facing,0));
         FVector Focus=FVector::ZeroVector;
         if (auto* Target=Partner.Get())
         {
@@ -365,7 +382,8 @@ void APosadkaWalker::Tick(float DeltaSeconds)
                     Focus=GetActorTransform().InverseTransformVectorNoScale(There-Here);
             }
         }
-        Hero->Advance(DeltaSeconds,0,0,false,Focus);
+        Hero->Advance(DeltaSeconds,float(VelocityNow.Size2D()),float(VelocityNow.Z),
+            MotionComponent->IsFalling(),Focus,Gap);
         return;
     }
     APlayerController* PC = Cast<APlayerController>(GetController());
@@ -386,7 +404,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     }
     // Не замораживаем фазу походки скрытого героя в виде от первого лица.
     const FVector Motion=GetVelocity();
-    Hero->Advance(DeltaSeconds,float(Motion.Size2D()),float(Motion.Z),GetCharacterMovement()->IsFalling());
+    Hero->Advance(DeltaSeconds,float(Motion.Size2D()),float(Motion.Z),MotionComponent->IsFalling(),FVector::ZeroVector,Gap);
     float DX = 0, DY = 0;
     PC->GetInputMouseDelta(DX, DY);
     FRotator View = PC->GetControlRotation();

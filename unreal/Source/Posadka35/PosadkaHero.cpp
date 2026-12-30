@@ -6,6 +6,7 @@
 #include "PosadkaUtug.h"
 #include "PosadkaGait.h"
 #include "PosadkaDuoPose.h"
+#include "PosadkaFooting.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -76,7 +77,7 @@ struct FPosadkaHeroPose
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
-    float LastVertical=0;
+    float LastVertical=0,FloorGapCm=0;
     bool bSeated=false;
     int32 Layers=PosadkaRig::Glasses;
 };
@@ -178,7 +179,8 @@ bool UPosadkaHero::SetPartner(bool bEnabled)
     return IsValid(Skin) && IsValid(Head) && RebuildAvatar(bEnabled);
 }
 
-void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus)
+void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus,
+                           float FloorGapCm)
 {
     if (!Ready()) return;
     const float Dt=FMath::Clamp(DeltaSeconds,0.f,.1f);
@@ -188,6 +190,7 @@ void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,boo
     S.Run=FMath::SmoothStep(220.f,400.f,SpeedCm);
     S.Air=FMath::FInterpConstantTo(S.Air,bAirborne?1.f:0.f,Dt,12.f);
     S.Phase=FMath::Fmod(S.Phase+Dt*SpeedCm/PosadkaGait::Library::StrideCm(S.Run),1.f);
+    S.FloorGapCm=FloorGapCm;
     S.Duo.Advance(Dt,bPartner,float(Focus.X),float(Focus.Y),float(Focus.Z));
     if (IsVisible()) UpdatePose(VerticalCm,2.f,false);
 }
@@ -221,6 +224,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
         S.Dynamic[0].Send(Skin,0,Sections[PosadkaRig::Body],Matrices,0,bCreate);
