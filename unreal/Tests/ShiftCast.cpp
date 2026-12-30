@@ -67,7 +67,7 @@ int main(int argc,char** argv)
     Actor A;
     Load(A.Gait,fs::path(argv[1])/"runtime/hero.gait");
     Load(A.Friend,fs::path(argv[2])/"runtime/utug.rig");
-    assert(PosadkaUtug::IsWitness(A.Friend));
+    assert(PosadkaUtug::IsWitness(A.Friend) && PosadkaOral::Fit(A.Friend,true));
     if (argc==5)
     {
         const auto N=At(std::atoi(argv[4]));
