@@ -30,6 +30,16 @@ int main(int argc,char** argv)
         Time=2.f+Frame/20.f;
         Cue=PosadkaFace::Recording(Utug,true,Time);
     }
+    else if (Name=="garage")
+    {
+        PosadkaReunion::Situation S;
+        S.Clear=S.Utug=S.Night=S.ByCar=true;
+        S.Near=PosadkaReunion::Place::Garage;
+        S.Gap=232.;
+        auto Shot=PosadkaReunion::Choose(S,2);
+        if (!(std::cin>>Shot.Seconds) || Shot.Seconds<0 || Shot.Seconds>=6) return 2;
+        Cue=PosadkaFace::Exchange(Shot,Utug,Utug);
+    }
     else if (Name=="smile") Cue={.7f,0,.24f,.1f};
     else if (Name=="concern") Cue={0,.92f,-.68f,.15f};
     else if (Name=="line") Cue={.03f,.08f,.22f,.03f,.6f,.36f};

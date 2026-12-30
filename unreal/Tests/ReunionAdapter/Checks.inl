@@ -21,9 +21,34 @@ int main()
         const auto& Shot=M.Reunion.Now();
         assert(Shot.Pair && Shot.SpeakerUtug() && Shot.Beat==2);
         assert((std::string_view(Shot.Words()).find("уронили")!=std::string_view::npos)==Garage);
-        for (int I=0;I<3*Hz;++I) M.TickReunion(1.f/Hz,false);
+        for (int I=0;I<3*Hz;++I)
+        {
+            M.TickReunion(1.f/Hz,false);
+            if (Garage)
+            {
+                const auto& Lead=M.B.Hero->Pose->Line;
+                const auto& Friend=M.A.Hero->Pose->Line;
+                assert(!Lead.Smile && !Friend.Smile && !Friend.Jaw);
+                if (I+1==Hz) assert(Lead.Brow>.6f && Friend.Brow<-.3f);
+                if (I+1==5*Hz/2) assert(Lead.Brow<-.3f && Friend.Tension>.4f);
+            }
+        }
         assert(Shot.Active() && !Shot.SpeakerUtug());
         assert((std::string_view(Shot.Words()).find("Ниже")!=std::string_view::npos)==Garage);
+        assert(Shot.DroppedCar==Garage);
+        if (Garage)
+        {
+            for (int I=0;I<3*Hz;++I)
+            {
+                M.TickReunion(1.f/Hz,false);
+                const auto& Lead=M.B.Hero->Pose->Line;
+                const auto& Friend=M.A.Hero->Pose->Line;
+                assert(!Lead.Jaw);
+                if (I+1==Hz) assert(!Lead.Smile && Friend.Smile>.2f);
+                if (I+1==2*Hz) assert(Lead.Smile>.7f && Friend.Smile>.45f);
+                if (I+1==3*Hz) assert(Lead==PosadkaFace::Cue{} && Friend==PosadkaFace::Cue{});
+            }
+        }
     }
     CheckGaze();
     int Cases=0;

@@ -21,6 +21,8 @@ WIDTH, HEIGHT = 324, 396
 
 def sheet(out, role, poses, impact):
     hero = 'Утюг' if role == 'utug' else 'Царёв'
+    if 'worry' in poses:
+        hero += '   /   Ночью у гаража'
     if impact:
         hero += '   /   ' + ('Пассажир' if role == 'utug' else 'Водитель') + '   /   Реакция на удар'
     ff = ['ffmpeg', '-y', '-v', 'error']
@@ -50,6 +52,11 @@ def render(args):
     info = dict(blender=bpy.app.version_string, rig=digest(rig), eye=eye, target=aim_at, lens=mm,
                 studio=STUDIO, samples=args.samples, seed=160, width=WIDTH, height=HEIGHT, poses={}, maps={})
     poses, reaction = POSES, {}
+    if args.garage_previous:
+        poses = {'before': 'До   /   1,1 с', 'ask': 'После   /   1,1 с', 'worry': 'Пауза   /   2,8 с',
+                 'reply': 'Ответ   /   4,9 с', 'rest': 'Покой   /   5,99 с'}
+        info['previous'] = digest(args.garage_previous)
+        info['times'] = dict(zip(poses, (1.1, 1.1, 2.8, 4.9, 5.99)))
     if args.take:
         poses = {f'{i:03d}': i for i in range(100)}
         info['gait'] = digest(args.take)
@@ -101,10 +108,16 @@ def render(args):
             previous = key == 'before' and args.previous
             exe = args.previous if previous else args.frame
             expression = 'impact' if reaction else ('neutral' if previous else key)
+            if args.garage_previous:
+                exe = args.garage_previous if key == 'before' else args.frame
+                expression = 'garage'
             cmd = [exe.resolve(), rig, args.role, 'take' if args.take else expression, pose]
             if args.take:
                 cmd.append(args.take)
-            result = subprocess.check_output(cmd, text=True, input=key if args.take else reaction.get(key))
+            arg = key if args.take else reaction.get(key)
+            if args.garage_previous:
+                arg = str(info['times'][key])
+            result = subprocess.check_output(cmd, text=True, input=arg)
             hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
             assert 'Glasses' not in bpy.data.objects
             dest = out/(key+'.png')
@@ -146,6 +159,7 @@ if __name__ == '__main__':
     parser.add_argument('--role', choices=('utug', 'hero'), default='utug')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--previous', type=Path)
+    mode.add_argument('--garage-previous', type=Path, help='Same garage line with the previous facial timing')
     mode.add_argument('--take', type=Path, help='hero.gait for the studio performance of On The Bet')
     mode.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')
     parser.add_argument('--samples', type=int, default=12)
