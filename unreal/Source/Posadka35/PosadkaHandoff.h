@@ -104,6 +104,7 @@ class HandoffTalk
     Stop Place=Stop::Start;
     Hero Listener=Hero::Tsarev;
     bool Original=false;
+    Job HeardMix=Job::Missed,HeardKeys=Job::Missed;
     bool Played=false;
     bool Shooting=false,Retry=false,Braked=false,Early=false,Print=false;
 public:
@@ -117,6 +118,15 @@ public:
             Retry=C.SecondPass;
             Braked=C.Brake.Progress()==1.;
             Early=C.Brake.Early();
+        }
+        // Поручение не меняет точку маршрута. На выходе из воспоминания
+        // игрок может передать ключ сразу, без промежуточного тика пути.
+        if (HeardMix!=C.Mix || HeardKeys!=C.Keys)
+        {
+            HeardMix=C.Mix;
+            HeardKeys=C.Keys;
+            Played=false;
+            Lines={};
         }
         if (Reply && !Passed)
         {
