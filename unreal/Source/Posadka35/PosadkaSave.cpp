@@ -341,19 +341,20 @@ void APosadkaMode::SaveFilms()
 
 namespace
 {
-FString StoryPath()
+FString StoryPath(bool Free)
 {
+    if (Free) return FPaths::ProjectSavedDir()/TEXT("SaveGames/FreeRoam.p35save");
     return FPaths::ProjectSavedDir()/TEXT("SaveGames/Story.p35save");
 }
 
-bool StorySaveEnabled()
+bool StorySaveEnabled(bool Free)
 {
-    return FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")) &&
+    return Free!=FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory")) &&
           !FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal")) &&
           !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"));
 }
 
-bool ReadStoryPair(const FString& Path,PosadkaStory::Campaign& Campaign,bool& Primary)
+bool ReadStoryPair(const FString& Path,PosadkaStory::Campaign& Campaign,bool& Primary,bool Free)
 {
     auto& Files=IFileManager::Get();
     Primary=false;
@@ -379,6 +380,7 @@ bool ReadStoryPair(const FString& Path,PosadkaStory::Campaign& Campaign,bool& Pr
         TArray<uint8> Bytes;
         if (!FFileHelper::LoadFileToArray(Bytes,*Candidate) || Bytes.Num()!=Size) return false;
         if (!Campaign.Decode(Bytes.GetData(),Bytes.Num())) continue;
+        if (Free && Campaign.Place!=PosadkaStory::Stop::Start) return false;
         Primary=!Backup;
         return true;
     }
@@ -388,20 +390,22 @@ bool ReadStoryPair(const FString& Path,PosadkaStory::Campaign& Campaign,bool& Pr
 
 bool APosadkaMode::ReadStory()
 {
-    if (!StorySaveEnabled() || !ReadStoryPair(StoryPath(),Story,bStoryPrimary)) return false;
+    PosadkaStory::Campaign Loaded;
+    if (!StorySaveEnabled(bFreeDuo) || !ReadStoryPair(StoryPath(bFreeDuo),Loaded,bStoryPrimary,bFreeDuo)) return false;
+    Story=Loaded;
     StoryDisk=Story.Encode();
     return true;
 }
 
 bool APosadkaMode::SaveStory()
 {
-    if (!StorySaveEnabled()) return false;
-    const FString Path=StoryPath();
+    if (!StorySaveEnabled(bFreeDuo) || (bFreeDuo && Story.Place!=PosadkaStory::Stop::Start)) return false;
+    const FString Path=StoryPath(bFreeDuo);
     // Перед ротацией проверяем, что основной файл по-прежнему пригоден
     // для копирования. После восстановления из .bak сохраняем копию.
     PosadkaStory::Campaign Checkpoint;
     bool Primary=false;
-    if (!ReadStoryPair(Path,Checkpoint,Primary) || Primary!=bStoryPrimary || Checkpoint.Encode()!=StoryDisk)
+    if (!ReadStoryPair(Path,Checkpoint,Primary,bFreeDuo) || Primary!=bStoryPrimary || Checkpoint.Encode()!=StoryDisk)
         return false;
     const auto Bytes=Story.Encode();
     if (!WriteProfile(Path,std::string(reinterpret_cast<const char*>(Bytes.data()),Bytes.size()),8,bStoryPrimary))

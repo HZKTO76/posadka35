@@ -163,7 +163,7 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
     if (Hero->IsVisible() != bShow) Hero->SetVisibility(bShow, true);
 }
 
-APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger)
+APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger,bool bUtug)
 {
     if (Passenger && *Passenger) return nullptr;
     if (!IsValid(Car) || !IsValid(PC) || PC->GetPawn() != Car || !PC->HasAuthority() ||
@@ -177,6 +177,11 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
     APosadkaWalker* Walker = Car->GetWorld()->SpawnActor<APosadkaWalker>(Location, Facing, Spawn);
     if (!Walker) return nullptr;
+    if ((Passenger || bUtug) && !Walker->Hero->SetPartner(bUtug))
+    {
+        Walker->Destroy();
+        return nullptr;
+    }
 
     // Первый уже занимает капсулу. Повторный поиск учитывает её, ограды
     // и свободную опору с пассажирской стороны. В тесном дворе выходим по одному.
@@ -186,10 +191,11 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
         Other=Car->GetWorld()->SpawnActor<APosadkaWalker>(Location,Facing,Spawn);
         if (Other)
         {
-            if (!Other->HasHero()) { Other->Destroy(); Other=nullptr; }
+            if (!Other->Hero->SetPartner(!bUtug)) { Other->Destroy(); Other=nullptr; }
             else
             {
                 Other->bWaiting=true;
+                Other->Watch(Walker);
                 Other->Hero->SetVisibility(true,true);
             }
         }
@@ -212,6 +218,8 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
     Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Box->RegisterComponent();
 
+    const FRotator OldView=PC->GetControlRotation();
+    AActor* const OldTarget=PC->GetViewTarget();
     Car->SetParked(true);
     PC->Possess(Walker);
     if (PC->GetPawn() != Walker)
@@ -220,6 +228,8 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
         Walker->Destroy();
         Car->SetParked(false);
         if (PC->GetPawn() != Car) PC->Possess(Car);
+        PC->SetControlRotation(OldView);
+        if (IsValid(OldTarget)) PC->SetViewTarget(OldTarget);
         return nullptr;
     }
     PC->SetControlRotation(Facing);
@@ -228,15 +238,31 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
     return Walker;
 }
 
-// Вызывается после проверки доступности обеих дверей. Оба персонажа
-// сохраняют позицию и анимацию. Бокс машины принадлежит только водителю.
+bool APosadkaWalker::HoldsCar(const APosadkaCar* Car) const
+{
+    return IsValid(ParkedCollision) && ParkedCollision->GetOwner()==Car;
+}
+
+// Обе капсулы уже существуют в мире. Для передачи ключа на улице
+// требуется опора и покой, но подходить к двери нужно только для посадки.
+bool APosadkaWalker::CanHandOver(const APosadkaWalker* Other,const APlayerController* PC) const
+{
+    return IsValid(PC) && PC->HasAuthority() && PC->GetPawn()==this && PC->GetViewTarget()==this &&
+        !bWaiting && IsValid(Other) && Other!=this && !Other->GetController() && Other->bWaiting &&
+        IsValid(ParkedCollision) && !Other->ParkedCollision && HasHero() && Other->HasHero() &&
+        GetVelocity().SizeSquared()<FMath::Square(100./3.6) &&
+        Other->GetVelocity().SizeSquared()<FMath::Square(100./3.6) &&
+        FVector::DistSquared(GetActorLocation(),Other->GetActorLocation())<=3000.*3000. &&
+        Supported() && Other->Supported();
+}
+
 bool APosadkaWalker::HandOver(APosadkaWalker* Other,APlayerController* PC)
 {
-    if (!IsValid(PC) || !PC->HasAuthority() || PC->GetPawn()!=this || !IsValid(Other) ||
-        Other==this || Other->GetController() || !Other->bWaiting || !IsValid(ParkedCollision) ||
-        Other->ParkedCollision || !Other->HasHero() || !HasHero()) return false;
+    if (!CanHandOver(Other,PC)) return false;
     const FRotator OldView=PC->GetControlRotation();
-    const FRotator Heading(0,Other->GetActorRotation().Yaw,0);
+    // От плеча сохраняем азимут обзора. От первого лица смотрим туда,
+    // куда повёрнут новый герой, не разворачивая его тело на месте.
+    const FRotator Heading(OldView.Pitch,bThirdPerson ? OldView.Yaw : Other->GetActorRotation().Yaw,0);
     PC->Possess(Other);
     if (PC->GetPawn()!=Other)
     {
@@ -252,30 +278,37 @@ bool APosadkaWalker::HandOver(APosadkaWalker* Other,APlayerController* PC)
     ParkedCollision=nullptr;
     bWaiting=true;
     Other->bWaiting=false;
+    Watch(Other);
+    Other->Watch(nullptr);
     Hero->SetVisibility(true,true);
     if (Other->bThirdPerson!=bThirdPerson) Other->ToggleView();
+    Other->Zoom=Zoom;
+    Other->ZoomTarget=ZoomTarget;
+    Other->ArmFraction=ArmFraction;
     Other->Hero->SetVisibility(bThirdPerson,true);
     PC->SetControlRotation(Heading);
     PC->SetViewTarget(Other);
     return true;
 }
 
+bool APosadkaWalker::Supported() const
+{
+    // У ожидающего нет контроллера, а в кадре выхода Movement ещё не
+    // обновил контакт. В обоих случаях проверяем реальную опору у ног.
+    if (!bWaiting && !bFreshExit) return GetCharacterMovement()->IsMovingOnGround();
+    FHitResult Floor;
+    FCollisionQueryParams Support(SCENE_QUERY_STAT(PosadkaCompanionFloor),false,this);
+    if (IsValid(ParkedCollision)) Support.AddIgnoredActor(ParkedCollision->GetOwner());
+    const FVector Start=GetActorLocation();
+    const FVector End=Start-FVector(0,0,PosadkaWalk::HalfHeight+8.);
+    return GetWorld()->LineTraceSingleByChannel(Floor,Start,End,ECC_Pawn,Support) &&
+        !Floor.bStartPenetrating && Floor.ImpactNormal.Z>=.75 &&
+        Start.Z-Floor.ImpactPoint.Z>=PosadkaWalk::HalfHeight-12.;
+}
+
 bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
 {
-    if (!IsValid(Car) || !Car->IsParked()) return false;
-    // Без контроллера MovementMode не гарантирует актуального контакта
-    // с полом. Перед передачей проверяем опору у ног ожидающего героя.
-    if (bWaiting)
-    {
-        FHitResult Floor;
-        FCollisionQueryParams Support(SCENE_QUERY_STAT(PosadkaCompanionFloor),false,this);
-        Support.AddIgnoredActor(Car);
-        const FVector Start=GetActorLocation();
-        const FVector End=Start-FVector(0,0,PosadkaWalk::HalfHeight+8.);
-        if (!GetWorld()->LineTraceSingleByChannel(Floor,Start,End,ECC_Pawn,Support) ||
-            Floor.bStartPenetrating || Floor.ImpactNormal.Z<.75) return false;
-    }
-    else if (!GetCharacterMovement()->IsMovingOnGround()) return false;
+    if (!IsValid(Car) || !Car->IsParked() || !Supported()) return false;
     const FVector Local = Car->GetActorTransform().InverseTransformPosition(GetActorLocation());
     if (!PosadkaWalk::WithinReach(Local.X, Local.Y, Local.Z, Car->VersionIndex())) return false;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaEnter), false, this);
@@ -287,12 +320,15 @@ bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
 bool APosadkaWalker::Return(APosadkaCar* Car, APlayerController* PC, bool bForce)
 {
     if (!IsValid(PC) || !IsValid(Car) || PC->GetPawn() != this || !PC->HasAuthority() ||
-        !IsValid(ParkedCollision) || ParkedCollision->GetOwner() != Car || (!bForce && !CanReturn(Car)))
+        !HoldsCar(Car) || (!bForce && !CanReturn(Car)))
         return false;
+    const FRotator OldView=PC->GetControlRotation();
     PC->Possess(Car);
     if (PC->GetPawn() != Car)
     {
         if (PC->GetPawn() != this) PC->Possess(this);
+        PC->SetControlRotation(OldView);
+        PC->SetViewTarget(this);
         return false;
     }
     if (bThirdPerson) ToggleView();
@@ -313,9 +349,23 @@ void APosadkaWalker::EndPlay(const EEndPlayReason::Type Reason)
 void APosadkaWalker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    bFreshExit=false;
     if (bWaiting)
     {
-        Hero->Advance(DeltaSeconds,0,0,false);
+        FVector Focus=FVector::ZeroVector;
+        if (auto* Target=Partner.Get())
+        {
+            const FVector Here=GetActorLocation(),There=Target->GetActorLocation();
+            if (FVector::DistSquared(Here,There)<600.*600.)
+            {
+                const FVector Eye(0,0,73);
+                FCollisionQueryParams Sight(SCENE_QUERY_STAT(PosadkaPartnerSight),false,this);
+                Sight.AddIgnoredActor(Target);
+                if (!GetWorld()->LineTraceTestByChannel(Here+Eye,There+Eye,ECC_Visibility,Sight))
+                    Focus=GetActorTransform().InverseTransformVectorNoScale(There-Here);
+            }
+        }
+        Hero->Advance(DeltaSeconds,0,0,false,Focus);
         return;
     }
     APlayerController* PC = Cast<APlayerController>(GetController());
@@ -333,8 +383,10 @@ void APosadkaWalker::Tick(float DeltaSeconds)
         const double Yaw = GetActorRotation().Yaw;
         const double Turned = PosadkaWalk::BodyYaw(Yaw, V, DeltaSeconds);
         if (Turned != Yaw) SetActorRotation(FRotator(0,Turned,0));
-        Hero->Advance(DeltaSeconds, float(V.Size2D()), float(V.Z), GetCharacterMovement()->IsFalling());
     }
+    // Не замораживаем фазу походки скрытого героя в виде от первого лица.
+    const FVector Motion=GetVelocity();
+    Hero->Advance(DeltaSeconds,float(Motion.Size2D()),float(Motion.Z),GetCharacterMovement()->IsFalling());
     float DX = 0, DY = 0;
     PC->GetInputMouseDelta(DX, DY);
     FRotator View = PC->GetControlRotation();

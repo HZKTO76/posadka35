@@ -39,22 +39,7 @@ void APosadkaMode::BeginStory()
         Error=TEXT("В карте Харовска нет точки маршрута «Два ключа»");
         return;
     }
-    if (!bStoryRehearsal && !ReadStory())
-    {
-        bStoryRehearsal=true;
-        StoryWarning=TEXT("Сохранение недоступно. Игра без записи.");
-    }
-    StoryCast();
-}
-
-void APosadkaMode::StoryCast()
-{
-    const bool bOther=Story.Lead==PosadkaStory::Hero::Utyug;
-    Car->Pilot->SetPartner(bOther);
-    if (IsValid(Walker))
-        if (auto* OnFoot=Walker->FindComponentByClass<UPosadkaHero>()) OnFoot->SetPartner(bOther);
-    if (IsValid(Companion))
-        if (auto* Waiting=Companion->FindComponentByClass<UPosadkaHero>()) Waiting->SetPartner(!bOther);
+    RestoreLead();
 }
 
 FString APosadkaMode::StoryPoint() const
@@ -132,6 +117,7 @@ bool APosadkaMode::CanRecallWedding() const
 
 bool APosadkaMode::StartKros()
 {
+    Talk.StopTalking();
     bKrosObstructed=false;
     Kros=GetWorld()->SpawnActor<APosadkaKros>();
     if (!Kros || !Kros->Start(Car,Driver))
@@ -175,6 +161,7 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bReset=Press(EKeys::PageDown) || (!IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
+    if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
     if (bKrosPending)
     {
         bKrosPending=false;
@@ -214,26 +201,15 @@ bool APosadkaMode::TickStory(float Dt)
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
-    const bool bSwap=Press(EKeys::Tab) && Story.Transfer(In.SpeedKmh,
-        !Walker || (IsValid(Companion) && CanBoard()),bClear,[this]()
-        {
-            if (!Walker) return true;
-            if (!Walker->HandOver(Companion,Driver)) return false;
-            Swap(Walker,Companion);
-            return true;
-        });
-    if (bSwap) StoryCast();
+    const bool bSwap=Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
     // В движении пробел остаётся реальным ручником. Успех требует
     // фактической остановки по всем компонентам скорости.
     // Тот же предел накопления, что у физики машины после паузы редактора.
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
     const bool bCheckpoint=bSwap || (!Walker && Story.Advance(Step,In));
-    if (bCheckpoint && !bStoryRehearsal && !SaveStory())
-    {
-        bStoryRehearsal=true;
-        StoryWarning=TEXT("Запись не удалась. Дальше без сохранения.");
-    }
+    if (bCheckpoint) RecordLead();
+    Talk.Tick(Story,Step,!Walker && !In.Skip && !Press(EKeys::F),bSwap);
     if (!Story.Framed())
     {
         EndStoryShot();
@@ -299,7 +275,7 @@ bool APosadkaMode::CheckStoryPair()
 {
     Walker=APosadkaWalker::Leave(Car,Driver,&Companion);
     if (!Walker || !Companion || Walker==Companion || !Companion->HasHero()) return false;
-    StoryCast();
+    TGuardValue<bool> EnableStory(bStory,true);
     const auto CastReady=[this](bool bUtug) {
         if ((Story.Lead==PosadkaStory::Hero::Utyug)!=bUtug) return false;
         auto* Active=Walker->FindComponentByClass<UPosadkaHero>();
@@ -314,10 +290,7 @@ bool APosadkaMode::CheckStoryPair()
     if (FVector::Dist(A,B)<66. || !Walker->ToggleView()) return false;
     for (int I=0;I<2;++I)
     {
-        if (!Walker->HandOver(Companion,Driver)) return false;
-        Swap(Walker,Companion);
-        if (!Story.Swap(0.,true,true)) return false;
-        StoryCast();
+        if (!PassKey()) return false;
         if (!CastReady(I==0) || Driver->GetPawn()!=Walker || Companion->GetController() || !Walker->ThirdPerson() ||
             !First->GetActorLocation().Equals(A,.1) || !Second->GetActorLocation().Equals(B,.1)) return false;
     }

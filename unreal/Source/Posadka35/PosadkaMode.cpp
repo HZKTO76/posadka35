@@ -280,6 +280,7 @@ void APosadkaMode::BeginPlay()
     if (!Smoke && FParse::Param(FCommandLine::Get(),TEXT("Crossing"))) StartIndex=-1;
     bStory=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk &&
         FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory"));
+    bFreeDuo=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
     int32 First=bStory ? PosadkaLineup::Torp : 0;
     FString WantedCar;
     if (!Smoke && FParse::Value(FCommandLine::Get(),TEXT("-Car="),WantedCar))
@@ -302,6 +303,11 @@ void APosadkaMode::BeginPlay()
     if (!Error.IsEmpty()) return;
     GoToStart();
     if (bStory && Error.IsEmpty()) BeginStory();
+    else if (bFreeDuo && Error.IsEmpty())
+    {
+        bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
+        RestoreLead();
+    }
     if (Shop.Budget && Error.IsEmpty()) Workshop();
     if ((bBenchEnabled || bKharovsk) && Error.IsEmpty())
     {
@@ -1628,6 +1634,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     if (!Driver || !Car || !Error.IsEmpty()) return;
+    if (bGarage || bMap) Talk.StopTalking();
     UpdateGauges();
     if (bGarage && Shop.Dialog.Active())
     {
@@ -1645,7 +1652,11 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     const auto Press = [this](const FKey& Key) { return Driver->WasInputKeyJustPressed(Key); };
-    if (bStory && !bGarage && !bMap && TickStory(DeltaSeconds)) return;
+    if (!bGarage && !bMap)
+    {
+        if (bStory && TickStory(DeltaSeconds)) return;
+        if ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo()) return;
+    }
     if (Press(EKeys::F8))
     {
         Upscale.Cycle();
@@ -1683,8 +1694,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
-            bStory && Variant==PosadkaLineup::Torp ? &Companion : nullptr);
-        if (bStory) StoryCast();
+            (bStory || bFreeDuo) ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
     {

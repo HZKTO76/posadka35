@@ -22,6 +22,22 @@
 
 namespace
 {
+FString DuoHint(const APosadkaMode& Mode)
+{
+    const FString Other=UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Story.Partner()));
+    if (Mode.Pursuit.Stars) return TEXT("Сначала уйди от погони");
+    if (Mode.Car->TyreState().Overturned) return TEXT("Верни машину на колёса");
+    if (IsValid(Mode.Walker))
+    {
+        if (!IsValid(Mode.Companion)) return TEXT("Смени героя в салоне");
+        const float Range=Mode.Walker->GetDistanceTo(Mode.Companion);
+        if (Range>3000.f)
+            return FString::Printf(TEXT("Подойди ближе   ·   %s   %d м"),*Other,FMath::RoundToInt(Range*.01f));
+    }
+    if (!Mode.CanPassKey()) return TEXT("На остановке   ·   Tab   ")+Other;
+    return TEXT("Tab   ")+Other;
+}
+
 const FLinearColor Panel(.006f, .011f, .019f, .93f);
 const FLinearColor Ink(.007f, .016f, .027f);
 const FLinearColor White(.89f, .94f, 1.f);
@@ -284,6 +300,14 @@ void APosadkaHud::DrawHUD()
         DrawStory(*Mode,W,H);
         if (Mode->InMemory() || Mode->Story.Framed()) return;
     }
+    if (Mode->bFreeDuo && IsValid(Mode->Car) && !Mode->Pursuit.Stars)
+    {
+        const bool bWarning=!Mode->StoryWarning.IsEmpty();
+        Box(26,100,386,bWarning ? 70 : 39,Panel);
+        Label(UTF8_TO_TCHAR(PosadkaStory::Name(Mode->Story.Lead)),46,119,18,Cyan,84);
+        Label(DuoHint(*Mode),139,119,16,White,260);
+        if (bWarning) Label(Mode->StoryWarning,46,149,16,Amber,345);
+    }
     Box(26, 24, 386, 70, Panel);
     Box(26, 24, 4, 70, Cyan);
     if (!Mode->Pursuit.Stars)
@@ -326,8 +350,10 @@ void APosadkaHud::DrawHUD()
         {
             Box(W-335, H-104, 309, 78, Panel);
             const int32 Range = FMath::RoundToInt(Mode->Walker->GetDistanceTo(Mode->Car)*.01f);
-            const FString Prompt = Mode->CanBoard()
+            FString Prompt = Mode->CanBoard()
                 ? FString(TEXT("F    Сесть в машину")) : FString::Printf(TEXT("До машины   %d м"), Range);
+            if (IsValid(Mode->Companion) && Mode->Walker->CanReturn(Mode->Car) && !Mode->Companion->CanReturn(Mode->Car))
+                Prompt=Mode->Pursuit.Stars ? TEXT("Сначала уйди от погони") : TEXT("Подведи напарника к двери");
             Label(Mode->Model, W-313, H-81, 18, White, 265);
             Label(Prompt, W-313, H-49, 21, Amber, 265);
         }
@@ -645,12 +671,11 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
     }
     else if (!bDriving)
     {
-        Hint=TEXT("Задание приостановлено");
+        Hint=DuoHint(Mode);
         Objective=TEXT("Выбери 2114 «Торпеда» в гараже");
     }
     else if (bOnFoot)
-        Hint=!Mode.CanBoard() ? TEXT("Подойди к Читырке") : IsValid(Mode.Companion) ?
-            TEXT("Tab   Смена героя      F   Сесть") : TEXT("F   Сесть и сменить героя в салоне");
+        Hint=DuoHint(Mode);
     else if (Mode.CanRecallWedding())
     {
         Hint=TEXT("Enter   Свадьба     Tab   Смена героя");
@@ -662,6 +687,16 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         Hint=TEXT("На остановке   ·   Tab   ")+FString(UTF8_TO_TCHAR(PosadkaStory::Name(C.Partner())));
     else if (C.Clue())
         Hint=TEXT("Каспер узнал ваш гараж на фото");
+    if (!bOnFoot && bDriving && !bBlocked && C.Mode==Phase::Travel)
+    {
+        if (const char* Words=Mode.Talk.Words())
+        {
+            const float Width=FMath::Clamp(W-506.f,150.f,780.f);
+            Box(Middle-.5f*Width,H-194,Width,66,Panel);
+            Label(UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Talk.Speaker())),Middle,H-176,17,Cyan,Width-20.f,true);
+            Label(UTF8_TO_TCHAR(Words),Middle,H-148,21,White,Width-20.f,true);
+        }
+    }
     Label(Hint,159,128,17,Grey,292);
     Label(Objective,46,162,20,White,510);
 }

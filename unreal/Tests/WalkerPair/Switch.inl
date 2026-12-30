@@ -1,0 +1,79 @@
+// Real mode, campaign, possession and boarding code. Host doubles for UE and disk.
+void CheckSwitch()
+{
+    using namespace PosadkaStory;
+    int runs=0;
+    for (int model=0;model<PosadkaLineup::Count;++model)
+        for (bool third:{false,true})
+            for (bool story:{false,true})
+                for (bool utug:{false,true})
+                {
+                    Pair p(model,third);
+                    auto& mode=p.Mode;
+                    auto& c=mode.Story;
+                    mode.bStory=story;
+                    mode.bFreeDuo=!story;
+                    c.Lead=utug?Hero::Utyug:Hero::Tsarev;
+                    if (story) c.Place=Stop::Station;
+                    const auto start=c.Encode();
+                    UPosadkaHero pilot;
+                    p.Car.Pilot=&pilot;
+                    p.A.Utug=utug;
+                    p.B.Utug=!utug;
+                    mode.RestoreLead();
+                    const auto refused=[&]()
+                    {
+                        const auto view=p.PC.View;
+                        auto* pawn=p.PC.Pawn;
+                        const auto lead=c.Lead;
+                        const int written=mode.Saves;
+                        assert(!mode.TickDuo());
+                        assert(p.PC.Pawn==pawn && c.Lead==lead && mode.Saves==written);
+                        assert(p.PC.View.Pitch==view.Pitch && p.PC.View.Yaw==view.Yaw);
+                        assert(pilot.HasRole(lead==Hero::Utyug));
+                    };
+                    for (const int k:{EKeys::F6,EKeys::PageDown,EKeys::R,EKeys::F})
+                    {
+                        p.PC.Keys=EKeys::Tab|k;
+                        refused();
+                    }
+                    p.PC.Keys=0;
+                    refused();
+                    p.PC.Keys=EKeys::Tab;
+                    p.PC.Reject=&p.Second;
+                    refused();
+                    assert(mode.Walker==&p.First && mode.Companion==&p.Second && p.First.HoldsCar(&p.Car));
+                    p.PC.Reject=nullptr;
+                    p.B.Utug=utug; refused(); p.B.Utug=!utug;
+                    pilot.Missing=true; refused(); pilot.Missing=false;
+                    for (const auto phase:{Phase::Choice,Phase::Scene,Phase::Brake})
+                    {
+                        c.Mode=phase; refused();
+                    }
+                    c.Mode=Phase::Travel;
+                    p.First.Position.X=2100; // far from the door, within sight of the partner
+                    assert(!mode.CanBoard() && mode.TickDuo());
+                    assert(mode.Walker==&p.Second && p.PC.Pawn==&p.Second && pilot.HasRole(!utug));
+                    assert(!mode.CanBoard() && mode.TickDuo());
+                    assert(c.Encode()==start && mode.Walker==&p.First && pilot.HasRole(utug));
+                    p.First.Position.X=0;
+                    assert(mode.TickDuo());
+                    p.Board();
+                    assert(pilot.HasRole(!utug) && mode.Saves==3);
+                    mode.bMap=true; refused(); mode.bMap=false;
+                    mode.bGarage=true; refused(); mode.bGarage=false;
+                    mode.Pursuit.Stars=1; refused(); mode.Pursuit.Stars=0;
+                    p.Car.Tyre.Overturned=true; refused(); p.Car.Tyre.Overturned=false;
+                    p.Car.bGrounded=false; refused(); p.Car.bGrounded=true;
+                    p.Car.Drive.YawRate=.16; refused(); p.Car.Drive.YawRate=0;
+                    p.Car.Up.Z=.84; refused(); p.Car.Up.Z=1;
+                    p.Car.Velocity.Z=28; refused(); p.Car.Velocity.Z=0;
+                    p.PC.Target=&p.First; refused(); p.PC.Target=&p.Car;
+                    p.PC.Authority=false; refused(); p.PC.Authority=true;
+                    assert(mode.TickDuo() && c.Encode()==start && pilot.HasRole(utug));
+                    assert(mode.TickDuo() && pilot.HasRole(!utug));
+                    assert(p.PC.Pawn==&p.Car && p.PC.Target==&p.Car && mode.Saves==5);
+                    ++runs;
+                }
+    std::printf("Duo: %d configurations, %d successful transfers, blocked input and rollback OK\n",runs,runs*5);
+}

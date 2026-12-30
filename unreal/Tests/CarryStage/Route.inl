@@ -1,9 +1,10 @@
 // Minimal engine surfaces used by TickStory through the shop checkpoint.
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
+#include "PosadkaHandoff.h"
 #include <utility>
 
-namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab }; }
+namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F }; }
 using FKey=EKeys::Key;
 namespace PosadkaLineup { constexpr int Torp=1; }
 template<class T> bool IsValid(T* ptr){return ptr!=nullptr;}
@@ -28,6 +29,7 @@ struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
     PosadkaStory::KrosCue Memory;
+    PosadkaStory::HandoffTalk Talk;
     Stationary vehicle;
     Keys controller;
     Stationary *Car=&vehicle,*Walker=nullptr,*Companion=nullptr;
@@ -44,8 +46,8 @@ struct APosadkaMode
     APosadkaKros* Kros=nullptr;
     APosadkaMode* GetWorld(){return this;}
     template<class T>T* SpawnActor(){stage=std::make_unique<T>();return stage.get();}
-    bool CanBoard(){return false;}
-    void StoryCast(){}
+    bool PassKey(){return Story.Swap(0.,true,true);}
+    void RecordLead(){if(!bStoryRehearsal)assert(SaveStory());}
     void StoryLight(bool){}
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
     double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:1000.;}
