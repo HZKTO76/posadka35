@@ -1,0 +1,17 @@
+Window failures 0/54, activity failures 0/360, repeated previous scene 0 draws
+120 timelines, 20 POI checks, 20000 selections, 56 lines at landmarks OK
+384 scene paths, 32 lines, timing, choice, visibility, cancellation and no repeats OK
+288 waiting actor runs: clock, eyes, weather, place, follow, floor and interruption OK
+27 partner gaze runs: local yaw, pitch, timing and vertical separation OK
+216 adapter runs: sight, both camera sides, cancellation and restoration OK
+FollowAdapter mock: 30/60/120 Hz, movement, floor, steps, wall, stop, loss, doors and handover OK
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
+30 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+60 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+120 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+Handoff 30 Hz: 24 exchanges, both speakers, interrupted and skipped OK
+Handoff 60 Hz: 24 exchanges, both speakers, interrupted and skipped OK
+Handoff 120 Hz: 24 exchanges, both speakers, interrupted and skipped OK
+scenes=176 epilogues=112 longest_caption=44
