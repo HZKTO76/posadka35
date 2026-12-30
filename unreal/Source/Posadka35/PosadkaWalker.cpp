@@ -142,7 +142,7 @@ bool APosadkaWalker::ToggleView()
 void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime, OutResult);
-    if (DitchCamera(OutResult) || MomentCamera(OutResult)) return;
+    if (RiverCamera(OutResult) || DitchCamera(OutResult) || MomentCamera(OutResult)) return;
     if (bMomentVisible)
     {
         Hero->SetVisibility(bThirdPerson,true);

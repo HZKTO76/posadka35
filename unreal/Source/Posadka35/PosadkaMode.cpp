@@ -1679,6 +1679,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
+    if (bChapters && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier))
+        UpdateRiverWorld();
     if (bChapters && (Chapters.Book.Page==10 || BoxSite)) UpdateBoxSite();
     if (bChapters && (Chapters.Book.Page==5 || LostCar || DitchAudio)) UpdateDitchWorld(DeltaSeconds);
     if (bGarage || bMap) { Talk.StopTalking(); StreetTalk.StopTalking(); }
@@ -1819,6 +1821,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     if (GateEcho.IsValid()) GateEcho->Stop();
     CloseSpotter();
+    ClearRiver();
     if (IsValid(BoxSite)) BoxSite->Destroy();
     BoxSite=nullptr;
     // Мир уже разбирается. Не включать свет, управление и камеру заново.

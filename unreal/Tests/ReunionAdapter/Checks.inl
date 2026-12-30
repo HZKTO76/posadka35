@@ -5,6 +5,18 @@ int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
+    for (int Page:{16,17,18})
+    {
+        APosadkaMode M;
+        M.bChapters=true;
+        M.Chapters.Book.Page=Page;
+        M.Level.Hidden=true;
+        for (int I=0;I<90*30;++I) M.TickReunion(1.f/30,false);
+        M.B.Here.X=232;
+        M.Level.Hidden=false;
+        M.Pass();
+        assert(!M.Reunion.Now().Active() && !M.Downtime.LastAction().Playing());
+    }
     // No earlier idle action. The successful switch supplies the location.
     for (int Hz:{30,60,120}) for (bool Garage:{false,true})
     {

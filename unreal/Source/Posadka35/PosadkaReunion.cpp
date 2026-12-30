@@ -31,7 +31,10 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
     const bool WasActive=Reunion.Now().Active();
     const bool WasPlaying=Downtime.LastAction().Playing();
     Situation S;
-    S.Present=(bStory || bFreeDuo) && IsValid(Walker) && IsValid(Companion) &&
+    // Стрельба и поездка в больницу продолжаются при передаче управления.
+    // Не перебивать их случайным разговором у машины.
+    const bool Emergency=bChapters && Chapters.Book.Page>=16 && Chapters.Book.Page<=18;
+    S.Present=!Emergency && (bStory || bFreeDuo) && IsValid(Walker) && IsValid(Companion) &&
         !bGarage && !bMap && !Trial.Marked() && !IsValid(Kros) && !Pursuit.Stars && !Car->TyreState().Overturned &&
         Driver->GetPawn()==Walker && Driver->GetViewTarget()==Walker &&
         (Story.Mode==PosadkaStory::Phase::Travel || Story.Mode==PosadkaStory::Phase::Finished);
