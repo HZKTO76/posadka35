@@ -1171,7 +1171,32 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
             const uint32 Key=Component ? Component->GetUniqueID() : 0;
             if (ImpactContacts.Accept(Key,{-Contact.Y,Contact.Z,Contact.X},
                                       {-Inward.Y,Inward.Z,Inward.X},Closing,Band.Half))
-                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes,&Position);
+            {
+                PosadkaPanels::HoodFace Edge;
+                if (Band.Half>0. && Bodies.Panels().RaisedHood())
+                {
+                    const auto Local=BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Hit.ImpactPoint-Position))*.01;
+                    const auto Axis=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Hit.ImpactNormal));
+                    Edge.At={-Local.Y,Local.Z,Local.X};
+                    Edge.Normal={-Axis.Y,Axis.Z,Axis.X};
+                    // Только исходная грань того же компонента. Лучи проверяют
+                    // выступ у листа, не расширяя полосу для шин и каркаса.
+                    Edge.Covered=[&](PosadkaSoft::Vec V,double Depth)
+                    {
+                        const FVector P=Position+Rotation.RotateVector(BodyPose.TransformPosition(FVector(V.Z,-V.X,V.Y)*100.));
+                        FHitResult Test;
+                        const FVector StepNormal=Hit.ImpactNormal;
+                        if (!GetWorld()->LineTraceSingleByObjectType(Test,P+StepNormal*10.,P-StepNormal*10.,Objects,Params) ||
+                            Test.GetComponent()!=Component || FVector::DotProduct(Test.ImpactNormal,StepNormal)<=.90) return false;
+                        // Утопленная стойка того же меша может оказаться дальше,
+                        // чем зашёл за плоскость лист. Допуск округления 1 мм.
+                        const double Gap=FVector::DotProduct(P-Test.ImpactPoint,StepNormal);
+                        return std::abs(Gap)<5. && Gap<=Depth*100.+.10;
+                    };
+                }
+                Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes,&Position,
+                    Edge.Covered ? &Edge:nullptr);
+            }
         }
         Drive.Impact(Normal.X, Normal.Y, Arm.X, Arm.Y,Surface.X,Surface.Y);
         Remaining = FVector::VectorPlaneProject(Remaining * (1.0 - Hit.Time), Normal);
