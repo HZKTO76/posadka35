@@ -19,6 +19,8 @@ def frame(args, t, output, cache=None, shift=False, bill=False):
     def get(s):
         name = 'BillCast' if bill else 'ShiftCast' if shift else 'BulletinCast'
         route = [str(args.bill)] if bill else []
+        if args.miss:
+            route.append("--miss")
         return subprocess.check_output([out/name, args.data, args.utug, out, str(s), *route], text=True)
 
     values = list(map(float, get(round(t*120)).split(',')))
@@ -106,10 +108,13 @@ if __name__ == '__main__':
                      default=[1, 4, 6, 8.5, 10.15, 12, 18.5, 22.5, 24.8])
     cli.add_argument('--sequence', action='store_true')
     scene = cli.add_mutually_exclusive_group()
+    cli.add_argument('--miss', action='store_true', help='№27. Позднее нажатие и освобождение колеса')
     scene.add_argument('--bill', type=int, choices=[1, 2], help='№27. Приёмная или запасной выход')
     scene.add_argument('--shift', action='store_true', help='№26. Дежурная смена')
     cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
+    if a.miss and not a.bill:
+        cli.error("--miss requires --bill")
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)

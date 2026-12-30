@@ -43,13 +43,15 @@ int main(int argc,char** argv)
 {
     using namespace BillReview;
     auto N=Start();
-    if (argc>3) return 2;
-    const std::string_view Route=argc==3 ? argv[2]:"2";
+    if (argc>4) return 2;
+    const bool Miss=argc==4;
+    if (Miss && std::string_view(argv[3])!="--miss") return 2;
+    const std::string_view Route=argc>=3 ? argv[2]:"2";
     if (Route!="1" && Route!="2") return 2;
     const int Door=Route=="1" ? 1:2;
     if (argc>=2 && std::string_view(argv[1])=="--frames")
     {
-        for (int I=0;I<Ticks;I+=20) Check(At(I,Door),1280,720,I/20);
+        for (int I=0;I<Ticks;I+=20) Check(At(I,Door,Miss),1280,720,I/20);
         return 0;
     }
     if (argc>=2 && std::string_view(argv[1])=="--audio")
@@ -58,12 +60,12 @@ int main(int argc,char** argv)
         for (int I=0;I<Ticks;++I)
         {
             const auto Before=N;
-            const auto Key=Keys(I,Door);
+            const auto Key=Keys(I,Door,Miss);
             N.Advance(1./120.,Key);
             if (const auto Cue=S::Cue(Before,N))
                 std::printf("%d %d 0\n",I+(Key.Pick || Key.Act ? 0:1),int(*Cue));
         }
-        assert(N.Ready() && N.Caught && N.Choice==Door);
+        assert(N.Ready() && N.Caught!=Miss && N.Choice==Door);
         return 0;
     }
     if (argc!=1) return 2;

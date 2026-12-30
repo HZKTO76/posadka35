@@ -49,13 +49,15 @@ def display(out, portraits, frame, commands, title):
     return target
 
 
-def main(out, folder, sample, shift, bill):
+def main(out, folder, sample, shift, bill, miss):
     seconds = 27 if bill else 21 if shift else 25
     rate = 6 if bill else 8
     name = 'Bill' if bill else 'Shift' if shift else 'Bulletin'
     title = '27   /   ДОКТОР БИЛЛ' if bill else '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
     player = out / (name + 'Hud')
     route = [str(bill)] if bill else []
+    if miss:
+        route.append("--miss")
     movie = name + '.mp4'
     if (shift or bill) and not sample:
         from BulletinTrack import export
@@ -95,7 +97,10 @@ if __name__ == '__main__':
     cli.add_argument('--portraits', default=Path('Content/PosadkaStory/Bulletin'), type=Path)
     scene = cli.add_mutually_exclusive_group()
     scene.add_argument('--shift', action='store_true')
+    cli.add_argument('--miss', action='store_true', help='№27. Позднее нажатие и освобождение колеса')
     scene.add_argument('--bill', type=int, choices=[1, 2], help='Тот же выход, что при рендере')
     cli.add_argument('--sample', type=int, nargs='+')
     args = cli.parse_args()
-    main(args.out, args.portraits, args.sample, args.shift, args.bill)
+    if args.miss and not args.bill:
+        cli.error("--miss requires --bill")
+    main(args.out, args.portraits, args.sample, args.shift, args.bill, args.miss)

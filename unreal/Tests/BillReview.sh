@@ -23,4 +23,12 @@ fi
 "$w/BillCart" "${args[@]}" > "$w/bill-cart.csv"
 "$w/BillPassage" > "$w/bill-passage.csv"
 "$w/BillHud"
+for door in 1 2; do
+    for flag in "" "--miss"; do
+        replay=("$door")
+        if [[ -n $flag ]]; then replay+=("$flag"); fi
+        "$w/BillHud" --frames "${replay[@]}" > /dev/null
+        "$w/BillHud" --audio "${replay[@]}" > /dev/null
+    done
+done
 python3 -B Tests/BillRates.py "$w"
