@@ -1,0 +1,70 @@
+int main()
+{
+    using PosadkaStory::Phase;
+    int Cases=0;
+    for (int Hz:{30,60,120}) for (bool Free:{false,true}) for (bool Reverse:{false,true})
+    {
+        for (int Reason=0;Reason<18;++Reason)
+        {
+            APosadkaMode M;
+            M.bFreeDuo=Free;
+            M.bStory=!Free;
+            if (Reverse) M.Story.Lead=M.Story.Partner();
+            const float Dt=1.f/Hz;
+            M.Level.Hidden=Reason!=0;
+            if (Reason==1) {M.Level.Hidden=false;M.A.Facing.X=-1;}
+            for (int I=0;I<90*Hz;++I) M.TickReunion(Dt,false);
+            assert(!M.Reunion.Now().Active());
+            M.B.Here.X=232;
+            M.Level.Hidden=Reason==2;
+            M.Pass();
+            const auto& Shot=M.Reunion.Now();
+            ++Cases;
+            if (!Reason) {assert(!Shot.Active());continue;}
+            assert(Shot.Active() && Shot.Pair==(Reason!=2) && Shot.Utug!=Reverse);
+            assert(M.B.Hero->First && M.B.Hero->Beat==2 && !M.A.Hero->First);
+            FMinimalViewInfo Camera;
+            assert(M.B.MomentCamera(Camera) && Camera.Location.Y>0 && Camera.FOV==66 && M.B.Hero->Seen);
+            M.Level.Obstacle=1;
+            assert(M.B.MomentCamera(Camera) && Camera.Location.Y<0);
+            M.Level.Obstacle=2;
+            assert(!M.B.MomentCamera(Camera));
+            M.Level.Obstacle=0;
+            if (Reason==1 || Reason==2)
+            {
+                for (int I=0;I<3*Hz;++I) M.TickReunion(Dt,false);
+                if (Reason==1)
+                {
+                    assert(Shot.Reply() && M.B.MomentCamera(Camera) && Camera.Location.Y<0 && Camera.Location.X<200.);
+                    for (int I=0;I<3*Hz;++I) M.TickReunion(Dt,false);
+                }
+            }
+            else
+            {
+                switch (Reason)
+                {
+                    case 3: M.User.Key=EKeys::W; break;
+                    case 4: M.User.Key=EKeys::BackSpace; break;
+                    case 5: M.User.X=8; break;
+                    case 6: M.Pursuit.Stars=1; break;
+                    case 7: M.User.Wheel=1; break;
+                    case 8: M.Story.Mode=Phase::Brake; break;
+                    case 9: M.Kros=M.Car; break;
+                    case 10: M.bMap=true; break;
+                    case 11: M.B.Motion.Y=10; break;
+                    case 12: M.A.Alive=false; break;
+                    case 13: M.Car->Overturned=true; break;
+                    case 14: M.Story.Mode=Phase::Scene; break;
+                    case 15: M.Level.Hidden=true; break;
+                    case 16: M.User.Key=EKeys::F; break;
+                    case 17: M.Pass(); break;
+                }
+                M.TickReunion(Dt,false);
+            }
+            assert(!Shot.Active() && !M.B.MomentCamera(Camera) && M.B.Hero->Beat<0);
+            assert(M.B.Hero->Seen==(Reason==17) && M.User.Pawn==M.Walker);
+            assert(M.A.Here.X==0 && M.B.Here.X==232);
+        }
+    }
+    std::printf("%d adapter runs: sight, both camera sides, cancellation and restoration OK\n",Cases);
+}
