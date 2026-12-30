@@ -14,6 +14,13 @@ struct Streams
     void Send(UProceduralMeshComponent* Target,int32 LayerIndex,const PosadkaRig::Section& Part,
               const float* Matrices,float Closed,bool bCreate)
     {
+        SendShaped(Target,LayerIndex,Part,Matrices,Closed,bCreate,[](const Vertex&,Vec&){});
+    }
+
+    template<class Shape>
+    void SendShaped(UProceduralMeshComponent* Target,int32 LayerIndex,const PosadkaRig::Section& Part,
+                    const float* Matrices,float Closed,bool bCreate,Shape Adjust)
+    {
         const int32 Size=int32(Part.Rest.size());
         if (bCreate)
         {
@@ -23,6 +30,7 @@ struct Streams
         }
         PosadkaRig::Skin(Part,Matrices,Closed,[&](size_t I,Vec Position,Vec Normal,Vec Tangent)
         {
+            Adjust(Part.Rest[I],Position);
             const int32 J=int32(I);
             P[J]=FVector(Position.X,Position.Y,Position.Z);
             N[J]=FVector(Normal.X,Normal.Y,Normal.Z);
