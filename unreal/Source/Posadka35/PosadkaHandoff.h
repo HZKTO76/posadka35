@@ -39,11 +39,14 @@ inline Exchange Handoff(const Campaign& C)
         if (C.SecondPass)
             return Tsarev ? Exchange{"Я уже навёл. Держи до моего сигнала.", "Ладно. В этот раз без рывка."}
                           : Exchange{"Знаешь, что в тот раз было резким?", "Мой затылок. Снимай вперёд."};
+        if (C.Mix==Job::Missed && C.Keys!=Job::Missed && Tsarev)
+            return C.Keys==Job::Kept ? Exchange{"Сменщик нашёл сторону Б.", "В боксе? Успеем до такси."}
+                                     : Exchange{"Гром прислал твой панч без меня.", "Заедем за мастером. Решать мне."};
         if (C.Keys==Job::Broken)
             return Tsarev ? Exchange{"Гром взял ключи. Долг закроет.", "Там мой голос. Ты соображаешь?"}
                           : Exchange{"Ты отдал Грому весь звук?", "Он обещал отстать от нас."};
         if (C.Keys==Job::Kept)
-            return Tsarev ? Exchange{"Звукач опять с бутылкой.", "Я довезу его сам. Убери ключи."}
+            return Tsarev ? Exchange{"Звукач опять с бутылкой.", "Я его довезу. Ключи у сменщика?"}
                           : Exchange{"Фургон у кого?", "У сменщика. Звукача отвезём."};
         if (C.Together)
             return Tsarev ? Exchange{"Каспер просил позвонить вечером.", "Давай к нему. Возьмём шахматы."}

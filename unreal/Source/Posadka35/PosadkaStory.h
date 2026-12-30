@@ -5,6 +5,7 @@
 #include "PosadkaStationLens.h"
 #include "PosadkaStoryLens.h"
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace PosadkaStory
@@ -21,6 +22,7 @@ struct Input
     bool Press=false,Skip=false,Handbrake=false;
     int Pick=0;
     NumberView Plate=NumberView::Hidden;
+    bool Tripod=false,TripodHeld=false;
 };
 
 struct Campaign
@@ -36,6 +38,10 @@ struct Campaign
     double Time=0.,Focus=0.;
     NumberView Framing=NumberView::Hidden;
     bool LostSight=false;
+    // Съёмка с места использует тот же жест пассажира. Подъём и выдержка
+    // остаются в текущем дубле, загрузка возвращает к выбору подхода.
+    bool Tripod=false,TripodArmed=false;
+    static constexpr double TripodLift=.46,TripodExposure=.70;
 
     static Hero Other(Hero Who) { return Who==Hero::Tsarev ? Hero::Utyug : Hero::Tsarev; }
     Hero Partner() const { return Other(Lead); }
@@ -57,6 +63,7 @@ struct Campaign
     {
         if (!Clear || !AtCar || !(SpeedKmh>=0. && SpeedKmh<1.) ||
             (Mode!=Phase::Travel && Mode!=Phase::Finished)) return false;
+        TripodArmed=false;
         Lead=Partner();
         return true;
     }
@@ -66,6 +73,7 @@ struct Campaign
     {
         Campaign Next=*this;
         if (!Next.Swap(SpeedKmh,AtCar,Clear) || !Possess()) return false;
+        TripodArmed=false;
         Lead=Next.Lead;
         return true;
     }
@@ -191,10 +199,17 @@ struct Campaign
             {
                 if (In.Metres<=Radius() && In.Press && In.SpeedKmh<1.)
                     return WithoutPhoto(); // очередь, авария или решение не ждать такси
-                if (In.Plate!=NumberView::Hidden && In.Metres<=Radius() && PhotoSpeed(In.SpeedKmh))
+                // Удержанием E до зоны перехвата выбираем засаду вместо
+                // автозапуска ручника. После загрузки нужен новый нажим.
+                TripodArmed=(TripodArmed || In.Tripod) && In.TripodHeld && !In.Skip && In.Metres<=110.;
+                const bool Still=TripodArmed && In.SpeedKmh<1.;
+                if ((In.Plate==NumberView::Front || In.Plate==NumberView::Rear) &&
+                    In.Metres<=Radius() && (Still || (!TripodArmed && PhotoSpeed(In.SpeedKmh))))
                 {
+                    TripodArmed=false;
+                    Tripod=Still;
                     Framing=In.Plate;
-                    Focus=0.;
+                    Time=Focus=0.;
                     Brake.Reset(SecondPass);
                     Mode=Phase::Brake;
                 }
@@ -212,6 +227,25 @@ struct Campaign
             break;
         case Phase::Brake:
         {
+            if (Tripod)
+            {
+                if (In.Skip || !In.TripodHeld || Time>=6.-1.e-7 ||
+                    !(In.Metres>=0. && In.Metres<=Radius() && In.SpeedKmh>=0. && In.SpeedKmh<1.))
+                {
+                    Interrupt();
+                    return false;
+                }
+                // Считаем только часть кадра после подъёма телефона. Чужая
+                // машина в кадре или другая сторона такси обнуляют выдержку.
+                const double Step=std::min(Dt,.1);
+                Time+=Step;
+                if (In.Plate==Framing && Framing!=NumberView::Hidden)
+                    Focus+=std::clamp(Time-TripodLift,0.,Step);
+                else Focus=0.;
+                if (Focus+1.e-7<TripodExposure) return false;
+                Caught=true;
+                return Go(Stop::Square);
+            }
             if (In.Skip) return WithoutPhoto();
             // Нельзя зачесть прежний ракурс после обгона или перекрытия номерной рамки.
             Focus=In.Plate==Framing && Framing!=NumberView::Hidden ? Focus+std::min(Dt,.1):0.;
@@ -228,6 +262,10 @@ struct Campaign
         }
         case Phase::Scene:
             Time+=Dt;
+            // На 30/60 Гц сумма шагов иногда на несколько триллионных
+            // меньше границы плана. Камера, субтитры и лицо читают одни часы.
+            if (const double CutAt=4.*std::ceil(Time/4.); CutAt-Time<1.e-9)
+                Time=CutAt;
             if (Time+1.e-6<Duration() && !In.Skip) break;
             Time=Duration();
             if (Place==Stop::Start || Place==Stop::Shop || Place==Stop::Square) Mode=Phase::Choice;
@@ -259,6 +297,7 @@ struct Campaign
         if (Place==Stop::Projector) Compared=false;
         Mode=Place==Stop::End ? Phase::Finished : Phase::Travel;
         Time=Focus=0.;
+        Tripod=TripodArmed=false;
         LostSight=false;
         Framing=NumberView::Hidden;
         Brake.Reset(SecondPass);

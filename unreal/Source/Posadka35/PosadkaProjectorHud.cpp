@@ -284,6 +284,7 @@ void APosadkaHud::DrawDraft(const APosadkaMode& Mode,float W,float H)
     Label(TEXT("Царёв / Черновики"),X+206,Y+121,25,Gold,402);
     Label(FString(TEXT("За рулём    /    "))+UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Story.Lead)),
           X+794,Y+121,21,Ash,250);
+    Label(UTF8_TO_TCHAR(PosadkaStory::Chapter(Mode.Story)),X+206,Y+164,18,Ash,884);
     Label(UTF8_TO_TCHAR(Notes[0]),X+205,Y+212,49,Paper,884);
     for (int I=1;I<=3;++I)
     {

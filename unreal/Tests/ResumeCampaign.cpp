@@ -76,7 +76,7 @@ struct Session : APosadkaMode
     }
     void errand(int hz,FKey pick)
     {
-        const bool mix=Story.Place==Stop::Shop;
+        const bool mix=SideJob::Destination(Story)==Stop::Garage;
         garage=parts=10.;
         assert(tick(E) && tick(pick));
         for (int i=0;i<3*hz && Errand.Waiting();++i) assert(tick());
@@ -84,7 +84,40 @@ struct Session : APosadkaMode
         assert(!Errand.Open() && Remix.Open()==mix && saves==1);
         const auto loaded=read(checkpoint);
         assert(!SideJob::RightHero(loaded));
+        if (mix)
+        {
+            assert(tick() && Remix.Open() && !Car->tick && saves==1);
+            assert(tick(BackSpace) && !Remix.Open() && Car->tick && saves==1);
+        }
         assert((mix ? loaded.Mix:loaded.Keys)==(pick==One ? Job::Kept:Job::Broken));
+    }
+    void stationary(int hz)
+    {
+        const auto before=Story.Encode();
+        station=90.;
+        view=NumberView::Front;
+        vehicle.speed=500.;
+        controller.held=true;
+        tick(E);
+        station=30.;
+        tick();
+        assert(Story.TripodArmed && Story.Mode==Phase::Travel && Story.Encode()==before);
+        vehicle.speed=0.;
+        tick();
+        assert(!Story.TripodArmed && Story.Tripod && Story.Mode==Phase::Brake);
+        for (int i=0;i<hz;++i) tick();
+        assert(!saves && !prints && Story.Focus>0 && Story.Encode()==before);
+        view=NumberView::Hidden;
+        tick();
+        assert(!Story.Focus);
+        controller.held=false;
+        tick();
+        assert(!Story.Tripod && Story.Mode==Phase::Travel && !saves && !prints);
+        controller.held=true;
+        view=NumberView::Rear;
+        tick(E);
+        for (int i=0;i<2*hz && !Story.Caught;++i) tick();
+        assert(Story.Caught && !Story.Tripod && prints==1 && saves==1 && Story.Place==Stop::Square);
     }
     void photo(int hz)
     {
@@ -176,6 +209,7 @@ Edges explore(int hz)
         case Stop::Station:
             walk([](Session& g){ g.station=10.; g.tick(Enter); assert(g.Story.Place==Stop::Paint); });
             walk([&](Session& g){g.photo(hz);});
+            walk([&](Session& g){g.stationary(hz);});
             break;
         case Stop::Paint:
             walk([](Session& g){assert(g.tick(Enter) && g.tick(BackSpace) && g.Story.Place==Stop::Square);});

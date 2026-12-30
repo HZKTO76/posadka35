@@ -32,10 +32,10 @@ inline const char* Task(const Campaign& C)
         if (C.Receipt && !C.Film) return "«Кубена»   ·   Спроси Каспера про х 713";
         return C.Film ? "«Кубена»   ·   Сверь время с чеком Каспера" : "«Кубена»   ·   Покажи Касперу заказ";
     case Stop::Station:
-        if (C.SecondPass) return C.Lead==Hero::Tsarev ? "Вокзал   ·   6–30 км/ч   ·   Утюг готов" :
-            "Вокзал   ·   6–30 км/ч   ·   Царёв готов";
-        return C.Lead==Hero::Tsarev ? "К вокзалу на 6–30 км/ч   ·   Утюг снимает" :
-        "К вокзалу на 6–30 км/ч   ·   Царёв снимает";
+        if (C.SecondPass) return C.Lead==Hero::Tsarev ? "Повтор   ·   Утюг снимает   ·   С места или на ходу" :
+            "Повтор   ·   Царёв снимает   ·   С места или на ходу";
+        return C.Lead==Hero::Tsarev ? "Вокзал   ·   Утюг снимает   ·   E для засады" :
+            "Вокзал   ·   Царёв снимает   ·   E для засады";
     case Stop::Paint: return "Без снимка   ·   Спроси у маляра про такси";
     case Stop::Square: return C.Negative ? "Площадь   ·   Оригинал у нас" :
         C.Caught ? "Площадь   ·   Покажи Грому снимок" : "Площадь   ·   Привези фото из малярки";
@@ -127,6 +127,12 @@ inline Scene Dialogue(const Campaign& C,bool Solved=false,bool Copied=false)
                  {Rear,"Каспер",C.Film ? "В 00:35. К вокзалу шло такси с вашим номером."
                                          : "Такси с вашим номером. В 00:35 к вокзалу."}}};
     case Stop::Paint:
+        // После передачи ключа оператор сам признаёт промах. В ответ
+        // Утюг показывает, где искать доказательство, без упрёка другу.
+        if (C.StationDriver==Hero::Utyug && Tsarev)
+            return {{{Witness,"Утюг","И что покажем на сходке?"},
+                     {Driver,"Царёв","Это фиаско, братан. Слово против слова."},
+                     {Establish,"Утюг","Глянь. Маляр снял такси. Номер наш."}}};
         return {{{Wheel,Name(C.StationDriver),C.StationDriver==Hero::Tsarev ?
                     "Вы каждую машину снимаете до покраски?" : "А при приёмке вы машины снимаете?"},
                  {Rear,Name(Photographer),Photographer==Hero::Tsarev ?

@@ -80,6 +80,14 @@ inline Cue Story(const PosadkaStory::Campaign& C,PosadkaStory::Hero Actor,
     const bool Utug=Actor==Hero::Utyug;
     if (C.Mode==Phase::Brake)
     {
+        if (C.Tripod)
+        {
+            const float Watch=Ramp(float(C.Time),.06f,.46f);
+            const float Sharp=Ramp(float(C.Focus),0.f,.40f);
+            // Водитель ждёт. Напарник прищуривается, поймав номер.
+            if (Actor==C.Lead) return {0,.13f*Watch,.19f*Watch,.032f*Watch};
+            return {0,.18f*Watch,-.31f*Watch,.08f*Watch+.18f*Sharp};
+        }
         const float Alert=Ramp(float(C.Brake.Time),.04f,.53f)*(1-Ramp(float(C.Time),2.42f,2.89f));
         return {0,.36f*Alert,-.43f*Alert,.12f*Alert};
     }

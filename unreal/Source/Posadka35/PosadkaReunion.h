@@ -19,6 +19,7 @@ struct Moment
     const char* Opening=nullptr;
     const char* Answer=nullptr;
     double Entry=0.; // сколько секунд жеста уже прошло к моменту передачи
+    bool DroppedCar=false;
     bool Active() const {return Beat>=0;}
     double Duration() const {return Pair ? 6.:SoloSeconds(Beat,Entry);}
     bool Reply() const {return Pair && Seconds>=3.-1.e-6;}
@@ -111,7 +112,13 @@ inline Moment Choose(const Situation& S,int Beat)
         }
         break;
     case 2:
-        if (S.Near==Place::Garage)
+        if (M.Pair && S.Near==Place::Garage && S.Night && S.ByCar && S.Utug)
+        {
+            M.DroppedCar=true;
+            M.Opening="Царёв, ты спишь? Мы тут всё уронили.";
+            M.Answer="Читырку тоже? Ниже уже некуда.";
+        }
+        else if (S.Near==Place::Garage)
         {
             M.Opening=S.Utug ? "Пружину на воротах надо бы подтянуть." : "Плечом поддел. Ворота опять просели.";
             M.Answer=S.Utug ? "Подержу. Только ключ у тебя." : "Вечером вдвоём петли поправим.";
@@ -169,6 +176,7 @@ inline Moment FollowUp(const Situation& S,int Beat,const Activity& Last)
     if (Last.Elapsed>=SoloSeconds(Last.Beat,0.)+6.-1.e-6 || S.Rain!=Last.Start.Rain) return M;
     const auto Say=[&](const char* First,const char* Reply)
     {
+        M.DroppedCar=false;
         M.Opening=First;
         if (M.Pair) M.Answer=Reply;
     };

@@ -3,6 +3,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaHandset.h"
+#include "PosadkaHero.h"
 #include "PosadkaCivilCar.h"
 #include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
@@ -30,6 +31,10 @@ PosadkaStory::NumberView APosadkaMode::StationPlate() const
 {
     using PosadkaStory::NumberView;
     using PosadkaStory::StationLens;
+    // До начала съёмки ищем цель глазами. Выдержку с места считаем
+    // исключительно от поднятой камеры реально видимого напарника.
+    if (Story.Tripod && (!PhoneTake.Ready() || !IsValid(HandsetMesh) || !HandsetMesh->IsVisible() ||
+                         !IsValid(Passenger) || !Passenger->IsVisible())) return NumberView::Hidden;
     const int Index=StationPickup.Target(Traffic);
     if (!Civilians.IsValidIndex(Index) || !IsValid(Car) || !IsValid(Car->Body))
         return NumberView::Hidden;

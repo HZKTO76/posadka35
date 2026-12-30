@@ -12,10 +12,16 @@ struct SideJob
     Job Choice=Job::Missed;
     double Progress=0.;
 
+    // Сменщик знает, что в гараже осталась исходная кассета.
+    // После сделки о ней напоминает сам Гром, прислав обрезанный куплет.
+    static bool AfterKeys(const Campaign& C)
+    {
+        return C.Place==Stop::Station && !C.SecondPass && C.Keys!=Job::Missed;
+    }
     static Stop Destination(const Campaign& C)
     {
         if (C.Mode!=Phase::Travel) return Stop::End;
-        if (C.Place==Stop::Shop && C.Mix==Job::Missed) return Stop::Garage;
+        if ((C.Place==Stop::Shop || AfterKeys(C)) && C.Mix==Job::Missed) return Stop::Garage;
         if (C.Place==Stop::Station && !C.SecondPass && C.Keys==Job::Missed) return Stop::Parts;
         return Stop::End;
     }
@@ -30,6 +36,9 @@ struct SideJob
     }
     static const char* Offer(const Campaign& C)
     {
+        if (Destination(C)==Stop::Garage && AfterKeys(C))
+            return C.Keys==Job::Kept ? "Царёв   ·   Проверить наводку сменщика в гараже"
+                                     : "Царёв   ·   Найти в гараже ответ на монтаж Грома";
         switch (Destination(C))
         {
         case Stop::Garage: return "Царёв   ·   Заехать в гараж за записью со сходки БПАН";
@@ -52,6 +61,8 @@ struct SideJob
         {
             if (Choice==Job::Kept) return "Слышно, как вы с Утюгом пишете вторую строку.";
             if (Choice==Job::Broken) return "В отрывке только голос Царёва. «Брат меня продал».";
+            if (Earlier==Job::Kept) return "Сменщик прав. На стороне Б мы читаем вдвоём.";
+            if (Earlier==Job::Broken) return "Гром вырезал ответ Утюга. У нас есть оригинал.";
             return "В чате просят панч «Брат меня продал» со сходки.";
         }
         if (Waiting()) return "Сменщик идёт из магазина. Ждём у крыльца.";
@@ -84,6 +95,7 @@ struct SideJob
     {
         if (Open() || !At(C,Metres,Kmh)) return false;
         Where=Destination(C);
+        Earlier=C.Keys;
         return true;
     }
 
@@ -131,6 +143,7 @@ struct SideJob
 
 private:
     Stop Where=Stop::End;
+    Job Earlier=Job::Missed;
     bool Arrived=false;
 };
 }

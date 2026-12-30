@@ -126,6 +126,8 @@ int main()
         assert((Counts[5]>0)==Wet);
         if (!Wet && PlaceId>0) assert(Counts[PlaceId==1 ? 4:PlaceId==2 ? 1:PlaceId==3 ? 0:2]>Counts[3]);
     }
-    assert(Lines.size()==56);
+    assert(Lines.count("Царёв, ты спишь? Мы тут всё уронили."));
+    assert(Lines.count("Читырку тоже? Ниже уже некуда."));
+    assert(Lines.size()==58);
     std::cerr<<Runs<<" timelines, 20 POI checks, 20000 selections, "<<Lines.size()<<" lines at landmarks OK\n";
 }

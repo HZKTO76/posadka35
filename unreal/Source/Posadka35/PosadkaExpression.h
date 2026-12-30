@@ -133,6 +133,19 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
     if (!Shot.Active() || (!Shot.Pair && (!First || Shot.Seconds>=3.))) return {};
     const float T=float(Shot.Seconds);
     Cue C=Encounter(Shot.Beat,First,T,1.f,Utug);
+    if (Shot.DroppedCar)
+    {
+        // Серьёзный заход. Царёв на миг верит, что с машиной что-то
+        // случилось. Утюг сдаётся только на второй половине ответа.
+        const float Ask=Beat(T,.07f,.42f,1.15f,1.67f);
+        const float Worry=Beat(T,1.38f,2.06f,2.86f,3.57f);
+        const float Grin=Utug ? Beat(T,4.24f,4.79f,5.23f,5.95f)
+                              : Beat(T,3.69f,4.32f,5.28f,5.93f);
+        C.Smile=(Utug ? .76f:.50f)*Grin;
+        C.Brow=(Utug ? .66f:-.32f)*Ask+(Utug ? -.35f:.59f)*Worry+.21f*Grin;
+        C.Tension=(Utug ? .21f:.11f)*Ask+(Utug ? .31f:.42f)*Worry;
+        C.Squint=(Utug ? .04f:.17f)*Ask+.21f*Grin;
+    }
     if (Shot.SpeakerUtug()==Utug && Shot.Words())
         Say(C,Shot.Words(),T-(Shot.Reply() ? 3.f:0.f),3.f);
     return C;

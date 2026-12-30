@@ -5,6 +5,25 @@
 
 namespace PosadkaStory
 {
+// Заголовок отражает ход дела, даже если тетрадь открыл Утюг.
+// Повторный заезд и ответвления не продвигают главу сами по себе.
+inline const char* Chapter(const Campaign& C)
+{
+    switch (C.Place)
+    {
+    case Stop::Start: return "ПРОЛОГ     Два стула";
+    case Stop::Projector:
+    case Stop::Parts: return "ГЛАВА 1     Чужая Читырка";
+    case Stop::Shop: return "ГЛАВА 2     Без лука";
+    case Stop::Station:
+    case Stop::Paint: return "ГЛАВА 3     За тридцать метров";
+    case Stop::Square:
+    case Stop::Garage: return "ГЛАВА 4     Сторона Б";
+    case Stop::End: return "ГЛАВА 5     Первый ряд";
+    }
+    return "";
+}
+
 inline std::array<const char*,4> Draft(const Campaign& C)
 {
     if (C.Place==Stop::End)
@@ -59,6 +78,8 @@ inline std::array<const char*,4> Draft(const Campaign& C)
                 C.Keys==Job::Broken ? "Утюг отдал Грому фургон. Долг висит до сих пор." :
                 C.SecondPass ? "Теперь Утюг и я поменялись местами. Ещё круг." :
                                       "Звукач напился у «Запчастей». Позвонить Утюгу.",
+                C.Keys!=Job::Missed && C.Mix==Job::Missed && !C.SecondPass ?
+                    "Ещё успею забрать наш дуэт до вокзала." :
                 C.Receipt && !C.Film ? "От фургона до такси — 23 минуты. Сверил по чеку."
                                      : "У вокзала искать такси. Не упустить номер."};
     if (C.Place==Stop::Paint)
