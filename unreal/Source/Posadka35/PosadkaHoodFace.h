@@ -204,7 +204,7 @@ class HoodFootprint
             const double A=Keep.Points[I-1].T,B=Keep.Points[I].T;
             if (B-A>Width) Gaps[Holes++]={A,B,0.,nullptr};
         }
-        if (!Holes) return false;
+
         const auto Offer=[&](const Site& P)
         {
             for (int I=0;I<Holes;++I)
@@ -221,8 +221,12 @@ class HoodFootprint
                 break;
             }
         };
-        for (int I=0;I<Stored;++I) Offer(Spare[I]);
-        for (int I=0;I<BackCount;++I) Offer(Back[I]);
+        if (Holes)
+        {
+            for (int I=0;I<Stored;++I) Offer(Spare[I]);
+            for (int I=0;I<BackCount;++I) Offer(Back[I]);
+        }
+        int Used=0;
         for (int K=0;K<4 && K<Holes;++K)
         {
             int Best=K;
@@ -230,7 +234,32 @@ class HoodFootprint
             if (!Gaps[Best].Pick) break;
             std::swap(Gaps[K],Gaps[Best]);
             const auto& S=*Gaps[K].Pick;
+            ++Used;
             if (Face.Covered(S.At,S.Depth)) {Point=S.At;return true;}
+        }
+        // При косом ударе край основной выборки может закончиться
+        // раньше листа. Только после промаха проверяем до двух опорных
+        // точек вне диапазона. Тратим остаток тех же четырёх лучей.
+        double Edge[2]={-Keep.Points[0].T,Keep.Points[Limit-1].T};
+        for (int Probe=0;Probe<2 && Used<4;++Probe)
+        {
+            const Site* Pick=nullptr;
+            double Best=0.;
+            int Side=0;
+            const auto Try=[&](const Site& P)
+            {
+                const int J=P.T>Edge[1] ? 1:0;
+                const double Span=(J ? P.T:-P.T)-Edge[J];
+                if (Span<=.001) return;
+                const double Score=std::min(Span,Width)/(1.+std::abs(Span-Width));
+                if (Score>Best) {Best=Score;Pick=&P;Side=J;}
+            };
+            for (int I=0;I<Stored;++I) Try(Spare[I]);
+            for (int I=0;I<BackCount;++I) Try(Back[I]);
+            if (!Pick) break;
+            Edge[Side]=Side ? Pick->T:-Pick->T;
+            ++Used;
+            if (Face.Covered(Pick->At,Pick->Depth)) {Point=Pick->At;return true;}
         }
         return false;
     }
