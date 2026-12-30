@@ -8,11 +8,15 @@
 
 namespace PosadkaFilm
 {
-constexpr int32 Frames=8,Width=960,Height=540;
+struct Sheet
+{
+    const TCHAR* Folder;
+    int32 Count,Width,Height;
+};
 
 // У кадров ProjectorFilm.py трёхкомпонентный JPEG. Проверяем размер до
 // распаковки, пропуская сегменты метаданных по их длине, а не поиском FF C0.
-static bool Header(const uint8* Data,int32 Size)
+static bool Header(const uint8* Data,int32 Size,const Sheet& Spec)
 {
     if (Size<12 || Data[0]!=0xff || Data[1]!=0xd8 || Data[Size-2]!=0xff || Data[Size-1]!=0xd9)
         return false;
@@ -26,15 +30,49 @@ static bool Header(const uint8* Data,int32 Size)
         const int32 Length=Word(I);
         if (Length<2 || Length>Size-2-I || Marker==0xda) return false;
         if (Marker==0xc0 || Marker==0xc2)
-            return Length==17 && Data[I+2]==8 && Word(I+3)==Height && Word(I+5)==Width && Data[I+7]==3;
+            return Length==17 && Data[I+2]==8 && Word(I+3)==Spec.Height && Word(I+5)==Spec.Width && Data[I+7]==3;
         I+=Length;
     }
     return false;
 }
 
-static bool Valid(const UTexture2D* Frame)
+static bool Valid(const UTexture2D* Frame,const Sheet& Spec)
 {
-    return IsValid(Frame) && Frame->GetSizeX()==Width && Frame->GetSizeY()==Height;
+    return IsValid(Frame) && Frame->GetSizeX()==Spec.Width && Frame->GetSizeY()==Spec.Height;
+}
+
+static bool Load(TArray<TObjectPtr<UTexture2D>>& Frames,const Sheet& Spec)
+{
+    check(IsInGameThread());
+    if (Frames.Num()==Spec.Count &&
+        !Frames.ContainsByPredicate([&](const TObjectPtr<UTexture2D>& Frame)
+        {
+            return !Valid(Frame.Get(),Spec);
+        })) return true;
+
+    Frames.Reset();
+    TArray<uint8> Bytes;
+    for (int32 I=0;I<Spec.Count;++I)
+    {
+        const FString Path=FPaths::ProjectContentDir()/FString::Printf(TEXT("PosadkaStory/%s/frame%d.jpg"),Spec.Folder,I);
+        const int64 Size=IFileManager::Get().FileSize(*Path);
+        if (Size<=0 || Size>2*1024*1024 || !FFileHelper::LoadFileToArray(Bytes,*Path) ||
+            Bytes.Num()!=Size || !Header(Bytes.GetData(),Bytes.Num(),Spec))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Posadka story: missing or invalid JPEG %s"),*Path);
+            Frames.Reset();
+            return false;
+        }
+        UTexture2D* Frame=FImageUtils::ImportBufferAsTexture2D(TArrayView64<const uint8>(Bytes.GetData(),Bytes.Num()));
+        if (!Valid(Frame,Spec))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Posadka story: cannot decode JPEG %s"),*Path);
+            Frames.Reset();
+            return false;
+        }
+        Frames.Add(Frame);
+    }
+    return true;
 }
 }
 
@@ -46,35 +84,7 @@ void APosadkaMode::ReleaseProjector()
 
 bool APosadkaMode::LoadProjector()
 {
-    check(IsInGameThread());
-    if (ProjectorFrames.Num()==PosadkaFilm::Frames &&
-        !ProjectorFrames.ContainsByPredicate([](const TObjectPtr<UTexture2D>& Frame)
-        {
-            return !PosadkaFilm::Valid(Frame.Get());
-        })) return true;
-
-    ReleaseProjector();
-    TArray<uint8> Bytes;
-    for (int32 I=0;I<PosadkaFilm::Frames;++I)
-    {
-        const FString Path=FPaths::ProjectContentDir()/FString::Printf(TEXT("PosadkaStory/Projector/frame%d.jpg"),I);
-        const int64 Size=IFileManager::Get().FileSize(*Path);
-        if (Size<=0 || Size>2*1024*1024 || !FFileHelper::LoadFileToArray(Bytes,*Path) ||
-            Bytes.Num()!=Size || !PosadkaFilm::Header(Bytes.GetData(),Bytes.Num()))
-        {
-            UE_LOG(LogTemp,Warning,TEXT("Posadka projector: missing or invalid JPEG %s"),*Path);
-            ReleaseProjector();
-            return false;
-        }
-        UTexture2D* Frame=FImageUtils::ImportBufferAsTexture2D(TArrayView64<const uint8>(Bytes.GetData(),Bytes.Num()));
-        if (!PosadkaFilm::Valid(Frame))
-        {
-            UE_LOG(LogTemp,Warning,TEXT("Posadka projector: cannot decode 960x540 JPEG %s"),*Path);
-            ReleaseProjector();
-            return false;
-        }
-        ProjectorFrames.Add(Frame);
-    }
+    if (!PosadkaFilm::Load(ProjectorFrames,{TEXT("Projector"),8,960,540})) return false;
     UE_LOG(LogTemp,Display,TEXT("POSADKA_PROJECTOR_OK frames=%d"),ProjectorFrames.Num());
     return true;
 }
