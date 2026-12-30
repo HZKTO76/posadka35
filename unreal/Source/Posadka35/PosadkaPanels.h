@@ -11,6 +11,7 @@
 #include "PosadkaSheet.h"
 #include "PosadkaStrut.h"
 #include "PosadkaLampPose.h"
+#include "PosadkaHoodFace.h"
 #include <array>
 #include <memory>
 #include <mutex>
@@ -319,6 +320,27 @@ struct Panel
         Metal.Build(Id,Center,Half,Pivot,H.Belt);
         Moving=true;
         return true;
+    }
+    // Выступ задел уже поднятый лист. Плечо и скорость берём в точке
+    // касания, а не на высоте бампера. Положительный Pitch вращает вокруг -X.
+    void HitRaised(Vec P,Vec N,double Closing)
+    {
+        const auto R=Local(0);
+        const Vec Arm=P-R.Origin-R.Apply(Pivot+HingeArm);
+        const double Lever=Cross(Arm,R.Right).Dot(N);
+        const double Approach=Closing-Rate*Lever;
+        if (!(Approach>0.)) return;
+        // Удельный момент инерции листа длиной L относительно петель L²/3.
+        // Податливое крепление воспринимает поступательную часть импульса.
+        const double Inertia=4.*Half.Z*Half.Z/3.;
+        const double Impulse=Approach*Inertia/(Inertia+Lever*Lever);
+        Rate+=Impulse*Lever/Inertia;
+        const double Span=Joint[2].At.X-Joint[1].At.X;
+        const double Share=std::clamp(.5+Arm.Dot(R.Right)/Span,0.,1.);
+        if (!Joint[1].Broken) Joint[1].Speed+=.10*Impulse*(Joint[2].Broken ? 1.:1.-Share);
+        if (!Joint[2].Broken) Joint[2].Speed+=.10*Impulse*(Joint[1].Broken ? 1.:Share);
+        Kick=Kick+N*Impulse;
+        Moving=true;
     }
     void Hit(int Model,int Id,Vec P,Vec N,double Speed,double Width)
     {
@@ -949,7 +971,7 @@ private:
     // Верх ограниченной преграды ниже всего поднятого листа. Проверяем
     // форму до нового удара, включая прежние вмятины, перекос и ход петель.
     // Без выборки из пакета уверенно исключить контакт нельзя.
-    bool BelowHood(double Top,const PosadkaDamage::Field* Rendered)
+    bool BelowHood(double Top,const PosadkaDamage::Field* Rendered,const HoodFace* Face,Vec Inward,double Speed)
     {
         if (!LastSeat.Raised || Parts[0].Axis.Mode!=1) return false;
         auto Saved=Free[0].Source;
@@ -959,6 +981,7 @@ private:
             if (!Saved->Image.CaptureSites(LastSeat.Projector,LastSeat.Points)) return false;
         }
         const auto R=Parts[0].Local(0);
+        HoodFootprint Patch;
         const auto Test=[&](const auto& At)
         {
             for (const auto V:LastSeat.HoodSkin)
@@ -967,6 +990,7 @@ private:
                 const Vec P=R.Origin+R.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
                 // Запас больше диагонали ячейки SampleSkin (22 мм) с округлением.
                 if (!(P.Y>Top+.05)) return false;
+                if (Face) Patch.Consider(*Face,P);
             }
             return true;
         };
@@ -974,6 +998,11 @@ private:
         // Передок больше не давит на лист через воздух. Усилия от рамы
         // по-прежнему передаются через живые петли в Mount::Step.
         Free[0].Source=Saved;
+        // Балка проходит снизу. Стойка той же грани может выступать
+        // выше в другом сечении. Отдельный импульс получает только лист.
+        Vec Touch;
+        if (Face && Face->Covered && Patch.Find(*Face,Touch))
+            Parts[0].HitRaised(Touch,Face->Normal,Speed*Inward.Dot(Face->Normal));
         return true;
     }
     void Isolate(unsigned Mask)
@@ -1314,12 +1343,13 @@ public:
         const auto& Gate=Parts[12];
         return Gate.Axis.Mode<2 && (!Gate.Joint[1].Broken || !Gate.Joint[2].Broken);
     }
+    bool RaisedHood() const { return LastSeat.Raised; }
     void Hit(int Model,Vec At,Vec Inward,double Speed,double Radius,double Slip=0.,double HalfHeight=0.,
-             const PosadkaDamage::Field* Rendered=nullptr)
+             const PosadkaDamage::Field* Rendered=nullptr,const HoodFace* Face=nullptr)
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7 ||
             !std::isfinite(HalfHeight) || HalfHeight<0.) return;
-        const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight,Rendered);
+        const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight,Rendered,Face,Inward,std::min(Speed,40.));
         Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
         if (LastSeat.Ready) LastSeat.Projector.CopyScratches(Wear);
