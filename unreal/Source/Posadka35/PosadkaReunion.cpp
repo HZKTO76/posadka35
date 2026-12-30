@@ -71,6 +71,12 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
             S.Rain=Weather.Rain.Value()>.025;
             S.Night=Weather.Read().Lamps>.5;
             S.ByCar=Walker->GetDistanceTo(Car)<600.;
+            if (Switched)
+            {
+                // Даже когда до Tab напарник не успел начать своё занятие.
+                const auto MeetingAt=Walker->GetActorLocation();
+                S.Near=Downtime.Town.At(MeetingAt.X,MeetingAt.Y);
+            }
         }
         if (!Switched && !WasActive)
         {

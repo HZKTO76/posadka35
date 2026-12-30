@@ -111,7 +111,12 @@ inline Moment Choose(const Situation& S,int Beat)
         }
         break;
     case 2:
-        if (S.Near==Place::Garage)
+        if (M.Pair && S.Near==Place::Garage && S.Night && S.ByCar && S.Utug)
+        {
+            M.Opening="Царёв, ты спишь? Мы тут всё уронили.";
+            M.Answer="Читырку тоже? Ниже уже некуда.";
+        }
+        else if (S.Near==Place::Garage)
         {
             M.Opening=S.Utug ? "Пружину на воротах надо бы подтянуть." : "Плечом поддел. Ворота опять просели.";
             M.Answer=S.Utug ? "Подержу. Только ключ у тебя." : "Вечером вдвоём петли поправим.";

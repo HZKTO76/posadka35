@@ -76,7 +76,7 @@ struct Session : APosadkaMode
     }
     void errand(int hz,FKey pick)
     {
-        const bool mix=Story.Place==Stop::Shop;
+        const bool mix=SideJob::Destination(Story)==Stop::Garage;
         garage=parts=10.;
         assert(tick(E) && tick(pick));
         for (int i=0;i<3*hz && Errand.Waiting();++i) assert(tick());
@@ -84,6 +84,11 @@ struct Session : APosadkaMode
         assert(!Errand.Open() && Remix.Open()==mix && saves==1);
         const auto loaded=read(checkpoint);
         assert(!SideJob::RightHero(loaded));
+        if (mix)
+        {
+            assert(tick() && Remix.Open() && !Car->tick && saves==1);
+            assert(tick(BackSpace) && !Remix.Open() && Car->tick && saves==1);
+        }
         assert((mix ? loaded.Mix:loaded.Keys)==(pick==One ? Job::Kept:Job::Broken));
     }
     void stationary(int hz)

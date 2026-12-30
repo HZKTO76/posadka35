@@ -1,9 +1,30 @@
+#include <string_view>
 #include "Idle.inl"
 #include "Gaze.inl"
 int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
+    // No earlier idle action. The successful switch supplies the location.
+    for (int Hz:{30,60,120}) for (bool Garage:{false,true})
+    {
+        APosadkaMode M;
+        M.Weather.Lamps=1;
+        M.Downtime.Town.Points[2].Valid=Garage;
+        M.B.Follow=true;
+        M.Level.Hidden=true;
+        for (int I=0;I<90*Hz;++I) M.TickReunion(1.f/Hz,false);
+        assert(M.Downtime.LastAction().Beat<0);
+        M.B.Here.X=232;
+        M.Level.Hidden=false;
+        M.Pass();
+        const auto& Shot=M.Reunion.Now();
+        assert(Shot.Pair && Shot.SpeakerUtug() && Shot.Beat==2);
+        assert((std::string_view(Shot.Words()).find("уронили")!=std::string_view::npos)==Garage);
+        for (int I=0;I<3*Hz;++I) M.TickReunion(1.f/Hz,false);
+        assert(Shot.Active() && !Shot.SpeakerUtug());
+        assert((std::string_view(Shot.Words()).find("Ниже")!=std::string_view::npos)==Garage);
+    }
     CheckGaze();
     int Cases=0;
     for (int Hz:{30,60,120}) for (bool Free:{false,true}) for (bool Reverse:{false,true})

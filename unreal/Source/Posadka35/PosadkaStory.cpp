@@ -231,7 +231,8 @@ bool APosadkaMode::TickStory(float Dt)
     if (bEncore)
     {
         const bool bHere=bClear && !Walker && !IsValid(Kros) && Driver->GetPawn()==Car &&
-            Story.Place==PosadkaStory::Stop::Shop && Story.Mode==Phase::Travel;
+            (Story.Place==PosadkaStory::Stop::Shop || PosadkaStory::SideJob::AfterKeys(Story)) &&
+            Story.Mode==Phase::Travel;
         if (bHere && Remix.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E),
             Press(EKeys::BackSpace),Press(EKeys::R)) && UpdateEncore()) return true;
         StopEncore();

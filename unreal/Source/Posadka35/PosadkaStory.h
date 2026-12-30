@@ -5,6 +5,7 @@
 #include "PosadkaStationLens.h"
 #include "PosadkaStoryLens.h"
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace PosadkaStory
@@ -261,6 +262,10 @@ struct Campaign
         }
         case Phase::Scene:
             Time+=Dt;
+            // На 30/60 Гц сумма шагов иногда на несколько триллионных
+            // меньше границы плана. Камера, субтитры и лицо читают одни часы.
+            if (const double CutAt=4.*std::ceil(Time/4.); CutAt-Time<1.e-9)
+                Time=CutAt;
             if (Time+1.e-6<Duration() && !In.Skip) break;
             Time=Duration();
             if (Place==Stop::Start || Place==Stop::Shop || Place==Stop::Square) Mode=Phase::Choice;

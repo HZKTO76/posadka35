@@ -247,7 +247,8 @@ int main()
                 const std::string caption=std::string("За рулём    /    ")+Name(active);
                 APosadkaHud hud(w,h,key.empty() ? key:key+(active==Hero::Tsarev ? "_a":"_b"));
                 hud.DrawDraft(m,w/hud.Unit,h/hud.Unit);
-                assert(hud.photos.empty() && hud.words.size()==10);
+                assert(hud.photos.empty() && hud.words.size()==11);
+                hud.expect(Chapter(m.Story));
                 hud.expect("Царёв / Черновики");
                 hud.expect(caption.c_str());
                 hud.expect("Отпустите I");

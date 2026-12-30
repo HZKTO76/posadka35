@@ -127,6 +127,12 @@ inline Scene Dialogue(const Campaign& C,bool Solved=false,bool Copied=false)
                  {Rear,"Каспер",C.Film ? "В 00:35. К вокзалу шло такси с вашим номером."
                                          : "Такси с вашим номером. В 00:35 к вокзалу."}}};
     case Stop::Paint:
+        // После передачи ключа оператор сам признаёт промах. В ответ
+        // Утюг показывает, где искать доказательство, без упрёка другу.
+        if (C.StationDriver==Hero::Utyug && Tsarev)
+            return {{{Witness,"Утюг","И что покажем на сходке?"},
+                     {Driver,"Царёв","Это фиаско, братан. Слово против слова."},
+                     {Establish,"Утюг","Глянь. Маляр снял такси. Номер наш."}}};
         return {{{Wheel,Name(C.StationDriver),C.StationDriver==Hero::Tsarev ?
                     "Вы каждую машину снимаете до покраски?" : "А при приёмке вы машины снимаете?"},
                  {Rear,Name(Photographer),Photographer==Hero::Tsarev ?
