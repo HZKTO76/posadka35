@@ -1,0 +1,3 @@
+file,seconds,unique_frames,bytes,audio_hz,left_corr,right_corr
+OnTheBet.mp4,16,240,482420,48000,0.99041,0.99071
+Desk.mp4,4,60,182837,32000,0.98883,0.97666
