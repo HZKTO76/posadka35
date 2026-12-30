@@ -157,7 +157,15 @@ public:
             const double W=1.-T*T*(3.-2.*T);
             Result=Result+C.Normal*(W*C.Depth);
         }
-        if (Result.Squared()>.22*.22) Result=Result*(.22/std::sqrt(Result.Squared()));
+        // Поля соседних складок суммируются. Жёсткий обрез по радиусу
+        // давал излом на узких треугольниках штамповки. На интервале
+        // 205–235 мм наклон плавно падает с единицы до нуля.
+        if (Result.Squared()>.205*.205)
+        {
+            const double R=std::sqrt(Result.Squared());
+            const double L=R>=.235 ? .22:R-(R-.205)*(R-.205)/.06;
+            Result=Result*(L/R);
+        }
         return Result;
     }
 
