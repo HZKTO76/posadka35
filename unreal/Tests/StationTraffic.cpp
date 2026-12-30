@@ -7,7 +7,9 @@
 #include "../Source/Posadka35/PosadkaStation.h"
 #include "../Source/Posadka35/PosadkaNorthLanes.h"
 #include "../Source/Posadka35/PosadkaHandoff.h"
+#include "PassengerLens.h"
 #include <cstdio>
+#include <string_view>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -42,16 +44,16 @@ bool Blocks(const Pose& Car,double X,double Y,double DX,double DY)
     return Clip(C*X+S*Y,C*DX+S*DY,.01*Box.X) && Clip(C*Y-S*X,C*DY-S*DX,.01*Box.Y);
 }
 
-NumberView Observe(const Pose& P,const Flow& F,int Id)
+NumberView Observe(const Pose& P,const Flow& F,int Id,PassengerLens::Point Eye)
 {
     const auto& T=F.Slots[Id].Car;
     const double C=std::cos(P.Heading),S=std::sin(P.Heading);
     const double U=std::cos(T.Heading),V=std::sin(T.Heading);
-    const double X=100.*(P.X-T.X)+C*StationLens::EyeX-S*StationLens::EyeY;
-    const double Y=100.*(P.Y-T.Y)+S*StationLens::EyeX+C*StationLens::EyeY;
-    return StationLens::Inspect(X*U+Y*V,Y*U-X*V,StationLens::EyeZ,[&](double A,double Z)
+    const double X=100.*(P.X-T.X)+C*Eye.X-S*Eye.Y;
+    const double Y=100.*(P.Y-T.Y)+S*Eye.X+C*Eye.Y;
+    return StationLens::Inspect(X*U+Y*V,Y*U-X*V,Eye.Z,[&](double A,double Z)
     {
-        return ((A*U-X)*C+(A*V-Y)*S)/std::hypot(A*U-X,A*V-Y,Z-StationLens::EyeZ);
+        return ((A*U-X)*C+(A*V-Y)*S)/std::hypot(A*U-X,A*V-Y,Z-Eye.Z);
     },[&](double A,double B,double)
     {
         for (const auto& Other:F.Slots)
@@ -73,7 +75,7 @@ double Approach(const Flow& F,int Path,double S,double V,double Dt,double Limit)
     return V+std::clamp(Limit-V,-3.2*Dt,1.6*Dt);
 }
 
-void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,double Kmh)
+void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,double Kmh,bool Physical,Hero Driver)
 {
     const auto L=Station.Lanes[Lane],Other=Station.Lanes[1-Lane];
     const auto& R=F.Roads[L.Path];
@@ -91,7 +93,9 @@ void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,doub
         const auto H=PosadkaLineup::Hub(I,Torp);
         Wheels[I]={.01*H.X,.01*H.Y,0.,true};
     }
+    PassengerLens Lens{Physical};
     Campaign C;
+    C.Lead=Driver;
     C.Film=C.Together=true;
     C.Place=Stop::Station;
     int Slot=-1,Signal=-1;
@@ -117,7 +121,7 @@ void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,doub
             Check(Station.Target(F)==Slot,"lost taxi or changed slot");
             const auto& A=F.Slots[Slot];
             Check(A.Path==Other.Path && A.Car.Type==Torp,"wrong taxi");
-            In.Plate=Observe(P,F,Slot);
+            In.Plate=Observe(P,F,Slot,Lens.Eye);
         }
         if (C.Advance(Dt,In))
         {
@@ -132,10 +136,12 @@ void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,doub
             Station.Reserve(F,Player,false,false);
             Check(F.Reserved<0 && A.Taxi() && !A.Dwell && A.Car.X==Before.X && A.Car.Y==Before.Y,
                   "changed or removed car at shutter");
-            std::printf("%d,%d,%d,%d,%d,%.1f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
+            if (Physical) Lens.Report(C,In.Plate,P,&Before,L.Path,Hz,Wet,"traffic",Slow,Kmh,N*Dt);
+            else std::printf("%d,%d,%d,%d,%d,%.1f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
                 L.Path,Hz,int(Wet),Slow,Slot,Kmh,Gap,Spawn,A.Car.Speed*3.6,Frame,Offset,A.S-Other.S,N*Dt);
             return;
         }
+        Lens.Tick(C,Dt,P,Slot>=0 ? &F.Slots[Slot].Car:nullptr);
         if (!InShot && C.Mode==Phase::Brake) Frame=Offset;
         if (Signal<0 && C.Brake.Open()) Signal=N+1;
         Station.Reserve(F,Player,true,N==0);
@@ -179,7 +185,8 @@ void Run(Flow F,const StationRun& Station,int Lane,int Hz,bool Wet,int Slow,doub
 
 int main(int argc,char** argv)
 {
-    if (argc!=2) return 2;
+    const bool Physical=argc==3 && std::string_view(argv[2])=="--physical";
+    if (argc!=2 && !Physical) return 2;
     std::ifstream File(argv[1],std::ios::binary);
     std::vector<std::uint8_t> Bytes((std::istreambuf_iterator<char>(File)),{});
     Flow Map;
@@ -189,18 +196,23 @@ int main(int argc,char** argv)
     Check(Station.Lanes[0].Path==4 && Station.Lanes[1].Path==5,"station lanes");
     Check(Blocks({0.,0.,0.,0.,0.,0.,Torp},-8.,0.,16.,0.) &&
           !Blocks({0.,0.,0.,0.,0.,0.,Torp},-8.,3.,16.,0.),"civilian sight test");
-    std::puts("lane,hz,wet,slow_at_m,slot,approach_kmh,min_lead_m,spawn_range_m,taxi_kmh,"
+    if (Physical) PassengerLens::Header();
+    else std::puts("lane,hz,wet,slow_at_m,slot,approach_kmh,min_lead_m,spawn_range_m,taxi_kmh,"
               "frame_offset_m,photo_offset_m,taxi_offset_m,elapsed_s");
     for (int Lane:{0,1}) for (int Hz:{30,60,120}) for (bool Wet:{false,true})
     for (int Slow:{80,100,120,150,180}) for (double Kmh:{18.,6.,8.5,9.})
     {
         if (Slow!=180 && Kmh!=18.) continue;
-        try { Run(Map,Station,Lane,Hz,Wet,Slow,Kmh); }
+        try
+        {
+            Run(Map,Station,Lane,Hz,Wet,Slow,Kmh,Physical,Hero::Tsarev);
+            if (Physical) Run(Map,Station,Lane,Hz,Wet,Slow,Kmh,true,Hero::Utyug);
+        }
         catch (const std::exception& E)
         {
             std::fprintf(stderr,"lane=%d Hz=%d wet=%d slow=%d kmh=%g: %s\n",Lane+4,Hz,int(Wet),Slow,Kmh,E.what());
             return 1;
         }
     }
-    std::fprintf(stderr,"StationTraffic: 96 photos, dry/wet, 30/60/120 Hz, nine slots on reset\n");
+    std::fprintf(stderr,"StationTraffic: %d photos, dry/wet, 30/60/120 Hz, nine slots on reset\n",Physical ? 192:96);
 }

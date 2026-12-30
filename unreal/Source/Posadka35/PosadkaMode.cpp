@@ -1664,7 +1664,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const auto PreviousLead=Story.Lead;
         const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
-        if (bStory) TickProof(DeltaSeconds);
+        if (bStory) { TickProof(DeltaSeconds); TickPassenger(DeltaSeconds); }
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
@@ -1680,6 +1680,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
     if (!Walker && !bBrake && Press(EKeys::G)) Workshop();
+    if (bGarage && PhoneTake.Active) HidePassenger();
     if (!Error.IsEmpty()) return;
     if (bGarage)
     {
@@ -1738,6 +1739,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
             (bStory || bFreeDuo) ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
+    if (Walker && PhoneTake.Active) HidePassenger();
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
     {
         ManualBeams=!Headlights[0]->IsVisible();

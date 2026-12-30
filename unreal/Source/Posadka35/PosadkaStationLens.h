@@ -23,6 +23,15 @@ struct StationLens
         return 2.*std::atan2(220.,DistanceCm)*57.29577951308232;
     }
 
+    // Стабилизация вырезает участок 4,4 м из широкого поля камеры.
+    // Требуем вписать в круг изображения (96°) даже дальний угол кропа.
+    static bool Fits(double Facing,double DistanceCm)
+    {
+        const double Radius=std::hypot(220.,220.*Height/Width);
+        const double Margin=48.*.0174532925199433-std::atan2(Radius,DistanceCm);
+        return Margin>=0. && Facing>=std::cos(Margin);
+    }
+
     // Eye — положение объектива в системе такси. Aim — направление от
     // объектива к центру номера в системе нашей машины, нормированное.
     template<class Direction,class Blocked>

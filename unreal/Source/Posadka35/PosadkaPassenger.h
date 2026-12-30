@@ -1,0 +1,112 @@
+// «Два ключа». Телефон и обе кисти имеют одну опору. Размеры предмета
+// и положение актёра в сантиметрах кузова UE, суставы P35G в метрах.
+#pragma once
+#include "PosadkaReunionPose.h"
+
+namespace PosadkaPassenger
+{
+using PosadkaRig::Vec;
+using PosadkaReunion::Gesture::Axes;
+using PosadkaReunion::Gesture::Get;
+using PosadkaReunion::Gesture::Cross;
+
+constexpr float Rad=.01745329252f;
+struct Frame
+{
+    float X,Y,Z,Pitch,Yaw,Roll;
+    float HeadPitch,HeadYaw;
+    float Glance=0;
+};
+
+inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,float Turn=0.f)
+{
+    const float A=std::clamp(Raise,0.f,1.f);
+    const float Rest=1.f-A;
+    const float Breath=std::sin(Seconds*(Utug ? 1.72f:1.48f));
+    const float Lift=std::sin(A*3.14159265f);
+    const float Side=Utug ? -1.2f:1.f;
+    const float Yaw=std::clamp(YawDeg,-18.f,18.f);
+    const float Pitch=std::clamp(PitchDeg,-6.f,8.f);
+    const float Look=Turn*Turn*(3.f-2.f*Turn)*Rest;
+    return {12.f-4.f*A+1.5f*Lift,
+            36.f+Side*Rest+Yaw*.27f*A,
+            103.f+10.f*A+Breath*.25f*Rest,
+            -9.f*Rest+Pitch*A,Yaw*A+Side*Rest,0.f,
+            (-13.f+Breath*.55f)*Rest+A*(-4.f+Pitch*.26f)+Look*(12.f+Breath*.8f),
+            Yaw*.49f*A+Side*Rest-Look*(Utug ? 35.f:32.f),Look};
+}
+
+// Базис в осях P35H. У телефона +X направлена от экрана к объективам.
+struct Mount
+{
+    Vec Forward,Right,Up,Centre;
+    explicit Mount(const Frame& F)
+    {
+        const float C=std::cos(F.Yaw*Rad),S=std::sin(F.Yaw*Rad);
+        const float H=std::cos(F.Pitch*Rad),V=std::sin(F.Pitch*Rad);
+        Forward={-H*S,V,H*C};
+        Right={-C,0,-S};
+        Up={V*S,H,-V*C};
+        Centre={(36.f-F.Y)*.01f,(F.Z-24.5f)*.01f,(F.X+30.f)*.01f};
+    }
+    Vec Point(float X,float Y,float Z) const
+    {
+        return Centre+(Forward*X+Right*Y+Up*Z)*.01f;
+    }
+};
+
+// Корпус удерживается между подушечками пальцев с тыльной стороны
+// и большими пальцами у экрана. Указательный не закрывает объектив.
+inline void Grip(const Mount& M,float* Bones,float Side)
+{
+    const bool Left=Side>0;
+    const int Arm=Left ? 5:9;
+    const auto Chest=Get(Bones,2);
+    const Vec Shoulder{Side*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
+    const Vec Goal=M.Point(-10.495f,-12.192f*Side,Left ? -7.49f:-7.10f);
+    const Vec Delta=Goal+Chest.Point(Shoulder)*(-1);
+    const float D=std::sqrt(Delta.Size2());
+    const Vec Axis=Delta.Unit(),Pole{.55f*Side,-1.f,.18f};
+    const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
+    const Vec Upper=Axis*Along+Bend*std::sqrt(std::max(0.f,.29f*.29f-Along*Along));
+    const Vec Lower=Delta+Upper*(-1);
+    const auto HandAxes=[&](float In,float Tilt=5.879f)
+    {
+        const float A=In*Rad,B=Tilt*Rad,R=10.046f*Rad;
+        const Vec Inside=M.Right*Side;
+        const auto Flat=M.Forward*std::cos(A)+Inside*std::sin(A);
+        const auto Across=Inside*std::cos(A)+M.Forward*(-std::sin(A));
+        const auto Finger=Flat*std::cos(B)+M.Up*std::sin(B);
+        const auto Vertical=M.Up*std::cos(B)+Flat*(-std::sin(B));
+        return Axes{(Across*std::cos(R)+Vertical*std::sin(R))*(-Side),
+                    Finger*(-1),Vertical*std::cos(R)+Across*(-std::sin(R))};
+    };
+    const auto Palm=HandAxes(8.341f);
+    const Vec Hinge=Cross(Lower,Upper).Unit();
+    const auto ArmBone=Axes::Aim(Upper,Hinge).Put(Bones,Arm,Shoulder,Chest.Point(Shoulder));
+    const auto Forearm=Axes::Aim(Lower,Hinge*.38f+Palm.X*.62f).Put(Bones,Arm+1,Elbow,ArmBone.Point(Elbow));
+    const auto Hand=Palm.Put(Bones,Arm+2,Wrist,Forearm.Point(Wrist));
+    const Vec Knuckle{Side*.1783f,.723f,-.0027f},Tip{Side*.1673f,.6914f,-.0081f},Thumb{Side*.1463f,.7826f,.0413f};
+    const auto First=HandAxes(46.239f).Put(Bones,Arm+3,Knuckle,Hand.Point(Knuckle));
+    HandAxes(74.989f).Put(Bones,Left ? 21:22,Tip,First.Point(Tip));
+    HandAxes(26.629f,-23.738f).Put(Bones,Left ? 23:24,Thumb,Hand.Point(Thumb));
+}
+
+// После сидячего ключа с рулём по центру. Седалище, спина и ноги
+// сохраняют привязку к штатному сиденью. Поворот распределён по шее.
+inline void Pose(const Frame& F,float* Bones)
+{
+    const Mount M(F);
+    Grip(M,Bones,1.f);
+    Grip(M,Bones,-1.f);
+    for (int I:{3,4})
+    {
+        const float W=I==3 ? .47f:1.f;
+        const Vec Bind=I==3 ? Vec{0,1.49f,-.005f}:Vec{0,1.57f,.007f};
+        const Mount Turn({0,0,0,F.HeadPitch*W,F.HeadYaw*W,0,0,0});
+        const Axes Look{Turn.Right*(-1),Turn.Up,Turn.Forward};
+        Look.Put(Bones,I,Bind,Get(Bones,I-1).Point(Bind));
+    }
+}
+}

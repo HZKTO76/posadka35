@@ -5,7 +5,7 @@
 
 namespace PosadkaStory
 {
-enum class Shot { Establish, Wheel, Driver, Rear };
+enum class Shot { Establish, Wheel, Driver, Rear, Witness };
 struct View { double X,Y,Z,AimX,AimY,AimZ,Fov; };
 
 // Мягкое заполнение у лица следует за интенсивностью дневного света.
@@ -30,6 +30,15 @@ inline View Frame(Shot Id,double T)
     case Shot::Driver:
         // Лицо в боковом окне перед средней стойкой, свободное место вдоль взгляда.
         return {Move(197,163),Move(-151,-161),Move(111,116),Move(-5,-12),Move(-43,-44),Move(105,107),39};
+    case Shot::Witness:
+    {
+        // Ответный план со стороны пассажира. Общий план или фонарь
+        // отделяет его от обратного ракурса на водителя.
+        auto V=Frame(Shot::Driver,T);
+        V.Y=-V.Y;
+        V.AimY=-V.AimY;
+        return V;
+    }
     case Shot::Rear:
         // От угла левого фонаря к пятой двери, номер и фонарь остаются в кадре.
         return {Move(-339,-353),Move(-161,-118),Move(87,80),Move(-185,-187),-29,Move(78,81),39};

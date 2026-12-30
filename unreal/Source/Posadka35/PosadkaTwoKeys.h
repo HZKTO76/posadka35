@@ -108,7 +108,7 @@ inline Scene Dialogue(const Campaign& C)
                  {Driver,Me,Tsarev ? "Тут ещё восемь секунд до гудка."
                                     : "До гудка восемь секунд. В копии их нет."}}};
     case Stop::Square:
-        return {{{Establish,C.Caught ? Name(Photographer) : Mate,C.Caught ?
+        return {{{C.Caught && Photographer==C.Lead ? Driver:Witness,C.Caught ? Name(Photographer) : Mate,C.Caught ?
                     (Photographer==Hero::Tsarev ? "Гром, это твоё такси. Откуда наш номер?"
                                                 : "Гром, увеличь. Номер наш. А шашка чья?") :
                     (Tsarev ? "Гром, твой заказ у маляра. А номер наш."

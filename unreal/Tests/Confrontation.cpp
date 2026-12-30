@@ -1,0 +1,201 @@
+// Из unreal/ после сборки обычным C++20. Биты профиля и порядок нажатий
+// проверяем до, во время и после спора. Нужен assert.
+#include "../Source/Posadka35/PosadkaConfrontation.h"
+#include "../Source/Posadka35/PosadkaPhoneTake.h"
+#include <cassert>
+#include <cstdio>
+#include <string_view>
+
+namespace
+{
+using namespace PosadkaStory;
+using Beat=Confrontation::Beat;
+void Play(const Campaign& Initial,int Hz,bool Skip,int Extra)
+{
+    const auto Before=Initial.Encode();
+    Campaign C;
+    assert(C.Decode(Before.data(),Before.size()));
+    const float Dt=1.f/Hz;
+    Confrontation Q;
+    const auto Enter=[&]
+    {
+        Input Drive;
+        Drive.Press=true;
+        Drive.GarageMetres=1000.;
+        assert(!C.Advance(Dt,Drive) && C.Mode==Phase::Scene);
+        Drive.Skip=true;
+        assert(!C.Advance(Dt,Drive) && C.Mode==Phase::Choice);
+    };
+    Enter();
+    assert(Confrontation::KeepPhoto(C)==C.Caught);
+    assert(!Q.Tick(C,Dt,false,false,2)); // no E, no interception
+    const auto Send=[&](bool E=false,int Key=0,bool Back=false)
+    {
+        assert(Q.Tick(C,Dt,E,Back,Key) && C.Encode()==Before);
+        assert(C.Final==Ending::Pending);
+        if (Q.Open()) assert(C.Mode==Phase::Choice && Q.Exchange(C).Words && Q.Exchange(C).Speaker);
+    };
+    const auto Lines=[&]
+    {
+        for (int I=0;I<2;++I)
+        {
+            assert(!Q.Answered() && Cut(Q.Time)==I);
+            if (!I) assert(std::string_view(Q.Exchange(C).Speaker)==Name(C.Lead));
+            if (Skip) Send(true);
+            else for (int N=0;N<4*Hz;++N) Send(false,N%2 ? 4:3);
+            assert(Q.Time==4.*(I+1));
+        }
+        assert(Q.Answered() && Cut(Q.Time)==2);
+    };
+    Send(true,3);
+    Send(false,4);
+    assert(Q.Now==Beat::Denial);
+    for (int Pick:{1,2}) assert(*Q.OptionText(C,Pick));
+    Send(false,C.Film ? 2:1);
+    Lines();
+    assert(!Q.Matched(C) && !Q.Detour(C));
+    Send(false,1);
+    assert(Q.Now==Beat::Denial);
+    Send(false,C.Film ? 1:2);
+    Lines();
+    assert(Q.Matched(C) && Q.Detour(C)==C.Clue());
+    if (!Extra)
+    {
+        Send(true);
+        assert(!Q.Open());
+        if (C.Clue())
+        {
+            assert(C.Mode==Phase::Travel && C.Place==Stop::Square);
+            assert(!Q.Tick(C,Dt,false,false,0) && Q.Target(C)==Stop::Garage);
+            Input AtGarage;
+            AtGarage.Metres=200.;
+            AtGarage.GarageMetres=40.;
+            AtGarage.Press=true;
+            assert(!C.Advance(Dt,AtGarage) && !C.Framed());
+            AtGarage.GarageMetres=20.;
+            assert(!C.Advance(Dt,AtGarage) && C.Place==Stop::Garage && Confrontation::KeepPhoto(C));
+            AtGarage.Skip=true;
+            assert(C.Advance(Dt,AtGarage) && C.Negative && C.Place==Stop::Square);
+            Enter();
+        }
+    }
+    else
+    {
+        Send(false,1);
+        assert(Q.Now==Beat::Follow);
+        const auto Ask=std::string_view(Q.OptionText(C,2));
+        assert((Ask.find("Каспер")!=Ask.npos)==C.Together);
+        Send(false,Extra);
+        assert(Q.Now==Beat::Coda);
+        Lines();
+        assert(Q.Detour(C)==C.Clue());
+        if (C.Clue())
+        {
+            auto Preview=C;
+            auto Route=Q;
+            assert(Route.Tick(Preview,Dt,true,false,0) && Preview.Mode==Phase::Travel);
+            assert(!Route.Tick(Preview,Dt,false,false,0) && Route.Target(Preview)==Stop::Garage);
+            assert(Preview.Encode()==Before);
+        }
+        const auto Speaker=std::string_view(Q.Exchange(C).Speaker);
+        assert((Speaker=="Каспер")==bool(C.Together && Extra==2));
+        Send(false,2,true);
+    }
+    assert(!Q.Open() && C.Mode==Phase::Choice);
+    for (int End=1;End<=4;++End)
+    {
+        Campaign Finish=C;
+        Input Pick;
+        Pick.Pick=End;
+        assert(!Q.Tick(Finish,Dt,false,false,End));
+        const bool Allowed=End<=C.Choices();
+        assert(Finish.Advance(Dt,Pick)==Allowed);
+        if (!Allowed) { assert(Finish.Final==Ending::Pending); continue; }
+        assert(Finish.Final==Ending(End) && !Confrontation::KeepPhoto(Finish));
+        const auto Data=Finish.Encode();
+        assert(Finish.Decode(Data.data(),Data.size()) && Finish.Final==Ending(End));
+    }
+}
+
+void Lift(int Hz,Hero Driver)
+{
+    Campaign C;
+    C.Lead=Driver;
+    C.Place=Stop::Station;
+    PhoneTake Take;
+    const float Dt=1.f/Hz;
+    int Updates=0;
+    for (int I=0;I<Hz*10;++I) Updates+=Take.Tick(C,Dt,0,0);
+    assert(Updates>=239 && Updates<=241);
+    C.Mode=Phase::Brake;
+    for (int I=0;I<Hz;++I)
+    {
+        const auto Previous=Take.Raise();
+        assert(Take.Tick(C,Dt,-9,-2));
+        assert(Take.Raise()>=Previous && Take.Actor==C.Partner());
+        if (I>=Hz/2) assert(Take.Ready());
+    }
+    C.Caught=true;
+    C.Place=Stop::Square;
+    C.Mode=Phase::Travel;
+    for (int I=0;I<2*Hz;++I)
+    {
+        Take.Tick(C,Dt,0,0);
+        assert(!Take.Ready());
+        if (I<Hz*2/5) assert(Take.Raise()==1.f);
+        if (I>Hz*6/5) assert(Take.Raise()==0.f);
+    }
+    assert(C.Swap(0.,true,true));
+    assert(Take.Tick(C,Dt,0,0) && Take.Actor==Driver && Take.Raise()==0.f);
+    C.Mode=Phase::Scene;
+    for (int I=0;I<Hz;++I)
+    {
+        const float Before=Take.Turn;
+        Take.Tick(C,Dt,0,0);
+        assert(Take.Turn>=Before && Take.Turn-Before<1.6f*Dt);
+    }
+    assert(Take.Turn==1.f);
+    C.Interrupt();
+    for (int I=0;I<Hz;++I) Take.Tick(C,Dt,0,0);
+    assert(Take.Turn==0.f);
+    assert(!Take.Seated(Stop::End) && !Take.Seated(Stop::Shop));
+}
+}
+
+int main()
+{
+    for (int Hz:{30,60,120})
+    {
+        int Count=0,Garage=0;
+        for (auto Lead:{Hero::Tsarev,Hero::Utyug})
+        {
+            Lift(Hz,Lead);
+            for (auto Driver:{Hero::Tsarev,Hero::Utyug})
+            for (bool Film:{false,true}) for (bool Together:{false,true})
+            for (bool Caught:{false,true}) for (bool Negative:{false,true})
+            {
+                if (Negative && !(Film && Together && Caught)) continue;
+                Campaign C;
+                C.Lead=Lead;
+                C.Place=Stop::Square;
+                C.StationDriver=Driver;
+                C.Caught=Caught;
+                C.Film=Film;
+                C.Together=Together;
+                C.Negative=Negative;
+                for (bool Skip:{false,true}) for (int Extra:{0,1,2})
+                {
+                    Play(C,Hz,Skip,Extra);
+                    ++Count;
+                    Garage+=int(!Extra && C.Clue());
+                }
+                Confrontation Q;
+                C.Mode=Phase::Choice;
+                assert(Q.Tick(C,.1,true,false,0));
+                C.Interrupt();
+                assert(!Q.Tick(C,.1,false,false,0) && !Q.Open());
+            }
+        }
+        std::printf("%d Hz: %d confrontations, %d garage returns, both roles, 4 ending slots checked each\n",Hz,Count,Garage);
+    }
+}

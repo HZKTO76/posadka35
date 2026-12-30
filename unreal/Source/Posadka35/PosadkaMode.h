@@ -27,6 +27,8 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
+#include "PosadkaPhoneTake.h"
+#include "PosadkaConfrontation.h"
 #include "PosadkaProof.h"
 #include "PosadkaHandoff.h"
 #include "PosadkaWalkTalk.h"
@@ -43,6 +45,7 @@ class APosadkaShower;
 class UAudioComponent;
 class USoundWaveProcedural;
 class APosadkaWalker;
+class UPosadkaHero;
 class APosadkaKros;
 class APosadkaCivilCar;
 class UPosadkaPassAudio;
@@ -118,6 +121,7 @@ public:
     bool TakingShots() const { return bTakingShots; }
     PosadkaWeather::Climate Weather;
     PosadkaStory::Campaign Story;
+    PosadkaStory::Confrontation Dispute;
     PosadkaStory::Proof Trial;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
@@ -158,7 +162,7 @@ private:
     bool TickStory(float Dt);
     void TickProof(float Dt);
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;
-    void StoryLight(bool bDriverShot);
+    void StoryLight(bool bDriverShot,bool bRight=false);
     void EndStoryShot();
     bool bTakingShots=false;
     UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;
@@ -185,6 +189,12 @@ private:
     UPROPERTY() UPosadkaPassAudio* PassAudio=nullptr;
     PosadkaTraffic::Flow Traffic;
     PosadkaStory::StationRun StationPickup;
+    UPROPERTY(Transient) UPosadkaHero* Passenger=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* HandsetMesh=nullptr;
+    PosadkaStory::PhoneTake PhoneTake;
+    void TickPassenger(float Dt);
+    void HidePassenger();
+    FVector StationEye(const FTransform& Cabin) const;
     PosadkaStory::NumberView StationPlate() const;
     void TakeStationPhoto(PosadkaStory::NumberView Plate);
     UPROPERTY() TArray<APosadkaCivilCar*> Patrols;

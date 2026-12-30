@@ -1,4 +1,5 @@
 #include "PosadkaHero.h"
+#include "PosadkaPassenger.h"
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
@@ -122,6 +123,8 @@ struct FPosadkaHeroPose
     float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
     bool bSeated=false;
+    PosadkaPassenger::Frame Grip{};
+    int32 RequestedOutfit=-1;
     int32 Layers=PosadkaRig::Glasses;
 };
 
@@ -148,6 +151,7 @@ void UPosadkaHero::BeginPlay()
     const auto* Vehicle=Cast<APosadkaCar>(GetOwner());
     Pose=MakeShared<FPosadkaHeroPose>();
     Pose->bSeated=Vehicle!=nullptr;
+    if (bPassenger) Pose->Grip=PosadkaPassenger::At(bPartner,0,0,0,0);
     Pose->LastSteer=Vehicle ? 0.f : 2.f;
     Pose->Data=Data;
     auto Add=[this]()
@@ -175,7 +179,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     const auto Avatar=S.Data->Avatar(bRequested);
     if (!Avatar) return false;
     // Очки нужны только Царёву за рулём.
-    const int32 Layers=S.bSeated && !bRequested ? PosadkaRig::LayerCount : PosadkaRig::Glasses;
+    const int32 Layers=S.bSeated && !bPassenger && !bRequested ? PosadkaRig::LayerCount : PosadkaRig::Glasses;
     const TCHAR* Folder=bRequested ? TEXT("Utug") : TEXT("Hero");
     const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail"),TEXT("Detail")};
     static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::LayerCount);
@@ -203,6 +207,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     }
     S.Garment=Garment;
     S.Outfit=Slot;
+    S.RequestedOutfit=S.Data->Chosen[bRequested];
     if (S.Avatar)
     {
         S.Avatar.Reset();
@@ -308,6 +313,25 @@ void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,boo
     if (IsVisible()) UpdatePose(VerticalCm,2.f,false);
 }
 
+void UPosadkaHero::SeatPassenger(bool bUtug)
+{
+    if (Pose.IsValid()) return;
+    bPassenger=true;
+    bPartner=bUtug;
+    SetRelativeLocation(FVector(-30,36,24.5));
+}
+
+bool UPosadkaHero::Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds)
+{
+    if (!bPassenger || !Pose.IsValid() || !Pose->bSeated || !IsValid(Head) || !IsValid(Skin)) return false;
+    Pose->Grip=Grip;
+    Pose->Seconds=Seconds;
+    if (!HasRole(bUtug) || Pose->RequestedOutfit!=Pose->Data->Chosen[bUtug])
+        return RebuildAvatar(bUtug) && HasRole(bUtug);
+    UpdatePose(0,0,false);
+    return true;
+}
+
 void UPosadkaHero::Drive(float DeltaSeconds,float Steer)
 {
     if (!Ready()) return;
@@ -331,7 +355,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
                 S.Weight,Layer,S.Moment,S.MomentTime);
     }
     const float Closed=Layer.Closed;
-    const bool bTurn=bCreate || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
+    if (bPassenger)
+    {
+        Layer.EyePitch=-.075f*(1.f-S.Grip.Glance);
+        Layer.EyeYaw=-.025f-.15f*S.Grip.Glance;
+    }
+    const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     float Matrices[27*12];
     Layer.Gaze(Avatar,Matrices,Steer);
@@ -345,6 +374,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
     if (S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);

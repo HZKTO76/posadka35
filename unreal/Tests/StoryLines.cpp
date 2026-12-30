@@ -40,6 +40,7 @@ Scene Read(const Campaign& C)
         // Не более 12 знаков в секунду на неизменном плане в четыре секунды.
         Longest=std::max(Longest,Length(L.Words));
         Check(Longest<=48 && Text(L.Words).find_first_of("\r\n")==Text::npos,"long caption");
+        if (L.Camera==Shot::Witness) Check(Text(L.Speaker)==Name(C.Partner()),"wrong passenger");
         if (L.Camera==Shot::Driver) Check(Text(L.Speaker)==Name(C.Lead),"wrong voice behind the wheel");
         if (C.Final!=Ending::SecondTake)
             Check(Text(L.Words).find("эвакуатор")==Text::npos,"premature reveal");
