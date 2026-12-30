@@ -1,0 +1,282 @@
+// Real Start/Update/StopFirstTake, camera tracks, QTE, blocking, costumes and deck.
+// Doubles record calls to UE, actor/prop factories, RecordTake, lighting and audio.
+// No TickStory, GC, skinning, rendering, sound playback or Unreal runtime assumed.
+#include "PosadkaFirstCamera.h"
+#include "PosadkaFirstPose.h"
+#include "PosadkaFirstDeck.h"
+#include "PosadkaFirstTake.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+using PosadkaStory::Hero;
+using PosadkaStory::Handset::Mesh;
+using FString=std::string;
+using int32=std::int32_t;
+#define UE_LOG(...) ((void)0)
+enum class Fault { None,Room,Author,Friend,Prop,Camera,View };
+struct FVector
+{
+    double X=0,Y=0,Z=0;
+    FVector operator+(FVector B) const {return {X+B.X,Y+B.Y,Z+B.Z};}
+    FVector operator-(FVector B) const {return {X-B.X,Y-B.Y,Z-B.Z};}
+    FVector Rotation() const {return *this;} // inspect the unnormalised aim vector
+    double Size() const {return std::sqrt(X*X+Y*Y+Z*Z);}
+};
+struct FRotator {double Pitch,Yaw,Roll;};
+template<class T> bool IsValid(T* P) {return P && P->Alive;}
+struct Object {bool Alive=true;};
+class USceneComponent:public Object
+{
+public:
+    Fault Fail=Fault::None;
+    USceneComponent* Root=nullptr;
+    UProceduralMeshComponent* Prop=nullptr;
+    FVector At;
+    bool Visible=false;
+    void SetupAttachment(USceneComponent* P) {Root=P;}
+    void SetRelativeLocation(FVector P) {At=P;}
+    FVector GetComponentLocation() const {return Root ? Root->At+At:At;}
+    void SetVisibility(bool V,bool=false) {Visible=V;}
+};
+struct UPosadkaHero:USceneComponent
+{
+    int Slot=-1;
+    bool Utug=false,Registered=false;
+    double Yaw=0.;
+    float Clock=-1;
+    void ForRecording(bool U,int S) {assert(!Registered && Slot<0); Utug=U; Slot=S;}
+    void SetRelativeLocationAndRotation(FVector P,FRotator R) {At=P; Yaw=R.Yaw;}
+    void RegisterComponent() {assert(Root && Slot>=0 && !Registered); Registered=true;}
+    bool HasRole(bool U) const {return Registered && U==Utug && Root->Fail!=(U ? Fault::Friend:Fault::Author);}
+    void RecordTake(float T) {assert(Visible && Registered); Clock=T;}
+};
+class UProceduralMeshComponent:public USceneComponent
+{
+public:
+    Mesh Moving;
+    int Updates=0;
+    float Top() const
+    {
+        float Z=0;
+        for (auto& V:Moving.Vertices) Z=std::max(Z,V.Position[2]);
+        return Z;
+    }
+};
+namespace PosadkaStory
+{
+UProceduralMeshComponent* MakeProp(USceneComponent* Root,const Mesh& Static,const Mesh* Moving)
+{
+    assert(Root && Root->Prop && !Static.Indices.empty() && Moving);
+    if (Root->Fail==Fault::Prop) return nullptr;
+    Root->Prop->SetupAttachment(Root);
+    Root->Prop->Moving=*Moving;
+    return Root->Prop;
+}
+void UploadProp(UProceduralMeshComponent* P,int Section,const Mesh& Model,bool Create)
+{
+    assert(IsValid(P) && Section==1 && !Create && Model.Indices==P->Moving.Indices);
+    P->Moving=Model;
+    ++P->Updates;
+}
+}
+struct AActor:Object
+{
+    USceneComponent Root;
+    UPosadkaHero Cast[2];
+    int Count=0;
+    USceneComponent* GetRootComponent() {return &Root;}
+    void Destroy() {assert(Alive); Alive=false;}
+};
+template<class T> T* NewObject(AActor* Room) {assert(Room->Count<2); return &Room->Cast[Room->Count++];}
+enum AxisMode { AspectRatio_MaintainXFOV };
+struct ACameraActor:AActor
+{
+    FVector At,Aim;
+    struct
+    {
+        bool bOverride_DepthOfFieldFocalDistance=false,bOverride_DepthOfFieldFstop=false,bOverride_DepthOfFieldSensorWidth=false;
+        float DepthOfFieldSensorWidth=0,DepthOfFieldFocalDistance=0,DepthOfFieldFstop=0;
+    } PostProcessSettings;
+    bool bConstrainAspectRatio=true,Axis=false;
+    float Fov=0;
+    ACameraActor* GetCameraComponent() {return this;}
+    void SetAspectRatioAxisConstraint(AxisMode) {Axis=true;}
+    void SetFieldOfView(float F) {Fov=F;}
+    void SetActorLocationAndRotation(FVector P,FVector Direction) {At=P; Aim=Direction;}
+};
+struct Pawn:AActor
+{
+    bool Tick=true;
+    bool IsActorTickEnabled() const {return Tick;}
+    void SetActorTickEnabled(bool V) {assert(Tick!=V); Tick=V;}
+};
+struct Controller:Object
+{
+    Controller* PlayerCameraManager=this;
+    AActor *View=nullptr,*Owned=nullptr;
+    bool Reject=false;
+    int Cuts=0,Screen=1920;
+    void GetViewportSize(int32& W,int32& H) const {W=Screen; H=1080;}
+    AActor* GetPawn() {return Owned;}
+    AActor* GetViewTarget() {return View;}
+    void SetViewTarget(AActor* A) {if (!Reject) View=A;}
+    void SetGameCameraCutThisFrame() {++Cuts;}
+};
+struct APosadkaMode
+{
+    AActor Room,External;
+    ACameraActor Device;
+    UProceduralMeshComponent Prop;
+    Pawn Player,*Car=&Player;
+    Controller User,*Driver=&User;
+    int Lights=0,Audio=0,Stops=0;
+    bool bGarage=false,bStoryDriving=false;
+    explicit APosadkaMode(Fault F=Fault::None)
+    {
+        User.Owned=User.View=Car; User.Reject=F==Fault::View;
+        Room.Root.Fail=F; Room.Root.Prop=&Prop; Room.Root.At={387.,-565.,40.};
+    }
+    AActor* CreateBay(FString&) {return Room.Root.Fail==Fault::Room ? nullptr:&Room;}
+    APosadkaMode* GetWorld() {return this;}
+    template<class T> T* SpawnActor() {return Room.Root.Fail==Fault::Camera ? nullptr:&Device;}
+    void TimeOfDay() {assert((Lights==0)==Debut.Open()); ++Lights;}
+    void GarageAudio(int Event=0) {if (Event==-1) ++Stops; else {assert(!Event && Debut.Open()); ++Audio;}}
+    PosadkaStory::FirstTake Debut;
+    AActor* FirstRoom=nullptr;
+    ACameraActor* FirstEye=nullptr;
+    UPosadkaHero *FirstAuthor=nullptr,*FirstFriend=nullptr;
+    UProceduralMeshComponent* FirstDeck=nullptr;
+    int FirstCut=-1;
+    double FirstClock=-1.;
+    bool bFirstPaused=false;
+    bool StartFirstTake();
+    bool UpdateFirstTake();
+    void StopFirstTake();
+};
+#include "FirstStage.inl"
+
+static void Stop(APosadkaMode& S,bool Enabled=true)
+{
+    // TickStory calls Stop even on partial creation. Capture the owned actors
+    // before cleanup, without simulating GC of their components.
+    auto* Room=S.FirstRoom;
+    auto* Eye=S.FirstEye;
+    S.StopFirstTake();
+    S.StopFirstTake();
+    assert(!IsValid(Room) && !IsValid(Eye));
+    assert(!S.FirstAuthor && !S.FirstFriend && !S.FirstRoom && !S.FirstDeck && !S.FirstEye);
+    assert(S.FirstClock==-1. && S.FirstCut==-1 && !S.bFirstPaused && !S.Debut.Open() && S.Player.Tick==Enabled);
+}
+static void Failures()
+{
+    APosadkaMode A;
+    assert(!A.StartFirstTake());
+    A.Debut.Start(Hero::Tsarev,false);
+    A.Car=nullptr; assert(!A.StartFirstTake()); A.Car=&A.Player;
+    A.Driver=nullptr; assert(!A.StartFirstTake()); A.Driver=&A.User;
+    A.bGarage=true; assert(!A.StartFirstTake()); A.bGarage=false;
+    A.bStoryDriving=true; assert(!A.StartFirstTake()); A.bStoryDriving=false;
+    A.User.Owned=&A.External; assert(!A.StartFirstTake()); A.User.Owned=A.Car;
+    A.User.View=&A.External; assert(!A.StartFirstTake() && !A.FirstRoom);
+    for (auto F:{Fault::Room,Fault::Author,Fault::Friend,Fault::Prop,Fault::Camera,Fault::View})
+    {
+        APosadkaMode S(F);
+        S.Debut.Start(Hero::Tsarev,false);
+        assert(!S.StartFirstTake());
+        Stop(S);
+        assert(!S.Lights && !S.Audio && !S.Stops && S.User.View==S.Car && !S.User.Cuts);
+    }
+    for (bool External:{false,true})
+    {
+        APosadkaMode S;
+        S.Player.Tick=false;
+        S.Debut.Start(Hero::Utyug,false);
+        assert(S.StartFirstTake() && !S.StartFirstTake());
+        if (External)
+        {
+            S.User.View=&S.External;
+            assert(!S.UpdateFirstTake());
+        }
+        else assert(!S.Debut.Advance(.02,false,true,false)); // Backspace
+        Stop(S,false);
+        assert(S.User.View==(External ? &S.External:S.Car) && S.User.Cuts==(External ? 1:2));
+        assert(S.Audio==1 && S.Lights==2 && S.Stops==1);
+    }
+}
+static void Frame(const APosadkaMode& S)
+{
+    const double T=S.Debut.Time;
+    assert(!S.Player.Tick && S.User.View==&S.Device && S.FirstClock==T && S.Lights==1);
+    const auto O=PosadkaFirst::Origin;
+    const FVector Here{O.X,O.Y,O.Z};
+    for (bool U:{false,true})
+    {
+        const auto& H=S.Room.Cast[U];
+        const auto P=PosadkaFirst::Stage(U);
+        assert(H.Root==&S.Room.Root && H.Clock==float(T) && H.Utug==U && H.Slot==(U ? 1:2));
+        assert(H.Yaw==P.Yaw && (H.At-Here-FVector(P.X,P.Y,P.Z)).Size()<1e-6);
+    }
+    const auto Shot=PosadkaFirst::Camera(T);
+    const auto& Eye=S.Device;
+    const auto& Lens=Eye.PostProcessSettings;
+    assert(Shot.Cut==S.FirstCut && Eye.Axis && !Eye.bConstrainAspectRatio);
+    const double W=S.User.Screen;
+    const auto Gate=PosadkaFirst::Gate(W,1080);
+    // After cropping the side bars the projected size must match the authored shot.
+    constexpr double Half=std::numbers::pi/360.;
+    assert((Gate.Side>0)==(W==3840) && (W!=1920 || Eye.Fov==float(Shot.Fov)));
+    assert(std::abs(W/std::tan(Eye.Fov*Half)-(W-2.*Gate.Side)/std::tan(Shot.Fov*Half))<.002);
+    assert(Lens.bOverride_DepthOfFieldFocalDistance && Lens.bOverride_DepthOfFieldFstop &&
+           Lens.bOverride_DepthOfFieldSensorWidth && Lens.DepthOfFieldSensorWidth==36);
+    assert(Lens.DepthOfFieldFstop==(Shot.Cut==3 ? 6.3f:3.6f) && Lens.DepthOfFieldFocalDistance==float(Eye.Aim.Size()));
+    auto World=[&](PosadkaFirst::Point P){return S.Room.Root.At+Here+FVector(P.X,P.Y,P.Z);};
+    assert((Eye.At-World(Shot.Eye)).Size()<1e-6 && (Eye.At+Eye.Aim-World(Shot.Target)).Size()<1e-6);
+    assert(S.Prop.Visible && std::abs(S.Prop.Top()-PosadkaStory::FirstDeck::KeyZ(T))<.0001);
+}
+static void Run(Hero Lead,int Hz,int Screen)
+{
+    APosadkaMode S;
+    S.User.Screen=Screen;
+    auto& D=S.Debut;
+    D.Start(Lead,false);
+    assert(S.StartFirstTake());
+    Frame(S);
+    const auto Initial=S.Prop.Moving.Vertices;
+    const double Dt=1./Hz;
+    int Calls=1;
+    auto Step=[&]()
+    {
+        const int Updates=S.Prop.Updates;
+        const bool Moving=D.Time>=5.4 || S.FirstClock>=5.4;
+        assert(S.UpdateFirstTake());
+        assert(S.Prop.Updates==Updates+int(Moving));
+        ++Calls;
+        Frame(S);
+    };
+    while (D.Time<6.6) {assert(D.Advance(Dt,false,false,false)); Step();}
+    assert(D.Late() && S.FirstCut==4 && S.User.Cuts==5 && !S.Stops);
+    assert(D.Advance(Dt,false,false,true)); // R after REC latched and reels started
+    Step();
+    assert(!D.Late() && D.Time==0. && D.Lead==Lead && S.Stops==1 && S.FirstCut==0);
+    const auto& V=S.Prop.Moving.Vertices;
+    assert(V.size()==Initial.size() && std::memcmp(V.data(),Initial.data(),V.size()*sizeof(V[0]))==0);
+    const int Before=S.User.Cuts-1;
+    assert(Before==5);
+    while (D.Advance(Dt,D.Window(),false,false))
+    {
+        Step();
+        assert(S.User.Cuts-Before==1+S.FirstCut && D.Lead==Lead);
+    }
+    assert(S.FirstCut==6 && S.User.Cuts-Before==7 && S.Audio==Calls && S.Room.Count==2);
+    Stop(S);
+    assert(D.Good() && S.User.View==S.Car && S.User.Cuts==Before+8 && S.Stops==2 && S.Lights==2);
+    std::printf("%s,%d,%d,%d,%d,%d,%d\n",Lead==Hero::Tsarev ? "Tsarev":"Utyug",Hz,Screen,Calls,S.Prop.Updates,S.User.Cuts-Before-1,S.Stops);
+}
+int main()
+{
+    Failures();
+    std::puts("lead,hz,width,frames_including_retry,section1_updates,cuts_complete_pass,audio_stops");
+    for (Hero H:{Hero::Tsarev,Hero::Utyug}) for (int Hz:{30,60,120}) for (int W:{1920,3840}) Run(H,Hz,W);
+}

@@ -1,6 +1,7 @@
 // Minimal engine surfaces used by TickStory through the shop checkpoint.
 // Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
 #include "PosadkaKrosCue.h"
+#include "PosadkaFirstTake.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProjector.h"
 #include "PosadkaSideJob.h"
@@ -33,6 +34,7 @@ struct Stationary: APosadkaCar
 struct APosadkaMode
 {
     PosadkaStory::Campaign Story;
+    PosadkaStory::FirstTake Debut;
     PosadkaStory::Projector Reel;
     PosadkaStory::SideJob Errand;
     double club=1000.,garage=1000.,parts=1000.,square=1000.;
@@ -74,6 +76,34 @@ struct APosadkaMode
     void RecordLead(){if(!bStoryRehearsal)assert(SaveStory());}
     void StoryLight(bool){}
     void StopFinaleAudio(){}
+    // The cutscene host is simulated here. Timing, key edges and the
+    // transition into the first driving scene come straight from TickStory.
+    AActor recorder;
+    int starts=0,stops=0;
+    bool missingSet=false,lostSet=false,paused=false,recorded=false;
+    bool StartFirstTake()
+    {
+        assert(Debut.Open() && Debut.Time==0. && Story.Mode==PosadkaStory::Phase::Scene);
+        ++starts;
+        if (missingSet) return false;
+        Driver->SetViewTarget(&recorder);
+        Car->SetActorTickEnabled(false);
+        paused=true;
+        return true;
+    }
+    bool UpdateFirstTake()
+    {
+        return !lostSet && Driver->GetViewTarget()==&recorder;
+    }
+    void StopFirstTake()
+    {
+        ++stops;
+        recorded=Debut.Good();
+        if (Driver->GetViewTarget()==&recorder) Driver->SetViewTarget(Car);
+        if (paused) Car->SetActorTickEnabled(true);
+        paused=false;
+        Debut.Close();
+    }
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
     double StoryDistance(PosadkaStory::Stop s)const
     {
@@ -321,7 +351,10 @@ static void testSecretRoute()
             const bool reviewing=g.Reel.Open();
             assert(g.tick()==reviewing && !g.Errand.Open());
         };
-        assert(g.tick(Enter) && g.tick(BackSpace) && g.tick(One));
+        assert(g.tick(Enter) && g.Debut.Open());
+        for (int i=0;i<12*hz;++i) assert(g.tick(i==3*hz ? E:None));
+        assert(g.recorded && !g.Debut.Open() && !g.saves && c.Time==0.);
+        assert(g.tick(BackSpace) && g.tick(One));
         assert(c.Place==Stop::Projector && g.saves==1);
         g.club=10.;
         assert(g.tick(Enter) && g.tick(Right) && g.tick(Right) && g.tick(E));
@@ -373,8 +406,80 @@ static void testSecretRoute()
     }
 }
 
+static void testFirstTake()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    enum Path { Missing,Skip,Ready,Late,Retry,Reset,Police,Wanted,Camera,Lost };
+    int cases=0;
+    fail=Fault::None;
+    for (int hz:{30,60,120})
+    for (auto who:{Hero::Tsarev,Hero::Utyug})
+    for (auto path:{Missing,Skip,Ready,Late,Retry,Reset,Police,Wanted,Camera,Lost})
+    {
+        ++cases;
+        APosadkaMode g;
+        auto& c=g.Story;
+        auto& pc=g.controller;
+        pc.pawn=pc.target=g.Car;
+        g.frameTime=1.f/hz;
+        c.Lead=who;
+        const auto before=c.Encode();
+        pc.chord=Enter;
+        assert(!g.tick(F6) && !g.tick(PageDown));
+        pc.chord=None;
+        g.vehicle.speed=28.;
+        assert(!g.tick(Enter) && !g.starts);
+        g.vehicle.speed=0.;
+        g.missingSet=path==Missing;
+        assert(g.tick(Enter) && g.starts==1 && c.Time==0.);
+        if (path!=Missing)
+        {
+            assert(g.Debut.Open() && g.Debut.Lead==who && !g.Car->tick && pc.target==&g.recorder);
+            if (path==Skip) assert(g.tick(BackSpace));
+            else if (path==Ready || path==Late || path==Retry)
+            {
+                if (path==Retry)
+                {
+                    for (int i=0;i<7*hz;++i) assert(g.tick());
+                    assert(g.Debut.Late() && g.tick(R) && g.Debut.Time==0. && !g.Debut.Late());
+                }
+                const int cue=who==Hero::Tsarev ? 3*hz:4*hz;
+                for (int i=0;i<12*hz;++i)
+                {
+                    assert(g.Debut.Open() && c.Mode==Phase::Scene && c.Time==0.);
+                    assert(g.tick(i==cue && path!=Late ? E:i==hz ? Tab:None));
+                }
+                assert(g.recorded==(path!=Late) && !g.passes);
+            }
+            else if (path==Lost)
+            {
+                g.lostSet=true;
+                assert(g.tick());
+            }
+            else
+            {
+                AActor other;
+                if (path==Camera) pc.target=&other;
+                if (path==Wanted) g.Pursuit.Stars=1;
+                assert(g.tick(path==Reset ? PageDown:path==Police ? F6:None)==(path==Camera));
+                assert(pc.target==(path==Camera ? &other:g.Car) && g.Car->tick);
+                assert(!g.Debut.Open() && g.stops==1 && c.Mode==Phase::Travel);
+                assert(c.Encode()==before && !g.saves);
+                continue;
+            }
+        }
+        assert(!g.Debut.Open() && g.starts==1 && g.stops==1 && g.Car->tick);
+        assert(pc.target==g.Car && c.Mode==Phase::Scene && c.Time==0. && c.Encode()==before);
+        assert(!g.saves && g.tick(BackSpace) && c.Mode==Phase::Choice && g.tick(One));
+        assert(g.starts==1 && g.saves==1 && c.Place==Stop::Projector && c.Lead==who);
+    }
+    std::cerr<<"First take adapter cases="<<cases<<" rates=30/60/120 writes before choice=0\n";
+}
+
 static void testRoute()
 {
+    testFirstTake();
     testSecretRoute();
     testProjector();
     testErrands();

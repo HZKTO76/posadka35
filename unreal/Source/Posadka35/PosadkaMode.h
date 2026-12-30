@@ -28,6 +28,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaProjector.h"
+#include "PosadkaFirstTake.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaFinaleAudio.h"
 #include "PosadkaPhoneTake.h"
@@ -125,6 +126,19 @@ public:
     PosadkaWeather::Climate Weather;
     PosadkaStory::Campaign Story;
     PosadkaStory::Projector Reel;
+    PosadkaStory::FirstTake Debut;
+    UPROPERTY(Transient) AActor* FirstRoom=nullptr;
+    UPROPERTY(Transient) ACameraActor* FirstEye=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* FirstAuthor=nullptr;
+    UPROPERTY(Transient) UPosadkaHero* FirstFriend=nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* FirstDeck=nullptr;
+    int32 FirstCut=-1;
+    double FirstClock=-1.,FirstAudioNext=-1.;
+    bool bFirstPaused=false;
+    AActor* CreateBay(FString& Reason);
+    bool StartFirstTake();
+    bool UpdateFirstTake();
+    void StopFirstTake();
     PosadkaStory::SideJob Errand;
     UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> ProjectorFrames;
     bool LoadProjector();

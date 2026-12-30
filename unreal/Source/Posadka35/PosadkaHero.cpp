@@ -2,6 +2,7 @@
 #include "PosadkaPhoneClose.h"
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
+#include "PosadkaFirstPose.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
 #include "PosadkaUtug.h"
@@ -116,7 +117,7 @@ struct FPosadkaHeroPose
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
-    bool bActing=false;
+    bool bActing=false,bRecording=false;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
@@ -194,7 +195,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             return false;
         }
     }
-    int32 Slot=S.Data->Chosen[bRequested];
+    int32 Slot=TakeOutfit==INDEX_NONE ? S.Data->Chosen[bRequested]:TakeOutfit;
     TSharedPtr<const PosadkaRig::Section> Garment;
     if (Slot)
     {
@@ -339,6 +340,23 @@ void UPosadkaHero::Drive(float DeltaSeconds,float Steer)
     UpdatePose(0,FMath::Clamp(Steer,-1.f,1.f),false);
 }
 
+void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
+{
+    if (Pose.IsValid()) return;
+    bPartner=bUtug;
+    TakeOutfit=Slot;
+}
+
+// Only the two on-foot components owned by the memory enter this path.
+// The live pilot, walker and passenger keep their own clocks.
+void UPosadkaHero::RecordTake(float Seconds)
+{
+    if (!Ready() || Pose->bSeated) return;
+    Pose->bRecording=true;
+    Pose->Seconds=Seconds;
+    UpdatePose(0,2.f,false);
+}
+
 void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
 {
     auto& S=*Pose;
@@ -355,11 +373,13 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
                 S.Weight,Layer,S.Moment,S.MomentTime);
     }
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
-    const float Closed=Layer.Closed;
+    float Matrices[27*12];
+    const float Closed=S.bRecording
+        ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
+        : Layer.Closed;
     const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
-    float Matrices[27*12];
-    Layer.Gaze(Avatar,Matrices,Steer);
+    if (!S.bRecording) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
     if (bCreate || FMemory::Memcmp(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes))!=0)
     {
@@ -369,14 +389,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (!bBlink && !bTurn) return;
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
-    S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    if (!S.bRecording) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
     if (S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
     }
-    if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
+    if (!S.bSeated && !S.bRecording) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
         const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];
@@ -393,7 +413,13 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         const auto Rotation=FRotationMatrix::MakeFromXZ(FVector(X.X,X.Y,X.Z),FVector(Z.X,Z.Y,Z.Z));
         Head->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),Rotation.ToQuat());
     }
-    if (bPassenger && S.Grip.Close)
+    if (S.bRecording)
+    {
+        const auto Diction=PosadkaFirst::Speech(bPartner,S.Seconds);
+        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
+            [&](const auto& V,auto& P){ PosadkaFirst::Mouth(bPartner,Diction,Matrices,V,P); });
+    }
+    else if (bPassenger && S.Grip.Close)
         S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
             [&](const auto& V,auto& P){ PosadkaPassenger::Brow(Avatar,V,P); });
     else S.Dynamic[1].Send(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate);

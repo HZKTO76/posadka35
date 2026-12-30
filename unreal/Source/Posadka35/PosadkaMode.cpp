@@ -17,6 +17,7 @@
 #include "PosadkaCabin.h"
 #include "PosadkaSamaraDials.h"
 #include "PosadkaBayLight.h"
+#include "PosadkaFirstCamera.h"
 #include "PosadkaShower.h"
 #include "PosadkaBench.h"
 #include "Materials/Material.h"
@@ -88,6 +89,7 @@ bool ValidLocalWheel(const TSharedPtr<FJsonValue>& Entry,int32 Corner,double Rad
 AActor* MakeGroup(UWorld* World, const FVector& Origin)
 {
     AActor* Group = World->SpawnActor<AActor>();
+    if (!Group) return nullptr;
     USceneComponent* Root = NewObject<USceneComponent>(Group);
     Root->SetMobility(EComponentMobility::Static);
     Root->SetWorldLocation(Origin);
@@ -488,7 +490,8 @@ void APosadkaMode::Lamps(bool bOn)
 void APosadkaMode::TimeOfDay()
 {
     const auto S=Weather.Read();
-    const auto Camera=PosadkaWeather::Meter(S,bGarage);
+    const bool bInterior=bGarage || IsValid(FirstRoom);
+    const auto Camera=PosadkaWeather::Meter(S,bInterior);
     auto& Profile=Grade->Settings;
     Profile.AutoExposureMinBrightness=Camera.MinEV;
     Profile.AutoExposureMaxBrightness=Camera.MaxEV;
@@ -497,16 +500,16 @@ void APosadkaMode::TimeOfDay()
     Profile.ColorContrast=FVector4(1.,1.,1.,Camera.Contrast);
     Profile.BloomIntensity=Camera.Bloom;
     // Меняем яркость по кузову, не по лампам или тёмному углу мастерской.
-    Profile.AutoExposureLowPercent=bGarage ? 53.f : 64.f;
-    Profile.AutoExposureHighPercent=bGarage ? 82.f : 89.f;
-    Profile.AutoExposureSpeedUp=bGarage ? 2.f : 5.5f;
-    Profile.AutoExposureSpeedDown=bGarage ? 1.6f : 3.5f;
-    Profile.VignetteIntensity=bGarage ? .31f : .19f;
+    Profile.AutoExposureLowPercent=bInterior ? 53.f : 64.f;
+    Profile.AutoExposureHighPercent=bInterior ? 82.f : 89.f;
+    Profile.AutoExposureSpeedUp=bInterior ? 2.f : 5.5f;
+    Profile.AutoExposureSpeedDown=bInterior ? 1.6f : 3.5f;
+    Profile.VignetteIntensity=bInterior ? .31f : .19f;
     // Закрытый бокс освещают только его прямоугольные светильники. Внешние
     // источники в десятки тысяч люкс просвечивали через односторонние стены.
-    Sun->SetVisibility(!bGarage);
-    Moon->SetVisibility(!bGarage);
-    Sky->SetVisibility(!bGarage);
+    Sun->SetVisibility(!bInterior);
+    Moon->SetVisibility(!bInterior);
+    Sky->SetVisibility(!bInterior);
     Lamps(ManualBeams.Get(S.Headlights));
     if (StreetGlass) StreetGlass->SetScalarParameterValue(TEXT("Emission"),float(850.*S.Lamps));
     Sun->SetWorldRotation(FRotator(-S.Elevation,S.Azimuth,0));
@@ -516,7 +519,7 @@ void APosadkaMode::TimeOfDay()
     Sky->SetIntensity(float(S.Sky));
     Haze->SetFogDensity(float(S.Fog));
     // Туман в бокс на глубине 400 м проникать не должен.
-    Haze->SetVisibility(!bGarage);
+    Haze->SetVisibility(!bInterior);
     const float Ambient=float(PosadkaWeather::Smooth(-10.,10.,S.Elevation));
     Haze->SetFogInscatteringColor(FLinearColor(.34f,.47f,.66f)*Ambient+FLinearColor(.002f,.004f,.009f));
     if (AppliedWetness!=float(S.Wet))
@@ -1482,6 +1485,25 @@ void APosadkaMode::SyncStyle()
     bAppliedStickers = HasStickers;
 }
 
+AActor* APosadkaMode::CreateBay(FString& Reason)
+{
+    AActor* Group=MakeGroup(GetWorld(),Bay);
+    if (!Group)
+    {
+        Reason=TEXT("Не удалось создать помещение гаража");
+        return nullptr;
+    }
+    if (!Place(Group->GetRootComponent(),Data->GetStringField(TEXT("garage")),false,Reason))
+    {
+        Group->Destroy();
+        return nullptr;
+    }
+    for (const auto& Spec:PosadkaBay::Fixtures) BayLight(Group,Spec);
+    if (Debut.Open())
+        for (const auto& Spec:PosadkaFirst::Practical) BayLight(Group,Spec);
+    return Group;
+}
+
 void APosadkaMode::Workshop()
 {
     bMap = false;
@@ -1497,9 +1519,8 @@ void APosadkaMode::Workshop()
         Saved = Car->GetActorTransform();
         Car->SetParked(true);
         Car->PreviewRide(VehicleMenu(),Suspension,0.,true);
-        Room = MakeGroup(GetWorld(), Bay);
-        Place(Room->GetRootComponent(), Data->GetStringField(TEXT("garage")), false, Error);
-        for (const auto& Spec:PosadkaBay::Fixtures) BayLight(Room,Spec);
+        Room = CreateBay(Error);
+        if (!Room) return;
         const FVector Spot = Bay + ReadVector(Data->GetArrayField(TEXT("garageCar")));
         Car->SetActorLocationAndRotation(Spot, FRotator(0,Data->GetNumberField(TEXT("garageYaw")),0));
         Orbit = GetWorld()->SpawnActor<ACameraActor>();
@@ -1664,7 +1685,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const auto PreviousLead=Story.Lead;
         const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
-        if (bStory) { TickProof(DeltaSeconds); TickPassenger(DeltaSeconds); }
+        if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open()) TickPassenger(DeltaSeconds); }
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
