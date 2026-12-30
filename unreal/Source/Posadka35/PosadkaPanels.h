@@ -970,8 +970,8 @@ private:
         }
         if (LastSeat.Clear || (LastSeat.Raised && !Free[0].Source)) LastSeat.Points=Shell.Positions();
     }
-    // Верх ограниченной преграды ниже всего поднятого листа. Проверяем
-    // форму до нового удара, включая прежние вмятины, перекос и ход петель.
+    // Проверяем, отделён ли поднятый лист от преграды по высоте или
+    // по нормали к измеренной грани. Учитываем вмятины и ход петель.
     // Без выборки из пакета уверенно исключить контакт нельзя.
     bool BelowHood(double Top,const PosadkaDamage::Field* Rendered,const HoodFace* Face,Vec Inward,double Speed)
     {
@@ -986,13 +986,29 @@ private:
         HoodFootprint Patch;
         const auto Test=[&](const auto& At)
         {
+            bool Above=true;
+            bool Ahead=Face && Face->Covered && std::abs(Face->Normal.Squared()-1.)<.001;
+            bool Diagonal=Ahead;
             for (const auto V:LastSeat.HoodSkin)
             {
                 const auto D=At({100.*V.Z,-100.*V.X,100.*V.Y});
                 const Vec P=R.Origin+R.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
                 // Запас больше диагонали ячейки SampleSkin (22 мм) с округлением.
-                if (!(P.Y>Top+.05)) return false;
-                if (Face) Patch.Consider(*Face,P);
+                Above=Above && P.Y>Top+.05;
+                // Нижняя кромка у петель может быть ниже ограждения, но
+                // находиться позади носа. Проверяем весь лист по одной оси,
+                // оставляя ещё 3 см податливости у фронта. Разные вершины
+                // по разные стороны угла не доказывают зазор треугольника.
+                if (Ahead || Diagonal)
+                {
+                    const double Gap=(P-Face->At).Dot(Face->Normal);
+                    Ahead=Ahead && Gap>.08;
+                    // У верхнего ребра проверяем наклонную плоскость
+                    // с суммой обоих запасов и минимумом 5 см до грани.
+                    Diagonal=Diagonal && Gap>.05 && Gap+P.Y-Top>.13;
+                }
+                if (!Above && !Ahead && !Diagonal) return false;
+                if (Above && Face) Patch.Consider(*Face,P);
             }
             return true;
         };
