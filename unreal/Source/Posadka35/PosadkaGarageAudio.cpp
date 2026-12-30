@@ -2,11 +2,23 @@
 #include "PosadkaMode.h"
 #include "PosadkaRoomTone.h"
 #include "PosadkaFirstFoley.h"
+#include "PosadkaEncoreFoley.h"
 #include "PosadkaCar.h"
 #include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWaveProcedural.h"
+
+void APosadkaMode::LoadStoryMaster()
+{
+    if (GetNetMode()==NM_DedicatedServer || StoryMaster.Ready()) return;
+    const auto Path=FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime/music/r02.mp3");
+    TArray<uint8> File;
+    if (IFileManager::Get().FileSize(*Path)!=PosadkaSound::Master::Bytes ||
+        !FFileHelper::LoadFileToArray(File,*Path) || !StoryMaster.Load(File.GetData(),File.Num()))
+        UE_LOG(LogTemp,Warning,TEXT("YA TSAREV — нет мастер-записи. Воспоминания идут только с шумами бокса."));
+}
 
 void APosadkaMode::GarageAudio(int32 Event)
 {
@@ -70,6 +82,13 @@ void APosadkaMode::GarageAudio(int32 Event)
             const double Wait=Debut.KeyWait();
             const double At=PosadkaFirst::Packet(FirstAudioNext,Debut.Time+Wait,Target-Frames,Frames);
             PosadkaFirst::Foley(Buffer,Frames,At,Debut.Delay(),Wait);
+            StoryMaster.FirstRow(Buffer,Frames,At,Debut.Delay(),Wait);
+        }
+        else if (Remix.Open())
+        {
+            const double At=PosadkaFirst::Packet(FirstAudioNext,Remix.Time,Target-Frames,Frames);
+            PosadkaEncore::Foley(Buffer,Frames,At,Remix.Sampled);
+            StoryMaster.OnTheBet(Buffer,Frames,At);
         }
         if (bBenchEnabled)
         {

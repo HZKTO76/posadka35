@@ -2,6 +2,7 @@
 #include "PosadkaFirstTake.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaTwoKeys.h"
+#include "PosadkaEncorePose.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -29,6 +30,7 @@ struct Layout
 {
     float W,H;
     PosadkaStory::FirstTake Debut;
+    PosadkaStory::Encore Remix;
     std::array<Rect,5> Bounds{};
     int Labels=0,Strips=0,Mattes=0;
     bool Title=false,Prompt=false,Controls=false,Speaker=false,Words=false;
@@ -54,6 +56,11 @@ struct Layout
         if (Height==3.f)
         {
             ++Strips;
+            if (Remix.Open())
+            {
+                assert(Remix.Window() && std::abs(Width-512*(Remix.Out-Remix.Time)/(Remix.Out-Remix.In))<.001);
+                return;
+            }
             assert(Debut.Window() && std::abs(Width-512*Debut.Remaining())<.001);
         }
     }
@@ -66,6 +73,20 @@ struct Layout
         assert(Labels<int(Bounds.size()));
         for (int I=0;I<Labels;++I) assert(Bounds[I].Apart(Here));
         Bounds[Labels++]=Here;
+        if (Remix.Open())
+        {
+            if (Text=="НА СПОР") Title=true;
+            if (Text==Remix.Prompt())
+            {
+                Prompt=true;
+                assert((Tone==Cyan)==(Remix.Window() || Remix.Sampled));
+                if (Remix.Window()) assert(Text.starts_with(Remix.Down ? "Отпусти E":"E "));
+            }
+            if (Text.find("Backspace")!=Text.npos && Text.find("R ")!=Text.npos) Controls=true;
+            if (Text==PosadkaStory::Name(Remix.Speaker())) Speaker=true;
+            if (Text==Remix.Line()) Words=true;
+            return;
+        }
         if (Text=="ПЕРВЫЙ РЯД") Title=true;
         if (Text==Debut.Prompt())
         {
@@ -98,10 +119,15 @@ struct Layout
         assert(std::abs((W-2*A.Side)/(H-2*A.Band)-2.39f)<.0001f);
         for (int I=0;I<Labels;++I)
             assert(Bounds[I].B<=A.Band || Bounds[I].T>=H-A.Band);
-        const double Shot=PosadkaFirst::Camera(Debut.Time).Fov;
+        const double Shot=Remix.Open() ? PosadkaEncore::Camera(Remix.Time).Fov:PosadkaFirst::Camera(Debut.Time).Fov;
         constexpr double Rad=3.141592653589793/360.;
         const double Actual=std::tan(A.Fov(Shot)*Rad)*(W-2*A.Side)/W;
         assert(std::abs(Actual-std::tan(Shot*Rad))<1.e-6);
+        if (Remix.Open())
+        {
+            assert(Speaker && Words && Labels==5 && Strips==int(Remix.Window()));
+            return;
+        }
         assert(Words==(*Debut.Line()!=0) && Speaker==Words);
         assert(Labels==(Words ? 5:3) && Strips==int(Debut.Window()));
     }
@@ -110,6 +136,25 @@ struct Layout
 
 int main()
 {
+    int Count=0;
+    for (auto [Width,Height]:{std::pair{1280,720},std::pair{1024,768},std::pair{2560,1080},
+                              std::pair{3440,1440},std::pair{3840,1080}})
+    for (auto Choice:{PosadkaStory::Job::Kept,PosadkaStory::Job::Broken})
+    for (bool Hit:{true,false})
+    {
+        Layout L(Width,Height);
+        L.Remix.Start(PosadkaStory::Hero::Tsarev,Choice,true);
+        int Buttons=0;
+        for (int I=0;I<960;++I)
+        {
+            L.Check();
+            ++Count;
+            Buttons+=L.Strips;
+            L.Remix.Advance(1./60.,!Hit || I==450,false,false);
+        }
+        assert(!L.Remix.Open() && Buttons==(Hit ? 16:78));
+    }
+    std::printf("Encore HUD: 5 resolutions, both edits, hit and held E, %d frames OK\n",Count);
     int Total=0;
     for (auto [Width,Height]:{std::pair{1280,720},std::pair{1024,768},std::pair{2560,1080},
                               std::pair{3440,1440},std::pair{3840,1080}})

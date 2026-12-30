@@ -7,6 +7,7 @@
 #include "PosadkaFirstCamera.h"
 #include "PosadkaFirstDeck.h"
 #include "PosadkaFirstPose.h"
+#include "PosadkaEncorePose.h"
 #include "PosadkaHero.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -15,15 +16,23 @@
 #include "GameFramework/PlayerController.h"
 #include "ProceduralMeshComponent.h"
 
-bool APosadkaMode::StartFirstTake()
+bool APosadkaMode::StartFirstTake() { return Debut.Open() && !Remix.Open() && StartRecording(); }
+bool APosadkaMode::UpdateFirstTake() { return Debut.Open() && UpdateRecording(); }
+void APosadkaMode::StopFirstTake() { Debut.Close(); StopRecording(); }
+
+bool APosadkaMode::StartEncore() { return Remix.Open() && !Debut.Open() && StartRecording(); }
+bool APosadkaMode::UpdateEncore() { return Remix.Open() && UpdateRecording(); }
+void APosadkaMode::StopEncore() { Remix.Close(); StopRecording(); }
+
+bool APosadkaMode::StartRecording()
 {
-    if (!Debut.Open() || !IsValid(Car) || !IsValid(Driver) || Driver->GetPawn()!=Car ||
+    if (!IsValid(Car) || !IsValid(Driver) || Driver->GetPawn()!=Car ||
         Driver->GetViewTarget()!=Car || bGarage || bStoryDriving || IsValid(FirstRoom)) return false;
     FString Reason;
     FirstRoom=CreateBay(Reason);
     if (!IsValid(FirstRoom))
     {
-        UE_LOG(LogTemp,Warning,TEXT("Первый ряд — %s"),*Reason);
+        UE_LOG(LogTemp,Warning,TEXT("Съёмка в боксе — %s"),*Reason);
         return false;
     }
     auto* Root=FirstRoom->GetRootComponent();
@@ -43,14 +52,18 @@ bool APosadkaMode::StartFirstTake()
     FirstAuthor=CastFriend(false);
     FirstFriend=CastFriend(true);
     if (!FirstAuthor->HasRole(false) || !FirstFriend->HasRole(true)) return false;
-    const auto Transport=PosadkaStory::FirstDeck::BuildMoving(0.);
+    if (Remix.Open() && (!FirstFriend->ForEncore() || !FirstAuthor->ForEncore())) return false;
+    const auto Transport=Remix.Open() ? PosadkaStory::FirstDeck::BuildEncore(0.):PosadkaStory::FirstDeck::BuildMoving(0.);
     FirstDeck=PosadkaStory::MakeProp(Root,PosadkaStory::FirstDeck::BuildStatic(),&Transport);
     if (!IsValid(FirstDeck)) return false;
     FirstDeck->SetRelativeLocation(Here);
     FirstDeck->SetVisibility(true);
-    SpareKey=PosadkaStory::MakeProp(Root,PosadkaFirst::BoxKey::Build(),nullptr);
-    if (!IsValid(SpareKey)) return false;
-    SpareKey->SetVisibility(true);
+    if (!Remix.Open())
+    {
+        SpareKey=PosadkaStory::MakeProp(Root,PosadkaFirst::BoxKey::Build(),nullptr);
+        if (!IsValid(SpareKey)) return false;
+        SpareKey->SetVisibility(true);
+    }
     FirstEye=GetWorld()->SpawnActor<ACameraActor>();
     if (!IsValid(FirstEye)) return false;
     auto* Lens=FirstEye->GetCameraComponent();
@@ -63,31 +76,38 @@ bool APosadkaMode::StartFirstTake()
     Film.DepthOfFieldSensorWidth=36.f;
     bFirstPaused=Car->IsActorTickEnabled();
     if (bFirstPaused) Car->SetActorTickEnabled(false);
-    if (!UpdateFirstTake()) return false;
+    if (!UpdateRecording()) return false;
     TimeOfDay();
     return true;
 }
 
-bool APosadkaMode::UpdateFirstTake()
+bool APosadkaMode::UpdateRecording()
 {
-    if (!IsValid(FirstRoom) || !IsValid(FirstEye) || !IsValid(FirstDeck) || !IsValid(SpareKey) ||
+    const bool bEncore=Remix.Open();
+    if (!IsValid(FirstRoom) || !IsValid(FirstEye) || !IsValid(FirstDeck) || (!bEncore && !IsValid(SpareKey)) ||
         !IsValid(FirstAuthor) || !IsValid(FirstFriend) || !IsValid(Driver) ||
         (FirstCut>=0 && Driver->GetViewTarget()!=FirstEye)) return false;
-    const double T=Debut.Time;
-    FirstAuthor->RecordTake(float(T),Debut.KeyHold());
-    FirstFriend->RecordTake(float(T),Debut.KeyHold());
-    // Keep one rigid component in the room. The two grips share its frame
-    // during contact, so a change of ownership cannot move it by a socket offset.
-    const auto GripFrame=PosadkaFirst::Key(float(T),Debut.KeyHold());
-    const auto Origin=PosadkaFirst::Origin;
-    auto Axis=[](PosadkaRig::Vec V){return FVector(V.X,V.Y,V.Z);};
-    SpareKey->SetRelativeLocationAndRotation(FVector(Origin.X,Origin.Y,Origin.Z)+Axis(GripFrame.At),
-        FRotationMatrix::MakeFromXY(Axis(GripFrame.X),Axis(GripFrame.Y)).ToQuat());
+    const double T=bEncore ? Remix.Time:Debut.Time;
+    const float Hold=bEncore ? 0.f:Debut.KeyHold();
+    FirstAuthor->RecordTake(float(T),Hold);
+    FirstFriend->RecordTake(float(T),Hold);
+    if (!Remix.Open())
+    {
+        // Keep one rigid component in the room. The two grips share its frame
+        // during contact, so a change of ownership cannot move it by a socket offset.
+        const auto GripFrame=PosadkaFirst::Key(float(T),Debut.KeyHold());
+        const auto Origin=PosadkaFirst::Origin;
+        auto Axis=[](PosadkaRig::Vec V){return FVector(V.X,V.Y,V.Z);};
+        SpareKey->SetRelativeLocationAndRotation(FVector(Origin.X,Origin.Y,Origin.Z)+Axis(GripFrame.At),
+            FRotationMatrix::MakeFromXY(Axis(GripFrame.X),Axis(GripFrame.Y)).ToQuat());
+    }
     // The shell and upholstery stay in section 0. Nothing moves before
     // contact. A retake still has to lift the key and reset the reels.
-    if (T>=5.4 || FirstClock>=5.4)
+    if (bEncore)
+        PosadkaStory::UploadProp(FirstDeck,1,PosadkaStory::FirstDeck::BuildEncore(T),false);
+    else if (T>=5.4 || FirstClock>=5.4)
         PosadkaStory::UploadProp(FirstDeck,1,PosadkaStory::FirstDeck::BuildMoving(T+Debut.KeyWait(),Debut.Delay()),false);
-    const auto Frame=PosadkaFirst::Camera(T,Debut.KeyWait());
+    const auto Frame=bEncore ? PosadkaEncore::Camera(T):PosadkaFirst::Camera(T,Debut.KeyWait());
     auto Position=[this](PosadkaFirst::Point P){return FirstDeck->GetComponentLocation()+FVector(P.X,P.Y,P.Z);};
     const FVector Eye=Position(Frame.Eye),Aim=Position(Frame.Target);
     FirstEye->SetActorLocationAndRotation(Eye,(Aim-Eye).Rotation());
@@ -111,7 +131,7 @@ bool APosadkaMode::UpdateFirstTake()
     return true;
 }
 
-void APosadkaMode::StopFirstTake()
+void APosadkaMode::StopRecording()
 {
     // Camera ownership can change independently, including during Backspace.
     const bool bLit=FirstCut>=0;
@@ -132,7 +152,6 @@ void APosadkaMode::StopFirstTake()
     SpareKey=nullptr;
     FirstCut=-1;
     FirstClock=-1.;
-    Debut.Close();
     if (bFirstPaused && IsValid(Car)) Car->SetActorTickEnabled(true);
     bFirstPaused=false;
     if (bLit)

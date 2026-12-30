@@ -190,8 +190,9 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bParts=Story.Place==PosadkaStory::Stop::Parts;
     if (Order.Copied && (!bParts || !bWasFramed)) Order={};
     const bool bDebut=Debut.Open();
+    const bool bEncore=Remix.Open();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bComparing && !bInspecting && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
+    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bEncore && !bComparing && !bInspecting && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
@@ -224,6 +225,15 @@ bool APosadkaMode::TickStory(float Dt)
         bStoryDriving=false;
         Car->SetActorTickEnabled(true);
         return false;
+    }
+    if (bEncore)
+    {
+        const bool bHere=bClear && !Walker && !IsValid(Kros) && Driver->GetPawn()==Car &&
+            Story.Place==PosadkaStory::Stop::Shop && Story.Mode==Phase::Travel;
+        if (bHere && Remix.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E),
+            Press(EKeys::BackSpace),Press(EKeys::R)) && UpdateEncore()) return true;
+        StopEncore();
+        return bClear;
     }
     if (bDebut)
     {
@@ -279,9 +289,15 @@ bool APosadkaMode::TickStory(float Dt)
         const int Pick=One==Two ? 0:One ? 1:2;
         const bool AtStop=CanPassKey() && PosadkaStory::SideJob::At(Story,
             StoryDistance(PosadkaStory::SideJob::Destination(Story)),In.SpeedKmh);
-        if (Errand.Tick(Story,Dt,Pick,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),In.Skip || !AtStop))
-            RecordLead();
+        const bool bMix=Errand.IsMix();
+        const bool bDone=Errand.Tick(Story,Dt,Pick,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),In.Skip || !AtStop);
+        if (bDone) RecordLead();
         if (!Errand.Open()) EndStoryShot();
+        if (bMix && bDone)
+        {
+            Remix.Start(Story.Lead,Story.Mix,Driver->IsInputKeyDown(EKeys::E));
+            if (!StartEncore()) StopEncore();
+        }
         return true;
     }
     if (!Walker && !In.Press && !In.Skip && Press(EKeys::E) && !Press(EKeys::Tab) && !Press(EKeys::F) &&

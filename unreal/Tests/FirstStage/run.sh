@@ -5,7 +5,7 @@ out=${1:?Expected a temporary directory}
 base=$(dirname "$0")
 src=Source/Posadka35
 mkdir -p "$out"
-# Include all three complete methods. Only engine headers are replaced.
+# Include all complete methods for both takes and their shared stage. Only engine headers are replaced.
 sed '/^#include/d' "$src/PosadkaFirstStage.cpp" > "$out/FirstStage.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \

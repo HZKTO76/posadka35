@@ -28,6 +28,7 @@ public:
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds);
     void Drive(float DeltaSeconds,float Steer);
     void ForRecording(bool bUtug,int32 Slot);
+    bool ForEncore();
     void RecordTake(float Seconds,float Hold);
 
 protected:
@@ -38,6 +39,8 @@ private:
     void UpdatePose(float Vertical,float Steer,bool bCreate);
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* EncoreBand = nullptr;
+    UPROPERTY(Transient) UProceduralMeshComponent* EncoreCape = nullptr;
     bool bPartner=false,bPassenger=false;
     int32 TakeOutfit=INDEX_NONE;
     TSharedPtr<FPosadkaHeroPose> Pose;

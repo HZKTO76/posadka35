@@ -87,7 +87,9 @@ def render(args):
             lens.dof.aperture_fstop = 6.3 if int(cut) in (3, 6) else 3.6
             Reader(args.data).place(str(folder/(name+'-transport')), (0., 0., 0.))
             # Also read the preceding version's exported controls without a key.
-            if (folder/(name+'-key.p35')).is_file():
+            if (folder/(name+'-bell.p35')).is_file():
+                Reader(args.data).place(str(folder/(name+'-bell')), (0., 0., 0.))
+            elif (folder/(name+'-key.p35')).is_file():
                 Reader(args.data).place(str(folder/(name+'-key')), (0., 0., 0.))
             for actor in ('hero', 'utug'):
                 studio.actor(Outfit(args, actor), folder/(name+'-'+actor+'.bin'), actor)

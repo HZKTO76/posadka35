@@ -306,7 +306,11 @@ void APosadkaMode::BeginPlay()
     if (!Error.IsEmpty()) return;
     GoToStart();
     if ((bStory || bFreeDuo) && Error.IsEmpty()) ReadStoryPoints();
-    if (bStory && Error.IsEmpty()) BeginStory();
+    if (bStory && Error.IsEmpty())
+    {
+        LoadStoryMaster();
+        BeginStory();
+    }
     else if (bFreeDuo && Error.IsEmpty())
     {
         bStoryRehearsal=FParse::Param(FCommandLine::Get(),TEXT("StoryRehearsal"));
@@ -1499,7 +1503,7 @@ AActor* APosadkaMode::CreateBay(FString& Reason)
         return nullptr;
     }
     for (const auto& Spec:PosadkaBay::Fixtures) BayLight(Group,Spec);
-    if (Debut.Open())
+    if (Debut.Open() || Remix.Open())
         for (const auto& Spec:PosadkaFirst::Practical) BayLight(Group,Spec);
     return Group;
 }
@@ -1685,7 +1689,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const auto PreviousLead=Story.Lead;
         const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
-        if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open()) TickPassenger(DeltaSeconds); }
+        if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }

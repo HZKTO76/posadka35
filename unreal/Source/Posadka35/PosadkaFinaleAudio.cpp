@@ -58,6 +58,7 @@ void APosadkaMode::FinaleAudio()
     }
     int16 Buffer[FTrack::Buffer*FTrack::Channels];
     const int32 Count=FinaleMix.Fill(Story,Pending,Buffer);
+    FinaleMix.Playback(Story,StoryMaster,Count,Buffer);
     if (Count>0) FinaleWave->QueueAudio(reinterpret_cast<const uint8*>(Buffer),Count*FrameBytes);
     if (bRestart) FinaleSound->Play();
 }
