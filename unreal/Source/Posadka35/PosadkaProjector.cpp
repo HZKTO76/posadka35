@@ -1,0 +1,80 @@
+// Кадры в UFS загружаются перед показом. HUD только читает готовые текстуры.
+#include "PosadkaMode.h"
+#include "Engine/Texture2D.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+namespace PosadkaFilm
+{
+constexpr int32 Frames=8,Width=960,Height=540;
+
+// У кадров ProjectorFilm.py трёхкомпонентный JPEG. Проверяем размер до
+// распаковки, пропуская сегменты метаданных по их длине, а не поиском FF C0.
+static bool Header(const uint8* Data,int32 Size)
+{
+    if (Size<12 || Data[0]!=0xff || Data[1]!=0xd8 || Data[Size-2]!=0xff || Data[Size-1]!=0xd9)
+        return false;
+    const auto Word=[Data](int32 I){ return 256*Data[I]+Data[I+1]; };
+    for (int32 I=2;I+4<=Size-2;)
+    {
+        if (Data[I++]!=0xff) return false;
+        while (I<Size-2 && Data[I]==0xff) ++I;
+        if (I+3>Size-2) return false;
+        const uint8 Marker=Data[I++];
+        const int32 Length=Word(I);
+        if (Length<2 || Length>Size-2-I || Marker==0xda) return false;
+        if (Marker==0xc0 || Marker==0xc2)
+            return Length==17 && Data[I+2]==8 && Word(I+3)==Height && Word(I+5)==Width && Data[I+7]==3;
+        I+=Length;
+    }
+    return false;
+}
+
+static bool Valid(const UTexture2D* Frame)
+{
+    return IsValid(Frame) && Frame->GetSizeX()==Width && Frame->GetSizeY()==Height;
+}
+}
+
+void APosadkaMode::ReleaseProjector()
+{
+    check(IsInGameThread());
+    ProjectorFrames.Reset();
+}
+
+bool APosadkaMode::LoadProjector()
+{
+    check(IsInGameThread());
+    if (ProjectorFrames.Num()==PosadkaFilm::Frames &&
+        !ProjectorFrames.ContainsByPredicate([](const TObjectPtr<UTexture2D>& Frame)
+        {
+            return !PosadkaFilm::Valid(Frame.Get());
+        })) return true;
+
+    ReleaseProjector();
+    TArray<uint8> Bytes;
+    for (int32 I=0;I<PosadkaFilm::Frames;++I)
+    {
+        const FString Path=FPaths::ProjectContentDir()/FString::Printf(TEXT("PosadkaStory/Projector/frame%d.jpg"),I);
+        const int64 Size=IFileManager::Get().FileSize(*Path);
+        if (Size<=0 || Size>2*1024*1024 || !FFileHelper::LoadFileToArray(Bytes,*Path) ||
+            Bytes.Num()!=Size || !PosadkaFilm::Header(Bytes.GetData(),Bytes.Num()))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Posadka projector: missing or invalid JPEG %s"),*Path);
+            ReleaseProjector();
+            return false;
+        }
+        UTexture2D* Frame=FImageUtils::ImportBufferAsTexture2D(TArrayView64<const uint8>(Bytes.GetData(),Bytes.Num()));
+        if (!PosadkaFilm::Valid(Frame))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Posadka projector: cannot decode 960x540 JPEG %s"),*Path);
+            ReleaseProjector();
+            return false;
+        }
+        ProjectorFrames.Add(Frame);
+    }
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_PROJECTOR_OK frames=%d"),ProjectorFrames.Num());
+    return true;
+}

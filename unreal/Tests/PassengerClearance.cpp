@@ -1,10 +1,11 @@
 // Из unreal/ после подготовки персонажей и экспорта torp_0..14 через Coachwork.
 // c++ -std=c++20 -O2 Tests/PassengerClearance.cpp -o PassengerClearance
 // ./PassengerClearance PosadkaData UtugData panels > clearance.csv
+// ./PassengerClearance PosadkaData UtugData panels --close > close.csv
 // Штатная одежда. Проверяем треугольники рук с обеих сторон, включая манжеты.
 // Все размеры в сантиметрах UE. Зазор до лица — консервативная граница по X.
 #include "../Source/Posadka35/PosadkaLineup.h"
-#include "../Source/Posadka35/PosadkaPassenger.h"
+#include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaHandset.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
@@ -166,12 +167,16 @@ int Joint(const PosadkaRig::Vertex& V)
 }
 
 void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
-             const Surface& Device,bool Utug,float Raise,float Yaw,float Pitch)
+             const Surface& Device,bool Utug,const PosadkaPassenger::Frame& F,float Time,float Raise)
 {
     float M[27*12]{};
-    const float Time=Raise*3.5f;
-    Gait.Sample(Time,0,0,0,0,0,0,M);
-    const auto F=PosadkaPassenger::At(Utug,Raise,Yaw,Pitch,Time);
+    auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
+    if (F.Close)
+    {
+        PosadkaPassenger::Focus(F,Layer);
+        Layer.Gaze(Hero,M,0);
+    }
+    Gait.Sample(Time,0,0,0,0,0,0,M,F.Close ? &Layer.Posture:nullptr);
     PosadkaPassenger::Pose(F,M);
     float MinElbow=180,MaxElbow=0,MaxWrist=0;
     for (int Arm:{5,9})
@@ -202,7 +207,7 @@ void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,cons
         Panels.Test(Tri,"phone crosses cabin");
         MinPhone=std::min({MinPhone,Tri.A.X,Tri.B.X,Tri.C.X});
     }
-    Skin(Hero.Parts[PosadkaRig::Face],M,PosadkaRig::Blink(Time),[&](size_t,Vec P,Vec,Vec)
+    Skin(Hero.Parts[PosadkaRig::Face],M,Layer.Closed,[&](size_t,Vec P,Vec,Vec)
     {
         MaxFace=std::max(MaxFace,P.X+Base.X);
     });
@@ -210,8 +215,9 @@ void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,cons
     std::vector<Vec> Vertices(Body.Rest.size()),Local(Body.Rest.size());
     std::vector<bool> Arm(Body.Rest.size());
     float Grip[2]{1.e6f,1.e6f};
-    Skin(Body,M,0,[&](size_t I,Vec P,Vec,Vec)
+    Skin(Body,M,F.Close ? Layer.Closed:0.f,[&](size_t I,Vec P,Vec,Vec)
     {
+        if (F.Close) PosadkaPassenger::Fingers(PhoneFrame,Body.Rest[I],P);
         const int J=Joint(Body.Rest[I]);
         Arm[I]=(J>=5 && J<=12) || J>=21;
         Vertices[I]=P+Base;
@@ -235,34 +241,50 @@ void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,cons
         Panels.Test({Vertices[A],Vertices[B],Vertices[C]},"arm crosses cabin");
         Device.Test({Local[A],Local[B],Local[C]},"arm crosses phone");
     }
-    Check(MinPhone-MaxFace>15 && MinHand-MaxFace>5 && MinLens>1,"face or lens clearance");
-    Check(Grip[0]<.01f && Grip[1]<.01f,"missing grip");
-    std::printf("%d,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n",int(Utug),Raise,F.Yaw,F.Pitch,
+    std::printf("%d,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n",int(Utug),F.Close ? Time:Raise,F.Yaw,F.Pitch,
         MinPhone-MaxFace,MinHand-MaxFace,std::sqrt(MinLens),10*std::sqrt(Grip[0]),10*std::sqrt(Grip[1]),
         MinElbow,MaxElbow,MaxWrist);
+    Check(MinPhone-MaxFace>15 && MinHand-MaxFace>5 && MinLens>1,"face or lens clearance");
+    Check(Grip[0]<.01f && Grip[1]<.01f,"missing grip");
 }
 }
 
 int main(int argc,char** argv)
 try
 {
-    if (argc!=4) return 2;
+    const bool Close=argc==5 && std::string(argv[4])=="--close";
+    if (!Close && argc!=4) return 2;
     const auto Panels=Cabin(argv[3]),Device=Handset();
     const auto Clips=Read(fs::path(argv[1])/"runtime/hero.gait");
     PosadkaGait::Library Gait;
     Check(Gait.Load(Clips.data(),Clips.size()),"hero.gait");
-    std::puts("utug,raise,yaw_deg,pitch_deg,phone_face_x_cm,hand_face_x_cm,lens_vertex_cm,left_box_mm,right_box_mm,"
-              "elbow_min_deg,elbow_max_deg,wrist_max_deg");
+    std::printf("utug,%s,yaw_deg,pitch_deg,phone_face_x_cm,hand_face_x_cm,lens_vertex_cm,left_box_mm,right_box_mm,"
+              "elbow_min_deg,elbow_max_deg,wrist_max_deg\n",Close ? "seconds":"raise");
     for (bool Utug:{false,true})
     {
         const auto Bytes=Read(fs::path(argv[Utug?2:1])/"runtime"/(Utug?"utug.rig":"hero.rig"));
         PosadkaRig::Model Hero;
         Check(Hero.Load(Bytes.data(),Bytes.size()) && PosadkaUtug::IsWitness(Hero)==Utug,"passenger");
         if (!Utug) Check(PosadkaPortrait::Fit(Hero) && PosadkaScalp::Fit(Hero),"portrait");
+        if (Close)
+        {
+            // Полный цикл дыхания каждого актёра и кадр из PassengerFrame (0.85 с).
+            for (int Step=0;Step<=70;++Step)
+            {
+                const float Time=Step/20.f;
+                const auto F=PosadkaPassenger::ShowPrint(Utug,Time);
+                Check(F.Close,"missing phone insert");
+                Measure(Hero,Gait,Panels,Device,Utug,F,Time,0);
+            }
+            continue;
+        }
         for (int Step=0;Step<=10;++Step)
             for (float Yaw:{-18.f,-8.f,0.f,8.f,18.f})
                 for (float Pitch:{-6.f,-1.f,8.f})
-                    Measure(Hero,Gait,Panels,Device,Utug,Step*.1f,Yaw,Pitch);
+                {
+                    const float Raise=Step*.1f,Time=Raise*3.5f;
+                    Measure(Hero,Gait,Panels,Device,Utug,PosadkaPassenger::At(Utug,Raise,Yaw,Pitch,Time),Time,Raise);
+                }
     }
     return 0;
 }

@@ -9,9 +9,10 @@
 
 namespace PosadkaStory
 {
+enum class Job : uint8_t { Missed, Kept, Broken };
 enum class Hero { Tsarev,Utyug };
 enum class Stop : uint8_t { Start, Projector, Parts, Shop, Station, Paint, Square, Garage, End };
-enum class Ending : uint8_t { Pending, Premiere, Evidence, Sale, SecondTake };
+enum class Ending : uint8_t { Pending, Premiere, TsarevAlone, UtyugAlone, SecondTake };
 enum class Phase { Travel, Scene, Choice, Brake, Finished };
 
 struct Input
@@ -29,6 +30,8 @@ struct Campaign
     Ending Final=Ending::Pending;
     Phase Mode=Phase::Travel;
     bool Film=false,Together=false,Caught=false,Negative=false,SecondPass=false;
+    Job Mix=Job::Missed,Keys=Job::Missed;
+    bool Compared=false,Live=false,Legacy=false;
     Cue Brake;
     double Time=0.,Focus=0.;
     NumberView Framing=NumberView::Hidden;
@@ -80,7 +83,32 @@ struct Campaign
 
     bool Framed() const { return Mode==Phase::Scene || Mode==Phase::Choice; }
     bool Clue() const { return Place==Stop::Square && Film && Together && Caught && !Negative; }
-    int Choices() const { return Place==Stop::Square ? 3+int(Negative) : 2; }
+    int Choices() const { return 2; }
+    double Duration() const { return Place==Stop::End && !Legacy ? 32.:12.; }
+
+    // Гром собирает ложное признание из рэп-куплета. Исходник защищает
+    // Царёва от подмены, трезвый сменщик не даёт использовать фургон.
+    // Улики и свидетель дают друзьям время вмешаться до эфира.
+    Ending Resolve(int Pick) const
+    {
+        const bool Private=Pick==1;
+        if (Negative && Compared && Mix==Job::Kept && Keys==Job::Kept && Private)
+            return Ending::SecondTake;
+        const bool Cut=Mix==Job::Broken && Keys!=Job::Kept;
+        const bool Van=Keys==Job::Broken && Mix!=Job::Kept;
+        const bool Heard=Together || Caught;
+        const bool Backed=Together && Caught;
+        // При двух предательствах за спиной друга одного разговора
+        // мало. Важен и первый выбор — чью версию проверяли в ту ночь.
+        if (Backed || (Private && (Heard || !Cut || !Van))) return Ending::Premiere;
+        if (Cut && (!Van || Film)) return Ending::TsarevAlone;
+        if (Van) return Ending::UtyugAlone;
+        return Ending::Premiere;
+    }
+    bool Tragedy() const
+    {
+        return !Legacy && (Final==Ending::TsarevAlone || Final==Ending::UtyugAlone);
+    }
 
     // Контрольная точка перед заездом не позволяет получить исход за счёт
     // загрузки между сигналом и проверкой фактической скорости автомобиля.
@@ -88,20 +116,42 @@ struct Campaign
     {
         const auto Flags=uint8_t(int(Film)+2*Together+4*Caught+8*Negative+
                                  16*int(Lead)+32*int(StationDriver)+64*SecondPass);
-        return {'P','3','5',1,uint8_t(Place),Flags,uint8_t(Final),
-                uint8_t(73+11*int(Place)+17*Flags+31*int(Final))};
+        // Не расширяем профиль. В v2 два исхода заданий занимают старшие
+        // биты точки, сверка и способ передачи записи — старшие биты финала.
+        const uint8_t At=uint8_t(int(Place)+16*int(Mix)+64*int(Keys));
+        const uint8_t End=uint8_t(int(Final)+8*Compared+16*Live);
+        const bool Extended=Compared || Mix!=Job::Missed || Keys!=Job::Missed ||
+                            (Place==Stop::End && !Legacy);
+        return {'P','3','5',uint8_t(Extended ? 2:1),At,Flags,End,
+                uint8_t(73+11*At+17*Flags+31*End)};
     }
 
     bool Decode(const uint8_t* Data,std::size_t Count)
     {
-        if (!Data || Count!=8 || Data[4]>int(Stop::End) || Data[6]>int(Ending::SecondTake)) return false;
+        if (!Data || Count!=8 || (Data[3]!=1 && Data[3]!=2)) return false;
+        const bool V2=Data[3]==2;
+        const int At=V2 ? Data[4]&15 : Data[4];
+        const int End=V2 ? Data[6]&7 : Data[6];
+        if (At>int(Stop::End) || End>int(Ending::SecondTake)) return false;
         Campaign C;
-        C.Place=Stop(Data[4]);
+        C.Place=Stop(At);
+        C.Legacy=!V2 && C.Place==Stop::End;
+        if (V2)
+        {
+            C.Mix=Job((Data[4]>>4)&3);
+            C.Keys=Job(Data[4]>>6);
+            C.Compared=Data[6]&8;
+            C.Live=Data[6]&16;
+            if (C.Mix>Job::Broken || C.Keys>Job::Broken ||
+                (C.Mix!=Job::Missed && C.Place<Stop::Shop) ||
+                (C.Keys!=Job::Missed && C.Place<Stop::Station) ||
+                (C.Live && C.Place!=Stop::End)) return false;
+        }
         C.Film=Data[5]&1;
         C.Together=Data[5]&2;
         C.Caught=Data[5]&4;
         C.Negative=Data[5]&8;
-        C.Final=Ending(Data[6]);
+        C.Final=Ending(End);
         C.Lead=Data[5]&16 ? Hero::Utyug : Hero::Tsarev;
         C.StationDriver=Data[5]&32 ? Hero::Utyug : Hero::Tsarev;
         C.SecondPass=Data[5]&64;
@@ -114,7 +164,9 @@ struct Campaign
             (C.Place==Stop::Parts && C.Film) || (C.Place<Stop::Station && C.Together) ||
             (C.Place<Stop::Square && C.Caught) || C.Place==Stop::Garage ||
             (C.Negative && !(C.Film && C.Together && C.Caught)) ||
-            (C.Final==Ending::SecondTake && !C.Negative)) return false;
+            (C.Final==Ending::SecondTake && !C.Negative) ||
+            (C.Compared && (!C.Film || C.Place<Stop::Shop)) ||
+            (V2 && C.Place==Stop::End && C.Final!=C.Resolve(C.Live ? 2:1))) return false;
         C.Interrupt();
         *this=C;
         return true;
@@ -172,8 +224,8 @@ struct Campaign
         }
         case Phase::Scene:
             Time+=Dt;
-            if (Time+1.e-6<12. && !In.Skip) break;
-            Time=12.;
+            if (Time+1.e-6<Duration() && !In.Skip) break;
+            Time=Duration();
             if (Place==Stop::Start || Place==Stop::Shop || Place==Stop::Square) Mode=Phase::Choice;
             else if (Place==Stop::End) Mode=Phase::Finished;
             else if (Place==Stop::Garage) { Negative=true; return Go(Stop::Square); }
@@ -188,7 +240,8 @@ struct Campaign
                 return Go(Film ? Stop::Projector : Stop::Parts);
             }
             if (Place==Stop::Shop) { Together=In.Pick==1; return Go(Stop::Station); }
-            Final=Ending(In.Pick);
+            Live=In.Pick==2;
+            Final=Resolve(In.Pick);
             Place=Stop::End;
             Roll();
             return true;
@@ -199,6 +252,7 @@ struct Campaign
     void Interrupt()
     {
         if (Place==Stop::Garage) Place=Stop::Square;
+        if (Place==Stop::Projector) Compared=false;
         Mode=Place==Stop::End ? Phase::Finished : Phase::Travel;
         Time=Focus=0.;
         LostSight=false;

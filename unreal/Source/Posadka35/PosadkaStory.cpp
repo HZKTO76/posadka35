@@ -3,6 +3,9 @@
 #include "PosadkaStory.h"
 #include "PosadkaMode.h"
 #include "PosadkaTwoKeys.h"
+#include "PosadkaPhoneClose.h"
+#include "PosadkaFinale.h"
+#include "Components/StaticMeshComponent.h"
 #include "PosadkaCar.h"
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
@@ -116,6 +119,7 @@ void APosadkaMode::StoryLight(bool bDriverShot,bool bRight)
 
 void APosadkaMode::EndStoryShot()
 {
+    StopFinaleAudio();
     if (!bStoryDriving) return;
     StoryLight(false);
     bStoryDriving=false;
@@ -181,14 +185,30 @@ bool APosadkaMode::TickStory(float Dt)
 {
     using PosadkaStory::Phase;
     const bool bWasFramed=Story.Framed();
+    const bool bComparing=Reel.Open();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || (!IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
+    const bool bReset=Press(EKeys::PageDown) || (!bComparing && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
     if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
     if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
     if (!bClear || Walker || IsValid(Kros)) Dispute={};
+    if ((bComparing || Errand.Open()) && (!bClear || Walker || IsValid(Kros) || bKrosPending ||
+        Story.Mode!=Phase::Travel || (bComparing && Story.Place!=PosadkaStory::Stop::Projector) ||
+        Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car))
+    {
+        // Вернуть ход машине, не перехватывая управление чужой камерой.
+        Errand={};
+        if (bComparing)
+        {
+            Reel={};
+            ReleaseProjector();
+        }
+        bStoryDriving=false;
+        Car->SetActorTickEnabled(true);
+        return false;
+    }
     if (bKrosPending)
     {
         bKrosPending=false;
@@ -217,6 +237,64 @@ bool APosadkaMode::TickStory(float Dt)
     In.SpeedKmh=(Walker ? Walker->GetVelocity() : Car->GetVelocity()).Size()*.036;
     In.Press=Press(EKeys::Enter) && In.SpeedKmh<1.;
     In.Skip=Press(EKeys::BackSpace);
+    if (Errand.Open())
+    {
+        const bool One=Press(EKeys::One),Two=Press(EKeys::Two);
+        const int Pick=One==Two ? 0:One ? 1:2;
+        const bool AtStop=CanPassKey() && PosadkaStory::SideJob::At(Story,
+            StoryDistance(PosadkaStory::SideJob::Destination(Story)),In.SpeedKmh);
+        if (Errand.Tick(Story,Dt,Pick,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),In.Skip || !AtStop))
+            RecordLead();
+        if (!Errand.Open()) EndStoryShot();
+        return true;
+    }
+    if (!Walker && !In.Press && !In.Skip && Press(EKeys::E) && !Press(EKeys::Tab) && !Press(EKeys::F) &&
+        PosadkaStory::SideJob::RightHero(Story) && CanPassKey() &&
+        Errand.Start(Story,StoryDistance(PosadkaStory::SideJob::Destination(Story)),In.SpeedKmh))
+    {
+        Talk.StopTalking();
+        bStoryDriving=true;
+        Car->SetActorTickEnabled(false);
+        return true;
+    }
+    if (bComparing)
+    {
+        // До выхода из просмотра остаёмся в Travel с камерой машины.
+        // Обычный PassKey проверяет право управления и меняет сетку водителя.
+        const bool Left=Press(EKeys::Left),Right=Press(EKeys::Right);
+        const int Direction=int(Right || Driver->IsInputKeyDown(EKeys::Right))-
+                            int(Left || Driver->IsInputKeyDown(EKeys::Left));
+        if (!Reel.Tick(Dt,Direction,Left || Right,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),
+            Press(EKeys::Tab) && !Press(EKeys::F),Press(EKeys::R),In.Skip,[this]
+            {
+                if (!PassKey()) return false;
+                RecordLead();
+                return true;
+            })) return true;
+
+        ReleaseProjector();
+        // CanStart проверял Царёва на входе. После передачи заключительный
+        // план остаётся за Утюгом. Не повторяем Tab или пропуск на этом кадре.
+        Story.Compared=Reel.Solved;
+        Story.Time=0.;
+        Story.Mode=Phase::Scene;
+    }
+    else if (!Walker && Story.Place==PosadkaStory::Stop::Projector && Story.Mode==Phase::Travel && In.Press)
+    {
+        In.Press=!In.Skip && !Press(EKeys::Tab) && !Press(EKeys::F) && Story.CanStart() &&
+            In.Metres>=0. && In.Metres<=Story.Radius() && CanPassKey();
+        Reel={};
+        Story.Compared=false;
+        // Если кадры недоступны, Advance запускает исходную сцену из ДК.
+        if (In.Press && LoadProjector())
+        {
+            Talk.StopTalking();
+            Reel.Start();
+            bStoryDriving=true;
+            Car->SetActorTickEnabled(false);
+            return true;
+        }
+    }
     // До вокзала у «Кубены» можно переиграть эпизод от лица напарника.
     // Уже сделанный выбор не повторяется и не вызывает SaveStory.
     if (In.Press && !In.Skip && !Press(EKeys::Tab) && CanRecallWedding())
@@ -232,14 +310,14 @@ bool APosadkaMode::TickStory(float Dt)
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
-    const bool bQuestion=!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick);
-    const bool bSwap=!bQuestion && Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
+    const bool bConsumed=bComparing || (!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick));
+    const bool bSwap=!bConsumed && Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
     // В движении пробел остаётся реальным ручником. Успех требует
     // фактической остановки по всем компонентам скорости.
     // Тот же предел накопления, что у физики машины после паузы редактора.
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
-    const bool bCheckpoint=bSwap || (!Walker && !bQuestion && Story.Advance(Step,In));
+    const bool bCheckpoint=bSwap || (!Walker && !bConsumed && Story.Advance(Step,In));
     if (bCheckpoint)
     {
         if (bShooting && Story.Caught) TakeStationPhoto(In.Plate);
@@ -265,6 +343,7 @@ bool APosadkaMode::TickStory(float Dt)
         if (!StoryCamera)
         {
             Story.Interrupt();
+            EndStoryShot();
             StoryWarning=TEXT("Не удалось создать камеру сцены");
             return true;
         }
@@ -279,15 +358,19 @@ bool APosadkaMode::TickStory(float Dt)
         bStoryDriving=true;
         Car->SetActorTickEnabled(false);
     }
+    FinaleAudio();
     Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
     const double Clock=Dispute.Open() ? Dispute.Time : Story.Time;
     const int Cut=PosadkaStory::Cut(Clock);
-    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::Dialogue(Story)[Cut];
+    const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved);
     using PosadkaStory::Shot;
     const auto Plan=Line.Camera==Shot::Witness && (!IsValid(Passenger) || !Passenger->IsVisible())
         ? Shot::Establish:Line.Camera;
-    const auto Frame=PosadkaStory::Frame(Plan,(Clock-4.*Cut)*.25);
-    const auto T=Car->GetActorTransform();
+    const bool bClose=Plan==Shot::Witness && PosadkaPassenger::PhoneInsert(Story);
+    const auto Frame=bClose ? PosadkaPassenger::CloseLens() :
+        PosadkaStory::Finale(Story) ? PosadkaStory::FinalCamera(Story,Plan) :
+        PosadkaStory::Frame(Plan,(Clock-4.*Cut)*.25);
+    const auto T=bClose ? Car->Body->GetComponentTransform():Car->GetActorTransform();
     const auto Aim=T.TransformPositionNoScale(FVector(Frame.AimX,Frame.AimY,Frame.AimZ));
     auto Eye=T.TransformPositionNoScale(FVector(Frame.X,Frame.Y,Frame.Z));
     FHitResult Hit;

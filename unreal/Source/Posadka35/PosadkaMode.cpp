@@ -1772,6 +1772,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
 void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
+    StopFinaleAudio();
     GarageAudio(-1);
     if (IsValid(PassAudio)) PassAudio->Silence();
     if (IsValid(Shower)) Shower->Destroy();

@@ -1,6 +1,6 @@
 // Царёв и Утюг меняются местами только после успешной передачи ключей.
 // Обе фигуры и телефон двигаются вместе с подрессоренным кузовом.
-#include "PosadkaPassenger.h"
+#include "PosadkaPhoneClose.h"
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaCivilCar.h"
@@ -13,13 +13,14 @@
 void APosadkaMode::HidePassenger()
 {
     PhoneTake={};
+    bPhoneInsert=false;
     if (IsValid(Passenger)) Passenger->SetVisibility(false,true);
     if (IsValid(HandsetMesh)) HandsetMesh->SetVisibility(false);
 }
 
 void APosadkaMode::TickPassenger(float Dt)
 {
-    if (!bStory || !PhoneTake.Seated(Story.Place) || Walker || IsValid(Kros) || bGarage ||
+    if (!bStory || !PhoneTake.Seated(Story) || Walker || IsValid(Kros) || bGarage ||
         Variant!=PosadkaLineup::Torp || !IsValid(Car) || Car->IsParked() ||
         !IsValid(Car->Pilot) || !Car->Pilot->HasRole(Story.Lead==PosadkaStory::Hero::Utyug))
     {
@@ -47,7 +48,9 @@ void APosadkaMode::TickPassenger(float Dt)
         }
     }
     const bool bFresh=!PhoneTake.Active || PhoneTake.Actor!=Story.Partner();
-    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical)) return;
+    const bool bInsert=PosadkaPassenger::PhoneInsert(Story);
+    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && bPhoneInsert==bInsert) return;
+    bPhoneInsert=bInsert;
     const bool bUtug=PhoneTake.Actor==PosadkaStory::Hero::Utyug;
     if (bFresh)
     {
@@ -62,7 +65,8 @@ void APosadkaMode::TickPassenger(float Dt)
     }
     if (!IsValid(HandsetMesh) || !IsValid(Passenger)) return;
     if (!bFresh && !Passenger->IsVisible()) return;
-    const auto Grip=PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
+    const auto Grip=bInsert ? PosadkaPassenger::ShowPrint(bUtug,float(Story.Time)) :
+        PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
     if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds))
     {
         // При нехватке ассетов не оставляем копию водителя или висящий предмет.

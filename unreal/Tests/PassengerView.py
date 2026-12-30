@@ -83,11 +83,11 @@ def render(args):
     added = set(scene.objects)-baseline
 
     for view in args.views:
-        if view == 'witness':
-            source = (args.frames/'Witness.csv').read_text().strip().split(',')
+        if view in ('witness','close'):
+            source = (args.frames/(view.title()+'.csv')).read_text().strip().split(',')
             x, y, z, ax, ay, az, field = map(float, source)
             eye, focus, lens = (x, y, z), (ax, ay, az), 18 / tan(radians(field/2))
-            scene.render.resolution_x, scene.render.resolution_y = 1148, 480
+            scene.render.resolution_x, scene.render.resolution_y = (1148, 480) if view == 'witness' else (980, 514)
         else:
             eye, focus, lens = VIEWS[view]
             scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
@@ -147,6 +147,26 @@ def sheet(out):
     board.save(out/'Passenger.jpg', quality=94, subsampling=0)
 
 
+def close_sheet(out):
+    """Stage 5 is the original glance towards the driver. Stage 4 is the insert."""
+    from PIL import Image, ImageDraw, ImageFont
+    sheet = Image.new('RGB', (2024, 1250), '#101923')
+    ink = ImageDraw.Draw(sheet)
+    bold = ImageFont.truetype('DejaVuSans-Bold.ttf', 32)
+    normal = ImageFont.truetype('DejaVuSans.ttf', 26)
+    ink.text((24, 20), 'Два ключа    /    Телефон в руках пассажира', '#f2f7fa', bold)
+    ink.text((2000, 26), 'Blender 4.3 Cycles   /   Поза C++ и сетки P35H, P35M    /    вне UE', '#c0cfe0', normal, anchor='ra')
+    for x, phase, title in ((24, 5, 'До'), (1020, 4, 'После')):
+        for y, role, name in ((112, 'hero', 'Царёв'), (683, 'utug', 'Утюг')):
+            ink.text((x, y-39), title+'    /    '+name, '#81e2c8' if phase == 4 else '#c0cfe0', normal)
+            with Image.open(out/f'{role}-{phase}-close-after.png') as im:
+                if im.size != (980, 514):
+                    raise ValueError('Use full resolution')
+                sheet.paste(im, (x, y))
+    ink.text((24, 1208), 'Площадь    /    0,85 с    /    Обе позы сняты с новой камеры при одинаковом студийном свете', '#c0cfe0', normal)
+    sheet.save(out/'Phone.jpg', quality=94, subsampling=0)
+
+
 def witness_sheet(out):
     from PIL import Image, ImageDraw, ImageFont
 
@@ -168,7 +188,7 @@ def witness_sheet(out):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('mode', choices=('render', 'sheet', 'witness'))
+    cli.add_argument('mode', choices=('render', 'sheet', 'witness', 'close'))
     cli.add_argument('out', type=Path)
     cli.add_argument('--data', type=Path, default=Path('Content/PosadkaData'))
     cli.add_argument('--utug', type=Path)
@@ -176,8 +196,8 @@ if __name__ == '__main__':
     cli.add_argument('--car', type=Path, default=Path('Saved/Torp'))
     cli.add_argument('--phone', type=Path, default=Path('Saved/Passenger/phone.p35'))
     cli.add_argument('--role', choices=('hero', 'utug'), default='utug')
-    cli.add_argument('--phase', type=int, choices=range(4), default=2)
-    cli.add_argument('--views', choices=(*VIEWS, "witness"), nargs='+', default=tuple(VIEWS))
+    cli.add_argument('--phase', type=int, choices=range(6), default=2)
+    cli.add_argument('--views', choices=(*VIEWS, "witness", "close"), nargs='+', default=tuple(VIEWS))
     cli.add_argument('--stages', choices=STAGES, nargs='+', default=STAGES)
     cli.add_argument('--percent', type=int, default=100)
     cli.add_argument('--samples', type=int, default=10)
@@ -186,6 +206,8 @@ if __name__ == '__main__':
     args.out.mkdir(parents=True, exist_ok=True)
     if args.mode == 'render':
         render(args)
+    elif args.mode == 'close':
+        close_sheet(args.out)
     elif args.mode == 'witness':
         witness_sheet(args.out)
     else:

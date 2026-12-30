@@ -2,7 +2,7 @@
 // PassengerFrame DATA UTUGDATA OUT. Positions in the car frame, centimetres UE.
 #include "../Source/Posadka35/PosadkaDuoPose.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
-#include "../Source/Posadka35/PosadkaPassenger.h"
+#include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaPhoneTake.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
@@ -36,11 +36,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     float Bones[27*12]{};
     const bool Utug=PosadkaUtug::IsWitness(Avatar);
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
-    if (Frame)
-    {
-        Layer.EyePitch=-.075f*(1.f-Frame->Glance);
-        Layer.EyeYaw=-.025f-.15f*Frame->Glance;
-    }
+    if (Frame) PosadkaPassenger::Focus(*Frame,Layer);
     Layer.Gaze(Avatar,Bones,0);
     Gait.Sample(Time,0,0,0,0,0,0,Bones,&Layer.Posture);
     if (Frame) PosadkaPassenger::Pose(*Frame,Bones);
@@ -61,9 +57,12 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     // CAR1 includes Tsarev's driving glasses. The reader cancels its legacy
     // Saray pivot because here all vertices already include the Torp seat.
     Out.write(!Frame && !Utug ? "CAR1":"WALK",4);
+    const PosadkaPassenger::Mount Rig(Frame ? *Frame:PosadkaPassenger::Frame{});
     for (const auto& Part:Avatar.Parts)
-        Skin(Part,Bones,Layer.Closed,[&](size_t,Vec P,Vec N,Vec)
+        Skin(Part,Bones,Layer.Closed,[&](size_t K,Vec P,Vec N,Vec)
         {
+            if (Frame && Frame->Close && &Part==&Avatar.Parts[Body]) PosadkaPassenger::Fingers(Rig,Part.Rest[K],P);
+            if (Frame && Frame->Close && &Part==&Avatar.Parts[Face]) PosadkaPassenger::Brow(Avatar,Part.Rest[K],P);
             P=P+Offset;
             if (!P.Valid(210) || !(std::abs(N.Size2()-1)<.0001f))
                 throw std::runtime_error("Invalid passenger geometry");
@@ -124,7 +123,21 @@ try
             Report<<Name<<','<<I<<','<<Take.Seconds<<','<<Take.Raise()<<','<<F.X<<','<<F.Y<<','<<F.Z<<','
                   <<F.Pitch<<','<<F.Yaw<<','<<F.Roll<<'\n';
         }
+        // Исходный поворот к водителю, для сравнения в том же объективе.
+        const auto Previous=PosadkaPassenger::At(Utug,0,0,0,.85f,1.f);
+        Save(Dir/("seat-"+Name+"-5.bin"),Gait,Rig,&Previous,.85f);
+        Save(Dir/("drive-"+Name+"-5.bin"),Gait,Rig,nullptr,.85f);
+        Report<<Name<<",5,0.85,0,"<<Previous.X<<','<<Previous.Y<<','<<Previous.Z<<','
+              <<Previous.Pitch<<','<<Previous.Yaw<<','<<Previous.Roll<<'\n';
+        const auto F=PosadkaPassenger::ShowPrint(Utug,.85f);
+        Save(Dir/("seat-"+Name+"-4.bin"),Gait,Rig,&F,.85f);
+        Save(Dir/("drive-"+Name+"-4.bin"),Gait,Rig,nullptr,.85f);
+        Report<<Name<<",4,0.85,0,"<<F.X<<','<<F.Y<<','<<F.Z<<','<<F.Pitch<<','<<F.Yaw<<','<<F.Roll<<'\n';
     }
+    std::ofstream CloseFile(Dir/"Close.csv");
+    const auto Lens=PosadkaPassenger::CloseLens();
+    CloseFile<<Lens.X<<','<<Lens.Y<<','<<Lens.Z<<','<<Lens.AimX<<','<<Lens.AimY<<','<<Lens.AimZ<<','<<Lens.Fov<<'\n';
+    if (!CloseFile.flush()) throw std::runtime_error("Close.csv");
     // Середина первого плана разговора на площади, FOV по горизонтали.
     std::ofstream ShotFile(Dir/"Witness.csv");
     const auto View=PosadkaStory::Frame(PosadkaStory::Shot::Witness,.5);

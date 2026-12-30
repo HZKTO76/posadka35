@@ -14,6 +14,11 @@ struct PhoneTake
     {
         return Place==Stop::Station || Place==Stop::Paint || Place==Stop::Square || Place==Stop::Garage;
     }
+    static bool Seated(const Campaign& C)
+    {
+        return Seated(C.Place) || (C.Place==Stop::End && !C.Legacy && C.Mode==Phase::Scene &&
+                                   (!C.Tragedy() || C.Time<12.));
+    }
     float Raise() const { return Lift*Lift*(3.f-2.f*Lift); }
     bool Ready() const { return Active && Shooting && Lift>=1.f; }
 
@@ -31,7 +36,17 @@ struct PhoneTake
         const float T=std::clamp(Dt,0.f,.1f);
         Seconds=std::fmod(Seconds+T,2512.f);
         // На площади пассажир отрывается от экрана и поворачивается к водителю.
-        const float Look=C.Place==Stop::Square && C.Framed() ? 1.f:0.f;
+        float Look=C.Place==Stop::Square && C.Framed() ? 1.f:0.f;
+        if (C.Place==Stop::End && C.Mode==Phase::Scene && !C.Legacy)
+        {
+            // Проверка записи глазами, взгляд на друга перед ответом.
+            // В секретной версии пассажир ловит второй стук, в трагической
+            // отворачивается к стеклу до ухода камеры из салона.
+            if (C.Time<3.6) Look=C.Live ? .22f:1.f;
+            else if (C.Time<7.5) Look=C.Final==Ending::SecondTake ? .58f:.06f;
+            else if (C.Tragedy()) Look=C.Time<10.9 ? 1.f:.12f;
+            else Look=C.Time<12. || C.Time>=24. ? 1.f:.24f;
+        }
         const bool Turning=Look!=Turn;
         Turn+=std::clamp(Look-Turn,-T/.64f,T/.64f);
         const bool Before=Shooting;

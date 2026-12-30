@@ -176,13 +176,15 @@ struct USceneComponent
         return parent?parent->worldPoint(here):here;
     }
 };
-struct UCameraComponent:USceneComponent
+class UCameraComponent:public USceneComponent
 {
+public:
     bool bConstrainAspectRatio=false;
     void SetAspectRatio(float){}void SetAspectRatioAxisConstraint(int){}void SetFieldOfView(float){}
 };
-struct UProceduralMeshComponent:USceneComponent
+class UProceduralMeshComponent:public USceneComponent
 {
+public:
     std::array<TArray<FVector>,6> vertices;
     int created=0,bodyUpdates=0;
     void SetCollisionEnabled(int){}void SetCanEverAffectNavigation(bool){}

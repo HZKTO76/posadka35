@@ -16,6 +16,7 @@ struct Frame
     float X,Y,Z,Pitch,Yaw,Roll;
     float HeadPitch,HeadYaw;
     float Glance=0;
+    bool Close=false;
 };
 
 inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,float Turn=0.f)
@@ -57,13 +58,13 @@ struct Mount
 
 // Корпус удерживается между подушечками пальцев с тыльной стороны
 // и большими пальцами у экрана. Указательный не закрывает объектив.
-inline void Grip(const Mount& M,float* Bones,float Side)
+inline void Grip(const Mount& M,float* Bones,float Side,bool Close=false)
 {
     const bool Left=Side>0;
     const int Arm=Left ? 5:9;
     const auto Chest=Get(Bones,2);
     const Vec Shoulder{Side*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
-    const Vec Goal=M.Point(-10.495f,-12.192f*Side,Left ? -7.49f:-7.10f);
+    const Vec Goal=Close ? M.Point(-10.495f,Left ? -15.25f:13.15f,Left ? -5.7f:-3.6f) : M.Point(-10.495f,-12.192f*Side,Left ? -7.49f:-7.10f);
     const Vec Delta=Goal+Chest.Point(Shoulder)*(-1);
     const float D=std::sqrt(Delta.Size2());
     const Vec Axis=Delta.Unit(),Pole{.55f*Side,-1.f,.18f};
@@ -98,8 +99,8 @@ inline void Grip(const Mount& M,float* Bones,float Side)
 inline void Pose(const Frame& F,float* Bones)
 {
     const Mount M(F);
-    Grip(M,Bones,1.f);
-    Grip(M,Bones,-1.f);
+    Grip(M,Bones,1.f,F.Close);
+    Grip(M,Bones,-1.f,F.Close);
     for (int I:{3,4})
     {
         const float W=I==3 ? .47f:1.f;
