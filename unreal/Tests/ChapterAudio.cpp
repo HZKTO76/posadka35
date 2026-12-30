@@ -14,6 +14,8 @@
 #include "PosadkaRiverSound.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaBeatSound.h"
+#include "PosadkaSmokeSound.h"
+#include <deque>
 #include "PosadkaBoxRide.h"
 #include "PosadkaGateSound.h"
 #include <cassert>
@@ -25,51 +27,91 @@ using int32=int32_t;
 using uint8=uint8_t;
 constexpr int NM_DedicatedServer=1;
 constexpr float INDEFINITELY_LOOPING_DURATION=10000.f;
+struct FVector
+{
+    double X=0.,Y=0.,Z=0.;
+};
+enum class EAttenuationShape { Invalid,Sphere };
 struct USoundWaveProcedural
 {
     int NumChannels=0;
     float Duration=0;
     std::vector<int16> Queued;
+    int32 Read=0;
     void SetSampleRate(int Hz,bool) {assert(Hz==48000);}
+    int32 GetAvailableAudioByteCount() const {return 2*(int32(Queued.size())-Read);}
     void QueueAudio(const uint8* Bytes,int32 Count)
     {
-        assert(Count>0 && Count%4==0 && NumChannels==2 && Duration==INDEFINITELY_LOOPING_DURATION);
-        Queued.resize(Count/2);
-        std::memcpy(Queued.data(),Bytes,Count);
+        assert(Count>0 && (NumChannels==1 || NumChannels==2) && Count%(2*NumChannels)==0);
+        assert(Duration==INDEFINITELY_LOOPING_DURATION);
+        const auto Begin=Queued.size();
+        Queued.resize(Begin+Count/2);
+        std::memcpy(Queued.data()+Begin,Bytes,Count);
     }
 } Stream;
 
 struct UAudioComponent
 {
+    bool bAutoActivate=true,bAutoDestroy=true,bAllowSpatialization=false,bIsUISound=true;
+    bool bOverrideAttenuation=false,Destroyed=false,Registered=false;
+    USoundWaveProcedural* Wave=nullptr;
+    FVector Location;
+    struct Settings
+    {
+        bool bAttenuate=false,bSpatialize=false;
+        EAttenuationShape AttenuationShape=EAttenuationShape::Invalid;
+        FVector AttenuationShapeExtents;
+        float FalloffDistance=0;
+    } AttenuationOverrides;
     void Stop() {Playing=false;}
+    void RegisterComponent() {assert(!bAutoActivate);Registered=true;}
+    void SetWorldLocation(FVector P) {assert(Registered && !Destroyed);Location=P;}
+    void DestroyComponent() {assert(!Playing && !Destroyed);Destroyed=true;}
+    void SetSound(USoundWaveProcedural* S) {Wave=S;}
     bool Playing=false;
+    bool IsPlaying() const {return Playing;}
     int Starts=0,Stops=0,Fades=0;
     float Duration=0.;
-    void Play() {++Starts;}
+    void Play() {++Starts;Playing=true;}
     void StopDelayed(float Seconds) {Duration=Seconds; ++Stops;}
     void FadeOut(float Seconds,float Final) {assert(Seconds>0 && Seconds<.02f && Final==0); ++Fades;}
 } Device;
 
+template<typename T> bool IsValid(T* P){return P!=nullptr;}
+bool IsValid(UAudioComponent* P){return P && !P->Destroyed;}
 struct APosadkaMode;
 template<typename T> struct TWeakObjectPtr
 {
     T* P=nullptr;
-    bool IsValid() const {return P!=nullptr;}
+    bool IsValid() const {return ::IsValid(P);}
     void operator=(T* Value) {P=Value;}
-    T* operator->() {return P;}
+    T* operator->() {assert(IsValid());return P;}
 };
-template<typename T> T* NewObject(APosadkaMode*) {Stream={};return &Stream;}
+template<typename T> T* NewObject(APosadkaMode*)
+{
+    static std::deque<T> Pool;
+    return &Pool.emplace_back();
+}
 struct UGameplayStatics
 {
-    static inline bool Muted=false;
+    static inline bool Muted=false,Paused=false;
+    static bool IsGamePaused(APosadkaMode*) {return Paused;}
     static UAudioComponent* CreateSound2D(APosadkaMode*,USoundWaveProcedural* Wave)
     {
-        assert(Wave==&Stream);
+        assert(Wave && Wave->NumChannels==2);
+        Stream=std::move(*Wave);
+        Device.bIsUISound=true;
         return Muted ? nullptr:&Device;
     }
 };
 struct APosadkaMode
 {
+    UAudioComponent* SmokeFire=nullptr;
+    USoundWaveProcedural* SmokeLoop=nullptr;
+    TWeakObjectPtr<UAudioComponent> SmokeAlert;
+    FVector SmokeSource;
+    void SmokeSound(PosadkaSmoke::Cue);
+    void SmokeAmbience(bool,float,float);
     PosadkaBeat::Drive BeatRide;
     PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
@@ -109,6 +151,91 @@ struct APosadkaMode
     void CloseDebt();
 };
 #include "ChapterAudio.inl"
+
+
+// Точка пожара постоянна, кашель и стук следуют за соседкой. Истечение
+// очереди моделируется по числу реально потреблённых моносэмплов.
+void CheckSmokeAudio()
+{
+    using PosadkaSmoke::Cue;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;
+    M.SmokeSound(Cue::Ring);
+    M.SmokeAmbience(true,220.f,539.f);
+    assert(!M.SmokeLoop && !M.SmokeFire && Device.Starts==Before);
+    M.Mode=0;
+    for (Cue C:{Cue::Ring,Cue::Roma,Cue::Neighbours,Cue::Bag,Cue::Safe,Cue::Ward})
+    {
+        M.SmokeSound(C);
+        assert(Device.Playing && !Device.bIsUISound && Stream.Queued==PosadkaSmoke::Sound(C));
+        assert(std::abs(Device.Duration-.08f-float(Stream.Queued.size())/96000.f)<.0001f);
+        M.SmokeAmbience(false,0.f,0.f);
+        assert(Device.Playing);
+        M.StopRowSound();
+        assert(!Device.Playing);
+    }
+    assert(Device.Starts==Device.Stops && Device.Starts==Before+6);
+    const auto CheckWorld=[](const UAudioComponent* Sound,bool Transient)
+    {
+        const auto& A=Sound->AttenuationOverrides;
+        assert(Sound->Playing && Sound->Registered && Sound->bAutoDestroy==Transient);
+        assert(Sound->bAllowSpatialization && !Sound->bIsUISound && Sound->bOverrideAttenuation);
+        assert(A.bAttenuate && A.bSpatialize && A.AttenuationShape==EAttenuationShape::Sphere);
+        assert(A.AttenuationShapeExtents.X>0. && A.FalloffDistance>2000.);
+        assert(Sound->Wave && Sound->Wave->NumChannels==1);
+    };
+    const auto Loop=SmokeMono(Cue::Fire);
+    assert(Loop.size()==192000);
+    for (int Hz:{30,60,120})
+    {
+        M.SmokeSound(Cue::Cough);
+        assert(!M.SmokeAlert.IsValid());
+        M.SmokeAmbience(true,219.f,544.f);
+        auto* Fire=M.SmokeFire;
+        auto* Wave=M.SmokeLoop;
+        CheckWorld(Fire,false);
+        assert(Fire->Location.X==21428.1261 && Fire->Location.Y==54670.3725 && Fire->Location.Z==205.);
+        assert(Fire->Wave==Wave && Wave->Queued==Loop && !Fire->Stops);
+        for (int I=0;I<9*Hz;++I)
+        {
+            Wave->Read+=48000/Hz;
+            assert(Wave->GetAvailableAudioByteCount()>=0);
+            M.SmokeAmbience(true,219.f,544.f);
+            assert(Fire==M.SmokeFire && Fire->Starts==1 && Wave==M.SmokeLoop);
+            assert(Wave->GetAvailableAudioByteCount()<=408000);
+        }
+        assert(Wave->Queued.size()==3*Loop.size());
+        for (int I:{1,2}) assert(std::equal(Loop.begin(),Loop.end(),Wave->Queued.begin()+I*Loop.size()));
+        M.SmokeSound(Cue::Signal);
+        auto* Knock=M.SmokeAlert.P;
+        CheckWorld(Knock,true);
+        assert(Knock->Location.X==21900. && Knock->Location.Y==54400. && Knock->Location.Z==130.);
+        assert(Knock->Wave->Queued==SmokeMono(Cue::Signal) && std::abs(Knock->Duration-.73f)<.0001f);
+        M.SmokeSound(Cue::Cough);
+        auto* Cough=M.SmokeAlert.P;
+        CheckWorld(Cough,true);
+        assert(!Knock->Playing && Cough->Wave->Queued==SmokeMono(Cue::Cough));
+        M.SmokeAmbience(true,219.5f,543.f);
+        assert(Cough->Location.X==21950. && Cough->Location.Y==54300.);
+        assert(std::abs(Cough->Duration-1.28f)<.0001f);
+        M.StopRowSound();
+        assert(!Cough->Playing);
+        M.SmokeSound(Cue::Cough);
+        Cough=M.SmokeAlert.P;
+        UGameplayStatics::Paused=true;
+        M.SmokeAmbience(true,219.f,544.f);
+        M.SmokeSound(Cue::Ring);
+        assert(!M.SmokeLoop && !M.SmokeFire && Fire->Destroyed && !Fire->Wave && !Cough->Playing && !Device.Playing);
+        UGameplayStatics::Paused=false;
+        M.SmokeAmbience(true,219.f,544.f);
+        assert(M.SmokeFire!=Fire && M.SmokeLoop->Queued==Loop);
+        M.SmokeAmbience(false,0.f,0.f);
+        M.SmokeAmbience(false,0.f,0.f);
+        assert(!M.SmokeFire && !M.SmokeLoop);
+    }
+    std::puts("Smoke: 6 timed stereo cues, two spatial alerts, 9 s at 30/60/120 Hz, pause and cleanup OK");
+}
 
 int main()
 {
@@ -254,5 +381,6 @@ int main()
     assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),Recording.begin()+2*size_t(6.70*48000.),Recording.end()));
     M.StopRowSound();
     assert(Device.Starts==Device.Stops && Device.Stops==43);
+    CheckSmokeAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

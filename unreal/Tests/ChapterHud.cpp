@@ -11,6 +11,7 @@
 #include "PosadkaRow.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
+#include "PosadkaSmoke.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -71,6 +72,7 @@ inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
     PosadkaBeat::Drive BeatRide;
+    PosadkaSmoke::Yard AshYard;
     PosadkaRiver::Visit River;
     PosadkaRow::Visit RowScene;
     PosadkaBox::Run BoxRun;
@@ -118,6 +120,7 @@ struct APosadkaHud
     void DrawRiver(const APosadkaMode&,float,float);
     void RiverDirection(const APosadkaMode&,float);
     void BeatDirection(const APosadkaMode&,float);
+    void AshDirection(const APosadkaMode&,float);
     void DrawRow(const APosadkaMode&,float,float);
     void RowDirection(const APosadkaMode&,float);
     void DrawBoxMenu(const APosadkaMode&,float,float);
@@ -289,7 +292,7 @@ void Check(int w,int h,Coverage& seen)
             int pick=1;
             if (path==1) pick=std::min(opts.Count(),2);
             if (path==2 && r.Page==26) pick=2;
-            if (path==3 && (r.Page==53 || r.Page==59 || r.Page==71)) pick=2;
+            if (path==3 && (r.Page==18 || r.Page==53 || r.Page==59 || r.Page==71)) pick=2;
             else if (path==3 && opts.Count()==3) pick=3;
             assert(r.Record(pick,true));
         }
@@ -375,6 +378,7 @@ void CafeChecks(int Width,int Height)
 #include "RowPanel.inl"
 #include "RiverPanel.inl"
 #include "BeatPanels.inl"
+#include "SmokePanels.inl"
 
 int main(int argc,char** argv)
 {
@@ -388,13 +392,14 @@ int main(int argc,char** argv)
         BoxChecks(w,h);
         RowChecks(w,h);
         BeatPanels(w,h);
+        SmokePanels(w,h);
         RiverPanels(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
         assert(c.wrongHero && c.locked && c.optional.size()==11);
-        for (int i:{31,37,52,54,68,76,81,89,93}) assert(c.third.count(i));
+        for (int i:{19,20,34,44,31,37,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
     }

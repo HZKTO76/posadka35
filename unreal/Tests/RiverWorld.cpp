@@ -4,6 +4,8 @@
 #include "PosadkaRiver.h"
 #include "PosadkaRiverProps.h"
 #include "PosadkaBeatDrive.h"
+#include "PosadkaSmoke.h"
+#include "PosadkaSmokeGate.h"
 #include "PosadkaGurney.h"
 #include "PosadkaStranded.h"
 #include <cassert>
@@ -81,6 +83,7 @@ struct AActor
     USceneComponent Base;
     USceneComponent* Root=nullptr;
     UBoxComponent Box;
+    std::deque<UBoxComponent> Boxes;
     std::deque<UProceduralMeshComponent> Meshes;
     int *Attempts=nullptr, *FailMesh=nullptr;
     FVector Location,Front;
@@ -99,7 +102,7 @@ template<class T> T* NewObject(AActor* A)
 {
     assert(IsValid(A));
     T* P;
-    if constexpr (std::is_same_v<T,UBoxComponent>) P=&A->Box;
+    if constexpr (std::is_same_v<T,UBoxComponent>) P=A->Box.Owner ? &A->Boxes.emplace_back():&A->Box;
     else P=&A->Base;
     assert(!P->Owner);
     P->Owner=A;
@@ -202,9 +205,18 @@ struct APosadkaMode
     AActor *ClinicCart=nullptr;
     AActor *StrandedBus=nullptr,*RiverStore=nullptr,*RiverPier=nullptr;
     UProceduralMeshComponent *RiverLamps=nullptr,*StoreDoor=nullptr,*StoreBag=nullptr,*RiverPlank=nullptr;
-    struct {PosadkaChapters::Reading Book;} Chapters;
+    struct {PosadkaChapters::Reading Book; bool Open=false;} Chapters;
     PosadkaRiver::Visit River;
     void UpdateRiverWorld();
+    PosadkaSmoke::Yard AshYard;
+    AActor* YardFence=nullptr;
+    UProceduralMeshComponent *YardLeaf=nullptr,*YardGrip=nullptr;
+    bool Lit=false,Audio=false;
+    FVector Source;
+    void SmokePlume(float,bool Enabled){Lit=Enabled;}
+    void SmokeAmbience(bool Enabled,float X,float Y){Audio=Enabled;Source={X,Y,130.};}
+    void UpdateSmokeWorld(float);
+    void ClearSmokeWorld();
     void ClearRiver();
     void Drive(int N,double Offset=0.)
     {
@@ -520,8 +532,10 @@ static void TestWard()
     std::fprintf(stderr,"Clinic: 7 arrivals with retry, occupied site, linger and cleanup OK\n");
 }
 
+#include "SmokeWorld.inl"
 int main()
 {
+    CheckYard();
     TestWard();
     Recovery();
     FootChecks();

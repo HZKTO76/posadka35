@@ -14,6 +14,8 @@
 #include "PosadkaRow.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
+#include "PosadkaSmoke.h"
+#include "PosadkaSmokeSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
@@ -38,6 +40,10 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaSmoke::Yard AshYard;
+    bool TickSmoke(float);
+    std::vector<PosadkaSmoke::Cue> YardAudio;
+    void SmokeSound(PosadkaSmoke::Cue C){YardAudio.push_back(C);}
     PosadkaBeat::Drive BeatRide;
     PosadkaChapters::Rehearsal Chapters;
     PosadkaBox::Run BoxRun;
@@ -471,6 +477,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "RowMode.inl"
 #include "RiverMode.inl"
 #include "BeatMode.inl"
+#include "SmokeMode.inl"
 
 void CorruptTrip()
 {
@@ -555,6 +562,7 @@ int main(int argc,char** argv)
     RiverFrames(Root);
     BeatDriveRuns(Root);
     BeatRoad(Root);
+    SmokeRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})
