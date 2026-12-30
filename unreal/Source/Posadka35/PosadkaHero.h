@@ -17,6 +17,8 @@ public:
     bool Ready() const;
     bool HasRole(bool bUtug) const;
     bool SetPartner(bool bEnabled);
+    bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
+    FString OutfitName() const;
     void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
                  float FloorGapCm=0);
     void Drive(float DeltaSeconds,float Steer);

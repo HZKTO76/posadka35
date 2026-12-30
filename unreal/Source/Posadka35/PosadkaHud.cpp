@@ -13,6 +13,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaTwoKeys.h"
 #include "PosadkaWalker.h"
+#include "PosadkaHero.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/Canvas.h"
@@ -364,7 +365,13 @@ void APosadkaHud::DrawHUD()
             if (IsValid(Mode->Companion) && Mode->Walker->CanReturn(Mode->Car) && !Mode->Companion->ReadyToBoard(Mode->Car))
                 Prompt=Mode->Walker->GetDistanceTo(Mode->Companion)>PosadkaFollow::CallRange ?
                     TEXT("Вернись к напарнику") : Mode->Companion->Follows() ? TEXT("Дождись напарника") : TEXT("Q    Позови напарника");
-            Label(Mode->Model, W-313, H-81, 18, White, 265);
+            FString Info=Mode->Model;
+            if (!Mode->Pursuit.Stars && !Mode->Car->TyreState().Overturned &&
+                Mode->Walker->GetVelocity().SizeSquared()<1. && Mode->Walker->CanReturn(Mode->Car))
+                if (const auto* Avatar=Mode->Walker->FindComponentByClass<UPosadkaHero>())
+                    Info=FString::Printf(TEXT("O   Одежда   ·   %s"),*Avatar->OutfitName());
+            if (Mode->OutfitWarning>0.f) Info=TEXT("Комплекты недоступны");
+            Label(Info, W-313, H-81, 18, White, 265);
             Label(Prompt, W-313, H-49, 21, Amber, 265);
         }
         return;

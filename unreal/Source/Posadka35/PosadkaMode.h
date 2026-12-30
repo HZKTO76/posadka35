@@ -91,6 +91,7 @@ public:
     PosadkaShop::Till Shop;
     int OrderCost() const;
     float SaveTimer = 0;
+    float OutfitWarning=0;
     PosadkaStyle::Catalog Style;
     PosadkaStyle::Catalog& VehicleMenu() { return Selection ? FleetWheels.Menu : Style; }
     const PosadkaStyle::Catalog& VehicleMenu() const { return Selection ? FleetWheels.Menu : Style; }

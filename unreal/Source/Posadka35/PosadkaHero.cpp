@@ -7,6 +7,8 @@
 #include "PosadkaGait.h"
 #include "PosadkaDuoPose.h"
 #include "PosadkaFooting.h"
+#include "PosadkaWardrobe.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -18,6 +20,20 @@ struct FHeroData
 {
     PosadkaGait::Library Clips;
     TSharedPtr<const PosadkaRig::Model> Avatars[2];
+
+    int32 Chosen[2]{};
+    static const TCHAR* Preference(bool Utug) {return Utug ? TEXT("Utug"):TEXT("Tsarev");}
+
+    FHeroData()
+    {
+        if (GConfig)
+            for (int32 I=0;I<2;++I)
+            {
+                int32 Index=0;
+                if (GConfig->GetInt(TEXT("Posadka.Wardrobe"),Preference(I!=0),Index,GGameUserSettingsIni)
+                    && Index>0 && Index<PosadkaWardrobe::Count) Chosen[I]=Index;
+            }
+    }
 
     static bool Read(const TCHAR* Name,TArray<uint8>& Bytes)
     {
@@ -54,6 +70,25 @@ struct FHeroData
         return Cached;
     }
 
+    static UMaterialInterface* Outfit(bool Utug,int32 Slot,TSharedPtr<const PosadkaRig::Section>& Piece)
+    {
+        if (!Slot)
+        {
+            Piece.Reset();
+            return LoadObject<UMaterialInterface>(nullptr,Utug ?
+                TEXT("/Game/Posadka/Utug/M_Body.M_Body"):TEXT("/Game/Posadka/Hero/M_Body.M_Body"));
+        }
+        const auto Id=FString::Printf(TEXT("%s_%d"),Utug ? TEXT("utug"):TEXT("hero"),Slot);
+        TArray<uint8> File;
+        auto Body=MakeShared<PosadkaRig::Section>();
+        if (!Read(*FString::Printf(TEXT("wardrobe/%s.wear"),*Id),File) ||
+            !PosadkaWardrobe::Read(*Body,Utug,Slot,File.GetData(),File.Num())) return nullptr;
+        const auto Path=FString::Printf(TEXT("/Game/Posadka/Wardrobe/%s/M_Body.M_Body"),*Id);
+        auto* Material=LoadObject<UMaterialInterface>(nullptr,*Path);
+        if (Material) Piece=Body;
+        return Material;
+    }
+
     static TSharedPtr<FHeroData> Load()
     {
         // Ключи движения общие, у каждого персонажа своя сетка и веса.
@@ -73,6 +108,8 @@ struct FPosadkaHeroPose
 {
     TSharedPtr<FHeroData> Data;
     TSharedPtr<const PosadkaRig::Model> Avatar;
+    TSharedPtr<const PosadkaRig::Section> Garment;
+    int32 Outfit=0;
     PosadkaRig::Streams Dynamic[4];
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
@@ -147,6 +184,19 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             return false;
         }
     }
+    int32 Slot=S.Data->Chosen[bRequested];
+    TSharedPtr<const PosadkaRig::Section> Garment;
+    if (Slot)
+    {
+        if (auto* Material=FHeroData::Outfit(bRequested,Slot,Garment)) Materials[PosadkaRig::Body]=Material;
+        else
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Нет комплекта %d. Используется исходная одежда."),Slot);
+            Slot=0;
+        }
+    }
+    S.Garment=Garment;
+    S.Outfit=Slot;
     if (S.Avatar)
     {
         S.Avatar.Reset();
@@ -166,6 +216,42 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     }
     UpdatePose(S.LastVertical,S.LastSteer,true);
     return HasRole(bRequested);
+}
+
+FString UPosadkaHero::OutfitName() const
+{
+    return UTF8_TO_TCHAR(PosadkaWardrobe::Label(bPartner,Pose ? Pose->Outfit:0));
+}
+
+bool UPosadkaHero::ChangeClothes(UPosadkaHero* Pilot,bool bSave)
+{
+    if (!Ready() || Pose->bSeated || !IsValid(Pilot) || !Pilot->HasRole(bPartner) ||
+        !Pilot->Pose->bSeated || Pose->Data!=Pilot->Pose->Data) return false;
+    // Не меняем секции до полной проверки. Повреждённый комплект пропускается.
+    int32 Slot=Pose->Outfit;
+    for (int I=1;I<PosadkaWardrobe::Count;++I)
+    {
+        Slot=PosadkaWardrobe::Next(Slot);
+        TSharedPtr<const PosadkaRig::Section> Garment;
+        auto* Material=FHeroData::Outfit(bPartner,Slot,Garment);
+        if (!Material) continue;
+        for (auto* Actor:{this,Pilot})
+        {
+            auto& S=*Actor->Pose;
+            S.Garment=Garment;
+            S.Outfit=Slot;
+            Actor->Skin->SetMaterial(PosadkaRig::Body,Material);
+            Actor->UpdatePose(S.LastVertical,S.LastSteer,true);
+        }
+        Pose->Data->Chosen[bPartner]=Slot;
+        if (bSave && GConfig)
+        {
+            GConfig->SetInt(TEXT("Posadka.Wardrobe"),FHeroData::Preference(bPartner),Slot,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+        }
+        return true;
+    }
+    return false;
 }
 
 bool UPosadkaHero::SetPartner(bool bEnabled)
@@ -227,7 +313,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
-        S.Dynamic[0].Send(Skin,0,Sections[PosadkaRig::Body],Matrices,0,bCreate);
+        S.Dynamic[0].Send(Skin,0,S.Garment ? *S.Garment:Sections[PosadkaRig::Body],Matrices,0,bCreate);
         PosadkaRig::Transform Bone;
         FMemory::Memcpy(Bone.M,Matrices+4*12,sizeof(Bone.M));
         const auto X=Bone.Rotate({0,0,1}).UE(),Z=Bone.Rotate({0,1,0}).UE(),P=Bone.Point({0,0,0}).UE(100);

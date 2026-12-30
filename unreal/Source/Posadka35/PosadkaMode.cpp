@@ -23,6 +23,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PosadkaHud.h"
 #include "PosadkaWalker.h"
+#include "PosadkaHero.h"
 #include "PosadkaPassAudio.h"
 #include "PosadkaMeadow.h"
 #include "Camera/CameraTypes.h"
@@ -1695,6 +1696,26 @@ void APosadkaMode::Tick(float DeltaSeconds)
         return;
     }
     if (!bBrake && Press(EKeys::M)) bMap = !bMap;
+    OutfitWarning=FMath::Max(0.f,OutfitWarning-DeltaSeconds);
+    if (!bMap && IsValid(Walker) && Press(EKeys::O) && !Pursuit.Stars && !Car->TyreState().Overturned &&
+        !Press(EKeys::Tab) && !Press(EKeys::F) && !Press(EKeys::F6) && !Press(EKeys::R) &&
+        !Press(EKeys::PageDown) && Walker->GetVelocity().SizeSquared()<1. &&
+        (Story.Mode==PosadkaStory::Phase::Travel || Story.Mode==PosadkaStory::Phase::Finished) &&
+        Walker->CanReturn(Car))
+    {
+        if (auto* Avatar=Walker->FindComponentByClass<UPosadkaHero>())
+        {
+            if (Avatar->ChangeClothes(Car->Pilot,(bStory || bFreeDuo) && !bStoryRehearsal && !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke"))))
+            {
+                OutfitWarning=0.f;
+                if (!Walker->ThirdPerson()) Walker->ToggleView();
+            }
+            else
+            {
+                OutfitWarning=3.f;
+            }
+        }
+    }
     if (!bMap && !bBrake && IsValid(Walker) && IsValid(Companion) && Press(EKeys::Q) &&
         Walker->GetDistanceTo(Companion)<=PosadkaFollow::CallRange &&
         !Press(EKeys::F) && !Press(EKeys::Tab) && !Press(EKeys::R) && !Press(EKeys::PageDown))
