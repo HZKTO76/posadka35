@@ -13,7 +13,7 @@
 void APosadkaMode::LoadStoryMaster()
 {
     if (GetNetMode()==NM_DedicatedServer || StoryMaster.Ready()) return;
-    const auto Path=FPaths::ProjectContentDir() / TEXT("PosadkaData/runtime/music/r02.mp3");
+    const auto Path=FPaths::ProjectContentDir() / TEXT("PosadkaStory/Music/r02.mp3");
     TArray<uint8> File;
     if (IFileManager::Get().FileSize(*Path)!=PosadkaSound::Master::Bytes ||
         !FFileHelper::LoadFileToArray(File,*Path) || !StoryMaster.Load(File.GetData(),File.Num()))

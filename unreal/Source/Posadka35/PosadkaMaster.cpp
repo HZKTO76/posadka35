@@ -119,7 +119,7 @@ void PosadkaSound::Master::FirstRow(int16_t* Stereo,int Frames,double At,double 
 void PosadkaSound::Master::Premiere(int16_t* Stereo,int Frames,int FirstFrame,bool Full) const
 {
     // Возвращаем ту же запись. В публикации из чата нет второй реплики.
-    Play(Stereo,Frames,FirstFrame/32000.,Bet,4.,Full ? 12.:8.,.28,32000,8*Hz);
+    Play(Stereo,Frames,FirstFrame/32000.,Bet,4.,Full ? 12.:8.,.28,32000,7*Hz);
 }
 
 void PosadkaSound::Master::OnTheBet(int16_t* Stereo,int Frames,double At) const

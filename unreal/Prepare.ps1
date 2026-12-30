@@ -126,7 +126,11 @@ foreach ($Body in $FleetKg.Keys) {
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
 & (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
-& (Join-Path $PSScriptRoot 'PrepareMaster.ps1') -Data $Data
+# Story assets are staged directly as UFS, including in an Unreal-only checkout.
+$Master = Join-Path $PSScriptRoot 'Content/PosadkaStory/Music/r02.mp3'
+if ((Get-FileHash -LiteralPath $Master -Algorithm SHA256).Hash -ne '416089212c9acd553dd42c800122c198604a92ed0f9342d648e6c8188c724127') {
+    throw 'Expected the original YA TSAREV recording in Content/PosadkaStory/Music'
+}
 $WardrobeReady = & (Join-Path $PSScriptRoot 'PrepareWardrobe.ps1') -Data $Data
 # A complete insert works offline. Never silently drop a damaged installed
 # pose, a failed bake or an incomplete set of imported character materials.

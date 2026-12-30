@@ -1,5 +1,5 @@
 // c++ -std=c++20 -O2 -UNDEBUG Tests/EncoreFoley.cpp Source/Posadka35/PosadkaMaster.cpp -o /tmp/EncoreFoley
-// /tmp/EncoreFoley --wav /tmp/encore Content/PosadkaData/runtime/fx ../audio/r/r02.mp3
+// /tmp/EncoreFoley --wav /tmp/encore Content/PosadkaData/runtime/fx Content/PosadkaStory/Music/r02.mp3
 // Без каталога fx записываются только процедурные эффекты, без ветра.
 #include "../Source/Posadka35/PosadkaEncore.h"
 #include "../Source/Posadka35/PosadkaEncoreFoley.h"
