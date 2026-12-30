@@ -323,13 +323,13 @@ struct Panel
     }
     // Выступ задел уже поднятый лист. Плечо и скорость берём в точке
     // касания, а не на высоте бампера. Положительный Pitch вращает вокруг -X.
-    void HitRaised(Vec P,Vec N,double Closing)
+    double HitRaised(Vec P,Vec N,double Closing)
     {
         const auto R=Local(0);
         const Vec Arm=P-R.Origin-R.Apply(Pivot+HingeArm);
         const double Lever=Cross(Arm,R.Right).Dot(N);
         const double Approach=Closing-Rate*Lever;
-        if (!(Approach>0.)) return;
+        if (!(Approach>0.)) return 0.;
         // Удельный момент инерции листа длиной L относительно петель L²/3.
         // Податливое крепление воспринимает поступательную часть импульса.
         const double Inertia=4.*Half.Z*Half.Z/3.;
@@ -341,6 +341,7 @@ struct Panel
         if (!Joint[2].Broken) Joint[2].Speed+=.10*Impulse*(Joint[1].Broken ? 1.:Share);
         Kick=Kick+N*Impulse;
         Moving=true;
+        return Approach;
     }
     void Hit(int Model,int Id,Vec P,Vec N,double Speed,double Width)
     {
@@ -860,6 +861,7 @@ private:
     std::vector<Hull> Bodies;
     Frame Previous{};
     std::array<LeafTrail,5> Trails{};
+    HoodSlide HoodContact;
     // Пока идёт первый удар, кузов ещё прожимает металл. Для нового
     // удара нужен последний такт до него, включая старые потёртости.
     // Один набор позиций на машину, без копии поля на каждом шаге.
@@ -1002,7 +1004,11 @@ private:
         // выше в другом сечении. Отдельный импульс получает только лист.
         Vec Touch;
         if (Face && Face->Covered && Patch.Find(*Face,Touch))
-            Parts[0].HitRaised(Touch,Face->Normal,Speed*Inward.Dot(Face->Normal));
+        {
+            const double Closing=Speed*Inward.Dot(Face->Normal);
+            const double Approach=Parts[0].HitRaised(Touch,Face->Normal,Closing);
+            HoodContact.Start(Face->Confirmed,std::min(Closing,Approach));
+        }
         return true;
     }
     void Isolate(unsigned Mask)
@@ -1014,6 +1020,31 @@ private:
         for (int I=8;I<Count;++I)
             if (Mask&(1u<<I)) Free[I].Source=Saved;
         LastSeat.Clear&=~Mask;
+    }
+    void FollowHood(const Frame& F,const Scene* World,double Dt)
+    {
+        if (!HoodContact.Active()) return;
+        if (!World || !LastSeat.Raised || Parts[0].Axis.Mode!=1 || !Free[0].Source)
+        {
+            HoodContact.Leave();
+            return;
+        }
+        auto R=Parts[0].Local(0);
+        PosadkaLampPose::Compose(R,F.Bank);
+        R.Origin=F.Place()+Turn(R.Origin,-F.Yaw);
+        R.Spin({0,1,0},-F.Yaw);
+        HoodContact.Follow(*World,Dt,R,[&](const auto& Visit)
+        {
+            return ProbeHood(Free[0].Source->Read(),[&](const auto& At)
+            {
+                for (const auto V:LastSeat.HoodSkin)
+                {
+                    const auto D=At({100.*V.Z,-100.*V.X,100.*V.Y});
+                    Visit(V,V+Vec{-D.Y,D.Z,D.X}*.01);
+                }
+                return true;
+            });
+        });
     }
     void SweepLeaves(const Scene& World,const Frame& F,double Dt)
     {
@@ -1326,6 +1357,7 @@ public:
         Sparks={}; Pending=Debris=0.; Seed=SlideSeed=35; Cursor=SlideCursor=0; SlideLife=0.;
         Age=0.;
         Trails={};
+        HoodContact={};
         LastSeat={};
     }
     unsigned RestingOn(int I) const { return Parts[I].RestingOn; }
@@ -1349,6 +1381,7 @@ public:
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7 ||
             !std::isfinite(HalfHeight) || HalfHeight<0.) return;
+        HoodContact.Leave();
         const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight,Rendered,Face,Inward,std::min(Speed,40.));
         Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
@@ -1466,6 +1499,7 @@ public:
             Observe(K,N);
         }
         Remember(Shell,World);
+        FollowHood(F,World,Dt);
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
@@ -1505,6 +1539,7 @@ public:
     {
         if (!HasLive(I)) return 0;
         const unsigned Own=Parts[I].Metal.Version();
+        if (!I) return Own+HoodContact.Version();
         if (I!=6 && I!=7) return Own;
         // Оба крыла зависят от срыва облицовки и перехода от
         // одностороннего удара к общему смятию передка.
@@ -1963,11 +1998,13 @@ private:
     {
         const double Z=P.Z-LayerAt.Z;
         const double Weight=Fade(100.*Shapes[ModelId].Hinge+38.-P.X,22.)*Fade(std::abs(Z)-(ModelId==12?24.:12.),12.);
+        const auto Offset=HoodContact.Shift({-.01*P.Y,.01*P.Z,.01*P.X});
+        const Point Fold{100.*Offset.Z,-100.*Offset.X,100.*Offset.Y};
         const auto D=BendSheet(Parts[0],P,Base,Cached);
-        if (!Weight) return D;
+        if (!Weight) return D+Fold;
         auto Delta=(LayerAt.Move+LayerAt.Lean*Z-Base);
         Delta=Delta*(Limit/std::max(Limit,Delta.Length()));
-        return D+(Base+Delta-D)*Weight;
+        return D+(Base+Delta-D)*Weight+Fold;
     }
     template<class Apply> bool WithHood(const PosadkaDamage::Field& Base,Apply Use) const
     {

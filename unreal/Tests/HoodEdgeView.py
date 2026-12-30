@@ -1,7 +1,7 @@
 """From unreal/, point DIR at ImpactMesh exports before/{24,36} and after/{24,36}.
 blender -b --factory-startup -t 1 --python-exit-code 1 -P Tests/HoodEdgeView.py -- render DIR --data Content/PosadkaData
 python3 -B Tests/HoodEdgeView.py sheet DIR
-For --glance or --retry add that flag to both commands. The one-row sheet uses tick 36
+For --glance, --slide or --retry add that flag to both commands. The one-row sheet uses tick 36
 and reads before.csv and after.csv from DIR/.. (HoodSweep telemetry).
 """
 import argparse
@@ -69,7 +69,11 @@ def render(args):
             scene.render.resolution_x,scene.render.resolution_y = W,H
             scene.render.resolution_percentage = args.percent
             eye = scene.camera
-            if args.glance:
+            if args.slide:
+                eye.data.lens = 66.
+                eye.location = (3.55,-2.55,2.64)
+                target = Vector((1.39,-.30,1.21))
+            elif args.glance:
                 eye.data.lens = 61.
                 eye.location = (2.30,-4.85,2.0)
                 target = Vector((1.33,-.33,1.16))
@@ -121,6 +125,14 @@ def glance_pitch(folder,state,retry):
     return float(rows[0]['pitch_36'])
 
 
+def slide_readout(folder,state):
+    with (folder.parent/(state+'.csv')).open(newline='') as f:
+        row, = [r for r in csv.DictReader(f) if r['case']=='still' and int(r['side'])==1
+                and int(r['tilt'])==0 and float(r['angle_deg'])==89. and float(r['post_cm'])==-37.5
+                and int(r['hz'])==120]
+    return int(row['inside']), float(row['gap_mm'])
+
+
 def sheet(args):
     from PIL import Image,ImageDraw,ImageFont
     ticks = (36,) if args.glance else TICKS
@@ -131,7 +143,12 @@ def sheet(args):
     def label(x,y,s,size,color='#eff6fc',bold=False,anchor='lm'):
         font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor=anchor)
-    if args.glance:
+    if args.slide:
+        measurements = [slide_readout(args.out,state) for state in STATES]
+        label(24,40,'ВАЗ-2114   /   Смятие кромки поднятого капота',35,bold=True)
+        label(board.width-24,40,'Повторный удар   ·   13 м/с',29,'#82ecc6',True,'rm')
+        label(24,88,'Стойка 4 см    /    Нормаль под углом 89°    /    Через 100 мс    /    Кузов после удара зафиксирован',24,'#bfd0de')
+    elif args.glance:
         angles = [glance_pitch(args.out,state,args.retry) for state in STATES]
         label(24,40,'ВАЗ-2114   /   Скользящий удар капота о стойку',35,bold=True)
         change = f'{angles[1]-angles[0]:+.2f}°'.replace('.',',')
@@ -145,7 +162,11 @@ def sheet(args):
         for j,state in enumerate(STATES):
             x = 24+j*(W+16)
             label(x,top-27,('До правки','После правки')[j],24,('#ffbb84','#82ecc6')[j],True)
-            if args.glance:
+            if args.slide:
+                count, gap = measurements[j]
+                metric = 'Проникновение' if gap<0 else 'Зазор'
+                caption = f'{metric}  {abs(gap):.1f} мм    ·    Вершин за гранью  {count}'.replace('.',',')
+            elif args.glance:
                 caption = f'Угол капота    {angles[j]:.2f}°'.replace('.',',')
             else:
                 caption = 'Шаг 24   ·   Контакт' if tick==24 else 'Шаг 36   ·   100 мс спустя'
@@ -155,7 +176,7 @@ def sheet(args):
                     raise ValueError('expected full-size renders')
                 board.paste(img.crop((0,trim,W,H)) if trim else img,(x,top))
     label(24,bottom+28,'Blender Cycles    /    Панели P35M и ступицы из C++    /    Камеры в парах совпадают    /    Студийный свет    /    Вне UE',22,'#bfd0de')
-    name = 'Retry.jpg' if args.retry else 'Glance.jpg' if args.glance else 'Ridge.jpg' if args.ridge else 'Edge.jpg'
+    name = 'Slide.jpg' if args.slide else 'Retry.jpg' if args.retry else 'Glance.jpg' if args.glance else 'Ridge.jpg' if args.ridge else 'Edge.jpg'
     board.save(args.out/name,quality=94,subsampling=0)
 
 
@@ -165,6 +186,7 @@ if __name__=='__main__':
     cli.add_argument('out',type=Path)
     cli.add_argument('--data',type=Path,default=Path('Content/PosadkaData'))
     scene = cli.add_mutually_exclusive_group()
+    scene.add_argument('--slide',action='store_true',help='retained fold at the 89 degree post')
     scene.add_argument('--retry',action='store_true',help='4 cm upright at 89 degrees, tick 36 only')
     scene.add_argument('--glance',action='store_true',help='4 cm upright at 81 degrees, tick 36 only')
     scene.add_argument('--ridge',action='store_true',help='4 cm upright at 45 degrees')
@@ -173,6 +195,7 @@ if __name__=='__main__':
     cli.add_argument('--percent',type=int,default=100)
     cli.add_argument('--single',choices=[f'{s}-{t}' for s in STATES for t in TICKS])
     args = cli.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
+    args.retry = args.retry or args.slide
     args.glance = args.glance or args.retry
     if args.glance and args.single and not args.single.endswith('-36'):
         cli.error('--glance only renders tick 36')

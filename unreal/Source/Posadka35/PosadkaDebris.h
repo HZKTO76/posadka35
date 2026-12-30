@@ -17,6 +17,8 @@ struct Scene
     // Первое пересечение отрезка. Единичная нормаль обращена к From.
     virtual bool Trace(Vec From,Vec To,Plane& Hit) const=0;
     virtual std::vector<Vec> Skin(int) const { return {}; }
+    // После второго удара отслеживаем только задетую статическую опору.
+    virtual bool TraceHood(Vec,Vec,unsigned,Plane&) const {return false;}
     virtual bool Flat() const { return false; }
 };
 

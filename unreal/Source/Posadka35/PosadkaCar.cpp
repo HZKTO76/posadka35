@@ -1191,7 +1191,11 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                         // Утопленная стойка того же меша может оказаться дальше,
                         // чем зашёл за плоскость лист. Допуск округления 1 мм.
                         const double Gap=FVector::DotProduct(P-Test.ImpactPoint,StepNormal);
-                        return std::abs(Gap)<5. && Gap<=Depth*100.+.10;
+                        if (!(std::abs(Gap)<5. && Gap<=Depth*100.+.10)) return false;
+                        const auto& W=Test.ImpactPoint;
+                        Edge.Confirmed={{{-.01*W.Y,.01*W.Z,.01*W.X},
+                                         {-StepNormal.Y,StepNormal.Z,StepNormal.X}},Key};
+                        return true;
                     };
                 }
                 Crash(Contact,Inward,Closing,Span>0 ? .005*Span+.17 : .18,Slide,Band.Half,Axes,&Position,

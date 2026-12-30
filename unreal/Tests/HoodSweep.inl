@@ -69,7 +69,8 @@ struct Ridge
 };
 
 Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const fs::path& Out,
-           int Side,int Tilt,std::string_view Case,Ridge Post)
+           int Side,int Tilt,std::string_view Case,Ridge Post,
+           const std::function<void(APosadkaCar&,FVector,FQuat)>& Follow={})
 {
     auto Ptr=std::make_unique<APosadkaCar>();
     auto& Car=*Ptr;
@@ -139,6 +140,7 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     if (Car.ImpactAudio.Hits!=1 || !Body.Shell().Active()) throw std::runtime_error("second hit");
     if (Case!="high" && (std::abs(Car.Half-.09)>.001 || std::abs(Car.Measured.Z-.35)>.001))
         throw std::runtime_error("changed rail");
+    if (Follow) {Follow(Car,Position,Basis);return {};}
     for (int I=0;I<3;++I) Step(Body,Road);
     Record Result{Pitch(Body),Body.Panels().Broken(0),Drive.Tyres.Mask,{},Body.Shell().Positions()};
     for (int I=0;I<4;++I) Result.Air[I]=Drive.Tyres.Air[I];
@@ -156,10 +158,13 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
 }
 }
 
+#include "HoodSlide.inl"
+
 int main(int argc,char** argv)
 try
 {
     using namespace HoodSweep;
+    if (argc>=4 && std::string_view(argv[3])=="--slide") return SlidingTrial::Check(argc,argv);
     const bool Retry=argc>3 && std::string_view(argv[3])=="--retry";
     const bool Slide=Retry || (argc>3 && std::string_view(argv[3])=="--glance");
     const bool Narrow=Slide || (argc>3 && std::string_view(argv[3])=="--ridge");

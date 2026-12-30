@@ -47,6 +47,20 @@ public:
         for (const auto& P:Data->Samples) Out.push_back({P.X*.001,P.Y*.001,P.Z*.001});
         return Out;
     }
+    bool TraceHood(Vec From,Vec To,unsigned Key,Plane& Hit) const override
+    {
+        const auto Cm=[](Vec P){ return FVector(P.Z,-P.X,P.Y)*100.; };
+        const auto Three=[](FVector P){ return Vec{-P.Y,P.Z,P.X}; };
+        // Та же простая коллизия, что и в MoveSwept. Обратную сторону
+        // стойки нельзя искусственно развернуть к листу.
+        const FCollisionQueryParams Params(SCENE_QUERY_STAT(PosadkaHoodSlide),false,Owner);
+        FHitResult Result;
+        if (!World || !World->LineTraceSingleByObjectType(Result,Cm(From),Cm(To),
+            FCollisionObjectQueryParams(ECC_WorldStatic),Params) || Result.bStartPenetrating ||
+            !Result.GetComponent() || Result.GetComponent()->GetUniqueID()!=Key) return false;
+        Hit={Three(Result.ImpactPoint)*.01,Three(Result.ImpactNormal)};
+        return true;
+    }
     bool Trace(Vec From,Vec To,Plane& Hit) const override
     {
         const auto Cm=[](Vec P){ return FVector(P.Z,-P.X,P.Y)*100.; };

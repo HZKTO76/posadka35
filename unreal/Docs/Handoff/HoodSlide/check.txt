@@ -1,0 +1,6 @@
+136 paired runs, 72 sustained, 64 controls
+before: 66 with vertices behind the post, min signed gap -121.478 mm over 66 valid projections. Median of 12-step means 274.63 us, max 0 follow-up traces/step.
+after: 0 with vertices behind the post, min signed gap 0.961 mm over 66 valid projections. Median of 12-step means 406.06 us, max 6 follow-up traces/step.
+P35M: 3736 vertices moved >0.1 mm, peak 148.003 mm. 7602 faces, 0 below 1% area, 0 rotated >90 degrees. Other 14 parts and hubs identical.
+before: 48 clipped triangles behind face, min gap -122.781 mm
+after: 0 clipped triangles behind face, min gap 22.673 mm
