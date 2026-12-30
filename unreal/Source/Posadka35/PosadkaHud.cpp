@@ -40,6 +40,10 @@ FString DuoHint(const APosadkaMode& Mode)
         return TEXT("До встречи у ворот");
     if (Mode.bChapters && Mode.Chapters.Book.Page>=19 && Mode.Chapters.Book.Page<=21)
         return Mode.ChapterRole() ? TEXT("Царёв в больнице"):TEXT("Передай руль Утюгу");
+    if (Mode.bChapters && Mode.Fair.Pilot && Mode.Fair.Pilot!=(Mode.Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2))
+        return TEXT("E    Верни руль водителю рейса");
+    if (Mode.bChapters && Mode.Fair.Pilot && (Mode.Fair.Local() || Mode.Fair.Now==PosadkaFair::Phase::Review))
+        return TEXT("Сначала закончи передачу");
     if (Mode.bChapters && Mode.Motel.Trip.Route && Mode.ChapterRole()) return TEXT("Царёв ждёт в мотеле");
     if (Mode.bChapters && Mode.WardRun.Ready && Mode.Chapters.Book.Page>21)
         return TEXT("Утюг у приёмного покоя");
@@ -461,6 +465,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==31) FairDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==30) DelightsDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==29) StepsDirection(*Mode,Top,W,H);
             else if (PosadkaStarlet::Page(Mode->Chapters.Book.Page)) StarletDirection(*Mode,Top);
@@ -687,7 +692,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Motel.Trip.Route || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -706,7 +711,12 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         };
         const auto N=Mode.Chapters.Book.Page;
         if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
-        if (Mode.Motel.Trip.Route)
+        if (Mode.Fair.Active())
+        {
+            const auto P=Mode.Fair.Target();
+            Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
+        }
+        else if (Mode.Motel.Trip.Route)
         {
             const auto P=PosadkaDawn::Road::Target(Mode.Motel.Trip.Destination());
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Motel.Trip.Address()),false);

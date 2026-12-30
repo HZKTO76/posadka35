@@ -27,6 +27,8 @@
 #include "DelightsReview.h"
 #include "PosadkaDelightsCues.h"
 #include "PosadkaDawnRoad.h"
+#include "PosadkaFair.h"
+#include "PosadkaFairSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSmokeSound.h"
@@ -47,6 +49,8 @@ struct Vehicle
 {
     bool Overturned=false;
     FVector2D At{},Forward{1.,0.};
+    FVector2D Speed{};
+    FVector2D GetVelocity() const {return Speed;}
     FVector2D GetActorLocation() const {return At;}
     FVector2D GetActorForwardVector() const {return Forward;}
     const Vehicle& TyreState() const {return *this;}
@@ -55,6 +59,12 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaFair::Trip Fair;
+    bool FairStopped() const {return !Walker && CanPassKey();}
+    bool TickFair(float);
+    std::vector<PosadkaFair::Foley::Event> FairCues;
+    void FairSound(PosadkaFair::Foley::Event Cue){FairCues.push_back(Cue);}
+    void StopFairSound(){}
     bool TickDelights(float);
     int ClubStops=0;
     unsigned ClubMask=0;
@@ -571,6 +581,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "DawnMode.inl"
 #include "StepsMode.inl"
 #include "DelightsMode.inl"
+#include "FairMode.inl"
 
 void CorruptTrip()
 {
@@ -665,6 +676,7 @@ int main(int argc,char** argv)
     DawnRuns(Root);
     StepsRuns(Root);
     DelightsRuns(Root);
+    FairRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

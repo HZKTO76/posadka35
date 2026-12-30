@@ -13,6 +13,7 @@
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
 #include "PosadkaDelightsSound.h"
+#include "PosadkaFairSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -266,6 +267,21 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::FairSound(PosadkaFair::Foley::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    using E=PosadkaFair::Foley::Event;
+    const auto Clip=Fair.Now==PosadkaFair::Phase::Call && (Cue==E::Stretcher || Cue==E::Bag) ?
+        PosadkaFair::Foley::Handoff(Fair.Patient(),Fair.Pilot,Fair.Cue()):PosadkaFair::Foley::Sound(Cue);
+    if (!Clip.empty()) PlayChapterSignal(this,FairNotice,Clip,0.,true);
+}
+
+void APosadkaMode::StopFairSound()
+{
+    if (FairNotice.IsValid()) FairNotice->Stop();
+    FairNotice=nullptr;
 }
 
 void APosadkaMode::DelightsSound(PosadkaDelights::Foley::Event Cue,unsigned Late)

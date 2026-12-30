@@ -45,6 +45,7 @@ private:
     void BulletinDirection(const APosadkaMode& Mode,float Top);
     void DelightsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StepsDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void FairDirection(const APosadkaMode& Mode,float Top);
     void DawnDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StarletDirection(const APosadkaMode& Mode,float Top);
     void WestDirection(const APosadkaMode& Mode,float Top);

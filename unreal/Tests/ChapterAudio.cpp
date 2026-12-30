@@ -24,6 +24,8 @@
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
 #include "PosadkaDelightsSound.h"
+#include "PosadkaFairSound.h"
+#include "PosadkaFair.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -118,6 +120,10 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> FairNotice;
+    PosadkaFair::Trip Fair;
+    void FairSound(PosadkaFair::Foley::Event);
+    void StopFairSound();
     TWeakObjectPtr<UAudioComponent> DelightsNotice;
     void DelightsSound(PosadkaDelights::Foley::Event,unsigned=0);
     void StopDelightsSound();
@@ -196,6 +202,32 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckFairAudio()
+{
+    using namespace PosadkaFair::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.FairSound(Event::Arrival);M.Mode=0;
+    UGameplayStatics::Paused=true;M.FairSound(Event::Door);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before);
+    for (int I=0;I<=int(Event::Motel);++I)
+    {
+        M.FairSound(Event(I));
+        assert(M.FairNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        assert(Device.Wave->Queued==Sound(Event(I)));
+    }
+    M.Fair.Now=PosadkaFair::Phase::Call;
+    for (int Pilot:{1,2}) for (int Route:{1,2,3,4})
+    {
+        M.Fair.Pilot=Pilot;M.Fair.Route=Route;
+        M.FairSound(M.Fair.Patient() ? Event::Stretcher:Event::Bag);
+        assert(Device.Wave->Queued==Handoff(M.Fair.Patient(),Pilot,M.Fair.Cue()));
+    }
+    M.StopFairSound();
+    M.StopFairSound();
+    assert(!M.FairNotice.IsValid() && !Device.Playing && Device.Starts==Before+17);
+}
 
 void CheckDelightsAudio()
 {
@@ -812,5 +844,6 @@ int main()
     CheckDawnAudio();
     CheckStepsAudio();
     CheckDelightsAudio();
+    CheckFairAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }
