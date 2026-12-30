@@ -18,6 +18,7 @@
 #include "PosadkaWardSound.h"
 #include "PosadkaWestSound.h"
 #include "PosadkaStarletSound.h"
+#include "PosadkaBulletinSound.h"
 #include <deque>
 #include <limits>
 #include "PosadkaBoxRide.h"
@@ -111,6 +112,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> BulletinNotice;
+    void BulletinSound(PosadkaBulletin::Foley::Event,int Offset=0);
+    void StopBulletinSound();
     TWeakObjectPtr<UAudioComponent> StarletNotice;
     void StarletSound(PosadkaStarlet::Foley::Event);
     void StopStarletSound();
@@ -170,6 +174,44 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckBulletinAudio()
+{
+    using namespace PosadkaBulletin::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.BulletinSound(Event::Names);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.BulletinSound(Event::Align);
+    UGameplayStatics::Paused=false;
+    M.BulletinSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.BulletinSound(Event::Air);
+    UGameplayStatics::Muted=false;
+    assert(Device.Starts==Before && !M.BulletinNotice.IsValid());
+    for (int I=0;I<=int(Event::Mix);++I)
+    {
+        M.BulletinSound(Event(I));
+        assert(M.BulletinNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I));
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I);
+    }
+    for (int D=-6;D<=6;++D)
+    {
+        M.BulletinSound(Event::Align,D);
+        assert(Device.Wave->Queued==Sound(Event::Align,D) && !Device.bIsUISound);
+        assert(Device.Fades==Previous+9+D+6);
+    }
+    assert(Device.Starts==Before+22 && Device.Starts==Device.Stops);
+    UGameplayStatics::Paused=true;
+    M.StopBulletinSound();
+    M.StopBulletinSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.BulletinNotice.IsValid() && !Device.Playing);
+}
 
 void CheckStarletAudio()
 {
@@ -552,5 +594,6 @@ int main()
     CheckWardAudio();
     CheckWestAudio();
     CheckStarletAudio();
+    CheckBulletinAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

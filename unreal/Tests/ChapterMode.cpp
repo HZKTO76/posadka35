@@ -18,6 +18,8 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaStarlet.h"
+#include "PosadkaBulletin.h"
+#include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaRiverSound.h"
@@ -44,6 +46,17 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaBulletin::Take Broadcast;
+    int NewsStarts=0,NewsStops=0,NewsUpdates=0,NewsSilences=0;
+    using Sound25=PosadkaBulletin::Foley::Event;
+    std::vector<std::pair<Sound25,int>> NewsSounds;
+    bool TickBulletin(float);
+    bool CanEnterBulletin() const {return Steady && !Pursuit.Stars && IsValid(Car) && !Car->Overturned;}
+    bool StartBulletin(){assert(Broadcast.Active());++NewsStarts;return Stage && UpdateBulletin();}
+    bool UpdateBulletin(){assert(Broadcast.Active());++NewsUpdates;return Camera;}
+    void BulletinSound(Sound25 Cue,int Offset=0){NewsSounds.emplace_back(Cue,Offset);}
+    void StopBulletinSound(){++NewsSilences;}
+    void StopBulletin(bool=true){StopBulletinSound();++NewsStops;Broadcast={};}
     PosadkaStarlet::Night Motel;
     int MotelStarts=0,MotelStops=0,MotelUpdates=0,MotelSilences=0;
     std::vector<PosadkaStarlet::Foley::Event> MotelSounds;
@@ -512,6 +525,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "WardMode.inl"
 #include "WestMode.inl"
 #include "StarletMode.inl"
+#include "BulletinMode.inl"
 
 void CorruptTrip()
 {
@@ -600,6 +614,7 @@ int main(int argc,char** argv)
     WardRuns(Root);
     WestRuns(Root);
     StarletRuns(Root);
+    BulletinRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

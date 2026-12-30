@@ -7,6 +7,7 @@
 #include "PosadkaWardSound.h"
 #include "PosadkaWestSound.h"
 #include "PosadkaStarletSound.h"
+#include "PosadkaBulletinSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -260,6 +261,19 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::BulletinSound(PosadkaBulletin::Foley::Event Cue,int Offset)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Clip=PosadkaBulletin::Foley::Sound(Cue,Offset);
+    if (!Clip.empty()) PlayChapterSignal(this,BulletinNotice,Clip,0.,true);
+}
+
+void APosadkaMode::StopBulletinSound()
+{
+    if (BulletinNotice.IsValid()) BulletinNotice->Stop();
+    BulletinNotice=nullptr;
 }
 
 void APosadkaMode::StarletSound(PosadkaStarlet::Foley::Event Cue)
