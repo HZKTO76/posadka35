@@ -40,29 +40,31 @@ def panels(file):
 
 
 
-def post_gap(file, side=1, travel_cm=0., expected_vertex_gap=None):
-    # The 89-degree P35M export follows the car. Transform the mesh to post
+def post_gap(file, side=1, travel_cm=0., expected_vertex_gap=None, *,
+             angle_deg=89, offset_cm=37.5, width_cm=4., allow_outside=False):
+    # The P35M export follows the car. Transform the mesh to post
     # coordinates using the same side and signed travel as SlidingTrial::Drive.
-    # Clip every triangle to the 40 x 1080 mm post window, including triangles
+    # Clip every triangle to the finite post window, including triangles
     # spanning its edges without any vertex projecting onto the post.
-    c, s = math.cos(math.radians(89)), math.sin(math.radians(89))
+    c, s = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+    half = width_cm*.5
     axes = np.array([[s*side, -c, 0.], [0., 0., 1.], [-c, -s*side, 0.]])
     nearest = math.inf
     crossing = 0
     nearest_vertex = math.inf
     for _, indices, points, _ in panels(file):
         vertices = (points - [194., 53.*side, 0.]) @ axes.T
-        vertices[:, 0] += side*(37.5 + travel_cm)
+        vertices[:, 0] += side*(offset_cm + travel_cm)
         if expected_vertex_gap is not None:
-            visible = (np.abs(vertices[:, 0]) <= 2.) & (vertices[:, 1] >= 44.) & (vertices[:, 1] <= 152.)
+            visible = (np.abs(vertices[:, 0]) <= half) & (vertices[:, 1] >= 44.) & (vertices[:, 1] <= 152.)
             if visible.any():
                 nearest_vertex = min(nearest_vertex, vertices[visible, 2].min()*10.)
         triangles = vertices[indices]
         lo, hi = triangles.min(axis=1), triangles.max(axis=1)
-        possible = (lo[:, 0] <= 2.) & (hi[:, 0] >= -2.) & (lo[:, 1] <= 152.) & (hi[:, 1] >= 44.)
+        possible = (lo[:, 0] <= half) & (hi[:, 0] >= -half) & (lo[:, 1] <= 152.) & (hi[:, 1] >= 44.)
         for tri in triangles[possible]:
             polygon = list(tri)
-            for axis, sign, edge in ((0, 1, -2.), (0, -1, 2.), (1, 1, 44.), (1, -1, 152.)):
+            for axis, sign, edge in ((0, 1, -half), (0, -1, half), (1, 1, 44.), (1, -1, 152.)):
                 clipped = []
                 for i, b in enumerate(polygon):
                     a = polygon[i-1]
@@ -76,7 +78,7 @@ def post_gap(file, side=1, travel_cm=0., expected_vertex_gap=None):
                 gap = min(p[2] for p in polygon)*10.
                 nearest = min(nearest, gap)
                 crossing += gap < 0.
-    if not math.isfinite(nearest):
+    if not allow_outside and not math.isfinite(nearest):
         raise ValueError("post outside mesh")
     if expected_vertex_gap is not None and abs(nearest_vertex-expected_vertex_gap) > .01:
         raise ValueError(f'{file}: exported gap {nearest_vertex:.6f} vs {expected_vertex_gap:.6f} mm')

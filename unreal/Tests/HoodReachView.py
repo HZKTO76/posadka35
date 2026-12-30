@@ -72,7 +72,7 @@ def obstacle(args):
     return post
 
 
-def render(args):
+def render(args, *, detail=(.03, .01, 1.049), eye_offset=(.47, -.18, .33), lens=86.):
     import bpy
     from mathutils import Vector
     sys.path.insert(0, str(Path('Tests').resolve()))
@@ -123,9 +123,9 @@ def render(args):
                 eye.location = (3.8, -5.9, 4.15)
                 target = Vector((.32, -.05, .77))
             else:
-                eye.data.lens = 86.
-                target = post + Vector((.03, .01, 1.049))
-                eye.location = target + Vector((.47, -.18, .33))
+                eye.data.lens = lens
+                target = post + Vector(detail)
+                eye.location = target + Vector(eye_offset)
             eye.rotation_euler = (target-eye.location).to_track_quat('-Z', 'Y').to_euler()
             scene.render.filepath = str(frame(args, state, view).resolve())
             bpy.ops.render.render(write_still=True)
