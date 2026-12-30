@@ -166,12 +166,14 @@ int Endings(const Reading& Seed,int Hz)
 
 struct Totals
 {
-    int Runs=0,Pair=0,Lift=0,Both=0,Kitchen=0;
+    int Runs=0,Pair=0,Lift=0,Both=0,Kitchen=0,Signals=0,Bus=0;
     Reading Sample;
     void Add(const Reading& R)
     {
         ++Runs;
         Pair+=R.Extra(25);Lift+=R.Extra(28);Both+=R.Extra(31);Kitchen+=R.Extra(33);
+        Signals+=R.Choice[32]==2;
+        Bus+=R.Extra(33) && R.HornExit();
         Sample=R;
     }
 };
@@ -182,6 +184,7 @@ void Expand(const Reading& R,Totals& T,int Hz)
     if (P==34)
     {
         if (R.Extra(33)) assert(std::string_view(R.Recall()).find(R.FireLead() ? "Данка":"Вики")!=std::string_view::npos);
+        assert(R.HornExit()==(R.Choice[32]==2 && R.Choice[31]!=2));
         T.Add(R);
         return;
     }
@@ -194,8 +197,8 @@ void Expand(const Reading& R,Totals& T,int Hz)
     case 28: Count+=R.Extra(24) && (R.WestPass&2) && R.Choice[22]!=2;break;
     case 29: case 30: break;
     case 31: Count+=R.First(30) && R.Choice[26]!=2;break;
-    case 32: Count=1;break;
-    case 33: Count+=(R.WestPass&5)==4 && R.First(29) && R.Choice[31]!=2;break;
+    case 32: Count=1+int(R.Extra(25) && R.First(29));break;
+    case 33: Count+=((R.WestPass&5)==4 || R.Choice[32]==2) && R.First(29) && R.Choice[31]!=2;break;
     default: assert(false);
     }
     Check(R,Count);
@@ -210,8 +213,8 @@ void Expand(const Reading& R,Totals& T,int Hz)
 
 int main()
 {
-    std::puts("history,hz,west_pass,reply22,help23,answer24,pick26,friendship,runs,pair25,lift28,both31,kitchen33,ending_mask");
-    int Rows=0,Runs=0,Mask[4]{},CrewMask[4]{},Lift=0,Kitchen=0,Both=0;
+    std::puts("history,hz,west_pass,reply22,help23,answer24,pick26,friendship,runs,pair25,lift28,both31,exit33,signal32,bus33,ending_mask");
+    int Rows=0,Runs=0,Mask[4]{},CrewMask[4]{},Lift=0,Kitchen=0,Both=0,Bus=0,Signals=0;
     for (int Route=0;Route<=4;++Route) for (int Pass:{0,8,9,10,11,12,13,14,15})
     {
         // Время влияет на QTE до мотеля и после него. В №23–33 решения
@@ -237,6 +240,11 @@ int main()
                     {
                         const auto Meet=Reload(Play(Broadcast,News,Hz));
                         Check(Meet,2+int(Extra));
+                        if (Desk==1)
+                        {
+                            const std::string_view Line=Meet.Recall();
+                            assert(Line.find(News==1 ? "Илья":News==2 ? "радио":"гудка")!=Line.npos);
+                        }
                         const auto Action=Reload(Play(Meet,Pick,Hz));
                         Expand(Action,T,Hz);
                     }
@@ -248,18 +256,19 @@ int main()
                     while (Undo.Page>23) assert(Undo.Undo());
                     assert(Reload(Undo).Encode()==AtDesk.Encode());
                     assert(Undo.Undo() && !Undo.WestPass && Undo.Encode()==Prior.Encode());
-                    std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",Route,Hz,Pass,Answer,Desk==2,
-                        Finding,Pick,T.Sample.Friendship(),T.Runs,T.Pair,T.Lift,T.Both,T.Kitchen,Reached);
-                    ++Rows;Runs+=T.Runs;Lift+=T.Lift;Both+=T.Both;Kitchen+=T.Kitchen;
+                    std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",Route,Hz,Pass,Answer,Desk==2,
+                        Finding,Pick,T.Sample.Friendship(),T.Runs,T.Pair,T.Lift,T.Both,T.Kitchen,T.Signals,T.Bus,Reached);
+                    ++Rows;Runs+=T.Runs;Lift+=T.Lift;Both+=T.Both;Kitchen+=T.Kitchen;Signals+=T.Signals;Bus+=T.Bus;
                 }
             }
         }
     }
+    assert(Bus>0 && Signals>Bus && Kitchen>Bus);
     assert(Runs>0 && Both>0 && Lift>0 && Kitchen>0 && Finals>0);
     assert(Mask[1]==1023 && Mask[2]==927 && Mask[3]==1023);
     assert(CrewMask[1]==1023 && CrewMask[2]==927 && CrewMask[3]==1023);
-    std::fprintf(stderr,"StarletChoices: %d rows, %d paths, %d lifts, %d combined rescues, %d kitchen exits, "
+    std::fprintf(stderr,"StarletChoices: %d rows, %d paths, %d lifts, %d combined rescues, %d exits (%d by bus), %d signals, "
         "%d W22 loads, %d journal reloads, %d rejected edits, %d endings tested. Masks 26: %d/%d/%d\n",
-        Rows,Runs,Lift,Both,Kitchen,Stops,Loads,Rejected,Finals,Mask[1],Mask[2],Mask[3]);
+        Rows,Runs,Lift,Both,Kitchen,Bus,Signals,Stops,Loads,Rejected,Finals,Mask[1],Mask[2],Mask[3]);
     return std::fflush(stdout)==0 ? 0:1;
 }
