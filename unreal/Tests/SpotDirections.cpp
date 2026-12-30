@@ -147,7 +147,7 @@ void Run(int Hz,int Plan,int Pick,int Width,int Height)
     Draw("Кого ставим");
     M.StopStarlet();Draw("Включить");
     assert(B.Record(Pick,true) && B.Page==37);
-    H.Map(M,H.W0,H.H0);assert(!H.Has("ДК · Показ") && !H.Has("Двор Ромы"));
+    H.Map(M,H.W0,H.H0);assert(H.Has("Киоск · Вокзал") && !H.Has("ДК · Показ") && !H.Has("Двор Ромы"));
     H.Reset();H.SpotDirection(M,Top,H.W0,H.H0);assert(H.Messages.empty() && H.Boxes.empty());
     assert(B.Undo() && B.Page==36);Pin(DK,"ДК · Показ");
     assert(B.Undo() && B.Page==35);Pin(PosadkaDelivery::Road::Start,"Двор Ромы");

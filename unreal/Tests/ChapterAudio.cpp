@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaWarmSound.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -126,6 +127,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> WarmNotice;
+    void WarmSound(PosadkaWarm::Event);
+    void StopWarmSound();
     TWeakObjectPtr<UAudioComponent> SpotNotice;
     void SpotSound(PosadkaSpot::Foley::Event);
     void StopSpotSound();
@@ -224,6 +228,24 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckWarmAudio()
+{
+    using PosadkaWarm::Event;using PosadkaWarm::Foley::Sound;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.WarmSound(Event::Tea);M.Mode=0;
+    UGameplayStatics::Paused=true;M.WarmSound(Event::Beat);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.WarmNotice.IsValid());
+    for (auto Cue:{Event::Train,Event::Tea,Event::Cancel,Event::Beat,Event::Miss,Event::Pen,Event::Paper,Event::Reveal})
+    {
+        M.WarmSound(Cue);
+        assert(M.WarmNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==Sound(Cue,&M.StoryMaster));
+    }
+    M.StopWarmSound();M.StopWarmSound();
+    assert(!M.WarmNotice.IsValid() && !Device.Playing && Device.Starts==Before+8);
+}
 
 void CheckSpotAudio()
 {
@@ -995,5 +1017,6 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckWarmAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

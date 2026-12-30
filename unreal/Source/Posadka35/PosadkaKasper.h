@@ -6,8 +6,9 @@
 
 class UProceduralMeshComponent;
 struct FPosadkaKasperPose;
+namespace PosadkaWarm { struct Take; }
 
-// Placeable character for portrait review. Does not spawn in gameplay or replace the player.
+// Portrait review and the non-player actor at the station counter in chapter 3.
 UCLASS()
 class POSADKA35_API APosadkaKasper : public AActor
 {
@@ -16,6 +17,8 @@ class POSADKA35_API APosadkaKasper : public AActor
 public:
     APosadkaKasper();
     virtual void Tick(float DeltaSeconds) override;
+    // Chapter 37 drives this instance explicitly, including replay and pause.
+    bool WarmTake(const PosadkaWarm::Take& V);
 
     // Set before Play. The standing Ramen portrait takes priority over Melange and Seated.
     UPROPERTY(EditAnywhere, Category="Portrait")

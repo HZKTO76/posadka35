@@ -3,6 +3,7 @@
 #include "PosadkaKasperFocus.h"
 #include "PosadkaKasperSeat.h"
 #include "PosadkaKasperTongue.h"
+#include "PosadkaWarmKasper.h"
 #include "PosadkaRigStreams.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -13,6 +14,8 @@ struct FPosadkaKasperPose
 {
     PosadkaRig::Model Model;
     PosadkaRig::Streams Face, Lashes, Eyes;
+    PosadkaRig::Streams Warm;
+    bool bStaged=false,bWarmRig=false;
     float Seconds=0;
     float Closed=0;
     float EyeTransforms[24]{};
@@ -97,6 +100,7 @@ void APosadkaKasper::BeginPlay()
             return;
         }
     }
+    State->bWarmRig=bUseMelange && !bSitting;
     Pose=State;
     PosadkaRig::Streams Fixed;
     float Bones[27*12]{};
@@ -121,7 +125,7 @@ void APosadkaKasper::BeginPlay()
 void APosadkaKasper::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!Pose.IsValid()) return;
+    if(!Pose.IsValid() || Pose->bStaged) return;
     if(Portrait->IsMeshSectionVisible(PosadkaRig::Glasses)!=bGlasses)
         Portrait->SetMeshSectionVisible(PosadkaRig::Glasses,bGlasses);
     auto& State=*Pose;
@@ -141,4 +145,37 @@ void APosadkaKasper::Tick(float DeltaSeconds)
         State.Lashes.Send(Portrait,PosadkaRig::Lashes,Parts[PosadkaRig::Lashes],nullptr,Closed,false);
         State.Closed=Closed;
     }
+}
+
+
+bool APosadkaKasper::WarmTake(const PosadkaWarm::Take& V)
+{
+    if (!V.Active() || !Pose.IsValid() || !Pose->bWarmRig || bRamen || bSeated || bGlasses ||
+        !IsValid(Portrait.Get()) || Portrait->GetNumSections()!=PosadkaRig::LayerCount) return false;
+    auto& State=*Pose;
+    if (!State.bStaged)
+    {
+        SetActorTickEnabled(false);
+        State.bStaged=true;
+    }
+    float Bones[27*12];
+    const auto Play=PosadkaWarm::Kasper(State.Model,V,Bones);
+    // Один временный буфер на тело, волосы и рот. SendShaped отправляет
+    // копию в секцию и сохраняет уже загруженные UV, индексы и материалы.
+    for (int32 I=0;I<PosadkaRig::Glasses;++I)
+    {
+        const auto& Part=State.Model.Parts[I];
+        auto& Stream=I==PosadkaRig::Face ? State.Face:I==PosadkaRig::Lashes ? State.Lashes:
+            I==PosadkaRig::Eyes ? State.Eyes:State.Warm;
+        if (&Stream==&State.Warm)
+        {
+            const int32 Count=int32(Part.Rest.size());
+            Stream.P.SetNumUninitialized(Count,EAllowShrinking::No);
+            Stream.N.SetNumUninitialized(Count,EAllowShrinking::No);
+            Stream.Tangents.SetNum(Count,EAllowShrinking::No);
+        }
+        Stream.SendShaped(Portrait,I,Part,Bones,Play.Closed,false,
+            [&](const PosadkaRig::Vertex& Vertex,PosadkaRig::Vec& Point){Play.Shape(I,Vertex,Point);});
+    }
+    return true;
 }

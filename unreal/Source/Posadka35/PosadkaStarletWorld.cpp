@@ -2,6 +2,10 @@
 #include "PosadkaCar.h"
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
+#include "PosadkaKasper.h"
+#include "PosadkaWarmStage.h"
+#include "PosadkaWarmSet.h"
+#include "PosadkaWarmProps.h"
 #include "PosadkaStarletStage.h"
 #include "PosadkaStarletRoom.h"
 #include "PosadkaDawnParcel.h"
@@ -35,8 +39,9 @@ bool APosadkaMode::CanEnterStarlet() const
 bool APosadkaMode::StartStarlet()
 {
     namespace S=PosadkaStarlet;
-    if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye) return false;
+    if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==37 && (!Motel.Warm.Active() || Walker)) return false;
     if (Motel.Number==36 && (!Motel.Spot.Active() || Walker)) return false;
     if (Motel.Number==34 && (!Motel.Home.Active() || Walker)) return false;
     if (Motel.Number==33 && (!Motel.Escape.Local() || Walker)) return false;
@@ -54,7 +59,20 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==36)
+    if (Motel.Number==37)
+    {
+        const auto& G=PosadkaWarm::Guest;
+        // BeginPlay выбирает P35H и UV одежды, поэтому указываем комплект до него.
+        const FTransform Place(FRotator(0.,G.Yaw,0.),StarletRoom->GetActorLocation()+FVector(G.X,G.Y,G.Z));
+        WarmGuest=GetWorld()->SpawnActorDeferred<APosadkaKasper>(APosadkaKasper::StaticClass(),Place);
+        if (!IsValid(WarmGuest)) return false;
+        WarmGuest->bMelange=true;
+        WarmGuest->FinishSpawning(Place);
+        if (!IsValid(WarmGuest)) return false;
+        Add(PosadkaWarm::Set::Stage());
+        for (auto& Part:PosadkaWarm::Props::Objects()) Add(Part);
+    }
+    else if (Motel.Number==36)
     {
         if (!PlaceSpotCars(Root)) return false;
         Add(PosadkaSpot::Set::Stage());
@@ -149,6 +167,8 @@ bool APosadkaMode::UpdateStarlet()
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
     if (Spot && !UpdateSpotCars()) return false;
+    if (Motel.Number==37 && (Walker || !Motel.Warm.Active() || !IsValid(WarmGuest) ||
+        !WarmGuest->WarmTake(Motel.Warm))) return false;
     const auto Frame=S::Camera(Motel);
     const bool Cut=StarletCut!=Frame.Cut;
     for (int I=0;I<StarletParts.Num();++I)
@@ -201,6 +221,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==37 || WarmGuest) StopWarmSound();
     if (Motel.Number==36) StopSpotSound();
     if (Motel.Number==34) StopHomeSound();
     if (Motel.Number==33) StopCheckoutSound();
@@ -214,6 +235,8 @@ void APosadkaMode::StopStarlet(bool bResume)
         if (Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
     }
     if (IsValid(StarletEye)) StarletEye->Destroy();
+    if (IsValid(WarmGuest)) WarmGuest->Destroy();
+    WarmGuest=nullptr;
     if (IsValid(StarletRoom)) StarletRoom->Destroy();
     if (bResume && bStarletPaused && StarletCar.IsValid()) StarletCar.Get()->SetActorTickEnabled(true);
     StarletCar=nullptr;

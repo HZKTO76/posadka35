@@ -105,7 +105,7 @@ struct Cast
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
         for (float F:B) assert(std::isfinite(F));
-        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
+        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false);
     }
 };
@@ -128,6 +128,11 @@ inline void Frame(const S::Night& N)
         }
     for (const auto& P:{S::Writer(N),S::Partner(N)})
         std::printf(",%f,%f,%f,%f",P.X,P.Y,P.Z,P.Yaw);
+    if (N.Number==37)
+    {
+        const auto P=PosadkaWarm::Guest;
+        std::printf(",%f,%f,%f,%f",P.X,P.Y,P.Z,P.Yaw);
+    }
     int I=0;
     for (const auto& L:S::Lights(N))
     {

@@ -2,6 +2,7 @@
 // Исполняем код сцены с реальной геометрией кафе и ФАПа. Движок, загрузку кадров
 // и звук заменяют заглушки. Игровые решения проверяются отдельно.
 #include "PosadkaBulletinStage.h"
+#include "PosadkaWarmRun.h" // Общий актёр из StarletWorld.cpp
 #include "PosadkaBulletinCafe.h"
 #include "PosadkaShiftStage.h"
 #include "PosadkaShiftProps.h"

@@ -4,6 +4,7 @@
 #include "PosadkaStarlet.h"
 #include "PosadkaCheckoutPose.h"
 #include "PosadkaHomeStage.h"
+#include "PosadkaWarmStage.h"
 #include "PosadkaSpotStage.h"
 #include "PosadkaSpotSet.h"
 #include "PosadkaCheckoutSet.h"
@@ -24,6 +25,7 @@ using PosadkaFirst::Shot;
 inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
 inline Mark Writer(const Night& N)
 {
+    if (N.Number==37) return PosadkaWarm::Where(false);
     if (N.Number==36) return PosadkaSpot::Where(false);
     if (N.Number==34) return PosadkaHome::Where(false);
     if (N.Number==33) return PosadkaCheckout::Where(N.Escape,false);
@@ -31,6 +33,7 @@ inline Mark Writer(const Night& N)
 }
 inline Mark Partner(const Night& N)
 {
+    if (N.Number==37) return PosadkaWarm::Where(true);
     if (N.Number==36) return PosadkaSpot::Where(true);
     if (N.Number==34) return PosadkaHome::Where(true);
     if (N.Number==33) return PosadkaCheckout::Where(N.Escape,true);
@@ -41,10 +44,19 @@ inline Mark Partner(const Night& N)
 }
 enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torch, Slider, Parts };
 // Для №29 монтируются только балкон и диктофон.
-inline int PartCount(const Night& N){return N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
+inline int PartCount(const Night& N){return N.Number==37 ? int(PosadkaWarm::Total):N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
 struct Prop {Point P;double Yaw=0.,Pitch=0.;};
 inline Prop Position(const Night& N,int I)
 {
+    if (N.Number==37)
+    {
+        if (I==PosadkaWarm::Bronze) return {{3.,-3.,103.02},-18.};
+        if (I==PosadkaWarm::Bill || I==PosadkaWarm::Marked) return {{-5.,21.,103.02},-7.};
+        if (I==PosadkaWarm::Wrap) return {{7.,43.,103.02},11.};
+        if (I==PosadkaWarm::Tea) return {{-7.,-48.,103.02}};
+        if (I==PosadkaWarm::Refund || I==PosadkaWarm::Mic) return {{-6.,-23.,103.02},8.};
+        return {{}};
+    }
     if (N.Number==36)
     {
         if (!I) return {{}};
@@ -103,6 +115,7 @@ inline Prop Position(const Night& N,int I)
 }
 inline bool Visible(const Night& N,int I)
 {
+    if (N.Number==37) return PosadkaWarm::Show(N.Warm,I);
     if (N.Number==36 || N.Number==34) return I>=0 && I<3;
     if (N.Number==33)
     {
@@ -167,6 +180,17 @@ inline constexpr Lamp ClubLamps[]={
 };
 // Стойка остаётся на месте. При закрывании роллеты свет фар гаснет,
 // аварийная лампа выделяет кнопку, лица видны в свете настольной лампы.
+inline constexpr Lamp WarmLamps[]={
+    {{137.,91.,222.},1.f,.64f,.36f,1170.f,336.f,false},
+    {{137.,-91.,222.},1.f,.64f,.36f,1170.f,336.f,false},
+    {{236.,85.,158.},1.f,.28f,.07f,338.f,163.f,false},
+    {{210.,0.,211.},.8f,.94f,1.f,773.f,254.f,false},
+    {{-125.,-357.,307.},.41f,.69f,1.f,2980.f,639.f,false},
+    {{-92.,42.,218.},1.f,.80f,.61f,940.f,318.f,false},
+    {{-123.,-90.,173.},.43f,.66f,1.f,383.f,261.f,false},
+    {{300.,550.,229.},1.f,.58f,.24f,825.f,322.f,false},
+    {{300.,-550.,229.},.40f,.69f,1.f,695.f,305.f,false}
+};
 inline constexpr Lamp SpotLamps[]={
     {{-271.,364.,173.},1.f,.64f,.36f,2950.f,545.f,false},
     {{-271.,-364.,173.},.42f,.77f,1.f,2950.f,545.f,false},
@@ -191,6 +215,7 @@ inline constexpr Lamp ExitLamps[]={
 };
 inline std::span<const Lamp> Lights(const Night& N)
 {
+    if (N.Number==37) return WarmLamps;
     if (N.Number==36) return SpotLamps;
     if (N.Number==34) return HomeLamps;
     if (N.Number==33) return ExitLamps;
@@ -198,9 +223,10 @@ inline std::span<const Lamp> Lights(const Night& N)
     if (N.Number==29) return BalconyLamps;
     return Lamps;
 }
-inline bool Shadows(const Night& N,int I){return N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
+inline bool Shadows(const Night& N,int I){return N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
 inline float Output(const Night& N,int I)
 {
+    if (N.Number==37) return WarmLamps[I].Flux;
     if (N.Number==36)
     {
         const auto& V=N.Spot;
@@ -240,6 +266,7 @@ inline float Output(const Night& N,int I)
 }
 inline Shot Camera(const Night& N)
 {
+    if (N.Number==37) return PosadkaWarm::Camera(N.Warm);
     if (N.Number==36) return PosadkaSpot::Camera(N.Spot);
     if (N.Number==34) return PosadkaHome::Camera(N.Home);
     if (N.Number==33) return PosadkaCheckout::Camera(N.Escape);
@@ -278,6 +305,7 @@ inline Shot Camera(const Night& N)
 inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 {
     const float T=float(N.T);
+    if (N.Number==37) return PosadkaWarm::Face(N.Warm,Friend);
     if (N.Number==36) return PosadkaSpot::Face(N.Spot,Friend);
     if (N.Number==34) return PosadkaHome::Face(N.Home,Friend);
     if (N.Number==33) return PosadkaCheckout::Face(N.Escape,Friend);
@@ -318,6 +346,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
         const auto K=PosadkaDelights::Hand(N.Show);
         return PosadkaDelights::Pose(Gait,Rig,Bones,Face(N,true),float(std::fmod(N.Clock,2512.)),float(K.Touch),float(K.X),float(K.Y));
     }
+    if (N.Number==37) return PosadkaWarm::Pose(N.Warm,Friend,Gait,Rig,Bones);
     if (N.Number==36) return PosadkaSpot::Pose(N.Spot,Friend,Gait,Rig,Bones);
     if (N.Number==34) return PosadkaHome::Pose(N.Home,Friend,Gait,Rig,Bones);
     if (N.Number==33) return PosadkaCheckout::Pose(N.Escape,Friend,Gait,Rig,Bones);
