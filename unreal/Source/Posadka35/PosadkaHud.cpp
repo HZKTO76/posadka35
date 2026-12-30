@@ -310,7 +310,7 @@ void APosadkaHud::DrawHUD()
         return;
     }
 
-    if (Mode->bChapters && Mode->Broadcast.Active())
+    if (Mode->bChapters && (Mode->Broadcast.Active() || Mode->Duty.Active()))
     {
         DrawBulletin(*Mode,W,H);
         return;
@@ -454,7 +454,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
-            else if (Mode->Chapters.Book.Page==25) BulletinDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==25 || Mode->Chapters.Book.Page==26) BulletinDirection(*Mode,Top);
             else if (PosadkaStarlet::Page(Mode->Chapters.Book.Page)) StarletDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==22) WestDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==21) WardDirection(*Mode,Top);

@@ -39,7 +39,9 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
             FString::Printf(TEXT("ГЛАВА %d     /     %02d из 91"),C.Chapter,C.Number);
         Row(Part+TEXT("     •     ")+UTF8_TO_TCHAR(R.Place()),98,18,Muted);
         Row(UTF8_TO_TCHAR(C.Name),143,32,Paper);
-        Row(UTF8_TO_TCHAR(C.Action),191,23,Paper);
+        const char* Task=R.Page==28 && Options.Count()==3 ?
+            "Реши, как привезти лекарства Царёву. На связи Данк и ребята со сходки.":C.Action;
+        Row(UTF8_TO_TCHAR(Task),191,23,Paper);
         // У длинной сцены две строки, разрыв по пробелу.
         FString Beat=UTF8_TO_TCHAR(C.Beat);
         int32 BreakAt=Beat.Len();

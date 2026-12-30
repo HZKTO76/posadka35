@@ -205,10 +205,35 @@ void WestRuns(const fs::path& Root)
             assert(!Air.Active() && Chapter.Page==26 && N.Story.Lead==Hero::Utyug && N.Walker);
             assert(Read()==Chapter.Encode() && Chapter.WestPass==Finish.Pass());
             assert(std::string_view(Chapter.Recall()).find(Style%2 ? "радио":"Илья")!=std::string_view::npos);
+            // Без перезапуска главы. Та же пешка после эфира берёт чек на 180 или 320.
+            using Turn=PosadkaShift::Phase;
+            const auto OnDisk=Read();
+            const auto& Duty=N.Duty;
+            const auto Next=[&](Turn Goal)
+            {
+                for (int I=0;I<8*Hz && Duty.Now!=Goal;++I) Go(K::None);
+                assert(Duty.Now==Goal && !Air.Active() && !N.Chapters.Open && Read()==OnDisk);
+            };
+            Go(K::E);
+            Next(Turn::Search);
+            assert(Duty.Selected==1 && Duty.Target==(Style%2 ? 2:0) && Duty.Hurt==!Hit);
+            for (int I=0;I<Hz/2;++I) Go(K::None);
+            Go(Style%2 ? K::D:K::A);
+            for (int I=0;I<Hz/2;++I) Go(K::None);
+            Go(K::E);Next(Turn::Slide);
+            for (int I=0;I<Hz*4/5;++I) Go(K::None);
+            if (Style!=2) Go(K::E);
+            Next(Style==2 ? Turn::Spill:Turn::Catch);
+            Next(Turn::Decide);Go(K::One);Next(Turn::Review);Go(K::E);
+            assert(!Duty.Active() && Chapter.Page==27 && N.Story.Lead==Hero::Utyug && N.Walker);
+            assert(Read()==Chapter.Encode() && Chapter.ShiftHelp==(Style!=2));
+            assert(Chapter.WestPass==Finish.Pass() && Chapter.OptionsNow().Count()==1+int(Style!=2));
             // Посадка заменена флагом. Откат новости должен точно вернуть
             // журнал после №24. Захватить тот же выбор теперь через читку.
             N.Walker=false;
             Go(K::I);Go(K::BackSpace);
+            assert(Chapter.Page==26 && !Chapter.ShiftHelp && Read()==OnDisk);
+            Go(K::BackSpace);
             assert(N.Chapters.Open && Chapter.Page==25 && Read()==Front);
             Go(K::One);
             assert(Chapter.Page==26 && N.Chapters.Open && Read()==Chapter.Encode());

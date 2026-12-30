@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""№25. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
+"""№25 и №26. Собрать проверочное видео из Cycles, раскладки C++ и звуков сцены."""
 from functools import lru_cache
 from pathlib import Path
 import argparse
@@ -20,11 +20,11 @@ def label(pen, x, y, w, h, color, caption):
     pen.text((x+w/2, y+h/2), caption, font=font(size), anchor='mm', fill=color)
 
 
-def display(out, portraits, frame, commands):
+def display(out, portraits, frame, commands, title):
     # Подложка охватывает чёрные полосы по обеим сторонам кадра 2.39.
     overlay = Image.new('RGBA', (1280, 720))
     pen = ImageDraw.Draw(overlay)
-    label(pen, 42, 21, 462, 36, '#7deadd', '25   /   НАС УЖЕ ПОКАЗЫВАЮТ')
+    label(pen, 42, 21, 462, 36, '#7deadd', title)
     label(pen, 772, 21, 470, 36, '#c9d7e4', 'Blender Cycles   ·   вне UE')
     for code, x, y, w, h, rgb, words in commands:
         x, y, w, h = map(float, (x, y, w, h))
@@ -47,31 +47,41 @@ def display(out, portraits, frame, commands):
     return target
 
 
-def main(out, folder, sample):
+def main(out, folder, sample, shift):
+    seconds = 21 if shift else 25
+    name = 'Shift' if shift else 'Bulletin'
+    title = '26   /   ДЕЖУРНАЯ СМЕНА' if shift else '25   /   НАС УЖЕ ПОКАЗЫВАЮТ'
+    player = out / (name + 'Hud')
+    movie = name + '.mp4'
+    if shift and not sample:
+        from BulletinTrack import export
+        rows = subprocess.check_output([player, '--audio'], text=True).splitlines()
+        events = [(int(t), int(cue), None) for t, cue, _ in map(str.split, rows)]
+        export(out/'ShiftSound', out/'mix.wav', events, seconds)
     portraits = []
-    for i in range(2):
+    for i in range(0 if shift else 2):
         with Image.open(folder/f'frame{i}.jpg') as photo:
             portraits.append(photo.convert('RGB'))
-    lines = subprocess.check_output([out/'BulletinHud', '--frames'], encoding='utf-8')
-    frames = [[] for _ in range(200)]
+    lines = subprocess.check_output([player, '--frames'], encoding='utf-8')
+    frames = [[] for _ in range(seconds*8)]
     for row in lines.splitlines():
         index, *data = row.split('\t')
         frames[int(index)].append(data)
     assert all(frames)
     if sample:
         for frame in sample:
-            display(out, portraits, frame, frames[frame]).save(out/f'preview{frame}.jpg', quality=93)
+            display(out, portraits, frame, frames[frame], title).save(out/f'preview{frame}.jpg', quality=93)
         return
     args = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-s', '576x324', '-pix_fmt', 'rgb24',
             '-r', '8', '-i', 'pipe:0', '-i', 'mix.wav', '-c:v', 'libx264', '-crf', '26',
             '-pix_fmt', 'yuv420p', '-threads', '2', '-preset', 'slow', '-c:a', 'aac',
-            '-b:a', '56k', '-movflags', '+faststart', '-t', '25', 'Bulletin.mp4']
+            '-b:a', '56k', '-movflags', '+faststart', '-t', str(seconds), movie]
     with subprocess.Popen(args, cwd=out, stdin=subprocess.PIPE) as encoder:
         for index, layer in enumerate(frames):
-            encoder.stdin.write(display(out, portraits, index, layer).tobytes())
+            encoder.stdin.write(display(out, portraits, index, layer, title).tobytes())
     if encoder.returncode:
         raise subprocess.CalledProcessError(encoder.returncode, args)
-    subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', 'Bulletin.mp4', '-f', 'null', '-'],
+    subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', movie, '-f', 'null', '-'],
                    cwd=out, check=True)
 
 
@@ -79,6 +89,7 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('out', type=Path)
     cli.add_argument('--portraits', default=Path('Content/PosadkaStory/Bulletin'), type=Path)
+    cli.add_argument('--shift', action='store_true')
     cli.add_argument('--sample', type=int, nargs='+')
     args = cli.parse_args()
-    main(args.out, args.portraits, args.sample)
+    main(args.out, args.portraits, args.sample, args.shift)
