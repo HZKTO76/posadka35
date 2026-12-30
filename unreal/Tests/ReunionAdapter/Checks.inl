@@ -5,7 +5,7 @@ int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
-    for (int Page:{16,17,18})
+    for (int Page:{16,17,18,19,20,21})
     {
         APosadkaMode M;
         M.bChapters=true;

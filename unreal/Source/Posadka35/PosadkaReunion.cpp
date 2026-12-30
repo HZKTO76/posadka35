@@ -33,7 +33,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
     Situation S;
     // Стрельба и поездка в больницу продолжаются при передаче управления.
     // Не перебивать их случайным разговором у машины.
-    const bool Emergency=bChapters && Chapters.Book.Page>=16 && Chapters.Book.Page<=18;
+    const bool Emergency=bChapters && Chapters.Book.Page>=16 && Chapters.Book.Page<=21;
     S.Present=!Emergency && (bStory || bFreeDuo) && IsValid(Walker) && IsValid(Companion) &&
         !bGarage && !bMap && !Trial.Marked() && !IsValid(Kros) && !Pursuit.Stars && !Car->TyreState().Overturned &&
         Driver->GetPawn()==Walker && Driver->GetViewTarget()==Walker &&
