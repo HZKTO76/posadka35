@@ -5,6 +5,7 @@
 #include "PosadkaDebtSound.h"
 #include "PosadkaVerseSound.h"
 #include "PosadkaDitchSound.h"
+#include "PosadkaGateSound.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -97,4 +98,17 @@ void APosadkaMode::BeginPull()
 void APosadkaMode::StopPull()
 {
     if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.012f,0.f);
+}
+
+void APosadkaMode::GateSound()
+{
+    if (GateEcho.IsValid()) GateEcho->Stop();
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,ChapterSignal,PosadkaGate::Ambience(),0.);
+}
+
+void APosadkaMode::GateReply()
+{
+    if (GetNetMode()!=NM_DedicatedServer)
+        PlayChapterSignal(this,GateEcho,PosadkaGate::Reply(),Gate.Scene.T);
 }

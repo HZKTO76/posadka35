@@ -7,6 +7,8 @@
 #include "PosadkaVerse.h"
 #include "PosadkaVerseSound.h"
 #include "PosadkaDitchSound.h"
+#include "PosadkaGate.h"
+#include "PosadkaGateSound.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -32,6 +34,8 @@ struct USoundWaveProcedural
 
 struct UAudioComponent
 {
+    void Stop() {Playing=false;}
+    bool Playing=false;
     int Starts=0,Stops=0,Fades=0;
     float Duration=0.;
     void Play() {++Starts;}
@@ -73,6 +77,10 @@ struct APosadkaMode
     void LoadStoryMaster() {}
     void BeginPull();
     void StopPull();
+    PosadkaGate::Visit Gate;
+    void GateSound();
+    void GateReply();
+    TWeakObjectPtr<UAudioComponent> GateEcho;
     void StopBeacon() {}
     void PlayVerse();
     void StopVerseSound();
@@ -145,6 +153,13 @@ int main()
     M.BeginPull();
     assert(Stream.Queued==PosadkaDitch::RescueAudio() && std::abs(Device.Duration-4.08f)<.0001f);
     M.StopPull();
-    assert(Device.Starts==Device.Stops && Device.Starts==16);
+    M.GateSound();
+    assert(Stream.Queued==PosadkaGate::Ambience());
+    M.Gate.Scene.T=3.25;
+    M.GateReply();
+    assert(Stream.Queued.size()==2*84000);
+    assert(std::equal(Stream.Queued.begin(),Stream.Queued.end(),PosadkaGate::Reply().begin()+312000));
+    M.GateSound();
+    assert(Device.Starts==Device.Stops && Device.Starts==19);
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

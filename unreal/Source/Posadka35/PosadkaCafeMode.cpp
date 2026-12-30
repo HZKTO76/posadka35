@@ -55,7 +55,7 @@ bool APosadkaMode::TickCafe(float Dt)
         const double Metres=ChapterDistance();
         const bool AtLot=CafeRoad.Next==PosadkaCafe::Stop::Lot;
         const bool Cranking=Ready && !Tab && !Cancel && Friend && AtLot && Metres>=0. && Metres<=35.;
-        const auto Turn=Starter.Tick(Dt,Cranking,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),Book.First(6));
+        const auto Turn=Starter.Tick(Dt,Cranking,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),Book.LotPaid());
         if (Turn!=PosadkaCafe::Ignition::Event::None) StarterSound(Turn);
         if (Cancel)
         {
@@ -93,7 +93,7 @@ bool APosadkaMode::TickCafe(float Dt)
         Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     if (!Pick) return true;
     bCafeMenu=false;
-    Cafe={true,Book.Page==9,Book.First(6),false,Pick,0.,Book.Choice[2]!=2};
+    Cafe={true,Book.Page==9,Book.LotPaid(),false,Pick,0.,Book.Choice[2]!=2};
     if (!StartCafe())
     {
         StopCafe();

@@ -85,7 +85,8 @@ struct UPosadkaHero
     struct State
     {
         int Moment=-1;
-        bool bActing=false,bFirst=false,bSeated=false;
+        bool bActing=false,bFirst=false,bSeated=false,bFreed=false;
+        float Latch=-1.f;
         float Weight=0,MomentTime=0,TalkTime=-1,TalkYaw=0,TalkPitch=0;
         float Seconds=0,Phase=0,Movement=0,Run=0,Air=0,FloorGapCm=0;
         PosadkaDuoPose::State Duo;
@@ -98,7 +99,7 @@ struct UPosadkaHero
     void UpdatePose(float,float,bool){}
     void PerformMoment(int,bool,float,const PosadkaReunion::Moment*);
     void LookAtPartner(float,float,float);
-    void Advance(float,float,float,bool,const FVector&,float);
+    void Advance(float,float,float,bool,const FVector&,float,float LatchTime=-1.f,bool bFreed=false);
     int ActiveBeat() const{return Pose->bActing ? Pose->Moment:-1;}
 };
 struct APosadkaWalker:Actor

@@ -128,7 +128,7 @@ struct Trip
     {
         // Каспер помнит номер. При сверке успевает забрать у звукача
         // аванс за друзей. Деньги за стоянку списываются и в этом случае.
-        Next=R.First(6) || (Matched && R.Choice[2]!=2) ? Stop::Lot:Stop::Advance;
+        Next=R.LotPaid() || (Matched && R.Choice[2]!=2) ? Stop::Lot:Stop::Advance;
     }
     bool Arrive(PosadkaChapters::Reading& R,bool Friend,double Metres)
     {
@@ -157,7 +157,7 @@ struct Trip
         }
         PosadkaChapters::Reading Trial;
         if (!Trial.Decode(S)) return false;
-        if (Dest!=Stop::None && (Trial.Page!=9 || (Dest==Stop::Advance && Trial.First(6)))) return false;
+        if (Dest!=Stop::None && (Trial.Page!=9 || (Dest==Stop::Advance && Trial.LotPaid()))) return false;
         Next=Dest;
         R=Trial;
         return true;

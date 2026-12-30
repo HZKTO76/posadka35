@@ -3,12 +3,17 @@
 #include "PosadkaPhoneClose.h"
 #include "PosadkaDelivery.h"
 #include "PosadkaFirstPose.h"
+#include "PosadkaCafePose.h"
+#include "PosadkaGatePose.h"
+#include "PosadkaDitchPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
 #include "PosadkaPortrait.h"
 #include "PosadkaScalp.h"
 #include "PosadkaUtug.h"
+#include "PosadkaWardrobe.h"
+#include <string>
 #include "PosadkaFooting.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaReunionLook.h"
@@ -95,13 +100,24 @@ namespace PosadkaStory
 {
 void UploadProp(UProceduralMeshComponent*,int,const Handset::Mesh&,bool){std::abort();}
 }
+std::vector<uint8_t> Read(const char* Name);
 struct FHeroData
 {
     PosadkaGait::Library Clips;
     TSharedPtr<const PosadkaRig::Model> Actors[2];
     int Chosen[2]{};
     auto Avatar(bool U)const{return Actors[U];}
-    static UMaterialInterface* Outfit(bool,int,TSharedPtr<const PosadkaRig::Section>&){std::abort();}
+    static inline const char* Wardrobe=nullptr;
+    static UMaterialInterface* Outfit(bool Utug,int Slot,TSharedPtr<const PosadkaRig::Section>& Piece)
+    {
+        if (!Wardrobe) return nullptr;
+        const auto Path=std::string(Wardrobe)+"/runtime/wardrobe/"+(Utug ? "utug_":"hero_")+std::to_string(Slot)+".wear";
+        const auto Bytes=Read(Path.c_str());
+        auto Body=std::make_shared<PosadkaRig::Section>();
+        assert(PosadkaWardrobe::Read(*Body,Utug,Slot,Bytes.data(),Bytes.size()));
+        Piece={Body};
+        return LoadObject<UMaterialInterface>(nullptr,Path.c_str());
+    }
 };
 struct FPosadkaHeroPose;
 struct UPosadkaHero
@@ -114,6 +130,8 @@ struct UPosadkaHero
     bool HasRole(bool)const;
     bool RebuildAvatar(bool);
     bool Photograph(bool,const PosadkaPassenger::Frame&,float,const PosadkaFace::Cue* =nullptr);
+    void ForRecording(bool,int32);
+    void GateTake(const PosadkaGate::Take&);
     void Drive(float,float,const PosadkaFace::Cue* =nullptr);
     void UpdatePose(float,float,bool);
 };
@@ -127,9 +145,11 @@ std::vector<uint8_t> Read(const char* Name)
 }
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
+void GateActor(const TSharedPtr<FHeroData>&,bool);
 int main(int argc,char** argv)
 {
-    assert(argc==4);
+    assert(argc==4 || argc==5);
+    if (argc==5) FHeroData::Wardrobe=argv[4];
     auto Data=MakeShared<FHeroData>();
     const auto G=Read(argv[3]);
     assert(Data->Clips.Load(G.data(),G.size()));
@@ -145,6 +165,7 @@ int main(int argc,char** argv)
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
     Dialogue(Data);
+    for (bool U:{false,true}) GateActor(Data,U);
 }
 // Share one cached actor between a driver and a passenger. The former may
 // turn or speak while the latter holds the same shot, and vice versa.
@@ -291,4 +312,96 @@ void Dialogue(const TSharedPtr<FHeroData>& Data)
         std::fprintf(stderr,"seated hz=%d ticks=%d open=%d switches=%d compared_vectors=%zu\n",
             Hz,2*Hz+1,Articulated,Switches,Index);
     }
+}
+
+// The cast goes through the same component calls as GateStage. A missing
+// wardrobe directory exercises the default-body fallback in RebuildAvatar.
+void GateActor(const TSharedPtr<FHeroData>& Data,bool Utug)
+{
+    using namespace PosadkaRig;
+    const auto& Avatar=*Data->Actors[Utug];
+    const auto Cached=Avatar.Parts[Face].Rest;
+    const auto Slot=PosadkaFirst::Costume(Utug);
+    UPosadkaHero Actor;
+    const PosadkaGate::Take Touch{true,false,false,true,4.65};
+    Actor.GateTake(Touch);
+    assert(!Actor.Pose);
+    Actor.ForRecording(Utug,Slot);
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(Utug) && S.Outfit==(FHeroData::Wardrobe ? Slot:0));
+    assert(bool(S.Garment)==bool(FHeroData::Wardrobe));
+    Actor.ForRecording(!Utug,0);
+    assert(Actor.HasRole(Utug) && Actor.TakeOutfit==Slot);
+    auto& BodyMesh=Actor.Main.Parts[Body];
+    auto& FaceMesh=Actor.Main.Parts[Face];
+    const auto& TeethMesh=Actor.Top.Parts[Teeth-Lashes];
+    const auto& BrowMesh=Actor.Top.Parts[S.Layers-Lashes];
+    const auto& EyesMesh=Actor.Top.Parts[Eyes-Lashes];
+    const auto Original=BodyMesh.P;
+    const auto OriginalTeeth=TeethMesh.P;
+    const auto& Garment=S.Garment ? *S.Garment:Avatar.Parts[Body];
+    // A closed take, a seated player and an ordinary pedestrian are ignored.
+    Actor.GateTake({});
+    S.bSeated=true;
+    Actor.GateTake(Touch);
+    S.bSeated=false;
+    Actor.TakeOutfit=INDEX_NONE;
+    Actor.GateTake(Touch);
+    Actor.TakeOutfit=Slot;
+    assert(BodyMesh.Updates==0 && !S.Meeting.Open && !S.bRecording);
+    int Samples=0,Spoken=0;
+    const auto Frame=[&](PosadkaGate::Take Shot)
+    {
+        const auto Expected=PosadkaGate::Face(Shot,Utug);
+        float Bones[27*12]{};
+        const auto Blink=PosadkaGate::Pose(Shot,Utug,Data->Clips,Avatar,Bones);
+        Actor.GateTake(Shot);
+        ++Samples;
+        assert(Actor.HasRole(Utug) && S.bRecording && S.Meeting.Open &&
+            S.Seconds==float(Shot.T) && S.Meeting.T==Shot.T && S.Meeting.Hit==Shot.Hit &&
+            S.Meeting.Lie==Shot.Lie && S.Meeting.Late==Shot.Late);
+        assert(S.Previous==Expected && S.Closed==Expected.Lids(Blink));
+        assert(BodyMesh.Updates==Samples && FaceMesh.Updates==Samples);
+        assert(BodyMesh.P.size()==Garment.Rest.size() && BodyMesh.P!=Original);
+        const auto Vector=[](Vec V){return FVector{V.X,V.Y,V.Z};};
+        // Check uploaded positions and the rigid head transform, not just
+        // the component's copy of the clock and face cue.
+        int Curled=0;
+        Skin(Garment,Bones,0,[&](size_t I,Vec P,Vec N,Vec Tangent)
+        {
+            const auto Raw=P;
+            PosadkaGate::Grip(Shot,Utug,Bones,Garment.Rest[I],P,&N,&Tangent);
+            if ((Raw+P*(-1)).Size2()>.01f) ++Curled;
+            assert(BodyMesh.P[I]==Vector(P));
+        });
+        if (Shot.T==Touch.T && Shot.Hit) assert(Curled>100);
+        if (Shot.T<2.79 || Shot.T>5.92 || (!Utug && !Shot.Hit)) assert(Curled==0);
+        Skin(Avatar.Parts[Eyes],Bones,0,[&](size_t I,Vec P,Vec,Vec){assert(EyesMesh.P[I]==Vector(P));});
+        assert(Actor.Top.Forward==Vector(PosadkaFirst::Get(Bones,4).Rotate({0,0,1}).UE()));
+        if (Expected.Jaw>.25f)
+        {
+            assert(TeethMesh.P!=OriginalTeeth);
+            ++Spoken;
+        }
+    };
+    for (double T:{0.,.62,.90,1.1,1.4,2.20,2.58,3.47}) Frame({true,false,false,false,T});
+    const auto Waiting=BodyMesh.P;
+    Frame({true,false,false,true,3.47});
+    assert(Waiting==BodyMesh.P);
+    Frame(Touch);
+    const auto Bump=BodyMesh.P,Reaction=FaceMesh.P;
+    Frame({true,false,false,false,Touch.T});
+    assert(BodyMesh.P!=Bump && FaceMesh.P!=Reaction);
+    for (double T:{5.0,5.15,5.3,5.45,5.6,6.0,7.4,8.4,9.6,10.})
+        Frame({true,true,true,false,T});
+    Frame(Touch);
+    assert(BodyMesh.P==Bump && FaceMesh.P==Reaction);
+    Actor.GateTake({});
+    assert(BodyMesh.Updates==Samples && S.Meeting.T==Touch.T);
+    assert(Spoken && BrowMesh.Updates && EyesMesh.Updates && TeethMesh.Updates);
+    assert(!std::memcmp(Cached.data(),Avatar.Parts[Face].Rest.data(),Cached.size()*sizeof(Vertex)));
+    std::fprintf(stderr,"gate actor=%s slot=%d vertices=%zu samples=%d speech=%d eyebrows=%d eyes=%d teeth=%d\n",
+        Utug ? "Utug":"Tsarev",S.Outfit,BodyMesh.P.size(),Samples,Spoken,BrowMesh.Updates,EyesMesh.Updates,TeethMesh.Updates);
 }
