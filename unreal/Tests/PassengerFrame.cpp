@@ -30,7 +30,8 @@ void Load(T& Object,const fs::path& Path)
 }
 
 void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Avatar,
-          const PosadkaPassenger::Frame* Frame,float Time,PosadkaStory::Campaign Story)
+          const PosadkaPassenger::Frame* Frame,float Time,PosadkaStory::Campaign Story,
+          const PosadkaFace::Cue* DriverLine=nullptr)
 {
     constexpr auto Seat=PosadkaLineup::Layout(PosadkaLineup::Torp).Driver;
     const Vec Offset{float(Seat.X),float(Frame ? -Seat.Y:Seat.Y),float(Seat.Z)};
@@ -41,7 +42,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     if (!Frame) Story.Lead=Story.Partner();
     Story.StationDriver=Story.Lead;
     const auto Actor=Frame ? Story.Partner():Story.Lead;
-    const auto Cue=PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
+    const auto Cue=DriverLine ? *DriverLine:PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
     const bool Close=Frame && Frame->Close;
     if (Close && (!PosadkaPassenger::PhoneInsert(Story) || Cue!=PosadkaFace::Cue{}))
         throw std::runtime_error("Dialogue overrides phone insert");
@@ -99,6 +100,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
 }
 }
 
+#ifndef P35_PASSENGER_FRAME_LIBRARY
 int main(int argc,char** argv)
 try
 {
@@ -181,3 +183,4 @@ catch (const std::exception& Error)
     std::cerr<<Error.what()<<'\n';
     return 1;
 }
+#endif
