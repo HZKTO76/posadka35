@@ -62,6 +62,12 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaAppraisal::Order AppraisalOrder;
+    bool bAppraisalMissing=false;
+    bool TickAppraisal(float Dt);
+    std::vector<PosadkaAppraisal::Event> AppraisalCues;
+    void AppraisalSound(PosadkaAppraisal::Event Cue){AppraisalCues.push_back(Cue);}
+    void StopAppraisalSound(){AppraisalCues.clear();}
     PosadkaMarket::Order MarketOrder;
     bool bMarketMissing=false;
     bool TickMarket(float Dt);
@@ -157,7 +163,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -628,9 +634,11 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "HomeMode.inl"
 #include "DeliveryMode.inl"
 #include "WarmReview.h"
+#include "AppraisalReview.h"
 #include "MarketReview.h"
 #include "SpotMode.inl"
 #include "WarmMode.inl"
+#include "AppraisalMode.inl"
 #include "MarketMode.inl"
 
 void CorruptTrip()
@@ -733,6 +741,7 @@ int main(int argc,char** argv)
     DeliveryRuns(Root);
     SpotRuns(Root);
     WarmRuns(Root);
+    AppraisalRuns(Root);
     MarketRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})

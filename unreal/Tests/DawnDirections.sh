@@ -7,6 +7,7 @@ src=Source/Posadka35
 case ${2:-Dawn} in
     Dawn) mission=Dawn; report=dawn ;;
     Market) mission=Market; report=market ;;
+    Appraisal) mission=Appraisal; report=appraisal ;;
     Warm) mission=Warm; report=warm ;;
     Spot) mission=Spot; report=spot ;;
     Delivery) mission=Delivery; report=delivery ;;

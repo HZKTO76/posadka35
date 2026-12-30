@@ -212,6 +212,7 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
 
     const auto& c=Cards[r.Page];
     seen.pages.insert(r.Page);
+    assert(bool(hud.find("В читке оттиска не будет"))==(r.Page==39));
     assert(hud.find(c.Name) && hud.find(c.Action) && hud.find(r.Place()));
     assert(hud.find(c.Chapter==0 ? "ПРОЛОГ":c.Chapter==6 ? "ФИНАЛ":"ГЛАВА"));
     if (*r.Recall()) assert(hud.find(r.Recall()));
