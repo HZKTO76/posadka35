@@ -253,4 +253,8 @@ inline Mesh Build()
     return M;
 }
 }
+
+// Section 0 is immutable. Section 1 may only change vertices on a fixed topology.
+void UploadProp(UProceduralMeshComponent* Mesh,int Section,const Handset::Mesh& Model,bool bCreate);
+UProceduralMeshComponent* MakeProp(USceneComponent* Parent,const Handset::Mesh& Model,const Handset::Mesh* Moving);
 }

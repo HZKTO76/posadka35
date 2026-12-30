@@ -1,6 +1,7 @@
 // Вырезку из DrawStory готовит Tests/Passenger.sh. Здесь нет шрифтов и рендера UE.
 #include "PosadkaConfrontation.h"
 #include "PosadkaProjector.h"
+#include "PosadkaFirstTake.h"
 #include "PosadkaPhoneClose.h"
 #include "PosadkaFinale.h"
 #include <algorithm>
@@ -40,6 +41,7 @@ struct MockMode
 {
     Campaign Story;
     Projector Reel;
+    FirstTake Debut;
     Confrontation Dispute;
     FString StoryWarning;
     int StationPhoto=0;

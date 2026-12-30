@@ -27,6 +27,8 @@ public:
     void SeatPassenger(bool bUtug);
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds);
     void Drive(float DeltaSeconds,float Steer);
+    void ForRecording(bool bUtug,int32 Slot);
+    void RecordTake(float Seconds);
 
 protected:
     virtual void BeginPlay() override;
@@ -37,5 +39,6 @@ private:
     UPROPERTY(Transient) UProceduralMeshComponent* Skin = nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* Head = nullptr;
     bool bPartner=false,bPassenger=false;
+    int32 TakeOutfit=INDEX_NONE;
     TSharedPtr<FPosadkaHeroPose> Pose;
 };

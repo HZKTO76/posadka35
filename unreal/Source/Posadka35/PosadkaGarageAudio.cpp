@@ -1,6 +1,7 @@
 // Процедурный поток мастерской. Только игровой поток изменяет состояние RoomTone.
 #include "PosadkaMode.h"
 #include "PosadkaRoomTone.h"
+#include "PosadkaFirstFoley.h"
 #include "PosadkaCar.h"
 #include "Components/AudioComponent.h"
 #include "Misc/FileHelper.h"
@@ -19,6 +20,7 @@ void APosadkaMode::GarageAudio(int32 Event)
             RoomAudio = nullptr;
         }
         RoomWave = nullptr;
+        FirstAudioNext=-1.;
         RoomTone.Reset();
         return;
     }
@@ -62,6 +64,12 @@ void APosadkaMode::GarageAudio(int32 Event)
     {
         int16 Buffer[Target * FRoom::Channels];
         RoomTone.Mix(Buffer, Frames);
+        if (Debut.Open())
+        {
+            static_assert(FRoom::Rate==48000 && FRoom::Channels==2);
+            const double At=PosadkaFirst::Packet(FirstAudioNext,Debut.Time,Target-Frames,Frames);
+            PosadkaFirst::Foley(Buffer,Frames,At,Debut.Delay());
+        }
         if (bBenchEnabled)
         {
             static_assert(FRoom::Rate==PosadkaSound::Impact::Rate && FRoom::Channels==2);

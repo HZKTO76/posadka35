@@ -186,8 +186,9 @@ bool APosadkaMode::TickStory(float Dt)
     using PosadkaStory::Phase;
     const bool bWasFramed=Story.Framed();
     const bool bComparing=Reel.Open();
+    const bool bDebut=Debut.Open();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || (!bComparing && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
+    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bComparing && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
@@ -208,6 +209,25 @@ bool APosadkaMode::TickStory(float Dt)
         bStoryDriving=false;
         Car->SetActorTickEnabled(true);
         return false;
+    }
+    if (bDebut)
+    {
+        if (!bClear || Walker || Driver->GetPawn()!=Car || Story.Place!=PosadkaStory::Stop::Start ||
+            Story.Mode!=Phase::Scene)
+        {
+            StopFirstTake();
+            if (Story.Place==PosadkaStory::Stop::Start) Story.Interrupt();
+            return false;
+        }
+        if (Debut.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E),
+            Press(EKeys::BackSpace),Press(EKeys::R)) && UpdateFirstTake()) return true;
+        StopFirstTake();
+        // При внешней смене камеры не перехватываем её обычным планом.
+        if (Driver->GetViewTarget()!=Car)
+        {
+            Story.Interrupt();
+            return true;
+        }
     }
     if (bKrosPending)
     {
@@ -310,7 +330,7 @@ bool APosadkaMode::TickStory(float Dt)
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 
-    const bool bConsumed=bComparing || (!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick));
+    const bool bConsumed=bDebut || bComparing || (!Walker && Dispute.Tick(Story,Dt,Press(EKeys::E),In.Skip,In.Pick));
     const bool bSwap=!bConsumed && Press(EKeys::Tab) && !Press(EKeys::F) && PassKey();
     // В движении пробел остаётся реальным ручником. Успех требует
     // фактической остановки по всем компонентам скорости.
@@ -336,6 +356,14 @@ bool APosadkaMode::TickStory(float Dt)
         if (bShopChoice && bCheckpoint && Story.Together && Story.Place==PosadkaStory::Stop::Station)
             StartKros();
         return bWasFramed || bSwap;
+    }
+    if (!bWasFramed && Story.Place==PosadkaStory::Stop::Start && Story.Mode==Phase::Scene)
+    {
+        // Обычная сцена уже поставлена на нулевой кадр. Первым
+        // проигрываем воспоминание, не меняя водителя и контрольную точку.
+        Debut.Start(Story.Lead,Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E));
+        if (StartFirstTake()) return true;
+        StopFirstTake(); // если декорации недоступны, сразу переходим к звонку
     }
     if (!StoryCamera)
     {

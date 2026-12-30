@@ -38,6 +38,7 @@ class Costume:
         self.slot = slot
         self.data = args.utug if self.role == 'utug' and args.utug else args.data
         self.folder = args.out/self.role/str(slot)
+        self.wear = self.folder/'body.wear'
 
     def __truediv__(self, key):
         if key in ('runtime/hero.rig', 'hero'):
@@ -58,7 +59,7 @@ class Costume:
                 yield rig
             return
         original = path.read_bytes()
-        wear = (self.folder/'body.wear').read_bytes()
+        wear = self.wear.read_bytes()
         if struct.unpack_from('<4sII', original) != (b'P35H', 2, 7):
             raise ValueError(f'Unexpected rig in {path}')
         if struct.unpack_from('<4sIII', wear) != (b'P35W', 1, ROLES[self.role][0], self.slot):
