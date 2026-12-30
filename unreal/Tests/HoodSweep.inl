@@ -86,8 +86,8 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Body.Panels().Hit(3,Corner,Inward,13.,.19,6.*Side);
     for (int I=0;I<24;++I) Step(Body,Road);
     if (!Body.Refresh() || Body.Panels().Broken(0)!=1) throw std::runtime_error("latch");
-    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty() && (!Post.Degrees || Post.Degrees==45. || Post.Degrees==81.);
-    if (Save) Export(Body,Src,Out/"24");
+    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty() && (!Post.Degrees || Post.Degrees==45. || Post.Degrees==81. || Post.Degrees==89.);
+    if (Save && Post.Degrees!=89.) Export(Body,Src,Out/"24");
 
     auto& Map=Car.Map;
     Map.Local=true;
@@ -160,7 +160,8 @@ int main(int argc,char** argv)
 try
 {
     using namespace HoodSweep;
-    const bool Slide=argc>3 && std::string_view(argv[3])=="--glance";
+    const bool Retry=argc>3 && std::string_view(argv[3])=="--retry";
+    const bool Slide=Retry || (argc>3 && std::string_view(argv[3])=="--glance");
     const bool Narrow=Slide || (argc>3 && std::string_view(argv[3])=="--ridge");
     const int Last=Narrow ? 4:3;
     if (argc<Last || argc>Last+1) return 2;
@@ -177,8 +178,11 @@ try
                          {52.,27.5,6.},{55.,25.,4.},{57.,31.,6.},{70.,19.,4.},{85.,6.5,4.}};
     const Ridge Sliding[]={{81.,9.,4.},{83.,42.5,4.},{84.,21.5,4.},{85.,17.5,4.},
                            {86.,52.,4.},{87.,12.,4.},{88.,41.,4.},{88.,40.,6.}};
+    const Ridge Gaps[]={{86.,30.,4.},{86.,20.,4.},{89.,37.5,4.},
+                        {87.,40.,4.},{88.,51.,4.},{88.,51.5,6.}};
     const Ridge Standard[]={{}};
-    const auto Cases=Slide ? std::span<const Ridge>(Sliding) :
+    const auto Cases=Retry ? std::span<const Ridge>(Gaps) :
+                     Slide ? std::span<const Ridge>(Sliding) :
                      Narrow ? std::span<const Ridge>(Posts):std::span<const Ridge>(Standard);
     for (const auto Post:Cases)
     for (int Side:{1,-1}) for (int Tilt:{0,1,-1})

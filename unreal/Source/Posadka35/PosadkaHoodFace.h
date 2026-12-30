@@ -26,6 +26,8 @@ class HoodFootprint
     static constexpr int Limit=24;
     std::array<Site,Limit> Sites;
     int Count=0;
+    std::array<Site,48> Back;
+    int BackCount=0;
     struct Sections
     {
         std::array<Site,Limit+1> Points{};
@@ -186,19 +188,70 @@ class HoodFootprint
             if (Probe.Depth>=0.) Extra.Add(Probe,false);
         }
     }
+    // После промаха у почти продольной грани ищем пробелы, куда целиком
+    // поместится стойка. Старые попадания и их плечо остаются без изменений.
+    bool Retry(const HoodFace& Face,const Sections& Keep,Vec& Point) const
+    {
+        if (Keep.Used<Limit || std::abs(Face.Normal.Z)>.25) return false;
+        const double Width=.04*std::hypot(Face.Normal.X,Face.Normal.Z);
+        if (!(Width>.001)) return false;
+        struct Hole {double A,B,Score;const Site* Pick;};
+        std::array<Hole,Limit-1> Gaps;
+        int Holes=0;
+        for (int I=1;I<Limit;++I)
+        {
+            const double A=Keep.Points[I-1].T,B=Keep.Points[I].T;
+            if (B-A>Width) Gaps[Holes++]={A,B,0.,nullptr};
+        }
+        if (!Holes) return false;
+        const auto Offer=[&](const Site& P)
+        {
+            for (int I=0;I<Holes;++I)
+            {
+                auto& H=Gaps[I];
+                if (P.T<=H.A) break;
+                if (P.T>=H.B) continue;
+                // За один луч прикрываем наибольшую часть пробела. При равной
+                // площади предпочитаем точку ближе к середине и ниже на листе.
+                const double L=P.T-H.A,R=H.B-P.T;
+                const double Gain=std::min({L,R,Width,H.B-H.A-Width});
+                const double Score=Gain/(1.+std::abs(L-R)+.01*P.At.Y);
+                if (Score>H.Score) {H.Score=Score;H.Pick=&P;}
+                break;
+            }
+        };
+        for (int I=0;I<Stored;++I) Offer(Spare[I]);
+        for (int I=0;I<BackCount;++I) Offer(Back[I]);
+        for (int K=0;K<4 && K<Holes;++K)
+        {
+            int Best=K;
+            for (int I=K+1;I<Holes;++I) if (Gaps[I].Score>Gaps[Best].Score) Best=I;
+            if (!Gaps[Best].Pick) break;
+            std::swap(Gaps[K],Gaps[Best]);
+            const auto& S=*Gaps[K].Pick;
+            if (Face.Covered(S.At,S.Depth)) {Point=S.At;return true;}
+        }
+        return false;
+    }
 public:
     void Consider(const HoodFace& Face,Vec V)
     {
         const double Depth=(Face.At-V).Dot(Face.Normal);
-        if (!(Depth>=-.001 && Depth<=.07)) return;
-        Insert(Face,V,Depth);
+        if (!(Depth>=-.001 && Depth<=.09)) return;
+        if (Depth<=.07) Insert(Face,V,Depth);
+        // Реальные вершины внутри имеющейся трассы ±10 см. Только для Retry.
+        else if (BackCount<int(Back.size()) && std::abs(Face.Normal.Z)<=.25)
+        {
+            const Vec P=V+Face.Normal*Depth;
+            Back[BackCount++]={P,Depth,(P.X-Face.At.X)*Face.Normal.Z-(P.Z-Face.At.Z)*Face.Normal.X};
+        }
     }
     bool Find(const HoodFace& Face,Vec& Point) const
     {
         Sections Keep;
         for (int I=0;I<Count;++I) if (Sites[I].Depth>=0.) Keep.Add(Sites[I],true);
         // Ближние к месту удара первыми заполняют свободные места.
-        // Максимум 24 трассы даже для скользящего контакта.
+        // Основной поиск ограничен 24 трассами.
         // Extra отсортирован по T. Идём от нуля к краям без копии массива.
         int Right=0;
         while (Right<Extra.Used && Extra.Points[Right].T<0.) ++Right;
@@ -220,7 +273,7 @@ public:
                 Point=S.At;
             }
         }
-        return Best>=0.;
+        return Best>=0. || Retry(Face,Keep,Point);
     }
 };
 }
