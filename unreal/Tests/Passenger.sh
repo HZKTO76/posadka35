@@ -17,6 +17,7 @@ done
 "$out/HudFramed" > "$out/Layout.csv"
 "$out/Handset" "$out/phone.p35"
 "$out/PassengerClearance" "$data" "$utug" "$panels" > "$out/Clearance.csv"
+"$out/PassengerClearance" "$data" "$utug" "$panels" --close > "$out/Close.csv"
 "$out/PassengerFrame" "$data" "$utug" "$out/poses"
 "$out/StoryLens" > "$out/Camera.csv"
 "$out/StoryLines"

@@ -16,7 +16,8 @@ static void Check(const Mesh& M)
     using Node=std::array<int,3>;
     std::map<std::pair<Node,Node>,int> Edges;
     float Min[]={10,10,10},Max[]={-10,-10,-10};
-    bool Main=false,Second=false,Flash=false,Display=false;
+    bool Main=false,Second=false,Flash=false,White=false,Display=false;
+    bool Stamp[2]{};
     for (const auto& V:M.Vertices)
     {
         const auto& [X,Y,Z]=V.Position;
@@ -29,15 +30,22 @@ static void Check(const Mesh& M)
         }
         for (auto UV:V.UV) assert(UV>=-13.f && UV<=-12.f);
         const unsigned RGB=(unsigned(V.Color[0])<<16)|(unsigned(V.Color[1])<<8)|V.Color[2];
-        if (RGB==Pupil.RGB && X==float(LensX) && Z==float(LensZ) && A>.99f)
+        if (RGB==Pupil.RGB && X==float(LensX) && Y==float(LensY) && A>.99f)
         {
-            Main|=Y==float(LensY);
-            Second|=Y==float(LensY+1.44);
+            Main|=Z==float(LensZ);
+            Second|=Z==float(SecondZ);
         }
-        Flash|=RGB==Phosphor.RGB && A>.99f && Y< -4.f;
+        Flash|=RGB==Phosphor.RGB && A>.99f && Y==float(LensY) && Z>FlashZ && Z<SecondZ;
+        White|=RGB==Reflector.RGB && A>.99f && Y==float(LensY) && Z<FlashZ;
+        if (RGB==Enamel.RGB && A>.99f)
+        {
+            assert(X>.285f && X<.31f && Y< -1.f && Y> -2.6f && std::abs(Z)<1.);
+            Stamp[Z>0.f]=true;
+        }
         Display|=RGB==Screen.RGB && X<-.4f && A<-.99f && Y==0.f && Z==0.f;
     }
-    assert(Main && Second && Flash && Display);
+    assert(Main && Second && Flash && White && Display && Stamp[0] && Stamp[1]);
+    static_assert(LensX==.412 && LensY==-6. && LensZ==2.19 && LensZ>SecondZ && SecondZ>FlashZ);
     constexpr float Size[]={.85f,15.f,7.30f};
     for (int I=0;I<3;++I) assert(Max[I]==Size[I]*.5f && Min[I]==-Max[I]);
     assert(!M.Indices.empty() && M.Indices.size()%3==0);

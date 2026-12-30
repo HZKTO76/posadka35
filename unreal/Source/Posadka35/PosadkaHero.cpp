@@ -1,5 +1,5 @@
 #include "PosadkaHero.h"
-#include "PosadkaPassenger.h"
+#include "PosadkaPhoneClose.h"
 #include "PosadkaCar.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaPortrait.h"
@@ -354,12 +354,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
             PosadkaReunion::Look(S.bFirst,bPartner,S.TalkTime,S.TalkYaw,S.TalkPitch,
                 S.Weight,Layer,S.Moment,S.MomentTime);
     }
+    if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     const float Closed=Layer.Closed;
-    if (bPassenger)
-    {
-        Layer.EyePitch=-.075f*(1.f-S.Grip.Glance);
-        Layer.EyeYaw=-.025f-.15f*S.Grip.Glance;
-    }
     const bool bTurn=bCreate || bPassenger || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     float Matrices[27*12];
@@ -383,14 +379,24 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     if (!S.bSeated) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
     if (bTurn)
     {
-        S.Dynamic[0].Send(Skin,0,S.Garment ? *S.Garment:Sections[PosadkaRig::Body],Matrices,0,bCreate);
+        const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];
+        if (bPassenger && S.Grip.Close)
+        {
+            const PosadkaPassenger::Mount Support(S.Grip);
+            S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
+        }
+        else S.Dynamic[0].Send(Skin,0,BodyPart,Matrices,0,bCreate);
         PosadkaRig::Transform Bone;
         FMemory::Memcpy(Bone.M,Matrices+4*12,sizeof(Bone.M));
         const auto X=Bone.Rotate({0,0,1}).UE(),Z=Bone.Rotate({0,1,0}).UE(),P=Bone.Point({0,0,0}).UE(100);
         const auto Rotation=FRotationMatrix::MakeFromXZ(FVector(X.X,X.Y,X.Z),FVector(Z.X,Z.Y,Z.Z));
         Head->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),Rotation.ToQuat());
     }
-    S.Dynamic[1].Send(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate);
+    if (bPassenger && S.Grip.Close)
+        S.Dynamic[1].SendShaped(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate,
+            [&](const auto& V,auto& P){ PosadkaPassenger::Brow(Avatar,V,P); });
+    else S.Dynamic[1].Send(Skin,1,Sections[PosadkaRig::Face],Matrices,Closed,bCreate);
     if (bBlink) S.Dynamic[2].Send(Head,0,Sections[PosadkaRig::Lashes],nullptr,Closed,bCreate);
     if (bCreate)
     {
