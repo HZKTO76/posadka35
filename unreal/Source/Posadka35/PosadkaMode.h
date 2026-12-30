@@ -35,6 +35,7 @@
 #include "PosadkaDitch.h"
 #include "PosadkaGate.h"
 #include "PosadkaBoxRide.h"
+#include "PosadkaRow.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -188,6 +189,10 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaRow::Visit RowScene;
+    bool TickRow(float Dt);
+    void RowSound(bool bReply);
+    void StopRowSound();
     PosadkaBox::Run BoxRun;
     PosadkaSpotter::Cue BoxCue;
     PosadkaSoundcheck::Set CheckSet;

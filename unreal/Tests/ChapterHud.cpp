@@ -8,6 +8,7 @@
 #include "PosadkaGate.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
+#include "PosadkaRow.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -67,6 +68,7 @@ struct FLinearColor
 inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
+    PosadkaRow::Visit RowScene;
     PosadkaBox::Run BoxRun;
     bool bBoxMenu=false;
     PosadkaSoundcheck::Set CheckSet;
@@ -109,6 +111,8 @@ struct APosadkaHud
     std::vector<Draw> boxes,labels;
     bool Film=false;
     void BoxDirection(const APosadkaMode&,float);
+    void DrawRow(const APosadkaMode&,float,float);
+    void RowDirection(const APosadkaMode&,float);
     void DrawBoxMenu(const APosadkaMode&,float,float);
     void GateDirection(const APosadkaMode&,float);
     void DrawGate(const APosadkaMode&,float,float);
@@ -361,6 +365,7 @@ void CafeChecks(int Width,int Height)
 #include "DitchPanel.inl"
 #include "GatePanel.inl"
 #include "BoxPanel.inl"
+#include "RowPanel.inl"
 
 int main(int argc,char** argv)
 {
@@ -372,11 +377,12 @@ int main(int argc,char** argv)
         DitchChecks(w,h);
         GateChecks(w,h);
         BoxChecks(w,h);
+        RowChecks(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
-        assert(c.wrongHero && c.locked && c.optional.size()==8);
+        assert(c.wrongHero && c.locked && c.optional.size()==10);
         for (int i:{31,37,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);

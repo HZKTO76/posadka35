@@ -93,6 +93,8 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (!Remix.Open() && !Chapters.Open && (Chapters.Book.Page==13 || Chapters.Book.Page==14) &&
+        (RowScene.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRow(Dt);
     if (!Chapters.Open && (Chapters.Book.Page==10 || Chapters.Book.Page==11) &&
         (BoxRun.Running() || bBoxMenu || !Driver->WasInputKeyJustPressed(EKeys::I)))
         return TickBoxes(Dt);
@@ -151,6 +153,13 @@ bool APosadkaMode::TickChapters(float Dt)
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
     if (Before==5 && Ditch.Called && Pick && Pick!=3 && Chapters.Open && Safe &&
         !Press(EKeys::I) && !Press(EKeys::BackSpace)) return true;
+    if ((Before==13 || Before==14) && Chapters.Open && Safe && Pick==3 && Chapters.Book.OptionsNow().Count()==3 &&
+        D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))
+    {
+        Chapters.Close();
+        RowScene.Now=PosadkaRow::Part::Menu;
+        return TickRow(Dt);
+    }
     // Аппаратуру дают только после пробы. В читке 3 открывает тот же сет.
     if (Before==11 && Chapters.Open && Safe && Pick==3 && Chapters.Book.OptionsNow().Count()==3 &&
         D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))

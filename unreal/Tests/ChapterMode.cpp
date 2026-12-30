@@ -9,6 +9,7 @@
 #include "PosadkaGate.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
+#include "PosadkaRow.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
@@ -65,6 +66,11 @@ struct APosadkaMode
     bool ActorReady=true;
     PosadkaBox::Pose Here{};
     int Spotters=0,TracksPlayed=0,Responses=0;
+    PosadkaRow::Visit RowScene;
+    int RowStarts=0,RowEchoes=0;
+    bool TickRow(float);
+    void RowSound(bool Reply){if (Reply) ++RowEchoes; else ++RowStarts;}
+    void StopRowSound() {}
     bool TickBoxes(float);
     PosadkaBox::Pose BoxPosition() const {return Here;}
     bool ShowSpotter(float) {if (Stage) ++Spotters; return Stage;}
@@ -449,6 +455,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "DitchMode.inl"
 #include "GateMode.inl"
 #include "BoxMode.inl"
+#include "RowMode.inl"
 
 void CorruptTrip()
 {
@@ -528,6 +535,7 @@ int main(int argc,char** argv)
     CheckDitch(Root);
     CheckGate(Root);
     CheckBoxes(Root);
+    CheckRow(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

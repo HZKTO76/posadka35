@@ -1,9 +1,12 @@
-// №8. Встреча у ворот. Оба исполнителя видны в одном непрерывном дубле.
+// Общая площадка для двух актёров у ворот (№8) и на концерте у ДК (№13).
 // Только управляем штатной площадкой. Решения и переключение остаются у главы.
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
 #include "PosadkaGatePose.h"
+#include "PosadkaRowPose.h"
+#include "PosadkaRowSet.h"
+#include "Math/RotationMatrix.h"
 #include "PosadkaGateYard.h"
 #include "PosadkaFirstCamera.h"
 #include "Camera/CameraActor.h"
@@ -17,7 +20,8 @@
 
 bool APosadkaMode::StartGate()
 {
-    if (!Gate.Scene.Open || IsValid(FirstRoom) || !IsValid(Car) || !IsValid(Driver) || bGarage || bStoryDriving ||
+    const bool bLive=RowScene.Live();
+    if (bLive==Gate.Scene.Open || IsValid(FirstRoom) || !IsValid(Car) || !IsValid(Driver) || bGarage || bStoryDriving ||
         Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car) return false;
     FirstRoom=GetWorld()->SpawnActor<AActor>();
     if (!IsValid(FirstRoom)) return false;
@@ -25,15 +29,21 @@ bool APosadkaMode::StartGate()
     FirstRoom->SetRootComponent(Root);
     Root->SetWorldLocation(FVector(0.,0.,-18000.));
     Root->RegisterComponent();
-    FirstDeck=PosadkaStory::MakeProp(Root,PosadkaGate::Yard(Gate.Scene),nullptr);
+    FirstDeck=PosadkaStory::MakeProp(Root,bLive ? PosadkaRow::Platform():PosadkaGate::Yard(Gate.Scene),nullptr);
+    if (bLive)
+    {
+        SpareKey=PosadkaStory::MakeProp(Root,PosadkaRow::Microphone(),nullptr);
+        if (!IsValid(SpareKey)) return false;
+        SpareKey->SetVisibility(true);
+    }
     if (!IsValid(FirstDeck)) return false;
     FirstDeck->SetVisibility(true);
-    const auto CastActor=[this,Root](bool bFriend)
+    const auto CastActor=[this,Root,bLive](bool bFriend)
     {
         auto* Actor=NewObject<UPosadkaHero>(FirstRoom);
         Actor->SetupAttachment(Root);
         Actor->ForRecording(bFriend,PosadkaFirst::Costume(bFriend));
-        const auto Mark=PosadkaGate::Stage(bFriend);
+        const auto Mark=bLive ? PosadkaRow::Stage(bFriend):PosadkaGate::Stage(bFriend);
         Actor->SetRelativeLocationAndRotation(FVector(Mark.X,Mark.Y,Mark.Z),FRotator(0,Mark.Yaw,0));
         Actor->RegisterComponent();
         Actor->SetVisibility(true,true);
@@ -42,7 +52,7 @@ bool APosadkaMode::StartGate()
     FirstFriend=CastActor(true);
     FirstAuthor=CastActor(false);
     if (!FirstFriend->HasRole(true) || !FirstAuthor->HasRole(false)) return false;
-    for (const auto& Spec:PosadkaGate::Light)
+    for (const auto& Spec:(bLive ? PosadkaRow::Lights:PosadkaGate::Light))
     {
         auto* Light=NewObject<URectLightComponent>(FirstRoom);
         const FVector P(Spec.X,Spec.Y,Spec.Z),Aim(Spec.AimX,Spec.AimY,Spec.AimZ);
@@ -72,19 +82,34 @@ bool APosadkaMode::StartGate()
     if (bFirstPaused) Car->SetActorTickEnabled(false);
     if (!UpdateGate()) return false;
     TimeOfDay();
-    GateSound();
+    if (bLive) RowSound(false); else GateSound();
     return true;
 }
 
 bool APosadkaMode::UpdateGate()
 {
+    const bool bLive=RowScene.Live();
     if (!IsValid(FirstRoom) || !IsValid(FirstDeck) || !IsValid(FirstFriend) || !IsValid(FirstAuthor) ||
-        !Gate.Scene.Open || !IsValid(FirstEye) || !IsValid(Driver) || !IsValid(Car) || Driver->GetPawn()!=Car ||
+        bLive==Gate.Scene.Open || !IsValid(FirstEye) || !IsValid(Driver) || !IsValid(Car) || Driver->GetPawn()!=Car ||
         (FirstCut>=0 && Driver->GetViewTarget()!=FirstEye)) return false;
-    const auto Frame=PosadkaGate::Camera(Gate.Scene);
-    const bool bCut=Frame.Cut!=FirstCut || Gate.Scene.T<FirstClock;
-    FirstAuthor->GateTake(Gate.Scene);
-    FirstFriend->GateTake(Gate.Scene);
+    const auto Frame=bLive ? PosadkaRow::ShotAt(RowScene.Scene):PosadkaGate::Camera(Gate.Scene);
+    const double Clock=bLive ? RowScene.Scene.T:Gate.Scene.T;
+    const bool bCut=Frame.Cut!=FirstCut || Clock<FirstClock;
+    if (bLive)
+    {
+        if (!IsValid(SpareKey)) return false;
+        FirstAuthor->RowTake(RowScene.Scene);
+        FirstFriend->RowTake(RowScene.Scene);
+        const auto Grip=PosadkaRow::Mic(RowScene.Scene);
+        const auto Axis=[](PosadkaRig::Vec V){return FVector(V.X,V.Y,V.Z);};
+        SpareKey->SetRelativeLocationAndRotation(Axis(Grip.At),
+            FRotationMatrix::MakeFromXY(Axis(Grip.X),Axis(Grip.Y)).ToQuat());
+    }
+    else
+    {
+        FirstAuthor->GateTake(Gate.Scene);
+        FirstFriend->GateTake(Gate.Scene);
+    }
     const auto ToWorld=[this](PosadkaFirst::Point P)
     {
         return FirstRoom->GetActorLocation()+FVector(P.X,P.Y,P.Z);
@@ -104,7 +129,7 @@ bool APosadkaMode::UpdateGate()
     }
     if (bCut && Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
     FirstCut=Frame.Cut;
-    FirstClock=Gate.Scene.T;
+    FirstClock=Clock;
     return true;
 }
 
