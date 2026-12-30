@@ -41,6 +41,7 @@
 #include "P35BrakeShield.h"
 #include "P35RearClearance.h"
 #include "P35WheelLiner.h"
+#include "P35HoodGrid.h"
 
 namespace PosadkaBake::Lineup
 {
@@ -251,6 +252,7 @@ inline bool Build(int Id,int Panel,std::vector<FSection>& Parts,std::vector<FRef
         BumperForm::Apply(Id,Panel,Parts,Storage) && BodyContour::Apply(Id,Panel,Parts,Storage))) return false;
     if (PosadkaLineup::ClassicStyle(Id) && !ClassicRails::Fit(Id,Panel,Parts,Storage)) return false;
     return BrakeShield::Fit(Id,Panel,Parts,Storage) && RearClearance::Fit(Id,Panel,Parts,Storage) &&
-           WheelLiner::Fit(Id,Panel,Parts,Storage);
+           WheelLiner::Fit(Id,Panel,Parts,Storage) &&
+           (Panel!=1 || HoodGrid::Fit(Parts,Storage,Id));
 }
 }
