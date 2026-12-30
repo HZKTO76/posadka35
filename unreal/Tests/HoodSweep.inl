@@ -86,7 +86,7 @@ Record Run(const Surface& Road,const Cloud& Vertices,const fs::path& Src,const f
     Body.Panels().Hit(3,Corner,Inward,13.,.19,6.*Side);
     for (int I=0;I<24;++I) Step(Body,Road);
     if (!Body.Refresh() || Body.Panels().Broken(0)!=1) throw std::runtime_error("latch");
-    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty() && (!Post.Degrees || Post.Degrees==45.);
+    const bool Save=Side==1 && Tilt==0 && Case=="post" && !Out.empty() && (!Post.Degrees || Post.Degrees==45. || Post.Degrees==81.);
     if (Save) Export(Body,Src,Out/"24");
 
     auto& Map=Car.Map;
@@ -160,7 +160,8 @@ int main(int argc,char** argv)
 try
 {
     using namespace HoodSweep;
-    const bool Narrow=argc>3 && std::string_view(argv[3])=="--ridge";
+    const bool Slide=argc>3 && std::string_view(argv[3])=="--glance";
+    const bool Narrow=Slide || (argc>3 && std::string_view(argv[3])=="--ridge");
     const int Last=Narrow ? 4:3;
     if (argc<Last || argc>Last+1) return 2;
     const fs::path Out=argc>Last ? argv[Last]:"";
@@ -174,8 +175,12 @@ try
     // Угол нормали к продольной оси, смещение и полная ширина стойки в см.
     const Ridge Posts[]={{40.,25.,4.},{42.,19.,6.},{45.,19.,4.},{47.,18.5,4.},{50.,27.5,6.},
                          {52.,27.5,6.},{55.,25.,4.},{57.,31.,6.},{70.,19.,4.},{85.,6.5,4.}};
+    const Ridge Sliding[]={{81.,9.,4.},{83.,42.5,4.},{84.,21.5,4.},{85.,17.5,4.},
+                           {86.,52.,4.},{87.,12.,4.},{88.,41.,4.},{88.,40.,6.}};
     const Ridge Standard[]={{}};
-    for (const auto Post:Narrow ? std::span<const Ridge>(Posts):std::span<const Ridge>(Standard))
+    const auto Cases=Slide ? std::span<const Ridge>(Sliding) :
+                     Narrow ? std::span<const Ridge>(Posts):std::span<const Ridge>(Standard);
+    for (const auto Post:Cases)
     for (int Side:{1,-1}) for (int Tilt:{0,1,-1})
     {
         const auto Replay=[&](const char* Name){return Run(Road,Vertices,argv[1],Out,Side,Tilt,Name,Post);};
@@ -194,6 +199,12 @@ try
                 // При скольжении плечо силы мало. Угол после 25 мс сравниваем
                 // с учётом проекции нормали, а через 100 мс проверяем расхождение.
                 const double MinAngle=std::cos(Post.Degrees*std::numbers::pi/180.);
+                // При касании со стороны петли момент может закрывать капот.
+                if (Slide)
+                {
+                    Errors+=D<.025 || std::abs(R.FinalAngle-Control.FinalAngle)<.10;
+                    continue;
+                }
                 Errors+=D<MinAngle && R.Mask==Control.Mask;
                 if (Narrow) Errors+=R.FinalAngle-Control.FinalAngle<.25;
             }

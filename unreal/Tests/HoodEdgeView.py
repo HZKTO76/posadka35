@@ -1,6 +1,8 @@
 """From unreal/, point DIR at ImpactMesh exports before/{24,36} and after/{24,36}.
 blender -b --factory-startup -t 1 --python-exit-code 1 -P Tests/HoodEdgeView.py -- render DIR --data Content/PosadkaData
 python3 -B Tests/HoodEdgeView.py sheet DIR
+For --glance add that flag to both commands. The one-row sheet uses tick 36
+and reads before.csv and after.csv from DIR/.. (HoodSweep telemetry).
 """
 import argparse
 import csv
@@ -13,15 +15,18 @@ STATES = ('before','after')
 W,H = 816,520
 
 
-def obstacle(ridge):
+def obstacle(ridge,glance):
     # Three (x,y,z) -> Blender (z,x,y). Metres from the C++ contact scene.
     # The test planes are at normal offset zero. Rear faces run 9 cm
     # away from the car for visibility. Neither mesh affects the C++ pose.
     import bpy
-    from math import atan2
+    from math import atan2,cos,radians,sin
     from mathutils import Vector
     origin = Vector((1.94,-.53,.35))
     x,y = (2**-.5,2**-.5) if ridge else (.6,.8)
+    if glance:
+        angle = radians(81.)
+        x,y = sin(angle),cos(angle)
     normal = Vector((-y,x,0.))
     tangent = Vector((x,y,0.))
     def bar(name,left,right,low,high,colour):
@@ -40,6 +45,8 @@ def obstacle(ridge):
         obj.data.materials.append(mat)
     bar('Lower rail',-.55,.55,.26,.44,(.28,.32,.38))
     left,right = (-.21,-.17) if ridge else (-.29,-.15)
+    if glance:
+        left,right = -.11,-.07
     bar('Raised edge',left,right,.44,1.52,(.86,.22,.026))
 
 
@@ -49,7 +56,7 @@ def render(args):
     sys.path.insert(0,str(Path('Tests').resolve()))
     from RoofSlideView import Reader,laminate,point,setup
 
-    for tick in TICKS:
+    for tick in ((36,) if args.glance else TICKS):
         for state in STATES:
             if args.single and args.single!=f'{state}-{tick}':
                 continue
@@ -62,7 +69,11 @@ def render(args):
             scene.render.resolution_x,scene.render.resolution_y = W,H
             scene.render.resolution_percentage = args.percent
             eye = scene.camera
-            if tick==24:
+            if args.glance:
+                eye.data.lens = 61.
+                eye.location = (2.30,-4.85,2.0)
+                target = Vector((1.33,-.33,1.16))
+            elif tick==24:
                 eye.data.lens = 57.
                 eye.location = (.80,-2.78,1.72)
                 target = Vector((1.65,-.64,1.21))
@@ -80,7 +91,7 @@ def render(args):
                     if tick==24 and obj.location.z>2.5:
                         obj.location.x += 2.8
                     obj.rotation_euler = (Vector((1.16,0.,1.05))-obj.location).to_track_quat('-Z','Y').to_euler()
-            obstacle(args.ridge)
+            obstacle(args.ridge,args.glance)
             reader = Reader(args.data.resolve())
             for k in range(15):
                 reader.place(str(folder.resolve()/f'torp_{k}'),(0.,0.,0.))
@@ -98,27 +109,53 @@ def render(args):
             bpy.ops.render.render(write_still=True)
 
 
+def glance_pitch(folder,state):
+    # Read the exact upright case that HoodSweep::Run selected for export.
+    with (folder.parent/(state+'.csv')).open(newline='') as f:
+        rows = [r for r in csv.DictReader(f)
+                if r['case']=='post' and int(r['side'])==1 and int(r['tilt'])==0
+                and float(r['angle_deg'])==81. and float(r['width_cm'])==4. and float(r['post_cm'])==-9.]
+    if len(rows)!=1:
+        raise ValueError(f'expected one 81 degree upright in {state}.csv')
+    return float(rows[0]['pitch_36'])
+
+
 def sheet(args):
     from PIL import Image,ImageDraw,ImageFont
-    board = Image.new('RGB',(2*W+64,2*H+284),'#0f1720')
+    ticks = (36,) if args.glance else TICKS
+    trim = 16 if args.glance else 0  # keep the top edge of the studio plane out of both crops
+    bottom = 161+len(ticks)*(H+62)-62-trim
+    board = Image.new('RGB',(2*W+64,bottom+61),'#0f1720')
     draw = ImageDraw.Draw(board)
     def label(x,y,s,size,color='#eff6fc',bold=False,anchor='lm'):
         font = ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size)
         draw.text((x,y),s,font=font,fill=color,anchor=anchor)
-    label(24,40,'ВАЗ-2114  /  Узкая стойка шириной 4 см, удар под 45°' if args.ridge else 'ВАЗ-2114  /  Повторный удар у ступенчатого края',35,bold=True)
-    label(24,88,'Скорость 13 м/с    /    Балка 26–44 см    /    Верх стойки 152 см    /    Оранжевым показана проверочная стойка',24,'#bfd0de')
-    for i,tick in enumerate(TICKS):
+    if args.glance:
+        angles = [glance_pitch(args.out,state) for state in STATES]
+        label(24,40,'ВАЗ-2114   /   Скользящий удар капота о стойку',35,bold=True)
+        change = f'{angles[1]-angles[0]:+.2f}°'.replace('.',',')
+        label(board.width-24,40,'Изменение угла    '+change,29,'#82ecc6',True,'rm')
+        label(24,88,'13 м/с    /    Стойка 4 см    /    Удар под 81° к оси машины    /    Шаг 36, через 100 мс после повторного удара',24,'#bfd0de')
+    else:
+        label(24,40,'ВАЗ-2114  /  Узкая стойка шириной 4 см, удар под 45°' if args.ridge else 'ВАЗ-2114  /  Повторный удар у ступенчатого края',35,bold=True)
+        label(24,88,'Скорость 13 м/с    /    Балка 26–44 см    /    Верх стойки 152 см    /    Оранжевым показана проверочная стойка',24,'#bfd0de')
+    for i,tick in enumerate(ticks):
         top = 161+i*(H+62)
         for j,state in enumerate(STATES):
             x = 24+j*(W+16)
             label(x,top-27,('До правки','После правки')[j],24,('#ffbb84','#82ecc6')[j],True)
-            label(x+W,top-27,('Шаг 24   ·   Контакт' if tick==24 else 'Шаг 36   ·   100 мс спустя'),23,anchor='rm')
+            if args.glance:
+                caption = f'Угол капота    {angles[j]:.2f}°'.replace('.',',')
+            else:
+                caption = 'Шаг 24   ·   Контакт' if tick==24 else 'Шаг 36   ·   100 мс спустя'
+            label(x+W,top-27,caption,23,anchor='rm')
             with Image.open(args.out/f'{state}-{tick}.png') as img:
                 if img.size!=(W,H):
                     raise ValueError('expected full-size renders')
-                board.paste(img,(x,top))
-    label(24,2*H+251,'Blender Cycles    /    Панели P35M и ступицы из C++    /    Камеры в парах совпадают    /    Студийный свет    /    Вне UE',22,'#bfd0de')
-    board.save(args.out/('Ridge.jpg' if args.ridge else 'Edge.jpg'),quality=94,subsampling=0)
+                board.paste(img.crop((0,trim,W,H)) if trim else img,(x,top))
+    label(24,bottom+28,'Blender Cycles    /    Панели P35M и ступицы из C++    /    Камеры в парах совпадают    /    Студийный свет    /    Вне UE',22,'#bfd0de')
+    name = 'Glance.jpg' if args.glance else 'Ridge.jpg' if args.ridge else 'Edge.jpg'
+    board.save(args.out/name,quality=94,subsampling=0)
 
 
 if __name__=='__main__':
@@ -126,12 +163,16 @@ if __name__=='__main__':
     cli.add_argument('mode',choices=['render','sheet'])
     cli.add_argument('out',type=Path)
     cli.add_argument('--data',type=Path,default=Path('Content/PosadkaData'))
-    cli.add_argument('--ridge',action='store_true',help='4 cm upright at 45 degrees')
+    scene = cli.add_mutually_exclusive_group()
+    scene.add_argument('--glance',action='store_true',help='4 cm upright at 81 degrees, tick 36 only')
+    scene.add_argument('--ridge',action='store_true',help='4 cm upright at 45 degrees')
     cli.add_argument('--threads',type=int,default=1)
     cli.add_argument('--samples',type=int,default=24)
     cli.add_argument('--percent',type=int,default=100)
     cli.add_argument('--single',choices=[f'{s}-{t}' for s in STATES for t in TICKS])
     args = cli.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None)
+    if args.glance and args.single and not args.single.endswith('-36'):
+        cli.error('--glance only renders tick 36')
     if args.mode=='render':
         render(args)
     else:
