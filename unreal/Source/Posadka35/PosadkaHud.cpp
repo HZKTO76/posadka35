@@ -435,6 +435,7 @@ void APosadkaHud::DrawHUD()
             const float Top=bWarning ? 176.f:145.f;
             if (Mode->Chapters.Book.Page==0 || Mode->Chapters.Book.Page==9) CafeDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==18) BeatDirection(*Mode,Top);
             else if (PosadkaRiver::Page(Mode->Chapters.Book.Page)) RiverDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==13 || Mode->Chapters.Book.Page==14) RowDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==10 || Mode->Chapters.Book.Page==11) BoxDirection(*Mode,Top);
@@ -654,7 +655,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && PosadkaRiver::Page(Mode.Chapters.Book.Page))
+    if (Mode.bChapters && (PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
         {
@@ -672,7 +673,8 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         if (N==15) Stop(PosadkaRiver::Bus,TEXT("Автобус"),true);
         Stop(N==17 ? PosadkaRiver::Landing:PosadkaRiver::Parking,N==17 ? TEXT("Трап"):TEXT("Турцентр"),false);
     }
-    const auto* ChapterId=Mode.bChapters ? Mode.ChapterPoint():nullptr;
+    const bool Hospital=Mode.bChapters && Mode.Chapters.Book.Page==18 && Mode.BeatRide.Taken;
+    const auto* ChapterId=Hospital ? "црб":Mode.bChapters ? Mode.ChapterPoint():nullptr;
     const FString TargetId=ChapterId ? FString(UTF8_TO_TCHAR(ChapterId)) :
         Mode.bStory ? Mode.StoryPoint() : FString{};
     const auto SideStop=PosadkaStory::SideJob::Destination(Mode.Story);

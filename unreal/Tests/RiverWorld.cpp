@@ -3,6 +3,8 @@
 // и свободный проход к дверце на данных города отдельно проверяет RiverRoute.py.
 #include "PosadkaRiver.h"
 #include "PosadkaRiverProps.h"
+#include "PosadkaBeatDrive.h"
+#include "PosadkaGurney.h"
 #include "PosadkaStranded.h"
 #include <cassert>
 #include <cstdio>
@@ -148,7 +150,7 @@ struct UWorld
         // Синтетическая наклонная плоскость под колёсами. Проверяем знаки и масштаб.
         const auto& S=PosadkaRiver::Bus;
         double Z=(A.Z+B.Z)*.5;
-        if (Z<0.)
+        if (Z< -100.)
             Z+=Grade*S.Ahead(A.X*.01,A.Y*.01)+Crossfall*S.Right(A.X*.01,A.Y*.01);
         if (Traces==FailRay && Error==Fault::NaN) Z=std::numeric_limits<double>::quiet_NaN();
         H.ImpactPoint={A.X,A.Y,Z};
@@ -197,6 +199,7 @@ struct APosadkaMode
     APosadkaWalker* Walker=nullptr;
     APlayerController* Driver=&User;
     bool bMap=false,bGarage=false;
+    AActor *ClinicCart=nullptr;
     AActor *StrandedBus=nullptr,*RiverStore=nullptr,*RiverPier=nullptr;
     UProceduralMeshComponent *RiverLamps=nullptr,*StoreDoor=nullptr,*StoreBag=nullptr,*RiverPlank=nullptr;
     struct {PosadkaChapters::Reading Book;} Chapters;
@@ -480,8 +483,46 @@ static void Recovery()
     std::fprintf(stderr,"RiverWorld: %d placement failures, 4 slope rejections, 9 losses, 6 occupied sites, 12 invalid poses\n",Failed);
 }
 
+static void TestWard()
+{
+    const auto& Spot=PosadkaBeat::Cot;
+    for (int Bad=0;Bad<7;++Bad)
+    {
+        APosadkaMode M;
+        M.Drive(18);
+        M.Car->Location=Point(Spot,31.,-28.);
+        if (Bad==1) M.Scene.FailSpawn=1;
+        if (Bad==2) M.Scene.FailMesh=1;
+        if (Bad>=3) {M.Scene.FailRay=Bad-2;M.Scene.Error=Fault::Miss;}
+        M.UpdateRiverWorld();
+        if (Bad)
+        {
+            assert(!M.ClinicCart && !M.Scene.Live());
+            M.UpdateRiverWorld();
+        }
+        CheckActor(M.ClinicCart,Spot,{47,112,53},1);
+        M.Chapters.Book.Page=19;
+        M.Car->Location=Point(Spot,2.8,-28.);
+        M.UpdateRiverWorld();
+        assert(M.ClinicCart && M.Scene.Live()==1);
+        M.Car->Location=Point(Spot,111.,-28.);
+        M.UpdateRiverWorld();
+        assert(!M.ClinicCart && !M.Scene.Live());
+        M.Chapters.Book.Page=18;
+        M.Car->Location=Point(Spot,0.,-28.);
+        M.UpdateRiverWorld();
+        assert(!M.ClinicCart);
+        M.Car->Location=Point(Spot,4.,-28.);
+        M.UpdateRiverWorld();
+        assert(M.ClinicCart);
+        Clear(M);
+    }
+    std::fprintf(stderr,"Clinic: 7 arrivals with retry, occupied site, linger and cleanup OK\n");
+}
+
 int main()
 {
+    TestWard();
     Recovery();
     FootChecks();
     std::puts("hz,bus_pick,rescue,flashes,max_angle_deg,probes,spawns,meshes");

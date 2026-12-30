@@ -37,6 +37,7 @@
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
 #include "PosadkaRiver.h"
+#include "PosadkaBeatDrive.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaSoundcheck.h"
 #include "PosadkaVerse.h"
@@ -191,6 +192,10 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaBeat::Drive BeatRide;
+    bool TickBeatDrive(float Dt);
+    void BeatSound(bool bReply);
+    UPROPERTY(Transient) AActor* ClinicCart=nullptr;
     bool TickRiver(float Dt);
     void RiverSound(PosadkaRiver::Cue Sound);
     void UpdateRiverWorld();
@@ -347,6 +352,9 @@ private:
     PosadkaStory::PhoneTake PhoneTake;
     bool bPhoneInsert=false;
     void TickPassenger(float Dt);
+    void TickBeatRider(float Dt);
+    double RiderClock=0.;
+    bool bBeatRider=false;
     void HidePassenger();
     FVector StationEye(const FTransform& Cabin) const;
     PosadkaStory::NumberView StationPlate() const;

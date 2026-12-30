@@ -1679,7 +1679,8 @@ void APosadkaMode::Tick(float DeltaSeconds)
         RestoreLead();
         if (bLeadPending) return;
     }
-    if (bChapters && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier))
+    if (bChapters && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier ||
+                       Chapters.Book.Page==18 || ClinicCart))
         UpdateRiverWorld();
     if (bChapters && (Chapters.Book.Page==10 || BoxSite)) UpdateBoxSite();
     if (bChapters && (Chapters.Book.Page==5 || LostCar || DitchAudio)) UpdateDitchWorld(DeltaSeconds);
@@ -1710,6 +1711,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         // Передача ключей и остановка тика для диалога завершают дорожную реакцию.
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
+        if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
@@ -1726,6 +1728,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
     if (!Walker && !bBrake && Press(EKeys::G)) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
+    if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;
     if (bGarage)
     {
@@ -1786,6 +1789,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
                 ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (Walker && PhoneTake.Active) HidePassenger();
+    if (Walker && bBeatRider) TickBeatRider(0.f);
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
     {
         ManualBeams=!Headlights[0]->IsVisible();
