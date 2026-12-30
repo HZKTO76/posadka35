@@ -34,6 +34,7 @@
 #include "PosadkaFirstTake.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaFinaleAudio.h"
+#include "PosadkaRescue.h"
 #include "PosadkaPhoneTake.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProof.h"
@@ -46,6 +47,7 @@
 class SWidget;
 struct FStreamableHandle;
 struct FPosadkaShotRun;
+struct FPosadkaRescueStage;
 class ACameraActor;
 class UTextureRenderTarget2D;
 class APosadkaShower;
@@ -202,6 +204,13 @@ private:
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;
     void StoryLight(bool bDriverShot,bool bRight=false);
     void EndStoryShot();
+    PosadkaStory::Rescue::Signal MixerSignal;
+    TSharedPtr<FPosadkaRescueStage> RescueStage;
+    UPROPERTY(Transient) AActor* RescueRoom=nullptr;
+    AActor* CreateRescueRoom();
+    bool LostRescueView() const;
+    bool ShowRescue();
+    void StopRescue();
     UPROPERTY(Transient) UAudioComponent* FinaleSound=nullptr;
     UPROPERTY(Transient) USoundWaveProcedural* FinaleWave=nullptr;
     PosadkaSound::FinaleTrack FinaleMix;

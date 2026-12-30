@@ -1,5 +1,6 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "PosadkaRescueSet.h"
 #include "PosadkaNorthMap.h"
 #include "PosadkaForest.h"
 #include "PosadkaForestRange.h"
@@ -1489,6 +1490,15 @@ void APosadkaMode::SyncStyle()
     bAppliedStickers = HasStickers;
 }
 
+// Отдельная выгородка, без коллизий и переноса машины со сходки.
+AActor* APosadkaMode::CreateRescueRoom()
+{
+    auto* Group=MakeGroup(GetWorld(),Bay+FVector(0,0,-4500.));
+    if (Group)
+        for (const auto& Fixture:PosadkaStory::Rescue::Lamps) BayLight(Group,Fixture);
+    return Group;
+}
+
 AActor* APosadkaMode::CreateBay(FString& Reason)
 {
     AActor* Group=MakeGroup(GetWorld(),Bay);
@@ -1797,6 +1807,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
 void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
+    StopRescue();
     StopFinaleAudio();
     GarageAudio(-1);
     if (IsValid(PassAudio)) PassAudio->Silence();

@@ -119,12 +119,13 @@ void APosadkaMode::StoryLight(bool bDriverShot,bool bRight)
 
 void APosadkaMode::EndStoryShot()
 {
+    StopRescue();
     StopFinaleAudio();
     if (!bStoryDriving) return;
     StoryLight(false);
     bStoryDriving=false;
     Car->SetActorTickEnabled(true);
-    Driver->SetViewTarget(Car);
+    if (Driver->GetViewTarget()==StoryCamera) Driver->SetViewTarget(Car);
 }
 
 bool APosadkaMode::InMemory() const
@@ -192,7 +193,7 @@ bool APosadkaMode::TickStory(float Dt)
     const bool bDebut=Debut.Open();
     const bool bEncore=Remix.Open();
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool bReset=Press(EKeys::PageDown) || (!bDebut && !bEncore && !bComparing && !bInspecting && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
+    const bool bReset=LostRescueView() || Press(EKeys::PageDown) || (!bDebut && !bEncore && !bComparing && !bInspecting && !IsValid(Kros) && Press(EKeys::R)) || Press(EKeys::F6) ||
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
@@ -463,6 +464,8 @@ bool APosadkaMode::TickStory(float Dt)
     }
     FinaleAudio();
     Car->Pilot->Drive(Dt,float(Car->Drive.Steer/.62));
+    MixerSignal.Tick(Story,Press(EKeys::E));
+    if (ShowRescue()) return true;
     const double Clock=Dispute.Open() ? Dispute.Time : Story.Time;
     const int Cut=PosadkaStory::Cut(Clock);
     const auto Line=Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied);

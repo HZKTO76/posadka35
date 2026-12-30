@@ -808,7 +808,14 @@ void APosadkaHud::DrawStory(const APosadkaMode& Mode,float W,float H)
         if (Fade>0.f) Box(0,0,W,H,FLinearColor(0.f,0.f,0.f,Fade));
         if (Band<84.f) Box(Middle-496,H-84,992,84,Panel);
         Label(UTF8_TO_TCHAR(Plan.Speaker),Middle,H-63,18,Cyan,560,true);
-        Label(UTF8_TO_TCHAR(Mode.Debut.Playback(C,Plan.Words)),Middle,H-31,24,White,960,true);
+        const auto* DialogueText=Mode.MixerSignal.Reply(C,Mode.Debut.Playback(C,Plan.Words));
+        Label(UTF8_TO_TCHAR(DialogueText),Middle,H-31,24,White,960,true);
+        if (const auto* Action=Mode.MixerSignal.Prompt(C))
+        {
+            const float Y=Mode.StoryWarning.IsEmpty() ? 34.f:80.f;
+            Box(Middle-215,Y-18,430,36,Panel);
+            Label(UTF8_TO_TCHAR(Action),Middle,Y,19,Mode.MixerSignal.Called ? Cyan:Amber,410,true);
+        }
         const float Right=Middle+FMath::Min(W,2.39f*H)*.5f;
         Box(Right-235,18,210,32,Panel);
         Label(TEXT("Backspace    Пропустить"),Right-130,34,16,Grey,198,true);

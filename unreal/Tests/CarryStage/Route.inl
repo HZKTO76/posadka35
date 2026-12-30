@@ -84,6 +84,9 @@ struct APosadkaMode
     }
     void RecordLead(){if(!bStoryRehearsal)assert(SaveStory());}
     void StoryLight(bool){}
+    AActor* StoryCamera=nullptr;
+    bool LostRescueView() const{return false;}
+    void StopRescue(){}
     void StopFinaleAudio(){}
     // The cutscene host is simulated here. Timing, key edges and the
     // transition into the first driving scene come straight from TickStory.
@@ -889,6 +892,7 @@ static void testRoute()
         auto& story=game.Story;
         world={};loads=0;
         fail=path==NoCast?Fault::Seated:path==NoRoom?Fault::Obstruction:Fault::None;
+        game.StoryCamera=&shot;
         pc.target=&shot;pc.pawn=game.Car;pc.held=path==Replay;
         game.bStoryDriving=true;game.Car->tick=false;pc.hud.bShowHUD=false;
         story.Lead=lead;story.Place=Stop::Shop;story.Mode=Phase::Choice;story.Time=12.;
