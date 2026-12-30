@@ -35,6 +35,9 @@ UProceduralMeshComponent* StageMesh(AActor* Room)
 struct FPosadkaRescueStage
 {
     PosadkaRig::Model Model;
+    PosadkaRig::Section Beard;
+    PosadkaRig::Streams Whiskers;
+    PosadkaStory::Rescue::Expression PreviousFace{};
     PosadkaRig::Streams Dynamic[PosadkaRig::Glasses];
     TWeakObjectPtr<UProceduralMeshComponent> Body,Hair,Console;
     TWeakObjectPtr<ACameraActor> Camera;
@@ -61,6 +64,8 @@ struct FPosadkaRescueStage
             if (I==PosadkaRig::Hair)
             {
                 Hair->SetMaterial(0,Mat);
+                Hair->SetMaterial(1,Mat);
+                Beard=PosadkaStory::Rescue::SplitBeard(Model.Parts[I]);
                 PosadkaRig::Streams Fixed;
                 Fixed.Send(Hair.Get(),0,Model.Parts[I],nullptr,0,true);
             }
@@ -93,18 +98,23 @@ struct FPosadkaRescueStage
     {
         using namespace PosadkaStory::Rescue;
         float Bones[27*12]{};
-        const float Shut=Pose(Model,Bones,Seconds,bCalled),Open=Speech(Seconds,bCalled);
+        const float Shut=Pose(Model,Bones,Seconds,bCalled);
+        const auto Reaction=Expression::At(Seconds,bCalled);
+        PosadkaRig::Transform Head;
+        FMemory::Memcpy(Head.M,Bones+4*12,sizeof(Head.M));
         for (int32 I=0;I<PosadkaRig::Glasses;++I)
         {
             if (I==PosadkaRig::Hair) continue;
             if (I==PosadkaRig::Face || I==PosadkaRig::Teeth)
                 Dynamic[I].SendShaped(Body.Get(),I,Model.Parts[I],Bones,Shut,bCreate,
-                    [Open](const auto& V,auto& P){ Speak(V,P,Open); });
+                    [&](const auto& V,auto& P){ Reaction.Apply(V,P,I==PosadkaRig::Face,Head); });
             else Dynamic[I].Send(Body.Get(),I,Model.Parts[I],Bones,Shut,bCreate);
         }
-        // Волосы привязаны к одной кости. Не отправляем все 155 тыс. вершин повторно.
-        PosadkaRig::Transform Head;
-        FMemory::Memcpy(Head.M,Bones+4*12,sizeof(Head.M));
+        // Верхние пряди остаются жёсткими, при изменении рта обновляется только борода.
+        if (!Beard.Rest.empty() && (bCreate || PreviousFace.Open!=Reaction.Open || PreviousFace.Relief!=Reaction.Relief))
+            Whiskers.SendShaped(Hair.Get(),1,Beard,nullptr,0,bCreate,
+                [&](const auto& V,auto& P){P.Z+=Reaction.Lift(V,false);});
+        PreviousFace=Reaction;
         const auto Rotation=FRotationMatrix::MakeFromXZ(StagePoint(Head.Rotate({0,0,1}).UE()),
                                                        StagePoint(Head.Rotate({0,1,0}).UE()));
         Hair->SetRelativeLocationAndRotation(StagePoint(Head.Point({}).UE(100)),Rotation.ToQuat());

@@ -41,13 +41,17 @@ int main(int argc,char** argv)
     Out.exceptions(std::ios::failbit|std::ios::badbit);
     Out.write("WALK",4);
     float Bones[27*12]{};
-    const float Blink=Pose(Rig,Bones,T,Called),Open=Speech(T,Called);
+    const float Blink=Pose(Rig,Bones,T,Called);
+    const auto Reaction=Expression::At(T,Called);
+    PosadkaRig::Transform Head;
+    std::memcpy(Head.M,Bones+4*12,sizeof(Head.M));
     for (int I=0;I<PosadkaRig::LayerCount;++I)
     {
         const auto& Part=Rig.Parts[I];
         PosadkaRig::Skin(Part,Bones,Blink,[&](size_t K,Vec P,Vec N,Vec)
         {
-            if (I==PosadkaRig::Face || I==PosadkaRig::Teeth) Speak(Part.Rest[K],P,Open);
+            if (I==PosadkaRig::Face || I==PosadkaRig::Teeth || I==PosadkaRig::Hair)
+                Reaction.Apply(Part.Rest[K],P,I==PosadkaRig::Face,Head);
             if (!P.Valid(255.f) || std::abs(N.Size2()-1.f)>1.e-4f) throw std::runtime_error("skin");
             Out.write(reinterpret_cast<const char*>(&P),sizeof(P));
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));

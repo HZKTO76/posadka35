@@ -107,12 +107,12 @@ void Sweep(int Hz,bool Called,const PosadkaRig::Model& Rig)
         for (const auto& Eye:Rig.Centers) Check(Head.Point(Eye).UE(100));
         Check(Head.Point({0,1.58f,.159f}).UE(100));
         const auto& Face=Rig.Parts[PosadkaRig::Face];
-        const auto Open=Speech(T,Called);
+        const auto Reaction=Expression::At(T,Called);
         PosadkaRig::Skin(Face,Bones,Blink,[&](size_t J,Vec P,Vec,Vec)
         {
             const auto& V=Face.Rest[J];
             if (V.P.Y<1.55f || V.P.Y>1.68f || V.P.Z<.13f || std::abs(V.P.X)>.052f) return;
-            Speak(V,P,Open);
+            Reaction.Apply(V,P,true,Head);
             Check(P);
         });
     }

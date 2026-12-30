@@ -237,7 +237,7 @@ int main(int argc,char** argv)
         assert((F==Fault::Room || !M.Room.Alive) && C.Encode()==Save);
     }
     Fail=Fault::None;
-    std::puts("signalled,reads,cuts,body_updates,hair_uploads,desk_updates");
+    std::puts("signalled,reads,cuts,body_updates,hair_sections,beard_updates,desk_updates");
     for (bool Call:{false,true})
     {
         assert(C.Decode(Save.data(),Save.size()) && !C.Advance(.01,{.Press=true}));
@@ -246,7 +246,7 @@ int main(int argc,char** argv)
         assert(!Show(8.) && !Show(9.,Call) && IsValid(M.RescueRoom) && M.Player.View==M.StoryCamera);
         assert(Desk.Visible && Wings.Visible && M.MixerSignal.Called==Call);
         const auto& Body=M.Room.Cast[0]; const auto& Hair=M.Room.Cast[1];
-        assert(Body.Creates==5 && Hair.Creates==1 && Hair.Updates==0);
+        assert(Body.Creates==5 && Hair.Creates==2 && Hair.Updates==0);
         assert((Desk.At-StagePoint(Rescue::Fader)).Size()<.001);
         const float StartX=Desk.Lever.Vertices.front().Position[0];
         int Frames=0;
@@ -257,15 +257,16 @@ int main(int argc,char** argv)
             assert(M.Player.Cuts==Initial+Lens.Cut+1 && std::abs(Device.Fov-Lens.Fov)<.001);
             assert((Device.At-M.Room.GetActorLocation()-StagePoint(Lens.Eye)).Size()<.001);
             assert(Device.PostProcessSettings.DepthOfFieldFocalDistance>10 && !Device.bConstrainAspectRatio);
-            assert(Body.Updates==5*++Frames && Hair.Updates==0 && Hair.At.Size()>1);
+            assert(Body.Updates==5*++Frames && Hair.Updates<=Frames && Hair.At.Size()>1);
             const auto& Lever=Desk.Lever.Vertices.front();
             assert(std::abs(Lever.Position[0]-StartX+6*Rescue::Slide(T))<.001);
         }
+        assert(Hair.Updates>=3);
         assert(!Show(16.) && M.Player.View==M.StoryCamera && !Device.Alive && !M.Room.Alive);
         assert(!M.RescueStage && !M.MixerSignal.Called && M.Player.Cuts==Initial+4);
         assert(Reads==Before+1 && C.Encode()==Save && Desk.Updates==2);
-        std::printf("%d,%d,%d,%d,%d,%d\n",int(Call),Reads-Before,M.Player.Cuts-Initial,
-                    Body.Updates,Hair.Creates,Desk.Updates);
+        std::printf("%d,%d,%d,%d,%d,%d,%d\n",int(Call),Reads-Before,M.Player.Cuts-Initial,
+                    Body.Updates,Hair.Creates,Hair.Updates,Desk.Updates);
     }
     assert(Show(13.));
     AActor External;

@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaRescue.h"
 #include "PosadkaKasperBlink.h"
+#include "PosadkaSplitHair.h"
 
 namespace PosadkaStory::Rescue
 {
@@ -87,7 +88,8 @@ inline float Pose(const PosadkaRig::Model& Rig,float* Bones,double T,bool Called
         Motion Eye{P,Head.Apply(P),Head.Rotate(Local.X),Head.Rotate(Local.Y),Head.Rotate(Local.Z)};
         Eye.Write(Bones,25+I);
     }
-    return PosadkaKasper::Blink(float(T-11.)); // моргнул перед ответом
+    const float Shut=PosadkaKasper::Blink(float(T-11.));
+    return Shut+(1-Shut)*(.12f*Look+.08f*Nod);
 }
 
 // Реплика без голоса. Открытие челюсти и губ по слогам, в локальном
@@ -105,12 +107,37 @@ inline float Speech(double T,bool Called)
         for (double S:{12.46,12.68,12.98,13.23,13.44,13.81,14.02,14.29,14.56,14.97,15.24,15.52}) Beat(S);
     return Open;
 }
-inline void Speak(const PosadkaRig::Vertex& V,Vec& P,float Open)
+// Смещения в сантиметрах местной оси головы. Борода и щетина следуют
+// подбородку, но ориентированный по нормали разрез нужен только коже губ.
+struct Expression
 {
-    const Vec Local=V.P.UE(100);
-    if (Local.Z<153 || Local.Z>162 || Local.X<10) return;
-    const float M=Ease(Local.X,10,13)*Ease(Local.Z,153,156)*(1-Ease(Local.Z,159.84,160.68))*
-                  (1-Ease(std::abs(Local.Y),2.1,5.7));
-    P.Z-=.54f*M*Open;
+    float Open,Relief;
+    static Expression At(double T,bool Called)
+    {
+        const float Find=Ease(T,12.,12.29)-Ease(T,13.28,13.74);
+        const float Reply=Ease(T,13.98,14.49)-Ease(T,15.31,15.96);
+        return {Speech(T,Called),(Called ? .11f:.065f)*Reply-.07f*Find};
+    }
+    float Lift(const PosadkaRig::Vertex& V,bool Skin) const
+    {
+        const Vec P=V.P*100.f;
+        const float X=std::abs(P.X);
+        if (P.Y<152 || P.Y>163 || P.Z<10 || X>5.7f) return 0;
+        const float Cheek=Ease(X,1.1,2.52)*(1-Ease(X,2.52,4.85))*
+            Ease(P.Y,158.1,160.2)*(1-Ease(P.Y,160.2,163))*Ease(P.Z,13.,15.);
+        const float Edge=Skin ? V.N.Y*.08f*Ease(P.Z,14.9,15.93):0.f;
+        const float Jaw=Ease(P.Z,10,13)*Ease(P.Y,152,155)*(1-Ease(P.Y-Edge,160.04,160.36))*
+                        (1-Ease(X,1.14,4.86));
+        return Relief*Cheek-.47f*Jaw*Open;
+    }
+    void Apply(const PosadkaRig::Vertex& V,Vec& P,bool Skin,const PosadkaRig::Transform& Head) const
+    {
+        const float Y=Lift(V,Skin);
+        if (Y!=0) P=P+Head.Rotate({0,Y,0}).UE();
+    }
+};
+inline PosadkaRig::Section SplitBeard(PosadkaRig::Section& Hair)
+{
+    return PosadkaFace::SplitHair(Hair,[](const auto& V){return Expression{1,-1}.Lift(V,false)!=0;});
 }
 }
