@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaProofSound.h"
 #include "PosadkaAppraisalSound.h"
 #include "PosadkaMarketSound.h"
 #include "PosadkaWarmSound.h"
@@ -129,8 +130,11 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> ProofNotice;
     TWeakObjectPtr<UAudioComponent> AppraisalNotice;
+    void ProofSound(PosadkaProof::Event);
     void AppraisalSound(PosadkaAppraisal::Event);
+    void StopProofSound();
     void StopAppraisalSound();
     TWeakObjectPtr<UAudioComponent> MarketNotice;
     void MarketSound(PosadkaMarket::Event);
@@ -236,6 +240,24 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckProofAudio()
+{
+    namespace A=PosadkaProof;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.ProofSound(A::Event::Hall);M.Mode=0;
+    UGameplayStatics::Paused=true;M.ProofSound(A::Event::Lock);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.ProofNotice.IsValid());
+    for (int I=0;I<=int(A::Event::Close);++I)
+    {
+        M.ProofSound(A::Event(I));
+        assert(M.ProofNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==A::Foley::Sound(A::Event(I)));
+    }
+    M.StopProofSound();M.StopProofSound();
+    assert(!M.ProofNotice.IsValid() && !Device.Playing && Device.Starts==Before+11);
+}
 
 void CheckAppraisalAudio()
 {
@@ -1062,6 +1084,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckProofAudio();
     CheckAppraisalAudio();
     CheckMarketAudio();
     CheckWarmAudio();

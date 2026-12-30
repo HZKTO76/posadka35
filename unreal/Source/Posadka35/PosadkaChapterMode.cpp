@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !AppraisalOrder.Load(ChapterDisk,Chapters.Book,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !ProofOrder.Load(ChapterDisk,Chapters.Book,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -60,7 +60,8 @@ void APosadkaMode::SaveChapters()
     const auto Previous=Evac.Save(Chapters.Book,Fair.Save(Chapters.Book,Motel.Trip.Save(Chapters.Book,WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
         BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)))))));
     const auto Station=WarmOrder.Save(Chapters.Book,SpotOrder.Save(Chapters.Book,Delivery.Save(Chapters.Book,ReturnRide.Save(Chapters.Book,Previous))));
-    const auto State=AppraisalOrder.Save(Chapters.Book,MarketOrder.Save(Chapters.Book,Station));
+    const auto Shop=AppraisalOrder.Save(Chapters.Book,MarketOrder.Save(Chapters.Book,Station));
+    const auto State=ProofOrder.Save(Chapters.Book,Shop);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -98,6 +99,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Proof.Active() || (Page==40 && !Chapters.Open))
+    {
+        if (TickProofDeck(Dt)) return true;
+        if (ProofOrder.Active()) return false;
+    }
     if (Motel.Appraisal.Active() || (Page==39 && !Chapters.Open))
     {
         if (TickAppraisal(Dt)) return true;
@@ -312,6 +318,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==40 || Chapters.Book.Page==40) {ProofOrder={};bProofMissing=false;StopProofSound();}
         if (Before==39 || Chapters.Book.Page==39) {AppraisalOrder={};bAppraisalMissing=false;StopAppraisalSound();}
         if (Before==38 || Chapters.Book.Page==38) {MarketOrder={};bMarketMissing=false;StopMarketSound();}
         if (Before==37 || Chapters.Book.Page==37) {WarmOrder={};bWarmMissing=false;StopWarmSound();}

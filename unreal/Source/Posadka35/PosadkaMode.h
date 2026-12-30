@@ -215,11 +215,17 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaProof::Order ProofOrder;
+    bool bProofMissing=false;
+    bool TickProofDeck(float Dt);
+    void ProofSound(PosadkaProof::Event Cue);
+    void StopProofSound();
     PosadkaAppraisal::Order AppraisalOrder;
     bool bAppraisalMissing=false;
     bool TickAppraisal(float Dt);
     void AppraisalSound(PosadkaAppraisal::Event Cue);
     void StopAppraisalSound();
+    TWeakObjectPtr<UAudioComponent> ProofNotice;
     TWeakObjectPtr<UAudioComponent> AppraisalNotice;
     PosadkaMarket::Order MarketOrder;
     bool bMarketMissing=false;

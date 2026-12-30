@@ -1,4 +1,4 @@
-"""№23–24, 28–30, 33–34, 36–37. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24, 28–30, 33–34, 36–40. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -33,11 +33,15 @@ def frame(args, t, output, cache=None):
 
     spot = getattr(args, "spot", None)
 
+    proof = getattr(args, "proof", None)
     appraisal = getattr(args, "appraisal", None)
     market = getattr(args, "market", None)
     warm = getattr(args, "warm", None)
 
     def get(s):
+        if proof:
+            return subprocess.check_output([out/'ProofExport', args.data, args.utug,
+                                            out, str(proof), str(s)], text=True)
         if appraisal:
             return subprocess.check_output([out/'AppraisalExport', args.data, args.utug,
                                             out, str(appraisal), str(s)], text=True)
@@ -62,7 +66,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -71,7 +75,9 @@ def frame(args, t, output, cache=None):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if getattr(args, "home", None):
         names = ['home', 'loan', 'own']
-    if appraisal:
+    if proof:
+        names = [f'proof{i}' for i in range(14)]
+    elif appraisal:
         names = [f'appraisal{i}' for i in range(11)]
     elif market:
         names = [f'market{i}' for i in range(6)]
@@ -173,6 +179,7 @@ if __name__ == '__main__':
     mode = cli.add_mutually_exclusive_group()
     cli.add_argument('--partner', action='store_true')
     cli.add_argument('--cast', type=Path)
+    mode.add_argument('--proof', type=int, choices=[1, 2, 3, 4])
     mode.add_argument('--appraisal', type=int, choices=[1, 2, 3, 4])
     mode.add_argument('--market', type=int, choices=[1, 2, 3])
     mode.add_argument('--warm', type=int, choices=[1, 2, 3])
@@ -201,8 +208,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:
