@@ -539,7 +539,7 @@ struct Panel
     {
         if (!Axis.Mode) return (Id==3 || Id==4) ? Lamp:Axis;
         Pose R=Swing(Id,Mask());
-        if (Id>=8) R.Origin=R.Origin+SeatShift;
+        if (!Id || Id>=8) R.Origin=R.Origin+SeatShift;
         // У короткого передка нижняя полка щита уходит под мотор.
         // Петли опираются на верхнюю полку. Компенсируем оседание
         // нижних узлов один раз за позу, вне повторной смены оси.
@@ -844,25 +844,54 @@ private:
     struct LeafFrame
     {
         unsigned Clear=0;
-        bool Ready=false;
+        bool Ready=false,Raised=false,Sampled=false;
+        std::vector<Vec> HoodSkin;
         PosadkaDamage::Field Projector;
         std::vector<Vec> Points;
         PosadkaDamage::Point Pads[4][2]{};
     } LastSeat;
-    void Remember(const PosadkaSoft::Body& Shell)
+    bool PrepareSeat(const PosadkaSoft::Body& Shell)
+    {
+        if (LastSeat.Ready) return true;
+        if (!LastSeat.Projector.InitSites(Shell.Rest())) return false;
+        LastSeat.Projector.CopyScratches(Wear);
+        LastSeat.Ready=true;
+        return true;
+    }
+    // После промаха новый ход щита передка переносит лист целиком.
+    // Отсчёт от сохранённой формы оставляет исходную посадку рычагов.
+    void FollowHinges(const PosadkaSoft::Body& Shell)
+    {
+        auto& Lid=Parts[0];
+        Point Sites[2],Body[2];
+        for (int J=0;J<2;++J)
+        {
+            const auto V=Lid.Joint[J+1].At;
+            Sites[J]={100.*V.Z,-100.*V.X,100.*V.Y};
+        }
+        if (!LastSeat.Projector.SampleStruts(Shell.Positions(),Sites,Body)) return;
+        const auto& Saved=Free[0].Source->Read();
+        int Pins=0;
+        Vec Shift{};
+        for (int J=0;J<2;++J)
+        {
+            if (Lid.Joint[J+1].Broken) continue;
+            const auto D=Body[J]-Saved.At(Sites[J]);
+            Shift=Shift+Vec{-D.Y,D.Z,D.X};
+            ++Pins;
+        }
+        if (Pins) Lid.SeatShift=Shift*(.01/Pins);
+    }
+    void Remember(const PosadkaSoft::Body& Shell,const Scene* World)
     {
         LastSeat.Clear=0;
+        LastSeat.Raised=false;
         for (int I=8;I<Count;++I)
         {
             auto& Part=Parts[I];
             if (Part.Axis.Mode!=1 || !Part.Joint[0].Broken) continue;
             auto& Field=LastSeat.Projector;
-            if (!LastSeat.Ready)
-            {
-                if (!Field.InitSites(Shell.Rest())) return;
-                Field.CopyScratches(Wear);
-                LastSeat.Ready=true;
-            }
+            if (!PrepareSeat(Shell)) return;
             const auto R=Part.Swing(I,Part.Mask());
             // Крышка вращается вокруг закреплённой поперечной оси
             // у стекла или крыши. Боковые двери следуют за стойкой.
@@ -899,8 +928,50 @@ private:
             // Язычок вышел за толщину листа с отбортовкой.
             if (Travel.Squared()>.15*.15) LastSeat.Clear|=1u<<I;
         }
-        if (!LastSeat.Clear) return;
-        LastSeat.Points=Shell.Positions();
+        const auto& Lid=Parts[0];
+        if (Lid.Axis.Mode==1 && Lid.Joint[0].Broken)
+        {
+            if (Free[0].Source) FollowHinges(Shell);
+            const auto R=Lid.Local(0);
+            const auto Latch=Lid.Joint[0].At;
+            if ((R.Origin+R.Apply(Latch)-Latch).Y>.15)
+            {
+                if (World && !LastSeat.Sampled)
+                {
+                    LastSeat.HoodSkin=World->Skin(0);
+                    LastSeat.Sampled=true;
+                }
+                LastSeat.Raised=!LastSeat.HoodSkin.empty() && PrepareSeat(Shell);
+            }
+        }
+        if (LastSeat.Clear || (LastSeat.Raised && !Free[0].Source)) LastSeat.Points=Shell.Positions();
+    }
+    // Верх ограниченной преграды ниже всего поднятого листа. Проверяем
+    // форму до нового удара, включая прежние вмятины, перекос и ход петель.
+    // Без выборки из пакета уверенно исключить контакт нельзя.
+    bool BelowHood(double Top)
+    {
+        if (!LastSeat.Raised || Parts[0].Axis.Mode!=1) return false;
+        auto Saved=Free[0].Source;
+        if (!Saved)
+        {
+            Saved=std::make_shared<Snapshot>();
+            if (!Saved->Image.CaptureSites(LastSeat.Projector,LastSeat.Points)) return false;
+        }
+        PosadkaDamage::Field Skin;
+        if (!BuildHood(Saved->Read(),Skin)) return false;
+        const auto R=Parts[0].Local(0);
+        for (const auto V:LastSeat.HoodSkin)
+        {
+            const auto D=Skin.At({100.*V.Z,-100.*V.X,100.*V.Y});
+            const Vec P=R.Origin+R.Apply(V+Vec{-D.Y,D.Z,D.X}*.01);
+            // Запас больше диагонали ячейки SampleSkin (22 мм) с округлением.
+            if (!(P.Y>Top+.05)) return false;
+        }
+        // Передок больше не давит на лист через воздух. Усилия от рамы
+        // по-прежнему передаются через живые петли в Mount::Step.
+        Free[0].Source=Saved;
+        return true;
     }
     void Isolate(unsigned Mask)
     {
@@ -1244,12 +1315,14 @@ public:
     {
         if (Model<0 || Model>=int(std::size(Shapes)) || Speed<=1.7 ||
             !std::isfinite(HalfHeight) || HalfHeight<0.) return;
+        const bool Below=HalfHeight>0. && BelowHood(At.Y+HalfHeight);
         Isolate(LastSeat.Clear);
         Wear.Scratch(At,Inward,Slip,Speed,Radius);
         if (LastSeat.Ready) LastSeat.Projector.CopyScratches(Wear);
         for(int I=0;I<Count;++I)
         {
             if ((Model==7 || Model==8 || Model==13) && (I==10 || I==11)) continue;
+            if (!I && Below) continue;
             if (I<8) Parts[I].Hit(Model,I,At,Inward,std::min(Speed,40.),Radius);
             else if (Parts[I].Axis.Mode<2 &&
                      Parts[I].HitClosure(Model,I,At,Inward,std::min(Speed,40.),Radius,HalfHeight))
@@ -1358,7 +1431,7 @@ public:
             if (World) Interact(Shell,F,StepTime,!World->Flat(),CheckRest && !K);
             Observe(K,N);
         }
-        Remember(Shell);
+        Remember(Shell,World);
         for (int I=0;I<Count;++I)
         {
             auto& Part=Parts[I];
