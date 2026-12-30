@@ -6,7 +6,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 {
     sed -n '/^bool APosadkaMode::ChapterRole() const/,/^}/p' "$src/PosadkaChapterMode.cpp"
-    sed '/^#include/d' "$src/PosadkaChapterHud.cpp" "$src/PosadkaCafeHud.cpp" "$src/PosadkaDebtHud.cpp" "$src/PosadkaFreightHud.cpp" "$src/PosadkaDitchHud.cpp" "$src/PosadkaGateHud.cpp" "$src/PosadkaBoxHud.cpp" "$src/PosadkaRowHud.cpp" "$src/PosadkaRiverHud.cpp" "$src/PosadkaBeatHud.cpp" "$src/PosadkaSmokeHud.cpp" "$src/PosadkaWardHud.cpp" "$src/PosadkaWestHud.cpp" "$src/PosadkaStarletHud.cpp"
+    sed '/^#include/d' "$src/PosadkaChapterHud.cpp" "$src/PosadkaCafeHud.cpp" "$src/PosadkaDebtHud.cpp" "$src/PosadkaFreightHud.cpp" "$src/PosadkaDitchHud.cpp" "$src/PosadkaGateHud.cpp" "$src/PosadkaBoxHud.cpp" "$src/PosadkaRowHud.cpp" "$src/PosadkaRiverHud.cpp" "$src/PosadkaBeatHud.cpp" "$src/PosadkaSmokeHud.cpp" "$src/PosadkaWardHud.cpp" "$src/PosadkaWestHud.cpp" "$src/PosadkaStarletHud.cpp" "$src/PosadkaStepsHud.cpp"
 } > "$out/ChapterHud.inl"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
