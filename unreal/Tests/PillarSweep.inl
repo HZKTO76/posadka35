@@ -22,7 +22,8 @@ struct APosadkaMode
 };
 struct FPrimitive
 {
-    unsigned GetUniqueID()const{return 123;}
+    unsigned Number=123;
+    unsigned GetUniqueID()const{return Number;}
     FMaterial* GetMaterialFromCollisionFaceIndex(int,int&){return nullptr;}
 };
 struct FHitResult
@@ -37,7 +38,7 @@ struct FHitResult
 };
 struct World
 {
-    mutable FPrimitive Surface,Nearby;
+    mutable FPrimitive Surface,Nearby{124};
     mutable int Rays=0,Boxes=0;
     FVector Point,Face,Up;
     double Low=0.,High=0.,Origin=0.;

@@ -18,6 +18,28 @@ def fixture(tyres=False, hood=False):
         checks = Path(__file__).with_name("BandSweep.inl").read_text(encoding="utf-8")
     if hood:
         checks = Path(__file__).with_name("HoodSweep.inl").read_text(encoding="utf-8")
+        # Run the actual static surface adapter against the analytic World.
+        world = (ROOT/"PosadkaDebrisWorld.h").read_text(encoding="utf-8")
+        start = world.find("    bool TraceHood(")
+        if start>=0:
+            method_body = world[start:world.index("\n    }",start)+6]
+            scene += """
+struct SurfaceProbe : PosadkaPanels::Scene
+{
+    using Vec=PosadkaSoft::Vec;
+    using Plane=PosadkaPanels::Plane;
+    const ::World* World=nullptr;
+    const void* Owner=nullptr;
+    bool Trace(Vec,Vec,Plane&) const override {return false;}
+""" + method_body + "\n};\n"
+        else:
+            scene += """
+struct SurfaceProbe
+{
+    const ::World* World=nullptr;
+    bool TraceHood(PosadkaSoft::Vec,PosadkaSoft::Vec,unsigned,PosadkaPanels::Plane&) const {return false;}
+};
+"""
     setup = source().split("using namespace PosadkaPanels;\n    static PosadkaPanels::Pose Basis")[0]
     material = setup[setup.index("struct FMaterial\n"):setup.index("struct FPrimitive")]
     setup = setup[:setup.index("struct FCollisionQueryParams")] + material + scene + setup[setup.index("struct APosadkaCar"):]
@@ -39,14 +61,15 @@ if __name__ == "__main__":
     group.add_argument("--tyres", action="store_true")
     group.add_argument("--hood", type=Path, help="Path to the torp coachwork export")
     poses = parser.add_mutually_exclusive_group()
+    poses.add_argument("--slide", action="store_true", help="Sustained contact against a finite raised post")
     poses.add_argument("--retry", action="store_true", help="Second-pass contacts at 86 to 89 degrees")
     poses.add_argument("--glance", action="store_true", help="Run thin posts at 81 to 88 degrees")
     poses.add_argument("--ridge", action="store_true", help="Run narrow posts at oblique angles")
     parser.add_argument("--baseline", action="store_true", help="Record pre-fix hood contact")
     parser.add_argument("--export", type=Path, help="Output directory for hood comparison")
     options = parser.parse_args()
-    if (options.baseline or options.export or options.ridge or options.glance or options.retry) and not options.hood:
-        parser.error("--baseline, --ridge, --glance, --retry and --export require --hood")
+    if (options.baseline or options.export or options.ridge or options.glance or options.retry or options.slide) and not options.hood:
+        parser.error("--baseline, --ridge, --glance, --retry, --slide and --export require --hood")
     with tempfile.TemporaryDirectory() as folder:
         src = Path(folder)/"sweep.cpp"
         src.write_text(fixture(options.tyres, options.hood), encoding="utf-8")
@@ -59,6 +82,8 @@ if __name__ == "__main__":
             args = [str(options.hood), "baseline" if options.baseline else "check"]
             if options.ridge:
                 args.append("--ridge")
+            if options.slide:
+                args.append("--slide")
             if options.retry:
                 args.append("--retry")
             if options.glance:
