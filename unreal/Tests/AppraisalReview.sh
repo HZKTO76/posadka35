@@ -23,8 +23,9 @@ if [[ ${CLIPS:-0} == 1 ]]; then
     "${cc[@]}" Tests/AppraisalExport.cpp -o "$w/AppraisalExport"
     "$w/AppraisalExport" "$data" "$utug" "$w" 3 -1 > "$w/appraisal-cuts.csv"
     view=("${BPY:-python3}" Tests/StarletView.py "$data" "$w" "$utug" --width 576 --threads 4 --samples 3)
-    "${view[@]}" --appraisal 1 --times 2 6.6 13.6
-    "${view[@]}" --appraisal 2 --times 18.6 21 23.3
+    "${view[@]}" --appraisal 1 --times 2 13.2
+    "${view[@]}" --appraisal 4 --times 6.6
+    "${view[@]}" --appraisal 2 --times 18.1 21.9 23.3
     "${view[@]}" --appraisal 3 --sequence
     python3 -B Tests/AppraisalClip.py "$w"
 fi

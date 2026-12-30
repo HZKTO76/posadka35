@@ -32,7 +32,7 @@ void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
     const auto A=Tray(V);
     const auto Eye=Camera(V).Eye;
     const auto M=Where(Friend);
-    const bool Hold=Friend ? V.Now==Phase::Lift && V.T>=.48:
+    const bool Hold=Friend ? V.Support()>.999999:
         V.Now==Phase::Shop || (V.Now==Phase::Lower && V.T<=1.12);
     double Reach=1000,Foot=1000;
     for (const auto& K:Model.Parts[PosadkaRig::Body].Rest)
@@ -62,12 +62,70 @@ void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
     L.Ground=std::min(L.Ground,Foot);
     ++L.Count;
 }
+
+// Проверить и живой ввод между ключевыми позами. Длина паузы меняет
+// фазу дыхания, а ранний ответ может прервать отпускание рукояти.
+void Pauses(const Cast& R)
+{
+    int Trials=0;
+    Limits L;
+    for (int Hz:{30,60,120}) for (int Pause:{0,1,4,9,13,25,64,87})
+    {
+        Take V;
+        const auto Book=AppraisalReview::Book(1,2);
+        V.Begin(Book,{});
+        const auto Advance=[&](int Pick=0,bool E=false)
+        {
+            V.Advance(1./Hz,Pick,E);
+            assert(V.Support()>=0. && V.Support()<=1.);
+            if (V.Support()>0.) for (bool Friend:{false,true}) Visit(V,R,Friend,L);
+        };
+        const auto Until=[&](Phase P)
+        {
+            for (int I=0;I<12*Hz && V.Now!=P;++I) Advance();
+            assert(V.Now==P);
+        };
+        Until(Phase::Weigh);
+        Advance(0,true);
+        assert(V.Now==Phase::Miss);
+        Advance(2);
+        assert(V.Now==Phase::Weigh && V.Window());
+        for (int I=0;I<Pause*(Hz/30);++I) Advance();
+        const double Before=V.Support();
+        Advance(0,true);
+        assert(V.Now==Phase::Check && std::abs(Before-V.Support())<1.e-6);
+        Advance(Pause%2 ? 1:2);
+        Until(Phase::Lift);
+        assert(V.Support()==0.);
+        Until(Phase::Choose);
+        assert(V.Support()>.999);
+        for (int I=0;I<Pause*(Hz/30);++I) Advance();
+        const double Hold=V.Support();
+        Advance(3);
+        assert(V.Now==Phase::Answer && std::abs(Hold-V.Support())<1.e-6);
+        Until(Phase::Review);
+        assert(V.Support()==0.);
+        Advance(1);
+        assert(V.Now==Phase::Choose && V.Support()==0.);
+        Advance(2);
+        V.Begin(Book,V.Progress());
+        assert(V.Now==Phase::Answer && V.Pick==2 && V.Support()==0.);
+        ++Trials;
+    }
+    std::fprintf(stderr,"AppraisalCast: %d assisted takes, %d poses, grip %.3f, counter %.3f, lens %.3f cm\n",
+        Trials,L.Count,L.Grip,L.Counter,std::sqrt(L.Lens));
+    assert(L.Grip<.78 && L.Counter>=0. && L.Lens>100.);
+}
 }
 
 int main(int argc,char** argv)
 {
     if (argc!=3) return 2;
     const Cast R(argv[1],argv[2]);
+    const auto Help=AppraisalReview::At(4,6.6);
+    assert(Help.Appraisal.Window() && Help.Appraisal.Assist && Help.Appraisal.Support()==1.);
+    assert(Camera(Help.Appraisal).Eye.Z>140.);
+    Pauses(R);
     for (const auto& M:Props::Objects())
     {
         assert(!M.Vertices.empty() && !M.Indices.empty() && M.Indices.size()%3==0);

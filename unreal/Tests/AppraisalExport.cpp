@@ -14,7 +14,7 @@ int main(int argc,char** argv)
     const fs::path Out=argv[3];
     const int Plan=std::atoi(argv[4]);
     const double T=std::atof(argv[5]);
-    if (Plan<1 || Plan>3) return 2;
+    if (Plan<1 || Plan>4 || (Plan==4 && T<0.)) return 2;
     if (T<0.)
     {
         Prop(X::Set::Stage(),Out/"appraisal0.p35");

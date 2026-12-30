@@ -173,7 +173,7 @@ if __name__ == '__main__':
     mode = cli.add_mutually_exclusive_group()
     cli.add_argument('--partner', action='store_true')
     cli.add_argument('--cast', type=Path)
-    mode.add_argument('--appraisal', type=int, choices=[1, 2, 3])
+    mode.add_argument('--appraisal', type=int, choices=[1, 2, 3, 4])
     mode.add_argument('--market', type=int, choices=[1, 2, 3])
     mode.add_argument('--warm', type=int, choices=[1, 2, 3])
     mode.add_argument('--spot', type=int, choices=[1, 2, 3])
@@ -192,6 +192,8 @@ if __name__ == '__main__':
     cli.add_argument('--sequence', action='store_true')
     cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
+    if a.appraisal == 4 and a.sequence:
+        cli.error('Момент помощи в №39 доступен для отдельных кадров')
     if a.slip and (not a.steps or a.sequence or max(a.times) > 9.):
         cli.error('--slip requires --steps and --times up to 9 s')
     if a.bare and (not a.checkout or a.sequence):
