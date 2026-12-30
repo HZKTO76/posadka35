@@ -1,0 +1,32 @@
+30 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+30 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+60 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=0 6..30 km/h, 50 stops accepted, 25 early holds rejected
+120 Hz wet=1 6..30 km/h, 50 stops accepted, 25 early holds rejected
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+Proof: 12 paired runs with interrupted exposure, visibility, single save and boarding OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
+288 waiting actor runs: clock, eyes, weather, place, follow, floor and interruption OK
+27 partner gaze runs: local yaw, pitch, timing and vertical separation OK
+216 adapter runs: sight, both camera sides, cancellation and restoration OK
+30 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+60 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+120 Hz routes=56 premiere=18 evidence=18 sale=18 secret=2 checkpoints=182 rejected_states=3658 rejected_single_bit=11648
+scenes=176 epilogues=112 longest_caption=44
+30 Hz: 4 routes, 21 frames to expose, early E, interruptions, reload and station retry OK
+60 Hz: 4 routes, 42 frames to expose, early E, interruptions, reload and station retry OK
+120 Hz: 4 routes, 84 frames to expose, early E, interruptions, reload and station retry OK
+30 Hz completed retries after errors=80 endings=16/16/16/4
+60 Hz completed retries after errors=80 endings=16/16/16/4
+120 Hz completed retries after errors=80 endings=16/16/16/4
+384 scene paths, 32 lines, timing, choice, visibility, cancellation and no repeats OK
+288 waiting actor runs: clock, eyes, weather, place, follow, floor and interruption OK
+27 partner gaze runs: local yaw, pitch, timing and vertical separation OK
+216 adapter runs: sight, both camera sides, cancellation and restoration OK
+FollowAdapter mock: 30/60/120 Hz, movement, floor, steps, wall, stop, loss, doors and handover OK
+Duo: 192 configurations, 960 successful transfers, blocked input and rollback OK
+Proof: 12 paired runs with interrupted exposure, visibility, single save and boarding OK
+WalkerPair mock: 96 boarding runs, 16 handover guards, both remote heroes, floor, walls, camera and possession rollback OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
