@@ -33,9 +33,13 @@ def frame(args, t, output, cache=None):
 
     spot = getattr(args, "spot", None)
 
+    market = getattr(args, "market", None)
     warm = getattr(args, "warm", None)
 
     def get(s):
+        if market:
+            return subprocess.check_output([out/'MarketExport', args.data, args.utug,
+                                            str(int(args.partner)), out, str(market), str(s)], text=True)
         if warm:
             return subprocess.check_output([out/'WarmExport', args.data, args.utug, args.cast or args.data,
                                             out, str(warm), str(s)], text=True)
@@ -54,7 +58,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -63,7 +67,9 @@ def frame(args, t, output, cache=None):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if getattr(args, "home", None):
         names = ['home', 'loan', 'own']
-    if warm:
+    if market:
+        names = [f'market{i}' for i in range(6)]
+    elif warm:
         names = [f'warm{i}' for i in range(8)]
     if spot:
         names = ['dk', 'guest', 'owner']
@@ -159,7 +165,9 @@ if __name__ == '__main__':
     cli.add_argument('out', type=Path)
     cli.add_argument('utug', type=Path)
     mode = cli.add_mutually_exclusive_group()
+    cli.add_argument('--partner', action='store_true')
     cli.add_argument('--cast', type=Path)
+    mode.add_argument('--market', type=int, choices=[1, 2, 3])
     mode.add_argument('--warm', type=int, choices=[1, 2, 3])
     mode.add_argument('--spot', type=int, choices=[1, 2, 3])
     mode.add_argument('--home', type=int, choices=[1, 2, 3])
@@ -184,8 +192,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

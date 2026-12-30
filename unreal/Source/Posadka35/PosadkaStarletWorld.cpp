@@ -3,6 +3,8 @@
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
 #include "PosadkaKasper.h"
+#include "PosadkaMarketSet.h"
+#include "PosadkaMarketProps.h"
 #include "PosadkaWarmStage.h"
 #include "PosadkaWarmSet.h"
 #include "PosadkaWarmProps.h"
@@ -41,6 +43,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==38 && (!Motel.Market.Active() || Walker)) return false;
     if (Motel.Number==37 && (!Motel.Warm.Active() || Walker)) return false;
     if (Motel.Number==36 && (!Motel.Spot.Active() || Walker)) return false;
     if (Motel.Number==34 && (!Motel.Home.Active() || Walker)) return false;
@@ -59,7 +62,12 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==37)
+    if (Motel.Number==38)
+    {
+        Add(PosadkaMarket::Set::Stage());
+        for (const auto& Part:PosadkaMarket::Props::Objects()) Add(Part);
+    }
+    else if (Motel.Number==37)
     {
         const auto& G=PosadkaWarm::Guest;
         // BeginPlay выбирает P35H и UV одежды, поэтому указываем комплект до него.
@@ -167,6 +175,7 @@ bool APosadkaMode::UpdateStarlet()
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
     if (Spot && !UpdateSpotCars()) return false;
+    if (Motel.Number==38 && (Walker || !Motel.Market.Active())) return false;
     if (Motel.Number==37 && (Walker || !Motel.Warm.Active() || !IsValid(WarmGuest) ||
         !WarmGuest->WarmTake(Motel.Warm))) return false;
     const auto Frame=S::Camera(Motel);
@@ -221,6 +230,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==38) StopMarketSound();
     if (Motel.Number==37 || WarmGuest) StopWarmSound();
     if (Motel.Number==36) StopSpotSound();
     if (Motel.Number==34) StopHomeSound();

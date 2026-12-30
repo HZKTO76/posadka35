@@ -45,6 +45,7 @@ private:
     void BulletinDirection(const APosadkaMode& Mode,float Top);
     void DelightsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StepsDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void MarketDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void WarmDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void SpotDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void DeliveryDirection(const APosadkaMode& Mode,float Top);

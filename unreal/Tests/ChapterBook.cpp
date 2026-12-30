@@ -41,10 +41,10 @@ int main()
             std::cout << "\n";
         }
         int Pick=O.Count()==3 ? 3:1;
-        if (N==18 || N==23 || N==32 || N==53 || N==71) Pick=2;
+        if (N==18 || N==23 || N==32 || N==40 || N==53 || N==71) Pick=2;
         if (!R.Record(Pick,true)) return 1;
     }
-    assert(ChoicesCount==78 && Thirds==31);
+    assert(ChoicesCount==80 && Thirds==33);
     std::cout << "\n### " << Cards[R.Page].Name << "\n\n" << Cards[R.Page].Action << " "
               << Cards[R.Page].Beat << "\n";
     for (int Path=0;Path<3;++Path)

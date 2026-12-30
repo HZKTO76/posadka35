@@ -9,12 +9,15 @@
 #include "PosadkaHomeDesk.h"
 #include "PosadkaSpotSet.h"
 #include "PosadkaSpotStage.h"
+#include "PosadkaMarketSet.h"
+#include "PosadkaMarketProps.h"
 #include "PosadkaWarmStage.h"
 #include "PosadkaWarmSet.h"
 #include "PosadkaWarmProps.h"
 #include "DelightsReview.h"
 #include "CheckoutReview.h"
 #include "HomeReview.h"
+#include "MarketReview.h"
 #include "PosadkaDelightsRoom.h"
 #include "PosadkaDelightsProps.h"
 #include "PosadkaDelightsDesk.h"
@@ -348,6 +351,8 @@ struct APosadkaMode
     bool UpdateSpotCars();
     APosadkaKasper* WarmGuest=nullptr;
     int WarmStops=0;
+    int MarketStops=0;
+    void StopMarketSound(){++MarketStops;}
     void StopWarmSound(){++WarmStops;}
     int SpotStops=0;
     void StopSpotSound(){++SpotStops;}
@@ -418,7 +423,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -428,6 +433,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==38) {assert(View.Cut>=124 && View.Cut<=143);return 1ull<<(View.Cut-124);}
     if (N.Number==37) {assert(View.Cut>=111 && View.Cut<=123);return 1ull<<(View.Cut-111);}
     if (N.Number==36) {assert(View.Cut>=100 && View.Cut<=111);return 1ull<<(View.Cut-100);}
     if (N.Number==34) {assert(View.Cut>=80 && View.Cut<=92);return 1ull<<(View.Cut-80);}
@@ -533,6 +539,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "HomeWorld.inl"
 #include "SpotWorld.inl"
 #include "WarmWorld.inl"
+#include "MarketWorld.inl"
 
 int main(int argc,char** argv)
 {
@@ -540,6 +547,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
+    if (argc==2 && std::string_view(argv[1])=="--market") return MarketCases();
     if (argc==2 && std::string_view(argv[1])=="--warm") return WarmCases();
     if (argc==2 && std::string_view(argv[1])=="--spot") return SpotCases();
     if (argc==2 && std::string_view(argv[1])=="--home") return HomeCases();
