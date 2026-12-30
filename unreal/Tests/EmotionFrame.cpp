@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <iostream>
 
 int main(int argc,char** argv)
 {
@@ -21,6 +22,11 @@ int main(int argc,char** argv)
     if (Name=="smile") Cue={.7f,0,.24f,.1f};
     else if (Name=="concern") Cue={0,.92f,-.68f,.15f};
     else if (Name=="line") Cue={.03f,.08f,.22f,.03f,.6f,.36f};
+    else if (Name=="impact")
+    {
+        if (!(std::cin>>Cue.Tension>>Cue.Brow>>Cue.Squint) ||
+            !(Cue.Tension>=0 && Cue.Tension<=1 && std::abs(Cue.Brow)<=1 && Cue.Squint>=0 && Cue.Squint<=1)) return 2;
+    }
     else if (Name!="neutral" && !Before) return 2;
 
     std::ifstream File(argv[1],std::ios::binary);
@@ -60,6 +66,6 @@ int main(int argc,char** argv)
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
         });
     }
-    assert(Max<20.f && ((Max>.1f)==(!Before && (Utug || Name!="neutral"))));
+    assert(Max<20.f && ((Max>.1f)==(!Before && (Utug || Cue!=PosadkaFace::Cue{}))));
     std::printf("%s,%s,%.4f\n",argv[2],argv[3],Max);
 }

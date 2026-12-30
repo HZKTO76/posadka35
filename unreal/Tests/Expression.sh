@@ -25,5 +25,10 @@ for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion Emot
     esac
     echo "$test OK"
 done
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
+    Tests/RoadFace.cpp Source/Posadka35/PosadkaRoadFace.cpp -o "$out/RoadFace"
+"$out/RoadFace" > "$out/RoadFace.csv"
+"$out/RoadFace" "$out/Impact.csv" > /dev/null
+echo "RoadFace OK"
 bash Tests/FaceStage/run.sh "${rigs[1]}" "${rigs[0]}" "$data/runtime/hero.gait" "$out/actor"
 bash Tests/ReunionAdapter/run.sh "$out/meet"
