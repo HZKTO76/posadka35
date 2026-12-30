@@ -4,6 +4,7 @@
 #include "PosadkaChapters.h"
 #include "PosadkaDawn.h"
 #include "PosadkaSteps.h"
+#include "PosadkaDelights.h"
 
 namespace PosadkaStarlet
 {
@@ -23,6 +24,7 @@ struct Night
 {
     PosadkaDawn::Take Trip;
     PosadkaSteps::Take Steps;
+    PosadkaDelights::Take Show;
     Step Now=Step::Closed;
     int Number=0,Choice=0,Item=0,Seen=0,First=0,Reply=0;
     bool Hurt=false,Duet=false,Loud=false,Voice=false,Helped=false,Carry=false;

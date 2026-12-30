@@ -6,7 +6,10 @@
 #include "PosadkaStepsBalcony.h"
 #include "PosadkaStarletRoom.h"
 #include "PosadkaBronze.h"
-#include "StepsReview.h"
+#include "DelightsReview.h"
+#include "PosadkaDelightsRoom.h"
+#include "PosadkaDelightsProps.h"
+#include "PosadkaDelightsDesk.h"
 #include <string_view>
 #include <cassert>
 #include <cstdio>
@@ -217,6 +220,8 @@ struct APosadkaMode
         Parked.Parked=OnFoot;
         User.Pawn=User.View=OnFoot ? Walker:Car;
     }
+    int DelightsStops=0;
+    void StopDelightsSound(){++DelightsStops;}
     int StepsStops=0;
     void StopStepsSound(){++StepsStops;}
     int DawnStops=0;
@@ -262,7 +267,7 @@ static unsigned long long Verify(APosadkaMode& M)
             assert(Near(Part->Location,At(P.P)) && Part->Rotation.Yaw==P.Yaw && Part->Rotation.Pitch==P.Pitch);
         }
     }
-    if (N.Number!=28 && N.Number!=29) assert(M.StarletParts[Story::OpenCase]->Visible!=M.StarletParts[Story::ClosedCase]->Visible || N.Lobby());
+    if (N.Number==23 || N.Number==24) assert(M.StarletParts[Story::OpenCase]->Visible!=M.StarletParts[Story::ClosedCase]->Visible || N.Lobby());
     for (int I=0;I<M.StarletLights.Num();++I)
     {
         const auto* L=M.StarletLights[I];
@@ -272,8 +277,8 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=29) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
-    if (N.Lobby()) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
+    if (N.Number!=29 && N.Number!=30) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
         assert(Actor->HasRole(Role) && Actor->Visible==Visible);
@@ -334,12 +339,13 @@ static unsigned long long Run(int Hz,int Page,bool Foot)
     return Seen;
 }
 
-static void Failures(bool Dawn=false,bool Steps=false)
+static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false)
 {
     for (int Fail=0;Fail<15;++Fail)
     {
         APosadkaMode M(!Dawn);
-        if (Steps) M.Motel=StepsReview::Start();
+        if (Delights) M.Motel=DelightsReview::Start(1);
+        else if (Steps) M.Motel=StepsReview::Start();
         else if (Dawn) M.Motel=DawnReview::Start(3);
         else Open(M,24,true);
         if (Fail==0) M.Stage.FailRoom=true;
@@ -353,7 +359,7 @@ static void Failures(bool Dawn=false,bool Steps=false)
             if (Fail==4) M.StarletPatient->Utug=true;
             if (Fail==5) M.StarletFriend->Utug=false;
             if (Fail==6) M.StarletLights[1]->Alive=false;
-            if (Fail==7) M.StarletParts[Steps ? 0:Story::Memo]->Alive=false;
+            if (Fail==7) M.StarletParts[Steps || Delights ? 0:Story::Memo]->Alive=false;
             if (Fail==8) M.User.View=&M.Other;
             if (Fail==9) M.User.View=M.User.Pawn=&M.Other;
             if (Fail==10) M.StarletEye->Destroy();
@@ -364,7 +370,7 @@ static void Failures(bool Dawn=false,bool Steps=false)
             assert(!M.UpdateStarlet());
         }
         M.StopStarlet();
-        assert(M.DawnStops==int(Dawn) && M.StepsStops==int(Steps));
+        assert(M.DawnStops==int(Dawn) && M.StepsStops==int(Steps) && M.DelightsStops==int(Delights));
         assert(M.User.View==((Fail==8 || Fail==9) ? &M.Other:M.User.Pawn));
         if (Fail==14) {assert(!M.Other.Ticking && M.Parked.Ticking);M.Car=&M.Parked;}
         Restored(M,true);
@@ -372,11 +378,13 @@ static void Failures(bool Dawn=false,bool Steps=false)
 }
 #include "DawnWorld.inl"
 #include "StepsWorld.inl"
+#include "DelightsWorld.inl"
 
 int main(int argc,char** argv)
 {
     if (argc==2 && std::string_view(argv[1])=="--dawn") return DawnCases();
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
+    if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc!=1) return 2;
     APosadkaMode M;
     assert(M.CanEnterStarlet());

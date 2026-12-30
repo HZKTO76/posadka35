@@ -48,6 +48,7 @@
 #include "PosadkaBillSound.h"
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
+#include "PosadkaDelightsSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
@@ -209,6 +210,10 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    bool TickDelights(float Dt);
+    void DelightsSound(PosadkaDelights::Foley::Event Cue,unsigned Late=0);
+    void StopDelightsSound();
+    TWeakObjectPtr<UAudioComponent> DelightsNotice;
     bool TickSteps(float Dt);
     void StepsSound(PosadkaSteps::Foley::Event Cue,unsigned Late=0);
     void StopStepsSound();

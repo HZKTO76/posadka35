@@ -16,6 +16,7 @@
 #include "PosadkaWestDrive.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaStepsDisplay.h"
+#include "PosadkaDelightsDisplay.h"
 #include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
@@ -136,6 +137,7 @@ struct APosadkaHud
     void AshDirection(const APosadkaMode&,float);
     void WardDirection(const APosadkaMode&,float);
     void WestDirection(const APosadkaMode&,float);
+    void DelightsDirection(const APosadkaMode&,float,float,float);
     void StepsDirection(const APosadkaMode&,float,float,float);
     void StarletDirection(const APosadkaMode&,float);
     void DrawRow(const APosadkaMode&,float,float);
@@ -401,6 +403,51 @@ void CafeChecks(int Width,int Height)
 #include "StarletPanels.inl"
 #include "StepsPanels.inl"
 
+void DelightsPanels(int W,int H)
+{
+    const float Scale=std::min(W/1280.f,H/720.f);
+    const Rect Screen{0,0,W/Scale,H/Scale};
+    APosadkaMode M;
+    auto& B=M.Chapters.Book;
+    while (B.Page<30) assert(B.Record(1,true));
+    auto& V=M.Motel.Show;
+    const auto Paint=[&]()
+    {
+        APosadkaHud Hud{Screen,{},{},V.Active()};
+        Hud.DelightsDirection(M,145.f,Screen.w,Screen.h);
+        return Hud;
+    };
+    M.Story.Lead=Hero::Tsarev;
+    assert(Paint().find("Утюгу"));
+    M.Story.Lead=Hero::Utyug;
+    M.Variant=0;
+    assert(Paint().find("Читырку"));
+    M.Variant=PosadkaLineup::Torp;
+    M.MotelAccess=false;
+    assert(Paint().find("Остановись"));
+    M.MotelAccess=true;
+    M.ChapterWarning="Журнал изменился. Дальше без записи.";
+    assert(Paint().find("Дилайтс") && Paint().find(M.ChapterWarning));
+    V.Begin(B);
+    assert(Paint().find("ВИКИ") && Paint().find(M.ChapterWarning));
+    using PosadkaDelights::Phase;
+    V.Cut(Phase::Ready);
+    assert(Paint().find("Запусти") && Paint().find("шестую"));
+    V.Cut(Phase::Show);
+    V.T=.92;
+    assert(Paint().find("СЕЙЧАС"));
+    V.Advance(1./60.,{true});
+    assert(Paint().find("Точно") && !Paint().find("СЕЙЧАС"));
+    V.Cut(Phase::Choose);
+    assert(Paint().find("Повторить") && !Paint().find("Соло Леры"));
+    V.Together=true;V.Hits=0x27;
+    assert(Paint().find("Соло Леры"));
+    V.Advance(1./60.,{false,3});
+    assert(Paint().find("УТЮГ"));
+    V.Cut(Phase::Review);
+    assert(Paint().find("Подтвердить") && Paint().find("прачечной"));
+}
+
 int main(int argc,char** argv)
 {
     assert(argc<=2);
@@ -418,6 +465,7 @@ int main(int argc,char** argv)
         WestPanels(w,h);
         StarletPanels(w,h);
         StepsPanels(w,h);
+        DelightsPanels(w,h);
         RiverPanels(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
