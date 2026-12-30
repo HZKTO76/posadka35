@@ -158,14 +158,14 @@ inline void Hands(int Beat,bool NewLead,bool Utug,float Seconds,float Blend,floa
             // Кисти скользят вдоль общей плоскости. Угол компенсирует наклон
             // пясти в покое, а между широкими манжетами остаётся зазор.
             const float Slide=S*Side*.023f*std::sin(K*15.2f*(T-.86f));
-            Reach(Bones,S,{S*.0512f,1.17f+.53f*Slide,.348f+.85f*Slide},
-                  {-.26f*S,.53f,.85f},{1,-.068f*S,.0424f*S},W,-.5f,true);
+            Reach(Bones,S,{S*.0512f,1.199f+.53f*Slide,.328f+.85f*Slide},
+                  {-.26f*S,.53f,.85f},{1,-.068f*S,.0424f*S},W,.63f,true);
         }
     }
     else if (Beat==2)
     {
-        Reach(Bones,Side,{-Side*(.076f+.069f*K*Arc),1.332f+.044f*Arc,.257f},
-              {-Side,.13f,-.12f},{0,0,Side},W,2.4f);
+        Reach(Bones,Side,{-Side*(.076f+.039f*K*Arc),1.332f+.044f*Arc,.259f},
+              {-Side,.13f,-.12f},{0,0,Side},W,5.7f);
     }
     else
     {
