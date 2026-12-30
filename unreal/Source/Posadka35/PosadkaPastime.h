@@ -47,22 +47,9 @@ class Pastime
     Activity Recent;
     int Pick(const Situation& S,int Last)
     {
-        // Песню у ДК, часы у вокзала и капли под дождём замечают чаще.
-        const int Weights[]={1+3*int(S.Near==Place::Station)+int(S.Night),
-            1+3*int(S.Near==Place::Shop)+int(S.Rain),
-            1+3*int(S.Near==Place::Garage)+int(S.ByCar),1+int(S.Rain),
-            1+4*int(S.Near==Place::Club),4*int(S.Rain)};
         auto& Prior=Previous[S.Utug];
-        int Total=0;
-        for (int I=0;I<6;++I) if (I!=Last && I!=Prior) Total+=Weights[I];
-        int Draw=int(Random()%unsigned(Total));
-        for (int I=0;I<6;++I)
-        {
-            if (I==Last || I==Prior) continue;
-            Draw-=Weights[I];
-            if (Draw<0) return Prior=I;
-        }
-        return -1;
+        Prior=PickActivity(S,Last,Prior,unsigned(Random()));
+        return Prior;
     }
 public:
     Places Town;

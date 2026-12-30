@@ -19,13 +19,16 @@ int main()
             assert(!M.Reunion.Now().Active());
             M.B.Here.X=232;
             M.Level.Hidden=Reason==2;
-            const int Pending=M.Downtime.LastAction().Beat;
+            const auto Pending=M.Downtime.LastAction();
             M.Pass();
             const auto& Shot=M.Reunion.Now();
             ++Cases;
             if (!Reason) {assert(!Shot.Active());continue;}
             assert(Shot.Active() && Shot.Pair==(Reason!=2) && Shot.Utug!=Reverse);
-            assert(M.B.Hero->First && Pending>=0 && M.B.Hero->Beat==Pending && !M.A.Hero->First);
+            assert(M.B.Hero->First && Pending.Beat>=0 && M.B.Hero->Beat==Shot.Beat && !M.A.Hero->First);
+            assert((Shot.Beat==Pending.Beat)==Pending.Playing());
+            assert(Shot.Entry==(Pending.Playing() ? Pending.Elapsed:0.));
+            assert(M.B.Hero->PoseTime==float(Shot.Entry));
             FMinimalViewInfo Camera;
             assert(M.B.MomentCamera(Camera) && Camera.Location.Y>0 && Camera.FOV==66 && M.B.Hero->Seen);
             M.Level.Obstacle=1;
