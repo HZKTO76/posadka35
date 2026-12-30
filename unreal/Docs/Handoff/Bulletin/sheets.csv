@@ -1,0 +1,5 @@
+set,frames,width,height,jpeg_bytes,largest_file,base_rgba_bytes,rejected_cases
+Projector,8,960,540,1490144,189223,16588800,8
+Kopirka,7,1560,876,4651271,727924,38263680,8
+Receipt,2,1560,876,1179502,595866,10932480,8
+Bulletin,2,512,512,52576,29671,2097152,8

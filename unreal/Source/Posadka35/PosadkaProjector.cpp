@@ -111,3 +111,9 @@ bool APosadkaMode::LoadReceipt()
     UE_LOG(LogTemp,Display,TEXT("POSADKA_RECEIPT_OK frames=%d"),WaybillFrames.Num());
     return true;
 }
+
+void APosadkaMode::LoadBulletinFrames()
+{
+    // При отсутствии снимков остаются эфир с фамилиями, метки и все решения.
+    PosadkaFilm::Load(BulletinFrames,{TEXT("Bulletin"),2,512,512});
+}

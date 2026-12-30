@@ -42,6 +42,8 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaWestSound.h"
+#include "PosadkaBulletin.h"
+#include "PosadkaBulletinSound.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaStarletSound.h"
 #include "PosadkaSpotterPose.h"
@@ -199,6 +201,25 @@ public:
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
     PosadkaRiver::Visit River;
+    PosadkaBulletin::Take Broadcast;
+    bool TickBulletin(float Dt);
+    bool CanEnterBulletin() const;
+    bool StartBulletin();
+    bool UpdateBulletin();
+    void StopBulletin(bool bResume=true);
+    void LoadBulletinFrames();
+    void BulletinSound(PosadkaBulletin::Foley::Event Cue,int Offset=0);
+    void StopBulletinSound();
+    TWeakObjectPtr<UAudioComponent> BulletinNotice;
+    UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> BulletinFrames;
+    UPROPERTY(Transient) AActor* BulletinRoom=nullptr;
+    UPROPERTY(Transient) ACameraActor* BulletinEye=nullptr;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> BulletinParts;
+    UPROPERTY(Transient) TArray<UPointLightComponent*> BulletinLights;
+    UPROPERTY(Transient) UPosadkaHero* BulletinFriend=nullptr;
+    TWeakObjectPtr<AActor> BulletinReturn,BulletinCar;
+    bool bBulletinPaused=false;
+    int32 BulletinCut=-1;
     PosadkaStarlet::Night Motel;
     bool TickStarlet(float Dt);
     bool CanEnterStarlet() const;

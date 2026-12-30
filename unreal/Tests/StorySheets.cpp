@@ -62,7 +62,8 @@ struct UTexture2D
 bool IsValid(const UTexture2D* Frame) {return Frame && Frame->Alive;}
 struct APosadkaMode
 {
-    TArray<TObjectPtr<UTexture2D>> ProjectorFrames,WaybillFrames;
+    TArray<TObjectPtr<UTexture2D>> ProjectorFrames,WaybillFrames,BulletinFrames;
+    void LoadBulletinFrames();
     bool LoadProjector();
     bool LoadWaybills();
     bool LoadReceipt();
@@ -153,15 +154,30 @@ UTexture2D* ImportBufferAsTexture2D(TArrayView64<const uint8> Data)
 }
 #include "StoryLoader.inl"
 
-enum class Set { Projector,Waybills,Receipt };
+enum class Set { Projector,Waybills,Receipt,Bulletin };
 void Run(APosadkaMode& Mode,Set Pick)
 {
-    const bool Bills=Pick!=Set::Projector,Receipt=Pick==Set::Receipt;
-    auto& Frames=Bills ? Mode.WaybillFrames:Mode.ProjectorFrames;
-    const auto& Other=Bills ? Mode.ProjectorFrames:Mode.WaybillFrames;
-    const auto Load=[&](){return Receipt ? Mode.LoadReceipt():Bills ? Mode.LoadWaybills():Mode.LoadProjector();};
-    const auto Release=[&](){if (Bills) Mode.ReleaseWaybills(); else Mode.ReleaseProjector();};
-    const int Count=Receipt ? 2:Bills ? 7:8,W=Bills ? 1560:960,H=Bills ? 876:540;
+    const bool Receipt=Pick==Set::Receipt,Bulletin=Pick==Set::Bulletin;
+    const bool Bills=Receipt || Pick==Set::Waybills;
+    auto& Frames=Bulletin ? Mode.BulletinFrames:Bills ? Mode.WaybillFrames:Mode.ProjectorFrames;
+    const auto Load=[&]()
+    {
+        if (Bulletin)
+        {
+            Mode.LoadBulletinFrames();
+            return !Frames.empty();
+        }
+        return Receipt ? Mode.LoadReceipt():Bills ? Mode.LoadWaybills():Mode.LoadProjector();
+    };
+    const auto Release=[&]()
+    {
+        if (Bulletin) Mode.BulletinFrames.Reset();
+        else if (Bills) Mode.ReleaseWaybills();
+        else Mode.ReleaseProjector();
+    };
+    const int Count=Receipt || Bulletin ? 2:Bills ? 7:8;
+    const int W=Bulletin ? 512:Bills ? 1560:960,H=Bulletin ? 512:Bills ? 876:540;
+    const std::string Folder=Bulletin ? "Bulletin":Bills ? "Kopirka":"Projector";
     Trial={};
     assert(Frames.Num()==(Receipt ? 7:0));
     const auto CheckPaths=[&]()
@@ -169,7 +185,6 @@ void Run(APosadkaMode& Mode,Set Pick)
         assert(Frames.Num()==Count);
         for (int I=0;I<Count;++I)
         {
-            const std::string Folder=Bills ? "Kopirka":"Projector";
             assert(Frames[I].Get()->Path=="Content/PosadkaStory/"+Folder+"/frame"+std::to_string((Receipt ? 5:0)+I)+".jpg");
         }
     };
@@ -194,13 +209,15 @@ void Run(APosadkaMode& Mode,Set Pick)
         assert(Trial.Files==(F==Fault::Missing || F==Fault::Oversize ? At-1:At));
         assert(Trial.Calls==(F==Fault::Scan || F==Fault::Texture ? At:At-1));
         assert(Trial.Rejected==int(F==Fault::Scan));
-        assert(Other.Num()==(Bills ? 8:0));
+        if (Pick!=Set::Projector) assert(Mode.ProjectorFrames.Num()==8);
+        if (!Bills) assert(Mode.WaybillFrames.Num()==(Bulletin ? 2:0));
+        if (!Bulletin) assert(Mode.BulletinFrames.empty());
         ++Failures;
     }
     Trial={};
     assert(Load() && Trial.Calls==Count && Trial.Disk==Clean.Disk && Frames.Num()==Count);
     CheckPaths();
-    std::cout<<(Receipt ? "Receipt":Bills ? "Kopirka":"Projector")<<','<<Count<<','<<W<<','<<H<<','<<Clean.Disk<<','
+    std::cout<<(Receipt ? "Receipt":Folder)<<','<<Count<<','<<W<<','<<H<<','<<Clean.Disk<<','
              <<Clean.Largest<<','<<Clean.RGBA<<','<<Failures<<"\n";
 }
 
@@ -211,6 +228,7 @@ int main()
     Run(Mode,Set::Projector);
     Run(Mode,Set::Waybills);
     Run(Mode,Set::Receipt);
+    Run(Mode,Set::Bulletin);
     // The two variants share the same UPROPERTY. A failed replacement must
     // not leave a stale pair available as the seven-page archive or vice versa.
     Trial={Fault::Missing,1};
@@ -226,5 +244,7 @@ int main()
     Mode.ReleaseProjector();
     assert(Mode.ProjectorFrames.empty() && Mode.WaybillFrames.Num()==7);
     Mode.ReleaseWaybills();
-    assert(Mode.WaybillFrames.empty());
+    assert(Mode.WaybillFrames.empty() && Mode.BulletinFrames.Num()==2);
+    Mode.LoadBulletinFrames();
+    assert(Trial.Calls==7); // два кадра эфира остались в кэше
 }

@@ -1,0 +1,270 @@
+// bash Tests/BulletinWorld.sh Saved/BulletinWorld
+// Исполняем код сцены с реальной геометрией кафе. Движок, загрузку кадров
+// и звук заменяют заглушки. Игровые решения проверяются отдельно.
+#include "PosadkaBulletinStage.h"
+#include "PosadkaBulletinCafe.h"
+#include <cassert>
+#include <cstdio>
+#include <deque>
+#include <type_traits>
+
+namespace Story=PosadkaBulletin;
+#include "BulletinActors.inl"
+
+static bool ValidLens=true;
+bool IsValid(const Lens* Camera){return Camera && ValidLens;}
+
+struct APosadkaMode
+{
+    World Stage;
+    AActor Parked,Other;
+    Pedestrian Foot;
+    Controller User;
+    AActor* Car=&Parked;
+    Controller* Driver=&User;
+    Pedestrian* Walker=&Foot;
+    bool bChapters=true,bMap=false,bGarage=false,Suitable=true;
+    struct {int Stars=0;} Pursuit;
+    Story::Take Broadcast;
+    AActor* BulletinRoom=nullptr;
+    ACameraActor* BulletinEye=nullptr;
+    ReturnActor BulletinReturn,BulletinCar;
+    UPosadkaHero* BulletinFriend=nullptr;
+    TArray<UProceduralMeshComponent*> BulletinParts;
+    TArray<UPointLightComponent*> BulletinLights;
+    TArray<int> BulletinFrames;
+    bool bBulletinPaused=false,Playing=false;
+    int BulletinCut=-1,Loads=0;
+    bool MissingImages=false;
+    explicit APosadkaMode(bool OnFoot=true)
+    {
+        if (!OnFoot) Walker=nullptr;
+        Parked.Parked=OnFoot;
+        User.Pawn=User.View=OnFoot ? Walker:Car;
+        PosadkaChapters::Reading Book;
+        Book.Page=25;
+        Broadcast.Begin(Book);
+    }
+    bool CanPassKey() const{return Suitable;}
+    World* GetWorld(){return &Stage;}
+    void LoadBulletinFrames()
+    {
+        assert(!Car->Ticking);
+        ++Loads;
+        if (!MissingImages) {BulletinFrames.Add(0);BulletinFrames.Add(1);}
+        Playing=true;
+    }
+    void StopBulletinSound(){Playing=false;}
+    bool CanEnterBulletin() const;
+    bool StartBulletin();
+    bool UpdateBulletin();
+    void StopBulletin(bool bResume=true);
+};
+#include "BulletinWorld.inl"
+
+static unsigned Verify(APosadkaMode& M)
+{
+    auto& N=M.Broadcast;
+    const auto View=Story::Camera(N);
+    assert(M.BulletinCut==View.Cut && M.User.View==M.BulletinEye && !M.Car->Ticking);
+    assert(M.BulletinFrames.Num()==2 && M.Loads==1 && M.Playing);
+    assert(M.BulletinParts.Num()==2 && M.BulletinLights.size()==std::size(Story::Lamps));
+    const auto* LensData=M.BulletinEye->GetCameraComponent();
+    assert(LensData->Horizontal && LensData->bConstrainAspectRatio && LensData->Ratio==2.39f);
+    assert(LensData->Fov==float(View.Fov));
+    assert(Near(M.BulletinEye->GetActorLocation(),M.BulletinRoom->GetActorLocation()+At(View.Eye)));
+    assert(Near(M.BulletinEye->Axis,At(View.Target)-At(View.Eye)));
+    for (const auto* Part:M.BulletinParts) assert(Part->Triangles && Part->Visible && Part->Registered);
+    assert(Near(M.BulletinParts[0]->Location,{}) && Near(M.BulletinParts[1]->Location,At(Story::Pad)));
+    int Shadows=0;
+    for (int I=0;I<M.BulletinLights.Num();++I)
+    {
+        const auto* L=M.BulletinLights[I];
+        const auto& Spec=Story::Lamps[I];
+        assert(L->Visible && Near(L->Location,At(Spec.P)) && L->Range==Spec.Range);
+        assert(L->Color.R==Spec.R && L->Color.G==Spec.G && L->Color.B==Spec.B);
+        assert(L->Power==float(Story::Output(N,I)));
+        Shadows+=L->Shadows;
+    }
+    assert(Shadows>=1 && Shadows<=2);
+    const auto* Friend=M.BulletinFriend;
+    assert(M.BulletinRoom->Cast.size()==1 && Friend->HasRole(true) && Friend->Visible && Friend->Stamp==N.Clock);
+    const auto& P=Story::Partner;
+    assert(Near(Friend->Location,{P.X,P.Y,P.Z}) && Friend->Rotation.Yaw==P.Yaw);
+    assert(View.Cut>=0 && View.Cut<31);
+    return 1u<<View.Cut;
+}
+static void Restored(APosadkaMode& M,bool Ticking)
+{
+    assert(!M.Broadcast.Active() && !M.BulletinRoom && !M.BulletinEye && !M.BulletinFriend);
+    assert(!M.bBulletinPaused && !M.BulletinReturn.IsValid() && !M.BulletinCar.IsValid());
+    assert(M.BulletinCut==-1 && M.Parked.Ticking==Ticking && !M.Playing && M.BulletinFrames.empty());
+    assert(M.BulletinLights.empty() && M.BulletinParts.empty());
+    for (const auto& Room:M.Stage.Rooms) assert(!Room.Alive);
+    for (const auto& Camera:M.Stage.Cameras) assert(!Camera.Alive);
+    const int Cuts=M.User.Cuts;
+    M.StopBulletin();
+    assert(Cuts==M.User.Cuts && M.Parked.Ticking==Ticking);
+}
+
+// В кадрах выпуска камера движется по нормали экрана. Конус обзора
+// от самой дальней точки содержит конусы всех более близких позиций.
+// Прямоугольник проверяем по сетке и мгновенному горизонтальному FOV.
+static double ScreenMargin(int Hz)
+{
+    constexpr double HalfY=52.,HalfZ=29.25;
+    const auto Screen=Story::Screen;
+    const auto Room=Story::Cafe::Room();
+    unsigned Corners=0;
+    for (const auto& V:Room.Vertices)
+    {
+        const auto* P=V.Position;
+        if (P[0]==Screen.X && std::abs(P[1]-Screen.Y)==HalfY && std::abs(P[2]-Screen.Z)==HalfZ && V.Normal[0]==-1.f)
+            Corners|=1u<<((P[1]>Screen.Y)+2*(P[2]>Screen.Z));
+    }
+    assert(Corners==15);
+    APosadkaMode M;
+    auto& N=M.Broadcast;
+    double Far=0.,Margin=1.e6;
+    int Frames=0;
+    while (Story::OnAir(N))
+    {
+        const auto View=Story::Camera(N);
+        assert(Near(At(View.Target),At(Screen)) && View.Eye.Y==Screen.Y && View.Eye.Z==Screen.Z);
+        const double D=Screen.X-View.Eye.X;
+        const double HalfWidth=D*std::tan(std::numbers::pi*View.Fov/360.);
+        assert(HalfWidth>HalfY && HalfWidth/2.39>HalfZ);
+        Margin=std::min(Margin,640.*(1./2.39-HalfZ/HalfWidth));
+        Far=std::max(Far,D);
+        ++Frames;
+        N.Advance(1./Hz,{});
+    }
+    assert(Frames==Hz*54/10 && Margin>15.);
+    // Грани отделены границами конуса или самой рамки телевизора.
+    // Если разделяющая плоскость не найдена, кадр нужно перепроверить.
+    const auto Planes=[&](size_t Index)
+    {
+        const auto* P=Room.Vertices[Room.Indices[Index]].Position;
+        const double W=1.-(Screen.X-P[0])/Far,Y=P[1]-Screen.Y,Z=P[2]-Screen.Z;
+        return std::array{W,1.-W,W*HalfY-Y,W*HalfY+Y,W*HalfZ-Z,W*HalfZ+Z,HalfY-Y,HalfY+Y,HalfZ-Z,HalfZ+Z};
+    };
+    for (size_t I=0;I<Room.Indices.size();I+=3)
+    {
+        const auto A=Planes(I),B=Planes(I+1),C=Planes(I+2);
+        bool Outside=false;
+        for (size_t J=0;J<A.size();++J)
+            if (std::max({A[J],B[J],C[J]})<=0.) {Outside=true;break;}
+        assert(Outside);
+    }
+    return Margin;
+}
+
+static unsigned Run(int Hz,bool Foot,double Margin)
+{
+    using Story::Phase;
+    APosadkaMode M(Foot);
+    const bool Ticking=M.Car->Ticking=Foot;
+    assert(M.CanEnterBulletin() && M.StartBulletin() && !M.StartBulletin());
+    auto& N=M.Broadcast;
+    unsigned Seen=Verify(M);
+    int Frames=0;
+    // Последовательность включает две фазы одного плана без монтажа,
+    // затем повтор до подтверждения. События ввода сюда не подмешиваем.
+    for (auto Step:{Phase::Lead,Phase::Faces,Phase::Reaction,Phase::Replay,Phase::Desk,
+                    Phase::Align,Phase::Reject,Phase::Proof,Phase::Answer,Phase::Review,Phase::Lead})
+    {
+        N.Cut(Step);
+        if (Step==Phase::Answer) N.Choice=1;
+        for (int I=0;I<Hz;++I)
+        {
+            N.T=double(I)/Hz;
+            N.Clock=double(Frames++)/Hz;
+            const int Last=M.BulletinCut,Cuts=M.User.Cuts;
+            assert(M.UpdateBulletin());
+            Seen|=Verify(M);
+            assert(M.User.Cuts==Cuts+int(Last!=M.BulletinCut));
+        }
+    }
+    assert(M.Stage.Rooms.size()==1 && M.Stage.Cameras.size()==1);
+    std::printf("%d,%d,%d,%d,%04x,%zu,%zu,%.3f\n",Hz,Foot,Frames,M.User.Cuts,Seen,
+                M.BulletinParts[0]->Triangles,M.BulletinParts[1]->Triangles,Margin);
+    M.StopBulletin();
+    assert(M.User.View==M.User.Pawn);
+    Restored(M,Ticking);
+    return Seen;
+}
+
+static void Failures()
+{
+    for (int Fail=0;Fail<18;++Fail)
+    {
+        APosadkaMode M;
+        if (Fail==0) M.Stage.FailRoom=true;
+        if (Fail==1) M.Stage.FailEye=true;
+        if (Fail==2) M.Stage.FailAt=0;
+        if (Fail==3) M.Stage.FailAt=1;
+        if (Fail==4) M.User.Refuse=true;
+        if (Fail==5) ValidLens=false;
+        if (Fail<6) assert(!M.StartBulletin());
+        else
+        {
+            assert(M.StartBulletin());
+            if (Fail==6) M.BulletinFriend->Utug=false;
+            if (Fail==7) M.BulletinLights[0]->Alive=false;
+            if (Fail==8) M.BulletinParts[1]->Alive=false;
+            if (Fail==9) M.User.View=&M.Other;
+            if (Fail==10) M.User.View=M.User.Pawn=&M.Other;
+            if (Fail==11) M.BulletinEye->Destroy();
+            if (Fail==12) M.BulletinRoom->Destroy();
+            if (Fail==13) M.BulletinParts.pop_back();
+            if (Fail==14) M.User.Pawn=&M.Other;
+            if (Fail==15) {M.Other.Ticking=false;M.Car=&M.Other;}
+            if (Fail==16) ValidLens=false;
+            if (Fail==17) M.Broadcast={};
+            assert(!M.UpdateBulletin());
+        }
+        M.StopBulletin();
+        ValidLens=true;
+        assert(M.User.View==((Fail==9 || Fail==10 || Fail==14) ? &M.Other:&M.Foot));
+        if (Fail==15) assert(!M.Other.Ticking);
+        Restored(M,true);
+    }
+}
+int main()
+{
+    APosadkaMode M;
+    assert(M.CanEnterBulletin());
+    for (auto* Flag:{&M.bMap,&M.bGarage}){*Flag=true;assert(!M.CanEnterBulletin());*Flag=false;}
+    for (auto* Flag:{&M.bChapters,&M.Foot.Hero,&M.Foot.Ground,&M.Parked.Parked,&M.User.Alive})
+    {
+        *Flag=false;assert(!M.CanEnterBulletin());*Flag=true;
+    }
+    M.Pursuit.Stars=1;assert(!M.CanEnterBulletin());M.Pursuit.Stars=0;
+    M.Parked.Overturned=true;assert(!M.CanEnterBulletin());M.Parked.Overturned=false;
+    M.Foot.Velocity.X=10.;assert(!M.CanEnterBulletin());
+    M.Foot.Velocity.X=9.99;assert(M.CanEnterBulletin());
+    M.User.View=&M.Other;assert(!M.CanEnterBulletin());
+    M.Walker=nullptr;M.Suitable=false;assert(!M.CanEnterBulletin());
+    Failures();
+    // Потеря фотографий не лишает игрока управления или решений.
+    APosadkaMode NoFrames(false);
+    NoFrames.MissingImages=true;
+    assert(NoFrames.StartBulletin() && NoFrames.BulletinFrames.empty());
+    NoFrames.Broadcast.Cut(Story::Phase::Faces);
+    assert(NoFrames.UpdateBulletin() && NoFrames.User.View==NoFrames.BulletinEye);
+    NoFrames.StopBulletin();
+    assert(NoFrames.User.View==NoFrames.Car);
+    Restored(NoFrames,true);
+    APosadkaMode Leaving;
+    assert(Leaving.StartBulletin());
+    const int Before=Leaving.User.Cuts;
+    Leaving.StopBulletin(false);
+    assert(Before==Leaving.User.Cuts);
+    Restored(Leaving,false);
+    std::puts("hz,foot,frames,cuts,mask_hex,room_triangles,remote_triangles,tv_margin_px_1280");
+    for (int Hz:{30,60,120})
+    {
+        const double Margin=ScreenMargin(Hz);
+        for (bool Foot:{false,true}) assert(Run(Hz,Foot,Margin)==0x1ffu);
+    }
+}
