@@ -64,6 +64,7 @@ void Pass(int Hz,int Kmh,bool Wet,Action Act)
     {
         // Скорость берётся до интегрирования очередного кадра, как в TickStory.
         Input In;
+        In.Plate=NumberView::Front;
         In.SpeedKmh=std::hypot(Car.Vx*100.,Car.Vy*100.,Car.Vz*100.)*.036;
         In.Metres=std::hypot(X,Y);
         if (C.Brake.Open() && Signal<0) Signal=Frame;

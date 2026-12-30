@@ -158,7 +158,9 @@ struct Agent
     Junction Next;
     int Committed=0;
     double Delay=0.;
+    double Pickup=-1.,Dwell=0.;
     bool Active() const { return Path>=0; }
+    bool Taxi() const { return Active() && Pickup>=0.; }
 };
 inline double Sq(double X,double Y) { return X*X+Y*Y; }
 // Наименьшее перекрытие проекций. При ударе кузова уже могут находиться
@@ -201,9 +203,12 @@ struct Flow
     void* Context=nullptr;
     struct Site { int Path; double S,X,Y; };
     std::vector<Site> Sites;
+    static constexpr int Model(int I) { return I%5+1; }
+    int Reserved=-1;
     bool Load(const std::uint8_t* Data,std::size_t Size)
     {
         if (!Decode(Data,Size,Roads)) return false;
+        Reserved=-1;
         Slots.fill({});
         Sites.clear();
         for (int I=0;I<int(Roads.size());++I)
@@ -230,7 +235,7 @@ struct Flow
         for (int I=0;I<Capacity;++I)
         {
             auto& A=Slots[I];
-            if (A.Active()) continue;
+            if (A.Active() || I==Reserved) continue;
             double Best=1e8;
             const Site* Pick=nullptr;
             for (auto& P:Sites)
@@ -272,7 +277,7 @@ struct Flow
             A.Path=Pick->Path;
             A.S=Pick->S;
             const Route& R=Roads[A.Path];
-            A.Car=R.Sample(A.S,I%5+1);
+            A.Car=R.Sample(A.S,Model(I));
             A.Cruise=.83+Draw()*.17;
             A.Car.Speed=std::min(8.,R.At(A.S).Limit*A.Cruise);
             A.Next=R.Near(A.S);
@@ -422,6 +427,11 @@ struct Flow
             else Speed=std::min(Speed,std::sqrt(Lead*Lead+2.*Brake*Gap));
         };
         if (!R.Loop) StopBefore(R.Length-EndMargin-A.S,0.);
+        if (A.Dwell>0.)
+        {
+            StopBefore(A.Pickup-A.S,0.);
+            if (A.S>=A.Pickup-.05 && P.Speed<.1) A.Dwell=std::max(0.,A.Dwell-Tick);
+        }
         if (Hold(A) || Wait(A))
         {
             StopBefore(A.Next.Gap-(A.Next.Axis ? 17.85 : 8.6),0.);

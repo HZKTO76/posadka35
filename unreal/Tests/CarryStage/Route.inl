@@ -54,6 +54,7 @@ struct APosadkaMode
     void StoryLight(bool){}
     bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
     double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:1000.;}
+    PosadkaStory::NumberView StationPlate() const {return PosadkaStory::NumberView::Hidden;}
     bool TickStory(float dt);
     bool InMemory()const;
     bool StartKros();

@@ -222,6 +222,8 @@ bool APosadkaMode::TickStory(float Dt)
         return true;
     }
     In.Handbrake=Driver->IsInputKeyDown(EKeys::SpaceBar);
+    if (!Walker && Story.Place==PosadkaStory::Stop::Station && In.Metres>=0. && In.Metres<=65.)
+        In.Plate=StationPlate();
     if (Story.Mode==Phase::Choice)
         In.Pick=Press(EKeys::One) ? 1 : Press(EKeys::Two) ? 2 : Press(EKeys::Three) ? 3 : Press(EKeys::Four) ? 4 : 0;
 

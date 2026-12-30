@@ -86,6 +86,7 @@ void Drive(Campaign& C,int Hz,Attempt Action)
     const bool Extra=C.SecondPass;
     const auto Saved=C.Encode();
     Input In;
+    In.Plate=NumberView::Front;
     In.Metres=55.;
     for (double Speed:{0.,5.99,30.01})
     {
@@ -137,6 +138,7 @@ void Cancel(Campaign& C)
 {
     const auto Saved=C.Encode();
     Input In;
+    In.Plate=NumberView::Front;
     In.SpeedKmh=18.;
     CHECK(!C.Advance(.01,In) && C.Mode==Phase::Brake);
     CHECK(!C.Advance(2.65,In) && C.Brake.Open());
@@ -249,6 +251,7 @@ void BrakeRun(int Hz,int Kmh,bool Wet,Hero Driver,Pedals Action)
     for (int Frame=0;Frame<7*Hz;++Frame)
     {
         Input In;
+        In.Plate=NumberView::Front;
         In.SpeedKmh=.036*std::hypot(100.*Car.Vx,100.*Car.Vy,100.*Car.Vz);
         In.Metres=std::hypot(X,Y);
         if (Signal<0 && C.Brake.Open()) Signal=Frame;

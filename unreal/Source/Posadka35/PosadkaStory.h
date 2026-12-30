@@ -2,6 +2,7 @@
 // Время планов, ввод QTE и фаза камеры не попадают в контрольную точку.
 #pragma once
 #include "PosadkaStoryCue.h"
+#include "PosadkaStationLens.h"
 #include "PosadkaStoryLens.h"
 #include <array>
 #include <cstdint>
@@ -18,6 +19,7 @@ struct Input
     double Metres=0.,GarageMetres=0.,SpeedKmh=0.;
     bool Press=false,Skip=false,Handbrake=false;
     int Pick=0;
+    NumberView Plate=NumberView::Hidden;
 };
 
 struct Campaign
@@ -28,7 +30,9 @@ struct Campaign
     Phase Mode=Phase::Travel;
     bool Film=false,Together=false,Caught=false,Negative=false,SecondPass=false;
     Cue Brake;
-    double Time=0.;
+    double Time=0.,Focus=0.;
+    NumberView Framing=NumberView::Hidden;
+    bool LostSight=false;
 
     static Hero Other(Hero Who) { return Who==Hero::Tsarev ? Hero::Utyug : Hero::Tsarev; }
     Hero Partner() const { return Other(Lead); }
@@ -124,8 +128,12 @@ struct Campaign
             if (!(In.Metres>=0. && In.SpeedKmh>=0.)) break;
             if (Place==Stop::Station)
             {
-                if (In.Metres<=Radius() && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
+                if (In.Metres<=Radius() && In.Press && In.SpeedKmh<1.)
+                    return WithoutPhoto(); // очередь, авария или решение не ждать такси
+                if (In.Plate!=NumberView::Hidden && In.Metres<=Radius() && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
                 {
+                    Framing=In.Plate;
+                    Focus=0.;
                     Brake.Reset(SecondPass);
                     Mode=Phase::Brake;
                 }
@@ -143,14 +151,17 @@ struct Campaign
             break;
         case Phase::Brake:
         {
+            if (In.Skip) return WithoutPhoto();
+            // Нельзя зачесть прежний ракурс после обгона или перекрытия номерной рамки.
+            Focus=In.Plate==Framing && Framing!=NumberView::Hidden ? Focus+std::min(Dt,.1):0.;
             const auto Result=Brake.Advance(Dt,In.Handbrake);
             if (Result==Outcome::Miss || (Result==Outcome::Success && !(In.Metres>=0. && In.Metres<=65.)))
-                return Go(Stop::Paint);
+                return Focus>0. ? Go(Stop::Paint):WithoutPhoto();
             if (Result==Outcome::Success)
             {
                 Time+=Dt;
-                if (In.SpeedKmh>=0. && In.SpeedKmh<1.) { Caught=true; return Go(Stop::Square); }
-                if (Time>=2.9) return Go(Stop::Paint);
+                if (Focus>=.15-1.e-7 && In.SpeedKmh>=0. && In.SpeedKmh<1.) { Caught=true; return Go(Stop::Square); }
+                if (Time>=2.9) return Focus<.15 ? WithoutPhoto():Go(Stop::Paint);
             }
             break;
         }
@@ -184,11 +195,19 @@ struct Campaign
     {
         if (Place==Stop::Garage) Place=Stop::Square;
         Mode=Place==Stop::End ? Phase::Finished : Phase::Travel;
-        Time=0.;
+        Time=Focus=0.;
+        LostSight=false;
+        Framing=NumberView::Hidden;
         Brake.Reset(SecondPass);
     }
 
 private:
+    bool WithoutPhoto()
+    {
+        Go(Stop::Paint);
+        LostSight=true;
+        return true;
+    }
     void Roll() { Time=0.; Mode=Phase::Scene; }
     bool Go(Stop Next)
     {

@@ -1,5 +1,8 @@
 // Привязка дорожной симуляции к миру. Машины сохраняют слоты, меши и компоненты света при переезде.
 #include "PosadkaMode.h"
+#include "PosadkaTwoKeys.h"
+#include "PosadkaTaxiSign.h"
+#include "ProceduralMeshComponent.h"
 #include "PosadkaCar.h"
 #include "PosadkaCabin.h"
 #include "PosadkaCivilCar.h"
@@ -34,7 +37,7 @@ bool APosadkaMode::LoadTraffic()
     for (int32 I=0;I<PosadkaTraffic::Flow::Capacity;++I)
     {
         auto* Civil=GetWorld()->SpawnActor<APosadkaCivilCar>();
-        if (!Civil || !Civil->Build(Fleet[I%5+1]->AsObject())) return false;
+        if (!Civil || !Civil->Build(Fleet[PosadkaTraffic::Flow::Model(I)]->AsObject())) return false;
         Civil->Hide();
         Civilians.Add(Civil);
     }
@@ -86,10 +89,19 @@ int32 APosadkaMode::UpdateTraffic(float Dt,bool Restart)
     // на дороге экипажи, включая отозванные и разбитые.
     std::array<PosadkaTraffic::Occupant,PosadkaPursuit::Chase::Capacity+1> Bodies{};
     std::size_t Count=0;
+    const bool bStation=bStory && Story.Place==PosadkaStory::Stop::Station &&
+        Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
+    if (bStation && !StationPickup.Bound)
+    {
+        const auto* Point=StoryPoints.Find(UTF8_TO_TCHAR(PosadkaStory::PointId(PosadkaStory::Stop::Station)));
+        if (Point) StationPickup.Bind(Traffic,.01*Point->X,.01*Point->Y);
+    }
+    StationPickup.Reserve(Traffic,Player,bStation,Restart);
     if (Restart) Traffic.Reset(Player);
     else for (const auto& Unit:Pursuit.Units)
         if (Unit.Active()) Bodies[Count++]=PosadkaTraffic::Body(Unit.Car);
     if (IsValid(Companion)) Bodies[Count++]=Obstacle(Companion,true);
+    StationPickup.Dispatch(Traffic,Player,Walker ? &Pedestrian : nullptr,{Bodies.data(),Count});
     Traffic.Advance(Dt,Player,Walker ? &Pedestrian : nullptr,SkyState.Wet,{Bodies.data(),Count});
     UpdatePursuit(Dt,Restart);
     UpdateRoadblock(Dt,Restart);
@@ -103,6 +115,12 @@ int32 APosadkaMode::UpdateTraffic(float Dt,bool Restart)
         else if (Civilians[I]->Place(A.Car,SkyState.Headlights,Dt)) ++Visible;
         // При отсутствии опоры оставляем место свободным до следующего пополнения.
         else A={};
+        // После кадра отпускаем водителя, шашка остаётся до естественной
+        // разгрузки машины. Не переодеваем обычный трафик перед игроком.
+        auto* Civil=Civilians[I];
+        if (A.Taxi() && !Civil->TaxiSign)
+            Civil->TaxiSign=PosadkaStory::MakeTaxiSign(Civil->Body);
+        if (Civil->TaxiSign) Civil->TaxiSign->SetVisibility(A.Taxi() && !A.Car.Wreck);
     }
     PassAudio->Update(Traffic,Walker ? Pedestrian : Player,Driver,float(SkyState.Wet),Restart);
     return Visible;
