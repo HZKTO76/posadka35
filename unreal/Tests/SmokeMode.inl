@@ -178,12 +178,14 @@ void SmokeRuns(const fs::path& Root)
         const auto Copy=Future.Encode();
         assert(Future.Decode(Copy));
         while (Future.Page<44) assert(Future.Record(1,true));
-        assert((Future.OptionsNow().Count()==3)==Clue);
-        assert(Future.Record(3,true)==Clue);
-        if (Clue)
+        const bool Witness=Outcome==3 && !Clue;
+        assert(Future.NeighbourWitness()==Witness);
+        assert((Future.OptionsNow().Count()==3)==(Clue || Witness));
+        assert(Future.Record(3,true)==(Clue || Witness));
+        if (Clue || Witness)
         {
             assert(Future.Record(1,true));
-            assert(std::string_view(Future.Recall()).find("копию")!=Memory.npos);
+            assert(std::string_view(Future.Recall()).find(Clue ? "копию":"вмятину")!=Memory.npos);
             assert(Future.Undo() && Future.Undo() && Future.Record(2,true) && Future.Record(1,true));
             assert(std::string_view(Future.Recall()).find("драки")!=Memory.npos);
         }

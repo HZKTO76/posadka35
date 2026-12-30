@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaChapters.h"
 #include "PosadkaCheckoutRun.h"
+#include "PosadkaHomeRun.h"
 #include "PosadkaDawn.h"
 #include "PosadkaSteps.h"
 #include "PosadkaDelights.h"
@@ -23,6 +24,7 @@ struct Command
 };
 struct Night
 {
+    PosadkaHome::Scene Home;
     PosadkaCheckout::Take Escape;
     PosadkaDawn::Take Trip;
     PosadkaSteps::Take Steps;

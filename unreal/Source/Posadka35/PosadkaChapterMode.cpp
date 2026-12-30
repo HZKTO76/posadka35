@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !Evac.Load(ChapterDisk,Chapters.Book,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !ReturnRide.Load(ChapterDisk,Chapters.Book,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,8 +57,9 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=Evac.Save(Chapters.Book,Fair.Save(Chapters.Book,Motel.Trip.Save(Chapters.Book,WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
+    const auto Previous=Evac.Save(Chapters.Book,Fair.Save(Chapters.Book,Motel.Trip.Save(Chapters.Book,WestNote.Save(Chapters.Book,AshYard.Save(Chapters.Book,
         BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)))))));
+    const auto State=ReturnRide.Save(Chapters.Book,Previous);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -96,6 +97,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Home.Active() || (Page==34 && !Chapters.Open))
+    {
+        if (TickHome(Dt)) return true;
+        if (ReturnRide.Active()) return false;
+    }
     if (Motel.Escape.Local() || (Page==33 && !Chapters.Open))
     {
         if (TickCheckout(Dt)) return true;

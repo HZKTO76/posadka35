@@ -28,6 +28,7 @@
 #include "PosadkaFair.h"
 #include "PosadkaFamiliarMix.h"
 #include "PosadkaCheckoutSound.h"
+#include "PosadkaHomeSound.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -123,6 +124,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> HomeNotice;
+    void HomeSound(PosadkaHome::Foley::Event);
+    void StopHomeSound();
     TWeakObjectPtr<UAudioComponent> CheckoutNotice;
     TWeakObjectPtr<UAudioComponent> CheckoutSignal;
     void CheckoutSound(PosadkaCheckout::Foley::Event);
@@ -212,6 +216,25 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckHomeAudio()
+{
+    using namespace PosadkaHome::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.HomeSound(Event::Demo);M.Mode=0;
+    UGameplayStatics::Paused=true;M.HomeSound(Event::Start);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.HomeNotice.IsValid());
+    for (int I=0;I<=int(Event::Sofa);++I)
+    {
+        const Event Cue=Event(I);
+        M.HomeSound(Cue);
+        assert(M.HomeNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==Sound(Cue,&M.StoryMaster));
+    }
+    M.StopHomeSound();M.StopHomeSound();
+    assert(!M.HomeNotice.IsValid() && !Device.Playing && Device.Starts==Before+8);
+}
 
 void CheckCheckoutAudio()
 {
@@ -926,5 +949,6 @@ int main()
     CheckFairAudio();
     CheckFamiliarAudio();
     CheckCheckoutAudio();
+    CheckHomeAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }
