@@ -38,12 +38,14 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--tyres", action="store_true")
     group.add_argument("--hood", type=Path, help="Path to the torp coachwork export")
-    parser.add_argument("--ridge", action="store_true", help="Run narrow posts at oblique angles")
+    poses = parser.add_mutually_exclusive_group()
+    poses.add_argument("--glance", action="store_true", help="Run thin posts at 81 to 88 degrees")
+    poses.add_argument("--ridge", action="store_true", help="Run narrow posts at oblique angles")
     parser.add_argument("--baseline", action="store_true", help="Record pre-fix hood contact")
     parser.add_argument("--export", type=Path, help="Output directory for hood comparison")
     options = parser.parse_args()
-    if (options.baseline or options.export or options.ridge) and not options.hood:
-        parser.error("--baseline, --ridge and --export require --hood")
+    if (options.baseline or options.export or options.ridge or options.glance) and not options.hood:
+        parser.error("--baseline, --ridge, --glance and --export require --hood")
     with tempfile.TemporaryDirectory() as folder:
         src = Path(folder)/"sweep.cpp"
         src.write_text(fixture(options.tyres, options.hood), encoding="utf-8")
@@ -56,6 +58,8 @@ if __name__ == "__main__":
             args = [str(options.hood), "baseline" if options.baseline else "check"]
             if options.ridge:
                 args.append("--ridge")
+            if options.glance:
+                args.append("--glance")
             if options.export:
                 args.append(str(options.export))
         subprocess.run([str(binary), *args], check=True)

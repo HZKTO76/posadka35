@@ -3,6 +3,7 @@
 #include "PosadkaSoft.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 
 namespace PosadkaPanels
@@ -54,10 +55,119 @@ class HoodFootprint
             for (int I=Drop;I<Used;++I) Points[I]=Points[I+1];
         }
     } Extra;
+    // Буфер исходных проб ограничен независимо от числа вершин капота.
+    // За пределами буфера остаётся прежняя основная и краевая выборка.
+    static constexpr int Capacity=Limit*8;
+    static_assert(Capacity<=256);
+    std::array<Site,Capacity-Limit> Spare;
+    int Stored=0;
+
+    // При скольжении край листа почти параллелен балке. В 24 пробах могут
+    // остаться зазоры шире стойки. Перераспределяем только между крайними
+    // пробами, не расширяя контакт за их пределы и не дорисовывая вершины.
+    void FillGaps(Sections& Keep,const Vec& Normal) const
+    {
+        if (Keep.Used<Limit || Stored<=Limit) return;
+        const double Width=.04*std::hypot(Normal.X,Normal.Z);
+        // На самой границе стойки даже замена проекции на почти равную
+        // может изменить результат теста включения. Оставляем исходный луч.
+        constexpr double Same=1.e-9;
+        if (!(Width>Same)) return;
+        bool Gap=false;
+        for (int I=1;I<Limit;++I)
+        {
+            const double Span=Keep.Points[I].T-Keep.Points[I-1].T;
+            if (Span<Same) return;
+            if (Span>Width) Gap=true;
+        }
+        if (!Gap) return;
+
+        std::array<const Site*,Capacity> Pool;
+        int N=0;
+        for (int I=0;I<Limit;++I) Pool[N++]=&Keep.Points[I];
+        for (int I=0;I<Stored;++I)
+        {
+            const double T=Spare[I].T;
+            if (T<=Keep.Points[0].T || T>=Keep.Points[Limit-1].T) continue;
+            const auto At=std::lower_bound(Keep.Points.begin(),Keep.Points.begin()+Limit,T-Same,
+                [](const Site& P,double L){return P.T<L;});
+            if (At!=Keep.Points.begin()+Limit && At->T>T+Same) Pool[N++]=&Spare[I];
+        }
+        if (N==Limit) return;
+        std::sort(Pool.begin(),Pool.begin()+N,[](const Site* L,const Site* R){return L->T<R->T;});
+
+        // Можно пропустить старую пробу только внутри непрерывно покрытого
+        // отрезка. Иначе в зазор может попасть ранее обнаруженная стойка.
+        // Для каждой правой границы запоминаем первую допустимую левую.
+        std::array<int,Capacity> First,Prefix,Suffix;
+        int Left=0,Required=1,Previous=0;
+        bool HasCandidate=false;
+        Prefix[0]=1;
+        for (int J=1;J<N;++J)
+        {
+            if (J>1 && Pool[J-1]->T==Keep.Points[Required].T) { Previous=J-1; ++Required; }
+            if (Pool[J]->T>Keep.Points[Required-1].T && Pool[J]->T<Keep.Points[Required].T &&
+                Keep.Points[Required].T-Keep.Points[Required-1].T>Width) HasCandidate=true;
+            while (Pool[J]->T-Pool[Left]->T>Width) ++Left;
+            First[J]=std::min(Left,Previous);
+            Prefix[J]=1+Prefix[First[J]];
+        }
+        if (!HasCandidate) return;
+        Suffix[N-1]=1;
+        int Right=N-1;
+        for (int I=N-2;I>=0;--I)
+        {
+            while (First[Right]>I) --Right;
+            Suffix[I]=1+Suffix[Right];
+        }
+        // Минимизируем ширину пропусков. Дороже всего широкие зазоры рядом
+        // с местом удара. При близкой цене предпочитаем более глубокую и
+        // низкую точку. Для каждого числа проб рассматриваем только варианты,
+        // которым хватит лучей на покрытие участков до и после точки J.
+        // Идём справа налево, чтобы читать предыдущий ряд из того же буфера.
+        std::array<std::array<unsigned char,Capacity>,Limit> Parent;
+        std::array<double,Capacity> Cost;
+        constexpr double Unreachable=1.e9;
+        Cost.fill(Unreachable);
+        Cost[0]=0.;
+        for (int K=1;K<Limit;++K)
+        {
+            for (int J=N-Limit+K;J>=K;--J)
+            {
+                double Min=Unreachable;
+                if (Prefix[J]<=K+1 && Suffix[J]<=Limit-K)
+                {
+                    for (int I=std::max(K-1,First[J]);I<J;++I)
+                    {
+                        const double D=Pool[J]->T-Pool[I]->T;
+                        const double Miss=std::max(0.,D-Width)+.5*std::max(0.,D-1.5*Width);
+                        const double Value=Cost[I]+Miss*Width/(Width+std::abs(Pool[I]->T));
+                        if (Value<Min)
+                        {
+                            Min=Value;
+                            Parent[K][J]=static_cast<unsigned char>(I);
+                        }
+                    }
+                }
+                Cost[J]=Min==Unreachable ? Min:Min+.0001*(Pool[J]->At.Y-Pool[J]->Depth);
+            }
+        }
+        if (Cost[N-1]>=Unreachable) return;
+        Sections Selected;
+        Selected.Used=Limit;
+        int J=N-1;
+        for (int K=Limit-1;K>=0;--K)
+        {
+            Selected.Points[K]=*Pool[J];
+            if (K) J=Parent[K][J];
+        }
+        Keep=Selected;
+    }
     void Insert(const HoodFace& Face,Vec V,double Depth)
     {
         const Vec P=V+Face.Normal*Depth;
         Site Probe{P,Depth,(P.X-Face.At.X)*Face.Normal.Z-(P.Z-Face.At.Z)*Face.Normal.X};
+        if (Depth>=0. && Stored<int(Spare.size())) Spare[Stored++]=Probe;
         int Shallow=0;
         for (int I=0;I<Count;++I)
         {
@@ -99,6 +209,7 @@ public:
                 (Left>=0 && -Extra.Points[Left].T<=Extra.Points[Right].T);
             Keep.Add(Extra.Points[TakeLeft ? Left-- : Right++],true);
         }
+        FillGaps(Keep,Face.Normal);
         double Best=-1.;
         for (int I=0;I<Keep.Used;++I)
         {
