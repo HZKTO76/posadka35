@@ -12,6 +12,7 @@
 #include "PosadkaBillSound.h"
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
+#include "PosadkaDelightsSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -265,6 +266,21 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::DelightsSound(PosadkaDelights::Foley::Event Cue,unsigned Late)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    using E=PosadkaDelights::Foley::Event;
+    if (Cue==E::Count || Cue==E::Clean || Cue==E::Duet) LoadStoryMaster();
+    const auto Clip=PosadkaDelights::Foley::Sound(Cue,&StoryMaster,Late);
+    if (!Clip.empty()) PlayChapterSignal(this,DelightsNotice,Clip,0.,true);
+}
+
+void APosadkaMode::StopDelightsSound()
+{
+    if (DelightsNotice.IsValid()) DelightsNotice->Stop();
+    DelightsNotice=nullptr;
 }
 
 void APosadkaMode::StepsSound(PosadkaSteps::Foley::Event Cue,unsigned Late)

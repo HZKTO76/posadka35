@@ -23,6 +23,7 @@
 #include "PosadkaBillSound.h"
 #include "PosadkaDawnSound.h"
 #include "PosadkaStepsSound.h"
+#include "PosadkaDelightsSound.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -117,6 +118,9 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    TWeakObjectPtr<UAudioComponent> DelightsNotice;
+    void DelightsSound(PosadkaDelights::Foley::Event,unsigned=0);
+    void StopDelightsSound();
     TWeakObjectPtr<UAudioComponent> StepsNotice;
     void StepsSound(PosadkaSteps::Foley::Event,unsigned=0);
     void StopStepsSound();
@@ -192,6 +196,53 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckDelightsAudio()
+{
+    using namespace PosadkaDelights::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Previous=Device.Fades;
+    M.Mode=NM_DedicatedServer;
+    M.DelightsSound(Event::Duet,25);
+    M.Mode=0;
+    UGameplayStatics::Paused=true;
+    M.DelightsSound(Event::Count);
+    UGameplayStatics::Paused=false;
+    M.DelightsSound(Event(-1));
+    UGameplayStatics::Muted=true;
+    M.DelightsSound(Event::Doors);
+    UGameplayStatics::Muted=false;
+    assert(!M.MasterRequests && Device.Starts==Before && !M.DelightsNotice.IsValid());
+    std::ifstream Song("Content/PosadkaStory/Music/r02.mp3",std::ios::binary);
+    if (Song)
+    {
+        std::vector<uint8> Data(M.StoryMaster.Bytes);
+        assert(Song.read(reinterpret_cast<char*>(Data.data()),M.StoryMaster.Bytes));
+        assert(Song.peek()==EOF && M.StoryMaster.Load(Data.data(),M.StoryMaster.Bytes));
+    }
+    for (int I=0;I<=int(Event::Miss);++I)
+    {
+        M.DelightsSound(Event(I),25);
+        assert(M.DelightsNotice.IsValid() && !Device.bIsUISound && Device.Playing);
+        const auto Clip=Sound(Event(I),&M.StoryMaster,25);
+        assert(Device.Wave->Queued==Clip && Device.Duration==float(Clip.size())/96000.f+.08f);
+        assert(Device.Fades==Previous+I && M.MasterRequests==std::clamp(I-1,0,3));
+    }
+    M.DelightsSound(Event::Duet,25);
+    auto* First=Device.Wave;
+    UGameplayStatics::Paused=true;
+    M.DelightsSound(Event::Clean);
+    assert(Device.Wave==First && M.MasterRequests==4);
+    UGameplayStatics::Paused=false;
+    M.DelightsSound(Event::Duet,25);
+    assert(Device.Wave!=First && Device.Wave->Queued==First->Queued && Device.Duration==6.08f);
+    assert(Device.Starts==Before+13 && Device.Stops==Device.Starts && Device.Fades==Previous+12);
+    UGameplayStatics::Paused=true;
+    M.StopDelightsSound();
+    M.StopDelightsSound();
+    UGameplayStatics::Paused=false;
+    assert(!M.DelightsNotice.IsValid() && !Device.Playing);
+}
 
 void CheckStepsAudio()
 {
@@ -760,5 +811,6 @@ int main()
     CheckBillAudio();
     CheckDawnAudio();
     CheckStepsAudio();
+    CheckDelightsAudio();
     std::printf("Chapter audio mock OK, %d scheduled stops, silent HUD and alternate takes\n",Device.Stops);
 }

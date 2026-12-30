@@ -96,6 +96,10 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Show.Active() || (Page==30 && !Chapters.Open))
+    {
+        if (TickDelights(Dt)) return true;
+    }
     if (Motel.Steps.Active() || (Page==29 && !Chapters.Open))
     {
         if (TickSteps(Dt)) return true;
