@@ -50,6 +50,7 @@
 #include "PosadkaStepsSound.h"
 #include "PosadkaDelightsSound.h"
 #include "PosadkaFair.h"
+#include "PosadkaFamiliar.h"
 #include "PosadkaFairSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
@@ -212,6 +213,11 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaFamiliar::Call Familiar;
+    bool TickFamiliar(float Dt);
+    void FamiliarSound();
+    void StopFamiliarSound();
+    TWeakObjectPtr<UAudioComponent> FamiliarNotice;
     PosadkaFair::Trip Fair;
     bool TickFair(float Dt);
     void FairSound(PosadkaFair::Foley::Event Cue);

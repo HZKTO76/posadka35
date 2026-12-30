@@ -7,12 +7,13 @@ src=Source/Posadka35
 case ${2:-Dawn} in
     Dawn) mission=Dawn; report=dawn ;;
     Fair) mission=Fair; report=fair ;;
+    Familiar) mission=Familiar; report=familiar ;;
     *) exit 2 ;;
 esac
 mkdir -p "$out"
 sed '/^#include/d' "$src/PosadkaDawnHud.cpp" > "$out/DawnHud.inl"
-if [[ "$mission" == Fair ]]; then
-    sed '/^#include/d' "$src/PosadkaFairHud.cpp" > "$out/FairHud.inl"
+if [[ "$mission" != Dawn ]]; then
+    sed '/^#include/d' "$src/Posadka${mission}Hud.cpp" > "$out/${mission}Hud.inl"
 fi
 sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/DawnJourney.inl"
 sed '/^#include/d' "$src/PosadkaDawnMode.cpp" >> "$out/DawnJourney.inl"

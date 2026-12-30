@@ -1685,6 +1685,10 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (Broadcast.Active() || Duty.Active() || BillRun.Active()) StopBulletin();
         return;
     }
+    if (Familiar.Active() && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
+    {
+        Familiar={};StopFamiliarSound();
+    }
     if ((FairGround || FairCamera || Fair.Active()) && (!IsValid(Driver) || !IsValid(Car) ||
         !Error.IsEmpty() || !bChapters || bMap || bGarage))
     {

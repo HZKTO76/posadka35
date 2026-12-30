@@ -28,6 +28,7 @@
 #include "PosadkaDelightsCues.h"
 #include "PosadkaDawnRoad.h"
 #include "PosadkaFair.h"
+#include "PosadkaFamiliar.h"
 #include "PosadkaFairSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaStarletSound.h"
@@ -59,6 +60,11 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaFamiliar::Call Familiar;
+    bool TickFamiliar(float);
+    std::vector<PosadkaFamiliar::Phase> FamiliarCues;
+    void FamiliarSound(){FamiliarCues.push_back(Familiar.Now);}
+    void StopFamiliarSound(){FamiliarCues.clear();}
     PosadkaFair::Trip Fair;
     bool FairStopped() const {return !Walker && CanPassKey();}
     bool TickFair(float);
@@ -582,6 +588,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "StepsMode.inl"
 #include "DelightsMode.inl"
 #include "FairMode.inl"
+#include "FamiliarMode.inl"
 
 void CorruptTrip()
 {
@@ -677,6 +684,7 @@ int main(int argc,char** argv)
     StepsRuns(Root);
     DelightsRuns(Root);
     FairRuns(Root);
+    FamiliarRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

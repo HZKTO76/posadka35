@@ -96,6 +96,7 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if ((Familiar.Active() || (Page==32 && !Chapters.Open)) && TickFamiliar(Dt)) return true;
     if (Fair.Active() || (Page==31 && !Chapters.Open))
     {
         if (TickFair(Dt)) return true;
