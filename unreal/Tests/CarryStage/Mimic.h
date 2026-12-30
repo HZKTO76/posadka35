@@ -209,6 +209,7 @@ public:
     std::vector<std::unique_ptr<USceneComponent>> components;
     bool hidden=false,tick=true;
     virtual ~AActor()=default;
+    void Destroy(){EndPlay(EEndPlayReason::Destroyed);}
     template<class T>T* CreateDefaultSubobject(const char*)
     {auto* p=new T();components.emplace_back(p);return p;}
     USceneComponent* GetRootComponent()const{return components[0].get();}

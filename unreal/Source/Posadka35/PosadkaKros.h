@@ -1,4 +1,4 @@
-// Репетиция парной позы у стартовой точки. Не является игровой пешкой.
+// Воспоминание о свадьбе. Парная сцена управляет только камерой и позами.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -20,8 +20,9 @@ class POSADKA35_API APosadkaKros : public AActor
 public:
     APosadkaKros();
     bool Start(APosadkaCar* Car,APlayerController* Driver);
-    bool Advance(float Dt);
+    bool Advance(float Time,float CameraTime);
     void Stop();
+    bool MissingCast() const { return bMissingCast; }
     virtual void EndViewTarget(APlayerController* PC) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -34,7 +35,6 @@ private:
     TSharedPtr<FPosadkaKrosCast> CastData;
     TWeakObjectPtr<APlayerController> Player;
     TWeakObjectPtr<APosadkaCar> Vehicle;
-    TWeakObjectPtr<AHUD> HiddenHud;
-    bool bRestoreTick=false;
-    double Seconds=0;
+    TWeakObjectPtr<AHUD> PreviouslyHidden;
+    bool bRestoreTick=false,bMissingCast=false;
 };

@@ -1,0 +1,162 @@
+// Minimal engine surfaces used by TickStory through the shop checkpoint.
+// Same campaign, Kros actor, stream loader, IK, retry and view restoration as in game.
+#include "PosadkaKrosCue.h"
+#include <utility>
+
+namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab }; }
+using FKey=EKeys::Key;
+namespace PosadkaLineup { constexpr int Torp=1; }
+template<class T> bool IsValid(T* ptr){return ptr!=nullptr;}
+template<class T> void Swap(T& a,T& b){std::swap(a,b);}
+struct Keys: APlayerController
+{
+    FKey pressed=EKeys::None;
+    bool held=false;
+    bool WasInputKeyJustPressed(FKey key)const{return key==pressed;}
+    bool IsInputKeyDown(FKey key)const{return key==EKeys::E&&held;}
+};
+struct Stationary: APosadkaCar
+{
+    double speed=0.;
+    struct Speed{double cms;double Size()const{return cms;}};
+    struct Tyres{bool Overturned=false;};
+    Speed GetVelocity()const{return {speed};}
+    Tyres TyreState()const{return {};}
+    bool HandOver(Stationary*,Keys*){return false;}
+};
+struct APosadkaMode
+{
+    PosadkaStory::Campaign Story;
+    PosadkaStory::KrosCue Memory;
+    Stationary vehicle;
+    Keys controller;
+    Stationary *Car=&vehicle,*Walker=nullptr,*Companion=nullptr;
+    Keys* Driver=&controller;
+    int Variant=PosadkaLineup::Torp,saves=0;
+    struct {int Stars=0;} Pursuit;
+    bool bKrosPending=false,bStoryDriving=false,bStoryRehearsal=false;
+    bool bMissingCast=false,bKrosObstructed=false;
+    double shop=0.;
+    bool CanRecallWedding()const;
+    std::array<uint8_t,8> checkpoint{};
+    FString StoryWarning;
+    std::unique_ptr<APosadkaKros> stage;
+    APosadkaKros* Kros=nullptr;
+    APosadkaMode* GetWorld(){return this;}
+    template<class T>T* SpawnActor(){stage=std::make_unique<T>();return stage.get();}
+    bool CanBoard(){return false;}
+    void StoryCast(){}
+    void StoryLight(bool){}
+    bool SaveStory(){++saves;checkpoint=Story.Encode();return true;}
+    double StoryDistance(PosadkaStory::Stop s)const{return s==PosadkaStory::Stop::Shop?shop:1000.;}
+    bool TickStory(float dt);
+    bool InMemory()const;
+    bool StartKros();
+    void EndStoryShot();
+    bool tick(FKey key=EKeys::None)
+    {
+        Driver->pressed=key;
+        return TickStory(.1f);
+    }
+};
+static void testRoute()
+{
+    using namespace PosadkaStory;
+    using namespace EKeys;
+    enum Path { Leave, NoCast, NoRoom, Skip, ResetStart, Wanted, OtherView, Replay, Complete };
+    int count=0;
+    for(auto lead:{Hero::Tsarev,Hero::Utyug})
+    for(auto path:{Leave,NoCast,NoRoom,Skip,ResetStart,Wanted,OtherView,Replay,Complete})
+    {
+        ++count;
+        APosadkaMode game;
+        AActor shot,external;
+        auto& pc=game.controller;
+        auto& story=game.Story;
+        world={};loads=0;
+        fail=path==NoCast?Fault::Seated:path==NoRoom?Fault::Obstruction:Fault::None;
+        pc.target=&shot;pc.pawn=game.Car;pc.held=path==Replay;
+        game.bStoryDriving=true;game.Car->tick=false;pc.hud.bShowHUD=false;
+        story.Lead=lead;story.Place=Stop::Shop;story.Mode=Phase::Choice;story.Time=12.;
+        assert(game.tick(path==Leave?Two:One));
+        assert(!game.bStoryDriving&&story.Place==Stop::Station&&story.Mode==Phase::Travel);
+        assert(story.Together==(path!=Leave)&&game.saves==1);
+        Campaign restored;
+        assert(restored.Decode(game.checkpoint.data(),game.checkpoint.size()));
+        assert(restored.Lead==lead&&restored.Place==Stop::Station&&restored.Together==story.Together);
+        if(path==Leave)assert(!game.stage&&loads==0);
+        if(path>=Skip)
+        {
+            assert(game.InMemory()&&!game.Car->tick&&pc.hud.bShowHUD&&loads==4);
+            auto* actor=game.Kros;
+            auto* body=dynamic_cast<UProceduralMeshComponent*>(actor->components[1].get());
+            auto* guest=dynamic_cast<UProceduralMeshComponent*>(actor->components[2].get());
+            auto* lens=dynamic_cast<UCameraComponent*>(actor->components[3].get());
+            assert(body&&guest&&lens);
+            if(path==Skip)assert(game.tick(BackSpace));
+            if(path==ResetStart)assert(!game.tick(PageDown));
+            if(path==Wanted){game.Pursuit.Stars=1;assert(!game.tick());game.Pursuit.Stars=0;}
+            if(path==OtherView){pc.SetViewTarget(&external);assert(game.tick());}
+            if(path==Replay||path==Complete)
+            {
+                if(path==Replay)
+                {
+                    const auto first=body->vertices;
+                    const auto friendFirst=guest->vertices;
+                    const auto camera=lens->rel.pos;
+                    for(int i=0;i<85;++i)assert(game.tick());
+                    assert(game.Memory.Result()==Outcome::Miss);
+                    pc.held=false;
+                    assert(game.tick(R)&&game.Memory.Time==0.&&game.Kros==actor);
+                    assert(std::memcmp(&camera,&lens->rel.pos,sizeof camera)==0);
+                    const auto unchanged=[](const auto& a,const auto& b)
+                    {
+                        for(int i=0;i<6;++i)
+                        {
+                            assert(a[i].size()==b[i].size());
+                            if(!a[i].empty())assert(!std::memcmp(a[i].data(),b[i].data(),sizeof(FVector)*a[i].size()));
+                        }
+                    };
+                    unchanged(first,body->vertices);
+                    unchanged(friendFirst,guest->vertices);
+                }
+                for(int i=0;i<13;++i)assert(game.tick());
+                assert(game.Memory.Open()&&!pc.held);
+                assert(game.tick(E)&&game.Memory.Result()==Outcome::Success);
+                for(int i=14;i<120;++i)assert(game.tick());
+                assert(game.Memory.Finished()&&loads==4);
+            }
+        }
+        assert(!game.Kros&&!game.InMemory()&&game.Car->tick&&!pc.hud.bShowHUD);
+        assert(pc.target==(path==OtherView?&external:game.Car));
+        assert(game.saves==1&&game.checkpoint==story.Encode());
+        story=restored;
+        assert(!game.tick()&&!game.InMemory()&&game.saves==1);
+        if(path==NoCast || path==Leave || path==OtherView)
+        {
+            assert(!game.CanRecallWedding()&&!game.tick(Enter)&&game.saves==1);
+            assert(game.bMissingCast==(path==NoCast));
+        }
+        if(path==NoRoom || path==Complete)
+        {
+            assert(game.bKrosObstructed==(path==NoRoom));
+            game.shop=45.01;
+            assert(!game.tick(Enter));
+            game.shop=45.;
+            game.Car->speed=30.;
+            assert(!game.tick(Enter));
+            game.Car->speed=0.;
+            game.Pursuit.Stars=1;
+            assert(!game.tick(Enter));
+            game.Pursuit.Stars=0;
+            assert(game.CanRecallWedding()&&game.saves==1);
+            fail=Fault::None;
+            assert(game.tick(Tab)&&story.Lead!=lead&&game.saves==2);
+            assert(game.tick(Enter)&&game.InMemory()&&!game.bKrosObstructed);
+            assert(std::string(game.Memory.Line()).starts_with(lead==Hero::Tsarev?"Утюг":"Царёв"));
+            assert(game.tick(BackSpace)&&!game.InMemory()&&game.saves==2);
+            assert(game.checkpoint==story.Encode()&&pc.target==game.Car&&game.Car->tick);
+        }
+    }
+    std::cerr<<"Shop routes="<<count<<" leads=2 replays=2 duplicate saves=0\n";
+}

@@ -26,6 +26,7 @@
 #include "PosadkaPursuit.h"
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
+#include "PosadkaKrosCue.h"
 #include "PosadkaMode.generated.h"
 
 class SWidget;
@@ -110,6 +111,10 @@ public:
     bool TakingShots() const { return bTakingShots; }
     PosadkaWeather::Climate Weather;
     PosadkaStory::Campaign Story;
+    PosadkaStory::KrosCue Memory;
+    bool InMemory() const;
+    bool CanRecallWedding() const;
+    bool bKrosObstructed=false;
     bool bStory=false;
     FString StoryWarning;
     double StoryDistance(PosadkaStory::Stop Destination) const;
@@ -117,7 +122,7 @@ public:
 
 private:
     bool bStoryPrimary=false,bStoryRehearsal=false,bStoryDriving=false;
-    bool bKrosPending=false;
+    bool bKrosPending=false,bMissingCast=false;
     UPROPERTY(Transient) APosadkaKros* Kros=nullptr;
     UPROPERTY(Transient) ACameraActor* StoryCamera=nullptr;
     TMap<FString,FVector2D> StoryPoints;
@@ -126,6 +131,7 @@ private:
     bool CheckStoryPair();
     bool SaveStory();
     void BeginStory();
+    bool StartKros();
     void StoryCast();
     bool TickStory(float Dt);
     UPROPERTY(Transient) URectLightComponent* StoryFill=nullptr;

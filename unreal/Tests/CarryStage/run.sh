@@ -21,6 +21,13 @@ mkdir -p "$out"
         printf '// %s\n' "$file"
         sed -E '/^#(include|pragma)/s/.*//' "$file"
     done
+    # Use the original flow from the shop decision up to the next driving
+    # shot. Lighting and the other, in-car, camera are outside this test.
+    echo '#include "Route.inl"'
+    sed -n '/^void APosadkaMode::EndStoryShot()/,/^    if (Weather.Read()/ { /^    if (Weather.Read()/!p; }' "$src/PosadkaStory.cpp"
+    echo '    return true; }'
+    sed -n '/^bool APosadkaMode::TickStory(/,/^    if (!StoryCamera)/ { /^    if (!StoryCamera)/!p; }' "$src/PosadkaStory.cpp"
+    echo '    return true; }'
     echo '#include "Check.inl"'
 } > "$out/Stage.cpp"
 read -ra opts <<< "${FLAGS:--O2}"

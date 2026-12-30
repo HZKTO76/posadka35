@@ -126,7 +126,33 @@ foreach ($Body in $FleetKg.Keys) {
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
 & (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
-if ($KrosCarry) { & (Join-Path $PSScriptRoot 'PrepareCarry.ps1') -Data $Data }
+# A complete insert works offline. Never silently drop a damaged installed
+# pose, a failed bake or an incomplete set of imported character materials.
+function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required) {
+    $Check = Join-Path $Root 'PrepareCarry.ps1'
+    if (Test-Path -LiteralPath (Join-Path $Data 'runtime/kasper_carry.pose')) {
+        & $Check -Data $Data -CheckOnly
+        return $true
+    }
+    foreach ($Leaf in 'kasper.json','kasper_cine.json','kasperc.webp','kaspern.webp',
+                       'kasper_fc.webp','kasper_fn.webp','kasper_fr.webp','kasper_hc.webp') {
+        $File = Join-Path $Root "../ppl/$Leaf"
+        if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
+            if ($Required) { throw "Missing kros source $File" }
+            Write-Warning "Missing kros source $File. Story continues without the wedding memory."
+            return $false
+        }
+    }
+    try {
+        & $Check -Data $Data | Out-Host
+    } catch {
+        if ($Required -or $_.Exception.Message -notlike 'KasperBake.py requires Python *') { throw }
+        Write-Warning "$($_.Exception.Message) Story continues without the wedding memory."
+        return $false
+    }
+    return $true
+}
+$CarryReady = $PosadkaStory -and (Initialize-PosadkaCarry -Root $PSScriptRoot -Data $Data -Required:$KrosCarry)
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
     [void](Get-PosadkaInputSize "$Data\utug\$Name.png")
@@ -508,6 +534,11 @@ function Invoke-PosadkaImport([string]$Name, [string]$Marker, [string[]]$Options
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_UTUG_OK materials=5 textures=5\b' -Quiet)) {
         throw "Missing Utug materials. Inspect $Log"
     }
+    if ($Name -eq 'materials' -and $CarryReady -and (
+        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_KASPER_OK materials=5 textures=5\b' -Quiet) -or
+        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_KASPER_MELANGE_OK materials=1 textures=2\b' -Quiet))) {
+        throw "Missing Kasper wedding materials. Inspect $Log"
+    }
     if ($Name -eq 'materials' -and -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_WEATHER_OK roads=3\b' -Quiet)) {
         throw "Road shader import failed. Inspect $Log"
     }
@@ -574,7 +605,7 @@ foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Hero\M_$Kind.uasset")
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\M_$Kind.uasset")
 }
-if ($KrosCarry) {
+if ($CarryReady) {
     foreach ($Leaf in 'M_Face','M_Hair','M_Eye','M_Detail','Melange/M_Body') {
         [void](Get-PosadkaInputSize "$PSScriptRoot/Content/Posadka/Kasper/$Leaf.uasset")
     }

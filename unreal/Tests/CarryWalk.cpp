@@ -4,6 +4,7 @@
 #include "../Source/Posadka35/PosadkaKasperSeat.h"
 #include "../Source/Posadka35/PosadkaKasperBlink.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
+#include "../Source/Posadka35/PosadkaKrosCue.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -151,8 +152,28 @@ static void Sample(const Pair& Cast,int Hz,int Frame,float Time,std::ostream& Tr
 int main(int Argc,char** Argv)
 {
     const bool Clip=Argc==4 && std::string(Argv[3])=="--frames";
-    if (Argc!=3 && !Clip) return 2;
+    const bool Cue=Argc==4 && std::string(Argv[3])=="--cue";
+    if (Argc!=3 && !Clip && !Cue) return 2;
     Pair Cast(Argv[1]);
+    if (Cue)
+    {
+        // Same wall time, different foot placement. These two frames precede
+        // the facial response. Compare from a single fixed full-body camera.
+        fs::create_directories(Argv[2]);
+        LockSoles(Cast.U.Parts[Body],Cast.Rest.data());
+        FitSuit(Cast.U.Parts[Body]);
+        for (bool Hit:{true,false})
+        {
+            PosadkaStory::KrosCue Beat;
+            Beat.Reset(PosadkaStory::Hero::Utyug);
+            for (int I=0;I<240;++I) Beat.Advance(1./60.,Hit && I==96);
+            Check((Beat.Result()==PosadkaStory::Outcome::Success)==Hit,"QTE state");
+            const char* Key=Hit ? "hit":"miss";
+            Cast.Capture(fs::path(Argv[2])/Key,float(Beat.Actors()));
+            std::cout<<Key<<','<<Beat.Time<<','<<Beat.Actors()<<','<<std::quoted(Beat.Line())<<'\n';
+        }
+        return 0;
+    }
     auto Invalid=At(0.f);
     Invalid.Ankles[0].X=200;
     auto Bones=Cast.Rest;
