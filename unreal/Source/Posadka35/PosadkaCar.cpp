@@ -1173,12 +1173,34 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                                       {-Inward.Y,Inward.Z,Inward.X},Closing,Band.Half))
             {
                 PosadkaPanels::HoodFace Edge;
+                bool bFromStrip=false;
                 if (Band.Half>0. && Bodies.Panels().RaisedHood())
                 {
                     const auto Local=BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Hit.ImpactPoint-Position))*.01;
                     const auto Axis=BodyPose.InverseTransformVectorNoScale(Rotation.UnrotateVector(Hit.ImpactNormal));
                     Edge.At={-Local.Y,Local.Z,Local.X};
                     Edge.Normal={-Axis.Y,Axis.Z,Axis.X};
+                    // Тонкая коробка на нижней кромке ищет выступ того же
+                    // компонента между лучами. Положение удара получаем
+                    // независимо через Covered, а не от контакта коробки.
+                    Edge.Locate=[&](PosadkaSoft::Vec A,PosadkaSoft::Vec B,PosadkaSoft::Vec& Hint)
+                    {
+                        const auto Mid=(A+B)*.5;
+                        const auto Segment=B-A;
+                        const FVector P=Position+Rotation.RotateVector(
+                            BodyPose.TransformPosition(FVector(Mid.Z,-Mid.X,Mid.Y)*100.));
+                        const auto Facing=ShapeRotation*FQuat(FVector::UpVector,std::atan2(-Segment.X,Segment.Z));
+                        const auto Strip=FCollisionShape::MakeBox(FVector(50.*std::sqrt(Segment.Squared()),.5,.5));
+                        FHitResult Probe;
+                        const auto StepNormal=Hit.ImpactNormal;
+                        if (!GetWorld()->SweepSingleByObjectType(Probe,P+StepNormal*10.,P-StepNormal*10.,
+                            Facing,Objects,Strip,Params) || Probe.bStartPenetrating || Probe.GetComponent()!=Component ||
+                            FVector::DotProduct(Probe.ImpactNormal,StepNormal)<=.90) return false;
+                        const auto V=BodyPose.InverseTransformPosition(Rotation.UnrotateVector(Probe.ImpactPoint-Position));
+                        Hint={-.01*V.Y,.01*V.Z,.01*V.X};
+                        bFromStrip=true;
+                        return true;
+                    };
                     // Только исходная грань того же компонента. Лучи проверяют
                     // выступ у листа, не расширяя полосу для шин и каркаса.
                     Edge.Covered=[&](PosadkaSoft::Vec V,double Depth)
@@ -1194,7 +1216,7 @@ void APosadkaCar::MoveSwept(FVector& Position, const FVector& Delta)
                         if (!(std::abs(Gap)<5. && Gap<=Depth*100.+.10)) return false;
                         const auto& W=Test.ImpactPoint;
                         Edge.Confirmed={{{-.01*W.Y,.01*W.Z,.01*W.X},
-                                         {-StepNormal.Y,StepNormal.Z,StepNormal.X}},Key,Depth-.01*Gap};
+                                         {-StepNormal.Y,StepNormal.Z,StepNormal.X}},Key,Depth-.01*Gap,bFromStrip};
                         return true;
                     };
                 }

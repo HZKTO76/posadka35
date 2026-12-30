@@ -13,7 +13,11 @@ struct FCollisionQueryParams
     bool bReturnFaceIndex=false;
     FCollisionQueryParams(int,bool,const void*){}
 };
-struct FCollisionShape { static FCollisionShape MakeBox(FVector){return {};} };
+struct FCollisionShape
+{
+    FVector Extent;
+    static FCollisionShape MakeBox(FVector V){return {V};}
+};
 struct APosadkaCivilCar:USceneComponent { FVector VelocityAt(FVector)const{return {};} };
 struct APosadkaMode
 {
@@ -39,16 +43,37 @@ struct FHitResult
 struct World
 {
     mutable FPrimitive Surface,Nearby{124};
-    mutable int Rays=0,Boxes=0;
+    mutable int Rays=0,Boxes=0,SpanBoxes=0;
     FVector Point,Face,Up;
     double Low=0.,High=0.,Origin=0.;
     bool Wall=false,Rack=false,Absent=false;
     double HalfSpan=18.,Post=0.,PostHalf=7.,PostTop=152.,Recess=0.;
     bool Separate=false,Local=false;
     template<class T> T* GetAuthGameMode()const{return nullptr;}
-    bool SweepSingleByObjectType(FHitResult& Hit,FVector,FVector,FQuat,const FCollisionObjectQueryParams&,
-                                 FCollisionShape,const FCollisionQueryParams&)const
+    bool SweepSingleByObjectType(FHitResult& Hit,FVector A,FVector B,FQuat Facing,const FCollisionObjectQueryParams&,
+                                 FCollisionShape Shape,const FCollisionQueryParams&)const
     {
+        if (Shape.Extent.Y==.5 && Shape.Extent.Z==.5)
+        {
+            if (++SpanBoxes>1) throw std::runtime_error("more than one hood strip");
+            if (!Local || Absent || !Post) return false;
+            const auto Along=FVector::CrossProduct(Up,Face);
+            const auto X=Facing.RotateVector(FVector::ForwardVector);
+            const auto D=B-A;
+            if (std::abs(std::abs(FVector::DotProduct(X,Along))-1.)>1.e-6 ||
+                (D+Face*20.).SizeSquared()>1.e-8 || !(Shape.Extent.X>1.9))
+                throw std::runtime_error("misaligned hood strip");
+            const auto Centre=(A+B)*.5;
+            const double Z=Origin+FVector::DotProduct(Centre-Point,Up);
+            const double Offset=FVector::DotProduct(Centre-Point,Along);
+            const double L=std::max(Offset-Shape.Extent.X,Post-PostHalf);
+            const double R=std::min(Offset+Shape.Extent.X,Post+PostHalf);
+            if (L>R || Z>PostTop+.5 || Z<High-.5 || std::abs(Recess)>9.5) return false;
+            Hit.ImpactPoint=Point+Up*(Z-Origin)+Along*((L+R)*.5)-Face*Recess;
+            Hit.ImpactNormal=Face;
+            Hit.Component=Separate ? &Nearby:&Surface;
+            return true;
+        }
         if (++Boxes!=(Rack ? 2:1)) return false;
         Hit.ImpactPoint=Point;
         Hit.ImpactNormal=Face;
