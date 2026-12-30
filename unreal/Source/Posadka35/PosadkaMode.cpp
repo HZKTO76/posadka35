@@ -1680,7 +1680,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (bLeadPending) return;
     }
     if (bChapters && (PosadkaRiver::Page(Chapters.Book.Page) || StrandedBus || RiverStore || RiverPier ||
-                       Chapters.Book.Page==18 || ClinicCart))
+                       Chapters.Book.Page==18 || Chapters.Book.Page==21 || ClinicCart))
         UpdateRiverWorld();
     if (bChapters && (PosadkaSmoke::Page(Chapters.Book.Page) || YardFence || SmokeMist || SmokeFire))
         UpdateSmokeWorld(DeltaSeconds);
@@ -1788,7 +1788,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
             (bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
-                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21)))
+                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || WardRun.Ready))
                 ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
     }
     if (Walker && PhoneTake.Active) HidePassenger();

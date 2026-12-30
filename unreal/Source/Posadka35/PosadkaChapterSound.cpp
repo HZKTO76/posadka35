@@ -4,6 +4,7 @@
 #include "PosadkaRiverSound.h"
 #include "PosadkaBeatSound.h"
 #include "PosadkaSmokeSound.h"
+#include "PosadkaWardSound.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -210,6 +211,7 @@ void APosadkaMode::StopCheck()
 
 void APosadkaMode::StopRowSound()
 {
+    WardReel=nullptr;
     if (SmokeAlert.IsValid()) SmokeAlert->Stop();
     SmokeAlert=nullptr;
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
@@ -256,6 +258,38 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::WardSound(bool Start,bool Caught)
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    // Один компонент на всю сцену. До пятой секунды дорожки идентичны.
+    if (Start)
+    {
+        StopRowSound();
+        if (UGameplayStatics::IsGamePaused(this)) return;
+        auto* Wave=NewObject<USoundWaveProcedural>(this);
+        Wave->SetSampleRate(48000,false);
+        Wave->NumChannels=2;
+        Wave->Duration=INDEFINITELY_LOOPING_DURATION;
+        const auto& First=PosadkaWard::Corridor::Reel().Lead;
+        Wave->QueueAudio(reinterpret_cast<const uint8*>(First.data()),int32(First.size()*sizeof(int16)));
+        if (auto* Sound=UGameplayStatics::CreateSound2D(this,Wave))
+        {
+            ChapterSignal=Sound;
+            WardReel=Wave;
+            Sound->bIsUISound=false;
+            Sound->Play();
+            Sound->StopDelayed(7.08f);
+        }
+        return;
+    }
+    // На 4,8 с исход известен. Отмена или повторный вызов не продлевают звук.
+    auto* Wave=WardReel;
+    WardReel=nullptr;
+    if (!IsValid(Wave) || !ChapterSignal.IsValid() || !ChapterSignal->IsPlaying()) return;
+    const auto& Tail=PosadkaWard::Corridor::Reel().Ends[Caught];
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Tail.data()),int32(Tail.size()*sizeof(int16)));
 }
 
 void APosadkaMode::SmokeSound(PosadkaSmoke::Cue Event)

@@ -15,6 +15,7 @@
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
+#include "PosadkaWard.h"
 #include "PosadkaSmokeSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
@@ -40,6 +41,15 @@ struct Vehicle
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
+    PosadkaWard::Rescue WardRun;
+    bool TickWard(float);
+    int WardStarts=0,WardTails=0,RowStops=0;
+    bool WardHit=false;
+    void WardSound(bool Start,bool Hit)
+    {
+        if (Start) ++WardStarts;
+        else {++WardTails; WardHit=Hit;}
+    }
     PosadkaSmoke::Yard AshYard;
     bool TickSmoke(float);
     std::vector<PosadkaSmoke::Cue> YardAudio;
@@ -89,7 +99,7 @@ struct APosadkaMode
     int RowStarts=0,RowEchoes=0;
     bool TickRow(float);
     void RowSound(bool Reply){if (Reply) ++RowEchoes; else ++RowStarts;}
-    void StopRowSound() {}
+    void StopRowSound() {++RowStops;}
     bool TickBoxes(float);
     PosadkaBox::Pose BoxPosition() const {return Here;}
     bool ShowSpotter(float) {if (Stage) ++Spotters; return Stage;}
@@ -478,6 +488,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "RiverMode.inl"
 #include "BeatMode.inl"
 #include "SmokeMode.inl"
+#include "WardMode.inl"
 
 void CorruptTrip()
 {
@@ -563,6 +574,7 @@ int main(int argc,char** argv)
     BeatDriveRuns(Root);
     BeatRoad(Root);
     SmokeRuns(Root);
+    WardRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

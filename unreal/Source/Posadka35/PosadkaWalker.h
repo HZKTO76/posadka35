@@ -8,6 +8,7 @@
 namespace PosadkaReunion { struct Moment; }
 
 class APosadkaCar;
+class APosadkaMode;
 class APlayerController;
 class UBoxComponent;
 class UCameraComponent;
@@ -59,6 +60,10 @@ private:
     bool bLatchBlocked=false;
     bool bRiverBlocked=false;
     bool bYardBlocked=false;
+    bool bOnWard=false;
+    bool bWardBlocked=false;
+    bool ActWard(const APosadkaMode* Mode);
+    bool WardCamera(struct FMinimalViewInfo& Out);
     bool YardCamera(struct FMinimalViewInfo& Out);
     bool RiverCamera(struct FMinimalViewInfo& Out);
     bool DitchCamera(struct FMinimalViewInfo& Out);

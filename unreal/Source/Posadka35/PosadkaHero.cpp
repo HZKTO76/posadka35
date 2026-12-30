@@ -20,6 +20,8 @@
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaWardPose.h"
+#include "PosadkaWardPush.h"
 #include "PosadkaReunionLook.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Materials/MaterialInterface.h"
@@ -432,6 +434,12 @@ void UPosadkaHero::CafeTake(const PosadkaCafe::Take& Shot)
     UpdatePose(0,2.f,false);
 }
 
+void UPosadkaHero::WardTake(const PosadkaWard::Rescue& Shot)
+{
+    if (!Ready() || Pose->bSeated || (!bPartner && TakeOutfit==INDEX_NONE) || Pose->bRecording) return;
+    UpdatePose(0,2.f,false,nullptr,nullptr,&Shot);
+}
+
 void UPosadkaHero::RecordTake(float Seconds,float Hold)
 {
     if (!Ready() || Pose->bSeated) return;
@@ -441,14 +449,14 @@ void UPosadkaHero::RecordTake(float Seconds,float Hold)
     UpdatePose(0,2.f,false);
 }
 
-void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide,const PosadkaRow::Take* Row)
+void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide,const PosadkaRow::Take* Row,const PosadkaWard::Rescue* Ward)
 {
     auto& S=*Pose;
     S.LastVertical=Vertical;
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
-    if (S.Weight>0.f)
+    if (!Ward && S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
         else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
@@ -459,15 +467,20 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const bool bDirected=Row || Guide || S.bRecording;
-    const auto Face=Row ? PosadkaRow::Face(*Row,bPartner):
+    const bool bDirected=Ward || Row || Guide || S.bRecording;
+    const float FilmTime=Ward ? float(std::max(0.,Ward->T)):0.f;
+    const auto Face=Ward ? (bPartner ? PosadkaWard::Look(*Ward):PosadkaWard::Face(FilmTime,Ward->Caught)):
+        Row ? PosadkaRow::Face(*Row,bPartner):
         Guide ? PosadkaSpotter::Face(*Guide,bPartner):
         S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
         S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
-    const float Blink=Row
+    const float Blink=Ward
+        ? (bPartner ? PosadkaWard::Push(*Ward,S.Data->Clips,Avatar,Matrices):
+            PosadkaWard::Pose(FilmTime,Ward->Caught,S.Data->Clips,Avatar,Matrices))
+        : Row
         ? PosadkaRow::Pose(*Row,bPartner,S.Data->Clips,Avatar,Matrices)
         : Guide
         ? PosadkaSpotter::Pose(*Guide,bPartner,S.Data->Clips,Avatar,Matrices)
@@ -495,7 +508,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     S.Closed=Closed;
     if (!bDirected) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
-    if (S.Weight>0.f)
+    if (!Ward && S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);

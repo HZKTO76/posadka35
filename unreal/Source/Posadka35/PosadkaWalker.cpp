@@ -142,7 +142,7 @@ bool APosadkaWalker::ToggleView()
 void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime, OutResult);
-    if (YardCamera(OutResult) || RiverCamera(OutResult) || DitchCamera(OutResult) || MomentCamera(OutResult)) return;
+    if (WardCamera(OutResult) || YardCamera(OutResult) || RiverCamera(OutResult) || DitchCamera(OutResult) || MomentCamera(OutResult)) return;
     if (bMomentVisible)
     {
         Hero->SetVisibility(bThirdPerson,true);
@@ -368,6 +368,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     bFreshExit=false;
     const auto* LiveMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
+    if (ActWard(LiveMode)) return;
     const bool Speaking=LiveMode && LiveMode->bStory && LiveMode->StreetTalk.Words();
     Hero->Converse(Speaking ? PosadkaFace::Passing(LiveMode->Story,
         bWaiting ? LiveMode->Story.Partner():LiveMode->Story.Lead,LiveMode->StreetTalk):PosadkaFace::Cue{});

@@ -7,6 +7,8 @@
 #include "PosadkaSmoke.h"
 #include "PosadkaSmokeGate.h"
 #include "PosadkaGurney.h"
+#include "PosadkaWard.h"
+#include <fstream>
 #include "PosadkaStranded.h"
 #include <cassert>
 #include <cstdio>
@@ -77,12 +79,41 @@ public:
     void SetCollisionResponseToAllChannels(Channel C){Blocks=C==ECR_Block;}
 };
 
+class UPosadkaHero : public USceneComponent
+{
+public:
+    bool Available=true,Recording=false,Visible=false;
+    int Takes=0;
+    PosadkaWard::Rescue Last;
+    void ForRecording(bool Utyug,int Slot)
+    {
+        assert(!Registered && Alive && !Utyug && !Slot && Parent);
+        Recording=true;
+    }
+    bool HasRole(bool Utyug) const
+    {
+        return Alive && Registered && Recording && Available && !Utyug;
+    }
+    void WardTake(const PosadkaWard::Rescue& V)
+    {
+        assert(HasRole(false));
+        ++Takes;
+        Last=V;
+    }
+    void SetVisibility(bool Show,bool Children)
+    {
+        assert(Children && Registered && Takes);
+        Visible=Show;
+    }
+};
+
 struct AActor
 {
     bool Alive=true;
     USceneComponent Base;
     USceneComponent* Root=nullptr;
     UBoxComponent Box;
+    UPosadkaHero Patient;
     std::deque<UBoxComponent> Boxes;
     std::deque<UProceduralMeshComponent> Meshes;
     int *Attempts=nullptr, *FailMesh=nullptr;
@@ -94,7 +125,7 @@ struct AActor
     void Destroy()
     {
         assert(Alive);
-        Alive=Base.Alive=Box.Alive=false;
+        Alive=Base.Alive=Box.Alive=Patient.Alive=false;
         for (auto& M:Meshes) M.Alive=false;
     }
 };
@@ -103,6 +134,7 @@ template<class T> T* NewObject(AActor* A)
     assert(IsValid(A));
     T* P;
     if constexpr (std::is_same_v<T,UBoxComponent>) P=A->Box.Owner ? &A->Boxes.emplace_back():&A->Box;
+    else if constexpr (std::is_same_v<T,UPosadkaHero>) P=&A->Patient;
     else P=&A->Base;
     assert(!P->Owner);
     P->Owner=A;
@@ -138,6 +170,8 @@ struct UWorld
     std::deque<AActor> Actors;
     int Traces=0,Spawns=0,Meshes=0,FailRay=0,FailSpawn=0,FailMesh=0;
     Fault Error=Fault::None;
+    double CartGrade=0.,CartCrossfall=0.;
+    int FailPatient=0;
     double GetTimeSeconds() const {return Time;}
     bool LineTraceSingleByObjectType(FHitResult& H,FVector A,FVector B,FCollisionObjectQueryParams Mask,
                                      FCollisionQueryParams Params)
@@ -155,6 +189,11 @@ struct UWorld
         double Z=(A.Z+B.Z)*.5;
         if (Z< -100.)
             Z+=Grade*S.Ahead(A.X*.01,A.Y*.01)+Crossfall*S.Right(A.X*.01,A.Y*.01);
+        if (Close(Z,-21.5))
+        {
+            const auto& Bed=PosadkaBeat::Cot;
+            Z+=CartGrade*Bed.Ahead(A.X*.01,A.Y*.01)+CartCrossfall*Bed.Right(A.X*.01,A.Y*.01);
+        }
         if (Traces==FailRay && Error==Fault::NaN) Z=std::numeric_limits<double>::quiet_NaN();
         H.ImpactPoint={A.X,A.Y,Z};
         return true;
@@ -163,6 +202,7 @@ struct UWorld
     {
         if (++Spawns==FailSpawn) return nullptr;
         auto& A=Actors.emplace_back();
+        A.Patient.Available=Spawns!=FailPatient;
         A.Attempts=&Meshes; A.FailMesh=&FailMesh;
         return &A;
     }
@@ -203,6 +243,14 @@ struct APosadkaMode
     APlayerController* Driver=&User;
     bool bMap=false,bGarage=false;
     AActor *ClinicCart=nullptr;
+    bool PartnerDriving=true;
+    bool ChapterRole() const {return PartnerDriving;}
+    PosadkaWard::Rescue WardRun;
+    UProceduralMeshComponent* WardBase=nullptr;
+    UPosadkaHero* WardPatient=nullptr;
+    bool bWardAnimated=false;
+    bool PlacePatient();
+    void UpdateWardWorld();
     AActor *StrandedBus=nullptr,*RiverStore=nullptr,*RiverPier=nullptr;
     UProceduralMeshComponent *RiverLamps=nullptr,*StoreDoor=nullptr,*StoreBag=nullptr,*RiverPlank=nullptr;
     struct {PosadkaChapters::Reading Book; bool Open=false;} Chapters;
@@ -533,8 +581,10 @@ static void TestWard()
 }
 
 #include "SmokeWorld.inl"
-int main()
+#include "WardWorld.inl"
+int main(int argc,char** argv)
 {
+    CheckWardWorld(argc==2 ? argv[1]:nullptr);
     CheckYard();
     TestWard();
     Recovery();
