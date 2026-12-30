@@ -9,8 +9,21 @@ enum class Outcome { Waiting,Success,Miss };
 struct Cue
 {
     double Time=0.;
-    void Reset() { *this=Cue{}; }
+    void Reset(bool SecondPass=false)
+    {
+        *this=Cue{};
+        if (SecondPass) Deadline+=.6;
+    }
     bool Open() const { return Result==Outcome::Waiting && Time+Epsilon>=Signal && Time<Deadline; }
+    // В конце окна захват с нуля уже не успеет набрать 450 мс.
+    bool TooLate() const
+    {
+        return Open() && (PressedAt>=0. ? PressedAt:Time)+Hold>Deadline+Epsilon;
+    }
+    double WindowLeft() const
+    {
+        return Open() ? std::clamp((Deadline-Hold-Time)/(Deadline-Hold-Signal),0.,1.):0.;
+    }
     bool Early() const { return WasDown && PressedAt<0. && Result==Outcome::Waiting; }
     double Progress() const
     {
@@ -43,7 +56,8 @@ struct Cue
     }
 
 private:
-    static constexpr double Signal=.6,Deadline=2.6,Hold=.45;
+    static constexpr double Signal=.6,Hold=.45;
+    double Deadline=2.6;
     static constexpr double Epsilon=2.e-7; // накопленная погрешность float DeltaSeconds
     Outcome Result=Outcome::Waiting;
     double PressedAt=-1.;

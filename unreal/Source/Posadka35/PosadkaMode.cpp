@@ -1664,10 +1664,15 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const auto PreviousLead=Story.Lead;
         const bool Handled=(bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
+        if (bStory) TickProof(DeltaSeconds);
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
     }
-    else TickReunion(0.f,false);
+    else
+    {
+        Trial.Cancel(Driver->IsInputKeyDown(EKeys::E));
+        TickReunion(0.f,false);
+    }
     if (Press(EKeys::F8))
     {
         Upscale.Cycle();

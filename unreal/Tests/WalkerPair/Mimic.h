@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
-#include "PosadkaStory.h"
+#include "PosadkaProof.h"
 #include "PosadkaFollow.h"
 #define TEXT(s) s
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
-namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16};}
+using FKey=int;
+namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16,E=32,M=64,Q=128,
+                           BackSpace=256,SpaceBar=512,V=1024,O=2048};}
 #include "PosadkaLineup.h"
 
 #define UCLASS(...)
@@ -25,7 +27,8 @@ namespace FMath
     template<typename T> T Square(T a){return a*a;}
 }
 
-struct FRotator { double Pitch=0,Yaw=0,Roll=0; };
+struct FVector;
+struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; };
 struct FVector
 {
     double X=0,Y=0,Z=0;
@@ -33,16 +36,28 @@ struct FVector
     FVector operator+(FVector v) const {return {X+v.X,Y+v.Y,Z+v.Z};}
     double SizeSquared() const {return X*X+Y*Y+Z*Z;}
     double Size() const {return std::sqrt(SizeSquared());}
+    static double DotProduct(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
+    FVector GetSafeNormal() const
+    {
+        const double n=Size();
+        return n>0 ? FVector{X/n,Y/n,Z/n}:FVector{};
+    }
     static double DistSquared(FVector a,FVector b){return (a-b).SizeSquared();}
 };
+inline FVector FRotator::Vector() const
+{
+    constexpr double rad=3.141592653589793/180.;
+    return {std::cos(Pitch*rad)*std::cos(Yaw*rad),std::cos(Pitch*rad)*std::sin(Yaw*rad),std::sin(Pitch*rad)};
+}
 struct FTransform
 {
     FVector Origin;
+    FVector TransformPosition(FVector v) const {return Origin+v;}
     FVector InverseTransformPosition(FVector v) const {return v-Origin;} // cars at yaw zero
 };
 struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{};};
 struct FQuat {static constexpr int Identity=0;};
-enum ECollisionChannel {ECC_Pawn};
+enum ECollisionChannel {ECC_Pawn,ECC_Visibility};
 struct FCollisionShape {static float MakeSphere(float radius){return radius;}};
 struct Object {bool Alive=true;};
 bool IsValid(const Object* o){return o && o->Alive;}
@@ -58,6 +73,16 @@ struct UWorld
 {
     bool Floor=true,Wall=false;
     FHitResult Probe;
+    int Photos=0,BlockPhoto=-1;
+    FVector Eye{},Plate{};
+    bool LineTraceTestByChannel(FVector start,FVector end,ECollisionChannel channel,const FCollisionQueryParams& query)
+    {
+        assert(channel==ECC_Visibility && query.Self && query.Ignore && query.Self!=query.Ignore);
+        Eye=start;
+        Plate=end;
+        ++Photos;
+        return Wall || Photos==BlockPhoto;
+    }
     bool LineTraceSingleByChannel(FHitResult& hit,FVector start,FVector end,ECollisionChannel,
                                   const FCollisionQueryParams& query) const
     {
@@ -90,6 +115,7 @@ struct APlayerController : Object
     FRotator View;
     bool Authority=true;
     int Keys=EKeys::Tab;
+    bool IsInputKeyDown(int k) const {return (Keys&k)!=0;}
     bool WasInputKeyJustPressed(int k) const {return (Keys&k)!=0;}
     bool HasAuthority() const {return Authority;}
     APawn* GetPawn() const {return Pawn;}
@@ -120,6 +146,8 @@ public:
     Tyres TyreState() const {return Tyre;}
     FVector Up{0,0,1};
     FVector GetActorUpVector() const {return Up;}
+    APosadkaCar* Body=this;
+    FTransform GetComponentTransform() const {return GetActorTransform();}
     int Model=PosadkaLineup::Torp;
     bool IsParked() const {return Parked;}
     void SetParked(bool value){Parked=value;}
@@ -156,6 +184,8 @@ namespace EEndPlayReason {enum Type {Destroyed};}
 struct ACharacter : APawn
 {
     bool bUseControllerRotationYaw=true,Jumping=false,Input=false;
+    FVector GetPawnViewLocation() const {return Position+FVector{0,0,76};}
+    FRotator GetControlRotation() const {assert(Controller);return Controller->GetControlRotation();}
     mutable Movement Move;
     mutable UWorld World;
     Movement* GetCharacterMovement() const {return &Move;}
@@ -174,6 +204,18 @@ struct APosadkaMode
     PosadkaStory::Campaign Story{};
     struct {int Stars=0;} Pursuit{};
     bool bStory=false,bFreeDuo=true,bMap=false,bGarage=false,bStoryRehearsal=false;
+    PosadkaStory::Proof Trial{};
+    Object* Kros=nullptr;
+    int Variant=PosadkaLineup::Torp;
+    UWorld World{};
+    UWorld* GetWorld(){return &World;}
+    double PaintMetres=20.;
+    double StoryDistance(PosadkaStory::Stop where) const
+    {
+        assert(where==PosadkaStory::Stop::Paint);
+        return PaintMetres;
+    }
+    void TickProof(float Dt);
     int Saves=0;
     std::string StoryWarning{};
     bool SaveStory(){++Saves;return true;}

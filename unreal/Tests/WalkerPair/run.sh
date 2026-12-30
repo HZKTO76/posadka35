@@ -19,6 +19,7 @@ mkdir -p "$out"
         /^void APosadkaWalker::EndPlay\(/,/^}/p' "$src/PosadkaWalker.cpp"
     sed -En '/^bool APosadkaMode::(CanBoard|TryReturn)\(/,/^}/p' "$src/PosadkaMode.cpp"
     sed '/^#include/d' "$src/PosadkaDuo.cpp"
+    sed -En '/^void APosadkaMode::TickProof\(/,/^}/p' "$src/PosadkaProof.cpp"
     echo '#include "Check.inl"'
 } > "$out/Pair.cpp"
 read -ra opts <<< "${FLAGS:--O2}"

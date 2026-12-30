@@ -26,7 +26,7 @@ struct Campaign
     Stop Place=Stop::Start;
     Ending Final=Ending::Pending;
     Phase Mode=Phase::Travel;
-    bool Film=false,Together=false,Caught=false,Negative=false;
+    bool Film=false,Together=false,Caught=false,Negative=false,SecondPass=false;
     Cue Brake;
     double Time=0.;
 
@@ -58,6 +58,17 @@ struct Campaign
         return true;
     }
 
+    // У малярки переснимает тот, кто держал камеру. Водителя следующего
+    // заезда запоминаем только по его исходу, как при первом посещении.
+    bool Retake()
+    {
+        if (Mode!=Phase::Travel || Place!=Stop::Paint || Lead==StationDriver) return false;
+        StationDriver=Hero::Tsarev;
+        SecondPass=true;
+        Caught=false;
+        return Go(Stop::Station);
+    }
+
     bool Framed() const { return Mode==Phase::Scene || Mode==Phase::Choice; }
     bool Clue() const { return Place==Stop::Square && Film && Together && Caught && !Negative; }
     int Choices() const { return Place==Stop::Square ? 3+int(Negative) : 2; }
@@ -66,7 +77,8 @@ struct Campaign
     // загрузки между сигналом и проверкой фактической скорости автомобиля.
     std::array<uint8_t,8> Encode() const
     {
-        const auto Flags=uint8_t(int(Film)+2*Together+4*Caught+8*Negative+16*int(Lead)+32*int(StationDriver));
+        const auto Flags=uint8_t(int(Film)+2*Together+4*Caught+8*Negative+
+                                 16*int(Lead)+32*int(StationDriver)+64*SecondPass);
         return {'P','3','5',1,uint8_t(Place),Flags,uint8_t(Final),
                 uint8_t(73+11*int(Place)+17*Flags+31*int(Final))};
     }
@@ -83,7 +95,9 @@ struct Campaign
         C.Final=Ending(Data[6]);
         C.Lead=Data[5]&16 ? Hero::Utyug : Hero::Tsarev;
         C.StationDriver=Data[5]&32 ? Hero::Utyug : Hero::Tsarev;
-        if (C.Place<Stop::Paint && C.StationDriver!=Hero::Tsarev) return false;
+        C.SecondPass=Data[5]&64;
+        if ((C.SecondPass && C.Place!=Stop::Station) ||
+            (C.Place<Stop::Paint && C.StationDriver!=Hero::Tsarev)) return false;
         const auto Bytes=C.Encode();
         if (!std::equal(Bytes.begin(),Bytes.end(),Data)) return false;
         if ((C.Place==Stop::End)!=(C.Final!=Ending::Pending) ||
@@ -92,7 +106,7 @@ struct Campaign
             (C.Place<Stop::Square && C.Caught) || C.Place==Stop::Garage ||
             (C.Negative && !(C.Film && C.Together && C.Caught)) ||
             (C.Final==Ending::SecondTake && !C.Negative)) return false;
-        if (C.Place==Stop::End) C.Mode=Phase::Finished;
+        C.Interrupt();
         *this=C;
         return true;
     }
@@ -112,7 +126,7 @@ struct Campaign
             {
                 if (In.Metres<=Radius() && In.SpeedKmh>=6. && In.SpeedKmh<=30.)
                 {
-                    Brake.Reset();
+                    Brake.Reset(SecondPass);
                     Mode=Phase::Brake;
                 }
                 break;
@@ -171,14 +185,18 @@ struct Campaign
         if (Place==Stop::Garage) Place=Stop::Square;
         Mode=Place==Stop::End ? Phase::Finished : Phase::Travel;
         Time=0.;
-        Brake.Reset();
+        Brake.Reset(SecondPass);
     }
 
 private:
     void Roll() { Time=0.; Mode=Phase::Scene; }
     bool Go(Stop Next)
     {
-        if (Place==Stop::Station) StationDriver=Lead;
+        if (Place==Stop::Station)
+        {
+            StationDriver=Lead;
+            SecondPass=false;
+        }
         Place=Next;
         Interrupt();
         return true;

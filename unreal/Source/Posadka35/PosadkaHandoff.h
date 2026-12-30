@@ -30,6 +30,9 @@ inline Exchange Handoff(const Campaign& C)
         return Tsarev ? Exchange{"Ты им паспорт оставлял?", "Копию. Когда бокс оформляли."}
                       : Exchange{"Зачем им два литра нашей краски?", "Чтоб хватило на обе двери."};
     case Stop::Station:
+        if (C.SecondPass)
+            return Tsarev ? Exchange{"Я уже навёл. Держи до моего сигнала.", "Ладно. В этот раз без рывка."}
+                          : Exchange{"Знаешь, что в тот раз было резким?", "Мой затылок. Снимай в боковое."};
         if (C.Together)
             return Tsarev ? Exchange{"Каспер просил позвонить вечером.", "Давай к нему. Возьмём шахматы."}
                           : Exchange{"У него по вечерам труднее всего.", "Заедем. Пусть сам выберет, куда."};
@@ -37,8 +40,8 @@ inline Exchange Handoff(const Campaign& C)
                       : Exchange{"Он не хочет, чтоб его узнали.", "Покажу только время. Держи чек."};
     case Stop::Paint:
         return C.StationDriver==C.Lead ?
-            Exchange{"Я смазал номер. Извини.", "Я поздно встал. Дай гляну на рамку."} :
-            Exchange{"Резко я тогда по тормозам?", "Зато вывеска в кадр попала."};
+            Exchange{"Не могу разобрать номер.", "Подожди. Дай гляну на рамку."} :
+            Exchange{"Видел, куда он свернул?", "Нет. Зато вывеска в кадр попала."};
     case Stop::Square:
         if (C.Negative)
             return Tsarev ? Exchange{"Точно покажем с самого начала?", "Сначала сами досмотрим."}
@@ -53,6 +56,32 @@ inline Exchange Handoff(const Campaign& C)
     }
 }
 
+// Водитель слышит реакцию напарника сразу после попытки. Порядок
+// говорящих тот же, что при передаче ключа. Управление остаётся у игрока.
+inline Exchange AfterShot(const Campaign& C,bool Second,bool Braked,bool Early)
+{
+    const bool Tsarev=C.Lead==Hero::Tsarev;
+    if (C.Caught)
+    {
+        if (C.Clue())
+            return Tsarev ? Exchange{"Каспер узнал на фото наш бокс. Увеличь.", "За фарой белый уголок. Завернём домой?"}
+                          : Exchange{"Смотри, Каспер обвёл наш гараж.", "Заедем? Я там за фарой ключ прятал."};
+        if (Second)
+            return Tsarev ? Exchange{"В этот раз даже винты видно. Глянь.", "У нас два. У него рамка на проволоке."}
+                          : Exchange{"Вот он. Оба номера в одном кадре.", "Теперь на площадь. Веди меня."};
+        return C.Together ? Exchange{"Успел. Каспер, можно твой чек показать?", "Сперва сам снимок. Пусть он решит."}
+                          : Exchange{"На фото две Читырки. Чек прикладывать?", "Закрой имя. Мы ему обещали."};
+    }
+    if (Braked)
+        return Tsarev ? Exchange{"Рамку поймал, дальше нас протащило.", "Поздно встал. На рамке адрес малярки?"}
+                      : Exchange{"Мы ещё катились. Вижу только вывеску.", "Вот эту синюю? Знаю, где красят."};
+    if (Early) return Tsarev ? Exchange{"Я ещё наводился, а ты уже встал.", "Прости. В малярке попробуем вместе."}
+                             : Exchange{"Я крикнул «жди», ты дал по тормозам.", "Виноват. Глянь, чей штамп на рамке?"};
+    if (Second) return {"Опять не вышло. За ним ещё круг?", "Заедем к маляру. Решим на месте."};
+    return Tsarev ? Exchange{"Смазал. На рамке телефон малярки.", "Заедем. Попросим их снимок."}
+                  : Exchange{"Не поймал. Читается только «Малярка».", "Поехали туда. Они фоткают перед работой."};
+}
+
 class HandoffTalk
 {
     Exchange Lines;
@@ -61,9 +90,29 @@ class HandoffTalk
     Hero Listener=Hero::Tsarev;
     bool Original=false;
     bool Played=false;
+    bool Shooting=false,Retry=false,Braked=false,Early=false;
 public:
     void Tick(const Campaign& C,double Dt,bool Allowed,bool Passed)
     {
+        const bool Reply=Allowed && Shooting && C.Mode==Phase::Travel &&
+            (C.Place==Stop::Paint || (C.Place==Stop::Square && C.Caught));
+        Shooting=Allowed && C.Mode==Phase::Brake;
+        if (Shooting)
+        {
+            Retry=C.SecondPass;
+            Braked=C.Brake.Progress()==1.;
+            Early=C.Brake.Early();
+        }
+        if (Reply && !Passed)
+        {
+            Place=C.Place;
+            Listener=C.Lead;
+            Original=C.Negative;
+            Played=false;
+            Lines=AfterShot(C,Retry,Braked,Early);
+            Seconds=0.;
+            return;
+        }
         const bool Same=Place==C.Place && Original==C.Negative;
         if (!Same) Played=false;
         if (!Allowed || C.Mode!=Phase::Travel || !Same || C.Lead!=Listener) Lines={};
@@ -84,6 +133,6 @@ public:
     }
     const char* Words() const {return Seconds<3.5-1.e-6 ? Lines.First : Lines.Answer;}
     Hero Speaker() const {return Seconds<3.5-1.e-6 ? Campaign::Other(Listener) : Listener;}
-    void StopTalking() { Lines={}; }
+    void StopTalking() { Lines={}; Shooting=false; }
 };
 }
