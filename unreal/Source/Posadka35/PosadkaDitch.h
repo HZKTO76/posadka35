@@ -25,7 +25,7 @@ inline Site NearClub(bool Main)
 struct Listener
 {
     double M=1.e6,Pan=0.,Door=1.e6;
-    bool Standing=false,Ready=false;
+    bool Standing=false,Ready=false,MoveCar=false,StepBack=false;
     void Locate(Site Car,double X,double Y,double Yaw)
     {
         const double DX=Car.X-X,DY=Car.Y-Y;

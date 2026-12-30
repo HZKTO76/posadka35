@@ -34,6 +34,12 @@ void APosadkaHud::DitchDirection(const APosadkaMode& Mode,float Top)
         Row(S.Called ? TEXT("E    Встретить врачей"):TEXT("1    Укрыть свидетеля"),80,CyanLine);
         Row(S.Called ? TEXT("Скорая уже в пути"):TEXT("2    Назвать Дюше его имя"),111,Dim);
     }
+    else if (Ear.MoveCar || Ear.StepBack)
+    {
+        Row(TEXT("Оставь проезд к кювету"),48,Paper);
+        Row(Ear.MoveCar ? TEXT("Отгони Читырку на 6 метров"):TEXT("Отойди к дороге на 6 метров"),80,CyanLine);
+        Row(Ear.MoveCar && Mode.Walker ? TEXT("F    Вернуться за руль"):TEXT("Затем вернись к месту аварии"),112,Dim);
+    }
     else if (Ear.Gain()<=0.)
     {
         Row(TEXT("M    К развилке за ДК"),48,Paper);

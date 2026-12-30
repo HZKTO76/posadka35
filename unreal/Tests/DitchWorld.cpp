@@ -176,10 +176,10 @@ static void Play(int Hz,bool Main)
     M.At(160.); M.Quiet();
     M.At(0.); M.Quiet();
     M.At(5.); M.Quiet();
-    assert(!M.Spawned);
+    assert(!M.Spawned && M.Ditch.Ear.MoveCar && !M.Ditch.Ear.StepBack);
     M.Ground=false;
     M.At(47.); M.Quiet();
-    assert(M.Spawned==1 && !M.Ditch.Ear.Ready);
+    assert(M.Spawned==1 && !M.Ditch.Ear.Ready && !M.Ditch.Ear.MoveCar);
     M.Ground=true;
     M.Tick();
     assert(M.Ditch.Ear.Ready && M.Spawned==1 && M.Pad.Pawn==M.Car);
@@ -301,14 +301,14 @@ static void Door()
     auto& P=M.Pedestrian;
     P.At={100.*(S.X+8.),100.*S.Y,60.};
     M.At(4.);
-    assert(!M.LostCar);
+    assert(!M.LostCar && E.MoveCar && !E.StepBack);
     P.At={100.*S.DoorX(),100.*S.DoorY(),60.};
     M.At(8.);
-    assert(!M.LostCar);
+    assert(!M.LostCar && !E.MoveCar && E.StepBack);
     P.At.X+=800.; M.Tick();
     assert(E.Ready);
     P.At.X-=800.; M.Tick();
-    assert(!E.AtDoor());
+    assert(!E.AtDoor() && !E.MoveCar && !E.StepBack);
     M.Pad.Pawn=&P; M.Tick();
     assert(E.AtDoor());
     P.Grounded=false; M.Tick(); assert(!E.AtDoor());
@@ -320,11 +320,45 @@ static void Door()
     M.ClearLostCar();
 }
 
+static void ReloadNearSite()
+{
+    for (bool Main:{false,true}) for (bool Right:{false,true}) for (char Flags:{'1','2','3'})
+    {
+        APosadkaMode M(Main);
+        auto& D=M.Ditch;
+        auto& B=M.Chapters.Book;
+        assert(B.Undo() && B.Record(3,true));
+        PosadkaFreight::Trip F;
+        PosadkaCafe::Trip Cafe;
+        const auto Disk=std::string("D1/")+Flags+"/"+B.Encode();
+        assert(D.Load(Disk,B,F,Cafe));
+        M.RightHero=Right;
+        const auto S=PosadkaDitch::NearClub(Main);
+        M.Walker=&M.Pedestrian;
+        M.Pad.Pawn=M.Walker;
+        M.Walker->At={100.*S.X+500.,100.*S.Y,60.};
+        M.At(5.);
+        assert(!M.Spawned && D.Ear.MoveCar && D.Ear.StepBack);
+        M.At(5.01);
+        assert(!M.Spawned && !D.Ear.MoveCar && D.Ear.StepBack);
+        M.Walker->At.X+=1.;
+        M.Tick();
+        assert(M.Spawned==1 && D.Ear.Ready && !D.Ear.MoveCar && !D.Ear.StepBack);
+        M.Walker->At={100.*S.DoorX(),100.*S.DoorY(),60.};
+        M.Tick();
+        assert(D.Ear.AtDoor() && D.Save(B,F,Cafe)==Disk && M.Spawned==1);
+        if (!Right || D.Freed) M.Quiet();
+        M.StopBeacon();
+        M.ClearLostCar();
+    }
+}
+
 int main()
 {
     for (int Hz:{30,60,120}) for (bool Main:{true,false}) Play(Hz,Main);
     Pause();
     Reread();
+    ReloadNearSite();
     Door();
     std::puts("DitchWorld OK");
 }

@@ -17,6 +17,14 @@ void DitchChecks(int Width,int Height)
             return H;
         };
         assert(Draw().find("ДК"));
+        S.Ear.MoveCar=true;
+        assert(Draw().find("Отгони"));
+        M.Walker=true;
+        S.Ear.StepBack=true;
+        assert(Draw().find("за руль"));
+        S.Ear.MoveCar=false;
+        assert(Draw().find("Отойди"));
+        M.Walker=false;
         S.Ear={10.,-.8,8.,false,true};
         assert(Draw().find("Слева") && Draw().find("Вызвать"));
         M.ChapterWarning="Журнал изменился";

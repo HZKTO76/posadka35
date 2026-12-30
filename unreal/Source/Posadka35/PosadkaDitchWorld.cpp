@@ -45,7 +45,12 @@ void APosadkaMode::UpdateDitchWorld(float Dt)
     {
         const bool Same=IsValid(LostCar) && !LostCar->IsHidden() && FVector::DistSquared2D(Target,LostCar->GetActorLocation())<100.;
         // При загрузке рядом с местом ДТП не накрываем своим кузовом игрока.
-        if (Same || ((!IsValid(LostCar) || LostCar->IsHidden()) && E.M>5. && FVector::DistSquared2D(Target,Car->GetActorLocation())>500.*500.))
+        if (!Same)
+        {
+            E.MoveCar=FVector::DistSquared2D(Target,Car->GetActorLocation())<=500.*500.;
+            E.StepBack=Foot && E.M<=5.;
+        }
+        if (!E.MoveCar && !E.StepBack)
             E.Ready=PlaceLostCar(Site.X,Site.Y,Site.Yaw,Dt);
     }
     else if (IsValid(LostCar) && !LostCar->IsHidden()) PlaceLostCar(Site.X,Site.Y,Site.Yaw,Dt);
