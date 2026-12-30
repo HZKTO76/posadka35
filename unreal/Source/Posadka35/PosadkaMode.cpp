@@ -1815,6 +1815,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     CloseLetterBox();
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     // Мир уже разбирается. Не включать свет, управление и камеру заново.
+    if (Verse.Live()) StopVerse(false);
     if (FirstRoom || FirstEye) StopRecording(false);
     Starter={};
     StopRescue();

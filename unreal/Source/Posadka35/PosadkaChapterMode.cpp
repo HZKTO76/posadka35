@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !CafeRoad.Load(ChapterDisk,Chapters.Book)))
+        !Freight.Load(ChapterDisk,Chapters.Book,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -55,7 +55,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал изменился. Дальше без записи.");
         return;
     }
-    const auto State=CafeRoad.Save(Chapters.Book);
+    const auto State=Freight.Save(Chapters.Book,CafeRoad);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -81,7 +81,7 @@ bool APosadkaMode::ChapterRole() const
 
 double APosadkaMode::ChapterDistance() const
 {
-    const auto* Point=PosadkaCafe::Target(Chapters.Book,CafeRoad);
+    const auto* Point=ChapterPoint();
     if (!Point || !IsValid(Car)) return -1.;
     const auto* Target=StoryPoints.Find(UTF8_TO_TCHAR(Point));
     if (!Target) return -1.;
@@ -91,6 +91,8 @@ double APosadkaMode::ChapterDistance() const
 
 bool APosadkaMode::TickChapters(float Dt)
 {
+    if (!Chapters.Open && (Chapters.Book.Page==3 || Chapters.Book.Page==4 || Verse.Live()))
+        return TickFreight(Dt);
     // Выбор у окна и поворот ключа происходят в живом городе.
     // Пропускаем ввод читки, но оставляем погоду и трафик в Tick.
     if (TickCafe(Dt)) return !bCafeMenu && !Starter.Active();
@@ -132,6 +134,14 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     const double D=ChapterDistance();
     const int Before=Chapters.Book.Page;
+    // Третий ответ — живая запись. Кнопка читки сама по себе не даёт демку.
+    if (Before==4 && Chapters.Open && Safe && Pick==3 && !Chapters.Book.DemoDamaged &&
+        D>=0. && D<=45. && ChapterRole() && !Press(EKeys::I) && !Press(EKeys::BackSpace))
+    {
+        Chapters.Close();
+        Verse.Now=PosadkaVerse::Recording::State::Choose;
+        return true;
+    }
     const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Pick,D>=0. && D<=45.,ChapterRole());
     if (Changed && Before==12 && Chapters.Book.Page==13)
@@ -149,6 +159,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==4 || Before==3) Freight={};
         if (Chapters.Book.Page==Before+1)
         {
             if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91)))

@@ -4,6 +4,8 @@
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
+#include "PosadkaFreight.h"
+#include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
 
 #define UTF8_TO_TCHAR(X) (X)
@@ -26,6 +28,8 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaChapters::Rehearsal Chapters;
+    PosadkaFreight::Trip Freight;
+    PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
@@ -44,6 +48,14 @@ struct APosadkaMode
     void CafeSound() {++Tracks;}
     bool TickCafe(float Dt);
     bool TickDebt(float Dt);
+    bool TickFreight(float Dt);
+    const char* ChapterPoint() const;
+    int Takes=0,Stops=0,Playback=0;
+    bool StartVerse() {++Takes; return Stage;}
+    bool UpdateVerse(float) const {return Camera;}
+    void StopVerse(bool=true) {++Stops;}
+    void PlayVerse() {++Playback;}
+    void StopVerseSound() {}
     int Plays=0,Edits=0;
     bool WithRoof=false;
     void PlayIdent(int Cuts) {++Edits; WithRoof=Cuts!=7;}
@@ -59,7 +71,7 @@ struct APosadkaMode
         {
             assert(std::string_view(S)=="гараж" || std::string_view(S)=="продукты" ||
                    std::string_view(S)=="полиция" || std::string_view(S)=="запчасти" || std::string_view(S)=="площадь" ||
-                   std::string_view(S)=="привокзал" || std::string_view(S)=="стадион");
+                   std::string_view(S)=="привокзал" || std::string_view(S)=="стадион" || std::string_view(S)=="дк" || std::string_view(S)=="азс");
             return Valid ? &Here:nullptr;
         }
     } StoryPoints;
@@ -396,6 +408,8 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
     assert(B.OptionsNow().Count()==(Second==2 ? 2:3));
 }
 
+#include "FreightMode.inl"
+
 void CorruptTrip()
 {
     PosadkaChapters::Reading Book;
@@ -470,6 +484,7 @@ int main(int argc,char** argv)
     FPaths::Root=(Root/"disk").string();
     Disk();
     CorruptTrip();
+    CheckFreight(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})
         for (int First:{1,2,3}) for (int Second:{1,2,3})

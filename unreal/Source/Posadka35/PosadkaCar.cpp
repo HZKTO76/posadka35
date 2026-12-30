@@ -574,12 +574,17 @@ void APosadkaCar::Tick(float DeltaSeconds)
     // Не пытаемся проиграть за один кадр всю паузу редактора.
     Accumulator += FMath::Clamp(double(DeltaSeconds), 0.0, 0.10);
     bool Redraw=false;
+    auto* const ChapterMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
+    auto* const LoadBox=ChapterMode && ChapterMode->bChapters && ChapterMode->Car==this &&
+        ChapterMode->Freight.Moving() && ChapterMode->Variant==PosadkaLineup::Torp ?
+        &ChapterMode->Freight.Crate:nullptr;
     const PosadkaPanels::StaticScene Streets(this,Skin,false);
     while (Accumulator >= PosadkaDrive::StepTime)
     {
         ImpactContacts.Step(PosadkaDrive::StepTime);
         Step(Position, Input);
         RoadFace.Step(Drive);
+        if (LoadBox) LoadBox->Step(Drive.Vx,Drive.Vy,Drive.Yaw,PosadkaDrive::StepTime);
         ScrapeBody(Position);
         const bool bStepped=Bodies.Shell().Active();
         if (bStepped)
@@ -611,13 +616,16 @@ void APosadkaCar::Tick(float DeltaSeconds)
     SetActorLocationAndRotation(Position, RoadRotation());
     PosadkaFace::Cue DriverFace;
     bool bRoadExpression=true;
-    if (const auto* Mode=GetWorld()->GetAuthGameMode<APosadkaMode>())
+    if (const auto* Mode=ChapterMode)
     {
         bRoadExpression=!Mode->bStory || Mode->Story.Mode==PosadkaStory::Phase::Travel ||
                         Mode->Story.Mode==PosadkaStory::Phase::Finished;
         if (Mode->bStory && Mode->Story.Mode==PosadkaStory::Phase::Brake)
             DriverFace=PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false);
         else if (Mode->bStory) DriverFace=PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
+        else if (LoadBox && !Mode->Walker && !Mode->Pursuit.Stars && !Mode->bMap && !Mode->bGarage &&
+                 Mode->Story.Lead==PosadkaStory::Hero::Tsarev && Pilot->HasRole(false))
+            DriverFace=PosadkaVerse::RoadSpeech(Mode->Freight);
         const auto& Catalog=Mode->VehicleMenu();
         StepRide(Catalog,Catalog.Ride,DeltaSeconds,0,false,&Drive);
     }

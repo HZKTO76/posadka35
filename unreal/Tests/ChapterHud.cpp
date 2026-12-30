@@ -3,6 +3,8 @@
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
+#include "PosadkaFreight.h"
+#include "PosadkaVerse.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
 #include "PosadkaTwoKeys.h"
@@ -61,6 +63,8 @@ struct FLinearColor
 inline const FLinearColor FLinearColor::Black{0,0,0};
 struct APosadkaMode
 {
+    PosadkaFreight::Trip Freight;
+    PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
@@ -95,6 +99,8 @@ struct APosadkaHud
     Rect screen;
     std::vector<Draw> boxes,labels;
     bool Film=false;
+    void DrawFreight(const APosadkaMode&,float,float);
+    void FreightDirection(const APosadkaMode&,float,float,float);
     void DrawDebt(const APosadkaMode&,float,float);
     void DebtDirection(const APosadkaMode&,float);
     void DrawCafe(const APosadkaMode&,float,float);
@@ -337,6 +343,7 @@ void CafeChecks(int Width,int Height)
 }
 
 #include "DebtPanel.inl"
+#include "FreightPanel.inl"
 
 int main(int argc,char** argv)
 {
@@ -344,11 +351,12 @@ int main(int argc,char** argv)
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
         CafeChecks(w,h);
+        FreightChecks(w,h);
         DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
-        assert(c.wrongHero && c.locked && c.optional.size()==5);
+        assert(c.wrongHero && c.locked && c.optional.size()==6);
         for (int i:{31,37,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);

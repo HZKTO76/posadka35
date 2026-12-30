@@ -9,7 +9,7 @@ read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     Tests/DebtSound.cpp -o "$out/Sound"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
-    -I"$out" -ISource/Posadka35 Tests/ChapterAudio.cpp -o "$out/Audio"
+    -I"$out" -ISource/Posadka35 Tests/ChapterAudio.cpp Source/Posadka35/PosadkaMaster.cpp -o "$out/Audio"
 "$out/Audio"
 "$out/Sound" "$out/garage.raw" "$out/station.raw" "$out/ident.raw" > "$out/sound.csv"
 "${CXX:-c++}" -std=c++20 "${opts[@]}" -UNDEBUG Tests/TrafficGround.cpp -o "$out/TrafficGround"

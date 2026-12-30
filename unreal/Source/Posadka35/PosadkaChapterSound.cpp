@@ -3,6 +3,7 @@
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
 #include "PosadkaDebtSound.h"
+#include "PosadkaVerseSound.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -70,4 +71,17 @@ void APosadkaMode::CloseDebt()
 {
     if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
     Debt={};
+}
+
+void APosadkaMode::PlayVerse()
+{
+    if (GetNetMode()==NM_DedicatedServer) return;
+    LoadStoryMaster();
+    PlayChapterSignal(this,ChapterSignal,
+        PosadkaVerse::TakeAudio(&StoryMaster,Verse.Truth,Verse.Roof),0.);
+}
+
+void APosadkaMode::StopVerseSound()
+{
+    if (ChapterSignal.IsValid()) ChapterSignal->FadeOut(.008f,0.f);
 }

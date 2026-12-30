@@ -31,6 +31,8 @@
 #include "PosadkaChapters.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
+#include "PosadkaFreight.h"
+#include "PosadkaVerse.h"
 #include "PosadkaProjector.h"
 #include "PosadkaWaybill.h"
 #include "PosadkaEncore.h"
@@ -181,6 +183,8 @@ public:
     bool StationTaxi() const { return StationPickup.Target(Traffic)>=0; }
     bool bKrosObstructed=false;
     bool bStory=false,bFreeDuo=false;
+    PosadkaFreight::Trip Freight;
+    PosadkaVerse::Recording Verse;
     PosadkaDebt::Session Debt;
     PosadkaCafe::Take Cafe;
     PosadkaCafe::Trip CafeRoad;
@@ -193,6 +197,13 @@ public:
     void CafeSound();
     bool TickCafe(float Dt);
     bool TickDebt(float Dt);
+    const char* ChapterPoint() const;
+    bool TickFreight(float Dt);
+    bool StartVerse();
+    bool UpdateVerse(float Dt);
+    void StopVerse(bool bReturnToRoad=true);
+    void PlayVerse();
+    void StopVerseSound();
     void PlayDebt();
     void PlayIdent(int Cuts);
     void CloseDebt();
