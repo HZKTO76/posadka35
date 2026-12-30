@@ -126,6 +126,7 @@ foreach ($Body in $FleetKg.Keys) {
 # Only the bake needs external Python. A complete data set is reusable offline.
 $CharacterMaps = @('body', 'body_n', 'face', 'face_n', 'face_r')
 & (Join-Path $PSScriptRoot 'PrepareUtug.ps1') -Data $Data
+& (Join-Path $PSScriptRoot 'PrepareMaster.ps1') -Data $Data
 $WardrobeReady = & (Join-Path $PSScriptRoot 'PrepareWardrobe.ps1') -Data $Data
 # A complete insert works offline. Never silently drop a damaged installed
 # pose, a failed bake or an incomplete set of imported character materials.
