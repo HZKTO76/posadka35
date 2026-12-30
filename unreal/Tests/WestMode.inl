@@ -179,9 +179,38 @@ void WestRuns(const fs::path& Root)
             Until(Step::Review);Go(K::E);
             assert(N.Walker && Chapter.Page==25 && N.Story.Lead==Hero::Utyug);
             assert(!N.Motel.Active() && Read()==Chapter.Encode() && Chapter.WestPass==Finish.Pass());
-            // Посадка здесь заменена флагом. Проверяем совместимость с прежней читкой.
+            // Непрерывный переход из №22 через обе сцены мотеля к новостям.
+            // Первый вход отменяем. Второй даёт сверить две копии, даже когда
+            // пассажир промолчал и Утюг не может публиковать монтаж.
+            using Phase=PosadkaBulletin::Phase;
+            const auto Front=Read();
+            const auto& Air=N.Broadcast;
+            const auto See=[&](Phase Target)
+            {
+                for (int I=0;I<10*Hz && Air.Now!=Target;++I) Go(K::None);
+                assert(Air.Now==Target && !N.Chapters.Open && Chapter.Page==25 && Read()==Front);
+            };
+            Go(K::E);See(Phase::Faces);Go(K::BackSpace);
+            assert(!Air.Active() && Read()==Front && N.Walker && !N.Motel.Active());
+            Go(K::E);See(Phase::Desk);
+            assert(Air.Bus && !Air.Witness && Air.Offset==(Hit ? 3:5));
+            Go(K::E);
+            for (int I=0;I<Hz;++I) Go(K::None);
+            Go(K::E);See(Phase::Align);
+            for (int I=0;I<(Hit ? 3:5);++I) Go(K::A);
+            Go(K::E);See(Phase::Proof);See(Phase::Desk);
+            Go(K::Three);assert(Air.Matched && !Air.CanMix() && Air.Now==Phase::Desk);
+            Go(Style%2 ? K::Two:K::One);
+            See(Phase::Review);Go(K::E);
+            assert(!Air.Active() && Chapter.Page==26 && N.Story.Lead==Hero::Utyug && N.Walker);
+            assert(Read()==Chapter.Encode() && Chapter.WestPass==Finish.Pass());
+            assert(std::string_view(Chapter.Recall()).find(Style%2 ? "радио":"Илья")!=std::string_view::npos);
+            // Посадка заменена флагом. Откат новости должен точно вернуть
+            // журнал после №24. Захватить тот же выбор теперь через читку.
             N.Walker=false;
-            Go(K::I);Go(K::One);
+            Go(K::I);Go(K::BackSpace);
+            assert(N.Chapters.Open && Chapter.Page==25 && Read()==Front);
+            Go(K::One);
             assert(Chapter.Page==26 && N.Chapters.Open && Read()==Chapter.Encode());
             for (int J=0;J<3;++J) Go(K::BackSpace);
             assert(Read()==Done && Chapter.Page==23);
