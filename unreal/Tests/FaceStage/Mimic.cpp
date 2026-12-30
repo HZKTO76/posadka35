@@ -126,6 +126,7 @@ std::vector<uint8_t> Read(const char* Name)
     return {std::istreambuf_iterator<char>(F),{}};
 }
 void Check(const TSharedPtr<FHeroData>&,bool);
+void Dialogue(const TSharedPtr<FHeroData>&);
 int main(int argc,char** argv)
 {
     assert(argc==4);
@@ -138,10 +139,12 @@ int main(int argc,char** argv)
         auto M=std::make_shared<PosadkaRig::Model>();
         assert(M->Load(R.data(),R.size()) && PosadkaUtug::IsWitness(*M)==U);
         if (!U) assert(PosadkaPortrait::Fit(*M) && PosadkaScalp::Fit(*M));
+        assert(PosadkaOral::Fit(*M,U));
         Data->Actors[U]={M};
     }
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
+    Dialogue(Data);
 }
 // Share one cached actor between a driver and a passenger. The former may
 // turn or speak while the latter holds the same shot, and vice versa.
@@ -217,4 +220,75 @@ void Check(const TSharedPtr<FHeroData>& Data,bool U)
     assert(Driver.RebuildAvatar(!U) && Driver.Pose->Line==PosadkaFace::Cue{});
     assert(Driver.RebuildAvatar(U) && D.P==D0 && B.P==B0 && H[3].P==T0);
     assert(Same(Raw,Bind.Rest));
+}
+
+// Play the same exchange through the actual two seated components. Switch
+// leads in the middle of a vowel. Compare local positions and normals at
+// every common sample, independently of the driver's accumulating eye clock.
+void Dialogue(const TSharedPtr<FHeroData>& Data)
+{
+    using namespace PosadkaRig;
+    constexpr size_t Rim[]={1470,10670,1621,2254,1591,2255,10946,10865};
+    std::vector<Vec> Baseline;
+    for (int Hz:{30,60,120})
+    {
+        UPosadkaHero Driver,Passenger;
+        for (auto* Actor:{&Driver,&Passenger})
+        {
+            Actor->Pose=MakeShared<FPosadkaHeroPose>();
+            Actor->bPassenger=Actor==&Passenger;
+            auto& S=*Actor->Pose;
+            S.Data=Data;
+            S.bSeated=true;
+            S.LastSteer=0;
+            S.Grip=PosadkaPassenger::At(Actor==&Passenger,0,0,0,0);
+            assert(Actor->RebuildAvatar(Actor==&Passenger));
+        }
+        size_t Index=0;
+        int Articulated=0,Switches=0;
+        for (int Frame=0;Frame<=Hz*2;++Frame)
+        {
+            const float T=float(Frame)/Hz;
+            const bool Partner=T>=.5f && T<1.5f;
+            if (!Driver.HasRole(Partner))
+            {
+                assert(Driver.RebuildAvatar(Partner) && Driver.Pose->Line==PosadkaFace::Cue{});
+                ++Switches;
+            }
+            PosadkaFace::Cue Line,Reply;
+            PosadkaFace::Say(Line,"А у киоска номер Х 713.",T,1.8f);
+            Line.Tension=PosadkaFace::Beat(T,.22f,.45f,.81f,1.5f)*.67f;
+            Reply.Smile=PosadkaFace::Beat(T,.32f,.7f,1.14f,1.62f)*.58f;
+            const auto& Spoken=Partner ? Reply:Line;
+            const auto& Heard=Partner ? Line:Reply;
+            Driver.Drive(Frame ? 1.f/Hz:0.f,0,&Spoken);
+            assert(Passenger.Photograph(!Partner,PosadkaPassenger::At(!Partner,0,0,0,0),T,&Heard));
+            Articulated+=Line.Jaw>.1f;
+            if (Frame%(Hz/30)) continue;
+            for (const auto* Actor:{&Driver,&Passenger})
+            {
+                const auto& S=*Actor->Pose;
+                const auto& F=S.Expression.Rest;
+                assert(S.Previous==(Actor==&Driver ? Spoken:Heard));
+                for (auto K:Rim)
+                    for (Vec V:{F[K].P,F[K].N})
+                    {
+                        if (Hz==30) Baseline.push_back(V);
+                        assert((V+Baseline.at(Index)*(-1)).Size2()<1.e-10f);
+                        ++Index;
+                    }
+                if (!Frame || Frame==Hz*2)
+                {
+                    auto Neutral=S.Avatar->Parts[Face];
+                    PosadkaFace::Patch Expected;
+                    Expected.Prepare(Neutral,Actor->bPartner);
+                    Expected.Apply(Neutral,0,0);
+                    assert(!std::memcmp(F.data(),Neutral.Rest.data(),F.size()*sizeof(Vertex)));
+                }
+            }
+        }
+        assert(Index==Baseline.size() && Switches==2 && Articulated>Hz/2);
+        std::fprintf(stderr,"seated hz=%d ticks=%d open=%d switches=%d compared_vectors=%zu\n",
+            Hz,2*Hz+1,Articulated,Switches,Index);
+    }
 }

@@ -1,5 +1,6 @@
 // Mixer close-up. The jaw and the underlying hair share head-local axes.
 #include "../Source/Posadka35/PosadkaRescuePose.h"
+#include "../Source/Posadka35/PosadkaKasperTongue.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -14,6 +15,7 @@ int main(int argc,char** argv)
     std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(Input),{}};
     Rig::Model Model;
     assert(Model.Load(Bytes.data(),Bytes.size()));
+    assert(PosadkaKasper::FitTongue(Model));
     auto& Hair=Model.Parts[Rig::Hair];
     const auto Before=Hair.Index.size();
     const auto Beard=SplitBeard(Hair);

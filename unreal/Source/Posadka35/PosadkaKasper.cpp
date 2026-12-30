@@ -2,6 +2,7 @@
 #include "PosadkaKasperBlink.h"
 #include "PosadkaKasperFocus.h"
 #include "PosadkaKasperSeat.h"
+#include "PosadkaKasperTongue.h"
 #include "PosadkaRigStreams.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -71,6 +72,7 @@ void APosadkaKasper::BeginPlay()
         UE_LOG(LogTemp,Warning,TEXT("Каспер: ошибка чтения kasper.rig в %s"),*Root);
         return;
     }
+    PosadkaKasper::FitTongue(State->Model);
     const bool bUseMelange=OutfitBody && !bRamen;
     bool bSitting=false;
     if(bUseMelange && bSeated)

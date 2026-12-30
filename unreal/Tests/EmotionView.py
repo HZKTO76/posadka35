@@ -81,7 +81,11 @@ def render(args):
         keep = set(scene.objects)
         pose = root/'face.bin'
         for key in POSES:
-            result = subprocess.check_output([args.frame.resolve(), rig, args.role, key, pose], text=True)
+            # For comparisons with a previous build, request its resting
+            # in-game expression instead of bypassing its facial controls.
+            previous = key == 'before' and args.previous
+            exe = args.previous if previous else args.frame
+            result = subprocess.check_output([exe.resolve(), rig, args.role, 'neutral' if previous else key, pose], text=True)
             hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
             assert 'Glasses' not in bpy.data.objects
             dest = out/(key+'.png')
@@ -92,7 +96,9 @@ def render(args):
             for item in set(scene.objects)-keep:
                 bpy.data.objects.remove(item, do_unlink=True)
             bpy.data.orphans_purge(do_recursive=True)
-    if len({row['pose'] for row in info['poses'].values()}) != (5 if args.role == 'utug' else 4):
+    if args.previous:
+        info['previous'] = digest(args.previous)
+    if len({row['pose'] for row in info['poses'].values()}) != 5:
         raise ValueError('Unexpected number of distinct expressions')
     sheet(out, args.role)
     (out/'studio.json').write_text(json.dumps(info, indent=2)+'\n')
@@ -103,6 +109,7 @@ if __name__ == '__main__':
     for arg in ('data', 'frame', 'out'):
         parser.add_argument(arg, type=Path)
     parser.add_argument('--role', choices=('utug', 'hero'), default='utug')
+    parser.add_argument('--previous', type=Path)
     parser.add_argument('--samples', type=int, default=12)
     parser.add_argument('--threads', type=int, default=4)
     render(parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None))

@@ -16,6 +16,8 @@
 #include "PosadkaGait.h"
 #include "PosadkaKasperBlink.h"
 #include "PosadkaKasperSeat.h"
+#include "PosadkaKasperTongue.h"
+#include "PosadkaOral.h"
 #include "PosadkaUtug.h"
 #include "PosadkaCarryStep.h"
 #include "PosadkaCarryCamera.h"

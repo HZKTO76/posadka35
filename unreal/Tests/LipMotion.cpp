@@ -3,6 +3,7 @@
 #include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
+#include "OralContacts.h"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -41,7 +42,9 @@ struct Surface
         for (size_t i=0;i<points.size();++i)
         {
             points[i]=posed.Rest[i].P.UE(100);
-            PosadkaFirst::Mouth(utug,{c.Jaw,c.Round},bones,source.Rest[i],points[i]);
+            if (!bones) PosadkaFirst::Mouth(utug,{c.Jaw,c.Round},nullptr,source.Rest[i],points[i],i,true);
+            const auto& v=posed.Rest[i];
+            CHECK(std::abs(v.N.Size2()-1)<.001f && std::abs(v.T.Size2()-1)<.001f && std::abs(v.N.Dot(v.T))<.001f);
         }
         float ratio=1;
         for (size_t i=0;i<reference.size();++i)
@@ -62,21 +65,39 @@ void check(const char* path,bool utug)
     Model model;
     CHECK(model.Load(data.data(),data.size()) && PosadkaUtug::IsWitness(model)==utug);
     if (!utug) CHECK(PosadkaPortrait::Fit(model));
+    CHECK(PosadkaOral::Fit(model,utug));
     Surface face(model.Parts[Face]),teeth(model.Parts[Teeth]);
     auto posed=face.source;
+    auto skinMesh=face.source,dentalMesh=teeth.source;
+    const auto restore=[](Section& mesh,const Surface& surface)
+    {
+        for (size_t j=0;j<mesh.Rest.size();++j)
+        {
+            const Vec p=surface.points[j];
+            mesh.Rest[j].P={-.01f*p.Y,.01f*p.Z,.01f*p.X};
+        }
+    };
     PosadkaFace::Patch patch;
     patch.Prepare(face.source,utug);
     float bones[25*12];
     for (int i=0;i<25;++i) std::copy_n(Identity.M,12,bones+i*12);
     const auto run=[&](const char* scene,auto play)
     {
-        int speech=0,mixed=0;
+        int speech=0,mixed=0,checks=0;
         float skin=1,dental=1,maxGap=0;
         play([&](Cue c)
         {
-            patch.Apply(posed,c.Smile,c.Tension);
+            patch.Apply(posed,c.Smile,c.Tension,c.Jaw,c.Round);
             skin=std::min(skin,face.sample(posed,utug,c,bones));
             dental=std::min(dental,teeth.sample(teeth.source,utug,c,nullptr));
+            restore(skinMesh,face);
+            restore(dentalMesh,teeth);
+            const auto hits=OralContacts::contacts(skinMesh,dentalMesh);
+            if (!hits.empty())
+                std::fprintf(stderr,"%s actor=%d frame=%d jaw=%g round=%g smile=%g tension=%g pair=%d,%d\n",
+                    scene,int(utug),checks,c.Jaw,c.Round,c.Smile,c.Tension,hits.begin()->first,hits.begin()->second);
+            CHECK(hits.empty());
+            ++checks;
             // Two opposing points at the middle of the lip seam in P35H.
             const float gap=10.f*(face.points.at(1621).Z-face.points.at(2254).Z);
             if (c.Jaw==0) CHECK(gap>=0 && gap<.8f);
@@ -89,7 +110,7 @@ void check(const char* path,bool utug)
             }
         });
         CHECK(speech>0 && mixed>0 && maxGap>4.5f);
-        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f\n",utug?"utug":"tsarev",scene,speech,mixed,skin,dental,maxGap);
+        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f,%d\n",utug?"utug":"tsarev",scene,speech,mixed,skin,dental,maxGap,checks);
     };
     for (bool encore:{false,true})
         run(encore?"encore":"prologue",[&](auto frame)
@@ -117,7 +138,7 @@ void check(const char* path,bool utug)
 int main(int argc,char** argv)
 {
     CHECK(argc==3);
-    std::puts("actor,scene,speech_frames,expressive_frames,min_face_projection,min_teeth_projection,max_seam_mm");
+    std::puts("actor,scene,speech_frames,expressive_frames,min_face_projection,min_teeth_projection,max_seam_mm,contact_free");
     check(argv[1],true);
     check(argv[2],false);
 }

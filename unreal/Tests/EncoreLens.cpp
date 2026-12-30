@@ -122,12 +122,11 @@ std::array<float,Count> Frame(double T,PosadkaFirst::Shot Shot,const PosadkaGait
         }
         const auto& Face=Cast[Id].Parts[PosadkaRig::Face];
         const auto Voice=PosadkaFace::Recording(Friend,true,float(T));
-        Cheeks[Id].Apply(Local[Id],Voice.Smile,Voice.Tension);
+        Cheeks[Id].Apply(Local[Id],Voice.Smile,Voice.Tension,Voice.Jaw,Voice.Round);
         const auto Skull=PosadkaFirst::Get(Bones,4);
         PosadkaRig::Skin(Local[Id],Bones,Voice.Lids(Closed),[&](size_t I,Vec P,Vec,Vec)
         {
             if (Face.Rest[I].P.Y<1.54f) return;
-            PosadkaFirst::Mouth(Friend,{Voice.Jaw,Voice.Round},Bones,Face.Rest[I],P);
             Vec Delta{};
             PosadkaFace::Brow(Face.Rest[I],Delta,Voice.Brow,Friend);
             P=P+Skull.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
@@ -148,7 +147,7 @@ int main(int argc,char** argv)
     Load(Cast[0],path(argv[1])/"runtime/hero.rig");
     Load(Cast[1],path(argv[2])/"runtime/utug.rig");
     if (!PosadkaUtug::IsWitness(Cast[1]) || !PosadkaPortrait::Fit(Cast[0]) ||
-        !PosadkaScalp::Fit(Cast[0])) return 3;
+        !PosadkaScalp::Fit(Cast[0]) || !PosadkaOral::Fit(Cast[0],false) || !PosadkaOral::Fit(Cast[1],true)) return 3;
     const auto Crown=PosadkaEncore::Headwear();
     PosadkaFace::Patch Cheeks[2];
     PosadkaRig::Section Local[2]{Cast[0].Parts[PosadkaRig::Face],Cast[1].Parts[PosadkaRig::Face]};

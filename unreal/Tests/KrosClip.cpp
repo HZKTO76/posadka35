@@ -2,6 +2,8 @@
 #include "../Source/Posadka35/PosadkaCarryStep.h"
 #include "../Source/Posadka35/PosadkaCarryCamera.h"
 #include "../Source/Posadka35/PosadkaKasperSeat.h"
+#include "../Source/Posadka35/PosadkaKasperTongue.h"
+#include "../Source/Posadka35/PosadkaOral.h"
 #include "../Source/Posadka35/PosadkaKasperBlink.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
 #include "../Source/Posadka35/PosadkaKrosCue.h"
@@ -56,7 +58,9 @@ struct Stage
         if (!Pose(Gait,Rest.data())) throw std::runtime_error("utug pose");
         LockSoles(U.Parts[Body],Rest.data());
         FitSuit(U.Parts[Body]);
+        PosadkaOral::Fit(U,true);
         Acting::BindFace(U.Parts[Face],true,Response[0]);
+        PosadkaKasper::FitTongue(K);
         Acting::BindFace(K.Parts[Face],false,Response[1]);
     }
 

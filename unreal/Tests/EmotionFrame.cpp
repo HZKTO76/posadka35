@@ -28,14 +28,15 @@ int main(int argc,char** argv)
     Model Rig;
     if (!Rig.Load(Bytes.data(),Bytes.size()) || PosadkaUtug::IsWitness(Rig)!=Utug) return 3;
     if (!Utug && (!PosadkaPortrait::Fit(Rig) || !PosadkaScalp::Fit(Rig))) return 4;
+    if (!Before && !PosadkaOral::Fit(Rig,Utug)) return 7;
     const auto& Bind=Rig.Parts[Face];
     Section Local=Bind;
     if (!Before)
     {
         PosadkaFace::Patch Patch;
         Patch.Prepare(Bind,Utug);
-        if (!Patch.Apply(Local,Cue.Smile,Cue.Tension)) return 5;
-        assert(!Patch.Apply(Local,Cue.Smile,Cue.Tension) && Bind.Index==Local.Index);
+        if (!Patch.Apply(Local,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round)) return 5;
+        assert(!Patch.Apply(Local,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round) && Bind.Index==Local.Index);
     }
     float Bones[27*12];
     for (int I=0;I<27;++I) std::memcpy(Bones+I*12,Identity.M,sizeof(Identity.M));
@@ -50,7 +51,7 @@ int main(int argc,char** argv)
         {
             const auto& V=Rig.Parts[I].Rest[K];
             if (I==Face || I==Hair) PosadkaFace::Brow(V,P,Cue.Brow,Utug);
-            if (I==Face || I==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P);
+            if (I==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             assert(P.Valid(270) && std::abs(N.Size2()-1)<.001f && std::abs(N.Dot(T))<.001f);
             const float Delta=std::sqrt((P+V.P.UE(-100)).Size2())*10;
             if (I==Face) Max=std::max(Max,Delta);

@@ -1,5 +1,6 @@
 // One frame of the stage insert, using the same rig, lenses and props as UE.
 #include "../Source/Posadka35/PosadkaRescuePose.h"
+#include "../Source/Posadka35/PosadkaKasperTongue.h"
 #include "../Source/Posadka35/PosadkaSoundDesk.h"
 #include "../Source/Posadka35/PosadkaRescueSet.h"
 #include <filesystem>
@@ -37,6 +38,7 @@ int main(int argc,char** argv)
     PosadkaRig::Model Rig;
     if (!Rig.Load(Bytes.data(),Bytes.size())) return 3;
 
+    PosadkaKasper::FitTongue(Rig);
     std::ofstream Out(Folder/"kasper.bin",std::ios::binary);
     Out.exceptions(std::ios::failbit|std::ios::badbit);
     Out.write("WALK",4);

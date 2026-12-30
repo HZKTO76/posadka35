@@ -71,7 +71,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
     Section Expression=Rig.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Friend);
-    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
     const float Blink=Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
     const auto Root=PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
@@ -127,9 +127,9 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
         {
             const auto& V=Bind.Rest[K];
             if (!Encore && Friend && L==Body) PosadkaFirst::Gather(Time,Bones,V,P,&N);
-            // The stream already includes the head transform. Rotate local
-            // offsets once, using the original lip line to drive articulation.
-            if (L==Face || L==Teeth) PosadkaFirst::Mouth(Friend,{Cue.Jaw,Cue.Round},Bones,V,P);
+            // Lips are already skinned with their corrected shading basis.
+            // Only the dental layer still needs the jaw offset.
+            if (L==Teeth) PosadkaFirst::Mouth(Friend,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {
                 Vec Delta{};
@@ -159,7 +159,8 @@ int main(int argc,char** argv)
     Read(Actors[0],fs::path(argv[1])/"runtime/hero.rig");
     Read(Actors[1],fs::path(argv[2])/"runtime/utug.rig");
     if (PosadkaUtug::IsWitness(Actors[0]) || !PosadkaUtug::IsWitness(Actors[1]) ||
-        !PosadkaPortrait::Fit(Actors[0]) || !PosadkaScalp::Fit(Actors[0])) return 3;
+        !PosadkaPortrait::Fit(Actors[0]) || !PosadkaScalp::Fit(Actors[0]) ||
+        !PosadkaOral::Fit(Actors[0],false) || !PosadkaOral::Fit(Actors[1],true)) return 3;
     for (bool Friend:{false,true})
     {
         const int Slot=PosadkaFirst::Costume(Friend);

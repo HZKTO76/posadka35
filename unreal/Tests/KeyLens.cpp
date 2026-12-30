@@ -178,7 +178,7 @@ struct Raster
             Skin(Part,Bones,Blink,[&](std::size_t J,Vec V,Vec,Vec)
             {
                 if (Friend && Id==Body) PosadkaFirst::Gather(Time,Bones,Part.Rest[J],V);
-                if (Id==Face) PosadkaFirst::Mouth(Friend,Speech,Bones,Part.Rest[J],V);
+                if (Id==Face) PosadkaFirst::Mouth(Friend,Speech,Bones,Part.Rest[J],V,J);
                 const Vec P{Root.X+C*V.X-S*V.Y,Root.Y+S*V.X+C*V.Y,Root.Z+V.Z};
                 const auto Q=Points[J]=Transform(P);
                 Near|=Q.Z<FarthestZ;
@@ -203,7 +203,8 @@ struct Set
         Load(Rig[0],Data/"runtime/hero.rig");
         Load(Rig[1],Other/"runtime/utug.rig");
         if (PosadkaUtug::IsWitness(Rig[0]) || !PosadkaUtug::IsWitness(Rig[1]) ||
-            !PosadkaPortrait::Fit(Rig[0]) || !PosadkaScalp::Fit(Rig[0])) throw std::runtime_error("Wrong head");
+            !PosadkaPortrait::Fit(Rig[0]) || !PosadkaScalp::Fit(Rig[0]) ||
+            !PosadkaOral::Fit(Rig[0],false) || !PosadkaOral::Fit(Rig[1],true)) throw std::runtime_error("Wrong head");
         for (bool Friend:{false,true})
         {
             const int Slot=PosadkaFirst::Costume(Friend);

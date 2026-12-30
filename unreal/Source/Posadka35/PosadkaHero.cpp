@@ -74,6 +74,8 @@ struct FHeroData
             else if (!PosadkaScalp::Fit(*Model))
                 UE_LOG(LogTemp,Warning,TEXT("Царёв: незнакомые пряди, оставлена исходная причёска"));
         }
+        if (!PosadkaOral::Fit(*Model,bPartner))
+            UE_LOG(LogTemp,Warning,TEXT("Незнакомая сетка рта в %s"),Name);
         Cached=Model;
         return Cached;
     }
@@ -475,7 +477,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
     }
     // Не меняем общую голову, даже если водитель и актёр в боксе
     // используют один P35H. Артикуляция читает исходную линию губ.
-    S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension);
+    S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension,Face.Jaw,Face.Round);
     const auto& Bind=Sections[PosadkaRig::Face];
     const auto Skull=PosadkaFirst::Get(Matrices,4);
     const bool bClose=bPassenger && S.Grip.Close;
@@ -488,7 +490,6 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         [&](const auto& V,auto& P)
         {
             const auto& Reference=Bind.Rest[&V-S.Expression.Rest.data()];
-            PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},Matrices,Reference,P);
             PosadkaRig::Vec Delta{};
             ShapeBrow(Reference,Delta);
             if (Delta.Size2()>0) P=P+Skull.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
@@ -510,7 +511,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate)
         S.Brows.SendShaped(Head,BrowSlot,S.BrowHair,nullptr,0,bCreate,ShapeBrow);
     if (bCreate || Face.Jaw!=S.Previous.Jaw || Face.Round!=S.Previous.Round)
         S.Teeth.SendShaped(Head,PosadkaRig::Teeth-PosadkaRig::Lashes,Sections[PosadkaRig::Teeth],nullptr,0,bCreate,
-            [&](const auto& V,auto& P){PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},nullptr,V,P);});
+            [&](const auto& V,auto& P){PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},nullptr,V,P,
+                size_t(&V-Sections[PosadkaRig::Teeth].Rest.data()),true);});
     S.PreviousGrip=S.Grip;
     S.Previous=Face;
     S.bWasClose=bClose;

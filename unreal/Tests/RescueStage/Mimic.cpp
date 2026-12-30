@@ -1,6 +1,7 @@
 // Real ShowRescue / StopRescue, P35H skinning and desk motion. The UE actors,
 // loader, section upload and player are simulated. No TickStory or rendering.
 #include "PosadkaRescuePose.h"
+#include "PosadkaKasperTongue.h"
 #include "PosadkaRescueSet.h"
 #include "PosadkaSoundDesk.h"
 #include <cassert>

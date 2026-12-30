@@ -6,6 +6,8 @@
 #include "PosadkaGait.h"
 #include "PosadkaKasperBlink.h"
 #include "PosadkaKasperSeat.h"
+#include "PosadkaKasperTongue.h"
+#include "PosadkaOral.h"
 #include "PosadkaRigStreams.h"
 #include "PosadkaUtug.h"
 #include "Camera/CameraComponent.h"
@@ -159,6 +161,8 @@ struct FKrosPortrait
                  !PosadkaKasper::Seat::Apply(Model,Bytes.GetData(),Bytes.Num(),
                                               PosadkaKasper::Seat::Kind::Carry)) return false;
 
+        if (bUtug) PosadkaOral::Fit(Model,true);
+        else PosadkaKasper::FitTongue(Model);
         PosadkaCarry::Acting::BindFace(Model.Parts[PosadkaRig::Face],bUtug,Smile);
         const TCHAR* Names[]={TEXT("Body"),TEXT("Face"),TEXT("Hair"),TEXT("Eye"),TEXT("Hair"),TEXT("Detail")};
         static_assert(UE_ARRAY_COUNT(Names)==PosadkaRig::Glasses);

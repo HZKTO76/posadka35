@@ -49,32 +49,44 @@ inline void Say(Cue& C,std::string_view Text,float T,float Duration)
     std::array<float,48> Closures{};
     float Cursor=0.f;
     std::size_t N=0,Closed=0;
-    for (size_t K=0;K<Text.size();++K)
+    // Номер машины, время на чеке и номер вагона остаются цифрами
+    // в уликах и субтитрах. Для артикуляции читаем их вслух, сохраняя
+    // пунктуацию и общую длительность реплики. Все слова — срезы UTF-8.
+    while (!Text.empty())
     {
-        auto Code=static_cast<unsigned char>(Text[K]);
-        if (Code==0xd0 || Code==0xd1)
+        auto Word=Text.substr(0,std::max<size_t>(1,Text.find_first_of(" ,.!?")));
+        Text.remove_prefix(Word.size());
+        if (Word=="Х" || Word=="х") Word="ха";
+        else if (Word=="713") Word="семьсот тринадцать";
+        else if (Word=="00:12") Word="ноль двенадцать";
+        else if (Word=="5872") Word="пятьдесят восемь, семьдесят два";
+        for (size_t K=0;K<Word.size();++K)
         {
-            if (++K>=Text.size()) break;
-            int Letter=((Code&31)<<6)|(Text[K]&63);
-            if (Letter>=0x410 && Letter<=0x42f) Letter+=32;
-            if (Letter==0x401) Letter=0x451;
-            float Jaw=0.f,Round=0.f;
-            switch (Letter)
+            auto Code=static_cast<unsigned char>(Word[K]);
+            if (Code==0xd0 || Code==0xd1)
             {
-            case U'а': case U'я': Jaw=.86f; break;
-            case U'у': case U'ю': Jaw=.37f; Round=.93f; break;
-            case U'о': case U'ё': Jaw=.65f; Round=.59f; break;
-            case U'ы': case U'и': Jaw=.32f; Round=-.53f; break;
-            case U'е': case U'э': Jaw=.56f; Round=-.27f; break;
+                if (++K>=Word.size()) break;
+                int Letter=((Code&31)<<6)|(Word[K]&63);
+                if (Letter>=0x410 && Letter<=0x42f) Letter+=32;
+                if (Letter==0x401) Letter=0x451;
+                float Jaw=0.f,Round=0.f;
+                switch (Letter)
+                {
+                case U'а': case U'я': Jaw=.86f; break;
+                case U'у': case U'ю': Jaw=.37f; Round=.93f; break;
+                case U'о': case U'ё': Jaw=.65f; Round=.59f; break;
+                case U'ы': case U'и': Jaw=.32f; Round=-.53f; break;
+                case U'е': case U'э': Jaw=.56f; Round=-.27f; break;
+                }
+                if ((Letter==U'п' || Letter==U'б' || Letter==U'м') && Closed<Closures.size())
+                    Closures[Closed++]=Cursor+.32f;
+                if (Jaw>0 && N<Marks.size()) Marks[N++]={Cursor+.62f,Jaw,Round};
+                Cursor+=Jaw>0 ? 1.24f:.64f;
             }
-            if ((Letter==U'п' || Letter==U'б' || Letter==U'м') && Closed<Closures.size())
-                Closures[Closed++]=Cursor+.32f;
-            if (Jaw>0 && N<Marks.size()) Marks[N++]={Cursor+.62f,Jaw,Round};
-            Cursor+=Jaw>0 ? 1.24f:.64f;
+            else if (Code==' ') Cursor+=.67f;
+            else if (Code==',' || Code=='.' || Code=='!' || Code=='?') Cursor+=1.65f;
+            else if (Code==0xe2 && Word.substr(K,3)=="…") Cursor+=2.38f;
         }
-        else if (Code==' ') Cursor+=.67f;
-        else if (Code==',' || Code=='.' || Code=='!' || Code=='?') Cursor+=1.65f;
-        else if (Code==0xe2 && Text.substr(K,3)=="…") Cursor+=2.38f;
     }
     if (!N) return;
     const float Span=std::min(Duration-.32f,Cursor*.096f);

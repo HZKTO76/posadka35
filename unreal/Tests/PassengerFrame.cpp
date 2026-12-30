@@ -48,7 +48,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     Section Expression=Avatar.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Utug);
-    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
     if (Frame) PosadkaPassenger::Focus(*Frame,Layer);
     if (!Close) PosadkaFace::SeatEyes(Layer,Cue,Utug,Time);
@@ -80,7 +80,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
         {
             const auto& V=Bind.Rest[K];
             if (Close && L==Body) PosadkaPassenger::Fingers(Rig,V,P);
-            if (L==Face || L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P);
+            if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {
                 Vec Delta{};
@@ -117,6 +117,7 @@ try
         if (PosadkaUtug::IsWitness(Rig)!=Utug) throw std::runtime_error("Wrong actor");
         if (!Utug && (!PosadkaPortrait::Fit(Rig) || !PosadkaScalp::Fit(Rig)))
             throw std::runtime_error("Tsarev topology");
+        if (!PosadkaOral::Fit(Rig,Utug)) throw std::runtime_error("Mouth topology");
 
         // Fixed aim during the brake cue. Let the actual story clock
         // smooth the raise and follow the mark between the sampled times.
