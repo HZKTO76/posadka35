@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[Голоса Царёва, Утюга и команды](Docs/Handoff/VoiceCheck.md) · [На спор с тремя дублями, 484 КБ](Docs/Handoff/VoiceCheck/OnTheBet.mp4) · [Продолжение записи для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
+
 [№51, «Доля за работу»](Docs/Handoff/Studio.md). Царёв и Утюг сводят джингл в радиорубке ДК. В эфире можно исправить то, что случилось у банка. [Две версии титров](Docs/Handoff/Studio/Studio.jpg) · [Текст для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
 [№50, «Рубеж»](Docs/Handoff/Window.md). Вика звонит из банка. Царёв сверяет гонорар БПАН с ведомостью и решает, доверять ли Утюгу. [Два корешка с одной камеры](Docs/Handoff/Window/Window.jpg) · [Задание Клоду для озвучки](Docs/Handoff/ClaudeVoicePrompt.txt).
