@@ -42,6 +42,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
 #include "PosadkaMidnightLines.h"
@@ -190,6 +191,7 @@ struct APosadkaMode
         PosadkaTour::Take Tour;
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
+        PosadkaApron::Take Apron;
         PosadkaCargo::Take Cargo;
         PosadkaRelay::Take Relay;
         PosadkaMidnight::Take Midnight;
@@ -206,6 +208,9 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     void CylinderSound(PosadkaCylinder::Event);
     void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> ApronNotice;
+    void ApronSound();
+    void StopApronSound();
     TWeakObjectPtr<UAudioComponent> CargoNotice;
     void CargoSound();
     void StopCargoSound();
@@ -451,6 +456,13 @@ namespace PosadkaAirlift::Dialogue
 std::vector<int16_t> Play(const Take& V)
 {
     return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaApron::Dialogue
+{
+std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Source)
+{
+    return Render(V,Source,[](auto&,const auto&){return false;});
 }
 }
 namespace PosadkaLeft::Dialogue
@@ -1598,6 +1610,51 @@ int main()
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
         assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
+    {
+        using P=PosadkaApron::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Apron;
+        V.Pick=V.Mute=V.Side=1;V.Cut(P::Signal);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.ApronSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.ApronSound();UGameplayStatics::Paused=false;
+        assert(!Run.ApronNotice.IsValid() && Device.Starts==Starts && !Run.MasterRequests);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            const int Before=Run.MasterRequests;
+            V.Cut(P(I));Run.ApronSound();
+            assert(Run.ApronNotice.IsValid()==V.HasSound());
+            assert(Run.MasterRequests==Before+int(V.Now==P::Signal));
+            if (V.HasSound())
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaApron::Foley::Sound(V));
+        }
+        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.ApronNotice.IsValid());
+        for (int Hz:{30,60,120}) for (bool Press:{false,true})
+        {
+            V={};V.Cut(P::Standby);
+            V.Advance(1./Hz,0,true);
+            Run.ApronSound();
+            const int Before=Run.MasterRequests,PreviousFades=Device.Fades;
+            for (int I=0;V.Now==P::Signal && I<3*Hz;++I)
+                V.Advance(1./Hz,0,Press && I==Hz);
+            assert(V.Now==P::Cut && V.Mute==(Press ? 1:2));
+            Run.ApronSound();
+            // Очередь сигнала сменяется дорожкой нажатия без удвоения,
+            // нового запроса мастера или проигрывания с начала.
+            assert((V.RunoutSeconds>0.)==Press);
+            if (Press)
+            {
+                assert(PosadkaApron::Foley::Runout(V));
+                V.RunoutSeconds=0.; // Повторный вход из сохранения.
+                Run.ApronSound();
+                assert(!PosadkaApron::Foley::Runout(V));
+            }
+            assert(Device.Fades==PreviousFades && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaApron::Foley::Sound(V) && Run.MasterRequests==Before);
+            Run.StopApronSound();Run.StopApronSound();
+            assert(!Device.Playing && !Run.ApronNotice.IsValid());
+        }
     }
     {
         using P=PosadkaCargo::Phase;

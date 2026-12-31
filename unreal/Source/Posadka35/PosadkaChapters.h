@@ -49,6 +49,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool LastCall=false; // №73. Царёв услышал просьбу Бпанчика для отца.
     int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
     bool RadioMark=false; // №71. Царёв сам поймал двойной стук и запомнил канал.
     bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
@@ -174,6 +175,7 @@ struct Reading
         if (Page>=93) return Captain()==Vitya::Deal ? "Башня Гоши":"Мост через Кубену";
         return Cards[Page].Location;
     }
+    bool FamilyTake() const { return Choice[71]==2 && First(72); }
     bool RopeAtPier() const { return TowStrap==2 || (TowStrap==1 && First(72)); }
 
     OptionsAt OptionsNow() const
@@ -338,7 +340,8 @@ struct Reading
                 "Взять у механика трос БПАН":"Достать трос из-под причала"};
             return {};
         case 76: return {"Отдать запись семье","Включить без разрешения",
-            Choice[71]==2 && First(72) ? "Вместе с семьёй собрать трек из пробного дубля":nullptr};
+            FamilyTake() ? "Вместе с семьёй собрать трек из пробного дубля":
+            LastCall ? "Передать отцу последние слова наедине. Оставить минуту тишины":nullptr};
         case 77: return {"Предупредить Антона","Дослушать разговор"};
         case 78: return {"Дослушать кассету в студии","Позвонить Дюше",
             Extra(46) ? "Проверить со звукачом Дюши запись с переезда":nullptr};
@@ -711,7 +714,9 @@ struct Reading
             if (Choice[75]==2) return First(74) ? "Трос подсыхает на батарее. Утюг снимает наушники. Царёв садится рядом.":
                 "Царёв вешает мокрый трос на гвоздь и помогает другу высвободить больное плечо из куртки.";
             return First(74) ? "Утюг сам снимает наушники.":"Царёв помогает другу снять куртку с повреждённого плеча.";
-        case 77: return Extra(76) ? "В конце трека отец Бпанчика называет номер первой машины сына.":
+        case 77:
+            if (Extra(76) && !FamilyTake()) return "«Я знаю, что не гнал». Отец Бпанчика глушит мотор. За ним затихает весь ряд.";
+            return Extra(76) ? "В конце трека отец Бпанчика называет номер первой машины сына.":
             First(76) ? "Родные попросили Царёва оставить голос в треке.":"Семья Бпанчика попросила убрать запись. Утюг молча выдернул шнур.";
         case 78:
             if (Extra(46)) return First(77) ?
@@ -756,6 +761,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=73) LastCall=false;
         if (Page<=72) TowStrap=0;
         if (Page<=71) RadioMark=false;
         if (Page<=70) ShowNotice=0;
@@ -822,7 +828,8 @@ struct Reading
                 I==69 && FlightStub ? 'j'-1:
                 I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:
                 I==71 && RadioMark ? 'p'-1:
-                I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:'0';
+                I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
+                I==73 && LastCall ? 'v'-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -893,8 +900,10 @@ struct Reading
             const bool Tuned=R.Page==71 && (Ch=='p' || Ch=='q');
             // r/s у механика, t/u у причала. У старых 1/2 нет троса.
             const bool Strap=R.Page==72 && Ch>='r' && Ch<='u';
-            const int Pick=Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Last=R.Page==73 && (Ch=='v' || Ch=='w');
+            const int Pick=Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Last) R.LastCall=true;
             if (Tuned) R.RadioMark=true;
             if (Strap) R.TowStrap=Ch<'t' ? 1:2;
             if (Flight) R.FlightStub=true;

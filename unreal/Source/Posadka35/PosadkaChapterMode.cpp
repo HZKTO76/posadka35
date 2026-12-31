@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !CargoOrder.Load(ChapterDisk,Chapters.Book,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !ApronOrder.Load(ChapterDisk,Chapters.Book,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -57,7 +57,7 @@ void APosadkaMode::BeginChapters()
         Story.Lead=FundOrder.Trip ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==58)
         Story.Lead=EscapeOrder.Swapped ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
-    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 ||
+    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 ||
              (Chapters.Book.Page==68 && LeftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
@@ -97,7 +97,8 @@ void APosadkaMode::SaveChapters()
     const auto Flight=AirliftOrder.Save(Chapters.Book,LeftOrder.Save(Chapters.Book,Show));
     const auto MidnightSave=MidnightOrder.Save(Chapters.Book,Flight);
     const auto RadioSave=RelayOrder.Save(Chapters.Book,MidnightSave);
-    const auto State=CargoOrder.Save(Chapters.Book,RadioSave);
+    const auto HangarSave=CargoOrder.Save(Chapters.Book,RadioSave);
+    const auto State=ApronOrder.Save(Chapters.Book,HangarSave);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -135,6 +136,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Apron.Active() || (Page==73 && !Chapters.Open))
+    {
+        if (TickApron(Dt)) return true;
+        if (ApronOrder.Active()) return false;
+    }
     if (Motel.Cargo.Active() || (Page==72 && !Chapters.Open))
     {
         if (TickCargo(Dt)) return true;
@@ -544,6 +550,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==73 || Chapters.Book.Page==73) {ApronOrder={};bApronMissing=false;StopApronSound();}
         if (Before==72 || Chapters.Book.Page==72) {CargoOrder={};bCargoMissing=false;StopCargoSound();}
         if (Before==71 || Chapters.Book.Page==71) {RelayOrder={};bRelayMissing=false;StopRelaySound();}
         if (Before==70 || Chapters.Book.Page==70) {MidnightOrder={};bMidnightMissing=false;StopMidnightSound();}
