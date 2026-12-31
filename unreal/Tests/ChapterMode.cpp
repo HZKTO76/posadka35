@@ -62,6 +62,11 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaDuet::Order DuetOrder;
+    bool bDuetMissing=false;
+    bool TickDuet(float Dt);
+    std::vector<PosadkaDuet::Event> DuetCues;
+    void DuetSound(PosadkaDuet::Event Cue){DuetCues.push_back(Cue);}
     PosadkaProof::Order ProofOrder;
     bool bProofMissing=false;
     bool TickProofDeck(float Dt);
@@ -72,6 +77,7 @@ struct APosadkaMode
     bool TickAppraisal(float Dt);
     std::vector<PosadkaAppraisal::Event> AppraisalCues;
     void AppraisalSound(PosadkaAppraisal::Event Cue){AppraisalCues.push_back(Cue);}
+    void StopDuetSound(){DuetCues.clear();}
     void StopProofSound(){ProofCues.clear();}
     void StopAppraisalSound(){AppraisalCues.clear();}
     PosadkaMarket::Order MarketOrder;
@@ -169,7 +175,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -640,11 +646,13 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "HomeMode.inl"
 #include "DeliveryMode.inl"
 #include "WarmReview.h"
+#include "DuetReview.h"
 #include "ProofReview.h"
 #include "AppraisalReview.h"
 #include "MarketReview.h"
 #include "SpotMode.inl"
 #include "WarmMode.inl"
+#include "DuetMode.inl"
 #include "ProofMode.inl"
 #include "AppraisalMode.inl"
 #include "MarketMode.inl"
@@ -719,6 +727,7 @@ void Disk()
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--duet") {DuetRuns(argv[1]);return 0;}
     assert(argc==2);
     const fs::path Root(argv[1]);
     FPaths::Root=(Root/"disk").string();
@@ -752,6 +761,7 @@ int main(int argc,char** argv)
     WarmRuns(Root);
     AppraisalRuns(Root);
     ProofRuns(Root);
+    DuetRuns(Root);
     MarketRuns(Root);
     int Jobs=0;
     for (int Hz:{30,60,120}) for (int Intro:{1,2,3})

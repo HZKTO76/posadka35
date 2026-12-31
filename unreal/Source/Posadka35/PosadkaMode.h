@@ -215,6 +215,11 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaDuet::Order DuetOrder;
+    bool bDuetMissing=false;
+    bool TickDuet(float Dt);
+    void DuetSound(PosadkaDuet::Event Cue);
+    void StopDuetSound();
     PosadkaProof::Order ProofOrder;
     bool bProofMissing=false;
     bool TickProofDeck(float Dt);
@@ -225,6 +230,7 @@ public:
     bool TickAppraisal(float Dt);
     void AppraisalSound(PosadkaAppraisal::Event Cue);
     void StopAppraisalSound();
+    TWeakObjectPtr<UAudioComponent> DuetNotice;
     TWeakObjectPtr<UAudioComponent> ProofNotice;
     TWeakObjectPtr<UAudioComponent> AppraisalNotice;
     PosadkaMarket::Order MarketOrder;
