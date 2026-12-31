@@ -1,6 +1,8 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-**[№70 · Заявки до полуночи](Docs/Handoff/Midnight.md)** · `codex/ue56-midnight` поверх #257. Утюг ведёт Читырку из «Сосен», Царёв решает, куда пригласить зрителей. Эфир и запись возвращаются в №73–74. [Кадры Blender](Docs/Handoff/Midnight/Midnight.jpg) и [3,9 с со звуками из C++](Docs/Handoff/Midnight/Button.mp4) вне UE. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 194 ключа №64–70. Закрытые 653 PCM совпадают с 946baabe. Следом поставить №71 «Слишком громко». Открыты Win64, прослушивание и замеры на RX 6600.
+**[№71 · Слишком громко](Docs/Handoff/Relay.md)** · `codex/ue56-runway-radio` поверх #258. Царёв ловит два стука у проходной «Сосен». Ответ Антону или проба Бпанчика меняют продолжение. [Кадры Blender](Docs/Handoff/Relay/Relay.jpg), [ролик 4,2 с с шумами C++](Docs/Handoff/Relay/Relay.mp4), [журнал проверок](Docs/Handoff/Relay/relay-runs.csv) вне UE. Полученные 653 PCM совпадают с 946baabe. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 222 ключа №64–71. Дальше поставить №72 «Чемодан на двоих». Открыты живое прохождение на Win64, прослушивание и профиль RX 6600.
+
+**[№70 · Заявки до полуночи](Docs/Handoff/Midnight.md)** · `codex/ue56-midnight` поверх #257. Утюг ведёт Читырку из «Сосен», Царёв решает, куда пригласить зрителей. Эфир и запись возвращаются в №73–74. [Кадры Blender](Docs/Handoff/Midnight/Midnight.jpg) и [3,9 с со звуками из C++](Docs/Handoff/Midnight/Button.mp4) вне UE.
 
 [№41–63 · непрерывный маршрут](Docs/Handoff/VoiceCheck.md#непрерывный-маршрут-4163) · `codex/ue56-voice-trip` поверх #256. На C++ пройдены 23 миссии подряд с одним журналом при 30/60/120 Гц. [Телеметрия](Docs/Handoff/VoiceCheck/voice-trip.csv) и отдельный профиль для проверки на Windows. Прохождение клиента и прослушивание в UE открыты.
 
