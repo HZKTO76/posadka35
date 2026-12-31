@@ -71,16 +71,19 @@
 
 Вызовы C++ Dialogue::Render для пятнадцати глав сверены с текстом, ролью и фазами из JSON и CSV. В 358 разных окнах задействованы 355 собственных файлов и повтор из №48. На каждой ветке проверены границы записи, отсутствие пересечения и сохранность фона вне окон. В 36 файлах остаётся всего 1 мс. В №51 Вика говорит по телефону справа, Виктория звучит через монитор по центру. В №49–63 у них соответственно 30 и 12 ключей. Проверены назначения и панорама. Соответствие произнесённых слов, исходная студийная обработка и тембры требуют прослушивания.
 
-Фильтры связи обрабатывают отдельную копию в памяти игры. Из 356 ключей у 303 прямой звук, 18 идут по телефону, 27 по громкой связи, четыре через монитор, три с отражениями в проходе, один с записи на телефон. Уровень фона на измеренных участках снизился на 7,42–12,12 дБ, отдельно музыкальный слой `m52_sub` на 12,05 дБ. Пик 17 240 из 32 767. Первые 21 613 отсчётов `m60_knock` нулевые. Дубль начинается в нуле, до 900 мс обе дорожки фона с ударами на 0 и 800 мс побитно сохранены.
+Фильтры связи обрабатывают отдельную копию в памяти игры. Из 356 ключей у 303 прямой звук, 18 идут по телефону, 27 по громкой связи, четыре через монитор, три с отражениями в проходе, один с записи на телефон. Уровень фона на измеренных участках снизился на 7,42–12,12 дБ, отдельно музыкальный слой `m52_sub` на 12,05 дБ. Пик 17 240 из 32 767. Первые 21 613 отсчётов `m60_knock` нулевые. Дубль начинается в нуле, до 900 мс обе дорожки фона с ударами на 0 и 800 мс побитно сохранены. На экране в эти 0,9 с идёт подпись о стуке, Утюг не артикулирует. Затем появляется «Слышишь? Я здесь». SuiteDirections проверяет первые 27, 54 и 108 кадров при 30, 60 и 120 Гц, SuiteCast проверяет позу и челюсть на моделях P35H.
 
 ## Повторить
 
-Из `unreal/` на Linux с C++20, Python 3.10+, Bash и FFmpeg. Для видео нужен исходный `Docs/Handoff/SpeechContact/OnTheBet.mp4`.
+Из `unreal/` на Linux с C++20, Python 3.10+, Bash и FFmpeg. Для SuiteCast нужны подготовленные модели Царёва и Утюга. Для видео нужен исходный `Docs/Handoff/SpeechContact/OnTheBet.mp4`.
 
 ```bash
 python3 -B Tests/VoiceDelivery.py --through 63 --require-all
 bash Tests/VoiceReview.sh Saved/VoiceCheck
 bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/VoiceCheck Docs/Handoff Content/PosadkaStory/Music/r02.mp3
+bash Tests/DawnDirections.sh Saved/VoiceCheck Suite
+c++ -std=c++20 -O1 -UNDEBUG Tests/SuiteCast.cpp -o Saved/VoiceCheck/SuiteCast
+Saved/VoiceCheck/SuiteCast Content/PosadkaData Content/PosadkaData
 bash Tests/BetVoices.sh Saved/VoiceCheck
 c++ -std=c++20 -O1 -UNDEBUG Tests/BetTiming.cpp -o Saved/VoiceCheck/BetTiming
 Saved/VoiceCheck/BetTiming Content/PosadkaStory/Voices/Keys > Saved/VoiceCheck/bet-timing.csv

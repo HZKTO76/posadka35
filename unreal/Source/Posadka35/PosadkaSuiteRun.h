@@ -111,6 +111,13 @@ struct Take : Order
         }
     }
     Word Say() const {return Say(Audible() ? Part():-1);}
+    // The file and its 2.4 s slot start at zero. Only the spoken caption
+    // and articulation wait for both knocks on the headboard.
+    double SpeechLead() const
+    {
+        return Now==Phase::Support && Helped && Pick==1 && !Part() ? .9:0.;
+    }
+    bool Knocking() const {return T+1.e-6<SpeechLead();}
     void Advance(double Dt,int Number,bool E,bool Switch=false)
     {
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
