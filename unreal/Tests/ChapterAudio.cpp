@@ -37,6 +37,7 @@
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaStory.h"
+#include "PosadkaCylinderLines.h"
 #include "PosadkaEscapeLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
@@ -180,6 +181,9 @@ struct APosadkaMode
         PosadkaStudio::Take Studio;
     } Motel;
     PosadkaStory::Campaign Story;
+    TWeakObjectPtr<UAudioComponent> CylinderNotice;
+    void CylinderSound(PosadkaCylinder::Event);
+    void StopCylinderSound();
     TWeakObjectPtr<UAudioComponent> SuiteNotice;
     void SuiteSound();
     void StopSuiteSound();
@@ -357,6 +361,10 @@ struct APosadkaMode
 namespace PosadkaChapterSpeech
 {
 bool Read(Stereo&,const Cue&){return false;}
+}
+namespace PosadkaCylinder::Dialogue
+{
+std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
 }
 namespace PosadkaSuite::Dialogue
 {
@@ -1444,6 +1452,24 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using E=PosadkaCylinder::Event;
+        APosadkaMode Run;
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.CylinderSound(E::Own);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.CylinderSound(E::Rent);UGameplayStatics::Paused=false;
+        assert(!Run.CylinderNotice.IsValid() && Device.Starts==Starts);
+        for (int I=1;I<=int(E::Bad);++I)
+        {
+            Run.CylinderSound(E(I));
+            assert(Device.Playing && !Device.bIsUISound && Run.CylinderNotice.IsValid());
+            assert(Device.Wave->Queued==PosadkaCylinder::Foley::Sound(E(I)));
+        }
+        Run.CylinderSound(E::None);
+        assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
+        Run.StopCylinderSound();Run.StopCylinderSound();
+        assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
     {
         using P=PosadkaSuite::Phase;
         APosadkaMode Run;

@@ -58,6 +58,8 @@
 #include "PosadkaEscape.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
+#include "PosadkaCylinderRun.h"
+#include "PosadkaCylinderCues.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaDeliveryRun.h"
 #include "PosadkaStarletSound.h"
@@ -241,8 +243,20 @@ public:
     PosadkaBrace::Order BraceOrder;
     PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
+    PosadkaCylinder::Order CylinderOrder;
+    PosadkaCylinder::Run CylinderRun;
     PosadkaSuite::Order SuiteOrder;
     bool bSuiteMissing=false;
+    UPROPERTY(Transient) APosadkaCar* CylinderOwn=nullptr;
+    friend struct FPosadkaCylinderCar;
+    TSharedPtr<struct FPosadkaCylinderCar> CylinderState;
+    bool RentCylinder();
+    bool ReturnCylinder();
+    void InstallHeadlights();
+    bool TickCylinder(float Dt);
+    void CylinderSound(PosadkaCylinder::Event E);
+    void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> CylinderNotice;
     bool TickSuite(float Dt);
     void SuiteSound();
     void StopSuiteSound();

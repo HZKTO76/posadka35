@@ -27,6 +27,7 @@
 #include "PosadkaBraceLines.h"
 #include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
+#include "PosadkaCylinderLines.h"
 #include "PosadkaEscapeLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
@@ -348,6 +349,20 @@ void APosadkaMode::StopFundSound()
 {
     if (FundNotice.IsValid()) FundNotice->Stop();
     FundNotice=nullptr;
+}
+
+void APosadkaMode::CylinderSound(PosadkaCylinder::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaCylinder::Dialogue::Play(Cue);
+    if (Track.empty()) {StopCylinderSound();return;}
+    PlayChapterSignal(this,CylinderNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopCylinderSound()
+{
+    if (CylinderNotice.IsValid()) CylinderNotice->Stop();
+    CylinderNotice=nullptr;
 }
 
 void APosadkaMode::EscapeSound(PosadkaEscape::Event Cue)
