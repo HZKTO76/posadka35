@@ -1,0 +1,17 @@
+phase,in_ms,out_ms,key,speaker
+Entry,0,2000,m55_kept,Anton
+Entry,0,2000,m55_loss,Anton
+Entry,2000,4000,m55_children,Tsarev
+Entry,4000,6000,m55_inside,Utug
+Blackout,2000,4000,m55_stairs,Tsarev
+Listen,0,2000,m55_hit,Utug
+Listen,2000,4000,m55_leg,Guard
+Slip,0,2000,m55_again,Utug
+Help,0,2000,m55_hold,Utug
+Help,2000,4000,m55_first,Guard
+Help,4000,6000,m55_anton,Tsarev
+Help,6000,8000,m55_tell,Guard
+Leave,0,2000,m55_move,Anton
+Leave,2000,4000,m55_wait,Guard
+Leave,4000,6000,m55_really,Tsarev
+Leave,6000,8000,m55_cashier,Utug
