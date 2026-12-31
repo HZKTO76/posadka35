@@ -1,0 +1,5 @@
+[
+  {"key": "m48_crowd_change", "speaker": "Crowd", "text": "Сдачу!", "limit_ms": 2000},
+  {"key": "m48_crowd_city", "speaker": "Crowd", "text": "Харовск!", "limit_ms": 2000},
+  {"key": "m48_crowd_more", "speaker": "Crowd", "text": "В придачу!", "limit_ms": 2000}
+]

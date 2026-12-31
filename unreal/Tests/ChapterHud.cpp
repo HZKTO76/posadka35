@@ -226,7 +226,12 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     const auto& lines=hud.labels;
     assert(lines.size()>5);
     const FString beat=c.Beat;
-    if (beat.Len()>80) assert(lines[4].text+" "+lines[5].text==beat);
+    if (r.Page==52 && r.HallOffer())
+    {
+        assert(hud.find(r.CoinMix() ? "авторов «Сдачи»":"концерта по заявкам"));
+        assert(hud.find("инструмент"));
+    }
+    else if (beat.Len()>80) assert(lines[4].text+" "+lines[5].text==beat);
     else assert(lines[4].text==beat);
     const auto opts=r.OptionsNow();
     const bool role=c.Role=='B' || c.Role==(m.Story.Lead==Hero::Tsarev ? 'T':'U');
@@ -242,6 +247,8 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     }
 
     assert(!hud.find("Передай руль"));
+    if (r.Page==48)
+        assert(hud.find(run.Tape>=0. ? "Пятак и два стука":r.CoinTake ? "Назвать обоих":"назвать обоих"));
     if (r.BeatTest())
     {
         seen.timed.insert(r.Page);
@@ -293,6 +300,30 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    // Путь через просьбы зала не должен требовать записи пятака.
+    for (bool coin:{false,true})
+    {
+        while (r.Page<48)
+        {
+            const int n=r.Page;
+            assert(r.Record(n==42 ? 2:1,true));
+            if (n==45) r.CoinTake=coin;
+        }
+        show();
+        if (coin) {m.Chapters.Tape=0.;show();m.Chapters.Tape=-1.;}
+        assert(r.Record(coin ? 2:1,true));
+        r.BothNamed=true;
+        show();
+        assert(r.Record(3,true));
+        show();
+        assert(r.Record(1,true));
+        show();
+        assert(r.Record(1,true) && r.HallOffer());
+        show();
+        assert(r.Record(3,true));
+        show();
+        r={};
+    }
     // Отдельно проходим путь со скрытыми голосами, письмом и контактом с переезда.
     while (r.Page<80)
     {
@@ -499,7 +530,7 @@ int main(int argc,char** argv)
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
         assert(c.wrongHero && c.locked && c.optional.size()==11);
-        for (int i:{19,20,34,42,44,46,78,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
+        for (int i:{19,20,34,42,44,46,49,78,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
     }

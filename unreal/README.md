@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№48, «Сорванный куплет»](Docs/Handoff/OpenAir.md). На летней эстраде Царёв подхватывает куплет после сбоя. Утюг отвечает сам или поднимает зал. [Кадры вне UE](Docs/Handoff/OpenAir/OpenAir.jpg) · [Задание Клоду](Docs/Handoff/ClaudeVoicePrompt.txt).
+
 [№47, «Проверка звука»](Docs/Handoff/Convoy.md). Царёв и Утюг меняются за рулём Читырки, решают, как довезти звук на концерт, и могут попросить Бпанчика о помощи. [Два эпизода с голосами, 181 КБ, вне UE](Docs/Handoff/Convoy/Convoy.mp4) · [Задание для ElevenLabs](Docs/Handoff/VoiceRecording.md).
 
 [№45–46, «Сдача мелочью» и «Старая смена»](Docs/Handoff/Spare.md). Утюг отдаёт ключи Маме, Царёв предлагает записать пятак для выступления. У переезда можно прервать запись до ответа Дюши. [Ролик у Читырки вне UE, 736 КБ](Docs/Handoff/Spare/Spare.mp4) · [Две дороги к Дюше](Docs/Handoff/Spare/siding-road.svg).

@@ -61,6 +61,28 @@ int main(int argc,char** argv)
                 return Mix(Out,Part,Take.data(),Take.size());
             });
             assert(!Used && Fallback!=Bed);
+            // Частичная поставка. Для обоих водителей проверяем настоящие
+            // файлы, включая реплику до ответа и запасной архивный дубль.
+            auto Expected=Fallback;
+            bool Replaced=false;
+            if (Alt)
+            {
+                const auto Take=Load(*Alt);
+                if (!Take.empty())
+                {
+                    Expected=Bed;
+                    assert(Mix(Expected,*Alt,Take.data(),Take.size()));
+                    Replaced=true;
+                }
+            }
+            if (const auto* Short=Intro(E))
+            {
+                const auto Take=Load(*Short);
+                if (!Take.empty()) assert(Mix(Expected,*Short,Take.data(),Take.size()));
+            }
+            const auto Actual=Play(E,Driver,Known,Used);
+            assert(Used==Replaced && Actual==Expected);
+            for (const auto Sample:Actual) assert(std::abs(int(Sample))<32767);
         }
     }
     std::ofstream Sheet(argv[1]);
@@ -70,7 +92,17 @@ int main(int argc,char** argv)
     for (int I=0;I<=int(Event::Finish);++I)
     {
         const auto E=Event(I);
-        const auto Bed=PosadkaSoundcheck::Foley::Sound(E),Mixed=Play(E);
+        // CSV описывает именно семь архивных записей. Не мерить по их
+        // границам новый, иногда более длинный ответ или вступление по рации.
+        const auto Bed=PosadkaSoundcheck::Foley::Sound(E);
+        bool Used=false;
+        const auto Mixed=Render(E,1,false,Used,[](auto& Out,const Line& Part)
+        {
+            if (Part.Key[0]=='m') return false;
+            const auto Take=Load(Part);
+            return Mix(Out,Part,Take.data(),Take.size());
+        });
+        assert(!Used);
         assert(Bed.size()==Mixed.size());
         if (E==Event::Signal) {assert(!Find(E) && Bed==Mixed);continue;}
         const auto& L=*Find(E);

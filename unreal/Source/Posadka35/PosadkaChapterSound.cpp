@@ -22,6 +22,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaOpenAirLines.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
 #include "PosadkaWallSound.h"
@@ -291,6 +292,22 @@ void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
     PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
+}
+
+void APosadkaMode::OpenAirSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& Take=Motel.Concert;
+    if (Take.Now==PosadkaOpenAir::Phase::Check) LoadStoryMaster();
+    const auto Track=PosadkaOpenAir::Dialogue::Play(Take,&StoryMaster);
+    if (Track.empty()) {StopOpenAirSound();return;}
+    PlayChapterSignal(this,ConcertNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopOpenAirSound()
+{
+    if (ConcertNotice.IsValid()) ConcertNotice->Stop();
+    ConcertNotice=nullptr;
 }
 
 void APosadkaMode::StopConvoySound()

@@ -4,6 +4,7 @@
 #include "PosadkaHero.h"
 #include "PosadkaKasper.h"
 #include "PosadkaSpareSet.h"
+#include "PosadkaOpenAirSet.h"
 #include "PosadkaLatchSet.h"
 #include "PosadkaWallSet.h"
 #include "PosadkaLetterSet.h"
@@ -55,6 +56,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==48 && (!Motel.Concert.Active() || Walker)) return false;
     if (Motel.Number==45 && (!Motel.Change.Active() || Walker)) return false;
     if (Motel.Number==44 && (!Motel.Knock.Active() || Walker)) return false;
     if (Motel.Number==43 && (!Motel.Dub.Active() || Walker)) return false;
@@ -81,7 +83,15 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==45)
+    if (Motel.Number==48)
+    {
+        Add(PosadkaOpenAir::Set::Stage());
+        Add(PosadkaOpenAir::Set::Stand(false));
+        Add(PosadkaOpenAir::Set::Stand(true));
+        Add(PosadkaOpenAir::Set::Coin());
+        Add(PosadkaOpenAir::Set::Strap());
+    }
+    else if (Motel.Number==45)
     {
         if (!PlaceSpotCars(Root)) return false;
         Add(PosadkaSpare::Set::Yard());
@@ -238,6 +248,7 @@ bool APosadkaMode::UpdateStarlet()
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
     if ((Spot || Motel.Number==45) && !UpdateSpotCars()) return false;
+    if (Motel.Number==48 && (!Motel.Concert.Active() || Walker)) return false;
     if (Motel.Number==45 && (!Motel.Change.Active() || Walker)) return false;
     if (Motel.Number==44 && (!Motel.Knock.Active() || Walker)) return false;
     if (Motel.Number==43 && (!Motel.Dub.Active() || Walker)) return false;
@@ -280,7 +291,7 @@ bool APosadkaMode::UpdateStarlet()
         const auto& Spec=S::Lights(Motel)[I];
         if (Spot || (Cut && Motel.Number==41)) Light->SetRelativeLocation(FVector(Spec.P.X,Spec.P.Y,Spec.P.Z));
         if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spot || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Spot || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
@@ -311,6 +322,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==48) StopOpenAirSound();
     if (Motel.Number==45) StopSpareSound();
     if (Motel.Number==44) {StopLatchSound();StopWallSound();}
     if (Motel.Number==43) StopWallSound();
