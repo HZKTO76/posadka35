@@ -340,6 +340,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->Motel.BusStop.Active()) BusStopDirection(*Mode,0,W,H);
         else if (Mode->Motel.Fund.Active()) AdvanceDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pool.Active()) FundDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Tour.Active()) TourDirection(*Mode,0,W,H);
         else if (Mode->Motel.Suite.Active()) SuiteDirection(*Mode,0,W,H);
         else if (Mode->Motel.Studio.Active()) StudioDirection(*Mode,0,W,H);
         else if (Mode->Motel.Window.Active()) WindowDirection(*Mode,0,W,H);
@@ -508,6 +509,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==52) AdvanceDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==59) FundDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==61) CylinderDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==62) TourDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==60) SuiteDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==51) StudioDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==50) WindowDirection(*Mode,Top,W,H);
@@ -578,6 +580,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->bChapters && Mode->Chapters.Book.Page==52) AdvanceDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==59) FundDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==61) CylinderDirection(*Mode,104.f);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==62) TourDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==60) SuiteDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==51) StudioDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==50) WindowDirection(*Mode,104.f,W,H);
@@ -772,7 +775,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=61) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=62) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -843,7 +846,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             const auto P=PosadkaBusStop::Venue;
             Stop({P.X,P.Y,0.},TEXT("Школьный рейс"),false);
         }
-        else if (N==50 || N==51 || N==52 || N==53 || N==60 || N==61)
+        else if (N==50 || N==51 || N==52 || N==53 || N==60 || N==61 || N==62)
         {
             const auto DrawWay=[&](const auto& Way,const auto& P,const FString& Title)
             {
@@ -858,7 +861,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             {
                 if (!Mode.Chapters.Open) DrawWay(PosadkaCylinder::Road::Loop,PosadkaCylinder::Home,TEXT("Север"));
             }
-            else if (N==60)
+            else if (N==60 || N==62)
             {
                 if (!Mode.Chapters.Open) DrawWay(PosadkaBankYard::Road::Approach,PosadkaSuite::Venue,TEXT("Север"));
             }

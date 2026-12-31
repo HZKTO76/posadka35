@@ -16,10 +16,12 @@ struct Scene
     unsigned Draw;
     const char* Opening;
     const char* Reply;
+    bool Utug=false;
 };
 constexpr Scene Station{Place::Station,0,0,"Часы в Читырке сошлись с вокзальными.","Вот это поворот! Там тоже встали?"};
 constexpr Scene Garage{Place::Garage,5,8,"Утюг, тебе там нормально?","Норма-а-ально. У меня в кедах Кубена."};
 
+constexpr Scene Jack{Place::Garage,2,2,"Вжух! И у нас пневма.","Домкрат верни, волшебник.",true};
 constexpr Scene Shop{Place::Shop,1,1,"Каспер взял две шаурмы. Одну нам.","Ничоси! Это точно наш Каспер?"};
 constexpr Scene Club{Place::Club,4,8,"Бас на двойке, а багажник сам открылся.","Как тебе такое, Илон Маск?"};
 
@@ -39,18 +41,26 @@ void Wait(Life& L,Situation S,int Hz)
 void Check(Life& L,const Scene& R,Situation S,int Hz)
 {
     const auto& M=L.Now();
-    assert(IsLine(M,R) && !M.DroppedCar && !M.SpeakerUtug() && M.Words()==M.Opening);
+    assert(IsLine(M,R) && !M.DroppedCar && M.SpeakerUtug()==R.Utug && M.Words()==M.Opening);
     S.Switched=false;
     bool Asked=false,Answered=false;
     for (int I=0;I<6*Hz;++I)
     {
         assert(M.Active() && M.Reply()==(I>=3*Hz));
-        assert(M.SpeakerUtug()==M.Reply() && M.Words()==(M.Reply() ? M.Answer:M.Opening));
-        const auto A=PosadkaFace::Exchange(M,true,false);
-        const auto B=PosadkaFace::Exchange(M,false,true);
+        assert(M.SpeakerUtug()==(R.Utug!=M.Reply()) && M.Words()==(M.Reply() ? M.Answer:M.Opening));
+        const auto A=PosadkaFace::Exchange(M,true,R.Utug);
+        const auto B=PosadkaFace::Exchange(M,false,!R.Utug);
         assert(!(M.Reply() ? A:B).Jaw);
         Asked|=A.Jaw>.25f;Answered|=B.Jaw>.25f;
-        if (R.Near==Place::Station)
+        if (R.Utug)
+        {
+            assert(M.Detail==Aside::GarageJack);
+            if (I==Hz) assert(A.Brow>.6f && !B.Smile);
+            if (I==2*Hz) assert(A.Smile>.35f && B.Squint>.3f && !B.Smile);
+            if (I*2==Hz*7) assert(B.Brow>.4f && !A.Smile);
+            if (I*5==26*Hz) assert(A.Smile>.6f && B.Smile>.3f);
+        }
+        else if (R.Near==Place::Station)
         {
             if (I*2==Hz*7) assert(!A.Smile && !B.Smile && B.Brow>.7f);
             if (I*2==Hz*9) assert(!A.Smile && B.Smile>.2f);
@@ -77,7 +87,7 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
         L.Tick(1./Hz,S,0);
     }
     assert(!M.Active() && Asked && Answered);
-    for (bool U:{false,true}) assert(PosadkaFace::Exchange(M,!U,U)==PosadkaFace::Cue{});
+    for (bool U:{false,true}) assert(PosadkaFace::Exchange(M,U==R.Utug,U)==PosadkaFace::Cue{});
     L.Leave();
     Wait(L,S,Hz);
     S.Switched=true;
@@ -94,7 +104,7 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
 
 void Play(const Scene& R,int Hz)
 {
-    Situation S{true,true,true,false,false,true,true,true,500.,R.Near};
+    Situation S{true,true,true,false,R.Utug,!R.Utug,!R.Utug,true,500.,R.Near};
     S.FreeCity=true;
     Life Primed;
     Wait(Primed,S,Hz);
@@ -103,7 +113,7 @@ void Play(const Scene& R,int Hz)
     Check(Direct,R,S,Hz);
 
     // Действие началось за полсекунды до Tab. Условия проверяем и в момент встречи.
-    for (int Case=0;Case<(R.Near==Place::Club || R.Near==Place::Shop ? 7:6);++Case)
+    for (int Case=0;Case<(R.Utug ? 9:R.Near==Place::Club || R.Near==Place::Shop ? 7:6);++Case)
     {
         auto L=Primed;
         auto Wrong=S;
@@ -112,10 +122,12 @@ void Play(const Scene& R,int Hz)
         case 0:Wrong.Clear=false;break;
         case 1:Wrong.Gap+=.01;break;
         case 2:Wrong.Near=Place::Street;break;
-        case 3:Wrong.Utug=true;break;
+        case 3:Wrong.Utug=!S.Utug;break;
         case 4:Wrong.Cancel=true;break;
-        case 5:if (R.Near==Place::Garage) Wrong.Rain=false;else Wrong.ByCar=false;break;
+        case 5:if (!R.Utug && R.Near==Place::Garage) Wrong.Rain=false;else Wrong.ByCar=false;break;
         case 6:Wrong.FreeCity=false;break;
+        case 7:Wrong.Night=true;break;
+        case 8:Wrong.Rain=true;break;
         }
         Activity Prev{S,R.Beat,.5};
         Prev.Start.Utug=Wrong.Utug;
@@ -144,7 +156,7 @@ void Play(const Scene& R,int Hz)
     for (;I<600*Hz;++I)
     {
         WithActivity.Tick(1./Hz,Away,0);
-        P.Wait(1./Hz,true,true,false,WithActivity.Last(),[&](){return Away;});
+        P.Wait(1./Hz,true,true,S.Utug,WithActivity.Last(),[&](){return Away;});
         const auto& A=P.LastAction();
         if (I+1>=90*Hz && A.Playing() && A.Elapsed>=.5-1.e-6 && A.Beat==R.Beat) break;
     }
@@ -153,8 +165,8 @@ void Play(const Scene& R,int Hz)
     WithActivity.Tick(0.,S,3,&Last);
     assert(WithActivity.Now().Entry==Last.Elapsed && std::abs(Last.Elapsed-.5)<1.e-6);
     Check(WithActivity,R,S,Hz);
-    std::cout<<Hz<<','<<(R.Near==Place::Shop ? "shop":R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
-        <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Opening)<<','<<std::quoted(R.Reply)<<'\n';
+    std::cout<<Hz<<','<<(R.Utug ? "garage-jack":R.Near==Place::Shop ? "shop":R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
+        <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Utug ? R.Reply:R.Opening)<<','<<std::quoted(R.Utug ? R.Opening:R.Reply)<<'\n';
 }
 }
 
@@ -167,5 +179,6 @@ int main()
         Play(Garage,Hz);
         Play(Club,Hz);
         Play(Shop,Hz);
+        Play(Jack,Hz);
     }
 }

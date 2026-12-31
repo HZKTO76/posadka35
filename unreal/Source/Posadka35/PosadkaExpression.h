@@ -169,6 +169,18 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=Utug ? .16f*Surprise:0.f;
         C.Squint=Utug ? .32f*Check:.23f*C.Smile;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::GarageJack)
+    {
+        // Утюг поднимает руку. Царёв щурится, прежде чем попросить инструмент.
+        const float Lift=Beat(T,.08f,.51f,1.01f,1.65f);
+        const float Look=Beat(T,.75f,1.68f,2.53f,3.19f);
+        const float Ask=Beat(T,2.83f,3.23f,4.23f,4.87f);
+        const float Laugh=Beat(T,4.46f,5.06f,5.44f,5.95f);
+        C.Smile=Utug ? .39f*Look+.63f*Laugh:.35f*Laugh;
+        C.Brow=Utug ? .67f*Lift-.24f*Ask:-.38f*Look+.47f*Ask;
+        C.Squint=Utug ? .26f*Laugh:.33f*Look+.11f*Ask;
+        C.Tension=Utug ? .18f*Ask:.18f*Look;
+    }
     else if (Shot.Detail==PosadkaReunion::Aside::WetShoes)
     {
         // Утюг щурится от дождя, на затянутом ответе на секунду

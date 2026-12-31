@@ -106,17 +106,17 @@ def caption(root, i, row):
     return page
 
 
-def movie(root, rows, target):
+def movie(root, rows, target, *, draw=caption, stem="suite", duration=DURATION):
     for quality, cap in ((24, 108), (28, 85)):
         cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                "-s", f"{WIDTH}x{CANVAS[1]}", "-r", str(FPS), "-i", "-",
-               "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(root/"suite.s16"),
+               "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(root/f"{stem}.s16"),
                "-c:v", "libx264", "-threads", "3", "-crf", str(quality), "-maxrate", f"{cap}k",
                "-bufsize", "140k", "-preset", "medium", "-pix_fmt", "yuv420p",
                "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", str(target)]
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-            for i in range(DURATION*FPS):
-                proc.stdin.write(caption(root, i, rows[i*STEP]).tobytes())
+            for i in range(duration*FPS):
+                proc.stdin.write(draw(root, i, rows[i*STEP]).tobytes())
             proc.stdin.close()
             if proc.wait():
                 raise RuntimeError("ffmpeg")
@@ -125,9 +125,9 @@ def movie(root, rows, target):
     assert 0 < target.stat().st_size < 930_000
     video, audio = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-of", "json",
         "-show_streams", str(target)]))["streams"]
-    assert video["codec_name"] == "h264" and int(video["nb_frames"]) == DURATION*FPS
+    assert video["codec_name"] == "h264" and int(video["nb_frames"]) == duration*FPS
     assert audio["codec_name"] == "aac" and audio["channels"] == 2 and audio["sample_rate"] == "48000"
-    assert all(abs(float(s["duration"])-DURATION) < .03 for s in (video, audio))
+    assert all(abs(float(s["duration"])-duration) < .03 for s in (video, audio))
     print(f"{target.name}   {target.stat().st_size} bytes   CRF {quality}")
 
 

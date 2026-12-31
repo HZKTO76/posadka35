@@ -29,6 +29,7 @@
 #include "PosadkaBusStopLines.h"
 #include "PosadkaCylinderLines.h"
 #include "PosadkaEscapeLines.h"
+#include "PosadkaTourLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
@@ -335,6 +336,20 @@ void APosadkaMode::StopSuiteSound()
 {
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::TourSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaTour::Dialogue::Play(Motel.Tour);
+    if (Track.empty()) {StopTourSound();return;}
+    PlayChapterSignal(this,TourNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopTourSound()
+{
+    if (TourNotice.IsValid()) TourNotice->Stop();
+    TourNotice=nullptr;
 }
 
 void APosadkaMode::FundSound()

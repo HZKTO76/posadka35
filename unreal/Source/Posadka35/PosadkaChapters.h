@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    bool TicketStub=false; // №62. На втором экземпляре сохранился номер билета.
     bool FullReel=false; // №61. Утюг поймал три прохода в выбранном дубле.
     bool SuiteKnock=false; // №60. Утюг ответил Царёву двумя ударами.
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
@@ -132,6 +133,7 @@ struct Reading
         // Старый ответ 1 не меняет дружбу. Публичное обвинение остаётся в памяти.
         if (Choice[50]==2 && !Extra(51)) --Balance;
         if (SuiteKnock && Choice[60]) ++Balance;
+        if (Extra(63)) ++Balance; // Друзья вернули деньги и спели вместе.
         for (int N:{4,12,22,24,45,49,66,76,90,91})
             if (Choice[N]) Balance+=Choice[N]==2 ? -1:1;
         return Balance;
@@ -302,7 +304,8 @@ struct Reading
         case 61: return {"Снимать Читырку","Арендовать машину для клипа за 100 тысяч"};
         case 62: return {"Сразу рассказать о подставном туре","Сначала разобраться с Викой",
             FullReel ? "Сверить дату на видео и вместе потребовать отчёт":nullptr};
-        case 63: return {"Сыграть платный сет. 100 тысяч в кассу","Отдать билеты бесплатно"};
+        case 63: return {"Сыграть платный сет. 100 тысяч в кассу","Отдать билеты бесплатно",
+            TicketStub && (First(62) || Extra(62)) ? "Вернуть деньги по корешку и спеть вдвоём":nullptr};
         case 65: return {"Оставить голос у Ромы","Унести запись"};
         case 66: return {"Рассказать Царёву о плане","Дать Антону слово, что промолчишь"};
         case 67: return {"Помочь соперникам","Взять приз за посадку",
@@ -622,8 +625,13 @@ struct Reading
                 "В третьем проходе Бпанчик машет из толпы. За спиной афиша Царёва. На ней вчерашняя дата.":
                 "Сто тысяч за Тройку. В отражении на хроме Утюг разглядел афишу со вчерашней датой.";
             return First(61) ? "В клипе весь двор. Бпанчик смотрит прямо в камеру.":"Прокат стоил 100 тысяч. Во дворе Царёва не узнали.";
-        case 63: return Extra(62) ? "Вика принесла отчёт. Царёв узнал, кто выкупил зал. Утюг нашёл в списке фамилии друзей из гостиницы.":
+        case 63:
+            if (TicketStub && Extra(62)) return "В отчёте Воронов и Соколов. Утюг кладёт рядом корешок. «Царь, касса ждёт только тебя».";
+            if (TicketStub) return First(62) ? "Утюг предупредил Царёва. По номеру на корешке касса нашла платежи зрителей.":
+                "Корешок цел, но Утюг промолчал. Без Царёва касса не открыла возврат.";
+            return Extra(62) ? "Вика принесла отчёт. Царёв узнал, кто выкупил зал. Утюг нашёл в списке фамилии друзей из гостиницы.":
             First(62) ? "Царёв знает, кто оплатил зал.":"Царёв ищет лица друзей в выкупленном партере.";
+        case 64: return Extra(63) ? "Деньги зрителям вернули. На бис Утюг пел куплет вместе с Царёвым. Теперь в зале слышно, как крутится диск.":"";
         case 66: return First(65) ? "Рома сохранил голос Гоши.":"У Царёва осталась единственная копия голоса.";
         case 67: return CrewLift() ? "У соперников лопнул кронштейн. Дежурный узнал два стука. «Подъёмник свободен до утра».":
             Extra(45) && !CrewCredit() ? "У ворот тихо. Ребята помнят, чьи имена Царёв вырезал из титров.":
@@ -681,6 +689,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=62) TicketStub=false;
         if (Page<=61) FullReel=false;
         if (Page<=60) SuiteKnock=false;
         if (Page<=58) ExchangeYard=0;
@@ -735,7 +744,8 @@ struct Reading
                 I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:I==49 && Waiver ? 'M'-1:
                 I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:
                 I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
-                I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:'0';
+                I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
+                I==62 && TicketStub ? 'a'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -793,8 +803,11 @@ struct Reading
             // V/W — те же комнаты, что 1/2, с дополнительным ответом напарника.
             const bool Knock=R.Page==60 && (Ch=='V' || Ch=='W');
             const bool Reel=R.Page==61 && (Ch=='X' || Ch=='Y');
-            const int Pick=Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // a/b/c сохраняют исходный выбор 1/2/3 и читаемый номер, без удлинения журнала.
+            const bool Stub=R.Page==62 && Ch>='a' && Ch<='c';
+            const int Pick=Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Stub) R.TicketStub=true;
             if (Reel) R.FullReel=true;
             if (Knock) R.SuiteKnock=true;
             if (Yard) R.ExchangeYard=Ch=='T' ? 1:2;

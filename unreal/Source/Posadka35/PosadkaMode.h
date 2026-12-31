@@ -245,7 +245,9 @@ public:
     PosadkaBusStop::Order BusStopOrder;
     PosadkaCylinder::Order CylinderOrder;
     PosadkaCylinder::Run CylinderRun;
+    PosadkaTour::Order TourOrder;
     PosadkaSuite::Order SuiteOrder;
+    bool bTourMissing=false;
     bool bSuiteMissing=false;
     UPROPERTY(Transient) APosadkaCar* CylinderOwn=nullptr;
     friend struct FPosadkaCylinderCar;
@@ -257,9 +259,13 @@ public:
     void CylinderSound(PosadkaCylinder::Event E);
     void StopCylinderSound();
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
+    bool TickTour(float Dt);
     bool TickSuite(float Dt);
+    void TourSound();
     void SuiteSound();
+    void StopTourSound();
     void StopSuiteSound();
+    TWeakObjectPtr<UAudioComponent> TourNotice;
     TWeakObjectPtr<UAudioComponent> SuiteNotice;
     PosadkaFund::Order FundOrder;
     PosadkaFund::Signal FundSignal;
