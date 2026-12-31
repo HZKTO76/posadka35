@@ -79,7 +79,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
             {
                 // Даже когда до Tab напарник не успел начать своё занятие.
                 const auto MeetingAt=Walker->GetActorLocation();
-                S.Near=Downtime.Town.At(MeetingAt.X,MeetingAt.Y);
+                S.Near=Downtime.Town.At(MeetingAt.X,MeetingAt.Y,S.FreeCity);
             }
         }
         if (!Switched && !WasActive)
@@ -94,7 +94,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
                 Context.Night=Weather.Read().Lamps>.5;
                 Context.ByCar=Companion->GetDistanceTo(Car)<600.;
                 const auto IdleAt=Companion->GetActorLocation();
-                Context.Near=Downtime.Town.At(IdleAt.X,IdleAt.Y);
+                Context.Near=Downtime.Town.At(IdleAt.X,IdleAt.Y,S.FreeCity);
                 return Context;
             });
         }

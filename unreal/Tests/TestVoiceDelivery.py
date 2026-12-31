@@ -36,8 +36,13 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 678)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 698)
+        self.assertEqual({role: sum(r["speaker"] == role for r in groups["65"])
+                          for role in ("Tsarev", "Roma", "Utug", "Anton")},
+                         {"Tsarev": 9, "Roma": 7, "Utug": 3, "Anton": 1})
+        self.assertEqual({r["limit_ms"] for r in groups["65"]}, {2400})
+        self.assertEqual(sum(len(r["text"]) for r in groups["65"]), 575)
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["64"])
                           for role in ("Tsarev", "Utug", "Victoria", "Mayor")},
                          {"Tsarev": 10, "Utug": 10, "Victoria": 4, "Mayor": 1})
@@ -103,7 +108,7 @@ class TestVoices(unittest.TestCase):
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64"):
+        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])

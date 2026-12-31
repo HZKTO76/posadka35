@@ -78,6 +78,73 @@ def playback(rear, fw, s, yaw, radius, gear):
     return ts, np.interp(ts,clock,v), ang, np.c_[xy,np.cos(ang),np.sin(ang)], baseline
 
 
+def guide(folder, path_xy, walk, passes, out):
+    # Вызываем ту же стрелку, которая идёт в HUD. Сверяем её положение
+    # и расстояние по маршруту с независимой проекцией на ломаную карты.
+    source = r"""
+#include "PosadkaHeirGuide.h"
+#include <cstdio>
+int main()
+{
+    using namespace PosadkaHeir;
+    static_assert(Radius==2.2);
+    std::printf("%.8f %.8f\n",Meet.X,Meet.Y);
+    for (const auto& P:Route) std::printf("%.8f %.8f\n",P.X,P.Y);
+    double X,Y;
+    while (std::scanf("%lf%lf",&X,&Y)==2)
+    {
+        const auto H=Guide(X,Y);
+        std::printf("%.8f %.8f %.8f %d %.8f %.8f\n",H.Ahead.X,H.Ahead.Y,H.Metres,
+                    int(H.OnRoute),Distance(X,Y),Foot(X,Y));
+    }
+}
+"""
+    binary = folder/'HeirGuide'
+    subprocess.run([os.environ.get('CXX','c++'),'-O2','-std=c++20','-pipe','-ISource/Posadka35',
+                    '-x','c++','-','-o',binary],input=source,text=True,check=True)
+    xy = np.vstack([path_xy,*(p[:,:2] for _,p in passes),walk])
+    feed = ''.join(f'{x:.8f} {y:.8f}\n' for x,y in xy)
+    lines = subprocess.check_output([binary],input=feed,text=True).splitlines()
+    points = np.array([row.split() for row in lines[:-len(xy)]],dtype=float)
+    line = points[1:]
+    assert np.allclose(points[[0,1,-1]],[ROMA,path_xy[0],PARK],atol=1.e-6,rtol=0.)
+    hints = np.array([row.split() for row in lines[-len(xy):]],dtype=float)
+    assert hints.shape==(len(xy),6) and np.isfinite(hints).all()
+    direct = np.linalg.norm(xy-PARK,axis=1)
+    foot = np.linalg.norm(xy-ROMA,axis=1)
+    assert np.max(abs(hints[:,4]-direct))<1.e-6 and np.max(abs(hints[:,5]-foot))<1.e-6
+    assert np.all(np.diff(foot[-len(walk):])<0.) and foot[-1]<1.e-6
+
+    n = len(xy)-len(walk)
+    arc = distance(line)
+    error, along = np.array([project(line,p) for p in xy[:n]]).T
+    assert np.diff(arc).min()>0. and error.max()<.1
+    visible = direct[:n]>2.2
+    assert np.all(hints[:n,3]==visible)
+    target = np.minimum(along+np.clip(.3*direct[:n],2.2,8.),arc[-1])
+    aim = np.column_stack([np.interp(target,arc,axis) for axis in line.T])
+    aim[~visible] = PARK
+    remaining = np.where(visible,arc[-1]-along+error,direct[:n])
+    assert np.max(abs(hints[:n,:2]-aim))<1.e-5 and np.max(abs(hints[:n,2]-remaining))<1.e-5
+    rows, i = [], len(path_xy)
+    for kind,poses in passes:
+        delta = hints[i:i+len(poses),:2]-poses[:,:2]
+        fw = poses[:,2:]
+        dot = (delta*fw).sum(axis=1)
+        angle = np.arctan2(delta[:,1]*fw[:,0]-delta[:,0]*fw[:,1],dot)
+        for hz in (30,60,120):
+            k = np.r_[np.arange(0,len(poses)-1,120//hz),len(poses)-1]
+            mask = visible[i+k]
+            assert mask[0] and not mask[-1] and np.count_nonzero(np.diff(mask))==1
+            arrow = angle[k[mask]]
+            turn = abs(np.diff(arrow)).max()
+            assert (dot[k[mask]]>0.).all() and turn<1.1/hz
+            rows.append([hz,kind,len(line),len(k),*np.round([arc[-1],error[i+k].max(),
+                         np.degrees(abs(arrow).max()),np.degrees(turn)],6)])
+        i += len(poses)
+    table(out/'heir-guide.csv','hz pace markers frames map_m map_error_m arrow_deg arrow_step_deg',rows)
+
+
 def ride(data, world, ground, out):
     (xy, fw, s, yaw, radius, rear, gear), old = route(world)
     split = np.argmin(np.linalg.norm(xy-old, axis=1))
@@ -125,7 +192,7 @@ def ride(data, world, ground, out):
           'max_step_m max_turn_rad house_gap_m node_mm wheel_mm',rows)
     table(out/'heir-path.csv','x_m y_m yaw_rad arc_m pitch_rad roll_rad wheel_step_mm house_gap_m',
           np.round(np.c_[xy,yaw,s,tilt[:n,1:],delta*1000.,gap[:n]],6))
-    return fw[-1]
+    return fw[-1], xy, [('normal',base_poses),('slower',poses)]
 
 
 def bank(data, world):
@@ -210,6 +277,7 @@ def meeting(data, world, fw, flora, folder, out):
     table(out/'heir-walk.csv','x_m y_m z_m distance_m',np.round(np.c_[walk,z,distance(walk)],6))
     table(out/'heir-site.csv','samples walk_m max_step_mm pad_range_mm nearby_tufts tuft_height_m',
           [[len(walk),round(length,6),round(step*1000.,6),round(slope*1000.,6),tufts,round(high,6)]])
+    return walk
 
 
 def main():
@@ -224,9 +292,10 @@ def main():
     assert world['vehicles'][3]['body']=='torp'
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        fw = ride(args.data,world,helper(args.ground,'TrafficGround',folder),args.out)
-        meeting(args.data,world,fw,helper(args.flora,'Flora',folder),folder,args.out)
-    for name in ('heir-road','heir-speed','heir-stops','heir-site'):
+        fw, xy, passes = ride(args.data,world,helper(args.ground,'TrafficGround',folder),args.out)
+        walk = meeting(args.data,world,fw,helper(args.flora,'Flora',folder),folder,args.out)
+        guide(folder,xy,walk,passes,args.out)
+    for name in ('heir-road','heir-speed','heir-guide','heir-stops','heir-site'):
         print((args.out/(name+'.csv')).read_text(),end='')
 
 

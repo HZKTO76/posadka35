@@ -18,6 +18,7 @@ struct Scene
     const char* Reply;
     bool Utug=false;
 };
+constexpr Scene Catch{Place::Bridge,3,4,"Я наш колпак из Кубены выудил!","Рыба моей мечты! На тринадцать?"};
 constexpr Scene Station{Place::Station,0,0,"Часы в Читырке сошлись с вокзальными.","Вот это поворот! Там тоже встали?"};
 constexpr Scene Garage{Place::Garage,5,8,"Утюг, тебе там нормально?","Норма-а-ально. У меня в кедах Кубена."};
 
@@ -53,7 +54,15 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
         const auto B=PosadkaFace::Exchange(M,false,!R.Utug);
         assert(!(M.Reply() ? A:B).Jaw);
         Asked|=A.Jaw>.25f;Answered|=B.Jaw>.25f;
-        if (R.Utug && R.Near==Place::Station)
+        if (R.Near==Place::Bridge)
+        {
+            assert(M.Detail==Aside::BridgeCatch);
+            if (I==Hz) assert(A.Squint>.25f && !B.Smile);
+            if (I*2==7*Hz) assert(B.Brow>.80f && B.Smile>.28f && !A.Smile);
+            if (I*5==24*Hz) assert(B.Squint>.30f && B.Brow<-.30f);
+            if (I*2==Hz*11) assert(A.Smile>.65f && B.Smile>.19f);
+        }
+        else if (R.Utug && R.Near==Place::Station)
         {
             assert(M.Detail==Aside::StationTicket);
             if (I==Hz) assert(A.Tension>.35f && A.Brow>.5f);
@@ -115,12 +124,29 @@ void Play(const Scene& R,int Hz)
 {
     Situation S{true,true,true,false,R.Utug,!R.Utug,!R.Utug,true,500.,R.Near};
     S.FreeCity=true;
+    const bool Bridge=R.Near==Place::Bridge;
+    if (Bridge) S.Rain=S.Night=false;
     Life Primed;
     Wait(Primed,S,Hz);
     auto Direct=Primed;
     Direct.Tick(0.,S,R.Draw);
     const bool Train=R.Utug && R.Near==Place::Station;
-    if (Train)
+    if (Bridge)
+    {
+        assert(Direct.Now().Detail==Aside::None);
+        for (bool WetStart:{false,true}) for (bool Night:{false,true})
+            for (double T:{.349,.35,1.95,1.951})
+            {
+                auto L=Primed;
+                auto Meet=S;
+                Meet.Night=Night;
+                Activity Sleeve{Meet,3,T};
+                Sleeve.Start.Rain=WetStart;
+                L.Tick(0.,Meet,0,&Sleeve);
+                assert(IsLine(L.Now(),R)==(!WetStart && T>=.35 && T<=1.95));
+            }
+    }
+    else if (Train)
     {
         // Начало жеста в момент Tab не подходит. Проверяем обе границы
         // окна и сохранение старой встречи с Царёвым в ту же сессию.
@@ -149,7 +175,7 @@ void Play(const Scene& R,int Hz)
     else Check(Direct,R,S,Hz);
 
     // Действие началось за полсекунды до Tab. Условия проверяем и в момент встречи.
-    for (int Case=0;Case<(R.Utug ? 9:R.Near==Place::Club || R.Near==Place::Shop ? 7:6);++Case)
+    for (int Case=0;Case<(Bridge ? 8:R.Utug ? 9:R.Near==Place::Club || R.Near==Place::Shop ? 7:6);++Case)
     {
         auto L=Primed;
         auto Wrong=S;
@@ -162,7 +188,7 @@ void Play(const Scene& R,int Hz)
         case 4:Wrong.Cancel=true;break;
         case 5:if (!R.Utug && R.Near==Place::Garage) Wrong.Rain=false;else Wrong.ByCar=false;break;
         case 6:Wrong.FreeCity=false;break;
-        case 7:Wrong.Night=true;break;
+        case 7:if (Bridge) Wrong.Rain=true;else Wrong.Night=true;break;
         case 8:Wrong.Rain=true;break;
         }
         Activity Prev{S,R.Beat,.5};
@@ -201,7 +227,7 @@ void Play(const Scene& R,int Hz)
     WithActivity.Tick(0.,S,3,&Last);
     assert(WithActivity.Now().Entry==Last.Elapsed && std::abs(Last.Elapsed-.5)<1.e-6);
     Check(WithActivity,R,S,Hz);
-    std::cout<<Hz<<','<<(Train ? "station-ticket":R.Utug ? "garage-jack":R.Near==Place::Shop ? "shop":R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
+    std::cout<<Hz<<','<<(Bridge ? "bridge-catch":Train ? "station-ticket":R.Utug ? "garage-jack":R.Near==Place::Shop ? "shop":R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
         <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Utug ? R.Reply:R.Opening)<<','<<std::quoted(R.Utug ? R.Opening:R.Reply)<<'\n';
 }
 }
@@ -212,6 +238,7 @@ int main()
     for (int Hz:{30,60,120})
     {
         Play(Station,Hz);
+        Play(Catch,Hz);
         Play(Garage,Hz);
         Play(Club,Hz);
         Play(Shop,Hz);

@@ -31,6 +31,20 @@ int main(int argc,char** argv)
         Time=2.f+Frame/20.f;
         Cue=PosadkaFace::Recording(Utug,true,Time);
     }
+    else if (Name=="bridge-catch")
+    {
+        using namespace PosadkaReunion;
+        Situation S{true,false,false,false,false,false,false,true,232.,Place::Bridge,true};
+        Life L;
+        for (int I=0;I<90*60;++I) L.Tick(1./60.,S,0);
+        const Activity Sleeve{S,3,.5};
+        S.Clear=S.Switched=true;
+        L.Tick(0.,S,0,&Sleeve);
+        auto Shot=L.Now();
+        if (!Shot.Pair || Shot.Utug || Shot.Detail!=Aside::BridgeCatch || Shot.Beat!=3 || Shot.Entry!=.5) return 2;
+        if (!(std::cin>>Shot.Seconds) || !(Shot.Seconds>=0. && Shot.Seconds<Shot.Duration())) return 2;
+        Cue=PosadkaFace::Exchange(Shot,!Utug,Utug);
+    }
     else if (Name=="station-clock" || Name=="wet-shoes" || Name=="shop-treat" || Name=="garage-jack" || Name=="station-ticket")
     {
         using namespace PosadkaReunion;
