@@ -56,6 +56,7 @@ private:
     void BusStopDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CylinderDirection(const APosadkaMode& Mode,float Top);
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void ApronDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CargoDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void RelayDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void MidnightDirection(const APosadkaMode& Mode,float Top,float W,float H);

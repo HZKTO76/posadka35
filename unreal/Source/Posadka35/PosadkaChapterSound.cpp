@@ -32,6 +32,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
 #include "PosadkaMidnightLines.h"
@@ -346,6 +347,27 @@ void APosadkaMode::StopSuiteSound()
 {
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::ApronSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Apron;
+    const bool Signal=V.Now==PosadkaApron::Phase::Signal;
+    if (Signal) LoadStoryMaster();
+    // На пути от лампы к клавише доигрываем уже загруженную запись.
+    // При восстановлении из журнала мастер не запрашиваем и не запускаем.
+    const auto* Source=Signal || PosadkaApron::Foley::Runout(V) ? &StoryMaster:nullptr;
+    const auto Track=PosadkaApron::Dialogue::Play(V,Source);
+    if (Track.empty()) {StopApronSound();return;}
+    if (V.Now==PosadkaApron::Phase::Cut) StopApronSound();
+    PlayChapterSignal(this,ApronNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopApronSound()
+{
+    if (ApronNotice.IsValid()) ApronNotice->Stop();
+    ApronNotice=nullptr;
 }
 
 void APosadkaMode::CargoSound()

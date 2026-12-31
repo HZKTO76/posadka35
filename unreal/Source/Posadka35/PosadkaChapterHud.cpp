@@ -61,6 +61,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==73) Row(TEXT("I    К пульту за Царёва. Только там услышишь просьбу Бпанчика."),352,18,Cool);
         if (R.Page==72 && !R.FlightStub && !R.RadioMark) Row(TEXT("I    В ангар за Утюга. Только там решишь, кому отдать трос."),352,18,Cool);
         if (R.Page==72 && R.FlightStub)
             Row(FString::Printf(TEXT("Рейс %d. Талон даёт фору.    I    В ангар за Утюга, к тросу."),350+int(R.Choice[67])),352,18,Cool);
