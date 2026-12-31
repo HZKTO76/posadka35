@@ -8,6 +8,14 @@
 #include "PosadkaSpotterPose.h"
 #include "PosadkaRowPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaWardPose.h"
+#include "PosadkaWestStage.h"
+#include "PosadkaBulletinStage.h"
+#include "PosadkaShiftStage.h"
+#include "PosadkaBillStage.h"
+#include "PosadkaStarletStage.h"
+#include "PosadkaWardPush.h"
+#include "../BusStopReview.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
@@ -137,7 +145,12 @@ struct UPosadkaHero
     void SpotterTake(const PosadkaSpotter::Cue&);
     void GateTake(const PosadkaGate::Take&);
     void Drive(float,float,const PosadkaFace::Cue* =nullptr);
-    void UpdatePose(float,float,bool,const PosadkaSpotter::Cue* =nullptr,const PosadkaRow::Take* =nullptr);
+    void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr,
+                    const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr,
+                    const PosadkaWest::Escape* West=nullptr,
+                    const PosadkaStarlet::Night* Motel=nullptr,
+                    const PosadkaBulletin::Take* News=nullptr,const PosadkaShift::Take* Service=nullptr,
+                    const PosadkaBill::Take* Clinic=nullptr);
 };
 #include "Hero.inl"
 
@@ -147,6 +160,37 @@ std::vector<uint8_t> Read(const char* Name)
     assert(F);
     return {std::istreambuf_iterator<char>(F),{}};
 }
+// The base portrait smiles. Check lip corners relative to the central
+// seam in model space (mm), independent of the looking-up head pose.
+void BusStopActor(const TSharedPtr<FHeroData>& Data)
+{
+    UPosadkaHero Actor;
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(true));
+    const auto Rise=[](const auto& V,size_t I){return 1000.f*(V.at(I).P.Y-V.at(1621).P.Y);};
+    const auto& Bind=S.Avatar->Parts[PosadkaRig::Face].Rest;
+    const auto Neutral=S.Expression.Rest;
+    const auto& Live=S.Expression.Rest;
+    const auto Play=[&](double Seconds)
+    {
+        const auto Shot=BusStopReview::At(3,Seconds);
+        Actor.UpdatePose(0,2.f,false,nullptr,nullptr,nullptr,nullptr,&Shot);
+    };
+    Play(24.45);
+    assert(S.Previous.Smile>.3f);
+    for (size_t I:{1470,10670})
+    {
+        assert(Rise(Bind,I)>5 && Rise(Neutral,I)<=0 && Rise(Neutral,I)>-1 && Rise(Live,I)>1);
+        std::fprintf(stderr,"bus Utug corner=%zu bind_mm=%.3f neutral_mm=%.3f smile_mm=%.3f\n",
+                     I,Rise(Bind,I),Rise(Neutral,I),Rise(Live,I));
+    }
+    Play(27.);
+    assert(!S.Previous.Smile && !S.Previous.Tension && !S.Previous.Jaw);
+    assert(Live.size()==Neutral.size() && !std::memcmp(Live.data(),Neutral.data(),Live.size()*sizeof(Live[0])));
+}
+
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
 void GateActor(const TSharedPtr<FHeroData>&,bool);
@@ -170,6 +214,7 @@ int main(int argc,char** argv)
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
     Dialogue(Data);
+    BusStopActor(Data);
     for (bool U:{false,true}) GateActor(Data,U);
     for (bool U:{false,true}) SpotterActor(Data,U);
 }
