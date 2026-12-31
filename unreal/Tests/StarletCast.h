@@ -105,7 +105,7 @@ struct Cast
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
         for (float F:B) assert(std::isfinite(F));
-        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
+        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false);
     }
 };
@@ -114,7 +114,7 @@ inline void Frame(const S::Night& N)
 {
     const auto C=S::Camera(N);
     std::printf("%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%d,%d",C.Eye.X,C.Eye.Y,C.Eye.Z,C.Target.X,C.Target.Y,C.Target.Z,
-        C.Fov,int(C.Cut),int(N.Lobby()));
+        C.Fov,int(C.Cut),int(!S::ShowWriter(N)));
     for (int I=0;I<S::PartCount(N);++I)
     {
         const auto P=S::Position(N,I);

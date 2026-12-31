@@ -39,11 +39,14 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
             FString::Printf(TEXT("ГЛАВА %d     /     %02d из 91"),C.Chapter,C.Number);
         Row(Part+TEXT("     •     ")+UTF8_TO_TCHAR(R.Place()),98,18,Muted);
         Row(UTF8_TO_TCHAR(C.Name),143,32,Paper);
-        const char* Task=R.Page==28 && Options.Count()==3 ?
+        const bool Signed=R.Page==54 && R.Waiver && !R.BusCall();
+        const char* Task=Signed ? "Дождись отъезда детей. Реши, показывать ли Вике лист из бокса Антона.":
+            R.Page==28 && Options.Count()==3 ?
             "Реши, как привезти лекарства Царёву. На связи Данк и ребята со сходки.":C.Action;
         Row(UTF8_TO_TCHAR(Task),191,23,Paper);
         // У длинной сцены две строки, разрыв по пробелу.
-        FString Beat=R.Page==52 && R.HallOffer() && !R.CoinMix() ?
+        FString Beat=Signed ? TEXT("За ожидание Вика вычтет 50 тысяч. Чтобы сохранить долю, предъяви оттиск."):
+            R.Page==52 && R.HallOffer() && !R.CoinMix() ?
             TEXT("Бокс закрыт. Виктория открыла ДК для концерта по заявкам. Аванс спасёт саб и инструмент."):
             R.Page==52 && R.HallOffer() ?
             TEXT("Бокс закрыт. Виктория ждёт авторов «Сдачи» в ДК. Сыграйте вживую, чтобы сохранить саб и инструмент."):
@@ -62,6 +65,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         if (R.Page==40) Row(TEXT("Для монтажа без имён выйди из читки и зайди в зал ожидания."),352,18,Cool);
         if (R.Page==41) Row(TEXT("В читке Утюг ответит один. Для общего звонка сыграй встречу в ДК."),352,18,Cool);
         if (R.Page==43) Row(TEXT("Enter оставит весь дубль. Для монтажа выйди из читки у шиномонтажа."),352,18,Cool);
+        if (R.Page==49) Row(TEXT("Чтобы заверить лист без штрафа, выйди из читки у бокса Антона."),352,18,Cool);
         if (R.Page==45) Row(TEXT("Для записи пятака выйди из читки и подойди к столу у бокса."),352,18,Cool);
         if (!Mode.ChapterRole())
             Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);

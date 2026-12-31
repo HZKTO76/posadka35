@@ -42,7 +42,7 @@ RATE = 24_000
 MAX_SHEET = 1024 * 1024
 
 
-def sheet(path):
+def sheet(path, *, speakers=SPEAKERS):
     with path.open("rb") as src:
         data = src.read(MAX_SHEET + 1)
     if len(data) > MAX_SHEET:
@@ -63,7 +63,7 @@ def sheet(path):
                 or key.casefold() in seen):
             raise ValueError(f"Строка {i} содержит неверное или повторное имя файла.")
         seen.add(key.casefold())
-        if line["speaker"] not in SPEAKERS:
+        if line["speaker"] not in speakers:
             raise ValueError(f"Неизвестная роль в строке {i}.")
         if (not isinstance(text, str) or not text.strip() or len(text) > 1000
                 or any(not (c.isprintable() or c.isspace()) for c in text)

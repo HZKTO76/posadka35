@@ -219,14 +219,17 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
         else if (run.Tape<2.) assert(hud.find("Вайпер     С неё за охрану"));
         else assert(hud.find(r.ShortCut ? "Пауза     Здесь":"Дюша     Вайпер"));
     }
-    assert(hud.find(c.Name) && hud.find(c.Action) && hud.find(r.Place()));
+    assert(bool(hud.find("заверить лист"))==(r.Page==49));
+    const bool saved=r.Page==54 && r.Waiver && !r.BusCall();
+    assert(hud.find(c.Name) && hud.find(saved ? "показывать ли Вике":c.Action) && hud.find(r.Place()));
     assert(hud.find(c.Chapter==0 ? "ПРОЛОГ":c.Chapter==6 ? "ФИНАЛ":"ГЛАВА"));
     if (*r.Recall()) assert(hud.find(r.Recall()));
     // Обе строки сцены вместе должны воспроизвести исходный текст без потерь.
     const auto& lines=hud.labels;
     assert(lines.size()>5);
     const FString beat=c.Beat;
-    if (r.Page==52 && r.HallOffer())
+    if (saved) assert(hud.find("предъяви оттиск") && hud.find("50 тысяч"));
+    else if (r.Page==52 && r.HallOffer())
     {
         assert(hud.find(r.CoinMix() ? "авторов «Сдачи»":"концерта по заявкам"));
         assert(hud.find("инструмент"));
@@ -347,6 +350,12 @@ void Check(int w,int h,Coverage& seen)
             const auto opts=r.OptionsNow();
             m.Range=45.;
             show();
+            if (r.Page==54)
+            {
+                r.Waiver=true;
+                show();
+                r.Waiver=false;
+            }
             if (r.Page==44 || r.Page==46)
             {
                 for (double t:{0.,2.}) {m.Chapters.Tape=t;show();}

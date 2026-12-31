@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Из unreal/. Проверка сцены мотеля с реальными данными и заглушками объектов UE.
 set -euo pipefail
-out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet|--letter|--wall|--latch|--spare|--openair]}
+out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet|--letter|--wall|--latch|--spare|--openair|--contract]}
 src=Source/Posadka35
-if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet && "$2" != --letter && "$2" != --wall && "$2" != --latch && "$2" != --spare && "$2" != --openair) ]]; then exit 2; fi
+if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet && "$2" != --letter && "$2" != --wall && "$2" != --latch && "$2" != --spare && "$2" != --openair && "$2" != --contract) ]]; then exit 2; fi
 mkdir -p "$out"
 sed '/^#include/d' "$src/PosadkaSpotLocal.cpp" "$src/PosadkaSpotCars.cpp" "$src/PosadkaStarletWorld.cpp" > "$out/StarletWorld.inl"
 read -ra opts <<< "${FLAGS:--O2}"
@@ -51,4 +51,7 @@ if [[ "$#" -eq 1 || "$2" == --spare ]]; then
 fi
 if [[ "$#" -eq 1 || "$2" == --openair ]]; then
     "$out/StarletWorld" --openair | tee "$out/openair-world.csv"
+fi
+if [[ "$#" -eq 1 || "$2" == --contract ]]; then
+    "$out/StarletWorld" --contract | tee "$out/contract-world.csv"
 fi

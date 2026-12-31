@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№49, «Без копии»](Docs/Handoff/Contract.md). Утюг изучает договор, решает, кому подписывать, и может спасти долю друзей в №54. [Сравнение веток вне UE](Docs/Handoff/Contract/Contract.jpg) · [Текст для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
+
 [№48, «Сорванный куплет»](Docs/Handoff/OpenAir.md). На летней эстраде Царёв подхватывает куплет после сбоя. Утюг отвечает сам или поднимает зал. [Кадры вне UE](Docs/Handoff/OpenAir/OpenAir.jpg) · [Задание Клоду](Docs/Handoff/ClaudeVoicePrompt.txt).
 
 [№47, «Проверка звука»](Docs/Handoff/Convoy.md). Царёв и Утюг меняются за рулём Читырки, решают, как довезти звук на концерт, и могут попросить Бпанчика о помощи. [Два эпизода с голосами, 181 КБ, вне UE](Docs/Handoff/Convoy/Convoy.mp4) · [Задание для ElevenLabs](Docs/Handoff/VoiceRecording.md).
