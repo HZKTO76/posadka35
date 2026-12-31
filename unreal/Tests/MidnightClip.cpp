@@ -3,6 +3,7 @@
 #include <bit>
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 
 int main()
 {
