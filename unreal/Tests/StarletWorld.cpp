@@ -21,6 +21,7 @@
 #include "BusStopReview.h"
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaStory.h"
+#include "PosadkaCargoSet.h"
 #include "PosadkaRelaySet.h"
 #include "PosadkaMidnightSet.h"
 #include "PosadkaAirliftSet.h"
@@ -47,6 +48,7 @@
 #include "SpareReview.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
+#include "CargoReview.h"
 #include "RelayReview.h"
 #include "MidnightReview.h"
 #include "AirliftReview.h"
@@ -421,6 +423,7 @@ struct APosadkaMode
     int CourtesyStops=0;
     int BusStopStops=0;
     int AdvanceStops=0;
+    int CargoStops=0;
     int RelayStops=0;
     int MidnightStops=0;
     int AirliftStops=0;
@@ -441,6 +444,7 @@ struct APosadkaMode
     void StopCourtesySound(){++CourtesyStops;}
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
+    void StopCargoSound(){++CargoStops;}
     void StopRelaySound(){++RelayStops;}
     void StopMidnightSound(){++MidnightStops;}
     void StopAirliftSound(){++AirliftStops;}
@@ -544,7 +548,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=72 && N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -554,6 +558,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),Story::ShowPartner(N));
+    if (N.Number==72) {assert(View.Cut>=600 && View.Cut<=615);return 1ull<<(View.Cut-600);}
     if (N.Number==71) {assert(View.Cut>=584 && View.Cut<=599);return 1ull<<(View.Cut-584);}
     if (N.Number==70) {assert(View.Cut>=568 && View.Cut<=583);return 1ull<<(View.Cut-568);}
     if (N.Number==69) {assert(View.Cut>=549 && View.Cut<=567);return 1ull<<(View.Cut-549);}
@@ -697,6 +702,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "CourtesyWorld.inl"
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
+#include "CargoWorld.inl"
 #include "RelayWorld.inl"
 #include "MidnightWorld.inl"
 #include "AirliftWorld.inl"
@@ -729,6 +735,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--courtesy") return CourtesyCases();
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
+    if (argc==2 && std::string_view(argv[1])=="--cargo") return CargoCases();
     if (argc==2 && std::string_view(argv[1])=="--relay") return RelayCases();
     if (argc==2 && std::string_view(argv[1])=="--midnight") return MidnightCases();
     if (argc==2 && std::string_view(argv[1])=="--airlift") return AirliftCases();

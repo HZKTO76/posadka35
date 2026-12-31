@@ -61,10 +61,11 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==72 && !R.FlightStub && !R.RadioMark) Row(TEXT("I    В ангар за Утюга. Только там решишь, кому отдать трос."),352,18,Cool);
         if (R.Page==72 && R.FlightStub)
-            Row(FString::Printf(TEXT("Рейс %d. На талоне тот же номер. Можно крикнуть раньше."),350+int(R.Choice[67])),352,18,Cool);
+            Row(FString::Printf(TEXT("Рейс %d. Талон даёт фору.    I    В ангар за Утюга, к тросу."),350+int(R.Choice[67])),352,18,Cool);
         if (R.Page==72 && R.RadioMark && !R.FlightStub)
-            Row(TEXT("Царёв узнал канал. Утюг может окликнуть Бпанчика раньше."),352,18,Cool);
+            Row(TEXT("Канал найден. Окликни раньше.    I    В ангар за Утюга, к тросу."),352,18,Cool);
         if (R.Page==71) Row(TEXT("Для проверки связи закрой читку и за Царёва доедь до проходной «Сосен»."),352,18,Cool);
         if (R.Page==70) Row(TEXT("Для совместного эфира закрой читку и за Утюга вернись в гараж БПАН."),352,18,Cool);
         if (R.Page==69) Row(TEXT("Чтобы забрать Бпанчика, закрой читку и доедь до автобазы за Утюга."),352,18,Cool);
@@ -83,12 +84,14 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
             Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);
         else if (R.BeatTest())
         {
-            if (!Play.Running()) Row(TEXT("Enter     Начать дубль. Нажми E, когда загорится полоса."),395,21,Paper);
+            if (!Play.Running())
+                Row(R.Page==72 ? TEXT("Enter     Начать дубль без троса. По сигналу нажми E."):
+                    TEXT("Enter     Начать дубль. Нажми E, когда загорится полоса."),395,21,Paper);
             else
             {
                 Row(Play.Window() ? TEXT("E     Сейчас!"):TEXT("Жди сигнала…"),395,24,Cool);
                 Box(X+36,Y+433,982,6,Muted);
-                Box(X+36,Y+433,982.f*float(Play.Elapsed/1.45),6,Play.Window() ? Cool:Warm);
+                Box(X+36,Y+433,982.f*float(Play.Elapsed/CueEnd),6,Play.Window() ? Cool:Warm);
             }
         }
         else

@@ -101,6 +101,7 @@ struct Cast
     {
         Bones B{};
         const auto& Rig=Friend ? Pilot:Writer;
+        if (N.Number==72) assert(Friend && S::ShowPartner(N) && !S::ShowWriter(N));
         const auto Cue=S::Face(N,Friend);
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
