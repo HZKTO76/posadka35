@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Из unreal/. Проверка сцены мотеля с реальными данными и заглушками объектов UE.
 set -euo pipefail
-out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet|--letter|--wall|--latch|--spare|--openair|--contract|--window|--studio|--advance|--left|--meet|--score|--heir|--cinema|--solo|--tour|--suite|--fund|--eight|--brace|--courtesy|--busstop]}
+out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet|--letter|--wall|--latch|--spare|--openair|--contract|--window|--studio|--advance|--airlift|--left|--meet|--score|--heir|--cinema|--solo|--tour|--suite|--fund|--eight|--brace|--courtesy|--busstop]}
 src=Source/Posadka35
-if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet && "$2" != --letter && "$2" != --wall && "$2" != --latch && "$2" != --spare && "$2" != --openair && "$2" != --contract && "$2" != --window && "$2" != --studio && "$2" != --advance && "$2" != --left && "$2" != --meet && "$2" != --score && "$2" != --heir && "$2" != --cinema && "$2" != --solo && "$2" != --tour && "$2" != --suite && "$2" != --fund && "$2" != --eight && "$2" != --brace && "$2" != --courtesy && "$2" != --busstop) ]]; then exit 2; fi
+if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet && "$2" != --letter && "$2" != --wall && "$2" != --latch && "$2" != --spare && "$2" != --openair && "$2" != --contract && "$2" != --window && "$2" != --studio && "$2" != --advance && "$2" != --airlift && "$2" != --left && "$2" != --meet && "$2" != --score && "$2" != --heir && "$2" != --cinema && "$2" != --solo && "$2" != --tour && "$2" != --suite && "$2" != --fund && "$2" != --eight && "$2" != --brace && "$2" != --courtesy && "$2" != --busstop) ]]; then exit 2; fi
 mkdir -p "$out"
 sed '/^#include/d' "$src/PosadkaSpotLocal.cpp" "$src/PosadkaSpotCars.cpp" "$src/PosadkaStarletWorld.cpp" > "$out/StarletWorld.inl"
 read -ra opts <<< "${FLAGS:--O2}"
@@ -64,6 +64,9 @@ fi
 
 if [[ "$#" -eq 1 || "$2" == --advance ]]; then
     "$out/StarletWorld" --advance | tee "$out/advance-world.csv"
+fi
+if [[ "$#" -eq 1 || "$2" == --airlift ]]; then
+    "$out/StarletWorld" --airlift | tee "$out/airlift-world.csv"
 fi
 if [[ "$#" -eq 1 || "$2" == --left ]]; then
     "$out/StarletWorld" --left | tee "$out/left-world.csv"
