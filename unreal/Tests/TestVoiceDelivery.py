@@ -1,4 +1,5 @@
 """Тест загрузки в отдельный временный каталог. Никаких обращений к ElevenLabs."""
+from collections import Counter
 import contextlib
 import io
 import json
@@ -30,7 +31,7 @@ class TestVoices(unittest.TestCase):
 
     def test_closed_and_new(self):
         # The missing-file case must fail even for a scoped acceptance run.
-        for scope, count in ((["--through", "63"], 653), ([], 753)):
+        for scope, count in ((["--through", "63"], 653), ([], 779)):
             with patch.object(sys, "argv", ["check", "--voices", str(self.src), *scope, "--pending"]), \
                     contextlib.redirect_stdout(io.StringIO()) as stream, contextlib.redirect_stderr(io.StringIO()):
                 vo.main()
@@ -48,8 +49,12 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20, 28, 27])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 753)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20, 28, 27, 26])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 779)
+        self.assertEqual(Counter(r["speaker"] for r in groups["68"]), {"Tsarev": 22, "Utug": 4})
+        self.assertEqual({r["limit_ms"] for r in groups["68"]}, {2400})
+        self.assertEqual(sum(len(r["text"]) for r in groups["68"]), 545)
+        self.assertTrue(all(r["key"].startswith("m68_") for r in groups["68"]))
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["67"])
                           for role in ("Utug", "Bpanchik", "Engineer")},
                          {"Utug": 9, "Bpanchik": 6, "Engineer": 12})
@@ -130,7 +135,7 @@ class TestVoices(unittest.TestCase):
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67"):
+        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])

@@ -56,6 +56,7 @@ private:
     void BusStopDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CylinderDirection(const APosadkaMode& Mode,float Top);
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void LeftDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ScoreDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void HeirDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CinemaDirection(const APosadkaMode& Mode,float Top,float W,float H);

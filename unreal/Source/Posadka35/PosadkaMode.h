@@ -248,6 +248,7 @@ public:
     PosadkaHeir::Approach HeirBump;
     PosadkaScore::Order ScoreOrder;
     PosadkaMeet::Order MeetOrder;
+    PosadkaLeft::Order LeftOrder;
     PosadkaHeir::Order HeirOrder;
     PosadkaCinema::Order CinemaOrder;
     PosadkaSolo::Order SoloOrder;
@@ -255,6 +256,7 @@ public:
     PosadkaSuite::Order SuiteOrder;
     bool bScoreMissing=false;
     bool bMeetMissing=false;
+    bool bLeftMissing=false;
     bool bHeirMissing=false;
     bool bCinemaMissing=false;
     bool bSoloMissing=false;
@@ -272,6 +274,7 @@ public:
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     bool TickScore(float Dt);
     bool TickMeet(float Dt);
+    bool TickLeft(float Dt);
     bool TickHeir(float Dt);
     bool TickCinema(float Dt);
     bool TickSolo(float Dt);
@@ -279,9 +282,11 @@ public:
     bool TickSuite(float Dt);
     void ScoreSound();
     void MeetSound();
+    void LeftSound();
     void HeirSound();
     void StopScoreSound();
     void StopMeetSound();
+    void StopLeftSound();
     void StopHeirSound();
     void CinemaSound();
     void SoloSound();
@@ -293,6 +298,7 @@ public:
     void StopSuiteSound();
     TWeakObjectPtr<UAudioComponent> ScoreNotice;
     TWeakObjectPtr<UAudioComponent> MeetNotice;
+    TWeakObjectPtr<UAudioComponent> LeftNotice;
     TWeakObjectPtr<UAudioComponent> HeirNotice;
     TWeakObjectPtr<UAudioComponent> CinemaNotice;
     TWeakObjectPtr<UAudioComponent> SoloNotice;
