@@ -16,6 +16,7 @@ case ${2:-Dawn} in
     BusStop) mission=BusStop; report=busstop ;;
     BankYard) mission=BankYard; report=bankyard ;;
     Cylinder) mission=Cylinder; report=cylinder ;;
+    Cinema) mission=Cinema; report=cinema ;;
     Solo) mission=Solo; report=solo ;;
     Tour) mission=Tour; report=tour ;;
     Suite) mission=Suite; report=suite ;;

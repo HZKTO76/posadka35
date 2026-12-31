@@ -16,6 +16,7 @@
 #include "PosadkaFundRun.h"
 #include "PosadkaTourRun.h"
 #include "PosadkaSoloRun.h"
+#include "PosadkaCinemaRun.h"
 #include "PosadkaSuiteRun.h"
 #include "PosadkaStudioRun.h"
 #include "PosadkaWindowRun.h"
@@ -55,6 +56,7 @@ struct Night
     PosadkaFund::Take Pool;
     PosadkaTour::Take Tour;
     PosadkaSolo::Take Solo;
+    PosadkaCinema::Take Cinema;
     PosadkaSuite::Take Suite;
     PosadkaStudio::Take Studio;
     PosadkaWindow::Take Window;

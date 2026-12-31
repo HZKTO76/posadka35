@@ -61,6 +61,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==64) Row(TEXT("Для сравнения дорожек закрой читку и нажми E у ДК."),352,18,Cool);
         if (R.Page==39) Row(TEXT("В читке оттиска не будет. Чтобы снять номер, нажми I и зайди в лавку."),352,18,Cool);
         if (R.Page==40) Row(TEXT("Для монтажа без имён выйди из читки и зайди в зал ожидания."),352,18,Cool);
         if (R.Page==41) Row(TEXT("В читке Утюг ответит один. Для общего звонка сыграй встречу в ДК."),352,18,Cool);

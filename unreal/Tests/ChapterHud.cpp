@@ -219,6 +219,7 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
         else if (run.Tape<2.) assert(hud.find("Вайпер     С неё за охрану"));
         else assert(hud.find(r.ShortCut ? "Пауза     Здесь":"Дюша     Вайпер"));
     }
+    assert(bool(hud.find("Для сравнения дорожек"))==(r.Page==64));
     assert(bool(hud.find("заверить лист"))==(r.Page==49));
     const bool saved=r.Page==54 && r.Waiver && !r.BusCall();
     assert(hud.find(c.Name) && hud.find(saved ? "показывать ли Вике":c.Action) && hud.find(r.Place()));

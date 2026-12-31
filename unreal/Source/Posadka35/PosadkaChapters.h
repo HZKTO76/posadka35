@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
     bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
     bool TicketStub=false; // №62. На втором экземпляре сохранился номер билета.
     bool FullReel=false; // №61. Утюг поймал три прохода в выбранном дубле.
@@ -134,6 +135,7 @@ struct Reading
         // Старый ответ 1 не меняет дружбу. Публичное обвинение остаётся в памяти.
         if (Choice[50]==2 && !Extra(51)) --Balance;
         if (SuiteKnock && Choice[60]) ++Balance;
+        if (Extra(65)) ++Balance; // Рома получил сверенный звук без лица Виктории.
         if (Extra(63)) ++Balance; // Друзья вернули деньги и спели вместе.
         for (int N:{4,12,22,24,45,49,66,76,90,91})
             if (Choice[N]) Balance+=Choice[N]==2 ? -1:1;
@@ -307,7 +309,8 @@ struct Reading
             FullReel ? "Сверить дату на видео и вместе потребовать отчёт":nullptr};
         case 63: return {"Сыграть платный сет. 100 тысяч в кассу","Отдать билеты бесплатно",
             TicketStub && (First(62) || Extra(62)) ? "Вернуть деньги по корешку и спеть вдвоём":nullptr};
-        case 65: return {"Оставить голос у Ромы","Унести запись"};
+        case 65: return {"Оставить голос у Ромы","Унести запись",
+            CinemaCopy==3 ? "Сверить метки и оставить копию без лиц":nullptr};
         case 66: return {"Рассказать Царёву о плане","Дать Антону слово, что промолчишь"};
         case 67: return {"Помочь соперникам","Взять приз за посадку",
             CrewLift() ? "С БПАН поднять машину соперников в боксе Мамы":nullptr};
@@ -640,7 +643,12 @@ struct Reading
             return SharedMic ?
                 "Пели бесплатно. Утюг ещё напевает куплет. «Царь, а кто хохочет за камерой?»":
                 "«За вход не брали. А за провод ты мне должен». Царёв подвигает Утюгу кресло.";
-        case 66: return First(65) ? "Рома сохранил голос Гоши.":"У Царёва осталась единственная копия голоса.";
+        case 65:
+            if (CinemaCopy==3) return "Царёв скрыл лица и свёл обе дорожки по времени. Рома может проверить каждую секунду.";
+            if (CinemaCopy==2) return "На диске весь дубль. В стекле на входе видна Виктория. Утюг не выпускает диск из рук.";
+            return CinemaCopy==1 ? "Царёв вырезал один смех. Рома просит дать послушать ещё раз.":"";
+        case 66: return Extra(65) ? "У Ромы копия с метками. Викторию в отражении не узнать.":
+            First(65) ? "Рома сохранил голос Гоши.":"У Царёва осталась единственная копия голоса.";
         case 67: return CrewLift() ? "У соперников лопнул кронштейн. Дежурный узнал два стука. «Подъёмник свободен до утра».":
             Extra(45) && !CrewCredit() ? "У ворот тихо. Ребята помнят, чьи имена Царёв вырезал из титров.":
             Extra(45) ? "У дежурного есть ключ от бокса. А инструмент Утюга всё ещё в залоге.":"";
@@ -674,7 +682,9 @@ struct Reading
             Extra(81) ? "Царёв открыл бокс. Подъёмник опущен, Утюг провёл Читырку до второй калитки.":
             First(81) ? "На объездной напарник подменил водителя.":
             First(53) ? "Приподнятая Читырка прошла двор над буграми.":"Свежая царапина на пороге. Царёв записал этот скрежет.";
-        case 83: return First(82) ? "Рома услышал на линии голос за дверью.":"Связь с Ромой оборвалась ещё в машине.";
+        case 83: return Extra(65) && First(82) ?
+            "Рома сверил паузы. За дверью повторяется один и тот же вдох. Это запись.":
+            First(82) ? "Рома услышал на линии голос за дверью.":"Связь с Ромой оборвалась ещё в машине.";
         case 85: return First(84) ? "Утюг сохранил голос Бати вместе с договорённостью.":"Батя ушёл. Доказать сговор теперь труднее.";
         case 87: return First(86) ? "Рома спрятал Читырку в гараже.":"Читырка всё ещё под башней.";
         case 90: return Extra(89) ? "Шкипер и Рокко вернулись на берег вместе.":
@@ -697,6 +707,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=64) CinemaCopy=0;
         if (Page<=63) SharedMic=false;
         if (Page<=62) TicketStub=false;
         if (Page<=61) FullReel=false;
@@ -755,7 +766,8 @@ struct Reading
                 I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
                 I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
                 I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:'0';
-            S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
+            S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
+                I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
     }
@@ -816,8 +828,10 @@ struct Reading
             const bool Stub=R.Page==62 && Ch>='a' && Ch<='c';
             // В старых цифровых журналах не было отдельного выбора микрофона.
             const bool Mic=R.Page==63 && Ch>='d' && Ch<='f';
-            const int Pick=Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Film=R.Page==64 && Ch>='g' && Ch<='i';
+            const int Pick=Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Film) R.CinemaCopy=Ch-'f';
             if (Mic) R.SharedMic=true;
             if (Stub) R.TicketStub=true;
             if (Reel) R.FullReel=true;

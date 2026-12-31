@@ -36,8 +36,15 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 653)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 678)
+        self.assertEqual({role: sum(r["speaker"] == role for r in groups["64"])
+                          for role in ("Tsarev", "Utug", "Victoria", "Mayor")},
+                         {"Tsarev": 10, "Utug": 10, "Victoria": 4, "Mayor": 1})
+        for row in groups["64"]:
+            self.assertEqual(row["speaker"] == "Mayor", row["key"] == "m64_pier")
+            self.assertEqual(row["limit_ms"], 1500 if row["speaker"] == "Mayor" else 2400)
+        self.assertEqual(sum(len(r["text"]) for r in groups["64"]), 791)
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["63"])
                           for role in ("Tsarev", "Utug", "Victoria")}, {"Tsarev": 15, "Utug": 15, "Victoria": 2})
         self.assertEqual({r["limit_ms"] for r in groups["63"]}, {2400})
@@ -96,7 +103,7 @@ class TestVoices(unittest.TestCase):
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63"):
+        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])
