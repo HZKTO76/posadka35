@@ -55,10 +55,14 @@ def run(out):
             if full:
                 for scene, group in orders.items():
                     for row in group:
-                        probe = bytearray(48 * row["limit_ms"])
-                        for offset in (192, len(probe) - 384):
-                            probe[offset:offset+192] = b"\x00\x50\x00\xb0" * 48
-                        (root / scene / (row["key"] + ".pcm")).write_bytes(probe)
+                        # Тишина между импульсами читается нулями. Длина окна
+                        # сохраняется, даже когда все сцены проверяем одновременно.
+                        size = 48 * row["limit_ms"]
+                        with (root / scene / (row["key"] + ".pcm")).open("wb") as probe:
+                            probe.truncate(size)
+                            for offset in (192, size - 384):
+                                probe.seek(offset)
+                                probe.write(b"\x00\x50\x00\xb0" * 48)
             for exe in ("ChapterSpeech", "KeysTakes", "ChapterTakes"):
                 folder = root / "Keys" if exe == "KeysTakes" else root
                 subprocess.run([str((out / exe).resolve()), folder], check=True, stdout=subprocess.DEVNULL)
