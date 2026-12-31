@@ -57,7 +57,11 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
             "Он как раз выезжает. Держись сзади,","не свети фарами в спину.");
     else if (V.Playing!=Cue::None && V.Playing!=Cue::Signal)
     {
-        const auto* Speech=C::Dialogue::Find(C::Event(int(V.Playing)-1));
+        const auto Event=C::Event(int(V.Playing)-1);
+        const auto* Alt=V.Recorded ? C::Dialogue::Reply(Event,O.Driver(),B.Extra(46)):nullptr;
+        const auto* Speech=Alt ? Alt:C::Dialogue::Find(Event);
+        if (!Speech) return;
+        const auto* Radio=C::Dialogue::Intro(Event);
         const bool Reply=V.T*1000.>=Speech->StartMs;
         switch (V.Playing)
         {
@@ -67,22 +71,22 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
             break;
         case Cue::Breakdown:
             if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Обойди слева и встань у следующей метки");
-            else Say("Звукач  /  Рация","Заглох. Антон меня снимет.","Аварийка включится при остановке");
+            else Say("Звукач  /  Рация",Radio->Text,"Дождись остановки");
             break;
         case Cue::Rescue:
             Say("Утюг  /  У фургона",Speech->Text,"Забираем звукача и второй микрофон");
             break;
         case Cue::Solo:
-            Say("Царёв  /  Один микрофон",Reply ? Speech->Text:"Утюг, зал за тобой.",
+            Say(Reply ? "Царёв  /  Один микрофон":"Утюг  /  Один микрофон",Reply ? Speech->Text:Radio->Text,
                 "Приезжайте к эстраде");
             break;
         case Cue::Crew:
             if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Не быстрее 18 км/ч");
-            else Say("Бпанчик  /  Рация","Звукача забрал. Стропу плавно выбирай.","Не быстрее 18 км/ч");
+            else Say("Бпанчик  /  Рация",Radio->Text,"Не быстрее 18 км/ч");
             break;
         case Cue::Finish:
             Say(Reply ? "Царёв  /  Лесосклад":"Антон  /  Лесосклад",
-                Reply ? Speech->Text:"Куплет готов?","Дождись проверки");
+                Reply ? Speech->Text:Radio->Text,"Дождись проверки");
             break;
         default:break;
         }

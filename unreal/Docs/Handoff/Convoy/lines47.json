@@ -1,0 +1,12 @@
+[
+  {"key": "m47_ts_wheel", "speaker": "Tsarev", "text": "Дай ключ. Теперь я.", "limit_ms": 2550},
+  {"key": "m47_ut_wheel", "speaker": "Tsarev", "text": "Утюг, рули. Я допишу.", "limit_ms": 2550},
+  {"key": "m47_contact", "speaker": "Tsarev", "text": "Это ж Дюшин звукач.", "limit_ms": 2250},
+  {"key": "m47_pickup", "speaker": "Utug", "text": "Садись, брат. Микрофон я заберу.", "limit_ms": 3400},
+  {"key": "m47_crowd", "speaker": "Tsarev", "text": "Утюг, поднимешь зал?", "limit_ms": 2350},
+  {"key": "m47_winch", "speaker": "Tsarev", "text": "Плавно, брат.", "limit_ms": 1750},
+  {"key": "m47_stall", "speaker": "Engineer", "text": "Заглох. Антон снимет.", "limit_ms": 1490},
+  {"key": "m47_mic", "speaker": "Utug", "text": "А второй микрофон?", "limit_ms": 1390},
+  {"key": "m47_strap", "speaker": "Bpanchik", "text": "Звукача забрал. Тяните!", "limit_ms": 2020},
+  {"key": "m47_check", "speaker": "Anton", "text": "Готов?", "limit_ms": 830}
+]

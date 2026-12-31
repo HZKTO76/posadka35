@@ -289,7 +289,8 @@ void APosadkaMode::BeatSound(bool bReply)
 void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,ConvoyNotice,PosadkaConvoy::Dialogue::Play(Cue),0.,true);
+    const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
+    PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
 }
 
 void APosadkaMode::StopConvoySound()

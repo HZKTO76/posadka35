@@ -110,10 +110,10 @@ enum class Cue {None,Start,Signal,Swap,Breakdown,Rescue,Solo,Crew,Finish};
 struct Trip
 {
     double At=0.,Speed=0.,T=0.,Clock=0.;
-    bool Called=false,Blocked=false,Slack=false;
+    bool Called=false,Blocked=false,Slack=false,Recorded=false;
     Cue Playing=Cue::None;
     Leg Phase=Leg::Idle;
-    void Sound(Cue Next){Playing=Next;T=0.;}
+    void Sound(Cue Next){Playing=Next;T=0.;Recorded=false;}
     void Resume(Leg L)
     {
         *this={};

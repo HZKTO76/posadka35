@@ -33,6 +33,7 @@
 #include "PosadkaSpotSound.h"
 #include "PosadkaSoundcheckSound.h"
 #include "ConvoyDub.h"
+#include "PosadkaConvoy.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -143,6 +144,8 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> ConvoyNotice;
     void ConvoySound(PosadkaSoundcheck::Foley::Event);
     void StopConvoySound();
+    PosadkaConvoy::Trip Convoy;
+    PosadkaConvoy::Order ConvoyOrder{PosadkaConvoy::Leg::First,1,0};
     TWeakObjectPtr<UAudioComponent> SidingNotice;
     void SidingSound(PosadkaSiding::Foley::Event);
     void StopSidingSound();

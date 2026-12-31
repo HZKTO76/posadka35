@@ -33,6 +33,38 @@ inline const Line* Find(Event When)
     return nullptr;
 }
 
+// Заказанные дубли только дополняют прежние реплики. Первая пара
+// различает, кому отдали руль. Радио укладывается в паузу перед ответом.
+inline constexpr Line Session[]={
+    {Event::Swap,"m47_ts_wheel","Tsarev","Дай ключ. Теперь я.",1350,2550,70,68},
+    {Event::Swap,"m47_ut_wheel","Tsarev","Утюг, рули. Я допишу.",1350,2550,70,68},
+    {Event::Breakdown,"m47_contact","Tsarev","Это ж Дюшин звукач.",1650,2250,70,68},
+    {Event::Rescue,"m47_pickup","Utug","Садись, брат. Микрофон я заберу.",480,3400,63,72},
+    {Event::Solo,"m47_crowd","Tsarev","Утюг, поднимешь зал?",1550,2350,70,68},
+    {Event::Crew,"m47_winch","Tsarev","Плавно, брат.",2190,1750,70,68},
+    {Event::Breakdown,"m47_stall","Engineer","Заглох. Антон снимет.",70,1490,58,66},
+    {Event::Solo,"m47_mic","Utug","А второй микрофон?",90,1390,62,70},
+    {Event::Crew,"m47_strap","Bpanchik","Звукача забрал. Тяните!",70,2020,58,66},
+    {Event::Finish,"m47_check","Anton","Готов?",70,830,58,66}
+};
+inline const Line* Reply(Event When,int Driver,bool Known)
+{
+    switch (When)
+    {
+    case Event::Swap:return Driver==1 ? &Session[0]:&Session[1];
+    case Event::Breakdown:return Known ? &Session[2]:nullptr;
+    case Event::Rescue:return &Session[3];
+    case Event::Solo:return &Session[4];
+    case Event::Crew:return &Session[5];
+    default:return nullptr;
+    }
+}
+inline const Line* Intro(Event When)
+{
+    for (const auto& L:Session) if (L.When==When && L.StartMs<100) return &L;
+    return nullptr;
+}
+
 inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size_t Bytes)
 {
     if (!Data || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(L.LimitMs)) return false;
@@ -62,5 +94,16 @@ inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size
     }
     return true;
 }
-std::vector<int16_t> Play(Event When);
+template<typename Loader>
+inline std::vector<int16_t> Render(Event When,int Driver,bool Known,bool& Used,Loader Load)
+{
+    auto Track=PosadkaSoundcheck::Foley::Sound(When);
+    const auto* Alt=Reply(When,Driver,Known);
+    Used=Alt && Load(Track,*Alt);
+    if (!Used)
+        if (const auto* L=Find(When)) Load(Track,*L);
+    if (const auto* L=Intro(When)) Load(Track,*L);
+    return Track;
+}
+std::vector<int16_t> Play(Event When,int Driver,bool Known,bool& Used);
 }

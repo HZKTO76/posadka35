@@ -11,17 +11,20 @@ namespace PosadkaConvoy::Dialogue
 inline std::vector<uint8_t> Load(const Line& L)
 {
     std::ifstream File(std::string("Content/PosadkaStory/Voices/47/")+L.Key+".pcm",std::ios::binary);
-    assert(File);
+    if (!File) return {};
     return std::vector<uint8_t>(std::istreambuf_iterator<char>(File),{});
+}
+inline std::vector<int16_t> Play(Event When,int Driver,bool Known,bool& Used)
+{
+    return Render(When,Driver,Known,Used,[](auto& Track,const Line& L)
+    {
+        const auto Take=Load(L);
+        return Mix(Track,L,Take.data(),Take.size());
+    });
 }
 inline std::vector<int16_t> Play(Event When)
 {
-    auto Track=PosadkaSoundcheck::Foley::Sound(When);
-    if (const auto* L=Find(When))
-    {
-        const auto Take=Load(*L);
-        assert(Mix(Track,*L,Take.data(),Take.size()));
-    }
-    return Track;
+    bool Used=false;
+    return Play(When,1,false,Used);
 }
 }

@@ -44,12 +44,18 @@ int main(int argc,char** argv)
         Poses<<"tick,doors_deg,hazard_lm,mic_x,mic_z,visible\n";
         std::ofstream Audio(Out/"convoy.s16",std::ios::binary);
         namespace A=PosadkaSoundcheck::Foley;
+        std::ofstream Lines(Out/"convoy-spoken.txt");
         for (auto E:{A::Event::Breakdown,A::Event::Rescue})
         {
-            const auto Wave=PosadkaConvoy::Dialogue::Play(E);
+            namespace D=PosadkaConvoy::Dialogue;
+            bool Used=false;
+            const auto Wave=D::Play(E,1,false,Used);
+            if (const auto* Intro=D::Intro(E))
+                Lines<<(D::Load(*Intro).empty() ? "":Intro->Text)<<'\n';
+            Lines<<(Used ? D::Reply(E,1,false):D::Find(E))->Text<<'\n';
             Audio.write(reinterpret_cast<const char*>(Wave.data()),Wave.size()*sizeof(Wave[0]));
         }
-        assert(Audio && Poses);
+        assert(Audio && Poses && Lines);
     }
     namespace C=PosadkaConvoy;
     for (int Case=-1;Case<=C::Total;++Case)

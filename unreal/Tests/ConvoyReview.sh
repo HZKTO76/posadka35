@@ -7,6 +7,9 @@ a=Source/Posadka35
 mkdir -p "$w"
 read -ra flags <<< "${FLAGS:--O2}"
 cc=("${CXX:-c++}" -std=c++20 "${flags[@]}" -Wall -Wextra -Werror -Wshadow -pedantic -UNDEBUG -I"$a" -I"$w")
+python3 -B Tests/TestElevenTakes.py
+python3 -B Tests/TestVoiceDelivery.py
+python3 -B Tests/VoiceDelivery.py
 bash Tests/Chapters.sh "$w/book"
 cp "$w/book/convoy-runs.csv" "$w/"
 sed '/^#include/d' "$a/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
@@ -18,7 +21,7 @@ bash Tests/WestWorld.sh "$w"
 bash Tests/DawnDirections.sh "$w" Convoy
 sed '/^enum class EKeys/,$d' Tests/WestWorld.cpp > "$w/ConvoyObjects.inl"
 sed '/^#include/d' "$a/PosadkaConvoyWorld.cpp" > "$w/ConvoyWorld.inl"
-for name in ConvoyWorld ConvoyTraffic SoundcheckVan SoundcheckSound SoundcheckPaths TrafficGround Traffic; do
+for name in ConvoyWorld ConvoyTraffic ConvoyVoices SoundcheckVan SoundcheckSound SoundcheckPaths TrafficGround Traffic; do
     "${cc[@]}" "Tests/$name.cpp" -o "$w/$name"
 done
 python3 - "$data/runtime/world.json" <<'PY' | "$w/Traffic" "$data/runtime/traffic.bin"
@@ -32,6 +35,9 @@ for item in starts:
 PY
 "$w/ConvoyTraffic" "$data/runtime/traffic.bin" > "$w/convoy-traffic.csv"
 "$w/ConvoyTraffic" "$data/runtime/traffic.bin" --sweep > "$w/convoy-sweep.csv"
+"$w/ConvoyVoices" "$w/convoy-sheet.json" "$w/lines47.json" > "$w/convoy-voices.csv"
+cmp "$w/lines47.json" Docs/Handoff/Convoy/lines47.json
+python3 -B Tests/ElevenTakes.py --sheet "$w/convoy-sheet.json" --out Content/PosadkaStory/Voices/47
 "$w/SoundcheckPaths" > "$w/convoy-paths.csv"
 "$w/SoundcheckSound" > "$w/convoy-sound.csv"
 python3 -B Tests/SoundcheckRoad.py "$data" "$w" --ground "$w/TrafficGround"

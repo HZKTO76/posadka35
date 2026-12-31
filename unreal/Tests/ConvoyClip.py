@@ -12,12 +12,15 @@ def caption(root, i, row):
     page = Image.new("RGB", CANVAS, INK)
     page.paste(shot(root / f"frames/{i:04}.jpg"))
     d = ImageDraw.Draw(page)
-    if i < 10:
+    radio, stall, rescue = (root/"convoy-spoken.txt").read_text(encoding="utf-8").splitlines()
+    if i < 10 and radio:
+        who, line, note = "ЗВУКАЧ    /    РАЦИЯ", radio, "Каменная"
+    elif i < 10:
         who, line, note = "КАМЕННАЯ", "Фургон глохнет на подъезде к лесоскладу.", "Харовск"
     elif i < 24:
-        who, line, note = "ЦАРЁВ    /    В ЧИТЫРКЕ", "Стоим. Хорошо стоим.", "Каменная"
+        who, line, note = "ЦАРЁВ    /    В ЧИТЫРКЕ", stall, "Каменная"
     else:
-        who, line, note = "УТЮГ    /    У ФУРГОНА", "Так. Никому ни слова. Иди сюда.", "За звукачом"
+        who, line, note = "УТЮГ    /    У ФУРГОНА", rescue, "За звукачом"
     d.text((14, 249), who, MINT, ACTOR)
     d.text((562, 249), note, AMBER, ACTOR, anchor="ra")
     d.text((14, 281), line, PAPER, BODY)

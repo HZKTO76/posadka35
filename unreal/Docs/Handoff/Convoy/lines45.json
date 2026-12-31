@@ -1,0 +1,164 @@
+[
+  {
+    "key": "m45_arrival_replace",
+    "speaker": "Mama",
+    "text": "Замок под замену. Дай связку.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_arrival_shift",
+    "speaker": "Mama",
+    "text": "Сын, мне к смене. Где связка?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_arrival_blue",
+    "speaker": "Utug",
+    "text": "Мам, а синий тоже тебе?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_arrival_memory",
+    "speaker": "Tsarev",
+    "text": "Помнишь, как мы его точили?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_inspect_blue",
+    "speaker": "Utug",
+    "text": "Бокс. Второй экземпляр.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_inspect_red",
+    "speaker": "Utug",
+    "text": "Ворота. Все три на месте.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_inspect_coin",
+    "speaker": "Tsarev",
+    "text": "Пятак. Вайпер ещё и сдачу дал?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_return_replace",
+    "speaker": "Mama",
+    "text": "Старый сдам. Синий оставь.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_return_share",
+    "speaker": "Mama",
+    "text": "Ваши пусть тоже дежурят.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_return_shift",
+    "speaker": "Mama",
+    "text": "От бокса вам. Смену я открою.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_return_beat",
+    "speaker": "Tsarev",
+    "text": "Крутани пятак. Я бит сниму.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_miss_help",
+    "speaker": "Tsarev",
+    "text": "Мимо. Давай я на записи?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_listen_two",
+    "speaker": "Tsarev",
+    "text": "Слышишь? В конце наши два.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_listen_title",
+    "speaker": "Utug",
+    "text": "Тогда назовём «Сдача».",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_friend_give",
+    "speaker": "Utug",
+    "text": "Держи. Твой ещё с восьмого.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_friend_lost",
+    "speaker": "Tsarev",
+    "text": "Ты же сказал, потерял.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_friend_found",
+    "speaker": "Utug",
+    "text": "Мамка нашла. В твоей колонке.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_glove_keep",
+    "speaker": "Utug",
+    "text": "Пусть пока в Читырке лежит.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_glove_knock",
+    "speaker": "Tsarev",
+    "text": "Мне опять в окошко стучать?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_glove_promise",
+    "speaker": "Utug",
+    "text": "Я сам тебе открою. Обещаю.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_crew_saturday",
+    "speaker": "Utug",
+    "text": "Впиши нас на субботу.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_crew_key",
+    "speaker": "Mama",
+    "text": "И кто за ключ отвечает?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_crew_sign",
+    "speaker": "Utug",
+    "text": "Оба, мам. Тут две подписи.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_exit_verse",
+    "speaker": "Utug",
+    "text": "А под куплет что оставим?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_exit_crowd",
+    "speaker": "Tsarev",
+    "text": "Зал сам подхватит. Поехали.",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_exit_recording",
+    "speaker": "Utug",
+    "text": "Ему всю запись дашь?",
+    "limit_ms": 1880
+  },
+  {
+    "key": "m45_exit_dyusha",
+    "speaker": "Tsarev",
+    "text": "Сначала Дюше. Пусть ответит.",
+    "limit_ms": 1880
+  }
+]

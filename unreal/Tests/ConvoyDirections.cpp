@@ -54,6 +54,9 @@ int main()
                 Draw();
                 if (K==int(C::Cue::Breakdown)) assert(Hud.Has("Стоим. Хорошо стоим."));
                 if (K==int(C::Cue::Rescue)) assert(Hud.Has("Так. Никому ни слова."));
+                V.Recorded=true;Draw();
+                if (K==int(C::Cue::Rescue)) assert(Hud.Has("Садись, брат."));
+                if (K==int(C::Cue::Swap)) assert(Hud.Has(M.ConvoyOrder.Driver()==1 ? "Дай ключ.":"Утюг, рули."));
             }
         }
         M.Pursuit.Stars=2;Hud.Reset();Hud.ConvoyDirection(M,145.f);assert(Hud.Has("Уйди"));

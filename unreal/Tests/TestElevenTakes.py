@@ -1,0 +1,208 @@
+"""Проверка подготовки озвучки без сети и ключей. python -B Tests/TestElevenTakes.py"""
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import ElevenTakes as takes
+
+
+class Response:
+    def __init__(self, data, status=200, kind="audio/pcm", length=None):
+        self.status = status
+        self.headers = {"Content-Length": length, "Content-Type": kind}
+        self.data = data
+
+    def getheader(self, name, default=None):
+        return self.headers.get(name, default)
+
+    def read(self, size):
+        return self.data[:size]
+
+
+class TestElevenTakes(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.out = self.folder / "takes"
+        self.path = self.folder / "sheet.json"
+        self.lines = [dict(speaker=role, text="Слышно?", key=role.lower(), limit_ms=100)
+                      for role in takes.SPEAKERS]
+        self.recording = b"\x01\x00" * 2400
+        self.write(self.lines)
+        env = patch.dict(os.environ, {}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        network = patch.object(takes.http.client, "HTTPSConnection")
+        self.https = network.start()
+        self.addCleanup(network.stop)
+        self.conn = self.https.return_value
+        self.conn.getresponse.return_value = Response(self.recording)
+        self.keys = {"ELEVENLABS_API_KEY": "secretTest"}
+        for line in self.lines:
+            self.keys["ELEVENLABS_VOICE_" + line["speaker"].upper()] = "idFor" + line["speaker"]
+
+    def write(self, lines):
+        self.path.write_text(json.dumps(lines, ensure_ascii=False), encoding="utf-8")
+
+    def call(self, *extra, expected=0):
+        output = StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            result = takes.main(["--sheet", str(self.path), "--out", str(self.out), *extra])
+        for secret in self.keys.values():
+            self.assertNotIn(secret, output.getvalue())
+        self.assertEqual(result, expected, output.getvalue())
+
+    def test_dry_run(self):
+        self.call()
+        os.environ.update(self.keys)
+        self.call("--speaker", "Tsarev")
+        with self.assertRaises(SystemExit):
+            self.call("--gen")
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_identity_and_idempotence(self):
+        os.environ.update(self.keys)
+        self.call("--generate", "--speaker", "Tsarev")
+        self.assertEqual(self.https.call_count, 1)
+        self.assertEqual(list(self.out.iterdir()), [self.out / "tsarev.pcm"])
+        self.call("--generate")
+        self.assertEqual(self.conn.request.call_count, len(self.lines))
+        for line, call in zip(self.lines, self.conn.request.call_args_list, strict=True):
+            method, url, body, headers = call.args
+            self.assertEqual(method, "POST")
+            self.assertEqual(url, f"/v1/text-to-speech/idFor{line['speaker']}?output_format=pcm_24000")
+            self.assertEqual(headers["xi-api-key"], "secretTest")
+            self.assertEqual(json.loads(body), dict(text=line["text"], model_id="eleven_multilingual_v2",
+                                                    language_code="ru"))
+            self.assertEqual((self.out / (line["key"] + ".pcm")).read_bytes(), self.recording)
+        self.https.assert_called_with("api.elevenlabs.io", timeout=45)
+        self.https.reset_mock()
+        os.environ.clear()
+        self.call("--generate")
+        self.https.assert_not_called()
+
+    def test_sheet_validation(self):
+        os.environ.update(self.keys)
+        for wrong in (dict(key="../escape"), dict(key="x/.."), dict(key=r"C:\temp"), dict(key="AUX"),
+                      dict(key="TSAREV"), dict(voice_id="alias"), dict(speaker="anyone"),
+                      dict(limit_ms=-1), dict(limit_ms=True), dict(limit_ms=99_999), dict(text="")):
+            self.write([self.lines[0], self.lines[1] | wrong])
+            self.call("--generate", expected=1)
+        self.path.write_bytes(b" " * (takes.MAX_SHEET + 1))
+        self.call("--generate", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_credentials_before_any_billing(self):
+        self.call("--generate", expected=1)
+        os.environ.update(self.keys)
+        del os.environ["ELEVENLABS_VOICE_UTUG"]
+        self.call("--generate", expected=1)
+        for bad in ["../../../escape", "bad?path", "test\r\nheader", ""]:
+            os.environ["ELEVENLABS_VOICE_UTUG"] = bad
+            self.call("--generate", expected=1)
+        self.https.assert_not_called()
+
+    def test_no_redirect_retry_or_partial_files(self):
+        os.environ.update(self.keys)
+        for reply in (Response(b"secretTest", 307), Response(b"secretTest", 429),
+                      Response(b"secretTest", 500), OSError("secretTest"), Response(b""),
+                      Response(self.recording, length="4801"), Response(self.recording, length="4799"),
+                      Response(self.recording, kind="audio/mpeg"), Response(self.recording + b"xx"),
+                      Response(self.recording[:-1]), Response(self.recording[:-2]), Response(b"RIFF" + self.recording[4:])):
+            self.https.reset_mock()
+            self.conn.getresponse.side_effect = [reply]
+            self.call("--generate", expected=1)
+            self.conn.request.assert_called_once()
+            self.conn.close.assert_called_once()
+            self.assertEqual(list(self.out.iterdir()), [])
+
+    def page(self, *items, token=None):
+        return Response(json.dumps(dict(voices=items, has_more=bool(token), next_page_token=token)).encode(),
+                        kind="application/json; charset=utf-8")
+
+    def test_check_without_synthesis(self):
+        os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
+        names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс"]
+        saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
+                 for n, role in zip(names, takes.SPEAKERS, strict=True)]
+        ignore = dict(name="Царев", category="premade", voice_id="premade001")
+        self.conn.getresponse.side_effect = [self.page(ignore, token="next&?"), self.page(*saved)]
+        self.call("--check-voices")
+        self.assertFalse(self.out.exists())
+        self.assertEqual([call.args[:2] for call in self.conn.request.call_args_list], [
+            ("GET", "/v2/voices?page_size=100"),
+            ("GET", "/v2/voices?page_size=100&next_page_token=next%26%3F")])
+        self.conn.getresponse.side_effect = [self.page(saved[0])]
+        self.assertEqual(takes.main(["--check-voices", "--speaker", "Tsarev"]), 0)
+        with self.assertRaises(SystemExit):
+            self.call("--generate", "--check-voices")
+
+    def test_name_lookup_precedence_and_proxy(self):
+        os.environ.update(self.keys)
+        os.environ["HTTPS_PROXY"] = "http://proxy.invalid:3128"
+        del os.environ["ELEVENLABS_VOICE_TSAREV"]
+        self.write(self.lines[:2])
+        self.conn.getresponse.side_effect = [
+            self.page(dict(name="tsarev", voice_id="idForTsarev", category="professional"),
+                      dict(name="Утюг", voice_id="other", category="generated")),
+            Response(self.recording), Response(self.recording)]
+        self.call("--generate", "--resolve-by-name")
+        self.assertEqual(self.https.call_count, 3)
+        self.https.assert_called_with("proxy.invalid", 3128, timeout=45)
+        self.assertEqual(self.conn.set_tunnel.call_count, 3)
+        self.conn.set_tunnel.assert_called_with("api.elevenlabs.io", 443)
+        self.assertEqual([call.args[1] for call in self.conn.request.call_args_list],
+                         ["/v2/voices?page_size=100"] +
+                         [f"/v1/text-to-speech/idFor{role}?output_format=pcm_24000" for role in takes.SPEAKERS[:2]])
+
+    def test_missing_ambiguous_and_incomplete(self):
+        os.environ.update(self.keys)
+        del os.environ["ELEVENLABS_VOICE_TSAREV"]
+        one = dict(name="Царев", voice_id="idForTsarev", category="cloned")
+        for pages in ([self.page()], [self.page(one | dict(name="Царёв 2"))],
+                      [self.page(one | dict(category="premade"))],
+                      [self.page(one | dict(voice_id="idForUtug"))],
+                      [self.page(one, token="p"), self.page(one | dict(voice_id="alt"))],
+                      [self.page(one, token="p"), self.page(token="p")],
+                      [self.page(one | dict(voice_id="../path"))],
+                      [Response(b"secretTest", 302)], [Response(b"secretTest", kind="application/json")]):
+            self.https.reset_mock()
+            self.conn.getresponse.side_effect = pages
+            self.call("--generate", "--resolve-by-name", expected=1)
+            self.assertTrue(all(call.args[0] == "GET" for call in self.conn.request.call_args_list))
+            self.assertEqual(self.conn.request.call_count, len(pages))
+            self.assertFalse(self.out.exists())
+        self.https.reset_mock()
+        os.environ["ELEVENLABS_VOICE_TSAREV"] = "idForUtug"
+        self.call("--generate", "--resolve-by-name", expected=1)
+        self.https.assert_not_called()
+
+    def test_keep_previous_takes(self):
+        os.environ.update(self.keys)
+        self.conn.getresponse.side_effect = [Response(self.recording), Response(b"", 403)]
+        self.call("--generate", expected=1)
+        self.assertEqual(self.conn.request.call_count, 2)
+        kept = self.out / "tsarev.pcm"
+        self.assertEqual(kept.read_bytes(), self.recording)
+        with self.assertRaises(FileExistsError):
+            takes.save(kept, b"other")
+        self.assertEqual(kept.read_bytes(), self.recording)
+        broken = self.out / "utug.pcm"
+        broken.write_bytes(b"broken!")
+        self.https.reset_mock()
+        self.call("--generate", expected=1)
+        self.https.assert_not_called()
+        self.assertEqual(broken.read_bytes(), b"broken!")
+
+
+if __name__ == "__main__":
+    unittest.main()
