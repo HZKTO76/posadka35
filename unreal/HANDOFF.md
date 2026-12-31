@@ -1,6 +1,8 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-**[№68 · Левый канал](Docs/Handoff/Left.md)** · `codex/ue56-left` поверх #254. За Царёва в студии ДК узнать Утюга на слух или по титрам и договориться о сигнале. [Кадры Blender](Docs/Handoff/Left/Left.jpg) и [три частоты](Docs/Handoff/Left/left-paths.csv) вне UE. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 126 ключей №64–68. Следом поставить №69 «Без посадочного» за Утюга с дорогой от автобазы к аэродрому и решением, довериться ли Бпанчику. На Win64 нужны непрерывный проход №41–68, прослушивание и замеры на RX 6600.
+**[№69 · Без посадочного](Docs/Handoff/Airlift.md)** · `codex/ue56-airlift` поверх #255. Утюг забирает Бпанчика с автобазы, узнаёт про деньги в самолёте и решает, довериться ли ему. [Кадры Blender](Docs/Handoff/Airlift/Airlift.jpg) и [проверки решений](Docs/Handoff/Airlift/airlift-paths.csv) вне UE. Для [Клода](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 160 ключей №64–69. Следом поставить №70 «Заявки до полуночи» в гараже за обоих друзей. Открыты непрерывный проход №41–69 на Win64, прослушивание, проверка парковок с трафиком и замеры на RX 6600.
+
+**[№68 · Левый канал](Docs/Handoff/Left.md)** · `codex/ue56-left` поверх #254. За Царёва в студии ДК узнать Утюга на слух или по титрам и договориться о сигнале. [Кадры Blender](Docs/Handoff/Left/Left.jpg) и [три частоты](Docs/Handoff/Left/left-paths.csv) вне UE.
 
 **[№67 · Ниже некуда](Docs/Handoff/Meet.md)** · `codex/ue56-meet` поверх #253. За Утюга доехать на сходку и выбрать между призом и помощью команде. [Кадры Blender](Docs/Handoff/Meet/Meet.jpg) и [проверки](Docs/Handoff/Meet/meet-runs.csv) вне UE.
 

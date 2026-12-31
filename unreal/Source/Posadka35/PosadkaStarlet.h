@@ -20,6 +20,7 @@
 #include "PosadkaScoreRun.h"
 #include "PosadkaMeetRun.h"
 #include "PosadkaLeftRun.h"
+#include "PosadkaAirliftRun.h"
 #include "PosadkaCinemaRun.h"
 #include "PosadkaSuiteRun.h"
 #include "PosadkaStudioRun.h"
@@ -64,6 +65,7 @@ struct Night
     PosadkaScore::Take Score;
     PosadkaMeet::Take Meet;
     PosadkaLeft::Take Left;
+    PosadkaAirlift::Take Airlift;
     PosadkaCinema::Take Cinema;
     PosadkaSuite::Take Suite;
     PosadkaStudio::Take Studio;

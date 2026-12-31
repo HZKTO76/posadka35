@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
     int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
     bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
     bool TicketStub=false; // №62. На втором экземпляре сохранился номер билета.
@@ -723,6 +724,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=69) FlightStub=false;
         if (Page<=64) CinemaCopy=0;
         if (Page<=63) SharedMic=false;
         if (Page<=62) TicketStub=false;
@@ -781,7 +783,8 @@ struct Reading
                 I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:
                 I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
                 I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
-                I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:'0';
+                I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:
+                I==69 && FlightStub ? 'j'-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -845,8 +848,11 @@ struct Reading
             // В старых цифровых журналах не было отдельного выбора микрофона.
             const bool Mic=R.Page==63 && Ch>='d' && Ch<='f';
             const bool Film=R.Page==64 && Ch>='g' && Ch<='i';
-            const int Pick=Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // j/k занимают один прежний байт выбора №69, цифры остаются без копии.
+            const bool Flight=R.Page==69 && (Ch=='j' || Ch=='k');
+            const int Pick=Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Flight) R.FlightStub=true;
             if (Film) R.CinemaCopy=Ch-'f';
             if (Mic) R.SharedMic=true;
             if (Stub) R.TicketStub=true;
@@ -881,7 +887,9 @@ struct Rehearsal
     // Время прослушивания копии в читке. Не сохраняется и не запускает QTE.
     double Tape=-1.;
     bool Running() const { return Elapsed>=0.; }
-    bool Window() const { return Elapsed>=.65-1.e-6 && Elapsed<1.45-1.e-6; }
+    // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.
+    double CueStart() const {return Book.Page==72 && Book.FlightStub ? .35:.65;}
+    bool Window() const { return Elapsed>=CueStart()-1.e-6 && Elapsed<1.45-1.e-6; }
     void Close() { Open=false; Elapsed=-1.; }
     bool Step(double Dt,bool Safe,bool Toggle,bool Undo,bool Enter,bool Hit,int Pick,bool AtSpot,bool RightHero)
     {
