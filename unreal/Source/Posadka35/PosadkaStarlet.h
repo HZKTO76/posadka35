@@ -11,6 +11,7 @@
 #include "PosadkaBusStopRun.h"
 #include "PosadkaCourtesyRun.h"
 #include "PosadkaBraceRun.h"
+#include "PosadkaEightRun.h"
 #include "PosadkaAdvanceRun.h"
 #include "PosadkaStudioRun.h"
 #include "PosadkaWindowRun.h"
@@ -45,6 +46,7 @@ struct Night
     PosadkaBusStop::Take BusStop;
     PosadkaCourtesy::Take Courtesy;
     PosadkaBrace::Take Brace;
+    PosadkaEight::Take Eight;
     PosadkaAdvance::Take Fund;
     PosadkaStudio::Take Studio;
     PosadkaWindow::Take Window;

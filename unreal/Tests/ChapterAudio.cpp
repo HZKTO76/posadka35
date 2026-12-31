@@ -37,6 +37,7 @@
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaBankYardLines.h"
+#include "PosadkaEightLines.h"
 #include "PosadkaBraceLines.h"
 #include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
@@ -138,14 +139,16 @@ template<typename T> T* NewObject(APosadkaMode*)
 struct UGameplayStatics
 {
     static inline bool Muted=false,Paused=false;
+    // В №57 счёт и ответ игроку звучат одновременно.
+    static inline UAudioComponent* Output=&Device;
     static bool IsGamePaused(APosadkaMode*) {return Paused;}
     static UAudioComponent* CreateSound2D(APosadkaMode*,USoundWaveProcedural* Wave)
     {
         assert(Wave && Wave->NumChannels==2);
-        Device.SetSound(Wave);
+        Output->SetSound(Wave);
         Stream=*Wave;
-        Device.bIsUISound=true;
-        return Muted ? nullptr:&Device;
+        Output->bIsUISound=true;
+        return Muted ? nullptr:Output;
     }
 };
 struct APosadkaMode
@@ -162,6 +165,7 @@ struct APosadkaMode
         PosadkaOpenAir::Take Concert;
         PosadkaContract::Take Contract;
         PosadkaWindow::Take Window;
+        PosadkaEight::Take Eight;
         PosadkaBrace::Take Brace;
         PosadkaCourtesy::Take Courtesy;
         PosadkaBusStop::Take BusStop;
@@ -171,6 +175,10 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> BankYardNotice;
     void BankYardSound(PosadkaBankYard::Event);
     void StopBankYardSound();
+    TWeakObjectPtr<UAudioComponent> EightNotice,EightEcho;
+    void EightSound();
+    void EightTap(int I,bool Hit);
+    void StopEightSound();
     TWeakObjectPtr<UAudioComponent> BraceNotice;
     TWeakObjectPtr<UAudioComponent> CourtesyNotice;
     TWeakObjectPtr<UAudioComponent> BusStopNotice;
@@ -335,6 +343,10 @@ bool Read(Stereo&,const Cue&){return false;}
 namespace PosadkaBankYard::Dialogue
 {
 std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
+}
+namespace PosadkaEight::Dialogue
+{
+std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
 }
 namespace PosadkaBrace::Dialogue
 {
@@ -1381,6 +1393,41 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using P=PosadkaEight::Phase;
+        APosadkaMode Bank;
+        auto& V=Bank.Motel.Eight;
+        V.Cut(P::Count);
+        const int Starts=Device.Starts;
+        Bank.Mode=NM_DedicatedServer;Bank.EightSound();Bank.EightTap(0,true);Bank.Mode=0;
+        UGameplayStatics::Paused=true;Bank.EightSound();Bank.EightTap(0,true);UGameplayStatics::Paused=false;
+        assert(!Bank.EightNotice.IsValid() && !Bank.EightEcho.IsValid() && Device.Starts==Starts);
+        Bank.EightSound();
+        auto* Count=Device.Wave;
+        const int CountFades=Device.Fades;
+        assert(Bank.EightNotice.P==&Device && Device.Playing && !Device.bIsUISound);
+        assert(Count->Queued==PosadkaEight::Foley::Sound(V));
+        UAudioComponent Echo;
+        UGameplayStatics::Output=&Echo;
+        for (int I=0;I<8;++I)
+        {
+            Bank.EightTap(I,I!=2);
+            assert(Bank.EightEcho.P==&Echo && Echo.Playing && !Echo.bIsUISound);
+            assert(Echo.Wave->Queued==PosadkaEight::Foley::Tap(I,I!=2));
+            assert(Device.Wave==Count && Device.Playing && Device.Fades==CountFades && Device.Starts==Starts+1);
+        }
+        assert(Echo.Starts==8 && Echo.Fades==7);
+        Bank.EightTap(8,false);
+        assert(Echo.Starts==8 && Echo.Fades==7);
+        UGameplayStatics::Output=&Device;
+        V.Misses=2;Bank.EightSound();
+        assert(!Device.Playing && !Bank.EightNotice.IsValid() && Echo.Playing);
+        V.Cut(P::Reply);Bank.EightSound();
+        assert(Device.Playing && Echo.Playing && Echo.Fades==7);
+        assert(Device.Wave->Queued==PosadkaEight::Foley::Sound(V));
+        Bank.StopEightSound();Bank.StopEightSound();
+        assert(!Bank.EightEcho.IsValid() && !Bank.EightNotice.IsValid() && !Device.Playing && !Echo.Playing);
+    }
     {
         APosadkaMode Bank;
         const int Starts=Device.Starts;
