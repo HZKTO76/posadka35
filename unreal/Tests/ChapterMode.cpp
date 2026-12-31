@@ -477,10 +477,9 @@ struct APosadkaMode
     void StopGate(){++GateEnds;Gate.Scene={};}
     void GateSound(){++GatePlays;}
     void GateReply(){++Replies;}
-    bool PassKey()
-    {
-        return CanPassKey() && Story.Transfer(0.,true,true,[this](){return ActorReady;});
-    }
+    bool PassKey(){return !Pursuit.Stars && SwapStoppedDriver();}
+    bool TickDuo();
+    void RecordLead(){}
     bool TickDitch(float Dt);
     bool TickFreight(float Dt);
     const char* ChapterPoint() const;
@@ -539,7 +538,13 @@ struct APosadkaMode
     APosadkaMode(){User.Pawn=Car;}
     bool AtRestForKey() const {return Steady && !Remix.Open();}
     bool CanPassKey() const {return AtRestForKey() && !Pursuit.Stars;}
-    bool SwapStoppedDriver(){return AtRestForKey() && Story.Transfer(0.,true,true,[this](){return ActorReady;});}
+    bool SwapStoppedDriver()
+    {
+        return AtRestForKey() && Story.Transfer(0.,true,true,[this]()
+        {
+            return ActorReady && IsValid(Car->Pilot) && Car->Pilot->SetPartner(Story.Partner()==PosadkaStory::Hero::Utyug);
+        });
+    }
     bool TickEscape(float);
     std::vector<PosadkaEscape::Event> Radio58;
     void EscapeSound(PosadkaEscape::Event E){Radio58.push_back(E);}
@@ -904,6 +909,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "MeetMode.inl"
 #include "LeftMode.inl"
 #include "AirliftMode.inl"
+#include "VoiceTrip.inl"
 #include "ScoreMode.inl"
 #include "SoloMode.inl"
 #include "SuiteMode.inl"
@@ -992,6 +998,7 @@ void Disk()
 }
 int main(int argc,char** argv)
 {
+    if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
@@ -1027,6 +1034,7 @@ int main(int argc,char** argv)
     FPaths::Root=(Root/"disk").string();
     Disk();
     CorruptTrip();
+    VoiceTrip(Root);
     CheckFreight(Root);
     CheckDitch(Root);
     CheckGate(Root);
