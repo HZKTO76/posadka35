@@ -166,7 +166,9 @@ inline void Belts(Mesh& M)
         const auto At=[&](double U,double V)
         {
             const double D=std::max(0.,(V-.76)/.24);
-            return Point{.35+2.52*std::sin(4.*V)-32.*D*D,
+            // Уводим ткань на 5 мм к груди между защёлкой и плечом.
+            const double Inset=.50*std::clamp(V/.10,0.,1.)*std::clamp((.79-V)/.20,0.,1.);
+            return Point{.35+2.52*std::sin(4.*V)-32.*D*D-Inset,
                 S*(3.+12.*V)+(U-.5)*4.78,2.+32.*V+4.89*std::sin(V*2.3)-7.*D*D};
         };
         Drapery(M,13,32,[&](double U,double V){return At(1.-U,V);},[&](double U,double V)
@@ -348,24 +350,44 @@ inline void Shore(Mesh& M,bool Mechanic)
         }
     }
 }
-inline void Landing(Mesh& M)
+inline void Landing(Mesh& M,int I)
 {
     Noise R{743};
+    // Неподвижные сваи стоят за законцовкой. Две консоли опираются
+    // на поперечные балки. Продольные швы не сходятся в одну линию.
     for (int J=0;J<16;++J)
     {
-        const double X=J*19.-58.;
-        Stroke(M,{X,-635.,148.},18.6,970.,8.,Shade(Elm,.63+.68*R.Next()));
-        for (double Y:{-173.,-386.,-619.}) Disk(M,{X,Y,152.},1.03,.84,Steel,3);
+        const double X=58.+J*19.,Y=Edge-6.-21.*R.Next();
+        const auto Wood=Shade(Elm,.63+.68*R.Next());
+        if (I==Pier)
+        {
+            Stroke(M,{X,(Y-1120.)*.5,Top},18.6,1120.+Y,8.,Wood);
+            continue;
+        }
+        if ((I==NearDeck)!=(J<8)) continue;
+        const double Start=Y-Edge+1.,End=-150.-Edge;
+        Stroke(M,{X,(Start+End)*.5,0.},18.6,End-Start,8.,Wood);
+        for (double At:{-173.,-386.,-584.})
+            Tube(M,Steel,1.03,7,0.,{{X,At-Edge,3.9},{X,At-Edge,4.63}});
+        for (double S:{-1.,1.})
+            Stroke(M,{X+S*7.9,Start+11.,2.},1.3,20.,1.1,Shade(Wood,1.35));
     }
-    for (int J=0;J<6;++J) for (double X:{-41.,203.})
+    if (I!=Pier)
     {
-        const double Y=-166.-168.*J;
-        Tube(M,Grain,9.16,8,0.,{{X,Y,-31.},{X,Y,162.}});
-        Tube(M,Trim,9.44,9,0.,{{X,Y,127.},{X,Y,139.}});
-        Tube(M,Ochre,9.55,9,0.,{{X,Y,161.},{X,Y,164.}});
+        const double X=I==NearDeck ? 124.5:276.5;
+        for (double Y:{-173.,-386.,-584.})
+            Stroke(M,{X,Y-Edge,-11.},151.,17.,14.,Grain);
+        return;
     }
-    Tube(M,Steel,4.16,8,14.,{{24.,-175.,7.},{24.,-175.,181.},{71.,-175.,181.},{71.,-175.,6.}});
-    for (int J=0;J<5;++J) Tube(M,Zinc,2.12,7,0.,{{24.,-175.,25.+26.*J},{71.,-175.,25.+26.*J}});
+    for (int J=0;J<3;++J) for (double X:{64.,334.})
+    {
+        const double Y=-681.-195.*J;
+        Tube(M,Grain,9.16,10,0.,{{X,Y,-31.},{X,Y,162.}});
+        Tube(M,Trim,9.44,12,0.,{{X,Y,127.},{X,Y,139.}});
+        Tube(M,Ochre,9.55,12,0.,{{X,Y,161.},{X,Y,164.}});
+    }
+    Tube(M,Steel,4.16,10,14.,{{96.,-655.,7.},{96.,-655.,181.},{143.,-655.,181.},{143.,-655.,6.}});
+    for (int J=0;J<5;++J) Tube(M,Zinc,2.12,9,0.,{{96.,-655.,25.+26.*J},{143.,-655.,25.+26.*J}});
 }
 inline void FoilWing(Mesh& M)
 {
@@ -438,7 +460,7 @@ inline Mesh Piece(const Take& V,int I)
     case Attitude:Meter(M);break;
     case River:Water(M);break;
     case Banks:Shore(M,V.Mechanic);break;
-    case Pier:Landing(M);break;
+    case Pier:case NearDeck:case FarDeck:Landing(M,I);break;
     case Wing:FoilWing(M);break;
     case RadioLamp:Disk(M,{},.98,.59,Ice,6);break;
     case Plume:SplashCloud(M);break;

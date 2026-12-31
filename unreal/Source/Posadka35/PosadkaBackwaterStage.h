@@ -156,7 +156,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
             // решением локтя переносим запястье по дуге вокруг пальца.
             using namespace PosadkaReunion::Gesture;
             const Vec Wrist{-.1803f,.838f,-.005f};
-            const float S=std::sin(.59f*K),C=std::cos(.59f*K);
+            const float S=std::sin(2.08f*K),C=std::cos(2.08f*K);
             const auto Twist=[&](Vec Q){return Vec{C*Q.X+S*Q.Z,Q.Y,C*Q.Z-S*Q.X};};
             const auto D=Get(Bones,11).Point(Wrist)+Goal*(-1);
             PosadkaBenchHand::Hand(false,Bones,1.f,Goal+Twist(D)+D*(-1),LocalTime(V),0.f,0.f);

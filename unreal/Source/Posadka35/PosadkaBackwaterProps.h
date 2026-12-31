@@ -10,7 +10,7 @@ namespace PosadkaBackwater
 {
 using Site=PosadkaFirst::Point;
 enum Prop { Cabin,Seat,PanelBox,Wheel,Harness,Clasp,Attitude,Warning,
-            River,Banks,Pier,Plume,Streaks,Wing,RadioLamp,Sky,Headlights,Total };
+            River,Banks,Pier,Plume,Streaks,Wing,RadioLamp,Sky,Headlights,NearDeck,FarDeck,Total };
 inline float LocalTime(const Take& V){return float(std::clamp(V.T-Seconds*V.Part(),0.,Seconds));}
 inline double SeaTime(const Take& V)
 {
@@ -52,9 +52,19 @@ inline double BeltAngle(const Take& V)
 {
     return Punch(V)*(V.Pick==1 ? -6.:-21.);
 }
+// Две части настила уходят под крыло последовательно. Соседнюю секцию
+// кромка задевает на 152 см пути позже, после первого треска в 120 мс.
+inline constexpr double Edge=-617.,Top=142.,Speed=1770.;
+inline double Split(double T,int I)
+{
+    const double D=T-.12-(I==FarDeck ? 152./Speed:0.);
+    return D<=0. ? 0.:1.-std::exp(-8.*D);
+}
 inline double Pitch(const Take& V,int I)
 {
     if (I==Attitude || I==Banks || I==Headlights || I==Sky || I==River || I==Pier) return Apparent(V);
+    if (I==NearDeck || I==FarDeck)
+        return Apparent(V)-(I==NearDeck ? 26.:18.)*Split(SeaTime(V),I);
     if (I==Wheel) return -.94*V.Roll-3.6*Punch(V);
     if (I==Harness) return BeltAngle(V);
     if (I==Wing) return 2.91*Punch(V)-2.4*PosadkaFace::Ramp(float(SeaTime(V)),.12f,.43f);
@@ -62,7 +72,8 @@ inline double Pitch(const Take& V,int I)
 }
 inline double Turn(const Take&,int I)
 {
-    return I==Wheel || I==Attitude || I==Banks || I==Headlights || I==Sky || I==River || I==Pier ? 90.:0.;
+    return I==Wheel || I==Attitude || I==Banks || I==Headlights || I==Sky || I==River ||
+           I==Pier || I==NearDeck || I==FarDeck ? 90.:0.;
 }
 inline Site Place(const Take& V,int I)
 {
@@ -74,16 +85,22 @@ inline Site Place(const Take& V,int I)
     case Clasp:return {25.3,2.1,75.4-1.07*Press(V)};
     case Warning:return {26.,-4.,75.7};
     case Attitude:return {60.9,0.,92.};
-    case Banks:case Headlights:case Sky:case River:case Pier:
+    case Banks:case Headlights:case Sky:case River:case Pier:case NearDeck:case FarDeck:
     {
         // Перед касанием декорации проходят под бортом. По воде скорость
         // гасится сопротивлением, остаётся медленная качка у причала.
-        const double Run=T<.64 ? (.12-T)*1770.:-920.4-1460.*(1.-std::exp(-1.21*(T-.64)));
+        const double Run=T<.64 ? (.12-T)*Speed:-920.4-1460.*(1.-std::exp(-1.21*(T-.64)));
         const double A=Apparent(V)*.017453292519943295;
         // Вода движется без смены фазы на стыке выравнивания и снижения.
         // Время свободного управления сохраняется в смещении каждого гребня.
         const double Before=V.Clock-std::max(0.,T+3.85);
-        const double WaterX=Run-1770.*Before;
+        const double WaterX=Run-Speed*Before;
+        if (I==NearDeck || I==FarDeck)
+        {
+            const double U=Split(T,I),Z=Top-Height(V)-U*U*47.;
+            return {Run+U*U*(I==NearDeck ? 22.:47.),
+                    Edge*std::cos(A)-Z*std::sin(A),Edge*std::sin(A)+Z*std::cos(A)};
+        }
         const double ShoreRun=V.Now<Phase::Final ? 912.-835.*std::min(1.,V.Clock/10.4):77.+.13*(Run-7026.9);
         const double L=I==Pier ? Run:I==River ? std::remainder(WaterX,1800.):ShoreRun;
         return {L,Height(V)*std::sin(A),-Height(V)*std::cos(A)};
@@ -110,7 +127,7 @@ inline bool Visible(const Take& V,int I)
     if (I==Warning) return V.Window() && !V.Braced;
     if (I==Plume) return D>=.64 && D<2.37;
     if (I==Streaks) return D>=.95;
-    if (I==Pier) return D> -3.85;
+    if (I==Pier || I==NearDeck || I==FarDeck) return D> -3.85;
     if (I==RadioLamp) return V.Audible() && V.Say().Actor==Voice::Tsarev;
     return I>=0 && I<Total;
 }

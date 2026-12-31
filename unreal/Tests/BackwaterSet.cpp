@@ -217,7 +217,7 @@ int main(int argc,char** argv)
     namespace X=PosadkaBackwater;
     if (argc==3) RigChecks(StarletReview::Cast(argv[1],argv[2]));
     std::size_t Bytes=0;
-    constexpr const char* Names[]={"cabin","seat","panel","wheel","harness","clasp","horizon","lamp","river","banks","pier","spray","drops","wing","radio","sky","headlights"};
+    constexpr const char* Names[]={"cabin","seat","panel","wheel","harness","clasp","horizon","lamp","river","banks","pier","spray","drops","wing","radio","sky","headlights","near_deck","far_deck"};
     static_assert(std::size(Names)==X::Total);
     std::fputs("mesh,vertices,triangles,bytes,min_x,max_x,min_y,max_y,min_z,max_z,roughness,metallic\n",stderr);
     for (int I=0;I<X::Total;++I)
