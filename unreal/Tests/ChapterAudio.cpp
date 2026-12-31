@@ -34,6 +34,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "ConvoyDub.h"
 #include "PosadkaConvoy.h"
+#include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaStudioLines.h"
 #include "PosadkaWindowLines.h"
@@ -145,7 +146,19 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
-    struct {PosadkaOpenAir::Take Concert;PosadkaContract::Take Contract;PosadkaWindow::Take Window;PosadkaStudio::Take Studio;} Motel;
+    PosadkaSiding::Take Siding;
+    struct
+    {
+        PosadkaDuet::Take Showcase;
+        PosadkaMothersYard::Take Visit;
+        PosadkaWall::Take Dub;
+        PosadkaLatch::Take Knock;
+        PosadkaSpare::Take Change;
+        PosadkaOpenAir::Take Concert;
+        PosadkaContract::Take Contract;
+        PosadkaWindow::Take Window;
+        PosadkaStudio::Take Studio;
+    } Motel;
     TWeakObjectPtr<UAudioComponent> StudioNotice;
     TWeakObjectPtr<UAudioComponent> WindowNotice;
     void StudioSound();
@@ -290,6 +303,10 @@ struct APosadkaMode
     void CloseDebt();
 };
 // Проверяем неизменность сцены, пока новые дубли ещё не установлены.
+namespace PosadkaChapterSpeech
+{
+bool Read(Stereo&,const Cue&){return false;}
+}
 namespace PosadkaStudio::Dialogue
 {
 std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Master)

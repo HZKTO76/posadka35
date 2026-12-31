@@ -82,6 +82,7 @@ class SWidget;
 struct FStreamableHandle;
 struct FPosadkaShotRun;
 struct FPosadkaRescueStage;
+struct FPosadkaKeysPlayer;
 class ACameraActor;
 class UTextureRenderTarget2D;
 class APosadkaShower;
@@ -599,6 +600,9 @@ private:
     FDelegateHandle FinaleFocus;
     void FinaleAudio();
     void StopFinaleAudio();
+    TSharedPtr<FPosadkaKeysPlayer> KeysPlayer;
+    void UpdateKeysAudio();
+    void StopKeysAudio();
     bool bTakingShots=false;
     UPROPERTY(Transient) ACameraActor* ShotCamera=nullptr;
     TSharedPtr<FPosadkaShotRun> ShotRun;

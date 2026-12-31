@@ -1662,6 +1662,9 @@ void APosadkaMode::LookAround(float DeltaSeconds)
 void APosadkaMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (KeysPlayer && (bTakingShots || !Driver || !Car || !Error.IsEmpty() || bLeadPending ||
+        bMap || bGarage || Typing() || bLetterGate || DeltaSeconds<=0.f))
+        StopKeysAudio();
     if (bTakingShots)
     {
         TickShots();
@@ -1732,6 +1735,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         const bool Handled=(bChapters && TickChapters(DeltaSeconds)) ||
             (bStory && TickStory(DeltaSeconds)) ||
             ((bFreeDuo || (bStory && Variant!=PosadkaLineup::Torp)) && TickDuo());
+        if (DeltaSeconds>0.f && (bStory || Remix.Open() || KeysPlayer)) UpdateKeysAudio();
         // Передача ключей и остановка тика для диалога завершают дорожную реакцию.
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
@@ -1872,6 +1876,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     Starter={};
     StopRescue();
     StopFinaleAudio();
+    StopKeysAudio();
     GarageAudio(-1);
     if (IsValid(PassAudio)) PassAudio->Silence();
     if (IsValid(Shower)) Shower->Destroy();

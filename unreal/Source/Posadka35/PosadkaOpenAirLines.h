@@ -58,9 +58,9 @@ struct Line
 
 // При испорченном файле не приглушаем фон. Проверяем те же границы,
 // что в VoiceDelivery.py, до записи первого отсчёта в стереобуфер.
-inline bool Valid(const uint8_t* Data,size_t Bytes)
+inline bool Valid(const uint8_t* Data,size_t Bytes,int MaxMs=Limit)
 {
-    if (!Data || Bytes%2 || Bytes<48*100 || Bytes>48*Limit) return false;
+    if (!Data || MaxMs<100 || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(MaxMs)) return false;
     const std::string_view Tag(reinterpret_cast<const char*>(Data),4);
     if (Tag=="RIFF" || Tag=="OggS" || Tag=="fLaC" || Tag.substr(0,3)=="ID3") return false;
     int64_t Energy=0;
