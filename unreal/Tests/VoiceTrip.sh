@@ -7,4 +7,4 @@ read -ra opts <<< "${FLAGS:--O1}"
     -I"$w" -ISource/Posadka35 Tests/ChapterMode.cpp -o "$w/VoiceTrip"
 profile=$(mktemp -d "$w/profile.XXXXXXXX")
 "$w/VoiceTrip" "$profile" --voice-trip
-cp "$profile/voice-trip.csv" "$w/"
+cp "$profile/voice-trip.csv" "$profile/voice-playout.csv" "$w/"

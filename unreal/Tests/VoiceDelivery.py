@@ -69,6 +69,11 @@ def inspect(data, line):
     pcm = array("h", data)
     if sys.byteorder == "big":
         pcm.byteswap()
+    if line["key"] == "m60_knock":
+        # Как в ChapterSync::Knock, сохраняем паузу под оба удара без сдвига дубля.
+        first = next((i for i, sample in enumerate(pcm) if sample), None)
+        if first is None or not 900 * 24 <= first < 1000 * 24:
+            raise ValueError("m60_knock — первый ненулевой отсчёт должен быть в интервале [900, 1000) мс")
     peak = max(map(abs, pcm))
     rms = math.sqrt(sum(n*n for n in pcm) / len(pcm))
     if peak >= 32767 or rms < 180:

@@ -185,6 +185,22 @@ class TestVoices(unittest.TestCase):
             path.write_bytes(self.take[2400:50400])
             vo.main()
 
+    def test_knock_pause(self):
+        row = next(r for r in vo.schedule()["60"] if r["key"] == "m60_knock")
+        path = self.src/"m60_knock.pcm"
+        # Первый отрицательный отсчёт имеет нулевой младший байт.
+        for first in (0, 21599, 24000, 21600, 23999):
+            with self.subTest(first=first), contextlib.redirect_stdout(io.StringIO()):
+                data = bytes(2*first) + b"\x00\xff" + b"\x00\x08" * 4800
+                path.write_bytes(data)
+                if first in (21600, 23999):
+                    self.assertEqual(vo.accept("60", [row], self.src), [])
+                else:
+                    folder = self.dst / str(first)
+                    with self.assertRaisesRegex(ValueError, "m60_knock"):
+                        vo.accept("60", [row], folder, self.src)
+                    self.assertFalse((folder/path.name).exists())
+
     def test_sound(self):
         for data in (b"", self.take[:-1], bytes(len(self.take)), self.take*2,
                      self.take[:-2]+bytes([255, 127]), b"RIFF"+self.take[4:]):

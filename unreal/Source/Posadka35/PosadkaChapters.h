@@ -2,6 +2,7 @@
 // В журнале остаются только принятые решения. Производные факты вычисляем заново.
 #pragma once
 #include "PosadkaChapterEnding.h"
+#include "PosadkaLifebuoy.h"
 #include <array>
 #include <bit>
 #include <cmath>
@@ -338,7 +339,7 @@ struct Reading
         case 75:
             if (RopeAtPier()) return {"Тянуть лодку за борт",TowStrap==1 ?
                 "Взять у механика трос БПАН":"Достать трос из-под причала"};
-            return {};
+            return {"Тянуть лодку за борт"};
         case 76: return {"Отдать запись семье","Включить без разрешения",
             FamilyTake() ? "Вместе с семьёй собрать трек из пробного дубля":
             LastCall ? "Передать отцу последние слова наедине. Оставить минуту тишины":nullptr};
@@ -945,6 +946,9 @@ struct Rehearsal
     double Elapsed=-1.;
     // Время прослушивания копии в читке. Не сохраняется и не запускает QTE.
     double Tape=-1.;
+    // В журнал по-прежнему попадает только решение о лодке.
+    PosadkaLifebuoy::Cast Ring;
+    bool NeedsRing() const {return Book.Page==75 && Book.Choice[74]==2 && !Ring.Caught();}
     bool Running() const { return Elapsed>=0.; }
     // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.
     double CueStart() const
@@ -953,18 +957,25 @@ struct Rehearsal
         return Book.Page==74 && Book.Choice[73]==2 ? .45:.65;
     }
     bool Window() const { return OnCue(Elapsed,CueStart()); }
-    void Close() { Open=false; Elapsed=-1.; }
+    void Close() { Open=false; Elapsed=-1.; Ring={}; }
     bool Step(double Dt,bool Safe,bool Toggle,bool Undo,bool Enter,bool Hit,int Pick,bool AtSpot,bool RightHero)
     {
         if (!Safe) { Close(); return false; }
-        if (Toggle) { if (Open) Close(); else Open=true; return false; }
+        if (Toggle) { if (Open) Close(); else {Open=true;Ring={};} return false; }
         if (!Open) return false;
         if (Undo)
         {
             if (Running()) { Elapsed=-1.; return false; }
+            Ring={};
             return Book.Undo();
         }
-        if (Book.Finished() || !RightHero) { Elapsed=-1.; return false; }
+        if (Book.Finished() || !RightHero) { Elapsed=-1.; Ring={}; return false; }
+        if (NeedsRing())
+        {
+            Ring.Advance(Dt,Hit && !Enter && !Pick,Book.First(72));
+            return false;
+        }
+        if (Book.Page==75 && (Hit || (Enter && Pick))) return false;
         if (Book.BeatTest())
         {
             if (!Running())
@@ -982,7 +993,9 @@ struct Rehearsal
             Elapsed=-1.;
         }
         else if (Book.OptionsNow().Count()==1) Pick=Enter ? 1:0;
-        return Book.Record(Pick,AtSpot);
+        if (!Book.Record(Pick,AtSpot)) return false;
+        Ring={};
+        return true;
     }
 };
 }

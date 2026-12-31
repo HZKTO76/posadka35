@@ -24,7 +24,11 @@ bool APosadkaMode::TickCylinder(float Dt)
     const bool AtHotel=X::Gap(At)<=X::Radius,Park=CanPassKey();
     const bool Busy=V.Running() || CylinderOwn;
     const bool Locked=Busy || V.Desk;
-    if (V.Left>0. && std::isfinite(Dt) && Dt>0.) V.Left=std::max(0.,V.Left-Dt);
+    if (V.Left>0. && std::isfinite(Dt) && Dt>0.)
+    {
+        const float Step=V.Playing==Event::Song ? VoiceTail.Step(.001*X::DurationMs-V.Left,Dt):Dt;
+        V.Left=std::max(0.,V.Left-Step);
+    }
     if (Hit(EKeys::R) || Hit(EKeys::PageDown) || P.Z<-3000.)
     {
         if (CylinderOwn && Pursuit.Stars && P.Z>=-3000.)

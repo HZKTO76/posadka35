@@ -39,6 +39,7 @@ bool ReadChapters(std::string& Out)
 
 void APosadkaMode::BeginChapters()
 {
+    Chapters.Ring={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
         !ApronOrder.Load(ChapterDisk,Chapters.Book,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
@@ -57,10 +58,10 @@ void APosadkaMode::BeginChapters()
         Story.Lead=FundOrder.Trip ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==58)
         Story.Lead=EscapeOrder.Swapped ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
-    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 ||
+    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 || Chapters.Book.Page==75 ||
              (Chapters.Book.Page==68 && LeftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Tsarev;
-    else if (Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
+    else if (Chapters.Book.Page==74 || Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
              (Chapters.Book.Page==66 && ScoreOrder.Active()) || (Chapters.Book.Page==67 && MeetOrder.Active()) ||
              (Chapters.Book.Page==69 && AirliftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Utyug;
@@ -136,6 +137,10 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
+    // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
+    if (Motel.Active() && Page==Motel.Number && Page>=49 && Page<=63)
+        Dt=VoiceTail.Step(Motel.T,Dt);
     if (Motel.Apron.Active() || (Page==73 && !Chapters.Open))
     {
         if (TickApron(Dt)) return true;
@@ -471,9 +476,11 @@ bool APosadkaMode::TickChapters(float Dt)
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
         Chapters.Elapsed=-1.;
+        Chapters.Ring={};
         return false;
     }
-    const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+    const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
+    const int Pick=MixedBoat ? -1:Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     const double D=ChapterDistance();
     const int Before=Chapters.Book.Page;
     if (Before==7 && Gate.Missed && Pick==3 && Chapters.Open && Safe &&

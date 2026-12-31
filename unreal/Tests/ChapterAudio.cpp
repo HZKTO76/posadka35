@@ -1,5 +1,6 @@
 // Жизненный цикл звука в настоящих методах главы. AudioComponent и очередь заменены.
 #include "PosadkaCafe.h"
+#include "PosadkaPlayout.h"
 #include "PosadkaDebt.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -171,6 +172,7 @@ struct UGameplayStatics
 };
 struct APosadkaMode
 {
+    PosadkaPlayout::Tail VoiceTail;
     TWeakObjectPtr<UAudioComponent> FairNotice;
     PosadkaSiding::Take Siding;
     struct
