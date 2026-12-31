@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaChapterSound.h"
+#include "PosadkaChapterSpeech.h"
 #include "PosadkaRowSound.h"
 #include "PosadkaRiverSound.h"
 #include "PosadkaBeatSound.h"
@@ -367,7 +368,8 @@ void APosadkaMode::StopConvoySound()
 void APosadkaMode::SidingSound(PosadkaSiding::Foley::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,SidingNotice,PosadkaSiding::Foley::Sound(Cue),0.,true);
+    const auto Track=PosadkaChapterSpeech::Play(PosadkaSiding::Foley::Sound(Cue),Siding);
+    PlayChapterSignal(this,SidingNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopSidingSound()
@@ -379,7 +381,8 @@ void APosadkaMode::StopSidingSound()
 void APosadkaMode::SpareSound(PosadkaSpare::Foley::Event Cue,bool Jammed)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,SpareNotice,PosadkaSpare::Foley::Sound(Cue,Jammed),0.,true);
+    const auto Track=PosadkaChapterSpeech::Play(PosadkaSpare::Foley::Sound(Cue,Jammed),Motel.Change);
+    PlayChapterSignal(this,SpareNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopSpareSound()
@@ -391,7 +394,8 @@ void APosadkaMode::StopSpareSound()
 void APosadkaMode::LatchSound(PosadkaLatch::Foley::Event Cue,bool Neighbour)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,LatchNotice,PosadkaLatch::Foley::Sound(Cue,Neighbour),0.,true);
+    const auto Track=PosadkaChapterSpeech::Play(PosadkaLatch::Foley::Sound(Cue,Neighbour),Motel.Knock);
+    PlayChapterSignal(this,LatchNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopLatchSound()
@@ -403,7 +407,8 @@ void APosadkaMode::StopLatchSound()
 void APosadkaMode::WallSound(PosadkaWall::Foley::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,WallNotice,PosadkaWall::Foley::Sound(Cue),0.,true);
+    const auto Track=PosadkaChapterSpeech::Wall(PosadkaWall::Foley::Sound(Cue),Motel.Dub,Cue);
+    PlayChapterSignal(this,WallNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopWallSound()
@@ -415,7 +420,8 @@ void APosadkaMode::StopWallSound()
 void APosadkaMode::LetterSound(PosadkaMothersYard::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,LetterNotice,PosadkaMothersYard::Foley::Sound(Cue),0.,true);
+    const auto Track=PosadkaChapterSpeech::Play(PosadkaMothersYard::Foley::Sound(Cue),Motel.Visit);
+    PlayChapterSignal(this,LetterNotice,Track,0.,true);
 }
 void APosadkaMode::StopLetterSound()
 {
@@ -427,7 +433,8 @@ void APosadkaMode::DuetSound(PosadkaDuet::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     if (Cue==PosadkaDuet::Event::Remix || Cue==PosadkaDuet::Event::Read) LoadStoryMaster();
-    PlayChapterSignal(this,DuetNotice,PosadkaDuet::Foley::Sound(Cue,&StoryMaster),0.,true);
+    const auto Track=PosadkaChapterSpeech::Play(PosadkaDuet::Foley::Sound(Cue,&StoryMaster),Motel.Showcase);
+    PlayChapterSignal(this,DuetNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopDuetSound()
