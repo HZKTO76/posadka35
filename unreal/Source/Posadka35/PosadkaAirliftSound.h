@@ -73,9 +73,9 @@ inline void Board(Pcm& Out)
     // Рука тянет знакомую дверь Читырки. В звуке №12 защёлка через 140 мс.
     static const PosadkaEncore::Detail::Sounds Parts;
     Rustle(Out,3081,814,.79,.59);
-    Place(Out,4180,350,.91,[](int I){return 1.32*Parts.Door[I];});
+    PosadkaCafe::WindowSound::Place(Out,4180,350,.91,[](int I){return 1.32*Parts.Door[I];});
     // Лента идёт через плечо к тоннелю. У замка слышен возврат язычка.
-    Place(Out,5590,870,.61,[Wheel=0.,Weave=Air{}](int I) mutable
+    PosadkaCafe::WindowSound::Place(Out,5590,870,.61,[Wheel=0.,Weave=Air{}](int I) mutable
     {
         const double Speed=Soft(I,295*Ms)*Soft(870*Ms-I,474*Ms);
         Wheel+=Tau*(111.+583.*Speed)/Rate;
@@ -94,7 +94,7 @@ inline void Road(Pcm& Out,bool Cup)
         Tap(Out,885,.68,.32,1687.,true);
         Tap(Out,1073,.71,.26,1883.,true);
     }
-    Place(Out,2400,750,.27,[Static=Air{},Crackle=Air{}](int I) mutable
+    PosadkaCafe::WindowSound::Place(Out,2400,750,.27,[Static=Air{},Crackle=Air{}](int I) mutable
     {
         const double Press=Soft(133*Ms-I,80*Ms)+Soft(I-593*Ms,51*Ms);
         const double Contact=std::abs(Crackle.Band(Noise(I+15331),.00037,.003));
@@ -132,7 +132,7 @@ inline void PaperCue(Pcm& Out,bool Copy)
             Strike(Hit,5*Ms,1401.,.007,1770.);
             return Hit;
         }();
-        Place(Out,StampMs,164,-.17,[](int I){return Seal[I];});
+        PosadkaCafe::WindowSound::Place(Out,StampMs,164,-.17,[](int I){return Seal[I];});
         Tap(Out,StampMs+157,-.17,.32,861.,true);
         Letter(Out,1100,410,-.56,.93);
         Letter(Out,1320,490,.61,.81);
