@@ -78,7 +78,15 @@ void HeirRuns(const fs::path& Root)
                 M.Walker.At.X-=156.;Key(K::E);M.Walker.At.X+=156.;
                 M.Pursuit.Stars=2;Key(K::E);M.Pursuit.Stars=0;
                 M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
-                Key(K::E,K::Tab);Key(K::E,K::One);assert(!V.Active() && Read()==Disk);
+                // Возврат false передал бы Tab следующему обработчику TickDuo.
+                M.User.Key=K::E;
+                for (K Chord:{K::Tab,K::One,K::R})
+                {
+                    M.User.Chord=Chord;
+                    assert(M.TickChapters(1.f/Hz));
+                    assert(!V.Active() && M.ChapterRole() && Read()==Disk);
+                }
+                M.User.Key=M.User.Chord=K::None;
                 M.Stage=false;Key(K::E);M.Stage=true;
                 assert(M.bHeirMissing && !V.Active() && M.HeirCues.empty());
                 Key(K::E);assert(V.Now==P::Entry && !M.bHeirMissing && V.Copy==Copy);

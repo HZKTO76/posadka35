@@ -47,10 +47,12 @@ bool APosadkaMode::TickHeir(float Dt)
     }
     if (!V.Active())
     {
-        if (!E || Replay || Tab || Keys || !CanEnterStarlet()) return false;
+        if (!E || !CanEnterStarlet()) return false;
         const auto At=Car->GetActorLocation(),FootAt=Walker->GetActorLocation();
         if (!(PosadkaHeir::Distance(.01*At.X,.01*At.Y)<=Radius && AtBank(.01*FootAt.X,.01*FootAt.Y)))
             return false;
+        // Не отдаём Tab обработчику смены героя вместе с попыткой начать разговор.
+        if (Replay || Tab || Keys) return true;
         Motel={};Motel.Number=65;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,O);
         bHeirMissing=!StartStarlet();
