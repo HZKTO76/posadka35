@@ -327,7 +327,8 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bChapters && Mode->Motel.Active())
     {
-        if (Mode->Motel.Proof.Active()) ProofDirection(*Mode,0,W,H);
+        if (Mode->Motel.Showcase.Active()) DuetDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Proof.Active()) ProofDirection(*Mode,0,W,H);
         else if (Mode->Motel.Appraisal.Active()) AppraisalDirection(*Mode,0,W,H);
         else if (Mode->Motel.Market.Active()) MarketDirection(*Mode,0,W,H);
         else if (Mode->Motel.Warm.Active()) WarmDirection(*Mode,0,W,H);
@@ -476,6 +477,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==41) DuetDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==40) ProofDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==39) AppraisalDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==38) MarketDirection(*Mode,Top,W,H);
@@ -503,7 +505,13 @@ void APosadkaHud::DrawHUD()
             {
                 const bool Warn=!Mode->ChapterWarning.IsEmpty();
                 Box(26,Top,386,Warn ? 69.f:38.f,Panel);
-                Label(TEXT("На двоих    ·    I в стоящей Читырке"),46,Top+19,16,White,345);
+                if (Mode->Chapters.Book.Page==42)
+                    Label(Mode->Walker ? TEXT("F    Садись в Читырку") :
+                        Mode->Variant!=PosadkaLineup::Torp ? TEXT("В гараже выбери Читырку") :
+                        !Mode->CanPassKey() ? TEXT("Останови Читырку") :
+                        !Mode->ChapterRole() ? TEXT("Tab    Передай руль Утюгу") :
+                        TEXT("I    Журнал Утюга    ·    Мам, это я"),46,Top+19,16,White,345);
+                else Label(TEXT("На двоих    ·    I в стоящей Читырке"),46,Top+19,16,White,345);
                 if (Warn) Label(Mode->ChapterWarning,46,Top+49,16,Amber,345);
             }
         }
@@ -714,7 +722,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -737,6 +745,11 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         {
             const auto P=Mode.Fair.Target();
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
+        }
+        else if (N==41)
+        {
+            const auto P=PosadkaDuet::Road::DK;
+            Stop({P.X,P.Y,0.},TEXT("ДК · Без авторских"),false);
         }
         else if (N==40)
         {
