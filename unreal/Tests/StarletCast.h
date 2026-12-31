@@ -105,7 +105,7 @@ struct Cast
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
         for (float F:B) assert(std::isfinite(F));
-        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
+        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false);
     }
 };
@@ -120,6 +120,12 @@ inline void Frame(const S::Night& N)
         const auto P=S::Position(N,I);
         std::printf(",%d,%.6f,%.6f,%.6f,%.6f,%.6f",int(S::Visible(N,I)),P.P.X,P.P.Y,P.P.Z,P.Yaw,P.Pitch);
     }
+    if (N.Number==45)
+        for (int J=0;J<PosadkaSpare::CarParts;++J)
+        {
+            const auto P=PosadkaSpare::Car(J);
+            std::printf(",1,%f,%f,%f,%f,0",P.X,P.Y,P.Z,P.Yaw);
+        }
     if (N.Number==36)
         for (int J=0;J<PosadkaSpot::PartCount;++J)
         {

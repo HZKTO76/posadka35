@@ -46,6 +46,8 @@ private:
     void DelightsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StepsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ProofDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void SidingDirection(const APosadkaMode& Mode,float Top);
+    void SpareDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void LatchDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void WallDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void LetterDirection(const APosadkaMode& Mode,float Top,float W,float H);
