@@ -49,6 +49,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool RadioMark=false; // №71. Царёв сам поймал двойной стук и запомнил канал.
     bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
     int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
     bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
@@ -741,6 +742,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=71) RadioMark=false;
         if (Page<=70) ShowNotice=0;
         if (Page<=69) FlightStub=false;
         if (Page<=64) CinemaCopy=0;
@@ -803,7 +805,8 @@ struct Reading
                 I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
                 I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:
                 I==69 && FlightStub ? 'j'-1:
-                I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:'0';
+                I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:
+                I==71 && RadioMark ? 'p'-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -871,8 +874,10 @@ struct Reading
             const bool Flight=R.Page==69 && (Ch=='j' || Ch=='k');
             // l/m и n/o не удлиняют старый слот, 1/2 без канала остаются валидными.
             const bool Notice=R.Page==70 && Ch>='l' && Ch<='o';
-            const int Pick=Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Tuned=R.Page==71 && (Ch=='p' || Ch=='q');
+            const int Pick=Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Tuned) R.RadioMark=true;
             if (Flight) R.FlightStub=true;
             if (Notice) R.ShowNotice=Ch<'n' ? 1:2;
             if (Film) R.CinemaCopy=Ch-'f';
@@ -913,6 +918,7 @@ struct Rehearsal
     double CueStart() const
     {
         if (Book.Page==72 && Book.FlightStub) return .35;
+        if (Book.Page==72 && Book.RadioMark) return .50;
         return Book.Page==74 && Book.Choice[73]==2 ? .45:.65;
     }
     bool Window() const { return Elapsed>=CueStart()-1.e-6 && Elapsed<1.45-1.e-6; }
