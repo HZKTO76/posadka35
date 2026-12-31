@@ -1,0 +1,4 @@
+hz,attempts,sites,rays,failures_checked
+30,900,3,273,7
+60,1800,3,273,7
+120,3600,3,273,7

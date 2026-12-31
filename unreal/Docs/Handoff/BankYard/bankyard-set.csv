@@ -1,0 +1,3 @@
+source,rays,vertices,triangles,bytes,error_cm,plate_max_cm,post_min_cm,sign_top_cm
+slope,91,25427,42504,1425420,0.0000,2.2201,307.500,147.638
+P35M,91,25427,42504,1425420,0.3341,2.2542,307.500,147.721

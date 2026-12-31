@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !AdvanceOrder.Load(ChapterDisk,Chapters.Book,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !YardOrder.Load(ChapterDisk,Chapters.Book,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -67,7 +67,7 @@ void APosadkaMode::SaveChapters()
     const auto Keys=SpareOrder.Save(Chapters.Book,Yard);
     const auto Tour=ConcertOrder.Save(Chapters.Book,ConvoyOrder.Save(Chapters.Book,SidingOrder.Save(Chapters.Book,Keys)));
     const auto Desk=StudioOrder.Save(Chapters.Book,WindowOrder.Save(Chapters.Book,ContractOrder.Save(Chapters.Book,Tour)));
-    const auto State=AdvanceOrder.Save(Chapters.Book,Desk);
+    const auto State=YardOrder.Save(Chapters.Book,AdvanceOrder.Save(Chapters.Book,Desk));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -105,6 +105,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Page==53 && !Chapters.Open)
+    {
+        if (TickBankYard(Dt)) return true;
+        if (YardOrder.Active()) return false;
+    }
     if (Motel.Fund.Active() || (Page==52 && !Chapters.Open))
     {
         if (TickAdvance(Dt)) return true;
@@ -406,6 +411,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==53 || Chapters.Book.Page==53) {YardOrder={};BankYard={};StopBankYardSound();ClearBankYard();}
         if (Before==52 || Chapters.Book.Page==52) {AdvanceOrder={};bAdvanceMissing=false;StopAdvanceSound();}
         if (Before==51 || Chapters.Book.Page==51) {StudioOrder={};bStudioMissing=false;StopStudioSound();}
         if (Before==50 || Chapters.Book.Page==50) {WindowOrder={};bWindowMissing=false;StopWindowSound();}

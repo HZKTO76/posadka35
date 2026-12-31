@@ -36,6 +36,7 @@
 #include "PosadkaConvoy.h"
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaBankYardLines.h"
 #include "PosadkaAdvanceLines.h"
 #include "PosadkaStudioLines.h"
 #include "PosadkaWindowLines.h"
@@ -161,6 +162,9 @@ struct APosadkaMode
         PosadkaAdvance::Take Fund;
         PosadkaStudio::Take Studio;
     } Motel;
+    TWeakObjectPtr<UAudioComponent> BankYardNotice;
+    void BankYardSound(PosadkaBankYard::Event);
+    void StopBankYardSound();
     TWeakObjectPtr<UAudioComponent> AdvanceNotice;
     TWeakObjectPtr<UAudioComponent> StudioNotice;
     TWeakObjectPtr<UAudioComponent> WindowNotice;
@@ -311,6 +315,10 @@ struct APosadkaMode
 namespace PosadkaChapterSpeech
 {
 bool Read(Stereo&,const Cue&){return false;}
+}
+namespace PosadkaBankYard::Dialogue
+{
+std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
 }
 namespace PosadkaAdvance::Dialogue
 {
