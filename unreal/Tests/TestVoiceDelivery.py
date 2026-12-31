@@ -140,6 +140,23 @@ class TestVoices(unittest.TestCase):
                     vo.main()
             self.assertEqual(json.loads(out.getvalue()), groups[part][1:])
 
+    def test_same_pcm_across_roles(self):
+        # У двух ролей разные имена файлов, перепутан сам звук.
+        sections = vo.schedule()
+        lines = {"50": [next(r for r in sections["50"] if r["speaker"] == "Vika")],
+                 "51": [next(r for r in sections["51"] if r["speaker"] == "Victoria")]}
+        for part, (row,) in lines.items():
+            (self.src/part).mkdir()
+            (self.src/part/(row["key"]+".pcm")).write_bytes(self.take[:48000])
+        args = ["check", "--voices", str(self.src), "--through", "63", "--require-all"]
+        with patch.object(vo, "schedule", return_value=lines), patch.object(sys, "argv", args), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, "Совпадают записи .*Vika.*Victoria"):
+                vo.main()
+            path = self.src/"51"/(lines["51"][0]["key"]+".pcm")
+            path.write_bytes(self.take[2400:50400])
+            vo.main()
+
     def test_sound(self):
         for data in (b"", self.take[:-1], bytes(len(self.take)), self.take*2,
                      self.take[:-2]+bytes([255, 127]), b"RIFF"+self.take[4:]):

@@ -1,6 +1,7 @@
 """Приёмка реплик из ElevenLabs. Из unreal/ — python3 -B Tests/VoiceDelivery.py --help"""
 import argparse
 import contextlib
+import hashlib
 import json
 from array import array
 from collections import Counter
@@ -79,7 +80,7 @@ def decode(path, line):
         "-ar", "24000", "-f", "s16le", "-"])
 
 
-def accept(part, group, folder, source=None):
+def accept(part, group, folder, source=None, *, checked=None):
     expected = {r["key"]: r for r in group}
     if source:
         for entry in sorted(source.iterdir()):
@@ -110,7 +111,16 @@ def accept(part, group, folder, source=None):
         if not path.exists():
             missing.append(key)
             continue
-        duration, peak, rms = inspect(decode(path, row), row)
+        data = decode(path, row)
+        duration, peak, rms = inspect(data, row)
+        if checked is not None:
+            # Один и тот же дубль в нескольких сценах всегда ссылается
+            # на прежний ключ. Листы допускают только самостоятельные записи.
+            digest = hashlib.sha256(data).digest()
+            item = f"{part}/{key} ({row['speaker']})"
+            prior = checked.setdefault(digest, item)
+            if prior != item:
+                raise ValueError(f"Совпадают записи {prior} и {item}")
         print(f"{key},{row['speaker']},{duration:.2f},{peak:.2f},{rms:.2f}")
     return missing
 
@@ -139,10 +149,11 @@ def main():
         sections = {part: group for part, group in sections.items()
                     if part == "Keys" or int(part) <= int(args.through)}
     missing = []
+    checked = {} if args.require_all else None
     with contextlib.redirect_stdout(None if args.pending else sys.stdout):
         print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")
         for part, group in sections.items():
-            missing.extend(accept(part, group, args.voices/part, args.source))
+            missing.extend(accept(part, group, args.voices/part, args.source, checked=checked))
     rows = list(chain.from_iterable(sections.values()))
     if args.pending:
         keys = set(missing)
