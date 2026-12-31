@@ -11,7 +11,7 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
-enum class Aside { None,StationClock,WetShoes };
+enum class Aside { None,StationClock,WetShoes,ClubBass };
 
 struct Moment
 {
@@ -44,6 +44,7 @@ struct Situation
     bool ByCar=false;
     double Gap=0.;
     Place Near=Place::Street;
+    bool FreeCity=false;
 };
 
 struct Activity
@@ -246,7 +247,11 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
-    bool StationHeard=false,RainHeard=false;
+    bool StationHeard=false,RainHeard=false,ClubHeard=false;
+    bool AtClub(const Situation& S) const
+    {
+        return !ClubHeard && S.FreeCity && S.Near==Place::Club && S.ByCar;
+    }
     // Парные реплики только на встрече. Смена погоды и положение машины
     // проверяются заново в момент Tab. Одиночный жест не расходует реплику.
     void LocalExchange(const Situation& S)
@@ -265,6 +270,15 @@ class Life
             Scene.Answer="Норма-а-ально. У меня в кедах Кубена.";
             Scene.Detail=Aside::WetShoes;
             RainHeard=true;
+        }
+        else if (Scene.Beat==4 && AtClub(S))
+        {
+            // Царёв отбивает такт у Читырки. История о басе и замке
+            // багажника не меняет состояние машины. Один раз за сессию.
+            Scene.Opening="Бас на двойке, а багажник сам открылся.";
+            Scene.Answer="Как тебе такое, Илон Маск?";
+            Scene.Detail=Aside::ClubBass;
+            ClubHeard=true;
         }
     }
 public:
@@ -336,6 +350,8 @@ public:
         // Даже если напарник шёл следом и не успел начать занятие сам.
         if (!RainHeard && !S.Utug && S.Near==Place::Garage && S.Rain && S.Clear && S.Gap<=500.)
             Pool[Count++]=5;
+        else if (!S.Utug && S.Clear && S.Gap<=500. && AtClub(S))
+            Pool[Count++]=4;
         int N=0;
         for (int I=0;I<Count;++I) if (Pool[I]!=Previous) Pool[N++]=Pool[I];
         Previous=Pool[Draw%unsigned(N)];

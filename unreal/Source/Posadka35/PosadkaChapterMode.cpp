@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !EscapeOrder.Load(ChapterDisk,Chapters.Book,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !FundOrder.Load(ChapterDisk,Chapters.Book,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -49,6 +49,8 @@ void APosadkaMode::BeginChapters()
     else if (Chapters.Book.Page==55)
         Story.Lead=PosadkaCourtesy::Partner(CourtesyOrder.Resume) ?
             PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
+    else if (Chapters.Book.Page==59)
+        Story.Lead=FundOrder.Trip ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==58)
         Story.Lead=EscapeOrder.Swapped ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==57)
@@ -80,7 +82,8 @@ void APosadkaMode::SaveChapters()
     const auto Desk=StudioOrder.Save(Chapters.Book,WindowOrder.Save(Chapters.Book,ContractOrder.Save(Chapters.Book,Tour)));
     const auto Street=YardOrder.Save(Chapters.Book,AdvanceOrder.Save(Chapters.Book,Desk));
     const auto Bank=CourtesyOrder.Save(Chapters.Book,BusStopOrder.Save(Chapters.Book,Street));
-    const auto State=EscapeOrder.Save(Chapters.Book,EightOrder.Save(Chapters.Book,BraceOrder.Save(Chapters.Book,Bank)));
+    const auto ChaseExit=EscapeOrder.Save(Chapters.Book,EightOrder.Save(Chapters.Book,BraceOrder.Save(Chapters.Book,Bank)));
+    const auto State=FundOrder.Save(Chapters.Book,ChaseExit);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -118,6 +121,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Pool.Active() || (Page==59 && !Chapters.Open))
+    {
+        if (TickFund(Dt)) return true;
+        if (FundOrder.Active()) return false;
+    }
     if (Page==58 && !Chapters.Open)
     {
         if (TickEscape(Dt)) return true;
@@ -449,6 +457,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==59 || Chapters.Book.Page==59) {FundOrder={};FundSignal={};bFundMissing=false;StopFundSound();}
         if (Before==58 || Chapters.Book.Page==58) {EscapeOrder={};EscapeRun={};StopEscapeSound();}
         if (Before==57 || Chapters.Book.Page==57) {EightOrder={};bEightMissing=false;StopEightSound();}
         if (Before==56 || Chapters.Book.Page==56) {BraceOrder={};bBraceMissing=false;StopBraceSound();}

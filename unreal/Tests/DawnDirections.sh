@@ -15,6 +15,7 @@ case ${2:-Dawn} in
     Courtesy) mission=Courtesy; report=courtesy ;;
     BusStop) mission=BusStop; report=busstop ;;
     BankYard) mission=BankYard; report=bankyard ;;
+    Fund) mission=Fund; report=fund ;;
     Advance) mission=Advance; report=advance ;;
     Studio) mission=Studio; report=studio ;;
     Window) mission=Window; report=window ;;

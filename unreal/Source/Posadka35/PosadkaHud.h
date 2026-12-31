@@ -54,6 +54,7 @@ private:
     void BraceDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CourtesyDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BusStopDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void FundDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void AdvanceDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StudioDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void WindowDirection(const APosadkaMode& Mode,float Top,float W,float H);

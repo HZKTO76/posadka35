@@ -7,6 +7,7 @@
 #include "PosadkaOpenAirSet.h"
 #include "PosadkaBusStopSet.h"
 #include "PosadkaAdvanceSet.h"
+#include "PosadkaFundSet.h"
 #include "PosadkaStudioSet.h"
 #include "PosadkaWindowSet.h"
 #include "PosadkaContractSet.h"
@@ -65,6 +66,7 @@ bool APosadkaMode::StartStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==59 && (!Motel.Pool.Active() || Walker)) return false;
     if (Motel.Number==52 && (!Motel.Fund.Active() || Walker)) return false;
     if (Motel.Number==51 && (!Motel.Studio.Active() || Walker)) return false;
     if (Motel.Number==50 && (!Motel.Window.Active() || Walker)) return false;
@@ -115,6 +117,10 @@ bool APosadkaMode::StartStarlet()
         static_assert(B::Set::Count==B::BusParts);
         for (int I=0;I<B::BusParts;++I) Add(B::Set::Piece(I));
         for (int I=0;I<B::Desk::Count;++I) Add(B::Desk::Piece(I));
+    }
+    else if (Motel.Number==59)
+    {
+        for (int I=0;I<PosadkaFund::Total;++I) Add(PosadkaFund::Set::Piece(Motel.Pool,I));
     }
     else if (Motel.Number==52)
     {
@@ -327,6 +333,7 @@ bool APosadkaMode::UpdateStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==59 && (!Motel.Pool.Active() || Walker)) return false;
     if (Motel.Number==52 && (!Motel.Fund.Active() || Walker)) return false;
     if (Motel.Number==51 && (!Motel.Studio.Active() || Walker)) return false;
     if (Motel.Number==50 && (!Motel.Window.Active() || Walker)) return false;
@@ -353,7 +360,7 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==57 && I>=4) || (Motel.Number==56 && I>=3) || (Motel.Number==55 && I==PosadkaCourtesy::Set::Count) || (Motel.Number==54 && I>0) || (Motel.Number==52 && I>=PosadkaAdvance::Woofer) ||
+        const bool Pad=(Motel.Number==59 && I>=PosadkaFund::Key) || (Motel.Number==57 && I>=4) || (Motel.Number==56 && I>=3) || (Motel.Number==55 && I==PosadkaCourtesy::Set::Count) || (Motel.Number==54 && I>0) || (Motel.Number==52 && I>=PosadkaAdvance::Woofer) ||
             (Motel.Number==51 && I>=PosadkaStudio::Left) ||
             (Motel.Number==50 && I==PosadkaWindow::Slider) ||
             (Motel.Number==49 && (I==PosadkaContract::Slip || I==PosadkaContract::Press ||
@@ -414,6 +421,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
+    if (Motel.Number==59) StopFundSound();
     if (Motel.Number==52) StopAdvanceSound();
     if (Motel.Number==51) StopStudioSound();
     if (Motel.Number==50) StopWindowSound();

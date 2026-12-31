@@ -129,6 +129,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_fund_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Fund/lines59.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Roma"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Anton", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_roma_is_not_utug(self):
         self.write([r for r in self.lines if r["speaker"] in ("Roma", "Utug")])
         os.environ.update(self.keys)

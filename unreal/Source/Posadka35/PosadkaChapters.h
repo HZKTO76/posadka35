@@ -82,6 +82,12 @@ struct Reading
     bool CoinMix() const {return CoinTake && Choice[48]==2;}
     // Эфир из ДК спасает инструмент, но не мирит Утюга с Мамой.
     bool HallOffer() const {return (CoinMix() || Extra(49) || Extra(50)) && CrewCredit() && !HonestWithMom() && !Extra(47);}
+    // Конкретная доля на день раздела. Та же оценка на верстаке и в истории.
+    static constexpr int BankShare(int Plan,bool BusPaid,bool BagLost,bool LeftAnton)
+    {
+        return (Plan==2 ? 1'500'000:Plan==3 ? 1'950'000:2'100'000)-
+            (BusPaid ? 50'000:0)-(BagLost ? 50'000:0)-(LeftAnton ? 100'000:0);
+    }
     bool FareCovered() const {return Extra(54) || (Choice[53]==2 && Choice[54]==2);}
     bool GuardStatement() const {return First(55);}
     bool BusCall() const {return Extra(37) && Choice[53]==2;}
@@ -136,10 +142,7 @@ struct Reading
         std::int64_t Cash=0;
         if (Choice[59])
         {
-            Cash=First(59) ? 2'100'000 : Extra(59) ? 1'950'000:1'500'000;
-            if (!FareCovered()) Cash-=50'000;
-            if (!First(56) && !First(36)) Cash-=50'000;
-            if (!First(57)) Cash-=100'000;
+            Cash=BankShare(Choice[59],!FareCovered(),!First(56) && !First(36),!First(57));
             if (Choice[61]==2) Cash-=100'000;
             if (First(63)) Cash+=100'000;
             if (First(70) && First(59) && !First(69)) Cash-=50'000;
