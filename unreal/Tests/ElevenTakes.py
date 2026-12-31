@@ -14,11 +14,12 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cylinder/lines61.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Tour/lines62.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Solo/lines63.json --speaker Victoria
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cinema/lines64.json --speaker Mayor
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,
 ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA, ELEVENLABS_VOICE_VIKA,
-ELEVENLABS_VOICE_VICTORIA, ELEVENLABS_VOICE_GUARD, ELEVENLABS_VOICE_ELDER и ELEVENLABS_VOICE_ROMA.
+ELEVENLABS_VOICE_VICTORIA, ELEVENLABS_VOICE_GUARD, ELEVENLABS_VOICE_ELDER, ELEVENLABS_VOICE_ROMA и ELEVENLABS_VOICE_MAYOR.
 Значение для роли — точный ID её готового голоса, без имени и без URL.
 Для проверки без синтеза используйте --check-voices [--speaker Tsarev].
 Если ID не задан, проверка ищет точное имя в сохранённых голосах. Для записи
@@ -51,7 +52,7 @@ ALIASES = {
     "Halifax": ("галифакс", "halifax"), "Vika": ("вика", "vika"),
     "Victoria": ("виктория", "victoria", "viktoria"),
     "Guard": ("сторож", "guard"), "Elder": ("старик", "elder"),
-    "Roma": ("рома", "roma"),
+    "Roma": ("рома", "roma"), "Mayor": ("мэр", "mayor"),
 }
 SPEAKERS = tuple(ALIASES)
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
