@@ -245,8 +245,10 @@ public:
     PosadkaBusStop::Order BusStopOrder;
     PosadkaCylinder::Order CylinderOrder;
     PosadkaCylinder::Run CylinderRun;
+    PosadkaSolo::Order SoloOrder;
     PosadkaTour::Order TourOrder;
     PosadkaSuite::Order SuiteOrder;
+    bool bSoloMissing=false;
     bool bTourMissing=false;
     bool bSuiteMissing=false;
     UPROPERTY(Transient) APosadkaCar* CylinderOwn=nullptr;
@@ -259,12 +261,16 @@ public:
     void CylinderSound(PosadkaCylinder::Event E);
     void StopCylinderSound();
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
+    bool TickSolo(float Dt);
     bool TickTour(float Dt);
     bool TickSuite(float Dt);
+    void SoloSound();
     void TourSound();
     void SuiteSound();
+    void StopSoloSound();
     void StopTourSound();
     void StopSuiteSound();
+    TWeakObjectPtr<UAudioComponent> SoloNotice;
     TWeakObjectPtr<UAudioComponent> TourNotice;
     TWeakObjectPtr<UAudioComponent> SuiteNotice;
     PosadkaFund::Order FundOrder;
