@@ -9,6 +9,7 @@ case ${2:-Dawn} in
     Market) mission=Market; report=market ;;
     Proof) mission=Proof; report=proof ;;
     Duet) mission=Duet; report=duet ;;
+    Contract) mission=Contract; report=contract ;;
     OpenAir) mission=OpenAir; report=openair ;;
     Convoy) mission=Convoy; report=convoy ;;
     Siding) mission=Siding; report=siding ;;

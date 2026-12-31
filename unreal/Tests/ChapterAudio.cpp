@@ -35,6 +35,7 @@
 #include "ConvoyDub.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaContractLines.h"
 #include "PosadkaOpenAirLines.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -142,7 +143,10 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
-    struct {PosadkaOpenAir::Take Concert;} Motel;
+    struct {PosadkaOpenAir::Take Concert;PosadkaContract::Take Contract;} Motel;
+    TWeakObjectPtr<UAudioComponent> ContractNotice;
+    void ContractSound();
+    void StopContractSound();
     TWeakObjectPtr<UAudioComponent> ConcertNotice;
     void OpenAirSound();
     void StopOpenAirSound();
@@ -278,6 +282,13 @@ struct APosadkaMode
     void CloseDebt();
 };
 // Проверяем неизменность сцены, пока новые дубли ещё не установлены.
+namespace PosadkaContract::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
 namespace PosadkaOpenAir::Dialogue
 {
 std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Master)
@@ -1303,6 +1314,24 @@ int main()
         assert(!Device.Playing && !Show.ConcertNotice.IsValid());
         Show.StopOpenAirSound();Show.StopOpenAirSound();
         assert(!Device.Playing && !Show.ConcertNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==1);
+    }
+    {
+        using P=PosadkaContract::Phase;
+        APosadkaMode Deal;
+        auto& V=Deal.Motel.Contract;
+        V.Now=P::Entry;
+        Deal.Mode=NM_DedicatedServer;Deal.ContractSound();Deal.Mode=0;
+        UGameplayStatics::Paused=true;Deal.ContractSound();UGameplayStatics::Paused=false;
+        assert(!Deal.ContractNotice.IsValid());
+        const int Starts=Device.Starts;
+        for (P Phase:{P::Entry,P::Read,P::Case,P::Tape,P::Stamp,P::Miss,P::Seal,P::Answer,P::Review})
+        {
+            V.Now=Phase;V.Pick=3;Deal.ContractSound();
+            assert(Deal.ContractNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaContract::Dialogue::Play(V));
+        }
+        Deal.StopContractSound();Deal.StopContractSound();
+        assert(!Device.Playing && !Deal.ContractNotice.IsValid() && Device.Starts==Starts+9 && !Deal.MasterRequests);
     }
     CheckConvoyAudio();
     CheckSidingAudio();

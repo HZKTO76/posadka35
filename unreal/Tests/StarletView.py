@@ -33,6 +33,7 @@ def frame(args, t, output, cache=None):
 
     spot = getattr(args, "spot", None)
 
+    contract = getattr(args, "contract", None)
     openair = getattr(args, "openair", None)
     spare = getattr(args, "spare", None)
     latch = getattr(args, "latch", None)
@@ -45,6 +46,9 @@ def frame(args, t, output, cache=None):
     warm = getattr(args, "warm", None)
 
     def get(s):
+        if contract:
+            return subprocess.check_output([out/'ContractExport', args.data, args.utug, out,
+                                            str(contract), str(s)], text=True)
         if openair:
             return subprocess.check_output([out/'OpenAirExport', args.data, args.utug, out, str(openair),
                                             str(s), '-'], text=True)
@@ -86,7 +90,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -95,6 +99,8 @@ def frame(args, t, output, cache=None):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if getattr(args, "home", None):
         names = ['home', 'loan', 'own']
+    if contract:
+        names = [f'contract{i}' for i in range(11)]
     if openair:
         names = [f'openair{i}' for i in range(5)]
     if spare:
@@ -215,6 +221,7 @@ if __name__ == '__main__':
     mode = cli.add_mutually_exclusive_group()
     cli.add_argument('--partner', action='store_true')
     cli.add_argument('--cast', type=Path)
+    mode.add_argument('--contract', type=int, choices=range(1, 4))
     mode.add_argument('--openair', type=int, choices=range(1, 4))
     mode.add_argument('--spare', type=int, choices=range(1, 5))
     mode.add_argument('--latch', type=int, choices=range(1, 5))
@@ -250,8 +257,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

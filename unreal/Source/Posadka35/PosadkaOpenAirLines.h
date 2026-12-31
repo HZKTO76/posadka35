@@ -76,7 +76,7 @@ inline bool Valid(const uint8_t* Data,size_t Bytes)
 
 inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size_t Bytes)
 {
-    if (!L.Part.Key || L.StartMs<0 || L.StartMs%Limit || L.StartMs>=4*Limit || !Valid(Data,Bytes)) return false;
+    if (!L.Part.Key || L.StartMs<0 || L.StartMs%Limit || size_t(L.StartMs)*96>=Bed.size() || !Valid(Data,Bytes)) return false;
     int Left=0,Right=0;
     switch (L.Part.Role)
     {

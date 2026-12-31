@@ -23,6 +23,7 @@
 #include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
 #include "OpenAirReview.h"
+#include "ContractReview.h"
 #include "PosadkaDeliveryRun.h"
 #include "CheckoutReview.h"
 #include "PosadkaBulletin.h"
@@ -80,6 +81,12 @@ struct APosadkaMode
     bool TickConvoy(float);
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
+    PosadkaContract::Order ContractOrder;
+    bool bContractMissing=false;
+    bool TickContract(float);
+    std::vector<PosadkaContract::Phase> ContractCues;
+    void ContractSound(){ContractCues.push_back(Motel.Contract.Now);}
+    void StopContractSound(){ContractCues.clear();}
     PosadkaOpenAir::Order ConcertOrder;
     bool bConcertMissing=false;
     bool TickOpenAir(float);
@@ -229,7 +236,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -711,6 +718,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "ConvoyMode.inl"
 #include "SpareMode.inl"
 #include "OpenAirMode.inl"
+#include "ContractMode.inl"
 #include "LatchMode.inl"
 #include "WallMode.inl"
 #include "LetterMode.inl"
@@ -790,6 +798,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--contract") {ContractRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair") {OpenAirRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--spare") {SpareRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch") {LatchRuns(argv[1]);return 0;}
@@ -834,6 +843,7 @@ int main(int argc,char** argv)
     ConvoyRuns(Root);
     SpareRuns(Root);
     OpenAirRuns(Root);
+    ContractRuns(Root);
     LatchRuns(Root);
     WallRuns(Root);
     LetterRuns(Root);
