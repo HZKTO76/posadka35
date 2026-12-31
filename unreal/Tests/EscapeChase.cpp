@@ -26,6 +26,7 @@ using Path=std::filesystem::path;
 // пересекаем интервалы параметра отрезка на обеих осях.
 struct House
 {
+    int Key=0;
     Point Origin,U,V;
     static Point Axis(Point A,Point B)
     {
@@ -72,7 +73,8 @@ std::vector<House> Load(const Path& Map)
         if (++N!=5) continue;
         assert(E::Road::Distance(P[0],P[4])<1.e-5);
         const Point Centre{(P[0].X+P[2].X)*.5,(P[0].Y+P[2].Y)*.5};
-        const auto& Building=H.emplace_back(P[0],P[1],P[3]);
+        auto& Building=H.emplace_back(P[0],P[1],P[3]);
+        Building.Key=Id;
         assert(Building.Blocks(Centre,Centre));
         N=0;
     }
@@ -110,7 +112,7 @@ void Sample(std::ostream& Out,double Time,const Occupant& P,const Chase& C,bool 
     Out<<'\n';
 }
 
-bool Run(std::ostream& Table,const Path& Dir,const std::vector<House>& Map,Flow F,
+bool Run(std::ostream& Table,std::ostream& Events,const Path& Dir,const std::vector<House>& Map,Flow F,
          int Route,int Hz,bool Wet,bool Help,int Factor)
 {
     std::ofstream Trace;
@@ -134,6 +136,7 @@ bool Run(std::ostream& Table,const Path& Dir,const std::vector<House>& Map,Flow 
     const double Home=EscapeDrive::Duration(Route,true)/Factor;
     double Seen=-1.,Lost=-1.,Again=-1.,Swap=-1.,Clear=-1.,Finish=-1.,End=0.;
     bool Mark=false;
+    const bool Diagnose=Route==2 && !Help && !Wet && Factor==2;
     const char* Reason=nullptr;
     for (int I=0;!Reason;++I)
     {
@@ -149,7 +152,34 @@ bool Run(std::ostream& Table,const Path& Dir,const std::vector<House>& Map,Flow 
         std::size_t N=0;
         for (const auto& U:C.Units) if (U.Active()) Police[N++]=PosadkaTraffic::Body(U.Car);
         F.Advance(Dt,Player,nullptr,Wet,{Police.data(),N});
+        const bool InSight=C.InSight;
+        const int Stars=C.Stars,PathBefore=C.Units[4].Path;
+        // Наблюдение в Chase происходит до Move. Запоминаем положение Нивы и
+        // Спорта на тот же момент. Координаты в конце строки уже после Move.
+        const int Slot=Stars==5 ? 4:2;
+        const auto Watch=C.Units[Slot];
         C.Advance(Dt,F,Player,nullptr,false,Wet,Scene);
+        if (Diagnose)
+        {
+            const auto& Sport=C.Units[4];
+            // Два общих отсчёта 30/60/120 и все переходы контакта и уровня.
+            const bool Common=I==11*(Hz/30) || I==293*(Hz/3);
+            if (Common || C.InSight!=InSight || C.Stars!=Stars || Sport.Path!=PathBefore)
+            {
+                Events<<Hz<<','<<T<<','<<C.Stars<<','<<C.InSight<<','<<C.Lost<<',';
+                if (Watch.Active())
+                {
+                    const Point A{Watch.Car.X,Watch.Car.Y},B{P.X,P.Y};
+                    Events<<Slot<<','<<E::Road::Distance(A,B)<<',';
+                    for (const auto& H:Map) if (H.Blocks(A,B)) {Events<<H.Key;break;}
+                }
+                else Events<<",,";
+                if (Sport.Active()) Events<<','<<Sport.Path<<','<<Sport.Car.X<<','<<Sport.Car.Y;
+                else Events<<",,,";
+                Events<<'\n';
+                assert(Events);
+            }
+        }
         assert(C.Stars>=0 && C.Stars<=5 && !(C.InSight && C.Lost>0.));
         if (C.InSight && Seen<0.) Seen=T;
         const bool Hidden=E::Hidden(C.Stars,C.InSight,C.Lost);
@@ -206,10 +236,13 @@ int main(int Argc,char** Argv)
     std::ofstream Table(Dir/"escape-chase.csv");
     Table<<std::fixed<<std::setprecision(3)
          <<"route,hz,wet,help,factor,seen_s,lost_s,reacquired_s,swap_s,clear_s,finish_s,end_s,stars,reason\n";
+    std::ofstream Events(Dir/"escape-chase-events.csv");
+    Events<<std::fixed<<std::setprecision(5)
+          <<"hz,time_s,stars,in_sight,lost_s,sample_slot,gap_m,blocking_house,sport_path,sport_x_m,sport_y_m\n";
     int Passed=0;
     for (int Factor:{1,2}) for (bool Help:{true,false}) for (bool Wet:{false,true})
         for (int Hz:{60,30,120}) for (int Route:{1,2})
-            Passed+=Run(Table,Dir,Houses,F,Route,Hz,Wet,Help,Factor);
+            Passed+=Run(Table,Events,Dir,Houses,F,Route,Hz,Wet,Help,Factor);
     std::printf("%d/48 runs, %zu houses\n",Passed,Houses.size());
     return Passed==48 ? 0:1;
 }

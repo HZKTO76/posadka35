@@ -6,6 +6,7 @@
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
 #include "AttachedEyes.h"
+#include "../Source/Posadka35/PosadkaEscapeFace.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -44,6 +45,15 @@ int main(int argc,char** argv)
         if (!(std::cin>>Shot.Seconds) || !(Shot.Seconds>=0. && Shot.Seconds<6.)) return 2;
         Cue=PosadkaFace::Exchange(Shot,!Utug,Utug);
     }
+    else if (Name=="escape")
+    {
+        int Id=0;
+        PosadkaEscape::Run V;
+        if (!(std::cin>>Id>>V.Time) || Id<0 || Id>int(PosadkaEscape::Event::Arrive) ||
+            !(V.Time>=0. && V.Time<PosadkaEscape::DurationMs*.001)) return 2;
+        V.Playing=static_cast<PosadkaEscape::Event>(Id);
+        Cue=PosadkaEscape::Expression(V,Utug);
+    }
     else if (Name=="garage")
     {
         PosadkaReunion::Situation S;
@@ -81,6 +91,13 @@ int main(int argc,char** argv)
     }
     float Bones[27*12];
     for (int I=0;I<27;++I) std::memcpy(Bones+I*12,Identity.M,sizeof(Identity.M));
+    if (Name=="escape")
+    {
+        PosadkaDuoPose::Layer Layer;
+        PosadkaFace::SeatEyes(Layer,Cue,Utug,0);
+        Layer.Gaze(Rig,Bones,0);
+        AttachEyes(Bones,Rig);
+    }
     if (Take)
     {
         std::ifstream GaitFile(argv[5],std::ios::binary);
@@ -110,7 +127,7 @@ int main(int argc,char** argv)
             assert(P.Valid(270) && std::abs(N.Size2()-1)<.001f && std::abs(N.Dot(T))<.001f);
             const float Delta=std::sqrt((P+V.P.UE(-100)).Size2())*10;
             if (I==Face) Max=std::max(Max,Delta);
-            if (!Take && (Before || I==Body || I==Eyes || I==Glasses)) assert(Delta<.001f);
+            if (!Take && (Before || I==Body || (I==Eyes && Name!="escape") || I==Glasses)) assert(Delta<.001f);
             Out.write(reinterpret_cast<const char*>(&P),sizeof(P));
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
         });

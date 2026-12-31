@@ -21,6 +21,8 @@ WIDTH, HEIGHT = 324, 396
 
 def sheet(out, role, poses, impact):
     hero = 'Утюг' if role == 'utug' else 'Царёв'
+    if 'lost' in poses or 'switch' in poses:
+        hero += '   /   №58   Город слышит'
     if 'worry' in poses:
         hero += '   /   Ночью у гаража'
     if impact:
@@ -52,6 +54,14 @@ def render(args):
     info = dict(blender=bpy.app.version_string, rig=digest(rig), eye=eye, target=aim_at, lens=mm,
                 studio=STUDIO, samples=args.samples, seed=160, width=WIDTH, height=HEIGHT, poses={}, maps={})
     poses, reaction = POSES, {}
+    if args.escape:
+        if args.role == 'utug':
+            poses = dict(rest='Покой', switch='Руль у меня', found='Снова погоня', clear='Оторвались', arrive='У Ромы')
+            shots = [(0, 0), (10, .967), (12, .79), (13, 1.37), (14, 1.55)]
+        else:
+            poses = dict(rest='Покой', keys='Обещание', seen='Нас видят', lost='В зеркалах пусто', found='Снова погоня')
+            shots = [(0, 0), (2, .4), (8, .8), (11, 1.19), (12, .383)]
+        info['escape'] = dict(zip(poses, shots))
     if args.street:
         poses = {'clock1': 'Вокзал   /   3,4 с', 'clock2': 'Вокзал   /   5,3 с',
                  'rain1': 'Дождь   /   1,1 с', 'rain2': 'Дождь   /   3,5 с', 'rain3': 'Дождь   /   4,9 с'}
@@ -123,6 +133,9 @@ def render(args):
             arg = key if args.take else reaction.get(key)
             if args.garage_previous or args.street:
                 arg = str(info['times'][key])
+            if args.escape:
+                cmd[3] = 'escape'
+                arg = '%d %g' % info['escape'][key]
             result = subprocess.check_output(cmd, text=True, input=arg)
             hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
             assert 'Glasses' not in bpy.data.objects
@@ -166,6 +179,7 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--previous', type=Path)
     mode.add_argument('--garage-previous', type=Path, help='Same garage line with the previous facial timing')
+    mode.add_argument('--escape', action='store_true', help='Driver reactions during mission 58')
     mode.add_argument('--street', action='store_true', help='Two encounters in free roam after switching to Tsarev')
     mode.add_argument('--take', type=Path, help='hero.gait for the studio performance of On The Bet')
     mode.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')
