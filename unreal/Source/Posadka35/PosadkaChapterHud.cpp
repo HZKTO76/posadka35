@@ -61,6 +61,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==68) Row(TEXT("Чтобы услышать эфир, закрой читку и доедь до ДК за Царёва."),352,18,Cool);
         if (R.Page==67) Row(TEXT("Закрой читку. За Утюга доедь до сходки на Ворошилова."),352,18,Cool);
         if (R.Page==66) Row(TEXT("Чтобы осмотреть улики, закрой читку и за Утюга доедь до бокса Антона."),352,18,Cool);
         if (R.Page==65) Row(TEXT("Для встречи с Ромой закрой читку и доедь до съезда у моста."),352,18,Cool);

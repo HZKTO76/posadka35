@@ -21,6 +21,7 @@
 #include "BusStopReview.h"
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaStory.h"
+#include "PosadkaLeftSet.h"
 #include "PosadkaMeetSet.h"
 #include "PosadkaScoreSet.h"
 #include "PosadkaHeirSet.h"
@@ -43,6 +44,7 @@
 #include "SpareReview.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
+#include "LeftReview.h"
 #include "MeetReview.h"
 #include "ScoreReview.h"
 #include "HeirReview.h"
@@ -413,6 +415,7 @@ struct APosadkaMode
     int CourtesyStops=0;
     int BusStopStops=0;
     int AdvanceStops=0;
+    int LeftStops=0;
     int MeetStops=0;
     int ScoreStops=0;
     int HeirStops=0;
@@ -429,6 +432,7 @@ struct APosadkaMode
     void StopCourtesySound(){++CourtesyStops;}
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
+    void StopLeftSound(){++LeftStops;}
     void StopMeetSound(){++MeetStops;}
     void StopScoreSound(){++ScoreStops;}
     void StopHeirSound(){++HeirStops;}
@@ -528,7 +532,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -537,7 +541,8 @@ static unsigned long long Verify(APosadkaMode& M)
         if (Visible) assert(Actor->Stamp==N.Clock);
     };
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
-    Check(M.StarletFriend,true,Story::Partner(N),true);
+    Check(M.StarletFriend,true,Story::Partner(N),Story::ShowPartner(N));
+    if (N.Number==68) {assert(View.Cut>=528 && View.Cut<=548);return 1ull<<(View.Cut-528);}
     if (N.Number==57) {assert(View.Cut>=352 && View.Cut<=360);return 1ull<<(View.Cut-352);}
     if (N.Number==67) {assert(View.Cut>=506 && View.Cut<=527);return 1ull<<(View.Cut-506);}
     if (N.Number==66) {assert(View.Cut>=480 && View.Cut<=505);return 1ull<<(View.Cut-480);}
@@ -677,6 +682,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "CourtesyWorld.inl"
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
+#include "LeftWorld.inl"
 #include "MeetWorld.inl"
 #include "ScoreWorld.inl"
 #include "HeirWorld.inl"
@@ -705,6 +711,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--courtesy") return CourtesyCases();
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
+    if (argc==2 && std::string_view(argv[1])=="--left") return LeftCases();
     if (argc==2 && std::string_view(argv[1])=="--meet") return MeetCases();
     if (argc==2 && std::string_view(argv[1])=="--score") return ScoreCases();
     if (argc==2 && std::string_view(argv[1])=="--heir") return HeirCases();
