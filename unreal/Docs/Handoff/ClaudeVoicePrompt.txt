@@ -1,23 +1,26 @@
 Продолжи русскую озвучку «Посадки 35» через ElevenLabs и отправь проверенные записи на GitHub. Репозиторий https://github.com/HZKTO76/posadka35, Unreal Engine 5.6, только каталог unreal/.
 
+«Два ключа» и №41–63 закрыты. Не заказывай их повторно, даже если в локальной копии не хватает файлов. При ошибке проверки закрытых сцен проверь версию ветки. Записывай только новые ключи №64 и дальше из --pending.
+
 Используй подключённый ElevenLabs и сохранённый голос Царёва. В ElevenLabs передавай только текст нужной реплики и параметры её озвучивания. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-heir, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-score, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
 set -eo pipefail
-git fetch origin codex/ue56-heir
+git fetch origin codex/ue56-score
 brief=$(mktemp -d)
 takes="${P35_TAKES:-$PWD/unreal/Saved/ElevenDelivery}"
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv},Escape/{Voices.md,lines58.json,escape-lines.csv},Fund/{Voices.md,lines59.json,fund-lines.csv},Suite/{Voices.md,lines60.json,suite-lines.csv},Cylinder/{Voices.md,lines61.json,cylinder-lines.csv},Tour/{Voices.md,lines62.json,tour-lines.csv},Solo/{Voices.md,lines63.json,solo-lines.csv},Cinema/{Voices.md,lines64.json,cinema-lines.csv},Heir/{Voices.md,lines65.json,heir-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv},Escape/{Voices.md,lines58.json,escape-lines.csv},Fund/{Voices.md,lines59.json,fund-lines.csv},Suite/{Voices.md,lines60.json,suite-lines.csv},Cylinder/{Voices.md,lines61.json,cylinder-lines.csv},Tour/{Voices.md,lines62.json,tour-lines.csv},Solo/{Voices.md,lines63.json,solo-lines.csv},Cinema/{Voices.md,lines64.json,cinema-lines.csv},Score/{Voices.md,lines66.json,score-lines.csv},Heir/{Voices.md,lines65.json,heir-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
+python3 -B "$check" --voices "$voices" --through 63 --require-all > "$brief/closed.csv"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-В распакованном unreal/Docs/Handoff/ прочитай VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace, Eight, Escape, Fund, Suite, Cylinder, Tour, Solo, Cinema и Heir. В каталоге 698 уникальных дублей на 19 201 знаков. На срезе 946baabe получены 653 реплики «Двух ключей» и №41–63. Для №64–65 осталось 45 реплик на 1 366 знаков. Семь архивных файлов №47 сохрани. В №49 игра повторно использует m48_both из №48. Этот дубль уже получен.
+В распакованном unreal/Docs/Handoff/ прочитай VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace, Eight, Escape, Fund, Suite, Cylinder, Tour, Solo, Cinema, Heir и Score. В каталоге 726 уникальных дублей на 19 470 знаков. На срезе 946baabe получены 653 реплики «Двух ключей» и №41–63. Для №64–66 осталось 73 реплики на 1 635 знаков. Семь архивных файлов №47 сохрани. В №49 игра повторно использует m48_both из №48. Этот дубль уже получен.
 
 Храни выгрузки между запусками в "$takes". Если переносишь работу в новую копию, укажи прежний каталог через P35_TAKES до запуска команд. После обрыва заказа сверь историю ElevenLabs и прежние выгрузки. Скачай уже оплаченный дубль. Если не удалось подтвердить, был ли он создан, пропусти ключ и укажи его в отчёте.
 
-Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Начни с №64 «Человек за кадром» и продолжай по порядку до №65. В примере выбрана сцена №64. Для остальных меняй только part.
+Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Начни с №64 «Человек за кадром» и продолжай по порядку до №66. В примере выбрана сцена №64. Для остальных меняй только part.
 
 part=64
 python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pending-$part.json"
@@ -26,9 +29,13 @@ python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pendin
 
 У Вики (Vika) свой голос из №50 и №54. Виктория (Victoria) работает в ДК, это другая роль.
 
-Для №64 «Человек за кадром» возьми Cinema/lines64.json и Cinema/cinema-lines.csv. На 25 дублей приходится 791 знак. У Царёва и Утюга по десять реплик, у Виктории четыре. С паузами у них до 2,4 секунды на фразу. У вымышленного мэра (Mayor) одна короткая реплика m64_pier, до 1,5 секунды с паузами. Запиши её один раз, только если согласованный голос уже есть. Смех за камерой, музыку и шорох конверта добавляет игра.
+Для №64 «Человек за кадром» возьми Cinema/lines64.json и Cinema/cinema-lines.csv. На 25 дублей приходится 544 знака. У Царёва и Утюга по десять реплик, у Виктории четыре. С паузами у них до 2,4 секунды на фразу. У вымышленного мэра (Mayor) одна короткая реплика m64_pier, до 1,5 секунды с паузами. Запиши её один раз, только если согласованный голос уже есть. Смех за камерой, музыку и шорох конверта добавляет игра.
 
-Для №65 «Наследник» используй Heir/lines65.json и Heir/heir-lines.csv. Двадцать реплик на 575 знаков. У Царёва девять реплик, у Ромы семь, у Утюга три, у Антона одна. Каждая до 2,4 секунды с паузами. Сохрани голоса Ромы и Антона из прежних записей. Игра добавит шумы, смешок, вдох, звонок и эффект телефона.
+Для №65 «Наследник» используй Heir/lines65.json и Heir/heir-lines.csv. Двадцать реплик на 451 знак. У Царёва девять реплик, у Ромы семь, у Утюга три, у Антона одна. Каждая до 2,4 секунды с паузами. Сохрани голоса Ромы и Антона из прежних записей. Игра добавит шумы, смешок, вдох, звонок и эффект телефона.
+
+Для №66 «Старые счёты» используй Score/lines66.json и Score/score-lines.csv. 28 реплик на 640 знаков. У Утюга 14, у Антона 12, у Царёва две по телефону. Запиши чисто, связь добавляет игра.
+
+С №64 на каждые 12 знаков даётся не меньше секунды плюс 0,3 с на реплику. Если дубль не укладывается естественно, оставь ключ и сообщи о нём.
 
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 

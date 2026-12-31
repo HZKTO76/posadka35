@@ -241,6 +241,13 @@ void Run(const Cast& R,int Hz,int Plan)
     auto N=SuiteReview::Start(Plan);
     for (int I=0;I<SuiteReview::Length*120;I+=120/Hz)
     {
+        const auto& V=N.Suite;
+        if (Plan==1 && V.Now==Phase::Support && V.Helped && !V.Part())
+        {
+            const bool Lead=V.T+1.e-6<.9;
+            assert(Speaking(V,true)==!Lead);
+            if (Lead) assert(Face(V,true).Jaw==0.f);
+        }
         L.Visit(N.Suite,R,Hz);
         SuiteReview::Next(N,Plan,I,Hz);
     }

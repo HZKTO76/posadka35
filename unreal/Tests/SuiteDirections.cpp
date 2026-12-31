@@ -62,11 +62,16 @@ int main()
         for (int Plan:{1,2})
         {
             M.Motel=SuiteReview::Start(Plan);
+            int KnockFrames=0;
             for (int I=0;I<120*SuiteReview::Length;I+=120/Hz)
             {
-                Draw(V.Audible() ? V.Say().Text:V.Ready() ? "К машине":V.Now==P::Desk ?
+                const bool Lead=Plan==1 && V.Now==P::Support && V.T+1.e-6<.9;
+                if (Lead) ++KnockFrames;
+                Draw(Lead ? "Два стука":V.Audible() ? V.Say().Text:V.Ready() ? "К машине":V.Now==P::Desk ?
                     (V.Utug ? "Как Вика":"фамилию"):V.Now==P::Choose ? "Где ночуем":
                     V.Tapping ? "зелёной зоне":"Первый удар");
+                assert(Canvas.Has("Два стука")==Lead);
+                if (Lead) assert(!Canvas.Has("Слышишь?") && !Canvas.Has("УТЮГ"));
                 assert(Canvas.Has("Сменить номер")==(V.Now==P::Review));
                 if (V.Now==P::Signal)
                 {
@@ -78,6 +83,7 @@ int main()
                 }
                 SuiteReview::Next(M.Motel,Plan,I,Hz);
             }
+            assert(KnockFrames==(Plan==1 ? Hz*9/10:0));
             assert(V.Ready() && V.Helped && V.Pick==Plan && Green>0);++Hits;
             V.Advance(1./Hz,1,false);Draw(V.Say().Text);assert(!V.Reply);
             for (int K=0;K<8*Hz;++K) V.Advance(1./Hz,0,false);

@@ -74,6 +74,29 @@ inline bool Valid(const uint8_t* Data,size_t Bytes,int MaxMs=Limit)
     return Energy>=180*180*int64_t(Bytes/2);
 }
 
+// Дорожку связи формируем в игре. Фильтр работает только на моно
+// источнике и сбрасывается для каждого дубля, без хвоста в следующей фразе.
+enum class Link {Phone,HandsFree,Monitor,Playback};
+inline bool Transmit(std::vector<int16_t>& Bed,const PosadkaConvoy::Dialogue::Line& Mic,
+                     const uint8_t* Data,size_t Bytes,Link Via)
+{
+    if (!Valid(Data,Bytes,Mic.LimitMs)) return false;
+    struct Response {double Lo,Hi,Gain,Knee;};
+    const auto [Lo,Hi,Gain,Knee]=Via==Link::Monitor ? Response{.029,.84,1.39,22700.}:
+        Via==Link::Playback ? Response{.073,.61,1.52,12400.}:
+        Via==Link::HandsFree ? Response{.079,.611,1.63,14600.}:Response{.078,.62,1.72,14100.};
+    PosadkaCafe::WindowSound::Air Speaker;
+    std::vector<uint8_t> Call(Bytes);
+    for (size_t I=0;I<Bytes;I+=2)
+    {
+        const int Bits=int(Data[I])+256*int(Data[I+1]);
+        const double X=Speaker.Band(Bits<32768 ? Bits:Bits-65536,Lo,Hi);
+        const auto Y=uint16_t(std::lround(Gain*X/(1.+std::abs(X)/Knee)));
+        Call[I]=uint8_t(Y);Call[I+1]=uint8_t(Y>>8);
+    }
+    return PosadkaConvoy::Dialogue::Mix(Bed,Mic,Call.data(),Bytes);
+}
+
 inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size_t Bytes)
 {
     if (!L.Part.Key || L.StartMs<0 || L.StartMs%Limit || size_t(L.StartMs)*96>=Bed.size() || !Valid(Data,Bytes)) return false;

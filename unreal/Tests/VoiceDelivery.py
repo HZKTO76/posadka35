@@ -16,7 +16,7 @@ BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
 VOICES = BASE / "Content/PosadkaStory/Voices"
 FIRST = ("47", "Keys", "46", "45", "44", "43", "42", "41")
-PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65")
+PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66")
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
@@ -42,6 +42,7 @@ def schedule():
     sections["63"] = sheet(SHEETS.parent / "Solo/lines63.json")
     sections["64"] = sheet(SHEETS.parent / "Cinema/lines64.json")
     sections["65"] = sheet(SHEETS.parent / "Heir/lines65.json")
+    sections["66"] = sheet(SHEETS.parent / "Score/lines66.json")
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")
@@ -115,7 +116,10 @@ def accept(part, group, folder, source=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--part", choices=PARTS)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--part", choices=PARTS)
+    scope.add_argument("--through", choices=sorted(set(PARTS) - {"Keys"}),
+                       help="Проверить «Два ключа» и все главы до указанной включительно")
     parser.add_argument("--source", type=Path, help="Добавить WAV, MP3, FLAC или PCM для одной части без замены")
     parser.add_argument("--require-all", action="store_true", help="Ошибка при отсутствии хотя бы одной фразы")
     parser.add_argument("--voices", type=Path, default=VOICES, help="Каталог Voices в отдельной копии ветки записи")
@@ -130,6 +134,9 @@ def main():
     sections = schedule()
     if args.part:
         sections = {args.part: sections[args.part]}
+    elif args.through:
+        sections = {part: group for part, group in sections.items()
+                    if part == "Keys" or int(part) <= int(args.through)}
     missing = []
     with contextlib.redirect_stdout(None if args.pending else sys.stdout):
         print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")

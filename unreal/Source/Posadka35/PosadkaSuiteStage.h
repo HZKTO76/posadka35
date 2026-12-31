@@ -69,7 +69,7 @@ inline Shot Camera(const Take& V)
 inline bool Speaking(const Take& V,bool Friend)
 {
     const auto W=V.Say();
-    return !W.Silent && W.Actor==(Friend ? Voice::Utug:Voice::Tsarev);
+    return !V.Knocking() && !W.Silent && W.Actor==(Friend ? Voice::Utug:Voice::Tsarev);
 }
 
 inline float Sleep(const Take& V,bool Friend)
@@ -136,7 +136,8 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     }
     if (Talk)
     {
-        PosadkaFace::Say(F,V.Say().Text,T-.04f,2.30f);
+        const float Lead=float(V.SpeechLead());
+        PosadkaFace::Say(F,V.Say().Text,T-Lead-.04f,2.30f-Lead);
         F.Jaw*=1.f-.51f*Rest;
     }
     return F;

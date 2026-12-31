@@ -64,6 +64,10 @@ class TestElevenTakes(unittest.TestCase):
         os.environ["ELEVENLABS_VOICE_VICTORIA"] = os.environ["ELEVENLABS_VOICE_VIKA"]
         self.call("--generate", expected=1)
         self.https.assert_not_called()
+        for role in ("Vika", "Victoria"):
+            self.write([r for r in self.lines if r["speaker"] == role])
+            self.call("--generate", expected=1)
+        self.https.assert_not_called()
         self.assertFalse(set(takes.ALIASES["Victoria"]) & set(takes.ALIASES["Vika"]))
 
     def test_advance_sheet(self):
@@ -135,6 +139,15 @@ class TestElevenTakes(unittest.TestCase):
         for role in ("Tsarev", "Roma", "Utug", "Anton"):
             self.call("--speaker", role)
         self.call("--speaker", "Mayor", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_score_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Score/lines66.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Anton"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Roma", expected=1)
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
@@ -263,6 +276,20 @@ class TestElevenTakes(unittest.TestCase):
         os.environ.clear()
         self.call("--generate")
         self.https.assert_not_called()
+
+    def test_pacing(self):
+        for key in ("m64_line", "m66_line", "m100_line"):
+            row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
+            self.write([row])
+            self.assertEqual(takes.sheet(self.path), [row])
+            self.write([dict(row, limit_ms=549)])
+            with self.assertRaisesRegex(ValueError, key):
+                takes.sheet(self.path)
+        self.write([dict(row, text="А", limit_ms=383)])
+        self.call("--generate", expected=1)
+        self.https.assert_not_called()
+        self.write([dict(row, text="А", limit_ms=384)])
+        self.assertEqual(takes.sheet(self.path)[0]["limit_ms"], 384)
 
     def test_sheet_validation(self):
         os.environ.update(self.keys)

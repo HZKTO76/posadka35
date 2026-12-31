@@ -28,6 +28,18 @@ class TestVoices(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return vo.accept("47", self.group, self.dst, self.src)
 
+    def test_closed_and_new(self):
+        # The missing-file case must fail even for a scoped acceptance run.
+        for scope, count in ((["--through", "63"], 653), ([], 726)):
+            with patch.object(sys, "argv", ["check", "--voices", str(self.src), *scope, "--pending"]), \
+                    contextlib.redirect_stdout(io.StringIO()) as stream, contextlib.redirect_stderr(io.StringIO()):
+                vo.main()
+                self.assertEqual(len(json.loads(stream.getvalue())), count)
+            with patch.object(sys, "argv", ["check", "--voices", str(self.src), *scope, "--require-all"]), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, "Нет дублей"):
+                    vo.main()
+
     def test_catalog(self):
         source = "".join(p.read_text(encoding="utf-8") for p in (vo.BASE/"Source/Posadka35").glob("*.h"))
         for group in vo.schedule().values():
@@ -36,20 +48,25 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 698)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20, 28])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 726)
+        self.assertEqual({role: sum(r["speaker"] == role for r in groups["66"])
+                          for role in ("Tsarev", "Utug", "Anton")},
+                         {"Tsarev": 2, "Utug": 14, "Anton": 12})
+        self.assertEqual({r["limit_ms"] for r in groups["66"]}, {2400})
+        self.assertEqual(sum(len(r["text"]) for r in groups["66"]), 640)
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["65"])
                           for role in ("Tsarev", "Roma", "Utug", "Anton")},
                          {"Tsarev": 9, "Roma": 7, "Utug": 3, "Anton": 1})
         self.assertEqual({r["limit_ms"] for r in groups["65"]}, {2400})
-        self.assertEqual(sum(len(r["text"]) for r in groups["65"]), 575)
+        self.assertEqual(sum(len(r["text"]) for r in groups["65"]), 451)
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["64"])
                           for role in ("Tsarev", "Utug", "Victoria", "Mayor")},
                          {"Tsarev": 10, "Utug": 10, "Victoria": 4, "Mayor": 1})
         for row in groups["64"]:
             self.assertEqual(row["speaker"] == "Mayor", row["key"] == "m64_pier")
             self.assertEqual(row["limit_ms"], 1500 if row["speaker"] == "Mayor" else 2400)
-        self.assertEqual(sum(len(r["text"]) for r in groups["64"]), 791)
+        self.assertEqual(sum(len(r["text"]) for r in groups["64"]), 544)
         self.assertEqual({role: sum(r["speaker"] == role for r in groups["63"])
                           for role in ("Tsarev", "Utug", "Victoria")}, {"Tsarev": 15, "Utug": 15, "Victoria": 2})
         self.assertEqual({r["limit_ms"] for r in groups["63"]}, {2400})
@@ -108,7 +125,7 @@ class TestVoices(unittest.TestCase):
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65"):
+        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])

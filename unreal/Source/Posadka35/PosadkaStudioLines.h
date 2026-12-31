@@ -36,20 +36,10 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,
             Role==Voice::Vika ? Person::Vika:Person::None;
         return PosadkaWindow::Dialogue::Overlay(Bed,{{Key,Live},L.StartMs,Text},Data,Bytes);
     }
-    if (!PosadkaOpenAir::Dialogue::Valid(Data,Bytes)) return false;
     // Контрольный динамик Виктории над пультом. У него шире полоса,
     // чем у телефонного сообщения Вики, и голос в центре панорамы.
-    PosadkaCafe::WindowSound::Air Speaker;
-    std::vector<uint8_t> Monitor(Bytes);
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Word=int(Data[I])+256*int(Data[I+1]);
-        const double X=Speaker.Band(Word<32768 ? Word:Word-65536,.029,.84);
-        const auto Y=uint16_t(std::lround(1.39*X/(1.+std::abs(X)/22700.)));
-        Monitor[I]=uint8_t(Y);Monitor[I+1]=uint8_t(Y>>8);
-    }
     const PosadkaConvoy::Dialogue::Line Mic{{},Key,Actor(Role),Text,L.StartMs,Limit,59,59};
-    return PosadkaConvoy::Dialogue::Mix(Bed,Mic,Monitor.data(),Monitor.size());
+    return PosadkaOpenAir::Dialogue::Transmit(Bed,Mic,Data,Bytes,PosadkaOpenAir::Dialogue::Link::Monitor);
 }
 
 template<class Loader>

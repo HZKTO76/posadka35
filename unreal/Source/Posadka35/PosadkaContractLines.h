@@ -74,17 +74,9 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,
     if (L.Part.Role!=Voice::Playback) return Concert::Overlay(Bed,Live,Data,Bytes);
     // Повтор единственного дубля со сцены. Ограничиваем полосу телефона
     // до подмешивания в помещение, чтобы бумага и вытяжка звучали как прежде.
-    if (!Concert::Valid(Data,Bytes)) return false;
-    PosadkaCafe::WindowSound::Air Speaker;
-    std::vector<uint8_t> Replay(Bytes);
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Bits=int(Data[I])+256*int(Data[I+1]);
-        const double X=Speaker.Band(Bits<32768 ? Bits:Bits-65536,.073,.61);
-        const auto Y=uint16_t(std::lround(1.52*X/(1.+std::abs(X)/12400.)));
-        Replay[I]=uint8_t(Y);Replay[I+1]=uint8_t(Y>>8);
-    }
-    return Concert::Overlay(Bed,Live,Replay.data(),Replay.size());
+    if (!L.Part.Key || L.StartMs<0 || L.StartMs%Limit) return false;
+    const PosadkaConvoy::Dialogue::Line Mic{{},L.Part.Key,"Tsarev",L.Text,L.StartMs,Limit,60,56};
+    return PosadkaOpenAir::Dialogue::Transmit(Bed,Mic,Data,Bytes,PosadkaOpenAir::Dialogue::Link::Playback);
 }
 
 template<class Loader>

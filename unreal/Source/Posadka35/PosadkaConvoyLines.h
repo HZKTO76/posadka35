@@ -65,9 +65,55 @@ inline const Line* Intro(Event When)
     return nullptr;
 }
 
+// Один входной отсчёт занимает два байта и два выходных кадра.
+// Управляем только фоном, одним коэффициентом для обоих каналов.
+// Паузы между слогами удерживаем, в долгих паузах возвращаем фон.
+struct SpeechEnvelope
+{
+    static constexpr int Block=480,Depth=3600; // 10 мс, остаток фона 25% (−12 дБ)
+    std::vector<int> Gain;
+    size_t Lead=0;
+
+    template<class Read>
+    SpeechEnvelope(size_t Bytes,Read Sample):Gain((Bytes+Block-1)/Block+1)
+    {
+        // Защищаем длинное вступление из точных нулей (оба стука в №60).
+        // Оставляем все исходные отсчёты на своих местах, включая тишину.
+        while (Lead<Bytes && !Sample(Lead)) Lead+=2;
+        if (Lead<12*Block) Lead=0;
+
+        int Hold=0;
+        for (size_t K=0;K+1<Gain.size();++K)
+        {
+            const size_t End=std::min(Bytes,(K+1)*Block);
+            int64_t Power=0;
+            for (size_t I=K*Block;I<End;I+=2)
+            {
+                const int X=Sample(I);
+                Power+=int64_t(X)*X;
+            }
+            if (Power>=int64_t(120*120)*int64_t((End-K*Block)/2)) Hold=13;
+            if (Hold>0) {Gain[K]=Depth;--Hold;}
+            else if (K) Gain[K]=std::max(0,Gain[K-1]-Block/2);
+        }
+        // Сначала смотрим вперёд по уже загруженному дублю. Подъём
+        // подавления за 75 мс, восстановление за 150 мс после удержания.
+        for (size_t K=Gain.size()-1;K>0;--K)
+            Gain[K-1]=std::max(Gain[K-1],Gain[K]-Block);
+    }
+
+    int Duck(size_t Frame,size_t Bytes) const
+    {
+        const size_t K=Frame/Block;
+        const int A=Gain[K],B=Gain[K+1];
+        const int Level=A+(B-A)*int(Frame%Block)/Block;
+        return std::min({Level,int(Frame-Lead),int(Bytes-1-Frame)});
+    }
+};
+
 inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size_t Bytes)
 {
-    if (!Data || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(L.LimitMs)) return false;
+    if (L.StartMs<0 || L.LimitMs<100 || !Data || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(L.LimitMs)) return false;
     const size_t Begin=48*size_t(L.StartMs);
     // Два выходных кадра на отсчёт. Не выпускаем голос за границу сцены.
     if (Begin+Bytes>Bed.size()/2) return false;
@@ -75,7 +121,8 @@ inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size
         const int Word=int(Data[I])+256*int(Data[I+1]);
         return Word<32768 ? Word:Word-65536;
     };
-    for (size_t I=0;I<Bytes;I+=2)
+    const SpeechEnvelope Volume(Bytes,Sample);
+    for (size_t I=Volume.Lead;I<Bytes;I+=2)
     {
         const int A=Sample(I),B=I+2<Bytes ? Sample(I+2):0;
         for (size_t J=0;J<2;++J)
@@ -83,7 +130,7 @@ inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size
             const size_t Frame=I+J;
             const int Level=int(std::min({Frame,Bytes-1-Frame,size_t(192)}));
             const int Speech=(J ? (A+B)/2:A)*Level/192;
-            const int Duck=int(std::min({Frame,Bytes-1-Frame,size_t(1440)}));
+            const int Duck=Volume.Duck(Frame,Bytes);
             for (size_t Channel=0;Channel<2;++Channel)
             {
                 auto& Out=Bed[(Begin+Frame)*2+Channel];

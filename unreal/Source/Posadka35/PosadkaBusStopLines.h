@@ -35,19 +35,9 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,
         const auto Live=Role==Voice::Tsarev ? Person::Tsarev:Person::Utug;
         return PosadkaOpenAir::Dialogue::Overlay(Bed,{{Key,Live},L.StartMs,Text},Data,Bytes);
     }
-    if (!PosadkaOpenAir::Dialogue::Valid(Data,Bytes)) return false;
     // Фильтр телефона применяется к голосу до подмешивания, фон улицы остаётся широким.
-    PosadkaCafe::WindowSound::Air Filter;
-    std::vector<uint8_t> Phone(Bytes);
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Bits=int(Data[I])+256*int(Data[I+1]);
-        const double Narrow=Filter.Band(Bits<32768 ? Bits:Bits-65536,.079,.611);
-        const auto Y=uint16_t(std::lround(1.63*Narrow/(1.+std::abs(Narrow)/14600.)));
-        Phone[I]=uint8_t(Y);Phone[I+1]=uint8_t(Y>>8);
-    }
     const PosadkaConvoy::Dialogue::Line Mic{{},Key,Actor(Role),Text,L.StartMs,Limit,57,60};
-    return PosadkaConvoy::Dialogue::Mix(Bed,Mic,Phone.data(),Bytes);
+    return PosadkaOpenAir::Dialogue::Transmit(Bed,Mic,Data,Bytes,PosadkaOpenAir::Dialogue::Link::HandsFree);
 }
 
 template<typename Loader>
