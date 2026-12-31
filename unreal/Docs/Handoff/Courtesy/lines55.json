@@ -1,0 +1,18 @@
+[
+  {"key": "m55_kept", "speaker": "Anton", "text": "Вы мне время продали.", "limit_ms": 2000},
+  {"key": "m55_loss", "speaker": "Anton", "text": "Дорого вам встала пауза.", "limit_ms": 2000},
+  {"key": "m55_children", "speaker": "Tsarev", "text": "Зато дети уехали.", "limit_ms": 2000},
+  {"key": "m55_inside", "speaker": "Utug", "text": "Антон, тут люди.", "limit_ms": 2000},
+  {"key": "m55_stairs", "speaker": "Tsarev", "text": "Утюг! На лестнице!", "limit_ms": 2000},
+  {"key": "m55_hit", "speaker": "Utug", "text": "Вас задело?", "limit_ms": 2000},
+  {"key": "m55_leg", "speaker": "Guard", "text": "Ногу подвернул.", "limit_ms": 2000},
+  {"key": "m55_again", "speaker": "Utug", "text": "Тихо. Ещё раз.", "limit_ms": 2000},
+  {"key": "m55_hold", "speaker": "Utug", "text": "За меня держитесь.", "limit_ms": 2000},
+  {"key": "m55_first", "speaker": "Guard", "text": "Первым ваш пальнул.", "limit_ms": 2000},
+  {"key": "m55_anton", "speaker": "Tsarev", "text": "Антон? Вы видели?", "limit_ms": 2000},
+  {"key": "m55_tell", "speaker": "Guard", "text": "Приедут, им скажу.", "limit_ms": 2000},
+  {"key": "m55_move", "speaker": "Anton", "text": "За мной, живо!", "limit_ms": 2000},
+  {"key": "m55_wait", "speaker": "Guard", "text": "Парень, погоди!", "limit_ms": 2000},
+  {"key": "m55_really", "speaker": "Tsarev", "text": "Ты его там бросил?", "limit_ms": 2000},
+  {"key": "m55_cashier", "speaker": "Utug", "text": "Там ещё кассирша.", "limit_ms": 2000}
+]

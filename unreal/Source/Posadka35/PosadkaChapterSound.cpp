@@ -23,6 +23,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
 #include "PosadkaBankYardLines.h"
 #include "PosadkaAdvanceLines.h"
@@ -313,6 +314,20 @@ void APosadkaMode::StopBankYardSound()
 {
     if (BankYardNotice.IsValid()) BankYardNotice->Stop();
     BankYardNotice=nullptr;
+}
+
+void APosadkaMode::CourtesySound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaCourtesy::Dialogue::Play(Motel.Courtesy);
+    if (Track.empty()) {StopCourtesySound();return;}
+    PlayChapterSignal(this,CourtesyNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopCourtesySound()
+{
+    if (CourtesyNotice.IsValid()) CourtesyNotice->Stop();
+    CourtesyNotice=nullptr;
 }
 
 void APosadkaMode::BusStopSound()
