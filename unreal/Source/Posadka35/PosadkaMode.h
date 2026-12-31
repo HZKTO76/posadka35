@@ -215,6 +215,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaSpare::Order SpareOrder;
+    bool bSpareMissing=false;
+    bool TickSpare(float Dt);
+    void SpareSound(PosadkaSpare::Event Cue,bool Jammed);
+    void StopSpareSound();
+    TWeakObjectPtr<UAudioComponent> SpareNotice;
     PosadkaLatch::Order LatchOrder;
     bool bLatchMissing=false;
     bool TickLatch(float Dt);

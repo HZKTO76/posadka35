@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
 #include "PosadkaWallSound.h"
 #include "PosadkaLetterRun.h"
@@ -136,6 +137,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> SpareNotice;
+    void SpareSound(PosadkaSpare::Foley::Event,bool);
+    void StopSpareSound();
     TWeakObjectPtr<UAudioComponent> LatchNotice;
     void LatchSound(PosadkaLatch::Foley::Event,bool);
     void StopLatchSound();
@@ -258,6 +262,29 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckSpareAudio()
+{
+    namespace A=PosadkaSpare::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Fades=Device.Fades,Stops=Device.Stops;
+    M.Mode=NM_DedicatedServer;M.SpareSound(A::Event::Arrival,false);M.Mode=0;
+    UGameplayStatics::Paused=true;M.SpareSound(A::Event::Miss,false);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.SpareNotice.IsValid());
+    for (int I=0;I<13;++I)
+    {
+        const auto E=I==12 ? A::Event::Return:A::Event(I);
+        M.SpareSound(E,I==12);
+        assert(M.SpareNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==A::Sound(E,I==12) && Device.Fades==Fades+I);
+        const double Seconds=double(Device.Wave->Queued.size())/96000.;
+        assert(std::abs(Device.Duration-Seconds-.08)<.0001);
+        assert(Device.Starts==Before+I+1 && Device.Stops==Stops+I+1);
+    }
+    M.StopSpareSound();M.StopSpareSound();
+    assert(!M.SpareNotice.IsValid() && !Device.Playing && Device.Starts==Before+13);
+    assert(!M.WallNotice.IsValid() && !M.LetterNotice.IsValid() && M.MasterRequests==0);
+}
 
 void CheckLatchAudio()
 {
@@ -1186,6 +1213,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckSpareAudio();
     CheckLatchAudio();
     CheckWallAudio();
     CheckLetterAudio();

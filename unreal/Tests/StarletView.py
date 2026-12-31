@@ -1,4 +1,4 @@
-"""№23–24, 28–30, 33–34, 36–44. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
+"""№23–24, 28–30, 33–34, 36–45. Внешняя проверка компоновки P35M, P35H и камер в Cycles. Вне UE."""
 import argparse
 import math
 from pathlib import Path
@@ -33,6 +33,7 @@ def frame(args, t, output, cache=None):
 
     spot = getattr(args, "spot", None)
 
+    spare = getattr(args, "spare", None)
     latch = getattr(args, "latch", None)
     wall = getattr(args, "wall", None)
     letter = getattr(args, "letter", None)
@@ -43,6 +44,8 @@ def frame(args, t, output, cache=None):
     warm = getattr(args, "warm", None)
 
     def get(s):
+        if spare:
+            return subprocess.check_output([out/'SpareExport', args.data, args.utug, out, str(spare), str(s)], text=True)
         if latch:
             return subprocess.check_output([out/'LatchExport', args.data, args.utug, out, str(latch), str(s)], text=True)
         if wall:
@@ -79,7 +82,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -88,6 +91,10 @@ def frame(args, t, output, cache=None):
         names = ['desk', 'frame', 'shutter', 'satchel'] + [f'mask{i}' for i in range(14)]
     if getattr(args, "home", None):
         names = ['home', 'loan', 'own']
+    if spare:
+        names = [f'spare{i}' for i in range(8)] + ['spot_torp']
+        names.extend('torp_wheel_'+side for side in ('fl','fr','rl','rr'))
+        names.extend(f'torp_brake_{i}' for i in range(4))
     if latch:
         names = [f'latch{i}' for i in range(3)]
     elif wall:
@@ -128,7 +135,7 @@ def frame(args, t, output, cache=None):
         cache = {}
     if not cache:
         cache["parts"] = render(args.data, None, [
-            (args.data/'meshes' if spot and '_wheel_' in name else out)/(name+'.p35')
+            (args.data/'meshes' if (spot or spare) and '_wheel_' in name else out)/(name+'.p35')
             for name in names],
                                 samples=args.samples, threads=args.threads)
         for obj in bpy.context.scene.objects:
@@ -202,6 +209,7 @@ if __name__ == '__main__':
     mode = cli.add_mutually_exclusive_group()
     cli.add_argument('--partner', action='store_true')
     cli.add_argument('--cast', type=Path)
+    mode.add_argument('--spare', type=int, choices=range(1, 5))
     mode.add_argument('--latch', type=int, choices=range(1, 5))
     mode.add_argument('--wall', type=int, choices=(1, 2))
     mode.add_argument('--letter', type=int, choices=range(1, 5))
@@ -235,8 +243,8 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(6 if a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(6 if a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

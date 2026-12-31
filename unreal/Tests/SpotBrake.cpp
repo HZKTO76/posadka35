@@ -204,10 +204,10 @@ void Inspect(const fs::path& Root,int Id,const std::vector<FSection>& Reference,
 
 int main(int argc,char** argv)
 {
-    assert(argc==2 || argc==3);
-    const fs::path Root=argv[1],Output=argc==3 ? argv[2]:"";
+    assert(argc==2 || argc==3 || (argc==4 && std::string(argv[3])=="--torp"));
+    const fs::path Root=argv[1],Output=argc>=3 ? argv[2]:"";
     if (!Output.empty()) fs::create_directories(Output);
     const Input Reference(Root/"meshes"/"saray_steering.p35");
     std::puts("body,triangles,wheel,brake,hub_x,hub_y,hub_z,rubber_z,body_z,first_contact_cm,lod0,lod1,body_bytes,brake_bytes");
-    for (int Id:{1,2,3}) Inspect(Root,Id,Reference.Parts,Output);
+    for (int Id=argc==4 ? 3:1;Id<=3;++Id) Inspect(Root,Id,Reference.Parts,Output);
 }

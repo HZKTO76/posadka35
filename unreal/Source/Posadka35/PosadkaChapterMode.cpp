@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !LatchOrder.Load(ChapterDisk,Chapters.Book,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !SpareOrder.Load(ChapterDisk,Chapters.Book,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -63,7 +63,8 @@ void APosadkaMode::SaveChapters()
     const auto Shop=AppraisalOrder.Save(Chapters.Book,MarketOrder.Save(Chapters.Book,Station));
     const auto Act=DuetOrder.Save(Chapters.Book,ProofOrder.Save(Chapters.Book,Shop));
     const auto Workshop=WallOrder.Save(Chapters.Book,LetterOrder.Save(Chapters.Book,Act));
-    const auto State=LatchOrder.Save(Chapters.Book,Workshop);
+    const auto Yard=LatchOrder.Save(Chapters.Book,Workshop);
+    const auto State=SpareOrder.Save(Chapters.Book,Yard);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -101,6 +102,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Change.Active() || (Page==45 && !Chapters.Open))
+    {
+        if (TickSpare(Dt)) return true;
+        if (SpareOrder.Active()) return false;
+    }
     if (Motel.Knock.Active() || (Page==44 && !Chapters.Open))
     {
         if (TickLatch(Dt)) return true;
@@ -271,11 +277,17 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool Safe=!Walker && CanPassKey() && Variant==PosadkaLineup::Torp &&
         !Press(EKeys::F) && !Press(EKeys::F6) && !Press(EKeys::G) && !Press(EKeys::M) &&
         !Press(EKeys::R) && !Press(EKeys::PageDown);
+    const auto StopTape=[&]()
+    {
+        if (Page==48) StopSpareSound();
+        else StopWallSound();
+        Chapters.Tape=-1.;
+    };
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     if (Safe && Press(EKeys::Tab))
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
-        if (Chapters.Tape>=0.) {StopWallSound();Chapters.Tape=-1.;}
+        if (Chapters.Tape>=0.) StopTape();
         Chapters.Elapsed=-1.;
         return false;
     }
@@ -319,18 +331,20 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Pick,D>=0. && D<=45.,ChapterRole());
     if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
-    // На обеих остановках можно проверить копию, которую Утюг получил в №43.
+    // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
-    const bool TapePage=(Before==44 || Before==46) && !Changed && Chapters.Open && ChapterRole();
+    const bool CoinPage=Before==48 && Chapters.Book.CoinTake;
+    const bool TapePage=(Before==44 || Before==46 || CoinPage) && !Changed && Chapters.Open && ChapterRole();
     if (Chapters.Tape>=0.)
     {
         if (std::isfinite(Dt) && Dt>0.f) Chapters.Tape+=Dt;
-        if (!TapePage || Chapters.Tape+1.e-6>=4.) {StopWallSound();Chapters.Tape=-1.;}
+        if (!TapePage || Chapters.Tape+1.e-6>=4.) StopTape();
     }
     if (TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
     {
         Chapters.Tape=0.;
-        WallSound(Chapters.Book.ShortCut ? PosadkaWall::Event::Edit:PosadkaWall::Event::Full);
+        if (CoinPage) SpareSound(PosadkaSpare::Event::Listen,false);
+        else WallSound(Chapters.Book.ShortCut ? PosadkaWall::Event::Edit:PosadkaWall::Event::Full);
     }
     if (!Changed && Before==30 && Chapters.Open && ChapterRole() && (Press(EKeys::I) || Press(EKeys::E)))
     {
@@ -354,6 +368,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==45 || Chapters.Book.Page==45) {SpareOrder={};bSpareMissing=false;StopSpareSound();}
         if (Before==44 || Chapters.Book.Page==44) {LatchOrder={};bLatchMissing=false;StopLatchSound();}
         if (Before==43 || Chapters.Book.Page==43) {WallOrder={};bWallMissing=false;StopWallSound();}
         if (Before==42 || Chapters.Book.Page==42) {LetterOrder={};bLetterMissing=false;StopLetterSound();}

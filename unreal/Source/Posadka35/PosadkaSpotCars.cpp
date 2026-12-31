@@ -2,14 +2,18 @@
 // Вариант машины Бпанчика известен из №35 уже до выхода под прожектор.
 #include "PosadkaMode.h"
 #include "PosadkaSpotStage.h"
+#include "PosadkaSpareStage.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
 bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
 {
-    if (!IsValid(Root) || Motel.Number!=36 || !Motel.Spot.Active() || Walker || SpotCars.Num()) return false;
-    for (int I=0;I<PosadkaSpot::PartCount;++I)
+    const bool Yard=Motel.Number==45 && Motel.Change.Active();
+    if (!IsValid(Root) || (!Yard && (Motel.Number!=36 || !Motel.Spot.Active())) || Walker || SpotCars.Num()) return false;
+    const int Count=Yard ? PosadkaSpare::CarParts:PosadkaSpot::PartCount;
+    for (int J=0;J<Count;++J)
     {
+        const int I=Yard ? PosadkaSpare::DisplayIndex(J):J;
         auto Key=PosadkaSpot::Asset(Motel.Spot,I);
         const int Side=PosadkaSpot::SideIndex(I);
         const int Part=I<10 ? I%5:5+(I-10)%4;
@@ -29,10 +33,12 @@ bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
         Mesh->SetGenerateOverlapEvents(false);
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->RegisterComponent();
-        if (Imported)
+        // №45. На стоянке подвеска неподвижна. Все девять узлов выставляем один раз.
+        if (Imported || Yard)
         {
             const PosadkaFirst::Point MountPoint{Offset.X,Offset.Y,Offset.Z};
-            const auto P=PosadkaSpot::Car(Motel.Spot,I,&MountPoint);
+            const auto P=Yard ? PosadkaSpare::Car(J,Imported ? &MountPoint:nullptr):
+                PosadkaSpot::Car(Motel.Spot,I,&MountPoint);
             Mesh->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),FRotator(0.,P.Yaw,0.));
         }
         SpotCars.Add(Mesh);
@@ -42,15 +48,18 @@ bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
 
 bool APosadkaMode::UpdateSpotCars()
 {
-    if (Motel.Number!=36 || !Motel.Spot.Active() || Walker || SpotCars.Num()!=PosadkaSpot::PartCount) return false;
-    Motel.Spot.StaticCar=bSpotLocal[int(Motel.Spot.Guest())];
-    for (int I=0;I<SpotCars.Num();++I)
+    const bool Yard=Motel.Number==45 && Motel.Change.Active();
+    const int Count=Yard ? PosadkaSpare::CarParts:PosadkaSpot::PartCount;
+    if ((!Yard && (Motel.Number!=36 || !Motel.Spot.Active())) || Walker || SpotCars.Num()!=Count) return false;
+    if (!Yard) Motel.Spot.StaticCar=bSpotLocal[int(Motel.Spot.Guest())];
+    for (int J=0;J<SpotCars.Num();++J)
     {
+        const int I=Yard ? PosadkaSpare::DisplayIndex(J):J;
         const bool Imported=bSpotLocal[PosadkaSpot::SideIndex(I)];
         if (Imported && I>=10 && (I-10)%4) continue;
-        auto* Mesh=SpotCars[I];
+        auto* Mesh=SpotCars[J];
         if (!IsValid(Mesh) || !Mesh->IsRegistered() || !IsValid(Mesh->GetStaticMesh())) return false;
-        if (Imported) continue;
+        if (Imported || Yard) continue;
         const auto Pose=PosadkaSpot::Car(Motel.Spot,I);
         Mesh->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(0.,Pose.Yaw,0.));
     }
