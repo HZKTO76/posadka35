@@ -38,6 +38,7 @@
 #include "PosadkaSidingSound.h"
 #include "PosadkaStory.h"
 #include "PosadkaEscapeLines.h"
+#include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
 #include "PosadkaBankYardLines.h"
@@ -174,10 +175,14 @@ struct APosadkaMode
         PosadkaCourtesy::Take Courtesy;
         PosadkaBusStop::Take BusStop;
         PosadkaAdvance::Take Fund;
+        PosadkaSuite::Take Suite;
         PosadkaFund::Take Pool;
         PosadkaStudio::Take Studio;
     } Motel;
     PosadkaStory::Campaign Story;
+    TWeakObjectPtr<UAudioComponent> SuiteNotice;
+    void SuiteSound();
+    void StopSuiteSound();
     TWeakObjectPtr<UAudioComponent> FundNotice;
     void FundHorn(int);
     void FundSound();
@@ -352,6 +357,10 @@ struct APosadkaMode
 namespace PosadkaChapterSpeech
 {
 bool Read(Stereo&,const Cue&){return false;}
+}
+namespace PosadkaSuite::Dialogue
+{
+std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
 }
 namespace PosadkaFund::Dialogue
 {
@@ -1435,6 +1444,28 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using P=PosadkaSuite::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Suite;
+        const int Starts=Device.Starts;
+        V.Now=P::Entry;
+        Run.Mode=NM_DedicatedServer;Run.SuiteSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.SuiteSound();UGameplayStatics::Paused=false;
+        assert(!Run.SuiteNotice.IsValid() && Device.Starts==Starts);
+        for (auto Part:{P::Entry,P::Desk,P::Wrong,P::Card,P::Choose,P::Answer,P::Night,
+                        P::Signal,P::Support,P::Review,P::Idle})
+        {
+            V.Now=Part;
+            V.Club=3;V.Pick=2;V.Helped=true;
+            Run.SuiteSound();
+            assert(Run.SuiteNotice.IsValid()==(V.Parts()!=0));
+            if (!V.Parts()) {assert(!Device.Playing);continue;}
+            assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaSuite::Foley::Sound(V));
+        }
+        Run.StopSuiteSound();Run.StopSuiteSound();
+        assert(Device.Starts==Starts+7 && !Run.MasterRequests && !Device.Playing && !Run.SuiteNotice.IsValid());
+    }
     {
         using P=PosadkaFund::Phase;
         APosadkaMode Run;

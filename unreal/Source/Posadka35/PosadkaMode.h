@@ -241,6 +241,12 @@ public:
     PosadkaBrace::Order BraceOrder;
     PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
+    PosadkaSuite::Order SuiteOrder;
+    bool bSuiteMissing=false;
+    bool TickSuite(float Dt);
+    void SuiteSound();
+    void StopSuiteSound();
+    TWeakObjectPtr<UAudioComponent> SuiteNotice;
     PosadkaFund::Order FundOrder;
     PosadkaFund::Signal FundSignal;
     bool bFundMissing=false;

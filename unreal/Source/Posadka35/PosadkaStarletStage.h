@@ -14,6 +14,7 @@
 #include "PosadkaBusStopStage.h"
 #include "PosadkaAdvanceStage.h"
 #include "PosadkaFundStage.h"
+#include "PosadkaSuiteStage.h"
 #include "PosadkaStudioStage.h"
 #include "PosadkaWindowStage.h"
 #include "PosadkaContractStage.h"
@@ -48,13 +49,14 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Point;
 using PosadkaFirst::Shot;
 inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
-inline bool ShowWriter(const Night& N){return N.Number==49 ? N.Contract.Pair():!N.Lobby();}
+inline bool ShowWriter(const Night& N){return N.Number==49 ? N.Contract.Pair():N.Number==60 || !N.Lobby();}
 inline Mark Writer(const Night& N)
 {
     if (N.Number==57) return PosadkaEight::Where(N.Eight,false);
     if (N.Number==56) return PosadkaBrace::Where(N.Brace,false);
     if (N.Number==55) return PosadkaCourtesy::Where(N.Courtesy,false);
     if (N.Number==54) return PosadkaBusStop::Where(false);
+    if (N.Number==60) return PosadkaSuite::Where(N.Suite,false);
     if (N.Number==59) return PosadkaFund::Where(false);
     if (N.Number==52) return PosadkaAdvance::Where(false);
     if (N.Number==51) return PosadkaStudio::Where(false);
@@ -81,6 +83,7 @@ inline Mark Partner(const Night& N)
     if (N.Number==56) return PosadkaBrace::Where(N.Brace,true);
     if (N.Number==55) return PosadkaCourtesy::Where(N.Courtesy,true);
     if (N.Number==54) return PosadkaBusStop::Where(true);
+    if (N.Number==60) return PosadkaSuite::Where(N.Suite,true);
     if (N.Number==59) return PosadkaFund::Where(true);
     if (N.Number==52) return PosadkaAdvance::Where(true);
     if (N.Number==51) return PosadkaStudio::Where(true);
@@ -106,7 +109,7 @@ inline Mark Partner(const Night& N)
 }
 enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torch, Slider, Parts };
 // Для №29 монтируются только балкон и диктофон.
-inline int PartCount(const Night& N){return N.Number==59 ? int(PosadkaFund::Total):N.Number==57 ? PosadkaEight::Set::Count:N.Number==56 ? PosadkaBrace::Set::Count:N.Number==55 ? PosadkaCourtesy::Set::Count+1:N.Number==54 ? PosadkaBusStop::BusParts+PosadkaBusStop::Desk::Count:N.Number==52 ? int(PosadkaAdvance::Total):N.Number==51 ? int(PosadkaStudio::Total):N.Number==50 ? int(PosadkaWindow::Total):N.Number==49 ? int(PosadkaContract::Total):N.Number==48 ? 5:N.Number==45 ? int(PosadkaSpare::Total):N.Number==44 ? int(PosadkaLatch::Total):N.Number==43 ? int(PosadkaWall::Total):N.Number==42 ? int(PosadkaMothersYard::Total):N.Number==41 ? int(PosadkaDuet::Total):N.Number==40 ? int(PosadkaProof::Total):N.Number==39 ? int(PosadkaAppraisal::Total):N.Number==38 ? int(PosadkaMarket::Total):N.Number==37 ? int(PosadkaWarm::Total):N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
+inline int PartCount(const Night& N){return N.Number==60 ? int(PosadkaSuite::Total):N.Number==59 ? int(PosadkaFund::Total):N.Number==57 ? PosadkaEight::Set::Count:N.Number==56 ? PosadkaBrace::Set::Count:N.Number==55 ? PosadkaCourtesy::Set::Count+1:N.Number==54 ? PosadkaBusStop::BusParts+PosadkaBusStop::Desk::Count:N.Number==52 ? int(PosadkaAdvance::Total):N.Number==51 ? int(PosadkaStudio::Total):N.Number==50 ? int(PosadkaWindow::Total):N.Number==49 ? int(PosadkaContract::Total):N.Number==48 ? 5:N.Number==45 ? int(PosadkaSpare::Total):N.Number==44 ? int(PosadkaLatch::Total):N.Number==43 ? int(PosadkaWall::Total):N.Number==42 ? int(PosadkaMothersYard::Total):N.Number==41 ? int(PosadkaDuet::Total):N.Number==40 ? int(PosadkaProof::Total):N.Number==39 ? int(PosadkaAppraisal::Total):N.Number==38 ? int(PosadkaMarket::Total):N.Number==37 ? int(PosadkaWarm::Total):N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
 struct Prop {Point P;double Yaw=0.,Pitch=0.;};
 inline Prop Position(const Night& N,int I)
 {
@@ -120,6 +123,7 @@ inline Prop Position(const Night& N,int I)
         const auto A=PosadkaBusStop::BusTurn(T,I);
         return {PosadkaBusStop::BusPlace(T,I),A.Z,A.Y};
     }
+    if (N.Number==60) return {PosadkaSuite::Place(N.Suite,I)};
     if (N.Number==59) return {PosadkaFund::Place(N.Pool,I)};
     if (N.Number==52) return {PosadkaAdvance::Place(N.Fund,I)};
     if (N.Number==51) return {PosadkaStudio::Place(N.Studio,I)};
@@ -231,6 +235,7 @@ inline bool Visible(const Night& N,int I)
         return I<PosadkaCourtesy::Set::Count || PosadkaCourtesy::Hand::Visible(N.Courtesy);
     if (N.Number==54)
         return I<PosadkaBusStop::BusParts || PosadkaBusStop::Desk::Show(N.BusStop,I-PosadkaBusStop::BusParts);
+    if (N.Number==60) return PosadkaSuite::Visible(N.Suite,I);
     if (N.Number==59) return PosadkaFund::Visible(N.Pool,I);
     if (N.Number==52)
     {
@@ -501,8 +506,21 @@ inline constexpr Lamp Shelter[]={
     {{190.,239.,345.},.61f,.77f,1.f,3950.f,725.f,false},
     {{550.,-98.,478.},.46f,.62f,1.f,4100.f,878.f,false}
 };
+// «Север». Один комплект для стойки, второй — для номера. Они
+// переключаются на склейке, одновременно светят четыре источника.
+inline constexpr Lamp Hotel[]={
+    {{70.,-110.,232.},1.f,.76f,.53f,782.f,350.f,true},
+    {{92.,120.,239.},.77f,.85f,1.f,672.f,332.f,true},
+    {{-146.,50.,215.},1.f,.59f,.32f,451.f,265.f,true},
+    {{124.,-14.,157.},1.f,.84f,.67f,105.f,208.f,true},
+    {{-136.,-120.,157.},.32f,.56f,1.f,438.f,315.f,false},
+    {{68.,84.,185.},1.f,.66f,.39f,347.f,296.f,false},
+    {{-182.,137.,167.},1.f,.47f,.19f,205.f,243.f,false},
+    {{99.,-51.,116.},.51f,.72f,1.f,59.f,186.f,false}
+};
 inline std::span<const Lamp> Lights(const Night& N)
 {
+    if (N.Number==60) return Hotel;
     if (N.Number==57) return CountRoom;
     if (N.Number==56 || N.Number==55) return BankSteps;
     if (N.Number==54) return Shelter;
@@ -527,9 +545,10 @@ inline std::span<const Lamp> Lights(const Night& N)
     if (N.Number==29) return BalconyLamps;
     return Lamps;
 }
-inline bool Shadows(const Night& N,int I){return N.Number==57 ? I<2:N.Number==56 ? (I==2 || I==4):(N.Number==55 || N.Number==54 || N.Number==59 || N.Number==52 || N.Number==51 || N.Number==50 || N.Number==49 || N.Number==48 || N.Number==45 || N.Number==44 || N.Number==43 || N.Number==42 || N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
+inline bool Shadows(const Night& N,int I){return N.Number==60 ? I%4<2:N.Number==57 ? I<2:N.Number==56 ? (I==2 || I==4):(N.Number==55 || N.Number==54 || N.Number==59 || N.Number==52 || N.Number==51 || N.Number==50 || N.Number==49 || N.Number==48 || N.Number==45 || N.Number==44 || N.Number==43 || N.Number==42 || N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
 inline float Output(const Night& N,int I)
 {
+    if (N.Number==60) return Hotel[I].Flux;
     if (N.Number==57)
     {
         if (I==5)
@@ -622,6 +641,7 @@ inline Shot Camera(const Night& N)
     if (N.Number==56) return PosadkaBrace::Camera(N.Brace);
     if (N.Number==55) return PosadkaCourtesy::Camera(N.Courtesy);
     if (N.Number==54) return PosadkaBusStop::Camera(N.BusStop);
+    if (N.Number==60) return PosadkaSuite::Camera(N.Suite);
     if (N.Number==59) return PosadkaFund::Camera(N.Pool);
     if (N.Number==52) return PosadkaAdvance::Camera(N.Fund);
     if (N.Number==51) return PosadkaStudio::Camera(N.Studio);
@@ -679,6 +699,7 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
     if (N.Number==56) return PosadkaBrace::Face(N.Brace,Friend);
     if (N.Number==55) return PosadkaCourtesy::Face(N.Courtesy,Friend);
     if (N.Number==54) return PosadkaBusStop::Face(N.BusStop,Friend);
+    if (N.Number==60) return PosadkaSuite::Face(N.Suite,Friend);
     if (N.Number==59) return PosadkaFund::Face(N.Pool,Friend);
     if (N.Number==52) return PosadkaAdvance::Face(N.Fund,Friend);
     if (N.Number==51) return PosadkaStudio::Face(N.Studio,Friend);
@@ -738,6 +759,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
     if (N.Number==56) return PosadkaBrace::Pose(N.Brace,Friend,Gait,Rig,Bones);
     if (N.Number==55) return PosadkaCourtesy::Pose(N.Courtesy,Friend,Gait,Rig,Bones);
     if (N.Number==54) return PosadkaBusStop::Pose(N.BusStop,Friend,Gait,Rig,Bones);
+    if (N.Number==60) return PosadkaSuite::Pose(N.Suite,Friend,Gait,Rig,Bones);
     if (N.Number==59) return PosadkaFund::Pose(N.Pool,Friend,Gait,Rig,Bones);
     if (N.Number==52) return PosadkaAdvance::Pose(N.Fund,Friend,Gait,Rig,Bones);
     if (N.Number==51) return PosadkaStudio::Pose(N.Studio,Friend,Gait,Rig,Bones);
