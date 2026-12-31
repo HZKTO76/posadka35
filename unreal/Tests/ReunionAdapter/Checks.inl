@@ -266,6 +266,131 @@ void CheckStationTicket()
     std::printf("%d station tickets: camera, date, both roles, release OK, %d exclusions\n",Runs,Skipped);
 }
 
+// У моста передаём управление Царёву посреди жеста. Подмена режима,
+// дождь или уход от машины в последний момент должны отменить отсылку.
+void CheckBridgeCatch()
+{
+    using PosadkaReunion::Aside;
+    using PosadkaReunion::Place;
+    using PosadkaStory::Hero;
+    constexpr std::string_view Opening="Я наш колпак из Кубены выудил!";
+    constexpr std::string_view Answer="Рыба моей мечты! На тринадцать?";
+    enum class Case {Finish,Chase,Move,Turn,Story,Chapter,Rain,Dried,Far,Car,Street,Hidden,Reverse,Early,Late};
+    int Runs=0,Skipped=0;
+    for (int Hz:{30,60,120}) for (bool Night:{false,true})
+    for (Case Why:{Case::Finish,Case::Chase,Case::Move,Case::Turn,Case::Story,Case::Chapter,Case::Rain,Case::Dried,
+                   Case::Far,Case::Car,Case::Street,Case::Hidden,Case::Reverse,Case::Early,Case::Late})
+    {
+        const float Dt=1.f/Hz;
+        APosadkaMode M;
+        M.bStory=Why==Case::Story;M.bFreeDuo=!M.bStory;
+        M.bChapters=Why==Case::Chapter;M.Chapters.Book.Page=65;
+        M.Weather.Rain.Wet=Why==Case::Dried ? .5:0.;
+        M.Story.Place=PosadkaStory::Stop::Projector;M.Story.Film=true;
+        M.Story.Lead=Why==Case::Reverse ? Hero::Tsarev:Hero::Utyug;
+        M.A.Hero->bPartner=M.Story.Lead==Hero::Utyug;
+        M.B.Hero->bPartner=!M.A.Hero->bPartner;
+        M.Weather.Lamps=Night ? 1.:0.;
+        auto& Point=M.Downtime.Town.Points[5];
+        assert(std::string_view(Point.Name())=="мост" && Point.Label==Place::Bridge);
+        Point.Valid=true;Point.X=-103130.;Point.Y=-38580.;
+        M.Car->Here={-104560.,-39030.,89.};
+        M.B.Here=M.Car->Here+FVector(232.,0.,0.);
+        M.A.Here=M.B.Here+FVector(213.,0.,0.);
+        M.Downtime.Seed(875);
+        const auto Wait=[&](double Entry)
+        {
+            M.Level.Hidden=true;
+            const auto& Action=M.Downtime.LastAction();
+            int I=0;
+            for (;I<600*Hz;++I)
+            {
+                M.TickReunion(Dt,false);
+                if (I>=90*Hz && Action.Beat==3 && Action.Playing() && Action.Elapsed<Dt) break;
+            }
+            assert(I<600*Hz && M.B.Hero->ActiveBeat()==3);
+            assert(Action.Start.Near==(M.bStory || M.bChapters ? Place::Street:Place::Bridge));
+            assert(Action.Start.Rain==(Why==Case::Dried));
+            assert(Action.Start.Utug==(Why==Case::Reverse) && Action.Start.ByCar && Action.Start.Night==Night);
+            // На 30 Гц границы 0,35 и 1,95 с приходятся между кадрами.
+            while (Action.Elapsed+Dt<Entry) M.TickReunion(Dt,false);
+            if (Action.Elapsed<Entry) M.TickReunion(float(Entry-Action.Elapsed),false);
+            assert(Action.Playing() && std::abs(Action.Elapsed-Entry)<1.e-6);
+            M.Level.Hidden=false;
+            return (I+1)*double(Dt)+Entry;
+        };
+        const double Entry=Why==Case::Early ? .35-Dt:Why==Case::Late ? 1.95+Dt:
+            Why==Case::Move ? .35:Why==Case::Chase ? 1.95:.5;
+        const double Handover=Wait(Entry);
+        if (Why==Case::Finish) std::printf("bridge seed 875, %d Hz, night %d, handover %.3f s\n",Hz,int(Night),Handover);
+        M.Level.Hidden=Why==Case::Hidden;
+        Point.Valid=Why!=Case::Street;
+        M.Weather.Rain.Wet=Why==Case::Rain ? .5:0.;
+        if (Why==Case::Far) M.A.Here.X=M.B.Here.X+501.;
+        if (Why==Case::Car) M.Car->Here.X=M.B.Here.X-600.;
+        auto Expected=M.Story;
+        Expected.Lead=M.Story.Partner();
+        M.Pass();
+        const auto& Shot=M.Reunion.Now();
+        assert(M.Story.Encode()==Expected.Encode() && M.Chapters.Book.Page==65);
+        assert(M.User.Pawn==&M.B && M.Walker==&M.B && Shot.Active() && Shot.Beat==3);
+        assert(Shot.Utug==(Why==Case::Reverse) && std::abs(Shot.Entry-Entry)<1.e-6);
+        if (Why>=Case::Story)
+        {
+            assert(Shot.Detail==Aside::None && Shot.Pair==(Why!=Case::Hidden && Why!=Case::Far));
+            assert(Shot.Opening && Shot.Opening!=Opening && (!Shot.Answer || Shot.Answer!=Answer));
+            ++Skipped;
+            continue;
+        }
+        assert(Shot.Pair && Shot.Detail==Aside::BridgeCatch && Shot.Duration()==6.);
+        assert(Shot.Opening==Opening && Shot.Answer==Answer);
+        FMinimalViewInfo View;
+        const int Stop=(Why==Case::Finish ? 6:Why==Case::Chase ? 1:4)*Hz;
+        for (int I=0;I<Stop;++I)
+        {
+            const bool Reply=I>=3*Hz;
+            assert(Shot.Active() && Shot.Reply()==Reply && Shot.SpeakerUtug()==Reply);
+            assert(Shot.Words()==(Reply ? Answer:Opening));
+            assert(M.B.MomentCamera(View) && (Reply ? View.Location.Y<M.A.Here.Y:View.Location.Y>M.B.Here.Y));
+            const auto& Tsarev=M.B.Hero->Pose->Line;
+            const auto& Utug=M.A.Hero->Pose->Line;
+            assert(!(Reply ? Tsarev:Utug).Jaw);
+            if (I==Hz) assert(Tsarev.Squint>.2f && Tsarev.Brow<-.15f);
+            if (I==7*Hz/2) assert(Utug.Brow>.75f && Utug.Smile>.25f);
+            if (I==5*Hz) assert(Utug.Squint>.25f && Utug.Brow<-.25f);
+            if (I==11*Hz/2) assert(Tsarev.Smile>.6f && Utug.Smile>.15f);
+            if (I+1==Stop)
+            {
+                if (Why==Case::Chase) M.Pursuit.Stars=1;
+                if (Why==Case::Move) M.User.Key=EKeys::W;
+                if (Why==Case::Turn) M.User.X=3.f;
+            }
+            M.TickReunion(Dt,false);
+        }
+        assert(!Shot.Active() && !Shot.Opening && !Shot.Answer && Shot.Detail==Aside::None);
+        assert(!M.B.MomentCamera(View) && !M.B.bMomentVisible && !M.B.Hero->Seen);
+        assert(M.A.Hero->Pose->Line==PosadkaFace::Cue{} && M.B.Hero->Pose->Line==PosadkaFace::Cue{});
+        assert(M.User.Pawn==&M.B && M.Story.Encode()==Expected.Encode() && M.Chapters.Book.Page==65);
+        // Сначала передаём управление Утюгу с другим жестом. Иначе запрет двух
+        // одинаковых жестов подряд замаскирует повторную выдачу шутки.
+        M.Pursuit.Stars=0;M.User.Key=EKeys::None;M.User.X=0.f;
+        M.Level.Hidden=true;M.A.Follow=true;
+        for (int I=0;I<90*Hz;++I) M.TickReunion(Dt,false);
+        M.Level.Hidden=false;
+        M.Pass();
+        assert(Shot.Pair && Shot.Utug && Shot.Beat!=3);
+        for (int I=0;I<6*Hz;++I) M.TickReunion(Dt,false);
+        Wait(.5);
+        M.Pass();
+        assert(Shot.Pair && !Shot.Utug && Shot.Beat==3 && Shot.Detail==Aside::None);
+        assert(Shot.Opening && Shot.Answer && Shot.Opening!=Opening && Shot.Answer!=Answer);
+        assert(M.Story.Encode()==Expected.Encode() && M.Chapters.Book.Page==65);
+        ++Runs;
+    }
+    assert(Runs==24 && Skipped==66);
+    std::printf("%d bridge catches: day, night, both shots, release and no replay OK, %d exclusions\n",Runs,Skipped);
+}
+
 int main()
 {
     using PosadkaStory::Phase;
@@ -273,6 +398,7 @@ int main()
     CheckStreetReferences();
     CheckGarageJack();
     CheckStationTicket();
+    CheckBridgeCatch();
     for (int Page:{16,17,18,19,20,21})
     {
         APosadkaMode M;

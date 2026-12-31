@@ -169,6 +169,19 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=Utug ? .16f*Surprise:0.f;
         C.Squint=Utug ? .32f*Check:.23f*C.Smile;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::BridgeCatch)
+    {
+        // Царёв стряхивает воду. Утюг восторженно встречает «улов»,
+        // затем деловито уточняет размер диска. Друг смеётся с задержкой.
+        const float Sleeve=Beat(T,.05f,.53f,1.29f,2.23f);
+        const float Catch=Beat(T,2.51f,3.16f,3.63f,4.25f);
+        const float Rim=Beat(T,4.08f,4.64f,5.09f,5.70f);
+        const float Grin=Beat(T,Utug ? 5.09f:4.65f,5.38f,5.60f,5.96f);
+        C.Brow=Utug ? .85f*Catch-.34f*Rim:-.21f*Sleeve+.33f*Catch;
+        C.Squint=Utug ? .32f*Rim:.27f*Sleeve+.23f*Grin;
+        C.Smile=Utug ? .31f*Catch+.22f*Grin:.68f*Grin;
+        C.Tension=Utug ? .16f*Catch:.13f*Sleeve;
+    }
     else if (Shot.Detail==PosadkaReunion::Aside::StationTicket)
     {
         // Утюг торопится. Царёв щурится, разбирая дату. Улыбка

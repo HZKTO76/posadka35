@@ -1,0 +1,104 @@
+{
+  "blender": "4.3.0",
+  "rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+  "eye": [
+    0.88,
+    0.006,
+    1.639
+  ],
+  "target": [
+    0.092,
+    0.006,
+    1.6199999999999999
+  ],
+  "lens": 85,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "samples": 8,
+  "seed": 160,
+  "width": 324,
+  "height": 396,
+  "poses": {
+    "sleeve": {
+      "pose": "784347e710567cb0c97e7ee69fecbd0378c823e613d76383aa93ee5b803313d8",
+      "frame": "0ce5bf084841ce33711a1019c37b4ed397df061b1585b90f9ffda0d612cbef2c",
+      "max_mm": 8.9999
+    },
+    "catch": {
+      "pose": "6ac88b5a5cd564057d8504586f5d0c9e89b8c3998449b19760eeb8e2efa3fde5",
+      "frame": "496db1e91b13b25520b37dc36910e235d6bd4933d9678b1b806bd8d831ac38b9",
+      "max_mm": 11.1327
+    },
+    "rim": {
+      "pose": "b81663404689c1c1a0dc6f5de23387e9d910c91b4662c000c9c87a15ca23f164",
+      "frame": "18b3356a8c433c11dc51b2243d934900e98a34153f5a6e728a5c7724fcbe7269",
+      "max_mm": 9.0068
+    },
+    "grin": {
+      "pose": "ef6bb84eb8614f4f2daeecbbc1c2abc5b0de16072940b40b45dbc3acf6602544",
+      "frame": "1bbf05857ca1206012d218c7cd0351d78f322befd1b974632cafb121e4c1d692",
+      "max_mm": 8.0408
+    },
+    "end": {
+      "pose": "784347e710567cb0c97e7ee69fecbd0378c823e613d76383aa93ee5b803313d8",
+      "frame": "42a0b38bf6c1a91ec459d582dbac04560456ab7e32e6772dcecc50f7e02783a7",
+      "max_mm": 8.9999
+    }
+  },
+  "maps": {
+    "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+    "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+    "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+    "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+    "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643"
+  },
+  "times": {
+    "sleeve": 0.75,
+    "catch": 3.45,
+    "rim": 4.9,
+    "grin": 5.4,
+    "end": 5.99
+  }
+}

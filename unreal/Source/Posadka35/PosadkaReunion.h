@@ -11,7 +11,7 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
-enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat,GarageJack,StationTicket };
+enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat,GarageJack,StationTicket,BridgeCatch };
 
 struct Moment
 {
@@ -30,7 +30,7 @@ struct Moment
     const char* Words() const {return Reply() ? Answer:Opening;}
 };
 
-enum class Place { Street, Club, Shop, Station, Garage };
+enum class Place { Street, Club, Shop, Station, Garage, Bridge };
 
 struct Situation
 {
@@ -62,7 +62,8 @@ inline int PickActivity(const Situation& S,int Last,int Prior,unsigned Choice)
     // Песню у ДК, часы у вокзала и капли под дождём замечают чаще.
     const int Weights[]={1+3*int(S.Near==Place::Station)+int(S.Night),
         1+3*int(S.Near==Place::Shop)+int(S.Rain),
-        1+3*int(S.Near==Place::Garage)+int(S.ByCar),1+int(S.Rain),
+        1+3*int(S.Near==Place::Garage)+int(S.ByCar),1+int(S.Rain)+
+        3*int(S.Near==Place::Bridge && !S.Rain && !S.Utug && S.ByCar),
         1+4*int(S.Near==Place::Club),4*int(S.Rain)};
     int Total=0;
     for (int I=0;I<6;++I) if (I!=Last && I!=Prior) Total+=Weights[I];
@@ -247,7 +248,7 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
-    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false,JackHeard=false,TicketHeard=false;
+    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false,JackHeard=false,TicketHeard=false,CatchHeard=false;
     bool AtClub(const Situation& S) const
     {
         return !ClubHeard && S.FreeCity && S.Near==Place::Club && S.ByCar;
@@ -281,7 +282,16 @@ class Life
             }
             return;
         }
-        if (!StationHeard && Scene.Beat==0 && S.Near==Place::Station && S.ByCar)
+        // Капли с рукава после «рыбалки». Нужен уже начавшийся жест.
+        if (!CatchHeard && S.FreeCity && S.Near==Place::Bridge && S.ByCar && !S.Rain &&
+            Scene.Beat==3 && Scene.Entry>=.35-1.e-6 && Scene.Entry<=1.95+1.e-6)
+        {
+            Scene.Opening="Я наш колпак из Кубены выудил!";
+            Scene.Answer="Рыба моей мечты! На тринадцать?";
+            Scene.Detail=Aside::BridgeCatch;
+            CatchHeard=true;
+        }
+        else if (!StationHeard && Scene.Beat==0 && S.Near==Place::Station && S.ByCar)
         {
             Scene.Opening="Часы в Читырке сошлись с вокзальными.";
             Scene.Answer="Вот это поворот! Там тоже встали?";
@@ -369,7 +379,7 @@ public:
                 Previous=PickActivity(Context,Previous,Lived->Beat,Draw);
                 Scene=FollowUp(Context,Previous,*Lived);
             }
-            if (Lived->Start.Near==S.Near) LocalExchange(S);
+            if (Lived->Start.Near==S.Near && (S.Near!=Place::Bridge || !Lived->Start.Rain)) LocalExchange(S);
             return;
         }
         // Дождь, стоянка и ночь повышают шанс подходящей зарисовки.

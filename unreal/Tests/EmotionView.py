@@ -23,6 +23,8 @@ def sheet(out, role, poses, impact):
     hero = 'Утюг' if role == 'utug' else 'Царёв'
     if 'shawarma' in poses:
         hero += '   /   У «Кубены»   /   ' + ('Ничоси! Это точно наш Каспер?' if role == 'utug' else 'Каспер взял две шаурмы. Одну нам.')
+    if 'sleeve' in poses:
+        hero += '   /   У моста   /   ' + ('Рыба моей мечты! На тринадцать?' if role == 'utug' else 'Я наш колпак из Кубены выудил!')
     if 'rush' in poses:
         hero += '   /   У вокзала   /   ' + ('До поезда полминуты. Я — скорость!' if role == 'utug' else 'Ты дату глянь. Билет на завтра.')
     if 'spell' in poses:
@@ -37,7 +39,7 @@ def sheet(out, role, poses, impact):
     for key in poses:
         ff.extend(['-i', str(out / (key+'.png'))])
     filters = [''.join(f'[{i}:v]' for i in range(5)) + 'hstack=inputs=5,pad=iw+40:ih+116:20:74:0x10171f']
-    title = hero if 'shawarma' in poses or 'spell' in poses or 'rush' in poses else hero + '   /   Два ключа'
+    title = hero if 'shawarma' in poses or 'spell' in poses or 'rush' in poses or 'sleeve' in poses else hero + '   /   Два ключа'
     filters.append(f"drawtext=font=DejaVu Sans:fontsize=22:fontcolor=white:x=20:y=13:text='{title}'")
     for i, label in enumerate(poses.values()):
         color = '0xB7C7D4' if not i else '0x89E5CC'
@@ -69,6 +71,9 @@ def render(args):
             poses = dict(rest='Покой', keys='Обещание', seen='Нас видят', lost='В зеркалах пусто', found='Снова погоня')
             shots = [(0, 0), (2, .4), (8, .8), (11, 1.19), (12, .383)]
         info['escape'] = dict(zip(poses, shots))
+    if args.bridge:
+        poses = dict(sleeve='0,75 с', catch='3,45 с', rim='4,9 с', grin='5,4 с', end='5,99 с')
+        info['times'] = dict(zip(poses, (.75, 3.45, 4.9, 5.4, 5.99)))
     if args.ticket:
         poses = {'rush': '1,65 с', 'read': '2,5 с', 'date': '4,0 с', 'grin': '5,3 с', 'end': '5,99 с'}
         info['times'] = dict(zip(poses, (1.65, 2.5, 4., 5.3, 5.99)))
@@ -141,6 +146,8 @@ def render(args):
             if args.garage_previous:
                 exe = args.garage_previous if key == 'before' else args.frame
                 expression = 'garage'
+            if args.bridge:
+                expression = 'bridge-catch'
             if args.ticket:
                 expression = 'station-ticket'
             if args.jack:
@@ -153,7 +160,7 @@ def render(args):
             if args.take:
                 cmd.append(args.take)
             arg = key if args.take else reaction.get(key)
-            if args.garage_previous or args.street or args.shop or args.jack or args.ticket:
+            if args.garage_previous or args.street or args.shop or args.jack or args.ticket or args.bridge:
                 arg = str(info['times'][key])
             if args.escape:
                 cmd[3] = 'escape'
@@ -186,6 +193,11 @@ def render(args):
     elif reaction:
         assert info['poses']['0']['pose'] == info['poses']['180']['pose']
         assert info['poses']['18']['pose'] != info['poses']['36']['pose']
+    elif args.bridge and args.role == 'utug':
+        # Утюг вначале слушает Царёва и возвращается в тот же покой в конце.
+        data = info['poses']
+        assert data['sleeve']['pose'] == data['end']['pose']
+        assert len({row['pose'] for row in data.values()}) == 4
     elif len({row['pose'] for row in info['poses'].values()}) != 5:
         raise ValueError('Unexpected number of distinct expressions')
     if not args.take:
@@ -202,6 +214,7 @@ if __name__ == '__main__':
     mode.add_argument('--previous', type=Path)
     mode.add_argument('--garage-previous', type=Path, help='Same garage line with the previous facial timing')
     mode.add_argument('--escape', action='store_true', help='Driver reactions during mission 58')
+    mode.add_argument('--bridge', action='store_true', help='Free roam at the bridge after switching to Tsarev')
     mode.add_argument('--ticket', action='store_true', help='Free roam at the station after switching to Utug')
     mode.add_argument('--jack', action='store_true', help='Free roam near the garage after switching to Utug')
     mode.add_argument('--shop', action='store_true', help='Free roam at the Kubena shop')

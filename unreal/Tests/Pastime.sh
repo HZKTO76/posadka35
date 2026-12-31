@@ -18,7 +18,7 @@ import json
 import sys
 with open(sys.argv[1],encoding="utf-8") as f:
     for item in json.load(f)["poi"]:
-        if item["id"] in ("дк","продукты","гараж","вокзал","привокзал"):
+        if item["id"] in ("дк","продукты","гараж","вокзал","привокзал","мост"):
             print(item["id"],*item["position"][:2])
 PY
 "$out/WaitingPose" "$data" "$partner" > "$out/gestures.csv"
