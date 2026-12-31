@@ -50,6 +50,7 @@ struct Reading
     int WestPass=0;
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
     unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
+    unsigned char ExchangeYard=0; // №58. Только фактическая передача руля во дворе.
     unsigned char ExitedFirst=0; // №56. 1 кассир, 2 старик, 0 в прежнем журнале и при читке.
     bool Waiver=false; // №49. Антон принял условие об ожидании без штрафа.
     bool BothNamed=false; // №48. Царёв назвал обоих со сцены.
@@ -600,6 +601,10 @@ struct Reading
             if (!First(57)) return GuardStatement() ? "Утюг просит ключи. Антон остался в банке. Сторож задержал один экипаж.":
                 "Утюг просит ключи. Антон остался в банке. Все экипажи выехали за друзьями.";
             return GuardStatement() ? "Один экипаж задержался у банка. Сторож даёт показания.":"Все экипажи выехали за друзьями.";
+        case 59:
+            if (ExchangeYard==1) return "Рома протянул Царёву ключи. «Утюг в том дворе нас выручил. Теперь решай, куда деньги».";
+            if (ExchangeYard==2) return "«Пока вы петляли, я успел хозяину позвонить. Клуб ещё продаётся», — говорит Рома.";
+            return "";
         case 61: return First(60) ? "Ночью Утюг слышал, как Царёв во сне просил бросить его.":"С разных этажей друзья переписывались до утра.";
         case 62: return First(61) ? "В клипе весь двор. Бпанчик смотрит прямо в камеру.":"Прокат стоил 100 тысяч. Во дворе Царёва не узнали.";
         case 63: return First(62) ? "Царёв знает, кто оплатил зал.":"Царёв ищет лица друзей в выкупленном партере.";
@@ -660,6 +665,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=58) ExchangeYard=0;
         if (Page<=56) ExitedFirst=0;
         if (Page<=49) Waiver=false;
         if (Page<=48) BothNamed=false;
@@ -709,7 +715,8 @@ struct Reading
         {
             const int Base=I==40 && MaskedVoices ? 'A'-1:I==41 && JointCall ? 'D'-1:
                 I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:I==49 && Waiver ? 'M'-1:
-                I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:'0';
+                I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:
+                I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -763,8 +770,10 @@ struct Reading
             const bool Seal=R.Page==49 && Ch>='M' && Ch<='O';
             // P/Q и R/S сохраняют очередь и исход захвата в одном байте №56.
             const bool Passage=R.Page==56 && Ch>='P' && Ch<='S';
-            const int Pick=Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Yard=R.Page==58 && (Ch=='T' || Ch=='U');
+            const int Pick=Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Yard) R.ExchangeYard=Ch=='T' ? 1:2;
             if (Passage) R.ExitedFirst=Ch<'R' ? 1:2;
             if (Seal) R.Waiver=true;
             if (Public) R.BothNamed=true;

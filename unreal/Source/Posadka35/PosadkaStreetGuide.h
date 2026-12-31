@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <span>
 
 namespace PosadkaStreetGuide
 {
@@ -16,11 +17,11 @@ struct Hint
     bool OnRoute;
 };
 
-template<class Node,std::size_t Size>
-inline Hint<Node> Guide(const Node (&Route)[Size],double X,double Y,double Reach=12.)
+template<class Node>
+inline Hint<Node> Guide(std::span<const Node> Route,double X,double Y,double Reach=12.)
 {
-    static_assert(Size>=2);
-    constexpr int Last=int(Size)-1;
+    if (Route.empty()) return {};
+    const int Last=int(Route.size())-1;
     constexpr double Lane=8.;
     const auto Goal=Route[Last];
     const Hint<Node> Bearing{Goal,std::hypot(Goal.X-X,Goal.Y-Y),false};
@@ -56,5 +57,12 @@ inline Hint<Node> Guide(const Node (&Route)[Size],double X,double Y,double Reach
     }
     if (std::hypot(Aim.X-X,Aim.Y-Y)<.25) return Bearing;
     return {Aim,Left+std::sqrt(Best),true};
+}
+
+template<class Node,std::size_t Size>
+inline Hint<Node> Guide(const Node (&Route)[Size],double X,double Y,double Reach=12.)
+{
+    static_assert(Size>=2);
+    return Guide(std::span<const Node>(Route),X,Y,Reach);
 }
 }
