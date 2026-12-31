@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–54. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–55. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -14,10 +14,10 @@ sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaChapterS
 cat <<'CPP'
 #include "TakesFiles.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -33,6 +33,7 @@ static std::string Id(const Convoy::Line& L){return L.Key;}
 static std::string Id(const Studio::Line& L){return L.Part.Id;}
 static std::string Id(const Advance::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaBusStop::Dialogue::Line& L){return L.Part.Id;}
+static std::string Id(const PosadkaCourtesy::Dialogue::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
 
 // Независимо от построенного игрой пути читаем ожидаемый файл с диска.
@@ -227,8 +228,32 @@ int main(int argc,char** argv)
     M.StopBusStopSound();
     assert(!M.BusStopNotice.IsValid());
 
+    Chapter=55;
+    using Lobby=PosadkaCourtesy::Phase;
+    auto& Scene=M.Motel.Courtesy;
+    const auto PlayLobby=[&](Lobby P)
+    {
+        Scene.Cut(P);
+        M.CourtesySound();
+        Verify(PosadkaCourtesy::Dialogue::Render(Scene,Read),M.CourtesyNotice);
+    };
+    for (bool Whole:{false,true})
+    {
+        Scene={};
+        Scene.Whole=Whole;
+        for (auto P:{Lobby::Entry,Lobby::Blackout,Lobby::Switch,Lobby::Listen,Lobby::Choose}) PlayLobby(P);
+        Scene.Pick=1;
+        for (auto P:{Lobby::Grip,Lobby::Slip,Lobby::Help,Lobby::Review}) PlayLobby(P);
+        Scene.Pick=2;
+        PlayLobby(Lobby::Leave);
+        PlayLobby(Lobby::Review);
+    }
+    assert(M.MasterRequests==BeforeYard);
+    M.StopCourtesySound();
+    assert(!M.CourtesyNotice.IsValid());
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=54;++I)
+    for (int I=47;I<=55;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -245,7 +270,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16};
         assert(Count==Counts[I-47]);
     }
 }
