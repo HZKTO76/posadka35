@@ -1,0 +1,20 @@
+[
+  {"key": "m56_motor", "speaker": "Utug", "text": "Слышишь мотор?", "limit_ms": 2000},
+  {"key": "m56_warn", "speaker": "Guard", "text": "Парень! Штора идёт!", "limit_ms": 2000},
+  {"key": "m56_two", "speaker": "Tsarev", "text": "Там ещё двое!", "limit_ms": 2000},
+  {"key": "m56_mine", "speaker": "Utug", "text": "Я подхвачу.", "limit_ms": 2000},
+  {"key": "m56_bag", "speaker": "Anton", "text": "Всё, сумку бросаю!", "limit_ms": 2000},
+  {"key": "m56_grip", "speaker": "Utug", "text": "Держу! Зови их!", "limit_ms": 2000},
+  {"key": "m56_show", "speaker": "Bpanchik", "text": "Узнал? Мы с показа!", "limit_ms": 2000},
+  {"key": "m56_jam", "speaker": "Utug", "text": "Снизу подниму.", "limit_ms": 2000},
+  {"key": "m56_line", "speaker": "Tsarev", "text": "Сюда! По одному!", "limit_ms": 2000},
+  {"key": "m56_together", "speaker": "Utug", "text": "Левый край держи!", "limit_ms": 2000},
+  {"key": "m56_bend", "speaker": "Tsarev", "text": "Отец, пригнись!", "limit_ms": 2000},
+  {"key": "m56_counter", "speaker": "Utug", "text": "Девушка, ко мне!", "limit_ms": 2000},
+  {"key": "m56_heel", "speaker": "Cashier", "text": "Каблук застрял!", "limit_ms": 2000},
+  {"key": "m56_walk", "speaker": "Elder", "text": "Сам, я сам.", "limit_ms": 2000},
+  {"key": "m56_clear", "speaker": "Cashier", "text": "За мной никого.", "limit_ms": 2000},
+  {"key": "m56_out", "speaker": "Elder", "text": "Всё, вышел.", "limit_ms": 2000},
+  {"key": "m56_hand", "speaker": "Tsarev", "text": "Дай ладонь. Цела?", "limit_ms": 2000},
+  {"key": "m56_count", "speaker": "Utug", "text": "Пальцы есть. Считай.", "limit_ms": 2000}
+]
