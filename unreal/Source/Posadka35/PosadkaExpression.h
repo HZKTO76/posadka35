@@ -146,6 +146,31 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=(Utug ? .21f:.11f)*Ask+(Utug ? .31f:.42f)*Worry;
         C.Squint=(Utug ? .04f:.17f)*Ask+.21f*Grin;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::StationClock)
+    {
+        // Утюг успевает проверить время, а затем с самым серьёзным видом
+        // изображает удивление. До Царёва шутка доходит на последнем слове.
+        const float Check=Beat(T,.16f,.72f,1.78f,2.85f);
+        const float Surprise=Beat(T,2.58f,3.18f,3.65f,4.32f);
+        const float Grin=Utug ? Beat(T,4.19f,4.63f,5.15f,5.91f)
+                              : Beat(T,4.77f,5.29f,5.56f,5.97f);
+        C.Smile=(Utug ? .35f:.62f)*Grin;
+        C.Brow=(Utug ? -.25f:.26f)*Check+(Utug ? .73f:-.14f)*Surprise+.17f*Grin;
+        C.Tension=(Utug ? .16f:.08f)*Check+.14f*Surprise;
+        C.Squint=(Utug ? .19f:.04f)*Check+.23f*Grin;
+    }
+    else if (Shot.Detail==PosadkaReunion::Aside::WetShoes)
+    {
+        // Утюг щурится от дождя, на затянутом ответе на секунду
+        // выпрямляет брови и только потом признаётся, что промок.
+        const float Cold=Beat(T,.06f,.42f,2.59f,3.32f);
+        const float Brave=Beat(T,2.64f,3.12f,3.87f,4.34f);
+        const float Admit=Beat(T,4.04f,4.58f,5.34f,5.96f);
+        C.Smile=Utug ? .16f*Brave:.39f*Beat(T,4.71f,5.19f,5.4f,5.95f);
+        C.Brow=Utug ? -.44f*Cold+.46f*Brave-.33f*Admit:.54f*Cold-.21f*Brave+.08f*Admit;
+        C.Tension=Utug ? .41f*Cold+.34f*Admit:.23f*Cold+.12f*Brave;
+        C.Squint=Utug ? .34f*Cold+.11f*Brave+.29f*Admit:.07f*Cold+.19f*Admit;
+    }
     if (Shot.SpeakerUtug()==Utug && Shot.Words())
         Say(C,Shot.Words(),T-(Shot.Reply() ? 3.f:0.f),3.f);
     return C;

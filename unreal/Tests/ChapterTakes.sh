@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–56. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–57. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -14,10 +14,10 @@ sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaChapterS
 cat <<'CPP'
 #include "TakesFiles.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -35,6 +35,7 @@ static std::string Id(const Advance::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaBusStop::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaCourtesy::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaBrace::Dialogue::Line& L){return L.Part.Id;}
+static std::string Id(const PosadkaEight::Dialogue::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
 
 // Независимо от построенного игрой пути читаем ожидаемый файл с диска.
@@ -301,8 +302,49 @@ int main(int argc,char** argv)
     M.StopBraceSound();
     assert(!M.BraceNotice.IsValid());
 
+    Chapter=57;
+    using Round=PosadkaEight::Phase;
+    auto& Call=M.Motel.Eight;
+    const auto PlayRound=[&](Round P)
+    {
+        Call.Cut(P);
+        M.EightSound();
+        Verify(PosadkaEight::Dialogue::Render(Call,Read),M.EightNotice);
+    };
+    for (int First:{0,1,2})
+    {
+        Call={};
+        Call.First=First;
+        PlayRound(Round::Entry);
+    }
+    for (int Bar:{0,1}) for (int Misses:{0,1,2})
+    {
+        Call.Bar=Bar;
+        Call.Misses=Misses;
+        PlayRound(Round::Ready);
+        PlayRound(Round::Lead);
+        PlayRound(Round::Count);
+        if (Misses) PlayRound(Round::Slip);
+    }
+    for (int Outcome:{1,2,3}) for (bool Witness:{false,true})
+    {
+        Call={};
+        Call.Bar=1;Call.Witness=Witness;
+        Call.Help=Outcome==2;Call.BagLost=Outcome==3;
+        PlayRound(Round::Reply);
+        PlayRound(Round::Choose);
+        Call.Pick=1;
+        PlayRound(Round::Wait);
+        Call.Pick=2;
+        PlayRound(Round::Leave);
+        PlayRound(Round::Review);
+    }
+    assert(M.MasterRequests==BeforeYard);
+    M.StopEightSound();
+    assert(!M.EightNotice.IsValid());
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=56;++I)
+    for (int I=47;I<=57;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -319,7 +361,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22};
         assert(Count==Counts[I-47]);
     }
 }

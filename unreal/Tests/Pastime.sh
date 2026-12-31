@@ -6,10 +6,11 @@ data=${2:-Content/PosadkaData}
 partner=${3:-"$data"}
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
-for t in Pastime WaitingPose SwitchWindow ReunionLines ReunionLook; do
+for t in Pastime StreetReferences WaitingPose SwitchWindow ReunionLines ReunionLook; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
         "Tests/$t.cpp" -o "$out/$t"
 done
+"$out/StreetReferences" > "$out/street-references.csv"
 "$out/SwitchWindow" > "$out/window.csv"
 "$out/ReunionLines" > "$out/lines.csv"
 python3 -B - "$data/runtime/world.json" <<'PY' | "$out/Pastime" > "$out/timelines.csv"

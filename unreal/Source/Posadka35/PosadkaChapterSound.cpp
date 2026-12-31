@@ -23,6 +23,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaEightLines.h"
 #include "PosadkaBraceLines.h"
 #include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
@@ -315,6 +316,35 @@ void APosadkaMode::StopBankYardSound()
 {
     if (BankYardNotice.IsValid()) BankYardNotice->Stop();
     BankYardNotice=nullptr;
+}
+
+// №57. Смена четвёрки или плана не обрывает последнее касание.
+void APosadkaMode::EightSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaEight::Dialogue::Play(Motel.Eight);
+    if (Track.empty())
+    {
+        if (EightNotice.IsValid()) EightNotice->Stop();
+        EightNotice=nullptr;
+        return;
+    }
+    PlayChapterSignal(this,EightNotice,Track,0.,true);
+}
+
+void APosadkaMode::EightTap(int I,bool Hit)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tap=PosadkaEight::Foley::Tap(I,Hit);
+    if (!Tap.empty()) PlayChapterSignal(this,EightEcho,Tap,0.,true);
+}
+
+void APosadkaMode::StopEightSound()
+{
+    if (EightNotice.IsValid()) EightNotice->Stop();
+    if (EightEcho.IsValid()) EightEcho->Stop();
+    EightNotice=nullptr;
+    EightEcho=nullptr;
 }
 
 void APosadkaMode::BraceSound()

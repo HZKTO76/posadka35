@@ -1,10 +1,69 @@
 #include <string_view>
 #include "Idle.inl"
 #include "Gaze.inl"
+// В свободном городе Утюг подходит к ожидающему Царёву и передаёт ему управление.
+// Тревога может прервать разговор на любой реплике.
+void CheckStreetReferences()
+{
+    using PosadkaStory::Hero;
+    int Runs=0;
+    for (int Hz:{30,60,120}) for (bool Garage:{false,true}) for (int End:{1,4,6})
+    {
+        APosadkaMode M;
+        M.bStory=false;M.bFreeDuo=true;
+        M.Story.Lead=Hero::Utyug;
+        M.A.Hero->bPartner=true;
+        M.A.Here.X=1800.;M.B.Here.X=0.;
+        M.Level.Hidden=true;
+        M.Weather.Rain.Wet=Garage ? .5:0.;
+        M.Downtime.Town.Points[Garage ? 2:3].Valid=true;
+        M.Downtime.Seed(875);
+        const int Beat=Garage ? 5:0;
+        const float Dt=1.f/Hz;
+        const auto& Action=M.Downtime.LastAction();
+        int I=0;
+        for (;I<600*Hz;++I)
+        {
+            M.TickReunion(Dt,false);
+            if (I>=90*Hz && Action.Playing() && Action.Beat==Beat && Action.Elapsed>=.5) break;
+        }
+        assert(I<600*Hz && M.B.Hero->ActiveBeat()==Beat && !Action.Start.Utug);
+        assert(Action.Start.ByCar && Action.Start.Rain==Garage);
+        const auto Entry=Action.Elapsed;
+        M.A.Here.X=232.;
+        M.Level.Hidden=false;
+        M.Pass();
+        const auto& Shot=M.Reunion.Now();
+        assert(Shot.Active() && Shot.Pair && Shot.Beat==Beat && Shot.Entry==Entry);
+        assert(M.User.Pawn==&M.B && M.Walker==&M.B && M.Story.Lead==Hero::Tsarev);
+        assert(!M.B.Hero->bPartner && M.A.Hero->bPartner);
+        assert(Shot.Opening && Shot.Answer);
+        assert(std::string_view(Shot.Opening)==(Garage ? "Утюг, тебе там нормально?":"Часы в Читырке сошлись с вокзальными."));
+        assert(std::string_view(Shot.Answer)==(Garage ? "Норма-а-ально. У меня в кедах Кубена.":"Вот это поворот! Там тоже встали?"));
+        FMinimalViewInfo View;
+        for (int Frame=0;Frame<End*Hz;++Frame)
+        {
+            const bool Reply=Frame>=3*Hz;
+            assert(Shot.Active() && Shot.Reply()==Reply && Shot.SpeakerUtug()==Reply);
+            assert(Shot.Words()==(Reply ? Shot.Answer:Shot.Opening));
+            assert(M.B.MomentCamera(View));
+            if (End<6 && Frame+1==End*Hz) M.Pursuit.Stars=1;
+            M.TickReunion(Dt,false);
+        }
+        assert(!Shot.Active() && !Shot.Opening && !Shot.Answer && !M.B.MomentCamera(View));
+        assert(M.B.Hero->ActiveBeat()<0 && M.A.Hero->ActiveBeat()<0);
+        assert(M.B.Hero->Pose->Line==PosadkaFace::Cue{} && M.A.Hero->Pose->Line==PosadkaFace::Cue{});
+        assert(M.User.Pawn==M.Walker && M.Story.Lead==Hero::Tsarev);
+        ++Runs;
+    }
+    std::printf("%d street exchanges: free duo, station and garage, both lines, pursuit and release OK\n",Runs);
+}
+
 int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
+    CheckStreetReferences();
     for (int Page:{16,17,18,19,20,21})
     {
         APosadkaMode M;

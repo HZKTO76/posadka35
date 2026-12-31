@@ -1,0 +1,104 @@
+{
+  "blender": "4.3.0",
+  "rig": "32e72f5fd598887ee9b8b22e5954ef5e39eee1e71fc98c935375eb04330c4d2f",
+  "eye": [
+    0.88,
+    0.006,
+    1.639
+  ],
+  "target": [
+    0.092,
+    0.006,
+    1.6199999999999999
+  ],
+  "lens": 85,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "samples": 8,
+  "seed": 160,
+  "width": 324,
+  "height": 396,
+  "poses": {
+    "clock1": {
+      "pose": "700fb89f1175a9199a04cff88027c8fcb77a9d784394b915f511d4ce54cdea80",
+      "frame": "60416e705a2d7e5d9e46a276bb86f0ea1195a62f1abb9e909ad25544baad4d0f",
+      "max_mm": 9.9368
+    },
+    "clock2": {
+      "pose": "88c1036ee39bf9169065798893009a56894febfe292ce6d95eba44679e74173d",
+      "frame": "6c4396fc1922e976805290efa06879f7b2d1d62760ceb98b82c909dcc471ecfd",
+      "max_mm": 6.1696
+    },
+    "rain1": {
+      "pose": "be65415472169b0e02c6aa0b825a1664677cd8ab25132f43a8137408f58f8e1a",
+      "frame": "612894b7bc36eea4794b528b3d383ea4560b04bb3babf7828820ec36ead781a6",
+      "max_mm": 9.9626
+    },
+    "rain2": {
+      "pose": "43eb684ed946bad3ade59eb7ecf864c2265628936a1b4da57bdc9a1165e5c01a",
+      "frame": "c8707604e4580872c0635ef179d9a02e0134362abee68d930803cf3d94ca5f48",
+      "max_mm": 11.7312
+    },
+    "rain3": {
+      "pose": "b4f3d778a76dd62e9e627837e8b91b7d8b151bb717f0e74e505baeaca8ba1d01",
+      "frame": "46939211a55717cfd5a05ac79768f407b33a4c48fde6de36878c6df85963f026",
+      "max_mm": 12.7139
+    }
+  },
+  "maps": {
+    "face.png": "01348ade9e98ceb3587fbaa0bfd6554d118a4afba9561dad7665aaf50ecf5f0e",
+    "face_n.png": "17f2e4f218df7e094a52ba70e32918b9aa9f86aa439da7e1806c92f3c668f37c",
+    "face_r.png": "15776fb259b46b30321d81a8a2ef51640dd3d0dc6787a17b34b179e7e41c2f49",
+    "body.png": "3299b4cff61dc87be7bc775fb2d1a2d0e7a7c62d7465f226fe8c1b696f0563fe",
+    "body_n.png": "4f7bf4e0d6fb1d8c37d3def02378bcd1b9d161b3b20afe2a5404650f56134643"
+  },
+  "times": {
+    "clock1": 3.4,
+    "clock2": 5.3,
+    "rain1": 1.1,
+    "rain2": 3.5,
+    "rain3": 4.9
+  }
+}
