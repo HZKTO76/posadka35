@@ -5,13 +5,14 @@
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG,
-ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK и ELEVENLABS_VOICE_DYUSHA.
+ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA и ELEVENLABS_VOICE_VIKA.
 Значение для роли — точный ID её готового голоса, без имени и без URL.
 Для проверки без синтеза используйте --check-voices [--speaker Tsarev].
 Если ID не задан, проверка ищет точное имя в сохранённых голосах. Для записи
 по именам явно добавьте --resolve-by-name к --generate.
 Только --generate отправляет текст и расходует кредиты. Без --speaker выбраны
-все роли. Готовые файлы сохраняются в Saved/Eleven/<key>.pcm без замены.
+все сольные роли. Ключи Crowd оставлены для отдельной записи зала.
+Готовые файлы сохраняются в Saved/Eleven/<key>.pcm без замены.
 При изменении текста или голоса используйте другой --out. Формат дубля —
 один канал signed 16-bit LE, 24 кГц, без заголовка и без нормализации.
 """
@@ -34,7 +35,7 @@ ALIASES = {
     "Mama": ("мама", "mama"), "Viper": ("вайпер", "viper"),
     "Cashier": ("кассир", "cashier"), "Neighbour": ("соседка", "neighbour"),
     "Kasper": ("каспер", "kasper"), "Grom": ("гром", "grom"),
-    "Halifax": ("галифакс", "halifax"),
+    "Halifax": ("галифакс", "halifax"), "Vika": ("вика", "vika"),
 }
 SPEAKERS = tuple(ALIASES)
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
@@ -227,7 +228,13 @@ def main(argv=None):
     try:
         pending = []
         selected = (args.speaker,) if args.speaker else SPEAKERS
-        lines = [line for line in sheet(args.sheet) if line["speaker"] in selected] if args.sheet else []
+        rows = sheet(args.sheet, speakers=(*SPEAKERS, "Crowd")) if args.sheet else []
+        lines = [line for line in rows if line["speaker"] in selected]
+        crowd = [line["key"] for line in rows if line["speaker"] == "Crowd"]
+        if crowd and not args.speaker:
+            print("Отдельно записать зал", *crowd)
+            if not lines:
+                return 0
         if args.check_voices:
             roles = dict.fromkeys(line["speaker"] for line in lines) if args.sheet else selected
             if not roles:

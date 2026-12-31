@@ -67,6 +67,20 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_audience_is_separate_from_solo_recordings(self):
+        os.environ.update(self.keys)
+        crowd = dict(speaker="Crowd", text="Харовск!", key="m48_crowd_city", limit_ms=2000)
+        self.write([crowd])
+        self.call("--generate")
+        self.https.assert_not_called()
+        self.write([self.lines[0], self.lines[1], crowd])
+        self.call("--generate", "--speaker", "Tsarev")
+        self.call("--generate")
+        self.assertEqual(self.conn.request.call_count, 2)
+        self.assertEqual(sorted(p.name for p in self.out.iterdir()), ["tsarev.pcm", "utug.pcm"])
+        self.write([self.lines[0], crowd | dict(speaker="Typo")])
+        self.call("--speaker", "Tsarev", expected=1)
+
     def test_identity_and_idempotence(self):
         os.environ.update(self.keys)
         self.call("--generate", "--speaker", "Tsarev")
@@ -131,7 +145,7 @@ class TestElevenTakes(unittest.TestCase):
     def test_check_without_synthesis(self):
         os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
         names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
-                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс"]
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика"]
         saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
                  for n, role in zip(names, takes.SPEAKERS, strict=True)]
         ignore = dict(name="Царев", category="premade", voice_id="premade001")
