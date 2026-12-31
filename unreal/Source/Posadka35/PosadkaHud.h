@@ -49,6 +49,7 @@ private:
     void ConvoyDirection(const APosadkaMode& Mode,float Top);
     void SidingDirection(const APosadkaMode& Mode,float Top);
     void BankYardDirection(const APosadkaMode& Mode,float Top);
+    void BraceDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CourtesyDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BusStopDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void AdvanceDirection(const APosadkaMode& Mode,float Top,float W,float H);

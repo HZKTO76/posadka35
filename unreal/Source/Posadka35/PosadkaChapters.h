@@ -50,6 +50,7 @@ struct Reading
     int WestPass=0;
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
     unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
+    unsigned char ExitedFirst=0; // №56. 1 кассир, 2 старик, 0 в прежнем журнале и при читке.
     bool Waiver=false; // №49. Антон принял условие об ожидании без штрафа.
     bool BothNamed=false; // №48. Царёв назвал обоих со сцены.
     bool CoinTake=false; // №45. Звон пятака у Утюга, отдельно от карты для Дюши.
@@ -589,7 +590,12 @@ struct Reading
             FareCovered() ? "Автобус уехал. Делить гонорар не пришлось.":"За ожидание Вика вычла 50 тысяч.";
         case 56: return GuardStatement() ? "Сторож держится за перила. «Парень, теперь к двери! Там люди!»":
             "За спиной Утюга скребёт подошва. Сторож сам нащупывает перила. Впереди кричит кассирша.";
-        case 57: return First(56) ? "Дверь удержали." : First(36) ? "Бпанчик узнал вас с показа и помог.":"Створка упала. Антон бросил одну из сумок.";
+        case 57:
+            if (ExitedFirst==1) return First(56) ? "Кассир ковыляет в одной туфле. Старик несёт вторую. Сумки целы.":
+                First(36) ? "Бпанчик подхватил створку. Старик подобрал туфлю кассира.":"Старик несёт туфлю кассира. Антон бросил сумку.";
+            if (ExitedFirst==2) return First(56) ? "Старик сел у окна. Кассир пересчитала людей. Сумки целы.":
+                First(36) ? "Бпанчик подхватил створку. Кассир усадила старика у окна.":"Кассир усадила старика у окна. Антон бросил сумку.";
+            return First(56) ? "Дверь удержали." : First(36) ? "Бпанчик узнал вас с показа и помог.":"Створка упала. Антон бросил одну из сумок.";
         case 58: return GuardStatement() ? "Один экипаж задержался у банка. Сторож даёт показания.":"Все экипажи выехали за друзьями.";
         case 61: return First(60) ? "Ночью Утюг слышал, как Царёв во сне просил бросить его.":"С разных этажей друзья переписывались до утра.";
         case 62: return First(61) ? "В клипе весь двор. Бпанчик смотрит прямо в камеру.":"Прокат стоил 100 тысяч. Во дворе Царёва не узнали.";
@@ -651,6 +657,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=56) ExitedFirst=0;
         if (Page<=49) Waiver=false;
         if (Page<=48) BothNamed=false;
         if (Page<=45) CoinTake=false;
@@ -698,7 +705,8 @@ struct Reading
         for (int I=0;I<Page;++I)
         {
             const int Base=I==40 && MaskedVoices ? 'A'-1:I==41 && JointCall ? 'D'-1:
-                I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:I==49 && Waiver ? 'M'-1:'0';
+                I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:I==49 && Waiver ? 'M'-1:
+                I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -750,8 +758,11 @@ struct Reading
             const bool Coin=R.Page==45 && Ch>='H' && Ch<='J';
             const bool Public=R.Page==48 && Ch>='K' && Ch<='L';
             const bool Seal=R.Page==49 && Ch>='M' && Ch<='O';
-            const int Pick=Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // P/Q и R/S сохраняют очередь и исход захвата в одном байте №56.
+            const bool Passage=R.Page==56 && Ch>='P' && Ch<='S';
+            const int Pick=Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Passage) R.ExitedFirst=Ch<'R' ? 1:2;
             if (Seal) R.Waiver=true;
             if (Public) R.BothNamed=true;
             if (Coin) R.CoinTake=true;
