@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№56 · Держи дверь](Docs/Handoff/Brace.md). На стоянке банка нажмите E за Утюга. Приготовьтесь по E и нажмите ещё раз в зелёной зоне. Если створка упала, удерживайте E. Клавиши 1 и 2 задают очередь выхода. [Кадры трёх исходов](Docs/Handoff/Brace/Brace.jpg) · [32 секунды в Blender](Docs/Handoff/Brace/Brace.mp4).
+
 [№55 · Вежливые люди](Docs/Handoff/Courtesy.md). У «Рубежа» нажмите E за Царёва. После выстрела переключитесь на Утюга по Tab. На 1 и E помогите сторожу, на 2 пройдите дальше. [Свет и два исхода](Docs/Handoff/Courtesy/Courtesy.jpg) · [30 секунд в Blender](Docs/Handoff/Courtesy/Courtesy.mp4).
 
 [№54 · До звонка](Docs/Handoff/BusStop.md). На стоянке у «Рубежа» передайте ключ Царёву на Tab и нажмите E. Выберите, кто оплатит ожидание. Если нужен номер рейса, нажмите E при зелёной рамке. [Кадры](Docs/Handoff/BusStop/BusStop.jpg) · [Видео в Blender, 656 КБ](Docs/Handoff/BusStop/BusStop.mp4).
