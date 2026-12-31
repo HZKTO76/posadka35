@@ -36,12 +36,13 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49")], [29, 24])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 322)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50")], [29, 24, 33])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 355)
+        self.assertEqual(sum(r["speaker"] == "Vika" for r in groups["50"]), 7)
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49"):
+        for part in ("48", "49", "50"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])

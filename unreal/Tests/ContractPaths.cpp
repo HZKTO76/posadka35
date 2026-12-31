@@ -230,7 +230,14 @@ void Sign(const Reading& At49)
         Back(A,At49);
         if (Pick==3) Reject(A,48,char('0'+A.Choice[48]));
         if (!At49.BothNamed) Reject(A,49,Seal ? 'O':'3');
-        assert(A.OptionsNow().Count()==1);
+        assert(A.OptionsNow().Count()==3);
+        for (int Extra:{2,3})
+        {
+            const auto Branch=Step(A,Extra);
+            assert(Branch.Choice[50]==Extra && Branch.Waiver==Seal);
+            assert(Branch.Friendship()==A.Friendship()-(Extra==2));
+        }
+        // Старый журнал с 1 в №50 не содержит обещания эфира.
         const auto B=Step(A,1);
         const bool Show=At49.CoinMix() || Pick==3;
         const bool Mom=At49.Choice[42]==1,Truck=At49.Choice[47]==3;

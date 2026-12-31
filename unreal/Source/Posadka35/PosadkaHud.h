@@ -48,6 +48,7 @@ private:
     void ProofDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ConvoyDirection(const APosadkaMode& Mode,float Top);
     void SidingDirection(const APosadkaMode& Mode,float Top);
+    void WindowDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ContractDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void OpenAirDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void SpareDirection(const APosadkaMode& Mode,float Top,float W,float H);

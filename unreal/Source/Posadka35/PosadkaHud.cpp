@@ -330,7 +330,8 @@ void APosadkaHud::DrawHUD()
     }
     if (Mode->bChapters && Mode->Motel.Active())
     {
-        if (Mode->Motel.Contract.Active()) ContractDirection(*Mode,0,W,H);
+        if (Mode->Motel.Window.Active()) WindowDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Contract.Active()) ContractDirection(*Mode,0,W,H);
         else if (Mode->Motel.Concert.Active()) OpenAirDirection(*Mode,0,W,H);
         else if (Mode->Motel.Change.Active()) SpareDirection(*Mode,0,W,H);
         else if (Mode->Motel.Knock.Active()) LatchDirection(*Mode,0,W,H);
@@ -486,6 +487,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==50) WindowDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==49) ContractDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==48) OpenAirDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==47) ConvoyDirection(*Mode,Top);
@@ -544,7 +546,8 @@ void APosadkaHud::DrawHUD()
     const auto& Chase=Mode->Pursuit;
     if (Chase.Stars)
     {
-        if (Mode->bChapters && Mode->Chapters.Book.Page==49) ContractDirection(*Mode,104.f,W,H);
+        if (Mode->bChapters && Mode->Chapters.Book.Page==50) WindowDirection(*Mode,104.f,W,H);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==49) ContractDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==48) OpenAirDirection(*Mode,104.f,W,H);
         Box(W-325,26,299,68,Panel);
         Label(FString::Printf(TEXT("РОЗЫСК   %d / 5      ДПС   %d"),Chase.Stars,Chase.Count()),
@@ -735,7 +738,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=49) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=50) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -758,6 +761,17 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         {
             const auto P=Mode.Fair.Target();
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
+        }
+        else if (N==50)
+        {
+            const auto P=PosadkaWindow::Venue;
+            const auto& Way=PosadkaWindow::Road::Route;
+            for (size_t J=1;J<std::size(Way);++J)
+            {
+                const auto A=Way[J-1],B=Way[J];
+                Line(Project(EastSouth(A.X*100.,A.Y*100.)),Project(EastSouth(B.X*100.,B.Y*100.)),Amber,2.4f);
+            }
+            Stop({P.X,P.Y,0.},TEXT("Кафе у банка"),false);
         }
         else if (N==49)
         {
