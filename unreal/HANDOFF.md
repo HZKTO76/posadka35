@@ -1,6 +1,8 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-**[№71 · Слишком громко](Docs/Handoff/Relay.md)** · `codex/ue56-runway-radio` поверх #258. Царёв ловит два стука у проходной «Сосен». Ответ Антону или проба Бпанчика меняют продолжение. [Кадры Blender](Docs/Handoff/Relay/Relay.jpg), [ролик 4,2 с с шумами C++](Docs/Handoff/Relay/Relay.mp4), [журнал проверок](Docs/Handoff/Relay/relay-runs.csv) вне UE. Полученные 653 PCM совпадают с 946baabe. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 222 ключа №64–71. Дальше поставить №72 «Чемодан на двоих». Открыты живое прохождение на Win64, прослушивание и профиль RX 6600.
+**[№72 · Чемодан на двоих](Docs/Handoff/Cargo.md)** · `codex/ue56-case-flight` поверх #259. Утюг выбирает, кому достанется трос БПАН, закрывает оба замка и предупреждает Бпанчика. В №75 трос может вернуться к Царёву. [Кадры Blender](Docs/Handoff/Cargo/Cargo.jpg), [видео 4,8 с, 233 КиБ](Docs/Handoff/Cargo/Cargo.mp4) и [журнал](Docs/Handoff/Cargo/cargo-runs.csv) получены вне UE. Полученные 653 PCM совпадают с 946baabe. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 247 ключей №64–72. Дальше поставить №73 «Музыку выключи». На Windows открыты прохождение, прослушивание и профиль RX 6600.
+
+**[№71 · Слишком громко](Docs/Handoff/Relay.md)** · `codex/ue56-runway-radio` поверх #258. Царёв ловит два стука у проходной «Сосен». Ответ Антону или проба Бпанчика меняют продолжение. [Кадры Blender](Docs/Handoff/Relay/Relay.jpg), [ролик 4,2 с с шумами C++](Docs/Handoff/Relay/Relay.mp4), [журнал проверок](Docs/Handoff/Relay/relay-runs.csv) вне UE. Полученные 653 PCM совпадают с 946baabe.
 
 **[№70 · Заявки до полуночи](Docs/Handoff/Midnight.md)** · `codex/ue56-midnight` поверх #257. Утюг ведёт Читырку из «Сосен», Царёв решает, куда пригласить зрителей. Эфир и запись возвращаются в №73–74. [Кадры Blender](Docs/Handoff/Midnight/Midnight.jpg) и [3,9 с со звуками из C++](Docs/Handoff/Midnight/Button.mp4) вне UE.
 
