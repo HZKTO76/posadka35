@@ -31,20 +31,20 @@ int main(int argc,char** argv)
         Time=2.f+Frame/20.f;
         Cue=PosadkaFace::Recording(Utug,true,Time);
     }
-    else if (Name=="station-clock" || Name=="wet-shoes" || Name=="shop-treat")
+    else if (Name=="station-clock" || Name=="wet-shoes" || Name=="shop-treat" || Name=="garage-jack")
     {
         using namespace PosadkaReunion;
-        const bool Rain=Name=="wet-shoes",Shop=Name=="shop-treat";
-        Situation S{true,false,false,false,false,Rain,false,true,232.,Shop ? Place::Shop:Rain ? Place::Garage:Place::Station};
-        S.FreeCity=Shop;
+        const bool Rain=Name=="wet-shoes",Shop=Name=="shop-treat",Jack=Name=="garage-jack";
+        Situation S{true,false,false,false,Jack,Rain,false,true,232.,Shop ? Place::Shop:(Rain || Jack) ? Place::Garage:Place::Station};
+        S.FreeCity=Shop || Jack;
         Life L;
         for (int I=0;I<90*60;++I) L.Tick(1./60.,S,0);
         S.Clear=S.Switched=true;
-        L.Tick(0.,S,Shop ? 1:Rain ? 7:0);
+        L.Tick(0.,S,Jack ? 2:Shop ? 1:Rain ? 7:0);
         auto Shot=L.Now();
-        if (Shot.Detail!=(Shop ? Aside::ShopTreat:Rain ? Aside::WetShoes:Aside::StationClock)) return 2;
+        if (Shot.Detail!=(Jack ? Aside::GarageJack:Shop ? Aside::ShopTreat:Rain ? Aside::WetShoes:Aside::StationClock)) return 2;
         if (!(std::cin>>Shot.Seconds) || !(Shot.Seconds>=0. && Shot.Seconds<6.)) return 2;
-        Cue=PosadkaFace::Exchange(Shot,!Utug,Utug);
+        Cue=PosadkaFace::Exchange(Shot,Shot.Utug==Utug,Utug);
     }
     else if (Name=="escape")
     {

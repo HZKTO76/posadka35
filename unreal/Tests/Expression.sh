@@ -23,6 +23,13 @@ for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion Emot
                 for t in 1.2 2.5 2.9 3.8 4.7 5.4 5.9; do
                     "$out/$test" "$rig" "$role" shop-treat "$out/frame.bin" <<< "$t"
                 done
+                for t in 1.1 1.8 3.6 5.2 5.99; do
+                    "$out/$test" "$rig" "$role" garage-jack "$out/frame.bin" <<< "$t"
+                done
+                # На 5,99 с сверяем всю позу с игровым покоем. В исходной сетке
+                # Утюга улыбка, которую снимает PosadkaFace::Patch.
+                "$out/$test" "$rig" "$role" neutral "$out/neutral.bin"
+                cmp "$out/frame.bin" "$out/neutral.bin"
                 for pose in before neutral smile concern line; do
                     "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
                 done

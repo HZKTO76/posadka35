@@ -1,0 +1,104 @@
+{
+  "blender": "4.3.0",
+  "rig": "6bce0b3965b0e286ba69070dc14633f64f079d793c7e81d2b5a6b804204f8b71",
+  "eye": [
+    0.88,
+    0.006,
+    1.639
+  ],
+  "target": [
+    0.092,
+    0.006,
+    1.6199999999999999
+  ],
+  "lens": 85,
+  "studio": [
+    [
+      [
+        1.1,
+        -0.81,
+        1.0
+      ],
+      33,
+      [
+        1.0,
+        0.86,
+        0.73
+      ],
+      1.05
+    ],
+    [
+      [
+        1.1,
+        0.98,
+        0.24
+      ],
+      14,
+      [
+        0.73,
+        0.84,
+        1.0
+      ],
+      1.3
+    ],
+    [
+      [
+        -0.77,
+        0.47,
+        0.68
+      ],
+      32,
+      [
+        1.0,
+        0.84,
+        0.67
+      ],
+      0.76
+    ]
+  ],
+  "samples": 8,
+  "seed": 160,
+  "width": 324,
+  "height": 396,
+  "poses": {
+    "spell": {
+      "pose": "c1d956386fae1e19f9d759670290fdc538628abcb87b196d1f15b80f7c21f43b",
+      "frame": "9ed2acc2f09682b6ddd6bfbc97e7a9aed0d74c183c160fbc7dcacac9fa7b11cd",
+      "max_mm": 1.0106
+    },
+    "look": {
+      "pose": "b0199e1bd9ff638bdc5d83af8838a5e72c2874cb7e50d18dec6907b60acb488c",
+      "frame": "7cd8bcf21737b102c0ade4a3068ecdc6253a2e10a3f575345443954a157bff34",
+      "max_mm": 3.1749
+    },
+    "answer": {
+      "pose": "ab0350bcbf91c1857a99e218f4a9670a862ca4a65f68138683923ae1db2f2bee",
+      "frame": "89a63745edc72efc5175b3fe22f3261a3bc7af6f9b6b900d29cf070d1c5cda70",
+      "max_mm": 6.9112
+    },
+    "grin": {
+      "pose": "afff2a0e8c51ddb787be14acb910c9016154b6d82b0c31d4703a4a2f9edd2d1e",
+      "frame": "da44de4f1e51383603845f4635ea0e91e657f34c58d8f935105f442128f17157",
+      "max_mm": 1.5891
+    },
+    "end": {
+      "pose": "0ca31029b0b333cc439fade7575c1fa8c385bd30366d856d47999f2e3a6f0f91",
+      "frame": "b56b5d73154a1d780a3bb6a04bb2ce0ced3ce699727f952cbd798dd45384bf8f",
+      "max_mm": 0.0003
+    }
+  },
+  "maps": {
+    "face.png": "799e5db60280f7d9d09384f7ed1ba36001094cab05f1d64db11a70e361b6e706",
+    "face_n.png": "0ffff7eecdd85d7bb99b3fb8df36f5cb2c9247c69f184f8d14886aeea4728898",
+    "face_r.png": "89eabf242aaadb6c71767097f72878cbec5883ca1343938f6b42371283303a27",
+    "body.png": "920aa579b08d1d964834c1983a77ba4faac87f52f528a1937de3b50f1f0340b0",
+    "body_n.png": "fc659a18a46eb9a25fcb125c42cfb2541e03677882bff31fdd237f9a82c0d8d6"
+  },
+  "times": {
+    "spell": 1.1,
+    "look": 1.8,
+    "answer": 3.6,
+    "grin": 5.2,
+    "end": 5.99
+  }
+}

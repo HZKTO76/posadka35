@@ -11,7 +11,7 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
-enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat };
+enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat,GarageJack };
 
 struct Moment
 {
@@ -247,7 +247,7 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
-    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false;
+    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false,JackHeard=false;
     bool AtClub(const Situation& S) const
     {
         return !ClubHeard && S.FreeCity && S.Near==Place::Club && S.ByCar;
@@ -256,7 +256,21 @@ class Life
     // проверяются заново в момент Tab. Одиночный жест не расходует реплику.
     void LocalExchange(const Situation& S)
     {
-        if (!Scene.Pair || Scene.Utug) return;
+        if (!Scene.Pair) return;
+        if (Scene.Utug)
+        {
+            // Дневной показ «пневмы» подхватывает жест рукой у плеча.
+            // Ночью остаётся прежний заход про «уронили Читырку».
+            if (!JackHeard && S.FreeCity && S.Near==Place::Garage && Scene.Beat==2 &&
+                S.ByCar && !S.Night && !S.Rain && !Scene.DroppedCar)
+            {
+                Scene.Opening="Вжух! И у нас пневма.";
+                Scene.Answer="Домкрат верни, волшебник.";
+                Scene.Detail=Aside::GarageJack;
+                JackHeard=true;
+            }
+            return;
+        }
         if (!StationHeard && Scene.Beat==0 && S.Near==Place::Station && S.ByCar)
         {
             Scene.Opening="Часы в Читырке сошлись с вокзальными.";
