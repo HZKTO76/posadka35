@@ -5,7 +5,7 @@
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG,
-ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA и ELEVENLABS_VOICE_VIKA.
+ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA, ELEVENLABS_VOICE_VIKA и ELEVENLABS_VOICE_VICTORIA.
 Значение для роли — точный ID её готового голоса, без имени и без URL.
 Для проверки без синтеза используйте --check-voices [--speaker Tsarev].
 Если ID не задан, проверка ищет точное имя в сохранённых голосах. Для записи
@@ -36,6 +36,7 @@ ALIASES = {
     "Cashier": ("кассир", "cashier"), "Neighbour": ("соседка", "neighbour"),
     "Kasper": ("каспер", "kasper"), "Grom": ("гром", "grom"),
     "Halifax": ("галифакс", "halifax"), "Vika": ("вика", "vika"),
+    "Victoria": ("виктория", "victoria", "viktoria"),
 }
 SPEAKERS = tuple(ALIASES)
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")

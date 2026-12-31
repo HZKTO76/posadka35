@@ -11,6 +11,7 @@
 #include "PosadkaSpotStage.h"
 #include "PosadkaSpareSet.h"
 #include "PosadkaOpenAirSet.h"
+#include "PosadkaStudioSet.h"
 #include "PosadkaWindowSet.h"
 #include "PosadkaContractSet.h"
 #include "PosadkaLatchSet.h"
@@ -23,6 +24,7 @@
 #include "DuetReview.h"
 #include "SpareReview.h"
 #include "OpenAirReview.h"
+#include "StudioReview.h"
 #include "WindowReview.h"
 #include "ContractReview.h"
 #include "LatchReview.h"
@@ -378,8 +380,10 @@ struct APosadkaMode
     bool UpdateSpotCars();
     APosadkaKasper* WarmGuest=nullptr;
     int WarmStops=0;
+    int StudioStops=0;
     int WindowStops=0;
     int ContractStops=0;
+    void StopStudioSound(){++StudioStops;}
     void StopWindowSound(){++WindowStops;}
     void StopContractSound(){++ContractStops;}
     int ConcertStops=0;
@@ -470,7 +474,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -480,6 +484,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==51) {assert(View.Cut>=288 && View.Cut<=303);return 1ull<<(View.Cut-288);}
     if (N.Number==50) {assert(View.Cut>=272 && View.Cut<=287);return 1ull<<(View.Cut-272);}
     if (N.Number==49) {assert(View.Cut>=256 && View.Cut<=271);return 1ull<<(View.Cut-256);}
     if (N.Number==48) {assert(View.Cut>=240 && View.Cut<=251);return 1ull<<(View.Cut-240);}
@@ -600,6 +605,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "DuetWorld.inl"
 #include "SpareWorld.inl"
 #include "OpenAirWorld.inl"
+#include "StudioWorld.inl"
 #include "WindowWorld.inl"
 #include "ContractWorld.inl"
 #include "LatchWorld.inl"
@@ -614,6 +620,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
+    if (argc==2 && std::string_view(argv[1])=="--studio") return StudioCases();
     if (argc==2 && std::string_view(argv[1])=="--window") return WindowCases();
     if (argc==2 && std::string_view(argv[1])=="--contract") return ContractCases();
     if (argc==2 && std::string_view(argv[1])=="--openair") return OpenAirCases();

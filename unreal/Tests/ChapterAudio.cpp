@@ -35,6 +35,7 @@
 #include "ConvoyDub.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaStudioLines.h"
 #include "PosadkaWindowLines.h"
 #include "PosadkaContractLines.h"
 #include "PosadkaOpenAirLines.h"
@@ -144,9 +145,12 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
-    struct {PosadkaOpenAir::Take Concert;PosadkaContract::Take Contract;PosadkaWindow::Take Window;} Motel;
+    struct {PosadkaOpenAir::Take Concert;PosadkaContract::Take Contract;PosadkaWindow::Take Window;PosadkaStudio::Take Studio;} Motel;
+    TWeakObjectPtr<UAudioComponent> StudioNotice;
     TWeakObjectPtr<UAudioComponent> WindowNotice;
+    void StudioSound();
     void WindowSound();
+    void StopStudioSound();
     void StopWindowSound();
     TWeakObjectPtr<UAudioComponent> ContractNotice;
     void ContractSound();
@@ -286,6 +290,13 @@ struct APosadkaMode
     void CloseDebt();
 };
 // Проверяем неизменность сцены, пока новые дубли ещё не установлены.
+namespace PosadkaStudio::Dialogue
+{
+std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Master)
+{
+    return Foley::Sound(V,Master);
+}
+}
 namespace PosadkaWindow::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
@@ -1325,6 +1336,24 @@ int main()
         assert(!Device.Playing && !Show.ConcertNotice.IsValid());
         Show.StopOpenAirSound();Show.StopOpenAirSound();
         assert(!Device.Playing && !Show.ConcertNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==1);
+    }
+    {
+        using P=PosadkaStudio::Phase;
+        APosadkaMode Show;
+        auto& V=Show.Motel.Studio;
+        V.Now=P::Entry;
+        Show.Mode=NM_DedicatedServer;Show.StudioSound();Show.Mode=0;
+        UGameplayStatics::Paused=true;Show.StudioSound();UGameplayStatics::Paused=false;
+        assert(!Show.StudioNotice.IsValid());
+        const int Starts=Device.Starts;
+        for (P Phase:{P::Entry,P::Listen,P::Cue,P::Miss,P::Mix,P::Answer,P::Review})
+        {
+            V.Now=Phase;V.Pick=1;Show.StudioSound();
+            assert(Show.StudioNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaStudio::Dialogue::Play(V,&Show.StoryMaster));
+        }
+        Show.StopStudioSound();Show.StopStudioSound();
+        assert(!Device.Playing && !Show.StudioNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==2);
     }
     {
         using P=PosadkaWindow::Phase;

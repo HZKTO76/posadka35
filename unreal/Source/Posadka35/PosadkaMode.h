@@ -217,11 +217,17 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
+    bool bStudioMissing=false;
     bool bWindowMissing=false;
+    bool TickStudio(float Dt);
     bool TickWindow(float Dt);
+    void StudioSound();
     void WindowSound();
+    void StopStudioSound();
     void StopWindowSound();
+    TWeakObjectPtr<UAudioComponent> StudioNotice;
     TWeakObjectPtr<UAudioComponent> WindowNotice;
     PosadkaContract::Order ContractOrder;
     bool bContractMissing=false;
