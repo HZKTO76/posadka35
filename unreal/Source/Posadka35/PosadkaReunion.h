@@ -11,6 +11,8 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
+enum class Aside { None,StationClock,WetShoes };
+
 struct Moment
 {
     int Beat=-1;
@@ -20,6 +22,7 @@ struct Moment
     const char* Answer=nullptr;
     double Entry=0.; // сколько секунд жеста уже прошло к моменту передачи
     bool DroppedCar=false;
+    Aside Detail=Aside::None;
     bool Active() const {return Beat>=0;}
     double Duration() const {return Pair ? 6.:SoloSeconds(Beat,Entry);}
     bool Reply() const {return Pair && Seconds>=3.-1.e-6;}
@@ -243,6 +246,27 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
+    bool StationHeard=false,RainHeard=false;
+    // Парные реплики только на встрече. Смена погоды и положение машины
+    // проверяются заново в момент Tab. Одиночный жест не расходует реплику.
+    void LocalExchange(const Situation& S)
+    {
+        if (!Scene.Pair || Scene.Utug) return;
+        if (!StationHeard && Scene.Beat==0 && S.Near==Place::Station && S.ByCar)
+        {
+            Scene.Opening="Часы в Читырке сошлись с вокзальными.";
+            Scene.Answer="Вот это поворот! Там тоже встали?";
+            Scene.Detail=Aside::StationClock;
+            StationHeard=true;
+        }
+        else if (!RainHeard && Scene.Beat==5 && S.Near==Place::Garage && S.Rain)
+        {
+            Scene.Opening="Утюг, тебе там нормально?";
+            Scene.Answer="Норма-а-ально. У меня в кедах Кубена.";
+            Scene.Detail=Aside::WetShoes;
+            RainHeard=true;
+        }
+    }
 public:
     static constexpr double Threshold=90.,Window=30.;
     const Moment& Now() const {return Scene;}
@@ -300,18 +324,23 @@ public:
                 Previous=PickActivity(Context,Previous,Lived->Beat,Draw);
                 Scene=FollowUp(Context,Previous,*Lived);
             }
+            if (Lived->Start.Near==S.Near) LocalExchange(S);
             return;
         }
         // Дождь, стоянка и ночь повышают шанс подходящей зарисовки.
-        int Pool[8]={0,1,2,3};
+        int Pool[9]={0,1,2,3};
         int Count=4;
         if (S.Rain) { Pool[Count++]=1; Pool[Count++]=3; }
         if (S.ByCar) Pool[Count++]=2;
         if (S.Night) Pool[Count++]=0;
+        // Даже если напарник шёл следом и не успел начать занятие сам.
+        if (!RainHeard && !S.Utug && S.Near==Place::Garage && S.Rain && S.Clear && S.Gap<=500.)
+            Pool[Count++]=5;
         int N=0;
         for (int I=0;I<Count;++I) if (Pool[I]!=Previous) Pool[N++]=Pool[I];
         Previous=Pool[Draw%unsigned(N)];
         Scene=Choose(S,Previous);
+        LocalExchange(S);
     }
 };
 }

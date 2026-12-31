@@ -30,6 +30,20 @@ int main(int argc,char** argv)
         Time=2.f+Frame/20.f;
         Cue=PosadkaFace::Recording(Utug,true,Time);
     }
+    else if (Name=="station-clock" || Name=="wet-shoes")
+    {
+        using namespace PosadkaReunion;
+        const bool Rain=Name=="wet-shoes";
+        Situation S{true,false,false,false,false,Rain,false,true,232.,Rain ? Place::Garage:Place::Station};
+        Life L;
+        for (int I=0;I<90*60;++I) L.Tick(1./60.,S,0);
+        S.Clear=S.Switched=true;
+        L.Tick(0.,S,Rain ? 7:0);
+        auto Shot=L.Now();
+        if (Shot.Detail!=(Rain ? Aside::WetShoes:Aside::StationClock)) return 2;
+        if (!(std::cin>>Shot.Seconds) || !(Shot.Seconds>=0. && Shot.Seconds<6.)) return 2;
+        Cue=PosadkaFace::Exchange(Shot,!Utug,Utug);
+    }
     else if (Name=="garage")
     {
         PosadkaReunion::Situation S;

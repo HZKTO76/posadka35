@@ -52,6 +52,10 @@ def render(args):
     info = dict(blender=bpy.app.version_string, rig=digest(rig), eye=eye, target=aim_at, lens=mm,
                 studio=STUDIO, samples=args.samples, seed=160, width=WIDTH, height=HEIGHT, poses={}, maps={})
     poses, reaction = POSES, {}
+    if args.street:
+        poses = {'clock1': 'Вокзал   /   3,4 с', 'clock2': 'Вокзал   /   5,3 с',
+                 'rain1': 'Дождь   /   1,1 с', 'rain2': 'Дождь   /   3,5 с', 'rain3': 'Дождь   /   4,9 с'}
+        info['times'] = dict(zip(poses, (3.4, 5.3, 1.1, 3.5, 4.9)))
     if args.garage_previous:
         poses = {'before': 'До   /   1,1 с', 'ask': 'После   /   1,1 с', 'worry': 'Пауза   /   2,8 с',
                  'reply': 'Ответ   /   4,9 с', 'rest': 'Покой   /   5,99 с'}
@@ -111,11 +115,13 @@ def render(args):
             if args.garage_previous:
                 exe = args.garage_previous if key == 'before' else args.frame
                 expression = 'garage'
+            if args.street:
+                expression = 'station-clock' if key.startswith('clock') else 'wet-shoes'
             cmd = [exe.resolve(), rig, args.role, 'take' if args.take else expression, pose]
             if args.take:
                 cmd.append(args.take)
             arg = key if args.take else reaction.get(key)
-            if args.garage_previous:
+            if args.garage_previous or args.street:
                 arg = str(info['times'][key])
             result = subprocess.check_output(cmd, text=True, input=arg)
             hero_preview.place(root, pose, Vector((0, 0, 0)), Matrix.Identity(3), (0, 0, 0, 0), obj)
@@ -160,6 +166,7 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--previous', type=Path)
     mode.add_argument('--garage-previous', type=Path, help='Same garage line with the previous facial timing')
+    mode.add_argument('--street', action='store_true', help='Two encounters in free roam after switching to Tsarev')
     mode.add_argument('--take', type=Path, help='hero.gait for the studio performance of On The Bet')
     mode.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')
     parser.add_argument('--samples', type=int, default=12)

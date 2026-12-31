@@ -1,0 +1,152 @@
+// Парные реплики при переключении, в том числе во время занятия на улице.
+#include "../Source/Posadka35/PosadkaPastime.h"
+#include "../Source/Posadka35/PosadkaExpression.h"
+#include <cassert>
+#include <iomanip>
+#include <iostream>
+#include <string_view>
+
+namespace
+{
+using namespace PosadkaReunion;
+struct Scene
+{
+    Place Near;
+    int Beat;
+    unsigned Draw;
+    const char* Opening;
+    const char* Reply;
+};
+constexpr Scene Station{Place::Station,0,0,"Часы в Читырке сошлись с вокзальными.","Вот это поворот! Там тоже встали?"};
+constexpr Scene Garage{Place::Garage,5,8,"Утюг, тебе там нормально?","Норма-а-ально. У меня в кедах Кубена."};
+
+bool IsLine(const Moment& M,const Scene& R)
+{
+    return M.Pair && M.Beat==R.Beat && M.Opening && M.Answer &&
+        std::string_view(M.Opening)==R.Opening && std::string_view(M.Answer)==R.Reply;
+}
+
+void Wait(Life& L,Situation S,int Hz)
+{
+    S.Clear=S.Switched=false;
+    for (int I=0;I<90*Hz;++I) L.Tick(1./Hz,S,0);
+    assert(!L.Now().Active());
+}
+
+void Check(Life& L,const Scene& R,Situation S,int Hz)
+{
+    const auto& M=L.Now();
+    assert(IsLine(M,R) && !M.DroppedCar && !M.SpeakerUtug() && M.Words()==M.Opening);
+    S.Switched=false;
+    bool Asked=false,Answered=false;
+    for (int I=0;I<6*Hz;++I)
+    {
+        assert(M.Active() && M.Reply()==(I>=3*Hz));
+        assert(M.SpeakerUtug()==M.Reply() && M.Words()==(M.Reply() ? M.Answer:M.Opening));
+        const auto A=PosadkaFace::Exchange(M,true,false);
+        const auto B=PosadkaFace::Exchange(M,false,true);
+        assert(!(M.Reply() ? A:B).Jaw);
+        Asked|=A.Jaw>.25f;Answered|=B.Jaw>.25f;
+        if (R.Near==Place::Station)
+        {
+            if (I*2==Hz*7) assert(!A.Smile && !B.Smile && B.Brow>.7f);
+            if (I*2==Hz*9) assert(!A.Smile && B.Smile>.2f);
+            if (I*3==Hz*16) assert(A.Smile>.6f && B.Smile<.35f);
+        }
+        else
+        {
+            if (I==Hz) assert(!A.Smile && B.Squint>.3f && A.Brow>.5f);
+            if (I*2==Hz*7) assert(!A.Smile && B.Brow>.4f && B.Smile>0);
+            if (I*2==Hz*9) assert(!A.Smile && !B.Smile && B.Tension>.3f);
+        }
+        L.Tick(1./Hz,S,0);
+    }
+    assert(!M.Active() && Asked && Answered);
+    for (bool U:{false,true}) assert(PosadkaFace::Exchange(M,!U,U)==PosadkaFace::Cue{});
+    L.Leave();
+    Wait(L,S,Hz);
+    S.Switched=true;
+    L.Tick(0.,S,0);
+    assert(L.Now().Active() && L.Last()!=R.Beat);
+    L.Interrupt();
+    Wait(L,S,Hz);
+    const Activity Again{S,R.Beat,1.};
+    L.Tick(0.,S,0,&Again);
+    const auto Plain=Choose(S,R.Beat);
+    assert(M.Pair && !IsLine(M,R) && M.Beat==R.Beat);
+    assert(std::string_view(M.Opening)==Plain.Opening && std::string_view(M.Answer)==Plain.Answer);
+}
+
+void Play(const Scene& R,int Hz)
+{
+    Situation S{true,true,true,false,false,true,true,true,500.,R.Near};
+    Life Primed;
+    Wait(Primed,S,Hz);
+    auto Direct=Primed;
+    Direct.Tick(0.,S,R.Draw);
+    Check(Direct,R,S,Hz);
+
+    // Действие началось за полсекунды до Tab. Условия проверяем и в момент встречи.
+    for (int Case=0;Case<6;++Case)
+    {
+        auto L=Primed;
+        auto Wrong=S;
+        switch (Case)
+        {
+        case 0:Wrong.Clear=false;break;
+        case 1:Wrong.Gap+=.01;break;
+        case 2:Wrong.Near=Place::Street;break;
+        case 3:Wrong.Utug=true;break;
+        case 4:Wrong.Cancel=true;break;
+        case 5:if (R.Near==Place::Station) Wrong.ByCar=false;else Wrong.Rain=false;break;
+        }
+        Activity Prev{S,R.Beat,.5};
+        Prev.Start.Utug=Wrong.Utug;
+        L.Tick(0.,Wrong,0,&Prev);
+        assert(!IsLine(L.Now(),R));
+        if (Case<2) assert(!L.Now().Pair && !L.Now().Answer);
+        if (Case==4) assert(!L.Now().Active());
+        // Ни сорванное переключение, ни сольная реплика не расходуют парную.
+        L.Leave();
+        Wait(L,S,Hz);
+        L.Tick(0.,S,1);
+        L.Interrupt();
+        Wait(L,S,Hz);
+        Prev.Start=S;
+        L.Tick(0.,S,0,&Prev);
+        assert(IsLine(L.Now(),R));
+    }
+
+    Pastime P;
+    P.Seed(875);
+    Life WithActivity;
+    auto Away=S;
+    Away.Clear=Away.Switched=false;
+    Away.Gap=1990.;
+    int I=0;
+    for (;I<600*Hz;++I)
+    {
+        WithActivity.Tick(1./Hz,Away,0);
+        P.Wait(1./Hz,true,true,false,WithActivity.Last(),[&](){return Away;});
+        const auto& A=P.LastAction();
+        if (I+1>=90*Hz && A.Playing() && A.Elapsed>=.5-1.e-6 && A.Beat==R.Beat) break;
+    }
+    assert(I<600*Hz);
+    const auto& Last=P.LastAction();
+    WithActivity.Tick(0.,S,3,&Last);
+    assert(WithActivity.Now().Entry==Last.Elapsed && std::abs(Last.Elapsed-.5)<1.e-6);
+    Check(WithActivity,R,S,Hz);
+    std::cout<<Hz<<','<<(R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
+        <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Opening)<<','<<std::quoted(R.Reply)<<'\n';
+}
+}
+
+int main()
+{
+    std::cout<<"hz,place,beat,draw,switch_s,entry_s,tsarev,utug\n";
+    for (int Hz:{30,60,120})
+    {
+        Play(Station,Hz);
+        Play(Garage,Hz);
+    }
+}
