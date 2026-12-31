@@ -303,6 +303,20 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    // У обеих ролей в кинозале один итог. Старый «3» тоже означает дуэт.
+    while (r.Page<62) assert(r.Record(1,true));
+    assert(r.Record(1,true));r.TicketStub=true;
+    std::set<std::string> Echoes;
+    for (int Pick:{1,2,3}) for (bool Shared:{false,true})
+    {
+        assert(r.Record(Pick,true));
+        r.SharedMic=Shared;
+        assert(r.Decode(r.Encode()) && r.Page==64 && *r.Recall());
+        Echoes.insert(r.Recall());show();
+        assert(r.Undo() && !r.SharedMic && r.TicketStub);
+    }
+    assert(Echoes.size()==5);
+    r={};
     // Путь через просьбы зала не должен требовать записи пятака.
     for (bool coin:{false,true})
     {

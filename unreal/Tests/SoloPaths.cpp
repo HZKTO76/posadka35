@@ -265,7 +265,10 @@ void Paths()
             assert(B.Encode()==Saved && B.Decode(Saved) && B.Page==64 && B.SharedMic==Shared);
             assert(B.History().GarageDollars==Cash && B.Friendship()==Score-2);
             const std::string_view Recall=B.Recall();
-            assert(Recall.empty()==(!Shared && Pick!=3));
+            const auto Echo=Pick==3 ? "у пульта":Shared ? "за камерой":Pick==1 ? "билета Лёхи":"за провод";
+            assert(Recall.find(Echo)!=Recall.npos && Recall.find("Гош")==Recall.npos);
+            assert((Recall.find("тысяч")!=Recall.npos)==(Pick==1));
+            assert((Recall.find("напева")!=Recall.npos)==(Pick==2 && Shared));
             assert((Recall.find("вернули")!=Recall.npos)==(Pick==3));
             assert(B.Record(1,true) && B.Undo() && B.Encode()==Saved && B.SharedMic==Shared);
             const int Bridge=Finish(B,Score,Cash,Hurt);

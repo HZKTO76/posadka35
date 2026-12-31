@@ -116,10 +116,15 @@ void SoloRuns(const fs::path& Root)
                 Key(K::E,K::Tab);assert(B.Page==63);Key(K::E);
                 assert(!V.Active() && M.SoloCues.empty() && !O.Active() && B.Page==64);
                 assert(B.SharedMic==(Plan!=0) && B.Choice[63]==Pick && B.Encode()==Read());
+                // Переход в кинозал не требует новой передачи руля и не меняет журнал.
+                Key(K::I);assert(M.Chapters.Open && M.ChapterRole() && *B.Recall());
+                const std::string Echo=B.Recall();
+                Key(K::I);assert(!M.Chapters.Open && B.Page==64 && B.Encode()==Read());
                 if (Expected.empty()) Expected=Read();
                 assert(Expected==Read() && M.ChapterWarning.IsEmpty());
                 X::Reading Result;
                 assert(Result.Decode(Read()) && Result.Encode()==Read() && Result.SharedMic==B.SharedMic);
+                assert(Result.Page==64 && Echo==Result.Recall());
                 const auto Gain=Result.History().GarageDollars-Book.History().GarageDollars;
                 const int Trust=Result.Friendship()-Book.Friendship();
                 assert(Gain==(Pick==1 ? 100000:0) && Trust==(Pick==3));
