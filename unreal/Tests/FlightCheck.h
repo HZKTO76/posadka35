@@ -1,4 +1,4 @@
-// Проверка последствий №70–71 через оба окна реакции до развязки.
+// Проверка последствий №70–72 через оба окна реакции до развязки.
 #pragma once
 #include "PosadkaChapters.h"
 #include <array>
@@ -14,7 +14,7 @@ inline Reading Reload(const Reading& B)
     Reading R;
     const auto S=B.Encode();
     assert(S.size()<=128 && R.Decode(S) && R.Encode()==S && R.Choice==B.Choice);
-    assert(B.RadioMark==R.RadioMark && B.ShowNotice==R.ShowNotice && B.FlightStub==R.FlightStub);
+    assert(B.TowStrap==R.TowStrap && B.RadioMark==R.RadioMark && B.ShowNotice==R.ShowNotice && B.FlightStub==R.FlightStub);
     return R;
 }
 struct Totals
@@ -71,7 +71,7 @@ inline std::array<Reading,2> Beat(const Reading& B,int Hz,double Start,int& Earl
 
 inline void Finish(Reading B,bool Discord,Totals& C)
 {
-    assert(B.Page==75);
+    assert(B.Page==75 || (B.Page==76 && B.Choice[75]==2));
     while (B.Page<92)
     {
         const bool Dispute=B.Page==76 || B.Page==90 || B.Page==91;

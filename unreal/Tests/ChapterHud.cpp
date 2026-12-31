@@ -255,6 +255,13 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
         assert(hud.find(run.Tape>=0. ? "Пятак и два стука":r.CoinTake ? "Назвать обоих":"назвать обоих"));
     if (r.BeatTest())
     {
+        if (r.Page==72)
+        {
+            assert(hud.find("В ангар за Утюга"));
+            assert(bool(hud.find("Талон даёт фору"))==r.FlightStub);
+            assert(bool(hud.find("Канал найден"))==(!r.FlightStub && r.RadioMark));
+            assert(bool(hud.find("дубль без троса"))==!run.Running());
+        }
         seen.timed.insert(r.Page);
         if (!run.Running()) assert(hud.find("Начать дубль") && hud.boxes.size()==4);
         else
@@ -306,6 +313,24 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    // Подсказки №69 и №71 не должны скрывать маршрут и цену пропуска сцены.
+    for (bool Stub:{false,true}) for (bool Tuned:{false,true})
+    {
+        while (r.Page<72) assert(r.Record(1,true));
+        r.FlightStub=Stub;r.RadioMark=Tuned;
+        show();
+        for (int Strap:{1,2}) for (int Hit:{1,2})
+        {
+            auto Before=r;
+            assert(r.Record(Hit,true));r.TowStrap=Strap;
+            assert(r.Record(1,true) && r.Record(2,true));
+            show();
+            assert(r.Record(r.OptionsNow().Count(),true));
+            show();
+            r=Before;
+        }
+        r={};
+    }
     // У обеих ролей в кинозале один итог. Старый «3» тоже означает дуэт.
     while (r.Page<62) assert(r.Record(1,true));
     assert(r.Record(1,true));r.TicketStub=true;

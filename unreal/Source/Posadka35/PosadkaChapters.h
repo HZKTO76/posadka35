@@ -49,6 +49,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
     bool RadioMark=false; // №71. Царёв сам поймал двойной стук и запомнил канал.
     bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
     int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
@@ -173,6 +174,8 @@ struct Reading
         if (Page>=93) return Captain()==Vitya::Deal ? "Башня Гоши":"Мост через Кубену";
         return Cards[Page].Location;
     }
+    bool RopeAtPier() const { return TowStrap==2 || (TowStrap==1 && First(72)); }
+
     OptionsAt OptionsNow() const
     {
         switch (Page)
@@ -330,6 +333,10 @@ struct Reading
                     "Вызвать колонну БПАН в эфире":"Переслать сбор в чат водителей"};
             return {};
         case 74: return {"Сгруппировался","Повредил плечо"};
+        case 75:
+            if (RopeAtPier()) return {"Тянуть лодку за борт",TowStrap==1 ?
+                "Взять у механика трос БПАН":"Достать трос из-под причала"};
+            return {};
         case 76: return {"Отдать запись семье","Включить без разрешения",
             Choice[71]==2 && First(72) ? "Вместе с семьёй собрать трек из пробного дубля":nullptr};
         case 77: return {"Предупредить Антона","Дослушать разговор"};
@@ -695,8 +702,15 @@ struct Reading
                 return "Колонна вывела зрителей. Утюг раньше добрался до ремней. Можно сгруппироваться раньше.";
             return First(70) ? "Утюг ищет глазами Царёва. Слышно, как под ногами ходит пол.":
                 "Утюг вернулся за зрителями. В кабине у него считаные секунды.";
-        case 75: return First(72) ? "Спасённый механик помогает грузить раненых.":"Царёв тянет лодку один.";
-        case 76: return First(74) ? "Утюг сам снимает наушники.":"Царёв помогает другу снять куртку с повреждённого плеча.";
+        case 75:
+            if (TowStrap==1 && First(72)) return "Механик уже на берегу. Разматывает трос БПАН и кивает Царёву.";
+            if (TowStrap==2) return First(72) ? "Механик помогает раненым. Царёв видит под настилом трос БПАН.":
+                "Царёв один. Из-под досок торчит петля. Утюг оставил ему трос БПАН.";
+            return First(72) ? "Спасённый механик помогает грузить раненых.":"Царёв тянет лодку один.";
+        case 76:
+            if (Choice[75]==2) return First(74) ? "Трос подсыхает на батарее. Утюг снимает наушники. Царёв садится рядом.":
+                "Царёв вешает мокрый трос на гвоздь и помогает другу высвободить больное плечо из куртки.";
+            return First(74) ? "Утюг сам снимает наушники.":"Царёв помогает другу снять куртку с повреждённого плеча.";
         case 77: return Extra(76) ? "В конце трека отец Бпанчика называет номер первой машины сына.":
             First(76) ? "Родные попросили Царёва оставить голос в треке.":"Семья Бпанчика попросила убрать запись. Утюг молча выдернул шнур.";
         case 78:
@@ -742,6 +756,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=72) TowStrap=0;
         if (Page<=71) RadioMark=false;
         if (Page<=70) ShowNotice=0;
         if (Page<=69) FlightStub=false;
@@ -806,7 +821,8 @@ struct Reading
                 I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:
                 I==69 && FlightStub ? 'j'-1:
                 I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:
-                I==71 && RadioMark ? 'p'-1:'0';
+                I==71 && RadioMark ? 'p'-1:
+                I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -875,9 +891,12 @@ struct Reading
             // l/m и n/o не удлиняют старый слот, 1/2 без канала остаются валидными.
             const bool Notice=R.Page==70 && Ch>='l' && Ch<='o';
             const bool Tuned=R.Page==71 && (Ch=='p' || Ch=='q');
-            const int Pick=Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // r/s у механика, t/u у причала. У старых 1/2 нет троса.
+            const bool Strap=R.Page==72 && Ch>='r' && Ch<='u';
+            const int Pick=Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
             if (Tuned) R.RadioMark=true;
+            if (Strap) R.TowStrap=Ch<'t' ? 1:2;
             if (Flight) R.FlightStub=true;
             if (Notice) R.ShowNotice=Ch<'n' ? 1:2;
             if (Film) R.CinemaCopy=Ch-'f';
@@ -906,6 +925,10 @@ struct Reading
     }
 };
 
+inline constexpr double CueEnd=1.45;
+inline constexpr double CallStart(bool Stub,bool Tuned){return Stub ? .35:Tuned ? .50:.65;}
+inline constexpr bool OnCue(double T,double Start){return T>=Start-1.e-6 && T<CueEnd-1.e-6;}
+
 struct Rehearsal
 {
     Reading Book;
@@ -917,11 +940,10 @@ struct Rehearsal
     // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.
     double CueStart() const
     {
-        if (Book.Page==72 && Book.FlightStub) return .35;
-        if (Book.Page==72 && Book.RadioMark) return .50;
+        if (Book.Page==72) return CallStart(Book.FlightStub,Book.RadioMark);
         return Book.Page==74 && Book.Choice[73]==2 ? .45:.65;
     }
-    bool Window() const { return Elapsed>=CueStart()-1.e-6 && Elapsed<1.45-1.e-6; }
+    bool Window() const { return OnCue(Elapsed,CueStart()); }
     void Close() { Open=false; Elapsed=-1.; }
     bool Step(double Dt,bool Safe,bool Toggle,bool Undo,bool Enter,bool Hit,int Pick,bool AtSpot,bool RightHero)
     {
@@ -946,7 +968,7 @@ struct Rehearsal
             Elapsed+=std::min(.1,Dt);
             // Нажатие на последнем показанном кадре тоже попадает в окно.
             const bool Success=Hit && (WasLit || Window());
-            if (Elapsed<1.45-1.e-6 && !Success) return false;
+            if (Elapsed<CueEnd-1.e-6 && !Success) return false;
             Pick=Success ? 1:2;
             Elapsed=-1.;
         }
