@@ -1,0 +1,20 @@
+[
+  {"key": "m74_nose", "speaker": "Anton", "text": "Носом на дома идём!", "limit_ms": 2400},
+  {"key": "m74_seat", "speaker": "Utug", "text": "Я рядом. Давай вместе.", "limit_ms": 2400},
+  {"key": "m74_late", "speaker": "Utug", "text": "Я успел. Дай штурвал.", "limit_ms": 2400},
+  {"key": "m74_buoy", "speaker": "Tsarev", "text": "Слева механик мигает!", "limit_ms": 2400},
+  {"key": "m74_reeds", "speaker": "Tsarev", "text": "Вправо, там за камышом!", "limit_ms": 2400},
+  {"key": "m74_roofs", "speaker": "Anton", "text": "Крыши! В другую сторону!", "limit_ms": 2400},
+  {"key": "m74_gap", "speaker": "Anton", "text": "Есть просвет. Держи!", "limit_ms": 2400},
+  {"key": "m74_lights", "speaker": "Utug", "text": "Фары вижу. Вниз пошли.", "limit_ms": 2400},
+  {"key": "m74_water", "speaker": "Utug", "text": "За косой вода. Вижу.", "limit_ms": 2400},
+  {"key": "m74_level", "speaker": "Anton", "text": "Крылья ровно. Помоги!", "limit_ms": 2400},
+  {"key": "m74_deck", "speaker": "Anton", "text": "Настил! Прижмись!", "limit_ms": 2400},
+  {"key": "m74_answer", "speaker": "Tsarev", "text": "Утюг, ответь. Я у воды.", "limit_ms": 2400},
+  {"key": "m74_fine", "speaker": "Utug", "text": "Я цел. Антона вижу.", "limit_ms": 2400},
+  {"key": "m74_hurt", "speaker": "Utug", "text": "Царь, рука не слушается.", "limit_ms": 2400},
+  {"key": "m74_boat", "speaker": "Tsarev", "text": "Держись. Я за лодкой.", "limit_ms": 2400},
+  {"key": "m74_ring", "speaker": "Tsarev", "text": "Держись за крыло. Круг!", "limit_ms": 2400},
+  {"key": "m74_father", "speaker": "Utug", "text": "Скажи его бате. Обещал.", "limit_ms": 2400},
+  {"key": "m74_stay", "speaker": "Utug", "text": "Ты только не замолкай.", "limit_ms": 2400}
+]
