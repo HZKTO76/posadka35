@@ -79,7 +79,7 @@ def caption(root, i, row):
               4: "02    Соколов" if other else "01    Воронов",
               5: "Бронь на двоих", 6: "Четвёртый этаж",
               7: "Люкс 403", 8: "Два удара по столу",
-              9: "Люкс 403", 10: "Вступление для трека"}[phase]
+              9: "Два удара    /    0,80 с" if i == 144 else "Люкс 403", 10: "Вступление для трека"}[phase]
     text = row["line"]
     if not text:
         text = {2: "1    Воронов          2    Соколов",
@@ -92,11 +92,13 @@ def caption(root, i, row):
     parts = lines(text)
     for k, line in enumerate(parts):
         d.text((14, (270 if len(parts) > 1 else 280)+22*k), line, PAPER, BODY)
-    if phase == 8 and i*STEP >= 4224:
+    # 4 кадра/с. Момент попадания ровно на границе фаз, поэтому
+    # оставляем шкалу на первом кадре ответа и отмечаем второй ввод.
+    if 4224 <= i*STEP <= 4320:
         d.rectangle((14, 320, 561, 324), "#314350")
         d.rectangle((348, 320, 555, 324), AMBER)
-        x = 14 + 547*float(row["elapsed"])
-        d.rectangle((x-1, 317, x+1, 327), PAPER)
+        x = 14 + 547*(i*STEP-4224)/HZ
+        d.rectangle((x-2, 317, x+2, 327), MINT if i*STEP == 4320 else PAPER)
     footer = "№60    ·    Blender Cycles вне UE    ·    Шумы из C++    ·    Без озвучки"
     assert SMALL.getlength(footer) < 548
     d.text((14, 333), footer, DIM, SMALL)
