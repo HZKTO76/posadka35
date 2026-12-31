@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–63. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–64. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -16,12 +16,13 @@ cat <<'CPP'
 #include "FundTakes.h"
 #include "TourTakes.h"
 #include "SoloTakes.h"
+#include "CinemaTakes.h"
 #include "SuiteTakes.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -42,6 +43,7 @@ static std::string Id(const PosadkaBrace::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaEight::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaTour::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaSolo::Dialogue::Line& L){return L.Part.Id;}
+static std::string Id(const PosadkaCinema::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaSuite::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaFund::Dialogue::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
@@ -424,8 +426,24 @@ int main(int argc,char** argv)
     for (const auto& Part:PosadkaSolo::Sheet)
         assert(Expected.at(Part.Id)==63 && Requests.at(Part.Id)>0);
 
+    Chapter=64;
+    CinemaTakes([&](const char*,const PosadkaCinema::Take& BoothTake)
+    {
+        const int Before=M.MasterRequests;
+        M.Motel.Cinema=BoothTake;
+        M.CinemaSound();
+        const bool StartMusic=BoothTake.Now==PosadkaCinema::Phase::Play && !BoothTake.Hit &&
+            (!BoothTake.Friend || !(BoothTake.Seen&1));
+        assert(M.MasterRequests==Before+int(StartMusic));
+        Verify(PosadkaCinema::Dialogue::Render(BoothTake,nullptr,Read),M.CinemaNotice);
+    });
+    M.StopCinemaSound();
+    assert(!M.CinemaNotice.IsValid() && Requests.at("m64_pier")==4);
+    for (const auto& Part:PosadkaCinema::Sheet)
+        assert(Expected.at(Part.Id)==64 && Requests.at(Part.Id)>0);
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=63;++I)
+    for (int I=47;I<=64;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -442,12 +460,12 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32,25};
         assert(Count==Counts[I-47]);
     }
 }
 CPP
 } > "$out/ChapterTakes.cpp"
-"${CXX:-c++}" -std=c++20 -O1 -UNDEBUG -Wall -Wextra -Werror -Wshadow -pedantic -I"$src" -ITests \
+"${CXX:-c++}" -pipe -std=c++20 -O1 -UNDEBUG -Wall -Wextra -Werror -Wshadow -pedantic -I"$src" -ITests \
     "$out/ChapterTakes.cpp" "$src/PosadkaMaster.cpp" -o "$out/ChapterTakes"
 "$out/ChapterTakes" "$voices" | tee "$out/chapter-takes.csv"

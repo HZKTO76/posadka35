@@ -20,6 +20,7 @@
 #include "CourtesyReview.h"
 #include "BusStopReview.h"
 #include "PosadkaAdvanceSet.h"
+#include "PosadkaCinemaSet.h"
 #include "PosadkaSoloSet.h"
 #include "PosadkaTourSet.h"
 #include "PosadkaSuiteSet.h"
@@ -38,6 +39,7 @@
 #include "SpareReview.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
+#include "CinemaReview.h"
 #include "SoloReview.h"
 #include "TourReview.h"
 #include "SuiteReview.h"
@@ -403,6 +405,7 @@ struct APosadkaMode
     int CourtesyStops=0;
     int BusStopStops=0;
     int AdvanceStops=0;
+    int CinemaStops=0;
     int SoloStops=0;
     int TourStops=0;
     int SuiteStops=0;
@@ -415,6 +418,7 @@ struct APosadkaMode
     void StopCourtesySound(){++CourtesyStops;}
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
+    void StopCinemaSound(){++CinemaStops;}
     void StopSoloSound(){++SoloStops;}
     void StopTourSound(){++TourStops;}
     void StopSuiteSound(){++SuiteStops;}
@@ -510,7 +514,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -521,6 +525,7 @@ static unsigned long long Verify(APosadkaMode& M)
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),true);
     if (N.Number==57) {assert(View.Cut>=352 && View.Cut<=360);return 1ull<<(View.Cut-352);}
+    if (N.Number==64) {assert(View.Cut>=442 && View.Cut<=462);return 1ull<<(View.Cut-442);}
     if (N.Number==63) {assert(View.Cut>=421 && View.Cut<=441);return 1ull<<(View.Cut-421);}
     if (N.Number==62) {assert(View.Cut>=401 && View.Cut<=418);return 1ull<<(View.Cut-401);}
     if (N.Number==60) {assert(View.Cut>=381 && View.Cut<=395);return 1ull<<(View.Cut-381);}
@@ -655,6 +660,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "CourtesyWorld.inl"
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
+#include "CinemaWorld.inl"
 #include "SoloWorld.inl"
 #include "TourWorld.inl"
 #include "SuiteWorld.inl"
@@ -679,6 +685,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--courtesy") return CourtesyCases();
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
+    if (argc==2 && std::string_view(argv[1])=="--cinema") return CinemaCases();
     if (argc==2 && std::string_view(argv[1])=="--solo") return SoloCases();
     if (argc==2 && std::string_view(argv[1])=="--tour") return TourCases();
     if (argc==2 && std::string_view(argv[1])=="--suite") return SuiteCases();
