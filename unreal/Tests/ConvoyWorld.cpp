@@ -1,6 +1,7 @@
 // Акторы, свет и секции UE подменены стендом WestWorld. Исполняем игровой код.
 #include "ConvoyObjects.inl"
 #include "PosadkaSoundcheckSound.h"
+#include "ConvoyDub.h"
 #include <fstream>
 #include <filesystem>
 #include "PosadkaConvoyTraffic.h"
@@ -45,7 +46,7 @@ int main(int argc,char** argv)
         namespace A=PosadkaSoundcheck::Foley;
         for (auto E:{A::Event::Breakdown,A::Event::Rescue})
         {
-            const auto Wave=A::Sound(E);
+            const auto Wave=PosadkaConvoy::Dialogue::Play(E);
             Audio.write(reinterpret_cast<const char*>(Wave.data()),Wave.size()*sizeof(Wave[0]));
         }
         assert(Audio && Poses);

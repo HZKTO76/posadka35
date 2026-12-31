@@ -12,15 +12,16 @@ def caption(root, i, row):
     page = Image.new("RGB", CANVAS, INK)
     page.paste(shot(root / f"frames/{i:04}.jpg"))
     d = ImageDraw.Draw(page)
-    who, line, note = (
-        ("ЗВУКАЧ    /    РАЦИЯ", "Заглох. Антону скажите, что я пешком.", "Каменная")
-        if i < 24 else
-        ("УТЮГ    /    У ФУРГОНА", "Дай микрофон. Провод заберу тоже.", "После возвращения")
-    )
+    if i < 10:
+        who, line, note = "КАМЕННАЯ", "Фургон глохнет на подъезде к лесоскладу.", "Харовск"
+    elif i < 24:
+        who, line, note = "ЦАРЁВ    /    В ЧИТЫРКЕ", "Стоим. Хорошо стоим.", "Каменная"
+    else:
+        who, line, note = "УТЮГ    /    У ФУРГОНА", "Так. Никому ни слова. Иди сюда.", "За звукачом"
     d.text((14, 249), who, MINT, ACTOR)
     d.text((562, 249), note, AMBER, ACTOR, anchor="ra")
     d.text((14, 281), line, PAPER, BODY)
-    footer = "№47   ·   Blender Cycles вне UE   ·   Студия   ·   Шумы C++   ·   Без озвучки"
+    footer = "№47   ·   Blender Cycles вне UE   ·   Шумы C++   ·   Голоса ElevenLabs"
     d.text((14, 333), footer, DIM, SMALL)
     d.rectangle((0, 355, 576*(i+1)//48, 357), MINT)
     return page

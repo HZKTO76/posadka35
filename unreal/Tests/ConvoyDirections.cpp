@@ -1,5 +1,6 @@
 #define P35_CONVOY_DIRECTIONS
 #include "DawnDirections.cpp"
+#include "PosadkaConvoyLines.h"
 #include "ConvoyHud.inl"
 
 int main()
@@ -46,7 +47,14 @@ int main()
             if (L==Leg::Review) assert(Hud.Has("К выступлению"));
             M.Auto.Location.X+=1200.;Draw();
             assert(Hud.Lines.size()==3);
-            for (int K=1;K<=int(C::Cue::Finish);++K) {V.Sound(C::Cue(K));Draw();}
+            for (int K=1;K<=int(C::Cue::Finish);++K)
+            {
+                V.Sound(C::Cue(K));Draw();
+                V.T=K==int(C::Cue::Finish) ? 1.2:2.6;
+                Draw();
+                if (K==int(C::Cue::Breakdown)) assert(Hud.Has("Стоим. Хорошо стоим."));
+                if (K==int(C::Cue::Rescue)) assert(Hud.Has("Так. Никому ни слова."));
+            }
         }
         M.Pursuit.Stars=2;Hud.Reset();Hud.ConvoyDirection(M,145.f);assert(Hud.Has("Уйди"));
         std::printf("%d,%d,%d,%d,%d,%d\n",W,H,Hz,Crew,Lead,Draws);

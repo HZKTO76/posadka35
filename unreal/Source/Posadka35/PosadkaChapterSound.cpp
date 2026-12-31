@@ -20,6 +20,7 @@
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
 #include "PosadkaSoundcheckSound.h"
+#include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -288,7 +289,7 @@ void APosadkaMode::BeatSound(bool bReply)
 void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
-    PlayChapterSignal(this,ConvoyNotice,PosadkaSoundcheck::Foley::Sound(Cue),0.,true);
+    PlayChapterSignal(this,ConvoyNotice,PosadkaConvoy::Dialogue::Play(Cue),0.,true);
 }
 
 void APosadkaMode::StopConvoySound()

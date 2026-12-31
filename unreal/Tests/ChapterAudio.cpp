@@ -32,6 +32,7 @@
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
 #include "PosadkaSoundcheckSound.h"
+#include "ConvoyDub.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -284,7 +285,7 @@ void CheckConvoyAudio()
         const auto E=A::Event(I);
         M.ConvoySound(E);
         assert(M.ConvoyNotice.IsValid() && Device.Playing && !Device.bIsUISound);
-        assert(Device.Wave->Queued==A::Sound(E) && Device.Fades==Fades+I);
+        assert(Device.Wave->Queued==PosadkaConvoy::Dialogue::Play(E) && Device.Fades==Fades+I);
         const double Seconds=double(Device.Wave->Queued.size())/96000.;
         assert(std::abs(Device.Duration-Seconds-.08)<.0001);
         assert(Device.Starts==Before+I+1 && Device.Stops==Stops+I+1);

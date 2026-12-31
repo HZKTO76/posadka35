@@ -2,6 +2,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaConvoy.h"
+#include "PosadkaConvoyLines.h"
 
 void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
 {
@@ -52,21 +53,40 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
     if (O.Active() && Lead!=O.Driver())
         Say("Смена прервана",O.Driver()==1 ? "Ждём Царёва":"Ждём Утюга",Parked ? "Tab    Передать руль":"Сначала остановись");
     else if (V.Playing==Cue::Start)
-        Say("Антон  /  Рация",B.Extra(46) ? "Звукач вас помнит. Вставайте за ним.":"Покажите, как вы вдвоём работаете.",
-            "Два коротких — меняетесь за рулём.");
-    else if (V.Playing==Cue::Swap)
-        Say(Lead==1 ? "Царёв  /  За рулём":"Утюг  /  За рулём",Lead==1 ? "Давай ключи. Куплет не забудь.":"Ключи мне. С тебя вторая строчка.",
-            "Дождись закрытия двери");
-    else if (V.Playing==Cue::Breakdown)
-        Say("Звукач  /  Рация","Заглох. Антону скажите, что я пешком.","Обойди слева и встань у следующей метки");
-    else if (V.Playing==Cue::Solo)
-        Say("Царёв  /  Один микрофон","Зал вместо второго голоса. Утюг, ведёшь.","Эстрада ждёт");
-    else if (V.Playing==Cue::Rescue)
-        Say("Утюг  /  У фургона","Дай микрофон. Провод заберу тоже.","Звукач едет с вами");
-    else if (V.Playing==Cue::Crew)
-        Say("Бпанчик  /  Рация","Звукача забрал. Стропу плавно выбирай.","Не быстрее 18 км/ч");
-    else if (V.Playing==Cue::Finish)
-        Say("Антон  /  Лесосклад","Раз, два. Есть звук?","Дождись проверки");
+        Say(B.Extra(46) ? "Дюша  /  Звукач вас помнит":"Дюша  /  По рации",
+            "Он как раз выезжает. Держись сзади,","не свети фарами в спину.");
+    else if (V.Playing!=Cue::None && V.Playing!=Cue::Signal)
+    {
+        const auto* Speech=C::Dialogue::Find(C::Event(int(V.Playing)-1));
+        const bool Reply=V.T*1000.>=Speech->StartMs;
+        switch (V.Playing)
+        {
+        case Cue::Swap:
+            Say(Lead==1 ? "Царёв  /  За рулём":"Царёв  /  Утюг за рулём",Speech->Text,
+                "Дождись закрытия двери");
+            break;
+        case Cue::Breakdown:
+            if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Обойди слева и встань у следующей метки");
+            else Say("Звукач  /  Рация","Заглох. Антон меня снимет.","Аварийка включится при остановке");
+            break;
+        case Cue::Rescue:
+            Say("Утюг  /  У фургона",Speech->Text,"Забираем звукача и второй микрофон");
+            break;
+        case Cue::Solo:
+            Say("Царёв  /  Один микрофон",Reply ? Speech->Text:"Утюг, зал за тобой.",
+                "Приезжайте к эстраде");
+            break;
+        case Cue::Crew:
+            if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Не быстрее 18 км/ч");
+            else Say("Бпанчик  /  Рация","Звукача забрал. Стропу плавно выбирай.","Не быстрее 18 км/ч");
+            break;
+        case Cue::Finish:
+            Say(Reply ? "Царёв  /  Лесосклад":"Антон  /  Лесосклад",
+                Reply ? Speech->Text:"Куплет готов?","Дождись проверки");
+            break;
+        default:break;
+        }
+    }
     else if (D<195. && !Mode.ConvoyPresent())
         Say("Место фургона занято","Освободи проезд у метки","Отъедь на несколько метров");
     else switch (V.Phase)
@@ -78,7 +98,7 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
     case Leg::First:case Leg::Second:
         Say(V.Called && V.Phase==Leg::First ? "Два коротких! Прижмись вправо":"Держись за фургоном БПАН",
             D>32. ? "Догони фургон. Он подождёт.":D<8. ? "Слишком близко. Отпусти газ.":"Держи 12–22 м до фургона",
-            V.Blocked ? "Машина впереди. Ждём проезда.":V.Phase==Leg::Second ? "Второй участок. Идём парой.":"После сигнала остановись за ним");
+            V.Blocked ? "Машина впереди. Ждём проезда.":V.Phase==Leg::Second ? "Второй участок. Идём парой.":"Два коротких — остановись за ним");
         break;
     case Leg::Change:
         Say("Смена водителя",D>4. ? "Остановись у метки позади фургона":!Parked ? "Жми тормоз":
