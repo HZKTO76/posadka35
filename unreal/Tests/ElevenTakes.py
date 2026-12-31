@@ -17,6 +17,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cinema/lines64.json --speaker Mayor
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Heir/lines65.json --speaker Roma
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Score/lines66.json --speaker Anton
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Meet/lines67.json --speaker Bpanchik
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,

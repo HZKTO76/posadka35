@@ -37,6 +37,7 @@ def frame(args, t, output, cache=None):
     brace = getattr(args, "brace", None)
     courtesy = getattr(args, "courtesy", None)
     busstop = getattr(args, "busstop", None)
+    meet = getattr(args, "meet", None)
     score = getattr(args, "score", None)
     heir = getattr(args, "heir", None)
     cinema = getattr(args, "cinema", None)
@@ -72,6 +73,9 @@ def frame(args, t, output, cache=None):
         if busstop:
             return subprocess.check_output([out/'BusStopExport', args.data, args.utug, out,
                                             str(busstop), str(s)], text=True)
+        if meet:
+            return subprocess.check_output([out/'MeetExport', args.data, args.utug, out,
+                                            str(meet), str(s)], text=True)
         if score:
             return subprocess.check_output([out/'ScoreExport', args.data, args.utug, out,
                                             str(score), str(s)], text=True)
@@ -146,7 +150,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not eight and not brace and not courtesy and not busstop and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not eight and not brace and not courtesy and not busstop and not meet and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -207,12 +211,13 @@ def frame(args, t, output, cache=None):
         names = [f'market{i}' for i in range(6)]
     elif warm:
         names = [f'warm{i}' for i in range(8)]
-    if spot:
-        names = ['dk', 'guest', 'owner']
-        for key in ['torp', 'klassik' if spot == 3 else 'klin']:
+    if spot or meet:
+        names = ([f"meet{i}" for i in range(int((out/"parts67.txt").read_text()))]
+                 if meet else ['dk', 'guest', 'owner'])
+        for key in ['torp', 'klassik' if meet or spot == 3 else 'klin']:
             names.append("spot_"+key)
             names.extend(key+'_wheel_'+part for part in ('fl', 'fr', 'rl', 'rr'))
-        names.extend(f'{key}_brake_{i}' for key in ('torp', 'klassik' if spot == 3 else 'klin') for i in range(4))
+        names.extend(f'{key}_brake_{i}' for key in ('torp', 'klassik' if meet or spot == 3 else 'klin') for i in range(4))
     if args.steps:
         names = ['balcony', 'recorder']
     if args.delights:
@@ -231,7 +236,7 @@ def frame(args, t, output, cache=None):
         cache = {}
     if not cache:
         cache["parts"] = render(args.data, None, [
-            (args.data/'meshes' if (spot or spare) and '_wheel_' in name else out)/(name+'.p35')
+            (args.data/'meshes' if (spot or spare or meet) and '_wheel_' in name else out)/(name+'.p35')
             for name in names],
                                 samples=args.samples, threads=args.threads)
         for obj in bpy.context.scene.objects:
@@ -251,7 +256,8 @@ def frame(args, t, output, cache=None):
     for obj, (show, px, py, pz, yaw, pitch) in zip(objects, transforms):
         obj.location = point((px, py, pz))
         obj.rotation_euler = (0., -math.radians(pitch), -math.radians(yaw))
-        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score else 1])
+        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score else 1]
+                                       and not (meet and obj in objects[-18:]))
 
     def model(name, folder, base, yaw):
         pose = out/(name+'.bin')
@@ -289,7 +295,7 @@ def frame(args, t, output, cache=None):
             cache[i] = bpy.data.lights.new(f'practical-{i}', 'POINT')
             op(cache[i].name, cache[i]).location = point(xyz)
         lamp = cache[i]
-        if duet or suite or tour or solo or cinema or heir or score:
+        if duet or suite or tour or solo or cinema or heir or score or meet:
             scene.objects[lamp.name].location = point(xyz)
         lamp.energy, lamp.color, lamp.shadow_soft_size = flux/9., color, .07
 
@@ -309,6 +315,7 @@ if __name__ == '__main__':
     mode.add_argument('--brace', type=int, choices=range(1, 5))
     mode.add_argument('--courtesy', type=int, choices=range(1, 5))
     mode.add_argument('--busstop', type=int, choices=range(1, 6))
+    mode.add_argument('--meet', type=int, choices=(1, 2, 3))
     mode.add_argument('--score', type=int, choices=(1, 2))
     mode.add_argument('--heir', type=int, choices=(1, 2, 3))
     mode.add_argument('--cinema', type=int, choices=(1, 2, 3))
@@ -342,7 +349,7 @@ if __name__ == '__main__':
     cli.add_argument('--times', nargs='+', type=float,
                      default=[.5, 1.9, 2.63, 3.72, 4.9, 6.53, 8.9, 9.69, 10.5, 11.2, 11.8, 13., 13.6, 15.55, 17.6])
     cli.add_argument('--slip', action='store_true', help='Срыв в №29, только отдельные кадры')
-    cli.add_argument('--bare', action='store_true', help='Оставить только помещение и стол №66, основу №65 или помещение №64 или основу двора №33')
+    cli.add_argument('--bare', action='store_true', help='Оставить только площадку и машины №67, помещение и стол №66, основу №65 или помещение №64 или основу двора №33')
     cli.add_argument('--sequence', action='store_true')
     cli.add_argument('--span', type=int, nargs=2, default=None)
     a = cli.parse_args()
@@ -350,13 +357,13 @@ if __name__ == '__main__':
         cli.error('Момент помощи в №39 доступен для отдельных кадров')
     if a.slip and (not a.steps or a.sequence or max(a.times) > 9.):
         cli.error('--slip requires --steps and --times up to 9 s')
-    if a.bare and (not (a.score or a.heir or a.cinema or a.checkout) or a.sequence):
-        cli.error('--bare requires --checkout or --cinema or --heir or --score and explicit times')
+    if a.bare and (not (a.meet or a.score or a.heir or a.cinema or a.checkout) or a.sequence):
+        cli.error('--bare requires --checkout or --cinema or --heir or --score or --meet and explicit times')
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 258 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(4 if a.score or a.heir or a.cinema or a.solo or a.tour or a.suite else 6 if a.eight or a.brace or a.courtesy or a.busstop or a.fund or a.advance or a.studio or a.window or a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 168 if a.meet else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 258 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(4 if a.meet or a.score or a.heir or a.cinema or a.solo or a.tour or a.suite else 6 if a.eight or a.brace or a.courtesy or a.busstop or a.fund or a.advance or a.studio or a.window or a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:

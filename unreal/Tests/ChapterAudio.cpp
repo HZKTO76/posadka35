@@ -42,6 +42,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaMeetLines.h"
 #include "PosadkaScoreLines.h"
 #include "PosadkaHeirLines.h"
 #include "PosadkaSuiteLines.h"
@@ -184,6 +185,7 @@ struct APosadkaMode
         PosadkaTour::Take Tour;
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
+        PosadkaMeet::Take Meet;
         PosadkaScore::Take Score;
         PosadkaHeir::Take Heir;
         PosadkaSuite::Take Suite;
@@ -194,10 +196,13 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     void CylinderSound(PosadkaCylinder::Event);
     void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> ScoreNotice;
     TWeakObjectPtr<UAudioComponent> HeirNotice;
+    void MeetSound();
     void ScoreSound();
     void HeirSound();
+    void StopMeetSound();
     void StopScoreSound();
     void StopHeirSound();
     TWeakObjectPtr<UAudioComponent> CinemaNotice;
@@ -394,6 +399,13 @@ std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
 namespace PosadkaSuite::Dialogue
 {
 std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
+}
+namespace PosadkaMeet::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
 }
 namespace PosadkaScore::Dialogue
 {
@@ -1526,6 +1538,40 @@ int main()
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
         assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
+    {
+        using P=PosadkaMeet::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Meet;
+        V.Pick=1;V.Error=1;
+        V.Cut(P::Entry);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.MeetSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.MeetSound();UGameplayStatics::Paused=false;
+        assert(!Run.MeetNotice.IsValid() && Device.Starts==Starts && !Run.MasterRequests);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.MeetSound();
+            assert(Run.MeetNotice.IsValid()==bool(V.Parts()));
+            if (V.Parts())
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaMeet::Foley::Sound(V));
+        }
+        assert(Device.Starts==Starts+5 && !Device.Playing && !Run.MeetNotice.IsValid());
+        for (int Hz:{30,60,120})
+        {
+            V={};V.Cut(P::Dial);
+            V.Advance(1./Hz,1,false);
+            Run.MeetSound();
+            assert(Run.MeetNotice.IsValid() && Device.Wave->Queued==PosadkaMeet::Foley::Sound(V));
+            const int BeforeSwitch=Device.Fades;
+            V.Advance(1./Hz,0,false);
+            V.Advance(1./Hz,2,false);
+            Run.MeetSound();
+            assert(Device.Fades==BeforeSwitch+1 && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaMeet::Foley::Sound(V));
+            Run.StopMeetSound();Run.StopMeetSound();
+            assert(!Device.Playing && !Run.MeetNotice.IsValid() && !Run.MasterRequests);
+        }
     }
     {
         using P=PosadkaScore::Phase;

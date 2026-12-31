@@ -105,7 +105,7 @@ struct Cast
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
         for (float F:B) assert(std::isfinite(F));
-        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 || N.Number==51 || N.Number==52 || N.Number==59 || N.Number==60 || N.Number==62 || N.Number==63 || N.Number==66 || N.Number==65 || N.Number==64 || N.Number==57 || N.Number==56 || N.Number==55 || N.Number==54 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
+        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 || N.Number==51 || N.Number==52 || N.Number==59 || N.Number==60 || N.Number==62 || N.Number==63 || N.Number==67 || N.Number==66 || N.Number==65 || N.Number==64 || N.Number==57 || N.Number==56 || N.Number==55 || N.Number==54 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false);
     }
 };
@@ -126,10 +126,10 @@ inline void Frame(const S::Night& N)
             const auto P=PosadkaSpare::Car(J);
             std::printf(",1,%f,%f,%f,%f,0",P.X,P.Y,P.Z,P.Yaw);
         }
-    if (N.Number==36)
+    if (N.Number==36 || N.Number==67)
         for (int J=0;J<PosadkaSpot::PartCount;++J)
         {
-            const auto P=PosadkaSpot::Car(N.Spot,J);
+            const auto P=N.Number==67 ? PosadkaMeet::Car(N.Meet,J):PosadkaSpot::Car(N.Spot,J);
             std::printf(",1,%f,%f,%f,%f,0",P.X,P.Y,P.Z,P.Yaw);
         }
     for (const auto& P:{S::Writer(N),S::Partner(N)})

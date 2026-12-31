@@ -32,6 +32,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaMeetLines.h"
 #include "PosadkaScoreLines.h"
 #include "PosadkaHeirLines.h"
 #include "PosadkaSuiteLines.h"
@@ -340,6 +341,20 @@ void APosadkaMode::StopSuiteSound()
 {
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::MeetSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaMeet::Dialogue::Play(Motel.Meet);
+    if (Track.empty()) {StopMeetSound();return;}
+    PlayChapterSignal(this,MeetNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopMeetSound()
+{
+    if (MeetNotice.IsValid()) MeetNotice->Stop();
+    MeetNotice=nullptr;
 }
 
 void APosadkaMode::ScoreSound()
