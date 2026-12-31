@@ -45,6 +45,8 @@ struct World
     // Ожидающий у машины напарник — препятствие на время вызова Advance.
     // Не является целью погони и не сообщает местоположение игрока.
     const Occupant* Companion=nullptr;
+    // Подъездная полоса и стоянка справа от неё. Рельеф и ограды проверяет UE.
+    bool (*CanPark)(void*,const Pose&,const Pose&)=nullptr;
 };
 
 struct Patrol
@@ -73,9 +75,31 @@ struct Chase
     double Lost=0,Seconds=0;
     bool InSight=false;
 
+    // №58. Вторая 2110 занята у банка до конца именно этой погони.
+    // Уровень розыска, доступность Нивы, Спорта и заграждений не меняются.
+    bool AtBank(int I) const {return BankGuard && I==1;}
+    bool Posted(int I) const {return AtBank(I) && BankPlaced && Units[I].Active();}
+    bool StartBank(int Level,bool GuardHelp,double X,double Y)
+    {
+        if (Stars || Level<1 || Level>Capacity || !std::isfinite(X) || !std::isfinite(Y)) return false;
+        BankRun=true;
+        BankGuard=GuardHelp;
+        BankX=X;BankY=Y;
+        SetStars(Level);
+        return true;
+    }
+    bool BankActive() const {return BankRun;}
+    void CancelBank() {if (BankRun) SetStars(0);}
+    // Ручное переключение F6 не должно снять сюжетный розыск даже на карте.
+    void CycleStars(const World& Scene)
+    {
+        if (!BankRun) SetStars((Stars+1)%(Capacity+1),Scene);
+    }
     int Count() const
     {
-        return int(std::count_if(Units.begin(),Units.begin()+Stars,[](const Patrol& A){return A.Active();}));
+        int N=0;
+        for (int I=0;I<Stars;++I) if (!AtBank(I) && Units[I].Active()) ++N;
+        return N;
     }
     void Reset() { *this=Chase{}; }
 
@@ -84,12 +108,20 @@ struct Chase
         Stars=std::clamp(Level,0,Capacity);
         // Видимый отозванный экипаж остаётся участником движения без маячков.
         for (int I=Stars;I<Capacity;++I)
-            if(Units[I].Active() && Offscreen(Units[I].Car,Scene)) Units[I]={};
+            // При старте/отмене из миссии ещё нет данных камеры. С отзывом
+            // ждём штатного Advance, где видимый кузов остаётся в потоке.
+            if (Units[I].Active() && !(Stars && Posted(I)) && (!BankRun || Scene.OnCamera) &&
+                Offscreen(Units[I].Car,Scene)) Units[I]={};
         Lost=Seen=0.;
         Escape=12.;
         InSight=false;
 
-        if (!Stars) { Violation=0.; Report=false; Last={}; Observer=0; }
+        if (!Stars)
+        {
+            Violation=0.; Report=false; Last={}; Observer=0;
+            BankRun=BankGuard=BankPlaced=false;
+            BankX=BankY=0.;
+        }
         for(auto& A:Units) A.PlanTime=0.;
     }
 
@@ -148,7 +180,8 @@ struct Chase
         for(int I=Stars;I<Capacity;++I)
         {
             auto& A=Units[I];
-            if(A.Active() && (A.Path>=int(Traffic.Roads.size()) || Offscreen(A.Car,Scene))) A={};
+            if (A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
+               (!Posted(I) && Offscreen(A.Car,Scene)))) A={};
         }
         if(!Stars && !std::any_of(Units.begin(),Units.end(),[](const Patrol& A){return A.Active();})) return;
         if(Stars)
@@ -158,6 +191,16 @@ struct Chase
             for(int I=0;I<Stars;++I)
             {
                 auto& A=Units[I];
+                if (AtBank(I))
+                {
+                    // Машину прежнего розыска не переносим на другую улицу.
+                    if (A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
+                       (!BankPlaced && Offscreen(A.Car,Scene)))) A={};
+                    A.Retry=std::max(0.,A.Retry-Dt);
+                    if (!BankPlaced && !A.Active() && !A.Retry && Dispatch)
+                        PostAtBank(Traffic,Player,Walker,Scene);
+                    continue;
+                }
                 if(A.Active() && (A.Path>=int(Traffic.Roads.size()) ||
                     (Sq(A.Car.X-Last.X,A.Car.Y-Last.Y)>255.*255. && Offscreen(A.Car,Scene)))) Retire(I);
                 A.Retry=std::max(0.,A.Retry-Dt);
@@ -192,10 +235,18 @@ struct Chase
         {
             Remaining-=Flow::Tick;
             Seconds+=Flow::Tick;
-            const bool Leading=Observer<Stars && Units[Observer].Active() && !Units[Observer].Car.Wreck;
+            const bool Leading=Observer<Stars && !AtBank(Observer) && Units[Observer].Active() && !Units[Observer].Car.Wreck;
             int Rank=Leading ? 1 : 0;
             for(int I=0;I<Capacity;++I) if(Units[I].Active())
             {
+                if (AtBank(I))
+                {
+                    // Обычная физика крушения и уход ранее отозванного
+                    // экипажа. Ни одна из этих машин не занимает роль в группе.
+                    if (!Posted(I) || Units[I].Car.Wreck)
+                        Move(I,0,Traffic,Player,Walker,Last,std::clamp(Wet,0.,1.),Scene);
+                    continue;
+                }
                 const bool Lead=Leading && Observer==I;
                 Move(I,Lead ? 0 : Rank,Traffic,Player,Walker,Last,std::clamp(Wet,0.,1.),Scene);
                 if(!Lead && Units[I].Active() && !Units[I].Car.Wreck) ++Rank;
@@ -204,6 +255,8 @@ struct Chase
     }
 
 private:
+    bool BankRun=false,BankGuard=false,BankPlaced=false;
+    double BankX=0.,BankY=0.;
     int Observer=0;
     Track Previous;
     static bool Offscreen(const Pose& P,const World& Scene)
@@ -218,7 +271,7 @@ private:
         {
             const int I=(Observer+K)%Stars;
             const auto& A=Units[I];
-            if(A.Active() && !A.Car.Wreck && Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)<125.*125. &&
+            if(!AtBank(I) && A.Active() && !A.Car.Wreck && Sq(A.Car.X-Target.X,A.Car.Y-Target.Y)<125.*125. &&
                (!Scene.Hidden || !Scene.Hidden(Scene.Context,I,Target)))
             {
                 if(Observer!=I) for(auto& B:Units) B.PlanTime=0.;
@@ -277,12 +330,51 @@ private:
         }
     }
 
+    // Стоянка у банка, а не у текущей позиции цели. Без свободной обочины
+    // экипаж остаётся назначен на вызов за кадром и не участвует в поиске.
+    void PostAtBank(const Flow& F,const Occupant& Player,const Occupant* Walker,const World& Scene)
+    {
+        auto& A=Units[1];
+        A.Retry=.65;
+        double Best=65.*65.;
+        const Flow::Site* Found=nullptr;
+        Pose Spot;
+        for (const auto& P:F.Sites)
+        {
+            if (Sq(P.X-BankX,P.Y-BankY)>68.*68.) continue;
+            const auto& Lane=F.Roads[P.Path];
+            if (Lane.Narrow.Contains(P.S) || std::cos(Lane.Bearing(P.S+6.)-Lane.Bearing(P.S-6.))<.995) continue;
+            const auto Base=Lane.Sample(P.S,6);
+            auto Q=Base;
+            Q.X-=2.8*std::sin(Q.Heading);
+            Q.Y+=2.8*std::cos(Q.Heading);
+            const double D=Sq(Q.X-BankX,Q.Y-BankY);
+            const auto Far=[&](const Occupant& B){return Sq(Q.X-B.X,Q.Y-B.Y)>=48.*48.;};
+            if (D>=Best || !Far(Player) || (Walker && !Far(*Walker)) ||
+                (Scene.Companion && !Far(*Scene.Companion)) || !Offscreen(Q,Scene)) continue;
+            const auto Clear=[&](const auto& B){return !B.Active() || Sq(B.Car.X-Q.X,B.Car.Y-Q.Y)>14.*14.;};
+            if (!std::all_of(Units.begin(),Units.end(),Clear) ||
+                !std::all_of(F.Slots.begin(),F.Slots.end(),Clear)) continue;
+            if (Locate(F,PosadkaTraffic::Body(Q)).Gap<2.55 || (Scene.CanPark && !Scene.CanPark(Scene.Context,Base,Q)))
+                continue;
+            Found=&P;Best=D;Spot=Q;
+        }
+        if (!Found) return;
+        A={};
+        A.Path=Found->Path;
+        A.S=Found->S;
+        A.Car=Spot;
+        A.Task.Role=Duty::Cover;
+        BankPlaced=true;
+    }
+
     void Spawn(int I,const Flow& Traffic,const Occupant& Target,const World& Scene,double Wet)
     {
         auto& A=Units[I];
         A.Retry=.65;
         const Flow::Site* Best=nullptr;
-        const auto Orderly=Assign(Traffic,Ahead,Target,Lost,I);
+        const int Rank=I-int(BankGuard && I>1);
+        const auto Orderly=Assign(Traffic,Ahead,Target,Lost,Rank);
         if(Orderly.Goal.Path<0) return;
         const auto Destination=Traffic.Roads[Orderly.Goal.Path].At(Orderly.Goal.S);
         double Score=1.e9;
@@ -299,11 +391,11 @@ private:
             const double H=R.Bearing(P.S),Gap=std::sqrt(D);
             const double Dx=Destination.X-P.X,Dy=Destination.Y-P.Y;
             const double Aim=(Dx*std::cos(H)+Dy*std::sin(H))/std::max(1.,std::hypot(Dx,Dy));
-            const double Preferred=I==0 ? 68. : 78.+15.*I;
+            const double Preferred=Rank==0 ? 68. : 78.+15.*Rank;
             const double Cost=std::abs(Gap-Preferred)+42.*(1.-Aim)+
-                (I==1 && Orderly.Junction ? (P.Path==Ahead.Path ? 32. : 0.) :
+                (Rank==1 && Orderly.Junction ? (P.Path==Ahead.Path ? 32. : 0.) :
                  P.Path==Orderly.Goal.Path ? 0. : 24.)+
-                (I ? .48*std::hypot(Dx,Dy) : 0.);
+                (Rank ? .48*std::hypot(Dx,Dy) : 0.);
             if(Cost<Score && Offscreen(R.Sample(P.S,6),Scene)) { Best=&P; Score=Cost; }
         }
         if (!Best) return;
@@ -384,7 +476,7 @@ private:
             const double Parallel=Target.Vx*C+Target.Vy*S;
             A.PlanTime-=Dt;
             A.Locked=std::max(0.,A.Locked-Dt);
-            const bool Released=I>=Stars;
+            const bool Released=I>=Stars || AtBank(I);
             if(Released)
             {
                 A.Task={};

@@ -120,6 +120,22 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_escape_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Escape/lines58.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Roma"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Anton", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_roma_is_not_utug(self):
+        self.write([r for r in self.lines if r["speaker"] in ("Roma", "Utug")])
+        os.environ.update(self.keys)
+        os.environ["ELEVENLABS_VOICE_ROMA"] = os.environ["ELEVENLABS_VOICE_UTUG"]
+        self.call("--generate", expected=1)
+        self.https.assert_not_called()
+
     def test_elder_is_not_guard(self):
         self.write([r for r in self.lines if r["speaker"] in ("Elder", "Guard")])
         os.environ.update(self.keys)
@@ -221,7 +237,7 @@ class TestElevenTakes(unittest.TestCase):
     def test_check_without_synthesis(self):
         os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
         names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
-                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик"]
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик", "Рома"]
         saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
                  for n, role in zip(names, takes.SPEAKERS, strict=True)]
         ignore = dict(name="Царев", category="premade", voice_id="premade001")

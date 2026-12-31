@@ -19,6 +19,8 @@
 #include "PosadkaWestDrive.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaBankYard.h"
+#include "PosadkaEscape.h"
+#include "PosadkaPursuit.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaSidingRun.h"
@@ -97,6 +99,8 @@ struct APosadkaMode
     bool TickConvoy(float);
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
+    PosadkaEscape::Order EscapeOrder;
+    PosadkaEscape::Run EscapeRun;
     PosadkaBankYard::Order YardOrder;
     PosadkaBankYard::Run BankYard;
     std::vector<PosadkaBankYard::Event> YardRadio;
@@ -422,22 +426,28 @@ struct APosadkaMode
     Vehicle Auto,*Car=&Auto;
     struct Input
     {
-        EKeys Key=EKeys::None;
+        EKeys Key=EKeys::None,Chord=EKeys::None;
         Vehicle* Pawn=nullptr;
         bool Authority=true;
         bool HasAuthority() const {return Authority;}
-        bool WasInputKeyJustPressed(EKeys K) const {return Key==K;}
+        bool WasInputKeyJustPressed(EKeys K) const {return Key==K || (Chord!=EKeys::None && Chord==K);}
         bool HoldingE=false,WestGas=false;
         bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE) || (K==EKeys::W && WestGas);}
         Vehicle* GetPawn() const {return Pawn;}
     } User,*Driver=&User;
-    struct Heat { int Stars=0; } Pursuit;
+    PosadkaPursuit::Chase Pursuit;
     bool Walker=false,Steady=true,Stage=true,Camera=true;
     int Variant=PosadkaLineup::Torp,Loads=0,Closed=0;
     std::string ChapterDisk;
     FString ChapterWarning;
     APosadkaMode(){User.Pawn=Car;}
-    bool CanPassKey() const {return Steady && !Pursuit.Stars && !Remix.Open();}
+    bool AtRestForKey() const {return Steady && !Remix.Open();}
+    bool CanPassKey() const {return AtRestForKey() && !Pursuit.Stars;}
+    bool SwapStoppedDriver(){return AtRestForKey() && Story.Transfer(0.,true,true,[this](){return ActorReady;});}
+    bool TickEscape(float);
+    std::vector<PosadkaEscape::Event> Radio58;
+    void EscapeSound(PosadkaEscape::Event E){Radio58.push_back(E);}
+    void StopEscapeSound(){Radio58.clear();}
     int Bell=0,Tap=0;
     void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
     bool StartEncore() {assert(Remix.Open());return Stage;}
@@ -791,6 +801,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "OpenAirMode.inl"
 #include "AdvanceMode.inl"
 #include "EightMode.inl"
+#include "EscapeMode.inl"
 #include "BraceMode.inl"
 #include "CourtesyMode.inl"
 #include "BusStopMode.inl"
@@ -877,6 +888,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--escape") {EscapeRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--eight") {EightRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--brace") {BraceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--courtesy") {CourtesyRuns(argv[1]);return 0;}
@@ -932,6 +944,7 @@ int main(int argc,char** argv)
     OpenAirRuns(Root);
     AdvanceRuns(Root);
     EightRuns(Root);
+    EscapeRuns(Root);
     BraceRuns(Root);
     CourtesyRuns(Root);
     BusStopRuns(Root);
