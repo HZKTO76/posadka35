@@ -54,6 +54,7 @@
 #include "PosadkaFairSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
+#include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaDeliveryRun.h"
@@ -216,6 +217,19 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaConvoy::Order ConvoyOrder;
+    PosadkaConvoy::Trip Convoy;
+    UPROPERTY(Transient) AActor* SoundVan=nullptr;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> SoundParts;
+    UPROPERTY(Transient) TArray<UPointLightComponent*> SoundLamps;
+    TWeakObjectPtr<UAudioComponent> ConvoyNotice;
+    bool TickConvoy(float Dt);
+    void ConvoySound(PosadkaConvoy::Event Cue);
+    void StopConvoySound();
+    void ClearConvoy();
+    void UpdateConvoy();
+    bool ConvoyPresent() const;
+    double ConvoyClear() const;
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
     PosadkaSpare::Order SpareOrder;

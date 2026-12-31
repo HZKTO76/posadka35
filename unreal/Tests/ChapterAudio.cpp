@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaSoundcheckSound.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -138,6 +139,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> ConvoyNotice;
+    void ConvoySound(PosadkaSoundcheck::Foley::Event);
+    void StopConvoySound();
     TWeakObjectPtr<UAudioComponent> SidingNotice;
     void SidingSound(PosadkaSiding::Foley::Event);
     void StopSidingSound();
@@ -267,6 +271,28 @@ struct APosadkaMode
 #include "ChapterAudio.inl"
 
 
+void CheckConvoyAudio()
+{
+    namespace A=PosadkaSoundcheck::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Fades=Device.Fades,Stops=Device.Stops;
+    M.Mode=NM_DedicatedServer;M.ConvoySound(A::Event::Start);M.Mode=0;
+    UGameplayStatics::Paused=true;M.ConvoySound(A::Event::Solo);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.ConvoyNotice.IsValid());
+    for (int I=0;I<=int(A::Event::Finish);++I)
+    {
+        const auto E=A::Event(I);
+        M.ConvoySound(E);
+        assert(M.ConvoyNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==A::Sound(E) && Device.Fades==Fades+I);
+        const double Seconds=double(Device.Wave->Queued.size())/96000.;
+        assert(std::abs(Device.Duration-Seconds-.08)<.0001);
+        assert(Device.Starts==Before+I+1 && Device.Stops==Stops+I+1);
+    }
+    M.StopConvoySound();M.StopConvoySound();
+    assert(!M.ConvoyNotice.IsValid() && !Device.Playing && Device.Starts==Before+8);
+    assert(!M.WallNotice.IsValid() && !M.LetterNotice.IsValid() && M.MasterRequests==0);
+}
 void CheckSidingAudio()
 {
     namespace A=PosadkaSiding::Foley;
@@ -1240,6 +1266,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckConvoyAudio();
     CheckSidingAudio();
     CheckSpareAudio();
     CheckLatchAudio();
