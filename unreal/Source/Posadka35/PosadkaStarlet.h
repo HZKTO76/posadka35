@@ -22,6 +22,7 @@
 #include "PosadkaLeftRun.h"
 #include "PosadkaAirliftRun.h"
 #include "PosadkaApronRun.h"
+#include "PosadkaBackwaterRun.h"
 #include "PosadkaCargoRun.h"
 #include "PosadkaRelayRun.h"
 #include "PosadkaMidnightRun.h"
@@ -70,6 +71,7 @@ struct Night
     PosadkaMeet::Take Meet;
     PosadkaLeft::Take Left;
     PosadkaAirlift::Take Airlift;
+    PosadkaBackwater::Take Backwater;
     PosadkaApron::Take Apron;
     PosadkaCargo::Take Cargo;
     PosadkaRelay::Take Relay;
