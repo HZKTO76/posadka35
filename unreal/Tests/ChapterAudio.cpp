@@ -31,6 +31,7 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaLatchSound.h"
 #include "PosadkaWallSound.h"
 #include "PosadkaLetterRun.h"
 #include "PosadkaLetterSound.h"
@@ -135,6 +136,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> LatchNotice;
+    void LatchSound(PosadkaLatch::Foley::Event,bool);
+    void StopLatchSound();
     TWeakObjectPtr<UAudioComponent> WallNotice;
     void WallSound(PosadkaWall::Foley::Event);
     void StopWallSound();
@@ -254,6 +258,29 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckLatchAudio()
+{
+    namespace A=PosadkaLatch::Foley;
+    APosadkaMode M;
+    const int Before=Device.Starts,Fades=Device.Fades,Stops=Device.Stops;
+    M.Mode=NM_DedicatedServer;M.LatchSound(A::Event::Arrival,false);M.Mode=0;
+    UGameplayStatics::Paused=true;M.LatchSound(A::Event::Miss,false);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.LatchNotice.IsValid());
+    for (int I=0;I<9;++I)
+    {
+        const auto E=I==8 ? A::Event::Proof:A::Event(I);
+        M.LatchSound(E,I==8);
+        assert(M.LatchNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==A::Sound(E,I==8) && Device.Fades==Fades+I);
+        const double Seconds=double(Device.Wave->Queued.size())/96000.;
+        assert(std::abs(Device.Duration-Seconds-.08)<.0001);
+        assert(Device.Starts==Before+I+1 && Device.Stops==Stops+I+1);
+    }
+    M.StopLatchSound();M.StopLatchSound();
+    assert(!M.LatchNotice.IsValid() && !Device.Playing && Device.Starts==Before+9);
+    assert(!M.WallNotice.IsValid() && !M.LetterNotice.IsValid() && M.MasterRequests==0);
+}
 
 void CheckWallAudio()
 {
@@ -1159,6 +1186,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckLatchAudio();
     CheckWallAudio();
     CheckLetterAudio();
     CheckDuetAudio();

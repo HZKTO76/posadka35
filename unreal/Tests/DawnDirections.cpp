@@ -91,12 +91,14 @@ struct APosadkaMode
     PosadkaMarket::Order MarketOrder;
     PosadkaProof::Order ProofOrder;
     PosadkaDuet::Order DuetOrder;
+    PosadkaLatch::Order LatchOrder;
     PosadkaWall::Order WallOrder;
     PosadkaMothersYard::Order LetterOrder;
     PosadkaAppraisal::Order AppraisalOrder;
     bool bMarketMissing=false;
     bool bProofMissing=false;
     bool bDuetMissing=false;
+    bool bLatchMissing=false;
     bool bWallMissing=false;
     bool bLetterMissing=false;
     bool bAppraisalMissing=false;
@@ -208,6 +210,7 @@ struct APosadkaHud
     void MarketDirection(const APosadkaMode&,float,float,float);
     void ProofDirection(const APosadkaMode&,float,float,float);
     void DuetDirection(const APosadkaMode&,float,float,float);
+    void LatchDirection(const APosadkaMode&,float,float,float);
     void WallDirection(const APosadkaMode&,float,float,float);
     void LetterDirection(const APosadkaMode&,float,float,float);
     void AppraisalDirection(const APosadkaMode&,float,float,float);
@@ -248,7 +251,7 @@ static bool Near(FVector2D A,FVector2D B)
 }
 #endif
 
-#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS)
+#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS) && !defined(P35_LATCH_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;

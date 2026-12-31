@@ -9,6 +9,7 @@
 #include "PosadkaHomeDesk.h"
 #include "PosadkaSpotSet.h"
 #include "PosadkaSpotStage.h"
+#include "PosadkaLatchSet.h"
 #include "PosadkaWallSet.h"
 #include "PosadkaWallProps.h"
 #include "PosadkaLetterSet.h"
@@ -16,6 +17,7 @@
 #include "PosadkaDuetSet.h"
 #include "PosadkaDuetProps.h"
 #include "DuetReview.h"
+#include "LatchReview.h"
 #include "WallReview.h"
 #include "LetterReview.h"
 #include "PosadkaProofSet.h"
@@ -366,7 +368,9 @@ struct APosadkaMode
     bool UpdateSpotCars();
     APosadkaKasper* WarmGuest=nullptr;
     int WarmStops=0;
+    int LatchStops=0;
     int WallStops=0;
+    void StopLatchSound(){++LatchStops;}
     void StopWallSound(){++WallStops;}
     int LetterStops=0;
     void StopLetterSound(){++LetterStops;}
@@ -448,7 +452,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -458,6 +462,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),!N.Lobby());
     Check(M.StarletFriend,true,Story::Partner(N),true);
+    if (N.Number==44) {assert(View.Cut>=214 && View.Cut<=222);return 1ull<<(View.Cut-214);}
     if (N.Number==43) {assert(View.Cut>=204 && View.Cut<=213);return 1ull<<(View.Cut-204);}
     if (N.Number==42) {assert(View.Cut>=193 && View.Cut<=203);return 1ull<<(View.Cut-193);}
     if (N.Number==41) {assert(View.Cut>=181 && View.Cut<=192);return 1ull<<(View.Cut-181);}
@@ -571,6 +576,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "WarmWorld.inl"
 #include "MarketWorld.inl"
 #include "DuetWorld.inl"
+#include "LatchWorld.inl"
 #include "WallWorld.inl"
 #include "LetterWorld.inl"
 #include "ProofWorld.inl"
@@ -582,6 +588,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--steps") return StepsCases();
     if (argc==2 && std::string_view(argv[1])=="--delights") return DelightsCases();
     if (argc==2 && std::string_view(argv[1])=="--checkout") return CheckoutCases();
+    if (argc==2 && std::string_view(argv[1])=="--latch") return LatchCases();
     if (argc==2 && std::string_view(argv[1])=="--wall") return WallCases();
     if (argc==2 && std::string_view(argv[1])=="--letter") return LetterCases();
     if (argc==2 && std::string_view(argv[1])=="--duet") return DuetCases();
