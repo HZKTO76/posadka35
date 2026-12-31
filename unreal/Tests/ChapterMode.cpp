@@ -23,6 +23,7 @@
 #include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
 #include "OpenAirReview.h"
+#include "AdvanceReview.h"
 #include "StudioReview.h"
 #include "WindowReview.h"
 #include "ContractReview.h"
@@ -83,16 +84,22 @@ struct APosadkaMode
     bool TickConvoy(float);
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
+    PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
+    bool bAdvanceMissing=false;
     bool bStudioMissing=false;
     bool bWindowMissing=false;
+    bool TickAdvance(float);
     bool TickStudio(float);
     bool TickWindow(float);
+    std::vector<PosadkaAdvance::Phase> AdvanceCues;
     std::vector<PosadkaStudio::Phase> StudioCues;
     std::vector<PosadkaWindow::Phase> WindowCues;
+    void AdvanceSound(){AdvanceCues.push_back(Motel.Fund.Now);}
     void StudioSound(){StudioCues.push_back(Motel.Studio.Now);}
     void WindowSound(){WindowCues.push_back(Motel.Window.Now);}
+    void StopAdvanceSound(){AdvanceCues.clear();}
     void StopStudioSound(){StudioCues.clear();}
     void StopWindowSound(){WindowCues.clear();}
     PosadkaContract::Order ContractOrder;
@@ -250,7 +257,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -732,6 +739,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "ConvoyMode.inl"
 #include "SpareMode.inl"
 #include "OpenAirMode.inl"
+#include "AdvanceMode.inl"
 #include "StudioMode.inl"
 #include "WindowMode.inl"
 #include "ContractMode.inl"
@@ -814,6 +822,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--advance") {AdvanceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio") {StudioRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--window") {WindowRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--contract") {ContractRuns(argv[1]);return 0;}
@@ -861,6 +870,7 @@ int main(int argc,char** argv)
     ConvoyRuns(Root);
     SpareRuns(Root);
     OpenAirRuns(Root);
+    AdvanceRuns(Root);
     StudioRuns(Root);
     WindowRuns(Root);
     ContractRuns(Root);

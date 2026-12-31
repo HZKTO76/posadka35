@@ -23,6 +23,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaAdvanceLines.h"
 #include "PosadkaStudioLines.h"
 #include "PosadkaWindowLines.h"
 #include "PosadkaContractLines.h"
@@ -296,6 +297,24 @@ void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
     PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
+}
+
+void APosadkaMode::AdvanceSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Fund;
+    if (V.Now==PosadkaAdvance::Phase::Live || V.Now==PosadkaAdvance::Phase::Trial ||
+        (V.Now==PosadkaAdvance::Phase::Inspect && V.Item==1))
+        LoadStoryMaster();
+    const auto Track=PosadkaAdvance::Dialogue::Play(V,&StoryMaster);
+    if (Track.empty()) {StopAdvanceSound();return;}
+    PlayChapterSignal(this,AdvanceNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopAdvanceSound()
+{
+    if (AdvanceNotice.IsValid()) AdvanceNotice->Stop();
+    AdvanceNotice=nullptr;
 }
 
 void APosadkaMode::StudioSound()
