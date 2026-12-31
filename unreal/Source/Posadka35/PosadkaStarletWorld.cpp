@@ -3,6 +3,7 @@
 #include "PosadkaWalker.h"
 #include "PosadkaHero.h"
 #include "PosadkaKasper.h"
+#include "PosadkaLatchSet.h"
 #include "PosadkaWallSet.h"
 #include "PosadkaLetterSet.h"
 #include "PosadkaWallProps.h"
@@ -53,6 +54,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==44 && (!Motel.Knock.Active() || Walker)) return false;
     if (Motel.Number==43 && (!Motel.Dub.Active() || Walker)) return false;
     if (Motel.Number==42 && (!Motel.Visit.Active() || Walker)) return false;
     if (Motel.Number==41 && (!Motel.Showcase.Active() || Walker)) return false;
@@ -77,7 +79,13 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==43)
+    if (Motel.Number==44)
+    {
+        Add(PosadkaLatch::Set::Stage());
+        Add(PosadkaLatch::Set::Counter());
+        Add(PosadkaLatch::Set::Tray());
+    }
+    else if (Motel.Number==43)
     {
         Add(PosadkaWall::Set::Stage());
         for (const auto& Part:PosadkaWall::Props::Objects()) Add(Part);
@@ -216,6 +224,7 @@ bool APosadkaMode::UpdateStarlet()
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
     if (Spot && !UpdateSpotCars()) return false;
+    if (Motel.Number==44 && (!Motel.Knock.Active() || Walker)) return false;
     if (Motel.Number==43 && (!Motel.Dub.Active() || Walker)) return false;
     if (Motel.Number==42 && (!Motel.Visit.Active() || Walker)) return false;
     if (Motel.Number==41 && (!Motel.Showcase.Active() || Walker)) return false;
@@ -235,7 +244,8 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==43 && I>=PosadkaWall::Pad1) ||
+        const bool Pad=(Motel.Number==44 && I==PosadkaLatch::Tray) ||
+            (Motel.Number==43 && I>=PosadkaWall::Pad1) ||
             (Motel.Number==41 && I>=PosadkaDuet::Strip1 && I<=PosadkaDuet::Strip3);
         if (Cut || Spot || Yard || Pad || (Motel.Number==33 && I>=3) || (Motel.Number==39 && I==PosadkaAppraisal::Trace))
             Mesh->SetVisibility(Show);
@@ -285,6 +295,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==44) {StopLatchSound();StopWallSound();}
     if (Motel.Number==43) StopWallSound();
     if (Motel.Number==42) StopLetterSound();
     if (Motel.Number==41) StopDuetSound();

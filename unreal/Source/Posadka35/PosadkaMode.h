@@ -215,6 +215,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaLatch::Order LatchOrder;
+    bool bLatchMissing=false;
+    bool TickLatch(float Dt);
+    void LatchSound(PosadkaLatch::Event Cue,bool Neighbour);
+    void StopLatchSound();
+    TWeakObjectPtr<UAudioComponent> LatchNotice;
     PosadkaWall::Order WallOrder;
     bool bWallMissing=false;
     bool TickWall(float Dt);
