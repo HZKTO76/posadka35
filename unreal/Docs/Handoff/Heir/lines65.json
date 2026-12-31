@@ -1,0 +1,22 @@
+[
+  {"key": "m65_old", "speaker": "Tsarev", "text": "Ром, это с диска из гостиницы.", "limit_ms": 2400},
+  {"key": "m65_laugh", "speaker": "Tsarev", "text": "Вырезал смех. Узнаёшь?", "limit_ms": 2400},
+  {"key": "m65_hotel", "speaker": "Tsarev", "text": "На входе Виктория. Дальше слушай.", "limit_ms": 2400},
+  {"key": "m65_marks", "speaker": "Tsarev", "text": "Лица закрыл. Время в углу.", "limit_ms": 2400},
+  {"key": "m65_back", "speaker": "Roma", "text": "Стой. Верни на секунду.", "limit_ms": 2400},
+  {"key": "m65_before", "speaker": "Tsarev", "text": "До смеха? Там же тихо.", "limit_ms": 2400},
+  {"key": "m65_miss", "speaker": "Roma", "text": "Чуть раньше. Дай услышать вдох.", "limit_ms": 2400},
+  {"key": "m65_name", "speaker": "Roma", "text": "Слышишь, как втянул воздух? Гоша.", "limit_ms": 2400},
+  {"key": "m65_fleet", "speaker": "Tsarev", "text": "Наследник пароходства?", "limit_ms": 2400},
+  {"key": "m65_order", "speaker": "Roma", "text": "Он заказал концерт памяти Сани.", "limit_ms": 2400},
+  {"key": "m65_rent", "speaker": "Utug", "text": "И за аренду ДК обещал заплатить.", "limit_ms": 2400},
+  {"key": "m65_sound", "speaker": "Tsarev", "text": "Держи звук. Видео побудет у нас.", "limit_ms": 2400},
+  {"key": "m65_ears", "speaker": "Roma", "text": "Дам послушать тем, кто его знал.", "limit_ms": 2400},
+  {"key": "m65_keep", "speaker": "Tsarev", "text": "Заберу. Не хочу втягивать тебя.", "limit_ms": 2400},
+  {"key": "m65_nameonly", "speaker": "Roma", "text": "Тогда запомни, кто заказал зал.", "limit_ms": 2400},
+  {"key": "m65_match", "speaker": "Tsarev", "text": "Цифры сходятся. Забирай копию.", "limit_ms": 2400},
+  {"key": "m65_second", "speaker": "Roma", "text": "Сберегу и эту секунду до смеха.", "limit_ms": 2400},
+  {"key": "m65_phone", "speaker": "Utug", "text": "Антоха? Ты ж бокс уже закрыл.", "limit_ms": 2400},
+  {"key": "m65_alone", "speaker": "Anton", "text": "Я в боксе. Приезжай один.", "limit_ms": 2400},
+  {"key": "m65_keys", "speaker": "Utug", "text": "Царь, ключи дай. Я ненадолго.", "limit_ms": 2400}
+]
