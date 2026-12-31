@@ -73,8 +73,10 @@
 namespace
 {
 void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Signal,
-                       const std::vector<int16_t>& Samples,double Begin,bool bWorldTime=false)
+                       const std::vector<int16_t>& Samples,double Begin,bool bWorldTime=false,
+                       bool bDialogue=false)
 {
+    if (bWorldTime) Owner->VoiceTail={};
     if (Signal.IsValid()) Signal->FadeOut(.008f,0.f);
     const auto First=2*size_t(Begin*PosadkaEncore::Detail::Rate);
     if (First>=Samples.size()) return;
@@ -90,7 +92,9 @@ void PlayChapterSignal(APosadkaMode* Owner,TWeakObjectPtr<UAudioComponent>& Sign
         Signal=Sound;
         if (bWorldTime) Sound->bIsUISound=false;
         Sound->Play();
-        Sound->StopDelayed(float(Count)/(2.f*PosadkaEncore::Detail::Rate)+.08f);
+        const double Seconds=double(Count)/(2.*PosadkaEncore::Detail::Rate);
+        if (bDialogue) Owner->VoiceTail.Arm(Seconds);
+        Sound->StopDelayed(float(Count)/(2.f*PosadkaEncore::Detail::Rate)+float(PosadkaPlayout::Margin));
     }
 }
 
@@ -340,11 +344,12 @@ void APosadkaMode::SuiteSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaSuite::Dialogue::Play(Motel.Suite);
     if (Track.empty()) {StopSuiteSound();return;}
-    PlayChapterSignal(this,SuiteNotice,Track,0.,true);
+    PlayChapterSignal(this,SuiteNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopSuiteSound()
 {
+    VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
 }
@@ -510,11 +515,13 @@ void APosadkaMode::SoloSound()
     if (V.Now==PosadkaSolo::Phase::Live) LoadStoryMaster();
     const auto Track=PosadkaSolo::Dialogue::Play(V,&StoryMaster);
     if (Track.empty()) {StopSoloSound();return;}
-    PlayChapterSignal(this,SoloNotice,Track,0.,true);
+    PlayChapterSignal(this,SoloNotice,Track,0.,true,
+        V.Audible());
 }
 
 void APosadkaMode::StopSoloSound()
 {
+    VoiceTail={};
     if (SoloNotice.IsValid()) SoloNotice->Stop();
     SoloNotice=nullptr;
 }
@@ -524,11 +531,13 @@ void APosadkaMode::TourSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaTour::Dialogue::Play(Motel.Tour);
     if (Track.empty()) {StopTourSound();return;}
-    PlayChapterSignal(this,TourNotice,Track,0.,true);
+    PlayChapterSignal(this,TourNotice,Track,0.,true,
+        Motel.Tour.Audible());
 }
 
 void APosadkaMode::StopTourSound()
 {
+    VoiceTail={};
     if (TourNotice.IsValid()) TourNotice->Stop();
     TourNotice=nullptr;
 }
@@ -538,11 +547,12 @@ void APosadkaMode::FundSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaFund::Dialogue::Play(Motel.Pool);
     if (Track.empty()) {StopFundSound();return;}
-    PlayChapterSignal(this,FundNotice,Track,0.,true);
+    PlayChapterSignal(this,FundNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopFundSound()
 {
+    VoiceTail={};
     if (FundNotice.IsValid()) FundNotice->Stop();
     FundNotice=nullptr;
 }
@@ -552,11 +562,13 @@ void APosadkaMode::CylinderSound(PosadkaCylinder::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaCylinder::Dialogue::Play(Cue);
     if (Track.empty()) {StopCylinderSound();return;}
-    PlayChapterSignal(this,CylinderNotice,Track,0.,true);
+    PlayChapterSignal(this,CylinderNotice,Track,0.,true,
+        Cue==PosadkaCylinder::Event::Song);
 }
 
 void APosadkaMode::StopCylinderSound()
 {
+    VoiceTail={};
     if (CylinderNotice.IsValid()) CylinderNotice->Stop();
     CylinderNotice=nullptr;
 }
@@ -566,11 +578,13 @@ void APosadkaMode::EscapeSound(PosadkaEscape::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaEscape::Dialogue::Play(Cue,Story.Lead==PosadkaStory::Hero::Utyug);
     if (Track.empty()) {StopEscapeSound();return;}
-    PlayChapterSignal(this,EscapeNotice,Track,0.,true);
+    PlayChapterSignal(this,EscapeNotice,Track,0.,true,
+        Cue==PosadkaEscape::Event::Keys);
 }
 
 void APosadkaMode::StopEscapeSound()
 {
+    VoiceTail={};
     if (EscapeNotice.IsValid()) EscapeNotice->Stop();
     EscapeNotice=nullptr;
 }
@@ -623,7 +637,8 @@ void APosadkaMode::BraceSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaBrace::Dialogue::Play(Motel.Brace);
     if (Track.empty()) {StopBraceSound();return;}
-    PlayChapterSignal(this,BraceNotice,Track,0.,true);
+    PlayChapterSignal(this,BraceNotice,Track,0.,true,
+        Motel.Brace.Now!=PosadkaBrace::Phase::Fall);
 }
 
 void APosadkaMode::BraceRatchet(int Quarter)
@@ -634,6 +649,7 @@ void APosadkaMode::BraceRatchet(int Quarter)
 
 void APosadkaMode::StopBraceSound()
 {
+    VoiceTail={};
     if (BraceNotice.IsValid()) BraceNotice->Stop();
     BraceNotice=nullptr;
 }
@@ -643,11 +659,13 @@ void APosadkaMode::CourtesySound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaCourtesy::Dialogue::Play(Motel.Courtesy);
     if (Track.empty()) {StopCourtesySound();return;}
-    PlayChapterSignal(this,CourtesyNotice,Track,0.,true);
+    PlayChapterSignal(this,CourtesyNotice,Track,0.,true,
+        Motel.Courtesy.Now!=PosadkaCourtesy::Phase::Grip);
 }
 
 void APosadkaMode::StopCourtesySound()
 {
+    VoiceTail={};
     if (CourtesyNotice.IsValid()) CourtesyNotice->Stop();
     CourtesyNotice=nullptr;
 }
@@ -675,11 +693,13 @@ void APosadkaMode::AdvanceSound()
         LoadStoryMaster();
     const auto Track=PosadkaAdvance::Dialogue::Play(V,&StoryMaster);
     if (Track.empty()) {StopAdvanceSound();return;}
-    PlayChapterSignal(this,AdvanceNotice,Track,0.,true);
+    PlayChapterSignal(this,AdvanceNotice,Track,0.,true,
+        V.Now!=PosadkaAdvance::Phase::Trial);
 }
 
 void APosadkaMode::StopAdvanceSound()
 {
+    VoiceTail={};
     if (AdvanceNotice.IsValid()) AdvanceNotice->Stop();
     AdvanceNotice=nullptr;
 }
@@ -692,11 +712,13 @@ void APosadkaMode::StudioSound()
         LoadStoryMaster();
     const auto Track=PosadkaStudio::Dialogue::Play(V,&StoryMaster);
     if (Track.empty()) {StopStudioSound();return;}
-    PlayChapterSignal(this,StudioNotice,Track,0.,true);
+    PlayChapterSignal(this,StudioNotice,Track,0.,true,
+        V.Now!=PosadkaStudio::Phase::Cue);
 }
 
 void APosadkaMode::StopStudioSound()
 {
+    VoiceTail={};
     if (StudioNotice.IsValid()) StudioNotice->Stop();
     StudioNotice=nullptr;
 }
@@ -706,11 +728,13 @@ void APosadkaMode::WindowSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaWindow::Dialogue::Play(Motel.Window);
     if (Track.empty()) {StopWindowSound();return;}
-    PlayChapterSignal(this,WindowNotice,Track,0.,true);
+    PlayChapterSignal(this,WindowNotice,Track,0.,true,
+        Motel.Window.Audible());
 }
 
 void APosadkaMode::StopWindowSound()
 {
+    VoiceTail={};
     if (WindowNotice.IsValid()) WindowNotice->Stop();
     WindowNotice=nullptr;
 }
@@ -720,11 +744,13 @@ void APosadkaMode::ContractSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaContract::Dialogue::Play(Motel.Contract);
     if (Track.empty()) {StopContractSound();return;}
-    PlayChapterSignal(this,ContractNotice,Track,0.,true);
+    PlayChapterSignal(this,ContractNotice,Track,0.,true,
+        Motel.Contract.Now!=PosadkaContract::Phase::Stamp);
 }
 
 void APosadkaMode::StopContractSound()
 {
+    VoiceTail={};
     if (ContractNotice.IsValid()) ContractNotice->Stop();
     ContractNotice=nullptr;
 }

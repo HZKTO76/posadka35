@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <sstream>
 #include "PosadkaChapters.h"
+#include "PosadkaPlayout.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
@@ -27,6 +28,7 @@
 #include "PosadkaCylinderRun.h"
 #include "PosadkaCylinderCues.h"
 #include "PosadkaStarlet.h"
+#include "PlayoutTimes.h"
 #include "PosadkaRelayGuide.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
@@ -196,8 +198,8 @@ struct APosadkaMode
     }
     bool TickCylinder(float Dt);
     std::vector<PosadkaCylinder::Event> CylinderCues;
-    void CylinderSound(PosadkaCylinder::Event E){CylinderCues.push_back(E);}
-    void StopCylinderSound(){CylinderCues.clear();}
+    void CylinderSound(PosadkaCylinder::Event E){QueueTime(E);CylinderCues.push_back(E);}
+    void StopCylinderSound(){VoiceTail={};CylinderCues.clear();}
     bool TickCinema(float Dt);
     bool TickSolo(float Dt);
     bool TickTour(float Dt);
@@ -207,13 +209,13 @@ struct APosadkaMode
     std::vector<PosadkaTour::Phase> TourCues;
     std::vector<PosadkaSuite::Phase> SuiteCues;
     void CinemaSound(){CinemaCues.push_back(Motel.Cinema.Now);}
-    void SoloSound(){SoloCues.push_back(Motel.Solo.Now);}
-    void TourSound(){TourCues.push_back(Motel.Tour.Now);}
-    void SuiteSound(){SuiteCues.push_back(Motel.Suite.Now);}
+    void SoloSound(){QueueTime(Motel.Solo);SoloCues.push_back(Motel.Solo.Now);}
+    void TourSound(){QueueTime(Motel.Tour);TourCues.push_back(Motel.Tour.Now);}
+    void SuiteSound(){QueueTime(Motel.Suite);SuiteCues.push_back(Motel.Suite.Now);}
     void StopCinemaSound(){CinemaCues.clear();}
-    void StopSoloSound(){SoloCues.clear();}
-    void StopTourSound(){TourCues.clear();}
-    void StopSuiteSound(){SuiteCues.clear();}
+    void StopSoloSound(){VoiceTail={};SoloCues.clear();}
+    void StopTourSound(){VoiceTail={};TourCues.clear();}
+    void StopSuiteSound(){VoiceTail={};SuiteCues.clear();}
     PosadkaFund::Order FundOrder;
     PosadkaFund::Signal FundSignal;
     bool bFundMissing=false;
@@ -221,8 +223,8 @@ struct APosadkaMode
     std::vector<PosadkaFund::Phase> FundCues;
     std::vector<int> HornReplies;
     void FundHorn(int Reply){HornReplies.push_back(Reply);}
-    void FundSound(){FundCues.push_back(Motel.Pool.Now);}
-    void StopFundSound(){FundCues.clear();}
+    void FundSound(){QueueTime(Motel.Pool);FundCues.push_back(Motel.Pool.Now);}
+    void StopFundSound(){VoiceTail={};FundCues.clear();}
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
@@ -252,25 +254,25 @@ struct APosadkaMode
     std::vector<int> Taps;
     void EightTap(int I,bool Hit){Taps.push_back(Hit ? I:-I-1);}
     void EightSound(){EightCues.push_back(Motel.Eight.Now);}
-    void BraceSound(){BraceCues.push_back(Motel.Brace.Now);}
-    void CourtesySound(){CourtesyCues.push_back(Motel.Courtesy.Now);}
+    void BraceSound(){QueueTime(Motel.Brace);BraceCues.push_back(Motel.Brace.Now);}
+    void CourtesySound(){QueueTime(Motel.Courtesy);CourtesyCues.push_back(Motel.Courtesy.Now);}
     void BusStopSound(){BusStopCues.push_back(Motel.BusStop.Now);}
-    void AdvanceSound(){AdvanceCues.push_back(Motel.Fund.Now);}
-    void StudioSound(){StudioCues.push_back(Motel.Studio.Now);}
-    void WindowSound(){WindowCues.push_back(Motel.Window.Now);}
+    void AdvanceSound(){QueueTime(Motel.Fund);AdvanceCues.push_back(Motel.Fund.Now);}
+    void StudioSound(){QueueTime(Motel.Studio);StudioCues.push_back(Motel.Studio.Now);}
+    void WindowSound(){QueueTime(Motel.Window);WindowCues.push_back(Motel.Window.Now);}
     void StopEightSound(){EightCues.clear();}
-    void StopBraceSound(){BraceCues.clear();}
-    void StopCourtesySound(){CourtesyCues.clear();}
+    void StopBraceSound(){VoiceTail={};BraceCues.clear();}
+    void StopCourtesySound(){VoiceTail={};CourtesyCues.clear();}
     void StopBusStopSound(){BusStopCues.clear();}
-    void StopAdvanceSound(){AdvanceCues.clear();}
-    void StopStudioSound(){StudioCues.clear();}
-    void StopWindowSound(){WindowCues.clear();}
+    void StopAdvanceSound(){VoiceTail={};AdvanceCues.clear();}
+    void StopStudioSound(){VoiceTail={};StudioCues.clear();}
+    void StopWindowSound(){VoiceTail={};WindowCues.clear();}
     PosadkaContract::Order ContractOrder;
     bool bContractMissing=false;
     bool TickContract(float);
     std::vector<PosadkaContract::Phase> ContractCues;
-    void ContractSound(){ContractCues.push_back(Motel.Contract.Now);}
-    void StopContractSound(){ContractCues.clear();}
+    void ContractSound(){QueueTime(Motel.Contract);ContractCues.push_back(Motel.Contract.Now);}
+    void StopContractSound(){VoiceTail={};ContractCues.clear();}
     PosadkaOpenAir::Order ConcertOrder;
     bool bConcertMissing=false;
     bool TickOpenAir(float);
@@ -443,6 +445,12 @@ struct APosadkaMode
     std::vector<PosadkaSmoke::Cue> YardAudio;
     void SmokeSound(PosadkaSmoke::Cue C){YardAudio.push_back(C);}
     PosadkaBeat::Drive BeatRide;
+    PosadkaPlayout::Tail VoiceTail;
+    bool WithOutput=false;
+    template<class Cue> void QueueTime(const Cue& Part)
+    {
+        if (WithOutput) VoiceTail.Arm(PlayoutTimes::Length(Part));
+    }
     PosadkaChapters::Rehearsal Chapters;
     PosadkaBox::Run BoxRun;
     bool bBoxMenu=false;
@@ -572,8 +580,8 @@ struct APosadkaMode
     }
     bool TickEscape(float);
     std::vector<PosadkaEscape::Event> Radio58;
-    void EscapeSound(PosadkaEscape::Event E){Radio58.push_back(E);}
-    void StopEscapeSound(){Radio58.clear();}
+    void EscapeSound(PosadkaEscape::Event E){QueueTime(E);Radio58.push_back(E);}
+    void StopEscapeSound(){VoiceTail={};Radio58.clear();}
     int Bell=0,Tap=0;
     void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
     bool StartEncore() {assert(Remix.Open());return Stage;}
@@ -939,6 +947,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "CargoMode.inl"
 #include "ApronMode.inl"
 #include "LifebuoyMode.inl"
+#include "PlayoutMode.inl"
 #include "VoiceTrip.inl"
 #include "ScoreMode.inl"
 #include "SoloMode.inl"
@@ -1028,7 +1037,7 @@ void Disk()
 }
 int main(int argc,char** argv)
 {
-    if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);VoiceTrip(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
@@ -1070,6 +1079,7 @@ int main(int argc,char** argv)
     Disk();
     CorruptTrip();
     VoiceTrip(Root);
+    VoiceTrip(Root,true);
     CheckFreight(Root);
     CheckDitch(Root);
     CheckGate(Root);
@@ -1117,6 +1127,7 @@ int main(int argc,char** argv)
     CargoRuns(Root);
     ApronRuns(Root);
     LifebuoyRuns(Root);
+    PlayoutRuns(Root);
     ScoreRuns(Root);
     SoloRuns(Root);
     SuiteRuns(Root);

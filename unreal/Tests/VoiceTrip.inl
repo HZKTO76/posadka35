@@ -23,20 +23,21 @@ int QueueOwner(const APosadkaMode& M,int Page)
 
 // Одна машина, один контроллер и один непрерывный журнал. Подставляем подъезд
 // к точкам, движение в дорожных эпизодах и камеру. Нажатия идут в TickChapters.
-void VoiceTrip(const fs::path& Root)
+void VoiceTrip(const fs::path& Root,bool WithOutput=false)
 {
     constexpr int First=41,Last=63;
     const auto PreviousRoot=FPaths::Root;
-    std::ofstream Csv(Root/"voice-trip.csv");
+    std::ofstream Csv(Root/(WithOutput ? "voice-playout.csv":"voice-trip.csv"));
     Csv<<"hz,chapter,started,finished,inputs,frames,queued_frames,driver_changes,vika_frames,victoria_frames,knock_frames,choice,bytes\n";
     std::array<std::string,Last-First+1> Journals;
     std::array<int,Last-First+1> Actions{},Transfers{};
     for (int Hz:{30,60,120})
     {
-        const auto Dir=Root/"voice-trip"/std::to_string(Hz);
+        const auto Dir=Root/(WithOutput ? "voice-playout":"voice-trip")/std::to_string(Hz);
         assert(fs::create_directories(Dir/"SaveGames"));
         FPaths::Root=Dir.string();
         APosadkaMode M;
+        M.WithOutput=WithOutput;
         PosadkaChapters::Reading Intro;
         while (Intro.Page<First) assert(Intro.Record(1,true));
         std::ofstream(ChapterFile().c_str(),std::ios::binary)<<Intro.Encode();
@@ -113,7 +114,8 @@ void VoiceTrip(const fs::path& Root)
             APosadkaMode Check;
             Check.BeginChapters();
             assert(Check.ChapterWarning.IsEmpty() && Check.Chapters.Book.Encode()==Disk);
-            if (Page==51) assert(Vika==4*Hz && Victoria==6*Hz);
+            // m51_one завершает всю очередь Mix, подпись держится до перехода.
+            if (Page==51) assert(Vika==4*Hz+(WithOutput ? (80*Hz+999)/1000:0) && Victoria==6*Hz);
             if (Page==60) assert(Knocks==Hz*9/10 && UtugLine==Hz*15/10);
             const int I=Page-First;
             if (Hz==30)

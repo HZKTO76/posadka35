@@ -29,6 +29,7 @@
 #include "PosadkaRoadblock.h"
 #include "PosadkaStory.h"
 #include "PosadkaChapters.h"
+#include "PosadkaPlayout.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
@@ -699,6 +700,7 @@ public:
     void PlayIdent(int Cuts);
     void CloseDebt();
     bool bChapters=false;
+    PosadkaPlayout::Tail VoiceTail;
     PosadkaChapters::Rehearsal Chapters;
     FString ChapterWarning;
     bool ChapterRole() const;

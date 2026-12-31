@@ -15,6 +15,7 @@ src=Source/Posadka35
 sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaChapterSpeech$/,$d' Tests/ChapterAudio.cpp
 cat <<'CPP'
 #include "TakesFiles.h"
+#include "PlayoutTimes.h"
 #include "FundTakes.h"
 #include "TourTakes.h"
 #include "SoloTakes.h"
@@ -157,6 +158,7 @@ int main(int argc,char** argv)
         C.Public=Pick!=2;C.Pick=Pick;C.Stamped=Stamp;
         C.Cut(PosadkaContract::Phase(I));
         M.ContractSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Contract))<1.e-5);
         Verify(Contract::Render(C,At(C)),M.ContractNotice);
     }
     Chapter=50;
@@ -168,6 +170,7 @@ int main(int argc,char** argv)
         W.Cut(PosadkaWindow::Phase(I));
         W.Row=W.Now==PosadkaWindow::Phase::Wrong ? (Stamp ? 2:W.Target()==0 ? 1:0):W.Target();
         M.WindowSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Window))<1.e-5);
         Verify(Window::Render(W,At(W)),M.WindowNotice);
     }
     Chapter=51;
@@ -179,6 +182,7 @@ int main(int argc,char** argv)
         S.Coin=Coin;S.Friend=Pick!=1;
         S.Cut(PosadkaStudio::Phase(I));
         M.StudioSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Studio))<1.e-5);
         Verify(Studio::Render(S,&M.StoryMaster,At(S)),M.StudioNotice);
     }
 
@@ -191,6 +195,7 @@ int main(int argc,char** argv)
         const int Before=M.MasterRequests;
         A.Cut(P);
         M.AdvanceSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Fund))<1.e-5);
         const bool NeedsMaster=P==Phase::Live || P==Phase::Trial || (P==Phase::Inspect && A.Item==1);
         assert(M.MasterRequests==Before+int(NeedsMaster));
         Verify(Advance::Render(A,&M.StoryMaster,At(A)),M.AdvanceNotice);
@@ -284,6 +289,7 @@ int main(int argc,char** argv)
     {
         Scene.Cut(P);
         M.CourtesySound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Courtesy))<1.e-5);
         Verify(PosadkaCourtesy::Dialogue::Render(Scene,At(Scene)),M.CourtesyNotice);
     };
     for (bool Whole:{false,true})
@@ -308,6 +314,7 @@ int main(int argc,char** argv)
     {
         Door.Cut(P);
         M.BraceSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Brace))<1.e-5);
         Verify(PosadkaBrace::Dialogue::Render(Door,At(Door)),M.BraceNotice);
     };
     for (bool Help:{false,true}) for (bool Buddy:{false,true})
@@ -326,6 +333,7 @@ int main(int argc,char** argv)
                 Door.T=Pick==1 ? 1.:1.65+1./Hz;
                 const auto Full=PosadkaBrace::Foley::Sound(Door);
                 M.BraceSound();
+                assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Brace))<1.e-5);
                 const auto& Tail=Device.Wave->Queued;
                 const auto Offset=2*std::llround(48000.*Door.T);
                 assert(M.BraceNotice.IsValid() && Tail.size()+Offset==Full.size());
@@ -398,6 +406,7 @@ int main(int argc,char** argv)
         {
             const auto Cue=PosadkaEscape::Event(I);
             M.EscapeSound(Cue);
+            assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(Cue))<1.e-5);
             Verify(PosadkaEscape::Dialogue::Render(Cue,Utug,At(Cue)),M.EscapeNotice);
         }
     }
@@ -410,6 +419,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Pool=GarageTake;
         M.FundSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Pool))<1.e-5);
         Verify(PosadkaFund::Dialogue::Render(GarageTake,At(GarageTake)),M.FundNotice);
     });
     M.StopFundSound();
@@ -420,6 +430,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Suite=HotelTake;
         M.SuiteSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Suite))<1.e-5);
         Verify(PosadkaSuite::Dialogue::Render(HotelTake,At(HotelTake)),M.SuiteNotice);
     });
     M.StopSuiteSound();
@@ -432,6 +443,7 @@ int main(int argc,char** argv)
     {
         const auto Cue=PosadkaCylinder::Event(I);
         M.CylinderSound(Cue);
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(Cue))<1.e-5);
         Verify(PosadkaCylinder::Dialogue::Render(Cue,At(Cue)),M.CylinderNotice);
     }
     M.StopCylinderSound();
@@ -442,6 +454,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Tour=BreakfastTake;
         M.TourSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Tour))<1.e-5);
         Verify(PosadkaTour::Dialogue::Render(BreakfastTake,At(BreakfastTake)),M.TourNotice);
     });
     M.StopTourSound();
@@ -455,6 +468,7 @@ int main(int argc,char** argv)
         const int Before=M.MasterRequests;
         M.Motel.Solo=StageTake;
         M.SoloSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(M.Motel.Solo))<1.e-5);
         assert(M.MasterRequests==Before+int(StageTake.Now==PosadkaSolo::Phase::Live));
         Verify(PosadkaSolo::Dialogue::Render(StageTake,&M.StoryMaster,At(StageTake)),M.SoloNotice);
     });

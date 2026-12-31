@@ -61,7 +61,7 @@ bool APosadkaMode::TickEscape(float Dt)
     const int OldHeat=O.Stars;
     V.Live=true;
     O.Stars=Pursuit.Stars;
-    V.Tick(Dt,O,B);
+    V.Tick(V.Playing==Event::Keys ? VoiceTail.Step(V.Time,Dt):Dt,O,B);
     V.Observe(O,At,Pursuit.InSight,Pursuit.Lost);
     const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
     if (!O.Swapped)

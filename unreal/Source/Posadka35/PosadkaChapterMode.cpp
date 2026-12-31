@@ -137,6 +137,10 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
+    // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
+    if (Motel.Active() && Page==Motel.Number && Page>=49 && Page<=63)
+        Dt=VoiceTail.Step(Motel.T,Dt);
     if (Motel.Apron.Active() || (Page==73 && !Chapters.Open))
     {
         if (TickApron(Dt)) return true;
