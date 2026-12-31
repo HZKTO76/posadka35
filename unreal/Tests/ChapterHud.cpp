@@ -532,6 +532,7 @@ void CafeChecks(int Width,int Height)
 }
 
 #include "DebtPanel.inl"
+#include "LifebuoyPanels.inl"
 #include "FreightPanel.inl"
 #include "DitchPanel.inl"
 #include "GatePanel.inl"
@@ -592,7 +593,8 @@ void DelightsPanels(int W,int H)
 
 int main(int argc,char** argv)
 {
-    assert(argc<=2);
+    assert(argc<=3);
+    if (argc==3) LifebuoyPanels(argv[2]);
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
         CafeChecks(w,h);
@@ -609,7 +611,7 @@ int main(int argc,char** argv)
         StepsPanels(w,h);
         DelightsPanels(w,h);
         RiverPanels(w,h);
-        DebtChecks(w,h,argc==2 ? argv[1]:nullptr);
+        DebtChecks(w,h,argc>=2 ? argv[1]:nullptr);
         Coverage c;
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
