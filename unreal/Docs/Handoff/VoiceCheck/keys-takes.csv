@@ -1,5 +1,5 @@
 key,role,limit_ms,bytes,stereo_frames,status
-keys_bet_tsarev_01,Царёв,3200,0,0,missing
+keys_bet_tsarev_01,Царёв,3200,153552,153552,mixed
 keys_bet_utug_01,Утюг,3200,150286,150286,mixed
 keys_bet_tsarev_02,Царёв,3000,143900,143900,mixed
 keys_bet_tsarev_03,Царёв,2000,75124,75124,mixed
@@ -15,7 +15,7 @@ keys_playback_tsarev_02,Царёв,4000,178714,178714,mixed
 keys_playback_tsarev_03,Царёв,4000,180080,180080,mixed
 keys_playback_tsarev_04,Царёв,4000,181738,181738,mixed
 keys_first_tsarev_04,Царёв,2000,88410,88410,mixed
-keys_first_utug_02,Утюг,2000,0,0,missing
+keys_first_utug_02,Утюг,2000,95952,95952,mixed
 keys_playback_tsarev_05,Царёв,4000,169558,169558,mixed
 keys_playback_tsarev_06,Царёв,4000,151734,151734,mixed
 keys_playback_tsarev_07,Царёв,4000,167740,167740,mixed
@@ -33,7 +33,7 @@ keys_parts_tsarev_01,Царёв,4000,135392,135392,mixed
 keys_parts_utug_02,Утюг,4000,104806,104806,mixed
 keys_parts_utug_03,Утюг,4000,131044,131044,mixed
 keys_parts_tsarev_02,Царёв,4000,148208,148208,mixed
-keys_parts_utug_04,Утюг,4000,0,0,missing
+keys_parts_utug_04,Утюг,4000,175060,175060,mixed
 keys_kiosk_kasper_01,Каспер,4000,164146,164146,mixed
 keys_kiosk_tsarev_01,Царёв,4000,116502,116502,mixed
 keys_kiosk_kasper_02,Каспер,4000,151136,151136,mixed
@@ -80,7 +80,7 @@ keys_garage_utug_01,Утюг,4000,126704,126704,mixed
 keys_garage_tsarev_01,Царёв,4000,97462,97462,mixed
 keys_square_tsarev_03,Царёв,4000,137580,137580,mixed
 keys_master_utug_01,Утюг,4000,128750,128750,mixed
-keys_master_tsarev_01,Царёв,4000,0,0,missing
+keys_master_tsarev_01,Царёв,4000,191952,191952,mixed
 keys_master_kasper_01,Каспер,4000,124842,124842,mixed
 keys_master_tsarev_02,Царёв,4000,139974,139974,mixed
 keys_master_kasper_02,Каспер,4000,128514,128514,mixed
@@ -90,7 +90,7 @@ keys_rescue_kasper_01,Каспер,4000,186584,186584,mixed
 keys_rescue_utug_01,Утюг,4000,125322,125322,mixed
 keys_rescue_kasper_02,Каспер,4000,120884,120884,mixed
 keys_rescue_tsarev_01,Царёв,4000,126294,126294,mixed
-keys_rescue_utug_02,Утюг,4000,0,0,missing
+keys_rescue_utug_02,Утюг,4000,133748,133748,mixed
 keys_rescue_kasper_03,Каспер,4000,131452,131452,mixed
 keys_rescue_tsarev_02,Царёв,4000,127550,127550,mixed
 keys_rescue_kasper_04,Каспер,4000,119298,119298,mixed
@@ -107,6 +107,6 @@ keys_kiosk_utug_02,Утюг,4000,115964,115964,mixed
 keys_garage_tsarev_02,Царёв,4000,121094,121094,mixed
 keys_garage_utug_02,Утюг,4000,119188,119188,mixed
 keys_master_utug_02,Утюг,4000,187368,187368,mixed
-keys_kiosk_utug_03,Утюг,4000,0,0,missing
+keys_kiosk_utug_03,Утюг,4000,172026,172026,mixed
 keys_paint_utug_05,Утюг,4000,111244,111244,mixed
 keys_paint_tsarev_04,Царёв,4000,100712,100712,mixed

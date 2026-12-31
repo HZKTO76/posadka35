@@ -29,7 +29,15 @@ struct Encore
         if (Retry) { Start(Hero::Tsarev,Mix,Held); return true; }
         if (Window() && Held && !Down) Sampled=true;
         Down=Held;
-        if (Dt>0. && std::isfinite(Dt)) Time+=std::min(Dt,.1);
+        if (Dt>0. && std::isfinite(Dt))
+        {
+            Time+=std::min(Dt,.1);
+            // 96 шагов по 1/30 могут дать 3,199999999... . Если пропустить
+            // стык, очередь начнётся со второго кадра уже с обрезанным слогом.
+            // Общие часы для субтитра, лица и PCM. Реальный пропуск не прячем.
+            for (double Cut:{3.2,6.4,9.4,11.3,14.})
+                if (Time<Cut && Time+1.e-6>=Cut) Time=Cut;
+        }
         if (Time+1.e-6>=Duration) Close();
         return Open();
     }
