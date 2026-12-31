@@ -84,6 +84,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_bus_stop_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/BusStop/lines54.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Kasper", "Anton", "Vika"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Victoria", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_dry_run(self):
         self.call()
         os.environ.update(self.keys)
