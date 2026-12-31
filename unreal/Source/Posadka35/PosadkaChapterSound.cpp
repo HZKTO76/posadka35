@@ -30,6 +30,7 @@
 #include "PosadkaCylinderLines.h"
 #include "PosadkaEscapeLines.h"
 #include "PosadkaTourLines.h"
+#include "PosadkaSoloLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
@@ -336,6 +337,22 @@ void APosadkaMode::StopSuiteSound()
 {
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::SoloSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Solo;
+    if (V.Now==PosadkaSolo::Phase::Live) LoadStoryMaster();
+    const auto Track=PosadkaSolo::Dialogue::Play(V,&StoryMaster);
+    if (Track.empty()) {StopSoloSound();return;}
+    PlayChapterSignal(this,SoloNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopSoloSound()
+{
+    if (SoloNotice.IsValid()) SoloNotice->Stop();
+    SoloNotice=nullptr;
 }
 
 void APosadkaMode::TourSound()

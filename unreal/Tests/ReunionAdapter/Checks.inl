@@ -198,12 +198,81 @@ void CheckGarageJack()
     std::printf("%d garage jack exchanges: both speakers, possession, pursuit, movement and no replay OK, %d exclusions\n",Runs,Skipped);
 }
 
+// Вокзал и привокзальная площадь. Меняем обстановку после начала
+// жеста, чтобы адаптер повторно проверил её при передаче управления.
+void CheckStationTicket()
+{
+    using PosadkaReunion::Aside;
+    using PosadkaStory::Hero;
+    enum class Case {Finish,Chase,Move,Turn,Story,Chapter,Rain,Night,Far,Car,Street,Hidden};
+    int Runs=0,Skipped=0;
+    for (int Hz:{30,60,120}) for (int Site:{3,4})
+    for (Case Why:{Case::Finish,Case::Chase,Case::Move,Case::Turn,Case::Story,Case::Chapter,
+                   Case::Rain,Case::Night,Case::Far,Case::Car,Case::Street,Case::Hidden})
+    {
+        const float Dt=1.f/Hz;
+        APosadkaMode M;
+        M.bStory=false;M.bFreeDuo=true;
+        M.Level.Hidden=true;M.B.Here.X=232.;
+        M.Downtime.Town.Points[Site].Valid=true;
+        M.Downtime.Seed(875);
+        for (int I=0;I<385*Hz/2;++I) M.TickReunion(Dt,false);
+        const auto& Action=M.Downtime.LastAction();
+        assert(Action.Start.Utug && Action.Playing() && Action.Beat==0 && std::abs(Action.Elapsed-.5)<.0001);
+        M.Level.Hidden=Why==Case::Hidden;
+        M.Downtime.Town.Points[Site].Valid=Why!=Case::Street;
+        M.bStory=Why==Case::Story;M.bFreeDuo=!M.bStory;
+        M.bChapters=Why==Case::Chapter;M.Chapters.Book.Page=63;
+        if (Why==Case::Rain) M.Weather.Rain.Wet=.5;
+        if (Why==Case::Night) M.Weather.Lamps=1.;
+        if (Why==Case::Far) M.A.Here.X=-269.;
+        if (Why==Case::Car) M.Car->Here.X=832.;
+        M.Pass();
+        const auto& Shot=M.Reunion.Now();
+        assert(Shot.Active() && Shot.Utug && Shot.Beat==0);
+        if (Why>=Case::Story)
+        {
+            assert(Shot.Detail==Aside::None && Shot.Pair==(Why!=Case::Far && Why!=Case::Hidden));
+            ++Skipped;
+            continue;
+        }
+        assert(Shot.Pair && Shot.Detail==Aside::StationTicket);
+        assert(std::string_view(Shot.Opening)=="До поезда полминуты. Я — скорость!");
+        assert(std::string_view(Shot.Answer)=="Ты дату глянь. Билет на завтра.");
+        const auto Saved=M.Story.Encode();
+        FMinimalViewInfo View;
+        const int Stop=(Why==Case::Finish ? 6:Why==Case::Chase ? 1:4)*Hz;
+        for (int I=0;I<Stop;++I)
+        {
+            const bool Reply=I>=3*Hz;
+            assert(Shot.Active() && Shot.Reply()==Reply && Shot.SpeakerUtug()!=Reply);
+            assert(M.B.MomentCamera(View) && (Reply ? View.Location.Y<0.:View.Location.Y>0.));
+            if (I==Hz) assert(M.B.Hero->Pose->Line.Tension>.35f);
+            if (2*I==5*Hz) assert(M.A.Hero->Pose->Line.Squint>.3f);
+            if (I+1==Stop)
+            {
+                if (Why==Case::Chase) M.Pursuit.Stars=1;
+                if (Why==Case::Move) M.User.Key=EKeys::W;
+                if (Why==Case::Turn) M.User.X=3.f;
+            }
+            M.TickReunion(Dt,false);
+        }
+        assert(!Shot.Active() && !M.B.MomentCamera(View) && M.Story.Encode()==Saved);
+        assert(M.User.Pawn==&M.B && M.Story.Lead==Hero::Utyug);
+        assert(M.A.Hero->Pose->Line==PosadkaFace::Cue{} && M.B.Hero->Pose->Line==PosadkaFace::Cue{});
+        ++Runs;
+    }
+    assert(Runs==24 && Skipped==48);
+    std::printf("%d station tickets: camera, date, both roles, release OK, %d exclusions\n",Runs,Skipped);
+}
+
 int main()
 {
     using PosadkaStory::Phase;
     CheckIdle();
     CheckStreetReferences();
     CheckGarageJack();
+    CheckStationTicket();
     for (int Page:{16,17,18,19,20,21})
     {
         APosadkaMode M;

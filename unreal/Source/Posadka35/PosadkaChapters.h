@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
     bool TicketStub=false; // №62. На втором экземпляре сохранился номер билета.
     bool FullReel=false; // №61. Утюг поймал три прохода в выбранном дубле.
     bool SuiteKnock=false; // №60. Утюг ответил Царёву двумя ударами.
@@ -631,7 +632,14 @@ struct Reading
                 "Корешок цел, но Утюг промолчал. Без Царёва касса не открыла возврат.";
             return Extra(62) ? "Вика принесла отчёт. Царёв узнал, кто выкупил зал. Утюг нашёл в списке фамилии друзей из гостиницы.":
             First(62) ? "Царёв знает, кто оплатил зал.":"Царёв ищет лица друзей в выкупленном партере.";
-        case 64: return Extra(63) ? "Деньги зрителям вернули. На бис Утюг пел куплет вместе с Царёвым. Теперь в зале слышно, как крутится диск.":"";
+        case 64:
+            if (Extra(63)) return "Деньги вернули. «Слышал, как тебя звали?» Царёв уступает другу место у пульта.";
+            if (First(63)) return SharedMic ?
+                "«Куплет твой, а сто тысяч в гараж». Утюг вздрагивает от смеха за камерой.":
+                "Сто тысяч в общаке. Царёв достаёт из кармана два билета Лёхи на один концерт.";
+            return SharedMic ?
+                "Пели бесплатно. Утюг ещё напевает куплет. «Царь, а кто хохочет за камерой?»":
+                "«За вход не брали. А за провод ты мне должен». Царёв подвигает Утюгу кресло.";
         case 66: return First(65) ? "Рома сохранил голос Гоши.":"У Царёва осталась единственная копия голоса.";
         case 67: return CrewLift() ? "У соперников лопнул кронштейн. Дежурный узнал два стука. «Подъёмник свободен до утра».":
             Extra(45) && !CrewCredit() ? "У ворот тихо. Ребята помнят, чьи имена Царёв вырезал из титров.":
@@ -689,6 +697,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=63) SharedMic=false;
         if (Page<=62) TicketStub=false;
         if (Page<=61) FullReel=false;
         if (Page<=60) SuiteKnock=false;
@@ -745,7 +754,7 @@ struct Reading
                 I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:
                 I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
                 I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
-                I==62 && TicketStub ? 'a'-1:'0';
+                I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -805,8 +814,11 @@ struct Reading
             const bool Reel=R.Page==61 && (Ch=='X' || Ch=='Y');
             // a/b/c сохраняют исходный выбор 1/2/3 и читаемый номер, без удлинения журнала.
             const bool Stub=R.Page==62 && Ch>='a' && Ch<='c';
-            const int Pick=Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // В старых цифровых журналах не было отдельного выбора микрофона.
+            const bool Mic=R.Page==63 && Ch>='d' && Ch<='f';
+            const int Pick=Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Mic) R.SharedMic=true;
             if (Stub) R.TicketStub=true;
             if (Reel) R.FullReel=true;
             if (Knock) R.SuiteKnock=true;
