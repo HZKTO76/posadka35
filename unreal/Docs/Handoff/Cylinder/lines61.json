@@ -1,0 +1,11 @@
+[
+  {"key": "m61_eight", "speaker": "Utug", "text": "Четыре да четыре. Восемь на двоих.", "limit_ms": 2800},
+  {"key": "m61_knock", "speaker": "Tsarev", "text": "Два удара. Запишем, как обещал.", "limit_ms": 2800},
+  {"key": "m61_own", "speaker": "Utug", "text": "Царь, на своей. Проведи её ровно.", "limit_ms": 2800},
+  {"key": "m61_rent", "speaker": "Utug", "text": "За Тройку сто тысяч. За день, Царь!", "limit_ms": 2800},
+  {"key": "m61_again", "speaker": "Utug", "text": "Есть круг. Я ещё дубль сниму, хочешь?", "limit_ms": 2800},
+  {"key": "m61_glass", "speaker": "Utug", "text": "Есть все три. Даже отражение поймал.", "limit_ms": 2800},
+  {"key": "m61_yard", "speaker": "Tsarev", "text": "Снимаем нашу. Бпанчик, зови двор!", "limit_ms": 2800},
+  {"key": "m61_vintage", "speaker": "Tsarev", "text": "Давай Тройку. Сто тысяч из наших.", "limit_ms": 2800},
+  {"key": "m61_back", "speaker": "Utug", "text": "Стоп, Царь. Давай вернёмся в карман.", "limit_ms": 2800}
+]

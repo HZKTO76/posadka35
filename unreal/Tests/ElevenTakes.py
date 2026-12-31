@@ -11,6 +11,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Escape/lines58.json --speaker Roma
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Fund/lines59.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Suite/lines60.json --speaker Vika
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cylinder/lines61.json --speaker Utug
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,
