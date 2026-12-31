@@ -34,20 +34,10 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,
         const auto Live=Role==Voice::Tsarev ? Person::Tsarev:Role==Voice::Utug ? Person::Utug:Person::None;
         return PosadkaOpenAir::Dialogue::Overlay(Bed,{{Key,Live},L.StartMs,Text},Data,Bytes);
     }
-    if (!PosadkaOpenAir::Dialogue::Valid(Data,Bytes)) return false;
     // Телефон справа. Подрезаем низ и верх только у входящего голоса,
     // сигнал эфира и шумы мастерской идут напрямую в два канала.
-    PosadkaCafe::WindowSound::Air Speaker;
-    std::vector<uint8_t> Call(Bytes);
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Word=int(Data[I])+256*int(Data[I+1]);
-        const double X=Speaker.Band(Word<32768 ? Word:Word-65536,.078,.62);
-        const auto Y=uint16_t(std::lround(1.72*X/(1.+std::abs(X)/14100.)));
-        Call[I]=uint8_t(Y);Call[I+1]=uint8_t(Y>>8);
-    }
     const PosadkaConvoy::Dialogue::Line Mic{{},Key,Actor(Role),Text,L.StartMs,Limit,50,62};
-    return PosadkaConvoy::Dialogue::Mix(Bed,Mic,Call.data(),Call.size());
+    return PosadkaOpenAir::Dialogue::Transmit(Bed,Mic,Data,Bytes,PosadkaOpenAir::Dialogue::Link::Phone);
 }
 
 template<class Loader>

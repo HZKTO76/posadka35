@@ -76,21 +76,12 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,
         return Concert::Overlay(Bed,At,Data,Bytes);
     }
     if (L.Part.Role!=Voice::Vika || !L.Part.Key || L.StartMs<0 || L.StartMs%Limit ||
-        size_t(L.StartMs)*96>=Bed.size() || !Concert::Valid(Data,Bytes)) return false;
+        size_t(L.StartMs)*96>=Bed.size()) return false;
 
     // Телефон лежит справа на столе. Полоса динамика и компрессия
     // применяются к входящему сигналу, шумы кафе остаются в стерео.
-    PosadkaCafe::WindowSound::Air Speaker;
-    std::vector<uint8_t> Handset(Bytes);
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Word=int(Data[I])+256*int(Data[I+1]);
-        const double X=Speaker.Band(Word<32768 ? Word:Word-65536,.078,.62);
-        const auto Y=uint16_t(std::lround(1.72*X/(1.+std::abs(X)/14100.)));
-        Handset[I]=uint8_t(Y);Handset[I+1]=uint8_t(Y>>8);
-    }
-    const PosadkaConvoy::Dialogue::Line Call{{},L.Part.Key,"Vika",L.Text,L.StartMs,Limit,50,62};
-    return PosadkaConvoy::Dialogue::Mix(Bed,Call,Handset.data(),Handset.size());
+    const PosadkaConvoy::Dialogue::Line Mic{{},L.Part.Key,"Vika",L.Text,L.StartMs,Limit,50,62};
+    return PosadkaOpenAir::Dialogue::Transmit(Bed,Mic,Data,Bytes,PosadkaOpenAir::Dialogue::Link::Phone);
 }
 
 template<class Loader>
