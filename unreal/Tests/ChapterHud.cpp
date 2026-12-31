@@ -213,6 +213,12 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     const auto& c=Cards[r.Page];
     seen.pages.insert(r.Page);
     assert(bool(hud.find("В читке оттиска не будет"))==(r.Page==39));
+    if ((r.Page==44 || r.Page==46) && m.ChapterRole())
+    {
+        if (run.Tape<0.) assert(hud.find(r.ShortCut ? "Послушать копию без Дюши":"Послушать весь дубль"));
+        else if (run.Tape<2.) assert(hud.find("Вайпер     С неё за охрану"));
+        else assert(hud.find(r.ShortCut ? "Пауза     Здесь":"Дюша     Вайпер"));
+    }
     assert(hud.find(c.Name) && hud.find(c.Action) && hud.find(r.Place()));
     assert(hud.find(c.Chapter==0 ? "ПРОЛОГ":c.Chapter==6 ? "ФИНАЛ":"ГЛАВА"));
     if (*r.Recall()) assert(hud.find(r.Recall()));
@@ -287,6 +293,21 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    // Отдельно проходим путь со скрытыми голосами, письмом и контактом с переезда.
+    while (r.Page<80)
+    {
+        if (r.Page>=39) show();
+        if (r.Page==44 || r.Page==46)
+        {
+            for (double t:{0.,2.}) {m.Chapters.Tape=t;show();}
+            m.Chapters.Tape=-1.;
+        }
+        const int n=r.Page;
+        assert(r.Record(n==42 || n==46 || n==78 ? 3:1,true));
+        if (n==40) r.MaskedVoices=true;
+        if (n==41) r.JointCall=true;
+        if (n==43) r.ShortCut=true;
+    }
     for (int path=0;path<4;++path)
     {
         r={};
@@ -295,6 +316,11 @@ void Check(int w,int h,Coverage& seen)
             const auto opts=r.OptionsNow();
             m.Range=45.;
             show();
+            if (r.Page==44 || r.Page==46)
+            {
+                for (double t:{0.,2.}) {m.Chapters.Tape=t;show();}
+                m.Chapters.Tape=-1.;
+            }
             if (opts.MapId) for (double d:{-1.,0.,45.01,19037.})
             {
                 m.Range=d;
@@ -473,7 +499,7 @@ int main(int argc,char** argv)
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
         assert(c.wrongHero && c.locked && c.optional.size()==11);
-        for (int i:{19,20,34,44,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
+        for (int i:{19,20,34,42,44,46,78,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
     }

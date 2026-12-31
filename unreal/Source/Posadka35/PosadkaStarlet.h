@@ -6,6 +6,7 @@
 #include "PosadkaHomeRun.h"
 #include "PosadkaSpotRun.h"
 #include "PosadkaDuetRun.h"
+#include "PosadkaWallRun.h"
 #include "PosadkaLetterRun.h"
 #include "PosadkaProofRun.h"
 #include "PosadkaAppraisalRun.h"
@@ -31,6 +32,7 @@ struct Command
 };
 struct Night
 {
+    PosadkaWall::Take Dub;
     PosadkaMothersYard::Take Visit;
     PosadkaDuet::Take Showcase;
     PosadkaProof::Take Proof;
