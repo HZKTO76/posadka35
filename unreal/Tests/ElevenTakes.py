@@ -16,6 +16,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Solo/lines63.json --speaker Victoria
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cinema/lines64.json --speaker Mayor
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Heir/lines65.json --speaker Roma
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Score/lines66.json --speaker Anton
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,
@@ -88,6 +89,12 @@ def sheet(path, *, speakers=SPEAKERS):
                 or any(not (c.isprintable() or c.isspace()) for c in text)
                 or type(ms) is not int or not 100 <= ms <= 30_000):
             raise ValueError(f"Неверный текст или длительность в строке {i}.")
+        chapter = re.match(r"m([0-9]+)_", key, re.I)
+        if chapter and int(chapter[1]) >= 64:
+            # Count punctuation and spaces. Round up to a whole millisecond.
+            minimum = 300 + (1000 * len(text) + 11) // 12
+            if ms < minimum:
+                raise ValueError(f"{key} — нужно минимум {minimum} мс при 12 знаках/с с паузой 300 мс.")
     return lines
 
 
@@ -200,6 +207,10 @@ def credentials(roles, resolve=False, check=False):
             ids[role] = matches.pop()
     if len(set(ids.values())) != len(ids):
         raise ValueError("Один ID назначен разным персонажам.")
+    # A pending sheet may contain only one of the two women.
+    for role, other in (("Vika", "Victoria"), ("Victoria", "Vika")):
+        if role in ids and ids[role] == os.getenv("ELEVENLABS_VOICE_" + other.upper()):
+            raise ValueError("Вике и Виктории нужны разные голоса.")
     return api, ids
 
 

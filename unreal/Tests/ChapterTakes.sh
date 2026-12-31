@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–65. Вне UE заменены устройство, очередь и файловая система.
+# Третий аргумент Docs/Handoff включает проверку полной поставки №49–63.
+# Четвёртый аргумент r02.mp3 включает замеры звука в chapter-mix.csv.
+# Прогон №47–66. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -18,12 +20,15 @@ cat <<'CPP'
 #include "SoloTakes.h"
 #include "CinemaTakes.h"
 #include "HeirTakes.h"
+#include "ScoreTakes.h"
 #include "SuiteTakes.h"
+#include "ChapterSync.h"
+#include "VoiceMix.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema Heir; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema Heir Score; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Score\|StopScore\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -46,13 +51,14 @@ static std::string Id(const PosadkaTour::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaSolo::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaCinema::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaHeir::Dialogue::Line& L){return L.Part.Id;}
+static std::string Id(const PosadkaScore::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaSuite::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaFund::Dialogue::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
 
 // Независимо от построенного игрой пути читаем ожидаемый файл с диска.
 // Повтор диска в №49 использует оригинал из №48.
-template<class Line> bool Reference(Pcm& Track,const Line& L)
+template<class Line,class Take=int> bool Reference(Pcm& Track,const Line& L,Take V={})
 {
     const auto Key=Id(L);
     const int Part=Key=="m48_both" ? 48:Chapter;
@@ -68,6 +74,11 @@ template<class Line> bool Reference(Pcm& Track,const Line& L)
         assert(Overlay(Track,L,Data.data(),Data.size()));
     const auto First=L.StartMs*96;
     assert(!std::equal(Track.begin()+First,Track.begin()+First+Data.size()*2,Before.begin()+First));
+    if constexpr (!std::is_same_v<Take,int>)
+    {
+        if (ChapterSync::Log.is_open()) ChapterSync::Check(Chapter,V,L,Data,Before,Track);
+        if (VoiceMix::Log.is_open()) VoiceMix::Check(Chapter,Key,V,L,Data,Before,Track);
+    }
     ++Played[Key];
     return true;
 }
@@ -80,11 +91,20 @@ void Verify(const Pcm& Ref,const TWeakObjectPtr<UAudioComponent>& Notice)
 
 int main(int argc,char** argv)
 {
-    assert(argc==2);
+    assert(argc==2 || argc==3 || argc==5);
+    if (argc>=3)
+    {
+        ChapterSync::Log.open(argv[2]);
+        assert(ChapterSync::Log);
+    }
     const auto Voices=fs::canonical(argv[1]);
     Content=Voices.parent_path().parent_path();
     assert(Content/"PosadkaStory/Voices"==Voices);
     const auto Read=[](Pcm& Track,const auto& L){return Reference(Track,L);};
+    const auto At=[](const auto& State)
+    {
+        return [&](Pcm& Track,const auto& L){return Reference(Track,L,State);};
+    };
     APosadkaMode M;
     Chapter=47;
     for (const auto& L:Convoy::Lines) Expected[L.Key]=47; // Дубли на случай отсутствия нового заказа.
@@ -114,6 +134,7 @@ int main(int argc,char** argv)
     // «Харовск!» занимает две позиции. В варианте с пятаком ответы разные.
     assert(Requests.at("m48_crowd_city")==8);
     assert(Requests.at("m48_crowd_change")==2 && Requests.at("m48_crowd_more")==2);
+    if (argc==5) VoiceMix::Begin(M.StoryMaster,argv[3],argv[4]);
     Chapter=49;
     auto& C=M.Motel.Contract;
     for (int Pick:{1,2,3}) for (bool Stamp:{false,true})
@@ -122,7 +143,7 @@ int main(int argc,char** argv)
         C.Public=Pick!=2;C.Pick=Pick;C.Stamped=Stamp;
         C.Cut(PosadkaContract::Phase(I));
         M.ContractSound();
-        Verify(Contract::Render(C,Read),M.ContractNotice);
+        Verify(Contract::Render(C,At(C)),M.ContractNotice);
     }
     Chapter=50;
     auto& W=M.Motel.Window;
@@ -133,7 +154,7 @@ int main(int argc,char** argv)
         W.Cut(PosadkaWindow::Phase(I));
         W.Row=W.Now==PosadkaWindow::Phase::Wrong ? (Stamp ? 2:W.Target()==0 ? 1:0):W.Target();
         M.WindowSound();
-        Verify(Window::Render(W,Read),M.WindowNotice);
+        Verify(Window::Render(W,At(W)),M.WindowNotice);
     }
     Chapter=51;
     auto& S=M.Motel.Studio;
@@ -144,7 +165,7 @@ int main(int argc,char** argv)
         S.Coin=Coin;S.Friend=Pick!=1;
         S.Cut(PosadkaStudio::Phase(I));
         M.StudioSound();
-        Verify(Studio::Render(S,nullptr,Read),M.StudioNotice);
+        Verify(Studio::Render(S,&M.StoryMaster,At(S)),M.StudioNotice);
     }
 
     Chapter=52;
@@ -158,7 +179,7 @@ int main(int argc,char** argv)
         M.AdvanceSound();
         const bool NeedsMaster=P==Phase::Live || P==Phase::Trial || (P==Phase::Inspect && A.Item==1);
         assert(M.MasterRequests==Before+int(NeedsMaster));
-        Verify(Advance::Render(A,nullptr,Read),M.AdvanceNotice);
+        Verify(Advance::Render(A,&M.StoryMaster,At(A)),M.AdvanceNotice);
     };
     Visit(Phase::Idle);
     for (int Prev:{1,2,3})
@@ -200,7 +221,7 @@ int main(int argc,char** argv)
     {
         const auto Cue=PosadkaBankYard::Event(I);
         M.BankYardSound(Cue);
-        Verify(PosadkaBankYard::Dialogue::Render(Cue,Read),M.BankYardNotice);
+        Verify(PosadkaBankYard::Dialogue::Render(Cue,At(Cue)),M.BankYardNotice);
     }
     assert(M.MasterRequests==BeforeYard);
     M.StopBankYardSound();
@@ -213,7 +234,7 @@ int main(int argc,char** argv)
     {
         Stop.Cut(P);
         M.BusStopSound();
-        Verify(PosadkaBusStop::Dialogue::Render(Stop,Read),M.BusStopNotice);
+        Verify(PosadkaBusStop::Dialogue::Render(Stop,At(Stop)),M.BusStopNotice);
     };
     for (int Way:{1,2,3}) for (bool Waiver:{false,true})
     {
@@ -249,7 +270,7 @@ int main(int argc,char** argv)
     {
         Scene.Cut(P);
         M.CourtesySound();
-        Verify(PosadkaCourtesy::Dialogue::Render(Scene,Read),M.CourtesyNotice);
+        Verify(PosadkaCourtesy::Dialogue::Render(Scene,At(Scene)),M.CourtesyNotice);
     };
     for (bool Whole:{false,true})
     {
@@ -273,7 +294,7 @@ int main(int argc,char** argv)
     {
         Door.Cut(P);
         M.BraceSound();
-        Verify(PosadkaBrace::Dialogue::Render(Door,Read),M.BraceNotice);
+        Verify(PosadkaBrace::Dialogue::Render(Door,At(Door)),M.BraceNotice);
     };
     for (bool Help:{false,true}) for (bool Buddy:{false,true})
     {
@@ -321,7 +342,7 @@ int main(int argc,char** argv)
     {
         Call.Cut(P);
         M.EightSound();
-        Verify(PosadkaEight::Dialogue::Render(Call,Read),M.EightNotice);
+        Verify(PosadkaEight::Dialogue::Render(Call,At(Call)),M.EightNotice);
     };
     for (int First:{0,1,2})
     {
@@ -363,7 +384,7 @@ int main(int argc,char** argv)
         {
             const auto Cue=PosadkaEscape::Event(I);
             M.EscapeSound(Cue);
-            Verify(PosadkaEscape::Dialogue::Render(Cue,Utug,Read),M.EscapeNotice);
+            Verify(PosadkaEscape::Dialogue::Render(Cue,Utug,At(Cue)),M.EscapeNotice);
         }
     }
     assert(M.MasterRequests==BeforeYard);
@@ -375,7 +396,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Pool=GarageTake;
         M.FundSound();
-        Verify(PosadkaFund::Dialogue::Render(GarageTake,Read),M.FundNotice);
+        Verify(PosadkaFund::Dialogue::Render(GarageTake,At(GarageTake)),M.FundNotice);
     });
     M.StopFundSound();
     assert(!M.FundNotice.IsValid() && M.MasterRequests==BeforeYard);
@@ -385,7 +406,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Suite=HotelTake;
         M.SuiteSound();
-        Verify(PosadkaSuite::Dialogue::Render(HotelTake,Read),M.SuiteNotice);
+        Verify(PosadkaSuite::Dialogue::Render(HotelTake,At(HotelTake)),M.SuiteNotice);
     });
     M.StopSuiteSound();
     assert(!M.SuiteNotice.IsValid() && M.MasterRequests==BeforeYard);
@@ -397,7 +418,7 @@ int main(int argc,char** argv)
     {
         const auto Cue=PosadkaCylinder::Event(I);
         M.CylinderSound(Cue);
-        Verify(PosadkaCylinder::Dialogue::Render(Cue,Read),M.CylinderNotice);
+        Verify(PosadkaCylinder::Dialogue::Render(Cue,At(Cue)),M.CylinderNotice);
     }
     M.StopCylinderSound();
     assert(!M.CylinderNotice.IsValid() && M.MasterRequests==BeforeYard);
@@ -407,7 +428,7 @@ int main(int argc,char** argv)
     {
         M.Motel.Tour=BreakfastTake;
         M.TourSound();
-        Verify(PosadkaTour::Dialogue::Render(BreakfastTake,Read),M.TourNotice);
+        Verify(PosadkaTour::Dialogue::Render(BreakfastTake,At(BreakfastTake)),M.TourNotice);
     });
     M.StopTourSound();
     assert(!M.TourNotice.IsValid() && M.MasterRequests==BeforeYard);
@@ -421,13 +442,14 @@ int main(int argc,char** argv)
         M.Motel.Solo=StageTake;
         M.SoloSound();
         assert(M.MasterRequests==Before+int(StageTake.Now==PosadkaSolo::Phase::Live));
-        Verify(PosadkaSolo::Dialogue::Render(StageTake,nullptr,Read),M.SoloNotice);
+        Verify(PosadkaSolo::Dialogue::Render(StageTake,&M.StoryMaster,At(StageTake)),M.SoloNotice);
     });
     M.StopSoloSound();
     assert(!M.SoloNotice.IsValid());
     for (const auto& Part:PosadkaSolo::Sheet)
         assert(Expected.at(Part.Id)==63 && Requests.at(Part.Id)>0);
 
+    if (argc==5) {VoiceMix::Finish(); M.StoryMaster={};}
     Chapter=64;
     CinemaTakes([&](const char*,const PosadkaCinema::Take& BoothTake)
     {
@@ -457,8 +479,21 @@ int main(int argc,char** argv)
     for (const auto& Part:PosadkaHeir::Sheet)
         if (!Part.Silent) assert(Expected.at(Part.Id)==65 && Requests.at(Part.Id)>0);
 
+    Chapter=66;
+    const int BeforeGarage=M.MasterRequests;
+    ScoreTakes([&](const char*,const PosadkaScore::Take& GarageTake)
+    {
+        M.Motel.Score=GarageTake;
+        M.ScoreSound();
+        Verify(PosadkaScore::Dialogue::Render(GarageTake,Read),M.ScoreNotice);
+    });
+    M.StopScoreSound();
+    assert(!M.ScoreNotice.IsValid() && M.MasterRequests==BeforeGarage);
+    for (const auto& Part:PosadkaScore::Sheet)
+        if (!Part.Silent) assert(Expected.at(Part.Id)==66 && Requests.at(Part.Id)>0);
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=65;++I)
+    for (int I=47;I<=66;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -475,7 +510,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32,25,20};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32,25,20,28};
         assert(Count==Counts[I-47]);
     }
 }
@@ -483,4 +518,11 @@ CPP
 } > "$out/ChapterTakes.cpp"
 "${CXX:-c++}" -pipe -std=c++20 -O1 -UNDEBUG -Wall -Wextra -Werror -Wshadow -pedantic -I"$src" -ITests \
     "$out/ChapterTakes.cpp" "$src/PosadkaMaster.cpp" -o "$out/ChapterTakes"
-"$out/ChapterTakes" "$voices" | tee "$out/chapter-takes.csv"
+if [[ -n ${3:-} ]]; then
+    args=("$voices" "$out/chapter-slots.tsv")
+    if [[ -n ${4:-} ]]; then args+=("$4" "$out/chapter-mix.csv"); fi
+    "$out/ChapterTakes" "${args[@]}" | tee "$out/chapter-takes.csv"
+    python3 -B Tests/ChapterSync.py "$out" "$3"
+else
+    "$out/ChapterTakes" "$voices" | tee "$out/chapter-takes.csv"
+fi

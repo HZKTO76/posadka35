@@ -1,26 +1,30 @@
-"""№66 «Старые счёты». Проба пути от моста до бокса Антона перед постановкой.
+"""№66 «Старые счёты». Путь от моста до бокса Антона и указатель HUD.
 Из unreal/ после RestoreData. Python, NumPy, SciPy, Pillow и C++20.
   python3 -B Tests/ScoreRoad.py Content/PosadkaData Saved/Score [--ground Saved/TrafficGround]
 Статические P35M и штатная Читырка. Без UE, живого трафика, подвески, поведения
-водителя и времени перекладки руля на стоянке. В игре №66 остаётся в читке.
+водителя и времени перекладки руля на стоянке.
 Метры и радианы UE. Дороги © участники OpenStreetMap, ODbL 1.0.
 """
 import argparse
 import json
+import os
 from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
 from BankYardRoad import path
 from BoxRoute import contacts
 from CafeRoute import drive, right, unit
-from DawnRoad import checks
+from DawnRoad import HEADER, checks
 from DebtRoute import chain
+from DitchRoute import distance
 from GateRoute import table
 from HeirRoad import PARK
 from ShrubSearch import heights
 from SoundcheckRoad import guide
-from StationRoad import HUBS
+from StationRoad import HUBS, project
 from TrafficEndSurface import paving
 from WindowRoad import markers, sample
 
@@ -87,6 +91,94 @@ def surface(data, world, poses, levels):
     return labels
 
 
+def navigation(poses, target, n, switch, frame):
+    # Сверяем обе перегрузки HUD с независимой проекцией фактических
+    # положений Читырки. Возле смены передачи нужны доли миллиметра.
+    source = r"""
+#include "PosadkaScoreGuide.h"
+#include <cassert>
+#include <cstdio>
+int main()
+{
+    using namespace PosadkaScore;
+    static_assert(Venue.X==PosadkaSoundcheck::Road::Ready.X && Venue.Y==PosadkaSoundcheck::Road::Ready.Y);
+    static_assert(Radius==PosadkaContract::Radius && Radius==3.5);
+    static_assert(Route[0].X==PosadkaHeir::Venue.X && Route[0].Y==PosadkaHeir::Venue.Y);
+    const auto Off=Guide(0.,0.);
+    assert(!Off.OnRoute && !Off.Reverse && Off.Ahead.X==Venue.X && Off.Ahead.Y==Venue.Y);
+    assert(Guide(Shift.X,Shift.Y).OnRoute && !Guide(Shift.X,Shift.Y).Reverse);
+    for (const Point D : {Point{1.,0.},Point{0.,1.},Point{-1.,0.},Point{0.,-1.}})
+    {
+        // Машина уже смотрит к выезду. Проверяем и края стоянки №65.
+        const double X=Route[0].X+D.X*(PosadkaHeir::Radius-.01);
+        const double Y=Route[0].Y+D.Y*(PosadkaHeir::Radius-.01);
+        assert(Guide(X,Y,-.388,-.922).Reverse);
+        assert(!Guide(X,Y,0.,1.).Reverse && !Guide(X,Y,1.,0.).Reverse);
+        // Въехали к Антону, проехали мимо и вернулись с другой стороны.
+        for (double R : {Radius+.01,Radius-.01,0.,-Radius-.01,-Radius+.01})
+        {
+            const double U=Venue.X+D.X*R,V=Venue.Y+D.Y*R;
+            const auto H=Guide(U,V,D.X,D.Y);
+            assert((Distance(U,V)<=Radius)==(std::abs(R)<=Radius));
+            assert(!H.Reverse && H.BackMetres==0. && H.OnRoute==(std::abs(R)>Radius));
+            assert(std::hypot(H.Ahead.X-Venue.X,H.Ahead.Y-Venue.Y)<1.e-6);
+        }
+    }
+    for (const auto& P:Route) std::printf("%.10f %.10f\n",P.X,P.Y);
+    double X,Y,F,G;
+    while (std::scanf("%lf%lf%lf%lf",&X,&Y,&F,&G)==4)
+    {
+        const auto H=Guide(X,Y,F,G);
+        std::printf("%.10f %.10f %.10f %d %d %.10f %.10f %d\n",
+                    H.Ahead.X,H.Ahead.Y,H.Metres,int(H.OnRoute),int(H.Reverse),H.BackMetres,
+                    Distance(X,Y),int(Guide(X,Y).Reverse));
+    }
+}
+"""
+    with TemporaryDirectory() as tmp:
+        binary = Path(tmp)/'ScoreGuide'
+        subprocess.run([os.environ.get('CXX','c++'),'-O2','-pipe','-std=c++20','-I',HEADER.parent,
+                        '-x','c++','-','-o',binary],input=source,text=True,check=True)
+        feed = ''.join('%.11f %.11f %.11f %.11f\n'%tuple(row) for row in poses)
+        lines = subprocess.check_output([binary],input=feed,text=True).splitlines()
+    line = np.array([row.split() for row in lines[:-len(poses)]],dtype=float)
+    h = np.array([row.split() for row in lines[-len(poses):]],dtype=float)
+    assert h.shape==(len(poses),8) and np.isfinite(h).all()
+    assert np.allclose(line[[0,-1]],[PARK,target[:2]],rtol=0.,atol=1.e-6)
+    arc = distance(line)
+    error, along = np.array([project(line,p) for p in poses[:,:2]]).T
+    assert np.diff(arc).min()>0. and error.max()<.1
+    direct = np.linalg.norm(poses[:,:2]-target[:2],axis=1)
+    visible = direct>target[2]
+    assert np.all(h[:,3]==visible) and abs(h[:,6]-direct).max()<1.e-6
+    lead = along+np.clip(.3*direct,target[2],8.)
+    aim = np.column_stack([np.interp(lead,arc,axis) for axis in line.T])
+    aim[~visible] = target[:2]
+    remaining = np.where(visible,arc[-1]-along+error,direct)
+    assert abs(h[:,:2]-aim).max()<1.e-5 and abs(h[:,2]-remaining).max()<1.e-5
+    reverse = np.r_[np.arange(n)<switch,np.arange(len(poses)-n)<frame]
+    assert np.all(h[:,4]==reverse) and np.all(h[:,7]==reverse)
+    assert abs(h[:,5]-np.where(reverse,remaining-remaining[switch],0.)).max()<1.e-5
+    assert abs(h[0,5]-5.37)<.005
+    return h, error, len(line), arc[-1]
+
+
+def arrow(hz, poses, hints, error, count, length):
+    go, = np.flatnonzero(np.diff(hints[:,4]))+1
+    assert hints[0,4] and not hints[go,4]
+    delta = np.diff(hints[:,2])
+    assert delta.max()<0. and delta.min()>-15./hz
+    visible = hints[:,3].astype(bool)
+    d = hints[visible,:2]-poses[visible,:2]
+    f = poses[visible,2:]
+    dot = (d*f).sum(axis=1)
+    angle = np.arctan2(f[:,0]*d[:,1]-f[:,1]*d[:,0],dot)
+    turn = abs(np.diff(np.unwrap(angle)))
+    shift = np.degrees(turn[go-1:go+1].max())
+    assert dot[0]<0. and (dot[go:]>0.).all() and turn.max()<1./hz and shift<.05
+    return [hz,count,len(poses),go,*np.round([hints[0,5],length,error.max(),np.degrees(turn.max()),shift],6)]
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('data',type=Path)
@@ -114,6 +206,7 @@ def main():
         trips.append((t,v,alpha,poses))
     n = len(xy)
     all_poses = np.vstack([np.c_[xy,fw],trips[0][-1],trips[1][-1][1:]])
+    hints, error, count, length = navigation(all_poses,target,n,switch,len(trips[0][0])-1)
     tilt,gap,wheel = checks(args.data,world,args.ground,all_poses)
     mat = surface(args.data,world,all_poses,wheel)
     node_step = abs(np.diff(wheel[:n],axis=0)).max()
@@ -124,7 +217,7 @@ def main():
     first = np.flatnonzero(off[:n])[0]
     stops = [[name,*np.round([*xy[i],yaw[i],s[i],tilt[i,0],gap[i]],6)]
              for name,i in [('park',0),('shift',switch),('edge',first),('anton',n-1)]]
-    rows = []
+    rows, arrows = [], []
     for hz in (30,60,120):
         ids = []
         offset = n
@@ -134,6 +227,7 @@ def main():
             ids.extend(offset+k[:-1])
             offset += len(t)-1
         ids.append(offset)
+        arrows.append(arrow(hz,all_poses[ids],hints[ids],error[ids],count,length))
         p = all_poses[ids,:2]
         step = np.linalg.norm(np.diff(p,axis=0),axis=1)
         assert 0.<step.min()<=step.max()<50./(3.6*hz)+1.e-6
@@ -149,7 +243,9 @@ def main():
     table(args.out/'score-stops.csv','point x_m y_m yaw_rad arc_m z_m house_gap_m',stops)
     table(args.out/'score-road.csv','hz nodes frames contacts mi63 mi75 mi78 total_m reverse_m moving_s '
           'max_step_m house_gap_m node_mm fl_mm fr_mm rl_mm rr_mm',rows)
-    for name in ('score-stops.csv','score-road.csv'):
+    table(args.out/'score-guide.csv','hz markers frames shift_frame back_m map_m map_error_m '
+          'arrow_step_deg shift_step_deg',arrows)
+    for name in ('score-stops.csv','score-road.csv','score-guide.csv'):
         print((args.out/name).read_text(),end='')
 
 
