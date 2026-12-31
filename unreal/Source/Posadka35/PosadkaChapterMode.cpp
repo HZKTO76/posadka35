@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !DuetOrder.Load(ChapterDisk,Chapters.Book,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !LetterOrder.Load(ChapterDisk,Chapters.Book,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -61,7 +61,8 @@ void APosadkaMode::SaveChapters()
         BeatRide.Save(Chapters.Book,Gate.Save(Chapters.Book,Ditch,Freight,CafeRoad)))))));
     const auto Station=WarmOrder.Save(Chapters.Book,SpotOrder.Save(Chapters.Book,Delivery.Save(Chapters.Book,ReturnRide.Save(Chapters.Book,Previous))));
     const auto Shop=AppraisalOrder.Save(Chapters.Book,MarketOrder.Save(Chapters.Book,Station));
-    const auto State=DuetOrder.Save(Chapters.Book,ProofOrder.Save(Chapters.Book,Shop));
+    const auto Act=DuetOrder.Save(Chapters.Book,ProofOrder.Save(Chapters.Book,Shop));
+    const auto State=LetterOrder.Save(Chapters.Book,Act);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -99,6 +100,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Visit.Active() || (Page==42 && !Chapters.Open))
+    {
+        if (TickLetter(Dt)) return true;
+        if (LetterOrder.Active()) return false;
+    }
     if (Motel.Showcase.Active() || (Page==41 && !Chapters.Open))
     {
         if (TickDuet(Dt)) return true;
@@ -323,6 +329,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==42 || Chapters.Book.Page==42) {LetterOrder={};bLetterMissing=false;StopLetterSound();}
         if (Before==41 || Chapters.Book.Page==41) {DuetOrder={};bDuetMissing=false;StopDuetSound();}
         if (Before==40 || Chapters.Book.Page==40) {ProofOrder={};bProofMissing=false;StopProofSound();}
         if (Before==39 || Chapters.Book.Page==39) {AppraisalOrder={};bAppraisalMissing=false;StopAppraisalSound();}

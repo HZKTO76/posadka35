@@ -215,6 +215,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaMothersYard::Order LetterOrder;
+    bool bLetterMissing=false;
+    bool TickLetter(float Dt);
+    void LetterSound(PosadkaMothersYard::Event Cue);
+    void StopLetterSound();
+    TWeakObjectPtr<UAudioComponent> LetterNotice;
     PosadkaDuet::Order DuetOrder;
     bool bDuetMissing=false;
     bool TickDuet(float Dt);

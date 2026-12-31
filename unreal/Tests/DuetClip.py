@@ -156,19 +156,21 @@ def caption(root, i, row):
     return page
 
 
-def movie(root, cues, target):
+def movie(root, cues, target, *, seconds=SECONDS, audio_name="duet.s16", draw=caption):
+    frames = seconds * FPS
+    assert len(cues) == seconds * HZ
     # Включая стереодорожку и заголовки MP4. При превышении лимита
-    # пересобираем из исходных кадров, сохраняя все 28 секунд.
+    # пересобираем из исходных кадров, сохраняя полную длину сцены.
     for quality, cap in ((24, 146), (27, 125), (30, 108)):
         args = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
                 "-s", f"{WIDTH}x{CANVAS[1]}", "-r", str(FPS), "-i", "-",
-                "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(root / "duet.s16"),
+                "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(root / audio_name),
                 "-c:v", "libx264", "-threads", "3", "-crf", str(quality), "-maxrate", f"{cap}k",
                 "-bufsize", "185k", "-preset", "medium", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(target)]
         with subprocess.Popen(args, stdin=subprocess.PIPE) as proc:
-            for i in range(FRAMES):
-                proc.stdin.write(caption(root, i, cues[i*STEP]).tobytes())
+            for i in range(frames):
+                proc.stdin.write(draw(root, i, cues[i*STEP]).tobytes())
             proc.stdin.close()
             if proc.wait():
                 raise RuntimeError("ffmpeg")
@@ -178,9 +180,9 @@ def movie(root, cues, target):
     tracks = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-of", "json",
         "-show_streams", str(target)]))["streams"]
     video, audio = tracks
-    assert video["codec_name"] == "h264" and int(video["nb_frames"]) == FRAMES
+    assert video["codec_name"] == "h264" and int(video["nb_frames"]) == frames
     assert audio["codec_name"] == "aac" and audio["channels"] == 2 and audio["sample_rate"] == "48000"
-    assert all(abs(float(s["duration"]) - SECONDS) < .03 for s in tracks)
+    assert all(abs(float(s["duration"]) - seconds) < .03 for s in tracks)
     print(f"{target.name}   {target.stat().st_size} bytes   CRF {quality}")
 
 

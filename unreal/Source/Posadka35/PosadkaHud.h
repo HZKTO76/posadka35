@@ -46,6 +46,7 @@ private:
     void DelightsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void StepsDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ProofDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void LetterDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void DuetDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void AppraisalDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void MarketDirection(const APosadkaMode& Mode,float Top,float W,float H);

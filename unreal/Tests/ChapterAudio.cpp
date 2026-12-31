@@ -31,6 +31,8 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaLetterRun.h"
+#include "PosadkaLetterSound.h"
 #include "PosadkaDuetRun.h"
 #include "PosadkaDuetSound.h"
 #include "PosadkaProofSound.h"
@@ -132,6 +134,9 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    TWeakObjectPtr<UAudioComponent> LetterNotice;
+    void LetterSound(PosadkaMothersYard::Event);
+    void StopLetterSound();
     TWeakObjectPtr<UAudioComponent> DuetNotice;
     void DuetSound(PosadkaDuet::Event);
     void StopDuetSound();
@@ -245,6 +250,25 @@ struct APosadkaMode
 };
 #include "ChapterAudio.inl"
 
+
+void CheckLetterAudio()
+{
+    namespace A=PosadkaMothersYard;
+    APosadkaMode M;
+    const int Before=Device.Starts;
+    M.Mode=NM_DedicatedServer;M.LetterSound(A::Event::Arrival);M.Mode=0;
+    UGameplayStatics::Paused=true;M.LetterSound(A::Event::Miss);UGameplayStatics::Paused=false;
+    assert(Device.Starts==Before && !M.LetterNotice.IsValid());
+    for (int I=0;I<=int(A::Event::Leave);++I)
+    {
+        M.LetterSound(A::Event(I));
+        assert(M.LetterNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+        assert(Device.Wave->Queued==A::Foley::Sound(A::Event(I)));
+    }
+    M.StopLetterSound();M.StopLetterSound();
+    assert(!M.LetterNotice.IsValid() && !Device.Playing && Device.Starts==Before+11);
+    assert(M.MasterRequests==0);
+}
 
 void CheckDuetAudio()
 {
@@ -1108,6 +1132,7 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    CheckLetterAudio();
     CheckDuetAudio();
     CheckProofAudio();
     CheckAppraisalAudio();

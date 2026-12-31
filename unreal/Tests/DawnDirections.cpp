@@ -91,10 +91,12 @@ struct APosadkaMode
     PosadkaMarket::Order MarketOrder;
     PosadkaProof::Order ProofOrder;
     PosadkaDuet::Order DuetOrder;
+    PosadkaMothersYard::Order LetterOrder;
     PosadkaAppraisal::Order AppraisalOrder;
     bool bMarketMissing=false;
     bool bProofMissing=false;
     bool bDuetMissing=false;
+    bool bLetterMissing=false;
     bool bAppraisalMissing=false;
     PosadkaWarm::Order WarmOrder;
     bool bWarmMissing=false;
@@ -204,13 +206,7 @@ struct APosadkaHud
     void MarketDirection(const APosadkaMode&,float,float,float);
     void ProofDirection(const APosadkaMode&,float,float,float);
     void DuetDirection(const APosadkaMode&,float,float,float);
-#ifdef P35_DUET_DIRECTIONS
-    void NextDirection(const APosadkaMode* Mode,float Top)
-    {
-        const FLinearColor White{0xffffff};
-#include "DuetNext.inl"
-    }
-#endif
+    void LetterDirection(const APosadkaMode&,float,float,float);
     void AppraisalDirection(const APosadkaMode&,float,float,float);
     void WarmDirection(const APosadkaMode&,float,float,float);
     void SpotDirection(const APosadkaMode&,float,float,float);
@@ -249,7 +245,7 @@ static bool Near(FVector2D A,FVector2D B)
 }
 #endif
 
-#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS)
+#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;
