@@ -1,5 +1,5 @@
 // Указатель по рекомендуемому пути. Все расстояния в метрах.
-// Стрелка опережает машину на 12 м по ломаной. У финиша и за пределами
+// По умолчанию стрелка опережает машину на 12 м по ломаной. У финиша и за пределами
 // коридора указывает на саму цель, оставляя игроку выбор улицы.
 #pragma once
 #include <algorithm>
@@ -17,11 +17,11 @@ struct Hint
 };
 
 template<class Node,std::size_t Size>
-inline Hint<Node> Guide(const Node (&Route)[Size],double X,double Y)
+inline Hint<Node> Guide(const Node (&Route)[Size],double X,double Y,double Reach=12.)
 {
     static_assert(Size>=2);
     constexpr int Last=int(Size)-1;
-    constexpr double Reach=12.,Lane=8.;
+    constexpr double Lane=8.;
     const auto Goal=Route[Last];
     const Hint<Node> Bearing{Goal,std::hypot(Goal.X-X,Goal.Y-Y),false};
     if (!(Bearing.Metres>Reach)) return Bearing;
