@@ -1,4 +1,4 @@
-// №22. Две отдельные створки, два варианта ступицы, кузов и стекло.
+// №22, шасси для №47. Две отдельные створки, два варианта ступицы, кузов и стекло.
 // См UE, X вперёд, Y вправо, точка привязки между осями на дороге.
 // Детали отделаны в MI_1, прозрачная секция ветрового стекла отдельно.
 #pragma once
@@ -61,7 +61,7 @@ inline void Wheelhouse(Mesh& M,double X,bool Steering)
     Pad(M,{Inner-4.15,X,66.},92.,52.,4.14,3.,Floor);
 }
 
-inline void Side(Mesh& M,double S,bool Transparent)
+inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false)
 {
     // Передние форточки. На правой двери оставляем приоткрытое окно.
     const auto Begin=M.Vertices.size();
@@ -166,8 +166,8 @@ inline void Side(Mesh& M,double S,bool Transparent)
         Pad(M,{95.44,38.,83.1},19.1,13.47,.45,2.14,Cream);
         Pad(M,{95.8,43.2,83.1},2.7,2.7,.71,1.35,Steel);
     }
-    Type(M,{95.21,86.*S,114.},U"СКОРАЯ ПОМОЩЬ",13.1,Letter);
-    Type(M,{95.21,-110.*S,114.},U"103",14.1,Letter);
+    Type(M,{95.21,86.*S,114.},Tour ? U"БПАН   ХАРОВСК":U"СКОРАЯ ПОМОЩЬ",13.1,Letter);
+    Type(M,{95.21,-110.*S,114.},Tour ? U"ЗВУК":U"103",14.1,Letter);
     Type(M,{95.08,-104.*S,87.05},U"ХАРОВСК",6.8,Band);
     FaceOut(M,Begin,S);
     Tube(M,Edge,1.13,10,3.,{{170.,94.*S,136.},{168.,103.*S,142.},{165.,103.*S,173.},{165.,93.*S,176.}});
@@ -249,7 +249,7 @@ inline void Cabin(Mesh& M)
     Shell(M,{183.74,0.,191.},Axis::Face,22.,6.12,.26,1.64,Mirror);
 }
 
-inline void Compartment(Mesh& M)
+inline void Compartment(Mesh& M,bool Tour=false)
 {
     // Пол до перегородки. Свободный коридор проходит между арками.
     Shell(M,{-91.5,0.,59.},Axis::Top,106.,247.,3.,.54,Floor,2,.16);
@@ -283,6 +283,7 @@ inline void Compartment(Mesh& M)
         Shell(M,{Lock,73.29,101.},Axis::Top,4.,4.4,30.,1.34,Gasket);
         Shell(M,{Lock,72.,107.},Axis::Top,3.1,6.,5.37,1.28,Nickel);
     }
+    if (Tour) return;
     // Шкаф перевязки и две защёлки на каждом ящике, привязанные к борту.
     const auto Start=M.Vertices.size();
     Shell(M,{-84.,-81.,132.},Axis::Back,190.,92.,29.3,3.43,Lining,3,1.08);
@@ -308,7 +309,7 @@ inline void Compartment(Mesh& M)
     for (double H:{112.,144.}) Shell(M,{-193.,-69.,H},Axis::Top,20.5,20.5,2.6,10.25,Edge,6);
 }
 
-inline void Front(Mesh& M,bool Transparent)
+inline void Front(Mesh& M,bool Transparent,bool Tour=false)
 {
     // Наклон стекла и привязанные к нему щётки.
     const auto Start=M.Vertices.size();
@@ -368,10 +369,10 @@ inline void Front(Mesh& M,bool Transparent)
         for (double I:{-1.,1.}) Pad(M,{214.,66.*Side+I*3.,56.},3.43,3.43,1.6,1.715,Steel);
     }
     Pad(M,{215.93,0.,56.},53.,10.9,.44,.77,Letter);
-    Type(M,{216.42,0.,56.},U"В103ОС 35",5.78,Gasket);
+    Type(M,{216.42,0.,56.},Tour ? U"К035ХА 35":U"В103ОС 35",5.78,Gasket);
 }
 
-inline void Roofline(Mesh& M)
+inline void Roofline(Mesh& M,bool Tour=false)
 {
     const auto Start=M.Vertices.size();
     M.Part({},Axis::Top,75.,194.,10,{
@@ -389,7 +390,7 @@ inline void Roofline(Mesh& M)
         Shell(M,{67.,20.3*I,222.57},Axis::Top,4.2,211.,2.43,2.1,Roof,6,1.05);
     Shell(M,{-104.,0.,222.42},Axis::Top,81.2,72.,1.19,6.14,Gasket,5,.58);
     Shell(M,{-104.,0.,223.5},Axis::Top,80.,71.,1.5,5.74,Cream,5,.68);
-    for (double S:{-1.,1.}) Beacon(M,S);
+    if (!Tour) for (double S:{-1.,1.}) Beacon(M,S);
 }
 
 inline void Ends(Mesh& M)
@@ -442,7 +443,7 @@ inline void Ends(Mesh& M)
 }
 }
 
-inline Mesh Body()
+inline Mesh Body(bool Tour=false)
 {
     using namespace Van;
     Mesh M;
@@ -460,12 +461,12 @@ inline Mesh Body()
             Corner(M,D,S,103.,125.,Band);
             Corner(M,D,S,125.,200.,Cream);
         }
-        Side(M,D,false);
+        Side(M,D,false,Tour);
     }
     Cabin(M);
-    Compartment(M);
-    Front(M,false);
-    Roofline(M);
+    Compartment(M,Tour);
+    Front(M,false,Tour);
+    Roofline(M,Tour);
     Ends(M);
     return M;
 }
@@ -478,7 +479,7 @@ inline Mesh Windshield()
     return M;
 }
 
-inline Mesh Door(int Side)
+inline Mesh Door(int Side,bool Tour=false)
 {
     using namespace Van;
     const double Y=38.32*Side;
@@ -497,16 +498,16 @@ inline Mesh Door(int Side)
     Pad(M,{.55,Y,163.},58.3,47.4,.59,6.46,Frost,5);
     Pad(M,{1.03,Y,180.},57.36,13.1,.32,5.72,Tint,6);
     Pad(M,{-.6,Y,114.},73.78,22.,.43,.84,Band);
-    Type(M,{-.116,Y,114.},Side<0 ? U"СКОРАЯ":U"ПОМОЩЬ",10.26,Letter);
+    Type(M,{-.116,Y,114.},Tour ? (Side<0 ? U"БПАН":U"ЗВУК"):(Side<0 ? U"СКОРАЯ":U"ПОМОЩЬ"),10.26,Letter);
     if (Side>0)
     {
         Pad(M,{-.61,Y,82.},55.,12.4,.75,.84,Edge);
         Pad(M,{.08,Y,82.},53.,10.9,.33,.66,Letter);
-        Type(M,{.45,Y,82.},U"В103ОС 35",5.78,Gasket);
+        Type(M,{.45,Y,82.},Tour ? U"К035ХА 35":U"В103ОС 35",5.78,Gasket);
     }
     else
     {
-        Type(M,{-.51,Y,82.},U"103",12.33,Band);
+        Type(M,{-.51,Y,82.},Tour ? U"35":U"103",12.33,Band);
         Pad(M,{-.59,-65.,97.},14.1,4.66,1.21,1.6,Gasket);
         Tube(M,Steel,.97,8,1.56,{{.42,-70.,97.},{3.5,-70.,97.},{3.5,-60.,97.},{.42,-60.,97.}});
         Pad(M,{-.7,-68.,90.},3.65,3.65,1.52,1.825,Nickel);
