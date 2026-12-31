@@ -2,23 +2,27 @@
 
 Используй подключённый ElevenLabs и сохранённый голос Царёва. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-bank-yard, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-bus-stop, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
-git fetch origin codex/ue56-bank-yard
+git fetch origin codex/ue56-bus-stop
+set -eo pipefail
 brief=$(mktemp -d)
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+takes="${P35_TAKES:-$PWD/unreal/Saved/ElevenDelivery}"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance и BankYard. Полные листы охватывают 418 уникальных дублей на 11 834 знака. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 198 реплик на 4 930 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
+В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard и BusStop. Полные листы охватывают 446 уникальных дублей на 12 382 знака. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 226 реплик на 5 478 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
 
-Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52 и №53. Для примера ниже выбран №47. Дальше меняй только part.
+Храни выгрузки между запусками в "$takes". Если переносишь работу в новую копию, укажи прежний каталог через P35_TAKES до запуска команд. После обрыва заказа сверь историю ElevenLabs и прежние выгрузки. Скачай уже оплаченный дубль. Если не удалось подтвердить, был ли он создан, пропусти ключ и укажи его в отчёте.
+
+Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52, №53 и №54. Для примера ниже выбран №47. Дальше меняй только part.
 
 part=47
 python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pending-$part.json"
 
-При пустом списке [] сразу переходи к следующей сцене. Если проверка завершилась ошибкой, не используй её вывод. Перед заказом сверь ключи с уже сделанными выгрузками в "$brief/takes/$part/". Сначала прослушай и прими готовые дубли, затем повтори --pending. Записывай только ключи из свежего "$brief/pending-$part.json". Если пользуешься ElevenTakes.py, укажи --sheet "$brief/pending-$part.json" --out "$brief/takes/$part". Вычисляй остаток заново после каждого обновления ветки и перед повторной записью.
+При пустом списке [] сразу переходи к следующей сцене. Если проверка завершилась ошибкой, не используй её вывод. Перед заказом сверь ключи с уже сделанными выгрузками в "$takes/$part/". Сначала прослушай и прими готовые дубли, затем повтори --pending. Записывай только ключи из свежего "$brief/pending-$part.json". Если пользуешься ElevenTakes.py, укажи --sheet "$brief/pending-$part.json" --out "$takes/$part". Вычисляй остаток заново после каждого обновления ветки и перед повторной записью.
 
 Для ответов Crowd в №48 используй только голоса зрителей, если проверка всё ещё показывает пропуски. В №50 Вика ведёт дела Антона. У неё свой женский голос. В №51 Вика (Vika) выходит на связь по телефону, а Виктория (Victoria) работает в ДК. Это две разные роли. Не назначай им один голос. Эффекты телефона и монитора добавятся в игре.
 
@@ -26,11 +30,13 @@ python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pendin
 
 В №53 «Низко пошёл» читай BankYard/lines53.json и BankYard/bankyard-lines.csv. Утюг за рулём, Царёв рядом. Каспер в m53_school звонит из города. Сверь его голос с Voices/Keys/keys_kiosk_kasper_01.pcm. Запиши чистую речь без телефонного фильтра. В полном листе 13 реплик на 306 знаков. У Царёва 7, у Утюга 5, у Каспера одна. Каждая до 2,4 секунды вместе с паузами.
 
+В №54 «До звонка» используй BusStop/lines54.json и BusStop/busstop-lines.csv. У остановки Царёв и Утюг решают, кто оплатит ожидание. Вика, Антон и Каспер на громкой связи. Сам телефонный фильтр наложит игра. В полном листе 28 реплик на 548 знаков. У Царёва 8, у Утюга 10, у Вики 6, у Каспера и Антона по 2. Каждая до 2 секунд с паузами. Вике нужен голос Vika. В начале отъезда автобуса 2 секунды без слов, отдельный файл для этого промежутка не нужен.
+
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 
-Сохраняй выгрузки отдельно по сценам в "$brief/takes/$part/". Когда в этой папке есть готовые файлы, запусти приёмку.
+Сохраняй выгрузки отдельно по сценам в "$takes/$part/". Когда в этой папке есть готовые файлы, запусти приёмку.
 
-python3 -B "$check" --voices "$voices" --part "$part" --source "$brief/takes/$part"
+python3 -B "$check" --voices "$voices" --part "$part" --source "$takes/$part"
 python3 -B "$check" --voices "$voices" --part "$part" --require-all
 
 При неполной выдаче проверь сцену без --require-all и передай список пропусков. Если файл с тем же ключом уже принят, сохрани его. О расхождении версий сообщи в отчёте.
