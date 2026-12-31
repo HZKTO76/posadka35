@@ -1,6 +1,9 @@
 """Тест загрузки в отдельный временный каталог. Никаких обращений к ElevenLabs."""
 import contextlib
 import io
+import json
+import sys
+from unittest.mock import patch
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,6 +33,23 @@ class TestVoices(unittest.TestCase):
         for group in vo.schedule().values():
             for line in group:
                 self.assertIn(line["text"], source, line["key"])
+
+    def test_pending(self):
+        groups = vo.schedule()
+        self.assertEqual([len(groups[p]) for p in ("48", "49")], [29, 24])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 322)
+        self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
+        self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
+        self.dst.mkdir()
+        for part in ("48", "49"):
+            first = groups[part][0]["key"]
+            (self.dst/part).mkdir()
+            (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])
+            args = ["VoiceDelivery", "--voices", str(self.dst), "--part", part, "--pending"]
+            with patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as out:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    vo.main()
+            self.assertEqual(json.loads(out.getvalue()), groups[part][1:])
 
     def test_sound(self):
         for data in (b"", self.take[:-1], bytes(len(self.take)), self.take*2,

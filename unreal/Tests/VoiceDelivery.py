@@ -1,5 +1,7 @@
 """Приёмка реплик из ElevenLabs. Из unreal/ — python3 -B Tests/VoiceDelivery.py --help"""
 import argparse
+import contextlib
+import json
 from array import array
 from collections import Counter
 from itertools import chain
@@ -13,13 +15,17 @@ from ElevenTakes import sheet, validate
 BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
 VOICES = BASE / "Content/PosadkaStory/Voices"
-PARTS = ("47", "Keys", "46", "45", "44", "43", "42", "41")
+FIRST = ("47", "Keys", "46", "45", "44", "43", "42", "41")
+PARTS = (*FIRST, "48", "49")
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
 def schedule():
     sections = {part: sheet(SHEETS / ("lines_keys.json" if part == "Keys" else f"lines{part}.json"))
-                for part in PARTS}
+                for part in FIRST}
+    hall = SHEETS.parent / "OpenAir"
+    sections["48"] = sheet(hall / "lines48.json") + sheet(hall / "crowd48.json", speakers=("Crowd",))
+    sections["49"] = sheet(SHEETS.parent / "Contract/lines49.json")
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")
@@ -96,17 +102,27 @@ def main():
     parser.add_argument("--part", choices=PARTS)
     parser.add_argument("--source", type=Path, help="Добавить WAV, MP3, FLAC или PCM для одной части без замены")
     parser.add_argument("--require-all", action="store_true", help="Ошибка при отсутствии хотя бы одной фразы")
+    parser.add_argument("--voices", type=Path, default=VOICES, help="Каталог Voices в отдельной копии ветки записи")
+    parser.add_argument("--pending", action="store_true", help="Вывести JSON только для недостающих ключей")
     args = parser.parse_args()
+    if args.voices != VOICES and (not args.voices.is_dir() or args.voices.is_symlink()):
+        parser.error("Нужен существующий каталог Voices")
+    if args.pending and (args.source or args.require_all):
+        parser.error("--pending несовместим с импортом и --require-all")
     if args.source and not args.part:
         parser.error("--source требует --part")
     sections = schedule()
     if args.part:
         sections = {args.part: sections[args.part]}
-    print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")
     missing = []
-    for part, group in sections.items():
-        missing.extend(accept(part, group, VOICES/part, args.source))
+    with contextlib.redirect_stdout(None if args.pending else sys.stdout):
+        print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")
+        for part, group in sections.items():
+            missing.extend(accept(part, group, args.voices/part, args.source))
     rows = list(chain.from_iterable(sections.values()))
+    if args.pending:
+        keys = set(missing)
+        print(json.dumps([row for row in rows if row["key"] in keys], ensure_ascii=False, indent=2))
     print("По ролям", dict(Counter(r["speaker"] for r in rows)), file=sys.stderr)
     print("Текст", sum(len(r["text"]) for r in rows), "символов. Получено",
           len(rows)-len(missing), "из", len(rows), file=sys.stderr)
