@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !ScoreOrder.Load(ChapterDisk,Chapters.Book,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !MeetOrder.Load(ChapterDisk,Chapters.Book,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -58,7 +58,7 @@ void APosadkaMode::BeginChapters()
     else if (Chapters.Book.Page==57 || Chapters.Book.Page==63)
         Story.Lead=PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
-             (Chapters.Book.Page==66 && ScoreOrder.Active()))
+             (Chapters.Book.Page==66 && ScoreOrder.Active()) || (Chapters.Book.Page==67 && MeetOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Utyug;
     else if (Chapters.Book.Page==9 && (!CafeRoad.Active() || CafeRoad.WantsFriend()))
         Story.Lead=PosadkaStory::Hero::Utyug;
@@ -89,7 +89,7 @@ void APosadkaMode::SaveChapters()
     const auto Hotel=SuiteOrder.Save(Chapters.Book,FundOrder.Save(Chapters.Book,ChaseExit));
     const auto Receipt=TourOrder.Save(Chapters.Book,CylinderOrder.Save(Chapters.Book,Hotel));
     const auto RiverBank=HeirOrder.Save(Chapters.Book,CinemaOrder.Save(Chapters.Book,SoloOrder.Save(Chapters.Book,Receipt)));
-    const auto State=ScoreOrder.Save(Chapters.Book,RiverBank);
+    const auto State=MeetOrder.Save(Chapters.Book,ScoreOrder.Save(Chapters.Book,RiverBank));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -127,6 +127,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Motel.Meet.Active() || (Page==67 && !Chapters.Open))
+    {
+        if (TickMeet(Dt)) return true;
+        if (MeetOrder.Active()) return false;
+    }
     if (Motel.Score.Active() || (Page==66 && !Chapters.Open))
     {
         if (TickScore(Dt)) return true;
@@ -459,7 +464,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     const bool WasCabaret=Before==30 && Chapters.Open;
     const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
-        Press(EKeys::E),Pick,D>=0. && D<=45.,ChapterRole());
+        Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
     if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
     // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
@@ -498,6 +503,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==67 || Chapters.Book.Page==67) {MeetOrder={};bMeetMissing=false;StopMeetSound();}
         if (Before==66 || Chapters.Book.Page==66) {ScoreOrder={};bScoreMissing=false;StopScoreSound();}
         if (Before==65 || Chapters.Book.Page==65) {HeirOrder={};HeirBump={};bHeirMissing=false;StopHeirSound();}
         if (Before==64 || Chapters.Book.Page==64) {CinemaOrder={};bCinemaMissing=false;StopCinemaSound();}

@@ -273,6 +273,8 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
         const std::string key=opts.Count()==1 ? "Enter":std::to_string(i);
         const auto* line=hud.find(key+"     "+opts.Label(i));
         assert(line);
+        if (r.Page==67 && i==2)
+            assert(hud.find("Только после замера") && line->color==hud.boxes[2].color);
         if (i!=3) continue;
         seen.third.insert(r.Page);
         const bool locked=opts.MapId && !(m.Range>=0. && m.Range<=45.);

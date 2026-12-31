@@ -61,6 +61,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==67) Row(TEXT("Закрой читку. За Утюга доедь до сходки на Ворошилова."),352,18,Cool);
         if (R.Page==66) Row(TEXT("Чтобы осмотреть улики, закрой читку и за Утюга доедь до бокса Антона."),352,18,Cool);
         if (R.Page==65) Row(TEXT("Для встречи с Ромой закрой читку и доедь до съезда у моста."),352,18,Cool);
         if (R.Page==64) Row(TEXT("Для сравнения дорожек закрой читку и нажми E у ДК."),352,18,Cool);
@@ -103,6 +104,11 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                 const double D=Mode.ChapterDistance();
                 const bool Locked=I==3 && Options.MapId && !(D>=0. && D<=45.);
                 FString Text=Key+TEXT("     ")+UTF8_TO_TCHAR(Options.Label(I));
+                if (R.Page==67 && I==2)
+                {
+                    Row(Text+TEXT("    ·    Только после замера на сходке"),359.f+float(I)*38,20,Muted);
+                    continue;
+                }
                 if (R.Page==15 && I==3 && !Locked) Text+=TEXT("    ·    Встань за автобусом");
                 if (Locked && D<0.) Text+=TEXT("    ·    Точка недоступна");
                 else if (Locked) Text+=FString::Printf(TEXT("    ·    M   %s   %d м"),UTF8_TO_TCHAR(Options.Spot),FMath::RoundToInt32(D));
