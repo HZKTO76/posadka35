@@ -9,6 +9,7 @@ case ${2:-Dawn} in
     Market) mission=Market; report=market ;;
     Proof) mission=Proof; report=proof ;;
     Duet) mission=Duet; report=duet ;;
+    Letter) mission=Letter; report=letter ;;
     Appraisal) mission=Appraisal; report=appraisal ;;
     Warm) mission=Warm; report=warm ;;
     Spot) mission=Spot; report=spot ;;
@@ -25,7 +26,7 @@ if [[ "$mission" != Dawn ]]; then
     sed '/^#include/d' "$src/Posadka${mission}Hud.cpp" > "$out/${mission}Hud.inl"
 fi
 if [[ "$mission" == Duet ]]; then
-    sed -n '/^                if (Mode->Chapters.Book.Page==42)$/,/^                else Label/p' "$src/PosadkaHud.cpp" > "$out/DuetNext.inl"
+    sed '/^#include/d' "$src/PosadkaLetterHud.cpp" > "$out/LetterHud.inl"
 fi
 sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/DawnJourney.inl"
 sed '/^#include/d' "$src/PosadkaDawnMode.cpp" >> "$out/DawnJourney.inl"

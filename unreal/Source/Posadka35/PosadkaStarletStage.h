@@ -4,6 +4,7 @@
 #include "PosadkaStarlet.h"
 #include "PosadkaCheckoutPose.h"
 #include "PosadkaHomeStage.h"
+#include "PosadkaLetterStage.h"
 #include "PosadkaDuetStage.h"
 #include "PosadkaProofStage.h"
 #include "PosadkaAppraisalStage.h"
@@ -29,6 +30,7 @@ using PosadkaFirst::Shot;
 inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
 inline Mark Writer(const Night& N)
 {
+    if (N.Number==42) return PosadkaMothersYard::Where(false);
     if (N.Number==41) return PosadkaDuet::Where(false);
     if (N.Number==40) return PosadkaProof::Where(false);
     if (N.Number==39) return PosadkaAppraisal::Where(false);
@@ -41,6 +43,7 @@ inline Mark Writer(const Night& N)
 }
 inline Mark Partner(const Night& N)
 {
+    if (N.Number==42) return PosadkaMothersYard::Where(true);
     if (N.Number==41) return PosadkaDuet::Where(true);
     if (N.Number==40) return PosadkaProof::Where(true);
     if (N.Number==39) return PosadkaAppraisal::Where(true);
@@ -56,10 +59,11 @@ inline Mark Partner(const Night& N)
 }
 enum Part { Reception, Suite, Tag, ClosedCase, OpenCase, Bird, Drive, Memo, Torch, Slider, Parts };
 // Для №29 монтируются только балкон и диктофон.
-inline int PartCount(const Night& N){return N.Number==41 ? int(PosadkaDuet::Total):N.Number==40 ? int(PosadkaProof::Total):N.Number==39 ? int(PosadkaAppraisal::Total):N.Number==38 ? int(PosadkaMarket::Total):N.Number==37 ? int(PosadkaWarm::Total):N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
+inline int PartCount(const Night& N){return N.Number==42 ? int(PosadkaMothersYard::Total):N.Number==41 ? int(PosadkaDuet::Total):N.Number==40 ? int(PosadkaProof::Total):N.Number==39 ? int(PosadkaAppraisal::Total):N.Number==38 ? int(PosadkaMarket::Total):N.Number==37 ? int(PosadkaWarm::Total):N.Number==36 || N.Number==34 ? 3:N.Number==33 ? 4+PosadkaCheckout::Masks::Count:N.Number==30 ? int(PosadkaDelights::Total):N.Number==29 ? 2:int(Parts);}
 struct Prop {Point P;double Yaw=0.,Pitch=0.;};
 inline Prop Position(const Night& N,int I)
 {
+    if (N.Number==42) return {PosadkaMothersYard::PiecePosition(N.Visit,I),I==PosadkaMothersYard::Leaf ? PosadkaMothersYard::Swing(N.Visit):0.};
     if (N.Number==41) return {PosadkaDuet::PiecePosition(N.Showcase,I)};
     if (N.Number==40) return {PosadkaProof::PiecePosition(N.Proof,I)};
     if (N.Number==39)
@@ -155,6 +159,7 @@ inline Prop Position(const Night& N,int I)
 }
 inline bool Visible(const Night& N,int I)
 {
+    if (N.Number==42) return PosadkaMothersYard::Show(N.Visit,I);
     if (N.Number==41) return PosadkaDuet::Show(N.Showcase,I);
     if (N.Number==40) return PosadkaProof::Show(N.Proof,I);
     if (N.Number==39) return PosadkaAppraisal::Show(N.Appraisal,I);
@@ -224,6 +229,15 @@ inline constexpr Lamp ClubLamps[]={
 };
 // Стойка остаётся на месте. При закрывании роллеты свет фар гаснет,
 // аварийная лампа выделяет кнопку, лица видны в свете настольной лампы.
+inline constexpr Lamp LetterYard[]={
+    {{-181.,-85.,202.},1.f,.55f,.24f,1540.f,571.f,false},
+    {{135.,-145.,279.},.46f,.61f,1.f,2300.f,590.f,false},
+    {{-191.,-180.,166.},1.f,.53f,.29f,410.f,350.f,false},
+    {{-191.,180.,166.},1.f,.53f,.29f,460.f,350.f,false},
+    {{79.,83.,214.},1.f,.74f,.52f,660.f,330.f,false},
+    {{142.,-12.,144.},1.f,.86f,.7f,539.f,378.f,false},
+    {{-42.,69.,155.},.75f,.82f,1.f,196.f,181.f,false}
+};
 inline constexpr Lamp DuetHall[]={
     {{107.,-175.,330.},1.f,.69f,.46f,2740.f,575.f,false},
     {{107.,175.,330.},.68f,.8f,1.f,2500.f,575.f,false},
@@ -309,6 +323,7 @@ inline constexpr Lamp ExitLamps[]={
 };
 inline std::span<const Lamp> Lights(const Night& N)
 {
+    if (N.Number==42) return LetterYard;
     if (N.Number==41) return PosadkaDuet::Backstage(N.Showcase) ? std::span<const Lamp>(DuetLobby):std::span<const Lamp>(DuetHall);
     if (N.Number==40) return ProofLamps;
     if (N.Number==39) return AppraisalLamps;
@@ -321,9 +336,10 @@ inline std::span<const Lamp> Lights(const Night& N)
     if (N.Number==29) return BalconyLamps;
     return Lamps;
 }
-inline bool Shadows(const Night& N,int I){return (N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
+inline bool Shadows(const Night& N,int I){return (N.Number==42 || N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
 inline float Output(const Night& N,int I)
 {
+    if (N.Number==42) return LetterYard[I].Flux;
     if (N.Number==41)
     {
         const double Beat=(I==2 || I==3) ? PosadkaDuet::Pulse(N.Showcase):0.;
@@ -372,6 +388,7 @@ inline float Output(const Night& N,int I)
 }
 inline Shot Camera(const Night& N)
 {
+    if (N.Number==42) return PosadkaMothersYard::Camera(N.Visit);
     if (N.Number==41) return PosadkaDuet::Camera(N.Showcase);
     if (N.Number==40) return PosadkaProof::Camera(N.Proof);
     if (N.Number==39) return PosadkaAppraisal::Camera(N.Appraisal);
@@ -415,6 +432,7 @@ inline Shot Camera(const Night& N)
 inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 {
     const float T=float(N.T);
+    if (N.Number==42) return PosadkaMothersYard::Face(N.Visit,Friend);
     if (N.Number==41) return PosadkaDuet::Face(N.Showcase,Friend);
     if (N.Number==40) return PosadkaProof::Face(N.Proof,Friend);
     if (N.Number==39) return PosadkaAppraisal::Face(N.Appraisal,Friend);
@@ -460,6 +478,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
         const auto K=PosadkaDelights::Hand(N.Show);
         return PosadkaDelights::Pose(Gait,Rig,Bones,Face(N,true),float(std::fmod(N.Clock,2512.)),float(K.Touch),float(K.X),float(K.Y));
     }
+    if (N.Number==42) return PosadkaMothersYard::Pose(N.Visit,Friend,Gait,Rig,Bones);
     if (N.Number==41) return PosadkaDuet::Pose(N.Showcase,Friend,Gait,Rig,Bones);
     if (N.Number==40) return PosadkaProof::Pose(N.Proof,Friend,Gait,Rig,Bones);
     if (N.Number==39) return PosadkaAppraisal::Pose(N.Appraisal,Friend,Gait,Rig,Bones);

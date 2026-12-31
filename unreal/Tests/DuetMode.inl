@@ -181,11 +181,9 @@ void DuetRuns(const fs::path& Root)
             if (!Utug)
             {
                 Key(K::One);assert(Book.Page==42);
-                // На №42 Tab обрабатывает TickDuo, когда TickChapters не забрал нажатие.
+                // №42 принимает ключи через собственный обработчик на стоянке.
                 Key(K::I);assert(!M.Chapters.Open);
-                M.User.Key=K::Tab;
-                assert(!M.TickChapters(1.f/Hz) && M.PassKey());
-                M.User.Key=K::None;
+                Key(K::Tab);assert(M.ChapterRole() && M.Story.Lead==Hero::Utyug);
                 Key(K::I);assert(M.Chapters.Open);
             }
             assert(M.ChapterRole() && M.Story.Lead==Hero::Utyug);

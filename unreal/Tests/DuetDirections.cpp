@@ -2,6 +2,7 @@
 #define P35_DUET_DIRECTIONS
 #include "DawnDirections.cpp"
 #include "DuetHud.inl"
+#include "LetterHud.inl"
 
 namespace
 {
@@ -205,18 +206,27 @@ void Run(int Hz,Case Facts,bool Utug,int Pick,int Edit,int Width,int Height)
     Step(1);Choose();
     assert(B.Record(Pick,true) && B.Page==42);
     M.StopStarlet();M.DuetOrder={};
-    H.Map(M,H.W0,H.H0);assert(!H.Has("ДК · Без авторских") && !H.Has("Вокзал · Зал ожидания"));
+    B.JointCall=Edit==1;
+    H.Map(M,H.W0,H.H0);
+    assert(H.Has("Двор Мамы") && !H.Has("ДК · Без авторских") && !H.Has("Вокзал · Зал ожидания"));
     H.Reset();H.DuetDirection(M,Top,H.W0,H.H0);assert(H.Messages.empty() && H.Boxes.empty());
     const auto Next=[&](const char* Word)
     {
-        H.Reset();H.NextDirection(&M,Top);
-        assert(H.Messages.size()==1 && H.Has(Word) && !H.Has("Без авторских"));
+        H.Reset();H.LetterDirection(M,Top,H.W0,H.H0);
+        assert(H.Has(Word) && H.Has("МАМ, ЭТО Я") && !H.Has("Без авторских"));
     };
-    M.RightHero=false;Next("Передай руль Утюгу");
-    M.RightHero=true;Next("Журнал Утюга");
+    M.RightHero=false;M.Story.Lead=PosadkaStory::Hero::Tsarev;Next("Передай руль Утюгу");
+    assert(!H.Has("К калитке") && !H.Has("Читка"));
+    M.RightHero=true;M.Story.Lead=PosadkaStory::Hero::Utyug;Next("Стрелка");
+    assert(H.Has(Edit==1 ? "обещал":"ответил Маме сам"));
+    const auto Yard=PosadkaMothersYard::Road::Yard;
+    C.Location={100.*Yard.X,100.*Yard.Y,0.};
     C.Speed.X=29.;Next("Останови Читырку");C.Speed.X=0.;
     M.Variant=0;Next("В гараже");M.Variant=PosadkaLineup::Torp;
     M.Walker=&M.Foot;Next("Садись");M.Walker=nullptr;
+    Next("К калитке");
+    C.Location={100.*Bay.X,100.*Bay.Y,0.};
+    M.Story.Lead=Utug ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     assert(B.Undo() && B.Page==41 && B.MaskedVoices==Facts.Masked);
     Pin(Bay,"ДК · Без авторских");Draw("Войти в ДК");
     assert(B.Undo() && B.Page==40);Pin(Station,"Вокзал · Зал ожидания");

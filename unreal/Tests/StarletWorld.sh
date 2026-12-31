@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Из unreal/. Проверка сцены мотеля с реальными данными и заглушками объектов UE.
 set -euo pipefail
-out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet]}
+out=${1:?Usage: bash Tests/StarletWorld.sh output-directory [--delights|--spot|--warm|--market|--appraisal|--proof|--duet|--letter]}
 src=Source/Posadka35
-if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet) ]]; then exit 2; fi
+if [[ "$#" -gt 2 || ("$#" -eq 2 && "$2" != --delights && "$2" != --spot && "$2" != --warm && "$2" != --market && "$2" != --appraisal && "$2" != --proof && "$2" != --duet && "$2" != --letter) ]]; then exit 2; fi
 mkdir -p "$out"
 sed '/^#include/d' "$src/PosadkaSpotLocal.cpp" "$src/PosadkaSpotCars.cpp" "$src/PosadkaStarletWorld.cpp" > "$out/StarletWorld.inl"
 read -ra opts <<< "${FLAGS:--O2}"
@@ -36,4 +36,7 @@ if [[ "$#" -eq 1 || "$2" == --proof ]]; then
 fi
 if [[ "$#" -eq 1 || "$2" == --duet ]]; then
     "$out/StarletWorld" --duet | tee "$out/duet-world.csv"
+fi
+if [[ "$#" -eq 1 || "$2" == --letter ]]; then
+    "$out/StarletWorld" --letter | tee "$out/letter-world.csv"
 fi
