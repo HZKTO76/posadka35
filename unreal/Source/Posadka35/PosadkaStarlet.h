@@ -13,6 +13,7 @@
 #include "PosadkaBraceRun.h"
 #include "PosadkaEightRun.h"
 #include "PosadkaAdvanceRun.h"
+#include "PosadkaFundRun.h"
 #include "PosadkaStudioRun.h"
 #include "PosadkaWindowRun.h"
 #include "PosadkaContractRun.h"
@@ -48,6 +49,7 @@ struct Night
     PosadkaBrace::Take Brace;
     PosadkaEight::Take Eight;
     PosadkaAdvance::Take Fund;
+    PosadkaFund::Take Pool;
     PosadkaStudio::Take Studio;
     PosadkaWindow::Take Window;
     PosadkaContract::Take Contract;

@@ -241,6 +241,14 @@ public:
     PosadkaBrace::Order BraceOrder;
     PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
+    PosadkaFund::Order FundOrder;
+    PosadkaFund::Signal FundSignal;
+    bool bFundMissing=false;
+    bool TickFund(float Dt);
+    void FundHorn(int Reply);
+    void FundSound();
+    void StopFundSound();
+    TWeakObjectPtr<UAudioComponent> FundNotice;
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;

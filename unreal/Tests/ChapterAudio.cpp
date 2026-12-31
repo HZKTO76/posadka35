@@ -38,6 +38,8 @@
 #include "PosadkaSidingSound.h"
 #include "PosadkaStory.h"
 #include "PosadkaEscapeLines.h"
+#include "PosadkaFundLines.h"
+#include "PosadkaFundHorn.h"
 #include "PosadkaBankYardLines.h"
 #include "PosadkaEightLines.h"
 #include "PosadkaBraceLines.h"
@@ -172,9 +174,14 @@ struct APosadkaMode
         PosadkaCourtesy::Take Courtesy;
         PosadkaBusStop::Take BusStop;
         PosadkaAdvance::Take Fund;
+        PosadkaFund::Take Pool;
         PosadkaStudio::Take Studio;
     } Motel;
     PosadkaStory::Campaign Story;
+    TWeakObjectPtr<UAudioComponent> FundNotice;
+    void FundHorn(int);
+    void FundSound();
+    void StopFundSound();
     TWeakObjectPtr<UAudioComponent> EscapeNotice;
     void EscapeSound(PosadkaEscape::Event);
     void StopEscapeSound();
@@ -345,6 +352,10 @@ struct APosadkaMode
 namespace PosadkaChapterSpeech
 {
 bool Read(Stereo&,const Cue&){return false;}
+}
+namespace PosadkaFund::Dialogue
+{
+std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
 }
 namespace PosadkaEscape::Dialogue
 {
@@ -1191,6 +1202,27 @@ void CheckSmokeAudio()
         assert(A.AttenuationShapeExtents.X>0. && A.FalloffDistance>2000.);
         assert(Sound->Wave && Sound->Wave->NumChannels==1);
     };
+    {
+        APosadkaMode Run;
+        Run.Mode=NM_DedicatedServer;Run.FundHorn(2);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.FundHorn(3);UGameplayStatics::Paused=false;
+        Run.FundHorn(-1);Run.FundHorn(4);
+        assert(!Run.FundNotice.IsValid());
+        UAudioComponent* Last=nullptr;
+        for (int Reply:{1,0,2,3})
+        {
+            Run.FundHorn(Reply);
+            auto* Active=Run.FundNotice.P;
+            CheckWorld(Active,true);
+            assert(!Last || !Last->Playing);
+            assert(Active->Wave->Queued==PosadkaFund::Foley::Horn(Reply));
+            assert(Active->Location.X==PosadkaFund::Stadium.X*100. && Active->Location.Y==PosadkaFund::Stadium.Y*100.);
+            assert(std::abs(Active->Duration-.08f-float(Active->Wave->Queued.size())/48000.f)<.0001f);
+            Last=Active;
+        }
+        Run.StopFundSound();Run.StopFundSound();
+        assert(!Last->Playing && !Run.FundNotice.IsValid());
+    }
     const auto Loop=SmokeMono(Cue::Fire);
     assert(Loop.size()==192000);
     for (int Hz:{30,60,120})
@@ -1403,6 +1435,27 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using P=PosadkaFund::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Pool;
+        const int Starts=Device.Starts;
+        V.Now=P::Entry;
+        Run.Mode=NM_DedicatedServer;Run.FundSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.FundSound();UGameplayStatics::Paused=false;
+        assert(!Run.FundNotice.IsValid() && Device.Starts==Starts);
+        for (auto Part:{P::Entry,P::Bench,P::Inspect,P::Choose,P::Answer,P::Review,P::Idle})
+        {
+            V.Now=Part;
+            V.Item=1;V.Pick=2;
+            Run.FundSound();
+            assert(Run.FundNotice.IsValid()==(V.Parts()!=0));
+            if (!V.Parts()) {assert(!Device.Playing);continue;}
+            assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaFund::Foley::Sound(V));
+        }
+        Run.StopFundSound();Run.StopFundSound();
+        assert(Device.Starts==Starts+4 && !Run.MasterRequests && !Device.Playing && !Run.FundNotice.IsValid());
+    }
     {
         using Scene=PosadkaEscape::Event;
         APosadkaMode Run;

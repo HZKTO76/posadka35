@@ -112,6 +112,15 @@ struct APosadkaMode
     PosadkaBrace::Order BraceOrder;
     PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
+    PosadkaFund::Order FundOrder;
+    PosadkaFund::Signal FundSignal;
+    bool bFundMissing=false;
+    bool TickFund(float Dt);
+    std::vector<PosadkaFund::Phase> FundCues;
+    std::vector<int> HornReplies;
+    void FundHorn(int Reply){HornReplies.push_back(Reply);}
+    void FundSound(){FundCues.push_back(Motel.Pool.Now);}
+    void StopFundSound(){FundCues.clear();}
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
@@ -309,7 +318,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -800,6 +809,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpareMode.inl"
 #include "OpenAirMode.inl"
 #include "AdvanceMode.inl"
+#include "FundMode.inl"
 #include "EightMode.inl"
 #include "EscapeMode.inl"
 #include "BraceMode.inl"
@@ -894,6 +904,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--courtesy") {CourtesyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--busstop") {BusStopRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bankyard") {BankYardRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--fund") {FundRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance") {AdvanceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio") {StudioRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--window") {WindowRuns(argv[1]);return 0;}
@@ -943,6 +954,7 @@ int main(int argc,char** argv)
     SpareRuns(Root);
     OpenAirRuns(Root);
     AdvanceRuns(Root);
+    FundRuns(Root);
     EightRuns(Root);
     EscapeRuns(Root);
     BraceRuns(Root);
