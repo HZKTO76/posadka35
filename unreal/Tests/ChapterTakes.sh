@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–55. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–56. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -14,10 +14,10 @@ sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaChapterS
 cat <<'CPP'
 #include "TakesFiles.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -34,6 +34,7 @@ static std::string Id(const Studio::Line& L){return L.Part.Id;}
 static std::string Id(const Advance::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaBusStop::Dialogue::Line& L){return L.Part.Id;}
 static std::string Id(const PosadkaCourtesy::Dialogue::Line& L){return L.Part.Id;}
+static std::string Id(const PosadkaBrace::Dialogue::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
 
 // Независимо от построенного игрой пути читаем ожидаемый файл с диска.
@@ -252,8 +253,56 @@ int main(int argc,char** argv)
     M.StopCourtesySound();
     assert(!M.CourtesyNotice.IsValid());
 
+    Chapter=56;
+    using Stair=PosadkaBrace::Phase;
+    auto& Door=M.Motel.Brace;
+    const auto PlayDoor=[&](Stair P)
+    {
+        Door.Cut(P);
+        M.BraceSound();
+        Verify(PosadkaBrace::Dialogue::Render(Door,Read),M.BraceNotice);
+    };
+    for (bool Help:{false,true}) for (bool Buddy:{false,true})
+    {
+        Door={};
+        Door.GuardHelp=Help;Door.Buddy=Buddy;
+        PlayDoor(Stair::Entry);
+        PlayDoor(Stair::Ready);
+        PlayDoor(Stair::Fall);
+        for (int Pick:{1,2})
+        {
+            Door.Pick=Pick;
+            for (int Hz:{30,60,120})
+            {
+                Door.Now=Stair::Fall;
+                Door.T=Pick==1 ? 1.:1.65+1./Hz;
+                const auto Full=PosadkaBrace::Foley::Sound(Door);
+                M.BraceSound();
+                const auto& Tail=Device.Wave->Queued;
+                const auto Offset=2*std::llround(48000.*Door.T);
+                assert(M.BraceNotice.IsValid() && Tail.size()+Offset==Full.size());
+                assert(!Tail[0] && !Tail[1] && std::equal(Tail.begin()+192,Tail.end(),Full.begin()+Offset+192));
+            }
+            PlayDoor(Stair::Result);
+            if (Door.Lost()) PlayDoor(Stair::Lift);
+            PlayDoor(Stair::Choose);
+            for (int Priority:{1,2})
+            {
+                Door.Priority=Priority;
+                PlayDoor(Stair::First);
+                PlayDoor(Stair::Next);
+                PlayDoor(Stair::Second);
+                PlayDoor(Stair::Exit);
+                PlayDoor(Stair::Review);
+            }
+        }
+    }
+    assert(M.MasterRequests==BeforeYard);
+    M.StopBraceSound();
+    assert(!M.BraceNotice.IsValid());
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=55;++I)
+    for (int I=47;I<=56;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -270,7 +319,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18};
         assert(Count==Counts[I-47]);
     }
 }

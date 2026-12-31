@@ -1,23 +1,23 @@
 Продолжи русскую озвучку «Посадки 35» через ElevenLabs и отправь проверенные записи на GitHub. Репозиторий https://github.com/HZKTO76/posadka35, Unreal Engine 5.6, только каталог unreal/.
 
-Используй подключённый ElevenLabs и сохранённый голос Царёва. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
+Используй подключённый ElevenLabs и сохранённый голос Царёва. В ElevenLabs передавай только текст нужной реплики и параметры её озвучивания. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-courtesy, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-hold-the-door, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
 set -eo pipefail
-git fetch origin codex/ue56-courtesy
+git fetch origin codex/ue56-hold-the-door
 brief=$(mktemp -d)
 takes="${P35_TAKES:-$PWD/unreal/Saved/ElevenDelivery}"
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop и Courtesy. Полные листы охватывают 462 уникальных дубля на 12 654 знака. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 242 реплики на 5 750 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
+В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy и Brace. Полные листы охватывают 480 уникальных дублей на 12 930 знаков. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 260 реплик на 6 026 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
 
 Храни выгрузки между запусками в "$takes". Если переносишь работу в новую копию, укажи прежний каталог через P35_TAKES до запуска команд. После обрыва заказа сверь историю ElevenLabs и прежние выгрузки. Скачай уже оплаченный дубль. Если не удалось подтвердить, был ли он создан, пропусти ключ и укажи его в отчёте.
 
-Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52, №53, №54 и №55. Для примера ниже выбран №47. Дальше меняй только part.
+Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52, №53, №54, №55 и №56. Для примера ниже выбран №47. Дальше меняй только part.
 
 part=47
 python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pending-$part.json"
@@ -34,14 +34,19 @@ python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pendin
 
 В №55 «Вежливые люди» используй Courtesy/lines55.json и Courtesy/courtesy-lines.csv. Все в фойе банка. Сторож (Guard) говорит своим голосом, отдельно от Антона и обоих друзей. Если голос сторожа не подтверждён, пропусти только его роль. Всего 16 ключей на 272 знака. Утюг произносит 5 реплик, Царёв и сторож по 4, Антон 3. На каждую отведено до 2 секунд с паузами. В Blackout первые 2 секунды свободны для шумов. Подпись о выстреле не озвучивай.
 
+В №56 «Держи дверь» читай Brace/lines56.json и Brace/brace-lines.csv. Утюг держит пожарную штору на лестнице. У него 7 реплик, у Царёва 4, у кассира и старика по 2, у Бпанчика, Антона и сторожа по одной. Старик (Elder) и сторож (Guard) говорят разными голосами. Кассир (Cashier) — женщина. Всего 18 ключей на 276 знаков. По 2 секунды максимум. В таблице 20 окон, потому что m56_counter и m56_bend подходят к обоим проходам. Запиши каждый ключ один раз. В фазе падения Fall звучат только шумы.
+
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 
 Сохраняй выгрузки отдельно по сценам в "$takes/$part/". Когда в этой папке есть готовые файлы, запусти приёмку.
 
 python3 -B "$check" --voices "$voices" --part "$part" --source "$takes/$part"
-python3 -B "$check" --voices "$voices" --part "$part" --require-all
+python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/left-$part.json"
+if grep -qxF '[]' "$brief/left-$part.json"; then
+    python3 -B "$check" --voices "$voices" --part "$part" --require-all
+fi
 
-При неполной выдаче проверь сцену без --require-all и передай список пропусков. Если файл с тем же ключом уже принят, сохрани его. О расхождении версий сообщи в отчёте.
+При неполной выдаче передай оставшиеся ключи из "$brief/left-$part.json" и продолжай с доступными ролями. Если файл с тем же ключом уже принят, сохрани его. О расхождении версий сообщи в отчёте.
 
 В Git добавляй по сценам только новые проверенные unreal/Content/PosadkaStory/Voices/<папка>/<key>.pcm. Формат mono 24000 Hz, signed PCM16 little-endian без заголовка. Перед каждой отправкой сверяйся с origin/audio/ue56-elevenlabs. Обычный git push origin HEAD:refs/heads/audio/ue56-elevenlabs. Без force, слияний, изменений main, кода, старых дублей и браузерной версии. Секреты и временные файлы в Git не добавляй.
 
