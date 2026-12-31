@@ -55,6 +55,9 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
         if (R.Page==39) Row(TEXT("В читке оттиска не будет. Чтобы снять номер, нажми I и зайди в лавку."),352,18,Cool);
+        if (R.Page==40) Row(TEXT("Для монтажа без имён выйди из читки и зайди в зал ожидания."),352,18,Cool);
+        if (R.Page==41) Row(TEXT("В читке Утюг ответит один. Для общего звонка сыграй встречу в ДК."),352,18,Cool);
+        if (R.Page==43) Row(TEXT("Enter оставит весь дубль. Для монтажа выйди из читки у шиномонтажа."),352,18,Cool);
         if (!Mode.ChapterRole())
             Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);
         else if (R.BeatTest())
@@ -69,6 +72,12 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
+            if (R.Page==44 || R.Page==46)
+            {
+                if (Play.Tape<0.) Row(R.ShortCut ? TEXT("E     Послушать копию без Дюши"):TEXT("E     Послушать весь дубль"),352,18,Cool);
+                else if (Play.Tape<2.) Row(TEXT("Вайпер     С неё за охрану. Потом ворота открою."),352,18,Cool);
+                else Row(R.ShortCut ? TEXT("Пауза     Здесь Царёв убрал ответ Дюши."):TEXT("Дюша     Вайпер, я за свой бокс уже отдал."),352,18,Cool);
+            }
             if (R.Page==30) Row(TEXT("E     Снова послушать запись Царёва"),352,18,Cool);
             for (int I=1;I<=Options.Count();++I)
             {
