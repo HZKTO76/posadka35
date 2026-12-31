@@ -8,6 +8,7 @@
 #include "PosadkaBusStopSet.h"
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaFundSet.h"
+#include "PosadkaHeirSet.h"
 #include "PosadkaCinemaSet.h"
 #include "PosadkaSoloSet.h"
 #include "PosadkaTourSet.h"
@@ -70,6 +71,8 @@ bool APosadkaMode::StartStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==65 && (!Motel.Heir.Active() || !IsValid(Walker) || Driver->GetPawn()!=Walker ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
     if (Motel.Number==64 && (!Motel.Cinema.Active() || Walker)) return false;
     if (Motel.Number==63 && (!Motel.Solo.Active() || Walker)) return false;
     if (Motel.Number==62 && (!Motel.Tour.Active() || Walker)) return false;
@@ -125,6 +128,10 @@ bool APosadkaMode::StartStarlet()
         static_assert(B::Set::Count==B::BusParts);
         for (int I=0;I<B::BusParts;++I) Add(B::Set::Piece(I));
         for (int I=0;I<B::Desk::Count;++I) Add(B::Desk::Piece(I));
+    }
+    else if (Motel.Number==65)
+    {
+        for (int I=0;I<PosadkaHeir::Total;++I) Add(PosadkaHeir::Set::Piece(Motel.Heir,I));
     }
     else if (Motel.Number==64)
     {
@@ -357,6 +364,8 @@ bool APosadkaMode::UpdateStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==65 && (!Motel.Heir.Active() || !IsValid(Walker) || Driver->GetPawn()!=Walker ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
     if (Motel.Number==64 && (!Motel.Cinema.Active() || Walker)) return false;
     if (Motel.Number==63 && (!Motel.Solo.Active() || Walker)) return false;
     if (Motel.Number==62 && (!Motel.Tour.Active() || Walker)) return false;
@@ -388,7 +397,8 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==64 && I>=PosadkaCinema::Packet) ||
+        const bool Pad=(Motel.Number==65 && I>=PosadkaHeir::Current) ||
+            (Motel.Number==64 && I>=PosadkaCinema::Packet) ||
             (Motel.Number==63 && I>=PosadkaSolo::Counter) ||
             (Motel.Number==62 && I>=PosadkaTour::Stamp) || (Motel.Number==60 && I>=PosadkaSuite::VCard) || (Motel.Number==59 && I>=PosadkaFund::Key) || (Motel.Number==57 && I>=4) || (Motel.Number==56 && I>=3) || (Motel.Number==55 && I==PosadkaCourtesy::Set::Count) || (Motel.Number==54 && I>0) || (Motel.Number==52 && I>=PosadkaAdvance::Woofer) ||
             (Motel.Number==51 && I>=PosadkaStudio::Left) ||
@@ -416,7 +426,7 @@ bool APosadkaMode::UpdateStarlet()
         const auto& Spec=S::Lights(Motel)[I];
         if (Spot || (Cut && Motel.Number==41)) Light->SetRelativeLocation(FVector(Spec.P.X,Spec.P.Y,Spec.P.Z));
         if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spot || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Spot || Motel.Number==65 || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
@@ -451,6 +461,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
+    if (Motel.Number==65) StopHeirSound();
     if (Motel.Number==64) StopCinemaSound();
     if (Motel.Number==63) StopSoloSound();
     if (Motel.Number==62) StopTourSound();

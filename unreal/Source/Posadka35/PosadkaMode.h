@@ -245,10 +245,13 @@ public:
     PosadkaBusStop::Order BusStopOrder;
     PosadkaCylinder::Order CylinderOrder;
     PosadkaCylinder::Run CylinderRun;
+    PosadkaHeir::Approach HeirBump;
+    PosadkaHeir::Order HeirOrder;
     PosadkaCinema::Order CinemaOrder;
     PosadkaSolo::Order SoloOrder;
     PosadkaTour::Order TourOrder;
     PosadkaSuite::Order SuiteOrder;
+    bool bHeirMissing=false;
     bool bCinemaMissing=false;
     bool bSoloMissing=false;
     bool bTourMissing=false;
@@ -263,10 +266,13 @@ public:
     void CylinderSound(PosadkaCylinder::Event E);
     void StopCylinderSound();
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
+    bool TickHeir(float Dt);
     bool TickCinema(float Dt);
     bool TickSolo(float Dt);
     bool TickTour(float Dt);
     bool TickSuite(float Dt);
+    void HeirSound();
+    void StopHeirSound();
     void CinemaSound();
     void SoloSound();
     void TourSound();
@@ -275,6 +281,7 @@ public:
     void StopSoloSound();
     void StopTourSound();
     void StopSuiteSound();
+    TWeakObjectPtr<UAudioComponent> HeirNotice;
     TWeakObjectPtr<UAudioComponent> CinemaNotice;
     TWeakObjectPtr<UAudioComponent> SoloNotice;
     TWeakObjectPtr<UAudioComponent> TourNotice;

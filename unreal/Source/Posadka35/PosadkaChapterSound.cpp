@@ -32,6 +32,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaHeirLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
@@ -338,6 +339,21 @@ void APosadkaMode::StopSuiteSound()
 {
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::HeirSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    auto Track=PosadkaHeir::Dialogue::Play(Motel.Heir);
+    PosadkaHeir::Foley::Resume(Track,Motel.Heir);
+    if (Track.empty()) {StopHeirSound();return;}
+    PlayChapterSignal(this,HeirNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopHeirSound()
+{
+    if (HeirNotice.IsValid()) HeirNotice->Stop();
+    HeirNotice=nullptr;
 }
 
 void APosadkaMode::CinemaSound()

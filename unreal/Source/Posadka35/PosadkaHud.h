@@ -55,6 +55,7 @@ private:
     void CourtesyDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BusStopDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CylinderDirection(const APosadkaMode& Mode,float Top);
+    void HeirDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CinemaDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void SoloDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void TourDirection(const APosadkaMode& Mode,float Top,float W,float H);
