@@ -154,7 +154,7 @@ int main()
         return np.fromstring(subprocess.check_output([binary], text=True), sep=" ").reshape(2, 3)
 
 
-def route_header(xy, frames):
+def simplify(xy, frames):
     # Дуглас — Пекер по центру Читырки. Порядок обхода и обе точки
     # остановки сохраняются. Расстояние до конечного отрезка, не прямой.
     def errors(points, a, b):
@@ -182,7 +182,12 @@ def route_header(xy, frames):
     for a, b in zip(path[:-1], path[1:]):
         worst = np.minimum(worst, errors(frames, a, b))
     assert worst.max()<=.4
-    print(f"AdvanceRoad: {len(path)} map nodes, max frame deviation {worst.max():.5f} m")
+    return path, worst.max()
+
+
+def route_header(xy, frames):
+    path, error = simplify(xy, frames)
+    print(f"AdvanceRoad: {len(path)} map nodes, max frame deviation {error:.5f} m")
     rows = ["// №52. От ДК до гаража БПАН. Tests/AdvanceRoad.py, метры UE.",
             "// Дороги © участники OpenStreetMap, ODbL 1.0.",
             "#pragma once", "", "namespace PosadkaAdvance::Road", "{",
