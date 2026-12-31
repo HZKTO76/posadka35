@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№50, «Рубеж»](Docs/Handoff/Window.md). Вика звонит из банка. Царёв сверяет гонорар БПАН с ведомостью и решает, доверять ли Утюгу. [Два корешка с одной камеры](Docs/Handoff/Window/Window.jpg) · [Задание Клоду для озвучки](Docs/Handoff/ClaudeVoicePrompt.txt).
+
 [№49, «Без копии»](Docs/Handoff/Contract.md). Утюг изучает договор, решает, кому подписывать, и может спасти долю друзей в №54. [Сравнение веток вне UE](Docs/Handoff/Contract/Contract.jpg) · [Текст для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
 [№48, «Сорванный куплет»](Docs/Handoff/OpenAir.md). На летней эстраде Царёв подхватывает куплет после сбоя. Утюг отвечает сам или поднимает зал. [Кадры вне UE](Docs/Handoff/OpenAir/OpenAir.jpg) · [Задание Клоду](Docs/Handoff/ClaudeVoicePrompt.txt).
