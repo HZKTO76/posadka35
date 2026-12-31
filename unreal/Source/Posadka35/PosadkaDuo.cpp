@@ -8,8 +8,13 @@
 
 bool APosadkaMode::CanPassKey() const
 {
+    return !Pursuit.Stars && AtRestForKey();
+}
+
+bool APosadkaMode::AtRestForKey() const
+{
     if ((!bStory && !bFreeDuo) || bMap || bGarage || !IsValid(Driver) || !Driver->HasAuthority() ||
-        !IsValid(Car) || !IsValid(Car->Pilot) || Pursuit.Stars || Car->TyreState().Overturned ||
+        !IsValid(Car) || !IsValid(Car->Pilot) || Car->TyreState().Overturned ||
         (Story.Mode!=PosadkaStory::Phase::Travel && Story.Mode!=PosadkaStory::Phase::Finished))
         return false;
     if (Walker)
@@ -24,7 +29,14 @@ bool APosadkaMode::CanPassKey() const
 
 bool APosadkaMode::PassKey()
 {
-    if (!CanPassKey()) return false;
+    return !Pursuit.Stars && SwapStoppedDriver();
+}
+
+// Только №58 может вызвать этот метод напрямую при потере контакта во дворе.
+// Проверку опоры, скорости и фактической смены модели не пропускает ни один вызов.
+bool APosadkaMode::SwapStoppedDriver()
+{
+    if (!AtRestForKey()) return false;
     const bool bUtug=Story.Partner()==PosadkaStory::Hero::Utyug;
     const double Speed=(Walker ? Walker->GetVelocity() : Car->GetVelocity()).Size()*.036;
     return Story.Transfer(Speed,true,true,[this,bUtug]()

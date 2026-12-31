@@ -803,6 +803,12 @@ void APosadkaMode::GoToStart()
     Stream(Location, true);
     Car->SetActorLocationAndRotation(Location, FRotator(0,Yaw,0));
     Car->SetParked(false);
+    // В том числе при автоматическом возврате после падения под карту.
+    if (bChapters && EscapeOrder.Active())
+    {
+        StopEscapeSound();
+        EscapeRun={};
+    }
     UpdateTraffic(0,true);
     Driver->SetViewTarget(Car);
 }
@@ -1758,7 +1764,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         Quality = Upscale.Status();
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
-    if (!Walker && !bBrake && Press(EKeys::G)) Workshop();
+    if (!Walker && !bBrake && Press(EKeys::G) && (bGarage || !EscapeOrder.Active())) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
     if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;
@@ -1813,7 +1819,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         ToggleCompanion();
     }
-    if (!bMap && !bBrake && Press(EKeys::F))
+    if (!bMap && !bBrake && Press(EKeys::F) && (Walker || !EscapeOrder.Active()))
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
@@ -1865,6 +1871,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     StopStarlet(false);
     ClearWest();
     ClearBankYard();
+    StopEscapeSound();
     StopBankYardSound();
     ClearConvoy();
     StopConvoySound();

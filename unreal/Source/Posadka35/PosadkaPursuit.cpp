@@ -133,7 +133,7 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
     {
         bPendingStars=false;
         int32 Level=0;
-        if (FParse::Value(FCommandLine::Get(),TEXT("Stars="),Level)) Pursuit.SetStars(Level);
+        if (!EscapeOrder.Active() && !Pursuit.BankActive() && FParse::Value(FCommandLine::Get(),TEXT("Stars="),Level)) Pursuit.SetStars(Level);
     }
 
 
@@ -165,8 +165,8 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
         // Запас на габарит, высоту профиля дороги и поворот камеры.
         return Pixel.X>-.16*W && Pixel.X<1.16*W && Pixel.Y>-.25*H && Pixel.Y<1.25*H;
     };
-    if (!Restart && Dt>0 && Driver->WasInputKeyJustPressed(EKeys::F6))
-        Pursuit.SetStars((Pursuit.Stars+1)%(Chase::Capacity+1),Scene);
+    if (!Restart && Dt>0 && !EscapeOrder.Active() && Driver->WasInputKeyJustPressed(EKeys::F6))
+        Pursuit.CycleStars(Scene);
     Scene.Guide=[](void* Context,const Pose& P,Pose& Aim,double& Goal,double Wet)
     {
         static_cast<APosadkaMode*>(Context)->Roadblock.Guide(P,Aim,Goal,Wet);
@@ -180,6 +180,23 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
             Mode->Car->GetActorLocation()+FVector(0,0,90);
         return Mode->GetWorld()->LineTraceTestByObjectType(Unit->GetActorLocation()+FVector(0,0,118),To,
             FCollisionObjectQueryParams(ECC_WorldStatic),FCollisionQueryParams(SCENE_QUERY_STAT(PatrolSight),false,Unit));
+    };
+    Scene.CanPark=[](void* Context,const Pose& Lane,const Pose& Spot)
+    {
+        auto* Mode=static_cast<APosadkaMode*>(Context);
+        if (Mode->Roadblock.Barrier(Lane,Spot)) return false;
+        const FCollisionObjectQueryParams Static(ECC_WorldStatic);
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(PatrolPost),true);
+        const auto Ground=[&](const Pose& P,FHitResult& Hit)
+        {
+            return Mode->GetWorld()->LineTraceSingleByObjectType(Hit,FVector(P.X*100.,P.Y*100.,500.),
+                FVector(P.X*100.,P.Y*100.,-500.),Static,Query) && Hit.ImpactNormal.Z>.91;
+        };
+        FHitResult Road,Edge;
+        if (!Ground(Lane,Road) || !Ground(Spot,Edge) || FMath::Abs(Road.ImpactPoint.Z-Edge.ImpactPoint.Z)>24.)
+            return false;
+        return !Mode->GetWorld()->OverlapAnyTestByObjectType(Edge.ImpactPoint+FVector(0,0,95),
+            FQuat(FVector::UpVector,Spot.Heading),Static,FCollisionShape::MakeBox(FVector(237,104,68)),Query);
     };
     Scene.Blocked=[](void* Context,int I,const Pose& From,const Pose& To)
     {
@@ -317,6 +334,7 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
             Pursuit.Retire(I);
             continue;
         }
-        PosadkaPursuit::Flash(Unit,Unit->Body,Pursuit.Seconds,I,WeatherNow.Headlights,A.Task.Role,I>=Pursuit.Stars);
+        PosadkaPursuit::Flash(Unit,Unit->Body,Pursuit.Seconds,I,WeatherNow.Headlights,A.Task.Role,
+            Pursuit.AtBank(I) ? !Pursuit.Posted(I):I>=Pursuit.Stars);
     }
 }

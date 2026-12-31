@@ -223,6 +223,8 @@ public:
     bool SaveStory(){++Saves;return true;}
     bool ReadStory(){return true;}
     bool CanPassKey() const;
+    bool AtRestForKey() const;
+    bool SwapStoppedDriver();
     bool PassKey();
     bool bLeadPending=false;
     void RestoreLead();

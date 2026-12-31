@@ -55,6 +55,7 @@
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
 #include "PosadkaBankYard.h"
+#include "PosadkaEscape.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
@@ -220,11 +221,17 @@ public:
     PosadkaBill::Take BillRun;
     void LeaveDawn();
     PosadkaBankYard::Run BankYard;
+    PosadkaEscape::Order EscapeOrder;
+    PosadkaEscape::Run EscapeRun;
     PosadkaBankYard::Order YardOrder;
     TWeakObjectPtr<UAudioComponent> BankYardNotice;
     UPROPERTY(Transient)
     AActor* YardWorks=nullptr;
     double YardRetryAt=0.;
+    TWeakObjectPtr<UAudioComponent> EscapeNotice;
+    void EscapeSound(PosadkaEscape::Event Cue);
+    void StopEscapeSound();
+    bool TickEscape(float Dt);
     bool TickBankYard(float Dt);
     void BankYardSound(PosadkaBankYard::Event Cue);
     void StopBankYardSound();
@@ -596,6 +603,7 @@ public:
     bool ChapterRole() const;
     double ChapterDistance() const;
     bool CanPassKey() const;
+    bool AtRestForKey() const;
     FString StoryWarning;
     double StoryDistance(PosadkaStory::Stop Destination) const;
     FString StoryPoint() const;
@@ -610,6 +618,7 @@ private:
     std::array<uint8_t,8> StoryDisk{};
     bool ReadStory();
     bool PassKey();
+    bool SwapStoppedDriver();
     bool TickDuo();
     void RestoreLead();
     void RecordLead();

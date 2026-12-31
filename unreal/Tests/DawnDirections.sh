@@ -9,6 +9,7 @@ case ${2:-Dawn} in
     Market) mission=Market; report=market ;;
     Proof) mission=Proof; report=proof ;;
     Duet) mission=Duet; report=duet ;;
+    Escape) mission=Escape; report=escape ;;
     Eight) mission=Eight; report=eight ;;
     Brace) mission=Brace; report=brace ;;
     Courtesy) mission=Courtesy; report=courtesy ;;
@@ -43,7 +44,7 @@ fi
 if [[ "$mission" == Duet ]]; then
     sed '/^#include/d' "$src/PosadkaLetterHud.cpp" > "$out/LetterHud.inl"
 fi
-sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/DawnJourney.inl"
+sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p; /^bool APosadkaMode::AtRestForKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/DawnJourney.inl"
 sed '/^#include/d' "$src/PosadkaDawnMode.cpp" >> "$out/DawnJourney.inl"
 sed -n '/^FVector2D EastSouth(/,/^}$/p' "$src/PosadkaHud.cpp" > "$out/DawnAxes.inl"
 sed -n '/^    const float Right = W-338/p
