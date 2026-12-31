@@ -50,6 +50,7 @@ struct Reading
     int WestPass=0;
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
     unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
+    bool BothNamed=false; // №48. Царёв назвал обоих со сцены.
     bool CoinTake=false; // №45. Звон пятака у Утюга, отдельно от карты для Дюши.
     bool ShortCut=false; // №43. Утюг получил копию без голоса Дюши. У Царёва остался оригинал.
     bool JointCall=false; // №41. Царёв пообещал привезти Утюга сам.
@@ -76,7 +77,7 @@ struct Reading
     bool MayShareKey() const {return JointCall && HonestWithMom() && (First(44) || Extra(44));}
     bool CoinMix() const {return CoinTake && Choice[48]==2;}
     // Эфир из ДК спасает инструмент, но не мирит Утюга с Мамой.
-    bool HallOffer() const {return CoinMix() && First(51) && !HonestWithMom() && !Extra(47);}
+    bool HallOffer() const {return (CoinMix() || Extra(49)) && First(51) && !HonestWithMom() && !Extra(47);}
     bool OpenBox() const {return Extra(52) && (HonestWithMom() || Extra(47));}
     bool CrewLift() const {return Extra(45) && First(51) && (First(52) || Extra(52));}
     bool FullFare() const {return Choice[10]==2 && Choice[1]==2;}
@@ -263,11 +264,13 @@ struct Reading
             if (!CoinTake) return {};
             return {Choice[47]==2 ? "Попросить зал подхватить куплет":"Спеть с Утюгом в два микрофона",
                 Choice[47]==2 ? "Дать залу ритм пятака и читать под хлопки":"На звон пятака поменяться с Утюгом строчками"};
-        case 49: return {"Дождаться друга","Дать согласие за обоих"};
+        case 49: return {"Дождаться друга","Дать согласие за обоих",
+            BothNamed ? "Дать Антону запись из зала и потребовать две подписи":nullptr};
         case 51: return {"Назвать авторов из гаража БПАН","Оставить в титрах одного Царёва"};
         case 52: return {"Продать сабвуфер","Заложить инструмент Утюга",
             HonestWithMom() && First(51) ? "Собрать на аванс прямым эфиром из бокса Мамы":
             Extra(47) && First(51) ? "Дать эфир с Бпанчиком из спасённого фургона":
+            HallOffer() && !CoinMix() ? "Дать в ДК концерт по заявкам двора":
             HallOffer() ? "Собрать зал в ДК и сыграть «Сдачу» в прямом эфире":nullptr};
         case 53: return {"Поднять кузов","Объехать двор"};
         case 54: return {"Дождаться автобуса","Попросить Антона перенести начало",
@@ -542,18 +545,24 @@ struct Reading
             return Extra(47) ? "Бпанчик успел к припеву. Звукач поднял второй микрофон. Утюг жестом просит зал спеть вместе.":
             First(47) ? "Звукач довёз запасной микрофон.":"Фургон остался на трассе. Придётся просить зал подхватить.";
         case 49:
+            if (BothNamed) return CoinMix() ? "Из зала прислали «Сдачу». В конце слышно, как Царёв назвал обоих. Утюг включает запись у выхода.":
+                "Кто-то в первом ряду не выключил телефон. «Я и Утюг. Слышали? Оба». А в договоре только Царёв.";
             if (!CoinMix()) return "";
             return Choice[47]==2 ? "Утюг дирижировал залом. Царёв дочитал под хлопки. Зал сам повторил припев «Сдачи».":
                 "На третий звон оба вступили разом. Зал скандирует «Сдачу» на бис. Антон ждёт у выхода.";
-        case 50: return First(49) ? "Антон кладёт договор между друзьями.":"Царёв узнаёт от Вики, на что согласился Утюг за двоих.";
+        case 50: return Extra(49) ? "Антон зачеркнул «исполнитель». Утюг передаёт другу ручку. «Проверяй, Царь. Теперь нас тут двое».":
+            First(49) ? "Антон кладёт договор между друзьями.":"Царёв узнаёт от Вики, на что согласился Утюг за двоих.";
         case 51:
+            if (Extra(49) && !CoinMix() && !HonestWithMom() && !Extra(47)) return "Вика переслала запись в ДК. Там уже спрашивают, как позвать весь двор на бис.";
             if (CoinMix() && !HonestWithMom() && !Extra(47)) return "Виктория узнала «Сдачу». «Приходите с ребятами из БПАН. У меня в ДК зал свободен».";
             return Extra(45) ? "Дежурный БПАН прислал две дорожки. На одной стук ворот, на второй смех Мамы. «Как нас подпишете?»":"";
         case 52: return !First(51) ? "Парни из БПАН сняли свои дорожки с эфира. Остался голос Царёва.":
+            HallOffer() && !CoinMix() ? "Виктория открыла ДК. У входа очередь. Ребята из БПАН собирают заявки на песни.":
             HallOffer() ? "Бокс закрыт. Виктория держит для вас зал ДК. У сцены звенят пятаками.":
             !HonestWithMom() && Extra(47) ? "У Мамы темно. Бпанчик распахивает двери фургона. Внутри уже горит красная лампа эфира.":
             HonestWithMom() ? "Мама открыла бокс. Весь гараж готов сыграть за долю с эфира.":"Ребята приехали с аппаратурой. В боксе уже погас свет.";
-        case 53: return Extra(52) && HallOffer() ? "«Сдача» собрала аванс. Саб и инструмент остались у друзей. Бокс Мамы всё ещё закрыт.":
+        case 53: return Extra(52) && HallOffer() && !CoinMix() ? "Заказов со двора хватило на аванс. В Читырке на месте и саб, и ящик с ключами.":
+            Extra(52) && HallOffer() ? "«Сдача» собрала аванс. Саб и инструмент остались у друзей. Бокс Мамы всё ещё закрыт.":
             Extra(52) && !HonestWithMom() ? "Сет из фургона собрал весь аванс. Мама узнала песню. «Ладно, сын. Открываю бокс».":
             Extra(52) ? "Аванс собрали за один сет. Саб в Читырке. В боксе снова принимают заказы.":
             First(52) ? "На задней полке светлый круг от саба.":"При каждом повороте в багажнике пусто. Инструмент в залоге.";
@@ -620,6 +629,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=48) BothNamed=false;
         if (Page<=45) CoinTake=false;
         if (Page<=43) ShortCut=false;
         if (Page<=41) JointCall=false;
@@ -664,7 +674,7 @@ struct Reading
         for (int I=0;I<Page;++I)
         {
             const int Base=I==40 && MaskedVoices ? 'A'-1:I==41 && JointCall ? 'D'-1:
-                I==45 && CoinTake ? 'H'-1:'0';
+                I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -714,8 +724,10 @@ struct Reading
             const bool Pair=R.Page==41 && Ch>='D' && Ch<='F';
             const bool Wall=R.Page==43 && Ch=='G';
             const bool Coin=R.Page==45 && Ch>='H' && Ch<='J';
-            const int Pick=Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Public=R.Page==48 && Ch>='K' && Ch<='L';
+            const int Pick=Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Public) R.BothNamed=true;
             if (Coin) R.CoinTake=true;
             if (Wall) R.ShortCut=true;
             if (Mask) R.MaskedVoices=true;

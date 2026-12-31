@@ -35,6 +35,7 @@
 #include "ConvoyDub.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaOpenAirLines.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
 #include "PosadkaWallSound.h"
@@ -141,6 +142,10 @@ struct UGameplayStatics
 struct APosadkaMode
 {
     TWeakObjectPtr<UAudioComponent> FairNotice;
+    struct {PosadkaOpenAir::Take Concert;} Motel;
+    TWeakObjectPtr<UAudioComponent> ConcertNotice;
+    void OpenAirSound();
+    void StopOpenAirSound();
     TWeakObjectPtr<UAudioComponent> ConvoyNotice;
     void ConvoySound(PosadkaSoundcheck::Foley::Event);
     void StopConvoySound();
@@ -272,6 +277,14 @@ struct APosadkaMode
     void PlayIdent(int);
     void CloseDebt();
 };
+// Проверяем неизменность сцены, пока новые дубли ещё не установлены.
+namespace PosadkaOpenAir::Dialogue
+{
+std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Master)
+{
+    return Render(V,Master,[](auto&,const auto&){return false;});
+}
+}
 #include "ChapterAudio.inl"
 
 
@@ -1270,6 +1283,27 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using P=PosadkaOpenAir::Phase;
+        APosadkaMode Show;
+        auto& V=Show.Motel.Concert;
+        V.Now=P::Check;
+        Show.Mode=NM_DedicatedServer;Show.OpenAirSound();Show.Mode=0;
+        UGameplayStatics::Paused=true;Show.OpenAirSound();UGameplayStatics::Paused=false;
+        assert(!Show.MasterRequests && !Show.ConcertNotice.IsValid());
+        const int Starts=Device.Starts;
+        for (P Phase:{P::Entrance,P::Check,P::Drop,P::Answer,P::Miss,P::Play,P::Offer})
+        {
+            V.Now=Phase;
+            Show.OpenAirSound();
+            assert(Show.ConcertNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaOpenAir::Foley::Sound(V,&Show.StoryMaster));
+        }
+        V.Now=P::Review;V.Deal=1;Show.OpenAirSound();
+        assert(!Device.Playing && !Show.ConcertNotice.IsValid());
+        Show.StopOpenAirSound();Show.StopOpenAirSound();
+        assert(!Device.Playing && !Show.ConcertNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==1);
+    }
     CheckConvoyAudio();
     CheckSidingAudio();
     CheckSpareAudio();

@@ -43,7 +43,9 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
             "Реши, как привезти лекарства Царёву. На связи Данк и ребята со сходки.":C.Action;
         Row(UTF8_TO_TCHAR(Task),191,23,Paper);
         // У длинной сцены две строки, разрыв по пробелу.
-        FString Beat=R.Page==52 && R.HallOffer() ?
+        FString Beat=R.Page==52 && R.HallOffer() && !R.CoinMix() ?
+            TEXT("Бокс закрыт. Виктория открыла ДК для концерта по заявкам. Аванс спасёт саб и инструмент."):
+            R.Page==52 && R.HallOffer() ?
             TEXT("Бокс закрыт. Виктория ждёт авторов «Сдачи» в ДК. Сыграйте вживую, чтобы сохранить саб и инструмент."):
             UTF8_TO_TCHAR(C.Beat);
         int32 BreakAt=Beat.Len();
@@ -75,8 +77,10 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
-            if (R.Page==48 && R.CoinTake)
-                Row(Play.Tape<0. ? TEXT("E     Послушать «Сдачу»"):TEXT("Утюг     Пятак и два стука у ворот"),352,18,Cool);
+            if (R.Page==48)
+                Row(!R.CoinTake ? TEXT("Чтобы назвать обоих со сцены, выйди из читки у эстрады."):
+                    Play.Tape<0. ? TEXT("E     Послушать «Сдачу»      •      Назвать обоих можно только со сцены"):
+                    TEXT("Утюг     Пятак и два стука у ворот"),352,18,Cool);
             if (R.Page==44 || R.Page==46)
             {
                 if (Play.Tape<0.) Row(R.ShortCut ? TEXT("E     Послушать копию без Дюши"):TEXT("E     Послушать весь дубль"),352,18,Cool);

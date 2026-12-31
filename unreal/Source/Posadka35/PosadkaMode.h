@@ -217,6 +217,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaOpenAir::Order ConcertOrder;
+    bool bConcertMissing=false;
+    bool TickOpenAir(float Dt);
+    void OpenAirSound();
+    void StopOpenAirSound();
+    TWeakObjectPtr<UAudioComponent> ConcertNotice;
     PosadkaConvoy::Order ConvoyOrder;
     PosadkaConvoy::Trip Convoy;
     UPROPERTY(Transient) AActor* SoundVan=nullptr;
