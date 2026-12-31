@@ -24,6 +24,8 @@
 #include "PosadkaConvoy.h"
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaSidingRun.h"
+#include "PosadkaCylinderRun.h"
+#include "PosadkaCylinderCues.h"
 #include "PosadkaStarlet.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
@@ -52,7 +54,7 @@
 #include "PosadkaEncore.h"
 
 #define UTF8_TO_TCHAR(X) (X)
-namespace PosadkaLineup { constexpr int Torp=3; }
+namespace PosadkaLineup { constexpr int Torp=3,Troyka=21; }
 enum class EKeys {None,W,S,A,D,H,F6,PageDown,E,BackSpace,R,F,G,M,Tab,One,Two,Three,I,Enter};
 using FKey=EKeys;
 struct FVector2D
@@ -81,6 +83,7 @@ struct Vehicle
     FVector2D GetActorLocation() const {return At;}
     FVector2D GetActorForwardVector() const {return Forward;}
     const Vehicle& TyreState() const {return *this;}
+    void Repair(){Overturned=false;}
 };
 bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
@@ -112,8 +115,27 @@ struct APosadkaMode
     PosadkaBrace::Order BraceOrder;
     PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
+    PosadkaCylinder::Order CylinderOrder;
+    PosadkaCylinder::Run CylinderRun;
     PosadkaSuite::Order SuiteOrder;
     bool bSuiteMissing=false;
+    Vehicle* CylinderOwn=nullptr;
+    Vehicle Leased;
+    bool LeaseOK=true,RestoreOK=true;
+    bool RentCylinder()
+    {
+        if (!LeaseOK || CylinderOwn || Variant!=PosadkaLineup::Torp) return false;
+        CylinderOwn=Car;Leased.At=Car->At;Car=&Leased;Variant=PosadkaLineup::Troyka;return true;
+    }
+    bool ReturnCylinder()
+    {
+        if (!RestoreOK || !CylinderOwn) return false;
+        Car=CylinderOwn;CylinderOwn=nullptr;Variant=PosadkaLineup::Torp;return true;
+    }
+    bool TickCylinder(float Dt);
+    std::vector<PosadkaCylinder::Event> CylinderCues;
+    void CylinderSound(PosadkaCylinder::Event E){CylinderCues.push_back(E);}
+    void StopCylinderSound(){CylinderCues.clear();}
     bool TickSuite(float Dt);
     std::vector<PosadkaSuite::Phase> SuiteCues;
     void SuiteSound(){SuiteCues.push_back(Motel.Suite.Now);}
@@ -816,6 +838,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "OpenAirMode.inl"
 #include "AdvanceMode.inl"
 #include "FundMode.inl"
+#include "CylinderMode.inl"
 #include "SuiteMode.inl"
 #include "EightMode.inl"
 #include "EscapeMode.inl"
@@ -911,6 +934,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--courtesy") {CourtesyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--busstop") {BusStopRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bankyard") {BankYardRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--cylinder") {CylinderRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--suite") {SuiteRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--fund") {FundRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance") {AdvanceRuns(argv[1]);return 0;}
@@ -963,6 +987,7 @@ int main(int argc,char** argv)
     OpenAirRuns(Root);
     AdvanceRuns(Root);
     FundRuns(Root);
+    CylinderRuns(Root);
     SuiteRuns(Root);
     EightRuns(Root);
     EscapeRuns(Root);

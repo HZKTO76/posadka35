@@ -7,10 +7,10 @@ void CheckStreetReferences()
 {
     using PosadkaStory::Hero;
     int Runs=0,Skipped=0;
-    for (int Hz:{30,60,120}) for (int Site:{0,2,3}) for (int End:{1,4,6,-1,-2})
+    for (int Hz:{30,60,120}) for (int Site:{0,1,2,3}) for (int End:{1,4,6,-1,-2})
     {
-        const bool Garage=Site==2,Club=Site==0;
-        if (End<0 && !Club) continue;
+        const bool Garage=Site==2,Club=Site==0,Shop=Site==1;
+        if (End<0 && !Club && !Shop) continue;
         APosadkaMode M;
         M.bStory=End==-1;M.bFreeDuo=!M.bStory;
         M.bChapters=End==-2;
@@ -22,7 +22,7 @@ void CheckStreetReferences()
         M.Weather.Rain.Wet=Garage ? .5:0.;
         M.Downtime.Town.Points[Site].Valid=true;
         M.Downtime.Seed(875);
-        const int Beat=Club ? 4:Garage ? 5:0;
+        const int Beat=Shop ? 1:Club ? 4:Garage ? 5:0;
         const float Dt=1.f/Hz;
         const auto& Action=M.Downtime.LastAction();
         int I=0;
@@ -44,15 +44,16 @@ void CheckStreetReferences()
         assert(Shot.Opening && Shot.Answer);
         const bool Bass=Shot.Detail==PosadkaReunion::Aside::ClubBass;
         assert(Bass==(Club && End>0));
+        assert((Shot.Detail==PosadkaReunion::Aside::ShopTreat)==(Shop && End>0));
         if (End<0)
         {
-            assert(std::string_view(Shot.Opening)=="Я эту сбивку со школы помню.");
+            assert(std::string_view(Shot.Opening)==(Shop ? "Знаешь, чем тут руки грели до нас?":"Я эту сбивку со школы помню."));
             ++Skipped;
             continue;
         }
-        assert(std::string_view(Shot.Opening)==(Club ? "Бас на двойке, а багажник сам открылся.":
+        assert(std::string_view(Shot.Opening)==(Shop ? "Каспер взял две шаурмы. Одну нам.":Club ? "Бас на двойке, а багажник сам открылся.":
             Garage ? "Утюг, тебе там нормально?":"Часы в Читырке сошлись с вокзальными."));
-        assert(std::string_view(Shot.Answer)==(Club ? "Как тебе такое, Илон Маск?":
+        assert(std::string_view(Shot.Answer)==(Shop ? "Ничоси! Это точно наш Каспер?":Club ? "Как тебе такое, Илон Маск?":
             Garage ? "Норма-а-ально. У меня в кедах Кубена.":"Вот это поворот! Там тоже встали?"));
         const auto Saved=M.Story.Encode();
         FMinimalViewInfo View;
@@ -72,8 +73,8 @@ void CheckStreetReferences()
         assert(Saved==M.Story.Encode());
         ++Runs;
     }
-    assert(Runs==27 && Skipped==6);
-    std::printf("%d street exchanges: free duo, station, club, garage, both lines, pursuit and release OK, %d story exclusions\n",Runs,Skipped);
+    assert(Runs==36 && Skipped==12);
+    std::printf("%d street exchanges: free duo, station, shop, club, garage, both lines, pursuit and release OK, %d story exclusions\n",Runs,Skipped);
 }
 
 int main()

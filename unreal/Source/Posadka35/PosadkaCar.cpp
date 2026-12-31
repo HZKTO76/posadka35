@@ -12,6 +12,7 @@
 #include "PosadkaBeatPose.h"
 #include "PosadkaBankYardFace.h"
 #include "PosadkaEscapeFace.h"
+#include "PosadkaCylinderFace.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaHero.h"
 #include "PosadkaDelivery.h"
@@ -645,6 +646,10 @@ void APosadkaCar::Tick(float DeltaSeconds)
             const bool IsPartner=Mode->Story.Lead==PosadkaStory::Hero::Utyug;
             if (Pilot->HasRole(IsPartner)) DriverFace=PosadkaEscape::Expression(Mode->EscapeRun,IsPartner);
         }
+        if (Mode->bChapters && Mode->Chapters.Book.Page==61 && Mode->Car==this &&
+            !Mode->Walker && !Mode->bGarage && !Mode->bMap && Mode->CylinderRun.Left>0. &&
+            Mode->Story.Lead==PosadkaStory::Hero::Tsarev && Pilot->HasRole(false))
+            DriverFace=PosadkaCylinder::Expression(Mode->CylinderRun);
         const auto Wanted=PosadkaBankYard::Temporary(Catalog.Ride,InYard && Mode->YardOrder.Lift());
         StepRide(Catalog,Wanted,DeltaSeconds,0,false,&Drive);
     }

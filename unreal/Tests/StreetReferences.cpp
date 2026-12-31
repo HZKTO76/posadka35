@@ -20,6 +20,7 @@ struct Scene
 constexpr Scene Station{Place::Station,0,0,"Часы в Читырке сошлись с вокзальными.","Вот это поворот! Там тоже встали?"};
 constexpr Scene Garage{Place::Garage,5,8,"Утюг, тебе там нормально?","Норма-а-ально. У меня в кедах Кубена."};
 
+constexpr Scene Shop{Place::Shop,1,1,"Каспер взял две шаурмы. Одну нам.","Ничоси! Это точно наш Каспер?"};
 constexpr Scene Club{Place::Club,4,8,"Бас на двойке, а багажник сам открылся.","Как тебе такое, Илон Маск?"};
 
 bool IsLine(const Moment& M,const Scene& R)
@@ -54,6 +55,12 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
             if (I*2==Hz*7) assert(!A.Smile && !B.Smile && B.Brow>.7f);
             if (I*2==Hz*9) assert(!A.Smile && B.Smile>.2f);
             if (I*3==Hz*16) assert(A.Smile>.6f && B.Smile<.35f);
+        }
+        else if (R.Near==Place::Shop)
+        {
+            assert(M.Detail==Aside::ShopTreat);
+            if (I==3*Hz) assert(!A.Smile && B.Brow>.8f);
+            if (I*2==Hz*9) assert(A.Smile>.4f && B.Squint>.3f && B.Brow<0.f);
         }
         else if (R.Near==Place::Club)
         {
@@ -96,7 +103,7 @@ void Play(const Scene& R,int Hz)
     Check(Direct,R,S,Hz);
 
     // Действие началось за полсекунды до Tab. Условия проверяем и в момент встречи.
-    for (int Case=0;Case<(R.Near==Place::Club ? 7:6);++Case)
+    for (int Case=0;Case<(R.Near==Place::Club || R.Near==Place::Shop ? 7:6);++Case)
     {
         auto L=Primed;
         auto Wrong=S;
@@ -119,7 +126,7 @@ void Play(const Scene& R,int Hz)
         // Ни сорванное переключение, ни сольная реплика не расходуют парную.
         L.Leave();
         Wait(L,S,Hz);
-        L.Tick(0.,S,1);
+        L.Tick(0.,S,R.Near==Place::Shop ? 3:1);
         L.Interrupt();
         Wait(L,S,Hz);
         Prev.Start=S;
@@ -146,7 +153,7 @@ void Play(const Scene& R,int Hz)
     WithActivity.Tick(0.,S,3,&Last);
     assert(WithActivity.Now().Entry==Last.Elapsed && std::abs(Last.Elapsed-.5)<1.e-6);
     Check(WithActivity,R,S,Hz);
-    std::cout<<Hz<<','<<(R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
+    std::cout<<Hz<<','<<(R.Near==Place::Shop ? "shop":R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
         <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Opening)<<','<<std::quoted(R.Reply)<<'\n';
 }
 }
@@ -159,5 +166,6 @@ int main()
         Play(Station,Hz);
         Play(Garage,Hz);
         Play(Club,Hz);
+        Play(Shop,Hz);
     }
 }

@@ -470,6 +470,12 @@ void APosadkaMode::Environment()
         Weather.Reset(Weather.Target,true,true);
     Sky->SetMobility(EComponentMobility::Movable);
     Sky->SetRealTimeCapture(true);
+    InstallHeadlights();
+    TimeOfDay();
+}
+
+void APosadkaMode::InstallHeadlights()
+{
     for (int32 Side : {-1, 1})
     {
         auto* Beam = NewObject<USpotLightComponent>(Car);
@@ -487,7 +493,6 @@ void APosadkaMode::Environment()
         Beam->RegisterComponent();
         Headlights.Add(Beam);
     }
-    TimeOfDay();
 }
 
 void APosadkaMode::Lamps(bool bOn)
@@ -836,7 +841,7 @@ void APosadkaMode::SelectCar(int32 Index)
         FleetPaint={};
         FleetWheels={};
         bFleetValid=bWheelsValid=false;
-        if (!Shop.Budget && !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke")))
+        if (!CylinderOwn && !Shop.Budget && !FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke")))
         {
             LoadFleetPaint();
             LoadFleetWheels();
@@ -1764,7 +1769,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         Quality = Upscale.Status();
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
-    if (!Walker && !bBrake && Press(EKeys::G) && (bGarage || !EscapeOrder.Active())) Workshop();
+    if (!CylinderOwn && !Walker && !bBrake && Press(EKeys::G) && (bGarage || !EscapeOrder.Active())) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
     if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;
@@ -1819,7 +1824,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         ToggleCompanion();
     }
-    if (!bMap && !bBrake && Press(EKeys::F) && (Walker || !EscapeOrder.Active()))
+    if (!CylinderOwn && !bMap && !bBrake && Press(EKeys::F) && (Walker || !EscapeOrder.Active()))
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
@@ -1841,13 +1846,25 @@ void APosadkaMode::Tick(float DeltaSeconds)
     else if (Press(EKeys::J)) Weather.ToggleRain();
     if (Weather.Tick(DeltaSeconds)) TimeOfDay();
     UpdateLenses();
-    if (Press(EKeys::PageDown))
+    // При открытой карте TickChapters пропускается. Не проводить через
+    // мастерскую и не ремонтировать временную машину при общем сбросе.
+    if (CylinderOwn && Position.Z < -3000)
+    {
+        if (ReturnCylinder())
+        {
+            StopCylinderSound();
+            CylinderRun={};
+        }
+        return;
+    }
+    if (CylinderOwn && Press(EKeys::F6)) return;
+    if (!CylinderOwn && Press(EKeys::PageDown))
     {
         if (!TryReturn(true)) return;
         StartIndex = (StartIndex+1) % Data->GetArrayField(TEXT("starts")).Num();
         GoToStart();
     }
-    else if (Press(EKeys::R) || Position.Z < -3000)
+    else if (!CylinderOwn && (Press(EKeys::R) || Position.Z < -3000))
     {
         if (TryReturn(true)) { Car->Repair(); GoToStart(); }
     }

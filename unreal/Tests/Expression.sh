@@ -20,6 +20,9 @@ for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion Emot
                 for frame in 0 23 38 79 96; do
                     "$out/$test" "$rig" "$role" take "$out/frame.bin" "$data/runtime/hero.gait" <<< "$frame"
                 done
+                for t in 1.2 2.5 2.9 3.8 4.7 5.4 5.9; do
+                    "$out/$test" "$rig" "$role" shop-treat "$out/frame.bin" <<< "$t"
+                done
                 for pose in before neutral smile concern line; do
                     "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
                 done

@@ -1,0 +1,12 @@
+event,start_ms,end_ms,key,speaker
+Intro,0,2800,m61_eight,Utug
+Song,0,2800,m61_knock,Tsarev
+Own,0,2800,m61_own,Utug
+Rent,0,2800,m61_rent,Utug
+Kept,0,400,,
+Missed,0,400,,
+Done,0,2800,m61_again,Utug
+Whole,0,2800,m61_glass,Utug
+Clip,0,2800,m61_yard,Tsarev
+Vintage,0,2800,m61_vintage,Tsarev
+Bad,0,2800,m61_back,Utug

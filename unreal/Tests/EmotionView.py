@@ -21,6 +21,8 @@ WIDTH, HEIGHT = 324, 396
 
 def sheet(out, role, poses, impact):
     hero = 'Утюг' if role == 'utug' else 'Царёв'
+    if 'shawarma' in poses:
+        hero += '   /   У «Кубены»   /   ' + ('Ничоси! Это точно наш Каспер?' if role == 'utug' else 'Каспер взял две шаурмы. Одну нам.')
     if 'lost' in poses or 'switch' in poses:
         hero += '   /   №58   Город слышит'
     if 'worry' in poses:
@@ -31,7 +33,8 @@ def sheet(out, role, poses, impact):
     for key in poses:
         ff.extend(['-i', str(out / (key+'.png'))])
     filters = [''.join(f'[{i}:v]' for i in range(5)) + 'hstack=inputs=5,pad=iw+40:ih+116:20:74:0x10171f']
-    filters.append(f"drawtext=font=DejaVu Sans:fontsize=22:fontcolor=white:x=20:y=13:text='{hero}   /   Два ключа'")
+    title = hero if 'shawarma' in poses else hero + '   /   Два ключа'
+    filters.append(f"drawtext=font=DejaVu Sans:fontsize=22:fontcolor=white:x=20:y=13:text='{title}'")
     for i, label in enumerate(poses.values()):
         color = '0xB7C7D4' if not i else '0x89E5CC'
         filters.append(f"drawtext=font=DejaVu Sans:fontsize=18:fontcolor={color}:x={20+WIDTH*i}:y=47:text='{label}'")
@@ -62,6 +65,9 @@ def render(args):
             poses = dict(rest='Покой', keys='Обещание', seen='Нас видят', lost='В зеркалах пусто', found='Снова погоня')
             shots = [(0, 0), (2, .4), (8, .8), (11, 1.19), (12, .383)]
         info['escape'] = dict(zip(poses, shots))
+    if args.shop:
+        poses = {'shawarma': '1,2 с', 'pause': '2,5 с', 'answer': '3,8 с', 'grin': '4,7 с', 'end': '5,4 с'}
+        info['times'] = dict(zip(poses, (1.2, 2.5, 3.8, 4.7, 5.4)))
     if args.street:
         poses = {'clock1': 'Вокзал   /   3,4 с', 'clock2': 'Вокзал   /   5,3 с',
                  'rain1': 'Дождь   /   1,1 с', 'rain2': 'Дождь   /   3,5 с', 'rain3': 'Дождь   /   4,9 с'}
@@ -125,13 +131,15 @@ def render(args):
             if args.garage_previous:
                 exe = args.garage_previous if key == 'before' else args.frame
                 expression = 'garage'
+            if args.shop:
+                expression = 'shop-treat'
             if args.street:
                 expression = 'station-clock' if key.startswith('clock') else 'wet-shoes'
             cmd = [exe.resolve(), rig, args.role, 'take' if args.take else expression, pose]
             if args.take:
                 cmd.append(args.take)
             arg = key if args.take else reaction.get(key)
-            if args.garage_previous or args.street:
+            if args.garage_previous or args.street or args.shop:
                 arg = str(info['times'][key])
             if args.escape:
                 cmd[3] = 'escape'
@@ -180,6 +188,7 @@ if __name__ == '__main__':
     mode.add_argument('--previous', type=Path)
     mode.add_argument('--garage-previous', type=Path, help='Same garage line with the previous facial timing')
     mode.add_argument('--escape', action='store_true', help='Driver reactions during mission 58')
+    mode.add_argument('--shop', action='store_true', help='Free roam at the Kubena shop')
     mode.add_argument('--street', action='store_true', help='Two encounters in free roam after switching to Tsarev')
     mode.add_argument('--take', type=Path, help='hero.gait for the studio performance of On The Bet')
     mode.add_argument('--impact', type=Path, help='Impact.csv from the RoadFace test')

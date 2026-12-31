@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–60. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–61. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -16,10 +16,10 @@ cat <<'CPP'
 #include "FundTakes.h"
 #include "SuiteTakes.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -384,8 +384,18 @@ int main(int argc,char** argv)
     for (const auto& Part:PosadkaSuite::Sheet)
         if (Part.Silent) assert(!Expected.contains(Part.Id) && !Requests.contains(Part.Id));
 
+    Chapter=61;
+    for (int I=0;I<=int(PosadkaCylinder::Event::Bad);++I)
+    {
+        const auto Cue=PosadkaCylinder::Event(I);
+        M.CylinderSound(Cue);
+        Verify(PosadkaCylinder::Dialogue::Render(Cue,Read),M.CylinderNotice);
+    }
+    M.StopCylinderSound();
+    assert(!M.CylinderNotice.IsValid() && M.MasterRequests==BeforeYard);
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=60;++I)
+    for (int I=47;I<=61;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -402,7 +412,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9};
         assert(Count==Counts[I-47]);
     }
 }
