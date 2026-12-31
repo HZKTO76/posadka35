@@ -66,6 +66,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(set(takes.ALIASES["Victoria"]) & set(takes.ALIASES["Vika"]))
 
+    def test_advance_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Advance/lines52.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Victoria"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Vika", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_dry_run(self):
         self.call()
         os.environ.update(self.keys)

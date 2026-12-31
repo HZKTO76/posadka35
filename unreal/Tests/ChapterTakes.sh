@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
-# Прогон №47–51. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–52. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -10,14 +10,14 @@ src=Source/Posadka35
 # Берём устройство из ChapterAudio, вместо заглушек берём
 # реальные игровые загрузчики. Код проверок остальных глав не нужен.
 {
-sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaStudio::Dialogue$/,$d' Tests/ChapterAudio.cpp
+sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaChapterSpeech$/,$d' Tests/ChapterAudio.cpp
 cat <<'CPP'
 #include "TakesFiles.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio; do
+for part in Convoy OpenAir Contract Window Studio Advance; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -25,11 +25,13 @@ namespace Concert=PosadkaOpenAir::Dialogue;
 namespace Contract=PosadkaContract::Dialogue;
 namespace Window=PosadkaWindow::Dialogue;
 namespace Studio=PosadkaStudio::Dialogue;
+namespace Advance=PosadkaAdvance::Dialogue;
 
 static int Chapter;
 static std::map<std::string,int> Expected;
 static std::string Id(const Convoy::Line& L){return L.Key;}
 static std::string Id(const Studio::Line& L){return L.Part.Id;}
+static std::string Id(const Advance::Line& L){return L.Part.Id;}
 template<class Line> std::string Id(const Line& L){return L.Part.Key;}
 
 // Независимо от построенного игрой пути читаем ожидаемый файл с диска.
@@ -129,8 +131,55 @@ int main(int argc,char** argv)
         Verify(Studio::Render(S,nullptr,Read),M.StudioNotice);
     }
 
+    Chapter=52;
+    auto& A=M.Motel.Fund;
+    using Phase=PosadkaAdvance::Phase;
+    using Feed=PosadkaAdvance::Feed;
+    const auto Visit=[&](Phase P)
+    {
+        const int Before=M.MasterRequests;
+        A.Cut(P);
+        M.AdvanceSound();
+        const bool NeedsMaster=P==Phase::Live || P==Phase::Trial || (P==Phase::Inspect && A.Item==1);
+        assert(M.MasterRequests==Before+int(NeedsMaster));
+        Verify(Advance::Render(A,nullptr,Read),M.AdvanceNotice);
+    };
+    Visit(Phase::Idle);
+    for (int Prev:{1,2,3})
+    {
+        A.Solo=Prev==2;A.Sorry=Prev==3;
+        Visit(Phase::Entry);
+    }
+    for (int Item:{1,2})
+    {
+        A.Item=Item;
+        Visit(Phase::Bench);
+        Visit(Phase::Inspect);
+    }
+    Visit(Phase::Choose);
+    for (int Pick:{1,2})
+    {
+        A.Pick=Pick;
+        Visit(Phase::Answer);
+        Visit(Phase::Review);
+    }
+    A.Pick=3;
+    for (auto F:{Feed::Box,Feed::Van,Feed::Hall,Feed::Coin})
+    {
+        A.Source=F;
+        for (int Gain:{1,2,3})
+        {
+            A.Gain=Gain;
+            Visit(Phase::Tune);
+            Visit(Phase::Trial);
+        }
+        A.Gain=A.Need();
+        Visit(Phase::Live);
+        Visit(Phase::Review);
+    }
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=51;++I)
+    for (int I=47;I<=52;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -147,7 +196,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25};
+        constexpr int Counts[]={17,29,24,33,25,25};
         assert(Count==Counts[I-47]);
     }
 }

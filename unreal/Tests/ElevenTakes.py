@@ -2,6 +2,7 @@
 
 Из unreal/ запустите проверку без сети и без ключей
     python -B Tests/ElevenTakes.py --sheet lines.json --speaker Tsarev
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Advance/lines52.json --speaker Victoria
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG,

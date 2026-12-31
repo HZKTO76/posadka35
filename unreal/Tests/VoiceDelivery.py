@@ -16,7 +16,7 @@ BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
 VOICES = BASE / "Content/PosadkaStory/Voices"
 FIRST = ("47", "Keys", "46", "45", "44", "43", "42", "41")
-PARTS = (*FIRST, "48", "49", "50", "51")
+PARTS = (*FIRST, "48", "49", "50", "51", "52")
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
@@ -28,6 +28,7 @@ def schedule():
     sections["49"] = sheet(SHEETS.parent / "Contract/lines49.json")
     sections["50"] = sheet(SHEETS.parent / "Window/lines50.json")
     sections["51"] = sheet(SHEETS.parent / "Studio/lines51.json")
+    sections["52"] = sheet(SHEETS.parent / "Advance/lines52.json")
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")

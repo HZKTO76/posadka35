@@ -36,15 +36,19 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51")], [29, 24, 33, 25])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 380)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52")], [29, 24, 33, 25, 25])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 405)
+        self.assertEqual({role: sum(r["speaker"] == role for r in groups["52"])
+                          for role in ("Tsarev", "Utug", "Victoria")},
+                         {"Tsarev": 10, "Utug": 9, "Victoria": 6})
+        self.assertEqual({r["limit_ms"] for r in groups["52"]}, {2000})
         self.assertEqual(sum(r["speaker"] == "Victoria" for r in groups["51"]), 4)
         self.assertEqual(sum(r["speaker"] == "Vika" for r in groups["51"]), 2)
         self.assertEqual(sum(r["speaker"] == "Vika" for r in groups["50"]), 7)
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51"):
+        for part in ("48", "49", "50", "51", "52"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])
