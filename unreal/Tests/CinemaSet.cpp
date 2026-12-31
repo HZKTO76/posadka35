@@ -75,6 +75,47 @@ Point Convert(PosadkaFirst::Point P){return {P.X,P.Y,P.Z};}
 using Room=std::array<Mesh,X::Total>;
 
 
+// Сетка из Hand. На палец приходятся две стороны кисти, окружность
+// пальца и ноготь. У самой складки нормали расходятся от параллельных
+// до противоположных, но кромки не должны размыкаться.
+void Seams(const Mesh& M)
+{
+    constexpr int W=21,H=49,Patch=W*H,Stride=2*Patch+41*62+18*15;
+    int Pairs=0;
+    const auto Compare=[&](int A,int B)
+    {
+        const auto& U=M.Vertices.at(A);
+        const auto& V=M.Vertices.at(B);
+        double Gap=0.,Delta=0.;
+        for (int K=0;K<3;++K)
+        {
+            const double D=U.Position[K]-V.Position[K],N=U.Normal[K]-V.Normal[K];
+            Gap+=D*D;Delta+=N*N;
+        }
+        ++Pairs;
+        assert(Gap<1.e-6);
+        return std::sqrt(Delta);
+    };
+    for (int I=0;I<4;++I) for (int S=0;S<2;++S)
+    {
+        const int Start=Stride*I+Patch*S,Base=Stride*I+2*Patch;
+        for (int K=0;K<W;++K)
+            assert(Compare(Start+W*(H-1)+K,Base+(10+20*S+K)%40)<.001);
+        if (I==3) continue;
+        double Last=0.;
+        for (int J=0;J<H;++J)
+        {
+            const int Row=Start+J*W;
+            const double D=Compare(Row+(S ? 0:W-1),Row+Stride+(S ? W-1:0));
+            if (J<33) assert(D<.001);
+            assert(D>=Last-.001 && D<Last+.41);
+            Last=D;
+        }
+        assert(Last>1.999);
+    }
+    assert(Pairs==462);
+}
+
 // Зона хвата в системе координат конверта. Лицо, наклейка и банкноты
 // проверяются раздельно, включая одновременный контакт обоих участников.
 void Hands(const Room& M)
@@ -171,5 +212,6 @@ int main()
         assert(M[X::Decimal+I].Vertices.size()==Count+4);
     }
     Views(M);
+    for (auto Item:{X::Giver,X::Signer}) Seams(M[Item]);
     Hands(M);
 }

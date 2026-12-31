@@ -417,25 +417,62 @@ inline Mesh Hand(bool Mayor)
     const auto Coat=Mayor ? Deep:Velvet;
     Mesh M;
     const auto Joint=[](double V,double D){return std::exp(-D*D*V*V);};
+    const auto Smooth=[](double S)
+    {
+        const double K=std::clamp(S,0.,1.);
+        return K*K*(3.-2.*K);
+    };
     for (int I=0;I<4;++I)
     {
         constexpr double Span[]={39.,51.,58.,53.},Spread[]={-9.,-4.,3.,10.};
         const double Z=(I-1.5)*12.,Length=Span[I];
         const double Width=I==0 ? 4.92:I==2 ? 6.:5.64;
+        // На каждой стороне кисти четыре полосы от запястья до
+        // межпальцевой складки. Соседние полосы имеют общие границы
+        // вплоть до Y=-16, где они образуют четыре окружности.
+        for (double S:{-1.,1.})
+        {
+            Drapery(M,20,48,[&](double U,double V)
+            {
+                const double T=S<0. ? U:1.-U;
+                const double A=Pi*(T-.5),B=Pi*((I+T)*.25-.5);
+                const double H=std::cos(A),Y=50.-66.*V;
+                const double R=.63+.37*Smooth(V*1.56);
+                const double D=22.91*R*std::sin(B)+1.5*(1.-V);
+                const double F=Smooth((V-.68)/.32);
+                // Сухожилия и округлые костяшки. Дистальный край
+                // совпадает с началом пальца по позиции и нормали.
+                const double K=.68*std::cos(2.*Pi*(D/R/12.+.5))*Joint(V-.64,4.);
+                const double Bump=(.79*Joint(Y+6.8,.31)-.15*Joint(Y+11.,1.7))*H*H;
+                const double X=(8.74*R+K)*std::cos(B);
+                return Point{S*((1.-F)*X+F*6.*H+Bump),Y,(1.-F)*D+F*(Z+6.*std::sin(A))};
+            },[&](double U,double V)
+            {
+                const double H=std::sin(Pi*U),Y=50.-66.*V;
+                const double Lines=.18*Joint(Y+8.75+.5*H,1.1)+.21*Joint(Y+11.05-.31*H,1.18);
+                const double F=Smooth((V-.83)/.17);
+                return Shade(Skin,(1.-F)*(.86+.07*H-Lines*H)+F*(.82+.21*std::cos(U*2.*Pi)));
+            });
+        }
+        const double Root=7./Length;
         const auto Finger=[&](double U,double V)
         {
             const double A=-U*2.*Pi;
             const double R=Width*(.98-.29*V+.11*Joint(V-.44,14.)+.07*Joint(V-.73,16.)+
                 .13*Joint(V-.11,12.)+.06*Joint(V-.89,15.))*std::sqrt(1.-.994*std::pow(V,26.));
             const double Lift=11.2*PosadkaFace::Ramp(float(V),.28f,.95f)-1.69*Joint(V-.38,7.);
-            return Point{Lift+R*std::cos(A),-9.-V*Length,Z+R*std::sin(A)+Spread[I]*V*V};
+            const double K=Smooth((V-Root)/.146);
+            const double Radius=6.+K*(R-6.);
+            return Point{K*Lift+Radius*std::cos(A),-9.-V*Length,Z+Radius*std::sin(A)+K*Spread[I]*V*V};
         };
-        Drapery(M,32,53,Finger,[&](double U,double V)
+        const auto Along=[&](double T){return Root+(1.-Root)*T;};
+        Drapery(M,40,61,[&](double U,double T){return Finger(U,Along(T));},[&](double U,double T)
         {
+            const double V=Along(T);
             const double A=2.*Pi*U,D=.009*std::cos(A);
             const double Creases=.36*Joint(V-.448+D,88.)+.19*Joint(V-.494+D,104.)+
                 .32*Joint(V-.747+D,81.)+.18*Joint(V-.707+D,95.);
-            return Shade(Skin,.82+.12*V-.21*std::cos(2.*A)-Creases);
+            return Shade(Skin,.82+.12*T-.21*std::cos(2.*A)-Creases);
         });
         // Ногтевое ложе повторяет кривизну подушечки. Лунка и светлый торец.
         Drapery(M,17,14,[&](double U,double V)
@@ -449,13 +486,6 @@ inline Mesh Hand(bool Mayor)
             return Shade(Nail,V>.92 ? 1.52:V<.21 ? 1.16:.89+.11*std::sin(Pi*U));
         });
     }
-    Drapery(M,62,32,[&](double U,double V)
-    {
-        const double A=U*2.*Pi;
-        const double R=1.-.39*V+.093*std::sin(Pi*V),Z=22.91*R*std::sin(A)+1.5*V;
-        const double K=std::cos(2.*Pi*(Z/12.+.5)/(1.-.47*V));
-        return Point{(8.7*R+K*(1.-V))*std::cos(A),-14.+68.*V-3.81*K*Joint(V,5.),Z};
-    },[&](double U,double V){return Shade(Skin,.86+.076*std::sin(44.*U+V));});
     // Большой палец охватывает торец, огибая пачку с обратной стороны.
     Drapery(M,32,36,[&](double U,double V)
     {
@@ -471,7 +501,7 @@ inline Mesh Hand(bool Mayor)
     Yaw(M,Cuff,{0.,44.,0.},90.);
     Disk(M,{-18.33,51.,0.},2.71,1.26,Gold,10);
     Disk(M,{-19.58,51.,0.},1.81,.22,Lake,8);
-    for (int J=0;J<3;++J) Disk(M,{-23.,74.+10.*J,2.},3.39,1.72,Black,8);
+    for (int J=0;J<3;++J) Disk(M,{-23.4-.69*J,74.+10.*J,2.},3.39,1.72,Black,8);
     if (Mayor) Signet(M);
     else
         for (auto& V:M.Vertices) for (auto* P:{V.Position,V.Normal})
