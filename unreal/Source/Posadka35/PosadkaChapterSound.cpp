@@ -22,6 +22,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaWindowLines.h"
 #include "PosadkaContractLines.h"
 #include "PosadkaOpenAirLines.h"
 #include "PosadkaSpareSound.h"
@@ -293,6 +294,20 @@ void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
     PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
+}
+
+void APosadkaMode::WindowSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaWindow::Dialogue::Play(Motel.Window);
+    if (Track.empty()) {StopWindowSound();return;}
+    PlayChapterSignal(this,WindowNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopWindowSound()
+{
+    if (WindowNotice.IsValid()) WindowNotice->Stop();
+    WindowNotice=nullptr;
 }
 
 void APosadkaMode::ContractSound()

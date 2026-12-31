@@ -217,6 +217,12 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaWindow::Order WindowOrder;
+    bool bWindowMissing=false;
+    bool TickWindow(float Dt);
+    void WindowSound();
+    void StopWindowSound();
+    TWeakObjectPtr<UAudioComponent> WindowNotice;
     PosadkaContract::Order ContractOrder;
     bool bContractMissing=false;
     bool TickContract(float Dt);
