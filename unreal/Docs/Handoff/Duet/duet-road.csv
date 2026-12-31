@@ -1,0 +1,2 @@
+total_m,moving_s,building_gap_m,poses,contacts,parking_poses,exits,station_lane_m,first_pass_m,rear_radius_m,parallel_gap_m,min_parallel_gap_m,max_fl_mm,max_fr_mm,max_rl_mm,max_rr_mm
+1593.6328,215.2243,7.6244,6497,25988,45,90,4.69999,3.76167,4.2,0.21482,0.12405,32.12,32.12,32.12,32.12
