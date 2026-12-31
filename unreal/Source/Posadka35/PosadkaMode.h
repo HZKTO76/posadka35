@@ -54,6 +54,7 @@
 #include "PosadkaFairSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
+#include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaDeliveryRun.h"
 #include "PosadkaStarletSound.h"
@@ -215,8 +216,14 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaSiding::Order SidingOrder;
+    PosadkaSiding::Take Siding;
     PosadkaSpare::Order SpareOrder;
     bool bSpareMissing=false;
+    bool TickSiding(float Dt);
+    void SidingSound(PosadkaSiding::Event Cue);
+    void StopSidingSound();
+    TWeakObjectPtr<UAudioComponent> SidingNotice;
     bool TickSpare(float Dt);
     void SpareSound(PosadkaSpare::Event Cue,bool Jammed);
     void StopSpareSound();

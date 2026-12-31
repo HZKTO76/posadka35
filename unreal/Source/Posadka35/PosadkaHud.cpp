@@ -481,6 +481,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==46) SidingDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==45) SpareDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==44) LatchDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==43) WallDirection(*Mode,Top,W,H);
@@ -724,7 +725,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=45) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=46) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -747,6 +748,11 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         {
             const auto P=Mode.Fair.Target();
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
+        }
+        else if (N==46)
+        {
+            const auto P=PosadkaSiding::Road::Stop;
+            Stop({P.X,P.Y,0.},TEXT("Дюша у переезда"),false);
         }
         else if (N>=43 && N<=45)
         {

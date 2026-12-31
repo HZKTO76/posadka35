@@ -17,6 +17,8 @@
 #include "PosadkaSmoke.h"
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
+#include "PosadkaSidingSound.h"
+#include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
 #include "PosadkaDeliveryRun.h"
 #include "CheckoutReview.h"
@@ -62,8 +64,14 @@ bool IsValid(const Vehicle* V){return V!=nullptr;}
 struct APosadkaMode
 {
     PosadkaBill::Take BillRun;
+    PosadkaSiding::Order SidingOrder;
+    PosadkaSiding::Take Siding;
     PosadkaSpare::Order SpareOrder;
     bool bSpareMissing=false;
+    bool TickSiding(float Dt);
+    std::vector<PosadkaSiding::Event> SidingCues;
+    void SidingSound(PosadkaSiding::Event Cue){SidingCues.push_back(Cue);}
+    void StopSidingSound(){SidingCues.clear();}
     bool TickSpare(float Dt);
     std::vector<PosadkaSpare::Event> SpareCues;
     void SpareSound(PosadkaSpare::Event Cue,bool Jam){SpareCues.push_back(Cue);Jammed=Jam;}
@@ -679,6 +687,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpotMode.inl"
 #include "WarmMode.inl"
 #include "DuetMode.inl"
+#include "SidingMode.inl"
 #include "SpareMode.inl"
 #include "LatchMode.inl"
 #include "WallMode.inl"
@@ -757,6 +766,7 @@ void Disk()
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--spare") {SpareRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch") {LatchRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--wall") {WallRuns(argv[1]);return 0;}
@@ -796,6 +806,7 @@ int main(int argc,char** argv)
     AppraisalRuns(Root);
     ProofRuns(Root);
     DuetRuns(Root);
+    SidingRuns(Root);
     SpareRuns(Root);
     LatchRuns(Root);
     WallRuns(Root);

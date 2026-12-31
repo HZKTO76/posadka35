@@ -40,7 +40,7 @@ bool ReadChapters(std::string& Out)
 void APosadkaMode::BeginChapters()
 {
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !SpareOrder.Load(ChapterDisk,Chapters.Book,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !SidingOrder.Load(ChapterDisk,Chapters.Book,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -64,7 +64,8 @@ void APosadkaMode::SaveChapters()
     const auto Act=DuetOrder.Save(Chapters.Book,ProofOrder.Save(Chapters.Book,Shop));
     const auto Workshop=WallOrder.Save(Chapters.Book,LetterOrder.Save(Chapters.Book,Act));
     const auto Yard=LatchOrder.Save(Chapters.Book,Workshop);
-    const auto State=SpareOrder.Save(Chapters.Book,Yard);
+    const auto Keys=SpareOrder.Save(Chapters.Book,Yard);
+    const auto State=SidingOrder.Save(Chapters.Book,Keys);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -102,6 +103,11 @@ double APosadkaMode::ChapterDistance() const
 bool APosadkaMode::TickChapters(float Dt)
 {
     const int Page=Chapters.Book.Page;
+    if (Siding.Active() || (Page==46 && !Chapters.Open))
+    {
+        if (TickSiding(Dt)) return true;
+        if (SidingOrder.Active()) return false;
+    }
     if (Motel.Change.Active() || (Page==45 && !Chapters.Open))
     {
         if (TickSpare(Dt)) return true;
@@ -368,6 +374,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==46 || Chapters.Book.Page==46) {SidingOrder={};StopSidingSound();}
         if (Before==45 || Chapters.Book.Page==45) {SpareOrder={};bSpareMissing=false;StopSpareSound();}
         if (Before==44 || Chapters.Book.Page==44) {LatchOrder={};bLatchMissing=false;StopLatchSound();}
         if (Before==43 || Chapters.Book.Page==43) {WallOrder={};bWallMissing=false;StopWallSound();}
