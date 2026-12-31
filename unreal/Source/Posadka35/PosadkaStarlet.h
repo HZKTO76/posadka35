@@ -8,6 +8,7 @@
 #include "PosadkaDuetRun.h"
 #include "PosadkaSpareRun.h"
 #include "PosadkaOpenAirRun.h"
+#include "PosadkaStudioRun.h"
 #include "PosadkaWindowRun.h"
 #include "PosadkaContractRun.h"
 #include "PosadkaLatchRun.h"
@@ -37,6 +38,7 @@ struct Command
 };
 struct Night
 {
+    PosadkaStudio::Take Studio;
     PosadkaWindow::Take Window;
     PosadkaContract::Take Contract;
     PosadkaOpenAir::Take Concert;
