@@ -58,6 +58,14 @@ class TestElevenTakes(unittest.TestCase):
             self.assertNotIn(secret, output.getvalue())
         self.assertEqual(result, expected, output.getvalue())
 
+    def test_vika_and_victoria_use_distinct_voices(self):
+        self.write([r for r in self.lines if r["speaker"] in ("Vika", "Victoria")])
+        os.environ.update(self.keys)
+        os.environ["ELEVENLABS_VOICE_VICTORIA"] = os.environ["ELEVENLABS_VOICE_VIKA"]
+        self.call("--generate", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(set(takes.ALIASES["Victoria"]) & set(takes.ALIASES["Vika"]))
+
     def test_dry_run(self):
         self.call()
         os.environ.update(self.keys)
@@ -145,7 +153,7 @@ class TestElevenTakes(unittest.TestCase):
     def test_check_without_synthesis(self):
         os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
         names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
-                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика"]
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория"]
         saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
                  for n, role in zip(names, takes.SPEAKERS, strict=True)]
         ignore = dict(name="Царев", category="premade", voice_id="premade001")

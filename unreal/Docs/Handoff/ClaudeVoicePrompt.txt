@@ -2,18 +2,18 @@
 
 Используй подключённый ElevenLabs и сохранённый голос Царёва. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-window-seat, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-both-tracks, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
-git fetch origin codex/ue56-window-seat
+git fetch origin codex/ue56-both-tracks
 brief=$(mktemp -d)
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-Прочти в распакованном unreal/Docs/Handoff/ файлы VoiceRecording.md, OpenAir/Voices.md, Contract/Voices.md и Window/Voices.md. Для каждой сцены запрашивай только недостающие ключи через --part НОМЕР --pending. Сначала закончи №47 и сразу отправь его, затем «Два ключа» (Keys), №46–41, №48, №49 и №50. Всего в листах 355 уникальных дублей. Пропусти уже принятые записи. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
+Прочти в распакованном unreal/Docs/Handoff/ файлы VoiceRecording.md, OpenAir/Voices.md, Contract/Voices.md, Window/Voices.md и Studio/Voices.md. Для каждой сцены запрашивай только недостающие ключи через --part НОМЕР --pending. Сначала закончи №47 и сразу отправь его, затем «Два ключа» (Keys), №46–41, №48, №49, №50 и №51. Всего в листах 380 уникальных дублей. Пропусти уже принятые записи. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
 
-В №48 три ответа Crowd запиши отдельно подходящими голосами зрителей. В №50 Вика ведёт дела Антона. У неё свой женский голос. Виктория из радиорубки появится отдельно. Телефонный эффект добавится в игре.
+В №48 три ответа Crowd запиши отдельно подходящими голосами зрителей. В №50 Вика ведёт дела Антона. У неё свой женский голос. В №51 Вика (Vika) выходит на связь по телефону, а Виктория (Victoria) работает в ДК. Это две разные роли. Не назначай им один голос. Эффекты телефона и монитора добавятся в игре.
 
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 
