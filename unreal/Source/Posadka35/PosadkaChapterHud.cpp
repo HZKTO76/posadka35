@@ -63,6 +63,9 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
         if (R.Page==72 && R.FlightStub)
             Row(FString::Printf(TEXT("Рейс %d. На талоне тот же номер. Можно крикнуть раньше."),350+int(R.Choice[67])),352,18,Cool);
+        if (R.Page==72 && R.RadioMark && !R.FlightStub)
+            Row(TEXT("Царёв узнал канал. Утюг может окликнуть Бпанчика раньше."),352,18,Cool);
+        if (R.Page==71) Row(TEXT("Для проверки связи закрой читку и за Царёва доедь до проходной «Сосен»."),352,18,Cool);
         if (R.Page==70) Row(TEXT("Для совместного эфира закрой читку и за Утюга вернись в гараж БПАН."),352,18,Cool);
         if (R.Page==69) Row(TEXT("Чтобы забрать Бпанчика, закрой читку и доедь до автобазы за Утюга."),352,18,Cool);
         if (R.Page==68) Row(TEXT("Чтобы услышать эфир, закрой читку и доедь до ДК за Царёва."),352,18,Cool);

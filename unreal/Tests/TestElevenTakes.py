@@ -142,6 +142,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_relay_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Relay/lines71.json"
+        self.call()
+        for role in ("Utug", "Tsarev", "Anton", "Bpanchik"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Roma", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_midnight_sheet(self):
         self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Midnight/lines70.json"
         self.call()
@@ -315,7 +324,7 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_pacing(self):
-        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m100_line"):
+        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m100_line"):
             row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
             self.write([row])
             self.assertEqual(takes.sheet(self.path), [row])
