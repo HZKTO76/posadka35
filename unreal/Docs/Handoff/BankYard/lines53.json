@@ -1,0 +1,15 @@
+[
+  {"key": "m53_bank", "speaker": "Tsarev", "text": "Утюг, вези к банку.", "limit_ms": 2400},
+  {"key": "m53_silence", "speaker": "Utug", "text": "Тихо без твоего саба.", "limit_ms": 2400},
+  {"key": "m53_father", "speaker": "Tsarev", "text": "Я верну отцовские ключи, брат.", "limit_ms": 2400},
+  {"key": "m53_rattle", "speaker": "Utug", "text": "Саб на месте, ключи звенят.", "limit_ms": 2400},
+  {"key": "m53_yard", "speaker": "Tsarev", "text": "Двор перекопали. В объезд?", "limit_ms": 2400},
+  {"key": "m53_raise", "speaker": "Utug", "text": "Подниму кузов, пройдём.", "limit_ms": 2400},
+  {"key": "m53_round", "speaker": "Utug", "text": "Ладно, давай в объезд.", "limit_ms": 2400},
+  {"key": "m53_low", "speaker": "Tsarev", "text": "Низко! Порог зацепишь.", "limit_ms": 2400},
+  {"key": "m53_slow", "speaker": "Tsarev", "text": "Тише, брат, тут ремонт.", "limit_ms": 2400},
+  {"key": "m53_rear", "speaker": "Tsarev", "text": "Всё, задние прошли.", "limit_ms": 2400},
+  {"key": "m53_school", "speaker": "Kasper", "text": "У банка школьный автобус!", "limit_ms": 2400},
+  {"key": "m53_quiet", "speaker": "Utug", "text": "А Каспер так и не набрал.", "limit_ms": 2400},
+  {"key": "m53_stop", "speaker": "Tsarev", "text": "Стой здесь, я осмотрюсь.", "limit_ms": 2400}
+]

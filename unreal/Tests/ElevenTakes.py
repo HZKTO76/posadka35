@@ -3,9 +3,10 @@
 Из unreal/ запустите проверку без сети и без ключей
     python -B Tests/ElevenTakes.py --sheet lines.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Advance/lines52.json --speaker Victoria
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/BankYard/lines53.json --speaker Kasper
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
-окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG,
+окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,
 ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA, ELEVENLABS_VOICE_VIKA и ELEVENLABS_VOICE_VICTORIA.
 Значение для роли — точный ID её готового голоса, без имени и без URL.
 Для проверки без синтеза используйте --check-voices [--speaker Tsarev].

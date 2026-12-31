@@ -1,0 +1,14 @@
+event,start_ms,end_ms,key,speaker
+Start,0,2400,m53_bank,Tsarev
+MissingSub,0,2400,m53_silence,Utug
+MissingKit,0,2400,m53_father,Tsarev
+Live,0,2400,m53_rattle,Utug
+Fork,0,2400,m53_yard,Tsarev
+Raise,0,2400,m53_raise,Utug
+Bypass,0,2400,m53_round,Utug
+TooLow,0,2400,m53_low,Tsarev
+Slow,0,2400,m53_slow,Tsarev
+Pass,0,2400,m53_rear,Tsarev
+Call,0,2400,m53_school,Kasper
+NoCall,0,2400,m53_quiet,Utug
+Arrive,0,2400,m53_stop,Tsarev
