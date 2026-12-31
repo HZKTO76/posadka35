@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№61 «Восемь цилиндров»](Docs/Handoff/Cylinder.md) · Сними три прохода с Утюгом и реши, на какой машине Царёв появится в клипе. [Карта и замеры двух машин](Docs/Handoff/Cylinder/Cylinder.jpg). В свободном городе появилась [новая встреча у «Кубены»](Docs/Handoff/References.md).
+
 [№60 «Два люкса»](Docs/Handoff/Suite.md) · Ночь после банка. За кого взять первую карту и что делать, если Царёву снова снится больница. [Два варианта рядом, 133 КБ](Docs/Handoff/Suite/Suite.jpg) · [Ролик из Blender, 49 с, 735 КБ](Docs/Handoff/Suite/Suite.mp4) с игровыми шумами и субтитрами.
 
 [№59 «Общак»](Docs/Handoff/Fund.md) · Как открыть клуб БПАН и что останется у друзей. [Сравнение](Docs/Handoff/Fund/Fund.jpg) и [сцена, 33 с](Docs/Handoff/Fund/Fund.mp4) из Blender по данным игры, с шумами и субтитрами. [Уличная встреча у ДК](Docs/Handoff/References.md) в свободном Харовске.
