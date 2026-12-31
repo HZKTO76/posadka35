@@ -20,6 +20,7 @@
 #include "CourtesyReview.h"
 #include "BusStopReview.h"
 #include "PosadkaAdvanceSet.h"
+#include "PosadkaSuiteSet.h"
 #include "PosadkaFundSet.h"
 #include "PosadkaStudioSet.h"
 #include "PosadkaWindowSet.h"
@@ -35,6 +36,7 @@
 #include "SpareReview.h"
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
+#include "SuiteReview.h"
 #include "FundReview.h"
 #include "StudioReview.h"
 #include "WindowReview.h"
@@ -397,6 +399,7 @@ struct APosadkaMode
     int CourtesyStops=0;
     int BusStopStops=0;
     int AdvanceStops=0;
+    int SuiteStops=0;
     int FundStops=0;
     int StudioStops=0;
     int WindowStops=0;
@@ -406,6 +409,7 @@ struct APosadkaMode
     void StopCourtesySound(){++CourtesyStops;}
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
+    void StopSuiteSound(){++SuiteStops;}
     void StopFundSound(){++FundStops;}
     void StopStudioSound(){++StudioStops;}
     void StopWindowSound(){++WindowStops;}
@@ -498,8 +502,8 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
-    if (N.Lobby() && N.Number!=30) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
+    if (N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
         assert(Actor->HasRole(Role) && Actor->Visible==Visible);
@@ -509,6 +513,7 @@ static unsigned long long Verify(APosadkaMode& M)
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),true);
     if (N.Number==57) {assert(View.Cut>=352 && View.Cut<=360);return 1ull<<(View.Cut-352);}
+    if (N.Number==60) {assert(View.Cut>=381 && View.Cut<=395);return 1ull<<(View.Cut-381);}
     if (N.Number==59) {assert(View.Cut>=361 && View.Cut<=371);return 1ull<<(View.Cut-361);}
     if (N.Number==56) {assert(View.Cut>=340 && View.Cut<=351);return 1ull<<(View.Cut-340);}
     if (N.Number==55) {assert(View.Cut>=329 && View.Cut<=339);return 1ull<<(View.Cut-329);}
@@ -640,6 +645,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "CourtesyWorld.inl"
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
+#include "SuiteWorld.inl"
 #include "FundWorld.inl"
 #include "StudioWorld.inl"
 #include "WindowWorld.inl"
@@ -661,6 +667,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--courtesy") return CourtesyCases();
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
+    if (argc==2 && std::string_view(argv[1])=="--suite") return SuiteCases();
     if (argc==2 && std::string_view(argv[1])=="--fund") return FundCases();
     if (argc==2 && std::string_view(argv[1])=="--studio") return StudioCases();
     if (argc==2 && std::string_view(argv[1])=="--window") return WindowCases();

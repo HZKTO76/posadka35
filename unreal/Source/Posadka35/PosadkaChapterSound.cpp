@@ -28,6 +28,7 @@
 #include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
 #include "PosadkaEscapeLines.h"
+#include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
 #include "PosadkaBankYardLines.h"
@@ -319,6 +320,20 @@ void APosadkaMode::FundHorn(int Reply)
     FundNotice=SmokeEmitter(this,Wave,FVector(Site.X*100.,Site.Y*100.,85.),true);
     FundNotice->Play();
     FundNotice->StopDelayed(float(Pcm.size())/48000.f+.08f);
+}
+
+void APosadkaMode::SuiteSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaSuite::Dialogue::Play(Motel.Suite);
+    if (Track.empty()) {StopSuiteSound();return;}
+    PlayChapterSignal(this,SuiteNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopSuiteSound()
+{
+    if (SuiteNotice.IsValid()) SuiteNotice->Stop();
+    SuiteNotice=nullptr;
 }
 
 void APosadkaMode::FundSound()

@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    bool SuiteKnock=false; // №60. Утюг ответил Царёву двумя ударами.
     bool DawnEcho=false; // №28. Друг ответил двумя долями у кровати.
     unsigned StepsLate=0; // №29. Задержанные шаги на плёнке для кабаре.
     unsigned char ExchangeYard=0; // №58. Только фактическая передача руля во дворе.
@@ -129,6 +130,7 @@ struct Reading
         int Balance=Extra(29) ? (First(91) ? 2:1):0;
         // Старый ответ 1 не меняет дружбу. Публичное обвинение остаётся в памяти.
         if (Choice[50]==2 && !Extra(51)) --Balance;
+        if (SuiteKnock && Choice[60]) ++Balance;
         for (int N:{4,12,22,24,45,49,66,76,90,91})
             if (Choice[N]) Balance+=Choice[N]==2 ? -1:1;
         return Balance;
@@ -608,7 +610,11 @@ struct Reading
             if (ExchangeYard==1) return "Рома протянул Царёву ключи. «Утюг в том дворе нас выручил. Теперь решай, куда деньги».";
             if (ExchangeYard==2) return "«Пока вы петляли, я успел хозяину позвонить. Клуб ещё продаётся», — говорит Рома.";
             return "";
-        case 61: return First(60) ? "Ночью Утюг слышал, как Царёв во сне просил бросить его.":"С разных этажей друзья переписывались до утра.";
+        case 61:
+            if (SuiteKnock) return First(60) ?
+                "Два удара вместо будильника. Царёв ставит телефон на капот. «Теперь твоя очередь, Утюг. Дай вступление».":
+                "В чате осталось «Тук. Тук.». Утюг повторяет ритм на крыше Читырки. Царёв успевает включить запись.";
+            return First(60) ? "Ночью Утюг слышал, как Царёв во сне просил бросить его.":"С разных этажей друзья переписывались до утра.";
         case 62: return First(61) ? "В клипе весь двор. Бпанчик смотрит прямо в камеру.":"Прокат стоил 100 тысяч. Во дворе Царёва не узнали.";
         case 63: return First(62) ? "Царёв знает, кто оплатил зал.":"Царёв ищет лица друзей в выкупленном партере.";
         case 66: return First(65) ? "Рома сохранил голос Гоши.":"У Царёва осталась единственная копия голоса.";
@@ -668,6 +674,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=60) SuiteKnock=false;
         if (Page<=58) ExchangeYard=0;
         if (Page<=56) ExitedFirst=0;
         if (Page<=49) Waiver=false;
@@ -719,7 +726,8 @@ struct Reading
             const int Base=I==40 && MaskedVoices ? 'A'-1:I==41 && JointCall ? 'D'-1:
                 I==45 && CoinTake ? 'H'-1:I==48 && BothNamed ? 'K'-1:I==49 && Waiver ? 'M'-1:
                 I==56 && ExitedFirst==1 ? 'P'-1:I==56 && ExitedFirst==2 ? 'R'-1:
-                I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:'0';
+                I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
+                I==60 && SuiteKnock ? 'V'-1:'0';
             S+=I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -774,8 +782,11 @@ struct Reading
             // P/Q и R/S сохраняют очередь и исход захвата в одном байте №56.
             const bool Passage=R.Page==56 && Ch>='P' && Ch<='S';
             const bool Yard=R.Page==58 && (Ch=='T' || Ch=='U');
-            const int Pick=Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // V/W — те же комнаты, что 1/2, с дополнительным ответом напарника.
+            const bool Knock=R.Page==60 && (Ch=='V' || Ch=='W');
+            const int Pick=Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Knock) R.SuiteKnock=true;
             if (Yard) R.ExchangeYard=Ch=='T' ? 1:2;
             if (Passage) R.ExitedFirst=Ch<'R' ? 1:2;
             if (Seal) R.Waiver=true;

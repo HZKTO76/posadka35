@@ -14,6 +14,7 @@
 #include "PosadkaEightRun.h"
 #include "PosadkaAdvanceRun.h"
 #include "PosadkaFundRun.h"
+#include "PosadkaSuiteRun.h"
 #include "PosadkaStudioRun.h"
 #include "PosadkaWindowRun.h"
 #include "PosadkaContractRun.h"
@@ -50,6 +51,7 @@ struct Night
     PosadkaEight::Take Eight;
     PosadkaAdvance::Take Fund;
     PosadkaFund::Take Pool;
+    PosadkaSuite::Take Suite;
     PosadkaStudio::Take Studio;
     PosadkaWindow::Take Window;
     PosadkaContract::Take Contract;
@@ -74,7 +76,7 @@ struct Night
     bool Hurt=false,Duet=false,Loud=false,Voice=false,Helped=false,Carry=false;
     double T=0.,Held=0.,Clock=0.,Spare=0.;
     bool Active() const {return Now!=Step::Closed;}
-    bool Lobby() const {return Now>=Step::Desk && Now<=Step::Key;}
+    bool Lobby() const {return Number==60 ? !Suite.InRoom():Now>=Step::Desk && Now<=Step::Key;}
     bool Dialogue() const {return Now==Step::Bed || Now==Step::Guard || Now==Step::Word;}
     float PanelHeight(bool Warning) const {return (Dialogue() ? 101.f:177.f)+(Warning ? 28.f:0.f);}
     float PanelTop(float Height,bool Warning) const {return Height-PanelHeight(Warning)-22.f;}
