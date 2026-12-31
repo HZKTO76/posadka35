@@ -1,0 +1,9 @@
+[
+  {"key": "start", "speaker": "Dyusha", "text": "Он как раз выезжает. Держись сзади, не свети фарами в спину.", "limit_ms": 3700},
+  {"key": "swap", "speaker": "Tsarev", "text": "Едем ровно. Улыбаемся.", "limit_ms": 2550},
+  {"key": "breakdown", "speaker": "Tsarev", "text": "Стоим. Хорошо стоим.", "limit_ms": 2250},
+  {"key": "rescue", "speaker": "Utug", "text": "Так. Никому ни слова. Иди сюда.", "limit_ms": 3400},
+  {"key": "solo", "speaker": "Tsarev", "text": "Греем резину, греем район.", "limit_ms": 2350},
+  {"key": "crew", "speaker": "Tsarev", "text": "Вот это я понимаю.", "limit_ms": 1750},
+  {"key": "finish", "speaker": "Tsarev", "text": "Готов.", "limit_ms": 940}
+]
