@@ -1,0 +1,3 @@
+route,total_m,moving_s,building_gap_m,rear_radius_m,poses,contacts,asphalt,gravel,soil,crossings,max_fl_mm,max_fr_mm,max_rl_mm,max_rr_mm
+Direct,643.9375,82.1655,7.6244,5.5,2661,10644,10569,0,75,0,14.33,17.73,12.8,16.44
+Station,2215.688,287.8377,3.0304,4.2,8967,35868,35353,440,75,2,41.88,32.12,43.59,32.12
