@@ -59,8 +59,17 @@ struct FVector2D
     double Size() const {return std::hypot(X,Y,Z);}
     static double Distance(FVector2D A,FVector2D B){return std::hypot(A.X-B.X,A.Y-B.Y);}
 };
+struct Seat
+{
+    bool Ready=true,Partner=false;
+    bool HasRole(bool Friend) const {return Partner==Friend;}
+    bool SetPartner(bool Friend){if (!Ready) return false;Partner=Friend;return true;}
+};
+bool IsValid(const Seat* V){return V!=nullptr;}
 struct Vehicle
 {
+    Seat DriverSeat;
+    Seat* Pilot=&DriverSeat;
     bool Overturned=false;
     bool bGrounded=true,ContactPatch[4]={true,true,true,true};
     struct {double Height=170.;double Clearance() const{return Height;}} Ride;
@@ -95,26 +104,32 @@ struct APosadkaMode
     void BankYardSound(PosadkaBankYard::Event E){YardRadio.push_back(E);}
     void StopBankYardSound(){YardRadio.clear();}
     bool TickBankYard(float);
+    PosadkaCourtesy::Order CourtesyOrder;
     PosadkaBusStop::Order BusStopOrder;
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
+    bool bCourtesyMissing=false;
     bool bBusStopMissing=false;
     bool bAdvanceMissing=false;
     bool bStudioMissing=false;
     bool bWindowMissing=false;
+    bool TickCourtesy(float);
     bool TickBusStop(float);
     bool TickAdvance(float);
     bool TickStudio(float);
     bool TickWindow(float);
+    std::vector<PosadkaCourtesy::Phase> CourtesyCues;
     std::vector<PosadkaBusStop::Phase> BusStopCues;
     std::vector<PosadkaAdvance::Phase> AdvanceCues;
     std::vector<PosadkaStudio::Phase> StudioCues;
     std::vector<PosadkaWindow::Phase> WindowCues;
+    void CourtesySound(){CourtesyCues.push_back(Motel.Courtesy.Now);}
     void BusStopSound(){BusStopCues.push_back(Motel.BusStop.Now);}
     void AdvanceSound(){AdvanceCues.push_back(Motel.Fund.Now);}
     void StudioSound(){StudioCues.push_back(Motel.Studio.Now);}
     void WindowSound(){WindowCues.push_back(Motel.Window.Now);}
+    void StopCourtesySound(){CourtesyCues.clear();}
     void StopBusStopSound(){BusStopCues.clear();}
     void StopAdvanceSound(){AdvanceCues.clear();}
     void StopStudioSound(){StudioCues.clear();}
@@ -274,7 +289,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -393,6 +408,8 @@ struct APosadkaMode
     {
         EKeys Key=EKeys::None;
         Vehicle* Pawn=nullptr;
+        bool Authority=true;
+        bool HasAuthority() const {return Authority;}
         bool WasInputKeyJustPressed(EKeys K) const {return Key==K;}
         bool HoldingE=false,WestGas=false;
         bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE) || (K==EKeys::W && WestGas);}
@@ -757,6 +774,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpareMode.inl"
 #include "OpenAirMode.inl"
 #include "AdvanceMode.inl"
+#include "CourtesyMode.inl"
 #include "BusStopMode.inl"
 #include "BankYardMode.inl"
 #include "StudioMode.inl"
@@ -841,6 +859,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--courtesy") {CourtesyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--busstop") {BusStopRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bankyard") {BankYardRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance") {AdvanceRuns(argv[1]);return 0;}
@@ -892,6 +911,7 @@ int main(int argc,char** argv)
     SpareRuns(Root);
     OpenAirRuns(Root);
     AdvanceRuns(Root);
+    CourtesyRuns(Root);
     BusStopRuns(Root);
     BankYardRuns(Root);
     StudioRuns(Root);
