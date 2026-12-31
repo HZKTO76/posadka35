@@ -39,6 +39,7 @@
 #include "PosadkaStory.h"
 #include "PosadkaCylinderLines.h"
 #include "PosadkaEscapeLines.h"
+#include "PosadkaTourLines.h"
 #include "PosadkaSuiteLines.h"
 #include "PosadkaFundLines.h"
 #include "PosadkaFundHorn.h"
@@ -176,6 +177,7 @@ struct APosadkaMode
         PosadkaCourtesy::Take Courtesy;
         PosadkaBusStop::Take BusStop;
         PosadkaAdvance::Take Fund;
+        PosadkaTour::Take Tour;
         PosadkaSuite::Take Suite;
         PosadkaFund::Take Pool;
         PosadkaStudio::Take Studio;
@@ -184,8 +186,11 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     void CylinderSound(PosadkaCylinder::Event);
     void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> TourNotice;
     TWeakObjectPtr<UAudioComponent> SuiteNotice;
+    void TourSound();
     void SuiteSound();
+    void StopTourSound();
     void StopSuiteSound();
     TWeakObjectPtr<UAudioComponent> FundNotice;
     void FundHorn(int);
@@ -367,6 +372,10 @@ namespace PosadkaCylinder::Dialogue
 std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
 }
 namespace PosadkaSuite::Dialogue
+{
+std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
+}
+namespace PosadkaTour::Dialogue
 {
 std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
 }
@@ -1469,6 +1478,28 @@ int main()
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
         assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
+    {
+        using P=PosadkaTour::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Tour;
+        V.Cut(P::Entry);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.TourSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.TourSound();UGameplayStatics::Paused=false;
+        assert(!Run.TourNotice.IsValid() && Device.Starts==Starts);
+        int Heard=0;
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.TourSound();
+            const bool Has=V.Audible() || V.Now==P::Stamp;
+            assert(Run.TourNotice.IsValid()==Has);
+            if (!Has) continue;
+            ++Heard;
+            assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaTour::Foley::Sound(V));
+        }
+        Run.StopTourSound();Run.StopTourSound();
+        assert(Device.Starts==Starts+Heard && !Run.MasterRequests && !Device.Playing && !Run.TourNotice.IsValid());
     }
     {
         using P=PosadkaSuite::Phase;
