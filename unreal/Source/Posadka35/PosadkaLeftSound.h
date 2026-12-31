@@ -28,7 +28,7 @@ using Airwaves::Rustle;
 // Контакт щёлкает на выходе из паза, трение зависит от скорости движка.
 inline void Slide(Pcm& Out,int Start,int Length)
 {
-    Place(Out,Start,Length,-.61,[=,Dust=Air{},Motor=Air{}](int I) mutable
+    PosadkaCafe::WindowSound::Place(Out,Start,Length,-.61,[=,Dust=Air{},Motor=Air{}](int I) mutable
     {
         const double T=double(I)/(Length*Ms),V=4.*T*(1.-T);
         const double Slip=Dust.Band(Noise(I+Start*29),.14,.63);
@@ -53,7 +53,7 @@ inline void StreamBed(Pcm& Out,Voice Who)
     if (Who==Voice::Bpanchik) Rustle(Out,997,622,-.88,.49);
     if (Who==Voice::Utug)
     {
-        Place(Out,151,692,-.83,[Valve=Air{}](int N) mutable
+        PosadkaCafe::WindowSound::Place(Out,151,692,-.83,[Valve=Air{}](int N) mutable
         {
             const double Flow=Soft(N,17*Ms)*Soft(692*Ms-N,620*Ms);
             return 3300.*Flow*Valve.Band(Noise(741+N),.082,.7);
@@ -87,7 +87,7 @@ inline void Send(Pcm& Out,bool Bell)
     if (Bell)
     {
         static const PosadkaEncore::Detail::Sounds Bank;
-        Place(Out,2*BeatMs+FirstKnock,410,-.92,[](int I){return Bank.Bell[I];});
+        PosadkaCafe::WindowSound::Place(Out,2*BeatMs+FirstKnock,410,-.92,[](int I){return Bank.Bell[I];});
     }
     else for (int Delay:{FirstKnock,SecondKnock})
     {
@@ -110,7 +110,7 @@ inline void RoofHit(Pcm& Out,int At,double Gain)
         Strike(M,11*Ms,2187.,.016,1310.);
         return M;
     }();
-    Place(Out,At,327,-.68,[=,Ceiling=Air{}](int I) mutable
+    PosadkaCafe::WindowSound::Place(Out,At,327,-.68,[=,Ceiling=Air{}](int I) mutable
     {
         const double Hit=Soft(7*Ms-I,7*Ms)*Noise(At+I)*2875.;
         return Gain*Ceiling.Band(Hit+SheetMode[I],.006,.59);

@@ -48,6 +48,7 @@ struct Reading
     int Page=0;
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
+    int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
     bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
     int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
     bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
@@ -322,6 +323,11 @@ struct Reading
                             "Открыть клуб для сходки","Закончить показ раньше"};
         case 71: return {"Спросить Антона о рейсе","Дать Утюгу закончить проверку связи"};
         case 72: return {"Механик успел уйти","Гул мотора заглушил оклик"};
+        case 73:
+            if (!First(70) && ShowNotice)
+                return {"Вернуться с Утюгом за зрителями",ShowNotice==1 ?
+                    "Вызвать колонну БПАН в эфире":"Переслать сбор в чат водителей"};
+            return {};
         case 74: return {"Сгруппировался","Повредил плечо"};
         case 76: return {"Отдать запись семье","Включить без разрешения",
             Choice[71]==2 && First(72) ? "Вместе с семьёй собрать трек из пробного дубля":nullptr};
@@ -676,7 +682,18 @@ struct Reading
                 "В микрофоне Утюга слышна толпа. Царёв убавляет бит до нуля. «Что ты затеял, брат?»";
         case 72: return First(71) ? "Антон выключил передатчик. «Ему решать, Царёв. Сам его спроси».":
             "Бпанчик на пробе прочёл куплет про первую машину. Утюг оставил запись на его телефоне.";
-        case 73: return First(70) ? "Зрители в городе. У ангара осталась только команда.":"На стоянке остались зрители. Утюг возвращается за ними.";
+        case 73:
+            if (First(70)) return ShowNotice ?
+                "Первый ряд в городе. С плеч отца девочка видит, как над «Соснами» встаёт дым.":
+                "Зрители в городе. У ангара осталась только команда.";
+            return ShowNotice==1 ? "На стоянке остались люди. Отцу с дочкой не выехать. В эфире ещё ждут команды Царёва.":
+                ShowNotice==2 ? "На стоянке давка. В ответ на голосовое отец прислал точку. Утюг бежит к ним.":
+                "На стоянке остались зрители. Утюг возвращается за ними.";
+        case 74:
+            if (Choice[73]==2)
+                return "Колонна вывела зрителей. Утюг раньше добрался до ремней. Можно сгруппироваться раньше.";
+            return First(70) ? "Утюг ищет глазами Царёва. Слышно, как под ногами ходит пол.":
+                "Утюг вернулся за зрителями. В кабине у него считаные секунды.";
         case 75: return First(72) ? "Спасённый механик помогает грузить раненых.":"Царёв тянет лодку один.";
         case 76: return First(74) ? "Утюг сам снимает наушники.":"Царёв помогает другу снять куртку с повреждённого плеча.";
         case 77: return Extra(76) ? "В конце трека отец Бпанчика называет номер первой машины сына.":
@@ -724,6 +741,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=70) ShowNotice=0;
         if (Page<=69) FlightStub=false;
         if (Page<=64) CinemaCopy=0;
         if (Page<=63) SharedMic=false;
@@ -784,7 +802,8 @@ struct Reading
                 I==58 && ExchangeYard==1 ? 'T'-1:I==58 && ExchangeYard==2 ? 'U'-1:
                 I==60 && SuiteKnock ? 'V'-1:I==61 && FullReel ? 'X'-1:
                 I==62 && TicketStub ? 'a'-1:I==63 && SharedMic ? 'd'-1:
-                I==69 && FlightStub ? 'j'-1:'0';
+                I==69 && FlightStub ? 'j'-1:
+                I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -850,9 +869,12 @@ struct Reading
             const bool Film=R.Page==64 && Ch>='g' && Ch<='i';
             // j/k занимают один прежний байт выбора №69, цифры остаются без копии.
             const bool Flight=R.Page==69 && (Ch=='j' || Ch=='k');
-            const int Pick=Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // l/m и n/o не удлиняют старый слот, 1/2 без канала остаются валидными.
+            const bool Notice=R.Page==70 && Ch>='l' && Ch<='o';
+            const int Pick=Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
             if (Flight) R.FlightStub=true;
+            if (Notice) R.ShowNotice=Ch<'n' ? 1:2;
             if (Film) R.CinemaCopy=Ch-'f';
             if (Mic) R.SharedMic=true;
             if (Stub) R.TicketStub=true;
@@ -888,7 +910,11 @@ struct Rehearsal
     double Tape=-1.;
     bool Running() const { return Elapsed>=0.; }
     // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.
-    double CueStart() const {return Book.Page==72 && Book.FlightStub ? .35:.65;}
+    double CueStart() const
+    {
+        if (Book.Page==72 && Book.FlightStub) return .35;
+        return Book.Page==74 && Book.Choice[73]==2 ? .45:.65;
+    }
     bool Window() const { return Elapsed>=CueStart()-1.e-6 && Elapsed<1.45-1.e-6; }
     void Close() { Open=false; Elapsed=-1.; }
     bool Step(double Dt,bool Safe,bool Toggle,bool Undo,bool Enter,bool Hit,int Pick,bool AtSpot,bool RightHero)

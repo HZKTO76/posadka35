@@ -1,8 +1,10 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-[№41–63 · непрерывный маршрут](Docs/Handoff/VoiceCheck.md#непрерывный-маршрут-4163) · `codex/ue56-voice-trip` поверх #256. На C++ пройдены 23 миссии подряд с одним журналом при 30/60/120 Гц. [Телеметрия](Docs/Handoff/VoiceCheck/voice-trip.csv) и отдельный профиль для проверки на Windows. Прохождение клиента и прослушивание в UE открыты. Следующий сюжетный этап — №70 «Заявки до полуночи».
+**[№70 · Заявки до полуночи](Docs/Handoff/Midnight.md)** · `codex/ue56-midnight` поверх #257. Утюг ведёт Читырку из «Сосен», Царёв решает, куда пригласить зрителей. Эфир и запись возвращаются в №73–74. [Кадры Blender](Docs/Handoff/Midnight/Midnight.jpg) и [3,9 с со звуками из C++](Docs/Handoff/Midnight/Button.mp4) вне UE. [Клоду](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 194 ключа №64–70. Закрытые 653 PCM совпадают с 946baabe. Следом поставить №71 «Слишком громко». Открыты Win64, прослушивание и замеры на RX 6600.
 
-**[№69 · Без посадочного](Docs/Handoff/Airlift.md)** · `codex/ue56-airlift` поверх #255. Утюг забирает Бпанчика с автобазы, узнаёт про деньги в самолёте и решает, довериться ли ему. [Кадры Blender](Docs/Handoff/Airlift/Airlift.jpg) и [проверки решений](Docs/Handoff/Airlift/airlift-paths.csv) вне UE. Для [Клода](Docs/Handoff/ClaudeVoicePrompt.txt) осталось 160 ключей №64–69. Следом поставить №70 «Заявки до полуночи» в гараже за обоих друзей. Открыты непрерывный проход №41–69 на Win64, прослушивание, проверка парковок с трафиком и замеры на RX 6600.
+[№41–63 · непрерывный маршрут](Docs/Handoff/VoiceCheck.md#непрерывный-маршрут-4163) · `codex/ue56-voice-trip` поверх #256. На C++ пройдены 23 миссии подряд с одним журналом при 30/60/120 Гц. [Телеметрия](Docs/Handoff/VoiceCheck/voice-trip.csv) и отдельный профиль для проверки на Windows. Прохождение клиента и прослушивание в UE открыты.
+
+**[№69 · Без посадочного](Docs/Handoff/Airlift.md)** · `codex/ue56-airlift` поверх #255. Утюг забирает Бпанчика с автобазы, узнаёт про деньги в самолёте и решает, довериться ли ему. [Кадры Blender](Docs/Handoff/Airlift/Airlift.jpg) и [проверки решений](Docs/Handoff/Airlift/airlift-paths.csv) вне UE.
 
 **[№68 · Левый канал](Docs/Handoff/Left.md)** · `codex/ue56-left` поверх #254. За Царёва в студии ДК узнать Утюга на слух или по титрам и договориться о сигнале. [Кадры Blender](Docs/Handoff/Left/Left.jpg) и [три частоты](Docs/Handoff/Left/left-paths.csv) вне UE.
 

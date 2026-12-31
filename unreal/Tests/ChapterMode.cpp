@@ -119,22 +119,27 @@ struct APosadkaMode
     PosadkaCylinder::Run CylinderRun;
     PosadkaHeir::Approach HeirBump;
     PosadkaMeet::Order MeetOrder;
+    PosadkaMidnight::Order MidnightOrder;
     PosadkaAirlift::Order AirliftOrder;
     PosadkaLeft::Order LeftOrder;
     PosadkaScore::Order ScoreOrder;
     bool bMeetMissing=false;
+    bool bMidnightMissing=false;
     bool bAirliftMissing=false;
     bool bLeftMissing=false;
     bool bScoreMissing=false;
     bool TickMeet(float Dt);
+    bool TickMidnight(float Dt);
     bool TickAirlift(float Dt);
     bool TickLeft(float Dt);
     bool TickScore(float Dt);
     std::vector<PosadkaMeet::Phase> MeetCues;
+    std::vector<PosadkaMidnight::Phase> MidnightCues;
     std::vector<PosadkaAirlift::Phase> AirliftCues;
     std::vector<PosadkaLeft::Phase> LeftCues;
     std::vector<PosadkaScore::Phase> ScoreCues;
     void MeetSound(){MeetCues.push_back(Motel.Meet.Now);}
+    void MidnightSound(){MidnightCues.push_back(Motel.Midnight.Now);}
     void AirliftSound(){AirliftCues.push_back(Motel.Airlift.Now);}
     void LeftSound(){LeftCues.push_back(Motel.Left.Now);}
     void ScoreSound(){ScoreCues.push_back(Motel.Score.Now);}
@@ -144,6 +149,7 @@ struct APosadkaMode
     std::vector<PosadkaHeir::Phase> HeirCues;
     void HeirSound(){HeirCues.push_back(Motel.Heir.Now);}
     void StopMeetSound(){MeetCues.clear();}
+    void StopMidnightSound(){MidnightCues.clear();}
     void StopAirliftSound(){AirliftCues.clear();}
     void StopLeftSound(){LeftCues.clear();}
     void StopScoreSound(){ScoreCues.clear();}
@@ -395,7 +401,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -909,6 +915,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "MeetMode.inl"
 #include "LeftMode.inl"
 #include "AirliftMode.inl"
+#include "MidnightMode.inl"
 #include "VoiceTrip.inl"
 #include "ScoreMode.inl"
 #include "SoloMode.inl"
@@ -1011,6 +1018,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--cylinder") {CylinderRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--meet") {MeetRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--left") {LeftRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--midnight") {MidnightRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airlift") {AirliftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--score") {ScoreRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--heir") {HeirRuns(argv[1]);return 0;}
@@ -1077,6 +1085,7 @@ int main(int argc,char** argv)
     MeetRuns(Root);
     LeftRuns(Root);
     AirliftRuns(Root);
+    MidnightRuns(Root);
     ScoreRuns(Root);
     SoloRuns(Root);
     SuiteRuns(Root);

@@ -17,6 +17,7 @@ case ${2:-Dawn} in
     BankYard) mission=BankYard; report=bankyard ;;
     Cylinder) mission=Cylinder; report=cylinder ;;
     Meet) mission=Meet; report=meet ;;
+    Midnight) mission=Midnight; report=midnight ;;
     Airlift) mission=Airlift; report=airlift ;;
     Left) mission=Left; report=left ;;
     Score) mission=Score; report=score ;;

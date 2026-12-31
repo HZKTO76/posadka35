@@ -42,6 +42,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaMidnightLines.h"
 #include "PosadkaAirliftLines.h"
 #include "PosadkaLeftLines.h"
 #include "PosadkaMeetLines.h"
@@ -187,6 +188,7 @@ struct APosadkaMode
         PosadkaTour::Take Tour;
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
+        PosadkaMidnight::Take Midnight;
         PosadkaAirlift::Take Airlift;
         PosadkaLeft::Take Left;
         PosadkaMeet::Take Meet;
@@ -200,6 +202,9 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     void CylinderSound(PosadkaCylinder::Event);
     void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> MidnightNotice;
+    void MidnightSound();
+    void StopMidnightSound();
     TWeakObjectPtr<UAudioComponent> AirliftNotice;
     void AirliftSound();
     void StopAirliftSound();
@@ -409,6 +414,13 @@ std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
 namespace PosadkaSuite::Dialogue
 {
 std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
+}
+namespace PosadkaMidnight::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
 }
 namespace PosadkaAirlift::Dialogue
 {
@@ -1562,6 +1574,38 @@ int main()
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
         assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
+    {
+        using P=PosadkaMidnight::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Midnight;
+        V.Pick=V.Sent=V.Item=1;V.Cut(P::Entry);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.MidnightSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.MidnightSound();UGameplayStatics::Paused=false;
+        assert(!Run.MidnightNotice.IsValid() && Device.Starts==Starts && !Run.MasterRequests);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.MidnightSound();
+            const bool Queued=V.Parts() || V.Now==P::Count;
+            assert(Run.MidnightNotice.IsValid()==Queued);
+            if (Queued)
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaMidnight::Foley::Sound(V));
+        }
+        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MidnightNotice.IsValid());
+        for (int Hz:{30,60,120})
+        {
+            V={};V.Tsarev=true;V.Pick=1;V.Cut(P::Count);
+            Run.MidnightSound();
+            const int BeforeSwitch=Device.Fades;
+            V.Advance(1./Hz,0,false,true);
+            assert(V.Now==P::Broadcast && V.Sent==3);
+            Run.MidnightSound();
+            assert(Device.Fades==BeforeSwitch+1 && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaMidnight::Foley::Sound(V));
+            Run.StopMidnightSound();Run.StopMidnightSound();
+            assert(!Device.Playing && !Run.MidnightNotice.IsValid() && !Run.MasterRequests);
+        }
     }
     {
         using P=PosadkaAirlift::Phase;
