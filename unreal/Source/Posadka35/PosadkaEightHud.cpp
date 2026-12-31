@@ -78,7 +78,9 @@ void APosadkaHud::EightDirection(const APosadkaMode& Mode,float Top,float W,floa
         !AtStop ? TEXT("M    Стоянка у «Рубежа»"):!Stopped ? TEXT("Останови Читырку"):
         Resume ? TEXT("E    Продолжить в банке"):TEXT("E    Войти в банк"),44,Top+81,18,Mint,453);
     Label(Mode.bEightMissing ? TEXT("Не удалось открыть сцену. Повтори вход."):
-        Resume ? TEXT("Продолжи с сохранённой четвёрки."):
+        Mode.EightOrder.Resume==Phase::Review ? TEXT("Осталось подтвердить решение."):
+        Mode.EightOrder.Resume>=Phase::Reply ? TEXT("Утюг дошёл до выхода."):
+        Resume ? (Mode.EightOrder.Bar ? TEXT("Начни с пятого удара."):TEXT("Начни с первого удара.")):
         B.ExitedFirst==1 ? TEXT("Кассир нашла туфлю."):TEXT("Утюг остался за шторой."),
         44,Top+109,17,Amber,453);
     Label(Resume ? (Stopped ? TEXT("Backspace    Сбросить решение"):TEXT("Сбросить решение можно на стоянке")):

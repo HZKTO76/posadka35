@@ -4,8 +4,46 @@
 #include "EightHud.inl"
 #include "EightReview.h"
 
+// Не теряем крайний зелёный кадр. Игра оценивает ввод по времени,
+// которое игрок видел, до продвижения следующего тика.
+static void CheckWindow(int Hz)
+{
+    using PosadkaEight::Phase;
+    using PosadkaEight::Take;
+    for (int Fails:{0,1}) for (int I=0;I<8;++I)
+    {
+        const double Mid=.375+.75*(I%4),Span=Fails ? .28:.20;
+        const int Open=int(std::ceil((Mid-Span)*Hz-1.e-6));
+        const int Close=int(std::floor((Mid+Span)*Hz+1.e-6));
+        for (int Frame:{Open-1,Open,Close,Close+1})
+        {
+            Take V;
+            V.Cut(Phase::Count);
+            V.Bar=I/4;V.Hits=I%4;V.Misses=Fails;V.T=double(Frame)/Hz;
+            const bool Accept=Frame>=Open && Frame<=Close;
+            assert(V.Focus()==Accept);
+            V.Advance(1.f/Hz,0,true);
+            assert(V.Good==Accept && V.Broken!=Accept && V.Serial==1 && V.Last==I);
+            assert(V.Total()==I+int(Accept));
+            if (!Accept)
+            {
+                V.Advance(1.f/Hz,0,true);
+                assert(!V.Good && V.Serial==1 && V.Progress().Resume==Phase::Slip);
+            }
+        }
+        Take Silent;
+        Silent.Cut(Phase::Count);
+        Silent.Bar=I/4;Silent.Hits=I%4;Silent.Misses=Fails;Silent.T=double(Close)/Hz;
+        Silent.Advance(1.f/Hz,0,false);
+        assert(Silent.Broken && Silent.Serial==1 && !Silent.Good);
+        const auto Retry=Silent.Progress();
+        assert(Retry.Resume==Phase::Slip && Retry.Bar==I/4 && Retry.Misses==Fails+1);
+    }
+}
+
 int main()
 {
+    for (int Hz:{30,60,120}) CheckWindow(Hz);
     namespace X=PosadkaEight;
     using P=X::Phase;
     static_assert(PosadkaChapters::Cards[57].Role=='T');
@@ -65,6 +103,18 @@ int main()
             }
             assert(V.Ready());
         }
+        M.Motel=EightReview::Start(4);
+        V.Misses=2;
+        V.Cut(P::Ready);Draw("без таймера");
+        V.Cut(P::Count);
+        for (int Tap=0;Tap<8;++Tap)
+        {
+            V.Advance(0.,0,true);
+            assert(V.Total()==Tap);
+            Draw("E    Удар");
+            V.Advance(1./Hz,0,true);
+        }
+        assert(V.Now==P::Reply && V.Total()==8);
         B.Page=58;H.Reset();H.EightDirection(M,Top,H.W0,H.H0);
         assert(H.Messages.empty() && Ready>0 && Signal>Ready);
         std::printf("%d,%d,%d,%d,%d,%d,%d\n",Size.first,Size.second,Hz,Warn,Draws,Signal,Ready);

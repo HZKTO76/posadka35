@@ -68,7 +68,9 @@ def caption(root, i, row):
     phase = int(row["phase"])
     speaker = row["speaker"] or "РУБЕЖ"
     total = 4*int(row["bar"]) + int(row["hits"])
-    cue = "Сбой" if int(row["serial"]) and not int(row["good"]) else "E   Удар" if int(row["focus"]) else "Счёт"
+    cue = "E   Удар" if int(row["focus"]) else "Счёт"
+    if phase == 4 and row["line"] == "Сирена заглушила стук.":
+        cue = "Сбой"
     note = {1:"Царёв   /   Банк", 2:"E   Приготовиться", 3:"Вторая попытка" if int(row["misses"]) else "Темп",
             4:f"{cue}    {total} / 8", 5:"Сбой", 6:"У выхода",
             7:"1   Ждать     2   Уехать", 8:"Ждём Антона", 9:"Уехать вдвоём", 10:"E   Подтвердить"}[phase]
