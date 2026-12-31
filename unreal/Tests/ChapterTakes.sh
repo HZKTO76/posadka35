@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
+# Прогон №47–51. Вне UE заменены устройство, очередь и файловая система.
+# Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
+set -euo pipefail
+voices=${1:?Content/PosadkaStory/Voices}
+out=${2:?Saved/ChapterTakes}
+mkdir -p "$out"
+src=Source/Posadka35
+# Берём устройство из ChapterAudio, вместо заглушек берём
+# реальные игровые загрузчики. Код проверок остальных глав не нужен.
+{
+sed -e 's/"ConvoyDub.h"/"PosadkaConvoyLines.h"/' -e '/^namespace PosadkaStudio::Dialogue$/,$d' Tests/ChapterAudio.cpp
+cat <<'CPP'
+#include "TakesFiles.h"
+CPP
+for part in Convoy OpenAir Contract Window Studio; do
+    sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
+done
+sed -n '/^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+cat <<'CPP'
+using Pcm=std::vector<int16>;
+namespace Convoy=PosadkaConvoy::Dialogue;
+namespace Concert=PosadkaOpenAir::Dialogue;
+namespace Contract=PosadkaContract::Dialogue;
+namespace Window=PosadkaWindow::Dialogue;
+namespace Studio=PosadkaStudio::Dialogue;
+
+static int Chapter;
+static std::map<std::string,int> Expected;
+static std::string Id(const Convoy::Line& L){return L.Key;}
+static std::string Id(const Studio::Line& L){return L.Part.Id;}
+template<class Line> std::string Id(const Line& L){return L.Part.Key;}
+
+// Независимо от построенного игрой пути читаем ожидаемый файл с диска.
+// Повтор диска в №49 использует оригинал из №48.
+template<class Line> bool Reference(Pcm& Track,const Line& L)
+{
+    const auto Key=Id(L);
+    const int Part=Key=="m48_both" ? 48:Chapter;
+    Expected[Key]=Part;
+    const auto P=Content/"PosadkaStory/Voices"/std::to_string(Part)/(Key+".pcm");
+    if (!fs::is_regular_file(P)) return false;
+    std::ifstream In(P,std::ios::binary);
+    const std::vector<uint8> Data(std::istreambuf_iterator<char>(In),{});
+    const auto Before=Track;
+    if constexpr (std::is_same_v<Line,Convoy::Line>)
+        assert(Convoy::Mix(Track,L,Data.data(),Data.size()));
+    else
+        assert(Overlay(Track,L,Data.data(),Data.size()));
+    const auto First=L.StartMs*96;
+    assert(!std::equal(Track.begin()+First,Track.begin()+First+Data.size()*2,Before.begin()+First));
+    ++Played[Key];
+    return true;
+}
+
+void Verify(const Pcm& Ref,const TWeakObjectPtr<UAudioComponent>& Notice)
+{
+    assert(Notice.IsValid()==!Ref.empty());
+    if (!Ref.empty()) assert(Device.Playing && Device.Wave->Queued==Ref);
+}
+
+int main(int argc,char** argv)
+{
+    assert(argc==2);
+    const auto Voices=fs::canonical(argv[1]);
+    Content=Voices.parent_path().parent_path();
+    assert(Content/"PosadkaStory/Voices"==Voices);
+    const auto Read=[](Pcm& Track,const auto& L){return Reference(Track,L);};
+    APosadkaMode M;
+    Chapter=47;
+    for (const auto& L:Convoy::Lines) Expected[L.Key]=47; // Дубли на случай отсутствия нового заказа.
+    for (int Driver:{1,2}) for (bool Known:{false,true})
+    for (int I=0;I<=int(Convoy::Event::Finish);++I)
+    {
+        M.ConvoyOrder.First=Driver;M.Chapters.Book.Choice[46]=Known ? 3:1;
+        const auto Cue=Convoy::Event(I);
+        M.ConvoySound(Cue);
+        bool Used=false;
+        Verify(Convoy::Render(Cue,Driver,Known,Used,Read),M.ConvoyNotice);
+        assert(M.Convoy.Recorded==Used);
+    }
+    Chapter=48;
+    auto& V=M.Motel.Concert;
+    for (int Prev:{1,2,3}) for (bool Coin:{false,true})
+    for (int Pick=1;Pick<=1+int(Coin);++Pick) for (int Deal:{1,2})
+    {
+        V.Single=Prev==2;V.Tow=Prev==3;V.Coin=Coin;V.Pick=Pick;V.Deal=Deal;
+        for (int I=0;I<=int(PosadkaOpenAir::Phase::Review);++I)
+        {
+            V.Cut(PosadkaOpenAir::Phase(I));
+            M.OpenAirSound();
+            Verify(Concert::Render(V,nullptr,Read),M.ConcertNotice);
+        }
+    }
+    // «Харовск!» занимает две позиции. В варианте с пятаком ответы разные.
+    assert(Requests.at("m48_crowd_city")==8);
+    assert(Requests.at("m48_crowd_change")==2 && Requests.at("m48_crowd_more")==2);
+    Chapter=49;
+    auto& C=M.Motel.Contract;
+    for (int Pick:{1,2,3}) for (bool Stamp:{false,true})
+    for (int I=0;I<=int(PosadkaContract::Phase::Review);++I)
+    {
+        C.Public=Pick!=2;C.Pick=Pick;C.Stamped=Stamp;
+        C.Cut(PosadkaContract::Phase(I));
+        M.ContractSound();
+        Verify(Contract::Render(C,Read),M.ContractNotice);
+    }
+    Chapter=50;
+    auto& W=M.Motel.Window;
+    for (int Deal:{1,2,3}) for (bool Stamp:{false,true})
+    for (int I=0;I<=int(PosadkaWindow::Phase::Review);++I)
+    {
+        W.Pick=Deal;W.Deal=Deal;W.Stamped=Stamp;
+        W.Cut(PosadkaWindow::Phase(I));
+        W.Row=W.Now==PosadkaWindow::Phase::Wrong ? (Stamp ? 2:W.Target()==0 ? 1:0):W.Target();
+        M.WindowSound();
+        Verify(Window::Render(W,Read),M.WindowNotice);
+    }
+    Chapter=51;
+    auto& S=M.Motel.Studio;
+    for (int Pick:{1,2,3}) for (bool Coin:{false,true})
+    for (int I=0;I<=int(PosadkaStudio::Phase::Review);++I)
+    {
+        S.Pick=Pick;S.Deal=Pick==3 ? 2:Pick==2 ? 3:1;
+        S.Coin=Coin;S.Friend=Pick!=1;
+        S.Cut(PosadkaStudio::Phase(I));
+        M.StudioSound();
+        Verify(Studio::Render(S,nullptr,Read),M.StudioNotice);
+    }
+
+    std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
+    for (int I=47;I<=51;++I)
+    {
+        int Count=0;
+        const auto Folder=Voices/std::to_string(I);
+        if (fs::is_directory(Folder)) for (const auto& F:fs::directory_iterator(Folder))
+            if (F.path().extension()==".pcm") assert(Expected.at(F.path().stem().string())==I);
+        for (const auto& [Key,Part]:Expected)
+        {
+            if (I!=Part) continue;
+            ++Count;
+            const auto Path=Folder/(Key+".pcm");
+            const bool Present=fs::is_regular_file(Path);
+            assert(Requests[Key]>0 || (I==47 && !Key.starts_with("m47_")));
+            assert(Reads[Key]==Played[Key] && Played[Key]==(Present ? Requests[Key]:0));
+            std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
+                     <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
+        }
+        constexpr int Counts[]={17,29,24,33,25};
+        assert(Count==Counts[I-47]);
+    }
+}
+CPP
+} > "$out/ChapterTakes.cpp"
+"${CXX:-c++}" -std=c++20 -O1 -UNDEBUG -Wall -Wextra -Werror -Wshadow -pedantic -I"$src" -ITests \
+    "$out/ChapterTakes.cpp" "$src/PosadkaMaster.cpp" -o "$out/ChapterTakes"
+"$out/ChapterTakes" "$voices" | tee "$out/chapter-takes.csv"
