@@ -16,7 +16,7 @@ sed '/^#include/d' "$src/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
 "$w/ChapterAudio"
 bash Tests/StarletWorld.sh "$w" --studio
 for part in Window Studio; do bash Tests/DawnDirections.sh "$w" "$part" >/dev/null; done
-for name in Set Lines Cast Paths Sound; do
+for name in Set Lines Cast Paths Timing Sound; do
     args=()
     link=()
     case "$name" in
