@@ -20,6 +20,8 @@ struct Scene
 constexpr Scene Station{Place::Station,0,0,"Часы в Читырке сошлись с вокзальными.","Вот это поворот! Там тоже встали?"};
 constexpr Scene Garage{Place::Garage,5,8,"Утюг, тебе там нормально?","Норма-а-ально. У меня в кедах Кубена."};
 
+constexpr Scene Club{Place::Club,4,8,"Бас на двойке, а багажник сам открылся.","Как тебе такое, Илон Маск?"};
+
 bool IsLine(const Moment& M,const Scene& R)
 {
     return M.Pair && M.Beat==R.Beat && M.Opening && M.Answer &&
@@ -53,6 +55,12 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
             if (I*2==Hz*9) assert(!A.Smile && B.Smile>.2f);
             if (I*3==Hz*16) assert(A.Smile>.6f && B.Smile<.35f);
         }
+        else if (R.Near==Place::Club)
+        {
+            assert(M.Detail==Aside::ClubBass);
+            if (I==Hz) assert(A.Brow>.3f && B.Smile>.4f);
+            if (I==4*Hz) assert(A.Smile>.4f && B.Brow>.3f);
+        }
         else
         {
             if (I==Hz) assert(!A.Smile && B.Squint>.3f && A.Brow>.5f);
@@ -80,6 +88,7 @@ void Check(Life& L,const Scene& R,Situation S,int Hz)
 void Play(const Scene& R,int Hz)
 {
     Situation S{true,true,true,false,false,true,true,true,500.,R.Near};
+    S.FreeCity=true;
     Life Primed;
     Wait(Primed,S,Hz);
     auto Direct=Primed;
@@ -87,7 +96,7 @@ void Play(const Scene& R,int Hz)
     Check(Direct,R,S,Hz);
 
     // Действие началось за полсекунды до Tab. Условия проверяем и в момент встречи.
-    for (int Case=0;Case<6;++Case)
+    for (int Case=0;Case<(R.Near==Place::Club ? 7:6);++Case)
     {
         auto L=Primed;
         auto Wrong=S;
@@ -98,7 +107,8 @@ void Play(const Scene& R,int Hz)
         case 2:Wrong.Near=Place::Street;break;
         case 3:Wrong.Utug=true;break;
         case 4:Wrong.Cancel=true;break;
-        case 5:if (R.Near==Place::Station) Wrong.ByCar=false;else Wrong.Rain=false;break;
+        case 5:if (R.Near==Place::Garage) Wrong.Rain=false;else Wrong.ByCar=false;break;
+        case 6:Wrong.FreeCity=false;break;
         }
         Activity Prev{S,R.Beat,.5};
         Prev.Start.Utug=Wrong.Utug;
@@ -136,7 +146,7 @@ void Play(const Scene& R,int Hz)
     WithActivity.Tick(0.,S,3,&Last);
     assert(WithActivity.Now().Entry==Last.Elapsed && std::abs(Last.Elapsed-.5)<1.e-6);
     Check(WithActivity,R,S,Hz);
-    std::cout<<Hz<<','<<(R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
+    std::cout<<Hz<<','<<(R.Near==Place::Club ? "club":R.Near==Place::Garage ? "garage":"station")<<','<<R.Beat<<','<<R.Draw<<','
         <<(I+1.)/Hz<<','<<Last.Elapsed<<','<<std::quoted(R.Opening)<<','<<std::quoted(R.Reply)<<'\n';
 }
 }
@@ -148,5 +158,6 @@ int main()
     {
         Play(Station,Hz);
         Play(Garage,Hz);
+        Play(Club,Hz);
     }
 }

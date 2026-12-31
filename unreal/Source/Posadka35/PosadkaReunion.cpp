@@ -61,6 +61,7 @@ void APosadkaMode::TickReunion(float Dt,bool Switched)
                 Companion->GetActorLocation()+Eye,ECC_Visibility,Query);
         }
         S.Switched=Switched;
+        S.FreeCity=bFreeDuo && !bChapters && !bStory;
         S.Utug=Story.Lead==PosadkaStory::Hero::Utyug;
         if (WasActive || Switched)
         {
