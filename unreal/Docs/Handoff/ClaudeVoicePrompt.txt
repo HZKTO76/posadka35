@@ -2,22 +2,22 @@
 
 Используй подключённый ElevenLabs и сохранённый голос Царёва. В ElevenLabs передавай только текст нужной реплики и параметры её озвучивания. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-bet-takes, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-common-fund, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
 set -eo pipefail
-git fetch origin codex/ue56-bet-takes
+git fetch origin codex/ue56-common-fund
 brief=$(mktemp -d)
 takes="${P35_TAKES:-$PWD/unreal/Saved/ElevenDelivery}"
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv},Escape/{Voices.md,lines58.json,escape-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv},Escape/{Voices.md,lines58.json,escape-lines.csv},Fund/{Voices.md,lines59.json,fund-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-В распакованном unreal/Docs/Handoff/ прочитай VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace, Eight и Escape. В каталоге 516 уникальных дублей на 13 631 знак. На срезе 1cf2fa9 получены все 298 реплик для «Двух ключей» и №41–48. Для №49–58 осталось 218 реплик на 4 492 знака. Семь архивных файлов №47 сохрани. В №49 игра повторно использует m48_both из №48. Этот дубль уже получен.
+В распакованном unreal/Docs/Handoff/ прочитай VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace, Eight, Escape и Fund. В каталоге 544 уникальных дубля на 14 500 знаков. На срезе 1cf2fa9 получены все 298 реплик для «Двух ключей» и №41–48. Для №49–59 осталось 246 реплик на 5 361 знак. Семь архивных файлов №47 сохрани. В №49 игра повторно использует m48_both из №48. Этот дубль уже получен.
 
 Храни выгрузки между запусками в "$takes". Если переносишь работу в новую копию, укажи прежний каталог через P35_TAKES до запуска команд. После обрыва заказа сверь историю ElevenLabs и прежние выгрузки. Скачай уже оплаченный дубль. Если не удалось подтвердить, был ли он создан, пропусти ключ и укажи его в отчёте.
 
-Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Начни с №49 «Без копии» и продолжай по порядку до №58. В примере выбрана сцена №49. Для остальных меняй только part.
+Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Начни с №49 «Без копии» и продолжай по порядку до №59. В примере выбрана сцена №49. Для остальных меняй только part.
 
 part=49
 python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pending-$part.json"
@@ -39,6 +39,8 @@ python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pendin
 Для №57 «Ровно восемь» возьми Eight/lines57.json и Eight/eight-lines.csv. У Утюга 10 реплик, у Царёва 9, у Антона 3. Всего 22 ключа на 394 знака, до 2 секунд на каждый с паузами. В m57_hear сохрани «Шото слышно?» дословно. Утюг спрашивает сухо и спокойно своим голосом. При втором сбое m57_again он помогает другу замедлиться. Антон зовёт из прохода. Все голоса запиши чисто, без фильтров. Во время Count слова и счёт не нужны.
 
 Для №58 «Город слышит» возьми Escape/lines58.json и Escape/escape-lines.csv. В полном листе 14 реплик на 307 знаков, каждая до 2,4 секунды с паузами. Царёв говорит 5 раз, Утюг 8. В m58_bag Рома (Roma) спрашивает о своей доле. У Ромы отдельный голос. Если он недоступен, пропусти только этот ключ. Положение голосов при смене водителя меняет игра. Для m58_lost и m58_found нужен один дубль на каждый ключ независимо от того, кто за рулём.
+
+Для №59 «Общак» возьми Fund/lines59.json и Fund/fund-lines.csv. Нужны 28 дублей на 869 знаков. Царёв говорит 15 раз, Утюг 11 и Рома 2. Каждый дубль до 2,4 секунды с паузами. Играй Рому тем же голосом, что для №58. Если голос ещё не подтверждён, отложи m59_lenin и m59_kalinin. Динамик телефона, щелчки и звон ключа добавит игра. На m59_stage и m59_weld друзья обмениваются сухой шуткой без пародирования чужого голоса.
 
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 
