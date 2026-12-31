@@ -253,6 +253,27 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     assert(!hud.find("Передай руль"));
     if (r.Page==48)
         assert(hud.find(run.Tape>=0. ? "Пятак и два стука":r.CoinTake ? "Назвать обоих":"назвать обоих"));
+    if (r.Page==75)
+    {
+        assert(hud.find(r.First(74) ? "Утюг держится на воде":run.NeedsRing() ? "Плечо повреждено":"Утюг в круге"));
+        if (run.NeedsRing())
+        {
+            assert(hud.boxes.size()==7 && hud.find("До Утюга"));
+            for (const auto& l:lines)
+                for (auto key:{"1     ","2     ","Enter     "}) assert(!l.text.starts_with(key));
+            const auto& band=hud.boxes[5].bounds;
+            const auto& pin=hud.boxes[6].bounds;
+            const auto centre=pin.x+.5f*pin.w;
+            if (run.Ring.Now==PosadkaLifebuoy::Phase::Aim)
+            {
+                const bool in=centre>=band.x && centre<=band.x+band.w;
+                assert(in==bool(hud.find("Бросить круг сейчас")));
+                assert(in==run.Ring.InReach(r.First(72)));
+            }
+            else assert(hud.find(run.Ring.Now==PosadkaLifebuoy::Phase::Air ? "летит":"Выбираю линь"));
+            return;
+        }
+    }
     if (r.BeatTest())
     {
         if (r.Page==72)
@@ -325,6 +346,18 @@ void Check(int w,int h,Coverage& seen)
             assert(r.Record(Hit,true));r.TowStrap=Strap;
             assert(r.Record(1,true) && r.Record(2,true));
             show();
+            auto& cast=m.Chapters.Ring;
+            for (int i=0;i<190;++i)
+            {
+                cast.Advance(1./30.,i==0,r.First(72));
+                show();
+            }
+            for (int i=0;i<180 && !cast.InReach(r.First(72));++i) cast.Advance(1./30.,false,r.First(72));
+            assert(cast.InReach(r.First(72)));
+            cast.Advance(1./30.,true,r.First(72));
+            for (int i=0;i<30;++i) cast.Advance(1./30.,false,r.First(72));
+            assert(cast.Caught());
+            show();cast={};
             assert(r.Record(r.OptionsNow().Count(),true));
             show();
             r=Before;

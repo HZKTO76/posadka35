@@ -938,6 +938,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "RelayMode.inl"
 #include "CargoMode.inl"
 #include "ApronMode.inl"
+#include "LifebuoyMode.inl"
 #include "VoiceTrip.inl"
 #include "ScoreMode.inl"
 #include "SoloMode.inl"
@@ -1043,6 +1044,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--midnight") {MidnightRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--relay") {RelayRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cargo") {CargoRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--lifebuoy") {LifebuoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--apron") {ApronRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airlift") {AirliftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--score") {ScoreRuns(argv[1]);return 0;}
@@ -1114,6 +1116,7 @@ int main(int argc,char** argv)
     RelayRuns(Root);
     CargoRuns(Root);
     ApronRuns(Root);
+    LifebuoyRuns(Root);
     ScoreRuns(Root);
     SoloRuns(Root);
     SuiteRuns(Root);

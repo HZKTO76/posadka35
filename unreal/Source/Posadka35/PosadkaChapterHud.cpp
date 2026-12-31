@@ -61,6 +61,12 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(Beat.Left(BreakAt),232,20,Muted);
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
+        if (R.Page==74) Row(R.Choice[73]==2 ?
+            TEXT("Колонна вывела людей. Утюг уже у ремней.") :
+            TEXT("Антон уводит борт к воде. Утюг, берись за ремни!"),352,18,Cool);
+        if (R.Page==75) Row(R.First(74) ? TEXT("Утюг держится на воде. Подтяни лодку к крылу.") :
+            Play.NeedsRing() ? TEXT("Плечо повреждено. Утюг держится за крыло одной рукой.") :
+            TEXT("Утюг в круге. Теперь подтяни лодку к нему."),352,18,Cool);
         if (R.Page==73) Row(TEXT("I    К пульту за Царёва. Только там услышишь просьбу Бпанчика."),352,18,Cool);
         if (R.Page==72 && !R.FlightStub && !R.RadioMark) Row(TEXT("I    В ангар за Утюга. Только там решишь, кому отдать трос."),352,18,Cool);
         if (R.Page==72 && R.FlightStub)
@@ -83,6 +89,26 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         if (R.Page==45) Row(TEXT("Для записи пятака выйди из читки и подойди к столу у бокса."),352,18,Cool);
         if (!Mode.ChapterRole())
             Row(C.Role=='T' ? TEXT("Tab     Передай руль Царёву"):TEXT("Tab     Передай руль Утюгу"),395,22,Cool);
+        else if (Play.NeedsRing())
+        {
+            using Buoy=PosadkaLifebuoy::Cast;
+            using Motion=PosadkaLifebuoy::Phase;
+            const auto& CastLine=Play.Ring;
+            const double To=Buoy::Target(R.First(72));
+            const bool Ready=CastLine.InReach(R.First(72));
+            Row(CastLine.Now==Motion::Haul ? (CastLine.RangeM<To ?
+                TEXT("Не добросил. Выбираю линь…"):TEXT("Перебросил. Выбираю линь…")) :
+                CastLine.Now==Motion::Air ? TEXT("Круг летит. Держись!") :
+                Ready ? TEXT("E     Бросить круг сейчас!") :
+                TEXT("E     Брось круг, когда метка войдёт в светлую полосу"),395,21,Ready ? Cool:Paper);
+            constexpr float Width=966.f;
+            constexpr float Scale=Width/float(Buoy::FarM);
+            Box(X+46,Y+433,Width,5,Muted);
+            Box(X+46+Scale*float(To-Buoy::Reach),Y+429,Scale*float(2.*Buoy::Reach),13,Paper);
+            Box(X+41+Scale*float(CastLine.Distance()),Y+422,10,27,Ready ? Cool:Warm);
+            Row(FString::Printf(TEXT("До Утюга %.1f м     •     %s %.1f м"),To,
+                CastLine.Now==Motion::Aim ? TEXT("Дальность броска"):TEXT("До круга"),CastLine.Distance()),475,18,Muted);
+        }
         else if (R.BeatTest())
         {
             if (!Play.Running())
@@ -90,7 +116,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                     TEXT("Enter     Начать дубль. Нажми E, когда загорится полоса."),395,21,Paper);
             else
             {
-                Row(Play.Window() ? TEXT("E     Сейчас!"):TEXT("Жди сигнала…"),395,24,Cool);
+                Row(Play.Window() ? (R.Page==74 ? TEXT("E     Сейчас! Сгруппируйся!"):TEXT("E     Сейчас!")) :
+                    TEXT("Жди сигнала…"),395,24,Cool);
                 Box(X+36,Y+433,982,6,Muted);
                 Box(X+36,Y+433,982.f*float(Play.Elapsed/CueEnd),6,Play.Window() ? Cool:Warm);
             }

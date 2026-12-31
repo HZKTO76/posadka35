@@ -92,6 +92,16 @@ struct Session
             assert(!Game.Running() && R.Encode()==Before);
             ++Roles;
         }
+        if (N==75 && R.Choice[74]==2)
+        {
+            assert(Game.NeedsRing());
+            Tick({.Enter=true});Tick({.Pick=1});Tick({.Pick=2});
+            for (int frame=0;frame<Hz*6 && !Game.Ring.InReach(R.First(72));++frame) Tick();
+            assert(Game.Ring.InReach(R.First(72)));
+            Tick({.Hit=true});
+            for (int frame=0;frame<Hz && Game.NeedsRing();++frame) Tick();
+            assert(Game.Ring.Caught() && !Game.NeedsRing() && R.Encode()==Before);
+        }
         Tick({.Pick=-1});
         Tick({.Pick=O.Count()+1,.Spot=true});
         if (O.MapId)
