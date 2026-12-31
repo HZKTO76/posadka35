@@ -30,6 +30,10 @@ for test in Expression SpokenClues UtugTongue FacePatch BrowPatch LipMotion Emot
                 # Утюга улыбка, которую снимает PosadkaFace::Patch.
                 "$out/$test" "$rig" "$role" neutral "$out/neutral.bin"
                 cmp "$out/frame.bin" "$out/neutral.bin"
+                for t in 1 1.65 2.5 4 5.3 5.99; do
+                    "$out/$test" "$rig" "$role" station-ticket "$out/frame.bin" <<< "$t"
+                done
+                cmp "$out/frame.bin" "$out/neutral.bin"
                 for pose in before neutral smile concern line; do
                     "$out/$test" "$rig" "$role" "$pose" "$out/frame.bin"
                 done

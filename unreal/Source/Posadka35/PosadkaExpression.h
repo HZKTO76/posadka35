@@ -169,6 +169,19 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=Utug ? .16f*Surprise:0.f;
         C.Squint=Utug ? .32f*Check:.23f*C.Smile;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::StationTicket)
+    {
+        // Утюг торопится. Царёв щурится, разбирая дату. Улыбка
+        // появляется у обоих только на последнем слове ответа.
+        const float Hurry=Beat(T,.03f,.39f,1.58f,2.44f);
+        const float Read=Beat(T,1.29f,2.05f,2.92f,3.54f);
+        const float Date=Beat(T,3.07f,3.96f,4.39f,5.21f);
+        const float Grin=Beat(T,Utug ? 4.73f:4.42f,5.18f,5.53f,5.97f);
+        C.Smile=(Utug ? .62f:.42f)*Grin;
+        C.Brow=Utug ? .56f*Hurry+.74f*Date:-.32f*Read+.43f*Date;
+        C.Squint=(Utug ? .12f*Hurry:.31f*Read)+.18f*Grin;
+        C.Tension=Utug ? .38f*Hurry+.22f*Date:.12f*Read;
+    }
     else if (Shot.Detail==PosadkaReunion::Aside::GarageJack)
     {
         // Утюг поднимает руку. Царёв щурится, прежде чем попросить инструмент.
