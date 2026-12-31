@@ -1742,6 +1742,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (FairGround || FairCamera || (bChapters && Chapters.Book.Page==31)) UpdateFairWorld();
         if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
         if (bChapters && (Chapters.Book.Page==22 || WestVan)) UpdateWestWorld(DeltaSeconds);
+        if ((bChapters && Chapters.Book.Page==53) || YardWorks) UpdateBankYard();
         if (bChapters && (Chapters.Book.Page==47 || SoundVan)) UpdateConvoy();
         TickReunion(DeltaSeconds,PreviousLead!=Story.Lead && Press(EKeys::Tab));
         if (Handled) return;
@@ -1863,6 +1864,8 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     ClearFairWorld();
     StopStarlet(false);
     ClearWest();
+    ClearBankYard();
+    StopBankYardSound();
     ClearConvoy();
     StopConvoySound();
     ClearRiver();

@@ -10,6 +10,7 @@
 #include "PosadkaImpactHeight.h"
 #include "PosadkaMode.h"
 #include "PosadkaBeatPose.h"
+#include "PosadkaBankYardFace.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaHero.h"
 #include "PosadkaDelivery.h"
@@ -631,7 +632,13 @@ void APosadkaCar::Tick(float DeltaSeconds)
                  Mode->Story.Lead==PosadkaStory::Hero::Tsarev && Pilot->HasRole(false))
             DriverFace=PosadkaVerse::RoadSpeech(Mode->Freight);
         const auto& Catalog=Mode->VehicleMenu();
-        StepRide(Catalog,Catalog.Ride,DeltaSeconds,0,false,&Drive);
+        const bool InYard=Mode->bChapters && Mode->Chapters.Book.Page==53 && Mode->Car==this &&
+            Mode->Variant==PosadkaLineup::Torp && !Mode->Walker && !Mode->bGarage &&
+            Mode->Story.Lead==PosadkaStory::Hero::Utyug && Mode->YardOrder.Active();
+        if (InYard && !Mode->bMap && Pilot->HasRole(true))
+            DriverFace=PosadkaBankYard::Expression(Mode->BankYard);
+        const auto Wanted=PosadkaBankYard::Temporary(Catalog.Ride,InYard && Mode->YardOrder.Lift());
+        StepRide(Catalog,Wanted,DeltaSeconds,0,false,&Drive);
     }
     if (IsDamaged()) AlignMounts();
     FQuat Tip;

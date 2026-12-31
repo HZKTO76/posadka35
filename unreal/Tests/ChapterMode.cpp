@@ -18,6 +18,7 @@
 #include "PosadkaWard.h"
 #include "PosadkaWestDrive.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaBankYard.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaSidingRun.h"
@@ -55,11 +56,14 @@ using FKey=EKeys;
 struct FVector2D
 {
     double X,Y,Z=0.;
+    double Size() const {return std::hypot(X,Y,Z);}
     static double Distance(FVector2D A,FVector2D B){return std::hypot(A.X-B.X,A.Y-B.Y);}
 };
 struct Vehicle
 {
     bool Overturned=false;
+    bool bGrounded=true,ContactPatch[4]={true,true,true,true};
+    struct {double Height=170.;double Clearance() const{return Height;}} Ride;
     FVector2D At{},Forward{1.,0.};
     FVector2D Speed{};
     FVector2D GetVelocity() const {return Speed;}
@@ -84,6 +88,13 @@ struct APosadkaMode
     bool TickConvoy(float);
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
+    PosadkaBankYard::Order YardOrder;
+    PosadkaBankYard::Run BankYard;
+    std::vector<PosadkaBankYard::Event> YardRadio;
+    void ClearBankYard(){}
+    void BankYardSound(PosadkaBankYard::Event E){YardRadio.push_back(E);}
+    void StopBankYardSound(){YardRadio.clear();}
+    bool TickBankYard(float);
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
@@ -740,6 +751,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpareMode.inl"
 #include "OpenAirMode.inl"
 #include "AdvanceMode.inl"
+#include "BankYardMode.inl"
 #include "StudioMode.inl"
 #include "WindowMode.inl"
 #include "ContractMode.inl"
@@ -822,6 +834,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--convoy") {ConvoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--siding") {SidingRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--bankyard") {BankYardRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance") {AdvanceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio") {StudioRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--window") {WindowRuns(argv[1]);return 0;}
@@ -871,6 +884,7 @@ int main(int argc,char** argv)
     SpareRuns(Root);
     OpenAirRuns(Root);
     AdvanceRuns(Root);
+    BankYardRuns(Root);
     StudioRuns(Root);
     WindowRuns(Root);
     ContractRuns(Root);

@@ -47,6 +47,7 @@ FString DuoHint(const APosadkaMode& Mode)
     if (Mode.bChapters && Mode.Fair.Pilot && (Mode.Fair.Local() || Mode.Fair.Now==PosadkaFair::Phase::Review))
         return TEXT("Сначала закончи передачу");
     if (Mode.bChapters && Mode.Motel.Trip.Route && Mode.ChapterRole()) return TEXT("Царёв ждёт в мотеле");
+    if (Mode.bChapters && Mode.YardOrder.Active() && Mode.ChapterRole()) return TEXT("Утюг за рулём до банка");
     if (Mode.bChapters && Mode.ConvoyOrder.Active() &&
         Mode.ConvoyOrder.Driver()==(Mode.Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2))
         return Mode.Convoy.Phase==PosadkaConvoy::Leg::Change ? TEXT("Tab   На метке смены"):TEXT("В паре с фургоном");
@@ -489,6 +490,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==1 || Mode->Chapters.Book.Page==2) DebtDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page>=25 && Mode->Chapters.Book.Page<=27) BulletinDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==28) DawnDirection(*Mode,Top,W,H);
+            else if (Mode->Chapters.Book.Page==53) BankYardDirection(*Mode,Top);
             else if (Mode->Chapters.Book.Page==52) AdvanceDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==51) StudioDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==50) WindowDirection(*Mode,Top,W,H);
@@ -550,7 +552,8 @@ void APosadkaHud::DrawHUD()
     const auto& Chase=Mode->Pursuit;
     if (Chase.Stars)
     {
-        if (Mode->bChapters && Mode->Chapters.Book.Page==52) AdvanceDirection(*Mode,104.f,W,H);
+        if (Mode->bChapters && Mode->Chapters.Book.Page==53) BankYardDirection(*Mode,104.f);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==52) AdvanceDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==51) StudioDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==50) WindowDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==49) ContractDirection(*Mode,104.f,W,H);
@@ -744,7 +747,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=52) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=53) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -768,7 +771,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             const auto P=Mode.Fair.Target();
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
         }
-        else if (N==50 || N==51 || N==52)
+        else if (N==50 || N==51 || N==52 || N==53)
         {
             const auto DrawWay=[&](const auto& Way,const auto& P,const FString& Title)
             {
@@ -779,7 +782,19 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
                 }
                 Stop({P.X,P.Y,0.},Title,false);
             };
-            if (N==52) DrawWay(PosadkaAdvance::Road::Route,PosadkaAdvance::Venue,TEXT("Гараж БПАН"));
+            if (N==53)
+            {
+                namespace Yard=PosadkaBankYard;
+                const auto& O=Mode.YardOrder;
+                const auto Target=Mode.BankYard.Target(O);
+                if (!O.Active()) Stop({Target.X,Target.Y,0.},TEXT("Ключи Утюгу"),false);
+                else if (O.Step==Yard::Leg::Across || O.Step==Yard::Leg::Passed)
+                    DrawWay(Yard::Road::Across,Target,O.Result() ? TEXT("Банк"):TEXT("Настил"));
+                else if (O.Step==Yard::Leg::Around || O.Step==Yard::Leg::Called)
+                    DrawWay(Yard::Road::Around,Target,O.Result() ? TEXT("Банк"):TEXT("Объезд"));
+                else DrawWay(Yard::Road::Approach,Target,TEXT("Развилка"));
+            }
+            else if (N==52) DrawWay(PosadkaAdvance::Road::Route,PosadkaAdvance::Venue,TEXT("Гараж БПАН"));
             else if (N==51) DrawWay(PosadkaStudio::Road::Route,PosadkaStudio::Venue,TEXT("Радиорубка ДК"));
             else DrawWay(PosadkaWindow::Road::Route,PosadkaWindow::Venue,TEXT("Кафе у банка"));
         }

@@ -23,6 +23,7 @@
 #include "PosadkaSoundcheckSound.h"
 #include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaBankYardLines.h"
 #include "PosadkaAdvanceLines.h"
 #include "PosadkaStudioLines.h"
 #include "PosadkaWindowLines.h"
@@ -297,6 +298,20 @@ void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
     PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
+}
+
+void APosadkaMode::BankYardSound(PosadkaBankYard::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaBankYard::Dialogue::Play(Cue);
+    if (Track.empty()) {StopBankYardSound();return;}
+    PlayChapterSignal(this,BankYardNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopBankYardSound()
+{
+    if (BankYardNotice.IsValid()) BankYardNotice->Stop();
+    BankYardNotice=nullptr;
 }
 
 void APosadkaMode::AdvanceSound()

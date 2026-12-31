@@ -54,6 +54,7 @@
 #include "PosadkaFairSound.h"
 #include "PosadkaShiftSound.h"
 #include "PosadkaBulletinSound.h"
+#include "PosadkaBankYard.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
 #include "PosadkaStarlet.h"
@@ -218,6 +219,17 @@ public:
     PosadkaRiver::Visit River;
     PosadkaBill::Take BillRun;
     void LeaveDawn();
+    PosadkaBankYard::Run BankYard;
+    PosadkaBankYard::Order YardOrder;
+    TWeakObjectPtr<UAudioComponent> BankYardNotice;
+    UPROPERTY(Transient)
+    AActor* YardWorks=nullptr;
+    double YardRetryAt=0.;
+    bool TickBankYard(float Dt);
+    void BankYardSound(PosadkaBankYard::Event Cue);
+    void StopBankYardSound();
+    void UpdateBankYard();
+    void ClearBankYard();
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
