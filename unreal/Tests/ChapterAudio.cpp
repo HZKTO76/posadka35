@@ -37,6 +37,7 @@
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaBankYardLines.h"
+#include "PosadkaBraceLines.h"
 #include "PosadkaCourtesyLines.h"
 #include "PosadkaBusStopLines.h"
 #include "PosadkaAdvanceLines.h"
@@ -161,6 +162,7 @@ struct APosadkaMode
         PosadkaOpenAir::Take Concert;
         PosadkaContract::Take Contract;
         PosadkaWindow::Take Window;
+        PosadkaBrace::Take Brace;
         PosadkaCourtesy::Take Courtesy;
         PosadkaBusStop::Take BusStop;
         PosadkaAdvance::Take Fund;
@@ -169,16 +171,20 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> BankYardNotice;
     void BankYardSound(PosadkaBankYard::Event);
     void StopBankYardSound();
+    TWeakObjectPtr<UAudioComponent> BraceNotice;
     TWeakObjectPtr<UAudioComponent> CourtesyNotice;
     TWeakObjectPtr<UAudioComponent> BusStopNotice;
     TWeakObjectPtr<UAudioComponent> AdvanceNotice;
     TWeakObjectPtr<UAudioComponent> StudioNotice;
     TWeakObjectPtr<UAudioComponent> WindowNotice;
+    void BraceSound();
+    void BraceRatchet(int Quarter);
     void CourtesySound();
     void BusStopSound();
     void AdvanceSound();
     void StudioSound();
     void WindowSound();
+    void StopBraceSound();
     void StopCourtesySound();
     void StopBusStopSound();
     void StopAdvanceSound();
@@ -329,6 +335,10 @@ bool Read(Stereo&,const Cue&){return false;}
 namespace PosadkaBankYard::Dialogue
 {
 std::vector<int16_t> Play(Event E){return Foley::Sound(E);}
+}
+namespace PosadkaBrace::Dialogue
+{
+std::vector<int16_t> Play(const Take& V){return Foley::Sound(V);}
 }
 namespace PosadkaCourtesy::Dialogue
 {
@@ -1371,6 +1381,21 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        APosadkaMode Bank;
+        const int Starts=Device.Starts;
+        Bank.Mode=NM_DedicatedServer;Bank.BraceRatchet(1);Bank.Mode=0;
+        UGameplayStatics::Paused=true;Bank.BraceRatchet(1);UGameplayStatics::Paused=false;
+        assert(!Bank.BraceNotice.IsValid());
+        for (int I=1;I<=4;++I)
+        {
+            Bank.BraceRatchet(I);
+            assert(Bank.BraceNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Device.Wave->Queued==PosadkaBrace::Foley::Ratchet(I));
+        }
+        Bank.StopBraceSound();Bank.StopBraceSound();
+        assert(!Device.Playing && !Bank.BraceNotice.IsValid() && Device.Starts==Starts+4);
+    }
     {
         using P=PosadkaOpenAir::Phase;
         APosadkaMode Show;

@@ -61,6 +61,7 @@ bool APosadkaMode::StartStarlet()
     namespace S=PosadkaStarlet;
     if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
+    if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
     if (Motel.Number==52 && (!Motel.Fund.Active() || Walker)) return false;
@@ -94,7 +95,11 @@ bool APosadkaMode::StartStarlet()
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
     };
-    if (Motel.Number==55)
+    if (Motel.Number==56)
+    {
+        for (int I=0;I<PosadkaBrace::Set::Count;++I) Add(PosadkaBrace::Set::Piece(I));
+    }
+    else if (Motel.Number==55)
     {
         for (int I=0;I<PosadkaCourtesy::Set::Count;++I) Add(PosadkaCourtesy::Set::Piece(I));
         Add(PosadkaCourtesy::Hand::Piece());
@@ -313,6 +318,7 @@ bool APosadkaMode::UpdateStarlet()
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
     if ((Spot || Motel.Number==45) && !UpdateSpotCars()) return false;
+    if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
     if (Motel.Number==52 && (!Motel.Fund.Active() || Walker)) return false;
@@ -341,7 +347,7 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==55 && I==PosadkaCourtesy::Set::Count) || (Motel.Number==54 && I>0) || (Motel.Number==52 && I>=PosadkaAdvance::Woofer) ||
+        const bool Pad=(Motel.Number==56 && I>=3) || (Motel.Number==55 && I==PosadkaCourtesy::Set::Count) || (Motel.Number==54 && I>0) || (Motel.Number==52 && I>=PosadkaAdvance::Woofer) ||
             (Motel.Number==51 && I>=PosadkaStudio::Left) ||
             (Motel.Number==50 && I==PosadkaWindow::Slider) ||
             (Motel.Number==49 && (I==PosadkaContract::Slip || I==PosadkaContract::Press ||
@@ -367,12 +373,12 @@ bool APosadkaMode::UpdateStarlet()
         const auto& Spec=S::Lights(Motel)[I];
         if (Spot || (Cut && Motel.Number==41)) Light->SetRelativeLocation(FVector(Spec.P.X,Spec.P.Y,Spec.P.Z));
         if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spot || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Spot || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
         if (Cut || (Motel.Number==49 && Actor->IsVisible()!=Show)) Actor->SetVisibility(Show,true);
-        if (Cut || Spot || Motel.Number==55 || Motel.Number==29 || Motel.Number==33)
+        if (Cut || Spot || Motel.Number==56 || Motel.Number==55 || Motel.Number==29 || Motel.Number==33)
         {
             Actor->SetRelativeLocationAndRotation(FVector(Where.X,Where.Y,Where.Z),FRotator(0.,Where.Yaw,0.));
         }
@@ -398,6 +404,7 @@ bool APosadkaMode::UpdateStarlet()
 void APosadkaMode::StopStarlet(bool bResume)
 {
     StopStarletSound();
+    if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
     if (Motel.Number==52) StopAdvanceSound();
