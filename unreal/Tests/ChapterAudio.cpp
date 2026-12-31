@@ -36,6 +36,8 @@
 #include "PosadkaConvoy.h"
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaSidingSound.h"
+#include "PosadkaStory.h"
+#include "PosadkaEscapeLines.h"
 #include "PosadkaBankYardLines.h"
 #include "PosadkaEightLines.h"
 #include "PosadkaBraceLines.h"
@@ -172,6 +174,10 @@ struct APosadkaMode
         PosadkaAdvance::Take Fund;
         PosadkaStudio::Take Studio;
     } Motel;
+    PosadkaStory::Campaign Story;
+    TWeakObjectPtr<UAudioComponent> EscapeNotice;
+    void EscapeSound(PosadkaEscape::Event);
+    void StopEscapeSound();
     TWeakObjectPtr<UAudioComponent> BankYardNotice;
     void BankYardSound(PosadkaBankYard::Event);
     void StopBankYardSound();
@@ -339,6 +345,10 @@ struct APosadkaMode
 namespace PosadkaChapterSpeech
 {
 bool Read(Stereo&,const Cue&){return false;}
+}
+namespace PosadkaEscape::Dialogue
+{
+std::vector<int16_t> Play(Event E,bool UtugDrives){return Foley::Sound(E,UtugDrives);}
 }
 namespace PosadkaBankYard::Dialogue
 {
@@ -1393,6 +1403,28 @@ int main()
     CheckHomeAudio();
     CheckDeliveryAudio();
     CheckSpotAudio();
+    {
+        using Scene=PosadkaEscape::Event;
+        APosadkaMode Run;
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.EscapeSound(Scene::Start);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.EscapeSound(Scene::Keys);UGameplayStatics::Paused=false;
+        assert(!Run.EscapeNotice.IsValid() && Device.Starts==Starts);
+        for (bool Utug:{false,true})
+        {
+            Run.Story.Lead=Utug ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
+            for (int I=1;I<=int(Scene::Arrive);++I)
+            {
+                Run.EscapeSound(Scene(I));
+                assert(Device.Playing && !Device.bIsUISound && Run.EscapeNotice.IsValid());
+                assert(Device.Wave->Queued==PosadkaEscape::Foley::Sound(Scene(I),Utug));
+            }
+        }
+        Run.EscapeSound(Scene::None);
+        assert(!Device.Playing && !Run.EscapeNotice.IsValid() && Device.Starts==Starts+28);
+        Run.StopEscapeSound();Run.StopEscapeSound();
+        assert(!Run.MasterRequests && !Device.Playing && !Run.EscapeNotice.IsValid());
+    }
     {
         using P=PosadkaEight::Phase;
         APosadkaMode Bank;

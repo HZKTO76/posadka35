@@ -1,0 +1,16 @@
+[
+  {"key": "m58_drive", "speaker": "Tsarev", "text": "До двора я. Потом ты.", "limit_ms": 2400},
+  {"key": "m58_keys", "speaker": "Utug", "text": "Ты обещал мне руль. Во дворе.", "limit_ms": 2400},
+  {"key": "m58_witness", "speaker": "Utug", "text": "Одни у сторожа остались.", "limit_ms": 2400},
+  {"key": "m58_all", "speaker": "Utug", "text": "Смотри, все за нами!", "limit_ms": 2400},
+  {"key": "m58_yard", "speaker": "Utug", "text": "Заезжай во двор.", "limit_ms": 2400},
+  {"key": "m58_far", "speaker": "Utug", "text": "Через дальний? Поехали.", "limit_ms": 2400},
+  {"key": "m58_near", "speaker": "Utug", "text": "Тут встань. Меняемся.", "limit_ms": 2400},
+  {"key": "m58_seen", "speaker": "Tsarev", "text": "Они видят. Рано!", "limit_ms": 2400},
+  {"key": "m58_slow", "speaker": "Utug", "text": "Рано! Сначала остановись.", "limit_ms": 2400},
+  {"key": "m58_switch", "speaker": "Utug", "text": "Руль у меня. Глянь назад.", "limit_ms": 2400},
+  {"key": "m58_lost", "speaker": "Tsarev", "text": "В зеркалах пусто. Тише.", "limit_ms": 2400},
+  {"key": "m58_found", "speaker": "Tsarev", "text": "Опять сели на хвост!", "limit_ms": 2400},
+  {"key": "m58_clear", "speaker": "Tsarev", "text": "Ушли. Теперь к Роме.", "limit_ms": 2400},
+  {"key": "m58_bag", "speaker": "Roma", "text": "Моя доля влезла в мешок?", "limit_ms": 2400}
+]

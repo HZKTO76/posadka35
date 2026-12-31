@@ -2,22 +2,22 @@
 
 Используй подключённый ElevenLabs и сохранённый голос Царёва. В ElevenLabs передавай только текст нужной реплики и параметры её озвучивания. Если нужен вход, открой страницу авторизации и дай мне войти. Пароли и ключи в чат не запрашивай. Только доступные кредиты, без покупок, смены подписки и клонирования. Если роль нельзя подтвердить, пропусти её и продолжай с остальными.
 
-Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-eight-count, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
+Работай в отдельной копии audio/ue56-elevenlabs. Проверь git status --short --branch, обнови ветку без перезаписи чужой работы и прочти AGENTS.md. Возьми свежие листы и проверку из codex/ue56-city-hears, не сливая ветки. Эти команды для Bash запускай из корня копии audio/ue56-elevenlabs.
 
 set -eo pipefail
-git fetch origin codex/ue56-eight-count
+git fetch origin codex/ue56-city-hears
 brief=$(mktemp -d)
 takes="${P35_TAKES:-$PWD/unreal/Saved/ElevenDelivery}"
-git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
+git archive FETCH_HEAD unreal/Docs/Handoff/{VoiceRecording.md,Convoy/{convoy-sheet,lines{41..47},lines_keys}.json,OpenAir/{Voices.md,lines48.json,crowd48.json,openair-lines.csv},Contract/{Voices.md,lines49.json,contract-lines.csv},Window/{Voices.md,lines50.json,window-lines.csv},Studio/{Voices.md,lines51.json,studio-lines.csv},Advance/{Voices.md,lines52.json,advance-lines.csv},BankYard/{Voices.md,lines53.json,bankyard-lines.csv},BusStop/{Voices.md,lines54.json,busstop-lines.csv},Courtesy/{Voices.md,lines55.json,courtesy-lines.csv},Brace/{Voices.md,lines56.json,brace-lines.csv},Eight/{Voices.md,lines57.json,eight-lines.csv},Escape/{Voices.md,lines58.json,escape-lines.csv}} unreal/Tests/{VoiceDelivery,ElevenTakes}.py | tar -xf - -C "$brief"
 check="$brief/unreal/Tests/VoiceDelivery.py"
 voices="$PWD/unreal/Content/PosadkaStory/Voices"
 python3 -B "$check" --voices "$voices" --pending > "$brief/pending.json"
 
-В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace и Eight. Полные листы охватывают 502 уникальных дубля на 13 324 знака. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 282 реплики на 6 420 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
+В распакованном unreal/Docs/Handoff/ прочти VoiceRecording.md и файлы Voices.md в OpenAir, Contract, Window, Studio, Advance, BankYard, BusStop, Courtesy, Brace, Eight и Escape. Полные листы охватывают 516 уникальных дублей на 13 631 знак. На срезе d531f73 уже есть 220 из них, включая все три ответа зала. Тогда оставалось 296 реплик на 6 727 знаков. Семь архивных файлов №47 сохрани. Для телефона в №49 игра берёт m48_both из №48, второй раз его не записывай.
 
 Храни выгрузки между запусками в "$takes". Если переносишь работу в новую копию, укажи прежний каталог через P35_TAKES до запуска команд. После обрыва заказа сверь историю ElevenLabs и прежние выгрузки. Скачай уже оплаченный дубль. Если не удалось подтвердить, был ли он создан, пропусти ключ и укажи его в отчёте.
 
-Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52, №53, №54, №55, №56 и №57. Для примера ниже выбран №47. Дальше меняй только part.
+Для каждой сцены вычисляй актуальный остаток в копии ветки записи. Сначала закрой пропуски №47 и отправь новые дубли. Затем «Два ключа» (Keys, начни с keys_bet_tsarev_01, если первая реплика сцены «На спор» ещё отсутствует), №46–41, №48, №49, №50, №51, №52, №53, №54, №55, №56, №57 и №58. Для примера ниже выбран №47. Дальше меняй только part.
 
 part=47
 python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pending-$part.json"
@@ -37,6 +37,8 @@ python3 -B "$check" --voices "$voices" --part "$part" --pending > "$brief/pendin
 В №56 «Держи дверь» читай Brace/lines56.json и Brace/brace-lines.csv. Утюг держит пожарную штору на лестнице. У него 7 реплик, у Царёва 4, у кассира и старика по 2, у Бпанчика, Антона и сторожа по одной. Старик (Elder) и сторож (Guard) говорят разными голосами. Кассир (Cashier) — женщина. Всего 18 ключей на 276 знаков. По 2 секунды максимум. В таблице 20 окон, потому что m56_counter и m56_bend подходят к обоим проходам. Запиши каждый ключ один раз. В фазе падения Fall звучат только шумы.
 
 Для №57 «Ровно восемь» возьми Eight/lines57.json и Eight/eight-lines.csv. У Утюга 10 реплик, у Царёва 9, у Антона 3. Всего 22 ключа на 394 знака, до 2 секунд на каждый с паузами. В m57_hear сохрани «Шото слышно?» дословно. Утюг спрашивает сухо и спокойно своим голосом. При втором сбое m57_again он помогает другу замедлиться. Антон зовёт из прохода. Все голоса запиши чисто, без фильтров. Во время Count слова и счёт не нужны.
+
+Для №58 «Город слышит» возьми Escape/lines58.json и Escape/escape-lines.csv. В полном листе 14 реплик на 307 знаков, каждая до 2,4 секунды с паузами. Царёв говорит 5 раз, Утюг 8. В m58_bag Рома (Roma) спрашивает о своей доле. У Ромы отдельный голос. Если он недоступен, пропусти только этот ключ. Положение голосов при смене водителя меняет игра. Для m58_lost и m58_found нужен один дубль на каждый ключ независимо от того, кто за рулём.
 
 Царёв — главный герой. Утюг — мужчина, его лучший друг и напарник. Сверь тембры с Voices/47/breakdown.pcm, rescue.pcm и start.pcm (Царёв, Утюг и Дюша соответственно). Играй по ситуации. Соблюдай текст, speaker, key и limit_ms с паузами. Отдельный чистый голос без музыки, эффектов и фона. Прослушай каждый дубль. Не ускоряй и не обрезай слова.
 
