@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[«На спор», 16 с с музыкой, голосами и шумами](Docs/Handoff/VoiceCheck/OnTheBet.mp4). Монтаж из игровых данных в Blender и FFmpeg, 484 КБ. [Проверка звука](Docs/Handoff/VoiceCheck.md) · [Текст задания для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
+
 [№58 · Город слышит](Docs/Handoff/Escape.md). За Царёва начать у «Рубежа» по E. Выбрать двор на Ленина или Калинина клавишами 1 и 2. На стоянке вне поля зрения ДПС передать ключи Утюгу по Tab. Уйти от погони и передать сумки Роме. [Карта](Docs/Handoff/Escape/EscapeMap.jpg) · [Проверка на Windows](Docs/Handoff/Escape.md#повторить).
 
 [№57 · Ровно восемь](Docs/Handoff/Eight.md). Остановиться у «Рубежа», передать руль Царёву, войти по E. Две четвёрки для Утюга и решение о судьбе Антона. [Отсылки в миссиях и свободном городе](Docs/Handoff/References.md) · [Мимика у вокзала и гаража вне UE](Docs/Handoff/References/Reactions.jpg).
