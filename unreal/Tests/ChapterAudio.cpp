@@ -43,6 +43,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaBackwaterLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
@@ -193,6 +194,7 @@ struct APosadkaMode
         PosadkaTour::Take Tour;
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
+        PosadkaBackwater::Take Backwater;
         PosadkaApron::Take Apron;
         PosadkaCargo::Take Cargo;
         PosadkaRelay::Take Relay;
@@ -210,6 +212,10 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
     void CylinderSound(PosadkaCylinder::Event);
     void StopCylinderSound();
+    TWeakObjectPtr<UAudioComponent> BackwaterNotice,BackwaterClick;
+    void BackwaterSound();
+    void BackwaterBelt();
+    void StopBackwaterSound();
     TWeakObjectPtr<UAudioComponent> ApronNotice;
     void ApronSound();
     void StopApronSound();
@@ -454,6 +460,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaAirlift::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaBackwater::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1612,6 +1625,40 @@ int main()
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
         assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+    }
+    {
+        using P=PosadkaBackwater::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Backwater;
+        UAudioComponent Buckle;
+        V.Side=V.Pick=1;V.Cut(P::Brace);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.BackwaterSound();Run.BackwaterBelt();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.BackwaterSound();Run.BackwaterBelt();UGameplayStatics::Paused=false;
+        assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.BackwaterSound();
+            assert(Run.BackwaterNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==V.Audible());
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaBackwater::Foley::Sound(V));
+                if (V.Audible()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Brace)
+            {
+                auto* Main=Device.Wave;
+                UGameplayStatics::Output=&Buckle;Run.BackwaterBelt();UGameplayStatics::Output=&Device;
+                assert(Run.BackwaterClick.IsValid() && Buckle.Wave->Queued==PosadkaBackwater::Foley::Belt());
+                assert(Buckle.Playing && !Buckle.bIsUISound && Main==Device.Wave && Device.Playing);
+            }
+            if (V.Now==P::Splash) assert(Run.BackwaterClick.IsValid() && Buckle.Playing);
+        }
+        Run.StopBackwaterSound();Run.StopBackwaterSound();
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
+        assert(Buckle.Starts==1 && !Buckle.Playing);
+        assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
     }
     {
         using P=PosadkaApron::Phase;

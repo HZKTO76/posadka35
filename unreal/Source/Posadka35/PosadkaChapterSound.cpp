@@ -32,6 +32,7 @@
 #include "PosadkaTourLines.h"
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
+#include "PosadkaBackwaterLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
@@ -352,6 +353,32 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::BackwaterSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Backwater;
+    const auto Track=PosadkaBackwater::Dialogue::Play(V);
+    if (Track.empty()) {StopBackwaterSound();return;}
+    PlayChapterSignal(this,BackwaterNotice,Track,0.,true,V.Audible());
+}
+
+// Замок срабатывает по нажатию. При позднем нажатии отзвук
+// остаётся в кабине, даже когда начался удар о настил.
+void APosadkaMode::BackwaterBelt()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,BackwaterClick,PosadkaBackwater::Foley::Belt(),0.,true);
+}
+
+void APosadkaMode::StopBackwaterSound()
+{
+    VoiceTail={};
+    if (BackwaterNotice.IsValid()) BackwaterNotice->Stop();
+    if (BackwaterClick.IsValid()) BackwaterClick->Stop();
+    BackwaterNotice=nullptr;
+    BackwaterClick=nullptr;
 }
 
 void APosadkaMode::ApronSound()

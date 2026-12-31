@@ -62,8 +62,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         if (BreakAt<Beat.Len()) Row(Beat.Mid(BreakAt+1),262,20,Muted);
         Row(UTF8_TO_TCHAR(R.Recall()),310,20,Warm);
         if (R.Page==74) Row(R.Choice[73]==2 ?
-            TEXT("Колонна вывела людей. Утюг уже у ремней.") :
-            TEXT("Антон уводит борт к воде. Утюг, берись за ремни!"),352,18,Cool);
+            TEXT("Колонна помогла. Ранний сигнал.    I    На борт за Утюга.") :
+            TEXT("Антон уводит борт к воде.    I    На борт за Утюга."),352,18,Cool);
         if (R.Page==75) Row(R.First(74) ? TEXT("Утюг держится на воде. Подтяни лодку к крылу.") :
             Play.NeedsRing() ? TEXT("Плечо повреждено. Утюг держится за крыло одной рукой.") :
             TEXT("Утюг в круге. Теперь подтяни лодку к нему."),352,18,Cool);
