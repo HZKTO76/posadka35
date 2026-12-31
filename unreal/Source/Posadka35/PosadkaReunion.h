@@ -11,7 +11,7 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
-enum class Aside { None,StationClock,WetShoes,ClubBass };
+enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat };
 
 struct Moment
 {
@@ -247,7 +247,7 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
-    bool StationHeard=false,RainHeard=false,ClubHeard=false;
+    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false;
     bool AtClub(const Situation& S) const
     {
         return !ClubHeard && S.FreeCity && S.Near==Place::Club && S.ByCar;
@@ -270,6 +270,13 @@ class Life
             Scene.Answer="Норма-а-ально. У меня в кедах Кубена.";
             Scene.Detail=Aside::WetShoes;
             RainHeard=true;
+        }
+        else if (!ShopHeard && Scene.Beat==1 && S.FreeCity && S.Near==Place::Shop && S.ByCar)
+        {
+            Scene.Opening="Каспер взял две шаурмы. Одну нам.";
+            Scene.Answer="Ничоси! Это точно наш Каспер?";
+            Scene.Detail=Aside::ShopTreat;
+            ShopHeard=true;
         }
         else if (Scene.Beat==4 && AtClub(S))
         {

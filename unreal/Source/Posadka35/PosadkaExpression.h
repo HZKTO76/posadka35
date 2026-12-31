@@ -159,6 +159,16 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=(Utug ? .16f:.08f)*Check+.14f*Surprise;
         C.Squint=(Utug ? .19f:.04f)*Check+.23f*Grin;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::ShopTreat)
+    {
+        // «Одну нам». Утюг удивляется, потом с сомнением щурится.
+        const float Surprise=Beat(T,2.15f,2.86f,3.52f,4.12f);
+        const float Check=Beat(T,3.74f,4.33f,5.04f,5.79f);
+        C.Brow=Utug ? .86f*Surprise-.37f*Check:.28f*Beat(T,.19f,.47f,2.3f,2.93f);
+        C.Smile=Utug ? .22f*Check:.57f*Beat(T,3.63f,4.65f,5.31f,5.94f);
+        C.Tension=Utug ? .16f*Surprise:0.f;
+        C.Squint=Utug ? .32f*Check:.23f*C.Smile;
+    }
     else if (Shot.Detail==PosadkaReunion::Aside::WetShoes)
     {
         // Утюг щурится от дождя, на затянутом ответе на секунду

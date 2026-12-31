@@ -31,17 +31,18 @@ int main(int argc,char** argv)
         Time=2.f+Frame/20.f;
         Cue=PosadkaFace::Recording(Utug,true,Time);
     }
-    else if (Name=="station-clock" || Name=="wet-shoes")
+    else if (Name=="station-clock" || Name=="wet-shoes" || Name=="shop-treat")
     {
         using namespace PosadkaReunion;
-        const bool Rain=Name=="wet-shoes";
-        Situation S{true,false,false,false,false,Rain,false,true,232.,Rain ? Place::Garage:Place::Station};
+        const bool Rain=Name=="wet-shoes",Shop=Name=="shop-treat";
+        Situation S{true,false,false,false,false,Rain,false,true,232.,Shop ? Place::Shop:Rain ? Place::Garage:Place::Station};
+        S.FreeCity=Shop;
         Life L;
         for (int I=0;I<90*60;++I) L.Tick(1./60.,S,0);
         S.Clear=S.Switched=true;
-        L.Tick(0.,S,Rain ? 7:0);
+        L.Tick(0.,S,Shop ? 1:Rain ? 7:0);
         auto Shot=L.Now();
-        if (Shot.Detail!=(Rain ? Aside::WetShoes:Aside::StationClock)) return 2;
+        if (Shot.Detail!=(Shop ? Aside::ShopTreat:Rain ? Aside::WetShoes:Aside::StationClock)) return 2;
         if (!(std::cin>>Shot.Seconds) || !(Shot.Seconds>=0. && Shot.Seconds<6.)) return 2;
         Cue=PosadkaFace::Exchange(Shot,!Utug,Utug);
     }
@@ -133,6 +134,14 @@ int main(int argc,char** argv)
         });
     }
     if (Take) assert(Max<260.f);
+    // На границе паузы Царёв плавно возвращает бровь и губы в покой.
+    // Для почти нулевой команды проверяем уменьшение смещения вместе с ней.
+    else if (Name=="shop-treat" && !Utug && Cue!=PosadkaFace::Cue{})
+    {
+        const float Strength=std::max({std::abs(Cue.Brow),Cue.Smile,Cue.Jaw,Cue.Round,Cue.Squint,Cue.Tension});
+        assert(Max<20.f && Max>.1f*std::min(1.f,Strength/.08f));
+        if (Strength<.02f) assert(Max<.5f);
+    }
     else assert(Max<20.f && ((Max>.1f)==(!Before && (Utug || Cue!=PosadkaFace::Cue{}))));
     std::printf("%s,%s,%.4f\n",argv[2],argv[3],Max);
 }
