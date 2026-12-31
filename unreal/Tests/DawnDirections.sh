@@ -9,6 +9,7 @@ case ${2:-Dawn} in
     Market) mission=Market; report=market ;;
     Proof) mission=Proof; report=proof ;;
     Duet) mission=Duet; report=duet ;;
+    BusStop) mission=BusStop; report=busstop ;;
     BankYard) mission=BankYard; report=bankyard ;;
     Advance) mission=Advance; report=advance ;;
     Studio) mission=Studio; report=studio ;;

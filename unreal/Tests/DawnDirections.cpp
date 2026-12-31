@@ -102,9 +102,11 @@ struct APosadkaMode
     PosadkaSiding::Take Siding;
     PosadkaBankYard::Order YardOrder;
     PosadkaBankYard::Run BankYard;
+    PosadkaBusStop::Order BusStopOrder;
     PosadkaAdvance::Order AdvanceOrder;
     PosadkaStudio::Order StudioOrder;
     PosadkaWindow::Order WindowOrder;
+    bool bBusStopMissing=false;
     bool bAdvanceMissing=false;
     bool bStudioMissing=false;
     bool bWindowMissing=false;
@@ -236,6 +238,7 @@ struct APosadkaHud
     void ConvoyDirection(const APosadkaMode&,float);
     void SidingDirection(const APosadkaMode& Mode,float Top);
     void BankYardDirection(const APosadkaMode&,float);
+    void BusStopDirection(const APosadkaMode&,float,float,float);
     void AdvanceDirection(const APosadkaMode&,float,float,float);
     void StudioDirection(const APosadkaMode&,float,float,float);
     void WindowDirection(const APosadkaMode&,float,float,float);
@@ -283,7 +286,7 @@ static bool Near(FVector2D A,FVector2D B)
 }
 #endif
 
-#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS) && !defined(P35_LATCH_DIRECTIONS) && !defined(P35_SPARE_DIRECTIONS) && !defined(P35_SIDING_DIRECTIONS) && !defined(P35_CONVOY_DIRECTIONS) && !defined(P35_OPENAIR_DIRECTIONS) && !defined(P35_CONTRACT_DIRECTIONS) && !defined(P35_STUDIO_DIRECTIONS) && !defined(P35_WINDOW_DIRECTIONS) && !defined(P35_ADVANCE_DIRECTIONS) && !defined(P35_BANKYARD_DIRECTIONS)
+#if !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS) && !defined(P35_LATCH_DIRECTIONS) && !defined(P35_SPARE_DIRECTIONS) && !defined(P35_SIDING_DIRECTIONS) && !defined(P35_CONVOY_DIRECTIONS) && !defined(P35_OPENAIR_DIRECTIONS) && !defined(P35_CONTRACT_DIRECTIONS) && !defined(P35_STUDIO_DIRECTIONS) && !defined(P35_WINDOW_DIRECTIONS) && !defined(P35_ADVANCE_DIRECTIONS) && !defined(P35_BANKYARD_DIRECTIONS) && !defined(P35_BUSSTOP_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;
