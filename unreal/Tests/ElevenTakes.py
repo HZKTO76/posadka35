@@ -7,6 +7,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/BusStop/lines54.json --speaker Anton
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Courtesy/lines55.json --speaker Guard
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Brace/lines56.json --speaker Elder
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Eight/lines57.json --speaker Tsarev
 
 Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
 окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,

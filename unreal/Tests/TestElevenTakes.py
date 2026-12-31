@@ -111,6 +111,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_eight_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Eight/lines57.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Anton"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Elder", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_elder_is_not_guard(self):
         self.write([r for r in self.lines if r["speaker"] in ("Elder", "Guard")])
         os.environ.update(self.keys)
