@@ -1,0 +1,110 @@
+[
+  {
+    "key": "m46_call_key",
+    "speaker": "Utug",
+    "text": "Ключ убрал? Вон Дюша идёт.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_call_duty",
+    "speaker": "Utug",
+    "text": "Дежурный звонил. Дюша идёт.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_call_glove",
+    "speaker": "Utug",
+    "text": "Бардачок прикрой. Идёт.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_call_fight",
+    "speaker": "Dyusha",
+    "text": "Вайпер с фингалом. Вы чего?",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_call_mama",
+    "speaker": "Dyusha",
+    "text": "Ну как там Мама, открылась?",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_call_closer",
+    "speaker": "Tsarev",
+    "text": "Сядь ближе. Тут такое дело…",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_hold_train",
+    "speaker": "Dyusha",
+    "text": "Погоди, пропущу товарняк.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_hold_edit",
+    "speaker": "Utug",
+    "text": "У меня копия, у тебя целиком.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_hold_full",
+    "speaker": "Utug",
+    "text": "В наушнике всё слышно.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_card_voice",
+    "speaker": "Dyusha",
+    "text": "Сотри мой голос, Царёв.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_card_erase",
+    "speaker": "Tsarev",
+    "text": "Вот карта. Стирай сам.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_card_anton",
+    "speaker": "Dyusha",
+    "text": "Антон ждёт вас у лесосклада.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_keep_engineer",
+    "speaker": "Dyusha",
+    "text": "Ладно. Есть у вас звукач?",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_keep_bpan",
+    "speaker": "Tsarev",
+    "text": "БПАН своих подтянет.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_keep_deliver",
+    "speaker": "Dyusha",
+    "text": "Везите звук Антону на лесосклад.",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_number_memory",
+    "speaker": "Dyusha",
+    "text": "«Я за свой бокс уже отдал».",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_number_recall",
+    "speaker": "Utug",
+    "text": "Сам вспомнил?",
+    "limit_ms": 1920
+  },
+  {
+    "key": "m46_number_witness",
+    "speaker": "Dyusha",
+    "text": "Звукач всё слышал. Лови номер.",
+    "limit_ms": 1920
+  }
+]

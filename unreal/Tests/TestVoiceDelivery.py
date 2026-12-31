@@ -1,0 +1,61 @@
+"""Тест загрузки в отдельный временный каталог. Никаких обращений к ElevenLabs."""
+import contextlib
+import io
+from pathlib import Path
+import tempfile
+import unittest
+import wave
+
+import VoiceDelivery as vo
+
+
+class TestVoices(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.src = Path(tmp.name)/"in"
+        self.dst = Path(tmp.name)/"out"
+        self.src.mkdir()
+        self.group = vo.schedule()["47"]
+        self.item = self.group[0]
+        self.key = self.item["key"]
+        self.take = (vo.VOICES/"47"/"swap.pcm").read_bytes()
+
+    def run_test(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return vo.accept("47", self.group, self.dst, self.src)
+
+    def test_catalog(self):
+        source = "".join(p.read_text(encoding="utf-8") for p in (vo.BASE/"Source/Posadka35").glob("*.h"))
+        for group in vo.schedule().values():
+            for line in group:
+                self.assertIn(line["text"], source, line["key"])
+
+    def test_sound(self):
+        for data in (b"", self.take[:-1], bytes(len(self.take)), self.take*2,
+                     self.take[:-2]+bytes([255, 127]), b"RIFF"+self.take[4:]):
+            with self.assertRaises(ValueError):
+                vo.inspect(data, self.item)
+
+    def test_import(self):
+        with wave.open(str(self.src/(self.key+".wav")), "wb") as out:
+            out.setparams((1, 2, 24000, 0, "NONE", ""))
+            out.writeframes(self.take)
+        self.assertEqual(len(self.run_test()), len(self.group)-1)
+        self.assertNotIn(self.key, self.run_test())
+        target = self.dst/(self.key+".pcm")
+        self.assertEqual(target.read_bytes(), self.take)
+        (self.src/target.name).write_bytes(self.take[:-2])
+        with self.assertRaises(FileExistsError):
+            self.run_test()
+        self.assertEqual(target.read_bytes(), self.take)
+
+    def test_wrong_mission(self):
+        (self.src/"swap.pcm").write_bytes(self.take)
+        with self.assertRaises(ValueError):
+            self.run_test()
+        self.assertFalse(self.dst.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,17 @@
+[
+  {"key": "m43_van", "speaker": "Utug", "text": "Опять этот фургон. Я записал трубу.", "limit_ms": 1900},
+  {"key": "m43_pipe", "speaker": "Utug", "text": "Мама пустила за бокс. С трубы писал.", "limit_ms": 1900},
+  {"key": "m43_shift", "speaker": "Utug", "text": "Меня к трубе пустила. А про вахту зря я.", "limit_ms": 1900},
+  {"key": "m43_wall", "speaker": "Tsarev", "text": "Я писал у стены. Сведём, как треки.", "limit_ms": 1900},
+  {"key": "m43_retry", "speaker": "Utug", "text": "Давай придержу. Слушай, как он сдувается.", "limit_ms": 1900},
+  {"key": "m43_protection", "speaker": "Viper", "text": "С неё за охрану. Потом ворота открою.", "limit_ms": 1900},
+  {"key": "m43_paid", "speaker": "Dyusha", "text": "Вайпер, я за свой бокс уже отдал.", "limit_ms": 1900},
+  {"key": "m43_recognise", "speaker": "Tsarev", "text": "Стой. Второй — Дюша. Тоже платит.", "limit_ms": 1900},
+  {"key": "m43_mother", "speaker": "Utug", "text": "Маме дать послушать? Она его знает.", "limit_ms": 1900},
+  {"key": "m43_original", "speaker": "Tsarev", "text": "Держи весь дубль. Не выкладывай.", "limit_ms": 1900},
+  {"key": "m43_ask", "speaker": "Utug", "text": "Сначала спрошу Дюшу.", "limit_ms": 1900},
+  {"key": "m43_edit", "speaker": "Tsarev", "text": "Тут только Вайпер. Дюшу вырезал.", "limit_ms": 1900},
+  {"key": "m43_pause", "speaker": "Utug", "text": "Оставь паузу. Сам доскажет.", "limit_ms": 1900},
+  {"key": "m43_keys", "speaker": "Utug", "text": "За ключами я сам.", "limit_ms": 1500},
+  {"key": "m43_signal", "speaker": "Tsarev", "text": "Я у ворот. Два коротких, если что.", "limit_ms": 1500}
+]

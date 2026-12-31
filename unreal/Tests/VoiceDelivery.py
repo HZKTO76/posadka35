@@ -1,0 +1,121 @@
+"""Приёмка реплик из ElevenLabs. Из unreal/ — python3 -B Tests/VoiceDelivery.py --help"""
+import argparse
+from array import array
+from collections import Counter
+from itertools import chain
+import math
+from pathlib import Path
+import subprocess
+import sys
+
+from ElevenTakes import sheet, validate
+
+BASE = Path(__file__).resolve().parents[1]
+SHEETS = BASE / "Docs/Handoff/Convoy"
+VOICES = BASE / "Content/PosadkaStory/Voices"
+PARTS = ("47", "Keys", "46", "45", "44", "43", "42", "41")
+ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
+
+
+def schedule():
+    sections = {part: sheet(SHEETS / ("lines_keys.json" if part == "Keys" else f"lines{part}.json"))
+                for part in PARTS}
+    lines = list(chain.from_iterable(sections.values()))
+    if len({line["key"].casefold() for line in lines}) != len(lines):
+        raise ValueError("Повтор ключа в листах")
+    if len({(line["speaker"], line["text"]) for line in lines}) != len(lines):
+        raise ValueError("Повтор реплики одного исполнителя")
+    for part, group in sections.items():
+        prefix = "keys_" if part == "Keys" else f"m{part}_"
+        for line in group:
+            if not line["key"].startswith(prefix):
+                raise ValueError(line["key"])
+    return sections
+
+
+def inspect(data, line):
+    validate(data, line)
+    pcm = array("h", data)
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    peak = max(map(abs, pcm))
+    rms = math.sqrt(sum(n*n for n in pcm) / len(pcm))
+    if peak >= 32767 or rms < 180:
+        raise ValueError(f"{line['key']} — перегруз или слишком тихо")
+    return len(pcm) / 24, 20 * math.log10(peak / 32768), 20 * math.log10(rms / 32768)
+
+
+def decode(path, line):
+    if path.suffix.lower() == ".pcm":
+        with path.open("rb") as src:
+            return src.read(48 * line["limit_ms"] + 1)
+    # Декодируем весь дубль, никогда не отрезаем конец слова под лимит.
+    return subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror",
+        "-protocol_whitelist", "file", "-i", str(path), "-map", "0:a:0", "-ac", "1",
+        "-ar", "24000", "-f", "s16le", "-"])
+
+
+def accept(part, group, folder, source=None):
+    expected = {r["key"]: r for r in group}
+    if source:
+        for entry in sorted(source.iterdir()):
+            if entry.suffix.lower() not in (".wav", ".mp3", ".pcm", ".flac"):
+                continue
+            if entry.is_symlink() or not entry.is_file() or entry.stem not in expected:
+                raise ValueError(f"Неизвестный файл {entry.name}")
+            row = expected[entry.stem]
+            data = decode(entry, row)
+            inspect(data, row)
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / (entry.stem + ".pcm")
+            if target.is_symlink():
+                raise ValueError(target)
+            if target.exists() and target.read_bytes() == data:
+                continue
+            with target.open("xb") as output:
+                output.write(data)
+    if folder.exists():
+        for path in folder.iterdir():
+            archived = part == "47" and path.stem in ARCHIVE
+            if (path.is_symlink() or not path.is_file() or path.suffix != ".pcm"
+                    or (not archived and path.stem not in expected)):
+                raise ValueError(f"Лишний файл {path.name}")
+    missing = []
+    for key, row in expected.items():
+        path = folder / (key + ".pcm")
+        if not path.exists():
+            missing.append(key)
+            continue
+        duration, peak, rms = inspect(decode(path, row), row)
+        print(f"{key},{row['speaker']},{duration:.2f},{peak:.2f},{rms:.2f}")
+    return missing
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--part", choices=PARTS)
+    parser.add_argument("--source", type=Path, help="Добавить WAV, MP3, FLAC или PCM для одной части без замены")
+    parser.add_argument("--require-all", action="store_true", help="Ошибка при отсутствии хотя бы одной фразы")
+    args = parser.parse_args()
+    if args.source and not args.part:
+        parser.error("--source требует --part")
+    sections = schedule()
+    if args.part:
+        sections = {args.part: sections[args.part]}
+    print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")
+    missing = []
+    for part, group in sections.items():
+        missing.extend(accept(part, group, VOICES/part, args.source))
+    rows = list(chain.from_iterable(sections.values()))
+    print("По ролям", dict(Counter(r["speaker"] for r in rows)), file=sys.stderr)
+    print("Текст", sum(len(r["text"]) for r in rows), "символов. Получено",
+          len(rows)-len(missing), "из", len(rows), file=sys.stderr)
+    if args.require_all and missing:
+        raise ValueError("Нет дублей " + ", ".join(missing))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

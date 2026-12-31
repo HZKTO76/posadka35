@@ -1,5 +1,6 @@
 // Привязка дорожной симуляции к миру. Машины сохраняют слоты, меши и компоненты света при переезде.
 #include "PosadkaMode.h"
+#include "PosadkaConvoyTraffic.h"
 #include "PosadkaTwoKeys.h"
 #include "PosadkaTaxiSign.h"
 #include "ProceduralMeshComponent.h"
@@ -87,7 +88,7 @@ int32 APosadkaMode::UpdateTraffic(float Dt,bool Restart)
     const auto SkyState=Weather.Read();
     // Поток обновляется раньше ДПС. На этом шаге учитываем все оставшиеся
     // на дороге экипажи, включая отозванные и разбитые.
-    std::array<PosadkaTraffic::Occupant,PosadkaPursuit::Chase::Capacity+1> Bodies{};
+    std::array<PosadkaTraffic::Occupant,PosadkaPursuit::Chase::Capacity+2> Bodies{};
     std::size_t Count=0;
     const bool bStation=bStory && Story.Place==PosadkaStory::Stop::Station &&
         Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
@@ -101,6 +102,8 @@ int32 APosadkaMode::UpdateTraffic(float Dt,bool Restart)
     else for (const auto& Unit:Pursuit.Units)
         if (Unit.Active()) Bodies[Count++]=PosadkaTraffic::Body(Unit.Car);
     if (IsValid(Companion)) Bodies[Count++]=Obstacle(Companion,true);
+    if (IsValid(SoundVan))
+        Bodies[Count++]=PosadkaConvoy::Cab(Convoy.At,Convoy.Speed);
     StationPickup.Dispatch(Traffic,Player,Walker ? &Pedestrian : nullptr,{Bodies.data(),Count});
     Traffic.Advance(Dt,Player,Walker ? &Pedestrian : nullptr,SkyState.Wet,{Bodies.data(),Count});
     UpdatePursuit(Dt,Restart);

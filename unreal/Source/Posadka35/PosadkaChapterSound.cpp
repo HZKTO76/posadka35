@@ -19,6 +19,8 @@
 #include "PosadkaHomeSound.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
+#include "PosadkaSoundcheckSound.h"
+#include "PosadkaConvoyLines.h"
 #include "PosadkaSidingSound.h"
 #include "PosadkaSpareSound.h"
 #include "PosadkaLatchSound.h"
@@ -282,6 +284,19 @@ void APosadkaMode::BeatSound(bool bReply)
     }
     const double At=std::clamp(BeatRide.T,2.4,4.2);
     PlayChapterSignal(this,GateEcho,PosadkaBeat::Echo(&StoryMaster,BeatRide.Line,Mix,BeatRide.Hit,At),At);
+}
+
+void APosadkaMode::ConvoySound(PosadkaSoundcheck::Foley::Event Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Mix=PosadkaConvoy::Dialogue::Play(Cue,ConvoyOrder.Driver(),Chapters.Book.Extra(46),Convoy.Recorded);
+    PlayChapterSignal(this,ConvoyNotice,Mix,0.,true);
+}
+
+void APosadkaMode::StopConvoySound()
+{
+    if (ConvoyNotice.IsValid()) ConvoyNotice->Stop();
+    ConvoyNotice=nullptr;
 }
 
 void APosadkaMode::SidingSound(PosadkaSiding::Foley::Event Cue)

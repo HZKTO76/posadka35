@@ -1,0 +1,8 @@
+key,speaker,offset_ms,samples_24k,peak_out,voice_delta_rms,saturated
+start,Dyusha,230,84792,18414,2944.8,0
+swap,Tsarev,1350,50352,17593,3006.3,0
+breakdown,Tsarev,1650,49680,18136,3052.7,0
+rescue,Utug,480,72216,17379,2793.6,0
+solo,Tsarev,1550,51624,16098,3520.6,0
+crew,Tsarev,2190,38664,17730,3425.8,0
+finish,Tsarev,970,17496,16439,2924.6,0
