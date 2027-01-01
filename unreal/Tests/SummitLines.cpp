@@ -112,6 +112,7 @@ void Review(Take V)
         V.Now==Phase::Years ? PosadkaTwoYears::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::SpanMs(V.Cue()):
+        V.Now==Phase::Bog ? PosadkaBog::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::SpanMs(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::SpanMs(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
@@ -120,11 +121,13 @@ void Review(Take V)
         V.Now==Phase::Years ? PosadkaTwoYears::Foley::Sound(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::Sound(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::Sound(V.Cue()):
+        V.Now==Phase::Bog ? PosadkaBog::Foley::Sound(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::Sound(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
     if (V.Now==Phase::Shore || V.Now==Phase::Reply) Queue.resize(1,&Lines[Quiet]);
     if (V.Now==Phase::Wave || V.Now==Phase::Years) Queue.resize(4,&Lines[Quiet]);
+    if (V.Now==Phase::Bog) Queue.resize(2,&Lines[Quiet]);
     if (V.Now==Phase::Stairs || V.Now==Phase::Apart) Queue.resize(3,&Lines[Quiet]);
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
@@ -225,7 +228,16 @@ int main()
         V.Bond=Split ? PosadkaChapters::Trust::Split:PosadkaChapters::Trust::Partners;
         for (auto P:{Phase::Arrival,Phase::Select,Phase::Confirm,Phase::LastFrame}) {V.Cut(P);Review(V);}
         for (int I=1;I<=int(V.Options().size());++I) {V.Pick=I;V.Cut(Phase::Answer);Review(V);
-            if (V.AtTower()) {V.Cut(Phase::Stairs);Review(V);}
+            if (V.AtTower())
+            {
+                V.Cut(Phase::Stairs);Review(V);
+                if (V.Pick==1) for (int Id=41;Id<=44;++Id)
+                {
+                    auto E=V;
+                    E.Feed=Id>=42;E.Known=Id>=43;E.Protocol=Id==44;
+                    E.Cut(Phase::Bog);assert(E.Cue()==Id);Review(E);
+                }
+            }
             if (V.Split) {V.Cut(Phase::Apart);Review(V);}}
         if (V.AtBridge()) for (int I=4;I<=7;++I)
         {

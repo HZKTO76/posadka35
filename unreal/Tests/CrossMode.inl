@@ -109,7 +109,7 @@ static void CrossRuns(const fs::path& Root)
                     for (int I=0;I<Hz*2/5;++I)
                     {
                         assert(!V.CanAgree());
-                        Key(K::Enter);assert(V.Now==P::Confirm);
+                        Key(I==2 && V.CanFeed() ? K::E:K::Enter);assert(V.Now==P::Confirm);
                     }
                     assert(V.CanAgree());
                     Key(K::Enter);assert(V.Now==P::Answer && V.Pick==Pick && V.Pass!=Split);
@@ -147,6 +147,17 @@ static void CrossRuns(const fs::path& Root)
                     }
                     assert(V.Now==Scene && V.Pick==Pick);
                     assert(V.Rhythm==(Scene==P::Wave && Attempts==3));
+                    if (Predicted==1)
+                    {
+                        Key();
+                        assert(V.Now==P::Bog && V.Feed && V.Cue()==(!B.Extra(86) ? 42:B.Extra(91) ? 44:43));
+                        for (int I=1;I<Tail;++I)
+                        {
+                            assert(V.AtBog() && V.Feed && V.Speak().Actor==-1);
+                            Key(I==Hz ? K::E:K::None);
+                        }
+                        Unchanged();
+                    }
                     if (Predicted==6)
                     {
                         const int Span=3*Hz+int(std::ceil(.08*Hz));
@@ -199,7 +210,7 @@ static void CrossRuns(const fs::path& Root)
                 assert(!V.Active() && M.Chapters.Open);Unchanged();
 
                 Enter();Select();Answer();Last();
-                Key(K::R);assert(V.Now==P::Arrival && V.Pass && !V.Blocked && !V.Pick);
+                Key(K::R);assert(V.Now==P::Arrival && V.Pass && !V.Blocked && !V.Pick && !V.Feed);
                 ++Replays;
                 Select();Answer();Last();
                 // Смена владельца камеры на последнем кадре до записи.
@@ -234,10 +245,16 @@ static void CrossRuns(const fs::path& Root)
                 Journal(K::I);Journal(K::BackSpace);
                 assert(Book.Page==93 && Book.Encode()==Disk && Read()==Disk);
                 Journal(Digit(Pick));
-                assert(Book.Finished() && Book.Encode()==Saved && Read()==Saved);
+                auto ReadingOnly=Saved;
+                if (Predicted==1)
+                {
+                    assert(ReadingOnly[Saved.size()-2]=='b');
+                    ReadingOnly[Saved.size()-2]='1';
+                }
+                assert(!Book.BoxFeed && Book.Finished() && Book.Encode()==ReadingOnly && Read()==ReadingOnly);
                 Csv<<Hz<<','<<Plan<<','<<B.Friendship()<<','<<Violent<<','<<B.History().GarageDollars<<','
                    <<Deal<<','<<Pick<<','<<M.Auto.DriverSeat.Partner<<','<<Expected<<','<<End->MoneyForCar<<','
-                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*(Action*(Predicted==7 ? 2:1)+(Predicted==6 ? 2*(3*Hz+int(std::ceil(.08*Hz))):0))/Hz<<','<<Saved.size()<<'\n';
+                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*((Predicted==1 ? Tail:0)+Action*(Predicted==7 ? 2:1)+(Predicted==6 ? 2*(3*Hz+int(std::ceil(.08*Hz))):0))/Hz<<','<<Saved.size()<<'\n';
                 ++Ends[Expected];++Runs;
             }
         }
