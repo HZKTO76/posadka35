@@ -33,6 +33,7 @@
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
+#include "PosadkaPierLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
@@ -353,6 +354,32 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::PierSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Pier;
+    const auto Track=PosadkaPier::Dialogue::Play(V);
+    if (Track.empty()) {StopPierSound();return;}
+    PlayChapterSignal(this,PierNotice,Track,0.,true,V.Audible());
+}
+
+// Всплеск остаётся слышен под первой репликой Утюга.
+void APosadkaMode::PierWater(bool Landing)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    namespace Fx=PosadkaPier::Foley;
+    PlayChapterSignal(this,PierClick,Landing ? Fx::Splash():Fx::Throw(),0.,true);
+}
+
+void APosadkaMode::StopPierSound()
+{
+    VoiceTail={};
+    if (PierNotice.IsValid()) PierNotice->Stop();
+    if (PierClick.IsValid()) PierClick->Stop();
+    PierNotice=nullptr;
+    PierClick=nullptr;
 }
 
 void APosadkaMode::BackwaterSound()

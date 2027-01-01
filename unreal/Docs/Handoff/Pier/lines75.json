@@ -1,0 +1,18 @@
+[
+  {"key": "m75_together", "speaker": "Tsarev", "text": "Скажем. Вместе. Дыши, брат.", "limit_ms": 2600},
+  {"key": "m75_breathe", "speaker": "Tsarev", "text": "Я здесь. Дыши со мной.", "limit_ms": 2600},
+  {"key": "m75_arm", "speaker": "Utug", "text": "Правую не чувствую.", "limit_ms": 2600},
+  {"key": "m75_swim", "speaker": "Utug", "text": "Плыву. Антон за крылом.", "limit_ms": 2600},
+  {"key": "m75_wing", "speaker": "Anton", "text": "Живой я! Лодку сюда!", "limit_ms": 2600},
+  {"key": "m75_grip", "speaker": "Utug", "text": "Левой держу.", "limit_ms": 2600},
+  {"key": "m75_gunwale", "speaker": "Tsarev", "text": "Беру за борт. Раз. Два!", "limit_ms": 2600},
+  {"key": "m75_deck", "speaker": "Tsarev", "text": "Наш трос под досками!", "limit_ms": 2600},
+  {"key": "m75_tow", "speaker": "Tsarev", "text": "Дай трос! Тянем вместе.", "limit_ms": 2600},
+  {"key": "m75_clear", "speaker": "Anton", "text": "Я сам. Утюга бери!", "limit_ms": 2600},
+  {"key": "m75_phone", "speaker": "Utug", "text": "Это телефон Бпанчика?", "limit_ms": 2600},
+  {"key": "m75_found", "speaker": "Tsarev", "text": "Да. Механик вернул.", "limit_ms": 2600},
+  {"key": "m75_memory", "speaker": "Utug", "text": "Помнишь его первый дубль?", "limit_ms": 2600},
+  {"key": "m75_keys", "speaker": "Tsarev", "text": "Он ключами отбивал такт.", "limit_ms": 2600},
+  {"key": "m75_father", "speaker": "Utug", "text": "К его отцу пойдём вдвоём.", "limit_ms": 2600},
+  {"key": "m75_minute", "speaker": "Utug", "text": "Давай минуту помолчим.", "limit_ms": 2600}
+]
