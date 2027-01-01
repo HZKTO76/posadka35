@@ -9,7 +9,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
-for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip SteeringTransfer SteeringFeed StationLeverCue StationLeverJoints; do
+for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip SteeringTransfer SteeringFeed OneHand ThumbGrip StationLeverCue StationLeverJoints; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
 done
@@ -30,6 +30,8 @@ done
 "$out/SteeringGrip" "$data" "$utug" 4 > "$out/SteeringGrip.csv"
 "$out/SteeringTransfer" "$data/runtime/hero.gait" > "$out/SteeringTransfer.csv"
 "$out/SteeringFeed" "$data/runtime/hero.gait" > "$out/SteeringFeed.csv"
+"$out/OneHand" "$data/runtime/hero.gait" > "$out/OneHand.csv"
+"$out/ThumbGrip" "$data" "$utug" > "$out/ThumbGrip.csv"
 for mode in transfer rapid; do
     "$out/SteeringGrip" "$data" "$utug" 2 --"$mode" > "$out/SteeringGrip-$mode.csv"
 done

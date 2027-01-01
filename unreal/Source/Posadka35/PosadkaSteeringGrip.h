@@ -15,7 +15,7 @@ struct Grip
     struct Hand
     {
         Vec Out,Along;
-        float Shift,Spoke[4],Slide=0;
+        float Shift,Spoke[4],Slide=0,Support=0;
     };
     Hand Hands[2]{};
     float Cos,Sin;
@@ -42,14 +42,60 @@ struct Grip
             // трёх спиц пальцы отпускают внутреннюю кромку по очереди.
             constexpr float Bands[]={4.3f,1.5f,-1.25f,-3.7f};
             const float A=std::atan2(H.Out.Dot(Up),H.Out.Y)+Angle;
+            // Большой палец проходит над спицей раньше указательного.
+            // Поднимаем кончик плавно, ещё до входа на скругление.
+            const auto GapToSpoke=[](float T)
+            {
+                const float Z=16.f*std::sin(T),Y=16.f*std::cos(T);
+                return std::min(std::abs(Z+1.35f)-2.35f,Z<0 ? std::abs(Y)-2.4f:20.f);
+            };
+            H.Support=1.f-Ramp(GapToSpoke(A-Side*.52f),1.8f,4.7f);
             for (int D=0;D<4;++D)
             {
                 const float T=A-Side*Bands[D]/Radius;
-                const float Z=16.f*std::sin(T),Y=16.f*std::cos(T);
-                const float Gap=std::min(std::abs(Z+1.35f)-2.35f,Z<0 ? std::abs(Y)-2.4f:20.f);
-                H.Spoke[D]=1.f-Ramp(Gap,1.55f,3.1f);
+                H.Spoke[D]=1.f-Ramp(GapToSpoke(T),1.55f,3.1f);
             }
         }
+    }
+
+    // В P35H у большого пальца одна кость. Координата вдоль неё
+    // в исходной позе одинакова для обеих рук и всех курток.
+    static void Oppose(const Hand& H,float X,float Y,float Z,float Thenar,float Release,
+                       float& Reach,float& Across,float& Depth,Vec* N,Vec* T)
+    {
+        const float U=(14.5f-X)*.78f+(76.2f-Y)*.50f+(Z-6.6f)*.36f;
+        if (U<=0.f) return;
+        // Противопоставление у основания и сгиб концевой фаланги.
+        // При передаче обода сначала снимаем давление с подушечки.
+        const float Load=Thenar*(1.f-Ramp(Release,.02f,.57f)*.9f);
+        const float Prox=.17f*Load*Ramp(U,0.f,1.9f);
+        const float Distal=Load*Ramp(U,1.65f,3.5f);
+        const float Flex=.55f*Distal,Curl=(.36f-.115f*H.Support)*Distal;
+        const float C=std::cos(Prox),S=std::sin(Prox);
+        const float A=std::cos(Flex),B=std::sin(Flex);
+        const float D=std::cos(Curl),E=std::sin(Curl);
+        const auto Rotate=[&](float& R,float& L,float& F,float W)
+        {
+            // Локальные оси ладони. Нормаль и касательная следуют тем
+            // же поворотам без переносов между суставами.
+            R-=15.7f*W;
+            L-=9.3f*W;
+            F+=2.75f*W;
+            const float X1=R*A-L*B;
+            const float L1=L*A+R*B+1.5f*W;
+            const float X2=X1*D+F*E-2.5f*W;
+            F=F*D-X1*E-2.75f*W;
+            R=X2*C-L1*S+18.2f*W;
+            L=X2*S+L1*C+7.8f*W;
+        };
+        Rotate(Reach,Across,Depth,1.f);
+        for (Vec* V:{N,T})
+            if (V)
+            {
+                float R=V->Dot(H.Out),L=V->Dot(H.Along),F=V->Dot(Axis);
+                Rotate(R,L,F,0.f);
+                *V=H.Out*R+H.Along*L+Axis*F;
+            }
     }
 
     void Apply(const PosadkaRig::Vertex& V,Vec& P,Vec* N=nullptr,Vec* T=nullptr,float Release=0.f) const
@@ -84,6 +130,7 @@ struct Grip
             // Сначала отводим большой палец от тыльной стороны спицы.
             Depth-=Thenar*((1.33f+.7f*Relax)*Ramp(79.f-Y,0.f,5.f));
             Reach-=Thenar*.43f;
+            Oppose(H,X,Y,Z,Thenar,Relax,Reach,Across,Depth,N,T);
         }
         if (Fold>0)
         {

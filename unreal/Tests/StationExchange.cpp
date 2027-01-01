@@ -142,7 +142,8 @@ int Export(int Count,char** Arg,float Steer)
     const std::string_view Role=Arg[8];
     const bool Seat=Role=="seat";
     const bool Pull=Role=="lever";
-    const bool Sequence=Role=="track";
+    const bool Solo=Role=="solo";
+    const bool Sequence=Role=="track" || Solo;
     if (Count>10 && !Sequence) return 2;
     const bool Transfer=Role=="transfer" || Sequence || Pull;
     const bool SteeringGrip=Role=="grip" || Transfer;
@@ -163,7 +164,8 @@ int Export(int Count,char** Arg,float Steer)
     const auto Driver=R.Reaction.Apply(R.C,R.Line());
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
-    // track принимает все отсчёты с начала движения через 1/120 с.
+    // track и solo принимают все отсчёты движения через 1/120 с.
+    // При solo к его началу правая рука уже подняла рычаг.
     PosadkaTransfer::Feed Feed;
     if (Sequence)
     {
@@ -172,11 +174,15 @@ int Export(int Count,char** Arg,float Steer)
         {
             const float Angle=std::stof(Arg[I]);
             if (!std::isfinite(Angle) || std::abs(Angle)>.74f) return 2;
+#ifdef P35_BEFORE
             Feed.Step(3.2f*Angle,Actor);
+#else
+            Feed.Step(3.2f*Angle,Actor,Solo ? 1.f:0.f);
+#endif
         }
     }
     else if (Transfer) Feed.Current=PosadkaTransfer::Frame(Pull ? 0.f:3.2f*Steer,Actor);
-    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f,
+    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Solo ? 1.f:Pull ? Steer:0.f,
          Transfer ? &Feed.Current:nullptr);
     if (Pull)
     {
