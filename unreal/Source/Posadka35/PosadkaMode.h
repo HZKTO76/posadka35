@@ -357,6 +357,7 @@ public:
     void BackwaterSound();
     void PierSound();
     void PardonSound();
+    void OfferPlayback();
     void LandingSound();
     void RotorSound();
     void RoccoSound();

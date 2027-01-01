@@ -260,6 +260,7 @@ struct APosadkaMode
     void WharfClick(){++WharfClicks;}
     void GiftClick(){++GiftClicks;}
     void ReelClick(){++ReelClicks;}
+    void OfferPlayback(){PardonCues.push_back(PosadkaPardon::Phase::Call);}
     void PardonSound(){PardonCues.push_back(Motel.Pardon.Now);}
     void LandingSound(){LandingCues.push_back(Motel.Landing.Now);}
     void RotorSound(){RotorCues.push_back(Motel.Rotor.Now);}
@@ -1096,6 +1097,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpoolReview.h"
 #include "SpoolMode.inl"
 #include "SpoolReply.inl"
+#include "OfferPlayback.inl"
 #include "HaltReview.h"
 #include "HaltMode.inl"
 #include "PardonReview.h"
@@ -1244,6 +1246,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--gift") {GiftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--reel") {ReelRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--halt") {HaltRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--offer") {OfferChoices(argv[1]);OfferPlaybackRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--spool") {SpoolRuns(argv[1]);SpoolReplyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lot") {LotRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--silence") {SilenceRuns(argv[1]);return 0;}
@@ -1323,6 +1326,7 @@ int main(int argc,char** argv)
     PierRuns(Root);
     SpoolRuns(Root);
     SpoolReplyRuns(Root);
+    OfferPlaybackRuns(Root);
     LineRuns(Root);
     PardonRuns(Root);
     LandingRuns(Root);

@@ -280,6 +280,7 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
     void PardonSound();
+    void OfferPlayback();
     void LandingSound();
     void RotorSound();
     void RotorCue();
@@ -1946,6 +1947,18 @@ int main()
         }
         Run.StopPardonSound();Run.StopPardonSound();
         assert(Device.Starts==Starts+15 && !Device.Playing && !Run.MasterRequests && !Run.PardonNotice.IsValid());
+        Run.Mode=NM_DedicatedServer;Run.OfferPlayback();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.OfferPlayback();UGameplayStatics::Paused=false;
+        Run.OfferPlayback();
+        assert(Device.Starts==Starts+16 && Run.PardonNotice.IsValid() && !Device.bIsUISound && !Run.VoiceTail.End);
+        assert(Device.Wave->Queued.size()==9*2*48000);
+        for (int Rescue=1;Rescue<=4;++Rescue)
+        {
+            V.Rescue=Rescue;V.Cut(P::Call);
+            const auto All=X::Foley::Sound(V);
+            assert(std::equal(Device.Wave->Queued.begin(),Device.Wave->Queued.end(),All.begin()+9*2*48000,All.end()));
+        }
+        Run.StopPardonSound();
     }
     {
         namespace X=PosadkaLanding;

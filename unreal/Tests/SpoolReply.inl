@@ -1,7 +1,137 @@
+// №91. Доказательство для протокола и ответ через стену независимы.
+// Пробуем обычную запись, метку без совместного решения, ответ с Ромой и без,
+// а также старый длинный журнал с тремя оставшимися байтами до финала.
+void OfferChoices(const fs::path& Root)
+{
+    using namespace PosadkaChapters;
+    FPaths::Root=(Root/"offer91").string();
+    assert(fs::create_directories(Root/"offer91"/"SaveGames"));
+    const auto Store=[](const std::string& S){std::ofstream(ChapterFile().c_str(),std::ios::binary)<<S;};
+    const auto Read=[](){std::string S;assert(ReadChapters(S));return S;};
+    const auto Protocol=[](const char* S){return S && std::string_view(S).find("протокол")!=std::string_view::npos;};
+    std::ofstream Csv(Root/"offer-choices.csv");
+    Csv<<"hz,profile,choice90,can_reply,matched,options,pick,slot91,answered,trust_delta,bytes,repeat_pick\n";
+    int Runs=0,Third=0,Silenced=0,Bad=0;
+    for (int Hz:{30,60,120}) for (int Profile=0;Profile<5;++Profile)
+    for (char Prev:std::string("12ab"))
+    {
+        Reading Entry;
+        if (Profile==4)
+        {
+            const auto Legacy=std::string("R/K/E30/B29/L20/D28/S26/P35C3/0E/")+
+                "111133133113211111211112133233332"+std::string(51,'1')+"abc223.";
+            assert(Entry.Decode(Legacy) && Entry.Page==90 && Legacy.size()==124);
+        }
+        else for (int N=0;N<90;++N)
+        {
+            const bool Extra=(N==79 && Profile>=2) || (N==86 && Profile==3);
+            assert(Entry.Record(Extra ? 3:1,true));
+            if (N==78) Entry.RailMark=Profile>=1;
+            if (N==85) Entry.GraceTape=Profile==3;
+        }
+        const auto Earlier=Entry.Encode();
+        const auto File=Earlier.substr(0,Earlier.size()-1)+Prev+'.';
+        const bool Allowed=Prev=='a',Clock=Allowed || Prev=='b',Rhythm=Profile==2 || Profile==3;
+        assert(Entry.Decode(File) && Entry.Encode()==File && Entry.Page==91);
+        assert(Entry.PardonClock==Clock && Entry.HasLawyerCall()==Allowed && Entry.CanReply()==Rhythm);
+        if (!Allowed)
+        {
+            const auto Forged=File.substr(0,File.size()-1)+"3.";
+            assert(!Entry.Decode(Forged) && Entry.Encode()==File);
+            Store(Forged);
+            APosadkaMode Invalid;Invalid.BeginChapters();
+            assert(!Invalid.ChapterWarning.IsEmpty() && !Invalid.Chapters.Book.Page);
+            Invalid.SaveChapters();assert(Read()==Forged);++Bad;
+        }
+        const auto Key=[&](APosadkaMode& M,K First,K Second=K::None)
+        {
+            M.User.Key=First;M.User.Chord=Second;
+            if (!M.TickChapters(1.f/Hz)) M.TickDuo();
+            M.User.Key=M.User.Chord=K::None;
+            assert(M.ChapterWarning.IsEmpty());
+        };
+        for (int Match=0;Match<=int(Rhythm);++Match) for (int Pick=1;Pick<=(Allowed ? 3:2);++Pick)
+        {
+            Store(File);
+            APosadkaMode M;
+            M.Story.Lead=Hero::Tsarev;M.BeginChapters();
+            auto& R=M.Chapters.Book;
+            auto& Tap=M.Chapters.Reply;
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && R.Encode()==File);
+            M.Auto.DriverSeat.Partner=true;
+            Key(M,K::I);
+            const auto Options=R.OptionsNow();
+            assert(M.Chapters.Open && Options.Count()==2+Allowed && Options.Label(1) && Options.Label(2));
+            assert(Protocol(Options.Label(3))==Allowed && !Options.MapId);
+            Key(M,K::Tab);
+            assert(M.Story.Lead==Hero::Tsarev && !M.ChapterRole());
+            for (K Digit:{K::One,K::Two,K::Three}) Key(M,Digit);
+            assert(M.Chapters.Open && R.Page==91 && R.Encode()==File && Read()==File);
+            Key(M,K::Tab);
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole());
+            if (Match)
+            {
+                Key(M,K::E);
+                for (int I=0;I<4*Hz/5;++I) Key(M,K::None);
+                assert(Tap.Now==WallReply::State::Ready);
+                Key(M,K::E);
+                for (int I=1;I<Hz/3;++I) Key(M,K::None);
+                assert(Tap.Window());Key(M,K::E);
+                assert(Tap.Matched() && M.PipeSound==3 && Read()==File);
+            }
+            for (K Other:{K::One,K::Two,K::Tab,K::E,K::BackSpace}) Key(M,K::Three,Other);
+            if (!Allowed) Key(M,K::Three);
+            assert(R.Page==91 && R.Encode()==File && Read()==File && Tap.Matched()==bool(Match));
+            assert(M.Chapters.Open && M.ChapterRole());
+            Key(M,Pick==3 ? K::Three:Pick==2 ? K::Two:K::One);
+            const bool Answered=Match && Pick==1;
+            const char Slot=Answered ? 'h':char('0'+Pick);
+            const auto Saved=File.substr(0,File.size()-1)+Slot+'.';
+            const int Delta=(Pick==2 ? -1:1)+Answered+(Pick==1 && Entry.Extra(29));
+            assert(R.Page==92 && R.Choice[91]==Pick && R.Answered==Answered && !Tap.Active());
+            assert(M.PipeSound==(Answered ? 3:0) && M.Tap==int(!Answered && Pick==1));
+            assert(Read()==Saved && Saved==R.Encode() && R.Friendship()==Entry.Friendship()+Delta);
+            assert(Protocol(R.Recall())==(Pick==3));
+            APosadkaMode Cold;
+            Cold.Story.Lead=Hero::Utyug;Cold.BeginChapters();
+            Cold.Auto.DriverSeat.Partner=true;
+            auto& B=Cold.Chapters.Book;
+            assert(B.Encode()==Saved && B.Answered==Answered && B.Friendship()==R.Friendship());
+            assert(B.PardonClock==Clock && !Cold.PipeSound && !Cold.Chapters.Reply.Active());
+            Key(Cold,K::I);
+            for (K Captain:{K::One,K::Two})
+            {
+                Key(Cold,Captain);
+                assert(B.Page==93 && Protocol(B.Recall())==(Pick==3) && Read()==B.Encode());
+                Key(Cold,K::One);
+                assert(B.Result() && Read()==B.Encode() && B.Encode().size()<=128);
+                if (Profile==4) assert(B.Encode().size()==128);
+                Key(Cold,K::BackSpace);Key(Cold,K::BackSpace);
+                assert(B.Encode()==Saved && Read()==Saved);
+            }
+            Key(Cold,K::BackSpace);
+            assert(B.Page==91 && B.Encode()==File && Read()==File && !B.Answered && B.PardonClock==Clock);
+            const int Replay=Allowed && Pick!=3 ? 3:Pick==1 ? 2:1;
+            Key(Cold,Replay==3 ? K::Three:Replay==2 ? K::Two:K::One);
+            assert(B.Page==92 && B.Choice[91]==Replay && !B.Answered && Protocol(B.Recall())==(Replay==3));
+            assert(Read()==File.substr(0,File.size()-1)+char('0'+Replay)+'.' && !Cold.PipeSound);
+            Key(Cold,K::BackSpace);Key(Cold,K::BackSpace);
+            assert(B.Page==90 && !B.PardonClock && Read()==Earlier && B.Encode()==Earlier);
+            Csv<<Hz<<','<<Profile<<','<<Prev<<','<<Rhythm<<','<<Match<<','<<Options.Count()<<','<<Pick<<','
+               <<Slot<<','<<Answered<<','<<Delta<<','<<Saved.size()<<','<<Replay<<'\n';
+            ++Runs;Third+=Pick==3;Silenced+=Match && Pick==3;
+        }
+    }
+    Csv.close();assert(Csv.good() && Runs==189 && Third==21 && Silenced==6 && Bad==45);
+    std::printf("OfferChoices: %d choices with reload and replay, %d protocols, %d matched tails cleared, %d invalid journals rejected\n",
+                Runs,Third,Silenced,Bad);
+}
+
 // Стук в №91 требует метки на переезде и совместного решения в №79.
 // Сравнение прямых и прерванных проходов через обе границы доверия.
 void SpoolReplyRuns(const fs::path& Root)
 {
+    OfferChoices(Root);
     using namespace PosadkaChapters;
     FPaths::Root=(Root/"reply91").string();
     assert(fs::create_directories(Root/"reply91"/"SaveGames"));
