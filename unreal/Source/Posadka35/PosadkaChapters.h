@@ -53,6 +53,7 @@ struct Reading
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
     bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
     bool CanReply() const {return RailMark && Extra(79);}
+    int Road81=0; // 1 до перекрытия, 2 смена водителя, 3 целые пороги, 4 скрежет, 5 бокс.
     bool ExitOrder=false,LetterIntact=false; // №80. Снимок перекрытия и конверт Антона.
     bool SteadyLift=false; // №79. Перфорацию билета не порвали.
     bool RailMark=false; // №78. Утюг различил два удара по трубе в промежутке между составами.
@@ -764,6 +765,11 @@ struct Reading
                 "Диск у Царёва под курткой. Утюг смотрит на тёмные окна бокса. «Через Маму не выйдет».";
             return First(80) ? "Утюг спрятал диск в футляр от микрофона.":"Диск у Царёва под курткой.";
         case 82:
+            if (Road81==2 && ExitOrder) return "Пост уже на месте. Подменили друг друга в укрытии и ушли по объездной.";
+            if (Road81==4) return LetterIntact ?
+                "Утюг успел крикнуть про бугор. Всё равно задели порог. Царёв молча убрал записку.":
+                "На бугре скрежетнул порог. Царёв шепнул в телефон: «Вот и ударные для нового трека».";
+            if (Road81==3 && !LetterIntact) return "Прошли бугор шагом. Даже краску на пороге сберегли. Утюг смотрит на звонок Бати.";
             if (First(81) && ExitOrder) return "Успели. На заднем стекле мелькнул синий свет. Шлагбаум опустили за Читыркой.";
             if (Choice[81]==2 && LetterIntact) return First(53) ?
                 "Едут вместе, как просил Антон. Утюг показал рукой самый низкий бугор. Читырка прошла свободно.":
@@ -803,6 +809,7 @@ struct Reading
         if (!Page) return false;
         Choice[--Page]=0;
         if (Page<=91) Answered=false;
+        if (Page<=81) Road81=0;
         if (Page<=80) ExitOrder=LetterIntact=false;
         if (Page<=79) SteadyLift=false;
         if (Page<=78) RailMark=false;
@@ -879,7 +886,7 @@ struct Reading
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
                 I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
                 I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
-            S+=I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
+            S+=I==81 && Road81 ? char('p'+Road81-1):I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -958,8 +965,11 @@ struct Reading
             // g–i конверт, j–l фото, m–o обе улики. Внутри тройки обычный номер выбора.
             const bool Print=R.Page==80 && Ch>='g' && Ch<='o';
             const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
-            const int Pick=Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Road=R.Page==81 && Ch>='p' && Ch<='t' ? Ch-'p'+1:0;
+            if (Road==1 && !R.ExitOrder) return false;
+            const int Pick=Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Road) R.Road81=Road;
             if (Print) {R.ExitOrder=Ch>='j';R.LetterIntact=Ch<'j' || Ch>='m';}
             if (Steady) R.SteadyLift=true;
             if (Reply) R.Answered=true;

@@ -57,6 +57,7 @@
 #include "PosadkaBulletinSound.h"
 #include "PosadkaBankYard.h"
 #include "PosadkaEscape.h"
+#include "PosadkaLineRun.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
 #include "PosadkaCylinderRun.h"
@@ -224,6 +225,8 @@ public:
     PosadkaBill::Take BillRun;
     void LeaveDawn();
     PosadkaBankYard::Run BankYard;
+    PosadkaLine::Order LineOrder;
+    PosadkaLine::Run LineRun;
     PosadkaEscape::Order EscapeOrder;
     PosadkaEscape::Run EscapeRun;
     PosadkaBankYard::Order YardOrder;
@@ -235,6 +238,11 @@ public:
     void EscapeSound(PosadkaEscape::Event Cue);
     void StopEscapeSound();
     bool TickEscape(float Dt);
+    bool TickLine(float Dt,bool Map=false);
+    void LineSound(PosadkaLine::Beat Part,int Pick);
+    void LineSignal(int Kind);
+    void StopLineSound();
+    TWeakObjectPtr<UAudioComponent> LineNotice,LineTap;
     bool TickBankYard(float Dt);
     void BankYardSound(PosadkaBankYard::Event Cue);
     void StopBankYardSound();

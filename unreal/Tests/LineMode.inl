@@ -1,0 +1,189 @@
+// №81. Границы проезда, запрет смены на виду, повтор звонка,
+// холодная загрузка с уровнями розыска и уже пройденной развилкой.
+void LineRuns(const fs::path& Root)
+{
+    namespace X=PosadkaLine;
+    using X::Beat,X::Pass;
+    FPaths::Root=(Root/"line81").string();
+    assert(fs::create_directories(Root/"line81"/"SaveGames"));
+    const auto Store=[](const std::string& S){std::ofstream(ChapterFile().c_str(),std::ios::binary)<<S;};
+    const auto Read=[](){std::string S;assert(ReadChapters(S));return S;};
+    std::ofstream Csv(Root/"line-runs.csv");
+    Csv<<"hz,trial,route,photo,letter,utug,interrupted,heat,result,swapped,signals,loads,bytes\n";
+    int Runs=0,Rejected=0,Loads=0,Moves=0,Mask=0;
+    for (int Trial=0;Trial<10;++Trial)
+    {
+        const int Pick=Trial<3 ? 1:Trial<7 ? 2:3;
+        X::Reading Start;
+        for (int I=0;I<81;++I)
+        {
+            assert(Start.Record(I==45 && Trial==8 ? 3:I==52 && (Trial==7 || Trial==8) ? 3:
+                                I==53 && Trial!=5 ? 2:1,true));
+            if (I==41 && Trial==8) Start.JointCall=true;
+            if (I==76 && Trial==9) Start.KeyEcho=true;
+        }
+        Start.ExitOrder=Trial==0 || Trial==1;
+        Start.LetterIntact=Trial==4 || Trial==6;
+        const auto Disk=Start.Encode();
+        X::Reading Valid;
+        assert(Valid.Decode(Disk) && Valid.OptionsNow().Count()==(Pick==3 ? 3:2));
+        const auto Reject=[&](std::string S)
+        {
+            Store(S);
+            APosadkaMode M;M.BeginChapters();
+            assert(!M.ChapterWarning.IsEmpty() && !M.LineOrder.Active() && !M.Chapters.Book.Page);
+            M.SaveChapters();assert(Read()==S);++Rejected;
+        };
+        for (const char* Prefix:{"LN81/","LN81/11000/","LN81/01010/","LN81/16210/","LN81/16010/",
+             "LN81/20012/","LN81/11013/","LN81/12015/","LN81/10017/","LN81/10010:","LN81/10020/"})
+            Reject(Prefix+Disk);
+        if (Pick!=3) Reject("LN81/30015/"+Disk);
+        if (!Start.ExitOrder) Reject(Disk.substr(0,Disk.size()-1)+"p.");
+        Reject("LN81/21010/"+Disk+"!");
+        for (int Hz:{30,60,120}) for (bool Friend:{false,true}) for (bool Pause:{false,true})
+        {
+            Store(Disk);APosadkaMode M;
+            auto& O=M.LineOrder;auto& V=M.LineRun;auto& B=M.Chapters.Book;auto& C=M.Pursuit;
+            M.Story.Lead=Friend ? Hero::Utyug:Hero::Tsarev;
+            M.BeginChapters();M.Auto.DriverSeat.Partner=Friend;
+            assert(M.ChapterWarning.IsEmpty() && B.Encode()==Disk);
+            const int Before=Loads;
+            const auto Key=[&](K Press,K Chord=K::None)
+            {
+                M.User.Key=Press;M.User.Chord=Chord;
+                if (!M.TickChapters(1.f/Hz)) M.TickDuo();
+                M.User.Key=M.User.Chord=K::None;
+            };
+            const auto At=[&](X::Node P){M.Auto.At={100.*P.X,100.*P.Y,0.};};
+            const auto Wait=[&](int Frames){for (int I=0;I<Frames;++I) Key(K::None);};
+            const auto Reload=[&]()
+            {
+                const auto Saved=O;
+                assert(Read()==O.Save(B,""));
+                B={};V={};O={};C.Reset();M.StopLineSound();
+                M.Story.Lead=Saved.Partner ? Hero::Tsarev:Hero::Utyug;
+                M.BeginChapters();M.Auto.DriverSeat.Partner=M.Story.Lead==Hero::Utyug;
+                assert(M.ChapterWarning.IsEmpty() && B.Encode()==Disk && O==Saved);
+                assert(M.Auto.DriverSeat.Partner==O.Partner);
+                if (V.Pending(O))
+                {
+                    At(X::Venue);Key(K::E);assert(V.Pending(O));
+                    At(O.Anchor());Key(K::E);assert(!V.Pending(O));
+                }
+                ++Loads;
+            };
+            const auto Digit=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
+            At(X::Start);
+            Key(Digit,K::Tab);Key(K::One,K::Two);assert(!O.Active() && M.Auto.DriverSeat.Partner==Friend);
+            if (Pick!=3) {Key(K::Three);assert(!O.Active());}
+            M.Steady=false;Key(Digit);assert(!O.Active());M.Steady=true;
+            C.SetStars(1);Key(Digit);assert(!O.Active());C.Reset();
+            Key(Digit);assert(O.Pick==Pick && !C.Stars && V.Playing==Beat::Start);
+            Key(K::BackSpace);assert(!O.Active() && Read()==Disk);
+            Key(Pick==1 ? K::Two:K::One);Key(Digit);assert(O.Pick==Pick);
+            if (Pause) Reload();
+            At(X::Gate(Pick));Key(K::None);assert(!O.Started && !O.Past());
+            At(X::Turn(Pick));M.Steady=false;Key(K::None);
+            const int Heat=Pick==1 && Start.ExitOrder ? 2:3;
+            assert(O.Started && V.Turned && C.Stars==Heat && O.Stars==Heat);
+            C.CycleStars({});assert(C.Stars==Heat);
+            Key(Pick==1 ? K::Two:K::One);assert(O.Pick==Pick);
+            if (Pause)
+            {
+                Key(K::R);V={};C.Reset();assert(V.Pending(O));M.Steady=true;
+                Reload();assert(!C.Stars && !V.Turned);
+                At(X::Turn(Pick));Key(K::None);assert(C.Stars==Heat);
+            }
+            M.Steady=false;
+            Wait(7*Hz);
+            assert(!V.Speaking());
+            At(X::Gate(Pick));
+            if (Pick==1)
+            {
+                V.Elapsed=X::Deadline-(Trial==0 ? 2.:1.)/Hz;
+                Key(K::None);
+                assert(O.Result==(Trial==0 ? Pass::Early:Pass::Layby));
+                if (Trial)
+                {
+                    At(X::Venue);C.InSight=true;M.Steady=true;C.Lost=3.;Key(K::Tab);
+                    assert(O.Partner==Friend);
+                    C.InSight=false;C.Lost=2.-1./Hz;Key(K::Tab);assert(O.Partner==Friend);
+                    C.Lost=2.;M.Steady=false;Key(K::Tab);assert(O.Partner==Friend);
+                    M.Steady=true;M.Auto.DriverSeat.Ready=false;Key(K::Tab);assert(O.Partner==Friend);
+                    M.Auto.DriverSeat.Ready=true;Key(K::Tab,K::E);assert(O.Partner==Friend);
+                    Key(K::Tab);assert(O.Partner!=Friend && O.Result==Pass::Swap && C.Stars==Heat);
+                }
+            }
+            if (Pick==2)
+            {
+                M.Auto.Ride.Height=Trial>=5 ? 75.:170.;
+                const int Limit=X::Pace(B,M.Auto.Ride.Clearance());
+                M.Auto.Speed.X=(Limit+(Trial==6 || Trial==3 ? .01:0.))/.036;
+                M.Auto.ContactPatch[1]=false;Key(K::None);assert(!O.Past());
+                M.Auto.ContactPatch[1]=true;Key(K::None);
+                assert(O.Result==((Trial==6 || Trial==3) ? Pass::Scrape:Pass::Clean));
+                M.Auto.Speed={};
+            }
+            if (Pick==3)
+            {
+                M.Steady=true;C.InSight=true;Key(K::E);assert(!O.Past() && V.Tap<0.);
+                C.InSight=false;C.Lost=2.;
+                Key(K::E);
+                if (Trial!=7)
+                {
+                    assert(!O.Past() && V.Tap==0.);
+                    Key(K::E);assert(V.Tap<0. && V.Retry>0.);
+                    Key(K::E);Wait(2*Hz);assert(V.Tap<0. && !O.Past());
+                    Key(K::E);Key(K::M);assert(V.Tap<0.);
+                    Key(K::E);C.InSight=true;Key(K::None);assert(V.Tap<0.);
+                    C.InSight=false;Key(K::E);
+                    Wait(int(std::ceil(V.First(B)*Hz))-1);Key(K::E);
+                }
+                assert(O.Result==Pass::Box && M.LineTaps.back()==(Trial==7 ? 1:Trial==8 ? 2:4));
+            }
+            assert(O.Through() && O.Valid(B));
+            if (Pause) {M.Steady=true;Reload();assert(C.Stars==Heat);}
+            At(X::Venue);M.Steady=true;Key(K::E);assert(!V.Answered && !V.Speaking());
+            C.SetStars(0);Key(K::None);assert(V.Playing==Beat::Lost && !O.Stars);
+            const double T0=V.Elapsed;
+            Wait(3*Hz);assert(V.Playing==Beat::Lost && std::abs(V.Elapsed-T0-3.)<1.e-5);
+            Wait(Hz/8);Key(K::E);assert(V.Playing==Beat::Call);
+            if (Pause)
+            {
+                Wait(2*Hz);Key(K::M);assert(!V.Answered && !V.Speaking());
+                Key(K::E);Wait(4*Hz);M.Steady=false;Key(K::None);
+                assert(!V.Answered && !V.Speaking());M.Steady=true;
+                Reload();At(X::Venue);Wait(4*Hz);Key(K::E);assert(V.Playing==Beat::Call);
+            }
+            M.VoiceTail.Arm(12.);
+            for (int I=0;I<12*Hz;++I)
+            {
+                assert(V.Playing==Beat::Call && V.Slot()==I/(3*Hz));
+                Key(I==Hz ? K::E:K::None);
+            }
+            assert(V.Playing==Beat::Call && !V.Answered);
+            Wait(Hz/8);assert(V.Answered && !V.Speaking() && B.Page==81);
+            const auto Result=O.Result;const auto Prior=Read();
+            const bool Fail=Pause && Hz==60;
+            IFileManager::Get().FailMove=Fail;Key(K::E);IFileManager::Get().FailMove=false;
+            if (Fail)
+            {
+                assert(!M.ChapterWarning.IsEmpty() && Read()==Prior);
+                M.SaveChapters();assert(Read()==Prior);
+                M.ChapterWarning.clear();M.BeginChapters();At(X::Venue);Wait(4*Hz);
+                Key(K::E);Wait(13*Hz);Key(K::E);++Moves;
+            }
+            assert(!O.Active() && !V.Speaking() && B.Page==82 && B.Road81==int(Result));
+            const auto Saved=B.Encode();assert(Saved==Read() && Saved.size()<=128);
+            X::Reading Cold;assert(Cold.Decode(Saved) && Cold.Road81==int(Result));
+            assert(Cold.Encode()==Saved && Cold.Choice[81]==Pick && *Cold.Recall());
+            assert(Cold.Undo() && !Cold.Road81 && Cold.Encode()==Disk);
+            Csv<<Hz<<','<<Trial<<','<<Pick<<','<<Start.ExitOrder<<','<<Start.LetterIntact<<','<<Friend<<','
+               <<Pause<<','<<Heat<<','<<int(Result)<<','<<(Result==Pass::Swap)<<','<<M.LineTaps.size()
+               <<','<<Loads-Before<<','<<Saved.size()<<'\n';
+            Mask|=1<<int(Result);++Runs;
+        }
+    }
+    Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
+    std::printf("Line: %d drives, %d restored, %d malformed, %d failed saves, all five exits\n",Runs,Loads,Rejected,Moves);
+}
