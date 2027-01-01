@@ -244,22 +244,34 @@ static void Run(int Plan,int Hz,int Number)
     assert(Flashes==(Plan==1 ? 0:int(std::ceil(.083*Hz))));
     assert(Height>=115. && V.Signal==(Plan==1) && V.Distract==(Plan==2));
     assert(V.Arrive());
-    int LastFrames=0,Bursts=0;
+    int LastFrames=0,Bursts=0,Foam=0;
     bool Lit=false;
     const auto* Captain=M.TermsCaptain;
     assert(bool(Captain)==V.AtTower());
     float Bright=0.f,Dim=1.e9f;
     for (;;)
     {
-        assert(++LastFrames<28*Hz);
+        assert(++LastFrames<32*Hz);
         N.T=V.T;N.Clock=V.Clock;
         assert(M.UpdateStarlet());Verify(M);
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
-        for (int I=0;I<X::Total;++I)
+        assert(M.StarletParts.Num()==(V.AtBridge() ? X::Total:X::Splash));
+        for (int I=0;I<M.StarletParts.Num();++I)
         {
             bool Show=I==X::HardDisk || (I>=X::Outside && I<X::Weapons);
-            if (I>=X::Weapons && V.AtStairs())
+            if (I>=X::Splash && V.AtWave())
+            {
+                const auto F=PosadkaWave::Surface(V,I-X::Splash);
+                Show=F.Show;
+                if (Show)
+                {
+                    const auto K=M.StarletParts[I]->Scale;
+                    assert(std::abs(K.X-F.Size.X)<.0001 && std::abs(K.Y-F.Size.Y)<.0001 && std::abs(K.Z-F.Size.Z)<.0001);
+                    Foam|=1<<(I-X::Splash);
+                }
+            }
+            if (I>=X::Weapons && I<X::Splash && V.AtStairs())
             {
                 Show=I==X::Weapons+2 || (Number==3 && I==X::Weapons+1 && PosadkaStairs::Armed(V,true)) ||
                     (Number!=1 && I==X::Weapons && PosadkaStairs::Armed(V,false));
@@ -278,9 +290,15 @@ static void Run(int Plan,int Hz,int Number)
         Lit=Flash;
         if (Flash)
         {
-            assert(V.AtStairs());
+            assert(V.AtStairs() || V.AtWave());
             const auto& At=M.StarletLights[X::FlareLight]->Location;
-            if (At.X<260.) assert(Number==3 && V.T>=5.34999 && V.T<5.415);
+            if (V.AtWave())
+            {
+                const auto Target=X::Where(V,V.T>5.3);
+                assert(std::hypot(At.X-Target.X,At.Y-Target.Y,At.Z-120.)<175.);
+                assert(Number==1 && ((V.T>=4.89999 && V.T<4.965) || (V.T>=5.65999 && V.T<5.725)));
+            }
+            else if (At.X<260.) assert(Number==3 && V.T>=5.34999 && V.T<5.415);
             else assert((V.T>=4.59999 && V.T<4.665) || (Number!=2 && V.T>=6.19999 && V.T<6.265));
         }
         int Shadows=0;
@@ -297,10 +315,12 @@ static void Run(int Plan,int Hz,int Number)
         if (V.SwitchBack()) {V.Pass=false;M.Story.Lead=Hero::Tsarev;continue;}
         if (V.Now==P::Select && V.T>1.) {assert(V.Decide(Number,false,false));continue;}
         if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
-        V.Advance(1./Hz,0,false,false);
+        V.Advance(1./Hz,0,V.OnWaveBeat(),false);
     }
     assert(Bright>15.f*Dim);
-    assert(Bursts==(!V.AtTower() ? 0:Number==2 ? 1:Number==3 ? 3:2));
+    assert(Bursts==(V.AtBridge() ? (Number==1 ? 2:0):Number==2 ? 1:Number==3 ? 3:2));
+    if (V.AtBridge()) assert(V.Rhythm && V.AtWave());
+    assert(Foam==(!V.AtWave() || Number==1 ? 0:V.WaveEnding==5 ? 27:63));
     Begin(M,Plan);
     assert(M.UpdateStarlet());
     Verify(M);
@@ -319,6 +339,7 @@ static int SummitCases()
     std::puts("hz,plan,frames,cuts,go_arounds,transfers,taps,code,opening_frames,travel_cm");
     for (int Hz:{30,60,120}) {
         for (int I:{1,2,3}) SummitWorld::Run(1,Hz,I);
+        SummitWorld::Run(2,Hz,1);
         SummitWorld::Run(2,Hz,2);
     }
     return 0;

@@ -31,12 +31,12 @@ int main(int argc,char** argv)
     assert(V.Active());
     if (Time<0.)
     {
-        assert(S::PartCount(N)==X::Total);
+        assert(S::PartCount(N)==(V.AtBridge() ? X::Total:X::Splash));
         if (Time==-1.)
         {
-            for (int I=0;I<X::Total;++I)
+            for (int I=0;I<S::PartCount(N);++I)
                 Prop(X::Part(I,V.DealMade),Out/("summit_"+std::to_string(I)+".p35"));
-            std::ofstream(Out/"parts93.txt")<<X::Total<<'\n';
+            std::ofstream(Out/"parts93.txt")<<S::PartCount(N)<<'\n';
         }
         std::puts("tick,phase,elapsed,cut,offset_cm,speed_cm_s,ready,attempts,friend,taps,code,voice");
     }
@@ -47,7 +47,7 @@ int main(int argc,char** argv)
             S::Camera(N).Cut,V.Offset,V.Speed,int(V.Ready()),V.Attempts,int(V.Pass),V.Taps,int(V.CodeUsed),V.Speak().Key);
         if (Final)
         {
-            if (V.Now==P::LastFrame || V.Now==P::Stairs) break;
+            if (V.Now==P::Wave || V.Now==P::Stairs) break;
             if (V.Now==P::Select && V.T>=3.) assert(V.Decide(Plan==1 ? 3:2,false,false));
             else if (V.Now==P::Confirm && V.T>=1.5) assert(V.Decide(0,true,false));
             else V.Advance(1./120.,0,false,false);
@@ -71,7 +71,7 @@ int main(int argc,char** argv)
         if (Inside && V.Now==P::End) assert(V.EnterOffice());
         N.T=V.T;N.Clock=V.Clock;
     }
-    if (Time<0. && Final) {assert(V.Now==(Plan==1 ? P::Stairs:P::LastFrame));return 0;}
+    if (Time<0. && Final) {assert(V.Now==(Plan==1 ? P::Stairs:P::Wave));return 0;}
     if (Time<0.) {assert(V.Now==(Inside ? P::Done:P::End) && V.CodeUsed==(Plan==2));return 0;}
     assert(S::ShowWriter(N) && S::ShowPartner(N));
     Cast Actors(argv[1],argv[2]);

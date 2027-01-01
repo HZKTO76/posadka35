@@ -185,6 +185,8 @@ public:
     void SetWorldLocation(FVector P){assert(!Parent);Location=P;}
     void SetWorldLocationAndRotation(FVector P,FRotator R){SetWorldLocation(P);Rotation=R;}
     void SetRelativeLocation(FVector P){assert(Parent && Alive);Location=P;}
+    FVector Scale{1.,1.,1.};
+    void SetRelativeScale3D(FVector V){assert(Parent && Alive && V.X>0. && V.Y>0. && V.Z>0.);Scale=V;}
     int Placements=0;
     void SetRelativeLocationAndRotation(FVector P,FRotator R){SetRelativeLocation(P);Rotation=R;++Placements;}
     bool IsVisible() const {return Visible;}
