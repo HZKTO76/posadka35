@@ -133,6 +133,7 @@ struct APosadkaMode
     PosadkaCargo::Order CargoOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaRoof::Order RoofOrder;
     PosadkaGrace::Order GraceOrder;
     PosadkaPrice::Order PriceOrder;
     PosadkaWharf::Order WharfOrder;
@@ -152,6 +153,7 @@ struct APosadkaMode
     bool bCargoMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bRoofMissing=false;
     bool bGraceMissing=false;
     bool bPriceMissing=false;
     bool bWharfMissing=false;
@@ -171,6 +173,7 @@ struct APosadkaMode
     bool TickCargo(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickRoof(float Dt);
     bool TickGrace(float Dt);
     bool TickPrice(float Dt);
     bool TickWharf(float Dt);
@@ -190,6 +193,7 @@ struct APosadkaMode
     std::vector<PosadkaCargo::Phase> CargoCues;
     std::vector<PosadkaBackwater::Phase> BackwaterCues;
     std::vector<PosadkaPier::Phase> PierCues;
+    std::vector<PosadkaRoof::Phase> RoofCues;
     std::vector<PosadkaGrace::Phase> GraceCues;
     std::vector<PosadkaPrice::Phase> PriceCues;
     std::vector<PosadkaWharf::Phase> WharfCues;
@@ -219,16 +223,19 @@ struct APosadkaMode
     void PierSound(){PierCues.push_back(Motel.Pier.Now);}
     bool LotListening=false;
     void LotCompareSound(){LotListening=true;}
+    int RoofClicks=0;
     int GraceClicks=0;
     int PriceClicks=0;
     int WharfClicks=0;
     int GiftClicks=0;
     int ReelClicks=0;
+    void RoofClick(){++RoofClicks;}
     void GraceClick(){++GraceClicks;}
     void PriceClick(){++PriceClicks;}
     void WharfClick(){++WharfClicks;}
     void GiftClick(){++GiftClicks;}
     void ReelClick(){++ReelClicks;}
+    void RoofSound(){RoofCues.push_back(Motel.Roof.Now);}
     void GraceSound(){GraceCues.push_back(Motel.Grace.Now);}
     void PriceSound(){PriceCues.push_back(Motel.Price.Now);}
     void WharfSound(){WharfCues.push_back(Motel.Wharf.Now);}
@@ -255,6 +262,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
+    void StopRoofSound(){VoiceTail={};RoofCues.clear();}
     void StopGraceSound(){VoiceTail={};GraceCues.clear();}
     void StopPriceSound(){VoiceTail={};PriceCues.clear();}
     void StopWharfSound(){VoiceTail={};WharfCues.clear();}
@@ -516,7 +524,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==86) StopRoofSound();if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -1057,11 +1065,13 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpoolReply.inl"
 #include "HaltReview.h"
 #include "HaltMode.inl"
+#include "RoofReview.h"
 #include "GraceReview.h"
 #include "PriceReview.h"
 #include "WharfReview.h"
 #include "GiftReview.h"
 #include "ReelReview.h"
+#include "RoofMode.inl"
 #include "GraceMode.inl"
 #include "PriceMode.inl"
 #include "WharfMode.inl"
@@ -1183,6 +1193,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--roof") {RoofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--grace") {GraceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--price") {PriceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--wharf") {WharfRuns(argv[1]);return 0;}
@@ -1269,6 +1280,7 @@ int main(int argc,char** argv)
     SpoolRuns(Root);
     SpoolReplyRuns(Root);
     LineRuns(Root);
+    RoofRuns(Root);
     GraceRuns(Root);
     PriceRuns(Root);
     WharfRuns(Root);

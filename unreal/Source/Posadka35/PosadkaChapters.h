@@ -53,6 +53,7 @@ struct Reading
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
     bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
     bool CanReply() const {return RailMark && Extra(79);}
+    bool RoofSignal=false; // №86. Утюг узнал команду Рокко на крыше.
     bool GraceTape=false; // №85. Нашли фразу о диске до склейки.
     bool PortWitness=false; // №84. На причале слышали обещание Гоши.
     int WharfSignal=0; // №83. 1 передал слово, 2 смог отвести диск от Гоши.
@@ -387,9 +388,9 @@ struct Reading
         case 85: return {"Спросить Гошу, кому он звонил","Дать Утюгу найти склейку"};
         case 86: return {"Доверить ключи Роме","Оставить ключи при себе",
             GraceTape ? "Отдать ключи и предупредить Рому об Утюге":nullptr};
-        case 87: return {"Остаться с Рокко","Спешить к Царёву"};
+        case 87: return {"Остаться с Рокко","Спешить к Царёву",RoofSignal ? "Отвести Рокко к машине по свистку":nullptr};
         case 88: return {"Подобрать отставших","Лететь дальше"};
-        case 89: return {"Забрать раненого шкипера","Забрать Рокко",First(87)||First(88) ? "Спасти обоих":PortWitness ? "Вызвать дежурного и спасти обоих":nullptr};
+        case 89: return {"Забрать раненого шкипера","Забрать Рокко",First(87)||Extra(87)||First(88) ? "Спасти обоих":PortWitness ? "Вызвать дежурного и спасти обоих":nullptr};
         case 90: return {"Сказать Утюгу о передаче","Пойти молча"};
         case 91: return {"Ответить двумя ударами за стеной","Выслушать условия в одиночку"};
         case 92: return {"Принять сделку Вити","Застрелить Витю"};
@@ -822,12 +823,19 @@ struct Reading
                 "Утюг узнал склейку из их мешапа. За ней голос Гоши. «Диск мне. Утюга оставьте здесь». Рома должен узнать об этом.";
             return First(85) ? "Гоша не назвал собеседника. Царёв заставил его повторить условия при Утюге.":
                 "Перед склейкой пустая лента. Гоша обещал снять розыск с обоих, когда друзья вернут груз.";
-        case 87: return Extra(86) ? "Рома спрятал Читырку и запомнил, за кем вернуться в башню.":
+        case 87:
+            if (RoofSignal) return Extra(86) ?
+                "Рома спрятал Читырку и вернётся за Утюгом. Утюг расслышал на крыше команду Рокко. Два свистка.":
+                First(86) ? "Рома спрятал Читырку. На крыше Утюг узнал, как подозвать Рокко. Два свистка.":
+                "Читырка под башней. Утюг вспомнил подсказку с крыши. Рокко знает два коротких свистка.";
+            return Extra(86) ? "Рома спрятал Читырку и запомнил, за кем вернуться в башню.":
             First(86) ? "Рома спрятал Читырку в гараже.":"Читырка всё ещё под башней.";
-        case 89: return PortWitness && !First(87) && !First(88) ?
+        case 88: return Extra(87) ? "На второй свисток Рокко прыгнул на сиденье рядом с Утюгом. Теперь он знает, к кому бежать, если станет страшно.":"";
+        case 89: return Extra(87) ? "Утюг свистит дважды. Рокко плывёт к нему сам. Есть время вытащить шкипера.":
+            PortWitness && !First(87) && !Extra(87) && !First(88) ?
             "На рации знакомый голос. Дежурный с третьего причала помнит разговор в кабинете и может выслать катер.":"";
         case 90:
-            if (Extra(89) && PortWitness && !First(87) && !First(88))
+            if (Extra(89) && PortWitness && !First(87) && !Extra(87) && !First(88))
                 return "Дежурный с третьего причала забрал шкипера. Утюг поднял Рокко на борт. Оба живы.";
             return Extra(89) ? "Шкипер и Рокко вернулись на берег вместе.":
             First(89) ? "Шкипер в больнице. Ошейник Рокко висит на зеркале.":"Рокко до утра ждёт шкипера у воды.";
@@ -857,6 +865,7 @@ struct Reading
         if (!Page) return false;
         Choice[--Page]=0;
         if (Page<=91) Answered=false;
+        if (Page<=86) RoofSignal=false;
         if (Page<=85) GraceTape=false;
         if (Page<=84) PortWitness=false;
         if (Page<=83) WharfSignal=0;
@@ -938,7 +947,8 @@ struct Reading
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
                 I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
                 I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
-            S+=I==85 && GraceTape ? char('a'+Choice[I]-1):
+            S+=I==86 && RoofSignal ? char('a'+Choice[I]-1):
+                I==85 && GraceTape ? char('a'+Choice[I]-1):
                 I==84 && PortWitness ? char('a'+Choice[I]-1):
                 I==83 && WharfSignal ? char((WharfSignal==1 ? 'a':'d')+Choice[I]-1):
                 I==82 && GiftBeat ? char('a'+Choice[I]-1):I==81 && Road81 ? char('p'+Road81-1):I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
@@ -1020,14 +1030,16 @@ struct Reading
             // g–i конверт, j–l фото, m–o обе улики. Внутри тройки обычный номер выбора.
             const bool Print=R.Page==80 && Ch>='g' && Ch<='o';
             const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
+            const bool Heard86=R.Page==86 && Ch>='a' && Ch<='c';
             const bool Tape85=R.Page==85 && (Ch=='a' || Ch=='b');
             const bool Witness=R.Page==84 && (Ch=='a' || Ch=='b');
             const bool Wharf=R.Page==83 && Ch>='a' && Ch<='f';
             const bool Gift=R.Page==82 && Ch>='a' && Ch<='c';
             const int Road=R.Page==81 && Ch>='p' && Ch<='t' ? Ch-'p'+1:0;
             if (Road==1 && !R.ExitOrder) return false;
-            const int Pick=Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Heard86) R.RoofSignal=true;
             if (Tape85) R.GraceTape=true;
             if (Witness) R.PortWitness=true;
             if (Wharf) R.WharfSignal=Ch<'d' ? 1:2;

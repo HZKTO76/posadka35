@@ -36,6 +36,7 @@
 #include "PosadkaPierLines.h"
 #include "PosadkaLineLines.h"
 #include "PosadkaGraceLines.h"
+#include "PosadkaRoofLines.h"
 #include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
@@ -431,6 +432,38 @@ void APosadkaMode::StopGraceSound()
     if (GraceEcho.IsValid()) GraceEcho->Stop();
     GraceNotice=nullptr;
     GraceEcho=nullptr;
+}
+
+void APosadkaMode::RoofSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Roof;
+    const auto Track=PosadkaRoof::Dialogue::Play(V);
+    if (Track.empty()) {StopRoofSound();return;}
+    if (RoofEcho.IsValid()) RoofEcho->Stop();
+    RoofEcho=nullptr;
+    PlayChapterSignal(this,RoofNotice,Track,0.,true,V.Parts()>0);
+    if (V.Now==PosadkaRoof::Phase::Listen)
+        PlayChapterSignal(this,RoofEcho,PosadkaRoof::Foley::Latch(),0.,true);
+}
+
+// Прижать замок до удара створки, не прерывая шум ветра на крыше.
+void APosadkaMode::RoofClick()
+{
+    if (!Motel.Roof.Matched || Motel.Roof.Now!=PosadkaRoof::Phase::Listen ||
+        GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,RoofEcho,PosadkaRoof::Foley::Click(),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopRoofSound()
+{
+    VoiceTail={};
+    if (RoofNotice.IsValid()) RoofNotice->Stop();
+    if (RoofEcho.IsValid()) RoofEcho->Stop();
+    RoofNotice=nullptr;
+    RoofEcho=nullptr;
 }
 
 void APosadkaMode::PriceSound()

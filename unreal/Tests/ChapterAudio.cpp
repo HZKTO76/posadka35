@@ -48,6 +48,7 @@
 #include "PosadkaLineLines.h"
 #include "PosadkaPriceLines.h"
 #include "PosadkaGraceLines.h"
+#include "PosadkaRoofLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
@@ -215,6 +216,7 @@ struct APosadkaMode
         PosadkaLot::Take Lot;
         PosadkaPrice::Take Price;
         PosadkaGrace::Take Grace;
+        PosadkaRoof::Take Roof;
         PosadkaWharf::Take Wharf;
         PosadkaGift::Take Gift;
         PosadkaReel::Take Reel;
@@ -258,6 +260,10 @@ struct APosadkaMode
     void GraceSound();
     void GraceClick();
     void StopGraceSound();
+    TWeakObjectPtr<UAudioComponent> RoofNotice,RoofEcho;
+    void RoofSound();
+    void RoofClick();
+    void StopRoofSound();
     TWeakObjectPtr<UAudioComponent> WharfNotice,WharfEcho;
     void WharfSound();
     void WharfClick();
@@ -558,6 +564,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaGrace::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaRoof::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1853,6 +1866,63 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaRoof;
+        using P=X::Phase;
+        APosadkaMode Run;
+        UAudioComponent Hatch;
+        auto& V=Run.Motel.Roof;
+        V.Pick=3;V.Signal=1;V.Matched=true;V.Cut(P::Listen);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.RoofSound();Run.RoofClick();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.RoofSound();Run.RoofClick();UGameplayStatics::Paused=false;
+        assert(!Run.RoofNotice.IsValid() && !Run.RoofEcho.IsValid() && Device.Starts==Starts);
+        V.Matched=false;
+        const auto Start=[&]()
+        {
+            if (V.Now==P::Listen) UGameplayStatics::Following=&Hatch;
+            Run.RoofSound();
+            assert(!UGameplayStatics::Following);
+            UGameplayStatics::Output=&Device;
+            assert(Run.RoofNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Listen)
+            {
+                assert(Hatch.Playing && !Hatch.bIsUISound && Run.RoofEcho.IsValid());
+                assert(Hatch.Wave->Queued==X::Foley::Latch() && Device.Wave->Queued.size()==5400*96);
+            }
+            else assert(!Run.RoofEcho.IsValid() && !Hatch.Playing);
+        };
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Start();
+            if (V.Now==P::Listen) for (double T:{3.,3.7})
+            {
+                V.T=T;V.Advance(1./60.,0,true);
+                assert(V.Hit==T && V.Matched==(T>3.) && V.Now==P::Listen);
+                const auto* Main=Device.Wave;
+                UGameplayStatics::Output=&Hatch;Run.RoofClick();UGameplayStatics::Output=&Device;
+                assert(Hatch.Playing && !Run.VoiceTail.End);
+                if (V.Matched) assert(Hatch.Wave->Queued==X::Foley::Click());
+                else assert(Hatch.Wave->Queued==X::Foley::Latch() && !Hatch.Fades);
+                assert(Main==Device.Wave && Device.Playing && Main->Queued==X::Foley::Sound(V));
+                if (!V.Matched)
+                {
+                    V.Advance(1./60.,0,false,true);
+                    assert(!V.T && V.Hit<0. && V.Retried);
+                    Start();
+                }
+            }
+        }
+        Run.StopRoofSound();Run.StopRoofSound();
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.RoofNotice.IsValid());
+        assert(Hatch.Starts==3 && Hatch.Fades==1 && !Hatch.Playing && !Run.RoofEcho.IsValid());
     }
     {
         namespace X=PosadkaGrace;

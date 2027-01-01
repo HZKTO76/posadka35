@@ -330,6 +330,34 @@ void LineRuns(const fs::path& Root)
             assert(Cold.Record(Cue ? 3:1,true));
             assert(Cold.Friendship()==B.Friendship()+Cue);
             assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort && !Cold.GraceTape);
+            // №86. Передача руля на стоянке меняет исполнителя звонка, не позиции актёров.
+            using Top=PosadkaRoof::Phase;
+            const auto& Roof=M.Motel.Roof;
+            const auto Trust=B.Friendship();
+            if (Friend) Key(K::Tab);
+            Key(K::E);assert(Roof.Now==Top::Entry && Roof.Partner==Friend);
+            const auto RoofSpeech=[&](Top Next)
+            {
+                const auto Now=Roof.Now;
+                const int Duration=3*Roof.Parts();
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Roof.Now==Now && M.VoiceTail.Held>0.);
+                for (int I=0;I<Hz/5 && Roof.Now==Now;++I) Key(K::None);
+                assert(Roof.Now==Next && !M.VoiceTail.End);
+            };
+            RoofSpeech(Top::Listen);
+            const bool Silent=Friend!=Pause;
+            for (int I=0;I<54*Hz/10;++I) Key(Silent && I==37*Hz/10 ? K::E:K::None);
+            assert(Roof.Now==Top::After && Roof.Matched==Silent);
+            RoofSpeech(Top::Choice);
+            Key(Cue ? K::Three:Friend ? K::Two:K::One);
+            assert(Roof.Now==Top::Source && M.Auto.DriverSeat.Partner==Friend);
+            RoofSpeech(Top::Review);Key(K::E);
+            assert(B.Page==87 && B.Friendship()==Trust+Cue && B.RoofSignal==Silent);
+            assert(M.ChapterRole()==Friend && (M.Story.Lead==Hero::Utyug)==Friend);
+            assert(M.Auto.At.X==AtTower.X && M.Auto.At.Y==AtTower.Y && M.Auto.At.Z==AtTower.Z);
+            assert(Cold.Decode(Read()) && Cold.OptionsNow().Count()==2+Silent);
+            assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
