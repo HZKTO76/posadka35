@@ -240,59 +240,6 @@ inline void Hands(const Path& R,float* B)
     }
 }
 
-// После первого удара плечом вес переходит с локтя на бок.
-inline void Settle(double Age,const PosadkaRig::Model& Rig,float* B)
-{
-    if (Age<=1.04) return;
-    const float W=Ease(Age,1.04,1.91);
-    const auto Set=[&](int I,int Parent,Vec Bind,Axes Goal)
-    {
-        const auto A=Goal.BlendFrom(Axes::Read(Get(B,I)),W);
-        return A.Put(B,I,Bind,Get(B,Parent).Point(Bind));
-    };
-    for (int I:{1,2})
-    {
-        const auto A=Axes::Read(Get(B,I));
-        const float Turn=I==1 ? -.31f:-.57f;
-        const float C=std::cos(Turn),S=std::sin(Turn);
-        const auto Rot=[&](Vec P){return Vec{P.X,C*P.Y-S*P.Z,S*P.Y+C*P.Z};};
-        Set(I,I-1,{0,I==1 ? 1.06f:1.22f,0},{Rot(A.X),Rot(A.Y),Rot(A.Z)});
-    }
-    for (int I:{3,4})
-    {
-        const auto A=Axes::Read(Get(B,I));
-        const float Turn=I==3 ? .82f:.88f;
-        const float C=std::cos(Turn),S=std::sin(Turn);
-        const auto Rot=[&](Vec P){return Vec{C*P.X-S*P.Y,S*P.X+C*P.Y,P.Z};};
-        Set(I,I-1,I==3 ? Vec{0,1.49f,-.005f}:Vec{0,1.57f,.007f},{Rot(A.X),Rot(A.Y),Rot(A.Z)});
-    }
-    for (float S:{1.f,-1.f})
-    {
-        const bool Top=S>0.f;
-        const int K=Top ? 13:17;
-        const float X=.095f*S;
-        const Vec Side{0,1,0};
-        Set(K,0,{X,.94f,0},Axes::Aim(Top ? Vec{.68f,-.29f,.75f}:Vec{1.f,-.109f,.25f},Side));
-        Set(K+1,K,{X,.50f,0},Axes::Aim(Top ? Vec{.94f,-.343f,-.32f}:Vec{1.f,-.023f,-.19f},Side));
-        Set(K+2,K+1,{X,.08f,0},Axes::Aim({1.f,0,-.26f},Side));
-        std::memcpy(B+12*(K+3),B+12*(K+2),12*sizeof(float));
-        const int A=Top ? 5:9;
-        const float H=.1803f*S;
-        Set(A,2,{H,1.383f,-.005f},Axes::Aim(Top ? Vec{.85f,-.38f,.69f}:Vec{.08f,.111f,1.f},Side));
-        Set(A+1,A,{H,1.093f,-.005f},Axes::Aim(Top ? Vec{.16f,-.811f,.83f}:Vec{-.93f,-.15f,.40f},Side));
-        const auto Palm=Axes::Aim(Top ? Vec{-.76f,-.14f,.71f}:Vec{-.98f,-.159f,.14f},Side);
-        Set(A+2,A+1,{H,.838f,-.005f},Palm);
-        Set(A+3,A+2,{S*.1783f,.723f,-.0027f},Palm);
-        Set(Top ? 21:22,A+3,{S*.1673f,.6914f,-.0081f},Palm);
-        Set(Top ? 23:24,A+2,{S*.1463f,.7826f,.0413f},Palm);
-    }
-    float Low=2.f;
-    for (int Part:{PosadkaRig::Body,PosadkaRig::Hair,PosadkaRig::Face})
-        for (const auto& J:Rig.Parts[Part].Rest)
-            Low=std::min(Low,PosadkaRig::Bone(B,J).Point(J.P).Y);
-    for (int K=0;K<25;++K) B[K*12+7]-=Low;
-}
-
 inline float CoverPose(const Take& V,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* B)
 {
     const auto Q=CoverKey(V);
@@ -320,7 +267,7 @@ inline float CoverPose(const Take& V,const PosadkaGait::Library& Gait,const Posa
         Reach(B,S,{S*(.331f+.062f*Wave),S>0.f ? 1.733f:1.489f,.216f},
             {.17f*S,.94f,.24f},{.17f,-.16f,-S},W,-.59f);
     }
-    Settle(Q.T-Shot,Rig,B);
+    PosadkaRest::Settle(Q.T-Shot,false,Rig,B,{.94f,-.343f,-.32f});
     return Lids;
 }
 }

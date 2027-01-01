@@ -11,7 +11,7 @@ src=Source/Posadka35
 mkdir -p "$old/Tests" "$headers" "$old/scene"
 cp Tests/{StarletCast.h,WaveExport.cpp} "$old/Tests/"
 cp "$src"/Posadka{StarletStage,SummitStage,SummitScene,ApartStage}.h "$headers/"
-sed '/^    Settle(Q.T-Shot,Rig,B);$/d' "$src/PosadkaApartPose.h" > "$headers/PosadkaApartPose.h"
+sed '/^    PosadkaRest::Settle(Q\.T-Shot,false,Rig,B,/d' "$src/PosadkaApartPose.h" > "$headers/PosadkaApartPose.h"
 test "$(wc -l < "$src/PosadkaApartPose.h")" -eq "$(($(wc -l < "$headers/PosadkaApartPose.h")+1))"
 "${CXX:-c++}" -std=c++20 -pipe -O1 -UNDEBUG -I"$headers" -ITests -I"$src" "$old/Tests/WaveExport.cpp" -o "$old/WaveExport"
 export PYTHONPATH="../tools/unreal:Content/Python:Tests:${PYTHONPATH:-}"
