@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2192 2020" width="1644" height="1515">
+<rect width="2192" height="2020" fill="#0b131d"/>
+<g font-family="DejaVu Sans, sans-serif" xml:space="preserve">
+<text x="32" y="46" fill="#f0f3f6" font-size="29" font-weight="bold">92    /    Конвой</text>
+<text x="2160" y="46" fill="#9bb4c3" font-size="21" text-anchor="end">Интерфейс из C++   ·   SVG вне UE</text>
+<g transform="translate(28 72)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">01    Утюг    /    Перед выбором</text>
+<text x="36" y="79.8" font-size="20" fill="rgb(241,244,244)">Витя атаковал конвой. Друзья выбрались и прижали его к отбойнику. Решайте вместе.</text>
+<text x="36" y="120.8" font-size="20" fill="rgb(198,207,211)">С Дюшей и Ромой друзья прилетают к пентхаусу за диском. На этот раз</text>
+<text x="36" y="150.8" font-size="20" fill="rgb(198,207,211)">Царёв ведёт отсчёт.</text>
+<text x="36" y="198.8" font-size="20" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="240.46" font-size="19" fill="rgb(90,226,242)">E     Разыграть побег из конвоя</text>
+<text x="36" y="285.8" font-size="20" fill="rgb(241,244,244)">1     Принять сделку Вити</text>
+<text x="36" y="323.8" font-size="20" fill="rgb(241,244,244)">2     Застрелить Витю</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    К дороге      •      Tab    Смена героя      •      Backspace    Назад      •      M    Карта</text>
+</g>
+<g transform="translate(1104 72)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">02    Утюг    /    Предупреждение Ромы</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="46" y="287" width="968" height="6" fill="rgb(198,207,211)"/>
+<rect x="550.091" y="281" width="263.004" height="18" fill="rgb(241,244,244)"/>
+<rect x="358.796" y="271" width="10" height="38" fill="rgb(255,196,111)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Дюша узнал маршрут от Ромы. Его машина у обочины.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(90,226,242)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(198,207,211)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(198,207,211)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(198,207,211)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(241,244,244)">E     Схватись за поручень в светлой зоне</text>
+<text x="36" y="345.78" font-size="17" fill="rgb(198,207,211)">Нажми E, когда метка войдёт в светлую полосу</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(28 556)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">03    Утюг    /    Удар сбоку</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="46" y="287" width="968" height="6" fill="rgb(198,207,211)"/>
+<rect x="550.091" y="281" width="263.004" height="18" fill="rgb(241,244,244)"/>
+<rect x="643.717" y="271" width="10" height="38" fill="rgb(90,226,242)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Витя бьёт фургон в бок. Охрана падает в проход.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(90,226,242)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(198,207,211)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(198,207,211)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(198,207,211)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(90,226,242)">E     Хватай поручень!</text>
+<text x="36" y="345.78" font-size="17" fill="rgb(90,226,242)">Нажми E сейчас</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(1104 556)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">04    Утюг    /    Смена героя</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Утюг держит скобу. Царёв упирается ногой в дверь.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(241,244,244)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(90,226,242)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(198,207,211)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(198,207,211)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(90,226,242)">Tab     Перейди к Царёву</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(28 1040)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">05    Царёв    /    Промах</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Перекосило раму. Царёв просовывает ремень под скобу.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(241,244,244)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(241,244,244)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(90,226,242)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(198,207,211)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(255,196,111)">Скоба сорвалась. Дождись следующего качка.</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(1104 1040)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">06    Царёв    /    Второй качок</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<rect x="46" y="287" width="968" height="6" fill="rgb(198,207,211)"/>
+<rect x="538.8" y="281" width="272.8" height="18" fill="rgb(241,244,244)"/>
+<rect x="665.8" y="271" width="10" height="38" fill="rgb(90,226,242)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Царёв ловит момент, когда фургон качнётся наружу.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(241,244,244)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(241,244,244)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(90,226,242)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(198,207,211)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(90,226,242)">E     Выбей дверь!</text>
+<text x="36" y="345.78" font-size="17" fill="rgb(90,226,242)">Нажми E сейчас</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(28 1524)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">07    Царёв    /    Дверь открыта</text>
+<rect x="36" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="236" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="436" y="156" width="188" height="4" fill="rgb(241,244,244)"/>
+<rect x="636" y="156" width="188" height="4" fill="rgb(90,226,242)"/>
+<rect x="836" y="156" width="188" height="4" fill="rgb(198,207,211)"/>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Ремень натянулся. Дверь срывается с петли.</text>
+<text x="36" y="120.12" font-size="18" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="185.78" font-size="17" fill="rgb(241,244,244)">01    Поручень</text>
+<text x="236" y="185.78" font-size="17" fill="rgb(241,244,244)">02    Напарник</text>
+<text x="436" y="185.78" font-size="17" fill="rgb(241,244,244)">03    Скоба</text>
+<text x="636" y="185.78" font-size="17" fill="rgb(90,226,242)">04    Дверь</text>
+<text x="836" y="185.78" font-size="17" fill="rgb(198,207,211)">05    Обочина</text>
+<text x="36" y="246.5" font-size="25" fill="rgb(241,244,244)">Дверь открыта. Выходите вдвоём.</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    Закрыть      •      Backspace    К решению о Вите</text>
+</g>
+<g transform="translate(1104 1524)">
+<rect width="1060" height="468" fill="#152430"/>
+<text x="36" y="36" fill="#78dfd7" font-size="22" font-weight="bold">08    Царёв    /    Решение о Вите</text>
+<text x="36" y="80.82" font-size="23" fill="rgb(241,244,244)">Витя требует и диск, и запись. Утюг помнит номер дела.</text>
+<text x="36" y="120.8" font-size="20" fill="rgb(198,207,211)">С Дюшей и Ромой друзья прилетают к пентхаусу за диском. На этот раз</text>
+<text x="36" y="150.8" font-size="20" fill="rgb(198,207,211)">Царёв ведёт отсчёт.</text>
+<text x="36" y="198.8" font-size="20" fill="rgb(255,196,111)">«Обе фамилии». Звонок в протоколе. От Ромы пришла записка с тем же номером дела.</text>
+<text x="36" y="240.46" font-size="19" fill="rgb(90,226,242)">E     Повторить побег</text>
+<text x="36" y="285.8" font-size="20" fill="rgb(241,244,244)">1     Принять сделку Вити</text>
+<text x="36" y="323.8" font-size="20" fill="rgb(241,244,244)">2     Застрелить Витю</text>
+<text x="36" y="445.78" font-size="17" fill="rgb(198,207,211)">I    К дороге      •      Tab    Смена героя      •      Backspace    Назад      •      M    Карта</text>
+</g>
+</g></svg>
