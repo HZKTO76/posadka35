@@ -35,6 +35,7 @@
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaLineLines.h"
+#include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
@@ -396,6 +397,33 @@ void APosadkaMode::StopLineSound()
     if (LineTap.IsValid()) LineTap->Stop();
     LineNotice=nullptr;
     LineTap=nullptr;
+}
+
+void APosadkaMode::GiftSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Gift;
+    const auto Track=PosadkaGift::Dialogue::Play(V);
+    if (Track.empty()) {StopGiftSound();return;}
+    PlayChapterSignal(this,GiftNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Клавиша телефона не заглушает вторую петлю и отскок ключа.
+void APosadkaMode::GiftClick()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,GiftEcho,PosadkaGift::Foley::Click(),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopGiftSound()
+{
+    VoiceTail={};
+    if (GiftNotice.IsValid()) GiftNotice->Stop();
+    if (GiftEcho.IsValid()) GiftEcho->Stop();
+    GiftNotice=nullptr;
+    GiftEcho=nullptr;
 }
 
 void APosadkaMode::ReelSound()
