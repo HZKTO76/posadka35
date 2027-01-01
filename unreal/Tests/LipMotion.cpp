@@ -117,6 +117,13 @@ void check(const char* path,bool utug)
         {
             for (int i=0;i<=(encore?16:12)*30;++i) frame(PosadkaFace::Recording(utug,encore,i/30.f));
         });
+    run("encore_solo",[&](auto frame)
+    {
+        // Последние две секунды зависят от выбора. Проверяем также
+        // размыкание и смыкание губ на границе смены говорящего.
+        for (int i=0;i<=16*120;++i)
+            frame(PosadkaFace::Recording(utug,true,i/120.f,0.f,true));
+    });
     if (utug) run("downturn",[&](auto frame)
     {
         for (float drop:{.5f,.78f,1.f})

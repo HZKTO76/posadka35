@@ -16,9 +16,9 @@ inline void SeatEyes(PosadkaDuoPose::Layer& Layer,const Cue& Face,bool Utug,floa
     Layer.EyePitch+=Face.Pitch;
 }
 
-inline Cue Recording(bool Utug,bool Encore,float T,float Hold=0.f)
+inline Cue Recording(bool Utug,bool Encore,float T,float Hold=0.f,bool Solo=false)
 {
-    const auto D=Encore ? PosadkaEncore::Speech(Utug,T):PosadkaFirst::Speech(Utug,T);
+    const auto D=Encore ? PosadkaEncore::Speech(Utug,T,Solo):PosadkaFirst::Speech(Utug,T);
     Cue C;
     C.Jaw=D.Jaw; C.Round=D.Round;
     if (Encore)
@@ -28,6 +28,19 @@ inline Cue Recording(bool Utug,bool Encore,float T,float Hold=0.f)
         C.Smile=Utug ? .79f*Bet+.49f*Answer:.48f*Beat(T,3.73f,4.33f,5.62f,6.44f)+.34f*Answer;
         C.Tension=(Utug ? .14f:.47f)*Beat(T,6.5f,7.6f,8.67f,9.51f);
         C.Brow=.58f*Bet-.51f*C.Tension+.25f*Answer;
+        if (Utug)
+        {
+            const float Ask=Beat(T,5.21f,5.58f,5.94f,6.36f);
+            C.Brow+=.39f*Ask;
+            C.Smile*=1.f-.76f*Ask;
+        }
+        const float React=Beat(T,14.53f,15.11f,15.52f,15.98f);
+        if (Solo)
+        {
+            C.Tension+=(Utug ? .54f:.38f)*React;
+            C.Brow-=(Utug ? .49f:.29f)*React;
+        }
+        else C.Smile+=(Utug ? .31f:.19f)*React;
     }
     else
     {
