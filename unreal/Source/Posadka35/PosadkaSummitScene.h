@@ -7,6 +7,7 @@
 #include "PosadkaShoreSet.h"
 #include "PosadkaBogScreen.h"
 #include "PosadkaStayPhone.h"
+#include "PosadkaTapeSet.h"
 #include "PosadkaWaveFoam.h"
 #include "PosadkaSummitDeck.h"
 #include "PosadkaDiscScene.h"
@@ -62,6 +63,7 @@ inline PosadkaStory::Handset::Mesh Skyline()
 }
 inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true,bool Pier=false)
 {
+    if (DealMade && I>=Splash+int(PosadkaTape::Studio)) return PosadkaTape::Part(I-Splash);
     if (DealMade && I>=Splash+PosadkaStay::Handset) return PosadkaStay::Phone(I-Splash-PosadkaStay::Handset);
     if (DealMade && I>=Splash) return PosadkaBog::Part(I-Splash);
     if (I==Yard) return Pier ? PosadkaShore::Jetty():PosadkaTwoYears::Set();

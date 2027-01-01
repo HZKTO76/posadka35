@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,Order,Departure,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,Order,Departure,Tape,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -122,7 +122,14 @@ struct Take
     int Pick=0;
     bool Split=false;
     bool AtTower() const {return DealMade && !Split;}
-    bool AtStairs() const {return Now==Phase::Stairs || (Now==Phase::LastFrame && AtTower() && Pick==3);}
+    bool AtStairs() const {return Now==Phase::Stairs;}
+    // «Сторона Б». Утюг разрешает выпуск демо, пока оба ещё за укрытием.
+    // Подписи на записи из зала зависят от выхода Царёва в №48.
+    bool CopyTape=false,DuoCredit=false;
+    bool CanCopy() const {return Now==Phase::Confirm && AtTower() && Pick==3;}
+    bool AtTape() const {return Now==Phase::Tape || (Now==Phase::LastFrame && AtTower() && Pick==3);}
+    double TapeTime() const {return Now==Phase::LastFrame ? 6.:T;}
+    int TapeCue() const {return !CopyTape ? 49:DuoCredit ? 51:50;}
     // Утюг решает до выхода из укрытия. Запись не меняет участь друзей.
     bool Feed=false;
     bool CanFeed() const {return Now==Phase::Confirm && AtTower() && Pick==1;}
@@ -164,6 +171,7 @@ struct Take
         if (B.Page!=93 || (B.Choice[92]!=1 && B.Choice[92]!=2)) return;
         Past=B.History();Bond=Past.Bond;Split=Bond==PosadkaChapters::Trust::Split;
         Phone=B.HasLawyerCall();DealMade=B.First(92);Known=B.Extra(86);Protocol=B.Extra(91);Answered=B.Answered;
+        DuoCredit=B.BothNamed;
         Offset=DealMade ? 182.:-182.;
         Now=Phase::Approach;
     }
@@ -185,6 +193,7 @@ struct Take
         case Phase::Bog:return Delivery();
         case Phase::Order:return 45;
         case Phase::Departure:return RunCue();
+        case Phase::Tape:return TapeCue();
         case Phase::Stairs:return 23+Pick;
         case Phase::Wave:return 23+WaveEnding;
         case Phase::Years:return 37;
@@ -274,7 +283,7 @@ struct Take
     bool Arrive()
     {
         if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
-        Pick=0;WaveEnding=0;ShareRun=Feed=Knocked=Rhythm=TriedBeat=false;
+        Pick=0;WaveEnding=0;ShareRun=Feed=CopyTape=Knocked=Rhythm=TriedBeat=false;
         Pass=true;Blocked=false;Cut(Phase::Arrival);
         return true;
     }
@@ -282,9 +291,9 @@ struct Take
     {
         if (Now==Phase::Select && !SwitchBack() && Number>=1 && Number<=int(Options().size()))
         {
-            Feed=false;Pick=Number;ChoiceAt=Clock;Cut(Phase::Confirm);return true;
+            Feed=CopyTape=false;Pick=Number;ChoiceAt=Clock;Cut(Phase::Confirm);return true;
         }
-        if (Now==Phase::Confirm && Cancel) {Feed=false;Pick=0;Cut(Phase::Select);return true;}
+        if (Now==Phase::Confirm && Cancel) {Feed=CopyTape=false;Pick=0;Cut(Phase::Select);return true;}
         if (Agree && CanAgree())
         {
             if (AtBridge())
@@ -334,6 +343,7 @@ struct Take
         if (!Active() || Now==Phase::End || Now==Phase::Done || Now==Phase::LastFrame || !std::isfinite(Dt) || Dt<=0.) return false;
         const double Step=std::min(.1,Dt);
         if (Hit && CanFeed()) Feed=!Feed;
+        if (Hit && CanCopy()) CopyTape=!CopyTape;
         if (Hit && CanShare()) ShareRun=true;
         if (Now==Phase::Choice && (Axis<0 || (Axis>0 && CanDistract())))
         {
@@ -401,9 +411,10 @@ struct Take
         case Phase::Answer:Cut(Split ? Phase::Apart:AtTower() ? Phase::Stairs:Phase::Wave);break;
         case Phase::Wave:Cut(Reunited() ? Phase::Years:Reached() ? Phase::Shore:Phase::LastFrame);break;
         case Phase::Shore:Cut(Phase::Reply);break;
-        case Phase::Stairs:Cut(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::LastFrame);break;
+        case Phase::Stairs:Cut(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::Tape);break;
         case Phase::Order:Cut(Phase::Departure);break;
         case Phase::Departure:
+        case Phase::Tape:
         case Phase::Reply:
         case Phase::Years:
         case Phase::Apart:
