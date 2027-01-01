@@ -9,11 +9,12 @@ void RotorRuns(const fs::path& Root)
     const auto Read=[](){std::string S;assert(ReadChapters(S));return S;};
     const auto Digit=[](int N){return N==1 ? K::One:N==2 ? K::Two:K::Three;};
     std::ofstream Csv(Root/"rotor-runs.csv");
-    Csv<<"hz,signal87,pick,pause,trial,hover_offset,locked_s,smooth,loads,bytes,both\n";
-    int Runs=0,Loads=0,Reject=0,Longest=0,Wins=0;
-    for (int Signal:{1,2,3})
+    Csv<<"hz,signal87,pick,pause,trial,hover_offset,locked_s,smooth,loads,bytes,witness84,both\n";
+    int Runs=0,Loads=0,Reject=0,Longest=0,Wins=0,Alone=0,Radio=0;
+    for (int Signal:{1,2,3}) for (bool Witness:{false,true})
     {
-        const auto Base=RotorReview::Book(Signal);
+        auto Base=RotorReview::Book(Signal);
+        Base.PortWitness=Witness;
         const auto Disk=Base.Encode();
         for (char C:std::string("ABCDEFGHabcdefghIi@")) for (int Pick=0;Pick<=3;++Pick)
         {
@@ -120,11 +121,18 @@ void RotorRuns(const fs::path& Root)
             Key(K::E);
             assert(!V.Active() && !O.Active() && B.Page==89 && B.Choice[88]==Result && Read()==B.Encode());
             auto Cold=B;assert(Cold.Decode(Read()));
-            const bool Both=Signal!=2 || B.PortWitness || Result==1;
-            assert(Cold.OptionsNow().Count()==2+Both);
+            const bool Need=Signal==2 && Result==2,Both=!Need || Witness;
+            assert(Cold.PortWitness==Witness && Cold.OptionsNow().Count()==2+Both);
+            assert((std::string_view(Cold.Recall()).find("Дежурный")!=std::string_view::npos)==(Need && Witness));
+            if (Need && Witness) ++Radio;
+            if (!Both)
+            {
+                assert(!Cold.Record(3,true) && Cold.Encode()==Read());
+                ++Alone;
+            }
             assert(Cold.Undo() && Cold.Encode()==Disk);
             Csv<<Hz<<','<<Signal<<','<<Result<<','<<Pause<<','<<Trial<<','<<Gap<<','<<Elapsed<<','
-               <<Clean<<','<<Loads-Before<<','<<Read().size()<<','<<Both<<'\n';
+               <<Clean<<','<<Loads-Before<<','<<Read().size()<<','<<Witness<<','<<Both<<'\n';
             ++Runs;Wins+=Clean;
         }
     }
@@ -154,7 +162,8 @@ void RotorRuns(const fs::path& Root)
             }
         }
     }
-    Csv.close();assert(Csv.good() && Runs==216 && Loads==864 && Longest==960 && Wins==108);
+    Csv.close();assert(Csv.good() && Runs==432 && Loads==1728 && Longest==960 && Wins==216);
+    assert(Radio==36 && Alone==36);
     std::cout<<"Rotor: "<<Runs<<" runs, "<<Wins<<" clean, "<<Loads<<" restores, "
-             <<Longest<<" longest, "<<Reject<<" rejected\n";
+             <<Longest<<" longest, "<<Reject<<" rejected, "<<Alone<<" alone, "<<Radio<<" radio\n";
 }
