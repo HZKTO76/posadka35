@@ -35,7 +35,7 @@ def read(root, plan):
     return cuts
 
 
-def run(root, out, first=None):
+def run(root, out, first=None, fixed=None):
     assert set.union(*(read(root, plan) for plan in range(1, 5))) == set(range(648, 662))
 
     def board(name, title, frames):
@@ -64,6 +64,13 @@ def run(root, out, first=None):
                 (23.99, "До    /    Палец прошёл сквозь чехол", "После    /    Хват телефона")]:
             pairs += [(first / f"t{t:.2f}.jpg", before), (root / f"t{t:.2f}.jpg", after)]
         sheet("№75    /    Первые и новые кадры", pairs, out / "Contact.jpg")
+
+    if fixed:
+        pairs = []
+        for t, label in [(4.40, "У крыла"), (11.70, "Левая рука"), (22.90, "Подъём в лодку")]:
+            pairs.extend([(fixed / f"t{t:.2f}.jpg", f"До    /    {label}"),
+                          (root / f"t{t:.2f}.jpg", f"После    /    {label}")])
+        sheet("№75    /    Одна камера", pairs, out / "Locked.jpg")
 
 
 if __name__ == "__main__":

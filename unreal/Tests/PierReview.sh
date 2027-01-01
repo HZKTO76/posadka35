@@ -43,11 +43,12 @@ if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then
     "${render[@]}" --pier 1 --times 1.40 4.40 6.70 8.40 9.62 10.08 10.28 11.70 14.20 17.17 19.86 21.81 22.90 23.99 25.60 27.30 30.00 33.10
     "${render[@]}" --pier 2 --times 9.04 20.96 22.94
     "${render[@]}" --pier 4 --times 10.17 19.08
-    python3 -B Tests/PierFrames.py "$d" "$w" ${FIRST:+"$FIRST"}
+    if [[ -n ${LOCKED:-} ]]; then : "${FIRST:?also set FIRST for the first camera pass}"; fi
+    python3 -B Tests/PierFrames.py "$d" "$w" ${FIRST:+"$FIRST"} ${LOCKED:+"$LOCKED"}
     if [[ ${CLIP:-0} == 1 ]]; then
         film="$w/film"
         mkdir -p "$film"
-        cp "$d"/{PierExport,parts75.txt,pier1_*.p35} "$film/"
+        cp "$d"/{PierExport,parts75.txt,pier1_*.p35,plan1.csv} "$film/"
         "${cc[@]}" Tests/PierClip.cpp -o "$w/PierClip"
         "$w/PierClip" > "$film/pier.s16"
         mapfile -t times < <(python3 -c 'print(*(start+i/15 for start in (9.1,20.1) for i in range(54)), sep=chr(10))')
