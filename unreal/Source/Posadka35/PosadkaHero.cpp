@@ -31,6 +31,7 @@
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
+#include "PosadkaRailGrip.h"
 #include "PosadkaCaptain.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
@@ -674,6 +675,15 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
                 {
                     PosadkaRow::Grip(*Row,bPartner,Matrices,V,P,&N,&Tangent);
+                });
+        }
+        else if (Summit && Summit->AtWave() && Summit->Pick==2)
+        {
+            const PosadkaRailGrip::Contact Rail(*Summit,bPartner,Matrices);
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    Rail.Apply(V,P,&N,&Tangent);
                 });
         }
         else if (Motel && Motel->Number==93 && Motel->Summit.AtYears())

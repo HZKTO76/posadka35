@@ -1,6 +1,7 @@
 // №93. Запуск SurfPose <PosadkaData> <UtugBake>. Обе модели P35H из игры.
 #include "PosadkaSurfPose.h"
 #include "BridgeRig.h"
+#include "PosadkaRailGrip.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -32,12 +33,12 @@ struct Span
     void Add(double D){assert(std::isfinite(D));Lo=std::min(Lo,D);Hi=std::max(Hi,D);}
     bool Within(double Min,double Max) const{return Min<=Lo && Lo<=Hi && Hi<=Max;}
 };
-Point World(const PosadkaFirst::Mark& M,Vec V)
+Point WorldUE(const PosadkaFirst::Mark& M,Vec P)
 {
-    const auto P=V.UE(100);
     const double Z=M.Yaw*Pi/180.;
     return {M.X+P.X*std::cos(Z)-P.Y*std::sin(Z),M.Y+P.X*std::sin(Z)+P.Y*std::cos(Z),M.Z+P.Z};
 }
+Point World(const PosadkaFirst::Mark& M,Vec V){return WorldUE(M,V.UE(100));}
 double Distance(Point A,Point B)
 {
     const auto D=Minus(A,B);
@@ -114,13 +115,16 @@ struct Review
         // достаточно проверить момент первого касания поверхности.
         if ((T>=2.7 && Air<.78) || (T<2.7 && Tick%(Hz/30)==0) || (Wet>-.08 && Wet<.07))
         {
+            const PosadkaRailGrip::Contact Grip(V,U,B);
             Span Floor,Palms[2],Side;
             for (int Part:{PosadkaRig::Body,PosadkaRig::Face,PosadkaRig::Hair})
             {
                 if (Part!=PosadkaRig::Body && (Air< -1.8 || Air>.72 || Tick%(Hz/30))) continue;
                 for (const auto& J:Rig.Parts[Part].Rest)
                 {
-                    const auto Q=World(M,PosadkaRig::Bone(B,J).Point(J.P));
+                    auto Local=PosadkaRig::Bone(B,J).Point(J.P).UE(100);
+                    if (Part==PosadkaRig::Body) Grip.Apply(J,Local);
+                    const auto Q=WorldUE(M,Local);
                     Side.Add(T<1.7 ? Q.Y:T<2.87 ? .60*Q.X+.80*Q.Y:Q.X);
                     Floor.Add(Q.Z);
                     if (Q.Y<210.) Deck.Add(Q.Z);
