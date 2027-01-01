@@ -11,7 +11,8 @@ using FaceCue=PosadkaFace::Cue;
 
 void Check(bool U,Route Way,int Hz)
 {
-    DriverRun R(U,Way,Hz);
+    DriverRun R(U,Way,Hz),Reference(U,Way,30);
+    float Head=0,Nod=0,Speed=0,Deviation=0;
     const auto Saved=R.C.Encode();
     Campaign Reloaded;
     const bool Read=Reloaded.Decode(Saved.data(),Saved.size());
@@ -44,9 +45,22 @@ void Check(bool U,Route Way,int Hz)
         PeakBrow=std::max(PeakBrow,F.Brow);
         Rate=std::max(Rate,Hz*std::max({std::abs(F.Brow-Last.Brow),std::abs(F.Tension-Last.Tension),
             std::abs(F.Glance-Last.Glance),std::abs(F.Downturn-Last.Downturn)}));
+        Head=std::max(Head,F.DriverYaw);
+        Nod=std::max(Nod,-F.DriverPitch);
+        Speed=std::max(Speed,Hz*std::hypot(F.DriverYaw-Last.DriverYaw,F.DriverPitch-Last.DriverPitch));
+        if (I%(Hz/30)==0)
+        {
+            if (I) Reference.Step(Way==Route::Rolling ? 12.:0.);
+            const auto A=Reference.Reaction.Apply(Reference.C,Reference.Line());
+            const auto B=R.Reaction.Apply(R.C,R.Line());
+            Deviation=std::max({Deviation,std::abs(A.DriverYaw-B.DriverYaw),std::abs(A.DriverPitch-B.DriverPitch)});
+            assert(std::abs(A.Glance-B.Glance)<.00001f && std::abs(A.Brow-B.Brow)<.00001f);
+        }
         Last=F;
         if (I>=Hz*11/10) assert(F==FaceCue{});
     }
+    assert(Deviation<.0001f && Speed<75.f);
+    assert(Head==(R.C.Caught ? (U ? 8.f:10.f):0.f));
     assert(Rate<5.f && Last==FaceCue{} && Saved==R.C.Encode());
     const bool Dialog=R.C.Caught || (R.C.Place==Stop::Paint && !Skip);
     assert(bool(R.Talk.Words())==Dialog);
@@ -66,7 +80,8 @@ void Check(bool U,Route Way,int Hz)
     assert((Turn>.15f)==R.C.Caught && (PeakBrow>.2f)==R.C.Caught);
     assert((Pressure>=.31f)==(!Skip && R.C.Place==Stop::Paint));
     std::cout<<(U ? "utug":"hero")<<','<<int(Way)<<','<<Hz<<','<<R.Steps<<','
-             <<R.Prior.Brow<<','<<Turn<<','<<PeakBrow<<','<<Pressure<<','<<Rate<<'\n';
+             <<R.Prior.Brow<<','<<Turn<<','<<PeakBrow<<','<<Pressure<<','<<Rate<<','
+             <<Head<<','<<Nod<<','<<Speed<<','<<Deviation<<'\n';
 }
 
 void Restart(bool U,int Hz)
@@ -90,7 +105,7 @@ try
 {
     if (argc==1)
     {
-        std::cout<<"actor,route,hz,steps,last_brow,peak_yaw_rad,peak_brow,lip_drop,peak_rate\n";
+        std::cout<<"actor,route,hz,steps,last_brow,peak_yaw_rad,peak_brow,lip_drop,peak_rate,head_deg,nod_deg,peak_deg_s,delta_vs_30_deg\n";
         for (bool U:{false,true}) for (int Hz:{30,60,120})
         {
             for (auto Way:{Route::Caught,Route::Miss,Route::Tripod,Route::Release,Route::Timeout,
