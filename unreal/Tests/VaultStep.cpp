@@ -109,7 +109,7 @@ void Check(const PosadkaGait::Library& G,const PosadkaRig::Model& Rig,int Hz,boo
         Hz,U,Beat,Count,Sum/Count,Peak,First,Pivot,Width,Hip,Knee,Ankle,Palm,Correct,Paired,Bend,Gap);
     std::fflush(stdout);
     if (Before) return;
-    assert(Palm<.04 && Correct==Paired);
+    assert(Palm<.04 && Correct==Paired && Bend<20.f);
     assert(Sum/Count<2.1 && Peak<36. && First<4.1);
     assert(Width>10.f && Gap>3.4f && Hip<230. && Ankle<430. && Knee<455.);
     // Первый удар ведущей ноги в дорожке 28–30 не зависит от ритма.

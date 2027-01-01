@@ -2,6 +2,7 @@
 // Положение в см UE, локальные цели рук и стоп в метрах P35H.
 #pragma once
 #include "PosadkaStairsPose.h"
+#include "PosadkaBridgeWrist.h"
 
 namespace PosadkaSurf
 {
@@ -73,7 +74,14 @@ struct Route
         const float Under=float(1.-std::exp(-6.*Wet));
         const float Out=float(1.-std::exp(-8.*Wet));
         const float Y=509.32f+30.75f*Out;
-        if (Lost) return {X,Y+float(12.*Wet),-635.f-207.f*Under-float(17.*Wet),90.f};
+        if (Lost)
+        {
+            // Первые производные совпадают со скоростью входа по дуге.
+            // Течение и оседание остаются, сопротивление гасит бросок.
+            const double Drag=(981.*1.42-Lift-17.)/207.;
+            return {X,509.32f+29.25f*Out+float(12.*Wet),
+                float(-635.-207.*(1.-std::exp(-Drag*Wet))-17.*Wet),90.f};
+        }
         const float Bank=Ease(T,Pair ? 8.87:7.62,Pair ? 10.21:9.61);
         const float See=Pair ? Pulse(T,7.53,8.48,8.89,9.77):0.f;
         const float Heading=Friend ? 90.f-29.f*See:90.f+35.f*See-89.f*Bank;
@@ -81,6 +89,9 @@ struct Route
         return {X,Y+SwimY+11.f*A,-635.f-196.f*Under+54.f*A+3.05f*Bob+
             71.f*(1.f-std::cos(SwimPitch())),Heading};
     }
+    float Search() const {return Lost && Friend ? Pulse(Air,.46,.795,1.015,1.36):0.f;}
+    float Reach() const {return Lost && Friend ? Pulse(Air,.63,.92,1.,1.37):0.f;}
+    float Effort() const {return Lost ? 1.f-Ease(Wet,.24,1.22):1.f;}
     float Tuck() const {return Pulse(Air,-.45,-.066,.30,.64);}
     // Утюг открывает разворот правой ногой. Иначе при смене курса
     // на 110 градусов левая голень проходит сквозь правую.
@@ -122,7 +133,7 @@ struct Route
         const float Fold=Tuck();
         Yaw=(Current.Yaw*Rad-(From+(To-From)*W))*(1.f-Fold);
         P=Mix(P,{.157f*S,.662f+.033f*S,-.076f-.041f*S},Fold);
-        const float Kick=Ease(Wet,.25,1.13)*std::sin(float(7.05*Wet)+S*1.57f);
+        const float Kick=Effort()*Ease(Wet,.25,1.13)*std::sin(float(7.05*Wet)+S*1.57f);
         P.Y+=.058f*(Kick+1.f)*Ease(Wet,.31,1.2);
         P.Z+=.16f*Kick;
         Toe=Lift*(.41f-.69f*A)+.22f*Fold-.29f*Ease(Wet,.11,.63);
@@ -153,12 +164,16 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     PosadkaFace::Cue F;
     F.Glance=(Friend ? .84f:-.88f)*Check+(Friend ? -.79f:.76f)*Look;
     F.Pitch=-.24f*Down+.51f*Push-.33f*Hold+.22f*Breathe-.135f*Nod-.12f*Answer+.67f*R.Swim();
+    F.Glance-=.61f*R.Search();
+    F.Pitch-=.661f*R.Search();
     F.Squint=.09f+.23f*Push+.36f*Hold+.12f*R.Swim();
     F.Brow=-.32f+.23f*Check+.57f*Breathe+.38f*Look;
     F.Tension=.43f+.19f*Push+.33f*Hold-.18f*Look;
     F.Downturn=(Friend ? .74f:.24f)-.138f*Look;
     F.Jaw=.03f+.11f*Push+.17f*Check+.32f*Breathe+.07f*R.Swim();
     F.Smile=.041f*Look;
+    F.Brow+=.42f*R.Search();
+    F.Jaw+=.17f*R.Search();
     if (R.T<1.73)
     {
         const auto Start=PosadkaStairs::Face(JoinKey(V),Friend);
@@ -246,9 +261,15 @@ inline void Arms(const Route& R,float* B)
         const float Palm=std::max({ReachUp,Press,Clear});
         Fingers=Mix(Fingers,{0,0,1},Palm);
         Back=Mix(Back,{.47f,.88f*S,0},Palm);
-        const float Scull=std::sin(float(R.Wet*4.23)+S*.47f);
+        const float Scull=R.Effort()*std::sin(float(R.Wet*4.23)+S*.47f);
         Wrist=Mix(Wrist,{S*(.391f+.082f*Scull),1.204f+.055f*Scull,.291f-.127f*Scull},Tread);
         Fingers=Mix(Fingers,{S*.49f,-.32f,.86f},Tread);
+        // Между двумя всплесками Утюг успевает потянуться влево,
+        // к месту входа Царёва. Перед собственным входом убирает руку.
+        const float Reach=S>0.f ? R.Reach():0.f;
+        Wrist=Mix(Wrist,{.55f,.956f,.17f},Reach);
+        Fingers=Mix(Fingers,{.56f,-.74f,.34f},Reach);
+        Back=Mix(Back,{.78f,.62f,.06f},Reach);
         if (!R.Friend && !R.Lost)
         {
             const float Up=Ease(R.T,R.Pair ? 9.23:8.71,10.54);
@@ -263,7 +284,10 @@ inline void Arms(const Route& R,float* B)
         Wrist=Mix(Wrist,{S*(.132f+.31f*Out),1.177f+.561f*Extend,.25f+.064f*Out},R.Swim());
         Fingers=Mix(Fingers,{S*(.66f*Out-.24f),.13f+.78f*Extend,.58f},R.Swim());
         Back=Mix(Back,{.72f,.16f*S,.26f*S},R.Swim());
-        Arm(B,S,Wrist,Fingers,Back,.15f*(1.f-Palm),-.61f);
+        Arm(B,S,Wrist,Fingers,Back,.15f*(1.f-Palm)*(1.f-Reach),-.61f);
+        // Не влияем на хват и момент отрыва от поручня.
+        const float Loose=Ease(R.T,1.16,1.65)*(1.f-Ease(T,-1.55,-1.14));
+        PosadkaBridgeWrist::GuideWrist(B,S,.58f*(Loose+Reach));
     }
 }
 
@@ -342,7 +366,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     P.Focus=1.f;
     P.Turn=.89f*F.Glance;P.Pitch=F.Pitch;
     P.Shoulders=.174f*F.Glance;
-    const float Bow=.054f+.79f*Pulse(R.Air,-1.04,-.48,.06,.61)+.224f*Pulse(R.Air,-.43,-.1,.024,.33);
+    const float Bow=.054f+.33f*R.Search()+.79f*Pulse(R.Air,-1.04,-.48,.06,.61)+.224f*Pulse(R.Air,-.43,-.1,.024,.33);
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     Legs(R,Bones);
     PosadkaFirst::Bow(Bones,Bow);
@@ -361,6 +385,22 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Layer.Clock=0.f;
     Layer.EyeYaw=std::clamp(.28f*F.Glance+Eyes.Glance-F.Glance,-.29f,.29f);
     Layer.EyePitch=std::clamp(.36f*F.Pitch+Eyes.Pitch-F.Pitch,-.21f,.17f);
+    const float Watch=R.Search();
+    if (Watch>0.f)
+    {
+        // Обе сферы в системе головы. На последних метрах падения
+        // угол до места входа быстро меняется, удерживаем точку на воде.
+        const auto Head=Get(Bones,4);
+        const auto Focus=PosadkaFirst::Local(R.Position(),{90.f,509.32f,-635.f})+
+            Head.Point((Rig.Centers[0]+Rig.Centers[1])*.5f)*(-1);
+        const auto Ax=Axes::Read(Head);
+        const float X=Focus.Dot(Ax.X),Y=Focus.Dot(Ax.Y),Z=Focus.Dot(Ax.Z);
+        const float Yaw=std::clamp(std::atan2(-X,Z),-.39f,.39f);
+        const float Pitch=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.32f,.24f);
+        Layer.EyeYaw+=Watch*(Yaw-Layer.EyeYaw);
+        Layer.EyePitch+=Watch*(Pitch-Layer.EyePitch);
+        Layer.Closed*=1.f-Watch;
+    }
     Layer.Gaze(Rig,Bones,2.f);
     const float Blink=std::max(Layer.Closed,Pulse(R.Wet,-.173,-.02,R.Lost ? 7.:1.39,R.Lost ? 8.:1.67));
     const auto Lids=Join(V,R,Gait,Rig,Bones,Blink);
