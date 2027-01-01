@@ -4,7 +4,7 @@
 #include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaPhoneClose.h"
-#include "../Source/Posadka35/PosadkaPhoneTake.h"
+#include "../Source/Posadka35/PosadkaStationPose.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
@@ -44,8 +44,13 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     const auto Actor=Frame ? Story.Partner():Story.Lead;
     const auto Cue=DriverLine ? *DriverLine:PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
     const bool Close=Frame && Frame->Close;
-    if (Close && (!PosadkaPassenger::PhoneInsert(Story) || Cue!=PosadkaFace::Cue{}))
-        throw std::runtime_error("Dialogue overrides phone insert");
+    if (Close)
+    {
+        PosadkaFace::Cue Mouth;
+        PosadkaFace::Say(Mouth,PosadkaStory::CurrentLine(Story).Words,float(Story.Time),4.f);
+        if (!PosadkaPassenger::PhoneInsert(Story) || Cue!=Mouth)
+            throw std::runtime_error("Photo should retain only the witness's articulation");
+    }
     Section Expression=Avatar.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Utug);
@@ -53,6 +58,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
     if (Frame) PosadkaPassenger::Focus(*Frame,Layer);
     if (!Close) PosadkaFace::SeatEyes(Layer,Cue,Utug,Time);
+    if (Frame) PosadkaFace::PassengerEyes(Layer,*Frame);
     Layer.Gaze(Avatar,Bones,0);
     Gait.Sample(Time,0,0,0,0,0,0,Bones,&Layer.Posture);
     if (Frame) PosadkaPassenger::Pose(*Frame,Bones);
@@ -80,13 +86,12 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
         Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Layer.Closed),[&](size_t K,Vec P,Vec N,Vec)
         {
             const auto& V=Bind.Rest[K];
-            if (Close && L==Body) PosadkaPassenger::Fingers(Rig,V,P,&N);
+            if (Frame && Frame->Hold()>0.f && L==Body) PosadkaPassenger::Fingers(Rig,V,P,&N);
             if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {
                 Vec Delta{};
-                if (Close) PosadkaPassenger::Brow(Avatar,V,Delta);
-                else PosadkaFace::Brow(V,Delta,Cue.Brow,Utug);
+                PosadkaFace::SeatBrow(Avatar,V,Delta,Cue.Brow,Utug,Frame ? Frame->Frown():0.f);
                 P=P+Head.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
             }
             P=P+Offset;
@@ -127,7 +132,7 @@ try
         Campaign C;
         C.Place=Stop::Station;
         C.Mode=Phase::Brake;
-        C.Lead=Utug ? Hero::Tsarev:Hero::Utyug;
+        C.StationDriver=C.Lead=Utug ? Hero::Tsarev:Hero::Utyug;
         PhoneTake Take;
         Take.Tick(C,0.f,-8.f,-1.f);
         constexpr float Times[]={0.f,.24536f,1.f,3.f};
@@ -144,10 +149,11 @@ try
             if (Take.Seconds!=Times[I] || Take.Actor!=C.Partner() || Take.Ready()!=(I==2) ||
                 (I==1 && std::abs(Take.Raise()-.55f)>.001f))
                 throw std::runtime_error("Phone timing changed");
-            const auto F=PosadkaPassenger::At(Utug,Take.Raise(),Take.Yaw,Take.Pitch,Take.Seconds,Take.Turn);
-            if (I==3 && (F.Glance!=1.f || F.HeadYaw>-30.f)) throw std::runtime_error("Missing turn");
             // The square shot starts after the 1 s station sample.
             C.Time=I==3 ? Times[I]-Times[I-1]:Times[I];
+            const auto F=PosadkaPassenger::Compose(C,Take);
+            if (I==3 && !(F.Glance>0.f && F.Glance<1.f && F.Offer>0.f))
+                throw std::runtime_error("Missing transition to driver");
             const auto File=Name+"-"+std::to_string(I)+".bin";
             Save(Dir/("seat-"+File),Gait,Rig,&F,Times[I],C);
             Save(Dir/("drive-"+File),Gait,Rig,nullptr,Times[I],C);

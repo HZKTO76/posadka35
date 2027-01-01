@@ -167,7 +167,7 @@ int Joint(const PosadkaRig::Vertex& V)
 }
 
 [[maybe_unused]] void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
-             const Surface& Device,bool Utug,const PosadkaPassenger::Frame& F,float Time,float Raise)
+             const Surface& Device,bool Utug,const PosadkaPassenger::Frame& F,float Time,float Raise,bool Sleeves=false)
 {
     float M[27*12]{};
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
@@ -217,7 +217,7 @@ int Joint(const PosadkaRig::Vertex& V)
     float Grip[2]{1.e6f,1.e6f};
     Skin(Body,M,F.Close ? Layer.Closed:0.f,[&](size_t I,Vec P,Vec,Vec)
     {
-        if (F.Close) PosadkaPassenger::Fingers(PhoneFrame,Body.Rest[I],P);
+        if (F.Hold()>0.f) PosadkaPassenger::Fingers(PhoneFrame,Body.Rest[I],P);
         const int J=Joint(Body.Rest[I]);
         Arm[I]=(J>=5 && J<=12) || J>=21;
         Vertices[I]=P+Base;
@@ -234,14 +234,35 @@ int Joint(const PosadkaRig::Vertex& V)
                     std::max(0.f,std::abs(H.Z)-3.65f)};
         Grip[Side]=std::min(Grip[Side],D.Size2());
     });
+    // Пропускаем шов проймы. От локтя до пальцев ткань и руки
+    // не должны проходить сквозь перед куртки.
+    Surface Torso;
+    if (Sleeves)
+    {
+        for (size_t I=0;I<Body.Index.size();I+=3)
+        {
+            const int A=Body.Index[I],B=Body.Index[I+1],C=Body.Index[I+2];
+            if (!Arm[A] && !Arm[B] && !Arm[C])
+                Torso.Faces.push_back({Vertices[A],Vertices[B],Vertices[C]});
+        }
+        Check(!Torso.Faces.empty(),"torso geometry");
+        Torso.Split(0,Torso.Faces.size());
+    }
+    const auto Distal=[&](int I)
+    {
+        const int J=Joint(Body.Rest[I]);
+        return Arm[I] && ((J!=5 && J!=9) || Body.Rest[I].P.Y<=1.14f);
+    };
     for (size_t I=0;I<Body.Index.size();I+=3)
     {
         const int A=Body.Index[I],B=Body.Index[I+1],C=Body.Index[I+2];
         if (!Arm[A] && !Arm[B] && !Arm[C]) continue;
+        if (Sleeves && (Distal(A) || Distal(B) || Distal(C)))
+            Torso.Test({Vertices[A],Vertices[B],Vertices[C]},"sleeve crosses torso");
         Panels.Test({Vertices[A],Vertices[B],Vertices[C]},"arm crosses cabin");
         Device.Test({Local[A],Local[B],Local[C]},"arm crosses phone");
     }
-    std::printf("%d,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n",int(Utug),F.Close ? Time:Raise,F.Yaw,F.Pitch,
+    std::printf("%d,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f\n",int(Utug),F.Close && !Sleeves ? Time:Raise,F.Yaw,F.Pitch,
         MinPhone-MaxFace,MinHand-MaxFace,std::sqrt(MinLens),10*std::sqrt(Grip[0]),10*std::sqrt(Grip[1]),
         MinElbow,MaxElbow,MaxWrist);
     Check(MinPhone-MaxFace>15 && MinHand-MaxFace>5 && MinLens>1,"face or lens clearance");
