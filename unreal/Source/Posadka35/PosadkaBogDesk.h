@@ -359,16 +359,22 @@ inline Mesh Cone()
     return M;
 }
 
-inline Mesh Desk()
+// Общая обстановка во всех трёх эпилогах. В сцене грузим её один раз.
+inline void Monitors(Mesh& M)
 {
-    Mesh M;
     Hardware::Speaker(M,-56.);
     Hardware::Speaker(M,56.);
     Hardware::Display(M);
-    Hardware::Keys(M);
-    Hardware::Interface(M);
     Hardware::Tea(M);
     Hardware::Headset(M);
+}
+
+inline Mesh Desk(bool Complete=true)
+{
+    Mesh M;
+    if (Complete) Monitors(M);
+    Hardware::Keys(M);
+    Hardware::Interface(M);
     Hardware::Cables(M);
     return M;
 }

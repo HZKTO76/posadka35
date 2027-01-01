@@ -13,7 +13,7 @@ int main(int argc,char** argv)
     using P=X::Phase;
     const fs::path Out=argv[3];
     const int Pick=std::atoi(argv[4]),FrameId=std::atoi(argv[5]);
-    if (Pick<1 || Pick>3 || FrameId>(Pick==3 ? 1080:1079)) return 2;
+    if (Pick<1 || Pick>3 || FrameId>1079) return 2;
     constexpr int Parts[]{X::Outside,X::Outside+1,X::Outside+2,X::HardDisk,X::Weapons,X::Weapons+1,X::Weapons+2};
     if (FrameId<0)
     {

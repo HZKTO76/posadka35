@@ -405,6 +405,7 @@ inline float Join(const Take& V,int Actor,const PosadkaGait::Library& Gait,
             Mix(ToRoad.Point(Was.Point(Bind[I])),Now.Point(Bind[I]),W);
         Axes::Read(Now).BlendFrom(Axes::Read(Was).InChest(ToRoad),W).Put(Bones,I,Bind[I],Origin);
     }
+    BlendEyes(Rig,Previous,Bones,W);
     return Before+(Lids-Before)*W;
 }
 }

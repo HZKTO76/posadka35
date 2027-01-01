@@ -119,6 +119,7 @@ int main(int argc,char** argv)
                         const auto Prior=PosadkaClash::Where(Start,J==1);
                         float Old[27*12]{};
                         PosadkaClash::Pose(Start,J==1,Gait,Rig[J],Old);
+                        assert(std::equal(Old+25*12,Old+27*12,B+25*12));
                         for(const auto& U:Rig[J].Parts[PosadkaRig::Body].Rest)
                         {
                             const auto Local=World(Prior,PosadkaRig::Bone(Old,U).Point(U.P));

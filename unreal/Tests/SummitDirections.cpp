@@ -19,6 +19,7 @@ int main()
         auto& B=M.Chapters.Book;
         auto& V=M.Motel.Summit;
         int Frames=0,Lines=0,Lock=0,Beat=0,Apart=0,Years=0,Shore=0,Offered=0,Orders=0;
+        int Tape[3]{};
         const auto Draw=[&]()
         {
             C.Reset();C.SummitDirection(M,104.f,W,H);++Frames;
@@ -33,6 +34,8 @@ int main()
             if (Plan>=19) for (int Page:{4,12,22,24,45,49,66,76}) B.Choice[Page]=2;
             assert(B.Record(DeskReview::Path(Plan).Pick,true) && B.Record(Plan%2+1,false));
             if (Plan==5) B.Answered=true;
+            const bool Cassette=Plan==4 || Plan==6 || Plan==8;
+            B.BothNamed=Plan==8;
             M.Chapters.Open=true;Draw();assert(C.Boxes.empty());
             M.Chapters.Open=false;Draw();assert(C.Has("ДВА ОГНЯ"));
             M.Motel.Number=93;M.Motel.Now=PosadkaStarlet::Step::Bed;
@@ -77,7 +80,7 @@ int main()
             assert(V.Arrive());
             while (V.Now!=P::LastFrame)
             {
-                assert(V.Clock<(V.AtStay() ? 134.:V.AtYears() ? 137.:V.AtShore() ? 131.:125.));
+                assert(V.Clock<(V.AtStay() || V.AtTape() ? 134.:V.AtYears() ? 137.:V.AtShore() ? 131.:125.));
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
                 if (V.AtStay())
@@ -91,6 +94,12 @@ int main()
                         V.ShareRun=true;Draw();assert(!C.Has("Пропусти") && C.Has(V.Known ? "Отправлю":"Оставлю"));
                         V.ShareRun=false;
                     }
+                }
+                if (V.AtTape())
+                {
+                    assert(Cassette && V.Now==P::Tape && !V.AtStairs() && V.Pass);
+                    assert(C.Boxes.empty() && V.Speak().Actor<0 && V.TapeCue()==(Plan==4 ? 49:Plan==6 ? 50:51));
+                    ++Tape[V.TapeCue()-49];
                 }
                 if (V.Now==P::Stairs || V.Now==P::Bog)
                 {
@@ -147,13 +156,23 @@ int main()
                     }
                     if (V.Split) assert(C.Has("Каждый за себя"));
                     for (const auto D:V.Options()) assert(C.Has(PosadkaChapters::Prompt(D)));
-                    assert(V.Decide(V.Split ? (Plan-19)/2+1:(Plan==1 || Plan==2 || Plan==3 || Plan==5 || Plan==14) ? 2:1,false,false));
+                    assert(V.Decide(V.Split ? (Plan-19)/2+1:Cassette ? 3:(Plan==1 || Plan==2 || Plan==3 || Plan==5 || Plan==14) ? 2:1,false,false));
                     continue;
                 }
                 if (V.Now==P::Confirm)
                 {
                     assert(C.Has("Передумать") && C.Has("Enter"));
                     assert(C.Has("Передать звук")==V.CanFeed());
+                    assert(V.CanCopy()==Cassette && C.Has("Сторона Б")==Cassette);
+                    if (Cassette)
+                    {
+                        if (!V.CopyTape) assert(C.Has("останется в боксе") && C.Has("Разрешить БПАН"));
+                        else
+                        {
+                            assert(C.Has("Оставить кассету") && C.Has("БПАН выпустит"));
+                            assert(C.Has("Две подписи")==B.BothNamed && C.Has("Одна подпись")!=B.BothNamed);
+                        }
+                    }
                     if (V.CanFeed())
                     {
                         V.Feed=true;Draw();assert(C.Has("Идёт запись") && C.Has("Отключить"));
@@ -161,9 +180,10 @@ int main()
                     }
                     if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
                 }
-                V.Advance(1./Hz,0,V.OnWaveBeat(),false);
+                V.Advance(1./Hz,0,V.OnWaveBeat() || (V.CanCopy() && !V.CopyTape && Plan!=4),false);
             }
         }
+        for (int Count:Tape) assert(Count==6*Hz);
         assert(Orders>0);
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
         assert(Apart==6*9*Hz && Years==12*Hz && Shore==12*Hz && Offered==23*Hz/5+2);

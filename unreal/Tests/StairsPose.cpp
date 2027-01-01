@@ -48,6 +48,7 @@ double Distance(Point A,Point B)
 struct Review
 {
     Span Arms,Legs,Speed,Lids[2],Floor,Join,Between,DiskGap,Handle,Slide,Wrist,Drop,Head[2],Shoulder[2],Knee[2],Rank[2];
+    Span Skull[2];
     Span EyesX,EyesY,DriveX,DriveY,CameraGap[2],OldGap;
     // В проекции 2.39:1 следим за тем, что должно оставаться в кадре.
     // Во время падения крупный план друга допускает выход Царёва за край.
@@ -158,10 +159,12 @@ struct Review
         for (int Part:{PosadkaRig::Body,PosadkaRig::Face,PosadkaRig::Hair})
         {
             if (Part!=PosadkaRig::Body && (T<4.6 || Tick%(Hz/10))) continue;
+            double Bottom=1000.;
             for (const auto& J:Rig.Parts[Part].Rest)
             {
                 const auto R=World(M,PosadkaRig::Bone(B,J).Point(J.P));
                 Ground.Add(R.Z);
+                Bottom=std::min(Bottom,R.Z);
                 Edge.Add(R.Y);
                 const int Joint=J.Joint[0];
                 if (Joint==14 || Joint==18) Cap.Add(R.Z);
@@ -178,6 +181,7 @@ struct Review
                 Off.Add(std::max({std::abs(X0-.16*Z)-2.36,std::abs(Y)-1.82,std::abs(Z+1.1)-5.18}));
                 Upper.Add(std::max({std::abs(X0-5.85)-10.78,std::abs(Y)-1.51,std::abs(Z-5.73)-1.75}));
             }
+            if (Part!=PosadkaRig::Body && T>8.) Skull[U].Add(Bottom);
         }
         if (Held) {Handle.Add(Off.Lo);Slide.Add(Upper.Lo);}
         if (Tick%(Hz/30)) return;
@@ -203,7 +207,7 @@ int main(int argc,char** argv)
     Span Base;
     for (const auto& J:Disk.Vertices) Base.Add(J.Position[2]);
     assert(Base.Lo==0.);
-    std::puts("hz,pick,frames,join_cm,peak_cm_s,sole_lo_cm,sole_hi_cm,between_cm,disk_cm,drop_cm,wrist_cm,handle_cm,slide_cm,head0_cm,head1_cm,knee0_cm,knee1_cm,arm0_cm,arm1_cm,eyes_left,eyes_right,eyes_bottom,eyes_top,disk_left,disk_right,disk_bottom,disk_top,camera_hero_cm,camera_utug_cm,old_cut1075_cm");
+    std::puts("hz,pick,frames,join_cm,peak_cm_s,sole_lo_cm,sole_hi_cm,between_cm,disk_cm,drop_cm,wrist_cm,handle_cm,slide_cm,head0_cm,head1_cm,knee0_cm,knee1_cm,arm0_cm,arm1_cm,eyes_left,eyes_right,eyes_bottom,eyes_top,disk_left,disk_right,disk_bottom,disk_top,camera_hero_cm,camera_utug_cm,old_cut1075_cm,head_gap0_cm,head_gap1_cm");
     for (int Hz:{30,60,120}) for (int Pick:{1,2,3})
     {
         Take V;
@@ -216,7 +220,7 @@ int main(int argc,char** argv)
         Review R;
         for (;R.Tick<=9*Hz;++R.Tick)
         {
-            if (Pick!=3 && R.Tick==9*Hz) break;
+            if (R.Tick==9*Hz) break;
             R.Read(V,false,Gait,Hero,Hz);
             R.Read(V,true,Gait,Partner,Hz);
             const auto D=X::DiskPlace(V);
@@ -225,16 +229,16 @@ int main(int argc,char** argv)
                 assert(std::abs(D.Y-3.)<.2 && std::abs(D.X-43.6)<.1 && D.Z==0.);
             if (R.Tick!=9*Hz) V.Advance(1./Hz,0,false,false);
         }
-        assert(V.Now==(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::LastFrame));
+        assert(V.Now==(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::Tape));
         assert(R.CameraGap[0].Lo>20. && R.CameraGap[1].Lo>20.);
         if (Pick==2) assert(R.OldGap.Lo<10.);
         assert(R.EyesX.Within(-.85,.85) && R.EyesY.Within(-.75,.75));
         assert(R.DriveX.Within(-.14,.14) && R.DriveY.Within(-.93,.5));
-        std::printf("%d,%d,%d,%.5f,%.2f,%.4f,%.4f,%.2f,%.3f,%.2f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f\n",
+        std::printf("%d,%d,%d,%.5f,%.2f,%.4f,%.4f,%.2f,%.3f,%.2f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
             Hz,Pick,R.Tick,R.Join.Hi,R.Speed.Hi,R.Floor.Lo,R.Floor.Hi,R.Between.Lo,R.DiskGap.Lo,R.Drop.Lo,
             Pick==1 ? 0.:R.Wrist.Hi,Pick==1 ? 0.:R.Handle.Lo,Pick==1 ? 0.:R.Slide.Lo,
             R.Head[0].Hi,R.Head[1].Hi,R.Knee[0].Lo,R.Knee[1].Lo,R.Shoulder[0].Hi,R.Shoulder[1].Hi,
-            R.EyesX.Lo,R.EyesX.Hi,R.EyesY.Lo,R.EyesY.Hi,R.DriveX.Lo,R.DriveX.Hi,R.DriveY.Lo,R.DriveY.Hi,R.CameraGap[0].Lo,R.CameraGap[1].Lo,Pick==2 ? R.OldGap.Lo:0.);
+            R.EyesX.Lo,R.EyesX.Hi,R.EyesY.Lo,R.EyesY.Hi,R.DriveX.Lo,R.DriveX.Hi,R.DriveY.Lo,R.DriveY.Hi,R.CameraGap[0].Lo,R.CameraGap[1].Lo,Pick==2 ? R.OldGap.Lo:0.,R.Skull[0].Lo,R.Skull[1].Lo);
         std::fflush(stdout);
         assert(R.Arms.Within(-.00001,.00001) && R.Legs.Within(-.00001,.00001));
         assert(R.Join.Within(0.,.0001) && R.Speed.Within(0.,360.));
@@ -249,7 +253,8 @@ int main(int argc,char** argv)
             if (Pick==2 && J==1) assert(R.Head[J].Within(104.,136.));
             else
             {
-                assert(R.Head[J].Within(24.,46.));
+                // Последний контакт измеряем по оболочке волос и лица.
+                assert(R.Head[J].Within(6.,14.) && R.Skull[J].Lo>=-.16 && R.Skull[J].Lo<=1.);
                 assert(R.Knee[J].Lo<1.6 && R.Shoulder[J].Hi<1.7);
             }
         }

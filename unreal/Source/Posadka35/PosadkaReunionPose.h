@@ -91,6 +91,23 @@ struct Axes
     }
 };
 
+// Две последние матрицы локальны относительно головы. Не применяем к ним
+// мировой поворот корня при выходе из машины или при смене площадки.
+inline void BlendEyes(const PosadkaRig::Model& Rig,const float* Previous,float* Bones,float Weight)
+{
+    if (Weight<=0.f)
+    {
+        std::memcpy(Bones+25*12,Previous+25*12,24*sizeof(float));
+        return;
+    }
+    if (Weight>=1.f) return;
+    for (int K=25;K<27;++K)
+    {
+        const auto Centre=Rig.Centers[K-25];
+        Axes::Read(Get(Bones,K)).BlendFrom(Axes::Read(Get(Previous,K)),Weight).Put(Bones,K,Centre,Centre);
+    }
+}
+
 inline void Reach(float* Bones,float Side,Vec Target,Vec Fingers,Vec Back,float W,float PoleZ,bool Rub=false)
 {
     const bool Left=Side>0;

@@ -34,6 +34,7 @@ inline std::array<int,7> Glyph(char32_t C)
     case U'Г':return {31,16,16,16,16,16,16};
     case U'Д':return {7,9,9,9,9,31,17};
     case U'Е':return {31,16,16,30,16,16,31};
+    case U'Ё':return {10,0,31,16,30,16,31};
     case U'З':return {14,17,1,6,1,17,14};
     case U'И':return {17,17,19,21,25,17,17};
     case U'К':return {17,18,20,24,20,18,17};
@@ -47,8 +48,10 @@ inline std::array<int,7> Glyph(char32_t C)
     case U'Т':return {31,4,4,4,4,4,4};
     case U'У':return {17,17,17,15,1,17,14};
     case U'Х':return {17,17,10,4,10,17,17};
+    case U'Ц':return {18,18,18,18,18,31,1};
     case U'Ь':return {16,16,16,30,17,17,30};
     case U'Ю':return {18,21,21,29,21,21,18};
+    case U'Я':return {15,17,17,15,5,9,17};
     case U'3':return {30,1,1,14,1,1,30};
     case U'5':return {31,16,16,30,1,1,30};
     case U'/':return {1,1,2,4,8,16,16};
@@ -77,8 +80,13 @@ inline void Caption(Mesh& M,double Y,double Z,double Pitch,std::u32string_view S
 }
 inline Mesh Part(int J)
 {
-    if (J==Walls) return Room();
-    if (J==Studio) return Desk();
+    if (J==Walls)
+    {
+        auto M=Room();
+        Monitors(M);
+        return M;
+    }
+    if (J==Studio) return Desk(false);
     if (J==Driver) return Cone();
     using namespace Display;
     Mesh M;

@@ -275,6 +275,7 @@ inline float Join(const Take& V,const Route& R,const PosadkaGait::Library& Gait,
         const Vec Origin=I ? Get(B,Parent[I]).Point(Bind[I]):Mix(Was.Point(Bind[I]),Now.Point(Bind[I]),W);
         Axes::Read(Now).BlendFrom(Axes::Read(Was),W).Put(B,I,Bind[I],Origin);
     }
+    BlendEyes(Rig,Old,B,W);
     return Before+(Lids-Before)*W;
 }
 }

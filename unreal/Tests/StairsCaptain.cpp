@@ -123,7 +123,7 @@ struct Clip
 
     void Report(int Pick,int Hz) const
     {
-        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f\n",Pick,Hz,9*Hz+1,
+        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f\n",Pick,Hz,9*Hz,
             Speed.Hi,10.*Sole.Lo,10.*Sole.Hi,10.*Hand.Lo,10.*Hand.Hi,10.*Slide.Lo,10.*Slide.Hi,
             Left.Hi,Lids.Hi,CameraGap.Lo);
         std::fflush(stdout);
@@ -164,7 +164,7 @@ int main(int argc,char** argv)
         V.Now=Phase::Stairs;
         Clip Report;
         float B[27*12]{};
-        for (int I=0;I<=Hz*9;++I)
+        for (int I=0;I<Hz*9;++I)
         {
             V.T=double(I)/Hz;
             const float Closed=O::Pose(V,Gait,Rig,B);
@@ -173,12 +173,12 @@ int main(int argc,char** argv)
             Report.CameraGap.Add(Captain.Gap(B,O::Where(V),PosadkaStairs::Camera(V).Eye));
         }
         const auto End=O::Muzzle(V);
-        if (Pick==3) {V.Now=Phase::LastFrame;V.T=0.;}
-        else assert(V.T==9.);
         float Hold[27*12]{};
         O::Pose(V,Gait,Rig,Hold);
         assert(O::Armed(V) && Distance(End,O::Muzzle(V))==0.);
         assert(std::equal(std::begin(B),std::end(B),std::begin(Hold)));
+        assert(V.Advance(1./Hz,0,false,false) && !V.AtStairs() && !O::Armed(V));
+        assert(V.Now==(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::Tape));
         Report.Report(Pick,Hz);
     }
 }

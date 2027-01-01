@@ -9,7 +9,7 @@
 #include "PosadkaWaveStage.h"
 #include "PosadkaApartStage.h"
 #include "PosadkaTwoYearsStage.h"
-#include "PosadkaStayStage.h"
+#include "PosadkaTapeStage.h"
 
 namespace PosadkaSummit
 {
@@ -19,7 +19,7 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
 enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Yard=Splash+2*int(PosadkaWave::Layers),Shutter,Total};
 // У башни и у разошедшихся друзей нет крупных сеток пены.
-inline int Pieces(const Take& V){return V.AtTower() ? Splash+PosadkaStay::Count:V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
+inline int Pieces(const Take& V){return V.AtTower() ? Splash+PosadkaTape::Count:V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
 inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
 inline constexpr int FlareLight=FinalLight+13;
 inline constexpr int DawnLight=FlareLight+1;
@@ -57,6 +57,7 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
+    if (V.AtTape()) return PosadkaTape::Visible(V,I-Splash);
     if (V.AtStay()) return PosadkaStay::Visible(V,I-Splash);
     if (V.AtBog()) return PosadkaBog::Visible(V,I-Splash);
     if (V.AtTower() && I>=Splash) return false;
@@ -69,6 +70,8 @@ inline bool Visible(const Take& V,int I)
 }
 inline bool Moves(const Take& V,int I)
 {
+    // Без склейки меняется также видимость лампы и подписей на мониторе.
+    if (V.AtTape()) return I>=Splash+int(PosadkaTape::Supply);
     if (V.AtStay()) return I>=Splash+PosadkaStay::Handset;
     if (V.AtTower() && I>=Splash) return V.AtBog() && I>=Splash+int(PosadkaBog::Driver);
     if (I>=Yard) return I==Shutter && V.AtYears();
@@ -80,6 +83,7 @@ inline bool Moves(const Take& V,int I)
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (V.AtTape()) return PosadkaTape::Motion<Prop>(V,I-Splash);
     if (V.AtTower() && I>=Splash) return PosadkaBog::Motion<Prop>(V,I-Splash);
     if (I==Shutter) return {{0.,230.*PosadkaTwoYears::Open(V.YearsTime()),0.}};
     if (I==Yard) return {};
@@ -157,7 +161,7 @@ inline Point LightAt(const Take& V,int I,Point P)
         if (I==FinalLight+11) return {-28.,29.,108.};
         if (I==FinalLight+12) return {-236.,-147.+86.*(V.StayTime()-8.),107.};
     }
-    if (V.AtBog() || V.AtStay())
+    if (V.AtBog() || V.AtStay() || V.AtTape())
     {
         if (I==FinalLight+2) return {-12.,0.,189.};
         if (I==FinalLight+10) return {-92.,-216.,169.};
@@ -189,7 +193,7 @@ inline float Dimmer(const Take& V,int I)
         if (I==FinalLight+11) return PosadkaStay::Message(V) ? .00024f:0.f;
         if (I==FinalLight+12) return .029f*PosadkaStay::Headlights(V.StayTime());
     }
-    if (V.AtBog() || V.AtStay())
+    if (V.AtBog() || V.AtStay() || V.AtTape())
     {
         if (I==FinalLight+2) return .112f;
         if (I==FinalLight+5) return .006f;
@@ -228,6 +232,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.AtTape()) return PosadkaTape::Camera(V);
     if (V.AtStay()) return PosadkaStay::Camera(V);
     if (V.AtBog()) return PosadkaBog::Camera(V);
     if (V.AtShore())

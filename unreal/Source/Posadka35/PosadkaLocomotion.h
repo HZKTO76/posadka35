@@ -99,9 +99,6 @@ struct State
         Move=Ease(Move,Goal,Current==Mode::Brake ? 14.f:22.f);
         Run=Ease(Run,Smooth((Speed-220.f)/180.f),15.f);
         Air=Ease(Air,Falling ? 1.f:0.f,32.f);
-        // Подворот на месте и при смене курса. Широкий мах прямого
-        // шага во время полуоборота заставил бы ботинки описать дугу.
-        Amplitude=Ease(Amplitude,1.f-.53f*Smooth((std::abs(Rate)-195.f)/180.f),8.f);
         Turn=Ease(Turn,std::clamp(Rate/350.f,-1.f,1.f),14.f);
         Lean=Ease(Lean,Turn*std::min(Speed/400.f,1.f),12.f);
         Pitch=Ease(Pitch,std::clamp((Speed-Before)/(Dt*1350.f),-1.f,1.f),11.f);
@@ -111,6 +108,10 @@ struct State
         const double Heading=Next.Yaw*.017453292519943295;
         const float Along=Travel ? float((DX*std::cos(Heading)+DY*std::sin(Heading))/D):1.f;
         const float Pivoting=Smooth((.99f-Along)/.44f)*Smooth((std::abs(Rate)-120.f)/120.f);
+        // На реверсе сначала даём опорной ноге пройти под корпусом.
+        // При большом рассогласовании направлений медленнее сокращаем размах.
+        const float Sharp=Smooth((Pivoting-.55f)/.45f);
+        Amplitude=Ease(Amplitude,1.f-.53f*Smooth((std::abs(Rate)-195.f)/180.f),8.f-3.f*Sharp);
         StepWeight=Ease(StepWeight,1.f-.9f*Pivoting,27.f);
         // У короткого шага в повороте такая же короткая дистанция за цикл.
         const float Stride=PosadkaGait::Library::StrideCm(Run)*std::max(.12f,Move)*Amplitude;

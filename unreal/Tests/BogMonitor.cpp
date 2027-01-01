@@ -31,7 +31,7 @@ int main()
         X::Take V;
         V.DealMade=true;V.Pick=1;V.Feed=Id>41;V.Known=Id>=43;V.Protocol=Id==44;
         V.Cut(X::Phase::Stairs);
-        assert(X::Pieces(V)==X::Splash+PosadkaStay::Count);
+        assert(X::Pieces(V)==X::Splash+PosadkaTape::Count);
         for (int J=0;J<B::Count;++J) assert(!X::Visible(V,X::Splash+J));
         V.T=9.-1./Hz;
         assert(V.Advance(1./Hz,0,false,false) && V.AtBog() && V.Cue()==Id);

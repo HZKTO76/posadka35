@@ -127,7 +127,8 @@ public:
                 // При смене курса задерживаем касание пятки. Кривая
                 // непрерывна при переходе через границу цикла.
                 const float HeelUp=Smooth((.22f-Phase)/.12f)+Smooth((Phase-.75f)/.19f);
-                Lift=.018f*(1.f-S.StepWeight)*HeelUp;
+                const float Delay=1.f-S.StepWeight;
+                Lift=(.018f+.05f*Delay*Delay*Smooth((.9f-S.StepWeight)/.2f))*Delay*HeelUp;
                 // Пятка уходит вверх, пока вес ещё на подушечке стопы.
                 const float Heel=.105f-.084f*S.Run;
                 // В дуге стопа дольше поддерживает корпус. На прямой
@@ -177,13 +178,14 @@ public:
                 const Vec Delta{Local.X+Roll.X-A.X,0,Local.Z+Roll.Z-A.Z};
                 // Отпустить опору на слишком крутом развороте, не скрещивая ноги.
                 const float Length=std::sqrt(Delta.Size2());
-                const float ReachLimit=.195f-.091f*Smooth((std::abs(S.Turn)-.45f)/.45f);
+                const float ReachLimit=.195f-.07f*Smooth((std::abs(S.Turn)-.45f)/.45f);
                 const float Strength=W*std::min(1.f,ReachLimit/std::max(.001f,Length));
                 A=A+Delta*Strength;
                 // Если разворот вынуждает снять опору раньше, переносим ногу через воздух.
                 Lift+=.044f*Smooth((Length-.115f)/.145f)*W*(1.f-BendStep);
                 A.X=I ? std::min(-.043f,A.X):std::max(.043f,A.X);
-                Heading=Arc*Strength;
+                // При разгрузке ботинок доворачивается чуть позже лодыжки.
+                Heading=Arc*(Strength+.25f*(W-Strength)*BendStep);
             }
             if (BendStep>0.f)
             {
@@ -191,7 +193,7 @@ public:
                 // только после того, как вес перешёл на новую опору.
                 const float Clearance=.043f+.018f*BendStep*(1.f-W);
                 A.X=I ? std::min(-Clearance,A.X):std::max(Clearance,A.X);
-                const float Swing=Smooth((Phase-.68f)/.15f)*Smooth((1.f-Phase)/.14f);
+                const float Swing=Smooth((Phase-.615f)/.21f)*Smooth((1.f-Phase)/.14f);
                 Lift+=.042f*Swing*BendStep;
             }
             Boot[I]=Map(Axes::Read(M),[&](Vec V){return Rotate(V,Heading);});
@@ -214,7 +216,9 @@ public:
         // опоры. При повороте ноги уже согнуты из-за короткого шага.
         const float Strike=std::fmod(S.Phase,.5f);
         const float Load=Smooth(Strike/.10f)*Smooth((.34f-Strike)/.14f);
-        const float Extension=.859f-.009f*BendStep-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
+        // Запас сгиба при длинной опоре на повороте.
+        const float Flex=.016f*Smooth((std::abs(S.Turn)-.35f)/.55f);
+        const float Extension=.859f-.009f*BendStep-Flex-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
         for (int I:{0,1})
         {
             // Берём высоту под окончательной опорой. На краю бордюра

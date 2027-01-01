@@ -26,7 +26,7 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
         }
         return;
     }
-    if (V.AtStairs() || V.AtApart() || V.AtBog()) return; // Действие после ответа идёт без панели выбора.
+    if (V.AtStairs() || V.AtApart() || V.AtBog() || V.AtTape()) return; // Действие после ответа идёт без панели выбора.
     if (!V.Active())
     {
         Box(26,Top,498,151,Ink);
@@ -108,7 +108,7 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
     {
         const bool Confirm=V.Now==P::Confirm;
         const auto Choices=V.Options();
-        const float Height=V.CanFeed() ? 146.f:Confirm || V.SwitchBack() ? 115.f:90.f+27.f*Choices.size();
+        const float Height=V.CanCopy() ? 171.f:V.CanFeed() ? 146.f:Confirm || V.SwitchBack() ? 115.f:90.f+27.f*Choices.size();
         const float TopY=H-Height;
         Box(X-14,TopY,Width+28,Height,Ink);
         Label(V.DealMade ? TEXT("У БАШНИ    /    Витя ждёт диск"):TEXT("НА МОСТУ    /    Кубена"),
@@ -123,6 +123,15 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
                 Label(!V.Feed ? TEXT("E    Передать звук с площади в бокс"):
                     V.Known ? TEXT("Идёт запись. Рома на связи.    E    Отключить"):
                     TEXT("Идёт запись в боксе.    E    Отключить"),X,TopY+76,17,V.Feed ? Signal:Paper,Width);
+            if (V.CanCopy())
+            {
+                Label(!V.CopyTape ? TEXT("«Сторона Б»    /    Запись из зала останется в боксе"):
+                    V.DuoCredit ? TEXT("«Сторона Б»    /    БПАН выпустит демо. Две подписи — Царёв и Утюг"):
+                    TEXT("«Сторона Б»    /    БПАН выпустит демо. Одна подпись — Царёв"),
+                    X,TopY+76,17,V.CopyTape ? Signal:Paper,Width);
+                Label(V.CopyTape ? TEXT("E    Оставить кассету в боксе"):
+                    TEXT("E    Разрешить БПАН выпустить демо"),X,TopY+104,17,Paper,Width);
+            }
             Label(TEXT("Enter    Решиться      Backspace    Передумать      I    Журнал"),
                 X,H-27,16,V.CanAgree() ? Signal:Dim,Width);
             return;

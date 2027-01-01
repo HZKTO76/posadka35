@@ -84,6 +84,7 @@ struct Reading
     bool Waiver=false; // №49. Антон принял условие об ожидании без штрафа.
     bool BothNamed=false; // №48. Царёв назвал обоих со сцены.
     bool CoinTake=false; // №45. Звон пятака у Утюга, отдельно от карты для Дюши.
+    bool TapeCopy=false; // №93. Утюг разрешил БПАН выпустить «Сторону Б».
     bool SharedRun=false; // №93. Утюг оставил маршрут после гибели Царёва.
     bool BoxFeed=false; // №93. Линия в гараж открыта перед сдачей у башни.
     bool ShortCut=false; // №43. Утюг получил копию без голоса Дюши. У Царёва остался оригинал.
@@ -208,8 +209,17 @@ struct Reading
         const auto End=Result();
         return End && End->Id==Ending::Sacrifice;
     }
+    bool HasTapeCopy() const
+    {
+        if (!TapeCopy) return false;
+        const auto End=Result();
+        return End && End->Id==Ending::Defend;
+    }
     const char* TrackNote() const
     {
+        if (HasTapeCopy()) return BothNamed ?
+            "БПАН выпустил демо «Сторона Б». На кассете две подписи — Царёв и Утюг.":
+            "БПАН выпустил демо «Сторона Б». На кассете одна подпись — Царёв.";
         if (HasSharedRun()) return Extra(86) ?
             "Рома прочитал сообщение Утюга. Теперь он знает, куда тот поехал за кассой.":
             "Утюг оставил маршрут на компьютере в боксе. Последняя точка — рынок.";
@@ -917,7 +927,7 @@ struct Reading
     bool Undo()
     {
         if (!Page) return false;
-        Choice[--Page]=0;BoxFeed=SharedRun=false;
+        Choice[--Page]=0;BoxFeed=SharedRun=TapeCopy=false;
         if (Page<=91) Answered=false;
         if (Page<=90) PardonClock=false;
         if (Page<=86) RoofSignal=false;
@@ -1008,7 +1018,7 @@ struct Reading
                 I==84 && PortWitness ? char('a'+Choice[I]-1):
                 I==83 && WharfSignal ? char((WharfSignal==1 ? 'a':'d')+Choice[I]-1):
                 I==82 && GiftBeat ? char('a'+Choice[I]-1):I==81 && Road81 ? char('p'+Road81-1):I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
-                I==93 && HasSharedRun() ? 'c':I==93 && HasBoxFeed() ? 'b':I==43 && ShortCut ? 'G':char(Base+Choice[I]);
+                I==93 && HasTapeCopy() ? 'd':I==93 && HasSharedRun() ? 'c':I==93 && HasBoxFeed() ? 'b':I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
     }
@@ -1096,8 +1106,10 @@ struct Reading
             if (Road==1 && !R.ExitOrder) return false;
             const bool Live=R.Page==93 && Ch=='b';
             const bool RunCopy=R.Page==93 && Ch=='c';
-            const int Pick=RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Demo=R.Page==93 && Ch=='d';
+            const int Pick=Demo ? 3:RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Demo) {R.TapeCopy=true;if (!R.HasTapeCopy()) return false;}
             if (RunCopy) {R.SharedRun=true;if (!R.HasSharedRun()) return false;}
             if (Live) {R.BoxFeed=true;if (!R.HasBoxFeed()) return false;}
             if (Clock90) R.PardonClock=true;
