@@ -51,7 +51,8 @@ void APosadkaMode::TickPassenger(float Dt)
     const bool bFresh=!PhoneTake.Active || PhoneTake.Actor!=Story.Partner();
     const bool bInsert=PosadkaPassenger::PhoneInsert(Story);
     const bool bReact=Story.Mode==PosadkaStory::Phase::Travel && !bInsert && Car->RoadFace.Active();
-    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && bPhoneInsert==bInsert &&
+    // 1,9 с крупного плана следуют за временем сцены без ограничения покоя 24 Гц.
+    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && !bInsert && !bPhoneInsert &&
         !(bReact && Car->RoadFace.Reflex())) return;
     bPhoneInsert=bInsert;
     const bool bUtug=PhoneTake.Actor==PosadkaStory::Hero::Utyug;
