@@ -30,7 +30,7 @@ std::vector<uint8_t> Read(const fs::path& Path)
 struct Actor
 {
     Model Rig;
-    std::vector<Vertex> Hand,Chest;
+    std::vector<Vertex> Hand,Chest,Sleeve,Front;
     void Load(const fs::path& Path,const fs::path& Wear,bool Utug)
     {
         const auto Data=Read(Path/"runtime"/(Utug ? "utug.rig":"hero.rig"));
@@ -44,10 +44,12 @@ struct Actor
         for (const auto& V:BodyPart.Rest)
         {
             const auto J=V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
+            if ((J==9 || J==10) && V.P.Y>.86f && V.P.Y<1.155f) Sleeve.push_back(V);
+            if (J<=2 && V.P.Y>.88f && V.P.Y<1.42f && V.P.Z>-.02f) Front.push_back(V);
             if (J==11 || J==12 || J==22 || J==24) Hand.push_back(V);
             if ((J==1 || J==2) && V.P.Y>1.15f && V.P.Z>.05f) Chest.push_back(V);
         }
-        assert(Hand.size()>100 && Chest.size()>10);
+        assert(Hand.size()>100 && Chest.size()>10 && !Sleeve.empty() && !Front.empty());
     }
 };
 float Length(Vec D) {return std::sqrt(D.Size2());}
@@ -68,6 +70,27 @@ void Visible(const PosadkaFirst::Shot& Shot,Vec P)
     const double Width=V.Dot(F)*std::tan(Shot.Fov*3.14159265359/360);
     assert(Width>0 && std::abs(V.Dot(R))<.96*Width && std::abs(V.Dot(U))<.96*Width/2.39);
 }
+// Расстояние между ближайшими вершинами рукава и переда куртки.
+// Сортировка по глубине нужна только для отсечения далёких пар.
+float SleeveGap(const Actor& Star,const Bones& B)
+{
+    std::vector<Vec> Points;
+    Points.reserve(Star.Front.size());
+    for (const auto& V:Star.Front) Points.push_back(Bone(B.data(),V).Point(V.P));
+    std::sort(Points.begin(),Points.end(),[](Vec A,Vec C){return A.Z<C.Z;});
+    float Gap=1.f;
+    for (const auto& V:Star.Sleeve)
+    {
+        const Vec P=Bone(B.data(),V).Point(V.P);
+        auto It=std::lower_bound(Points.begin(),Points.end(),P.Z-Gap,[](Vec A,float Z){return A.Z<Z;});
+        for (;It!=Points.end() && It->Z<=P.Z+Gap;++It)
+        {
+            const float Distance2=(*It+P*(-1)).Size2();
+            if (Distance2<Gap*Gap) Gap=std::sqrt(Distance2);
+        }
+    }
+    return 1000.f*Gap;
+}
 void Run(const Actor* Cast,const PosadkaGait::Library& Gait,const Skeleton& Joints,Gate::Take Shot)
 {
     std::vector<std::array<Bones,2>> Shared(601);
@@ -76,7 +99,8 @@ void Run(const Actor* Cast,const PosadkaGait::Library& Gait,const Skeleton& Join
         float MaxSpeed=0,JointError=0,Separation=1000,Meet=1000,MaxArm=0;
         float Narrow=0,TouchTime=0;
         std::vector<Vec> Old[2],Hand[2];
-        Vec Last[2]{};
+        Vec Last[2]{},OldElbow[2]{};
+        float WristSpeed[2]{},ElbowSpeed[2]{},Flex[2]{},Gap[2]{1000.f,1000.f};
         int Cuts=0;
         float ChestGap[3]{40,40,40},Spoken[3]{};
         for (int I=0;I<=10*Hz;++I)
@@ -124,7 +148,22 @@ void Run(const Actor* Cast,const PosadkaGait::Library& Gait,const Skeleton& Join
                     JointError=std::max(JointError,Length(Tip+Root*(-1)));
                 }
                 const auto Wrist=Get(B.data(),11).Point(Joints[11].Rest);
-                if (I>0) MaxArm=std::max(MaxArm,Hz*Length(Wrist+Last[Utug]*(-1)));
+                const auto Elbow=Get(B.data(),10).Point(Joints[10].Rest);
+                if (I>0)
+                {
+                    WristSpeed[Utug]=std::max(WristSpeed[Utug],Hz*Length(Wrist+Last[Utug]*(-1)));
+                    ElbowSpeed[Utug]=std::max(ElbowSpeed[Utug],Hz*Length(Elbow+OldElbow[Utug]*(-1)));
+                    MaxArm=std::max(MaxArm,WristSpeed[Utug]);
+                }
+                OldElbow[Utug]=Elbow;
+                if (Shot.T>=4. && Shot.T<=5.44)
+                {
+                    const auto Knuckle=Get(B.data(),12).Point(Joints[12].Rest);
+                    const Vec Forearm=(Wrist+Elbow*(-1)).Unit(),Palm=(Knuckle+Wrist*(-1)).Unit();
+                    const float Angle=std::acos(std::clamp(Forearm.Dot(Palm),-1.f,1.f))*57.29577951f;
+                    Flex[Utug]=std::max(Flex[Utug],Angle);
+                    Gap[Utug]=std::min(Gap[Utug],SleeveGap(Star,B));
+                }
                 Last[Utug]=Wrist;
                 auto& Now=Hand[Utug];
                 Now.clear();
@@ -182,9 +221,17 @@ void Run(const Actor* Cast,const PosadkaGait::Library& Gait,const Skeleton& Join
                     Meet=std::min(Meet,Length(P+Q*(-1)));
             }
         }
-        std::printf("%d,%d,%d,%d,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
+        std::printf("%d,%d,%d,%d,%.3f,%.3f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
             Hz,Shot.Hit,Shot.Late,Shot.Lie,MaxArm,MaxSpeed,JointError*1000,Separation,Meet,Narrow,TouchTime,
-            ChestGap[0],ChestGap[1],ChestGap[2]);
+            ChestGap[0],ChestGap[1],ChestGap[2],WristSpeed[0],WristSpeed[1],ElbowSpeed[0],ElbowSpeed[1],
+            Flex[0],Flex[1],Gap[0],Gap[1]);
+        assert(ElbowSpeed[0]<1.3f && ElbowSpeed[1]<.8f);
+        assert(Gap[0]>12.f && Gap[1]>30.f);
+#ifdef P35_BEFORE_ELBOW
+        if (Shot.Hit) assert(Flex[0]>45.f && Flex[1]>60.f);
+#else
+        assert(Flex[0]<40.f && Flex[1]<49.f);
+#endif
         for (float Jaw:Spoken) assert(Jaw>.35f);
         assert(Cuts==5 && JointError<.00001f && MaxArm<2.f && MaxSpeed<2.5f);
         assert(ChestGap[0]<.31f && ChestGap[1]>3.5f && ChestGap[2]<.31f);
@@ -205,7 +252,8 @@ int main(int argc,char** argv)
     Skeleton Joints;
     assert(Gait.Load(Data.data(),Data.size()));
     std::memcpy(Joints.data(),Data.data()+32,sizeof(Joints));
-    std::puts("hz,hit,late,lie,wrist_mps,skin_mps,joint_error_mm,gap_x_cm,meet_cm,nearest_s,fastest_s,knock1_cm,recoil_cm,knock2_cm");
+    std::puts("hz,hit,late,lie,wrist_mps,skin_mps,joint_error_mm,gap_x_cm,meet_cm,nearest_s,fastest_s,knock1_cm,recoil_cm,knock2_cm,"
+              "wrist_ts_mps,wrist_ut_mps,elbow_ts_mps,elbow_ut_mps,bend_ts_deg,bend_ut_deg,sleeve_ts_mm,sleeve_ut_mm");
     for (bool Hit:{false,true}) for (bool Late:{false,true}) for (bool Lie:{false,true})
         Run(Cast,Gait,Joints,{true,Late,Lie,Hit,0.});
 }
