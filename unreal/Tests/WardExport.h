@@ -4,9 +4,11 @@
 #include <cassert>
 #include <filesystem>
 #include <fstream>
+#include <type_traits>
 
+template<class Adjust=std::nullptr_t>
 inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& Hero,
-                     std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug,bool AtHandle=true)
+                     std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug,bool AtHandle=true,Adjust Shape=nullptr)
 {
     using namespace PosadkaRig;
     using PosadkaReunion::Gesture::Get;
@@ -34,6 +36,10 @@ inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& 
         Skin(L==Face ? Expression:Bind,B.data(),Closed,[&](size_t K,Vec P,Vec N,Vec)
         {
             const auto& V=Bind.Rest[K];
+            if constexpr (!std::is_same_v<Adjust,std::nullptr_t>)
+            {
+                if (L==Body) Shape(V,P,N);
+            }
             if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},B.data(),V,P,K,true);
             if (L==Face || L==Hair)
             {

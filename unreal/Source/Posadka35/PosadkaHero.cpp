@@ -7,6 +7,7 @@
 #include "PosadkaCafePose.h"
 #include "PosadkaGatePose.h"
 #include "PosadkaRowPose.h"
+#include "PosadkaTwoYearsPose.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreHead.h"
@@ -630,6 +631,15 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
                 {
                     PosadkaRow::Grip(*Row,bPartner,Matrices,V,P,&N,&Tangent);
+                });
+        }
+        else if (Motel && Motel->Number==93 && Motel->Summit.AtYears())
+        {
+            const double TimeAtGate=Motel->Summit.YearsTime();
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    PosadkaTwoYears::Grip(TimeAtGate,bPartner,Matrices,V,P,&N,&Tangent);
                 });
         }
         else if (S.Meeting.Open)

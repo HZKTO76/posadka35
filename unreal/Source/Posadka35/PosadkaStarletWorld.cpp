@@ -188,6 +188,7 @@ bool APosadkaMode::StartStarlet()
     }
     else if (Motel.Number==93)
     {
+        if (Motel.Summit.CanMeet() && !PlaceSpotCars(Root)) return false;
         for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade));
     }
     else if (Motel.Number==91)
@@ -530,7 +531,7 @@ bool APosadkaMode::UpdateStarlet()
         !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
-    if ((Spot || Motel.Number==45 || Motel.Number==67) && !UpdateSpotCars()) return false;
+    if ((Spot || Motel.Number==45 || Motel.Number==67 || (Motel.Number==93 && Motel.Summit.CanMeet())) && !UpdateSpotCars()) return false;
     if (Motel.Number==57 && (!Motel.Eight.Active() || Walker)) return false;
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
@@ -631,7 +632,7 @@ bool APosadkaMode::UpdateStarlet()
             I==PosadkaProof::Fader);
         if (Show && (Cut || Spot || Yard || Pad || Mixing || Weighing || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
-            if (Motel.Number==93 && I>=PosadkaSummit::Splash)
+            if (Motel.Number==93 && I>=PosadkaSummit::Splash && I<PosadkaSummit::Yard)
             {
                 const auto Water=PosadkaWave::Surface(Motel.Summit,I-PosadkaSummit::Splash);
                 Mesh->SetRelativeScale3D(FVector(Water.Size.X,Water.Size.Y,Water.Size.Z));
