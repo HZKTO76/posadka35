@@ -51,6 +51,23 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
         return;
     }
     const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
+    if (V.AtShore())
+    {
+        if (V.Now!=P::Shore || V.T<V.Offer()-1.e-6 || V.T>V.Deadline+1.e-6) return;
+        const float Y=H-78.f;
+        Box(X-14,Y,Width+28,66,Ink);
+        Label(V.Knocked ? TEXT("Утюг    /    Два удара по настилу") :
+            V.Answered ? TEXT("Утюг    /    E    Дать знак, как тогда через стену") :
+            TEXT("Утюг    /    E    Дать знак Царёву    /    Пропусти, чтобы затаиться"),
+            X+8,Y+18,17,V.Knocked ? Signal:Paper,Width-16);
+        if (!V.Knocked)
+        {
+            Box(X+8,Y+49,Width-16,3,Track);
+            const float Left=(Width-16)*float(std::clamp((V.Deadline-V.T)/(V.Deadline-V.Offer()),0.,1.));
+            if (Left>=1.f) Box(X+8,Y+49,Left,3,Warm);
+        }
+        return;
+    }
     if (V.AtWave())
     {
         if (V.WaveTime()>=2.42) return;

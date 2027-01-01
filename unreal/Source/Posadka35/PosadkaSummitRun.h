@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -91,19 +91,31 @@ struct Take
     bool Rhythm=false,TriedBeat=false;
     bool AtApart() const {return Now==Phase::Apart || (Now==Phase::LastFrame && Split);}
     double ApartTime() const {return Now==Phase::LastFrame ? 9.:T;}
-    // Заказываем двор только для профиля, которому доступна встреча.
+    // По профилю загружаем одну площадку в конце заплыва либо ни одной.
     // Это прогноз для геометрии, финальный выбор всё равно делает игрок.
-    bool CanMeet() const
+    bool CanSwimTo(PosadkaChapters::Ending Result) const
     {
         using namespace PosadkaChapters;
         if (!AtBridge()) return false;
         const auto End=Resolve(Vitya::Shoot,Decision::Swim,Past);
-        return End && End->Id==Ending::TwoYearsLater;
+        return End && End->Id==Result;
     }
+    bool CanMeet() const {return CanSwimTo(PosadkaChapters::Ending::TwoYearsLater);}
+    bool CanReach() const {return CanSwimTo(PosadkaChapters::Ending::TakeBlame);}
+    bool Reached() const {return WaveEnding==int(PosadkaChapters::Ending::TakeBlame);}
+    bool AtShore() const {return Now==Phase::Shore || Now==Phase::Reply || (Now==Phase::LastFrame && Reached());}
+    double ShoreTime() const {return Now==Phase::LastFrame ? 6.:Now==Phase::Reply ? T+3.:T;}
+    // Утюг может предупредить друга или остаться незамеченным.
+    // Решение принимаем до замаха, чтобы не оборвать движение руки на склейке.
+    bool Knocked=false;
+    static constexpr double Deadline=2.6;
+    // В №91 игрок уже отбил паузу Антона через стену. Утюг узнаёт ритм раньше.
+    double Offer() const {return Answered ? .2:.4;}
+    bool CanKnock() const {return Now==Phase::Shore && !Knocked && T>=Offer()-1.e-6 && T<=Deadline+1.e-6;}
     bool Reunited() const {return WaveEnding==int(PosadkaChapters::Ending::TwoYearsLater);}
     bool AtYears() const {return Now==Phase::Years || (Now==Phase::LastFrame && Reunited());}
     double YearsTime() const {return Now==Phase::LastFrame ? 12.:T;}
-    bool AtWave() const {return Now==Phase::Wave || (Now==Phase::LastFrame && WaveEnding!=0 && !Reunited());}
+    bool AtWave() const {return Now==Phase::Wave || (Now==Phase::LastFrame && WaveEnding!=0 && !Reunited() && !Reached());}
     double WaveTime() const {return Now==Phase::LastFrame ? 12.:T;}
     bool OnWaveBeat() const {return Now==Phase::Wave && std::abs(T-1.65)<=.33+1.e-6;}
     bool AtBridge() const {return !DealMade && !Split;}
@@ -156,6 +168,8 @@ struct Take
         case Phase::Stairs:return 23+Pick;
         case Phase::Wave:return 23+WaveEnding;
         case Phase::Years:return 37;
+        case Phase::Shore:return 38;
+        case Phase::Reply:return Knocked ? 40:39;
         case Phase::Apart:return (DealMade ? 30:33)+Pick;
         case Phase::Office:return 9;
         case Phase::Choice:return 10;
@@ -215,7 +229,7 @@ struct Take
     {
         return Lines[std::fmod(T+.000001,3.)<LimitMs*.001 ? Phrase(int((T+.000001)/3.)):Quiet];
     }
-    double Duration() const {return Now==Phase::Wave || Now==Phase::Years ? 12.:Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs || Now==Phase::Apart ? 9.:
+    double Duration() const {return Now==Phase::Shore || Now==Phase::Reply ? 3.:Now==Phase::Wave || Now==Phase::Years ? 12.:Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs || Now==Phase::Apart ? 9.:
         Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime || Now==Phase::Confirm ? 3.:6.;}
     bool Ready() const {return Now==Phase::Hold && std::abs(Offset)<=42. && std::abs(Speed)<=48.;}
     double SignalWidth() const {return Tries>=2 ? .4:Phone ? .3:.21;}
@@ -240,7 +254,7 @@ struct Take
     bool Arrive()
     {
         if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
-        Pick=0;WaveEnding=0;Rhythm=TriedBeat=false;
+        Pick=0;WaveEnding=0;Knocked=Rhythm=TriedBeat=false;
         Pass=true;Blocked=false;Cut(Phase::Arrival);
         return true;
     }
@@ -305,6 +319,7 @@ struct Take
             Cut(Distract ? Phase::Grab:Phase::Chime);
             return true;
         }
+        if (Hit && CanKnock()) Knocked=true;
         if (Now==Phase::Wave && Hit && !TriedBeat && T<2.)
         {
             TriedBeat=true;
@@ -362,7 +377,9 @@ struct Take
         case Phase::Leave:Cut(Phase::Done);break;
         case Phase::Arrival:Cut(Phase::Select);break;
         case Phase::Answer:Cut(Split ? Phase::Apart:AtTower() ? Phase::Stairs:Phase::Wave);break;
-        case Phase::Wave:Cut(Reunited() ? Phase::Years:Phase::LastFrame);break;
+        case Phase::Wave:Cut(Reunited() ? Phase::Years:Reached() ? Phase::Shore:Phase::LastFrame);break;
+        case Phase::Shore:Cut(Phase::Reply);break;
+        case Phase::Reply:
         case Phase::Years:
         case Phase::Apart:
         case Phase::Stairs:Cut(Phase::LastFrame);break;
