@@ -198,7 +198,11 @@ bool APosadkaMode::TickStory(float Dt)
         (Walker ? Walker->GetActorLocation() : Car->GetActorLocation()).Z < -3000.;
     const bool bClear=!bReset && Variant==PosadkaLineup::Torp && !Pursuit.Stars && !Car->TyreState().Overturned;
     if (!bClear || !Walker || IsValid(Kros) || Press(EKeys::BackSpace)) StreetTalk.StopTalking();
-    if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace)) Talk.StopTalking();
+    if (!bClear || Walker || IsValid(Kros) || Press(EKeys::BackSpace))
+    {
+        Talk.StopTalking();
+        AfterPhoto={};
+    }
     if (!PosadkaStory::Confrontation::KeepPhoto(Story)) StationPhoto=nullptr;
     if (!bClear || Walker || IsValid(Kros))
     {
@@ -415,7 +419,9 @@ bool APosadkaMode::TickStory(float Dt)
     // Тот же предел накопления, что у физики машины после паузы редактора.
     const double Step=Story.Mode==Phase::Brake ? FMath::Min(double(Dt),.1) : double(Dt);
     const bool bShopChoice=Story.Mode==Phase::Choice && Story.Place==PosadkaStory::Stop::Shop;
+    const auto BeforePhoto=bShooting ? PosadkaFace::Story(Story,Story.Lead,{},Story.Time,false):PosadkaFace::Cue{};
     const bool bCheckpoint=bSwap || (!Walker && !bConsumed && Story.Advance(Step,In));
+    AfterPhoto.Tick(Story,In,Step,bShooting && Story.Mode!=Phase::Brake ? &BeforePhoto:nullptr);
     if (bCheckpoint)
     {
         if (bParts && bWasFramed && Story.Place==PosadkaStory::Stop::Shop)

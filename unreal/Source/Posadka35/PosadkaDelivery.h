@@ -9,6 +9,22 @@
 
 namespace PosadkaFace
 {
+// Накладываем поворот на исходную посадку при текущем угле руля.
+// Шея ведёт основание головы, обе кисти и позвоночник остаются на месте.
+inline void DriverLook(const Cue& Face,float* Bones)
+{
+    if (Face.DriverYaw==0.f && Face.DriverPitch==0.f) return;
+    using namespace PosadkaPassenger;
+    for (int I:{3,4})
+    {
+        const float W=I==3 ? .47f:1.f;
+        const Vec Bind=I==3 ? Vec{0,1.49f,-.005f}:Vec{0,1.57f,.007f};
+        const Mount Turn({0,0,0,Face.DriverPitch*W,Face.DriverYaw*W,0,0,0});
+        const Axes Delta{Turn.Right*(-1.f),Turn.Up,Turn.Forward};
+        Delta.InChest(Get(Bones,I)).Put(Bones,I,Bind,Get(Bones,I-1).Point(Bind));
+    }
+}
+
 inline void SeatEyes(PosadkaDuoPose::Layer& Layer,const Cue& Face,bool Utug,float Seconds)
 {
     if (Utug) Layer.Closed=PosadkaRig::Blink(Seconds*(166.f/160.f)+1.57f);

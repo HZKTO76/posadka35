@@ -132,6 +132,13 @@ struct Session : APosadkaMode
         vehicle.speed=0.;
         for (int i=0;i<hz && !Story.Caught;++i) tick();
         assert(Story.Caught && prints==1 && Story.Place==Stop::Square);
+        assert(AfterPhoto.Apply(Story,{}).Brow<-.4f);
+        for (int i=0;i<hz/4;++i) tick();
+        assert(AfterPhoto.Apply(Story,{}).Glance>.14f);
+        assert(Story.Encode()==checkpoint);
+        Pursuit.Stars=1;
+        tick();
+        assert(AfterPhoto.Apply(Story,{})==PosadkaFace::Cue{});
     }
     void retake(int hz)
     {

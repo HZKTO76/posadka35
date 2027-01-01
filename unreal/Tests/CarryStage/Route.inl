@@ -8,6 +8,8 @@
 #include "PosadkaWaybill.h"
 #include "PosadkaSideJob.h"
 #include "PosadkaWalkTalk.h"
+#include "PosadkaDelivery.h"
+#include "PosadkaStationReaction.h"
 #include <utility>
 
 namespace EKeys { enum Key { None,PageDown,R,F6,BackSpace,E,Enter,SpaceBar,One,Two,Three,Four,Tab,F,Q,Left,Right }; }
@@ -61,6 +63,7 @@ struct APosadkaMode
     PosadkaStory::Confrontation Dispute;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
+    PosadkaFace::StationReaction AfterPhoto;
     PosadkaStory::WalkTalk StreetTalk;
     Stationary vehicle;
     Keys controller;
