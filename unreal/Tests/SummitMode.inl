@@ -48,7 +48,7 @@ static void SummitRuns(const fs::path& Root)
                 assert(V.Cue()==M.AirCue);
             }
             else assert(!M.AirCue);
-            assert(++Frames<Hz*135);
+            assert(++Frames<Hz*150);
         };
         const auto Preserved=[&]()
         {
@@ -203,7 +203,11 @@ static void SummitRuns(const fs::path& Root)
         while (!V.CanAgree()) Key();
         Key(K::Enter);
         assert(V.Now==P::Answer && M.ChapterDisk==Disk);
-        while (V.Active()) Key();
+        while (V.Active())
+        {
+            if (V.AtWave()) assert(V.WaveEnding==int(Expected.Result()->Id));
+            Key(V.OnWaveBeat() && !V.TriedBeat && Trial%2 ? K::E:K::None);
+        }
         std::string Saved;
         assert(M.Chapters.Open && ReadChapters(Saved) && Saved==Expected.Encode());
         assert(M.Chapters.Book.Encode()==Saved && M.ChapterDisk==Saved);

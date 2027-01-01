@@ -188,7 +188,7 @@ bool APosadkaMode::StartStarlet()
     }
     else if (Motel.Number==93)
     {
-        for (int I=0;I<PosadkaSummit::Total;++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade));
+        for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade));
     }
     else if (Motel.Number==91)
     {
@@ -631,6 +631,11 @@ bool APosadkaMode::UpdateStarlet()
             I==PosadkaProof::Fader);
         if (Show && (Cut || Spot || Yard || Pad || Mixing || Weighing || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
+            if (Motel.Number==93 && I>=PosadkaSummit::Splash)
+            {
+                const auto Water=PosadkaWave::Surface(Motel.Summit,I-PosadkaSummit::Splash);
+                Mesh->SetRelativeScale3D(FVector(Water.Size.X,Water.Size.Y,Water.Size.Z));
+            }
             const auto Prop=S::Position(Motel,I);
             Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,Prop.Roll));
         }

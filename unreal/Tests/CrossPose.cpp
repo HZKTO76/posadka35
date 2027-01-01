@@ -201,9 +201,9 @@ int main(int argc,char** argv)
         assert(V.Decide(0,true,false));
         Watch(Phase::Answer,6*Hz);
         // Измеряем прежний хват в момент передачи следующему плану.
-        if (V.AtTower())
+        if (!V.Split)
         {
-            assert(V.Now==Phase::Stairs);
+            assert(V.Now==(Deal ? Phase::Stairs:Phase::Wave));
             V.Cut(Phase::LastFrame);
         }
         Watch(Phase::LastFrame,1);

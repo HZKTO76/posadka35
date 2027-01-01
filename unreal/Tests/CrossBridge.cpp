@@ -75,6 +75,49 @@ double Hit(const Mesh& M,Point Eye,Point Target)
     }
     return Best;
 }
+
+// Проверяем реальные грани в окне прыжка и гребков, включая треугольники,
+// пересекающие его границу. Слишком длинная диагональ снова даст крупные
+// многоугольники на воде даже при большом числе вершин вдали.
+void Water(const Mesh& M)
+{
+    constexpr double Level=PosadkaCross::Bridge::Detail::Level;
+    static_assert(Level==-635.);
+    int Count=0;
+    double Longest=0.,Height=0.,Slope=0.;
+    for (std::size_t I=0;I<M.Indices.size();I+=3)
+    {
+        const auto At=[&](int J){return Read(M.Vertices[M.Indices[I+J]].Position);};
+        const auto A=At(0),B=At(1),C=At(2);
+        if (std::min({A.X,B.X,C.X})>300. || std::max({A.X,B.X,C.X})< -300. ||
+            std::min({A.Y,B.Y,C.Y})>1000. || std::max({A.Y,B.Y,C.Y})<300.) continue;
+        ++Count;
+        for (int J=0;J<3;++J)
+        {
+            const auto& V=M.Vertices[M.Indices[I+J]];
+            const auto& W=M.Vertices[M.Indices[I+(J+1)%3]];
+            const auto Edge=Minus(Read(V.Position),Read(W.Position));
+            Height=std::max(Height,std::abs(V.Position[2]-Level));
+            Longest=std::max(Longest,std::sqrt(Dot(Edge,Edge)));
+            assert(V.Normal[2]>.99f);
+            Slope=std::max(Slope,std::hypot(double(V.Normal[0]),double(V.Normal[1])));
+            for (int K=0;K<3;++K) assert(std::abs(V.Color[K]-W.Color[K])<=6);
+        }
+    }
+    assert(Count>8000 && Longest<20. && Height>.46 && Height<1. && Slope>.046 && Slope<.12);
+    // По обе стороны точки входа и вдоль пути Утюга не должно быть дыр
+    // или ступеньки между участками разного разрешения.
+    double Entry=0.;
+    for (double X:{90.,-88.}) for (double Y:{495.,509.32,510.,524.,540.,630.,730.,820.})
+    {
+        const double T=Hit(M,{X,Y,Level+5.},{X,Y,Level-5.});
+        assert(std::abs(T-.5)<.10);
+        if (Y<525.) Entry=std::max(Entry,10.*std::abs(T-.5));
+    }
+    assert(Entry<.8);
+    std::fprintf(stderr,"water: %d triangles, max edge %.3f cm, height %.3f cm, slope %.4f, entry %.3f cm\n",
+        Count,Longest,Height,Slope,Entry);
+}
 }
 
 int main()
@@ -85,6 +128,7 @@ int main()
     std::puts("part,vertices,triangles,colours,finishes");
     Check("deck",Floor);
     Check("bank",River);
+    Water(River);
     for (double X:{-220.,0.,300.,776.,1024.})
     {
         const bool Car=X>500.;

@@ -49,7 +49,7 @@ static void CrossRuns(const fs::path& Root)
                     const bool Active=V.Active();
                     if (!M.TickChapters(1.f/Hz)) {assert(!Active);M.TickDuo();}
                     M.User.Key=M.User.Chord=K::None;
-                    assert(M.ChapterWarning.IsEmpty() && ++Frames<120*Hz);
+                    assert(M.ChapterWarning.IsEmpty() && ++Frames<145*Hz);
                     assert(M.Auto.DriverSeat.Partner==(M.Story.Lead==Hero::Utyug));
                     if (!V.Active()) {assert(!M.Motel.Active() && !M.AirCue);return;}
                     assert(M.Motel.Number==93 && V.LastScene() && V.Cue()==M.AirCue && !M.Chapters.Open);
@@ -115,7 +115,11 @@ static void CrossRuns(const fs::path& Root)
                     Key(K::Enter);assert(V.Now==P::Answer && V.Pick==Pick && V.Pass!=Split);
                 };
                 const int Tail=6*Hz+int(std::ceil(.08*Hz));
-                const int Action=Deal && !Split ? 9*Hz+int(std::ceil(.08*Hz)):0;
+                const int Action=Split ? 0:(Deal ? 9:12)*Hz+int(std::ceil(.08*Hz));
+                int Attempts=0;
+                auto Preview=B;
+                assert(Preview.Record(Pick,false));
+                const int Predicted=int(Preview.Result()->Id);
                 const auto Last=[&]()
                 {
                     for (int I=1;I<Tail;++I) Key();
@@ -124,13 +128,26 @@ static void CrossRuns(const fs::path& Root)
                     if (Action)
                     {
                         Key();
-                        assert(V.Now==P::Stairs && V.T==0. && V.Cue()==23+Pick);
+                        assert(V.T==0. && V.Cue()==23+Predicted && !V.TriedBeat && !V.Rhythm);
+                        assert(Deal ? V.AtStairs():V.AtWave() && V.WaveEnding==Predicted);
+                        ++Attempts;
                         for (int I=1;I<Action;++I)
                         {
-                            assert(V.AtStairs() && V.Speak().Actor==-1);
+                            assert((Deal ? V.AtStairs():V.AtWave()) && V.Speak().Actor==-1);
+                            if (!Deal)
+                            {
+                                if (I==Hz && Attempts==1) {Key(K::E);continue;}
+                                if (I==Hz*8/5)
+                                {
+                                    Key(K::E,Attempts==2 ? K::Three:K::None);
+                                    assert(V.Rhythm==(Attempts==3) && V.TriedBeat==(Attempts!=2));
+                                    continue;
+                                }
+                            }
                             Key(I==4*Hz ? K::Three:I==6*Hz ? K::Enter:K::None);
                         }
-                        assert(V.Now==P::Stairs && V.Pick==Pick);
+                        assert((V.Now==(Deal ? P::Stairs:P::Wave)) && V.Pick==Pick);
+                        assert(V.Rhythm==(!Deal && Attempts==3));
                         Unchanged();
                     }
                 };
@@ -154,7 +171,7 @@ static void CrossRuns(const fs::path& Root)
                 Key(K::R);assert(V.Now==P::Arrival && V.Pass && !V.Blocked && !V.Pick);
                 ++Replays;
                 Select();Answer();Last();
-                // Смена владельца камеры ровно на последнем кадре ответа.
+                // Смена владельца камеры на последнем кадре до записи.
                 M.Camera=false;Key();M.Camera=true;
                 assert(!V.Active() && !M.Chapters.Open);Unchanged();
                 ++Lost;

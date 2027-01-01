@@ -72,13 +72,26 @@ int main()
             assert(V.Arrive());
             while (V.Now!=P::LastFrame)
             {
-                assert(V.Clock<110.);
+                assert(V.Clock<125.);
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
                 if (V.Now==P::Stairs)
                 {
                     assert(V.DealMade && !V.Split && V.Speak().Actor==-1);
                     assert(C.Boxes.empty());
+                }
+                if (V.Now==P::Wave)
+                {
+                    assert(V.AtBridge() && V.Speak().Actor==-1);
+                    assert(C.Boxes.empty()==(V.T>=2.42));
+                    if (V.Rhythm && V.T<2.42) assert(C.Has("В такт"));
+                    if (V.OnWaveBeat() && !V.TriedBeat)
+                    {
+                        assert(C.Has("Сейчас"));
+                        V.TriedBeat=true;Draw();
+                        assert(!C.Has("Сейчас") && C.Has("Догоняй"));
+                        V.TriedBeat=false;
+                    }
                 }
                 if (V.Now==P::Select)
                 {
@@ -92,7 +105,7 @@ int main()
                     assert(C.Has("Передумать") && C.Has("Enter"));
                     if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
                 }
-                V.Advance(1./Hz,0,false,false);
+                V.Advance(1./Hz,0,V.OnWaveBeat(),false);
             }
         }
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
