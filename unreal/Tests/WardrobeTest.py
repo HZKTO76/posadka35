@@ -13,6 +13,34 @@ sys.path.insert(0, str(Path('Content/Python/Wardrobe').resolve()))
 import WardrobeBake as ward
 
 
+def verify_wrist(cloth, faces):
+    """Both short sleeves. After UV welding every edge bordering a wrist has two sides."""
+    p = cloth['p']
+    keep = ((np.abs(p[:, 0]) > .09) & (p[:, 1] > .80) & (p[:, 1] < .90)
+            & np.isin(cloth['joint'][:, 0], (6, 7, 10, 11)))
+    _, unique, ids = np.unique(p, axis=0, return_index=True, return_inverse=True)
+    ids = ids.reshape(-1)
+    # A duplicated edge on the UV seam must follow the same bone transforms.
+    welded = unique[ids]
+    for field in ('joint', 'weight'):
+        assert np.array_equal(cloth[field][keep], cloth[field][welded[keep]])
+    tri = ids[faces]
+    edges = np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    edges = edges[keep[unique[edges]].all(axis=1)]
+    assert len(edges) > 100
+    keys, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    assert np.all(counts == 2)
+    assert len(np.unique(edges, axis=0)) == 2*len(keys)
+    # The 20-edge rings are UV boundaries only. Compare both sides even at
+    # the texture wrap where the forearm has one extra vertex.
+    for side in (-1, 1):
+        on_hand = keep & (side*p[:, 0] > 0) & (np.arange(len(p)) < 3564)
+        join = np.intersect1d(ids[on_hand], ids[3564:])
+        assert len(join) == 20
+        seam = np.isin(ids, join)
+        assert np.allclose(cloth['n'][seam], cloth['n'][welded[seam]], atol=1e-5)
+
+
 def verify(hero, witness, preview=None):
     with tempfile.TemporaryDirectory() as work:
         data = Path(work)
@@ -47,6 +75,8 @@ def verify(hero, witness, preview=None):
                     faces = np.frombuffer(raw, '<i4', int(indices), 28+60*int(n)).reshape(-1,3)
                     assert not blink and len(raw)==28+60*int(n)+4*int(indices)
                     ward.check(cloth, faces)
+                    if role == 'utug' and slot in (1, 2):
+                        verify_wrist(cloth, faces)
                     a,b,c = cloth['p'][faces].astype(float).transpose(1,0,2)
                     assert (np.linalg.norm(np.cross(b-a,c-a),axis=1)>0).all()
                     assert len(np.unique(faces)) == len(cloth)

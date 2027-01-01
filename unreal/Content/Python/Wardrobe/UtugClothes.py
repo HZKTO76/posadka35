@@ -85,6 +85,59 @@ class _Cut:
         self.triangles = [tri[tri[:, 0] >= 0]]
         self.size = len(ids)
 
+    def join_wrist(self, side, columns):
+        """Join the open P35H wrist to the first row of a short-sleeved forearm."""
+        body, faces = self.vertices[0], self.triangles[0]
+        hand = faces[np.all(faces < 3564, axis=1)]
+        # Count edges after welding the UV splits. Keep the original weights
+        # and normals on both charts, even when the wrist twists.
+        _, first, weld = np.unique(body['p'][:3564], axis=0, return_index=True, return_inverse=True)
+        hand = first[weld.reshape(-1)[hand]]
+        edges = np.vstack((hand[:, [0, 1]], hand[:, [1, 2]], hand[:, [2, 0]]))
+        _, start, count = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+        boundary = edges[start[count == 1]]
+        boundary = boundary[side*body['p'][boundary[:, 0], 0] > 0]
+        ids = boundary[:, 0]
+        x, y, z = body['p'][ids].T
+        if len(ids) != 20 or not np.all((y > .848) & (y < .86)):
+            raise ValueError('Unexpected P35H wrist outline')
+        angle = np.arctan2(x-x.mean(), z-z.mean())
+        order = np.argsort(angle)
+        ids = ids[order]
+        if set(map(tuple, boundary)) != set(zip(np.roll(ids, -1), ids)):
+            raise ValueError('Discontinuous P35H wrist')
+        ring = body[np.r_[ids, ids[0]]].copy()
+        # Tangent follows increasing U along the new skin chart.
+        points = ring['p'][:-1]
+        du = np.roll(points, -1, axis=0)-np.roll(points, 1, axis=0)
+        n = ring['n'][:-1]
+        ring['t'][:-1] = _unit(du-n*np.sum(n*du, axis=1, keepdims=True))
+        ring['t'][-1] = ring['t'][0]
+        ring['sign'] = -1
+        a, _, c, d = CHARTS['skin']
+        ring['uv'][:, 0] = np.linspace(a, c, len(ring))
+        ring['uv'][:, 1] = d
+        upper = self.vertices[-1]
+        upper['uv'][:, 1] -= .006*(upper['uv'][:, 1]-CHARTS['skin'][1])/(d-CHARTS['skin'][1])
+        offset = self.size-len(upper)
+        # Merge the two rings in angular order without T junctions.
+        phi = angle[order].astype(float)
+        phi = np.r_[phi, phi[0]+2*PI]
+        step = 2*PI/(columns-1)
+        i = j = 0
+        strip = []
+        while i+1 < len(ring) or j+1 < columns:
+            lo, hi = self.size+i, offset+j
+            if j+1 == columns or (i+1 < len(ring) and .5*(phi[i]+phi[i+1]) < -PI+(j+.5)*step):
+                strip.append((lo, lo+1, hi))
+                i += 1
+            else:
+                strip.append((lo, hi+1, hi))
+                j += 1
+        self.vertices.append(ring)
+        self.triangles.append(np.asarray(strip, dtype='<i4'))
+        self.size += len(ring)
+
     def panel(self, points, fabric, rough, *, arm=False, closed=True, flip=False):
         rows, cols, _ = points.shape
         v = np.zeros(rows*cols, dtype=self.vertices[0].dtype)
@@ -177,8 +230,9 @@ def _arms(cut, style, side):
         y = h+side*s*(1-_ease(1230, 1370, h))*(_ease(1130, 1210, h)*12)
         return np.stack((side*x+s*(rx+rim), y, z+f*(rz+rim)), axis=-1)
     if not school:
-        phi, h = _grid(820, 1270, 48, 48)
+        phi, h = _grid(869, 1270, 43, 48)
         cut.panel(tube(phi, h, False), 'skin', 139, arm=True)
+        cut.join_wrist(side, phi.shape[1])
     hem = {'teal': 1211, 'wine': 1200, 'school': 830}[style]
     phi, h = _grid(hem, 1475, 71 if school else 37, 56)
     cut.panel(tube(phi, h, True), 'sleeve', 215, arm=True)
