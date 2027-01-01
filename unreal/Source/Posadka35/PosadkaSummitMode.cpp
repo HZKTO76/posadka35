@@ -14,8 +14,8 @@ bool APosadkaMode::TickSummit(float Dt)
     const auto Key=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
     const bool Back=Key(EKeys::BackSpace),Read=Key(EKeys::I),Replay=Key(EKeys::R);
     const bool Hit=Key(EKeys::E),Tab=Key(EKeys::Tab),Code=Key(EKeys::Three);
-    const bool Left=Key(EKeys::One) || (V.Active() && Driver->IsInputKeyDown(EKeys::One));
-    const bool Right=Key(EKeys::Two) || (V.Active() && Driver->IsInputKeyDown(EKeys::Two));
+    const bool Left=Key(EKeys::One) || (V.Now==P::Hold && Driver->IsInputKeyDown(EKeys::One));
+    const bool Right=Key(EKeys::Two) || (V.Now==P::Hold && Driver->IsInputKeyDown(EKeys::Two));
     const bool Alone=int(Hit)+int(Tab)+int(Back)+int(Read)+int(Replay)+int(Left)+int(Right)+
         int(Code)+int(Key(EKeys::Enter))==1;
     const bool Friend=Story.Lead==PosadkaStory::Hero::Utyug;
@@ -70,9 +70,11 @@ bool APosadkaMode::TickSummit(float Dt)
         const int Axis=Alone ? int(Right)-int(Left):0;
         Audio=V.Advance(VoiceTail.Step(V.T,Dt),Axis,Alone && Hit,Alone && Code);
     }
+    // За входом меняется сама комната. Роль, камера и водитель сохраняются.
+    if (V.Now==P::End && !V.EnterOffice()) {StopStarlet();return true;}
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
-    if (V.Now==P::End)
+    if (V.Now==P::Done)
     {
         StopStarlet();Chapters.Open=true;
         return true;

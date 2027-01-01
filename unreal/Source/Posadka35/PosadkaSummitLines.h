@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaSummitRun.h"
 #include "PosadkaSummitSound.h"
+#include "PosadkaDiscSound.h"
 #include "PosadkaOpenAirLines.h"
 
 namespace PosadkaSummit::Dialogue
@@ -11,7 +12,7 @@ struct Slot {Line Part;int StartMs;};
 
 inline constexpr const char* Name(int I)
 {
-    return I==0 ? "Tsarev":I==1 ? "Utug":I==2 ? "Dyusha":I==3 ? "Roma":"";
+    return I==0 ? "Tsarev":I==1 ? "Utug":I==2 ? "Dyusha":I==3 ? "Roma":I==4 ? "Gosha":"";
 }
 
 inline PosadkaConvoy::Dialogue::Line Mic(const Line& L,int At)
@@ -26,7 +27,7 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Slot& S,const uint8_t* Data,
     if (!L.Key || !*L.Key || !*Name(L.Actor) || S.StartMs<0 || S.StartMs%3000 ||
         (size_t(S.StartMs)+LimitMs)*96>Bed.size()) return false;
     const auto Speaker=Mic(L,S.StartMs);
-    if (L.Actor>=2)
+    if (L.Actor==2 || L.Actor==3)
         return PosadkaOpenAir::Dialogue::Transmit(Bed,Speaker,Data,Bytes,PosadkaOpenAir::Dialogue::Link::HandsFree);
     return PosadkaOpenAir::Dialogue::Valid(Data,Bytes,LimitMs) &&
         PosadkaConvoy::Dialogue::Mix(Bed,Speaker,Data,Bytes);
@@ -35,7 +36,7 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Slot& S,const uint8_t* Data,
 template<class Loader>
 inline std::vector<int16_t> Render(const Take& V,Loader Load)
 {
-    auto Bed=Foley::Sound(V.Cue());
+    auto Bed=V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
     for (int I=0;I<int(Bed.size()/(3000*96));++I)
     {
         const auto& L=Lines[V.Phrase(I)];

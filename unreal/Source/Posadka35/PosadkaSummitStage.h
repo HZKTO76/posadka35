@@ -4,6 +4,8 @@
 #include "PosadkaSummitRun.h"
 #include "PosadkaSummitWalk.h"
 #include "PosadkaRotorStage.h"
+#include "PosadkaDiscStage.h"
+#include "PosadkaDiscPose.h"
 
 namespace PosadkaSummit
 {
@@ -11,7 +13,7 @@ namespace Craft=PosadkaRotor::Craft;
 using PosadkaFirst::Point;
 using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
-enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Total};
+enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Total=Room+int(PosadkaDisc::Total)};
 inline Point Flight(const Take& V)
 {
     const double A=V.Now==Phase::Approach ? 1.-std::clamp(V.T/9.,0.,1.):0.;
@@ -31,13 +33,33 @@ inline double Turns(const Take& V)
 }
 inline Mark Where(const Take& V,bool Friend)
 {
+    if (V.Interior()) return PosadkaDisc::Where(V,Friend);
     if (V.Walking()) return Walk::Where(V.WalkTime(),Friend);
     const auto P=Flight(V);
     return {float(P.X),float(P.Y)+(Friend ? 62.f:0.f),float(P.Z),0.f};
 }
-inline bool Visible(const Take&,int I){return I>=0 && I<Total;}
+inline bool Visible(const Take& V,int I)
+{
+    return V.Interior() ? I>=Room && I<Total:I>=0 && I<Room;
+}
+inline bool Moves(const Take& V,int I)
+{
+    if (!V.Interior()) return I<Craft::Total || I==Door;
+    const int J=I-Room;
+    return J==PosadkaDisc::Drive || J==PosadkaDisc::Pendulum || J==PosadkaDisc::Host;
+}
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (I>=Room)
+    {
+        switch (I-Room)
+        {
+        case PosadkaDisc::Host:return {{0.,0.,.22*std::sin(V.Clock*1.48)}};
+        case PosadkaDisc::Drive:return {PosadkaDisc::DiskPlace(V)};
+        case PosadkaDisc::Pendulum:return {{208.,382.,176.},0.,PosadkaDisc::Swing(V.T)};
+        default:return {};
+        }
+    }
     if (I<Craft::Total)
     {
         auto M=Craft::Motion<Prop>(I,Turns(V));
@@ -53,7 +75,7 @@ template<class Prop> inline Prop Motion(const Take& V,int I)
 
 template<class Light> inline constexpr auto Lights()
 {
-    return std::array<Light,14>{{
+    const std::array<Light,PosadkaDisc::RoofLamps> Roof{{
         {{-1840.,-851.,2064.},.64f,.74f,1.f,185000.f,6140.f,false},
         {{1030.,1273.,1251.},1.f,.64f,.37f,61200.f,3000.f,false},
         {{1374.,-202.,183.},1.f,.56f,.28f,664.f,371.f,false},
@@ -69,9 +91,14 @@ template<class Light> inline constexpr auto Lights()
         {{3920.,6820.,1279.},1.f,.69f,.47f,185000.f,18000.f,false},
         {{1375.,-153.,122.},.09f,1.f,.67f,11.f,24.f,false}
     }};
+    constexpr auto Suite=PosadkaDisc::LampsInside<Light>();
+    std::array<Light,Roof.size()+Suite.size()> Both{};
+    for (int I=0;I<int(Roof.size());++I) Both[I]=Roof[I];
+    for (int I=0;I<int(Suite.size());++I) Both[Roof.size()+I]=Suite[I];
+    return Both;
 }
 inline bool Travels(int I){return I==7 || I==8 || I==10;}
-inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13;}
+inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==PosadkaDisc::RoofLamps+9;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
     if (!Travels(I)) return P;
@@ -80,6 +107,13 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
+    if (I==PosadkaDisc::RoofLamps+9)
+    {
+        if (V.Now!=Phase::Leave || V.DealMade || V.T+1.e-6<1.) return 0.f;
+        return float(1.-Smooth((V.T-1.)/.083));
+    }
+    if (I>=PosadkaDisc::RoofLamps) return V.Interior() ? 1.f:0.f;
+    if (V.Interior()) return 0.f;
     if (I==5 || I==6) return V.Ready() ? 1.f:(.26f+.69f*float(std::pow(std::cos(4.1*V.Clock),2.)));
     if (I==13) return V.CodeUsed && V.Now==Phase::Unlock && V.T>=.94 ? 1.f:0.f;
     if (I==9) return V.Now==Phase::Listen && V.OnBeat() ? 1.f:.36f;
@@ -87,6 +121,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.Interior()) return PosadkaDisc::Camera(V);
     const auto H=Flight(V);
     const double T=V.T;
     const auto At=[&](double X,double Y,double Z)->Point{return {H.X+X,H.Y+Y,H.Z+Z};};
@@ -122,6 +157,7 @@ inline Shot Camera(const Take& V)
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
+    if (V.Interior()) return PosadkaDisc::Face(V,Friend);
     PosadkaFace::Cue F;
     const float B=float(std::sin(2.41*V.Clock+double(Friend)));
     F.Glance=.04f*B+(Friend ? .17f:-.11f);
@@ -138,6 +174,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (V.Interior()) return PosadkaDisc::Pose(V,Friend,Gait,Rig,Bones);
     if (V.Walking()) return Walk::Pose(V.WalkTime(),Friend,Gait,Rig,Bones);
     PosadkaRotor::Take Cabin;
     Cabin.Now=PosadkaRotor::Phase::Hover;Cabin.T=V.T;Cabin.Clock=V.Clock;

@@ -17,19 +17,19 @@ using namespace PosadkaSummit;
 namespace D=PosadkaSummit::Dialogue;
 using Text=std::string_view;
 using Pcm=std::vector<int16_t>;
-constexpr Text Actors[]{"Tsarev","Utug","Dyusha","Roma"};
+constexpr Text Actors[]{"Tsarev","Utug","Dyusha","Roma","Gosha"};
 
 void Sheet()
 {
     std::set<Text> Keys;
-    int Counts[4]{};
+    int Counts[5]{};
     std::ostringstream Script;
     Script<<"[\n";
     for (int I=1;I<Last;++I)
     {
         const auto& L=Lines[I];
         const Text Id=L.Key,Speech=L.Text;
-        assert(Id.starts_with("m93_") && Keys.insert(Id).second && L.Actor>=0 && L.Actor<4);
+        assert(Id.starts_with("m93_") && Keys.insert(Id).second && L.Actor>=0 && L.Actor<5);
         assert(Actors[L.Actor]==D::Name(L.Actor));
         ++Counts[L.Actor];
         const auto N=std::count_if(Speech.begin(),Speech.end(),[](unsigned char C){return (C&0xc0)!=0x80;});
@@ -39,7 +39,7 @@ void Sheet()
               <<", \"text\": "<<std::quoted(Speech)<<", \"limit_ms\": "<<LimitMs<<"}";
     }
     Script<<"\n]\n";
-    assert(Keys.size()==14 && Counts[0]==2 && Counts[1]==4 && Counts[2]==4 && Counts[3]==4);
+    assert(Keys.size()==29 && Counts[0]==5 && Counts[1]==11 && Counts[2]==5 && Counts[3]==5 && Counts[4]==3);
     std::ifstream File("Docs/Handoff/Summit/lines93.json");
     if (!File) File.open("unreal/Docs/Handoff/Summit/lines93.json");
     assert(File && std::string(std::istreambuf_iterator<char>(File),{})==Script.str());
@@ -87,7 +87,7 @@ void Probe(const Line& L,int At,int Span)
     assert(Mic.Left>0 && Mic.Right>0 && std::max(Mic.Left,Mic.Right)<=70);
     auto Dry=Bed;
     assert(PosadkaConvoy::Dialogue::Mix(Dry,Mic,Raw.data(),Bytes));
-    if (L.Actor>=2)
+    if (L.Actor==2 || L.Actor==3)
     {
         assert(Mic.Left==Mic.Right && Dry!=Track);
         auto Radio=Bed;
@@ -99,17 +99,18 @@ void Probe(const Line& L,int At,int Span)
         assert(Dry==Track);
         const int Mid=Begin+96*100;
         // Под голосом остаётся 25% фона.
-        assert(Track[Mid]==1000+(L.Actor==0 ? 7000:5600));
-        assert(Track[Mid+1]==1000+(L.Actor==1 ? 7000:5600));
+        assert(Track[Mid]==1000+(L.Actor==0 ? 7000:L.Actor==4 ? 6000:5600));
+        assert(Track[Mid+1]==1000+(L.Actor==1 ? 7000:L.Actor==4 ? 6000:5600));
     }
 }
 
 std::set<Text> Seen;
 void Review(Take V)
 {
-    const int Span=Foley::SpanMs(V.Cue());
+    const int Span=V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
     std::vector<const Line*> Queue;
-    const auto Bed=Foley::Sound(V.Cue());
+    const auto Bed=V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
+    if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
     {
         const int I=int(Queue.size());
@@ -145,12 +146,12 @@ void Review(Take V)
     int At=0;
     for (const auto* L:Queue)
     {
-        if (Seen.insert(L->Key).second)
+        if (L->Actor>=0 && Seen.insert(L->Key).second)
         {
             Probe(*L,At,Span);
             for (int Hz:{30,60,120})
                 std::cout<<Hz<<','<<L->Key<<','<<Actors[L->Actor]<<','<<At<<','<<At+LimitMs
-                         <<','<<Span<<','<<(L->Actor>=2 ? "radio":"direct")<<'\n';
+                         <<','<<Span<<','<<(L->Actor==2 || L->Actor==3 ? "radio":"direct")<<'\n';
         }
         At+=3000;
     }
@@ -190,6 +191,16 @@ int main()
         for (bool Protocol:{false,true}) for (bool Answered:{false,true})
         {
             V.Protocol=Protocol;V.Answered=Answered;V.Cut(Phase::Cross);Review(V);
+        }
+    }
+    for (auto P:{Phase::Choice,Phase::Chime,Phase::Done}) {V.Cut(P);Review(V);}
+    for (bool DealMade:{false,true})
+    {
+        V.DealMade=DealMade;V.Cut(Phase::Leave);Review(V);
+        for (int Id=0;Id<4;++Id)
+        {
+            V.Phone=Id>=2;V.Protocol=Id==3;V.Distract=Id>0;
+            V.Cut(Phase::Office);Review(V);V.Cut(Phase::Grab);Review(V);
         }
     }
     assert(Seen.size()==Last-1);

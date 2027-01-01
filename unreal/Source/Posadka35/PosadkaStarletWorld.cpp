@@ -591,7 +591,7 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==93 && (I<PosadkaSummit::Craft::Total || I==PosadkaSummit::Door)) ||
+        const bool Pad=(Motel.Number==93 && PosadkaSummit::Moves(Motel.Summit,I)) ||
              Motel.Number==91 || Motel.Number==90 || Motel.Number==89 || (Motel.Number==88 && I>=PosadkaRotor::Craft::Main) || (Motel.Number==87 && I>=PosadkaRocco::DogBase) || (Motel.Number==86 && I>=PosadkaRoof::Host) || (Motel.Number==85 && I>=PosadkaGrace::Host) || (Motel.Number==84 && I>=PosadkaWharf::Host) || (Motel.Number==83 && I>=PosadkaWharf::Door) || (Motel.Number==82 && I>=PosadkaGift::Shadow) || Motel.Number==80 || (Motel.Number==79 && I>=PosadkaHalt::Ticket) || (Motel.Number==78 && I>=PosadkaSpool::Cell) ||
             (Motel.Number==77 && I>=PosadkaLot::Phone) ||
             (Motel.Number==76 && I>=PosadkaSilence::KeyOne) ||

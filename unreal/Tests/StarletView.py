@@ -471,7 +471,7 @@ if __name__ == '__main__':
     mode.add_argument('--desk', type=int, choices=range(1, 25))
     mode.add_argument('--pardon', type=int, choices=range(1, 33))
     mode.add_argument('--landing', type=int, choices=range(1, 36))
-    mode.add_argument('--summit', type=int, choices=(1, 2))
+    mode.add_argument('--summit', type=int, choices=(1, 2, 3, 4))
     mode.add_argument('--rotor', type=int, choices=range(1, 13))
     mode.add_argument('--rocco', type=int, choices=range(1, 31))
     mode.add_argument('--roof', type=int, choices=range(1, 21))

@@ -1,6 +1,7 @@
 #pragma once
 #include "PosadkaSummitStage.h"
 #include "PosadkaSummitDeck.h"
+#include "PosadkaDiscScene.h"
 #include "PosadkaRotorScene.h"
 
 namespace PosadkaSummit
@@ -52,6 +53,7 @@ inline PosadkaStory::Handset::Mesh Skyline()
 }
 inline PosadkaStory::Handset::Mesh Part(int I)
 {
+    if (I>=Room) return PosadkaDisc::Part(I-Room);
     if (I<Craft::Total) return Craft::Part(I);
     if (I==Tower) return Deck::Tower();
     if (I==House) return Deck::Penthouse();

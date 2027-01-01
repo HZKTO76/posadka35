@@ -42,9 +42,10 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
     }
     const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
     const bool Hover=V.Now==P::Hold,Listen=V.Now==P::Listen;
-    const float Y=H-(Hover || Listen ? 132.f:96.f);
+    const bool Clock=V.Now==P::Chime,Offer=V.Now==P::Choice;
+    const float Y=H-(Hover || Listen || Clock || Offer ? 132.f:96.f);
     Box(X-14,Y,Width+28,H-Y,Ink);
-    if (Hover || Listen)
+    if (Hover || Listen || Clock || Offer)
     {
         const auto Marker=[&](float At,float Center,float Range,float Height,bool Good)
         {
@@ -54,7 +55,26 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
             Box(Edge+(Center-Range)*Span,Height-3,Range*Span*2,10,Signal);
             Box(Edge+std::clamp(At,0.f,1.f)*Span-4,Height-7,8,18,Good ? Paper:Warm);
         };
-        if (Hover)
+        if (Offer)
+        {
+            Label(V.Tries ? TEXT("Утюг    /    Гоша заметил. Дождись нового боя"):
+                TEXT("Утюг    /    Отвлеки Гошу, пока Царёв берёт диск"),X,Y+18,19,Warm,Width);
+            Label(TEXT("1    Кивнуть Царёву на третьем ударе часов"),X,Y+52,18,Paper,Width);
+            Label(V.Protocol ? TEXT("2    Напомнить про протокол"):
+                V.Phone ? TEXT("2    Рассказать о звонке адвоката"):
+                V.CanDistract() ? TEXT("2    Заговорить о треке"):
+                TEXT("Третий удар запаздывает. Следи за меткой."),X,Y+83,17,Dim,Width);
+        }
+        else if (Clock)
+        {
+            Label(V.Signal ? TEXT("Царёв понял сигнал"):V.Pressed ? TEXT("Мимо. Дождись следующей попытки"):
+                V.OnSignal() ? TEXT("E    Кивни сейчас!"):TEXT("E    Кивни на третьем ударе"),X,Y+18,20,Signal,Width);
+            Label(TEXT("Часы"),X,Y+54,17,Paper,119);
+            Marker(float(V.T/3.),.55f,float(V.SignalWidth()/3.),Y+52,V.OnSignal());
+            Label(V.Phone ? TEXT("Утюг узнал бой часов из звонка"):
+                TEXT("Два коротких. Пауза. Третий."),X,Y+83,17,Dim,Width);
+        }
+        else if (Hover)
         {
             Label(V.Ready() ? TEXT("E    Посадить вертолёт"):TEXT("1   Влево     2   Вправо     Отпусти клавишу до центра"),
                 X,Y+18,19,V.Ready() ? Signal:Paper,Width);
@@ -83,7 +103,7 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
     {
         const auto& L=V.Speak();
         Label(L.Actor==0 ? TEXT("ЦАРЁВ"):L.Actor==1 ? TEXT("УТЮГ"):
-              L.Actor==2 ? TEXT("ДЮША    /    РАЦИЯ"):TEXT("РОМА    /    РАЦИЯ"),X,Y+18,16,Warm,Width);
+              L.Actor==4 ? TEXT("ГОША"):L.Actor==2 ? TEXT("ДЮША    /    РАЦИЯ"):TEXT("РОМА    /    РАЦИЯ"),X,Y+18,16,Warm,Width);
         Label(FString(UTF8_TO_TCHAR(L.Text)),X,Y+49,20,Paper,Width);
     }
     Label(TEXT("R    Повторить вылет       I    Журнал       Backspace    Выйти"),X,H-18,15,Dim,Width);
