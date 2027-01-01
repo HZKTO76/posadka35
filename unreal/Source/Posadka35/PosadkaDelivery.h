@@ -16,6 +16,29 @@ inline void SeatEyes(PosadkaDuoPose::Layer& Layer,const Cue& Face,bool Utug,floa
     Layer.EyePitch+=Face.Pitch;
 }
 
+// Вставка снимается в другом масштабе. В общем плане глаза переводятся
+// с дисплея на водителя чуть раньше головы, веки прикрываются на повороте.
+inline void PassengerEyes(PosadkaDuoPose::Layer& Layer,const PosadkaPassenger::Frame& F)
+{
+    if (F.Close) return;
+    if (F.Intent>.5f) Layer.Clock=0;
+    Layer.EyeYaw+=(-.075f-Layer.EyeYaw)*F.Intent-.11f*F.EyeLead;
+    Layer.EyePitch+=(-.045f-Layer.EyePitch)*F.Intent;
+    Layer.Closed+=(.03f-Layer.Closed)*F.Intent;
+    Layer.Closed+=(1.f-Layer.Closed)*F.Shut;
+}
+
+inline void SeatBrow(const PosadkaRig::Model& Avatar,const PosadkaRig::Vertex& V,
+                     Vec& P,float Amount,bool Utug,float Weight)
+{
+    if (Weight<=0.f) return Brow(V,P,Amount,Utug);
+    if (Weight>=1.f) return PosadkaPassenger::Brow(Avatar,V,P);
+    Vec Screen{},Line{};
+    PosadkaPassenger::Brow(Avatar,V,Screen);
+    Brow(V,Line,Amount,Utug);
+    P=P+Screen*Weight+Line*(1.f-Weight);
+}
+
 inline Cue Recording(bool Utug,bool Encore,float T,float Hold=0.f,bool Solo=false)
 {
     const auto D=Encore ? PosadkaEncore::Speech(Utug,T,Solo):PosadkaFirst::Speech(Utug,T);
@@ -140,8 +163,22 @@ inline Cue Story(const PosadkaStory::Campaign& C,PosadkaStory::Hero Actor,
         Result.Glance=(Actor==C.Lead ? .143f:-.083f)*Beat(T,.16f,.32f,1.3f,1.68f);
         Result.Pitch=-.032f*Beat(T,1.22f,1.55f,1.76f,2.28f);
     }
-    // Выражение лица на вставке с телефоном задано PhoneClose.
-    if (PosadkaPassenger::PhoneInsert(C) && Actor==C.Partner() && !Argument) return {};
+    // На вставке PhoneClose удерживает взгляд и брови. Пассажир уже
+    // произносит первую реплику Грому, её артикуляция переживает склейку.
+    if (PosadkaPassenger::PresentPhoto(C) && Actor==C.Partner() && !Argument)
+    {
+        if (PosadkaPassenger::PhoneInsert(C))
+        {
+            Cue Mouth;
+            Mouth.Jaw=Result.Jaw;
+            Mouth.Round=Result.Round;
+            return Mouth;
+        }
+        // Артикуляция привязана к реплике, реакция щёк и век к склейке.
+        const float Weight=Ramp(float(C.Time-PosadkaPassenger::InsertEnd),0.f,.18f);
+        Result.Tension*=Weight;
+        Result.Squint*=Weight;
+    }
     return Result;
 }
 }

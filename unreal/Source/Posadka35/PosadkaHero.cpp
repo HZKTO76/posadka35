@@ -601,6 +601,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold,S.bSolo):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
+    if (bPassenger) PosadkaFace::PassengerEyes(Layer,S.Grip);
     const float Blink=Clinic ? PosadkaBill::Pose(*Clinic,S.Data->Clips,Avatar,Matrices)
         : Service ? PosadkaShift::Pose(*Service,S.Data->Clips,Avatar,Matrices)
         : News ? PosadkaBulletin::Pose(*News,S.Data->Clips,Avatar,Matrices)
@@ -678,7 +679,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P){ PosadkaDitch::Grip(S.bFreed,S.Latch,V,P); });
         }
-        else if (bPassenger && S.Grip.Close)
+        else if (bPassenger && S.Grip.Hold()>0.f)
         {
             const PosadkaPassenger::Mount Support(S.Grip);
             S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
@@ -772,8 +773,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const bool bClose=bPassenger && S.Grip.Close;
     const auto ShapeBrow=[&](const auto& V,auto& P)
     {
-        if (bClose) PosadkaPassenger::Brow(Avatar,V,P);
-        else PosadkaFace::Brow(V,P,Face.Brow,bPartner);
+        PosadkaFace::SeatBrow(Avatar,V,P,Face.Brow,bPartner,bPassenger ? S.Grip.Frown():0.f);
     };
     S.Dynamic[1].SendShaped(Skin,1,S.Expression,Matrices,Closed,bCreate,
         [&](const auto& V,auto& P)
@@ -796,7 +796,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         if (S.Layers>PosadkaRig::Glasses)
             Static.Send(Head,PosadkaRig::Glasses-PosadkaRig::Lashes,Sections[PosadkaRig::Glasses],nullptr,0,true);
     }
-    if (!S.BrowHair.Rest.empty() && (bCreate || Face.Brow!=S.Previous.Brow || bClose!=S.bWasClose))
+    if (!S.BrowHair.Rest.empty() && (bCreate || Face.Brow!=S.Previous.Brow || bClose!=S.bWasClose ||
+        (bPassenger && S.Grip.Frown()!=S.PreviousGrip.Frown())))
         S.Brows.SendShaped(Head,BrowSlot,S.BrowHair,nullptr,0,bCreate,ShapeBrow);
     if (bCreate || Face.Jaw!=S.Previous.Jaw || Face.Round!=S.Previous.Round)
         S.Teeth.SendShaped(Head,PosadkaRig::Teeth-PosadkaRig::Lashes,Sections[PosadkaRig::Teeth],nullptr,0,bCreate,
