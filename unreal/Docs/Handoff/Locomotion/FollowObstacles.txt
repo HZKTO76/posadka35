@@ -1,0 +1,2 @@
+FollowObstacles fence=0 runs=288 arrived=288 ready=288 contacts=0 maxProbes=12 maxGap=138.4 cm
+FollowObstacles fence=1 runs=288 arrived=288 ready=288 contacts=0 maxProbes=12 maxGap=138.6 cm

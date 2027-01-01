@@ -1,0 +1,23 @@
+{
+  "engine": "5.6",
+  "platforms": [
+    "Windows"
+  ],
+  "content_packages": 0,
+  "sources": [],
+  "registry": null,
+  "archives": 12,
+  "packaged_sources": [],
+  "gait": {
+    "version": 1,
+    "bones": 25,
+    "idle": 320,
+    "stride": 96,
+    "steering": 33,
+    "period": 16,
+    "states": 4,
+    "poses": 2081
+  },
+  "logs": 0,
+  "issues": []
+}
