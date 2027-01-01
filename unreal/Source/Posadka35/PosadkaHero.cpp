@@ -636,10 +636,23 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     const auto& Walk=S.Walk;
-    const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && S.Weight==0.f && Walk.Tracked &&
+    // Встреча и досуг занимают руки и взгляд. Сохраняем опоры и высоту
+    // земли под каждым ботинком, в том числе при отмене жеста движением.
+    const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && Walk.Tracked &&
         S.Data->Clips.SupportsFootIK();
     if (!bFree) S.Soles.Reset();
-    if (bFree) Walk.Act(Layer.Posture);
+    else if (S.Weight==0.f) Walk.Act(Layer.Posture);
+    else if (!S.bActing)
+    {
+        // Первые шаги после отмены. Возвращаем наклон корпуса вместе с
+        // отпусканием рук, без скачка в конце затухания жеста.
+        PosadkaGait::UpperBody Motion;
+        Walk.Act(Motion);
+        const float Return=1.f-S.Weight;
+        Layer.Posture.Shoulders+=Motion.Shoulders*Return;
+        Layer.Posture.Bank=Motion.Bank*Return;
+        Layer.Posture.Load=Motion.Load*Return;
+    }
     if (!bDirected) S.Data->Clips.Sample(S.Seconds,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,
                                          Walk.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);

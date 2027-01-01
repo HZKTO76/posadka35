@@ -9,7 +9,7 @@ sed '/^#/d' "$src/PosadkaRigStreams.h" > "$out/Streams.inl"
 sed -En '/^struct FPosadkaHeroPose$/,/^};/p
     /^bool UPosadkaHero::(Ready|HasRole|HasCaptain|RebuildAvatar|Photograph)\(/,/^}/p
     /^PosadkaLocomotion::(Root|Floor) UPosadkaHero::(FootOrigin|GroundAt)\(/,/^}/p
-    /^void UPosadkaHero::(Advance|Drive|ForRecording|SpotterTake|RowTake|GateTake|UpdatePose)\(/,/^}/p' "$src/PosadkaHero.cpp" > "$out/Hero.inl"
+    /^void UPosadkaHero::(Advance|PerformMoment|LookAtPartner|Drive|ForRecording|SpotterTake|RowTake|GateTake|UpdatePose)\(/,/^}/p' "${P35_HERO_CPP:-$src/PosadkaHero.cpp}" > "$out/Hero.inl"
 read -ra flags <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${flags[@]}" -UNDEBUG -I"$out" -I"$src" "$(dirname "$0")/Mimic.cpp" -o "$out/stage"
 "$out/stage" "$1" "$2" "$3" "${@:5}" | tee "$out/stage.csv"
