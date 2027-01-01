@@ -57,8 +57,13 @@ public:
         const float Miss=Destination==Stop::Paint ? Beat(T,.09f,.34f,.46f,1.05f):0.f;
         // При отмене на месте затухает только исходная поза. Слова
         // напарника и артикуляция самого водителя идут по своим часам.
-        Line.Glance+=.158f*Check;
-        Line.Pitch-=.048f*Check;
+        // Глаза обгоняют поворот головы и первыми возвращаются к дороге.
+        const float Follow=Got ? Beat(T,.16f,.40f,.48f,.79f)*Look:0.f;
+        const float Nod=Got ? Beat(T,.24f,.44f,.47f,.71f)*Look:0.f;
+        Line.DriverYaw=(Utug ? 8.f:10.f)*Follow;
+        Line.DriverPitch=-2.9f*Nod-3.5f*Miss;
+        Line.Glance+=.173f*Check-.082f*Follow;
+        Line.Pitch+=-.048f*Check+.027f*Nod+.046f*Miss;
         Line.Brow=std::clamp(Line.Brow*(1.f-Hold)+From.Brow*Hold+
             (Utug ? .32f:.24f)*Relief-.39f*Miss,-1.f,1.f);
         Line.Tension=std::max(Line.Tension,From.Tension*Hold+(Utug ? .34f:.46f)*Miss);

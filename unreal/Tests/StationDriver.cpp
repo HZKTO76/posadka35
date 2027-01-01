@@ -38,7 +38,7 @@ void Check(bool U,Route Way,int Hz)
                F.Downturn>=0 && F.Downturn<=1 && std::abs(F.Brow)<=1);
         if (Skip) assert(F==FaceCue{});
         if (R.C.Place==Stop::Station) assert(F.Brow<=R.Prior.Brow && !F.Glance && !F.Downturn);
-        if (R.C.Place==Stop::Paint) assert(!F.Glance && !F.Pitch);
+        if (R.C.Place==Stop::Paint) assert(!F.Glance && F.Pitch>=0 && !F.DriverYaw);
         Turn=std::max(Turn,F.Glance);
         Pressure=std::max(Pressure,F.Downturn);
         PeakBrow=std::max(PeakBrow,F.Brow);
@@ -73,7 +73,7 @@ void Restart(bool U,int Hz)
 {
     DriverRun R(U,Route::Caught,Hz);
     for (int I=0;I<Hz/5;++I) R.Step();
-    assert(R.Face().Glance>.12f);
+    assert(R.Face().Glance>.12f && R.Face().DriverYaw<1.f);
     for (int I=0;I<Hz/10;++I) R.Step(4.);
     assert(R.Face().Glance==0);
     R.Step();

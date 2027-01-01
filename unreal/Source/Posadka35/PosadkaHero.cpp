@@ -626,7 +626,9 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
         : Layer.Closed;
     const float Closed=Face.Lids(Blink);
-    const bool bTurn=bCreate || (bPassenger && S.Grip!=S.PreviousGrip) || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
+    const bool bDriverLook=S.bSeated && !bPassenger &&
+        (Face.DriverYaw!=S.Previous.DriverYaw || Face.DriverPitch!=S.Previous.DriverPitch);
+    const bool bTurn=bCreate || bDriverLook || (bPassenger && S.Grip!=S.PreviousGrip) || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
     const bool bBlink=bCreate || S.Closed!=Closed;
     if (!bDirected) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
@@ -659,6 +661,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (!bDirected) S.Data->Clips.Sample(S.Seconds,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,
                                          Walk.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
+    else if (S.bSeated) PosadkaFace::DriverLook(Face,Matrices);
     if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
         if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);

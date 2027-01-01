@@ -63,6 +63,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     Layer.Gaze(Avatar,Bones,0);
     Gait.Sample(Time,0,0,0,0,0,0,Bones,&Layer.Posture);
     if (Frame) PosadkaPassenger::Pose(*Frame,Bones);
+    else PosadkaFace::DriverLook(Cue,Bones);
     // Bake the rigid head transform into the eyes for a single skinned stream.
     const auto Head=PosadkaReunion::Gesture::Get(Bones,4);
     for (int I:{25,26})
