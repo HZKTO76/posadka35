@@ -10,7 +10,7 @@ void LandingRuns(const fs::path& Root)
     const auto Digit=[](int N){return N==1 ? K::One:N==2 ? K::Two:K::Three;};
     std::ofstream Csv(Root/"landing-runs.csv");
     Csv<<"hz,plan,witness84,signal87,crew88,pick,radio,trial,stop_m,throw_s,loads,bytes\n";
-    int Runs=0,Loads=0,Reject=0,Longest=0,Radio=0,Alone=0;
+    int Runs=0,Loads=0,Reject=0,Longest=0,Radio=0,Alone=0,Continuations=0;
     for (int Plan=1;Plan<=LandingReview::Plans;++Plan)
     {
         const auto D=LandingReview::Path(Plan);
@@ -138,6 +138,53 @@ void LandingRuns(const fs::path& Root)
             Csv<<Hz<<','<<Plan<<','<<D.Witness<<','<<D.Signal<<','<<D.Crew<<','<<D.Pick<<','
                <<int(Need && D.Witness)<<','<<Trial<<','<<Stop<<','<<ThrowAt<<','<<Loads-Before<<','<<Read().size()<<'\n';
             ++Runs;
+            if (Trial==0)
+            {
+                // Сквозная передача в оставшиеся страницы главы. Ошибочный аккорд
+                // не должен выбирать, откатывать или менять героя после спасения.
+                const auto Saved=Read();
+                const int Trust=B.Friendship();
+                const auto Block=[&]()
+                {
+                    const auto Lead=M.Story.Lead;
+                    const auto Old=Read();
+                    const auto Check=[&](K First,K Second)
+                    {
+                        Key(First,Second);
+                        assert(Read()==Old && B.Encode()==Old && M.Story.Lead==Lead && M.Chapters.Open);
+                    };
+                    Check(K::One,K::Two);Check(K::One,K::BackSpace);Check(K::Two,K::E);
+                    Check(K::Tab,K::One);Check(K::Tab,K::Enter);
+                };
+                Key(K::I);
+                assert(M.Chapters.Open && M.Story.Lead==Hero::Tsarev && M.ChapterRole());
+                Block();
+                for (int Warn:{1,2})
+                {
+                    Key(Digit(Warn));
+                    const int Shift=Warn==1 ? 1:-1;
+                    assert(B.Page==91 && !M.ChapterRole() && B.Friendship()==Trust+Shift);
+                    const auto Told=Read();
+                    Key(K::One);
+                    assert(B.Page==91 && Read()==Told);
+                    Key(K::Tab);
+                    assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && SeatState.Partner);
+                    Block();
+                    for (int Answer:{1,2})
+                    {
+                        Key(Digit(Answer));
+                        assert(B.Page==92 && B.Friendship()==Trust+Shift+(Answer==1 ? 1:-1));
+                        assert(Cold.Decode(Read()) && !Cold.Answered && Cold.Choice[89]==D.Pick);
+                        Key(K::BackSpace);
+                        assert(B.Page==91 && Read()==Told);
+                        ++Continuations;
+                    }
+                    Key(K::BackSpace);Key(K::Tab);
+                    assert(M.Story.Lead==Hero::Tsarev && B.Page==90 && Read()==Saved);
+                }
+                Key(K::BackSpace);
+                assert(B.Page==89 && !O.Active() && Read()==Disk);
+            }
         }
     }
     for (bool Live:{false,true}) for (int Dog:{1,2,3}) for (int Crew:{1,2}) for (char Family:std::string("CA"))
@@ -172,7 +219,7 @@ void LandingRuns(const fs::path& Root)
         Bad("S89A!"+Disk);Bad("S89A/"+Disk+".");
         assert(B.Undo());Bad("S89A/"+B.Encode());
     }
-    Csv.close();assert(Csv.good() && Runs==315 && Loads==1995 && Longest==354 && Radio==9 && Alone==18);
+    Csv.close();assert(Csv.good() && Runs==315 && Loads==1995 && Longest==354 && Radio==9 && Alone==18 && Continuations==420);
     std::cout<<"Landing: "<<Runs<<" runs, "<<Loads<<" restores, "<<Longest<<" longest, "<<Reject
-             <<" rejected, "<<Alone<<" alone, "<<Radio<<" radio\n";
+             <<" rejected, "<<Alone<<" alone, "<<Radio<<" radio, "<<Continuations<<" to #92\n";
 }
