@@ -6,6 +6,7 @@
 #include "PosadkaSummitDeck.h"
 #include "PosadkaDiscScene.h"
 #include "PosadkaRotorScene.h"
+#include "PosadkaTermsProps.h"
 
 namespace PosadkaSummit
 {
@@ -56,6 +57,7 @@ inline PosadkaStory::Handset::Mesh Skyline()
 }
 inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true)
 {
+    if (I>=Weapons) return PosadkaTerms::Props::Pistol();
     if (I==Outside) return DealMade ? PosadkaCross::Tower::Porch():PosadkaCross::Bridge::Deck();
     if (I==Outside+1) return DealMade ? PosadkaCross::Tower::Street():PosadkaCross::Bridge::Bank();
     if (I==Outside+2) return PosadkaCross::Cordon::Fence();

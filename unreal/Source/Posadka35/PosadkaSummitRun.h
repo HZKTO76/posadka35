@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -83,9 +83,12 @@ struct Take
     bool Phone=false,Distract=false,Signal=false,Pressed=false;
     double SignalAt=0.;
     int Tries=0;
-    double ArrivalAt=0.;
+    double ArrivalAt=0.,StairsStep=0.;
     int Pick=0;
     bool Split=false;
+    bool AtTower() const {return DealMade && !Split;}
+    bool AtStairs() const {return Now==Phase::Stairs || (Now==Phase::LastFrame && AtTower());}
+    double StairsTime() const {return Now==Phase::LastFrame ? 9.:T;}
     bool LastScene() const {return Now>=Phase::Arrival;}
     bool Interior() const {return Now>=Phase::Office && Now<=Phase::Done;}
     PosadkaChapters::Trust Bond=PosadkaChapters::Trust::Partners;
@@ -127,6 +130,7 @@ struct Take
         case Phase::Select:return DealMade ? 18:19;
         case Phase::Confirm:return DealMade ? 20:21;
         case Phase::Answer:return DealMade ? 22:23;
+        case Phase::Stairs:return 23+Pick;
         case Phase::Office:return 9;
         case Phase::Choice:return 10;
         case Phase::Chime:return 11;
@@ -185,7 +189,7 @@ struct Take
     {
         return Lines[std::fmod(T+.000001,3.)<LimitMs*.001 ? Phrase(int((T+.000001)/3.)):Quiet];
     }
-    double Duration() const {return Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival ? 9.:
+    double Duration() const {return Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs ? 9.:
         Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime || Now==Phase::Confirm ? 3.:6.;}
     bool Ready() const {return Now==Phase::Hold && std::abs(Offset)<=42. && std::abs(Speed)<=48.;}
     double SignalWidth() const {return Tries>=2 ? .4:Phone ? .3:.21;}
@@ -289,6 +293,7 @@ struct Take
             }
             if (T>BeatAt()+Width()) {++Misses;Taps=0;T=0.;return true;}
         }
+        StairsStep=Now==Phase::Stairs ? Step:0.;
         Clock+=Step;T+=Step;
         if (Now==Phase::Land || Now==Phase::Abort)
         {
@@ -312,7 +317,8 @@ struct Take
         case Phase::Grab:Cut(Phase::Leave);break;
         case Phase::Leave:Cut(Phase::Done);break;
         case Phase::Arrival:Cut(Phase::Select);break;
-        case Phase::Answer:Cut(Phase::LastFrame);break;
+        case Phase::Answer:Cut(AtTower() ? Phase::Stairs:Phase::LastFrame);break;
+        case Phase::Stairs:Cut(Phase::LastFrame);break;
         default:T=0.;break;
         }
         return true;

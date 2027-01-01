@@ -75,6 +75,11 @@ int main()
                 assert(V.Clock<110.);
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
+                if (V.Now==P::Stairs)
+                {
+                    assert(V.DealMade && !V.Split && V.Speak().Actor==-1);
+                    assert(C.Boxes.empty());
+                }
                 if (V.Now==P::Select)
                 {
                     if (V.SwitchBack()) {assert(C.Has("Царёв"));V.Pass=false;continue;}

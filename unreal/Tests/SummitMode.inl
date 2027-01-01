@@ -48,7 +48,7 @@ static void SummitRuns(const fs::path& Root)
                 assert(V.Cue()==M.AirCue);
             }
             else assert(!M.AirCue);
-            assert(++Frames<Hz*125);
+            assert(++Frames<Hz*135);
         };
         const auto Preserved=[&]()
         {

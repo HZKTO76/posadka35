@@ -1047,6 +1047,13 @@ int main(int argc,char** argv)
                 assert(M.VoiceTail.End==(Q.Loop() ? 0.:Q.Duration()));
             }
         }
+        for (int I=1;I<=3;++I)
+        {
+            Q={};Q.DealMade=true;Q.Pick=I;Q.Cut(TalkScene::Stairs);
+            M.SummitSound();
+            Verify(PosadkaStairs::Foley::Sound(23+I),M.SummitTrack);
+            assert(M.VoiceTail.End==9.);
+        }
         M.StopSummitSound();assert(!M.SummitTrack.IsValid());
         for (int I=1;I<X::Last;++I)
             assert(Expected.at(X::Lines[I].Key)==93 && Requests.at(X::Lines[I].Key)>0);
