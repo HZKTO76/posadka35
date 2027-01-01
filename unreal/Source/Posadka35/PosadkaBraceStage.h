@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaBraceRun.h"
 #include "PosadkaStepsPose.h"
+#include "PosadkaCrouch.h"
 #include "PosadkaFirstCamera.h"
 
 namespace PosadkaBrace
@@ -187,19 +188,9 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     P.Focus=1.f;P.Turn=F.Glance;P.Shoulders=F.Glance*(Friend ? .15f:.34f);
     P.Pitch=F.Pitch+.49f*Duck;
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
-    if (Duck>0.f)
-    {
-        // При полном срыве подхватываем створку из приседа, затем разгибаем
-        // ноги без отрыва подошв. Сгиб в тазу вместо растяжения рук.
-        for (int I=0;I<25;++I)
-        {
-            Bones[I*12+7]-=.51f*Duck;
-            Bones[I*12+11]-=.341f*Duck;
-        }
-        const PosadkaSteps::Stride::Motion Base{Clock,0,0,0,0,1};
-        Base.Leg(Bones,1.f,true);
-        Base.Leg(Bones,-1.f,true);
-    }
+    // Дополнительный отвод таза до 11,25 мм в середине приседа.
+    // Так колено не задевает опущенную ручку, а хват не меняется.
+    PosadkaCrouch::Lower(Bones,true,Duck,.51f,.341f+.045f*(1.f-Duck));
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.014f+.84f*Duck);
     const float T=float(V.T);
