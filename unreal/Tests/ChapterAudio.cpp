@@ -50,6 +50,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaLandingLines.h"
 #include "PosadkaRotorLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
@@ -220,6 +221,7 @@ struct APosadkaMode
         PosadkaGrace::Take Grace;
         PosadkaRoof::Take Roof;
         PosadkaRocco::Take Rocco;
+        PosadkaLanding::Take Landing;
         PosadkaRotor::Take Rotor;
         PosadkaWharf::Take Wharf;
         PosadkaGift::Take Gift;
@@ -272,9 +274,12 @@ struct APosadkaMode
     void RoccoSound();
     void RoccoCue(int);
     void StopRoccoSound();
+    TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
+    void LandingSound();
     void RotorSound();
     void RotorCue();
+    void StopLandingSound();
     void StopRotorSound();
     TWeakObjectPtr<UAudioComponent> WharfNotice,WharfEcho;
     void WharfSound();
@@ -590,6 +595,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaRocco::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaLanding::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1892,6 +1904,34 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaLanding;
+        using P=X::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Landing;
+        V.Signal=3;V.Cut(P::Entry);
+        const int Starts=Device.Starts;
+        UGameplayStatics::Paused=true;Run.LandingSound();UGameplayStatics::Paused=false;
+        assert(!Run.LandingNotice.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));V.Clock=0.;
+            if (V.Now>=P::Aim) V.Pick=3;
+            Run.LandingSound();
+            assert(Run.LandingNotice.IsValid()==V.HasSound());
+            assert(Run.VoiceTail.End==V.Parts()*X::Seconds);
+            if (!V.HasSound()) continue;
+            assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+            if (V.Waiting())
+            {
+                V.T=V.Clock=X::Take::WashSeconds;
+                Run.LandingSound();
+                assert(!Run.VoiceTail.End && Device.Wave->Queued==X::Foley::Sound(V));
+            }
+        }
+        Run.StopLandingSound();Run.StopLandingSound();
+        assert(Device.Starts==Starts+14 && !Device.Playing && !Run.MasterRequests && !Run.LandingNotice.IsValid());
     }
     {
         namespace X=PosadkaRotor;

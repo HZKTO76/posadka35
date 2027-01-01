@@ -419,6 +419,34 @@ void LineRuns(const fs::path& Root)
             assert(Cold.Decode(Read()) && Cold.OptionsNow().Count()==2+int(B.Choice[87]!=2 || Trial%2 || Pause));
             assert(Cold.Undo() && Cold.Encode()==GateDisk && Cold.Undo() && Cold.Encode()==AtHotel);
             assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
+            // №89. Продолжаем от стоянки без пересоздания режима и проверяем
+            // тот же запас на хвосте реплик перед передачей управления и выбором.
+            using BankPhase=PosadkaLanding::Phase;
+            const auto& Bank=M.Motel.Landing;
+            const auto BeforeBank=Read();
+            Key(K::E);assert(!Bank.Active());
+            Key(K::Tab);assert(M.Auto.DriverSeat.Partner);
+            Key(K::E);assert(Bank.Now==BankPhase::Entry && Bank.WantsFriend());
+            const auto OnBank=[&](BankPhase Next)
+            {
+                const auto Was=Bank.Now;
+                const int Duration=Bank.Parts()*3;
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Bank.Now==Was && M.VoiceTail.Held>0.);
+                for (int J=0;J<Hz/5 && Bank.Now==Was;++J) Key(K::None);
+                assert(Bank.Now==Next && !M.VoiceTail.End);
+            };
+            OnBank(BankPhase::Trail);
+            for (int J=0;J<Hz*9/2;++J) Key(K::One);
+            Wait(Hz);assert(Bank.AtCargo());Key(K::E);OnBank(BankPhase::Signal);
+            Key(K::Tab);
+            assert(!M.Auto.DriverSeat.Partner && M.Story.Lead==Hero::Tsarev && Bank.Now==BankPhase::Distress);
+            OnBank(BankPhase::Choice);
+            const int Way=Bank.Both() ? 3:Friend ? 2:1;
+            Key(Way==3 ? K::Three:Way==2 ? K::Two:K::One);
+            Wait(Hz*3/2);assert(Bank.Window());Key(K::E);OnBank(BankPhase::Review);Key(K::E);
+            assert(B.Page==90 && B.Choice[89]==Way && Cold.Decode(Read()));
+            assert(Cold.Undo() && Cold.Encode()==BeforeBank && Cold.Undo() && Cold.Encode()==GateDisk);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
