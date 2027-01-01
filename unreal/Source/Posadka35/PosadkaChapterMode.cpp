@@ -39,9 +39,10 @@ bool ReadChapters(std::string& Out)
 
 void APosadkaMode::BeginChapters()
 {
-    Chapters.Ring={};
+    if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
+    Chapters.Ring={};Chapters.Reply={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !LotOrder.Load(ChapterDisk,Chapters.Book,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !SpoolOrder.Load(ChapterDisk,Chapters.Book,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -61,7 +62,7 @@ void APosadkaMode::BeginChapters()
     else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 || Chapters.Book.Page==75 || Chapters.Book.Page==76 || Chapters.Book.Page==77 ||
              (Chapters.Book.Page==68 && LeftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Tsarev;
-    else if (Chapters.Book.Page==74 || Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
+    else if ((Chapters.Book.Page==78 && SpoolOrder.Active()) || Chapters.Book.Page==74 || Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
              (Chapters.Book.Page==66 && ScoreOrder.Active()) || (Chapters.Book.Page==67 && MeetOrder.Active()) ||
              (Chapters.Book.Page==69 && AirliftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Utyug;
@@ -102,7 +103,7 @@ void APosadkaMode::SaveChapters()
     const auto ApronSave=ApronOrder.Save(Chapters.Book,HangarSave);
     const auto PierSave=PierOrder.Save(Chapters.Book,BackwaterOrder.Save(Chapters.Book,ApronSave));
     const auto DeskSave=SilenceOrder.Save(Chapters.Book,PierSave);
-    const auto State=LotOrder.Save(Chapters.Book,DeskSave);
+    const auto State=SpoolOrder.Save(Chapters.Book,LotOrder.Save(Chapters.Book,DeskSave));
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -142,8 +143,13 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
-    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=77)))
+    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=78)))
         Dt=VoiceTail.Step(Motel.T,Dt);
+    if (Motel.Spool.Active() || (Page==78 && !Chapters.Open))
+    {
+        if (TickSpool(Dt)) return true;
+        if (SpoolOrder.Active()) return false;
+    }
     if (Motel.Lot.Active() || (Page==77 && !Chapters.Open))
     {
         if (TickLot(Dt)) return true;
@@ -494,11 +500,13 @@ bool APosadkaMode::TickChapters(float Dt)
         else StopWallSound();
         Chapters.Tape=-1.;
     };
+    const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     if (Safe && Press(EKeys::Tab))
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
+        if (PipeTail || Chapters.Reply.Active()) {StopSpoolSound();Chapters.Reply={};}
         Chapters.Elapsed=-1.;
         Chapters.Ring={};
         return false;
@@ -541,14 +549,31 @@ bool APosadkaMode::TickChapters(float Dt)
         return true;
     }
     const bool WasCabaret=Before==30 && Chapters.Open;
-    // На странице Ромы прослушивание и решение не должны попасть на один кадр.
+    // Сравнение у Ромы и ответ в прокуратуре не должны принимать две команды за кадр.
     // При спорном вводе часы уже запущенной записи продолжают идти.
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
-    const bool MixedHall=HallTape && Chapters.Open && Safe &&
+    const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
+    const bool MixedHall=(HallTape || AtWall) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
+    auto& Reply=Chapters.Reply;
+    const bool Matched=AtWall && Reply.Matched();
     const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
+    if (AtWall && Chapters.Open && !Changed && ChapterRole())
+    {
+        const int Cue=Reply.Step(Dt,!MixedHall && Press(EKeys::E));
+        if (Cue) SpoolKnockSound(Cue);
+    }
+    else if (Reply.Active())
+    {
+        if (Matched && Changed && Chapters.Book.Page==92 && Chapters.Book.First(91))
+            Chapters.Book.Answered=true;
+        else StopSpoolSound();
+        Reply={};
+    }
+    // Дать последнему удару и отражению затихнуть на следующей странице.
+    if (PipeTail && (Changed || !Chapters.Open)) StopSpoolSound();
     if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
     // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
@@ -588,6 +613,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==78 || Chapters.Book.Page==78) {SpoolOrder={};bSpoolMissing=false;StopSpoolSound();}
         if (Before==77 || Chapters.Book.Page==77) {LotOrder={};bLotMissing=false;StopLotSound();}
         if (Before==76 || Chapters.Book.Page==76) {SilenceOrder={};bSilenceMissing=false;StopSilenceSound();}
         if (Before==75 || Chapters.Book.Page==75) {PierOrder={};bPierMissing=false;StopPierSound();}
@@ -641,7 +667,7 @@ bool APosadkaMode::TickChapters(float Dt)
         if (Before==4 || Before==3) Freight={};
         if (Chapters.Book.Page==Before+1)
         {
-            if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91)))
+            if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91) && !Chapters.Book.Answered))
                 ChapterReply(false);
             if (Before==68 && Pick!=2) ChapterReply(Chapters.Book.Extra(68));
         }

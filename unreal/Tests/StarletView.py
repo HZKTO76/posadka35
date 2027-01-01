@@ -37,6 +37,7 @@ def frame(args, t, output, cache=None):
     brace = getattr(args, "brace", None)
     courtesy = getattr(args, "courtesy", None)
     busstop = getattr(args, "busstop", None)
+    spool = getattr(args, "spool", None)
     lot = getattr(args, "lot", None)
     silence = getattr(args, "silence", None)
     pier = getattr(args, "pier", None)
@@ -83,6 +84,9 @@ def frame(args, t, output, cache=None):
         if busstop:
             return subprocess.check_output([out/'BusStopExport', args.data, args.utug, out,
                                             str(busstop), str(s)], text=True)
+        if spool:
+            return subprocess.check_output([out/'SpoolExport', args.data, args.utug, out,
+                                            str(spool), str(s)], text=True)
         if lot:
             return subprocess.check_output([out/'LotExport', args.data, args.utug, out,
                                             str(lot), str(s)], text=True)
@@ -192,7 +196,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not eight and not brace and not courtesy and not busstop and not lot and not silence and not pier and not backwater and not apron and not cargo and not relay and not midnight and not airlift and not left and not meet and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not eight and not brace and not courtesy and not busstop and not spool and not lot and not silence and not pier and not backwater and not apron and not cargo and not relay and not midnight and not airlift and not left and not meet and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -209,6 +213,8 @@ def frame(args, t, output, cache=None):
         names = [f"courtesy{i}" for i in range(int((out/"parts55.txt").read_text()))]
     if busstop:
         names = [f"busstop{i}" for i in range(int((out/"parts54.txt").read_text()))]
+    elif spool:
+        names = [f"spool{spool}_{i}" for i in range(int((out/"parts78.txt").read_text()))]
     elif lot:
         names = [f"lot{lot}_{i}" for i in range(int((out/"parts77.txt").read_text()))]
 
@@ -320,7 +326,7 @@ def frame(args, t, output, cache=None):
     for obj, (show, px, py, pz, yaw, pitch) in zip(objects, transforms):
         obj.location = point((px, py, pz))
         obj.rotation_euler = (0., -math.radians(pitch), -math.radians(yaw))
-        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score or left or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift else 1]
+        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score or left or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift else 1]
                                        and not (meet and obj in objects[-18:]))
 
     def model(name, folder, base, yaw):
@@ -360,7 +366,7 @@ def frame(args, t, output, cache=None):
             cache[i] = bpy.data.lights.new(f'practical-{i}', 'POINT')
             op(cache[i].name, cache[i]).location = point(xyz)
         lamp = cache[i]
-        if duet or suite or tour or solo or cinema or heir or score or meet or left or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift:
+        if duet or suite or tour or solo or cinema or heir or score or meet or left or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift:
             scene.objects[lamp.name].location = point(xyz)
         lamp.energy, lamp.color, lamp.shadow_soft_size = flux/9., color, .07
 
@@ -380,6 +386,7 @@ if __name__ == '__main__':
     mode.add_argument('--brace', type=int, choices=range(1, 5))
     mode.add_argument('--courtesy', type=int, choices=range(1, 5))
     mode.add_argument('--busstop', type=int, choices=range(1, 6))
+    mode.add_argument('--spool', type=int, choices=range(1, 7))
     mode.add_argument('--lot', type=int, choices=(1, 2, 3, 4))
     mode.add_argument('--silence', type=int, choices=(1, 2, 3, 4))
     mode.add_argument('--pier', type=int, choices=(1, 2, 3, 4))
@@ -432,13 +439,13 @@ if __name__ == '__main__':
         cli.error('Момент помощи в №39 доступен для отдельных кадров')
     if a.slip and (not a.steps or a.sequence or max(a.times) > 9.):
         cli.error('--slip requires --steps and --times up to 9 s')
-    if a.bare and (not (a.lot or a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.checkout) or a.sequence):
-        cli.error('--bare requires --checkout or --cinema or --heir or --score or --meet or --left or --airlift or --lot or --silence or --pier or --backwater or --apron or --cargo or --relay or --midnight and explicit times')
+    if a.bare and (not (a.spool or a.lot or a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.checkout) or a.sequence):
+        cli.error('--bare requires --checkout or --cinema or --heir or --score or --meet or --left or --airlift or --spool or --lot or --silence or --pier or --backwater or --apron or --cargo or --relay or --midnight and explicit times')
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 180 if a.apron else 156 if a.lot else 152 if a.silence else 140 if a.pier else 168 if a.backwater else 188 if a.cargo or a.relay else 208 if a.midnight else 152 if a.airlift else 144 if a.left else 168 if a.meet else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 258 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
-            t = i/(4 if a.lot or a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.solo or a.tour or a.suite else 6 if a.eight or a.brace or a.courtesy or a.busstop or a.fund or a.advance or a.studio or a.window or a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
+        for i in range(*(a.span or (0, 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 180 if a.apron else 148 if a.spool else 156 if a.lot else 152 if a.silence else 140 if a.pier else 168 if a.backwater else 188 if a.cargo or a.relay else 208 if a.midnight else 152 if a.airlift else 144 if a.left else 168 if a.meet else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 258 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+            t = i/(4 if a.spool or a.lot or a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.solo or a.tour or a.suite else 6 if a.eight or a.brace or a.courtesy or a.busstop or a.fund or a.advance or a.studio or a.window or a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:
         for time in a.times:
