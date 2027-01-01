@@ -25,6 +25,7 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths Crou
     esac
     echo "$test OK"
 done
+python3 -B Tests/PivotCompare.py Docs/Handoff/Pivot/Before.csv "$out/PivotPaths.csv" > "$out/PivotCompare.csv"
 if [[ ${4:-} == --core ]]; then exit 0; fi
 bash Tests/Follow.sh "$out/follow" "$data" "$utug"
 bash Tests/ReunionAdapter/run.sh "$out/reunion"
