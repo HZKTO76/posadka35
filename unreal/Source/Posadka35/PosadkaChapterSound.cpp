@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaLotLines.h"
 #include "PosadkaSilenceLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
@@ -355,6 +356,36 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::LotSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Lot;
+    const auto Track=PosadkaLot::Dialogue::Play(V);
+    if (Track.empty()) {StopLotSound();return;}
+    // Вибрация прерывается по кнопке. Только речь требует паузы на стыке.
+    PlayChapterSignal(this,LotNotice,Track,0.,true,V.Parts()>0 && V.Now!=PosadkaLot::Phase::Buzz);
+    LotGain(1.f);
+}
+
+void APosadkaMode::LotCompareSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,LotNotice,PosadkaLot::Dialogue::Compare(),0.,true);
+    LotGain(1.f);
+}
+
+void APosadkaMode::LotGain(float Gain)
+{
+    if (LotNotice.IsValid()) LotNotice->SetVolumeMultiplier(Gain);
+}
+
+void APosadkaMode::StopLotSound()
+{
+    VoiceTail={};
+    if (LotNotice.IsValid()) LotNotice->Stop();
+    LotNotice=nullptr;
 }
 
 void APosadkaMode::SilenceSound()

@@ -50,6 +50,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool LotTape=false; // №77. Утюг успел записать признание Вики, пока Царёв ждал.
     bool KeyEcho=false; // №76. Царёв сам поставил метку на третьем стуке.
     bool LastCall=false; // №73. Царёв услышал просьбу Бпанчика для отца.
     int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
@@ -358,7 +359,8 @@ struct Reading
             First(45) && OpenBox() ? "Открыть проходной бокс Мамы своим ключом":
             Extra(45) && OpenBox() ? "Дать дежурному БПАН два коротких у бокса":
             FatherRow() ? "Постучать ключами у гаража отца Бпанчика":nullptr};
-        case 82: return {"Оставить Рому на связи","Отключиться"};
+        case 82: return {"Оставить Рому на связи","Отключиться",
+            LotTape ? "Передать Роме запись из «Севера» для сверки":nullptr};
         case 84: return {"Попросить признание под запись","Отпустить Батю"};
         case 86: return {"Доверить ключи Роме","Оставить ключи при себе"};
         case 87: return {"Остаться с Рокко","Спешить к Царёву"};
@@ -749,7 +751,9 @@ struct Reading
             Extra(81) ? "Царёв открыл бокс. Подъёмник опущен, Утюг провёл Читырку до второй калитки.":
             First(81) ? "На объездной напарник подменил водителя.":
             First(53) ? "Приподнятая Читырка прошла двор над буграми.":"Свежая царапина на пороге. Царёв записал этот скрежет.";
-        case 83: return Extra(65) && First(82) ?
+        case 83: return Extra(82) ?
+            "Рома совместил две дорожки. Вика на обеих роняет ключ. За дверью крутят старую запись. Утюг успел оттащить друга.":
+            Extra(65) && First(82) ?
             "Рома сверил паузы. За дверью повторяется один и тот же вдох. Это запись.":
             First(82) ? "Рома услышал на линии голос за дверью.":"Связь с Ромой оборвалась ещё в машине.";
         case 85: return First(84) ? "Утюг сохранил голос Бати вместе с договорённостью.":"Батя ушёл. Доказать сговор теперь труднее.";
@@ -774,6 +778,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=77) LotTape=false;
         if (Page<=76) KeyEcho=false;
         if (Page<=73) LastCall=false;
         if (Page<=72) TowStrap=0;
@@ -844,7 +849,7 @@ struct Reading
                 I==71 && RadioMark ? 'p'-1:
                 I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:'0';
-            S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
+            S+=I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -917,8 +922,10 @@ struct Reading
             const bool Last=R.Page==73 && (Ch=='v' || Ch=='w');
             // x/y/z — те же решения №76 с отмеченным стуком. 1/2/3 читаются по-прежнему.
             const bool Echo=R.Page==76 && Ch>='x' && Ch<='z';
-            const int Pick=Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Tape=R.Page==77 && Ch=='k';
+            const int Pick=Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Tape) R.LotTape=true;
             if (Echo) R.KeyEcho=true;
             if (Last) R.LastCall=true;
             if (Tuned) R.RadioMark=true;
