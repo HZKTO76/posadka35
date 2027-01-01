@@ -53,6 +53,7 @@ struct Reading
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
     bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
     bool CanReply() const {return RailMark && Extra(79);}
+    bool ExitOrder=false,LetterIntact=false; // №80. Снимок перекрытия и конверт Антона.
     bool SteadyLift=false; // №79. Перфорацию билета не порвали.
     bool RailMark=false; // №78. Утюг различил два удара по трубе в промежутке между составами.
     bool LotTape=false; // №77. Утюг успел записать признание Вики, пока Царёв ждал.
@@ -364,7 +365,8 @@ struct Reading
             RailMark ? "Вызвать врача с дороги и остаться с Антоном":nullptr};
         case 80: return {"Передать диск другу","Забрать самому",
             SteadyLift ? "По корешку пройти вдвоём в аппаратную и снять показ":nullptr};
-        case 81: return {"Выбрать открытую дорогу","Свернуть во дворы",
+        case 81: return {ExitOrder ? "Проскочить по объездной до закрытия поста 3":"Выбрать открытую дорогу",
+            LetterIntact ? "Довериться записке Антона и пройти дворы вместе":"Свернуть во дворы",
             First(45) && OpenBox() ? "Открыть проходной бокс Мамы своим ключом":
             Extra(45) && OpenBox() ? "Дать дежурному БПАН два коротких у бокса":
             FatherRow() ? "Постучать ключами у гаража отца Бпанчика":nullptr};
@@ -750,6 +752,10 @@ struct Reading
             "Врач успел снять боль. Антон отбил два удара на ладони Утюга и затих. Царёв разжал его пальцы. Билет на премьеру. Второе место.":
             First(79) ? "Врач вернул билет. «Всё просил второе место другу занять».":"Утюг держал Антона за руку. Царёв дочитал куплет до последней строчки.";
         case 81:
+            if (ExitOrder) return Extra(80) ?
+                "Приказ о выезде поста 3 снят в аппаратной. Нас объявили в розыск ещё по дороге. Утюг знает, сколько ехать патрулю.":
+                First(80) ? "Диск в футляре. На снимке время выезда поста 3. До закрытия объездной есть минута.":
+                "Диск под курткой. На снимке время выезда поста 3. Царёв сверяет часы.";
             if (Extra(80)) return "Утюг забрал диск, Царёв снял сводку с экрана. На часах в кадре розыск начался до их прихода.";
             if (FatherRow()) return First(80) ?
                 "Диск у Утюга. На воротах старый брелок с номером 35. Царёв узнаёт ключи Бпанчика.":
@@ -758,6 +764,10 @@ struct Reading
                 "Диск у Царёва под курткой. Утюг смотрит на тёмные окна бокса. «Через Маму не выйдет».";
             return First(80) ? "Утюг спрятал диск в футляр от микрофона.":"Диск у Царёва под курткой.";
         case 82:
+            if (First(81) && ExitOrder) return "Успели. На заднем стекле мелькнул синий свет. Шлагбаум опустили за Читыркой.";
+            if (Choice[81]==2 && LetterIntact) return First(53) ?
+                "Едут вместе, как просил Антон. Утюг показал рукой самый низкий бугор. Читырка прошла свободно.":
+                "Утюг вышел и провёл Царёва вдоль бордюра. На пороге ни царапины. Уходят вместе, как просил Антон.";
             if (Extra(81) && FatherRow()) return "Царёв выдержал паузу и стукнул в третий раз. Отец Бпанчика открыл задние ворота. «Он тоже всегда ждал».";
             return Extra(81) && Extra(45) ? "Царёв стукнул дважды. Дежурный открыл обе створки. Читырка выскочила в соседний двор.":
             Extra(81) ? "Царёв открыл бокс. Подъёмник опущен, Утюг провёл Читырку до второй калитки.":
@@ -793,6 +803,7 @@ struct Reading
         if (!Page) return false;
         Choice[--Page]=0;
         if (Page<=91) Answered=false;
+        if (Page<=80) ExitOrder=LetterIntact=false;
         if (Page<=79) SteadyLift=false;
         if (Page<=78) RailMark=false;
         if (Page<=77) LotTape=false;
@@ -866,7 +877,8 @@ struct Reading
                 I==71 && RadioMark ? 'p'-1:
                 I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
-                I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:'0';
+                I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
+                I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
             S+=I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -943,9 +955,12 @@ struct Reading
             const bool Tape=R.Page==77 && Ch=='k';
             const bool Rail=R.Page==78 && Ch>='a' && Ch<='c';
             const bool Steady=R.Page==79 && Ch>='d' && Ch<='f';
+            // g–i конверт, j–l фото, m–o обе улики. Внутри тройки обычный номер выбора.
+            const bool Print=R.Page==80 && Ch>='g' && Ch<='o';
             const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
-            const int Pick=Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Print) {R.ExitOrder=Ch>='j';R.LetterIntact=Ch<'j' || Ch>='m';}
             if (Steady) R.SteadyLift=true;
             if (Reply) R.Answered=true;
             if (Rail) R.RailMark=true;

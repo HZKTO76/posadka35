@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
 #include "PosadkaLotLines.h"
@@ -358,6 +359,31 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::ReelSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Reel;
+    const auto Track=PosadkaReel::Dialogue::Play(V);
+    if (Track.empty()) {StopReelSound();return;}
+    PlayChapterSignal(this,ReelNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Снимок по нажатию не перезапускает проектор и не сдвигает окно сводки.
+void APosadkaMode::ReelClick()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,ReelSnap,PosadkaReel::Foley::Click(),0.,true);
+}
+
+void APosadkaMode::StopReelSound()
+{
+    VoiceTail={};
+    if (ReelNotice.IsValid()) ReelNotice->Stop();
+    if (ReelSnap.IsValid()) ReelSnap->Stop();
+    ReelNotice=nullptr;
+    ReelSnap=nullptr;
 }
 
 void APosadkaMode::HaltSound()
