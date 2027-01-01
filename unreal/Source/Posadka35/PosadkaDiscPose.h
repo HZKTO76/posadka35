@@ -34,7 +34,9 @@ inline float Flinch(const Take& V,bool Friend)
 }
 inline float Signal(const Take& V)
 {
-    return V.Now==Phase::Chime ? Beat(Time(V),1.39f,1.65f,1.72f,2.16f):0.f;
+    // Утюг поднимает руку, но даёт знак только по принятому вводу.
+    if (V.Now!=Phase::Chime || !V.Signal) return 0.f;
+    return Beat(float(V.T-V.SignalAt),0.f,.23f,.32f,.69f);
 }
 
 // Возврат к нейтральному взгляду в конце реплики и боя часов позволяет
@@ -172,7 +174,7 @@ inline float Pose(const PosadkaSummit::Take& V,bool Friend,const PosadkaGait::Li
     if (Friend)
     {
         const float Cue=Signal(V);
-        const float Hand=V.Now==Phase::Chime ? Beat(T,.075f,1.21f,1.83f,2.98f):
+        const float Hand=V.Now==Phase::Chime ? Beat(T,.075f,1.21f,2.27f,2.98f):
             V.Now==Phase::Grab && V.Distract ? Beat(T,.03f,1.17f,1.73f,2.98f):
             V.Now==Phase::Office ? .7f*Talk:0.f;
         Gesture(Bones,-1.f,{-.258f,1.357f-.098f*Cue,.231f+.038f*Cue},

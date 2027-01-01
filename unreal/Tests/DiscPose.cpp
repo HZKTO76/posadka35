@@ -133,7 +133,8 @@ struct Review
             if (V.Now==Phase::Chime && Friend && Side<0.f)
             {
                 if (V.T>=1.27 && V.T<1.36) High=P.Z;
-                if (V.T>=1.65 && V.T<1.72) Signal.Add(High-P.Z);
+                if (!V.Signal) assert(X::Motion::Signal(V)==0.f);
+                if (V.Signal && V.T-V.SignalAt>=.23 && V.T-V.SignalAt<.31) Signal.Add(High-P.Z);
             }
         }
 

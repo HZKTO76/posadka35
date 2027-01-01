@@ -57,6 +57,7 @@ struct Take
     int Attempts=0,Misses=0,Taps=0;
     bool DealMade=false,Known=false,Protocol=false,Answered=false,Pass=false,CodeUsed=false,Blocked=false;
     bool Phone=false,Distract=false,Signal=false,Pressed=false;
+    double SignalAt=0.;
     int Tries=0;
     bool Interior() const {return Now>=Phase::Office;}
     bool CanDistract() const {return Phone || Protocol || Tries>=2;}
@@ -173,14 +174,14 @@ struct Take
         const double Step=std::min(.1,Dt);
         if (Now==Phase::Choice && (Axis<0 || (Axis>0 && CanDistract())))
         {
-            Distract=Axis>0;Signal=false;Pressed=false;
+            Distract=Axis>0;Signal=false;Pressed=false;SignalAt=0.;
             Cut(Distract ? Phase::Grab:Phase::Chime);
             return true;
         }
         if (Now==Phase::Chime && Hit && !Signal)
         {
             // Первое нажатие решает попытку. Пауза и хвост боя доигрываются.
-            if (!Pressed) Signal=OnSignal();
+            if (!Pressed && OnSignal()) {Signal=true;SignalAt=T;}
             Pressed=true;
         }
         if (Now==Phase::Hold)

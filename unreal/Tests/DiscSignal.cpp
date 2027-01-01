@@ -40,6 +40,7 @@ int main()
             }
             assert(V.Now==(Ok ? P::Grab:P::Choice));
             assert(V.Signal==Ok && V.Tries==Prior+int(!Ok) && V.WantsFriend());
+            assert(std::abs(V.SignalAt-(Ok ? Tap*Dt:0.))<1.e-6);
             if (Ok)
             {
                 if (!Count) First=Tap;
