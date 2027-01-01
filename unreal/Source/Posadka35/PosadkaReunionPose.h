@@ -58,7 +58,27 @@ struct Axes
         const float C=std::clamp((Start.X.Dot(X)+Start.Y.Dot(Y)+Start.Z.Dot(Z)-1.f)*.5f,-1.f,1.f);
         const float A=W*std::atan2(.5f*std::sqrt(Axis.Size2()),C);
         const float S=std::sin(A),K=std::cos(A);
-        const Vec U=Axis.Unit();
+        Vec U=Axis.Unit();
+        if (C<-.999f)
+        {
+            // При полуобороте сумма векторных произведений (2 sin A) обнуляется.
+            // Убираем из R кососимметричную часть и C*I. Остаток (1-C) uuᵀ
+            // проецирует каждую исходную ось на ось поворота. Берём самую длинную
+            // проекцию, знак для кратчайшей дуги подсказывает sin A.
+            const auto Project=[&](Vec From,Vec To)
+            {
+                return To+From*(-C)+Cross(Axis,From)*(-.5f);
+            };
+            Vec Pole=Project(Start.X,X);
+            for (Vec P:{Project(Start.Y,Y),Project(Start.Z,Z)})
+                if (P.Size2()>Pole.Size2()) Pole=P;
+            U=Pole.Unit();
+            // При точном полуобороте обе дуги равны. Выбираем знак по мировой
+            // оси, чтобы шум округления на подвижной исходной позе не менял дугу.
+            const float Direction=U.Dot(Axis);
+            const float Component=std::abs(U.X)>.5f ? U.X:std::abs(U.Y)>.5f ? U.Y:U.Z;
+            if ((std::abs(Direction)<1.e-6f ? Component:Direction)<0.f) U=U*(-1.f);
+        }
         const auto Rotate=[&](Vec V){return V*K+Cross(U,V)*S+U*((1.f-K)*U.Dot(V));};
         return {Rotate(Start.X),Rotate(Start.Y),Rotate(Start.Z)};
     }
