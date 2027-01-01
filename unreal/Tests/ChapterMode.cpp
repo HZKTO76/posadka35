@@ -3,6 +3,7 @@
 #include "ChapterFileMock.h"
 #include <cstdlib>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include "PosadkaChapters.h"
 #include "PosadkaPlayout.h"
@@ -23,6 +24,7 @@
 #include "PosadkaBankYard.h"
 #include "PosadkaEscape.h"
 #include "PosadkaLineRun.h"
+#include "PosadkaRoccoRoad.h"
 #include "PosadkaGraceRoad.h"
 #include "PosadkaWharfRoad.h"
 #include "PosadkaPursuit.h"
@@ -133,6 +135,7 @@ struct APosadkaMode
     PosadkaCargo::Order CargoOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaRocco::Order RoccoOrder;
     PosadkaRoof::Order RoofOrder;
     PosadkaGrace::Order GraceOrder;
     PosadkaPrice::Order PriceOrder;
@@ -153,6 +156,7 @@ struct APosadkaMode
     bool bCargoMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bRoccoMissing=false;
     bool bRoofMissing=false;
     bool bGraceMissing=false;
     bool bPriceMissing=false;
@@ -173,6 +177,7 @@ struct APosadkaMode
     bool TickCargo(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickRocco(float Dt);
     bool TickRoof(float Dt);
     bool TickGrace(float Dt);
     bool TickPrice(float Dt);
@@ -193,6 +198,7 @@ struct APosadkaMode
     std::vector<PosadkaCargo::Phase> CargoCues;
     std::vector<PosadkaBackwater::Phase> BackwaterCues;
     std::vector<PosadkaPier::Phase> PierCues;
+    std::vector<PosadkaRocco::Phase> RoccoCues;
     std::vector<PosadkaRoof::Phase> RoofCues;
     std::vector<PosadkaGrace::Phase> GraceCues;
     std::vector<PosadkaPrice::Phase> PriceCues;
@@ -223,6 +229,8 @@ struct APosadkaMode
     void PierSound(){PierCues.push_back(Motel.Pier.Now);}
     bool LotListening=false;
     void LotCompareSound(){LotListening=true;}
+    int RoccoCalls=0;
+    void RoccoCue(int N){assert(N==1 || N==2);++RoccoCalls;}
     int RoofClicks=0;
     int GraceClicks=0;
     int PriceClicks=0;
@@ -235,6 +243,7 @@ struct APosadkaMode
     void WharfClick(){++WharfClicks;}
     void GiftClick(){++GiftClicks;}
     void ReelClick(){++ReelClicks;}
+    void RoccoSound(){RoccoCues.push_back(Motel.Rocco.Now);}
     void RoofSound(){RoofCues.push_back(Motel.Roof.Now);}
     void GraceSound(){GraceCues.push_back(Motel.Grace.Now);}
     void PriceSound(){PriceCues.push_back(Motel.Price.Now);}
@@ -262,6 +271,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
+    void StopRoccoSound(){VoiceTail={};RoccoCues.clear();}
     void StopRoofSound(){VoiceTail={};RoofCues.clear();}
     void StopGraceSound(){VoiceTail={};GraceCues.clear();}
     void StopPriceSound(){VoiceTail={};PriceCues.clear();}
@@ -524,7 +534,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==86) StopRoofSound();if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==87) StopRoccoSound();if (Motel.Number==86) StopRoofSound();if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -1065,12 +1075,14 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "SpoolReply.inl"
 #include "HaltReview.h"
 #include "HaltMode.inl"
+#include "RoccoReview.h"
 #include "RoofReview.h"
 #include "GraceReview.h"
 #include "PriceReview.h"
 #include "WharfReview.h"
 #include "GiftReview.h"
 #include "ReelReview.h"
+#include "RoccoMode.inl"
 #include "RoofMode.inl"
 #include "GraceMode.inl"
 #include "PriceMode.inl"
@@ -1193,6 +1205,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--rocco") {RoccoRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--roof") {RoofRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--grace") {GraceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--price") {PriceRuns(argv[1]);return 0;}
@@ -1280,6 +1293,7 @@ int main(int argc,char** argv)
     SpoolRuns(Root);
     SpoolReplyRuns(Root);
     LineRuns(Root);
+    RoccoRuns(Root);
     RoofRuns(Root);
     GraceRuns(Root);
     PriceRuns(Root);

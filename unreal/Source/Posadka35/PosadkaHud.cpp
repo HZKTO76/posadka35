@@ -19,6 +19,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaWharfRoad.h"
 #include "PosadkaGraceRoad.h"
+#include "PosadkaRoccoRoad.h"
 #include "PosadkaTwoKeys.h"
 #include "PosadkaPhoneClose.h"
 #include "PosadkaFinale.h"
@@ -348,6 +349,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->Motel.Pool.Active()) FundDirection(*Mode,0,W,H);
         else if (Mode->Motel.Backwater.Active()) BackwaterDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pier.Active()) PierDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Rocco.Active()) RoccoDirection(*Mode,0,W,H);
         else if (Mode->Motel.Roof.Active()) RoofDirection(*Mode,0,W,H);
         else if (Mode->Motel.Grace.Active()) GraceDirection(*Mode,0,W,H);
         else if (Mode->Motel.Price.Active()) PriceDirection(*Mode,0,W,H);
@@ -541,6 +543,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==75) PierDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==81) LineDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==87) RoccoDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==86) RoofDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==85) GraceDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==84) PriceDirection(*Mode,Top,W,H);
@@ -636,6 +639,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->bChapters && Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==75) PierDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==81) LineDirection(*Mode,104.f);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==87) RoccoDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==86) RoofDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==85) GraceDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==84) PriceDirection(*Mode,104.f,W,H);
@@ -852,7 +856,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=86) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=87) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -958,7 +962,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
             const auto P=PosadkaWharf::Venue;
             if (!Mode.Chapters.Open) Stop({P.X,P.Y,0.},TEXT("Кабинет Гоши"),false);
         }
-        else if (N==50 || N==51 || N==52 || N==53 || N==60 || N==61 || N==62 || N==63 || N==64 || N==65 || N==66 || N==67 || N==68 || N==69 || N==70 || N==71 || N==72 || N==73 || N==74 || N==75 || N==76 || N==77 || N==78 || N==79 || N==80 || N==83 || N==85)
+        else if (N==50 || N==51 || N==52 || N==53 || N==60 || N==61 || N==62 || N==63 || N==64 || N==65 || N==66 || N==67 || N==68 || N==69 || N==70 || N==71 || N==72 || N==73 || N==74 || N==75 || N==76 || N==77 || N==78 || N==79 || N==80 || N==83 || N==85 || N==87)
         {
             const auto DrawWay=[&](const auto& Way,const auto& P,const FString& Title)
             {
@@ -969,7 +973,11 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
                 }
                 Stop({P.X,P.Y,0.},Title,false);
             };
-            if (N==85)
+            if (N==87)
+            {
+                if (!Mode.Chapters.Open) DrawWay(PosadkaRocco::Route,PosadkaRocco::Venue,TEXT("Показ у стадиона"));
+            }
+            else if (N==85)
             {
                 if (!Mode.Chapters.Open) DrawWay(PosadkaGrace::Route,PosadkaGrace::Venue,TEXT("Башня у «Севера»"));
             }

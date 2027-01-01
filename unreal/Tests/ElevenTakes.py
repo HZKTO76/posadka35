@@ -28,6 +28,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Price/lines84.json --speaker Batya
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Grace/lines85.json --speaker Gosha
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Roof/lines86.json --speaker LugMug
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Rocco/lines87.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug

@@ -259,6 +259,7 @@ public:
     PosadkaMeet::Order MeetOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaRocco::Order RoccoOrder;
     PosadkaRoof::Order RoofOrder;
     PosadkaGrace::Order GraceOrder;
     PosadkaPrice::Order PriceOrder;
@@ -284,6 +285,7 @@ public:
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bRoccoMissing=false;
     bool bRoofMissing=false;
     bool bGraceMissing=false;
     bool bPriceMissing=false;
@@ -319,6 +321,7 @@ public:
     bool TickMeet(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickRocco(float Dt);
     bool TickRoof(float Dt);
     bool TickGrace(float Dt);
     bool TickPrice(float Dt);
@@ -344,12 +347,14 @@ public:
     void MeetSound();
     void BackwaterSound();
     void PierSound();
+    void RoccoSound();
     void RoofSound();
     void GraceSound();
     void PriceSound();
     void WharfSound();
     void GiftSound();
     void ReelSound();
+    void RoccoCue(int N);
     void RoofClick();
     void GraceClick();
     void PriceClick();
@@ -378,6 +383,7 @@ public:
     void StopMeetSound();
     void StopBackwaterSound();
     void StopPierSound();
+    void StopRoccoSound();
     void StopRoofSound();
     void StopGraceSound();
     void StopPriceSound();
@@ -407,6 +413,7 @@ public:
     TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterNotice;
     TWeakObjectPtr<UAudioComponent> PierNotice;
+    TWeakObjectPtr<UAudioComponent> RoccoNotice,RoccoEcho;
     TWeakObjectPtr<UAudioComponent> RoofNotice,RoofEcho;
     TWeakObjectPtr<UAudioComponent> GraceNotice,GraceEcho;
     TWeakObjectPtr<UAudioComponent> PriceNotice,PriceEcho;

@@ -37,6 +37,7 @@
 #include "PosadkaLineLines.h"
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
+#include "PosadkaRoccoLines.h"
 #include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
@@ -464,6 +465,39 @@ void APosadkaMode::StopRoofSound()
     if (RoofEcho.IsValid()) RoofEcho->Stop();
     RoofNotice=nullptr;
     RoofEcho=nullptr;
+}
+
+void APosadkaMode::RoccoSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Rocco;
+    const auto Track=PosadkaRocco::Dialogue::Play(V);
+    if (Track.empty()) {StopRoccoSound();return;}
+    if (RoccoEcho.IsValid()) RoccoEcho->Stop();
+    RoccoEcho=nullptr;
+    PlayChapterSignal(this,RoccoNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Выстрелы салюта не прерываются, даже если Утюг уже свистнул дважды.
+void APosadkaMode::RoccoCue(int N)
+{
+    const auto& V=Motel.Rocco;
+    if (V.Now!=PosadkaRocco::Phase::Listen || (N==1 ? V.Hit:V.Second)<0. ||
+        GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Effect=PosadkaRocco::Foley::Response(V.Pick,N);
+    if (Effect.empty()) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,RoccoEcho,Effect,0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopRoccoSound()
+{
+    VoiceTail={};
+    if (RoccoNotice.IsValid()) RoccoNotice->Stop();
+    if (RoccoEcho.IsValid()) RoccoEcho->Stop();
+    RoccoNotice=nullptr;
+    RoccoEcho=nullptr;
 }
 
 void APosadkaMode::PriceSound()
