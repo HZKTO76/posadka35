@@ -198,6 +198,7 @@ void GraceRuns(const fs::path& Root)
         }
     }
     // Проверка самого длинного старого журнала со всеми префиксами.
+    int FullRuns=0;
     for (int Signal:{0,1,2,3}) for (char Family:std::string("CA")) for (int Pick:{1,2})
     for (bool Heard:{false,true}) for (bool Tape:{false,true})
     {
@@ -216,7 +217,53 @@ void GraceRuns(const fs::path& Root)
         assert(Restored.Chapters.Book.Encode()==Base);
         X::Take Resume;Resume.Begin(Restored.Chapters.Book,Restored.GraceOrder);
         assert(Resume.Signal==Signal && Resume.Now==(Heard ? P::After:P::Source) && Resume.Matched==Tape);
+        if (!Heard) continue;
+        const auto Full=Read();
+        // Финальное E в №85 снимает префикс. Дальше читаем каждый файл с диска,
+        // включая случай, когда в №86 предупреждаем Рому, а в №89 зовём катер.
+        for (int Hz:{30,60,120}) for (int Key=1;Key<=2+int(Tape);++Key)
+        {
+            Store(Full);
+            APosadkaMode Start;Start.BeginChapters();
+            Start.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
+            Start.Story.Lead=Hero::Tsarev;
+            const auto Press=[&](K Button)
+            {
+                Start.User.Key=Button;
+                assert(Start.TickChapters(1.f/Hz));
+                Start.User.Key=K::None;
+            };
+            Press(K::E);assert(Start.Motel.Grace.Now==P::After);
+            for (int I=0;I<18*Hz;++I) Press(K::None);
+            assert(Start.Motel.Grace.Ready());
+            Press(K::E);
+            assert(Start.ChapterWarning.IsEmpty() && !Start.GraceOrder.Active());
+            assert(Read().size()==120 && Start.Chapters.Book.Page==86);
+            for (int Page=86;Page<=94;++Page)
+            {
+                APosadkaMode Next;Next.BeginChapters();
+                auto& R=Next.Chapters.Book;
+                assert(Next.ChapterWarning.IsEmpty() && R.Page==Page && R.GraceTape==Tape);
+                assert(R.PortWitness==(Signal>=2) && R.Choice[85]==Pick);
+                assert(R.Encode()==Read() && Read().size()==std::size_t(34+Page));
+                if (Page==94)
+                {
+                    assert(R.Result() && R.Extra(86)==(Key==3) && R.Extra(89)==R.PortWitness);
+                    while (R.Page>85) assert(R.Undo());
+                    Next.SaveChapters();
+                    assert(Next.ChapterWarning.IsEmpty() && !R.GraceTape && Read()==Base);
+                    break;
+                }
+                const int Act=Page==86 ? Key:Page==87 || Page==88 ? 2:Page==89 && R.PortWitness ? 3:1;
+                assert(R.Record(Act,true));
+                Next.SaveChapters();
+                assert(Next.ChapterWarning.IsEmpty() && R.Encode()==Read());
+            }
+            ++FullRuns;
+        }
     }
+    assert(FullRuns==240);
+    std::puts("Grace legacy: 240 routes from 128-byte checkpoint to 128-byte ending and back");
     // Переход в читку на крыше. Пока ждём постановку, проверяем роли до №88.
     int Bridges=0;
     for (int Hz:{30,60,120}) for (int Signal:{0,1,2,3}) for (int Pick:{1,2})
