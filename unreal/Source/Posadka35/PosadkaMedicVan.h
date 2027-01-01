@@ -61,7 +61,7 @@ inline void Wheelhouse(Mesh& M,double X,bool Steering)
     Pad(M,{Inner-4.15,X,66.},92.,52.,4.14,3.,Floor);
 }
 
-inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false)
+inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false,bool Blank=false)
 {
     // Передние форточки. На правой двери оставляем приоткрытое окно.
     const auto Begin=M.Vertices.size();
@@ -93,27 +93,33 @@ inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false)
         Wheelhouse(M,D,-S*D>0.);
         Pad(M,{57.,D+S*43.,32.},2.3,35.,33.,1.04,Tread);
     }
-    Shell(M,{51.,0.,65.},Axis::Back,139.,52.,44.,1.8,Cream,3,.55);
+    if (!Blank) Shell(M,{51.,0.,65.},Axis::Back,139.,52.,44.,1.8,Cream,3,.55);
     for (double U:{-177.5,177.5})
         Shell(M,{53.,U,65.},Axis::Back,33.,52.,42.,1.6,Cream,3,.55);
-    for (int I=0;I<4;++I)
-        Pad(M,{95.,-S*26.,55.+I*2.68},54.,1.62,.49,.78,Lower,3);
-    // Лонжерон с пробками, ступенька у кабины, водосточные отбортовки.
-    Shell(M,{86.,0.,39.2},Axis::Back,128.,4.4,10.,1.07,Edge,3,.4);
-    for (int I=-2;I<=2;++I) Pad(M,{95.9,I*27.,39.2},1.4,1.4,.29,.7,Nickel,2);
+    if (!Blank)
+    {
+        for (int I=0;I<4;++I)
+            Pad(M,{95.,-S*26.,55.+I*2.68},54.,1.62,.49,.78,Lower,3);
+        // Лонжерон с пробками, ступенька у кабины, водосточные отбортовки.
+        Shell(M,{86.,0.,39.2},Axis::Back,128.,4.4,10.,1.07,Edge,3,.4);
+        for (int I=-2;I<=2;++I) Pad(M,{95.9,I*27.,39.2},1.4,1.4,.29,.7,Nickel,2);
+    }
     Shell(M,{88.,-55.*S,41.8},Axis::Back,29.,5.,8.8,1.8,Steel,3,.71);
     for (int I=-4;I<=4;++I) Stroke(M,{94.,(55.+I*2.87)*-S,44.43},4.,1.7,.42,Gasket);
-    Shell(M,{85.,0.,111.},Axis::Back,388.,42.,10.,1.1,Cream,3,.17);
-    Stroke(M,{95.08,0.,114.},.19,388.,22.,Band);
-    Pad(M,{95.,0.,100.3},387.,2.4,1.27,.87,Cream);
-    Pad(M,{95.,0.,93.},387.,1.26,.72,.62,Lower);
-    Shell(M,{85.,79.*S,165.7},Axis::Back,230.,69.9,10.,1.1,Cream,3,.17);
+    if (!Blank)
+    {
+        Shell(M,{85.,0.,111.},Axis::Back,388.,42.,10.,1.1,Cream,3,.17);
+        Stroke(M,{95.08,0.,114.},.19,388.,22.,Band);
+        Pad(M,{95.,0.,100.3},387.,2.4,1.27,.87,Cream);
+        Pad(M,{95.,0.,93.},387.,1.26,.72,.62,Lower);
+        Shell(M,{85.,79.*S,165.7},Axis::Back,230.,69.9,10.,1.1,Cream,3,.17);
+    }
     Shell(M,{85.,-47.*S,165.7},Axis::Back,24.,69.9,10.,1.4,Cream,3,.17);
     const auto Front=M.Vertices.size();
     Shell(M,{85.,-188.*S,165.7},Axis::Back,12.,69.9,10.,1.4,Cream,3,.21);
     Taper(Front);
     Shell(M,{85.,-110.*S,198.8},Axis::Back,147.,5.1,10.,1.7,Cream,3,.44);
-    for (double X:{-142.,-45.})
+    if (!Blank) for (double X:{-142.,-45.})
     {
         const double Y=-X*S;
         // Матовое стекло ниже форточки скрывает салон с улицы.
@@ -135,9 +141,9 @@ inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false)
     const auto Post=M.Vertices.size();
     Pad(M,{87.7,-182.*S,164.},3.8,64.2,7.9,1.49,Gasket);
     Taper(Post);
-    for (double X:{44.,-93.})
+    for (double X:{44.,-93.}) if (!Blank || X>0.)
         Pad(M,{95.27,-X*S,143.},.51,105.7,.26,.24,Edge,2);
-    for (double X:{54.,-86.})
+    for (double X:{54.,-86.}) if (!Blank || X>0.)
     {
         const double Y=-X*S;
         Pad(M,{95.1,Y,97.},13.,4.31,.46,1.61,Edge);
@@ -154,21 +160,24 @@ inline void Side(Mesh& M,double S,bool Transparent,bool Tour=false)
     Wear(M,95.57,-88.*S,95.16,10.,1.68,13,23+int(S));
     Wear(M,95.08,52.,45.7,29.,3.92,30,65+int(S));
     Wear(M,95.08,-177.,48.1,24.,6.4,36,52+int(S));
-    Pad(M,{95.37,-16.*S,144.},.54,102.,.22,.26,Edge,2);
+    if (!Blank) Pad(M,{95.37,-16.*S,144.},.54,102.,.22,.26,Edge,2);
     for (double X:{-170.,172.})
     {
         Pad(M,{95.,-X*S,85.8},7.2,3.91,1.1,1.57,Gasket);
         Pad(M,{96.,-X*S,85.8},6.52,3.38,.74,1.32,Indicator);
     }
-    if (S<0.)
+    if (!Blank && S<0.)
     {
         Pad(M,{95.,38.,83.1},20.,14.4,.46,2.35,Gasket);
         Pad(M,{95.44,38.,83.1},19.1,13.47,.45,2.14,Cream);
         Pad(M,{95.8,43.2,83.1},2.7,2.7,.71,1.35,Steel);
     }
-    Type(M,{95.21,86.*S,114.},Tour ? U"БПАН   ХАРОВСК":U"СКОРАЯ ПОМОЩЬ",13.1,Letter);
-    Type(M,{95.21,-110.*S,114.},Tour ? U"ЗВУК":U"103",14.1,Letter);
-    Type(M,{95.08,-104.*S,87.05},U"ХАРОВСК",6.8,Band);
+    if (!Blank)
+    {
+        Type(M,{95.21,86.*S,114.},Tour ? U"БПАН   ХАРОВСК":U"СКОРАЯ ПОМОЩЬ",13.1,Letter);
+        Type(M,{95.21,-110.*S,114.},Tour ? U"ЗВУК":U"103",14.1,Letter);
+        Type(M,{95.08,-104.*S,87.05},U"ХАРОВСК",6.8,Band);
+    }
     FaceOut(M,Begin,S);
     Tube(M,Edge,1.13,10,3.,{{170.,94.*S,136.},{168.,103.*S,142.},{165.,103.*S,173.},{165.,93.*S,176.}});
     Shell(M,{165.,103.*S,157.},Axis::Face,15.9,28.,4.7,3.6,Horn,5,1.45);
@@ -309,7 +318,7 @@ inline void Compartment(Mesh& M,bool Tour=false)
     for (double H:{112.,144.}) Shell(M,{-193.,-69.,H},Axis::Top,20.5,20.5,2.6,10.25,Edge,6);
 }
 
-inline void Front(Mesh& M,bool Transparent,bool Tour=false)
+inline void Front(Mesh& M,bool Transparent,bool Tour=false,bool Blank=false)
 {
     // Наклон стекла и привязанные к нему щётки.
     const auto Start=M.Vertices.size();
@@ -339,7 +348,7 @@ inline void Front(Mesh& M,bool Transparent,bool Tour=false)
     if (Transparent) return;
     Shell(M,{197.,0.,85.},Axis::Back,151.,93.,17.,3.2,Cream,5,.78);
     Pad(M,{213.97,0.,114.},151.,22.,.25,1.41,Band);
-    Type(M,{214.28,0.,114.},U"ХАРОВСК",11.7,Letter);
+    if (!Blank) Type(M,{214.28,0.,114.},U"ХАРОВСК",11.7,Letter);
     // Воздухозаборник, оптика, указатели и хромированные ободки.
     Pad(M,{213.91,0.,82.},72.,38.,1.82,6.42,Gasket,6);
     Pad(M,{215.58,0.,82.},68.,34.,.64,5.4,Trim,6);
@@ -368,8 +377,11 @@ inline void Front(Mesh& M,bool Transparent,bool Tour=false)
         Wear(M,214.05,Side*38.,60.,15.,7.52,18,11+int(Side));
         for (double I:{-1.,1.}) Pad(M,{214.,66.*Side+I*3.,56.},3.43,3.43,1.6,1.715,Steel);
     }
-    Pad(M,{215.93,0.,56.},53.,10.9,.44,.77,Letter);
-    Type(M,{216.42,0.,56.},Tour ? U"К035ХА 35":U"В103ОС 35",5.78,Gasket);
+    if (!Blank)
+    {
+        Pad(M,{215.93,0.,56.},53.,10.9,.44,.77,Letter);
+        Type(M,{216.42,0.,56.},Tour ? U"К035ХА 35":U"В103ОС 35",5.78,Gasket);
+    }
 }
 
 inline void Roofline(Mesh& M,bool Tour=false)
