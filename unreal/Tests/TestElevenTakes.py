@@ -177,6 +177,32 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_pardon_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Pardon/lines90.json"
+        self.call()
+        for role in ("Tsarev", "Utug", "Ilya", "Gosha", "Officer"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Guard", expected=1)
+        os.environ.update(self.keys)
+        for role in ("Ilya", "Officer"):
+            with patch.dict(os.environ, {"ELEVENLABS_VOICE_" + role.upper(): self.keys["ELEVENLABS_VOICE_GOSHA"]}):
+                self.call("--generate", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_pardon_speakers(self):
+        os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
+        roles = {"Ilya": "Илья", "Officer": "Офицер", "Guard": "Сторож", "Gosha": "Гоша"}
+        catalog = [{"name": name, "voice_id": "idFor" + role, "category": "generated"}
+                   for role, name in roles.items()]
+        with patch.object(takes, "voices", return_value=catalog):
+            _, ids = takes.credentials(roles, resolve=True)
+            self.assertEqual(ids, {role: "idFor" + role for role in roles})
+            catalog.append(dict(catalog[0], voice_id="other"))
+            with self.assertRaisesRegex(ValueError, "Ilya"):
+                takes.credentials(roles, resolve=True)
+        self.https.assert_not_called()
+
     def test_landing_sheet(self):
         self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Landing/lines89.json"
         self.call()
@@ -500,7 +526,7 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_pacing(self):
-        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m84_line", "m100_line"):
+        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m84_line", "m90_line", "m100_line"):
             row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
             self.write([row])
             self.assertEqual(takes.sheet(self.path), [row])
@@ -556,7 +582,7 @@ class TestElevenTakes(unittest.TestCase):
     def test_check_without_synthesis(self):
         os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
         names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
-                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик", "Луг Муг", "Батя", "Гоша", "Рома", "Мэр"]
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик", "Луг Муг", "Батя", "Гоша", "Рома", "Мэр", "Илья", "Офицер"]
         saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
                  for n, role in zip(names, takes.SPEAKERS, strict=True)]
         ignore = dict(name="Царев", category="premade", voice_id="premade001")

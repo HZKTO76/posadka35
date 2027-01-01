@@ -51,6 +51,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool PardonClock=false; // №90. Царёв узнал часы из пентхауса на записи звонка.
     bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
     bool CanReply() const {return RailMark && Extra(79);}
     bool RoofSignal=false; // №86. Утюг узнал команду Рокко на крыше.
@@ -850,10 +851,17 @@ struct Reading
             return Extra(89) ? "Шкипер и Рокко вернулись на берег вместе.":
             First(89) ? "Шкипер в больнице. Ошейник Рокко висит на зеркале.":"Рокко до утра ждёт шкипера у воды.";
         case 91:
+            if (PardonClock && First(90)) return Extra(86) ?
+                "Утюг сохранил звонок адвоката. На фоне бьют часы Гоши. Рома уже передал Дюше, куда увезли Утюга.":
+                "Царёв переслал звонок. Утюг узнал часы Гоши. Теперь он знает, с кем был адвокат.";
+            if (PardonClock) return Extra(86) ?
+                "Царёв узнал часы, но не предупредил друга. Рома нашёл Утюга, как обещал на крыше.":
+                "Царёв узнал бой часов Гоши и промолчал. Утюг всё ещё верит, что Черемных их вытащит.";
             if (Extra(86)) return First(90) ?
                 "Утюга всё-таки взяли. Рома ждал у башни, увидел, куда повезли друга, и сообщил Дюше.":
                 "Царёв пошёл на передачу молча. Рома всё равно нашёл, куда увезли Утюга. Пригодилось предупреждение на крыше.";
-            return "";
+            return First(90) ? "Утюг знает, где Царёв передал диск. Оба под арестом. Помилование оказалось приманкой.":
+                "Царёв пошёл на передачу один. Утюга забрали из пентхауса, пока он ждал ответа друга.";
         case 92: return Answered ?
             "Утюг отбил по трубе два удара, как Антон на его ладони. Царёв тихо засмеялся. «Я же тебе второе место занял».":
             Extra(29) && First(91) ? "Утюг ответил через стену. Две доли из «Старлета». «Одно место? Тогда мы оба остаёмся».":
@@ -875,6 +883,7 @@ struct Reading
         if (!Page) return false;
         Choice[--Page]=0;
         if (Page<=91) Answered=false;
+        if (Page<=90) PardonClock=false;
         if (Page<=86) RoofSignal=false;
         if (Page<=85) GraceTape=false;
         if (Page<=84) PortWitness=false;
@@ -957,7 +966,8 @@ struct Reading
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
                 I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
                 I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
-            S+=I==86 && RoofSignal ? char('a'+Choice[I]-1):
+            S+=I==90 && PardonClock ? char('a'+Choice[I]-1):
+                I==86 && RoofSignal ? char('a'+Choice[I]-1):
                 I==85 && GraceTape ? char('a'+Choice[I]-1):
                 I==84 && PortWitness ? char('a'+Choice[I]-1):
                 I==83 && WharfSignal ? char((WharfSignal==1 ? 'a':'d')+Choice[I]-1):
@@ -1039,6 +1049,7 @@ struct Reading
             const bool Steady=R.Page==79 && Ch>='d' && Ch<='f';
             // g–i конверт, j–l фото, m–o обе улики. Внутри тройки обычный номер выбора.
             const bool Print=R.Page==80 && Ch>='g' && Ch<='o';
+            const bool Clock90=R.Page==90 && (Ch=='a' || Ch=='b');
             const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
             const bool Heard86=R.Page==86 && Ch>='a' && Ch<='c';
             const bool Tape85=R.Page==85 && (Ch=='a' || Ch=='b');
@@ -1047,8 +1058,9 @@ struct Reading
             const bool Gift=R.Page==82 && Ch>='a' && Ch<='c';
             const int Road=R.Page==81 && Ch>='p' && Ch<='t' ? Ch-'p'+1:0;
             if (Road==1 && !R.ExitOrder) return false;
-            const int Pick=Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Clock90) R.PardonClock=true;
             if (Heard86) R.RoofSignal=true;
             if (Tape85) R.GraceTape=true;
             if (Witness) R.PortWitness=true;

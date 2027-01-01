@@ -38,6 +38,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
 #include "PosadkaRotorLines.h"
 #include "PosadkaPriceLines.h"
@@ -500,6 +501,23 @@ void APosadkaMode::StopRoccoSound()
     if (RoccoEcho.IsValid()) RoccoEcho->Stop();
     RoccoNotice=nullptr;
     RoccoEcho=nullptr;
+}
+
+void APosadkaMode::PardonSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    auto& V=Motel.Pardon;
+    const auto Track=PosadkaPardon::Dialogue::Play(V);
+    if (Track.empty()) {StopPardonSound();return;}
+    V.Analyse(Track);
+    PlayChapterSignal(this,PardonNotice,Track,0.,true,V.Parts()>0);
+}
+
+void APosadkaMode::StopPardonSound()
+{
+    VoiceTail={};
+    if (PardonNotice.IsValid()) PardonNotice->Stop();
+    PardonNotice=nullptr;
 }
 
 void APosadkaMode::LandingSound()

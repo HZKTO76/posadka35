@@ -447,6 +447,42 @@ void LineRuns(const fs::path& Root)
             Wait(Hz*3/2);assert(Bank.Window());Key(K::E);OnBank(BankPhase::Review);Key(K::E);
             assert(B.Page==90 && B.Choice[89]==Way && Cold.Decode(Read()));
             assert(Cold.Undo() && Cold.Encode()==BeforeBank && Cold.Undo() && Cold.Encode()==GateDisk);
+            // №90. Дорога проверяется отдельно по P35M. Здесь проходит
+            // весь стык от прежнего водителя до допроса без подмены сохранения.
+            using SquarePhase=PosadkaPardon::Phase;
+            const auto& Square=M.Motel.Pardon;
+            const auto BeforeWindow=Read();
+            Key(K::E);assert(!Square.Active()); // стадион
+            M.Auto.At={100.*PosadkaPardon::Venue.X,100.*PosadkaPardon::Venue.Y,0.};
+            Key(K::E);
+            assert(Square.Now==SquarePhase::Call && Square.Rescue==PosadkaPardon::Shore(B));
+            const auto AtSquare=[&](SquarePhase Next)
+            {
+                const auto Was=Square.Now;
+                const int Duration=Square.Parts()*3;
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Square.Now==Was && M.VoiceTail.Held>0.);
+                for (int J=0;J<Hz/5 && Square.Now==Was;++J) Key(K::None);
+                assert(Square.Now==Next && !M.VoiceTail.End);
+            };
+            AtSquare(SquarePhase::Scan);
+            if (Friend)
+            {
+                Key(K::Two);Wait(2*Hz);Key(K::E);
+                assert(Square.Now==SquarePhase::Clue);
+                AtSquare(SquarePhase::Choice);
+            }
+            else Key(K::Three);
+            Key(Pause ? K::One:K::Two);
+            AtSquare(SquarePhase::Pass);
+            M.User.HoldingE=true;Wait(Hz);M.User.HoldingE=false;
+            assert(Square.Now==SquarePhase::Trap && !Square.WantsFriend());
+            AtSquare(SquarePhase::Switch);
+            Key(K::Tab);assert(M.Auto.DriverSeat.Partner && M.Story.Lead==Hero::Utyug);
+            AtSquare(SquarePhase::Review);Key(K::E);
+            assert(B.Page==91 && M.ChapterRole() && B.First(90)==Pause && B.PardonClock==Friend);
+            assert(Cold.Decode(Read()) && Cold.PardonClock==Friend && Cold.Choice==B.Choice);
+            assert(Cold.Undo() && Cold.Encode()==BeforeWindow && !Cold.PardonClock);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);

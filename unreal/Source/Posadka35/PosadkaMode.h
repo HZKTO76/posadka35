@@ -259,6 +259,7 @@ public:
     PosadkaMeet::Order MeetOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaPardon::Order PardonOrder;
     PosadkaLanding::Order LandingOrder;
     PosadkaRotor::Order RotorOrder;
     PosadkaRocco::Order RoccoOrder;
@@ -287,6 +288,7 @@ public:
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bPardonMissing=false;
     bool bLandingMissing=false;
     bool bRotorMissing=false;
     bool bRoccoMissing=false;
@@ -325,6 +327,7 @@ public:
     bool TickMeet(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickPardon(float Dt);
     bool TickLanding(float Dt);
     bool TickRotor(float Dt);
     bool TickRocco(float Dt);
@@ -353,6 +356,7 @@ public:
     void MeetSound();
     void BackwaterSound();
     void PierSound();
+    void PardonSound();
     void LandingSound();
     void RotorSound();
     void RoccoSound();
@@ -392,6 +396,7 @@ public:
     void StopMeetSound();
     void StopBackwaterSound();
     void StopPierSound();
+    void StopPardonSound();
     void StopLandingSound();
     void StopRotorSound();
     void StopRoccoSound();
@@ -424,6 +429,7 @@ public:
     TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterNotice;
     TWeakObjectPtr<UAudioComponent> PierNotice;
+    TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
     TWeakObjectPtr<UAudioComponent> RoccoNotice,RoccoEcho;
