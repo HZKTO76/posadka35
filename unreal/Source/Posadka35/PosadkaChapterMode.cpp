@@ -41,7 +41,7 @@ void APosadkaMode::BeginChapters()
 {
     Chapters.Ring={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !SilenceOrder.Load(ChapterDisk,Chapters.Book,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !LotOrder.Load(ChapterDisk,Chapters.Book,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -58,7 +58,7 @@ void APosadkaMode::BeginChapters()
         Story.Lead=FundOrder.Trip ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==58)
         Story.Lead=EscapeOrder.Swapped ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
-    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 || Chapters.Book.Page==75 || Chapters.Book.Page==76 ||
+    else if (Chapters.Book.Page==57 || Chapters.Book.Page==63 || Chapters.Book.Page==71 || Chapters.Book.Page==73 || Chapters.Book.Page==75 || Chapters.Book.Page==76 || Chapters.Book.Page==77 ||
              (Chapters.Book.Page==68 && LeftOrder.Active()))
         Story.Lead=PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==74 || Chapters.Book.Page==72 || Chapters.Book.Page==56 || (Chapters.Book.Page==62 && TourOrder.Active()) ||
@@ -101,7 +101,8 @@ void APosadkaMode::SaveChapters()
     const auto HangarSave=CargoOrder.Save(Chapters.Book,RadioSave);
     const auto ApronSave=ApronOrder.Save(Chapters.Book,HangarSave);
     const auto PierSave=PierOrder.Save(Chapters.Book,BackwaterOrder.Save(Chapters.Book,ApronSave));
-    const auto State=SilenceOrder.Save(Chapters.Book,PierSave);
+    const auto DeskSave=SilenceOrder.Save(Chapters.Book,PierSave);
+    const auto State=LotOrder.Save(Chapters.Book,DeskSave);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -141,8 +142,13 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
-    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=76)))
+    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=77)))
         Dt=VoiceTail.Step(Motel.T,Dt);
+    if (Motel.Lot.Active() || (Page==77 && !Chapters.Open))
+    {
+        if (TickLot(Dt)) return true;
+        if (LotOrder.Active()) return false;
+    }
     if (Motel.Silence.Active() || (Page==76 && !Chapters.Open))
     {
         if (TickSilence(Dt)) return true;
@@ -574,6 +580,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==77 || Chapters.Book.Page==77) {LotOrder={};bLotMissing=false;StopLotSound();}
         if (Before==76 || Chapters.Book.Page==76) {SilenceOrder={};bSilenceMissing=false;StopSilenceSound();}
         if (Before==75 || Chapters.Book.Page==75) {PierOrder={};bPierMissing=false;StopPierSound();}
         if (Before==74 || Chapters.Book.Page==74) {BackwaterOrder={};bBackwaterMissing=false;StopBackwaterSound();}

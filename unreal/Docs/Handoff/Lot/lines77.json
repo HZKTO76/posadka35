@@ -1,0 +1,22 @@
+[
+  {"key": "m77_wire", "speaker": "Utug", "text": "Прости, что шнур выдернул.", "limit_ms": 2800},
+  {"key": "m77_number", "speaker": "Utug", "text": "Отец прочёл номер без дублей.", "limit_ms": 2800},
+  {"key": "m77_hush", "speaker": "Utug", "text": "Весь ряд притих. Слышал?", "limit_ms": 2800},
+  {"key": "m77_north", "speaker": "Tsarev", "text": "Тише. Там Вика.", "limit_ms": 2800},
+  {"key": "m77_bid", "speaker": "Vika", "text": "Диск тому, кто больше даст.", "limit_ms": 2800},
+  {"key": "m77_raise", "speaker": "Vika", "text": "У тебя минута. Поднимай цену.", "limit_ms": 2800},
+  {"key": "m77_door", "speaker": "Vika", "text": "Кто-то за дверью. Быстрее!", "limit_ms": 2800},
+  {"key": "m77_sold", "speaker": "Vika", "text": "Антона я уже сдала Вите.", "limit_ms": 2800},
+  {"key": "m77_heard", "speaker": "Utug", "text": "Царь, ты слышал? Капитану.", "limit_ms": 2800},
+  {"key": "m77_steps", "speaker": "Utug", "text": "К двери идут. Звони ему!", "limit_ms": 2800},
+  {"key": "m77_run", "speaker": "Tsarev", "text": "Антон, беги! Витя знает.", "limit_ms": 2800},
+  {"key": "m77_close", "speaker": "Anton", "text": "Поздно, Царь. Они у двери.", "limit_ms": 2800},
+  {"key": "m77_count", "speaker": "Anton", "text": "В студии… считалку оставлю…", "limit_ms": 2800},
+  {"key": "m77_name", "speaker": "Utug", "text": "Антон? Да ответь же!", "limit_ms": 2800},
+  {"key": "m77_price", "speaker": "Vika", "text": "Антона — Вите. Диск тебе?", "limit_ms": 2800},
+  {"key": "m77_leave", "speaker": "Vika", "text": "Куда ты? Стой! А диск?", "limit_ms": 2800},
+  {"key": "m77_tape", "speaker": "Utug", "text": "Про Витю записал. Вот.", "limit_ms": 2800},
+  {"key": "m77_buyer", "speaker": "Utug", "text": "Спугнули мы его, Царь.", "limit_ms": 2800},
+  {"key": "m77_call", "speaker": "Tsarev", "text": "Дай сюда. Я сам наберу.", "limit_ms": 2800},
+  {"key": "m77_late", "speaker": "Tsarev", "text": "Я же мог сразу позвонить.", "limit_ms": 2800}
+]
