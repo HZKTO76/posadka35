@@ -110,7 +110,7 @@ public:
             Pivot=std::fmod(std::min(std::ceil(Pivot),Pivot+5.f*Dt),2.f);
 
         Vec Goal[2];
-        float Planted[2],Inside[2];
+        float Planted[2],Inside[2],Raised[2];
         Axes Boot[2];
         float Drop=.044f*S.Landing;
         const float BendStep=Travel ? Smooth((1.f-S.Amplitude)*2.4f):0.f;
@@ -189,25 +189,13 @@ public:
             {
                 // Освободить место для другой ноги и оторвать носок
                 // только после того, как вес перешёл на новую опору.
-                const float Clearance=.043f+.018f*BendStep;
+                const float Clearance=.043f+.018f*BendStep*(1.f-W);
                 A.X=I ? std::min(-Clearance,A.X):std::max(Clearance,A.X);
                 const float Swing=Smooth((Phase-.68f)/.15f)*Smooth((1.f-Phase)/.14f);
                 Lift+=.042f*Swing*BendStep;
             }
-            const Floor F=Sample(A);
-            const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
-            const float Response=1.f-std::exp(-26.f*Dt);
-            P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
-            P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();
-            const float Ground=Contact*(1.f-Smooth((A.Y-.11f)/.13f));
-            const auto Tilt=Aim(Axes::Read(PosadkaRig::Identity),
-                (Vec{0,1.f-Ground,0}+P.Normal*Ground).Unit());
-            Boot[I]=Map(Axes::Read(M),[&](Vec V)
-            {
-                const Vec D=Rotate(V,Heading);
-                return Tilt.X*D.X+Tilt.Y*D.Y+Tilt.Z*D.Z;
-            });
-            A.Y+=Lift+P.Height*Ground;
+            Boot[I]=Map(Axes::Read(M),[&](Vec V){return Rotate(V,Heading);});
+            Raised[I]=Lift;
             Goal[I]=A;
             // При повороте носок смотрит внутрь шага. Учитываем и пятку,
             // и носок. Приоритет остаётся за ногой, уже нагруженной весом.
@@ -229,7 +217,23 @@ public:
         const float Extension=.859f-.009f*BendStep-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
         for (int I:{0,1})
         {
-            const Vec A=Goal[I];
+            // Берём высоту под окончательной опорой. На краю бордюра
+            // даже сдвиг в два сантиметра может поменять уровень земли.
+            Vec& A=Goal[I];
+            auto& P=Pair[I];
+            const Floor F=Sample(A);
+            const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
+            const float Response=1.f-std::exp(-26.f*Dt);
+            P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
+            P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();
+            const float Ground=Contact*(1.f-Smooth((A.Y-.11f)/.13f));
+            const auto Tilt=Aim(Axes::Read(PosadkaRig::Identity),
+                (Vec{0,1.f-Ground,0}+P.Normal*Ground).Unit());
+            Boot[I]=Map(Boot[I],[&](Vec D)
+            {
+                return Tilt.X*D.X+Tilt.Y*D.Y+Tilt.Z*D.Z;
+            });
+            A.Y+=Raised[I]+P.Height*Ground;
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
             const float Reach=std::sqrt(std::max(0.f,Extension*Extension-D.X*D.X-D.Z*D.Z));
