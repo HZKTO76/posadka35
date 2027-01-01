@@ -192,6 +192,7 @@ static void Interrupt()
 }
 
 #include "TwoYearsWorld.inl"
+#include "ShoreWorld.inl"
 
 static void Run(int Plan,int Hz,int Number)
 {
@@ -302,17 +303,18 @@ static void Run(int Plan,int Hz,int Number)
     float Bright=0.f,Dim=1.e9f;
     for (;;)
     {
-        assert(++LastFrames<(V.AtYears() ? 44:32)*Hz);
+        assert(++LastFrames<(V.AtYears() ? 44:V.AtShore() ? 38:32)*Hz);
         N.T=V.T;N.Clock=V.Clock;
         assert(M.UpdateStarlet());Verify(M);
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
-        assert(M.StarletParts.Num()==(V.CanMeet() ? X::Total:V.AtBridge() ? X::Yard:X::Splash));
+        assert(M.StarletParts.Num()==(V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash));
         for (int I=0;I<M.StarletParts.Num();++I)
         {
             bool Show=I==X::HardDisk || (I>=X::Outside && I<X::Weapons);
             if (V.AtYears()) Show=I>=X::Yard;
-            if (I>=X::Splash && I<X::Yard && V.AtWave())
+            if (V.AtShore() && I==X::Yard) Show=true;
+            if (I>=X::Splash && I<X::Yard && (V.AtWave() || V.AtShore()))
             {
                 const auto F=PosadkaWave::Surface(V,I-X::Splash);
                 Show=F.Show;
@@ -373,7 +375,7 @@ static void Run(int Plan,int Hz,int Number)
     }
     assert(Bright>15.f*Dim);
     assert(Bursts==(V.AtBridge() ? (Number==1 ? 2:0):Number==2 ? 1:Number==3 ? 3:2));
-    if (V.AtBridge()) assert(V.Rhythm && (V.Reunited() ? V.AtYears():V.AtWave()));
+    if (V.AtBridge()) assert(V.Rhythm && (V.Reunited() ? V.AtYears():V.Reached() ? V.AtShore():V.AtWave()));
     assert(Foam==(!V.AtBridge() || Number==1 ? 0:V.WaveEnding==5 ? 27:63));
     Begin(M,Plan);
     assert(M.UpdateStarlet());
@@ -395,6 +397,7 @@ static int SummitCases()
         for (int I:{1,2,3}) SummitWorld::Run(1,Hz,I);
         SummitWorld::Run(2,Hz,1);
         SummitWorld::Run(2,Hz,2);
+        for (bool Answered:{false,true}) for (bool Knock:{false,true}) SummitWorld::Shore(Hz,Answered,Knock);
         for (bool Local:{false,true}) SummitWorld::Years(Hz,Local);
         for (int Plan:{1,2}) for (int Pick:{1,2,3}) SummitWorld::PartWays(Plan,Hz,Pick);
     }

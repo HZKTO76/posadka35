@@ -50,7 +50,7 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
     bool Lamp=false;
     for (int I=0;I<=12*Hz;++I)
     {
-        if (End==7 && I==12*Hz) {assert(V.Now==P::Years && !V.AtWave());break;}
+        if (End>=6 && I==12*Hz) {assert(V.Now==(End==7 ? P::Years:P::Shore) && !V.AtWave());break;}
         const double T=V.WaveTime();
         const auto C=X::Camera(V);
         const int Id=C.Cut;
@@ -82,7 +82,7 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
         }
         if (I!=12*Hz) V.Advance(1./Hz,0,Sync && !V.TriedBeat && T>=1.62,false);
     }
-    assert(V.Now==(End==7 ? P::Years:P::LastFrame) && V.Rhythm==Sync && Flashes==(End==4 ? 2:0));
+    assert(V.Now==(End==7 ? P::Years:End==6 ? P::Shore:P::LastFrame) && V.Rhythm==Sync && Flashes==(End==4 ? 2:0));
     for (int I=0;I<15;++I)
     {
         const auto& A=R[I];

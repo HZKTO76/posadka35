@@ -31,11 +31,11 @@ int main(int argc,char** argv)
     assert(V.Active());
     if (Time<0.)
     {
-        assert(S::PartCount(N)==(V.CanMeet() ? X::Total:V.AtBridge() ? X::Yard:X::Splash));
+        assert(S::PartCount(N)==(V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash));
         if (Time==-1.)
         {
             for (int I=0;I<S::PartCount(N);++I)
-                Prop(X::Part(I,V.DealMade),Out/("summit_"+std::to_string(I)+".p35"));
+                Prop(X::Part(I,V.DealMade,V.CanReach()),Out/("summit_"+std::to_string(I)+".p35"));
             std::ofstream(Out/"parts93.txt")<<S::PartCount(N)<<'\n';
         }
         std::puts("tick,phase,elapsed,cut,offset_cm,speed_cm_s,ready,attempts,friend,taps,code,voice");

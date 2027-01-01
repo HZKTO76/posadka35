@@ -3,6 +3,7 @@
 #include "PosadkaStairsStage.h"
 #include "PosadkaRushPose.h"
 #include "PosadkaSurfPose.h"
+#include "PosadkaShorePose.h"
 
 namespace PosadkaWave
 {
@@ -107,6 +108,13 @@ struct Spray
 };
 inline Spray Surface(const Take& V,int I)
 {
+    if (V.AtShore() && (I==Trail || I==Layers+Trail))
+    {
+        const bool Friend=I>=Layers;
+        const double T=V.ShoreTime(),W=std::sin(T*6.4);
+        const auto At=PosadkaShore::Where(T,Friend);
+        return {{At.X,At.Y-6.,-635.+.31*W},0.,{.59+.046*W,.48-.026*W,.42+.07*W},true};
+    }
     if (!V.AtWave() || V.Pick!=2 || I<0 || I>=2*Layers) return {};
     const bool U=I>=Layers;
     const double T=V.WaveTime(),S=T-Enter(U);

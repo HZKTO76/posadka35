@@ -108,19 +108,22 @@ void Probe(const Line& L,int At,int Span)
 std::set<Text> Seen;
 void Review(Take V)
 {
-    const int Span=V.Now==Phase::Years ? PosadkaTwoYears::Foley::SpanMs(V.Cue()):
+    const int Span=V.AtShore() ? PosadkaShore::Foley::SpanMs(V.Cue()):
+        V.Now==Phase::Years ? PosadkaTwoYears::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::SpanMs(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::SpanMs(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
     std::vector<const Line*> Queue;
-    const auto Bed=V.Now==Phase::Years ? PosadkaTwoYears::Foley::Sound(V.Cue()):
+    const auto Bed=V.AtShore() ? PosadkaShore::Foley::Sound(V.Cue()):
+        V.Now==Phase::Years ? PosadkaTwoYears::Foley::Sound(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::Sound(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::Sound(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::Sound(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
+    if (V.Now==Phase::Shore || V.Now==Phase::Reply) Queue.resize(1,&Lines[Quiet]);
     if (V.Now==Phase::Wave || V.Now==Phase::Years) Queue.resize(4,&Lines[Quiet]);
     if (V.Now==Phase::Stairs || V.Now==Phase::Apart) Queue.resize(3,&Lines[Quiet]);
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
@@ -229,6 +232,12 @@ int main()
             V.Pick=I==4 ? 1:2;
             V.WaveEnding=I;V.Cut(Phase::Wave);Review(V);
             if (V.Reunited()) {V.Cut(Phase::Years);Review(V);}
+            if (V.Reached())
+            {
+                V.Cut(Phase::Shore);Review(V);
+                V.Cut(Phase::Reply);Review(V);
+                V.Knocked=true;Review(V);
+            }
         }
     }
     assert(Seen.size()==Last-1);

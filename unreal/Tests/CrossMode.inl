@@ -147,6 +147,28 @@ static void CrossRuns(const fs::path& Root)
                     }
                     assert(V.Now==Scene && V.Pick==Pick);
                     assert(V.Rhythm==(Scene==P::Wave && Attempts==3));
+                    if (Predicted==6)
+                    {
+                        const int Span=3*Hz+int(std::ceil(.08*Hz));
+                        Key();
+                        assert(V.Now==P::Shore && V.Answered==B.Answered && V.CanReach() && !V.Knocked && V.Cue()==38);
+                        // Нажатие до подсказки и сочетание клавиш не дают сигнал.
+                        for (int I=1;I<Span;++I)
+                        {
+                            assert(V.Now==P::Shore && V.Pass && V.Speak().Actor<0);
+                            if (I==(V.Answered ? 3*Hz/10:Hz)) Key(K::E,Attempts==2 ? K::None:K::Tab);
+                            else Key(I==1 || I==Span-2 ? K::E:K::None);
+                        }
+                        assert(V.Knocked==(Attempts==2));
+                        Key();
+                        assert(V.Now==P::Reply && V.Cue()==(Attempts==2 ? 40:39));
+                        for (int I=1;I<Span;++I)
+                        {
+                            assert(V.Now==P::Reply && V.Speak().Actor<0);
+                            Key(I==Hz ? K::E:K::None);
+                        }
+                        assert(V.AtShore() && V.Knocked==(Attempts==2) && V.Pick==2);
+                    }
                     if (Predicted==7)
                     {
                         Key();
@@ -215,7 +237,7 @@ static void CrossRuns(const fs::path& Root)
                 assert(Book.Finished() && Book.Encode()==Saved && Read()==Saved);
                 Csv<<Hz<<','<<Plan<<','<<B.Friendship()<<','<<Violent<<','<<B.History().GarageDollars<<','
                    <<Deal<<','<<Pick<<','<<M.Auto.DriverSeat.Partner<<','<<Expected<<','<<End->MoneyForCar<<','
-                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*Action*(Predicted==7 ? 2:1)/Hz<<','<<Saved.size()<<'\n';
+                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*(Action*(Predicted==7 ? 2:1)+(Predicted==6 ? 2*(3*Hz+int(std::ceil(.08*Hz))):0))/Hz<<','<<Saved.size()<<'\n';
                 ++Ends[Expected];++Runs;
             }
         }

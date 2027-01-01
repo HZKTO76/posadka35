@@ -4,6 +4,7 @@
 #include "PosadkaCrossTower.h"
 #include "PosadkaSummitStage.h"
 #include "PosadkaTwoYearsSet.h"
+#include "PosadkaShoreSet.h"
 #include "PosadkaWaveFoam.h"
 #include "PosadkaSummitDeck.h"
 #include "PosadkaDiscScene.h"
@@ -57,9 +58,9 @@ inline PosadkaStory::Handset::Mesh Skyline()
     }
     return M;
 }
-inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true)
+inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true,bool Pier=false)
 {
-    if (I==Yard) return PosadkaTwoYears::Set();
+    if (I==Yard) return Pier ? PosadkaShore::Jetty():PosadkaTwoYears::Set();
     if (I==Shutter) return PosadkaTwoYears::Slide();
     if (I>=Splash) return PosadkaWave::Foam(I-Splash);
     if (I>=Weapons) return PosadkaTerms::Props::Pistol();

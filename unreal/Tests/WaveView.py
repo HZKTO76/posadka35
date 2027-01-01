@@ -20,10 +20,10 @@ def main(args):
 
     def export(tick):
         return subprocess.check_output([args.out / 'WaveExport', args.data, args.utug, folder,
-                                        str(args.plan), str(tick), str(args.beat), "years" if args.years else str(int(args.tower))], text=True)
+                                        str(args.plan), str(tick), str(args.beat), args.shore or ("years" if args.years else str(int(args.tower)))], text=True)
 
     export(-1)
-    count = 2 if args.years else 4 if args.plan >= 8 else 10
+    count = 11 if args.shore else 2 if args.years else 4 if args.plan >= 8 else 10
     files = [folder / f'part{i}.p35' for i in range(count)]
     props = render(args.data, None, files, samples=args.samples, threads=4)
     if args.years:
@@ -38,7 +38,7 @@ def main(args):
     scene.render.use_persistent_data = True
     scene.camera.data.clip_start, scene.camera.data.clip_end = .10, 450
     lights, cast = [], {}
-    prefix = 'years' if args.years else 'tower' if args.tower else 't'
+    prefix = args.shore or ('years' if args.years else 'tower' if args.tower else 't')
     for tick in args.ticks:
         rows = [list(map(float, line.split())) for line in export(tick).splitlines()]
         x, y, z, u, v, w, fov, cut = rows[0]
@@ -83,6 +83,7 @@ if __name__ == '__main__':
     parser.add_argument('--samples', type=int, default=5)
     parser.add_argument('--width', type=int, default=672)
     parser.add_argument('--plan', type=int, default=7, choices=range(4, 11))
+    parser.add_argument('--shore', choices=('shore', 'quiet', 'echo'), help='Берег, исход 6, со знаком или без')
     parser.add_argument('--years', action='store_true', help='После моста, исход 7')
     parser.add_argument('--tower', action='store_true')
     parser.add_argument('--beat', type=int, default=1, choices=(0, 1))

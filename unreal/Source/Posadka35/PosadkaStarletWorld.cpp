@@ -189,7 +189,7 @@ bool APosadkaMode::StartStarlet()
     else if (Motel.Number==93)
     {
         if (Motel.Summit.CanMeet() && !PlaceSpotCars(Root)) return false;
-        for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade));
+        for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade,Motel.Summit.CanReach()));
     }
     else if (Motel.Number==91)
     {
