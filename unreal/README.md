@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№93 · Прорыв на мосту](Docs/Handoff/BridgeActing.md) · [Анимации до и после с одной камеры, 147 КиБ](Docs/Handoff/BridgeActing/Compare.mp4) · [Вся сцена со звуком, 12 с, 320 КиБ](Docs/Handoff/BridgeActing/Rush.mp4). Blender 4.3 вне UE. По сигналу **E** Утюг начинает бег на 0,66 с раньше.
+
 [№92–93 · Взгляд, опора и падение](Docs/Handoff/Third.md) · [У башни до и после, 106 КиБ](Docs/Handoff/Third/Stairs.mp4) · [«Сторона Б», 178 КиБ](Docs/Handoff/Third/Tape.mp4). Оба видео со звуком, Blender 4.3 вне UE. При третьем выборе у башни **E** решает судьбу записи из зала. Подписи зависят от №48.
 
 [Разворот Царёва и Утюга](Docs/Handoff/Pivot.md) · [До и после, Blender вне UE, 4 с, 185 КиБ](Docs/Handoff/Pivot/Pivot.mp4) · Смена направления на ходу и переступание на тесной дуге.

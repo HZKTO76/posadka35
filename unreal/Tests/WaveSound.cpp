@@ -35,6 +35,28 @@ double Rms(const Audio& A,int Begin,int Stop,int Ch)
     return std::sqrt(Sum/((Stop-Begin)*Ms));
 }
 
+// Разность с той же дорожкой без движения пиджака. Проверяем сам микс,
+// иначе эхо первого выстрела может подменить шорох в тесте по пику.
+void Jacket(const Audio& A)
+{
+    auto Diff=F::Detail::Bridge(27);
+    F::Detail::Signal(Diff);
+    F::Detail::Rush(Diff);
+    for (std::size_t I=0;I<A.size();++I)
+    {
+        const int D=int(A[I])-Diff[I];
+        assert(std::abs(D)<1800);
+        Diff[I]=int16_t(D);
+    }
+    assert(!Peak(Diff,0,5080) && !Peak(Diff,5520,6730) && !Peak(Diff,7500,End));
+    // Левая сторона громче, затем рука идёт к центру. Перекат остаётся слева.
+    const auto Pan=[&](int From,int Until){return Rms(Diff,From,Until,0)/Rms(Diff,From,Until,1);};
+    assert(Rms(Diff,5140,5200,0)>100. && Pan(5140,5200)>1.3);
+    assert(Rms(Diff,5310,5390,1)>100. && Pan(5310,5390)<1.15);
+    assert(Rms(Diff,6910,7030,0)>135. && Pan(6910,7030)>1.3);
+    assert(Rms(Diff,7160,7240,0)>50. && Rms(Diff,7360,7430,0)<25.);
+}
+
 void Charge(const Audio& A)
 {
     for (int I=0;I<8;++I)
@@ -97,6 +119,7 @@ void Verify(int Id,const Audio& A,const char* Folder)
     {
         assert(Shots.size()==2 && Shots[0]==4900 && Shots[1]==5660);
         Charge(A);
+        Jacket(A);
     }
     else {assert(Shots.empty());Dive(Id,A);}
     if (Folder)

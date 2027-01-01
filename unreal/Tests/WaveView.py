@@ -41,6 +41,12 @@ def main(args):
     prefix = args.shore or ('years' if args.years else 'tower' if args.tower else 't')
     for tick in args.ticks:
         rows = [list(map(float, line.split())) for line in export(tick).splitlines()]
+        # Сравнение поз разных ревизий с одной и той же камеры C++.
+        key = f'{prefix}{args.plan}-{args.beat}-{tick}.lens'
+        if args.save_lens:
+            (folder / key).write_text(' '.join(map(str, rows[0])), encoding='ascii')
+        if args.match_lens:
+            rows[0] = list(map(float, (args.match_lens / key).read_text(encoding='ascii').split()))
         x, y, z, u, v, w, fov, cut = rows[0]
         scene.camera.data.lens = 18/math.tan(math.radians(fov*.5))
         scene.camera.location = point((x, y, z))
@@ -80,6 +86,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('data', 'utug', 'out'):
         parser.add_argument(key, type=Path)
+    lens = parser.add_mutually_exclusive_group()
+    lens.add_argument('--save-lens', action='store_true', help='Записать параметры камеры для повторного рендера')
+    lens.add_argument('--match-lens', type=Path, help='Каталог scene с параметрами контрольной камеры')
     parser.add_argument('--samples', type=int, default=5)
     parser.add_argument('--width', type=int, default=672)
     parser.add_argument('--plan', type=int, default=7, choices=range(4, 11))
