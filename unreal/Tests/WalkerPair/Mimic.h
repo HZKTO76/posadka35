@@ -8,6 +8,7 @@
 #include "PosadkaProof.h"
 #include "PosadkaFollow.h"
 #include "PosadkaHaltRun.h"
+#include "PosadkaRoofRun.h"
 #define TEXT(s) s
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 using FKey=int;
@@ -208,6 +209,7 @@ public:
     PosadkaStory::Campaign Story{};
     PosadkaChapters::Rehearsal Chapters{};
     PosadkaHalt::Order HaltOrder{};
+    PosadkaRoof::Order RoofOrder{};
     int ChapterSaves=0;
     void SaveChapters(){++ChapterSaves;}
     struct {int Stars=0;} Pursuit{};
