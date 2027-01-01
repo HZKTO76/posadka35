@@ -1,4 +1,4 @@
-// EncoreReach DATA UTUG WARD. По расстояниям между треугольниками в см UE.
+// EncoreReach DATA UTUG WARD [--solo]. По расстояниям между треугольниками в см UE.
 // В таблице нижние оценки просветов до 40 мм. Ноль требует проверки.
 #include "PosadkaEncorePose.h"
 #include "PosadkaEncoreTrim.h"
@@ -172,7 +172,13 @@ struct Report {float Min=4;int Tick=0,Hits=0;};
 }
 int main(int argc,char** argv)
 {
-    assert(argc==4 || (argc==5 && std::string_view(argv[4])=="--baseline"));
+#ifdef P35_BEFORE_ACTING
+    assert(argc==5 && std::string_view(argv[4])=="--baseline");
+    constexpr bool Solo=false;
+#else
+    const bool Solo=argc==5 && std::string_view(argv[4])=="--solo";
+    assert(argc==4 || Solo);
+#endif
     namespace fs=std::filesystem;
     PosadkaGait::Library gait;
     Model rig;
@@ -197,9 +203,11 @@ int main(int argc,char** argv)
         auto face=rig.Parts[Face];
         PosadkaFace::Patch patch;
         patch.Prepare(face,true);
-        for (int tick=0;tick<=1920;++tick)
+        // Обе версии совпадают до последней реплики (EncoreActing).
+        const int start=Solo ? 14*120:0;
+        for (int tick=start;tick<=1920;++tick)
         {
-            const bool first=tick==0;
+            const bool first=tick==start;
             p.clear();
             const auto add=[&](const auto& mesh,auto type)
             {
@@ -215,8 +223,13 @@ int main(int argc,char** argv)
             };
             float bones[324]{};
             const float t=tick/120.f;
+#ifdef P35_BEFORE_ACTING
             const float blink=PosadkaEncore::Pose(true,t,gait,rig,bones);
             const auto cue=PosadkaFace::Recording(true,true,t,0.f);
+#else
+            const float blink=PosadkaEncore::Pose(true,t,gait,rig,bones,Solo);
+            const auto cue=PosadkaFace::Recording(true,true,t,0.f,Solo);
+#endif
             face=rig.Parts[Face];
             patch.Apply(face,cue.Smile,cue.Tension,cue.Jaw,cue.Round);
             const auto head=Get(bones,4);
@@ -276,5 +289,9 @@ int main(int argc,char** argv)
             if (r.Hits) clear=false;
         }
     }
-    assert(clear || argc==5);
+#ifdef P35_BEFORE_ACTING
+    assert(!clear);
+#else
+    assert(clear);
+#endif
 }
