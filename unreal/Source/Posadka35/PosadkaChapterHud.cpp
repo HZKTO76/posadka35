@@ -179,7 +179,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
-            if (R.Page==92) Row(UTF8_TO_TCHAR(Escape.Action()),352,19,Cool);
+            if (R.Page==93) Row(TEXT("I    Закрыть журнал. На стоянке у площади нажми E для вылета."),352,18,Cool);
+            else if (R.Page==92) Row(UTF8_TO_TCHAR(Escape.Action()),352,19,Cool);
             else if (R.Page==91 && R.HasLawyerCall() && Play.Tape>=0.)
             {
                 const int Slot=std::min(2,int((Play.Tape+1.e-6)/PosadkaPardon::Seconds));

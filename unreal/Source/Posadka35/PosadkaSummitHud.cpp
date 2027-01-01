@@ -1,0 +1,90 @@
+// У площадки в городе и в кабине нужны разные подсказки. Две метки
+// показывают положение и скорость независимо от цвета сигнала.
+#include "PosadkaHud.h"
+#include "PosadkaMode.h"
+#include "PosadkaCar.h"
+#include "PosadkaWalker.h"
+#include "PosadkaPardonGuide.h"
+
+void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,float H)
+{
+    using P=PosadkaSummit::Phase;
+    if (Mode.Chapters.Book.Page!=93 || Mode.Chapters.Open) return;
+    const auto& V=Mode.Motel.Summit;
+    const auto Color=[](unsigned Hex)
+    {
+        return FLinearColor::FromSRGBColor(FColor(uint8(Hex>>16),uint8(Hex>>8),uint8(Hex)));
+    };
+    const auto Ink=Color(0x0f1921),Paper=Color(0xfffaf1),Warm=Color(0xffc27a);
+    const auto Dim=Color(0xa9bdcc),Signal=Color(0x84efcf),Track=Color(0x415764);
+    if (!V.Active())
+    {
+        Box(26,Top,498,151,Ink);
+        Label(TEXT("РАЗВЯЗКА    /    ДВА ОГНЯ"),44,Top+23,18,Warm,454);
+        if (!IsValid(Mode.Car) || Mode.Variant!=PosadkaLineup::Torp || Mode.Pursuit.Stars ||
+            Mode.Car->TyreState().Overturned || IsValid(Mode.Walker))
+        {
+            Label(Mode.Pursuit.Stars ? TEXT("Сначала уйди от погони"):
+                IsValid(Mode.Car) && Mode.Car->TyreState().Overturned ? TEXT("Поставь машину на колёса"):
+                TEXT("Вернись за руль Читырки"),44,Top+65,18,Paper,454);
+            return;
+        }
+        const auto At=Mode.Car->GetActorLocation();
+        const double M=PosadkaPardon::Distance(.01*At.X,.01*At.Y);
+        Label(FString::Printf(TEXT("Октябрьская площадь    /    %.1f м"),M),44,Top+54,17,Paper,454);
+        Label(M>PosadkaPardon::Radius ? TEXT("Вернись на стоянку у площади"):
+            !Mode.CanPassKey() ? TEXT("Останови Читырку"):
+            Mode.Story.Lead==PosadkaStory::Hero::Utyug ? TEXT("Tab    Передай ключи Царёву"):
+            TEXT("E    Лететь к башне Гоши"),44,Top+86,19,Signal,454);
+        Label(Mode.bSummitMissing ? TEXT("Проверь модели. Доступен журнал."):
+            TEXT("I    К финальному решению"),44,Top+124,16,Dim,454);
+        return;
+    }
+    const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
+    const bool Hover=V.Now==P::Hold,Listen=V.Now==P::Listen;
+    const float Y=H-(Hover || Listen ? 132.f:96.f);
+    Box(X-14,Y,Width+28,H-Y,Ink);
+    if (Hover || Listen)
+    {
+        const auto Marker=[&](float At,float Center,float Range,float Height,bool Good)
+        {
+            const float Span=Width-141;
+            const float Edge=X+131;
+            Box(Edge,Height,Span,4,Track);
+            Box(Edge+(Center-Range)*Span,Height-3,Range*Span*2,10,Signal);
+            Box(Edge+std::clamp(At,0.f,1.f)*Span-4,Height-7,8,18,Good ? Paper:Warm);
+        };
+        if (Hover)
+        {
+            Label(V.Ready() ? TEXT("E    Посадить вертолёт"):TEXT("1   Влево     2   Вправо     Отпусти клавишу до центра"),
+                X,Y+18,19,V.Ready() ? Signal:Paper,Width);
+            Label(TEXT("Снос"),X,Y+53,16,Paper,119);
+            Label(TEXT("Скорость"),X,Y+82,16,Paper,119);
+            Marker(.5f+float(V.Offset/680.),.5f,42.f/680.f,Y+51,std::abs(V.Offset)<=42.);
+            Marker(.5f+float(V.Speed/350.),.5f,48.f/350.f,Y+80,std::abs(V.Speed)<=48.);
+        }
+        else
+        {
+            Label(V.OnBeat() ? TEXT("E    Сейчас!"):V.Taps ? TEXT("Ещё один удар в такт"):
+                V.Misses ? TEXT("Повтори два удара по метке"):TEXT("E    Дважды в такт. Следи за светлой полосой"),
+                X,Y+18,19,V.OnBeat() ? Signal:Paper,Width);
+            Label(V.Taps ? TEXT("2    /    2"):TEXT("1    /    2"),X,Y+54,17,Paper,119);
+            Marker(float(V.T/3.),float(V.BeatAt()/3.),float(V.Width()/3.),Y+52,V.OnBeat());
+            Label(V.Known && !V.Taps ? TEXT("3    Рома откроет по старому коду"):
+                TEXT("Утюг    /    Условный стук"),X,Y+82,17,Dim,Width);
+        }
+    }
+    else if (V.Now==P::Relay)
+    {
+        Label(V.Blocked ? TEXT("Tab    Попробуй ещё раз"):TEXT("Tab    Передай ход Утюгу"),X,Y+26,20,Signal,Width);
+        Label(TEXT("Царёв даст отсчёт. Утюг подаст сигнал."),X,Y+49,16,Paper,Width);
+    }
+    else if (V.Speak().Actor>=0)
+    {
+        const auto& L=V.Speak();
+        Label(L.Actor==0 ? TEXT("ЦАРЁВ"):L.Actor==1 ? TEXT("УТЮГ"):
+              L.Actor==2 ? TEXT("ДЮША    /    РАЦИЯ"):TEXT("РОМА    /    РАЦИЯ"),X,Y+18,16,Warm,Width);
+        Label(FString(UTF8_TO_TCHAR(L.Text)),X,Y+49,20,Paper,Width);
+    }
+    Label(TEXT("R    Повторить вылет       I    Журнал       Backspace    Выйти"),X,H-18,15,Dim,Width);
+}
