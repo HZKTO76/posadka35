@@ -52,7 +52,7 @@ struct Grip
         }
     }
 
-    void Apply(const PosadkaRig::Vertex& V,Vec& P,Vec* N=nullptr,Vec* T=nullptr) const
+    void Apply(const PosadkaRig::Vertex& V,Vec& P,Vec* N=nullptr,Vec* T=nullptr,float Release=0.f) const
     {
         if (V.P.Y>=.79f || V.P.Y<.6f || std::abs(V.P.X)<.09f ||
             std::abs(V.P.X)>.25f || std::abs(V.P.Z)>.10f) return;
@@ -94,14 +94,15 @@ struct Grip
             const float Pad=X-Root[Digit]+Bend[Digit]*U;
             const float Arc=Z-Fan[Digit]*U*Ramp(U,1.8f,4.5f);
             const float Phi=.62f+D*(Digit==3 ? .412f:.324f);
-            const float Delta=std::max(0.f,Phi-1.57f),Lift=H.Spoke[Digit];
+            const float Delta=std::max(0.f,Phi-1.57f),Lift=std::max(H.Spoke[Digit],I ? Release:0.f);
             const float Angle=Phi-Delta*Lift;
             const float R=2.72f+.9f*Pad+.16f*Lift-(Digit==3 ? .39f:0.f);
             const float C=std::cos(Angle),S=std::sin(Angle);
             const float Sn=std::sin(Arc/Radius),Cs=std::cos(Arc/Radius);
-            const float Outer=Radius+R*C-Delta*Lift*3.f;
+            const float Unwrap=I ? Release:0.f;
+            const float Outer=Radius+R*C-Delta*Lift*3.f*(1.f-Unwrap);
             Across+=(Outer*Sn-L)*Fold;
-            Depth+=(R*S-Depth)*Fold;
+            Depth+=(R*S+Delta*Unwrap*2.6f-Depth)*Fold;
             Reach+=(Outer*Cs-Reach)*Fold;
             if (N || T)
             {

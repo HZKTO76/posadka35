@@ -625,15 +625,18 @@ void APosadkaCar::Tick(float DeltaSeconds)
     {
         bRoadExpression=!Mode->bStory || Mode->Story.Mode==PosadkaStory::Phase::Travel ||
                         Mode->Story.Mode==PosadkaStory::Phase::Finished;
-        if (Mode->bStory && Mode->Story.Mode==PosadkaStory::Phase::Brake)
-            DriverFace=PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false);
-        else if (Mode->bStory)
+        if (Mode->bStory)
         {
-            DriverFace=PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
+            const bool bPhoto=Mode->Story.Mode==PosadkaStory::Phase::Brake;
+            DriverFace=bPhoto ? PosadkaFace::Story(Mode->Story,Mode->Story.Lead,{},Mode->Story.Time,false)
+                              : PosadkaFace::Passing(Mode->Story,Mode->Story.Lead,Mode->Talk);
             if (Mode->Car==this && !Mode->Walker && !Mode->bGarage && !Mode->bMap &&
                 !Mode->Pursuit.Stars && !Drive.Tyres.Overturned && Mode->Variant==PosadkaLineup::Torp &&
                 Pilot->HasRole(Mode->Story.Lead==PosadkaStory::Hero::Utyug))
-                DriverFace=Mode->AfterPhoto.Apply(Mode->Story,DriverFace);
+            {
+                if (!bPhoto) DriverFace=Mode->AfterPhoto.Apply(Mode->Story,DriverFace);
+                DriverFace.DriverBrake=Mode->AfterPhoto.Hand(Mode->Story);
+            }
         }
         else if (Mode->bChapters && Mode->Chapters.Book.Page==18 && Mode->BeatRide.Taken &&
                  !Mode->Walker && Mode->Car==this && Mode->Story.Lead==PosadkaStory::Hero::Utyug && Pilot->HasRole(true))

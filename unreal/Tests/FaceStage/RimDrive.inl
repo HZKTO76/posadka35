@@ -39,13 +39,16 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
             assert(Sight.P.at(I)==Vector(P));
         });
         const PosadkaSteeringGrip::Grip Rim(Bones,3.2f*.62f*Input);
+        float Original[27*12];
+        std::memcpy(Original,Bones,sizeof(Bones));
+        const PosadkaLever::Reach Pull(Bones,Utug,Car.Variant==Torp ? Cue.DriverBrake:0.f,Active);
         int Changed[2]{};
         assert(Hull.P.size()==Rest.size());
         Skin(Mesh,Bones,0,[&](size_t I,Vec P,Vec N,Vec T)
         {
             const auto& V=Rest[I];
-            const auto Raw=P;
-            if (Active) Rim.Apply(V,P,&N,&T);
+            const auto Raw=Bone(Original,V).Point(V.P).UE(100);
+            if (Active) Pull.Apply(Rim,V,P,&N,&T);
             if ((P+Raw*(-1)).Size2()>1.e-6f) ++Changed[V.P.X<0];
             assert(Hull.P[I]==Vector(P) && S.Dynamic[0].N[I]==Vector(N));
             assert(S.Dynamic[0].Tangents[I].V==Vector(T));
@@ -88,6 +91,47 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     // Глаза и поворот головы срабатывают независимо от коррекции кистей.
     const auto Neutral=Hull.P;
     PosadkaFace::Cue Cue;
+    // Шаг времени и руль неизменны. Меняется только вес переноса кисти.
+    for (float Brake:{.15f,.33f,.59f,.78f,1.f,.53f,0.f})
+    {
+        Cue.DriverBrake=Brake;
+        const int Count=Hull.Updates;
+        Pilot.Drive(0,0,&Cue);
+        Verify(true,0,Cue);
+        assert(S.LastBrake==Brake && Hull.Updates==Count+1 && Sight.P==Look0);
+        for (size_t I=0;I<Rest.size();++I)
+            if (Rest[I].P.X>.09f) assert(Hull.P[I]==Neutral[I]);
+        assert((Hull.P==Neutral)==(Brake==0.f));
+        Pilot.Drive(0,0,&Cue);
+        assert(Hull.Updates==Count+1);
+        if (Brake==1.f)
+        {
+            const auto BrakeHull=Hull.P;
+            Car.Variant=Lanos;
+            Pilot.Drive(0,0,&Cue);
+            Verify(true,0,Cue);
+            assert(S.LastBrake==0.f && Hull.P==Neutral);
+            Car.Variant=Torp;
+            Pilot.Drive(0,0,&Cue);
+            assert(Hull.P==BrakeHull && S.LastBrake==Brake);
+        }
+    }
+    // Участок шеи в Face привязан к плечу. При изменении только
+    // взгляда он должен сохранить ту же позу с ручником и без него.
+    for (float Brake:{0.f,.46f,1.f})
+    {
+        Cue.DriverBrake=Brake;
+        Pilot.Drive(0,1.f,&Cue);
+        const auto Neck=Pilot.Main.Parts[Face].P;
+        const int Uploaded=Hull.Updates;
+        Cue.Glance=.09f;
+        Pilot.Drive(0,1.f,&Cue);
+        assert(Hull.Updates==Uploaded && Pilot.Main.Parts[Face].P==Neck);
+        Cue.Glance=0;
+    }
+    Cue={};
+    Pilot.Drive(0,0,&Cue);
+    assert(Hull.P==Neutral);
     Cue.Glance=.14f;
     const int Before=Hull.Updates;
     Pilot.Drive(0,0,&Cue);
@@ -157,6 +201,39 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         }
         ++Compared;
     }
+    // Рука уходит с обода при повороте вправо и возвращается при
+    // контррулении. Общие моменты должны дать ту же сетку на всех частотах.
+    Car.Variant=Torp;
+    const double Out=Utug ? .43:.40,Back=Utug ? .59:.53;
+    int Braking=0;
+    double EyeDelta2=0.;
+    for (int Tick=0;Tick<=168;++Tick)
+    {
+        const double Seconds=Tick/120.;
+        Cue.DriverBrake=float(std::clamp(std::min(Seconds/Out,1.-(Seconds-Out-.25)/Back),0.,1.));
+        const float Input=.56f/.62f*std::sin(float(Seconds)*4.5f);
+        for (int J=0;J<3;++J)
+            if (!(Tick%(4>>J))) Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue);
+        if (Tick%4) continue;
+        for (int J:{1,2})
+        {
+            assert(Runs[J].Main.Parts[Body].P==Runs[0].Main.Parts[Body].P);
+            // Часы взгляда накапливают DeltaSeconds в float. Измеряем
+            // погрешность движения глаз отдельно от равенства сетки тела.
+            const auto& Positions=Runs[0].Top.Parts[Eyes-Lashes].P;
+            const auto& Current=Runs[J].Top.Parts[Eyes-Lashes].P;
+            assert(Current.size()==Positions.size());
+            for (size_t K=0;K<Positions.size();++K)
+            {
+                const auto D=Current[K]-Positions[K];
+                EyeDelta2=std::max(EyeDelta2,double(D.X*D.X+D.Y*D.Y+D.Z*D.Z));
+            }
+            assert(Runs[J].Pose->LastBrake==Cue.DriverBrake);
+        }
+        ++Braking;
+    }
+    std::fprintf(stderr,"brake_drive utug=%d common_30_60_120=%d eye_mm=%.8f\n",Utug,Braking,10.*std::sqrt(EyeDelta2));
+    assert(EyeDelta2<1.e-6);
     std::fprintf(stderr,"rim_drive utug=%d variants=%d vertices=%zu end_left=%d end_right=%d common_30_60_120=%d\n",
         Utug,PosadkaLineup::Count,Rest.size(),Changed[0],Changed[1],Compared);
 }

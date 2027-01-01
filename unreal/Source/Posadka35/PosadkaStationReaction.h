@@ -12,7 +12,14 @@ class StationReaction
     PosadkaStory::Hero Driver{};
     PosadkaStory::Stop Destination{};
     float Age=0,Look=0;
-    bool Active=false;
+    bool Active=false,OnBrake=false;
+    double Reach=0.;
+
+    static bool MovingShot(const PosadkaStory::Campaign& C)
+    {
+        using namespace PosadkaStory;
+        return C.Mode==Phase::Brake && C.Place==Stop::Station && !C.Tripod;
+    }
 
     bool Here(const PosadkaStory::Campaign& C) const
     {
@@ -21,14 +28,39 @@ class StationReaction
             (Destination==Stop::Station || (C.StationDriver==Driver && C.Caught==(Destination==Stop::Square)));
     }
 public:
+    // Линейный ход руки. Кривую движения задаёт сама поза.
+    float Hand(const PosadkaStory::Campaign& C) const
+    {
+        if (OnBrake) return MovingShot(C) && Driver==C.Lead && C.Brake.Time>0. ? float(Reach):0.f;
+        return Here(C) ? float(Reach):0.f;
+    }
+
     // До Advance ещё есть часы сигнала и выдержки. После него уже известен
     // маршрут. Передаём предыдущий кадр только при выходе из съёмки.
     void Tick(const PosadkaStory::Campaign& C,const PosadkaStory::Input& In,double Dt,const Cue* Previous)
     {
         using namespace PosadkaStory;
-        if (In.Skip) { Active=false; return; }
+        if (In.Skip) { Active=OnBrake=false; Reach=0.; return; }
+        const double Step=std::isfinite(Dt) ? std::clamp(Dt,0.,.1):0.;
+        const bool Utug=C.Lead==Hero::Utyug;
+        const double Back=Step/(Utug ? .59:.53);
+        if (MovingShot(C))
+        {
+            // Физический ручник работает и до сигнала. При коротком
+            // нажатии возвращаемся с достигнутой точки без полного взмаха.
+            if (!OnBrake || C.Lead!=Driver || C.Brake.Time==0.) Reach=0.;
+            Driver=C.Lead;
+            Active=false;
+            OnBrake=true;
+            if (C.Brake.Time>0.)
+                Reach=std::clamp(Reach+(In.Handbrake ? Step/(Utug ? .43:.40):-Back),0.,1.);
+            return;
+        }
+        // В кадре смены фазы часы ручника уже сброшены. Сохраняем
+        // положение кисти и со следующего шага ведём её обратно к рулю.
         if (Previous)
         {
+            if (!OnBrake || C.Lead!=Driver || C.Place==Stop::Station) Reach=0.;
             From=*Previous;
             Driver=C.Lead;
             Destination=C.Place;
@@ -36,8 +68,13 @@ public:
             Age=0;
             Look=1.f;
         }
-        else if (Active) Age+=float(std::clamp(Dt,0.,.1));
-        if (Age>=1.1f || !Here(C)) { Active=false; return; }
+        else if (Active)
+        {
+            Age+=float(Step);
+            Reach=std::max(0.,Reach-Back);
+        }
+        OnBrake=false;
+        if (Age>=1.1f || !Here(C)) { Active=false; Reach=0.; return; }
         // Только после фактической остановки. Разгон уводит глаза обратно
         // на дорогу. Новая остановка не повторяет этот взгляд.
         if (!(In.SpeedKmh>=0. && In.SpeedKmh<1.))
