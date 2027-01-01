@@ -270,7 +270,14 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
                 assert(in==bool(hud.find("Бросить круг сейчас")));
                 assert(in==run.Ring.InReach(r.First(72)));
             }
-            else assert(hud.find(run.Ring.Now==PosadkaLifebuoy::Phase::Air ? "летит":"Выбираю линь"));
+            else
+            {
+                const bool flying=run.Ring.Now==PosadkaLifebuoy::Phase::Air;
+                assert(hud.find(flying ? "летит":"Выбираю линь"));
+                assert(hud.find(flying ? "Высота":"До броска"));
+                assert(!hud.find("До броска 0.0 с"));
+                assert(std::abs(pin.y-band.y+7.f+12.f*float(run.Ring.Elevation()))<.001f);
+            }
             return;
         }
     }
@@ -347,6 +354,18 @@ void Check(int w,int h,Coverage& seen)
             assert(r.Record(1,true) && r.Record(2,true));
             show();
             auto& cast=m.Chapters.Ring;
+            using Buoy=PosadkaLifebuoy::Cast;
+            for (double sign:{-1.,1.}) for (double delta:{-.0001,0.,.0001})
+            {
+                const double at=Buoy::Target(r.First(72))+sign*(Buoy::Reach+delta);
+                const double angle=std::acos(1.-2.*(at-Buoy::NearM)/(Buoy::FarM-Buoy::NearM));
+                cast.Elapsed=Buoy::Period*angle/(2.*std::acos(-1.));
+                assert(cast.InReach(r.First(72))==(delta<=0.));
+                show();
+                cast.Elapsed=Buoy::Period-cast.Elapsed;
+                show();
+            }
+            cast={};
             for (int i=0;i<190;++i)
             {
                 cast.Advance(1./30.,i==0,r.First(72));

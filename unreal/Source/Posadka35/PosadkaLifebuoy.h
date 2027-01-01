@@ -17,27 +17,37 @@ struct Cast
     static double Flight(){return (Up+std::sqrt(Up*Up+2.*Gravity*Height))/Gravity;}
     // Механик держит лодку у конца настила, Царёв может шагнуть ближе.
     static double Target(bool Help){return Help ? 5.4:6.4;}
-    static bool Touch(double At,bool Help){return std::abs(At-Target(Help))<=Reach;}
+    // Допуск только для округления на обоих краях после cos и вычитания.
+    static bool Touch(double At,bool Help){return std::abs(At-Target(Help))<=Reach+1.e-12;}
     static double Aim(double Time)
     {
         return NearM+(FarM-NearM)*.5*(1.-std::cos(6.283185307179586*Time/Period));
     }
     bool Caught() const {return Now==Phase::Held;}
     bool InReach(bool Help) const {return Now==Phase::Aim && Touch(Aim(Elapsed),Help);}
-    double Distance() const
+    // Удерживаем круг у руки, пока метка на шкале показывает дальность броска.
+    double HaulTime() const {return Pull+.5*std::max(0.,RangeM-NearM);}
+    static double Ease(double T)
+    {
+        T=std::clamp(T,0.,1.);
+        return T*T*(3.-2.*T);
+    }
+    double Travel() const
     {
         switch (Now)
         {
-        case Phase::Aim:return Aim(Elapsed);
+        case Phase::Aim:return 0.;
         case Phase::Air:return RangeM*Elapsed/Flight();
-        case Phase::Haul:return RangeM*(1.-Elapsed/Pull);
+        case Phase::Haul:return RangeM*(1.-Ease(Elapsed/HaulTime()));
         case Phase::Held:return RangeM;
         }
         return 0.;
     }
+    double Distance() const {return Now==Phase::Aim ? Aim(Elapsed):Travel();}
     double Elevation() const
     {
         if (Now==Phase::Aim) return Height;
+        if (Now==Phase::Haul) return Height*Ease(1.-(HaulTime()-Elapsed)/.45);
         return Now==Phase::Air ? std::max(0.,Height+Up*Elapsed-.5*Gravity*Elapsed*Elapsed):0.;
     }
     void Advance(double Dt,bool Throw,bool Help)
@@ -63,9 +73,9 @@ struct Cast
             Elapsed-=Flight();
             Now=Touch(RangeM,Help) ? Phase::Held:Phase::Haul;
         }
-        if (Now==Phase::Haul && Elapsed>=Pull)
+        if (Now==Phase::Haul && Elapsed>=HaulTime())
         {
-            Elapsed-=Pull;
+            Elapsed-=HaulTime();
             Now=Phase::Aim;
             RangeM=0.;
         }

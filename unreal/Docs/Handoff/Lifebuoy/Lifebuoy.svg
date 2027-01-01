@@ -1,28 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 860" width="1060" height="860">
-<rect width="1060" height="860" fill="#0c1117"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 1125" width="1060" height="1125">
+<rect width="1060" height="1125" fill="#0c1117"/>
 <g font-family="DejaVu Sans, sans-serif">
 <text x="36" y="36" fill="#f0f3f6" font-size="21" font-weight="bold">75   /   Дыши, брат</text>
 <text x="1024" y="36" fill="#acbdc9" font-size="17" text-anchor="end">Команды HUD из C++   ·   SVG вне UE</text>
-<text x="36" y="81" fill="#75dde9" font-weight="bold" font-size="19">01    Царёв целится</text>
+<text x="36" y="81" fill="#75dde9" font-weight="bold" font-size="19">01    Недолёт. Царёв подтягивает линь</text>
 <g transform="translate(-110 -289)">
-<rect x="156" y="493" width="966" height="5" fill="rgb(198,207,211)"/>
-<rect x="647.587" y="489" width="176.027" height="13" fill="rgb(241,244,244)"/>
-<rect x="741.333" y="482" width="10" height="27" fill="rgb(90,226,242)"/>
+<rect x="156" y="509" width="966" height="5" fill="rgb(198,207,211)"/>
+<rect x="647.587" y="505" width="176.027" height="13" fill="rgb(241,244,244)"/>
+<rect x="248.183" y="497.559" width="10" height="27" fill="rgb(255,196,111)"/>
+<text x="146" y="418.12" font-size="18" fill="rgb(90,226,242)">Плечо повреждено. Утюг держится за крыло одной рукой.</text>
+<text x="146" y="462.14" font-size="21" fill="rgb(241,244,244)">Не добросил. Выбираю линь…</text>
+<text x="146" y="541.12" font-size="18" fill="rgb(198,207,211)">До Утюга 5.4 м     •     До круга 0.9 м     •     До броска 0.5 с</text>
+</g>
+<text x="36" y="346" fill="#75dde9" font-weight="bold" font-size="19">02    Повторный бросок</text>
+<g transform="translate(-110 -24)">
+<rect x="156" y="509" width="966" height="5" fill="rgb(198,207,211)"/>
+<rect x="647.587" y="505" width="176.027" height="13" fill="rgb(241,244,244)"/>
+<rect x="746.767" y="498" width="10" height="27" fill="rgb(90,226,242)"/>
 <text x="146" y="418.12" font-size="18" fill="rgb(90,226,242)">Плечо повреждено. Утюг держится за крыло одной рукой.</text>
 <text x="146" y="462.14" font-size="21" fill="rgb(90,226,242)">E     Бросить круг сейчас!</text>
-<text x="146" y="541.12" font-size="18" fill="rgb(198,207,211)">До Утюга 5.4 м     •     Дальность броска 5.5 м</text>
+<text x="146" y="541.12" font-size="18" fill="rgb(198,207,211)">До Утюга 5.4 м     •     Дальность броска 5.6 м</text>
 </g>
-<text x="36" y="346" fill="#75dde9" font-weight="bold" font-size="19">02    Круг в воздухе</text>
-<g transform="translate(-110 -24)">
-<rect x="156" y="493" width="966" height="5" fill="rgb(198,207,211)"/>
-<rect x="647.587" y="489" width="176.027" height="13" fill="rgb(241,244,244)"/>
-<rect x="520.172" y="482" width="10" height="27" fill="rgb(255,196,111)"/>
+<text x="36" y="611" fill="#75dde9" font-weight="bold" font-size="19">03    Круг в воздухе</text>
+<g transform="translate(-110 241)">
+<rect x="156" y="509" width="966" height="5" fill="rgb(198,207,211)"/>
+<rect x="647.587" y="505" width="176.027" height="13" fill="rgb(241,244,244)"/>
+<rect x="523.57" y="483.192" width="10" height="27" fill="rgb(255,196,111)"/>
 <text x="146" y="418.12" font-size="18" fill="rgb(90,226,242)">Плечо повреждено. Утюг держится за крыло одной рукой.</text>
 <text x="146" y="462.14" font-size="21" fill="rgb(241,244,244)">Круг летит. Держись!</text>
-<text x="146" y="541.12" font-size="18" fill="rgb(198,207,211)">До Утюга 5.4 м     •     До круга 3.4 м</text>
+<text x="146" y="541.12" font-size="18" fill="rgb(198,207,211)">До Утюга 5.4 м     •     До круга 3.5 м     •     Высота 1.2 м</text>
 </g>
-<text x="36" y="611" fill="#75dde9" font-weight="bold" font-size="19">03    Утюг поймал круг</text>
-<g transform="translate(-110 241)">
+<text x="36" y="876" fill="#75dde9" font-weight="bold" font-size="19">04    Утюг поймал круг</text>
+<g transform="translate(-110 506)">
 <text x="146" y="418.12" font-size="18" fill="rgb(90,226,242)">Утюг в круге. Теперь подтяни лодку к нему.</text>
 <text x="146" y="463.8" font-size="20" fill="rgb(241,244,244)">1     Тянуть лодку за борт</text>
 <text x="146" y="501.8" font-size="20" fill="rgb(241,244,244)">2     Взять у механика трос БПАН</text>

@@ -113,6 +113,21 @@ void LifebuoyRuns(const fs::path& Root)
                 assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Air);
                 Wait(Live,Hz);Pending(Live);assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Haul);
                 Wait(Live,Hz);Pending(Live);assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Aim);
+                // Перелёт. Повторный ввод во время вытягивания не сокращает линь.
+                for (int I=0;Chapter.Ring.Distance()<8.99;++I)
+                {
+                    assert(I<6*Hz);Key(Live,K::None);
+                }
+                Key(Live,K::E);Wait(Live,2*Hz);Pending(Live);
+                assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Haul);
+                const double Before=Chapter.Ring.Travel();
+                Key(Live,K::E);Key(Live,Choice);Pending(Live);
+                assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Haul && Chapter.Ring.Travel()<Before);
+                for (int I=0;Chapter.Ring.Now==PosadkaLifebuoy::Phase::Haul;++I)
+                {
+                    assert(I<4*Hz);Key(Live,K::None);
+                }
+                assert(Chapter.Ring.Now==PosadkaLifebuoy::Phase::Aim);
                 Aim(Live);Wait(Live,6*Hz);Pending(Live); // Пропуск целого цикла.
                 for (K Input:{K::Enter,K::One,K::Two}) {Key(Live,Input);Pending(Live);}
                 Aim(Live);Key(Live,K::E,K::One);
@@ -156,7 +171,7 @@ void LifebuoyRuns(const fs::path& Root)
             Key(Loaded,K::Tab);assert(Loaded.Story.Lead==Hero::Utyug && Loaded.ChapterRole());
 
             Csv<<Hz<<','<<Cue<<','<<Hurt<<','<<Mechanic<<','<<Strap<<','<<Rope<<','<<Pick<<','
-               <<Hurt<<','<<Flight<<','<<Complete.size()<<'\n';
+               <<(Hurt ? 2:0)<<','<<Flight<<','<<Complete.size()<<'\n';
             ++Runs;if (Pick==2) ++Ropes;
         }
     }
