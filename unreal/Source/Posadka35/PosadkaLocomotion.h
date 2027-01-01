@@ -115,12 +115,18 @@ struct State
         StepWeight=Ease(StepWeight,1.f-.9f*Pivoting,27.f);
         // У короткого шага в повороте такая же короткая дистанция за цикл.
         const float Stride=PosadkaGait::Library::StrideCm(Run)*std::max(.12f,Move)*Amplitude;
-        // Не ускорять шаг рывком сразу после упора в препятствие.
-        const float Step=Travel ? std::min(D*StepWeight/Stride,2.3f*Seconds):0.f;
+        // Длительная смена направления. Накапливаем невыполненный доворот
+        // в градусах, разгружаем на 120° за каждый полушаг. При сменах
+        // вперёд-назад без паузы нельзя надолго оставлять одну стопу на полу.
+        const float Late=Smooth((1.f-StepWeight)/.74f)*Smooth(Speed/100.f);
+        const float Catchup=Smooth((Twist-55.f)/65.f);
+        const float Replant=1.12f*Catchup*Late*Dt*Smooth((360.f-Speed)/125.f);
+        const float Step=Travel ? std::min(std::max(D*StepWeight/Stride,Replant),2.3f*Seconds):0.f;
+        Twist=std::clamp(Twist+std::abs(Angle)*Late-240.f*Step-180.f*Dt*(1.f-Late),0.f,180.f);
         Phase+=Step+Centre(Run)-Centre(OldRun);
         Phase-=std::floor(Phase);
     }
 private:
-    float LastVertical=0,Impact=0,LandTime=.24f;
+    float LastVertical=0,Impact=0,LandTime=.24f,Twist=0;
 };
 }

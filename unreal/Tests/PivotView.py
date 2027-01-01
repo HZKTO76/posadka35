@@ -31,8 +31,9 @@ def compare(args):
         marks.location.x = tips.location.x = -float(pos % .25)
         scene.render.filepath = str(out / f'turn{i:02}.jpg')
         bpy.ops.render.render(write_still=True)
+    motion = 'Смена шага W/S' if args.switch else 'Разворот 180°'
     labels = [(12, 'До', '0xffcd83'), (332, 'После', '0x79e4b7'),
-              (96, 'Разворот 180°  ·  ×0,5', 'white'), (454, 'Blender 4.3  ·  вне UE', 'white')]
+              (92, motion + '  ·  ×0,5', 'white'), (454, 'Blender 4.3  ·  вне UE', 'white')]
     filters = 'pad=640:240:0:28:color=0x101b25,drawbox=x=319:y=0:w=2:h=240:c=0x101b25:t=fill'
     for x, label, color in labels:
         filters += f",drawtext=font=DejaVu Sans:fontsize=15:fontcolor={color}:x={x}:y=6:text='{label}'"
@@ -47,4 +48,5 @@ if __name__ == '__main__':
     for arg in ('data', 'before', 'after', 'out'):
         parser.add_argument(arg, type=Path)
     parser.add_argument('--samples', type=int, default=4)
+    parser.add_argument('--switch', action='store_true', help='Два экспорта RunTurns')
     compare(parser.parse_args())

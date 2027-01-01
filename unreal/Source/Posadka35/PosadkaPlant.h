@@ -44,7 +44,11 @@ class Feet
         Vec Toe{};
         Vec Normal{0,1,0};
         bool Held=false;
+        Vec Fixed{};
+        float Gap=1.f;
     } Pair[2];
+    Root Previous;
+    bool HasPrevious=false;
     float Pivot=0,StopTime=1;
     int SupportSide=0;
     bool Moving=false;
@@ -59,6 +63,32 @@ class Feet
         const Vec Axis=Cross(Original.Y,Up);
         const float Scale=1.f/std::max(.01f,1.f+Original.Y.Dot(Up));
         return Map(Original,[&](Vec V){return V+Cross(Axis,V)+Cross(Axis,Cross(Axis,V))*Scale;});
+    }
+
+    // Одна нога уже нагружена, а капсула успела развернуться за кадр.
+    // Считаем движение лодыжки в мире, включая поворот вокруг таза.
+    // Порог ниже в опоре и плавно растёт при отрыве на 7–21 мм.
+    void Brake(const State& S,int I,float BendStep,Vec& A) const
+    {
+        if (!HasPrevious || S.Dt<=0.f || S.Amplitude>=1.f || S.Run>=.96f) return;
+        const auto& P=Pair[I];
+        const Vec Delta{float(S.At.Y-Previous.Y)*.01f,0,float(Previous.X-S.At.X)*.01f};
+        const float Angle=float(std::remainder(Previous.Yaw-S.At.Yaw,360.))*Rad;
+        const Vec Stationary=Rotate(Delta,-float(S.At.Yaw)*Rad)+Rotate(P.Fixed,Angle);
+        const Vec Shift{Stationary.X-A.X,0,Stationary.Z-A.Z};
+        const float Length=std::sqrt(Shift.Size2());
+        const float Weight=Smooth((1.f-S.Amplitude)/.08f)*Smooth((.9f-S.Run)/.4f);
+        const float Grip=Smooth((.021f-P.Gap)/.014f)*(1.f-S.Air);
+        // Скорости в м/с. Мягкое ограничение x/(1+x^8)^(1/8) сохраняет
+        // малые перемещения. Максимальная поправка до разведения ног 16 см.
+        const float Cap=(5.8f-3.35f*Grip*Weight+1.3f*(1.f-Weight)+2.f*S.Run)*S.Dt;
+        const float Ratio=Length/std::max(Cap,1.e-6f);
+        const float Fourth=Ratio*Ratio*Ratio*Ratio;
+        const float Retain=1.f-1.f/std::sqrt(std::sqrt(std::sqrt(1.f+Fourth*Fourth)));
+        const float Mix=Smooth((1.f-S.Amplitude)/.008f)*Smooth((.96f-S.Run)/.36f);
+        A=A+Shift*(Mix*std::min(Retain,.16f/std::max(Length,.001f)));
+        const float Limit=.043f+.011f*BendStep*BendStep;
+        A.X=I ? std::clamp(A.X,-.32f,-Limit):std::clamp(A.X,Limit,.32f);
     }
 
     static void Solve(float* B,int Side,Vec Goal,Axes Boot)
@@ -172,14 +202,20 @@ public:
             {
                 const Vec Offset{float(S.At.Y-P.Y)*.01f,0,float(P.X-S.At.X)*.01f};
                 const Vec Local=Rotate(Offset,-float(S.At.Yaw)*Rad);
-                const float Arc=std::clamp(float(std::remainder(P.Yaw-S.At.Yaw,360.)),-36.f,36.f)*Rad;
+                // На шаге даём корпусу довернуться, пока носок ещё держит пол.
+                const float Running=Smooth(S.Run*2.f);
+                const float YawLimit=36.f+12.f*(1.f-Running)*Smooth((1.f-S.Amplitude)/.008f);
+                const float Arc=std::clamp(float(std::remainder(P.Yaw-S.At.Yaw,360.)),-YawLimit,YawLimit)*Rad;
                 const Vec Toe=Rotate(M.Rotate({0,-.08f,.106f}),Arc);
                 const Vec Roll=(Rotate(P.Toe,Arc)+Toe*(-1))*Smooth((Phase-.315f+.138f*S.Run)/.067f);
                 const Vec Delta{Local.X+Roll.X-A.X,0,Local.Z+Roll.Z-A.Z};
                 // Отпустить опору на слишком крутом развороте, не скрещивая ноги.
                 const float Length=std::sqrt(Delta.Size2());
-                const float ReachLimit=.195f-.07f*Smooth((std::abs(S.Turn)-.45f)/.45f);
-                const float Strength=W*std::min(1.f,ReachLimit/std::max(.001f,Length));
+                const float ReachLimit=.195f-(.07f-.03f*(1.f-Running)*BendStep)*Smooth((std::abs(S.Turn)-.45f)/.45f);
+                const float Ratio=Length/ReachLimit;
+                const float Limit=1.f/std::sqrt(std::sqrt(1.f+Ratio*Ratio*Ratio*Ratio));
+                const float Normal=std::min(1.f,ReachLimit/std::max(.001f,Length));
+                const float Strength=W*(Normal+(Limit-Normal)*BendStep*(1.f-Running));
                 A=A+Delta*Strength;
                 // Если разворот вынуждает снять опору раньше, переносим ногу через воздух.
                 Lift+=.044f*Smooth((Length-.115f)/.145f)*W*(1.f-BendStep);
@@ -197,6 +233,7 @@ public:
                 Lift+=.042f*Swing*BendStep;
             }
             Boot[I]=Map(Axes::Read(M),[&](Vec V){return Rotate(V,Heading);});
+            Brake(S,I,BendStep,A);
             Raised[I]=Lift;
             Goal[I]=A;
             // При повороте носок смотрит внутрь шага. Учитываем и пятку,
@@ -225,6 +262,9 @@ public:
             // даже сдвиг в два сантиметра может поменять уровень земли.
             Vec& A=Goal[I];
             auto& P=Pair[I];
+            if (HasPrevious && Dt==0.f) {A.X=P.Fixed.X;A.Z=P.Fixed.Z;}
+            P.Fixed=A;
+            P.Gap=1.f;
             const Floor F=Sample(A);
             const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
             const float Response=1.f-std::exp(-26.f*Dt);
@@ -243,6 +283,8 @@ public:
             const float Reach=std::sqrt(std::max(0.f,Extension*Extension-D.X*D.X-D.Z*D.Z));
             Drop=std::max(Drop,D.Y-Reach);
         }
+        Previous=S.At;
+        HasPrevious=true;
         // Разгружаем таз, если иначе колено пришлось бы вытянуть за длину костей.
         Drop=std::min(.112f,Drop);
         for(int I=0;I<25;++I) B[12*I+7]-=Drop;
@@ -261,10 +303,15 @@ public:
             const Vec N=Pair[I].Normal;
             const float Plane=Pair[I].Height-Gap-
                 ((P.X-Goal[I].X)*N.X+(P.Z-Goal[I].Z)*N.Z)/N.Y;
+            Pair[I].Gap=std::min(Pair[I].Gap,P.Y-Plane);
             Low=std::min(Low,P.Y-Plane);
         }
         const float Align=std::clamp(Low,-.04f,.05f)*(Low>0 ? 1.f-S.Run:1.f)*Contact;
-        if (Low<.12f) for(int I=0;I<25;++I) B[12*I+7]-=Align;
+        if (Low<.12f)
+        {
+            for (auto& P:Pair) P.Gap-=Align;
+            for (int I=0;I<25;++I) B[12*I+7]-=Align;
+        }
     }
 };
 }
