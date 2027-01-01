@@ -139,11 +139,11 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                 Row(UTF8_TO_TCHAR(Play.Reply.Prompt()),352,18,Play.Reply.Window() ? Paper:Cool);
             if (R.Page==82 && R.LotTape)
             {
-                if (Play.Tape<0.) Row(TEXT("E     Сравнить запись из «Севера» со звуком у Ромы"),352,18,Cool);
+                if (Play.Tape<0.) Row(TEXT("E     Сравнить запись из «Севера» со звуком за дверью"),352,18,Cool);
                 else if (Play.Tape<PosadkaLot::Seconds)
                     Row(FString::Printf(TEXT("Вика     %s"),UTF8_TO_TCHAR(PosadkaLot::Cue(
                         PosadkaLot::Phase::After,0,false,false,true,2).Text)),352,18,Cool);
-                else Row(TEXT("У Ромы за дверью     Тот же двойной звон ключа"),352,18,Cool);
+                else Row(TEXT("Кафе «Привал»     Тот же двойной звон ключа"),352,18,Cool);
             }
             if (R.Page==48)
                 Row(!R.CoinTake ? TEXT("Чтобы назвать обоих со сцены, выйди из читки у эстрады."):

@@ -23,6 +23,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Midnight/lines70.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Reel/lines80.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Line/lines81.json --speaker Batya
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Gift/lines82.json --speaker Roma
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug

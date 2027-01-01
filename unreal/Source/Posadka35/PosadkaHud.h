@@ -59,6 +59,7 @@ private:
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BackwaterDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PierDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void GiftDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ReelDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void HaltDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void SpoolDirection(const APosadkaMode& Mode,float Top,float W,float H);

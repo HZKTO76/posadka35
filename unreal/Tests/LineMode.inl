@@ -182,6 +182,37 @@ void LineRuns(const fs::path& Root)
                <<Pause<<','<<Heat<<','<<int(Result)<<','<<(Result==Pass::Swap)<<','<<M.LineTaps.size()
                <<','<<Loads-Before<<','<<Saved.size()<<'\n';
             Mask|=1<<int(Result);++Runs;
+
+            // Не подменять конец поездки отдельной фикстурой. Та же машина,
+            // водитель и журнал проходят через кафе вплоть до №83.
+            const auto AtCafe=M.Auto.At;
+            const auto Bond=B.Friendship();
+            if (M.Story.Lead==Hero::Tsarev) Key(K::Tab);
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole());
+            Key(K::E);
+            using Phase=PosadkaGift::Phase;
+            const auto& Take=M.Motel.Gift;
+            assert(Take.Now==Phase::Entry && Take.Road==int(Result));
+            const auto Speak=[&](Phase Next)
+            {
+                const auto Now=Take.Now;
+                const int Seconds=3*Take.Parts();
+                M.VoiceTail.Arm(Seconds);
+                Wait(Hz*Seconds);
+                assert(Take.Now==Now && M.VoiceTail.Held>0.);
+                for (int I=0;I<Hz/5 && Take.Now==Now;++I) Key(K::None);
+                assert(Take.Now==Next && !M.VoiceTail.End);
+            };
+            Speak(Phase::Choice);
+            Key(Friend ? K::One:K::Two);assert(Take.Now==Phase::Source);
+            Speak(Phase::Listen);
+            for (int I=0;I<54*Hz/10;++I) Key(Pause && I==38*Hz/10 ? K::E:K::None);
+            assert(Take.Now==Phase::After && Take.Matched==Pause);
+            Speak(Phase::Review);
+            Key(K::E);assert(B.Page==83 && !Take.Active() && B.GiftBeat==Pause);
+            assert(M.Auto.At.X==AtCafe.X && M.Auto.At.Y==AtCafe.Y && M.Auto.At.Z==AtCafe.Z);
+            assert(B.Friendship()==Bond+Pause && Cold.Decode(Read()) && Cold.Encode()==B.Encode());
+            assert(Cold.Undo() && Cold.Encode()==Saved);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
