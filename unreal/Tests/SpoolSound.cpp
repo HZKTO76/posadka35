@@ -117,6 +117,30 @@ void Signals()
     }
 }
 
+// №91. Подсказка совпадает с будкой, ответ без задержки. Эхо остаётся
+// тише прямого сигнала и звучит только при успешном втором ударе.
+void Replies()
+{
+    using Foley::Knock;
+    for (int Bad:{-1,0,5}) assert(Knock(Bad).empty());
+    const auto Wall=Knock(1),First=Knock(2),Second=Knock(3),Miss=Knock(4);
+    Audio Pair(800*96);
+    Foley::Answer(Pair);
+    assert(Wall==Pair && First.size()==280*96 && Second.size()==600*96 && Miss.size()==First.size());
+    for (int At:{90,460}) assert(Rms(Wall,1,At,At+36)>500.);
+    assert(!Rms(Wall,1,0,90));
+    for (const auto* TapePtr:{&First,&Second,&Miss})
+    {
+        assert(Rms(*TapePtr,0,0,4)>300. && Peak(*TapePtr)<22000);
+        assert(!Rms(*TapePtr,0,int(TapePtr->size()/96)-5,int(TapePtr->size()/96)));
+    }
+    assert(First!=Miss && std::equal(Second.begin(),Second.begin()+157*96,First.begin()));
+    const double Reflection=Rms(Second,1,157,201);
+    assert(Reflection>Rms(First,1,157,201)*1.5 && Reflection<Rms(Second,1,0,44)*.6);
+    assert(Reflection>Rms(Second,0,157,201));
+    assert(!Rms(Second,1,420,600));
+}
+
 // Вычитаем голосовой тестовый сигнал из полного микса. Проверяем
 // приглушение шумов, точные границы и расположение голоса в стерео.
 double CheckMix(const Audio& Bed,const Audio& Out,const Dialogue::Line& L,const Tape& Data)
@@ -225,6 +249,7 @@ void Windows()
 
 int main()
 {
+    Replies();
     Signals();
     Windows();
 }

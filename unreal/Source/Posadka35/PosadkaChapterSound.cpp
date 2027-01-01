@@ -369,6 +369,13 @@ void APosadkaMode::SpoolSound()
     PlayChapterSignal(this,SpoolNotice,Track,0.,true,V.Parts()>0);
 }
 
+void APosadkaMode::SpoolKnockSound(int Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaSpool::Foley::Knock(Cue);
+    if (!Track.empty()) PlayChapterSignal(this,SpoolNotice,Track,0.,true);
+}
+
 void APosadkaMode::StopSpoolSound()
 {
     VoiceTail={};

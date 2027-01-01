@@ -135,6 +135,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
+            if (R.Page==91 && R.CanReply())
+                Row(UTF8_TO_TCHAR(Play.Reply.Prompt()),352,18,Play.Reply.Window() ? Paper:Cool);
             if (R.Page==82 && R.LotTape)
             {
                 if (Play.Tape<0.) Row(TEXT("E     Сравнить запись из «Севера» со звуком у Ромы"),352,18,Cool);

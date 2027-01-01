@@ -316,6 +316,7 @@ public:
     void BackwaterSound();
     void PierSound();
     void SpoolSound();
+    void SpoolKnockSound(int Cue);
     void LotSound();
     void LotCompareSound();
     void SilenceSound();

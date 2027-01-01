@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaChapterEnding.h"
 #include "PosadkaLifebuoy.h"
+#include "PosadkaWallReply.h"
 #include <array>
 #include <bit>
 #include <cmath>
@@ -50,6 +51,8 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
+    bool CanReply() const {return RailMark && Extra(79);}
     bool RailMark=false; // №78. Утюг различил два удара по трубе в промежутке между составами.
     bool LotTape=false; // №77. Утюг успел записать признание Вики, пока Царёв ждал.
     bool KeyEcho=false; // №76. Царёв сам поставил метку на третьем стуке.
@@ -144,6 +147,7 @@ struct Reading
         // Старый ответ 1 не меняет дружбу. Публичное обвинение остаётся в памяти.
         if (Choice[50]==2 && !Extra(51)) --Balance;
         if (SuiteKnock && Choice[60]) ++Balance;
+        if (Answered && First(91)) ++Balance;
         if (Extra(65)) ++Balance; // Рома получил сверенный звук без лица Виктории.
         if (Extra(63)) ++Balance; // Друзья вернули деньги и спели вместе.
         for (int N:{4,12,22,24,45,49,66,76,90,91})
@@ -764,7 +768,9 @@ struct Reading
         case 87: return First(86) ? "Рома спрятал Читырку в гараже.":"Читырка всё ещё под башней.";
         case 90: return Extra(89) ? "Шкипер и Рокко вернулись на берег вместе.":
             First(89) ? "Шкипер в больнице. Ошейник Рокко висит на зеркале.":"Рокко до утра ждёт шкипера у воды.";
-        case 92: return Extra(29) && First(91) ? "Утюг ответил через стену. Две доли из «Старлета». «Одно место? Тогда мы оба остаёмся».":
+        case 92: return Answered ?
+            "Утюг отбил по трубе два удара, как Антон на его ладони. Царёв тихо засмеялся. «Я же тебе второе место занял».":
+            Extra(29) && First(91) ? "Утюг ответил через стену. Две доли из «Старлета». «Одно место? Тогда мы оба остаёмся».":
             First(91) ? "Двойной стук за стеной. Утюг не согласился бросить друга.":"Царёв так и не услышал ответа из соседней комнаты.";
         case 93: return Captain()==Vitya::Deal ? "Дюша и Рома помогли забрать диск. У выхода из башни уже ждёт Витя.":
             "Гоша погиб при штурме. Дюша и Рома вывезли друзей к мосту. Впереди оцепление.";
@@ -782,6 +788,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=91) Answered=false;
         if (Page<=78) RailMark=false;
         if (Page<=77) LotTape=false;
         if (Page<=76) KeyEcho=false;
@@ -855,7 +862,7 @@ struct Reading
                 I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
                 I==78 && RailMark ? 'a'-1:'0';
-            S+=I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
+            S+=I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
@@ -930,8 +937,10 @@ struct Reading
             const bool Echo=R.Page==76 && Ch>='x' && Ch<='z';
             const bool Tape=R.Page==77 && Ch=='k';
             const bool Rail=R.Page==78 && Ch>='a' && Ch<='c';
-            const int Pick=Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
+            const int Pick=Reply ? 1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Reply) R.Answered=true;
             if (Rail) R.RailMark=true;
             if (Tape) R.LotTape=true;
             if (Echo) R.KeyEcho=true;
@@ -979,6 +988,7 @@ struct Rehearsal
     double Tape=-1.;
     // В журнал по-прежнему попадает только решение о лодке.
     PosadkaLifebuoy::Cast Ring;
+    WallReply Reply;
     bool NeedsRing() const {return Book.Page==75 && Book.Choice[74]==2 && !Ring.Caught();}
     bool Running() const { return Elapsed>=0.; }
     // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.

@@ -110,6 +110,39 @@ inline void Answer(Detail::Pcm& Out,int At=90)
     for (size_t I=0;I<Count;++I) Out[Offset+I]=Detail::MixPcm(Out[Offset+I],Clip[I]);
 }
 
+// №91. За стеной Царёв повторяет условный стук Антона. Утюг отвечает
+// по одному удару на нажатие. При точном ответе отзывается дальняя стена.
+inline Detail::Pcm Knock(int CueIndex)
+{
+    if (CueIndex<1 || CueIndex>4) return {};
+    Detail::Pcm Out(96*(CueIndex==1 ? 800:CueIndex==3 ? 600:280));
+    if (CueIndex==1) Answer(Out);
+    else if (CueIndex==4)
+    {
+        // Скользящий удар по обивке, без звонкого отзвука.
+        Detail::Tap(Out,0,-.54,.43,98.);
+        Detail::Rustle(Out,4,153,-.55,.51);
+    }
+    else
+    {
+        Detail::Tap(Out,0,-.54,.71,531.,true);
+        if (CueIndex==3)
+        {
+            // Слегка приглушённое отражение одиночного удара справа.
+            const auto Direct=Out;
+            double Wall=0.;
+            for (int I=0;I<254*Detail::Ms;++I)
+            {
+                Wall+=.11*(Direct[2*I]-Wall);
+                const int K=2*(I+157*Detail::Ms);
+                Out[K]=Detail::MixPcm(Out[K],.18*Wall);
+                Out[K+1]=Detail::MixPcm(Out[K+1],.34*Wall);
+            }
+        }
+    }
+    return Out;
+}
+
 inline std::vector<int16_t> Sound(const Take& V)
 {
     const int Span=SpanMs(V);

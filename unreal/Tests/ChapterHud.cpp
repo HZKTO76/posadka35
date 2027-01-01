@@ -252,6 +252,7 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     }
 
     assert(!hud.find("Передай руль"));
+    if (r.Page==91 && r.CanReply()) assert(hud.find(run.Reply.Prompt()));
     if (r.Page==82 && r.LotTape)
         assert(hud.find(run.Tape<0. ? "Сравнить запись":run.Tape<2.8 ? "Антона — Вите":"двойной звон"));
     if (r.Page==48)
@@ -346,7 +347,13 @@ void Check(int w,int h,Coverage& seen)
     auto& r=m.Chapters.Book;
     while (r.Page<79) assert(r.Record(1,true));
     r.RailMark=true;show();
-    assert(r.Record(3,true));show();r={};
+    assert(r.Record(3,true));show();
+    while (r.Page<91) assert(r.Record(1,true));
+    auto& Tap=m.Chapters.Reply;
+    for (auto Phase:{WallReply::State::Idle,WallReply::State::Example,WallReply::State::Ready,
+                     WallReply::State::First,WallReply::State::Matched,WallReply::State::Miss})
+        for (double T:{0.,.25,.37,.51}) {Tap.Now=Phase;Tap.T=T;show();}
+    Tap={};r={};
     while (r.Page<82)
     {
         const int N=r.Page;

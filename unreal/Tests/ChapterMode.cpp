@@ -190,6 +190,8 @@ struct APosadkaMode
     bool LotListening=false;
     void LotCompareSound(){LotListening=true;}
     void SpoolSound(){SpoolCues.push_back(Motel.Spool.Now);}
+    int PipeSound=0;
+    void SpoolKnockSound(int Cue){assert(Cue>=1 && Cue<=4);PipeSound=Cue;}
     void LotSound(){LotCues.push_back(Motel.Lot.Now);}
     void SilenceSound(){SilenceCues.push_back(Motel.Silence.Now);}
     void ApronSound(){ApronCues.push_back(Motel.Apron.Now);}
@@ -207,7 +209,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
-    void StopSpoolSound(){VoiceTail={};SpoolCues.clear();}
+    void StopSpoolSound(){PipeSound=0;VoiceTail={};SpoolCues.clear();}
     void StopLotSound(){LotListening=false;VoiceTail={};LotCues.clear();}
     void StopSilenceSound(){VoiceTail={};SilenceCues.clear();}
     void StopApronSound(){ApronCues.clear();}
@@ -989,6 +991,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "PierMode.inl"
 #include "SpoolReview.h"
 #include "SpoolMode.inl"
+#include "SpoolReply.inl"
 #include "LotMode.inl"
 #include "SilenceMode.inl"
 #include "ApronMode.inl"
@@ -1101,7 +1104,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--cargo") {CargoRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lifebuoy") {LifebuoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
-    if (argc==3 && std::string_view(argv[2])=="--spool") {SpoolRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--spool") {SpoolRuns(argv[1]);SpoolReplyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lot") {LotRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--silence") {SilenceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--backwater") {BackwaterRuns(argv[1]);return 0;}
@@ -1179,6 +1182,7 @@ int main(int argc,char** argv)
     BackwaterRuns(Root);
     PierRuns(Root);
     SpoolRuns(Root);
+    SpoolReplyRuns(Root);
     LotRuns(Root);
     SilenceRuns(Root);
     ApronRuns(Root);

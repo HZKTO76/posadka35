@@ -39,7 +39,8 @@ bool ReadChapters(std::string& Out)
 
 void APosadkaMode::BeginChapters()
 {
-    Chapters.Ring={};
+    if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
+    Chapters.Ring={};Chapters.Reply={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
         !SpoolOrder.Load(ChapterDisk,Chapters.Book,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
@@ -499,11 +500,13 @@ bool APosadkaMode::TickChapters(float Dt)
         else StopWallSound();
         Chapters.Tape=-1.;
     };
+    const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     if (Safe && Press(EKeys::Tab))
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
+        if (PipeTail || Chapters.Reply.Active()) {StopSpoolSound();Chapters.Reply={};}
         Chapters.Elapsed=-1.;
         Chapters.Ring={};
         return false;
@@ -546,14 +549,31 @@ bool APosadkaMode::TickChapters(float Dt)
         return true;
     }
     const bool WasCabaret=Before==30 && Chapters.Open;
-    // На странице Ромы прослушивание и решение не должны попасть на один кадр.
+    // Сравнение у Ромы и ответ в прокуратуре не должны принимать две команды за кадр.
     // При спорном вводе часы уже запущенной записи продолжают идти.
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
-    const bool MixedHall=HallTape && Chapters.Open && Safe &&
+    const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
+    const bool MixedHall=(HallTape || AtWall) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
+    auto& Reply=Chapters.Reply;
+    const bool Matched=AtWall && Reply.Matched();
     const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
+    if (AtWall && Chapters.Open && !Changed && ChapterRole())
+    {
+        const int Cue=Reply.Step(Dt,!MixedHall && Press(EKeys::E));
+        if (Cue) SpoolKnockSound(Cue);
+    }
+    else if (Reply.Active())
+    {
+        if (Matched && Changed && Chapters.Book.Page==92 && Chapters.Book.First(91))
+            Chapters.Book.Answered=true;
+        else StopSpoolSound();
+        Reply={};
+    }
+    // Дать последнему удару и отражению затихнуть на следующей странице.
+    if (PipeTail && (Changed || !Chapters.Open)) StopSpoolSound();
     if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
     // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
@@ -647,7 +667,7 @@ bool APosadkaMode::TickChapters(float Dt)
         if (Before==4 || Before==3) Freight={};
         if (Chapters.Book.Page==Before+1)
         {
-            if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91)))
+            if ((Before==0 && Chapters.Book.Extra(0)) || (Before==91 && Chapters.Book.First(91) && !Chapters.Book.Answered))
                 ChapterReply(false);
             if (Before==68 && Pick!=2) ChapterReply(Chapters.Book.Extra(68));
         }

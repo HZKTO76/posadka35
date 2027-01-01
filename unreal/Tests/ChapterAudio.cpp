@@ -238,6 +238,7 @@ struct APosadkaMode
     void LotGain(float Gain);
     void SilenceGain(float Gain);
     void PierWater(bool Landing);
+    void SpoolKnockSound(int Cue);
     void StopSpoolSound();
     void StopLotSound();
     void StopSilenceSound();
@@ -1748,7 +1749,23 @@ int main()
             }
         }
         Run.StopSpoolSound();Run.StopSpoolSound();
-        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MasterRequests && !Run.SpoolNotice.IsValid());
+        Run.Mode=NM_DedicatedServer;Run.SpoolKnockSound(1);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.SpoolKnockSound(1);UGameplayStatics::Paused=false;
+        Run.SpoolKnockSound(0);
+        assert(!Run.SpoolNotice.IsValid() && Device.Starts==Starts+6);
+        for (int CueIndex:{1,2,3,4})
+        {
+            Run.SpoolKnockSound(CueIndex);
+            assert(Run.SpoolNotice.IsValid() && Device.Playing && !Device.bIsUISound && !Run.VoiceTail.End);
+            assert(Device.Wave->Queued==X::Foley::Knock(CueIndex));
+            const double Length=double(Device.Wave->Queued.size())/96000.;
+            assert(std::abs(Device.Duration-Length-PosadkaPlayout::Margin)<1.e-6);
+            const int Count=Device.Starts;
+            Run.SpoolKnockSound(5);
+            assert(Device.Starts==Count && Run.SpoolNotice.IsValid() && Device.Playing);
+        }
+        Run.StopSpoolSound();Run.StopSpoolSound();
+        assert(Device.Starts==Starts+10 && !Device.Playing && !Run.MasterRequests && !Run.SpoolNotice.IsValid());
     }
     {
         namespace X=PosadkaLot;
