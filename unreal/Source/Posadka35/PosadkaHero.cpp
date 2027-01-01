@@ -10,6 +10,7 @@
 #include "PosadkaTwoYearsPose.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaEncorePose.h"
+#include "PosadkaFingers.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
 #include "PosadkaPortrait.h"
@@ -716,6 +717,19 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                 {
                     PosadkaGate::Grip(S.Meeting,bPartner,Matrices,V,P,&N,&Tangent);
                 });
+        }
+        else if (S.bRecording && S.bEncore && !S.Cafe.Open)
+        {
+            const PosadkaEncore::Fingers Digits(bPartner,S.Seconds,Matrices);
+            if (Digits.Active)
+            {
+                S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                    [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                    {
+                        Digits.Apply(V,P,&N,&Tangent);
+                    });
+            }
+            else S.Dynamic[0].Send(Skin,0,BodyPart,Matrices,0,bCreate);
         }
         else if (S.bRecording && !S.bEncore && !S.Cafe.Open && bPartner && S.Seconds>=10.38f)
         {
