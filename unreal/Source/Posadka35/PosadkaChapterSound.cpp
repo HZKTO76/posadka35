@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
 #include "PosadkaLotLines.h"
 #include "PosadkaSilenceLines.h"
@@ -359,6 +360,16 @@ void APosadkaMode::StopSuiteSound()
     SuiteNotice=nullptr;
 }
 
+void APosadkaMode::HaltSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Halt;
+    const auto Track=PosadkaHalt::Dialogue::Play(V);
+    if (Track.empty()) {StopHaltSound();return;}
+    // Удар в ладонь привязан к жесту. На фазах без речи не ждём хвост дубля.
+    PlayChapterSignal(this,HaltNotice,Track,0.,true,V.Parts()>0);
+}
+
 void APosadkaMode::SpoolSound()
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
@@ -374,6 +385,13 @@ void APosadkaMode::SpoolKnockSound(int Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaSpool::Foley::Knock(Cue);
     if (!Track.empty()) PlayChapterSignal(this,SpoolNotice,Track,0.,true);
+}
+
+void APosadkaMode::StopHaltSound()
+{
+    VoiceTail={};
+    if (HaltNotice.IsValid()) HaltNotice->Stop();
+    HaltNotice=nullptr;
 }
 
 void APosadkaMode::StopSpoolSound()

@@ -1,0 +1,20 @@
+[
+  {"key": "m79_soon", "speaker": "Tsarev", "text": "Врач уже в пути. Антон, слышишь?", "limit_ms": 3000},
+  {"key": "m79_hut", "speaker": "Tsarev", "text": "Седьмая. Утюг, вон его куртка.", "limit_ms": 3000},
+  {"key": "m79_ice", "speaker": "Utug", "text": "Антоха, это мы. Руки ледяные.", "limit_ms": 3000},
+  {"key": "m79_breath", "speaker": "Tsarev", "text": "Бери под плечо. На выдохе.", "limit_ms": 3000},
+  {"key": "m79_hold", "speaker": "Utug", "text": "Держу. Вот так. Я здесь.", "limit_ms": 3000},
+  {"key": "m79_catch", "speaker": "Utug", "text": "Стой, соскользнул! Всё, поймал.", "limit_ms": 3000},
+  {"key": "m79_door", "speaker": "Tsarev", "text": "Я за врачом. Не отпускай его.", "limit_ms": 3000},
+  {"key": "m79_word", "speaker": "Utug", "text": "Витя так и не выбил ни слова.", "limit_ms": 3000},
+  {"key": "m79_rhyme", "speaker": "Tsarev", "text": "Он наш куплет просил. Помнишь?", "limit_ms": 3000},
+  {"key": "m79_verse", "speaker": "Utug", "text": "Весь двор на пузе, свет в окне…", "limit_ms": 3000},
+  {"key": "m79_pain", "speaker": "Tsarev", "text": "Врач сказал, боль уже прошла.", "limit_ms": 3000},
+  {"key": "m79_hand", "speaker": "Utug", "text": "Сожми мне руку, если слышишь.", "limit_ms": 3000},
+  {"key": "m79_return", "speaker": "Tsarev", "text": "Врач вернул мне вот это.", "limit_ms": 3000},
+  {"key": "m79_stay", "speaker": "Tsarev", "text": "…и два билета в куртке у меня.", "limit_ms": 3000},
+  {"key": "m79_twice", "speaker": "Utug", "text": "Два раза, Царь. Прямо в ладонь.", "limit_ms": 3000},
+  {"key": "m79_ticket", "speaker": "Tsarev", "text": "Билет на наш клип. Место два.", "limit_ms": 3000},
+  {"key": "m79_near", "speaker": "Utug", "text": "Первое он всегда оставлял тебе.", "limit_ms": 3000},
+  {"key": "m79_empty", "speaker": "Tsarev", "text": "Не садись на второе. Даже там.", "limit_ms": 3000}
+]
