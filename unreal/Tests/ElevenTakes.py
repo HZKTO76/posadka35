@@ -27,6 +27,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Wharf/lines83.json --speaker Gosha
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Price/lines84.json --speaker Batya
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Grace/lines85.json --speaker Gosha
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Roof/lines86.json --speaker LugMug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug
@@ -70,6 +71,7 @@ ALIASES = {
     "Halifax": ("галифакс", "halifax"), "Vika": ("вика", "vika"),
     "Victoria": ("виктория", "victoria", "viktoria"),
     "Guard": ("сторож", "guard"), "Elder": ("старик", "elder"),
+    "LugMug": ("луг муг", "lug mug", "lugmug"),
     "Batya": ("батя", "batya"), "Gosha": ("гоша", "gosha"),
     "Roma": ("рома", "roma"), "Mayor": ("мэр", "mayor"),
 }
@@ -228,6 +230,9 @@ def credentials(roles, resolve=False, check=False):
     for role, other in (("Vika", "Victoria"), ("Victoria", "Vika")):
         if role in ids and ids[role] == os.getenv("ELEVENLABS_VOICE_" + other.upper()):
             raise ValueError("Вике и Виктории нужны разные голоса.")
+    for role, other in (("LugMug", "Gosha"), ("Gosha", "LugMug")):
+        if role in ids and ids[role] == os.getenv("ELEVENLABS_VOICE_" + other.upper()):
+            raise ValueError("Луг Мугу и Гоше нужны разные голоса.")
     return api, ids
 
 
