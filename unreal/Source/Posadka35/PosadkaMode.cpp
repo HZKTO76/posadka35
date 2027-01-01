@@ -775,7 +775,8 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
             {
                 // В №22 камера уезжает со скорой. Под капсулой Утюга и
                 // припаркованной Читыркой оставляем только основу с коллизией.
-                if (bWestStream && !Layer &&
+                // При нападении на конвой №92 Читырка тоже остаётся на стоянке.
+                if ((bWestStream || bClashStream) && !Layer &&
                     ((IsValid(Walker) && FVector::DistSquared2D(Center,Walker->GetActorLocation())<FMath::Square(25000.)) ||
                      (IsValid(Car) && FVector::DistSquared2D(Center,Car->GetActorLocation())<FMath::Square(25000.)))) continue;
                 Loaded.FindChecked(I)->Destroy();

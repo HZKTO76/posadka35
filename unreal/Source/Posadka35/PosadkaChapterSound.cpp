@@ -39,6 +39,7 @@
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
 #include "PosadkaBendSound.h"
+#include "PosadkaClashSound.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -509,6 +510,17 @@ void APosadkaMode::StopRoccoSound()
 void APosadkaMode::BendSound(int Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    if (Cue>=7 && Cue<=9)
+    {
+        // Длинный фон готовим при создании декораций, затем используем повторно.
+        if (Cue==7)
+        {
+            static const auto Run=PosadkaClash::Foley::Sound(7);
+            PlayChapterSignal(this,ClashRoad,Run,0.,true);
+        }
+        else PlayChapterSignal(this,ClashRoad,PosadkaClash::Foley::Sound(Cue),0.,true);
+        return;
+    }
     const auto Track=PosadkaBend::Foley::Sound(Cue);
     if (!Track.empty()) PlayChapterSignal(this,(Cue==3 || Cue==5) ? BendLatch:BendTruck,Track,0.,true);
 }
@@ -518,6 +530,8 @@ void APosadkaMode::StopBendSound()
     if (BendLatch.IsValid()) BendLatch->Stop();
     if (BendTruck.IsValid()) BendTruck->Stop();
     BendLatch=nullptr;
+    if (ClashRoad.IsValid()) ClashRoad->Stop();
+    ClashRoad=nullptr;
     BendTruck=nullptr;
 }
 

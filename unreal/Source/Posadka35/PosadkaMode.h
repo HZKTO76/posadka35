@@ -289,6 +289,7 @@ public:
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bClashMissing=false;
     bool bDeskMissing=false;
     bool bPardonMissing=false;
     bool bLandingMissing=false;
@@ -329,6 +330,7 @@ public:
     bool TickMeet(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickClash(float Dt);
     bool TickDesk(float Dt);
     bool TickPardon(float Dt);
     bool TickLanding(float Dt);
@@ -437,7 +439,7 @@ public:
     TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterNotice;
     TWeakObjectPtr<UAudioComponent> PierNotice;
-    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch;
+    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch,ClashRoad;
     TWeakObjectPtr<UAudioComponent> DeskNotice;
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
@@ -686,6 +688,9 @@ public:
     bool CanEnterStarlet() const;
     bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Position) const;
     bool bSpotLocal[2]={};
+    bool StartClashWorld();
+    bool UpdateClashWorld();
+    void ReleaseClash(bool bResume);
     bool PlaceSpotCars(USceneComponent* Root);
     bool UpdateSpotCars();
     bool StartStarlet();
@@ -704,6 +709,7 @@ public:
     UPROPERTY(Transient) UPosadkaHero* StarletFriend=nullptr;
     TWeakObjectPtr<AActor> StarletReturn,StarletCar;
     bool bStarletPaused=false;
+    bool bClashStream=false;
     int32 StarletCut=-1;
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;

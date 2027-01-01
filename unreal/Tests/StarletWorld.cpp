@@ -22,6 +22,8 @@
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaStory.h"
 #include "PosadkaBackwaterSet.h"
+#include "PosadkaClashParts.h"
+#include "PosadkaClashPose.h"
 #include "PosadkaDeskScene.h"
 #include "PosadkaPardonScene.h"
 #include "PosadkaLandingScene.h"
@@ -139,6 +141,16 @@ struct FVector
 static FVector At(Story::Point P){return {P.X,P.Y,P.Z};}
 static bool Near(FVector A,FVector B){return (A-B).SizeSquared()<1.e-9;}
 struct FRotator{double Pitch=0.,Yaw=0.,Roll=0.;};
+struct FTransform
+{
+    FRotator Rotation;FVector Location;
+    FVector TransformPosition(FVector P) const
+    {
+        assert(!Rotation.Pitch && !Rotation.Roll);
+        const double A=Rotation.Yaw*std::numbers::pi/180.;
+        return Location+FVector{P.X*std::cos(A)-P.Y*std::sin(A),P.Y*std::cos(A)+P.X*std::sin(A),P.Z};
+    }
+};
 struct FLinearColor{float R=0.f,G=0.f,B=0.f;};
 enum class EComponentMobility{Movable};
 enum class ELightUnits{Lumens};
@@ -168,6 +180,7 @@ public:
         Parent=P;
     }
     void SetWorldLocation(FVector P){assert(!Parent);Location=P;}
+    void SetWorldLocationAndRotation(FVector P,FRotator R){SetWorldLocation(P);Rotation=R;}
     void SetRelativeLocation(FVector P){assert(Parent && Alive);Location=P;}
     int Placements=0;
     void SetRelativeLocationAndRotation(FVector P,FRotator R){SetRelativeLocation(P);Rotation=R;++Placements;}
@@ -191,11 +204,20 @@ struct FString
 struct UStaticMesh{std::string Path;bool Alive=true;};
 static std::deque<UStaticMesh> Loaded;
 static int Missing=-1;
+struct UMaterialInterface {std::string Path;bool Alive=true;};
+static UMaterialInterface GlassAsset;
+static bool MissingGlass=false;
 template<class T> T* LoadObject(std::nullptr_t,const char* Path)
 {
     static_assert(std::is_same_v<T,UStaticMesh>);
     if (int(Loaded.size())==Missing) return nullptr;
     return &Loaded.emplace_back(UStaticMesh{Path});
+}
+template<> UMaterialInterface* LoadObject<UMaterialInterface>(std::nullptr_t,const char* Path)
+{
+    if (MissingGlass) return nullptr;
+    GlassAsset.Path=Path;
+    return &GlassAsset;
 }
 enum class ECollisionEnabled{NoCollision};
 class UStaticMeshComponent: public USceneComponent
@@ -214,10 +236,17 @@ class UProceduralMeshComponent: public USceneComponent
 {
 public:
     size_t Triangles=0;
+    UMaterialInterface* Surface=nullptr;
+    void SetMaterial(int Index,UMaterialInterface* M)
+    {
+        assert(Index==0 && IsValid(M) && Registered && !Surface);
+        Surface=M;
+    }
 };
 class UPointLightComponent: public USceneComponent
 {
 public:
+    UPointLightComponent(){Visible=true;}
     float Power=0.f,Range=0.f;
     bool Shadows=false;
     FLinearColor Color;
@@ -249,6 +278,7 @@ struct AActor
     std::deque<UPosadkaHero> Cast;
     void SetRootComponent(USceneComponent* P){assert(P==&Home);}
     FVector GetActorLocation() const{return Home.Location;}
+    FTransform GetActorTransform() const{return {Home.Rotation,Home.Location};}
     bool IsActorTickEnabled() const{return Ticking;}
     void SetActorTickEnabled(bool V){assert(Alive);Ticking=V;}
     bool Overturned=false;
@@ -304,7 +334,6 @@ struct ACameraActor : AActor
     void SetActorLocationAndRotation(FVector Eye,FVector Aim){Home.Location=Eye;Axis=Aim;}
 };
 // Только жизненный цикл актёра. Геометрию и мимику проверяет WarmKasper.cpp.
-struct FTransform {FRotator Rotation;FVector Location;};
 struct APosadkaKasper : AActor
 {
     bool Ready=true,bMelange=false,Finished=false;
@@ -404,6 +433,7 @@ struct APosadkaMode
     TArray<UProceduralMeshComponent*> StarletParts;
     TArray<UPointLightComponent*> StarletLights;
     bool bStarletPaused=false;
+    bool bClashStream=false;
     int StarletCut=-1;
     explicit APosadkaMode(bool OnFoot=true)
     {
@@ -499,6 +529,42 @@ struct APosadkaMode
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
     void StopBackwaterSound(){++BackwaterStops;}
+    // У фургона своя площадка на дороге. Запоминаем обе принудительные
+    // загрузки, скрытие старого трафика и момент его восстановления.
+    struct Traffic
+    {
+        bool Alive=true;
+        int Hidden=0;
+        void Hide(){assert(Alive);++Hidden;}
+    };
+    Traffic CarA,CarB;
+    TArray<Traffic*> Civilians,Patrols;
+    struct Mixer
+    {
+        bool Alive=true;
+        int Muted=0;
+        void Silence(){assert(Alive);++Muted;}
+    } Audio;
+    Mixer* PassAudio=&Audio;
+    struct StreamError {bool Failed=false;bool IsEmpty() const{return !Failed;}} Error;
+    TArray<FVector> Regions;
+    int FailStream=-1,Refresh=0;
+    void Stream(FVector Origin,bool Force)
+    {
+        assert(Force);
+        Regions.Add(Origin);
+        Error.Failed=Regions.Num()==FailStream;
+    }
+    void UpdateTraffic(float Dt,bool Active)
+    {
+        assert(!Dt && !Active && Error.IsEmpty());
+        ++Refresh;
+    }
+    bool StartClashWorld();
+    bool UpdateClashWorld();
+    void ReleaseClash(bool bResume);
+    int BendStops=0;
+    void StopBendSound(){++BendStops;}
     void StopDeskSound(){++DeskStops;}
     void StopPardonSound(){++PardonStops;}
     void StopLandingSound(){++LandingStops;}
@@ -793,6 +859,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
 #include "BackwaterWorld.inl"
+#include "ClashWorld.inl"
 #include "DeskWorld.inl"
 #include "PardonWorld.inl"
 #include "LandingWorld.inl"
@@ -844,6 +911,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
     if (argc==2 && std::string_view(argv[1])=="--backwater") return BackwaterCases();
+    if (argc==2 && std::string_view(argv[1])=="--clash") return ClashCases();
     if (argc==2 && std::string_view(argv[1])=="--desk") return DeskCases();
     if (argc==2 && std::string_view(argv[1])=="--pardon") return PardonCases();
     if (argc==2 && std::string_view(argv[1])=="--landing") return LandingCases();

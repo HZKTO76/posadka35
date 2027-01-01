@@ -14,6 +14,7 @@
 #include "PosadkaBusStopStage.h"
 #include "PosadkaAdvanceStage.h"
 #include "PosadkaFundStage.h"
+#include "PosadkaClashPose.h"
 #include "PosadkaDeskStage.h"
 #include "PosadkaPardonStage.h"
 #include "PosadkaLandingStage.h"
@@ -1092,6 +1093,7 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
     if (N.Number==56) return PosadkaBrace::Face(N.Brace,Friend);
     if (N.Number==55) return PosadkaCourtesy::Face(N.Courtesy,Friend);
     if (N.Number==54) return PosadkaBusStop::Face(N.BusStop,Friend);
+    if (N.Number==92) return PosadkaClash::Face(N.Clash,Friend);
     if (N.Number==91) return PosadkaDesk::Face(N.Desk,Friend);
     if (N.Number==90) return PosadkaPardon::Face(N.Pardon,Friend);
     if (N.Number==89) return PosadkaLanding::Face(N.Landing,Friend);
@@ -1181,6 +1183,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
     if (N.Number==56) return PosadkaBrace::Pose(N.Brace,Friend,Gait,Rig,Bones);
     if (N.Number==55) return PosadkaCourtesy::Pose(N.Courtesy,Friend,Gait,Rig,Bones);
     if (N.Number==54) return PosadkaBusStop::Pose(N.BusStop,Friend,Gait,Rig,Bones);
+    if (N.Number==92) return PosadkaClash::Pose(N.Clash,Friend,Gait,Rig,Bones);
     if (N.Number==91) return PosadkaDesk::Pose(N.Desk,Friend,Gait,Rig,Bones);
     if (N.Number==90) return PosadkaPardon::Pose(N.Pardon,Friend,Gait,Rig,Bones);
     if (N.Number==89) return PosadkaLanding::Pose(N.Landing,Friend,Gait,Rig,Bones);

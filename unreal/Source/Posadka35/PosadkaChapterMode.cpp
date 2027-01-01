@@ -175,6 +175,7 @@ bool APosadkaMode::TickChapters(float Dt)
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
     if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83 || Page==84 || (Page>=85 && Page<=91)))
         Dt=VoiceTail.Step(Motel.T,Dt);
+    if ((Motel.Clash.Active() || (Page==92 && !Chapters.Open)) && TickClash(Dt)) return true;
     if (Motel.Desk.Active() || (Page==91 && !Chapters.Open))
     {
         if (TickDesk(Dt)) return true;

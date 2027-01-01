@@ -54,7 +54,7 @@ static bool IsValid(const Actor* A){return A && A->Valid;}
 
 // world.json, см. Плитки 4,60,61,78 вокруг ЦРБ, соседняя 5, западная 0.
 static constexpr FVector Centers[]={{-13000,-65000},{-39000,-65000},{-39000,-91000},
-                                    {-13000,-91000},{-13000,-39000},{-39000,169000}};
+                                    {-13000,-91000},{-13000,-39000},{-39000,169000},{-13000,-13000},{13000,-117000}};
 struct Tiles
 {
     std::array<bool,std::size(Centers)> Loaded{};
@@ -73,7 +73,7 @@ struct APosadkaMode
     std::array<Actor*,3> Civilians{&Civilian,nullptr,&Broken},Patrols{&Broken,&Patrol,nullptr};
     struct Status{bool Good=true;bool IsEmpty() const{return Good;}} Error;
     Tiles ActiveTiles,DetailTiles;
-    bool bWestStream=false;
+    bool bWestStream=false,bClashStream=false;
     int Forced=0,Followed=0,Restored=0;
     FVector Last{};
     APosadkaMode(){Broken.Valid=false;}
@@ -102,6 +102,18 @@ struct APosadkaMode
 int main()
 {
     const double Length=CheckRoad();
+    APosadkaMode C;
+    C.Walker=nullptr;
+    C.Parked.At={-23364.9958,-3644.0749,0.};
+    C.Stream(C.Parked.At,true);
+    assert(C.ActiveTiles.Contains(6) && C.DetailTiles.Contains(6));
+    C.bClashStream=true;
+    C.Stream({7265.41,-112548.96,0.},true);
+    assert(C.ActiveTiles.Contains(6) && !C.DetailTiles.Contains(6));
+    assert(C.ActiveTiles.Contains(7) && C.DetailTiles.Contains(7));
+    C.bClashStream=false;
+    C.Stream(C.Parked.At,true);
+    assert(C.ActiveTiles.Contains(6) && C.DetailTiles.Contains(6));
     APosadkaMode M;
     M.WestStream(false);
     assert(!M.Forced && !M.Restored);
