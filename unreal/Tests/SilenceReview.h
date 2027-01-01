@@ -27,7 +27,7 @@ inline void Next(PosadkaStarlet::Night& N,int Plan,int Tick,int Hz)
 {
     const int End=Tick+120/Hz;
     auto& V=N.Silence;
-    const int Digit=End==1068 ? 3-V.Motor:End==1296 ? V.Motor:End==2760 ? Choice(Plan):0;
+    const int Digit=End==1068 ? 3-V.Motor:End==1272 && Plan!=2 ? 3:End==1296 ? V.Motor:End==2760 ? Choice(Plan):0;
     V.Advance(1./Hz,Digit,End==1140 || (End>1452 && End<=1560));
     N.T=V.T;N.Clock=V.Clock;
 }

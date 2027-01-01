@@ -423,7 +423,7 @@ if __name__ == '__main__':
         cli.error('Момент помощи в №39 доступен для отдельных кадров')
     if a.slip and (not a.steps or a.sequence or max(a.times) > 9.):
         cli.error('--slip requires --steps and --times up to 9 s')
-    if a.bare and (not (a.silence or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.checkout) or a.sequence):
+    if a.bare and (not (a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.checkout) or a.sequence):
         cli.error('--bare requires --checkout or --cinema or --heir or --score or --meet or --left or --airlift or --silence or --pier or --backwater or --apron or --cargo or --relay or --midnight and explicit times')
     cache = {}
     if a.sequence:

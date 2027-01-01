@@ -65,6 +65,7 @@ bool APosadkaMode::TickSilence(float Dt)
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Progress()==O && O.Valid(B) && O.Pick && B.Record(O.Pick,true))
     {
+        B.KeyEcho=O.Marked;
         StopStarlet();O={};SaveChapters();
         return true;
     }

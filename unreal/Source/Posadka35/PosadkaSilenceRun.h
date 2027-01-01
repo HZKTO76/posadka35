@@ -15,6 +15,7 @@ struct Order
 {
     bool Entered=false,Muted=false;
     int Pick=0;
+    bool Marked=false;
     bool operator==(const Order&) const=default;
     bool Active() const {return Entered;}
     bool Valid(const Reading& B) const
@@ -24,7 +25,7 @@ struct Order
     std::string Save(const Reading& B,const std::string& Prior) const
     {
         if (!Valid(B)) return Prior;
-        return std::string("S76/1")+char('0'+Muted)+char('0'+Pick)+"/"+B.Encode();
+        return std::string(Marked ? "S76/2":"S76/1")+char('0'+Muted)+char('0'+Pick)+"/"+B.Encode();
     }
     template<class Prior,class... Rest>
     bool Load(std::string_view S,Reading& B,Prior& P,Rest&... Older)
@@ -33,9 +34,9 @@ struct Order
         if (S.starts_with("S76/"))
         {
             Reading R;
-            if (!S.starts_with("S76/1") || S.size()<=8 || S[7]!='/' ||
+            if ((!S.starts_with("S76/1") && !S.starts_with("S76/2")) || S.size()<=8 || S[7]!='/' ||
                 S[5]<'0' || S[5]>'1' || S[6]<'0' || S[6]>'3' || !R.Decode(S.substr(8))) return false;
-            Next={true,S[5]=='1',S[6]-'0'};
+            Next={true,S[5]=='1',S[6]-'0',S[4]=='2'};
             if (!Next.Valid(R)) return false;
             B=R;P={};((Older={}),...);
         }
@@ -51,6 +52,8 @@ struct Take : Order
     bool Hurt=false,Towed=false,LastCall=false,Mechanic=false,Family=false;
     int Monitor=0,PreviousMonitor=0,Motor=1;
     double Fade=0.,Warning=0.,T=0.,Clock=0.;
+    double Miss=0.;
+    static constexpr int ThirdMs=1560;
     static constexpr double Hold=.90;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
@@ -84,22 +87,35 @@ struct Take : Order
     bool Waiting() const {return Now==Phase::Listen || Now==Phase::Choice || Ready();}
     int WashCycle() const {return Waiting() ? int(T/WashSeconds):0;}
     bool HasSound() const {return Parts()>0 || Waiting();}
+    bool MarkWindow() const
+    {
+        if (Now!=Phase::Listen || !Monitor || Monitor==Motor || Marked) return false;
+        const int Millis=int(std::fmod(T,double(WashSeconds))*1000.+1.e-5);
+        return Millis>=ThirdMs && Millis<ThirdMs+370;
+    }
     float Gain() const {return float(1.-.98*Fade*Fade*(3.-2.*Fade));}
     void Advance(double Dt,int Digit,bool E,bool Tab=false)
     {
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
         const double Step=std::min(.1,Dt);
+        // Ввод относится к индикатору последнего показанного кадра.
+        const bool Third=Digit==3 && MarkWindow();
         T+=Step;Clock+=Step;
+        Miss=Miss>Step+1.e-6 ? Miss-Step:0.;
         Warning=Warning>Step+1.e-6 ? Warning-Step:0.;
         switch (Now)
         {
         case Phase::Listen:
             if (Digit && !E && !Tab)
             {
+                if (Digit==3 && Monitor && Monitor!=Motor && !Marked)
+                {
+                    Marked=Third;Miss=Third ? 0.:.82;Warning=0.;
+                }
                 if ((Digit==1 || Digit==2) && Digit!=Monitor)
                 {
                     PreviousMonitor=Monitor;Monitor=Digit;
-                    Fade=0.;Warning=0.;T=0.;
+                    Fade=0.;Miss=0.;Warning=0.;T=0.;
                 }
                 return;
             }

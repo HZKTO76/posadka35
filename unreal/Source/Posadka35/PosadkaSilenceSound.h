@@ -7,7 +7,7 @@
 namespace PosadkaSilence::Foley
 {
 inline constexpr int BeatMs=int(Seconds*1000.+.5),LoopMs=Take::WashSeconds*1000,UnplugMs=BeatMs+350,RejectMs=322;
-inline constexpr int Knocks[]={425,825,1560};
+inline constexpr int Knocks[]={425,825,Take::ThirdMs};
 static_assert(BeatMs==2800);
 inline int SpanMs(const Take& V)
 {

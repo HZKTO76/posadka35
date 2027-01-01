@@ -1,5 +1,5 @@
-// №75–77. Фейдер, выбор записи и повтор через TickChapters.
-// Курсор в наушниках остаётся в попытке, завершённое сведение — в файле.
+// №75–82. Фейдер, выбор записи и повтор через TickChapters.
+// Курсор в наушниках остаётся в попытке, метка и завершённое сведение — в файле.
 void SilenceRuns(const fs::path& Root)
 {
     namespace X=PosadkaSilence;
@@ -10,7 +10,8 @@ void SilenceRuns(const fs::path& Root)
     const auto Read=[](){std::string S;assert(ReadChapters(S));return S;};
     const auto Digit=[](int N){assert(N>=1 && N<=3);return N==1 ? K::One:N==2 ? K::Two:K::Three;};
     std::ofstream Csv(Root/"silence-runs.csv");
-    Csv<<"hz,hurt,towed,motor,sample,mechanic,last_call,options76,pick76,interrupted,rejects,hold_frames,loads,slot_bytes\n";
+    Csv<<"hz,hurt,towed,motor,sample,mechanic,last_call,options76,pick76,interrupted,rejects,hold_frames,loads,slot_bytes,marked,mark_frame,options81,father_row\n";
+    int Marks=0,Rows=0;
     int Runs=0,Direct=0,Remix=0,Father=0,Loads=0,Failed=0,Bad=0;
     for (bool Sample:{false,true}) for (bool Help:{false,true}) for (bool Last:{false,true})
     for (bool Hurt:{false,true}) for (bool Tow:{false,true})
@@ -44,14 +45,18 @@ void SilenceRuns(const fs::path& Root)
             Reject(Part+Disk);
         Reject("S76/100/"+Shore.Encode());
         Reject("S76/100/"+Prefix);
-        if (Choices==2) Reject("S76/113/"+Disk);
+        for (const char* Part:{"S76/201/","S76/220/","S76/214/","S76/300/"}) Reject(Part+Disk);
+        if (Choices==2) {Reject("S76/113/"+Disk);Reject("S76/213/"+Disk);}
         for (int Pick=1;Pick<=Choices;++Pick) for (int Hz:{30,60,120}) for (bool Interrupt:{false,true})
+        for (bool Mark:{false,true})
         {
+            if (Mark && (!Interrupt || Help!=Sample || !Last)) continue;
             const int Beat=14*Hz/5,Before=Loads,Hold=9*Hz/10;
             auto Next=Garage;
             assert(Next.Record(Pick,true));
+            Next.KeyEcho=Mark;
             const auto Saved=Next.Encode();
-            assert(Saved.size()==Disk.size()+1 && Saved[Saved.size()-2]=='0'+Pick);
+            assert(Saved.size()==Disk.size()+1 && Saved[Saved.size()-2]==(Mark ? 'x'-1:'0')+Pick);
             Store(Prefix);
             APosadkaMode M;
             auto& V=M.Motel.Silence;
@@ -147,22 +152,58 @@ void SilenceRuns(const fs::path& Root)
                 Key(Motor);Wait(Hz/3,true);
                 M.Pursuit.Stars=1;Key(K::None);M.Pursuit.Stars=0;Resume(P::Listen);
             }
+            // Сначала промах до окна, неразрешённые сочетания и промах сразу
+            // после окна. На второй петле принимается и последний показанный кадр.
+            int MarkFrame=0;
+            if (Mark)
+            {
+                const int Start=(1560*Hz+999)/1000,End=(1930*Hz+999)/1000;
+                MarkFrame=Tow ? Start:End-1;
+                Key(Motor);Wait(Start);Key(K::Three);
+                assert(!V.Marked && !O.Marked && !V.MarkWindow());
+                Key(Keys);
+                for (int Loop:{0,1})
+                {
+                    auto Probe=V;
+                    for (double T:{1.5599,1.5600,1.9299,1.9300})
+                    {
+                        Probe.T=Loop*6.+T;
+                        assert(Probe.MarkWindow()==(T>=1.56 && T<1.93));
+                    }
+                }
+                Wait(Start-1);assert(!V.MarkWindow());Key(K::Three);
+                assert(V.Miss>0. && !V.Marked && V.MarkWindow());
+                Key(K::Three,K::E);Key(K::Three,K::Tab);
+                assert(!V.Marked && V.MarkWindow());
+                Wait(End-Start-2);assert(!V.MarkWindow());Key(K::Three);
+                assert(V.Miss>0. && !O.Marked && Read()=="S76/100/"+Disk);
+                Wait(6*Hz+MarkFrame-End-1);assert(V.MarkWindow());Key(K::Three);
+                assert(V.Marked && O.Marked && !V.MarkWindow() && !V.Miss && !B.KeyEcho);
+                assert(Read()=="S76/200/"+Disk);
+                // R снимает метку, затем восстанавливаем её в середине сведения.
+                Key(K::R);assert(V.Now==P::Entry && !O.Marked && !V.Marked && Read()==Disk);
+                Wait(3*Beat);Key(Keys);Wait(MarkFrame);Key(K::Three);
+                assert(V.Marked && O.Marked && Read()=="S76/200/"+Disk);
+                Key(K::BackSpace);Resume(P::Listen);
+                assert(V.Marked && O.Marked && !V.MarkWindow() && !B.KeyEcho);
+            }
+            const auto Version=Mark ? "S76/2":"S76/1";
             Key(Motor);Key(K::E);
             Wait(Hold-2,true);
-            assert(V.Now==P::Listen && !O.Muted && V.Fade>.96 && V.Fade<1. && Read()=="S76/100/"+Disk);
+            assert(V.Now==P::Listen && !O.Muted && V.Fade>.96 && V.Fade<1. && Read()==Version+std::string("00/")+Disk);
             Wait(1,true);
-            assert(V.Now==P::Quiet && O.Muted && !O.Pick && Read()=="S76/110/"+Disk);
+            assert(V.Now==P::Quiet && O.Muted && !O.Pick && Read()==Version+std::string("10/")+Disk);
             Wait(3*Beat);assert(V.Now==P::Choice && V.Fade==1.);
             if (Interrupt)
             {
                 Key(K::I);Resume(P::Choice);
                 Key(K::One,K::Two);Key(K::E,K::One);Key(K::Tab,K::Two);Key(K::R,K::Three);
                 if (Choices==2) Key(K::Three);
-                assert(V.Now==P::Choice && !O.Pick && Read()=="S76/110/"+Disk);
+                assert(V.Now==P::Choice && !O.Pick && Read()==Version+std::string("10/")+Disk);
                 Key(Digit(Pick==1 ? 2:1));Wait(4*Beat);assert(V.Ready());
                 Key(K::Tab);assert(V.Now==P::Choice && !O.Pick && O.Muted && M.ChapterRole());
             }
-            Key(Digit(Pick));assert(V.Now==P::After && O.Pick==Pick && Read()==O.Save(B,"") && B.Encode()==Disk);
+            Key(Digit(Pick));assert(V.Now==P::After && V.Marked==Mark && O.Marked==Mark && O.Pick==Pick && Read()==O.Save(B,"") && B.Encode()==Disk);
             if (Interrupt)
             {
                 Wait(4*Beat-1);Key(K::BackSpace);Resume(P::After);
@@ -183,9 +224,37 @@ void SilenceRuns(const fs::path& Root)
             assert(!V.Active() && !O.Active() && M.SilenceCues.empty() && M.ChapterWarning.IsEmpty());
             const std::string_view Recall=B.Recall();
             assert(Recall.find(Pick==1 ? "оставить голос":Pick==2 ? "попросила убрать":Family ? "номер первой":"Я знаю")!=Recall.npos);
+            // До границы района доезжаем через ту же читку, со сменой
+            // героя в студии и у кинотеатра. Номер 3 закрыт после огласки.
+            Key(K::I);assert(M.Chapters.Open && B.KeyEcho==Mark);
+            Key(K::One);assert(B.Page==78 && !M.ChapterRole());
+            Key(K::One);assert(B.Page==78);
+            Key(K::Tab);assert(M.Story.Lead==Hero::Utyug && M.ChapterRole());
+            Key(K::One);Key(K::One);assert(B.Page==80 && !M.ChapterRole());
+            Key(K::Tab);assert(M.Story.Lead==Hero::Tsarev && M.ChapterRole());
+            Key(K::One);assert(B.Page==81);
+            const bool Row=Mark && Pick!=2;
+            assert(!B.OpenBox() && B.FatherRow()==Row && B.OptionsNow().Count()==2+Row);
+            const auto Corner=Read();
+            Key(K::Three);
+            if (!Row)
+            {
+                assert(B.Page==81 && Read()==Corner);
+                Key(K::One);
+            }
+            assert(B.Page==82 && B.Extra(81)==Row && B.KeyEcho==Mark);
+            X::Reading Reopened;
+            assert(Reopened.Decode(Read()) && Reopened.Encode()==B.Encode());
+            assert(Reopened.FatherRow()==Row && Reopened.KeyEcho==Mark);
+            assert((std::string_view(Reopened.Recall()).find("Отец Бпанчика")!=std::string_view::npos)==Row);
+            Key(K::BackSpace);assert(B.Page==81 && Read()==Corner && B.FatherRow()==Row);
+            for (int I=0;I<4;++I) Key(K::BackSpace);
+            assert(B.Page==77 && B.KeyEcho==Mark && Read()==Saved);
+            Marks+=Mark;Rows+=Row;
             Csv<<Hz<<','<<Hurt<<','<<Tow<<','<<Track<<','<<Sample<<','<<Help<<','<<Last<<','<<Choices<<','<<Pick
-               <<','<<Interrupt<<','<<M.Rejects<<','<<Hold<<','<<Loads-Before<<','<<Saved.size()<<'\n';
-            Key(K::I);assert(M.Chapters.Open);Key(K::BackSpace);
+               <<','<<Interrupt<<','<<M.Rejects<<','<<Hold<<','<<Loads-Before<<','<<Saved.size()
+               <<','<<Mark<<','<<MarkFrame<<','<<2+Row<<','<<Row<<'\n';
+            Key(K::BackSpace);assert(!B.KeyEcho && !B.FatherRow());
             assert(B.Page==76 && B.Encode()==Disk && Read()==Disk && !O.Active());
             if (Interrupt)
             {
@@ -198,8 +267,31 @@ void SilenceRuns(const fs::path& Root)
             ++Runs;
         }
     }
-    assert(Runs==504 && Direct==252 && Remix==48 && Father==72);
-    assert(Loads==1008 && Bad==332 && Failed==84 && Csv.good());
-    std::printf("Silence: %d runs (%d uninterrupted), %d restores, %d malformed slots, %d save failures, %d family mixes, %d private\n",
-        Runs,Direct,Loads,Bad,Failed,Remix,Father);
+    // Никакая отметка не меняет уже существующий ответ 3 в старой
+    // записи с собственным ключом или двумя короткими стуками.
+    for (int Door:{1,3}) for (bool Mark:{false,true})
+    {
+        X::Reading R,Restored;
+        while (R.Page<81)
+        {
+            const int N=R.Page;
+            assert(R.Record(N==45 ? Door:N==52 ? 3:1,true));
+            if (N==41) R.JointCall=Door==3;
+            if (N==76) R.KeyEcho=Mark;
+        }
+        assert(R.OpenBox() && !R.FatherRow() && R.OptionsNow().Count()==3);
+        const std::string Entry=R.OptionsNow().C;
+        assert(Entry.find(Door==1 ? "своим ключом":"дежурному")!=Entry.npos);
+        const auto Before=R.Encode();
+        assert(R.Record(3,true));
+        const auto After=R.Encode();
+        assert(Restored.Decode(After) && Restored.Encode()==After && Restored.KeyEcho==Mark);
+        assert(!Restored.FatherRow() && Restored.Extra(81));
+        assert(Restored.Undo() && Restored.Encode()==Before && Restored.OptionsNow().C==Entry);
+        assert(Restored.Record(3,true) && Restored.Encode()==After);
+    }
+    assert(Runs==576 && Direct==252 && Remix==60 && Father==84 && Marks==72 && Rows==48);
+    assert(Loads==1368 && Bad==472 && Failed==108 && Csv.good());
+    std::printf("Silence: %d runs (%d uninterrupted), %d restores, %d malformed slots, %d save failures, %d family mixes, %d private, %d marks, %d father routes\n",
+        Runs,Direct,Loads,Bad,Failed,Remix,Father,Marks,Rows);
 }

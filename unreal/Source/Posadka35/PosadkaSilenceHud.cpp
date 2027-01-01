@@ -79,8 +79,12 @@ void APosadkaHud::SilenceDirection(const APosadkaMode& Mode,float Top,float W,fl
         }
         Label(V.Warning>0. ? TEXT("Ключи оставь. Приглуши мотор"):
             !V.Monitor ? TEXT("Выбери дорожку в наушниках") :
-            OnMotor ? TEXT("Удерживай E, пока гул не стихнет"):TEXT("Сохрани стук ключей. Переключись на мотор"),
-            L,Y+64,18,V.Warning>0. ? Gold:Paper,564);
+            OnMotor ? TEXT("Удерживай E, пока гул не стихнет"):
+            V.Marked ? TEXT("Третий удар отмечен. Переключись на мотор"):
+            V.MarkWindow() ? TEXT("3    Запомнить удар сейчас"):
+            V.Miss>0. ? TEXT("Мимо. Ещё круг или переключись на мотор"):
+            TEXT("3    Отметить третий удар или перейти на мотор"),
+            L,Y+64,18,V.Warning>0. ? Gold:V.MarkWindow() ? Mint:Paper,564);
         Label(FString::Printf(TEXT("Мотор    %.0f %%"),100.*(1.-V.Fade)),L+624,Y+64,17,Ice,160);
         Box(L,Y+91,780,4,Dim);
         Box(L+780.f*float(1.-V.Fade)-5,Y+83,10,20,OnMotor ? Mint:Paper);
@@ -94,7 +98,9 @@ void APosadkaHud::SilenceDirection(const APosadkaMode& Mode,float Top,float W,fl
     }
     else if (V.Ready())
     {
-        Label(TEXT("Запись Бпанчика"),L,Y+20,19,Gold,783);
+        Label(!V.Marked ? TEXT("Запись Бпанчика"):
+            V.Pick==2 ? TEXT("Запись сняли с эфира"):
+            TEXT("Отец Бпанчика узнал стук ключей"),L,Y+20,19,Gold,783);
         Label(V.Pick==1 ? TEXT("Мама Бпанчика разрешила оставить голос в треке"):
             V.Pick==2 ? TEXT("Отец попросил убрать запись. Утюг выключил колонки"):
             V.Family ? TEXT("Отец запишет концовку трека вместе с вами"):

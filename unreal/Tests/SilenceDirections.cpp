@@ -105,7 +105,8 @@ int main()
                         ++Listen;
                         const bool Motor=V.Monitor==V.Motor;
                         Draw(V.Warning>0. ? "Ключи оставь":!V.Monitor ? "Выбери дорожку":
-                            Motor ? "Удерживай E":"Переключись на мотор");
+                            Motor ? "Удерживай E":V.Marked ? "Третий удар отмечен":
+                            V.MarkWindow() ? "Запомнить удар сейчас":V.Miss>0. ? "Мимо":"Отметить третий удар");
                         assert(Canvas.Has(Tow ? "2    Гул мотора":"1    Гул мотора"));
                         assert(Canvas.Has(Tow ? "1    Стук ключей":"2    Стук ключей"));
                         assert(Canvas.Has("В наушниках")==bool(V.Monitor));
@@ -119,6 +120,8 @@ int main()
                         Previous=Lit;Flashes+=Lit;Warning+=V.Warning>0.;
                         // Слушаем стук до повтора петли. Проверяем неверный канал и коррекцию.
                         if (!Time) Digit=3-V.Motor;
+                        if (Time==Hz || (Pick!=2 && Time==1+Hz*17/10)) Digit=3;
+                        if (Time==3*Hz) assert(V.Marked==(Pick!=2));
                         if (Time==6*Hz) E=true;
                         if (Time==8*Hz) Digit=V.Motor;
                         if (Time>8*Hz) E=true;
@@ -147,6 +150,7 @@ int main()
                 }
                 Draw("Подтвердить");
                 assert(V.Pick==Pick && Pulses==6 && Canvas.Has("Tab"));
+                assert(Canvas.Has("узнал стук")==V.Marked);
                 assert(Canvas.Has(Pick==1 ? "Мама":Pick==2 ? "колонки":Family ? "концовку":"наедине"));
             }
         }
