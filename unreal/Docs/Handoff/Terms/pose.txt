@@ -1,0 +1,2 @@
+TermsPose 13797 poses, 6 runs at 30/60/120 Hz, cut 0.00075 mm, peak speed 571.75 cm/s
+Grip 0.72..2.34 mm, upper 0.43..1.42 mm, road -8.78..5.05 mm, rail 36.73 cm, sedan 31.47 cm
