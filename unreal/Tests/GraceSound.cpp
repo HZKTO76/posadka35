@@ -85,6 +85,22 @@ void Cues(bool Print)
         if (Print) std::printf("%s,%s,%d,%d,%.2f,%.2f,%.2f,%.2f\n",Name,PhaseName,Start,Span,A,B,L,R);
         assert(A!=L && B!=R);
     };
+    Take Door;
+    Door.Cut(Phase::Entry);
+    const auto Arrival=Foley::Sound(Door);
+    const auto Before=Foley::Detail::Penthouse(18000,85+31*int(Phase::Entry));
+    const auto& Bell=PosadkaPenthouse::Chime::Bell();
+    const int First=Foley::ChimeMs;
+    for (int At:PosadkaPenthouse::Chime::Chimes)
+    {
+        Measure("clock","Entry",First+At,72,Before,Arrival);
+        assert(Rms(Arrival,1,First+At,First+At+72)>1.6*Rms(Before,1,First+At,First+At+72));
+    }
+    for (size_t I=0;I<Bell.size();++I)
+    {
+        const auto Index=First*96+I;
+        assert(Arrival.at(Index)==Foley::Detail::MixPcm(Before.at(Index),.41*Bell[I]));
+    }
     Measure("splice_2","Listen",3100,88,Fast,Early);
     Measure("splice_1","Listen",3550,88,Early,Fast);
     assert(Rms(Early,1,3100,3188)>Rms(Fast,1,3100,3188)*1.15);

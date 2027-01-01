@@ -3,12 +3,12 @@
 #pragma once
 #include "PosadkaGraceRun.h"
 #include "PosadkaGraceProps.h"
-#include "PosadkaWharfSound.h"
+#include "PosadkaPenthouseChime.h"
 
 namespace PosadkaGrace::Foley
 {
 inline constexpr int BeatMs=int(Seconds*1000.+.5),ListenMs=int(ListenSeconds*1000.+.5);
-inline constexpr int ClickMs=490,RoofMs=14721;
+inline constexpr int ClickMs=490,RoofMs=14721,ChimeMs=6400;
 static_assert(BeatMs==3000 && ListenMs==5400 && Take::Release*1000.+ClickMs<ListenMs);
 inline int SpanMs(const Take& V)
 {
@@ -127,6 +127,8 @@ inline Detail::Pcm Sound(const Take& V)
         Rustle(Out,298,393,-.51,.4);
         Tap(Out,2183,.08,.23,147.);
         Sole(Out,5231,.53,.39);
+        // На первой реплике Гоши. До выбора катушки и только при входе.
+        PosadkaPenthouse::Chime::AddAt(Out,ChimeMs,PosadkaPenthouse::Chime::Bell(),.41);
         break;
     case Phase::Choice:case Phase::Review:
         Rustle(Out,1845+(V.WashCycle()%6)*303,439,-.37,.41);
