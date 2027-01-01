@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№93 · Хват поручня перед прыжком](Docs/Handoff/RailGrip.md) · [Царёв до и после, Blender вне UE, 84 КиБ](Docs/Handoff/RailGrip/Rail.jpg)
+
 [№93 · Опорный шаг у парапета](Docs/Handoff/Footroll.md) · [Утюг до и после, Blender вне UE, 3 с, 69 КиБ](Docs/Handoff/Footroll/Footroll.mp4)
 
 [№93 · Последний взнос](Docs/Handoff/Legacy.md) · [Мастерская со звуком, Blender вне UE, 6 с, 206 КиБ](Docs/Handoff/Legacy/Legacy.mp4) · [Ход подъёмника с одной камеры](Docs/Handoff/Legacy/Lift.jpg)
