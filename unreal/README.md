@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[«На спор» · Жест к ободку и ответ Царёва](Docs/Handoff/HandPerformance.md) · [Сравнение со звуком, 3,2 с, 183 КБ](Docs/Handoff/HandPerformance/Hands.mp4) · [Три крупных плана, 125 КБ](Docs/Handoff/HandPerformance/EncoreFingers.jpg). Blender 4.3 Cycles вне UE.
+
 [«На спор» и встреча у ворот](Docs/Handoff/ActingBeats.md) · [«На спор» с голосами, 16 с, 483 КБ](Docs/Handoff/ActingBeats/OnTheBet.mp4) · [Утюг до и после](Docs/Handoff/ActingBeats/Compare.jpg) · [Две реакции](Docs/Handoff/ActingBeats/Choice.jpg) · [Кулаки в №8](Docs/Handoff/ActingBeats/Gate.jpg). Blender 4.3 Cycles вне UE.
 
 [Бег зигзагом и смена опоры](Docs/Handoff/StrideContact.md) · [Царёв до и после, Blender вне UE, 51 КиБ](Docs/Handoff/StrideContact/Weave.jpg)
