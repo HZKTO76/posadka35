@@ -1054,6 +1054,14 @@ int main(int argc,char** argv)
             Verify(PosadkaStairs::Foley::Sound(23+I),M.SummitTrack);
             assert(M.VoiceTail.End==9.);
         }
+        for (int I=41;I<=44;++I)
+        {
+            Q={};Q.DealMade=true;Q.Pick=1;Q.Cut(TalkScene::Bog);
+            Q.Feed=I>=42;Q.Known=I>=43;Q.Protocol=I==44;
+            M.SummitSound();
+            Verify(PosadkaBog::Foley::Sound(I),M.SummitTrack);
+            assert(M.VoiceTail.End==6.);
+        }
         for (int I=4;I<=7;++I)
         {
             Q={};Q.WaveEnding=I;Q.Pick=I==4 ? 1:2;

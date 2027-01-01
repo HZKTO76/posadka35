@@ -84,6 +84,7 @@ struct Reading
     bool Waiver=false; // №49. Антон принял условие об ожидании без штрафа.
     bool BothNamed=false; // №48. Царёв назвал обоих со сцены.
     bool CoinTake=false; // №45. Звон пятака у Утюга, отдельно от карты для Дюши.
+    bool BoxFeed=false; // №93. Линия в гараж открыта перед сдачей у башни.
     bool ShortCut=false; // №43. Утюг получил копию без голоса Дюши. У Царёва остался оригинал.
     bool JointCall=false; // №41. Царёв пообещал привезти Утюга сам.
     bool MaskedVoices=false; // №40. Монтаж для эфира без голосов клиентов.
@@ -193,6 +194,19 @@ struct Reading
         const auto List=Choices(Captain(),Past.Bond);
         if (!Choice[93] || Choice[93]>List.size()) return std::nullopt;
         return Resolve(Captain(),List[Choice[93]-1],Past);
+    }
+    bool HasBoxFeed() const
+    {
+        if (!BoxFeed) return false;
+        const auto End=Result();
+        return End && End->Id==Ending::Bog;
+    }
+    const char* TrackNote() const
+    {
+        if (!HasBoxFeed()) return nullptr;
+        if (!Extra(86)) return "На компьютере в пустом боксе осталась запись с площади.";
+        return Extra(91) ? "Рома передал адвокату запись с площади и номер протокола.":
+            "Рома получил последнюю запись Утюга. На ней слышны оба выстрела.";
     }
     const char* Place() const
     {
@@ -893,7 +907,7 @@ struct Reading
     bool Undo()
     {
         if (!Page) return false;
-        Choice[--Page]=0;
+        Choice[--Page]=0;BoxFeed=false;
         if (Page<=91) Answered=false;
         if (Page<=90) PardonClock=false;
         if (Page<=86) RoofSignal=false;
@@ -984,7 +998,7 @@ struct Reading
                 I==84 && PortWitness ? char('a'+Choice[I]-1):
                 I==83 && WharfSignal ? char((WharfSignal==1 ? 'a':'d')+Choice[I]-1):
                 I==82 && GiftBeat ? char('a'+Choice[I]-1):I==81 && Road81 ? char('p'+Road81-1):I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
-                I==43 && ShortCut ? 'G':char(Base+Choice[I]);
+                I==93 && HasBoxFeed() ? 'b':I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
         return S+".";
     }
@@ -1070,8 +1084,10 @@ struct Reading
             const bool Gift=R.Page==82 && Ch>='a' && Ch<='c';
             const int Road=R.Page==81 && Ch>='p' && Ch<='t' ? Ch-'p'+1:0;
             if (Road==1 && !R.ExitOrder) return false;
-            const int Pick=Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const bool Live=R.Page==93 && Ch=='b';
+            const int Pick=Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Live) {R.BoxFeed=true;if (!R.HasBoxFeed()) return false;}
             if (Clock90) R.PardonClock=true;
             if (Heard86) R.RoofSignal=true;
             if (Tape85) R.GraceTape=true;

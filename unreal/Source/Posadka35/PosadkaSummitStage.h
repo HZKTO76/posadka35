@@ -9,6 +9,7 @@
 #include "PosadkaWaveStage.h"
 #include "PosadkaApartStage.h"
 #include "PosadkaTwoYearsStage.h"
+#include "PosadkaBogStage.h"
 
 namespace PosadkaSummit
 {
@@ -18,7 +19,7 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
 enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Yard=Splash+2*int(PosadkaWave::Layers),Shutter,Total};
 // У башни и у разошедшихся друзей нет крупных сеток пены.
-inline int Pieces(const Take& V){return V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
+inline int Pieces(const Take& V){return V.AtTower() ? Splash+int(PosadkaBog::Count):V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
 inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
 inline constexpr int FlareLight=FinalLight+13;
 inline constexpr int DawnLight=FlareLight+1;
@@ -55,6 +56,8 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
+    if (V.AtBog()) return PosadkaBog::Visible(V,I-Splash);
+    if (V.AtTower() && I>=Splash) return false;
     if (V.AtShore() && I>=Yard) return I==Yard;
     if (V.AtYears() || I>=Yard) return V.AtYears() && (I==Yard || I==Shutter);
     if (I>=Splash) return PosadkaWave::Surface(V,I-Splash).Show;
@@ -64,6 +67,7 @@ inline bool Visible(const Take& V,int I)
 }
 inline bool Moves(const Take& V,int I)
 {
+    if (V.AtTower() && I>=Splash) return V.AtBog() && I>=Splash+int(PosadkaBog::Driver);
     if (I>=Yard) return I==Shutter && V.AtYears();
     if (I>=Splash) return V.AtWave() || V.AtShore();
     if (V.LastScene()) return I==HardDisk || (V.AtStairs() && I>=Weapons);
@@ -73,6 +77,7 @@ inline bool Moves(const Take& V,int I)
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (V.AtTower() && I>=Splash) return PosadkaBog::Motion<Prop>(V,I-Splash);
     if (I==Shutter) return {{0.,230.*PosadkaTwoYears::Open(V.YearsTime()),0.}};
     if (I==Yard) return {};
     if (I>=Splash)
@@ -139,10 +144,18 @@ template<class Light> inline constexpr auto Lights()
     for (int I=0;I<int(Suite.size());++I) Both[Roof.size()+I]=Suite[I];
     return Both;
 }
-inline bool Travels(int I){return I==7 || I==8 || I==10 || I==FlareLight || (I>=FinalLight+10 && I<=FinalLight+12);}
+inline bool Travels(int I){return I==7 || I==8 || I==10 || I==FlareLight || I==FinalLight+2 || I==FinalLight+5 || (I>=FinalLight+10 && I<=FinalLight+12);}
 inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || (I>=FinalLight+8 && I<=FinalLight+12) || I==FlareLight || I>=DawnLight+5;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
+    if (V.AtBog())
+    {
+        if (I==FinalLight+2) return {-12.,0.,189.};
+        if (I==FinalLight+10) return {-92.,-216.,169.};
+        if (I==FinalLight+5) return {-201.,135.,149.};
+        if (I==FinalLight+11) return {6.,-20.,124.};
+        return P;
+    }
     if (V.AtShore())
     {
         // Прожектор остаётся у Царёва. Два дальних фонаря подсвечивают пристань.
@@ -161,6 +174,14 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
+    if (V.AtBog())
+    {
+        if (I==FinalLight+2) return .112f;
+        if (I==FinalLight+5) return .006f;
+        if (I==FinalLight+10) return .16f;
+        if (I==FinalLight+11) return .00016f;
+        return 0.f;
+    }
     if (V.AtYears())
     {
         if (I<DawnLight) return 0.f;
@@ -192,6 +213,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.AtBog()) return PosadkaBog::Camera(V);
     if (V.AtShore())
     {
         const double T=V.ShoreTime();

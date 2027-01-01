@@ -80,7 +80,7 @@ int main()
                 assert(V.Clock<(V.AtYears() ? 137.:V.AtShore() ? 131.:125.));
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
-                if (V.Now==P::Stairs)
+                if (V.Now==P::Stairs || V.Now==P::Bog)
                 {
                     assert(V.DealMade && !V.Split && V.Speak().Actor==-1);
                     assert(C.Boxes.empty());
@@ -141,6 +141,12 @@ int main()
                 if (V.Now==P::Confirm)
                 {
                     assert(C.Has("Передумать") && C.Has("Enter"));
+                    assert(C.Has("Передать звук")==V.CanFeed());
+                    if (V.CanFeed())
+                    {
+                        V.Feed=true;Draw();assert(C.Has("Идёт запись") && C.Has("Отключить"));
+                        V.Feed=false;
+                    }
                     if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
                 }
                 V.Advance(1./Hz,0,V.OnWaveBeat(),false);

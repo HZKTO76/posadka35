@@ -173,7 +173,8 @@ int main(int argc,char** argv)
             Report.CameraGap.Add(Captain.Gap(B,O::Where(V),PosadkaStairs::Camera(V).Eye));
         }
         const auto End=O::Muzzle(V);
-        V.Now=Phase::LastFrame;V.T=0.;
+        if (Pick!=1) {V.Now=Phase::LastFrame;V.T=0.;}
+        else assert(V.T==9.);
         float Hold[27*12]{};
         O::Pose(V,Gait,Rig,Hold);
         assert(O::Armed(V) && Distance(End,O::Muzzle(V))==0.);
