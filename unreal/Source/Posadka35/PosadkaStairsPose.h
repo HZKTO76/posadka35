@@ -293,6 +293,60 @@ inline void Hands(const Take& V,const Route& R,float* B)
     }
 }
 
+// После первого контакта разворачиваем грудную клетку кверху.
+// Каждое звено поворачивается на своём суставе вместе с потомками.
+inline void Settle(const Route& R,float* B,float Sign)
+{
+    if (R.Hit<.70) return;
+    const float Roll=Ease(R.Hit,.70,1.22),ArmOut=Ease(R.Hit,.79,1.31);
+    const float Slack=Ease(R.Hit,.87,1.52);
+    const auto Turn=[&](Vec Centre,int I,int J,float A,auto Member)
+    {
+        const float C=std::cos(A),S=std::sin(A);
+        const float O[]{Centre.X,Centre.Y,Centre.Z};
+        for (int K=1;K<25;++K) if (Member(K))
+        {
+            float* M=B+K*12;
+            for (int L=0;L<4;++L)
+            {
+                const float DX=L==3 ? O[I]:0.f,DY=L==3 ? O[J]:0.f;
+                const float X=M[I*4+L]-DX,Y=M[J*4+L]-DY;
+                M[I*4+L]=DX+C*X-S*Y;M[J*4+L]=DY+S*X+C*Y;
+            }
+        }
+    };
+    const auto Chest=[](int K){return K<13 || K>=21;};
+    Turn(Get(B,1).Point({0,1.06f,0}),2,0,Sign*(R.Friend ? .96f:1.03f)*Roll,Chest);
+    Turn(Get(B,1).Point({0,1.06f,0}),0,1,Sign*(R.Friend ? .169f:.174f)*Roll,Chest);
+    // Нижний локоть выходит из-под корпуса, верхняя рука догоняет грудь.
+    const int High=R.Friend ? 9:5;
+    const int Thumb=R.Friend ? 24:23;
+    Turn(Get(B,High).Point({Sign*.1803f,1.383f,-.005f}),2,0,-Sign*.79f*Slack,
+        [=](int K){return (K>=High && K<=High+3) || K==Thumb-2 || K==Thumb;});
+    const int ArmId=R.Friend ? 5:9;
+    const int LowerThumb=R.Friend ? 23:24;
+    const auto Lower=[=](int K){return (K>=ArmId && K<=ArmId+3) || K==LowerThumb-2 || K==LowerThumb;};
+    Turn(Get(B,ArmId).Point({-Sign*.1803f,1.383f,-.005f}),0,1,Sign*(R.Friend ? .17f:.18f)*ArmOut,Lower);
+    Turn(Get(B,ArmId+1).Point({-Sign*.1803f,1.093f,-.005f}),2,0,-Sign*1.48f*ArmOut,
+        [=](int K){return K>ArmId && Lower(K);});
+    Turn(Get(B,3).Point({0,1.49f,-.005f}),0,1,Sign*(R.Friend ? .82f:.797f)*Slack,[](int K){return K==3 || K==4;});
+    // Дальняя нога остаётся согнутой, ближняя распрямляется в колене.
+    for (int K:{13,17})
+    {
+        const float Side=K==13 ? 1.f:-1.f;
+        const bool Down=Side*Sign<0.f;
+        const auto Thigh=[=](int I){return I>=K && I<=K+3;};
+        const auto Shin=[=](int I){return I>K && I<=K+3;};
+        const auto Hip=Get(B,K).Point({Side*.095f,.94f,0});
+        Turn(Hip,1,2,(Down ? .56f:-.09f)*Slack,Thigh);
+        Turn(Get(B,K+1).Point({Side*.095f,.5f,0}),1,2,(Down ? -.90f:-.51f)*Slack,Shin);
+        Turn(Hip,0,1,Sign*(Down ? (R.Friend ? .28f:.252f):(R.Friend ? -.46f:-.52f))*Slack,Thigh);
+        Turn(Get(B,K+1).Point({Side*.095f,.5f,0}),0,1,-Sign*(Down ? (R.Friend ? .55f:.56f):-.13f)*Slack,Shin);
+        // Стопы уходят назад в разные стороны и не попадают на диск.
+        if (Down) Turn(Hip,1,2,(R.Friend ? .53f:.27f)*Slack,Thigh);
+    }
+}
+
 // После контакта коленей вес переходит на наружное плечо, ботинки
 // разворачиваются вслед за тазом. Друзья падают в разные стороны.
 inline void Fall(const Route& R,float* B,const PosadkaRig::Model& Rig)
@@ -300,6 +354,7 @@ inline void Fall(const Route& R,float* B,const PosadkaRig::Model& Rig)
     const float U=Ease(R.Hit,.21,1.20);
     if (U<=0.f) return;
     const float Sign=R.Friend ? -1.f:1.f;
+    Settle(R,B,Sign);
     const float Angle=Sign*(U*1.58f-.052f*Pulse(R.Hit,1.16,1.26,1.29,1.48));
     const auto H=Get(B,0).Point({0,.94f,0});
     const float C=std::cos(Angle),S=std::sin(Angle);
@@ -392,7 +447,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     if (!Bones) return 0.f;
     using namespace Movement;
     const Route R(V,Friend);
-    const float Clock=float(std::fmod(V.Clock-std::max(0.,R.Hit-1.49),2512.));
+    // Поза после контакта не должна зависеть от времени в меню выбора.
+    const float Clock=float(R.T-std::max(0.,R.Hit-1.49));
     const auto F=Face(V,Friend);
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;

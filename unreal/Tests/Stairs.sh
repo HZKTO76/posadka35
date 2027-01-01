@@ -13,9 +13,8 @@ done
 "$out/StairsCaptain" "$data" > "$out/stairs-captain.csv"
 "$out/StairsSound" "$out/audio" > "$out/stairs-sound.csv"
 for plan in 1 2 3; do
-    last=1080
-    if [[ "$plan" != 3 ]]; then last=1079; fi # дальше уже бокс
-    "$out/StairsExport" "$data" "$utug" "$out/scene" "$plan" "$last" > "$out/end$plan.txt"
+    # На такте 1080 во всех трёх исходах уже показан бокс.
+    "$out/StairsExport" "$data" "$utug" "$out/scene" "$plan" 1079 > "$out/end$plan.txt"
 done
 if [[ ${4:-} != --local ]]; then
     bash Tests/Cross.sh "$out" "$data" "$utug"
