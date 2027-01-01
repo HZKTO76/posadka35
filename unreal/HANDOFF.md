@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[«Два ключа» · Ответ пассажира](Docs/Handoff/StationExchange.md) · [До и после через стекло, 1,45 с, 70 КБ](Docs/Handoff/StationExchange/Reply.mp4). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-exchange после #310. Контрольная точка 47cbd79, взгляд 8005296, зазоры b7e4a0e. Следом проверить пальцы водителя на ободе и нагрузку в Win64.
+
 [«Два ключа» · Реакция водителя](Docs/Handoff/StationDriver.md) · [Царёв и Утюг, 2,4 с, 74 КБ](Docs/Handoff/StationDriver/Drivers.mp4). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-driver после #309. Контрольная точка 87ec9c8, переход между фазами e455152, движение головы 395d57b. Дальше проверить ответный взгляд пассажира на первой реплике, переход к передаче руля и в Win64 стоимость обновления шеи и головы при неподвижных руках.
 
 [«Два ключа» · Снимок у вокзала](Docs/Handoff/StationWrist.md) · [Утюг до и после, 2,25 с, 61 КБ](Docs/Handoff/StationWrist/Lift.mp4) · [Царёв, 54 КБ](Docs/Handoff/StationWrist/Tsarev.jpg). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-wrist от #308. Контрольная точка c49f848, руки 99a2c5e, мимика 14b2637, проверки 10984a5. Дальше проверить реакцию водителя на спуск и промах, переход к следующей реплике, проймы рукавов и свет на Win64.
