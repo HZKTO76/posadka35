@@ -169,6 +169,19 @@ inline Cue Exchange(const PosadkaReunion::Moment& Shot,bool First,bool Utug)
         C.Tension=Utug ? .16f*Surprise:0.f;
         C.Squint=Utug ? .32f*Check:.23f*C.Smile;
     }
+    else if (Shot.Detail==PosadkaReunion::Aside::SquareDog)
+    {
+        // За словами Царёва Утюг разглядывает «пса», здоровается и бережёт уши.
+        const float Dust=Beat(T,.03f,.51f,1.29f,1.99f);
+        const float Look=Beat(T,1.38f,1.95f,2.48f,3.17f);
+        const float Hello=Beat(T,2.69f,3.23f,3.68f,4.18f);
+        const float Ears=Beat(T,3.92f,4.36f,5.07f,5.66f);
+        const float Grin=Beat(T,4.99f,5.37f,5.60f,5.96f);
+        C.Brow=Utug ? -.32f*Look+.82f*Hello-.34f*Ears:-.24f*Dust+.3f*Hello;
+        C.Squint=Utug ? .31f*Look+.32f*Ears:.31f*Dust+.21f*Grin;
+        C.Smile=Utug ? .52f*Hello+.25f*Grin:.68f*Grin;
+        C.Tension=Utug ? .15f*Ears:.11f*Dust;
+    }
     else if (Shot.Detail==PosadkaReunion::Aside::BridgeCatch)
     {
         // Царёв стряхивает воду. Утюг восторженно встречает «улов»,

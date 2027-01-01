@@ -268,13 +268,15 @@ void CheckStationTicket()
 
 // У моста передаём управление Царёву посреди жеста. Подмена режима,
 // дождь или уход от машины в последний момент должны отменить отсылку.
-void CheckBridgeCatch()
+void CheckSleeve(bool Square)
 {
     using PosadkaReunion::Aside;
     using PosadkaReunion::Place;
     using PosadkaStory::Hero;
-    constexpr std::string_view Opening="Я наш колпак из Кубены выудил!";
-    constexpr std::string_view Answer="Рыба моей мечты! На тринадцать?";
+    const auto Site=Square ? Place::Square:Place::Bridge;
+    const auto Detail=Square ? Aside::SquareDog:Aside::BridgeCatch;
+    const std::string_view Opening=Square ? "На фанере для полки морда пса!":"Я наш колпак из Кубены выудил!";
+    const std::string_view Answer=Square ? "Дратути! Уши-то не отпили.":"Рыба моей мечты! На тринадцать?";
     enum class Case {Finish,Chase,Move,Turn,Story,Chapter,Rain,Dried,Far,Car,Street,Hidden,Reverse,Early,Late};
     int Runs=0,Skipped=0;
     for (int Hz:{30,60,120}) for (bool Night:{false,true})
@@ -291,10 +293,13 @@ void CheckBridgeCatch()
         M.A.Hero->bPartner=M.Story.Lead==Hero::Utyug;
         M.B.Hero->bPartner=!M.A.Hero->bPartner;
         M.Weather.Lamps=Night ? 1.:0.;
-        auto& Point=M.Downtime.Town.Points[5];
-        assert(std::string_view(Point.Name())=="мост" && Point.Label==Place::Bridge);
-        Point.Valid=true;Point.X=-103130.;Point.Y=-38580.;
-        M.Car->Here={-104560.,-39030.,89.};
+        auto& Point=M.Downtime.Town.Points[Square ? 6:5];
+        assert(std::string_view(Point.Name())==(Square ? "площадь":"мост") && Point.Label==Site);
+        Point.Valid=true;
+        Point.X=Square ? -22880.731134:-103130.;
+        Point.Y=Square ? -6026.843796:-38580.;
+        if (Square) M.Car->Here={-23364.9958,-3644.0749,89.};
+        else M.Car->Here={-104560.,-39030.,89.};
         M.B.Here=M.Car->Here+FVector(232.,0.,0.);
         M.A.Here=M.B.Here+FVector(213.,0.,0.);
         M.Downtime.Seed(875);
@@ -309,7 +314,7 @@ void CheckBridgeCatch()
                 if (I>=90*Hz && Action.Beat==3 && Action.Playing() && Action.Elapsed<Dt) break;
             }
             assert(I<600*Hz && M.B.Hero->ActiveBeat()==3);
-            assert(Action.Start.Near==(M.bStory || M.bChapters ? Place::Street:Place::Bridge));
+            assert(Action.Start.Near==(M.bStory || M.bChapters ? Place::Street:Site));
             assert(Action.Start.Rain==(Why==Case::Dried));
             assert(Action.Start.Utug==(Why==Case::Reverse) && Action.Start.ByCar && Action.Start.Night==Night);
             // На 30 Гц границы 0,35 и 1,95 с приходятся между кадрами.
@@ -322,7 +327,7 @@ void CheckBridgeCatch()
         const double Entry=Why==Case::Early ? .35-Dt:Why==Case::Late ? 1.95+Dt:
             Why==Case::Move ? .35:Why==Case::Chase ? 1.95:.5;
         const double Handover=Wait(Entry);
-        if (Why==Case::Finish) std::printf("bridge seed 875, %d Hz, night %d, handover %.3f s\n",Hz,int(Night),Handover);
+        if (Why==Case::Finish) std::printf("%s seed 875, %d Hz, night %d, handover %.3f s\n",Square ? "square":"bridge",Hz,int(Night),Handover);
         M.Level.Hidden=Why==Case::Hidden;
         Point.Valid=Why!=Case::Street;
         M.Weather.Rain.Wet=Why==Case::Rain ? .5:0.;
@@ -342,7 +347,7 @@ void CheckBridgeCatch()
             ++Skipped;
             continue;
         }
-        assert(Shot.Pair && Shot.Detail==Aside::BridgeCatch && Shot.Duration()==6.);
+        assert(Shot.Pair && Shot.Detail==Detail && Shot.Duration()==6.);
         assert(Shot.Opening==Opening && Shot.Answer==Answer);
         FMinimalViewInfo View;
         const int Stop=(Why==Case::Finish ? 6:Why==Case::Chase ? 1:4)*Hz;
@@ -388,7 +393,8 @@ void CheckBridgeCatch()
         ++Runs;
     }
     assert(Runs==24 && Skipped==66);
-    std::printf("%d bridge catches: day, night, both shots, release and no replay OK, %d exclusions\n",Runs,Skipped);
+    std::printf("%d %s: day, night, both shots, release and no replay OK, %d exclusions\n",
+        Runs,Square ? "square dogs":"bridge catches",Skipped);
 }
 
 int main()
@@ -398,7 +404,8 @@ int main()
     CheckStreetReferences();
     CheckGarageJack();
     CheckStationTicket();
-    CheckBridgeCatch();
+    CheckSleeve(false);
+    CheckSleeve(true);
     for (int Page:{16,17,18,19,20,21})
     {
         APosadkaMode M;
