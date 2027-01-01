@@ -122,7 +122,16 @@ void SilenceRuns(const fs::path& Root)
                 assert(M.bSilenceMissing && !V.Active() && M.SilenceCues.empty());
                 Key(K::E);Wait(3*Beat-1);Key(K::M);
                 assert(!V.Active() && !O.Active() && Read()==Disk);
-                Key(K::E);Wait(3*Beat);assert(O.Entered);
+                Key(K::E);
+                // На последних 80 мс звука следующий Step возвращает ноль.
+                // Разовое нажатие R должно сразу перезапустить сцену.
+                M.VoiceTail.Arm(3*X::Seconds);
+                Wait(3*Beat+1);
+                auto Tail=M.VoiceTail;
+                assert(V.Now==P::Entry && Tail.Held>0. && Tail.Step(V.T,1.f/Hz)==0.f);
+                Key(K::R);
+                assert(!V.T && V.Now==P::Entry && !M.VoiceTail.End && !O.Active());
+                Wait(3*Beat);assert(O.Entered);
                 Key(K::R);assert(V.Now==P::Entry && !O.Active() && Read()==Disk);
             }
             else Key(K::E);

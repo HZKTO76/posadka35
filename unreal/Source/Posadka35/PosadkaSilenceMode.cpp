@@ -48,7 +48,8 @@ bool APosadkaMode::TickSilence(float Dt)
         return true;
     }
     if (Back || !Tsarev) {StopStarlet();return true;}
-    if (!std::isfinite(Dt) || Dt<=0.f) return true;
+    // Защитная пауза в конце очереди приостанавливает часы, но не явный повтор.
+    if (!Replay && (!std::isfinite(Dt) || Dt<=0.f)) return true;
     const auto Was=V.Now;
     const int Previous=V.Monitor;
     const int Wash=V.WashCycle();

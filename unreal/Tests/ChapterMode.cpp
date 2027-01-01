@@ -194,7 +194,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
-    void StopSilenceSound(){SilenceCues.clear();}
+    void StopSilenceSound(){VoiceTail={};SilenceCues.clear();}
     void StopApronSound(){ApronCues.clear();}
     void StopAirliftSound(){AirliftCues.clear();}
     void StopLeftSound(){LeftCues.clear();}
