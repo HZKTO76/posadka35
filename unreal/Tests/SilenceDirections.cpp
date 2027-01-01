@@ -47,7 +47,7 @@ int main()
         auto& C=M.Auto;
         const float Top=Hz==120 ? 176.f:145.f;
         if (Hz==120) M.ChapterWarning="Журнал недоступен";
-        int Frames=0,Listen=0,Flashes=0,Warning=0,Choices=0;
+        int Frames=0,Listen=0,Flashes=0,Warning=0,Choices=0,Overlaps=0;
         const auto Draw=[&](const char* Expected)
         {
             Canvas.Reset();Canvas.SilenceDirection(M,V.Active() ? 0.f:Top,W,H);
@@ -104,7 +104,8 @@ int main()
                     {
                         ++Listen;
                         const bool Motor=V.Monitor==V.Motor;
-                        Draw(V.Warning>0. ? "Ключи оставь":!V.Monitor ? "Выбери дорожку":
+                        if (V.Warning>0. && V.MarkWindow()) ++Overlaps;
+                        Draw(V.Warning>0. && !V.MarkWindow() ? "Ключи оставь":!V.Monitor ? "Выбери дорожку":
                             Motor ? "Удерживай E":V.Marked ? "Третий удар отмечен":
                             V.MarkWindow() ? "Запомнить удар сейчас":V.Miss>0. ? "Мимо":"Отметить третий удар");
                         assert(Canvas.Has(Tow ? "2    Гул мотора":"1    Гул мотора"));
@@ -122,7 +123,8 @@ int main()
                         if (!Time) Digit=3-V.Motor;
                         if (Time==Hz || (Pick!=2 && Time==1+Hz*17/10)) Digit=3;
                         if (Time==3*Hz) assert(V.Marked==(Pick!=2));
-                        if (Time==6*Hz) E=true;
+                        // После пропуска стука ошибиться с E перед повторным окном.
+                        if (Time==(Pick==2 ? 13*Hz/2:6*Hz)) E=true;
                         if (Time==8*Hz) Digit=V.Motor;
                         if (Time>8*Hz) E=true;
                         ++Time;
@@ -154,7 +156,7 @@ int main()
                 assert(Canvas.Has(Pick==1 ? "Мама":Pick==2 ? "колонки":Family ? "концовку":"наедине"));
             }
         }
-        assert(Choices==22 && Flashes>0 && Warning==Choices*6*Hz/5);
+        assert(Choices==22 && Flashes>0 && Warning==Choices*6*Hz/5 && Overlaps>0);
         std::printf("%d,%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Listen,Flashes,Warning,Choices);
     }
 }

@@ -10,7 +10,7 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
 inline Mark Where(const Take&,bool Friend)
 {
-    return Friend ? Mark{132.f,0.f,0.f,180.f}:Mark{11.f,0.f,0.f,0.f};
+    return Friend ? Mark{132.f,0.f,0.f,180.f}:Mark{7.f,0.f,0.f,0.f};
 }
 inline bool Speaking(const Take& V,bool Friend)
 {
@@ -28,19 +28,19 @@ inline Shot Camera(const Take& V)
     };
     const auto Keys=[&](int Cut)
     {
-        return Shot{{43.+6.*K,41.,142.-4.*K},{59.,48.,100.7},45.,Cut};
+        return Shot{{43.+6.*K,41.,142.-4.*K},{56.,48.,100.7},45.,Cut};
     };
     switch (V.Now)
     {
     case Phase::Entry:
-        if (!I) return {{46.+9.*K,102.-12.*K,136.},{116.,0.,145.},55.,662};
+        if (!I) return {{46.+9.*K,102.-12.*K,136.},{116.,0.,149.},62.,662};
         if (I==1)
         {
-            if (V.Towed && V.T<Seconds+1.) return {{65.,-102.,112.},{112.,-225.,119.},54.,663};
+            if (V.Towed && V.T<Seconds+1.) return {{210.,90.,127.},{112.,-225.,104.},60.,663};
             return Portrait(false,664);
         }
         return Portrait(true,665);
-    case Phase::Listen:return {{36.,0.,173.},{51.,0.,105.},54.,666};
+    case Phase::Listen:return {{51.3,0.,138.},{51.5,0.,105.},87.,666};
     case Phase::Quiet:
         if (!I) return Keys(667);
         return Portrait(I==2,668+I-1);
@@ -85,9 +85,38 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     if (Speaking(V,Friend))
     {
         PosadkaFace::Say(F,V.Say().Text,A-.05f,2.67f);
-        if (Friend) F.Round=std::clamp(.32f*Phrase+.58f*F.Round,0.f,1.f);
+        if (Friend)
+        {
+            F.Round=std::clamp(.42f*Phrase+.48f*F.Round,0.f,1.f);
+            F.Jaw=std::min(F.Jaw,.46f);
+        }
+    }
+    if (Friend)
+    {
+        F.Tension=std::max(F.Tension,.89f+.11f*Phrase);
+        F.Brow-=.12f;
+        F.Squint+=.05f;
     }
     return F;
+}
+
+// Сохраняем хват и точный контакт фаланг, опуская локоть назад вдоль тела.
+inline void LowerElbow(bool Left,bool Pull,float* B)
+{
+    using namespace PosadkaReunion::Gesture;
+    const float S=Left ? 1.f:-1.f;
+    const int I=Left ? 5:9;
+    const Vec Shoulder{S*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
+    const auto Base=Get(B,2).Point(Shoulder);
+    const auto Palm=Axes::Read(Get(B,I+2));
+    const Vec To=Get(B,I+2).Point(Wrist)+Base*(-1),Axis=To.Unit(),Pole=Pull ? Palm.Y:Vec{S*.4f,.1f,-1.5f};
+    const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
+    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
+    const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
+    const Vec Lower=Axis*D+Upper*(-1),Hinge=Cross(Lower,Upper).Unit();
+    const auto Arm=Axes::Aim(Upper,Hinge).Put(B,I,Shoulder,Base);
+    Axes::Aim(Lower,Hinge*.48f+Palm.X*.52f).Put(B,I+1,Elbow,Arm.Point(Elbow));
 }
 
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
@@ -105,12 +134,13 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     const float Work=V.Now==Phase::Listen ? 1.f:V.Now==Phase::Entry ? Ramp(T,7.43f,8.4f):
         V.Now==Phase::Quiet ? 1.f-Ramp(T,.44f,1.62f):0.f;
     const float Grab=Pulling(V) ? Ramp(PullTime(V),-.76f,.03f):0.f;
-    PosadkaFirst::Bow(Bones,.085f+(Friend ? .17f*Grab:.31f*Work));
+    PosadkaFirst::Bow(Bones,.085f+(Friend ? .17f*Grab:.115f*Work));
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const auto Touch=[&](bool Left,Site Q,float W)
     {
         const auto Goal=PosadkaFirst::Local(Where(V,Friend),{float(Q.X),float(Q.Y),float(Q.Z)});
         PosadkaBenchHand::Hand(Left,Bones,W,Goal,T,0.f,0.f);
+        LowerElbow(Left,Friend,Bones);
     };
     if (!Friend)
     {
@@ -123,20 +153,30 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                 V.Monitor==Channel ? Ramp(T,.29f,.53f):V.PreviousMonitor==Channel ? 1.f-Ramp(T,0.f,.23f):0.f;
             const float Arc=4.f*Slide*(1.f-Slide);
             Touch(Channel==1,{Key.X+(Knob.X-Key.X)*Slide,Key.Y*(1.-Slide),
-                (Key.Z+1.411+5.*(1.-D))*(1.-Slide)+(Knob.Z+2.696)*Slide+3.7*Arc},Work);
+                (Key.Z+1.411+5.*(1.-D))*(1.-Slide)+(Knob.Z+2.801)*Slide+3.7*Arc},Work);
         }
     }
     else
     {
-        if (V.Hurt) PosadkaReunion::Gesture::Reach(Bones,-1.f,{.09f,1.17f,.20f},
-            {.83f,.22f,.34f},{-.28f,.74f,-.16f},1.f,-.59f);
+        if (V.Hurt) PosadkaReunion::Gesture::Reach(Bones,-1.f,{-.087f,1.185f,.132f},
+            {.83f,-.14f,.04f},{-.28f,.74f,-.16f},1.f,-.59f);
         const float Sleeve=V.Hurt && V.Now==Phase::Entry ? Beat(T,.04f,.69f,1.43f,2.52f):0.f;
-        if (Sleeve>0.f) PosadkaReunion::Gesture::Reach(Bones,1.f,{-.18f,1.28f,.16f},
-            {-.89f,.31f,.11f},{.22f,.71f,-.2f},Sleeve,-.45f);
+        if (Sleeve>0.f) PosadkaReunion::Gesture::Reach(Bones,1.f,{-.063f,1.24f,.244f},
+            {-.71f,-.47f,-.40f},{.22f,.71f,-.2f},Sleeve,-.45f);
         if (Grab>0.f)
         {
             const auto Q=Place(V,Plug);
-            Touch(true,{Q.X+5.4,Q.Y,Q.Z+1.61},Grab);
+            Touch(true,{Q.X+1.35,Q.Y+9.9,Q.Z+.31},Grab);
+            using namespace PosadkaReunion::Gesture;
+            const auto Hand=Get(Bones,7);
+            const auto P0=Axes::Read(Hand);
+            const Vec Knuckle{.1783f,.723f,-.0027f},End{.1673f,.6914f,-.0081f};
+            const auto Curl=[&](float K){return Axes::Aim(P0.Y*(-1.f)+P0.X*(-K*Grab),P0.X);};
+            const auto Mid=Curl(.44f).Put(Bones,8,Knuckle,Hand.Point(Knuckle));
+            Curl(1.42f).Put(Bones,21,End,Mid.Point(End));
+            const Vec Thumb{.1463f,.7826f,.0413f};
+            const float Swing=.132f*Grab,C=std::cos(Swing),S=std::sin(Swing);
+            Axes{P0.X,P0.Y*C+P0.Z*S,P0.Z*C+P0.Y*(-S)}.Put(Bones,23,Thumb,Hand.Point(Thumb));
         }
     }
     Layer.Clock=0.f;

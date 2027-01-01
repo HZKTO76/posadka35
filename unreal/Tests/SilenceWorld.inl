@@ -81,7 +81,9 @@ static unsigned long long Run(int Plan,int Hz)
     }
     assert(N.Silence.Ready() && N.Silence.Pick==SilenceReview::Choice(Plan));
     assert(N.Silence.Marked==(Plan!=2));
-    assert(Fading==9*Hz/10-1 && Warn==6*Hz/5 && (Unplug>0)==(Plan==2));
+    // В 9,50 с игрок нажал E на ключах. Удачная метка в 10,60 с снимает предупреждение.
+    // Без метки оно гаснет само в 10,70 с.
+    assert(Fading==9*Hz/10-1 && Warn==(Plan==2 ? 12:11)*Hz/10 && (Unplug>0)==(Plan==2));
     std::printf("%d,%d,%d,%d,%d,%d,%d,%06llx\n",Hz,Plan,SilenceReview::Length*Hz,M.User.Cuts,Fading,Warn,Unplug,Seen);
     N=Start;assert(M.UpdateStarlet());Verify(M);
     M.StopStarlet();Restored(M,Ticking);

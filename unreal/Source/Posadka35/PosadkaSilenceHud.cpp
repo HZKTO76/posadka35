@@ -77,14 +77,16 @@ void APosadkaHud::SilenceDirection(const APosadkaMode& Mode,float Top,float W,fl
                 At+36,Y+26,17,Selected ? Paper:Dim,202);
             if (Selected) Label(TEXT("В наушниках"),At+251,Y+26,15,Ice,124);
         }
-        Label(V.Warning>0. ? TEXT("Ключи оставь. Приглуши мотор"):
+        // Успеть попасть в такт можно и после ошибки с E. Показываем все 370 мс.
+        const bool WrongTrack=V.Warning>0. && !V.MarkWindow();
+        Label(WrongTrack ? TEXT("Ключи оставь. Приглуши мотор"):
             !V.Monitor ? TEXT("Выбери дорожку в наушниках") :
             OnMotor ? TEXT("Удерживай E, пока гул не стихнет"):
             V.Marked ? TEXT("Третий удар отмечен. Переключись на мотор"):
             V.MarkWindow() ? TEXT("3    Запомнить удар сейчас"):
             V.Miss>0. ? TEXT("Мимо. Ещё круг или переключись на мотор"):
             TEXT("3    Отметить третий удар или перейти на мотор"),
-            L,Y+64,18,V.Warning>0. ? Gold:V.MarkWindow() ? Mint:Paper,564);
+            L,Y+64,18,WrongTrack ? Gold:V.MarkWindow() ? Mint:Paper,564);
         Label(FString::Printf(TEXT("Мотор    %.0f %%"),100.*(1.-V.Fade)),L+624,Y+64,17,Ice,160);
         Box(L,Y+91,780,4,Dim);
         Box(L+780.f*float(1.-V.Fade)-5,Y+83,10,20,OnMotor ? Mint:Paper);

@@ -78,7 +78,7 @@ void RigChecks(const StarletReview::Cast& R)
     using PosadkaReunion::Gesture::Get;
     std::puts("hz,hurt,motor,choice,family,frames,key_frames,slider_frames,pull_frames,key_gap_cm,fader_gap_cm,plug_gap_cm,portrait_limit,desk_limit,wrist_key,wrist_slider,wrist_plug");
     using X::Phase;
-    for (int Hz:{30,60,120}) for (int Plan=0;Plan<4;++Plan)
+    for (int Hz:{30,60,120}) for (int Plan=0;Plan<5;++Plan)
     {
         X::Take V;
         V.Hurt=Plan%2==0;
@@ -93,12 +93,26 @@ void RigChecks(const StarletReview::Cast& R)
             const auto Shot=X::Camera(V);
             const int K=Shot.Cut;
             assert(K>=662 && K<678);
+            if (K==663)
+                for (double Z:{34.,170.}) assert(Frame(Shot,{112.,-225.,Z})<.96);
             if (K==666)
+            {
+                assert(Shot.Target.X>Shot.Eye.X && Shot.Eye.Y==Shot.Target.Y);
                 for (int I:{X::Fader,X::KeyOne,X::KeyTwo})
                 {
                     const auto P=X::Place(V,I);
                     DeskFrame=std::max(DeskFrame,Frame(Shot,{P.X,P.Y,P.Z}));
                 }
+            }
+            if (K==671)
+            {
+                const auto Plug=X::Place(V,X::Plug);
+                assert(X::Live(V)==(X::PullTime(V)<.35f));
+                if (X::Live(V))
+                    assert(Plug.X-3.12<=92.381 && Plug.Y==18.);
+                else
+                    assert(Plug.X-3.12>=92.379);
+            }
             assert(V.Towed==X::Visible(V,X::Tow));
             assert(V.Mechanic==X::Visible(V,X::Phone));
             assert(!(X::Visible(V,X::LampOne) && X::Visible(V,X::LampTwo)));
@@ -144,21 +158,28 @@ void RigChecks(const StarletReview::Cast& R)
                 }
                 if (!Key && !Slide && !Cord) continue;
                 const auto P=X::Place(V,Cord ? X::Plug:Slide ? X::Fader:Left ? X::KeyOne:X::KeyTwo);
-                double Nearest=1.e5;
+                double Nearest=1.e5,Top=1.e5,Bottom=1.e5;
                 for (const auto& U:Rig.Parts[PosadkaRig::Body].Rest)
                 {
                     if (U.P.Y<.56f || U.P.Y>.82f || std::abs(U.P.X)<.09f || (U.P.X>0.f)!=Left) continue;
                     const auto Q=Global(PosadkaRig::Bone(B.data(),U).Point(U.P));
                     const double Dx=Q.X-P.X,Dy=Q.Y-P.Y,Dz=Q.Z-P.Z;
                     const double D=Cord ? std::max(std::abs(Dx-4.94)-2.65,std::hypot(Dy,Dz)-1.61):
-                        std::max({std::abs(Dx)-(Slide ? 1.69:3.55),std::abs(Dy)-(Slide ? 2.41:4.4),Dz-(Slide ? 2.695:1.41)});
+                        std::max({std::abs(Dx)-(Slide ? 1.69:3.55),std::abs(Dy)-(Slide ? 2.41:4.4),Dz-(Slide ? 2.8:1.41)});
                     Nearest=std::min(Nearest,D);
+                    // Левая кисть держит втулку с двух сторон.
+                    if (Cord && Dy>.8 && U.P.Y<.69f) Top=std::min(Top,D);
+                    if (Cord && Dy<-.8 && U.P.Y>.69f) Bottom=std::min(Bottom,D);
                 }
                 if (Key) {KeyGap=std::max(KeyGap,std::abs(Nearest));++Keys;}
                 if (Slide) {SliderGap=std::max(SliderGap,std::abs(Nearest));++Slides;}
-                if (Cord) {CableGap=std::max(CableGap,std::abs(Nearest));++Pulls;}
+                if (Cord)
+                {
+                    CableGap=std::max({CableGap,std::abs(Nearest),std::abs(Top),std::abs(Bottom)});
+                    ++Pulls;
+                }
             }
-            const int N=V.Now==Phase::Choice ? std::min(3,Plan+1):
+            const int N=V.Now==Phase::Choice ? (Plan==4 ? 2 : std::min(3,Plan+1)):
                 V.Now!=Phase::Listen ? 0:!V.Monitor ? 3-V.Motor:V.Monitor!=V.Motor && V.T>.52 ? V.Motor:0;
             V.Advance(1./Hz,N,V.Now==Phase::Listen && V.Monitor==V.Motor && V.T>.58);
         }
@@ -166,6 +187,9 @@ void RigChecks(const StarletReview::Cast& R)
             Hz,int(V.Hurt),V.Motor,V.Pick,int(V.Family),Count,Keys,Slides,Pulls,KeyGap,SliderGap,CableGap,
             Framing,DeskFrame,WK,WS,WP);
         std::fflush(stdout);
+        assert(KeyGap<.01 && SliderGap<.01 && CableGap<.01);
+        assert(Framing<.68 && DeskFrame<.70);
+        assert(WK<50. && WS<44. && WP<60.);
         assert(Keys>.3*Hz && Slides>.8*Hz && (V.Pick!=2 || Pulls>Hz*2));
     }
 }
