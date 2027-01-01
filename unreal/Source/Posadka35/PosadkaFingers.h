@@ -45,6 +45,7 @@ struct Fingers
     Chain Digits[4]{};
     Turn Thumb{};
     Vec Forward{},Inward{},Across{};
+    float WebEnd=0.f;
     bool Active=false;
 
     Fingers(bool Utug,float T,const float* Bones)
@@ -54,6 +55,8 @@ struct Fingers
             Window(T,6.42f,7.14f,8.36f,9.12f)+Window(T,9.35f,9.74f,10.8f,11.42f);
         if (Lift<=0.f) return;
         Active=true;
+        // Складка между мизинцем и безымянным на каждой из двух кистей.
+        WebEnd=Utug ? 74.f:73.6f;
         const auto Hand=Get(Bones,7),Proximal=Get(Bones,8),Distal=Get(Bones,21);
         Forward=Hand.Rotate({0,-1,0}).UE();
         Inward=Hand.Rotate({-1,0,0}).UE();
@@ -77,14 +80,18 @@ struct Fingers
                 Window(Time,6.69f,7.15f,7.40f,7.91f)+Window(Time,9.52f,9.97f,10.12f,10.63f);
             const float Relax=Utug ? Window(Time,5.16f,5.62f,5.91f,6.38f):
                 Window(Time,7.48f,7.93f,8.19f,8.74f)+Window(Time,10.28f,10.58f,10.79f,11.25f);
-            constexpr float Curl[]={-.54f,.84f,.98f,1.04f};
+            constexpr float Curl[]={-.54f,.84f,.98f,.96f};
             constexpr float Idle[]={.21f,.31f,.38f,.42f};
             const float Angle=Lift*(Idle[I]+(.129f*I-.152f)*Relax+Curl[I]*Signal*(Utug ? 1.f:.36f));
             const auto& J=Joints[I];
             const auto Root=Proximal.Point(J.Root).UE(100);
             const float Fan=Lift*(1.5f-I)*(-.074f*Relax-.031f*Signal);
-            Digits[I]={{Root,.33f*Angle},{Proximal.Point(J.Bend).UE(100),.46f*Angle},
-                {Distal.Point(J.End).UE(100),.21f*Angle},{Root,Fan}};
+            // У мизинца короче средняя фаланга. Часть сгиба переносим
+            // к основанию и ногтю, чтобы не тянуть кожу над суставом.
+            const float BaseAngle=(I==3 ? .39f:.33f)*Angle;
+            const float MidAngle=(I==3 ? .38f:.46f)*Angle;
+            Digits[I]={{Root,BaseAngle},{Proximal.Point(J.Bend).UE(100),MidAngle},
+                {Distal.Point(J.End).UE(100),(I==3 ? .23f:.21f)*Angle},{Root,Fan}};
         }
         const float Open=Utug ? Window(T,5.14f,5.6f,5.97f,6.52f):Window(T,7.55f,7.93f,8.37f,8.96f);
         Thumb={Hand.Point({.1463f,.7826f,.0413f}).UE(100),Lift*(.125f*Open-.06f)};
@@ -108,10 +115,10 @@ struct Fingers
         const float D=73.f-H;
         const int I=Z>2.45f+.12f*D ? 0:Z>.25f-.16f*D ? 1:Z>-2.425f-.27f*D ? 2:3;
         const auto& C=Digits[I];
-        const float Web=I==3 ? Ramp((73.6f-H)/1.42f):I==0 ? Ramp((72.56f-H)/1.44f):1.f;
-        const float Base=Web*Ramp(((I==3 ? 73.97f:72.91f)-H)*.35f);
-        const float Mid=Ramp(((I==3 ? 72.6f:70.65f)-H)*.33f);
-        const float End=Ramp(((I==3 ? 70.95f:67.93f)-H)*.43f);
+        const float Web=I==3 ? Ramp((WebEnd-H)/1.42f):I==0 ? Ramp((72.56f-H)/1.44f):1.f;
+        const float Base=Web*Ramp(((I==3 ? 73.96f:72.91f)-H)*.35f);
+        const float Mid=Ramp(((I==3 ? 72.3f:71.4f)-H)*(I==3 ? .31f:.21f));
+        const float End=Ramp(((I==3 ? 70.35f:67.93f)-H)*.43f);
         C.Tip.Apply(Forward,Inward,End,P,N,Tangent);
         C.Middle.Apply(Forward,Inward,Mid,P,N,Tangent);
         C.Base.Apply(Forward,Inward,Base,P,N,Tangent);

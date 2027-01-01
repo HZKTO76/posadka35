@@ -120,7 +120,9 @@ void Run(bool Utug,const Model& Rig,const PosadkaGait::Library& Gait,int Hz)
     std::printf("%s,%d,%zu,%zu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.7f,%d\n",
         Utug ? "utug":"tsarev",Hz,Indices.size(),Triangles.size(),Low,High,Proj,Peak,Local,Max,Orthogonal,Hits);
     std::fflush(stdout);
-    assert(Low>.60f && High<1.5f && Proj>.60f && Hits==0);
+    assert(Hits==0);
+    if (Utug) assert(Low>.68f && High<1.30f && Proj>.68f);
+    else assert(Low>.76f && High<1.20f && Proj>.76f);
     assert(Peak<3.55f && Local<.32f && Max>30.f && Max<75.f);
     assert(Orthogonal<1e-5f);
 }
