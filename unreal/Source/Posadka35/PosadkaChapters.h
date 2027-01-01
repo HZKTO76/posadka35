@@ -4,6 +4,7 @@
 #include "PosadkaChapterEnding.h"
 #include "PosadkaLifebuoy.h"
 #include "PosadkaWallReply.h"
+#include "PosadkaBend.h"
 #include <array>
 #include <bit>
 #include <cmath>
@@ -1129,6 +1130,7 @@ struct Rehearsal
     // В журнал по-прежнему попадает только решение о лодке.
     PosadkaLifebuoy::Cast Ring;
     WallReply Reply;
+    PosadkaBend::Run Bend;
     bool NeedsRing() const {return Book.Page==75 && Book.Choice[74]==2 && !Ring.Caught();}
     bool Running() const { return Elapsed>=0.; }
     // На перроне Утюг узнаёт свой рейс до того, как диспетчер назовёт его вслух.
@@ -1138,7 +1140,7 @@ struct Rehearsal
         return Book.Page==74 && Book.Choice[73]==2 ? .45:.65;
     }
     bool Window() const { return OnCue(Elapsed,CueStart()); }
-    void Close() { Open=false; Elapsed=-1.; Ring={}; }
+    void Close() { Open=false; Elapsed=-1.; Ring={}; Bend={}; }
     bool Step(double Dt,bool Safe,bool Toggle,bool Undo,bool Enter,bool Hit,int Pick,bool AtSpot,bool RightHero)
     {
         if (!Safe) { Close(); return false; }

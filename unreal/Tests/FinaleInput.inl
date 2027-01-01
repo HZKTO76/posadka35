@@ -53,7 +53,7 @@ void FinaleInputRuns(const fs::path& Root)
             {
                 Tick(M,Keys[I],Keys[J]);
                 Check(M,Page,Disk);
-                assert(R.Choice==Before && R.OptionsNow().Count()==Count);
+                assert(R.Choice==Before && R.OptionsNow().Count()==Count && !M.Chapters.Bend.Active());
                 ++Mixed;
             }
             // Одиночные клавиши сохраняют прежний смысл. Возвращаем того же водителя.
@@ -64,6 +64,12 @@ void FinaleInputRuns(const fs::path& Root)
             Tick(M,K::I);Check(M,Page,Disk,false);
             Tick(M,K::I);Check(M,Page,Disk);
             for (K Single:{K::Enter,K::E,K::None}) {Tick(M,Single);Check(M,Page,Disk);}
+            if (Page==92)
+            {
+                assert(M.Chapters.Bend.Active());
+                Tick(M,K::BackSpace);Check(M,Page,Disk);
+                assert(!M.Chapters.Bend.Active());
+            }
             if (Count==2) {Tick(M,K::Three);Check(M,Page,Disk);}
             assert(Mixed-Initial==28);
             Csv<<Hz<<','<<Partner<<','<<Page<<','<<int(R.Choice[92])<<','<<Mixed-Initial<<','

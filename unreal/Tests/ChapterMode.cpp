@@ -265,6 +265,9 @@ struct APosadkaMode
     void GiftClick(){++GiftClicks;}
     void ReelClick(){++ReelClicks;}
     void OfferPlayback(){PardonCues.push_back(PosadkaPardon::Phase::Call);}
+    std::vector<int> BendCues;
+    void BendSound(int Cue){BendCues.push_back(Cue);}
+    void StopBendSound(){BendCues.clear();}
     void DeskSound(){DeskCues.push_back(Motel.Desk.Now);}
     void PardonSound(){PardonCues.push_back(Motel.Pardon.Now);}
     void LandingSound(){LandingCues.push_back(Motel.Landing.Now);}
@@ -1118,6 +1121,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "ReelReview.h"
 #include "DeskMode.inl"
 #include "FinaleInput.inl"
+#include "BendMode.inl"
 #include "PardonMode.inl"
 #include "LandingMode.inl"
 #include "RotorMode.inl"
@@ -1244,6 +1248,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--bend") {BendRuns(argv[1]);BendTrace(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--finale") {FinaleInputRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--desk") {DeskRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--pardon") {PardonRuns(argv[1]);return 0;}
@@ -1341,6 +1346,7 @@ int main(int argc,char** argv)
     LineRuns(Root);
     DeskRuns(Root);
     FinaleInputRuns(Root);
+    BendRuns(Root);
     PardonRuns(Root);
     LandingRuns(Root);
     RotorRuns(Root);

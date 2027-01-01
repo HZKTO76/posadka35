@@ -50,6 +50,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaBendSound.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -278,10 +279,13 @@ struct APosadkaMode
     void RoccoSound();
     void RoccoCue(int);
     void StopRoccoSound();
+    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch;
     TWeakObjectPtr<UAudioComponent> DeskNotice;
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
+    void BendSound(int Cue);
+    void StopBendSound();
     void DeskSound();
     void PardonSound();
     void OfferPlayback();
@@ -1929,6 +1933,22 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        APosadkaMode Test;
+        const int First=Device.Starts;
+        Test.Mode=NM_DedicatedServer;Test.BendSound(1);Test.Mode=0;
+        UGameplayStatics::Paused=true;Test.BendSound(2);UGameplayStatics::Paused=false;
+        Test.BendSound(0);
+        assert(Device.Starts==First && !Test.BendTruck.IsValid() && !Test.BendLatch.IsValid());
+        for (int I:{1,2,3,5,4,6})
+        {
+            Test.BendSound(I);
+            assert(Test.BendTruck.IsValid());
+            if (I>=3) assert(Test.BendLatch.IsValid());
+        }
+        Test.StopBendSound();Test.StopBendSound();
+        assert(!Test.BendTruck.IsValid() && !Test.BendLatch.IsValid() && Device.Starts==First+6);
     }
     {
         namespace X=PosadkaDesk;
