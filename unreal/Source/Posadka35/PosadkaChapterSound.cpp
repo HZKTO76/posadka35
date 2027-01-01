@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaSilenceLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
@@ -354,6 +355,35 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::SilenceSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Silence;
+    const auto Track=PosadkaSilence::Dialogue::Play(V);
+    if (Track.empty()) {StopSilenceSound();return;}
+    // В начале Quiet слышны только ключи. Защитить также конец второй фразы.
+    PlayChapterSignal(this,SilenceNotice,Track,0.,true,V.Parts()>0);
+}
+
+void APosadkaMode::SilenceReject()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,SilenceClick,PosadkaSilence::Foley::Reject(),0.,true);
+}
+
+void APosadkaMode::SilenceGain(float Gain)
+{
+    if (SilenceNotice.IsValid()) SilenceNotice->SetVolumeMultiplier(Gain);
+}
+
+void APosadkaMode::StopSilenceSound()
+{
+    VoiceTail={};
+    if (SilenceNotice.IsValid()) SilenceNotice->Stop();
+    if (SilenceClick.IsValid()) SilenceClick->Stop();
+    SilenceNotice=nullptr;SilenceClick=nullptr;
 }
 
 void APosadkaMode::PierSound()
