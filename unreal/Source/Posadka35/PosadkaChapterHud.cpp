@@ -103,11 +103,22 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                 TEXT("E     Брось круг, когда метка войдёт в светлую полосу"),395,21,Ready ? Cool:Paper);
             constexpr float Width=966.f;
             constexpr float Scale=Width/float(Buoy::FarM);
-            Box(X+46,Y+433,Width,5,Muted);
-            Box(X+46+Scale*float(To-Buoy::Reach),Y+429,Scale*float(2.*Buoy::Reach),13,Paper);
-            Box(X+41+Scale*float(CastLine.Distance()),Y+422,10,27,Ready ? Cool:Warm);
-            Row(FString::Printf(TEXT("До Утюга %.1f м     •     %s %.1f м"),To,
-                CastLine.Now==Motion::Aim ? TEXT("Дальность броска"):TEXT("До круга"),CastLine.Distance()),475,18,Muted);
+            const float BandLeft=X+46+Scale*float(To-Buoy::Reach);
+            const float BandRight=X+46+Scale*float(To+Buoy::Reach);
+            const float Mark=X+46+Scale*float(CastLine.Distance());
+            const float Centre=Ready ? std::clamp(Mark,BandLeft,BandRight):Mark;
+            const float Lift=CastLine.Now==Motion::Aim ? 0.f:12.f*float(CastLine.Elevation());
+            Box(X+46,Y+449,Width,5,Muted);
+            Box(BandLeft,Y+445,BandRight-BandLeft,13,Paper);
+            Box(Centre-5,Y+438-Lift,10,27,Ready ? Cool:Warm);
+            if (CastLine.Now==Motion::Aim)
+                Row(FString::Printf(TEXT("До Утюга %.1f м     •     Дальность броска %.1f м"),To,CastLine.Distance()),475,18,Muted);
+            else if (CastLine.Now==Motion::Air)
+                Row(FString::Printf(TEXT("До Утюга %.1f м     •     До круга %.1f м     •     Высота %.1f м"),
+                    To,CastLine.Travel(),CastLine.Elevation()),475,18,Muted);
+            else
+                Row(FString::Printf(TEXT("До Утюга %.1f м     •     До круга %.1f м     •     До броска %.1f с"),
+                    To,CastLine.Travel(),.1*std::ceil(10.*(CastLine.HaulTime()-CastLine.Elapsed))),475,18,Muted);
         }
         else if (R.BeatTest())
         {

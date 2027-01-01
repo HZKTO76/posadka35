@@ -3,8 +3,8 @@ void LifebuoyPanels(const char* File)
 {
     std::ofstream Out(File);
     assert(Out);
-    Out<<R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 860" width="1060" height="860">
-<rect width="1060" height="860" fill="#0c1117"/>
+    Out<<R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 1125" width="1060" height="1125">
+<rect width="1060" height="1125" fill="#0c1117"/>
 <g font-family="DejaVu Sans, sans-serif">
 <text x="36" y="36" fill="#f0f3f6" font-size="21" font-weight="bold">75   /   Дыши, брат</text>
 <text x="1024" y="36" fill="#acbdc9" font-size="17" text-anchor="end">Команды HUD из C++   ·   SVG вне UE</text>
@@ -48,14 +48,19 @@ void LifebuoyPanels(const char* File)
     {
         assert(!Run.Step(1./60.,true,false,false,false,Press,0,true,true));
     };
+    Next(true);
+    for (int I=0;I<76;++I) Next();
+    assert(Run.Ring.Now==PosadkaLifebuoy::Phase::Haul);
+    Frame(0,"01    Недолёт. Царёв подтягивает линь");
+    while (Run.Ring.Now==PosadkaLifebuoy::Phase::Haul) Next();
     for (int I=0;I<90;++I) Next();
-    Frame(0,"01    Царёв целится");
+    Frame(1,"02    Повторный бросок");
     Next(true);
     for (int I=0;I<30;++I) Next();
-    Frame(1,"02    Круг в воздухе");
+    Frame(2,"03    Круг в воздухе");
     for (int I=0;I<30;++I) Next();
     assert(Run.Ring.Caught());
-    Frame(2,"03    Утюг поймал круг");
+    Frame(3,"04    Утюг поймал круг");
     Out<<"</g></svg>\n";
     assert(Out.flush());
 }

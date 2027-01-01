@@ -44,6 +44,7 @@
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
+#include "PosadkaPierLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
 #include "PosadkaRelayLines.h"
@@ -195,6 +196,7 @@ struct APosadkaMode
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
         PosadkaBackwater::Take Backwater;
+        PosadkaPier::Take Pier;
         PosadkaApron::Take Apron;
         PosadkaCargo::Take Cargo;
         PosadkaRelay::Take Relay;
@@ -216,6 +218,10 @@ struct APosadkaMode
     void BackwaterSound();
     void BackwaterBelt();
     void StopBackwaterSound();
+    TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
+    void PierSound();
+    void PierWater(bool Landing);
+    void StopPierSound();
     TWeakObjectPtr<UAudioComponent> ApronNotice;
     void ApronSound();
     void StopApronSound();
@@ -467,6 +473,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaBackwater::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaPier::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1659,6 +1672,43 @@ int main()
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
         assert(Buckle.Starts==1 && !Buckle.Playing);
         assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
+    }
+    {
+        using P=PosadkaPier::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Pier;
+        UAudioComponent Water;
+        V.Hurt=true;V.Pick=1;V.Cut(P::Grip);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.PierSound();Run.PierWater(false);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.PierSound();Run.PierWater(false);UGameplayStatics::Paused=false;
+        assert(!Run.PierNotice.IsValid() && !Run.PierClick.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.PierSound();
+            assert(Run.PierNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==V.Audible());
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==PosadkaPier::Foley::Sound(V));
+                if (V.Audible()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Cast)
+            {
+                UGameplayStatics::Output=&Water;
+                Run.PierWater(false);
+                assert(Run.PierClick.IsValid() && Water.Wave->Queued==PosadkaPier::Foley::Throw());
+                Run.PierWater(true);
+                assert(Run.PierClick.IsValid() && Water.Wave->Queued==PosadkaPier::Foley::Splash());
+                assert(Water.Playing && !Water.bIsUISound && Device.Playing);
+                UGameplayStatics::Output=&Device;
+            }
+            if (V.Now==P::Grip) assert(Run.PierClick.IsValid() && Water.Playing);
+        }
+        Run.StopPierSound();Run.StopPierSound();
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
+        assert(Water.Starts==2 && !Water.Playing);
+        assert(!Run.PierNotice.IsValid() && !Run.PierClick.IsValid());
     }
     {
         using P=PosadkaApron::Phase;

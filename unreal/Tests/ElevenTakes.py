@@ -21,6 +21,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Left/lines68.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Airlift/lines69.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Midnight/lines70.json --speaker Tsarev
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Pier/lines75.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Backwater/lines74.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Apron/lines73.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cargo/lines72.json --speaker Anton
