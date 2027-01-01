@@ -42,7 +42,13 @@ int main()
     assert(Total==33072);
     X::Take Tower;
     Tower.DealMade=true;
-    assert(X::Pieces(Tower)==X::Splash);
+    // Те же индексы у башни занимает реквизит трёх эпилогов.
+    assert(X::Pieces(Tower)==X::Splash+PosadkaTape::Count);
+    Tower.Now=P::Stairs;Tower.Pick=3;
+    for (int I=X::Splash;I<X::Pieces(Tower);++I) assert(!X::Visible(Tower,I));
+    Tower.Now=P::Tape;
+    assert(X::Visible(Tower,X::Splash+int(PosadkaTape::Studio)));
+    Tower={};
     Tower.DealMade=false;Tower.Split=true;
     assert(X::Pieces(Tower)==X::Splash);
     std::puts("hz,ending,entry0_s,entry1_s,peak_parts,peak_triangles,loaded_triangles");

@@ -18,7 +18,7 @@ struct Frame
 {
     double Nearest=1.e6,Across=0.,Vertical=0.;
     int Gaze=0,Total=0;
-    void Inspect(const PosadkaFirst::Shot& C,Point At)
+    void Inspect(const PosadkaFirst::Shot& C,Point At,bool Eye=true)
     {
         const auto Sub=[](Point A,Point B){return Point{A.X-B.X,A.Y-B.Y,A.Z-B.Z};};
         const auto D=Sub(C.Target,C.Eye),Q=Sub(At,C.Eye);
@@ -28,7 +28,7 @@ struct Frame
         assert(Depth>10.);
         Across=std::max(Across,std::abs((D.X*Q.Y-D.Y*Q.X)/(R*Width)));
         Vertical=std::max(Vertical,std::abs(2.39*(Q.Z*R-D.Z*(D.X*Q.X+D.Y*Q.Y)/R)/(L*Width)));
-        ++Gaze;
+        if (Eye) ++Gaze;
     }
 };
 void Angles(Cast& People,int Hz,int End,bool Sync)
@@ -58,6 +58,7 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
         const bool Lit=W::Flash(V)>0.;
         Flashes+=Lit && !Lamp;
         Lamp=Lit;
+        if (End==4 && T>=5.07 && T<6.12) assert(Id==1086 && C.Eye.Y<0.);
         auto& A=R[Id-1082];
         ++A.Total;
         for (int J=0;J<2;++J)
@@ -70,6 +71,12 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
             A.Nearest=std::min(A.Nearest,double(Actor.Gap(B.data(),M,C.Eye)));
             if (Id==1082 || (Id==1086 && !U) || (Id==1089 && U) || Id==1092 || Id==1093 ||
                 (Id==1095 && U)) continue;
+            if (Id==1086 && U && T>=5.19 && T<=5.61)
+            {
+                // В том же кадре должны помещаться и глаза, и кисть.
+                const auto Hand=PosadkaTerms::Players::Place(M,Get(B.data(),22).Point({-.1673f,.6914f,-.0081f}));
+                A.Inspect(C,{Hand.X,Hand.Y,Hand.Z},false);
+            }
             for (int K=0;K<2;++K)
             {
                 const auto Eye=Get(B.data(),25+K).Point(Actor.Rig.Centers[K]);
