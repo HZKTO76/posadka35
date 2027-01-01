@@ -32,9 +32,9 @@ int main()
             M.Chapters.Open=false;Draw();assert(C.Has("ДВА ОГНЯ"));
             M.Motel.Number=93;M.Motel.Now=PosadkaStarlet::Step::Bed;
             V.Begin(B);
-            while (V.Now!=P::End)
+            while (V.Now!=P::Done)
             {
-                assert(V.Clock<50.);
+                assert(V.Clock<70.);
                 Draw();assert(C.Has("Backspace"));
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
                 if (V.Now==P::Hold)
@@ -51,9 +51,23 @@ int main()
                     assert(C.Has("старому коду")==bool(V.Known && !V.Taps));
                     if (V.OnBeat()) {++Beat;assert(C.Has("Сейчас"));}
                 }
+                if (V.Interior())
+                {
+                    if (V.Now==P::Choice)
+                    {
+                        assert(C.Has("Кивнуть") && C.Has("2    ")==V.CanDistract());
+                        if (V.Protocol) assert(C.Has("протокол"));
+                    }
+                    if (V.Now==P::Chime && V.OnSignal() && !V.Pressed) assert(C.Has("сейчас"));
+                    if (V.Speak().Actor==4) assert(C.Has("ГОША"));
+                    V.Advance(1./Hz,V.Now==P::Choice && V.CanDistract() ? 1:-1,
+                              V.Now==P::Chime && !V.Pressed && V.T>=1.65,false);
+                    continue;
+                }
                 const double Offset=V.Offset+V.Speed*.31;
                 V.Advance(1./Hz,Offset>16. ? -1:Offset< -16. ? 1:0,
                     V.Ready() || (V.Now==P::Listen && V.T>=V.BeatAt()),V.Known);
+                if (V.Now==P::End) assert(V.EnterOffice());
             }
         }
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);

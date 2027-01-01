@@ -12,5 +12,20 @@
   {"key": "m93_record", "speaker": "Utug", "text": "Диск и запись. Оба, слышишь?", "limit_ms": 2700},
   {"key": "m93_pair", "speaker": "Tsarev", "text": "Сюда вместе. И назад вместе.", "limit_ms": 2700},
   {"key": "m93_beat", "speaker": "Utug", "text": "Как в первом мешапе. Помню.", "limit_ms": 2700},
-  {"key": "m93_inside", "speaker": "Roma", "text": "Открою. Он в кабинете.", "limit_ms": 2700}
+  {"key": "m93_inside", "speaker": "Roma", "text": "Открою. Он в кабинете.", "limit_ms": 2700},
+  {"key": "m93_again", "speaker": "Gosha", "text": "Я же сказал. Парня оставить.", "limit_ms": 2700},
+  {"key": "m93_nokeys", "speaker": "Tsarev", "text": "Ключи отдам. Друга — нет.", "limit_ms": 2700},
+  {"key": "m93_cue", "speaker": "Utug", "text": "За третьим. По моему кивку.", "limit_ms": 2700},
+  {"key": "m93_recognise", "speaker": "Utug", "text": "Слышишь? Как в том звонке.", "limit_ms": 2700},
+  {"key": "m93_flash", "speaker": "Utug", "text": "Адвокат звонил отсюда.", "limit_ms": 2700},
+  {"key": "m93_number", "speaker": "Utug", "text": "Номер протокола напомнить?", "limit_ms": 2700},
+  {"key": "m93_adlib", "speaker": "Utug", "text": "А трек ты хоть дослушал?", "limit_ms": 2700},
+  {"key": "m93_now", "speaker": "Utug", "text": "Царь, под руку. Сейчас.", "limit_ms": 2700},
+  {"key": "m93_reach", "speaker": "Tsarev", "text": "Забрал. Отходим.", "limit_ms": 2700},
+  {"key": "m93_deal_exit", "speaker": "Gosha", "text": "Внизу вас ждёт Витя.", "limit_ms": 2700},
+  {"key": "m93_stairs", "speaker": "Roma", "text": "К лифту нельзя. По лестнице.", "limit_ms": 2700},
+  {"key": "m93_tower", "speaker": "Tsarev", "text": "За мной. Диск у меня.", "limit_ms": 2700},
+  {"key": "m93_draw", "speaker": "Gosha", "text": "Брось диск! Я не промахнусь.", "limit_ms": 2700},
+  {"key": "m93_echo", "speaker": "Utug", "text": "Царь… Я в него попал.", "limit_ms": 2700},
+  {"key": "m93_car", "speaker": "Dyusha", "text": "Уезжайте! К мосту, живо.", "limit_ms": 2700}
 ]

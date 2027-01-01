@@ -1019,12 +1019,14 @@ int main(int argc,char** argv)
         {
             return Reference(Bed,X::Dialogue::Slot{Line,Offset});
         };
-        for (int Variant=0;Variant<3;++Variant)
+        for (int Variant=0;Variant<4;++Variant)
         {
             Q={};Q.DealMade=Variant==1;Q.Known=Variant==1;Q.CodeUsed=Q.Known;
             Q.Protocol=Variant==1;Q.Answered=Variant==2;
+            Q.Phone=Variant==1 || Variant==2;Q.Distract=Variant!=0;
             for (auto SceneId:{TalkScene::Approach,TalkScene::Hold,TalkScene::Land,TalkScene::Abort,
-                               TalkScene::Cross,TalkScene::Relay,TalkScene::Listen,TalkScene::Unlock})
+                               TalkScene::Cross,TalkScene::Relay,TalkScene::Listen,TalkScene::Unlock,TalkScene::Office,
+                               TalkScene::Choice,TalkScene::Chime,TalkScene::Grab,TalkScene::Leave})
             {
                 Q.Cut(SceneId);
                 M.SummitSound();

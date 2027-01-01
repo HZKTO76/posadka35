@@ -17,7 +17,7 @@ static void Begin(APosadkaMode& M,int Plan)
         assert(Book.Record(DeskReview::Path(I).Pick,true));
         Book.Answered=DeskReview::Path(I).Matched;
         assert(Book.Record(Plan,false));
-        if (Book.Extra(86)==(Plan==2)) {N.Summit.Begin(Book);break;}
+        if (Book.Extra(86)==(Plan==2) && (Plan==1 || Book.Extra(91))) {N.Summit.Begin(Book);break;}
     }
     assert(N.Summit.Active() && !N.Summit.WantsFriend());
     M.VoiceTail.Arm(2.);
@@ -178,7 +178,7 @@ static void Run(int Plan,int Hz)
         const auto* Door=M.StarletParts[X::Door];
         if (V.Now==P::Unlock)
         {
-            assert((M.StarletLights.back()->Power>0.)==(V.CodeUsed && V.T>=.94));
+            assert((M.StarletLights[13]->Power>0.)==(V.CodeUsed && V.T>=.94));
             if (V.T<1.54) assert(M.StarletCut==(V.CodeUsed ? 1043:1041));
         }
         if (V.Now>=P::Unlock)
@@ -195,6 +195,38 @@ static void Run(int Plan,int Hz)
     assert(Travel==185. && Opening>Hz/2 && Cuts>1);
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f\n",Hz,Plan,Frames,Cuts,V.Attempts,
                 Transfers,V.Taps,int(V.CodeUsed),Opening,Travel);
+    assert(V.EnterOffice() && !V.EnterOffice());
+    int InsideFrames=0;
+    double Height=0.;int Flashes=0;
+    do
+    {
+        assert(++InsideFrames<40*Hz);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet());
+        Verify(M);
+        assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
+        assert(M.StarletPatient==Writer && M.StarletFriend==Friend && V.WantsFriend());
+        assert(!M.StarletParts[X::Door]->Visible && M.StarletParts[X::Room+int(PosadkaDisc::Drive)]->Visible);
+        for (int I=0;I<M.StarletLights.Num()-1;++I)
+            assert((M.StarletLights[I]->Power>0.)==(I>=PosadkaDisc::RoofLamps));
+        if (M.StarletLights.back()->Power>0.f)
+        {
+            assert(!V.DealMade && V.Now==P::Leave && V.T>=.99999 && V.T<1.083);
+            ++Flashes;
+        }
+        Height=std::max(Height,M.StarletParts[X::Room+int(PosadkaDisc::Drive)]->Location.Z);
+        if (V.Now==P::Done) break;
+        V.Advance(1./Hz,V.Now==P::Choice ? (Plan==1 ? -1:1):0,
+                  V.Now==P::Chime && V.T>=1.65 && !V.Pressed,false);
+    } while (true);
+    assert(Flashes==(Plan==1 ? 0:int(std::ceil(.083*Hz))));
+    assert(Height>=115. && V.Signal==(Plan==1) && V.Distract==(Plan==2));
+    Begin(M,Plan);
+    assert(M.UpdateStarlet());
+    Verify(M);
+    assert(M.StarletEye==Eye && M.StarletParts[X::Door]->Visible && !M.StarletParts[X::Room]->Visible);
+    V.Cut(P::Relay);V.Handover(true);M.Story.Lead=Hero::Utyug;
+    V.Cut(P::Grab);assert(M.UpdateStarlet());Verify(M);
     Release(M,Ticking);
     assert(M.Story.Lead==Hero::Utyug && M.User.View==M.Car);
 }
