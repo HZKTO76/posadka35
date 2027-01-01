@@ -136,6 +136,8 @@ struct FHeroData
         TArray<uint8> File;
         if (!Read(TEXT("hero.gait"),File) ||
             !Data->Clips.Load(File.GetData(),File.Num())) return nullptr;
+        if (!Data->Clips.SupportsFootIK())
+            UE_LOG(LogTemp,Warning,TEXT("hero.gait — несовместимая цепь ног P35G. На улице останется базовая походка без Foot IK."));
         Cache=Data;
         return Data;
     }
@@ -627,7 +629,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
     const auto& Walk=S.Walk;
-    const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && S.Weight==0.f && Walk.Tracked;
+    const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && S.Weight==0.f && Walk.Tracked &&
+        S.Data->Clips.SupportsFootIK();
     if (!bFree) S.Soles.Reset();
     if (bFree) Walk.Act(Layer.Posture);
     if (!bDirected) S.Data->Clips.Sample(S.Seconds,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,
