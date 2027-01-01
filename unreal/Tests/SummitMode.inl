@@ -207,6 +207,7 @@ static void SummitRuns(const fs::path& Root)
         {
             if (V.AtApart()) assert(!V.Pass && V.Pick+7==int(Expected.Result()->Id));
             if (V.AtShore()) assert(V.Pass && V.Pick==2 && V.Cue()==(V.Now==P::Shore ? 38:39) && int(Expected.Result()->Id)==6);
+            if (V.AtLegacy()) assert(Expected.Result()->MoneyForCar && V.Cue()==52 && V.Pass && !V.AtWave());
             if (V.AtYears()) assert(V.Pass && V.Pick==2 && V.Cue()==37 && int(Expected.Result()->Id)==7);
             if (V.AtWave()) assert(V.WaveEnding==int(Expected.Result()->Id));
             Key(V.OnWaveBeat() && !V.TriedBeat && Trial%2 ? K::E:K::None);

@@ -109,6 +109,7 @@ std::set<Text> Seen;
 void Review(Take V)
 {
     const int Span=V.AtShore() ? PosadkaShore::Foley::SpanMs(V.Cue()):
+        V.Now==Phase::Legacy ? PosadkaLegacy::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Years ? PosadkaTwoYears::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::SpanMs(V.Cue()):
@@ -120,6 +121,7 @@ void Review(Take V)
         V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
     std::vector<const Line*> Queue;
     const auto Bed=V.AtShore() ? PosadkaShore::Foley::Sound(V.Cue()):
+        V.Now==Phase::Legacy ? PosadkaLegacy::Foley::Sound(V.Cue()):
         V.Now==Phase::Years ? PosadkaTwoYears::Foley::Sound(V.Cue()):
         V.Now==Phase::Apart ? PosadkaApart::Foley::Sound(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::Sound(V.Cue()):
@@ -132,7 +134,7 @@ void Review(Take V)
     if (V.Now==Phase::Shore || V.Now==Phase::Reply) Queue.resize(1,&Lines[Quiet]);
     if (V.Now==Phase::Wave || V.Now==Phase::Years) Queue.resize(4,&Lines[Quiet]);
     if (V.Now==Phase::Order) Queue.resize(1,&Lines[Quiet]);
-    if (V.Now==Phase::Bog || V.Now==Phase::Departure || V.Now==Phase::Tape) Queue.resize(2,&Lines[Quiet]);
+    if (V.Now==Phase::Bog || V.Now==Phase::Departure || V.Now==Phase::Tape || V.Now==Phase::Legacy) Queue.resize(2,&Lines[Quiet]);
     if (V.Now==Phase::Stairs || V.Now==Phase::Apart) Queue.resize(3,&Lines[Quiet]);
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
@@ -267,6 +269,12 @@ int main()
         {
             V.Pick=I==4 ? 1:2;
             V.WaveEnding=I;V.Cut(Phase::Wave);Review(V);
+            if (I==4 || I==5)
+            {
+                auto E=V;E.MoneyForCar=true;
+                E.Cut(Phase::Legacy);assert(E.Cue()==52);Review(E);
+                E.Cut(Phase::LastFrame);assert(!E.Cue());Review(E);
+            }
             if (V.Reunited()) {V.Cut(Phase::Years);Review(V);}
             if (V.Reached())
             {

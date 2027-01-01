@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,Order,Departure,Tape,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,Order,Departure,Tape,Legacy,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -88,6 +88,20 @@ struct Take
     // проверки финального кадра. Ритм управляет совместным движением.
     PosadkaChapters::Facts Past{};
     int WaveEnding=0;
+    // Только для принятого решения. Не добавляем флаг в сохранение.
+    bool MoneyForCar=false;
+    bool AtLegacy() const {return Now==Phase::Legacy || (Now==Phase::LastFrame && MoneyForCar);}
+    double LegacyTime() const {return Now==Phase::LastFrame ? 6.:T;}
+    // Вариант прорыва доступен обоим друзьям на мосту при любом профиле.
+    // Предварительный расчёт нужен только для загрузки реквизита.
+    bool CanLegacy() const
+    {
+        using namespace PosadkaChapters;
+        if (!AtBridge()) return false;
+        const auto End=Resolve(Vitya::Shoot,Decision::Charge,Past);
+        return End && End->MoneyForCar;
+    }
+    bool NeedsCar() const {return CanLegacy() || CanMeet();}
     bool Rhythm=false,TriedBeat=false;
     bool AtApart() const {return Now==Phase::Apart || (Now==Phase::LastFrame && Split);}
     double ApartTime() const {return Now==Phase::LastFrame ? 9.:T;}
@@ -115,7 +129,7 @@ struct Take
     bool Reunited() const {return WaveEnding==int(PosadkaChapters::Ending::TwoYearsLater);}
     bool AtYears() const {return Now==Phase::Years || (Now==Phase::LastFrame && Reunited());}
     double YearsTime() const {return Now==Phase::LastFrame ? 12.:T;}
-    bool AtWave() const {return Now==Phase::Wave || (Now==Phase::LastFrame && WaveEnding!=0 && !Reunited() && !Reached());}
+    bool AtWave() const {return Now==Phase::Wave || (Now==Phase::LastFrame && WaveEnding!=0 && !MoneyForCar && !Reunited() && !Reached());}
     double WaveTime() const {return Now==Phase::LastFrame ? 12.:T;}
     bool OnWaveBeat() const {return Now==Phase::Wave && std::abs(T-1.65)<=.33+1.e-6;}
     bool AtBridge() const {return !DealMade && !Split;}
@@ -197,6 +211,7 @@ struct Take
         case Phase::Stairs:return 23+Pick;
         case Phase::Wave:return 23+WaveEnding;
         case Phase::Years:return 37;
+        case Phase::Legacy:return 52;
         case Phase::Shore:return 38;
         case Phase::Reply:return Knocked ? 40:39;
         case Phase::Apart:return (DealMade ? 30:33)+Pick;
@@ -283,7 +298,7 @@ struct Take
     bool Arrive()
     {
         if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
-        Pick=0;WaveEnding=0;ShareRun=Feed=CopyTape=Knocked=Rhythm=TriedBeat=false;
+        Pick=0;WaveEnding=0;MoneyForCar=ShareRun=Feed=CopyTape=Knocked=Rhythm=TriedBeat=false;
         Pass=true;Blocked=false;Cut(Phase::Arrival);
         return true;
     }
@@ -303,6 +318,7 @@ struct Take
                 const auto Result=PosadkaChapters::Resolve(PosadkaChapters::Vitya::Shoot,List[Pick-1],Past);
                 if (!Result) return false;
                 WaveEnding=int(Result->Id);
+                MoneyForCar=Result->MoneyForCar;
             }
             Cut(Phase::Answer);
             return true;
@@ -409,13 +425,14 @@ struct Take
         case Phase::Leave:Cut(Phase::Done);break;
         case Phase::Arrival:Cut(Phase::Select);break;
         case Phase::Answer:Cut(Split ? Phase::Apart:AtTower() ? Phase::Stairs:Phase::Wave);break;
-        case Phase::Wave:Cut(Reunited() ? Phase::Years:Reached() ? Phase::Shore:Phase::LastFrame);break;
+        case Phase::Wave:Cut(Reunited() ? Phase::Years:Reached() ? Phase::Shore:MoneyForCar ? Phase::Legacy:Phase::LastFrame);break;
         case Phase::Shore:Cut(Phase::Reply);break;
         case Phase::Stairs:Cut(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::Tape);break;
         case Phase::Order:Cut(Phase::Departure);break;
         case Phase::Departure:
         case Phase::Tape:
         case Phase::Reply:
+        case Phase::Legacy:
         case Phase::Years:
         case Phase::Apart:
         case Phase::Bog:Cut(Phase::LastFrame);break;

@@ -132,7 +132,7 @@ void Run(Take V,const Reading& B,int Pick,bool Tape,bool Copy,int Hz)
             Restart(V);
             ++Seen;
         }
-        else assert(V.Cue()<49);
+        else assert(V.AtLegacy() ? V.Cue()==52:V.Cue()<49);
         if (V.T==0.) Restart(V);
         V.Advance(Dt,0,true,false);
         ++Frames;

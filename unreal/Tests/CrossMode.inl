@@ -59,7 +59,8 @@ static void CrossRuns(const fs::path& Root)
                     if (!V.Active()) {assert(!M.Motel.Active() && !M.AirCue);return;}
                     assert(M.Motel.Number==93 && V.LastScene() && V.Cue()==M.AirCue && !M.Chapters.Open);
                     assert(R.Page==93 && !R.Choice[93] && !R.TapeCopy && M.ChapterDisk==Disk);
-                    assert(V.DuoCredit==B.BothNamed && (V.Cue()>=49)==V.AtTape());
+                    assert(V.DuoCredit==B.BothNamed && (V.Cue()>=49 && V.Cue()<=51)==V.AtTape());
+                    assert((V.Cue()==52)==V.AtLegacy());
                     assert(V.WantsFriend()==M.Auto.DriverSeat.Partner && V.Split==Split && V.Bond==Bond);
                     assert(V.Phone==B.HasLawyerCall() && V.Protocol==B.Extra(91) && V.Answered==B.Answered);
                     assert(V.DealMade==Deal && int(V.Options().size())==Count);
@@ -207,6 +208,16 @@ static void CrossRuns(const fs::path& Root)
                         }
                         assert(V.AtTape() && V.TapeTime()>5.99 && V.CopyTape==Copy);
                     }
+                    if (Preview.Result()->MoneyForCar)
+                    {
+                        Key();assert(V.Now==P::Legacy && V.Cue()==52 && V.T==0. && V.CanLegacy() && V.MoneyForCar);
+                        for (int I=1;I<Tail;++I)
+                        {
+                            assert(V.AtLegacy() && !V.AtWave() && V.Pass && V.Speak().Actor<0);
+                            Key(I==Hz ? K::Tab:I==Hz*4 ? K::E:K::None);
+                        }
+                        assert(V.LegacyTime()>5.99);Unchanged();
+                    }
                     if (Predicted==6)
                     {
                         const int Span=3*Hz+int(std::ceil(.08*Hz));
@@ -321,7 +332,7 @@ static void CrossRuns(const fs::path& Root)
                 assert(!Book.SharedRun && !Book.BoxFeed && !Book.TapeCopy && Book.Finished() && Book.Encode()==ReadingOnly && Read()==ReadingOnly);
                 Csv<<Hz<<','<<Plan<<','<<B.Friendship()<<','<<Violent<<','<<B.History().GarageDollars<<','
                    <<Deal<<','<<Pick<<','<<M.Auto.DriverSeat.Partner<<','<<Expected<<','<<End->MoneyForCar<<','
-                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*((Predicted==1 || Predicted==3 ? Tail:Predicted==2 ? Tail+3*Hz+int(std::ceil(.08*Hz)):0)+Action*(Predicted==7 ? 2:1)+(Predicted==6 ? 2*(3*Hz+int(std::ceil(.08*Hz))):0))/Hz<<','<<Saved.size()<<'\n';
+                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*((Predicted==1 || Predicted==3 || Preview.Result()->MoneyForCar ? Tail:Predicted==2 ? Tail+3*Hz+int(std::ceil(.08*Hz)):0)+Action*(Predicted==7 ? 2:1)+(Predicted==6 ? 2*(3*Hz+int(std::ceil(.08*Hz))):0))/Hz<<','<<Saved.size()<<'\n';
                 ++Ends[Expected];++Runs;
             }
         }
