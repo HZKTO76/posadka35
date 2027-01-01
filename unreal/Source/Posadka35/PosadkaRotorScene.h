@@ -97,7 +97,7 @@ inline Mesh Boat()
         Drapery(M,48,18,[&](double U,double V)
         {
             const double S=Side<0 ? 1.-U:U;
-            const double B=1.-std::pow(S,4.7);
+            const double B=1.-std::pow(std::max(0.,S),4.7);
             return Point{411.*S-203.,Side*B*(52.+38.*std::sin(V*1.6)),
                 -43.+135.*V+24.*std::pow(S,3.)};
         },[&](double,double V){return V>.82 && V<.93 ? WhiteLine:BlueHull;});
