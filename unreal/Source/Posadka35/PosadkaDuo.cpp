@@ -99,7 +99,8 @@ bool APosadkaMode::TickDuo()
         return false;
     const bool Halt=Chapters.Book.Page==79;
     const bool Roof=Chapters.Book.Page==86;
-    if ((Halt || Roof) && (Press(EKeys::M) || Press(EKeys::I) || Press(EKeys::G) || Press(EKeys::E) ||
+    const bool Rocco=Chapters.Book.Page==87;
+    if ((Halt || Roof || Rocco) && (Press(EKeys::M) || Press(EKeys::I) || Press(EKeys::G) || Press(EKeys::E) ||
                  Press(EKeys::BackSpace) || Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three)))
         return false;
     if (!PassKey()) return false;

@@ -59,6 +59,7 @@ private:
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BackwaterDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PierDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void RoccoDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void RoofDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void GraceDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PriceDirection(const APosadkaMode& Mode,float Top,float W,float H);

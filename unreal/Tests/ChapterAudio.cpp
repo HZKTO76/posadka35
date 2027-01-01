@@ -49,6 +49,7 @@
 #include "PosadkaPriceLines.h"
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
+#include "PosadkaRoccoLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
@@ -217,6 +218,7 @@ struct APosadkaMode
         PosadkaPrice::Take Price;
         PosadkaGrace::Take Grace;
         PosadkaRoof::Take Roof;
+        PosadkaRocco::Take Rocco;
         PosadkaWharf::Take Wharf;
         PosadkaGift::Take Gift;
         PosadkaReel::Take Reel;
@@ -264,6 +266,10 @@ struct APosadkaMode
     void RoofSound();
     void RoofClick();
     void StopRoofSound();
+    TWeakObjectPtr<UAudioComponent> RoccoNotice,RoccoEcho;
+    void RoccoSound();
+    void RoccoCue(int);
+    void StopRoccoSound();
     TWeakObjectPtr<UAudioComponent> WharfNotice,WharfEcho;
     void WharfSound();
     void WharfClick();
@@ -571,6 +577,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaRoof::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaRocco::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1866,6 +1879,53 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaRocco;
+        using P=X::Phase;
+        APosadkaMode Run;
+        UAudioComponent Effect;
+        auto& V=Run.Motel.Rocco;
+        V.Signal=7;V.Pick=3;V.Cut(P::Listen);V.Hit=2.6;
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.RoccoSound();Run.RoccoCue(1);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.RoccoSound();Run.RoccoCue(1);UGameplayStatics::Paused=false;
+        assert(!Run.RoccoNotice.IsValid() && !Run.RoccoEcho.IsValid() && Device.Starts==Starts);
+        for (int Pick:{1,2,3})
+        {
+            V.Pick=Pick;
+            for (int I=0;I<=int(P::Review);++I)
+            {
+                V.Cut(P(I));Run.RoccoSound();
+                assert(Run.RoccoNotice.IsValid()==V.HasSound());
+                assert(!Run.RoccoEcho.IsValid() && !Effect.Playing);
+                assert(Run.VoiceTail.End==V.Parts()*X::Seconds);
+                if (!V.HasSound()) continue;
+                const auto* Main=Device.Wave;
+                assert(Device.Playing && !Device.bIsUISound && Main->Queued==X::Foley::Sound(V));
+                UGameplayStatics::Output=&Effect;
+                const int Count=Effect.Starts;
+                Run.RoccoCue(1);Run.RoccoCue(2);
+                assert(Effect.Starts==Count);
+                if (V.Now==P::Listen)
+                {
+                    for (int N=1;N<=(V.Pair() ? 2:1);++N)
+                    {
+                        V.T=N==1 ? 2.6:3.7;
+                        V.Advance(1./60.,0,true);
+                        Run.RoccoCue(N);
+                        assert(Run.RoccoEcho.IsValid() && Effect.Playing && !Effect.bIsUISound);
+                        assert(Effect.Starts==Count+N && Effect.Wave->Queued==X::Foley::Response(Pick,N));
+                        assert(Main==Device.Wave && Device.Playing && !Run.VoiceTail.End);
+                    }
+                    assert(V.Matched && Main->Queued==X::Foley::Sound(V));
+                }
+                UGameplayStatics::Output=&Device;
+            }
+        }
+        Run.StopRoccoSound();Run.StopRoccoSound();
+        assert(Device.Starts==Starts+18 && !Device.Playing && !Run.MasterRequests && !Run.RoccoNotice.IsValid());
+        assert(Effect.Starts==4 && Effect.Fades==1 && !Effect.Playing && !Run.RoccoEcho.IsValid());
     }
     {
         namespace X=PosadkaRoof;

@@ -358,6 +358,41 @@ void LineRuns(const fs::path& Root)
             assert(M.Auto.At.X==AtTower.X && M.Auto.At.Y==AtTower.Y && M.Auto.At.Z==AtTower.Z);
             assert(Cold.Decode(Read()) && Cold.OptionsNow().Count()==2+Silent);
             assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
+
+            // №87. Рома вернул машину. Физику подъезда проверяет RoccoRoad.
+            using Field=PosadkaRocco::Phase;
+            const auto& Dog=M.Motel.Rocco;
+            const auto AtHotel=B.Encode();
+            if (!Friend) Key(K::Tab);
+            assert(M.Story.Lead==Hero::Utyug && M.Auto.DriverSeat.Partner && M.ChapterRole());
+            M.Steady=false;
+            for (auto Node:PosadkaRocco::Route)
+            {
+                At({Node.X,Node.Y});Key(K::E);
+                assert(B.Page==87 && !Dog.Active() && Read()==AtHotel);
+            }
+            M.Steady=true;Key(K::E);
+            assert(Dog.Now==Field::Entry && Dog.Signal==B.Choice[86]+4*Silent);
+            const auto Hear=[&](Field Next)
+            {
+                const auto Was=Dog.Now;
+                const int Duration=Dog.Parts()*3;
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Dog.Now==Was && M.VoiceTail.Held>0.);
+                for (int J=0;J<Hz/5 && Dog.Now==Was;++J) Key(K::None);
+                assert(Dog.Now==Next && !M.VoiceTail.End);
+            };
+            Hear(Field::Choice);
+            Key(Silent ? K::Three:Friend ? K::Two:K::One);
+            Hear(Field::Listen);
+            for (int J=0;J<6*Hz;++J) Key(J==26*Hz/10 || (Silent && J==37*Hz/10) ? K::E:K::None);
+            assert(Dog.Matched && Dog.Now==Field::After);
+            Hear(Field::Review);Key(K::E);
+            assert(B.Page==88 && !M.ChapterRole() && M.Auto.DriverSeat.Partner);
+            assert(B.Choice[87]==(Silent ? 3:Friend ? 2:1));
+            assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.Undo() && Cold.Encode()==AtHotel);
+            assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
+            Key(K::Tab);assert(M.ChapterRole() && !M.Auto.DriverSeat.Partner);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
