@@ -26,6 +26,8 @@
 #include "PosadkaShiftStage.h"
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
+#include "PosadkaCaptain.h"
+#include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
 #include "PosadkaReunionLook.h"
 #include "Misc/ConfigCacheIni.h"
@@ -59,6 +61,16 @@ struct FHeroData
     {
         const FString Path=FPaths::ProjectContentDir()/TEXT("PosadkaData/runtime")/Name;
         return FFileHelper::LoadFileToArray(Bytes,*Path);
+    }
+
+    // Один экземпляр на сцену, без доступа к кэшам и гардеробам друзей.
+    static TSharedPtr<const PosadkaRig::Model> Captain()
+    {
+        TArray<uint8> File;
+        auto Officer=MakeShared<PosadkaRig::Model>();
+        if (!Read(TEXT("hero.rig"),File) || !Officer->Load(File.GetData(),File.Num()) ||
+            !PosadkaCaptain::Fit(*Officer)) return nullptr;
+        return Officer;
     }
 
     TSharedPtr<const PosadkaRig::Model> Avatar(bool bPartner)
@@ -162,7 +174,7 @@ bool UPosadkaHero::Ready() const
 
 bool UPosadkaHero::HasRole(bool bUtug) const
 {
-    return Ready() && bUtug==bPartner && PosadkaUtug::IsWitness(*Pose->Avatar)==bUtug;
+    return !bCaptain && Ready() && bUtug==bPartner && PosadkaUtug::IsWitness(*Pose->Avatar)==bUtug;
 }
 
 void UPosadkaHero::BeginPlay()
@@ -193,6 +205,11 @@ void UPosadkaHero::BeginPlay()
     };
     Skin=Add();
     Head=Add();
+    if (bCaptain)
+    {
+        CaptainHat=PosadkaStory::MakeProp(Head,PosadkaCaptain::Hat(),nullptr);
+        CaptainJacket=PosadkaStory::MakeProp(this,PosadkaCaptain::Jacket(),nullptr);
+    }
     RebuildAvatar(bPartner);
     SetVisibility(Vehicle && !Vehicle->IsParked(),true);
 }
@@ -202,7 +219,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     auto& S=*Pose;
     // Сначала проверяем все зависимости. При отказе оставляем прежнего
     // водителя, его очки, позу, фазу шага и материалы без изменений.
-    const auto Avatar=S.Data->Avatar(bRequested);
+    const auto Avatar=bCaptain ? FHeroData::Captain():S.Data->Avatar(bRequested);
     if (!Avatar) return false;
     // Очки нужны только Царёву за рулём.
     const int32 Layers=S.bSeated && !bPassenger && !bRequested ? PosadkaRig::LayerCount : PosadkaRig::Glasses;
@@ -219,6 +236,12 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             UE_LOG(LogTemp,Warning,TEXT("Отсутствует материал персонажа %s"),*Path);
             return false;
         }
+    }
+    if (bCaptain)
+    {
+        auto* Cloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/MI_1.MI_1"));
+        if (!Cloth) return false;
+        Materials[PosadkaRig::Body]=Cloth;
     }
     int32 Slot=TakeOutfit==INDEX_NONE ? S.Data->Chosen[bRequested]:TakeOutfit;
     TSharedPtr<const PosadkaRig::Section> Garment;
@@ -256,7 +279,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
         (Rigid?Head:Skin)->SetMaterial(Rigid?I-PosadkaRig::Lashes:I,Materials[I]);
     }
     UpdatePose(S.LastVertical,S.LastSteer,true);
-    return HasRole(bRequested);
+    return bCaptain ? HasCaptain():HasRole(bRequested);
 }
 
 FString UPosadkaHero::OutfitName() const
@@ -297,6 +320,7 @@ bool UPosadkaHero::ChangeClothes(UPosadkaHero* Pilot,bool bSave)
 
 bool UPosadkaHero::SetPartner(bool bEnabled)
 {
+    if (bCaptain) return false;
     if (HasRole(bEnabled)) return true;
     if (!Pose.IsValid())
     {
@@ -377,6 +401,19 @@ void UPosadkaHero::Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* 
     Pose->Line=Line ? *Line:PosadkaFace::Cue{};
     Pose->Seconds=FMath::Fmod(Pose->Seconds+DeltaSeconds,2512.f);
     UpdatePose(0,FMath::Clamp(Steer,-1.f,1.f),false);
+}
+
+void UPosadkaHero::ForCaptain()
+{
+    if (Pose.IsValid()) return;
+    ForRecording(false,0);
+    bCaptain=true;
+}
+
+bool UPosadkaHero::HasCaptain() const
+{
+    return bCaptain && Ready() && IsValid(CaptainHat) && IsValid(CaptainJacket) &&
+        CaptainHat->IsRegistered() && CaptainJacket->IsRegistered();
 }
 
 void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
@@ -516,6 +553,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const auto Face=Clinic ? PosadkaBill::Face(*Clinic):
         Service ? PosadkaShift::Face(*Service):
         News ? PosadkaBulletin::Face(*News):
+        Motel && Motel->Terms.Active() ? PosadkaTerms::Face(Motel->Terms,bCaptain ? 2:int(bPartner)):
         Motel ? PosadkaStarlet::Face(*Motel,bPartner):
         West ? PosadkaWest::Face(*West,false):
         Ward ? (bPartner ? PosadkaWard::Look(*Ward):PosadkaWard::Face(FilmTime,Ward->Caught)):
@@ -529,6 +567,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const float Blink=Clinic ? PosadkaBill::Pose(*Clinic,S.Data->Clips,Avatar,Matrices)
         : Service ? PosadkaShift::Pose(*Service,S.Data->Clips,Avatar,Matrices)
         : News ? PosadkaBulletin::Pose(*News,S.Data->Clips,Avatar,Matrices)
+        : Motel && Motel->Terms.Active() ? PosadkaTerms::Pose(Motel->Terms,bCaptain ? 2:int(bPartner),S.Data->Clips,Avatar,Matrices)
         : Motel ? PosadkaStarlet::Pose(*Motel,bPartner,S.Data->Clips,Avatar,Matrices)
         : West ? PosadkaWest::Patient(*West,S.Data->Clips,Avatar,Matrices,Face)
         : Ward
@@ -613,6 +652,13 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         const auto X=Bone.Rotate({0,0,1}).UE(),Z=Bone.Rotate({0,1,0}).UE(),P=Bone.Point({0,0,0}).UE(100);
         const auto Rotation=FRotationMatrix::MakeFromXZ(FVector(X.X,X.Y,X.Z),FVector(Z.X,Z.Y,Z.Z));
         Head->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),Rotation.ToQuat());
+        if (bCaptain && IsValid(CaptainJacket))
+        {
+            const auto Chest=PosadkaFirst::Get(Matrices,2);
+            const auto CX=Chest.Rotate({0,0,1}).UE(),CZ=Chest.Rotate({0,1,0}).UE(),CP=Chest.Point({0,0,0}).UE(100);
+            CaptainJacket->SetRelativeLocationAndRotation(FVector(CP.X,CP.Y,CP.Z),
+                FRotationMatrix::MakeFromXZ(FVector(CX.X,CX.Y,CX.Z),FVector(CZ.X,CZ.Y,CZ.Z)).ToQuat());
+        }
         if (S.bEncore && IsValid(EncoreCape))
         {
             PosadkaStory::UploadProp(EncoreCape,1,PosadkaEncore::Trim(Matrices,S.Seconds),false);
