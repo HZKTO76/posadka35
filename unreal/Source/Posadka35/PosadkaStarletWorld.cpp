@@ -188,8 +188,8 @@ bool APosadkaMode::StartStarlet()
     }
     else if (Motel.Number==93)
     {
-        if (Motel.Summit.CanMeet() && !PlaceSpotCars(Root)) return false;
-        for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade,Motel.Summit.CanReach()));
+        if (Motel.Summit.NeedsCar() && !PlaceSpotCars(Root)) return false;
+        for (int I=0;I<PosadkaSummit::Pieces(Motel.Summit);++I) Add(PosadkaSummit::Part(I,Motel.Summit));
     }
     else if (Motel.Number==91)
     {
@@ -531,7 +531,7 @@ bool APosadkaMode::UpdateStarlet()
         !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
     const bool Spot=Motel.Number==36;
-    if ((Spot || Motel.Number==45 || Motel.Number==67 || (Motel.Number==93 && Motel.Summit.CanMeet())) && !UpdateSpotCars()) return false;
+    if ((Spot || Motel.Number==45 || Motel.Number==67 || (Motel.Number==93 && Motel.Summit.NeedsCar())) && !UpdateSpotCars()) return false;
     if (Motel.Number==57 && (!Motel.Eight.Active() || Walker)) return false;
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
@@ -646,7 +646,7 @@ bool APosadkaMode::UpdateStarlet()
         auto* Light=StarletLights[I];
         if (!IsValid(Light)) return false;
         const auto& Spec=S::Lights(Motel)[I];
-        if ((Motel.Number==93 && PosadkaSummit::Travels(I)) || Spot || (Cut && Motel.Number==41) || (Motel.Number==66 && I==PosadkaScore::MovingLight))
+        if ((Motel.Number==93 && PosadkaSummit::Travels(I,Cut)) || Spot || (Cut && Motel.Number==41) || (Motel.Number==66 && I==PosadkaScore::MovingLight))
         {
             const auto P=S::LightPosition(Motel,I);
             Light->SetRelativeLocation(FVector(P.X,P.Y,P.Z));
