@@ -16,6 +16,7 @@
 #include "PosadkaShiftStage.h"
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
+#include "PosadkaBridgeSoles.h"
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"
 #include "PosadkaEncorePose.h"
@@ -215,6 +216,71 @@ void BusStopActor(const TSharedPtr<FHeroData>& Data)
     assert(Live.size()==Neutral.size() && !std::memcmp(Live.data(),Neutral.data(),Live.size()*sizeof(Live[0])));
 }
 
+// Вершины из UpdatePose и Streams должны дойти до секции на компоненте.
+// При перемотке к началу и выходе из дубля общая модель остаётся исходной.
+void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
+{
+    using PosadkaSummit::Phase;
+    const auto& Source=*Data->Actors[U];
+    const auto Before=Source.Parts[PosadkaRig::Body].Rest;
+    auto Reference=Source;
+    for (int Slot=0;Slot<(FHeroData::Wardrobe ? PosadkaWardrobe::Count:1);++Slot)
+    {
+        UPosadkaHero Actor;
+        Actor.TakeOutfit=Slot;
+        Actor.Pose=MakeShared<FPosadkaHeroPose>();
+        auto& S=*Actor.Pose;
+        S.Data=Data;
+        assert(Actor.RebuildAvatar(U) && S.Outfit==Slot);
+        const auto& Part=S.Garment ? *S.Garment:Source.Parts[PosadkaRig::Body];
+        const auto Original=Part.Rest;
+        PosadkaStarlet::Night Shot;
+        Shot.Number=93;
+        auto& V=Shot.Summit;
+        V.Pick=2;V.WaveEnding=5;V.Pass=true;V.Rhythm=true;
+        const auto Play=[&](Phase PhaseAt,double T,float Mix)
+        {
+            V.Now=PhaseAt;V.T=T;V.Clock=31.72+T;
+            Actor.UpdatePose(0,2.f,false,nullptr,nullptr,nullptr,nullptr,&Shot);
+            assert(std::abs(S.Shoes.Applied-Mix)<1.e-6f);
+            const auto& Positions=Actor.Main.Parts[0].P;
+            assert(Positions.size()==Original.size());
+            float B[27*12]{};
+            PosadkaBridgeSoles::BindSoles(Reference.Parts[PosadkaRig::Body],Source.Parts[PosadkaRig::Body],Mix);
+            PosadkaSummit::Pose(V,U,Data->Clips,Reference,B);
+            auto Mesh=Part;
+            if (Mix>0) PosadkaBridgeSoles::BindSoles(Mesh,Part,Mix);
+            int Changed=0;
+            for (size_t I=0;I<Mesh.Rest.size();++I)
+            {
+                const auto& J=Mesh.Rest[I];
+                if (J.P.Y>.08f) continue;
+                const auto Expected=PosadkaRig::Bone(B,J).Point(J.P).UE(100);
+                const auto P=Positions[I];
+                assert(std::abs(P.X-Expected.X)+std::abs(P.Y-Expected.Y)+std::abs(P.Z-Expected.Z)<.001);
+                Changed+=std::memcmp(&Original[I],&J,sizeof(J))!=0;
+            }
+            assert((Changed>0)==(Mix>0.f));
+            assert(!std::memcmp(Original.data(),Part.Rest.data(),Original.size()*sizeof(Original[0])));
+            return Positions;
+        };
+        const auto First=Play(Phase::Wave,0.,0.f);
+        const auto Join=Play(Phase::Wave,.36,.5f);
+        const auto Step=Play(Phase::Wave,2.05,1.f);
+        Play(Phase::Wave,3.02,1.f);
+        assert(Play(Phase::Wave,2.05,1.f)==Step && Play(Phase::Wave,.36,.5f)==Join);
+        assert(Play(Phase::Wave,0.,0.f)==First);
+        V.Pick=1;V.WaveEnding=4;
+        Play(Phase::Wave,8.6,1.f);
+        V.Split=true;V.Pick=2;
+        Play(Phase::Apart,1.8,1.f);
+        V.Split=false;V.DealMade=true;
+        Play(Phase::Stairs,2.,0.f);
+        assert(S.Shoes.Actor.Parts[PosadkaRig::Body].Rest.empty() && S.Shoes.Costume.Rest.empty());
+        assert(!std::memcmp(Before.data(),Source.Parts[PosadkaRig::Body].Rest.data(),Before.size()*sizeof(Before[0])));
+    }
+}
+
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
 void GateActor(const TSharedPtr<FHeroData>&,bool);
@@ -240,6 +306,7 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     Dialogue(Data);
     BusStopActor(Data);
+    for (bool U:{false,true}) BridgeActor(Data,U);
     for (bool U:{false,true}) GateActor(Data,U);
     for (bool U:{false,true}) SpotterActor(Data,U);
 }
