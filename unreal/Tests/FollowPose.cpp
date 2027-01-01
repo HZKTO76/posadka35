@@ -4,7 +4,7 @@
 // c++ -std=c++20 -O2 Tests/FollowPose.cpp -o Saved/FollowPose
 // Saved/FollowPose Content/PosadkaData route.csv Saved/Follow 1.5 7.5 [UtugData]
 #include "../Source/Posadka35/PosadkaDuoPose.h"
-#include "../Source/Posadka35/PosadkaFooting.h"
+#include "../Source/Posadka35/PosadkaPlant.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
@@ -98,35 +98,46 @@ struct Actor
     BodyState At;
     bool Grounding=true;
     PosadkaDuoPose::State Duo;
+    PosadkaLocomotion::State Walk;
+    PosadkaLocomotion::Feet Ground;
+    Bones Live{};
     float Phase=0,Move=0,Run=0,Time=0;
     double Metres=0,Cycles=0;
-    void Tick(float Dt,const BodyState& Next,const BodyState* Leader,bool Utug)
+    void Tick(const Library& G,const Model& Rig,float Dt,const BodyState& Next,const BodyState* Leader,bool Utug)
     {
         At=Next;
         const auto Focus=Leader ? At.Rotate(Leader->Origin()+At.Origin()*(-1),-1) : Vec{};
         Duo.Advance(Dt,Utug,Focus.X,Focus.Y,0);
         Time=std::fmod(Time+Dt,2512.f);
-        const float V=At.Speed*100;
-        Move+=std::clamp(std::min(V*.005f,1.f)-Move,-Dt*9,Dt*9);
-        const float U=std::clamp((V-220)/180,0.f,1.f);
-        Run=U*U*(3-2*U);
-        const float Stride=Library::StrideCm(Run);
-        const float Step=V*Dt/Stride;
-        const float Last=Phase;
-        Phase=std::fmod(Phase+Step,1.f);
-        const float Travel=(Phase-Last+(Phase<Last ? 1 : 0))*Stride;
-        Check(std::abs(Travel-V*Dt)<.0001f,"phase discontinuity");
-        Metres+=V*Dt*.01;
+        const float PreviousPhase=Walk.Phase,PreviousRun=Walk.Run;
+        Walk.Advance({100.*At.X,100.*At.Y,0,At.Yaw},Dt,false,0);
+        Check(Dt==0 || std::abs(Walk.Distance-At.Speed*100*Dt)<.003f,"path discontinuity");
+        Phase=Walk.Phase;
+        Move=Walk.Move;
+        Run=Walk.Run;
+        Metres+=At.Speed*Dt;
+        const float Step=std::remainder(Phase-PreviousPhase-Walk.Centre(Run)+Walk.Centre(PreviousRun),1.f);
+        const float Nominal=Walk.Speed>1.f ? std::min(2.3f*Dt,
+            Walk.Distance/(Library::StrideCm(Run)*std::max(.12f,Move))):0.f;
+        Check(std::abs(Step-Nominal)<.00001f,"phase discontinuity");
         Cycles+=Step;
+
+        // Подтягиваем стопы ровно один раз за такт. Аудит и экспорт
+        // одного кадра не должны дважды сдвигать опору.
+        auto L=Duo.Frame(Time,Utug,false);
+        Walk.Act(L.Posture);
+        G.Sample(Time,Phase,Move*Walk.Amplitude,Run,0,0,2.f,Live.data(),&L.Posture);
+        Raw=Live;
+        PosadkaFooting::Align(Rig,Live.data(),Run,0.f,0.f);
+        Ground.Apply(Walk,Live.data(),Rig,0,[](Vec){return PosadkaLocomotion::Floor{};});
     }
 
-    Bones Sample(const Library& G,const Model& Rig,bool Utug,float& Closed) const
+    Bones Raw{};
+    Bones Sample(const Model& Rig,bool Utug,float& Closed) const
     {
-        Bones M;
+        Bones M=Grounding ? Live:Raw;
         const auto L=Duo.Frame(Time,Utug,false);
         L.Gaze(Rig,M.data(),2.f);
-        G.Sample(Time,Phase,Move,Run,0,0,2.f,M.data(),&L.Posture);
-        if (Grounding) PosadkaFooting::Align(Rig,M.data(),Run,0.f,0.f);
         Closed=L.Closed;
         const auto Head=Read(M,4);
         // Глаза принадлежат компоненту головы. Переносим их в ту же
@@ -147,10 +158,10 @@ struct Actor
         return M;
     }
 
-    float Write(const fs::path& Dest,const Library& G,const Model& Rig,bool Utug,Vec Towards) const
+    float Write(const fs::path& Dest,const Model& Rig,bool Utug,Vec Towards) const
     {
         float Closed;
-        const auto M=Sample(G,Rig,Utug,Closed);
+        const auto M=Sample(Rig,Utug,Closed);
         std::ofstream File(Dest,std::ios::binary);
         File.write("WALK",4);
         float Reach=0;
@@ -180,13 +191,13 @@ struct Audit
     double AbsoluteMm=0;
     int BeyondFive=0;
     double Path=0;
-    void Test(const Actor& A,const Library& G,const Model& Rig,bool Utug,float Dt)
+    void Test(const Actor& A,const Model& Rig,bool Utug,float Dt)
     {
         const auto Here=A.At.Origin();
         if (Dt>0) Path+=std::sqrt((Here+Previous*(-1)).Size2())*.01;
         Previous=Here;
         float Lid;
-        const auto M=A.Sample(G,Rig,Utug,Lid);
+        const auto M=A.Sample(Rig,Utug,Lid);
         // Самая низкая видимая точка обеих подошв относительно плоскости
         // капсулы. Диагностика не сдвигает актёра и не выравнивает обувь.
         FloorMm=2000.f;
@@ -211,7 +222,9 @@ struct Audit
             // Фаза устойчивой опоры из Tests/Gait.cpp. Считаем также сдвиг
             // стопы в координатах трассы, только на прямых без смены темпа.
             const float Start=(A.Run==1 ? .08f : .22f)+.5f*Side;
-            if (A.Move<1 || (A.Run!=0 && A.Run!=1) || A.Phase<Start || A.Phase>Start+.08f) continue;
+            // Трасса записана до 0,01 мм. После дифференцирования даже
+            // 2 м/с дают вес порядка 0,99995. Включаем также эти отсчёты.
+            if (A.Move<.995f || (A.Run!=0 && A.Run!=1) || A.Phase<Start || A.Phase>Start+.08f) continue;
             Now=Side;
             const Vec Point=A.At.Rotate(Boot.UE(100))+Here;
             if (Now==Foot && std::abs(PreviousYaw-A.At.Yaw)<.1f)
@@ -227,7 +240,7 @@ struct Audit
     }
 };
 
-void Export(const Actor (&Group)[2],const Model (&Cast)[2],const Library& G,const fs::path& Out,
+void Export(const Actor (&Group)[2],const Model (&Cast)[2],const fs::path& Out,
             const std::string& Tag,std::ostream& Detail,const Row& R)
 {
     const auto Delta=Group[1].At.Origin()+Group[0].At.Origin()*(-1);
@@ -236,7 +249,7 @@ void Export(const Actor (&Group)[2],const Model (&Cast)[2],const Library& G,cons
     for (int I=0;I<2;++I)
     {
         const auto& A=Group[I];
-        Free-=A.Write(Out/(Tag+(I ? "-utug.bin":"-hero.bin")),G,Cast[I],I!=0,Delta.Unit()*(I ? -1 : 1));
+        Free-=A.Write(Out/(Tag+(I ? "-utug.bin":"-hero.bin")),Cast[I],I!=0,Delta.Unit()*(I ? -1 : 1));
         const auto& P=A.At;
         Detail<<Tag<<','<<R.Time<<','<<R.Lead<<','<<I<<','<<P.X<<','<<P.Y<<','<<P.Yaw<<','
               <<P.Speed<<','<<A.Phase<<','<<A.Move<<','<<A.Run<<','<<A.Metres<<'\n';
@@ -283,15 +296,15 @@ int Run(int Argc,char** Argv)
         for (int I=0;I<2;++I)
         {
             const auto* Target=I==R.Lead ? nullptr : &R.Both[R.Lead];
-            Live[I].Tick(Dt,R.Both[I],Target,I!=0);
+            Live[I].Tick(G,Cast[I],Dt,R.Both[I],Target,I!=0);
             // Отдельный контроль на полном движущемся маршруте. Отличие
             // только в коррекции опоры, без остановки ведомого как в левой панели.
             Actor Raw=Live[I];
             Raw.Grounding=false;
-            Base[I].Test(Raw,G,Cast[I],I!=0,Dt);
-            QA[I].Test(Live[I],G,Cast[I],I!=0,Dt);
+            Base[I].Test(Raw,Cast[I],I!=0,Dt);
+            QA[I].Test(Live[I],Cast[I],I!=0,Dt);
             if (!Target) Still[I]=Live[I];
-            else Still[I].Tick(Dt,Still[I].At,Target,I!=0);
+            else Still[I].Tick(G,Cast[I],Dt,Still[I].At,Target,I!=0);
             Still[I].Grounding=false;
         }
         Trace<<R.Time<<','<<R.Lead<<','<<Live[0].Phase<<','<<Live[1].Phase<<','
@@ -303,8 +316,8 @@ int Run(int Argc,char** Argv)
         const float Offset=std::abs(Live[0].Phase-Live[1].Phase);
         Check(std::min(Offset,1.f-Offset)>.1f,"expected distinct gait phases");
         const std::string Key=Shot ? "utug":"tsarev";
-        Export(Still,Cast,G,Out,Key+"-before",Detail,R);
-        Export(Live,Cast,G,Out,Key+"-after",Detail,R);
+        Export(Still,Cast,Out,Key+"-before",Detail,R);
+        Export(Live,Cast,Out,Key+"-after",Detail,R);
         ++Shot;
     }
     for (int I=0;I<2;++I)

@@ -17,7 +17,10 @@
 #include "PosadkaUtug.h"
 #include "PosadkaGait.h"
 #include "PosadkaDuoPose.h"
-#include "PosadkaFooting.h"
+#include "PosadkaPlant.h"
+#include "CollisionQueryParams.h"
+#include "Engine/World.h"
+#include "Engine/HitResult.h"
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
@@ -133,6 +136,8 @@ struct FHeroData
         TArray<uint8> File;
         if (!Read(TEXT("hero.gait"),File) ||
             !Data->Clips.Load(File.GetData(),File.Num())) return nullptr;
+        if (!Data->Clips.SupportsFootIK())
+            UE_LOG(LogTemp,Warning,TEXT("hero.gait — несовместимая цепь ног P35G. На улице останется базовая походка без Foot IK."));
         Cache=Data;
         return Data;
     }
@@ -159,7 +164,9 @@ struct FPosadkaHeroPose
     PosadkaFace::Cue Line,Previous;
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
-    float Seconds=0, Phase=0, Movement=0, Run=0, Air=0, Closed=0, LastSteer=2;
+    PosadkaLocomotion::State Walk;
+    PosadkaLocomotion::Feet Soles;
+    float Seconds=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
     bool bSeated=false,bWasClose=false;
     PosadkaPassenger::Frame Grip{},PreviousGrip{};
@@ -268,6 +275,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
         }
     }
     if (!bPassenger && bPartner!=bRequested) S.Line={};
+    S.Soles.Reset();
     bPartner=bRequested;
     S.Layers=Layers;
     S.Avatar=Avatar;
@@ -357,7 +365,27 @@ void UPosadkaHero::LookAtPartner(float Seconds,float Yaw,float Pitch)
     Pose->TalkPitch=Pitch;
 }
 
-void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus,
+PosadkaLocomotion::Root UPosadkaHero::FootOrigin() const
+{
+    const FVector P=GetComponentLocation();
+    return {P.X,P.Y,P.Z,GetComponentTransform().Rotator().Yaw};
+}
+
+PosadkaLocomotion::Floor UPosadkaHero::GroundAt(float ForwardCm,float RightCm) const
+{
+    const auto* World=GetWorld();
+    if (!World) return {};
+    const auto& Frame=GetComponentTransform();
+    const FVector P=Frame.TransformPosition(FVector(ForwardCm,RightCm,0));
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaFoot),false,GetOwner());
+    FHitResult Hit;
+    if (!World->LineTraceSingleByChannel(Hit,P+FVector(0,0,22),P-FVector(0,0,24),ECC_Pawn,Query) ||
+        Hit.bStartPenetrating || Hit.ImpactNormal.Z<.75) return {};
+    const FVector N=Frame.InverseTransformVectorNoScale(Hit.ImpactNormal);
+    return {float(Hit.ImpactPoint.Z-P.Z+Pose->FloorGapCm)*.01f,{-float(N.Y),float(N.Z),float(N.X)}};
+}
+
+void UPosadkaHero::Advance(float DeltaSeconds,float VerticalCm,bool bAirborne,const FVector& Focus,
                            float FloorGapCm,float LatchTime,bool bFreed)
 {
     if (!Ready()) return;
@@ -367,10 +395,8 @@ void UPosadkaHero::Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,boo
     auto& S=*Pose;
     S.Seconds=FMath::Fmod(S.Seconds+Dt,2512.f);
     if (!S.bActing) S.Weight=FMath::Max(0.f,S.Weight-6.f*Dt);
-    S.Movement=FMath::FInterpConstantTo(S.Movement,FMath::Clamp(SpeedCm/200.f,0.f,1.f),Dt,9.f);
-    S.Run=FMath::SmoothStep(220.f,400.f,SpeedCm);
-    S.Air=FMath::FInterpConstantTo(S.Air,bAirborne?1.f:0.f,Dt,12.f);
-    S.Phase=FMath::Fmod(S.Phase+Dt*SpeedCm/PosadkaGait::Library::StrideCm(S.Run),1.f);
+    S.Walk.Advance(FootOrigin(),DeltaSeconds,bAirborne,VerticalCm);
+    if (!IsVisible() || S.Walk.Cut) S.Soles.Reset();
     S.FloorGapCm=FloorGapCm;
     S.Duo.Advance(Dt,bPartner,float(Focus.X),float(Focus.Y),float(Focus.Z));
     if (IsVisible()) UpdatePose(VerticalCm,2.f,false);
@@ -602,7 +628,13 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (!bBlink && !bTurn && Face==S.Previous) return;
     if (bTurn) S.LastSteer=Steer;
     S.Closed=Closed;
-    if (!bDirected) S.Data->Clips.Sample(S.Seconds,S.Phase,S.Movement,S.Run,S.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
+    const auto& Walk=S.Walk;
+    const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && S.Weight==0.f && Walk.Tracked &&
+        S.Data->Clips.SupportsFootIK();
+    if (!bFree) S.Soles.Reset();
+    if (bFree) Walk.Act(Layer.Posture);
+    if (!bDirected) S.Data->Clips.Sample(S.Seconds,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,
+                                         Walk.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
     if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
@@ -610,7 +642,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
     }
     if (S.Latch>=0.f) PosadkaDitch::Hands(S.bFreed,S.Latch,1.f,Matrices);
-    if (!S.bSeated && !bDirected) PosadkaFooting::Align(Avatar,Matrices,S.Run,S.Air,S.FloorGapCm);
+    if (!S.bSeated && !bDirected) PosadkaFooting::Align(Avatar,Matrices,Walk.Run,Walk.Air,S.FloorGapCm);
+    if (bFree)
+        S.Soles.Apply(Walk,Matrices,Avatar,S.FloorGapCm,[this](PosadkaRig::Vec Point)
+        {
+            return GroundAt(100.f*Point.Z,-100.f*Point.X);
+        });
     if (bTurn)
     {
         const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];

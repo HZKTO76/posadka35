@@ -98,8 +98,20 @@ int main(int Argc,char** Argv)
     std::vector<std::uint8_t> Data(std::istreambuf_iterator<char>(Input),{});
     Library L;
     const Frame Identity=Check(L,0,0,0,0,0,0);
+    assert(!L.SupportsFootIK());
     assert(!L.Load(nullptr,Data.size()));
     assert(L.Load(Data.data(),Data.size()));
+    assert(L.SupportsFootIK());
+    // Иерархия и кватернионы допустимы, но IK с фиксированной длиной костей
+    // применять нельзя. Проверяем обе стороны и все три оси.
+    for (int J=13;J<=20;++J) for (int Axis=0;Axis<3;++Axis)
+    {
+        auto Other=Data;
+        const float Offset=.23f;
+        std::memcpy(Other.data()+32+16*J+4+4*Axis,&Offset,sizeof(Offset));
+        Library Foreign;
+        assert(Foreign.Load(Other.data(),Other.size()) && !Foreign.SupportsFootIK());
+    }
     const auto Idle=Check(L,0,0,0,0,0,0);
     assert(Identity!=Idle && Idle==Check(L,16,0,0,0,0,0));
     assert(Difference(Idle,Check(L,15.999f,0,0,0,0,0))<.001f);
@@ -114,6 +126,7 @@ int main(int Argc,char** Argv)
     }
     Data.push_back(0);
     assert(!L.Load(Data.data(),Data.size()) && Idle==Check(L,0,0,0,0,0,0));
+    assert(L.SupportsFootIK());
     assert(Library::StrideCm(0)==159.f && std::abs(Library::StrideCm(1)-300.91125f)<.0001f);
     Cycle(L,0);
     Cycle(L,1);

@@ -68,11 +68,11 @@ void CheckRelease(APosadkaMode& M,int Hz)
         const auto& State=*Hero.Pose;
         assert(!State.bActing && State.Weight==1.f && std::abs(State.TalkTime-4.f)<1.e-5f);
         // A regular walk must discard the previous door-pull overlay.
-        Hero.Advance(0.f,0,0,false,{},0,2.8f,true);
+        Hero.Advance(0.f,0,false,{},0,2.8f,true);
         assert(State.Latch==2.8f && State.bFreed);
         for (int I=1;I<=Hz/6+1;++I)
         {
-            Hero.Advance(Dt,0,0,false,{},0);
+            Hero.Advance(Dt,0,false,{},0);
             assert(State.Latch==-1.f && !State.bFreed);
             assert(std::abs(State.TalkTime-4.f)<1.e-5f);
             const float Expected=std::max(0.f,1.f-6.f*I*Dt);

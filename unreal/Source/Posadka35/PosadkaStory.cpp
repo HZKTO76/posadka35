@@ -568,8 +568,8 @@ bool APosadkaMode::CheckStoryPair()
             Walker->CalcCamera(.0625f,View);
             if (View.Location.ContainsNaN() || View.Rotation.ContainsNaN() ||
                 !FMath::IsFinite(View.FOV) || View.FOV<30.f || View.FOV>100.f) return false;
-            Actor->Advance(.0625f,0,0,false);
-            Listener->Advance(.0625f,0,0,false);
+            Actor->Advance(.0625f,0,false);
+            Listener->Advance(.0625f,0,false);
             TickReunion(.0625f,false);
         }
         if (Reunion.Now().Active() || Story.Encode()!=Before) return false;

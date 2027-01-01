@@ -2,6 +2,7 @@
 // колёс позволяют смещать каталку поперёк, не разворачивая на месте.
 #pragma once
 #include "PosadkaChapters.h"
+#include "PosadkaTrolleyStep.h"
 
 namespace PosadkaBill
 {
@@ -23,6 +24,7 @@ struct Take
     double Pressure=0.,PressedAt=-1.,HitAt=-1.,StopY=0.;
     int Choice=0;
     bool Trusted=false,Hurt=false,Foundry=false,Violent=false,Caught=false,Stuck=false,InDoor=false;
+    PosadkaTrolley::Steps Feet;
     bool Active() const {return Now!=Phase::Closed;}
     bool Ready() const {return Now==Phase::Review && Choice!=0;}
     double Center() const {return Choice==2 ? 125.:-125.;}
@@ -35,7 +37,11 @@ struct Take
         if (Choice!=2 || Now<Phase::Gate) return 0.;
         return Now==Phase::Gate ? Ease(T/1.75):1.;
     }
-    void Cut(Phase Next){Now=Next;T=0.;}
+    void Cut(Phase Next)
+    {
+        if (Next==Phase::Return) Feet={};
+        Now=Next;T=0.;
+    }
     void Begin(const PosadkaChapters::Reading& R)
     {
         *this={};
@@ -98,6 +104,7 @@ struct Take
     void Tick(Input K)
     {
         const double PX=X,PY=Y;
+        const double Back=Now==Phase::Return ? Ease(T/2.45):1.;
         Clock+=Step;T+=Step;
         switch (Now)
         {
@@ -125,6 +132,8 @@ struct Take
         default:break;
         }
         Path+=std::hypot(X-PX,Y-PY);
+        if (Holding()) Feet.Advance(X-PX,Y-PY);
+        else Feet.Advance(0.,229.*((Now==Phase::Return ? Ease(T/2.45):1.)-Back));
     }
     void Advance(double Dt,Input K={})
     {

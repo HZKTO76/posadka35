@@ -4,6 +4,7 @@
 #include "PosadkaCheckoutRun.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaStepsPose.h"
+#include "PosadkaCrouch.h"
 
 namespace PosadkaCheckout
 {
@@ -151,19 +152,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     Layer.EyePitch=C.Pitch;
     const float Stride=M.Cm/PosadkaGait::Library::StrideCm(.38f);
     Gait.Sample(Clock,Stride,M.Walk,M.Run,0.f,0.f,2.f,Bones,&P);
-    if (M.Duck>0)
-    {
-        // Таз уходит назад и вниз, колени гнутся вперёд, длины костей
-        // сохраняет та же пара сфер, что в сцене первых шагов Царёва.
-        for (int I=0;I<25;++I)
-        {
-            Bones[I*12+7]-=.227f*M.Duck;
-            Bones[I*12+11]-=.134f*M.Duck;
-        }
-        const PosadkaSteps::Stride::Motion Base{Clock,0,0,0,0,1};
-        Base.Leg(Bones,1.f,Friend);
-        Base.Leg(Bones,-1.f,Friend);
-    }
+    PosadkaCrouch::Lower(Bones,Friend,M.Duck,.227f,.134f);
     PosadkaFooting::Align(Rig,Bones,M.Run,0,0);
     PosadkaFirst::Bow(Bones,Bend);
     using PosadkaReunion::Gesture::Reach;

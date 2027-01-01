@@ -17,6 +17,7 @@ namespace PosadkaGait
 struct UpperBody
 {
     float IdleTime=0,Focus=0,Shoulders=0,Turn=0,Pitch=0,Lean=0,ArmSwing=0;
+    float Bank=0,Load=0;
 };
 
 class Library
@@ -29,6 +30,7 @@ class Library
     struct Pose { Vec Hips; Quat Local[Bones]; };
     Joint Rig[Bones]{};
     std::vector<Pose> Keys;
+    bool LegChain=false;
 
     static float Dot(Quat A,Quat B) { return A.X*B.X+A.Y*B.Y+A.Z*B.Z+A.W*B.W; }
     static Quat Unit(Quat Q)
@@ -113,6 +115,7 @@ class Library
         // головы отпускает собственная пружина, не быстрый вес шага.
         const float Rest=1.f-Air;
         if (Rest<=0) return;
+        if (A.Bank!=0 || A.Load!=0) Spin(1,0,-A.Load*Rest,A.Bank*Rest);
         Spin(2,A.Shoulders*Rest,0,A.Lean*Rest*(1.f-Move));
         // Сохраняем кивок и наклон старого ключа, гасим только горизонтальный
         // обзор, чтобы он не суммировался со взглядом на собеседника.
@@ -179,9 +182,26 @@ public:
             for (const auto Q : P.Local) if (!(std::abs(Dot(Q,Q)-1)<.0001f)) return false;
         }
         std::copy_n(Next,Bones,Rig);
+        // Проверка для двухзвенной IK. Совпадения родительских индексов
+        // недостаточно, например после ретаргета на более короткую голень.
+        LegChain=true;
+        for (int Side:{0,1})
+        {
+            const float X=Side ? -.095f:.095f;
+            const Vec Expected[]={{X,.94f,0},{X,.50f,0},{X,.08f,0},{X,.035f,.12f}};
+            for (int I=0;I<4;++I)
+            {
+                const auto A=Rig[13+4*Side+I].Bind;
+                const auto B=Expected[I];
+                if (std::abs(A.X-B.X)>.0001f || std::abs(A.Y-B.Y)>.0001f ||
+                    std::abs(A.Z-B.Z)>.0001f) LegChain=false;
+            }
+        }
         Keys.swap(Frames);
         return true;
     }
+
+    bool SupportsFootIK() const {return LegChain && !Keys.empty();}
 
     // Постановочный ключ. Тот же скелет, порядок XYZW и длины костей,
     // что у походки. При ошибке не трогаем буфер последнего кадра.

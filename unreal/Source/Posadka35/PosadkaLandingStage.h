@@ -2,7 +2,7 @@
 // Во всех фазах после сигнала камера остаётся с одной стороны линии броска.
 #pragma once
 #include "PosadkaLandingProps.h"
-#include "PosadkaStepsPose.h"
+#include "PosadkaCrouch.h"
 #include "PosadkaPassenger.h"
 #include "PosadkaBenchHand.h"
 
@@ -25,14 +25,46 @@ inline float Duck(const Take& V,bool Friend)
         return V.Pick==1 ? 0.f:float(.87*Blend(T,8.68,10.1));
     return SavesMan(V) ? float(.92*Blend(T,7.91,9.21)):0.f;
 }
-inline float WalkWeight(const Take& V)
+// P35G проходит 159 см за цикл при полном весе. Амплитуду короткого шага
+// выбираем один раз для отрезка: деление текущей координаты на мгновенный
+// вес давало бы скачки фазы в момент торможения. Вход и выход — по скорости.
+struct Footfall
 {
-    if (V.Now==Phase::Trail) return float(std::min(1.,std::abs(V.Speed)/.91));
-    if (V.Now==Phase::Found)
-        return float(std::min(1.,std::abs(V.AtStop-Cargo)*1.93)*Window(V.T,0.,.19,.46,.7));
-    const double A=Approach(V);
-    return float(std::min(1.,6.2*A*(1.-A)));
-}
+    float Cycle=0,Weight=0;
+
+    explicit Footfall(const Take& V)
+    {
+        const double Length=PosadkaGait::Library::StrideCm(0.f)*.01;
+        if (V.Now==Phase::Trail)
+        {
+            // Назад идём в обратной фазе. Перед жёсткой остановкой на границе
+            // управления ноги уже сходятся, даже если кнопку не отпустили.
+            Cycle=float(.10+Progress(V)/Length); // пятка опускается при фазе 0,1
+            const double End=std::min(V.Metres,Reach-V.Metres);
+            // AtCargo разрешает осмотр уже при 0,25 м/с. Не сбрасываем
+            // остаток шага одним кадром при переходе в Found.
+            const double Rest=.25*Blend(std::abs(V.Metres-Cargo),Margin+.25,Margin);
+            Weight=float(Blend(std::abs(V.Speed),Rest,Walk)*Blend(End,0.,.32));
+        }
+        else if (V.Now==Phase::Found || V.Now==Phase::Distress)
+        {
+            // Подстройка к ящику (до 65 см) за один шаг, по диагонали к
+            // спасательному кругу — за три. На паузе опорная нога под тазом.
+            const bool Align=V.Now==Phase::Found;
+            const double Span=Align ? Cargo-V.AtStop:std::hypot(1.75,.77);
+            const double Count=Align ? .5:1.5;
+            const double U=std::clamp(Align ? V.T/.7:(V.T-.2)/(2.87-.2),0.,1.);
+            const double Travel=Align ? Progress(V)-V.AtStop:Span*Approach(V);
+            if (std::abs(Span)<1.e-6) return;
+            Cycle=float(.31+Count*Travel/std::abs(Span));
+            // При доводке на несколько сантиметров часть пути выбираем
+            // переносом веса. Полный мах нужен только на длинном шаге.
+            const double Swing=.64+.36*Blend(std::abs(Span),.10,.40);
+            const double ReachWeight=std::min(1.,std::abs(Span)/(Count*Length));
+            Weight=float(Swing*ReachWeight*Blend(4.*U*(1.-U),0.,.55));
+        }
+    }
+};
 inline bool Speaking(const Take& V,bool Friend)
 {
     return V.Audible() && V.Say().Actor==(Friend ? Voice::Utug:Voice::Tsarev);
@@ -146,24 +178,15 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     const float Clock=float(std::fmod(V.Clock,2512.));
     const auto F=Face(V,Friend);
     const double T=Rescue(V);
-    const float W=Duck(V,Friend),Step=Friend ? WalkWeight(V):0.f;
-    const float Stride=float((Progress(V)+1.91*Approach(V))/1.39);
+    const float W=Duck(V,Friend);
+    const Footfall Step(V);
     const float Pull=Friend ? 0.f:float(Window(T,2.38,2.76,7.35,7.82)*std::sin(T*5.3));
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;
     P.Focus=1.f;P.Turn=F.Glance*.82f;P.Pitch=F.Pitch+.42f*W;
     P.Shoulders=.21f*F.Glance+.084f*Pull;P.ArmSwing=.1f;
-    Gait.Sample(Clock,Stride,Step,0.f,0.f,0.f,2.f,Bones,&P);
-    if (W>0.f)
-    {
-        for (int J=0;J<25;++J)
-        {
-            Bones[12*J+7]-=.51f*W;
-            Bones[12*J+11]-=.337f*W;
-        }
-        const PosadkaSteps::Stride::Motion Stance{Clock,0,0,0,0,1};
-        Stance.Leg(Bones,1.f,Friend);Stance.Leg(Bones,-1.f,Friend);
-    }
+    Gait.Sample(Clock,Step.Cycle,Friend ? Step.Weight:0.f,0.f,0.f,0.f,2.f,Bones,&P);
+    PosadkaCrouch::Lower(Bones,Friend,W,.51f,.337f);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const float Throw=Friend ? 0.f:float(-.12*Window(T,0.,.16,.24,.48)+.19*Window(T,.26,.5,.74,1.46));
     PosadkaFirst::Bow(Bones,.061f+.65f*W+Throw-.086f*Pull);

@@ -4,6 +4,7 @@
 #include "PosadkaCargoProps.h"
 #include "PosadkaBenchHand.h"
 #include "PosadkaStepsPose.h"
+#include "PosadkaCrouch.h"
 
 namespace PosadkaCargo
 {
@@ -141,17 +142,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     P.Focus=1.f;P.Turn=.81f*F.Glance;P.Shoulders=.19f*F.Glance;
     P.Pitch=F.Pitch+.35f*Duck+.22f*Push;
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
-    if (Duck>0.f)
-    {
-        for (int I=0;I<25;++I)
-        {
-            Bones[I*12+7]-=.29f*Duck;
-            Bones[I*12+11]-=.21f*Duck;
-        }
-        const PosadkaSteps::Stride::Motion Base{Clock,0,0,0,0,1};
-        Base.Leg(Bones,1.f,true);
-        Base.Leg(Bones,-1.f,true);
-    }
+    PosadkaCrouch::Lower(Bones,true,Duck,.29f,.21f);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.051f-.16f*F.Pitch+.59f*Duck+.12f*Push);
     for (bool Left:{false,true})

@@ -1,0 +1,23 @@
+sole actor=Tsarev hz=30 raised_cm=7.948 flat_cm=0.290
+walk actor=Tsarev hz=30 probes=54 reveal_peak_cm_s=303.25
+sole actor=Tsarev hz=60 raised_cm=7.948 flat_cm=0.291
+walk actor=Tsarev hz=60 probes=104 reveal_peak_cm_s=309.36
+sole actor=Tsarev hz=120 raised_cm=7.948 flat_cm=0.291
+walk actor=Tsarev hz=120 probes=204 reveal_peak_cm_s=311.36
+sole actor=Utug hz=30 raised_cm=7.913 flat_cm=0.363
+walk actor=Utug hz=30 probes=54 reveal_peak_cm_s=302.91
+sole actor=Utug hz=60 raised_cm=7.913 flat_cm=0.363
+walk actor=Utug hz=60 probes=104 reveal_peak_cm_s=308.96
+sole actor=Utug hz=120 raised_cm=7.913 flat_cm=0.363
+walk actor=Utug hz=120 probes=204 reveal_peak_cm_s=311.04
+seated hz=30 ticks=61 open=41 switches=2 compared_vectors=1952
+seated hz=60 ticks=121 open=83 switches=2 compared_vectors=1952
+seated hz=120 ticks=241 open=167 switches=2 compared_vectors=1952
+bus Utug corner=1470 bind_mm=5.621 neutral_mm=-0.779 smile_mm=1.654
+bus Utug corner=10670 bind_mm=7.929 neutral_mm=-0.501 smile_mm=2.724
+gate actor=Tsarev slot=0 vertices=15519 samples=22 speech=4 eyebrows=18 eyes=14 teeth=10
+gate actor=Utug slot=0 vertices=16782 samples=22 speech=2 eyebrows=18 eyes=11 teeth=7
+front actor=Tsarev slot=0 vertices=15519 samples=6
+spotter actor=Tsarev slot=0 vertices=15519 samples=20
+front actor=Utug slot=0 vertices=16782 samples=6
+spotter actor=Utug slot=0 vertices=16782 samples=20
