@@ -48,12 +48,13 @@ struct Route
     float Rest() const {return Ease(Hit,.68,1.47);}
     float Flinch() const {return Friend ? Pulse(T,4.66,4.83,4.93,5.17):0.f;}
     float Duck() const {return Hide ? Ease(T,.49,1.49)*(.94f+.15f*Flinch()-.15f*Ease(T,5.6,8.2)):0.f;}
-    Vec Ankle(float S,float& Toe) const
+    Vec Ankle(float S,float& Toe,float* Yaw=nullptr) const
     {
         // Опорная пятка стоит в координатах двора до второго касания другой ноги.
+        const auto Contact=[&](int I){return At(I<=0 ? 0.:I>=Count-1 ? Count:I+.5);};
         const auto Plant=[&](int I)
         {
-            const auto M=At(I<=0 ? 0.:I>=Count-1 ? Count:I+.5);
+            const auto M=Contact(I);
             return Place(M,{.137f*S,Friend ? .0878f:.0914f,0.f});
         };
         const int Parity=S<0.f ? 0:1;
@@ -64,6 +65,10 @@ struct Route
         P.Z+=9.4f*Lift;
         Vec Foot=PosadkaFirst::Local(At(Step),P);
         const float Kneel=Ease(Hit,.11,.63);
+        // При развороте таза на опоре сохраняем направление всей подошвы.
+        // Меняем курс обуви в воздухе, до касания следующей пяткой.
+        const float From=Contact(Prev).Yaw,To=Contact(Prev+2).Yaw;
+        if (Yaw) *Yaw=(At(Step).Yaw-(From+A*(To-From)))*Rad*(1.f-Kneel);
         Toe=Lift*(.42f-.61f*A)+Kneel*(1.037f-.165f*S);
         return Mix(Foot,{.127f*S,.09f,-.14f+S*.059f},Kneel);
     }
@@ -159,15 +164,16 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     const float Check=Friend ? Pulse(R.T,1.23,1.98,2.51,3.57):Pulse(R.T,1.32,1.91,2.26,3.13);
     const float Watch=R.Hide ? Ease(R.T,4.66,5.22):Friend ? Pulse(R.T,4.64,4.82,4.91,5.24):0.f;
     const float Jolt=R.Jolt(),Fear=R.Flinch(),Rest=R.Rest();
+    const float Brace=Friend && V.Pick==3 ? Pulse(R.T,4.88,5.25,5.48,6.14):0.f;
     PosadkaFace::Cue F;
     F.Glance=(.019f*Breath+(Friend ? .86f:-.71f)*Check+(Friend ? .72f:-.12f)*SeeDisk+
-        (R.Hide ? .38f:.26f)*Watch)*(1.f-Rest);
-    F.Pitch=.028f+.34f*R.Duck()-.27f*Watch-(Friend ? .24f:.52f)*SeeDisk+.137f*Jolt-.21f*Rest;
-    F.Brow=(-.25f+.19f*Check+.58f*Watch+.43f*Jolt+.15f*Fear)*(1.f-Rest);
-    F.Tension=(.54f+.24f*Jolt+.28f*Watch+.14f*R.Duck())*(1.f-Rest);
-    F.Squint=.161f+.25f*Fear+.19f*Jolt-.09f*Watch;
+        (R.Hide ? .38f:.67f)*Watch)*(1.f-Rest);
+    F.Pitch=.028f-.132f*Brace+.34f*R.Duck()-.27f*Watch-(Friend ? .24f:.52f)*SeeDisk+.137f*Jolt-.21f*Rest;
+    F.Brow=(-.25f-.27f*Brace+.19f*Check+.58f*Watch+.43f*Jolt+.15f*Fear)*(1.f-Rest);
+    F.Tension=(.54f+.22f*Brace+.24f*Jolt+.28f*Watch+.14f*R.Duck())*(1.f-Rest);
+    F.Squint=.161f+.24f*Brace+.25f*Fear+.19f*Jolt-.09f*Watch;
     F.Downturn=(Friend ? .74f:.24f)+.15f*Watch;
-    F.Jaw=.035f+.019f*Breath*(1.f-Rest)+.26f*Jolt+.19f*Watch+.11f*Rest;
+    F.Jaw=.035f+.019f*Breath*(1.f-Rest)+.26f*Jolt+.29f*Watch+.11f*Rest;
     if (V.Speak().Actor==int(Friend))
         PosadkaFace::Say(F,V.Speak().Text,float(std::fmod(V.T,3.)),PosadkaSummit::LimitMs*.001f);
     for (auto Field:{&PosadkaFace::Cue::Glance,&PosadkaFace::Cue::Pitch,&PosadkaFace::Cue::Brow,
@@ -188,13 +194,16 @@ inline void Legs(const Route& R,float* B)
     Vec Hip{-.026f*Wave,.924f-.017f*Wave*Wave-.47f*Fall-.365f*Duck-.073f*R.Flinch(),
         -.115f*Duck-.047f*R.Jolt()};
     Vec Feet[2];
-    float Toes[2];
+    float Toes[2],Yaw[2];
     for (int J:{0,1})
     {
         const float S=J ? -1.f:1.f;
-        Feet[J]=R.Ankle(S,Toes[J]);
+        Feet[J]=R.Ankle(S,Toes[J],&Yaw[J]);
         const auto D=Feet[J]+Vec{Hip.X+.095f*S,Hip.Y,Hip.Z}*(-1);
-        Hip.Y=std::min(Hip.Y,Feet[J].Y+std::sqrt(std::max(.1f,.858f*.858f-D.X*D.X-D.Z*D.Z)));
+        // Сохраняем сантиметр сгиба на длинном шаге. Иначе колено
+        // распрямляется рывком и утягивает взвешенные вершины пятки.
+        constexpr float Reach=.85f;
+        Hip.Y=std::min(Hip.Y,Feet[J].Y+std::sqrt(std::max(.1f,Reach*Reach-D.X*D.X-D.Z*D.Z)));
     }
     const auto Shift=Hip+Get(B,0).Point({0,.94f,0})*(-1);
     for (int K=0;K<25;++K)
@@ -220,7 +229,8 @@ inline void Legs(const Route& R,float* B)
         const auto L=Axes::Aim(Lower,Hinge).Put(B,K+1,Knee,A.Point(Knee));
         const float Toe=Toes[J];
         const float C=std::cos(Toe),Sin=std::sin(Toe);
-        const Axes Boot{{1,0,0},{0,C,Sin},{0,-Sin,C}};
+        const float X=std::sin(Yaw[J]),Z=std::cos(Yaw[J]);
+        const Axes Boot{{Z,0,-X},{X*Sin,C,Z*Sin},{X*C,-Sin,Z*C}};
         Boot.Put(B,K+2,Ankle,L.Point(Ankle));
         std::memcpy(B+12*(K+3),B+12*(K+2),12*sizeof(float));
     }
@@ -235,7 +245,8 @@ inline void Hands(const Take& V,const Route& R,float* B)
     const float Bow=R.Duck();
     const float Release=Ease(R.Hit,.15,.69);
     const float Fall=Ease(R.Hit,.081,.56);
-    for (float S:{1.f,-1.f})
+    // Правая ведущая рука задаёт положение левой.
+    for (float S:{-1.f,1.f})
     {
         Vec Wrist{S*.26f,.88f+.11f*Swing*Swing,.083f+.212f*Swing*S};
         Vec Fingers{-.17f*S,-.92f,.29f+.32f*S*Swing},Back{1.f,.17f*S,.095f*S};
@@ -272,6 +283,22 @@ inline void Hands(const Take& V,const Route& R,float* B)
             const float Ready=Raise(T,U);
             Wrist=Mix(Wrist,{.138f,1.17f,.331f},Ready);
             Fingers=Mix(Fingers,{-.53f,.39f,.87f},Ready);
+            if (U)
+            {
+                // Сначала поворот головы к Царёву. Затем левая ладонь подходит
+                // под правое предплечье и принимает отдачу вместе с ним.
+                const float Brace=Ease(T,4.34,5.17)*(1.f-Ease(R.Hit,.01,.26));
+                const auto Right=Get(B,10);
+                const Vec Cuff=Right.Point({-.1803f,.941f,-.005f});
+                const Vec Along=Right.Rotate({0,-1,0});
+                const Vec Up=Cross(Along,{1,0,0}).Unit(),Across=Cross(Up,Along);
+                Wrist=Mix(Wrist,Cuff+Across*.136f+Up*(-.132f),Brace);
+                Wrist.Y-=.194f*Brace*(1.f-Brace);
+                Fingers=Mix(Fingers,Across*(-1.f)+Up*(-.055f),Brace);
+                Back=Mix(Back,Up*(-1.f),Brace);
+                Fold+=.09f*Brace;
+                Elbow-=.17f*Brace;
+            }
         }
         const float Land=R.Friend ? -1.f:1.f;
         const float Drop=S<0.f && V.Pick!=1 ? Release:Ease(R.Hit,.061,.69);
@@ -354,7 +381,6 @@ inline void Fall(const Route& R,float* B,const PosadkaRig::Model& Rig)
     const float U=Ease(R.Hit,.21,1.20);
     if (U<=0.f) return;
     const float Sign=R.Friend ? -1.f:1.f;
-    Settle(R,B,Sign);
     const float Angle=Sign*(U*1.58f-.052f*Pulse(R.Hit,1.16,1.26,1.29,1.48));
     const auto H=Get(B,0).Point({0,.94f,0});
     const float C=std::cos(Angle),S=std::sin(Angle);
@@ -432,6 +458,13 @@ inline float Join(const Take& V,const Route& R,const PosadkaGait::Library& Gait,
         const Vec Origin=I ? Get(B,Parent[I]).Point(Bind[I]):Mix(Was.Point(Bind[I]),Now.Point(Bind[I]),W);
         Axes::Read(Now).BlendFrom(Axes::Read(Was),Fade).Put(B,I,Bind[I],Origin);
     }
+    // Локальные матрицы глаз не входят в цепь туловища. Интерполируем
+    // вокруг центров глаз, иначе взгляд перескакивает на первом кадре.
+    for (int K=25;K<27;++K)
+    {
+        const auto Centre=Rig.Centers[K-25];
+        Axes::Read(Get(B,K)).BlendFrom(Axes::Read(Get(Old,K)),W).Put(B,K,Centre,Centre);
+    }
     if (!R.Friend)
     {
         FreeHand(B,-1.f,-.077f*Pulse(R.T,.212,.394,.45,.81));
@@ -448,7 +481,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     using namespace Movement;
     const Route R(V,Friend);
     // Поза после контакта не должна зависеть от времени в меню выбора.
-    const float Clock=float(R.T-std::max(0.,R.Hit-1.49));
+    const float Clock=V.AtStairs() ? float(R.T-std::max(0.,R.Hit-1.49)):
+        float(std::fmod(V.Clock-std::max(0.,R.Hit-1.49),2512.));
     const auto F=Face(V,Friend);
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;
@@ -465,6 +499,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     if (R.Hit>.21)
         for (int I=0;I<25;++I) Bones[I*12+7]-=Offset*Ease(R.Hit,.21,.374);
     Hands(V,R,Bones);
+    if (V.AtStairs()) Settle(R,Bones,Friend ? -1.f:1.f);
     Fall(R,Bones,Rig);
     auto Next=V;
     Next.T+=.133;
@@ -474,7 +509,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Layer.EyeYaw=std::clamp(.28f*F.Glance+Eyes.Glance-F.Glance,-.29f,.29f);
     Layer.EyePitch=std::clamp(.38f*F.Pitch+Eyes.Pitch-F.Pitch,-.19f,.15f);
     Layer.Gaze(Rig,Bones,2.f);
-    const float Blink=std::max({Layer.Closed,R.Rest(),Pulse(R.Hit,.01,.056,.16,.28),
+    const float Reflex=Friend && V.Pick==3 ? Pulse(R.T,5.368,5.411,5.452,5.562):0.f;
+    const float Blink=std::max({Reflex,Layer.Closed,R.Rest(),Pulse(R.Hit,.01,.056,.16,.28),
         Friend ? Pulse(R.T,4.64,4.71,4.81,4.91):0.f});
     const float Lids=Join(V,R,Gait,Rig,Bones,Blink);
     if (R.T>0. && R.T<1.16) PosadkaFooting::Align(Rig,Bones,0.f,0.f,0.f);

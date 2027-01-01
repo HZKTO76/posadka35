@@ -6,10 +6,11 @@ data=${2:-Content/PosadkaData}
 utug=${3:-$data}
 mkdir -p "$out/scene" "$out/audio"
 flags=(-std=c++20 -pipe -O1 -Wall -Wextra -Wshadow -Werror -pedantic -UNDEBUG -ISource/Posadka35)
-for part in Pose Captain Sound Export; do
+for part in Pose Contacts Captain Sound Export; do
     "${CXX:-c++}" "${flags[@]}" "Tests/Stairs$part.cpp" -o "$out/Stairs$part"
 done
 "$out/StairsPose" "$data" "$utug" > "$out/stairs-pose.csv"
+"$out/StairsContacts" "$data" "$utug" > "$out/stairs-contacts.csv"
 "$out/StairsCaptain" "$data" > "$out/stairs-captain.csv"
 "$out/StairsSound" "$out/audio" > "$out/stairs-sound.csv"
 for plan in 1 2 3; do
