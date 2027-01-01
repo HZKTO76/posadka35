@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[«Два ключа» · Рука у ручника](Docs/Handoff/StationLever.md) · [До и после, 1,25 с, 65 КБ](Docs/Handoff/StationLever/Reach.mp4). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-lever от #312. Контрольная точка 890706b, движение b8a63d9, проверка e6e8b2d. Дальше отделить подвижную часть ручника, проверить дожим, стыки рукавов и перехват руля при большом вывороте. Win64 остаётся на проверку.
+
 [«Два ключа» · Хват руля](Docs/Handoff/SteeringGrip.md) · [Поворот до и после, 1,55 с, 89 КБ](Docs/Handoff/SteeringGrip/Turn.mp4). Blender 4.3 Cycles вне UE. Ветка codex/ue56-steering-grip после #311. Контрольная точка 2fbf895, пальцы и проверка 7f32f12, сравнение 5fb4709. Дальше проверить переходы к ручнику, перехват на большом вывороте и швы рукавов в Win64.
 
 [«Два ключа» · Ответ пассажира](Docs/Handoff/StationExchange.md) · [До и после через стекло, 1,45 с, 70 КБ](Docs/Handoff/StationExchange/Reply.mp4). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-exchange после #310. Контрольная точка 47cbd79, взгляд 8005296, зазоры b7e4a0e. Следом проверить пальцы водителя на ободе и нагрузку в Win64.

@@ -9,7 +9,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
-for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip; do
+for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip StationLeverCue StationLeverJoints; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
 done
@@ -22,6 +22,8 @@ done
 "$out/PhoneContact" "$data" "$utug" > "$out/PhoneContact.csv"
 "$out/PhoneContact" "$data" "$utug" --aim > "$out/Thumbs.csv"
 "$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
+"$out/StationLeverCue" > "$out/StationLeverCue.csv"
+"$out/StationLeverJoints" "$data/runtime/hero.gait" > "$out/StationLeverJoints.csv"
 "$out/StationDriver" > "$out/StationDriver.csv"
 "$out/StationExchange" > "$out/StationExchange.csv"
 "$out/SteeringGrip" "$data" "$utug" 4 > "$out/SteeringGrip.csv"

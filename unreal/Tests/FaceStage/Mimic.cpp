@@ -18,7 +18,7 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
-#include "PosadkaSteeringGrip.h"
+#include "PosadkaLever.h"
 #include "PosadkaLineup.h"
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"

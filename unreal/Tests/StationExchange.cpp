@@ -141,10 +141,11 @@ int Export(char** Arg,float Steer)
     const auto Tick=std::stoi(Arg[7]);
     const std::string_view Role=Arg[8];
     const bool Seat=Role=="seat";
-    const bool SteeringGrip=Role=="grip";
+    const bool Pull=Role=="lever";
+    const bool SteeringGrip=Role=="grip" || Pull;
     if ((!U && std::string_view(Arg[4])!="hero") || (!Miss && std::string_view(Arg[5])!="caught") ||
         (!After && std::string_view(Arg[6])!="before") || (!Seat && !SteeringGrip && Role!="drive") ||
-        Tick<0 || Tick>840 || !std::isfinite(Steer) || std::abs(Steer)>.74f || (Seat && Steer!=0)) return 2;
+        Tick<0 || Tick>840 || !std::isfinite(Steer) || (Pull ? Steer<0 || Steer>1 : std::abs(Steer)>.74f) || (Seat && Steer!=0)) return 2;
     PassengerRun R(U,Miss ? Route::Miss:Route::Caught,120);
     for (int I=0;I<Tick;++I) R.Next();
     const bool Actor=Seat ? U:!U;
@@ -159,7 +160,7 @@ int Export(char** Arg,float Steer)
     const auto Driver=R.Reaction.Apply(R.C,R.Line());
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
-    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Steer);
+    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f);
     std::cout<<std::setprecision(9)<<Grip.X<<' '<<Grip.Y<<' '<<Grip.Z<<' '
              <<Grip.Pitch<<' '<<Grip.Yaw<<' '<<Grip.Roll<<'\n';
     return 0;

@@ -5,7 +5,7 @@
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaStationPose.h"
-#include "../Source/Posadka35/PosadkaSteeringGrip.h"
+#include "../Source/Posadka35/PosadkaLever.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
@@ -32,7 +32,7 @@ void Load(T& Object,const fs::path& Path)
 
 void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Avatar,
           const PosadkaPassenger::Frame* Frame,float Time,PosadkaStory::Campaign Story,
-          const PosadkaFace::Cue* DriverLine=nullptr,bool SteeringGrip=false,float Actual=0.f)
+          const PosadkaFace::Cue* DriverLine=nullptr,bool SteeringGrip=false,float Actual=0.f,float Brake=0.f)
 {
     constexpr auto Seat=PosadkaLineup::Layout(PosadkaLineup::Torp).Driver;
     const Vec Offset{float(Seat.X),float(Frame ? -Seat.Y:Seat.Y),float(Seat.Z)};
@@ -85,6 +85,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     Out.write(!Frame && !Utug ? "CAR1":"WALK",4);
     const PosadkaPassenger::Mount Rig(Frame ? *Frame:PosadkaPassenger::Frame{});
     PosadkaSteeringGrip::Grip G(Bones,3.2f*Actual);
+    const PosadkaLever::Reach Pull(Bones,Utug,Brake,SteeringGrip);
     for (int L=0;L<LayerCount;++L)
     {
         const auto& Bind=Avatar.Parts[L];
@@ -92,7 +93,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
         {
             const auto& V=Bind.Rest[K];
             if (Frame && Frame->Hold()>0.f && L==Body) PosadkaPassenger::Fingers(Rig,V,P,&N);
-            if (SteeringGrip && !Frame && L==Body) G.Apply(V,P,&N);
+            if (SteeringGrip && !Frame && L==Body) Pull.Apply(G,V,P,&N);
             if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {
