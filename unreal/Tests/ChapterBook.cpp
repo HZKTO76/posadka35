@@ -43,9 +43,10 @@ int main()
         int Pick=O.Count()==3 ? 3:1;
         if (N==18 || N==23 || N==32 || N==40 || N==50 || N==53 || N==71) Pick=2;
         if (!R.Record(Pick,true)) return 1;
+        if (N==85) R.GraceTape=true; // На магнитофоне совпали метка и стрелка.
         if (N==39) R.ScaleMark=true; // Успешно сняли оттиск на весах.
     }
-    assert(ChoicesCount==82 && Thirds==37);
+    assert(ChoicesCount==83 && Thirds==38);
     std::cout << "\n### " << Cards[R.Page].Name << "\n\n" << Cards[R.Page].Action << " "
               << Cards[R.Page].Beat << "\n";
     for (int Path=0;Path<3;++Path)

@@ -291,6 +291,45 @@ void LineRuns(const fs::path& Root)
             assert(M.Auto.At.X==Parking.X && M.Auto.At.Y==Parking.Y && M.Auto.At.Z==Parking.Z);
             assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.PortWitness==Pause);
             assert(Cold.Undo() && Cold.Encode()==Outside && !Cold.PortWitness);
+
+            // Пятая глава. Положение на дорожных узлах задаёт стенд, покрытие проверяет GraceRoad.
+            using Tower=PosadkaGrace::Phase;
+            const auto& Talk=M.Motel.Grace;
+            const auto AtPort=B.Encode();
+            Key(K::E);assert(!Talk.Active());
+            M.Steady=false;
+            for (auto Node:PosadkaGrace::Route)
+            {
+                At(Node);Key(K::None);
+                assert(B.Page==85 && !Talk.Active() && Read()==AtPort);
+            }
+            Key(K::E);assert(!Talk.Active());
+            const auto AtTower=M.Auto.At;
+            M.Steady=true;Key(K::E);
+            assert(Talk.Now==Tower::Entry && Talk.Signal==int(Friend)+2*int(Pause));
+            const auto BeforeNext=[&](Tower Next)
+            {
+                const auto Now=Talk.Now;
+                const int Seconds=3*Talk.Parts();
+                M.VoiceTail.Arm(Seconds);Wait(Seconds*Hz);
+                assert(Talk.Now==Now && M.VoiceTail.Held>0.);
+                for (int I=0;I<Hz/5 && Talk.Now==Now;++I) Key(K::None);
+                assert(Talk.Now==Next && !M.VoiceTail.End);
+            };
+            BeforeNext(Tower::Choice);
+            Key(Friend ? K::Two:K::One);assert(Talk.Now==Tower::Source);
+            BeforeNext(Tower::Listen);
+            const bool Cue=(int(Result)%2==0)!=Pause;
+            for (int I=0;I<54*Hz/10;++I) Key(Cue && I==(Friend ? 10*Hz/3:38*Hz/10) ? K::E:K::None);
+            assert(Talk.Now==Tower::After && Talk.Matched==Cue);
+            BeforeNext(Tower::Review);Key(K::E);
+            assert(!Talk.Active() && B.Page==86 && B.GraceTape==Cue && B.PortWitness==Pause);
+            assert(B.OptionsNow().Count()==2+Cue && M.Story.Lead==Hero::Tsarev && !M.Auto.DriverSeat.Partner);
+            assert(M.Auto.At.X==AtTower.X && M.Auto.At.Y==AtTower.Y && M.Auto.At.Z==AtTower.Z);
+            assert(Cold.Decode(Read()) && Cold.GraceTape==Cue && Cold.WharfSignal==Signal);
+            assert(Cold.Record(Cue ? 3:1,true));
+            assert(Cold.Friendship()==B.Friendship()+Cue);
+            assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort && !Cold.GraceTape);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
