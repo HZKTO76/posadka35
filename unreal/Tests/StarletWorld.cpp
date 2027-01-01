@@ -23,7 +23,9 @@
 #include "PosadkaStory.h"
 #include "PosadkaBackwaterSet.h"
 #include "PosadkaClashParts.h"
-#include "PosadkaClashPose.h"
+#include "PosadkaTermsStage.h"
+#include "PosadkaTermsProps.h"
+#include "PosadkaPlayout.h"
 #include "PosadkaDeskScene.h"
 #include "PosadkaPardonScene.h"
 #include "PosadkaLandingScene.h"
@@ -261,7 +263,10 @@ public:
 class UPosadkaHero: public USceneComponent
 {
 public:
-    bool Utug=false;
+    bool Utug=false,Captain=false;
+    void ForCaptain(){assert(Parent && !Registered);Captain=true;}
+    bool HasCaptain() const{return Captain && Registered && Alive;}
+    void SetWorldLocationAndRotation(FVector P,FRotator R){assert(Registered);Location=P;Rotation=R;}
     double Stamp=-1.;
     void ForRecording(bool Partner,int Index){assert(Parent && !Registered && Index==0);Utug=Partner;}
     bool HasRole(bool Partner) const{return Alive && Registered && Utug==Partner;}
@@ -276,6 +281,7 @@ struct AActor
     std::deque<UProceduralMeshComponent> Meshes;
     std::deque<UPointLightComponent> Lamps;
     std::deque<UPosadkaHero> Cast;
+    USceneComponent* GetRootComponent(){return &Home;}
     void SetRootComponent(USceneComponent* P){assert(P==&Home);}
     FVector GetActorLocation() const{return Home.Location;}
     FTransform GetActorTransform() const{return {Home.Rotation,Home.Location};}
@@ -433,6 +439,12 @@ struct APosadkaMode
     TArray<UProceduralMeshComponent*> StarletParts;
     TArray<UPointLightComponent*> StarletLights;
     bool bStarletPaused=false;
+    UPosadkaHero* TermsCaptain=nullptr;
+    TArray<UProceduralMeshComponent*> TermsProps;
+    PosadkaPlayout::Tail VoiceTail;
+    bool StartTermsWorld();
+    bool UpdateTermsWorld();
+    void ReleaseTerms();
     bool bClashStream=false;
     int StarletCut=-1;
     explicit APosadkaMode(bool OnFoot=true)
@@ -860,6 +872,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "AdvanceWorld.inl"
 #include "BackwaterWorld.inl"
 #include "ClashWorld.inl"
+#include "TermsWorld.inl"
 #include "DeskWorld.inl"
 #include "PardonWorld.inl"
 #include "LandingWorld.inl"
@@ -911,6 +924,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
     if (argc==2 && std::string_view(argv[1])=="--backwater") return BackwaterCases();
+    if (argc==2 && std::string_view(argv[1])=="--terms") return TermsCases();
     if (argc==2 && std::string_view(argv[1])=="--clash") return ClashCases();
     if (argc==2 && std::string_view(argv[1])=="--desk") return DeskCases();
     if (argc==2 && std::string_view(argv[1])=="--pardon") return PardonCases();

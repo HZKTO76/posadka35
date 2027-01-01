@@ -23,6 +23,12 @@ bool APosadkaMode::TickClash(float Dt)
         if (!V.Active()) return false;
         StopStarlet();return true;
     }
+    if (Motel.Terms.Active())
+    {
+        if ((Story.Lead==PosadkaStory::Hero::Utyug)!=V.WantsFriend()) {StopStarlet();return true;}
+        TickTerms(Dt);
+        return true;
+    }
     const bool E=Key(EKeys::E),Tab=Key(EKeys::Tab),R=Key(EKeys::R);
     const bool Back=Key(EKeys::BackSpace),Read=Key(EKeys::I);
     const bool Single=int(E)+int(Tab)+int(R)+int(Back)+int(Read)+int(Key(EKeys::One))+
@@ -70,7 +76,9 @@ bool APosadkaMode::TickClash(float Dt)
     if (Cue==4) BendSound(9);
     if (V.Game.Now==P::Done && V.T>=1.8)
     {
-        StopStarlet();Chapters.Open=true;
+        Motel.Terms.Begin(V,Book);
+        if (Motel.Terms.Active() && StartTermsWorld()) TermsSound();
+        else {StopStarlet();Chapters.Open=true;}
     }
     return true;
 }

@@ -2,7 +2,7 @@
 # Из unreal/ — bash Tests/ChapterTakes.sh Content/PosadkaStory/Voices Saved/ChapterTakes
 # Третий аргумент Docs/Handoff включает проверку полной поставки №49–63.
 # Четвёртый аргумент r02.mp3 включает замеры звука в chapter-mix.csv.
-# Прогон №47–91. Вне UE заменены устройство, очередь и файловая система.
+# Прогон №47–92. Вне UE заменены устройство, очередь и файловая система.
 # Читаем PCM из отдельной поставки, без копирования в Content или записи звука.
 set -euo pipefail
 voices=${1:?Content/PosadkaStory/Voices}
@@ -51,10 +51,10 @@ cat <<'CPP'
 #include "ChapterSync.h"
 #include "VoiceMix.h"
 CPP
-for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema Heir Score Meet Left Airlift Midnight Relay Cargo Apron Backwater Pier Silence Lot Spool Halt Reel Line Gift Wharf Price Grace Roof Rocco Rotor Landing Pardon Desk; do
+for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema Heir Score Meet Left Airlift Midnight Relay Cargo Apron Backwater Pier Silence Lot Spool Halt Reel Line Gift Wharf Price Grace Roof Rocco Rotor Landing Pardon Desk Terms; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void APosadkaMode::LotGain(/,/^}/p; /^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Line\|StopLine\|Reel\|StopReel\|Gift\|StopGift\|Wharf\|StopWharf\|Grace\|StopGrace\|Roof\|StopRoof\|Rocco\|StopRocco\|Desk\|StopDesk\|Pardon\|StopPardon\|Landing\|StopLanding\|Rotor\|StopRotor\|Price\|StopPrice\|Halt\|StopHalt\|Spool\|SpoolKnock\|StopSpool\|Lot\|LotCompare\|StopLot\|Silence\|StopSilence\|Pier\|StopPier\|Backwater\|StopBackwater\|Apron\|StopApron\|Cargo\|StopCargo\|Relay\|StopRelay\|Midnight\|StopMidnight\|Airlift\|StopAirlift\|Left\|StopLeft\|Meet\|StopMeet\|Score\|StopScore\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void APosadkaMode::LotGain(/,/^}/p; /^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Line\|StopLine\|Reel\|StopReel\|Gift\|StopGift\|Wharf\|StopWharf\|Grace\|StopGrace\|Roof\|StopRoof\|Rocco\|StopRocco\|Terms\|StopBend\|Desk\|StopDesk\|Pardon\|StopPardon\|Landing\|StopLanding\|Rotor\|StopRotor\|Price\|StopPrice\|Halt\|StopHalt\|Spool\|SpoolKnock\|StopSpool\|Lot\|LotCompare\|StopLot\|Silence\|StopSilence\|Pier\|StopPier\|Backwater\|StopBackwater\|Apron\|StopApron\|Cargo\|StopCargo\|Relay\|StopRelay\|Midnight\|StopMidnight\|Airlift\|StopAirlift\|Left\|StopLeft\|Meet\|StopMeet\|Score\|StopScore\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -970,8 +970,48 @@ int main(int argc,char** argv)
     assert(Requests.at("m91_place")==12 && Requests.at("m91_two")==12 && Requests.at("m91_anton")==12);
     assert(Requests.at("m91_stamp")==4 && Requests.at("m91_move")==40 && Requests.at("m91_page")==2);
 
+    Chapter=92;
+    {
+        namespace X=PosadkaTerms;
+        using TalkScene=X::Scene;
+        const int Before=M.MasterRequests;
+        auto& Q=M.Motel.Terms;
+        const auto Load=[](Pcm& Bed,const X::Line& Line,int Offset)
+        {
+            const Convoy::Line Slot{{},Line.Key,X::Dialogue::Name(Line.Actor),Line.Text,
+                Offset,Line.Limit,Line.Actor==1 ? 69:57,Line.Actor==2 ? 70:61};
+            return Reference(Bed,Slot);
+        };
+        for (int Variant=0;Variant<6;++Variant)
+        {
+            Q={};Q.Cut(TalkScene::Walk);
+            Q.FirstUtug=Variant==0;Q.Start.Game.Caught=Variant==1;
+            Q.Answered=Variant==1;Q.Start.Game.Starlet=Variant==3;
+            Q.Protocol=Variant==0;Q.Roma=Variant==1;Q.Ticket=Variant==2;
+            while (Q.Now!=TalkScene::End)
+            {
+                const auto Last=Q.Now;
+                const int Beat=Q.BeatIndex;
+                M.TermsSound();
+                const auto Ref=X::Dialogue::Render(Q,Load);
+                Verify(Ref,M.ClashRoad);
+                assert(M.VoiceTail.End==double(Ref.size())/96000.);
+                while (Last==Q.Now && Beat==Q.BeatIndex)
+                {
+                    const int Choice=!Q.Asked && Variant!=4 ? 3:1+(Variant==2 || Variant==5);
+                    Q.Advance(1./60.,Choice,true);
+                    assert(Q.Clock<50.);
+                }
+            }
+        }
+        M.StopBendSound();
+        assert(!M.ClashRoad.IsValid() && M.MasterRequests==Before);
+        for (int I=1;I<X::CountWords;++I)
+            assert(Expected.at(X::Lines[I].Key)==92 && Requests.at(X::Lines[I].Key)>0);
+    }
+
     std::cout<<"chapter,key,bytes,requests,reads,mixed_slots,status\n";
-    for (int I=47;I<=91;++I)
+    for (int I=47;I<=92;++I)
     {
         int Count=0;
         const auto Folder=Voices/std::to_string(I);
@@ -988,7 +1028,7 @@ int main(int argc,char** argv)
             std::cout<<I<<','<<Key<<','<<(Present ? fs::file_size(Path):0)<<','<<Requests[Key]<<','
                      <<Reads[Key]<<','<<Played[Key]<<','<<(!Present ? "missing":Played[Key] ? "mixed":"standby")<<'\n';
         }
-        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32,25,20,28,int(std::size(PosadkaMeet::Sheet)),int(std::size(PosadkaLeft::Sheet)),int(std::size(PosadkaAirlift::Sheet)),int(std::size(PosadkaMidnight::Sheet)),int(std::size(PosadkaRelay::Sheet)),int(std::size(PosadkaCargo::Sheet)),int(std::size(PosadkaApron::Sheet)),int(std::size(PosadkaBackwater::Sheet)),int(std::size(PosadkaPier::Sheet)),int(std::size(PosadkaSilence::Sheet)),int(std::size(PosadkaLot::Sheet)),int(std::size(PosadkaSpool::Sheet)),int(std::size(PosadkaHalt::Sheet)),int(std::size(PosadkaReel::Sheet)),int(std::size(PosadkaLine::Sheet)),int(std::size(PosadkaGift::Sheet)),int(std::size(PosadkaWharf::Sheet)),int(std::size(PosadkaPrice::Sheet)),int(std::size(PosadkaGrace::Sheet)),int(std::size(PosadkaRoof::Sheet)),int(std::size(PosadkaRocco::Sheet)),int(std::size(PosadkaRotor::Sheet)),int(std::size(PosadkaLanding::Sheet)),int(std::size(PosadkaPardon::Sheet)),int(std::size(PosadkaDesk::Sheet))};
+        constexpr int Counts[]={17,29,24,33,25,25,13,28,16,18,22,14,28,33,9,35,32,25,20,28,int(std::size(PosadkaMeet::Sheet)),int(std::size(PosadkaLeft::Sheet)),int(std::size(PosadkaAirlift::Sheet)),int(std::size(PosadkaMidnight::Sheet)),int(std::size(PosadkaRelay::Sheet)),int(std::size(PosadkaCargo::Sheet)),int(std::size(PosadkaApron::Sheet)),int(std::size(PosadkaBackwater::Sheet)),int(std::size(PosadkaPier::Sheet)),int(std::size(PosadkaSilence::Sheet)),int(std::size(PosadkaLot::Sheet)),int(std::size(PosadkaSpool::Sheet)),int(std::size(PosadkaHalt::Sheet)),int(std::size(PosadkaReel::Sheet)),int(std::size(PosadkaLine::Sheet)),int(std::size(PosadkaGift::Sheet)),int(std::size(PosadkaWharf::Sheet)),int(std::size(PosadkaPrice::Sheet)),int(std::size(PosadkaGrace::Sheet)),int(std::size(PosadkaRoof::Sheet)),int(std::size(PosadkaRocco::Sheet)),int(std::size(PosadkaRotor::Sheet)),int(std::size(PosadkaLanding::Sheet)),int(std::size(PosadkaPardon::Sheet)),int(std::size(PosadkaDesk::Sheet)),PosadkaTerms::CountWords-1};
         assert(Count==Counts[I-47]);
     }
 }

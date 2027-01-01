@@ -6,7 +6,8 @@
 #include "PosadkaPassAudio.h"
 #include "PosadkaHero.h"
 #include "PosadkaClashParts.h"
-#include "PosadkaClashPose.h"
+#include "PosadkaTermsStage.h"
+#include "PosadkaTermsProps.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -40,6 +41,10 @@ bool APosadkaMode::StartClashWorld()
         if (!IsValid(Part)) return false;
         StarletParts.Add(Part);
     }
+    auto* Rail=PosadkaStory::MakeProp(Root,PosadkaTerms::Props::Rail(),nullptr);
+    if (!IsValid(Rail)) return false;
+    Rail->SetVisibility(true);
+    TermsProps.Add(Rail);
     auto* Glass=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Posadka/Materials/MI_2.MI_2"));
     if (!Glass) return false;
     StarletParts[C::Pane]->SetMaterial(0,Glass);
@@ -82,6 +87,13 @@ bool APosadkaMode::StartClashWorld()
     };
     StarletPatient=Lead(false);
     StarletFriend=Lead(true);
+    // Считываем риг один раз до запуска камеры и звука тарана.
+    // Витя ждёт склейки скрытым, перегрузки при повторе нет.
+    TermsCaptain=NewObject<UPosadkaHero>(StarletRoom);
+    TermsCaptain->SetupAttachment(Root);
+    TermsCaptain->ForCaptain();
+    TermsCaptain->RegisterComponent();
+    TermsCaptain->SetVisibility(false,true);
     StarletEye=GetWorld()->SpawnActor<ACameraActor>();
     if (!IsValid(StarletEye)) return false;
     auto* Lens=StarletEye->GetCameraComponent();
@@ -102,8 +114,9 @@ bool APosadkaMode::UpdateClashWorld()
 {
     namespace C=PosadkaClash;
     const auto& V=Motel.Clash;
-    const auto Lights=C::Lights(V);
+    const auto Lights=Motel.Terms.Active() ? PosadkaTerms::Lights(Motel.Terms):C::Lights(V);
     if (!V.Active() || !Motel.Active() || Motel.Number!=92 || Walker || !IsValid(Driver) || !IsValid(Car) || !IsValid(StarletRoom) ||
+        TermsProps.Num()<1 || !IsValid(TermsProps[0]) || !TermsProps[0]->IsRegistered() ||
         !IsValid(StarletEye) || !StarletReturn.IsValid() || StarletCar.Get()!=Car ||
         Driver->GetPawn()!=StarletReturn.Get() || (StarletCut>=0 && Driver->GetViewTarget()!=StarletEye) ||
         !IsValid(StarletPatient) || !StarletPatient->HasRole(false) ||
@@ -133,9 +146,18 @@ bool APosadkaMode::UpdateClashWorld()
         if (!IsValid(Light)) return false;
         const auto& L=Lights[I];
         Light->SetRelativeLocation(FVector(L.P.X,L.P.Y,L.P.Z));
+        if (Motel.Terms.Active())
+        {
+            Light->SetLightColor(FLinearColor(L.R,L.G,L.B));
+            Light->SetAttenuationRadius(L.Range);
+        }
         Light->SetIntensity(L.Power);
     }
-    for (bool Friend:{false,true})
+    if (Motel.Terms.Active())
+    {
+        if (!UpdateTermsWorld()) return false;
+    }
+    else for (bool Friend:{false,true})
     {
         auto* Actor=Friend ? StarletFriend:StarletPatient;
         const auto P=C::Where(V,Friend);
@@ -143,7 +165,7 @@ bool APosadkaMode::UpdateClashWorld()
         if (StarletCut<0) Actor->SetVisibility(true,true);
         Actor->StarletTake(Motel);
     }
-    const auto Frame=C::Camera(V);
+    const auto Frame=Motel.Terms.Active() ? PosadkaTerms::Camera(Motel.Terms):C::Camera(V);
     const auto Point=[this](C::Coord P)
     {
         return StarletRoom->GetActorTransform().TransformPosition(FVector(P.X,P.Y,P.Z));
@@ -164,6 +186,7 @@ bool APosadkaMode::UpdateClashWorld()
 
 void APosadkaMode::ReleaseClash(bool bResume)
 {
+    ReleaseTerms();
     StopBendSound();
     // Камера могла быть уничтожена при смене вида. Опору нужно вернуть
     // даже после сборки мусора, обнулившей ссылку на неё.
