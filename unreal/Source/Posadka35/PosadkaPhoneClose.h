@@ -28,13 +28,22 @@ inline Frame ShowPrint(bool Utug,float Time)
     const float T=Time-Delay;
     const float Middle=.0405f*Ease(.08f,.63f,T)*Ease(1.78f,1.16f,T);
     const float Ring=.0495f*Ease(.16f,.74f,T)*Ease(1.65f,1.08f,T);
-    return {11.f,39.5f,106.5f+.12f*Pulse,0.f,-17.f,0.f,-4.5f+Pulse*.5f,-8.5f,0.f,true,Middle,Ring};
+    Frame F{11.f,39.5f,106.5f+.12f*Pulse,0.f,-17.f,0.f,-4.5f+Pulse*.5f,-8.5f,0.f,true,Middle,Ring};
+    F.Utug=Utug;
+    return F;
+}
+
+inline constexpr double InsertEnd=1.9;
+inline bool PresentPhoto(const PosadkaStory::Campaign& C)
+{
+    return C.Place==PosadkaStory::Stop::Square && C.Mode==PosadkaStory::Phase::Scene &&
+           C.Caught && C.Lead==C.StationDriver;
 }
 
 inline bool PhoneInsert(const PosadkaStory::Campaign& C)
 {
-    return C.Place==PosadkaStory::Stop::Square && C.Mode==PosadkaStory::Phase::Scene &&
-           C.Caught && C.Lead==C.StationDriver && C.Time<1.9;
+    // Та же граница для камеры, речи и позы при накоплении 1/60 и 1/120.
+    return PresentPhoto(C) && C.Time<InsertEnd-1.e-9;
 }
 
 inline void Focus(const Frame& F,PosadkaDuoPose::Layer& Layer)
@@ -96,15 +105,30 @@ inline void Fingers(const Mount& M,const PosadkaRig::Vertex& V,Vec& P,
     const float Pad=Ease(8.6f,7.4f,std::abs(VY))*Ease(4.9f,3.65f,std::abs(VZ));
     const float Bent=X-(Left ? W*(1.4f*Ring+Index*.5f):.19f*W);
     const float VX=Bent+std::max(0.f,.485f-Bent)*Pad;
-    P=M.Point(VX,VY,VZ).UE(100);
-    if (Left || Reach<=12.f || (M.Middle==0.f && M.Ring==0.f)) return;
-
-    // Две подушечки правой руки. Отделяем их до скиннинга, чтобы пальцы
-    // не переключались во время дыхания. Ось вдоль кромки корпуса.
-    const float D=73.f-100.f*V.P.Y;
-    const float Z0=100.f*V.P.Z;
-    if (Z0>2.45f+.12f*D || Z0<=-2.425f-.27f*D) return;
-    const float Angle=(Z0>.25f-.16f*D ? M.Middle:M.Ring)*Ease(12.f,15.f,Reach);
+    const auto Shaped=M.Point(VX,VY,VZ).UE(100);
+    float Angle=0.f,ArmX=VX-.5f,ArmY=VY-7.9f;
+    if (M.Hold<1.f)
+    {
+        P=P+(Shaped+P*(-1.f))*M.Hold;
+        if (!Left) return;
+        // Указательный при смене хвата приподнимается над объективом.
+        // Средний и большой продолжают придерживать корпус.
+        const float Lift=4.f*M.Hold*(1.f-M.Hold);
+        Angle=.36f*Lift*Ease(10.f,14.f,Reach)*Ease(1.1f,2.2f,Across);
+        ArmX=X+(VX-X)*M.Hold-.5f;
+        ArmY=Y+(VY-Y)*M.Hold+10.6f;
+    }
+    else
+    {
+        P=Shaped;
+        if (Left || Reach<=12.f || (M.Middle==0.f && M.Ring==0.f)) return;
+        // Две подушечки правой руки. Отделяем их до скиннинга, чтобы пальцы
+        // не переключались во время дыхания. Ось вдоль кромки корпуса.
+        const float D=73.f-100.f*V.P.Y;
+        const float Z0=100.f*V.P.Z;
+        if (Z0>2.45f+.12f*D || Z0<=-2.425f-.27f*D) return;
+        Angle=(Z0>.25f-.16f*D ? M.Middle:M.Ring)*Ease(12.f,15.f,Reach);
+    }
     if (Angle<=0.f) return;
     const float S=std::sin(Angle),C=std::cos(Angle)-1.f;
     const Vec F=M.Forward.UE(),R=M.Right.UE();
@@ -112,7 +136,7 @@ inline void Fingers(const Mount& M,const PosadkaRig::Vertex& V,Vec& P,
     {
         return F*(C*A+S*B)+R*(C*B-S*A);
     };
-    P=P+OffsetBy(VX-.5f,VY-7.9f);
+    P=P+OffsetBy(ArmX,ArmY);
     if (Normal) *Normal=*Normal+OffsetBy(Normal->Dot(F),Normal->Dot(R));
     if (Tangent) *Tangent=*Tangent+OffsetBy(Tangent->Dot(F),Tangent->Dot(R));
 }

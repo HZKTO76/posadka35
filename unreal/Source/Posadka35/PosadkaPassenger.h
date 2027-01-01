@@ -18,6 +18,11 @@ struct Frame
     float Glance=0;
     bool Close=false;
     float Middle=0.f,Ring=0.f; // Углы дожима пальцев, рад.
+    // Остаточный вес показа снимка и выражения лица после склейки.
+    float Offer=0.f,Intent=0.f,EyeLead=0.f,Shut=0.f;
+    bool Utug=false;
+    float Hold() const {return Close ? 1.f:Offer;}
+    float Frown() const {return Close ? 1.f:Intent;}
     bool operator==(const Frame&) const=default;
 };
 
@@ -31,20 +36,23 @@ inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,
     const float Yaw=std::clamp(YawDeg,-18.f,18.f);
     const float Pitch=std::clamp(PitchDeg,-6.f,8.f);
     const float Look=Turn*Turn*(3.f-2.f*Turn)*Rest;
-    return {12.f-4.f*A+1.5f*Lift,
+    Frame F{12.f-4.f*A+1.5f*Lift,
             36.f+Side*Rest+Yaw*.27f*A,
             103.f+10.f*A+Breath*.25f*Rest,
             -9.f*Rest+Pitch*A,Yaw*A+Side*Rest,0.f,
             (-13.f+Breath*.55f)*Rest+A*(-4.f+Pitch*.26f)+Look*(12.f+Breath*.8f),
             Yaw*.49f*A+Side*Rest-Look*(Utug ? 35.f:32.f),Look};
+    F.Utug=Utug;
+    return F;
 }
 
 // Базис в осях P35H. У телефона +X направлена от экрана к объективам.
 struct Mount
 {
     Vec Forward,Right,Up,Centre;
-    float Middle,Ring;
-    explicit Mount(const Frame& F):Middle(F.Middle),Ring(F.Ring)
+    float Middle,Ring,Hold;
+    bool Utug;
+    explicit Mount(const Frame& F):Middle(F.Middle),Ring(F.Ring),Hold(F.Hold()),Utug(F.Utug)
     {
         const float C=std::cos(F.Yaw*Rad),S=std::sin(F.Yaw*Rad);
         const float H=std::cos(F.Pitch*Rad),V=std::sin(F.Pitch*Rad);
@@ -61,16 +69,28 @@ struct Mount
 
 // Корпус удерживается между подушечками пальцев с тыльной стороны
 // и большими пальцами у экрана. Указательный не закрывает объектив.
-inline void Grip(const Mount& M,float* Bones,float Side,bool Close=false)
+inline void Grip(const Mount& M,float* Bones,float Side)
 {
     const bool Left=Side>0;
     const int Arm=Left ? 5:9;
     const auto Chest=Get(Bones,2);
     const Vec Shoulder{Side*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
-    const Vec Goal=Close ? M.Point(-10.495f,Left ? -15.25f:13.15f,Left ? -5.7f:-3.6f) : M.Point(-10.495f,-12.192f*Side,Left ? -7.49f:-7.10f);
+    // Сначала задаём положение запястья на телефоне. Обе кости руки
+    // сохраняют свою длину, даже когда пальцы меняют место опоры.
+    const float SideY=-12.192f*Side;
+    const float Down=Left ? -7.49f:-7.10f;
+    // Пальцы левой руки сначала уходят ниже модуля камеры. Только
+    // после этого кисть сдвигается от угла к центру телефона.
+    const float Release=1.f-M.Hold;
+    const float Slide=Left ? 1.f-Release*Release*Release*Release:M.Hold;
+    const Vec Goal=M.Point(-10.495f,SideY+Slide*((Left ? -15.25f:13.15f)-SideY),
+                            Down+M.Hold*((Left ? -5.7f:-3.6f)-Down));
     const Vec Delta=Goal+Chest.Point(Shoulder)*(-1);
     const float D=std::sqrt(Delta.Size2());
-    const Vec Axis=Delta.Unit(),Pole{.55f*Side,-1.f,.18f};
+    // У Царёва рукав шире. Локоть должен обходить куртку, а у Утюга
+    // можно держать его ближе к телу и меньше перегибать запястье.
+    const Vec Axis=Delta.Unit();
+    const Vec Pole=M.Utug ? Vec{.18f*Side,-1.f,-.45f}:(Left ? Vec{.70f,-1.f,.18f}:Vec{-.60f,-1.f,.35f});
     const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
     const Vec Upper=Axis*Along+Bend*std::sqrt(std::max(0.f,.29f*.29f-Along*Along));
@@ -102,8 +122,8 @@ inline void Grip(const Mount& M,float* Bones,float Side,bool Close=false)
 inline void Pose(const Frame& F,float* Bones)
 {
     const Mount M(F);
-    Grip(M,Bones,1.f,F.Close);
-    Grip(M,Bones,-1.f,F.Close);
+    Grip(M,Bones,1.f);
+    Grip(M,Bones,-1.f);
     for (int I:{3,4})
     {
         const float W=I==3 ? .47f:1.f;

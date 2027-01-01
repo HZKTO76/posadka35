@@ -1,6 +1,6 @@
 // Царёв и Утюг меняются местами только после успешной передачи ключей.
 // Обе фигуры и телефон двигаются вместе с подрессоренным кузовом.
-#include "PosadkaPhoneClose.h"
+#include "PosadkaStationPose.h"
 #include "PosadkaDelivery.h"
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
@@ -49,9 +49,9 @@ void APosadkaMode::TickPassenger(float Dt)
         }
     }
     const bool bFresh=!PhoneTake.Active || PhoneTake.Actor!=Story.Partner();
-    const bool bInsert=PosadkaPassenger::PhoneInsert(Story);
+    const bool bInsert=PosadkaPassenger::Showing(Story);
     const bool bReact=Story.Mode==PosadkaStory::Phase::Travel && !bInsert && Car->RoadFace.Active();
-    // 1,9 с крупного плана следуют за временем сцены без ограничения покоя 24 Гц.
+    // Вставка и возврат к диалогу идут без ограничения покоя 24 Гц.
     if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && !bInsert && !bPhoneInsert &&
         !(bReact && Car->RoadFace.Reflex())) return;
     bPhoneInsert=bInsert;
@@ -69,8 +69,7 @@ void APosadkaMode::TickPassenger(float Dt)
     }
     if (!IsValid(HandsetMesh) || !IsValid(Passenger)) return;
     if (!bFresh && !Passenger->IsVisible()) return;
-    const auto Grip=bInsert ? PosadkaPassenger::ShowPrint(bUtug,float(Story.Time)) :
-        PosadkaPassenger::At(bUtug,PhoneTake.Raise(),PhoneTake.Yaw,PhoneTake.Pitch,PhoneTake.Seconds,PhoneTake.Turn);
+    const auto Grip=PosadkaPassenger::Compose(Story,PhoneTake);
     auto Reaction=Story.Mode==PosadkaStory::Phase::Travel ?
         PosadkaFace::Passing(Story,Story.Partner(),Talk) :
         PosadkaFace::Story(Story,Story.Partner(),
