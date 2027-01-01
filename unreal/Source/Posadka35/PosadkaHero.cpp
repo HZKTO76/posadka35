@@ -157,7 +157,7 @@ struct FPosadkaHeroPose
     bool bFirst=false;
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
-    bool bActing=false,bRecording=false,bEncore=false;
+    bool bActing=false,bRecording=false,bEncore=false,bSolo=false;
     float KeyHold=0.f,Latch=-1.f;
     bool bFreed=false;
     PosadkaRig::Streams Dynamic[4],Brows,Teeth;
@@ -551,11 +551,12 @@ void UPosadkaHero::WardTake(const PosadkaWard::Rescue& Shot)
     UpdatePose(0,2.f,false,nullptr,nullptr,&Shot);
 }
 
-void UPosadkaHero::RecordTake(float Seconds,float Hold)
+void UPosadkaHero::RecordTake(float Seconds,float Hold,bool bSolo)
 {
     if (!Ready() || Pose->bSeated) return;
     Pose->bRecording=true;
     Pose->KeyHold=Hold;
+    Pose->bSolo=Pose->bEncore && bSolo;
     Pose->Seconds=Seconds;
     UpdatePose(0,2.f,false);
 }
@@ -596,7 +597,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         Guide ? PosadkaSpotter::Face(*Guide,bPartner):
         S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
         S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
-        S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold):S.Line;
+        S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold,S.bSolo):S.Line;
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
     const float Blink=Clinic ? PosadkaBill::Pose(*Clinic,S.Data->Clips,Avatar,Matrices)
@@ -618,7 +619,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         : S.Cafe.Open
         ? PosadkaCafe::Pose(S.Cafe,S.Data->Clips,Avatar,Matrices)
         : S.bEncore
-        ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices)
+        ? PosadkaEncore::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.bSolo)
         : S.bRecording
         ? PosadkaFirst::Pose(bPartner,S.Seconds,S.Data->Clips,Avatar,Matrices,S.KeyHold)
         : Layer.Closed;

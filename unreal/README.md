@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[«На спор» и встреча у ворот](Docs/Handoff/ActingBeats.md) · [«На спор» с голосами, 16 с, 483 КБ](Docs/Handoff/ActingBeats/OnTheBet.mp4) · [Утюг до и после](Docs/Handoff/ActingBeats/Compare.jpg) · [Две реакции](Docs/Handoff/ActingBeats/Choice.jpg) · [Кулаки в №8](Docs/Handoff/ActingBeats/Gate.jpg). Blender 4.3 Cycles вне UE.
+
 [Бег зигзагом и смена опоры](Docs/Handoff/StrideContact.md) · [Царёв до и после, Blender вне UE, 51 КиБ](Docs/Handoff/StrideContact/Weave.jpg)
 
 [Встреча у бордюра и развороты](Docs/Handoff/TurnBrake.md) · [Опора в сценке, C++ вне UE, 81 КиБ](Docs/Handoff/TurnBrake/Moment.jpg) · [Шаг Царёва до и после, Blender вне UE, 4 с, 191 КиБ](Docs/Handoff/TurnBrake/Switch.mp4)

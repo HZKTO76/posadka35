@@ -69,7 +69,9 @@ inline void Fist(float* Bones,float Weight,Vec WristTarget,float Angle,float Cle
     const auto Chest=Get(Bones,2);
     constexpr Vec Shoulder{-.1803f,1.383f,-.005f},Elbow{-.1803f,1.093f,-.005f},Wrist{-.1803f,.838f,-.005f};
     const Vec D=WristTarget+Chest.Point(Shoulder)*(-1);
-    const Vec Axis=D.Unit(),Pole{-.72f-.26f*Bump,-1.f+.31f*Bump,-.16f};
+    // При сближении кулаков подводим локоть под пясть. Оставляем
+    // расстояние до куртки, цель контакта и разворот костяшек прежние.
+    const Vec Axis=D.Unit(),Pole{-.72f+.55f*Bump,-1.f+.10f*Bump,-.16f};
     const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float L=std::clamp(std::sqrt(D.Size2()),.0351f,.5449f);
     const float Along=(L*L+.29f*.29f-.255f*.255f)/(2*L);

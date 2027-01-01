@@ -156,6 +156,11 @@ struct Shape
     // Радиусы сняты с контуров футболки «Бирюза» в P35W, слот 1.
     static P Surface(double A,double T,double Wrinkle)
     {
+        // Боковые проймы под рукава. Ворот остаётся на шее, а на крутом
+        // участке кромки уменьшается глубина сборки, чтобы ворс не выворачивался.
+        const double Lift=Wrinkle>0 ? Ease((std::abs(std::sin(A))-.41)/.34):0.;
+        Wrinkle*=1.-.98*Lift;
+        T+=.716*Lift*(1.-T);
         struct Size {double Z,X,Y,C;};
         constexpr Size Profile[]={{108,16.66,28.1,3.1},{116.,16.2,27.6,2.65},
             {125.,15.97,27.95,2.},{133.,16.12,28.8,1.75},{138,15.5,28.4,1.52},
@@ -201,7 +206,7 @@ struct Shape
             {
                 const double Q=S*std::sin(A),Flare=.66+.34*std::cos(Tau*14.*T);
                 const double U=.206+.582*T;
-                const double Angle=S*(.84+.09*std::sin(T*4)+.16*Q);
+                const double Angle=S*(.43+.05*std::sin(T*4)+.12*Q);
                 const auto P0=Surface(Angle,U,0.);
 
                 const double Depth=.97+.32*std::cos(A)+Q*Q*1.02*Flare;

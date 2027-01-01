@@ -94,6 +94,7 @@ public:
     Section Parts[6];
     int Count=0;
     FVector Forward{};
+    void SetVisibility(bool Show){assert(Show);}
     bool IsRegistered()const{return true;}
     int GetNumSections()const{return Count;}
     void SetRelativeLocationAndRotation(FVector,FRotationMatrix R){Forward=R.X;}
@@ -119,7 +120,17 @@ public:
 #include "Streams.inl"
 namespace PosadkaStory
 {
-void UploadProp(UProceduralMeshComponent*,int,const Handset::Mesh&,bool){std::abort();}
+// У аксессуаров моделируем только наличие компонентов и обновление секции.
+UProceduralMeshComponent* MakeProp(void*,const Handset::Mesh& Item,const Handset::Mesh* Trim)
+{
+    static UProceduralMeshComponent Objects[2];
+    assert(!Item.Vertices.empty() && (!Trim || !Trim->Vertices.empty()));
+    return &Objects[Trim!=nullptr];
+}
+void UploadProp(UProceduralMeshComponent* Object,int Part,const Handset::Mesh& Trim,bool Create)
+{
+    assert(Object && Part==1 && !Create && !Trim.Vertices.empty());
+}
 }
 std::vector<uint8_t> Read(const char* Name);
 struct FHeroData
@@ -147,6 +158,7 @@ struct UPosadkaHero
 {
     UProceduralMeshComponent Main,Top,*Skin=&Main,*Head=&Top,*EncoreCape=nullptr;
     UProceduralMeshComponent *CaptainHat=nullptr,*CaptainJacket=nullptr;
+    UProceduralMeshComponent* EncoreBand=nullptr;
     bool bPartner=false,bPassenger=false,bCaptain=false;
     bool HasCaptain()const;
     FTransform Transform;
@@ -169,6 +181,12 @@ struct UPosadkaHero
     bool RebuildAvatar(bool);
     bool Photograph(bool,const PosadkaPassenger::Frame&,float,const PosadkaFace::Cue* =nullptr);
     void ForRecording(bool,int32);
+    bool ForEncore();
+#ifdef P35_BEFORE_MOMENT
+    void RecordTake(float,float);
+#else
+    void RecordTake(float,float,bool);
+#endif
     void RowTake(const PosadkaRow::Take&);
     void SpotterTake(const PosadkaSpotter::Cue&);
     void GateTake(const PosadkaGate::Take&);
@@ -302,6 +320,82 @@ void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
     }
 }
 
+#ifndef P35_BEFORE_MOMENT
+// «На спор». Меняем версию одной реплики на той же секунде, затем
+// перематываем. Сравниваем буферы самого компонента, включая сменную одежду.
+void EncoreActor(const TSharedPtr<FHeroData>& Data,bool U,int Slot)
+{
+    using namespace PosadkaRig;
+    UPosadkaHero Actor;
+    Actor.ForRecording(U,Slot);
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(U) && S.Outfit==Slot);
+    Actor.RecordTake(.5f,0.f,true);
+    assert(S.bRecording && !S.bSolo && !S.bEncore);
+    assert(Actor.ForEncore() && S.bEncore);
+    assert(bool(Actor.EncoreBand)==U && bool(Actor.EncoreCape)==U);
+    const auto& Part=S.Garment ? *S.Garment:S.Avatar->Parts[Body];
+    int Count=0;
+    using Snapshot=std::array<TArray<FVector>,5>;
+    const auto Play=[&](float T,bool Solo)
+    {
+        Actor.RecordTake(T,0.f,Solo);
+        ++Count;
+        assert(Actor.HasRole(U) && S.bSolo==Solo && S.Seconds==T);
+        assert(S.Previous==PosadkaFace::Recording(U,true,T,0.f,Solo));
+        float B[27*12]{};
+        const float Blink=PosadkaEncore::Pose(U,T,Data->Clips,*S.Avatar,B,Solo);
+        assert(S.Closed==S.Previous.Lids(Blink));
+        const auto& Main=Actor.Main.Parts;
+        const auto& Top=Actor.Top.Parts;
+        const auto Match=[&](const Section& Mesh,const auto& Points)
+        {
+            assert(Mesh.Rest.size()==Points.size() && !Points.empty());
+            Skin(Mesh,B,0,[&](size_t I,Vec P,Vec,Vec)
+            {
+                const FVector Expected{P.X,P.Y,P.Z};
+                assert(Points[I]==Expected);
+            });
+        };
+        Match(Part,Main[Body].P);
+        Match(S.Avatar->Parts[Eyes],Top[Eyes-Lashes].P);
+        return Snapshot{Main[Body].P,Main[Face].P,Top[Eyes-Lashes].P,
+                        Top[S.Layers-Lashes].P,Top[Teeth-Lashes].P};
+    };
+    std::array<double,5> Peak{};
+    for (int Hz:{30,60,120})
+    {
+        for (double Time:{4.56,5.75,13.95,14.0,14.41,14.59,15.07,15.22,15.55,15.87,16.0})
+        {
+            const float T=float(std::round(Time*Hz)/Hz);
+            const auto Both=Play(T,false),Solo=Play(T,true);
+            assert(Play(T,false)==Both);
+            if (T<=14.f || T==16.f) assert(Both==Solo);
+            if (T>15.f && T<15.5f)
+            {
+                for (int I:{0,1,2,3}) assert(Both[I]!=Solo[I]);
+                if (U) assert(Both[4]==Solo[4] && S.Previous.Jaw==0);
+            }
+            for (int I=0;I<5;++I)
+            {
+                assert(Both[I].size()==Solo[I].size());
+                for (size_t K=0;K<Both[I].size();++K)
+                {
+                    const auto D=Both[I][K]-Solo[I][K];
+                    Peak[I]=std::max(Peak[I],D.X*D.X+D.Y*D.Y+D.Z*D.Z);
+                }
+            }
+        }
+    }
+    assert((Peak[4]>0)==!U);
+    std::fprintf(stderr,"encore,%d,%d,%d,%zu,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        U,Slot,Count,Part.Rest.size(),10*std::sqrt(Peak[0]),10*std::sqrt(Peak[1]),
+        10*std::sqrt(Peak[2]),10*std::sqrt(Peak[3]),10*std::sqrt(Peak[4]));
+}
+#endif
+
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
 void GateActor(const TSharedPtr<FHeroData>&,bool);
@@ -328,6 +422,10 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
     Dialogue(Data);
     BusStopActor(Data);
+#ifndef P35_BEFORE_MOMENT
+    for (bool U:{false,true}) for (int Slot=0;Slot<(FHeroData::Wardrobe ? PosadkaWardrobe::Count:1);++Slot)
+        EncoreActor(Data,U,Slot);
+#endif
     for (bool U:{false,true}) BridgeActor(Data,U);
     for (bool U:{false,true}) GateActor(Data,U);
     for (bool U:{false,true}) SpotterActor(Data,U);

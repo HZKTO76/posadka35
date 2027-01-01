@@ -95,8 +95,9 @@ bool APosadkaMode::UpdateRecording()
         (FirstCut>=0 && Driver->GetViewTarget()!=FirstEye)) return false;
     const double T=bEncore ? Remix.Time:Debut.Time;
     const float Hold=bEncore ? 0.f:Debut.KeyHold();
-    FirstAuthor->RecordTake(float(T),Hold);
-    FirstFriend->RecordTake(float(T),Hold);
+    const bool bSolo=bEncore && Remix.Mix==PosadkaStory::Job::Broken;
+    FirstAuthor->RecordTake(float(T),Hold,bSolo);
+    FirstFriend->RecordTake(float(T),Hold,bSolo);
     if (!Remix.Open())
     {
         // Keep one rigid component in the room. The two grips share its frame

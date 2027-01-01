@@ -78,7 +78,8 @@ struct UPosadkaHero:USceneComponent
         assert(Visible && Registered && Utug!=Shot.Author());
         Clock=float(Shot.T);
     }
-    void RecordTake(float T,float Hold) {assert(Visible && Registered); Clock=T; KeyHold=Hold;}
+    bool Solo=false;
+    void RecordTake(float T,float Hold,bool Broken) {assert(Visible && Registered); Clock=T; KeyHold=Hold; Solo=Broken;}
 };
 class UProceduralMeshComponent:public USceneComponent
 {
@@ -324,6 +325,7 @@ static void Frame(const APosadkaMode& S)
     {
         const auto& H=S.Room.Cast[U];
         const auto P=PosadkaFirst::Stage(U);
+        assert(H.Solo==(Encore && S.Remix.Mix==PosadkaStory::Job::Broken));
         assert(H.Root==&S.Room.Root && H.Clock==float(T) && H.KeyHold==(Encore ? 0.f:S.Debut.KeyHold()) && H.Encore==Encore && H.Utug==U && H.Slot==(U ? 1:2));
         assert(H.Yaw==P.Yaw && (H.At-Here-FVector(P.X,P.Y,P.Z)).Size()<1e-6);
     }
