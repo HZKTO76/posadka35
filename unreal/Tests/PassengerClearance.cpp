@@ -125,7 +125,7 @@ struct Surface
     }
 };
 
-Surface Cabin(const fs::path& Folder)
+[[maybe_unused]] Surface Cabin(const fs::path& Folder)
 {
     Surface Panels;
     for (int I=0;I<15;++I)
@@ -166,7 +166,7 @@ int Joint(const PosadkaRig::Vertex& V)
     return V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
 }
 
-void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
+[[maybe_unused]] void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
              const Surface& Device,bool Utug,const PosadkaPassenger::Frame& F,float Time,float Raise)
 {
     float M[27*12]{};
@@ -249,10 +249,12 @@ void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,cons
 }
 }
 
+#ifndef POSADKA_CONTACT_LIBRARY
 int main(int argc,char** argv)
 try
 {
-    const bool Close=argc==5 && std::string(argv[4])=="--close";
+    const bool Insert=argc==5 && std::string(argv[4])=="--insert";
+    const bool Close=Insert || (argc==5 && std::string(argv[4])=="--close");
     if (!Close && argc!=4) return 2;
     const auto Panels=Cabin(argv[3]),Device=Handset();
     const auto Clips=Read(fs::path(argv[1])/"runtime/hero.gait");
@@ -269,9 +271,10 @@ try
         if (Close)
         {
             // Полный цикл дыхания каждого актёра и кадр из PassengerFrame (0.85 с).
-            for (int Step=0;Step<=70;++Step)
+            // В режиме --insert каждый отсчёт плана до склейки, 120 Гц.
+            for (int Step=0;Step<(Insert ? 228:71);++Step)
             {
-                const float Time=Step/20.f;
+                const float Time=Step/(Insert ? 120.f:20.f);
                 const auto F=PosadkaPassenger::ShowPrint(Utug,Time);
                 Check(F.Close,"missing phone insert");
                 Measure(Hero,Gait,Panels,Device,Utug,F,Time,0);
@@ -293,3 +296,4 @@ catch (const std::exception& E)
     std::fprintf(stderr,"PassengerClearance: %s\n",E.what());
     return 1;
 }
+#endif
