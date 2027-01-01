@@ -67,16 +67,16 @@ Mesh KeyMesh(PosadkaFirst::KeyFrame Frame)
 }
 
 void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Rig,bool Friend,float Time,float Hold,bool Encore,
-                const PosadkaCafe::Take* Cafe=nullptr)
+                const PosadkaCafe::Take* Cafe=nullptr,bool Solo=false)
 {
     float Bones[27*12]{};
-    const auto Cue=Cafe ? PosadkaCafe::Face(*Cafe):PosadkaFace::Recording(Friend,Encore,Time,Hold);
+    const auto Cue=Cafe ? PosadkaCafe::Face(*Cafe):PosadkaFace::Recording(Friend,Encore,Time,Hold,Solo);
     Section Expression=Rig.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Friend);
     Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
     const float Blink=Cafe ? PosadkaCafe::Pose(*Cafe,Gait,Rig,Bones):
-        Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
+        Encore ? PosadkaEncore::Pose(Friend,Time,Gait,Rig,Bones,Solo):PosadkaFirst::Pose(Friend,Time,Gait,Rig,Bones,Hold);
     const auto Root=Cafe ? PosadkaCafe::Actor:PosadkaFirst::Stage(Friend);
     const float Angle=Root.Yaw*.01745329252f,C=std::cos(Angle),S=std::sin(Angle);
     const Vec Offset{Root.X,Root.Y,Root.Z};
@@ -209,7 +209,8 @@ int main(int argc,char** argv)
         }
         return Shots.flush() && Lamps.flush() && Words.flush() ? 0:5;
     }
-    const bool Encore=std::string(argv[5])=="--encore";
+    const bool Solo=std::string(argv[5])=="--encore-solo";
+    const bool Encore=Solo || std::string(argv[5])=="--encore";
     const bool Late=std::string(argv[5])=="--late";
     using Take=PosadkaStory::FirstTake;
     const bool Held=std::string(argv[5])=="--hold";
@@ -228,8 +229,8 @@ int main(int argc,char** argv)
         const auto F=Encore ? PosadkaEncore::Camera(Time):PosadkaFirst::Camera(Time,Wait);
         Shots<<std::setprecision(10)<<Name<<','<<F.Cut<<','<<F.Eye.X<<','<<F.Eye.Y<<','<<F.Eye.Z<<','
              <<F.Target.X<<','<<F.Target.Y<<','<<F.Target.Z<<','<<F.Fov<<'\n';
-        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold,Encore);
-        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold,Encore);
+        WriteActor(Out/(Name+"-hero.bin"),Gait,Actors[0],false,float(Time),Hold,Encore,nullptr,Solo);
+        WriteActor(Out/(Name+"-utug.bin"),Gait,Actors[1],true,float(Time),Hold,Encore,nullptr,Solo);
         if (!Encore) WriteMesh(Out/(Name+"-key.p35"),KeyMesh(PosadkaFirst::Key(float(Time),Hold)));
         WriteMesh(Out/(Name+"-transport.p35"),Encore ? BuildEncore(Clock):BuildMoving(Clock,Late ? .72:0.));
     }

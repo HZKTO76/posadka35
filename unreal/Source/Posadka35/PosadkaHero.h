@@ -47,7 +47,7 @@ public:
     void SpotterTake(const PosadkaSpotter::Cue& Shot);
     void RowTake(const PosadkaRow::Take& Shot);
     bool ForEncore();
-    void RecordTake(float Seconds,float Hold);
+    void RecordTake(float Seconds,float Hold,bool bSolo=false);
     void GateTake(const PosadkaGate::Take& Shot);
     void ForMedicDriver();
     void BillTake(const PosadkaBill::Take& Shot);
