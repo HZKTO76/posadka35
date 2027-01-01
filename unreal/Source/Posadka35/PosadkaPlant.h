@@ -125,12 +125,19 @@ public:
             {
                 // Цикл P35G перекатывается с полной подошвы на носок.
                 // Отпускаем пятку, пока ещё опираемся на подушечку стопы.
-                const float Heel=.105f-.084f*S.Run,Toe=.55f-.30f*S.Run;
+                const float Heel=.105f-.084f*S.Run;
+                // В дуге стопа дольше поддерживает корпус. На прямой
+                // оставляем колену больше времени для переноса вперёд.
+                const float ArcHold=.02f*Smooth((std::abs(S.Turn)-.14f)/.19f);
+                const float Toe=.55f-.30f*S.Run+(.02f+ArcHold)*(1.f-S.Run);
                 W=Smooth((Phase-Heel)/.041f)*Smooth((Toe+.123f-Phase)/.123f);
                 // На переносе бегового шага исходный клип задевает землю
                 // до реального приземления. Убираем повторный удар пятки.
                 Lift=.035f*S.Run*Smooth((Phase-.79f)/.115f)*Smooth((1.f-Phase)/.045f);
-                Lift+=.025f*(1.f-S.Move)*Smooth((Phase-.61f)/.085f)*Smooth((1.f-Phase)/.12f);
+                // На шаге отрываем носок до маха. При укороченном шаге
+                // разворота вес ещё на этой ноге, вторую рано ставить на пол.
+                const float Swing=.018f*(1.f-S.Run)*Smooth((S.Amplitude-.86f)/.14f);
+                Lift+=(.025f*(1.f-S.Move)+Swing)*Smooth((Phase-.545f)/.114f)*Smooth((1.f-Phase)/.19f);
             }
             if (!Travel)
             {

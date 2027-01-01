@@ -152,6 +152,7 @@ void Route(int Hz,int Hero,const Model& M,const Library& G,Test RouteId,float Sp
         A.Worst,Z.Worst,A.JointPeak,Z.JointPeak,A.High,Z.High,Z.Bottom*1000,Z.Top*1000,Z.MaxBoneError*1000);
     assert(Z.Count>0 && Z.MaxBoneError<.00004f && Z.Bottom>-.0002f);
     assert(Z.Total/Z.Count<A.Total/A.Count);
+    assert(Z.JointPeak<A.JointPeak);
     if(Speed<=200 && RouteId!=Change) assert(Z.Top<.0002f);
     if(RouteId==Blocked) assert(S.Current==Mode::Rest && S.Move==0);
 }
