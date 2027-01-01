@@ -1,7 +1,7 @@
 // №93. Прорыв по тротуару моста. Начало и выпуск диска общие с выходом
 // у башни. Время в секундах от конца ответа, мир в см UE, суставы в м P35H.
 #pragma once
-#include "PosadkaStairsPose.h"
+#include "PosadkaRestPose.h"
 
 namespace PosadkaRush
 {
@@ -208,7 +208,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     using namespace Movement;
     const Run R(V,Friend);
     if (R.T<=1.16) return PosadkaStairs::Pose(V,Friend,Gait,Rig,Bones);
-    const float Clock=float(std::fmod(V.Clock-std::max(0.,R.Hit-1.49),2512.));
+    // Фаза дыхания при выборе произвольна. За время падения сводим
+    // её к опорному ключу каждого рига, не ускоряя цикл ожидания.
+    const float Rest=R.Rest();
+    const float Key=Friend ? 26.65f:25.89f;
+    const float Clock=Rest==1.f ? Key:float(std::fmod(V.Clock,2512.));
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     const auto F=Face(V,Friend);
     auto& P=Layer.Posture;
@@ -216,6 +220,23 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     P.Shoulders=.164f*F.Glance+.156f*R.Swing();
     P.Lean+=(Friend ? -.073f:.072f)*R.Jolt();
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
+    if (Rest>0.f && Rest<1.f)
+    {
+        float Target[25*12]{};
+        auto End=P;
+        const auto Idle=PosadkaDuoPose::State{}.Frame(Key,Friend,false).Posture;
+        End.IdleTime=Idle.IdleTime;
+        End.Lean=Idle.Lean;
+        Gait.Sample(Key,0.f,0.f,0.f,0.f,0.f,2.f,Target,&End);
+        // Конечности ниже ставятся по опорам. Здесь смешиваем только
+        // таз и цепочку позвоночника, сохраняя длины костей.
+        constexpr Vec Bind[]={{0,.94f,0},{0,1.06f,0},{0,1.22f,0},{0,1.49f,-.005f},{0,1.57f,.007f}};
+        for (int I=0;I<5;++I)
+        {
+            const auto Origin=I ? Get(Bones,I-1).Point(Bind[I]):Get(Bones,0).Point(Bind[0]);
+            Axes::Read(Get(Target,I)).BlendFrom(Axes::Read(Get(Bones,I)),Rest).Put(Bones,I,Bind[I],Origin);
+        }
+    }
     Legs(R,Bones);
     PosadkaFirst::Bow(Bones,.05f+.204f*R.Running()-.27f*R.Jolt()+
         .26f*Ease(R.Hit,.19,.64)-.18f*R.Rest());
@@ -229,6 +250,9 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     auto Land=R.Lead(1.62);
     Land.Hit=R.Hit;
     PosadkaStairs::Movement::Fall(Land,Bones,Rig);
+    // В одиночной сцене после коррекции шага у решётки применяется
+    // собственная поза ног. Тут друзья ложатся в разные стороны.
+    if (!V.Split) PosadkaRest::Settle(R.Hit,Friend,Rig,Bones,{.94f,-.331f,-.20f});
     auto Next=V;
     Next.T+=.133;Next.Clock+=.133;
     const auto Eyes=Face(Next,Friend);

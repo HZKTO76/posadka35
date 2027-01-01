@@ -40,6 +40,55 @@ static void Release(APosadkaMode& M,bool Ticking,bool Resume=true)
     }
 }
 
+static void PartWays(int Plan,int Hz,int Pick)
+{
+    APosadkaMode M(false);
+    Begin(M,Plan);
+    auto& N=M.Motel;
+    auto& V=N.Summit;
+    auto Book=DeskReview::Book(1);
+    for (int I:{4,12,22,24,45,49,66,76}) Book.Choice[I]=2;
+    assert(Book.Record(DeskReview::Choice(1),true) && Book.Record(Plan,false));
+    V.Begin(Book);
+    assert(V.Split && V.Arrive());
+    M.Story.Lead=Hero::Utyug;
+    const bool Ticking=M.Car->Ticking;
+    assert(M.StartStarlet() && !M.TermsCaptain);
+    const auto* Eye=M.StarletEye;
+    const auto* Writer=M.StarletPatient;
+    const auto* Friend=M.StarletFriend;
+    int Frames=0,Flashes=0;
+    bool Lit=false;
+    while (true)
+    {
+        assert(++Frames<28*Hz);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet());
+        Verify(M);
+        assert(M.StarletEye==Eye && M.StarletPatient==Writer && M.StarletFriend==Friend);
+        assert(!M.TermsCaptain && M.StarletParts.Num()==X::Splash);
+        for (int I=X::Weapons;I<X::Splash;++I) assert(!M.StarletParts[I]->Visible);
+        const bool Flash=M.StarletLights[X::FlareLight]->Power>0.f;
+        if (Flash)
+        {
+            assert(V.AtApart() && Pick==2 && V.T>=4.89999 && V.T<4.965);
+            const auto& L=M.StarletLights[X::FlareLight]->Location;
+            const auto A=X::Where(V,false);
+            assert(std::hypot(L.X-A.X,L.Y-A.Y,L.Z-120.)<175.);
+        }
+        Flashes+=Flash && !Lit;
+        Lit=Flash;
+        if (V.Now==P::LastFrame) break;
+        if (V.SwitchBack()) {V.Pass=false;M.Story.Lead=Hero::Tsarev;V.Cut(P::Select);continue;}
+        if (V.Now==P::Select) {assert(V.Decide(Pick,false,false));continue;}
+        if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
+        V.Advance(1./Hz,0,false,false);
+    }
+    assert(V.AtApart() && V.ApartTime()==9. && Flashes==(Pick==2));
+    assert(M.Story.Lead==Hero::Tsarev && !V.WantsFriend());
+    Release(M,Ticking);
+}
+
 static void Stalls()
 {
     for (int Pick:{1,2,3}) for (int Offset=1;Offset<=100;++Offset)
@@ -341,6 +390,7 @@ static int SummitCases()
         for (int I:{1,2,3}) SummitWorld::Run(1,Hz,I);
         SummitWorld::Run(2,Hz,1);
         SummitWorld::Run(2,Hz,2);
+        for (int Plan:{1,2}) for (int Pick:{1,2,3}) SummitWorld::PartWays(Plan,Hz,Pick);
     }
     return 0;
 }

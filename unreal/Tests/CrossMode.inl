@@ -115,7 +115,7 @@ static void CrossRuns(const fs::path& Root)
                     Key(K::Enter);assert(V.Now==P::Answer && V.Pick==Pick && V.Pass!=Split);
                 };
                 const int Tail=6*Hz+int(std::ceil(.08*Hz));
-                const int Action=Split ? 0:(Deal ? 9:12)*Hz+int(std::ceil(.08*Hz));
+                const int Action=(Split || Deal ? 9:12)*Hz+int(std::ceil(.08*Hz));
                 int Attempts=0;
                 auto Preview=B;
                 assert(Preview.Record(Pick,false));
@@ -125,31 +125,29 @@ static void CrossRuns(const fs::path& Root)
                     for (int I=1;I<Tail;++I) Key();
                     assert(V.Now==P::Answer && V.Pick==Pick);
                     Unchanged();
-                    if (Action)
+                    const auto Scene=Split ? P::Apart:Deal ? P::Stairs:P::Wave;
+                    Key();
+                    assert(V.T==0. && V.Cue()==(Split && !Deal ? 26:23)+Predicted && !V.TriedBeat && !V.Rhythm);
+                    assert(Split ? V.AtApart() && !V.Pass:Deal ? V.AtStairs():V.AtWave() && V.WaveEnding==Predicted);
+                    ++Attempts;
+                    for (int I=1;I<Action;++I)
                     {
-                        Key();
-                        assert(V.T==0. && V.Cue()==23+Predicted && !V.TriedBeat && !V.Rhythm);
-                        assert(Deal ? V.AtStairs():V.AtWave() && V.WaveEnding==Predicted);
-                        ++Attempts;
-                        for (int I=1;I<Action;++I)
+                        assert(V.Now==Scene && V.Speak().Actor==-1 && V.Pass!=Split);
+                        if (Scene==P::Wave)
                         {
-                            assert((Deal ? V.AtStairs():V.AtWave()) && V.Speak().Actor==-1);
-                            if (!Deal)
+                            if (I==Hz && Attempts==1) {Key(K::E);continue;}
+                            if (I==Hz*8/5)
                             {
-                                if (I==Hz && Attempts==1) {Key(K::E);continue;}
-                                if (I==Hz*8/5)
-                                {
-                                    Key(K::E,Attempts==2 ? K::Three:K::None);
-                                    assert(V.Rhythm==(Attempts==3) && V.TriedBeat==(Attempts!=2));
-                                    continue;
-                                }
+                                Key(K::E,Attempts==2 ? K::Three:K::None);
+                                assert(V.Rhythm==(Attempts==3) && V.TriedBeat==(Attempts!=2));
+                                continue;
                             }
-                            Key(I==4*Hz ? K::Three:I==6*Hz ? K::Enter:K::None);
                         }
-                        assert((V.Now==(Deal ? P::Stairs:P::Wave)) && V.Pick==Pick);
-                        assert(V.Rhythm==(!Deal && Attempts==3));
-                        Unchanged();
+                        Key(I==4*Hz ? K::Three:I==6*Hz ? K::Enter:K::None);
                     }
+                    assert(V.Now==Scene && V.Pick==Pick);
+                    assert(V.Rhythm==(Scene==P::Wave && Attempts==3));
+                    Unchanged();
                 };
                 Unchanged();
                 M.Auto.At.Y+=234.;Key(K::E);M.Auto.At.Y-=234.;
