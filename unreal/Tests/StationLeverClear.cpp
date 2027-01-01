@@ -273,7 +273,40 @@ struct Actor
         float Matrices[27*12]{};
         Gait.Sample(0,0,0,0,0,0,std::clamp(Actual/.62f,-1.f,1.f),Matrices);
         PosadkaSteeringGrip::Grip Rim(Matrices,3.2f*Actual);
-        PosadkaLever::Reach Hand(Matrices,Utug,Weight,!Before);
+        const PosadkaBrakePose::Movement Move(Weight,!Before);
+        PosadkaLever::Reach Hand(Matrices,Utug,Move.Hand,!Before,Move.Angle);
+        Surface Raised[2];
+        if (Move.Angle>0)
+        {
+            const PosadkaBrakePose::Rotation Lift(Move.Angle);
+            for (int I:{Handle,Tube})
+            {
+                auto& Shape=Raised[I];
+                for (const auto& F:Car.Static[I].Faces)
+                    Shape.Faces.push_back({Lift.Point(F.A),Lift.Point(F.B),Lift.Point(F.C)});
+                Shape.Split(0,int(Shape.Faces.size()));
+            }
+        }
+        const auto Target=[&](int I)->const Surface&
+        {
+            return Move.Angle>0 && (I==Handle || I==Tube) ? Raised[I]:Car.Static[I];
+        };
+        // Стыковка нижнего края трубки с тоннелем штатная. Отдельно
+        // проверяем выступающие части при всём ходе рычага.
+        Contact CabinHit,Socket;
+        for (int I:{Handle,Tube})
+            for (const auto& F:Target(I).Faces)
+            {
+                Box B;
+                B.Include(F);
+                const auto AtPin=[](Vec P){return (P-PosadkaBrakePose::Local).Size2()<=4.f*4.f;};
+                const bool AtMount=I==Tube && AtPin(F.A) && AtPin(F.B) && AtPin(F.C);
+                for (int Obstacle:{Wheel,Gear,Seats,Panels})
+                {
+                    auto& Hits=AtMount && Obstacle==Panels ? Socket:CabinHit;
+                    Hits.Test(Car.Static[Obstacle],F,B,I);
+                }
+            }
         const auto& Mesh=Rig.Parts[PosadkaRig::Body];
         PosadkaRig::Skin(Mesh,Matrices,0,[&](size_t K,Vec P,Vec N,Vec T)
         {
@@ -302,11 +335,11 @@ struct Actor
             const auto F=Face(A.ID);
             Box B;
             B.Include(F);
-            for (int I=0;I<Body;++I) Hits[I].Test(Car.Static[I],F,B,A.ID);
+            for (int I=0;I<Body;++I) Hits[I].Test(Target(I),F,B,A.ID);
             // Exclude the armpit where the shirt is sewn to the sleeve.
             if (A.Distal && !Torso.Faces.empty()) Hits[Body].Test(Torso,F,B,A.ID);
             if (MeasureGaps && A.Digit>=0)
-                for (int I:{Handle,Tube}) Nearest(Car.Static[I],F,B,Gap[I][A.Digit]);
+                for (int I:{Handle,Tube}) Nearest(Target(I),F,B,Gap[I][A.Digit]);
         }
         const Vec Wrist=PosadkaPassenger::Get(Matrices,11).Point({-.1803f,.838f,-.005f}).UE(100);
         std::printf("%s,%d,%.6f,%d,%.6f,%.3f,%.3f,%.3f",Utug?"utug":"hero",Slot,Actual,Step,Weight,
@@ -330,7 +363,8 @@ struct Actor
             std::printf(",%d,%.4f,%.4f,%.4f",H.Face,H.Position.X,H.Position.Y,H.Position.Z);
         if (Step==0) CheckLegs(Car);
         else std::printf(",-1,-1,-1");
-        std::puts("");
+        const auto Tip=PosadkaBrakePose::Rotation(Move.Angle).Point(Vec{-45.5f,-1,48.5f}-Driver)+Driver;
+        std::printf(",%.6f,%.6f,%.6f,%d,%d\n",Move.Hand,Move.Angle,Tip.Z,CabinHit.Pairs,Socket.Pairs);
     }
 };
 }
@@ -362,7 +396,7 @@ try
         for (auto Name:Digits) std::printf(",%s_%s_mm",Labels[I],Name);
     }
     for (auto Name:Labels) std::printf(",%s_face,%s_x,%s_y,%s_z",Name,Name,Name,Name);
-    std::puts(",legs,leg_wheel,leg_gear");
+    std::puts(",legs,leg_wheel,leg_gear,reach,angle_rad,tip_z_cm,lever_panels,mount");
     for (bool Utug:{false,true})
     {
         Actor DriverModel(Utug,argv[Utug?2:1],Wardrobe,Slot);

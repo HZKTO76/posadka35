@@ -41,7 +41,7 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         const PosadkaSteeringGrip::Grip Rim(Bones,3.2f*.62f*Input);
         float Original[27*12];
         std::memcpy(Original,Bones,sizeof(Bones));
-        const PosadkaLever::Reach Pull(Bones,Utug,Car.Variant==Torp ? Cue.DriverBrake:0.f,Active);
+        const PosadkaLever::Reach Pull(Bones,Utug,Car.Variant==Torp ? Cue.DriverBrake:0.f,Active,S.LastLift);
         int Changed[2]{};
         assert(Hull.P.size()==Rest.size());
         Skin(Mesh,Bones,0,[&](size_t I,Vec P,Vec N,Vec T)
@@ -107,6 +107,20 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         if (Brake==1.f)
         {
             const auto BrakeHull=Hull.P;
+            for (float Tilt:{.04f,.12f,.165f,.14f})
+            {
+                Cue.DriverLift=Tilt;
+                const auto Previous=Hull.P;
+                Pilot.Drive(0,0,&Cue);
+                Verify(true,0,Cue);
+                assert(Previous!=Hull.P && Car.Lever==Tilt && S.LastLift==Tilt);
+            }
+            // Смена плана без тика машины.
+            Pilot.Drive(0,0);
+            assert(Hull.P==Neutral && Car.Lever==0.f);
+            Cue.DriverLift=0;
+            Pilot.Drive(0,0,&Cue);
+            assert(Hull.P==BrakeHull);
             Car.Variant=Lanos;
             Pilot.Drive(0,0,&Cue);
             Verify(true,0,Cue);
@@ -210,7 +224,9 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     for (int Tick=0;Tick<=168;++Tick)
     {
         const double Seconds=Tick/120.;
-        Cue.DriverBrake=float(std::clamp(std::min(Seconds/Out,1.-(Seconds-Out-.25)/Back),0.,1.));
+        const PosadkaBrakePose::Movement Pull(float(std::clamp(std::min(Seconds/Out,1.-(Seconds-Out-.25)/Back),0.,1.)),true);
+        Cue.DriverBrake=Pull.Hand;
+        Cue.DriverLift=Pull.Angle;
         const float Input=.56f/.62f*std::sin(float(Seconds)*4.5f);
         for (int J=0;J<3;++J)
             if (!(Tick%(4>>J))) Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue);
@@ -228,7 +244,7 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
                 const auto D=Current[K]-Positions[K];
                 EyeDelta2=std::max(EyeDelta2,double(D.X*D.X+D.Y*D.Y+D.Z*D.Z));
             }
-            assert(Runs[J].Pose->LastBrake==Cue.DriverBrake);
+            assert(Runs[J].Pose->LastBrake==Cue.DriverBrake && Runs[J].Pose->LastLift==Cue.DriverLift);
         }
         ++Braking;
     }

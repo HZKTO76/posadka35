@@ -175,6 +175,8 @@ void APosadkaCar::Panels(const TArray<UStaticMeshComponent*>& Pieces)
     check(Mounted || Pieces.IsEmpty());
     if (!Mounted)
     {
+        if (BrakeLever) BrakeLever->DestroyComponent();
+        BrakeLever=nullptr;
         for (auto*& Head:MirrorHead)
         {
             if (Head) Head->DestroyComponent();

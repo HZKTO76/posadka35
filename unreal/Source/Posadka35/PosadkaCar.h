@@ -70,6 +70,7 @@ public:
     // По порядку файлов 1…14. Моторный отсек (4) остаётся на каркасе.
     static constexpr int32 PanelMeshes=PosadkaPanels::Rack::Count+1;
     void Panels(const TArray<UStaticMeshComponent*>& Pieces);
+    void SetLeverAngle(float Angle) const;
     void Expedition(bool Installed) { bRackFitted=Installed; }
     bool HatchLightIntact()
     {
@@ -182,6 +183,7 @@ private:
     void ScrapeBody(const FVector& Position);
     PosadkaDamage::Wheelhouse Arches;
     PosadkaMirror::Pair MirrorRig;
+    UPROPERTY(Transient) UStaticMeshComponent* BrakeLever = nullptr;
     UPROPERTY(Transient) UStaticMeshComponent* MirrorHead[2];
     void StepMirrors(const FVector& Position,const PosadkaPanels::Scene& Streets);
     void SyncMirrors();

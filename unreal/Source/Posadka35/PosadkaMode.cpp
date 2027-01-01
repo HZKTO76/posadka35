@@ -11,6 +11,7 @@
 #include "PosadkaWheelMount.h"
 #include "PosadkaEstateParts.h"
 #include "Engine/StaticMeshSocket.h"
+#include "PosadkaBrakePose.h"
 #include "PosadkaFleetOrbit.h"
 #include "PosadkaCar.h"
 #include "PosadkaPanelData.h"
@@ -901,6 +902,11 @@ void APosadkaMode::SelectCar(int32 Index)
             Error=TEXT("Кузов со встроенным рулём. Обновите меши через Prepare.ps1.");
             return;
         }
+    }
+    if (Variant==PosadkaLineup::Torp && Parts[0]->GetStaticMesh()->FindSocket(TEXT("P35Handbrake")))
+    {
+        Car->BrakeLever=Place(Car->Body,TEXT("torp_handbrake"),false,Error);
+        if (!Car->BrakeLever) return;
     }
     if (Variant==PosadkaNiva::Model)
     {
@@ -2436,6 +2442,31 @@ void APosadkaMode::CheckWorld()
              GaugeNeedles.Num()!=(I==2 && Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride")) ?
                  0 : PosadkaSamaraDials::Count(I)) ||
              !Error.IsEmpty()) { Error = TEXT("Неполная машина в гараже"); return; }
+        const bool bExpectedLever=I==PosadkaLineup::Torp &&
+            !Data->GetArrayField(TEXT("vehicles"))[I]->AsObject()->HasField(TEXT("localOverride"));
+        auto* Lever=Car->BrakeLever;
+        if (bExpectedLever!=(Lever!=nullptr))
+        {
+            Error=TEXT("Неверное крепление ручника. Повторите Prepare.ps1.");
+            return;
+        }
+        if (Lever)
+        {
+            constexpr auto P=PosadkaBrakePose::Pivot;
+            const FVector Anchor(P.X,P.Y,P.Z);
+            Car->SetLeverAngle(.165f);
+            const auto Raised=Lever->GetRelativeTransform();
+            Car->SetLeverAngle(0);
+            if (Lever->GetAttachParent()!=Car->Body || !Lever->IsRegistered() ||
+                Lever->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+                !Raised.TransformPosition(Anchor).Equals(Anchor,.001) ||
+                Raised.TransformPosition(FVector(-45.5,-1,48.5)).Z<52. ||
+                !Lever->GetRelativeTransform().Equals(FTransform::Identity,.001))
+            {
+                Error=TEXT("Ошибка хода рычага ручника ВАЗ-2114");
+                return;
+            }
+        }
         // Проверка сериализации опор в редакторе и после cook. Отсутствующий
         // по каталогу бампер или открытый моторный отсек не имеют панели.
         for (auto* Panel:Car->Skin)
