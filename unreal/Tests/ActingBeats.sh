@@ -25,6 +25,10 @@ bash Tests/GateStage.sh "$out/gate"
 bash Tests/FaceStage/run.sh "$data/runtime/hero.rig" "$utug/runtime/utug.rig" \
     "$data/runtime/hero.gait" "$out/face" "$wear"
 if [[ ${MESH:-1} == 1 ]]; then
+    for test in FingerMotion FingerContact; do
+        build "$test"
+        "$out/$test" "$data" "$utug" "$wear" > "$out/$test.csv"
+    done
     build EncoreReach
     "$out/EncoreReach" "$data" "$utug" "$wear" > "$out/All-live.csv"
     "$out/EncoreReach" "$data" "$utug" "$wear" --solo > "$out/All-solo.csv"
