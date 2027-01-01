@@ -72,5 +72,17 @@ inline std::vector<int16_t> Render(const Take& V,Loader Load)
     }
     return Bed;
 }
+// №82. Воспроизводим только первое окно с диска Утюга и ответный звук
+// с линии Ромы. Остальные реплики №77 даже не загружаются.
+template<class Loader>
+inline std::vector<int16_t> Compare(Loader Load)
+{
+    auto Track=Foley::Detail::Hall(4000,0);
+    Foley::Key(Track,Foley::KeyMs);
+    Load(Track,Line{Cue(Phase::After,0,false,false,true,2),0});
+    Foley::Key(Track,Limit+Foley::KeyMs);
+    return Track;
+}
 std::vector<int16_t> Play(const Take& V);
+std::vector<int16_t> Compare();
 }

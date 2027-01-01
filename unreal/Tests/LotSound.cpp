@@ -129,6 +129,42 @@ void Signals()
     assert(Foley::Sound(V)!=Busy);
 }
 
+// №82. За первые 2,8 с должна прозвучать именно запись из №77. На линии
+// Ромы ещё раз звякает ключ, но нет ни кнопки Утюга на 3351 мс, ни его слов.
+void RomaTape()
+{
+    Take V;
+    V.Cut(Phase::After);
+    V.Pick=2;
+    V.Muted=true;
+    const auto Hotel=Foley::Sound(V);
+    auto Roma=Foley::Detail::Hall(4000,0);
+    Foley::Key(Roma,2916);
+    for (int Ms:{0,99,100,2800,2801})
+    {
+        const auto Data=Probe(Ms,983);
+        const bool Valid=Ms>=100 && Ms<=2800;
+        auto Copy=Hotel;
+        if (Valid) assert(Dialogue::Overlay(Copy,{V.Say(0),0},Data.data(),Data.size()));
+        int Requests=0;
+        const auto Clip=Dialogue::Compare([&](Audio& Bed,const Dialogue::Line& L)
+        {
+            ++Requests;
+            assert(L.StartMs==0 && L.Part.Actor==Voice::Vika && !L.Part.Silent);
+            assert(std::string_view(L.Part.Id)=="m77_price" && std::string_view(L.Part.Text)==V.Say(0).Text);
+            if (!Ms) return false;
+            const bool Loaded=Dialogue::Overlay(Bed,L,Data.data(),Data.size());
+            assert(Loaded==Valid);
+            return Loaded;
+        });
+        assert(Requests==1 && Clip.size()==4000*96);
+        assert(std::equal(Clip.begin(),Clip.begin()+2800*96,Copy.begin()));
+        assert(std::equal(Clip.begin()+2800*96,Clip.end(),Roma.begin()+2800*96));
+        for (int At:{2916,3089})
+            assert(Rms(Clip,1,At,At+36)>2.*Rms(Clip,1,At-44,At));
+    }
+}
+
 // Вычитаем голосовой тестовый сигнал из полного микса. Проверяем
 // приглушение шумов, точные границы и расположение голоса в стерео.
 double CheckMix(const Audio& Bed,const Audio& Out,const Dialogue::Line& L,const Tape& Data)
@@ -230,5 +266,6 @@ void Windows()
 int main()
 {
     Signals();
+    RomaTape();
     Windows();
 }

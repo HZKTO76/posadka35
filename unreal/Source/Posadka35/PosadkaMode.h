@@ -313,6 +313,7 @@ public:
     void BackwaterSound();
     void PierSound();
     void LotSound();
+    void LotCompareSound();
     void SilenceSound();
     void PierWater(bool Landing);
     void SilenceReject();

@@ -369,6 +369,13 @@ void APosadkaMode::LotSound()
     LotGain(1.f);
 }
 
+void APosadkaMode::LotCompareSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PlayChapterSignal(this,LotNotice,PosadkaLot::Dialogue::Compare(),0.,true);
+    LotGain(1.f);
+}
+
 void APosadkaMode::LotGain(float Gain)
 {
     if (LotNotice.IsValid()) LotNotice->SetVolumeMultiplier(Gain);

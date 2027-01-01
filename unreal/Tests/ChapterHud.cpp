@@ -1,6 +1,7 @@
 // Из unreal/ через bash Tests/ChapterHud.sh <временный каталог>.
 // Проверка команд игрового HUD. Шрифты и растеризация Canvas требуют UE.
 #include "PosadkaChapters.h"
+#include "PosadkaLotCues.h"
 #include "PosadkaCafe.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
@@ -251,6 +252,8 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     }
 
     assert(!hud.find("Передай руль"));
+    if (r.Page==82 && r.LotTape)
+        assert(hud.find(run.Tape<0. ? "Сравнить запись":run.Tape<2.8 ? "Антона — Вите":"двойной звон"));
     if (r.Page==48)
         assert(hud.find(run.Tape>=0. ? "Пятак и два стука":r.CoinTake ? "Назвать обоих":"назвать обоих"));
     if (r.Page==75)
@@ -341,6 +344,15 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    while (r.Page<82)
+    {
+        const int N=r.Page;
+        assert(r.Record(N==77 ? 2:1,true));
+        if (N==77) r.LotTape=true;
+    }
+    for (double T:{-1.,0.,2.799,2.8,3.99}) {m.Chapters.Tape=T;show();}
+    m.Chapters.Tape=-1.;
+    assert(r.Record(3,true));show();r={};
     // Подсказки №69 и №71 не должны скрывать маршрут и цену пропуска сцены.
     for (bool Stub:{false,true}) for (bool Tuned:{false,true})
     {

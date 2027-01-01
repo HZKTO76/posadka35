@@ -59,7 +59,7 @@ struct Take : Order
 {
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,Hit=-1.,Early=0.;
-    bool Public=false,Family=false;
+    bool Public=false,Family=false,Repeated=false;
     static constexpr double FirstBuzz=1.,LastBuzz=1.7;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
@@ -103,13 +103,21 @@ struct Take : Order
     void Advance(double Dt,int Digit,bool E,bool Tab=false)
     {
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
-        const double Step=std::min(.1,Dt);
+        // Аудиодрайвер идёт по реальному времени. Не теряем 250 мс на кадре в 350 мс.
+        const double Step=std::min(5.*Seconds,Dt);
         Early=std::max(0.,Early-Step);
         // Отсчёт от кадра, который уже увидел игрок. Зажатая кнопка не считается.
         if (Now==Phase::Buzz && E && !Tab && !Digit && !Muted)
         {
             if (Window()) {Muted=true;Hit=T;Early=0.;}
             else if (T<FirstBuzz) Early=.48;
+        }
+        // Если подвисание съело подсказку, заново подаём и сигнал, и изображение.
+        // Уже принятое нажатие сохраняем. Повтор один, чтобы избежать тупика.
+        const double Skipped=std::min(LastBuzz,T+Step)-std::max(FirstBuzz,T);
+        if (Now==Phase::Buzz && !Muted && !Repeated && Skipped>(LastBuzz-FirstBuzz)*.5+1.e-6)
+        {
+            Repeated=true;T=Early=0.;return;
         }
         Clock+=Step;T+=Step;
         if (Now==Phase::Choice)

@@ -40,7 +40,7 @@ CPP
 for part in Convoy OpenAir Contract Window Studio Advance BankYard BusStop Courtesy Brace Eight Escape Fund Suite Cylinder Tour Solo Cinema Heir Score Meet Left Airlift Midnight Relay Cargo Apron Backwater Pier Silence Lot; do
     sed '/^#include/d' "$src/Posadka${part}Lines.cpp"
 done
-sed -n '/^void APosadkaMode::LotGain(/,/^}/p; /^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Lot\|StopLot\|Silence\|StopSilence\|Pier\|StopPier\|Backwater\|StopBackwater\|Apron\|StopApron\|Cargo\|StopCargo\|Relay\|StopRelay\|Midnight\|StopMidnight\|Airlift\|StopAirlift\|Left\|StopLeft\|Meet\|StopMeet\|Score\|StopScore\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
+sed -n '/^void APosadkaMode::LotGain(/,/^}/p; /^void PlayChapterSignal(/,/^}/p; /^void APosadkaMode::\(Convoy\|OpenAir\|Contract\|Window\|Studio\|BankYard\|StopBankYard\|BusStop\|StopBusStop\|Courtesy\|StopCourtesy\|Brace\|StopBrace\|Eight\|StopEight\|Escape\|StopEscape\|Fund\|StopFund\|Suite\|StopSuite\|Tour\|StopTour\|Solo\|StopSolo\|Cinema\|StopCinema\|Heir\|StopHeir\|Lot\|LotCompare\|StopLot\|Silence\|StopSilence\|Pier\|StopPier\|Backwater\|StopBackwater\|Apron\|StopApron\|Cargo\|StopCargo\|Relay\|StopRelay\|Midnight\|StopMidnight\|Airlift\|StopAirlift\|Left\|StopLeft\|Meet\|StopMeet\|Score\|StopScore\|Cylinder\|StopCylinder\|Advance\|StopAdvance\|StopOpenAir\|StopContract\|StopWindow\|StopStudio\)Sound(/,/^}/p' "$src/PosadkaChapterSound.cpp"
 cat <<'CPP'
 using Pcm=std::vector<int16>;
 namespace Convoy=PosadkaConvoy::Dialogue;
@@ -701,6 +701,9 @@ int main(int argc,char** argv)
         Verify(PosadkaLot::Dialogue::Render(Hall,Read),M.LotNotice);
         assert((M.VoiceTail.End>0.)==(Hall.Parts()>0 && Hall.Now!=PosadkaLot::Phase::Buzz));
     });
+    M.LotCompareSound();
+    Verify(PosadkaLot::Dialogue::Compare(Read),M.LotNotice);
+    assert(!M.VoiceTail.End);
     M.StopLotSound();
     assert(!M.LotNotice.IsValid() && M.MasterRequests==BeforeLot);
     for (const auto& Part:PosadkaLot::Sheet)

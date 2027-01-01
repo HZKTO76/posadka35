@@ -135,6 +135,14 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
+            if (R.Page==82 && R.LotTape)
+            {
+                if (Play.Tape<0.) Row(TEXT("E     Сравнить запись из «Севера» со звуком у Ромы"),352,18,Cool);
+                else if (Play.Tape<PosadkaLot::Seconds)
+                    Row(FString::Printf(TEXT("Вика     %s"),UTF8_TO_TCHAR(PosadkaLot::Cue(
+                        PosadkaLot::Phase::After,0,false,false,true,2).Text)),352,18,Cool);
+                else Row(TEXT("У Ромы за дверью     Тот же двойной звон ключа"),352,18,Cool);
+            }
             if (R.Page==48)
                 Row(!R.CoinTake ? TEXT("Чтобы назвать обоих со сцены, выйди из читки у эстрады."):
                     Play.Tape<0. ? TEXT("E     Послушать «Сдачу»      •      Назвать обоих можно только со сцены"):

@@ -51,7 +51,7 @@ bool APosadkaMode::TickLot(float Dt)
     // Защитная пауза в конце очереди приостанавливает часы, но не явный повтор.
     if (!Replay && (!std::isfinite(Dt) || Dt<=0.f)) return true;
     const auto Was=V.Now;
-    const bool WasMuted=V.Muted;
+    const bool WasMuted=V.Muted,Repeated=V.Repeated;
     const int Wash=V.WashCycle();
     const bool Accept=V.Ready() && Act;
     if (Replay) {StopLotSound();V.Begin(B,{});}
@@ -68,9 +68,10 @@ bool APosadkaMode::TickLot(float Dt)
         StopStarlet();O={};SaveChapters();
         return true;
     }
-    if ((V.Now!=Was || Replay || V.WashCycle()!=Wash) && V.HasSound())
+    // Пишем контрольную точку до запуска следующей очереди звука.
+    if (V.Progress()!=O) {O=V.Progress();SaveChapters();}
+    if ((V.Now!=Was || Replay || V.Repeated!=Repeated || V.WashCycle()!=Wash) && V.HasSound())
         LotSound();
     if (V.Now==X::Phase::Buzz && V.Muted && !WasMuted) LotGain(.04f);
-    if (V.Progress()!=O) {O=V.Progress();SaveChapters();}
     return true;
 }

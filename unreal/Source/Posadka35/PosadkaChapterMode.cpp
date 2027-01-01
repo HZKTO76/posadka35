@@ -489,7 +489,8 @@ bool APosadkaMode::TickChapters(float Dt)
         !Press(EKeys::R) && !Press(EKeys::PageDown);
     const auto StopTape=[&]()
     {
-        if (Page==48) StopSpareSound();
+        if (Page==82) StopLotSound();
+        else if (Page==48) StopSpareSound();
         else StopWallSound();
         Chapters.Tape=-1.;
     };
@@ -540,22 +541,29 @@ bool APosadkaMode::TickChapters(float Dt)
         return true;
     }
     const bool WasCabaret=Before==30 && Chapters.Open;
-    const bool Changed=Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
+    // На странице Ромы прослушивание и решение не должны попасть на один кадр.
+    // При спорном вводе часы уже запущенной записи продолжают идти.
+    const bool HallTape=Before==82 && Chapters.Book.LotTape;
+    const bool MixedHall=HallTape && Chapters.Open && Safe &&
+        int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
+        int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
+    const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
     if (WasCabaret && (Changed || !Chapters.Open)) StopStepsSound();
     // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
     const bool CoinPage=Before==48 && Chapters.Book.CoinTake;
-    const bool TapePage=(Before==44 || Before==46 || CoinPage) && !Changed && Chapters.Open && ChapterRole();
+    const bool TapePage=(Before==44 || Before==46 || CoinPage || HallTape) && !Changed && Chapters.Open && ChapterRole();
     if (Chapters.Tape>=0.)
     {
         if (std::isfinite(Dt) && Dt>0.f) Chapters.Tape+=Dt;
         if (!TapePage || Chapters.Tape+1.e-6>=4.) StopTape();
     }
-    if (TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
+    if (!MixedHall && TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
     {
         Chapters.Tape=0.;
-        if (CoinPage) SpareSound(PosadkaSpare::Event::Listen,false);
+        if (HallTape) LotCompareSound();
+        else if (CoinPage) SpareSound(PosadkaSpare::Event::Listen,false);
         else WallSound(Chapters.Book.ShortCut ? PosadkaWall::Event::Edit:PosadkaWall::Event::Full);
     }
     if (!Changed && Before==30 && Chapters.Open && ChapterRole() && (Press(EKeys::I) || Press(EKeys::E)))

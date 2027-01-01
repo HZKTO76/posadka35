@@ -183,6 +183,8 @@ struct APosadkaMode
     void BackwaterBelt(){++BeltClicks;}
     void BackwaterSound(){BackwaterCues.push_back(Motel.Backwater.Now);}
     void PierSound(){PierCues.push_back(Motel.Pier.Now);}
+    bool LotListening=false;
+    void LotCompareSound(){LotListening=true;}
     void LotSound(){LotCues.push_back(Motel.Lot.Now);}
     void SilenceSound(){SilenceCues.push_back(Motel.Silence.Now);}
     void ApronSound(){ApronCues.push_back(Motel.Apron.Now);}
@@ -200,7 +202,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
-    void StopLotSound(){VoiceTail={};LotCues.clear();}
+    void StopLotSound(){LotListening=false;VoiceTail={};LotCues.clear();}
     void StopSilenceSound(){VoiceTail={};SilenceCues.clear();}
     void StopApronSound(){ApronCues.clear();}
     void StopAirliftSound(){AirliftCues.clear();}

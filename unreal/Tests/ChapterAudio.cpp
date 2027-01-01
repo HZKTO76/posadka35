@@ -228,6 +228,7 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> SilenceNotice,SilenceClick;
     TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
     void LotSound();
+    void LotCompareSound();
     void SilenceSound();
     void PierSound();
     void SilenceReject();
@@ -496,6 +497,10 @@ std::vector<int16_t> Play(const Take& V)
 }
 namespace PosadkaLot::Dialogue
 {
+std::vector<int16_t> Compare()
+{
+    return Compare([](auto&,const auto&){return false;});
+}
 std::vector<int16_t> Play(const Take& V)
 {
     return Render(V,[](auto&,const auto&){return false;});
@@ -1734,8 +1739,11 @@ int main()
                 assert(Device.Gain==.04f && Device.Starts==Count);
             }
         }
+        Run.LotCompareSound();
+        assert(Run.LotNotice.IsValid() && !Run.VoiceTail.End && !Device.bIsUISound);
+        assert(Device.Wave->Queued==X::Dialogue::Compare() && Device.Wave->Queued.size()==4000*96);
         Run.StopLotSound();Run.StopLotSound();
-        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MasterRequests && !Run.LotNotice.IsValid());
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LotNotice.IsValid());
     }
     {
         namespace X=PosadkaSilence;

@@ -22,6 +22,12 @@ void LotRuns(const fs::path& Root)
         Probe.Advance(1.f/30,0,true);
         assert(Probe.Muted==On && Probe.Hit==(On ? double(T):-1.));
     }
+    for (float Frame:{.1f,.125f,.35f})
+    {
+        X::Take Probe;Probe.Now=P::Buzz;
+        for (int I=0;I<30 && Probe.Now==P::Buzz;++I) Probe.Advance(Frame,0,false);
+        assert(!Probe.Repeated && Probe.Now==P::Reveal);
+    }
     for (int Plan:{1,2,3,4}) for (bool Mark:{false,true})
     {
         // Третий ответ №76 ведёт к разным вступлениям, когда есть пробный
@@ -141,6 +147,18 @@ void LotRuns(const fs::path& Root)
             Wait(3*Beat);assert(V.Now==P::Buzz && O.Entered && !O.Done && !O.Muted && Read()=="T77/1000/"+Disk);
             if (Interrupt)
             {
+                // Короткая задержка до сигнала не смещает звук относительно экрана.
+                const auto BeforeBuzz=M.LotCues.size();
+                assert(M.TickChapters(.35f) && std::abs(V.T-.35)<1.e-6 && !V.Repeated);
+                assert(M.TickChapters(1.5f) && V.T==0. && V.Repeated && !V.Muted);
+                assert(M.LotCues.size()==BeforeBuzz+1 && M.LotCues.back()==P::Buzz);
+                // Повторное зависание уже не зацикливает QTE. Нажатие на видимом
+                // кадре засчитывается даже при длинном следующем шаге.
+                auto Stall=V;
+                Stall.Advance(3.,0,false);
+                assert(Stall.Now==P::Reveal && !Stall.Muted);
+                Stall=V;Stall.T=1.25;Stall.Repeated=false;
+                Stall.Advance(.6,0,true);assert(Stall.Muted && !Stall.Repeated);
                 // Между вибрацией и концом признания результат ещё не записан.
                 Wait(Start);Key(K::E,K::One);Key(K::E,K::Tab);Key(K::E,K::R);
                 assert(V.Window() && !V.Muted);Key(K::E);assert(V.Muted && !O.Muted);
@@ -216,9 +234,35 @@ void LotRuns(const fs::path& Root)
             Key(B.FatherRow() ? K::Three:K::One);
             assert(B.Page==82 && !M.ChapterRole() && B.OptionsNow().Count()==2+Tape);
             const auto Cafe=Read();
+            Key(K::E);assert(!M.LotListening && M.Chapters.Tape<0.);
             Key(K::Three);assert(B.Page==82 && Read()==Cafe);
             Key(K::Tab);assert(M.ChapterRole() && M.Story.Lead==Hero::Utyug);
+            if (Tape)
+            {
+                for (K Other:{K::Enter,K::One,K::Two,K::Three,K::BackSpace,K::I})
+                    Key(K::E,Other);
+                Key(K::One,K::Three);
+                assert(B.Page==82 && M.Chapters.Open && !M.LotListening && Read()==Cafe);
+            }
+            Key(K::E);
+            assert(M.LotListening==Tape && (M.Chapters.Tape>=0.)==Tape && Read()==Cafe);
+            if (Tape)
+            {
+                Key(K::E,K::Three);
+                assert(B.Page==82 && M.LotListening && M.Chapters.Tape>0. && Read()==Cafe);
+                Wait(4*Hz-2);assert(M.LotListening);
+                Key(K::None);assert(!M.LotListening && M.Chapters.Tape<0.);
+                Key(K::E);assert(M.LotListening);
+                Key(K::Tab);assert(!M.LotListening && M.Chapters.Tape<0.);
+                Key(K::Tab);Key(K::E);assert(M.LotListening);
+                Key(K::I);assert(!M.LotListening && !M.Chapters.Open && M.Chapters.Tape<0.);
+                Key(K::I);Key(K::E);assert(M.LotListening);
+                M.Pursuit.Stars=1;Key(K::None);M.Pursuit.Stars=0;
+                assert(!M.LotListening && !M.Chapters.Open && Read()==Cafe);
+                Key(K::I);Key(K::E);assert(M.LotListening);
+            }
             Key(K::Three);
+            assert(!M.LotListening && M.Chapters.Tape<0.);
             if (!Tape)
             {
                 assert(B.Page==82 && Read()==Cafe);
