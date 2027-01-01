@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[«Два ключа» · Снимок у вокзала](Docs/Handoff/StationWrist.md) · [Утюг до и после, 2,25 с, 61 КБ](Docs/Handoff/StationWrist/Lift.mp4) · [Царёв, 54 КБ](Docs/Handoff/StationWrist/Tsarev.jpg). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-wrist от #308. Контрольная точка c49f848, руки 99a2c5e, мимика 14b2637, проверки 10984a5. Дальше проверить реакцию водителя на спуск и промах, переход к следующей реплике, проймы рукавов и свет на Win64.
+
 [«Два ключа» · От снимка к разговору](Docs/Handoff/StationGesture.md) · [Видео Утюга до и после, 42 КБ](Docs/Handoff/StationGesture/StationGesture-utug.mp4) · [Царёв, 107 КБ](Docs/Handoff/StationGesture/StationGesture-hero.jpg). Blender 4.3 Cycles вне UE. Ветка codex/ue56-station-lift от #307. Контрольная точка f769358, жесты 654af55, мимика и речь 982b9c9, проверки 2143056. Проверено 7 424 позы в восьми комплектах одежды. Дальше оценить в движении сгиб запястий на крайних углах, проверить синхронность с озвучкой и стоимость перехода на Win64.
 
 [«Два ключа» · Показ снимка на площади](Docs/Handoff/PhonePressure.md) · [Хват телефона до и после, 78 КБ](Docs/Handoff/PhonePressure/Pressure.jpg). Blender 4.3 Cycles вне UE. Ветка codex/ue56-phone-pressure после #306. Контрольная точка 0277907, движение пальцев aeda68d, обновление пассажира c48ff90, тесты 2a0552a. Проверены 456 поз пассажира. Дальше проверить подъём телефона у вокзала, угол запястья, свет и стоимость обновления на Win64.
