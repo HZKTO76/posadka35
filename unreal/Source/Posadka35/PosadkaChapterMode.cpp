@@ -584,18 +584,19 @@ bool APosadkaMode::TickChapters(float Dt)
         !Press(EKeys::R) && !Press(EKeys::PageDown);
     const auto StopTape=[&]()
     {
-        if (Page==82) StopLotSound();
+        if (Page==91) StopPardonSound();
+        else if (Page==82) StopLotSound();
         else if (Page==48) StopSpareSound();
         else StopWallSound();
         Chapters.Tape=-1.;
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
-    if (Safe && Press(EKeys::Tab))
+    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=91 &&
+        (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
+         Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
+    if (Safe && Press(EKeys::Tab) && !MixedTab)
     {
-        if (Chapters.Open && Page>=89 && Page<=91 &&
-            (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
-             Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter))) return true;
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
         if (PipeTail || Chapters.Reply.Active()) {StopSpoolSound();Chapters.Reply={};}
@@ -646,14 +647,14 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
     // До допроса включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=(HallTape || (Before>=85 && Before<=91)) && Chapters.Open && Safe &&
+    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=91)) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
-        int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
+        int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
     const bool Matched=AtWall && Reply.Matched();
     const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
         Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
-    if (AtWall && Chapters.Open && !Changed && ChapterRole())
+    if (AtWall && Chapters.Open && !Changed && ChapterRole() && Chapters.Tape<0.)
     {
         const int Cue=Reply.Step(Dt,!MixedHall && Press(EKeys::E));
         if (Cue) SpoolKnockSound(Cue);
@@ -671,13 +672,23 @@ bool APosadkaMode::TickChapters(float Dt)
     // В №44 и №46 воспроизводится копия из №43. В №48 у Утюга отдельный дубль со двора.
     // При передаче руля или смене страницы звук не должен переходить в новую сцену.
     const bool CoinPage=Before==48 && Chapters.Book.CoinTake;
-    const bool TapePage=(Before==44 || Before==46 || CoinPage || HallTape) && !Changed && Chapters.Open && ChapterRole();
+    const bool Copy=Before==91 && Chapters.Book.HasLawyerCall();
+    const bool TapePage=(Before==44 || Before==46 || CoinPage || HallTape || Copy) &&
+        !Changed && Chapters.Open && ChapterRole();
+    const bool Listening=Chapters.Tape>=0.;
     if (Chapters.Tape>=0.)
     {
         if (std::isfinite(Dt) && Dt>0.f) Chapters.Tape+=Dt;
-        if (!TapePage || Chapters.Tape+1.e-6>=4.) StopTape();
+        if (!TapePage || Chapters.Tape+1.e-6>=(Copy ? PosadkaPardon::OfferLength:4.)) StopTape();
     }
-    if (!MixedHall && TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
+    // Enter не отнимает E у стука. Во время ритма не перебиваем реплику
+    // Царёва и не стираем уже принятый ответ. Выйти или выбрать можно всегда.
+    if (Copy && TapePage && !MixedHall && !Reply.Active() && Press(EKeys::Enter) && !Press(EKeys::I))
+    {
+        if (Listening) StopTape();
+        else {Chapters.Tape=0.;OfferPlayback();}
+    }
+    if (!Copy && !MixedHall && TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
     {
         Chapters.Tape=0.;
         if (HallTape) LotCompareSound();
@@ -778,5 +789,5 @@ bool APosadkaMode::TickChapters(float Dt)
         }
         SaveChapters();
     }
-    return Chapters.Open && (Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
+    return Chapters.Open && (MixedTab || Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
 }

@@ -513,6 +513,17 @@ void APosadkaMode::PardonSound()
     PlayChapterSignal(this,PardonNotice,Track,0.,true,V.Parts()>0);
 }
 
+// Допрос. Та же запись с площади с исходными паузами и ударами часов.
+// Начало очереди совпадает с первым отсчётом «Диск в обмен на помилование».
+void APosadkaMode::OfferPlayback()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    PosadkaPardon::Take Call;
+    Call.Rescue=1; // Первая реплика зависит от спасения и остаётся до начала фрагмента.
+    Call.Cut(PosadkaPardon::Phase::Call);
+    PlayChapterSignal(this,PardonNotice,PosadkaPardon::Dialogue::Play(Call),PosadkaPardon::OfferStart,true);
+}
+
 void APosadkaMode::StopPardonSound()
 {
     VoiceTail={};

@@ -223,7 +223,8 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     assert(bool(hud.find("Для сравнения дорожек"))==(r.Page==64));
     assert(bool(hud.find("заверить лист"))==(r.Page==49));
     const bool saved=r.Page==54 && r.Waiver && !r.BusCall();
-    assert(hud.find(c.Name) && hud.find(saved ? "показывать ли Вике":c.Action) && hud.find(r.Place()));
+    const bool offer=r.Page==91 && r.HasLawyerCall();
+    assert(hud.find(c.Name) && hud.find(saved ? "показывать ли Вике":offer ? "Потребуй защиты для Царёва":c.Action) && hud.find(r.Place()));
     assert(hud.find(c.Chapter==0 ? "ПРОЛОГ":c.Chapter==6 ? "ФИНАЛ":"ГЛАВА"));
     if (*r.Recall()) assert(hud.find(r.Recall()));
     // Обе строки сцены вместе должны воспроизвести исходный текст без потерь.
@@ -252,7 +253,16 @@ void Draw(const APosadkaMode& m,int width,int height,Coverage& seen)
     }
 
     assert(!hud.find("Передай руль"));
-    if (r.Page==91 && r.CanReply()) assert(hud.find(run.Reply.Prompt()));
+    if (offer && run.Tape>=0.)
+    {
+        assert(hud.find("Стоп") && !hud.find(run.Reply.Prompt()));
+        assert(hud.find(run.Tape<3. ? "Диск в обмен":run.Tape<6. ? "Там две фамилии":"Обе. В окошко"));
+    }
+    else if (r.Page==91)
+    {
+        if (r.CanReply()) assert(hud.find(run.Reply.Prompt()));
+        assert(bool(hud.find("Проверить запись"))==(offer && !run.Reply.Active()));
+    }
     if (r.Page==82 && r.LotTape)
         assert(hud.find(run.Tape<0. ? "Сравнить запись":run.Tape<2.8 ? "Антона — Вите":"двойной звон"));
     if (r.Page==48)
@@ -353,7 +363,13 @@ void Check(int w,int h,Coverage& seen)
     for (auto Phase:{WallReply::State::Idle,WallReply::State::Example,WallReply::State::Ready,
                      WallReply::State::First,WallReply::State::Matched,WallReply::State::Miss})
         for (double T:{0.,.25,.37,.51}) {Tap.Now=Phase;Tap.T=T;show();}
-    Tap={};r={};
+    Tap={};r.PardonClock=true;
+    for (bool Mark:{true,false})
+    {
+        r.RailMark=Mark;
+        for (double T:{-1.,0.,2.999,3.,5.999,6.,8.999}) {m.Chapters.Tape=T;show();}
+    }
+    m.Chapters.Tape=-1.;r={};
     while (r.Page<82)
     {
         const int N=r.Page;
@@ -574,6 +590,7 @@ void CafeChecks(int Width,int Height)
 
 #include "DebtPanel.inl"
 #include "LifebuoyPanels.inl"
+#include "OfferPanels.inl"
 #include "FreightPanel.inl"
 #include "DitchPanel.inl"
 #include "GatePanel.inl"
@@ -634,8 +651,9 @@ void DelightsPanels(int W,int H)
 
 int main(int argc,char** argv)
 {
-    assert(argc<=3);
-    if (argc==3) LifebuoyPanels(argv[2]);
+    assert(argc<=4);
+    if (argc>=3) LifebuoyPanels(argv[2]);
+    if (argc==4) OfferPanels(argv[3]);
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
         CafeChecks(w,h);
@@ -657,7 +675,7 @@ int main(int argc,char** argv)
         Check(w,h,c);
         assert(c.pages.size()==std::size(Cards) && c.timed.size()==5 && c.finals.size()==10);
         assert(c.wrongHero && c.locked && c.optional.size()==11);
-        for (int i:{19,20,34,42,44,46,49,50,51,78,31,33,37,38,52,54,68,76,81,89,93}) assert(c.third.count(i));
+        for (int i:{19,20,34,42,44,46,49,50,51,78,31,33,37,38,52,54,68,76,81,89,91,93}) assert(c.third.count(i));
         std::printf("%dx%d layouts=%d pages=%zu qte=%zu endings=%zu third=%zu locked=%d handovers=%d\n",
                     w,h,c.renders,c.pages.size(),c.timed.size(),c.finals.size(),c.third.size(),c.locked,c.wrongHero);
     }

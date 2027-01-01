@@ -3,6 +3,9 @@
 namespace PosadkaPardon
 {
 inline constexpr double Seconds=3.;
+// №91. В телефонной копии остались предложение, вопрос и ответ Ильи.
+inline constexpr int OfferFirst=3;
+inline constexpr double OfferStart=OfferFirst*Seconds,OfferLength=3*Seconds;
 enum class Phase {Idle,Call,Scan,Clue,Choice,Message,Pass,Trap,Switch,Raid,Review};
 enum class Voice {None,Tsarev,Utug,Ilya,Gosha,Officer};
 struct Word {Voice Actor;const char* Id;const char* Text;bool Silent=false;};

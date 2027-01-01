@@ -41,6 +41,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(UTF8_TO_TCHAR(C.Name),143,32,Paper);
         const bool Signed=R.Page==54 && R.Waiver && !R.BusCall();
         const char* Task=Signed ? "Дождись отъезда детей. Реши, показывать ли Вике лист из бокса Антона.":
+            R.Page==91 && R.HasLawyerCall() ?
+            "Потребуй защиты для Царёва. У тебя есть запись с обещанием адвоката.":
             R.Page==28 && Options.Count()==3 ?
             "Реши, как привезти лекарства Царёву. На связи Данк и ребята со сходки.":C.Action;
         Row(UTF8_TO_TCHAR(Task),191,23,Paper);
@@ -135,8 +137,20 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
-            if (R.Page==91 && R.CanReply())
-                Row(UTF8_TO_TCHAR(Play.Reply.Prompt()),352,18,Play.Reply.Window() ? Paper:Cool);
+            if (R.Page==91 && R.HasLawyerCall() && Play.Tape>=0.)
+            {
+                const int Slot=std::min(2,int((Play.Tape+1.e-6)/PosadkaPardon::Seconds));
+                const auto Quote=PosadkaPardon::Cue(PosadkaPardon::Phase::Call,PosadkaPardon::OfferFirst+Slot,1,false,false,0);
+                const FString Name=Quote.Actor==PosadkaPardon::Voice::Tsarev ? TEXT("Царёв"):TEXT("Черемных");
+                Row(Name+TEXT("     ")+UTF8_TO_TCHAR(Quote.Text)+TEXT("     /     Enter   Стоп"),352,18,Cool);
+            }
+            else if (R.Page==91)
+            {
+                if (R.CanReply())
+                    Row(UTF8_TO_TCHAR(Play.Reply.Prompt()),352,18,Play.Reply.Window() ? Paper:Cool);
+                if (R.HasLawyerCall() && !Play.Reply.Active())
+                    Row(TEXT("Enter     Проверить запись перед допросом"),R.CanReply() ? 374:352,17,Cool);
+            }
             if (R.Page==82 && R.LotTape)
             {
                 if (Play.Tape<0.) Row(TEXT("E     Сравнить запись из «Севера» со звуком за дверью"),352,18,Cool);
