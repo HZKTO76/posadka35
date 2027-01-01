@@ -1,0 +1,62 @@
+// Команды интерфейса и видимость всех состояний.
+#define P35_CLASH_DIRECTIONS
+#include "DawnDirections.cpp"
+#include "DeskReview.h"
+#ifndef UTF8_TO_TCHAR
+#define UTF8_TO_TCHAR(X) (X)
+#endif
+#include "SummitHud.inl"
+
+int main()
+{
+    using P=PosadkaSummit::Phase;
+    std::puts("width,height,hz,frames,spoken,lock,beat");
+    for (int Hz:{30,60,120})
+    for (const auto& [W,H]:{std::pair{1024,576},{1280,720},{1920,1080},{2560,1440},{3840,1080}})
+    {
+        APosadkaMode M(1);
+        APosadkaHud C(W,H);
+        auto& B=M.Chapters.Book;
+        auto& V=M.Motel.Summit;
+        int Frames=0,Lines=0,Lock=0,Beat=0;
+        const auto Draw=[&]()
+        {
+            C.Reset();C.SummitDirection(M,104.f,W,H);++Frames;
+        };
+        for (int Plan=1;Plan<=DeskReview::Plans;++Plan)
+        {
+            M.Motel={};
+            B=DeskReview::Book(Plan);
+            assert(B.Record(DeskReview::Path(Plan).Pick,true) && B.Record(Plan%2+1,false));
+            M.Chapters.Open=true;Draw();assert(C.Boxes.empty());
+            M.Chapters.Open=false;Draw();assert(C.Has("ДВА ОГНЯ"));
+            M.Motel.Number=93;M.Motel.Now=PosadkaStarlet::Step::Bed;
+            V.Begin(B);
+            while (V.Now!=P::End)
+            {
+                assert(V.Clock<50.);
+                Draw();assert(C.Has("Backspace"));
+                if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
+                if (V.Now==P::Hold)
+                {
+                    assert(C.Has("Скорость") && C.Has("Снос"));
+                    if (V.Ready()) {++Lock;assert(C.Has("Посадить"));}
+                }
+                if (V.Now==P::Relay)
+                {
+                    assert(C.Has("Утюгу"));V.Handover(true);continue;
+                }
+                if (V.Now==P::Listen)
+                {
+                    assert(C.Has("старому коду")==bool(V.Known && !V.Taps));
+                    if (V.OnBeat()) {++Beat;assert(C.Has("Сейчас"));}
+                }
+                const double Offset=V.Offset+V.Speed*.31;
+                V.Advance(1./Hz,Offset>16. ? -1:Offset< -16. ? 1:0,
+                    V.Ready() || (V.Now==P::Listen && V.T>=V.BeatAt()),V.Known);
+            }
+        }
+        assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
+        std::printf("%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lines,Lock,Beat);
+    }
+}

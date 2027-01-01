@@ -52,6 +52,7 @@
 #include "PosadkaRoccoLines.h"
 #include "PosadkaBendSound.h"
 #include "PosadkaClashSound.h"
+#include "PosadkaSummitLines.h"
 #include "PosadkaTermsLines.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
@@ -226,6 +227,7 @@ struct APosadkaMode
         PosadkaGrace::Take Grace;
         PosadkaRoof::Take Roof;
         PosadkaRocco::Take Rocco;
+        PosadkaSummit::Take Summit;
         PosadkaTerms::Take Terms;
         PosadkaDesk::Take Desk;
         PosadkaPardon::Take Pardon;
@@ -287,6 +289,9 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
+    TWeakObjectPtr<UAudioComponent> SummitTrack;
+    void SummitSound();
+    void StopSummitSound();
     void TermsSound();
     void BendSound(int Cue);
     void StopBendSound();
@@ -620,6 +625,14 @@ std::vector<int16_t> Play(const Take& V)
     return Render(V,[](auto&,const auto&){return false;});
 }
 }
+namespace PosadkaSummit::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const Line&,int){return false;});
+}
+}
+
 namespace PosadkaTerms::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)

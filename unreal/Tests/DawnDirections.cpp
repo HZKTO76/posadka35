@@ -158,6 +158,7 @@ struct APosadkaMode
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bSummitMissing=false;
     bool bClashMissing=false;
     bool bDeskMissing=false;
     bool bPardonMissing=false;
@@ -342,6 +343,7 @@ struct APosadkaHud
     void MeetDirection(const APosadkaMode&,float,float,float);
     void BackwaterDirection(const APosadkaMode&,float,float,float);
     void PierDirection(const APosadkaMode&,float,float,float);
+    void SummitDirection(const APosadkaMode&,float,float,float);
     void ClashDirection(const APosadkaMode&,float,float,float);
     void DeskDirection(const APosadkaMode&,float,float,float);
     void PardonDirection(const APosadkaMode&,float,float,float);
@@ -412,7 +414,7 @@ struct APosadkaHud
 using namespace PosadkaDawn;
 namespace D=PosadkaDawn::Road;
 #ifndef P35_FAMILIAR_DIRECTIONS
-static bool Near(FVector2D A,FVector2D B)
+[[maybe_unused]] static bool Near(FVector2D A,FVector2D B)
 {
     return std::hypot(A.X-B.X,A.Y-B.Y)<.0001;
 }

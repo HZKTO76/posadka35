@@ -548,7 +548,7 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_pacing(self):
-        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m84_line", "m90_line", "m91_line", "m92_line", "m100_line"):
+        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m84_line", "m90_line", "m91_line", "m92_line", "m93_line", "m100_line"):
             row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
             self.write([row])
             self.assertEqual(takes.sheet(self.path), [row])

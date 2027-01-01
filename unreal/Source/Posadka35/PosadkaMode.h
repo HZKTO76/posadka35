@@ -335,6 +335,11 @@ public:
     bool StartTermsWorld();
     bool UpdateTermsWorld();
     void ReleaseTerms();
+    bool TickSummit(float Dt);
+    void SummitSound();
+    void StopSummitSound();
+    TWeakObjectPtr<UAudioComponent> SummitTrack;
+    bool bSummitMissing=false;
     bool TickClash(float Dt);
     bool TickDesk(float Dt);
     bool TickPardon(float Dt);

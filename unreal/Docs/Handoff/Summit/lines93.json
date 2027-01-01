@@ -1,0 +1,16 @@
+[
+  {"key": "m93_deal", "speaker": "Dyusha", "text": "Витя у башни. Диск у Гоши.", "limit_ms": 2700},
+  {"key": "m93_bridge", "speaker": "Dyusha", "text": "К мосту тянут машины. Живо.", "limit_ms": 2700},
+  {"key": "m93_roma", "speaker": "Roma", "text": "Я у щита. Узнаёте два огня?", "limit_ms": 2700},
+  {"key": "m93_call", "speaker": "Roma", "text": "На крыше два огня. Веду вас.", "limit_ms": 2700},
+  {"key": "m93_wind", "speaker": "Utug", "text": "Сносит. Держи между огней.", "limit_ms": 2700},
+  {"key": "m93_marks", "speaker": "Tsarev", "text": "Сажаю. Смотри за дверью.", "limit_ms": 2700},
+  {"key": "m93_slow", "speaker": "Utug", "text": "Ещё метр. Плавно, Царь.", "limit_ms": 2700},
+  {"key": "m93_down", "speaker": "Dyusha", "text": "Выше! Уходи на круг.", "limit_ms": 2700},
+  {"key": "m93_reader", "speaker": "Roma", "text": "У двери старый код. Помнишь?", "limit_ms": 2700},
+  {"key": "m93_together", "speaker": "Dyusha", "text": "Жду условный. Замок на мне.", "limit_ms": 2700},
+  {"key": "m93_record", "speaker": "Utug", "text": "Диск и запись. Оба, слышишь?", "limit_ms": 2700},
+  {"key": "m93_pair", "speaker": "Tsarev", "text": "Сюда вместе. И назад вместе.", "limit_ms": 2700},
+  {"key": "m93_beat", "speaker": "Utug", "text": "Как в первом мешапе. Помню.", "limit_ms": 2700},
+  {"key": "m93_inside", "speaker": "Roma", "text": "Открою. Он в кабинете.", "limit_ms": 2700}
+]

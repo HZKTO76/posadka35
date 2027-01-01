@@ -352,6 +352,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->Motel.Pool.Active()) FundDirection(*Mode,0,W,H);
         else if (Mode->Motel.Backwater.Active()) BackwaterDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pier.Active()) PierDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Summit.Active()) SummitDirection(*Mode,0,W,H);
         else if (Mode->Motel.Clash.Active()) ClashDirection(*Mode,0,W,H);
         else if (Mode->Motel.Desk.Active()) DeskDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pardon.Active()) PardonDirection(*Mode,0,W,H);
@@ -551,6 +552,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==75) PierDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==81) LineDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==93) SummitDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==92) ClashDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==91) DeskDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==90) PardonDirection(*Mode,Top,W,H);
@@ -652,6 +654,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->bChapters && Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==75) PierDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==81) LineDirection(*Mode,104.f);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==93) SummitDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==92) ClashDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==91) DeskDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==90) PardonDirection(*Mode,104.f,W,H);

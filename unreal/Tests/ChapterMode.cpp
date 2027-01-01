@@ -190,6 +190,15 @@ struct APosadkaMode
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
     bool TickClash(float Dt);
+    bool TickSummit(float Dt);
+    bool bSummitMissing=false;
+    int AirCue=0;
+    void StopSummitSound(){AirCue=0;VoiceTail={};}
+    void SummitSound()
+    {
+        StopSummitSound();AirCue=Motel.Summit.Cue();
+        if (!Motel.Summit.Loop()) VoiceTail.Arm(Motel.Summit.Duration());
+    }
     void TickTerms(float Dt);
     bool StartTermsWorld(){return UpdateClashWorld();}
     void TermsSound(){StopBendSound();VoiceTail={};}
@@ -574,7 +583,7 @@ struct APosadkaMode
     void StopStarletSound(){++MotelSilences;}
     bool StartClashWorld(){return StartStarlet();}
     bool UpdateClashWorld(){return UpdateStarlet();}
-    void StopStarlet(){if (Motel.Number==92) StopBendSound();if (Motel.Number==91) {StopDeskSound();StopSpoolSound();}if (Motel.Number==90) StopPardonSound();if (Motel.Number==89) StopLandingSound();if (Motel.Number==88) StopRotorSound();if (Motel.Number==87) StopRoccoSound();if (Motel.Number==86) StopRoofSound();if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==93) StopSummitSound();if (Motel.Number==92) StopBendSound();if (Motel.Number==91) {StopDeskSound();StopSpoolSound();}if (Motel.Number==90) StopPardonSound();if (Motel.Number==89) StopLandingSound();if (Motel.Number==88) StopRotorSound();if (Motel.Number==87) StopRoccoSound();if (Motel.Number==86) StopRoofSound();if (Motel.Number==85) StopGraceSound();if (Motel.Number==84) StopPriceSound();if (Motel.Number==83) StopWharfSound();if (Motel.Number==82) StopGiftSound();if (Motel.Number==80) StopReelSound();if (Motel.Number==79) StopHaltSound();if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -1131,6 +1140,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "BendMode.inl"
 #include "ClashMode.inl"
 #include "TermsMode.inl"
+#include "SummitMode.inl"
 #include "PardonMode.inl"
 #include "LandingMode.inl"
 #include "RotorMode.inl"
@@ -1257,6 +1267,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--summit") {SummitRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--terms") {TermsRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--clash") {ClashRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bend") {BendRuns(argv[1]);BendTrace(argv[1]);return 0;}
@@ -1360,6 +1371,7 @@ int main(int argc,char** argv)
     BendRuns(Root);
     ClashRuns(Root);
     TermsRuns(Root);
+    SummitRuns(Root);
     PardonRuns(Root);
     LandingRuns(Root);
     RotorRuns(Root);

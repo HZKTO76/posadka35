@@ -1,0 +1,58 @@
+// №93. Экспорт реальной постановки на 120 Гц, выбор и повторный заход.
+#include "StarletCast.h"
+#include "PosadkaSummitScene.h"
+#include "DeskReview.h"
+
+int main(int argc,char** argv)
+{
+    if (argc!=6) return 2;
+    using namespace StarletReview;
+    namespace X=PosadkaSummit;
+    using P=X::Phase;
+    const fs::path Out=argv[3];
+    const int Plan=std::atoi(argv[4]);
+    const double Time=std::atof(argv[5]);
+    if (Plan<1 || Plan>2 || !std::isfinite(Time) || Time>60.) return 2;
+    S::Night N;
+    N.Number=93;N.Now=S::Step::Bed;
+    auto& V=N.Summit;
+    for (int I=1;I<=DeskReview::Plans;++I)
+    {
+        auto Book=DeskReview::Book(I);
+        assert(Book.Record(DeskReview::Path(I).Pick,true));
+        Book.Answered=DeskReview::Path(I).Matched;
+        assert(Book.Record(Plan,false));
+        if (Book.Extra(86)==(Plan==2)) {V.Begin(Book);break;}
+    }
+    assert(V.Active());
+    if (Time<0.)
+    {
+        assert(S::PartCount(N)==X::Total);
+        if (Time==-1.)
+        {
+            for (int I=0;I<X::Total;++I)
+                Prop(X::Part(I),Out/("summit_"+std::to_string(I)+".p35"));
+            std::ofstream(Out/"parts93.txt")<<X::Total<<'\n';
+        }
+        std::puts("tick,phase,elapsed,cut,offset_cm,speed_cm_s,ready,attempts,friend,taps,code,voice");
+    }
+    const int End=Time<0. ? 7200:int(std::lround(Time*120.));
+    for (int I=0;I<End;++I)
+    {
+        if (Time<0.) std::printf("%d,%d,%.4f,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%s\n",I,int(V.Now),V.T,
+            S::Camera(N).Cut,V.Offset,V.Speed,int(V.Ready()),V.Attempts,int(V.Pass),V.Taps,int(V.CodeUsed),V.Speak().Key);
+        if (V.Now==P::End) break;
+        if (V.Now==P::Relay && V.T>1.) V.Handover(true);
+        const int Axis=std::abs(V.Offset+.31*V.Speed)<16. ? 0:V.Offset+.31*V.Speed>0. ? -1:1;
+        const bool Retry=Plan==2 && !V.Attempts;
+        const bool Hit=V.Now==P::Hold ? (Retry ? V.T>.5:V.Ready() && V.T>2.1):
+            V.Now==P::Listen && V.T>=V.BeatAt();
+        V.Advance(1./120.,Retry ? 0:Axis,Hit,V.Now==P::Listen && V.Known && V.T>.83);
+        N.T=V.T;N.Clock=V.Clock;
+    }
+    if (Time<0.) {assert(V.Now==P::End && V.CodeUsed==(Plan==2));return 0;}
+    assert(S::ShowWriter(N) && S::ShowPartner(N));
+    Cast Actors(argv[1],argv[2]);
+    Actors.Place(N,false,Out);Actors.Place(N,true,Out);
+    Frame(N);
+}

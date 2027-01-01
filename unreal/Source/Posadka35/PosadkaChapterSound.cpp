@@ -41,6 +41,7 @@
 #include "PosadkaBendSound.h"
 #include "PosadkaClashSound.h"
 #include "PosadkaTermsLines.h"
+#include "PosadkaSummitLines.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -505,6 +506,21 @@ void APosadkaMode::StopRoccoSound()
     if (RoccoEcho.IsValid()) RoccoEcho->Stop();
     RoccoNotice=nullptr;
     RoccoEcho=nullptr;
+}
+
+void APosadkaMode::SummitSound()
+{
+    StopSummitSound();
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Mix=PosadkaSummit::Dialogue::Play(Motel.Summit);
+    if (!Mix.empty()) PlayChapterSignal(this,SummitTrack,Mix,0.,true,!Motel.Summit.Loop());
+}
+
+void APosadkaMode::StopSummitSound()
+{
+    if (SummitTrack.IsValid()) SummitTrack->Stop();
+    SummitTrack=nullptr;
+    VoiceTail={};
 }
 
 // Новый дубль после побега использует свободный канал дороги.

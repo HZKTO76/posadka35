@@ -1,0 +1,151 @@
+// От площади к двери. Сохранение уже содержит решение на дороге.
+static void SummitRuns(const fs::path& Root)
+{
+    using P=PosadkaSummit::Phase;
+    FPaths::Root=(Root/"summit").string();
+    assert(fs::create_directories(Root/"summit"/"SaveGames"));
+    std::ofstream Csv(Root/"summit.csv");
+    Csv<<"hz,plan,deal,attempts,touch_ms,offset_cm,speed_cm_s,misses,code,total_ms\n";
+    int Done=0,Codes=0,Interruptions=0;
+    for (int Hz:{30,60,120}) for (int Plan=1;Plan<=DeskReview::Plans;++Plan)
+    for (int Pick:{1,2}) for (int Trial:{0,1})
+    {
+        auto B=DeskReview::Book(Plan);
+        const auto D=DeskReview::Path(Plan);
+        assert(B.Record(D.Pick,true));B.Answered=D.Matched;
+        assert(B.Record(Pick,false) && B.Page==93);
+        const auto Disk=B.Encode();
+        std::ofstream(ChapterFile().c_str(),std::ios::binary)<<Disk;
+        APosadkaMode M;
+        M.Story.Lead=Hero::Tsarev;
+        M.BeginChapters();M.Auto.DriverSeat.Partner=false;
+        M.Auto.At={PosadkaPardon::Venue.X*100.,PosadkaPardon::Venue.Y*100.,0.};
+        auto& V=M.Motel.Summit;
+        int Frames=0;
+        const auto Key=[&](K Press=K::None,K Other=K::None)
+        {
+            const bool Before=V.Active();
+            M.User.Key=Press;M.User.Chord=Other;
+            const bool Taken=M.TickChapters(1.f/Hz);
+            assert(!Before || Taken);
+            if (Press==K::Tab && Other!=K::None) assert(Taken);
+            M.User.Key=M.User.Chord=K::None;
+            assert(M.Chapters.Book.Page==93 && M.Auto.DriverSeat.Partner==(M.Story.Lead==Hero::Utyug));
+            if (V.Active())
+            {
+                assert(M.Motel.Number==93 && !M.Chapters.Open && V.WantsFriend()==M.Auto.DriverSeat.Partner);
+                assert(V.Cue()==M.AirCue);
+            }
+            else assert(!M.AirCue);
+            assert(++Frames<Hz*125);
+        };
+        const auto Preserved=[&]()
+        {
+            std::string S;assert(ReadChapters(S));
+            assert(!V.Active() && !M.Motel.Active() && M.Chapters.Book.Encode()==Disk && Disk==S);
+        };
+        const auto Wait=[&](P Goal){while (V.Now!=Goal) {assert(V.Active());Key();}};
+        if (Plan==1)
+        {
+            M.Auto.At.Y+=234.;Key(K::E);Preserved();M.Auto.At.Y-=234.;
+            Key(K::E,K::Tab);Preserved();
+            for (auto Other:{K::M,K::G,K::F,K::F6,K::PageDown,K::E,K::Enter})
+            {
+                Key(K::Tab,Other);Preserved();
+                assert(M.Story.Lead==Hero::Tsarev);
+            }
+            M.Chapters.Open=true;
+            Key(K::Tab,K::M);Key(K::Tab,K::G);assert(M.Chapters.Open);Preserved();
+            M.Chapters.Open=false;
+            M.Stage=false;Key(K::E);Preserved();assert(M.bSummitMissing);M.Stage=true;
+            for (auto Out:{K::BackSpace,K::F6,K::M,K::PageDown,K::G,K::F})
+            {
+                Key(K::E);assert(V.Active());Key(Out);Preserved();++Interruptions;
+            }
+            Key(K::E);M.Camera=false;Key();Preserved();M.Camera=true;
+            Key(K::E);M.Pursuit.Stars=1;Key();Preserved();M.Pursuit.Stars=0;
+        }
+        Frames=0;
+        const auto Land=[&](bool Miss)
+        {
+            Wait(P::Hold);
+            assert(!V.Ready() && V.DealMade==(Pick==1));
+            if (Miss)
+            {
+                Key(K::E,K::One);assert(!V.Attempts);
+                Key(K::E);assert(V.Now==P::Abort);Wait(P::Hold);
+            }
+            while (!V.Ready())
+            {
+                const double E=V.Offset+.31*V.Speed;
+                Key(E>16. ? K::One:E< -16. ? K::Two:K::None);
+            }
+            Key(K::E);
+            assert(V.Now==P::Land && V.Attempts==int(Miss));
+        };
+        Key(K::E);assert(V.Active());
+        if (Plan==2 && Trial)
+        {
+            Land(false);Wait(P::Relay);
+            Key(K::Tab);assert(V.Pass);
+            Key(K::R);assert(V.Now==P::Approach && !V.Pass && !V.Misses);
+            Key(K::BackSpace);Preserved();
+            Frames=0;Key(K::E);
+        }
+        Land(Trial);
+        const int Touch=Frames;
+        const double At=V.StartOffset,Speed=V.StartSpeed;
+        Wait(P::Relay);
+        Key(K::E,K::Tab);assert(!V.Pass);
+        const auto Denied=[&](K Action)
+        {
+            const auto Step=V.Now;
+            const bool Was=V.Pass;
+            M.User.Authority=false;Key(Action);M.User.Authority=true;
+            assert(V.Now==Step && V.Pass==Was);
+            M.Auto.bGrounded=false;Key(Action);M.Auto.bGrounded=true;
+            assert(V.Now==Step && V.Pass==Was);
+            M.Auto.Speed.X=50.;Key(Action);M.Auto.Speed.X=0.;
+            assert(V.Now==Step && V.Pass==Was);
+            M.User.Key=Action;
+            M.Auto.DriverSeat.Partner=!Was;
+            assert(M.TickChapters(1.f/Hz) && V.Now==Step && V.Pass==Was && M.Auto.DriverSeat.Partner!=Was);
+            M.Auto.DriverSeat.Partner=Was;
+            assert(M.TickChapters(0.f) && V.Now==Step && V.Pass==Was);
+            M.User.Key=K::None;
+        };
+        Denied(K::Tab);
+        M.Auto.DriverSeat.Ready=false;Key(K::Tab);assert(!V.Pass && V.Blocked);
+        M.Auto.DriverSeat.Ready=true;Key(K::Tab);assert(V.Pass && !V.Blocked && V.Now==P::Listen);
+        Denied(K::R);
+        if (Trial)
+        {
+            Key(K::E);assert(V.Misses==1);
+            while (V.Misses==1) Key();
+            assert(V.Taps==0 && V.Misses==2);
+            Key(K::Three);
+            assert(V.CodeUsed==B.Extra(86));
+        }
+        const bool Code=V.CodeUsed;
+        if (Code) ++Codes;
+        else
+        {
+            for (int I=0;I<2;++I)
+            {
+                while (V.T<V.BeatAt()) Key();
+                Key(K::E);
+                assert(V.Taps==I+1);
+            }
+        }
+        assert(V.Now==P::Unlock);
+        const int Misses=V.Misses;
+        while (V.Active()) Key(K::Two);
+        Preserved();
+        assert(M.Chapters.Open && M.Auto.DriverSeat.Partner);
+        Csv<<Hz<<','<<Plan<<','<<int(Pick==1)<<','<<Trial<<','<<1000.*Touch/Hz<<','<<At<<','
+            <<Speed<<','<<Misses<<','<<Code<<','<<1000.*Frames/Hz<<'\n';
+        ++Done;
+    }
+    assert(Done==288 && Codes>0 && Codes<144 && Interruptions==72);
+    std::printf("Summit: %d visits, %d codes, %d cancels, journal unchanged\n",Done,Codes,Interruptions);
+}
