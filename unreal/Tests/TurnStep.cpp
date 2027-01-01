@@ -94,7 +94,7 @@ void Travel(int Hz,int Sign,int Route,const Library& G,const Model& M,bool Partn
     }
     std::printf("%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.5f\n",
         int(Partner),Hz,Sign,Route,MaxPelvis,MaxKnee,100*Separation,100*Behind,100*Clear,Visible,Bank);
-    assert(Visible==0 && Clear>.012f && Separation>.10f && MaxKnee<9);
+    assert(Visible==0 && Clear>.012f && Separation>.10f && MaxKnee<8);
     assert(Route==0 ? Bank==0.f:Bank>.03f);
     assert(S.Current==Mode::Rest && S.Move==0 && std::abs(S.Turn)<.001f && std::abs(S.Lean)<.001f);
 }

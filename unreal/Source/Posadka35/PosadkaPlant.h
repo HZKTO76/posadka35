@@ -209,12 +209,17 @@ public:
         const float Left=.5f+.44f*(Planted[1]-Planted[0]);
         Goal[0].X+=Separate*Left;
         Goal[1].X-=Separate*(1.f-Left);
+        // На прямом шаге смягчить приём веса от пятки до середины
+        // опоры. При повороте ноги уже согнуты из-за короткого шага.
+        const float Strike=std::fmod(S.Phase,.5f);
+        const float Load=Smooth(Strike/.10f)*Smooth((.34f-Strike)/.14f);
+        const float Extension=.859f-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
         for (int I:{0,1})
         {
             const Vec A=Goal[I];
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
-            const float Reach=std::sqrt(std::max(0.f,.859f*.859f-D.X*D.X-D.Z*D.Z));
+            const float Reach=std::sqrt(std::max(0.f,Extension*Extension-D.X*D.X-D.Z*D.Z));
             Drop=std::max(Drop,D.Y-Reach);
         }
         // Разгружаем таз, если иначе колено пришлось бы вытянуть за длину костей.
