@@ -19,8 +19,10 @@ int main()
         Tick(0);
         assert(S.Cut);
         for(int I=0;I<Hz;++I) Tick(0);
-        Tick(120,120);
+        Tick(50,120);
         assert(!S.Cut && S.Current==Mode::Start && S.YawStep>0);
+        for(int I=0;I<Hz;++I) Tick(50);
+        assert(S.Current==Mode::Walk);
         for(float V:{50,100,150,200,310,450,550})
         {
             for(int I=0;I<2*Hz;++I) Tick(V);
@@ -48,6 +50,11 @@ int main()
         assert(S.Current==Mode::Land && S.Landing>0);
         for(int I=0;I<Hz;++I) Tick(150);
         assert(S.Landing==0 && S.Current==Mode::Walk && S.Air==0);
+        const float Phase=S.Phase;
+        R.X+=16.5;
+        S.Advance(R,.11f,false,0);
+        assert(!S.Cut && std::abs(S.Speed-150)<.01f && S.Current==Mode::Walk);
+        assert(std::remainder(S.Phase-Phase,1.f)>.1f);
         R.X+=900;
         Tick(0);
         assert(S.Cut && S.Move==0 && S.Distance==0);

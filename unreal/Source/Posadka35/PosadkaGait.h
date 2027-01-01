@@ -17,6 +17,7 @@ namespace PosadkaGait
 struct UpperBody
 {
     float IdleTime=0,Focus=0,Shoulders=0,Turn=0,Pitch=0,Lean=0,ArmSwing=0;
+    float Bank=0,Load=0;
 };
 
 class Library
@@ -113,6 +114,7 @@ class Library
         // головы отпускает собственная пружина, не быстрый вес шага.
         const float Rest=1.f-Air;
         if (Rest<=0) return;
+        if (A.Bank!=0 || A.Load!=0) Spin(1,0,-A.Load*Rest,A.Bank*Rest);
         Spin(2,A.Shoulders*Rest,0,A.Lean*Rest*(1.f-Move));
         // Сохраняем кивок и наклон старого ключа, гасим только горизонтальный
         // обзор, чтобы он не суммировался со взглядом на собеседника.
