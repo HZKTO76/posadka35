@@ -10,6 +10,9 @@
 
 namespace
 {
+constexpr bool ChapterFileSizeValid(int64 Size) {return Size>0 && Size<=128;}
+static_assert(!ChapterFileSizeValid(0) && ChapterFileSizeValid(128) && !ChapterFileSizeValid(129));
+
 FString ChapterFile()
 {
     return FPaths::ProjectSavedDir()/TEXT("SaveGames/ChapterReading.p35story");
@@ -31,7 +34,7 @@ bool ReadChapters(std::string& Out)
         return true;
     }
     TArray<uint8> Bytes;
-    if (Size<=0 || Size>128 || !FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()!=Size) return false;
+    if (!ChapterFileSizeValid(Size) || !FFileHelper::LoadFileToArray(Bytes,*Path) || Bytes.Num()!=Size) return false;
     Out.assign(reinterpret_cast<const char*>(Bytes.GetData()),Bytes.Num());
     return true;
 }
@@ -110,6 +113,12 @@ void APosadkaMode::SaveChapters()
     const auto HutSave=HaltOrder.Save(Chapters.Book,SpoolOrder.Save(Chapters.Book,LotOrder.Save(Chapters.Book,DeskSave)));
     const auto CafeSave=GiftOrder.Save(Chapters.Book,LineOrder.Save(Chapters.Book,ReelOrder.Save(Chapters.Book,HutSave)));
     const auto State=PriceOrder.Save(Chapters.Book,WharfOrder.Save(Chapters.Book,CafeSave));
+    // Нельзя заменять рабочий журнал данными, которые отвергнет ReadChapters.
+    if (!ChapterFileSizeValid(int64(State.size())))
+    {
+        ChapterWarning=TEXT("Журнал не помещается в файл. Предыдущая запись сохранена.");
+        return;
+    }
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();

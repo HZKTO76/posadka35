@@ -184,6 +184,65 @@ void PriceRuns(const fs::path& Root)
             ++Runs;Matched+=Hit;
         }
     }
+    // Самый длинный старый журнал из ContractPaths. Отдельный запуск на каждом стыке.
+    int Legacy=0;
+    for (int Hz:{30,60,120}) for (char Family:std::string("CA"))
+    for (int Signal:{0,1,2}) for (int Pick:{1,2}) for (bool Witness:{false,true})
+    {
+        const std::string Base=std::string("R/K/E30/B29/L20/D28/S26/P35")+Family+"3/0E/"+
+            "111133133113211111211112133233332"+std::string(50,'1')+"1.";
+        assert(Base.size()==118);
+        PosadkaChapters::Reading B;
+        assert(B.Decode(Base) && B.Page==84 && B.Encode()==Base);
+        B.WharfSignal=Signal;
+        const auto Entry=B.Encode();
+        // Вызов завершён, впереди последнее слово Гоши. После запуска нужна та же сцена.
+        const X::Order Done{true,true,Witness,Pick};
+        const auto Paused=Done.Save(B,"");
+        assert(Paused.size()==127);
+        Store(Paused);
+        APosadkaMode M;
+        M.BeginChapters();
+        assert(M.ChapterWarning.IsEmpty() && M.PriceOrder==Done && M.Chapters.Book.Encode()==Entry);
+        M.Auto.At={100.*PosadkaWharf::Venue.X,100.*PosadkaWharf::Venue.Y,0.};
+        M.Story.Lead=PosadkaStory::Hero::Tsarev;
+        const auto Press=[&](K Key)
+        {
+            M.User.Key=Key;assert(M.TickChapters(1.f/Hz));M.User.Key=K::None;
+        };
+        Press(K::E);
+        assert(M.Motel.Price.Now==P::After);
+        for (int T=0;T<18*Hz;++T) Press(K::None);
+        assert(M.Motel.Price.Ready());
+        Press(K::E);
+        APosadkaMode Next;
+        Next.BeginChapters();
+        auto& Fifth=Next.Chapters.Book;
+        assert(Next.ChapterWarning.IsEmpty() && Fifth.Page==85 && Fifth.PortWitness==Witness);
+        assert(Fifth.WharfSignal==Signal && Fifth.Choice[84]==Pick && Read().size()==119);
+        assert((std::string_view(Fifth.Recall()).find("причал")!=std::string_view::npos)==Witness);
+        // На пути с двумя пропущенными спасениями третий выбор даёт только свидетель.
+        while (!Fifth.Finished())
+        {
+            const int Page=Fifth.Page;
+            const int Choice=Page==87 || Page==88 ? 2:Page==89 && Witness ? 3:1;
+            assert(Fifth.Record(Choice,true));
+            Next.SaveChapters();
+            assert(Next.ChapterWarning.IsEmpty() && Read()==Fifth.Encode());
+        }
+        assert(Read().size()==128);
+        APosadkaMode End;
+        End.BeginChapters();
+        auto& Last=End.Chapters.Book;
+        assert(End.ChapterWarning.IsEmpty() && Last.Result() && Last.Encode()==Fifth.Encode());
+        assert(Last.Extra(89)==Witness);
+        while (Last.Page>84) assert(Last.Undo());
+        End.SaveChapters();
+        assert(End.ChapterWarning.IsEmpty() && Read()==Entry && !Last.PortWitness);
+        ++Legacy;
+    }
+    assert(Legacy==72);
+    std::printf("Price legacy: %d routes through 127-byte checkpoint, chapter 5 and 128-byte ending\n",Legacy);
     Csv.close();assert(Csv.good());
     assert(Runs==648 && Loads==1620 && Matched==216 && Failed==18);
     std::printf("Price: %d runs, %d restores, %d matches, %d rejected, %d failed moves\n",
