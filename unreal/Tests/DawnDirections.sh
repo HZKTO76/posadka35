@@ -19,6 +19,7 @@ case ${2:-Dawn} in
     Cylinder) mission=Cylinder; report=cylinder ;;
     Meet) mission=Meet; report=meet ;;
     Pier) mission=Pier; report=pier ;;
+    Rotor) mission=Rotor; report=rotor ;;
     Rocco) mission=Rocco; report=rocco ;;
     Roof) mission=Roof; report=roof ;;
     Grace) mission=Grace; report=grace ;;

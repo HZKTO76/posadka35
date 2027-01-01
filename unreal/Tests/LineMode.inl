@@ -393,6 +393,32 @@ void LineRuns(const fs::path& Root)
             assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.Undo() && Cold.Encode()==AtHotel);
             assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
             Key(K::Tab);assert(M.ChapterRole() && !M.Auto.DriverSeat.Partner);
+
+            // №88. На поле пилотирует Царёв. Ждём окончания фраз, в том числе на стыке с зависанием.
+            using Air=PosadkaRotor::Phase;
+            const auto& Flight=M.Motel.Rotor;
+            const auto GateDisk=Read();
+            Key(K::E);assert(Flight.Now==Air::Entry && Flight.Signal==B.Choice[87]);
+            const auto Channel=[&](Air Next)
+            {
+                const auto Was=Flight.Now;
+                const int Duration=Flight.Parts()*3;
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Flight.Now==Was && M.VoiceTail.Held>0.);
+                for (int J=0;J<Hz/5 && Flight.Now==Was;++J) Key(K::None);
+                assert(Flight.Now==Next && !M.VoiceTail.End);
+            };
+            Channel(Air::Board);Channel(Air::Cruise);Channel(Air::Hover);
+            if (Friend) Wait(6*Hz);
+            for (int I=0;I<3*Hz/2;++I) Key(K::One);
+            Wait(3*Hz/2);assert(Flight.Locked());
+            Key(K::E);assert(Flight.Now==Air::Call && Flight.Smooth!=Friend);
+            Channel(Air::Choice);Key(Trial%2 ? K::One:K::Two);
+            Channel(Air::Review);Key(K::E);
+            assert(B.Page==89 && B.Choice[88]==(Trial%2 ? 1:2) && !M.Auto.DriverSeat.Partner);
+            assert(Cold.Decode(Read()) && Cold.OptionsNow().Count()==2+int(B.Choice[87]!=2 || Trial%2 || Pause));
+            assert(Cold.Undo() && Cold.Encode()==GateDisk && Cold.Undo() && Cold.Encode()==AtHotel);
+            assert(Cold.Undo() && Cold.Undo() && Cold.Encode()==AtPort);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);

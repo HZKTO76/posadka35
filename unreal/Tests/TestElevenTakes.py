@@ -177,6 +177,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_rotor_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Rotor/lines88.json"
+        self.call()
+        for role in ("Utug", "Tsarev", "Roma"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Gosha", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_rocco_sheet(self):
         self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Rocco/lines87.json"
         self.call()

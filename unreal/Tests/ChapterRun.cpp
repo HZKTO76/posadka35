@@ -245,7 +245,7 @@ int Run(int Hz,Route Path)
         if (N==81) assert(Extra==(R.First(45) && R.Extra(52)));
         if (N==54) assert(Extra==(R.Extra(37) && R.Choice[53]==2));
         if (N==68) assert(Extra==R.Extra(12));
-        if (N==89) assert(Extra==(R.First(87) || R.First(88)));
+        if (N==89) assert(Extra==(R.Choice[87]!=2 || R.First(88) || R.PortWitness));
         if (N==93)
         {
             assert(R.OptionsNow().Count()==(Split || Path.Deal ? 3:2));
@@ -313,6 +313,58 @@ static void GarageAndTribute()
     }
 }
 
+// Из журналов предельной длины у стадиона вводим решения только через Step.
+// В №89 должны сохраниться и доступность третьей кнопки, и причина её появления.
+void Landing(int Hz)
+{
+    int Passed=0,Blocked=0;
+    for (bool Live:{false,true}) for (int Dog:{1,2,3}) for (int Crew:{1,2})
+    {
+        const auto Base=std::string("R/K/E30/B29/L20/D28/S26/P35C3/0E/")+
+            "111133133113211111211112133233332"+std::string(51,'1')+
+            (Live ? 'a':'1')+'b'+'c'+'.';
+        Session S{{},Hz};
+        auto& R=S.Game.Book;
+        assert(R.Decode(Base) && R.Page==87 && R.PortWitness==Live && R.RoofSignal && R.Extra(86));
+        S.Start();
+        S.Page(Dog,false);
+        S.Page(Crew,false);
+        const auto Prior=R.Encode();
+        const bool Alone=Dog==2 && Crew==2;
+        const std::string_view Text=R.Recall();
+        assert(Prior.size()==123 && R.Page==89 && !Text.empty());
+        assert((Text.find("свист")!=std::string_view::npos)==(Dog==3));
+        if (Crew==1) assert(Text.find("экипаж")!=std::string_view::npos);
+        assert((Text.find("Дежурный")!=std::string_view::npos)==bool(Alone && Live));
+        if (Alone && !Live)
+        {
+            assert(R.OptionsNow().Count()==2 && (Text.find("одного")!=std::string_view::npos));
+            S.Tick({.Pick=3});
+            assert(R.Encode()==Prior);
+            ++Blocked;
+        }
+        else assert(R.OptionsNow().Count()==3);
+        for (int Way=1;Way<=R.OptionsNow().Count();++Way)
+        {
+            auto T=S;
+            T.Page(Way,false);
+            auto& B=T.Game.Book;
+            assert(B.Page==90 && B.Encode().size()==124);
+            const std::string_view After=B.Recall();
+            assert((After.find(Way==1 ? "Ошейник":Way==2 ? "ждёт":Alone ? "Дежурный":"вместе")!=std::string_view::npos));
+            T.Page(1,false);
+            assert((std::string_view(B.Recall()).find("Рома")!=std::string_view::npos));
+            for (int I=0;I<2;++I) T.Tick({.Undo=true},true);
+            assert(B.Encode()==Prior && std::string_view(B.Recall())==Text);
+            for (int I=0;I<2;++I) T.Tick({.Undo=true},true);
+            assert(B.Encode()==Base);
+            ++Passed;
+        }
+    }
+    assert(Passed==35 && Blocked==1);
+    std::fprintf(stderr,"%d Hz: 35 landing choices restored, 1 unavailable, #87-91 OK\n",Hz);
+}
+
 int main()
 {
     GarageAndTribute();
@@ -327,6 +379,7 @@ int main()
     std::puts("hz,route,friendship,garage_usd,violent,deal,button,ending,reloads,wrong_role,third,qte_pass,qte_miss");
     for (int Hz:{30,60,120})
     {
+        Landing(Hz);
         std::array<int,11> Hits{};
         for (int Score:{-4,-2,2,4}) for (const auto& Plan:Plans)
         for (bool Violent:{false,true}) for (bool Deal:{false,true})

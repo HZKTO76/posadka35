@@ -107,7 +107,7 @@ struct Cast
         const float Blink=S::Pose(N,Friend,Gait,Rig,B.data());
         const float Closed=Cue.Lids(Blink);
         for (float F:B) assert(std::isfinite(F));
-        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 || N.Number==51 || N.Number==52 || N.Number==59 || N.Number==60 || N.Number==62 || N.Number==63 || N.Number==71 || N.Number==70 || N.Number==69 || N.Number==68 || N.Number==67 || N.Number==66 || N.Number==65 || N.Number==64 || N.Number==57 || N.Number==56 || N.Number==55 || N.Number==54 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
+        assert(Closed>=0.f && Closed<=1.0001f && (N.Number==88 || N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 || N.Number==51 || N.Number==52 || N.Number==59 || N.Number==60 || N.Number==62 || N.Number==63 || N.Number==71 || N.Number==70 || N.Number==69 || N.Number==68 || N.Number==67 || N.Number==66 || N.Number==65 || N.Number==64 || N.Number==57 || N.Number==56 || N.Number==55 || N.Number==54 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false);
     }
 };
