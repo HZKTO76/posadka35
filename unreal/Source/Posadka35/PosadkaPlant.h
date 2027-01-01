@@ -144,6 +144,10 @@ public:
         Axes Boot[2];
         float Drop=.044f*S.Landing;
         const float BendStep=Travel ? Smooth((1.f-S.Amplitude)*2.4f):0.f;
+        // P35G даёт полный размах бега уже при 4 м/с, а записан на 5,5 м/с.
+        // На коротком беговом шаге позже снимаем вес с носка. Оставляем
+        // исходный перекат на спринте и при смешивании с ходьбой.
+        const float ShortRun=Smooth((S.Run-.75f)/.2f)*Smooth((530.f-S.Speed)/110.f);
         for(int I:{0,1})
         {
             auto& P=Pair[I];
@@ -164,7 +168,7 @@ public:
                 // В дуге стопа дольше поддерживает корпус. На прямой
                 // оставляем колену больше времени для переноса вперёд.
                 const float ArcHold=.02f*Smooth((std::abs(S.Turn)-.14f)/.19f);
-                const float Toe=.55f-.30f*S.Run+(.02f+ArcHold)*(1.f-S.Run);
+                const float Toe=.55f-.30f*S.Run+(.02f+ArcHold)*(1.f-S.Run)+.025f*ShortRun;
                 W=Smooth((Phase-Heel)/.041f)*Smooth((Toe+.123f-Phase)/.123f);
                 // На переносе бегового шага исходный клип задевает землю
                 // до реального приземления. Убираем повторный удар пятки.
@@ -306,7 +310,10 @@ public:
             Pair[I].Gap=std::min(Pair[I].Gap,P.Y-Plane);
             Low=std::min(Low,P.Y-Plane);
         }
-        const float Align=std::clamp(Low,-.04f,.05f)*(Low>0 ? 1.f-S.Run:1.f)*Contact;
+        // Пока нижняя подошва принимает вес, выбираем остаток просвета
+        // под ней. До реального отталкивания плавно отпускаем корпус.
+        const float Pressure=Smooth((Strike-.04f)/.105f)*Smooth((.32f-Strike)/.125f);
+        const float Align=std::clamp(Low,-.04f,.05f)*(Low>0 ? 1.f-S.Run*(1.f-ShortRun*Pressure):1.f)*Contact;
         if (Low<.12f)
         {
             for (auto& P:Pair) P.Gap-=Align;

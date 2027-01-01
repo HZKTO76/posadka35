@@ -23,6 +23,9 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths RunT
         Gait|Hero|Footing|FeetClip) "$out/$test" "${args[@]}";;
         *) "$out/$test" "${args[@]}" > "$out/$test.csv";;
     esac
+    if [[ $test == RunTurns ]]; then
+        "$out/$test" "$data" "$utug" --air > "$out/Air.csv"
+    fi
     echo "$test OK"
 done
 python3 -B Tests/PivotCompare.py Docs/Handoff/Pivot/Before.csv "$out/PivotPaths.csv" > "$out/PivotCompare.csv"

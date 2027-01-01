@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[Бег зигзагом и смена опоры](Docs/Handoff/StrideContact.md) · [Царёв до и после, Blender вне UE, 51 КиБ](Docs/Handoff/StrideContact/Weave.jpg)
+
 [Встреча у бордюра и развороты](Docs/Handoff/TurnBrake.md) · [Опора в сценке, C++ вне UE, 81 КиБ](Docs/Handoff/TurnBrake/Moment.jpg) · [Шаг Царёва до и после, Blender вне UE, 4 с, 191 КиБ](Docs/Handoff/TurnBrake/Switch.mp4)
 
 [№93 · Хват поручня перед прыжком](Docs/Handoff/RailGrip.md) · [Царёв до и после, Blender вне UE, 84 КиБ](Docs/Handoff/RailGrip/Rail.jpg)
