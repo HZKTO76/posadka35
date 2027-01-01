@@ -2,6 +2,7 @@
 // P35G в метрах. Положение ног и поза кистей привязаны к пути колёс.
 #pragma once
 #include "PosadkaWard.h"
+#include "PosadkaTrolleyStep.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaExpression.h"
 #include "PosadkaReunionPose.h"
@@ -25,7 +26,82 @@ inline PosadkaFace::Cue Look(const Rescue& V)
 }
 
 // В ФАПе тот же поручень. Длину шага и реакцию задаёт движение игрока.
-struct Motion {float Clock,Path,Speed,Jolt,Pitch,Yaw;};
+// Цели задаёт путь колёс. Решаем обе ноги до наклона корпуса и хвата,
+// оставляя длины бедра 44 см и голени 42 см исходного P35G.
+inline void SolveTrolleyLegs(const PosadkaTrolley::Steps& Steps,float* Bones,const float (&Correction)[2])
+{
+    using namespace PosadkaReunion::Gesture;
+    const auto Old=Get(Bones,0).Point({0,.94f,0});
+    // Перенос веса за ботинками нужен при резкой смене направления.
+    // Иначе таз приходится опускать почти до приседа для дотягивания ноги.
+    const float Across=float(Steps.Feet[0].X+Steps.Feet[1].X)*.0032f;
+    const float Forward=float(Steps.Feet[0].Y+Steps.Feet[1].Y)*.0023f;
+    Vec Hip{std::clamp(Across,-.114f,.114f)+.018f*float(Steps.Sway),
+        .908f-.031f*float(Steps.Effort)+.012f*float(Steps.Up),
+        std::clamp(Forward,-.068f,.068f)};
+    Vec Goal[2];
+    for (int I:{0,1})
+    {
+        const float S=I ? -1.f:1.f;
+        const auto& Foot=Steps.Feet[I];
+        Goal[I]={float(Foot.X*.01),.0878f+float(Foot.Lift*.01)+Correction[I],float(Foot.Y*.01)};
+        const auto D=Goal[I]+Get(Bones,0).Point({.095f*S,.94f,0})*(-1)+Old+Hip*(-1);
+        Hip.Y=std::min(Hip.Y,Goal[I].Y+std::sqrt(std::max(.14f,.852f*.852f-D.X*D.X-D.Z*D.Z)));
+    }
+    for (int K=0;K<25;++K)
+    {
+        Bones[12*K+3]+=Hip.X-Old.X;
+        Bones[12*K+7]+=Hip.Y-Old.Y;
+        Bones[12*K+11]+=Hip.Z-Old.Z;
+    }
+    for (int I:{0,1})
+    {
+        const int J=13+I*4;
+        const float S=I ? -1.f:1.f,X=S*.095f;
+        const Vec Base{X,.94f,0},Knee{X,.5f,0},Ankle{X,.08f,0};
+        const auto From=Get(Bones,0).Point(Base);
+        const auto D=Goal[I]+From*(-1);
+        const auto Axis=D.Unit();
+        const Vec Pole{S*.12f,0,1};
+        const auto Bend=(Pole+Axis*(-Axis.Dot(Pole))).Unit();
+        const float Span=std::clamp(std::sqrt(D.Size2()),.1f,.859f);
+        const float Along=(Span*Span+.44f*.44f-.42f*.42f)/(2.f*Span);
+        const auto A=Axis*Along+Bend*std::sqrt(std::max(0.f,.44f*.44f-Along*Along));
+        const auto B=Axis*Span+A*(-1);
+        const auto Hinge=Cross(A,B).Unit();
+        const auto Thigh=Axes::Aim(A,Hinge).Put(Bones,J,Base,From);
+        const auto Shin=Axes::Aim(B,Hinge).Put(Bones,J+1,Knee,Thigh.Point(Knee));
+        const float R=float(Steps.Feet[I].Roll),C=std::cos(R),Q=std::sin(R);
+        const Axes Sole{{1,0,0},{0,C,Q},{0,-Q,C}};
+        Sole.Put(Bones,J+2,Ankle,Shin.Point(Ankle));
+        std::memcpy(Bones+12*(J+3),Bones+12*(J+2),12*sizeof(float));
+    }
+}
+
+inline void TrolleyLegs(const PosadkaTrolley::Steps& Steps,const PosadkaRig::Model& Rig,float* Bones)
+{
+    // При переносе веса верх ботинка следует голени. Измеряем обе подошвы
+    // после скиннинга и уточняем цели для повторного решения от таза.
+    SolveTrolleyLegs(Steps,Bones,{0.f,0.f});
+    float Low[2]{1.f,1.f};
+    for (const auto& V:Rig.Parts[PosadkaRig::Body].Rest)
+    {
+        if (V.P.Y>.125f) continue;
+        const int J=V.P.X<0.f;
+        Low[J]=std::min(Low[J],PosadkaRig::Bone(Bones,V).Point(V.P).Y);
+    }
+    float Correction[2]{};
+    for (int J:{0,1}) if (Low[J]<.2f)
+        Correction[J]=std::clamp(float(Steps.Feet[J].Lift*.01)-Low[J],-.015f,.015f);
+    SolveTrolleyLegs(Steps,Bones,Correction);
+    PosadkaFooting::Align(Rig,Bones,0,0,0);
+}
+
+struct Motion
+{
+    float Clock,Jolt,Pitch,Yaw;
+    const PosadkaTrolley::Steps& Feet;
+};
 inline float Push(const Rescue& V,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones,
                   const Motion* Move=nullptr)
 {
@@ -55,10 +131,13 @@ inline float Push(const Rescue& V,const PosadkaGait::Library& Gait,const Posadka
     Layer.Gaze(Rig,Bones,2.f);
     Rescue Prior=V,Next=V;
     Prior.T-=.02;Next.T+=.02;
-    const float Speed=Move ? Move->Speed:float((Next.Travel()-Prior.Travel())/.04);
-    const float Phase=std::fmod((Move ? Move->Path:float(V.Travel()))/PosadkaGait::Library::StrideCm(0),1.f);
-    Gait.Sample(T,Phase,std::min(1.f,std::abs(Speed)*.005f),0,0,0,2.f,Bones,&P);
-    PosadkaFooting::Align(Rig,Bones,0,0,0);
+    const float Effort=Move ? float(Move->Feet.Effort):
+        std::min(1.f,std::abs(float((Next.Travel()-Prior.Travel())/.04))*.005f);
+    const float Phase=Move ? float(Move->Feet.Phase):
+        std::fmod(float(V.Travel())/PosadkaGait::Library::StrideCm(0),1.f);
+    Gait.Sample(T,Phase,Effort,0,0,0,2.f,Bones,&P);
+    if (Move) TrolleyLegs(Move->Feet,Rig,Bones);
+    else PosadkaFooting::Align(Rig,Bones,0,0,0);
     PosadkaFirst::Bow(Bones,.39f+.12f*Flinch+.09f*Hurt+.075f*float(V.Pressure));
     const auto Chest=Get(Bones,2);
     const auto Local=[&](Vec D)

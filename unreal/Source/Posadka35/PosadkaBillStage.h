@@ -88,7 +88,7 @@ inline float Pose(const Take& V,const PosadkaGait::Library& Gait,const PosadkaRi
     if (V.Holding())
     {
         const float Jolt=V.Now==Phase::Shots ? PosadkaFace::Beat(float(V.T),0,.09f,.28f,.71f):0.f;
-        const PosadkaWard::Motion Move{Clock,float(V.Path),float(std::hypot(V.VX,V.VY)),Jolt,C.Pitch,C.Glance};
+        const PosadkaWard::Motion Move{Clock,Jolt,C.Pitch,C.Glance,V.Feet};
         PosadkaWard::Rescue Hands;
         Hands.Pressure=V.Now==Phase::Jam ? V.Pressure:V.Now==Phase::Shots && V.Caught ? 1.:.28;
         Hands.Caught=true;
@@ -99,10 +99,8 @@ inline float Pose(const Take& V,const PosadkaGait::Library& Gait,const PosadkaRi
     P.Focus=1;P.Pitch=C.Pitch;P.Turn=C.Glance;
     Layer.EyePitch=C.Pitch;Layer.EyeYaw=C.Glance;
     Layer.Gaze(Rig,Bones,2.f);
-    const float Phase01=std::fmod(float(229.*Back(V))/PosadkaGait::Library::StrideCm(0),1.f);
-    const float U=V.Now==Phase::Return ? std::min(1.f,float(V.T/2.45)):1.f;
-    Gait.Sample(Clock,Phase01,2.8f*U*(1.f-U),0,0,0,2.f,Bones,&P);
-    PosadkaFooting::Align(Rig,Bones,0,0,0);
+    Gait.Sample(Clock,float(V.Feet.Phase),float(V.Feet.Effort),0,0,0,2.f,Bones,&P);
+    PosadkaWard::TrolleyLegs(V.Feet,Rig,Bones);
     PosadkaFirst::Bow(Bones,V.Now==Phase::Bag ? .43f:.051f);
     return Layer.Closed;
 }
