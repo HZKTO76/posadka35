@@ -38,6 +38,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaRotorLines.h"
 #include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
@@ -498,6 +499,37 @@ void APosadkaMode::StopRoccoSound()
     if (RoccoEcho.IsValid()) RoccoEcho->Stop();
     RoccoNotice=nullptr;
     RoccoEcho=nullptr;
+}
+
+void APosadkaMode::RotorSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Rotor;
+    const auto Track=PosadkaRotor::Dialogue::Play(V);
+    if (Track.empty()) {StopRotorSound();return;}
+    if (RotorEcho.IsValid()) RotorEcho->Stop();
+    RotorEcho=nullptr;
+    PlayChapterSignal(this,RotorNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Тангента срабатывает поверх речи Ромы, не снимая защиту её хвоста.
+void APosadkaMode::RotorCue()
+{
+    const auto& V=Motel.Rotor;
+    if (V.Now!=PosadkaRotor::Phase::Call || GetNetMode()==NM_DedicatedServer ||
+        UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,RotorEcho,PosadkaRotor::Foley::Response(V.Smooth),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopRotorSound()
+{
+    VoiceTail={};
+    if (RotorNotice.IsValid()) RotorNotice->Stop();
+    if (RotorEcho.IsValid()) RotorEcho->Stop();
+    RotorNotice=nullptr;
+    RotorEcho=nullptr;
 }
 
 void APosadkaMode::PriceSound()
