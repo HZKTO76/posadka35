@@ -6,7 +6,7 @@ out=${2:?Wharf.mp4}
 test "$(wc -c < "$d/wharf.s16")" -eq 9676800
 python3 -B - "$d" <<'PY' | ffmpeg -v error -y -f rawvideo -video_size 480x274 -pixel_format rgb24 -framerate 10 -i pipe:0 \
     -f s16le -ar 48000 -ac 2 -ss 24 -t 14.4 -i "$d/wharf.s16" \
-    -c:v libx264 -threads 3 -crf 24 -pix_fmt yuv420p -c:a aac -b:a 64k -movflags +faststart "$out"
+    -c:v libx264 -threads 3 -crf 24 -pix_fmt yuv420p -af volume=10dB -c:a aac -b:a 64k -movflags +faststart "$out"
 import csv
 import sys
 from pathlib import Path
