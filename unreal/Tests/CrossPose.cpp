@@ -1,6 +1,6 @@
 // №93. Запуск CrossPose <PosadkaData> <UtugBake>. CSV направляется в stdout.
 // Сравним с хватом из кабинета. Проверка самого контакта в DiscPose.cpp.
-#include "../Source/Posadka35/PosadkaCrossPose.h"
+#include "../Source/Posadka35/PosadkaCrossStage.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -47,6 +47,26 @@ double Distance(Point A,Point B)
 
 struct Review
 {
+    Span Across,Vertical;
+    // Положение обоих глаз из заголовка P35H в реальном кадре камеры.
+    // Ограничиваем кадр по вертикали до 2.39:1, как на листе Blender.
+    void Frame(const Take& V,bool Friend,const PosadkaRig::Model& Model,const float* Bones)
+    {
+        const auto C=X::Camera(V);
+        if ((C.Cut==1065 && !Friend) || (C.Cut==1067 && Friend)) return;
+        const auto D=Minus(C.Target,C.Eye);
+        const double R=std::hypot(D.X,D.Y),L=std::hypot(R,D.Z);
+        for (int Eye=0;Eye<2;++Eye)
+        {
+            const auto Joint=Get(Bones,25+Eye).Point(Model.Centers[Eye]);
+            const auto P=Minus(World(X::Where(V,Friend),Joint),C.Eye);
+            const double Depth=(D.X*P.X+D.Y*P.Y+D.Z*P.Z)/L;
+            assert(Depth>10.);
+            const double Width=Depth*std::tan(C.Fov*Pi/360.);
+            Across.Add((D.X*P.Y-D.Y*P.X)/(R*Width));
+            Vertical.Add(2.39*(P.Z*R-D.Z*(D.X*P.X+D.Y*P.Y)/R)/(L*Width));
+        }
+    }
     Span Elbow,Wrist,Speed,HeadSpeed,Between,Talk[2],Blink[2],Look,Lead,Drift,Ground,Hands[2];
     Point Palm[2][2]{},Last[2]{};
     double Inner=0.;
@@ -140,7 +160,7 @@ int main(int argc,char** argv)
     for (const auto& U:Skin[0]) if (U.P.Y>=.125f && U.P.Y<.70f)
         Grip.push_back(Minus(World(PosadkaDisc::Where(End,false),PosadkaRig::Bone(Ref,U).Point(U.P)),PosadkaDisc::DiskPlace(End)));
 
-    std::puts("hz,deal,split,pick,protocol,frames,tips,drift_mm,elbow_min,elbow_max,wrist_max,foot_min_mm,foot_max_mm,between_cm,palm_mps,head_rad_s,eye_line,jaw_0,jaw_1,left_cm,right_cm");
+    std::puts("hz,deal,split,pick,protocol,frames,tips,drift_mm,elbow_min,elbow_max,wrist_max,foot_min_mm,foot_max_mm,between_cm,palm_mps,head_rad_s,eye_line,jaw_0,jaw_1,left_cm,right_cm,left_ndc,right_ndc,bottom_ndc,top_ndc");
     for (int Hz:{30,60,120}) for (bool Deal:{false,true}) for (bool Split:{false,true})
     for (int Pick=1;Pick<=(Deal || Split ? 3:2);++Pick)
     {
@@ -163,6 +183,7 @@ int main(int argc,char** argv)
                     float Bones[27*12]{};
                     const auto Closed=X::Pose(V,J!=0,Gait,Rig[J],Bones);
                     for (float F:Bones) assert(std::isfinite(F));
+                    R.Frame(V,J!=0,Rig[J],Bones);
                     R.Read(V,Hz,J!=0,Bones,Closed,Skin[J],Grip);
                 }
                 ++R.Frames;
@@ -179,11 +200,13 @@ int main(int argc,char** argv)
         assert(V.Decide(0,true,false));
         Watch(Phase::Answer,6*Hz);
         Watch(Phase::LastFrame,1);
-        std::printf("%d,%d,%d,%d,%d,%d,%zu,%.5f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f\n",
+        std::printf("%d,%d,%d,%d,%d,%d,%zu,%.5f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f\n",
             Hz,Deal,Split,Pick,V.Protocol,R.Frames,Grip.size(),R.Drift.Hi,R.Elbow.Lo,R.Elbow.Hi,
             R.Wrist.Hi,R.Ground.Lo,R.Ground.Hi,R.Between.Lo,R.Speed.Hi,R.HeadSpeed.Hi,R.Look.Lo,
-            R.Talk[0].Hi,R.Talk[1].Hi,R.Hands[1].Lo,R.Hands[0].Lo);
+            R.Talk[0].Hi,R.Talk[1].Hi,R.Hands[1].Lo,R.Hands[0].Lo,
+            R.Across.Lo,R.Across.Hi,R.Vertical.Lo,R.Vertical.Hi);
         std::fflush(stdout);
+        assert(R.Across.Within(-.9,.9) && R.Vertical.Within(-.7,.7));
         assert(R.Drift.Within(0.,.01) && R.Ground.Within(-.01,.01) && R.Between.Lo>5.);
         assert(R.HeadSpeed.Within(0.,4.) && R.Speed.Within(0.,3.));
         assert(R.Elbow.Within(6.,142.) && R.Wrist.Within(0.,65.));
