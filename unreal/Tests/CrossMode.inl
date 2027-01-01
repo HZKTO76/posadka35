@@ -147,6 +147,17 @@ static void CrossRuns(const fs::path& Root)
                     }
                     assert(V.Now==Scene && V.Pick==Pick);
                     assert(V.Rhythm==(Scene==P::Wave && Attempts==3));
+                    if (Predicted==7)
+                    {
+                        Key();
+                        assert(V.Now==P::Years && V.T==0. && V.Cue()==37 && V.CanMeet());
+                        for (int I=1;I<Action;++I)
+                        {
+                            assert(V.AtYears() && !V.AtWave() && V.Pass && V.Pick==2 && V.Speak().Actor==-1);
+                            Key(I==3*Hz ? K::Tab:I==6*Hz ? K::E:K::None);
+                        }
+                        assert(V.Now==P::Years && V.Pick==Pick && V.Rhythm==(Attempts==3));
+                    }
                     Unchanged();
                 };
                 Unchanged();
@@ -204,7 +215,7 @@ static void CrossRuns(const fs::path& Root)
                 assert(Book.Finished() && Book.Encode()==Saved && Read()==Saved);
                 Csv<<Hz<<','<<Plan<<','<<B.Friendship()<<','<<Violent<<','<<B.History().GarageDollars<<','
                    <<Deal<<','<<Pick<<','<<M.Auto.DriverSeat.Partner<<','<<Expected<<','<<End->MoneyForCar<<','
-                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*Action/Hz<<','<<Saved.size()<<'\n';
+                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*Action*(Predicted==7 ? 2:1)/Hz<<','<<Saved.size()<<'\n';
                 ++Ends[Expected];++Runs;
             }
         }

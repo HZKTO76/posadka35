@@ -1,5 +1,5 @@
 // №93. На мосту 4–7 и при распаде 8–10. Время в отсчётах 120 Гц.
-// WaveExport PosadkaData UtugData scene <4..10> <tick или -1> <ритм 0|1> [башня 0|1]
+// WaveExport PosadkaData UtugData scene <4..10> <tick или -1> <ритм 0|1> [башня 0|1 или years для эпилога 7]
 #include "StarletCast.h"
 #include "PosadkaSummitScene.h"
 #include "DeskReview.h"
@@ -14,11 +14,24 @@ int main(int argc,char** argv)
     const int End=std::atoi(argv[4]),Tick=std::atoi(argv[5]);
     const bool Beat=std::atoi(argv[6])==1;
     const bool Split=End>=8,Tower=argc==8 && std::atoi(argv[7])==1;
+    const bool Years=argc==8 && std::string_view(argv[7])=="years";
+    if (Years && End!=7) return 2;
     if (End<4 || End>10 || Tick>(Split ? 1080:1440) || (Tower && !Split)) return 2;
     std::vector<int> Parts{X::Outside,X::Outside+1,X::Outside+2,X::HardDisk};
-    if (!Split) for (int I=X::Splash;I<X::Total;++I) Parts.push_back(I);
+    if (!Split) for (int I=X::Splash;I<X::Yard;++I) Parts.push_back(I);
+    if (Years) Parts={X::Yard,X::Shutter};
     if (Tick<0)
     {
+        if (Years)
+        {
+            std::ofstream Car(Out/"marks.txt");
+            for (int I=0;I<PosadkaSpare::CarParts;++I)
+            {
+                const auto M=PosadkaTwoYears::Car(I);
+                Car<<M.X<<' '<<M.Y<<' '<<M.Z<<' '<<M.Yaw<<'\n';
+            }
+            assert(Car.good());
+        }
         int J=0;
         for (int I:Parts) Prop(X::Part(I,Tower),Out/("part"+std::to_string(J++)+".p35"));
         return 0;
@@ -48,8 +61,12 @@ int main(int argc,char** argv)
     assert(V.Decide(0,true,false));Wait(720);
     assert(V.Now==(Split ? P::Apart:P::Wave));
     assert(V.Cue()==(Split && !Tower ? 26:23)+End);
-    Wait(Tick);
-    assert(Split ? V.AtApart() && !V.WantsFriend():V.AtWave() && V.Rhythm==(Beat && Tick>198));
+    // При запросе правой границы реки отдаём её последний реальный тик до склейки.
+    if (Years) {Wait(1440);assert(V.Now==P::Years && V.CanMeet());Wait(Tick);}
+    else if (End==7 && Tick==1440) Wait(Tick-1);
+    else Wait(Tick);
+    if (Years) assert(V.AtYears());
+    else assert(Split ? V.AtApart() && !V.WantsFriend():V.AtWave() && V.Rhythm==(Beat && Tick>198));
     N.Clock=V.Clock;N.T=V.T;
     const auto Lens=S::Camera(N);
     std::printf("%f %f %f %f %f %f %f %d\n",Lens.Eye.X,Lens.Eye.Y,Lens.Eye.Z,
@@ -57,7 +74,7 @@ int main(int argc,char** argv)
     for (int I:Parts)
     {
         const auto M=S::Position(N,I);
-        const auto Scale=I<X::Splash ? PosadkaFirst::Point{1.,1.,1.}:PosadkaWave::Surface(V,I-X::Splash).Size;
+        const auto Scale=I<X::Splash || I>=X::Yard ? PosadkaFirst::Point{1.,1.,1.}:PosadkaWave::Surface(V,I-X::Splash).Size;
         std::printf("%f %f %f %f %f %f %d %f %f %f\n",M.P.X,M.P.Y,M.P.Z,M.Yaw,M.Pitch,M.Roll,
             int(S::Visible(N,I)),Scale.X,Scale.Y,Scale.Z);
     }
@@ -65,7 +82,7 @@ int main(int argc,char** argv)
     Actors.Place(N,false,Out);Actors.Place(N,true,Out);
     for (auto M:{S::Writer(N),S::Partner(N)})
         std::printf("%f %f %f %f\n",M.X,M.Y,M.Z,M.Yaw);
-    for (int I=X::FinalLight;I<int(S::Lights(N).size());++I)
+    for (int I=Years ? X::DawnLight:X::FinalLight;I<int(S::Lights(N).size());++I)
     {
         const auto L=S::Lights(N)[I];
         const auto M=S::LightPosition(N,I);
