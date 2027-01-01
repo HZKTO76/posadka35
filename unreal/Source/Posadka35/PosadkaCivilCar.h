@@ -54,6 +54,7 @@ private:
     UPROPERTY(Transient) UMaterialInstanceDynamic* TailLens = nullptr;
     UPROPERTY(Transient) UStaticMesh* TrafficMesh = nullptr;
     UPROPERTY(Transient) UStaticMesh* DriveMesh = nullptr;
+    UPROPERTY(Transient) UStaticMeshComponent* BrakeLever = nullptr;
     UPROPERTY(Transient) UStaticMesh* BrakeMeshes[4];
     UPROPERTY(Transient) UStaticMeshComponent* Brakes[4];
     UPROPERTY(Transient) TArray<UMaterialInterface*> TrafficPaint;

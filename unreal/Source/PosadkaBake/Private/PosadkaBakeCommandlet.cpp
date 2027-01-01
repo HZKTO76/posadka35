@@ -37,6 +37,8 @@
 #include "../../Posadka35/PosadkaMatizParts.h"
 #include "P35BayDetails.h"
 #include "P35Steering.h"
+#include "P35Handbrake.h"
+#include "../../Posadka35/PosadkaBrakePose.h"
 #include "P35SpotBody.h"
 #include "P35SamaraWheel.h"
 #include "P35WheelTrim.h"
@@ -119,7 +121,8 @@ static void AddSection(FMeshDescription& Description, FStaticMeshAttributes& Att
 static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>& Sections,
                      TArray<uint8>* ReleaseAfterCopy=nullptr,
                      WheelTrim::RimHub::Mount Mount={},bool bStockWheel=false,
-                     const FRefinedSection* BrakeLOD=nullptr,const Spruce::Tree* SpruceLODs=nullptr)
+                     const FRefinedSection* BrakeLOD=nullptr,const Spruce::Tree* SpruceLODs=nullptr,
+                     bool bLeverSplit=false)
 {
     const FString Asset = TEXT("SM_") + Name;
     const FString PackageName = TEXT("/Game/Posadka/Meshes/") + Asset;
@@ -232,6 +235,25 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
             Hole->RelativeLocation=FVector(0,Mount.Offset,0);
         }
         else if (Hole) Mesh->RemoveSocket(Hole);
+    }
+    // Метка на самой основе исключает двойной ручник при повторной
+    // подготовке поверх старой версии или при установке импортного кузова.
+    if (Name==TEXT("panel_torp_0"))
+    {
+        const FName Key(TEXT("P35Handbrake"));
+        auto* Pin=Mesh->FindSocket(Key);
+        if (bLeverSplit)
+        {
+            if (!Pin)
+            {
+                Pin=NewObject<UStaticMeshSocket>(Mesh);
+                Pin->SocketName=Key;
+                Mesh->AddSocket(Pin);
+            }
+            constexpr auto P=PosadkaBrakePose::Pivot;
+            Pin->RelativeLocation=FVector(P.X,P.Y,P.Z);
+        }
+        else if (Pin) Mesh->RemoveSocket(Pin);
     }
     if (BrakeLOD && (Sections.size()!=1 || Sections[0].Material!=1 || BrakeLOD->Indices.empty())) return false;
     if (SpruceLODs && (BrakeLOD || Sections.size()!=2 || Sections[0].Material!=61 ||
@@ -426,7 +448,7 @@ static bool SaveMesh(const FString& Name,int32 Model,const std::vector<FSection>
         UE_LOG(LogPosadkaBake,Error,TEXT("%s: incomplete factory brake LOD"),*Name);
         return false;
     }
-    if ((bCity || bPanel || BrakeLOD || bFence || Name==TEXT("kubena_73")) && Mesh->GetNumTriangles(0) != NumCorners / 3)
+    if ((bCity || bPanel || BrakeLOD || bFence || Name==TEXT("kubena_73") || Name==TEXT("torp_handbrake")) && Mesh->GetNumTriangles(0) != NumCorners / 3)
     {
         UE_LOG(LogPosadkaBake, Error, TEXT("%s: lost triangles: %d of %d"),
                *Name, Mesh->GetNumTriangles(0), NumCorners / 3);
@@ -913,7 +935,20 @@ static bool BakePanel(const FString& File,int32 Model,int32 SplitModel,bool Impo
     if (DonorOnly) return true;
     if (!Imported && !Lineup::Build(Model,Part>=0 ? Part : Lineup::WorkshopPanel(TCHAR_TO_UTF8(*Name)),Sections,Refined)) return false;
     if (!Imported && !BakeSamaraKits(Model,Part,Sections,Refined)) return false;
-    return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes);
+    // Только после сборки производных кузовов, в том числе Lanos.
+    // Рычаг получает MI_1 без деформации кузова и без собственной коллизии.
+    FRefinedSection Console,Lever;
+    const bool bLever=!Imported && Model==PosadkaLineup::Torp && Part==0 && Name==TEXT("torp_0");
+    if (bLever)
+    {
+        if (!Handbrake::Split(Sections,Console,Lever) ||
+            !SaveMesh(TEXT("torp_handbrake"),0,{Lever.View(Sections[1].Material)}))
+        {
+            UE_LOG(LogPosadkaBake,Error,TEXT("Unexpected torp_0 handbrake geometry"));
+            return false;
+        }
+    }
+    return SaveMesh(TEXT("panel_")+FPaths::GetBaseFilename(File),SplitModel,Sections,&Bytes,{},false,nullptr,nullptr,bLever);
 }
 }
 
