@@ -85,10 +85,12 @@ bool APosadkaMode::TickSummit(float Dt)
     {
         const int Number=V.Pick;
         const bool Recorded=V.AtBog() && V.Feed;
+        const bool Shared=V.AtStay() && V.ShareRun;
         StopStarlet();Chapters.Open=true;
         if (Chapters.Book.Record(Number,false))
         {
             Chapters.Book.BoxFeed=Recorded;
+            Chapters.Book.SharedRun=Shared;
             SaveChapters();
         }
         return true;
