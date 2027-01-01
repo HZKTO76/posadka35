@@ -165,7 +165,8 @@ int main(int argc,char** argv)
             }
             std::printf("%d,%s,%d,%d,%d,%.3f,%.3f,%.3f,%.3f\n",Hz,R.Id,N+1,Old.Contacts,Now.Contacts,
                         Old.Mean(Hz),Now.Mean(Hz),Old.AnklePeak,Now.AnklePeak);
-            assert(Now.Mean(Hz)<16.);
+            assert(Now.Mean(Hz)<16. && Now.Mean(Hz)<Old.Mean(Hz));
+            assert(Now.AnklePeak<Old.AnklePeak);
             if (R.Seconds==2 || R.Seconds==3 || (R.Start==Phase::Found && std::abs(R.At-Cargo)>.6))
                 assert(Now.Mean(Hz)<Old.Mean(Hz)*.60);
             if (R.Seconds==7 && R.Digit!=3)

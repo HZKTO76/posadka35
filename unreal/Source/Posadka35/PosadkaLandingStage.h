@@ -44,7 +44,7 @@ struct Footfall
             // AtCargo разрешает осмотр уже при 0,25 м/с. Не сбрасываем
             // остаток шага одним кадром при переходе в Found.
             const double Rest=.25*Blend(std::abs(V.Metres-Cargo),Margin+.25,Margin);
-            Weight=float(Blend(std::abs(V.Speed),Rest,Rest+1.28)*Blend(End,0.,.32));
+            Weight=float(Blend(std::abs(V.Speed),Rest,Walk)*Blend(End,0.,.32));
         }
         else if (V.Now==Phase::Found || V.Now==Phase::Distress)
         {
@@ -57,8 +57,11 @@ struct Footfall
             const double Travel=Align ? Progress(V)-V.AtStop:Span*Approach(V);
             if (std::abs(Span)<1.e-6) return;
             Cycle=float(.31+Count*Travel/std::abs(Span));
-            // Скорость кубической кривой движения, нормированная на пик.
-            Weight=float(std::min(1.,std::abs(Span)/(Count*Length))*Blend(4.*U*(1.-U),0.,.55));
+            // При доводке на несколько сантиметров часть пути выбираем
+            // переносом веса. Полный мах нужен только на длинном шаге.
+            const double Swing=.64+.36*Blend(std::abs(Span),.10,.40);
+            const double ReachWeight=std::min(1.,std::abs(Span)/(Count*Length));
+            Weight=float(Swing*ReachWeight*Blend(4.*U*(1.-U),0.,.55));
         }
     }
 };
