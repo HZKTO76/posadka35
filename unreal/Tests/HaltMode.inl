@@ -266,6 +266,48 @@ void HaltRuns(const fs::path& Root)
             }
         }
     }
+    // На другой машине и пешком Tab принимает общий TickDuo. Загружаем
+    // результат в новый экземпляр режима с заведомо другим героем.
+    const auto Road=HaltReview::Book(true);
+    int Transfers=0;
+    for (int Hz:{30,60,120}) for (bool Utug:{false,true}) for (bool Walking:{false,true})
+    for (auto Order:{X::Order{true,false,false,3,Utug},X::Order{false,true,true,2,Utug}})
+    {
+        Store(Order.Save(Road,""));
+        APosadkaMode M;M.BeginChapters();
+        assert(M.HaltOrder==Order && (M.Story.Lead==Hero::Utyug)==Utug);
+        M.Auto.DriverSeat.Partner=Utug;
+        M.Walker=Walking;
+        M.Variant=Walking ? PosadkaLineup::Torp:PosadkaLineup::Troyka;
+        const auto SwapLead=[&](K Chord,bool Expected)
+        {
+            M.User.Key=K::Tab;M.User.Chord=Chord;
+            const bool Handled=M.TickChapters(1.f/Hz);
+            assert(!Handled && M.TickDuo()==Expected);
+            M.User.Key=M.User.Chord=K::None;
+            if (Expected) Order.Partner=!Order.Partner;
+            assert(M.HaltOrder==Order && (M.Story.Lead==Hero::Utyug)==Order.Partner);
+            assert(M.Auto.DriverSeat.Partner==Order.Partner && Read()==Order.Save(Road,""));
+        };
+        for (auto Chord:{K::M,K::I,K::G,K::E,K::One,K::Two,K::Three,K::BackSpace,K::F,K::F6,K::PageDown,K::R})
+            SwapLead(Chord,false);
+        M.Auto.DriverSeat.Ready=false;SwapLead(K::None,false);M.Auto.DriverSeat.Ready=true;
+        M.Pursuit.Stars=1;SwapLead(K::None,false);M.Pursuit.Stars=0;
+        M.Steady=false;SwapLead(K::None,false);M.Steady=true;
+        SwapLead(K::None,true);
+        APosadkaMode Cold;
+        Cold.Story.Lead=Utug ? Hero::Utyug:Hero::Tsarev;
+        Cold.BeginChapters();
+        assert(Cold.ChapterWarning.IsEmpty() && Cold.HaltOrder==Order && Cold.Chapters.Book.Encode()==Road.Encode());
+        assert(Cold.Story.Lead==M.Story.Lead && Cold.ChapterRole());
+        Cold.Auto.DriverSeat.Partner=Order.Partner;
+        Cold.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
+        Cold.Key(K::E,Hz);
+        assert(Cold.Motel.Halt.Now==(Order.Called ? P::Entry:P::Source) && Cold.Motel.Halt.Progress()==Order);
+        ++Transfers;
+    }
+    assert(Transfers==24);
+    std::printf("Halt: %d transfers outside the hut with cold restores\n",Transfers);
     Csv.close();assert(Csv.good());
     assert(Runs==240 && Direct==120 && Calls==48 && Steady==120 && Loads==552 && Bad==36 && Failed==40 && Legacy==5);
     std::printf("Halt: %d journeys, %d direct, %d calls, %d steady lifts, %d restores, %d malformed saves, %d failed moves, %d legacy paths\n",
