@@ -76,8 +76,8 @@ struct Pose
     Pose(float* Bones,bool Utug,float Column,float Brake,float Lift,const Frame& Target)
         :Compression(Utug ? .21f:.26f),Rim(Setup(Bones,Target,Brake),Column),Lever(Bones,Utug,Brake,true,Lift)
     {
-        for (int I=0;I<2;++I)
-            Rim.Hands[I].Slide=Target.Hands[I].Slide*.23f*(1.f-Grip::Ramp(Brake,0.f,.12f));
+        Rim.Hands[0].Slide=Target.Hands[0].Slide*.23f;
+        Rim.Hands[1].Slide=Target.Hands[1].Slide*.23f*(1.f-Grip::Ramp(Brake,0.f,.12f));
     }
     void Apply(const PosadkaRig::Vertex& V,Vec& P,Vec* N=nullptr,Vec* T=nullptr) const
     {
