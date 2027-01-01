@@ -7,11 +7,13 @@
 #include <string>
 #include "PosadkaProof.h"
 #include "PosadkaFollow.h"
+#include "PosadkaHaltRun.h"
 #define TEXT(s) s
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 using FKey=int;
 namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16,E=32,M=64,Q=128,
-                           BackSpace=256,SpaceBar=512,V=1024,O=2048};}
+                           BackSpace=256,SpaceBar=512,V=1024,O=2048,
+                           I=4096,G=8192,One=16384,Two=32768,Three=65536};}
 #include "PosadkaLineup.h"
 
 #define UCLASS(...)
@@ -204,6 +206,10 @@ public:
     APosadkaCar* Car;
     APlayerController* Driver;
     PosadkaStory::Campaign Story{};
+    PosadkaChapters::Rehearsal Chapters{};
+    PosadkaHalt::Order HaltOrder{};
+    int ChapterSaves=0;
+    void SaveChapters(){++ChapterSaves;}
     struct {int Stars=0;} Pursuit{};
     bool bStory=false,bFreeDuo=true,bMap=false,bGarage=false,bStoryRehearsal=false;
     PosadkaStory::Proof Trial{};

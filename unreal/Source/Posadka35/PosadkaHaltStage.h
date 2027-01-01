@@ -1,0 +1,158 @@
+// №79. Двое у изголовья. От общего плана к рукам, после двух
+// касаний задерживаемся на Царёве. Субъективный план билета — с его стороны.
+#pragma once
+#include "PosadkaHaltProps.h"
+#include "PosadkaSilenceStage.h"
+
+namespace PosadkaHalt
+{
+using PosadkaFirst::Mark;
+using PosadkaFirst::Shot;
+inline Mark Where(const Take&,bool Friend)
+{
+    return {-7.f,Friend ? 21.f:-41.f,0.f,Friend ? -8.f:10.f};
+}
+inline bool Speaking(const Take& V,bool Friend)
+{
+    return V.Audible() && V.Say().Actor==(Friend ? Voice::Utug:Voice::Tsarev);
+}
+inline float Attend(const Take& V);
+inline Shot Camera(const Take& V)
+{
+    using PosadkaFace::Ramp;
+    const double K=Ramp(LocalTime(V),0.f,float(Seconds));
+    const int I=V.Part();
+    const auto Close=[&](bool Friend,int Cut)
+    {
+        if (Friend) return Shot{{122.-5.*K,-11.+4.*K,136.+5.*K},{27.,18.,151.+6.*(1.-Attend(V))},46.,Cut};
+        return Shot{{126.-5.*K,-7.+3.*K,139.+4.*K},{27.,-39.,151.+6.*(1.-Attend(V))},46.,Cut};
+    };
+    switch (V.Now)
+    {
+    case Phase::Entry:
+        if (I==0) return {{195.-31.*K,-96.+22.*K,139.},{2.,-12.,125.},63.,715};
+        if (I==1) return Close(true,716);
+        return Close(false,717);
+    case Phase::Lift:return {{142.,6.-21.*K,135.+8.*K},{32.,-23.,113.+6.*Pull(V)},67.,718};
+    case Phase::Choice:return {{129.,-6.,147.},{7.,-8.,125.},61.,719};
+    case Phase::Source:
+        if (!I) return {{103.-3.*K,-52.,130.},{21.,-12.,114.},62.,720};
+        if (I==1) return Close(false,721);
+        if (V.Pick==1) return {{117.,-51.+14.*K,117.},{21.,13.,144.},53.,722};
+        return Close(true,723);
+    case Phase::Listen:
+        if (V.T<2.21) return {{65.+K*6.,10.,126.},{34.,-10.,105.},54.,724};
+        return Close(false,725);
+    case Phase::After:
+        if (!I) return Close(V.Pick==3,726);
+        if (I==1)
+        {
+            const auto T=Place(V,Ticket);
+            return {{T.X-3.3,T.Y,T.Z+19.97-K},{T.X,T.Y,T.Z},58.,727};
+        }
+        return I==2 ? Close(true,728):Close(false,729);
+    case Phase::Review:return {{158.+14.*K,33.,124.},{11.,-9.,131.},64.,730};
+    default:return {{156.,15.,128.},{13.,-17.,116.},58.,730};
+    }
+}
+inline float Attend(const Take& V)
+{
+    using PosadkaFace::Ramp;
+    return V.Now==Phase::Entry ? .28f+.70f*Ramp(float(V.T),.2f,6.f):
+        V.Now==Phase::Lift ? 1.f-.45f*float(Pull(V)):V.Now==Phase::After ?
+        .55f-.35f*Ramp(float(V.T),4.5f,9.f):V.Now==Phase::Review ? .20f:.55f;
+}
+inline PosadkaFace::Cue Face(const Take& V,bool Friend)
+{
+    using PosadkaFace::Beat;
+    const float T=float(V.T),A=LocalTime(V),Clock=float(V.Clock);
+    const float S=Friend ? 1.f:-1.f;
+    const float Ache=V.Now==Phase::Listen ? Beat(T,.90f,1.55f,2.8f,4.5f):
+        V.Now==Phase::After ? Beat(T,-1.25f,-.71f,.15f,2.64f):0.f;
+    const float Look=V.Now==Phase::After ? Beat(T,5.36f,6.68f,9.5f,11.64f):0.f;
+    PosadkaFace::Cue F;
+    F.Glance=-S*(.12f+.62f*Look)+.03f*std::sin(Clock*1.9f);
+    F.Pitch=-.35f+.27f*Look+.17f*Attend(V)+.03f*std::sin(Clock*1.19f)-.052f*Ache;
+    F.Squint=.17f+.18f*Ache+.08f*Attend(V);
+    F.Tension=std::min(.99f,.67f+.14f*Attend(V)+.16f*Ache);
+    if (Friend) F.Downturn=.78f+.15f*Ache+.055f*Attend(V);
+    F.Brow=-.32f+.41f*Ache-.13f*Look-.19f*Attend(V);
+    if (Speaking(V,Friend))
+    {
+        PosadkaFace::Say(F,V.Say().Text,A-.075f,2.83f);
+        F.Jaw=std::min(.42f,F.Jaw);
+        F.Round*=.46f;
+    }
+    return F;
+}
+inline Site Contact(const Take& V)
+{
+    // Подушечки пальцев Антона встречают ладонь Утюга.
+    const auto P=Place(V,Knuckle);
+    const double A=Pitch(V,Knuckle)*std::numbers::pi/180.;
+    return {P.X-2.895,P.Y+8.44*std::cos(A)+.57*std::sin(A),P.Z-8.44*std::sin(A)+.57};
+}
+// Плоскость ладони обращена вниз. Якорь ближе к основанию пальцев,
+// чем к запястью. При подъёме следуем за плечом, не удлиняя кости руки.
+inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight)
+{
+    using namespace PosadkaReunion::Gesture;
+    const float S=Friend ? 1.f:-1.f;
+    const int I=Friend ? 5:9;
+    const Vec Shoulder{S*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
+    const auto Base=Get(Bones,2).Point(Shoulder);
+    const auto Press=Axes::Aim({S*.145f,-.172f,.985f},{0.f,S,0.f});
+    const auto Palm=Press.BlendFrom(Axes::Read(Get(Bones,I+2)),Weight);
+    const Vec Anchor=Target+Press.Y*.09f+Press.X*(.022f*S);
+    const auto Rest=Get(Bones,I+2).Point(Wrist);
+    const Vec To=Rest*(1.f-Weight)+Anchor*Weight+Base*(-1.f);
+    const auto Axis=To.Unit();
+    const auto Pole=Vec{S*.77f,-.39f,-.75f};
+    const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
+    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
+    const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
+    const Vec Lower=Axis*D+Upper*(-1),Hinge=Cross(Lower,Upper).Unit();
+    const auto Arm=Axes::Aim(Upper,Hinge).Put(Bones,I,Shoulder,Base);
+    const auto Fore=Axes::Aim(Lower,Hinge*.48f+Palm.X*.52f).Put(Bones,I+1,Elbow,Arm.Point(Elbow));
+    const auto Hand=Palm.Put(Bones,I+2,Wrist,Fore.Point(Wrist));
+    const Vec Knuckle{S*.1783f,.723f,-.0027f},End{S*.1673f,.6914f,-.0081f},Thumb{S*.1463f,.7826f,.0413f};
+    const auto Curl=[&](float K){return Axes::Aim(Palm.Y*(-1)+Palm.X*(-K*S),Palm.X);};
+    const auto Mid=Curl(.23f).Put(Bones,I+3,Knuckle,Hand.Point(Knuckle));
+    Curl(.57f).Put(Bones,Friend ? 21:22,End,Mid.Point(End));
+    Curl(.26f).Put(Bones,Friend ? 23:24,Thumb,Hand.Point(Thumb));
+}
+inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
+                  const PosadkaRig::Model& Rig,float* Bones)
+{
+    if (!Bones) return 0.f;
+    using PosadkaFace::Ramp;
+    using PosadkaReunion::Gesture::Reach;
+    const float Clock=float(std::fmod(V.Clock,2512.)),T=float(V.T);
+    const auto F=Face(V,Friend);
+    auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
+    auto& P=Layer.Posture;
+    P.Focus=1.f;P.Turn=.86f*F.Glance;P.Pitch=F.Pitch;P.Shoulders=.12f*F.Glance;
+    Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
+    PosadkaFirst::Bow(Bones,.073f+.32f*Attend(V));
+    PosadkaFooting::Align(Rig,Bones,0.f,0,0);
+    const float Hold=V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
+        V.Now==Phase::After ? 1.f-Ramp(T,1.55f,3.f):V.Now==Phase::Review ? 0.f:1.f;
+    auto Target=Friend ? Contact(V):Shoulder(V,47.,-16.,13.);
+    if (Friend)
+    {
+        // Ладонь неподвижна до удара. В момент касания она чуть уступает.
+        Target.Z+=3.80+1.39*Pull(V)-1.07*Touch(V);
+    }
+    else Target.Z+=9.33-.70*Pull(V);
+    const auto Tip=PosadkaFirst::Local(Where(V,Friend),{float(Target.X),float(Target.Y),float(Target.Z)});
+    Cradle(Bones,Friend,Tip,Hold);
+    const float S=Friend ? -1.f:1.f;
+    Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
+    if (Hold<1.f)
+        Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Hold,-.61f);
+    Layer.Clock=0.f;Layer.EyeYaw=.21f*F.Glance;Layer.EyePitch=.17f*F.Pitch;
+    Layer.Gaze(Rig,Bones,2.f);
+    return Layer.Closed;
+}
+}

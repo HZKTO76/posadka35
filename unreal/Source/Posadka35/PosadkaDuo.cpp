@@ -94,10 +94,21 @@ void APosadkaMode::RecordLead()
 // Здесь нет продвижения маршрута и выбора реплик.
 bool APosadkaMode::TickDuo()
 {
-    if (!Driver->WasInputKeyJustPressed(EKeys::Tab) ||
-        Driver->WasInputKeyJustPressed(EKeys::F6) || Driver->WasInputKeyJustPressed(EKeys::PageDown) ||
-        Driver->WasInputKeyJustPressed(EKeys::R) || Driver->WasInputKeyJustPressed(EKeys::F) ||
-        !PassKey()) return false;
+    const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    if (!Press(EKeys::Tab) || Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::R) || Press(EKeys::F))
+        return false;
+    const bool Halt=Chapters.Book.Page==79;
+    if (Halt && (Press(EKeys::M) || Press(EKeys::I) || Press(EKeys::G) || Press(EKeys::E) ||
+                 Press(EKeys::BackSpace) || Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three)))
+        return false;
+    if (!PassKey()) return false;
+    // Пешком и на другой машине передачу принимает этот обработчик вместо TickHalt.
+    const bool Partner=Story.Lead==PosadkaStory::Hero::Utyug;
+    if (Halt && HaltOrder.Active() && HaltOrder.Partner!=Partner)
+    {
+        HaltOrder.Partner=Partner;
+        SaveChapters();
+    }
     RecordLead();
     return true;
 }

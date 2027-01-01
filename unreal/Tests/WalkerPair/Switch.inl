@@ -73,7 +73,30 @@ void CheckSwitch()
                     assert(mode.TickDuo() && c.Encode()==start && pilot.HasRole(utug));
                     assert(mode.TickDuo() && pilot.HasRole(!utug));
                     assert(p.PC.Pawn==&p.Car && p.PC.Target==&p.Car && mode.Saves==5);
+                    assert(!mode.ChapterSaves);
                     ++runs;
                 }
+    // A rejected foot handover must leave both the pawn and the hut checkpoint alone.
+    Pair hut;
+    UPosadkaHero pilot;
+    hut.Car.Pilot=&pilot;
+    hut.A.Utug=false;
+    hut.B.Utug=true;
+    auto& mode=hut.Mode;
+    mode.Story.Lead=Hero::Tsarev;
+    mode.RestoreLead();
+    mode.Chapters.Book.Page=79;
+    mode.HaltOrder={true,false,false,3,false};
+    for (int key:{EKeys::M,EKeys::I,EKeys::Three})
+    {
+        hut.PC.Keys=EKeys::Tab|key;
+        assert(!mode.TickDuo() && !mode.ChapterSaves && !mode.HaltOrder.Partner);
+    }
+    hut.PC.Keys=EKeys::Tab;
+    hut.PC.Reject=&hut.Second;
+    assert(!mode.TickDuo() && !mode.ChapterSaves && mode.Walker==&hut.First);
+    hut.PC.Reject=nullptr;
+    assert(mode.TickDuo() && mode.ChapterSaves==1 && mode.HaltOrder.Partner);
+    assert(mode.Walker==&hut.Second && mode.Story.Lead==Hero::Utyug && pilot.HasRole(true));
     std::printf("Duo: %d configurations, %d successful transfers, blocked input and rollback OK\n",runs,runs*5);
 }

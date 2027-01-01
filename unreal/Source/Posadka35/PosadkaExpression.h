@@ -11,7 +11,7 @@ namespace PosadkaFace
 using PosadkaRig::Vec;
 struct Cue
 {
-    float Smile=0,Tension=0,Brow=0,Squint=0,Jaw=0,Round=0,Glance=0,Pitch=0;
+    float Smile=0,Tension=0,Brow=0,Squint=0,Jaw=0,Round=0,Glance=0,Pitch=0,Downturn=0;
     bool operator==(const Cue&) const=default;
     float Lids(float Blink) const {return Blink+(1-Blink)*Squint;}
 };

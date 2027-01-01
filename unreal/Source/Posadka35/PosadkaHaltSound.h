@@ -1,0 +1,167 @@
+// №79. Путевая будка. Фон и близкие звуки рук, PCM16 LR 48 кГц.
+#pragma once
+#include "PosadkaHaltRun.h"
+#include "PosadkaOpenAirSound.h"
+
+namespace PosadkaHalt::Foley
+{
+inline constexpr int BeatMs=int(Seconds*1000.+.5),LoopMs=Take::WashSeconds*1000;
+inline constexpr int LiftMs=int(LiftSeconds*1000.+.5),ListenMs=int(ListenSeconds*1000.+.5);
+inline constexpr int GripMs=int(Take::FirstGap*1000.+.5),ReleaseMs=int(Take::LastGap*1000.+.5);
+inline constexpr int FirstTapMs=1100,SecondTapMs=1470,TicketMs=300;
+inline int SpanMs(const Take& V)
+{
+    if (V.Now==Phase::Lift) return LiftMs;
+    if (V.Now==Phase::Listen) return ListenMs;
+    return V.Waiting() ? LoopMs:V.Parts()*BeatMs;
+}
+
+namespace Detail
+{
+namespace Cafe=PosadkaCafe::WindowSound;
+using Cafe::Air;
+using Cafe::Pcm;
+using Cafe::Ms;
+using Cafe::Noise;
+using Cafe::Soft;
+using Cafe::Place;
+using PosadkaOpenAir::Foley::Detail::MixPcm;
+using PosadkaOpenAir::Foley::Detail::Tap;
+using PosadkaOpenAir::Foley::Detail::Rustle;
+
+// Щели в окне справа, тихий сквозняк у пола. Во время ожидания каждый
+// оборот берёт новый участок шума. Низкие частоты считаем на 12 кГц.
+inline Pcm Room(int Span,int Seed)
+{
+    Pcm Out(2*Ms*Span);
+    for (int Ch:{0,1})
+    {
+        Air Wind,Draft,Gust;
+        double Prev=0.;
+        for (int N=4*Ms;N<(Span-4)*Ms;N+=4)
+        {
+            const double Airflow=Wind.Band(Noise(N+Seed),.004,.049);
+            const double Window=Draft.Band(Noise(N-Seed+Ch*49317),.06,.46);
+            const double Swell=Gust.Band(Noise(N+Seed+17273),.00002,.0003);
+            const double Fade=Soft(N-4*Ms,33*Ms)*Soft((Span-4)*Ms-N,48*Ms);
+            const double Next=Fade*(413.*Airflow+((Ch ? 157.:92.)+5230.*std::abs(Swell))*Window);
+            for (int I=0;I<4;++I)
+                Out[2*(N+I)+Ch]=MixPcm(0,Prev+(Next-Prev)*I/4.);
+            Prev=Next;
+        }
+    }
+    return Out;
+}
+
+// У входа слышен ближний состав. За последней репликой в другую сторону
+// проходит дальний. Две тележки вагона бьют по одному стыку у будки.
+inline Pcm Passing(bool Returning)
+{
+    constexpr int Span=5780;
+    Pcm Out(2*Ms*Span);
+    const int Seed=Returning ? 97631:5391;
+    const double Gain=Returning ? .49:1.;
+    const int Direction=Returning ? -1:1;
+    for (int Ch:{0,1})
+    {
+        Air Wheel,Flange;
+        double Prev=0.;
+        for (int N=0;N<Span*Ms;N+=4)
+        {
+            const double Pan=(2.*N/(Span*Ms)-1.)*Direction;
+            const double Level=Gain*Soft(N,1350*Ms)*Soft(Span*Ms-N,1900*Ms);
+            const double Rumble=Wheel.Band(Noise(N+Seed),.007,.067);
+            const double Steel=Flange.Band(Noise(Seed-N+Ch*6717),.061,.35);
+            const double Next=Level*(.79+(Ch ? .48:-.48)*Pan)*(4940.*Rumble+977.*Steel);
+            for (int I=0;I<4;++I)
+            {
+                auto& Sample=Out[2*(N+I)+Ch];
+                Sample=MixPcm(Sample,Prev+(Next-Prev)*I/4.);
+            }
+            Prev=Next;
+        }
+    }
+    const int Car=Returning ? 954:819;
+    for (int Start=460;Start<Span-Car;Start+=Car)
+        for (int Axle:{0,102,509,611})
+        {
+            const int T=Start+Axle*Car/819;
+            const double Side=(1.6*T/Span-.8)*Direction;
+            const double Level=Gain*Soft(T,1440)*Soft(Span-T,2020)*(.28+.05*Noise(T));
+            Tap(Out,T,Side,Level,98.+9.*Noise(T+Seed));
+            Tap(Out,T+16,Side,.24*Level,534.,true);
+        }
+    return Out;
+}
+
+inline void Train(Pcm& Out,int At,bool Returning)
+{
+    const auto Rail=Passing(Returning);
+    const size_t First=size_t(At)*2*Ms;
+    for (size_t I=0;I<Rail.size() && First+I<Out.size();++I)
+        Out[First+I]=MixPcm(Out[First+I],Rail[I]);
+}
+
+// Слабое касание пальца. Кожа гасит удар за несколько миллисекунд.
+// Второй раз Антон едва касается ладони, интервал тот же, что в №78.
+inline void Touch(Pcm& Out,int At,double Gain)
+{
+    Place(Out,At,83,-.21,[=,Pad=Air{},Skin=Air{}](int N) mutable
+    {
+        const double White=Noise(At*37+N);
+        const double Body=Pad.Band(White,.014,.13)*std::exp(-N/572.);
+        const double Edge=Skin.Band(White,.12,.59)*std::exp(-N/161.);
+        return Gain*(3260.*Body+1430.*Edge)*Soft(N,53);
+    });
+}
+
+// Залом на билете расправляется, край скользит по пальцам.
+inline void Ticket(Pcm& Out)
+{
+    Rustle(Out,TicketMs,261,.22,.69);
+    Rustle(Out,TicketMs+217,370,.05,.43);
+    Place(Out,TicketMs+146,64,.18,[Fold=Air{}](int N) mutable
+    {
+        return 2490.*Fold.Band(Noise(N+953),.16,.95)*std::exp(-N/244.);
+    });
+}
+}
+
+inline std::vector<int16_t> Sound(const Take& V)
+{
+    const int Span=SpanMs(V);
+    if (!Span) return {};
+    auto Out=Detail::Room(Span,int(V.Now)*143729+(V.WashCycle()%4096)*8191);
+    switch (V.Now)
+    {
+    case Phase::Entry:
+        Detail::Train(Out,64,false);
+        Detail::Tap(Out,123,.65,.33,162.);
+        Detail::Rustle(Out,BeatMs+182,497,-.42,.43);
+        break;
+    case Phase::Lift:
+        // Шорох куртки задаёт момент общего усилия. На выходе оседает койка.
+        Detail::Rustle(Out,GripMs,ReleaseMs-GripMs,.16,.74);
+        Detail::Tap(Out,ReleaseMs+58,-.16,.19,119.);
+        Detail::Rustle(Out,ReleaseMs+74,517,-.19,.34);
+        break;
+    case Phase::Source:
+        Detail::Rustle(Out,64,V.Caught ? 347:662,-.32,V.Caught ? .29:.62);
+        if (V.Pick==1) Detail::Tap(Out,BeatMs+918,.62,.26,148.);
+        break;
+    case Phase::Listen:
+        if (V.Pick==3)
+        {
+            Detail::Touch(Out,FirstTapMs,1.);
+            Detail::Touch(Out,SecondTapMs,.76);
+        }
+        break;
+    case Phase::After:
+        Detail::Ticket(Out);
+        Detail::Train(Out,2*BeatMs,true);
+        break;
+    default:break;
+    }
+    return Out;
+}
+}

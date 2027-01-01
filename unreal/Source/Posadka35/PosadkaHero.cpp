@@ -624,7 +624,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     }
     // Не меняем общую голову, даже если водитель и актёр в боксе
     // используют один P35H. Артикуляция читает исходную линию губ.
-    S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension,Face.Jaw,Face.Round);
+    S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension,Face.Jaw,Face.Round,Face.Downturn);
     const auto& Bind=Sections[PosadkaRig::Face];
     const auto Skull=PosadkaFirst::Get(Matrices,4);
     const bool bClose=bPassenger && S.Grip.Close;

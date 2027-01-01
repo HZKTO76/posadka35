@@ -13,7 +13,7 @@ inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& 
     Section Expression=Hero.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Utug);
-    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round,Cue.Downturn);
     const auto Head=Get(B.data(),4);
     for (int I:{25,26})
     {

@@ -1,0 +1,256 @@
+// №79. ./HaltSound > halt-sound.csv.
+// Нагрузочный тест с искусственными сигналами в памяти. В игру они не входят.
+// В unity-сборке размещение реквизита и звуков может попасть в один файл.
+#include "../Source/Posadka35/PosadkaHaltProps.h"
+#include "HaltTakes.h"
+#include <cassert>
+#include <cstdio>
+#include <set>
+#include <string_view>
+
+namespace
+{
+using namespace PosadkaHalt;
+using Audio=std::vector<int16_t>;
+using Tape=std::vector<uint8_t>;
+constexpr int Slot=Foley::BeatMs;
+Tape Probe(int Ms,int Freq)
+{
+    Tape Data(48*Ms);
+    for (size_t I=0;I<Data.size();I+=2)
+    {
+        const auto Y=uint16_t(std::lround(11900.*std::sin(PosadkaCafe::WindowSound::Tau*Freq*double(I)/48000.)));
+        Data[I]=uint8_t(Y);
+        Data[I+1]=uint8_t(Y>>8);
+    }
+    return Data;
+}
+
+int Peak(const Audio& A)
+{
+    int High=0;
+    for (int V:A) High=std::max(High,std::abs(V));
+    return High;
+}
+
+double Rms(const Audio& A,int Ch,int Start,int End)
+{
+    double Sum=0.;
+    for (int I=Start*48;I<End*48;++I)
+    {
+        const double V=A.at(2*I+Ch);
+        Sum+=V*V;
+    }
+    return std::sqrt(Sum/(48.*(End-Start)));
+}
+
+void Invalid(const Audio& Bed,const Dialogue::Line& L)
+{
+    auto Out=Bed;
+    const auto Check=[&](const Tape& Data)
+    {
+        assert(!Dialogue::Overlay(Out,L,Data.data(),Data.size()) && Out==Bed);
+    };
+    Check({});
+    Check(Probe(99,400));
+    Check(Probe(Dialogue::Limit+1,400));
+    Check(Tape(4800));
+    auto Data=Probe(100,400);
+    assert(!Dialogue::Overlay(Out,L,nullptr,Data.size()));
+    for (int Start:{-1,1,Slot+1,int(Bed.size()/96)})
+        assert(!Dialogue::Overlay(Out,{L.Part,Start},Data.data(),Data.size()));
+    assert(!Dialogue::Overlay(Out,{{Voice::None,"unknown",""},0},Data.data(),Data.size()));
+    assert(!Dialogue::Overlay(Out,{{Voice::Utug,"silent","",true},0},Data.data(),Data.size()));
+    Data[1]=128;Data[0]=0;Check(Data);
+    for (const auto Tag:{"RIFF","ID3x","OggS","fLaC"})
+    {
+        std::copy_n(Tag,4,Data.begin());Check(Data);
+    }
+    Data.pop_back();Check(Data);
+}
+
+
+// В обеих ветках без сигнала ладони до конца паузы остаётся только
+// сквозняк. В третьей сверяем каждый удар с касанием пальцев в кадре.
+void Palm()
+{
+    static_assert(Foley::FirstTapMs==1100 && Foley::SecondTapMs==1470 && Foley::ListenMs==3600);
+    Take V;V.Cut(Phase::Listen);V.Pick=1;
+    const auto Air=Foley::Sound(V);
+    V.Pick=2;
+    assert(Foley::Sound(V)==Air);
+    V.Pick=3;V.Called=true;
+    const auto Hands=Foley::Sound(V);
+    V.Caught=true;
+    assert(Hands==Foley::Sound(V));
+    assert(Hands.size()==3600*96 && Hands.size()==Air.size() && Peak(Hands)<2200);
+    int Last=0;
+    for (int At:{1100,1470})
+    {
+        assert(std::equal(Air.begin()+Last*96,Air.begin()+At*96,Hands.begin()+Last*96));
+        V.T=At*.001;
+        assert(Touch(V)>.99 && Visible(V,Knuckle));
+        for (int Ch:{0,1})
+        {
+            const auto Level=Rms(Hands,Ch,At,At+15);
+            assert(Level>3.*Rms(Air,Ch,At,At+15) && Level<550.);
+            assert(Rms(Hands,Ch,At,At+2)>2.*Rms(Air,Ch,At,At+2));
+            assert(Level>2.*Rms(Hands,Ch,At+32,At+47));
+        }
+        Last=At+84;
+    }
+    assert(std::equal(Air.begin()+Last*96,Air.end(),Hands.begin()+Last*96));
+    assert(Rms(Hands,0,1100,1115)>Rms(Hands,0,1470,1485));
+}
+
+void Actions()
+{
+    static_assert(Foley::GripMs==1000 && Foley::ReleaseMs==1700 && Foley::LiftMs==3600);
+    static_assert(Foley::TicketMs==300);
+    Take V;V.Cut(Phase::Entry);
+    const auto Near=Foley::Sound(V);
+    V.Cut(Phase::After);
+    const auto Far=Foley::Sound(V);
+    assert(Rms(Near,0,1300,2100)>1.3*Rms(Near,1,1300,2100));
+    assert(Rms(Near,1,3700,4500)>1.3*Rms(Near,0,3700,4500));
+    assert(Rms(Far,1,7300,8100)>1.3*Rms(Far,0,7300,8100));
+    assert(Rms(Far,0,9700,10500)>1.3*Rms(Far,1,9700,10500));
+    for (int Ch:{0,1})
+    {
+        assert(Rms(Near,Ch,1800,2800)>1.5*Rms(Far,Ch,7800,8800));
+        const double Paper=Rms(Far,Ch,300,580);
+        assert(Paper>4.*Rms(Far,Ch,100,300) && Paper>4.*Rms(Far,Ch,900,1210));
+    }
+    V.Cut(Phase::Lift);
+    const auto Lift=Foley::Sound(V);
+    for (int Ch:{0,1}) assert(Rms(Lift,Ch,1000,1700)>4.*Rms(Lift,Ch,300,999));
+    for (int Hz:{30,60,120})
+    {
+        const int On=Hz,Off=17*Hz/10;
+        for (int Press:{On-1,On,Off-1,Off})
+        {
+            Take Run=V;
+            for (int I=0;I<36*Hz/10;++I)
+            {
+                assert(Run.Now==Phase::Lift && !Run.Audible());
+                assert(Run.Window()==(I>=On && I<Off && !Run.Caught));
+                Run.Advance(1./Hz,0,I==Press);
+            }
+            assert(Run.Caught==(Press==On || Press==Off-1) && Run.Now==Phase::Choice);
+        }
+    }
+    V.Pick=2;V.Cut(Phase::Source);
+    const auto Slip=Foley::Sound(V);
+    V.Caught=true;
+    const auto Grip=Foley::Sound(V);
+    assert(Rms(Slip,0,130,485)>2.*Rms(Grip,0,130,485));
+    assert(std::equal(Slip.begin()+727*96,Slip.end(),Grip.begin()+727*96));
+}
+
+// Вычитаем голосовой тестовый сигнал из полного микса. Проверяем
+// приглушение шумов, точные границы и расположение голоса в стерео.
+double CheckMix(const Audio& Bed,const Audio& Out,const Dialogue::Line& L,const Tape& Data)
+{
+    const int I=L.StartMs*96,J=I+int(Data.size())*2;
+    assert(std::equal(Bed.begin(),Bed.begin()+I,Out.begin()));
+    assert(std::equal(Bed.begin()+J,Bed.end(),Out.begin()+J));
+    Audio Solo(Bed.size());
+    assert(Dialogue::Overlay(Solo,L,Data.data(),Data.size()));
+    const double A=Rms(Solo,0,L.StartMs,L.StartMs+Slot),B=Rms(Solo,1,L.StartMs,L.StartMs+Slot);
+    const auto Role=L.Part.Actor;
+    const bool Left=Role==Voice::Utug;
+    assert(A>600. && B>600. && (A>B)==Left);
+    const PosadkaConvoy::Dialogue::Line Mic{{},L.Part.Id,Dialogue::Actor(Role),L.Part.Text,L.StartMs,Slot,
+        Left ? 65:55,Left ? 55:65};
+    Audio Direct(Bed.size());
+    assert(PosadkaConvoy::Dialogue::Mix(Direct,Mic,Data.data(),Data.size()) && Direct==Solo);
+    double Input=0.,Residual=0.;
+    for (int N=I;N<J;++N)
+    {
+        Input+=double(Bed[N])*Bed[N];
+        const double Y=double(Out[N])-Solo[N];
+        Residual+=Y*Y;
+    }
+    assert(Input>0. && Residual<Input*.29);
+    return 10.*std::log10(Residual/Input);
+}
+
+void Windows()
+{
+    std::set<std::string_view> Seen;
+    int Lines=0,Silent=0;
+    std::puts("phase,called,caught,pick,key,actor,start_ms,end_ms,peak_bed,peak_mix,rms_l,rms_r,duck_db");
+    HaltTakes([&](const char* Scene,const Take& V,const auto&)
+    {
+        const int Span=Foley::SpanMs(V);
+        const auto Bed=Foley::Sound(V);
+        assert(Bed.size()==size_t(Span)*96);
+        assert(Bed==Dialogue::Render(V,[](Audio&,const auto&){return false;}));
+        if (!Span) {assert(!V.Parts());return;}
+        if (V.Waiting())
+        {
+            auto Later=V;
+            Later.T=Take::WashSeconds+.1;
+            assert(!Later.Audible() && Later.WashCycle()==1 && Foley::Sound(Later)!=Bed);
+        }
+        const int High=Peak(Bed);
+        assert(High>90 && High<8000);
+        for (int Ch:{0,1}) assert(!Rms(Bed,Ch,0,2) && !Rms(Bed,Ch,Span-3,Span));
+        double Duck[4]{};
+        int N=0;
+        const auto Track=Dialogue::Render(V,[&](Audio& Out,const Dialogue::Line& L)
+        {
+            const int Part=L.StartMs/Slot;
+            assert(L.StartMs%Slot==0 && Part<V.Parts() && std::string_view(L.Part.Id)==V.Say(Part).Id);
+            const auto Data=Probe(Slot,487+N*457);
+            if (Seen.insert(L.Part.Id).second) Invalid(Out,L);
+            const auto Copy=Out;
+            const auto Original=Data;
+            assert(Dialogue::Overlay(Out,L,Data.data(),Data.size()));
+            Duck[Part]=CheckMix(Copy,Out,L,Data);
+            assert(Original==Data);
+            ++N;
+            return true;
+        });
+        const int HighMix=Peak(Track);
+        assert(HighMix<30000);
+        if (V.Now==Phase::Lift || V.Now==Phase::Listen)
+        {
+            assert(!N && Track==Bed);
+            const bool Lift=V.Now==Phase::Lift;
+            const int Edges[]={0,Lift ? 1000:1100,Lift ? 1700:1184,1470,1554,3600};
+            const int Count=Lift ? 3:5;
+            int Start=0;
+            for (int I=1;I<=Count;++I)
+            {
+                const int End=I==Count ? Span:Edges[I];
+                std::printf("%s,%d,%d,%d,,,%d,%d,%d,%d,%.2f,%.2f,0.000\n",
+                    Scene,V.Called,V.Caught,V.Pick,Start,End,High,HighMix,
+                    Rms(Bed,0,Start,End),Rms(Bed,1,Start,End));
+                Start=End;
+            }
+            ++Silent;
+        }
+        for (int I=0;I<V.Parts();++I)
+        {
+            const auto W=V.Say(I);
+            const int First=I*Slot,End=First+Slot;
+            const double A=Rms(Track,0,First,End),B=Rms(Track,1,First,End);
+            assert(!W.Silent);
+            ++Lines;--N;
+            std::printf("%s,%d,%d,%d,%s,%s,%d,%d,%d,%d,%.2f,%.2f,%.3f\n",
+                Scene,V.Called,V.Caught,V.Pick,W.Id,Dialogue::Actor(W.Actor),
+                First,End,High,HighMix,A,B,Duck[I]);
+        }
+        assert(!N);
+    });
+    assert(Lines==36 && Silent==5 && Seen.size()==std::size(Sheet));
+}
+}
+
+int main()
+{
+    Palm();
+    Actions();
+    Windows();
+}

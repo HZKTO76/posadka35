@@ -53,6 +53,7 @@ struct Reading
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
     bool Answered=false; // №91. Отбил паузу Антона и выбрал совместный ответ.
     bool CanReply() const {return RailMark && Extra(79);}
+    bool SteadyLift=false; // №79. Перфорацию билета не порвали.
     bool RailMark=false; // №78. Утюг различил два удара по трубе в промежутке между составами.
     bool LotTape=false; // №77. Утюг успел записать признание Вики, пока Царёв ждал.
     bool KeyEcho=false; // №76. Царёв сам поставил метку на третьем стуке.
@@ -147,6 +148,7 @@ struct Reading
         // Старый ответ 1 не меняет дружбу. Публичное обвинение остаётся в памяти.
         if (Choice[50]==2 && !Extra(51)) --Balance;
         if (SuiteKnock && Choice[60]) ++Balance;
+        if (Extra(80)) ++Balance; // Друзья доверили друг другу съёмку последнего показа.
         if (Answered && First(91)) ++Balance;
         if (Extra(65)) ++Balance; // Рома получил сверенный звук без лица Виктории.
         if (Extra(63)) ++Balance; // Друзья вернули деньги и спели вместе.
@@ -360,7 +362,8 @@ struct Reading
             Extra(46) ? "Проверить со звукачом Дюши запись с переезда":nullptr};
         case 79: return {"Позвать врача","Остаться с Антоном до конца",
             RailMark ? "Вызвать врача с дороги и остаться с Антоном":nullptr};
-        case 80: return {"Передать диск другу","Забрать самому"};
+        case 80: return {"Передать диск другу","Забрать самому",
+            SteadyLift ? "По корешку пройти вдвоём в аппаратную и снять показ":nullptr};
         case 81: return {"Выбрать открытую дорогу","Свернуть во дворы",
             First(45) && OpenBox() ? "Открыть проходной бокс Мамы своим ключом":
             Extra(45) && OpenBox() ? "Дать дежурному БПАН два коротких у бокса":
@@ -747,6 +750,7 @@ struct Reading
             "Врач успел снять боль. Антон отбил два удара на ладони Утюга и затих. Царёв разжал его пальцы. Билет на премьеру. Второе место.":
             First(79) ? "Врач вернул билет. «Всё просил второе место другу занять».":"Утюг держал Антона за руку. Царёв дочитал куплет до последней строчки.";
         case 81:
+            if (Extra(80)) return "Утюг забрал диск, Царёв снял сводку с экрана. На часах в кадре розыск начался до их прихода.";
             if (FatherRow()) return First(80) ?
                 "Диск у Утюга. На воротах старый брелок с номером 35. Царёв узнаёт ключи Бпанчика.":
                 "Диск под курткой Царёва. Из-за ворот доносятся два удара. Утюг ждёт, когда друг ответит третьим.";
@@ -789,6 +793,7 @@ struct Reading
         if (!Page) return false;
         Choice[--Page]=0;
         if (Page<=91) Answered=false;
+        if (Page<=79) SteadyLift=false;
         if (Page<=78) RailMark=false;
         if (Page<=77) LotTape=false;
         if (Page<=76) KeyEcho=false;
@@ -861,7 +866,7 @@ struct Reading
                 I==71 && RadioMark ? 'p'-1:
                 I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
-                I==78 && RailMark ? 'a'-1:'0';
+                I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:'0';
             S+=I==91 && Answered && First(91) ? 'h':I==77 && LotTape && Choice[I]==2 ? 'k':I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -937,9 +942,11 @@ struct Reading
             const bool Echo=R.Page==76 && Ch>='x' && Ch<='z';
             const bool Tape=R.Page==77 && Ch=='k';
             const bool Rail=R.Page==78 && Ch>='a' && Ch<='c';
+            const bool Steady=R.Page==79 && Ch>='d' && Ch<='f';
             const bool Reply=R.Page==91 && Ch=='h' && R.CanReply();
-            const int Pick=Reply ? 1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Steady) R.SteadyLift=true;
             if (Reply) R.Answered=true;
             if (Rail) R.RailMark=true;
             if (Tape) R.LotTape=true;
