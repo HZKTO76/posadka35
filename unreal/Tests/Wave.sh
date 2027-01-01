@@ -6,13 +6,14 @@ data=${2:-Content/PosadkaData}
 utug=${3:-$data}
 mkdir -p "$out/scene" "$out/audio"
 flags=(-std=c++20 -pipe -O1 -Wall -Wextra -Wshadow -Werror -pedantic -UNDEBUG -ISource/Posadka35)
-for test in RushPose RushStride RushGesture RushTiming SurfPose WaveLens WaveSound WaveWater WaveExport; do
+for test in RushPose RushStride RushGesture RushTiming VaultStep SurfPose WaveLens WaveSound WaveWater WaveExport; do
     "${CXX:-c++}" "${flags[@]}" "Tests/$test.cpp" -o "$out/$test"
 done
 "$out/RushPose" "$data" "$utug" > "$out/rush-pose.csv"
 "$out/RushStride" "$data" "$utug" > "$out/rush-stride.csv"
 "$out/RushGesture" "$data" "$utug" > "$out/rush-gesture.csv"
 "$out/RushTiming" "$data" "$utug" > "$out/rush-timing.csv"
+"$out/VaultStep" "$data" "$utug" > "$out/vault-step.csv"
 "$out/SurfPose" "$data" "$utug" > "$out/surf-pose.csv"
 "$out/WaveLens" "$data" "$utug" > "$out/wave-lens.csv"
 "$out/WaveSound" "$out/audio" > "$out/wave-sound.csv"
