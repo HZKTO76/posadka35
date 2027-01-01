@@ -1709,6 +1709,13 @@ void APosadkaMode::Tick(float DeltaSeconds)
         if (Broadcast.Active() || Duty.Active() || BillRun.Active()) StopBulletin();
         return;
     }
+    // При закрытии дороги TickChapters больше не обслуживает побег.
+    if (Chapters.Bend.Active() && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() ||
+        !bChapters || bMap || bGarage))
+    {
+        StopBendSound();
+        Chapters.Close();
+    }
     if (Familiar.Active() && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
     {
         Familiar={};StopFamiliarSound();
@@ -1892,6 +1899,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
 void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 {
     CloseLetterBox();
+    StopBendSound();
     if (ChapterSignal.IsValid()) ChapterSignal->Stop();
     if (GateEcho.IsValid()) GateEcho->Stop();
     CloseSpotter();

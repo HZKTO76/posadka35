@@ -359,6 +359,8 @@ public:
     void MeetSound();
     void BackwaterSound();
     void PierSound();
+    void BendSound(int Cue);
+    void StopBendSound();
     void DeskSound();
     void PardonSound();
     void OfferPlayback();
@@ -435,6 +437,7 @@ public:
     TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterNotice;
     TWeakObjectPtr<UAudioComponent> PierNotice;
+    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch;
     TWeakObjectPtr<UAudioComponent> DeskNotice;
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;

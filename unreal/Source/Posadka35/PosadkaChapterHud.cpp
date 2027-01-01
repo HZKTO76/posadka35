@@ -39,13 +39,55 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
             FString::Printf(TEXT("ГЛАВА %d     /     %02d из 91"),C.Chapter,C.Number);
         Row(Part+TEXT("     •     ")+UTF8_TO_TCHAR(R.Place()),98,18,Muted);
         Row(UTF8_TO_TCHAR(C.Name),143,32,Paper);
+        using BendPhase=PosadkaBend::Phase;
+        const auto& Escape=Play.Bend;
+        if (R.Page==92 && Escape.Active())
+        {
+            // Пока фургон в движении, не выдаём исход и не предлагаем ответ Вите.
+            const auto Now=Escape.Now;
+            const int Step=Now==BendPhase::Brace ? 0:Now==BendPhase::Pass ? 1:
+                Now==BendPhase::Pull || Now==BendPhase::Jam ? 2:Now==BendPhase::Door ? 3:4;
+            const bool Aim=Now==BendPhase::Brace || Now==BendPhase::Pull;
+            const bool Spent=Now==BendPhase::Brace && (Escape.Tried || Escape.T>=Escape.End());
+            const bool StrikeNow=Escape.Window();
+            Row(UTF8_TO_TCHAR(Escape.Event()),191,23,Paper);
+            Row(UTF8_TO_TCHAR(R.Recall()),232,18,Warm);
+            const auto Stages=std::array{TEXT("Поручень"),TEXT("Напарник"),TEXT("Скоба"),TEXT("Дверь"),TEXT("Обочина")};
+            for (int I=0;I<5;++I)
+            {
+                const auto Tint=I==Step ? Cool:I<Step ? Paper:Muted;
+                const float Left=X+36+200.f*I;
+                Box(Left,Y+274,188,4,Tint);
+                Label(FString::Printf(TEXT("%02d    %s"),I+1,Stages[I]),Left,Y+298,17,Tint,188);
+            }
+            Row(UTF8_TO_TCHAR(Escape.Action()),356,25,
+                StrikeNow || Now==BendPhase::Pass || (Escape.Caught && Spent) ? Cool:
+                Now==BendPhase::Jam || Spent ? Warm:Paper);
+            if (Aim)
+            {
+                constexpr float Width=968.f;
+                const float Left=X+46,Scale=Width/float(Escape.Span());
+                const float A=Left+Scale*float(Escape.Start()),B=Left+Scale*float(Escape.End());
+                const float Cursor=Left+Scale*float(std::clamp(Escape.T,0.,Escape.Span()));
+                Box(Left,Y+405,Width,6,Muted);
+                Box(A,Y+399,B-A,18,Spent ? Muted:Paper);
+                Box(Cursor-5,Y+389,10,38,StrikeNow || (Spent && Escape.Caught) ? Cool:Warm);
+                Row(Spent ? (Escape.Caught ? TEXT("Зацепился за поручень"):TEXT("Напарник страхует")):
+                    StrikeNow ? TEXT("Нажми E сейчас"):TEXT("Нажми E, когда метка войдёт в светлую полосу"),
+                    458,17,StrikeNow ? Cool:Muted);
+            }
+            Row(Mode.ChapterWarning,514,17,Warm);
+            Row(TEXT("I    Закрыть      •      Backspace    К решению о Вите"),558,17,Muted);
+            return;
+        }
         const bool Signed=R.Page==54 && R.Waiver && !R.BusCall();
-        const char* Task=Signed ? "Дождись отъезда детей. Реши, показывать ли Вике лист из бокса Антона.":
+        const char* Task=R.Page==92 && Escape.Now==BendPhase::Done ? Escape.Event():
+            Signed ? "Дождись отъезда детей. Реши, показывать ли Вике лист из бокса Антона.":
             R.Page==91 && R.HasLawyerCall() ?
             "Потребуй защиты для Царёва. У тебя есть запись с обещанием адвоката.":
             R.Page==28 && Options.Count()==3 ?
             "Реши, как привезти лекарства Царёву. На связи Данк и ребята со сходки.":C.Action;
-        Row(UTF8_TO_TCHAR(Task),191,23,Paper);
+        Row(UTF8_TO_TCHAR(Task),191,R.Page==92 && Escape.Now==BendPhase::Idle ? 20:23,Paper);
         // У длинной сцены две строки, разрыв по пробелу.
         FString Beat=Signed ? TEXT("За ожидание Вика вычтет 50 тысяч. Чтобы сохранить долю, предъяви оттиск."):
             R.Page==52 && R.HallOffer() && !R.CoinMix() ?
@@ -137,7 +179,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         }
         else
         {
-            if (R.Page==91 && R.HasLawyerCall() && Play.Tape>=0.)
+            if (R.Page==92) Row(UTF8_TO_TCHAR(Escape.Action()),352,19,Cool);
+            else if (R.Page==91 && R.HasLawyerCall() && Play.Tape>=0.)
             {
                 const int Slot=std::min(2,int((Play.Tape+1.e-6)/PosadkaPardon::Seconds));
                 const auto Quote=PosadkaPardon::Cue(PosadkaPardon::Phase::Call,PosadkaPardon::OfferFirst+Slot,1,false,false,0);

@@ -38,6 +38,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaBendSound.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -502,6 +503,22 @@ void APosadkaMode::StopRoccoSound()
     if (RoccoEcho.IsValid()) RoccoEcho->Stop();
     RoccoNotice=nullptr;
     RoccoEcho=nullptr;
+}
+
+// Щелчок скобы не обрывает звук удара в борт.
+void APosadkaMode::BendSound(int Cue)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaBend::Foley::Sound(Cue);
+    if (!Track.empty()) PlayChapterSignal(this,(Cue==3 || Cue==5) ? BendLatch:BendTruck,Track,0.,true);
+}
+
+void APosadkaMode::StopBendSound()
+{
+    if (BendLatch.IsValid()) BendLatch->Stop();
+    if (BendTruck.IsValid()) BendTruck->Stop();
+    BendLatch=nullptr;
+    BendTruck=nullptr;
 }
 
 void APosadkaMode::DeskSound()

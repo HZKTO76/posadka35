@@ -598,9 +598,46 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
-    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=91 &&
+    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=93 &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
          Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
+    // №92. До решения о Вите можно разыграть побег. Ни одно нажатие
+    // внутри эпизода не проходит в выбор ниже, даже на последнем кадре.
+    auto& Escape=Chapters.Bend;
+    if (Page==92 && Chapters.Open && Safe)
+    {
+        const bool Hit=Press(EKeys::E);
+        const bool Other=Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) || Press(EKeys::Enter);
+        const bool Back=Press(EKeys::BackSpace),Leave=Press(EKeys::I),Tab=Press(EKeys::Tab);
+        if (Escape.Active())
+        {
+            const bool Alone=int(Hit)+int(Other)+int(Tab)+int(Back)+int(Leave)==1;
+            if (Alone && (Back || Leave))
+            {
+                StopBendSound();Escape={};
+                if (Leave) Chapters.Close();
+                return true;
+            }
+            if (Escape.Now==PosadkaBend::Phase::Pass && Alone && Tab)
+            {
+                TickDuo();
+                Escape.PassTo(Story.Lead==PosadkaStory::Hero::Utyug);
+            }
+            const int Cue=Escape.Advance(Dt,Alone && Hit);
+            if (Cue) BendSound(Cue);
+            if (!Escape.Active()) StopBendSound();
+            return true;
+        }
+        if (Hit && !Other && !Tab && !Back && !Leave)
+        {
+            const auto& R=Chapters.Book;
+            StopSpoolSound();
+            Escape.Begin(Story.Lead==PosadkaStory::Hero::Utyug,R.Extra(86),R.Extra(91),R.Answered,R.Extra(29));
+            BendSound(1);
+            return true;
+        }
+    }
+    else if (Escape.Active()) {StopBendSound();Escape={};}
     if (Safe && Press(EKeys::Tab) && !MixedTab)
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
@@ -652,8 +689,8 @@ bool APosadkaMode::TickChapters(float Dt)
     // При спорном вводе часы уже запущенной записи продолжают идти.
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
-    // До допроса включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=91)) && Chapters.Open && Safe &&
+    // До последнего решения включительно не принимаем несколько команд за один кадр.
+    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=93)) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
@@ -723,6 +760,7 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (Changed)
     {
+        if (Before==92 || Chapters.Book.Page==92) Escape={};
         if (Before==81 || Chapters.Book.Page==81) {LineOrder={};LineRun={};StopLineSound();}
         if (Before==91 || Chapters.Book.Page==91) {DeskOrder={};bDeskMissing=false;StopDeskSound();}
         if (Before==90 || Chapters.Book.Page==90) {PardonOrder={};bPardonMissing=false;StopPardonSound();}

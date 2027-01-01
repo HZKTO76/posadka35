@@ -11,4 +11,4 @@ mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
     -I"$out" -I"$src" Tests/ChapterHud.cpp -o "$out/check"
-"$out/check" "$out/DebtPanel.svg" "$out/Lifebuoy.svg" "$out/Offer.svg"
+"$out/check" "$out/DebtPanel.svg" "$out/Lifebuoy.svg" "$out/Offer.svg" "$out/Bend.svg"

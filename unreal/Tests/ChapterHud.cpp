@@ -19,6 +19,7 @@
 #include "PosadkaStepsDisplay.h"
 #include "PosadkaDelightsDisplay.h"
 #include "PosadkaVerse.h"
+#include "PosadkaBendSound.h"
 #include "PosadkaFirstCamera.h"
 namespace PosadkaLineup { constexpr int Torp=3; }
 #include "PosadkaTwoKeys.h"
@@ -591,6 +592,7 @@ void CafeChecks(int Width,int Height)
 #include "DebtPanel.inl"
 #include "LifebuoyPanels.inl"
 #include "OfferPanels.inl"
+#include "BendHud.inl"
 #include "FreightPanel.inl"
 #include "DitchPanel.inl"
 #include "GatePanel.inl"
@@ -651,11 +653,14 @@ void DelightsPanels(int W,int H)
 
 int main(int argc,char** argv)
 {
-    assert(argc<=4);
+    if (argc==3 && std::string_view(argv[1])=="--bend") {BendPlayback(argv[2]);return 0;}
+    assert(argc<=5);
     if (argc>=3) LifebuoyPanels(argv[2]);
-    if (argc==4) OfferPanels(argv[3]);
+    if (argc>=4) OfferPanels(argv[3]);
+    if (argc==5) BendPanels(argv[4]);
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
+        BendChecks(w,h);
         CafeChecks(w,h);
         FreightChecks(w,h);
         DitchChecks(w,h);
