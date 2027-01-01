@@ -42,7 +42,7 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !GiftOrder.Load(ChapterDisk,Chapters.Book,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !WharfOrder.Load(ChapterDisk,Chapters.Book,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
@@ -108,7 +108,8 @@ void APosadkaMode::SaveChapters()
     const auto PierSave=PierOrder.Save(Chapters.Book,BackwaterOrder.Save(Chapters.Book,ApronSave));
     const auto DeskSave=SilenceOrder.Save(Chapters.Book,PierSave);
     const auto HutSave=HaltOrder.Save(Chapters.Book,SpoolOrder.Save(Chapters.Book,LotOrder.Save(Chapters.Book,DeskSave)));
-    const auto State=GiftOrder.Save(Chapters.Book,LineOrder.Save(Chapters.Book,ReelOrder.Save(Chapters.Book,HutSave)));
+    const auto CafeSave=GiftOrder.Save(Chapters.Book,LineOrder.Save(Chapters.Book,ReelOrder.Save(Chapters.Book,HutSave)));
+    const auto State=WharfOrder.Save(Chapters.Book,CafeSave);
     TArray<uint8> Bytes;
     Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
     const FString Path=ChapterFile();
@@ -148,8 +149,13 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
-    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82))
+    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83))
         Dt=VoiceTail.Step(Motel.T,Dt);
+    if (Motel.Wharf.Active() || (Page==83 && !Chapters.Open))
+    {
+        if (TickWharf(Dt)) return true;
+        if (WharfOrder.Active()) return false;
+    }
     if (Motel.Gift.Active() || (Page==82 && !Chapters.Open))
     {
         if (TickGift(Dt)) return true;
@@ -639,6 +645,7 @@ bool APosadkaMode::TickChapters(float Dt)
     if (Changed)
     {
         if (Before==81 || Chapters.Book.Page==81) {LineOrder={};LineRun={};StopLineSound();}
+        if (Before==83 || Chapters.Book.Page==83) {WharfOrder={};bWharfMissing=false;StopWharfSound();}
         if (Before==82 || Chapters.Book.Page==82) {GiftOrder={};bGiftMissing=false;StopGiftSound();}
         if (Before==80 || Chapters.Book.Page==80) {ReelOrder={};bReelMissing=false;StopReelSound();}
         if (Before==79 || Chapters.Book.Page==79) {HaltOrder={};bHaltMissing=false;StopHaltSound();}

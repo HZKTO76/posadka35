@@ -184,7 +184,7 @@ void LineRuns(const fs::path& Root)
             Mask|=1<<int(Result);++Runs;
 
             // Не подменять конец поездки отдельной фикстурой. Та же машина,
-            // водитель и журнал проходят через кафе вплоть до №83.
+            // водитель и журнал проходят через кафе вплоть до №84.
             const auto AtCafe=M.Auto.At;
             const auto Bond=B.Friendship();
             if (M.Story.Lead==Hero::Tsarev) Key(K::Tab);
@@ -212,6 +212,49 @@ void LineRuns(const fs::path& Root)
             Key(K::E);assert(B.Page==83 && !Take.Active() && B.GiftBeat==Pause);
             assert(M.Auto.At.X==AtCafe.X && M.Auto.At.Y==AtCafe.Y && M.Auto.At.Z==AtCafe.Z);
             assert(B.Friendship()==Bond+Pause && Cold.Decode(Read()) && Cold.Encode()==B.Encode());
+            assert(Cold.Undo() && Cold.Encode()==Saved);
+
+            // В №83 проверяем всю цепочку на том же профиле. Координаты
+            // машины задаёт стенд по узлам навигации. Покрытие — WharfRoad.py.
+            using W=PosadkaWharf::Phase;
+            const auto& Visit=M.Motel.Wharf;
+            if (!Friend) Key(K::Tab);
+            const auto Driver=M.Story.Lead;
+            assert(M.Auto.DriverSeat.Partner==Friend);
+            M.Steady=false;
+            for (auto Node:PosadkaWharf::Route)
+            {
+                At(Node);Key(K::None);
+                assert(B.Page==83 && !Visit.Active());
+            }
+            Key(K::E);assert(!Visit.Active());
+            const auto Parking=M.Auto.At;
+            M.Steady=true;Key(K::E);
+            assert(Visit.Now==W::Entry && Visit.Sample==Pause && Visit.Road==(Friend ? 1:2));
+            const auto FinishWords=[&](W Next)
+            {
+                const auto Now=Visit.Now;
+                const int Seconds=3*Visit.Parts();
+                M.VoiceTail.Arm(Seconds);Wait(Hz*Seconds);
+                assert(Visit.Now==Now && M.VoiceTail.Held>0.);
+                for (int I=0;I<Hz/5 && Visit.Now==Now;++I) Key(K::None);
+                assert(Visit.Now==Next && !M.VoiceTail.End);
+            };
+            FinishWords(W::Choice);
+            Key(Pause ? K::Two:K::One);
+            assert(Visit.Now==W::Source);
+            FinishWords(W::Listen);
+            const int Signal=Trial%3;
+            for (int I=0;I<54*Hz/10;++I)
+                Key(Signal && I==Hz ? K::Tab:Signal==2 && I==3*Hz ? K::E:K::None);
+            assert(Visit.Now==W::After && Visit.Passed==bool(Signal) && Visit.Matched==(Signal==2));
+            FinishWords(W::Review);
+            Key(K::E);
+            assert(!Visit.Active() && B.Page==84 && B.WharfSignal==Signal && B.GiftBeat==Pause);
+            assert(Driver==M.Story.Lead && M.Auto.DriverSeat.Partner==Friend);
+            assert(M.Auto.At.X==Parking.X && M.Auto.At.Y==Parking.Y && M.Auto.At.Z==Parking.Z);
+            assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.Friendship()==Bond+Pause);
+            assert(Cold.Undo() && !Cold.WharfSignal && Cold.GiftBeat==Pause);
             assert(Cold.Undo() && Cold.Encode()==Saved);
         }
     }

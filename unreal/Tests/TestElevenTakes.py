@@ -160,6 +160,15 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
         self.assertFalse(self.out.exists())
 
+    def test_wharf_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Wharf/lines83.json"
+        self.call()
+        for role in ("Utug", "Tsarev", "Batya", "Gosha"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Roma", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
     def test_reel_sheet(self):
         self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Reel/lines80.json"
         self.call()
@@ -424,7 +433,7 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_pacing(self):
-        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m100_line"):
+        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m100_line"):
             row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
             self.write([row])
             self.assertEqual(takes.sheet(self.path), [row])
@@ -480,7 +489,7 @@ class TestElevenTakes(unittest.TestCase):
     def test_check_without_synthesis(self):
         os.environ["ELEVENLABS_API_KEY"] = self.keys["ELEVENLABS_API_KEY"]
         names = [" ЦаРёВ ", "UTYUG", "Антон", "Звукач", "Бпанчик", "Дюша",
-                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик", "Батя", "Рома", "Мэр"]
+                 "Мама", "Вайпер", "Кассир", "Соседка", "Каспер", "Гром", "Галифакс", "Вика", "Виктория", "Сторож", "Старик", "Батя", "Гоша", "Рома", "Мэр"]
         saved = [dict(name=n, voice_id="idFor" + role, category="cloned")
                  for n, role in zip(names, takes.SPEAKERS, strict=True)]
         ignore = dict(name="Царев", category="premade", voice_id="premade001")
