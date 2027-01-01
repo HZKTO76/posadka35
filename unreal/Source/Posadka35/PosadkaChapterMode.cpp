@@ -598,7 +598,7 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
-    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=91 &&
+    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=93 &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
          Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
     if (Safe && Press(EKeys::Tab) && !MixedTab)
@@ -652,8 +652,8 @@ bool APosadkaMode::TickChapters(float Dt)
     // При спорном вводе часы уже запущенной записи продолжают идти.
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
-    // До допроса включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=91)) && Chapters.Open && Safe &&
+    // До последнего решения включительно не принимаем несколько команд за один кадр.
+    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=93)) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;

@@ -1117,6 +1117,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "GiftReview.h"
 #include "ReelReview.h"
 #include "DeskMode.inl"
+#include "FinaleInput.inl"
 #include "PardonMode.inl"
 #include "LandingMode.inl"
 #include "RotorMode.inl"
@@ -1243,6 +1244,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--finale") {FinaleInputRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--desk") {DeskRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--pardon") {PardonRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--landing") {LandingRuns(argv[1]);return 0;}
@@ -1338,6 +1340,7 @@ int main(int argc,char** argv)
     OfferPlaybackRuns(Root);
     LineRuns(Root);
     DeskRuns(Root);
+    FinaleInputRuns(Root);
     PardonRuns(Root);
     LandingRuns(Root);
     RotorRuns(Root);
