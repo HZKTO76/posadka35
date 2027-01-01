@@ -87,7 +87,7 @@ void check(const char* path,bool utug)
         float skin=1,dental=1,maxGap=0;
         play([&](Cue c)
         {
-            patch.Apply(posed,c.Smile,c.Tension,c.Jaw,c.Round);
+            patch.Apply(posed,c.Smile,c.Tension,c.Jaw,c.Round,c.Downturn);
             skin=std::min(skin,face.sample(posed,utug,c,bones));
             dental=std::min(dental,teeth.sample(teeth.source,utug,c,nullptr));
             restore(skinMesh,face);
@@ -109,7 +109,7 @@ void check(const char* path,bool utug)
                 maxGap=std::max(maxGap,gap);
             }
         });
-        CHECK(speech>0 && mixed>0 && maxGap>4.5f);
+        CHECK(speech>0 && mixed>0 && maxGap>(std::string_view(scene)=="downturn" ? 1.5f:4.5f));
         std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f,%d\n",utug?"utug":"tsarev",scene,speech,mixed,skin,dental,maxGap,checks);
     };
     for (bool encore:{false,true})
@@ -117,6 +117,22 @@ void check(const char* path,bool utug)
         {
             for (int i=0;i<=(encore?16:12)*30;++i) frame(PosadkaFace::Recording(utug,encore,i/30.f));
         });
+    if (utug) run("downturn",[&](auto frame)
+    {
+        for (float drop:{.5f,.78f,1.f})
+        for (float tension:{.67f,.84f,1.f})
+        for (float jaw:{0.f,.14f,.28f,.42f})
+        for (float round:{-.25f,0.f,.22f,.43f})
+        {
+            Cue line;
+            line.Downturn=drop;
+            line.Tension=tension;
+            line.Jaw=jaw;
+            line.Round=round;
+            frame(line);
+        }
+        frame(Cue{});
+    });
     run("vowels",[&](auto frame)
     {
         for (float smile:{0.f,.5f,1.f})

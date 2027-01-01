@@ -139,10 +139,14 @@ public:
 
     // Output — собственная копия секции на весь срок жизни этого актёра.
     // Меняем только координаты и касательный базис, сохраняя UV и Blink.
-    bool Apply(Section& Output,float Smile,float Tension,float Jaw=0,float Round=0)
+    bool Apply(Section& Output,float Smile,float Tension,float Jaw=0,float Round=0,float Downturn=0)
     {
         Smile=std::clamp(Smile,0.f,1.f);
         Tension=std::clamp(Tension,0.f,1.f);
+        // Опустить уголки отдельно от напряжения щёк. На слепке Утюга
+        // кривая смыкания уже приподнята. Опускаем всю дугу симметрично
+        // вокруг центра, сохраняя зазор открытого рта и смыкание губ.
+        if (Witness) Smile-=.48f*std::clamp(Downturn,0.f,1.f);
         if (Smile==LastSmile && Tension==LastTension && Jaw==LastJaw && Round==LastRound) return false;
         LastJaw=Jaw;
         LastRound=Round;
@@ -156,8 +160,8 @@ public:
             V.P.Y=D.P.Y+D.Cheer.Lift*S+D.Strain.Lift*Tension;
             const auto G=D.Cheer.Gradient*S+D.Strain.Gradient*Tension;
             // Якобиан сдвига J для касательной, J^(-T) для нормали.
-            // Подъём до 4,54 мм и спад до 11,37 мм при ширине переходов
-            // 32 и 61 мм удерживают det J = 1 + G.Y выше 0,71.
+            // При опускании уголков градиент считаем и для нижней губы.
+            // Ориентацию треугольников проверяет FacePatch.cpp.
             V.N=G.Size2()==0 ? D.N:(D.N+G*(-D.N.Y/(1.f+G.Y))).Unit();
             V.T=G.Size2()==0 ? D.T:(D.T+Vec{0,G.Dot(D.T),0}).Unit();
         }

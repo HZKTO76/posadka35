@@ -71,6 +71,21 @@ void check(const char* path,bool utug)
         if (utug && smile==1 && !tension)
             CHECK(rise(1470)>5.f && rise(10670)>7.f);
     }
+    if (utug)
+    {
+        for (float drop:{0.f,.5f,1.f})
+        {
+            CHECK(patch.Apply(face,0,1,0,0,drop) && !patch.Apply(face,0,1,0,0,drop));
+            for (size_t i=0;i<face.Index.size();i+=3)
+            {
+                const auto n=Triangle(original,i,0).normal,m=Triangle(face,i,0).normal;
+                CHECK(m.Dot(n)>.40f*n.Size2());
+            }
+            for (int i:{1470,10670})
+                CHECK(face.Rest[i].P.Y-face.Rest[1621].P.Y<-.0015f-.002f*drop);
+            CHECK(contacts(face,teeth).empty());
+        }
+    }
     CHECK(patch.Apply(face,utug ? 1.f:0.f,0));
     CHECK(!std::memcmp(face.Rest.data(),original.Rest.data(),face.Rest.size()*sizeof(Vertex)));
 }
