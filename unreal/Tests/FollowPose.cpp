@@ -118,7 +118,7 @@ struct Actor
         Metres+=At.Speed*Dt;
         const float Step=std::remainder(Phase-PreviousPhase-Walk.Centre(Run)+Walk.Centre(PreviousRun),1.f);
         const float Nominal=Walk.Speed>1.f ? std::min(2.3f*Dt,
-            Walk.Distance/(Library::StrideCm(Run)*std::max(.12f,Move))):0.f;
+            Walk.Distance*Walk.StepWeight/(Library::StrideCm(Run)*std::max(.12f,Move)*Walk.Amplitude)):0.f;
         Check(std::abs(Step-Nominal)<.00001f,"phase discontinuity");
         Cycles+=Step;
 

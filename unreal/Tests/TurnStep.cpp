@@ -57,8 +57,21 @@ void Travel(int Hz,int Sign,int Route,const Library& G,const Model& M,bool Partn
         Bank=std::max(Bank,std::abs(Body.Bank));
         G.Sample(T,S.Phase,S.Move*S.Amplitude,S.Run,0,0,2,B,&Body);
         PosadkaFooting::Align(M,B,0,0,0);
-        Ground.Apply(S,B,M,0,[](Vec){return Floor{};});
+        Vec Probe[2]{};
+        int Count=0;
+        Ground.Apply(S,B,M,0,[&](Vec Point)
+        {
+            assert(Count<2);
+            Probe[Count++]=Point;
+            return Floor{};
+        });
         const Vec Left=Get(B,15).Point(Ankle(0)),Right=Get(B,19).Point(Ankle(1));
+        assert(Count==(S.Cut ? 0:2));
+        if (Count)
+        {
+            assert(std::abs(Probe[0].X-Left.X)<.0002f && std::abs(Probe[1].X-Right.X)<.0002f);
+            assert(std::abs(Probe[0].Z-Left.Z)<.0002f && std::abs(Probe[1].Z-Right.Z)<.0002f);
+        }
         const Vec Now[]={Get(B,0).Point({0,.94f,0}),Get(B,14).Point({.095f,.5f,0}),Get(B,18).Point({-.095f,.5f,0})};
         for(int J:{0,1,2})
         {

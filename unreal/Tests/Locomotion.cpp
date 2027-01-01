@@ -57,6 +57,24 @@ int main()
         assert(std::remainder(S.Phase-Phase,1.f)>.1f);
         R.X+=900;
         Tick(0);
-        assert(S.Cut && S.Move==0 && S.Distance==0);
+        assert(S.Cut && S.Move==0 && S.Distance==0 && S.StepWeight==1);
+        // Смена направления под движущейся капсулой. Корпус ещё
+        // смотрит вперёд, фаза продолжает идти без обратного скачка.
+        S=State{};
+        R={};
+        Tick(0);
+        for(int I=0;I<Hz;++I) Tick(200);
+        for(int I=0;I<Hz/6;++I)
+        {
+            const float Old=S.Phase;
+            Tick(-200,420);
+            assert(std::remainder(S.Phase-Old,1.f)>0);
+        }
+        assert(S.StepWeight>.09f && S.StepWeight<.2f && S.Amplitude<.8f);
+        const float Held=S.Phase;
+        S.Advance(R,0,false,0);
+        assert(!S.Cut && S.Phase==Held);
+        for(int I=0;I<Hz*2;++I) Tick(0);
+        assert(S.StepWeight==1 && S.Amplitude==1 && S.Current==Mode::Rest);
     }
 }

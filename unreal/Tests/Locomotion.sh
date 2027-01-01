@@ -9,7 +9,7 @@ read -ra flags <<< "${FLAGS:--O2}"
 for file in "$data/runtime/hero.gait" "$data/runtime/hero.rig" "$utug/runtime/utug.rig"; do
     if [[ ! -s "$file" ]]; then echo "Missing $file" >&2; exit 2; fi
 done
-for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep CrouchBlend TrolleyStep LandingStride FeetClip; do
+for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths CrouchBlend TrolleyStep LandingStride FeetClip; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
         -I Source/Posadka35 "Tests/$test.cpp" -o "$out/$test"
     args=("$data" "$utug")
@@ -25,6 +25,7 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep CrouchBlend Tro
     esac
     echo "$test OK"
 done
+python3 -B Tests/PivotCompare.py Docs/Handoff/Pivot/Before.csv "$out/PivotPaths.csv" > "$out/PivotCompare.csv"
 if [[ ${4:-} == --core ]]; then exit 0; fi
 bash Tests/Follow.sh "$out/follow" "$data" "$utug"
 bash Tests/ReunionAdapter/run.sh "$out/reunion"
