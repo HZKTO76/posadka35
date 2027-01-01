@@ -161,6 +161,13 @@ int Export(char** Arg,float Steer)
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
     Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f);
+    if (Pull)
+    {
+        const PosadkaBrakePose::Movement Move(Steer,true);
+        constexpr auto Axis=PosadkaBrakePose::Pivot;
+        std::cout<<std::setprecision(9)<<Move.Angle<<' '<<Axis.X<<' '<<Axis.Y<<' '<<Axis.Z<<" 0 0"<<std::endl;
+        return 0;
+    }
     std::cout<<std::setprecision(9)<<Grip.X<<' '<<Grip.Y<<' '<<Grip.Z<<' '
              <<Grip.Pitch<<' '<<Grip.Yaw<<' '<<Grip.Roll<<'\n';
     return 0;

@@ -15,7 +15,7 @@ from StationExchange import NAMES, Source, aim, hero_preview, obj, point, stage
 
 # Координаты кузова в сантиметрах, над местом пассажира.
 EYE, TARGET, LENS = (4., 27., 125.), (-15., -22., 67.), 24.5
-FPS = 20
+FPS = 30
 
 
 def weights(driver):
@@ -27,9 +27,65 @@ def weights(driver):
         yield max(0., min(t/reach, 1., 1. - (t-release)/back))
 
 
+class Lever:
+    def __init__(self, scene):
+        # stage размещает torp_0 первым. Reader объединяет секции P35M
+        # в один объект и сохраняет их номера в material_index.
+        self.mesh = next(item.data for item in scene.objects if item.type == 'MESH')
+        indices = np.empty(len(self.mesh.loops), np.int32)
+        self.mesh.loops.foreach_get('vertex_index', indices)
+        section = np.empty(len(self.mesh.polygons), np.int32)
+        self.mesh.polygons.foreach_get('material_index', section)
+        faces = indices.reshape(-1, 3)
+        base = int(faces[section == 1].min())
+        # Как в StationLeverClear.cpp. Оба острова должны быть отделены
+        # от неподвижных треугольников, включая швы с удвоенными точками.
+        for start, end, count in ((92680, 92955, 210), (92955, 93099, 48)):
+            inside = (faces >= base + start) & (faces < base + end)
+            selected = inside.any(axis=1)
+            if (selected.sum() != count or not inside[selected].all()
+                    or not (section[selected] == 1).all()
+                    or np.unique(faces[selected]).size != end-start):
+                raise ValueError('Unexpected Torp lever topology')
+        self.island = slice(base + 92680, base + 93099)
+        self.xyz = np.empty((len(self.mesh.vertices), 3), np.float32)
+        self.mesh.vertices.foreach_get('co', self.xyz.ravel())
+        self.rest = self.xyz[self.island].copy()
+        self.corners = np.flatnonzero((indices >= self.island.start) & (indices < self.island.stop))
+        self.rest_normals = self.normals()
+        self.angle = 0.
+
+    def normals(self):
+        data = self.mesh.corner_normals
+        return np.array([data[int(i)].vector[:] for i in self.corners])
+
+    def pose(self, output, weight):
+        values = tuple(map(float, output.split()))
+        if len(values) != 6 or not np.isfinite(values).all():
+            raise ValueError('Invalid StationExchange lever pose')
+        angle, x, y, z, _, _ = values
+        if (weight == 0. and angle != 0.) or (weight == 1. and angle <= 0.):
+            raise ValueError('Expected lever angle in radians, check the StationExchange version')
+        if angle == self.angle:
+            return
+        # При отражении Y координаты X и Z не меняются. Поворачиваем
+        # от исходных точек, без накопления ошибки при возврате.
+        pivot = np.asarray(point((x, y, z)))
+        rotation = np.asarray(Matrix.Rotation(angle, 3, 'Y')).T
+        self.xyz[self.island] = (self.rest - pivot) @ rotation + pivot
+        self.mesh.vertices.foreach_set('co', self.xyz.ravel())
+        # Blender хранит split-нормали в локальном базисе углов сетки.
+        # При жёстком движении целого острова базис поворачивается с ним.
+        self.mesh.update()
+        if not np.allclose(self.normals(), self.rest_normals @ rotation, atol=.001):
+            raise ValueError('Lever normals did not follow the handle')
+        self.angle = angle
+
+
 def render(args, folder, pipe=None):
     scene, phone = stage(args)
     phone.hide_render = True
+    lever = Lever(scene) if args.pull else None
     scene.render.use_persistent_data = True
     scene.render.resolution_x, scene.render.resolution_y = (396, 352) if args.video else (720, 640)
     scene.camera.data.lens = LENS
@@ -49,7 +105,9 @@ def render(args, folder, pipe=None):
     previous = None
     for weight in (weights(args.driver) if args.video else (0., 1.)):
         if weight != previous:
-            subprocess.check_output([*command, str(weight)])
+            output = subprocess.check_output([*command, str(weight)])
+            if lever is not None:
+                lever.pose(output, weight)
             raw = pose.read_bytes()
             hero = args.driver == 'hero'
             if raw[:4] != (b'CAR1' if hero else b'WALK'):
@@ -130,6 +188,8 @@ if __name__ == '__main__':
     cli.add_argument('--actor', choices=NAMES, default='hero', dest='driver', help='Водитель')
     cli.add_argument('--tick', type=int, default=55)
     cli.add_argument('--samples', type=int, default=2)
+    cli.add_argument('--pull', action=argparse.BooleanOptionalAction, default=True,
+                     help='Поворачивать ручник по углу из StationExchange, --no-pull для старого экспорта')
     cli.add_argument('--video', action='store_true', help='Нажатие, выдержка и возврат на руль')
     options = cli.parse_args()
     options.actor = 'utug' if options.driver == 'hero' else 'hero'

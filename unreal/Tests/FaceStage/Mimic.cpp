@@ -83,6 +83,8 @@ FVector operator-(FVector A,FVector B){return {A.X-B.X,A.Y-B.Y,A.Z-B.Z};}
 struct APosadkaCar
 {
     int Variant=0;
+    mutable float Lever=0.f;
+    void SetLeverAngle(float Angle) const {Lever=Angle;}
     int VersionIndex() const { return Variant; }
 };
 #include "Ground.inl"

@@ -80,7 +80,8 @@ struct Grip
         const float Fold=Ramp(75.5f-Y,0.f,3.6f)*(1.f-Thenar);
         if (Thenar>0)
         {
-            Depth-=Thenar*(1.33f*Ramp(79.f-Y,0.f,5.f));
+            // Сначала отводим большой палец от тыльной стороны спицы.
+            Depth-=Thenar*((1.33f+(I ? .7f*Release:0.f))*Ramp(79.f-Y,0.f,5.f));
             Reach-=Thenar*.43f;
         }
         if (Fold>0)

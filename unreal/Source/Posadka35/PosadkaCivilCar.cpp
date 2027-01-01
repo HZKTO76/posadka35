@@ -214,6 +214,25 @@ bool APosadkaCivilCar::Build(const TSharedPtr<FJsonObject>& Config)
         if (!Original) return false;
         TrafficPaint.Add(Original);
     }
+    // До удара ручник уже в цельном салоне. Показываем отдельную
+    // неподвижную деталь только вместе с разрезанной основой.
+    if (BrakeLever)
+    {
+        BrakeLever->DestroyComponent();
+        BrakeLever=nullptr;
+    }
+    if (ModelIndex==PosadkaLineup::Torp && Dense->FindSocket(TEXT("P35Handbrake")))
+    {
+        auto* Lever=PosadkaCivil::Model(TEXT("torp_handbrake"));
+        if (!Lever) return false;
+        BrakeLever=NewObject<UStaticMeshComponent>(this);
+        BrakeLever->SetMobility(Body->Mobility);
+        BrakeLever->SetupAttachment(Body);
+        BrakeLever->SetStaticMesh(Lever);
+        BrakeLever->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        BrakeLever->SetVisibility(false);
+        BrakeLever->RegisterComponent();
+    }
     TrafficMesh=Shell;
     DriveMesh=Dense;
     Variant=VehicleIndex=ModelIndex;
@@ -252,6 +271,7 @@ bool APosadkaCivilCar::SetPanels(UStaticMesh* Model,const TArray<UMaterialInterf
     if (!Model || Materials.Num()!=Model->GetStaticMaterials().Num()) return false;
     for (int32 I=Materials.Num(); I<Body->GetNumMaterials(); ++I) Body->SetMaterial(I,nullptr);
     Body->SetStaticMesh(Model);
+    if (BrakeLever) BrakeLever->SetVisibility(Model==DriveMesh);
     for (int32 I=0; I<Materials.Num(); ++I) Body->SetMaterial(I,Materials[I]);
     Body->SetBoundsScale(Model==DriveMesh ? 1.6f : 1.f);
     HeadLens[0]=PosadkaCivil::Lens(Model==DriveMesh ? Pieces[4] : Body,3);

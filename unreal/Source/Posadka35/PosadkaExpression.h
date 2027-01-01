@@ -14,6 +14,7 @@ struct Cue
     float Smile=0,Tension=0,Brow=0,Squint=0,Jaw=0,Round=0,Glance=0,Pitch=0,Downturn=0;
     float DriverYaw=0,DriverPitch=0; // добавка к позе за рулём, градусы
     float DriverBrake=0; // ход правой руки от руля до ручника, 0..1
+    float DriverLift=0; // поворот ручника и кисти вокруг общей оси, рад
     bool operator==(const Cue&) const=default;
     float Lids(float Blink) const {return Blink+(1-Blink)*Squint;}
 };

@@ -85,7 +85,8 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     Out.write(!Frame && !Utug ? "CAR1":"WALK",4);
     const PosadkaPassenger::Mount Rig(Frame ? *Frame:PosadkaPassenger::Frame{});
     PosadkaSteeringGrip::Grip G(Bones,3.2f*Actual);
-    const PosadkaLever::Reach Pull(Bones,Utug,Brake,SteeringGrip);
+    const PosadkaBrakePose::Movement Move(Brake,true);
+    const PosadkaLever::Reach Pull(Bones,Utug,Move.Hand,SteeringGrip,Move.Angle);
     for (int L=0;L<LayerCount;++L)
     {
         const auto& Bind=Avatar.Parts[L];

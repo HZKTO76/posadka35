@@ -3,6 +3,7 @@
 #pragma once
 #include "PosadkaReunionPose.h"
 #include "PosadkaSteeringGrip.h"
+#include "PosadkaBrakePose.h"
 
 namespace PosadkaLever
 {
@@ -16,6 +17,7 @@ struct Reach
 {
     float Open=0,Free=0,Hold=0,Close=0;
     Vec Offset{};
+    PosadkaBrakePose::Rotation Lift;
     static Vec Rig(Vec P) {return {-P.Y,P.Z,P.X};}
     static Vec Mix(Vec A,Vec B,float T) {return A*(1.f-T)+B*T;}
 
@@ -36,7 +38,7 @@ struct Reach
     }
 
     // Сначала запоминаем положение обода (Grip), затем меняем скелет.
-    Reach(float* Bones,bool Utug,float T,bool Driving=true)
+    Reach(float* Bones,bool Utug,float T,bool Driving=true,float Angle=0.f):Lift(Angle)
     {
         if (!Driving) return;
         const float Height=Get(Bones,11).Point({-.1803f,.838f,-.005f}).Y;
@@ -61,7 +63,7 @@ struct Reach
         // Обходим набалдашник КПП со стороны спинки. Небольшая разница
         // в выносе локтя не меняет точку контакта с рукояткой.
         const Vec Pass{.7f,Utug ? 6.f:4.f,7.f};
-        const Vec Goal=Mix(Base+Rig(Offset)*.01f,Rig({-10.2f,36.5f,33.f})*.01f,Move)
+        const Vec Goal=Mix(Base+Rig(Offset)*.01f,Rig(Lift.Point({-10.2f,36.5f,33.f}))*.01f,Move)
                       +Rig(Pass)*(.04f*Move*(1.f-Move));
         Offset=(Goal+Base*(-1.f)).UE(100);
         const Vec To=Goal+Start*(-1.f),Axis=To.Unit();
@@ -73,7 +75,7 @@ struct Reach
         const Vec Upper=Axis*Along+Bend*std::sqrt(std::max(0.f,.29f*.29f-Along*Along));
         const Vec Lower=Axis*D+Upper*(-1.f);
         const Vec Hinge=Cross(Lower,Upper).Unit();
-        const auto Palm=Axes::Aim(Rig({.14f,.025f,-.99f}),Rig({-.32f,-.94f,-.09f}))
+        const auto Palm=Axes::Aim(Rig(Lift.Vector({.14f,.025f,-.99f})),Rig(Lift.Vector({-.32f,-.94f,-.09f})))
                            .BlendFrom(Axes::Read(Hand),Grip::Ramp(T,.26f,.85f));
         const auto A=Axes::Aim(Upper,Hinge).Put(Bones,9,Shoulder,Start);
         const auto B=Axes::Aim(Lower,Mix(Hinge,Palm.X,.58f*Move)).Put(Bones,10,Elbow,A.Point(Elbow));
@@ -118,7 +120,7 @@ struct Reach
         const float Y=V.P.Y*100.f,X=-V.P.X*100.f,Z=V.P.Z*100.f;
         const float Thenar=std::max(Thumb/255.f,Grip::Ramp(Z+.68f*(Y-73.f),5.f,9.f)*Grip::Ramp(17.f-X,0.f,3.f));
         const float Oppose=Grip::Ramp(79.f-Y,0.f,6.f)*Thenar*Hold;
-        P=P+Vec{-3.3f,6.45f,-4.99f}*Oppose;
+        P=P+Lift.Vector({-3.3f,6.45f,-4.99f})*Oppose;
         const float Fold=Grip::Ramp(77.f-Y,0.f,4.f)*(1.f-Thenar)*Hold*Palm/255.f;
         if (Fold<=0) return;
         // Сначала пальцы охватывают рычаг со стороны пассажира,
@@ -139,10 +141,11 @@ struct Reach
         constexpr Vec Axis{.85749f,0,-.514496f},Up{.514496f,0,.85749f},Side{0,1,0};
         const float C=std::cos(Phi),S=std::sin(Phi);
         const Vec Back=Up*C+Side*S,Forward=Side*C+Up*(-S);
-        P=Mix(P,Vec{-9.3f,35.23f,19.88f}+Axis*Arc+Back*R+Forward*(Gap*2.6f)+Side*(3.7f*(1.f-Close)),Fold);
+        const auto Rest=Vec{-9.3f,35.23f,19.88f}+Axis*Arc+Back*R+Forward*(Gap*2.6f)+Side*(3.7f*(1.f-Close));
+        P=Mix(P,Lift.Point(Rest),Fold);
         const auto Roll=[&](Vec Bind,Vec Base)
         {
-            return Mix(Base,Back*(-Bind.X)+Forward*(-Bind.Y)+Axis*Bind.Z,Fold).Unit();
+            return Mix(Base,Lift.Vector(Back*(-Bind.X)+Forward*(-Bind.Y)+Axis*Bind.Z),Fold).Unit();
         };
         if (N) *N=Roll(V.N,*N);
         if (T) *T=Roll(V.T,*T);

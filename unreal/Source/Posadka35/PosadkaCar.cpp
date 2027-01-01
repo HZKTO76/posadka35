@@ -1,5 +1,6 @@
 // Контакты колёс, столкновения и камера UE. В движке сантиметры, в PosadkaDynamics.h метры.
 #include "PosadkaCar.h"
+#include "PosadkaBrakePose.h"
 #include "PosadkaTyreSeat.h"
 #include "PosadkaDebrisWorld.h"
 #include "PosadkaPanelClock.h"
@@ -318,6 +319,15 @@ void APosadkaCar::SetArchContact(int32 I,double Stroke,bool bRefit)
     bArchPressed[I]=Pressed;
 }
 
+void APosadkaCar::SetLeverAngle(float Angle) const
+{
+    if (!BrakeLever) return;
+    constexpr auto P=PosadkaBrakePose::Pivot;
+    const FVector Pivot(P.X,P.Y,P.Z);
+    const FQuat Turn(FVector(0,1,0),Angle);
+    BrakeLever->SetRelativeLocationAndRotation(Pivot-Turn.RotateVector(Pivot),Turn);
+}
+
 void APosadkaCar::TurnWheel(double Angle)
 {
     // Ось из wheel.rotation в car.js. Здесь обход осей меняет знак вращения.
@@ -373,6 +383,7 @@ bool APosadkaCar::DriverVisible() const
 void APosadkaCar::SetParked(bool bNewParked)
 {
     bParked = bNewParked;
+    SetLeverAngle(0.f);
     RoadFace={};
     ImpactContacts={};
     Pilot->SetVisibility(!bParked,true);
@@ -635,7 +646,9 @@ void APosadkaCar::Tick(float DeltaSeconds)
                 Pilot->HasRole(Mode->Story.Lead==PosadkaStory::Hero::Utyug))
             {
                 if (!bPhoto) DriverFace=Mode->AfterPhoto.Apply(Mode->Story,DriverFace);
-                DriverFace.DriverBrake=Mode->AfterPhoto.Hand(Mode->Story);
+                const PosadkaBrakePose::Movement Pull(Mode->AfterPhoto.Hand(Mode->Story),BrakeLever!=nullptr);
+                DriverFace.DriverBrake=Pull.Hand;
+                DriverFace.DriverLift=Pull.Angle;
             }
         }
         else if (Mode->bChapters && Mode->Chapters.Book.Page==18 && Mode->BeatRide.Taken &&

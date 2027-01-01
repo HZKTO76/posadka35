@@ -20,7 +20,8 @@ struct Sample
         Gait.Sample(0,0,0,0,0,0,std::clamp(Angle/.62f,-1.f,1.f),Bones);
         float Initial[27*12];
         std::memcpy(Initial,Bones,sizeof(Bones));
-        PosadkaLever::Reach Hand(Bones,Utug,Weight);
+        const PosadkaBrakePose::Movement Move(Weight,true);
+        PosadkaLever::Reach Hand(Bones,Utug,Move.Hand,true,Move.Angle);
         constexpr Vec Shoulder{-.1803f,1.383f,-.005f},Hinge{-.1803f,1.093f,-.005f},Base{-.1803f,.838f,-.005f};
         Elbow=Get(Bones,10).Point(Hinge);
         Wrist=Get(Bones,11).Point(Base);
