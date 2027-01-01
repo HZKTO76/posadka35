@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -84,6 +84,15 @@ struct Take
     double SignalAt=0.;
     int Tries=0;
     double ArrivalAt=0.,StairsStep=0.;
+    // Временная копия истории. Запись профиля по-прежнему только после
+    // проверки финального кадра. Ритм управляет совместным движением.
+    PosadkaChapters::Facts Past{};
+    int WaveEnding=0;
+    bool Rhythm=false,TriedBeat=false;
+    bool AtWave() const {return Now==Phase::Wave || (Now==Phase::LastFrame && WaveEnding!=0);}
+    double WaveTime() const {return Now==Phase::LastFrame ? 12.:T;}
+    bool OnWaveBeat() const {return Now==Phase::Wave && std::abs(T-1.65)<=.33+1.e-6;}
+    bool AtBridge() const {return !DealMade && !Split;}
     int Pick=0;
     bool Split=false;
     bool AtTower() const {return DealMade && !Split;}
@@ -110,7 +119,7 @@ struct Take
     {
         *this={};
         if (B.Page!=93 || (B.Choice[92]!=1 && B.Choice[92]!=2)) return;
-        Bond=B.History().Bond;Split=Bond==PosadkaChapters::Trust::Split;
+        Past=B.History();Bond=Past.Bond;Split=Bond==PosadkaChapters::Trust::Split;
         Phone=B.HasLawyerCall();DealMade=B.First(92);Known=B.Extra(86);Protocol=B.Extra(91);Answered=B.Answered;
         Offset=DealMade ? 182.:-182.;
         Now=Phase::Approach;
@@ -131,6 +140,7 @@ struct Take
         case Phase::Confirm:return DealMade ? 20:21;
         case Phase::Answer:return DealMade ? 22:23;
         case Phase::Stairs:return 23+Pick;
+        case Phase::Wave:return 23+WaveEnding;
         case Phase::Office:return 9;
         case Phase::Choice:return 10;
         case Phase::Chime:return 11;
@@ -189,7 +199,7 @@ struct Take
     {
         return Lines[std::fmod(T+.000001,3.)<LimitMs*.001 ? Phrase(int((T+.000001)/3.)):Quiet];
     }
-    double Duration() const {return Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs ? 9.:
+    double Duration() const {return Now==Phase::Wave ? 12.:Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs ? 9.:
         Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime || Now==Phase::Confirm ? 3.:6.;}
     bool Ready() const {return Now==Phase::Hold && std::abs(Offset)<=42. && std::abs(Speed)<=48.;}
     double SignalWidth() const {return Tries>=2 ? .4:Phone ? .3:.21;}
@@ -214,7 +224,8 @@ struct Take
     bool Arrive()
     {
         if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
-        Pick=0;Pass=true;Blocked=false;Cut(Phase::Arrival);
+        Pick=0;WaveEnding=0;Rhythm=TriedBeat=false;
+        Pass=true;Blocked=false;Cut(Phase::Arrival);
         return true;
     }
     bool Decide(int Number,bool Agree,bool Cancel)
@@ -224,7 +235,19 @@ struct Take
             Pick=Number;ChoiceAt=Clock;Cut(Phase::Confirm);return true;
         }
         if (Now==Phase::Confirm && Cancel) {Pick=0;Cut(Phase::Select);return true;}
-        if (Agree && CanAgree()) {Cut(Phase::Answer);return true;}
+        if (Agree && CanAgree())
+        {
+            if (AtBridge())
+            {
+                const auto List=Options();
+                if (Pick<1 || Pick>int(List.size())) return false;
+                const auto Result=PosadkaChapters::Resolve(PosadkaChapters::Vitya::Shoot,List[Pick-1],Past);
+                if (!Result) return false;
+                WaveEnding=int(Result->Id);
+            }
+            Cut(Phase::Answer);
+            return true;
+        }
         return false;
     }
     bool EnterOffice()
@@ -266,6 +289,11 @@ struct Take
             Cut(Distract ? Phase::Grab:Phase::Chime);
             return true;
         }
+        if (Now==Phase::Wave && Hit && !TriedBeat && T<2.)
+        {
+            TriedBeat=true;
+            Rhythm=OnWaveBeat();
+        }
         if (Now==Phase::Chime && Hit && !Signal)
         {
             // Первое нажатие решает попытку. Пауза и хвост боя доигрываются.
@@ -293,7 +321,7 @@ struct Take
             }
             if (T>BeatAt()+Width()) {++Misses;Taps=0;T=0.;return true;}
         }
-        StairsStep=Now==Phase::Stairs ? Step:0.;
+        StairsStep=(Now==Phase::Stairs || Now==Phase::Wave) ? Step:0.;
         Clock+=Step;T+=Step;
         if (Now==Phase::Land || Now==Phase::Abort)
         {
@@ -317,7 +345,8 @@ struct Take
         case Phase::Grab:Cut(Phase::Leave);break;
         case Phase::Leave:Cut(Phase::Done);break;
         case Phase::Arrival:Cut(Phase::Select);break;
-        case Phase::Answer:Cut(AtTower() ? Phase::Stairs:Phase::LastFrame);break;
+        case Phase::Answer:Cut(AtTower() ? Phase::Stairs:WaveEnding ? Phase::Wave:Phase::LastFrame);break;
+        case Phase::Wave:
         case Phase::Stairs:Cut(Phase::LastFrame);break;
         default:T=0.;break;
         }

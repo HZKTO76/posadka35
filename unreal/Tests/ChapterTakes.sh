@@ -1054,6 +1054,13 @@ int main(int argc,char** argv)
             Verify(PosadkaStairs::Foley::Sound(23+I),M.SummitTrack);
             assert(M.VoiceTail.End==9.);
         }
+        for (int I=4;I<=7;++I)
+        {
+            Q={};Q.WaveEnding=I;Q.Pick=I==4 ? 1:2;
+            Q.Cut(X::Phase::Wave);
+            M.SummitSound();
+            Verify(PosadkaWave::Foley::Sound(23+I),M.SummitTrack);
+        }
         M.StopSummitSound();assert(!M.SummitTrack.IsValid());
         for (int I=1;I<X::Last;++I)
             assert(Expected.at(X::Lines[I].Key)==93 && Requests.at(X::Lines[I].Key)>0);

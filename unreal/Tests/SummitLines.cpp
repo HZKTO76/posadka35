@@ -108,13 +108,16 @@ void Probe(const Line& L,int At,int Span)
 std::set<Text> Seen;
 void Review(Take V)
 {
-    const int Span=V.Now==Phase::Stairs ? PosadkaStairs::Foley::SpanMs(V.Cue()):
+    const int Span=V.Now==Phase::Wave ? PosadkaWave::Foley::SpanMs(V.Cue()):
+        V.Now==Phase::Stairs ? PosadkaStairs::Foley::SpanMs(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::SpanMs(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
     std::vector<const Line*> Queue;
-    const auto Bed=V.Now==Phase::Stairs ? PosadkaStairs::Foley::Sound(V.Cue()):
+    const auto Bed=V.Now==Phase::Wave ? PosadkaWave::Foley::Sound(V.Cue()):
+        V.Now==Phase::Stairs ? PosadkaStairs::Foley::Sound(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):
         V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
+    if (V.Now==Phase::Wave) Queue.resize(4,&Lines[Quiet]);
     if (V.Now==Phase::Stairs) Queue.resize(3,&Lines[Quiet]);
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
@@ -144,7 +147,7 @@ void Review(Take V)
             const bool Speaking=N*1000<Span*Hz && (N%(3*Hz))*1000<LimitMs*Hz;
             assert(&Run.Speak()==(Speaking ? Queue[I]:&Lines[Quiet]));
             Run.Advance(Audio ? Tail.Step(Run.T,1.f/Hz):1./Hz,0,false,false);
-            ++N;assert(N<=10*Hz);
+            ++N;assert(N<=(Span/1000+1)*Hz);
         } while (Run.Now==PhaseId);
         const int Guard=Audio ? int(std::lround(PosadkaPlayout::Margin*1000)):0;
         assert(!Tail.End && N==((Span+Guard)*Hz+999)/1000);
@@ -216,6 +219,11 @@ int main()
         for (auto P:{Phase::Arrival,Phase::Select,Phase::Confirm,Phase::LastFrame}) {V.Cut(P);Review(V);}
         for (int I=1;I<=int(V.Options().size());++I) {V.Pick=I;V.Cut(Phase::Answer);Review(V);
             if (V.AtTower()) {V.Cut(Phase::Stairs);Review(V);}}
+        if (V.AtBridge()) for (int I=4;I<=7;++I)
+        {
+            V.Pick=I==4 ? 1:2;
+            V.WaveEnding=I;V.Cut(Phase::Wave);Review(V);
+        }
     }
     assert(Seen.size()==Last-1);
 }

@@ -214,24 +214,63 @@ inline void Beams(Mesh& M)
     }
 }
 
-// Разная высота и длина двух волн, короткие гребни под углом к течению.
-// Дорожки от фонарей разрываются на тех же гребнях, без плавающих полос.
+// Сгущаем сетку у места прыжка. За пределами площадки шаг растёт плавно,
+// без стыка между крупным планом воды и общим видом с тротуара.
 inline void River(Mesh& M)
 {
+    constexpr int NX=98,NY=105;
+    const auto AxisAt=[](double I,int Cells,double A,double B,double Extent)
+    {
+        constexpr int Margin=16;
+        const double Step=(B-A)/(Cells-2*Margin);
+        const double U=std::max(0.,(Margin-I)/Margin);
+        const double V=std::max(0.,(I-Cells+Margin)/Margin);
+        return A+Step*(I-Margin)
+            -(Extent+A-Step*Margin)*U*U*U*U+(Extent-B-Step*Margin)*V*V*V*V;
+    };
+    // Две системы волн и короткая рябь поперёк течения. Удаляем мелкие
+    // частоты до того, как шаг сетки станет больше полуволны.
+    const auto Height=[](double X,double Y)
+    {
+        const double DX=std::max(0.,std::abs(X)-310.),DY=std::max(0.,std::abs(Y-650.)-365.);
+        const double D=DX*DX+DY*DY;
+        const double Small=std::exp(-D/27000.),Near=std::exp(-D/148000.);
+        const double Drift=.59*std::sin(.029*X+.037*Y)+.35*std::cos(.031*X-.021*Y);
+        const double Swell=1.52*std::sin(.009*Y+.004*X)+.73*std::cos(.007*X-.006*Y);
+        const double Crest=.35*std::sin(.042*Y+.021*X+Drift)+.27*std::cos(.077*Y-.038*X);
+        const double Ripples=.16*std::cos(.097*Y+.113*X+Drift)+.11*std::sin(.146*Y-.067*X-Drift)
+            +.057*std::sin(.184*X+.043*Y+2.*Drift);
+        return Level+(1.-Near)*Swell+Near*Crest+Small*Ripples;
+    };
     Noise G{930410};
-    Drapery(M,124,72,[](double U,double V)
+    for (int J=0;J<=NY;++J) for (int I=0;I<=NX;++I)
     {
-        const double X=V*7700.-3850.,Y=U*14500.-7250.;
-        const double H=2.53*std::sin(.008*Y+.016*X)+1.64*std::sin(.023*Y-.006*X)
-            +.74*std::cos(.031*Y+.028*X);
-        return Point{X,Y,Level+H};
-    },[&](double U,double V)
-    {
-        const double Y=2.*std::abs(U-.5),X=V-.5;
-        const double A=std::min(std::abs(X+.23*Y),std::abs(X-.14*Y));
-        const double Glint=std::exp(-1100.*A*A)*(.4+.6*Y)*G.Next();
-        return Glint>.24 ? Shade(X>0. ? Lamp:Blue,.78*Glint):Shade(Water,.61+.55*G.Next());
-    });
+        // Сдвигаем узлы внутри ячеек, чтобы блики не шли рядами.
+        const double U=I+(I && I<NX ? .32*(G.Next()-.5):0.);
+        const double V=J+(J && J<NY ? .32*(G.Next()-.5):0.);
+        const double X=AxisAt(U,NX,-330.,330.,3850.);
+        const double Y=AxisAt(V,NY,275.,1025.,7250.);
+        const double Z=Height(X,Y);
+        const auto N=Unit({Height(X-.5,Y)-Height(X+.5,Y),Height(X,Y-.5)-Height(X,Y+.5),1.});
+        const double Flow=.046*std::sin(.031*Y-.014*X)+.028*std::cos(.058*Y+.043*X);
+        const auto F=Shade(Water,.93+Flow+.047*(Z-Level));
+        // Отражённая дорожка дальних огней становится различима только
+        // за зоной гребков. Вблизи читаются отражения на самих нормалях.
+        const double Across=std::abs(Y)/7250.;
+        const double D=std::min(std::abs(X+1771.*Across),std::abs(X-1078.*Across));
+        const double Glow=std::clamp((Across-.18)*.32,0.,.24)*std::exp(-D*D/84000.);
+        const auto Tint=X<0. ? Blue:Lamp;
+        const auto C=[&](int K)
+        {
+            return unsigned(((F.RGB>>K)&255u)*(1.-Glow)+((Tint.RGB>>K)&255u)*Glow+.5)<<K;
+        };
+        const auto K=Mesh::Index(M.Vertices.size());
+        M.Add({X,Y,Z},N,{C(16)|C(8)|C(0),float(.135+.16*Flow),Water.Metal});
+        if (!I || !J) continue;
+        const auto A=K-NX-2;
+        if ((I+J)%2) M.Indices.insert(M.Indices.end(),{A,K-1,K,A,K,A+1});
+        else M.Indices.insert(M.Indices.end(),{A,K-1,A+1,A+1,K-1,K});
+    }
 }
 
 // Скатные крыши, трубы, переплёты окон и незажжённые секции.

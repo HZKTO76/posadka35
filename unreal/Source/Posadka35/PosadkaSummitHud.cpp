@@ -42,6 +42,22 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
         return;
     }
     const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
+    if (V.AtWave())
+    {
+        if (V.WaveTime()>=2.42) return;
+        const float Y=H-86.f,Span=Width-44.f;
+        Box(X-14,Y,Width+28,76,Ink);
+        const bool Good=!V.TriedBeat && V.OnWaveBeat();
+        const auto* Hint=V.Rhythm ? TEXT("В такт. Вместе!"):
+            V.TriedBeat || V.T>1.98 ? TEXT("Не в такт. Догоняй Царёва"):
+            Good ? TEXT("E    Сейчас!"):TEXT("Утюг    /    E в такт, чтобы двинуться вместе");
+        Label(Hint,X+17,Y+20,18,V.Rhythm || Good ? Signal:Paper,Width-34);
+        const float Edge=X+22.f;
+        Box(Edge,Y+53,Span,4,Track);
+        Box(Edge+Span*1.32f/2.42f,Y+50,Span*.66f/2.42f,10,Signal);
+        Box(Edge+Span*float(V.T/2.42)-4,Y+46,8,18,Good ? Paper:Warm);
+        return;
+    }
     if (V.Now==P::Select || V.Now==P::Confirm)
     {
         const bool Confirm=V.Now==P::Confirm;
