@@ -14,8 +14,12 @@ def main(args):
     folder = args.out / 'scene'
     folder.mkdir(parents=True, exist_ok=True)
 
+    tape = args.plan >= 49
+    name = 'TapeExport' if tape else 'BogExport'
+    prefix = 'tape' if tape else 'bog'
+
     def export(tick):
-        return subprocess.check_output([args.out / 'BogExport', folder, str(args.plan), str(tick)], text=True)
+        return subprocess.check_output([args.out / name, folder, str(args.plan), str(tick)], text=True)
 
     count = int(export(-1))
     files = [folder / f'part{i}.p35' for i in range(count)]
@@ -43,7 +47,7 @@ def main(args):
         for lamp, values in zip(lights, rows[1+count:], strict=True):
             lamp.location = point(values[:3])
             lamp.data.energy, lamp.data.color, lamp.data.shadow_soft_size = values[6]/9., values[3:6], .07
-        scene.render.filepath = str((folder/f'bog{args.plan}-{tick}.jpg').resolve())
+        scene.render.filepath = str((folder/f'{prefix}{args.plan}-{tick}.jpg').resolve())
         bpy.ops.render.render(write_still=True)
 
 
@@ -53,6 +57,6 @@ if __name__ == '__main__':
         parser.add_argument(key, type=Path)
     parser.add_argument('--samples', type=int, default=5)
     parser.add_argument('--width', type=int, default=672)
-    parser.add_argument('--plan', type=int, default=44, choices=range(41, 45))
+    parser.add_argument('--plan', type=int, default=44, choices=(*range(41, 45), 49, 50, 51))
     parser.add_argument('ticks', nargs='+', type=int, help='1/120 s')
     main(parser.parse_args())

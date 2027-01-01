@@ -113,6 +113,7 @@ void Review(Take V)
         V.Now==Phase::Apart ? PosadkaApart::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Order || V.Now==Phase::Departure ? PosadkaStay::Foley::SpanMs(V.Cue()):
+        V.Now==Phase::Tape ? PosadkaTape::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Bog ? PosadkaBog::Foley::SpanMs(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::SpanMs(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::SpanMs(V.Cue()):
@@ -123,6 +124,7 @@ void Review(Take V)
         V.Now==Phase::Apart ? PosadkaApart::Foley::Sound(V.Cue()):
         V.Now==Phase::Wave ? PosadkaWave::Foley::Sound(V.Cue()):
         V.Now==Phase::Order || V.Now==Phase::Departure ? PosadkaStay::Foley::Sound(V.Cue()):
+        V.Now==Phase::Tape ? PosadkaTape::Foley::Sound(V.Cue()):
         V.Now==Phase::Bog ? PosadkaBog::Foley::Sound(V.Cue()):
         V.Now==Phase::Stairs ? PosadkaStairs::Foley::Sound(V.Cue()):
         V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):
@@ -130,7 +132,7 @@ void Review(Take V)
     if (V.Now==Phase::Shore || V.Now==Phase::Reply) Queue.resize(1,&Lines[Quiet]);
     if (V.Now==Phase::Wave || V.Now==Phase::Years) Queue.resize(4,&Lines[Quiet]);
     if (V.Now==Phase::Order) Queue.resize(1,&Lines[Quiet]);
-    if (V.Now==Phase::Bog || V.Now==Phase::Departure) Queue.resize(2,&Lines[Quiet]);
+    if (V.Now==Phase::Bog || V.Now==Phase::Departure || V.Now==Phase::Tape) Queue.resize(2,&Lines[Quiet]);
     if (V.Now==Phase::Stairs || V.Now==Phase::Apart) Queue.resize(3,&Lines[Quiet]);
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
@@ -164,6 +166,8 @@ void Review(Take V)
         } while (Run.Now==PhaseId);
         const int Guard=Audio ? int(std::lround(PosadkaPlayout::Margin*1000)):0;
         assert(!Tail.End && N==((Span+Guard)*Hz+999)/1000);
+        if (PhaseId==Phase::Stairs && V.Pick==3) assert(Run.Now==Phase::Tape && !Run.AtStairs());
+        if (PhaseId==Phase::Tape) assert(Run.Now==Phase::LastFrame && Run.AtTape() && !Run.Cue());
     }
     int At=0;
     for (const auto* L:Queue)
@@ -234,6 +238,13 @@ int main()
             if (V.AtTower())
             {
                 V.Cut(Phase::Stairs);Review(V);
+                if (V.Pick==3) for (int Id=49;Id<=51;++Id)
+                {
+                    auto E=V;
+                    E.CopyTape=Id>49;E.DuoCredit=Id==51;
+                    E.Cut(Phase::Tape);assert(E.Cue()==Id);Review(E);
+                    E.Cut(Phase::LastFrame);assert(!E.Cue());Review(E);
+                }
                 if (V.Pick==2)
                 {
                     auto E=V;
