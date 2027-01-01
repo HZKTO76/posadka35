@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From unreal/. Supply prepared PosadkaData, utug.rig root and Coachwork torp 3 panels.
 set -euo pipefail
-out=${1:?usage: Passenger.sh out data utug panels}
+out=${1:?usage: Passenger.sh out data utug panels [wardrobe_data]}
 data=$2
 utug=$3
 panels=$4
@@ -22,6 +22,11 @@ done
 "$out/PhoneContact" "$data" "$utug" > "$out/PhoneContact.csv"
 "$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
 "$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
+if [[ -n ${5:-} ]]; then
+    for slot in 1 2 3; do
+        "$out/StationArms" "$data" "$utug" "$panels" "$5" "$slot" > "$out/StationArms-$slot.csv"
+    done
+fi
 "$out/PassengerFrame" "$data" "$utug" "$out/poses"
 "$out/StoryLens" > "$out/Camera.csv"
 "$out/StoryLines"
