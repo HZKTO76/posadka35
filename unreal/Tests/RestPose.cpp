@@ -2,6 +2,7 @@
 // Контроль высоты опор у трёх актёрских траекторий, включая конец сцены.
 #include "StarletCast.h"
 #include "PosadkaSummitStage.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 
@@ -11,6 +12,7 @@ int main(int argc,char** argv)
     namespace X=PosadkaSummit;
     assert(argc==3);
     Cast People(argv[1],argv[2]);
+    BridgeRig(People.Writer);BridgeRig(People.Pilot);
     std::puts("ending,utug,poses,head_cm,shoulder_cm,thigh_cm,shoe_l_cm,shoe_r_cm");
     for (int Plan:{4,9}) for (bool U:{false,true})
     {

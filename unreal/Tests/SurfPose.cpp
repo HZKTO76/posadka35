@@ -1,5 +1,6 @@
 // №93. Запуск SurfPose <PosadkaData> <UtugBake>. Обе модели P35H из игры.
 #include "PosadkaSurfPose.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -162,6 +163,7 @@ int main(int argc,char** argv)
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     Load(Rig[0],fs::path(argv[1])/"runtime/hero.rig");
     Load(Rig[1],fs::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(Rig[0]);BridgeRig(Rig[1]);
     std::puts("hz,ending,rhythm,frames,sole_lo,sole_hi,deck_cm,rail_cm,clear_cm,touch0_lo,touch0_hi,touch1_lo,touch1_hi,entry0_s,entry1_s,ground_m_s,air_m_s,wet_m_s,separation_cm,head0_cm,head1_cm");
     for (int Hz:{30,60,120}) for (int Ending:{5,6,7}) for (bool Rhythm:{false,true})
     {

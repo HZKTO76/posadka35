@@ -109,7 +109,7 @@ struct Route
                 Q.T=1.16;Q.Pick=2;
                 const PosadkaStairs::Movement::Route Start(Q,Friend);
                 float Pitch,Turn;
-                const auto FootAtJoin=Start.Ankle(S,Pitch,&Turn);
+                const auto FootAtJoin=Start.Ankle(S,Pitch,&Turn,true);
                 Heading-=Turn;
                 return Place(Begin,FootAtJoin);
             }
@@ -124,7 +124,8 @@ struct Route
         const float Edge=std::min(A,1.f-A);
         const float Delay=std::max(0.f,1.f-Edge/.36f);
         const float Carry=Edge*(1.f-Delay*Delay*Delay*Delay);
-        const float W=A<.5f ? Carry:1.f-Carry;
+        const float Shift=Carry*Ease(Edge,.011,.074);
+        const float W=A<.5f ? Shift:1.f-Shift;
         float From,To;
         Vec World=Mix(Plant(Prev,From),Plant(Prev+2,To),W);
         World.Z+=Lift*(13.f-3.f*A+4.f*(1.f-Ease(Edge,0.,.11)));
@@ -137,6 +138,11 @@ struct Route
         P.Y+=.058f*(Kick+1.f)*Ease(Wet,.31,1.2);
         P.Z+=.16f*Kick;
         Toe=Lift*(.41f-.69f*A)+.22f*Fold-.29f*Ease(Wet,.11,.63);
+        // Подошва поворачивается вокруг носка при отрыве и пятки при посадке.
+        const float Roll=PosadkaStairs::Movement::RollDistance(Toe,A<.5f)*
+            (1.f-Ease(Edge,.028,.155))*(1.f-Ease(Air,-.55,-.45));
+        P.X+=Roll*std::sin(Yaw);
+        P.Z+=Roll*std::cos(Yaw);
         return P;
     }
 };
@@ -202,7 +208,10 @@ inline void Legs(const Route& R,float* B)
         const float S=J ? -1.f:1.f;
         Feet[J]=R.Foot(S,Toes[J],Yaw[J]);
         const auto D=Feet[J]+Vec{Hip.X+.095f*S,Hip.Y,Hip.Z}*(-1);
-        Hip.Y=std::min(Hip.Y,Feet[J].Y+std::sqrt(std::max(.1f,.855f*.855f-D.X*D.X-D.Z*D.Z)));
+        // В первый разворот входить с запасом сгиба. При почти прямой
+        // ноге несколько мм хода таза превращались в рывок колена.
+        const float Reach=.855f-.002f*Pulse(R.N,.6,.9,1.35,1.7);
+        Hip.Y=std::min(Hip.Y,Feet[J].Y+std::sqrt(std::max(.1f,Reach*Reach-D.X*D.X-D.Z*D.Z)));
     }
     const auto Shift=Hip+Get(B,0).Point({0,.94f,0})*(-1);
     for (int K=0;K<25;++K)

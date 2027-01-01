@@ -2,6 +2,7 @@
 // Контроль по реальным позам на двух границах окна E и на стыках плана.
 #include "StarletCast.h"
 #include "PosadkaPlayout.h"
+#include "BridgeRig.h"
 
 namespace
 {
@@ -83,6 +84,7 @@ int main(int argc,char** argv)
 {
     assert(argc==3);
     Cast Actors(argv[1],argv[2]);
+    BridgeRig(Actors.Writer);BridgeRig(Actors.Pilot);
     std::puts("hz,passes,sync,watch_frames,lids_max,restarts");
     for (int Hz:{30,60,120})
     {

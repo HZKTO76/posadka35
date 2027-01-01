@@ -1,6 +1,7 @@
 // №93. RushPose <PosadkaData> <UtugBake> > rush-pose.csv.
 #include "PosadkaRushPose.h"
 #include "PosadkaCrossCordon.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -180,6 +181,7 @@ int main(int argc,char** argv)
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     Load(Rig[0],fs::path(argv[1])/"runtime/hero.rig");
     Load(Rig[1],fs::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(Rig[0]);BridgeRig(Rig[1]);
     for (const auto& P:PosadkaCross::Cordon::Fence().Vertices) assert(P.Position[1]<-197.f);
     std::puts("hz,rhythm,poses,join_cm,peak_cm_s,contact_lo_cm,contact_hi_cm,flight_cm,between_cm,curb_cm,disk_cm,head0_cm,head1_cm,knee0_cm,knee1_cm,arm0_cm,arm1_cm,ankle_cm_s,rest_cm,rest_gap_cm,skull0_cm,hip0_cm,shin0_cm,shoe0L_cm,shoe0R_cm,hand0L_cm,hand0R_cm,leg_gap0_cm,skull1_cm,hip1_cm,shin1_cm,shoe1L_cm,shoe1R_cm,hand1L_cm,hand1R_cm,leg_gap1_cm");
     for (int Hz:{30,60,120}) for (bool Rhythm:{false,true})

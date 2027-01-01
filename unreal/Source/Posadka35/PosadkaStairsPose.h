@@ -27,6 +27,14 @@ inline Take Previous(const Take& V)
     return Q;
 }
 
+// Отрезок от центра лодыжки до края подошвы. При перекате смещаем
+// лодыжку вдоль оси обуви, оставляя на месте точку опоры. Размеры в м.
+inline float RollDistance(float Pitch,bool PushOff)
+{
+    const float Edge=PushOff ? .135f:-.06f;
+    return .08f*std::sin(Pitch)+Edge*(1.f-std::cos(Pitch));
+}
+
 struct Route
 {
     double T,Hit,Step;
@@ -48,7 +56,7 @@ struct Route
     float Rest() const {return Ease(Hit,.68,1.47);}
     float Flinch() const {return Friend ? Pulse(T,4.66,4.83,4.93,5.17):0.f;}
     float Duck() const {return Hide ? Ease(T,.49,1.49)*(.94f+.15f*Flinch()-.15f*Ease(T,5.6,8.2)):0.f;}
-    Vec Ankle(float S,float& Toe,float* Yaw=nullptr) const
+    Vec Ankle(float S,float& Toe,float* Yaw=nullptr,bool RollSole=false) const
     {
         // Опорная пятка стоит в координатах двора до второго касания другой ноги.
         const auto Contact=[&](int I){return At(I<=0 ? 0.:I>=Count-1 ? Count:I+.5);};
@@ -61,15 +69,24 @@ struct Route
         const int Prev=2*int(std::floor((Step-Parity)*.5))+Parity;
         const float A=Ease(Step,Prev+1,Prev+2);
         const float Lift=A*(1.f-A)*4.f;
-        Vec P=Mix(Plant(Prev),Plant(Prev+2),A);
+        // У пятки и носка ещё есть контакт, сначала снимаем вес.
+        const float Edge=std::min(A,1.f-A);
+        const float Shift=Edge*Ease(Edge,.018,.09);
+        const float Swing=RollSole ? (A<.5f ? Shift:1.f-Shift):A;
+        Vec P=Mix(Plant(Prev),Plant(Prev+2),Swing);
         P.Z+=9.4f*Lift;
         Vec Foot=PosadkaFirst::Local(At(Step),P);
         const float Kneel=Ease(Hit,.11,.63);
         // При развороте таза на опоре сохраняем направление всей подошвы.
         // Меняем курс обуви в воздухе, до касания следующей пяткой.
         const float From=Contact(Prev).Yaw,To=Contact(Prev+2).Yaw;
-        if (Yaw) *Yaw=(At(Step).Yaw-(From+A*(To-From)))*Rad*(1.f-Kneel);
+        const float Angle=(At(Step).Yaw-(From+Swing*(To-From)))*Rad*(1.f-Kneel);
+        if (Yaw) *Yaw=Angle;
         Toe=Lift*(.42f-.61f*A)+Kneel*(1.037f-.165f*S);
+        const float Roll=RollSole ? RollDistance(Toe,A<.5f)*
+            (1.f-Ease(Edge,.026,.1))*(1.f-Kneel):0.f;
+        Foot.X+=Roll*std::sin(Angle);
+        Foot.Z+=Roll*std::cos(Angle);
         return Mix(Foot,{.127f*S,.09f,-.14f+S*.059f},Kneel);
     }
 };

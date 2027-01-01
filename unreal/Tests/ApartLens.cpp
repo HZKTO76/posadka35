@@ -2,6 +2,7 @@
 #include "StarletCast.h"
 #include "StairsSight.h"
 #include "PosadkaSummitScene.h"
+#include "BridgeRig.h"
 #include <map>
 #include <numbers>
 
@@ -203,7 +204,8 @@ bool Inspect(const Cast& People,const Screen& Set,const Screen& Fence,int Hz,boo
 int main(int argc,char** argv)
 {
     assert(argc==3 || argc==4);
-    const Cast People(argv[1],argv[2]);
+    Cast People(argv[1],argv[2]);
+    BridgeRig(People.Writer);BridgeRig(People.Pilot);
     const Screen Bridge(X::Part(X::Outside,false)),Tower(X::Part(X::Outside,true)),Fence(X::Part(X::Outside+2));
     // Положительные контроли по настоящим сеткам, в том числе
     // ограничение луча глазом перед перилами, а не за ними.
