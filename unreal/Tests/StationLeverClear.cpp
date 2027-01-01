@@ -1,6 +1,9 @@
 // StationLeverClear DATA UTUG PANELS [steer_rad=0 [steps=40 [wardrobe slot]]] [--all-gaps] [--before]
-// StationLeverClear DATA UTUG PANELS --transfer|--rapid [steps=144 [wardrobe slot]] [--before]
+// StationLeverClear DATA UTUG PANELS --transfer|--rapid|--one-hand [steps=144 [wardrobe slot]] [--before]
 // --transfer sweeps both arms from -.74 to +.74 rad, including both ends.
+// --one-hand repeats the sweep with the right hand on the fully raised brake.
+// Only left_* and arms are tested. Unchecked right-side counts are -1.
+// left_arc_rad is the angle commanded by the steering feed after warm-up.
 // --rapid matches SteeringGrip --rapid with steps/72 subdivisions and one
 // sample per 120 Hz physics tick, including pauses at the steering limits.
 // --before uses the previous driving pose in the sweep, the pre-lift pose for the lever.
@@ -451,7 +454,7 @@ struct TransferSweep
         }
         Check(!Left.empty() && !Trunk.empty() && !Legs.empty(),"driver transfer topology");
     }
-    static void Header()
+    static void Header(bool ShowArc)
     {
         std::printf("actor,slot,steer_rad,step,left_wrist_x,left_wrist_y,left_wrist_z,"
                     "right_wrist_x,right_wrist_y,right_wrist_z");
@@ -465,21 +468,35 @@ struct TransferSweep
         for (const auto& Name:Names) std::printf(",%s",Name.c_str());
         for (const auto& Name:Names)
             for (auto Field:{"face","x","y","z"}) std::printf(",%s_%s",Name.c_str(),Field);
-        std::puts("");
+        std::puts(ShowArc ? ",left_arc_rad":"");
     }
-    void Sample(const PosadkaGait::Library& Gait,Cockpit& Car,int Step,int Steps,int Slot,bool Before,bool Rapid)
+    void Sample(const PosadkaGait::Library& Gait,Cockpit& Car,int Step,int Steps,int Slot,bool Before,bool Rapid,
+                const PosadkaBrakePose::Movement& Brake,bool Return=false,float Stop=0.f)
     {
         float Actual=.74f*(float(2*Step-Steps)/Steps);
         if (Rapid)
         {
             const float Key=float(Step-Steps/2)/(Steps/72);
             Actual=.74f*std::clamp(1.3f*std::sin(.174532925f*Key),-1.f,1.f);
-            if (!Before) Feed.Step(3.2f*Actual,Model.Utug);
+        }
+        const bool Driven=!Before && (Rapid || Brake.Hand>0 || Return);
+        if (Return)
+        {
+            Actual=Stop/3.2f;
+            Feed.Step(Stop,Model.Utug,Brake.Hand);
+        }
+        else if (Driven)
+        {
+            // Single-hand travel follows column deltas. Approach the left
+            // lock over 32 physics ticks so both reach limits are sampled.
+            if (!Step && Brake.Hand>0)
+                for (int I=1;I<=32;++I) Feed.Step(3.2f*Actual*(I/32.f),Model.Utug,Brake.Hand);
+            Feed.Step(3.2f*Actual,Model.Utug,Brake.Hand);
         }
         Car.Turn(3.2f*Actual);
         float Matrices[27*12]{};
         Gait.Sample(0,0,0,0,0,0,std::clamp(Actual/.62f,-1.f,1.f),Matrices);
-        Model.Pose(Matrices,Actual,Before,true,0.f,0.f,Rapid ? &Feed.Current:nullptr);
+        Model.Pose(Matrices,Actual,Before,true,Brake.Hand,Brake.Angle,Driven ? &Feed.Current:nullptr);
         const std::vector<ArmFace>* Arms[]={&Left,&Model.Arm};
         Box Reach,Distal,Right;
         for (int Side:{0,1})
@@ -506,12 +523,18 @@ struct TransferSweep
             if (!S->Faces.empty()) S->Split(0,int(S->Faces.size()));
 
         Contact Hits[2][Zones]{},Between;
+        if (Brake.Hand>0 && !Return) for (auto& H:Hits[1]) H.Pairs=-1;
         for (int Side:{0,1})
             for (const auto& A:*Arms[Side])
             {
                 const auto F=Model.Face(A.ID);
                 Box B;
                 B.Include(F);
+                if (Side==1)
+                {
+                    if (!Opposite.Faces.empty()) Between.Test(Opposite,F,B,A.ID);
+                    if (Brake.Hand>0 && !Return) continue;
+                }
                 auto* H=Hits[Side];
                 for (int I=0;I<Body;++I) H[I].Test(Car.Static[I],F,B,A.ID);
                 if (A.Sleeve) H[SleeveWheel].Test(Car.Static[Wheel],F,B,A.ID);
@@ -525,7 +548,6 @@ struct TransferSweep
                     H[Knees].Test(Knee,F,B,A.ID);
                     if (A.Sleeve) H[SleeveKnees].Test(Knee,F,B,A.ID);
                 }
-                if (Side==1 && !Opposite.Faces.empty()) Between.Test(Opposite,F,B,A.ID);
             }
         std::printf("%s,%d,%.6f,%d",Model.Utug?"utug":"hero",Slot,Actual,Step);
         for (int J:{7,11})
@@ -542,6 +564,7 @@ struct TransferSweep
         };
         for (const auto& Row:Hits) for (const auto& H:Row) Location(H);
         Location(Between);
+        if (Driven && (Return || Brake.Hand>0)) std::printf(",%.6f",Feed.Current.Hands[0].Arc);
         std::puts("");
     }
 };
@@ -557,14 +580,17 @@ try
     if (AllGaps) --argc;
     const bool Pull=argc>=5 && std::string(argv[4])=="--turn-pull";
     const bool Rapid=argc>=5 && std::string(argv[4])=="--rapid";
-    const bool Transfer=Rapid || (argc>=5 && std::string(argv[4])=="--transfer");
-    Check(((argc>=4 && argc<=6) || argc==8) && !(Transfer && AllGaps) && !(Pull && Before),
-          "StationLeverClear DATA UTUG PANELS [steer_rad|--transfer|--rapid|--turn-pull [steps [wardrobe slot]]] [--all-gaps] [--before]");
+    const bool OneHand=argc>=5 && std::string(argv[4])=="--one-hand";
+    const bool Return=argc>=5 && std::string(argv[4])=="--return";
+    const bool Transfer=Return || OneHand || Rapid || (argc>=5 && std::string(argv[4])=="--transfer");
+    Check(((argc>=4 && argc<=6) || argc==8) && !(Transfer && AllGaps) && !((Pull || OneHand || Return) && Before),
+          "StationLeverClear DATA UTUG PANELS [steer_rad|--transfer|--rapid|--one-hand|--return|--turn-pull [steps [wardrobe slot]]] [--all-gaps] [--before]");
     const float Actual=argc>=5 && !Transfer && !Pull ? std::stof(argv[4]):0.f;
-    const int Steps=argc>=6 ? std::stoi(argv[5]):Transfer ? 144:Pull ? 168:40;
+    const int Steps=argc>=6 ? std::stoi(argv[5]):Return ? 40:Transfer ? 144:Pull ? 168:40;
     const int Slot=argc==8 ? std::stoi(argv[7]):0;
     const fs::path Wardrobe=argc==8 ? argv[6]:"";
     Check(std::abs(Actual)<=.74f && Steps>0 && Steps<=10000,"invalid sweep");
+    Check(!Return || Steps==40,"--return expects 40 physics steps");
     Check(!Pull || Steps==168,"--turn-pull expects 168 physics steps");
     Check(!Rapid || Steps%72==0,"--rapid steps must be a multiple of 72");
     Check(argc!=8 || (Slot>0 && Slot<PosadkaWardrobe::Count),"invalid wardrobe slot");
@@ -574,12 +600,46 @@ try
     Check(Gait.Load(Bytes.data(),Bytes.size()),"hero.gait");
     if (Transfer)
     {
-        TransferSweep::Header();
+        const PosadkaBrakePose::Movement Brake(OneHand ? 1.f:0.f,true);
+        if (OneHand)
+        {
+            // Both drivers see the same raised lever for the whole sweep.
+            const PosadkaBrakePose::Rotation Lift(Brake.Angle);
+            for (int I:{Handle,Tube})
+            {
+                auto& Shape=Car.Static[I];
+                for (auto& F:Shape.Faces) F={Lift.Point(F.A),Lift.Point(F.B),Lift.Point(F.C)};
+                Shape.Tree.clear();
+                Shape.Split(0,int(Shape.Faces.size()));
+            }
+        }
+        TransferSweep::Header(OneHand || Return);
         for (bool Utug:{false,true})
         {
             Actor DriverModel(Utug,argv[Utug?2:1],Wardrobe,Slot);
             TransferSweep Sweep(DriverModel);
-            for (int I=0;I<=Steps;++I) Sweep.Sample(Gait,Car,I,Steps,Slot,Before,Rapid);
+            if (!Return)
+            {
+                for (int I=0;I<=Steps;++I) Sweep.Sample(Gait,Car,I,Steps,Slot,Before,Rapid,Brake);
+                continue;
+            }
+            // Рычаг опущен, правая кисть возвращается к ободу. Отдельно
+            // проверяем наибольшее сближение у верхней точки при вывороте.
+            for (float Side:{-1.f,1.f}) for (int Path=0;Path<4;++Path)
+            {
+                const float Stops[]={0.f,.70f,Utug ? .802f:.777f,1.14f};
+                const float Peak=Side*(Path==0 ? 1.5707963f:Path==1 ? 1.984f:2.368f);
+                const float Stop=Side*Stops[Path];
+                Sweep.Feed={};
+                for (int I=1;I<=40;++I) Sweep.Feed.Step(Peak*(I/40.f),Utug,1.f);
+                for (int I=1;I<=40;++I) Sweep.Feed.Step(Peak+(Stop-Peak)*(I/40.f),Utug,1.f);
+                for (int I=0;I<40;++I) Sweep.Feed.Step(Stop,Utug,1.f);
+                for (int I=0;I<=Steps;++I)
+                {
+                    const float Weight=std::max(0.f,(8-I)/(120.f*(Utug ? .59f:.53f)));
+                    Sweep.Sample(Gait,Car,I,Steps,Slot,false,false,PosadkaBrakePose::Movement(Weight,true),true,Stop);
+                }
+            }
         }
         return 0;
     }
@@ -611,7 +671,8 @@ try
                 const float Turn=Side*.56f*std::sin(float(Time)*4.5f);
                 const float Weight=float(std::clamp(std::min(Time/Out,1.-(Time-Out-.25)/Back),0.,1.));
                 Car.Turn(3.2f*Turn);
-                Feed.Step(3.2f*Turn,Utug);
+                const PosadkaBrakePose::Movement Move(Weight,true);
+                Feed.Step(3.2f*Turn,Utug,Move.Hand);
                 DriverModel.Sample(Gait,Car,Turn,I,Weight,Slot,AllGaps || Weight==1.f,false,&Feed.Current);
             }
         }

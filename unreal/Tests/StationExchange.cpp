@@ -1,5 +1,5 @@
 // Из unreal/ — c++ -std=c++20 -O2 -UNDEBUG Tests/StationExchange.cpp -o StationExchange
-// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive|grip|transfer [steer_rad] или lever weight.
+// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive|grip|transfer [steer_rad] или lever weight. Для возврата release [вес угол]...
 // В обоих вызовах указывается пассажир. Нулевая отметка соответствует исходу.
 #define P35_PASSENGER_FRAME_LIBRARY
 #include "PassengerFrame.cpp"
@@ -142,7 +142,10 @@ int Export(int Count,char** Arg,float Steer)
     const std::string_view Role=Arg[8];
     const bool Seat=Role=="seat";
     const bool Pull=Role=="lever";
-    const bool Sequence=Role=="track";
+    const bool Solo=Role=="solo";
+    const bool Release=Role=="release";
+    const bool Sequence=Role=="track" || Solo || Release;
+    float Weight=Solo ? 1.f:Pull ? Steer:0.f;
     if (Count>10 && !Sequence) return 2;
     const bool Transfer=Role=="transfer" || Sequence || Pull;
     const bool SteeringGrip=Role=="grip" || Transfer;
@@ -163,20 +166,30 @@ int Export(int Count,char** Arg,float Steer)
     const auto Driver=R.Reaction.Apply(R.C,R.Line());
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
-    // track принимает все отсчёты с начала движения через 1/120 с.
+    // track и solo принимают все отсчёты движения через 1/120 с.
+    // При solo к его началу правая рука уже подняла рычаг.
     PosadkaTransfer::Feed Feed;
     if (Sequence)
     {
-        if (Count<10) return 2;
+        if (Count<10 || (Release && (Count-9)%2)) return 2;
         for (int I=9;I<Count;++I)
         {
+            if (Release)
+            {
+                Weight=std::stof(Arg[I++]);
+                if (!std::isfinite(Weight) || Weight<0.f || Weight>1.f) return 2;
+            }
             const float Angle=std::stof(Arg[I]);
             if (!std::isfinite(Angle) || std::abs(Angle)>.74f) return 2;
+#ifdef P35_BEFORE
             Feed.Step(3.2f*Angle,Actor);
+#else
+            Feed.Step(3.2f*Angle,Actor,PosadkaBrakePose::Movement(Weight,true).Hand);
+#endif
         }
     }
     else if (Transfer) Feed.Current=PosadkaTransfer::Frame(Pull ? 0.f:3.2f*Steer,Actor);
-    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f,
+    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Weight,
          Transfer ? &Feed.Current:nullptr);
     if (Pull)
     {

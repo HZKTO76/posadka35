@@ -222,6 +222,7 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     // контррулении. Общие моменты должны дать ту же сетку на всех частотах.
     Car.Variant=Torp;
     const double Out=Utug ? .43:.40,Back=Utug ? .59:.53;
+    float Columns[4]{};
     int Braking=0;
     double EyeDelta2=0.;
     for (int Tick=0;Tick<=168;++Tick)
@@ -231,10 +232,15 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         Cue.DriverBrake=Pull.Hand;
         Cue.DriverLift=Pull.Angle;
         const float Input=.56f/.62f*std::sin(float(Seconds)*4.5f);
+        if (Tick) Columns[(Tick-1)%4]=3.2f*.62f*Input;
         for (int J=0;J<3;++J)
         {
-            Sim[J].Step(3.2f*.62f*Input,Utug);
-            if (!(Tick%(4>>J))) Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue,&Sim[J].Current);
+            const int Frames=4>>J;
+            if (Tick%Frames) continue;
+            if (Tick) Sim[J].Batch(Columns+(Tick-1)%4+1-Frames,Frames,Utug,Cue.DriverBrake);
+            else Sim[J].Step(0,Utug,0);
+            Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue,&Sim[J].Current);
+            assert(Runs[J].Pose->LastHands==Sim[J].Current);
         }
         if (Tick%4) continue;
         for (int J:{1,2})
