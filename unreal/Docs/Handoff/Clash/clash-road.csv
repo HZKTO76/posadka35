@@ -1,0 +1,3 @@
+area,samples,rms_cm,max_cm,worst_x_cm,worst_y_cm,surface_cm,mesh_cm
+carriageway,58829,0.000202,0.000647,370.0,-340.0,-99.552109,-99.551461
+depression,7535,0.054271,0.112193,-1290.0,-236.0,-144.815906,-144.703713

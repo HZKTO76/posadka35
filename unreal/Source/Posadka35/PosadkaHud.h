@@ -59,6 +59,7 @@ private:
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BackwaterDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PierDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void ClashDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void DeskDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PardonDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void LandingDirection(const APosadkaMode& Mode,float Top,float W,float H);

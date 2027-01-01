@@ -1,0 +1,6 @@
+body: 72416 vertices, 121320 triangles, flat 0, reversed 0
+door: 5989 vertices, 10086 triangles, flat 0, reversed 0
+door: 6369 vertices, 10658 triangles, flat 0, reversed 0
+whole: 7353 vertices, 13794 triangles, flat 0, reversed 0
+crushed: 9411 vertices, 15810 triangles, flat 0, reversed 0
+local deformation 17.36 cm, 18 lower contact points

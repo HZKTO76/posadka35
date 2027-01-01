@@ -1,0 +1,2 @@
+ClashPose 42858 poses 30/60/120 Hz, peak 596.36 cm/s, roof 200.73 cm, soles -0.28..3.94 cm
+Gaps (mm) rail 2.23..2.52, fingers 2.89..3.09, handle 0.52, toe 7.62, jacket 1.52..2.18

@@ -663,6 +663,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
+    if (Motel.Number==92) ReleaseClash(bResume);
     if (Motel.Number==91) {StopDeskSound();StopSpoolSound();}
     if (Motel.Number==90) StopPardonSound();
     if (Motel.Number==89) StopLandingSound();
