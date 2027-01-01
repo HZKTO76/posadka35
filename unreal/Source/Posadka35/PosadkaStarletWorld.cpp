@@ -501,6 +501,14 @@ bool APosadkaMode::StartStarlet()
     };
     StarletPatient=CastLead(false);
     StarletFriend=CastLead(true);
+    if (Motel.Number==93 && Motel.Summit.AtTower())
+    {
+        TermsCaptain=NewObject<UPosadkaHero>(StarletRoom);
+        TermsCaptain->SetupAttachment(Root);
+        TermsCaptain->ForCaptain();
+        TermsCaptain->RegisterComponent();
+        TermsCaptain->SetVisibility(false,true);
+    }
     StarletEye=GetWorld()->SpawnActor<ACameraActor>();
     if (!IsValid(StarletEye)) return false;
     auto* Lens=StarletEye->GetCameraComponent();
@@ -624,7 +632,7 @@ bool APosadkaMode::UpdateStarlet()
         if (Show && (Cut || Spot || Yard || Pad || Mixing || Weighing || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
             const auto Prop=S::Position(Motel,I);
-            Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,0.));
+            Mesh->SetRelativeLocationAndRotation(FVector(Prop.P.X,Prop.P.Y,Prop.P.Z),FRotator(Prop.Pitch,Prop.Yaw,Prop.Roll));
         }
     }
     for (int I=0;I<StarletLights.Num();++I)
@@ -649,6 +657,11 @@ bool APosadkaMode::UpdateStarlet()
         }
         if (Show) Actor->StarletTake(Motel);
     };
+    if (Motel.Number==93 && Motel.Summit.AtTower())
+    {
+        if (!IsValid(TermsCaptain) || !TermsCaptain->IsRegistered() || !TermsCaptain->HasCaptain()) return false;
+        Perform(TermsCaptain,PosadkaStairs::Officer::Where(Motel.Summit),Motel.Summit.AtStairs());
+    }
     Perform(StarletPatient,S::Writer(Motel),S::ShowWriter(Motel));
     Perform(StarletFriend,S::Partner(Motel),S::ShowPartner(Motel));
     const auto WorldPoint=[&](S::Point V){return StarletRoom->GetActorLocation()+FVector(V.X,V.Y,V.Z);};
@@ -673,7 +686,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
-    if (Motel.Number==93) StopSummitSound();
+    if (Motel.Number==93) {StopSummitSound();ReleaseTerms();}
     if (Motel.Number==92) ReleaseClash(bResume);
     if (Motel.Number==91) {StopDeskSound();StopSpoolSound();}
     if (Motel.Number==90) StopPardonSound();

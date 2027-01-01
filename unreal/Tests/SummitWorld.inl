@@ -31,7 +31,7 @@ static void Release(APosadkaMode& M,bool Ticking,bool Resume=true)
     Restored(M,Ticking && Resume);
     if (!Resume) assert(M.User.Cuts==Cuts);
     assert(M.Story.Lead==Lead && !M.Motel.Summit.Active());
-    assert(!M.VoiceTail.End && M.SummitStops==1);
+    assert(!M.VoiceTail.End && M.SummitStops==1 && !M.TermsCaptain);
     for (const auto& Room:M.Stage.Rooms)
     {
         for (const auto& A:Room.Meshes) assert(!A.Alive);
@@ -40,9 +40,29 @@ static void Release(APosadkaMode& M,bool Ticking,bool Resume=true)
     }
 }
 
+static void Stalls()
+{
+    for (int Pick:{1,2,3}) for (int Offset=1;Offset<=100;++Offset)
+    {
+        X::Take V;
+        V.Pick=Pick;
+        V.DealMade=true;
+        V.Cut(P::Stairs);
+        V.Advance(.001*Offset,0,false,false);
+        int Peaks=0;
+        while (V.Now==P::Stairs)
+        {
+            if (PosadkaStairs::Pulse(V)>0.f) ++Peaks;
+            V.Advance(.1,0,false,false);
+        }
+        assert(Peaks==(Pick==1 ? 2:Pick==2 ? 1:3));
+        assert(PosadkaStairs::Pulse(V)==0.f);
+    }
+}
+
 static void Reject()
 {
-    for (int Fail=0;Fail<20;++Fail)
+    for (int Fail=0;Fail<21;++Fail)
     {
         APosadkaMode M(Fail==0);
         Begin(M,1);
@@ -70,6 +90,7 @@ static void Reject()
             if (Fail==17) M.StarletParts[X::Door]->Alive=false;
             if (Fail==18) M.Story.Lead=Hero::Utyug;
             if (Fail==19) M.Motel.Summit={};
+            if (Fail==20) M.TermsCaptain->Captain=false;
             assert(!M.UpdateStarlet());
         }
         Release(M,true);
@@ -121,7 +142,7 @@ static void Interrupt()
     }
 }
 
-static void Run(int Plan,int Hz)
+static void Run(int Plan,int Hz,int Number)
 {
     APosadkaMode M(false);
     Begin(M,Plan);
@@ -193,7 +214,7 @@ static void Run(int Plan,int Hz)
     assert(V.Taps==(Plan==2 ? 0:2) && V.Attempts==Plan-1);
     assert(MovingLight && ChangedPower);
     assert(Travel==185. && Opening>Hz/2 && Cuts>1);
-    std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f\n",Hz,Plan,Frames,Cuts,V.Attempts,
+    if (Number==2) std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f\n",Hz,Plan,Frames,Cuts,V.Attempts,
                 Transfers,V.Taps,int(V.CodeUsed),Opening,Travel);
     assert(V.EnterOffice() && !V.EnterOffice());
     int InsideFrames=0;
@@ -223,34 +244,63 @@ static void Run(int Plan,int Hz)
     assert(Flashes==(Plan==1 ? 0:int(std::ceil(.083*Hz))));
     assert(Height>=115. && V.Signal==(Plan==1) && V.Distract==(Plan==2));
     assert(V.Arrive());
-    int LastFrames=0;
+    int LastFrames=0,Bursts=0;
+    bool Lit=false;
+    const auto* Captain=M.TermsCaptain;
+    assert(bool(Captain)==V.AtTower());
     float Bright=0.f,Dim=1.e9f;
     for (;;)
     {
-        assert(++LastFrames<26*Hz);
+        assert(++LastFrames<28*Hz);
         N.T=V.T;N.Clock=V.Clock;
         assert(M.UpdateStarlet());Verify(M);
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
         for (int I=0;I<X::Total;++I)
-            assert(M.StarletParts[I]->Visible==(I==X::HardDisk || I>=X::Outside));
+        {
+            bool Show=I==X::HardDisk || (I>=X::Outside && I<X::Weapons);
+            if (I>=X::Weapons && V.AtStairs())
+            {
+                Show=I==X::Weapons+2 || (Number==3 && I==X::Weapons+1 && PosadkaStairs::Armed(V,true)) ||
+                    (Number!=1 && I==X::Weapons && PosadkaStairs::Armed(V,false));
+                if (Show) assert(M.StarletParts[I]->Rotation.Roll==Story::Position(N,I).Roll);
+            }
+            assert(M.StarletParts[I]->Visible==Show);
+        }
+        assert(Captain==M.TermsCaptain);
+        if (Captain)
+        {
+            assert(Captain->HasCaptain() && Captain->Visible==V.AtStairs());
+            if (V.AtStairs()) assert(Captain->Stamp==N.Clock && Captain->Location.X==391.);
+        }
+        const bool Flash=M.StarletLights[X::FlareLight]->Power>0.f;
+        Bursts+=Flash && !Lit;
+        Lit=Flash;
+        if (Flash)
+        {
+            assert(V.AtStairs());
+            const auto& At=M.StarletLights[X::FlareLight]->Location;
+            if (At.X<260.) assert(Number==3 && V.T>=5.34999 && V.T<5.415);
+            else assert((V.T>=4.59999 && V.T<4.665) || (Number!=2 && V.T>=6.19999 && V.T<6.265));
+        }
         int Shadows=0;
         for (int I=0;I<M.StarletLights.Num();++I)
         {
             const int J=I-X::FinalLight;
             if (M.StarletLights[I]->Shadows && M.StarletLights[I]->Power>0.f) ++Shadows;
             const float Power=M.StarletLights[I]->Power;
-            assert((Power>0.f)==(J>=0 && ((J>=8 && J<=10) || (J<6)==V.DealMade)));
+            if (I!=X::FlareLight) assert((Power>0.f)==(J>=0 && ((J>=8 && J<=10) || (J<6)==V.DealMade)));
             if (J==8) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
         }
         assert(Shadows==2);
         if (V.Now==P::LastFrame) break;
         if (V.SwitchBack()) {V.Pass=false;M.Story.Lead=Hero::Tsarev;continue;}
-        if (V.Now==P::Select && V.T>1.) {assert(V.Decide(2,false,false));continue;}
+        if (V.Now==P::Select && V.T>1.) {assert(V.Decide(Number,false,false));continue;}
         if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
         V.Advance(1./Hz,0,false,false);
     }
     assert(Bright>15.f*Dim);
+    assert(Bursts==(!V.AtTower() ? 0:Number==2 ? 1:Number==3 ? 3:2));
     Begin(M,Plan);
     assert(M.UpdateStarlet());
     Verify(M);
@@ -263,9 +313,13 @@ static void Run(int Plan,int Hz)
 }
 static int SummitCases()
 {
+    SummitWorld::Stalls();
     SummitWorld::Reject();
     SummitWorld::Interrupt();
     std::puts("hz,plan,frames,cuts,go_arounds,transfers,taps,code,opening_frames,travel_cm");
-    for (int Hz:{30,60,120}) for (int Plan:{1,2}) SummitWorld::Run(Plan,Hz);
+    for (int Hz:{30,60,120}) {
+        for (int I:{1,2,3}) SummitWorld::Run(1,Hz,I);
+        SummitWorld::Run(2,Hz,2);
+    }
     return 0;
 }

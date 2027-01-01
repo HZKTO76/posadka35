@@ -553,6 +553,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const auto Face=Clinic ? PosadkaBill::Face(*Clinic):
         Service ? PosadkaShift::Face(*Service):
         News ? PosadkaBulletin::Face(*News):
+        Motel && bCaptain && Motel->Summit.AtStairs() ? PosadkaStairs::Officer::Face(Motel->Summit):
         Motel && Motel->Terms.Active() ? PosadkaTerms::Face(Motel->Terms,bCaptain ? 2:int(bPartner)):
         Motel ? PosadkaStarlet::Face(*Motel,bPartner):
         West ? PosadkaWest::Face(*West,false):
@@ -567,6 +568,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const float Blink=Clinic ? PosadkaBill::Pose(*Clinic,S.Data->Clips,Avatar,Matrices)
         : Service ? PosadkaShift::Pose(*Service,S.Data->Clips,Avatar,Matrices)
         : News ? PosadkaBulletin::Pose(*News,S.Data->Clips,Avatar,Matrices)
+        : Motel && bCaptain && Motel->Summit.AtStairs() ? PosadkaStairs::Officer::Pose(Motel->Summit,S.Data->Clips,Avatar,Matrices)
         : Motel && Motel->Terms.Active() ? PosadkaTerms::Pose(Motel->Terms,bCaptain ? 2:int(bPartner),S.Data->Clips,Avatar,Matrices)
         : Motel ? PosadkaStarlet::Pose(*Motel,bPartner,S.Data->Clips,Avatar,Matrices)
         : West ? PosadkaWest::Patient(*West,S.Data->Clips,Avatar,Matrices,Face)

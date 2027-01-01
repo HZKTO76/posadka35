@@ -7,7 +7,7 @@ static void CrossRuns(const fs::path& Root)
     FPaths::Root=(Root/"cross").string();
     assert(fs::create_directories(Root/"cross"/"SaveGames"));
     std::ofstream Csv(Root/"cross.csv");
-    Csv<<"hz,plan,score,violent,garage,deal,pick,utug,ending,money,adapted,arrival_ms,answer_ms,bytes\n";
+    Csv<<"hz,plan,score,violent,garage,deal,pick,utug,ending,money,adapted,arrival_ms,answer_ms,action_ms,bytes\n";
     const auto Read=[](){std::string S;assert(ReadChapters(S));return S;};
     const auto Digit=[](int I){return I==1 ? K::One:I==2 ? K::Two:K::Three;};
     int Runs=0,Swaps=0,Chords=0,Replays=0,Lost=0;
@@ -115,11 +115,24 @@ static void CrossRuns(const fs::path& Root)
                     Key(K::Enter);assert(V.Now==P::Answer && V.Pick==Pick && V.Pass!=Split);
                 };
                 const int Tail=6*Hz+int(std::ceil(.08*Hz));
+                const int Action=Deal && !Split ? 9*Hz+int(std::ceil(.08*Hz)):0;
                 const auto Last=[&]()
                 {
                     for (int I=1;I<Tail;++I) Key();
                     assert(V.Now==P::Answer && V.Pick==Pick);
                     Unchanged();
+                    if (Action)
+                    {
+                        Key();
+                        assert(V.Now==P::Stairs && V.T==0. && V.Cue()==23+Pick);
+                        for (int I=1;I<Action;++I)
+                        {
+                            assert(V.AtStairs() && V.Speak().Actor==-1);
+                            Key(I==4*Hz ? K::Three:I==6*Hz ? K::Enter:K::None);
+                        }
+                        assert(V.Now==P::Stairs && V.Pick==Pick);
+                        Unchanged();
+                    }
                 };
                 Unchanged();
                 M.Auto.At.Y+=234.;Key(K::E);M.Auto.At.Y-=234.;
@@ -176,7 +189,7 @@ static void CrossRuns(const fs::path& Root)
                 assert(Book.Finished() && Book.Encode()==Saved && Read()==Saved);
                 Csv<<Hz<<','<<Plan<<','<<B.Friendship()<<','<<Violent<<','<<B.History().GarageDollars<<','
                    <<Deal<<','<<Pick<<','<<M.Auto.DriverSeat.Partner<<','<<Expected<<','<<End->MoneyForCar<<','
-                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<Saved.size()<<'\n';
+                   <<End->Adapted<<','<<1000.*Arrival/Hz<<','<<1000.*Tail/Hz<<','<<1000.*Action/Hz<<','<<Saved.size()<<'\n';
                 ++Ends[Expected];++Runs;
             }
         }
