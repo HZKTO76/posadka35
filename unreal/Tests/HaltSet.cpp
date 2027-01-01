@@ -145,11 +145,13 @@ double Clearance(const X::Take& V,const PosadkaRig::Model& Rig,const float* Bone
 void RigChecks(const StarletReview::Cast& R)
 {
     using PosadkaReunion::Gesture::Get;
-    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes");
+    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes,tap1_mm,tap2_mm,max_downturn");
     for (int Hz:{30,60,120}) for (int Plan=1;Plan<=6;++Plan)
     {
         auto N=HaltReview::Start(Plan);
         int Probes=0;
+        double Palm[2]={100.,100.};
+        float MaxDrop=0.f;
         double Framing=0.,Ticket=0.,WristAngle=0.,Low=100.,High=-100.,Back=100.,Far=-100.;
         for (int I=0;I<Hz*HaltReview::Length;++I)
         {
@@ -172,7 +174,9 @@ void RigChecks(const StarletReview::Cast& R)
                 assert(Lids>=0.f && Lids<=1.f && Cue.Jaw>=0.f && Cue.Jaw<=1.f);
                 for (float F:B) assert(std::isfinite(F));
                 if (Cue.Jaw>.01f) assert(X::Speaking(V,Friend));
-                assert(Cue.Smile==0.f);
+                assert(Cue.Smile==0.f && Cue.Downturn>=0.f && Cue.Downturn<=1.f);
+                assert(Friend ? Cue.Downturn>=.78f:Cue.Downturn==0.f);
+                MaxDrop=std::max(MaxDrop,Cue.Downturn);
                 if ((X::Speaking(V,Friend) && Shot.Cut!=720 && Shot.Cut!=727) || Shot.Cut==730 || (Shot.Cut==725 && !Friend))
                     for (const auto P:Rig.Centers)
                     {
@@ -192,17 +196,25 @@ void RigChecks(const StarletReview::Cast& R)
                 const float Cos=(Hand+Wrist*(-1.f)).Unit().Dot((Wrist+Elbow*(-1.f)).Unit());
                 WristAngle=std::max(WristAngle,std::acos(std::clamp(double(Cos),-1.,1.))*180./Pi);
                 const bool Tap=X::Touch(V)>.94;
-                if ((V.Now==X::Phase::Lift && I%(Hz/5)==0) || (V.Now==X::Phase::Listen && (Tap || I%(Hz/4)==0)))
+                if ((V.Now==X::Phase::Lift && I%(Hz/5)==0) || (V.Now==X::Phase::Listen && (Tap || (4*I)%Hz<4)))
                 {
                     const auto G=Clearance(V,Rig,B.data(),Friend);
-                    if (Friend && X::Touch(V)>.995) assert(G>=0 && G<.12);
+                    if (Friend && X::Touch(V)>.995)
+                    {
+                        assert(G>=0 && G<.12);
+                        auto& Gap=Palm[V.T<1.3 ? 0:1];
+                        Gap=std::min(Gap,G*10.);
+                    }
                     if (Friend) {Low=std::min(Low,G);High=std::max(High,G);++Probes;}
                     else {Back=std::min(Back,G);Far=std::max(Far,G);}
                 }
             }
             HaltReview::Next(N,Plan,I*120/Hz,Hz);
         }
-        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes);
+        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.4f\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes,
+                    Palm[0]==100. ? -1.:Palm[0],Palm[1]==100. ? -1.:Palm[1],MaxDrop);
+        assert(MaxDrop>.95f);
+        for (double Gap:Palm) assert(Plan>=5 ? Gap>=0. && Gap<1.2:Gap==100.);
         std::fflush(stdout);
         assert(Framing<.86 && Ticket<.73 && WristAngle<70 && Low>=0 && High<.45 &&
                Back>=0 && Far<.70 && Probes>=30);
