@@ -188,7 +188,7 @@ bool APosadkaMode::StartStarlet()
     }
     else if (Motel.Number==93)
     {
-        for (int I=0;I<PosadkaSummit::Total;++I) Add(PosadkaSummit::Part(I));
+        for (int I=0;I<PosadkaSummit::Total;++I) Add(PosadkaSummit::Part(I,Motel.Summit.DealMade));
     }
     else if (Motel.Number==91)
     {
