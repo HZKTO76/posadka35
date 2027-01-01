@@ -34,13 +34,46 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
         Label(FString::Printf(TEXT("Октябрьская площадь    /    %.1f м"),M),44,Top+54,17,Paper,454);
         Label(M>PosadkaPardon::Radius ? TEXT("Вернись на стоянку у площади"):
             !Mode.CanPassKey() ? TEXT("Останови Читырку"):
-            Mode.Story.Lead==PosadkaStory::Hero::Utyug ? TEXT("Tab    Передай ключи Царёву"):
+            Mode.Story.Lead==PosadkaStory::Hero::Utyug ? TEXT("E    К оцеплению     Tab    К Царёву"):
             TEXT("E    Лететь к башне Гоши"),44,Top+86,19,Signal,454);
         Label(Mode.bSummitMissing ? TEXT("Проверь модели. Доступен журнал."):
             TEXT("I    К финальному решению"),44,Top+124,16,Dim,454);
         return;
     }
     const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
+    if (V.Now==P::Select || V.Now==P::Confirm)
+    {
+        const bool Confirm=V.Now==P::Confirm;
+        const auto Choices=V.Options();
+        const float Height=Confirm || V.SwitchBack() ? 115.f:90.f+27.f*Choices.size();
+        const float TopY=H-Height;
+        Box(X-14,TopY,Width+28,Height,Ink);
+        Label(V.DealMade ? TEXT("У БАШНИ    /    Витя ждёт диск"):TEXT("НА МОСТУ    /    Кубена"),
+            X,TopY+19,18,Warm,Width);
+        if (V.SwitchBack())
+            Label(V.Blocked ? TEXT("Tab    Повтори передачу хода Царёву"):
+                TEXT("Tab    Дальше решает Царёв. Передай ему ход."),X,TopY+54,19,Paper,Width);
+        else if (Confirm)
+        {
+            Label(FString(UTF8_TO_TCHAR(PosadkaChapters::Prompt(Choices[V.Pick-1]))),X,TopY+48,18,Paper,Width);
+            Label(TEXT("Enter    Решиться      Backspace    Передумать      I    Журнал"),
+                X,H-27,16,V.CanAgree() ? Signal:Dim,Width);
+            return;
+        }
+        else
+        {
+            Label(V.Split ? TEXT("Царёв    /    Каждый за себя"):TEXT("Утюг    /    Ответь Царёву"),
+                X,TopY+45,16,Signal,Width);
+            for (int I=0;I<int(Choices.size());++I)
+            {
+                const float Line=TopY+71+27*I;
+                Label(FString::Printf(TEXT("%d"),I+1),X,Line,18,Signal,28.f);
+                Label(FString(UTF8_TO_TCHAR(PosadkaChapters::Prompt(Choices[I]))),X+32,Line,17,Paper,Width-32);
+            }
+        }
+        Label(TEXT("R    Повторить встречу       I    Журнал       Backspace    Выйти"),X,H-18,15,Dim,Width);
+        return;
+    }
     const bool Hover=V.Now==P::Hold,Listen=V.Now==P::Listen;
     const bool Clock=V.Now==P::Chime,Offer=V.Now==P::Choice;
     const float Y=H-(Hover || Listen || Clock || Offer ? 132.f:96.f);
@@ -103,8 +136,9 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
     {
         const auto& L=V.Speak();
         Label(L.Actor==0 ? TEXT("ЦАРЁВ"):L.Actor==1 ? TEXT("УТЮГ"):
-              L.Actor==4 ? TEXT("ГОША"):L.Actor==2 ? TEXT("ДЮША    /    РАЦИЯ"):TEXT("РОМА    /    РАЦИЯ"),X,Y+18,16,Warm,Width);
+              L.Actor==5 ? TEXT("ВИТЯ    /    ГРОМКАЯ СВЯЗЬ"):L.Actor==4 ? TEXT("ГОША"):L.Actor==2 ? TEXT("ДЮША    /    РАЦИЯ"):TEXT("РОМА    /    РАЦИЯ"),X,Y+18,16,Warm,Width);
         Label(FString(UTF8_TO_TCHAR(L.Text)),X,Y+49,20,Paper,Width);
     }
-    Label(TEXT("R    Повторить вылет       I    Журнал       Backspace    Выйти"),X,H-18,15,Dim,Width);
+    Label(V.LastScene() ? TEXT("R    Повторить встречу       I    Журнал       Backspace    Выйти"):
+        TEXT("R    Повторить вылет       I    Журнал       Backspace    Выйти"),X,H-18,15,Dim,Width);
 }

@@ -31,16 +31,17 @@ bool APosadkaMode::TickSummit(float Dt)
     if (!V.Active())
     {
         const auto At=Car->GetActorLocation();
-        if (Motel.Active() || !Hit || !Alone || !CanPassKey() || Friend || !Car->Pilot->HasRole(false) ||
+        if (Motel.Active() || !Hit || !Alone || !CanPassKey() || !Car->Pilot->HasRole(Friend) ||
             !(PosadkaPardon::Distance(.01*At.X,.01*At.Y)<=PosadkaPardon::Radius)) return false;
         Motel={};Motel.Number=93;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(Chapters.Book);
+        if (Friend) V.Arrive();
         bSummitMissing=!StartStarlet();
         if (bSummitMissing) StopStarlet();
         else SummitSound();
         return true;
     }
-    if (Friend!=V.WantsFriend() || (Alone && (Read || Back)))
+    if (Friend!=V.WantsFriend() || (Alone && (Read || (Back && V.Now!=P::Confirm))))
     {
         StopStarlet();
         if (Alone && Read) Chapters.Open=true;
@@ -48,23 +49,28 @@ bool APosadkaMode::TickSummit(float Dt)
     }
     if (!std::isfinite(Dt) || Dt<=0.f) return true;
     bool Audio=false;
-    if (Alone && (Replay || (Tab && V.Now==P::Relay)))
+    if (Alone && (Replay || (Tab && (V.Now==P::Relay || V.SwitchBack()))))
     {
         // Нельзя передать управление, пока не подтверждено владение камерой.
         if (!UpdateStarlet()) {StopStarlet();return true;}
         // CanPassKey требует камеру автомобиля. Во время сцены она уже у двери.
+        const bool ToFriend=Replay ? V.LastScene():V.Now==P::Relay;
         const double Speed=Car->GetVelocity().Size()*.036;
         if (!Driver->HasAuthority() || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(Friend) ||
             !Car->bGrounded || !(Speed<1.) ||
-            (Friend!=Tab && !Story.Transfer(Speed,true,true,[this,Tab](){return Car->Pilot->SetPartner(Tab);})))
+            (Friend!=ToFriend && !Story.Transfer(Speed,true,true,[this,ToFriend](){return Car->Pilot->SetPartner(ToFriend);})))
         {
             V.Blocked=true;
             return true;
         }
-        if (Replay) V.Begin(Chapters.Book);
+        if (Replay && V.LastScene()) V.Arrive();
+        else if (Replay) V.Begin(Chapters.Book);
+        else if (V.SwitchBack()) {V.Pass=false;V.Blocked=false;V.Cut(P::Select);}
         else V.Handover(true);
         Audio=true;
     }
+    else if (V.LastScene() && Alone && V.Decide(Left ? 1:Right ? 2:Code ? 3:0,Key(EKeys::Enter),Back))
+        Audio=true;
     else
     {
         const int Axis=Alone ? int(Right)-int(Left):0;
@@ -72,11 +78,14 @@ bool APosadkaMode::TickSummit(float Dt)
     }
     // За входом меняется сама комната. Роль, камера и водитель сохраняются.
     if (V.Now==P::End && !V.EnterOffice()) {StopStarlet();return true;}
+    if (V.Now==P::Done && !V.Arrive()) {StopStarlet();return true;}
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
-    if (V.Now==P::Done)
+    if (V.Now==P::LastFrame)
     {
+        const int Number=V.Pick;
         StopStarlet();Chapters.Open=true;
+        if (Chapters.Book.Record(Number,false)) SaveChapters();
         return true;
     }
     if (Audio) SummitSound();

@@ -1034,6 +1034,19 @@ int main(int argc,char** argv)
                 assert(M.VoiceTail.End==(Q.Loop() ? 0.:Q.Duration()));
             }
         }
+        for (bool DealMade:{false,true}) for (bool Split:{false,true})
+        {
+            Q={};Q.DealMade=DealMade;Q.Split=Split;
+            Q.Bond=Split ? PosadkaChapters::Trust::Split:PosadkaChapters::Trust::Partners;
+            for (auto StageId:{TalkScene::Arrival,TalkScene::Select,TalkScene::Confirm,TalkScene::Answer})
+            for (int I=1;I<=(StageId==TalkScene::Answer ? int(Q.Options().size()):1);++I)
+            {
+                Q.Pick=I;Q.Cut(StageId);
+                M.SummitSound();
+                Verify(X::Dialogue::Render(Q,Load),M.SummitTrack);
+                assert(M.VoiceTail.End==(Q.Loop() ? 0.:Q.Duration()));
+            }
+        }
         M.StopSummitSound();assert(!M.SummitTrack.IsValid());
         for (int I=1;I<X::Last;++I)
             assert(Expected.at(X::Lines[I].Key)==93 && Requests.at(X::Lines[I].Key)>0);

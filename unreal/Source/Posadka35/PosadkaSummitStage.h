@@ -5,7 +5,7 @@
 #include "PosadkaSummitWalk.h"
 #include "PosadkaRotorStage.h"
 #include "PosadkaDiscStage.h"
-#include "PosadkaDiscPose.h"
+#include "PosadkaCrossStage.h"
 
 namespace PosadkaSummit
 {
@@ -13,7 +13,9 @@ namespace Craft=PosadkaRotor::Craft;
 using PosadkaFirst::Point;
 using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
-enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Total=Room+int(PosadkaDisc::Total)};
+enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Total=Outside+3};
+inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
+inline constexpr int HardDisk=Room+int(PosadkaDisc::Drive);
 inline Point Flight(const Take& V)
 {
     const double A=V.Now==Phase::Approach ? 1.-std::clamp(V.T/9.,0.,1.):0.;
@@ -33,6 +35,7 @@ inline double Turns(const Take& V)
 }
 inline Mark Where(const Take& V,bool Friend)
 {
+    if (V.LastScene()) return PosadkaCross::Where(V,Friend);
     if (V.Interior()) return PosadkaDisc::Where(V,Friend);
     if (V.Walking()) return Walk::Where(V.WalkTime(),Friend);
     const auto P=Flight(V);
@@ -40,16 +43,19 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
-    return V.Interior() ? I>=Room && I<Total:I>=0 && I<Room;
+    if (V.LastScene()) return (I>=Outside && I<Total) || I==HardDisk;
+    return V.Interior() ? I>=Room && I<Outside:I>=0 && I<Room;
 }
 inline bool Moves(const Take& V,int I)
 {
+    if (V.LastScene()) return I==HardDisk;
     if (!V.Interior()) return I<Craft::Total || I==Door;
     const int J=I-Room;
     return J==PosadkaDisc::Drive || J==PosadkaDisc::Pendulum || J==PosadkaDisc::Host;
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (V.LastScene() && I==HardDisk) return {PosadkaCross::DiskPlace(V)};
     if (I>=Room)
     {
         switch (I-Room)
@@ -92,13 +98,16 @@ template<class Light> inline constexpr auto Lights()
         {{1375.,-153.,122.},.09f,1.f,.67f,11.f,24.f,false}
     }};
     constexpr auto Suite=PosadkaDisc::LampsInside<Light>();
-    std::array<Light,Roof.size()+Suite.size()> Both{};
+    constexpr auto Street=PosadkaCross::LampsOutside<Light>();
+    static_assert(Roof.size()+Suite.size()==FinalLight);
+    std::array<Light,FinalLight+Street.size()> Both{};
+    for (int I=0;I<int(Street.size());++I) Both[FinalLight+I]=Street[I];
     for (int I=0;I<int(Roof.size());++I) Both[I]=Roof[I];
     for (int I=0;I<int(Suite.size());++I) Both[Roof.size()+I]=Suite[I];
     return Both;
 }
 inline bool Travels(int I){return I==7 || I==8 || I==10;}
-inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==PosadkaDisc::RoofLamps+9;}
+inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || I==FinalLight+8 || I==FinalLight+9;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
     if (!Travels(I)) return P;
@@ -107,7 +116,9 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
-    if (I==PosadkaDisc::RoofLamps+9)
+    if (V.LastScene()) return I<FinalLight ? 0.f:PosadkaCross::Power(V,I-FinalLight);
+    if (I>=FinalLight) return 0.f;
+    if (I==FinalLight-1)
     {
         if (V.Now!=Phase::Leave || V.DealMade || V.T+1.e-6<1.) return 0.f;
         return float(1.-Smooth((V.T-1.)/.083));
@@ -121,6 +132,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.LastScene()) return PosadkaCross::Camera(V);
     if (V.Interior()) return PosadkaDisc::Camera(V);
     const auto H=Flight(V);
     const double T=V.T;
@@ -157,6 +169,7 @@ inline Shot Camera(const Take& V)
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
+    if (V.LastScene()) return PosadkaCross::Face(V,Friend);
     if (V.Interior()) return PosadkaDisc::Face(V,Friend);
     PosadkaFace::Cue F;
     const float B=float(std::sin(2.41*V.Clock+double(Friend)));
@@ -174,6 +187,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (V.LastScene()) return PosadkaCross::Pose(V,Friend,Gait,Rig,Bones);
     if (V.Interior()) return PosadkaDisc::Pose(V,Friend,Gait,Rig,Bones);
     if (V.Walking()) return Walk::Pose(V.WalkTime(),Friend,Gait,Rig,Bones);
     PosadkaRotor::Take Cabin;

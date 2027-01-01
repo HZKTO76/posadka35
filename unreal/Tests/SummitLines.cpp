@@ -17,19 +17,19 @@ using namespace PosadkaSummit;
 namespace D=PosadkaSummit::Dialogue;
 using Text=std::string_view;
 using Pcm=std::vector<int16_t>;
-constexpr Text Actors[]{"Tsarev","Utug","Dyusha","Roma","Gosha"};
+constexpr Text Actors[]{"Tsarev","Utug","Dyusha","Roma","Gosha","Vitya"};
 
 void Sheet()
 {
     std::set<Text> Keys;
-    int Counts[5]{};
+    int Counts[6]{};
     std::ostringstream Script;
     Script<<"[\n";
     for (int I=1;I<Last;++I)
     {
         const auto& L=Lines[I];
         const Text Id=L.Key,Speech=L.Text;
-        assert(Id.starts_with("m93_") && Keys.insert(Id).second && L.Actor>=0 && L.Actor<5);
+        assert(Id.starts_with("m93_") && Keys.insert(Id).second && L.Actor>=0 && L.Actor<6);
         assert(Actors[L.Actor]==D::Name(L.Actor));
         ++Counts[L.Actor];
         const auto N=std::count_if(Speech.begin(),Speech.end(),[](unsigned char C){return (C&0xc0)!=0x80;});
@@ -39,7 +39,8 @@ void Sheet()
               <<", \"text\": "<<std::quoted(Speech)<<", \"limit_ms\": "<<LimitMs<<"}";
     }
     Script<<"\n]\n";
-    assert(Keys.size()==29 && Counts[0]==5 && Counts[1]==11 && Counts[2]==5 && Counts[3]==5 && Counts[4]==3);
+    assert(Keys.size()==52 && Counts[0]==16 && Counts[1]==21 && Counts[2]==6 &&
+        Counts[3]==5 && Counts[4]==3 && Counts[5]==1);
     std::ifstream File("Docs/Handoff/Summit/lines93.json");
     if (!File) File.open("unreal/Docs/Handoff/Summit/lines93.json");
     assert(File && std::string(std::istreambuf_iterator<char>(File),{})==Script.str());
@@ -87,7 +88,7 @@ void Probe(const Line& L,int At,int Span)
     assert(Mic.Left>0 && Mic.Right>0 && std::max(Mic.Left,Mic.Right)<=70);
     auto Dry=Bed;
     assert(PosadkaConvoy::Dialogue::Mix(Dry,Mic,Raw.data(),Bytes));
-    if (L.Actor==2 || L.Actor==3)
+    if (L.Actor==2 || L.Actor==3 || L.Actor==5)
     {
         assert(Mic.Left==Mic.Right && Dry!=Track);
         auto Radio=Bed;
@@ -107,9 +108,11 @@ void Probe(const Line& L,int At,int Span)
 std::set<Text> Seen;
 void Review(Take V)
 {
-    const int Span=V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
+    const int Span=V.LastScene() ? PosadkaCross::Foley::SpanMs(V.Cue()):
+        V.Interior() ? PosadkaDisc::Foley::SpanMs(V.Cue()):Foley::SpanMs(V.Cue());
     std::vector<const Line*> Queue;
-    const auto Bed=V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
+    const auto Bed=V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):
+        V.Interior() ? PosadkaDisc::Foley::Sound(V.Cue()):Foley::Sound(V.Cue());
     if (V.Now==Phase::Chime || (V.Now==Phase::Leave && !V.DealMade)) Queue.push_back(&Lines[Quiet]);
     const auto Missing=D::Render(V,[&](Pcm&,const Line& L,int At)
     {
@@ -151,7 +154,7 @@ void Review(Take V)
             Probe(*L,At,Span);
             for (int Hz:{30,60,120})
                 std::cout<<Hz<<','<<L->Key<<','<<Actors[L->Actor]<<','<<At<<','<<At+LimitMs
-                         <<','<<Span<<','<<(L->Actor==2 || L->Actor==3 ? "radio":"direct")<<'\n';
+                         <<','<<Span<<','<<(L->Actor==2 || L->Actor==3 || L->Actor==5 ? "radio":"direct")<<'\n';
         }
         At+=3000;
     }
@@ -202,6 +205,13 @@ int main()
             V.Phone=Id>=2;V.Protocol=Id==3;V.Distract=Id>0;
             V.Cut(Phase::Office);Review(V);V.Cut(Phase::Grab);Review(V);
         }
+    }
+    for (bool DealMade:{false,true}) for (bool Split:{false,true})
+    {
+        V.DealMade=DealMade;V.Split=Split;
+        V.Bond=Split ? PosadkaChapters::Trust::Split:PosadkaChapters::Trust::Partners;
+        for (auto P:{Phase::Arrival,Phase::Select,Phase::Confirm,Phase::LastFrame}) {V.Cut(P);Review(V);}
+        for (int I=1;I<=int(V.Options().size());++I) {V.Pick=I;V.Cut(Phase::Answer);Review(V);}
     }
     assert(Seen.size()==Last-1);
 }

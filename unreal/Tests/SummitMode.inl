@@ -1,4 +1,5 @@
 // От площади к двери. Сохранение уже содержит решение на дороге.
+#include "CrossMode.inl"
 static void SummitRuns(const fs::path& Root)
 {
     using P=PosadkaSummit::Phase;
@@ -8,11 +9,19 @@ static void SummitRuns(const fs::path& Root)
     Csv<<"hz,plan,deal,attempts,touch_ms,offset_cm,speed_cm_s,misses,code,total_ms\n";
     std::ofstream Office(Root/"disc.csv");
     Office<<"hz,plan,deal,code,phone,protocol,tries,signal,distract,cue,elapsed_ms\n";
+    std::ofstream Trip(Root/"cross-trip.csv");
+    Trip<<"hz,plan,deal,detour,choice,arrival_ms,finished_ms,ending\n";
     int Done=0,Codes=0,Interruptions=0;
+    unsigned Outcomes[3]{};
     for (int Hz:{30,60,120}) for (int Plan=1;Plan<=DeskReview::Plans;++Plan)
     for (int Pick:{1,2}) for (int Trial:{0,1})
     {
         auto B=DeskReview::Book(Plan);
+        // Сами 24 траектории №91 меняют условия допроса, но оставляют
+        // один профиль. Включаем также ветки со спорами, долгом и насилием.
+        if (Plan>=21) for (int Page:{4,12,22,24,45,49,66,76}) B.Choice[Page]=2;
+        if (Plan>=17 && Plan<=20) B.Choice[26]=2;
+        if (Plan>=13 && Plan<=16) B.Choice[59]=2;
         const auto D=DeskReview::Path(Plan);
         assert(B.Record(D.Pick,true));B.Answered=D.Matched;
         assert(B.Record(Pick,false) && B.Page==93);
@@ -32,7 +41,7 @@ static void SummitRuns(const fs::path& Root)
             assert(!Before || Taken);
             if (Press==K::Tab && Other!=K::None) assert(Taken);
             M.User.Key=M.User.Chord=K::None;
-            assert(M.Chapters.Book.Page==93 && M.Auto.DriverSeat.Partner==(M.Story.Lead==Hero::Utyug));
+            assert((M.Chapters.Book.Page==93 || (!V.Active() && M.Chapters.Book.Finished())) && M.Auto.DriverSeat.Partner==(M.Story.Lead==Hero::Utyug));
             if (V.Active())
             {
                 assert(M.Motel.Number==93 && !M.Chapters.Open && V.WantsFriend()==M.Auto.DriverSeat.Partner);
@@ -181,11 +190,31 @@ static void SummitRuns(const fs::path& Root)
         Wait(P::Leave);assert(V.Cue()==(Pick==1 ? 13:14));
         Office<<Hz<<','<<Plan<<','<<int(Pick==1)<<','<<Code<<','<<V.Phone<<','<<V.Protocol<<','
               <<V.Tries<<','<<V.Signal<<','<<V.Distract<<','<<V.Cue()<<','<<1000.*Frames/Hz<<'\n';
-        while (V.Active()) Key(K::Two);
+        Wait(P::Arrival);
+        assert(!M.Chapters.Open && M.Auto.DriverSeat.Partner && V.DealMade==(Pick==1));
+        const int Arrived=Frames;
+        Wait(P::Select);
+        if (V.SwitchBack()) Key(K::Tab);
+        auto Expected=B;
+        const int Decision=1+(Plan+Trial)%B.OptionsNow().Count();
+        assert(Expected.Record(Decision,false) && Expected.Result());
+        Key(Decision==1 ? K::One:Decision==2 ? K::Two:K::Three);
+        assert(V.Now==P::Confirm && V.Pick==Decision);
+        while (!V.CanAgree()) Key();
+        Key(K::Enter);
+        assert(V.Now==P::Answer && M.ChapterDisk==Disk);
+        while (V.Active()) Key();
+        std::string Saved;
+        assert(M.Chapters.Open && ReadChapters(Saved) && Saved==Expected.Encode());
+        assert(M.Chapters.Book.Encode()==Saved && M.ChapterDisk==Saved);
+        const int EndingId=int(Expected.Result()->Id);
+        Outcomes[Hz/60]|=1u<<(EndingId-1);
+        Trip<<Hz<<','<<Plan<<','<<int(Pick==1)<<','<<Trial<<','<<Decision<<','<<1000.*Arrived/Hz
+            <<','<<1000.*Frames/Hz<<','<<EndingId<<'\n';
+        Key(K::BackSpace);
         Preserved();
-        assert(M.Chapters.Open && M.Auto.DriverSeat.Partner);
         Csv<<Hz<<','<<Plan<<','<<int(Pick==1)<<','<<Trial<<','<<1000.*Touch/Hz<<','<<At<<','
-            <<Speed<<','<<Misses<<','<<Code<<','<<1000.*Frames/Hz<<'\n';
+            <<Speed<<','<<Misses<<','<<Code<<','<<1000.*Arrived/Hz<<'\n';
         if (Plan==1)
         {
             // Прерванный дубль можно возобновить с 93-й страницы без записи исхода.
@@ -208,6 +237,10 @@ static void SummitRuns(const fs::path& Root)
         }
         ++Done;
     }
+    std::printf("CrossTrip: %d continuous visits with save and undo, mask %x\n",Done,Outcomes[0]);
+    assert(Trip.good());
+    for (const auto Mask:Outcomes) assert(Mask==0x3ff);
+    CrossRuns(Root);
     assert(Done==288 && Codes>0 && Codes<144 && Interruptions==72);
     std::printf("Summit: %d visits, %d codes, %d cancels, journal unchanged\n",Done,Codes,Interruptions);
 }

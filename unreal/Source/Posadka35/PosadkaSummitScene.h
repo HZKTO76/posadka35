@@ -1,4 +1,7 @@
 #pragma once
+#include "PosadkaCrossBridge.h"
+#include "PosadkaCrossCordon.h"
+#include "PosadkaCrossTower.h"
 #include "PosadkaSummitStage.h"
 #include "PosadkaSummitDeck.h"
 #include "PosadkaDiscScene.h"
@@ -51,8 +54,11 @@ inline PosadkaStory::Handset::Mesh Skyline()
     }
     return M;
 }
-inline PosadkaStory::Handset::Mesh Part(int I)
+inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true)
 {
+    if (I==Outside) return DealMade ? PosadkaCross::Tower::Porch():PosadkaCross::Bridge::Deck();
+    if (I==Outside+1) return DealMade ? PosadkaCross::Tower::Street():PosadkaCross::Bridge::Bank();
+    if (I==Outside+2) return PosadkaCross::Cordon::Fence();
     if (I>=Room) return PosadkaDisc::Part(I-Room);
     if (I<Craft::Total) return Craft::Part(I);
     if (I==Tower) return Deck::Tower();
