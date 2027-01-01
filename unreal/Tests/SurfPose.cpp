@@ -69,6 +69,13 @@ struct Review
             assert(M.X==Old.X && M.Y==Old.Y && M.Z==Old.Z && M.Yaw==Old.Yaw);
             assert(std::memcmp(B,Before,sizeof(B))==0);
         }
+        // Глаза продолжают поворот с последней позы у диска.
+        if (T>1.16 && T<=1.16+1./Hz)
+        {
+            float Before[27*12]{};
+            PosadkaStairs::Pose(X::Motion::JoinKey(V),U,Gait,Rig,Before);
+            for (int I=25*12;I<27*12;++I) assert(std::abs(B[I]-Before[I])<.01f);
+        }
         const auto Track=[&](int I,Vec R)
         {
             const auto P=World(M,R);
@@ -166,13 +173,23 @@ int main(int argc,char** argv)
         V.Clock=36.22+.41*Hz+5.37*Ending+Rhythm;
         assert(V.Advance(1./Hz,0,false,false) && V.Now==Phase::Wave);
         Review R;
-        for (;R.Tick<=12*Hz;++R.Tick)
+        for (;R.Tick<12*Hz;++R.Tick)
         {
             R.Read(V,false,Gait,Rig[0],Hz);
             R.Read(V,true,Gait,Rig[1],Hz);
-            if (R.Tick!=12*Hz) V.Advance(1./Hz,0,Rhythm && V.T>=1.65,false);
+            V.Advance(1./Hz,0,Rhythm && V.T>=1.65,false);
         }
-        assert(V.Now==Phase::LastFrame && V.Rhythm==Rhythm);
+        // На границе 12 с у выживших уже собственный эпилог. Не подаём
+        // в позу пловца нулевой такт другой сцены.
+        const auto After=Ending==6 ? Phase::Shore:Ending==7 ? Phase::Years:Phase::LastFrame;
+        assert(V.Now==After && V.Rhythm==Rhythm);
+        if (V.AtWave())
+        {
+            assert(Ending==5 && V.WaveTime()==12.);
+            R.Read(V,false,Gait,Rig[0],Hz);
+            R.Read(V,true,Gait,Rig[1],Hz);
+            ++R.Tick;
+        }
         std::printf("%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f\n",
             Hz,Ending,Rhythm,R.Tick,R.Sole.Lo,R.Sole.Hi,R.Deck.Lo,R.Rail.Lo,R.Clear.Lo,
             R.Hand[0].Lo,R.Hand[0].Hi,R.Hand[1].Lo,R.Hand[1].Hi,R.Entry[0].Lo,R.Entry[1].Lo,

@@ -458,13 +458,7 @@ inline float Join(const Take& V,const Route& R,const PosadkaGait::Library& Gait,
         const Vec Origin=I ? Get(B,Parent[I]).Point(Bind[I]):Mix(Was.Point(Bind[I]),Now.Point(Bind[I]),W);
         Axes::Read(Now).BlendFrom(Axes::Read(Was),Fade).Put(B,I,Bind[I],Origin);
     }
-    // Локальные матрицы глаз не входят в цепь туловища. Интерполируем
-    // вокруг центров глаз, иначе взгляд перескакивает на первом кадре.
-    for (int K=25;K<27;++K)
-    {
-        const auto Centre=Rig.Centers[K-25];
-        Axes::Read(Get(B,K)).BlendFrom(Axes::Read(Get(Old,K)),W).Put(B,K,Centre,Centre);
-    }
+    BlendEyes(Rig,Old,B,W);
     if (!R.Friend)
     {
         FreeHand(B,-1.f,-.077f*Pulse(R.T,.212,.394,.45,.81));
