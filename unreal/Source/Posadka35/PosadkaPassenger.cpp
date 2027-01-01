@@ -14,6 +14,7 @@
 void APosadkaMode::HidePassenger()
 {
     PhoneTake={};
+    PassengerReply={};
     AfterPhoto={};
     bPhoneInsert=false;
     if (IsValid(Passenger)) Passenger->SetVisibility(false,true);
@@ -52,8 +53,9 @@ void APosadkaMode::TickPassenger(float Dt)
     const bool bFresh=!PhoneTake.Active || PhoneTake.Actor!=Story.Partner();
     const bool bInsert=PosadkaPassenger::Showing(Story);
     const bool bReact=Story.Mode==PosadkaStory::Phase::Travel && !bInsert && Car->RoadFace.Active();
-    // Вставка и возврат к диалогу идут без ограничения покоя 24 Гц.
-    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && !bInsert && !bPhoneInsert &&
+    // Реплика и возврат в покой идут без ограничения до 24 Гц.
+    const bool bReply=PassengerReply.Tick(Story,Talk,Dt);
+    if (!PhoneTake.Tick(Story,Dt,Horizontal,Vertical) && !bReply && !bInsert && !bPhoneInsert &&
         !(bReact && Car->RoadFace.Reflex())) return;
     bPhoneInsert=bInsert;
     const bool bUtug=PhoneTake.Actor==PosadkaStory::Hero::Utyug;
@@ -70,13 +72,14 @@ void APosadkaMode::TickPassenger(float Dt)
     }
     if (!IsValid(HandsetMesh) || !IsValid(Passenger)) return;
     if (!bFresh && !Passenger->IsVisible()) return;
-    const auto Grip=PosadkaPassenger::Compose(Story,PhoneTake);
+    auto Grip=PosadkaPassenger::Compose(Story,PhoneTake);
     auto Reaction=Story.Mode==PosadkaStory::Phase::Travel ?
         PosadkaFace::Passing(Story,Story.Partner(),Talk) :
         PosadkaFace::Story(Story,Story.Partner(),
             Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied),
             Dispute.Open() ? Dispute.Time:Story.Time,Dispute.Open());
     Reaction=PosadkaFace::FramingPhoto(Grip,Reaction);
+    PassengerReply.Apply(Grip,Reaction);
     if (bReact) Car->RoadFace.Blend(Reaction,true,bUtug);
     if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds,&Reaction))
     {

@@ -9,7 +9,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
-for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationArms; do
+for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
 done
@@ -23,6 +23,7 @@ done
 "$out/PhoneContact" "$data" "$utug" --aim > "$out/Thumbs.csv"
 "$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
 "$out/StationDriver" > "$out/StationDriver.csv"
+"$out/StationExchange" > "$out/StationExchange.csv"
 "$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
 if [[ -n ${5:-} ]]; then
     for slot in 1 2 3; do
