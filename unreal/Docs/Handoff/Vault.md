@@ -54,7 +54,7 @@ git worktree add --detach "$out/base" 5cd43b4
 base="$out/base/unreal"
 c++ -std=c++20 -O1 -I"$base/Source/Posadka35" "$base/Tests/WaveExport.cpp" -o "$out/BaseExport"
 for name in VaultStep VaultReaction; do
-    c++ -std=c++20 -O1 -I"$base/Source/Posadka35" "Tests/$name.cpp" -o "$out/Before$name"
+    c++ -std=c++20 -O1 -DP35_ORIGINAL_SOLES -I"$base/Source/Posadka35" "Tests/$name.cpp" -o "$out/Before$name"
     "$out/Before$name" "$data" "$utug" --baseline
 done
 P35_BPY=python3 bash Tests/VaultProof.sh "$out" "$data" "$utug"
@@ -64,4 +64,4 @@ P35_BPY=python3 bash Tests/VaultProof.sh "$out" "$data" "$utug"
 
 UE 5.6 Win64, клиент и RX 6600 недоступны. На Windows выполнить `.\Prepare.ps1 -PosadkaChapters -Car vaz2114`, пройти [проверку моста](Wave.md#проверка-на-windows) при 30, 60 и 120 Гц, в 16∶9 и 21∶9. Проверить плечи, рукава, пальцы на трубе, опору обеих ног, смаз при переходе к 1133 и обратно, звук в момент касаний и фокус объектива на диске. Сравнить со старым профилем, измерить `stat unit` и `stat gpu`.
 
-Остаются групповой сгиб пальцев, реверсы в свободной ходьбе и постановка последствий решения об общаке для Читырки. Для дальнейшей детализации нужны клипы хвата круглого поручня, опорного прыжка с каждой ведущей ноги и входа в воду. Подход к перилам использует процедурную постановку P35H. [Инвентаризация анимаций проекта](Locomotion.md).
+Постановка продолжена в [«Последнем взносе»](Legacy.md) и в [доводке опоры на мосту](Footroll.md). Остаются групповой сгиб пальцев и реверсы в свободной ходьбе. Для дальнейшей детализации нужны клипы хвата круглого поручня, опорного прыжка с каждой ведущей ноги и входа в воду. Подход к перилам использует процедурную постановку P35H. [Инвентаризация анимаций проекта](Locomotion.md).

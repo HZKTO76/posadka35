@@ -1,6 +1,7 @@
 // №93. Вход в воду, направление глаз и вынос руки относительно плеча.
 // Высота всплеска и время закрытия век задаются игровыми позами.
 #include "PosadkaSurfPose.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -82,6 +83,7 @@ int main(int argc,char** argv)
     PosadkaRig::Model Rig;
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Load(Rig,std::filesystem::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(Rig);
     std::puts("hz,beat,runs,frames,left_cm,miss_deg,lids_max,entry_delta_cm_s");
     for (int Hz:{30,60,120}) for (bool Sync:{false,true}) Read(G,Rig,Hz,Sync,argc==4);
 }

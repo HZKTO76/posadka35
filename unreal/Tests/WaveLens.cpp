@@ -3,6 +3,7 @@
 #include "StairsSight.h"
 #include "PosadkaSummitScene.h"
 #include "DeskReview.h"
+#include "BridgeRig.h"
 #include <numbers>
 
 namespace
@@ -138,6 +139,7 @@ int main(int argc,char** argv)
 {
     assert(argc==3 || argc==4);
     Cast People(argv[1],argv[2]);
+    BridgeRig(People.Writer);BridgeRig(People.Pilot);
     for (const auto T:{1.319,1.32,1.65,1.98,1.981})
     {
         X::Take V;V.Now=P::Wave;V.T=T;V.WaveEnding=4;

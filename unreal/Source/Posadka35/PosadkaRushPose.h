@@ -73,18 +73,18 @@ struct Run
             const auto R=Lead(1.62);
             float Toe=0.f;
             const auto M=R.At(R.Step);
-            const auto A=R.Ankle(Side,Toe,&Yaw);
+            const auto A=R.Ankle(Side,Toe,&Yaw,true);
             Yaw=M.Yaw*PosadkaTerms::Players::Rad-Yaw;
             return Place(M,A);
         }
         Yaw=0.f;
         // В сцене прикрытия у решётки сохраняем исходную точку
         // опоры. По ней CoverPose укорачивает седьмой шаг.
-        return Place(At(Start+(I+PlantPhase)*Period),{Side*.093f,Friend ? .0878f:.0914f,0.f});
+        return Place(At(Start+(I+PlantPhase)*Period),{Side*.093f,.0878f,0.f});
     }
     Vec Ankle(float Side,float& Toe,float& Yaw) const
     {
-        if (T<=1.62) return Lead(T).Ankle(Side,Toe,&Yaw);
+        if (T<=1.62) return Lead(T).Ankle(Side,Toe,&Yaw,true);
         const int Parity=Side<0.f ? 1:0;
         const int Prev=int(2.*std::floor(.5*(Step-Parity)))+Parity;
         const float U=Ease(Step,Prev<0 ? 0.:Prev+.73,Prev+2.);
@@ -95,16 +95,23 @@ struct Run
         const float Edge=std::min(U,1.f-U);
         const float Delay=std::max(0.f,1.f-Edge/Hold);
         const float Carry=Edge*(1.f-Delay*Delay*Delay*Delay);
+        // На первом шаге переносим вес из стойки. До этого ногу не
+        // подбрасывал предыдущий шаг, носок дольше касается настила.
+        const float Shift=Carry*(Prev<0 ? Ease(Edge,.013,.033):Ease(Edge,.003,.019));
+        const float Weight=U<.5f ? Shift:1.f-Shift;
         float From,To;
-        Vec P=Mix(Plant(Prev,Side,From),Plant(Prev+2,Side,To),U<.5f ? Carry:1.f-Carry);
+        Vec P=Mix(Plant(Prev,Side,From),Plant(Prev+2,Side,To),Weight);
         P.Z+=Lift*(13.f+11.4f*Running())*(1.26f-.52f*U+.38f*(1.f-Ease(Edge,0.,.105)));
         const float Kneel=Ease(Hit,.084,.56);
         Toe=(1.f-Kneel)*Lift*(.87f-1.13f*U)+Kneel*(1.037f-.165f*Side);
         const auto M=At(T);
         // Курс каждой стопы меняется в переносе, даже если таз уже повёрнут.
-        Yaw=(M.Yaw*PosadkaTerms::Players::Rad-(From+U*(To-From)))*(1.f-Kneel);
+        Yaw=(M.Yaw*PosadkaTerms::Players::Rad-(From+Weight*(To-From)))*(1.f-Kneel);
         auto AnkleGoal=PosadkaFirst::Local(M,P);
-        AnkleGoal.Z+=(Prev<0 ? .04f:.08f)*std::sin(Toe)*(1.f-Ease(Lift,.05,.42))*(1.f-Kneel);
+        const float Roll=PosadkaStairs::Movement::RollDistance(Toe,U<.5f)*
+            (1.f-Ease(Lift,.05,.42))*(1.f-Kneel);
+        AnkleGoal.X+=Roll*std::sin(Yaw);
+        AnkleGoal.Z+=Roll*std::cos(Yaw);
         return Mix(AnkleGoal,{.127f*Side,.09f,-.14f+Side*.059f},Kneel);
     }
 };
@@ -149,12 +156,8 @@ inline void Legs(const Run& R,float* B)
         const auto Hinge=Cross(Upper,Lower).Unit();
         const auto A=Axes::Aim(Upper,Hinge).Put(B,K,Base,Start);
         const auto L=Axes::Aim(Lower,Hinge).Put(B,K+1,Knee,A.Point(Knee));
-        // Часть пятки в P35H взвешена к голени. Небольшой встречный
-        // поворот ботинка во время опоры компенсирует её наклон.
-        const double Step=R.Step-J;
-        const double Phase=Step-2.*std::floor((Step+.28)*.5);
-        const float Load=Pulse(Phase,-.27,-.13,.79,1.07)*Ease(R.Step,.55,.89)*(1.f-Down);
-        Toes[J]+=Load*.14f*(.32f-L.Rotate({0,1,0}).Z);
+        // После привязки подошвы голень уже не тянет пятку за собой.
+        // Сохраняем наклон, который задан непосредственно для переката.
         const float C=std::cos(Toes[J]),Sin=std::sin(Toes[J]);
         const float X=std::sin(Yaw[J]),Z=std::cos(Yaw[J]);
         const Axes Boot{{Z,0,-X},{X*Sin,C,Z*Sin},{X*C,-Sin,Z*C}};
@@ -311,7 +314,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         .26f*Ease(R.Hit,.19,.64)-.18f*R.Rest());
     if (R.Hit<.36)
     {
-        const float Flight=R.Running()*Pulse(R.Step-std::floor(R.Step),.73,.81,.93,1.);
+        // Свести полёт к контакту раньше, чтобы таз успел принять вес.
+        const float Flight=R.Running()*Pulse(R.Step-std::floor(R.Step),.73,.81,.89,1.);
         const float Shift=PosadkaFooting::Align(Rig,Bones,Flight,0.f,0.f);
         for (int I=0;I<25;++I) Bones[I*12+7]-=Shift*Ease(R.Hit,.21,.36);
     }

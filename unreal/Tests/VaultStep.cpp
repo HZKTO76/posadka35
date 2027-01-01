@@ -1,6 +1,7 @@
 // №93. Последние шаги и опора на мосту. Скользящая подошва измеряется
 // по одним и тем же вершинам двух соседних кадров, в мире, в см/с.
 #include "PosadkaSurfPose.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -110,7 +111,7 @@ void Check(const PosadkaGait::Library& G,const PosadkaRig::Model& Rig,int Hz,boo
     std::fflush(stdout);
     if (Before) return;
     assert(Palm<.04 && Correct==Paired && Bend<20.f);
-    assert(Sum/Count<2.1 && Peak<36. && First<4.1);
+    assert(Sum/Count<.01 && Peak<1.2 && First<.01);
     assert(Width>10.f && Gap>3.4f && Hip<230. && Ankle<430. && Knee<455.);
     // Первый удар ведущей ноги в дорожке 28–30 не зависит от ритма.
     V.T=U ? 2.26:1.95;
@@ -125,6 +126,7 @@ int main(int argc,char** argv)
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Load(R[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
     Load(R[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(R[0]);BridgeRig(R[1]);
     std::puts("hz,utug,beat,pairs,mean_cm_s,peak_cm_s,join_cm_s,pivot_cm_s,min_width_cm,hip_cm_s,"
               "knee_cm_s,ankle_cm_s,grip_cm_s,counter,spread,bend_deg,lower_gap_cm");
     for (int Hz:{30,60,120}) for (bool U:{false,true}) for (bool Beat:{false,true}) Check(G,R[U],Hz,U,Beat,argc==4);

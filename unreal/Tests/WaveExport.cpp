@@ -3,6 +3,7 @@
 #include "StarletCast.h"
 #include "PosadkaSummitScene.h"
 #include "DeskReview.h"
+#include "PosadkaBridgeSoles.h"
 
 int main(int argc,char** argv)
 {
@@ -86,6 +87,11 @@ int main(int argc,char** argv)
             int(S::Visible(N,I)),Scale.X,Scale.Y,Scale.Z);
     }
     Cast Actors(argv[1],argv[2]);
+    for (auto* Actor:{&Actors.Writer,&Actors.Pilot})
+    {
+        auto& Body=Actor->Parts[PosadkaRig::Body];
+        PosadkaBridgeSoles::BindSoles(Body,Body,PosadkaBridgeSoles::Amount(V));
+    }
     Actors.Place(N,false,Out);Actors.Place(N,true,Out);
     for (auto M:{S::Writer(N),S::Partner(N)})
         std::printf("%f %f %f %f\n",M.X,M.Y,M.Z,M.Yaw);

@@ -1,5 +1,7 @@
 # Посадка 35 · версия 0.23.0 для Unreal Engine 5.6
 
+[№93 · Опорный шаг у парапета](Docs/Handoff/Footroll.md) · [Утюг до и после, Blender вне UE, 3 с, 69 КиБ](Docs/Handoff/Footroll/Footroll.mp4)
+
 [№93 · Последний взнос](Docs/Handoff/Legacy.md) · [Мастерская со звуком, Blender вне UE, 6 с, 206 КиБ](Docs/Handoff/Legacy/Legacy.mp4) · [Ход подъёмника с одной камеры](Docs/Handoff/Legacy/Lift.jpg)
 
 [№93 · К опоре](Docs/Handoff/Vault.md) · [Шаг и жест до и после, 2 с, 108 КиБ](Docs/Handoff/Vault/Pivot.mp4) · [Пятый исход со звуком, 12 с, 271 КиБ](Docs/Handoff/Vault/Vault.mp4). Blender 4.3 вне UE. Выбор **2** без сделки и распада дуэта. Разворот и опора у перил общие для исходов 5–7. Последний жест Утюга зависит от прошлого друзей.

@@ -30,6 +30,7 @@
 #include "PosadkaShiftStage.h"
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
+#include "PosadkaBridgeSoles.h"
 #include "PosadkaCaptain.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
@@ -166,6 +167,7 @@ struct FPosadkaHeroPose
     float PreviousEyes[24]{};
     PosadkaLocomotion::State Walk;
     PosadkaLocomotion::Feet Soles;
+    PosadkaBridgeSoles::Stage Shoes;
     float Seconds=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
     bool bSeated=false,bWasClose=false;
@@ -276,6 +278,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     }
     if (!bPassenger && bPartner!=bRequested) S.Line={};
     S.Soles.Reset();
+    S.Shoes={};
     bPartner=bRequested;
     S.Layers=Layers;
     S.Avatar=Avatar;
@@ -311,6 +314,7 @@ bool UPosadkaHero::ChangeClothes(UPosadkaHero* Pilot,bool bSave)
         for (auto* Actor:{this,Pilot})
         {
             auto& S=*Actor->Pose;
+            S.Shoes={};
             S.Garment=Garment;
             S.Outfit=Slot;
             Actor->Skin->SetMaterial(PosadkaRig::Body,Material);
@@ -563,6 +567,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     S.LastVertical=Vertical;
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
+    const auto* Summit=Motel && Motel->Number==93 && !bCaptain ? &Motel->Summit:nullptr;
+    const auto& ShotRig=S.Shoes.Pose(Avatar,S.Garment ? &*S.Garment:nullptr,Summit,bPartner);
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
     if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
@@ -597,7 +603,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         : News ? PosadkaBulletin::Pose(*News,S.Data->Clips,Avatar,Matrices)
         : Motel && bCaptain && Motel->Summit.AtStairs() ? PosadkaStairs::Officer::Pose(Motel->Summit,S.Data->Clips,Avatar,Matrices)
         : Motel && Motel->Terms.Active() ? PosadkaTerms::Pose(Motel->Terms,bCaptain ? 2:int(bPartner),S.Data->Clips,Avatar,Matrices)
-        : Motel ? PosadkaStarlet::Pose(*Motel,bPartner,S.Data->Clips,Avatar,Matrices)
+        : Motel ? PosadkaStarlet::Pose(*Motel,bPartner,S.Data->Clips,ShotRig,Matrices)
         : West ? PosadkaWest::Patient(*West,S.Data->Clips,Avatar,Matrices,Face)
         : Ward
         ? (bPartner ? PosadkaWard::Push(*Ward,S.Data->Clips,Avatar,Matrices):
@@ -650,7 +656,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         });
     if (bTurn)
     {
-        const auto& BodyPart=S.Garment ? *S.Garment:Sections[PosadkaRig::Body];
+        const auto& BodyPart=S.Shoes.Skin(S.Garment ? *S.Garment:Sections[PosadkaRig::Body]);
         if (S.Latch>=0.f)
         {
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,

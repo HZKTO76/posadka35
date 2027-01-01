@@ -1,6 +1,7 @@
 // №93. ApartPose <PosadkaData> <UtugBake> > apart-pose.csv.
 #include "PosadkaApartPose.h"
 #include "PosadkaCrossCordon.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -177,6 +178,7 @@ int main(int argc,char** argv)
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     Load(Rig[0],fs::path(argv[1])/"runtime/hero.rig");
     Load(Rig[1],fs::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(Rig[0]);BridgeRig(Rig[1]);
     for (const auto& P:PosadkaCross::Cordon::Fence().Vertices) assert(P.Position[1]<-197.f);
     std::puts("hz,tower,ending,poses,join_cm,peak_cm_s,contact_lo_cm,contact_hi_cm,flight_cm,between_cm,curb_cm,disk_cm,door_cm,grate_cm,boot_cm,knee_cm,arm_cm,ankle_cm_s,rest_cm,head_cm,thigh_cm,left_shoe_cm,right_shoe_cm,left_hand_cm,right_hand_cm");
     for (int Hz:{30,60,120}) for (bool Tower:{false,true}) for (int Pick:{1,2,3})

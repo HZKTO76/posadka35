@@ -1,5 +1,6 @@
 // №93. Прорыв. Горизонтальная скорость подошвы на опоре в см/с на реальных P35H.
 #include "PosadkaRushPose.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -95,6 +96,7 @@ int main(int argc,char** argv)
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Load(R[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
     Load(R[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(R[0]);BridgeRig(R[1]);
     std::puts("hz,utug,rhythm,pairs,stance_pairs,mean_cm_s,stance_mean_cm_s,peak_cm_s,turn_cm_s,start_cm_s,"
               "landing_cm_s,push_cm_s,knee_cm_s,hip_cm_s,swing_cm_s,hip_vertical_cm_s");
     for (int Hz:{30,60,120}) for (bool U:{false,true}) for (bool Rhythm:{false,true})
@@ -107,8 +109,8 @@ int main(int argc,char** argv)
             Q.MaxKnee,Q.MaxHip,Q.MaxSwing,Q.LiftSpeed);
         std::fflush(stdout);
         if (argc==4) continue;
-        assert(Q.Sum/Q.N<(U ? 2.:3.6) && Q.Peak<25.);
-        assert(Q.CoreSum/Q.Core<(U ? 4.2:5.1) && Q.LiftSpeed<80.);
+        assert(Q.Sum/Q.N<.02 && Q.Peak<1.25);
+        assert(Q.CoreSum/Q.Core<.01 && Q.LiftSpeed<80.);
         assert(Q.MaxKnee<630. && Q.MaxHip<300. && Q.MaxSwing<660.);
     }
 }

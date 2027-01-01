@@ -1,5 +1,6 @@
 // №93. Куда направлены глаза и ладони в прорыве. На входе те же P35G/P35H, что и в RushPose.
 #include "PosadkaRushPose.h"
+#include "BridgeRig.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -101,6 +102,7 @@ int main(int argc,char** argv)
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(Rig[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
     Read(Rig[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
+    BridgeRig(Rig[0]);BridgeRig(Rig[1]);
     std::puts("hz,rhythm,opposite0,frames0,opposite1,frames1,gaze_deg,gaze_max_deg,reach_cm,remaining_cm,wrist_cm_s,join_deg_s,run_bend_deg,reach_bend_deg");
     for (int Hz:{30,60,120}) for (bool Sync:{false,true}) Check(G,Rig,Hz,Sync,argc==4);
 }
