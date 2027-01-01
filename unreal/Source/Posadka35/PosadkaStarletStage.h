@@ -829,7 +829,7 @@ inline constexpr Lamp Hotel[]={
 };
 inline std::span<const Lamp> Lights(const Night& N)
 {
-    if (N.Number==93) return SummitBay;
+    if (N.Number==93) return std::span<const Lamp>(SummitBay).first(N.Summit.CanMeet() ? SummitBay.size():PosadkaSummit::DawnLight);
     if (N.Number==91) return DeskBay;
     if (N.Number==90) return PardonBay;
     if (N.Number==89) return LandingBay;
@@ -889,7 +889,7 @@ inline Point LightPosition(const Night& N,int I)
     if (N.Number==93) return PosadkaSummit::LightAt(N.Summit,I,Lights(N)[I].P);
     return N.Number==66 && I==PosadkaScore::MovingLight ? PosadkaScore::Bulb(N.Score):Lights(N)[I].P;
 }
-inline bool Shadows(const Night& N,int I){return N.Number==93 ? (I<2 || I==PosadkaDisc::RoofLamps || I==PosadkaDisc::RoofLamps+1 || I==PosadkaSummit::FinalLight+2 || I==PosadkaSummit::FinalLight+6 || I==PosadkaSummit::FinalLight+10):(N.Number==91 || N.Number==90 || N.Number==89 || N.Number==88 || N.Number==87 || N.Number==86 || N.Number==85 || N.Number==84 || N.Number==83 || N.Number==82 || N.Number==80 || N.Number==79 || N.Number==78 || N.Number==77 || N.Number==76 || N.Number==75 || N.Number==74 || N.Number==73 || N.Number==72 || N.Number==71 || N.Number==70 || N.Number==69 || N.Number==68 || N.Number==67) ? I<2:N.Number==66 ? (I<2 || I==PosadkaScore::MovingLight):N.Number==65 ? (I<2 || I==4):N.Number==64 ? (I<2 || I==5):(N.Number==63 || N.Number==62) ? I<2:N.Number==60 ? I%4<2:N.Number==57 ? I<2:N.Number==56 ? (I==2 || I==4):(N.Number==55 || N.Number==54 || N.Number==59 || N.Number==52 || N.Number==51 || N.Number==50 || N.Number==49 || N.Number==48 || N.Number==45 || N.Number==44 || N.Number==43 || N.Number==42 || N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
+inline bool Shadows(const Night& N,int I){return N.Number==93 ? (I<2 || I==PosadkaDisc::RoofLamps || I==PosadkaDisc::RoofLamps+1 || I==PosadkaSummit::FinalLight+2 || I==PosadkaSummit::FinalLight+6 || I==PosadkaSummit::FinalLight+10 || I==PosadkaSummit::DawnLight || I==PosadkaSummit::DawnLight+1):(N.Number==91 || N.Number==90 || N.Number==89 || N.Number==88 || N.Number==87 || N.Number==86 || N.Number==85 || N.Number==84 || N.Number==83 || N.Number==82 || N.Number==80 || N.Number==79 || N.Number==78 || N.Number==77 || N.Number==76 || N.Number==75 || N.Number==74 || N.Number==73 || N.Number==72 || N.Number==71 || N.Number==70 || N.Number==69 || N.Number==68 || N.Number==67) ? I<2:N.Number==66 ? (I<2 || I==PosadkaScore::MovingLight):N.Number==65 ? (I<2 || I==4):N.Number==64 ? (I<2 || I==5):(N.Number==63 || N.Number==62) ? I<2:N.Number==60 ? I%4<2:N.Number==57 ? I<2:N.Number==56 ? (I==2 || I==4):(N.Number==55 || N.Number==54 || N.Number==59 || N.Number==52 || N.Number==51 || N.Number==50 || N.Number==49 || N.Number==48 || N.Number==45 || N.Number==44 || N.Number==43 || N.Number==42 || N.Number==41 || N.Number==40) ? I<2:N.Number==39 ? (I==0 || I==1):N.Number==38 ? (I==3 || I==4):N.Number==37 ? (I==0 || I==5):N.Number==36 ? I<2:N.Number==34 ? (I==0 || I==2):N.Number==33 ? (I==1 || I==4):N.Number==30 ? I>=8:N.Number==29 ? I==2:Lamps[I].P.Z<145.;}
 inline float Output(const Night& N,int I)
 {
     if (N.Number==93) return SummitBay[I].Flux*PosadkaSummit::Dimmer(N.Summit,I);

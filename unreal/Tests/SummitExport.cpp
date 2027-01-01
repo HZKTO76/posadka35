@@ -31,7 +31,7 @@ int main(int argc,char** argv)
     assert(V.Active());
     if (Time<0.)
     {
-        assert(S::PartCount(N)==(V.AtBridge() ? X::Total:X::Splash));
+        assert(S::PartCount(N)==(V.CanMeet() ? X::Total:V.AtBridge() ? X::Yard:X::Splash));
         if (Time==-1.)
         {
             for (int I=0;I<S::PartCount(N);++I)

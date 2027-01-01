@@ -10,7 +10,7 @@
 int main()
 {
     using P=PosadkaSummit::Phase;
-    std::puts("width,height,hz,frames,spoken,lock,beat,apart");
+    std::puts("width,height,hz,frames,spoken,lock,beat,apart,years");
     for (int Hz:{30,60,120})
     for (const auto& [W,H]:{std::pair{1024,576},{1280,720},{1920,1080},{2560,1440},{3840,1080}})
     {
@@ -18,7 +18,7 @@ int main()
         APosadkaHud C(W,H);
         auto& B=M.Chapters.Book;
         auto& V=M.Motel.Summit;
-        int Frames=0,Lines=0,Lock=0,Beat=0,Apart=0;
+        int Frames=0,Lines=0,Lock=0,Beat=0,Apart=0,Years=0;
         const auto Draw=[&]()
         {
             C.Reset();C.SummitDirection(M,104.f,W,H);++Frames;
@@ -29,6 +29,7 @@ int main()
             B=DeskReview::Book(Plan);
             // Последние шесть профилей покрывают все предложения Царёва
             // при распаде, по одному разу на каждой площадке.
+            if (Plan==1) {B.Choice[26]=1;B.Choice[59]=1;}
             if (Plan>=19) for (int Page:{4,12,22,24,45,49,66,76}) B.Choice[Page]=2;
             assert(B.Record(DeskReview::Path(Plan).Pick,true) && B.Record(Plan%2+1,false));
             M.Chapters.Open=true;Draw();assert(C.Boxes.empty());
@@ -75,7 +76,7 @@ int main()
             assert(V.Arrive());
             while (V.Now!=P::LastFrame)
             {
-                assert(V.Clock<125.);
+                assert(V.Clock<(V.AtYears() ? 137.:125.));
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
                 if (V.Now==P::Stairs)
@@ -87,6 +88,13 @@ int main()
                 {
                     assert(V.Split && !V.Pass && V.Speak().Actor==-1 && C.Boxes.empty());
                     ++Apart;
+                }
+                if (V.Now==P::Years)
+                {
+                    ++Years;
+                    assert(V.Reunited() && !V.AtWave() && V.Speak().Actor==-1);
+                    assert(C.Has("ДВА ГОДА СПУСТЯ")== (V.T<2.6));
+                    assert(C.Boxes.empty()==(V.T>=2.6));
                 }
                 if (V.Now==P::Wave)
                 {
@@ -112,7 +120,7 @@ int main()
                     }
                     if (V.Split) assert(C.Has("Каждый за себя"));
                     for (const auto D:V.Options()) assert(C.Has(PosadkaChapters::Prompt(D)));
-                    assert(V.Decide(V.Split ? (Plan-19)/2+1:1,false,false));
+                    assert(V.Decide(V.Split ? (Plan-19)/2+1:Plan==1 ? 2:1,false,false));
                     continue;
                 }
                 if (V.Now==P::Confirm)
@@ -124,7 +132,7 @@ int main()
             }
         }
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
-        assert(Apart==6*9*Hz);
-        std::printf("%d,%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lines,Lock,Beat,Apart);
+        assert(Apart==6*9*Hz && Years==12*Hz);
+        std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lines,Lock,Beat,Apart,Years);
     }
 }

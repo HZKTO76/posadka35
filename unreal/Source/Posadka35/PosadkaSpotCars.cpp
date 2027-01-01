@@ -4,13 +4,15 @@
 #include "PosadkaSpotStage.h"
 #include "PosadkaMeetProps.h"
 #include "PosadkaSpareStage.h"
+#include "PosadkaTwoYearsStage.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 
 bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
 {
     const bool Meet=Motel.Number==67 && Motel.Meet.Active();
-    const bool Yard=Motel.Number==45 && Motel.Change.Active();
+    const bool Years=Motel.Number==93 && Motel.Summit.Active() && Motel.Summit.CanMeet();
+    const bool Yard=Years || (Motel.Number==45 && Motel.Change.Active());
     if (!IsValid(Root) || (!Meet && !Yard && (Motel.Number!=36 || !Motel.Spot.Active())) || Walker || SpotCars.Num()) return false;
     const int Count=Yard ? PosadkaSpare::CarParts:PosadkaSpot::PartCount;
     for (int J=0;J<Count;++J)
@@ -37,10 +39,12 @@ bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
         Mesh->SetCanEverAffectNavigation(false);
         Mesh->RegisterComponent();
         // №45. На стоянке подвеска неподвижна. Все девять узлов выставляем один раз.
+        if (Years) Mesh->SetVisibility(false);
         if (Imported || Yard || Meet)
         {
             const PosadkaFirst::Point MountPoint{Offset.X,Offset.Y,Offset.Z};
-            const auto P=Meet ? (Imported ? PosadkaMeet::LocalCar(Motel.Meet,I,MountPoint):
+            const auto P=Years ? PosadkaTwoYears::Car(J,Imported ? &MountPoint:nullptr):
+                Meet ? (Imported ? PosadkaMeet::LocalCar(Motel.Meet,I,MountPoint):
                 PosadkaMeet::Car(Motel.Meet,I)):Yard ? PosadkaSpare::Car(J,Imported ? &MountPoint:nullptr):
                 PosadkaSpot::Car(Motel.Spot,I,&MountPoint);
             Mesh->SetRelativeLocationAndRotation(FVector(P.X,P.Y,P.Z),FRotator(0.,P.Yaw,0.));
@@ -53,7 +57,8 @@ bool APosadkaMode::PlaceSpotCars(USceneComponent* Root)
 bool APosadkaMode::UpdateSpotCars()
 {
     const bool Meet=Motel.Number==67 && Motel.Meet.Active();
-    const bool Yard=Motel.Number==45 && Motel.Change.Active();
+    const bool Years=Motel.Number==93 && Motel.Summit.Active() && Motel.Summit.CanMeet();
+    const bool Yard=Years || (Motel.Number==45 && Motel.Change.Active());
     const int Count=Yard ? PosadkaSpare::CarParts:PosadkaSpot::PartCount;
     if ((!Meet && !Yard && (Motel.Number!=36 || !Motel.Spot.Active())) || Walker || SpotCars.Num()!=Count) return false;
     if (!Meet && !Yard) Motel.Spot.StaticCar=bSpotLocal[int(Motel.Spot.Guest())];
@@ -64,6 +69,7 @@ bool APosadkaMode::UpdateSpotCars()
         if (Imported && I>=10 && (I-10)%4) continue;
         auto* Mesh=SpotCars[J];
         if (!IsValid(Mesh) || !Mesh->IsRegistered() || !IsValid(Mesh->GetStaticMesh())) return false;
+        if (Years && Mesh->IsVisible()!=Motel.Summit.AtYears()) Mesh->SetVisibility(Motel.Summit.AtYears());
         if (Yard || (!Meet && Imported) || (Meet && I!=0 && !(Imported && I==10))) continue;
         const auto Pose=Imported ? PosadkaMeet::LocalCar(Motel.Meet,I):
             Meet ? PosadkaMeet::Car(Motel.Meet,I):PosadkaSpot::Car(Motel.Spot,I);

@@ -8,6 +8,7 @@
 #include "PosadkaStairsSound.h"
 #include "PosadkaWaveSound.h"
 #include "PosadkaApartSound.h"
+#include "PosadkaTwoYearsSound.h"
 #include "PosadkaOpenAirLines.h"
 
 namespace PosadkaSummit::Dialogue
@@ -40,6 +41,7 @@ inline bool Overlay(std::vector<int16_t>& Bed,const Slot& S,const uint8_t* Data,
 template<class Loader>
 inline std::vector<int16_t> Render(const Take& V,Loader Load)
 {
+    if (V.Now==Phase::Years) return PosadkaTwoYears::Foley::Sound(V.Cue());
     if (V.Now==Phase::Apart) return PosadkaApart::Foley::Sound(V.Cue());
     if (V.Now==Phase::Wave) return PosadkaWave::Foley::Sound(V.Cue());
     if (V.Now==Phase::Stairs) return PosadkaStairs::Foley::Sound(V.Cue());
