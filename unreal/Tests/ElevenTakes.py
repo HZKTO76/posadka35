@@ -32,6 +32,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Rotor/lines88.json --speaker Roma
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Landing/lines89.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Pardon/lines90.json --speaker Ilya
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Desk/lines91.json --speaker Prosecutor
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug
@@ -79,6 +80,7 @@ ALIASES = {
     "Batya": ("батя", "batya"), "Gosha": ("гоша", "gosha"),
     "Roma": ("рома", "roma"), "Mayor": ("мэр", "mayor"),
     "Ilya": ("илья", "илья адвокат", "ilya"), "Officer": ("офицер", "officer"),
+    "Prosecutor": ("прокурор", "заниженный бит", "prosecutor"),
 }
 SPEAKERS = tuple(ALIASES)
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")

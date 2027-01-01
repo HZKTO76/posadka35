@@ -483,6 +483,37 @@ void LineRuns(const fs::path& Root)
             assert(B.Page==91 && M.ChapterRole() && B.First(90)==Pause && B.PardonClock==Friend);
             assert(Cold.Decode(Read()) && Cold.PardonClock==Friend && Cold.Choice==B.Choice);
             assert(Cold.Undo() && Cold.Encode()==BeforeWindow && !Cold.PardonClock);
+            // Без перемещения машины или повторного выбора водителя. В камере
+            // может появиться Царёв, но отвечать прокурору должен Утюг.
+            const auto BeforeDesk=Read();
+            using DeskPhase=PosadkaDesk::Phase;
+            const auto& Interview=M.Motel.Desk;
+            Key(K::E);assert(Interview.Now==DeskPhase::Entry);
+            const auto Listen=[&](DeskPhase Next)
+            {
+                const auto Was=Interview.Now;
+                const int Duration=Interview.Parts()*3;
+                M.VoiceTail.Arm(Duration);Wait(Duration*Hz);
+                assert(Interview.Now==Was && M.VoiceTail.Held>0.);
+                for (int J=0;J<Hz/5 && Interview.Now==Was;++J) Key(K::None);
+                assert(Interview.Now==Next && !M.VoiceTail.End);
+                assert(M.Auto.DriverSeat.Partner && M.Story.Lead==Hero::Utyug);
+            };
+            Listen(DeskPhase::Choice);
+            Key(K::Enter);
+            if (Friend && Pause)
+            {
+                assert(Interview.Now==DeskPhase::Copy);Listen(DeskPhase::Choice);
+            }
+            const int Position=Friend && Pause ? 3:Friend ? 1:2;
+            Key(Position==3 ? K::Three:Position==1 ? K::One:K::Two);
+            assert(Interview.Pick==Position && Interview.Now==DeskPhase::Answer);
+            Listen(DeskPhase::Paper);
+            M.User.HoldingE=true;Wait(Hz);M.User.HoldingE=false;
+            assert(Interview.Now==DeskPhase::Exit);
+            Listen(DeskPhase::Review);Key(K::E);
+            assert(B.Page==92 && B.Choice[91]==Position && !B.Answered && Cold.Decode(Read()));
+            assert(Cold.Undo() && Cold.Encode()==BeforeDesk && Cold.Undo() && Cold.Encode()==BeforeWindow);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);

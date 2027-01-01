@@ -26,6 +26,7 @@
 #include "PosadkaPierRun.h"
 #include "PosadkaRoofRun.h"
 #include "PosadkaRotorRun.h"
+#include "PosadkaDeskRun.h"
 #include "PosadkaPardonRun.h"
 #include "PosadkaLandingRun.h"
 #include "PosadkaRoccoRun.h"
@@ -90,6 +91,7 @@ struct Night
     PosadkaPier::Take Pier;
     PosadkaRoof::Take Roof;
     PosadkaRotor::Take Rotor;
+    PosadkaDesk::Take Desk;
     PosadkaPardon::Take Pardon;
     PosadkaLanding::Take Landing;
     PosadkaRocco::Take Rocco;
