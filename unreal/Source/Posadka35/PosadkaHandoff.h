@@ -108,7 +108,7 @@ class HandoffTalk
     Hero Listener=Hero::Tsarev;
     bool Original=false;
     Job HeardMix=Job::Missed,HeardKeys=Job::Missed;
-    bool Played=false;
+    bool Played=false,FromAttempt=false;
     bool Shooting=false,Retry=false,Braked=false,Early=false,Print=false;
 public:
     void Tick(const Campaign& C,double Dt,bool Allowed,bool Passed)
@@ -137,6 +137,7 @@ public:
             Listener=C.Lead;
             Original=C.Negative;
             Played=false;
+            FromAttempt=true;
             Print=C.Caught;
             Lines=AfterShot(C,Retry,Braked,Early);
             Seconds=0.;
@@ -150,6 +151,7 @@ public:
             Place=C.Place;
             Listener=C.Lead;
             Original=C.Negative;
+            FromAttempt=false;
             Print=false;
             Lines=Handoff(C);
             Played=Lines.First!=nullptr;
@@ -163,6 +165,7 @@ public:
     }
     float LineTime() const { return float(Seconds<3.5-1.e-6 ? Seconds:Seconds-3.5); }
     const char* Words() const {return Seconds<3.5-1.e-6 ? Lines.First : Lines.Answer;}
+    bool AfterAttempt() const {return FromAttempt && Words();}
     bool ShowPhoto() const {return Print && Words();}
     Hero Speaker() const {return Seconds<3.5-1.e-6 ? Campaign::Other(Listener) : Listener;}
     void StopTalking() { Lines={}; Shooting=false; }

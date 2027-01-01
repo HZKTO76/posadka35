@@ -77,6 +77,7 @@
 #include "PosadkaRescue.h"
 #include "PosadkaPhoneTake.h"
 #include "PosadkaStationReaction.h"
+#include "PosadkaSeatReply.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProof.h"
 #include "PosadkaHandoff.h"
@@ -941,6 +942,7 @@ private:
     UPROPERTY(Transient) UPosadkaHero* Passenger=nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* HandsetMesh=nullptr;
     PosadkaStory::PhoneTake PhoneTake;
+    PosadkaPassenger::SeatReply PassengerReply;
     bool bPhoneInsert=false;
     void TickPassenger(float Dt);
     void TickBeatRider(float Dt);

@@ -410,6 +410,7 @@ void EncoreActor(const TSharedPtr<FHeroData>& Data,bool U,int Slot)
 #endif
 
 #include "Driver.inl"
+#include "SeatExchange.inl"
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
 void GateActor(const TSharedPtr<FHeroData>&,bool);
@@ -435,6 +436,7 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
     Dialogue(Data);
+    for (bool U:{false,true}) SeatExchange(Data,U);
     for (bool U:{false,true}) AtWheel(Data,U);
     BusStopActor(Data);
 #ifndef P35_BEFORE_MOMENT
