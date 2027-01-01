@@ -1,0 +1,105 @@
+// Пешие герои. Положение и углы компонента в см и градусах UE.
+// Время шага задаёт пройденная дуга, включая торможение о препятствия.
+#pragma once
+#include "PosadkaGait.h"
+
+namespace PosadkaLocomotion
+{
+struct Root
+{
+    double X=0,Y=0,Z=0,Yaw=0;
+};
+
+inline float Smooth(float T)
+{
+    T=std::clamp(T,0.f,1.f);
+    return T*T*(3.f-2.f*T);
+}
+
+enum class Mode { Rest, Start, Walk, Run, Brake, Pivot, Flight, Land };
+
+struct State
+{
+    Root At;
+    Mode Current=Mode::Rest;
+    float Phase=0,Move=0,Run=0,Air=0,Speed=0,Turn=0,Lean=0,Pitch=0,Landing=0;
+    float Dt=0,Distance=0,YawStep=0,Still=0;
+    bool Tracked=false,Cut=false;
+
+    // Пересечение лодыжкой вертикали таза в двух разных клипах.
+    // Без этой привязки переход на бег сам по себе отбрасывает ногу назад.
+    static float Centre(float Sprint)
+    {
+        return (49.3f+5.7f*Sprint)/PosadkaGait::Library::StrideCm(Sprint);
+    }
+
+    void Advance(Root Next,float Seconds,bool Falling,float Vertical)
+    {
+        Dt=std::clamp(Seconds,0.f,.1f);
+        const float D=float(std::hypot(Next.X-At.X,Next.Y-At.Y));
+        const float Angle=float(std::remainder(Next.Yaw-At.Yaw,360.));
+        Cut=!Tracked || Seconds>.1f || D>std::max(5.f,800.f*Dt) ||
+            std::abs(At.Z-Next.Z)>95. || std::abs(Angle)>70.f || (Dt==0 && (D>0 || Angle!=0));
+        At=Next;
+        Tracked=true;
+        if (Cut)
+        {
+            *this=State{};
+            At=Next;
+            Tracked=Cut=true;
+            Air=Falling ? 1.f:0.f;
+            Current=Falling ? Mode::Flight:Mode::Rest;
+            LastVertical=Vertical;
+            return;
+        }
+        Distance=D;
+        YawStep=Angle;
+        if (Dt<=0) return;
+        const float Before=Speed;
+        Speed=D/Dt;
+        const bool Travel=Speed>1.f;
+        const float Rate=Angle/Dt;
+        const float OldRun=Run;
+        if (Falling) Current=Mode::Flight;
+        else if (Current==Mode::Flight)
+        {
+            Current=Mode::Land;
+            Impact=std::clamp(-LastVertical/410.f,0.f,1.f);
+            LandTime=0;
+        }
+        else if (Current!=Mode::Land || LandTime>=.17f)
+        {
+            if (!Travel && std::abs(Rate)>12.f) Current=Mode::Pivot;
+            else if (!Travel) Current=Move>.002f ? Mode::Brake:Mode::Rest;
+            else if (Move<.75f && Still>.04f) Current=Mode::Start;
+            else if (Speed<Before-300.f*Dt) Current=Mode::Brake;
+            else if (Speed>(Current==Mode::Run ? 290.f:330.f)) Current=Mode::Run;
+            else if (Current!=Mode::Start || Move>.64f) Current=Mode::Walk;
+        }
+        LastVertical=Vertical;
+        Still=Travel ? 0.f:std::min(1.f,Still+Dt);
+        LandTime=std::min(.24f,LandTime+Dt);
+        Landing=Falling ? 0.f:Impact*Smooth(LandTime/.08f)*Smooth((.24f-LandTime)/.16f);
+        const auto Ease=[this](float From,float To,float RateHz)
+        {
+            const float V=To+(From-To)*std::exp(-RateHz*Dt);
+            return std::abs(V-To)<.0001f ? To:V;
+        };
+        const float Goal=Travel ? std::sqrt(std::min(Speed/200.f,1.f)):0.f;
+        // Плавно изменяем амплитуду и длину одного и того же шага.
+        Move=Ease(Move,Goal,Current==Mode::Brake ? 14.f:22.f);
+        Run=Ease(Run,Smooth((Speed-220.f)/180.f),15.f);
+        Air=Ease(Air,Falling ? 1.f:0.f,32.f);
+        Turn=Ease(Turn,std::clamp(Rate/350.f,-1.f,1.f),14.f);
+        Lean=Ease(Lean,Turn*std::min(Speed/400.f,1.f),12.f);
+        Pitch=Ease(Pitch,std::clamp((Speed-Before)/(Dt*1350.f),-1.f,1.f),11.f);
+        // Ограничение частоты при резком старте и на первом кадре после упора.
+        const float Stride=PosadkaGait::Library::StrideCm(Run)*std::max(.12f,Move);
+        const float Step=Travel ? std::min(D/Stride,2.3f*Dt):0.f;
+        Phase+=Step+Centre(Run)-Centre(OldRun);
+        Phase-=std::floor(Phase);
+    }
+private:
+    float LastVertical=0,Impact=0,LandTime=.24f;
+};
+}
