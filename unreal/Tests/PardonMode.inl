@@ -118,7 +118,13 @@ void PardonRuns(const fs::path& Root)
             assert(!V.Active() && !O.Active() && B.Page==91 && B.Choice[90]==D.Pick && Read()==B.Encode());
             assert(Seat.Partner && M.ChapterRole() && B.PardonClock==D.Heard);
             assert(B.Friendship()==Base.Friendship()+(D.Pick==1 ? 1:-1));
-            auto Cold=B;assert(Cold.Decode(Read()) && Cold.PardonClock==D.Heard);
+            APosadkaMode Restart;
+            Restart.Story.Lead=Hero::Tsarev;
+            Restart.BeginChapters();
+            auto Cold=Restart.Chapters.Book;
+            assert(Restart.ChapterWarning.IsEmpty() && !Restart.PardonOrder.Active());
+            assert(Cold.Page==91 && Restart.ChapterRole() && Restart.Story.Lead==Hero::Utyug);
+            assert(Cold.Encode()==Read() && Cold.PardonClock==D.Heard);
             assert((std::string_view(Cold.Recall()).find("Рома")!=std::string_view::npos)==D.Roma);
             assert(Cold.Undo() && Cold.Encode()==Disk && !Cold.PardonClock);
             Csv<<Hz<<','<<Plan<<','<<D.Rescue<<','<<D.Roma<<','<<D.Heard<<','<<int(D.Pick==1)<<','

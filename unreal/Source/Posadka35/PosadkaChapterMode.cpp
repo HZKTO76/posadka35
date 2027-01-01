@@ -51,6 +51,7 @@ void APosadkaMode::BeginChapters()
     }
     // В режиме глав обычный слот дуэта не читается. До RestoreLead выбираем
     // владельца руля по этапу, включая холодный запуск после передачи на Tab.
+    else if (Chapters.Book.Page==91) Story.Lead=PosadkaStory::Hero::Utyug;
     else if (Chapters.Book.Page==90 && PardonOrder.Active())
         Story.Lead=PardonOrder.WantsFriend() ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==89 && LandingOrder.Active())
