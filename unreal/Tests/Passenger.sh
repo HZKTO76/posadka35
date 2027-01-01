@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From unreal/. Supply prepared PosadkaData, utug.rig root and Coachwork torp 3 panels.
 set -euo pipefail
-out=${1:?usage: Passenger.sh out data utug panels}
+out=${1:?usage: Passenger.sh out data utug panels [wardrobe_data]}
 data=$2
 utug=$3
 panels=$4
@@ -9,7 +9,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
-for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines; do
+for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationArms; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
 done
@@ -20,6 +20,13 @@ done
 "$out/PassengerClearance" "$data" "$utug" "$panels" --close > "$out/Close.csv"
 "$out/PassengerClearance" "$data" "$utug" "$panels" --insert > "$out/Insert.csv"
 "$out/PhoneContact" "$data" "$utug" > "$out/PhoneContact.csv"
+"$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
+"$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
+if [[ -n ${5:-} ]]; then
+    for slot in 1 2 3; do
+        "$out/StationArms" "$data" "$utug" "$panels" "$5" "$slot" > "$out/StationArms-$slot.csv"
+    done
+fi
 "$out/PassengerFrame" "$data" "$utug" "$out/poses"
 "$out/StoryLens" > "$out/Camera.csv"
 "$out/StoryLines"

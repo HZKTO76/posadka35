@@ -1,6 +1,6 @@
 // Real UPosadkaHero methods and skin uploads. Only UE types, materials,
 // mesh storage and the prepared asset cache are simulated. No rendering.
-#include "PosadkaPhoneClose.h"
+#include "PosadkaStationPose.h"
 #include "PosadkaDelivery.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaCafePose.h"
@@ -528,6 +528,52 @@ void Check(const TSharedPtr<FHeroData>& Data,bool U)
     assert(Count>150 && Rotated>150);
     assert(Passenger.Photograph(U,PosadkaPassenger::ShowPrint(U,.85f),34.f));
     assert(Passenger.Main.Parts[0].P==Fingers && Normals==Stream.N && P.P==Portrait);
+    // Перевод взгляда после вставки. При неизменной реплике пряди
+    // должны следовать за кожей до полного отпускания бровей.
+    PosadkaStory::Campaign Square;
+    Square.Place=PosadkaStory::Stop::Square;
+    Square.Mode=PosadkaStory::Phase::Scene;
+    Square.Caught=true;
+    Square.Lead=Square.StationDriver=U ? PosadkaStory::Hero::Tsarev:PosadkaStory::Hero::Utyug;
+    PosadkaStory::PhoneTake Take;
+    Take.Tick(Square,0,0,0);
+    Take.Turn=1;
+    const auto CloseBrows=PB.P;
+    // Фиксируем позу, меняем только слог. Телефон, глаза и брови
+    // остаются на месте при движении губ и нижних зубов.
+    const auto Eyes=Passenger.Top.Parts[1].P;
+    const auto Teeth=Passenger.Top.Parts[3].P;
+    const auto Insert=PosadkaPassenger::ShowPrint(U,.85f);
+    bool Spoken=false;
+    for (int Tick=1;Tick<57 && !Spoken;++Tick)
+    {
+        Square.Time=Tick/30.;
+        const auto Mouth=PosadkaFace::Story(Square,Square.Partner(),PosadkaStory::CurrentLine(Square),Square.Time,false);
+        if (Mouth.Jaw<=.28f) continue;
+        assert(Passenger.Photograph(U,Insert,34.f,&Mouth));
+        assert(P.P!=Portrait && Passenger.Top.Parts[3].P!=Teeth);
+        assert(Passenger.Top.Parts[1].P==Eyes && PB.P==CloseBrows && Passenger.Main.Parts[0].P==Fingers);
+        Spoken=true;
+    }
+    assert(Spoken);
+    assert(Passenger.Photograph(U,Insert,34.f));
+    assert(Teeth==Passenger.Top.Parts[3].P && P.P==Portrait);
+    const auto AtBeat=[&](double T)
+    {
+        Square.Time=PosadkaPassenger::InsertEnd+(U ? .045:0.)+T;
+        const auto F=PosadkaPassenger::Compose(Square,Take);
+        assert(Passenger.Photograph(U,F,.3f));
+    };
+    AtBeat(.107);
+    assert(Passenger.Pose->Closed>.99f && PB.P!=CloseBrows && PB.P!=B0);
+    const auto Partial=PB.P;
+    AtBeat(.16);
+    assert(PB.P!=Partial && PB.P!=B0);
+    AtBeat(.27);
+    assert(Passenger.Pose->Closed<.01f && PB.P==B0);
+    AtBeat(.107);
+    assert(PB.P==Partial);
+
     assert(Passenger.Photograph(U,Rest,0));
     assert(P.P==P0 && PB.P==B0 && !Passenger.Pose->bWasClose);
     assert(Same(Raw,Bind.Rest));

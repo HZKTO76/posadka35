@@ -78,7 +78,13 @@ void session(int Hz,Hero Lead)
                 valid(F);
                 assert(F==PosadkaFace::Story(C,Actor,L,C.Time,false));
                 if (L.Speaker!=std::string_view(Name(Actor))) assert(!F.Jaw && !F.Round);
-                if (Actor!=Lead && PosadkaPassenger::PhoneInsert(C)) assert(F==Cue{});
+                if (Actor!=Lead && PosadkaPassenger::PhoneInsert(C))
+                {
+                    assert(std::string_view(L.Speaker)==Name(Actor));
+                    Cue Mouth;
+                    PosadkaFace::Say(Mouth,L.Words,float(C.Time),4.f);
+                    assert(F==Mouth);
+                }
                 if (C.Tragedy() || At==Stop::Square) assert(!F.Smile);
                 if (C.Tragedy() && C.Time>=20. && Actor==(End==Ending::TsarevAlone ? Hero::Utyug:Hero::Tsarev))
                     assert(F==Cue{});
