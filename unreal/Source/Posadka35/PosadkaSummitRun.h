@@ -7,10 +7,11 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
-    Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,Last};
+    Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
+    EndHorn,EndBlock,EndPromise,EndFlow,EndDebt,EndShore,EndApart,EndDownNow,EndOpen,EndWaitHere,EndTakeCar,EndCover,EndLower,EndBreak,EndPace,EndWater,EndBreathe,EndEscape,EndForget,EndDrawFire,EndName,EndTwoWays,EndLastKey,Last};
 inline constexpr Line Lines[]{
     {"",-1,""},
     {"m93_deal",2,"Витя у башни. Диск у Гоши."},
@@ -41,7 +42,30 @@ inline constexpr Line Lines[]{
     {"m93_tower",0,"За мной. Диск у меня."},
     {"m93_draw",4,"Брось диск! Я не промахнусь."},
     {"m93_echo",1,"Царь… Я в него попал."},
-    {"m93_car",2,"Уезжайте! К мосту, живо."}
+    {"m93_car",2,"Уезжайте! К мосту, живо."},
+    {"m93_end_horn",5,"Царёв! Диск на землю. Оба!"},
+    {"m93_end_block",2,"Мост закрыли с двух сторон."},
+    {"m93_end_promise",1,"Он же слово дал. Помнишь?"},
+    {"m93_end_flow",1,"Слышишь воду? Несёт к депо."},
+    {"m93_end_debt",0,"Витя за нас не решает."},
+    {"m93_end_shore",0,"У депо Читырку варили."},
+    {"m93_end_apart",0,"Ключи оставь. Дальше сам."},
+    {"m93_end_downnow",1,"Кладу ключи. Не стреляйте!"},
+    {"m93_end_open",0,"Вить, мы выходим. Оба."},
+    {"m93_end_waithere",1,"Хорошо. Я здесь. Давай."},
+    {"m93_end_takecar",0,"Заведи её хоть раз за меня."},
+    {"m93_end_cover",1,"Тебе спину кто прикроет?"},
+    {"m93_end_lower",0,"Утюг, ляг! Я же просил."},
+    {"m93_end_break",1,"Между щитами. За мной!"},
+    {"m93_end_pace",0,"Слева от тебя. Давай."},
+    {"m93_end_water",1,"До опоры вместе. Прыгаем?"},
+    {"m93_end_breathe",0,"На три. Вдохни поглубже."},
+    {"m93_end_escape",0,"Я ухожу. Не иди за мной."},
+    {"m93_end_forget",1,"А ты и не оглядывайся."},
+    {"m93_end_drawfire",0,"Беги. Они смотрят на меня."},
+    {"m93_end_name",1,"Царь, ты чего? Царь!"},
+    {"m93_end_twoways",0,"Я налево. Ты к гаражам."},
+    {"m93_end_lastkey",1,"Запасной под ковриком."}
 };
 inline constexpr int LimitMs=2700;
 static_assert(std::size(Lines)==Last);
@@ -59,16 +83,31 @@ struct Take
     bool Phone=false,Distract=false,Signal=false,Pressed=false;
     double SignalAt=0.;
     int Tries=0;
-    bool Interior() const {return Now>=Phase::Office;}
+    double ArrivalAt=0.;
+    int Pick=0;
+    bool Split=false;
+    bool LastScene() const {return Now>=Phase::Arrival;}
+    bool Interior() const {return Now>=Phase::Office && Now<=Phase::Done;}
+    PosadkaChapters::Trust Bond=PosadkaChapters::Trust::Partners;
+    double ChoiceAt=0.;
+    auto Options() const
+    {
+        using namespace PosadkaChapters;
+        return Choices(DealMade ? Vitya::Deal:Vitya::Shoot,Bond);
+    }
+    bool SwitchBack() const {return Now==Phase::Select && Split && Pass;}
+    bool CanAgree() const {return Now==Phase::Confirm && Clock-ChoiceAt>=.4-1.e-6;}
     bool CanDistract() const {return Phone || Protocol || Tries>=2;}
     bool Active() const {return Now!=Phase::Off;}
     bool Walking() const {return Now>=Phase::Cross;}
     bool WantsFriend() const {return Pass;}
-    bool Loop() const {return Now==Phase::Hold || Now==Phase::Relay || Now==Phase::Listen || Now==Phase::Choice;}
+    bool Loop() const {return Now==Phase::Hold || Now==Phase::Relay || Now==Phase::Listen || Now==Phase::Choice ||
+        Now==Phase::Select || Now==Phase::Confirm;}
     void Begin(const PosadkaChapters::Reading& B)
     {
         *this={};
         if (B.Page!=93 || (B.Choice[92]!=1 && B.Choice[92]!=2)) return;
+        Bond=B.History().Bond;Split=Bond==PosadkaChapters::Trust::Split;
         Phone=B.HasLawyerCall();DealMade=B.First(92);Known=B.Extra(86);Protocol=B.Extra(91);Answered=B.Answered;
         Offset=DealMade ? 182.:-182.;
         Now=Phase::Approach;
@@ -84,6 +123,10 @@ struct Take
         case Phase::Cross:return 5;
         case Phase::Unlock:return CodeUsed ? 8:6;
         case Phase::Relay:case Phase::Listen:return 7;
+        case Phase::Arrival:return DealMade ? 16:17;
+        case Phase::Select:return DealMade ? 18:19;
+        case Phase::Confirm:return DealMade ? 20:21;
+        case Phase::Answer:return DealMade ? 22:23;
         case Phase::Office:return 9;
         case Phase::Choice:return 10;
         case Phase::Chime:return 11;
@@ -105,6 +148,28 @@ struct Take
         case Phase::Cross:
             if (!Part) return Known ? Reader:Together;
             return Protocol ? Record:Answered ? Beat:Pair;
+        case Phase::Arrival:
+            if (!Part) return DealMade ? EndHorn:EndBlock;
+            if (Part==1) return DealMade ? EndPromise:EndFlow;
+            return Split ? EndApart:DealMade ? EndDebt:EndShore;
+        case Phase::Answer:
+        {
+            using D=PosadkaChapters::Decision;
+            const auto List=Options();
+            if (Pick<1 || Pick>int(List.size())) return Quiet;
+            switch (List[Pick-1])
+            {
+            case D::Surrender:return Part ? EndOpen:EndDownNow;
+            case D::StayDown:return Part ? EndTakeCar:EndWaitHere;
+            case D::Defend:return Part ? EndLower:EndCover;
+            case D::Charge:return Part ? EndPace:EndBreak;
+            case D::Swim:return Part ? EndBreathe:EndWater;
+            case D::LeaveAlone:return Part ? EndForget:EndEscape;
+            case D::CoverUtyug:return Part ? EndName:EndDrawFire;
+            case D::GoSeparateWays:return Part ? EndLastKey:EndTwoWays;
+            }
+            return Quiet;
+        }
         case Phase::Unlock:return Inside;
         case Phase::Office:return Part==0 ? Again:Part==1 ? NoKeys:Phone ? Recognise:Nod;
         case Phase::Grab:
@@ -120,8 +185,8 @@ struct Take
     {
         return Lines[std::fmod(T+.000001,3.)<LimitMs*.001 ? Phrase(int((T+.000001)/3.)):Quiet];
     }
-    double Duration() const {return Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave ? 9.:
-        Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime ? 3.:6.;}
+    double Duration() const {return Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival ? 9.:
+        Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime || Now==Phase::Confirm ? 3.:6.;}
     bool Ready() const {return Now==Phase::Hold && std::abs(Offset)<=42. && std::abs(Speed)<=48.;}
     double SignalWidth() const {return Tries>=2 ? .4:Phone ? .3:.21;}
     bool OnSignal() const {return Now==Phase::Chime && std::abs(T-1.65)<=SignalWidth()+1.e-6;}
@@ -138,6 +203,25 @@ struct Take
     {
         T=0.;Now=Next;
         if (Next==Phase::Cross) WalkAt=Clock;
+        if (Next==Phase::Arrival) ArrivalAt=Clock;
+    }
+    // Два входа в одну и ту же сцену. Страница 93 остаётся контрольной
+    // точкой, пока не закончился ответ и игра не проверила камеру.
+    bool Arrive()
+    {
+        if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
+        Pick=0;Pass=true;Blocked=false;Cut(Phase::Arrival);
+        return true;
+    }
+    bool Decide(int Number,bool Agree,bool Cancel)
+    {
+        if (Now==Phase::Select && !SwitchBack() && Number>=1 && Number<=int(Options().size()))
+        {
+            Pick=Number;ChoiceAt=Clock;Cut(Phase::Confirm);return true;
+        }
+        if (Now==Phase::Confirm && Cancel) {Pick=0;Cut(Phase::Select);return true;}
+        if (Agree && CanAgree()) {Cut(Phase::Answer);return true;}
+        return false;
     }
     bool EnterOffice()
     {
@@ -170,7 +254,7 @@ struct Take
     // Возвращает признак нового звукового блока, включая повтор ожидания.
     bool Advance(double Dt,int Axis,bool Hit,bool Alternate)
     {
-        if (!Active() || Now==Phase::End || Now==Phase::Done || !std::isfinite(Dt) || Dt<=0.) return false;
+        if (!Active() || Now==Phase::End || Now==Phase::Done || Now==Phase::LastFrame || !std::isfinite(Dt) || Dt<=0.) return false;
         const double Step=std::min(.1,Dt);
         if (Now==Phase::Choice && (Axis<0 || (Axis>0 && CanDistract())))
         {
@@ -227,6 +311,8 @@ struct Take
             break;
         case Phase::Grab:Cut(Phase::Leave);break;
         case Phase::Leave:Cut(Phase::Done);break;
+        case Phase::Arrival:Cut(Phase::Select);break;
+        case Phase::Answer:Cut(Phase::LastFrame);break;
         default:T=0.;break;
         }
         return true;

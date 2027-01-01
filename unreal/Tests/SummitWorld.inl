@@ -207,9 +207,10 @@ static void Run(int Plan,int Hz)
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend && V.WantsFriend());
         assert(!M.StarletParts[X::Door]->Visible && M.StarletParts[X::Room+int(PosadkaDisc::Drive)]->Visible);
-        for (int I=0;I<M.StarletLights.Num()-1;++I)
+        for (int I=0;I<X::FinalLight-1;++I)
             assert((M.StarletLights[I]->Power>0.)==(I>=PosadkaDisc::RoofLamps));
-        if (M.StarletLights.back()->Power>0.f)
+        for (int I=X::FinalLight;I<M.StarletLights.Num();++I) assert(!M.StarletLights[I]->Power);
+        if (M.StarletLights[X::FinalLight-1]->Power>0.f)
         {
             assert(!V.DealMade && V.Now==P::Leave && V.T>=.99999 && V.T<1.083);
             ++Flashes;
@@ -221,6 +222,35 @@ static void Run(int Plan,int Hz)
     } while (true);
     assert(Flashes==(Plan==1 ? 0:int(std::ceil(.083*Hz))));
     assert(Height>=115. && V.Signal==(Plan==1) && V.Distract==(Plan==2));
+    assert(V.Arrive());
+    int LastFrames=0;
+    float Bright=0.f,Dim=1.e9f;
+    for (;;)
+    {
+        assert(++LastFrames<26*Hz);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet());Verify(M);
+        assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
+        assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
+        for (int I=0;I<X::Total;++I)
+            assert(M.StarletParts[I]->Visible==(I==X::HardDisk || I>=X::Outside));
+        int Shadows=0;
+        for (int I=0;I<M.StarletLights.Num();++I)
+        {
+            const int J=I-X::FinalLight;
+            if (M.StarletLights[I]->Shadows && M.StarletLights[I]->Power>0.f) ++Shadows;
+            const float Power=M.StarletLights[I]->Power;
+            assert((Power>0.f)==(J>=0 && ((J>=8 && J<=10) || (J<6)==V.DealMade)));
+            if (J==8) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
+        }
+        assert(Shadows==2);
+        if (V.Now==P::LastFrame) break;
+        if (V.SwitchBack()) {V.Pass=false;M.Story.Lead=Hero::Tsarev;continue;}
+        if (V.Now==P::Select && V.T>1.) {assert(V.Decide(2,false,false));continue;}
+        if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
+        V.Advance(1./Hz,0,false,false);
+    }
+    assert(Bright>15.f*Dim);
     Begin(M,Plan);
     assert(M.UpdateStarlet());
     Verify(M);

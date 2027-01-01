@@ -11,8 +11,9 @@ int main(int argc,char** argv)
     using P=X::Phase;
     const fs::path Out=argv[3];
     const int Route=std::atoi(argv[4]);
-    const bool Inside=Route>=3;
-    const int Plan=Inside ? Route-2:Route;
+    const bool Final=Route>=5;
+    const bool Inside=Route>=3 && !Final;
+    const int Plan=Final ? Route-4:Inside ? Route-2:Route;
     const double Time=std::atof(argv[5]);
     if (Plan<1 || Plan>2 || !std::isfinite(Time) || Time>75.) return 2;
     S::Night N;
@@ -24,7 +25,8 @@ int main(int argc,char** argv)
         assert(Book.Record(DeskReview::Path(I).Pick,true));
         Book.Answered=DeskReview::Path(I).Matched;
         assert(Book.Record(Plan,false));
-        if (Book.Extra(86)==(Plan==2) && (!Inside || Plan==1 || Book.Extra(91))) {V.Begin(Book);break;}
+        if (Final && Book.History().Bond!=PosadkaChapters::Trust::Split) {V.Begin(Book);assert(V.Arrive());break;}
+        if (!Final && Book.Extra(86)==(Plan==2) && (!Inside || Plan==1 || Book.Extra(91))) {V.Begin(Book);break;}
     }
     assert(V.Active());
     if (Time<0.)
@@ -33,7 +35,7 @@ int main(int argc,char** argv)
         if (Time==-1.)
         {
             for (int I=0;I<X::Total;++I)
-                Prop(X::Part(I),Out/("summit_"+std::to_string(I)+".p35"));
+                Prop(X::Part(I,V.DealMade),Out/("summit_"+std::to_string(I)+".p35"));
             std::ofstream(Out/"parts93.txt")<<X::Total<<'\n';
         }
         std::puts("tick,phase,elapsed,cut,offset_cm,speed_cm_s,ready,attempts,friend,taps,code,voice");
@@ -43,6 +45,15 @@ int main(int argc,char** argv)
     {
         if (Time<0.) std::printf("%d,%d,%.4f,%d,%.3f,%.3f,%d,%d,%d,%d,%d,%s\n",I,int(V.Now),V.T,
             S::Camera(N).Cut,V.Offset,V.Speed,int(V.Ready()),V.Attempts,int(V.Pass),V.Taps,int(V.CodeUsed),V.Speak().Key);
+        if (Final)
+        {
+            if (V.Now==P::LastFrame) break;
+            if (V.Now==P::Select && V.T>=3.) assert(V.Decide(Plan==1 ? 3:2,false,false));
+            else if (V.Now==P::Confirm && V.T>=1.5) assert(V.Decide(0,true,false));
+            else V.Advance(1./120.,0,false,false);
+            N.T=V.T;N.Clock=V.Clock;
+            continue;
+        }
         if (V.Now==P::Done || V.Now==P::End) break;
         if (V.Interior())
         {
@@ -60,6 +71,7 @@ int main(int argc,char** argv)
         if (Inside && V.Now==P::End) assert(V.EnterOffice());
         N.T=V.T;N.Clock=V.Clock;
     }
+    if (Time<0. && Final) {assert(V.Now==P::LastFrame);return 0;}
     if (Time<0.) {assert(V.Now==(Inside ? P::Done:P::End) && V.CodeUsed==(Plan==2));return 0;}
     assert(S::ShowWriter(N) && S::ShowPartner(N));
     Cast Actors(argv[1],argv[2]);

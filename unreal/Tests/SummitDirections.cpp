@@ -69,6 +69,26 @@ int main()
                     V.Ready() || (V.Now==P::Listen && V.T>=V.BeatAt()),V.Known);
                 if (V.Now==P::End) assert(V.EnterOffice());
             }
+            assert(V.Arrive());
+            while (V.Now!=P::LastFrame)
+            {
+                assert(V.Clock<110.);
+                Draw();
+                if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
+                if (V.Now==P::Select)
+                {
+                    if (V.SwitchBack()) {assert(C.Has("Царёв"));V.Pass=false;continue;}
+                    for (const auto D:V.Options()) assert(C.Has(PosadkaChapters::Prompt(D)));
+                    assert(V.Decide(1,false,false));
+                    continue;
+                }
+                if (V.Now==P::Confirm)
+                {
+                    assert(C.Has("Передумать") && C.Has("Enter"));
+                    if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
+                }
+                V.Advance(1./Hz,0,false,false);
+            }
         }
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
         std::printf("%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lines,Lock,Beat);
