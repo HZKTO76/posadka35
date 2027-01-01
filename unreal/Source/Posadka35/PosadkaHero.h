@@ -21,6 +21,7 @@ class UProceduralMeshComponent;
 struct FPosadkaHeroPose;
 namespace PosadkaPassenger { struct Frame; }
 namespace PosadkaFace { struct Cue; }
+namespace PosadkaTransfer { struct Frame; }
 
 UCLASS()
 class POSADKA35_API UPosadkaHero : public USceneComponent
@@ -40,7 +41,7 @@ public:
                  float FloorGapCm=0,float LatchTime=-1.f,bool bFreed=false);
     void SeatPassenger(bool bUtug);
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds,const PosadkaFace::Cue* Line=nullptr);
-    void Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line=nullptr);
+    void Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line=nullptr,const PosadkaTransfer::Frame* Hands=nullptr);
     void ForRecording(bool bUtug,int32 Slot);
     void ForCaptain();
     bool HasCaptain() const;

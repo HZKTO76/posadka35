@@ -18,7 +18,8 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
-#include "PosadkaLever.h"
+#include "PosadkaTransfer.h"
+#include <optional>
 #include "PosadkaLineup.h"
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"
@@ -201,7 +202,7 @@ struct UPosadkaHero
     void RowTake(const PosadkaRow::Take&);
     void SpotterTake(const PosadkaSpotter::Cue&);
     void GateTake(const PosadkaGate::Take&);
-    void Drive(float,float,const PosadkaFace::Cue* =nullptr);
+    void Drive(float,float,const PosadkaFace::Cue* =nullptr,const PosadkaTransfer::Frame* =nullptr);
     void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr,
                     const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr,
                     const PosadkaWest::Escape* West=nullptr,

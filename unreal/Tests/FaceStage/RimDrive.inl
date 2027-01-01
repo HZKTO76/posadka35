@@ -38,17 +38,17 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         {
             assert(Sight.P.at(I)==Vector(P));
         });
-        const PosadkaSteeringGrip::Grip Rim(Bones,3.2f*.62f*Input);
         float Original[27*12];
         std::memcpy(Original,Bones,sizeof(Bones));
-        const PosadkaLever::Reach Pull(Bones,Utug,Car.Variant==Torp ? Cue.DriverBrake:0.f,Active,S.LastLift);
+        std::optional<PosadkaTransfer::Pose> Hold;
+        if (Active) Hold.emplace(Bones,Utug,3.2f*.62f*Input,Car.Variant==Torp ? Cue.DriverBrake:0.f,S.LastLift,S.LastHands);
         int Changed[2]{};
         assert(Hull.P.size()==Rest.size());
         Skin(Mesh,Bones,0,[&](size_t I,Vec P,Vec N,Vec T)
         {
             const auto& V=Rest[I];
             const auto Raw=Bone(Original,V).Point(V.P).UE(100);
-            if (Active) Pull.Apply(Rim,V,P,&N,&T);
+            if (Hold) Hold->Apply(V,P,&N,&T);
             if ((P+Raw*(-1)).Size2()>1.e-6f) ++Changed[V.P.X<0];
             assert(Hull.P[I]==Vector(P) && S.Dynamic[0].N[I]==Vector(N));
             assert(S.Dynamic[0].Tangents[I].V==Vector(T));
@@ -160,7 +160,7 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     assert(Hull.P==Neutral && Sight.P==Look0);
 
     // После ±0,62 рад больше нет ключей P35G. До ±0,74 рад меняется
-    // контакт со спицами, при неизменной позе рук и направлении взгляда.
+    // хват и поза рук. Направление взгляда остаётся прежним.
     int Changed[2]{};
     for (int Side:{0,1})
     {
@@ -196,6 +196,7 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         Seat(Actor);
         assert(Actor.Main.Parts[Body].P==Neutral);
     }
+    PosadkaTransfer::Feed Sim[3];
     int Compared=0;
     for (int Tick=0;Tick<=48;++Tick)
     {
@@ -203,8 +204,10 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         for (int J=0;J<3;++J)
         {
             const int Hz=30<<J;
+            Sim[J].Step(3.2f*.62f*Input,Utug);
             if (Tick%(120/Hz)) continue;
-            Runs[J].Drive(Tick ? 1.f/Hz:0.f,Input,&Cue);
+            Runs[J].Drive(Tick ? 1.f/Hz:0.f,Input,&Cue,&Sim[J].Current);
+            assert(Runs[J].Pose->LastHands==Sim[J].Current);
         }
         if (Tick%4) continue;
         for (int J:{1,2})
@@ -229,7 +232,10 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         Cue.DriverLift=Pull.Angle;
         const float Input=.56f/.62f*std::sin(float(Seconds)*4.5f);
         for (int J=0;J<3;++J)
-            if (!(Tick%(4>>J))) Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue);
+        {
+            Sim[J].Step(3.2f*.62f*Input,Utug);
+            if (!(Tick%(4>>J))) Runs[J].Drive(Tick ? 1.f/(30<<J):0.f,Input,&Cue,&Sim[J].Current);
+        }
         if (Tick%4) continue;
         for (int J:{1,2})
         {
@@ -250,6 +256,27 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     }
     std::fprintf(stderr,"brake_drive utug=%d common_30_60_120=%d eye_mm=%.8f\n",Utug,Braking,10.*std::sqrt(EyeDelta2));
     assert(EyeDelta2<1.e-6);
+    // Колонка уже замерла, рука ещё заканчивает замыкание пальцев.
+    PosadkaTransfer::Feed Stop;
+    constexpr float Park=.36f;
+    int Updates=0;
+    for (int I=0;I<60;++I)
+    {
+        Stop.Step(3.2f*.62f*Park,Utug);
+        const auto Last=S.LastHands;
+        const int Count=Hull.Updates;
+        Pilot.Drive(0,Park,nullptr,&Stop.Current);
+        assert(S.LastHands==Stop.Current);
+        if (I)
+        {
+            assert(Hull.Updates-Count==int(Last!=Stop.Current));
+            Updates+=Hull.Updates-Count;
+        }
+        if (I==3 || I==59) Verify(true,Park);
+    }
+    assert(Updates>4 && Updates<55);
+    for (const auto& H:Stop.Current.Hands) assert(H.Slide==0);
+    std::fprintf(stderr,"feed_hold utug=%d moving_steps=%d\n",Utug,Updates);
     std::fprintf(stderr,"rim_drive utug=%d variants=%d vertices=%zu end_left=%d end_right=%d common_30_60_120=%d\n",
         Utug,PosadkaLineup::Count,Rest.size(),Changed[0],Changed[1],Compared);
 }

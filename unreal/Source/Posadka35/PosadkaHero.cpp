@@ -33,7 +33,7 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
-#include "PosadkaLever.h"
+#include "PosadkaTransfer.h"
 #include "PosadkaCaptain.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
@@ -174,6 +174,7 @@ struct FPosadkaHeroPose
     float Seconds=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
     bool bSeated=false,bWasClose=false,bRim=false;
+    PosadkaTransfer::Frame Hands,LastHands;
     float Column=0.f,LastColumn=0.f,LastBrake=0.f,LastLift=0.f;
     PosadkaPassenger::Frame Grip{},PreviousGrip{};
     int32 RequestedOutfit=-1;
@@ -430,13 +431,14 @@ bool UPosadkaHero::Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,flo
     return true;
 }
 
-void UPosadkaHero::Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line)
+void UPosadkaHero::Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* Line,const PosadkaTransfer::Frame* Hands)
 {
     if (!Ready()) return;
     Pose->Line=Line ? *Line:PosadkaFace::Cue{};
     Pose->Seconds=FMath::Fmod(Pose->Seconds+DeltaSeconds,2512.f);
     // P35G заканчивается на ±0,62 рад. Сама колонка вращается и дальше.
     Pose->Column=3.2f*.62f*Steer;
+    Pose->Hands=Hands ? *Hands:PosadkaTransfer::Frame(Pose->Column,bPartner);
     UpdatePose(0,FMath::Clamp(Steer,-1.f,1.f),false);
 }
 
@@ -639,7 +641,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const float BrakeLift=BrakeReach>=1.f ? Face.DriverLift:0.f;
     const bool bTurn=bCreate || BrakeLift!=S.LastLift || BrakeReach!=S.LastBrake || bDriverLook || (bPassenger && S.Grip!=S.PreviousGrip) ||
         !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f || bRim!=S.bRim ||
-        (bRim && FMath::Abs(S.Column-S.LastColumn)>.002f);
+        (bRim && (S.Hands!=S.LastHands || FMath::Abs(S.Column-S.LastColumn)>.002f));
     const bool bBlink=bCreate || S.Closed!=Closed;
     if (!bDirected) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
@@ -654,6 +656,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         S.LastSteer=Steer;
         S.bRim=bRim;
         S.LastColumn=S.Column;
+        S.LastHands=S.Hands;
         S.LastBrake=BrakeReach;
         // Игра может остановить тик машины и передать позу через Drive
         // напрямую. Сбрасываем рычаг также при такой склейке.
@@ -714,12 +717,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         }
         else if (bRim)
         {
-            const PosadkaSteeringGrip::Grip Rim(Matrices,S.LastColumn);
-            const PosadkaLever::Reach Pull(Matrices,bPartner,BrakeReach,true,BrakeLift);
+            const PosadkaTransfer::Pose Hold(Matrices,bPartner,S.LastColumn,BrakeReach,BrakeLift,S.LastHands);
             S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
                 {
-                    Pull.Apply(Rim,V,P,&N,&Tangent);
+                    Hold.Apply(V,P,&N,&Tangent);
                 });
         }
         else if (Row)
@@ -801,7 +803,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     }
     // При одной лишь смене мимики не загружаем тело повторно, но
     // восстанавливаем поворот плеча для привязанных к нему вершин шеи.
-    else if (bRim) PosadkaLever::Reach{Matrices,bPartner,BrakeReach,true,BrakeLift};
+    else if (bRim) PosadkaTransfer::Pose{Matrices,bPartner,S.LastColumn,BrakeReach,BrakeLift,S.LastHands};
     // Не меняем общую голову, даже если водитель и актёр в боксе
     // используют один P35H. Артикуляция читает исходную линию губ.
     S.Cheeks.Apply(S.Expression,Face.Smile,Face.Tension,Face.Jaw,Face.Round,Face.Downturn);
