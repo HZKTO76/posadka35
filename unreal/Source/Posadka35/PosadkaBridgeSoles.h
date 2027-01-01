@@ -62,8 +62,9 @@ struct Stage
 
     // Один экземпляр у актёра дубля. Не трогаем общий аватар пилота,
     // прохожих и капитана. При перемотке считаем от исходных весов.
-    const Model& Pose(const Model& Source,const Section* Wear,float Mix)
+    const Model& Pose(const Model& Source,const Section* Wear,const PosadkaSummit::Take* Shot,bool Friend)
     {
+        const float Mix=Shot ? Amount(*Shot):0.f;
         if (Mix<=0.f)
         {
             if (Applied>0.f) *this=Stage{};
@@ -71,13 +72,17 @@ struct Stage
         }
         if (Applied==0.f)
         {
-            // Pose читает только центры глаз и точки контакта. Для падения
-            // нужны ещё лицо и волосы. Не копируем индексы и ключи мимики.
             std::copy_n(Source.Centers,2,Actor.Centers);
-            for (int Layer:{PosadkaRig::Body,PosadkaRig::Face,PosadkaRig::Hair})
-                Actor.Parts[Layer].Rest=Source.Parts[Layer].Rest;
+            Actor.Parts[PosadkaRig::Body].Rest=Source.Parts[PosadkaRig::Body].Rest;
             if (Wear) Costume.Rest=Wear->Rest;
         }
+        // Только в прорыве и у прикрывающего Царёва сетка головы
+        // участвует в расчёте контакта с полом при падении (Rest::Settle).
+        // Для прыжка и стоящих актёров достаточно двух центров глаз.
+        const bool Falls=Shot->AtWave() ? Shot->Pick==1:Shot->Pick==2 && !Friend;
+        if (Falls && Actor.Parts[PosadkaRig::Face].Rest.empty())
+            for (int Layer:{PosadkaRig::Face,PosadkaRig::Hair})
+                Actor.Parts[Layer].Rest=Source.Parts[Layer].Rest;
         if (Applied!=Mix)
         {
             BindSoles(Actor.Parts[PosadkaRig::Body],Source.Parts[PosadkaRig::Body],Mix);

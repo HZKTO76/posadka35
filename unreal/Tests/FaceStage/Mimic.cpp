@@ -267,13 +267,18 @@ void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
         const auto First=Play(Phase::Wave,0.,0.f);
         const auto Join=Play(Phase::Wave,.36,.5f);
         const auto Step=Play(Phase::Wave,2.05,1.f);
+        assert(S.Shoes.Actor.Parts[PosadkaRig::Hair].Rest.empty());
         Play(Phase::Wave,3.02,1.f);
         assert(Play(Phase::Wave,2.05,1.f)==Step && Play(Phase::Wave,.36,.5f)==Join);
         assert(Play(Phase::Wave,0.,0.f)==First);
         V.Pick=1;V.WaveEnding=4;
         Play(Phase::Wave,8.6,1.f);
+        assert(!S.Shoes.Actor.Parts[PosadkaRig::Hair].Rest.empty());
+        Play(Phase::Wave,0.,0.f);
         V.Split=true;V.Pick=2;
         Play(Phase::Apart,1.8,1.f);
+        Play(Phase::Apart,8.7,1.f);
+        assert(S.Shoes.Actor.Parts[PosadkaRig::Hair].Rest.empty()==U);
         V.Split=false;V.DealMade=true;
         Play(Phase::Stairs,2.,0.f);
         assert(S.Shoes.Actor.Parts[PosadkaRig::Body].Rest.empty() && S.Shoes.Costume.Rest.empty());

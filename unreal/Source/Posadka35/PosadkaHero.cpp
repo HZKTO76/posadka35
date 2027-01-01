@@ -567,9 +567,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     S.LastVertical=Vertical;
     const auto& Avatar=*S.Avatar;
     const auto& Sections=Avatar.Parts;
-    const float SoleWeight=Motel && Motel->Number==93 && !bCaptain ?
-        PosadkaBridgeSoles::Amount(Motel->Summit):0.f;
-    const auto& ShotRig=S.Shoes.Pose(Avatar,S.Garment ? &*S.Garment:nullptr,SoleWeight);
+    const auto* Summit=Motel && Motel->Number==93 && !bCaptain ? &Motel->Summit:nullptr;
+    const auto& ShotRig=S.Shoes.Pose(Avatar,S.Garment ? &*S.Garment:nullptr,Summit,bPartner);
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
     if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
     {
