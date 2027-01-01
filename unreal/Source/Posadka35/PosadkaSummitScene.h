@@ -3,6 +3,7 @@
 #include "PosadkaCrossCordon.h"
 #include "PosadkaCrossTower.h"
 #include "PosadkaSummitStage.h"
+#include "PosadkaTwoYearsSet.h"
 #include "PosadkaWaveFoam.h"
 #include "PosadkaSummitDeck.h"
 #include "PosadkaDiscScene.h"
@@ -58,6 +59,8 @@ inline PosadkaStory::Handset::Mesh Skyline()
 }
 inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true)
 {
+    if (I==Yard) return PosadkaTwoYears::Set();
+    if (I==Shutter) return PosadkaTwoYears::Slide();
     if (I>=Splash) return PosadkaWave::Foam(I-Splash);
     if (I>=Weapons) return PosadkaTerms::Props::Pistol();
     if (I==Outside) return DealMade ? PosadkaCross::Tower::Porch():PosadkaCross::Bridge::Deck();

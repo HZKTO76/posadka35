@@ -8,6 +8,7 @@
 #include "PosadkaCrossStage.h"
 #include "PosadkaWaveStage.h"
 #include "PosadkaApartStage.h"
+#include "PosadkaTwoYearsStage.h"
 
 namespace PosadkaSummit
 {
@@ -15,11 +16,12 @@ namespace Craft=PosadkaRotor::Craft;
 using PosadkaFirst::Point;
 using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
-enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Total=Splash+2*int(PosadkaWave::Layers)};
+enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Yard=Splash+2*int(PosadkaWave::Layers),Shutter,Total};
 // У башни и у разошедшихся друзей нет крупных сеток пены.
-inline int Pieces(const Take& V){return V.AtBridge() ? Total:Splash;}
+inline int Pieces(const Take& V){return V.CanMeet() ? Total:V.AtBridge() ? Yard:Splash;}
 inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
 inline constexpr int FlareLight=FinalLight+13;
+inline constexpr int DawnLight=FlareLight+1;
 inline constexpr int HardDisk=Room+int(PosadkaDisc::Drive);
 inline Point Flight(const Take& V)
 {
@@ -40,6 +42,7 @@ inline double Turns(const Take& V)
 }
 inline Mark Where(const Take& V,bool Friend)
 {
+    if (V.AtYears()) return PosadkaTwoYears::Where(V.YearsTime(),Friend);
     if (V.AtApart()) return PosadkaApart::Where(V,Friend);
     if (V.AtWave()) return PosadkaWave::Where(V,Friend);
     if (V.AtStairs()) return PosadkaStairs::Where(V,Friend);
@@ -51,6 +54,7 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
+    if (V.AtYears() || I>=Yard) return V.AtYears() && (I==Yard || I==Shutter);
     if (I>=Splash) return PosadkaWave::Surface(V,I-Splash).Show;
     if (I>=Weapons) return I<Total && PosadkaStairs::ItemVisible(V,I-Weapons);
     if (V.LastScene()) return (I>=Outside && I<Weapons) || I==HardDisk;
@@ -58,6 +62,7 @@ inline bool Visible(const Take& V,int I)
 }
 inline bool Moves(const Take& V,int I)
 {
+    if (I>=Yard) return I==Shutter && V.AtYears();
     if (I>=Splash) return V.AtWave();
     if (V.LastScene()) return I==HardDisk || (V.AtStairs() && I>=Weapons);
     if (!V.Interior()) return I<Craft::Total || I==Door;
@@ -66,6 +71,8 @@ inline bool Moves(const Take& V,int I)
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (I==Shutter) return {{0.,230.*PosadkaTwoYears::Open(V.YearsTime()),0.}};
+    if (I==Yard) return {};
     if (I>=Splash)
     {
         const auto S=PosadkaWave::Surface(V,I-Splash);
@@ -120,7 +127,9 @@ template<class Light> inline constexpr auto Lights()
     constexpr auto Street=PosadkaCross::LampsOutside<Light>();
     static_assert(Roof.size()+Suite.size()==FinalLight);
     static_assert(FinalLight+Street.size()==FlareLight);
-    std::array<Light,FlareLight+1> Both{};
+    constexpr auto Morning=PosadkaTwoYears::Lamps<Light>();
+    std::array<Light,DawnLight+Morning.size()> Both{};
+    for (int I=0;I<int(Morning.size());++I) Both[DawnLight+I]=Morning[I];
     Both[FlareLight]={{},1.f,.48f,.18f,355.f,196.f,false};
     for (int I=0;I<int(Street.size());++I) Both[FinalLight+I]=Street[I];
     for (int I=0;I<int(Roof.size());++I) Both[I]=Roof[I];
@@ -128,7 +137,7 @@ template<class Light> inline constexpr auto Lights()
     return Both;
 }
 inline bool Travels(int I){return I==7 || I==8 || I==10 || I==FlareLight || I==FinalLight+10;}
-inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || I==FinalLight+8 || I==FinalLight+9 || I==FlareLight;}
+inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || I==FinalLight+8 || I==FinalLight+9 || I==FlareLight || I>=DawnLight+5;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
     if (I==FinalLight+10) return PosadkaWave::Light(V,10,P);
@@ -142,6 +151,12 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
+    if (V.AtYears())
+    {
+        if (I<DawnLight) return 0.f;
+        return I<DawnLight+5 ? 1.f:PosadkaTwoYears::Indicator(V.YearsTime());
+    }
+    if (I>=DawnLight) return 0.f;
     if (I==FlareLight && V.AtApart()) return 8.f*PosadkaApart::Flash(V);
     if (I==FlareLight) return V.AtWave() ? 16.f*PosadkaWave::Flash(V):PosadkaStairs::Pulse(V);
     if (V.LastScene()) return I<FinalLight ? 0.f:PosadkaCross::Power(V,I-FinalLight);
@@ -160,6 +175,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.AtYears()) return PosadkaTwoYears::Camera(V.YearsTime());
     if (V.AtApart()) return PosadkaApart::Camera(V);
     if (V.AtWave()) return PosadkaWave::Camera(V);
     if (V.AtStairs()) return PosadkaStairs::Camera(V);
@@ -200,6 +216,7 @@ inline Shot Camera(const Take& V)
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
+    if (V.AtYears()) return PosadkaTwoYears::Face(V.YearsTime(),Friend);
     if (V.AtApart()) return PosadkaApart::Face(V,Friend);
     if (V.AtWave()) return PosadkaWave::Face(V,Friend);
     if (V.AtStairs()) return PosadkaStairs::Face(V,Friend);
@@ -221,6 +238,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (V.AtYears()) return PosadkaTwoYears::Pose(V.YearsTime(),Friend,Gait,Rig,Bones);
     if (V.AtApart()) return PosadkaApart::Pose(V,Friend,Gait,Rig,Bones);
     if (V.AtWave()) return PosadkaWave::Pose(V,Friend,Gait,Rig,Bones);
     if (V.AtStairs()) return PosadkaStairs::Pose(V,Friend,Gait,Rig,Bones);
