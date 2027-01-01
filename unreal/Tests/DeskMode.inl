@@ -103,6 +103,12 @@ void DeskRuns(const fs::path& Root)
                     Key(K::E);Wait(4*Hz/5);Key(K::E);Wait(Hz/3-1);Key(K::E);
                     assert(V.Matched && V.Reply.Matched() && M.PipeSound==3);
                     Resume(P::Choice);assert(V.Reply.Matched());
+                    if (D.CopyHeld)
+                    {
+                        Key(K::Enter);Resume(P::Copy);assert(V.Matched);
+                        if (Trial==1) Wait(9*Hz); else Key(K::Enter);
+                        Resume(P::Choice);assert(V.Matched && V.Reply.Matched());
+                    }
                 }
             }
             else assert(!V.Reply.Active() && !M.PipeSound);
@@ -165,7 +171,7 @@ void DeskRuns(const fs::path& Root)
             M.SaveChapters();assert(Read()==S && S.size()==128);
         }
     }
-    Csv.close();assert(Csv.good() && Runs==216 && Loads>450 && Longest+Bad==160 && Failures==72);
+    Csv.close();assert(Csv.good() && Runs==216 && Loads>450 && Longest+Bad==168 && Failures==72);
     std::cout<<"Desk: "<<Runs<<" runs, "<<Loads<<" restores, "<<Longest<<" longest, "<<Bad
              <<" rejected, "<<Failures<<" failed cameras\n";
 }

@@ -21,14 +21,14 @@ struct Order
     bool Ready() const {return Now==Phase::Review;}
     bool WantsFriend() const {return true;}
     bool operator==(const Order&) const=default;
-    inline static constexpr std::string_view Codes="ABCDEFGHIJKLMNOPQRST";
+    inline static constexpr std::string_view Codes="ABCDEFGHIJKLMNOPQRSTU";
     inline static constexpr Phase Later[]={Phase::Answer,Phase::Paper,Phase::Exit,Phase::Review};
     static Order From(size_t I)
     {
         if (I>=Codes.size()) return {};
         if (!I) return {Phase::Entry};
         if (I<=2) return {Phase::Choice,0,I==2};
-        if (I==3) return {Phase::Copy};
+        if (I==3 || I==20) return {Phase::Copy,0,I==20};
         I-=4;
         return {Later[I/4],I%4==3 ? 1:1+int(I%4),I%4==3};
     }
@@ -95,11 +95,20 @@ struct Take:Order
     static constexpr int WashSeconds=6;
     int WashCycle() const {return Waiting() ? int(std::fmod(T+1.e-6,600.)/WashSeconds):0;}
     Order Progress() const {return {Now,Pick,Matched};}
+    bool CanPlay() const
+    {
+        using S=WallReply::State;
+        return Now==Phase::Choice && CopyHeld && Reply.Now!=S::Example && Reply.Now!=S::First;
+    }
     void Cut(Phase P)
     {
+        // Прослушивание после ответа не заставляет повторять стук.
+        const bool Keep=Matched && ((Now==Phase::Choice && P==Phase::Copy) ||
+            (Now==Phase::Copy && P==Phase::Choice));
         Now=P;T=Hint=0.;SinceStrike=1.;Reply={};SoundCue=0;
         Turn=P==Phase::Exit || P==Phase::Review ? 1.:0.;
-        if (P<=Phase::Copy) {Pick=0;Matched=false;}
+        if (P<=Phase::Copy) {Pick=0;Matched=Keep;}
+        if (Keep && P==Phase::Choice) Reply.Now=WallReply::State::Matched;
     }
     void Begin(const Reading& B,const Order& O)
     {
@@ -131,7 +140,7 @@ struct Take:Order
                 }
                 Hint=1.2;
             }
-            if (Single && Enter && CopyHeld && !Reply.Active()) {Cut(Phase::Copy);return;}
+            if (Single && Enter && CanPlay()) {Cut(Phase::Copy);return;}
             if (Rhythm)
             {
                 SoundCue=Reply.Step(Step,Single && E);
