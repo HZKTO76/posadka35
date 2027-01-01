@@ -18,6 +18,8 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
+#include "PosadkaSteeringGrip.h"
+#include "PosadkaLineup.h"
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"
 #include "PosadkaEncorePose.h"
@@ -78,7 +80,13 @@ template<class T> T* LoadObject(void*,const char*){static T Mat;return &Mat;}
 struct FVector{double X,Y,Z;bool operator==(const FVector&)const=default;};
 FVector operator+(FVector A,FVector B){return {A.X+B.X,A.Y+B.Y,A.Z+B.Z};}
 FVector operator-(FVector A,FVector B){return {A.X-B.X,A.Y-B.Y,A.Z-B.Z};}
+struct APosadkaCar
+{
+    int Variant=0;
+    int VersionIndex() const { return Variant; }
+};
 #include "Ground.inl"
+template<class T> const T* Cast(const FloorProbe* Query) { return Query->Vehicle; }
 struct FVector2D{float X,Y;};
 struct FColor{uint8_t R,G,B,A;};
 struct FProcMeshTangent{FVector V;bool Sign;};
@@ -160,13 +168,13 @@ struct UPosadkaHero
     UProceduralMeshComponent Main,Top,*Skin=&Main,*Head=&Top,*EncoreCape=nullptr;
     UProceduralMeshComponent *CaptainHat=nullptr,*CaptainJacket=nullptr;
     UProceduralMeshComponent* EncoreBand=nullptr;
-    bool bPartner=false,bPassenger=false,bCaptain=false;
+    bool bPartner=false,bPassenger=false,bCaptain=false,bMedic=false;
     bool HasCaptain()const;
     FTransform Transform;
     FloorProbe Probe;
     bool Visible=true;
     const FloorProbe* GetWorld()const{return &Probe;}
-    const void* GetOwner()const{return &Probe;}
+    const FloorProbe* GetOwner()const{return &Probe;}
     bool IsVisible()const{return Visible;}
     const FTransform& GetComponentTransform()const{return Transform;}
     FVector GetComponentLocation()const{return Transform.Location;}
@@ -410,6 +418,9 @@ void EncoreActor(const TSharedPtr<FHeroData>& Data,bool U,int Slot)
 #endif
 
 #include "Driver.inl"
+#ifndef P35_BEFORE_MOMENT
+#include "RimDrive.inl"
+#endif
 #include "SeatExchange.inl"
 void Check(const TSharedPtr<FHeroData>&,bool);
 void Dialogue(const TSharedPtr<FHeroData>&);
@@ -440,6 +451,7 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) AtWheel(Data,U);
     BusStopActor(Data);
 #ifndef P35_BEFORE_MOMENT
+    for (bool U:{false,true}) RimDrive(Data,U);
     for (bool U:{false,true}) for (int Slot=0;Slot<(FHeroData::Wardrobe ? PosadkaWardrobe::Count:1);++Slot)
         EncoreActor(Data,U,Slot);
 #endif
