@@ -18,16 +18,16 @@ struct Places
         bool Valid=false;
         const char* Name() const {return Custom ? Custom:PosadkaStory::PointId(Id);}
     };
-    Point Points[6]={{Stop::Projector,Place::Club},{Stop::Shop,Place::Shop},
+    Point Points[7]={{Stop::Projector,Place::Club},{Stop::Shop,Place::Shop},
         {Stop::Garage,Place::Garage},{Stop::Station,Place::Station},{Stop::Station,Place::Station,"вокзал"},
-        {Stop::Start,Place::Bridge,"мост"}};
-    Place At(double X,double Y,bool AllowBridge=true) const
+        {Stop::Start,Place::Bridge,"мост"},{Stop::Square,Place::Square}};
+    Place At(double X,double Y,bool FreeCity=true) const
     {
         Place Result=Place::Street;
         double Best=0.;
         for (const auto& P:Points)
         {
-            if (!P.Valid || (!AllowBridge && P.Label==Place::Bridge)) continue;
+            if (!P.Valid || (!FreeCity && (P.Label==Place::Bridge || P.Label==Place::Square))) continue;
             const double Dx=P.X-X,Dy=P.Y-Y,D2=Dx*Dx+Dy*Dy;
             const double R=100.*PosadkaStory::Campaign::Radius(P.Id);
             if (D2<=R*R && (Result==Place::Street || D2<Best))

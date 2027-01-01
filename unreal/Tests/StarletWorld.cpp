@@ -22,6 +22,7 @@
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaStory.h"
 #include "PosadkaBackwaterSet.h"
+#include "PosadkaPardonScene.h"
 #include "PosadkaLandingScene.h"
 #include "PosadkaRotorScene.h"
 #include "PosadkaRoccoScene.h"
@@ -65,6 +66,7 @@
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
 #include "BackwaterReview.h"
+#include "PardonReview.h"
 #include "LandingReview.h"
 #include "RotorReview.h"
 #include "RoccoReview.h"
@@ -456,6 +458,7 @@ struct APosadkaMode
     int BusStopStops=0;
     int AdvanceStops=0;
     int BackwaterStops=0;
+    int PardonStops=0;
     int LandingStops=0;
     int RotorStops=0;
     int RoccoStops=0;
@@ -493,6 +496,7 @@ struct APosadkaMode
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
     void StopBackwaterSound(){++BackwaterStops;}
+    void StopPardonSound(){++PardonStops;}
     void StopLandingSound(){++LandingStops;}
     void StopRotorSound(){++RotorStops;}
     void StopRoccoSound(){++RoccoStops;}
@@ -612,7 +616,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=89 && N.Number!=88 && N.Number!=87 && N.Number!=86 && N.Number!=85 && N.Number!=84 && N.Number!=83 && N.Number!=82 && N.Number!=80 && N.Number!=79 && N.Number!=78 && N.Number!=77 && N.Number!=76 && N.Number!=75 && N.Number!=74 && N.Number!=73 && N.Number!=72 && N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=90 && N.Number!=89 && N.Number!=88 && N.Number!=87 && N.Number!=86 && N.Number!=85 && N.Number!=84 && N.Number!=83 && N.Number!=82 && N.Number!=80 && N.Number!=79 && N.Number!=78 && N.Number!=77 && N.Number!=76 && N.Number!=75 && N.Number!=74 && N.Number!=73 && N.Number!=72 && N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -622,6 +626,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),Story::ShowPartner(N));
+    if (N.Number==90) {assert(View.Cut>=940 && View.Cut<=966);return 1ull<<(View.Cut-940);}
     if (N.Number==89) {assert(View.Cut>=910 && View.Cut<=969);return 1ull<<(View.Cut-910);}
     if (N.Number==88) {assert(View.Cut>=880 && View.Cut<=900);return 1ull<<(View.Cut-880);}
     if (N.Number==87) {assert(View.Cut>=851 && View.Cut<=868);return 1ull<<(View.Cut-851);}
@@ -783,6 +788,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
 #include "BackwaterWorld.inl"
+#include "PardonWorld.inl"
 #include "LandingWorld.inl"
 #include "RotorWorld.inl"
 #include "RoccoWorld.inl"
@@ -832,6 +838,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
     if (argc==2 && std::string_view(argv[1])=="--backwater") return BackwaterCases();
+    if (argc==2 && std::string_view(argv[1])=="--pardon") return PardonCases();
     if (argc==2 && std::string_view(argv[1])=="--landing") return LandingCases();
     if (argc==2 && std::string_view(argv[1])=="--rotor") return RotorCases();
     if (argc==2 && std::string_view(argv[1])=="--rocco") return RoccoCases();

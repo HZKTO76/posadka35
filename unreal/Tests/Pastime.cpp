@@ -27,6 +27,12 @@ Places ReadTown()
             assert(Town.At(-104560.,-39030.)==Place::Bridge); // съезд у настила
             assert(Town.At(-106400.,-39900.)==Place::Street); // Рома
         }
+        if (P.Label==Place::Square)
+        {
+            assert(Town.At(P.X,P.Y,false)==Place::Street);
+            assert(Town.At(-23364.9958,-3644.0749)==Place::Square);
+            assert(Town.At(-23364.9958,-3644.0749,false)==Place::Street);
+        }
         const double R=100.*PosadkaStory::Campaign::Radius(P.Id);
         assert(Town.At(P.X+R-1.,P.Y)==P.Label);
         assert(Town.At(P.X+R,P.Y)==P.Label);
@@ -111,7 +117,7 @@ int main()
         }
     }
     // Long run with changing leaders. Exclude both the previous scene and the actor's own last gesture.
-    for (bool Wet:{false,true}) for (int PlaceId=0;PlaceId<=int(Place::Bridge);++PlaceId)
+    for (bool Wet:{false,true}) for (int PlaceId=0;PlaceId<=int(Place::Square);++PlaceId)
     {
         int Counts[6]={};
         Pastime P;
@@ -131,10 +137,10 @@ int main()
         for (int I=0;I<5;++I) assert(Counts[I]>0);
         assert((Counts[5]>0)==Wet);
         if (!Wet && Place(PlaceId)==Place::Bridge) assert(Counts[3]>Counts[0]);
-        else if (!Wet && PlaceId>0) assert(Counts[PlaceId==1 ? 4:PlaceId==2 ? 1:PlaceId==3 ? 0:2]>Counts[3]);
+        else if (!Wet && PlaceId>0 && Place(PlaceId)!=Place::Square) assert(Counts[PlaceId==1 ? 4:PlaceId==2 ? 1:PlaceId==3 ? 0:2]>Counts[3]);
     }
     assert(Lines.count("Царёв, ты спишь? Мы тут всё уронили."));
     assert(Lines.count("Читырку тоже? Ниже уже некуда."));
     assert(Lines.size()==58);
-    std::cerr<<Runs<<" timelines, 24 POI checks, 24000 selections, "<<Lines.size()<<" lines at landmarks OK\n";
+    std::cerr<<Runs<<" timelines, 28 POI checks, 28000 selections, "<<Lines.size()<<" lines at landmarks OK\n";
 }

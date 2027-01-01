@@ -11,7 +11,7 @@ inline double SoloSeconds(int Beat,double Entry)
     return Beat>=4 ? std::max(3.,5.-Entry):3.;
 }
 
-enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat,GarageJack,StationTicket,BridgeCatch };
+enum class Aside { None,StationClock,WetShoes,ClubBass,ShopTreat,GarageJack,StationTicket,BridgeCatch,SquareDog };
 
 struct Moment
 {
@@ -30,7 +30,7 @@ struct Moment
     const char* Words() const {return Reply() ? Answer:Opening;}
 };
 
-enum class Place { Street, Club, Shop, Station, Garage, Bridge };
+enum class Place { Street, Club, Shop, Station, Garage, Bridge, Square };
 
 struct Situation
 {
@@ -230,12 +230,12 @@ inline Moment FollowUp(const Situation& S,int Beat,const Activity& Last)
         if (S.Utug) Say("Руки отмыл. Теперь куртку бы.","Я ж тебе робу на гвозде оставил.");
         else Say("Стёр с куртки. Теперь ладонь чёрная.","Погоди. У меня паста с песком есть.");
     }
-    else if (S.Near==Place::Street && Last.Beat==2 && Beat==0 && S.ByCar && Last.Start.ByCar)
+    else if ((S.Near==Place::Street || S.Near==Place::Square) && Last.Beat==2 && Beat==0 && S.ByCar && Last.Start.ByCar)
     {
         if (S.Utug) Say("Семь минут ключ на тринадцать искал.","А в кармане тогда что звенит?");
         else Say("Полчаса под машиной. Спина колом.","У нас же в багажнике картонка была.");
     }
-    else if (S.Near==Place::Street && Last.Beat==1 && Beat==0 && S.Night && Last.Start.Night)
+    else if ((S.Near==Place::Street || S.Near==Place::Square) && Last.Beat==1 && Beat==0 && S.Night && Last.Start.Night)
     {
         if (S.Utug) Say("Я ж на пять минут вышел. Уже темно.","Мама с балкона ещё не звала?");
         else Say("Мелким я по фонарям домой уходил.","А у нас один мигал. Я ждал, пока сгорит.");
@@ -248,7 +248,7 @@ class Life
     double Apart=0.,Grace=0.;
     int Previous=-1;
     Moment Scene;
-    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false,JackHeard=false,TicketHeard=false,CatchHeard=false;
+    bool StationHeard=false,RainHeard=false,ClubHeard=false,ShopHeard=false,JackHeard=false,TicketHeard=false,CatchHeard=false,SquareHeard=false;
     bool AtClub(const Situation& S) const
     {
         return !ClubHeard && S.FreeCity && S.Near==Place::Club && S.ByCar;
@@ -282,9 +282,17 @@ class Life
             }
             return;
         }
-        // Капли с рукава после «рыбалки». Нужен уже начавшийся жест.
-        if (!CatchHeard && S.FreeCity && S.Near==Place::Bridge && S.ByCar && !S.Rain &&
-            Scene.Beat==3 && Scene.Entry>=.35-1.e-6 && Scene.Entry<=1.95+1.e-6)
+        // Один и тот же жест стряхивает с рукава капли у моста или опилки на площади.
+        const bool Sleeve=S.FreeCity && S.ByCar && !S.Rain && Scene.Beat==3 &&
+            Scene.Entry>=.35-1.e-6 && Scene.Entry<=1.95+1.e-6;
+        if (Sleeve && !SquareHeard && S.Near==Place::Square)
+        {
+            Scene.Opening="На фанере для полки морда пса!";
+            Scene.Answer="Дратути! Уши-то не отпили.";
+            Scene.Detail=Aside::SquareDog;
+            SquareHeard=true;
+        }
+        else if (Sleeve && !CatchHeard && S.Near==Place::Bridge)
         {
             Scene.Opening="Я наш колпак из Кубены выудил!";
             Scene.Answer="Рыба моей мечты! На тринадцать?";
@@ -379,7 +387,8 @@ public:
                 Previous=PickActivity(Context,Previous,Lived->Beat,Draw);
                 Scene=FollowUp(Context,Previous,*Lived);
             }
-            if (Lived->Start.Near==S.Near && (S.Near!=Place::Bridge || !Lived->Start.Rain)) LocalExchange(S);
+            if (Lived->Start.Near==S.Near && (S.Near!=Place::Bridge || !Lived->Start.Rain) &&
+                (S.Near!=Place::Square || (Lived->Start.ByCar && !Lived->Start.Rain))) LocalExchange(S);
             return;
         }
         // Дождь, стоянка и ночь повышают шанс подходящей зарисовки.
