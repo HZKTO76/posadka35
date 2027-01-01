@@ -74,6 +74,8 @@ void SpoolReplyRuns(const fs::path& Root)
                     Wait(Frame-1);
                     assert(Tap.Window());Key(K::E);
                     assert(Tap.Matched() && M.PipeSound==3 && Read()==Previous);
+                    Key(K::Tab,K::One);Key(K::Tab,K::BackSpace);
+                    assert(Tap.Matched() && M.PipeSound==3 && Read()==Previous && M.ChapterRole());
                     if (Trial==5)
                     {
                         Key(K::I);Key(K::I);

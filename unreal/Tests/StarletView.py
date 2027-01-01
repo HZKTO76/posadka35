@@ -37,6 +37,7 @@ def frame(args, t, output, cache=None):
     brace = getattr(args, "brace", None)
     courtesy = getattr(args, "courtesy", None)
     busstop = getattr(args, "busstop", None)
+    landing = getattr(args, "landing", None)
     rotor = getattr(args, "rotor", None)
     rocco = getattr(args, "rocco", None)
     roof = getattr(args, "roof", None)
@@ -93,6 +94,9 @@ def frame(args, t, output, cache=None):
         if busstop:
             return subprocess.check_output([out/'BusStopExport', args.data, args.utug, out,
                                             str(busstop), str(s)], text=True)
+        if landing:
+            return subprocess.check_output([out/'LandingExport', args.data, args.utug, out,
+                                            str(landing), str(s)], text=True)
         if rotor:
             return subprocess.check_output([out/'RotorExport', args.data, args.utug, out,
                                             str(rotor), str(s)], text=True)
@@ -232,7 +236,7 @@ def frame(args, t, output, cache=None):
             return subprocess.check_output([out/'DawnCast', args.data, args.utug, out, str(args.dawn), str(s)], text=True)
         return subprocess.check_output([out/'StarletCast', args.data, args.utug, out, str(s)], text=True)
 
-    if not eight and not brace and not courtesy and not busstop and not rotor and not rocco and not roof and not grace and not price and not wharf and not gift and not reel and not halt and not spool and not lot and not silence and not pier and not backwater and not apron and not cargo and not relay and not midnight and not airlift and not left and not meet and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
+    if not eight and not brace and not courtesy and not busstop and not landing and not rotor and not rocco and not roof and not grace and not price and not wharf and not gift and not reel and not halt and not spool and not lot and not silence and not pier and not backwater and not apron and not cargo and not relay and not midnight and not airlift and not left and not meet and not score and not heir and not cinema and not solo and not tour and not suite and not fund and not advance and not booth and not window and not contract and not openair and not spare and not latch and not wall and not letter and not duet and not proof and not appraisal and not market and not warm and not spot and not getattr(args, "home", None) and not getattr(args, "checkout", False) and not args.delights and not args.dawn and not args.steps and not (out/'satchel.p35').exists():
         get(-1)
     values = list(map(float, get(t).split(',')))
     x, y, z, u, v, w, fov, cut, lobby = values[:9]
@@ -249,6 +253,8 @@ def frame(args, t, output, cache=None):
         names = [f"courtesy{i}" for i in range(int((out/"parts55.txt").read_text()))]
     if busstop:
         names = [f"busstop{i}" for i in range(int((out/"parts54.txt").read_text()))]
+    elif landing:
+        names = [f"landing_{i}" for i in range(int((out/"parts89.txt").read_text()))]
     elif rotor:
         names = [f"rotor_{i}" for i in range(int((out/"parts88.txt").read_text()))]
     elif rocco:
@@ -380,7 +386,7 @@ def frame(args, t, output, cache=None):
     for obj, (show, px, py, pz, yaw, pitch) in zip(objects, transforms):
         obj.location = point((px, py, pz))
         obj.rotation_euler = (0., -math.radians(pitch), -math.radians(yaw))
-        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score or left or rotor or rocco or roof or grace or price or wharf or gift or reel or halt or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift else 1]
+        obj.hide_render = not show or (getattr(args, "bare", False) and obj not in objects[:2 if score or left or landing or rotor or rocco or roof or grace or price or wharf or gift or reel or halt or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift else 1]
                                        and not (meet and obj in objects[-18:]))
 
     def model(name, folder, base, yaw):
@@ -424,7 +430,7 @@ def frame(args, t, output, cache=None):
             cache[i] = bpy.data.lights.new(f'practical-{i}', 'POINT')
             op(cache[i].name, cache[i]).location = point(xyz)
         lamp = cache[i]
-        if duet or suite or tour or solo or cinema or heir or score or meet or left or rotor or rocco or roof or grace or price or wharf or gift or reel or halt or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift:
+        if duet or suite or tour or solo or cinema or heir or score or meet or left or landing or rotor or rocco or roof or grace or price or wharf or gift or reel or halt or spool or lot or silence or pier or backwater or apron or cargo or relay or midnight or airlift:
             scene.objects[lamp.name].location = point(xyz)
         lamp.energy, lamp.color, lamp.shadow_soft_size = flux/9., color, .07
 
@@ -444,6 +450,7 @@ if __name__ == '__main__':
     mode.add_argument('--brace', type=int, choices=range(1, 5))
     mode.add_argument('--courtesy', type=int, choices=range(1, 5))
     mode.add_argument('--busstop', type=int, choices=range(1, 6))
+    mode.add_argument('--landing', type=int, choices=range(1, 36))
     mode.add_argument('--rotor', type=int, choices=range(1, 13))
     mode.add_argument('--rocco', type=int, choices=range(1, 31))
     mode.add_argument('--roof', type=int, choices=range(1, 21))

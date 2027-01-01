@@ -45,12 +45,14 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
-        !RotorOrder.Load(ChapterDisk,Chapters.Book,RoccoOrder,RoofOrder,GraceOrder,PriceOrder,WharfOrder,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
+        !LandingOrder.Load(ChapterDisk,Chapters.Book,RotorOrder,RoccoOrder,RoofOrder,GraceOrder,PriceOrder,WharfOrder,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
         ChapterWarning=TEXT("Не удалось прочитать журнал. Файл сохранён, репетиция без записи.");
     }
     // В режиме глав обычный слот дуэта не читается. До RestoreLead выбираем
     // владельца руля по этапу, включая холодный запуск после передачи на Tab.
+    else if (Chapters.Book.Page==89 && LandingOrder.Active())
+        Story.Lead=LandingOrder.WantsFriend() ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==88 && RotorOrder.Active()) Story.Lead=PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==87 && RoccoOrder.Active()) Story.Lead=PosadkaStory::Hero::Utyug;
     else if (Chapters.Book.Page==86 && RoofOrder.Active())
@@ -119,7 +121,8 @@ void APosadkaMode::SaveChapters()
     const auto PierOffice=PriceOrder.Save(Chapters.Book,WharfOrder.Save(Chapters.Book,CafeSave));
     const auto RoofTop=RoofOrder.Save(Chapters.Book,GraceOrder.Save(Chapters.Book,PierOffice));
     const auto Stadium=RoccoOrder.Save(Chapters.Book,RoofTop);
-    const auto State=RotorOrder.Save(Chapters.Book,Stadium);
+    const auto RiverFlight=RotorOrder.Save(Chapters.Book,Stadium);
+    const auto State=LandingOrder.Save(Chapters.Book,RiverFlight);
     // Нельзя заменять рабочий журнал данными, которые отвергнет ReadChapters.
     if (!ChapterFileSizeValid(int64(State.size())))
     {
@@ -165,8 +168,13 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
-    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83 || Page==84 || (Page>=85 && Page<=88)))
+    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83 || Page==84 || (Page>=85 && Page<=89)))
         Dt=VoiceTail.Step(Motel.T,Dt);
+    if (Motel.Landing.Active() || (Page==89 && !Chapters.Open))
+    {
+        if (TickLanding(Dt)) return true;
+        if (LandingOrder.Active()) return false;
+    }
     if (Motel.Rotor.Active() || (Page==88 && !Chapters.Open))
     {
         if (TickRotor(Dt)) return true;
@@ -576,6 +584,9 @@ bool APosadkaMode::TickChapters(float Dt)
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     if (Safe && Press(EKeys::Tab))
     {
+        if (Chapters.Open && Page>=89 && Page<=91 &&
+            (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
+             Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter))) return true;
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
         if (PipeTail || Chapters.Reply.Active()) {StopSpoolSound();Chapters.Reply={};}
@@ -625,8 +636,8 @@ bool APosadkaMode::TickChapters(float Dt)
     // При спорном вводе часы уже запущенной записи продолжают идти.
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
-    // В пентхаусе и на крыше нельзя отдать ключи и отменить выбор тем же вводом.
-    const bool MixedHall=(HallTape || AtWall || (Before>=85 && Before<=88)) && Chapters.Open && Safe &&
+    // До допроса включительно не принимаем несколько команд за один кадр.
+    const bool MixedHall=(HallTape || (Before>=85 && Before<=91)) && Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
     auto& Reply=Chapters.Reply;
@@ -687,6 +698,7 @@ bool APosadkaMode::TickChapters(float Dt)
     if (Changed)
     {
         if (Before==81 || Chapters.Book.Page==81) {LineOrder={};LineRun={};StopLineSound();}
+        if (Before==89 || Chapters.Book.Page==89) {LandingOrder={};bLandingMissing=false;StopLandingSound();}
         if (Before==88 || Chapters.Book.Page==88) {RotorOrder={};bRotorMissing=false;StopRotorSound();}
         if (Before==87 || Chapters.Book.Page==87) {RoccoOrder={};bRoccoMissing=false;StopRoccoSound();}
         if (Before==86 || Chapters.Book.Page==86) {RoofOrder={};bRoofMissing=false;StopRoofSound();}
