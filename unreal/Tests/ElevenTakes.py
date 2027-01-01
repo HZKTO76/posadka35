@@ -80,6 +80,7 @@ ALIASES = {
     "Batya": ("батя", "batya"), "Gosha": ("гоша", "gosha"),
     "Roma": ("рома", "roma"), "Mayor": ("мэр", "mayor"),
     "Ilya": ("илья", "илья адвокат", "ilya"), "Officer": ("офицер", "officer"),
+    "Vitya": ("капитан витя", "витя", "vitya"),
     "Prosecutor": ("прокурор", "заниженный бит", "prosecutor"),
 }
 SPEAKERS = tuple(ALIASES)

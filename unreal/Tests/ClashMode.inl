@@ -117,7 +117,12 @@ void ClashRuns(const fs::path& Root)
             Key(K::R);assert(V.Active() && G.Now==P::Idle && V.Clock==0. && G.FirstUtug!=Utug && M.BendCues==std::vector<int>{7});
             Key(K::I);++Restart;
         }
-        else while (V.Active()) {assert(V.T<1.9);Key(K::One);}
+        else
+        {
+            while (!M.Motel.Terms.Active()) {assert(V.Active() && V.T<1.9);Key(K::One);}
+            assert(M.Motel.Terms.Now==PosadkaTerms::Scene::Walk);
+            Key(K::I);
+        }
         Exit();assert(M.Chapters.Open);
         Key(Choice==1 ? K::One:K::Two);
         assert(R.Page==93 && B.Record(Choice,false) && Read()==B.Encode());

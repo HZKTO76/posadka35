@@ -40,6 +40,7 @@
 #include "PosadkaRoccoLines.h"
 #include "PosadkaBendSound.h"
 #include "PosadkaClashSound.h"
+#include "PosadkaTermsLines.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -504,6 +505,16 @@ void APosadkaMode::StopRoccoSound()
     if (RoccoEcho.IsValid()) RoccoEcho->Stop();
     RoccoNotice=nullptr;
     RoccoEcho=nullptr;
+}
+
+// Новый дубль после побега использует свободный канал дороги.
+void APosadkaMode::TermsSound()
+{
+    StopBendSound();
+    VoiceTail={};
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Mix=PosadkaTerms::Dialogue::Play(Motel.Terms);
+    if (!Mix.empty()) PlayChapterSignal(this,ClashRoad,Mix,0.,true,true);
 }
 
 // Щелчок скобы не обрывает звук удара в борт.

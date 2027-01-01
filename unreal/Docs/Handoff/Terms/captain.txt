@@ -1,0 +1,2 @@
+hat: 9436 vertices, 11706 triangles, 0 reversed
+jacket: 11720 vertices, 19346 triangles, 0 reversed

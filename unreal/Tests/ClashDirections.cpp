@@ -3,6 +3,9 @@
 #define P35_CLASH_DIRECTIONS
 #include "DawnDirections.cpp"
 #include "DeskReview.h"
+#ifndef UTF8_TO_TCHAR
+#define UTF8_TO_TCHAR(X) (X)
+#endif
 #include "ClashHud.inl"
 
 namespace
@@ -145,6 +148,33 @@ void Direction(int W,int H,int Hz)
             V.Advance(1./Hz,E);
         }
         assert(G.Now==P::Done && G.Caught!=Retry && G.Slipped==Retry);
+        auto& Q=M.Motel.Terms;
+        Q.Begin(V,B);
+        using S=PosadkaTerms::Scene;
+        int Steps=0;
+        while (Q.Now!=S::End)
+        {
+            assert(++Steps<50*Hz);
+            Canvas.Reset();
+            Canvas.ClashDirection(M,0.f,W,H);
+            if (Q.Now==S::Choose)
+            {
+                assert(Canvas.Has("Принять сделку") && Canvas.Has("Застрелить Витю"));
+                assert(Canvas.Has("3    ")!=Q.Asked && Canvas.Has("Выйти"));
+            }
+            else if (Q.Now==S::Confirm)
+            {
+                assert(Canvas.Has(Q.Pending==1 ? "Подтвердить сделку":"Выстрелить в Витю"));
+                assert(Canvas.Has("Передумать"));
+            }
+            else if (Q.Speaker()>=0)
+            {
+                assert(Canvas.Has(Q.Cue().Text));
+                assert(Canvas.Has(Q.Speaker()==2 ? "ВИТЯ":Q.Speaker()==1 ? "УТЮГ":"ЦАРЁВ"));
+            }
+            else assert(Canvas.Messages.empty());
+            Q.Advance(1./Hz,Q.Asked ? 1+int(Retry):3,true);
+        }
         M.Chapters.Open=true;Hidden();NoPin();M.Chapters.Open=false;
     }
     M.Motel={};

@@ -44,6 +44,39 @@ void APosadkaHud::ClashDirection(const APosadkaMode& Mode,float Top,float W,floa
         return;
     }
     const float Width=FMath::Min(W-64.f,730.f),L=.5f*(W-Width);
+    if (Mode.Motel.Terms.Active())
+    {
+        using S=PosadkaTerms::Scene;
+        const auto& Q=Mode.Motel.Terms;
+        if (Q.Now==S::Choose)
+        {
+            const float Y=H-(Q.Asked ? 100.f:132.f);
+            Box(L-14,Y,Width+28,H-Y,Ink);
+            Label(TEXT("1    Принять сделку"),L,Y+17,19,Mint,Width);
+            Label(TEXT("2    Застрелить Витю"),L,Y+47,19,Gold,Width);
+            if (!Q.Asked)
+                Label(Q.Protocol ? TEXT("3    Показать номер дела"):
+                    Q.Roma ? TEXT("3    Проверить, что знает Рома"):
+                    Q.Ticket ? TEXT("3    Спросить про Антона"):TEXT("3    Напомнить про новости"),
+                    L,Y+77,19,Paper,Width);
+            Label(TEXT("R    Повторить разговор      I    Журнал      Backspace    Выйти"),L,H-20,15,Dim,Width);
+        }
+        else if (Q.Now==S::Confirm)
+        {
+            Box(L-14,H-86,Width+28,86,Ink);
+            Label(Q.Pending==1 ? TEXT("Enter    Подтвердить сделку"):TEXT("Enter    Выстрелить в Витю"),
+                L,H-61,21,Gold,Width);
+            Label(TEXT("Backspace    Передумать"),L,H-25,17,Paper,Width);
+        }
+        else if (Q.Speaker()>=0)
+        {
+            Box(L-14,H-78,Width+28,78,Ink);
+            Label(Q.Speaker()==2 ? TEXT("ВИТЯ"):Q.Speaker()==1 ? TEXT("УТЮГ"):TEXT("ЦАРЁВ"),
+                L,H-57,16,Gold,Width);
+            Label(FString(UTF8_TO_TCHAR(Q.Cue().Text)),L,H-25,21,Paper,Width);
+        }
+        return;
+    }
     const bool Gauge=(G.Now==P::Brace && !G.Tried && G.T<G.End()) || G.Now==P::Pull;
     const float Y=H-(Gauge ? 100.f:82.f);
     Box(L-14,Y,Width+28, H-Y,Ink);

@@ -330,6 +330,11 @@ public:
     bool TickMeet(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    void TickTerms(float Dt);
+    void TermsSound();
+    bool StartTermsWorld();
+    bool UpdateTermsWorld();
+    void ReleaseTerms();
     bool TickClash(float Dt);
     bool TickDesk(float Dt);
     bool TickPardon(float Dt);
@@ -705,6 +710,8 @@ public:
     UPROPERTY(Transient) TArray<UStaticMeshComponent*> SpotCars;
     UPROPERTY(Transient) TArray<UProceduralMeshComponent*> StarletParts;
     UPROPERTY(Transient) TArray<UPointLightComponent*> StarletLights;
+    UPROPERTY(Transient) UPosadkaHero* TermsCaptain=nullptr;
+    UPROPERTY(Transient) TArray<UProceduralMeshComponent*> TermsProps;
     UPROPERTY(Transient) UPosadkaHero* StarletPatient=nullptr;
     UPROPERTY(Transient) UPosadkaHero* StarletFriend=nullptr;
     TWeakObjectPtr<AActor> StarletReturn,StarletCar;

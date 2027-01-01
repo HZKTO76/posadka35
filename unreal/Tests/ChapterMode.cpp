@@ -190,6 +190,9 @@ struct APosadkaMode
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
     bool TickClash(float Dt);
+    void TickTerms(float Dt);
+    bool StartTermsWorld(){return UpdateClashWorld();}
+    void TermsSound(){StopBendSound();VoiceTail={};}
     bool TickDesk(float Dt);
     bool TickPardon(float Dt);
     bool TickLanding(float Dt);
@@ -1127,6 +1130,7 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "FinaleInput.inl"
 #include "BendMode.inl"
 #include "ClashMode.inl"
+#include "TermsMode.inl"
 #include "PardonMode.inl"
 #include "LandingMode.inl"
 #include "RotorMode.inl"
@@ -1253,6 +1257,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
     if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--terms") {TermsRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--clash") {ClashRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bend") {BendRuns(argv[1]);BendTrace(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--finale") {FinaleInputRuns(argv[1]);return 0;}
@@ -1354,6 +1359,7 @@ int main(int argc,char** argv)
     FinaleInputRuns(Root);
     BendRuns(Root);
     ClashRuns(Root);
+    TermsRuns(Root);
     PardonRuns(Root);
     LandingRuns(Root);
     RotorRuns(Root);

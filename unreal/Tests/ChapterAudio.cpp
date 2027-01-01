@@ -51,6 +51,8 @@
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
 #include "PosadkaBendSound.h"
+#include "PosadkaClashSound.h"
+#include "PosadkaTermsLines.h"
 #include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
@@ -224,6 +226,7 @@ struct APosadkaMode
         PosadkaGrace::Take Grace;
         PosadkaRoof::Take Roof;
         PosadkaRocco::Take Rocco;
+        PosadkaTerms::Take Terms;
         PosadkaDesk::Take Desk;
         PosadkaPardon::Take Pardon;
         PosadkaLanding::Take Landing;
@@ -279,11 +282,12 @@ struct APosadkaMode
     void RoccoSound();
     void RoccoCue(int);
     void StopRoccoSound();
-    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch;
+    TWeakObjectPtr<UAudioComponent> BendTruck,BendLatch,ClashRoad;
     TWeakObjectPtr<UAudioComponent> DeskNotice;
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
+    void TermsSound();
     void BendSound(int Cue);
     void StopBendSound();
     void DeskSound();
@@ -614,6 +618,13 @@ namespace PosadkaRocco::Dialogue
 std::vector<int16_t> Play(const Take& V)
 {
     return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaTerms::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const Line&,int){return false;});
 }
 }
 namespace PosadkaDesk::Dialogue
@@ -1949,6 +1960,28 @@ int main()
         }
         Test.StopBendSound();Test.StopBendSound();
         assert(!Test.BendTruck.IsValid() && !Test.BendLatch.IsValid() && Device.Starts==First+6);
+    }
+    {
+        APosadkaMode Run;
+        auto& Q=Run.Motel.Terms;
+        using S=PosadkaTerms::Scene;
+        const int First=Device.Starts;
+        Run.BendSound(7);assert(Run.ClashRoad.IsValid());
+        Q.Cut(S::Walk);
+        Run.Mode=NM_DedicatedServer;Run.TermsSound();Run.Mode=0;
+        assert(!Run.ClashRoad.IsValid() && !Run.VoiceTail.End);
+        UGameplayStatics::Paused=true;Run.TermsSound();UGameplayStatics::Paused=false;
+        assert(Device.Starts==First+1);
+        for (int Pick:{0,1,2})
+        {
+            Q.Cut(Pick ? S::Result:S::Walk);Q.Pick=Pick;
+            Run.TermsSound();
+            assert(Run.ClashRoad.IsValid() && Device.Playing && Run.VoiceTail.End==7.);
+            assert(Device.Wave->Queued.size()==7*96000);
+            Q.Cut(S::Offer);Run.TermsSound();
+            assert(!Run.ClashRoad.IsValid() && !Run.VoiceTail.End && !Device.Playing);
+        }
+        assert(Device.Starts==First+4);
     }
     {
         namespace X=PosadkaDesk;
