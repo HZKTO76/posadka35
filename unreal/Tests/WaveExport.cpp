@@ -1,25 +1,26 @@
-// №93. Четыре игровых профиля, выбор и по желанию ответ Утюга в такт.
-// WaveExport PosadkaData UtugData scene <4..7> <0..1440 или -1> <0|1>
+// №93. На мосту 4–7 и при распаде 8–10. Время в отсчётах 120 Гц.
+// WaveExport PosadkaData UtugData scene <4..10> <tick или -1> <ритм 0|1> [башня 0|1]
 #include "StarletCast.h"
 #include "PosadkaSummitScene.h"
 #include "DeskReview.h"
 
 int main(int argc,char** argv)
 {
-    if (argc!=7) return 2;
+    if (argc!=7 && argc!=8) return 2;
     using namespace StarletReview;
     namespace X=PosadkaSummit;
     using P=X::Phase;
     const fs::path Out=argv[3];
     const int End=std::atoi(argv[4]),Tick=std::atoi(argv[5]);
     const bool Beat=std::atoi(argv[6])==1;
-    if (End<4 || End>7 || Tick>1440) return 2;
+    const bool Split=End>=8,Tower=argc==8 && std::atoi(argv[7])==1;
+    if (End<4 || End>10 || Tick>(Split ? 1080:1440) || (Tower && !Split)) return 2;
     std::vector<int> Parts{X::Outside,X::Outside+1,X::Outside+2,X::HardDisk};
-    for (int I=X::Splash;I<X::Total;++I) Parts.push_back(I);
+    if (!Split) for (int I=X::Splash;I<X::Total;++I) Parts.push_back(I);
     if (Tick<0)
     {
         int J=0;
-        for (int I:Parts) Prop(X::Part(I,false),Out/("part"+std::to_string(J++)+".p35"));
+        for (int I:Parts) Prop(X::Part(I,Tower),Out/("part"+std::to_string(J++)+".p35"));
         return 0;
     }
     S::Night N;N.Number=93;N.Now=S::Step::Bed;
@@ -27,23 +28,28 @@ int main(int argc,char** argv)
     auto Book=DeskReview::Book(1);
     Book.Choice[26]=End==5 ? 2:1;
     Book.Choice[59]=End==7 ? 1:2;
+    if (Split) for (int I:{4,12,22,24,45,49,66,76}) Book.Choice[I]=2;
     assert(Book.Record(DeskReview::Choice(1),true));
     Book.Answered=DeskReview::Path(1).Matched;
-    assert(Book.Record(2,false));
+    assert(Book.Record(Tower ? 1:2,false));
     V.Begin(Book);
-    assert(V.AtBridge() && V.Arrive());
+    assert(V.Split==Split && V.DealMade==Tower && V.Arrive());
     const auto Wait=[&](int Count)
     {
         for (int I=0;I<Count;++I)
             V.Advance(1./120.,0,Beat && V.AtWave() && I==198,false);
     };
     Wait(12*120);
-    assert(V.Now==P::Select && V.Decide(End==4 ? 1:2,false,false));
+    if (Split) {assert(V.SwitchBack());V.Pass=false;V.Cut(P::Select);}
+    const int Pick=Split ? End-7:End==4 ? 1:2;
+    assert(V.Now==P::Select && V.Decide(Pick,false,false));
+    assert(Book.Record(Pick,false) && int(Book.Result()->Id)==End);
     Wait(180);
     assert(V.Decide(0,true,false));Wait(720);
-    assert(V.Now==P::Wave && V.WaveEnding==End && V.Cue()==23+End);
+    assert(V.Now==(Split ? P::Apart:P::Wave));
+    assert(V.Cue()==(Split && !Tower ? 26:23)+End);
     Wait(Tick);
-    assert(V.AtWave() && V.Rhythm==(Beat && Tick>198));
+    assert(Split ? V.AtApart() && !V.WantsFriend():V.AtWave() && V.Rhythm==(Beat && Tick>198));
     N.Clock=V.Clock;N.T=V.T;
     const auto Lens=S::Camera(N);
     std::printf("%f %f %f %f %f %f %f %d\n",Lens.Eye.X,Lens.Eye.Y,Lens.Eye.Z,
