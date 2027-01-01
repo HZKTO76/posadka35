@@ -1,0 +1,13 @@
+actor,sample,steer_rad,thumb_gap_mm
+hero,frame,-0.120,126.6776
+hero,frame,-0.230,33.8841
+hero,min,-0.218,32.3800
+hero,frame,0.120,126.6776
+hero,frame,0.230,33.8842
+hero,min,0.218,32.3799
+utug,frame,-0.120,136.8603
+utug,frame,-0.230,32.6144
+utug,min,-0.226,32.4520
+utug,frame,0.120,136.8603
+utug,frame,0.230,32.6145
+utug,min,0.226,32.4523
