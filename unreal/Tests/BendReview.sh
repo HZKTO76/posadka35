@@ -13,6 +13,8 @@ profile=$(mktemp -d "$w/profile.XXXXXXXX")
 cp "$profile"/{bend.csv,bend-live.txt,finale-input.csv} "$w/"
 "${cc[@]}" Tests/BendSound.cpp -o "$w/BendSound"
 "$w/BendSound" > "$w/bend-sound.csv"
+"${cc[@]}" Tests/BendBounds.cpp -o "$w/BendBounds"
+"$w/BendBounds" > "$w/bend-bounds.csv"
 bash Tests/ChapterHud.sh "$w"
 "$w/check" --bend "$w"
 if [[ ${CLIP:-0} == 1 ]]; then

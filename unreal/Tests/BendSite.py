@@ -12,6 +12,7 @@ from CafeRoute import right, unit
 from RiverRoute import clear
 from ShrubSearch import heights
 from StationRoad import triangles
+from StationSash import read
 from WestRoute import around
 
 
@@ -40,9 +41,10 @@ def check(data, dest):
     scene = np.concatenate(blocks)
     lo, hi = scene[:, :, :2].min(1), scene[:, :, :2].max(1)
 
-    def lane(side, box, on_road=True):
+    def lane(side, box, hubs=None):
         xy = axis+side*r
-        probes = [(s, d) for s in (-1.75, 1.75) for d in (-.88, .88)] if on_road else [(0, 0)]
+        on_road = hubs is not None
+        probes = [(s, d) for s in (-1.75, 1.75) for d in (-.88, .88)]+hubs if on_road else [(0, 0)]
         points = np.vstack([xy+s*f+d*r for s, d in probes])
         z = heights(paving if on_road else support, points).reshape(len(probes), -1)
         ok = np.isfinite(z).all(0)
@@ -60,12 +62,23 @@ def check(data, dest):
                 ok[i] = False
         return ok, z
 
-    truck, surface = lane(1.55, (2.95, 1.14, 1.43))
-    car, _ = lane(-1.55, (2.42, 1., .89))
-    near, _ = lane(3.35, (.40, .40, .97), False)
-    far, _ = lane(4.20, (.40, .40, .97), False)
+    # Штатная машина ДПС вместе с зеркалами и колёсами.
+    patrol = next(v for v in world["vehicles"] if v["type"] == "dps")
+    wheels = [(w["model"], w["position"]) for w in patrol["wheels"]]
+    assert len(wheels) == 4
+    for model, offset in [(patrol["body"], [0., 0., 0.])] + wheels:
+        points = np.vstack([np.frombuffer(v, '<f4').reshape(-1, 9)[:, :3]
+                            for _, v, _ in read(data/'meshes'/(model+'.p35'))]) + offset
+        assert np.all(np.abs(points) <= [242., 106., 178.])
+    # Центры ступиц до переоборудования фургона. Маршрут проверен
+    # по пятнам колёс и четырём дополнительным точкам у краёв машины.
+    hubs = [(x, y) for x in (-1.15, 1.15) for y in (-.73, .73)]
+    truck, surface = lane(1.55, (2.95, 1.14, 1.43), hubs)
+    car, _ = lane(-1.55, (2.42, 1.06, .89), [(x*.01, y*.01) for _, (x, y, _) in wheels])
+    near, _ = lane(3.35, (.40, .40, .97))
+    far, _ = lane(4.20, (.40, .40, .97))
     # Контрольная полоса пересекает перепад у края проезжей части.
-    curb, _ = lane(4.65, (.40, .40, .97), False)
+    curb, _ = lane(4.65, (.40, .40, .97))
     both = truck & car
     out = near & far
     def spans(ok):
