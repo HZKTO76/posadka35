@@ -110,6 +110,7 @@ public:
             Pivot=std::fmod(std::min(std::ceil(Pivot),Pivot+5.f*Dt),2.f);
 
         Vec Goal[2];
+        float Planted[2],Inside[2];
         Axes Boot[2];
         float Drop=.044f*S.Landing;
         for(int I:{0,1})
@@ -165,7 +166,8 @@ public:
                 const Vec Delta{Local.X+Roll.X-A.X,0,Local.Z+Roll.Z-A.Z};
                 // Отпустить опору на слишком крутом развороте, не скрещивая ноги.
                 const float Length=std::sqrt(Delta.Size2());
-                const float Strength=W*std::min(1.f,.195f/std::max(.001f,Length));
+                const float ReachLimit=.195f-.091f*Smooth((std::abs(S.Turn)-.45f)/.45f);
+                const float Strength=W*std::min(1.f,ReachLimit/std::max(.001f,Length));
                 A=A+Delta*Strength;
                 // Если разворот вынуждает снять опору раньше, переносим ногу через воздух.
                 Lift+=.044f*Smooth((Length-.115f)/.145f)*W;
@@ -187,6 +189,22 @@ public:
             });
             A.Y+=Lift+P.Height*Ground;
             Goal[I]=A;
+            // При повороте носок смотрит внутрь шага. Учитываем и пятку,
+            // и носок. Приоритет остаётся за ногой, уже нагруженной весом.
+            const float Inward=Boot[I].Z.X*(I ? 1.f:-1.f);
+            Inside[I]=std::max(.172f*Inward,-.060f*Inward);
+            Planted[I]=W;
+        }
+        const float Near=Smooth((.49f-std::abs(Goal[0].Z-Goal[1].Z))/.17f);
+        const float Bend=Smooth(std::abs(S.Turn)*7.f);
+        const float Need=std::max(0.f,.106f+Inside[0]+Inside[1]-Goal[0].X+Goal[1].X);
+        const float Separate=Need*Near*Bend;
+        const float Left=.5f+.44f*(Planted[1]-Planted[0]);
+        Goal[0].X+=Separate*Left;
+        Goal[1].X-=Separate*(1.f-Left);
+        for (int I:{0,1})
+        {
+            const Vec A=Goal[I];
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
             const float Reach=std::sqrt(std::max(0.f,.859f*.859f-D.X*D.X-D.Z*D.Z));
