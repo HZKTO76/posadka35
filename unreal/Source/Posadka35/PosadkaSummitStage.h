@@ -9,7 +9,7 @@
 #include "PosadkaWaveStage.h"
 #include "PosadkaApartStage.h"
 #include "PosadkaTwoYearsStage.h"
-#include "PosadkaBogStage.h"
+#include "PosadkaStayStage.h"
 
 namespace PosadkaSummit
 {
@@ -19,7 +19,7 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
 enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Yard=Splash+2*int(PosadkaWave::Layers),Shutter,Total};
 // У башни и у разошедшихся друзей нет крупных сеток пены.
-inline int Pieces(const Take& V){return V.AtTower() ? Splash+int(PosadkaBog::Count):V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
+inline int Pieces(const Take& V){return V.AtTower() ? Splash+PosadkaStay::Count:V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
 inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
 inline constexpr int FlareLight=FinalLight+13;
 inline constexpr int DawnLight=FlareLight+1;
@@ -43,6 +43,7 @@ inline double Turns(const Take& V)
 }
 inline Mark Where(const Take& V,bool Friend)
 {
+    if (V.AtStay() && Friend) return PosadkaStay::Where(V.StayTime());
     if (V.AtShore()) return PosadkaShore::Where(V.ShoreTime(),Friend);
     if (V.AtYears()) return PosadkaTwoYears::Where(V.YearsTime(),Friend);
     if (V.AtApart()) return PosadkaApart::Where(V,Friend);
@@ -56,6 +57,7 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
+    if (V.AtStay()) return PosadkaStay::Visible(V,I-Splash);
     if (V.AtBog()) return PosadkaBog::Visible(V,I-Splash);
     if (V.AtTower() && I>=Splash) return false;
     if (V.AtShore() && I>=Yard) return I==Yard;
@@ -67,6 +69,7 @@ inline bool Visible(const Take& V,int I)
 }
 inline bool Moves(const Take& V,int I)
 {
+    if (V.AtStay()) return I>=Splash+PosadkaStay::Handset;
     if (V.AtTower() && I>=Splash) return V.AtBog() && I>=Splash+int(PosadkaBog::Driver);
     if (I>=Yard) return I==Shutter && V.AtYears();
     if (I>=Splash) return V.AtWave() || V.AtShore();
@@ -148,7 +151,13 @@ inline bool Travels(int I){return I==7 || I==8 || I==10 || I==FlareLight || I==F
 inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || (I>=FinalLight+8 && I<=FinalLight+12) || I==FlareLight || I>=DawnLight+5;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
-    if (V.AtBog())
+    if (V.AtStay())
+    {
+        if (I==FinalLight+5) return {-7.,72.,144.};
+        if (I==FinalLight+11) return {-28.,29.,108.};
+        if (I==FinalLight+12) return {-236.,-147.+86.*(V.StayTime()-8.),107.};
+    }
+    if (V.AtBog() || V.AtStay())
     {
         if (I==FinalLight+2) return {-12.,0.,189.};
         if (I==FinalLight+10) return {-92.,-216.,169.};
@@ -174,7 +183,13 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
-    if (V.AtBog())
+    if (V.AtStay())
+    {
+        if (I==FinalLight+5) return .0024f;
+        if (I==FinalLight+11) return PosadkaStay::Message(V) ? .00024f:0.f;
+        if (I==FinalLight+12) return .029f*PosadkaStay::Headlights(V.StayTime());
+    }
+    if (V.AtBog() || V.AtStay())
     {
         if (I==FinalLight+2) return .112f;
         if (I==FinalLight+5) return .006f;
@@ -213,6 +228,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.AtStay()) return PosadkaStay::Camera(V);
     if (V.AtBog()) return PosadkaBog::Camera(V);
     if (V.AtShore())
     {
@@ -263,6 +279,7 @@ inline Shot Camera(const Take& V)
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
+    if (V.AtStay() && Friend) return PosadkaStay::Face(V.StayTime(),V.ShareRun);
     if (V.AtShore()) return PosadkaShore::Face(V.ShoreTime(),Friend,V.Knocked,V.Answered);
     if (V.AtYears()) return PosadkaTwoYears::Face(V.YearsTime(),Friend);
     if (V.AtApart()) return PosadkaApart::Face(V,Friend);
@@ -286,6 +303,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
 {
+    if (V.AtStay() && Friend) return PosadkaStay::Pose(V.StayTime(),V.ShareRun,Gait,Rig,Bones);
     if (V.AtShore()) return PosadkaShore::Pose(V.ShoreTime(),Friend,V.Knocked,Gait,Rig,Bones,V.Answered);
     if (V.AtYears()) return PosadkaTwoYears::Pose(V.YearsTime(),Friend,Gait,Rig,Bones);
     if (V.AtApart()) return PosadkaApart::Pose(V,Friend,Gait,Rig,Bones);

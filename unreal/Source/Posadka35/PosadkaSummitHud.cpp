@@ -51,6 +51,26 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
         return;
     }
     const float Width=FMath::Min(W-66.f,748.f),X=(W-Width)*.5f;
+    if (V.AtStay())
+    {
+        if (V.StayTime()<2.6)
+        {
+            Box(X-14,H-105,Width+28,92,Ink);
+            Label(TEXT("МЕСЯЦ СПУСТЯ    /    ХАРОВСК"),X+8,H-91,16,Dim,Width-16);
+            if (V.CanShare())
+            {
+                Label(V.Known ? TEXT("E    Отправить маршрут Роме    /    Пропусти, чтобы уехать молча"):
+                    TEXT("E    Оставить маршрут в боксе    /    Пропусти, чтобы уехать молча"),
+                    X+8,H-62,17,Paper,Width-16);
+                const float Left=float((V.Lock-V.T)/(V.Lock-V.Ring))*(Width-16);
+                if (Left>=1.f) Box(X+8,H-28,Left,3,Warm);
+            }
+            else if (V.ShareRun)
+                Label(V.Known ? TEXT("Утюг    /    Отправлю Роме") : TEXT("Утюг    /    Оставлю адрес в боксе"),
+                    X+8,H-62,17,Signal,Width-16);
+        }
+        return;
+    }
     if (V.AtShore())
     {
         if (V.Now!=P::Shore || V.T<V.Offer()-1.e-6 || V.T>V.Deadline+1.e-6) return;
