@@ -35,6 +35,7 @@
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaLineLines.h"
+#include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
@@ -397,6 +398,33 @@ void APosadkaMode::StopLineSound()
     if (LineTap.IsValid()) LineTap->Stop();
     LineNotice=nullptr;
     LineTap=nullptr;
+}
+
+void APosadkaMode::WharfSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Wharf;
+    const auto Track=PosadkaWharf::Dialogue::Play(V);
+    if (Track.empty()) {StopWharfSound();return;}
+    PlayChapterSignal(this,WharfNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Шорох диска на сукне не прерывает звук открывающейся двери и шагов.
+void APosadkaMode::WharfClick()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,WharfEcho,PosadkaWharf::Foley::Click(),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopWharfSound()
+{
+    VoiceTail={};
+    if (WharfNotice.IsValid()) WharfNotice->Stop();
+    if (WharfEcho.IsValid()) WharfEcho->Stop();
+    WharfNotice=nullptr;
+    WharfEcho=nullptr;
 }
 
 void APosadkaMode::GiftSound()
