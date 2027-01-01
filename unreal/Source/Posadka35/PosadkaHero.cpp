@@ -681,8 +681,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         else if (bPassenger && S.Grip.Close)
         {
             const PosadkaPassenger::Mount Support(S.Grip);
-            S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
-                [&](const auto& V,auto& P){ PosadkaPassenger::Fingers(Support,V,P); });
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    PosadkaPassenger::Fingers(Support,V,P,&N,&Tangent);
+                });
         }
         else if (Row)
         {

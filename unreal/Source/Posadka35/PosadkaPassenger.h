@@ -17,6 +17,7 @@ struct Frame
     float HeadPitch,HeadYaw;
     float Glance=0;
     bool Close=false;
+    float Middle=0.f,Ring=0.f; // Углы дожима пальцев, рад.
     bool operator==(const Frame&) const=default;
 };
 
@@ -42,7 +43,8 @@ inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,
 struct Mount
 {
     Vec Forward,Right,Up,Centre;
-    explicit Mount(const Frame& F)
+    float Middle,Ring;
+    explicit Mount(const Frame& F):Middle(F.Middle),Ring(F.Ring)
     {
         const float C=std::cos(F.Yaw*Rad),S=std::sin(F.Yaw*Rad);
         const float H=std::cos(F.Pitch*Rad),V=std::sin(F.Pitch*Rad);

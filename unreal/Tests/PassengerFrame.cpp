@@ -80,7 +80,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
         Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Layer.Closed),[&](size_t K,Vec P,Vec N,Vec)
         {
             const auto& V=Bind.Rest[K];
-            if (Close && L==Body) PosadkaPassenger::Fingers(Rig,V,P);
+            if (Close && L==Body) PosadkaPassenger::Fingers(Rig,V,P,&N);
             if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {

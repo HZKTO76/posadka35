@@ -506,6 +506,28 @@ void Check(const TSharedPtr<FHeroData>& Data,bool U)
     assert(Passenger.Top.Forward!=Forward && P.P!=P0);
     assert(Passenger.Photograph(U,PosadkaPassenger::ShowPrint(U,0),0));
     assert(PB.P!=B0 && Passenger.Pose->bWasClose);
+    // На том же кадре выключаем только дожим. Расхождение должно
+    // остаться в кисти. Часы поездки отличаются от времени вставки.
+    auto Grip=PosadkaPassenger::ShowPrint(U,.85f);
+    auto& Stream=Passenger.Pose->Dynamic[0];
+    assert(Passenger.Photograph(U,Grip,34.f));
+    const auto Fingers=Passenger.Main.Parts[0].P,Normals=Stream.N,Portrait=P.P;
+    const auto Along=Stream.Tangents;
+    Grip.Middle=Grip.Ring=0;
+    assert(Passenger.Photograph(U,Grip,34.f));
+    assert(P.P==Portrait && PB.P!=B0);
+    int Count=0,Rotated=0;
+    for (size_t K=0;K<Fingers.size();++K)
+    {
+        if (Fingers[K]==Passenger.Main.Parts[0].P[K]) continue;
+        const auto& V=Passenger.Pose->Avatar->Parts[PosadkaRig::Body].Rest[K];
+        assert(V.P.X<-.095f && V.P.Y<.719f);
+        ++Count;
+        if (Normals[K]!=Stream.N[K] && Along[K].V!=Stream.Tangents[K].V) ++Rotated;
+    }
+    assert(Count>150 && Rotated>150);
+    assert(Passenger.Photograph(U,PosadkaPassenger::ShowPrint(U,.85f),34.f));
+    assert(Passenger.Main.Parts[0].P==Fingers && Normals==Stream.N && P.P==Portrait);
     assert(Passenger.Photograph(U,Rest,0));
     assert(P.P==P0 && PB.P==B0 && !Passenger.Pose->bWasClose);
     assert(Same(Raw,Bind.Rest));
