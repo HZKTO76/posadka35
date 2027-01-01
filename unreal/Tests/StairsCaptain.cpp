@@ -1,6 +1,6 @@
 // №93. StairsCaptain <PosadkaData> > stairs-captain.csv.
 // Контакт в рукояти и положение подошв по вершинам модели Вити.
-#include "../Source/Posadka35/PosadkaStairsCaptain.h"
+#include "StairsSight.h"
 #include "../Source/Posadka35/PosadkaCaptain.h"
 #include "../Source/Posadka35/PosadkaTermsProps.h"
 #include <cassert>
@@ -58,7 +58,7 @@ struct Prop
 
 struct Clip
 {
-    Span Arms,Legs,Sole,Speed,Hand,Slide,Lids,Left,Stance;
+    Span Arms,Legs,Sole,Speed,Hand,Slide,Lids,Left,Stance,CameraGap;
     Point Previous[8]{};
     void Inspect(const Take& V,const float* B,float Closed,int Hz,const std::vector<PosadkaRig::Vertex>& Skin)
     {
@@ -123,15 +123,16 @@ struct Clip
 
     void Report(int Pick,int Hz) const
     {
-        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f\n",Pick,Hz,9*Hz+1,
+        std::printf("%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f\n",Pick,Hz,9*Hz+1,
             Speed.Hi,10.*Sole.Lo,10.*Sole.Hi,10.*Hand.Lo,10.*Hand.Hi,10.*Slide.Lo,10.*Slide.Hi,
-            Left.Hi,Lids.Hi);
+            Left.Hi,Lids.Hi,CameraGap.Lo);
         std::fflush(stdout);
         assert(Arms.Within(-.001,.001) && Legs.Within(-.001,.001));
         assert(Sole.Within(-.001,.6) && Stance.Within(0.,.001));
         assert(Lids.Within(0.,1.) && Lids.Hi>.95 && Lids.Lo<.1);
         assert(Speed.Within(0.,450.));
         assert((Left.Hi>115.)==(Pick==1));
+        assert(CameraGap.Lo>20.);
         assert(Hand.Within(0.,.4) && Slide.Within(0.,.4));
     }
 };
@@ -152,7 +153,8 @@ int main(int argc,char** argv)
         const int K=U.Joint[0];
         if (U.P.Y<.13f || K==10 || K==11 || K==12 || K==22 || K==24) Skin.push_back(U);
     }
-    std::puts("pick,hz,poses,peak_cm_s,sole_min_mm,sole_max_mm,grip_min_mm,grip_max_mm,slide_min_mm,slide_max_mm,left_cm,closed");
+    std::puts("pick,hz,poses,peak_cm_s,sole_min_mm,sole_max_mm,grip_min_mm,grip_max_mm,slide_min_mm,slide_max_mm,left_cm,closed,camera_captain_cm");
+    const StairsSight::Actor Captain(Rig);
     for (int Pick:{1,2,3}) for (int Hz:{30,60,120})
     {
         Take V;
@@ -168,6 +170,7 @@ int main(int argc,char** argv)
             const float Closed=O::Pose(V,Gait,Rig,B);
             for (float Value:B) assert(std::isfinite(Value));
             Report.Inspect(V,B,Closed,Hz,Skin);
+            Report.CameraGap.Add(Captain.Gap(B,O::Where(V),PosadkaStairs::Camera(V).Eye));
         }
         const auto End=O::Muzzle(V);
         V.Now=Phase::LastFrame;V.T=0.;

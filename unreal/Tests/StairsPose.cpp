@@ -1,5 +1,5 @@
 // №93. Запуск StairsPose <PosadkaData> <UtugBake>. Прогон с настоящими P35H и P35G.
-#include "PosadkaStairsStage.h"
+#include "StairsSight.h"
 #include "PosadkaTermsProps.h"
 #include "PosadkaDiscScene.h"
 #include <cassert>
@@ -48,7 +48,7 @@ double Distance(Point A,Point B)
 struct Review
 {
     Span Arms,Legs,Speed,Lids[2],Floor,Join,Between,DiskGap,Handle,Slide,Wrist,Drop,Head[2],Shoulder[2],Knee[2],Rank[2];
-    Span EyesX,EyesY,DriveX,DriveY;
+    Span EyesX,EyesY,DriveX,DriveY,CameraGap[2],OldGap;
     // В проекции 2.39:1 следим за тем, что должно оставаться в кадре.
     // Во время падения крупный план друга допускает выход Царёва за край.
     void Frame(const Take& V,bool U,const PosadkaRig::Model& Model,const float* B)
@@ -76,8 +76,9 @@ struct Review
     Point Previous[2][7]{};
     int Tick=0;
     double Inner=0.;
-    void Read(const Take& V,bool U,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,int Hz)
+    void Read(const Take& V,bool U,const PosadkaGait::Library& Gait,const StairsSight::Actor& Actor,int Hz)
     {
+        const auto& Rig=Actor.Rig;
         const double T=V.StairsTime(),Hit=T-(U ? 6.2:4.6);
         const auto M=X::Where(V,U);
         float B[27*12]{};
@@ -85,6 +86,10 @@ struct Review
         const float Closed=X::Pose(V,U,Gait,Rig,B);
         Lids[U].Add(F.Lids(Closed));
         Frame(V,U,Rig,B);
+        const auto Lens=X::Camera(V);
+        CameraGap[U].Add(Actor.Gap(B,M,Lens.Eye));
+        // Контроль прежней позиции. При падении плечо проходило ближе 10 см.
+        if (!U && Lens.Cut==1075) OldGap.Add(Actor.Gap(B,M,{147.,21.,109.}));
         for (float Q:B) assert(std::isfinite(Q));
         if (!Tick)
         {
@@ -193,11 +198,12 @@ int main(int argc,char** argv)
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     Load(Rig[0],fs::path(argv[1])/"runtime/hero.rig");
     Load(Rig[1],fs::path(argv[2])/"runtime/utug.rig");
+    const StairsSight::Actor Hero(Rig[0]),Partner(Rig[1]);
     const auto Disk=PosadkaDisc::Part(PosadkaDisc::Drive);
     Span Base;
     for (const auto& J:Disk.Vertices) Base.Add(J.Position[2]);
     assert(Base.Lo==0.);
-    std::puts("hz,pick,frames,join_cm,peak_cm_s,sole_lo_cm,sole_hi_cm,between_cm,disk_cm,drop_cm,wrist_cm,handle_cm,slide_cm,head0_cm,head1_cm,knee0_cm,knee1_cm,arm0_cm,arm1_cm,eyes_left,eyes_right,eyes_bottom,eyes_top,disk_left,disk_right,disk_bottom,disk_top");
+    std::puts("hz,pick,frames,join_cm,peak_cm_s,sole_lo_cm,sole_hi_cm,between_cm,disk_cm,drop_cm,wrist_cm,handle_cm,slide_cm,head0_cm,head1_cm,knee0_cm,knee1_cm,arm0_cm,arm1_cm,eyes_left,eyes_right,eyes_bottom,eyes_top,disk_left,disk_right,disk_bottom,disk_top,camera_hero_cm,camera_utug_cm,old_cut1075_cm");
     for (int Hz:{30,60,120}) for (int Pick:{1,2,3})
     {
         Take V;
@@ -210,8 +216,8 @@ int main(int argc,char** argv)
         Review R;
         for (;R.Tick<=9*Hz;++R.Tick)
         {
-            R.Read(V,false,Gait,Rig[0],Hz);
-            R.Read(V,true,Gait,Rig[1],Hz);
+            R.Read(V,false,Gait,Hero,Hz);
+            R.Read(V,true,Gait,Partner,Hz);
             const auto D=X::DiskPlace(V);
             assert(D.Z>=0.);
             if (V.StairsTime()>=1.01)
@@ -219,13 +225,15 @@ int main(int argc,char** argv)
             if (R.Tick!=9*Hz) V.Advance(1./Hz,0,false,false);
         }
         assert(V.Now==Phase::LastFrame);
+        assert(R.CameraGap[0].Lo>20. && R.CameraGap[1].Lo>20.);
+        if (Pick==2) assert(R.OldGap.Lo<10.);
         assert(R.EyesX.Within(-.85,.85) && R.EyesY.Within(-.75,.75));
         assert(R.DriveX.Within(-.14,.14) && R.DriveY.Within(-.93,.5));
-        std::printf("%d,%d,%d,%.5f,%.2f,%.4f,%.4f,%.2f,%.3f,%.2f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        std::printf("%d,%d,%d,%.5f,%.2f,%.4f,%.4f,%.2f,%.3f,%.2f,%.4f,%.4f,%.4f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f\n",
             Hz,Pick,R.Tick,R.Join.Hi,R.Speed.Hi,R.Floor.Lo,R.Floor.Hi,R.Between.Lo,R.DiskGap.Lo,R.Drop.Lo,
             Pick==1 ? 0.:R.Wrist.Hi,Pick==1 ? 0.:R.Handle.Lo,Pick==1 ? 0.:R.Slide.Lo,
             R.Head[0].Hi,R.Head[1].Hi,R.Knee[0].Lo,R.Knee[1].Lo,R.Shoulder[0].Hi,R.Shoulder[1].Hi,
-            R.EyesX.Lo,R.EyesX.Hi,R.EyesY.Lo,R.EyesY.Hi,R.DriveX.Lo,R.DriveX.Hi,R.DriveY.Lo,R.DriveY.Hi);
+            R.EyesX.Lo,R.EyesX.Hi,R.EyesY.Lo,R.EyesY.Hi,R.DriveX.Lo,R.DriveX.Hi,R.DriveY.Lo,R.DriveY.Hi,R.CameraGap[0].Lo,R.CameraGap[1].Lo,Pick==2 ? R.OldGap.Lo:0.);
         std::fflush(stdout);
         assert(R.Arms.Within(-.00001,.00001) && R.Legs.Within(-.00001,.00001));
         assert(R.Join.Within(0.,.0001) && R.Speed.Within(0.,360.));
