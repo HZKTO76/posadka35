@@ -17,7 +17,7 @@ BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
 VOICES = BASE / "Content/PosadkaStory/Voices"
 FIRST = ("47", "Keys", "46", "45", "44", "43", "42", "41")
-PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92")
+PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "93")
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
@@ -70,6 +70,7 @@ def schedule():
     sections["90"] = sheet(SHEETS.parent / "Pardon/lines90.json")
     sections["91"] = sheet(SHEETS.parent / "Desk/lines91.json")
     sections["92"] = sheet(SHEETS.parent / "Terms/lines92.json")
+    sections["93"] = sheet(SHEETS.parent / "Summit/lines93.json")
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")
