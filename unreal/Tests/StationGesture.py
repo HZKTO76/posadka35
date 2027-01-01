@@ -18,6 +18,7 @@ SHOTS = (
     (34, (117., 136., 104.), (-19., 36., 101.), 74., 'Подъём телефона'),
     (264, (87., -82., 99.), (-18., 35., 100.), 69., 'Взгляд на водителя'),
 )
+WRIST = (90, (91., -80., 155.), (-18., 30., 102.), 66., 'Наведение')
 WIDTH, HEIGHT = 590, 450
 
 
@@ -43,8 +44,10 @@ def draw(args, exe, side, tick, eye, target, lens, _, folder=None):
     data = args.utug if args.actor == 'utug' else args.data
     with TemporaryDirectory(dir=args.out) as temp:
         stream = Path(temp)/'pose.bin'
-        raw = subprocess.check_output([exe.resolve(), args.data, args.utug, stream,
-                                       args.actor, str(tick)])
+        cmd = [exe.resolve(), args.data, args.utug, stream, args.actor, str(tick)]
+        if args.wrist:
+            cmd.append('station')
+        raw = subprocess.check_output(cmd)
         x, y, z, pitch, yaw, roll = map(float, raw.split())
         if not all(map(isfinite, (x, y, z, pitch, yaw, roll))):
             raise ValueError('Nonfinite phone pose')
@@ -69,9 +72,9 @@ def draw(args, exe, side, tick, eye, target, lens, _, folder=None):
     return frame
 
 
-def comparison(args):
+def comparison(args, shots):
     cmd = ['convert', '-background', '#101c28', '-font', 'DejaVu-Sans-Bold', '-pointsize', '22']
-    for tick, *_, title in SHOTS:
+    for tick, *_, title in shots:
         files = [f'{args.actor}-{tick}-{key}.png' for key in ('before', 'after')]
         clock = f'{tick/120:.2f}'.replace('.', ',')
         cmd.extend(['(', *files, '+append', '+repage', '-gravity', 'north', '-splice', '0x50',
@@ -88,8 +91,9 @@ def comparison(args):
 
 
 def video(args):
-    # Площадь, такты 204..348 на частоте 120 Гц. Каждая пара идёт в tile
-    # последовательно, так что для кодирования не нужен каталог из 50 кадров.
+    # Обе пробы на 120 Гц с выводом каждого шестого кадра.
+    shot = WRIST if args.wrist else SHOTS[1]
+    ticks = range(0, 265, 6) if args.wrist else range(204, 349, 6)
     filters = (
         'tile=2x1:padding=4:color=0x101c28,pad=iw:ih+34:0:34:0x101c28,'
         "drawtext=font='DejaVu Sans':fontsize=18:fontcolor=white:x=14:y=9:text='До',"
@@ -105,9 +109,9 @@ def video(args):
                '-an', '-r', '20', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '2',
                '-crf', '23', '-preset', 'slow', '-movflags', '+faststart', folder/'preview.mp4']
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-            for tick in range(204, 349, 6):
+            for tick in ticks:
                 for exe, side in ((args.before, 'before'), (args.exe, 'after')):
-                    frame = draw(args, exe, side, tick, *SHOTS[1][1:], folder=folder)
+                    frame = draw(args, exe, side, tick, *shot[1:], folder=folder)
                     proc.stdin.write(frame.read_bytes())
                     frame.unlink()
         if proc.returncode:
@@ -122,7 +126,8 @@ if __name__ == '__main__':
     cli.add_argument('--before', type=Path)
     cli.add_argument('--actor', choices=('utug', 'hero'), default='utug')
     cli.add_argument('--samples', type=int)
-    cli.add_argument('--video', action='store_true', help='Только MP4 поворота на площади, ffmpeg')
+    cli.add_argument('--wrist', action='store_true', help='Ракурс со стороны левого локтя у вокзала')
+    cli.add_argument('--video', action='store_true', help='Только MP4 выбранного жеста, ffmpeg')
     options = cli.parse_args()
     options.out = options.out.resolve()
     options.out.mkdir(parents=True, exist_ok=True)
@@ -132,9 +137,10 @@ if __name__ == '__main__':
             cli.error('--video requires --before')
         video(options)
         raise SystemExit
-    for shot in SHOTS:
+    shots = (WRIST,) if options.wrist else SHOTS
+    for shot in shots:
         if options.before:
             draw(options, options.before, 'before', *shot)
         draw(options, options.exe, 'after', *shot)
     if options.before:
-        comparison(options)
+        comparison(options, shots)

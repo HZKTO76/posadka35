@@ -501,6 +501,32 @@ void Check(const TSharedPtr<FHeroData>& Data,bool U)
     assert(P.P==P0 && PB.P==B0 && Passenger.Top.Parts[3].P==T0);
 
     assert(Passenger.Main.Parts[0].Updates==0);
+    const auto Raising=PosadkaPassenger::At(U,1.f,-12.f,-3.f,.75f);
+    const auto Watch=PosadkaFace::FramingPhoto(Raising,{});
+    auto Relax=Watch;
+    Relax.Downturn=0;
+    assert(Passenger.Photograph(U,Raising,.75f,&Relax));
+    const auto Before=Passenger.Pose->Expression.Rest;
+    const auto Still=Passenger.Main.Parts[0].P;
+    assert(Passenger.Photograph(U,Raising,.75f,&Watch));
+    assert(Passenger.Main.Parts[0].P==Still);
+    float Drop=0;
+    for (size_t K=0;K<Before.size();++K)
+    {
+        const auto& V=Before[K].P;
+        const auto& After=Passenger.Pose->Expression.Rest[K].P;
+        assert(After.X==V.X && After.Z==V.Z);
+        // Асимметрия в центре дуги lip_seal меняет знак на первых
+        // 4,24 мм слева. Там допускаем подъём в пределах 1 мкм.
+        if (After.Y>V.Y)
+            assert(U && V.X<0 && V.X>-.0043f && After.Y-V.Y<=1.e-6f);
+        Drop=std::max(Drop,1000.f*(V.Y-After.Y));
+    }
+    assert(U ? Drop>1.f && Drop<4.5f:Drop==0);
+    std::printf("aim utug=%d corner_max_mm=%.4f\n",int(U),Drop);
+    assert(Passenger.Photograph(U,Rest,0));
+    assert(Same(Passenger.Pose->Expression.Rest,Neutral.Rest));
+    assert(P.P==P0 && PB.P==B0);
     const auto Forward=Passenger.Top.Forward;
     assert(Passenger.Photograph(U,PosadkaPassenger::At(U,0,0,0,0,1),0));
     assert(Passenger.Top.Forward!=Forward && P.P!=P0);

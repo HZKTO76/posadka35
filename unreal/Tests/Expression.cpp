@@ -1,6 +1,7 @@
 // Runtime dialogue and facial timing, without UE or pre-recorded voices.
 #include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaWalkTalk.h"
+#include "StationGesture.h"
 #include <cassert>
 #include <cstdio>
 #include <string_view>
@@ -47,10 +48,35 @@ void passing(Campaign C,int Hz)
     for (auto A:{C.Lead,C.Partner()}) assert(PosadkaFace::Passing(C,A,Dialog)==Cue{});
 }
 
+void WatchNumber(bool Utug,int Hz,bool Miss)
+{
+    StationReview::Run R(Utug,false);
+    PosadkaFace::Cue Previous{};
+    for (int Tick=0;Tick<=3*Hz;++Tick)
+    {
+        R.Step(Tick,Hz,-12.f,-3.f,Miss);
+        const auto& C=R.Story;
+        const auto Line=PosadkaFace::Story(C,C.Partner(),{},C.Time,false);
+        const auto F=PosadkaFace::FramingPhoto(R.Pose,Line);
+        assert(F.Smile==0 && F.Jaw==0 && F.Round==0);
+        assert(std::abs(Previous.Downturn-F.Downturn)*Hz<3.f);
+        assert(std::abs(Previous.Brow-F.Brow)*Hz<2.f);
+        if (R.Take.Ready())
+        {
+            assert(F.Tension>=.35f && F.Brow<=-.42f);
+            assert(F.Downturn==(Utug ? .82f:0.f));
+        }
+        if (Tick==Hz && !Miss) assert(F==Previous);
+        Previous=F;
+    }
+    assert(Previous==PosadkaFace::Cue{});
+}
+
 void session(int Hz,Hero Lead)
 {
     Campaign C;
     C.Lead=Lead;
+    for (bool Miss:{false,true}) WatchNumber(C.Partner()==Hero::Utyug,Hz,Miss);
     passing<WalkTalk>(C,Hz);
     passing<HandoffTalk>(C,Hz);
     C.Mode=Phase::Brake;

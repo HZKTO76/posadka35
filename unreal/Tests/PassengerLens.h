@@ -3,8 +3,7 @@
 // Кузова на плоской дороге. Здесь нет рендера, салона и трасс UE.
 #pragma once
 #include "../Source/Posadka35/PosadkaHandset.h"
-#include "../Source/Posadka35/PosadkaPassenger.h"
-#include "../Source/Posadka35/PosadkaPhoneTake.h"
+#include "../Source/Posadka35/PosadkaStationPose.h"
 #include "../Source/Posadka35/PosadkaTraffic.h"
 #include <cassert>
 #include <cstdio>
@@ -48,8 +47,10 @@ struct PassengerLens
         if (C.Brake.Open()) assert(Take.Ready());
         if (!Take.Ready()) { Eye={Lens::EyeX,Lens::EyeY,Lens::EyeZ}; return; }
         using namespace PosadkaStory::Handset;
-        const auto F=PosadkaPassenger::At(Take.Actor==PosadkaStory::Hero::Utyug,Take.Raise(),
-                                         Take.Yaw,Take.Pitch,Take.Seconds);
+        const auto F=PosadkaPassenger::Compose(C,Take);
+        const auto Aim=PosadkaPassenger::At(Take.Actor==PosadkaStory::Hero::Utyug,Take.Raise(),
+                                           Take.Yaw,Take.Pitch,Take.Seconds,Take.Turn);
+        assert(F==Aim && F.Lift==1.f);
         // FRotator(Pitch,Yaw,0) переводит центр стекла в систему кузова.
         assert(F.Roll==0.);
         const double Yaw=F.Yaw*PosadkaPassenger::Rad,Pitch=F.Pitch*PosadkaPassenger::Rad;

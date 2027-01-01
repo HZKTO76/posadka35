@@ -39,7 +39,11 @@ try
                 if (Case==0 && Step<221) continue;
                 if (Case && Step>60 && Step<166) continue;
                 std::printf("%d,%d,",Case,Step);
-                try {Measure(Rig,Gait,Panels,Device,U,Run.Pose,Run.Take.Seconds,Run.Pose.Hold(),true);}
+                try
+                {
+                    const float Wrist=Measure(Rig,Gait,Panels,Device,U,Run.Pose,Run.Take.Seconds,Run.Pose.Hold(),true);
+                    if (Case) Check(Wrist<62.f,"wrist angle while aiming");
+                }
                 catch (const std::runtime_error& E)
                 {
                     std::fprintf(stderr,"actor %d slot %d case %d tick %d hold %.6f: %s\n",

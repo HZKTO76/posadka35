@@ -42,7 +42,8 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     if (!Frame) Story.Lead=Story.Partner();
     Story.StationDriver=Story.Lead;
     const auto Actor=Frame ? Story.Partner():Story.Lead;
-    const auto Cue=DriverLine ? *DriverLine:PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
+    auto Cue=DriverLine ? *DriverLine:PosadkaFace::Story(Story,Actor,PosadkaStory::CurrentLine(Story),Story.Time,false);
+    if (Frame) Cue=PosadkaFace::FramingPhoto(*Frame,Cue);
     const bool Close=Frame && Frame->Close;
     if (Close)
     {
@@ -54,7 +55,7 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     Section Expression=Avatar.Parts[Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Expression,Utug);
-    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round);
+    Cheeks.Apply(Expression,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round,Cue.Downturn);
     auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,true);
     if (Frame) PosadkaPassenger::Focus(*Frame,Layer);
     if (!Close) PosadkaFace::SeatEyes(Layer,Cue,Utug,Time);
@@ -150,7 +151,8 @@ try
                 (I==1 && std::abs(Take.Raise()-.55f)>.001f))
                 throw std::runtime_error("Phone timing changed");
             // The square shot starts after the 1 s station sample.
-            C.Time=I==3 ? Times[I]-Times[I-1]:Times[I];
+            C.Time=I==3 ? Times[I]-Times[I-1]:0.;
+            if (C.Mode==Phase::Brake) C.Brake.Time=Times[I];
             const auto F=PosadkaPassenger::Compose(C,Take);
             if (I==3 && !(F.Glance>0.f && F.Glance<1.f && F.Offer>0.f))
                 throw std::runtime_error("Missing transition to driver");
