@@ -76,13 +76,13 @@ using PosadkaRig::Vec;
 void RigChecks(const StarletReview::Cast& R)
 {
     using PosadkaReunion::Gesture::Get;
-    std::puts("hz,injury,mechanic,boat,frames,cast_frames,contact_frames,ring_throw_gap_cm,ring_grip_gap_cm,help_gap_cm,phone_gap_cm,tow_gap_cm,portrait_limit,throw_limit");
+    std::puts("hz,injury,mechanic,boat,frames,cast_frames,contact_frames,ring_throw_gap_cm,ring_grip_gap_cm,help_gap_cm,phone_gap_cm,tow_gap_cm,portrait_limit,throw_limit,wrist_degrees");
     for (int Hz:{30,60,120}) for (bool Hurt:{false,true}) for (bool Helper:{false,true})
     {
         X::Take V;
         V.Hurt=Hurt; V.Mechanic=Helper; V.Rope=true; V.UnderDeck=!Helper; V.LastCall=Helper;
         V.Cut(X::Phase::Entry);
-        double Cast=0.,Grip=0.,Help=0.,Phone=0.,Tow=0.,Framing=0.,Throw=0.;
+        double Cast=0.,Grip=0.,Help=0.,Phone=0.,Tow=0.,Framing=0.,Throw=0.,Angle=0.;
         int Flights=0,Holds=0,Count=0;
         while (!V.Ready())
         {
@@ -124,6 +124,12 @@ void RigChecks(const StarletReview::Cast& R)
                     const auto Shoulder=Get(B.data(),2).Point({Side,1.383f,-.005f});
                     const auto Elbow=Get(B.data(),6+4*J).Point({Side,1.093f,-.005f});
                     const auto Wrist=Get(B.data(),7+4*J).Point({Side,.838f,-.005f});
+                    if (K==656 && X::LocalTime(V)>.81f && J==int(!Friend))
+                    {
+                        const auto Hand=Get(B.data(),7+4*J).Point({Side,.723f,-.005f});
+                        const float Cos=(Hand+Wrist*(-1.f)).Unit().Dot((Wrist+Elbow*(-1.f)).Unit());
+                        Angle=std::max(Angle,std::acos(std::clamp(double(Cos),-1.,1.))*180./Pi);
+                    }
                     assert(std::abs((Elbow+Shoulder*(-1)).Size2()-.29f*.29f)<.0001f);
                     assert(std::abs((Wrist+Elbow*(-1)).Size2()-.255f*.255f)<.0001f);
                 }
@@ -147,6 +153,9 @@ void RigChecks(const StarletReview::Cast& R)
                     const double Dx=Q.X-P.X,Dy=Q.Y-P.Y,Dz=Q.Z-P.Z;
                     if (Lifting)
                     {
+                        // Ладони до первой фаланги. Кончики не должны
+                        // скрывать отсутствие реального обхвата.
+                        if (U.P.Y<.69f || U.P.Y>.818f) continue;
                         if (Dx*Dx+Dy*Dy+Dz*Dz>100.) continue;
                         if (!Friend) Fingers.push_back(Q);
                         else for (auto Tip:Fingers)
@@ -181,12 +190,13 @@ void RigChecks(const StarletReview::Cast& R)
             V.Advance(1./Hz,V.Now==X::Phase::Boat ? (Helper ? 2:1):0,
                       V.Now==X::Phase::Cast && V.Ring.InReach(Helper));
         }
-        std::printf("%d,%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
-            Hz,int(Hurt),int(Helper),V.Pick,Count,Flights,Holds,Cast,Grip,Help,Phone,Tow,Framing,Throw);
+        std::printf("%d,%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f\n",
+            Hz,int(Hurt),int(Helper),V.Pick,Count,Flights,Holds,Cast,Grip,Help,Phone,Tow,Framing,Throw,Angle);
         std::fflush(stdout);
         assert(!Hurt || (Flights>Hz*.7 && Holds>Hz));
         assert(Cast<.05 && Grip<.05 && Phone<.05 && Tow<.05 && Help<.4);
         assert(Framing<.82 && Throw<.90);
+        assert(Angle<56.);
     }
 }
 }

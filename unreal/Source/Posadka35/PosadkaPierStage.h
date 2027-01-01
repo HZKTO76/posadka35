@@ -39,7 +39,7 @@ inline Shot Camera(const Take& V)
     case Phase::Pull:
         if (!I) return {{B.X+77.-35.*A,B.Y+102.,123.},{T.X+17.,T.Y-26.,111.},58.,654};
         if (I==1) return {{X-285.+110.*A,575.,266.},{B.X*.58+X*.42,63.,46.},58.,655};
-        return {{X+146.-26.*A,141.,97.+52.*A},{X-29.,19.,69.+31.*A},55.,656};
+        return {{X+146.-26.*A,141.,97.+52.*A},{X-29.,19.,61.+25.*A},62.,656};
     case Phase::After:
         if (I==0 && V.Mechanic && V.T<.96) return {{B.X+2.-4.*A,B.Y+19.,98.},{B.X-49.,B.Y-5.,93.},43.,657};
         if (I==1) return {{T.X+87.,T.Y+51.-6.*A,122.},{T.X+11.,T.Y,T.Z+120.},56.,659};
@@ -131,6 +131,45 @@ inline void Support(float* Bones,PosadkaRig::Vec Goal)
     }
 }
 
+// Захват у борта. Кисти ложатся навстречу вдоль оси тяги.
+// Ориентируем кости в локальных осях каждого героя, сохраняя длину рук.
+inline void Catch(const Take& V,bool Friend,float* Bones,float K)
+{
+    using namespace PosadkaReunion::Gesture;
+    const auto H=HandOff(V);
+    const auto A=Where(V,Friend);
+    const auto Centre=PosadkaFirst::Local(A,{float(H.X),float(H.Y),float(H.Z)});
+    const auto Direction=[&](float X,float Y,float Z)
+    {
+        return (PosadkaFirst::Local(A,{float(H.X)+100.f*X,float(H.Y)+100.f*Y,float(H.Z)+100.f*Z})+Centre*(-1.f)).Unit();
+    };
+    const float S=Friend ? 1.f:-1.f;
+    const int I=Friend ? 5:9;
+    const auto Axis=Direction(.51f,-1.f,-1.43f+.91f*float(Heave(V)));
+    const auto Outside=Direction(1.f,.51f,0.f);
+    const auto Target=Centre+Axis*(.059f*S)+Outside*(.028f*S);
+    const auto Palm=Axes::Aim(Axis*(-S)+Outside*(-.14f*S),Outside);
+    const Vec Shoulder{S*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
+    const auto Chest=Get(Bones,2);
+    const auto D=Target+Chest.Point(Shoulder)*(-1.f);
+    const float L=std::clamp(std::sqrt(D.Size2()),.0351f,.5449f);
+    const auto Aim=D.Unit(),Pole=Outside*S+Vec{0.f,-.66f,0.f}+(Friend ? Direction(.0f,-.9f,-.1f):Vec{});
+    const auto Bend=(Pole+Aim*(-Pole.Dot(Aim))).Unit();
+    const float Along=(L*L+.29f*.29f-.255f*.255f)/(2.f*L);
+    const auto Arm=Aim*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
+    const auto Fore=Aim*L+Arm*(-1.f),Hinge=Cross(Fore,Arm).Unit();
+    const auto Put=[&](int J,Vec P,const PosadkaRig::Transform& Parent,Axes Goal){
+        return Goal.BlendFrom(Axes::Read(Get(Bones,J)),K).Put(Bones,J,P,Parent.Point(P));
+    };
+    const auto Upper=Put(I,Shoulder,Chest,Axes::Aim(Arm,Hinge));
+    const auto Lower=Put(I+1,Elbow,Upper,Axes::Aim(Fore,Hinge*.35f+Palm.X*.65f));
+    const auto Hand=Put(I+2,Wrist,Lower,Palm);
+    const auto BendAt=[&](float Dg){return Axes::Aim(Palm.Y*(-1.f)+Palm.X*(-Dg*S),Palm.X);};
+    const auto Mid=Put(I+3,{S*.1783f,.723f,-.0027f},Hand,BendAt(.24f));
+    Put(Friend ? 21:22,{S*.1673f,.6914f,-.0081f},Mid,BendAt(.56f));
+    Put(Friend ? 23:24,{S*.1463f,.7826f,.0413f},Hand,Palm);
+}
+
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
 {
@@ -171,14 +210,13 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     }
     else if (Helping(V))
     {
-        const auto P0=RescuePad(V,Friend);
+
         const float K=Ramp(T,.04f,.78f);
         // Царёв принимает здоровое левое предплечье друга. Второй рукой
         // опирается о кромку лодки, не тянет за правое плечо.
-        if (Friend) Touch(true,P0,K);
-        else
+        Catch(V,Friend,Bones,K);
+        if (!Friend)
         {
-            Touch(false,P0,K);
             const auto B=Hull(V);
             Touch(true,{B.X-9.,B.Y-61.,B.Z+48.},1.f);
         }

@@ -34,17 +34,12 @@ inline Site Hull(const Take& V)
 inline Site Swimmer(const Take& V)
 {
     const double A=Heave(V),B=V.Now==Phase::Pull ? PosadkaFace::Ramp(float(V.T),3.31f,5.89f):0.;
-    return {Span(V),-65.+50.*B+10.*A,-129.+6.*B+58.*A+Wave(V)};
+    return {Span(V),-65.+50.*B+10.*A,-129.+6.*B+40.*A+Wave(V)};
 }
 inline Site HandOff(const Take& V)
 {
     const double K=Heave(V);
-    return {Span(V)-25.-3.*K,20.+6.*K,59.+29.*K+Wave(V)};
-}
-inline Site RescuePad(const Take& V,bool Friend)
-{
-    const auto H=HandOff(V);
-    return Friend ? Site{H.X-1.8,H.Y+2.7,H.Z-.5}:Site{H.X+2.,H.Y-3.,H.Z+3.};
+    return {Span(V)-18.-3.*K,37.+4.*K,58.+20.*K+Wave(V)};
 }
 inline Site RingCentre(const Take& V)
 {
