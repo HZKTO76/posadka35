@@ -54,10 +54,11 @@ int main()
         double Entry[2]{};
         for (int Step=0;Step<=Hz*12;++Step)
         {
-            if (End==7 && Step==Hz*12)
+            if (End>=6 && Step==Hz*12)
             {
-                assert(V.Now==P::Years && !V.AtWave());
-                for (int I=X::Splash;I<X::Yard;++I) assert(!X::Visible(V,I));
+                assert(V.Now==(End==7 ? P::Years:P::Shore) && !V.AtWave());
+                for (int I=X::Splash;I<X::Yard;++I)
+                    assert(X::Visible(V,I)==(End==6 && (I-X::Splash)%W::Layers==W::Trail));
                 break;
             }
             const double T=V.WaveTime();
