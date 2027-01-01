@@ -1,0 +1,2 @@
+cue,ms,frames,latch_peak,keys_peak,lift_rms_l,lift_rms_r,tyres_peak,stop_peak,first_peak,second_peak,tail_rms_l,tail_rms_r,peak_pcm,spare_pcm,max_step,stereo_frames
+52,6000,288000,7261,8770,999.83,968.07,8209,6713,5680,5637,124.49,103.46,8770,23997,4996,285958

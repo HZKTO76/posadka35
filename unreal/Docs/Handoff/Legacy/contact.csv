@@ -1,0 +1,5 @@
+wheel,pad_x,pad_y,pad_gap_min_cm,pad_gap_final_cm,tyre_floor_cm,tyre_arch_min_cm
+torp_wheel_fl,573,-136,0.000000,0.640000,-0.000000,7.47961
+torp_wheel_fr,707,-136,0.000000,0.640000,-0.000000,7.48548
+torp_wheel_rl,573,6,0.000000,0.640000,-0.000000,7.30421
+torp_wheel_rr,707,6,0.000000,0.640000,-0.000000,7.30590
