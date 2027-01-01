@@ -205,6 +205,7 @@ static void SummitRuns(const fs::path& Root)
         assert(V.Now==P::Answer && M.ChapterDisk==Disk);
         while (V.Active())
         {
+            if (V.AtApart()) assert(!V.Pass && V.Pick+7==int(Expected.Result()->Id));
             if (V.AtWave()) assert(V.WaveEnding==int(Expected.Result()->Id));
             Key(V.OnWaveBeat() && !V.TriedBeat && Trial%2 ? K::E:K::None);
         }

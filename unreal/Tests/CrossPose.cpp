@@ -201,11 +201,8 @@ int main(int argc,char** argv)
         assert(V.Decide(0,true,false));
         Watch(Phase::Answer,6*Hz);
         // Измеряем прежний хват в момент передачи следующему плану.
-        if (!V.Split)
-        {
-            assert(V.Now==(Deal ? Phase::Stairs:Phase::Wave));
-            V.Cut(Phase::LastFrame);
-        }
+        assert(V.Now==(V.Split ? Phase::Apart:Deal ? Phase::Stairs:Phase::Wave));
+        V.Cut(Phase::LastFrame);
         Watch(Phase::LastFrame,1);
         std::printf("%d,%d,%d,%d,%d,%d,%zu,%.5f,%.3f,%.3f,%.3f,%.5f,%.5f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.4f,%.4f,%.4f,%.4f\n",
             Hz,Deal,Split,Pick,V.Protocol,R.Frames,Grip.size(),R.Drift.Hi,R.Elbow.Lo,R.Elbow.Hi,
