@@ -25,6 +25,7 @@ done
 "$out/StationDriver" > "$out/StationDriver.csv"
 "$out/StationExchange" > "$out/StationExchange.csv"
 "$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
+"$out/StationArms" "$data" "$utug" "$panels" --reply > "$out/StationReply.csv"
 if [[ -n ${5:-} ]]; then
     for slot in 1 2 3; do
         "$out/StationArms" "$data" "$utug" "$panels" "$5" "$slot" > "$out/StationArms-$slot.csv"
