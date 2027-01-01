@@ -591,7 +591,8 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=Motel.Number==93 || Motel.Number==91 || Motel.Number==90 || Motel.Number==89 || (Motel.Number==88 && I>=PosadkaRotor::Craft::Main) || (Motel.Number==87 && I>=PosadkaRocco::DogBase) || (Motel.Number==86 && I>=PosadkaRoof::Host) || (Motel.Number==85 && I>=PosadkaGrace::Host) || (Motel.Number==84 && I>=PosadkaWharf::Host) || (Motel.Number==83 && I>=PosadkaWharf::Door) || (Motel.Number==82 && I>=PosadkaGift::Shadow) || Motel.Number==80 || (Motel.Number==79 && I>=PosadkaHalt::Ticket) || (Motel.Number==78 && I>=PosadkaSpool::Cell) ||
+        const bool Pad=(Motel.Number==93 && (I<PosadkaSummit::Craft::Total || I==PosadkaSummit::Door)) ||
+             Motel.Number==91 || Motel.Number==90 || Motel.Number==89 || (Motel.Number==88 && I>=PosadkaRotor::Craft::Main) || (Motel.Number==87 && I>=PosadkaRocco::DogBase) || (Motel.Number==86 && I>=PosadkaRoof::Host) || (Motel.Number==85 && I>=PosadkaGrace::Host) || (Motel.Number==84 && I>=PosadkaWharf::Host) || (Motel.Number==83 && I>=PosadkaWharf::Door) || (Motel.Number==82 && I>=PosadkaGift::Shadow) || Motel.Number==80 || (Motel.Number==79 && I>=PosadkaHalt::Ticket) || (Motel.Number==78 && I>=PosadkaSpool::Cell) ||
             (Motel.Number==77 && I>=PosadkaLot::Phone) ||
             (Motel.Number==76 && I>=PosadkaSilence::KeyOne) ||
             (Motel.Number==75 && (I==PosadkaPier::PlaneWing || I>=PosadkaPier::BoatHull)) ||
@@ -631,13 +632,13 @@ bool APosadkaMode::UpdateStarlet()
         auto* Light=StarletLights[I];
         if (!IsValid(Light)) return false;
         const auto& Spec=S::Lights(Motel)[I];
-        if (Motel.Number==93 || Spot || (Cut && Motel.Number==41) || (Motel.Number==66 && I==PosadkaScore::MovingLight))
+        if ((Motel.Number==93 && PosadkaSummit::Travels(I)) || Spot || (Cut && Motel.Number==41) || (Motel.Number==66 && I==PosadkaScore::MovingLight))
         {
             const auto P=S::LightPosition(Motel,I);
             Light->SetRelativeLocation(FVector(P.X,P.Y,P.Z));
         }
         if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spot || Motel.Number==93 || Motel.Number==91 || Motel.Number==90 || Motel.Number==89 || Motel.Number==88 || Motel.Number==87 || Motel.Number==86 || Motel.Number==85 || Motel.Number==84 || Motel.Number==83 || Motel.Number==82 || Motel.Number==80 || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==74 || Motel.Number==73 || Motel.Number==72 || Motel.Number==71 || Motel.Number==70 || Motel.Number==69 || Motel.Number==68 || Motel.Number==67 || Motel.Number==66 || Motel.Number==65 || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Spot || (Motel.Number==93 && PosadkaSummit::Pulses(I)) || Motel.Number==91 || Motel.Number==90 || Motel.Number==89 || Motel.Number==88 || Motel.Number==87 || Motel.Number==86 || Motel.Number==85 || Motel.Number==84 || Motel.Number==83 || Motel.Number==82 || Motel.Number==80 || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==74 || Motel.Number==73 || Motel.Number==72 || Motel.Number==71 || Motel.Number==70 || Motel.Number==69 || Motel.Number==68 || Motel.Number==67 || Motel.Number==66 || Motel.Number==65 || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {

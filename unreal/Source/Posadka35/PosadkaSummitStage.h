@@ -70,9 +70,11 @@ template<class Light> inline constexpr auto Lights()
         {{1375.,-153.,122.},.09f,1.f,.67f,11.f,24.f,false}
     }};
 }
+inline bool Travels(int I){return I==7 || I==8 || I==10;}
+inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
-    if (I!=7 && I!=8 && I!=10) return P;
+    if (!Travels(I)) return P;
     const auto H=Flight(V);
     return {P.X+H.X,P.Y+H.Y,P.Z+H.Z};
 }
