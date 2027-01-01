@@ -50,6 +50,7 @@ struct Reading
     // №22. Старые журналы и читка не имитируют пройденную дорогу.
     int WestPass=0;
     int ShowNotice=0; // №70. 1 прямой эфир, 2 запись в чат. В старых журналах 0.
+    bool KeyEcho=false; // №76. Царёв сам поставил метку на третьем стуке.
     bool LastCall=false; // №73. Царёв услышал просьбу Бпанчика для отца.
     int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
     bool RadioMark=false; // №71. Царёв сам поймал двойной стук и запомнил канал.
@@ -175,6 +176,11 @@ struct Reading
     {
         if (Page>=93) return Captain()==Vitya::Deal ? "Башня Гоши":"Мост через Кубену";
         return Cards[Page].Location;
+    }
+    bool FatherRow() const
+    {
+        // Существующий проход Мамы всегда имеет приоритет.
+        return KeyEcho && (First(76) || Extra(76)) && !((First(45) || Extra(45)) && OpenBox());
     }
     bool FamilyTake() const { return Choice[71]==2 && First(72); }
     bool RopeAtPier() const { return TowStrap==2 || (TowStrap==1 && First(72)); }
@@ -350,7 +356,8 @@ struct Reading
         case 80: return {"Передать диск другу","Забрать самому"};
         case 81: return {"Выбрать открытую дорогу","Свернуть во дворы",
             First(45) && OpenBox() ? "Открыть проходной бокс Мамы своим ключом":
-            Extra(45) && OpenBox() ? "Дать дежурному БПАН два коротких у бокса":nullptr};
+            Extra(45) && OpenBox() ? "Дать дежурному БПАН два коротких у бокса":
+            FatherRow() ? "Постучать ключами у гаража отца Бпанчика":nullptr};
         case 82: return {"Оставить Рому на связи","Отключиться"};
         case 84: return {"Попросить признание под запись","Отпустить Батю"};
         case 86: return {"Доверить ключи Роме","Оставить ключи при себе"};
@@ -730,10 +737,15 @@ struct Reading
             First(77) ? "В считалке Антон назвал номер будки.":"На кассете тишина. До будки довёл Дюша. Теперь ему должны вечер памяти Сани.";
         case 80: return First(79) ? "Врач вернул билет. «Всё просил второе место другу занять».":"Утюг держал Антона за руку. Царёв дочитал куплет до последней строчки.";
         case 81:
+            if (FatherRow()) return First(80) ?
+                "Диск у Утюга. На воротах старый брелок с номером 35. Царёв узнаёт ключи Бпанчика.":
+                "Диск под курткой Царёва. Из-за ворот доносятся два удара. Утюг ждёт, когда друг ответит третьим.";
             if (Extra(52) && HallOffer()) return First(80) ? "Диск в футляре Утюга. Эфир в ДК спас инструмент, но бокс Мамы по-прежнему закрыт.":
                 "Диск у Царёва под курткой. Утюг смотрит на тёмные окна бокса. «Через Маму не выйдет».";
             return First(80) ? "Утюг спрятал диск в футляр от микрофона.":"Диск у Царёва под курткой.";
-        case 82: return Extra(81) && Extra(45) ? "Царёв стукнул дважды. Дежурный открыл обе створки. Читырка выскочила в соседний двор.":
+        case 82:
+            if (Extra(81) && FatherRow()) return "Царёв выдержал паузу и стукнул в третий раз. Отец Бпанчика открыл задние ворота. «Он тоже всегда ждал».";
+            return Extra(81) && Extra(45) ? "Царёв стукнул дважды. Дежурный открыл обе створки. Читырка выскочила в соседний двор.":
             Extra(81) ? "Царёв открыл бокс. Подъёмник опущен, Утюг провёл Читырку до второй калитки.":
             First(81) ? "На объездной напарник подменил водителя.":
             First(53) ? "Приподнятая Читырка прошла двор над буграми.":"Свежая царапина на пороге. Царёв записал этот скрежет.";
@@ -762,6 +774,7 @@ struct Reading
     {
         if (!Page) return false;
         Choice[--Page]=0;
+        if (Page<=76) KeyEcho=false;
         if (Page<=73) LastCall=false;
         if (Page<=72) TowStrap=0;
         if (Page<=71) RadioMark=false;
@@ -830,7 +843,7 @@ struct Reading
                 I==70 && ShowNotice ? (ShowNotice==1 ? 'l':'n')-1:
                 I==71 && RadioMark ? 'p'-1:
                 I==72 && TowStrap ? (TowStrap==1 ? 'r':'t')-1:
-                I==73 && LastCall ? 'v'-1:'0';
+                I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:'0';
             S+=I==64 && CinemaCopy ? char('f'+CinemaCopy):
                 I==43 && ShortCut ? 'G':char(Base+Choice[I]);
         }
@@ -902,8 +915,11 @@ struct Reading
             // r/s у механика, t/u у причала. У старых 1/2 нет троса.
             const bool Strap=R.Page==72 && Ch>='r' && Ch<='u';
             const bool Last=R.Page==73 && (Ch=='v' || Ch=='w');
-            const int Pick=Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            // x/y/z — те же решения №76 с отмеченным стуком. 1/2/3 читаются по-прежнему.
+            const bool Echo=R.Page==76 && Ch>='x' && Ch<='z';
+            const int Pick=Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
+            if (Echo) R.KeyEcho=true;
             if (Last) R.LastCall=true;
             if (Tuned) R.RadioMark=true;
             if (Strap) R.TowStrap=Ch<'t' ? 1:2;

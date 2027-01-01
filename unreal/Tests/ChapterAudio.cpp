@@ -44,6 +44,7 @@
 #include "PosadkaSoloLines.h"
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
+#include "PosadkaSilenceLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaApronLines.h"
 #include "PosadkaCargoLines.h"
@@ -128,6 +129,8 @@ struct UAudioComponent
         FVector AttenuationShapeExtents;
         float FalloffDistance=0;
     } AttenuationOverrides;
+    float Gain=1.f;
+    void SetVolumeMultiplier(float G){Gain=G;}
     void Stop() {Playing=false;}
     void RegisterComponent() {assert(!bAutoActivate);Registered=true;}
     void SetWorldLocation(FVector P) {assert(Registered && !Destroyed);Location=P;}
@@ -196,6 +199,7 @@ struct APosadkaMode
         PosadkaSolo::Take Solo;
         PosadkaCinema::Take Cinema;
         PosadkaBackwater::Take Backwater;
+        PosadkaSilence::Take Silence;
         PosadkaPier::Take Pier;
         PosadkaApron::Take Apron;
         PosadkaCargo::Take Cargo;
@@ -218,9 +222,14 @@ struct APosadkaMode
     void BackwaterSound();
     void BackwaterBelt();
     void StopBackwaterSound();
+    TWeakObjectPtr<UAudioComponent> SilenceNotice,SilenceClick;
     TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
+    void SilenceSound();
     void PierSound();
+    void SilenceReject();
+    void SilenceGain(float Gain);
     void PierWater(bool Landing);
+    void StopSilenceSound();
     void StopPierSound();
     TWeakObjectPtr<UAudioComponent> ApronNotice;
     void ApronSound();
@@ -479,6 +488,14 @@ std::vector<int16_t> Play(const Take& V)
     return Render(V,[](auto&,const auto&){return false;});
 }
 }
+namespace PosadkaSilence::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+
 namespace PosadkaPier::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
@@ -1672,6 +1689,51 @@ int main()
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
         assert(Buckle.Starts==1 && !Buckle.Playing);
         assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
+    }
+    {
+        namespace X=PosadkaSilence;
+        using P=X::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Silence;
+        UAudioComponent Error;
+        V.Pick=2;V.Cut(P::Quiet);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.SilenceSound();Run.SilenceReject();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.SilenceSound();Run.SilenceReject();UGameplayStatics::Paused=false;
+        assert(!Run.SilenceNotice.IsValid() && !Run.SilenceClick.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.SilenceSound();
+            assert(Run.SilenceNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Listen)
+            {
+                UGameplayStatics::Output=&Error;
+                Run.SilenceReject();
+                assert(Run.SilenceClick.IsValid() && Error.Wave->Queued==X::Foley::Reject());
+                assert(Error.Playing && !Error.bIsUISound && Device.Playing);
+                UGameplayStatics::Output=&Device;
+                V.Advance(.05,V.Motor,false);
+                const int Count=Device.Starts;
+                for (int J=0;J<17;++J)
+                {
+                    const auto Prev=Device.Gain;
+                    V.Advance(.05,0,true);
+                    Run.SilenceGain(V.Gain());
+                    assert(Device.Gain>0.f && Device.Gain<Prev);
+                }
+                assert(Device.Starts==Count);
+                Run.SilenceGain(1.f);
+            }
+        }
+        Run.StopSilenceSound();Run.StopSilenceSound();
+        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MasterRequests);
+        assert(!Error.Playing && !Run.SilenceNotice.IsValid() && !Run.SilenceClick.IsValid());
     }
     {
         using P=PosadkaPier::Phase;

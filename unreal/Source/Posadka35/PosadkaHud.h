@@ -58,6 +58,7 @@ private:
     void MeetDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void BackwaterDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void PierDirection(const APosadkaMode& Mode,float Top,float W,float H);
+    void SilenceDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void ApronDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void CargoDirection(const APosadkaMode& Mode,float Top,float W,float H);
     void RelayDirection(const APosadkaMode& Mode,float Top,float W,float H);
