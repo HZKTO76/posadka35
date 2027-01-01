@@ -1,6 +1,9 @@
 // EncoreReach DATA UTUG WARD [--solo]. По расстояниям между треугольниками в см UE.
 // В таблице нижние оценки просветов до 40 мм. Ноль требует проверки.
 #include "PosadkaEncorePose.h"
+#ifndef P35_BEFORE_ACTING
+#include "PosadkaFingers.h"
+#endif
 #include "PosadkaEncoreTrim.h"
 #include "PosadkaWardrobe.h"
 #include "PosadkaDelivery.h"
@@ -229,6 +232,7 @@ int main(int argc,char** argv)
 #else
             const float blink=PosadkaEncore::Pose(true,t,gait,rig,bones,Solo);
             const auto cue=PosadkaFace::Recording(true,true,t,0.f,Solo);
+            const PosadkaEncore::Fingers Digits(true,t,bones);
 #endif
             face=rig.Parts[Face];
             patch.Apply(face,cue.Smile,cue.Tension,cue.Jaw,cue.Round);
@@ -239,6 +243,9 @@ int main(int argc,char** argv)
                 add(layer.Index,[&](int i){return l==Body ? region(layer.Rest[i],right):int(Head);});
                 Skin(layer,bones,cue.Lids(blink),[&](size_t k,Vec pos,Vec,Vec)
                 {
+#ifndef P35_BEFORE_ACTING
+                    if (l==Body) Digits.Apply(layer.Rest[k],pos);
+#endif
                     if (l!=Body)
                     {
                         Vec d{};
