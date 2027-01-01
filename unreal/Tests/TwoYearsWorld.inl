@@ -12,12 +12,13 @@ static void Years(int Hz,bool Imported)
     Book.Choice[26]=1;Book.Choice[59]=1;
     assert(Book.Record(DeskReview::Choice(1),true) && Book.Record(2,false));
     V.Begin(Book);
-    assert(V.CanMeet() && V.Arrive());
+    assert(V.CanMeet() && V.CanLegacy() && X::LegacyBase(V)==X::Total && V.Arrive());
     M.Story.Lead=Hero::Utyug;
     const bool Ticking=M.Car->Ticking;
     assert(M.StartStarlet());
     const auto Cars=M.SpotCars;
-    assert(Cars.Num()==9 && M.StarletParts.Num()==X::Total && Loaded.size()==(Imported ? 6:9));
+    assert(Cars.Num()==9 && Loaded.size()==(Imported ? 6:9));
+    assert(M.StarletParts.Num()==X::Total+int(PosadkaLegacy::Count));
     assert(Cars[0]->Model->Path.ends_with(Imported ? ".SM_drive_torp":".SM_spot_torp"));
     const auto* Eye=M.StarletEye;
     const auto* Writer=M.StarletPatient;
@@ -43,6 +44,7 @@ static void Years(int Hz,bool Imported)
             if (!Imported && J>=5) assert(Near(Item->Location,Cars[J-4]->Location));
         }
         for (int I=X::Yard;I<X::Total;++I) assert(M.StarletParts[I]->Visible==V.AtYears());
+        for (int I=X::Total;I<M.StarletParts.Num();++I) assert(!M.StarletParts[I]->Visible);
         if (V.AtYears())
         {
             ++YearsFrames;

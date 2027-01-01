@@ -496,6 +496,8 @@ struct APosadkaMode
         }
     }
     bool bSpotLocal[2]={};
+    // №93. Положение без нагрузки читаем при загрузке, включая локальный комплект.
+    FVector SummitMounts[9]{};
     bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Offset) const;
     bool PlaceSpotCars(USceneComponent* Root);
     bool UpdateSpotCars();

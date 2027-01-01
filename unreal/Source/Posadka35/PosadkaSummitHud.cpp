@@ -17,6 +17,7 @@ void APosadkaHud::SummitDirection(const APosadkaMode& Mode,float Top,float W,flo
     };
     const auto Ink=Color(0x0f1921),Paper=Color(0xfffaf1),Warm=Color(0xffc27a);
     const auto Dim=Color(0xa9bdcc),Signal=Color(0x84efcf),Track=Color(0x415764);
+    if (V.AtLegacy()) return;
     if (V.AtYears())
     {
         if (V.YearsTime()<2.6)

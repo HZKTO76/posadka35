@@ -12,6 +12,7 @@
 #include "PosadkaWaveSound.h"
 #include "PosadkaApartSound.h"
 #include "PosadkaTwoYearsSound.h"
+#include "PosadkaLegacySound.h"
 #include "PosadkaShoreSound.h"
 #include "PosadkaOpenAirLines.h"
 
@@ -46,6 +47,7 @@ template<class Loader>
 inline std::vector<int16_t> Render(const Take& V,Loader Load)
 {
     if (V.AtShore()) return PosadkaShore::Foley::Sound(V.Cue());
+    if (V.Now==Phase::Legacy) return PosadkaLegacy::Foley::Sound(V.Cue());
     if (V.Now==Phase::Years) return PosadkaTwoYears::Foley::Sound(V.Cue());
     if (V.Now==Phase::Apart) return PosadkaApart::Foley::Sound(V.Cue());
     if (V.Now==Phase::Wave) return PosadkaWave::Foley::Sound(V.Cue());

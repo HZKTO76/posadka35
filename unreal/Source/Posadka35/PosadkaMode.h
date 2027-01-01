@@ -698,6 +698,8 @@ public:
     bool CanEnterStarlet() const;
     bool SpotLocal(int Id,int Piece,std::string& Key,FVector& Position) const;
     bool bSpotLocal[2]={};
+    // №93. Положение без нагрузки читаем при загрузке, включая локальный комплект.
+    FVector SummitMounts[9]{};
     bool StartClashWorld();
     bool UpdateClashWorld();
     void ReleaseClash(bool bResume);

@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[№93 · Последний взнос](Docs/Handoff/Legacy.md) · [Мастерская со звуком, Blender вне UE, 6 с, 206 КиБ](Docs/Handoff/Legacy/Legacy.mp4) · [Ход подъёмника с одной камеры](Docs/Handoff/Legacy/Lift.jpg)
+
 [№93 · К опоре](Docs/Handoff/Vault.md) · [Шаг и жест до и после, 2 с, 108 КиБ](Docs/Handoff/Vault/Pivot.mp4) · [Пятый исход со звуком, 12 с, 271 КиБ](Docs/Handoff/Vault/Vault.mp4). Blender 4.3 вне UE. Ветка codex/ue56-vault после #298. Контрольная точка 2912b8e, разворот 8e1713d, прыжок и камера 55383b4. C++ проверен на 30/60/120 Гц. Дальше поставить последствия решения об общаке для Читырки, проверить резкий реверс, фаланги, Win64 и RX 6600.
 
 [№93 · Прорыв на мосту](Docs/Handoff/BridgeActing.md) · [Анимации до и после с одной камеры, 147 КиБ](Docs/Handoff/BridgeActing/Compare.mp4) · [Вся сцена со звуком, 12 с, 320 КиБ](Docs/Handoff/BridgeActing/Rush.mp4). Blender 4.3 вне UE. Ветка codex/ue56-bridge-acting после #297. Контрольная точка aa57805. Проверены позы, взгляд, опора и тайминг на 30/60/120 Гц. Пятый исход продолжен в [сцене у опоры](Docs/Handoff/Vault.md). Раздельное управление пальцами, Win64 и RX 6600 остаются открытыми.

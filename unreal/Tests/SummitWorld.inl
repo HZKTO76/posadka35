@@ -192,6 +192,7 @@ static void Interrupt()
 }
 
 #include "TwoYearsWorld.inl"
+#include "LegacyWorld.inl"
 #include "ShoreWorld.inl"
 
 static void Run(int Plan,int Hz,int Number)
@@ -305,12 +306,15 @@ static void Run(int Plan,int Hz,int Number)
     float Bright=0.f,Dim=1.e9f;
     for (;;)
     {
-        assert(++LastFrames<(V.AtYears() ? 44:V.AtShore() || V.AtTape() ? 38:V.AtStay() ? 41:32)*Hz);
+        assert(++LastFrames<(V.AtYears() ? 44:V.AtShore() || V.AtTape() || V.AtLegacy() ? 38:V.AtStay() ? 41:32)*Hz);
         N.T=V.T;N.Clock=V.Clock;
         assert(M.UpdateStarlet());Verify(M);
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
-        assert(M.StarletParts.Num()==(V.AtTower() ? X::Splash+int(PosadkaTape::Count):V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash));
+        const int Base=V.AtTower() ? X::Splash+int(PosadkaTape::Count):
+            V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash;
+        assert(M.StarletParts.Num()==Base+(V.CanLegacy() ? int(PosadkaLegacy::Count):0));
+        if (V.AtLegacy()) assert(V.Pass && !V.AtWave() && !Writer->Visible && !Friend->Visible);
         if (V.AtTape())
         {
             assert(Number==3 && V.Pass && !V.AtStairs() && !Writer->Visible && !Friend->Visible);
@@ -322,7 +326,8 @@ static void Run(int Plan,int Hz,int Number)
         for (int I=0;I<M.StarletParts.Num();++I)
         {
             bool Show=I==X::HardDisk || (I>=X::Outside && I<X::Weapons);
-            if (V.AtYears()) Show=I>=X::Yard;
+            if (V.AtYears()) Show=I>=X::Yard && I<X::Total;
+            if (V.AtLegacy()) Show=I>=Base;
             if (V.AtStay())
             {
                 assert(!Writer->Visible && Friend->Visible && Friend->Stamp==N.Clock);
@@ -400,9 +405,13 @@ static void Run(int Plan,int Hz,int Number)
             }
             else if (V.AtBog() || V.AtTape()) assert((Power>0.f)==(J==2 || J==5 || J==10 || J==11));
             else if (V.AtYears()) assert((Power>0.f)==(I>=X::DawnLight && (I<X::DawnLight+5 || PosadkaTwoYears::Indicator(V.YearsTime())>0.f)));
+            else if (V.AtLegacy())
+            {
+                if (I<X::DawnLight) assert(Power==0.f);
+            }
             else if (I>=X::DawnLight) assert(Power==0.f);
             else if (I!=X::FlareLight) assert((Power>0.f)==(J>=0 && ((J>=8 && J<=10) || (J<6)==V.DealMade)));
-            if (J==8 && !V.AtYears() && !V.AtBog() && !V.AtTape() && !V.AtStay()) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
+            if (J==8 && !V.AtLegacy() && !V.AtYears() && !V.AtBog() && !V.AtTape() && !V.AtStay()) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
         }
         assert(Shadows==2);
         if (V.Now==P::LastFrame) break;
@@ -422,7 +431,7 @@ static void Run(int Plan,int Hz,int Number)
     }
     assert(Bright>15.f*Dim);
     assert(Bursts==(V.AtBridge() ? (Number==1 ? 2:0):Number==2 ? 1:Number==3 ? 3:2));
-    if (V.AtBridge()) assert(V.Rhythm && (V.Reunited() ? V.AtYears():V.Reached() ? V.AtShore():V.AtWave()));
+    if (V.AtBridge()) assert(V.Rhythm && (V.Reunited() ? V.AtYears():V.Reached() ? V.AtShore():V.MoneyForCar ? V.AtLegacy():V.AtWave()));
     assert(Foam==(!V.AtBridge() || Number==1 ? 0:V.WaveEnding==5 ? 27:63));
     Begin(M,Plan);
     assert(M.UpdateStarlet());
@@ -445,7 +454,11 @@ static int SummitCases()
         SummitWorld::Run(2,Hz,1);
         SummitWorld::Run(2,Hz,2);
         for (bool Answered:{false,true}) for (bool Knock:{false,true}) SummitWorld::Shore(Hz,Answered,Knock);
-        for (bool Local:{false,true}) SummitWorld::Years(Hz,Local);
+        for (bool Local:{false,true})
+        {
+            SummitWorld::Years(Hz,Local);
+            for (int Pick:{1,2}) SummitWorld::Legacy(Hz,Local,Pick);
+        }
         for (int Plan:{1,2}) for (int Pick:{1,2,3}) SummitWorld::PartWays(Plan,Hz,Pick);
     }
     return 0;
