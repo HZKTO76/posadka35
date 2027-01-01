@@ -33,6 +33,7 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
+#include "PosadkaSteeringGrip.h"
 #include "PosadkaCaptain.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
@@ -172,7 +173,8 @@ struct FPosadkaHeroPose
     PosadkaBridgeSoles::Stage Shoes;
     float Seconds=0, Closed=0, LastSteer=2;
     float LastVertical=0,FloorGapCm=0;
-    bool bSeated=false,bWasClose=false;
+    bool bSeated=false,bWasClose=false,bRim=false;
+    float Column=0.f,LastColumn=0.f;
     PosadkaPassenger::Frame Grip{},PreviousGrip{};
     int32 RequestedOutfit=-1;
     int32 Layers=PosadkaRig::Glasses;
@@ -433,6 +435,8 @@ void UPosadkaHero::Drive(float DeltaSeconds,float Steer,const PosadkaFace::Cue* 
     if (!Ready()) return;
     Pose->Line=Line ? *Line:PosadkaFace::Cue{};
     Pose->Seconds=FMath::Fmod(Pose->Seconds+DeltaSeconds,2512.f);
+    // P35G заканчивается на ±0,62 рад. Сама колонка вращается и дальше.
+    Pose->Column=3.2f*.62f*Steer;
     UpdatePose(0,FMath::Clamp(Steer,-1.f,1.f),false);
 }
 
@@ -628,7 +632,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const float Closed=Face.Lids(Blink);
     const bool bDriverLook=S.bSeated && !bPassenger &&
         (Face.DriverYaw!=S.Previous.DriverYaw || Face.DriverPitch!=S.Previous.DriverPitch);
-    const bool bTurn=bCreate || bDriverLook || (bPassenger && S.Grip!=S.PreviousGrip) || !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f;
+    const auto* Vehicle=S.bSeated && !bPassenger && !bMedic ? Cast<APosadkaCar>(GetOwner()):nullptr;
+    const bool bRim=Vehicle && (Vehicle->VersionIndex()==PosadkaLineup::Torp ||
+                                Vehicle->VersionIndex()==PosadkaLineup::Lanos);
+    const bool bTurn=bCreate || bDriverLook || (bPassenger && S.Grip!=S.PreviousGrip) ||
+        !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f || bRim!=S.bRim ||
+        (bRim && FMath::Abs(S.Column-S.LastColumn)>.002f);
     const bool bBlink=bCreate || S.Closed!=Closed;
     if (!bDirected) Layer.Gaze(Avatar,Matrices,Steer);
     const float* Eyes=Matrices+25*12;
@@ -638,7 +647,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         FMemory::Memcpy(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes));
     }
     if (!bBlink && !bTurn && Face==S.Previous) return;
-    if (bTurn) S.LastSteer=Steer;
+    if (bTurn)
+    {
+        S.LastSteer=Steer;
+        S.bRim=bRim;
+        S.LastColumn=S.Column;
+    }
     S.Closed=Closed;
     const auto& Walk=S.Walk;
     // Встреча и досуг занимают руки и взгляд. Сохраняем опоры и высоту
@@ -689,6 +703,15 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
                 {
                     PosadkaPassenger::Fingers(Support,V,P,&N,&Tangent);
+                });
+        }
+        else if (bRim)
+        {
+            const PosadkaSteeringGrip::Grip Rim(Matrices,S.LastColumn);
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    Rim.Apply(V,P,&N,&Tangent);
                 });
         }
         else if (Row)

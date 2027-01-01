@@ -1,5 +1,5 @@
 // Из unreal/ — c++ -std=c++20 -O2 -UNDEBUG Tests/StationExchange.cpp -o StationExchange
-// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive.
+// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive|grip [steer_rad].
 // В обоих вызовах указывается пассажир. Нулевая отметка соответствует исходу.
 #define P35_PASSENGER_FRAME_LIBRARY
 #include "PassengerFrame.cpp"
@@ -133,16 +133,18 @@ void Run()
     }
 }
 
-int Export(char** Arg)
+int Export(char** Arg,float Steer)
 {
     const bool U=std::string_view(Arg[4])=="utug";
     const bool Miss=std::string_view(Arg[5])=="miss";
     const bool After=std::string_view(Arg[6])=="after";
     const auto Tick=std::stoi(Arg[7]);
-    const bool Seat=std::string_view(Arg[8])=="seat";
+    const std::string_view Role=Arg[8];
+    const bool Seat=Role=="seat";
+    const bool SteeringGrip=Role=="grip";
     if ((!U && std::string_view(Arg[4])!="hero") || (!Miss && std::string_view(Arg[5])!="caught") ||
-        (!After && std::string_view(Arg[6])!="before") || (!Seat && std::string_view(Arg[8])!="drive") ||
-        Tick<0 || Tick>840) return 2;
+        (!After && std::string_view(Arg[6])!="before") || (!Seat && !SteeringGrip && Role!="drive") ||
+        Tick<0 || Tick>840 || !std::isfinite(Steer) || std::abs(Steer)>.74f || (Seat && Steer!=0)) return 2;
     PassengerRun R(U,Miss ? Route::Miss:Route::Caught,120);
     for (int I=0;I<Tick;++I) R.Next();
     const bool Actor=Seat ? U:!U;
@@ -157,7 +159,7 @@ int Export(char** Arg)
     const auto Driver=R.Reaction.Apply(R.C,R.Line());
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
-    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line);
+    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Steer);
     std::cout<<std::setprecision(9)<<Grip.X<<' '<<Grip.Y<<' '<<Grip.Z<<' '
              <<Grip.Pitch<<' '<<Grip.Yaw<<' '<<Grip.Roll<<'\n';
     return 0;
@@ -168,7 +170,7 @@ int main(int argc,char** argv)
 try
 {
     if (argc==1) {Run();return 0;}
-    if (argc==9) return Export(argv);
+    if (argc==9 || argc==10) return Export(argv,argc==10 ? std::stof(argv[9]):0.f);
     return 2;
 }
 catch (const std::exception& E)

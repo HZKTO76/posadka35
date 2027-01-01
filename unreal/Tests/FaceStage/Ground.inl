@@ -23,6 +23,7 @@ struct FCollisionQueryParams {int Stat;bool Complex;const void* Ignore;};
 struct FHitResult {bool bStartPenetrating=false;FVector ImpactPoint{},ImpactNormal{};};
 struct FloorProbe
 {
+    const APosadkaCar* Vehicle=nullptr;
     mutable int Calls=0;
     mutable FVector Last[2]{};
     bool Raised=false,Miss=false,Inside=false,Steep=false;
