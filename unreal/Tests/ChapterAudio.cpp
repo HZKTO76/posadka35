@@ -50,6 +50,7 @@
 #include "PosadkaGraceLines.h"
 #include "PosadkaRoofLines.h"
 #include "PosadkaRoccoLines.h"
+#include "PosadkaDeskLines.h"
 #include "PosadkaPardonLines.h"
 #include "PosadkaLandingLines.h"
 #include "PosadkaRotorLines.h"
@@ -222,6 +223,7 @@ struct APosadkaMode
         PosadkaGrace::Take Grace;
         PosadkaRoof::Take Roof;
         PosadkaRocco::Take Rocco;
+        PosadkaDesk::Take Desk;
         PosadkaPardon::Take Pardon;
         PosadkaLanding::Take Landing;
         PosadkaRotor::Take Rotor;
@@ -276,14 +278,17 @@ struct APosadkaMode
     void RoccoSound();
     void RoccoCue(int);
     void StopRoccoSound();
+    TWeakObjectPtr<UAudioComponent> DeskNotice;
     TWeakObjectPtr<UAudioComponent> PardonNotice;
     TWeakObjectPtr<UAudioComponent> LandingNotice;
     TWeakObjectPtr<UAudioComponent> RotorNotice,RotorEcho;
+    void DeskSound();
     void PardonSound();
     void OfferPlayback();
     void LandingSound();
     void RotorSound();
     void RotorCue();
+    void StopDeskSound();
     void StopPardonSound();
     void StopLandingSound();
     void StopRotorSound();
@@ -601,6 +606,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaRocco::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaDesk::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1917,6 +1929,35 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaDesk;
+        using P=X::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Desk;
+        const int Starts=Device.Starts;
+        V.Cut(P::Entry);
+        UGameplayStatics::Paused=true;Run.DeskSound();UGameplayStatics::Paused=false;
+        Run.Mode=NM_DedicatedServer;Run.DeskSound();Run.Mode=0;
+        assert(!Run.DeskNotice.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.CopyHeld=V.Called=true;V.Cut(P(I));
+            if (V.Now>=P::Answer) V.Pick=3;
+            Run.DeskSound();
+            assert(Run.DeskNotice.IsValid()==V.HasSound());
+            assert(Run.VoiceTail.End==V.Parts()*X::Seconds);
+            if (!V.HasSound()) continue;
+            assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+            if (V.Waiting())
+            {
+                V.T=V.Clock=X::Take::WashSeconds;
+                Run.DeskSound();
+                assert(!Run.VoiceTail.End && Device.Wave->Queued==X::Foley::Sound(V));
+            }
+        }
+        Run.StopDeskSound();Run.StopDeskSound();
+        assert(Device.Starts==Starts+10 && !Device.Playing && !Run.MasterRequests && !Run.DeskNotice.IsValid());
     }
     {
         namespace X=PosadkaPardon;

@@ -352,6 +352,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->Motel.Pool.Active()) FundDirection(*Mode,0,W,H);
         else if (Mode->Motel.Backwater.Active()) BackwaterDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pier.Active()) PierDirection(*Mode,0,W,H);
+        else if (Mode->Motel.Desk.Active()) DeskDirection(*Mode,0,W,H);
         else if (Mode->Motel.Pardon.Active()) PardonDirection(*Mode,0,W,H);
         else if (Mode->Motel.Landing.Active()) LandingDirection(*Mode,0,W,H);
         else if (Mode->Motel.Rotor.Active()) RotorDirection(*Mode,0,W,H);
@@ -549,6 +550,7 @@ void APosadkaHud::DrawHUD()
             else if (Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==75) PierDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==81) LineDirection(*Mode,Top);
+            else if (Mode->Chapters.Book.Page==91) DeskDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==90) PardonDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==89) LandingDirection(*Mode,Top,W,H);
             else if (Mode->Chapters.Book.Page==88) RotorDirection(*Mode,Top,W,H);
@@ -648,6 +650,7 @@ void APosadkaHud::DrawHUD()
         else if (Mode->bChapters && Mode->Chapters.Book.Page==74) BackwaterDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==75) PierDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==81) LineDirection(*Mode,104.f);
+        else if (Mode->bChapters && Mode->Chapters.Book.Page==91) DeskDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==90) PardonDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==89) LandingDirection(*Mode,104.f,W,H);
         else if (Mode->bChapters && Mode->Chapters.Book.Page==88) RotorDirection(*Mode,104.f,W,H);
@@ -868,7 +871,7 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
     // В центре Харовска несколько мест попадают в один значок. Оставляем на месте
     // точку на улице, выносим номер в ближайшее свободное место и соединяем линией.
     TArray<FVector2D> Tags;
-    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=90) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
+    if (Mode.bChapters && (Mode.Fair.Active() || Mode.Motel.Trip.Route || (Mode.Chapters.Book.Page>=42 && Mode.Chapters.Book.Page<=91) || Mode.Chapters.Book.Page==41 || Mode.Chapters.Book.Page==40 || Mode.Chapters.Book.Page==39 || Mode.Chapters.Book.Page==38 || Mode.Chapters.Book.Page==37 || Mode.Chapters.Book.Page==36 || Mode.Chapters.Book.Page==35 || Mode.Chapters.Book.Page==34 || Mode.Chapters.Book.Page==33 || Mode.Chapters.Book.Page==21 || Mode.Chapters.Book.Page==22 || PosadkaSmoke::Page(Mode.Chapters.Book.Page) ||
         PosadkaRiver::Page(Mode.Chapters.Book.Page) || (Mode.Chapters.Book.Page==18 && !Mode.BeatRide.Taken)))
     {
         const auto Stop=[&](PosadkaRiver::Site Place,const FString& Name,bool Alternate)
@@ -891,6 +894,11 @@ void APosadkaHud::DrawMap(const APosadkaMode& Mode, float W, float H)
         {
             const auto P=Mode.Fair.Target();
             Stop({P.X,P.Y,0.},UTF8_TO_TCHAR(Mode.Fair.Name()),false);
+        }
+        else if (N==91)
+        {
+            const auto P=PosadkaPardon::Venue;
+            if (!Mode.Chapters.Open) Stop({P.X,P.Y,0.},TEXT("Допрос"),false);
         }
         else if (N==82)
         {
