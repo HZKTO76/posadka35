@@ -52,7 +52,12 @@ void SpoolReplyRuns(const fs::path& Root)
                 assert(Tap.Now==WallReply::State::Ready);
                 Key(K::E);assert(M.PipeSound==2);
             };
-            Key(K::I);Key(K::E);assert(M.Chapters.Open && !M.ChapterRole() && !Tap.Active());
+            // После загрузки №91 на месте Утюг. Переключимся на Царёва
+            // и убедимся, что он по-прежнему не может отвечать за друга.
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole());
+            M.Auto.DriverSeat.Partner=true;
+            Key(K::I);Key(K::Tab);Key(K::E);
+            assert(M.Chapters.Open && M.Story.Lead==Hero::Tsarev && !M.ChapterRole() && !Tap.Active());
             Key(K::Tab);assert(M.Story.Lead==Hero::Utyug && M.ChapterRole());
             Key(K::E,K::One);Key(K::E,K::BackSpace);Key(K::E,K::I);
             assert(R.Page==91 && M.Chapters.Open && !Tap.Active());
