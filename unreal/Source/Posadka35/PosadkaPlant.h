@@ -46,6 +46,7 @@ class Feet
         bool Held=false;
         Vec Fixed{};
         float Gap=1.f;
+        float Allowance=0; // запас смещения внутрь на текущей опоре, м
     } Pair[2];
     Root Previous;
     bool HasPrevious=false;
@@ -68,7 +69,7 @@ class Feet
     // Одна нога уже нагружена, а капсула успела развернуться за кадр.
     // Считаем движение лодыжки в мире, включая поворот вокруг таза.
     // Порог ниже в опоре и плавно растёт при отрыве на 7–21 мм.
-    void Brake(const State& S,int I,float BendStep,Vec& A) const
+    void Brake(const State& S,int I,float BendStep,float Width,Vec& A) const
     {
         if (!HasPrevious || S.Dt<=0.f || S.Amplitude>=1.f || S.Run>=.96f) return;
         const auto& P=Pair[I];
@@ -87,7 +88,7 @@ class Feet
         const float Retain=1.f-1.f/std::sqrt(std::sqrt(std::sqrt(1.f+Fourth*Fourth)));
         const float Mix=Smooth((1.f-S.Amplitude)/.008f)*Smooth((.96f-S.Run)/.36f);
         A=A+Shift*(Mix*std::min(Retain,.16f/std::max(Length,.001f)));
-        const float Limit=.043f+.011f*BendStep*BendStep;
+        const float Limit=Width+.011f*BendStep*BendStep;
         A.X=I ? std::clamp(A.X,-.32f,-Limit):std::clamp(A.X,Limit,.32f);
     }
 
@@ -191,6 +192,7 @@ public:
                     if (F>=1.f) W=1;
                 }
             }
+            if (!P.Held || !Travel) P.Allowance=0.f;
             if (W>0 && !P.Held)
             {
                 const Vec D=Rotate(A,float(S.At.Yaw)*Rad);
@@ -201,7 +203,7 @@ public:
             }
             P.Held=W>0;
             W*=Contact;
-            float Heading=0;
+            float Heading=0,Width=.043f;
             if (P.Held)
             {
                 const Vec Offset{float(S.At.Y-P.Y)*.01f,0,float(P.X-S.At.X)*.01f};
@@ -223,7 +225,19 @@ public:
                 A=A+Delta*Strength;
                 // Если разворот вынуждает снять опору раньше, переносим ногу через воздух.
                 Lift+=.044f*Smooth((Length-.115f)/.145f)*W*(1.f-BendStep);
-                A.X=I ? std::min(-.043f,A.X):std::max(.043f,A.X);
+                // При быстром шаге таз проходит над внутренней опорой.
+                // До середины опоры разрешаем лодыжке подойти к оси таза
+                // ещё на 2 см. При отталкивании плавно возвращаем ширину
+                // шага. Разведение ботинок и пробы пола идут после этого.
+                // При торможении до короткого шага оставляем устойчивую
+                // широкую постановку. Скорость в см/с берём с капсулы.
+                const float TravelLoad=(1.f-Running)*Smooth((S.Speed-155.f)/30.f);
+                const float Carry=TravelLoad*Smooth((S.Amplitude-.84f)/.1f)
+                    *Smooth((S.StepWeight-.90f)/.08f)*Smooth((.32f-Phase)/.07f);
+                const float Demand=.020f*Carry*Smooth(((I ? -Arc:Arc)-.03f)/.50f);
+                P.Allowance=std::max(Demand,P.Allowance);
+                Width-=P.Allowance*W*Smooth((.44f-Phase)/.20f);
+                A.X=I ? std::min(-Width,A.X):std::max(Width,A.X);
                 // При разгрузке ботинок доворачивается чуть позже лодыжки.
                 Heading=Arc*(Strength+.25f*(W-Strength)*BendStep);
             }
@@ -231,13 +245,13 @@ public:
             {
                 // Освободить место для другой ноги и оторвать носок
                 // только после того, как вес перешёл на новую опору.
-                const float Clearance=.043f+.018f*BendStep*(1.f-W);
+                const float Clearance=Width+.018f*BendStep*(1.f-W);
                 A.X=I ? std::min(-Clearance,A.X):std::max(Clearance,A.X);
                 const float Swing=Smooth((Phase-.615f)/.21f)*Smooth((1.f-Phase)/.14f);
                 Lift+=.042f*Swing*BendStep;
             }
             Boot[I]=Map(Axes::Read(M),[&](Vec V){return Rotate(V,Heading);});
-            Brake(S,I,BendStep,A);
+            Brake(S,I,BendStep,Width,A);
             Raised[I]=Lift;
             Goal[I]=A;
             // При повороте носок смотрит внутрь шага. Учитываем и пятку,
