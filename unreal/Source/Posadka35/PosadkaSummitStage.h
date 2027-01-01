@@ -10,6 +10,7 @@
 #include "PosadkaApartStage.h"
 #include "PosadkaTwoYearsStage.h"
 #include "PosadkaTapeStage.h"
+#include "PosadkaLegacyStage.h"
 
 namespace PosadkaSummit
 {
@@ -19,7 +20,13 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
 enum Piece {Horizon=Craft::Total,City,Tower,House,Door,Room,Outside=Room+int(PosadkaDisc::Total),Weapons=Outside+3,Splash=Weapons+3,Yard=Splash+2*int(PosadkaWave::Layers),Shutter,Total};
 // У башни и у разошедшихся друзей нет крупных сеток пены.
-inline int Pieces(const Take& V){return V.AtTower() ? Splash+PosadkaTape::Count:V.CanMeet() ? Total:V.CanReach() ? Yard+1:V.AtBridge() ? Yard:Splash;}
+inline int LegacyBase(const Take& V){return V.CanMeet() ? Total:V.CanReach() ? Yard+1:Yard;}
+inline int Pieces(const Take& V)
+{
+    if (V.AtTower()) return Splash+PosadkaTape::Count;
+    if (!V.AtBridge()) return Splash;
+    return LegacyBase(V)+(V.CanLegacy() ? PosadkaLegacy::Count:0);
+}
 inline constexpr int FinalLight=PosadkaDisc::RoofLamps+10;
 inline constexpr int FlareLight=FinalLight+13;
 inline constexpr int DawnLight=FlareLight+1;
@@ -57,6 +64,7 @@ inline Mark Where(const Take& V,bool Friend)
 }
 inline bool Visible(const Take& V,int I)
 {
+    if (V.AtLegacy()) return I>=Yard && I>=LegacyBase(V) && I<Pieces(V);
     if (V.AtTape()) return PosadkaTape::Visible(V,I-Splash);
     if (V.AtStay()) return PosadkaStay::Visible(V,I-Splash);
     if (V.AtBog()) return PosadkaBog::Visible(V,I-Splash);
@@ -71,6 +79,7 @@ inline bool Visible(const Take& V,int I)
 inline bool Moves(const Take& V,int I)
 {
     // Без склейки меняется также видимость лампы и подписей на мониторе.
+    if (V.AtLegacy()) return I>=Yard && PosadkaLegacy::Moves(I-LegacyBase(V));
     if (V.AtTape()) return I>=Splash+int(PosadkaTape::Supply);
     if (V.AtStay()) return I>=Splash+PosadkaStay::Handset;
     if (V.AtTower() && I>=Splash) return V.AtBog() && I>=Splash+int(PosadkaBog::Driver);
@@ -83,6 +92,7 @@ inline bool Moves(const Take& V,int I)
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
+    if (V.AtLegacy()) return PosadkaLegacy::Motion<Prop>(V.LegacyTime(),I-LegacyBase(V));
     if (V.AtTape()) return PosadkaTape::Motion<Prop>(V,I-Splash);
     if (V.AtTower() && I>=Splash) return PosadkaBog::Motion<Prop>(V,I-Splash);
     if (I==Shutter) return {{0.,230.*PosadkaTwoYears::Open(V.YearsTime()),0.}};
@@ -151,10 +161,11 @@ template<class Light> inline constexpr auto Lights()
     for (int I=0;I<int(Suite.size());++I) Both[Roof.size()+I]=Suite[I];
     return Both;
 }
-inline bool Travels(int I){return I==7 || I==8 || I==10 || I==FlareLight || I==FinalLight+2 || I==FinalLight+5 || (I>=FinalLight+10 && I<=FinalLight+12);}
+inline bool Travels(int I,bool Cut=false){return (Cut && I>=DawnLight) || I==7 || I==8 || I==10 || I==FlareLight || I==FinalLight+2 || I==FinalLight+5 || (I>=FinalLight+10 && I<=FinalLight+12);}
 inline bool Pulses(int I){return I==5 || I==6 || I==9 || I==13 || I==FinalLight-1 || (I>=FinalLight+8 && I<=FinalLight+12) || I==FlareLight || I>=DawnLight+5;}
 inline Point LightAt(const Take& V,int I,Point P)
 {
+    if (V.AtLegacy() && I>=DawnLight) return PosadkaLegacy::Lamp(I-DawnLight);
     if (V.AtStay())
     {
         if (I==FinalLight+5) return {-7.,72.,144.};
@@ -187,6 +198,7 @@ inline Point LightAt(const Take& V,int I,Point P)
 }
 inline float Dimmer(const Take& V,int I)
 {
+    if (V.AtLegacy()) return PosadkaLegacy::Power(V.LegacyTime(),I-DawnLight);
     if (V.AtStay())
     {
         if (I==FinalLight+5) return .0024f;
@@ -232,6 +244,7 @@ inline float Dimmer(const Take& V,int I)
 }
 inline Shot Camera(const Take& V)
 {
+    if (V.AtLegacy()) return PosadkaLegacy::Camera(V.LegacyTime());
     if (V.AtTape()) return PosadkaTape::Camera(V);
     if (V.AtStay()) return PosadkaStay::Camera(V);
     if (V.AtBog()) return PosadkaBog::Camera(V);

@@ -4,6 +4,7 @@
 #include "PosadkaCrossTower.h"
 #include "PosadkaSummitStage.h"
 #include "PosadkaTwoYearsSet.h"
+#include "PosadkaLegacySet.h"
 #include "PosadkaShoreSet.h"
 #include "PosadkaBogScreen.h"
 #include "PosadkaStayPhone.h"
@@ -85,5 +86,10 @@ inline PosadkaStory::Handset::Mesh Part(int I,bool DealMade=true,bool Pier=false
         for (float& Coord:V.Position) Coord*=2.3f;
     }
     return M;
+}
+inline PosadkaStory::Handset::Mesh Part(int I,const Take& V)
+{
+    if (I>=Yard && V.CanLegacy() && I>=LegacyBase(V)) return PosadkaLegacy::Part(I-LegacyBase(V));
+    return Part(I,V.DealMade,V.CanReach());
 }
 }
