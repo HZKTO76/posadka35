@@ -7,6 +7,8 @@
 #include "PosadkaGatePose.h"
 #include "PosadkaSpotterPose.h"
 #include "PosadkaRowPose.h"
+#include "PosadkaTwoYearsPose.h"
+#include "PosadkaTermsPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -25,6 +27,7 @@
 #include "PosadkaWardrobe.h"
 #include <string>
 #include "PosadkaFooting.h"
+#include "PosadkaPlant.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaReunionLook.h"
 #include <cassert>
@@ -42,6 +45,7 @@ namespace FMemory {constexpr auto Memcpy=std::memcpy;constexpr auto Memcmp=std::
 namespace FMath
 {
 float Fmod(float A,float B){return std::fmod(A,B);}
+float Max(float A,float B){return std::max(A,B);}
 float Abs(float A){return std::abs(A);}
 float Clamp(float A,float B,float C){return std::clamp(A,B,C);}
 }
@@ -68,6 +72,9 @@ struct FString
 struct UMaterialInterface{};
 template<class T> T* LoadObject(void*,const char*){static T Mat;return &Mat;}
 struct FVector{double X,Y,Z;bool operator==(const FVector&)const=default;};
+FVector operator+(FVector A,FVector B){return {A.X+B.X,A.Y+B.Y,A.Z+B.Z};}
+FVector operator-(FVector A,FVector B){return {A.X-B.X,A.Y-B.Y,A.Z-B.Z};}
+#include "Ground.inl"
 struct FVector2D{float X,Y;};
 struct FColor{uint8_t R,G,B,A;};
 struct FProcMeshTangent{FVector V;bool Sign;};
@@ -84,6 +91,7 @@ public:
     Section Parts[6];
     int Count=0;
     FVector Forward{};
+    bool IsRegistered()const{return true;}
     int GetNumSections()const{return Count;}
     void SetRelativeLocationAndRotation(FVector,FRotationMatrix R){Forward=R.X;}
     void SetMaterial(int I,UMaterialInterface* M){Parts[I].Material=M;}
@@ -117,6 +125,8 @@ struct FHeroData
     TSharedPtr<const PosadkaRig::Model> Actors[2];
     int Chosen[2]{};
     auto Avatar(bool U)const{return Actors[U];}
+    // This harness supplies the two protagonists only. Never substitute a hero for the captain.
+    static TSharedPtr<const PosadkaRig::Model> Captain(){std::abort();}
     static inline const char* Wardrobe=nullptr;
     static UMaterialInterface* Outfit(bool Utug,int Slot,TSharedPtr<const PosadkaRig::Section>& Piece)
     {
@@ -133,7 +143,20 @@ struct FPosadkaHeroPose;
 struct UPosadkaHero
 {
     UProceduralMeshComponent Main,Top,*Skin=&Main,*Head=&Top,*EncoreCape=nullptr;
-    bool bPartner=false,bPassenger=false;
+    UProceduralMeshComponent *CaptainHat=nullptr,*CaptainJacket=nullptr;
+    bool bPartner=false,bPassenger=false,bCaptain=false;
+    bool HasCaptain()const;
+    FTransform Transform;
+    FloorProbe Probe;
+    bool Visible=true;
+    const FloorProbe* GetWorld()const{return &Probe;}
+    const void* GetOwner()const{return &Probe;}
+    bool IsVisible()const{return Visible;}
+    const FTransform& GetComponentTransform()const{return Transform;}
+    FVector GetComponentLocation()const{return Transform.Location;}
+    PosadkaLocomotion::Root FootOrigin()const;
+    PosadkaLocomotion::Floor GroundAt(float,float)const;
+    void Advance(float,float,bool,const FVector&,float,float,bool);
     int TakeOutfit=INDEX_NONE;
     TSharedPtr<FPosadkaHeroPose> Pose;
     bool Ready()const;
@@ -153,6 +176,7 @@ struct UPosadkaHero
                     const PosadkaBill::Take* Clinic=nullptr);
 };
 #include "Hero.inl"
+#include "Walking.inl"
 
 std::vector<uint8_t> Read(const char* Name)
 {
@@ -213,6 +237,7 @@ int main(int argc,char** argv)
     }
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
+    for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     Dialogue(Data);
     BusStopActor(Data);
     for (bool U:{false,true}) GateActor(Data,U);
@@ -359,6 +384,7 @@ void Dialogue(const TSharedPtr<FHeroData>& Data)
                 }
             }
         }
+        assert(!Driver.Probe.Calls && !Passenger.Probe.Calls);
         assert(Index==Baseline.size() && Switches==2 && Articulated>Hz/2);
         std::fprintf(stderr,"seated hz=%d ticks=%d open=%d switches=%d compared_vectors=%zu\n",
             Hz,2*Hz+1,Articulated,Switches,Index);

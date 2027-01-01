@@ -396,7 +396,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
                     Focus=GetActorTransform().InverseTransformVectorNoScale(There-Here);
             }
         }
-        Hero->Advance(DeltaSeconds,float(VelocityNow.Size2D()),float(VelocityNow.Z),
+        Hero->Advance(DeltaSeconds,float(VelocityNow.Z),
             MotionComponent->IsFalling(),Focus,Gap);
         return;
     }
@@ -405,7 +405,6 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     const bool Pull=LiveMode && LiveMode->bChapters && LiveMode->Walker==this && LiveMode->Ditch.Pull;
     if (!Pull && PC->WasInputKeyJustPressed(EKeys::V)) ToggleView();
     bUseControllerRotationYaw=!Pull && !bThirdPerson;
-    float Approach=0.f;
     if (Pull)
     {
         const auto Site=PosadkaDitch::NearClub(LiveMode->Chapters.Book.First(3));
@@ -414,7 +413,6 @@ void APosadkaWalker::Tick(float DeltaSeconds)
         AddActorWorldOffset(Step*Site.StepFraction(.01*Step.Size(),DeltaSeconds),true);
         const double Door=FMath::RadiansToDegrees(Site.Yaw)-90.;
         SetActorRotation(FRotator(0,FMath::FixedTurn(GetActorRotation().Yaw,Door,480.*double(DeltaSeconds)),0));
-        if (DeltaSeconds>0.f) Approach=float((GetActorLocation()-From).Size()/DeltaSeconds);
     }
     if (bThirdPerson)
     {
@@ -431,7 +429,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     }
     // Не замораживаем фазу походки скрытого героя в виде от первого лица.
     const FVector Motion=GetVelocity();
-    Hero->Advance(DeltaSeconds,FMath::Max(Approach,float(Motion.Size2D())),float(Motion.Z),MotionComponent->IsFalling(),FVector::ZeroVector,Gap,
+    Hero->Advance(DeltaSeconds,float(Motion.Z),MotionComponent->IsFalling(),FVector::ZeroVector,Gap,
         Pull ? float(LiveMode->Ditch.T):-1.f,Pull && LiveMode->Ditch.Hit);
     float DX = 0, DY = 0;
     PC->GetInputMouseDelta(DX, DY);

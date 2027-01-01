@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
+namespace PosadkaLocomotion { struct Floor; struct Root; }
 namespace PosadkaCafe { struct Take; }
 namespace PosadkaBulletin { struct Take; }
 namespace PosadkaShift { struct Take; }
@@ -35,7 +36,7 @@ public:
     void LookAtPartner(float Seconds,float Yaw,float Pitch);
     void Converse(const PosadkaFace::Cue& Line);
     void PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot=nullptr);
-    void Advance(float DeltaSeconds,float SpeedCm,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
+    void Advance(float DeltaSeconds,float VerticalCm,bool bAirborne,const FVector& Focus=FVector::ZeroVector,
                  float FloorGapCm=0,float LatchTime=-1.f,bool bFreed=false);
     void SeatPassenger(bool bUtug);
     bool Photograph(bool bUtug,const PosadkaPassenger::Frame& Grip,float Seconds,const PosadkaFace::Cue* Line=nullptr);
@@ -61,6 +62,8 @@ protected:
     virtual void BeginPlay() override;
 
 private:
+    PosadkaLocomotion::Root FootOrigin() const;
+    PosadkaLocomotion::Floor GroundAt(float ForwardCm,float RightCm) const;
     bool RebuildAvatar(bool bRequested);
     void UpdatePose(float Vertical,float Steer,bool bCreate,const PosadkaSpotter::Cue* Guide=nullptr,
                     const PosadkaRow::Take* Row=nullptr,const PosadkaWard::Rescue* Ward=nullptr,
