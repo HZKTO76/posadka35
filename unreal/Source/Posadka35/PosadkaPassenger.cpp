@@ -14,6 +14,7 @@
 void APosadkaMode::HidePassenger()
 {
     PhoneTake={};
+    AfterPhoto={};
     bPhoneInsert=false;
     if (IsValid(Passenger)) Passenger->SetVisibility(false,true);
     if (IsValid(HandsetMesh)) HandsetMesh->SetVisibility(false);

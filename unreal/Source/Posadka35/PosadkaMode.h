@@ -76,6 +76,7 @@
 #include "PosadkaFinaleAudio.h"
 #include "PosadkaRescue.h"
 #include "PosadkaPhoneTake.h"
+#include "PosadkaStationReaction.h"
 #include "PosadkaConfrontation.h"
 #include "PosadkaProof.h"
 #include "PosadkaHandoff.h"
@@ -209,6 +210,7 @@ public:
     PosadkaStory::Proof Trial;
     PosadkaStory::KrosCue Memory;
     PosadkaStory::HandoffTalk Talk;
+    PosadkaFace::StationReaction AfterPhoto;
     PosadkaStory::WalkTalk StreetTalk;
     PosadkaReunion::Life Reunion;
     PosadkaReunion::Pastime Downtime;
