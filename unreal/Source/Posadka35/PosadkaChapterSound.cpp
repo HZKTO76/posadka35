@@ -35,6 +35,7 @@
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaLineLines.h"
+#include "PosadkaGraceLines.h"
 #include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
@@ -399,6 +400,37 @@ void APosadkaMode::StopLineSound()
     if (LineTap.IsValid()) LineTap->Stop();
     LineNotice=nullptr;
     LineTap=nullptr;
+}
+
+void APosadkaMode::GraceSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Grace;
+    const auto Track=PosadkaGrace::Dialogue::Play(V);
+    if (Track.empty()) {StopGraceSound();return;}
+    if (GraceEcho.IsValid()) GraceEcho->Stop();
+    GraceEcho=nullptr;
+    PlayChapterSignal(this,GraceNotice,Track,0.,true,V.Parts()>0);
+    if (V.Now==PosadkaGrace::Phase::Listen)
+        PlayChapterSignal(this,GraceEcho,PosadkaGrace::Foley::Reels(V.Pick),0.,true);
+}
+
+// Остановить двигатель, не прерывая фон комнаты.
+void APosadkaMode::GraceClick()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,GraceEcho,PosadkaGrace::Foley::Click(),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopGraceSound()
+{
+    VoiceTail={};
+    if (GraceNotice.IsValid()) GraceNotice->Stop();
+    if (GraceEcho.IsValid()) GraceEcho->Stop();
+    GraceNotice=nullptr;
+    GraceEcho=nullptr;
 }
 
 void APosadkaMode::PriceSound()

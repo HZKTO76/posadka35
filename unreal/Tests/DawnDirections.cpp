@@ -15,6 +15,7 @@
 #include "PosadkaEscape.h"
 #include "PosadkaLineRun.h"
 #include "PosadkaWharfRoad.h"
+#include "PosadkaGraceRoad.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSidingRun.h"
 #include "PosadkaCylinderRun.h"
@@ -127,6 +128,7 @@ struct APosadkaMode
     PosadkaMeet::Order MeetOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaGrace::Order GraceOrder;
     PosadkaPrice::Order PriceOrder;
     PosadkaWharf::Order WharfOrder;
     PosadkaGift::Order GiftOrder;
@@ -146,6 +148,7 @@ struct APosadkaMode
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bGraceMissing=false;
     bool bPriceMissing=false;
     bool bWharfMissing=false;
     bool bGiftMissing=false;
@@ -322,6 +325,7 @@ struct APosadkaHud
     void MeetDirection(const APosadkaMode&,float,float,float);
     void BackwaterDirection(const APosadkaMode&,float,float,float);
     void PierDirection(const APosadkaMode&,float,float,float);
+    void GraceDirection(const APosadkaMode&,float,float,float);
     void PriceDirection(const APosadkaMode&,float,float,float);
     void WharfDirection(const APosadkaMode&,float,float,float);
     void GiftDirection(const APosadkaMode&,float,float,float);
@@ -390,7 +394,7 @@ static bool Near(FVector2D A,FVector2D B)
 }
 #endif
 
-#if !defined(P35_PRICE_DIRECTIONS) && !defined(P35_WHARF_DIRECTIONS) && !defined(P35_GIFT_DIRECTIONS) && !defined(P35_LINE_DIRECTIONS) && !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS) && !defined(P35_LATCH_DIRECTIONS) && !defined(P35_SPARE_DIRECTIONS) && !defined(P35_SIDING_DIRECTIONS) && !defined(P35_CONVOY_DIRECTIONS) && !defined(P35_OPENAIR_DIRECTIONS) && !defined(P35_CONTRACT_DIRECTIONS) && !defined(P35_STUDIO_DIRECTIONS) && !defined(P35_WINDOW_DIRECTIONS) && !defined(P35_CYLINDER_DIRECTIONS) && !defined(P35_MIDNIGHT_DIRECTIONS) && !defined(P35_RELAY_DIRECTIONS) && !defined(P35_CARGO_DIRECTIONS) && !defined(P35_BACKWATER_DIRECTIONS) && !defined(P35_PIER_DIRECTIONS) && !defined(P35_REEL_DIRECTIONS) && !defined(P35_HALT_DIRECTIONS) && !defined(P35_SPOOL_DIRECTIONS) && !defined(P35_LOT_DIRECTIONS) && !defined(P35_SILENCE_DIRECTIONS) && !defined(P35_APRON_DIRECTIONS) && !defined(P35_AIRLIFT_DIRECTIONS) && !defined(P35_LEFT_DIRECTIONS) && !defined(P35_MEET_DIRECTIONS) && !defined(P35_SCORE_DIRECTIONS) && !defined(P35_HEIR_DIRECTIONS) && !defined(P35_CINEMA_DIRECTIONS) && !defined(P35_SOLO_DIRECTIONS) && !defined(P35_TOUR_DIRECTIONS) && !defined(P35_SUITE_DIRECTIONS) && !defined(P35_FUND_DIRECTIONS) && !defined(P35_ADVANCE_DIRECTIONS) && !defined(P35_BANKYARD_DIRECTIONS) && !defined(P35_BUSSTOP_DIRECTIONS) && !defined(P35_ESCAPE_DIRECTIONS) && !defined(P35_EIGHT_DIRECTIONS) && !defined(P35_BRACE_DIRECTIONS) && !defined(P35_COURTESY_DIRECTIONS)
+#if !defined(P35_GRACE_DIRECTIONS) && !defined(P35_PRICE_DIRECTIONS) && !defined(P35_WHARF_DIRECTIONS) && !defined(P35_GIFT_DIRECTIONS) && !defined(P35_LINE_DIRECTIONS) && !defined(P35_FAIR_DIRECTIONS) && !defined(P35_FAMILIAR_DIRECTIONS) && !defined(P35_CHECKOUT_DIRECTIONS) && !defined(P35_HOME_DIRECTIONS) && !defined(P35_DELIVERY_DIRECTIONS) && !defined(P35_SPOT_DIRECTIONS) && !defined(P35_WARM_DIRECTIONS) && !defined(P35_MARKET_DIRECTIONS) && !defined(P35_APPRAISAL_DIRECTIONS) && !defined(P35_PROOF_DIRECTIONS) && !defined(P35_DUET_DIRECTIONS) && !defined(P35_LETTER_DIRECTIONS) && !defined(P35_WALL_DIRECTIONS) && !defined(P35_LATCH_DIRECTIONS) && !defined(P35_SPARE_DIRECTIONS) && !defined(P35_SIDING_DIRECTIONS) && !defined(P35_CONVOY_DIRECTIONS) && !defined(P35_OPENAIR_DIRECTIONS) && !defined(P35_CONTRACT_DIRECTIONS) && !defined(P35_STUDIO_DIRECTIONS) && !defined(P35_WINDOW_DIRECTIONS) && !defined(P35_CYLINDER_DIRECTIONS) && !defined(P35_MIDNIGHT_DIRECTIONS) && !defined(P35_RELAY_DIRECTIONS) && !defined(P35_CARGO_DIRECTIONS) && !defined(P35_BACKWATER_DIRECTIONS) && !defined(P35_PIER_DIRECTIONS) && !defined(P35_REEL_DIRECTIONS) && !defined(P35_HALT_DIRECTIONS) && !defined(P35_SPOOL_DIRECTIONS) && !defined(P35_LOT_DIRECTIONS) && !defined(P35_SILENCE_DIRECTIONS) && !defined(P35_APRON_DIRECTIONS) && !defined(P35_AIRLIFT_DIRECTIONS) && !defined(P35_LEFT_DIRECTIONS) && !defined(P35_MEET_DIRECTIONS) && !defined(P35_SCORE_DIRECTIONS) && !defined(P35_HEIR_DIRECTIONS) && !defined(P35_CINEMA_DIRECTIONS) && !defined(P35_SOLO_DIRECTIONS) && !defined(P35_TOUR_DIRECTIONS) && !defined(P35_SUITE_DIRECTIONS) && !defined(P35_FUND_DIRECTIONS) && !defined(P35_ADVANCE_DIRECTIONS) && !defined(P35_BANKYARD_DIRECTIONS) && !defined(P35_BUSSTOP_DIRECTIONS) && !defined(P35_ESCAPE_DIRECTIONS) && !defined(P35_EIGHT_DIRECTIONS) && !defined(P35_BRACE_DIRECTIONS) && !defined(P35_COURTESY_DIRECTIONS)
 static void Pin(APosadkaMode& M,APosadkaHud& H)
 {
     M.bMap=true;

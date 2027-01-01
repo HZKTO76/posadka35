@@ -24,6 +24,7 @@
 #include "PosadkaApronRun.h"
 #include "PosadkaBackwaterRun.h"
 #include "PosadkaPierRun.h"
+#include "PosadkaGraceRun.h"
 #include "PosadkaPriceRun.h"
 #include "PosadkaWharfRun.h"
 #include "PosadkaGiftRun.h"
@@ -82,6 +83,7 @@ struct Night
     PosadkaAirlift::Take Airlift;
     PosadkaBackwater::Take Backwater;
     PosadkaPier::Take Pier;
+    PosadkaGrace::Take Grace;
     PosadkaPrice::Take Price;
     PosadkaWharf::Take Wharf;
     PosadkaGift::Take Gift;

@@ -47,6 +47,7 @@
 #include "PosadkaLotLines.h"
 #include "PosadkaLineLines.h"
 #include "PosadkaPriceLines.h"
+#include "PosadkaGraceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
@@ -173,6 +174,8 @@ struct UGameplayStatics
     static inline bool Muted=false,Paused=false;
     // В №57 счёт и ответ игроку звучат одновременно.
     static inline UAudioComponent* Output=&Device;
+    // №85. Комната и катушки запускаются в одном вызове GraceSound.
+    static inline UAudioComponent* Following=nullptr;
     static bool IsGamePaused(APosadkaMode*) {return Paused;}
     static UAudioComponent* CreateSound2D(APosadkaMode*,USoundWaveProcedural* Wave)
     {
@@ -180,7 +183,9 @@ struct UGameplayStatics
         Output->SetSound(Wave);
         Stream=*Wave;
         Output->bIsUISound=true;
-        return Muted ? nullptr:Output;
+        auto* Current=Output;
+        if (Following) {Output=Following;Following=nullptr;}
+        return Muted ? nullptr:Current;
     }
 };
 struct APosadkaMode
@@ -209,6 +214,7 @@ struct APosadkaMode
         PosadkaBackwater::Take Backwater;
         PosadkaLot::Take Lot;
         PosadkaPrice::Take Price;
+        PosadkaGrace::Take Grace;
         PosadkaWharf::Take Wharf;
         PosadkaGift::Take Gift;
         PosadkaReel::Take Reel;
@@ -248,6 +254,10 @@ struct APosadkaMode
     void PriceSound();
     void PriceClick();
     void StopPriceSound();
+    TWeakObjectPtr<UAudioComponent> GraceNotice,GraceEcho;
+    void GraceSound();
+    void GraceClick();
+    void StopGraceSound();
     TWeakObjectPtr<UAudioComponent> WharfNotice,WharfEcho;
     void WharfSound();
     void WharfClick();
@@ -541,6 +551,13 @@ std::vector<int16_t> Play(Beat Part,const PosadkaChapters::Reading& B,int Pick)
 }
 }
 namespace PosadkaPrice::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaGrace::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1836,6 +1853,60 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaGrace;
+        using P=X::Phase;
+        APosadkaMode Run;
+        UAudioComponent Deck;
+        auto& V=Run.Motel.Grace;
+        V.Pick=1;V.Signal=3;V.Cut(P::Listen);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.GraceSound();Run.GraceClick();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.GraceSound();Run.GraceClick();UGameplayStatics::Paused=false;
+        assert(!Run.GraceNotice.IsValid() && !Run.GraceEcho.IsValid() && Device.Starts==Starts);
+        const auto Start=[&]()
+        {
+            if (V.Now==P::Listen) UGameplayStatics::Following=&Deck;
+            Run.GraceSound();
+            assert(!UGameplayStatics::Following);
+            UGameplayStatics::Output=&Device;
+            assert(Run.GraceNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Listen)
+            {
+                assert(Deck.Playing && !Deck.bIsUISound && Run.GraceEcho.IsValid());
+                assert(Deck.Wave->Queued==X::Foley::Reels(V.Pick) && Device.Wave->Queued.size()==5400*96);
+            }
+            else assert(!Run.GraceEcho.IsValid() && !Deck.Playing);
+        };
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Start();
+            if (V.Now==P::Listen) for (double T:{3.,3.8})
+            {
+                V.T=T;V.Advance(1./60.,0,true);
+                assert(V.Hit==T && V.Matched==(T>3.) && V.Now==P::Listen);
+                const auto* Main=Device.Wave;
+                UGameplayStatics::Output=&Deck;Run.GraceClick();UGameplayStatics::Output=&Device;
+                assert(Deck.Wave->Queued==X::Foley::Click() && Deck.Playing && !Run.VoiceTail.End);
+                assert(Main==Device.Wave && Device.Playing && Main->Queued==X::Foley::Sound(V));
+                if (!V.Matched)
+                {
+                    V.Advance(1./60.,0,false,true);
+                    assert(!V.T && V.Hit<0. && V.Retried);
+                    Start();
+                }
+            }
+        }
+        Run.StopGraceSound();Run.StopGraceSound();
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.GraceNotice.IsValid());
+        assert(Deck.Starts==4 && Deck.Fades==2 && !Deck.Playing && !Run.GraceEcho.IsValid());
     }
     {
         namespace X=PosadkaPrice;
