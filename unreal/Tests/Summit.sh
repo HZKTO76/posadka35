@@ -15,7 +15,14 @@ done
 "$out/SummitWalk" "$data" "$utug" > "$out/summit-walk.csv"
 "$out/SummitSound" > "$out/summit-sound.csv"
 "$out/SummitLines" > "$out/summit-lines.csv"
-for plan in 1 2; do
+for part in Pose Scene Sound Signal; do
+    "${CXX:-c++}" "${flags[@]}" "Tests/Disc$part.cpp" -o "$out/Disc$part"
+done
+"$out/DiscSignal" > "$out/disc-signal.csv"
+"$out/DiscScene" > "$out/disc-scene.csv"
+"$out/DiscPose" "$data" "$utug" > "$out/disc-pose.csv"
+"$out/DiscSound" > "$out/disc-sound.csv"
+for plan in 1 2 3 4; do
     "$out/scene/SummitExport" "$data" "$utug" "$out/scene" "$plan" "-$plan" > "$out/plan$plan.csv"
 done
 python3 - "$out" <<'PY'
@@ -26,7 +33,7 @@ import sys
 root = Path(sys.argv[1])
 with (root / 'timing.csv').open('w', newline='') as out:
     writer = csv.writer(out, lineterminator='\n')
-    for plan in (1, 2):
+    for plan in (1, 2, 3, 4):
         with (root / f'plan{plan}.csv').open() as csv_file:
             rows = csv.reader(csv_file)
             header = next(rows)
