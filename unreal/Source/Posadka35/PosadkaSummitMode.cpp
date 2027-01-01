@@ -84,8 +84,13 @@ bool APosadkaMode::TickSummit(float Dt)
     if (V.Now==P::LastFrame)
     {
         const int Number=V.Pick;
+        const bool Recorded=V.AtBog() && V.Feed;
         StopStarlet();Chapters.Open=true;
-        if (Chapters.Book.Record(Number,false)) SaveChapters();
+        if (Chapters.Book.Record(Number,false))
+        {
+            Chapters.Book.BoxFeed=Recorded;
+            SaveChapters();
+        }
         return true;
     }
     if (Audio) SummitSound();

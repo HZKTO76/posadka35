@@ -31,6 +31,7 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
         Row(UTF8_TO_TCHAR(Epilogue(*End)),203,22,Paper);
         Row(UTF8_TO_TCHAR(R.Place()),269,20,Cool);
         Row(End->Adapted ? TEXT("Предварительная ветка") : TEXT("Эпилог"),316,18,Warm);
+        if (const auto* Note=R.TrackNote()) Row(UTF8_TO_TCHAR(Note),371,19,Paper);
     }
     else
     {

@@ -632,7 +632,7 @@ bool APosadkaMode::UpdateStarlet()
             I==PosadkaProof::Fader);
         if (Show && (Cut || Spot || Yard || Pad || Mixing || Weighing || (Motel.Number==33 && I>=2 && I!=3) || (Motel.Number==30 && I>=PosadkaDelights::Envelope) || (Motel.Number==28 && I==S::Bird) || I==S::Slider || (I==S::Tag && Motel.Lobby())))
         {
-            if (Motel.Number==93 && I>=PosadkaSummit::Splash && I<PosadkaSummit::Yard)
+            if (Motel.Number==93 && Motel.Summit.AtBridge() && I>=PosadkaSummit::Splash && I<PosadkaSummit::Yard)
             {
                 const auto Water=PosadkaWave::Surface(Motel.Summit,I-PosadkaSummit::Splash);
                 Mesh->SetRelativeScale3D(FVector(Water.Size.X,Water.Size.Y,Water.Size.Z));

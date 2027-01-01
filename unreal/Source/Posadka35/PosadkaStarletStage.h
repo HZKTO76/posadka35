@@ -80,8 +80,8 @@ using PosadkaFirst::Mark;
 using PosadkaFirst::Point;
 using PosadkaFirst::Shot;
 inline constexpr Mark Counter{-64.f,13.f,0.f,0.f},Chair{-97.f,-19.f,0.f,-18.f},Patient{0.f,0.f,-25.f,0.f};
-inline bool ShowPartner(const Night& N){return N.Number==93 ? true:N.Number==91 ? PosadkaDesk::ActorVisible(N.Desk,true):N.Number==90 ? PosadkaPardon::ActorVisible(N.Pardon,true):N.Number==89 ? PosadkaLanding::ActorVisible(N.Landing,true):N.Number==88 ? PosadkaRotor::Aboard(N.Rotor):N.Number!=68 && N.Number!=73;}
-inline bool ShowWriter(const Night& N){return N.Number==93 ? true:N.Number==91 ? PosadkaDesk::ActorVisible(N.Desk,false):N.Number==90 ? PosadkaPardon::ActorVisible(N.Pardon,false):N.Number==89 ? PosadkaLanding::ActorVisible(N.Landing,false):(N.Number==87 || N.Number==66 || N.Number==67 || N.Number==69 || N.Number==72 || N.Number==74) ? false:N.Number==49 ? N.Contract.Pair():N.Number==60 || !N.Lobby();}
+inline bool ShowPartner(const Night& N){return N.Number==93 ? !N.Summit.AtBog():N.Number==91 ? PosadkaDesk::ActorVisible(N.Desk,true):N.Number==90 ? PosadkaPardon::ActorVisible(N.Pardon,true):N.Number==89 ? PosadkaLanding::ActorVisible(N.Landing,true):N.Number==88 ? PosadkaRotor::Aboard(N.Rotor):N.Number!=68 && N.Number!=73;}
+inline bool ShowWriter(const Night& N){return N.Number==93 ? !N.Summit.AtBog():N.Number==91 ? PosadkaDesk::ActorVisible(N.Desk,false):N.Number==90 ? PosadkaPardon::ActorVisible(N.Pardon,false):N.Number==89 ? PosadkaLanding::ActorVisible(N.Landing,false):(N.Number==87 || N.Number==66 || N.Number==67 || N.Number==69 || N.Number==72 || N.Number==74) ? false:N.Number==49 ? N.Contract.Pair():N.Number==60 || !N.Lobby();}
 inline Mark Writer(const Night& N)
 {
     if (N.Number==57) return PosadkaEight::Where(N.Eight,false);
