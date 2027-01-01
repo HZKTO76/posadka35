@@ -90,6 +90,26 @@ inline void Rush(Pcm& Out)
     Shot(Out,SecondMs,-.59,6540,6650);
 }
 
+// Утюг тянется к Царёву. За плечом слева слышен подклад, к середине
+// кадра рукав натягивается. Свободный край шуршит позже самого взмаха.
+inline void Jacket(Pcm& Out)
+{
+    Cloth(Out,5080,298,-.56,.43);
+    Cloth(Out,5210,309,-.14,.51);
+
+    // После касания плечом вес переходит на бок. Убывающая скорость
+    // убирает шелест по каменной крошке раньше, чем глухое трение ткани.
+    constexpr int Length=769;
+    Place(Out,6730,Length,-.57,[Body=Air{},Edge=Air{},Nap=Air{}](int I) mutable
+    {
+        const double Speed=Soft(Length*Ms-I,584*Ms);
+        const double Drag=Body.Band(Noise(132807+I),.006,.068);
+        const double Grit=Edge.Band(Noise(87047-I),.07,.16+.36*Speed);
+        const double Pressure=Soft(I,226*Ms)*(.68+14.*std::abs(Nap.Band(Noise(39176+I),.0003,.003)));
+        return Pressure*Speed*(1670.*Drag+640.*Speed*Grit);
+    });
+}
+
 inline void Rail(Pcm& Out)
 {
     for (int At:{2480,3010,3540}) Foot(Out,At,.44,.77,true);
@@ -205,7 +225,11 @@ inline std::vector<int16_t> Sound(int Id)
     if (!SpanMs(Id)) return {};
     auto Out=Detail::Bridge(Id);
     Detail::Signal(Out);
-    if (Id==27) Detail::Rush(Out);
+    if (Id==27)
+    {
+        Detail::Rush(Out);
+        Detail::Jacket(Out);
+    }
     else Detail::River(Out,Id);
     return Out;
 }
