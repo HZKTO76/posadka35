@@ -113,6 +113,7 @@ public:
         float Planted[2],Inside[2];
         Axes Boot[2];
         float Drop=.044f*S.Landing;
+        const float BendStep=Travel ? Smooth((1.f-S.Amplitude)*2.4f):0.f;
         for(int I:{0,1})
         {
             auto& P=Pair[I];
@@ -123,8 +124,11 @@ public:
             Phase-=std::floor(Phase);
             if (Travel)
             {
-                // Цикл P35G перекатывается с полной подошвы на носок.
-                // Отпускаем пятку, пока ещё опираемся на подушечку стопы.
+                // При смене курса задерживаем касание пятки. Кривая
+                // непрерывна при переходе через границу цикла.
+                const float HeelUp=Smooth((.22f-Phase)/.12f)+Smooth((Phase-.75f)/.19f);
+                Lift=.018f*(1.f-S.StepWeight)*HeelUp;
+                // Пятка уходит вверх, пока вес ещё на подушечке стопы.
                 const float Heel=.105f-.084f*S.Run;
                 // В дуге стопа дольше поддерживает корпус. На прямой
                 // оставляем колену больше времени для переноса вперёд.
@@ -133,7 +137,7 @@ public:
                 W=Smooth((Phase-Heel)/.041f)*Smooth((Toe+.123f-Phase)/.123f);
                 // На переносе бегового шага исходный клип задевает землю
                 // до реального приземления. Убираем повторный удар пятки.
-                Lift=.035f*S.Run*Smooth((Phase-.79f)/.115f)*Smooth((1.f-Phase)/.045f);
+                Lift+=.035f*S.Run*Smooth((Phase-.79f)/.115f)*Smooth((1.f-Phase)/.045f);
                 // На шаге отрываем носок до маха. При укороченном шаге
                 // разворота вес ещё на этой ноге, вторую рано ставить на пол.
                 const float Swing=.018f*(1.f-S.Run)*Smooth((S.Amplitude-.86f)/.14f);
@@ -177,9 +181,18 @@ public:
                 const float Strength=W*std::min(1.f,ReachLimit/std::max(.001f,Length));
                 A=A+Delta*Strength;
                 // Если разворот вынуждает снять опору раньше, переносим ногу через воздух.
-                Lift+=.044f*Smooth((Length-.115f)/.145f)*W;
+                Lift+=.044f*Smooth((Length-.115f)/.145f)*W*(1.f-BendStep);
                 A.X=I ? std::min(-.043f,A.X):std::max(.043f,A.X);
                 Heading=Arc*Strength;
+            }
+            if (BendStep>0.f)
+            {
+                // Освободить место для другой ноги и оторвать носок
+                // только после того, как вес перешёл на новую опору.
+                const float Clearance=.043f+.018f*BendStep;
+                A.X=I ? std::min(-Clearance,A.X):std::max(Clearance,A.X);
+                const float Swing=Smooth((Phase-.68f)/.15f)*Smooth((1.f-Phase)/.14f);
+                Lift+=.042f*Swing*BendStep;
             }
             const Floor F=Sample(A);
             const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
@@ -213,7 +226,7 @@ public:
         // опоры. При повороте ноги уже согнуты из-за короткого шага.
         const float Strike=std::fmod(S.Phase,.5f);
         const float Load=Smooth(Strike/.10f)*Smooth((.34f-Strike)/.14f);
-        const float Extension=.859f-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
+        const float Extension=.859f-.009f*BendStep-.012f*Load*S.Move*(1.f-S.Run)*(1.f-Smooth(std::abs(S.Turn)*3.f));
         for (int I:{0,1})
         {
             const Vec A=Goal[I];

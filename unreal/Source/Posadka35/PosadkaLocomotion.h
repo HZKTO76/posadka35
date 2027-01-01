@@ -23,7 +23,7 @@ struct State
     Root At;
     Mode Current=Mode::Rest;
     float Phase=0,Move=0,Run=0,Air=0,Speed=0,Turn=0,Lean=0,Pitch=0,Landing=0;
-    float Amplitude=1;
+    float Amplitude=1,StepWeight=1;
     float Dt=0,Distance=0,YawStep=0,Still=0;
     bool Tracked=false,Cut=false;
 
@@ -44,7 +44,8 @@ struct State
     void Advance(Root Next,float Seconds,bool Falling,float Vertical)
     {
         Dt=std::clamp(Seconds,0.f,.1f);
-        const float D=float(std::hypot(Next.X-At.X,Next.Y-At.Y));
+        const double DX=Next.X-At.X,DY=Next.Y-At.Y;
+        const float D=float(std::hypot(DX,DY));
         const float Angle=float(std::remainder(Next.Yaw-At.Yaw,360.));
         Cut=!Tracked || Seconds>.25f || D>std::max(5.f,800.f*Seconds) ||
             std::abs(At.Z-Next.Z)>95. || std::abs(Angle)>70.f || (Dt==0 && (D>0 || Angle!=0));
@@ -100,13 +101,21 @@ struct State
         Air=Ease(Air,Falling ? 1.f:0.f,32.f);
         // Подворот на месте и при смене курса. Широкий мах прямого
         // шага во время полуоборота заставил бы ботинки описать дугу.
-        Amplitude=Ease(Amplitude,1.f-.53f*Smooth((std::abs(Rate)-195.f)/180.f),22.f);
+        Amplitude=Ease(Amplitude,1.f-.53f*Smooth((std::abs(Rate)-195.f)/180.f),8.f);
         Turn=Ease(Turn,std::clamp(Rate/350.f,-1.f,1.f),14.f);
         Lean=Ease(Lean,Turn*std::min(Speed/400.f,1.f),12.f);
         Pitch=Ease(Pitch,std::clamp((Speed-Before)/(Dt*1350.f),-1.f,1.f),11.f);
-        // Ограничение частоты при резком старте и на первом кадре после упора.
-        const float Stride=PosadkaGait::Library::StrideCm(Run)*std::max(.12f,Move);
-        const float Step=Travel ? std::min(D/Stride,2.3f*Seconds):0.f;
+        // Пока корпус догоняет новое направление, часть пути проходит
+        // вокруг опорной ноги. Не запускаем ещё один прямой шаг назад.
+        // Вектор получаем от компонента, независимо от ввода ведущего.
+        const double Heading=Next.Yaw*.017453292519943295;
+        const float Along=Travel ? float((DX*std::cos(Heading)+DY*std::sin(Heading))/D):1.f;
+        const float Pivoting=Smooth((.99f-Along)/.44f)*Smooth((std::abs(Rate)-120.f)/120.f);
+        StepWeight=Ease(StepWeight,1.f-.9f*Pivoting,27.f);
+        // У короткого шага в повороте такая же короткая дистанция за цикл.
+        const float Stride=PosadkaGait::Library::StrideCm(Run)*std::max(.12f,Move)*Amplitude;
+        // Не ускорять шаг рывком сразу после упора в препятствие.
+        const float Step=Travel ? std::min(D*StepWeight/Stride,2.3f*Seconds):0.f;
         Phase+=Step+Centre(Run)-Centre(OldRun);
         Phase-=std::floor(Phase);
     }
