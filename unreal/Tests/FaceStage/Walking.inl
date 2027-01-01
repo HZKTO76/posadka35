@@ -89,3 +89,113 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     for (int I=0;I<Hz/5;++I) Tick(0,true);
     assert(S.Walk.Current==PosadkaLocomotion::Mode::Flight);
 }
+
+// Отдельно измеряем вход в жест, отмену на месте и отмену с реверсом.
+// Пробы земли и вершины читаем с той же границы компонента, что в Walking.
+void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
+{
+    UPosadkaHero Actor;
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(Partner));
+    auto& W=Actor.Probe;
+    W.Raised=true;
+    const float Dt=1.f/Hz;
+    const auto Tick=[&](){Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);};
+    const auto& Rest=S.Avatar->Parts[PosadkaRig::Body].Rest;
+    const auto& Points=Actor.Main.Parts[PosadkaRig::Body].P;
+    double Penetration=0;
+    const auto Rise=[&]()
+    {
+        double Low[2]{999,999};
+        for (size_t I=0;I<Rest.size();++I)
+        {
+            if (Rest[I].P.Y>.125f) continue;
+            const int Side=Rest[I].P.X<0;
+            Low[Side]=std::min(Low[Side],Points[I].Z);
+            // В стойке корпус повёрнут на 90°. Высота известна в каждой
+            // вершине из аналитического рельефа, без новой трассировки.
+            const double X=-Points[I].Y;
+            const double Floor=X>0. ? 8.+.125*(X-10.):0.;
+            Penetration=std::max(Penetration,Floor-(Points[I].Z+2.));
+        }
+        return Low[0]-Low[1];
+    };
+    for (int I=0;I<=Hz/3;++I) Tick();
+    const double Start=Rise();
+    assert(Start>5 && Start<11);
+    Penetration=0;
+    // Beat 4 — продолжаем ритм ожидавшего напарника после Tab.
+    // Beat 2 — обмен жестами и резкая смена направления при отмене.
+    const bool Reverse=Beat==2;
+    PosadkaReunion::Situation Situation;
+    Situation.Utug=Partner;
+    Situation.Clear=true;
+    Situation.Gap=215.;
+    auto Shot=PosadkaReunion::Choose(Situation,Beat);
+    Shot.Entry=Reverse ? 0.:1.;
+    const int Probes=W.Calls;
+    double Entry=0,Last=Start,Jump=0,Error=0;
+    const int Frames=Hz/5;
+    for (int I=0;I<Frames*2;++I)
+    {
+        if (I<Frames)
+        {
+            Shot.Seconds=I*Dt;
+            Actor.PerformMoment(Beat,true,float(Shot.Entry+Shot.Seconds),&Shot);
+            Actor.LookAtPartner(float(Shot.Seconds),.55f,.1f);
+        }
+        else
+        {
+            if (I==Frames) Actor.PerformMoment(-1,true,0,nullptr);
+            if (Reverse)
+            {
+                Actor.Transform.Location.Y-=std::min(200.,1350.*(I-Frames+1)/Hz)/Hz;
+                Actor.Transform.Yaw+=420./Hz;
+            }
+        }
+        Tick();
+        if (I==Frames) assert(!S.bActing && S.Weight>0);
+        if (I>=Frames && Reverse) continue;
+        const double Now=Rise();
+        if (I==0)
+        {
+            Entry=Now;
+            const auto* File=std::getenv("P35_MOMENT_MESH");
+            if (File && !Partner && Hz==60 && Beat==4)
+            {
+                // Первый кадр жеста. Треугольники ниже колена, см вдоль
+                // бордюра, над плоскостью земли и к контрольной камере.
+                std::ofstream Out(File,std::ios::binary);
+                const auto& Index=S.Avatar->Parts[PosadkaRig::Body].Index;
+                for (size_t J=0;J<Index.size();J+=3)
+                {
+                    if (Points[Index[J]].Z>50.) continue;
+                    for (int K=0;K<3;++K)
+                    {
+                        const auto V=Index[J+K];
+                        const auto P=Points[V],N=S.Dynamic[0].N[V];
+                        const float Values[]{float(-P.Y),float(P.Z+2.),float(P.X),
+                                             float(-N.Y),float(N.Z),float(N.X)};
+                        Out.write(reinterpret_cast<const char*>(Values),sizeof(Values));
+                    }
+                }
+                assert(Out.good());
+            }
+        }
+        Error=std::max(Error,std::abs(Now-Start));
+        Jump=std::max(Jump,std::abs(Now-Last));
+        Last=Now;
+    }
+    assert(!S.bActing && S.Weight==0);
+    if (Reverse) assert(S.Walk.Speed>190 && !S.Walk.Cut);
+    const int Calls=W.Calls-Probes;
+    std::fprintf(stderr,"moment,%s,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        Partner ? "Utug":"Tsarev",Hz,Beat,Frames*2,Calls,Start,Entry,Jump,Error,Penetration);
+#if defined(P35_BEFORE_MOMENT)
+    assert(Calls<Frames && Error>5. && Penetration>5.);
+#else
+    assert(Calls==4*Frames && Error<.5 && Jump<.25 && Penetration<.15);
+#endif
+}

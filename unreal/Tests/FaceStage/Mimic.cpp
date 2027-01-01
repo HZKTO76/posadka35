@@ -34,6 +34,7 @@
 #include "PosadkaReunionLook.h"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 
@@ -159,6 +160,8 @@ struct UPosadkaHero
     PosadkaLocomotion::Root FootOrigin()const;
     PosadkaLocomotion::Floor GroundAt(float,float)const;
     void Advance(float,float,bool,const FVector&,float,float,bool);
+    void PerformMoment(int,bool,float,const PosadkaReunion::Moment*);
+    void LookAtPartner(float,float,float);
     int TakeOutfit=INDEX_NONE;
     TSharedPtr<FPosadkaHeroPose> Pose;
     bool Ready()const;
@@ -322,6 +325,7 @@ int main(int argc,char** argv)
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
+    for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
     Dialogue(Data);
     BusStopActor(Data);
     for (bool U:{false,true}) BridgeActor(Data,U);
