@@ -46,6 +46,7 @@
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaLotLines.h"
 #include "PosadkaLineLines.h"
+#include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
@@ -207,6 +208,7 @@ struct APosadkaMode
         PosadkaCinema::Take Cinema;
         PosadkaBackwater::Take Backwater;
         PosadkaLot::Take Lot;
+        PosadkaPrice::Take Price;
         PosadkaWharf::Take Wharf;
         PosadkaGift::Take Gift;
         PosadkaReel::Take Reel;
@@ -242,6 +244,10 @@ struct APosadkaMode
     void LineSignal(int Kind);
     void LineSound(PosadkaLine::Beat Part,int Pick);
     void StopLineSound();
+    TWeakObjectPtr<UAudioComponent> PriceNotice,PriceEcho;
+    void PriceSound();
+    void PriceClick();
+    void StopPriceSound();
     TWeakObjectPtr<UAudioComponent> WharfNotice,WharfEcho;
     void WharfSound();
     void WharfClick();
@@ -532,6 +538,13 @@ namespace PosadkaLine::Dialogue
 std::vector<int16_t> Play(Beat Part,const PosadkaChapters::Reading& B,int Pick)
 {
     return Render(Part,B,Pick,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaPrice::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
 }
 }
 namespace PosadkaWharf::Dialogue
@@ -1823,6 +1836,44 @@ int main()
         assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
         assert(!Run.VoiceTail.End);
+    }
+    {
+        namespace X=PosadkaPrice;
+        using P=X::Phase;
+        APosadkaMode Run;
+        UAudioComponent Switch;
+        auto& V=Run.Motel.Price;
+        V.Pick=1;V.Signal=2;V.Cut(P::Listen);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.PriceSound();Run.PriceClick();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.PriceSound();Run.PriceClick();UGameplayStatics::Paused=false;
+        assert(!Run.PriceNotice.IsValid() && !Run.PriceEcho.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.PriceSound();
+            assert(Run.PriceNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Listen)
+            {
+                assert(Device.Wave->Queued.size()==5400*96);
+                V.T=3.45;V.Advance(1./60.,0,true);
+                assert(V.Matched && V.Now==P(I) && Device.Wave->Queued==X::Foley::Sound(V));
+                assert(V.Hit==3.45);
+                const auto* Main=Device.Wave;
+                UGameplayStatics::Output=&Switch;Run.PriceClick();UGameplayStatics::Output=&Device;
+                assert(Run.PriceEcho.IsValid() && Switch.Wave->Queued==X::Foley::Click());
+                assert(Switch.Playing && !Switch.bIsUISound && Main==Device.Wave && Device.Playing);
+                assert(!Run.VoiceTail.End);
+            }
+        }
+        Run.StopPriceSound();Run.StopPriceSound();
+        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MasterRequests && !Run.PriceNotice.IsValid());
+        assert(Switch.Starts==1 && !Switch.Playing && !Run.PriceEcho.IsValid());
     }
     {
         namespace X=PosadkaWharf;

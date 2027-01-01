@@ -17,7 +17,7 @@ BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
 VOICES = BASE / "Content/PosadkaStory/Voices"
 FIRST = ("47", "Keys", "46", "45", "44", "43", "42", "41")
-PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83")
+PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84")
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
@@ -61,6 +61,7 @@ def schedule():
     sections["81"] = sheet(SHEETS.parent / "Line/lines81.json")
     sections["82"] = sheet(SHEETS.parent / "Gift/lines82.json")
     sections["83"] = sheet(SHEETS.parent / "Wharf/lines83.json")
+    sections["84"] = sheet(SHEETS.parent / "Price/lines84.json")
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")
@@ -101,6 +102,13 @@ def decode(path, line):
         "-ar", "24000", "-f", "s16le", "-"])
 
 
+def register_take(checked, digest, item):
+    # Повтор сцены ссылается на прежний ключ. Для нового ключа нужен отдельный дубль.
+    prior = checked.setdefault(digest, item)
+    if prior != item:
+        raise ValueError(f"Совпадают записи {prior} и {item}")
+
+
 def accept(part, group, folder, source=None, *, checked=None):
     expected = {r["key"]: r for r in group}
     if source:
@@ -126,6 +134,13 @@ def accept(part, group, folder, source=None, *, checked=None):
             if (path.is_symlink() or not path.is_file() or path.suffix != ".pcm"
                     or (not archived and path.stem not in expected)):
                 raise ValueError(f"Лишний файл {path.name}")
+            if archived and checked is not None:
+                # Семь записей №47 отсутствуют в листах, но их тоже нельзя выдать за новый дубль.
+                digest = hashlib.sha256()
+                with path.open("rb") as src:
+                    for block in iter(lambda: src.read(65536), b""):
+                        digest.update(block)
+                register_take(checked, digest.digest(), f"47/{path.stem} (архив)")
     missing = []
     for key, row in expected.items():
         path = folder / (key + ".pcm")
@@ -135,13 +150,7 @@ def accept(part, group, folder, source=None, *, checked=None):
         data = decode(path, row)
         duration, peak, rms = inspect(data, row)
         if checked is not None:
-            # Один и тот же дубль в нескольких сценах всегда ссылается
-            # на прежний ключ. Листы допускают только самостоятельные записи.
-            digest = hashlib.sha256(data).digest()
-            item = f"{part}/{key} ({row['speaker']})"
-            prior = checked.setdefault(digest, item)
-            if prior != item:
-                raise ValueError(f"Совпадают записи {prior} и {item}")
+            register_take(checked, hashlib.sha256(data).digest(), f"{part}/{key} ({row['speaker']})")
         print(f"{key},{row['speaker']},{duration:.2f},{peak:.2f},{rms:.2f}")
     return missing
 
@@ -152,6 +161,8 @@ def main():
     scope.add_argument("--part", choices=PARTS)
     scope.add_argument("--through", choices=sorted(set(PARTS) - {"Keys"}),
                        help="Проверить «Два ключа» и все главы до указанной включительно")
+    scope.add_argument("--check-duplicates", action="store_true",
+                       help="Сверить PCM всего каталога, включая архив №47. Допускает неполную выдачу")
     parser.add_argument("--source", type=Path, help="Добавить WAV, MP3, FLAC или PCM для одной части без замены")
     parser.add_argument("--require-all", action="store_true", help="Ошибка при отсутствии хотя бы одной фразы")
     parser.add_argument("--voices", type=Path, default=VOICES, help="Каталог Voices в отдельной копии ветки записи")
@@ -170,7 +181,7 @@ def main():
         sections = {part: group for part, group in sections.items()
                     if part == "Keys" or int(part) <= int(args.through)}
     missing = []
-    checked = {} if args.require_all else None
+    checked = {} if args.require_all or args.check_duplicates else None
     with contextlib.redirect_stdout(None if args.pending else sys.stdout):
         print("key,speaker,duration_ms,peak_dbfs,rms_dbfs")
         for part, group in sections.items():

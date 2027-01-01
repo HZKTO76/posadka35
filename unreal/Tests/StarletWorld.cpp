@@ -22,6 +22,7 @@
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaStory.h"
 #include "PosadkaBackwaterSet.h"
+#include "PosadkaPriceScene.h"
 #include "PosadkaWharfScene.h"
 #include "PosadkaGiftScene.h"
 #include "PosadkaReelCraft.h"
@@ -59,6 +60,7 @@
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
 #include "BackwaterReview.h"
+#include "PriceReview.h"
 #include "WharfReview.h"
 #include "GiftReview.h"
 #include "ReelReview.h"
@@ -444,6 +446,7 @@ struct APosadkaMode
     int BusStopStops=0;
     int AdvanceStops=0;
     int BackwaterStops=0;
+    int PriceStops=0;
     int WharfStops=0;
     int GiftStops=0;
     int ReelStops=0;
@@ -475,6 +478,7 @@ struct APosadkaMode
     void StopBusStopSound(){++BusStopStops;}
     void StopAdvanceSound(){++AdvanceStops;}
     void StopBackwaterSound(){++BackwaterStops;}
+    void StopPriceSound(){++PriceStops;}
     void StopWharfSound(){++WharfStops;}
     void StopGiftSound(){++GiftStops;}
     void StopReelSound(){++ReelStops;}
@@ -588,7 +592,7 @@ static unsigned long long Verify(APosadkaMode& M)
         assert(L->Range==Spec.Range && L->Shadows==Story::Shadows(N,I));
         if (L->Visible) assert(L->Power==Story::Output(N,I));
     }
-    if (N.Number!=83 && N.Number!=82 && N.Number!=80 && N.Number!=79 && N.Number!=78 && N.Number!=77 && N.Number!=76 && N.Number!=75 && N.Number!=74 && N.Number!=73 && N.Number!=72 && N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
+    if (N.Number!=84 && N.Number!=83 && N.Number!=82 && N.Number!=80 && N.Number!=79 && N.Number!=78 && N.Number!=77 && N.Number!=76 && N.Number!=75 && N.Number!=74 && N.Number!=73 && N.Number!=72 && N.Number!=71 && N.Number!=70 && N.Number!=69 && N.Number!=68 && N.Number!=67 && N.Number!=66 && N.Number!=65 && N.Number!=64 && N.Number!=63 && N.Number!=62 && N.Number!=60 && N.Number!=59 && N.Number!=57 && N.Number!=56 && N.Number!=55 && N.Number!=54 && N.Number!=52 && N.Number!=51 && N.Number!=50 && N.Number!=49 && N.Number!=48 && N.Number!=45 && N.Number!=44 && N.Number!=43 && N.Number!=42 && N.Number!=41 && N.Number!=40 && N.Number!=39 && N.Number!=38 && N.Number!=37 && N.Number!=36 && N.Number!=29 && N.Number!=30 && N.Number!=33 && N.Number!=34) assert(M.StarletParts[Story::Torch]->Visible==N.Lobby());
     if (N.Lobby() && N.Number!=30 && N.Number!=60) assert((M.StarletLights[7]->Power>0.)==(N.Now==Step::Wire && N.Held>0.));
     const auto Check=[&](const UPosadkaHero* Actor,bool Role,Story::Mark P,bool Visible)
     {
@@ -598,6 +602,7 @@ static unsigned long long Verify(APosadkaMode& M)
     };
     Check(M.StarletPatient,false,Story::Writer(N),Story::ShowWriter(N));
     Check(M.StarletFriend,true,Story::Partner(N),Story::ShowPartner(N));
+    if (N.Number==84) {assert(View.Cut>=791 && View.Cut<=810);return 1ull<<(View.Cut-791);}
     if (N.Number==83) {assert(View.Cut>=771 && View.Cut<=787);return 1ull<<(View.Cut-771);}
     if (N.Number==82) {assert(View.Cut>=751 && View.Cut<=765);return 1ull<<(View.Cut-751);}
     if (N.Number==80) {assert(View.Cut>=731 && View.Cut<=747);return 1ull<<(View.Cut-731);}
@@ -753,6 +758,7 @@ static void Failures(bool Dawn=false,bool Steps=false,bool Delights=false,bool C
 #include "BusStopWorld.inl"
 #include "AdvanceWorld.inl"
 #include "BackwaterWorld.inl"
+#include "PriceWorld.inl"
 #include "WharfWorld.inl"
 #include "GiftWorld.inl"
 #include "ReelWorld.inl"
@@ -796,6 +802,7 @@ int main(int argc,char** argv)
     if (argc==2 && std::string_view(argv[1])=="--busstop") return BusStopCases();
     if (argc==2 && std::string_view(argv[1])=="--advance") return AdvanceCases();
     if (argc==2 && std::string_view(argv[1])=="--backwater") return BackwaterCases();
+    if (argc==2 && std::string_view(argv[1])=="--price") return PriceCases();
     if (argc==2 && std::string_view(argv[1])=="--wharf") return WharfCases();
     if (argc==2 && std::string_view(argv[1])=="--gift") return GiftCases();
     if (argc==2 && std::string_view(argv[1])=="--reel") return ReelCases();
