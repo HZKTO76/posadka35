@@ -1,6 +1,6 @@
 """Сгиб больших пальцев на ободе ВАЗ-2114, Blender 4.3 вне UE.
 python Tests/ThumbView.py AFTER DATA UTUG phone.p35 OUT --panels BAKED/3 --before BEFORE --actor hero
-Для JPEG нужна роль transfer в обоих StationExchange, для --video нужна роль solo.
+Для JPEG нужна роль transfer в обоих StationExchange, для --video нужна роль solo, для --returning нужна release.
 """
 import argparse
 from math import cos, pi
@@ -62,16 +62,35 @@ def histories():
             yield steer, history.copy()
 
 
+def returns(actor):
+    # Повторяем второй манёвр StationLeverClear --return. Показаны
+    # последние 24 такта до нулевого веса и ещё 40 тактов после.
+    peak, stop = -1.984, -.70
+    history = []
+    back = 120*(.59 if actor == 'utug' else .53)
+    for start, end in ((0., peak), (peak, stop), (stop, stop)):
+        for tick in range(1, 41):
+            history.extend(('1', str((start+(end-start)*tick/40)/3.2)))
+    for tick in range(64):
+        history.extend((str(max(0., (24-tick)/back)), str(stop/3.2)))
+        if tick % 2 == 0:
+            yield stop/3.2, history.copy()
+
+
 def movie(args, folder):
     car = Cockpit(args, folder)
     scene = bpy.context.scene
     scene.render.resolution_x, scene.render.resolution_y = 384, 300
     scene.camera.data.lens = 24.
     aim(scene.camera, point((-20., -37., 107.)), point((10., -46., 92.)))
+    caption = 'Возврат, скорость 1/3' if args.returning else 'Ручник поднят'
+    if args.returning:
+        scene.camera.data.lens = 20.
+        aim(scene.camera, point((-22., -36., 111.)), point((10., -36., 99.)))
     filters = ("tile=2x1,pad=iw:ih+34:0:34:0x101c28,"
                "drawtext=font='DejaVu Sans':fontsize=17:fontcolor=white:x=14:y=7:text='До',"
                "drawtext=font='DejaVu Sans':fontsize=15:fontcolor=0xffcf95:x=w/2-tw-14:y=8:"
-               f"text='{NAMES[args.driver]}   /   Ручник поднят',"
+               f"text='{NAMES[args.driver]}   /   {caption}',"
                "drawtext=font='DejaVu Sans':fontsize=17:fontcolor=white:x=w/2+14:y=7:text='После',"
                "drawtext=font='DejaVu Sans':fontsize=15:fontcolor=0xffcf95:x=w-tw-14:y=8:"
                "text='Blender 4.3 Cycles вне UE'")
@@ -81,17 +100,19 @@ def movie(args, folder):
            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-threads', '2', '-crf', '23',
            '-movflags', '+faststart', preview]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-        for steer, history in histories():
+        poses = returns(args.driver) if args.returning else histories()
+        for steer, history in poses:
             turn(car, steer)
             for col, exe in enumerate((args.before, args.exe)):
                 car.command[0] = exe.resolve()
-                changed = car.driver_pose('solo', history)
+                changed = car.driver_pose('release' if args.returning else 'solo', history)
                 if not col or changed:
                     bpy.ops.render.render(write_still=True)
                 proc.stdin.write(car.frame.read_bytes())
     if proc.returncode:
         raise subprocess.CalledProcessError(proc.returncode, cmd)
-    preview.replace(args.out/f'ThumbView-{args.driver}.mp4')
+    name = 'Return' if args.returning else 'ThumbView'
+    preview.replace(args.out/f'{name}-{args.driver}.mp4')
 
 
 if __name__ == '__main__':
@@ -103,8 +124,11 @@ if __name__ == '__main__':
     cli.add_argument('--actor', choices=NAMES, default='hero', dest='driver', help='Водитель')
     cli.add_argument('--tick', type=int, default=55)
     cli.add_argument('--samples', type=int, default=3)
-    cli.add_argument('--video', action='store_true', help='Контрруление левой рукой при поднятом ручнике')
+    modes = cli.add_mutually_exclusive_group()
+    modes.add_argument('--returning', action='store_true', help='Замедленный возврат руки с рычага')
+    modes.add_argument('--video', action='store_true', help='Контрруление левой рукой при поднятом ручнике')
     options = cli.parse_args()
+    options.video |= options.returning
     options.out = options.out.resolve()
     options.out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=options.out) as temp:

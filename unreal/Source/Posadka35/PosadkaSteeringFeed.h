@@ -41,7 +41,7 @@ struct Feed
 {
     Frame Current;
     float Last=0;
-    bool Partner=false,Single=false;
+    bool Partner=false,Single=false,Returning=false;
     float LastBrake=0;
     void Step(float Column,bool Utug,float Brake=0.f)
     {
@@ -50,12 +50,15 @@ struct Feed
         {
             Current=Frame(Last,Utug);
             Partner=Utug;
-            Single=false;
+            Single=Returning=false;
         }
         LastBrake=Brake;
         // Правая уже раскрывает пальцы. При возврате ждём, пока она
         // снова сомкнётся на ободе. Гистерезис гасит короткие повторы.
-        Single=Brake>=(Single ? .045f:.105f);
+        const bool WasSingle=Single;
+        Single=Brake>=(WasSingle ? .045f:.105f);
+        if (Single) Returning=false;
+        else if (WasSingle) Returning=std::abs(Target.Hands[0].Arc-Current.Hands[0].Arc)>.005f;
         const Frame Previous(Last,Utug);
         for (int I=0;I<2;++I)
         {
@@ -82,6 +85,20 @@ struct Feed
             // только накопленное отставание после ограничения скорости.
             const float Path=T.Arc-Previous.Hands[I].Arc;
             const float Follow=std::clamp(Path*.4f+Delta*.6f,std::min(0.f,Delta),std::max(0.f,Delta));
+            if (!I && Returning)
+            {
+                // Правая уже приняла вес руля. Сначала ослабляем левый
+                // хват, затем возвращаем ладонь даже на неподвижном ободе.
+                H.Slide=std::min(1.f,H.Slide+.12f);
+                const float Limit=.055f*std::min(1.f,H.Slide*1.6f);
+                H.Arc+=std::clamp(Follow,-Limit,Limit);
+                if (std::abs(T.Arc-H.Arc)<.001f)
+                {
+                    H.Arc=T.Arc;
+                    Returning=false;
+                }
+                continue;
+            }
             H.Arc=std::abs(Delta)<.0002f ? T.Arc:H.Arc+std::clamp(Follow,-.085f,.085f);
             // На неподвижном руле пальцы снова замыкаются.
             const float Moving=std::min(1.f,90.f*std::abs(Column-Last)+15.f*std::abs(Delta));

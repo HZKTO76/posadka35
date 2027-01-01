@@ -14,7 +14,7 @@ using PosadkaRig::Vec;
 using PosadkaTransfer::Get;
 using PosadkaTransfer::Grip;
 constexpr double Rad=std::numbers::pi/180.,Radius=10.*Grip::Radius;
-constexpr int End=300;
+constexpr int End=336;
 enum Case {Sweep,Fixed,Turn,Tap};
 constexpr const char* Names[]={"sweep","fixed","turn","tap"};
 
@@ -57,7 +57,7 @@ struct Sample
 
 struct Stats
 {
-    double Travel=0,Held=0,Slip=0,Peak=0;
+    double Travel=0,Held=0,Slip=0,Peak=0,Closed=0;
     float Speed=0,Arm=0,Open=0,Error=0;
 
     void Step(const Sample& A,const Sample& B,int Hz,bool Measure)
@@ -73,6 +73,7 @@ struct Stats
         Peak=std::max(Peak,Shift);
         const float Slide=std::max(A.Slide,B.Slide);
         Open=std::max(Open,Slide);
+        if (Slide<.02f) Closed+=Shift;
         if (Slide<.005f && Shift<=.05*Radius*std::abs(Delta)+.0001) Held+=std::abs(Delta);
     }
 };
@@ -121,7 +122,7 @@ void Run(const PosadkaGait::Library& Gait,bool Utug,Case Path,int Value,bool Bra
         C.Brake.Time=.1;
         PosadkaStory::Input In;
         Road R(std::abs(Value));
-        Stats S;
+        Stats S,Return;
         Sample Last(Gait,Utug,0,PosadkaBrakePose::Movement(0,true),F.Current);
         for (int T=Steps;T<=End;T+=Steps)
         {
@@ -150,8 +151,14 @@ void Run(const PosadkaGait::Library& Gait,bool Utug,Case Path,int Value,bool Bra
                 assert(F.Current==Control.Current);
             }
             const Sample Now(Gait,Utug,Columns[Steps-1],Move,F.Current);
-            const bool Window=Path==Sweep ? T>72 && T<=192:T>72 && T<=276;
+            // На физике считаем вплоть до полного возврата обеих рук.
+            // В заданной дуге отделяем сам поворот от смены точки хвата.
+            const bool Window=T>72 && (Path!=Sweep || T<=192);
             S.Step(Last,Now,Hz,Window);
+            // На выходе из дуги колонка уже стоит в нуле. Отдельно
+            // считаем путь кисти и его часть с сомкнутыми пальцами.
+            if (Path==Sweep && Brake && T>204)
+                Return.Step(Last,Now,Hz,true);
             if (T==132) assert(Move.Hand==(Brake && Path!=Tap ? 1.f:0.f));
 #ifndef P35_BEFORE
             if (Path==Sweep && Brake)
@@ -174,6 +181,7 @@ void Run(const PosadkaGait::Library& Gait,bool Utug,Case Path,int Value,bool Bra
             if (T==End)
             {
                 assert(Move.Hand==0 && Move.Angle==0);
+                if (Path==Sweep) assert(Now.Slide==0);
                 const Sample Free(Gait,Utug,Columns[Steps-1],Move,PosadkaTransfer::Frame(Columns[Steps-1],Utug));
                 assert(Gap(Now.Wrist,Free.Wrist)<.0002f);
             }
@@ -187,15 +195,19 @@ void Run(const PosadkaGait::Library& Gait,bool Utug,Case Path,int Value,bool Bra
             // В зоне уверенного хвата и после исчерпания хода кисти.
             const int Angle=std::abs(Value);
             if (Angle==15) assert(S.Slip<.05 && S.Held>.99*S.Travel);
-            if (Angle==30) assert(S.Slip<7. && S.Held>.90*S.Travel);
+            if (Angle==30) assert(S.Slip<.05 && S.Held>.99*S.Travel);
+#ifndef P35_RETURN_BEFORE
+            assert(Return.Closed<.1 && Return.Speed<1.7f);
+            if (Return.Slip>5.) assert(Return.Open>.08f);
+#endif
             if (Angle<=60) assert(S.Slip<110. && S.Held>.65*S.Travel);
             assert(S.Slip<.67*Radius*S.Travel);
         }
         if (Brake && Path==Turn) assert(S.Slip<475. && S.Peak*Hz<2800.);
 #endif
-        std::printf("%s,%s,%d,%d,%d,%.2f,%.2f,%.4f,%.4f,%.4f,%.3f,%.3f,%.4f\n",
+        std::printf("%s,%s,%d,%d,%d,%.2f,%.2f,%.4f,%.4f,%.4f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.3f\n",
             Utug ? "utug":"hero",Names[Path],Value,int(Brake),Hz,S.Travel/Rad,
-            S.Travel ? 100*S.Held/S.Travel:0.,S.Slip,S.Peak,S.Open,S.Speed,S.Arm,S.Error);
+            S.Travel ? 100*S.Held/S.Travel:0.,S.Slip,S.Peak,S.Open,S.Speed,S.Arm,S.Error,Return.Slip,Return.Closed,Return.Open,Return.Speed);
     }
 }
 }
@@ -206,7 +218,7 @@ int main(int argc,char** argv)
     const std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(File),{}};
     PosadkaGait::Library Gait;
     if (!Gait.Load(Bytes.data(),Bytes.size())) return 2;
-    std::puts("actor,case,deg_or_kmh,brake,hz,travel_deg,held_pct,slip_mm,max_slip_mm,open,wrist_m_s,elbow_m_s,common_mm");
+    std::puts("actor,case,deg_or_kmh,brake,hz,travel_deg,held_pct,slip_mm,max_slip_mm,open,wrist_m_s,elbow_m_s,common_mm,return_mm,closed_return_mm,return_open,return_wrist_m_s");
     for (bool Utug:{false,true})
         for (int Sign:{-1,1})
         {

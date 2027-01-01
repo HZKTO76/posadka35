@@ -55,14 +55,28 @@ struct Pose
     float Compression;
     Grip Rim;
     Reach Lever;
+    // Левая могла остаться наверху при возврате из полного выворота.
+    // Правая берётся ниже и дотягивается до обычного места за левой.
+    static Shift RightHand(const Frame& Target,float Brake)
+    {
+        Shift Right=Target.Hands[1];
+        Right.Arc+=(Shift{}.Arc-Right.Arc)*Grip::Ramp(Brake,.06f,.36f);
+        const float Excess=Target.Hands[0].Arc+Right.Arc-1.76f;
+        if (Excess>0.f)
+        {
+            // Плавный выход на предел 1,81 рад для суммы двух дуг.
+            const float Blend=std::min(1.f,Excess/.1f);
+            Right.Arc-=Excess*Blend-.05f*Blend*Blend;
+            Right.Slide=std::max(Right.Slide,Blend*Target.Hands[0].Slide);
+        }
+        return Right;
+    }
     static const float* Setup(float* Bones,const Frame& Target,float Brake)
     {
         MoveArm(Bones,0,Target.Hands[0]);
         // После размыкания хвата ведём правую кисть мимо боковой
         // спицы. К моменту отрыва её путь уже не зависит от перехвата.
-        Shift Right=Target.Hands[1];
-        Right.Arc+=(Shift{}.Arc-Right.Arc)*Grip::Ramp(Brake,.06f,.36f);
-        MoveArm(Bones,1,Right);
+        MoveArm(Bones,1,RightHand(Target,Brake));
         const float Low=Grip::Ramp(.675f-Get(Bones,7).Point({.1803f,.838f,-.005f}).Y,0.f,.112f);
         if (Low>0)
         {
@@ -77,7 +91,7 @@ struct Pose
         :Compression(Utug ? .21f:.26f),Rim(Setup(Bones,Target,Brake),Column),Lever(Bones,Utug,Brake,true,Lift)
     {
         Rim.Hands[0].Slide=Target.Hands[0].Slide*.23f;
-        Rim.Hands[1].Slide=Target.Hands[1].Slide*.23f*(1.f-Grip::Ramp(Brake,0.f,.12f));
+        Rim.Hands[1].Slide=RightHand(Target,Brake).Slide*.23f*(1.f-Grip::Ramp(Brake,0.f,.12f));
     }
     void Apply(const PosadkaRig::Vertex& V,Vec& P,Vec* N=nullptr,Vec* T=nullptr) const
     {

@@ -93,6 +93,35 @@ def braking(args, slot):
         yield [who, slot, side, len(group), len(gaps)//6, min(gaps), max(gaps)]
 
 
+def returning(args, slot):
+    cmd = [args.check, args.data, args.utug, args.panels, '--return', '40']
+    if slot:
+        cmd.extend([args.wardrobe, str(slot)])
+    rows = list(csv.DictReader(io.StringIO(subprocess.check_output(cmd, text=True))))
+    if len(rows) != 16*41:
+        raise ValueError(f'Incomplete return {cmd}')
+    offset = 0
+    for actor in ('hero', 'utug'):
+        for side in (-1, 1):
+            for peak, stop in ((math.pi/2, 0.), (1.984, .70),
+                               (2.368, .802 if actor == 'utug' else .777), (2.368, 1.14)):
+                group = rows[offset:offset+41]
+                offset += len(group)
+                for tick, row in enumerate(group):
+                    if (int(row['step']) != tick or row['actor'] != actor or int(row['slot']) != slot
+                            or abs(float(row['steer_rad'])*3.2-side*stop) > 2e-6):
+                        raise ValueError(f'Wrong return pose {cmd} {offset} {tick}')
+                    hits = [key for key in CONTACTS if int(row[key]) != 0]
+                    if hits:
+                        raise ValueError(f'{actor} slot {slot} peak {side*peak} stop {side*stop} tick {tick} {hits}')
+                arc = [float(row['left_arc_rad']) for row in group]
+                if (not all(map(math.isfinite, arc)) or abs(arc[0]-arc[-1]) < .05
+                        or max(abs(b-a) for a, b in zip(arc, arc[1:])) > .0551
+                        or abs(arc[-1]-arc[-2]) > .0001):
+                    raise ValueError(f'Unexpected left return {cmd} {offset}')
+                yield [actor, slot, round(side*peak, 5), side*stop, len(group), arc[0], arc[-1], 0]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('check', 'data', 'utug', 'panels', 'out'):
@@ -102,6 +131,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--single', action='store_true', help='Левая рука при поднятом ручнике')
     modes.add_argument('--rapid', action='store_true', help='Контрруление с шагом физики 1/120 с')
+    parser.add_argument('--returning', type=Path, help='Проверить обе руки при возврате с ручника')
     parser.add_argument('--braking', type=Path, help='Ещё одна сводка для поворота при работе с ручником')
     args = parser.parse_args()
     if not 1 <= args.steps <= 10000:
@@ -112,6 +142,12 @@ def main():
         parser.error('--rapid steps must be a multiple of 72')
     args.check = args.check.resolve()
     args.wardrobe = args.wardrobe or args.data
+    if args.returning:
+        with args.returning.open('w', newline='') as stream:
+            output = csv.writer(stream, lineterminator='\n')
+            output.writerow(['actor', 'slot', 'peak_rad', 'stop_rad', 'poses', 'left_start', 'left_end', 'hit_poses'])
+            for slot in range(4):
+                output.writerows(returning(args, slot))
     if args.braking:
         with args.braking.open('w', newline='') as stream:
             output = csv.writer(stream, lineterminator='\n')
