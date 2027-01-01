@@ -19,7 +19,7 @@ def main(args):
     folder.mkdir(parents=True, exist_ok=True)
 
     def export(tick):
-        return subprocess.check_output([args.out / 'WaveExport', args.data, args.utug, folder,
+        return subprocess.check_output([args.exporter or args.out / 'WaveExport', args.data, args.utug, folder,
                                         str(args.plan), str(tick), str(args.beat), args.shore or ("years" if args.years else str(int(args.tower)))], text=True)
 
     export(-1)
@@ -86,6 +86,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('data', 'utug', 'out'):
         parser.add_argument(key, type=Path)
+    parser.add_argument('--exporter', type=Path, help='Бинарный файл WaveExport из контрольной ревизии')
     lens = parser.add_mutually_exclusive_group()
     lens.add_argument('--save-lens', action='store_true', help='Записать параметры камеры для повторного рендера')
     lens.add_argument('--match-lens', type=Path, help='Каталог scene с параметрами контрольной камеры')

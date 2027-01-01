@@ -44,7 +44,7 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
     assert(V.Decide(0,true,false) && V.WaveEnding==End);
     for (int I=0;I<6*Hz;++I) V.Advance(1./Hz,0,false,false);
     assert(V.Now==P::Wave);
-    Frame R[15]{};
+    Frame R[16]{};
     StairsSight::Actor Casts[]{StairsSight::Actor(People.Writer),StairsSight::Actor(People.Pilot)};
     int Flashes=0;
     bool Lamp=false;
@@ -54,12 +54,33 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
         const double T=V.WaveTime();
         const auto C=X::Camera(V);
         const int Id=C.Cut;
-        assert(V.AtWave() && T>=0. && T<=12.+1.e-5 && Id>=1082 && Id<=1096);
+        assert(V.AtWave() && T>=0. && T<=12.+1.e-5 && ((Id>=1082 && Id<=1096) || Id==1133));
         const bool Lit=W::Flash(V)>0.;
         Flashes+=Lit && !Lamp;
         Lamp=Lit;
         if (End==4 && T>=5.07 && T<6.12) assert(Id==1086 && C.Eye.Y<0.);
-        auto& A=R[Id-1082];
+        const bool Follow=Id==1133;
+        assert(Follow==(End==5 && T+1.e-6>=5.86 && T+1.e-6<6.42));
+        auto& A=R[Follow ? 15:Id-1082];
+        if (Id==1092)
+        {
+            // Центры кругов и верхняя граница брызг второго прыжка.
+            for (int J:{0,1})
+            {
+                const auto Water=W::Surface(V,W::Outer+J*W::Layers);
+                if (Water.Show) A.Inspect(C,Water.At,false);
+            }
+            const auto Spray=W::Surface(V,W::Crown+W::Layers);
+            if (Spray.Show) A.Inspect(C,{Spray.At.X,Spray.At.Y,Spray.At.Z+127.*Spray.Size.Z},false);
+        }
+        if (Id==1093)
+        {
+            const auto Disk=PosadkaStairs::DiskPlace(W::Opening(V));
+            assert(X::Visible(V,X::HardDisk));
+            for (double Side:{-1.,1.}) for (double Edge:{-1.,1.})
+                A.Inspect(C,{Disk.X+Side*5.,Disk.Y+Edge*3.5,Disk.Z},false);
+            if (T>11.55) assert(C.Eye.X==3. && C.Eye.Y==16.);
+        }
         ++A.Total;
         for (int J=0;J<2;++J)
         {
@@ -69,6 +90,18 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
             X::Pose(V,U,People.Gait,Actor.Rig,B.data());
             const auto M=X::Where(V,U);
             A.Nearest=std::min(A.Nearest,double(Actor.Gap(B.data(),M,C.Eye)));
+            if (Id==1088)
+                for (int K:{15,19})
+                {
+                    const auto Boot=PosadkaTerms::Players::Place(M,Get(B.data(),K).Point({K==15 ? .095f:-.095f,0,.11f}));
+                    A.Inspect(C,{Boot.X,Boot.Y,Boot.Z},false);
+                }
+            if (Follow)
+            {
+                if (!U) continue;
+                const auto Palm=PosadkaTerms::Players::Place(M,Get(B.data(),21).Point({.1673f,.6914f,-.0081f}));
+                A.Inspect(C,{Palm.X,Palm.Y,Palm.Z},false);
+            }
             if (Id==1082 || (Id==1086 && !U) || (Id==1089 && U) || Id==1092 || Id==1093 ||
                 (Id==1095 && U)) continue;
             if (Id==1086 && U && T>=5.19 && T<=5.61)
@@ -90,11 +123,11 @@ void Angles(Cast& People,int Hz,int End,bool Sync)
         if (I!=12*Hz) V.Advance(1./Hz,0,Sync && !V.TriedBeat && T>=1.62,false);
     }
     assert(V.Now==(End==7 ? P::Years:End==6 ? P::Shore:P::LastFrame) && V.Rhythm==Sync && Flashes==(End==4 ? 2:0));
-    for (int I=0;I<15;++I)
+    for (int I=0;I<16;++I)
     {
         const auto& A=R[I];
         if (!A.Total) continue;
-        std::printf("%d,%d,%d,%d,%d,%d,%.3f,%.4f,%.4f\n",Hz,End,Sync,I+1082,A.Total,A.Gaze,
+        std::printf("%d,%d,%d,%d,%d,%d,%.3f,%.4f,%.4f\n",Hz,End,Sync,I==15 ? 1133:I+1082,A.Total,A.Gaze,
             A.Nearest,A.Across,A.Vertical);
         std::fflush(stdout);
         assert(A.Nearest>20. && A.Across<.91 && A.Vertical<.94);

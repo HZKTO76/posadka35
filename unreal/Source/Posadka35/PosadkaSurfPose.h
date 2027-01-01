@@ -2,6 +2,7 @@
 // Положение в см UE, локальные цели рук и стоп в метрах P35H.
 #pragma once
 #include "PosadkaStairsPose.h"
+#include "PosadkaBridgeWrist.h"
 
 namespace PosadkaSurf
 {
@@ -37,7 +38,7 @@ struct Route
         Count(U ? 6:4),Begin(PosadkaStairs::Where(JoinKey(V),U))
     {
         // Утюг может ускорить только средние шаги. Момент опоры неизменен.
-        const float Early=U && V.Rhythm ? .13f*Pulse(T,2.,2.56,3.79,4.33):0.f;
+        const float Early=U && V.Rhythm ? .13f*Pulse(T,2.26,2.97,3.79,4.33):0.f;
         N=std::clamp((T+Early-(U ? 1.84:1.42))/(U ? .42:.53),0.,double(Count));
     }
     Mark At(double Step) const
@@ -45,7 +46,7 @@ struct Route
         const float D=PosadkaTerms::Players::Distance(Step,Count);
         const float End=Ease(Step,Count-2.,Count);
         const float Heading=Friend ? 119.f:39.f;
-        const float Turn=Ease(Step,0.,Friend ? 1.75:1.1);
+        const float Turn=Ease(Step,0.,Friend ? 2.18:1.51);
         return {Begin.X+(X-Begin.X)*D,Begin.Y+(132.f-Begin.Y)*D,0.f,
             Begin.Yaw+(Heading-Begin.Yaw)*Turn+(90.f-Heading)*End};
     }
@@ -73,7 +74,14 @@ struct Route
         const float Under=float(1.-std::exp(-6.*Wet));
         const float Out=float(1.-std::exp(-8.*Wet));
         const float Y=509.32f+30.75f*Out;
-        if (Lost) return {X,Y+float(12.*Wet),-635.f-207.f*Under-float(17.*Wet),90.f};
+        if (Lost)
+        {
+            // Первые производные совпадают со скоростью входа по дуге.
+            // Течение и оседание остаются, сопротивление гасит бросок.
+            const double Drag=(981.*1.42-Lift-17.)/207.;
+            return {X,509.32f+29.25f*Out+float(12.*Wet),
+                float(-635.-207.*(1.-std::exp(-Drag*Wet))-17.*Wet),90.f};
+        }
         const float Bank=Ease(T,Pair ? 8.87:7.62,Pair ? 10.21:9.61);
         const float See=Pair ? Pulse(T,7.53,8.48,8.89,9.77):0.f;
         const float Heading=Friend ? 90.f-29.f*See:90.f+35.f*See-89.f*Bank;
@@ -81,24 +89,51 @@ struct Route
         return {X,Y+SwimY+11.f*A,-635.f-196.f*Under+54.f*A+3.05f*Bob+
             71.f*(1.f-std::cos(SwimPitch())),Heading};
     }
+    float Search() const {return Lost && Friend ? Pulse(Air,.46,.795,1.015,1.36):0.f;}
+    float Reach() const {return Lost && Friend ? Pulse(Air,.63,.92,1.,1.37):0.f;}
+    float Effort() const {return Lost ? 1.f-Ease(Wet,.24,1.22):1.f;}
     float Tuck() const {return Pulse(Air,-.45,-.066,.30,.64);}
-    Vec Foot(float S,float& Toe) const
+    // Утюг открывает разворот правой ногой. Иначе при смене курса
+    // на 110 градусов левая голень проходит сквозь правую.
+    float Lead() const {return Friend ? -1.f:1.f;}
+    Vec Foot(float S,float& Toe,float& Yaw) const
     {
-        const auto Plant=[&](int I)
+        using PosadkaTerms::Players::Rad;
+        const auto Plant=[&](int I,float& Heading)
         {
             const auto M=At(I<=0 ? 0.:I>=Count-1 ? Count:I+.5);
+            Heading=M.Yaw*Rad;
+            if (I<=0)
+            {
+                Take Q;
+                Q.T=1.16;Q.Pick=2;
+                const PosadkaStairs::Movement::Route Start(Q,Friend);
+                float Pitch,Turn;
+                const auto FootAtJoin=Start.Ankle(S,Pitch,&Turn);
+                Heading-=Turn;
+                return Place(Begin,FootAtJoin);
+            }
             return Place(M,{S*.126f,Friend ? .0878f:.0914f,0.f});
         };
-        const int Odd=S<0.f ? 0:1;
+        const int Odd=S*Lead()<0.f ? 0:1;
         const int Prev=2*int(std::floor(.5*(N-Odd)))+Odd;
         const float A=Ease(N,Prev+1,Prev+2);
-        Vec World=Mix(Plant(Prev),Plant(Prev+2),A);
         const float Lift=4.f*A*(1.f-A);
-        World.Z+=Lift*11.f;
-        auto P=PosadkaFirst::Local(At(N),World);
+        // Отделяем подъём пятки от продвижения стопы. Поворот подошвы
+        // в мире и перенос веса заканчиваются до контакта с настилом.
+        const float Edge=std::min(A,1.f-A);
+        const float Delay=std::max(0.f,1.f-Edge/.36f);
+        const float Carry=Edge*(1.f-Delay*Delay*Delay*Delay);
+        const float W=A<.5f ? Carry:1.f-Carry;
+        float From,To;
+        Vec World=Mix(Plant(Prev,From),Plant(Prev+2,To),W);
+        World.Z+=Lift*(13.f-3.f*A+4.f*(1.f-Ease(Edge,0.,.11)));
+        const auto Current=At(N);
+        auto P=PosadkaFirst::Local(Current,World);
         const float Fold=Tuck();
+        Yaw=(Current.Yaw*Rad-(From+(To-From)*W))*(1.f-Fold);
         P=Mix(P,{.157f*S,.662f+.033f*S,-.076f-.041f*S},Fold);
-        const float Kick=Ease(Wet,.25,1.13)*std::sin(float(7.05*Wet)+S*1.57f);
+        const float Kick=Effort()*Ease(Wet,.25,1.13)*std::sin(float(7.05*Wet)+S*1.57f);
         P.Y+=.058f*(Kick+1.f)*Ease(Wet,.31,1.2);
         P.Z+=.16f*Kick;
         Toe=Lift*(.41f-.69f*A)+.22f*Fold-.29f*Ease(Wet,.11,.63);
@@ -129,12 +164,16 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     PosadkaFace::Cue F;
     F.Glance=(Friend ? .84f:-.88f)*Check+(Friend ? -.79f:.76f)*Look;
     F.Pitch=-.24f*Down+.51f*Push-.33f*Hold+.22f*Breathe-.135f*Nod-.12f*Answer+.67f*R.Swim();
+    F.Glance-=.61f*R.Search();
+    F.Pitch-=.661f*R.Search();
     F.Squint=.09f+.23f*Push+.36f*Hold+.12f*R.Swim();
     F.Brow=-.32f+.23f*Check+.57f*Breathe+.38f*Look;
     F.Tension=.43f+.19f*Push+.33f*Hold-.18f*Look;
     F.Downturn=(Friend ? .74f:.24f)-.138f*Look;
     F.Jaw=.03f+.11f*Push+.17f*Check+.32f*Breathe+.07f*R.Swim();
     F.Smile=.041f*Look;
+    F.Brow+=.42f*R.Search();
+    F.Jaw+=.17f*R.Search();
     if (R.T<1.73)
     {
         const auto Start=PosadkaStairs::Face(JoinKey(V),Friend);
@@ -149,17 +188,19 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 
 namespace Motion
 {
+inline void PlaceShins(const Route& R,float* B,const Vec* Feet,const float* Toes,const float* Yaw);
+
 inline void Legs(const Route& R,float* B)
 {
-    const float Phase=std::sin(float(R.N)*3.14159265f);
+    const float Phase=R.Lead()*std::sin(float(R.N)*3.14159265f);
     const float Duck=Pulse(R.Air,-.89,-.61,-.53,-.16);
     Vec Hip{-.02f*Phase,.913f-.017f*Phase*Phase-.112f*Duck-.043f*R.Tuck(),-.027f*Duck};
     Vec Feet[2];
-    float Toes[2];
+    float Toes[2],Yaw[2];
     for (int J:{0,1})
     {
         const float S=J ? -1.f:1.f;
-        Feet[J]=R.Foot(S,Toes[J]);
+        Feet[J]=R.Foot(S,Toes[J],Yaw[J]);
         const auto D=Feet[J]+Vec{Hip.X+.095f*S,Hip.Y,Hip.Z}*(-1);
         Hip.Y=std::min(Hip.Y,Feet[J].Y+std::sqrt(std::max(.1f,.855f*.855f-D.X*D.X-D.Z*D.Z)));
     }
@@ -168,6 +209,11 @@ inline void Legs(const Route& R,float* B)
     {
         B[K*12+3]+=Shift.X;B[K*12+7]+=Shift.Y;B[K*12+11]+=Shift.Z;
     }
+    PlaceShins(R,B,Feet,Toes,Yaw);
+}
+
+inline void PlaceShins(const Route& R,float* B,const Vec* Feet,const float* Toes,const float* Yaw)
+{
     for (int J:{0,1})
     {
         const int K=13+4*J;
@@ -176,7 +222,7 @@ inline void Legs(const Route& R,float* B)
         const auto Start=Get(B,0).Point(Base);
         const auto Delta=Feet[J]+Start*(-1);
         const auto Axis=Delta.Unit();
-        const Vec Pole{(.14f+.26f*R.Tuck())*S,0,1};
+        const Vec Pole{(.14f+.26f*R.Tuck())*S+.65f*std::sin(Yaw[J]),0,1};
         const auto Bend=(Pole+Axis*(-Axis.Dot(Pole))).Unit();
         const float D=std::clamp(std::sqrt(Delta.Size2()),.1f,.859f);
         const float Length=(D*D+.44f*.44f-.42f*.42f)/(2.f*D);
@@ -187,7 +233,8 @@ inline void Legs(const Route& R,float* B)
         const auto L=Axes::Aim(Lower,Hinge).Put(B,K+1,Knee,A.Point(Knee));
         const float Toe=Toes[J];
         const float C=std::cos(Toe),Sin=std::sin(Toe);
-        const Axes Boot{{1,0,0},{0,C,Sin},{0,-Sin,C}};
+        const float X=std::sin(Yaw[J]),Z=std::cos(Yaw[J]);
+        const Axes Boot{{Z,0,-X},{X*Sin,C,Z*Sin},{X*C,-Sin,Z*C}};
         Boot.Put(B,K+2,Ankle,L.Point(Ankle));
         std::memcpy(B+12*(K+3),B+12*(K+2),12*sizeof(float));
     }
@@ -197,8 +244,8 @@ inline void Arms(const Route& R,float* B)
 {
     const auto M=R.Position();
     const double T=R.Air;
-    const float Walk=Pulse(R.N,0.,1.,R.Count-1.,R.Count)*std::cos(float(R.N)*3.14159265f);
-    const float ReachUp=Pulse(T,-1.54,-1.16,-.76,-.29);
+    const float Walk=R.Lead()*Pulse(R.N,0.,1.,R.Count-1.,R.Count)*std::cos(float(R.N)*3.14159265f);
+    const float ReachUp=Pulse(T,-1.64,-1.11,-.76,-.29);
     const float Press=Pulse(T,-1.12,-.77,-.062,.178);
     const float Clear=Pulse(T,-.15,.172,.34,.87);
     const float Tread=Ease(R.Wet,.17,.87);
@@ -214,9 +261,15 @@ inline void Arms(const Route& R,float* B)
         const float Palm=std::max({ReachUp,Press,Clear});
         Fingers=Mix(Fingers,{0,0,1},Palm);
         Back=Mix(Back,{.47f,.88f*S,0},Palm);
-        const float Scull=std::sin(float(R.Wet*4.23)+S*.47f);
+        const float Scull=R.Effort()*std::sin(float(R.Wet*4.23)+S*.47f);
         Wrist=Mix(Wrist,{S*(.391f+.082f*Scull),1.204f+.055f*Scull,.291f-.127f*Scull},Tread);
         Fingers=Mix(Fingers,{S*.49f,-.32f,.86f},Tread);
+        // Между двумя всплесками Утюг успевает потянуться влево,
+        // к месту входа Царёва. Перед собственным входом убирает руку.
+        const float Reach=S>0.f ? R.Reach():0.f;
+        Wrist=Mix(Wrist,{.55f,.956f,.17f},Reach);
+        Fingers=Mix(Fingers,{.56f,-.74f,.34f},Reach);
+        Back=Mix(Back,{.78f,.62f,.06f},Reach);
         if (!R.Friend && !R.Lost)
         {
             const float Up=Ease(R.T,R.Pair ? 9.23:8.71,10.54);
@@ -231,7 +284,10 @@ inline void Arms(const Route& R,float* B)
         Wrist=Mix(Wrist,{S*(.132f+.31f*Out),1.177f+.561f*Extend,.25f+.064f*Out},R.Swim());
         Fingers=Mix(Fingers,{S*(.66f*Out-.24f),.13f+.78f*Extend,.58f},R.Swim());
         Back=Mix(Back,{.72f,.16f*S,.26f*S},R.Swim());
-        Arm(B,S,Wrist,Fingers,Back,.15f*(1.f-Palm),-.61f);
+        Arm(B,S,Wrist,Fingers,Back,.15f*(1.f-Palm)*(1.f-Reach),-.61f);
+        // Не влияем на хват и момент отрыва от поручня.
+        const float Loose=Ease(R.T,1.16,1.65)*(1.f-Ease(T,-1.55,-1.14));
+        PosadkaBridgeWrist::GuideWrist(B,S,.58f*(Loose+Reach));
     }
 }
 
@@ -260,6 +316,21 @@ inline float Join(const Take& V,const Route& R,const PosadkaGait::Library& Gait,
     float Old[27*12]{};
     const float Before=PosadkaStairs::Pose(JoinKey(V),R.Friend,Gait,Rig,Old);
     const float W=Ease(R.T,1.16,1.73);
+    // Таз поднимается из приседа. Смешивание углов колена само по
+    // себе перемещало пятку, поэтому после смешивания решаем ноги
+    // к тем же целям в мире, интерполируя лишь высоту подошвы.
+    Vec Feet[2];
+    float Toes[2],Yaw[2];
+    for (int J:{0,1})
+    {
+        const float S=J ? -1.f:1.f;
+        const Vec Ankle{.095f*S,.08f,0};
+        Feet[J]=R.Foot(S,Toes[J],Yaw[J]);
+        const auto Was=Get(Old,15+J*4);
+        Feet[J].Y=Mix(Was.Point(Ankle),Get(B,15+J*4).Point(Ankle),W).Y;
+        const auto Dir=Was.Rotate({0,0,1});
+        Toes[J]=Toes[J]*W-(1.f-W)*std::asin(std::clamp(Dir.Y,-1.f,1.f));
+    }
     constexpr int Parent[]={-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,15,0,17,18,19,8,12,7,11};
     constexpr Vec Bind[]={
         {0,.94f,0},{0,1.06f,0},{0,1.22f,0},{0,1.49f,-.005f},{0,1.57f,.007f},
@@ -275,6 +346,7 @@ inline float Join(const Take& V,const Route& R,const PosadkaGait::Library& Gait,
         const Vec Origin=I ? Get(B,Parent[I]).Point(Bind[I]):Mix(Was.Point(Bind[I]),Now.Point(Bind[I]),W);
         Axes::Read(Now).BlendFrom(Axes::Read(Was),W).Put(B,I,Bind[I],Origin);
     }
+    PlaceShins(R,B,Feet,Toes,Yaw);
     BlendEyes(Rig,Old,B,W);
     return Before+(Lids-Before)*W;
 }
@@ -294,7 +366,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     P.Focus=1.f;
     P.Turn=.89f*F.Glance;P.Pitch=F.Pitch;
     P.Shoulders=.174f*F.Glance;
-    const float Bow=.054f+.79f*Pulse(R.Air,-1.04,-.48,.06,.61)+.224f*Pulse(R.Air,-.43,-.1,.024,.33);
+    const float Bow=.054f+.33f*R.Search()+.79f*Pulse(R.Air,-1.04,-.48,.06,.61)+.224f*Pulse(R.Air,-.43,-.1,.024,.33);
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     Legs(R,Bones);
     PosadkaFirst::Bow(Bones,Bow);
@@ -313,6 +385,22 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Layer.Clock=0.f;
     Layer.EyeYaw=std::clamp(.28f*F.Glance+Eyes.Glance-F.Glance,-.29f,.29f);
     Layer.EyePitch=std::clamp(.36f*F.Pitch+Eyes.Pitch-F.Pitch,-.21f,.17f);
+    const float Watch=R.Search();
+    if (Watch>0.f)
+    {
+        // Обе сферы в системе головы. На последних метрах падения
+        // угол до места входа быстро меняется, удерживаем точку на воде.
+        const auto Head=Get(Bones,4);
+        const auto Focus=PosadkaFirst::Local(R.Position(),{90.f,509.32f,-635.f})+
+            Head.Point((Rig.Centers[0]+Rig.Centers[1])*.5f)*(-1);
+        const auto Ax=Axes::Read(Head);
+        const float X=Focus.Dot(Ax.X),Y=Focus.Dot(Ax.Y),Z=Focus.Dot(Ax.Z);
+        const float Yaw=std::clamp(std::atan2(-X,Z),-.39f,.39f);
+        const float Pitch=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.32f,.24f);
+        Layer.EyeYaw+=Watch*(Yaw-Layer.EyeYaw);
+        Layer.EyePitch+=Watch*(Pitch-Layer.EyePitch);
+        Layer.Closed*=1.f-Watch;
+    }
     Layer.Gaze(Rig,Bones,2.f);
     const float Blink=std::max(Layer.Closed,Pulse(R.Wet,-.173,-.02,R.Lost ? 7.:1.39,R.Lost ? 8.:1.67));
     const auto Lids=Join(V,R,Gait,Rig,Bones,Blink);

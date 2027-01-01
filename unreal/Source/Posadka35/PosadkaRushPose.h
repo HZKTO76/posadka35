@@ -2,6 +2,7 @@
 // у башни. Время в секундах от конца ответа, мир в см UE, суставы в м P35H.
 #pragma once
 #include "PosadkaRestPose.h"
+#include "PosadkaBridgeWrist.h"
 
 namespace PosadkaRush
 {
@@ -184,30 +185,6 @@ inline Vec Falling(const Take& V,const Run& R)
     return PosadkaFirst::Local(R.At(R.T),Place(A,{-.07f-.42f*Sink,1.443f-.50f*Sink,.047f+.11f*Sink}));
 }
 
-// Выпрямляем кисть вдоль предплечья с сохранением сгиба фаланг.
-// Ось поворота проходит через запястье, локоть и длина руки не меняются.
-inline void GuideWrist(float* B,float Side,float Weight)
-{
-    if (Weight<=0.f) return;
-    const int H=Side>0.f ? 7:11;
-    const auto Hand=Get(B,H);
-    const auto Pivot=Hand.Point({Side*.1803f,.838f,-.005f});
-    const auto From=Hand.Rotate({0,-1,0}),To=Get(B,H-1).Rotate({0,-1,0});
-    const auto Axis=Cross(From,To);
-    const float Len=std::sqrt(Axis.Size2());
-    if (Len<1.e-5f) return;
-    const auto N=Axis*(1.f/Len);
-    const float Angle=Weight*std::atan2(Len,From.Dot(To));
-    const float S=std::sin(Angle),C=std::cos(Angle);
-    const auto Rotate=[&](Vec A){return A*C+Cross(N,A)*S+N*((1.f-C)*N.Dot(A));};
-    for (int I:{H,H+1,Side>0.f ? 21:22,Side>0.f ? 23:24})
-    {
-        const auto M=Get(B,I);
-        const auto A=Axes::Read(M);
-        Axes{Rotate(A.X),Rotate(A.Y),Rotate(A.Z)}.Put(B,I,{},Pivot+Rotate(M.Point({})+Pivot*(-1)));
-    }
-}
-
 inline void Arms(const Run& R,float* B,bool Duo)
 {
     const float W=R.Running(),Land=R.Friend ? -1.f:1.f;
@@ -251,7 +228,7 @@ inline void Arms(const Run& R,float* B,bool Duo)
         const float Curl=Ready*(.32f+.39f*W)*(1.f-Cue)*(1.f-.93f*Catch);
         Arm(B,S,Wrist,Fingers,Back,Curl+Drop*(.46f-.29f*R.Rest()-Curl),
             -.67f-.46f*W-.29f*Catch+(S*Land>0.f ? 1.68f:.71f)*Down);
-        GuideWrist(B,S,.66f*W*(1.f-Drop));
+        PosadkaBridgeWrist::GuideWrist(B,S,.66f*W*(1.f-Drop));
     }
 }
 }
