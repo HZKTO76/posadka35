@@ -45,6 +45,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaLotLines.h"
+#include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
 #include "PosadkaSilenceLines.h"
@@ -203,6 +204,7 @@ struct APosadkaMode
         PosadkaCinema::Take Cinema;
         PosadkaBackwater::Take Backwater;
         PosadkaLot::Take Lot;
+        PosadkaReel::Take Reel;
         PosadkaHalt::Take Halt;
         PosadkaSpool::Take Spool;
         PosadkaSilence::Take Silence;
@@ -231,6 +233,10 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> LotNotice,SpoolNotice,HaltNotice;
     TWeakObjectPtr<UAudioComponent> SilenceNotice,SilenceClick;
     TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
+    TWeakObjectPtr<UAudioComponent> ReelNotice,ReelSnap;
+    void ReelSound();
+    void ReelClick();
+    void StopReelSound();
     void HaltSound();
     void SpoolSound();
     void LotSound();
@@ -498,6 +504,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaBackwater::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaReel::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1731,6 +1744,47 @@ int main()
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
         assert(Buckle.Starts==1 && !Buckle.Playing);
         assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
+    }
+    {
+        namespace X=PosadkaReel;
+        using P=X::Phase;
+        APosadkaMode Run;
+        UAudioComponent Camera;
+        auto& V=Run.Motel.Reel;
+        V.Pick=3;V.Stub=true;V.Cut(P::Flash);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.ReelSound();Run.ReelClick();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.ReelSound();Run.ReelClick();UGameplayStatics::Paused=false;
+        assert(!Run.ReelNotice.IsValid() && !Run.ReelSnap.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.ReelSound();
+            assert(Run.ReelNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Search || V.Now==P::Flash)
+            {
+                assert(Device.Wave->Queued.size()==3600*96);
+                V.T=1.5;V.Advance(1./60.,0,true);
+                assert(V.Caught && V.Now==P(I) && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Now==P::Flash)
+                {
+                    assert(V.Shot);
+                    const auto* Main=Device.Wave;
+                    UGameplayStatics::Output=&Camera;Run.ReelClick();UGameplayStatics::Output=&Device;
+                    assert(Run.ReelSnap.IsValid() && Camera.Wave->Queued==X::Foley::Click());
+                    assert(Camera.Playing && !Camera.bIsUISound && Main==Device.Wave && Device.Playing);
+                    assert(!Run.VoiceTail.End);
+                }
+            }
+        }
+        Run.StopReelSound();Run.StopReelSound();
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.ReelNotice.IsValid());
+        assert(Camera.Starts==1 && !Camera.Playing && !Run.ReelSnap.IsValid());
     }
     {
         namespace X=PosadkaHalt;

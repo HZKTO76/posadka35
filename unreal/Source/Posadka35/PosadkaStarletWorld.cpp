@@ -9,6 +9,7 @@
 #include "PosadkaAdvanceSet.h"
 #include "PosadkaFundSet.h"
 #include "PosadkaBackwaterSet.h"
+#include "PosadkaReelCraft.h"
 #include "PosadkaHaltBody.h"
 #include "PosadkaSpoolSet.h"
 #include "PosadkaLotSet.h"
@@ -85,6 +86,7 @@ bool APosadkaMode::StartStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==80 && (!Motel.Reel.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
     if (Motel.Number==79 && (!Motel.Halt.Active() || Walker)) return false;
     if (Motel.Number==78 && (!Motel.Spool.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Utyug)) return false;
     if (Motel.Number==77 && (!Motel.Lot.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
@@ -156,6 +158,10 @@ bool APosadkaMode::StartStarlet()
         static_assert(B::Set::Count==B::BusParts);
         for (int I=0;I<B::BusParts;++I) Add(B::Set::Piece(I));
         for (int I=0;I<B::Desk::Count;++I) Add(B::Desk::Piece(I));
+    }
+    else if (Motel.Number==80)
+    {
+        for (int I=0;I<PosadkaReel::Total;++I) Add(PosadkaReel::Part(Motel.Reel,I));
     }
     else if (Motel.Number==79)
     {
@@ -450,6 +456,7 @@ bool APosadkaMode::UpdateStarlet()
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
     if (Motel.Number==55 && (!Motel.Courtesy.Active() || Walker)) return false;
     if (Motel.Number==54 && (!Motel.BusStop.Active() || Walker)) return false;
+    if (Motel.Number==80 && (!Motel.Reel.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
     if (Motel.Number==79 && (!Motel.Halt.Active() || Walker)) return false;
     if (Motel.Number==78 && (!Motel.Spool.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Utyug)) return false;
     if (Motel.Number==77 && (!Motel.Lot.Active() || Walker || Story.Lead!=PosadkaStory::Hero::Tsarev)) return false;
@@ -497,7 +504,7 @@ bool APosadkaMode::UpdateStarlet()
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
         const bool Yard=Motel.Number==42 && (I==PosadkaMothersYard::Leaf || I==PosadkaMothersYard::Axle ||
             I==PosadkaMothersYard::Spare || I==PosadkaMothersYard::Stamp);
-        const bool Pad=(Motel.Number==79 && I>=PosadkaHalt::Ticket) || (Motel.Number==78 && I>=PosadkaSpool::Cell) ||
+        const bool Pad=Motel.Number==80 || (Motel.Number==79 && I>=PosadkaHalt::Ticket) || (Motel.Number==78 && I>=PosadkaSpool::Cell) ||
             (Motel.Number==77 && I>=PosadkaLot::Phone) ||
             (Motel.Number==76 && I>=PosadkaSilence::KeyOne) ||
             (Motel.Number==75 && (I==PosadkaPier::PlaneWing || I>=PosadkaPier::BoatHull)) ||
@@ -543,12 +550,12 @@ bool APosadkaMode::UpdateStarlet()
             Light->SetRelativeLocation(FVector(P.X,P.Y,P.Z));
         }
         if (Cut || Spot) Light->SetVisibility(Spec.Lobby==Motel.Lobby());
-        if (Cut || Spot || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==74 || Motel.Number==73 || Motel.Number==72 || Motel.Number==71 || Motel.Number==70 || Motel.Number==69 || Motel.Number==68 || Motel.Number==67 || Motel.Number==66 || Motel.Number==65 || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
+        if (Cut || Spot || Motel.Number==80 || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==74 || Motel.Number==73 || Motel.Number==72 || Motel.Number==71 || Motel.Number==70 || Motel.Number==69 || Motel.Number==68 || Motel.Number==67 || Motel.Number==66 || Motel.Number==65 || Motel.Number==64 || Motel.Number==63 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==48 || Motel.Number==41 || Motel.Number==28 || Motel.Number==33 || Motel.Number==34 || Spec.Lobby) Light->SetIntensity(S::Output(Motel,I));
     }
     const auto Perform=[&](UPosadkaHero* Actor,S::Mark Where,bool Show)
     {
         if (Cut || (Motel.Number==49 && Actor->IsVisible()!=Show)) Actor->SetVisibility(Show,true);
-        if (Cut || Spot || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==62 || Motel.Number==60 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==29 || Motel.Number==33)
+        if (Cut || Spot || Motel.Number==80 || Motel.Number==79 || Motel.Number==78 || Motel.Number==77 || Motel.Number==76 || Motel.Number==75 || Motel.Number==62 || Motel.Number==60 || Motel.Number==57 || Motel.Number==56 || Motel.Number==55 || Motel.Number==29 || Motel.Number==33)
         {
             Actor->SetRelativeLocationAndRotation(FVector(Where.X,Where.Y,Where.Z),FRotator(0.,Where.Yaw,0.));
         }
@@ -578,6 +585,7 @@ void APosadkaMode::StopStarlet(bool bResume)
     if (Motel.Number==56) StopBraceSound();
     if (Motel.Number==55) StopCourtesySound();
     if (Motel.Number==54) StopBusStopSound();
+    if (Motel.Number==80) StopReelSound();
     if (Motel.Number==79) StopHaltSound();
     if (Motel.Number==78) StopSpoolSound();
     if (Motel.Number==77) StopLotSound();

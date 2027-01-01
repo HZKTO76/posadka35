@@ -1,0 +1,23 @@
+[
+  {"key": "m80_first", "speaker": "Tsarev", "text": "Он мне первое всегда брал.", "limit_ms": 3000},
+  {"key": "m80_seat", "speaker": "Utug", "text": "А ты сядь на его. На второе.", "limit_ms": 3000},
+  {"key": "m80_pass", "speaker": "Tsarev", "text": "Корешок цел. Нас пустят наверх.", "limit_ms": 3000},
+  {"key": "m80_fold", "speaker": "Tsarev", "text": "Слышишь? Под сиденьем что-то.", "limit_ms": 3000},
+  {"key": "m80_mark", "speaker": "Tsarev", "text": "Диск. На конверте его почерк.", "limit_ms": 3000},
+  {"key": "m80_tear", "speaker": "Tsarev", "text": "Конверт порвал. Диск целый.", "limit_ms": 3000},
+  {"key": "m80_case", "speaker": "Utug", "text": "Дай сюда. Спрячу к микрофону.", "limit_ms": 3000},
+  {"key": "m80_mic", "speaker": "Tsarev", "text": "Его микрофон. Шнур ещё мой.", "limit_ms": 3000},
+  {"key": "m80_own", "speaker": "Utug", "text": "В карман положишь? Проверят же.", "limit_ms": 3000},
+  {"key": "m80_lining", "speaker": "Tsarev", "text": "Под подкладку. Сам отвечу.", "limit_ms": 3000},
+  {"key": "m80_booth", "speaker": "Utug", "text": "Я с диском. Ты снимай с окна.", "limit_ms": 3000},
+  {"key": "m80_reel", "speaker": "Tsarev", "text": "Стой. Чужая склейка в клипе.", "limit_ms": 3000},
+  {"key": "m80_order", "speaker": "Utug", "text": "Пост три. Они перекрыли выезд.", "limit_ms": 3000},
+  {"key": "m80_names", "speaker": "Utug", "text": "Наши имена. По всей области.", "limit_ms": 3000},
+  {"key": "m80_time", "speaker": "Tsarev", "text": "Смотри на время. Мы ещё ехали.", "limit_ms": 3000},
+  {"key": "m80_save", "speaker": "Tsarev", "text": "Снял приказ. Обойдём их пост.", "limit_ms": 3000},
+  {"key": "m80_late", "speaker": "Tsarev", "text": "Только сводка. Приказ мелькнул.", "limit_ms": 3000},
+  {"key": "m80_pen", "speaker": "Utug", "text": "Дай конверт. Тут два слова.", "limit_ms": 3000},
+  {"key": "m80_piece", "speaker": "Utug", "text": "На обрывке одно слово. Вместе.", "limit_ms": 3000},
+  {"key": "m80_together", "speaker": "Tsarev", "text": "«Уходите вместе». Пошли, брат.", "limit_ms": 3000},
+  {"key": "m80_both", "speaker": "Tsarev", "text": "Вместе и уйдём. За мной, брат.", "limit_ms": 3000}
+]

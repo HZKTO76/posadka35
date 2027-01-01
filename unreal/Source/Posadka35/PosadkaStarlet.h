@@ -24,6 +24,7 @@
 #include "PosadkaApronRun.h"
 #include "PosadkaBackwaterRun.h"
 #include "PosadkaPierRun.h"
+#include "PosadkaReelRun.h"
 #include "PosadkaHaltRun.h"
 #include "PosadkaSpoolRun.h"
 #include "PosadkaLotRun.h"
@@ -78,6 +79,7 @@ struct Night
     PosadkaAirlift::Take Airlift;
     PosadkaBackwater::Take Backwater;
     PosadkaPier::Take Pier;
+    PosadkaReel::Take Reel;
     PosadkaHalt::Take Halt;
     PosadkaSpool::Take Spool;
     PosadkaLot::Take Lot;
