@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaLineLines.h"
 #include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
@@ -359,6 +360,42 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::LineSound(PosadkaLine::Beat Part,int Pick)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Track=PosadkaLine::Dialogue::Play(Part,Chapters.Book,Pick);
+    // Смена фазы или конец фразы могут прийти между двумя ударами
+    // в ворота. Короткая очередь LineTap живёт до явного выхода.
+    if (Track.empty())
+    {
+        if (LineNotice.IsValid()) LineNotice->Stop();
+        LineNotice=nullptr;
+        VoiceTail={};
+        return;
+    }
+    PlayChapterSignal(this,LineNotice,Track,0.,true,true);
+}
+
+// Отдельный отклик ворот не расходует запас времени звонка.
+void APosadkaMode::LineSignal(int Kind)
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Signal=PosadkaLine::Foley::Signal(Kind);
+    if (Signal.empty()) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,LineTap,Signal,0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopLineSound()
+{
+    VoiceTail={};
+    if (LineNotice.IsValid()) LineNotice->Stop();
+    if (LineTap.IsValid()) LineTap->Stop();
+    LineNotice=nullptr;
+    LineTap=nullptr;
 }
 
 void APosadkaMode::ReelSound()

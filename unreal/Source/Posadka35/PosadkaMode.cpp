@@ -809,6 +809,11 @@ void APosadkaMode::GoToStart()
     Car->SetActorLocationAndRotation(Location, FRotator(0,Yaw,0));
     Car->SetParked(false);
     // В том числе при автоматическом возврате после падения под карту.
+    if (bChapters && LineOrder.Active())
+    {
+        StopLineSound();
+        LineRun={};
+    }
     if (bChapters && EscapeOrder.Active())
     {
         StopEscapeSound();
@@ -1765,6 +1770,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     }
     else
     {
+        if (bMap && !bGarage && bChapters && LineOrder.Active()) TickLine(DeltaSeconds,true);
         Trial.Cancel(Driver->IsInputKeyDown(EKeys::E));
         TickReunion(0.f,false);
     }
@@ -1774,7 +1780,10 @@ void APosadkaMode::Tick(float DeltaSeconds)
         Quality = Upscale.Status();
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
-    if (!CylinderOwn && !Walker && !bBrake && Press(EKeys::G) && (bGarage || !EscapeOrder.Active())) Workshop();
+    // При загрузке №81 с другой машиной оставляем доступ к выбору Читырки.
+    const bool bLineDriving=LineOrder.Active() && Variant==PosadkaLineup::Torp;
+    if (!CylinderOwn && !Walker && !bBrake && Press(EKeys::G) &&
+        (bGarage || (!EscapeOrder.Active() && !bLineDriving))) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
     if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;
@@ -1829,7 +1838,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         ToggleCompanion();
     }
-    if (!CylinderOwn && !bMap && !bBrake && Press(EKeys::F) && (Walker || !EscapeOrder.Active()))
+    if (!CylinderOwn && !bMap && !bBrake && Press(EKeys::F) && (Walker || (!EscapeOrder.Active() && !LineOrder.Active())))
     {
         if (Walker) TryReturn(false);
         else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
@@ -1893,6 +1902,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     StopStarlet(false);
     ClearWest();
     ClearBankYard();
+    StopLineSound();
     StopEscapeSound();
     StopBankYardSound();
     ClearConvoy();

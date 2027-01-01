@@ -2,6 +2,7 @@
 // files and the real Remix clock. Camera ownership and actor spawning are mocked.
 #include "ChapterFileMock.h"
 #include <cstdlib>
+#include <iomanip>
 #include <sstream>
 #include "PosadkaChapters.h"
 #include "PosadkaPlayout.h"
@@ -21,6 +22,7 @@
 #include "PosadkaSidingSound.h"
 #include "PosadkaBankYard.h"
 #include "PosadkaEscape.h"
+#include "PosadkaLineRun.h"
 #include "PosadkaPursuit.h"
 #include "PosadkaConvoy.h"
 #include "PosadkaSoundcheckSound.h"
@@ -105,6 +107,8 @@ struct APosadkaMode
     bool TickConvoy(float);
     PosadkaSiding::Order SidingOrder;
     PosadkaSiding::Take Siding;
+    PosadkaLine::Order LineOrder;
+    PosadkaLine::Run LineRun;
     PosadkaEscape::Order EscapeOrder;
     PosadkaEscape::Run EscapeRun;
     PosadkaBankYard::Order YardOrder;
@@ -634,6 +638,17 @@ struct APosadkaMode
             return ActorReady && IsValid(Car->Pilot) && Car->Pilot->SetPartner(Story.Partner()==PosadkaStory::Hero::Utyug);
         });
     }
+    bool TickLine(float,bool Map=false);
+    std::vector<PosadkaLine::Beat> LineCues;
+    std::vector<int> LineTaps;
+    void LineSignal(int Kind){LineTaps.push_back(Kind);}
+    void LineSound(PosadkaLine::Beat Part,int)
+    {
+        LineCues.clear();
+        VoiceTail.Arm(PosadkaLine::Parts(Part)*PosadkaLine::SlotSeconds);
+        if (Part!=PosadkaLine::Beat::None) LineCues.push_back(Part);
+    }
+    void StopLineSound(){VoiceTail={};LineCues.clear();}
     bool TickEscape(float);
     std::vector<PosadkaEscape::Event> Radio58;
     void EscapeSound(PosadkaEscape::Event E){QueueTime(E);Radio58.push_back(E);}
@@ -1010,6 +1025,8 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "HaltMode.inl"
 #include "ReelReview.h"
 #include "ReelMode.inl"
+#include "LineMode.inl"
+#include "LineReplay.inl"
 #include "LotMode.inl"
 #include "SilenceMode.inl"
 #include "ApronMode.inl"
@@ -1122,6 +1139,8 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--cargo") {CargoRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lifebuoy") {LifebuoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
+    if (argc==4 && std::string_view(argv[2])=="--line-replay") {LineReplay(argv[1],argv[3]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--line") {LineRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--reel") {ReelRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--halt") {HaltRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--spool") {SpoolRuns(argv[1]);SpoolReplyRuns(argv[1]);return 0;}
@@ -1203,6 +1222,7 @@ int main(int argc,char** argv)
     PierRuns(Root);
     SpoolRuns(Root);
     SpoolReplyRuns(Root);
+    LineRuns(Root);
     ReelRuns(Root);
     HaltRuns(Root);
     LotRuns(Root);

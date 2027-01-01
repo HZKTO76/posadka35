@@ -133,7 +133,7 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
     {
         bPendingStars=false;
         int32 Level=0;
-        if (!EscapeOrder.Active() && !Pursuit.BankActive() && FParse::Value(FCommandLine::Get(),TEXT("Stars="),Level)) Pursuit.SetStars(Level);
+        if (!EscapeOrder.Active() && !LineOrder.Active() && !Pursuit.BankActive() && FParse::Value(FCommandLine::Get(),TEXT("Stars="),Level)) Pursuit.SetStars(Level);
     }
 
 
@@ -165,7 +165,7 @@ void APosadkaMode::UpdatePursuit(float Dt,bool Restart)
         // Запас на габарит, высоту профиля дороги и поворот камеры.
         return Pixel.X>-.16*W && Pixel.X<1.16*W && Pixel.Y>-.25*H && Pixel.Y<1.25*H;
     };
-    if (!Restart && Dt>0 && !EscapeOrder.Active() && Driver->WasInputKeyJustPressed(EKeys::F6))
+    if (!Restart && Dt>0 && !EscapeOrder.Active() && !LineOrder.Active() && Driver->WasInputKeyJustPressed(EKeys::F6))
         Pursuit.CycleStars(Scene);
     Scene.Guide=[](void* Context,const Pose& P,Pose& Aim,double& Goal,double Wet)
     {

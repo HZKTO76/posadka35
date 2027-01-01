@@ -22,6 +22,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Airlift/lines69.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Midnight/lines70.json --speaker Tsarev
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Reel/lines80.json --speaker Tsarev
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Line/lines81.json --speaker Batya
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug
@@ -67,6 +68,7 @@ ALIASES = {
     "Halifax": ("галифакс", "halifax"), "Vika": ("вика", "vika"),
     "Victoria": ("виктория", "victoria", "viktoria"),
     "Guard": ("сторож", "guard"), "Elder": ("старик", "elder"),
+    "Batya": ("батя", "batya"),
     "Roma": ("рома", "roma"), "Mayor": ("мэр", "mayor"),
 }
 SPEAKERS = tuple(ALIASES)

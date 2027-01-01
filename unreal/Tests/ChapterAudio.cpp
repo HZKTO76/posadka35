@@ -45,6 +45,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaLotLines.h"
+#include "PosadkaLineLines.h"
 #include "PosadkaReelLines.h"
 #include "PosadkaHaltLines.h"
 #include "PosadkaSpoolLines.h"
@@ -233,6 +234,10 @@ struct APosadkaMode
     TWeakObjectPtr<UAudioComponent> LotNotice,SpoolNotice,HaltNotice;
     TWeakObjectPtr<UAudioComponent> SilenceNotice,SilenceClick;
     TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
+    TWeakObjectPtr<UAudioComponent> LineNotice,LineTap;
+    void LineSignal(int Kind);
+    void LineSound(PosadkaLine::Beat Part,int Pick);
+    void StopLineSound();
     TWeakObjectPtr<UAudioComponent> ReelNotice,ReelSnap;
     void ReelSound();
     void ReelClick();
@@ -508,6 +513,13 @@ namespace PosadkaBackwater::Dialogue
 std::vector<int16_t> Play(const Take& V)
 {
     return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaLine::Dialogue
+{
+std::vector<int16_t> Play(Beat Part,const PosadkaChapters::Reading& B,int Pick)
+{
+    return Render(Part,B,Pick,[](auto&,const auto&){return false;});
 }
 }
 namespace PosadkaReel::Dialogue
@@ -1744,6 +1756,47 @@ int main()
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
         assert(Buckle.Starts==1 && !Buckle.Playing);
         assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
+    }
+    {
+        namespace X=PosadkaLine;
+        using P=X::Beat;
+        APosadkaMode Run;
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.LineSound(P::Call,1);Run.LineSignal(3);Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.LineSound(P::Call,2);Run.LineSignal(1);UGameplayStatics::Paused=false;
+        assert(!Run.LineNotice.IsValid() && Device.Starts==Starts);
+        for (auto Part:{P::None,P::Start,P::Highway,P::Yard,P::Garage,P::Lost,P::Call})
+        {
+            Run.LineSound(Part,3);
+            assert(Run.LineNotice.IsValid()==(Part!=P::None));
+            assert(Run.VoiceTail.End==X::Parts(Part)*X::SlotSeconds);
+            if (Part!=P::None)
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(Part));
+        }
+        assert(Run.VoiceTail.End==12.);
+        UAudioComponent GateSound;
+        const auto* Queue=Device.Wave;
+        UGameplayStatics::Output=&GateSound;
+        for (int Kind:{1,2,3,4})
+        {
+            Run.LineSignal(Kind);
+            assert(Run.LineTap.IsValid() && GateSound.Wave->Queued==X::Foley::Signal(Kind));
+            assert(GateSound.Playing && !GateSound.bIsUISound && Queue==Device.Wave && Device.Playing);
+            assert(Run.VoiceTail.End==12.);
+        }
+        Run.LineSignal(0);Run.LineSignal(5);
+        Run.LineSignal(3);
+        const auto* Pair=GateSound.Wave;
+        UGameplayStatics::Output=&Device;
+        Run.LineSound(P::None,3);
+        assert(!Run.LineNotice.IsValid() && !Device.Playing && !Run.VoiceTail.End);
+        assert(GateSound.Playing && Run.LineTap.IsValid() && Pair==GateSound.Wave);
+        Run.LineSound(P::Lost,3);
+        assert(Device.Playing && Pair==GateSound.Wave && GateSound.Playing && Pair->Queued==X::Foley::Signal(3));
+        Run.StopLineSound();Run.StopLineSound();
+        assert(GateSound.Starts==5 && !GateSound.Playing && !Run.LineTap.IsValid());
+        assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.LineNotice.IsValid());
+        assert(!Run.VoiceTail.End);
     }
     {
         namespace X=PosadkaReel;

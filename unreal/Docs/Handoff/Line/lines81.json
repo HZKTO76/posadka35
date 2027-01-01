@@ -1,0 +1,18 @@
+[
+  {"key": "m81_radio", "speaker": "Tsarev", "text": "Слышишь? По рации наши номера.", "limit_ms": 3000},
+  {"key": "m81_order", "speaker": "Utug", "text": "Пост три. По снимку ещё успеем.", "limit_ms": 3000},
+  {"key": "m81_swap", "speaker": "Tsarev", "text": "В укрытии поменяемся. Давай?", "limit_ms": 3000},
+  {"key": "m81_note", "speaker": "Utug", "text": "Антон прав. Вместе. Я подскажу.", "limit_ms": 3000},
+  {"key": "m81_high", "speaker": "Tsarev", "text": "Хорошо, что подняли. Потише.", "limit_ms": 3000},
+  {"key": "m81_low", "speaker": "Utug", "text": "Пешком быстрей. Береги порог.", "limit_ms": 3000},
+  {"key": "m81_knock", "speaker": "Tsarev", "text": "Его отец ждёт третий стук.", "limit_ms": 3000},
+  {"key": "m81_horn", "speaker": "Utug", "text": "Два коротких. Там наши дежурят.", "limit_ms": 3000},
+  {"key": "m81_key", "speaker": "Tsarev", "text": "Ключ Мамы. Держи, открывай.", "limit_ms": 3000},
+  {"key": "m81_lost", "speaker": "Utug", "text": "Синих не вижу. Вроде ушли.", "limit_ms": 3000},
+  {"key": "m81_beds", "speaker": "Batya", "text": "Царь, у меня две койки свободны.", "limit_ms": 3000},
+  {"key": "m81_road", "speaker": "Tsarev", "text": "Батя, мы с объездной. Ты где?", "limit_ms": 3000},
+  {"key": "m81_ring", "speaker": "Batya", "text": "В кафе. Перстень-то разглядел?", "limit_ms": 3000},
+  {"key": "m81_mirror", "speaker": "Utug", "text": "Ты ему про зеркало говорил?", "limit_ms": 3000},
+  {"key": "m81_short", "speaker": "Tsarev", "text": "Дворами ушли. Ты где, Батя?", "limit_ms": 3000},
+  {"key": "m81_box", "speaker": "Tsarev", "text": "Батя, мы от боксов. Ты где?", "limit_ms": 3000}
+]
