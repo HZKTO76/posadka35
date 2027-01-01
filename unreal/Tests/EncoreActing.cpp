@@ -77,7 +77,7 @@ int main(int argc,char** argv)
     Load(Rig,argv[2]);
     constexpr Line Parts[]={{"keys_bet_tsarev_01",0},{"keys_bet_utug_01",3.2f,true},
         {"keys_bet_tsarev_02",6.4f},{"keys_bet_tsarev_03",14},{"keys_bet_tsarev_04",14,false,true}};
-    std::puts("hz,point_m,ask_m,wrist_peak_mps,tip_peak_mps,elbow_min_deg,wrist_max_deg,rms_t1,rms_u1,rms_t2,rms_t3,rms_t4");
+    std::puts("hz,point_m,ask_m,wrist_peak_mps,tip_bone_peak_mps,elbow_min_deg,wrist_max_deg,rms_t1,rms_u1,rms_t2,rms_t3,rms_t4");
     for (int Hz:{30,60,120})
     {
         Vec Prev{},Tip{};

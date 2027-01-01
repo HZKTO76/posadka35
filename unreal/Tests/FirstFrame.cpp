@@ -3,6 +3,7 @@
 #include "../Source/Posadka35/PosadkaFirstCamera.h"
 #include "../Source/Posadka35/PosadkaDelivery.h"
 #include "../Source/Posadka35/PosadkaEncorePose.h"
+#include "../Source/Posadka35/PosadkaFingers.h"
 #include "../Source/Posadka35/PosadkaEncoreHead.h"
 #include "../Source/Posadka35/PosadkaEncoreTrim.h"
 #include "../Source/Posadka35/PosadkaFirstTake.h"
@@ -82,6 +83,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
     const Vec Offset{Root.X,Root.Y,Root.Z};
     auto Rotate=[&](Vec P){return Vec{P.X*C-P.Y*S,P.X*S+P.Y*C,P.Z};};
     AttachEyes(Bones,Rig);
+    const PosadkaEncore::Fingers Digits(Friend,Time,Encore ? Bones:nullptr);
     const auto Head=PosadkaFirst::Get(Bones,4);
     if (Encore && Friend)
     {
@@ -119,6 +121,7 @@ void WriteActor(const fs::path& File,const PosadkaGait::Library& Gait,const Mode
         Skin(L==Face ? Expression:Bind,Bones,Cue.Lids(Blink),[&](size_t K,Vec P,Vec N,Vec)
         {
             const auto& V=Bind.Rest[K];
+            if (Encore && L==Body) Digits.Apply(V,P,&N);
             if (!Cafe && !Encore && Friend && L==Body) PosadkaFirst::Gather(Time,Bones,V,P,&N);
             // Lips are already skinned with their corrected shading basis.
             // Only the dental layer still needs the jaw offset.

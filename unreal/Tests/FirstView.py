@@ -22,10 +22,10 @@ from garage_materials import decorate
 
 class Outfit(Costume):
     """Read the packaged data layout without modifying the original bodies."""
-    def __init__(self, args, role):
+    def __init__(self, args, role, frame=None):
         self.data = args.data if role == 'hero' else args.utug
         self.role = role
-        self.slot = int((args.frames/(role+'.slot')).read_text())
+        self.slot = int(((frame or args.frames)/(role+'.slot')).read_text())
         self.folder = args.wear/'wardrobe'/f'{role}_{self.slot}'
         self.wear = args.wear/'runtime/wardrobe'/f'{role}_{self.slot}.wear'
 
@@ -44,8 +44,10 @@ def stream(args, dest):
     for frame in range((10 if args.cafe else 16)*args.fps):
         if (dest/f'{frame:04d}.png').is_file():
             continue
+        name = f'{(frame+.5)/args.fps:09.6f}'
+        if args.only and name not in args.only:
+            continue
         with TemporaryDirectory(dir=dest) as job:
-            name = f'{(frame+.5)/args.fps:09.6f}'
             yield Path(job), export_frame(args, Path(job), name), dest/f'{frame:04d}.png'
 
 
@@ -53,6 +55,29 @@ def export_stills(folder):
     with (folder/'shots.csv').open() as f:
         for row in list(csv.reader(f))[1:]:
             yield folder, row, folder/(row[0]+'.png')
+
+
+def load_stage(args, scene, folder):
+    with (folder/'lights.csv').open() as f:
+        rows = csv.reader(f)
+        offset = Vector(point(tuple(map(float, next(rows)))))
+        for row in rows:
+            values = list(map(float, row))
+            lumens, w, h, radius, red, green, blue, shadow = values[6:]
+            source = bpy.data.lights.new('Bay', 'AREA')
+            source.shape = 'RECTANGLE'
+            source.size, source.size_y = w*.01, h*.01
+            source.color, source.energy = (red, green, blue), lumens*.049
+            source.use_shadow = bool(shadow)
+            source.use_custom_distance, source.cutoff_distance = True, radius*.01
+            studio.aim(op(source.name, source), point(values[:3])-offset, point(values[3:6])-offset)
+    if not args.cafe:
+        room = Reader(args.data)
+        room.place(str(args.garage.resolve().with_suffix('')), -offset)
+        decorate(room, Path('Content/Python/Workshop').resolve())
+    furniture = Reader(args.data)
+    furniture.place(str(folder/'chairs'), (0., 0., 0.))
+    return offset
 
 
 def render(args):
@@ -84,26 +109,11 @@ def render(args):
     folder = args.frames.resolve()
     if args.encore_motion:
         folder.mkdir(parents=True, exist_ok=True)
-        export_frame(args, folder, '0.0')
-    with (folder/'lights.csv').open() as f:
-        rows = csv.reader(f)
-        offset = Vector(point(tuple(map(float, next(rows)))))
-        for row in rows:
-            values = list(map(float, row))
-            lumens, w, h, radius, red, green, blue, shadow = values[6:]
-            source = bpy.data.lights.new('Bay', 'AREA')
-            source.shape = 'RECTANGLE'
-            source.size, source.size_y = w*.01, h*.01
-            source.color, source.energy = (red, green, blue), lumens*.049
-            source.use_shadow = bool(shadow)
-            source.use_custom_distance, source.cutoff_distance = True, radius*.01
-            studio.aim(op(source.name, source), point(values[:3])-offset, point(values[3:6])-offset)
-    if not args.cafe:
-        room = Reader(args.data)
-        room.place(str(args.garage.resolve().with_suffix('')), -offset)
-        decorate(room, Path('Content/Python/Workshop').resolve())
-    furniture = Reader(args.data)
-    furniture.place(str(folder/'chairs'), (0., 0., 0.))
+        with TemporaryDirectory(dir=folder) as job:
+            export_frame(args, Path(job), '0.0')
+            offset = load_stage(args, scene, Path(job))
+    else:
+        offset = load_stage(args, scene, folder)
     fixed = set(scene.objects)
     jobs = stream(args, folder) if args.encore_motion else export_stills(folder)
     for folder, (name, cut, *lens), output in jobs:
@@ -126,7 +136,7 @@ def render(args):
         for actor in ('hero', 'utug'):
             if args.cafe and (actor == 'hero') != (int(cut) >= 4):
                 continue
-            studio.actor(Outfit(args, actor), folder/(name+'-'+actor+'.bin'), actor)
+            studio.actor(Outfit(args, actor, folder), folder/(name+'-'+actor+'.bin'), actor)
         scene.render.filepath = str(output)
         bpy.ops.render.render(write_still=True)
         for item in set(scene.objects)-fixed:

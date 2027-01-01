@@ -21,6 +21,7 @@
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"
 #include "PosadkaEncorePose.h"
+#include "PosadkaFingers.h"
 #include "PosadkaEncoreHead.h"
 #include "PosadkaEncoreTrim.h"
 #include "PosadkaPortrait.h"
@@ -350,14 +351,26 @@ void EncoreActor(const TSharedPtr<FHeroData>& Data,bool U,int Slot)
         assert(S.Closed==S.Previous.Lids(Blink));
         const auto& Main=Actor.Main.Parts;
         const auto& Top=Actor.Top.Parts;
+        const PosadkaEncore::Fingers Digits(U,T,B);
         const auto Match=[&](const Section& Mesh,const auto& Points)
         {
             assert(Mesh.Rest.size()==Points.size() && !Points.empty());
-            Skin(Mesh,B,0,[&](size_t I,Vec P,Vec,Vec)
+            int Moved=0;
+            Skin(Mesh,B,0,[&](size_t I,Vec P,Vec N,Vec Tangent)
             {
+                if (&Mesh==&Part)
+                {
+                    const auto Before=P;
+                    Digits.Apply(Mesh.Rest[I],P,&N,&Tangent);
+                    Moved+=(P+Before*(-1.f)).Size2()>1.e-6f;
+                    const FVector Normal{N.X,N.Y,N.Z},Along{Tangent.X,Tangent.Y,Tangent.Z};
+                    assert(S.Dynamic[0].N[I]==Normal && S.Dynamic[0].Tangents[I].V==Along);
+                }
                 const FVector Expected{P.X,P.Y,P.Z};
                 assert(Points[I]==Expected);
             });
+            if (&Mesh==&Part) assert(Digits.Active ? Moved>100:Moved==0);
+            else assert(Moved==0);
         };
         Match(Part,Main[Body].P);
         Match(S.Avatar->Parts[Eyes],Top[Eyes-Lashes].P);
@@ -367,7 +380,7 @@ void EncoreActor(const TSharedPtr<FHeroData>& Data,bool U,int Slot)
     std::array<double,5> Peak{};
     for (int Hz:{30,60,120})
     {
-        for (double Time:{4.56,5.75,13.95,14.0,14.41,14.59,15.07,15.22,15.55,15.87,16.0})
+        for (double Time:{4.56,5.75,7.30,10.05,13.95,14.0,14.41,14.59,15.07,15.22,15.55,15.87,16.0})
         {
             const float T=float(std::round(Time*Hz)/Hz);
             const auto Both=Play(T,false),Solo=Play(T,true);

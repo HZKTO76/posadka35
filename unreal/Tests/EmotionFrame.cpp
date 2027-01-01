@@ -1,6 +1,7 @@
 // c++ -std=c++20 -O2 -UNDEBUG Tests/EmotionFrame.cpp -o EmotionFrame
 // EmotionFrame utug.rig utug neutral face.bin
 #include "../Source/Posadka35/PosadkaDelivery.h"
+#include "../Source/Posadka35/PosadkaFingers.h"
 #include "../Source/Posadka35/PosadkaFirstPose.h"
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
@@ -123,6 +124,7 @@ int main(int argc,char** argv)
         BlinkWeight=PosadkaEncore::Pose(Utug,Time,Gait,Rig,Bones);
         AttachEyes(Bones,Rig);
     }
+    const PosadkaEncore::Fingers Digits(Utug,Time,Take ? Bones:nullptr);
     std::ofstream Out(argv[4],std::ios::binary);
     Out.exceptions(std::ios::failbit|std::ios::badbit);
     Out.write("WALK",4);
@@ -133,6 +135,7 @@ int main(int argc,char** argv)
         Skin(Part,Bones,Cue.Lids(BlinkWeight),[&](size_t K,Vec P,Vec N,Vec T)
         {
             const auto& V=Rig.Parts[I].Rest[K];
+            if (Take && I==Body) Digits.Apply(V,P,&N,&T);
             if (I==Face || I==Hair)
             {
                 Vec Shift{};
