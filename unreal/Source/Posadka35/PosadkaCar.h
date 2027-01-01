@@ -9,6 +9,7 @@
 #include "PosadkaFit.h"
 #include "PosadkaMotor.h"
 #include "PosadkaRoadFace.h"
+#include "PosadkaSteeringFeed.h"
 #include "PosadkaBodies.h"
 #include "PosadkaImpactContacts.h"
 #include "PosadkaWheelhouse.h"
@@ -136,6 +137,7 @@ private:
 
     PosadkaDrive::State Drive;
     PosadkaFace::RoadFace RoadFace;
+    PosadkaTransfer::Feed WheelHands;
     std::array<PosadkaTyres::Damage,PosadkaLineup::Count> TyreSets{};
     PosadkaTyres::Damage::RimData UploadedRim[4]{};
     void FitTyre(int32 Corner,bool bRefit=true);

@@ -1,5 +1,5 @@
 // Из unreal/ — c++ -std=c++20 -O2 -UNDEBUG Tests/StationExchange.cpp -o StationExchange
-// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive|grip [steer_rad].
+// Для кадра DATA UTUG FILE hero|utug caught|miss before|after TICK seat|drive|grip|transfer [steer_rad] или lever weight.
 // В обоих вызовах указывается пассажир. Нулевая отметка соответствует исходу.
 #define P35_PASSENGER_FRAME_LIBRARY
 #include "PassengerFrame.cpp"
@@ -133,7 +133,7 @@ void Run()
     }
 }
 
-int Export(char** Arg,float Steer)
+int Export(int Count,char** Arg,float Steer)
 {
     const bool U=std::string_view(Arg[4])=="utug";
     const bool Miss=std::string_view(Arg[5])=="miss";
@@ -142,7 +142,10 @@ int Export(char** Arg,float Steer)
     const std::string_view Role=Arg[8];
     const bool Seat=Role=="seat";
     const bool Pull=Role=="lever";
-    const bool SteeringGrip=Role=="grip" || Pull;
+    const bool Sequence=Role=="track";
+    if (Count>10 && !Sequence) return 2;
+    const bool Transfer=Role=="transfer" || Sequence || Pull;
+    const bool SteeringGrip=Role=="grip" || Transfer;
     if ((!U && std::string_view(Arg[4])!="hero") || (!Miss && std::string_view(Arg[5])!="caught") ||
         (!After && std::string_view(Arg[6])!="before") || (!Seat && !SteeringGrip && Role!="drive") ||
         Tick<0 || Tick>840 || !std::isfinite(Steer) || (Pull ? Steer<0 || Steer>1 : std::abs(Steer)>.74f) || (Seat && Steer!=0)) return 2;
@@ -160,7 +163,21 @@ int Export(char** Arg,float Steer)
     const auto Driver=R.Reaction.Apply(R.C,R.Line());
     const auto& Line=Seat ? (After ? R.LineNow:R.Last):Driver;
     const float Clock=Seat ? (After ? R.Phone.Seconds:R.LastTime):float(R.Steps+Tick)/120.f;
-    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f);
+    // track принимает все отсчёты с начала движения через 1/120 с.
+    PosadkaTransfer::Feed Feed;
+    if (Sequence)
+    {
+        if (Count<10) return 2;
+        for (int I=9;I<Count;++I)
+        {
+            const float Angle=std::stof(Arg[I]);
+            if (!std::isfinite(Angle) || std::abs(Angle)>.74f) return 2;
+            Feed.Step(3.2f*Angle,Actor);
+        }
+    }
+    else if (Transfer) Feed.Current=PosadkaTransfer::Frame(Pull ? 0.f:3.2f*Steer,Actor);
+    Save(Arg[3],Gait,Rig,Seat ? &Grip:nullptr,Clock,R.C,&Line,SteeringGrip,Pull ? 0.f:Steer,Pull ? Steer:0.f,
+         Transfer ? &Feed.Current:nullptr);
     if (Pull)
     {
         const PosadkaBrakePose::Movement Move(Steer,true);
@@ -178,7 +195,7 @@ int main(int argc,char** argv)
 try
 {
     if (argc==1) {Run();return 0;}
-    if (argc==9 || argc==10) return Export(argv,argc==10 ? std::stof(argv[9]):0.f);
+    if (argc>=9) return Export(argc,argv,argc>=10 ? std::stof(argv[argc-1]):0.f);
     return 2;
 }
 catch (const std::exception& E)

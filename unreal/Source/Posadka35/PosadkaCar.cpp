@@ -385,6 +385,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     bParked = bNewParked;
     SetLeverAngle(0.f);
     RoadFace={};
+    WheelHands={};
     ImpactContacts={};
     Pilot->SetVisibility(!bParked,true);
     if (!bParked) { TurnWheel(0); Pilot->Drive(0,0); }
@@ -594,12 +595,15 @@ void APosadkaCar::Tick(float DeltaSeconds)
     auto* const LoadBox=ChapterMode && ChapterMode->bChapters && ChapterMode->Car==this &&
         ChapterMode->Freight.Moving() && ChapterMode->Variant==PosadkaLineup::Torp ?
         &ChapterMode->Freight.Crate:nullptr;
+    const bool bUtugDriving=Pilot->HasRole(true);
     const PosadkaPanels::StaticScene Streets(this,Skin,false);
     while (Accumulator >= PosadkaDrive::StepTime)
     {
         ImpactContacts.Step(PosadkaDrive::StepTime);
         Step(Position, Input);
         RoadFace.Step(Drive);
+        if (Variant==PosadkaLineup::Torp || Variant==PosadkaLineup::Lanos)
+            WheelHands.Step(float(3.2*Drive.Steer),bUtugDriving);
         if (LoadBox) LoadBox->Step(Drive.Vx,Drive.Vy,Drive.Yaw,PosadkaDrive::StepTime);
         ScrapeBody(Position);
         const bool bStepped=Bodies.Shell().Active();
@@ -707,7 +711,7 @@ void APosadkaCar::Tick(float DeltaSeconds)
     SyncWheelLinks();
     TurnWheel(Drive.Steer);
     if (bRoadExpression) RoadFace.Blend(DriverFace,false,Pilot->HasRole(true));
-    Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62),&DriverFace);
+    Pilot->Drive(DeltaSeconds,float(Drive.Steer/.62),&DriverFace,&WheelHands.Current);
     UpdateMotor();
     const float SpeedBlend = FMath::Clamp(GetSpeedKmh() / 165.0f, 0.0f, 1.0f);
     ChaseCamera->SetFieldOfView(FMath::FInterpTo(ChaseCamera->FieldOfView, 73.0f + 9.0f * SpeedBlend, DeltaSeconds, 4.0f));

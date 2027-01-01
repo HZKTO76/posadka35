@@ -5,7 +5,8 @@
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaPhoneClose.h"
 #include "../Source/Posadka35/PosadkaStationPose.h"
-#include "../Source/Posadka35/PosadkaLever.h"
+#include "../Source/Posadka35/PosadkaTransfer.h"
+#include <optional>
 #include "../Source/Posadka35/PosadkaPortrait.h"
 #include "../Source/Posadka35/PosadkaScalp.h"
 #include "../Source/Posadka35/PosadkaUtug.h"
@@ -32,7 +33,7 @@ void Load(T& Object,const fs::path& Path)
 
 void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Avatar,
           const PosadkaPassenger::Frame* Frame,float Time,PosadkaStory::Campaign Story,
-          const PosadkaFace::Cue* DriverLine=nullptr,bool SteeringGrip=false,float Actual=0.f,float Brake=0.f)
+          const PosadkaFace::Cue* DriverLine=nullptr,bool SteeringGrip=false,float Actual=0.f,float Brake=0.f,const PosadkaTransfer::Frame* Transfer=nullptr)
 {
     constexpr auto Seat=PosadkaLineup::Layout(PosadkaLineup::Torp).Driver;
     const Vec Offset{float(Seat.X),float(Frame ? -Seat.Y:Seat.Y),float(Seat.Z)};
@@ -86,7 +87,9 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
     const PosadkaPassenger::Mount Rig(Frame ? *Frame:PosadkaPassenger::Frame{});
     PosadkaSteeringGrip::Grip G(Bones,3.2f*Actual);
     const PosadkaBrakePose::Movement Move(Brake,true);
-    const PosadkaLever::Reach Pull(Bones,Utug,Move.Hand,SteeringGrip,Move.Angle);
+    std::optional<PosadkaTransfer::Pose> Change;
+    if (Transfer) Change.emplace(Bones,Utug,3.2f*Actual,Move.Hand,Move.Angle,*Transfer);
+    const PosadkaLever::Reach Pull(Bones,Utug,Move.Hand,SteeringGrip && !Transfer,Move.Angle);
     for (int L=0;L<LayerCount;++L)
     {
         const auto& Bind=Avatar.Parts[L];
@@ -94,7 +97,11 @@ void Save(const fs::path& File,const PosadkaGait::Library& Gait,const Model& Ava
         {
             const auto& V=Bind.Rest[K];
             if (Frame && Frame->Hold()>0.f && L==Body) PosadkaPassenger::Fingers(Rig,V,P,&N);
-            if (SteeringGrip && !Frame && L==Body) Pull.Apply(G,V,P,&N);
+            if (SteeringGrip && !Frame && L==Body)
+            {
+                if (Change) Change->Apply(V,P,&N);
+                else Pull.Apply(G,V,P,&N);
+            }
             if (L==Teeth) PosadkaFirst::Mouth(Utug,{Cue.Jaw,Cue.Round},Bones,V,P,K,true);
             if (L==Face || L==Hair)
             {

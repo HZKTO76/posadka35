@@ -1,5 +1,5 @@
 // Численная проверка непрерывности переноса при неподвижном и вращающемся руле.
-#include "PosadkaLever.h"
+#include "PosadkaTransfer.h"
 #include "PosadkaGait.h"
 #include <cassert>
 #include <cstdio>
@@ -15,13 +15,19 @@ struct Sample
 {
     Vec Elbow,Wrist;
     float Bones[27*12]{};
-    void Pose(const PosadkaGait::Library& Gait,float Angle,float Weight,bool Utug)
+    void Pose(const PosadkaGait::Library& Gait,float Angle,float Weight,bool Utug,bool Transfer)
     {
         Gait.Sample(0,0,0,0,0,0,std::clamp(Angle/.62f,-1.f,1.f),Bones);
         float Initial[27*12];
         std::memcpy(Initial,Bones,sizeof(Bones));
         const PosadkaBrakePose::Movement Move(Weight,true);
-        PosadkaLever::Reach Hand(Bones,Utug,Move.Hand,true,Move.Angle);
+        if (Transfer)
+        {
+            // Сравниваем левую руку при том же угле до и после дожима.
+            PosadkaTransfer::Pose{Initial,Utug,3.2f*Angle};
+            PosadkaTransfer::Pose{Bones,Utug,3.2f*Angle,Move.Hand,Move.Angle};
+        }
+        else PosadkaLever::Reach{Bones,Utug,Move.Hand,true,Move.Angle};
         constexpr Vec Shoulder{-.1803f,1.383f,-.005f},Hinge{-.1803f,1.093f,-.005f},Base{-.1803f,.838f,-.005f};
         Elbow=Get(Bones,10).Point(Hinge);
         Wrist=Get(Bones,11).Point(Base);
@@ -45,7 +51,8 @@ struct Sample
 }
 int main(int argc,char** argv)
 {
-    if (argc!=2) return 2;
+    const bool Transfer=argc==3 && std::string_view(argv[2])=="--transfer";
+    if (argc!=2 && !Transfer) return 2;
     std::ifstream F(argv[1],std::ios::binary);
     const std::vector<uint8_t> Bytes{std::istreambuf_iterator<char>(F),{}};
     PosadkaGait::Library Gait;
@@ -63,7 +70,7 @@ int main(int argc,char** argv)
                 const float W=I/480.f;
                 const float A=.74f*(Path==41 ? 2*W-1:Path==42 ? 1-2*W:(Path-20)/20.f);
                 Sample P;
-                P.Pose(Gait,A,W,Utug);
+                P.Pose(Gait,A,W,Utug,Transfer);
                 ++Count;
                 if (I)
                 {

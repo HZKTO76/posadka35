@@ -9,7 +9,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 awk '/^    const auto ShowPrint=/{on=1} on&&/^    const bool bWarning=/{exit} on{print}' "$src/PosadkaHud.cpp" >"$out/Framed.inl"
-for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip StationLeverCue StationLeverJoints; do
+for test in Confrontation HudFramed Handset PhoneContact PassengerClearance PassengerFrame StoryLens StoryLines StationGesture StationDriver StationExchange StationArms SteeringGrip SteeringTransfer SteeringFeed StationLeverCue StationLeverJoints; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$test.cpp" -o "$out/$test"
 done
@@ -24,9 +24,15 @@ done
 "$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
 "$out/StationLeverCue" > "$out/StationLeverCue.csv"
 "$out/StationLeverJoints" "$data/runtime/hero.gait" > "$out/StationLeverJoints.csv"
+"$out/StationLeverJoints" "$data/runtime/hero.gait" --transfer > "$out/StationTransferJoints.csv"
 "$out/StationDriver" > "$out/StationDriver.csv"
 "$out/StationExchange" > "$out/StationExchange.csv"
 "$out/SteeringGrip" "$data" "$utug" 4 > "$out/SteeringGrip.csv"
+"$out/SteeringTransfer" "$data/runtime/hero.gait" > "$out/SteeringTransfer.csv"
+"$out/SteeringFeed" "$data/runtime/hero.gait" > "$out/SteeringFeed.csv"
+for mode in transfer rapid; do
+    "$out/SteeringGrip" "$data" "$utug" 2 --"$mode" > "$out/SteeringGrip-$mode.csv"
+done
 "$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
 "$out/StationArms" "$data" "$utug" "$panels" --reply > "$out/StationReply.csv"
 if [[ -n ${5:-} ]]; then
