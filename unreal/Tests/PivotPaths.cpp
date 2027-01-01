@@ -1,7 +1,9 @@
 // Из unreal/ с -I Source/Posadka35. Для прогона до правки добавить перед ним
 // -I <копия PosadkaPlant.h и PosadkaLocomotion.h из 0f66837>.
 // PivotPaths <PosadkaData> <UtugData> > PivotPaths.csv
+// PivotPaths <PosadkaData> <UtugData> --contact 30 -45 > left.csv
 #include "PosadkaPlant.h"
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -9,7 +11,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <initializer_list>
 #include <numbers>
+#include <string_view>
 
 namespace
 {
@@ -41,6 +45,46 @@ struct Trial
     Root R,Last;
     Bones Previous{};
     Vec Velocity[2]{};
+
+    // Дополнительный отчёт фиксирует по одной вершине на каждой подошве
+    // через 100 мс после начала поворота. Следим за ними и при перекате.
+    struct Sample {Root At; Bones Pose; float Phase;};
+    std::vector<Sample> Steps;
+    void Contact(const std::vector<const Vertex*>& Mesh,int Hz,int Angle) const
+    {
+        assert(int(Steps.size())==Hz+1);
+        std::puts("tick,hz,angle,side,phase,x_mm,y_mm,z_mm,speed_cm_s,loaded,sole_index");
+        for (int Side:{0,1})
+        {
+            const auto& Ref=Steps[Hz/10];
+            const Vertex* Point=nullptr;
+            float Low=1.f;
+            for (const Vertex* V:Mesh)
+            {
+                if ((V->P.X<0)!=bool(Side)) continue;
+                const float Y=Bone(Ref.Pose.data(),*V).Point(V->P).Y;
+                if (Y<Low) {Point=V; Low=Y;}
+            }
+            assert(Point);
+            const auto Index=std::find(Mesh.begin(),Mesh.end(),Point)-Mesh.begin();
+            Vec Start{},LastPoint{};
+            for (int I=0;I<=Hz;++I)
+            {
+                const auto& Frame=Steps[I];
+                const auto& Origin=Steps[0].At;
+                const Vec P=Bone(Frame.Pose.data(),*Point).Point(Point->P);
+                const Vec Shift{float((Origin.Y-Frame.At.Y)*.01),0,float((Frame.At.X-Origin.X)*.01)};
+                const Vec World=Shift+Rotate(P,float(Frame.At.Yaw*Rad));
+                if (!I) Start=LastPoint=World;
+                const Vec D=World+LastPoint*(-1.f);
+                const float Speed=100.f*Hz*std::hypot(D.X,D.Z);
+                const bool Loaded=I && World.Y<=.008f && LastPoint.Y<=.008f;
+                std::printf("%d,%d,%d,%d,%.6f,%.4f,%.4f,%.4f,%.4f,%d,%td\n",I,Hz,Angle,Side,Frame.Phase,
+                    (World.Z-Start.Z)*1000,(Start.X-World.X)*1000,World.Y*1000,Speed,int(Loaded),Index);
+                LastPoint=World;
+            }
+        }
+    }
 
     void Measure(const std::vector<const Vertex*>& Mesh,const Bones& Pose,int Hz,Totals& Out,bool Count)
     {
@@ -98,7 +142,7 @@ struct Trial
     }
 
     void Run(const Model& M,const Library& G,const std::vector<const Vertex*>& Mesh,
-             int Hz,int Angle,bool Ramp,float Phase,Totals& Out)
+             int Hz,int Angle,bool Ramp,float Phase,Totals& Out,bool Record=false)
     {
         const float Dt=1.f/Hz;
         const double Start=Angle<0 ? -170.:170.;
@@ -142,6 +186,7 @@ struct Trial
             G.Sample(2.f+I*Dt,S.Phase,S.Move*S.Amplitude,S.Run,S.Air,0,2,B.data(),&BodyPose);
             PosadkaFooting::Align(M,B.data(),S.Run,S.Air,0);
             Ground.Apply(S,B.data(),M,0,[](Vec){return Floor{};});
+            if (Record && I>=0) Steps.push_back({R,B,S.Phase});
             if (I==-1) {Previous=B;Last=R;}
             if (I>=0) Measure(Mesh,B,Hz,Out,I>0);
         }
@@ -153,20 +198,38 @@ struct Trial
 
 int main(int argc,char** argv)
 {
-    assert(argc==3);
+    const bool Record=argc==6 && std::string_view(argv[3])=="--contact";
+    const bool Extra=argc==4 && std::string_view(argv[3])=="--extra";
+    if (argc!=3 && !Record && !Extra) return 2;
     Library G;
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
-    std::puts("utug,hz,angle_deg,ramp,paths,frames,contacts,sole_cm_s,peak_cm_s,knee_m_s,boot_m_s,boot_delta_v_m_s,low_mm,high_mm");
+    if (!Record) std::puts("utug,hz,angle_deg,ramp,paths,frames,contacts,sole_cm_s,peak_cm_s,knee_m_s,boot_m_s,boot_delta_v_m_s,low_mm,high_mm");
     for(int Hero:{0,1})
     {
         Model M;
         Load(M,std::filesystem::path(argv[1+Hero])/"runtime"/(Hero ? "utug.rig":"hero.rig"));
         std::vector<const Vertex*> Mesh;
         for(const auto& V:M.Parts[Body].Rest) if (V.P.Y<=.125f) Mesh.push_back(&V);
-        for(int Hz:{30,60,120}) for(int Angle:{-180,-135,-90,-45,45,90,135,180}) for(int Ramp:{0,1})
+        if (Record)
         {
+            if (!Hero) continue;
+            const int Hz=std::stoi(argv[4]),Angle=std::stoi(argv[5]);
+            if ((Hz!=30 && Hz!=60 && Hz!=120) || !Angle || Angle< -180 || Angle>180) return 2;
             Totals T;
-            for(float Phase:{.10f,.35f,.60f,.85f}) Trial{}.Run(M,G,Mesh,Hz,Angle,Ramp,Phase,T);
+            Trial Path;
+            Path.Run(M,G,Mesh,Hz,Angle,true,Angle<0 ? .10f:.60f,T,true);
+            Path.Contact(Mesh,Hz,Angle);
+            return 0;
+        }
+        // Промежуточные углы и другие фазы проверяем отдельным проходом.
+        constexpr std::array<float,4> NormalPhase{.10f,.35f,.60f,.85f},OtherPhase{.05f,.28f,.55f,.78f};
+        const std::initializer_list<int> NormalAngles{-180,-135,-90,-45,45,90,135,180};
+        const std::initializer_list<int> OtherAngles{-150,-110,-75,-60,-30,30,60,75,110,150};
+        for(int Hz:{30,60,120}) for(int Angle:Extra ? OtherAngles:NormalAngles) for(int Ramp:{0,1})
+        {
+            if (Extra && !Ramp) continue;
+            Totals T;
+            for(float Phase:Extra ? OtherPhase:NormalPhase) Trial{}.Run(M,G,Mesh,Hz,Angle,Ramp,Phase,T);
             std::printf("%d,%d,%d,%d,4,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f\n",
                 Hero,Hz,Angle,Ramp,T.Frames,T.Contacts,T.Sum/T.Contacts,T.Slip,T.Knee,T.Boot,T.DeltaVelocity,T.Low*1000,T.High*1000);
             assert(T.Frames==4*Hz && std::isfinite(T.Sum));

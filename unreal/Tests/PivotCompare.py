@@ -1,4 +1,5 @@
 """Проверка отчёта PivotPaths по тем же герою, углу, знаку, частоте и разгону."""
+import argparse
 import csv
 from itertools import product
 from math import isfinite
@@ -50,5 +51,26 @@ def compare(old, new):
             raise ValueError(f"Higher global maximum for {metric}")
 
 
+def check_plant(old, new):
+    # Отдельный контроль опоры по всем знакам и темпам. В обычном
+    # отчёте максимум одного героя может скрыть рост пика у второго.
+    for key, row in new.items():
+        if row["peak_cm_s"] > old[key]["peak_cm_s"] + .01:
+            raise ValueError(f"Higher peak at {key}")
+        if row["contacts"] < old[key]["contacts"] * .98:
+            raise ValueError(f"Lost stance at {key}")
+        if abs(key[2]) == 45 and key[3]:
+            if row["peak_cm_s"] >= 170 or row["sole_cm_s"] >= old[key]["sole_cm_s"]:
+                raise ValueError(f"Inside foot still sliding at {key}")
+
+
 if __name__ == "__main__":
-    compare(load(sys.argv[1]), load(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("before", type=Path)
+    parser.add_argument("after", type=Path)
+    parser.add_argument("--check-plant", type=Path, help="Замеры с прежней шириной постановки стопы")
+    args = parser.parse_args()
+    after = load(args.after)
+    compare(load(args.before), after)
+    if args.check_plant:
+        check_plant(load(args.check_plant), after)

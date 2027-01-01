@@ -23,12 +23,17 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths RunT
         Gait|Hero|Footing|FeetClip) "$out/$test" "${args[@]}";;
         *) "$out/$test" "${args[@]}" > "$out/$test.csv";;
     esac
+    if [[ $test == PivotPaths ]]; then
+        "$out/$test" "$data" "$utug" --extra > "$out/PivotExtra.csv"
+    fi
     if [[ $test == RunTurns ]]; then
         "$out/$test" "$data" "$utug" --air > "$out/Air.csv"
     fi
     echo "$test OK"
 done
-python3 -B Tests/PivotCompare.py Docs/Handoff/Pivot/Before.csv "$out/PivotPaths.csv" > "$out/PivotCompare.csv"
+python3 -B Tests/PivotCompare.py Docs/Handoff/Pivot/Before.csv "$out/PivotPaths.csv" --check-plant Docs/Handoff/PivotContact/Before.csv > "$out/PivotCompare.csv"
+"$out/PivotPaths" "$data" "$utug" --contact 30 -45 > "$out/PivotLeft.csv"
+"$out/PivotPaths" "$data" "$utug" --contact 60 45 > "$out/PivotRight.csv"
 if [[ ${4:-} == --core ]]; then exit 0; fi
 bash Tests/Follow.sh "$out/follow" "$data" "$utug"
 bash Tests/ReunionAdapter/run.sh "$out/reunion"
