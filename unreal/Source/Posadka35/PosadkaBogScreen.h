@@ -80,8 +80,13 @@ inline void Caption(Mesh& M,double Y,double Z,double Pitch,std::u32string_view S
 }
 inline Mesh Part(int J)
 {
-    if (J==Walls) return Room();
-    if (J==Studio) return Desk();
+    if (J==Walls)
+    {
+        auto M=Room();
+        Monitors(M);
+        return M;
+    }
+    if (J==Studio) return Desk(false);
     if (J==Driver) return Cone();
     using namespace Display;
     Mesh M;

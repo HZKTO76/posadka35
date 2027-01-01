@@ -10,17 +10,7 @@ inline Mesh Part(int J)
 {
     if (J==Supply || J==Pickup) return Reel();
     if (J==Pilot) return Lamp();
-    if (J==Studio)
-    {
-        auto M=Deck();
-        namespace H=PosadkaBog::Hardware;
-        H::Speaker(M,-56.);
-        H::Speaker(M,56.);
-        H::Display(M);
-        H::Tea(M);
-        H::Headset(M);
-        return M;
-    }
+    if (J==Studio) return Deck();
     using namespace PosadkaBog::Display;
     Mesh M;
     if (J==Monitor)
