@@ -251,6 +251,7 @@ public:
     PosadkaMeet::Order MeetOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaSpool::Order SpoolOrder;
     PosadkaLot::Order LotOrder;
     PosadkaSilence::Order SilenceOrder;
     PosadkaApron::Order ApronOrder;
@@ -268,6 +269,7 @@ public:
     bool bMeetMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bSpoolMissing=false;
     bool bLotMissing=false;
     bool bSilenceMissing=false;
     bool bApronMissing=false;
@@ -295,6 +297,7 @@ public:
     bool TickMeet(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickSpool(float Dt);
     bool TickLot(float Dt);
     bool TickSilence(float Dt);
     bool TickApron(float Dt);
@@ -312,6 +315,7 @@ public:
     void MeetSound();
     void BackwaterSound();
     void PierSound();
+    void SpoolSound();
     void LotSound();
     void LotCompareSound();
     void SilenceSound();
@@ -331,6 +335,7 @@ public:
     void StopMeetSound();
     void StopBackwaterSound();
     void StopPierSound();
+    void StopSpoolSound();
     void StopLotSound();
     void StopSilenceSound();
     void StopApronSound();
@@ -352,6 +357,7 @@ public:
     TWeakObjectPtr<UAudioComponent> MeetNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterNotice;
     TWeakObjectPtr<UAudioComponent> PierNotice;
+    TWeakObjectPtr<UAudioComponent> SpoolNotice;
     TWeakObjectPtr<UAudioComponent> LotNotice;
     TWeakObjectPtr<UAudioComponent> SilenceNotice;
     TWeakObjectPtr<UAudioComponent> BackwaterClick;

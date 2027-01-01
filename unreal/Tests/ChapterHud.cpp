@@ -344,6 +344,9 @@ void Check(int w,int h,Coverage& seen)
         }
     };
     auto& r=m.Chapters.Book;
+    while (r.Page<79) assert(r.Record(1,true));
+    r.RailMark=true;show();
+    assert(r.Record(3,true));show();r={};
     while (r.Page<82)
     {
         const int N=r.Page;

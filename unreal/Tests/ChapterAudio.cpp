@@ -45,6 +45,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaLotLines.h"
+#include "PosadkaSpoolLines.h"
 #include "PosadkaSilenceLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaApronLines.h"
@@ -201,6 +202,7 @@ struct APosadkaMode
         PosadkaCinema::Take Cinema;
         PosadkaBackwater::Take Backwater;
         PosadkaLot::Take Lot;
+        PosadkaSpool::Take Spool;
         PosadkaSilence::Take Silence;
         PosadkaPier::Take Pier;
         PosadkaApron::Take Apron;
@@ -224,9 +226,10 @@ struct APosadkaMode
     void BackwaterSound();
     void BackwaterBelt();
     void StopBackwaterSound();
-    TWeakObjectPtr<UAudioComponent> LotNotice;
+    TWeakObjectPtr<UAudioComponent> LotNotice,SpoolNotice;
     TWeakObjectPtr<UAudioComponent> SilenceNotice,SilenceClick;
     TWeakObjectPtr<UAudioComponent> PierNotice,PierClick;
+    void SpoolSound();
     void LotSound();
     void LotCompareSound();
     void SilenceSound();
@@ -235,6 +238,7 @@ struct APosadkaMode
     void LotGain(float Gain);
     void SilenceGain(float Gain);
     void PierWater(bool Landing);
+    void StopSpoolSound();
     void StopLotSound();
     void StopSilenceSound();
     void StopPierSound();
@@ -489,6 +493,13 @@ std::vector<int16_t> Play(const Take& V)
 }
 }
 namespace PosadkaBackwater::Dialogue
+{
+std::vector<int16_t> Play(const Take& V)
+{
+    return Render(V,[](auto&,const auto&){return false;});
+}
+}
+namespace PosadkaSpool::Dialogue
 {
 std::vector<int16_t> Play(const Take& V)
 {
@@ -1708,6 +1719,36 @@ int main()
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests);
         assert(Buckle.Starts==1 && !Buckle.Playing);
         assert(!Run.BackwaterNotice.IsValid() && !Run.BackwaterClick.IsValid());
+    }
+    {
+        namespace X=PosadkaSpool;
+        using P=X::Phase;
+        APosadkaMode Run;
+        auto& V=Run.Motel.Spool;
+        V.Pick=3;V.Engineer=true;V.Cut(P::Listen);
+        const int Starts=Device.Starts;
+        Run.Mode=NM_DedicatedServer;Run.SpoolSound();Run.Mode=0;
+        UGameplayStatics::Paused=true;Run.SpoolSound();UGameplayStatics::Paused=false;
+        assert(!Run.SpoolNotice.IsValid() && Device.Starts==Starts);
+        for (int I=0;I<=int(P::Review);++I)
+        {
+            V.Cut(P(I));Run.SpoolSound();
+            assert(Run.SpoolNotice.IsValid()==V.HasSound());
+            assert((Run.VoiceTail.End>0.)==(V.Parts()>0));
+            if (V.HasSound())
+            {
+                assert(Device.Playing && !Device.bIsUISound && Device.Wave->Queued==X::Foley::Sound(V));
+                if (V.Parts()) assert(Run.VoiceTail.End==double(Device.Wave->Queued.size())/96000.);
+            }
+            if (V.Now==P::Listen)
+            {
+                assert(Device.Wave->Queued.size()==4000*96);
+                V.T=1.5;V.Advance(1./60.,0,true);
+                assert(V.Caught && V.Now==P::Listen && Device.Wave->Queued==X::Foley::Sound(V));
+            }
+        }
+        Run.StopSpoolSound();Run.StopSpoolSound();
+        assert(Device.Starts==Starts+6 && !Device.Playing && !Run.MasterRequests && !Run.SpoolNotice.IsValid());
     }
     {
         namespace X=PosadkaLot;

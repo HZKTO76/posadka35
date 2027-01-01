@@ -127,6 +127,7 @@ struct APosadkaMode
     PosadkaCargo::Order CargoOrder;
     PosadkaBackwater::Order BackwaterOrder;
     PosadkaPier::Order PierOrder;
+    PosadkaSpool::Order SpoolOrder;
     PosadkaLot::Order LotOrder;
     PosadkaSilence::Order SilenceOrder;
     PosadkaApron::Order ApronOrder;
@@ -139,6 +140,7 @@ struct APosadkaMode
     bool bCargoMissing=false;
     bool bBackwaterMissing=false;
     bool bPierMissing=false;
+    bool bSpoolMissing=false;
     bool bLotMissing=false;
     bool bSilenceMissing=false;
     bool bApronMissing=false;
@@ -151,6 +153,7 @@ struct APosadkaMode
     bool TickCargo(float Dt);
     bool TickBackwater(float Dt);
     bool TickPier(float Dt);
+    bool TickSpool(float Dt);
     bool TickLot(float Dt);
     bool TickSilence(float Dt);
     bool TickApron(float Dt);
@@ -163,6 +166,7 @@ struct APosadkaMode
     std::vector<PosadkaCargo::Phase> CargoCues;
     std::vector<PosadkaBackwater::Phase> BackwaterCues;
     std::vector<PosadkaPier::Phase> PierCues;
+    std::vector<PosadkaSpool::Phase> SpoolCues;
     std::vector<PosadkaLot::Phase> LotCues;
     std::vector<PosadkaSilence::Phase> SilenceCues;
     std::vector<PosadkaApron::Phase> ApronCues;
@@ -185,6 +189,7 @@ struct APosadkaMode
     void PierSound(){PierCues.push_back(Motel.Pier.Now);}
     bool LotListening=false;
     void LotCompareSound(){LotListening=true;}
+    void SpoolSound(){SpoolCues.push_back(Motel.Spool.Now);}
     void LotSound(){LotCues.push_back(Motel.Lot.Now);}
     void SilenceSound(){SilenceCues.push_back(Motel.Silence.Now);}
     void ApronSound(){ApronCues.push_back(Motel.Apron.Now);}
@@ -202,6 +207,7 @@ struct APosadkaMode
     void StopCargoSound(){CargoCues.clear();}
     void StopBackwaterSound(){BackwaterCues.clear();}
     void StopPierSound(){PierCues.clear();}
+    void StopSpoolSound(){VoiceTail={};SpoolCues.clear();}
     void StopLotSound(){LotListening=false;VoiceTail={};LotCues.clear();}
     void StopSilenceSound(){VoiceTail={};SilenceCues.clear();}
     void StopApronSound(){ApronCues.clear();}
@@ -456,7 +462,7 @@ struct APosadkaMode
     bool UpdateStarlet(){assert(Motel.Active());++MotelUpdates;return Camera;}
     void StarletSound(PosadkaStarlet::Foley::Event Cue){MotelSounds.push_back(Cue);}
     void StopStarletSound(){++MotelSilences;}
-    void StopStarlet(){if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
+    void StopStarlet(){if (Motel.Number==78) StopSpoolSound();if (Motel.Number==77) StopLotSound();if (Motel.Number==76) StopSilenceSound();if (Motel.Number==75) StopPierSound();if (Motel.Number==74) StopBackwaterSound();if (Motel.Number==73) StopApronSound();if (Motel.Number==72) StopCargoSound();if (Motel.Number==71) StopRelaySound();if (Motel.Number==70) StopMidnightSound();if (Motel.Number==69) StopAirliftSound();if (Motel.Number==68) StopLeftSound();if (Motel.Number==67) StopMeetSound();if (Motel.Number==66) StopScoreSound();if (Motel.Number==65) StopHeirSound();if (Motel.Number==64) StopCinemaSound();if (Motel.Number==63) StopSoloSound();if (Motel.Number==62) StopTourSound();if (Motel.Number==60) StopSuiteSound();if (Motel.Number==59) StopFundSound();if (Motel.Number==57) StopEightSound();if (Motel.Number==56) StopBraceSound();if (Motel.Number==55) StopCourtesySound();if (Motel.Number==54) StopBusStopSound();if (Motel.Number==52) StopAdvanceSound();if (Motel.Number==51) StopStudioSound();if (Motel.Number==50) StopWindowSound();if (Motel.Number==49) StopContractSound();if (Motel.Number==48) StopOpenAirSound();if (Motel.Number==45) StopSpareSound();if (Motel.Number==44) {StopLatchSound();StopWallSound();}if (Motel.Number==43) StopWallSound();if (Motel.Number==42) StopLetterSound();if (Motel.Number==41) StopDuetSound();if (Motel.Number==40) StopProofSound();if (Motel.Number==39) StopAppraisalSound();if (Motel.Number==38) StopMarketSound();if (Motel.Number==37) StopWarmSound();if (Motel.Number==36) StopSpotSound();if (Motel.Number==34) StopHomeSound();if (Motel.Number==33) StopCheckoutSound();if (Motel.Number==30) StopDelightsSound();if (Motel.Number==29) StopStepsSound();StopStarletSound();++MotelStops;Motel={};}
     PosadkaWest::Escape WestRun;
     PosadkaWest::Memory WestNote;
     int WestStarts=0,WestEnds=0,WestMotors=0,WestWords=0;
@@ -981,6 +987,8 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
 #include "CargoMode.inl"
 #include "BackwaterMode.inl"
 #include "PierMode.inl"
+#include "SpoolReview.h"
+#include "SpoolMode.inl"
 #include "LotMode.inl"
 #include "SilenceMode.inl"
 #include "ApronMode.inl"
@@ -1093,6 +1101,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--cargo") {CargoRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lifebuoy") {LifebuoyRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--pier") {PierRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--spool") {SpoolRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--lot") {LotRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--silence") {SilenceRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--backwater") {BackwaterRuns(argv[1]);return 0;}
@@ -1169,6 +1178,7 @@ int main(int argc,char** argv)
     CargoRuns(Root);
     BackwaterRuns(Root);
     PierRuns(Root);
+    SpoolRuns(Root);
     LotRuns(Root);
     SilenceRuns(Root);
     ApronRuns(Root);

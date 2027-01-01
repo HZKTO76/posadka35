@@ -34,6 +34,7 @@
 #include "PosadkaCinemaLines.h"
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
+#include "PosadkaSpoolLines.h"
 #include "PosadkaLotLines.h"
 #include "PosadkaSilenceLines.h"
 #include "PosadkaApronLines.h"
@@ -356,6 +357,23 @@ void APosadkaMode::StopSuiteSound()
     VoiceTail={};
     if (SuiteNotice.IsValid()) SuiteNotice->Stop();
     SuiteNotice=nullptr;
+}
+
+void APosadkaMode::SpoolSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Spool;
+    const auto Track=PosadkaSpool::Dialogue::Play(V);
+    if (Track.empty()) {StopSpoolSound();return;}
+    // Шум между составами не должен задерживать нажатие в просвете.
+    PlayChapterSignal(this,SpoolNotice,Track,0.,true,V.Parts()>0);
+}
+
+void APosadkaMode::StopSpoolSound()
+{
+    VoiceTail={};
+    if (SpoolNotice.IsValid()) SpoolNotice->Stop();
+    SpoolNotice=nullptr;
 }
 
 void APosadkaMode::LotSound()
