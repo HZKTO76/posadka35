@@ -115,6 +115,15 @@ void RigChecks(const StarletReview::Cast& R)
                     return Point{A.X+Q.X*C-Q.Y*S,A.Y+Q.X*S+Q.Y*C,A.Z+Q.Z};
                 };
                 const int K=Shot.Cut;
+                if (K==656)
+                {
+                    // Проверяем и первые кадры подхода, когда кисти ещё не встретились.
+                    const auto E=Global(Get(B.data(),4).Point((Rig.Centers[0]+Rig.Centers[1])*.5f));
+                    assert(Frame(Shot,{E.X,E.Y,E.Z+13.})<.97);
+                    assert(Frame(Shot,{E.X,E.Y,E.Z-13.})<.97);
+                    const auto H=X::HandOff(V);
+                    assert(Frame(Shot,{H.X,H.Y,H.Z})<.86);
+                }
                 if (Friend ? (K==649 || K==652 || K==658 || K==660):(K==648 || K==654 || K==659))
                     for (auto Q:Rig.Centers)
                         Framing=std::max(Framing,Frame(Shot,Global(Get(B.data(),4).Point(Q))));
