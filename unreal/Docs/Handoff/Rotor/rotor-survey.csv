@@ -1,0 +1,2 @@
+field_x,field_y,field_z_m,slope_deg,slope_error_mm,river_x,river_y,water_z_m,course_deg,horizontal_m,half_width_m,half_length_m,surface_faces,other_faces,plants,max_surface_m,max_static_m,max_plants_m,min_margin_m,closest_s_m,hover_reach_m,rotor_side_m,tail_m,min_margin_with_heave_bound_m
+-530.0,-27.0,-0.767847,1.12328,5.355631,-1110.0,-365.0,-2.0,-149.768137,671.300231,11.0,9.0,1604,4042,53,2.74331,10.227701,19.835618,4.031971,652.0,5.2,5.52,8.14,3.979971
