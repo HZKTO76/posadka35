@@ -28,6 +28,20 @@ inline void PassengerEyes(PosadkaDuoPose::Layer& Layer,const PosadkaPassenger::F
     Layer.Closed+=(1.f-Layer.Closed)*F.Shut;
 }
 
+// Во время спуска таймер ручника может уже завершиться. Пассажир
+// ещё проверяет снимок, пока держит телефон у лица. Сохраняем речь,
+// прищур при точной наводке и отдельную реакцию на дорогу поверх неё.
+inline Cue FramingPhoto(const PosadkaPassenger::Frame& F,Cue Line)
+{
+    if (F.Lift<=0.f || F.Close) return Line;
+    const float Watch=F.Lift*(1.f-Line.Smile);
+    Line.Tension=std::max(Line.Tension,.36f*Watch);
+    Line.Squint=std::max(Line.Squint,.12f*Watch);
+    Line.Brow=std::min(Line.Brow,-.43f*Watch);
+    if (F.Utug) Line.Downturn=std::max(Line.Downturn,.82f*Watch);
+    return Line;
+}
+
 inline void SeatBrow(const PosadkaRig::Model& Avatar,const PosadkaRig::Vertex& V,
                      Vec& P,float Amount,bool Utug,float Weight)
 {

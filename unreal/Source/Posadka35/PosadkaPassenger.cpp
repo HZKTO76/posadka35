@@ -75,6 +75,7 @@ void APosadkaMode::TickPassenger(float Dt)
         PosadkaFace::Story(Story,Story.Partner(),
             Dispute.Open() ? Dispute.Exchange(Story):PosadkaStory::CurrentLine(Story,Reel.Solved,Order.Copied),
             Dispute.Open() ? Dispute.Time:Story.Time,Dispute.Open());
+    Reaction=PosadkaFace::FramingPhoto(Grip,Reaction);
     if (bReact) Car->RoadFace.Blend(Reaction,true,bUtug);
     if (!Passenger->Photograph(bUtug,Grip,PhoneTake.Seconds,&Reaction))
     {
