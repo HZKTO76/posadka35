@@ -1,4 +1,4 @@
-// SteeringGrip DATA UTUG [subdivisions [wardrobe slot]] > grip.csv
+// SteeringGrip DATA UTUG [subdivisions [wardrobe slot]] [--transfer|--rapid] > grip.csv
 // Compare the unmodified P35G steering pose against the driver component's
 // post-skinning correction. Distances use the rotating P35M, including ridges.
 #include "PosadkaCabin.h"
@@ -6,7 +6,8 @@
 #include "PosadkaRig.h"
 #include "../Source/PosadkaBake/Private/P35Mesh.h"
 #include "PosadkaLineup.h"
-#include "PosadkaSteeringGrip.h"
+#include "PosadkaTransfer.h"
+#include <optional>
 #include "PosadkaWardrobe.h"
 #include <set>
 #include <array>
@@ -272,7 +273,7 @@ struct Wheel
 };
 struct BodyID {int ID,Group;};
 void Run(const fs::path& Root,const char* Actor,const PosadkaGait::Library& Motion,const Wheel& W,const Rim& Hoop,int Parts,
-         const fs::path& Wardrobe,int Slot)
+         const fs::path& Wardrobe,int Slot,bool Transfer,bool Rapid)
 {
     PosadkaRig::Model Model;
     auto Bytes=Read(Root/"runtime"/(std::string(Actor)+".rig"));
@@ -305,15 +306,27 @@ void Run(const fs::path& Root,const char* Actor,const PosadkaGait::Library& Moti
     for (int J:Triangles) Require(J>20,"missing digit");
     std::vector<Face> Active; Active.reserve(Faces.size());
     int Violations=0;
+    PosadkaTransfer::Feed Feed;
     for (int Step=-36*Parts;Step<=36*Parts;++Step)
     {
         const float Key=float(Step)/Parts;
-        const float Steer=std::clamp(Key/32.f,-1.f,1.f);
-        const float Actual=Steer*(.62f+.03f*std::max(0.f,std::abs(Key)-32));
+        const float Input=std::clamp(Key/32.f,-1.f,1.f);
+        // Контрруление, остановка на упоре и возврат. Один отсчёт на шаг физики.
+        const float Actual=Rapid ? .74f*std::clamp(1.3f*std::sin(.174532925f*Key),-1.f,1.f)
+                                 :Input*(.62f+.03f*std::max(0.f,std::abs(Key)-32));
+        const float Steer=Rapid ? std::clamp(Actual/.62f,-1.f,1.f):Input;
         const float C=std::cos(3.2f*Actual),S=std::sin(3.2f*Actual);
         float Bones[324]{};
         Motion.Sample(0,0,0,0,0,0,Steer,Bones);
         const PosadkaSteeringGrip::Grip G(Bones,3.2f*Actual);
+        std::optional<PosadkaTransfer::Pose> Change;
+        if (Transfer)
+        {
+            const bool Utug=std::string_view(Actor)=="utug";
+            if (Rapid) Feed.Step(3.2f*Actual,Utug);
+            const auto Target=Rapid ? Feed.Current:PosadkaTransfer::Frame(3.2f*Actual,Utug);
+            Change.emplace(Bones,Utug,3.2f*Actual,0.f,0.f,Target);
+        }
         std::set<std::pair<int,int>> Seam[2];
         for (int Pass=0;Pass<=1;++Pass)
         {
@@ -323,11 +336,17 @@ void Run(const fs::path& Root,const char* Actor,const PosadkaGait::Library& Moti
             {
                 const auto& V=Body.Rest[I];
                 const Vec Rest=P;
-                if (Pass) G.Apply(V,P,&Normal,&Tangent);
+                if (Pass && Change) Change->Apply(V,P,&Normal,&Tangent);
+                else if (Pass) G.Apply(V,P,&Normal,&Tangent);
                 Require(P.Valid(300.f) && std::abs(Normal.Size2()-1.f)<.0001f &&
                     std::abs(Tangent.Size2()-1.f)<.0001f && std::abs(Normal.Dot(Tangent))<.0001f,
                     "invalid steering basis");
-                if (V.P.Y>=.79f) Require((P-Rest).Size2()==0.f,"moved wrist");
+                if (V.P.Y>=.79f && (P-Rest).Size2()>0.f)
+                {
+                    bool Sleeve=false;
+                    for (int J=0;J<4;++J) Sleeve|=(V.Joint[J]==5 || V.Joint[J]==6) && V.Weight[J];
+                    Require(Transfer && Sleeve && V.P.Y>.86f && V.P.Y<1.32f && P.X==Rest.X && P.Z==Rest.Z,"moved wrist");
+                }
                 const Vec Q=Local(P.X-40.f,P.Y,P.Z-63.f);
                 Positions[I]={Q.X,C*Q.Y-S*Q.Z,S*Q.Y+C*Q.Z};
                 const int K=Digit(V);
@@ -383,7 +402,10 @@ void Run(const fs::path& Root,const char* Actor,const PosadkaGait::Library& Moti
 int main(int argc,char** argv)
 try
 {
-    Require(argc==3 || argc==4 || argc==6,"SteeringGrip DATA UTUG [subdivisions [wardrobe slot]]");
+    const bool Rapid=argc>=4 && std::string_view(argv[argc-1])=="--rapid";
+    const bool Transfer=Rapid || (argc>=4 && std::string_view(argv[argc-1])=="--transfer");
+    if (Transfer) --argc;
+    Require(argc==3 || argc==4 || argc==6,"SteeringGrip DATA UTUG [subdivisions [wardrobe slot]] [--transfer|--rapid]");
     const fs::path Wardrobe=argc==6 ? argv[4]:"";
     const int Slot=argc==6 ? std::stoi(argv[5]):0;
     Require(argc!=6 || (Slot>0 && Slot<PosadkaWardrobe::Count),"invalid slot");
@@ -397,8 +419,8 @@ try
     std::printf("actor,steer_rad,after,ring,spokes,hub,finger_pairs,seam_pairs,min_mm,max_mm");
     for (const char* Side:{"left","right"}) for (auto Name:Names) std::printf(",%s_%s_mm",Side,Name);
     std::puts("");
-    Run(argv[1],"hero",Motion,W,Hoop,Parts,Wardrobe,Slot);
-    Run(argv[2],"utug",Motion,W,Hoop,Parts,Wardrobe,Slot);
+    Run(argv[1],"hero",Motion,W,Hoop,Parts,Wardrobe,Slot,Transfer,Rapid);
+    Run(argv[2],"utug",Motion,W,Hoop,Parts,Wardrobe,Slot,Transfer,Rapid);
     return 0;
 }
 catch (const std::exception& E)

@@ -15,7 +15,7 @@ struct Grip
     struct Hand
     {
         Vec Out,Along;
-        float Shift,Spoke[4];
+        float Shift,Spoke[4],Slide=0;
     };
     Hand Hands[2]{};
     float Cos,Sin;
@@ -66,6 +66,7 @@ struct Grip
         if (!Palm && !Thumb) return;
         const int I=V.P.X<0.f;
         const auto& H=Hands[I];
+        const float Relax=std::max(H.Slide,I ? Release:0.f);
         const float Y=100.f*V.P.Y,X=100.f*std::abs(V.P.X),Z=100.f*V.P.Z;
         // Не меняем шов с рукавом и привязку предплечья.
         const float Strength=Ramp(79.f-Y,0.f,3.f)*(Palm+Thumb)/255.f;
@@ -81,7 +82,7 @@ struct Grip
         if (Thenar>0)
         {
             // Сначала отводим большой палец от тыльной стороны спицы.
-            Depth-=Thenar*((1.33f+(I ? .7f*Release:0.f))*Ramp(79.f-Y,0.f,5.f));
+            Depth-=Thenar*((1.33f+.7f*Relax)*Ramp(79.f-Y,0.f,5.f));
             Reach-=Thenar*.43f;
         }
         if (Fold>0)
@@ -95,12 +96,12 @@ struct Grip
             const float Pad=X-Root[Digit]+Bend[Digit]*U;
             const float Arc=Z-Fan[Digit]*U*Ramp(U,1.8f,4.5f);
             const float Phi=.62f+D*(Digit==3 ? .412f:.324f);
-            const float Delta=std::max(0.f,Phi-1.57f),Lift=std::max(H.Spoke[Digit],I ? Release:0.f);
+            const float Delta=std::max(0.f,Phi-1.57f),Lift=std::max(H.Spoke[Digit],Relax);
             const float Angle=Phi-Delta*Lift;
             const float R=2.72f+.9f*Pad+.16f*Lift-(Digit==3 ? .39f:0.f);
             const float C=std::cos(Angle),S=std::sin(Angle);
             const float Sn=std::sin(Arc/Radius),Cs=std::cos(Arc/Radius);
-            const float Unwrap=I ? Release:0.f;
+            const float Unwrap=Relax;
             const float Outer=Radius+R*C-Delta*Lift*3.f*(1.f-Unwrap);
             Across+=(Outer*Sn-L)*Fold;
             Depth+=(R*S+Delta*Unwrap*2.6f-Depth)*Fold;
