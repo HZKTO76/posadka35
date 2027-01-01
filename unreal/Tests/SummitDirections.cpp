@@ -18,7 +18,7 @@ int main()
         APosadkaHud C(W,H);
         auto& B=M.Chapters.Book;
         auto& V=M.Motel.Summit;
-        int Frames=0,Lines=0,Lock=0,Beat=0,Apart=0,Years=0,Shore=0,Offered=0;
+        int Frames=0,Lines=0,Lock=0,Beat=0,Apart=0,Years=0,Shore=0,Offered=0,Orders=0;
         const auto Draw=[&]()
         {
             C.Reset();C.SummitDirection(M,104.f,W,H);++Frames;
@@ -77,9 +77,21 @@ int main()
             assert(V.Arrive());
             while (V.Now!=P::LastFrame)
             {
-                assert(V.Clock<(V.AtYears() ? 137.:V.AtShore() ? 131.:125.));
+                assert(V.Clock<(V.AtStay() ? 134.:V.AtYears() ? 137.:V.AtShore() ? 131.:125.));
                 Draw();
                 if (V.Speak().Actor>=0) {assert(C.Has(V.Speak().Text));++Lines;}
+                if (V.AtStay())
+                {
+                    assert(!V.AtStairs() && V.Pass && V.Speak().Actor==-1);
+                    assert(C.Has("МЕСЯЦ СПУСТЯ")== (V.StayTime()<2.6));
+                    assert(C.Has("Пропусти")==V.CanShare());
+                    if (V.CanShare())
+                    {
+                        ++Orders;assert(C.Has("Роме")==V.Known);
+                        V.ShareRun=true;Draw();assert(!C.Has("Пропусти") && C.Has(V.Known ? "Отправлю":"Оставлю"));
+                        V.ShareRun=false;
+                    }
+                }
                 if (V.Now==P::Stairs || V.Now==P::Bog)
                 {
                     assert(V.DealMade && !V.Split && V.Speak().Actor==-1);
@@ -135,7 +147,7 @@ int main()
                     }
                     if (V.Split) assert(C.Has("Каждый за себя"));
                     for (const auto D:V.Options()) assert(C.Has(PosadkaChapters::Prompt(D)));
-                    assert(V.Decide(V.Split ? (Plan-19)/2+1:(Plan==1 || Plan==3 || Plan==5) ? 2:1,false,false));
+                    assert(V.Decide(V.Split ? (Plan-19)/2+1:(Plan==1 || Plan==2 || Plan==3 || Plan==5 || Plan==14) ? 2:1,false,false));
                     continue;
                 }
                 if (V.Now==P::Confirm)
@@ -152,6 +164,7 @@ int main()
                 V.Advance(1./Hz,0,V.OnWaveBeat(),false);
             }
         }
+        assert(Orders>0);
         assert(Beat>0 && Lock==DeskReview::Plans && Lines>100);
         assert(Apart==6*9*Hz && Years==12*Hz && Shore==12*Hz && Offered==23*Hz/5+2);
         std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lines,Lock,Beat,Apart,Years,Shore,Offered);

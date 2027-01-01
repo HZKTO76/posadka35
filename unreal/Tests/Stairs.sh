@@ -14,7 +14,7 @@ done
 "$out/StairsSound" "$out/audio" > "$out/stairs-sound.csv"
 for plan in 1 2 3; do
     last=1080
-    if [[ "$plan" == 1 ]]; then last=1079; fi # дальше уже бокс
+    if [[ "$plan" != 3 ]]; then last=1079; fi # дальше уже бокс
     "$out/StairsExport" "$data" "$utug" "$out/scene" "$plan" "$last" > "$out/end$plan.txt"
 done
 if [[ ${4:-} != --local ]]; then
