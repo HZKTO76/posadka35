@@ -17,6 +17,7 @@
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
 #include "PosadkaBridgeSoles.h"
+#include "PosadkaRailGrip.h"
 #include "PosadkaWardPush.h"
 #include "../BusStopReview.h"
 #include "PosadkaEncorePose.h"
@@ -250,17 +251,23 @@ void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
             PosadkaSummit::Pose(V,U,Data->Clips,Reference,B);
             auto Mesh=Part;
             if (Mix>0) PosadkaBridgeSoles::BindSoles(Mesh,Part,Mix);
-            int Changed=0;
+            const PosadkaRailGrip::Contact Rail(V,U,B);
+            int Changed=0,Gripped=0;
             for (size_t I=0;I<Mesh.Rest.size();++I)
             {
                 const auto& J=Mesh.Rest[I];
-                if (J.P.Y>.08f) continue;
-                const auto Expected=PosadkaRig::Bone(B,J).Point(J.P).UE(100);
+                if (J.P.Y>.08f && (J.P.Y<.6f || J.P.Y>.8f)) continue;
+                auto Expected=PosadkaRig::Bone(B,J).Point(J.P).UE(100);
+                const auto OriginalP=Expected;
+                Rail.Apply(J,Expected);
+                Gripped+=(OriginalP+Expected*(-1)).Size2()>.01f;
                 const auto P=Positions[I];
                 assert(std::abs(P.X-Expected.X)+std::abs(P.Y-Expected.Y)+std::abs(P.Z-Expected.Z)<.001);
                 Changed+=std::memcmp(&Original[I],&J,sizeof(J))!=0;
             }
             assert((Changed>0)==(Mix>0.f));
+            if (Rail.Active && Rail.Air>-.56 && Rail.Air<-.255) assert(Gripped>1000);
+            if (!Rail.Active) assert(!Gripped);
             assert(!std::memcmp(Original.data(),Part.Rest.data(),Original.size()*sizeof(Original[0])));
             return Positions;
         };
@@ -269,6 +276,12 @@ void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
         const auto Step=Play(Phase::Wave,2.05,1.f);
         assert(S.Shoes.Actor.Parts[PosadkaRig::Hair].Rest.empty());
         Play(Phase::Wave,3.02,1.f);
+        const double Jump=U ? 5.11:4.34;
+        Play(Phase::Wave,Jump-.69,1.f);
+        const auto Palm=Play(Phase::Wave,Jump-.40,1.f);
+        Play(Phase::Wave,Jump-.12,1.f);
+        Play(Phase::Wave,Jump+.07,1.f);
+        assert(Play(Phase::Wave,Jump-.40,1.f)==Palm);
         assert(Play(Phase::Wave,2.05,1.f)==Step && Play(Phase::Wave,.36,.5f)==Join);
         assert(Play(Phase::Wave,0.,0.f)==First);
         V.Pick=1;V.WaveEnding=4;
