@@ -1,0 +1,4 @@
+hz,routes,eligible,arrivals,frames,restarts,below,at,above
+30,96,2,2,720,720,0,1,1
+60,96,2,2,1440,1440,0,1,1
+120,96,2,2,2880,2880,0,1,1

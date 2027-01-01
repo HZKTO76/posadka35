@@ -47,8 +47,8 @@ test "$i" -eq 180
 test "$(wc -c < audio/gate37.raw)" -eq 2304000
 ffmpeg -nostdin -v error -y -framerate 15 -start_number 0 -i "film/%03d.jpg" \
     -f s16le -ar 48000 -ac 2 -i audio/gate37.raw \
-    -vf "pad=448:252:0:32:color=0x0c151d,drawtext=font=DejaVu\ Sans:text='ПОСАДКА 35   /   93':x=12:y=10:fontsize=11:fontcolor=0xffd28d,drawtext=font=DejaVu\ Sans:text='Blender 4.3   ·   вне UE':x=w-tw-12:y=10:fontsize=11:fontcolor=0xccdcdf,drawtext=font=DejaVu\ Sans:text='ДВА ГОДА СПУСТЯ':x=(w-tw)/2:y=h-23:fontsize=13:fontcolor=0xf5eee7:enable='lt(t,2.6)'" \
-    -c:a aac -b:a 56k -c:v libx264 -preset slow -crf 25 \
+    -vf "scale=352:148:flags=lanczos,pad=352:198:0:24:color=0x0c151d,drawtext=font=DejaVu\ Sans:text='ПОСАДКА 35   /   93':x=9:y=8:fontsize=10:fontcolor=0xffd28d,drawtext=font=DejaVu\ Sans:text='Blender 4.3  ·  вне UE':x=w-tw-9:y=8:fontsize=10:fontcolor=0xccdcdf,drawtext=font=DejaVu\ Sans:text='ДВА ГОДА СПУСТЯ':x=(w-tw)/2:y=h-18:fontsize=11:fontcolor=0xf5eee7:enable='lt(t,2.6)',setsar=1" \
+    -c:a aac -b:a 48k -c:v libx264 -preset slow -crf 27 \
     -pix_fmt yuv420p -movflags +faststart -t 12 Years.mp4
 ffmpeg -nostdin -v error -xerror -i Years.mp4 -f null -
 ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration:format=size -of compact Years.mp4

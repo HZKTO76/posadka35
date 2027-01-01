@@ -1,0 +1,2 @@
+cue,ms,frames,slide_pcm,stop_pcm,greeting_pcm,relay1_pcm,relay2_pcm,peak_pcm,spare_pcm,rms_l,rms_r,stereo_frames
+37,12000,576000,6835,8309,6630,4457,4608,9250,23517,493.409,425.825,571796
