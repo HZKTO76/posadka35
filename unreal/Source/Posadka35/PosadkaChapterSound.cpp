@@ -35,6 +35,7 @@
 #include "PosadkaBackwaterLines.h"
 #include "PosadkaPierLines.h"
 #include "PosadkaLineLines.h"
+#include "PosadkaPriceLines.h"
 #include "PosadkaWharfLines.h"
 #include "PosadkaGiftLines.h"
 #include "PosadkaReelLines.h"
@@ -398,6 +399,33 @@ void APosadkaMode::StopLineSound()
     if (LineTap.IsValid()) LineTap->Stop();
     LineNotice=nullptr;
     LineTap=nullptr;
+}
+
+void APosadkaMode::PriceSound()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto& V=Motel.Price;
+    const auto Track=PosadkaPrice::Dialogue::Play(V);
+    if (Track.empty()) {StopPriceSound();return;}
+    PlayChapterSignal(this,PriceNotice,Track,0.,true,V.Parts()>0);
+}
+
+// Кнопка селектора замыкает линию поверх повторного вызова.
+void APosadkaMode::PriceClick()
+{
+    if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
+    const auto Tail=VoiceTail;
+    PlayChapterSignal(this,PriceEcho,PosadkaPrice::Foley::Click(),0.,true);
+    VoiceTail=Tail;
+}
+
+void APosadkaMode::StopPriceSound()
+{
+    VoiceTail={};
+    if (PriceNotice.IsValid()) PriceNotice->Stop();
+    if (PriceEcho.IsValid()) PriceEcho->Stop();
+    PriceNotice=nullptr;
+    PriceEcho=nullptr;
 }
 
 void APosadkaMode::WharfSound()

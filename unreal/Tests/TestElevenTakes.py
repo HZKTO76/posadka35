@@ -58,6 +58,14 @@ class TestElevenTakes(unittest.TestCase):
             self.assertNotIn(secret, output.getvalue())
         self.assertEqual(result, expected, output.getvalue())
 
+    def test_voice_variables_help(self):
+        with redirect_stdout(StringIO()) as output, self.assertRaises(SystemExit) as caught:
+            takes.main(["--help"])
+        self.assertEqual(caught.exception.code, 0)
+        for role in takes.SPEAKERS:
+            self.assertIn(f"{role} — ELEVENLABS_VOICE_{role.upper()}", output.getvalue())
+        self.https.assert_not_called()
+
     def test_vika_and_victoria_use_distinct_voices(self):
         self.write([r for r in self.lines if r["speaker"] in ("Vika", "Victoria")])
         os.environ.update(self.keys)
@@ -162,6 +170,15 @@ class TestElevenTakes(unittest.TestCase):
 
     def test_wharf_sheet(self):
         self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Wharf/lines83.json"
+        self.call()
+        for role in ("Utug", "Tsarev", "Batya", "Gosha"):
+            self.call("--speaker", role)
+        self.call("--speaker", "Roma", expected=1)
+        self.https.assert_not_called()
+        self.assertFalse(self.out.exists())
+
+    def test_price_sheet(self):
+        self.path = Path(__file__).resolve().parents[1] / "Docs/Handoff/Price/lines84.json"
         self.call()
         for role in ("Utug", "Tsarev", "Batya", "Gosha"):
             self.call("--speaker", role)
@@ -433,7 +450,7 @@ class TestElevenTakes(unittest.TestCase):
         self.https.assert_not_called()
 
     def test_pacing(self):
-        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m100_line"):
+        for key in ("m64_line", "m66_line", "m67_line", "m68_line", "m69_line", "m70_line", "m71_line", "m72_line", "m73_line", "m74_line", "m75_line", "m76_line", "m77_line", "m78_line", "m79_line", "m80_line", "m81_line", "m82_line", "m83_line", "m84_line", "m100_line"):
             row = dict(self.lines[0], key=key, text="Ты?", limit_ms=550)
             self.write([row])
             self.assertEqual(takes.sheet(self.path), [row])

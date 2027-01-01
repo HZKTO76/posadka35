@@ -25,6 +25,7 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Line/lines81.json --speaker Batya
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Gift/lines82.json --speaker Roma
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Wharf/lines83.json --speaker Gosha
+    python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Price/lines84.json --speaker Batya
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Halt/lines79.json --speaker Utug
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Lot/lines77.json --speaker Vika
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Silence/lines76.json --speaker Utug
@@ -34,10 +35,8 @@
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Cargo/lines72.json --speaker Anton
     python -B Tests/ElevenTakes.py --sheet Docs/Handoff/Relay/lines71.json --speaker Anton
 
-Для записи задайте ELEVENLABS_API_KEY и ELEVENLABS_VOICE_TSAREV в защищённом
-окружении процесса. Для остальных ролей используйте ELEVENLABS_VOICE_UTUG, ELEVENLABS_VOICE_KASPER,
-ELEVENLABS_VOICE_ANTON, ELEVENLABS_VOICE_ENGINEER, ELEVENLABS_VOICE_BPANCHIK, ELEVENLABS_VOICE_DYUSHA, ELEVENLABS_VOICE_VIKA,
-ELEVENLABS_VOICE_VICTORIA, ELEVENLABS_VOICE_GUARD, ELEVENLABS_VOICE_ELDER, ELEVENLABS_VOICE_ROMA и ELEVENLABS_VOICE_MAYOR.
+Для записи задайте ELEVENLABS_API_KEY и переменные для нужных ролей
+в защищённом окружении процесса. Полный список приведён в конце справки.
 Значение для роли — точный ID её готового голоса, без имени и без URL.
 Для проверки без синтеза используйте --check-voices [--speaker Tsarev].
 Если ID не задан, проверка ищет точное имя в сохранённых голосах. Для записи
@@ -258,7 +257,10 @@ def save(path, data):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(allow_abbrev=False, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    variables = "\n".join(f"  {role} — ELEVENLABS_VOICE_{role.upper()}" for role in SPEAKERS)
+    parser = argparse.ArgumentParser(allow_abbrev=False, description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="Переменные для голосов\n" + variables)
     parser.add_argument("--sheet", type=Path)
     parser.add_argument("--out", type=Path, default=Path("Saved/Eleven"))
     parser.add_argument("--speaker", choices=SPEAKERS)

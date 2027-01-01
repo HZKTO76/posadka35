@@ -184,7 +184,7 @@ void LineRuns(const fs::path& Root)
             Mask|=1<<int(Result);++Runs;
 
             // Не подменять конец поездки отдельной фикстурой. Та же машина,
-            // водитель и журнал проходят через кафе вплоть до №84.
+            // водитель и журнал проходят через кафе вплоть до №85.
             const auto AtCafe=M.Auto.At;
             const auto Bond=B.Friendship();
             if (M.Story.Lead==Hero::Tsarev) Key(K::Tab);
@@ -256,6 +256,41 @@ void LineRuns(const fs::path& Root)
             assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.Friendship()==Bond+Pause);
             assert(Cold.Undo() && !Cold.WharfSignal && Cold.GiftBeat==Pause);
             assert(Cold.Undo() && Cold.Encode()==Saved);
+
+            // В №84 решение принимает Царёв, независимо от того, кто припарковался.
+            using End=PosadkaPrice::Phase;
+            const auto& Room=M.Motel.Price;
+            if (Friend)
+            {
+                Key(K::E);assert(!Room.Active() && !M.ChapterRole());
+                Key(K::Tab);assert(M.ChapterRole());
+            }
+            const auto Outside=B.Encode();
+            assert(M.Story.Lead==Hero::Tsarev && !M.Auto.DriverSeat.Partner);
+            Key(K::E);
+            assert(Room.Now==End::Entry && Room.Signal==Signal && !Visit.Active());
+            const auto HeardAll=[&](End Next)
+            {
+                const auto Now=Room.Now;
+                const int Seconds=3*Room.Parts();
+                M.VoiceTail.Arm(Seconds);Wait(Seconds*Hz);
+                assert(Room.Now==Now && M.VoiceTail.Held>0.);
+                for (int I=0;I<Hz/5 && Room.Now==Now;++I) Key(K::None);
+                assert(Room.Now==Next && !M.VoiceTail.End);
+            };
+            HeardAll(End::Choice);
+            Key(Friend ? K::One:K::Two);
+            assert(Room.Now==End::Source);
+            HeardAll(End::Listen);
+            for (int I=0;I<54*Hz/10;++I) Key(Pause && I==36*Hz/10 ? K::E:K::None);
+            assert(Room.Now==End::After && Room.Matched==Pause);
+            HeardAll(End::Review);
+            Key(K::E);
+            assert(!Room.Active() && B.Page==85 && B.WharfSignal==Signal && B.PortWitness==Pause);
+            assert(B.Friendship()==Bond+Pause+(Friend && Signal==2));
+            assert(M.Auto.At.X==Parking.X && M.Auto.At.Y==Parking.Y && M.Auto.At.Z==Parking.Z);
+            assert(Cold.Decode(Read()) && Cold.Encode()==B.Encode() && Cold.PortWitness==Pause);
+            assert(Cold.Undo() && Cold.Encode()==Outside && !Cold.PortWitness);
         }
     }
     Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);

@@ -34,7 +34,7 @@ class TestVoices(unittest.TestCase):
         for scope, count in ((["--through", "63"], 653), (["--through", "78"], 1024),
                              (["--part", "79"], 18), (["--through", "79"], 1042),
                              (["--part", "80"], 21), (["--through", "80"], 1063),
-                             (["--part", "81"], 16), (["--part", "82"], 24), (["--part", "83"], 24), ([], 1127)):
+                             (["--part", "81"], 16), (["--part", "82"], 24), (["--part", "83"], 24), (["--part", "84"], 25), ([], 1152)):
             with patch.object(sys, "argv", ["check", "--voices", str(self.src), *scope, "--pending"]), \
                     contextlib.redirect_stdout(io.StringIO()) as stream, contextlib.redirect_stderr(io.StringIO()):
                 vo.main()
@@ -52,8 +52,12 @@ class TestVoices(unittest.TestCase):
 
     def test_pending(self):
         groups = vo.schedule()
-        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20, 28, 27, 26, 34, 34, 28, 25, 24, 18, 16, 22, 20, 24, 18, 21, 16, 24, 24])
-        self.assertEqual(sum(len(rows) for rows in groups.values()), 1127)
+        self.assertEqual([len(groups[p]) for p in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84")], [29, 24, 33, 25, 25, 13, 28, 16, 18, 22, 14, 28, 33, 9, 35, 32, 25, 20, 28, 27, 26, 34, 34, 28, 25, 24, 18, 16, 22, 20, 24, 18, 21, 16, 24, 24, 25])
+        self.assertEqual(sum(len(rows) for rows in groups.values()), 1152)
+        self.assertEqual(Counter(r["speaker"] for r in groups["84"]), {"Tsarev": 10, "Utug": 8, "Batya": 4, "Gosha": 3})
+        self.assertEqual({r["limit_ms"] for r in groups["84"]}, {3000})
+        self.assertEqual(sum(len(r["text"]) for r in groups["84"]), 695)
+        self.assertTrue(all(r["key"].startswith("m84_") for r in groups["84"]))
         self.assertEqual(Counter(r["speaker"] for r in groups["83"]), {"Tsarev": 8, "Utug": 9, "Batya": 5, "Gosha": 2})
         self.assertEqual({r["limit_ms"] for r in groups["83"]}, {3000})
         self.assertEqual(sum(len(r["text"]) for r in groups["83"]), 644)
@@ -204,7 +208,7 @@ class TestVoices(unittest.TestCase):
         self.assertEqual(sum(r["speaker"] == "Crowd" for r in groups["48"]), 3)
         self.assertNotIn("m48_both", {row["key"] for row in groups["49"]})
         self.dst.mkdir()
-        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83"):
+        for part in ("48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "80", "81", "82", "83", "84"):
             first = groups[part][0]["key"]
             (self.dst/part).mkdir()
             (self.dst/part/(first+".pcm")).write_bytes(self.take[:48000])
@@ -230,6 +234,39 @@ class TestVoices(unittest.TestCase):
             path = self.src/"51"/(lines["51"][0]["key"]+".pcm")
             path.write_bytes(self.take[2400:50400])
             vo.main()
+
+    def test_partial_catalog_duplicates(self):
+        # В каждой из двух неполных поставок по одному ключу. Проверяем их вместе.
+        args = ["check", "--voices", str(self.src), "--check-duplicates"]
+        old = self.src/"64"/"m64_tickets.pcm"
+        new = self.src/"84"/"m84_alone.pcm"
+        archive = self.src/"47"/"swap.pcm"
+        for path in (old, new, archive):
+            path.parent.mkdir()
+        old.write_bytes(self.take[:48000])
+        new.write_bytes(self.take[:48000])
+        with patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, "64/m64_tickets.*84/m84_alone"):
+                vo.main()
+            new.write_bytes(self.take[2400:50400])
+            vo.main()
+            archive.write_bytes(self.take[:48000])
+            with self.assertRaisesRegex(ValueError, "47/swap.*64/m64_tickets"):
+                vo.main()
+            archive.write_bytes(self.take)
+            vo.main()
+        self.assertEqual(old.read_bytes(), self.take[:48000])
+        self.assertEqual(new.read_bytes(), self.take[2400:50400])
+        self.assertEqual(archive.read_bytes(), self.take)
+
+    def test_duplicate_check_scope(self):
+        for option in (["--through", "63"], ["--part", "84"], ["--source", str(self.src)]):
+            with self.subTest(option=option), contextlib.redirect_stderr(io.StringIO()), \
+                    patch.object(sys, "argv", ["check", "--check-duplicates", *option]):
+                with self.assertRaises(SystemExit) as caught:
+                    vo.main()
+                self.assertEqual(caught.exception.code, 2)
 
     def test_knock_pause(self):
         row = next(r for r in vo.schedule()["60"] if r["key"] == "m60_knock")
