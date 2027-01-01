@@ -166,7 +166,7 @@ int Joint(const PosadkaRig::Vertex& V)
     return V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
 }
 
-[[maybe_unused]] void Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
+[[maybe_unused]] float Measure(const PosadkaRig::Model& Hero,const PosadkaGait::Library& Gait,const Surface& Panels,
              const Surface& Device,bool Utug,const PosadkaPassenger::Frame& F,float Time,float Raise,bool Sleeves=false)
 {
     float M[27*12]{};
@@ -267,6 +267,7 @@ int Joint(const PosadkaRig::Vertex& V)
         MinElbow,MaxElbow,MaxWrist);
     Check(MinPhone-MaxFace>15 && MinHand-MaxFace>5 && MinLens>1,"face or lens clearance");
     Check(Grip[0]<.01f && Grip[1]<.01f,"missing grip");
+    return MaxWrist;
 }
 }
 

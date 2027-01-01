@@ -21,6 +21,7 @@ struct Frame
     // Остаточный вес показа снимка и выражения лица после склейки.
     float Offer=0.f,Intent=0.f,EyeLead=0.f,Shut=0.f;
     bool Utug=false;
+    float Lift=0.f;
     float Hold() const {return Close ? 1.f:Offer;}
     float Frown() const {return Close ? 1.f:Intent;}
     bool operator==(const Frame&) const=default;
@@ -43,6 +44,7 @@ inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,
             (-13.f+Breath*.55f)*Rest+A*(-4.f+Pitch*.26f)+Look*(12.f+Breath*.8f),
             Yaw*.49f*A+Side*Rest-Look*(Utug ? 35.f:32.f),Look};
     F.Utug=Utug;
+    F.Lift=A;
     return F;
 }
 
@@ -50,9 +52,9 @@ inline Frame At(bool Utug,float Raise,float YawDeg,float PitchDeg,float Seconds,
 struct Mount
 {
     Vec Forward,Right,Up,Centre;
-    float Middle,Ring,Hold;
+    float Middle,Ring,Hold,Lift;
     bool Utug;
-    explicit Mount(const Frame& F):Middle(F.Middle),Ring(F.Ring),Hold(F.Hold()),Utug(F.Utug)
+    explicit Mount(const Frame& F):Middle(F.Middle),Ring(F.Ring),Hold(F.Hold()),Lift(F.Lift*(1.f-Hold)),Utug(F.Utug)
     {
         const float C=std::cos(F.Yaw*Rad),S=std::sin(F.Yaw*Rad);
         const float H=std::cos(F.Pitch*Rad),V=std::sin(F.Pitch*Rad);
@@ -83,18 +85,6 @@ inline void Grip(const Mount& M,float* Bones,float Side)
     // после этого кисть сдвигается от угла к центру телефона.
     const float Release=1.f-M.Hold;
     const float Slide=Left ? 1.f-Release*Release*Release*Release:M.Hold;
-    const Vec Goal=M.Point(-10.495f,SideY+Slide*((Left ? -15.25f:13.15f)-SideY),
-                            Down+M.Hold*((Left ? -5.7f:-3.6f)-Down));
-    const Vec Delta=Goal+Chest.Point(Shoulder)*(-1);
-    const float D=std::sqrt(Delta.Size2());
-    // У Царёва рукав шире. Локоть должен обходить куртку, а у Утюга
-    // можно держать его ближе к телу и меньше перегибать запястье.
-    const Vec Axis=Delta.Unit();
-    const Vec Pole=M.Utug ? Vec{.18f*Side,-1.f,-.45f}:(Left ? Vec{.70f,-1.f,.18f}:Vec{-.60f,-1.f,.35f});
-    const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
-    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
-    const Vec Upper=Axis*Along+Bend*std::sqrt(std::max(0.f,.29f*.29f-Along*Along));
-    const Vec Lower=Delta+Upper*(-1);
     const auto HandAxes=[&](float In,float Tilt=5.879f)
     {
         const float A=In*Rad,B=Tilt*Rad,R=10.046f*Rad;
@@ -106,15 +96,45 @@ inline void Grip(const Mount& M,float* Bones,float Side)
         return Axes{(Across*std::cos(R)+Vertical*std::sin(R))*(-Side),
                     Finger*(-1),Vertical*std::cos(R)+Across*(-std::sin(R))};
     };
-    const auto Palm=HandAxes(8.341f);
+    const Vec Knuckle{Side*.1783f,.723f,-.0027f},Tip{Side*.1673f,.6914f,-.0081f},Thumb{Side*.1463f,.7826f,.0413f};
+    Vec Goal=M.Point(-10.495f,SideY+Slide*((Left ? -15.25f:13.15f)-SideY),
+                            Down+M.Hold*((Left ? -5.7f:-3.6f)-Down));
+    // Ведём хват за костяшками, а не за запястьем. При подъёме
+    // ладонь доворачивается вокруг основания пальцев. Обратный сдвиг
+    // запястья сохраняет точку опоры и полную длину обеих костей руки.
+    const float Lift=M.Lift;
+    const auto Palm=HandAxes(8.341f+6.f*Lift,5.879f+8.f*Lift);
+    Vec Start=Chest.Point(Shoulder);
+    if (Lift>0.f)
+    {
+        const Vec Ray=Knuckle+Wrist*(-1.f);
+        const auto Span=[&](const Axes& B){return B.X*Ray.X+B.Y*Ray.Y+B.Z*Ray.Z;};
+        Goal=Goal+(Span(HandAxes(8.341f))+Span(Palm)*(-1.f));
+        // Ближнее к повороту плечо уходит назад, дальнее остаётся
+        // у спинки. Оба поднимаются на сантиметр при полной наводке.
+        const float Turn=-M.Right.Z/std::sin(18.f*Rad);
+        Start=Start+Vec{0.f,.01f,.01f*(Side*Turn-1.f)}*Lift;
+    }
+    const Vec Delta=Goal+Start*(-1);
+    const float D=std::sqrt(Delta.Size2());
+    // У Царёва рукав шире. Локоть должен обходить куртку, а у Утюга
+    // можно держать его ближе к телу и меньше перегибать запястье.
+    const Vec Axis=Delta.Unit();
+    const Vec Pole=M.Utug ? Vec{.18f*Side,-1.f,-.45f}:(Left ? Vec{.70f,-1.f,.18f}:Vec{-.60f,-1.f,.35f});
+    const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
+    const Vec Upper=Axis*Along+Bend*std::sqrt(std::max(0.f,.29f*.29f-Along*Along));
+    const Vec Lower=Delta+Upper*(-1);
     const Vec Hinge=Cross(Lower,Upper).Unit();
-    const auto ArmBone=Axes::Aim(Upper,Hinge).Put(Bones,Arm,Shoulder,Chest.Point(Shoulder));
+    const auto ArmBone=Axes::Aim(Upper,Hinge).Put(Bones,Arm,Shoulder,Start);
     const auto Forearm=Axes::Aim(Lower,Hinge*.38f+Palm.X*.62f).Put(Bones,Arm+1,Elbow,ArmBone.Point(Elbow));
     const auto Hand=Palm.Put(Bones,Arm+2,Wrist,Forearm.Point(Wrist));
-    const Vec Knuckle{Side*.1783f,.723f,-.0027f},Tip{Side*.1673f,.6914f,-.0081f},Thumb{Side*.1463f,.7826f,.0413f};
     const auto First=HandAxes(46.239f).Put(Bones,Arm+3,Knuckle,Hand.Point(Knuckle));
     HandAxes(74.989f).Put(Bones,Left ? 21:22,Tip,First.Point(Tip));
-    HandAxes(26.629f,-23.738f).Put(Bones,Left ? 23:24,Thumb,Hand.Point(Thumb));
+    // У большого пальца своя дуга. При простом повороте ладони
+    // подушечка отходит от стекла, сильнее всего в середине подъёма.
+    const float Pinch=Lift*(7.5f+(1.f-Lift));
+    HandAxes(26.629f-Pinch,-23.738f).Put(Bones,Left ? 23:24,Thumb,Hand.Point(Thumb));
 }
 
 // После сидячего ключа с рулём по центру. Седалище, спина и ноги

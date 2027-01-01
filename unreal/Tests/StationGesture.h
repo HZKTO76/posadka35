@@ -28,7 +28,14 @@ struct Run
     void Step(int Tick,int Hz,float Yaw=-12.f,float Pitch=-3.f,bool Miss=false)
     {
         using namespace PosadkaStory;
-        Story.Time=double(Tick)/Hz;
+        if (Story.Mode==Phase::Brake)
+        {
+            // Часы сигнала управляют мимикой. Время после торможения
+            // ещё не идёт, пока водитель только готовится нажать ручник.
+            Story.Brake.Time=double(Tick)/Hz;
+            Story.Time=0;
+        }
+        else Story.Time=double(Tick)/Hz;
         if (Tick==Hz && Story.Mode==Phase::Brake)
         {
             Story.Mode=Phase::Travel;

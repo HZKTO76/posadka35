@@ -1,4 +1,4 @@
-// StationGesture DATA UTUG [OUTFILE hero|utug tick]. Tick in 120 Hz.
+// StationGesture DATA UTUG [OUTFILE hero|utug tick [station]]. Tick in 120 Hz.
 // In frame mode 0..119 is the lift, 120..383 is the separate square shot.
 #define P35_PASSENGER_FRAME_LIBRARY
 #include "PassengerFrame.cpp"
@@ -135,7 +135,8 @@ void Trace(bool U,int Hz,int Stage,const PosadkaGait::Library& Gait)
 int main(int argc,char** argv)
 try
 {
-    if (argc!=3 && argc!=6) return 2;
+    const bool Station=argc==7 && std::string_view(argv[6])=="station";
+    if (argc!=3 && argc!=6 && !Station) return 2;
     PosadkaGait::Library Gait;
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     if (argc==3)
@@ -152,7 +153,7 @@ try
     if (!U && std::string_view(argv[4])!="hero") return 2;
     const int Tick=std::stoi(argv[5]);
     if (Tick<0 || Tick>=384) return 2;
-    Run R(U,Tick>=120);
+    Run R(U,!Station && Tick>=120);
     for (int I=0;I<=Tick;++I) R.Step(I,120);
     Model Rig;
     Load(Rig,fs::path(argv[1+int(U)])/"runtime"/(U ? "utug.rig":"hero.rig"));

@@ -1,7 +1,8 @@
-// PhoneContact DATA UTUG. Сборка с -DP35_PHONE_BEFORE для исходного хвата.
+// PhoneContact DATA UTUG [--aim]. Сборка с -DP35_PHONE_BEFORE для исходного хвата.
 // Первые 1,9 с на площади. Обе руки в локальных сантиметрах телефона.
 #define POSADKA_CONTACT_LIBRARY
 #include "PassengerClearance.cpp"
+#include "StationGesture.h"
 
 namespace
 {
@@ -95,7 +96,7 @@ struct Gap
     }
 };
 
-void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const Surface& Device,bool Utug)
+void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const Surface& Device,bool Utug,bool Aim)
 {
     const auto& Body=Rig.Parts[PosadkaRig::Body];
     std::vector<Vec> Local(Body.Rest.size());
@@ -107,16 +108,8 @@ void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const S
         const int K=A==B || A==C ? A:B==C ? B:-1;
         if (K>=0) Faces.emplace_back(K,I);
     }
-    Gap Report[3][10]{};
-    // Частоты вложены. Измеряем заново каждую позу, включая границы дожима.
-    for (int Tick=0;Tick<228;++Tick)
+    const auto MeasurePads=[&](const PosadkaPassenger::Frame& F,float T)
     {
-        const float T=Tick/120.f;
-        auto F=PosadkaPassenger::ShowPrint(Utug,T);
-#ifdef P35_PHONE_BEFORE
-        F.Middle=F.Ring=0.f;
-#endif
-        Check(F.Close,"missing phone insert");
         float Bones[27*12]{};
         auto Layer=PosadkaDuoPose::State{}.Frame(T,Utug,true);
         PosadkaPassenger::Focus(F,Layer);
@@ -126,7 +119,7 @@ void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const S
         const PosadkaPassenger::Mount Mount(F);
         Skin(Body,Bones,0,[&](size_t K,Vec P,Vec,Vec)
         {
-            PosadkaPassenger::Fingers(Mount,Body.Rest[K],P);
+            if (F.Hold()>0) PosadkaPassenger::Fingers(Mount,Body.Rest[K],P);
             const Vec D=Vec{-P.Y,P.Z,P.X}-Mount.Centre*100;
             Local[K]={D.Dot(Mount.Forward),D.Dot(Mount.Right),D.Dot(Mount.Up)};
         });
@@ -139,6 +132,45 @@ void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const S
             Bounds.Include(Face);
             Nearest(Device,Face,Bounds,Best[K]);
         }
+        return Best;
+    };
+    if (Aim)
+    {
+        // Корпус может быть близок к указательному пальцу при оторванном
+        // большом. Для обеих рук измеряем именно треугольники подушечек.
+        for (int Hz:{30,60,120}) for (float Yaw:{-18.f,18.f})
+        {
+            StationReview::Run R(Utug,false);
+            Gap Thumbs[2]{};
+            for (int Tick=0;Tick<=Hz*11/5;++Tick)
+            {
+                R.Step(Tick,Hz,Yaw,-6.f);
+                if (Tick>Hz/2 && Tick<Hz*7/5) continue;
+                const auto Best=MeasurePads(R.Pose,R.Take.Seconds);
+                for (int Side=0;Side<2;++Side)
+                    Thumbs[Side].Add(10.f*std::sqrt(Best[Side*5]),Hz,float(Tick)/Hz);
+            }
+            for (int Side=0;Side<2;++Side)
+            {
+                const auto& G=Thumbs[Side];
+                std::printf("%d,%s,%.0f,%s,%d,%.4f,%.4f,%.4f\n",Hz,Utug ? "utug":"hero",Yaw,
+                            Side ? "right":"left",G.Frames,G.Min,G.Max,G.Last);
+                Check(G.Min>.20f && G.Max<1.f && std::abs(G.First-G.Last)<.01f,"thumb contact during aim");
+            }
+        }
+        return;
+    }
+    Gap Report[3][10]{};
+    // Частоты вложены. Измеряем заново каждую позу, включая границы дожима.
+    for (int Tick=0;Tick<228;++Tick)
+    {
+        const float T=Tick/120.f;
+        auto F=PosadkaPassenger::ShowPrint(Utug,T);
+#ifdef P35_PHONE_BEFORE
+        F.Middle=F.Ring=0.f;
+#endif
+        Check(F.Close,"missing phone insert");
+        const auto Best=MeasurePads(F,T);
         for (int J=0;J<3;++J) if (Tick%(4>>J)==0)
             for (int K=0;K<10;++K) Report[J][K].Add(10*std::sqrt(Best[K]),30<<J,T);
     }
@@ -167,19 +199,21 @@ void Sweep(const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,const S
 int main(int argc,char** argv)
 try
 {
-    if (argc!=3) return 2;
+    const bool Aim=argc==4 && std::string(argv[3])=="--aim";
+    if (argc!=3 && !Aim) return 2;
     const auto Device=Handset();
     PosadkaGait::Library Gait;
     const auto Clips=Read(fs::path(argv[1])/"runtime/hero.gait");
     Check(Gait.Load(Clips.data(),Clips.size()),"hero.gait");
-    std::puts("hz,actor,side,digit,frames,initial_mm,min_mm,at_s,max_mm,final_mm,peak_rate_mm_s");
+    std::puts(Aim ? "hz,actor,yaw,side,frames,min_mm,max_mm,final_mm":
+              "hz,actor,side,digit,frames,initial_mm,min_mm,at_s,max_mm,final_mm,peak_rate_mm_s");
     for (bool Utug:{false,true})
     {
         PosadkaRig::Model Rig;
         const auto Bytes=Read(fs::path(argv[Utug ? 2:1])/"runtime"/(Utug ? "utug.rig":"hero.rig"));
         Check(Rig.Load(Bytes.data(),Bytes.size()) && PosadkaUtug::IsWitness(Rig)==Utug,"passenger");
         if (!Utug) Check(PosadkaPortrait::Fit(Rig) && PosadkaScalp::Fit(Rig),"portrait");
-        Sweep(Rig,Gait,Device,Utug);
+        Sweep(Rig,Gait,Device,Utug,Aim);
     }
     return 0;
 }

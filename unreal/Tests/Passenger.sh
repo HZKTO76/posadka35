@@ -20,6 +20,7 @@ done
 "$out/PassengerClearance" "$data" "$utug" "$panels" --close > "$out/Close.csv"
 "$out/PassengerClearance" "$data" "$utug" "$panels" --insert > "$out/Insert.csv"
 "$out/PhoneContact" "$data" "$utug" > "$out/PhoneContact.csv"
+"$out/PhoneContact" "$data" "$utug" --aim > "$out/Thumbs.csv"
 "$out/StationGesture" "$data" "$utug" > "$out/StationGesture.csv"
 "$out/StationArms" "$data" "$utug" "$panels" > "$out/StationArms.csv"
 if [[ -n ${5:-} ]]; then
