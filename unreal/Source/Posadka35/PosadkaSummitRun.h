@@ -7,7 +7,7 @@
 
 namespace PosadkaSummit
 {
-enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,LastFrame};
+enum class Phase {Off,Approach,Hold,Land,Abort,Cross,Relay,Listen,Unlock,End,Office,Choice,Chime,Grab,Leave,Done,Arrival,Select,Confirm,Answer,Stairs,Wave,Apart,Years,Shore,Reply,Bog,Order,Departure,LastFrame};
 struct Line {const char* Key;int Actor;const char* Text;};
 enum Word {Quiet,Deal,Bridge,Roma,Call,Wind,Marks,Slow,Down,Reader,Together,Record,Pair,Beat,Inside,
     Again,NoKeys,Nod,Recognise,Flash,Number,Adlib,NowGrab,Reach,DealExit,Stairs,TowerExit,Draw,Echo,CarExit,
@@ -122,11 +122,22 @@ struct Take
     int Pick=0;
     bool Split=false;
     bool AtTower() const {return DealMade && !Split;}
-    bool AtStairs() const {return Now==Phase::Stairs || (Now==Phase::LastFrame && AtTower() && Pick!=1);}
+    bool AtStairs() const {return Now==Phase::Stairs || (Now==Phase::LastFrame && AtTower() && Pick==3);}
     // Утюг решает до выхода из укрытия. Запись не меняет участь друзей.
     bool Feed=false;
     bool CanFeed() const {return Now==Phase::Confirm && AtTower() && Pick==1;}
     bool AtBog() const {return Now==Phase::Bog || (Now==Phase::LastFrame && AtTower() && Pick==1);}
+    // «Жертва Царёва». Утюг берёт заказ при любом ответе. Он сам решает,
+    // останется ли в гараже след его поездки. Рома знает о нём только после №86.
+    bool ShareRun=false;
+    bool AtStay() const
+    {
+        return Now==Phase::Order || Now==Phase::Departure || (Now==Phase::LastFrame && AtTower() && Pick==2);
+    }
+    double StayTime() const {return Now==Phase::LastFrame ? 9.:Now==Phase::Departure ? T+3.:T;}
+    static constexpr double Ring=.50,Lock=2.55;
+    bool CanShare() const {return Now==Phase::Order && !ShareRun && T>=Ring-1.e-6 && T<=Lock+1.e-6;}
+    int RunCue() const {return !ShareRun ? 46:Known ? 48:47;}
     double BogTime() const {return Now==Phase::LastFrame ? 6.:T;}
     int Delivery() const {return !Feed ? 41:!Known ? 42:Protocol ? 44:43;}
     double StairsTime() const {return Now==Phase::LastFrame ? 9.:T;}
@@ -172,6 +183,8 @@ struct Take
         case Phase::Confirm:return DealMade ? 20:21;
         case Phase::Answer:return DealMade ? 22:23;
         case Phase::Bog:return Delivery();
+        case Phase::Order:return 45;
+        case Phase::Departure:return RunCue();
         case Phase::Stairs:return 23+Pick;
         case Phase::Wave:return 23+WaveEnding;
         case Phase::Years:return 37;
@@ -236,7 +249,7 @@ struct Take
     {
         return Lines[std::fmod(T+.000001,3.)<LimitMs*.001 ? Phrase(int((T+.000001)/3.)):Quiet];
     }
-    double Duration() const {return Now==Phase::Shore || Now==Phase::Reply ? 3.:Now==Phase::Wave || Now==Phase::Years ? 12.:Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs || Now==Phase::Apart ? 9.:
+    double Duration() const {return Now==Phase::Order || Now==Phase::Shore || Now==Phase::Reply ? 3.:Now==Phase::Wave || Now==Phase::Years ? 12.:Now==Phase::Approach || Now==Phase::Office || Now==Phase::Leave || Now==Phase::Arrival || Now==Phase::Stairs || Now==Phase::Apart ? 9.:
         Now==Phase::Abort || Now==Phase::Unlock || Now==Phase::Chime || Now==Phase::Confirm ? 3.:6.;}
     bool Ready() const {return Now==Phase::Hold && std::abs(Offset)<=42. && std::abs(Speed)<=48.;}
     double SignalWidth() const {return Tries>=2 ? .4:Phone ? .3:.21;}
@@ -261,7 +274,7 @@ struct Take
     bool Arrive()
     {
         if (Now!=Phase::Done && Now!=Phase::Approach && (!LastScene() || Now==Phase::LastFrame)) return false;
-        Pick=0;WaveEnding=0;Feed=Knocked=Rhythm=TriedBeat=false;
+        Pick=0;WaveEnding=0;ShareRun=Feed=Knocked=Rhythm=TriedBeat=false;
         Pass=true;Blocked=false;Cut(Phase::Arrival);
         return true;
     }
@@ -321,6 +334,7 @@ struct Take
         if (!Active() || Now==Phase::End || Now==Phase::Done || Now==Phase::LastFrame || !std::isfinite(Dt) || Dt<=0.) return false;
         const double Step=std::min(.1,Dt);
         if (Hit && CanFeed()) Feed=!Feed;
+        if (Hit && CanShare()) ShareRun=true;
         if (Now==Phase::Choice && (Axis<0 || (Axis>0 && CanDistract())))
         {
             Distract=Axis>0;Signal=false;Pressed=false;SignalAt=0.;
@@ -387,7 +401,9 @@ struct Take
         case Phase::Answer:Cut(Split ? Phase::Apart:AtTower() ? Phase::Stairs:Phase::Wave);break;
         case Phase::Wave:Cut(Reunited() ? Phase::Years:Reached() ? Phase::Shore:Phase::LastFrame);break;
         case Phase::Shore:Cut(Phase::Reply);break;
-        case Phase::Stairs:Cut(Pick==1 ? Phase::Bog:Phase::LastFrame);break;
+        case Phase::Stairs:Cut(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::LastFrame);break;
+        case Phase::Order:Cut(Phase::Departure);break;
+        case Phase::Departure:
         case Phase::Reply:
         case Phase::Years:
         case Phase::Apart:

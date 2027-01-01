@@ -2,6 +2,7 @@
 // Царёв и Утюг говорят рядом с камерой. Чистые PCM16 LE моно 24 кГц.
 #pragma once
 #include "PosadkaBogSound.h"
+#include "PosadkaStaySound.h"
 #include "PosadkaSummitRun.h"
 #include "PosadkaSummitSound.h"
 #include "PosadkaDiscSound.h"
@@ -47,6 +48,7 @@ inline std::vector<int16_t> Render(const Take& V,Loader Load)
     if (V.Now==Phase::Years) return PosadkaTwoYears::Foley::Sound(V.Cue());
     if (V.Now==Phase::Apart) return PosadkaApart::Foley::Sound(V.Cue());
     if (V.Now==Phase::Wave) return PosadkaWave::Foley::Sound(V.Cue());
+    if (V.Now==Phase::Order || V.Now==Phase::Departure) return PosadkaStay::Foley::Sound(V.Cue());
     if (V.Now==Phase::Bog) return PosadkaBog::Foley::Sound(V.Cue());
     if (V.Now==Phase::Stairs) return PosadkaStairs::Foley::Sound(V.Cue());
     auto Bed=V.LastScene() ? PosadkaCross::Foley::Sound(V.Cue()):

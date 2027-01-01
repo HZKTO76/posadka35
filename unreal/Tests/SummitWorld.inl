@@ -303,16 +303,21 @@ static void Run(int Plan,int Hz,int Number)
     float Bright=0.f,Dim=1.e9f;
     for (;;)
     {
-        assert(++LastFrames<(V.AtYears() ? 44:V.AtShore() ? 38:32)*Hz);
+        assert(++LastFrames<(V.AtYears() ? 44:V.AtShore() ? 38:V.AtStay() ? 41:32)*Hz);
         N.T=V.T;N.Clock=V.Clock;
         assert(M.UpdateStarlet());Verify(M);
         assert(M.StarletEye==Eye && M.StarletParts==Parts && M.StarletLights==Lamps);
         assert(M.StarletPatient==Writer && M.StarletFriend==Friend);
-        assert(M.StarletParts.Num()==(V.AtTower() ? X::Splash+int(PosadkaBog::Count):V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash));
+        assert(M.StarletParts.Num()==(V.AtTower() ? X::Splash+PosadkaStay::Count:V.CanMeet() ? X::Total:V.CanReach() ? X::Yard+1:V.AtBridge() ? X::Yard:X::Splash));
         for (int I=0;I<M.StarletParts.Num();++I)
         {
             bool Show=I==X::HardDisk || (I>=X::Outside && I<X::Weapons);
             if (V.AtYears()) Show=I>=X::Yard;
+            if (V.AtStay())
+            {
+                assert(!Writer->Visible && Friend->Visible && Friend->Stamp==N.Clock);
+                Show=PosadkaStay::Visible(V,I-X::Splash);
+            }
             if (V.AtBog())
             {
                 assert(!Writer->Visible && !Friend->Visible);
@@ -371,18 +376,23 @@ static void Run(int Plan,int Hz,int Number)
             const int J=I-X::FinalLight;
             if (M.StarletLights[I]->Shadows && M.StarletLights[I]->Power>0.f) ++Shadows;
             const float Power=M.StarletLights[I]->Power;
-            if (V.AtBog()) assert((Power>0.f)==(J==2 || J==5 || J==10 || J==11));
+            if (V.AtStay())
+            {
+                assert((Power>0.f)==(J==2 || J==5 || J==10 || (J==11 && PosadkaStay::Message(V)) ||
+                    (J==12 && PosadkaStay::Headlights(V.StayTime())>0.f)));
+            }
+            else if (V.AtBog()) assert((Power>0.f)==(J==2 || J==5 || J==10 || J==11));
             else if (V.AtYears()) assert((Power>0.f)==(I>=X::DawnLight && (I<X::DawnLight+5 || PosadkaTwoYears::Indicator(V.YearsTime())>0.f)));
             else if (I>=X::DawnLight) assert(Power==0.f);
             else if (I!=X::FlareLight) assert((Power>0.f)==(J>=0 && ((J>=8 && J<=10) || (J<6)==V.DealMade)));
-            if (J==8 && !V.AtYears() && !V.AtBog()) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
+            if (J==8 && !V.AtYears() && !V.AtBog() && !V.AtStay()) {Bright=std::max(Power,Bright);Dim=std::min(Power,Dim);}
         }
         assert(Shadows==2);
         if (V.Now==P::LastFrame) break;
         if (V.SwitchBack()) {V.Pass=false;M.Story.Lead=Hero::Tsarev;continue;}
         if (V.Now==P::Select && V.T>1.) {assert(V.Decide(Number,false,false));continue;}
         if (V.CanAgree()) {assert(V.Decide(0,true,false));continue;}
-        V.Advance(1./Hz,0,V.OnWaveBeat() || (V.CanFeed() && !V.Feed && Hz!=30),false);
+        V.Advance(1./Hz,0,V.OnWaveBeat() || (V.CanShare() && Hz!=30) || (V.CanFeed() && !V.Feed && Hz!=30),false);
     }
     assert(Bright>15.f*Dim);
     assert(Bursts==(V.AtBridge() ? (Number==1 ? 2:0):Number==2 ? 1:Number==3 ? 3:2));

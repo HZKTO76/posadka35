@@ -39,8 +39,8 @@ int main(int argc,char** argv)
     }
     assert(V.AtBog() && V.Delivery()==Id && !S::ShowWriter(N) && !S::ShowPartner(N));
     N.T=V.T;N.Clock=V.Clock;
-    const int Count=S::PartCount(N)-X::Splash;
-    assert(Count==PosadkaBog::Count);
+    const int Count=PosadkaBog::Count;
+    assert(S::PartCount(N)>=X::Splash+Count);
     if (Tick<0)
     {
         for (int I=0;I<Count;++I)
@@ -51,7 +51,7 @@ int main(int argc,char** argv)
     const auto Lens=S::Camera(N);
     std::printf("%f %f %f %f %f %f %f %d\n",Lens.Eye.X,Lens.Eye.Y,Lens.Eye.Z,
         Lens.Target.X,Lens.Target.Y,Lens.Target.Z,Lens.Fov,Lens.Cut);
-    for (int I=X::Splash;I<S::PartCount(N);++I)
+    for (int I=X::Splash;I<X::Splash+Count;++I)
     {
         const auto M=S::Position(N,I);
         std::printf("%f %f %f %f %f %f %d\n",M.P.X,M.P.Y,M.P.Z,M.Yaw,M.Pitch,M.Roll,int(S::Visible(N,I)));

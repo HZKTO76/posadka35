@@ -216,7 +216,7 @@ int main(int argc,char** argv)
         Review R;
         for (;R.Tick<=9*Hz;++R.Tick)
         {
-            if (Pick==1 && R.Tick==9*Hz) break;
+            if (Pick!=3 && R.Tick==9*Hz) break;
             R.Read(V,false,Gait,Hero,Hz);
             R.Read(V,true,Gait,Partner,Hz);
             const auto D=X::DiskPlace(V);
@@ -225,7 +225,7 @@ int main(int argc,char** argv)
                 assert(std::abs(D.Y-3.)<.2 && std::abs(D.X-43.6)<.1 && D.Z==0.);
             if (R.Tick!=9*Hz) V.Advance(1./Hz,0,false,false);
         }
-        assert(V.Now==(Pick==1 ? Phase::Bog:Phase::LastFrame));
+        assert(V.Now==(Pick==1 ? Phase::Bog:Pick==2 ? Phase::Order:Phase::LastFrame));
         assert(R.CameraGap[0].Lo>20. && R.CameraGap[1].Lo>20.);
         if (Pick==2) assert(R.OldGap.Lo<10.);
         assert(R.EyesX.Within(-.85,.85) && R.EyesY.Within(-.75,.75));
