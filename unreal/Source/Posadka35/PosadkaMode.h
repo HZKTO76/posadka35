@@ -959,6 +959,9 @@ private:
     PosadkaPassenger::SeatReply PassengerReply;
     bool bPhoneInsert=false;
     void TickPassenger(float Dt);
+    void TickFreeRider(float Dt);
+    int32 FreeRiderRole=INDEX_NONE;
+    double FreeRiderSeconds=0.,FreeRiderIdle=0.;
     void TickBeatRider(float Dt);
     double RiderClock=0.;
     bool bBeatRider=false;

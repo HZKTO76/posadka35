@@ -1687,6 +1687,7 @@ void APosadkaMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     TickSession(DeltaSeconds);
+    TickFreeRider(DeltaSeconds);
     // Every path through dialogue, map and chapters also releases old doors.
     UpdateDoorPanels(DeltaSeconds);
 }
