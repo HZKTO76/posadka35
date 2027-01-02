@@ -47,7 +47,9 @@ void APosadkaHud::MarketDirection(const APosadkaMode& Mode,float Top,float W,flo
                     Left+12,Y+62,17,Selected ? Amber:V.Has(I) ? Mint:Paper,229);
             }
             if (Inspect) Box(X+20+(V.Focus-1)*264.f,Y+77,252,3,Amber);
-            Label(!Inspect ? TEXT("E    Вспомнить рисунок"):V.Inspected() ?
+            if (V.CanReplaySign())
+                Label(FString::Printf(TEXT("E    Подтвердить вывеску   ·   %d    Повторить звон"),V.Focus),X+20,Y+101,18,Mint,492);
+            else Label(!Inspect ? TEXT("E    Вспомнить рисунок"):V.Inspected() ?
                 TEXT("E    Подтвердить вывеску"):TEXT("Осматриваем вывеску…"),X+20,Y+101,18,Mint,492);
             Label(Count(V.Seen),X+555,Y+101,17,Paper,249);
         }

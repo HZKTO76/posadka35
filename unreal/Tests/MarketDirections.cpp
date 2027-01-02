@@ -98,6 +98,7 @@ void Run(int Hz,bool Partner,int Clue,int Pick,int Width,int Height)
         assert(H.Has("Слева") && H.Has("В центре") && H.Has("Справа") && H.Has("Осмотрено"));
         assert(H.Has("Вспомнить рисунок")==(V.Now==Phase::Search));
         assert(H.Has("Подтвердить")==V.Inspected());
+        assert(H.Has("Повторить звон")==V.CanReplaySign());
         assert(H.Boxes.size()==(V.Now==Phase::Inspect ? 6U:5U));
         if (V.Now==Phase::Inspect)
         {
@@ -119,6 +120,11 @@ void Run(int Hz,bool Partner,int Clue,int Pick,int Width,int Height)
             Search("Осматриваем");Step(0,true);
         }
         assert(V.Has(Sign) && V.Inspected());
+        Search(Count);
+        for (int I=0;I<2*Hz && !V.CanReplaySign();++I) Step(0,false);
+        assert(V.CanReplaySign());
+        Search(Count);Step(Sign);
+        assert(V.ReplaySign && !V.CanReplaySign());
         Search(Count);Step(0,true);
     };
     Inspect(2,"1 / 3");Draw("Успеть до закрытия");
