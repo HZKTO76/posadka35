@@ -868,6 +868,9 @@ public:
     bool TickChapterProbe();
     int32 EncoreProbeCuts=0;
     bool TickEncoreProbe();
+    int32 StudioProbeFrame=-1;
+    bool TickStudioProbe();
+    bool StudioSetReady() const;
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();

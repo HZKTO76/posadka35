@@ -526,6 +526,22 @@ bool APosadkaMode::StartStarlet()
     return UpdateStarlet();
 }
 
+// Called only by the packaged campaign rehearsal. Read the actual scene
+// component back so a stale transform cannot pass the logical cue checks.
+bool APosadkaMode::StudioSetReady() const
+{
+    namespace X=PosadkaStudio;
+    if (Motel.Number!=51 || !IsValid(StarletEye) || !IsValid(Driver) || Driver->GetViewTarget()!=StarletEye ||
+        !IsValid(Car) || Car->IsActorTickEnabled() || StarletCut!=X::Camera(Motel.Studio).Cut ||
+        !IsValid(StarletPatient) || !StarletPatient->HasRole(false) || !StarletPatient->IsVisible() ||
+        !IsValid(StarletFriend) || !StarletFriend->HasRole(true) || !StarletFriend->IsVisible() ||
+        StarletParts.Num()!=X::Total) return false;
+    const auto* Phones=StarletParts[X::Phones];
+    if (!IsValid(Phones) || !Phones->IsRegistered() || !Phones->IsVisible()) return false;
+    const auto P=X::Place(Motel.Studio,X::Phones);
+    return (Phones->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
+}
+
 bool APosadkaMode::UpdateStarlet()
 {
     namespace S=PosadkaStarlet;
