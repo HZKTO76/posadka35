@@ -1,0 +1,15 @@
+30 Hz pick 1 max cm/frame  phone 41.9626 release 54.6623 raise 15.8536 camera 2.9989 all 54.6623
+30 Hz pick 2 max cm/frame  phone 41.9626 release 54.6623 raise 15.8536 camera 4.0000 all 54.6623
+60 Hz pick 1 max cm/frame  phone 41.9095 release 54.6914 raise 8.4258 camera 2.9997 all 54.6914
+60 Hz pick 2 max cm/frame  phone 41.9095 release 54.6914 raise 8.4258 camera 4.0000 all 54.6914
+120 Hz pick 1 max cm/frame  phone 41.8831 release 54.6977 raise 6.1710 camera 2.9999 all 54.6977
+120 Hz pick 2 max cm/frame  phone 41.8831 release 54.6977 raise 6.1710 camera 4.0000 all 54.6977
+31500 poses
+sole -0.000000 ... 0.000000
+touch 0.003929 ... 0.003974
+back 0.451706 ... 0.451775
+thumb -0.475566 ... -0.475506
+over 0.003929 ... 0.003974
+table 0.087532 ... 82.915833
+height 177.139908 ... 187.470764
+arm -0.000000 ... 0.000000

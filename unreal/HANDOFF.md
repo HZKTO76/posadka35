@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[Катсцены №78, 79 и 90](Docs/Handoff/SpoolActing.md) · [Клавиша, 71 КиБ](Docs/Handoff/SpoolActing/SpoolTap.mp4) · [Возврат к Антону](Docs/Handoff/SpoolActing/Halt.jpg) · [Билет](Docs/Handoff/SpoolActing/Ticket.jpg) · [Телефон](Docs/Handoff/SpoolActing/Pardon.jpg). Ветка codex/ue56-spool-acting, база #320. C++ и Blender вне UE. Дальше поставить звонок врачу и уход Царёва из будки, проверить в Win64 взгляд, кисти и рукава в игровом свете при 30, 60 и 120 Гц.
+
 [Движения в катсценах №34, 36–45, 91 и 92](Docs/Handoff/ShotMotion.md) · [Взгляд Утюга](Docs/Handoff/ShotMotion/Eyes.jpg) · [Стук, 44 КиБ](Docs/Handoff/ShotMotion/DeskStrike.mp4) · [Эмоция на склейке](Docs/Handoff/ShotMotion/Face.jpg). C++ и Blender 4.3 вне UE, проверки при 30, 60 и 120 Гц.
 
 [Опора в начале разворота](Docs/Handoff/Reversal.md) · [График, 31 КиБ](Docs/Handoff/Reversal/Turn.png). 960 траекторий на стенде C++ вне UE. Повторены 117 проверок катсцен.
