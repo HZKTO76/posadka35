@@ -44,7 +44,7 @@ inline Pcm Yard()
     return Out;
 }
 
-inline Pcm Exchange()
+inline Pcm Exchange(bool Pair)
 {
     Pcm Out(2*2100*Ms);
     // Справа брелок на ладони, слева ключи Данка падают на полку.
@@ -52,7 +52,15 @@ inline Pcm Exchange()
     Click(Out,246,.59,4980.,Material().Steel);
     Keys(Out,Material(),563,true);
     Fabric(Out,910,586,-.42,3650.);
-    StrikeBody(Out,1357,-.48,162.,.48,false);
+    if (Pair)
+    {
+        // На том же подоконнике ребята повторяют ответ из №32.
+        // Два коротких от Царёва и третий с другой стороны через 480 мс.
+        StrikeBody(Out,397,-.48,242.,.83,false);
+        StrikeBody(Out,877,-.48,234.,1.,false);
+        StrikeBody(Out,1357,.55,239.,1.,false);
+    }
+    else StrikeBody(Out,1357,-.48,162.,.48,false);
     Keys(Out,Material(),1433,false);
     Click(Out,1735,-.51,4280.,Material().Latch);
     return Out;
@@ -191,12 +199,12 @@ inline Pcm Landing()
 }
 }
 
-inline std::vector<int16_t> Sound(Event Cue,const PosadkaSound::Master* Song=nullptr)
+inline std::vector<int16_t> Sound(Event Cue,const PosadkaSound::Master* Song=nullptr,bool Pair=false)
 {
     switch (Cue)
     {
     case Event::Arrival:return Detail::Yard();
-    case Event::Keys:return Detail::Exchange();
+    case Event::Keys:return Detail::Exchange(Pair);
     case Event::Demo:return Detail::Radio(Song);
     case Event::Neighbor:return Detail::Doorbell();
     case Event::Tape:return Detail::Recorder();

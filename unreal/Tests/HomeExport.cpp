@@ -35,7 +35,7 @@ int main(int argc,char** argv)
             const auto& V=N.Home;
             if (Prev!=V.Now && V.Audible())
             {
-                const auto Cue=X::Foley::Sound(V.Cue(),&Song);
+                const auto Cue=X::Foley::Sound(V.Cue(),&Song,V.Pair);
                 assert(I*800+Cue.size()<=Clip.size());
                 std::copy(Cue.begin(),Cue.end(),Clip.begin()+I*800);
             }
