@@ -222,10 +222,7 @@ struct Sample
                 std::fprintf(stderr," %d:%d",Mesh.Faces[I].Id,Hits[I]);
             std::fputc('\n',stderr);
         }
-        // У пол уже в покое есть инверсии кромки. Зафиксировать предел
-        // для регрессий с запасом на округление в узких гранях пуговиц.
-        const bool Facing=Mesh.Pants.empty() ? Bad==0 : Peak<=32;
-        return Frames>0 && Probes>0 && !Pierced && Facing;
+        return Frames>0 && Probes>0 && !Pierced && Bad==0;
     }
 };
 }

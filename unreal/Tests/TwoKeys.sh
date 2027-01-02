@@ -6,7 +6,7 @@ mkdir -p Saved
 out=$(mktemp -d Saved/TwoKeys.XXXXXX)
 echo "$out"
 data=Content/PosadkaData
-for test in Story StoryCue StoryLens StoryTraffic StoryBrake Utyug UtugSeam UtugButtons; do
+for test in Story StoryCue StoryLens StoryTraffic StoryBrake Utyug UtugSeam UtugButtons UtugSeamView; do
     "${CXX:-c++}" -std=c++20 -O2 -Werror -Wall -Wextra -Wshadow -pedantic "Tests/$test.cpp" -o "$out/$test"
 done
 "$out/Story"
@@ -20,6 +20,7 @@ python3 Tests/UtugSource.py "$out/UtugData"
 "$out/UtugSeam" "$data" "$out/UtugData" > "$out/trousers.csv"
 "$out/UtugSeam" "$data" "$out/UtugData" --hem > "$out/hem.csv"
 "$out/UtugButtons" "$data" "$out/UtugData" > "$out/buttons.csv"
+python3 Tests/UtugHem.py "$out/UtugSeamView" "$data" "$out/UtugData" --strict > "$out/panels.csv"
 python3 Tests/UtugEyesTest.py "$out/UtugData"
 python3 Tests/UtugSkinTest.py "$out/UtugData" > "$out/skin.json"
 # Optional SciPy sweep of the eyelids and free lash segments.

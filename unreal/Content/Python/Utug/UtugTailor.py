@@ -12,6 +12,20 @@ def _smooth(a, b, t):
     return k*k*(3.-2.*k)
 
 
+def _relax(q, triangles, blend, steps):
+    # One neighbour per welded edge, including at UV splits.
+    pairs = np.column_stack((triangles.ravel(), np.roll(triangles, -1, axis=1).ravel()))
+    edges = np.unique(np.sort(pairs, axis=1), axis=0)
+    i, j = np.vstack((edges, edges[:, ::-1])).T
+    degree = np.bincount(i)[:, None]
+    if len(degree) != len(q) or np.any(degree == 0):
+        raise ValueError('Unconnected fabric vertex')
+    for _ in range(steps):
+        total = np.zeros_like(q)
+        np.add.at(total, i, q[j])
+        q += blend[:, None]*(total/degree-q)
+
+
 def _pattern(points, triangles, leg, seam):
     """Relax both overlapping inside panels with the outside silhouette pinned."""
     x, y, _ = points.T
@@ -19,16 +33,8 @@ def _pattern(points, triangles, leg, seam):
     q = points.copy()
     q[:, 0] += leg*offset*_smooth(550, 680, y)*_smooth(900, 850, y)
     q[seam, 0] = 0.
-    # One neighbour per welded edge, including at UV splits.
-    pairs = np.column_stack((triangles.ravel(), np.roll(triangles, -1, axis=1).ravel()))
-    edges = np.unique(np.sort(pairs, axis=1), axis=0)
-    i, j = np.vstack((edges, edges[:, ::-1])).T
-    degree = np.bincount(i)[:, None]
     blend = _smooth(65, 13, abs(x))*_smooth(570, 770, y)*_smooth(914, 860, y)
-    for _ in range(4):
-        total = np.zeros_like(q)
-        np.add.at(total, i, q[j])
-        q += .49*blend[:, None]*(total/degree-q)
+    _relax(q, triangles, .49*blend, 4)
     # Extra ease on the inside of the thighs as they pass in a run.
     # Leave the crotch seam and the outer silhouette alone.
     x, y, _ = q.T
@@ -62,7 +68,12 @@ def _bind(body, q, ids, weld, first=FIRST, end=END):
     above = (back+_smooth(-45, 60, z)*(_smooth(401, 599, y)-back))[:, None]
     weights = (1.-above)*shin+above*((1.-hip)*thigh+hip*trunk)
     old = (bones[body['joints'][ids]]*body['weights'][ids, :, None]).sum(axis=1)/255.
-    weights += _smooth(985, 1060, y)[:, None]*(old-weights)
+    # Let the inner edge of the underlap follow the chest with the rim.
+    # Without this the fourth joint changes across the thin return seam.
+    start = 985.
+    if first == END:
+        start -= 9.*_smooth(17, 10, x)*_smooth(-1, 8, x)*_smooth(90, 137, z)
+    weights += _smooth(start, 1060, y)[:, None]*(old-weights)
     joints = np.argsort(-weights, axis=1, kind='stable')[:, :4]
     packed = np.rint(np.take_along_axis(weights, joints, axis=1)*255.).astype(int)
     packed[:, 0] += 255-packed.sum(axis=1)
@@ -77,8 +88,56 @@ def _bind(body, q, ids, weld, first=FIRST, end=END):
     body['weights'][first:end][change] = packed[weld[change]]
 
 
+def _surface(points, posed, tri, weld, *, whole=False):
+    # Change shading normals only on the one-ring of the moved vertices.
+    a, b, c = posed[tri].astype(float).transpose(1, 0, 2)
+    area = np.cross(b-a, c-a)
+    normals = np.zeros_like(posed, dtype=float)
+    np.add.at(normals, tri.ravel(), np.repeat(area, 3, axis=0))
+    lengths = np.linalg.norm(normals, axis=1)
+    dirty = np.any(posed != points, axis=1)[tri].any(1)
+    check = tri if whole else tri[dirty]
+    if np.any(lengths[check] < 1.e-12):
+        raise ValueError('Collapsed suit panel')
+    normals /= np.maximum(lengths[:, None], 1.e-20)
+    if np.any(((area if whole else area[dirty])*normals[check].sum(1)).sum(1) <= 0):
+        raise ValueError('Folded suit panel')
+    update = np.isin(weld, tri[dirty])
+    return update, normals
+
+
+def _jacket(body):
+    # Relax the two sharp turns at the hem and the back vent. Keep the
+    # upper placket, the buttons and the outer silhouette pinned.
+    ids = np.arange(END, 13738)
+    faces = body['triangles']
+    inside = (faces >= END) & (faces < 13738)
+    points, weld = np.unique(body['positions'][ids], axis=0, return_inverse=True)
+    weld = weld.ravel()
+    if (len(points) != 6060 or inside.all(1).sum() != 11767
+            or np.any(inside.any(1) != inside.all(1))):
+        raise ValueError('Unexpected Utug jacket topology')
+    tri = weld[faces[inside.all(1)]-END]
+    q = points.astype(float)*1000.
+    x, y, z = q.T
+    front = _smooth(65, 18, abs(x))*_smooth(940, 880, y)*_smooth(126, 143, z)
+    rear = _smooth(45, 14, abs(x))*_smooth(1060, 1030, y)*_smooth(-66, -91, z)
+    _relax(q, tri, .48*front+.35*rear, 12)
+    posed = (np.rint(q*8.)/8000.).astype('<f4')
+    # Two returns of the front seam. Lift the tiny lapel fold away from
+    # its facing and recess the underlap where the waist flexes in a run.
+    lapel, underlap = weld[np.array([13597, 9658])-END]
+    posed[lapel, 2] = 1329/8000.  # 165.500 -> 166.125 mm
+    posed[underlap, 2] = 1242/8000.  # 156.375 -> 155.250 mm
+    update, normals = _surface(points, posed, tri, weld)
+    body['positions'][ids] = posed[weld]
+    body['normals'][ids[update]] = normals[weld[update]]
+    _bind(body, body['positions'][ids].astype(float)*1000., ids,
+          np.arange(len(ids)), END, 13738)
+
+
 def fit(body):
-    """Only touch the separate trouser component. Retain each UV chart."""
+    """Retain each UV chart and the source grid on both layers of the suit."""
     indices = body['triangles']
     in_panel = (indices >= FIRST) & (indices < END)
     if (np.any(in_panel.any(1) != in_panel.all(1)) or in_panel.all(1).sum() != 2187
@@ -97,23 +156,8 @@ def fit(body):
     leg[seam] = 0
     q = _pattern(points.astype(float)*1000., tri, leg, seam)
     _bind(body, q, ids, weld)
-    # The separate tuxedo panels rest on the trousers at the hips.
-    # Keep all positions, split normals and texture charts from the source.
-    jacket = np.arange(END, 13738)
-    _bind(body, body['positions'][jacket].astype(float)*1000., jacket,
-          np.arange(len(jacket)), END, 13738)
+    _jacket(body)
     posed = (q*.001).astype('<f4')
-    a, b, c = posed[tri].astype(float).transpose(1, 0, 2)
-    area = np.cross(b-a, c-a)
-    normals = np.zeros_like(q)
-    np.add.at(normals, tri.ravel(), np.repeat(area, 3, axis=0))
-    lengths = np.linalg.norm(normals, axis=1)
-    if np.any(lengths < 1.e-12):
-        raise ValueError('Collapsed trouser panel')
-    normals /= lengths[:, None]
-    if np.any((area*normals[tri].sum(1)).sum(1) <= 0):
-        raise ValueError('Folded trouser panel')
-    dirty = np.any(posed != points, axis=1)[tri].any(1)
-    update = np.isin(weld, tri[dirty])
+    update, normals = _surface(points, posed, tri, weld, whole=True)
     body['positions'][FIRST:END] = posed[weld]
     body['normals'][FIRST:END][update] = normals[weld[update]]

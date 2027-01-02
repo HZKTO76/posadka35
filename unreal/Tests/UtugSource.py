@@ -91,7 +91,7 @@ def check(out, sources=SRC):
           f'no intersections in {len(selected)} lower face triangles')
 
     # Independently unpack the original body, including the one-sample
-    # placket correction. Only the trouser panel changes shape. Both layers share hip motion.
+    # placket correction. Two local cuts, each with an independent envelope.
     data = json.loads((sources/'utug.json').read_bytes())
     data[2][8842] += 1
     data[2][8843] -= 1
@@ -104,9 +104,8 @@ def check(out, sources=SRC):
     i = np.arange(len(body))
     pants = (i >= 5658) & (i < 6985)
     allowed = pants & (abs(p[:, 0]) < .065) & (p[:, 1] > .45) & (p[:, 1] < .914)
-    np.testing.assert_array_equal(p[~allowed], body['p'][~allowed])
     delta = np.linalg.norm(body['p']-p, axis=1)
-    if delta.max() > .033 or np.count_nonzero(delta) != 300:
+    if delta[pants].max() > .033 or np.count_nonzero(delta[pants]) != 300:
         raise ValueError('Unexpected inside trouser fit')
     np.testing.assert_array_equal(actual[[6191, 6164, 6196, 6118, 5924]], [
         [48, 6649, -37], [0, 6640, 134], [0, 6994, -752], [126, 5291, 226], [108, 5884, 205]])
@@ -114,6 +113,16 @@ def check(out, sources=SRC):
     sleeves = np.isin(original['joints'][:, 0], [5, 6, 7, 9, 10, 11])
     hem = coat & ~sleeves & (p[:, 1] < 1.06)
     assert np.count_nonzero(hem) == 1156
+    x, y, z = p.T
+    vent = (abs(x) < .045) & (z < -.066)
+    front = (abs(x) < .065) & (y < .94) & (z > .126)
+    region = (hem & (vent | front) & (y > .79)) | np.isin(i, [13597, 9658])
+    np.testing.assert_array_equal(actual[[13597, 9658], 2], [1329, 1242])
+    np.testing.assert_array_equal(p[~(allowed | region)], body['p'][~(allowed | region)])
+    if delta[coat].max() > .018 or np.count_nonzero(delta[coat]) != 281:
+        raise ValueError('Unexpected jacket fit')
+    np.testing.assert_array_equal(actual[[13381, 13382, 9569, 13248]], [
+        [-54, 6769, -1064], [-52, 6768, -1063], [-224, 6576, 1244], [-222, 6531, 1243]])
     fixed = ~(pants | hem) | (p[:, 1] < .31) | (p[:, 1] >= 1.06)
     for key in ('joints', 'weights'):
         np.testing.assert_array_equal(body[key][fixed], original[key][fixed])
