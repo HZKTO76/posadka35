@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "PosadkaSidingSound.h"
 #include "GameFramework/PlayerController.h"
@@ -8,10 +9,12 @@ bool APosadkaMode::TickSiding(float Dt)
 {
     using PosadkaSiding::Phase;
     using PosadkaSiding::Event;
-    const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
+    const auto Hit=[this](const FKey& K){return Driver && Driver->WasInputKeyJustPressed(K);};
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
     auto& B=Chapters.Book;
     auto& V=Siding;
-    const bool Back=Hit(EKeys::BackSpace),Act=Hit(EKeys::E),Reset=Hit(EKeys::R);
+    const bool Back=Hit(EKeys::BackSpace),Act=Controls.Use,Reset=Controls.Retry;
     const auto Stop=[&]()
     {
         StopSidingSound();V={};
@@ -22,7 +25,8 @@ bool APosadkaMode::TickSiding(float Dt)
     {
         SidingOrder={};SaveChapters();return true;
     }
-    if (!V.Active() && Safe && Hit(EKeys::Tab))
+    if (!V.Active() && Safe && Controls.Conflict) return true;
+    if (!V.Active() && Safe && Controls.Transfer)
     {
         if (!Reset) PassKey();
         return true;
@@ -32,15 +36,15 @@ bool APosadkaMode::TickSiding(float Dt)
         const auto P=Car->GetActorLocation();
         return PosadkaSiding::Distance(.01*P.X,.01*P.Y)<=PosadkaSiding::Road::Radius;
     };
-    if (!Safe || !ChapterRole() || Back || Hit(EKeys::Tab) || Hit(EKeys::F6) || Hit(EKeys::PageDown) ||
+    if (!Safe || !ChapterRole() || Back || Controls.Transfer || Hit(EKeys::F6) || Hit(EKeys::PageDown) ||
         Hit(EKeys::M) || Hit(EKeys::I) || Hit(EKeys::F) || Hit(EKeys::G) || !AtStop())
     {
         if (!V.Active()) return false;
         Stop();return true;
     }
     const auto Was=V.Now;
-    const bool BeforeReply=V.Tape() && !V.Part();
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const int BeforePart=V.Tape() ? V.Part():-1;
+    const int Pick=Controls.Pick;
     if (!V.Active())
     {
         if (!Act || Reset) return false;
@@ -57,7 +61,7 @@ bool APosadkaMode::TickSiding(float Dt)
         SidingOrder=V.Progress();
         SaveChapters();
     }
-    if (Was!=V.Now || Reset || (BeforeReply && V.Part()))
+    if (Was!=V.Now || Reset || (V.Tape() && BeforePart!=V.Part()))
     {
         StopSidingSound();
         if (V.Tape()) SidingSound(!V.Part() ? Event::Lead:V.Muted() ? Event::Gap:Event::Reply);
