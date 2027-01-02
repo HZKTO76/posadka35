@@ -30,7 +30,18 @@ static void Legacy()
             if (I==62) continue;
             auto Bad=Text;
             Bad[Prefix.size()+I]=Choice;
-            assert(!R.Decode(Bad) && R.Encode()==Text);
+            // В поздних главах те же байты кодируют другие поступки.
+            // Полный журнал обязан сохранить и корешок, и новое решение.
+            const bool Later=I==83 || (I==93 && Choice!='a') ||
+                ((I==78 || I==82 || I==84 || I==85 || I==86 || I==90) && Choice!='c');
+            if (Later)
+            {
+                Reading Other;
+                assert(Other.Decode(Bad) && Other.Encode()==Bad);
+                assert(Other.TicketStub && Other.Choice[62]==Pick && Other.FullReel==Full);
+                assert(Other.Choice[I]==(I==93 ? Pick-1:Pick));
+            }
+            else assert(!R.Decode(Bad) && R.Encode()==Text);
         }
         while (R.Page>63) assert(R.Undo() && R.TicketStub==Stub);
         assert(R.Undo() && !R.TicketStub && R.FullReel==Full);
@@ -46,7 +57,7 @@ static void Timing()
     using namespace PosadkaTour;
     const auto Sample=[](double At,double Dt)
     {
-        Take V;V.Cut(Phase::Stamp);V.T=At-Dt;
+        Take V;V.Cut(Phase::Stamp);V.T=At;
         V.Advance(Dt,0,true);
         const auto First=V.Hit;
         while (V.Now==Phase::Stamp) V.Advance(Dt,0,true);
@@ -58,9 +69,9 @@ static void Timing()
     {
         const double Dt=1./Hz;
         assert(Sample(Lo,Dt) && Sample(Hi,Dt) && !Sample(Lo-.00001,Dt));
-        assert(Sample(Hi+Dt,Dt) && !Sample(Hi+Dt+.00001,Dt));
+        assert(!Sample(Hi+.00001,Dt) && !Sample(Hi+Dt,Dt));
         const double Last=std::floor(Hi*Hz)*Dt;
-        assert(Sample(Last+Dt,Dt) && !Sample(Last+2*Dt,Dt));
+        assert(Sample(Last,Dt) && !Sample(Last+Dt,Dt));
     }
     Take V;V.Cut(Phase::Stamp);
     for (double Bad:{-1.,0.,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()})
