@@ -130,7 +130,7 @@ struct Take : Order
             if (Act) Cut(Phase::Signal);
             return;
         case Phase::Signal:
-            if (Act && (Lit || Window())) Mute=1;
+            if (Act && Lit) Mute=1;
             else if (T>=Seconds-1.e-6) Mute=2;
             if (Mute)
             {

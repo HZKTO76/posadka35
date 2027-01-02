@@ -93,6 +93,7 @@ void ApronRuns(const fs::path& Root)
             assert(!M.Motel.Cargo.Active() && !M.CargoOrder.Active() && !M.ChapterRole());
             assert(Read()==Disk && B.Encode()==Disk && B.Page==73);
             const auto Starts=M.MotelStarts;
+            HangarPairs(M,V,O,Key,Read);
             Key(K::E);Key(K::Tab,K::E);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=false;Key(K::Tab);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=true;Key(K::Tab);assert(M.ChapterRole() && !M.Auto.DriverSeat.Partner);
@@ -111,6 +112,7 @@ void ApronRuns(const fs::path& Root)
             Wait(3*Beat-1);Key(K::M);assert(!V.Active() && !O.Active() && Read()==Disk);
             Key(K::E);Watch();assert(V.Now==P::Standby && O.Entered);
             Key(K::E,K::Tab);assert(V.Now==P::Standby && M.ChapterRole());
+            HangarPairs(M,V,O,Key,Read);
             Key(K::E);Key(K::R);assert(V.Now==P::Entry && Read()==Disk);
             Watch();Key(K::E);Wait(Hz);Key(K::BackSpace);Restore();
             M.Auto.At.X-=600.;Key(K::E);assert(!V.Active());M.Auto.At.X+=600.;
@@ -123,7 +125,7 @@ void ApronRuns(const fs::path& Root)
             {
                 auto Press=Lamp;
                 Press.Advance(1.f/Hz,0,true);
-                const bool InTime=I*1000>=800*Hz && (I-1)*1000<1850*Hz;
+                const bool InTime=(I-1)*1000>=800*Hz && (I-1)*1000<1850*Hz;
                 assert(Press.Mute==(InTime ? 1:I==Beat ? 2:0));
                 Lamp.Advance(1.f/Hz,0,false);
                 assert(Lamp.Window()==(I*1000>=800*Hz && I*1000<1850*Hz));
@@ -132,6 +134,7 @@ void ApronRuns(const fs::path& Root)
             if (Mute==1)
             {
                 Wait(4*Hz/5-1);assert(!V.Window());Key(K::E);
+                assert(V.Window() && !V.Mute);Key(K::E);
             }
             else
             {
@@ -172,6 +175,7 @@ void ApronRuns(const fs::path& Root)
             Key(Button(Pick));Wait(5*Beat-1);Key(K::BackSpace);Restore();Key(K::E);
             assert(V.Now==P::After && V.Pick==Pick && O.Mute==Mute);Watch();
             Key(K::E,K::Tab);assert(V.Ready() && B.Page==73 && !M.ApronCues.empty() && M.ApronCues.back()==P::After);
+            HangarPairs(M,V,O,Key,Read);
             M.Camera=false;Key(K::E);M.Camera=true;
             Restore();Key(K::E);Watch();assert(V.Ready());
             if (Hz==60)

@@ -31,7 +31,7 @@ void Cue(int Hz)
         {
             auto Copy=V;
             Copy.Advance(Dt,N,true);
-            const bool Hit=!N && (On || Shown);
+            const bool Hit=!N && Shown;
             assert(Copy.Mute==(Hit ? 1:End ? 2:0));
             assert(std::abs(Copy.RunoutSeconds-(Hit ? I*Dt:0.))<1.e-7);
             if (Hit)

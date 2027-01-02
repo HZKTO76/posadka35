@@ -60,7 +60,7 @@ struct Take : Order
 {
     Phase Now=Phase::Idle;
     int Side=0;
-    bool CarryClick=false; // Успел на первом кадре до вывода лампы.
+    bool CarryClick=false; // Только для отдельного звукового прогона без фазы Call.
     bool Stub=false,Tuned=false,Tape=false,City=false,Warned=false;
     double T=0.,Clock=0.;
     bool Active() const {return Now!=Phase::Idle;}
@@ -138,7 +138,7 @@ struct Take : Order
             return;
         case Phase::Call:
             // То же окно и тот же последний видимый кадр, что в читке.
-            if (Act && (Lit || Window())) {Pick=1;CarryClick=!Lit;}
+            if (Act && Lit) Pick=1;
             else if (T>=PosadkaChapters::CueEnd-1.e-6) Pick=2;
             if (Pick) Cut(Phase::After);
             return;

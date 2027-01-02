@@ -1210,14 +1210,13 @@ struct Rehearsal
         {
             if (!Running())
             {
-                if (Enter) Elapsed=0.;
+                if (Enter && !Hit && !Pick) Elapsed=0.;
                 return false;
             }
             if (!std::isfinite(Dt) || Dt<=0.) return false;
-            const bool WasLit=Window();
+            // Проверяем отдельное нажатие по уже показанной метке, до хода часов.
+            const bool Success=Hit && !Enter && !Pick && Window();
             Elapsed+=std::min(.1,Dt);
-            // Нажатие на последнем показанном кадре тоже попадает в окно.
-            const bool Success=Hit && (WasLit || Window());
             if (Elapsed<CueEnd-1.e-6 && !Success) return false;
             Pick=Success ? 1:2;
             Elapsed=-1.;

@@ -144,7 +144,7 @@ struct Take : Order
             Roll=std::copysign(std::max(0.,std::abs(Roll)-Step*8.),Roll);
             break;
         case Phase::Brace:
-            if (Act && !Braced && (Lit || Window())) {Braced=true;PressAt=std::min(Deadline,T);}
+            if (Act && !Braced && Lit) {Braced=true;PressAt=std::min(Deadline,T);}
             if (T+1.e-6>=Deadline) {Pick=Braced ? 1:2;Cut(Phase::Splash);}
             return;
         case Phase::Review:

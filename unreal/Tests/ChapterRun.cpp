@@ -50,6 +50,8 @@ struct Session
                           Keys{.Toggle=true,.Hit=true},Keys{.Hit=true,.Right=false}})
         {
             Tick({.Enter=true,.Hit=true,.Pick=2});
+            assert(!Game.Running());
+            Tick({.Enter=true});
             assert(Game.Running() && !Game.Window());
             Tick({.Hit=true});
             assert(!Game.Window());
@@ -68,12 +70,12 @@ struct Session
         }
         const int FirstFrame=(65*Hz+99)/100;
         const int Deadline=(145*Hz+99)/100;
-        const int Decision=Success && !Last ? FirstFrame:Deadline;
+        const int Decision=Success && !Last ? FirstFrame+1:Deadline;
         for (int Frame=1;Frame<=Decision;++Frame)
         {
             assert(Game.Window()==(Frame>FirstFrame));
-            const bool Hit=Frame==FirstFrame-1 || (Success && Frame==Decision);
-            Tick({.Hit=Hit,.Pick=Success ? 2:1},Frame==Decision);
+            const bool Hit=Frame==FirstFrame || (Success && Frame==Decision);
+            Tick({.Hit=Hit},Frame==Decision);
         }
         assert(!Game.Running());
         if (Success) ++Good;
