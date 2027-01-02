@@ -39,14 +39,16 @@ inline void PaperPose(const Take& V,bool Friend,PosadkaFirst::Mark M,float* Bone
     const float Arc=4.f*Weight*(1.f-Weight);
     Vec Via;
     if (Friend) Via=T>Drop ? Vec{.146f,.036f,.087f}:Vec{};
-    else Via=T<Drop ? Vec{-.14f,.03f,.015f}:Vec{-.173f,.031f,.045f};
+    else Via=T<Drop ? Vec{V.Pick==1 ? -.065f:-.14f,.03f,.015f}:Vec{-.173f,.031f,.045f};
     const auto To=Rest*(1.f-Weight)+Anchor*Weight+Via*Arc+Base*(-1.f);
     const auto Axis=To.Unit();
     const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
     const auto Initial=Get(Bones,I).Point(Elbow)+Base*(-1.f);
-    // Держим локти под плечами, пока встречаются и расходятся кисти.
-    // Направляющая не меняет положение запястья на краю билета.
-    const auto Pole=Initial*(1.f-Weight)+Vec{0.f,-.27f,-.12f}*Weight;
+    // Утюг выводит локоть вперёд только после того, как Царёв
+    // отпустил край. Поворот идёт вокруг оси плечо — запястье.
+    const Vec Guide=Friend ? Vec{.12f+.36f*Ramp(T,1.43f,2.20f),-.27f,-.12f+.49f*Ramp(T,1.48f,2.36f)}:
+                              Vec{-.24f,-.27f,-.12f};
+    const auto Pole=Initial*(1.f-Weight)+Guide*Weight;
     const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
     const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
