@@ -332,7 +332,7 @@ def frame(args, t, output, cache=None):
     elif advance:
         names = [f"advance{i}" for i in range(6)]
     elif booth:
-        names = [f'studio{i}' for i in range(6)]
+        names = [f'studio{i}' for i in range(7)]
     elif window:
         names = [f'window{i}' for i in range(7)]
     if contract:
@@ -547,7 +547,7 @@ if __name__ == '__main__':
     cache = {}
     if a.sequence:
         (a.out/'frames').mkdir(exist_ok=True)
-        for i in range(*(a.span or (0, 178 if a.gift else 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 180 if a.apron else 148 if a.spool else 156 if a.lot else 152 if a.silence else 140 if a.pier else 168 if a.backwater else 188 if a.cargo or a.relay else 208 if a.midnight else 152 if a.airlift else 144 if a.left else 168 if a.meet else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 258 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
+        for i in range(*(a.span or (0, 178 if a.gift else 228 if a.eight else 192 if a.brace else 180 if a.courtesy or a.busstop else 180 if a.apron else 148 if a.spool else 156 if a.lot else 152 if a.silence else 140 if a.pier else 168 if a.backwater else 188 if a.cargo or a.relay else 208 if a.midnight else 152 if a.airlift else 144 if a.left else 168 if a.meet else 208 if a.score else 144 if a.heir else 152 if a.cinema else 168 if a.solo else 208 if a.tour else 196 if a.suite else 198 if a.fund else 222 if a.advance else 276 if a.studio else 240 if a.window else 246 if a.contract else 216 if a.openair else 228 if a.spare else 168 if a.latch else 240 if a.wall else 204 if a.letter else 168 if a.duet else 192 if a.proof else 168 if a.appraisal else 192 if a.market else 144 if a.warm else 132 if a.spot else 132 if a.home == 3 else 114 if a.home else 162 if a.delights else 72 if a.checkout else 186 if a.steps else 150 if a.dawn else 228))):
             t = i/(4 if a.gift or a.reel or a.halt or a.spool or a.lot or a.silence or a.pier or a.backwater or a.apron or a.cargo or a.relay or a.midnight or a.airlift or a.left or a.meet or a.score or a.heir or a.cinema or a.solo or a.tour or a.suite else 6 if a.eight or a.brace or a.courtesy or a.busstop or a.fund or a.advance or a.studio or a.window or a.contract or a.openair or a.spare or a.latch or a.wall or a.letter or a.duet or a.proof or a.appraisal or a.market or a.warm or a.spot or a.home or a.checkout or a.delights or a.steps or a.dawn else 12)
             frame(a, t, a.out/'frames'/f'{i:04d}.jpg', cache)
     else:

@@ -57,7 +57,7 @@
 #include "PosadkaTourSet.h"
 #include "PosadkaSuiteSet.h"
 #include "PosadkaFundSet.h"
-#include "PosadkaStudioSet.h"
+#include "PosadkaStudioPhones.h"
 #include "PosadkaWindowSet.h"
 #include "PosadkaContractSet.h"
 #include "PosadkaLatchSet.h"

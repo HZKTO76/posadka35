@@ -39,7 +39,7 @@
 #include "PosadkaSoloSet.h"
 #include "PosadkaTourSet.h"
 #include "PosadkaSuiteSet.h"
-#include "PosadkaStudioSet.h"
+#include "PosadkaStudioPhones.h"
 #include "PosadkaWindowSet.h"
 #include "PosadkaContractSet.h"
 #include "PosadkaLatchSet.h"
@@ -333,6 +333,7 @@ bool APosadkaMode::StartStarlet()
         Add(Fader);
         Add(D::Credits(true));
         Add(D::Credits(false));
+        Add(D::Headphones());
     }
     else if (Motel.Number==50)
     {
