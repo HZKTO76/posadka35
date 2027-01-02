@@ -138,8 +138,12 @@ void APosadkaWalker::LookAtPartner(const APosadkaWalker& Other,float Seconds)
 
 void APosadkaWalker::PlayMoment(int Beat,bool First,float Seconds,APosadkaWalker* Other,float Entry,const PosadkaReunion::Moment* Shot)
 {
+    const float NextTime=Other ? Seconds:float(3.*Seconds/PosadkaReunion::SoloSeconds(Beat,Entry));
+    // На ответе заново выбираем плечо относительно второго актёра.
+    if (!First || Beat!=MomentBeat || NextTime<MomentTime || (MomentTime<3.f && NextTime>=3.f))
+        bMomentMirrored=false;
     MomentBeat=First ? Beat:-1;
-    MomentTime=Other ? Seconds:float(3.*Seconds/PosadkaReunion::SoloSeconds(Beat,Entry));
+    MomentTime=NextTime;
     ReplyActor=Other;
     if (MomentBeat<0 && bMomentVisible)
     {
@@ -162,7 +166,9 @@ bool APosadkaWalker::MomentCamera(FMinimalViewInfo& Out)
     const auto Aim=Subject->GetActorLocation()+FVector(0,0,52);
     const auto Forward=Subject->GetActorForwardVector(),Right=Subject->GetActorRightVector();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaReunionCamera),false,Subject);
-    for (const double Flank:{Side,-Side})
+    // Продолжаем проезд по той же дуге, даже если исходная сторона освободилась.
+    const double Preferred=bMomentMirrored ? -Side:Side;
+    for (const double Flank:{Preferred,-Preferred})
     {
         const FVector A=Aim+Forward*191.+Right*(Flank*81.)+FVector(0,0,18);
         const FVector B=Aim+Forward*169.+Right*(Flank*53.)+FVector(0,0,12);
@@ -173,6 +179,7 @@ bool APosadkaWalker::MomentCamera(FMinimalViewInfo& Out)
                 FCollisionShape::MakeSphere(14.f),Query);
         };
         if (!Clear(Aim,A) || !Clear(Aim,B) || !Clear(A,B) || !Clear(Aim,Eye)) continue;
+        bMomentMirrored=Flank!=Side;
         Out.Location=Eye;
         Out.Rotation=(Aim-Eye).Rotation();
         Out.FOV=66.f;

@@ -397,8 +397,56 @@ void CheckSleeve(bool Square)
         Runs,Square ? "square dogs":"bridge catches",Skipped);
 }
 
+// Короткая помеха на исходной стороне. На следующем кадре открыты
+// оба плеча, затем помеха возвращается. На ответе ось зеркальна.
+void CheckMomentShoulder()
+{
+    int Wrong=0;
+    for (int Hz:{30,60,120})
+    {
+        double Peak=0.;
+        for (bool Reverse:{false,true})
+        {
+            APosadkaMode M;
+            if (Reverse) M.Story.Lead=M.Story.Partner();
+            const float Dt=1.f/Hz;
+            M.Level.Hidden=true;
+            for (int I=0;I<90*Hz;++I) M.TickReunion(Dt,false);
+            M.B.Here.X=232.;
+            M.Level.Hidden=false;
+            M.Pass();
+            const auto& Shot=M.Reunion.Now();
+            assert(Shot.Active() && Shot.Pair && Shot.Utug!=Reverse);
+            for (int Side:{1,-1})
+            {
+                FVector Prev;
+                for (int I=0;I<3*Hz;++I)
+                {
+                    assert(Shot.Active() && Shot.Reply()==(Side<0));
+                    M.Level.Obstacle=(I==1 || I==3 || I==2*Hz) ? Side:I==Hz ? -Side:0;
+                    FMinimalViewInfo View;
+                    assert(M.B.MomentCamera(View) && View.FOV==66);
+                    const bool Mirrored=(I>0 && I<Hz) || I>=2*Hz;
+                    if ((View.Location.Y*Side<0)!=Mirrored) ++Wrong;
+                    // Не считать вынужденный переход на свободное плечо.
+                    if (I>1 && I!=Hz && I!=2*Hz)
+                        Peak=std::max(Peak,std::sqrt((View.Location-Prev).SizeSquared()));
+                    Prev=View.Location;
+                    M.TickReunion(Dt,false);
+                }
+            }
+            assert(!Shot.Active());
+        }
+        std::fprintf(stderr,"Reunion %d Hz: peak unforced camera travel %.4f cm/frame\n",Hz,Peak);
+        // Проезд (22, 28, 6) см за три секунды со smoothstep, пик 18.06 см/с.
+        if (Peak*Hz>18.1) ++Wrong;
+    }
+    assert(!Wrong);
+}
+
 int main()
 {
+    CheckMomentShoulder();
     using PosadkaStory::Phase;
     CheckIdle();
     CheckStreetReferences();
@@ -548,6 +596,7 @@ int main()
             assert(M.A.Model.Current.Line==PosadkaFace::Cue{} && M.B.Model.Current.Line==PosadkaFace::Cue{});
             assert(!Shot.Active() && !M.B.MomentCamera(Camera) && M.B.Hero->ActiveBeat()<0);
             assert(M.B.Hero->Seen==(Reason==17) && M.User.Pawn==M.Walker);
+            assert(!M.A.bMomentMirrored && !M.B.bMomentMirrored);
             assert(M.A.Here.X==0 && M.B.Here.X==232);
             if (Reason==3) CheckRelease(M,Hz);
         }
