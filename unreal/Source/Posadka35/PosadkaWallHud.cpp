@@ -55,7 +55,16 @@ void APosadkaHud::WallDirection(const APosadkaMode& Mode,float Top,float W,float
             }
         }
         else if (V.Now==Phase::Miss)
-            Label(TEXT("E    Перемотать       1    К каналам       2    Без таймера"),X+20,Y+63,18,Amber,785);
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Queued=V.Retry.Pending;
+            Label(
+                Queued==Action::Repeat ? TEXT("[E    Перемотать]     1    К каналам     2    Без таймера"):
+                Queued==Action::Change ? TEXT("E    Перемотать     [1    К каналам]     2    Без таймера"):
+                Queued==Action::Assist ? TEXT("E    Перемотать     1    К каналам     [2    Без таймера]"):
+                TEXT("E    Перемотать     1    К каналам     2    Без таймера"),
+                X+20,Y+62,18,Queued==Action::None ? Amber:Mint,785);
+        }
         else if (V.Now==Phase::Choose)
         {
             Label(TEXT("1    Весь дубль с ответом Дюши"),X+20,Y+56,18,Mint,785);
@@ -63,8 +72,10 @@ void APosadkaHud::WallDirection(const APosadkaMode& Mode,float Top,float W,float
             Label(TEXT("3    Переслушать разговор"),X+20,Y+110,18,Mint,785);
         }
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    Завершить монтаж       1    Передумать"):TEXT("1    Передумать"),
-                X+20,Y+63,19,Mint,785);
+            Label(V.Ready() ? TEXT("E    Завершить монтаж     1    Передумать     2    Проверить копию"):
+                TEXT("1    Передумать     2    Проверить копию"),X+20,Y+63,18,Mint,785);
+        else if (V.Now==Phase::Preview)
+            Label(TEXT("Телефон Утюга    ·    Проверка копии"),X+20,Y+63,18,Dim,785);
         else Label(TEXT("43    /    ЗА СТЕНКОЙ    ·    Шиномонтаж"),X+20,Y+63,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,450);
         if (V.Pick) Label(V.Pick==2 ? TEXT("Без голоса Дюши"):TEXT("Полный дубль"),X+510,Footer,16,Mint,295);

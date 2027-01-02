@@ -155,7 +155,7 @@ void Run(int Hz,int Mom,int First,bool Fire,int Pick,int Width,int Height)
         while (V.Listening()) {Meter();Step();}
         assert(V.Now==Phase::Miss && Signals-Before==Hz/2);
         Draw("Без таймера");assert(H.Has("К каналам"));
-        Step(0,true);assert(V.Listening() && V.Channel==Channel && !V.Assist);
+        Step(0,true);Draw("[E");Wait(Phase::Miss);assert(V.Listening() && V.Channel==Channel && !V.Assist);
         const int End=int(std::ceil((V.CueTime()+.30)*Hz-1.e-6));
         for (int I=0;I<End;++I) {Meter();Step(0,I+1==End);}
         assert(V.Hit && Signals-Before==Hz);
@@ -164,7 +164,7 @@ void Run(int Hz,int Mom,int First,bool Fire,int Pick,int Width,int Height)
         Resume(V.Mask==3 ? "Обе метки":Channel==1 ? "метка у стены":"метка у трубы",Phase::Select);
         // Повтор отмеченной дорожки и досрочный возврат не сбрасывают метки.
         const int Mask=V.Mask;
-        Select(Channel);Step(0,true);Draw("Перемотать");Step(1);
+        Select(Channel);Step(0,true);Draw("Перемотать");Step(1);Draw("[1");Wait(Phase::Miss);
         assert(V.Mask==Mask && V.Now==Phase::Select);
     }
     Resume("Записи сведены",Phase::Voices);Wait(Phase::Voices);
@@ -179,9 +179,19 @@ void Run(int Hz,int Mom,int First,bool Fire,int Pick,int Width,int Height)
     V.Begin(B,{});M.WallOrder={};Wait(Phase::Arrival);
     for (int Channel:{3-First,First,3})
     {
-        Select(Channel);Step(0,true);Draw("Перемотать");Step(2);
+        Select(Channel);Step(0,true);Draw("Перемотать");Step(2);Draw("[2");Wait(Phase::Miss);
         assert(V.Listening() && V.Assist && V.Channel==Channel);
-        for (int I=0;I<8*Hz;++I) {Meter();Step();}
+        for (int I=0;I<8*Hz;++I)
+        {
+            Meter();
+            if (Channel==3)
+            {
+                if (I*100>=334*Hz && I*100<422*Hz) assert(H.Has("Справа"));
+                if (I*100>=422*Hz && I<5*Hz) assert(H.Has("Слева"));
+                if (I>=5*Hz) assert(H.Has("Подтверди метку") && !H.Has("Слева"));
+            }
+            Step();
+        }
         Step(0,true);
         while (V.Listening()) {Meter();Step();}
     }
@@ -191,6 +201,7 @@ void Run(int Hz,int Mom,int First,bool Fire,int Pick,int Width,int Height)
     for (int I=0;I<8*Hz/10;++I) {Draw("Передумать");Step();}
     Draw("Завершить монтаж");Step(1);Choose();assert(!V.Pick);
     Step(Pick);Wait(Phase::Copy);Wait(Phase::Walk);
+    Draw("Проверить копию");Step(2);Draw("Телефон Утюга");Wait(Phase::Preview);
     for (int I=0;I<8*Hz/10;++I) Step();
     Draw("Завершить монтаж");assert(H.Has(Pick==1 ? "Полный дубль":"Без голоса Дюши"));
     assert(B.Record(1,true) && B.Page==44);B.ShortCut=V.Pick==2;M.StopStarlet();M.WallOrder={};

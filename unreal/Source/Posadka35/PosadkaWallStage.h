@@ -9,16 +9,21 @@ using PosadkaMothersYard::Where;
 using PosadkaMothersYard::Ease;
 using PosadkaFirst::Point;
 using PosadkaFirst::Shot;
-enum Piece {Workshop,Bench,Pad1,Pad2,Pad3,Cursor,Total};
+enum Piece {Workshop,Bench,Pad1,Pad2,Pad3,Cursor,FullScreen,ShortScreen,Total};
 inline bool Show(const Take& V,int I)
 {
-    if (I==Cursor) return V.Listening();
+    if (I==FullScreen || I==ShortScreen)
+        return (V.Now==Phase::Preview || V.Now==Phase::Copy || V.Now==Phase::Walk || V.Now==Phase::Review) &&
+               V.Pick==(I==FullScreen ? 1:2);
+    if (I==Cursor) return V.Listening() || V.Now==Phase::Preview;
     if (I>=Pad1 && I<=Pad3) return V.Marked(I-Pad1+1) ||
         (V.Listening() && V.Hit && I-Pad1+1==V.Channel);
     return I>=0 && I<Total;
 }
 inline Point PiecePosition(const Take& V,int I)
 {
+    if (I==Cursor && V.Now==Phase::Preview)
+        return {44.,6.-5.39+10.78*std::min(1.,V.T/4.),101.30};
     if (I==Cursor) return {44.,(V.Channel==2 ? 6.:-28.)-5.39+10.78*std::min(1.,V.T/5.),101.14};
     if (I>=Pad1 && I<=Pad3) return {44.,-69.+8.*(I-Pad2),102.18};
     return {};
@@ -49,6 +54,10 @@ inline Shot Camera(const Take& V)
         if (!V.Part()) return {{23.,-11.,154.},{44.,-11.,101.},58.,209};
         if (V.Part()==1) return {{123.,-3.,170.},{-50.,-4.,182.},36.,211};
         return Head(V.Part()==3,T-2.*V.Part());
+    // Сначала динамик телефона Утюга, затем его реакция на ответ или паузу.
+    case Phase::Preview:
+        if (!V.Part()) return {{29.,8.,149.},{44.,6.,101.},53.,214};
+        return Head(true,T-2.);
     case Phase::Copy:return Head(V.Part()==1,T-2.*V.Part());
     case Phase::Walk:return Head(!V.Part(),V.Part() ? T-1.6:T+2.);
     case Phase::Review:return {{265.,92.,193.},{-17.,-7.,137.},65.,213};
@@ -61,8 +70,8 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     using PosadkaFace::Beat;
     PosadkaFace::Cue F;
     const float T=LocalTime(V);
-    const bool Focus=V.Listening() || V.Now==Phase::Select || (V.Now==Phase::Voices && V.Part()<2);
-    const bool Recognise=V.Now==Phase::Voices && V.Part()>=1;
+    const bool Focus=(V.Now==Phase::Preview && !V.Part()) || V.Listening() || V.Now==Phase::Select || (V.Now==Phase::Voices && V.Part()<2);
+    const bool Recognise=(V.Now==Phase::Voices || (V.Now==Phase::Preview && V.Pick==1)) && V.Part()>=1;
     const float React=Beat(T,.07f,.41f,1.11f,1.86f);
     F.Glance=(Friend ? -.48f:.45f)*(Focus ? .24f:.68f+.28f*React);
     F.Pitch=Focus ? -.45f+.06f*React:-.023f-.049f*React;

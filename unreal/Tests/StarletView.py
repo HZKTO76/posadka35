@@ -346,7 +346,7 @@ def frame(args, t, output, cache=None):
     if latch:
         names = [f'latch{i}' for i in range(3)]
     elif wall:
-        names = [f'wall{i}' for i in range(6)]
+        names = [f'wall{i}' for i in range(8)]
     elif letter:
         names = [f'letter{i}' for i in range(7)]
     elif duet:

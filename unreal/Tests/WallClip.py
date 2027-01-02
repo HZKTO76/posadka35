@@ -13,7 +13,7 @@ from DuetClip import (
 SECONDS = 40
 FRAMES = FPS * SECONDS
 SEGMENTS = [(0, 1), (480, 2), (600, 3), (1200, 2), (1260, 3), (1860, 2),
-            (1920, 3), (2520, 5), (3480, 6), (3600, 7), (4080, 8), (4464, 9)]
+            (1920, 3), (2520, 5), (3480, 6), (3600, 7), (4080, 8), (4464, 10)]
 
 
 def sources(folder):
@@ -56,7 +56,7 @@ def caption(root, i, row):
     page.paste(shot(root / f"frames/{i:04}.jpg"))
     d = ImageDraw.Draw(page)
     phase, elapsed = int(row["phase"]), float(row["elapsed"])
-    name = row["speaker"] or {2: "КАНАЛЫ", 3: "ЗАПИСЬ", 6: "ВЫБОР", 9: "ИТОГ"}[phase]
+    name = row["speaker"] or {2: "КАНАЛЫ", 3: "ЗАПИСЬ", 6: "ВЫБОР", 10: "ИТОГ"}[phase]
     mask = int(row["mask"])
     channel = {0: "Труба", 2: "Стена", 3: "Сведение"}.get(mask)
     key = "Принято" if row["hit"] == "1" else "E    Сейчас" if row["lit"] == "1" else "E    В жёлтой зоне"
@@ -64,7 +64,7 @@ def caption(root, i, row):
             3: f"{channel}    /    {key}", 5: "Запись у бокса" if elapsed < 4 else "Знакомый голос",
             6: "1    Весь дубль      2    Угроза      3    Переслушать",
             7: "Копия без Дюши", 8: "К воротам",
-            9: "E    Завершить монтаж" if elapsed >= .8 else "1    Передумать"}[phase]
+            10: "2    Копия      E    Завершить монтаж" if elapsed >= .8 else "1    Передумать      2    Копия"}[phase]
     assert ACTOR.getlength(name) + ACTOR.getlength(note) < 535
     d.text((14, 248), name, MINT, ACTOR)
     d.text((562, 248), note, AMBER, ACTOR, anchor="ra")

@@ -136,6 +136,8 @@ void SpareRuns(const fs::path& Root)
                         assert(V.Now==P::Miss && !Order.Recorded() && Read()==Pending);
                         Cue(Event::Miss);++Misses;
                         Key(Method==3 ? K::E:Method==4 ? K::Two:K::One);
+                        Wait(2*Hz-2);assert(V.Now==P::Miss && Read()==Pending);Cue(Event::Miss);
+                        Wait(1);
                     }
                     if (Take)
                     {

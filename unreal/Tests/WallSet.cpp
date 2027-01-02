@@ -122,7 +122,7 @@ int main()
     Check(Box);
     View(Box);
     const auto Props=PosadkaWall::Props::Objects();
-    constexpr const char* Names[]={"bench","pad1","pad2","pad3","cursor"};
+    constexpr const char* Names[]={"bench","pad1","pad2","pad3","cursor","full","short"};
     static_assert(Props.size()==std::size(Names));
     for (int I=0;I<int(Props.size());++I) Check(Props[I],Names[I]);
 }

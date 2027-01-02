@@ -69,7 +69,7 @@ Reading Choose(const Reading& A,int Pick)
     assert(B.Record(Pick,false));
     for (int Hz:{30,60,120})
     {
-        Rehearsal R{A,true};
+        Rehearsal R;R.Book=A;R.Open=true;
         const auto Press=[&](int Key,bool Role)
         {
             return R.Step(1./Hz,true,false,false,false,false,Key,false,Role);
@@ -240,6 +240,8 @@ void Spare(const Reading& Gate)
         Eligibility(B,Share);
         assert(Share==B.MayShareKey() && Share==(Text(B.Recall()).find("дежурит")!=Text::npos));
         assert((Text(B.Recall()).find("драки")!=Text::npos)==(Way==2));
+        assert(Text(B.Recall()).find("отдал связку")==Text::npos && Text(B.Recall()).find("Связка у Мамы")==Text::npos);
+        if (Way!=2) assert(Text(B.Recall()).find("связку")!=Text::npos || Text(B.Recall()).find("Связка у Утюга")!=Text::npos);
         for (int Key=1;Key<=B.OptionsNow().Count();++Key)
         {
             const auto C=Choose(B,Key);

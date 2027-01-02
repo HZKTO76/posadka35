@@ -102,7 +102,8 @@ void WallRuns(const fs::path& Root)
                 {
                     // Досрочный выход из прослушивания не выдаёт никакой метки.
                     Key(K::E);Last(Cue::Miss);
-                    Key(K::One);assert(V.Now==P::Select && M.WallCues.empty() && Read()==Original);
+                    Key(K::One);Wait(2*Hz-2);assert(V.Now==P::Miss);Last(Cue::Miss);
+                    Wait(1);assert(V.Now==P::Select && M.WallCues.empty() && Read()==Original);
                     Key(Digit(Channel));Last(Sound);
                 }
                 if (Method)
@@ -113,6 +114,8 @@ void WallRuns(const fs::path& Root)
                     assert(Read()==(Mask ? Slot(Mask,0):Original));
                     ++Misses;
                     Key(Method==1 ? K::E:K::Two);
+                    Wait(2*Hz-2);assert(V.Now==P::Miss);Last(Cue::Miss);
+                    Wait(1);
                     assert(V.Now==P::Listen && !V.T && V.Assist==(Method==2));Last(Sound);
                 }
                 const int Tap=Method==0 ? Start:Method==1 ? After-1:15*Hz;
@@ -145,6 +148,12 @@ void WallRuns(const fs::path& Root)
             Last(Pick==2 ? Cue::Full:Cue::Edit);
             Wait(4*Hz);assert(V.Now==P::Walk);Last(Cue::Walk);
             Wait(32*Hz/10);assert(V.Now==P::Review && M.WallCues.empty());
+            const auto Pending=Read();
+            Key(K::Two);assert(V.Now==P::Preview && V.Speaker()==S::Voice::Viper);
+            Last(Pick==2 ? Cue::Full:Cue::Edit);
+            Wait(2*Hz);assert(V.Speaker()==(Pick==2 ? S::Voice::Dyusha:S::Voice::None));
+            Key(K::E);Wait(2*Hz-1);assert(V.Now==P::Review && !V.Ready() && M.WallCues.empty());
+            assert(Read()==Pending && Book.Page==43 && !Book.ShortCut);
             Key(K::One);assert(V.Now==P::Choose && !Order.Pick && Read()==Slot(7,0));
             Key(Digit(Pick));Last(Pick==1 ? Cue::Full:Cue::Edit);
             Wait(Hz);Resume(7,Pick,P::Copy,K::BackSpace);
@@ -176,9 +185,13 @@ void WallRuns(const fs::path& Root)
             const auto Preview=[&](int Page)
             {
                 const auto Before=Read();
+                M.User.Chord=K::One;Key(K::E);M.User.Chord=K::None;
+                assert(M.Chapters.Tape<0. && M.WallCues.empty() && Read()==Before);
                 Key(K::E);Last(Pick==2 ? Cue::Edit:Cue::Full);
                 assert(!M.Chapters.Tape);
-                Wait(2*Hz+1);assert(M.Chapters.Tape>=2. && M.Chapters.Tape<2.1);
+                Wait(2*Hz);
+                M.User.Chord=K::One;Key(K::E);M.User.Chord=K::None;
+                assert(M.Chapters.Tape>=2. && M.Chapters.Tape<2.1 && Read()==Before);
                 Wait(2*Hz-1);assert(M.Chapters.Tape<0. && M.WallCues.empty());
                 Key(K::E);Key(K::I);
                 assert(M.WallCues.empty() && !M.Chapters.Open && Read()==Before);

@@ -50,8 +50,16 @@ void APosadkaHud::SpareDirection(const APosadkaMode& Mode,float Top,float W,floa
         else if (V.Now==Phase::Roll)
             Label(V.Marked ? TEXT("Метка поставлена"):TEXT("Записывает Царёв"),X+20,Y+62,19,Mint,785);
         else if (V.Now==Phase::Miss)
-            Label(TEXT("E    Повторить       1    Без записи       2    Доверить Царёву без таймера"),
-                X+20,Y+62,18,Amber,785);
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Queued=V.Retry.Pending;
+            Label(
+                Queued==Action::Repeat ? TEXT("[E    Повторить]     1    Без записи     2    Доверить Царёву без таймера"):
+                Queued==Action::Change ? TEXT("E    Повторить     [1    Без записи]     2    Доверить Царёву без таймера"):
+                Queued==Action::Assist ? TEXT("E    Повторить     1    Без записи     [2    Доверить Царёву без таймера]"):
+                TEXT("E    Повторить     1    Без записи     2    Доверить Царёву без таймера"),
+                X+20,Y+62,18,Queued==Action::None ? Amber:Mint,785);
+        }
         else if (V.Now==Phase::Choose)
         {
             Label(TEXT("1    Вручить Царёву"),X+20,Y+55,18,Mint,785);

@@ -120,16 +120,50 @@ inline Shot Camera(const Take& V)
             if (V.T<1.94) return {{1147.,-8.,29.},{1206.,0.,5.},52.,234};
             return {{1175.,-4.,17.},{1200.,0.,0.},40.,235};
         }
-        if (V.Pick==3 && V.Part()==1 && V.T>=2.4-1.e-6)
-            return {{34.,69.,146.-3.*U},{56.,69.,102.},53.,236};
-        if (V.Pick==1 && V.T>=1.60-1.e-6 && V.T<2.8-1.e-6)
-            return {{40.,-39.,136.},{44.,-37.,101.},44.,237};
+        // Склейка до касания. Камера сопровождает движение, сохраняя
+        // в кадре и скобу, и место назначения. Проход непрерывен через Part().
+        if (V.Pick==1 && V.T>=.48-1.e-6 && V.T<2.8-1.e-6)
+        {
+            const double Y=7.-35.*Ease((V.T-.61)/1.18);
+            return {{79.,Y,139.},{43.,Y,102.},51.,237};
+        }
+        if (V.Pick==3 && V.T>=1.44-1.e-6 && V.T<4.-1.e-6)
+        {
+            const double Y=25.+35.*Ease((V.T-1.67)/.92);
+            return {{83.,Y,144.},{47.,Y,104.},51.,236};
+        }
         return V.Part()==1 ? Writer:Friend;
     case Phase::Exit:return V.Part() ? Writer:Both;
     default:return Both;
     }
 }
 inline float LocalTime(const Take& V){return float(V.T-2.*V.Part());}
+// От решения до отъезда следим за предметом, затем за собеседником.
+// Часы непрерывны внутри фазы, смена реплики не сбрасывает поворот.
+struct Attention
+{
+    float Object=0,Partner=0;
+};
+inline Attention Follow(const Take& V,bool Friend,float Lead=0)
+{
+    using PosadkaFace::Beat;
+    const float T=float(V.T)+Lead;
+    if (V.Now==Phase::Exit)
+        return {0,Friend ? Beat(T,.18f,.92f,1.93f,2.91f):Beat(T,.28f,1.f,2.32f,3.46f)};
+    if (V.Now!=Phase::Hand) return {};
+    if (V.Pick==2)
+        return {Beat(T,.09f,.94f,2.18f,3.95f),Beat(T,2.18f,3.95f,4.85f,5.91f)};
+    const float Start=V.Pick==3 ? 3.11f:Friend ? 1.47f:2.47f;
+    const float End=V.Pick==3 ? 4.21f:Friend ? 2.57f:3.58f;
+    return {Beat(T,.06f,.72f,Start,End),Beat(T,Start,End,Friend ? 5.13f:4.83f,5.97f)};
+}
+inline Point Interest(const Take& V)
+{
+    // Вставку бардачка снимают в отдельной системе координат.
+    // Оба героя во дворе смотрят на Читырку, стоящую у стола.
+    if (V.Pick==2) return {150.,-233.,109.};
+    return PiecePosition(V,Blue).P;
+}
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
     using PosadkaFace::Beat;
@@ -145,9 +179,95 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     F.Tension=V.Jammed || V.Pick==2 ? .71f:Reply ? .19f:Friend ? .60f:.32f;
     F.Squint=.025f+(V.Jammed ? .17f:.095f)*Look;
     if (Reply && V.Pick!=2 && !V.Jammed) F.Smile=Look*(Friend ? .31f:.23f);
+    if (V.Now==Phase::Hand || V.Now==Phase::Exit)
+    {
+        const auto A=Follow(V,Friend);
+        const float Side=Friend ? -1.f:1.f;
+        const auto Q=Interest(V);
+        const float X=float(Q.X)-18.f,Y=float(Q.Y)-Where(Friend).Y;
+        const float Down=std::atan2(float(Q.Z)-157.f,std::hypot(X,Y));
+        const float Rest=1.f-A.Object-A.Partner;
+        F.Glance=Rest*.25f*Side+A.Object*.82f*std::atan2(Y,X)+1.35f*Side*A.Partner;
+        F.Pitch=Rest*(-.08f)+A.Object*std::max(-.76f,.735f*Down)+.024f*A.Partner;
+        if (V.Now==Phase::Hand)
+        {
+            // Царёв сперва узнаёт свой ключ. При отказе копию оставляют
+            // в машине, а улыбка уступает недоверчивому взгляду.
+            const float React=Beat(float(V.T),1.76f,2.37f,3.03f,3.92f);
+            F.Brow=(Friend ? .19f*Look:(V.Pick==2 ? -.48f:.54f)*React);
+            F.Smile=V.Pick==2 || V.Jammed ? 0.f:A.Partner*(Friend ? .23f:.15f);
+            F.Tension=V.Pick==2 || V.Jammed ? .71f:.46f-.29f*A.Partner;
+        }
+        else if (!Friend) F.Pitch-=.066f*Beat(float(V.T),1.61f,1.92f,2.06f,2.46f);
+    }
     if (V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev))
         PosadkaFace::Say(F,V.Line(),T-.055f,1.88f);
     return F;
+}
+// Указательный палец на поперечной скобе бирки. Утюг даёт ключу
+// начальный толчок и отпускает до того, как связка выйдет за радиус руки.
+inline void Push(const Take& V,float* Bones)
+{
+    if (V.Pick!=1 && V.Pick!=3) return;
+    using namespace PosadkaReunion::Gesture;
+    const float T=float(V.T),Start=V.Pick==1 ? .8f:1.86f;
+    const float Hold=V.Pick==1 ? 1.085f:1.945f;
+    const float Lift=Window(T,Start-.8f,Start-.26f,Hold+.41f,Hold+1.08f);
+    if (Lift<=0.f) return;
+    const float Touch=Window(T,Start-.42f,Start-.08f,Hold+.025f,Hold+.47f);
+    const auto Chest=Get(Bones,2);
+    const auto Base=Axes::Read(Chest);
+    const auto Local=[&](Vec Q)->Vec{return {Q.Dot(Base.X),Q.Dot(Base.Y),Q.Dot(Base.Z)};};
+    const auto Rest=Get(Bones,7).Point({.1803f,.838f,-.005f});
+    const Vec Via{.187f,1.231f,.076f};
+    const Vec Wrist=Rest*(1.f-Lift)+Via*Lift;
+    Reach(Bones,1.f,Local(Wrist+Chest.Point({})*(-1.f)),Local({0,-1.f+.72f*Lift,Lift}),Local({1,0,0}),
+          float(Ease(Lift/.13f)),-.56f+.61f*Lift);
+    if (Touch<=0.f) return;
+    const float Press=Window(T,Start-.37f,Start-.07f,Hold,Hold+.28f);
+    auto Sample=V;
+    Sample.T=std::min(Sample.T,double(Hold)+.06);
+    const auto Tag=PiecePosition(Sample,Blue);
+    const double A=.01745329252*Tag.Yaw;
+    const float X=float(Tag.P.X+2.9*std::sin(A));
+    const float Y=float(Tag.P.Y-2.9*std::cos(A));
+    const float Z=float(PiecePosition(V,Blue).P.Z+1.493);
+    PosadkaFirst::TouchPadIK(Bones,Touch,PosadkaFirst::Local(Where(true),
+        {34.f+Press*(X-34.f),16.f+Press*(Y-16.f),120.f+Press*(Z-120.f)}));
+}
+// После наклона корпуса уточняем направление каждого глаза в осях
+// подвижной головы. Вес взгляда нарастает раньше поворота шеи.
+inline void Fixation(const Take& V,bool Friend,const PosadkaRig::Model& Rig,float* Bones)
+{
+    using namespace PosadkaReunion::Gesture;
+    const auto A=Follow(V,Friend,.127f);
+    const float W=A.Object+A.Partner;
+    if (!(W>0)) return;
+    const auto K=Interest(V);
+    const Vec Object=PosadkaFirst::Local(Where(Friend),{float(K.X),float(K.Y),float(K.Z)});
+    const Vec Other=PosadkaFirst::Local(Where(Friend),{6.f,Friend ? -26.f:26.f,165.f});
+    const auto H=Get(Bones,4);
+    Vec Target=A.Object>0 ? Object:Other;
+    if (A.Object>0 && A.Partner>0)
+    {
+        const Vec Centre=H.Point((Rig.Centers[0]+Rig.Centers[1])*.5f);
+        const Vec From=Object+Centre*(-1.f),To=Other+Centre*(-1.f);
+        const float Arc=std::acos(std::clamp(From.Unit().Dot(To.Unit()),-1.f,1.f));
+        const float Distance=std::sqrt(From.Size2())*A.Object+std::sqrt(To.Size2())*A.Partner;
+        const Vec Sight=From.Unit()*std::sin(A.Object*Arc)+To.Unit()*std::sin(A.Partner*Arc);
+        Target=Centre+Sight.Unit()*Distance;
+    }
+    const auto B=Axes::Read(H);
+    for (int I=0;I<2;++I)
+    {
+        const Vec C=Rig.Centers[I],D=Target+H.Point(C)*(-1.f);
+        const float X=D.Dot(B.X),Y=D.Dot(B.Y),Z=D.Dot(B.Z);
+        const float Yaw=std::clamp(std::atan2(X,Z),-.29f,.29f);
+        const float Pitch=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.33f,.19f);
+        const float Cy=std::cos(Yaw),Sy=std::sin(Yaw),Cp=std::cos(Pitch),Sp=std::sin(Pitch);
+        const Axes Aim{{Cy,0,-Sy},{-Sy*Sp,Cp,-Cy*Sp},{Sy*Cp,Sp,Cy*Cp}};
+        Aim.BlendFrom(Axes::Read(Get(Bones,25+I)),W).Put(Bones,25+I,C,C);
+    }
 }
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
 {
@@ -156,8 +276,10 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     const auto F=Face(V,Friend);
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;
-    P.Focus=1;P.Pitch=F.Pitch;P.Turn=F.Glance;
-    const bool Give=Friend && (V.Now==Phase::Return || (V.Now==Phase::Hand && !V.Part()));
+    const bool Decision=V.Now==Phase::Hand || V.Now==Phase::Exit;
+    if (Decision) P.Shoulders=.27f*F.Glance;
+    P.Focus=1;P.Pitch=F.Pitch;P.Turn=F.Glance-P.Shoulders;
+    const bool Give=Friend && V.Now==Phase::Return;
     P.Lean+=Give ? .13f*PosadkaFace::Beat(T,.14f,.57f,1.46f,1.95f):
         .032f*PosadkaFace::Beat(T,.09f,.39f,.71f,1.12f);
     Layer.ShotEyes(F.Glance,F.Pitch);
@@ -167,7 +289,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     using namespace PosadkaReunion::Gesture;
     const bool Tap=Give || (V.Now==Phase::Roll && Friend && !V.Part());
     const bool Talk=V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev);
-    if (Tap || (Talk && V.Now!=Phase::Inspect && V.Now!=Phase::Exit))
+    if (V.Now==Phase::Hand)
+    {
+        if (Friend) Push(V,Bones);
+    }
+    else if (Tap || (Talk && V.Now!=Phase::Inspect && V.Now!=Phase::Exit))
     {
         const auto Chest=Get(Bones,2);
         const auto Ax=Axes::Read(Chest);
@@ -184,6 +310,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
             float(Ease(W/.13f)),-.56f+.74f*U);
     }
     Layer.Gaze(Rig,Bones,2.f);
+    if (Decision) Fixation(V,Friend,Rig,Bones);
     return Layer.Closed;
 }
 }

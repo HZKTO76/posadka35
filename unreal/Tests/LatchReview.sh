@@ -12,6 +12,11 @@ cp "$w/chapters/latch-runs.csv" "$w/"
 sed '/^#include/d' Source/Posadka35/PosadkaChapterSound.cpp > "$w/ChapterAudio.inl"
 "${cc[@]}" -I"$w" Tests/ChapterAudio.cpp Source/Posadka35/PosadkaMaster.cpp -o "$w/ChapterAudio"
 "$w/ChapterAudio"
+"${cc[@]}" Tests/LatchVoice.cpp -o "$w/LatchVoice"
+"$w/LatchVoice"
+if [[ -n ${P35_LATCH_VOICES:-} ]]; then
+    "$w/LatchVoice" "$P35_LATCH_VOICES" "$w/voices.s16"
+fi
 bash Tests/StarletWorld.sh "$w" --latch
 "$w/StarletWorld" --wall > "$w/wall-world.csv"
 bash Tests/DawnDirections.sh "$w" Latch

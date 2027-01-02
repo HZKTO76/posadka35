@@ -49,7 +49,16 @@ void APosadkaHud::LatchDirection(const APosadkaMode& Mode,float Top,float W,floa
             Box(X+18+Scale*float(V.T),Y+79,4,20,Paper);
         }
         else if (V.Now==Phase::Miss)
-            Label(TEXT("E    Повторить       1    Вернуться       2    Помощь без таймера"),X+20,Y+62,18,Amber,785);
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Queued=V.Retry.Pending;
+            Label(
+                Queued==Action::Repeat ? TEXT("[E    Повторить]     1    Вернуться     2    Помощь без таймера"):
+                Queued==Action::Change ? TEXT("E    Повторить     [1    Вернуться]     2    Помощь без таймера"):
+                Queued==Action::Assist ? TEXT("E    Повторить     1    Вернуться     [2    Помощь без таймера]"):
+                TEXT("E    Повторить     1    Вернуться     2    Помощь без таймера"),
+                X+20,Y+62,18,Queued==Action::None ? Amber:Mint,785);
+        }
         else if (V.Now==Phase::Warn)
             Label(V.T+1.e-6>=.8 ? TEXT("1    Отойти       E    Ввязаться в драку"):
                 TEXT("1    Отойти"),X+20,Y+62,19,Amber,785);

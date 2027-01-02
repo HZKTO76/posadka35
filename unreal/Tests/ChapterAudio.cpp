@@ -30,6 +30,7 @@
 #include "PosadkaFamiliarMix.h"
 #include "PosadkaCheckoutSound.h"
 #include "PosadkaHomeSound.h"
+#include "PosadkaHomeRun.h"
 #include "PosadkaDeliverySound.h"
 #include "PosadkaSpotSound.h"
 #include "PosadkaSoundcheckSound.h"
@@ -207,6 +208,7 @@ struct APosadkaMode
     {
         PosadkaDuet::Take Showcase;
         PosadkaMothersYard::Take Visit;
+        PosadkaHome::Scene Home;
         PosadkaWall::Take Dub;
         PosadkaLatch::Take Knock;
         PosadkaSpare::Take Change;
@@ -1151,8 +1153,12 @@ void CheckHomeAudio()
         assert(M.HomeNotice.IsValid() && Device.Playing && !Device.bIsUISound);
         assert(Device.Wave->Queued==Sound(Cue,&M.StoryMaster));
     }
+    M.Motel.Home.Pair=true;
+    M.HomeSound(Event::Keys);
+    assert(Device.Wave->Queued==Sound(Event::Keys,&M.StoryMaster,true));
+    assert(Device.Wave->Queued!=Sound(Event::Keys,&M.StoryMaster,false));
     M.StopHomeSound();M.StopHomeSound();
-    assert(!M.HomeNotice.IsValid() && !Device.Playing && Device.Starts==Before+8);
+    assert(!M.HomeNotice.IsValid() && !Device.Playing && Device.Starts==Before+9);
 }
 
 void CheckCheckoutAudio()
