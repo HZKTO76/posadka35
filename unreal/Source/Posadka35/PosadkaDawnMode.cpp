@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaDawnRoad.h"
 #include "PosadkaDawnCues.h"
 #include "GameFramework/PlayerController.h"
@@ -23,8 +24,10 @@ bool APosadkaMode::TickDawn(float Dt)
     auto& V=Motel.Trip;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
-    const bool Act=Hit(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter));
+    const int Pick=Decision.Pick;
+    const bool Act=Decision.Use;
     const bool Exit=Hit(EKeys::BackSpace) || Hit(EKeys::I);
     const bool Safe=IsValid(Car) && !Pursuit.Stars && !Car->TyreState().Overturned &&
         ChapterRole() && Variant==PosadkaLineup::Torp;
@@ -44,7 +47,7 @@ bool APosadkaMode::TickDawn(float Dt)
             return true;
         }
         const auto Before=V.Now;
-        const bool Again=Hit(EKeys::R);
+        const bool Again=Decision.Retry;
         if (Again) {StopDawnSound();V.Room();}
         else V.Advance(Dt,Pick,Act);
         Motel.T=V.T;Motel.Clock=V.Clock;
@@ -72,6 +75,9 @@ bool APosadkaMode::TickDawn(float Dt)
         else if (!V.Route) V={};
         return true;
     }
+    // При выборе поездки не передавать E+R общему сбросу автомобиля.
+    if (Safe && !Interrupt && Decision.EntryConflict &&
+        (V.Now==Phase::Offer || V.Now==Phase::Collect || CanEnterStarlet())) return true;
     if (!Safe || Interrupt || Hit(EKeys::R))
     {
         if (V.Now==Phase::Collect) V.Cut(Phase::Outbound);

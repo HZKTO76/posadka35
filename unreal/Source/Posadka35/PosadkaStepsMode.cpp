@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaStepsCues.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -12,7 +13,9 @@ bool APosadkaMode::TickSteps(float Dt)
         Press(EKeys::G) || Press(EKeys::PageDown) || Press(EKeys::M) || Press(EKeys::Tab);
     auto& Book=Chapters.Book;
     auto& V=Motel.Steps;
-    const bool Act=Press(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),Press(EKeys::Three),
+        Press(EKeys::E),Press(EKeys::R),Press(EKeys::Enter));
+    const bool Act=Decision.Use;
     if (Cancel || !IsValid(Car) || !ChapterRole() || Variant!=PosadkaLineup::Torp || Pursuit.Stars ||
         Car->TyreState().Overturned || Book.Page!=29 || (Motel.Active() && Motel.Number!=29))
     {
@@ -22,6 +25,7 @@ bool APosadkaMode::TickSteps(float Dt)
     }
     if (!V.Active())
     {
+        if (Decision.EntryConflict) return !Motel.Active() && CanEnterStarlet();
         if (!Act || !CanEnterStarlet() || Motel.Active()) return false;
         Motel.Number=29;
         Motel.Now=PosadkaStarlet::Step::Bed;
@@ -30,9 +34,8 @@ bool APosadkaMode::TickSteps(float Dt)
         else StepsSound(S::Foley::Event::Start);
         return true;
     }
-    const S::Input K{Press(EKeys::A),Press(EKeys::D),Act,
-        Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0};
-    const bool Again=Press(EKeys::R);
+    const S::Input K{Press(EKeys::A),Press(EKeys::D),Act,Decision.Pick};
+    const bool Again=Decision.Retry;
     const bool Send=V.Saved() && Act && !K.Pick && !Again;
     const auto Before=V.Now;
     if (Again)
