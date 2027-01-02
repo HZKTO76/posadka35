@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -18,7 +19,9 @@ bool APosadkaMode::TickFreight(float Dt)
     using State=PosadkaVerse::Recording::State;
     auto& Book=Chapters.Book;
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool Back=Press(EKeys::BackSpace),TapKey=Press(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
+    const bool Back=Press(EKeys::BackSpace),TapKey=Decision.Use;
     const bool Reset=Press(EKeys::R),SwapKey=Press(EKeys::Tab);
     const bool Unavailable=!IsValid(Car) || Walker || Variant!=PosadkaLineup::Torp || Driver->GetPawn()!=Car ||
         Pursuit.Stars || Car->TyreState().Overturned || !ChapterRole();
@@ -63,6 +66,11 @@ bool APosadkaMode::TickFreight(float Dt)
             SaveChapters();
             return true;
         }
+        if (!Unavailable && Press(EKeys::M) && !Reset)
+        {
+            TickChapterMap(Dt);
+            return false;
+        }
         if (Unavailable || Leave || Reset)
         {
             Freight.Crate.Sampling=false;
@@ -78,7 +86,7 @@ bool APosadkaMode::TickFreight(float Dt)
         if (Read && !Leave && !Walker && CanPassKey() && Variant==PosadkaLineup::Torp) Chapters.Open=true;
         return false;
     }
-    const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:0;
+    const int Pick=(Decision.Pick<=2 ? Decision.Pick:0);
     if (Book.Page==3)
     {
         if (!Freight.Offer) Freight.Offer=TapKey;
@@ -102,7 +110,6 @@ bool APosadkaMode::TickFreight(float Dt)
         {
             Freight={}; Verse={};
             SaveChapters();
-            Chapters.Open=true;
         }
         return false;
     }

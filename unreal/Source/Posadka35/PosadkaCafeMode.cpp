@@ -1,6 +1,7 @@
 // Ветка у кофейни доступна через E из поездки. I остаётся быстрым
 // способом читать сценарий, в том числе без актёров и карты.
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -44,6 +45,8 @@ void APosadkaMode::AdvanceCafe(float Dt,bool bRespond)
 bool APosadkaMode::TickCafe(float Dt)
 {
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
     auto& Book=Chapters.Book;
     if (Cafe.Open)
     {
@@ -59,7 +62,7 @@ bool APosadkaMode::TickCafe(float Dt)
             Cafe.Hit=false;
             CafeSound();
         }
-        AdvanceCafe(Dt,Press(EKeys::E));
+        AdvanceCafe(Dt,Decision.Use);
         return true;
     }
     if (Remix.Open() || Chapters.Open || (Book.Page!=0 && Book.Page!=9)) return false;
@@ -89,7 +92,7 @@ bool APosadkaMode::TickCafe(float Dt)
         const double Metres=ChapterDistance();
         const bool AtLot=CafeRoad.Next==PosadkaCafe::Stop::Lot;
         const bool Cranking=Ready && !Tab && !Cancel && Friend && AtLot && Metres>=0. && Metres<=35.;
-        const auto Turn=Starter.Tick(Dt,Cranking,Press(EKeys::E),Driver->IsInputKeyDown(EKeys::E),Book.LotPaid());
+        const auto Turn=Starter.Tick(Dt,Cranking,Decision.Use,Driver->IsInputKeyDown(EKeys::E),Book.LotPaid());
         if (Turn!=PosadkaCafe::Ignition::Event::None) StarterSound(Turn);
         if (Cancel)
         {
@@ -97,10 +100,9 @@ bool APosadkaMode::TickCafe(float Dt)
             SaveChapters();
             return true;
         }
-        const bool Confirm=AtLot ? Turn==PosadkaCafe::Ignition::Event::Started:Press(EKeys::E);
+        const bool Confirm=AtLot ? Turn==PosadkaCafe::Ignition::Event::Started:Decision.Use;
         if (Ready && !Tab && Confirm && CafeRoad.Arrive(Book,Friend,Metres))
         {
-            if (!CafeRoad.Active()) Chapters.Open=true;
             SaveChapters();
             return true;
         }
@@ -117,14 +119,14 @@ bool APosadkaMode::TickCafe(float Dt)
         bCafeMenu=false;
         return false;
     }
-    if (!bCafeMenu && !Press(EKeys::E)) return false;
+    if (!bCafeMenu && !Decision.Use) return false;
     if (Book.Page==0 && !bCafeMenu)
     {
         bCafeMenu=true;
         return true;
     }
     const int Pick=Book.Page==9 ? Book.Choice[0]:
-        Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+        Decision.Pick;
     if (!Pick) return true;
     bCafeMenu=false;
     Cafe={true,Book.Page==9,Book.LotPaid(),false,Pick,0.,Book.Choice[2]!=2};

@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -8,6 +9,8 @@ bool APosadkaMode::TickDebt(float Dt)
     auto& Book=Chapters.Book;
     if (!Debt.Active() && (Chapters.Open || (Book.Page!=1 && Book.Page!=2))) return false;
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
     const bool Exit=Press(EKeys::Tab) || Press(EKeys::F) || Press(EKeys::G) || Press(EKeys::M) ||
         Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::I);
     const double Metres=ChapterDistance();
@@ -17,7 +20,7 @@ bool APosadkaMode::TickDebt(float Dt)
         if (Debt.Active()) CloseDebt();
         return false;
     }
-    const bool Back=Press(EKeys::BackSpace),bPressed=Press(EKeys::E);
+    const bool Back=Press(EKeys::BackSpace),bPressed=Decision.Use;
     if (!Debt.Active())
     {
         if (!bPressed || Back || Press(EKeys::R)) return false;
@@ -34,7 +37,7 @@ bool APosadkaMode::TickDebt(float Dt)
         }
         return true;
     }
-    const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+    const int Pick=Decision.Pick;
     if (Debt.Now==Phase::Offer ? Pick==3:Press(EKeys::R))
     {
         Debt.Replay();
@@ -56,8 +59,6 @@ bool APosadkaMode::TickDebt(float Dt)
         CloseDebt();
         SaveChapters();
         if (Cuts) PlayIdent(Cuts);
-        // Оставить дорогу открытой до вокзала. Дальше пока идёт читка.
-        if (Book.Page==3) Chapters.Open=true;
     }
     return true;
 }
