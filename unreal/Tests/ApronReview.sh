@@ -39,7 +39,21 @@ done
 for file in apron-lines.csv lines73.json; do cmp "$w/$file" "Docs/Handoff/Apron/$file"; done
 "${cc[@]}" Tests/ApronSet.cpp -o "$w/ApronSet"
 "$w/ApronSet" "$data" "$utug" > "$w/apron-rig.csv" 2> "$w/apron-set.csv" || { cat "$w/apron-set.csv" >&2; exit 1; }
+"${cc[@]}" Tests/ApronActing.cpp -o "$w/ApronActing"
+"$w/ApronActing" "$data" "$utug" > "$w/apron-acting.csv"
 bash Tests/ChapterUnity.sh
+if [[ ${REACTION:-0} == 1 ]]; then
+    film="$w/reaction"
+    mkdir -p "$film"
+    "${cc[@]}" Tests/ApronExport.cpp -o "$film/ApronExport"
+    "$film/ApronExport" "$data" "$utug" "$film" 1 -1 > "$film/cue1.csv"
+    "${cc[@]}" Tests/ApronClip.cpp "$src/PosadkaMaster.cpp" -o "$w/ApronClip"
+    "$w/ApronClip" "$track" --reaction > "$film/reaction.s16"
+    read -ra times <<< "$(python3 -B Tests/ApronReaction.py --times)"
+    [[ ${#times[@]} == 144 ]]
+    "${BPY:-python3}" Tests/StarletView.py "$data" "$film" "$utug" --width 480 --threads 4 --samples 18 --no-denoise --apron 1 --times "${times[@]}"
+    python3 -B Tests/ApronReaction.py "$film" "$w/playback"
+fi
 if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then
     d="$w/scene"
     mkdir -p "$d"

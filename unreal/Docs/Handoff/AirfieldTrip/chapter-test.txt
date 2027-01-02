@@ -1,0 +1,29 @@
+Tests/Chapters.sh · C++ mocks, no UE or Windows client
+30 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+60 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+120 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+30 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+30 Hz: 7 + 3 outcomes, all chapters OK
+60 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+60 Hz: 7 + 3 outcomes, all chapters OK
+120 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+120 Hz: 7 + 3 outcomes, all chapters OK
+OfferEndings: 1524 restores, 56 changed pairs, mask 3ff
+Chapter journal: probe isolation, contention, stale writer, rename/write failures, linked paths and retry OK
+Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, apron signal and call (1153 frames), 60 failures, no profile writes
+First shift: 9 continuous runs from prologue into #77, 1656 journal reloads, same choices at 30/60/120 Hz
+Airfield reader: 1680 chords, 6 expired timers, no accidental choice or swap
+Apron trial: 27 exports and restarts, absent / existing / malformed journals untouched
+Airlift: 72 runs, 648 restores, 44 malformed journals, 24 save failures
+Midnight: 72 runs, 480 restores, 48 malformed journals, 24 save failures, 18 fees
+Relay: 108 runs, 504 restores, 66 malformed journals, 36 save failures
+Cargo: 192 runs, 108 hits, 1536 restores, 96 malformed journals, 64 save failures
+Backwater: 144 runs (48 uninterrupted), 576 restores, 288 malformed slots, 32 save failures, 72 rings, 72 tows
+Pier: 216 runs (108 uninterrupted), 486 restores, 252 malformed slots, 36 save failures, 108 rings, 72 tows
+Lot: 384 runs (192 uninterrupted), 192 hits, 96 tapes to Roma, 768 restores, 128 malformed slots, 64 save failures, 8 legacy routes
+Silence: 576 runs (252 uninterrupted), 1368 restores, 472 malformed slots, 108 save failures, 60 family mixes, 84 private, 72 marks, 48 father routes
+Apron: 192 runs, 1344 restores, 304 malformed journals, 64 save failures, 48 calls, 48 tracks, 72 memories
+DuoSave mock: v1 Parts to receipt-only v2 Shop, swap and damaged receipt backup OK
+DuoSave mock: v1 to v2, 4 endings, replay, hero swaps and v2 backup recovery OK
+DuoSave mock: both leads in both slots, v1 progress, backup, conflicts, disabled saves, missing rig and IO failures OK
+FirstTake HUD: 5 resolutions, 2 leads, 2 REC outcomes, 4 handovers, 59940 frames OK

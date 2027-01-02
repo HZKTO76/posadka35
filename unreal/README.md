@@ -146,6 +146,8 @@
 
 [Голоса Царёва, Утюга и команды](Docs/Handoff/VoiceCheck.md) · [На спор с тремя дублями, 484 КБ](Docs/Handoff/VoiceCheck/OnTheBet.mp4) · [Продолжение записи для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
+[От автобазы до разговора с отцом, №69–76](Docs/Handoff/AirfieldTrip.md) · [№73, рация на перроне, 9,6 с](Docs/Handoff/AirfieldTrip/reaction.mp4) · Blender, музыка и шумы из игры, без голосов. [Пробная поездка](Play-Apron.cmd) для будущей сборки. Win64 ещё не проверен.
+
 [От кинозала до ответа Утюга, №64–68](Docs/Handoff/CinemaTrip.md) · [Кинозал, 4,8 с](Docs/Handoff/CinemaTrip/cinema.mp4) · [Два сигнала, 4 с](Docs/Handoff/CinemaTrip/monitor.mp4) · Blender, без озвучки · [Пробная поездка с №64](Play-Cinema.cmd)
 
 [Отель, съёмка клипа и концерт №60–63](Docs/Handoff/HotelTrip.md) · [Два стука, 7,2 с в Blender с игровым звуком](Docs/Handoff/HotelTrip/support.mp4) · [Путь от кофейни до №64](Docs/Handoff/HotelTrip/hotel-trip.csv)
