@@ -75,11 +75,16 @@ class Feet
         const auto& P=Pair[I];
         const Vec Delta{float(S.At.Y-Previous.Y)*.01f,0,float(Previous.X-S.At.X)*.01f};
         const float Angle=float(std::remainder(Previous.Yaw-S.At.Yaw,360.))*Rad;
-        const Vec Stationary=Rotate(Delta,-float(S.At.Yaw)*Rad)+Rotate(P.Fixed,Angle);
+        const Vec Drift=Rotate(Delta,-float(S.At.Yaw)*Rad);
+        const Vec Stationary=Drift+Rotate(P.Fixed,Angle);
         const Vec Shift{Stationary.X-A.X,0,Stationary.Z-A.Z};
         const float Length=std::sqrt(Shift.Size2());
-        const float Weight=Smooth((1.f-S.Amplitude)/.08f)*Smooth((.9f-S.Run)/.4f);
         const float Grip=Smooth((.021f-P.Gap)/.014f)*(1.f-S.Air);
+        // При реверсе капсула уже движется назад, хотя шаг ещё длинный.
+        // Drift направлен к прошлой опоре. При 2 м/с заднего хода включаем
+        // до 70 % торможения, переход на короткий шаг довершает перенос веса.
+        const float Reverse=.70f*Grip*Smooth(Drift.Z/(2.f*S.Dt));
+        const float Weight=std::max(Smooth((1.f-S.Amplitude)/.08f),Reverse)*Smooth((.9f-S.Run)/.4f);
         // Скорости в м/с. Мягкое ограничение x/(1+x^8)^(1/8) сохраняет
         // малые перемещения. Максимальная поправка до разведения ног 16 см.
         const float Cap=(5.8f-3.35f*Grip*Weight+1.3f*(1.f-Weight)+2.f*S.Run)*S.Dt;

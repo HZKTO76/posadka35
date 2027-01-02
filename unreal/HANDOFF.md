@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[Опора в начале разворота](Docs/Handoff/Reversal.md) · [График, 31 КиБ](Docs/Handoff/Reversal/Turn.png). 960 траекторий на стенде C++ вне UE. Повторены 117 проверок катсцен.
+
 [Отмена жеста и первый кадр](Docs/Handoff/ShotRelease.md) · [Царёв, 94 КиБ](Docs/Handoff/ShotRelease/Release.mp4) · [Утюг, 79 КиБ](Docs/Handoff/ShotRelease/Rhythm.mp4). Blender 4.3 Cycles вне UE, 117 сравнений C++ при 30, 60 и 120 Гц.
 
 [Опора при повороте обоих героев](Docs/Handoff/PivotContact.md) · [График по подошве Утюга, 21 КиБ](Docs/Handoff/PivotContact/Utug.png). Стенд C++ вне UE. Ветка codex/ue56-pivot-contact после #316. Контрольная точка 6409f4f, опора и тесты ee276d8. В 156 группах пик скольжения снизился в 42 и не вырос в остальных. Продолжить перенос ноги и резкие развороты при выходе из катсцен. В Win64 проверить бордюр, остановку, синхронность шага напарника и смену ведущего.

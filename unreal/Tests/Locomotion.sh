@@ -25,6 +25,8 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths RunT
     esac
     if [[ $test == PivotPaths ]]; then
         "$out/$test" "$data" "$utug" --extra > "$out/PivotExtra.csv"
+        "$out/$test" "$data" "$utug" --reverse > "$out/Reversal.csv"
+        python3 -B Tests/Reversal.py "$out"
     fi
     if [[ $test == RunTurns ]]; then
         "$out/$test" "$data" "$utug" --air > "$out/Air.csv"
