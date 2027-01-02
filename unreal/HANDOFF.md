@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[От ЦРБ до показа у ДК, №34–36](Docs/Handoff/SpotTrip.md) · [До](Docs/Handoff/SpotTrip/Before.jpg) · [После](Docs/Handoff/SpotTrip/After.jpg) · [Стук ключей](Docs/Handoff/SpotTrip/Keys.ogg) · [570 загрузок](Docs/Handoff/SpotTrip/stops.csv). Девять маршрутов от пролога до входа в №37. Проверены выборы, передача руля, крепление груза в погоне и диалог у ДК на стендах C++. Кадры из Blender. Дальше проверить клиент Win64 и провести друзей через №37–39.
+
 [От ярмарки до ЦРБ, №31–33](Docs/Handoff/HomeRoute.md) · [До](Docs/Handoff/HomeRoute/Before.jpg) · [После](Docs/Handoff/HomeRoute/After.jpg) · [507 загрузок](Docs/Handoff/HomeRoute/stops.csv). Крупный план Утюга в Blender, 9 проходов с пролога до входа в №34 на стенде C++. Далее проверить возвращение к Роме и подработку. Сборка Win64 остаётся открытой.
 
 [Ночь над прачечной, №23–30](Docs/Handoff/MotelNight.md) · [Клейма и камеры](Docs/Handoff/MotelNight.md#сравнение) · [Анимация](Docs/Handoff/MotelNight/Motion.svg) · [Пятый шаг](Docs/Handoff/MotelNight/Footfall.svg) · [Журнал](Docs/Handoff/MotelNight/dawn-journey.csv). Девять маршрутов от пролога до начала №31 и 435 загрузок журнала на стенде C++. Дальше проверить спасение кассира и возвращение через №33. Сборка Win64 и изображение в UE пока не подтверждены.
