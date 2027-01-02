@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[У киоска и на Базарной, №37–39](Docs/Handoff/WarmTrip.md) · [До](Docs/Handoff/WarmTrip/BillBefore.jpg) · [После](Docs/Handoff/WarmTrip/BillAfter.jpg) · [Вывески](Docs/Handoff/WarmTrip/Signs.ogg) · [648 загрузок](Docs/Handoff/WarmTrip/stops.csv). Девять путей до входа в №40 на C++. Проверены движения троих актёров, ответ Каспера и передача руля. Кадры из Blender. Далее пройти №40–42, проверить движение, звук и запуск клиента в Win64.
+
 [От ЦРБ до показа у ДК, №34–36](Docs/Handoff/SpotTrip.md) · [До](Docs/Handoff/SpotTrip/Before.jpg) · [После](Docs/Handoff/SpotTrip/After.jpg) · [Стук ключей](Docs/Handoff/SpotTrip/Keys.ogg) · [570 загрузок](Docs/Handoff/SpotTrip/stops.csv). Девять маршрутов от пролога до входа в №37. Проверены выборы, передача руля, крепление груза в погоне и диалог у ДК на стендах C++. Кадры из Blender. Дальше проверить клиент Win64 и провести друзей через №37–39.
 
 [От ярмарки до ЦРБ, №31–33](Docs/Handoff/HomeRoute.md) · [До](Docs/Handoff/HomeRoute/Before.jpg) · [После](Docs/Handoff/HomeRoute/After.jpg) · [507 загрузок](Docs/Handoff/HomeRoute/stops.csv). Крупный план Утюга в Blender, 9 проходов с пролога до входа в №34 на стенде C++. Далее проверить возвращение к Роме и подработку. Сборка Win64 остаётся открытой.
