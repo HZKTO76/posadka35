@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaDelightsCues.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -12,7 +13,9 @@ bool APosadkaMode::TickDelights(float Dt)
         Press(EKeys::G) || Press(EKeys::PageDown) || Press(EKeys::M) || Press(EKeys::Tab);
     auto& Book=Chapters.Book;
     auto& V=Motel.Show;
-    const bool Act=Press(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),Press(EKeys::Three),
+        Press(EKeys::E),Press(EKeys::R),Press(EKeys::Enter));
+    const bool Act=Decision.Use;
     if (Cancel || !IsValid(Car) || !ChapterRole() || Variant!=PosadkaLineup::Torp || Pursuit.Stars ||
         Car->TyreState().Overturned || Book.Page!=30 || (Motel.Active() && Motel.Number!=30))
     {
@@ -22,6 +25,7 @@ bool APosadkaMode::TickDelights(float Dt)
     }
     if (!V.Active())
     {
+        if (Decision.EntryConflict) return !Motel.Active() && CanEnterStarlet();
         if (!Act || !CanEnterStarlet() || Motel.Active()) return false;
         Motel.Number=30;
         Motel.Now=PosadkaStarlet::Step::Desk;
@@ -30,9 +34,8 @@ bool APosadkaMode::TickDelights(float Dt)
         else DelightsSound(S::Foley::Event::Doors);
         return true;
     }
-    const S::Input K{Act,
-        Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0};
-    const bool Again=Press(EKeys::R);
+    const S::Input K{Act,Decision.Pick};
+    const bool Again=Decision.Retry;
     const bool Send=V.Review() && Act && !K.Pick && !Again;
     const auto Before=V.Now;
     if (Again)
@@ -45,10 +48,10 @@ bool APosadkaMode::TickDelights(float Dt)
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Send)
     {
-        const int Decision=V.Choice;
+        const int Choice=V.Choice;
         const bool Ticket=V.Ticket();
         StopStarlet();
-        if (Book.Record(Decision,true))
+        if (Book.Record(Choice,true))
         {
             Book.DelightsPass=Ticket;
             SaveChapters();

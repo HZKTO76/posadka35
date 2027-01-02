@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -18,16 +19,21 @@ bool APosadkaMode::TickBulletin(float Dt)
         StopBulletin();
         return true;
     }
-    const bool Act=Hit(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),
+        N.Now==Phase::Align ? PosadkaChapters::CounterKeys{Hit(EKeys::A),Hit(EKeys::D),Hit(EKeys::H)}:
+            PosadkaChapters::CounterKeys{});
+    const bool Act=Decision.Use;
     if (!N.Active())
     {
+        if (Decision.EntryConflict) return CanEnterBulletin();
         if (!Act || !CanEnterBulletin()) return false;
         N.Begin(Book);
         if (!StartBulletin()) StopBulletin();
         else BulletinSound(Event::Air);
         return true;
     }
-    if (Hit(EKeys::R))
+    if (Decision.Retry)
     {
         StopBulletinSound();
         N.Begin(Book);
@@ -36,9 +42,9 @@ bool APosadkaMode::TickBulletin(float Dt)
         return true;
     }
     const bool Commit=Act && N.Ready();
-    const int Shift=int(Hit(EKeys::D))-int(Hit(EKeys::A));
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
-    const bool Listen=Hit(EKeys::H);
+    const int Shift=Decision.Shift;
+    const int Pick=Decision.Pick;
+    const bool Listen=Decision.Listen;
     const Phase From=N.Now;
     N.Advance(Dt,{Pick,Shift,Act,Listen});
     if (!UpdateBulletin()) {StopBulletin();return true;}

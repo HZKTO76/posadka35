@@ -737,7 +737,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=22 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=30 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;

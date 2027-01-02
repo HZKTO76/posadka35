@@ -23,7 +23,9 @@ Reading Reload(const Reading& R)
 
 Reading Play(const Reading& R,int Pick,int Hz)
 {
-    Rehearsal Game{R,true};
+    Rehearsal Game{};
+    Game.Book=R;
+    Game.Open=true;
     const auto Step=[&](int Number,bool Enter,bool Act,bool Near=true)
     {
         return Game.Step(1./Hz,true,false,false,Enter,Act,Number,Near,true);

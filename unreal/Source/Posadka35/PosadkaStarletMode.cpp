@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -9,7 +10,11 @@ bool APosadkaMode::TickStarlet(float Dt)
     using S::Step;
     using S::Foley::Event;
     const auto Press=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Act=Press(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),Press(EKeys::Three),
+        Press(EKeys::E),Press(EKeys::R),Press(EKeys::Enter),
+        Motel.Now==Step::Compare ? PosadkaChapters::CounterKeys{Press(EKeys::A),Press(EKeys::D)}:
+            PosadkaChapters::CounterKeys{});
+    const bool Act=Decision.Use;
     auto& Book=Chapters.Book;
     const bool Cancel=Press(EKeys::BackSpace) || Press(EKeys::I) || Press(EKeys::F) || Press(EKeys::F6) ||
         Press(EKeys::G) || Press(EKeys::PageDown) || Press(EKeys::M) || Press(EKeys::Tab);
@@ -22,12 +27,13 @@ bool APosadkaMode::TickStarlet(float Dt)
     }
     if (!Motel.Active())
     {
+        if (Decision.EntryConflict) return CanEnterStarlet();
         if (!Act || !CanEnterStarlet()) return false;
         Motel.Begin(Book);
         if (!StartStarlet()) StopStarlet();
         return true;
     }
-    if (Press(EKeys::R))
+    if (Decision.Retry)
     {
         StopStarletSound();
         Motel.Begin(Book);
@@ -36,8 +42,8 @@ bool APosadkaMode::TickStarlet(float Dt)
     }
     const auto Was=Motel.Now;
     const bool Commit=Motel.Ready() && Act;
-    const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
-    Motel.Advance(Dt,{Pick,Act,Driver->IsInputKeyDown(EKeys::E)});
+    const int Pick=Decision.Pick;
+    Motel.Advance(Dt,{Pick,Act,Driver->IsInputKeyDown(EKeys::E),Decision.Shift});
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Commit)
     {

@@ -90,6 +90,15 @@ void StarletPanels(int W,int H)
         N.Cut(Step::Decide);
         assert(Paint().find("Разбудить") && Paint().find("Спрятать"));
         assert(bool(Paint().find("голосовое"))==(Result==3));
+        assert(Paint().find("Сверить клейма"));
+        N.Cut(Step::Compare);N.Item=1;
+        assert(Paint().find("Клеймо") && Paint().find("Вернуться к решению"));
+        N.Item=2;N.Compared=1;
+        assert(Paint().find("Маркировка") && Paint().find("Проверь диск"));
+        N.Compared=3;
+        assert(Paint().find("На обеих пятёрках"));
+        N.Cut(Step::Decide);
+        assert(Paint().find("Сравнить ещё"));
         N.Choice=Result;N.First=Reply%2+1;
         Lines(Step::Word,4.4);
         N.Cut(Step::Review);

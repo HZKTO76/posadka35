@@ -1,12 +1,25 @@
 // No reader shortcuts. The fixture supplies positions, actors and pressed keys.
 // Story roles, routes, choices, timings and the journal come from TickChapters.
-void CheckFirstShift(const fs::path& Root,bool Concert=false,bool Hospital=false,bool MotelTrip=false)
+void CheckFirstShift(const fs::path& Root,int StopPage)
 {
     using Stop=PosadkaCafe::Stop;
     const auto Old=FPaths::Root;
     int Runs=0,Reloads=0,Conflicts=0;
     fs::create_directories(Root);
-    std::ofstream Stops(Root/(MotelTrip ? "clinic-journey.csv":Hospital ? "bus-route.csv":Concert ? "two-mics.csv":"first-shift.csv"));
+    const bool Concert=StopPage>=15;
+    const char* Report=nullptr;
+    const char* Profile=nullptr;
+    switch (StopPage)
+    {
+    case 10: Report="first-shift.csv";Profile="first-shift-";break;
+    case 15: Report="two-mics.csv";Profile="mics-shift-";break;
+    case 19: Report="bus-route.csv";Profile="bus-shift-";break;
+    case 23: Report="clinic-journey.csv";Profile="clinic-shift-";break;
+    case 28: Report="motel-journey.csv";Profile="motel-shift-";break;
+    case 31: Report="dawn-journey.csv";Profile="dawn-shift-";break;
+    default: assert(false);return;
+    }
+    std::ofstream Stops(Root/Report);
     Stops<<"route,hz,page,point,driver,x_m,y_m,poi_distance_m,reader,decisions\n";
     Stops<<std::fixed<<std::setprecision(3);
     for (int Path:{0,1,2})
@@ -15,7 +28,7 @@ void CheckFirstShift(const fs::path& Root,bool Concert=false,bool Hospital=false
         const bool Receipt=Path==0,Kasper=Path!=1;
         for (int Hz:{30,60,120})
         {
-            FPaths::Root=(Root/((MotelTrip ? "clinic-shift-":Hospital ? "bus-shift-":Concert ? "mics-shift-":"first-shift-")+std::to_string(++Runs))).string();
+            FPaths::Root=(Root/(Profile+std::to_string(++Runs))).string();
             APosadkaMode M;
             M.BeginChapters();
             const auto& B=M.Chapters.Book;
@@ -268,8 +281,10 @@ void CheckFirstShift(const fs::path& Root,bool Concert=false,bool Hospital=false
             assert(Copy.ChapterDisk==M.ChapterDisk && Copy.Chapters.Book.Encode()==B.Encode());
             ++Reloads;
             Stops<<Path<<','<<Hz<<",15,дк,Царёв,51.560,-644.661,,0,"<<B.Encode()<<'\n';
-            if (Hospital) ToHospital(M,Hz,Path,Reloads,Stops,Step);
-            if (MotelTrip) ToMotel(M,Hz,Path,Reloads,Stops,Step);
+            if (StopPage>=19) ToHospital(M,Hz,Path,Reloads,Stops,Step);
+            if (StopPage>=23) ToMotel(M,Hz,Path,Reloads,Stops,Step);
+            if (StopPage>=28) ThroughMotel(M,Hz,Path,Reloads,Stops,Step);
+            if (StopPage>=31) ThroughDawn(M,Hz,Path,Reloads,Stops,Step);
             if (Hz==30) After=M.ChapterDisk;
             else assert(M.ChapterDisk==After);
         }
@@ -278,7 +293,7 @@ void CheckFirstShift(const fs::path& Root,bool Concert=false,bool Hospital=false
     Stops.close();
     assert(Stops);
     std::printf("Early choices: %d conflicting inputs ignored across %d decisions per run\n",Conflicts,Concert ? 12:8);
-    std::printf("First shift: %d continuous runs from prologue into #%d, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,MotelTrip ? 23:Hospital ? 19:Concert ? 15:10,Reloads);
+    std::printf("First shift: %d continuous runs from prologue into #%d, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,StopPage,Reloads);
 }
 
 // Real-time route progress under the map must never consume dialog keys.

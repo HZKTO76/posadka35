@@ -62,7 +62,7 @@
 
 namespace PosadkaStarlet
 {
-enum class Step { Closed, Desk, Wrap, Wire, Key, Bed, Guard, Bag, Unzip, Search, Study, Decide, Word, Review };
+enum class Step { Closed, Desk, Wrap, Wire, Key, Bed, Guard, Bag, Unzip, Search, Study, Decide, Word, Review, Compare };
 inline bool Page(int N){return N==23 || N==24;}
 inline double Ease(double V)
 {
@@ -73,6 +73,7 @@ struct Command
 {
     int Pick=0;
     bool Act=false,Held=false;
+    int Shift=0;
 };
 struct Night
 {
@@ -136,6 +137,8 @@ struct Night
     PosadkaDelights::Take Show;
     Step Now=Step::Closed;
     int Number=0,Choice=0,Item=0,Seen=0,First=0,Reply=0;
+    int Compared=0;
+    bool SameMark() const {return Compared==3;}
     bool Hurt=false,Duet=false,Loud=false,Voice=false,Helped=false,Carry=false;
     double T=0.,Held=0.,Clock=0.,Spare=0.;
     bool Active() const {return Now!=Step::Closed;}
@@ -182,6 +185,21 @@ struct Night
             Seen|=Item;
             Cut(Seen==3 ? Step::Decide:Step::Search);
         }
+        else if (Now==Step::Decide && Seen==3 && C.Act)
+        {
+            Item=First;
+            Cut(Step::Compare);
+        }
+        else if (Now==Step::Compare)
+        {
+            const int Next=C.Shift<0 ? 1:2;
+            if (C.Act) Cut(Step::Decide);
+            else if (C.Shift && Item!=Next)
+            {
+                Item=Next;
+                Cut(Step::Compare);
+            }
+        }
         else if (Now==Step::Decide && C.Pick>=1 && C.Pick<=(Voice ? 3:2))
         {
             Choice=C.Pick;
@@ -226,6 +244,10 @@ struct Night
             case Step::Unzip:
                 if (T>=1.15-1.e-7) Cut(Step::Search);
                 break;
+            case Step::Compare:
+                // Мгновенный пролист не считается осмотром. Вернуться можно всегда.
+                if (T>=.4-1.e-7) Compared|=Item;
+                break;
             case Step::Word:
                 if (T>=4.4-1.e-7) Cut(Step::Review);
                 break;
@@ -246,9 +268,11 @@ inline const char* Line(const Night& N)
         {
             if (N.Choice==3) return "Брат, не вставай. Я всё оставил рядом.";
             if (N.Choice==2) return "Доспи. Я сам узнаю, чья она.";
+            if (N.SameMark()) return "И тут скол на пятёрке.";
             return "Слышишь? Под птицей наш номер.";
         }
         if (N.Choice!=1) return "";
+        if (N.SameMark()) return "Наш штамп… Бате ни слова.";
         return N.First==2 ? "Диск не отдавай. Даже Бате.":"Тридцать пять… У меня такой на ключах.";
     default:return "";
     }

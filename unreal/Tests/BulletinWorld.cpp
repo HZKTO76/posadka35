@@ -21,9 +21,6 @@ namespace Shift=PosadkaShift;
 namespace Bill=PosadkaBill;
 #include "BulletinActors.inl"
 
-static bool ValidLens=true;
-bool IsValid(const Lens* Camera){return Camera && ValidLens;}
-
 struct APosadkaMode
 {
     World Stage;
@@ -262,7 +259,29 @@ static unsigned Run(int Hz,bool Foot,double Margin)
 
 static void Failures(int Page=25)
 {
-    for (int Fail=0;Fail<18;++Fail)
+    for (int Hz:{30,60,120})
+    {
+        APosadkaMode M;
+        if (Page==26) M.BeginShift();
+        if (Page==27) M.BeginBill();
+        assert(M.StartBulletin());
+        const auto Origin=M.BulletinEye->GetActorLocation();
+        const int Cuts=M.User.Cuts;
+        double& Time=Page==27 ? M.BillRun.T:Page==26 ? M.Duty.T:M.Broadcast.T;
+        for (int I=1;I<=Hz/2;++I)
+        {
+            Time=double(I)/Hz;
+            assert(M.UpdateBulletin() && M.User.Cuts==Cuts);
+        }
+        assert(!Near(Origin,M.BulletinEye->GetActorLocation()));
+        Time=0.;
+        assert(M.UpdateBulletin() && M.User.Cuts==Cuts+1);
+        assert(M.UpdateBulletin() && M.User.Cuts==Cuts+1);
+        assert(Near(Origin,M.BulletinEye->GetActorLocation()));
+        M.StopBulletin();
+        Restored(M,true);
+    }
+    for (int Fail=0;Fail<24;++Fail)
     {
         APosadkaMode M;
         if (Page==26) M.BeginShift();
@@ -272,7 +291,7 @@ static void Failures(int Page=25)
         if (Fail==2) M.Stage.FailAt=0;
         if (Fail==3) M.Stage.FailAt=1;
         if (Fail==4) M.User.Refuse=true;
-        if (Fail==5) ValidLens=false;
+        if (Fail==5) M.Stage.MissingLens=true;
         if (Fail<6) assert(!M.StartBulletin());
         else
         {
@@ -287,16 +306,38 @@ static void Failures(int Page=25)
             if (Fail==13) M.BulletinParts.pop_back();
             if (Fail==14) M.User.Pawn=&M.Other;
             if (Fail==15) {M.Other.Ticking=false;M.Car=&M.Other;}
-            if (Fail==16) ValidLens=false;
+            if (Fail==16) M.BulletinEye->Camera.Alive=false;
             if (Fail==17) {M.Broadcast={};M.Duty={};M.BillRun={};}
+            if (Fail==18) M.BulletinEye->MissingLens=true;
+            if (Fail==19) M.BulletinEye->Camera.Registered=false;
+            if (Fail==20) M.BulletinFriend->Registered=false;
+            if (Fail==21) M.BulletinParts[1]->Registered=false;
+            if (Fail==22) M.BulletinLights[0]->Registered=false;
+            if (Fail==23) M.BulletinRoom->Home.Registered=false;
             assert(!M.UpdateBulletin());
         }
         M.StopBulletin();
-        ValidLens=true;
         assert(M.User.View==((Fail==9 || Fail==10 || Fail==14) ? &M.Other:&M.Foot));
         if (Fail==15) assert(!M.Other.Ticking);
         Restored(M,true);
+        if (Fail==5 || Fail==16 || Fail>=18)
+        {
+            M.Stage.MissingLens=false;
+            if (Page==26) M.BeginShift();
+            else if (Page==27) M.BeginBill();
+            else
+            {
+                PosadkaChapters::Reading Book;
+                Book.Page=25;
+                M.Broadcast.Begin(Book);
+            }
+            assert(M.StartBulletin() && M.UpdateBulletin());
+            M.StopBulletin();
+            assert(M.User.View==M.User.Pawn);
+            Restored(M,true);
+        }
     }
+    std::fprintf(stderr,"#%d: 24 scene failure paths, 8 component recovery runs OK\n",Page);
 }
 #include "BillWorld.inl"
 static int ShiftCases();

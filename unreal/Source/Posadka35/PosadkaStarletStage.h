@@ -1125,6 +1125,20 @@ inline Shot Camera(const Night& N)
         }
         if (T<.78) return {{82.+3.*Ease(T/.78),-5.,113.},{100.75,-18.54,76.5},48.,10};
         return {{88.+2.*Ease((T-.78)/.65),-15.,87.},{103.36,-21.28,76.98},27.,17};
+    case Step::Compare:
+    {
+        // Два поля одной высоты. Оси цифр из PosadkaBronze, диск лежит плашмя.
+        const bool OnBird=N.Item==1;
+        const Prop Base=Position(N,OnBird ? Bird:Drive);
+        constexpr double Rad=3.141592653589793/180.;
+        const double C=std::cos(Base.Yaw*Rad),S=std::sin(Base.Yaw*Rad);
+        const double X=OnBird ? -4.69:8.31,Y=OnBird ? 0.:-1.79;
+        const Point Aim{Base.P.X+C*X-S*Y,Base.P.Y+S*X+C*Y,Base.P.Z+(OnBird ? 1.23:.491)};
+        const double Back=OnBird ? 20.:2.4,Up=OnBird ? 3.:16.;
+        const Point Eye{Aim.X-C*Back,Aim.Y-S*Back,Aim.Z+Up};
+        const double H=OnBird ? .85:.502;
+        return {Eye,Aim,2.*std::atan2(3.*H,std::hypot(Back,Up))/Rad,OnBird ? 18:19};
+    }
     case Step::Search:case Step::Decide:return {{95.,4.,225.},{108.,0.,78.},66.,11};
     case Step::Word:
         if (T<2.15 && N.Choice==3) return {{64.,18.,106.},{93.,-5.,79.},41.,12};
@@ -1133,9 +1147,29 @@ inline Shot Camera(const Night& N)
     default:return {{-104.,150.,145.},{-16.,-51.,96.},65.,15};
     }
 }
+// №23. К началу окна E подвести палец к резиновой кнопке. На нажатие
+// и отпускание остаётся ход меньше миллиметра. Точка контакта прежняя.
+inline float TorchGap(const Night& N)
+{
+    return N.Held>0. ? 0.f:.075f+1.575f*(1.f-PosadkaFace::Ramp(float(N.T),.19f,.53f));
+}
+
+// №24. При голосовом Утюг остаётся у сумки. В двух других вариантах
+// сначала переводит взгляд на кровать, затем поворачивает голову.
+inline float PartnerTurn(const Night& N)
+{
+    if (N.Now!=Step::Word || N.Choice==3) return -.165f;
+    return -.165f-.325f*PosadkaFace::Beat(float(N.T),.08f,.5f,3.84f,4.35f);
+}
+inline float AnswerTurn(const Night& N)
+{
+    if (N.Number!=24 || N.Now!=Step::Word || N.Choice!=1) return 0.f;
+    return .095f*PosadkaFace::Beat(float(N.T),2.f,2.57f,3.80f,4.38f);
+}
+inline PosadkaFace::Cue MotelFace(const Night& N,bool Friend);
+
 inline PosadkaFace::Cue Face(const Night& N,bool Friend)
 {
-    const float T=float(N.T);
     if (N.Number==57) return PosadkaEight::Face(N.Eight,Friend);
     if (N.Number==56) return PosadkaBrace::Face(N.Brace,Friend);
     if (N.Number==55) return PosadkaCourtesy::Face(N.Courtesy,Friend);
@@ -1193,11 +1227,20 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
     if (N.Number==30) return PosadkaDelights::Face(N.Show);
     if (N.Number==29) return PosadkaSteps::Face(N.Steps,Friend);
     if (N.Number==28) return PosadkaDawn::Face(N.Trip,Friend);
+    return MotelFace(N,Friend);
+}
+inline PosadkaFace::Cue MotelFace(const Night& N,bool Friend)
+{
+    const float T=float(N.T);
     const bool Talk=N.Now==Step::Bed || N.Now==Step::Guard || N.Now==Step::Word;
     const bool Speaking=Talk && Friend==SpeakingUtug(N) && *Line(N);
     const float S=Speaking ? T-((!Friend && N.Now==Step::Word) ? 2.15f:0.f):0.f;
     const float Flinch=N.Now==Step::Wrap ? PosadkaFace::Beat(T,.1f,.4f,.85f,1.48f):0.f;
-    const float Listen=Talk ? PosadkaFace::Beat(T,.06f,.36f,1.65f,2.1f):0.f;
+    const bool Word=N.Number==24 && N.Now==Step::Word;
+    // Во втором плане Царёв только просыпается к концу вопроса. Реакция
+    // должна продолжаться во время его ответа, который начинается в 2,15 с.
+    const float Listen=Word && !Friend ? (N.Choice==1 ? PosadkaFace::Beat(T,1.77f,2.24f,3.84f,4.38f):0.f):
+        Talk ? PosadkaFace::Beat(T,.06f,.36f,1.65f,2.1f):0.f;
     PosadkaFace::Cue C;
     if (Friend)
     {
@@ -1206,6 +1249,7 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
         C.Squint=.15f+.38f*Flinch;
         C.Glance=N.Lobby() ? .09f:N.Number==24 ? -.10f:-.07f+.053f*Listen;
         C.Pitch=N.Now==Step::Wire ? -.23f:-.12f;
+        if (Word && N.Choice!=3) C.Glance-=.11f*PosadkaFace::Beat(T,.01f,.085f,.29f,.49f);
     }
     else
     {
@@ -1213,6 +1257,15 @@ inline PosadkaFace::Cue Face(const Night& N,bool Friend)
         C.Brow=-.23f+.19f*Listen;
         C.Glance=-.08f-.125f*Listen+.05f*PosadkaFace::Beat(T,.39f,.47f,.8f,.89f);
         C.Pitch=.047f+.062f*Listen;
+        if (Word && N.Choice==1)
+        {
+            // Узнал номер на птице или насторожился, кому достанется диск.
+            const float Accent=PosadkaFace::Beat(T,3.04f,3.30f,3.51f,3.92f);
+            C.Brow+=(N.First==2 ? -.26f:.17f)*Accent;
+            C.Tension+=(N.First==2 ? .24f:-.10f)*Accent;
+            C.Glance+=.044f*PosadkaFace::Beat(T,2.77f,2.86f,2.97f,3.12f);
+            C.Pitch-=.038f*Accent;
+        }
         const float Wake= N.Now==Step::Bed ? Listen :
             N.Now==Step::Word && N.Choice==1 ? PosadkaFace::Beat(T,1.51f,2.23f,3.8f,4.39f):0.f;
         C.Squint=1.f-.76f*Wake;
@@ -1286,7 +1339,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
     using PosadkaFace::Beat;
     const auto C=Face(N,Friend);
     const float Clock=float(std::fmod(N.Clock,2512.)),T=float(N.T);
-    if (!Friend) return PosadkaWard::Pose(7.f,!N.Hurt,Gait,Rig,Bones,&C,Clock,N.Now==Step::Bed ? .72f:.97f);
+    if (!Friend) return PosadkaWard::Pose(7.f,!N.Hurt,Gait,Rig,Bones,&C,Clock,N.Now==Step::Bed ? .72f:.97f,AnswerTurn(N));
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,true,false);
     const float Wrap=N.Now==Step::Wrap ? Beat(T,0,.32f,1.18f,1.56f):0.f;
     const float Hand=N.Now==Step::Key ? Beat(T,0,.27f,.78f,1.08f):0.f;
@@ -1297,7 +1350,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
     auto& P=Layer.Posture;
     P.Focus=1;
     P.Pitch=(N.Lobby() ? -.17f:-.31f)-.13f*Nod-.18f*Hold-.15f*Hand-.21f*Wrap;
-    P.Turn=N.Number==24 ? (N.Now==Step::Word && N.Choice!=3 ? -.49f:-.165f):-.12f+.05f*Nod;
+    P.Turn=N.Number==24 ? PartnerTurn(N):-.12f+.05f*Nod;
     P.Shoulders=.068f*Hold-.037f*Wrap;
     Layer.EyePitch=C.Pitch;Layer.EyeYaw=C.Glance;
     Layer.Gaze(Rig,Bones,2.f);
@@ -1322,7 +1375,7 @@ inline float Pose(const Night& N,bool Friend,const PosadkaGait::Library& Gait,co
     {
         // Кнопка под указательным пальцем на тыльной стороне корпуса.
         const auto K=Position(N,Torch).P;
-        const float Above=N.Held>0. ? 0.f:1.65f;
+        const float Above=TorchGap(N);
         PosadkaFirst::TouchPadIK(Bones,1.f,PosadkaFirst::Local(Counter,
             {float(K.X-3.29-Above*.6-16.*(1.-Hold)),float(K.Y+10.*(1.-Hold)),float(K.Z+6.19+Above+14.*(1.-Hold))}));
     }
