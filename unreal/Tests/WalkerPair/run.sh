@@ -8,14 +8,15 @@ mkdir -p "$out"
 {
     echo '#include "Mimic.h"'
     # Expose fields only for the fixture. Avoid instantiating UE components.
-    sed -E '/^#|^    APosadkaWalker\(\);|^    virtual void (BeginPlay|Tick|CalcCamera)\(/d
+    sed -E '/^#|^    APosadkaWalker\(\);|^    virtual void (BeginPlay|Tick)\(/d
         /^    bool CanHandOver/i\    template<class T> T* FindComponentByClass() const {return Hero;}
         s/^(private|protected):/public:/' "$src/PosadkaWalker.h"
     echo 'namespace PosadkaWalk {'
     sed -n '/^constexpr float Radius /p; /^constexpr float HalfHeight /p;
-        /^static bool WithinReach(/,/^}/p' "$src/PosadkaWalker.cpp"
+        /^static float CameraFraction(/,/^}/p; /^static bool WithinReach(/,/^}/p' "$src/PosadkaWalker.cpp"
     echo '}'
     sed -En '/^bool APosadkaWalker::(HasHero|HoldsCar|ToggleView|Supported|CanHandOver|HandOver|ReadyToBoard|CanReturn|Return)\(/,/^}/p
+        /^void APosadkaWalker::CalcCamera\(/,/^}/p
         /^void APosadkaWalker::EndPlay\(/,/^}/p' "$src/PosadkaWalker.cpp"
     sed -En '/^bool APosadkaMode::(CanBoard|TryReturn)\(/,/^}/p' "$src/PosadkaMode.cpp"
     sed '/^#include/d' "$src/PosadkaDuo.cpp"

@@ -56,6 +56,7 @@ private:
     int MomentBeat=-1;
     float MomentTime=0.f;
     bool bMomentVisible=false;
+    bool bMomentMirrored=false;
     TWeakObjectPtr<APosadkaWalker> ReplyActor;
     bool bLatchBlocked=false;
     bool bRiverBlocked=false;

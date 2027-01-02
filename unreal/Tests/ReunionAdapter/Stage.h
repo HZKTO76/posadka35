@@ -56,7 +56,7 @@ struct World
     bool Hidden=false;
     bool LineTraceTestByChannel(FVector A,FVector B,int Channel,const FCollisionQueryParams&) const;
     bool SweepTestByChannel(FVector,FVector End,int,int Channel,float Radius,const FCollisionQueryParams&) const
-    {assert(Channel==ECC_Camera && Radius==14);return Obstacle==2 || (Obstacle==1 && End.Y>0);}
+    {assert(Channel==ECC_Camera && Radius==14);return Obstacle==2 || Obstacle*End.Y>0;}
 };
 struct Actor
 {
@@ -130,6 +130,7 @@ struct APosadkaWalker:Actor
     } ReplyActor;
     bool HasHero() const{return true;}
     bool bWaiting=false,bThirdPerson=false,bMomentVisible=false;
+    bool bMomentMirrored=false;
     int MomentBeat=-1;
     float MomentTime=0;
     bool MomentCamera(FMinimalViewInfo&);

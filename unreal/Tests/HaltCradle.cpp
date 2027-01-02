@@ -3,6 +3,9 @@
 // /tmp/cradle <PosadkaData> <UtugData> > cradle.csv
 // Для сравнения добавить -I <каталог с PosadkaHaltStage.h и PosadkaHaltPaper.h> первым
 // и -DP35_CRADLE_BASELINE. Для проверки двух касаний добавить аргумент --taps.
+// Для отвода руки --withdraw, в каталог сравнения положить и PosadkaHaltExit.h.
+// --withdraw проверяет отвод перед первым шагом. Hz=0 означает переменный
+// интервал, start_dv_m_s сравнивает скорости за 1 мс до и после старта.
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
 #include <string_view>
@@ -58,7 +61,7 @@ struct Sleeve
         Local=Arm;
     }
 
-    void Pose(const H::Take& V,const Gait& G,int Hz)
+    std::array<Vec,3> Pose(const H::Take& V,const Gait& G,int Hz)
     {
         using PosadkaReunion::Gesture::Get;
         float B[27*12]{};
@@ -83,6 +86,7 @@ struct Sleeve
         }
         Hand.Points=Other.Points=Arm.Points;
         Hand.Refit();Other.Refit();Arm.Refit();
+        return {Elbow,Wrist,Tip};
     }
 
     // Переводим руку в локальные координаты Антона. Тогда для каждого
@@ -204,6 +208,123 @@ void Run(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz)
     }
 }
 
+// Компонент движется с первым шагом. Считаем по настоящему приращению
+// времени в обоих пространствах, без вычитания скорости корня из результата.
+using PathSample=std::array<Vec,6>;
+PathSample Sample(const H::Take& V,const Gait& G,Sleeve& T)
+{
+    const auto Local=T.Pose(V,G,0);
+    const auto At=H::Where(V,false);
+    const float A=At.Yaw*std::numbers::pi_v<float>/180.f,C=std::cos(A),S=std::sin(A);
+    PathSample P;
+    for (int K=0;K<3;++K)
+    {
+        const auto Q=Local[K].UE(1);
+        P[K]=Local[K];
+        P[K+3]={At.X*.01f+C*Q.X-S*Q.Y,At.Y*.01f+S*Q.X+C*Q.Y,At.Z*.01f+Q.Z};
+    }
+    return P;
+}
+
+float Length(Vec D){return std::sqrt(D.Size2());}
+struct Track
+{
+    float Speed=0,Distance=0,Accel=0,Delta=0;
+    double At=0;
+    Vec Last{},Velocity{};
+    void Add(Vec P,int I,double Time,float Dt,float Before)
+    {
+        assert(P.Valid(5.f));
+        if (I)
+        {
+            const Vec V=(P-Last)*(1.f/Dt);
+            Distance+=Length(P-Last);
+            if (Length(V)>Speed) {Speed=Length(V);At=Time;}
+            if (I>1)
+            {
+                // Скорости относятся к серединам соседних интервалов.
+                const float Change=Length(V-Velocity);
+                Delta=std::max(Delta,Change);
+                Accel=std::max(Accel,2.f*Change/(Dt+Before));
+            }
+            Velocity=V;
+        }
+        Last=P;
+    }
+};
+
+void Withdraw(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz,bool Caught)
+{
+    constexpr double Cycle[]={1./30.,1./91.,1./120.,1./53.,1./60.,1./77.};
+    int Next=0;
+    const auto Step=[&](){return Hz ? 1./Hz:Cycle[Next++%std::size(Cycle)];};
+    H::Take V;
+    V.Cut(H::Phase::Entry);
+    while (V.Clock<16. && V.Now!=H::Phase::Source)
+    {
+        const double Dt=Step();
+        V.Advance(Dt,V.Now==H::Phase::Choice && V.Clock+Dt>=14.-1.e-6 ? 1:0,
+                  Caught && V.Now==H::Phase::Lift && V.T>=1.20-1.e-6);
+    }
+    assert(V.Now==H::Phase::Source && V.Pick==1 && V.Caught==Caught);
+    // Даже при выпадении кадра на первом шаге отдельно измеряем разность
+    // односторонних скоростей на 1 мс по обе стороны от начала пути.
+    H::Take Start=V;
+    Start.Advance((H::Exit::OutMs-1)*.001,0,false);
+    const auto Left=Sample(Start,G,T);
+    Start.Advance(.001,0,false);
+    const auto Centre=Sample(Start,G,T);
+    Start.Advance(.001,0,false);
+    const auto Right=Sample(Start,G,T);
+
+    while (V.T<2.8-1.e-6) V.Advance(Step(),0,false);
+    Track Paths[6];
+    Row R[6];
+    for (auto& Pair:R) Pair.Best.D=1.f;
+    int Frames=0;
+    double Dt=0,Before=0;
+    T.Angle=0.f;
+    while (V.T<=4.2+1.e-6)
+    {
+        assert(V.Now==H::Phase::Source);
+        const auto P=Sample(V,G,T);
+        for (int K=0;K<6;++K) Paths[K].Add(P[K],Frames,V.T,float(Dt),float(Before));
+        U.Pose(V,G,0);
+        R[0].Check(T.Relative(V,H::Jacket),Set.Coat,V.T);
+        R[1].Check(T.Relative(V,H::Knuckle),Set.Fingers,V.T);
+        R[2].Check(T.Arm,U.Arm,V.T);
+        R[3].Check(T.Hand,T.Other,V.T);
+        R[4].Check(U.Hand,U.Other,V.T);
+        // Запястье может идти свободно, пока правый рукав пересекает торс.
+        R[5].Check(T.Arm,T.Other,V.T);
+        ++Frames;
+        Before=Dt;
+        Dt=Step();
+        V.Advance(Dt,0,false);
+    }
+    assert(Frames>38);
+    constexpr const char* Name[]={"elbow","wrist","tip"};
+    for (int K=0;K<6;++K)
+    {
+        const auto& P=Paths[K];
+        const float Jump=1000.f*Length((Right[K]-Centre[K])-(Centre[K]-Left[K]));
+        std::printf("%d,%d,%d,%s,%s,%.6f,%.5f,%.6f,%.6f,%.4f,%.6f,%.3f",Hz,int(Caught),Frames,
+            K<3 ? "actor":"world",Name[K%3],P.Speed,P.At,P.Distance,P.Delta,P.Accel,Jump,T.Angle);
+        for (const auto& Pair:R)
+            std::printf(",%.4f,%d",10.f*std::sqrt(Pair.Best.D),Pair.Hits);
+        std::puts("");
+#ifndef P35_CRADLE_BASELINE
+        assert(P.Speed<2.1f && P.Distance>.1f && P.Distance<1.25f);
+        assert(P.Accel<18.f && Jump<.02f);
+#endif
+    }
+    std::fflush(stdout);
+#ifndef P35_CRADLE_BASELINE
+    for (const auto& Pair:R) assert(!Pair.Hits);
+    assert(R[0].Best.D<.12f*.12f && T.Angle<70.f);
+#endif
+}
+
 // Вариант со звонком. Проверяем каждый удар отдельно, в том числе
 // между соседними отсчётами типичных частот, и со сменой длительности кадра.
 void Taps(const Gait& G,const Props& Set,Sleeve& U,bool Caught,bool Vary)
@@ -252,13 +373,22 @@ void Taps(const Gait& G,const Props& Set,Sleeve& U,bool Caught,bool Vary)
 int main(int argc,char** argv)
 {
     const bool TapMode=argc==4 && std::string_view(argv[3])=="--taps";
-    if (argc!=3 && !TapMode) return 2;
+    const bool LeaveMode=argc==4 && std::string_view(argv[3])=="--withdraw";
+    if (argc!=3 && !TapMode && !LeaveMode) return 2;
     Gait G;Model M[2];
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(M[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
     Read(M[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
     Sleeve T(M[0],false),U(M[1],true);
     const Props Set;
+    if (LeaveMode)
+    {
+        std::puts("hz,caught,frames,space,joint,speed_m_s,peak_s,length_m,max_dv_m_s,accel_m_s2,start_dv_m_s,wrist_deg,"
+                  "coat_mm,coat_hits,fingers_mm,fingers_hits,arms_mm,arms_hits,t_self_mm,t_self_hits,u_self_mm,u_self_hits,"
+                  "t_sleeve_mm,t_sleeve_hits");
+        for (int Hz:{30,60,120,0}) for (bool Hit:{false,true}) Withdraw(G,Set,T,U,Hz,Hit);
+        return 0;
+    }
     if (TapMode)
     {
         std::puts("dt,caught,tap,samples,min_mm,hits");

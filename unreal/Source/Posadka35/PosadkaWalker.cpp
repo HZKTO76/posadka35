@@ -168,7 +168,10 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
     // В тесном углу камера может оказаться внутри куртки. Разные пороги
     // скрытия и возврата исключают мигание у самой границы.
     const bool bShow = Offset.Size()*ArmFraction > (Hero->IsVisible() ? 45. : 56.);
-    if (Hero->IsVisible() != bShow) Hero->SetVisibility(bShow, true);
+    // Камера может освободиться после Advance скрытого героя. Сначала
+    // загружаем текущую позу, иначе на один кадр вернётся прерванный жест.
+    if (bShow) Hero->ShowForShot();
+    else if (Hero->IsVisible()) Hero->SetVisibility(false,true);
 }
 
 APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger,bool bUtug)
@@ -291,7 +294,8 @@ bool APosadkaWalker::HandOver(APosadkaWalker* Other,APlayerController* PC)
     Other->bWaiting=false;
     Watch(Other);
     Other->Watch(nullptr);
-    Hero->SetVisibility(true,true);
+    // При передаче от первого лица у бывшего ведущего сетка была скрыта.
+    Hero->ShowForShot();
     if (Other->bThirdPerson!=bThirdPerson) Other->ToggleView();
     Other->Zoom=Zoom;
     Other->ZoomTarget=ZoomTarget;

@@ -145,14 +145,16 @@ double Clearance(const X::Take& V,const PosadkaRig::Model& Rig,const float* Bone
 void RigChecks(const StarletReview::Cast& R)
 {
     using PosadkaReunion::Gesture::Get;
-    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes,tap1_mm,tap2_mm,max_downturn,head_limit,entry_heads,entry_hands");
+    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes,tap1_mm,tap2_mm,max_downturn,head_limit,entry_heads,entry_hands,reply_heads,reply_hands,turn_rad,nod_rad");
     for (int Hz:{30,60,120}) for (int Plan=1;Plan<=6;++Plan)
     {
         auto N=HaltReview::Start(Plan);
         int Probes=0;
         double Palm[2]={100.,100.};
         float MaxDrop=0.f;
-        double Heads=0.,Hands=0.;
+        double Heads=0.,Hands=0.,ReplyHeads=0.,ReplyHands=0.;
+        double Turn=10.,Before=0.,Dip=0.,After=0.;
+        int Samples=0;
         double Crown=0.,Framing=0.,Ticket=0.,WristAngle=0.,Low=100.,High=-100.,Back=100.,Far=-100.;
         for (int I=0;I<Hz*HaltReview::Length;++I)
         {
@@ -204,7 +206,28 @@ void RigChecks(const StarletReview::Cast& R)
                         Framing=std::max(Framing,Frame(Shot,{A.X+Eye.X*std::cos(Z)-Eye.Y*std::sin(Z),
                             A.Y+Eye.X*std::sin(Z)+Eye.Y*std::cos(Z),Eye.Z+A.Z}));
                     }
-                if (Shot.Cut==715 || (!Friend && (Shot.Cut==1792 || Shot.Cut==1793)))
+                // От «Я за врачом» до первого шага. Проверяем взгляд по
+                // осям обеих голов в мире и ответ Утюга по наклону головы.
+                const bool Pair=Shot.Cut==721 && V.Pick==1 && V.T<=4.15;
+                if (Pair)
+                {
+                    const auto Head=Get(B.data(),4);
+                    const auto Aim=(Head.Point({0,0,1})+Head.Point({})*(-1)).UE();
+                    const double Pitch=std::asin(Aim.Z);
+                    if (V.T>=3.75 && V.T<4.05)
+                    {
+                        const double Yaw=std::atan2(Aim.Y,Aim.X)+A.Yaw*Pi/180.;
+                        Turn=std::min(Turn,Friend ? -Yaw:Yaw);
+                        ++Samples;
+                    }
+                    if (Friend)
+                    {
+                        if (V.T<=3.79) Before=Pitch;
+                        else if (V.T<=4.01) Dip=Pitch;
+                        else After=Pitch;
+                    }
+                }
+                if (Shot.Cut==715 || Pair || (!Friend && (Shot.Cut==1792 || Shot.Cut==1793)))
                 {
                     // Одна видимая точка на груди не исключает обрезанного лба.
                     const double Z=A.Yaw*Pi/180.;
@@ -214,18 +237,21 @@ void RigChecks(const StarletReview::Cast& R)
                         const auto H=PosadkaRig::Bone(B.data(),P).Point(P.P).UE(100);
                         return Frame(Shot,{A.X+H.X*C-H.Y*S,A.Y+H.X*S+H.Y*C,H.Z+A.Z});
                     };
-                    auto& Top=Shot.Cut==715 ? Heads:Crown;
+                    auto& Top=Pair ? ReplyHeads:Shot.Cut==715 ? Heads:Crown;
                     for (const auto Layer:{PosadkaRig::Face,PosadkaRig::Hair})
                         for (const auto& P:Rig.Parts[Layer].Rest)
                             Top=std::max(Top,Limit(P));
                     // Во время касания до склейки с лицом Утюга должны
                     // помещаться обе работающие кисти, вплоть до ногтей.
-                    if (Shot.Cut==715 && V.T>=2.60)
+                    if ((Shot.Cut==715 && V.T>=2.60) || (Pair && V.T<=3.53))
                         for (const auto& P:Rig.Parts[PosadkaRig::Body].Rest)
                         {
                             const int K=P.Joint[std::max_element(P.Weight,P.Weight+4)-P.Weight];
                             if (Friend ? K==7 || K==8 || K==21 || K==23:K==11 || K==12 || K==22 || K==24)
-                                Hands=std::max(Hands,Limit(P));
+                            {
+                                auto& Bound=Pair ? ReplyHands:Hands;
+                                Bound=std::max(Bound,Limit(P));
+                            }
                         }
                 }
                 const int Arm=Friend ? 5:9;
@@ -259,12 +285,19 @@ void RigChecks(const StarletReview::Cast& R)
             }
             HaltReview::Next(N,Plan,I*120/Hz,Hz);
         }
-        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes,
-                    Palm[0]==100. ? -1.:Palm[0],Palm[1]==100. ? -1.:Palm[1],MaxDrop,Crown,Heads,Hands);
+        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes,
+                    Palm[0]==100. ? -1.:Palm[0],Palm[1]==100. ? -1.:Palm[1],MaxDrop,Crown,Heads,Hands,ReplyHeads,ReplyHands,Samples ? Turn:0.,Before-Dip);
         assert(Heads>0. && Heads<.94 && Hands>0. && Hands<.94);
         assert(MaxDrop>.95f);
         for (double Gap:Palm) assert(Plan>=5 ? Gap>=0. && Gap<1.2:Gap==100.);
         std::fflush(stdout);
+        if (Plan<=2)
+        {
+            assert(Samples>=Hz/2 && Turn>.75 && Turn<1.30);
+            assert(Before-Dip>.09 && After-Dip>.04);
+            assert(ReplyHeads>0. && ReplyHeads<.94 && ReplyHands>0. && ReplyHands<.94);
+        }
+        else assert(!Samples && ReplyHeads==0. && ReplyHands==0.);
         assert(Plan<=2 ? Crown>0. && Crown<.92:Crown==0.);
         assert(Framing<.86 && Ticket<.73 && WristAngle<70 && Low>=0 && High<.45 &&
                Back>=0 && Far<.70 && Probes>=30);

@@ -61,9 +61,11 @@ inline Shot Camera(const Take& V)
         if (I==1 && V.Pick==1)
         {
             const auto M=Where(V,false);
-            const double W=Ramp(float(V.T),3.51f,5.92f);
-            return {{126.+100.*W,-7.-67.*W,139.-15.*W},
-                {M.X+29.-25.*W,M.Y+3.,153.-11.*W},46.+28.*W,721};
+            // Оставить в кадре и ответ Утюга, и руку у постели.
+            // Панорама за Царёвым только с переносом веса на первом шаге.
+            const double W=Ramp(float(V.T),4.06f,5.92f);
+            return {{171.+55.*W,-20.-54.*W,149.-25.*W},
+                {M.X+13.-9.*W,M.Y+29.-26.*W,132.+10.*W},76.-2.*W,721};
         }
         if (I==1) return Close(false,721);
         if (V.Pick==1 && V.T>=8.52) return Threshold(false);
@@ -132,14 +134,22 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     const double Elapsed=Exit::Time(V);
     if (Elapsed>=0.)
     {
-        // Взгляд обгоняет разворот. Утюг на полсекунды провожает друга.
+        // На «Я за врачом» Царёв ищет взгляд друга. Утюг отвечает
+        // коротким кивком, не выпуская ладони Антона.
         const float T0=float(Elapsed);
-        const float Lead=Friend ? Beat(T0,3.88f,4.32f,4.90f,5.56f):
-            Beat(T0,3.63f,4.01f,4.42f,4.97f)-Beat(T0,4.81f,5.07f,5.59f,6.33f)
-            +Beat(T0,9.57f,9.9f,10.32f,10.82f);
-        F.Glance+=(Friend ? .34f:.43f)*Lead;
-        if (!Friend)
+        if (Friend)
         {
+            const float Answer=Beat(T0,3.26f,3.74f,4.44f,5.31f);
+            F.Glance-=.76f*Answer;
+            F.Pitch+=.39f*Answer-.15f*Beat(T0,3.79f,3.97f,4.01f,4.27f);
+            F.Brow+=.23f*Beat(T0,3.30f,3.65f,3.78f,4.12f);
+        }
+        else
+        {
+            const float Lead=Beat(T0,3.02f,3.57f,3.99f,4.49f);
+            F.Glance+=.76f*Lead-.43f*Beat(T0,4.38f,4.92f,5.59f,6.33f)
+                +.43f*Beat(T0,9.57f,9.9f,10.32f,10.82f);
+            F.Pitch+=.39f*Lead;
             F.Pitch+=.19f*Exit::Abroad(Elapsed)-.15f*Beat(T0,7.20f,7.64f,8.19f,8.70f);
             F.Tension+=.06f*Exit::Abroad(Elapsed);
         }
@@ -161,7 +171,7 @@ inline Site Contact(const Take& V)
 }
 // Плоскость ладони обращена вниз. Якорь ближе к основанию пальцев,
 // чем к запястью. При подъёме следуем за плечом, не удлиняя кости руки.
-inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,float Turn,const Exit::Door* Handle=nullptr)
+inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,float Turn,const Exit::Door* Handle=nullptr,float ReachOut=0.f)
 {
     using namespace PosadkaReunion::Gesture;
     const float S=Friend ? 1.f:-1.f;
@@ -187,7 +197,7 @@ inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,
     const auto Axis=To.Unit();
     // У койки опускаем локти вдоль корпуса. Широкий замах к рычагу
     // свёл бы рукава между двумя героями.
-    const auto Pole=Vec{Handle ? S*.77f:0.f,-.39f,-.75f};
+    const auto Pole=Vec{Handle ? S*.77f:-ReachOut,-.39f,-.75f};
     const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
@@ -213,16 +223,23 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;
     P.Focus=1.f;P.Turn=.86f*F.Glance;P.Pitch=F.Pitch;P.Shoulders=.12f*F.Glance;
-    Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     const double Time=Friend ? -1.:Exit::Time(V);
+    // Царёв разгружает правую руку. Отнести таз назад и влево,
+    // выпрямиться в пояснице, но оставить взгляд на постели.
+    const float Shift=PosadkaFace::Beat(float(Time),.22f,2.15f,3.46f,4.42f);
+    const float Straighten=.16f*Shift;
+    P.Pitch-=Straighten;
+    Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     const float Away=Exit::Abroad(Time);
     const Exit::Path Trip(Time);
-    PosadkaFirst::Bow(Bones,(.073f+.32f*Attend(V))*(1.f-.70f*Away));
-    if (Away>0.f) Exit::Legs(Trip,Away,Bones);
+    PosadkaFirst::Bow(Bones,(.073f+.32f*Attend(V)-Straighten)*(1.f-.70f*Away));
+    // Переводим вес на шаг без повторного подмешивания исходной стойки.
+    const float Brace=Shift*(1.f-Away);
+    if (Away+Brace>0.f) Exit::Legs(Trip,Away+Brace,Bones,{.08f*Brace,0.f,-.045f*Brace});
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const bool Leaves=!Friend && V.Pick==1;
     const float Blend=Leaves && V.Now==Phase::After ? 0.f:
-        Time>=3.11 ? 1.f-Ramp(float(Time),3.11f,4.04f):V.Now==Phase::Entry ? Ramp(T,.30f,2.85f):
+        Time>=3.00 ? 1.f-Ramp(float(Time),3.f,4.19f):V.Now==Phase::Entry ? Ramp(T,.30f,2.85f):
         V.Now==Phase::After ? 1.f-Ramp(T,1.10f,1.49f):V.Now==Phase::Review ? 0.f:
         Ramp(float(V.Clock-V.ReturnAt),.09f,1.78f);
     // В воздухе проходим середину дуги равномернее. Раскрываем ладонь
@@ -250,7 +267,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         Tip.X-=(Friend ? .38f:.18f)*(1.f-Hold);
         if (!Friend) Tip.Z+=.18f*(1.f-Hold);
     }
-    Cradle(Bones,Friend,Tip,Hold,Palm);
+    // Освободить рукав куртки до того, как ладонь пойдёт к бедру.
+    Cradle(Bones,Friend,Tip,Hold,Palm,nullptr,1.65f*Shift);
     const float S=Friend ? -1.f:1.f;
     Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
     if (Friend && V.Now==Phase::After && T<5.85f)
@@ -261,7 +279,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         Reach(Bones,S,{S*.229f,.867f,.062f},{.14f*S,-.96f,.08f},{1.f,0.f,0.f},Lower,-.58f);
     }
     if (Palm<1.f)
-        Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Palm,-.61f);
+        Reach(Bones,-S,{-(.215f+.030f*Shift)*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Palm,-.61f);
     if (Away>0.f)
     {
         // В косяке прижать локти к корпусу, укоротить мах.
@@ -271,7 +289,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         for (float Side:{-1.f,1.f})
         {
             const float Swing=Wave*Side;
-            Reach(Bones,Side,{Side*(.246f-.036f*Narrow),.915f+.035f*Swing*Swing,.071f+.201f*Swing},
+            Reach(Bones,Side,{Side*(.32f-.036f*Narrow),.915f+.035f*Swing*Swing,.071f+.201f*Swing},
                 {-.10f*Side,-.89f,.34f+.29f*Swing},{1.f,.11f*Side,.16f*Side},Away,-.51f);
         }
         const float Handle=Exit::Latch(Time);

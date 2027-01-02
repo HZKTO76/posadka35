@@ -25,18 +25,21 @@ namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16,E=32,M=64,Q=128,
 namespace FMath
 {
     using std::abs;
+    float Min(float a,float b){return std::min(a,b);}
+    float Exp(float x){return std::exp(x);}
     template<typename T> T Abs(T x){return abs(x);}
     template<typename T> T Max(T a,T b){return std::max(a,b);}
     template<typename T> T Square(T a){return a*a;}
 }
 
 struct FVector;
-struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; };
+struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; FVector RotateVector(FVector v) const; };
 struct FVector
 {
     double X=0,Y=0,Z=0;
     FVector operator-(FVector v) const {return {X-v.X,Y-v.Y,Z-v.Z};}
     FVector operator+(FVector v) const {return {X+v.X,Y+v.Y,Z+v.Z};}
+    FVector operator*(double k) const {return {X*k,Y*k,Z*k};}
     double SizeSquared() const {return X*X+Y*Y+Z*Z;}
     double Size() const {return std::sqrt(SizeSquared());}
     static double DotProduct(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
@@ -47,6 +50,12 @@ struct FVector
     }
     static double DistSquared(FVector a,FVector b){return (a-b).SizeSquared();}
 };
+inline FVector FRotator::RotateVector(FVector v) const
+{
+    assert(Pitch==0 && Yaw==0 && Roll==0);
+    return v;
+}
+struct FMinimalViewInfo {FVector Location; FRotator Rotation; float FOV=0;};
 inline FVector FRotator::Vector() const
 {
     constexpr double rad=3.141592653589793/180.;
@@ -58,9 +67,9 @@ struct FTransform
     FVector TransformPosition(FVector v) const {return Origin+v;}
     FVector InverseTransformPosition(FVector v) const {return v-Origin;} // cars at yaw zero
 };
-struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{};};
+struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{}; float Time=1.f;};
 struct FQuat {static constexpr int Identity=0;};
-enum ECollisionChannel {ECC_Pawn,ECC_Visibility};
+enum ECollisionChannel {ECC_Pawn,ECC_Visibility,ECC_Camera};
 struct FCollisionShape {static float MakeSphere(float radius){return radius;}};
 struct Object {bool Alive=true;};
 bool IsValid(const Object* o){return o && o->Alive;}
@@ -92,6 +101,14 @@ struct UWorld
         assert(query.Self && start.Z>end.Z && end.Z<=0.);
         hit=Probe;
         return Floor;
+    }
+    float CameraLimit=1.f;
+    bool SweepSingleByChannel(FHitResult& Hit,FVector,FVector,int,ECollisionChannel Channel,float Radius,
+                              const FCollisionQueryParams& Query)const
+    {
+        assert(Channel==ECC_Camera && Radius==17.f && Query.Self);
+        Hit.Time=CameraLimit;
+        return CameraLimit<1.f;
     }
     bool SweepTestByChannel(FVector,FVector,int,ECollisionChannel,float radius,
                             const FCollisionQueryParams& query) const
@@ -174,7 +191,15 @@ public:
     bool HasBegunPlay() const {return Begun;}
     bool SetPartner(bool utug){if (Missing) return false; Utug=utug; return true;}
     bool Ready() const {return Loaded;}
+    int Refreshes=0;
+    bool IsVisible() const {return Visible;}
     void SetVisibility(bool show,bool){Visible=show;}
+    void ShowForShot()
+    {
+        if (Visible || !Ready()) return;
+        ++Refreshes;
+        Visible=true;
+    }
 };
 struct Movement
 {
@@ -188,6 +213,8 @@ namespace EEndPlayReason {enum Type {Destroyed};}
 struct ACharacter : APawn
 {
     bool bUseControllerRotationYaw=true,Jumping=false,Input=false;
+    virtual void CalcCamera(float,FMinimalViewInfo&){}
+    FVector GetActorForwardVector() const {return Rotation.Vector();}
     FVector GetPawnViewLocation() const {return Position+FVector{0,0,76};}
     FRotator GetControlRotation() const {assert(Controller);return Controller->GetControlRotation();}
     mutable Movement Move;
