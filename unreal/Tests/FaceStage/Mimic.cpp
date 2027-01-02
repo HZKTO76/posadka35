@@ -11,7 +11,7 @@
 #include "PosadkaTermsPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaDoorwayPose.h"
-#include "PosadkaSillPose.h"
+#include "PosadkaSillSeat.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"

@@ -4,7 +4,7 @@
 #include "PosadkaCabin.h"
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
-#include "PosadkaSillPose.h"
+#include "PosadkaSillSeat.h"
 #include "PosadkaDelivery.h"
 #include "PosadkaMode.h"
 #include "Camera/CameraComponent.h"
@@ -159,6 +159,14 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
         // Local camera only. Preserve the player's aim across the cut.
         OutResult.Location.Z-=4.0*DoorDip;
         OutResult.Rotation.Pitch-=7.0*DoorDip;
+        return;
+    }
+    if (CabinFov>0.f)
+    {
+        Hero->ShowForShot();
+        OutResult.Location=CabinEye;
+        OutResult.Rotation=CabinAngle;
+        OutResult.FOV=CabinFov;
         return;
     }
     const FRotator View = GetControlRotation();
@@ -387,6 +395,7 @@ void APosadkaWalker::EndPlay(const EEndPlayReason::Type Reason)
 void APosadkaWalker::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    CabinFov=0.f;
     bFreshExit=false;
     const auto* LiveMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
     if (LiveMode && LiveMode->bChapters && LiveMode->Walker==this && (LiveMode->Motel.Active() || LiveMode->Broadcast.Active() || LiveMode->Duty.Active() || LiveMode->BillRun.Active())) return;
@@ -420,6 +429,17 @@ void APosadkaWalker::Tick(float DeltaSeconds)
             Crossing={float(LiveMode->Boarding.Across()),this==LiveMode->Companion,
                 {-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},
                 {Vector(FVector(0,-1,0)),Vector(FVector(0,0,1)),Vector(FVector(1,0,0))}};
+            // Latch the camera with the pose sampled by this walker. Mode
+            // can tick on the other side of the cut before CalcCamera.
+            const float T=Crossing.Time-float(PosadkaDoorway::Action::Interior);
+            if (T>=0.f && !Crossing.Passenger && bThirdPerson)
+            {
+                const auto Shot=PosadkaSill::CabinShot::At(T);
+                CabinEye=Frame.TransformPosition(FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z));
+                const auto Target=Frame.TransformPosition(FVector(Shot.Aim.X,Shot.Aim.Y,Shot.Aim.Z));
+                CabinAngle=(Target-CabinEye).Rotation();
+                CabinFov=Shot.Fov;
+            }
         }
     }
     DoorDip=Hero->DoorMotion(Progress,DoorPoint,AtPanel,DeltaSeconds,Inward,Crossing);

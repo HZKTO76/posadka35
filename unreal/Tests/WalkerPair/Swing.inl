@@ -219,10 +219,71 @@ static void CheckRescueCancel()
     std::printf("Ditch F: %d rescue cancellations with independent boarding OK\n",runs);
 }
 
+// Start a short stroke while the previous wide door is still moving.
+// Both panels must follow the new gesture without reopening to 65 degrees.
+static void CheckSillRestart(int Hz,int Full,bool Abort)
+{
+    Pair P(PosadkaLineup::Torp,true);
+    auto& M=P.Mode;
+    PanelComponent Panels[2];
+    for (int I=0;I<2;++I) P.Car.Skin[8+I]=Panels+I;
+    P.First.Rotation.Yaw=P.Second.Rotation.Yaw=0.;
+    P.First.Position.X=P.Second.Position.X=8.;
+    P.PC.Keys=0;
+    const float Dt=1.f/Hz;
+    const auto Tick=[&](bool Press)
+    {
+        const auto Prev=M.Boarding;
+        M.Boarding={};
+        if (M.Walker) M.TickBoarding(Dt,Prev,Press);
+        else if (Press || Prev.Now==PosadkaDoorway::Phase::Unlatch)
+            M.TickDoorExit(Dt,Prev,Press,true);
+        M.UpdateDoorPanels(Dt);
+    };
+    const int Stop=Abort ? 23*Hz/10:Full;
+    for (int I=0;I<=Stop;++I)
+    {
+        if (Abort && I==Stop) P.PC.Keys=EKeys::W;
+        Tick(!I);
+    }
+    P.PC.Keys=0;
+    assert(!M.Boarding.Through && bool(M.Walker)==Abort);
+    if (Abort) assert(P.First.ToggleView() && !P.First.ThirdPerson());
+    else
+    {
+        // The spawn stub reuses the two actors released by Return.
+        P.First.Alive=P.Second.Alive=true;
+        ExitPair=&P;
+    }
+    double Last=Panels[0].Pose.Turn.Yaw;
+    assert(Last>64.);
+    const int Transfer=Abort ? Hz:2*Hz/5;
+    for (int I=0;I<=Transfer+Hz;++I)
+    {
+        Tick(!I);
+        const double Angle=Panels[0].Pose.Turn.Yaw;
+        assert(std::abs(Angle+Panels[1].Pose.Turn.Yaw)<.001);
+        assert(Angle>=0. && Angle<=std::max(15.,Last)+.001);
+        if (!Abort) assert(Angle<=Last+.001);
+        if (I<Transfer) assert(bool(M.Walker)==Abort);
+        if (I==Transfer)
+        {
+            assert(bool(M.Walker)!=Abort && P.Car.Exits==int(!Abort));
+            // On a successful entry the same tick already starts closing.
+            const double Open=Abort ? Last:Angle;
+            assert(Open>14.5 && Open<=15.001);
+        }
+        Last=Angle;
+    }
+    assert(!Last);
+    ExitPair=nullptr;
+}
+
 static void CheckSill()
 {
+    using Action=PosadkaDoorway::Action;
     int Scenarios=0;
-    for (int Hz:{30,60,120}) for (int Case=0;Case<16;++Case)
+    for (int Hz:{30,60,120}) for (int Case=0;Case<19;++Case)
     {
         Pair P(PosadkaLineup::Torp,true);
         auto& Mode=P.Mode;
@@ -245,11 +306,13 @@ static void CheckSill()
         if (Case==10) Mode.World.Probe.ImpactNormal.Z=.80;
         if (Case==11) Mode.World.RightWall=155.;
         const bool Long=Case<2 || Case==7 || Case>=12;
-        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15;
+        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15 || Case==16 || Case==18;
         P.PC.Keys=0;
         const float Dt=1.f/Hz;
-        const int End=Case==14 ? 35*Hz/10+1:Long ? 31*Hz/10:Hz;
-        for (int I=0;I<=5*Hz;++I)
+        const int Full=int(std::lround(Hz*(Action::Reach+Action::Crossing)));
+        const int End=(Case==14 || Case==17) ? Full+2*Hz/5+1:Long ? Full:Hz;
+        const int InSeat=Full-Hz/2;
+        for (int I=0;I<=8*Hz;++I)
         {
             const auto Prev=Mode.Boarding;
             Mode.Boarding={};
@@ -261,11 +324,19 @@ static void CheckSill()
                 if (Case==13) Mode.World.Floor=false;
                 if (Case==15) P.PC.Keys=EKeys::W;
             }
-            const bool Reverse=(Case==7 || Case==14) && I==2*Hz;
-            const bool Resume=Case==14 && I==22*Hz/10;
+            if (Case>=16 && I==InSeat)
+            {
+                assert(Prev.Across()>Action::Interior);
+                if (Case==18) Mode.World.LeftWall=100.;
+            }
+            const bool Reverse=((Case==7 || Case==14) && I==2*Hz) ||
+                ((Case==16 || Case==17) && I==InSeat);
+            const bool Resume=(Case==14 && I==22*Hz/10) || (Case==17 && I==InSeat+Hz/5);
             if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || Reverse || Resume);
             if (Resume) assert(Prev.Reversing && Mode.Boarding.Through && !Mode.Boarding.Reversing);
-            if (Cancel && Case!=7 && I>=23*Hz/10)
+            if (Case==16 && I==InSeat+Hz)
+                assert(Mode.Boarding.Reversing && Mode.Boarding.Across()<Action::Interior);
+            if (((Case==12 || Case==13 || Case==15) && I>=23*Hz/10) || (Case==18 && I>=InSeat))
                 assert(!Mode.Boarding.Through && Mode.Walker==&P.First && Mode.Companion==&P.Second);
             Mode.UpdateDoorPanels(Dt);
             if (!I) assert(Mode.Boarding.Through==Long);
@@ -283,6 +354,11 @@ static void CheckSill()
         }
         assert((Mode.Walker!=nullptr)==Cancel);
         if (Long) assert(!Panels[0].Pose.Turn.Yaw && !Panels[1].Pose.Turn.Yaw);
+        ++Scenarios;
+    }
+    for (int Hz:{30,60,120}) for (bool Abort:{false,true})
+    {
+        CheckSillRestart(Hz,int(std::lround(Hz*(Action::Reach+Action::Crossing))),Abort);
         ++Scenarios;
     }
     std::printf("Sill: %d manual transfers, paired and solo, cancellation and short paths OK\n",Scenarios);

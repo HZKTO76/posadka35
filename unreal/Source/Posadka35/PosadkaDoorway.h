@@ -46,9 +46,9 @@ struct Action
     // transfers keep their previous timings and do not rotate any panels.
     unsigned Doors=0;
     bool Through=false,Reversing=false;
-    // The doorway shot ends before the final pivot under the wheel.
-    // The driver takes over with the leaf still open.
-    static constexpr double Crossing=2.50;
+    // Cut on the second foot entering. The cockpit insert ends on the
+    // normal driving pose before the game transfers possession.
+    static constexpr double Interior=2.50, Crossing=Interior+1.;
     double Across() const {return Through ? std::clamp(Time-Reach,0.,Crossing):0.;}
     static constexpr double Patience=.65, Reach=.60, Release=.50, Swing=.40;
     double Extra() const {return Through ? Crossing:Doors ? Swing:0.;}

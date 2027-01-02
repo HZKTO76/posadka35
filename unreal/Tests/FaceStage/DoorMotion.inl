@@ -60,18 +60,57 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
             assert(Count>0);
             return Sum/Count;
         };
-        for (int I=1;I<=Hz*5/2;++I)
+        const int EndTick=int(std::lround(Hz*PosadkaDoorway::Action::Crossing));
+        // Reference is a real seated component, including its normal and
+        // tangent corrections. Compare *before* the final possession tick.
+        APosadkaCar Car;
+        Car.Variant=PosadkaLineup::Torp;
+        UPosadkaHero Seated;
+        Seated.Probe.Vehicle=&Car;
+        Seated.Pose=MakeShared<FPosadkaHeroPose>();
+        auto& Ref=*Seated.Pose;
+        Ref.Data=Data;
+        Ref.bSeated=true;
+        Ref.LastSteer=0.f;
+        Seated.bPassenger=Side>0;
+        if (Seated.bPassenger) Ref.Grip=PosadkaPassenger::At(Partner,0,0,0,0);
+        assert(Seated.RebuildAvatar(Partner));
+        if (!Seated.bPassenger) Seated.Drive(0,0);
+        const auto& Target=Seated.Main.Parts[PosadkaRig::Body].P;
+        assert(Target.size()==Points.size());
+        const auto Distance=[](FVector V){return std::sqrt(V.X*V.X+V.Y*V.Y+V.Z*V.Z);};
+        const FVector Anchor{-38.,-Side*112.5,22.5};
+        double Jump=0.,BasisGap=0.,Travel=0.,Peak=0.;
+        auto Previous=Points;
+        for (int I=1;I<=EndTick;++I)
         {
             const float Time=float(I)/Hz;
             const PosadkaSill::Frame Path{Time,Side>0,{1.485f*Side,-.02f,-.08f}};
             Actor.DoorMotion(1.f,Mark,true,Dt,{double(Side),0.,0.},Path);
             Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);
+            if (Time>=float(PosadkaDoorway::Action::Interior))
+            {
+                for (size_t K=0;K<Target.size();++K)
+                {
+                    if (I>EndTick-Hz)
+                        Peak=std::max(Peak,Distance(Points[K]-Previous[K])*Hz);
+                    if (I==EndTick-Hz) Travel=std::max(Travel,Distance(Points[K]-Target[K]-Anchor));
+                    if (I<EndTick-1) continue;
+                    Jump=std::max(Jump,Distance(Points[K]-Target[K]-Anchor));
+                    BasisGap=std::max({BasisGap,Distance(S.Dynamic[0].N[K]-Ref.Dynamic[0].N[K]),
+                        Distance(S.Dynamic[0].Tangents[K].V-Ref.Dynamic[0].Tangents[K].V)});
+                }
+                Previous=Points;
+            }
             if (I==Hz*3/2)
             {
                 std::fprintf(stderr,"sill side=%d utug=%d hz=%d inner_cm=%.2f outer_cm=%.2f\n",Side,Partner,Hz,Foot(false),Foot(true));
                 assert(Foot(false)>60. && Foot(true)<10.);
             }
         }
+        std::fprintf(stderr,"cabin,%d,%d,%d,%zu,%.7f,%.7f,%.3f,%.3f\n",
+            Side,Partner,Hz,Target.size(),Jump,BasisGap,Travel,Peak);
+        assert(Jump<.002 && BasisGap<.002 && Travel>4. && Peak<250.);
         assert(Foot(false)>110. && Foot(true)>81.);
         for (int I=0;I<Hz/5;++I) Tick(0.f);
         assert(S.AtDoor.Gain==0 && S.AtDoor.Side==0 && Reach()<Start+6.);

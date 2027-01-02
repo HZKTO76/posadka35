@@ -14,6 +14,17 @@
 
 namespace PosadkaDoorway
 {
+static double StrokeAt(double Fraction)
+{
+    double Low=0.,High=1.;
+    for (int K=0;K<20;++K)
+    {
+        const double Mid=.5*(Low+High);
+        if (Action::Ease(Mid)<=Fraction) Low=Mid; else High=Mid;
+    }
+    return Low;
+}
+
 static Hinge TorpAxis(int I)
 {
     constexpr int Id=PosadkaLineup::Torp;
@@ -153,12 +164,23 @@ void APosadkaMode::UpdateDoorPanels(float Dt,bool ResetNow)
         // a swinging or free panel to the local origin.
         if (Rack.Get(Id,{}).Mode!=0) {Last=0.; continue;}
         if (!Last) DoorWide[I]=Requested && Boarding.Through;
-        const double Step=Dt/(DoorWide[I] ? .78:PosadkaDoorway::Action::Swing);
-        const double Goal=Requested ? Boarding.Stroke():0.;
+        auto Axis=PosadkaDoorway::TorpAxis(Id);
+        const double ShortAngle=Axis.Degrees(1.);
+        Axis.Wide=DoorWide[I];
+        const bool ShortRequest=Requested && !Boarding.Through;
+        const double Step=Dt/(Axis.Wide && !ShortRequest ? .78:PosadkaDoorway::Action::Swing);
+        double Goal=Requested ? Boarding.Stroke():0.;
+        if (Axis.Wide && ShortRequest)
+        {
+            // A new F can arrive before a wide leaf has shut. Keep Last in
+            // the wide frame until closure, but request the short angle.
+            const double Scale=ShortAngle/Axis.Degrees(1.);
+            Goal=PosadkaDoorway::StrokeAt(Scale*PosadkaDoorway::Action::Ease(Goal));
+            if (Boarding.Now==PosadkaDoorway::Phase::Unlatch)
+                Goal=std::max(Goal,std::min(Last,PosadkaDoorway::StrokeAt(Scale)));
+        }
         double T=Reset || Rack.Broken(Id) ? 0.:std::clamp(Goal,Last-Step,Last+Step);
         if (!T && !Last) continue;
-        auto Axis=PosadkaDoorway::TorpAxis(Id);
-        Axis.Wide=DoorWide[I];
         const auto& Body=Car->Body->GetComponentTransform();
         FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaDoorSwing),false,Car);
         if (Axis.Wide && IsValid(I ? Companion:Walker)) Query.AddIgnoredActor(I ? Companion:Walker);
@@ -176,13 +198,7 @@ void APosadkaMode::UpdateDoorPanels(float Dt,bool ResetNow)
         {
             // Keep the clock at the obstruction. If a pedestrian moves
             // away, the next frame continues from the actual opening.
-            double Low=0.,High=1.;
-            for (int K=0;K<20;++K)
-            {
-                const double Mid=.5*(Low+High);
-                if (PosadkaDoorway::Action::Ease(Mid)<=Free) Low=Mid; else High=Mid;
-            }
-            T=Low;
+            T=PosadkaDoorway::StrokeAt(Free);
         }
         if (Last!=T)
         {
