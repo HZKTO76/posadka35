@@ -50,7 +50,8 @@ inline Shot Camera(const Take& V)
     switch (V.Now)
     {
     case Phase::Entry:
-        if (I==0) return {{195.-31.*K,-96.+22.*K,139.},{2.,-12.,125.},63.,715};
+        // В кадре 2,39:1 оставляем место кистям у койки и головам обоих друзей.
+        if (I==0) return {{195.-31.*K,-96.+22.*K,148.},{2.,-12.,123.},77.,715};
         if (I==1) return Close(true,716);
         return Close(false,717);
     case Phase::Lift:return {{142.,6.-21.*K,135.+8.*K},{32.,-23.,113.+6.*Pull(V)},67.,718};
@@ -160,7 +161,7 @@ inline Site Contact(const Take& V)
 }
 // Плоскость ладони обращена вниз. Якорь ближе к основанию пальцев,
 // чем к запястью. При подъёме следуем за плечом, не удлиняя кости руки.
-inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,const Exit::Door* Handle=nullptr)
+inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,float Turn,const Exit::Door* Handle=nullptr)
 {
     using namespace PosadkaReunion::Gesture;
     const float S=Friend ? 1.f:-1.f;
@@ -179,12 +180,14 @@ inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,
         };
         Press={Follow(Press.X),Follow(Press.Y),Follow(Press.Z)};
     }
-    const auto Palm=Press.BlendFrom(Axes::Read(Get(Bones,I+2)),Weight);
+    const auto Palm=Press.BlendFrom(Axes::Read(Get(Bones,I+2)),Turn);
     const Vec Anchor=Target+Press.Y*.09f+Press.X*(.022f*S);
     const auto Rest=Get(Bones,I+2).Point(Wrist);
     const Vec To=Rest*(1.f-Weight)+Anchor*Weight+Base*(-1.f);
     const auto Axis=To.Unit();
-    const auto Pole=Vec{S*.77f,-.39f,-.75f};
+    // У койки опускаем локти вдоль корпуса. Широкий замах к рычагу
+    // свёл бы рукава между двумя героями.
+    const auto Pole=Vec{Handle ? S*.77f:0.f,-.39f,-.75f};
     const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
@@ -218,19 +221,36 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     if (Away>0.f) Exit::Legs(Trip,Away,Bones);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const bool Leaves=!Friend && V.Pick==1;
-    const float Hold=Leaves && V.Now==Phase::After ? 0.f:
-        Time>=3.11 ? 1.f-Ramp(float(Time),3.11f,4.04f):V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
+    const float Blend=Leaves && V.Now==Phase::After ? 0.f:
+        Time>=3.11 ? 1.f-Ramp(float(Time),3.11f,4.04f):V.Now==Phase::Entry ? Ramp(T,.30f,2.85f):
         V.Now==Phase::After ? 1.f-Ramp(T,1.10f,1.49f):V.Now==Phase::Review ? 0.f:
         Ramp(float(V.Clock-V.ReturnAt),.09f,1.78f);
+    // В воздухе проходим середину дуги равномернее. Раскрываем ладонь
+    // до спуска на плечо и в обратном порядке отпускаем перед выходом.
+    // На передаче билета кисти уже ведёт отдельная траектория PaperPose.
+    const bool Carry=V.Now!=Phase::After && Blend>0.f && Blend<1.f;
+    const float Hold=Carry ? Blend+.65f*Blend*(1.f-Blend)*(1.f-2.f*Blend):Blend;
+    const float Palm=Carry ? Ramp(Hold,0.f,.75f):Hold;
     auto Target=Friend ? Contact(V):Shoulder(V,47.,-16.,13.);
     if (Friend)
     {
         // Ладонь неподвижна до удара. В момент касания она чуть уступает.
-        Target.Z+=3.80+1.39*Pull(V)-1.07*Touch(V);
+        // В нижней точке двух касаний оставляем четверть миллиметра
+        // для округления координат сетки в мире.
+        Target.Z+=3.80+1.39*Pull(V)-1.045*Touch(V);
     }
     else Target.Z+=9.33-.70*Pull(V);
-    const auto Tip=PosadkaFirst::Local(Where(V,Friend),{float(Target.X),float(Target.Y),float(Target.Z)});
-    Cradle(Bones,Friend,Tip,Hold);
+    auto Tip=PosadkaFirst::Local(Where(V,Friend),{float(Target.X),float(Target.Y),float(Target.Z)});
+    if (Carry)
+    {
+        // Cradle умножает цель на Hold. Дуга поднимает её до 14,8 см
+        // над прямой. Царёв обходит край своей куртки спереди, Утюг
+        // оставляет сбоку место для правой кисти Царёва.
+        Tip.Y+=Hold*(1.f-Hold);
+        Tip.X-=(Friend ? .38f:.18f)*(1.f-Hold);
+        if (!Friend) Tip.Z+=.18f*(1.f-Hold);
+    }
+    Cradle(Bones,Friend,Tip,Hold,Palm);
     const float S=Friend ? -1.f:1.f;
     Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
     if (Friend && V.Now==Phase::After && T<5.85f)
@@ -240,8 +260,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         const float Lower=PosadkaFace::Beat(T,.06f,1.28f,4.11f,5.85f);
         Reach(Bones,S,{S*.229f,.867f,.062f},{.14f*S,-.96f,.08f},{1.f,0.f,0.f},Lower,-.58f);
     }
-    if (Hold<1.f)
-        Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Hold,-.61f);
+    if (Palm<1.f)
+        Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Palm,-.61f);
     if (Away>0.f)
     {
         // В косяке прижать локти к корпусу, укоротить мах.
@@ -261,7 +281,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
             const auto Axis=D.Axis(),Rest=D.Follow({-10.,9.,4.5});
             const auto At=PosadkaFirst::Local(Where(V,false),
                 {float(Axis.X+Rest.X),float(Axis.Y+Rest.Y),float(Axis.Z+Rest.Z)});
-            Cradle(Bones,true,At,Handle,&D);
+            Cradle(Bones,true,At,Handle,Handle,&D);
         }
     }
     PaperPose(V,Friend,Where(V,Friend),Bones);

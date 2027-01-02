@@ -6,6 +6,7 @@ PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py track after DATA UTUG
 PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py compare pre.mp4 post.mp4 HaltExit.mp4 [--pcm steps.pcm]
 Для монтажа C++ добавьте --cuts при запуске track.
 python -B Tests/HaltExitView.py film story.mp4 steps.pcm plan1.csv Scene.mp4
+Для подхода к койке добавьте --entry в track и compare без звука.
 Для прохода за порог добавьте --door при каждом вызове.
 Для передачи билета добавьте --paper при каждом вызове. В этом режиме
 берутся первые 4 с After, звук из HaltSound --ticket, субтитры из plan1.csv.
@@ -89,6 +90,8 @@ def camera(scene, eye, target, angle):
 
 # В режиме --door берём каждый восьмой такт C++ из середины прохода.
 def span(args):
+    if args.entry:
+        return range(232, 424, 8), '15/1'
     if args.paper:
         return range(0, 480, 8), '15/1'
     return (range(888, 1608, 8), '15/1') if args.door else (range(452, 1860, 16), '15/2')
@@ -100,7 +103,9 @@ def track(args):
         ticks = [args.tick]
     command = [args.exe.resolve(), args.data, args.utug, str(ticks[0]), str(ticks[-1])]
     scene, props, lamps, actors = setup(args, command)
-    if args.paper:
+    if args.entry:
+        command.append('--entry')
+    elif args.paper:
         command.append('--paper')
     elif args.door:
         command.append('--door')
@@ -121,6 +126,8 @@ def track(args):
                 raise ValueError('Несовпадение тактов')
             if args.cuts:
                 camera(scene, lens[:3], lens[3:6], lens[6])
+            elif args.entry:
+                camera(scene, (83, 1, 158), (23, -26, 87), 49)
             elif args.paper:
                 # Сверху виден и старый билет на матрасе за ногами Антона.
                 camera(scene, (53, 10, 201), (22, 9, 94), 59)
@@ -167,7 +174,7 @@ def encode(args):
         audio = ['-map', f'{len(sources)}:a:0', '-af', f'atrim=start_sample={start}:end_sample={end},'
                  f'asetpts=PTS-STARTPTS,apad=whole_len={length}', '-c:a', 'aac', '-b:a', '64k']
         label = 'Blender 4.3 Cycles  ·  Звук C++ вне UE'
-    filters = film_filters(args.plan, ticks, args.paper) if film else pair_filters(label, ticks, args.paper)
+    filters = film_filters(args.plan, ticks, args.paper) if film else pair_filters(label, ticks, args.paper, args.entry)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs,
                     '-filter_complex', ','.join(filters)+'[video]', '-map', '[video]', *audio,
                     '-c:v', 'libx264', '-crf', '22' if film else '19',
@@ -175,8 +182,8 @@ def encode(args):
                     '-video_track_timescale', '48000', '-movflags', '+faststart', args.out], check=True)
 
 
-def pair_filters(label, ticks, paper):
-    action = 'Передача билета' if paper else 'Царёв идёт за врачом'
+def pair_filters(label, ticks, paper, entry):
+    action = 'У койки Антона' if entry else 'Передача билета' if paper else 'Царёв идёт за врачом'
     filters = ['[0:v][1:v]hstack=inputs=2', 'pad=iw:ih+78:0:38:0x101c28',
                'drawbox=x=iw/2-1:y=0:w=2:h=ih-40:c=0x101c28:t=fill']
     for x, y, color, title in (
@@ -224,7 +231,7 @@ if __name__ == '__main__':
     for field in ('exe', 'data', 'utug', 'out'):
         render.add_argument(field, type=Path)
     render.add_argument('--samples', type=int, default=4)
-    render.add_argument('--tick', type=int, help='Отдельный JPEG, такт от начала Source или After (--paper) при 120 Гц')
+    render.add_argument('--tick', type=int, help='Отдельный JPEG, такт от начала Entry, Source или After (--paper) при 120 Гц')
     render.add_argument('--cuts', action='store_true', help='Камеры и углы обзора из C++')
     render.set_defaults(run=track)
     pair = modes.add_parser('compare')
@@ -235,10 +242,14 @@ if __name__ == '__main__':
     film = modes.add_parser('film')
     for field in ('story', 'pcm', 'plan', 'out'):
         film.add_argument(field, type=Path)
-    film.set_defaults(run=encode)
+    film.set_defaults(run=encode, entry=False)
     for mode in (render, pair, film):
         scope = mode.add_mutually_exclusive_group()
         scope.add_argument('--door', action='store_true', help='6 секунд у порога, 15 кадров/с')
         scope.add_argument('--paper', action='store_true', help='4 секунды передачи билета, 15 кадров/с')
+        if mode is not film:
+            scope.add_argument('--entry', action='store_true', help='Подход к койке, 15 кадров/с')
     options = parser.parse_args()
+    if options.entry and getattr(options, 'pcm', None):
+        parser.error('Для --entry сравниваем только движение')
     options.run(options)

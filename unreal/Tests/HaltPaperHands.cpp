@@ -273,6 +273,7 @@ template<class T> void Read(T& Out,const std::filesystem::path& File)
 }
 }
 
+#ifndef P35_HALT_PAPER_LIBRARY
 int main(int argc,char** argv)
 {
     if (argc!=3) return 2;
@@ -372,3 +373,4 @@ int main(int argc,char** argv)
     }
     return Good ? 0:1;
 }
+#endif

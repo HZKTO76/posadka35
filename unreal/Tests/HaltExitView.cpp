@@ -1,4 +1,4 @@
-// №79. Выход за врачом и передача билета. Изображение из игровых сеток, один такт у камеры и актёров.
+// №79. Подход к койке, выход за врачом и передача билета. Изображение из игровых сеток, один такт у камеры и актёров.
 #include "PosadkaHaltStage.h"
 #include "PosadkaHaltBody.h"
 #include "PosadkaUtug.h"
@@ -34,9 +34,13 @@ int main(int argc,char** argv)
     if (argc<6) return 2;
     X::Take V;
     V.Cut(X::Phase::Entry);
-    // Вариант 1 в HaltReview. Выбор на отметке 14 с, E на 10,2 с.
-    for (int I=0;I<1680;++I) V.Advance(1./120.,I==1679 ? 1:0,I==1224);
-    if (V.Now!=X::Phase::Source || !V.Caught || V.Pick!=1) return 1;
+    const bool Entry=std::string_view(argv[5])=="--entry";
+    if (!Entry)
+    {
+        // Вариант 1 в HaltReview. Выбор на отметке 14 с, E на 10,2 с.
+        for (int I=0;I<1680;++I) V.Advance(1./120.,I==1679 ? 1:0,I==1224);
+        if (V.Now!=X::Phase::Source || !V.Caught || V.Pick!=1) return 1;
+    }
     if (std::string_view(argv[5])=="--lamps")
     {
         std::cout<<X::Lights<Lamp>().size()<<'\n';
@@ -53,10 +57,10 @@ int main(int argc,char** argv)
         return !std::cout;
     }
     const bool Paper=std::string_view(argv[5])=="--paper";
-    const bool Detail=Paper || std::string_view(argv[5])=="--door";
+    const bool Detail=Entry || Paper || std::string_view(argv[5])=="--door";
     if ((Detail && argc<7) || std::string_view(argv[Detail ? 6:5])!="--mesh") return 2;
     const int Start=std::stoi(argv[3]),End=std::stoi(argv[4]);
-    if (Start<0 || End<Start || (Paper ? End>=480:End>1860)) return 2;
+    if (Start<0 || End<Start || (Entry ? End>=X::Seconds*V.Parts()*120:Paper ? End>=480:End>1860)) return 2;
     if (Paper)
     {
         // От начала Source до первого такта After в плане 1 прошло 15,5 с.
