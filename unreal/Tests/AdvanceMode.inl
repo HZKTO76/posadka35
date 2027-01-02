@@ -80,6 +80,8 @@ void AdvanceRuns(const fs::path& Root)
                 if (Route>=5) assert(V.Now==P::Choose && !V.Pick);
                 else {assert(V.Now==P::Tune);Key(K::Tab);assert(V.Now==P::Choose && !V.Pick);}
                 Key(K::Two);Wait(6*Hz);Key(K::One);
+                assert(V.Now==P::Review && V.Reconsider && Order.Pick==2);
+                Wait(4*Hz-1);
                 assert(V.Now==P::Choose && !Order.Pick && Book.Encode()==Original);
                 Key(Number(Pick));
                 if (Pick==3)

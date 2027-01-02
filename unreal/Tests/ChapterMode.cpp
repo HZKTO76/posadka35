@@ -134,8 +134,12 @@ struct APosadkaMode
     PosadkaBankYard::Run BankYard;
     std::vector<PosadkaBankYard::Event> YardRadio;
     void ClearBankYard(){}
-    void BankYardSound(PosadkaBankYard::Event E){YardRadio.push_back(E);}
-    void StopBankYardSound(){YardRadio.clear();}
+    void BankYardSound(PosadkaBankYard::Event E)
+    {
+        if (WithOutput) VoiceTail.Arm(.001*PosadkaBankYard::DurationMs);
+        YardRadio.push_back(E);
+    }
+    void StopBankYardSound(){VoiceTail={};YardRadio.clear();}
     bool TickBankYard(float);
     PosadkaEight::Order EightOrder;
     PosadkaBrace::Order BraceOrder;
@@ -432,14 +436,14 @@ struct APosadkaMode
     void EightSound(){EightCues.push_back(Motel.Eight.Now);}
     void BraceSound(){QueueTime(Motel.Brace);BraceCues.push_back(Motel.Brace.Now);}
     void CourtesySound(){QueueTime(Motel.Courtesy);CourtesyCues.push_back(Motel.Courtesy.Now);}
-    void BusStopSound(){BusStopCues.push_back(Motel.BusStop.Now);}
+    void BusStopSound(){if (WithOutput) VoiceTail.Arm(.001*Motel.BusStop.DurationMs());BusStopCues.push_back(Motel.BusStop.Now);}
     void AdvanceSound(){QueueTime(Motel.Fund);AdvanceCues.push_back(Motel.Fund.Now);}
     void StudioSound(){QueueTime(Motel.Studio);StudioCues.push_back(Motel.Studio.Now);}
     void WindowSound(){QueueTime(Motel.Window);WindowCues.push_back(Motel.Window.Now);}
     void StopEightSound(){EightCues.clear();}
     void StopBraceSound(){VoiceTail={};BraceCues.clear();}
     void StopCourtesySound(){VoiceTail={};CourtesyCues.clear();}
-    void StopBusStopSound(){BusStopCues.clear();}
+    void StopBusStopSound(){VoiceTail={};BusStopCues.clear();}
     void StopAdvanceSound(){VoiceTail={};AdvanceCues.clear();}
     void StopStudioSound(){VoiceTail={};StudioCues.clear();}
     void StopWindowSound(){VoiceTail={};WindowCues.clear();}
@@ -1370,6 +1374,7 @@ void Disk()
 #include "HomeRoute.inl"
 #include "LetterTrip.inl"
 #include "StudioTrip.inl"
+#include "AdvanceTrip.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1380,6 +1385,7 @@ void Disk()
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--advance-trip") {CheckFirstShift(argv[1],55);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
@@ -1476,6 +1482,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,46);
     CheckFirstShift(Root,49);
     CheckFirstShift(Root,52);
+    CheckFirstShift(Root,55);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

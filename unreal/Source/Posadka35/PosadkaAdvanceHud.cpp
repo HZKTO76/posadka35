@@ -48,8 +48,12 @@ void APosadkaHud::AdvanceDirection(const APosadkaMode& Mode,float Top,float W,fl
             Label(V.Source==PosadkaAdvance::Feed::None ? FString(UTF8_TO_TCHAR(V.Place())):
                 FString(TEXT("3    Собрать аванс в эфире    ·    "))+UTF8_TO_TCHAR(V.Place()),X+20,Y+87,17,Paper,785);
         }
+        else if (V.Now==Phase::Trial && V.T>=2.-1.e-6 && V.Gain!=V.Need())
+            Label(V.NextGain ? FString::Printf(TEXT("Следующая проба    ·    вход %d       E после ответа"),V.NextGain):
+                FString(TEXT("1 / 2 / 3    Выбрать вход для следующей пробы")),X+20,Y+59,18,Mint,785);
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    Подтвердить       1    Передумать"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
+            Label(V.Reconsider ? TEXT("1    Передумать    ·    Вернёмся к выбору после реплики"):
+                V.Ready() ? TEXT("E    Подтвердить       1    Передумать"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
         else Label(TEXT("52    /    ШУМОВОЙ ПОРОГ"),X+20,Y+59,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,785);
         if (Warn) Label(Mode.ChapterWarning,X+20,Footer+26,16,Amber,785);
