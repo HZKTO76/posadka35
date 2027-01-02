@@ -31,7 +31,21 @@ done
 for file in lot-lines.csv lines77.json; do cmp "$w/$file" "Docs/Handoff/Lot/$file"; done
 "${cc[@]}" Tests/LotSet.cpp -o "$w/LotSet"
 "$w/LotSet" "$data" "$utug" > "$w/lot-rig.csv" 2> "$w/lot-set.csv" || { cat "$w/lot-set.csv" >&2; exit 1; }
+"${cc[@]}" Tests/LotActing.cpp -o "$w/LotActing"
+"$w/LotActing" "$data" "$utug" > "$w/lot-acting.csv"
 bash Tests/ChapterUnity.sh
+if [[ ${REACTION:-0} == 1 ]]; then
+    film="$w/reaction"
+    mkdir -p "$film"
+    "${cc[@]}" Tests/LotExport.cpp -o "$film/LotExport"
+    "$film/LotExport" "$data" "$utug" "$film" 3 -1 > "$film/cue3.csv"
+    "${cc[@]}" Tests/LotClip.cpp -o "$w/LotClip"
+    "$w/LotClip" --reaction > "$film/reaction.s16"
+    read -ra times <<< "$(python3 -B Tests/ApronReaction.py --lot --times)"
+    [[ ${#times[@]} == 168 ]]
+    "${BPY:-python3}" Tests/StarletView.py "$data" "$film" "$utug" --width 480 --threads 3 --samples 12 --no-denoise --lot 3 --times "${times[@]}"
+    python3 -B Tests/ApronReaction.py --lot "$film" "$w/playback"
+fi
 if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then
     d="$w/scene"
     mkdir -p "$d"
