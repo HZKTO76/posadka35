@@ -19,7 +19,7 @@ void Run(int Hz,int Past,int Poster,int Pick,int Width,int Height)
         assert(B.Record(B.Page==2 ? Past:B.Page==35 && Poster==3 ? 2:1,true));
     const float Top=Hz==120 ? 176.f:145.f;
     if (Hz==120) M.ChapterWarning="Журнал недоступен";
-    int Pins=0,Views=0,Frames=0,Signals=0,Help=0;
+    int Pins=0,Views=0,Frames=0,ReelFrames=0,Signals=0,Help=0;
     const auto Pin=[&](X::Road::Point Goal,const char* Name)
     {
         H.Map(M,H.W0,H.H0);
@@ -38,14 +38,16 @@ void Run(int Hz,int Past,int Poster,int Pick,int Width,int Height)
         const auto& Panel=H.Boxes[0];
         if (V.Active())
         {
-            assert(H.Lines.empty() && H.Has("Сначала") && H.Has("К машине") && H.Has(V.Line()));
-            if (*V.Who()) assert(H.Has(V.Who()));
+            assert(H.Lines.empty() && H.Has("Сначала") && H.Has("К машине"));
+            if (*V.Line()) assert(H.Has(V.Line())==V.Caption());
+            if (*V.Who()) assert(H.Has(V.Who())==V.Caption());
             assert(Panel.X+.5*Panel.W==H.W0*.5 && Panel.Y+Panel.H==H.H0-12.);
             assert(!H.Has("Стрелка") && !H.Has("Читка"));
         }
         else assert(Panel.Y==Top && Panel.Y+Panel.H<Height-100. && H.Has("ПОКА ТЁПЛАЯ"));
         ++Frames;
-        assert(Frames<60*Hz);
+        if (V.Filming()) ++ReelFrames;
+        assert(Frames-ReelFrames<60*Hz && ReelFrames<34*Hz);
     };
     constexpr auto DK=PosadkaSpot::Road::DK;
     Pin(DK,"ДК · Показ");
@@ -110,8 +112,18 @@ void Run(int Hz,int Past,int Poster,int Pick,int Width,int Height)
             }
             else
             {
-                if (V.Now==Phase::Call) Draw("Аня");
-                if (V.Now==Phase::Watch) Draw("Читырка");
+                Draw(V.Now==Phase::Call ? "Аня":V.Now==Phase::Watch ? "Читырка":"Гимн аэрогриля");
+                // Имена и титры обеих реплик исчезают на промежутке
+                // между вопросом и ответом. Проверяем и кадры до начала речи.
+                const auto Ms=std::lround(1000.*V.T);
+                for (const auto& L:X::Dialogue::Lines)
+                {
+                    const bool Show=L.Scene==V.Now && (!L.Draft || L.Draft==V.Draft) &&
+                        Ms>=L.StartMs && Ms<L.StartMs+L.LimitMs;
+                    assert(H.Has(L.Text)==Show);
+                }
+                assert(H.Has("ЦАРЁВ")==(V.Caption() && V.Speaker()==X::Voice::Tsarev));
+                assert(H.Has("УТЮГ")==(V.Caption() && V.Speaker()==X::Voice::Utug));
                 Step();
             }
         }

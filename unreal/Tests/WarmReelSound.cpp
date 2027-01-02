@@ -35,19 +35,20 @@ void VerifyCuts()
         V.Cut(Phase::Choose);
         V.Advance(1./Hz,0,true);
         assert(V.Now==Phase::Greeting);
-        const Event Expected[]={Event::Greeting,Event::Unbox,Event::Vow,Event::Call,Event::Squint,
+        const Event Expected[]={Event::Greeting,Event::Unbox,Event::Ponder,Event::Vow,Event::Call,Event::Squint,
             Pick==1 ? Event::Erase:Event::TakeOne,Event::Watch};
         size_t At=0;
         for (int I=0;I<36*Hz && V.Filming();++I)
         {
-            const bool Quiet=V.Now==Phase::Ponder || V.Now==Phase::Edit;
+            const bool Quiet=V.Now==Phase::Edit;
             assert(V.Audible()!=Quiet);
             if (!V.T && !Quiet)
             {
                 assert(At<std::size(Expected) && V.Sound()==Expected[At]);
                 const auto Audio=Sound(V.Sound());
                 const auto Frames=std::lround(V.Duration(V.Now)*48000.);
-                assert(Audio.size()==size_t(2*Frames));
+                if (V.Now==Phase::Ponder) assert(Audio.empty());
+                else assert(Audio.size()==size_t(2*Frames));
                 ++At;
             }
             V.Advance(1./Hz,V.Now==Phase::Edit ? Pick:0,false);
