@@ -1156,8 +1156,7 @@ void APosadkaMode::EscapeSound(PosadkaEscape::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaEscape::Dialogue::Play(Cue,Story.Lead==PosadkaStory::Hero::Utyug);
     if (Track.empty()) {StopEscapeSound();return;}
-    PlayChapterSignal(this,EscapeNotice,Track,0.,true,
-        Cue==PosadkaEscape::Event::Keys);
+    PlayChapterSignal(this,EscapeNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopEscapeSound()
@@ -1191,9 +1190,11 @@ void APosadkaMode::EightSound()
     {
         if (EightNotice.IsValid()) EightNotice->Stop();
         EightNotice=nullptr;
+        VoiceTail={};
         return;
     }
-    PlayChapterSignal(this,EightNotice,Track,0.,true);
+    // Оставляем резерв для речи, сохраняя ровный темп двух четвёрок.
+    PlayChapterSignal(this,EightNotice,Track,0.,true,Motel.Eight.Now!=PosadkaEight::Phase::Count);
 }
 
 void APosadkaMode::EightTap(int I,bool Hit)
@@ -1209,6 +1210,7 @@ void APosadkaMode::StopEightSound()
     if (EightEcho.IsValid()) EightEcho->Stop();
     EightNotice=nullptr;
     EightEcho=nullptr;
+    VoiceTail={};
 }
 
 void APosadkaMode::BraceSound()

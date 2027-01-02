@@ -38,6 +38,58 @@ static void Reject()
         if (Fail==6) assert(M.User.View==&M.Other);
     }
 }
+// Тот же вход, что в репетиции Win64. После успешного нажатия рука
+// уже вытянута, с 0.27 до 2.55 с сторож поднимается на 35 см.
+static void Help(int Hz)
+{
+    namespace X=PosadkaCourtesy;
+    APosadkaMode M(false);
+    auto& N=M.Motel;
+    N.Number=55;N.Now=PosadkaStarlet::Step::Bed;
+    auto& V=N.Courtesy;
+    V.Pick=1;V.Cut(X::Phase::Help);V.Recoil=1.;
+    assert(M.StartStarlet() && M.CourtesySetReady());
+    auto* Glove=M.StarletParts[X::Set::Count];
+    assert(Glove->Visible && Near(Glove->Location,{48.,22.,92.79}));
+    const auto RejectChange=[&](auto& Value,auto Bad)
+    {
+        const auto Saved=Value;
+        Value=Bad;
+        assert(!M.CourtesySetReady());
+        Value=Saved;
+        assert(M.CourtesySetReady());
+    };
+    RejectChange(M.User.View,&M.Other);
+    RejectChange(M.User.Pawn,&M.Other);
+    RejectChange(M.Car->Ticking,true);
+    RejectChange(M.StarletEye->Camera.Registered,false);
+    RejectChange(M.StarletEye->Home.Location.X,1.);
+    RejectChange(M.StarletCut,-1);
+    RejectChange(M.StarletFriend->Utug,false);
+    RejectChange(M.StarletPatient->Visible,false);
+    RejectChange(M.StarletParts[0]->Owner,&M.Other);
+    RejectChange(M.StarletParts[1]->Registered,false);
+    RejectChange(M.StarletLights[3]->Visible,false);
+    RejectChange(Glove->Visible,false);
+    RejectChange(Glove->Location.Z,93.);
+    for (int I=1;I<=8*Hz;++I)
+    {
+        const auto Previous=Glove->Location;
+        V.Advance(1./Hz,0,false);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet() && M.CourtesySetReady());
+        Verify(M);
+        if (I<3*Hz) assert(Glove->Visible);
+        if (I>3*Hz) assert(!Glove->Visible);
+        if (I==Hz) RejectChange(Glove->Location,Previous);
+        if (I==Hz*13/5) assert(Near(Glove->Location,{33.,22.,127.}));
+        if (I==4*Hz) RejectChange(Glove->Visible,true);
+        assert(V.Now==(I<8*Hz ? X::Phase::Help:X::Phase::Review));
+    }
+    assert(V.T==0. && M.User.Cuts==5);
+    M.StopStarlet();Restored(M,true);
+    assert(!M.CourtesySetReady() && M.User.View==M.Car);
+}
 static unsigned long long Run(int Hz,int Plan)
 {
     APosadkaMode M(false);
@@ -66,6 +118,7 @@ static unsigned long long Run(int Hz,int Plan)
             assert(Lights[0]->Power>0 && Lights[1]->Power>0 && !Lights[3]->Power);
         if (V.Now>X::Phase::Blackout)
             assert(!Lights[0]->Power && !Lights[1]->Power && Lights[3]->Power>0);
+        assert(M.CourtesySetReady()==(V.Pick==1 && (V.Now==X::Phase::Help || V.Ready())));
         Seen|=Verify(M);
         CourtesyReview::Next(N,Plan,I*120/Hz,Hz);
         assert(M.UpdateStarlet());
@@ -86,6 +139,7 @@ static int CourtesyCases()
     std::puts("hz,plan,frames,cuts,pick,misses,shots_hex");
     for (int Hz:{30,60,120})
     {
+        CourtesyWorld::Help(Hz);
         unsigned long long Seen=0;
         for (int Plan:{1,2,3,4}) Seen|=CourtesyWorld::Run(Hz,Plan);
         assert(Seen==0x7ff);

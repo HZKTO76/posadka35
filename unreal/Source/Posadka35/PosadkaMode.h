@@ -874,6 +874,9 @@ public:
     int32 AdvanceProbeFrame=-1;
     bool TickAdvanceProbe();
     bool AdvanceSetReady() const;
+    int32 CourtesyProbeFrame=-1;
+    bool TickCourtesyProbe();
+    bool CourtesySetReady() const;
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();
@@ -891,7 +894,7 @@ public:
     void PlayIdent(int Cuts);
     void CloseDebt();
     bool bChapters=false;
-    bool bStudioTrial=false;
+    bool bStudioTrial=false,bBankTrial=false;
     PosadkaPlayout::Tail VoiceTail;
     PosadkaChapters::Rehearsal Chapters;
     FString ChapterWarning;

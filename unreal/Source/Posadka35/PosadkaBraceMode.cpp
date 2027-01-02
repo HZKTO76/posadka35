@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -9,8 +10,12 @@ bool APosadkaMode::TickBrace(float Dt)
     auto& V=Motel.Brace;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Tab=Hit(EKeys::Tab),Back=Hit(EKeys::BackSpace),Replay=Hit(EKeys::R);
-    const bool Act=!Tab && Hit(EKeys::E);
+    const bool Back=Hit(EKeys::BackSpace),Enter=Hit(EKeys::Enter);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Enter || Back,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
+    const bool Cancel=Back && !Conflict;
+    const bool Tab=Controls.Transfer,Act=Controls.Use,Replay=Controls.Retry;
     if (B.Page!=56 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -20,14 +25,15 @@ bool APosadkaMode::TickBrace(float Dt)
     }
     if (!V.Active())
     {
-        if (Back && BraceOrder.Active() && CanPassKey()) {BraceOrder={};SaveChapters();return true;}
+        if (Conflict && CanPassKey()) return true;
+        if (Cancel && BraceOrder.Active() && CanPassKey()) {BraceOrder={};SaveChapters();return true;}
         if (Tab)
         {
-            if (!Replay && CanPassKey()) PassKey();
+            if (CanPassKey()) PassKey();
             return true;
         }
         const auto Parking=Car->GetActorLocation();
-        if (!Act || Replay || !ChapterRole() || !CanPassKey() ||
+        if (!Act || !ChapterRole() || !CanPassKey() ||
             !(X::Distance(.01*Parking.X,.01*Parking.Y)<=X::Radius)) return false;
         Motel={};Motel.Number=56;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,BraceOrder);
@@ -36,13 +42,13 @@ bool APosadkaMode::TickBrace(float Dt)
         else if (V.Audible()) BraceSound();
         return true;
     }
-    if (Back || !ChapterRole()) {StopStarlet();return true;}
+    if (Cancel || !ChapterRole()) {StopStarlet();return true;}
     const int Previous=V.Pick,Last=V.Detent();
-    const int Pick=Tab ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
-    const bool Accept=V.Ready() && Act && !Pick && !Replay;
+    const int Pick=Controls.Pick;
+    const bool Accept=V.Ready() && Act;
     const auto Was=V.Now;
     if (Replay) {StopBraceSound();V.Begin(B,{});}
-    else if (!Accept) V.Advance(Dt,Pick,Act,!Tab && Driver->IsInputKeyDown(EKeys::E));
+    else if (!Accept) V.Advance(Dt,Pick,Act,!Tab && !Conflict && Driver->IsInputKeyDown(EKeys::E));
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Pick && V.Progress()==BraceOrder && B.Record(V.Pick,true))

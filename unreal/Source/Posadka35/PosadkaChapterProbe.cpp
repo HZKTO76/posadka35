@@ -11,6 +11,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (CourtesyProbeFrame>=0) return TickCourtesyProbe();
     if (AdvanceProbeFrame>=0) return TickAdvanceProbe();
     if (StudioProbeFrame>=0) return TickStudioProbe();
     if (ChapterProbeCuts==63 && !Cafe.Open && Chapters.Book.Page==1) return TickEncoreProbe();
@@ -198,5 +199,54 @@ bool APosadkaMode::TickAdvanceProbe()
         !ChapterDisk.empty() || AdvanceOrder.Active() || Chapters.Book.Page!=1)
         return Fail(TEXT("Не подтверждён возврат из бокса БПАН"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1"));
+    CourtesyProbeFrame=0;
+    return false;
+}
+
+// Изолированный дубль без переезда и записи в журнал. На улице руль
+// передаётся через ту же проверку остановки и смены модели, что при игре.
+bool APosadkaMode::TickCourtesyProbe()
+{
+    using P=PosadkaCourtesy::Phase;
+    using Lead=PosadkaStory::Hero;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==55 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || CourtesyOrder.Active() || Walker ||
+        Driver->GetPawn()!=Car || !IsValid(Car->Pilot))
+        return Fail(TEXT("Изменилось состояние кампании у банка"));
+    auto& V=Motel.Courtesy;
+    if (!CourtesyProbeFrame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled() ||
+            Story.Lead!=Lead::Tsarev || !Car->Pilot->HasRole(false) || !PassKey())
+            return Fail(TEXT("Не удалось передать ключи Утюгу у банка"));
+        Motel={};Motel.Number=55;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Pick=1;V.Cut(P::Grip);V.T=V.Open();
+        V.Advance(1./60.,0,true);
+        if (V.Now!=P::Help || V.Recoil!=1. || !StartStarlet())
+            return Fail(TEXT("Не начался подъём сторожа"));
+    }
+    if (Story.Lead!=Lead::Utyug || !Car->Pilot->HasRole(true) || V.Now!=P::Help ||
+        V.Pick!=1 || !CourtesySetReady())
+        return Fail(TEXT("В банке потеряна рука сторожа, камера или участник сцены"));
+    V.Advance(1./60.,0,false);
+    Motel.Clock=V.Clock;Motel.T=V.T;
+    ++CourtesyProbeFrame;
+    if (!UpdateStarlet() || !CourtesySetReady())
+        return Fail(TEXT("Не обновилась сцена со сторожем"));
+    if (CourtesyProbeFrame<480) return false;
+    if (V.Now!=P::Review || V.T!=0. || V.Pick!=1)
+        return Fail(TEXT("Подъём сторожа прервался"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled() || !Car->DriverVisible() ||
+        !ChapterDisk.empty() || CourtesyOrder.Active() || Chapters.Book.Page!=1 ||
+        !PassKey() || Story.Lead!=Lead::Tsarev || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Не подтверждён возврат за руль после банка"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_COURTESY_OK frames=480 hand=1 page=1"));
     return true;
 }

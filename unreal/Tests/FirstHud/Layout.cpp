@@ -3,6 +3,7 @@
 #include "PosadkaFirstCamera.h"
 #include "PosadkaTwoKeys.h"
 #include "PosadkaEncorePose.h"
+#include "PosadkaGarageTake.h"
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -14,8 +15,14 @@
 
 namespace
 {
-struct FLinearColor { static constexpr int Black=0; };
-enum { White=1,Cyan,Grey,Amber,Panel };
+struct FLinearColor
+{
+    float R,G,B;
+    static const FLinearColor Black;
+    bool operator==(const FLinearColor&) const=default;
+};
+const FLinearColor FLinearColor::Black{};
+constexpr FLinearColor White{.89f,.94f,1.f},Grey{.51f,.62f,.72f},Cyan{.038f,.69f,.98f},Amber{1.f,.54f,.064f};
 
 struct Rect
 {
@@ -28,9 +35,10 @@ struct Rect
 
 struct Layout
 {
-    float W,H;
+    float WidthUnits,HeightUnits;
     PosadkaStory::FirstTake Debut;
     PosadkaStory::Encore Remix;
+    PosadkaChapters::GarageTake GarageTake;
     std::array<Rect,5> Bounds{};
     int Labels=0,Strips=0,Mattes=0;
     bool Title=false,Prompt=false,Controls=false,Speaker=false,Words=false;
@@ -38,20 +46,20 @@ struct Layout
     Layout(int Width,int Height)
     {
         const float Unit=std::min(Width/1280.f,Height/720.f);
-        W=Width/Unit;
-        H=Height/Unit;
+        WidthUnits=Width/Unit;
+        HeightUnits=Height/Unit;
     }
 
-    void Box(float X,float Y,float Width,float Height,int Tone)
+    void Box(float X,float Y,float Width,float Height,FLinearColor Tone)
     {
         assert(X>=-.001f && Y>=-.001f && Width>0 && Height>0);
-        assert(X+Width<=W+.001f && Y+Height<=H+.001f);
+        assert(X+Width<=WidthUnits+.001f && Y+Height<=HeightUnits+.001f);
         if (Tone==FLinearColor::Black)
         {
             ++Mattes;
-            const auto A=PosadkaFirst::Gate(W,H);
-            if (Width==W) assert(Height==A.Band);
-            else assert(Width==A.Side && Height==H-2*A.Band);
+            const auto A=PosadkaFirst::Gate(WidthUnits,HeightUnits);
+            if (Width==WidthUnits) assert(Height==A.Band);
+            else assert(Width==A.Side && Height==HeightUnits-2*A.Band);
         }
         if (Height==3.f)
         {
@@ -65,10 +73,10 @@ struct Layout
         }
     }
 
-    void Label(std::string_view Text,float X,float Y,float Size,int Tone,float Width,bool Center=false)
+    void Label(std::string_view Text,float X,float Y,float Size,FLinearColor Tone,float Width,bool Center=false)
     {
         if (Center) X-=Width*.5f;
-        assert(!Text.empty() && X>=0 && Y>=Size*.5f && Y+Size*.5f<=H && X+Width<=W);
+        assert(!Text.empty() && X>=0 && Y>=Size*.5f && Y+Size*.5f<=HeightUnits && X+Width<=WidthUnits);
         const Rect Here{X,Y-Size*.5f,X+Width,Y+Size*.5f};
         assert(Labels<int(Bounds.size()));
         for (int I=0;I<Labels;++I) assert(Bounds[I].Apart(Here));
@@ -82,7 +90,8 @@ struct Layout
                 assert((Tone==Cyan)==(Remix.Window() || Remix.Sampled));
                 if (Remix.Window()) assert(Text.starts_with(Remix.Down ? "Отпусти E":"E "));
             }
-            if (Text.find("Backspace")!=Text.npos && Text.find("R ")!=Text.npos) Controls=true;
+            if (Text.find("Backspace")!=Text.npos && Text.find("R ")!=Text.npos)
+                Controls=Text.ends_with(GarageTake.Active() ? "Выйти":"Пропустить");
             if (Text==PosadkaStory::Name(Remix.Speaker())) Speaker=true;
             if (Text==Remix.Line()) Words=true;
             return;
@@ -103,9 +112,12 @@ struct Layout
         if (Text==Debut.Line()) Words=true;
     }
 
+    void DrawEncore(const Layout&,float,float);
+
     void Draw()
     {
         const auto* Mode=this;
+        const float W=WidthUnits,H=HeightUnits;
 #include "TakeHud.inl"
     }
 
@@ -114,14 +126,14 @@ struct Layout
         Labels=Strips=Mattes=0;
         Title=Prompt=Controls=Speaker=Words=false;
         Draw();
-        const auto A=PosadkaFirst::Gate(W,H);
+        const auto A=PosadkaFirst::Gate(WidthUnits,HeightUnits);
         assert(Mattes==(A.Side>0 ? 4:2) && Title && Prompt && Controls);
-        assert(std::abs((W-2*A.Side)/(H-2*A.Band)-2.39f)<.0001f);
+        assert(std::abs((WidthUnits-2*A.Side)/(HeightUnits-2*A.Band)-2.39f)<.0001f);
         for (int I=0;I<Labels;++I)
-            assert(Bounds[I].B<=A.Band || Bounds[I].T>=H-A.Band);
+            assert(Bounds[I].B<=A.Band || Bounds[I].T>=HeightUnits-A.Band);
         const double Shot=Remix.Open() ? PosadkaEncore::Camera(Remix.Time).Fov:PosadkaFirst::Camera(Debut.Time).Fov;
         constexpr double Rad=3.141592653589793/360.;
-        const double Actual=std::tan(A.Fov(Shot)*Rad)*(W-2*A.Side)/W;
+        const double Actual=std::tan(A.Fov(Shot)*Rad)*(WidthUnits-2*A.Side)/WidthUnits;
         assert(std::abs(Actual-std::tan(Shot*Rad))<1.e-6);
         if (Remix.Open())
         {
@@ -132,6 +144,9 @@ struct Layout
         assert(Labels==(Words ? 5:3) && Strips==int(Debut.Window()));
     }
 };
+using APosadkaHud=Layout;
+using APosadkaMode=Layout;
+#include "DrawEncore.inl"
 }
 
 int main()
@@ -140,9 +155,10 @@ int main()
     for (auto [Width,Height]:{std::pair{1280,720},std::pair{1024,768},std::pair{2560,1080},
                               std::pair{3440,1440},std::pair{3840,1080}})
     for (auto Choice:{PosadkaStory::Job::Kept,PosadkaStory::Job::Broken})
-    for (bool Hit:{true,false})
+    for (bool Hit:{true,false}) for (bool Chapter:{true,false})
     {
         Layout L(Width,Height);
+        if (Chapter) L.GarageTake.Now=PosadkaChapters::GarageTake::Part::Film;
         L.Remix.Start(PosadkaStory::Hero::Tsarev,Choice,true);
         int Buttons=0;
         for (int I=0;I<960;++I)
@@ -154,7 +170,7 @@ int main()
         }
         assert(!L.Remix.Open() && Buttons==(Hit ? 16:78));
     }
-    std::printf("Encore HUD: 5 resolutions, both edits, hit and held E, %d frames OK\n",Count);
+    std::printf("Encore HUD: 5 resolutions, both modes, both edits, hit and held E, %d frames OK\n",Count);
     int Total=0;
     for (auto [Width,Height]:{std::pair{1280,720},std::pair{1024,768},std::pair{2560,1080},
                               std::pair{3440,1440},std::pair{3840,1080}})

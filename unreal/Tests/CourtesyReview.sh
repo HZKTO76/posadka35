@@ -17,7 +17,7 @@ done
 bash Tests/StarletWorld.sh "$w" --courtesy
 "$w/StarletWorld" --busstop >"$w/busstop-world.csv"
 cmp "$w/busstop-world.csv" Docs/Handoff/BusStop/busstop-world.csv
-for part in Lines Sound Set Cast Paths Profiles; do
+for part in Lines Sound Set Cast Focus Paths Profiles; do
     "${cc[@]}" "Tests/Courtesy$part.cpp" -o "$w/Courtesy$part"
 done
 "$w/CourtesyLines" "$w/lines55.json" >"$w/courtesy-lines.csv"
@@ -28,6 +28,7 @@ cmp "$w/lines55.json" Docs/Handoff/Courtesy/lines55.json
 "$w/CourtesySound" >"$w/courtesy-sound.csv"
 "$w/CourtesySet" >"$w/courtesy-set.csv"
 "$w/CourtesyCast" "$data" "$utug" >"$w/courtesy-cast.csv"
+"$w/CourtesyFocus" "$data" "$utug" >"$w/courtesy-focus.csv"
 if [[ ${CLIPS:-0} == 1 ]]; then
     q="$w/shots"
     mkdir -p "$q"

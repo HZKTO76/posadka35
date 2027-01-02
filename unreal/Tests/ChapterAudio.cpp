@@ -3193,6 +3193,7 @@ int main()
         assert(!Bank.EightNotice.IsValid() && !Bank.EightEcho.IsValid() && Device.Starts==Starts);
         Bank.EightSound();
         auto* Count=Device.Wave;
+        assert(!Bank.VoiceTail.End);
         const int CountFades=Device.Fades;
         assert(Bank.EightNotice.P==&Device && Device.Playing && !Device.bIsUISound);
         assert(Count->Queued==PosadkaEight::Foley::Sound(V));
@@ -3212,9 +3213,11 @@ int main()
         V.Misses=2;Bank.EightSound();
         assert(!Device.Playing && !Bank.EightNotice.IsValid() && Echo.Playing);
         V.Cut(P::Reply);Bank.EightSound();
+        assert(Bank.VoiceTail.End==6.);
         assert(Device.Playing && Echo.Playing && Echo.Fades==7);
         assert(Device.Wave->Queued==PosadkaEight::Foley::Sound(V));
         Bank.StopEightSound();Bank.StopEightSound();
+        assert(!Bank.VoiceTail.End);
         assert(!Bank.EightEcho.IsValid() && !Bank.EightNotice.IsValid() && !Device.Playing && !Echo.Playing);
     }
     {

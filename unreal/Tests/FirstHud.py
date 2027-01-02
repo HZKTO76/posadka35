@@ -24,8 +24,14 @@ def main():
         hud, re.MULTILINE | re.DOTALL))
     if len(blocks) != 2:
         raise RuntimeError("Expected Debut.Open() and Remix.Open() blocks in PosadkaHud.cpp")
+    garage = (code / "PosadkaGarageTakeHud.cpp").read_text(encoding="utf-8")
+    encore = re.search(r"^void APosadkaHud::DrawEncore\(const APosadkaMode& Mode,float W,float H\)\n\{\n.*?^\}$",
+                       garage, re.MULTILINE | re.DOTALL)
+    if not encore or "DrawEncore(*Mode,W,H);" not in blocks[0].group():
+        raise RuntimeError("Expected Remix to dispatch to DrawEncore in PosadkaGarageTakeHud.cpp")
     with tempfile.TemporaryDirectory(prefix="p35-first-hud-") as tmp:
         work = Path(tmp)
+        (work / "DrawEncore.inl").write_text(encore.group() + "\n", encoding="utf-8")
         (work / "TakeHud.inl").write_text("\n".join(b.group() for b in blocks) + "\n", encoding="utf-8")
         exe = work / ("hud.exe" if os.name == "nt" else "hud")
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra",

@@ -12,13 +12,19 @@ $Tools = Join-Path $Tmp 'Engine/Build/BatchFiles'
 $Script = [IO.File]::ReadAllText((Join-Path $Source 'BuildWindows.ps1')).Replace('RunUAT.bat','Fixture.ps1')
 $Build = Join-Path $Tmp 'BuildWindows.ps1'
 [IO.File]::WriteAllText($Build, $Script)
-foreach ($Leaf in 'Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Write-PosadkaArchive.ps1') {
+foreach ($Leaf in 'Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Write-PosadkaArchive.ps1') {
     Copy-Item -LiteralPath (Join-Path $Source $Leaf) -Destination $Tmp
 }
 if (-not (Select-String -LiteralPath (Join-Path $Tmp 'Play-Chapters.cmd') -Pattern '^start .*Posadka35\.exe" .*\-PosadkaChapters\b' -Quiet)) {
     throw 'Chapter launcher must start the packaged campaign'
 }
 $Trial = (Get-Content -LiteralPath (Join-Path $Tmp 'Play-Studio.cmd') | Where-Object { $_ -match '^start ' })
+$Bank = (Get-Content -LiteralPath (Join-Path $Tmp 'Play-Bank.cmd') | Where-Object { $_ -match '^start ' })
+if ($Bank -notmatch 'Posadka35\.exe" -PosadkaChapters -PosadkaBankTrial\b' -or
+    $Bank -match 'PosadkaStudioTrial' -or $Trial -match 'PosadkaBankTrial' -or
+    (Select-String -LiteralPath (Join-Path $Tmp 'Play-Chapters.cmd') -Pattern 'PosadkaBankTrial' -Quiet)) {
+    throw 'The bank trial must not load or modify the regular profile.'
+}
 if ($Trial -notmatch 'Posadka35\.exe" -PosadkaChapters -PosadkaStudioTrial\b' -or
     (Select-String -LiteralPath (Join-Path $Tmp 'Play-Chapters.cmd') -Pattern 'PosadkaStudioTrial' -Quiet)) {
     throw 'The studio trial and the saved campaign need independent launchers.'
@@ -72,6 +78,10 @@ if ($Chapters) {
     if ($Fault -eq 'advanceNoSlip') { $Message = $Message.Replace('slip=1','slip=0') }
     if ($Fault -eq 'advanceShort') { $Message = $Message.Replace('frames=360','frames=359') }
     if ($Fault -eq 'advanceWrongPage') { $Message += '0' }
+    if ($Fault -ne 'courtesyMissing') { $Message += ' POSADKA_CHAPTER_COURTESY_OK frames=480 hand=1 page=1' }
+    if ($Fault -eq 'courtesyNoHand') { $Message = $Message.Replace('hand=1','hand=0') }
+    if ($Fault -eq 'courtesyShort') { $Message = $Message.Replace('frames=480','frames=479') }
+    if ($Fault -eq 'courtesyWrongPage') { $Message += '0' }
     if ($Fault -eq 'chapterConflict') { $Message += ' POSADKA_SMOKE_FAILED' }
     [IO.File]::WriteAllText($Log, $Message)
     return 0
@@ -216,7 +226,7 @@ function Invoke-PackageCase([string]$Output, [bool]$Only, [string]$Fault, [strin
         return
     }
     if ($Files.Count -ne 1) { throw 'Expected one completed ZIP.' }
-    foreach ($Leaf in 'Play-Chapters.cmd','Play-RX6600.cmd','Play-Studio.cmd') {
+    foreach ($Leaf in 'Play-Chapters.cmd','Play-RX6600.cmd','Play-Studio.cmd','Play-Bank.cmd') {
         $Staged = Join-Path $Files[0].DirectoryName "Windows/$Leaf"
         if ((Get-FileHash -LiteralPath $Staged).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Source $Leaf)).Hash) {
             throw "Wrong launcher staged for $Leaf"
@@ -229,7 +239,7 @@ function Invoke-PackageCase([string]$Output, [bool]$Only, [string]$Fault, [strin
     }
     $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
     try {
-        if ($Zip.Entries.Count -ne 14 -or -not $Zip.GetEntry('Windows/Play-Studio.cmd') -or
+        if ($Zip.Entries.Count -ne 15 -or -not $Zip.GetEntry('Windows/Play-Bank.cmd') -or -not $Zip.GetEntry('Windows/Play-Studio.cmd') -or
             -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
             -not $Zip.GetEntry('Windows/bootstrap.dll') -or -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/second.ucas') -or
             -not $Zip.GetEntry('Windows/Play-RX6600.cmd') -or
@@ -339,7 +349,8 @@ try {
     Test-Package $false music 'smoke test failed' $true
     foreach ($Issue in 'voices','carry','shortBank','prefix','chapterLaunch','chapterSilent','chapterMissing','chapterWrongPage','chapterConflict','garageMissing','garageWrongPage','garageNoBell',
         'studioMissing','studioNoHold','studioShort','studioWrongPage',
-        'advanceMissing','advanceNoSlip','advanceShort','advanceWrongPage') {
+        'advanceMissing','advanceNoSlip','advanceShort','advanceWrongPage',
+        'courtesyMissing','courtesyNoHand','courtesyShort','courtesyWrongPage') {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true
@@ -348,7 +359,7 @@ try {
     }
     foreach ($Entry in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe','Engine/Binaries/runtime.dll',
         'Posadka35/Content/Paks/second.ucas','Posadka35/Content/Paks/game.utoc','Posadka35/Content/Paks/game.pak',
-        'Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
+        'Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
         Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
     }
     Write-Host "Win64 fixture passed: $($Counts.Ready) package modes, $($Counts.Rejected) failure paths and 2 host diagnostics."

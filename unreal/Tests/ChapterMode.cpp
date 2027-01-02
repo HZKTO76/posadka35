@@ -433,14 +433,14 @@ struct APosadkaMode
     void BraceRatchet(int Quarter){Clicks.push_back(Quarter);}
     std::vector<int> Taps;
     void EightTap(int I,bool Hit){Taps.push_back(Hit ? I:-I-1);}
-    void EightSound(){EightCues.push_back(Motel.Eight.Now);}
+    void EightSound(){EightCues.push_back(Motel.Eight.Now);QueueTime(Motel.Eight);}
     void BraceSound(){QueueTime(Motel.Brace);BraceCues.push_back(Motel.Brace.Now);}
     void CourtesySound(){QueueTime(Motel.Courtesy);CourtesyCues.push_back(Motel.Courtesy.Now);}
     void BusStopSound(){if (WithOutput) VoiceTail.Arm(.001*Motel.BusStop.DurationMs());BusStopCues.push_back(Motel.BusStop.Now);}
     void AdvanceSound(){QueueTime(Motel.Fund);AdvanceCues.push_back(Motel.Fund.Now);}
     void StudioSound(){QueueTime(Motel.Studio);StudioCues.push_back(Motel.Studio.Now);}
     void WindowSound(){QueueTime(Motel.Window);WindowCues.push_back(Motel.Window.Now);}
-    void StopEightSound(){EightCues.clear();}
+    void StopEightSound(){EightCues.clear();VoiceTail={};}
     void StopBraceSound(){VoiceTail={};BraceCues.clear();}
     void StopCourtesySound(){VoiceTail={};CourtesyCues.clear();}
     void StopBusStopSound(){VoiceTail={};BusStopCues.clear();}
@@ -655,7 +655,7 @@ struct APosadkaMode
     int CafeHandoff=0;
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
-    bool bChapterProbe=false,bStudioTrial=false;
+    bool bChapterProbe=false,bStudioTrial=false,bBankTrial=false;
     int Lives=0,Tracks=0;
     // The set is virtual. The shot timing, player roles and book are live.
     bool bChapters=true,bFreeDuo=true,bStory=false,bStoryRehearsal=true,bLeadPending=false;
@@ -672,6 +672,9 @@ struct APosadkaMode
     bool TickEncoreProbe();
     int StudioProbeFrame=-1;
     bool TickStudioProbe();
+    int CourtesyProbeFrame=-1;
+    bool TickCourtesyProbe();
+    bool CourtesySetReady() const {return Camera && Stage && Motel.Number==55 && Motel.Courtesy.Active();}
     int AdvanceProbeFrame=-1;
     bool TickAdvanceProbe();
     bool AdvanceSetReady() const {return Camera && Stage && Motel.Number==52 && Motel.Fund.Active();}
@@ -867,7 +870,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if ((bStudioTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || bBankTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();
@@ -1378,6 +1381,7 @@ void Disk()
 #include "LetterTrip.inl"
 #include "StudioTrip.inl"
 #include "AdvanceTrip.inl"
+#include "BankTrip.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1389,6 +1393,7 @@ int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance-trip") {CheckFirstShift(argv[1],55);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
@@ -1487,6 +1492,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,49);
     CheckFirstShift(Root,52);
     CheckFirstShift(Root,55);
+    CheckFirstShift(Root,60);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

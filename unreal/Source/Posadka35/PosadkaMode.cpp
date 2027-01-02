@@ -293,6 +293,7 @@ void APosadkaMode::BeginPlay()
     bFreeDuo=(!Smoke || bChapterProbe) && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
     bChapters=bFreeDuo && FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters"));
     bStudioTrial=bChapters && !Smoke && FParse::Param(FCommandLine::Get(),TEXT("PosadkaStudioTrial"));
+    bBankTrial=bChapters && !Smoke && !bStudioTrial && FParse::Param(FCommandLine::Get(),TEXT("PosadkaBankTrial"));
     int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
     FString WantedCar;
     if (!Smoke && FParse::Value(FCommandLine::Get(),TEXT("-Car="),WantedCar))
@@ -1847,10 +1848,10 @@ void APosadkaMode::TickSession(float DeltaSeconds)
         Quality = Upscale.Status();
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
-    // При загрузке №81 с другой машиной оставляем доступ к выбору Читырки.
+    // При загрузке №58 или №81 с другой машиной оставляем доступ к выбору Читырки.
     const bool bLineDriving=LineOrder.Active() && Variant==PosadkaLineup::Torp;
     if (!CylinderOwn && !Walker && !bBrake && Press(EKeys::G) &&
-        (bGarage || (!EscapeOrder.Active() && !bLineDriving))) Workshop();
+        (bGarage || (!EscapeOrder.LocksGarage(Variant==PosadkaLineup::Torp) && !bLineDriving))) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
     if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;

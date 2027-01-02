@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -9,8 +10,12 @@ bool APosadkaMode::TickEight(float Dt)
     auto& V=Motel.Eight;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Tab=Hit(EKeys::Tab),Back=Hit(EKeys::BackSpace),Replay=Hit(EKeys::R);
-    const bool Act=!Tab && Hit(EKeys::E);
+    const bool Back=Hit(EKeys::BackSpace),Enter=Hit(EKeys::Enter);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Enter || Back,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
+    const bool Cancel=Back && !Conflict;
+    const bool Tab=Controls.Transfer,Act=Controls.Use,Replay=Controls.Retry;
     if (B.Page!=57 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -20,10 +25,11 @@ bool APosadkaMode::TickEight(float Dt)
     }
     if (!V.Active())
     {
-        if (Back && EightOrder.Active() && CanPassKey()) {EightOrder={};SaveChapters();return true;}
+        if (Conflict && CanPassKey()) return true;
+        if (Cancel && EightOrder.Active() && CanPassKey()) {EightOrder={};SaveChapters();return true;}
         if (Tab) return false;
         const auto Parking=Car->GetActorLocation();
-        if (!Act || Replay || !ChapterRole() || !CanPassKey() ||
+        if (!Act || !ChapterRole() || !CanPassKey() ||
             !(X::Distance(.01*Parking.X,.01*Parking.Y)<=X::Radius)) return false;
         Motel={};Motel.Number=57;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,EightOrder);
@@ -32,10 +38,10 @@ bool APosadkaMode::TickEight(float Dt)
         else if (V.Audible()) EightSound();
         return true;
     }
-    if (Back || !ChapterRole()) {StopStarlet();return true;}
+    if (Cancel || !ChapterRole()) {StopStarlet();return true;}
     const int Previous=V.Serial,Bar=V.Bar;
-    const int Pick=Tab ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
-    const bool Accept=V.Ready() && Act && !Pick && !Replay;
+    const int Pick=Controls.Pick;
+    const bool Accept=V.Ready() && Act;
     const auto Was=V.Now;
     if (Replay) {StopEightSound();V.Begin(B,{});}
     else if (!Accept) V.Advance(Dt,Pick,Act);

@@ -11,7 +11,7 @@ void FundRuns(const fs::path& Root)
     const auto Number=[](int I){return I==1 ? K::One:I==2 ? K::Two:K::Three;};
     std::ofstream Csv(Root/"fund-runs.csv");
     Csv<<"hz,charges,first,pick,dollars,restores,replies,bytes\n";
-    int Runs=0,Bad=0,Resumes=0;
+    int Runs=0,Bad=0,Resumes=0,Conflicts=0,Tails=0;
     for (int Charges=0;Charges<8;++Charges)
     {
         auto B=AdvanceReview::Book(1);
@@ -51,6 +51,27 @@ void FundRuns(const fs::path& Root)
                 auto& S=M.FundSignal;
                 const auto Key=[&](K Input){M.Key(Input,Hz);};
                 const auto Wait=[&](int Frames){for (int I=0;I<Frames;++I) Key(K::None);};
+                const auto Pairs=[&]()
+                {
+                    const auto Lead=M.Story.Lead;
+                    const auto Disk=Read();
+                    const auto Saved=O;
+                    const auto State=V.Now;
+                    const int Item=V.Item;
+                    constexpr K Edges[]={K::Tab,K::E,K::BackSpace,K::R,K::One,K::Two,K::Three,K::Enter};
+                    for (K A:Edges) for (K D:Edges) if (A<D)
+                    {
+                        const double Before=S.Time;
+                        const bool Playing=S.Live;
+                        M.User.Key=A;M.User.Chord=D;
+                        assert(M.TickChapters(1.f/Hz));
+                        M.User.Key=M.User.Chord=K::None;
+                        assert(M.Story.Lead==Lead && O==Saved && V.Now==State && V.Item==Item && !V.Reconsider);
+                        assert(S.Live==Playing && (!Playing || S.Time>Before));
+                        ++Conflicts;
+                    }
+                    assert(Read()==Disk);
+                };
                 int Restarts=0;
                 const auto Restore=[&]()
                 {
@@ -69,7 +90,7 @@ void FundRuns(const fs::path& Root)
                     Restore();Key(K::E);assert(V.Now==Phase && !V.T && V.Progress()==O);
                 };
                 const auto Garage=[&](){M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};};
-                Garage();
+                Garage();Pairs();
                 assert(M.ChapterRole());Key(K::Tab);Key(K::E);assert(!V.Active() && !M.ChapterRole());Key(K::Tab);
                 M.Steady=false;Key(K::E);assert(!V.Active());M.Steady=true;
                 M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;assert(!V.Active());
@@ -77,7 +98,7 @@ void FundRuns(const fs::path& Root)
                 M.Stage=false;Key(K::E);M.Stage=true;assert(!V.Active() && M.bFundMissing && Read()==Original);
                 Key(K::E);assert(V.Now==P::Entry && !M.bFundMissing && V.Yard==B.ExchangeYard);
                 Key(K::Tab);Wait(36*Hz/5-1);assert(V.Now==P::Bench && !O.Active());
-                Key(Number(First));Key(K::E);Wait(24*Hz/5-1);
+                Pairs();Key(Number(First));Key(K::E);Wait(24*Hz/5-1);
                 assert(V.Now==P::Inspect && !O.Active() && Read()==Original);
                 Wait(1);assert(V.Now==P::Bench && V.Seen==First && V.Item!=First);
                 Resume(K::M,P::Bench);Key(K::E);Wait(Hz);
@@ -86,7 +107,7 @@ void FundRuns(const fs::path& Root)
                 Key(K::Tab);assert(V.Now==P::Bench);Key(K::E);Wait(24*Hz/5);
                 assert(V.Now==P::Choose && V.Amount(1)==2100000-Loss && V.Amount(2)==1500000-Loss &&
                     V.Amount(3)==1950000-Loss);
-                Key(K::Three);assert(O.Trip && !V.Active() && M.ChapterRole());
+                Pairs();Key(K::Three);assert(O.Trip && !V.Active() && M.ChapterRole());
                 Key(K::E);assert(!V.Active() && !S.Live);
                 if (Pick!=3)
                 {
@@ -106,7 +127,9 @@ void FundRuns(const fs::path& Root)
                     {
                         Restore();assert(O.Trip && O.Signals==J);
                         Key(K::E);assert(S.Live);
-                        Wait(int(std::lround(X::Signal::Beat(J)*Hz))-1);
+                        Pairs();
+                        for (int F=0;F<2*Hz && !S.OnBeat(J);++F) Wait(1);
+                        assert(S.Live && S.OnBeat(J));
                         Key(Number(X::Signal::Button(J)));
                         assert(M.HornReplies.back()==J+1 && S.Live==(J!=2));
                     }
@@ -122,8 +145,27 @@ void FundRuns(const fs::path& Root)
                 if (Pick==2) assert(std::string_view(V.Say(1).Id)=="m59_stage");
                 Resume(K::G,P::Answer);Wait(36*Hz/5);
                 assert(V.Now==P::Review && !V.Ready());Key(K::E);assert(Book.Page==59);
-                Key(K::One);assert(V.Now==P::Choose && !O.Pick);
-                Key(Number(Pick));Wait(12*Hz);assert(V.Ready());
+                const auto Prior=Read();
+                Key(K::One);assert(V.Now==P::Review && V.Reconsider && O.Pick==Pick);
+                Wait(24*Hz/5-3);
+                assert(V.Audible() && V.Reconsider && V.Part()==1 && Read()==Prior);
+                Wait(1);assert(V.Now==P::Choose && !V.Reconsider && !O.Pick);
+                if (First==1)
+                {
+                    // Во время резерва звуковой очереди Dt может быть нулём.
+                    M.WithOutput=true;Key(Number(Pick));
+                    for (int I=0;I<13*Hz && !(V.Now==P::Review && M.VoiceTail.Held>0.);++I)
+                        Wait(1);
+                    assert(V.Now==P::Review && M.VoiceTail.Held>0. && !V.Reconsider);
+                    Wait(1); // После округления Lead до float следующий шаг строго нулевой.
+                    const double Before=V.T;
+                    Key(K::One);
+                    assert(V.Reconsider && V.Audible() && V.T==Before && Read()==Prior);
+                    Wait(Hz/5);
+                    assert(V.Now==P::Choose && !O.Pick && !V.Reconsider && !M.VoiceTail.End);
+                    ++Tails;M.WithOutput=false;
+                }
+                Key(Number(Pick));Wait(12*Hz);assert(V.Ready());Pairs();
                 const int Amount=(Pick==1 ? 2100000:Pick==2 ? 1500000:1950000)-Loss;
                 assert(V.Amount()==Amount && Book.History().GarageDollars==0);
                 Key(K::E);assert(!V.Active() && !O.Active() && Book.Page==60 && Read()==Book.Encode());
@@ -137,6 +179,7 @@ void FundRuns(const fs::path& Root)
             }
         }
     }
-    assert(Runs==144 && Bad==112);
-    std::printf("Fund: %d routes, %d resumes, %d malformed saves protected\n",Runs,Resumes,Bad);
+    assert(Runs==144 && Bad==112 && Conflicts==20160 && Tails==72);
+    std::printf("Fund: %d routes, %d resumes, %d malformed saves protected, %d chords, %d tails\n",
+        Runs,Resumes,Bad,Conflicts,Tails);
 }

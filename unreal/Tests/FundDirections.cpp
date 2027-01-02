@@ -66,7 +66,7 @@ int main()
         S.Step(O,1./Hz,0,true);
         for (int J=0;J<3;++J)
         {
-            const int Count=int(std::lround(S.Beat(J)*Hz));
+            const int Count=1+int(std::floor((S.Beat(J)+S.Window)*Hz));
             for (int F=0;F<Count;++F)
             {
                 Draw("зелёной зоне");assert(Canvas.Boxes.size()==4);
@@ -76,6 +76,9 @@ int main()
                     assert(S.OnBeat(J));++Green;
                 }
                 else assert(!S.OnBeat(J));
+                auto Test=S;
+                auto Order=O;
+                assert(Test.Step(Order,1./Hz,S.Button(J),false)==S.OnBeat(J));
                 const bool Last=F==Count-1;
                 assert(S.Step(O,1./Hz,Last ? S.Button(J):0,false)==Last);
             }
@@ -95,6 +98,11 @@ int main()
                 FundReview::Next(M.Motel,Plan,I,Hz);
             }
             assert(V.Ready());
+            M.Motel=FundReview::At(Plan,28.);
+            assert(V.Now==X::Phase::Review && V.Audible());
+            V.Advance(1./Hz,1,false);
+            Draw("К выбору после ответа");
+            assert(Canvas.Has(V.Say().Text) && !Canvas.Has("Передумать"));
         }
         std::printf("%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Pins,Hits,Green);
     }

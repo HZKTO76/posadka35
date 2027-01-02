@@ -17,6 +17,7 @@ void CheckFirstShift(const fs::path& Root,int StopPage)
     case 23: Report="clinic-journey.csv";Profile="clinic-shift-";break;
     case 28: Report="motel-journey.csv";Profile="motel-shift-";break;
     case 55: Report="advance-trip.csv";Profile="advance-shift-";break;
+    case 60: Report="bank-trip.csv";Profile="bank-shift-";break;
     case 52: Report="studio-trip.csv";Profile="studio-shift-";break;
     case 49: Report="openair-trip.csv";Profile="openair-shift-";break;
     case 46: Report="latch-trip.csv";Profile="latch-shift-";break;

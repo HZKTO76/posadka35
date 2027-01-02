@@ -400,6 +400,7 @@ int main(int argc,char** argv)
     {
         Call.Cut(P);
         M.EightSound();
+        assert(std::abs(M.VoiceTail.End-PlayoutTimes::Length(Call))<1.e-5);
         Verify(PosadkaEight::Dialogue::Render(Call,At(Call)),M.EightNotice);
     };
     for (int First:{0,1,2})

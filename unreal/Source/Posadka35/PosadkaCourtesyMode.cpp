@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaHero.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -11,8 +12,12 @@ bool APosadkaMode::TickCourtesy(float Dt)
     auto& V=Motel.Courtesy;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Tab=Hit(EKeys::Tab),Back=Hit(EKeys::BackSpace),Replay=Hit(EKeys::R);
-    const bool Act=!Tab && Hit(EKeys::E);
+    const bool Back=Hit(EKeys::BackSpace),Enter=Hit(EKeys::Enter);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Enter || Back,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
+    const bool Cancel=Back && !Conflict;
+    const bool Tab=Controls.Transfer,Act=Controls.Use,Replay=Controls.Retry;
     if (B.Page!=55 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -23,14 +28,15 @@ bool APosadkaMode::TickCourtesy(float Dt)
     const bool Friend=Story.Lead==PosadkaStory::Hero::Utyug;
     if (!V.Active())
     {
-        if (Back && CourtesyOrder.Active() && CanPassKey()) {CourtesyOrder={};SaveChapters();return true;}
+        if (Conflict && CanPassKey()) return true;
+        if (Cancel && CourtesyOrder.Active() && CanPassKey()) {CourtesyOrder={};SaveChapters();return true;}
         if (Tab)
         {
-            if (!Replay && CanPassKey()) PassKey();
+            if (CanPassKey()) PassKey();
             return true;
         }
         const auto Parking=Car->GetActorLocation();
-        if (!Act || Replay || Friend!=X::Partner(CourtesyOrder.Resume) || !CanPassKey() ||
+        if (!Act || Friend!=X::Partner(CourtesyOrder.Resume) || !CanPassKey() ||
             !(X::Distance(.01*Parking.X,.01*Parking.Y)<=X::Radius)) return false;
         Motel={};Motel.Number=55;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,CourtesyOrder);
@@ -39,9 +45,9 @@ bool APosadkaMode::TickCourtesy(float Dt)
         else if (V.Audible()) CourtesySound();
         return true;
     }
-    if (Back || Friend!=X::Partner(V.Now)) {StopStarlet();return true;}
+    if (Cancel || Friend!=X::Partner(V.Now)) {StopStarlet();return true;}
     if (!std::isfinite(Dt) || Dt<=0.f) return true;
-    const bool Change=(Tab && V.Now==P::Switch && !Replay) || (Replay && Friend);
+    const bool Change=(Tab && V.Now==P::Switch) || (Replay && Friend);
     if (Change)
     {
         // У сцены своя камера. UpdateStarlet проверяет её, пешку и обоих актёров.
@@ -57,8 +63,8 @@ bool APosadkaMode::TickCourtesy(float Dt)
         }
     }
     if (Change || Replay) bCourtesyMissing=false;
-    const int Pick=Tab ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
-    const bool Accept=V.Ready() && Act && !Pick && !Replay;
+    const int Pick=Controls.Pick;
+    const bool Accept=V.Ready() && Act;
     const auto Was=V.Now;
     if (Replay) {StopCourtesySound();V.Begin(B,{});}
     else if (!Accept) V.Advance(Dt,Pick,Act,Tab);

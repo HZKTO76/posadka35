@@ -37,6 +37,12 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Saved.ShortCut==B.ShortCut && Saved.CoinTake==B.CoinTake);
         assert(Cold.AdvanceOrder==M.AdvanceOrder && Cold.YardOrder.Step==M.YardOrder.Step);
         assert(Cold.BusStopOrder==M.BusStopOrder);
+        assert(Cold.CourtesyOrder==M.CourtesyOrder && Cold.BraceOrder==M.BraceOrder);
+        assert(Cold.EightOrder==M.EightOrder && Cold.FundOrder==M.FundOrder);
+        assert(Cold.EscapeOrder.Route==M.EscapeOrder.Route && Cold.EscapeOrder.Stars==M.EscapeOrder.Stars);
+        assert(Cold.EscapeOrder.Swapped==M.EscapeOrder.Swapped);
+        assert(Saved.ExitedFirst==B.ExitedFirst && Saved.ExchangeYard==B.ExchangeYard);
+        assert(Saved.History().GarageDollars==B.History().GarageDollars);
         ++Reloads;
         Stops<<Path<<','<<Hz<<','<<Page<<','<<Label<<','<<(M.Story.Lead==Hero::Utyug ? "Утюг":"Царёв")<<','
              <<M.Car->At.X*.01<<','<<M.Car->At.Y*.01<<",,0,"<<M.ChapterDisk<<'\n';
@@ -254,4 +260,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     if (StopPage>=49) ThroughOpenAir(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=52) ThroughStudio(M,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=55) ThroughAdvance(M,Hz,Path,Step,Stop,Park,Wait,Together);
+    if (StopPage>=60) ThroughBank(M,Hz,Path,Step,Stop,Park,Wait,Together);
 }

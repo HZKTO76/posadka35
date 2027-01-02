@@ -1,3 +1,28 @@
+// Общая проверка №55–57 для EightRuns, BraceRuns и CourtesyRuns.
+// TickChapters должен забрать обе клавиши до TickDuo и общего сброса по R.
+void BankChord(APosadkaMode& M,int Hz,const auto& V,const auto& Order,K A,K B)
+{
+    const auto Disk=M.ChapterDisk;
+    const auto Saved=Order;
+    const auto Lead=M.Story.Lead;
+    const auto Pilot=M.Auto.DriverSeat.Partner;
+    const auto Page=M.Chapters.Book.Page;
+    const auto Phase=V.Now;
+    const double Clock=V.Clock;
+    M.User.Key=A;M.User.Chord=B;
+    assert(M.TickChapters(1.f/Hz));
+    M.User.Key=M.User.Chord=K::None;
+    assert(M.Story.Lead==Lead && Pilot==M.Auto.DriverSeat.Partner && !M.Chapters.Open);
+    assert(M.Chapters.Book.Page==Page && V.Now==Phase && Order==Saved && Disk==M.ChapterDisk);
+    if (V.Active()) assert(std::abs(V.Clock-Clock-1./Hz)<1.e-6);
+}
+
+void BankChords(APosadkaMode& M,int Hz,const auto& V,const auto& Order)
+{
+    constexpr K Keys[]={K::E,K::Tab,K::R,K::BackSpace,K::Enter,K::One,K::Two,K::Three};
+    for (K A:Keys) for (K B:Keys) if (A<B) BankChord(M,Hz,V,Order,A,B);
+}
+
 // №57. Игровой ввод, потеря камеры, файл на диске, предыдущие решения и доля после банка.
 void EightRuns(const fs::path& Root)
 {
@@ -53,11 +78,13 @@ void EightRuns(const fs::path& Root)
                     assert(Book.Encode()==Original && Order==Saved && !M.BraceOrder.Active());
                     assert(M.Story.Lead==Hero::Tsarev && M.ChapterRole());
                     Key(K::I);assert(!M.Chapters.Open);
+                    if (Phase==P::Review) BankChords(M,Hz,V,Order);
                     Key(K::E);assert(V.Now==Phase && V.T==0. && V.Progress()==Order && Read()==Disk);
                     ++Restarts;
                 };
                 assert(Book.Page==57 && M.Story.Lead==Hero::Tsarev);
                 M.Auto.At={X::Venue.X*100.,X::Venue.Y*100.,0.};
+                BankChords(M,Hz,V,Order);
                 assert(M.PassKey());Key(K::E);assert(!V.Active() && !M.ChapterRole());assert(M.PassKey());
                 M.Steady=false;Key(K::E);M.Steady=true;assert(!V.Active());
                 M.Auto.At.X+=401.;Key(K::E);assert(!V.Active());M.Auto.At.X-=401.;
@@ -67,6 +94,7 @@ void EightRuns(const fs::path& Root)
                 Key(K::E);assert(V.Now==P::Entry && V.First==Start.ExitedFirst && V.Witness==(Guard==1));
                 assert(V.BagLost==(Friend==2 && Door==2));
                 Wait(6*Hz);Resume(K::G,P::Ready);
+                BankChords(M,Hz,V,Order);
                 Key(K::E);Wait(Hz);Resume(K::M,P::Ready);Key(K::E);Wait(2*Hz);
                 const int Miss=Input==3 ? 2:Input==0 ? 0:1;
                 int Errors=0;
@@ -98,7 +126,9 @@ void EightRuns(const fs::path& Root)
                     for (int J=0;J<4;++J)
                     {
                         const int Target=int(std::lround(V.Centre()*Hz));
-                        Wait(Errors==2 ? 5*Hz:Target-Frames);
+                        Wait(Errors==2 ? 5*Hz:Target-Frames-1);
+                        assert(V.Focus() && V.Total()==First+J);
+                        BankChord(M,Hz,V,Order,K::E,K::Enter);
                         assert(V.Focus() && V.Total()==First+J);
                         Key(K::E);Frames=Target+1;
                         assert(M.Taps.back()==First+J && M.Taps.size()==Count+J+1);
@@ -108,10 +138,12 @@ void EightRuns(const fs::path& Root)
                 }
                 assert(Errors==Miss && References==(Miss>0) && M.Taps.size()==std::size_t(8+Errors));
                 Resume(K::F,P::Reply);Wait(6*Hz);Resume(K::G,P::Choose);
+                BankChords(M,Hz,V,Order);
                 Key(K::E);assert(!V.Pick);Key(Pick==1 ? K::One:K::Two);
                 Wait(Hz);Resume(K::I,Pick==1 ? P::Wait:P::Leave);
                 Wait(6*Hz-1);Key(K::E);assert(V.Ready() && Book.Page==57);
                 Resume(K::G,P::Review);
+                BankChords(M,Hz,V,Order);
                 const auto Locked=Read();
                 M.Camera=false;Key(K::E);M.Camera=true;assert(!V.Active() && Read()==Locked && Book.Page==57);
                 Key(K::E);assert(V.Ready());
