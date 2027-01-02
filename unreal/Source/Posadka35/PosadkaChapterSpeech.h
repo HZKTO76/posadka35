@@ -13,14 +13,25 @@ using Stereo=std::vector<int16_t>;
 
 inline bool Overlay(Stereo& Bed,const Cue& L,const uint8_t* Data,size_t Bytes)
 {
-    if (!L.Key || !L.Speaker || L.StartMs<0 || L.LimitMs>3500 ||
-        !PosadkaOpenAir::Dialogue::Valid(Data,Bytes,L.LimitMs)) return false;
+    if (!L.Key || !L.Speaker || L.StartMs<0 || L.LimitMs>3500) return false;
     const std::string_view Role=L.Speaker;
     // Узкая панорама диалога. Сохраняем пространство для сигналов QTE.
     const int Left=Role=="Utug" ? 53:58;
     const int Right=Role=="Tsarev" ? 53:58;
     const PosadkaConvoy::Dialogue::Line Part{{},L.Key,L.Speaker,L.Text,L.StartMs,L.LimitMs,Left,Right};
-    return PosadkaConvoy::Dialogue::Mix(Bed,Part,Data,Bytes);
+    // В ДК Маму слышно с громкой связи, Халифакса со сцены — с записи.
+    // В фойе он говорит сам, у калитки голос Мамы тоже остаётся живым.
+    if (L.Chapter==41)
+    {
+        using PosadkaOpenAir::Dialogue::Link;
+        const std::string_view Key=L.Key;
+        if (Key=="m41_phone_private" || Key=="m41_phone_stage")
+            return PosadkaOpenAir::Dialogue::Transmit(Bed,Part,Data,Bytes,Link::HandsFree);
+        if (Key=="m41_recorded")
+            return PosadkaOpenAir::Dialogue::Transmit(Bed,Part,Data,Bytes,Link::Playback);
+    }
+    return PosadkaOpenAir::Dialogue::Valid(Data,Bytes,L.LimitMs) &&
+        PosadkaConvoy::Dialogue::Mix(Bed,Part,Data,Bytes);
 }
 
 bool Read(Stereo& Bed,const Cue& L);

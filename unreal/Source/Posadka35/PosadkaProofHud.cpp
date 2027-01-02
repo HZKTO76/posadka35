@@ -25,7 +25,7 @@ void APosadkaHud::ProofDirection(const APosadkaMode& Mode,float Top,float W,floa
         const bool Deck=V.Now==Phase::Deck,Play=V.Now==Phase::Play,Sync=V.Now==Phase::Sync;
         const float X=(W-828.f)*.5f;
         const float Y=H-(Quiz ? 201.f:Choose || V.Now==Phase::Consent ? 177.f:
-            Deck || Play || Sync ? 166.f:141.f)-(Warn ? 26.f:0.f);
+            Deck || Play || Sync || V.Now==Phase::Review ? 166.f:141.f)-(Warn ? 26.f:0.f);
         const float Footer=H-36.f-(Warn ? 26.f:0.f);
         Box(X,Y,828,H-Y-12,Ink);
         Box(X,Y,4,H-Y-12,Mint);
@@ -102,8 +102,13 @@ void APosadkaHud::ProofDirection(const APosadkaMode& Mode,float Top,float W,floa
             Label(TEXT("E    К выбору улики"),X+20,Y+111,17,Paper,785);
         }
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    Завершить сверку       1    Другой метод"):TEXT("1    Другой метод"),
-                X+20,Y+63,19,Mint,785);
+        {
+            if (const auto* Extra=V.ExtraAtClub(B))
+                Label(FString::Printf(TEXT("Ещё в ДК    ·    %s"),UTF8_TO_TCHAR(Extra)),X+20,Y+57,18,Paper,785);
+            else Label(TEXT("В ДК    ·    Разговор в фойе или мешап на сцене"),X+20,Y+57,18,Paper,785);
+            Label(TEXT("1    Другой метод       2    Изменить монтаж"),X+20,Y+92,18,Mint,485);
+            if (V.Ready()) Label(TEXT("E    Завершить сверку"),X+520,Y+92,18,Mint,285);
+        }
         else Label(TEXT("40    /    ЭКСПЕРТ НА ЧАС    ·    Зал ожидания"),X+20,Y+63,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,450);
         if (V.Edit) Label(V.Edit==2 ? TEXT("Голоса скрыты"):TEXT("Голоса сохранены"),X+510,Footer,16,Mint,295);

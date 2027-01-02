@@ -1,6 +1,7 @@
 // №42 «Мам, это я». Утюг действует сам. Царёв не отвечает за друга.
 #pragma once
 #include "PosadkaChapters.h"
+#include "PosadkaRetryLine.h"
 #include "PosadkaLetterRoad.h"
 #include "PosadkaLetterTiming.h"
 #include <algorithm>
@@ -47,6 +48,7 @@ struct Order
 };
 struct Take : Order
 {
+    PosadkaChapters::RetryLine Retry;
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,Pressed=0.;
     bool Assist=false,Hit=false,Fire=false,Joint=false,Foyer=false;
@@ -161,17 +163,22 @@ struct Take : Order
             if (!Window()) {Cut(Phase::Miss);return;}
             Hit=true;Pressed=T;
         }
-        if (Now==Phase::Miss && (Key==2 || E))
+        const auto DtStep=std::min(.1,Dt);
+        if (Now==Phase::Miss)
         {
-            Assist=Key==2;
-            Cut(Done ? Phase::Pin:Phase::Lift);return;
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Next=Retry.Read(T+DtStep,Key,E,false);
+            if (Next!=Action::None)
+            {
+                Assist=Next==Action::Assist;
+                Cut(Done ? Phase::Pin:Phase::Lift);return;
+            }
         }
         if (Now==Phase::Choose && Key>=1 && Key<=Methods)
         {
             Pick=Key;Cut(Phase::Talk);return;
         }
         if (Now==Phase::Review && Key==1) {Pick=0;Cut(Phase::Choose);return;}
-        const auto DtStep=std::min(.1,Dt);
         T+=DtStep;Clock+=DtStep;
         const double At=T+1.e-6;
         if (Now==Phase::Arrival && At>=4.) Cut(Phase::Lift);

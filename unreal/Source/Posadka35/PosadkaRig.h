@@ -172,7 +172,7 @@ void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
 {
     const PosadkaHem::Lap<Transform,Vec> Hem(S.Rest,Bones);
     using Fastener=PosadkaHem::Button<Vec>;
-    Fastener Upper,Lower;
+    Fastener Upper,Lower,Bow;
     if (Hem.Tuxedo)
     {
         const auto Rest=[&](int I){return S.Rest[I].P;};
@@ -189,6 +189,36 @@ void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
         };
         Upper={Fastener::Frame(true,Rest),Fastener::Frame(true,Surface)};
         Lower={Fastener::Frame(false,Rest),Fastener::Frame(false,Surface)};
+    }
+    // У старой P35H другие веса подола. Фасон бабочки опознаём
+    // по её собственным швам и месту крепления на вороте.
+    const bool Tie=Bones && S.Rest.size()==16782 &&
+        (S.Rest[4327].P+Vec{-.000125f,-1.4915f,-.093875f}).Size2()<1.e-10f &&
+        (S.Rest[13738].P+Vec{-.0045f,-1.482125f,-.1045f}).Size2()<1.e-10f &&
+        (S.Rest[14245].P+Vec{.0675f,-1.47975f,-.09675f}).Size2()<1.e-10f;
+    if (Tie)
+    {
+        const auto Rest=[&](int I){return S.Rest[I].P;};
+        const auto Surface=[&](int I)
+        {
+            const Vec P=Rest(I);
+            const Vec At=Bone(Bones,S.Rest[I]).Point(P);
+            // Узел следует за пуговицей. Ориентацию жёсткой стойки
+            // задают грудь и ткань ворота, без полного поворота шеи.
+            if (I==4327) return At;
+            Transform Chest;
+            std::memcpy(Chest.M,Bones+2*12,sizeof(Chest.M));
+            return At*.45f+Chest.Point(P)*.55f;
+        };
+        // Ворот сорочки держит узел и оба крыла. Исходные веса тянут
+        // вершины в разные стороны при повороте шеи и подъёме плеча.
+        const auto Collar=[](const auto& Get)
+        {
+            const Vec Across=(Get(3728)+Get(4128)*(-1.f)).Unit();
+            const Vec Out=Fastener::CrossProduct(Across,Get(4318)+Get(4344)*(-1.f)).Unit();
+            return Fastener::Basis{Get(4327),Fastener::CrossProduct(Out,Across),Across,Out};
+        };
+        Bow={Collar(Rest),Collar(Surface)};
     }
     size_t Next=0;
     for (size_t I=0;I<S.Rest.size();++I)
@@ -219,6 +249,27 @@ void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
                     Lower.Press(V.P,At);
                 }
             }
+        }
+        if (Tie && I>=13738 && I<14946)
+        {
+            // Узел вынесен вперёд на толщину прокладки 1,9 мм.
+            At=Bow.Pose.Centre+Bow.Pose.Out*.0019f+Bow.Rotate(P+Bow.Rest.Centre*(-1.f));
+            Normal=Bow.Rotate(V.N).Unit();
+            Tangent=Bow.Rotate(V.T);
+        }
+        else if (Tie && I>=3564 && I<13738 && P.Z>0.f &&
+                 std::abs(P.X)<.122f && std::abs(P.Y-1.49f)<.099f)
+        {
+            // Локальная подкладка под крыльями. За пределами отворотов
+            // плавно возвращаем исходные веса плеча и шеи.
+            using PosadkaHem::Ease;
+            const float W=Ease(.122f,.053f,std::abs(P.X))*Ease(.099f,.036f,std::abs(P.Y-1.49f))*
+                          Ease(0.f,.056f,P.Z);
+            const float Press=.0009f*Ease(.032f,.017f,std::abs(P.X))*Ease(.002f,.004f,std::abs(P.X));
+            const Vec Collar=Bow.Pose.Centre+Bow.Rotate(P+Bow.Rest.Centre*(-1.f))+Bow.Pose.Out*(-Press);
+            At=At*(1.f-W)+Collar*W;
+            Normal=(Normal*(1.f-W)+Bow.Rotate(V.N)*W).Unit();
+            Tangent=Tangent*(1.f-W)+Bow.Rotate(V.T)*W;
         }
         Tangent=(Tangent+Normal*(-Tangent.Dot(Normal))).Unit();
         Emit(I,At.UE(100),Normal.UE(),Tangent.UE());

@@ -13,12 +13,19 @@ CLIPS=0 bash Tests/DuetReview.sh "$data" "$out" "$utug" "$cast"
 cp "$out/starlet/letter-world.csv" "$out/river/base/chapters/letter-runs.csv" "$w/"
 python3 -B Tests/LetterRoad.py "$data" "$w" --ground "$out/river/base/TrafficGround"
 bash Tests/DawnDirections.sh "$w" Letter
-for name in Set Sound Cast Paths; do
+for name in Set Sound Cast Focus Paths; do
     args=()
-    if [[ $name == Cast ]]; then args=("$data" "$utug"); fi
+    if [[ $name == Cast || $name == Focus ]]; then args=("$data" "$utug"); fi
     "${cc[@]}" "Tests/Letter$name.cpp" -o "$w/Letter$name"
     "$w/Letter$name" "${args[@]}" > "$w/letter-${name,,}.csv"
 done
+"${cc[@]}" Tests/UtugBowTie.cpp -o "$w/UtugBowTie"
+"$w/UtugBowTie" "$data" "$utug" > "$w/bow.csv"
+"${cc[@]}" Tests/DuetVoice.cpp Source/Posadka35/PosadkaMaster.cpp -o "$w/DuetVoice"
+"$w/DuetVoice"
+if [[ -d Content/PosadkaStory/Voices/41 && -d Content/PosadkaStory/Voices/42 ]]; then
+    "$w/DuetVoice" Content/PosadkaStory/Voices "$w/read.s16"
+fi
 python3 -B Tests/LetterRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then
     "${cc[@]}" Tests/LetterExport.cpp -o "$w/LetterExport"

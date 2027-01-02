@@ -1,6 +1,7 @@
 // №41. Друзья выбирают, где встретиться с Халифаксом и как ответить Маме.
 #pragma once
 #include "PosadkaChapters.h"
+#include "PosadkaRetryLine.h"
 #include "PosadkaSpotRoad.h"
 #include "PosadkaDuetTiming.h"
 #include <algorithm>
@@ -49,6 +50,7 @@ struct Order
 };
 struct Take : Order
 {
+    PosadkaChapters::RetryLine Retry;
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.;
     // В помощи принимаем любой темп. Быстрый ввод ставит жесты в очередь.
@@ -224,9 +226,13 @@ struct Take : Order
             }
             break;
         case Phase::Miss:
-            if (Key==1) {Choose();return;}
-            if (Key==2 || E) {Hits=0;Assist=Key==2;Cut(Phase::Start);return;}
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Next=Retry.Read(T+Delta,Key,E,true);
+            if (Next==Action::Change) {Choose();return;}
+            if (Next!=Action::None) {Hits=0;Assist=Next==Action::Assist;Cut(Phase::Start);return;}
             break;
+        }
         case Phase::Call:
             if (T+1.e-6>=3.2 && (Key==1 || Key==2)) {Edit=Key;Cut(Phase::Close);return;}
             break;

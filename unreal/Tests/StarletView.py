@@ -458,6 +458,8 @@ def frame(args, t, output, cache=None):
         lamp.energy, lamp.color, lamp.shadow_soft_size = flux/9., color, .07
 
     scene.render.filepath = str(output.resolve())
+    if getattr(args, "no_denoise", False):
+        scene.cycles.use_denoising = False
     bpy.ops.render.render(write_still=True)
 
 
@@ -526,6 +528,7 @@ if __name__ == '__main__':
     mode.add_argument('--steps', type=int, choices=[1, 2, 3])
     mode.add_argument('--dawn', type=int, choices=[1, 2, 3, 4])
     cli.add_argument('--samples', type=int, default=6)
+    cli.add_argument('--no-denoise', action='store_true', help='Cycles without OpenImageDenoise')
     cli.add_argument('--threads', type=int, default=5)
     cli.add_argument('--width', type=int, default=576)
     cli.add_argument('--times', nargs='+', type=float,

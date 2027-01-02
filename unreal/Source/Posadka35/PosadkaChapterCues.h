@@ -90,7 +90,7 @@ inline std::vector<Cue> Lines(const PosadkaDuet::Take& V)
         case E::Refund:return Sequence(V,41,3100,{V.Partner ? "m41_slip_tsarev":"m41_slip_utug"});
         default:return Sequence(V,41,3100,{V.Partner ? "m41_clicks":"m41_mashup"});
         }
-    case P::Miss:return Sequence(V,41,2300,{V.Partner ? "m41_retry_tsarev":"m41_retry_utug"});
+    case P::Miss:return Sequence(V,41,PosadkaChapters::RetryLine::LimitMs,{V.Partner ? "m41_retry_tsarev":"m41_retry_utug"});
     case P::Play:
         switch (V.Ending())
         {
@@ -116,7 +116,7 @@ inline std::vector<Cue> Lines(const PosadkaMothersYard::Take& V)
     switch (V.Now)
     {
     case P::Arrival:return Sequence(V,42,1900,{V.Joint ? "m42_brought":"m42_horn",V.Foyer ? "m42_tea":"m42_heard"});
-    case P::Miss:return Sequence(V,42,2300,{"m42_retry"});
+    case P::Miss:return Sequence(V,42,PosadkaChapters::RetryLine::LimitMs,{"m42_retry"});
     case P::Open:return Sequence(V,42,1500,{"m42_snare","m42_private"});
     case P::Ask:return Sequence(V,42,3500,{"m42_ask"});
     case P::Talk:

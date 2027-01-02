@@ -60,7 +60,15 @@ void APosadkaHud::DuetDirection(const APosadkaMode& Mode,float Top,float W,float
             }
         }
         else if (V.Now==Phase::Miss)
-            Label(TEXT("E    Повторить       2    Вдвоём без таймера       1    Другой способ"),X+20,Y+63,18,Amber,785);
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Queued=V.Retry.Pending;
+            Label(
+                Queued==Action::Repeat ? TEXT("[E    Повторить]       2    Вдвоём без таймера       1    Другой способ"):
+                Queued==Action::Assist ? TEXT("E    Повторить       [2    Вдвоём без таймера]       1    Другой способ"):
+                Queued==Action::Change ? TEXT("E    Повторить       2    Вдвоём без таймера       [1    Другой способ]"):
+                TEXT("E    Повторить       2    Вдвоём без таймера       1    Другой способ"),X+20,Y+63,18,Queued==Action::None ? Amber:Mint,785);
+        }
         else if (V.Now==Phase::Call && V.T+1.e-6>=3.2)
         {
             Label(TEXT("1    Ответить Маме вдвоём"),X+20,Y+56,18,Mint,785);
