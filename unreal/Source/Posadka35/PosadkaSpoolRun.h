@@ -74,7 +74,27 @@ struct Take : Order
     bool Audible() const {return !Say().Silent;}
     bool HasSound() const {return Active();}
     Order Progress() const {return {Entered,Done,Done && Caught,Pick};}
-    void Cut(Phase P){Now=P;T=0.;}
+    // Угол в момент решения. Войти в меню и сразу нажать цифру можно
+    // до того, как друзья успеют перевести взгляд с собеседника на деку.
+    static constexpr float LookTime=.72f;
+    float ChoiceFrom=.94f,SourceFrom=.23f,LookRate=0.f;
+    float ChoiceDown() const
+    {
+        const float U=std::clamp(float(T)/LookTime,0.f,1.f);
+        return ChoiceFrom+(.94f-ChoiceFrom)*U*U*(3.f-2.f*U);
+    }
+    void Cut(Phase P)
+    {
+        if (P==Phase::Choice)
+            ChoiceFrom=Now==Phase::Entry ? .33f:Now==Phase::Review ? .19f:.94f;
+        if (P==Phase::Source && Now==Phase::Choice)
+        {
+            SourceFrom=ChoiceDown();
+            const float U=std::clamp(float(T)/LookTime,0.f,1.f);
+            LookRate=(.94f-ChoiceFrom)*6.f*U*(1.f-U)/LookTime;
+        }
+        Now=P;T=0.;
+    }
     void Begin(const Reading& B,const Order& O)
     {
         *this={};

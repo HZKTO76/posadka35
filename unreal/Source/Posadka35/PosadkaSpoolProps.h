@@ -24,10 +24,12 @@ inline double RunTime(const Take& V)
         V.Now==Phase::After ? 4.9+V.T:V.Now==Phase::Review ? 6.:0.;
     return Accel(T)-Accel(T-4.9);
 }
+// До соприкосновения утопить клавишу нельзя. Такт ввода остаётся в Hit.
+inline constexpr float Contact=.10f,Release=.37f;
 inline double Press(const Take& V)
 {
     if (!V.Caught || V.Now!=Phase::Listen || V.Hit<0.) return 0.;
-    return PosadkaFace::Beat(float(V.T-V.Hit),0.f,.079f,.226f,.368f);
+    return PosadkaFace::Beat(float(V.T-V.Hit),Contact,.154f,.258f,Release);
 }
 inline double Pitch(const Take&,int){return 0.;}
 inline double Turn(const Take& V,int I)

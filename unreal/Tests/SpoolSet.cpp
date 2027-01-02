@@ -57,7 +57,7 @@ std::size_t Check(const Mesh& M,const char* Name)
 }
 
 // Границы кадра 2.39:1 в долях половины ширины и высоты.
-double Frame(const PosadkaFirst::Shot& C,Point P)
+double Frame(const PosadkaFirst::Shot& C,Point P,bool AboveHint=false)
 {
     const Point Eye{C.Eye.X,C.Eye.Y,C.Eye.Z};
     const auto Forward=Unit(Minus({C.Target.X,C.Target.Y,C.Target.Z},Eye));
@@ -66,7 +66,15 @@ double Frame(const PosadkaFirst::Shot& C,Point P)
     const auto D=Minus(P,Eye);
     const double Depth=Dot(D,Forward);
     assert(Depth>10.);
-    return std::max(std::abs(Dot(D,Right)),2.39*std::abs(Dot(D,Up)))/(Depth*std::tan(C.Fov*Pi/360.));
+    const double Half=Depth*std::tan(C.Fov*Pi/360.);
+    if (AboveHint)
+    {
+        // PosadkaSpoolHud. Предупреждение поднимает панель до H−193.
+        // На 720 логических строках оставляем ещё 8 под площадкой кнопки.
+        for (double Aspect:{4./3.,16./10.,16./9.,21./9.,2.39})
+            assert(360.-360.*Aspect*Dot(D,Up)/Half<720.-193.-8.);
+    }
+    return std::max(std::abs(Dot(D,Right)),2.39*std::abs(Dot(D,Up)))/Half;
 }
 
 
@@ -102,6 +110,8 @@ void RigChecks(const StarletReview::Cast& R)
             const auto Q=X::Place(V,X::CueKey);
             if (V.Now==X::Phase::Listen)
             {
+                for (double XOffset:{-2.21,2.21}) for (double YOffset:{-3.1,3.1})
+                    assert(Frame(Shot,{Q.X+XOffset,Q.Y+YOffset,Q.Z+1.824},true)<1.);
                 for (const auto I:{X::Supply,X::TakeUp,X::CueKey,X::Marker})
                 {
                     const auto K=X::Place(V,I);
