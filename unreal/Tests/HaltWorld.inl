@@ -5,7 +5,7 @@ namespace HaltWorld
 namespace X=PosadkaHalt;
 static void Reject()
 {
-    for (int Fail=0;Fail<22;++Fail)
+    for (int Fail=0;Fail<23;++Fail)
     {
         APosadkaMode M(Fail==0);
         M.Motel=HaltReview::Start(1);
@@ -34,6 +34,7 @@ static void Reject()
             if (Fail==19) M.StarletParts[X::TearOff]->Alive=false;
             if (Fail==20) M.StarletParts[X::DoorLeaf]->Alive=false;
             if (Fail==21) M.StarletParts[X::Lever]->Alive=false;
+            if (Fail==22) M.StarletParts[X::Ticket]->Alive=false;
             assert(!M.UpdateStarlet());
         }
         M.StopStarlet();Restored(M,true);
@@ -67,6 +68,56 @@ static void Leave()
     }
 }
 
+// Отменяем передачу в каждом варианте. Из сохранённого решения заново
+// начинается ответ. При полном повторе должны скрыться обе части билета.
+static void Transfer()
+{
+    for (int Hz:{30,60,120}) for (int Plan=1;Plan<=6;++Plan)
+    {
+        APosadkaMode M(false);
+        auto& N=M.Motel;
+        const auto B=HaltReview::Book(Plan>=5);
+        const auto During=HaltReview::At(Plan,Plan<=2 ? 31.1:Plan<=4 ? 28.2:26.8);
+        N=During;
+        assert(N.Halt.Now==X::Phase::After && std::abs(N.Halt.T-1.6)<1.e-6);
+        assert(M.StartStarlet() && M.UpdateStarlet());
+        assert(Verify(M)==(1ull<<19));
+        const auto* Ticket=M.StarletParts[X::Ticket];
+        const auto* Stub=M.StarletParts[X::TearOff];
+        assert(Ticket->Visible && Stub->Visible==HaltReview::Hit(Plan));
+        const auto Saved=N.Halt.Progress();
+        M.StopStarlet();Restored(M,true);
+        assert(!Ticket->Alive && !Stub->Alive);
+
+        N=HaltReview::Start(Plan);
+        N.Halt.Begin(B,Saved);
+        assert(N.Halt.Now==X::Phase::Source && N.Halt.Caught==HaltReview::Hit(Plan));
+        assert(M.StartStarlet() && M.UpdateStarlet());
+        Verify(M);
+        const auto Parts=M.StarletParts;
+        assert(!Parts[X::Ticket]->Visible && !Parts[X::TearOff]->Visible);
+        // Продолжаем с начала Source до стыка 726 → 1794.
+        const auto ToAfter=std::lround((3.*X::Seconds+N.Halt.Pause())*Hz);
+        for (int I=0;I<ToAfter+Hz;++I)
+        {
+            N.Halt.Advance(1./Hz,0,false);
+            N.T=N.Halt.T;N.Clock=N.Halt.Clock;
+            if (I==ToAfter+Hz-2)
+            {
+                assert(M.UpdateStarlet() && M.StarletCut==726);
+                assert(!Parts[X::Ticket]->Visible && !Parts[X::TearOff]->Visible);
+            }
+        }
+        assert(M.UpdateStarlet() && Verify(M)==(1ull<<19));
+        assert(Parts[X::Ticket]->Visible && Parts[X::TearOff]->Visible==Saved.Caught);
+        N=HaltReview::Start(Plan);
+        assert(M.UpdateStarlet() && M.StarletParts==Parts);
+        Verify(M);
+        assert(!Parts[X::Ticket]->Visible && !Parts[X::TearOff]->Visible);
+        M.StopStarlet();Restored(M,true);
+    }
+}
+
 static unsigned long long Run(int Plan,int Hz)
 {
     APosadkaMode M(false);
@@ -83,7 +134,7 @@ static unsigned long long Run(int Plan,int Hz)
     const auto* Eye=M.StarletEye;
     assert(Parts.Num()==X::Total && Lights.Num()==8 && M.Stage.Guests.empty() && !M.SpotCars.Num());
     unsigned long long Seen=0;
-    int Gap=0,Lift=0,Shown=0,Marked=0,Taps=0;
+    int Gap=0,Lift=0,Shown=0,Marked=0,Taps=0,Passing=0;
     bool Closed=false;
     const auto Initial=X::Contact(N.Halt);
     const double Rest=Parts[X::Jacket]->Rotation.Pitch-Parts[X::Knuckle]->Rotation.Pitch;
@@ -95,7 +146,9 @@ static unsigned long long Run(int Plan,int Hz)
         for (int J=0;J<Lights.Num();++J) assert(Lights[J]->Visible && Lights[J]->Shadows==(J<2));
         for (int J=0;J<X::Total;++J) assert(Parts[J]->Visible==X::Visible(V,J));
         assert(Parts[X::Cot]->Visible && Parts[X::Jacket]->Visible && Parts[X::Knuckle]->Visible);
-        const bool Paper=V.Now==X::Phase::After || V.Now==X::Phase::Review;
+        const bool Paper=(V.Now==X::Phase::After && V.T+1.e-6>=1.) || V.Ready();
+        if (Paper && !Shown) assert(M.StarletCut==1794 && std::abs(V.T-1.)<1.e-6);
+        Passing+=M.StarletCut==1794;
         assert(Parts[X::Ticket]->Visible==Paper && Parts[X::TearOff]->Visible==(Paper && V.Caught));
         if (Paper)
         {
@@ -107,6 +160,7 @@ static unsigned long long Run(int Plan,int Hz)
             {
                 assert(Near(Parts[X::TearOff]->Location,Card->Location));
                 assert(Parts[X::TearOff]->Rotation.Pitch==Card->Rotation.Pitch);
+                assert(Parts[X::TearOff]->Rotation.Yaw==Card->Rotation.Yaw);
             }
         }
         const auto Glint=X::Dimmer(V,7);
@@ -134,13 +188,19 @@ static unsigned long long Run(int Plan,int Hz)
         Closed=Flex>5.;
         if (Closed) assert(V.Now==X::Phase::Listen && V.Pick==3);
         Seen|=Verify(M);
+        const int Cut=M.StarletCut,Cuts=M.User.Cuts;
         HaltReview::Next(N,Plan,I*120/Hz,Hz);
-        assert(M.UpdateStarlet());
+        assert(M.UpdateStarlet() && M.User.Cuts==Cuts+int(Cut!=M.StarletCut));
+        if (Cut!=1794 && M.StarletCut==1794) assert(Cut==726);
+        if (Cut==1794 && M.StarletCut!=1794) assert(M.StarletCut==727);
     }
     assert(N.Halt.Ready() && N.Halt.Pick==HaltReview::Choice(Plan) && N.Halt.Caught==Hit);
     assert(Gap==(Hit ? Hz/5+1:7*Hz/10) && Lift>0);
-    assert((Seen>>16)==(Plan<=2 ? 7u:0u));
-    assert(Shown>=12*Hz && Marked==(Hit ? Shown:0) && Taps==(Plan>=5 ? 2:0));
+    assert((Seen>>16)==(Plan<=2 ? 15u:8u));
+    // Первый видимый кадр в 30,5 / 27,6 / 26,2 с, затем до конца Review.
+    const int First=(Plan<=2 ? 305:Plan<=4 ? 276:262)*Hz/10;
+    assert(Passing==2*Hz && Shown==HaltReview::Length*Hz-First);
+    assert(Marked==(Hit ? Shown:0) && Taps==(Plan>=5 ? 2:0));
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%06llx\n",Hz,Plan,HaltReview::Length*Hz,M.User.Cuts,
         Gap,Lift,Taps,Shown,Marked,Seen);
     N=Start;assert(M.UpdateStarlet());Verify(M);
@@ -156,12 +216,13 @@ static int HaltCases()
 {
     HaltWorld::Reject();
     HaltWorld::Leave();
+    HaltWorld::Transfer();
     std::puts("hz,plan,frames,cuts,gap_frames,lift_frames,taps,ticket_frames,stub_frames,shots_hex");
     for (int Hz:{30,60,120})
     {
         unsigned long long Seen=0;
         for (int Plan:{1,2,3,4,5,6}) Seen|=HaltWorld::Run(Plan,Hz);
-        assert(Seen==(1ull<<19)-1);
+        assert(Seen==(1ull<<20)-1);
     }
     return 0;
 }
