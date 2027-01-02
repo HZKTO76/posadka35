@@ -10,7 +10,11 @@ namespace PosadkaLeft::Foley
 inline constexpr int BeatMs=int(Seconds*1000.+.5),PunchMs=int(Take::Punch*1000.+.5);
 inline constexpr int FirstKnock=400,SecondKnock=1200;
 static_assert(BeatMs==2400);
-inline int SpanMs(const Take& V){return V.Now==Phase::Beat ? BeatMs:V.Parts()*BeatMs;}
+inline int SpanMs(const Take& V)
+{
+    if (V.Now==Phase::Choose && V.Preview) return 1800;
+    return V.Now==Phase::Beat ? BeatMs:V.Parts()*BeatMs;
+}
 inline bool Music(const Take& V)
 {
     return (V.Now==Phase::Verse || V.Now==Phase::Beat) && (V.Pick==1 || V.Pick==3);
@@ -82,17 +86,17 @@ inline void Record(Pcm& Out,const Take& V,const PosadkaSound::Master* Source)
 
 // Ровно те же шумы, которые мог записать игрок. Слева звон №12
 // либо два удара по створке из показа №67 с тем же интервалом 800 мс.
-inline void Send(Pcm& Out,bool Bell)
+inline void Send(Pcm& Out,bool Bell,int Offset=2*BeatMs)
 {
     if (Bell)
     {
         static const PosadkaEncore::Detail::Sounds Bank;
-        PosadkaCafe::WindowSound::Place(Out,2*BeatMs+FirstKnock,410,-.92,[](int I){return Bank.Bell[I];});
+        PosadkaCafe::WindowSound::Place(Out,Offset+FirstKnock,410,-.92,[](int I){return Bank.Bell[I];});
     }
     else for (int Delay:{FirstKnock,SecondKnock})
     {
-        Tap(Out,2*BeatMs+Delay,-.92,.76,127.,true);
-        Tap(Out,2*BeatMs+Delay+38,.37,.18,197.,true);
+        Tap(Out,Offset+Delay,-.92,.76,127.,true);
+        Tap(Out,Offset+Delay+38,.37,.18,197.,true);
     }
 }
 
@@ -127,6 +131,9 @@ inline std::vector<int16_t> Sound(const Take& V,const PosadkaSound::Master* Sour
     if (Music(V)) Record(Out,V,Source);
     switch (V.Now)
     {
+    case Phase::Choose:
+        Send(Out,V.Bell,0);
+        break;
     case Phase::Entry:
         Rustle(Out,97,537,.35,.47);
         Tap(Out,BeatMs-108,-.56,.53,257.);

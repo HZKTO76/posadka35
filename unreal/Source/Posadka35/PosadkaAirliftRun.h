@@ -72,7 +72,7 @@ struct Take : Order
         *this={};
         if (B.Page!=69) return;
         Code=B.Choice[67];Told=B.First(66);Rent=B.First(59);
-        Memory=B.First(68) ? 0:!B.Extra(68) ? 1:B.Extra(12) ? 2:3;
+        Memory=B.First(68) ? 0:!B.Extra(68) ? 1:B.UsedGate() ? 3:2;
         if (Saved.Valid(B)) static_cast<Order&>(*this)=Saved;
         Cut(!Aboard ? Phase::Board:!Heard ? Phase::Ride:!Entered ? Phase::Entry:
             Pick ? Phase::Answer:Printed ? Phase::Proof:Missed ? Phase::Miss:Phase::Sweep);

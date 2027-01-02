@@ -22,13 +22,14 @@ struct Order
 {
     bool Entered=false;
     int Heard=0,Track=0,Pick=0;
-    bool Sent=false,Missed=false,Assist=false;
+    bool Sent=false,Missed=false,Assist=false,DoorMix=false;
     bool Active() const {return Entered;}
     bool Valid(const Reading& B) const
     {
         if (!Entered || B.Page!=68 || Heard<0 || Heard>7 || Track<0 || Track>3 ||
             Pick<0 || Pick>B.OptionsNow().Count()) return false;
         if (!Track ? Heard!=0:!(Heard&(1<<(Track-1)))) return false;
+        if (DoorMix && (Pick!=3 || !B.Extra(12) || !B.Extra(67))) return false;
         if (!Pick) return !Sent && !Missed && !Assist;
         if (Track!=Input(B) || (Assist && !(Sent && Missed))) return false;
         return Pick!=2 || (!Missed && !Assist);
@@ -37,7 +38,7 @@ struct Order
     std::string Save(const Reading& B,const std::string& Prior) const
     {
         if (!Valid(B)) return Prior;
-        return std::string("L68/")+char('0'+Heard)+char('0'+Track)+char('0'+Pick)+
+        return std::string("L68/")+char('0'+Heard)+char('0'+Track)+(DoorMix ? 'Z':char('0'+Pick))+
             char('0'+Sent)+char('0'+Missed)+char('0'+Assist)+"/"+B.Encode();
     }
     template<class Prior,class... Rest>
@@ -47,9 +48,10 @@ struct Order
         if (S.starts_with("L68/"))
         {
             Reading R;
-            if (S.size()<=11 || S[10]!='/' || S.substr(4,3).find_first_not_of("01234567")!=S.npos ||
+            if (S.size()<=11 || S[10]!='/' || S.substr(4,2).find_first_not_of("01234567")!=S.npos ||
+                (S[6]!='Z' && (S[6]<'0' || S[6]>'3')) ||
                 S.substr(7,3).find_first_not_of("01")!=S.npos || !R.Decode(S.substr(11))) return false;
-            Next={true,S[4]-'0',S[5]-'0',S[6]-'0',S[7]=='1',S[8]=='1',S[9]=='1'};
+            Next={true,S[4]-'0',S[5]-'0',S[6]=='Z' ? 3:S[6]-'0',S[7]=='1',S[8]=='1',S[9]=='1',S[6]=='Z'};
             if (!Next.Valid(R)) return false;
             B=R;P={};((Older={}),...);
         }
@@ -64,21 +66,24 @@ struct Take : Order
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.;
     int Match=1,Result=1,Playing=0;
+    // Прослушивание локально. Сохраняем выбор только при отправке в сведение.
+    bool Both=false,Preview=false;
     bool Told=false,Bell=false,Gate=false,Auto=false,Early=false,Rejected=false;
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review;}
     bool Found() const {return Track==Match;}
     static constexpr double Punch=1.6,Tolerance=.18;
     bool Window() const {return Now==Phase::Beat && std::abs(T-Punch)<=Tolerance+1.e-6;}
-    void Cut(Phase P){Now=P;T=0.;Rejected=false;}
+    void Cut(Phase P){Now=P;T=0.;Rejected=Preview=false;}
     Order Progress() const {return *this;}
     void Begin(const Reading& B,const Order& Saved)
     {
         *this={};
         if (B.Page!=68) return;
         Told=B.First(66);Result=B.Choice[67];Match=Input(B);
-        Bell=B.Extra(12);Gate=!Bell && B.Extra(67);
         if (Saved.Valid(B)) static_cast<Order&>(*this)=Saved;
+        Both=B.Extra(12) && B.Extra(67);
+        Bell=B.Extra(12) && !DoorMix;Gate=!Bell && B.Extra(67);
         Playing=Track;
         Cut(Sent ? Phase::Reply:Pick ? Phase::Verse:Entered ? Phase::Desk:Phase::Entry);
     }
@@ -133,14 +138,19 @@ struct Take : Order
             return;
         case Phase::Choose:
             if (Back) Cut(Phase::Desk);
+            else if (Ok && Both)
+            {
+                Bell=!Bell;Gate=!Gate;Preview=true;T=0.;
+            }
             else if (Number && (Digit!=3 || Bell || Gate))
             {
+                DoorMix=Digit==3 && Both && Gate;
                 Pick=Digit;Cut(Phase::Verse);
             }
             return;
         case Phase::Beat:
         {
-            if (Back) {Pick=0;Missed=Auto=Early=false;Cut(Phase::Choose);return;}
+            if (Back) {Pick=0;DoorMix=Missed=Auto=Early=false;Cut(Phase::Choose);return;}
             if (Number && Digit==3 && Missed) Auto=true;
             // Помощь на самой доле. После неё ждём следующую, вручную доступно всё окно.
             const bool OnBeat=T-Step+1.e-6<Punch && T+1.e-6>=Punch;
@@ -162,7 +172,7 @@ struct Take : Order
             return;
         }
         case Phase::Review:
-            if (Back) {Pick=0;Sent=Missed=Assist=Auto=Early=false;Cut(Phase::Choose);}
+            if (Back) {Pick=0;DoorMix=Sent=Missed=Assist=Auto=Early=false;Cut(Phase::Choose);}
             return;
         default:break;
         }

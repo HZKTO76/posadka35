@@ -46,6 +46,7 @@ bool APosadkaMode::TickLeft(float Dt)
     }
     if ((Back && !Conflict) || !ChapterRole()) {StopStarlet();return true;}
     const bool Reset=Controls.Retry;
+    const bool BellBefore=V.Bell;
     const auto Was=V.Now;
     const double Before=V.T;
     const bool Accept=V.Ready() && Controls.Use;
@@ -59,6 +60,7 @@ bool APosadkaMode::TickLeft(float Dt)
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Progress()==O && O.Valid(B) && O.Pick && B.Record(O.Pick,true))
     {
+        B.DoorMix=O.DoorMix;
         StopStarlet();O={};SaveChapters();return true;
     }
     if (V.Progress()!=O)
@@ -66,7 +68,8 @@ bool APosadkaMode::TickLeft(float Dt)
         O=V.Progress();SaveChapters();
     }
     const bool Repeat=V.Now==Phase::Beat && Before>V.T;
-    if (V.Now!=Was || Reset || Repeat)
+    if (V.Preview && V.Bell!=BellBefore) LeftSound();
+    else if (V.Now!=Was || Reset || Repeat)
     {
         if (V.Parts() || V.Now==Phase::Beat) LeftSound();
         else StopLeftSound();

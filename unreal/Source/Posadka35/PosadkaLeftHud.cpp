@@ -42,7 +42,8 @@ void APosadkaHud::LeftDirection(const APosadkaMode& Mode,float Top,float W,float
         }
         else if (V.Now==P::Choose)
         {
-            Label(TEXT("УТЮГ НА ЛИНИИ    /    Ответ Царёва"),X0,Y+14,18,Paper,785);
+            Label(V.Both ? TEXT("E    Сменить и послушать сигнал для Утюга"):
+                TEXT("УТЮГ НА ЛИНИИ    /    Ответ Царёва"),X0,Y+14,18,Paper,785);
             Label(TEXT("1    Прочитать куплет"),X0,Y+43,17,Gold,335);
             Label(TEXT("2    Дождаться звонка"),X0+370,Y+43,17,Gold,408);
             Label(V.Bell ? TEXT("3    Подмешать звон бубенца"):V.Gate ? TEXT("3    Два стука по воротам Мамы"):
