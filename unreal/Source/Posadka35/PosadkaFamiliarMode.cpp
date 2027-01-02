@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -9,17 +10,19 @@ bool APosadkaMode::TickFamiliar(float Dt)
     auto& V=Familiar;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Tab=Hit(EKeys::Tab),Act=Hit(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{false,false,false,Hit(EKeys::Tab)});
+    const bool Act=Decision.Use;
     if (B.Page!=32 || Walker || Variant!=PosadkaLineup::Torp || !IsValid(Car) ||
         Car->TyreState().Overturned || !CanPassKey() || Hit(EKeys::M) || Hit(EKeys::G) ||
-        Hit(EKeys::R) || Hit(EKeys::PageDown) || Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::I))
+        Decision.Retry || Hit(EKeys::PageDown) || Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::I))
     {
         if (V.Active()) {V={};StopFamiliarSound();}
         return false;
     }
     if (!V.Active())
     {
-        if (!Act || Tab) return false;
+        if (!Act) return Decision.Conflict;
         V.First=Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2;
         V.Late=B.StepsLate;
         V.Cut(Phase::Ring);
@@ -28,11 +31,11 @@ bool APosadkaMode::TickFamiliar(float Dt)
     }
     if (Hit(EKeys::BackSpace)) {V={};StopFamiliarSound();return true;}
     const auto Before=V.Now;
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const int Pick=Decision.Pick;
     switch (Before)
     {
     case Phase::Pass:
-        if (Tab && PassKey()) V.Cut(Phase::Answer);
+        if (Decision.Transfer && PassKey()) V.Cut(Phase::Answer);
         else if (Pick==1) V.Cut(Phase::Decide);
         break;
     case Phase::Miss:
@@ -54,6 +57,8 @@ bool APosadkaMode::TickFamiliar(float Dt)
         break;
     default: V.Tick(Dt,Act);break;
     }
-    if (Before!=V.Now) FamiliarSound();
+    // Смена плана прерывает ответ. Третий удар уже прозвучал в конце дуэта.
+    if (Before==Phase::Reply && V.Now==Phase::Decide) StopFamiliarSound();
+    else if (Before!=V.Now) FamiliarSound();
     return true;
 }

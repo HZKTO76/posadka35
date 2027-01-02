@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -10,8 +11,10 @@ bool APosadkaMode::TickFair(float Dt)
     auto& V=Fair;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Act=Hit(EKeys::E);
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{false,false,false,Hit(EKeys::Tab)});
+    const bool Act=Decision.Use;
+    const int Pick=Decision.Pick;
     if (B.Page!=31) {V={};StopFairSound();return false;}
     const auto Leave=[&]()
     {
@@ -48,7 +51,8 @@ bool APosadkaMode::TickFair(float Dt)
     }
     if (!V.Active())
     {
-        if (!Act || !Parked || Hit(EKeys::Tab) || Hit(EKeys::I)) return false;
+        if (!Parked || Hit(EKeys::I)) return false;
+        if (!Act) return Decision.Conflict;
         V.Cut(Phase::Driver);
         return true;
     }
@@ -67,11 +71,11 @@ bool APosadkaMode::TickFair(float Dt)
         if (V.Local() || V.Now==Phase::Review) Leave();
         V.Sampled=false;
         if (Act && Parked) PassKey();
-        return Act || Hit(EKeys::Tab);
+        return Act || Decision.Transfer || Decision.Conflict;
     }
-    if (Hit(EKeys::Tab))
+    if (Decision.Transfer && !V.Local() && V.Now!=Phase::Review)
     {
-        if (!V.Local() && V.Now!=Phase::Review && Parked && PassKey())
+        if (Parked && PassKey())
         {
             V.Pilot=3-V.Pilot;
             V.Sampled=false;
@@ -83,11 +87,11 @@ bool APosadkaMode::TickFair(float Dt)
     if (!Parked || !(V.Range(P.X*.01,P.Y*.01)<=PosadkaFair::Road::Radius))
     {
         if (V.Local() || V.Now==Phase::Review) Leave();
-        return false;
+        return Decision.Conflict;
     }
     if (V.Now==Phase::Out || V.Now==Phase::Run)
     {
-        if (!Act) return false;
+        if (!Act) return Decision.Conflict;
         V.Cut(V.Away() ? Phase::Review:Phase::Arrival);
         FairSound(V.Now==Phase::Arrival ? Event::Arrival:V.Patient() ? Event::Clinic:Event::Motel);
         return true;

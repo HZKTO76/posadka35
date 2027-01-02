@@ -1,0 +1,3 @@
+master=0 clips=48 peak=12996
+master=1 clips=48 peak=13398
+phone gain at 80/1000/8000 Hz 0.449 1.436 0.637

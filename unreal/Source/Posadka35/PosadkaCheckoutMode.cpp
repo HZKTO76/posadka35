@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -10,7 +11,9 @@ bool APosadkaMode::TickCheckout(float Dt)
     auto& B=Chapters.Book;
     auto& V=Motel.Escape;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Act=Hit(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{false,false,false,Hit(EKeys::Tab)});
+    const bool Act=Decision.Use;
     const bool Leave=Hit(EKeys::I) || Hit(EKeys::PageDown) || Hit(EKeys::F) || Hit(EKeys::F6) ||
         Hit(EKeys::M) || Hit(EKeys::G);
     if (B.Page!=33 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
@@ -23,8 +26,8 @@ bool APosadkaMode::TickCheckout(float Dt)
     {
         if (Hit(EKeys::BackSpace)) {StopStarlet();return true;}
         const auto Was=V.Now;
-        const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
-        if (Hit(EKeys::R)) {StopCheckoutSound();V.Begin(B);}
+        const int Pick=Decision.Pick;
+        if (Decision.Retry) {StopCheckoutSound();V.Begin(B);}
         else V.Advance(Dt,B,Pick,Act);
         Motel.T=V.T;Motel.Clock=V.Clock;
         // Не зачитываем эвакуацию, если в последнем кадре потеряна камера.
@@ -37,7 +40,7 @@ bool APosadkaMode::TickCheckout(float Dt)
             StopStarlet();
             SaveChapters();
         }
-        else if (V.Now!=Was || Hit(EKeys::R)) CheckoutSound(V.Sound());
+        else if (V.Now!=Was || Decision.Retry) CheckoutSound(V.Sound());
         return true;
     }
     if (Evac.Active()) Evac.Listen(Dt);
@@ -47,12 +50,13 @@ bool APosadkaMode::TickCheckout(float Dt)
         return true;
     }
     // Вне сцены остаются обычные педали, карта и смена водителя на стоянке.
-    if (Hit(EKeys::Tab))
+    if (Decision.Transfer)
     {
         if (CanPassKey()) PassKey();
         return true;
     }
-    if (!Act || Hit(EKeys::R) || !CanPassKey()) return false;
+    if (!Act) return Decision.Conflict && CanPassKey();
+    if (!CanPassKey()) return false;
     const auto P=Car->GetActorLocation();
     if (!(Evac.Range(P.X*.01,P.Y*.01)<=PosadkaDawn::Road::Radius)) return false;
     if (!Evac.Active())

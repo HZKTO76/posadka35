@@ -79,8 +79,8 @@ fi
 if [[ "$mission" == Duet ]]; then
     sed '/^#include/d' "$src/PosadkaLetterHud.cpp" > "$out/LetterHud.inl"
 fi
-sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p; /^bool APosadkaMode::AtRestForKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/DawnJourney.inl"
-sed '/^#include/d' "$src/PosadkaDawnMode.cpp" >> "$out/DawnJourney.inl"
+sed -n '/^bool APosadkaMode::CanPassKey()/,/^}$/p; /^bool APosadkaMode::AtRestForKey()/,/^}$/p' "$src/PosadkaDuo.cpp" > "$out/LiveDawnDrive.inl"
+sed '/^#include/d' "$src/PosadkaDawnMode.cpp" >> "$out/LiveDawnDrive.inl"
 sed -n '/^FVector2D EastSouth(/,/^}$/p' "$src/PosadkaHud.cpp" > "$out/DawnAxes.inl"
 sed -n '/^    const float Right = W-338/p
 /^    const FVector2D Extent = Bounds.GetSize()/,/^    auto Project = /p

@@ -17,6 +17,8 @@ for name in Set Masks Sound Cast Paths; do
     if [[ $name == Cast ]]; then args=("$data" "$utug"); fi
     "$w/Checkout$name" "${args[@]}" > "$w/checkout-${name,,}.csv"
 done
+"${cc[@]}" Tests/CheckoutMotion.cpp -o "$w/CheckoutMotion"
+"$w/CheckoutMotion" "$data" "$w/checkout-motion.csv" "$utug" > "$w/checkout-motion.txt"
 python3 -B Tests/CheckoutRoad.py "$data" "$w" --ground "$out/river/base/TrafficGround"
 python3 -B Tests/CheckoutRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then

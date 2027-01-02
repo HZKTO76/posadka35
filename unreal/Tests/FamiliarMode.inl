@@ -104,7 +104,7 @@ void FamiliarRuns(const fs::path& Root)
         assert(V.Now==Phase::Decide && V.Relay==(Style>=3));
         Key(K::Two);assert(V.Now==Phase::Reply);
         Key(K::E);assert(V.Active());
-        Key(K::One);assert(V.Now==Phase::Decide);
+        Key(K::One);assert(V.Now==Phase::Decide && M.FamiliarCues.empty());
         Key(Choice==1 ? K::One:Choice==2 ? K::Two:K::Three);
         assert(V.Now==Phase::Reply && V.Pick==Choice);
         const auto Expected=V.Preview(B,Choice);

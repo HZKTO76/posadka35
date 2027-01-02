@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[От ярмарки до ЦРБ, №31–33](Docs/Handoff/HomeRoute.md) · [До](Docs/Handoff/HomeRoute/Before.jpg) · [После](Docs/Handoff/HomeRoute/After.jpg) · [507 загрузок](Docs/Handoff/HomeRoute/stops.csv). Крупный план Утюга в Blender, 9 проходов с пролога до входа в №34 на стенде C++. Далее проверить возвращение к Роме и подработку. Сборка Win64 остаётся открытой.
+
 [Ночь над прачечной, №23–30](Docs/Handoff/MotelNight.md) · [Клейма и камеры](Docs/Handoff/MotelNight.md#сравнение) · [Анимация](Docs/Handoff/MotelNight/Motion.svg) · [Пятый шаг](Docs/Handoff/MotelNight/Footfall.svg) · [Журнал](Docs/Handoff/MotelNight/dawn-journey.csv). Девять маршрутов от пролога до начала №31 и 435 загрузок журнала на стенде C++. Дальше проверить спасение кассира и возвращение через №33. Сборка Win64 и изображение в UE пока не подтверждены.
 
 [От калитки до «Старлета»](Docs/Handoff/ClinicJourney.md) · [До](Docs/Handoff/ClinicJourney/Before.jpg) · [После](Docs/Handoff/ClinicJourney/After.jpg) · [Журнал](Docs/Handoff/ClinicJourney/clinic-journey.csv). Проверены девять путей до входа в №23, 327 загрузок и реакция Царёва на промах Утюга. Кадры получены в Blender, прогоны выполнены на C++ вне UE. Дальше собрать Win64, проверить запуск из ZIP и дорогу в игре. До проверки клиента продолжить маршруты у мотеля с учётом выбора на съезде.
