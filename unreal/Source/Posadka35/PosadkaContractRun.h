@@ -58,6 +58,13 @@ struct Take : Order
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,Pull=0.;
     bool Public=false,Marked=false,Early=false;
+    // Намерение на время звучания реплики. В D49 идут только просмотренные улики.
+    Phase NextItem=Phase::Idle;
+    bool Inspecting() const {return Now==Phase::Read || Now==Phase::Case || Now==Phase::Tape;}
+    Phase Item(int Key) const
+    {
+        return Key==1 ? Phase::Read:Key==2 ? Phase::Case:Key==3 && Public ? Phase::Tape:Phase::Idle;
+    }
     Order Progress() const {return *this;}
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=2.;}
@@ -77,7 +84,7 @@ struct Take : Order
     }
     void Cut(Phase Next)
     {
-        Now=Next;T=0.;
+        Now=Next;T=0.;NextItem=Phase::Idle;
         if (Next==Phase::Stamp) {Marked=false;Early=false;Pull=0.;}
     }
     void Begin(const Reading& B,const Order& Saved)
@@ -139,42 +146,46 @@ struct Take : Order
         default:return "";
         }
     }
-    void Advance(double Dt,int Key,bool E)
+    void Advance(double Dt,int Key,bool E,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        // При доигрывании речи часы могут стоять ровно один или несколько кадров.
+        // Принимаем команду в очередь, оставляя время реплики без изменений.
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         if (Now==Phase::Desk)
         {
-            if (Key==1) {Cut(Phase::Read);return;}
-            if (Key==2) {Cut(Phase::Case);return;}
-            if (Key==3 && Public) {Cut(Phase::Tape);return;}
+            if (Item(Key)!=Phase::Idle) {Cut(Item(Key));return;}
             if (!Key && E && Papers()) {Cut(Stamped ? Phase::Choose:Phase::Stamp);return;}
         }
+        else if (Inspecting() && Item(Key)!=Phase::Idle)
+            NextItem=Item(Key)==Now || Item(Key)==NextItem ? Phase::Idle:Item(Key);
         else if (Now==Phase::Stamp && !Key && E && !Marked && !Early)
         {
             if (Window()) {Marked=true;Pull=T;}
             else if (T<Start) Early=true;
         }
-        else if (Retry())
+        else if (Now==Phase::Miss)
         {
-            if (!Key && E) {Cut(Phase::Stamp);return;}
-            if (Key==1) {Cut(Phase::Choose);return;}
-            if (Key==2) {Cut(Phase::Desk);return;}
+            if (!Key && E) NextItem=Phase::Stamp;
+            if (Key==1) NextItem=Phase::Choose;
+            if (Key==2) NextItem=Phase::Desk;
         }
         else if (Now==Phase::Choose)
         {
             if (!Key && E) {Cut(Phase::Desk);return;}
             if (Key==1 || Key==2 || (Key==3 && Heard())) {Pick=Key;Cut(Phase::Answer);return;}
         }
-        else if (Now==Phase::Review && Key==1) {Pick=0;Cut(Phase::Desk);return;}
+        else if (Now==Phase::Review && Key==1) NextItem=Phase::Desk;
         const double Step=std::min(.1,Dt);
         Clock+=Step;T+=Step;
         const double At=T+1.e-6;
         if (Now==Phase::Entry && At>=6.) Cut(Phase::Desk);
-        else if ((Now==Phase::Read || Now==Phase::Case || Now==Phase::Tape) && At>=4.)
+        else if (Inspecting() && At>=4.)
         {
             Seen|=Now==Phase::Read ? 1:Now==Phase::Case ? 2:4;
-            Cut(Phase::Desk);
+            Cut(NextItem==Phase::Idle ? Phase::Desk:NextItem);
         }
+        else if (Retry() && NextItem!=Phase::Idle) Cut(NextItem);
+        else if (Ready() && NextItem==Phase::Desk) {Pick=0;Cut(Phase::Desk);}
         else if (Now==Phase::Stamp && At>=4.)
         {
             Stamped=Marked;Cut(Stamped ? Phase::Seal:Phase::Miss);

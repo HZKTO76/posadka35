@@ -115,6 +115,18 @@ void Visit(const PosadkaStarlet::Night& N,const StarletReview::Cast& R,bool Frie
     if ((C.Cut==256 || C.Cut==257 || C.Cut==264 || C.Cut==266) ? Friend:
          C.Cut==268 ? !Friend:C.Cut==267 || C.Cut==271)
     {
+        if (C.Cut==257)
+        {
+            // Крупный план. Оставляем место ниже рта вдоль оси головы
+            // и проверяем обе стороны лица при наклоне к строке.
+            for (auto P:Rig.Centers)
+            {
+                const auto Q=P+Vec{0.f,-.106f,-.012f};
+                const double Chin=Lens.Project(Head.Point(Q).UE(100)+Vec{M.X,M.Y,M.Z});
+                if (Chin>=.95) std::fprintf(stderr,"chin %.4f at %.4f\n",Chin,V.T);
+                assert(Chin<.95);
+            }
+        }
         for (auto P:Rig.Centers)
         {
             const double Edge=Lens.Project(Head.Point(P).UE(100)+Vec{M.X,M.Y,M.Z});

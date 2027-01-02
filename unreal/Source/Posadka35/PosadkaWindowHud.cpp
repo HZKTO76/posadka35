@@ -27,23 +27,28 @@ void APosadkaHud::WindowDirection(const APosadkaMode& Mode,float Top,float W,flo
         Label(UTF8_TO_TCHAR(V.Line()),X+136,Y+22,19,Paper,671);
         if (Scan)
         {
-            Label(TEXT("1    Выше       2    Ниже       3    Корешок"),X+20,Y+56,18,Mint,461);
+            Label(!V.Moving() ? TEXT("1    Выше       2    Ниже       3    Корешок"):
+                V.VerifyRow ? TEXT("1 / 2 / 3    Отменить сверку"):TEXT("Рамка движется"),X+20,Y+56,18,Mint,461);
             if (!V.Moving())
             {
                 Label(FString::Printf(TEXT("ДК %02d    ·    %s"),V.Number(V.Row),
                     V.Row==2 ? TEXT("35 000"):TEXT("3 500 000")),X+501,Y+56,18,Amber,290);
                 Label(TEXT("E    Сверить"),X+20,Y+87,18,Paper,256);
             }
+            else Label(V.VerifyRow ? TEXT("Сверю после сдвига"):TEXT("E    После сдвига"),X+501,Y+56,18,Amber,290);
             if (V.Assisted)
                 Label(FString::Printf(TEXT("На корешке    ·    ДК %02d"),V.TicketNo()),X+385,Y+87,17,Mint,410);
         }
+        else if (V.Now==Phase::Wrong)
+            Label(V.ShowTicket ? TEXT("3    Отменить повтор"):TEXT("3    Повторить номер"),X+20,Y+59,18,Mint,785);
         else if (Choice)
         {
             Label(TEXT("1    Спросить о ведомости       2    Обвинить Утюга"),X+20,Y+56,18,Mint,785);
             Label(TEXT("3    Предложить эфир       E    Снова выслушать Вику"),X+20,Y+87,18,Paper,785);
         }
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    В ДК       1    Передумать"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
+            Label(V.Ready() ? TEXT("E    В ДК       1    Передумать"):
+                V.Reconsider ? TEXT("[1    Передумать]"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
         else if (V.Now==Phase::Ticket)
             Label(FString::Printf(TEXT("Корешок БПАН    ·    ДК %02d    ·    35 000"),V.TicketNo()),X+20,Y+59,18,Amber,785);
         else Label(TEXT("50    /    РУБЕЖ"),X+20,Y+59,16,Dim,785);

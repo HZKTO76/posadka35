@@ -1,7 +1,7 @@
 // №51 «Доля за работу». Оба героя сохраняют свою сторону пульта.
 // Камеры и реквизит в сантиметрах UE, позы P35G в метрах.
 #pragma once
-#include "PosadkaStudioRun.h"
+#include "PosadkaStudioProps.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaFirstPose.h"
 #include "PosadkaBenchHand.h"
@@ -70,30 +70,115 @@ inline Shot Camera(const Take& V)
     }
 }
 
-inline PosadkaFace::Cue Face(const Take& V,bool Friend)
+namespace Mixer
+{
+using namespace PosadkaReunion::Gesture;
+struct Attention
+{
+    float Turn,Pitch;
+    Vec Target; // сантиметры UE
+};
+
+inline Attention Focus(const Take& V,bool Friend)
+{
+    using PosadkaFace::Ramp;
+    using PosadkaFace::Beat;
+    const float S=Friend ? -1.f:1.f,D=float(V.T);
+    const auto PropTop=[&](Prop Item,float H)
+    {
+        const auto Q=Place(V,Item);
+        return Vec{float(Q.X),float(Q.Y),float(Q.Z)+H};
+    };
+    const auto Pad=[&](bool Channel){return PropTop(Channel ? Right:Left,2.8f);};
+    const float Reach=float(V.Fader(!Friend));
+    // При наклоне к дальнему концу дорожки лицо смещается вперёд.
+    const Attention Partner{S*1.035f,0.f,
+        {(Friend ? 5.5f:6.5f)+5.8f*Reach,Where(!Friend).Y*.76f,Friend ? 165.3f:164.4f}};
+    const Attention Booth{S*.24f,-.16f,{155,0,140}};
+    const Attention Sheet{Friend ? .05f:.77f,Friend ? -.74f:-.38f,PropTop(Card,.16f)};
+    Attention A{S*.49f,-.71f,Pad(Friend)};
+    const auto Look=[&](const Attention& To,float W)
+    {
+        A.Turn+=(To.Turn-A.Turn)*W;
+        A.Pitch+=(To.Pitch-A.Pitch)*W;
+        // Сначала переводим глаза, затем доворачиваем шею и плечи.
+        A.Target=A.Target+(To.Target+A.Target*(-1))*(W+.41f*W*(1.f-W));
+    };
+    switch (V.Now)
+    {
+    case Phase::Entry:
+        Look(Partner,Beat(D,Friend ? .06f:.38f,Friend ? .69f:1.f,7.2f,7.94f));
+        Look(Booth,Beat(D,3.69f,4.44f,5.89f,6.55f));
+        break;
+    case Phase::Listen:
+        if (Friend!=V.Friend) Look({S*.64f,-.56f,Pad(V.Friend)},Beat(D,.05f,.59f,2.21f,2.69f));
+        Look(Partner,Beat(D,Friend==V.Friend ? 1.65f:2.04f,Friend==V.Friend ? 2.29f:2.71f,3.23f,3.95f));
+        break;
+    case Phase::Miss:
+        Look(Booth,Beat(D,Friend ? .09f:.18f,Friend ? .56f:.69f,1.37f,1.96f));
+        break;
+    case Phase::Mix:
+        if (V.Mixed) Look(Sheet,1.f-Ramp(D,.03f,.64f));
+        Look(Partner,Ramp(D,Friend ? 1.32f:1.44f,Friend ? 2.03f:2.17f));
+        Look({S*.37f,-.45f,{77,0,101.6f}},Beat(D,3.99f,4.71f,6.09f,6.86f));
+        Look(Sheet,Ramp(D,7.22f,7.98f));
+        break;
+    case Phase::Choose:
+        A=Sheet;
+        break;
+    case Phase::Answer:
+        A=Sheet;
+        Look(Partner,Ramp(D,Friend ? .23f:.02f,Friend ? .88f:.65f));
+        Look(Booth,Ramp(D,3.8f,4.54f));
+        Look(Partner,Beat(D,6.14f,6.83f,7.31f,7.98f));
+        break;
+    case Phase::Review:
+        A=Booth;
+        Look(Partner,Ramp(D,1.75f,2.43f));
+        Look(Sheet,Ramp(D,3.28f,3.98f));
+        break;
+    default:break;
+    }
+    // Tab возвращает от карточки к пульту. Ввод следующей команды
+    // может сменить фазу раньше, чем герой успеет опустить голову.
+    if (V.FromCard>=0.) Look(Sheet,1.f-Ramp(float(V.Clock-V.FromCard),.02f,.64f));
+    return A;
+}
+
+inline void Watch(Vec Target,bool Friend,const PosadkaRig::Model& Rig,float* Bones)
+{
+    // Две оптические оси сходятся на одной точке. В P35G глаза
+    // остаются в локальной системе головы даже при наклоне корпуса.
+    const auto Point=PosadkaFirst::Local(Where(Friend),Target);
+    const auto Head=Get(Bones,4);
+    const auto A=Axes::Read(Head);
+    for (int I=0;I<2;++I)
+    {
+        const Vec C=Rig.Centers[I],D=Point+Head.Point(C)*(-1);
+        const float X=D.Dot(A.X),Y=D.Dot(A.Y),Z=D.Dot(A.Z);
+        const float Yaw=std::clamp(std::atan2(X,Z),-.38f,.38f);
+        const float Pitch=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.36f,.27f);
+        const float Cy=std::cos(Yaw),Sy=std::sin(Yaw),Cp=std::cos(Pitch),Sp=std::sin(Pitch);
+        const Axes Aim{{Cy,0,-Sy},{-Sy*Sp,Cp,-Cy*Sp},{Sy*Cp,Sp,Cy*Cp}};
+        Aim.Put(Bones,25+I,C,C);
+    }
+}
+
+inline PosadkaFace::Cue Expression(const Take& V,bool Friend,const Attention& Aim)
 {
     using PosadkaFace::Beat;
     using PosadkaFace::Ramp;
     PosadkaFace::Cue F;
-    const float T=LocalTime(V),D=float(V.T),S=Friend ? -1.f:1.f;
+    const float T=LocalTime(V),D=float(V.T);
     const bool Talk=V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev);
     const bool Solo=V.Pick==2;
     const float W=Beat(T,.03f,.36f,1.37f,1.96f);
     const float Nod=Beat(T,.42f,.65f,.74f,1.15f);
-    const auto Look=[&](float Yaw,float Pitch,float K)
-    {
-        F.Glance+=(Yaw-F.Glance)*K;
-        F.Pitch+=(Pitch-F.Pitch)*K;
-    };
-    // Ближняя дорожка. Для взгляда на напарника поворачиваются и плечи.
-    F.Glance=S*.39f;
-    F.Pitch=-.57f;
+    F.Glance=Aim.Turn;
+    F.Pitch=Aim.Pitch;
     switch (V.Now)
     {
     case Phase::Entry:
-        Look(.98f*S,0.f,Beat(D,Friend ? .06f:.38f,Friend ? .62f:.97f,3.51f,4.23f));
-        Look(.24f*S,-.15f,Beat(D,4.03f,4.57f,5.66f,6.16f));
-        Look(.92f*S,-.04f,Beat(D,6.07f,6.54f,7.2f,7.94f));
         F.Brow=(V.Deal==2 ? (Friend ? -.62f:.43f):V.Part()==2 ? .47f:-.19f)*W;
         F.Tension=(V.Deal==2 ? .72f:.27f)*W;
         F.Smile=(V.Deal==3 && Friend && !V.Part() ? .32f:0.f)*W;
@@ -102,27 +187,21 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     case Phase::Listen:
     {
         const float Meet=Beat(D,Friend==V.Friend ? 1.65f:2.14f,Friend==V.Friend ? 2.29f:2.71f,3.23f,3.93f);
-        if (Friend!=V.Friend) Look(.68f*S,-.42f,Beat(D,.05f,.48f,1.64f,2.48f));
-        Look(.98f*S,0.f,Meet);
         F.Brow=(V.Part() ? .49f:-.31f)*W;
         F.Smile=(V.Coin && V.Friend ? .54f:.16f)*Meet;
         F.Squint=.18f*W;
         break;
     }
     case Phase::Cue:
-        F.Tension=.45f;F.Brow=-.37f;F.Squint=.19f;
+        F.Tension=.24f*W;F.Brow=-.22f*W;F.Squint=.1f*W;
         break;
     case Phase::Miss:
-        Look(.24f*S,-.13f,W);
         F.Tension=.58f*W;F.Squint=.29f*Nod;F.Brow=.43f*W;
         break;
     case Phase::Mix:
     {
         const float Together=Beat(D,1.32f,2.13f,3.69f,4.29f);
         const float Phone=Beat(D,4.14f,4.71f,6.09f,6.86f);
-        Look(.86f*S,-.09f,Together);
-        Look(.37f*S,-.45f,Phone);
-        Look(.98f*S,-.01f,Beat(D,6.23f,6.84f,7.34f,8.f));
         F.Smile=(Friend ? .46f:.27f)*Together;
         F.Tension=.75f*Beat(D,5.94f,6.51f,7.46f,8.f);
         F.Brow=Phone*.51f+(Friend ? -.63f:.36f)*F.Tension;
@@ -130,14 +209,9 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         break;
     }
     case Phase::Choose:
-        Look(Friend ? -.04f:.72f,Friend ? -.56f:-.32f,1.f);
-        F.Tension=.42f;
+        F.Tension=.28f*Ramp(D,0.f,.45f);
         break;
     case Phase::Answer:
-        Look(Friend ? -.04f:.72f,Friend ? -.56f:-.32f,1.f);
-        Look(.99f*S,0.f,Beat(D,Friend ? .23f:.02f,Friend ? .81f:.62f,3.63f,4.24f));
-        Look(.24f*S,-.16f,Ramp(D,4.21f,4.81f));
-        Look(.91f*S,-.04f,Beat(D,6.26f,6.89f,7.33f,8.f));
         F.Tension=(Solo ? .84f:V.Pick==3 && !V.Part() ? .56f:.26f)*W;
         F.Brow=(Solo ? (Friend ? -.74f:-.37f):V.Part()==2 ? .66f:.20f)*W;
         F.Squint=(Solo ? .3f:.09f)*W;
@@ -153,9 +227,6 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         F.Smile=(!Solo && V.Part()==1 ? (Friend ? .43f:.27f):0.f)*W;
         break;
     case Phase::Review:
-        Look(.24f*S,-.16f,1.f);
-        Look(.98f*S,0.f,Beat(D,1.78f,2.38f,3.46f,3.99f));
-        Look(Friend && Solo ? .37f:.33f*S,-.36f,Ramp(D,3.46f,4.f));
         F.Brow=(Solo ? -.48f:.29f)*W;
         F.Tension=(Solo ? .62f:.28f)*W;
         break;
@@ -169,9 +240,6 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     return F;
 }
 
-namespace Mixer
-{
-using namespace PosadkaReunion::Gesture;
 inline float Press(const Take& V,bool Friend)
 {
     if (V.Now==Phase::Mix) return PosadkaFace::Beat(float(V.T),.01f,.39f,4.67f,5.18f);
@@ -185,12 +253,22 @@ inline void Hand(const Take& V,bool Friend,float* B,float Pressed)
     const Vec Target{Friend ? .32f:-.32f,1.038f,.47f+.14f*float(V.Fader(Friend))};
     const bool Talk=V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev);
     const float T=LocalTime(V);
-    const float Speak=Talk && V.Now!=Phase::Listen ? PosadkaFace::Beat(T,.04f,.67f,1.09f,1.91f):0.f;
-    const float Reset=V.Now==Phase::Review ? PosadkaFace::Ramp(float(V.T),2.89f,3.96f):0.f;
-    const float Withdraw=V.Pick==2 && Friend ? std::max(Speak,Reset):0.f;
+    // Утюг сначала замирает после решения Царёва, затем отводит
+    // руку от пульта. Движение заканчивается до возврата к выбору.
+    const bool Hurt=V.Pick==2 && Friend;
+    const float Speak=Talk && V.Now!=Phase::Listen ?
+        (Hurt ? .66f*PosadkaFace::Beat(T,.24f,.72f,.93f,1.61f):
+        PosadkaFace::Beat(T,.04f,.67f,1.09f,1.91f)):0.f;
+    const float Reset=V.Now==Phase::Review ? PosadkaFace::Beat(float(V.T),2.74f,3.25f,3.42f,3.98f):0.f;
+    const float Withdraw=Hurt ? 1.f-(1.f-Speak)*(1.f-Reset):0.f;
     PosadkaBenchHand::Hand(Friend,B,Pressed,Target,T,Speak,Withdraw);
 }
 
+}
+
+inline PosadkaFace::Cue Face(const Take& V,bool Friend)
+{
+    return Mixer::Expression(V,Friend,Mixer::Focus(V,Friend));
 }
 
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
@@ -198,12 +276,15 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     if (!Bones) return 0.f;
     const float Clock=float(std::fmod(V.Clock,2512.));
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
-    const auto F=Face(V,Friend);
+    const auto Aim=Mixer::Focus(V,Friend);
+    const auto F=Mixer::Expression(V,Friend,Aim);
     const float K=Mixer::Press(V,Friend);
     const float Travel=float(V.Fader(Friend));
     auto& P=Layer.Posture;
     P.Focus=1.f;
-    P.Turn=F.Glance;
+    // При нажатии на рукоятку плечо почти не поворачивается.
+    // Недостающий поворот берёт на себя шея, кисть остаётся на месте.
+    P.Turn=F.Glance*(1.f+.27f*K);
     P.Shoulders=F.Glance*(.36f-.27f*K);
     P.Lean+=(Friend ? -.022f:.022f)*Travel;
     P.Pitch=F.Pitch+.093f*Travel;
@@ -211,10 +292,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     PosadkaFirst::Bow(Bones,.035f-.17f*F.Pitch+.11f*Travel);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     Mixer::Hand(V,Friend,Bones,K);
-    Layer.Clock=0.f;
-    Layer.EyeYaw=std::clamp(.44f*F.Glance,-.245f,.245f);
-    Layer.EyePitch=.34f*F.Pitch;
-    Layer.Gaze(Rig,Bones,2.f);
+    Mixer::Watch(Aim.Target,Friend,Rig,Bones);
     return Layer.Closed;
 }
 }

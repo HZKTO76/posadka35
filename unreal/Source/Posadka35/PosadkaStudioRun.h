@@ -57,16 +57,17 @@ struct Order
 struct Take : Order
 {
     Phase Now=Phase::Idle;
-    double T=0.,Clock=0.;
+    double T=0.,Clock=0.,FromCard=-1.;
     int Deal=1;
-    bool Coin=false;
+    bool Coin=false,PassPhones=false,Reconsider=false;
+    Phase Again=Phase::Idle;
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=4.;}
     bool Audible() const {return Active() && Now!=Phase::Desk && Now!=Phase::Choose;}
     bool Apology() const {return Deal==2;}
     int Bit() const {return Friend ? 2:1;}
     Order Progress() const {return Heard ? static_cast<const Order&>(*this):Order{};}
-    void Cut(Phase P){Now=P;T=0.;}
+    void Cut(Phase P){Now=P;T=0.;PassPhones=Reconsider=false;Again=Phase::Idle;}
     void Begin(const Reading& B,const Order& Saved,bool DriverFriend=false)
     {
         *this={};
@@ -146,15 +147,23 @@ struct Take : Order
         default:return "";
         }
     }
-    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false)
+    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        // При доигрывании речи часы могут стоять ровно один или несколько кадров.
+        // Принимаем команду в очередь, оставляя время реплики без изменений.
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         if (Now==Phase::Desk)
         {
             if (Switch) {Friend=!Friend;return;}
             if (KeyNumber==1 && Heard==3) {Cut(Phase::Cue);return;}
             if (KeyNumber==2 && Heard==3) {Assisted=true;Cut(Phase::Mix);return;}
             if (E) {Cut(Phase::Listen);return;}
+        }
+        else if (Now==Phase::Listen && Switch) PassPhones=!PassPhones;
+        else if (Now==Phase::Miss)
+        {
+            if (KeyNumber==1) Again=Phase::Cue;
+            if (KeyNumber==2) Again=Phase::Mix;
         }
         else if (Now==Phase::Cue && E)
         {
@@ -164,17 +173,25 @@ struct Take : Order
         }
         else if (Now==Phase::Choose)
         {
+            if (Switch) {Mixed=false;Friend=!Friend;FromCard=Clock;Cut(Phase::Desk);return;}
             if (KeyNumber>=1 && KeyNumber<=(Apology() ? 3:2)) {Pick=KeyNumber;Cut(Phase::Answer);return;}
             if (E) {Cut(Phase::Mix);return;}
         }
-        else if (Now==Phase::Review && KeyNumber==1) {Pick=0;Cut(Phase::Choose);return;}
+        else if (Now==Phase::Review && KeyNumber==1) Reconsider=true;
         const double Step=std::min(.1,Dt);
         Clock+=Step;T+=Step;
         const double At=T+1.e-6;
         if (Now==Phase::Entry && At>=8.) Cut(Phase::Desk);
-        else if (Now==Phase::Listen && At>=4.) {Heard|=Bit();Cut(Phase::Desk);}
+        else if (Now==Phase::Listen && At>=4.)
+        {
+            Heard|=Bit();
+            // Наушники переходят после последнего слова, водитель остаётся за рулём.
+            if (PassPhones) Friend=!Friend;
+            Cut(Phase::Desk);
+        }
+        else if (Ready() && Reconsider) {Pick=0;Cut(Phase::Choose);}
         else if (Now==Phase::Cue && At>=3.) {Assisted=true;Cut(Phase::Miss);}
-        else if (Now==Phase::Miss && At>=2.) Cut(Phase::Desk);
+        else if (Now==Phase::Miss && At>=2.) Cut(Again==Phase::Idle ? Phase::Desk:Again);
         else if (Now==Phase::Mix && At>=8.) {Mixed=true;Cut(Phase::Choose);}
         else if (Now==Phase::Answer && At>=8.) Cut(Phase::Review);
     }

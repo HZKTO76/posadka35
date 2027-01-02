@@ -114,7 +114,8 @@ void WindowRuns(const fs::path& Root)
                 Key(Choose);assert(V.Now==P::Answer && V.Pick==Pick);
                 Wait(3*Hz);Resume(K::F6,P::Answer);Wait(8*Hz);
                 assert(V.Now==P::Review && !V.Ready());
-                Key(K::One);assert(!Order.Pick && V.Now==P::Choose);
+                Key(K::One);assert(V.Now==P::Review && V.Pick==Pick && Order.Pick==Pick);
+                Wait(4*Hz-1);assert(!Order.Pick && V.Now==P::Choose);
                 Key(Choose);Resume(K::BackSpace,P::Answer);
                 Wait(12*Hz-1);assert(!V.Ready());Key(K::E);assert(V.Ready() && Book.Page==50);
                 if (!Method)
@@ -122,7 +123,13 @@ void WindowRuns(const fs::path& Root)
                     Key(K::R);assert(V.Now==P::Entry && Read()==Original && !Order.Active());
                     Wait(12*Hz);Seek(V.Target());Key(K::E);Wait(8*Hz);
                     Key(K::BackSpace);Key(K::BackSpace);assert(!Order.Active() && Read()==Original);
-                    Key(K::I);assert(M.Chapters.Open);Key(Choose);
+                    Key(K::I);assert(M.Chapters.Open);
+                    for (K Other:{K::BackSpace,K::I,K::Tab,K::E,K::Two})
+                    {
+                        M.User.Chord=Other;Key(K::One);M.User.Chord=K::None;
+                        assert(M.Chapters.Open && Read()==Original);
+                    }
+                    Key(Choose);
                 }
                 else Key(K::E);
                 assert(Book.Page==51 && Book.Choice[50]==Pick && !V.Active() && !Order.Active());

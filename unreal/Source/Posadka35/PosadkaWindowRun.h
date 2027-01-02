@@ -56,6 +56,7 @@ struct Take : Order
     double T=0.,Clock=0.,Shift=0.;
     int Deal=1,Row=2,From=2;
     bool Stamped=false;
+    bool VerifyRow=false,ShowTicket=false,Reconsider=false;
     static constexpr double Travel=.16;
     Order Progress() const {return *this;}
     bool Active() const {return Now!=Phase::Idle;}
@@ -77,7 +78,7 @@ struct Take : Order
             Now==Phase::Ticket || Now==Phase::Wrong || Now==Phase::Review ? 2:1;
         return std::min(Count-1,int((T+1.e-6)*.5));
     }
-    void Cut(Phase Next){Now=Next;T=0.;From=Row;Shift=0.;}
+    void Cut(Phase Next){Now=Next;T=0.;From=Row;Shift=0.;VerifyRow=ShowTicket=Reconsider=false;}
     void Begin(const Reading& B,const Order& Saved)
     {
         *this={};
@@ -140,10 +141,18 @@ struct Take : Order
         default:return "";
         }
     }
-    void Advance(double Dt,int Key,bool E)
+    void Advance(double Dt,int Key,bool E,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
-        if (Now==Phase::Scan && !Moving())
+        // При доигрывании речи часы могут стоять ровно один или несколько кадров.
+        // Принимаем команду в очередь, оставляя время реплики без изменений.
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
+        // Раннее E относится к строке назначения. Новое движение отменяет сверку.
+        if (Moving())
+        {
+            if (E) VerifyRow=true;
+            if (Key) VerifyRow=false;
+        }
+        else if (Now==Phase::Scan)
         {
             if (Key==3) {Assisted=true;Cut(Phase::Ticket);return;}
             if (Key==1 || Key==2)
@@ -161,12 +170,16 @@ struct Take : Order
             if (Key>=1 && Key<=3) {Pick=Key;Cut(Phase::Answer);return;}
             if (E) {Cut(Phase::Proof);return;}
         }
-        else if (Now==Phase::Review && Key==1) {Pick=0;Cut(Phase::Choose);return;}
+        else if (Now==Phase::Wrong && Key==3) ShowTicket=!ShowTicket;
+        else if (Now==Phase::Review && Key==1) Reconsider=true;
         const double Step=std::min(.1,Dt);
         Clock+=Step;T+=Step;
         const double At=T+1.e-6;
         if (Now==Phase::Entry && At>=8.) Cut(Phase::Ticket);
+        else if (Now==Phase::Wrong && ShowTicket && At>=4.) {Assisted=true;Cut(Phase::Ticket);}
         else if ((Now==Phase::Ticket || Now==Phase::Wrong) && At>=4.) Cut(Phase::Scan);
+        else if (VerifyRow && !Moving()) Cut(Row==Target() ? Phase::Proof:Phase::Wrong);
+        else if (Ready() && Reconsider) {Pick=0;Cut(Phase::Choose);}
         else if (Now==Phase::Proof && At>=8.) {Checked=true;Cut(Phase::Choose);}
         else if (Now==Phase::Answer && At>=8.) Cut(Phase::Review);
     }

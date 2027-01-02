@@ -15,9 +15,9 @@ sed '/^#include/d' "$src/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
 "$w/ChapterAudio"
 bash Tests/StarletWorld.sh "$w" --contract
 bash Tests/DawnDirections.sh "$w" Contract
-for name in Set Lines Cast Paths Sound; do
+for name in Set Lines Cast Focus Paths Sound; do
     args=()
-    if [[ $name == Cast ]]; then args=("$data" "$utug"); fi
+    if [[ $name == Cast || $name == Focus ]]; then args=("$data" "$utug"); fi
     "${cc[@]}" "Tests/Contract$name.cpp" -o "$w/Contract$name"
     "$w/Contract$name" "${args[@]}" > "$w/contract-${name,,}.csv"
 done

@@ -107,7 +107,7 @@ foreach ($Ext in @('pak','utoc','ucas')) {
 }
 
 # Keep the same launch options in the staged directory and in the download.
-$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd')
+$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd')
 foreach ($Leaf in $Launchers) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Leaf) -Destination $Root -ErrorAction Stop
 }

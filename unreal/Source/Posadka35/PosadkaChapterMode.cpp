@@ -7,6 +7,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include <filesystem>
+#include <string_view>
 #include <fcntl.h>
 #ifdef _WIN32
 #include <io.h>
@@ -131,6 +132,20 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (bStudioTrial)
+    {
+        // После совместного выступления. ThroughStudio сверяет этот снимок
+        // с непрерывным прохождением от кофейни без подстановки решений.
+        constexpr std::string_view AfterConcert="R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33L.";
+        if (!Chapters.Book.Decode(AfterConcert) || Chapters.Book.Page!=49 || !Chapters.Book.BothNamed)
+            ChapterWarning=TEXT("Не удалось открыть пробную поездку. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Utyug;
+            ChapterWarning=TEXT("Пробная поездка    ·    без записи");
+        }
+        return;
+    }
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
         !DeskOrder.Load(ChapterDisk,Chapters.Book,PardonOrder,LandingOrder,RotorOrder,RoccoOrder,RoofOrder,GraceOrder,PriceOrder,WharfOrder,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
@@ -175,7 +190,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe) return;
+    if (bChapterProbe || bStudioTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)
@@ -689,7 +704,7 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
-        ((Page>=43 && Page<=48) || (Page>=89 && Page<=93)) &&
+        ((Page>=43 && Page<=51) || (Page>=89 && Page<=93)) &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
          Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
     // №92. До решения о Вите можно разыграть побег. Ни одно нажатие
@@ -738,7 +753,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=48 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=51 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
@@ -784,7 +799,8 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
     // До последнего решения включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=93)) && Chapters.Open && Safe &&
+    const bool MixedHall=MixedTab || ((HallTape || (Before>=49 && Before<=51) || (Before>=85 && Before<=93)) &&
+        Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;

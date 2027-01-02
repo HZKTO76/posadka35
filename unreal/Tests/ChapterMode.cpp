@@ -650,7 +650,7 @@ struct APosadkaMode
     int CafeHandoff=0;
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
-    bool bChapterProbe=false;
+    bool bChapterProbe=false,bStudioTrial=false;
     int Lives=0,Tracks=0;
     // The set is virtual. The shot timing, player roles and book are live.
     bool bChapters=true,bFreeDuo=true,bStory=false,bStoryRehearsal=true,bLeadPending=false;
@@ -856,7 +856,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if (PosadkaBeat::Injury(Chapters.Book.Page) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();
@@ -1365,6 +1365,7 @@ void Disk()
 #include "DawnJourney.inl"
 #include "HomeRoute.inl"
 #include "LetterTrip.inl"
+#include "StudioTrip.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1375,6 +1376,7 @@ void Disk()
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--letter-trip") {CheckFirstShift(argv[1],43);return 0;}
@@ -1469,6 +1471,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,43);
     CheckFirstShift(Root,46);
     CheckFirstShift(Root,49);
+    CheckFirstShift(Root,52);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

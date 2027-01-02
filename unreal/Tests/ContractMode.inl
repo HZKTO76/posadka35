@@ -9,6 +9,34 @@ void ContractRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"contract-runs.csv");
     Csv<<"hz,route47,named48,answer,method,stamp,first_frame,resumes,bytes\n";
+    // Пробный запуск не должен зависеть от состояния пользовательского слота.
+    for (int Slot:{0,1,2}) for (int Hz:{30,60,120})
+    {
+        const auto Original=Slot==2 ? std::string("broken-data"):Slot==1 ? ContractReview::Book(2).Encode():std::string{};
+        if (Slot) Store(Original);
+        APosadkaMode M;
+        M.bStudioTrial=true;
+        M.BeginChapters();
+        assert(M.Chapters.Book.Page==49 && M.Chapters.Book.BothNamed && M.ChapterRole());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterDisk.empty() && !M.ChapterWarning.IsEmpty());
+        M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
+        M.Key(K::E,Hz);
+        assert(M.Motel.Contract.Now==P::Entry);
+        for (int I=0;I<6*Hz;++I) M.Key(K::None,Hz);
+        M.Key(K::One,Hz);
+        for (int I=0;I<4*Hz;++I) M.Key(K::None,Hz);
+        assert(M.ContractOrder.Seen==1 && M.ChapterDisk.empty());
+        M.Key(K::BackSpace,Hz);M.Key(K::E,Hz);
+        assert(M.Motel.Contract.Now==P::Desk && M.Motel.Contract.Seen==1);
+        // Даже если UI очистит уведомление о режиме, запись остаётся заблокирована.
+        M.ChapterWarning={};M.SaveChapters();
+        assert(M.ChapterDisk.empty() && M.ChapterWarning.IsEmpty());
+        if (Slot) assert(Read()==Original);
+        else assert(!fs::exists(ChapterFile().c_str()));
+        APosadkaMode Again;
+        Again.bStudioTrial=true;Again.BeginChapters();
+        assert(Again.Chapters.Book.Page==49 && !Again.ContractOrder.Active());
+    }
     int Cases=0,Bad=0,Resumes=0;
     for (int Route:{1,2,3}) for (bool Public:{false,true})
     {
@@ -93,17 +121,19 @@ void ContractRuns(const fs::path& Root)
                 if (Method<3 || Method==6)
                 {
                     assert(V.Now==P::Miss && !Order.Stamped);
-                    Wait(2*Hz-1);Key(K::E);assert(V.Retry());
+                    Key(K::One);Key(Method==1 ? K::Two:Method==2 ? K::E:K::One);
+                    Wait(2*Hz-3);assert(!V.Retry() && V.Now==P::Miss);
+                    Key(K::None);
                     if (Method==1)
                     {
-                        Key(K::Two);assert(V.Now==P::Desk);Key(K::E);
+                        assert(V.Now==P::Desk);Key(K::E);
                         Wait(2*Hz);Key(K::E);Wait(2*Hz-1);
                     }
                     else if (Method==2)
                     {
-                        Key(K::E);Wait(2*Hz);Key(K::E);Wait(2*Hz-1);
+                        assert(V.Now==P::Stamp);Wait(2*Hz);Key(K::E);Wait(2*Hz-1);
                     }
-                    else Key(K::One);
+                    else assert(V.Now==P::Choose);
                 }
                 const bool Stamp=Method>=1 && Method<=5;
                 if (Stamp) {assert(V.Now==P::Seal && Order.Stamped);Wait(4*Hz);}
@@ -119,7 +149,8 @@ void ContractRuns(const fs::path& Root)
                 Wait(2*Hz);assert(V.Pair()==(Pick!=2));
                 Resume(K::F6,P::Answer);
                 Wait(10*Hz);assert(V.Now==P::Review && !V.Ready());
-                Key(K::One);assert(!V.Pick && V.Now==P::Desk && !Order.Pick && V.Stamped==Stamp);
+                Key(K::One);assert(V.Now==P::Review && V.Pick==Pick && Order.Pick==Pick);
+                Wait(2*Hz-1);assert(!V.Pick && V.Now==P::Desk && !Order.Pick && V.Stamped==Stamp);
                 Key(K::E);if (!Stamp) {Wait(6*Hz);Key(K::One);}
                 Key(Choose);
                 Resume(K::BackSpace,P::Answer);
@@ -129,7 +160,13 @@ void ContractRuns(const fs::path& Root)
                     Key(K::R);assert(!Order.Active() && Read()==Original && V.Now==P::Entry);
                     Wait(6*Hz);Key(K::One);Wait(4*Hz);
                     Key(K::BackSpace);Key(K::BackSpace);assert(!Order.Active() && Read()==Original);
-                    Key(K::I);assert(M.Chapters.Open);Key(Choose);
+                    Key(K::I);assert(M.Chapters.Open);
+                    for (K Other:{K::BackSpace,K::I,K::Tab,K::E,K::Two})
+                    {
+                        M.User.Chord=Other;Key(K::One);M.User.Chord=K::None;
+                        assert(M.Chapters.Open && Read()==Original);
+                    }
+                    Key(Choose);
                 }
                 else Key(K::E);
                 assert(Book.Page==50 && !Order.Active() && !V.Active() && M.ContractCues.empty());

@@ -65,13 +65,15 @@ void Run(int Hz,int Plan,int Pick,int Route,int Width,int Height)
         const bool Free=Stamp && !V.Marked && !V.Early;
         assert(H.Has("Жди    ·    E")== (Free && V.T+1.e-6<1.65));
         assert(H.Has("Печать опустилась")== (Free && V.T+1.e-6>=2.20));
-        assert(H.Has("E    Повторить")==V.Retry() && H.Has("1    Без печати")==V.Retry());
-        assert(H.Has("2    К столу")==V.Retry());
+        assert(H.Has("E    Повторить")==(V.Now==Phase::Miss) && H.Has("1    Без печати")==(V.Now==Phase::Miss));
+        assert(H.Has("2    К столу")==(V.Now==Phase::Miss));
         assert(H.Has("1    Позвать Царёва")==Choose && H.Has("2    Подписать за двоих")==Choose);
         assert(H.Has("E    К столу")==Choose);
         assert(H.Has("3    Две строки")== (Choose && V.Heard()));
         assert(H.Has("Сначала послушай")== (Choose && V.Public && !V.Heard()));
         assert(H.Has("1    Передумать")== (V.Now==Phase::Review));
+        assert(H.Has("Дальше")==(V.Inspecting()));
+        assert(H.Has("Отменить")==(V.Inspecting() && V.NextItem!=Phase::Idle));
         assert(H.Has("E    К делу")==V.Ready());
         assert(H.Boxes.size()==(Stamp ? 5u:2u));
         if (!Stamp) return;
