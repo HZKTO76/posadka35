@@ -1,3 +1,11 @@
+// Other camera modes do not own the view in these walking checks.
+bool APosadkaWalker::WestCamera(FMinimalViewInfo&){return false;}
+bool APosadkaWalker::WardCamera(FMinimalViewInfo&){return false;}
+bool APosadkaWalker::YardCamera(FMinimalViewInfo&){return false;}
+bool APosadkaWalker::RiverCamera(FMinimalViewInfo&){return false;}
+bool APosadkaWalker::DitchCamera(FMinimalViewInfo&){return false;}
+bool APosadkaWalker::MomentCamera(FMinimalViewInfo&){return false;}
+
 // Room at both doors. Feet are 2 cm above the plane, as in FindExit.
 struct Pair
 {
@@ -45,6 +53,7 @@ struct Pair
         const auto a=from->Position,b=to->Position;
         const auto yaw=from->ThirdPerson()?view.Yaw:to->Rotation.Yaw;
         from->Jumping=from->Input=true;
+        const int Expected=from->Hero->Refreshes+int(!from->Hero->Visible);
         assert(from->CanHandOver(to,&PC));
         assert(from->HandOver(to,&PC));
         std::swap(Mode.Walker,Mode.Companion);
@@ -54,6 +63,7 @@ struct Pair
         assert(!from->Jumping && !from->Input && from->Move.Stopped);
         assert(PC.Pawn==to && PC.Target==to && PC.View.Pitch==view.Pitch && PC.View.Yaw==yaw);
         assert(to->ThirdPerson()==from->ThirdPerson() && to->Hero->Visible==to->ThirdPerson());
+        assert(from->Hero->Refreshes==Expected);
         assert(from->Hero->Visible && to->Zoom==from->Zoom && to->ZoomTarget==from->ZoomTarget);
         assert(to->ArmFraction==from->ArmFraction && to->bUseControllerRotationYaw==!to->ThirdPerson());
         assert(FVector::DistSquared(from->Position,a)==0 && FVector::DistSquared(to->Position,b)==0);
@@ -73,6 +83,29 @@ struct Pair
 
 int main()
 {
+    for (int Hz:{30,60,120})
+    {
+        Pair p(PosadkaLineup::Torp,true);
+        p.PC.View={};
+        auto& W=p.First;
+        W.Zoom=0.f;
+        FMinimalViewInfo View{};
+        const auto Camera=[&](float Limit)
+        {
+            W.World.CameraLimit=Limit;
+            W.CalcCamera(1.f/Hz,View);
+            assert(View.FOV==75.f);
+        };
+        const int Before=p.A.Refreshes;
+        Camera(.10f); // 29 cm, inside the coat
+        assert(!p.A.Visible);
+        for (int I=0;I<Hz;++I) Camera(.18f); // 52 cm, hysteresis
+        assert(!p.A.Visible && p.A.Refreshes==Before);
+        for (int I=0;I<Hz/3;++I) Camera(1.f);
+        assert(p.A.Visible && p.A.Refreshes==Before+1);
+        Camera(.18f);
+        assert(p.A.Visible && p.A.Refreshes==Before+1);
+    }
     CheckSwitch();
     CheckProof();
     // Each model and both camera modes: board as either hero after one or two switches.

@@ -151,8 +151,67 @@ void Release(const TSharedPtr<FHeroData>& Data,bool U,int Hz,float T,int Beat,bo
 }
 
 #if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT)
+// Прервали жест у виска, скрыли героя от камеры на секунду. Показываем
+// его после Advance и сравниваем с первым обычным тактом. Подъём руки
+// измеряем по вершинам, попавшим в секцию, а не по целям IK.
+void RevealAfterInterrupt(const TSharedPtr<FHeroData>& Data,bool U,int Hz)
+{
+    UPosadkaHero Actor;
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(U));
+    const float Dt=1.f/Hz;
+    const auto Tick=[&](){Actor.Advance(Dt,0,false,{},2,-1,false);};
+    auto& Body=Actor.Main.Parts[PosadkaRig::Body];
+    const auto& Rest=S.Avatar->Parts[PosadkaRig::Body].Rest;
+    PosadkaReunion::Situation Context;
+    Context.Utug=U;
+    Context.Clear=true;
+    Context.Rain=true;
+    Context.Gap=215.;
+    auto Shot=PosadkaReunion::Choose(Context,5);
+    for(int I=0;I<=Hz*3/2;++I)
+    {
+        Shot.Seconds=double(I)/Hz;
+        Actor.PerformMoment(5,true,float(Shot.Seconds),&Shot);
+        Tick();
+    }
+    const auto Freeze=Body.P;
+    const auto LastFace=S.Previous;
+    const int Updates=Body.Updates;
+    Actor.Visible=false;
+    Actor.PerformMoment(-1,true,0,nullptr);
+    for(int I=0;I<Hz;++I) Tick();
+    assert(Body.Updates==Updates && S.Previous==LastFace && S.Weight==0.f);
+    const float Clock=S.Seconds,Phase=S.Walk.Phase;
+    const int Calls=Actor.Probe.Calls;
+    Actor.ShowForShot();
+    Actor.ShowForShot();
+    assert(Actor.Visible && Body.Updates==Updates+1 && Actor.Probe.Calls==Calls+2);
+    assert(S.Seconds==Clock && S.Walk.Phase==Phase && S.Previous==PosadkaFace::Cue{});
+    const auto Updated=Body.P;
+    Tick();
+    const auto Drift=[&](const auto& From,const auto& To)
+    {
+        float Peak=0.f;
+        for(size_t J=0;J<Rest.size();++J)
+        {
+            const auto& V=Rest[J];
+            const auto K=V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
+            if (K==11 || K==12 || K==22 || K==24)
+                Peak=std::max(Peak,Local(To[J]-From[J]).Size2());
+        }
+        return std::sqrt(Peak);
+    };
+    const float Stale=Drift(Freeze,Body.P),Live=Drift(Updated,Body.P);
+    std::fprintf(stderr,"reveal-interrupt,%d,%d,%.4f,%.4f\n",int(U),Hz,Stale,Live);
+    assert(Stale>50.f && Live<1.f);
+}
+
 void Reveal(const TSharedPtr<FHeroData>& Data,bool U,int Hz)
 {
+    RevealAfterInterrupt(Data,U,Hz);
     UPosadkaHero Actor;
     Actor.Pose=MakeShared<FPosadkaHeroPose>();
     auto& S=*Actor.Pose;
