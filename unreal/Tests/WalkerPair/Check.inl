@@ -122,14 +122,54 @@ int main()
                 ++runs;
             }
 
-    Pair running;
-    running.Second.Velocity.X=490.;
-    assert(running.Second.CanReturn(&running.Car) && !running.Mode.CanBoard() && !running.Mode.TryReturn(false));
-    running.Second.Velocity.X=0.;
-    running.Second.Move.Falling=true;
-    assert(!running.Mode.CanBoard() && !running.Mode.TryReturn(false));
-    running.Second.Move.Falling=false;
-    running.Board();
+    // Within reach stays true while slowing down. Neither actor may board
+    // until both are standing still, even after a transfer at the other door.
+    constexpr double Limit=100./3.6;
+    for (bool switched:{false,true})
+    {
+        Pair p;
+        if (switched) p.Handover();
+        auto* lead=p.Mode.Walker;
+        auto* mate=p.Mode.Companion;
+        const auto refuse=[&]()
+        {
+            assert(lead->CanReturn(&p.Car) && mate->CanReturn(&p.Car));
+            assert(!p.Mode.CanBoard() && !p.Mode.TryReturn(false));
+            assert(p.Mode.Walker==lead && p.Mode.Companion==mate && lead->Alive && mate->Alive);
+            assert(p.PC.Pawn==lead && p.PC.Target==lead && p.Car.Parked && lead->HoldsCar(&p.Car));
+        };
+        for (auto* who:{lead,mate})
+        {
+            who->Velocity.X=550.;
+            refuse();
+            who->Velocity.X=-Limit;
+            refuse();
+            who->Velocity.X=0.;
+            who->Move.Falling=true;
+            refuse();
+            who->Move.Falling=false;
+            who->Velocity.X=Limit-.001;
+            assert(p.Mode.CanBoard());
+        }
+        p.Board();
+
+        Pair forced;
+        if (switched) forced.Handover();
+        forced.Mode.Walker->Velocity.X=550.;
+        forced.Mode.Walker->Move.Falling=true;
+        assert(!forced.Mode.TryReturn(false) && forced.Mode.TryReturn(true));
+        assert(forced.PC.Pawn==&forced.Car && !forced.Box.Alive && !forced.Car.Parked);
+        assert(!forced.First.Alive && !forced.Second.Alive);
+    }
+
+    Pair solo;
+    solo.Mode.Companion=nullptr;
+    solo.First.Velocity.Y=Limit;
+    assert(!solo.Mode.CanBoard() && !solo.Mode.TryReturn(false));
+    solo.First.Velocity.Y=0.;
+    assert(solo.Mode.CanBoard() && solo.Mode.TryReturn(false));
+    assert(solo.PC.Pawn==&solo.Car && !solo.Box.Alive && !solo.First.Alive);
+
     Pair away;
     const FVector left=away.First.Position,right=away.Second.Position;
     away.First.Position.X=1500;

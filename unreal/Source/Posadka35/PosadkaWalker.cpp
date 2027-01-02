@@ -341,7 +341,7 @@ bool APosadkaWalker::CanReturn(const APosadkaCar* Car) const
 bool APosadkaWalker::Return(APosadkaCar* Car, APlayerController* PC, bool bForce)
 {
     if (!IsValid(PC) || !IsValid(Car) || PC->GetPawn() != this || !PC->HasAuthority() ||
-        !HoldsCar(Car) || (!bForce && !CanReturn(Car)))
+        !HoldsCar(Car) || (!bForce && !ReadyToBoard(Car)))
         return false;
     const FRotator OldView=PC->GetControlRotation();
     PC->Possess(Car);

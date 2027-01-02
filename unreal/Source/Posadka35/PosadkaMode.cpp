@@ -1943,7 +1943,7 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
 
 bool APosadkaMode::CanBoard() const
 {
-    return IsValid(Walker) && Walker->CanReturn(Car) && (!IsValid(Companion) || Companion->ReadyToBoard(Car));
+    return IsValid(Walker) && Walker->ReadyToBoard(Car) && (!IsValid(Companion) || Companion->ReadyToBoard(Car));
 }
 
 bool APosadkaMode::TryReturn(bool bForce)
