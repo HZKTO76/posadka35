@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from ElevenTakes import sheet, validate
+from ElevenTakes import REEL37, sheet, validate
 
 BASE = Path(__file__).resolve().parents[1]
 SHEETS = BASE / "Docs/Handoff/Convoy"
@@ -21,7 +21,16 @@ PARTS = (*FIRST, "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58
 ARCHIVE = {"start", "swap", "breakdown", "rescue", "solo", "crew", "finish"}
 
 
-def schedule():
+def reel37():
+    rows = sheet(SHEETS.parent / "NightTake/lines37_reel.json")
+    if {r["key"] for r in rows} != set(REEL37):
+        raise ValueError("Нужны все девять ключей съёмки №37")
+    if len({(r["speaker"], r["text"]) for r in rows}) != len(rows):
+        raise ValueError("Повтор реплики одного исполнителя в №37")
+    return rows
+
+
+def schedule(*, include_reel=True):
     sections = {part: sheet(SHEETS / ("lines_keys.json" if part == "Keys" else f"lines{part}.json"))
                 for part in FIRST}
     hall = SHEETS.parent / "OpenAir"
@@ -71,6 +80,8 @@ def schedule():
     sections["91"] = sheet(SHEETS.parent / "Desk/lines91.json")
     sections["92"] = sheet(SHEETS.parent / "Terms/lines92.json")
     sections["93"] = sheet(SHEETS.parent / "Summit/lines93.json")
+    if include_reel:
+        sections["37"] = reel37()
     lines = list(chain.from_iterable(sections.values()))
     if len({line["key"].casefold() for line in lines}) != len(lines):
         raise ValueError("Повтор ключа в листах")
@@ -167,9 +178,9 @@ def accept(part, group, folder, source=None, *, checked=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--part", choices=PARTS)
+    scope.add_argument("--part", choices=(*PARTS, "37"))
     scope.add_argument("--through", choices=sorted(set(PARTS) - {"Keys"}),
-                       help="Проверить «Два ключа» и все главы до указанной включительно")
+                       help="Проверить «Два ключа» и главы с №41 до указанной включительно, без дополнительной съёмки №37")
     scope.add_argument("--check-duplicates", action="store_true",
                        help="Сверить PCM всего каталога, включая архив №47. Допускает неполную выдачу")
     parser.add_argument("--source", type=Path, help="Добавить WAV, MP3, FLAC или PCM для одной части без замены")
@@ -183,7 +194,11 @@ def main():
         parser.error("--pending несовместим с импортом и --require-all")
     if args.source and not args.part:
         parser.error("--source требует --part")
-    sections = schedule()
+    # №37 доставляется независимо. Старые --through и --part работают и без нового листа.
+    if args.part == "37":
+        sections = {"37": reel37()}
+    else:
+        sections = schedule(include_reel=not (args.through or args.part))
     if args.part:
         sections = {args.part: sections[args.part]}
     elif args.through:
@@ -207,6 +222,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # Перенаправленный --pending читается как UTF-8, в том числе в Windows.
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         main()
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

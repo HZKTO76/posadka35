@@ -87,6 +87,18 @@ SPEAKERS = tuple(ALIASES)
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
 RATE = 24_000
 MAX_SHEET = 1024 * 1024
+# Дополнительная съёмка у киоска. Длина окна речи без шума и паузы до следующей фазы.
+REEL37 = {
+    "m37_reel_hello": ("Tsarev", 3120),
+    "m37_reel_oven": ("Tsarev", 2400),
+    "m37_reel_crust": ("Utug", 2400),
+    "m37_reel_think": ("Tsarev", 3120),
+    "m37_reel_club": ("Utug", 3000),
+    "m37_reel_daisies": ("Utug", 1980),
+    "m37_reel_tea": ("Tsarev", 3520),
+    "m37_reel_basket": ("Tsarev", 3520),
+    "m37_reel_beat": ("Tsarev", 3520),
+}
 
 
 def sheet(path, *, speakers=SPEAKERS):
@@ -117,7 +129,10 @@ def sheet(path, *, speakers=SPEAKERS):
                 or type(ms) is not int or not 100 <= ms <= 30_000):
             raise ValueError(f"Неверный текст или длительность в строке {i}.")
         chapter = re.match(r"m([0-9]+)_", key, re.I)
-        if chapter and int(chapter[1]) >= 64:
+        reel = key.casefold().startswith("m37_reel_")
+        if reel and REEL37.get(key) != (line["speaker"], ms):
+            raise ValueError(f"{key} — проверь ключ, исполнителя и окно реплики №37.")
+        if reel or (chapter and int(chapter[1]) >= 64):
             # Count punctuation and spaces. Round up to a whole millisecond.
             minimum = 300 + (1000 * len(text) + 11) // 12
             if ms < minimum:
