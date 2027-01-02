@@ -116,8 +116,9 @@ static unsigned long long Run(int Pick,int Hz,bool Retry)
 }
 }
 
-static void ReelCases(int Hz)
+static void ReelCases(int Hz,int Slot)
 {
+    UPosadkaHero::Wardrobe=Slot;
     namespace X=PosadkaWarm;
     using P=X::Phase;
     APosadkaMode M(false);
@@ -127,12 +128,15 @@ static void ReelCases(int Hz)
     assert(M.StartStarlet());
     const auto* Lens=M.StarletEye;
     const auto* U=M.StarletFriend;
+    assert(M.StarletPatient->Outfit==0 && U->Outfit==Slot);
+    UPosadkaHero::Wardrobe=0;
     const auto* Guest=M.WarmGuest;
     unsigned long long Seen=0;
     int Moving=0,Frames=0,Notices=0,Lifted=0,Rotated=0;
     bool Full=false;
     while (V.Now!=P::Wait)
     {
+        assert(U->Outfit==Slot);
         assert(++Frames<Hz*43 && U==M.StarletFriend && Lens==M.StarletEye && Guest==M.WarmGuest);
         const int Cut=M.StarletCut,Calls=M.User.Cuts;
         V.Advance(1./Hz,V.Now==P::Edit ? 3:0,V.Now==P::Choose);
@@ -209,7 +213,7 @@ static int WarmCases()
     std::puts("hz,order37,retry,frames,cuts,kasper_speaking_frames,marked_frames,shots_hex");
     for (int Hz:{30,60,120})
     {
-        ReelCases(Hz);
+        for (int Slot=0;Slot<4;++Slot) ReelCases(Hz,Slot);
         unsigned long long Seen=0;
         for (int Pick:{1,2,3}) for (bool Retry:{false,true}) Seen|=WarmWorld::Run(Pick,Hz,Retry);
         assert(Seen==0x1fffu);
