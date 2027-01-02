@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[№37 · Планка пиджака Утюга](Docs/Handoff/UtugPlacket.md) · [План 137 с Утюгом](Docs/Handoff/UtugPlacket/Watch.mp4) · [Сравнение, 49 КиБ](Docs/Handoff/UtugPlacket/Compare.jpg) · [Замеры](Docs/Handoff/UtugPlacket/Buttons.csv). В 9 408 проверенных позах ушли инверсии и пересечения ткани, обе пуговицы держат форму. Следующий шаг — проверить вход и выход из Читырки, переход к рулению и смену одежды в Win64. Пересобрать P35H по обновлённому UtugTailor.
+
 [№37 · Полы пиджака Утюга](Docs/Handoff/UtugHem.md) · [План 137, 4,6 с, 95 КиБ](Docs/Handoff/UtugHem/Watch.mp4) · [До и после, 66 КиБ](Docs/Handoff/UtugHem/Compare.jpg) · [Замеры](Docs/Handoff/UtugHem/Checks.csv). Устранены пробои между пиджаком и брюками в проверенных позах. Дальше проверить планку и кромки внутри пиджака, затем смену одежды и посадку в Win64.
 
 [№37 · Брюки Утюга](Docs/Handoff/UtugSeam.md) · [До и после, 66 КиБ](Docs/Handoff/UtugSeam/Compare.jpg) · [Замеры](Docs/Handoff/UtugSeam/Checks.csv). В 9 408 позах нет инверсий брюк. Дальше устранить пробои пиджака бёдрами и проверить в Win64.
