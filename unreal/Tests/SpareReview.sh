@@ -16,9 +16,9 @@ bash Tests/StarletWorld.sh "$w" --spare
 "$w/StarletWorld" --latch > "$w/latch-world.csv"
 "$w/StarletWorld" --spot > "$w/spot-world.csv"
 bash Tests/DawnDirections.sh "$w" Spare
-for name in Set Sound Paths Cast; do
+for name in Set Sound Paths Cast Focus; do
     args=()
-    if [[ $name == Cast ]]; then args=("$data" "$utug"); fi
+    if [[ $name == Cast || $name == Focus ]]; then args=("$data" "$utug"); fi
     "${cc[@]}" "Tests/Spare$name.cpp" -o "$w/Spare$name"
     "$w/Spare$name" "${args[@]}" > "$w/spare-${name,,}.csv"
 done

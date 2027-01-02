@@ -89,7 +89,7 @@ void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
         assert(V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev));
         L.Talk[Friend]++;
     }
-    if (V.Now==Phase::Review || V.Now==Phase::Choose) assert(!F.Jaw && !F.Smile);
+    if (V.Now==Phase::Review || V.Now==Phase::Choose || V.Now==Phase::Preview) assert(!F.Jaw && !F.Smile);
     const auto C=Camera(V);
     const auto Eye=C.Eye;
     if (C.Cut==(Friend ? 204:205) || C.Cut==206 || C.Cut==212 || C.Cut==213) Focus(C,Model,B.data(),Friend,L);
@@ -141,8 +141,16 @@ int main(int argc,char** argv)
     {
         auto N=WallReview::Start(Plan);
         Limits L;
-        for (int I=0;I<40*Hz;++I)
+        for (int I=0;I<46*Hz;++I)
         {
+            const bool Preview=I>=41*Hz && I<45*Hz;
+            assert((N.Dub.Now==Phase::Preview)==Preview);
+            if (Preview)
+            {
+                const auto Cut=Camera(N.Dub).Cut;
+                assert(Cut==(I<43*Hz ? 214:204));
+                assert(N.Dub.Pick==Plan);
+            }
             for (bool Friend:{false,true}) Visit(N.Dub,R,Friend,L);
             WallReview::Next(N,Plan,I*(120/Hz),Hz);
         }

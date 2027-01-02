@@ -15,7 +15,7 @@ inline void Next(PosadkaStarlet::Night& N,int Plan,int Tick,int Hz)
 {
     // Последний кадр выбора перед запуском канала. Метка совпадает с отсчётом PCM.
     const int End=Tick+120/Hz;
-    const int Key=End==600 ? Plan:End==1260 ? 3-Plan:End==1920 ? 3:End==3600 ? Plan:0;
+    const int Key=End==600 ? Plan:End==1260 ? 3-Plan:End==1920 ? 3:End==3600 ? Plan:End==4920 ? 2:0;
     const bool Tap=Tick==852 || Tick==1512 || Tick==2292;
     N.Dub.Advance(1./Hz,Key,Tap);
     N.Clock=N.Dub.Clock;N.T=N.Dub.T;
