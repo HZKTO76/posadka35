@@ -83,7 +83,7 @@ void CheckChapterStart(const fs::path& Root)
     FPaths::Root=(Root/"prologue-1").string();
     std::string Prior;
     assert(ReadChapters(Prior) && !Prior.empty());
-    for (int Fault=0;Fault<=60;++Fault)
+    for (int Fault=0;Fault<=76;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -138,7 +138,7 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==2856 && Fault==44) M.Motel.Suite.Reply=2;
             if (Calls==2901 && Fault==45) M.Motel.Suite.Cut(PosadkaSuite::Phase::Review);
             if (Calls==2988 && Fault==46) M.Car->HidePilot=true;
-            if (Calls>2988)
+            if (Calls>2988 && Calls<=4141)
             {
                 using P=PosadkaApron::Phase;
                 auto& V=M.Motel.Apron;
@@ -161,19 +161,45 @@ void CheckChapterStart(const fs::path& Root)
                 if (!Fault && Frame==1152)
                     assert((M.ApronCues==std::vector<P>{P::Signal,P::Cut,P::Turn,P::Call}));
             }
-            assert(Calls<=4141);
+            if (Calls>4141)
+            {
+                using P=PosadkaLot::Phase;
+                auto& V=M.Motel.Lot;
+                const int Frame=Calls-4142;
+                assert(M.LotProbeFrame==Frame);
+                if (Frame==0 && Fault==61) M.Stage=false;
+                if (Frame==12 && Fault==62) M.LotFriend.Partner=false;
+                if (Frame==168 && Fault==63) M.LotWriter.Partner=true;
+                if (Frame==336 && Fault==64) V.T=8.;
+                if (Frame==504 && Fault==65) V.Entered=false;
+                if (Frame==564 && Fault==66) M.Camera=false;
+                if (Frame==576 && Fault==67) V.Muted=true;
+                if (Frame==577 && Fault==68) V.Hit=1.1;
+                if (Frame==622 && Fault==69) V.Repeated=true;
+                if (Frame==672 && Fault==70) V.Muted=false;
+                if (Frame==839 && Fault==71) V.Clock+=.5;
+                if (Frame==840 && Fault==72) V.Cut(P::Choice);
+                if (Frame==961 && Fault==73) M.Auto.DriverSeat.Partner=true;
+                if (Frame==1008 && Fault==74) V.Done=true;
+                if (Frame==1100 && Fault==75) V.Pick=1;
+                if (Frame==1175 && Fault==76) M.Car->HidePilot=true;
+                if (!Fault && Frame==1175)
+                    assert((M.LotCues==std::vector<P>{P::Entry,P::Buzz,P::Reveal}));
+            }
+            assert(Calls<=5317);
         } while (!M.TickChapterProbe());
         std::string After;
         assert(ReadChapters(After) && After==Prior);
         assert(M.Error.IsEmpty()==(Fault==0) && M.ApronCues.empty() && !M.ApronOrder.Active());
+        assert(M.LotCues.empty() && !M.LotOrder.Active());
         assert(!M.Lives && !M.Cafe.Open && !M.Motel.Active() && M.Car->Ticking && M.ChapterDisk.empty());
         if (!Fault)
-            assert(Calls==4141 && M.ApronProbeFrame==1153 && M.SuiteProbeFrame==432 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
+            assert(Calls==5317 && M.LotProbeFrame==1176 && M.ApronProbeFrame==1153 && M.SuiteProbeFrame==432 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
         else if (Fault>=11) assert(M.Chapters.Book.Page==1 && !M.Remix.Open() && !M.FirstRoom);
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;
-    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, apron signal and call (1153 frames), 60 failures, no profile writes");
+    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, apron signal and call (1153 frames), room 405 phone and confession (1176 frames), 76 failures, no profile writes");
     std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
 }

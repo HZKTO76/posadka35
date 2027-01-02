@@ -4,6 +4,7 @@
 #include "PosadkaFirstCamera.h"
 #include "PosadkaStudioProps.h"
 #include "PosadkaApronStage.h"
+#include "PosadkaLotStage.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -14,6 +15,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (LotProbeFrame>=0) return TickLotProbe();
     if (ApronProbeFrame>=0) return TickApronProbe();
     if (SuiteProbeFrame>=0) return TickSuiteProbe();
     if (CourtesyProbeFrame>=0) return TickCourtesyProbe();
@@ -409,5 +411,110 @@ bool APosadkaMode::TickApronProbe()
         Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false))
         return Fail(TEXT("Не подтверждён возврат за руль после перрона"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_APRON_OK frames=1153 mute=1 call=1 page=1"));
+    LotProbeFrame=0;
+    return false;
+}
+
+#if defined(WITH_ENGINE) && WITH_ENGINE
+bool APosadkaMode::LotSetReady() const
+{
+    namespace X=PosadkaLot;
+    const auto& V=Motel.Lot;
+    if (Motel.Number!=77 || !V.Active() || Car->IsActorTickEnabled() || StarletCar.Get()!=Car ||
+        StarletReturn.Get()!=Car || !IsValid(StarletRoom) || !IsValid(StarletEye) ||
+        Driver->GetViewTarget()!=StarletEye || StarletParts.Num()!=X::Total || StarletLights.Num()!=9) return false;
+    const auto InPlace=[&](const UPosadkaHero* Actor,bool Friend)
+    {
+        const auto P=X::Where(V,Friend);
+        return IsValid(Actor) && Actor->IsRegistered() && Actor->GetOwner()==StarletRoom &&
+            Actor->IsVisible() && Actor->HasRole(Friend) &&
+            (Actor->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
+    };
+    if (StarletPatient==StarletFriend || !InPlace(StarletPatient,false) || !InPlace(StarletFriend,true))
+        return false;
+    const auto Shot=X::Camera(V);
+    const auto* Lens=StarletEye->GetCameraComponent();
+    const FVector Eye=StarletRoom->GetActorLocation()+FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z);
+    const FVector Aim=StarletRoom->GetActorLocation()+FVector(Shot.Target.X,Shot.Target.Y,Shot.Target.Z);
+    if (!IsValid(Lens) || !Lens->IsRegistered() || Lens->FieldOfView!=float(Shot.Fov) || StarletCut!=Shot.Cut ||
+        !((StarletEye->GetActorLocation()-Eye).SizeSquared()<.0001) ||
+        !((StarletEye->GetActorForwardVector()-(Aim-Eye).GetSafeNormal()).SizeSquared()<1.e-6)) return false;
+    for (int I=0;I<X::Total;++I)
+    {
+        auto* Part=StarletParts[I];
+        if (!IsValid(Part) || !Part->IsRegistered() || Part->GetOwner()!=StarletRoom || !Part->GetNumSections() ||
+            Part->IsVisible()!=X::Visible(V,I)) return false;
+        const auto P=X::Place(V,I);
+        if (Part->IsVisible() && !((Part->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001))
+            return false;
+    }
+    return StarletParts[X::Buzzing]->IsVisible()==V.Window() &&
+        StarletParts[X::QuietScreen]->IsVisible()==(V.Now==X::Phase::Buzz && V.Muted);
+}
+#endif
+
+// №77. Копия журнала задаёт вступление у номера 405. Выключаем вибрацию
+// после появления подсказки и дослушиваем ответ Утюга до выбора игрока.
+bool APosadkaMode::TickLotProbe()
+{
+    using P=PosadkaLot::Phase;
+    using Speaker=PosadkaLot::Voice;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==77 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || LotOrder.Active() || Walker || !Driver ||
+        !IsValid(Car) || Variant!=PosadkaLineup::Torp || Driver->GetPawn()!=Car || !IsValid(Car->Pilot) ||
+        !Car->Pilot->HasRole(false) || Story.Lead!=PosadkaStory::Hero::Tsarev)
+        return Fail(TEXT("Изменилось состояние кампании у номера 405"));
+    constexpr int Slot=168,Buzz=3*Slot,Mute=Buzz+72,Reveal=Buzz+Slot,End=Reveal+3*Slot;
+    const int Frame=LotProbeFrame;
+    if (Frame<0 || Frame>=End) return Fail(TEXT("Недопустимый кадр у номера 405"));
+    auto& V=Motel.Lot;
+    if (!Frame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled())
+            return Fail(TEXT("Перед гостиницей не восстановилась камера машины"));
+        auto Book=Chapters.Book;
+        while (Book.Page<77)
+            if (!Book.Record(1,true)) return Fail(TEXT("Не подготовлена копия журнала для гостиницы"));
+        Motel={};Motel.Number=77;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Begin(Book,{});
+        if (V.Now!=P::Entry || !StartStarlet()) return Fail(TEXT("Не начался разговор у номера 405"));
+        LotSound();
+    }
+    const P Expected=Frame<Buzz ? P::Entry:Frame<Reveal ? P::Buzz:P::Reveal;
+    const int First=Frame<Buzz ? 0:Frame<Reveal ? Buzz:Reveal;
+    if (V.Now!=Expected || !(std::abs(V.T-(Frame-First)/60.)<1.e-6) ||
+        !(std::abs(V.Clock-Frame/60.)<1.e-6) || V.Pick || V.Done || V.Entered!=(Frame>=Buzz) || !LotSetReady())
+        return Fail(TEXT("Нарушены роли, камера или время у номера 405"));
+    if (V.Window()!=(Frame>=Buzz+60 && Frame<=Mute) || V.Muted!=(Frame>Mute) || V.Repeated ||
+        !(std::abs(V.Hit-(Frame>Mute ? 1.2:-1.))<1.e-6))
+        return Fail(TEXT("Не совпали вибрация и выключение телефона Царёва"));
+    constexpr Speaker Speakers[]={Speaker::Utug,Speaker::Tsarev,Speaker::Vika,Speaker::None,
+        Speaker::Vika,Speaker::Vika,Speaker::Utug};
+    constexpr const char* Keys[]={"m77_hush","m77_north","m77_bid","","m77_raise","m77_sold","m77_heard"};
+    const int I=Frame/Slot;
+    const auto Word=V.Say();
+    if (V.Part()!=(Frame-First)/Slot || Word.Actor!=Speakers[I] || Word.Silent!=(Expected==P::Buzz) ||
+        std::string_view(Word.Id)!=Keys[I])
+        return Fail(TEXT("Перепутаны реплики у двери Вики"));
+    V.Advance(1./60.,0,Frame==Mute);
+    Motel.T=V.T;Motel.Clock=V.Clock;
+    if (!UpdateStarlet() || !LotSetReady()) return Fail(TEXT("Не обновилась сцена у номера 405"));
+    if (V.Now!=Expected && V.HasSound()) LotSound();
+    if (Frame==Mute && V.Muted) LotGain(.04f);
+    if (++LotProbeFrame<End) return false;
+    if (V.Now!=P::Choice || V.T!=0. || V.Progress()!=PosadkaLot::Order{true,true,true,0})
+        return Fail(TEXT("Прерван ответ Утюга после признания Вики"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || Driver->GetPawn()!=Car || !Car->IsActorTickEnabled() ||
+        !Car->DriverVisible() || !ChapterDisk.empty() || LotOrder.Active() || Chapters.Book.Page!=1 ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Царёв не вернулся за руль после гостиницы"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_LOT_OK frames=1176 mute=1 vika=1 page=1"));
     return true;
 }
