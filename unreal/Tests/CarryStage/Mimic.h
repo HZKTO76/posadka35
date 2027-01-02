@@ -27,6 +27,7 @@
 #define GENERATED_BODY() using Super=AActor;
 #define POSADKA35_API
 #define TEXT(s) s
+#define UTF8_TO_TCHAR(s) s
 #define UE_LOG(...)
 #define UE_ARRAY_COUNT(a) std::size(a)
 #define SCENE_QUERY_STAT(n) 0
@@ -57,25 +58,51 @@ template<class T>TSharedPtr<T> MakeShared(){return {std::make_shared<T>()};}
 struct FString:std::string
 {
     using std::string::string; const char* operator*()const{return c_str();}
-    FString operator/(const char* leaf)const{return leaf;}
-    static FString Printf(const char* f,const char* a,const char* b,const char* c)
-    {char s[128];std::snprintf(s,sizeof s,f,a,b,c);return s;}
+    FString operator/(const char* leaf)const
+    {
+        FString path;
+        if(*this=="PosadkaStory/Voices")path="PosadkaStory/Voices/";
+        path+=leaf;
+        return path;
+    }
+    template<class... T>static FString Printf(const char* f,T... args)
+    {char s[256];std::snprintf(s,sizeof s,f,args...);return s;}
 };
 struct FPaths {static FString ProjectContentDir(){return {};}};
 namespace fs=std::filesystem;
-fs::path carry;
+fs::path carry,content;
 enum class Fault
 {
     None, Seated, Tsarev, Material, NoRoad, Kerb, Gap, Tilt,
-    FirstSpot, Obstruction, Arc, Sight, ViewTarget
+    FirstSpot, Obstruction, Arc, Sight, ViewTarget, ShortTake, CorruptTake
 };
 Fault fail=Fault::None;
 int loads=0;
+struct IFileManager
+{
+    static IFileManager& Get(){static IFileManager m;return m;}
+    int64_t FileSize(const char* leaf)const
+    {
+        const auto path=content/leaf;
+        if(!fs::is_regular_file(path))return -1;
+        const int64_t size=fs::file_size(path);
+        return fail==Fault::ShortTake && path.filename()=="m60_knock.pcm"?size-2:size;
+    }
+};
 struct FFileHelper
 {
     static bool LoadFileToArray(TArray<uint8>& bytes,const char* leaf)
     {
         std::string file=leaf;
+        if(file.starts_with("PosadkaStory/Voices/"))
+        {
+            std::ifstream in(content/file,std::ios::binary|std::ios::ate);
+            if(!in)return false;
+            bytes.resize(in.tellg());in.seekg(0);
+            if(!in.read((char*)bytes.data(),bytes.size()))return false;
+            if(fail==Fault::CorruptTake && file.ends_with("/m60_knock.pcm"))bytes[0]^=1;
+            return true;
+        }
         if(file=="kasper_carry.pose"&&fail==Fault::Seated)file="kasper_seated.pose";
         if(file=="utug.rig"&&fail==Fault::Tsarev)file="hero.rig";
         fs::path folder=carry/"Data/runtime";
@@ -138,6 +165,11 @@ struct FHitResult{FVector ImpactNormal{0,0,1},ImpactPoint{};bool bStartPenetrati
 struct UWorld
 {
     int floor=0,feet=0,sweep=0;
+    std::shared_ptr<void> spawned;
+    template<class T>T* SpawnActor()
+    {
+        auto actor=std::make_shared<T>();spawned=actor;return actor.get();
+    }
     bool LineTraceSingleByObjectType(FHitResult& hit,FVector a,FVector b,FCollisionObjectQueryParams,FCollisionQueryParams)
     {
         hit.ImpactPoint=(a+b)*.5;

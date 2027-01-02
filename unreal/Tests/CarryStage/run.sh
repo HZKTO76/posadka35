@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # From unreal/ after Tests/Carry.sh. Both paths may contain spaces.
 set -euo pipefail
-if [[ $# != 2 || -z $1 || -z $2 ]]; then
-    echo "Usage: bash Tests/CarryStage/run.sh <Carry.sh results> <stage output directory>" >&2
+if [[ ( $# != 2 && $# != 3 ) || -z $1 || -z $2 ]]; then
+    echo "Usage: bash Tests/CarryStage/run.sh <Carry.sh results> <stage output directory> [Content directory with PosadkaStory/Voices]" >&2
     exit 2
 fi
 data=$1
@@ -17,7 +17,8 @@ mkdir -p "$out"
 # Supply the simulated engine interfaces before the original method bodies.
 {
     echo '#include "Mimic.h"'
-    for file in "$src"/{PosadkaRigStreams.h,PosadkaKros.h,PosadkaKros.cpp}; do
+    echo '#include "PosadkaMountedVoices.h"'
+    for file in "$src"/{PosadkaRigStreams.h,PosadkaKros.h,PosadkaKros.cpp,PosadkaMountedStory.h,PosadkaMountedStory.cpp}; do
         printf '// %s\n' "$file"
         sed -E '/^#(include|pragma)/s/.*//' "$file"
     done
@@ -33,4 +34,4 @@ mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
     -I"$base" -I"$src" "$out/Stage.cpp" -o "$out/stage"
-"$out/stage" "$data" | tee "$out/stage.csv"
+"$out/stage" "$data" "${@:3}" | tee "$out/stage.csv"

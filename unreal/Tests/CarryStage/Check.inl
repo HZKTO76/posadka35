@@ -79,8 +79,23 @@ static void run(int hz,int mode)
 }
 int main(int argc,char** argv)
 {
-    assert(argc==2);
+    assert(argc==2||argc==3);
     carry=argv[1];
+    if(argc==3)
+    {
+        content=argv[2];
+        for(Fault issue:{Fault::None,Fault::ShortTake,Fault::CorruptTake,Fault::Material})
+        {
+            fail=issue;world={};loads=0;
+            FString error;
+            const bool ok=PosadkaMountedStory::Check(&world,error);
+            assert(ok==(issue==Fault::None)&&error.empty()==ok);
+            const bool voiceFailure=issue==Fault::ShortTake||issue==Fault::CorruptTake;
+            assert((error.find("60/m60_knock.pcm")!=std::string::npos)==voiceFailure);
+            assert(bool(world.spawned)==!voiceFailure&&loads==(voiceFailure?0:4));
+            assert(world.floor==0&&world.sweep==0);
+        }
+    }
     for(Fault issue:{Fault::None,Fault::NoRoad,Fault::Seated,Fault::Tsarev,Fault::Material})
     {
         fail=issue;world={};loads=0;
