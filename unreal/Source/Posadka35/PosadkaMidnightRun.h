@@ -142,7 +142,7 @@ struct Take : Order
         case Phase::Count:
             if (SoloTab) Send(3);
             else if (Auto && T+1.e-6>=Target()) Send(2);
-            else if (!Auto && Act && (Lit || Window())) Send(1);
+            else if (!Auto && Act && Lit) Send(1);
             else if ((!Auto && Act) || T+1.e-6>=3.) {Missed=true;Cut(Phase::Miss);}
             return;
         case Phase::Miss:

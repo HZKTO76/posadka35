@@ -425,7 +425,13 @@ bool APosadkaMode::TickChapters(float Dt)
             // Обработанный кадр пропускает Stream и UpdateTraffic (включая ДПС).
             // Во время разговора в машине оставляем обычный дорожный тик.
             if (WasInCar || Motel.Airlift.Road())
-                return Driver->WasInputKeyJustPressed(EKeys::Tab);
+            {
+                // Одиночные R, F, M и прочие дорожные действия уже вышли из TickAirlift
+                // через false. Здесь поглощаем конфликт до общего сброса и выхода из авто.
+                const auto Key=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
+                return Key(EKeys::Tab) || Key(EKeys::R) || Key(EKeys::F) || Key(EKeys::G) ||
+                    Key(EKeys::M) || Key(EKeys::F6) || Key(EKeys::PageDown);
+            }
             return true;
         }
         if (AirliftOrder.Active()) return false;

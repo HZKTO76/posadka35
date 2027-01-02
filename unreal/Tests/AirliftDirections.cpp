@@ -69,6 +69,8 @@ int main()
                 if (!Step) V.Begin(B,M.AirliftOrder);
             }
             C.Location={100.*X::Field.X,100.*X::Field.Y,0.};
+            M.AirliftOrder.Heard=false;Draw("Дослушай");assert(!Canvas.Has("К окну диспетчера"));
+            M.AirliftOrder.Heard=true;
             M.bAirliftMissing=true;Draw("недоступна");M.bAirliftMissing=false;
             Draw("К окну диспетчера");
             M.Motel=AirliftReview::Start(Plan);
@@ -80,6 +82,8 @@ int main()
                 {
                     ++Hits;Green+=V.Window();
                     assert(Canvas.Has("Сейчас!")==V.Window() && Canvas.Boxes.size()==7);
+                    auto Press=V;Press.Advance(1.f/Hz,0,true);
+                    assert(Press.Copy==Canvas.Has("Сейчас!"));
                     const auto& Zone=Canvas.Boxes[5];const auto& Mark=Canvas.Boxes[6];
                     assert(V.Window()==(Mark.X+2>=Zone.X-.01 && Mark.X+2<=Zone.X+Zone.W+.01));
                 }

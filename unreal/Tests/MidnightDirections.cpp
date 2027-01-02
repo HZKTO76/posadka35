@@ -67,6 +67,8 @@ int main()
                 {
                     ++Lights;Green+=V.Window();
                     assert(Canvas.Has("Сейчас")==(!V.Auto && V.Window()));
+                    auto Press=V;Press.Advance(1.f/Hz,0,true);
+                    assert((Press.Sent==1)==Canvas.Has("Сейчас"));
                 }
                 Phone+=Canvas.Has("ГРОМКАЯ СВЯЗЬ");
                 MidnightReview::Next(M.Motel,Plan,I,Hz);
@@ -77,6 +79,11 @@ int main()
         V.Begin(B,{3,2,0,true,false,0});
         for (int F=0;F<8*Hz;++F) V.Advance(1./Hz,0,false);
         Draw("за счёт");
+        M.bMidnightMissing=true;
+        V.Begin(B,{3,2,0,false,false,0});Draw("Tab    Повторить передачу");
+        V.Begin(B,{3,2,1,true,false,1});
+        for (int F=0;F<12*Hz;++F) V.Advance(1./Hz,0,false);
+        assert(V.Ready());Draw("E    Подтвердить");
         assert(Phone==12*Hz/5 && Green>=4*Hz/5);
         std::printf("%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Frames,Lights,Green,Phone);
     }

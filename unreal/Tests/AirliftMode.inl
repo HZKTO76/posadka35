@@ -66,7 +66,10 @@ void AirliftRuns(const fs::path& Root)
             M.Steady=false;Key(K::E);M.Steady=true;
             M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
             M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
-            Key(K::E,K::R);Key(K::E,K::One);
+            BankChords(M,Hz,V,O);
+            for (K Leave:{K::F,K::G,K::M,K::F6,K::PageDown,K::I})
+                for (K Other:{K::E,K::Tab,K::BackSpace,K::R})
+                    BankChord(M,Hz,V,O,Leave,Other);
             assert(!M.MotelStarts && !V.Active() && Read()==Disk);
             Key(K::E);assert(V.Now==P::Board && V.Memory==(Plan<3 ? Plan-1:Plan==3 ? 3:2));
             Wait(Beat*3-1);M.Steady=false;Key(K::None);M.Steady=true;
@@ -77,7 +80,12 @@ void AirliftRuns(const fs::path& Root)
             M.Auto.At.X+=1499.;Key(K::None);assert(!V.Active());
             M.Auto.At.X+=2.;Key(K::None);assert(V.Now==P::Ride);
             Key(K::Tab);assert(M.ChapterRole() && V.Now==P::Ride);
-            Wait(Beat*3-2);Key(K::M);assert(!O.Heard);Restore();
+            // R/M/F в одиночку идут в дорожный код. Второе нажатие не должно
+            // заодно сбросить автомобиль и сорвать разговор с Бпанчиком.
+            for (K Other:{K::E,K::Tab,K::Enter,K::One,K::BackSpace})
+                for (K RoadKey:{K::R,K::M,K::F})
+                    BankChord(M,Hz,V,O,RoadKey,Other);
+            Wait(Beat*3-17);Key(K::M);assert(!O.Heard);Restore();
             Key(K::None);Key(K::R);assert(!V.Active() && !O.Heard && M.AirliftCues.empty());
             M.Pursuit.Stars=3;Key(K::None);assert(!V.Active());M.Pursuit.Stars=0;
             Key(K::None);assert(V.Now==P::Ride && !M.Motel.Active());Watch();
@@ -94,6 +102,7 @@ void AirliftRuns(const fs::path& Root)
             Key(K::Three);Wait(Beat-1);assert(!V.Audible() && V.Now==P::Miss);
             Key(K::I);Restore();Key(K::E);assert(V.Now==P::Miss);Watch();
             Key(K::E,K::Three);assert(V.Now==P::Miss);
+            BankChords(M,Hz,V,O);
             if (Method==1)
             {
                 Key(K::E);Wait(V.Code*Hz-Hz/2-1);assert(V.Window());Key(K::E);
@@ -106,11 +115,12 @@ void AirliftRuns(const fs::path& Root)
             assert(V.Now==P::Proof && V.Copy==(Method!=3) && V.Assist==(Method==2));
             Wait(Beat);Key(K::M);Restore();Key(K::E);assert(V.Now==P::Proof);
             Watch();assert(V.Now==P::Choose);
-            Key(K::One,K::Two);Key(K::E,K::One);Key(K::Three);assert(V.Now==P::Choose);
+            BankChords(M,Hz,V,O);Key(K::Three);assert(V.Now==P::Choose);
             Key(K::Two);Watch();Key(K::Tab);assert(V.Now==P::Choose && !O.Pick);
             Key(Pick==1 ? K::One:K::Two);Wait(Beat*5-1);
             Key(K::BackSpace);Restore();Key(K::E);assert(V.Now==P::Answer && V.Pick==Pick);
             Watch();Key(K::E,K::Tab);assert(V.Ready() && M.AirliftCues.empty() && B.Page==69);
+            BankChords(M,Hz,V,O);
             if (Hz==60)
             {
                 IFileManager::Get().FailMove=true;Key(K::E);IFileManager::Get().FailMove=false;
@@ -130,7 +140,10 @@ void AirliftRuns(const fs::path& Root)
             Key(K::I);assert(M.Chapters.Open);Key(K::BackSpace);
             assert(B.Page==69 && !O.Active() && !B.FlightStub && Read()==Disk);
             Key(K::I);M.Auto.At={100.*X::Yard.X,100.*X::Yard.Y,0.};Key(K::E);Watch();
-            assert(O.Aboard);Key(K::BackSpace);assert(!O.Active() && Read()==Disk);
+            assert(O.Aboard);
+            Key(K::Tab);assert(!M.ChapterRole());
+            Key(K::BackSpace);assert(O.Aboard && Read()==O.Save(B,""));
+            Key(K::Tab);Key(K::BackSpace);assert(!O.Active() && Read()==Disk);
             ++Runs;
         }
     }

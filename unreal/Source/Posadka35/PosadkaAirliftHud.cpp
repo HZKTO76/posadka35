@@ -115,7 +115,8 @@ void APosadkaHud::AirliftDirection(const APosadkaMode& Mode,float Top,float W,fl
     {
         if (Park)
         {
-            Label(!Mode.CanPassKey() ? TEXT("Останови Читырку"):
+            Label(O.Aboard && !O.Heard ? TEXT("Дослушай Бпанчика"):
+                !Mode.CanPassKey() ? TEXT("Останови Читырку"):
                 O.Aboard ? TEXT("E    К окну диспетчера"):TEXT("E    Подобрать Бпанчика"),44,Top+81,18,Mint,453);
             Label(Mode.bAirliftMissing ? TEXT("Сцена недоступна. Повтори вход."):
                 O.Aboard ? TEXT("Пропуска выдают у ангара"):TEXT("Пассажир ждёт справа"),44,Top+109,17,Dim,453);

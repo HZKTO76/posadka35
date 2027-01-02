@@ -85,14 +85,17 @@ void MidnightRuns(const fs::path& Root)
             M.Steady=false;Key(K::E);M.Steady=true;
             M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
             M.Walker=true;Key(K::E);M.Walker=false;
-            Key(K::E,K::One);Key(K::E,K::R);
+            BankChords(M,Hz,V,O);
+            for (K Leave:{K::F,K::G,K::M,K::F6,K::PageDown,K::I})
+                for (K Other:{K::E,K::Tab,K::BackSpace,K::R})
+                    BankChord(M,Hz,V,O,Leave,Other);
             assert(!M.MotelStarts && !V.Active() && Read()==Disk);
             M.Stage=false;Key(K::E);M.Stage=true;
             assert(!V.Active() && M.bMidnightMissing && M.MidnightCues.empty());
             Key(K::E);assert(V.Now==P::Entry && !M.bMidnightMissing && V.Stub==Book.FlightStub);
             Watch();assert(V.Now==P::Desk);
             const auto First=Plan%2 ? K::One:K::Two,Second=Plan%2 ? K::Two:K::One;
-            Key(K::One,K::Two);Key(K::E,K::One);assert(V.Now==P::Desk);
+            BankChords(M,Hz,V,O);assert(V.Now==P::Desk);
             Key(First);Watch();assert(V.Now==P::Desk && O.Seen==(Plan%2 ? 1:2));
             const auto Initial=Read();
             Key(Second);Wait(3*Beat-2);Key(K::M);
@@ -100,7 +103,7 @@ void MidnightRuns(const fs::path& Root)
             M.Auto.At.Y+=1000.;Key(K::E);assert(!V.Active());M.Auto.At.Y-=1000.;
             Key(K::E);assert(V.Now==P::Desk);Key(Second);Watch();
             assert(V.Now==P::Switch && O.Seen==3 && !O.Tsarev);
-            Key(K::Tab,K::E);Key(K::Tab,K::Two);Role(false);
+            BankChords(M,Hz,V,O);Role(false);
             M.Camera=false;Key(K::Tab);M.Camera=true;Role(false);Restore();
             Key(K::E);assert(V.Now==P::Switch);
             const auto Refuse=[&](K Press)
@@ -121,12 +124,13 @@ void MidnightRuns(const fs::path& Root)
             Key(K::Tab);Role(true);assert(V.Now==P::Debate && O.Tsarev && !M.bMidnightMissing);
             Wait(Beat);Key(K::BackSpace);Restore();
             Key(K::Tab);Role(false);Key(K::E);assert(!V.Active());
+            Key(K::BackSpace);assert(O.Tsarev && Read()==O.Save(B,""));
             Key(K::Tab);Role(true);Key(K::E);assert(V.Now==P::Debate);
             Seat.Ready=false;Refuse(K::R);Seat.Ready=true;
             Key(K::R);Role(false);assert(!O.Active() && Read()==Disk && V.Now==P::Entry);
             Watch();Key(Second);Watch();Key(First);Watch();Key(K::Tab);Role(true);Watch();
             assert(V.Now==P::Choose && O.Tsarev && O.Seen==3);
-            Key(K::One,K::Two);Key(K::Tab,K::Two);assert(V.Now==P::Choose);
+            BankChords(M,Hz,V,O);assert(V.Now==P::Choose);
             Key(Pick==1 ? K::Two:K::One);Key(K::Tab);Watch();
             assert(V.Ready() && B.Page==70 && B.History().GarageDollars==Cash);
             Key(K::Tab);assert(V.Now==P::Choose && !O.Sent && !O.Pick);
@@ -144,7 +148,7 @@ void MidnightRuns(const fs::path& Root)
             assert(V.Now==P::Broadcast && O.Sent==Method && O.Pick==Pick);
             Wait(Beat*5-1);Key(K::BackSpace);Restore();Key(K::E);
             assert(V.Now==P::Broadcast && !V.T);Watch();assert(V.Ready());
-            Key(K::E,K::Tab);assert(V.Ready() && M.MidnightCues.empty());
+            BankChords(M,Hz,V,O);assert(V.Ready() && M.MidnightCues.empty());
             M.Camera=false;Key(K::E);M.Camera=true;
             Restore();Key(K::E);Watch();assert(V.Ready());
             if (Hz==60)
