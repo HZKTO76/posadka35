@@ -15,6 +15,8 @@ bash Tests/FamiliarDirections.sh "$w"
 "$w/FamiliarSound" > "$w/familiar-sound.csv"
 "${cc[@]}" Tests/FamiliarPaths.cpp -o "$w/FamiliarPaths"
 "$w/FamiliarPaths" > "$w/familiar-paths.csv"
+"${cc[@]}" Tests/FamiliarCue.cpp Source/Posadka35/PosadkaMaster.cpp -o "$w/FamiliarCue"
+"$w/FamiliarCue" > "$w/familiar-cue.txt"
 python3 -B Tests/FamiliarRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then
     "${cc[@]}" Tests/FamiliarClip.cpp Source/Posadka35/PosadkaMaster.cpp -o "$w/FamiliarClip"

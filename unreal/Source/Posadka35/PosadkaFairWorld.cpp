@@ -53,6 +53,9 @@ void APosadkaMode::UpdateFairWorld()
     }
     auto* World=GetWorld();
     if (!World) return;
+    // Номер плана относится к конкретной камере. После её уничтожения
+    // даже тот же ракурс нужно заново выставить и передать контроллеру.
+    if (FairCut>=0 && !IsValid(FairCamera)) CloseFairView();
     const auto At=[](F::Mark P){return FVector(P.X*100.,P.Y*100.,P.Z*100.);};
     const FVector Site=At(F::Counter);
     const FRotator Turn(0.,F::Yaw,0.);
@@ -61,7 +64,12 @@ void APosadkaMode::UpdateFairWorld()
         (!IsValid(Walker) || FVector::DistSquared2D(Walker->GetActorLocation(),Site)>320.*320.))
     {
         FairGround=World->SpawnActor<AActor>();
-        if (!IsValid(FairGround)) return;
+        if (!IsValid(FairGround))
+        {
+            FairBag=nullptr;
+            CloseFairView();
+            return;
+        }
         auto* Root=NewObject<USceneComponent>(FairGround);
         FairGround->SetRootComponent(Root);
         Root->SetWorldLocation(Site);

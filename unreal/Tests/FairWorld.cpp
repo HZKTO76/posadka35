@@ -265,6 +265,48 @@ static void Run(int Hz,int Route,int Pilot)
     M.ClearFairWorld();
 }
 
+static void RecoverView()
+{
+    for (double T:{0.,1.5})
+    {
+        APosadkaMode M;
+        M.Fair.T=T; // Общий план и крупный план сумки при подъезде.
+        Verify(M);
+        auto* G=M.FairGround;
+        auto* E=M.FairCamera;
+        E->Destroy();
+        M.User.View=M.Car;
+        assert(M.FairStopped());
+        Verify(M);
+        assert(M.FairCamera!=E && M.User.Cuts==2 && M.FairGround==G);
+        Verify(M);
+        assert(M.User.Cuts==2 && M.Scene.Cameras.size()==2);
+
+        // После сборки мусора ссылка UPROPERTY уже обнулена. Даже при
+        // отказе SpawnActor не должно остаться данных от прежнего плана.
+        M.FairCamera->Destroy();
+        M.FairCamera=nullptr;
+        M.User.View=M.Car;
+        M.Scene.FailCamera=true;
+        M.UpdateFairWorld();
+        assert(!M.FairCamera && M.FairCut==-1 && !M.FairReturn.Get() && M.User.View==M.Car);
+        M.Scene.FailCamera=false;
+        Verify(M);
+        assert(M.User.Cuts==3 && M.FairGround==G);
+
+        // На месте потерянного прилавка нельзя продолжать снимать пустую дорогу.
+        E=M.FairCamera;
+        G->Destroy();
+        M.Scene.FailBooth=true;
+        M.UpdateFairWorld();
+        assert(!M.FairGround && !M.FairBag && !M.FairCamera && !E->Alive);
+        assert(M.FairCut==-1 && !M.FairReturn.Get() && M.User.View==M.Car && M.User.Cuts==4);
+        M.Scene.FailBooth=false;
+        Verify(M);
+        assert(M.FairGround!=G && M.User.Cuts==5);
+    }
+}
+
 static void Faults()
 {
     APosadkaMode M;
@@ -311,6 +353,7 @@ static void Faults()
 int main()
 {
     Faults();
+    RecoverView();
     std::puts("hz,pilot,route,frames,cuts,bag_visible,stall_triangles,cash_triangles");
     for (int Hz:{30,60,120}) for (int Pilot:{1,2}) for (int Route:{1,2,3,4}) Run(Hz,Route,Pilot);
 }
