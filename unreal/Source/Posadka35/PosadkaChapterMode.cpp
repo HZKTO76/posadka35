@@ -132,6 +132,24 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (ApronTrial)
+    {
+        // ThroughAirfield сверяет снимки на выходе из ангара с полным проходом.
+        constexpr std::string_view AfterHangar[]={
+            "R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33LO313231P1T1VXadi313Zjlqt.",
+            "P35C3/0B/2222212221122122121112212221121112222222B321222212231112S2U22222g12222o1s.",
+            "R/K/E30/B29/L20/D28/S26/P35A3/0G/13323323311311132122211213323333331313313E1G1H11KM122221Q1T3WXcfh2111kmqr."
+        };
+        if (ApronTrial<1 || ApronTrial>3 || !Chapters.Book.Decode(AfterHangar[ApronTrial-1]) ||
+            Chapters.Book.Page!=73 || Chapters.Book.Choice[63]!=ApronTrial)
+            ChapterWarning=TEXT("Не удалось открыть перрон. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Tsarev;
+            ChapterWarning=TEXT("Перрон    ·    пробная поездка без записи");
+        }
+        return;
+    }
     if (CinemaTrial)
     {
         // Реальные сохранения после №63. ThroughCinema сравнивает их с тремя
@@ -222,7 +240,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial) return;
+    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial || ApronTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)
@@ -425,7 +443,13 @@ bool APosadkaMode::TickChapters(float Dt)
             // Обработанный кадр пропускает Stream и UpdateTraffic (включая ДПС).
             // Во время разговора в машине оставляем обычный дорожный тик.
             if (WasInCar || Motel.Airlift.Road())
-                return Driver->WasInputKeyJustPressed(EKeys::Tab);
+            {
+                // Одиночные R, F, M и прочие дорожные действия уже вышли из TickAirlift
+                // через false. Здесь поглощаем конфликт до общего сброса и выхода из авто.
+                const auto Key=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
+                return Key(EKeys::Tab) || Key(EKeys::R) || Key(EKeys::F) || Key(EKeys::G) ||
+                    Key(EKeys::M) || Key(EKeys::F6) || Key(EKeys::PageDown);
+            }
             return true;
         }
         if (AirliftOrder.Active()) return false;
@@ -735,6 +759,11 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
+    // На аэродроме конфликт клавиш не передаёт руль и не выбирает
+    // исход. Часы оклика и группировки должны идти и в спорный кадр.
+    const bool MixedField=Safe && Chapters.Open && Page>=69 && Page<=76 &&
+        int(Press(EKeys::Tab))+int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
+        int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
     const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
         ((Page>=43 && Page<=51) || (Page>=89 && Page<=93)) &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
@@ -776,7 +805,7 @@ bool APosadkaMode::TickChapters(float Dt)
         }
     }
     else if (Escape.Active()) {StopBendSound();Escape={};}
-    if (Safe && Press(EKeys::Tab) && !MixedTab)
+    if (Safe && Press(EKeys::Tab) && !MixedTab && !MixedField)
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
@@ -837,7 +866,8 @@ bool APosadkaMode::TickChapters(float Dt)
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
     const bool Matched=AtWall && Reply.Matched();
-    const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),!MixedEarly && Press(EKeys::Enter),
+    const bool Changed=MixedField ? Chapters.Step(Dt,Safe,false,false,false,false,0,D>=0. && D<=45.,ChapterRole()):
+        !MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),!MixedEarly && Press(EKeys::Enter),
         !MixedEarly && Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
     if (AtWall && Chapters.Open && !Changed && ChapterRole() && Chapters.Tape<0.)
     {
@@ -982,5 +1012,5 @@ bool APosadkaMode::TickChapters(float Dt)
         }
         SaveChapters();
     }
-    return Chapters.Open && (MixedTab || Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
+    return MixedField || (Chapters.Open && (MixedTab || Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E)));
 }

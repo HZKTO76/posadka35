@@ -121,7 +121,7 @@ struct Take : Order
             if (N>=1 && N<=3) Tune(N,false);
             return;
         case Phase::Listen:
-            if ((Auto && T+1.e-6>=1.8) || (!Auto && Act && (Lit || Window())))
+            if ((Auto && T+1.e-6>=1.8) || (!Auto && Act && Lit))
             {
                 Locked=true;Assisted=Auto;Heard=T;Auto=false;Cut(Phase::Find);
             }

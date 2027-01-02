@@ -67,6 +67,7 @@ struct Reading
     bool SteadyLift=false; // №79. Перфорацию билета не порвали.
     bool RailMark=false; // №78. Утюг различил два удара по трубе в промежутке между составами.
     bool LotTape=false; // №77. Утюг успел записать признание Вики, пока Царёв ждал.
+    bool PrivateWords=false; // №76. Оба источника доступны, Царёв выбрал разговор наедине.
     bool KeyEcho=false; // №76. Царёв сам поставил метку на третьем стуке.
     bool LastCall=false; // №73. Царёв услышал просьбу Бпанчика для отца.
     int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
@@ -241,6 +242,8 @@ struct Reading
         return KeyEcho && (First(76) || Extra(76)) && !((First(45) || Extra(45)) && OpenBox());
     }
     bool FamilyTake() const { return Choice[71]==2 && First(72); }
+    bool BothTakes() const { return LastCall && FamilyTake(); }
+    bool SpokePrivately() const { return Extra(76) && (!FamilyTake() || PrivateWords); }
     bool RopeAtPier() const { return TowStrap==2 || (TowStrap==1 && First(72)); }
 
     OptionsAt OptionsNow() const
@@ -791,7 +794,7 @@ struct Reading
                 "Царёв вешает мокрый трос на гвоздь и помогает другу высвободить больное плечо из куртки.";
             return First(74) ? "Утюг сам снимает наушники.":"Царёв помогает другу снять куртку с повреждённого плеча.";
         case 77:
-            if (Extra(76) && !FamilyTake()) return "«Я знаю, что не гнал». Отец Бпанчика глушит мотор. За ним затихает весь ряд.";
+            if (SpokePrivately()) return "«Я знаю, что не гнал». Отец Бпанчика глушит мотор. За ним затихает весь ряд.";
             return Extra(76) ? "В конце трека отец Бпанчика называет номер первой машины сына.":
             First(76) ? "Родные попросили Царёва оставить голос в треке.":"Семья Бпанчика попросила убрать запись. Утюг молча выдернул шнур.";
         case 78:
@@ -942,7 +945,7 @@ struct Reading
         if (Page<=79) SteadyLift=false;
         if (Page<=78) RailMark=false;
         if (Page<=77) LotTape=false;
-        if (Page<=76) KeyEcho=false;
+        if (Page<=76) {KeyEcho=false;PrivateWords=false;}
         if (Page<=73) LastCall=false;
         if (Page<=72) TowStrap=0;
         if (Page<=71) RadioMark=false;
@@ -1016,7 +1019,10 @@ struct Reading
                 I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
                 I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
             // Старое 3 при двух источниках означает бубенец. Z занимает тот же байт.
-            S+=I==68 && DoorMix && Extra(68) && Extra(12) && Extra(67) ? 'Z':
+            // №76. Прежние 3/z оставляют трек. P/Q сохраняют разговор
+            // наедине без метки / с меткой ключей в прежнем размере.
+            S+=I==76 && PrivateWords && BothTakes() && Extra(76) ? (KeyEcho ? 'Q':'P'):
+                I==68 && DoorMix && Extra(68) && Extra(12) && Extra(67) ? 'Z':
                 I==90 && PardonClock ? char('a'+Choice[I]-1):
                 I==86 && RoofSignal ? char('a'+Choice[I]-1):
                 I==85 && GraceTape ? char('a'+Choice[I]-1):
@@ -1095,6 +1101,7 @@ struct Reading
             const bool Strap=R.Page==72 && Ch>='r' && Ch<='u';
             const bool Last=R.Page==73 && (Ch=='v' || Ch=='w');
             // x/y/z — те же решения №76 с отмеченным стуком. 1/2/3 читаются по-прежнему.
+            const bool Private=R.Page==76 && (Ch=='P' || Ch=='Q') && R.BothTakes();
             const bool Echo=R.Page==76 && Ch>='x' && Ch<='z';
             const bool Tape=R.Page==77 && Ch=='k';
             const bool Rail=R.Page==78 && Ch>='a' && Ch<='c';
@@ -1113,7 +1120,7 @@ struct Reading
             const bool Live=R.Page==93 && Ch=='b';
             const bool RunCopy=R.Page==93 && Ch=='c';
             const bool Demo=R.Page==93 && Ch=='d';
-            const int Pick=(Demo || Doors) ? 3:RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=(Demo || Doors || Private) ? 3:RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
             if (Demo) {R.TapeCopy=true;if (!R.HasTapeCopy()) return false;}
             if (RunCopy) {R.SharedRun=true;if (!R.HasSharedRun()) return false;}
@@ -1130,6 +1137,7 @@ struct Reading
             if (Reply) R.Answered=true;
             if (Rail) R.RailMark=true;
             if (Tape) R.LotTape=true;
+            if (Private) {R.PrivateWords=true;R.KeyEcho=Ch=='Q';}
             if (Echo) R.KeyEcho=true;
             if (Last) R.LastCall=true;
             if (Tuned) R.RadioMark=true;
@@ -1210,14 +1218,13 @@ struct Rehearsal
         {
             if (!Running())
             {
-                if (Enter) Elapsed=0.;
+                if (Enter && !Hit && !Pick) Elapsed=0.;
                 return false;
             }
             if (!std::isfinite(Dt) || Dt<=0.) return false;
-            const bool WasLit=Window();
+            // Проверяем отдельное нажатие по уже показанной метке, до хода часов.
+            const bool Success=Hit && !Enter && !Pick && Window();
             Elapsed+=std::min(.1,Dt);
-            // Нажатие на последнем показанном кадре тоже попадает в окно.
-            const bool Success=Hit && (WasLit || Window());
             if (Elapsed<CueEnd-1.e-6 && !Success) return false;
             Pick=Success ? 1:2;
             Elapsed=-1.;

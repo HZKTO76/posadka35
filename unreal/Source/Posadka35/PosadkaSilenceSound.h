@@ -139,7 +139,7 @@ inline std::vector<int16_t> Sound(const Take& V)
             Detail::Tap(Out,UnplugMs,.62,.69,305.,true);
             Detail::Tap(Out,UnplugMs+84,.45,.27,108.);
         }
-        else if (V.Pick==3 && !V.Family)
+        else if (V.Pick==3 && !V.MixWithFather())
         {
             // Отцовская машина замолкает первой. Остальные стихнут следом.
             Detail::Idle(Out,4,3*BeatMs+357,-.51,793.,.57,329);

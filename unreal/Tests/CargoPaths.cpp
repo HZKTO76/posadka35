@@ -21,8 +21,8 @@ void Compare(const Reading& B,int Hz,double Start)
         const bool Last=I>=1.45*Hz-1.e-6;
         auto Copy=V;
         Copy.Advance(1./Hz,0,true);
-        assert(Copy.Pick==int(On) && (Copy.Now==P::After)==On);
-        assert(Copy.CarryClick==(On && !V.Window()));
+        assert(Copy.Pick==int(V.Window()) && (Copy.Now==P::After)==V.Window());
+        assert(!Copy.CarryClick);
         for (int N:{-1,0,1,2,3})
         {
             auto Clash=V;

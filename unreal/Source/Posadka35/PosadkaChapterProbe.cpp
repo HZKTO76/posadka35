@@ -3,7 +3,10 @@
 #include "PosadkaHero.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaStudioProps.h"
+#include "PosadkaApronStage.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 
 // Loading check for a second, isolated launch of the packaged campaign.
@@ -11,6 +14,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (ApronProbeFrame>=0) return TickApronProbe();
     if (SuiteProbeFrame>=0) return TickSuiteProbe();
     if (CourtesyProbeFrame>=0) return TickCourtesyProbe();
     if (AdvanceProbeFrame>=0) return TickAdvanceProbe();
@@ -302,5 +306,108 @@ bool APosadkaMode::TickSuiteProbe()
         Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false))
         return Fail(TEXT("Не подтверждён возврат за руль после отеля"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1"));
+    ApronProbeFrame=0;
+    return false;
+}
+
+// ChapterMode подменяет объекты мира. В клиенте сверяем именно компоненты в кадре.
+#if defined(WITH_ENGINE) && WITH_ENGINE
+bool APosadkaMode::ApronSetReady() const
+{
+    namespace X=PosadkaApron;
+    const auto& V=Motel.Apron;
+    if (Motel.Number!=73 || !V.Active() || Car->IsActorTickEnabled() || StarletCar.Get()!=Car ||
+        StarletReturn.Get()!=Car || !IsValid(StarletRoom) || !IsValid(StarletEye) ||
+        Driver->GetViewTarget()!=StarletEye || StarletParts.Num()!=X::Total || StarletLights.Num()!=8 ||
+        !IsValid(StarletPatient) || !StarletPatient->HasRole(false) || !StarletPatient->IsVisible() ||
+        !IsValid(StarletFriend) || !StarletFriend->HasRole(true) || StarletFriend->IsVisible()) return false;
+    const auto Shot=X::Camera(V);
+    const auto* Lens=StarletEye->GetCameraComponent();
+    const FVector Eye=StarletRoom->GetActorLocation()+FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z);
+    if (!IsValid(Lens) || !Lens->IsRegistered() || Lens->FieldOfView!=float(Shot.Fov) || StarletCut!=Shot.Cut ||
+        !((StarletEye->GetActorLocation()-Eye).SizeSquared()<.0001)) return false;
+    for (int I=0;I<X::Total;++I)
+    {
+        auto* Part=StarletParts[I];
+        if (!IsValid(Part) || !Part->IsRegistered() || !Part->GetNumSections() ||
+            Part->IsVisible()!=X::Visible(V,I)) return false;
+        const auto P=X::Place(V,I);
+        if (Part->IsVisible() && !((Part->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001))
+            return false;
+    }
+    return true;
+}
+#endif
+
+// №73. Живой переход от сигнала к кнопке, левый выход и позывной.
+// Заходим с контрольной точки на копии книги, останавливаемся до выбора игрока.
+bool APosadkaMode::TickApronProbe()
+{
+    using P=PosadkaApron::Phase;
+    using Speaker=PosadkaApron::Voice;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==73 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || ApronOrder.Active() || Walker || !Driver ||
+        !IsValid(Car) || Driver->GetPawn()!=Car || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(false) ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev)
+        return Fail(TEXT("Изменилось состояние кампании на перроне"));
+    constexpr int Cut=72,Guide=Cut+3*144,Turn=Guide+1,Call=Turn+72,End=Call+4*144;
+    const int Frame=ApronProbeFrame;
+    auto& V=Motel.Apron;
+    if (!Frame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled())
+            return Fail(TEXT("Перед перроном не восстановилась камера машины"));
+        auto Book=Chapters.Book;
+        while (Book.Page<73)
+            if (!Book.Record(1,true)) return Fail(TEXT("Не подготовлена копия журнала для перрона"));
+        Book.ShowNotice=Book.TowStrap=1;
+        Motel={};Motel.Number=73;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Begin(Book,{true});
+        V.Advance(1./60.,0,true);
+        Motel.T=V.T;Motel.Clock=V.Clock;
+        if (V.Now!=P::Signal || !StartStarlet()) return Fail(TEXT("Не начался сигнал на перроне"));
+        ApronSound();
+    }
+    const P Expected=Frame<Cut ? P::Signal:Frame<Guide ? P::Cut:Frame<Turn ? P::Guide:Frame<Call ? P::Turn:P::Call;
+    const int First=Frame<Cut ? 0:Frame<Guide ? Cut:Frame<Turn ? Guide:Frame<Call ? Turn:Call;
+    if (V.Now!=Expected || !(std::abs(V.T-(Frame-First)/60.)<1.e-6) || V.Heard || V.Pick || !ApronSetReady())
+        return Fail(TEXT("Нарушены время, камера или реквизит на перроне"));
+    if (V.Window()!=(Frame>=48 && Frame<Cut) || V.Mute!=int(Frame>=Cut) ||
+        !(std::abs(V.RunoutSeconds-(Frame>=Cut ? 1.2:0.))<1.e-6))
+        return Fail(TEXT("Не совпали сигнал и выключение музыки"));
+    if (V.Side!=int(Frame>=Turn) || V.Guided!=(Frame>=Call) || V.Exit()!=1 || V.WasWrong)
+        return Fail(TEXT("Не сработал левый указатель на перроне"));
+    if (Expected==P::Cut || Expected==P::Call)
+    {
+        constexpr Speaker Speakers[]={Speaker::None,Speaker::Bpanchik,Speaker::Utug,
+            Speaker::Bpanchik,Speaker::None,Speaker::Tsarev,Speaker::Utug};
+        constexpr const char* Keys[]={"","m73_father","m73_left","m73_team","","m73_check","m73_gone"};
+        const int Part=(Frame-First)/144;
+        const int I=Part+(Expected==P::Cut ? 0:3);
+        const auto Word=V.Say();
+        if (V.Part()!=Part || Word.Actor!=Speakers[I] || Word.Silent!=(Speakers[I]==Speaker::None) ||
+            std::string_view(Word.Id)!=Keys[I])
+            return Fail(TEXT("Нарушена очерёдность реплик на перроне"));
+    }
+    V.Advance(1./60.,Frame==Guide ? 1:0,Frame==Cut-1);
+    Motel.T=V.T;Motel.Clock=V.Clock;
+    if (V.Now!=Expected && V.HasSound()) ApronSound();
+    ++ApronProbeFrame;
+    if (!UpdateStarlet() || !ApronSetReady()) return Fail(TEXT("Не обновилась сцена на перроне"));
+    if (ApronProbeFrame<End) return false;
+    if (V.Now!=P::Choose || V.T!=0. || !V.Heard || !V.Guided || V.Pick)
+        return Fail(TEXT("Ответ Утюга на позывной прервался"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || Driver->GetPawn()!=Car || !Car->IsActorTickEnabled() ||
+        !Car->DriverVisible() || !ChapterDisk.empty() || ApronOrder.Active() || Chapters.Book.Page!=1 ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Не подтверждён возврат за руль после перрона"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_APRON_OK frames=1153 mute=1 call=1 page=1"));
     return true;
 }

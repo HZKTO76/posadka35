@@ -41,11 +41,11 @@ void Call(const Reading& B,int Hz,Totals& C)
     {
         const bool Last=Player.Window();
         auto Press=Player;
-        const bool Hit=double(Tick)/Hz>=(B.FlightStub ? .35:.65)-1.e-6;
+        const bool Hit=double(Tick-1)/Hz>=(B.FlightStub ? .35:.65)-1.e-6;
         const bool Timeout=double(Tick)/Hz>=1.45-1.e-6;
         assert(Tick<=2*Hz && Next(Press,true)==Hit);
         if (Hit) assert(Press.Book.Page==73 && Press.Book.First(72));
-        if (Tick==Hz/2)
+        if (Tick-1==Hz/2)
         {
             assert(Hit==B.FlightStub);
             if (Hit) ++C.Early; else ++C.Late;
@@ -88,7 +88,8 @@ void Window(const Reading& B,int Hz)
     {
         Take Press=V;
         Press.Advance(Dt,0,true);
-        const bool Hit=double(Tick)/Hz>=V.Code-.70-1.e-6 && double(Tick-1)/Hz<=V.Code-.30+1.e-6;
+        const bool Hit=double(Tick-1)/Hz>=V.Code-.70-1.e-6 && double(Tick-1)/Hz<=V.Code-.30+1.e-6;
+        assert(Hit==V.Window());
         assert(Press.Now==(Hit ? Phase::Proof:Phase::Miss) && Press.Copy==Hit);
         assert(Press.Printed==Hit && Press.Missed!=Hit);
         V.Advance(Dt,0,false);

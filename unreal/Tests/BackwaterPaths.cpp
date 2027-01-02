@@ -94,7 +94,7 @@ void Cue(int Hz)
             {
                 auto Press=V;
                 Press.Advance(Dt,N,true,Tab);
-                const bool Hit=100*I>=Start*Hz && !Tab && !N;
+                const bool Hit=100*(I-1)>=Start*Hz && !Tab && !N;
                 assert(Press.Braced==Hit && Press.Pick==(I<Last ? 0:Hit ? 1:2));
                 assert(Press.Now==(I==Last ? P::Splash:P::Brace));
                 Take Restored;

@@ -57,12 +57,14 @@ int main()
             for (int I=0;I<120*RelayReview::Length;I+=120/Hz)
             {
                 Draw(V.Now==P::Dial ? "Поймай":V.Now==P::Choose ? "Перебить":
-                    V.Now==P::Listen ? V.Auto ? "настраивает":V.Window() ? "Ответить":"Подтвердить":
+                    V.Now==P::Listen ? V.Auto ? "настраивает":V.Band!=V.Code ? "Прервать приём":V.Window() ? "Ответить":"Подтвердить":
                     V.CanRetry() ? "Выбрать":V.Ready() ? "Подтвердить":V.Say().Text);
                 if (V.Now==P::Listen)
                 {
                     ++Lights;Green+=V.Window();
                     assert(Canvas.Has("сейчас")==(!V.Auto && V.Window()));
+                    auto Press=V;Press.Advance(1.f/Hz,0,true);
+                    assert((Press.Locked && !Press.Assisted)==Canvas.Has("сейчас"));
                     assert(Canvas.Has("Помехи")==(V.Band!=V.Code));
                     assert(Canvas.Has("Два стука")==(V.Band==V.Code && V.T>=1.4-1.e-6));
                 }

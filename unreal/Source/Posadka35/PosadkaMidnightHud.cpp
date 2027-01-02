@@ -83,7 +83,7 @@ void APosadkaHud::MidnightDirection(const APosadkaMode& Mode,float Top,float W,f
         else
         {
             Label(V.Pick==2 ? TEXT("У ангара останутся зрители"):City,L,Y+54,18,Paper,783);
-            Label(Mode.bMidnightMissing ? TEXT("Передача не удалась. Повтори на стоянке"):
+            Label(Hand && Mode.bMidnightMissing ? TEXT("Tab    Повторить передачу на стоянке"):
                 Hand ? TEXT("Tab    Передать управление Царёву"):
                 TEXT("E    Подтвердить       Tab    Сменить решение"),L,Y+88,18,Mint,783);
         }

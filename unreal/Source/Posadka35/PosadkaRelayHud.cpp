@@ -69,7 +69,8 @@ void APosadkaHud::RelayDirection(const APosadkaMode& Mode,float Top,float W,floa
     else if (V.Now==P::Listen)
     {
         const bool Clear=V.Band==V.Code;
-        Label(V.Auto ? TEXT("Утюг настраивает приёмник"):V.Window() ? TEXT("E    Ответить сейчас"):
+        Label(V.Auto ? TEXT("Утюг настраивает приёмник"):!Clear ? TEXT("E    Прервать приём помех"):
+            V.Window() ? TEXT("E    Ответить сейчас"):
             TEXT("E    Подтвердить связь после двух стуков"),L,Y+20,19,V.Window() ? Mint:Paper,783);
         Box(L,Y+55,780,4,Dim);
         if (Clear)

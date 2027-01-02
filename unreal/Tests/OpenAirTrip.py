@@ -1,11 +1,11 @@
-"""Сравнение проходов по журналу из ChapterMode --openair-trip, --studio-trip, --advance-trip, --bank-trip, --hotel-trip и --cinema-trip."""
+"""Сравнение проходов по журналу из ChapterMode --openair-trip, --studio-trip, --advance-trip, --bank-trip, --hotel-trip, --cinema-trip и --airfield-trip / --silence-trip."""
 import csv
 from pathlib import Path
 import sys
 
 
 def compare(path, last_page=49):
-    assert last_page in (49, 52, 55, 60, 64, 69)
+    assert last_page in (49, 52, 55, 60, 64, 69, 74, 77)
     with Path(path).open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     runs = {}

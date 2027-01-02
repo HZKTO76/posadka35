@@ -47,9 +47,9 @@ inline Shot Camera(const Take& V)
     case Phase::Choice:return {{70.,184.,157.},{71.,0.,142.},60.,670};
     case Phase::After:
         if (V.Pick==2 && I==1) return {{117.+7.*K,55.-4.*K,132.},{98.+8.*Withdraw(V),19.+5.*Withdraw(V),112.},48.,671};
-        if (V.Pick==3 && V.Family && V.Mechanic && !I && V.T<1.3)
+        if (V.Pick==3 && V.MixWithFather() && V.Mechanic && !I && V.T<1.3)
             return {{68.,54.,142.-5.*K},{71.,46.,100.6},42.,672};
-        if (V.Pick==3 && !V.Family && I==3) return {{184.+26.*K,-28.,141.},{441.,36.,130.},54.,673};
+        if (V.Pick==3 && !V.MixWithFather() && I==3) return {{184.+26.*K,-28.,141.},{441.,36.,130.},54.,673};
         return Portrait(Speaking(V,true),674+I);
     default:
     {
@@ -73,7 +73,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         V.Now==Phase::Choice ? .19f:V.Now==Phase::Review ? Ramp(T,.18f,3.f)*.87f:
         V.Now==Phase::After ? Beat(A,.46f,1.f,1.58f,2.4f)*.23f:
         .8f*Beat(T,4.48f,5.12f,6.64f,8.25f);
-    if (V.Pick==3 && V.Now==Phase::After && !V.Part() && V.Mechanic && V.Family)
+    if (V.Pick==3 && V.Now==Phase::After && !V.Part() && V.Mechanic && V.MixWithFather())
         Down=std::max(Down,1.f-Ramp(T,1.33f,2.42f));
     Down=std::max({Down,Cable,Sleeve});
     F.Glance=S*(.31f*Down+.18f*Cable+.04f*Breath)-Sleeve*.49f;

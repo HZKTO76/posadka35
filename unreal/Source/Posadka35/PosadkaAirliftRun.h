@@ -124,7 +124,7 @@ struct Take : Order
         {
         case Phase::Sweep:
             if (Back) Stamp(false);
-            else if ((Auto && T+1.e-6>=Target()) || (!Auto && Ok && (Window() || WasLit))) Stamp(true);
+            else if ((Auto && T+1.e-6>=Target()) || (!Auto && Ok && WasLit)) Stamp(true);
             else if ((!Auto && Ok) || T+1.e-6>=3.) {Missed=true;Cut(Phase::Miss);}
             return;
         case Phase::Miss:

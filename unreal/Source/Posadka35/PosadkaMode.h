@@ -877,6 +877,9 @@ public:
     int32 SuiteProbeFrame=-1;
     bool TickSuiteProbe();
     bool SuiteSetReady() const;
+    int32 ApronProbeFrame=-1;
+    bool TickApronProbe();
+    bool ApronSetReady() const;
     int32 CourtesyProbeFrame=-1;
     bool TickCourtesyProbe();
     bool CourtesySetReady() const;
@@ -898,6 +901,7 @@ public:
     void CloseDebt();
     bool bChapters=false;
     bool bStudioTrial=false,bBankTrial=false;
+    int32 ApronTrial=0; // 1 ДК, 2 поле без механика, 3 поле с механиком
     int32 CinemaTrial=0; // 1 платный дуэт, 2 бесплатное соло, 3 возврат билетов
     PosadkaPlayout::Tail VoiceTail;
     PosadkaChapters::Rehearsal Chapters;

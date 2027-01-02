@@ -35,8 +35,8 @@ $Game = Join-Path $Root 'Posadka35'
 $Exe = Join-Path $Root 'Posadka35.exe'
 $Binary = Join-Path $Game 'Binaries/Win64/Posadka35.exe'
 $Paks = Join-Path $Game 'Content/Paks'
-# The packaged probes launch the inner binary. Also inspect the bootstrap
-# the player starts. Read only the PE headers, even for multi-GB builds.
+# Inspect the player-facing bootstrap and the inner client before running
+# either one. Read only PE headers, even for multi-GB builds.
 # https://learn.microsoft.com/windows/win32/debug/pe-format
 function Test-PosadkaWin64Image([string]$Path) {
     $Reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
@@ -107,7 +107,7 @@ foreach ($Ext in @('pak','utoc','ucas')) {
 }
 
 # Keep the same launch options in the staged directory and in the download.
-$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Play-Cinema.cmd')
+$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Play-Cinema.cmd','Play-Apron.cmd')
 foreach ($Leaf in $Launchers) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Leaf) -Destination $Root -ErrorAction Stop
 }
@@ -143,10 +143,12 @@ if ($PackageOnly -or $ZipAfterSmoke) {
 }
 
 if (-not $PackageOnly) {
-    # Separate processes exercise mutually exclusive startup modes.
-    function Test-PosadkaLaunch([string]$Mode, [string]$Report, [string[]]$Required) {
+    # Reach the story via the same bootstrap players open. Its exit code
+    # alone is insufficient: the game must write its own fresh log.
+    # Keep a separate direct launch of the inner binary for chapters.
+    function Test-PosadkaLaunch([string]$Program, [string]$Mode, [string]$Report, [string[]]$Required) {
         $LaunchArgs = "-PosadkaSmoke -$Mode -PosadkaPackage -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 " + '-abslog="' + $Report + '"'
-        $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Report
+        $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Program -WorkingDirectory (Split-Path -Parent $Program) -Arguments $LaunchArgs -Log $Report
         if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Report -PathType Leaf) -or
             (Select-String -LiteralPath $Report -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
             throw "Win64 packaged game smoke test failed ($Mode, exit $ExitCode). Inspect $Report"
@@ -158,14 +160,15 @@ if (-not $PackageOnly) {
             }
         }
     }
-    Test-PosadkaLaunch 'PosadkaStory' $Log @('POSADKA_STORY_PAIR_OK','POSADKA_STORY_MUSIC_OK',
+    Test-PosadkaLaunch $Exe 'PosadkaStory' $Log @('POSADKA_STORY_PAIR_OK','POSADKA_STORY_MUSIC_OK',
         'POSADKA_STORY_VOICES_OK takes=653','POSADKA_STORY_CARRY_OK')
-    Test-PosadkaLaunch 'PosadkaChapters' $ChapterLog @('POSADKA_CHAPTER_START_OK cuts=6 page=1',
+    Test-PosadkaLaunch $Binary 'PosadkaChapters' $ChapterLog @('POSADKA_CHAPTER_START_OK cuts=6 page=1',
         'POSADKA_CHAPTER_ENCORE_OK cuts=7 bell=1 page=1',
         'POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1',
         'POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1',
         'POSADKA_CHAPTER_COURTESY_OK frames=480 hand=1 page=1',
-        'POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1')
+        'POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1',
+        'POSADKA_CHAPTER_APRON_OK frames=1153 mute=1 call=1 page=1')
     if (-not $ZipAfterSmoke) {
         Write-Host "Win64 Development ready: $Exe"
         Write-Host "Keep the entire Windows folder: $Root"

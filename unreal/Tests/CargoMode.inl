@@ -1,5 +1,25 @@
 // №72. Прямой переход с последней реплики №71 до выбора семьи в №76.
 // Журнал и TickChapters настоящие, управление камерой и креслом на стенде.
+// Для всех трёх сцен у аэродрома проверяем ввод на одном кадре:
+// две команды не открывают журнал, не меняют героя, не стирают префикс.
+static void HangarPairs(APosadkaMode& M,const auto& V,const auto& O,const auto& Key,const auto& Read)
+{
+    const auto Before=O;
+    const auto Phase=V.Now;
+    const auto Lead=M.Story.Lead;
+    const auto Page=M.Chapters.Book.Page;
+    const auto Saved=Read();
+    constexpr K Buttons[]={K::E,K::One,K::Two,K::Three,K::Tab,K::R,K::Enter,K::BackSpace,
+                           K::I,K::F,K::G,K::M,K::PageDown,K::F6};
+    for (auto A:Buttons) for (auto B:Buttons) if (A<B)
+    {
+        Key(A,B);
+        assert(V.Now==Phase && O==Before && M.Chapters.Book.Page==Page);
+        assert(!M.Chapters.Open && M.Story.Lead==Lead);
+    }
+    assert(Read()==Saved);
+}
+
 void CargoRuns(const fs::path& Root)
 {
     namespace X=PosadkaCargo;
@@ -98,6 +118,7 @@ void CargoRuns(const fs::path& Root)
             assert(Read()==Disk && B.Encode()==Disk && B.Page==72);
             assert(B.FlightStub==Stub && B.RadioMark==Radio);
             const auto Starts=M.MotelStarts;
+            HangarPairs(M,V,O,Key,Read);
             Key(K::E);Key(K::Tab,K::E);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=false;Key(K::Tab);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=true;Key(K::Tab);assert(M.ChapterRole() && M.Auto.DriverSeat.Partner);
@@ -116,6 +137,7 @@ void CargoRuns(const fs::path& Root)
             Wait(4*Beat-1);Key(K::M);assert(!V.Active() && !O.Active() && Read()==Disk);
             Key(K::E);Watch();assert(V.Now==P::Choose && O.Entered);
             Key(K::One,K::Two);Key(K::Three);assert(V.Now==P::Choose);
+            HangarPairs(M,V,O,Key,Read);
             Key(Button(3-Strap));Key(K::R);assert(V.Now==P::Entry && Read()==Disk && M.CargoCues.size()==1);
             Watch();Key(K::BackSpace);Restore();
             M.Auto.At.X-=600.;Key(K::E);assert(!V.Active());M.Auto.At.X+=600.;
@@ -156,7 +178,7 @@ void CargoRuns(const fs::path& Root)
                 assert(Desk.Window()==Scene.Window());
                 auto Answer=Scene;
                 auto Reader=Desk;
-                const bool InTime=I>=FirstFrame;
+                const bool InTime=I>FirstFrame;
                 Answer.Advance(1.f/Hz,0,true);
                 assert(Reader.Step(1.f/Hz,true,false,false,false,true,0,true,true)==InTime);
                 assert(Answer.Pick==(InTime ? 1:0) && Reader.Book.First(72)==InTime);
@@ -166,18 +188,19 @@ void CargoRuns(const fs::path& Root)
             assert(Scene.Pick==2 && Desk.Book.Choice[72]==2);
             if (PressMs)
             {
-                Wait(PressMs*Hz/1000-1);Key(K::E);
+                Wait(PressMs*Hz/1000);Key(K::E);
                 assert((V.Now==P::After)==Hit);
             }
             if (!Hit)
             {
-                Wait(Limit-PressMs*Hz/1000-1);
+                Wait(Limit-PressMs*Hz/1000-int(PressMs!=0)-1);
                 assert(V.Now==P::Call && !O.Pick);Key(K::None);
             }
             assert(V.Now==P::After && O.Pick==(Hit ? 1:2));
             Wait(6*Beat-1);Key(K::BackSpace);Restore();Key(K::E);
             assert(V.Now==P::After && V.Pick==(Hit ? 1:2));Watch();
             Key(K::E,K::Tab);assert(V.Ready() && B.Page==72 && !M.CargoCues.empty() && M.CargoCues.back()==P::After);
+            HangarPairs(M,V,O,Key,Read);
             M.Camera=false;Key(K::E);M.Camera=true;
             Restore();Key(K::E);Watch();assert(V.Ready());
             if (Hz==60)

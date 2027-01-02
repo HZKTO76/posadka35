@@ -656,6 +656,7 @@ struct APosadkaMode
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
     bool bChapterProbe=false,bStudioTrial=false,bBankTrial=false;
+    int ApronTrial=0;
     int CinemaTrial=0;
     int Lives=0,Tracks=0;
     // The set is virtual. The shot timing, player roles and book are live.
@@ -673,6 +674,9 @@ struct APosadkaMode
     bool TickEncoreProbe();
     int StudioProbeFrame=-1;
     bool TickStudioProbe();
+    int ApronProbeFrame=-1;
+    bool TickApronProbe();
+    bool ApronSetReady() const {return Camera && Stage && Motel.Number==73 && Motel.Apron.Active();}
     int SuiteProbeFrame=-1;
     bool TickSuiteProbe();
     bool SuiteSetReady() const {return Camera && Stage && Motel.Number==60 && Motel.Suite.Active();}
@@ -874,7 +878,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if ((bStudioTrial || bBankTrial || CinemaTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || bBankTrial || CinemaTrial || ApronTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();
@@ -1413,7 +1417,10 @@ void Disk()
 #include "BankTrip.inl"
 #include "HotelTrip.inl"
 #include "CinemaTrip.inl"
+#include "AirfieldTrip.inl"
+#include "AirfieldInput.inl"
 #include "CinemaTrial.inl"
+#include "ApronTrial.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1427,6 +1434,9 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--advance-trip") {CheckFirstShift(argv[1],55);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--hotel-trip") {CheckFirstShift(argv[1],64);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--airfield-input") {CheckAirfieldReader();return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--silence-trip") {CheckFirstShift(argv[1],77);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--airfield-trip") {CheckFirstShift(argv[1],74);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema-trip") {CheckFirstShift(argv[1],69);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
@@ -1489,6 +1499,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--airlift") {AirliftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--score") {ScoreRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--heir") {HeirRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--apron-trial") {CheckApronTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema-trial") {CheckCinemaTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema") {CinemaRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--solo") {SoloRuns(argv[1]);return 0;}
@@ -1530,6 +1541,8 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,60);
     CheckFirstShift(Root,64);
     CheckFirstShift(Root,69);
+    CheckFirstShift(Root,77);
+    CheckAirfieldReader();
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);
@@ -1572,6 +1585,7 @@ int main(int argc,char** argv)
     CylinderRuns(Root);
     TourRuns(Root);
     CheckCinemaTrial(Root);
+    CheckApronTrial(Root);
     CinemaRuns(Root);
     HeirRuns(Root);
     MeetRuns(Root);

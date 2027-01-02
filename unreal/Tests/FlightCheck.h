@@ -42,7 +42,7 @@ inline std::array<Reading,2> Beat(const Reading& B,int Hz,double Start,int& Earl
     Reading Success;
     for (int Frame=1;R.Running();++Frame)
     {
-        const bool Hit=double(Frame)/Hz>=Start-1.e-6;
+        const bool Hit=double(Frame-1)/Hz>=Start-1.e-6;
         const bool Last=double(Frame)/Hz>=1.45-1.e-6;
         auto Press=R;
         assert(Frame<=2*Hz && Next(Press,true)==Hit);
@@ -51,9 +51,9 @@ inline std::array<Reading,2> Beat(const Reading& B,int Hz,double Start,int& Earl
             assert(Press.Book.Page==B.Page+1 && Press.Book.First(B.Page));
             Success=Press.Book;
         }
-        if (Frame==Hz/2 && Hit) ++Early;
+        if (Frame-1==Hz/2 && Hit) ++Early;
         assert(Next(R,false)==Last);
-        assert(R.Window()==(Hit && !Last));
+        assert(R.Window()==(double(Frame)/Hz>=Start-1.e-6 && !Last));
         if (Frame==Hz)
         {
             auto Cancel=R;

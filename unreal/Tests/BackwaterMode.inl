@@ -90,6 +90,7 @@ void BackwaterRuns(const fs::path& Root)
             assert(B.Page==74 && !M.ChapterRole() && Read()==Disk && B.Encode()==Disk);
             assert(!M.Motel.Apron.Active() && !M.ApronOrder.Active() && M.ApronCues.empty());
             const auto Starts=M.MotelStarts;
+            HangarPairs(M,V,O,Key,Read);
             Key(K::E);Key(K::Tab,K::E);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=false;Key(K::Tab);assert(!M.ChapterRole());
             M.Auto.DriverSeat.Ready=true;Key(K::Tab);
@@ -112,6 +113,7 @@ void BackwaterRuns(const fs::path& Root)
             Key(K::E);assert(V.Now==P::Entry && !M.bBackwaterMissing);
             assert(V.Convoy==Convoy && V.SafeSide()==Course && V.Mechanic==Help && V.LastCall==Last);
             Wait(3*Beat);assert(V.Now==P::Course && O.Entered && !O.Aimed);
+            HangarPairs(M,V,O,Key,Read);
             if (Interrupted)
             {
                 Key(K::One,K::Two);Key(K::E,K::One);Key(K::Three);
@@ -175,6 +177,7 @@ void BackwaterRuns(const fs::path& Root)
             assert(M.BeltClicks==PreviousClicks+(Pick==1));
             Wait(4*Beat);Key(K::E,K::Tab);
             assert(V.Ready() && B.Encode()==Disk && Read()==O.Save(B,""));
+            HangarPairs(M,V,O,Key,Read);
             if (Interrupted && Hz==60)
             {
                 const auto Current=Read();

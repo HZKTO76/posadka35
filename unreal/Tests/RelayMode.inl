@@ -87,7 +87,10 @@ void RelayRuns(const fs::path& Root)
             M.Walker=true;Key(K::E);M.Walker=false;
             M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
             M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
-            Key(K::E,K::One);Key(K::E,K::R);
+            BankChords(M,Hz,V,O);
+            for (K Leave:{K::F,K::G,K::M,K::F6,K::PageDown,K::I})
+                for (K Other:{K::E,K::Tab,K::BackSpace,K::R})
+                    BankChord(M,Hz,V,O,Leave,Other);
             assert(!M.MotelStarts && !V.Active() && Read()==Disk);
             M.Stage=false;Key(K::E);M.Stage=true;
             assert(!V.Active() && M.bRelayMissing && M.RelayCues.empty());
@@ -95,7 +98,7 @@ void RelayRuns(const fs::path& Root)
             Wait(4*Beat-1);Key(K::M);assert(!V.Active() && !O.Active() && Read()==Disk);
             Key(K::E);assert(V.City==City && V.Told==Told && V.Notice==B.ShowNotice);
             Watch();assert(V.Now==P::Dial && O.Entered);
-            Key(K::One,K::Three);Key(K::Two,K::E);assert(V.Now==P::Dial);
+            BankChords(M,Hz,V,O);assert(V.Now==P::Dial);
             Key(Button(Code));Wait(Hz);M.Camera=false;Key(K::None);M.Camera=true;
             Restore();
             M.Auto.At.Y-=500.;Key(K::E);assert(!V.Active());M.Auto.At.Y+=500.;
@@ -111,7 +114,7 @@ void RelayRuns(const fs::path& Root)
                 assert(V.Now==P::Miss && O.Missed && !O.Locked);
                 Wait(Beat-1);Key(K::Tab);assert(V.CanRetry() && M.ChapterRole());
                 Key(K::BackSpace);Restore();Key(K::E);assert(V.Now==P::Miss);Watch();
-                Key(K::Tab,K::E);assert(V.Now==P::Miss && M.ChapterRole());
+                BankChords(M,Hz,V,O);assert(V.Now==P::Miss && M.ChapterRole());
                 if (Method==2) {Key(K::E);assert(V.Now==P::Dial);}
             }
             if (Method==3)
@@ -122,18 +125,18 @@ void RelayRuns(const fs::path& Root)
             else
             {
                 Key(Button(Code));assert(V.Now==P::Listen && !V.Auto && V.Band==Code);
-                Wait(Method==1 ? 8*Hz/5-1:2*Hz);
-                assert(V.Window()==(Method==2));Key(K::E);
+                Wait(Method==1 ? 8*Hz/5:2*Hz);
+                assert(V.Window());Key(K::E);
             }
             assert(V.Now==P::Find && O.Locked && O.Assisted==(Method==3) && M.ChapterRole());
             Wait(Beat);Key(K::I);Restore();Key(K::E);
             assert(V.Now==P::Find && V.Band==Code);Watch();assert(V.Now==P::Choose);
-            Key(K::One,K::Two);Key(K::Three);assert(V.Now==P::Choose);
+            BankChords(M,Hz,V,O);Key(K::Three);assert(V.Now==P::Choose);
             Key(Button(3-Pick));Watch();assert(V.Ready() && B.Page==71);
             Key(K::Tab);assert(V.Now==P::Choose && !O.Pick && M.ChapterRole());
             Key(Button(Pick));Wait(6*Beat-1);Key(K::BackSpace);Restore();
             Key(K::E);assert(V.Now==P::Answer && O.Pick==Pick);Watch();
-            Key(K::E,K::Tab);assert(V.Ready() && M.RelayCues.empty() && B.Page==71);
+            BankChords(M,Hz,V,O);assert(V.Ready() && M.RelayCues.empty() && B.Page==71);
             M.Camera=false;Key(K::E);M.Camera=true;
             Restore();Key(K::E);Watch();assert(V.Ready());
             if (Hz==60)
@@ -153,14 +156,16 @@ void RelayRuns(const fs::path& Root)
                <<Method<<','<<Pick<<','<<B.RadioMark<<','<<Cue<<','<<Loads-Start<<','<<Read().size()<<'\n';
             Key(K::Tab);assert(M.ChapterRole());Key(K::I);assert(M.Chapters.Open);
             Key(K::Enter);assert(M.Chapters.Running());
-            Wait(Hz/2-1);Key(K::E);
+            Wait(Hz/2);Key(K::E);
             if (Cue>500) {assert(B.Page==72);Wait(Hz/5);Key(K::E);}
             assert(B.Page==73 && B.First(72) && B.RadioMark==After.RadioMark);
             assert(B.OptionsNow().Count()==(!City && Book.ShowNotice ? 2:1));
             Key(K::BackSpace);assert(B.Page==72 && Read()==After.Encode());
             Key(K::BackSpace);assert(B.Page==71 && !B.RadioMark && Read()==Disk);
             Key(K::I);Key(K::Tab);assert(M.ChapterRole());Key(K::E);Watch();
-            Key(K::BackSpace);assert(O.Active() && !V.Active());Key(K::BackSpace);
+            Key(K::BackSpace);assert(O.Active() && !V.Active());
+            Key(K::Tab);Key(K::BackSpace);assert(!M.ChapterRole() && O.Active() && Read()==O.Save(B,""));
+            Key(K::Tab);Key(K::BackSpace);
             assert(!O.Active() && Read()==Disk && B.Page==71);++Runs;
         }
     }

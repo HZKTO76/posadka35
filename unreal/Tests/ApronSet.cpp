@@ -139,7 +139,29 @@ void RigChecks(const StarletReview::Cast& R)
         auto& Slot=Face[Cell(U.P.X)][Cell(U.P.Y-1.645f)];
         Slot=std::max(Slot,U.P.Z);
     }
-    std::puts("hz,plan,tsarev,poses,talking,pressed,tip_cm,bench_cm,pad_cm,wrist_m_s,eyes_low_cm,eyes_frame,details_frame,head_ray_cm,face_cm");
+    // Максимальный вылет накладки относительно сагиттальной плоскости в см.
+    const auto Monitor=PosadkaApron::Earpiece();
+    float Outer=0.f;
+    for (const auto& U:Monitor.Vertices) Outer=std::max(Outer,-U.Position[1]);
+    assert(Outer>9.5f && Outer<10.f);
+    // Ближайшая пара вершин силиконовой насадки и раковины. Сравниваем
+    // после скиннинга с жёсткой привязкой монитора к матрице головы.
+    const PosadkaRig::Vertex* Ear=nullptr;
+    Vec Plug{};
+    float Seat2=1.f;
+    for (const auto& V:R.Writer.Parts[PosadkaRig::Face].Rest)
+    {
+        if ((V.P+Vec{-.079f,-1.6391f,-.0493f}).Size2()>.009f*.009f) continue;
+        for (const auto& U:Monitor.Vertices)
+        {
+            if (U.Position[1]<-8.20f) continue;
+            const Vec P=Vec{-U.Position[1],U.Position[2],U.Position[0]}*.01f;
+            const float D2=(P+V.P*(-1.f)).Size2();
+            if (D2<Seat2){Seat2=D2;Plug=P;Ear=&V;}
+        }
+    }
+    assert(Ear && Seat2<.001f*.001f);
+    std::puts("hz,plan,tsarev,poses,talking,pressed,tip_cm,bench_cm,pad_cm,wrist_m_s,eyes_low_cm,eyes_frame,details_frame,head_ray_cm,face_cm,monitor_clear_cm,monitor_seat_mm");
     for (int Hz:{30,60,120}) for (int Plan:{1,2,3,4})
     {
         constexpr bool Friend=false;
@@ -149,6 +171,7 @@ void RigChecks(const StarletReview::Cast& R)
         auto N=ApronReview::Start(Plan);
         int Spoken=0,Held=0;
         double Skin=99.,Neck=200.,Gap=0.,Clear=99.,Plane=99.,Rate=0.,Low=200.,Eyes=0.,Details=0.;
+        float MonitorGap=100.f,Seat=0.f;
         Vec Last[2]{};
         PosadkaFirst::Shot Previous{};
         for (int I=0;I<ApronReview::Length*Hz;++I)
@@ -183,6 +206,8 @@ void RigChecks(const StarletReview::Cast& R)
             if (V.Now==X::Phase::Call && V.T>2.84 && V.T<3.22) assert(Lids>.95f);
             assert(Cue.Smile==0.f);
             const auto Head=Get(B.data(),4);
+            const auto Pin=PosadkaRig::Bone(B.data(),*Ear).Point(Ear->P);
+            Seat=std::max(Seat,1000.f*std::sqrt((Head.Point(Plug)+Pin*(-1.f)).Size2()));
             // Линия от объектива к центру предметной съёмки не проходит
             // через голову. Центр черепа смещён от глаз назад на 8 см.
             if ((K>=618 && K<=620) || (K>=623 && K<=625))
@@ -225,6 +250,8 @@ void RigChecks(const StarletReview::Cast& R)
                 {
                     const Vec D=W+H*(-1);
                     const float X=D.Dot(HX),Y=D.Dot(HY);
+                    if (U.P.X>0.f && std::abs(Y-1.639f)<.011f && std::abs(D.Dot(HZ)-.054f)<.017f)
+                        MonitorGap=std::min(MonitorGap,100.f*X-Outer);
                     if (std::abs(X)<.065f && Y>1.553f && Y<1.734f)
                         Skin=std::min(Skin,100.*(D.Dot(HZ)-Face[Cell(X)][Cell(Y-1.645f)]));
                 }
@@ -239,10 +266,12 @@ void RigChecks(const StarletReview::Cast& R)
             if (Touch) {Gap=std::max(Gap,Best);++Held;}
             ApronReview::Next(N,Plan,I*120/Hz,Hz);
         }
-        std::printf("%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,Plan,int(!Friend),ApronReview::Length*Hz,Spoken,Held,Gap,Clear,Plane,Rate,Low,Eyes,Details,Neck,Skin);
+        std::printf("%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,Plan,int(!Friend),ApronReview::Length*Hz,Spoken,Held,Gap,Clear,Plane,Rate,Low,Eyes,Details,Neck,Skin,MonitorGap,Seat);
         std::fflush(stdout);
         assert(N.Apron.Ready() && Spoken>0 && Held>=Hz/3);
         assert(Gap<.03 && Plane>-.03 && Clear>.25 && Rate<4.7);
+        assert(Seat<1.f);
+        assert(MonitorGap>0.f && MonitorGap<5.f);
         assert(Skin>.25 && Skin<2.);
         assert(Low>129. && Low<150. && Eyes<.91 && Details<.91 && Neck>15.);
 
@@ -263,6 +292,7 @@ int main(int argc,char** argv)
         Bytes+=Check(M,Names[I]);
         SignalChecks(M,I);
     }
+    Bytes+=Check(X::Earpiece(),"monitor");
     assert(Bytes<8*1024*1024);
     if (argc==3) RigChecks(StarletReview::Cast(argv[1],argv[2]));
     else if (argc!=1) return 2;

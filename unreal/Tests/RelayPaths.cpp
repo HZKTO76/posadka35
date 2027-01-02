@@ -24,7 +24,8 @@ int Sweep(const Reading& B,int Hz)
         {
             auto Hit=Listen;
             Hit.Advance(Dt,0,true);
-            const bool Good=Band==V.Code && Frame>=8*Hz/5 && Frame<=2*Hz+1;
+            const bool Good=Band==V.Code && Frame-1>=8*Hz/5 && Frame-1<=2*Hz;
+            assert(Good==Listen.Window());
             assert((Hit.Now==P::Find)==Good && Hit.Locked==Good);
             assert(Hit.Missed!=Good && !Hit.Assisted && Hit.Progress().Valid(B));
             if (Good) ++Wins;
@@ -75,7 +76,7 @@ Report Check(int Hz)
         }
         B.ShowNotice=Notice;B.FlightStub=Stub;
         B=Reload(B);
-        assert(Sweep(B,Hz)==2*Hz/5+2);
+        assert(Sweep(B,Hz)==2*Hz/5+1);
         ++C.Books;
         for (int Pick:{1,2}) for (int Method:{0,1,2})
         {
