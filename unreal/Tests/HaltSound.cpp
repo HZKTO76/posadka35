@@ -165,24 +165,73 @@ void Palm()
     assert(Rms(Hands,0,1100,1115)>Rms(Hands,0,1470,1485));
 }
 
+// Три движения пальцев, затем обивка. Проверяем и собственный
+// шум билета, и его точное место в фонограмме с поездом и ветром.
+void HandOver(const Audio& Bed)
+{
+    static_assert(Foley::PinchMs==1180 && Foley::HandOffMs==1420 &&
+                  Foley::DropMs==2380 && Foley::TicketMs==2700);
+    static_assert(Foley::DropMs==int(PaperRelease*1000+.5f) && Foley::TicketMs==int(PaperContact*1000+.5f));
+    constexpr int Span=4*Slot;
+    assert(Bed.size()==96*Span && Peak(Bed)<4000);
+    Audio Paper(Bed.size());
+    Foley::Detail::Ticket(Paper);
+    auto Ambient=Foley::Detail::Room(Span,int(Phase::After)*143729);
+    Foley::Detail::Train(Ambient,2*Slot,true);
+    for (size_t I=0;I<Bed.size();++I) assert(Bed[I]==Ambient[I]+Paper[I]);
+    constexpr int Starts[]={1180,1420,2380,2700},Ends[]={1299,1592,2525,3288};
+    int Last=0;
+    for (int I=0;I<4;++I)
+    {
+        const int A=Starts[I],B=Ends[I];
+        for (int Ch:{0,1})
+        {
+            assert(!Rms(Paper,Ch,Last,A));
+            const double Level=Rms(Paper,Ch,A,B);
+            assert(Level>(I==3 ? 300.:80.) && Level<(I==0 ? 160.:I==3 ? 800.:300.));
+        }
+        if (I<3) assert((Rms(Paper,0,A,B)>Rms(Paper,1,A,B))==(I==1));
+        Last=B;
+    }
+    for (int Ch:{0,1}) assert(!Rms(Paper,Ch,Last,Span));
+    for (int Pick:{1,2,3})
+    {
+        Take V;V.Pick=Pick;V.Called=Pick==3;V.Done=V.Caught=true;V.Cut(Phase::After);
+        assert(Foley::SpanMs(V)==Span && Foley::Sound(V)==Bed);
+        for (int Hz:{30,60,120})
+        {
+            Take Run=V;
+            int Next=0;
+            for (int Frame=0;Frame<Span*Hz/1000;++Frame)
+            {
+                assert(Run.Now==Phase::After && Run.Audible());
+                if (Next<4 && Run.T*1000.+1.e-6>=Starts[Next])
+                {
+                    const int At=Starts[Next++];
+                    assert(Frame==(At*Hz+999)/1000 && Run.Part()==0);
+                    for (int Ch:{0,1}) assert(Rms(Paper,Ch,At,At+1000/Hz)>8.);
+                }
+                Run.Advance(1./Hz,0,false);
+            }
+            assert(Next==4 && Run.Now==Phase::Review);
+        }
+    }
+}
+
 void Actions()
 {
     static_assert(Foley::GripMs==1000 && Foley::ReleaseMs==1700 && Foley::LiftMs==3600);
-    static_assert(Foley::TicketMs==300);
     Take V;V.Cut(Phase::Entry);
     const auto Near=Foley::Sound(V);
     V.Cut(Phase::After);
     const auto Far=Foley::Sound(V);
+    HandOver(Far);
     assert(Rms(Near,0,1300,2100)>1.3*Rms(Near,1,1300,2100));
     assert(Rms(Near,1,3700,4500)>1.3*Rms(Near,0,3700,4500));
     assert(Rms(Far,1,7300,8100)>1.3*Rms(Far,0,7300,8100));
     assert(Rms(Far,0,9700,10500)>1.3*Rms(Far,1,9700,10500));
     for (int Ch:{0,1})
-    {
         assert(Rms(Near,Ch,1800,2800)>1.5*Rms(Far,Ch,7800,8800));
-        const double Paper=Rms(Far,Ch,300,580);
-        assert(Paper>4.*Rms(Far,Ch,100,300) && Paper>4.*Rms(Far,Ch,900,1210));
-    }
     V.Cut(Phase::Lift);
     const auto Lift=Foley::Sound(V);
     for (int Ch:{0,1}) assert(Rms(Lift,Ch,1000,1700)>4.*Rms(Lift,Ch,300,999));
@@ -323,6 +372,14 @@ int main(int argc,char** argv)
             if (std::fwrite(Samples.data(),sizeof(int16_t),Samples.size(),stdout)!=Samples.size()) return 1;
         }
         return 0;
+    }
+    if (argc==2 && std::string_view(argv[1])=="--ticket")
+    {
+        Take V;V.Done=V.Caught=true;V.Pick=1;V.Cut(Phase::After);
+        const auto Samples=Foley::Sound(V);
+        constexpr size_t Count=4*1000*96;
+        if (Samples.size()<Count) return 1;
+        return std::fwrite(Samples.data(),sizeof(int16_t),Count,stdout)==Count ? 0:1;
     }
     if (argc!=1) return 2;
     Walk();

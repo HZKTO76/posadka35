@@ -729,6 +729,17 @@ static unsigned long long Verify(APosadkaMode& M)
     if (N.Number==80) {assert(View.Cut>=731 && View.Cut<=747);return 1ull<<(View.Cut-731);}
     if (N.Number==79)
     {
+        const auto& V=N.Halt;
+        const bool After=V.Now==PosadkaHalt::Phase::After;
+        const double T=V.T+1.e-6;
+        assert((View.Cut==1794)==(After && V.Part()==0 && T>=1.));
+        if (After && V.Part()==1) assert(View.Cut==727);
+        if (View.Cut==1794)
+        {
+            assert(V.Pick>=1 && V.Pick<=3 && V.Audible());
+            assert(V.Say().Actor==(V.Pick==3 ? PosadkaHalt::Voice::Utug:PosadkaHalt::Voice::Tsarev));
+            return 1ull<<19;
+        }
         if (View.Cut>=1791 && View.Cut<=1793)
         {
             assert(N.Halt.Pick==1);

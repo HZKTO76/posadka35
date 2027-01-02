@@ -38,17 +38,48 @@ inline double Touch(const Take& V)
     const auto Tap=[](float T){return PosadkaFace::Beat(T,-.13f,0.f,.036f,.183f);};
     return Tap(float(V.T-1.1))+Tap(float(V.T-1.47));
 }
-// Край касается обивки на первом шорохе. Затем согнутый билет
-// докачивается на складке. Целый корешок движется в той же системе.
-inline constexpr float PaperContact=.30f;
-inline double PaperRock(const Take& V)
+// Нулевой момент After — реплика на лице. С монтажной склейки
+// показываем один билет в системе координат, общей для обеих кистей.
+inline constexpr float PaperRelease=2.38f,PaperContact=2.70f;
+struct PaperFrame
 {
-    return V.Now==Phase::After ? 1.-PosadkaFace::Ramp(float(V.T),.218f,.55f):0.;
+    Site At;
+    double Tilt,Angle;
+    Site Vector(Site P) const
+    {
+        const double A=Angle*std::numbers::pi/180.,B=Tilt*std::numbers::pi/180.;
+        const double X=P.X*std::cos(B)-P.Z*std::sin(B);
+        return {X*std::cos(A)-P.Y*std::sin(A),X*std::sin(A)+P.Y*std::cos(A),
+                P.X*std::sin(B)+P.Z*std::cos(B)};
+    }
+    Site Point(Site P) const
+    {
+        const Site D=Vector(P);
+        return {At.X+D.X,At.Y+D.Y,At.Z+D.Z};
+    }
+};
+inline PaperFrame Pass(float T)
+{
+    using PosadkaFace::Ramp;
+    const double Offer=Ramp(T,.74f,1.47f),TurnToBed=Ramp(T,1.48f,PaperRelease);
+    const double Flight=std::clamp(double(T-PaperRelease)/(PaperContact-PaperRelease),0.,1.);
+    const double Rock=1.-Ramp(T,2.618f,2.95f);
+    // Утюг разворачивает локоть, давая Царёву забрать руку.
+    // Корешок, если он цел, не отстаёт ни в полёте, ни на обивке.
+    const double Swing=TurnToBed*(1.-Ramp(T,PaperRelease,PaperContact));
+    const double Arc=std::sin(TurnToBed*std::numbers::pi);
+    return {{27.+3.*Arc-1.8*TurnToBed+8.6*Swing,-15.+6.*Offer+38.*TurnToBed+10.*Flight,
+             116.+2.*Offer-15.*TurnToBed-41.24*Flight*Flight+.018*Rock},
+            -9.+7.*Offer-20.*Swing+7.6*TurnToBed+1.1*(Rock-1.),49.*Swing};
+}
+inline PaperFrame Slip(const Take& V)
+{
+    return Pass(V.Now==Phase::After ? float(V.T):3.f);
 }
 inline double Pitch(const Take& V,int I)
 {
     if (I==Lever) return Exit::Door(Exit::Time(V)).Depress;
-    if (I==Ticket || I==TearOff) return 4.5+1.1*PaperRock(V);
+    if (I==Ticket || I==TearOff) return Slip(V).Tilt;
     if (I==Jacket) return Incline(V);
     if (I==Knuckle) return Incline(V)-20.-10.*Touch(V);
     return 0.;
@@ -56,6 +87,7 @@ inline double Pitch(const Take& V,int I)
 inline double Turn(const Take& V,int I)
 {
     if (I==Lever || I==DoorLeaf) return Exit::Door(Exit::Time(V)).Angle+(I==Lever ? 90.:0.);
+    if (I==Ticket || I==TearOff) return Slip(V).Angle;
     return I==Jacket || I==Knuckle ? -90.:0.;
 }
 inline Site Place(const Take& V,int I)
@@ -64,19 +96,13 @@ inline Site Place(const Take& V,int I)
     if (I==Lever) return Exit::Door(Exit::Time(V)).Axis();
     if (I==Jacket) return {51.,7.,74.};
     if (I==Knuckle) return Shoulder(V,34.,-14.,19.);
-    if (I==Ticket || I==TearOff)
-    {
-        const double K=V.Now==Phase::After ? std::clamp((V.T-.16)/(PaperContact-.16),0.,1.):1.;
-        // Высота и наклон соответствуют скату матраса у ног Антона.
-        const double Air=1.-K*K;
-        return {25.2-.63*Air,39.+.45*Air,61.76+2.43*Air+.018*PaperRock(V)};
-    }
+    if (I==Ticket || I==TearOff) return Slip(V).At;
     return {};
 }
 inline bool Visible(const Take& V,int I)
 {
-    if (I==TearOff) return V.Caught && V.Now>=Phase::After;
-    if (I==Ticket) return V.Now>=Phase::After;
+    if (I==Ticket || I==TearOff)
+        return (I==Ticket || V.Caught) && (V.Now==Phase::Review || (V.Now==Phase::After && V.T+1.e-6>=1.));
     return I>=0 && I<Total;
 }
 template<class Lamp> inline constexpr auto Lights()

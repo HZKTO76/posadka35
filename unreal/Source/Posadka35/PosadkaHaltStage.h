@@ -1,7 +1,7 @@
 // №79. Двое у изголовья. От общего плана к рукам, после двух
 // касаний задерживаемся на Царёве. Субъективный план билета — с его стороны.
 #pragma once
-#include "PosadkaHaltProps.h"
+#include "PosadkaHaltPaper.h"
 #include "PosadkaSilenceStage.h"
 #include "PosadkaHaltExit.h"
 
@@ -83,7 +83,15 @@ inline Shot Camera(const Take& V)
                 {M.X+34.-26.*W,M.Y+2.,153.7-19.*W},46.+21.*W,725};
         }
     case Phase::After:
-        if (!I) return Close(V.Pick==3,726);
+        if (!I)
+        {
+            if (V.T+1.e-6<1.) return Close(V.Pick==3,726);
+            const auto P=Pass(std::min(float(V.T),PaperRelease)).At;
+            // Держимся чуть дальше кисти. В полёте останавливаем
+            // камеру над постелью, не падаем вслед за бумагой.
+            const double Lead=4.3*Ramp(float(V.T),1.78f,2.58f);
+            return {{P.X-3.+Lead,P.Y-1.,P.Z+41.},{P.X-.4+Lead,P.Y,P.Z-1.},77.,1794};
+        }
         if (I==1)
         {
             const auto T=Place(V,Ticket);
@@ -212,7 +220,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     const bool Leaves=!Friend && V.Pick==1;
     const float Hold=Leaves && V.Now==Phase::After ? 0.f:
         Time>=3.11 ? 1.f-Ramp(float(Time),3.11f,4.04f):V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
-        V.Now==Phase::After ? 1.f-Ramp(T,1.55f,3.f):V.Now==Phase::Review ? 0.f:
+        V.Now==Phase::After ? 1.f-Ramp(T,1.10f,1.49f):V.Now==Phase::Review ? 0.f:
         Ramp(float(V.Clock-V.ReturnAt),.09f,1.78f);
     auto Target=Friend ? Contact(V):Shoulder(V,47.,-16.,13.);
     if (Friend)
@@ -225,6 +233,13 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Cradle(Bones,Friend,Tip,Hold);
     const float S=Friend ? -1.f:1.f;
     Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
+    if (Friend && V.Now==Phase::After && T<5.85f)
+    {
+        // Опустить свободную правую кисть. Иначе она закрывает корешок
+        // и пересекает принимающую руку в момент броска.
+        const float Lower=PosadkaFace::Beat(T,.06f,1.28f,4.11f,5.85f);
+        Reach(Bones,S,{S*.229f,.867f,.062f},{.14f*S,-.96f,.08f},{1.f,0.f,0.f},Lower,-.58f);
+    }
     if (Hold<1.f)
         Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Hold,-.61f);
     if (Away>0.f)
@@ -249,6 +264,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
             Cradle(Bones,true,At,Handle,&D);
         }
     }
+    PaperPose(V,Friend,Where(V,Friend),Bones);
     Layer.Clock=0.f;Layer.EyeYaw=.21f*F.Glance;Layer.EyePitch=.17f*F.Pitch;
     Layer.Gaze(Rig,Bones,2.f);
     return Layer.Closed;

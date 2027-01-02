@@ -24,7 +24,7 @@ template<class T> void Read(T& ModelData,const std::filesystem::path& Path)
 double Distance(Vec A,Vec B){return 100.*std::sqrt((A+B*(-1.f)).Size2());}
 struct Sample
 {
-    Vec Head,Elbow,Wrist,End;
+    Vec Head,Elbow,Wrist,End,Other;
     PosadkaFace::Cue F;
 };
 Sample Inspect(const X::Take& V,bool Friend,const Model& Rig,const PosadkaGait::Library& G)
@@ -36,7 +36,8 @@ Sample Inspect(const X::Take& V,bool Friend,const Model& Rig,const PosadkaGait::
     return {Get(B,4).Point({0,1.637f,.146f}),
             Get(B,I+1).Point({S*.1803f,1.093f,-.005f}),
             Get(B,I+2).Point({S*.1803f,.838f,-.005f}),
-            Get(B,Friend ? 21:22).Point({S*.1673f,.665f,-.0081f}),X::Face(V,Friend)};
+            Get(B,Friend ? 21:22).Point({S*.1673f,.665f,-.0081f}),
+            Get(B,Friend ? 11:7).Point({-S*.1803f,.838f,-.005f}),X::Face(V,Friend)};
 }
 void Run(int Hz,bool Friend,int Wait,int Plan,const Model& Rig,const PosadkaGait::Library& G)
 {
@@ -76,7 +77,8 @@ void Run(int Hz,bool Friend,int Wait,int Plan,const Model& Rig,const PosadkaGait
                     Arm=std::max(Arm,Shift);
                 }
                 Brow=std::max(Brow,double(std::abs(Prev.F.Brow-Now.F.Brow)));
-                if (PhaseBefore==Phase::Review) Retry=Shift;
+                if (PhaseBefore==Phase::Review) Retry=std::max(Shift,Distance(Prev.Other,Now.Other));
+                if (Friend && V.Now==Phase::Review) assert(Distance(Prev.Other,Now.Other)*Hz<3.);
             }
             if (Replay && (V.Now==Phase::Choice || (V.Now==Phase::Source && V.T<2.)))
                 Reach=std::max(Reach,Shift);
