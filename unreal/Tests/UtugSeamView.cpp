@@ -1,6 +1,6 @@
 // Контрольные позы брюк Утюга из игрового P35H, без перемещения корня.
-#include "PosadkaWarmStage.h"
-#include "PosadkaUtug.h"
+#include "../Source/Posadka35/PosadkaWarmStage.h"
+#include "../Source/Posadka35/PosadkaUtug.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>

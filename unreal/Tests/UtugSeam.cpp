@@ -1,9 +1,9 @@
 // UtugSeam DATA UTUG [--measure]. Только брюки свадебного Утюга.
 // CSV в stdout. В --measure номера проблемных треугольников Body (от 0)
 // и число кадров с инверсией выводятся отдельно в stderr.
-#include "PosadkaWarmStage.h"
-#include "PosadkaPlant.h"
-#include "PosadkaUtug.h"
+#include "../Source/Posadka35/PosadkaWarmStage.h"
+#include "../Source/Posadka35/PosadkaPlant.h"
+#include "../Source/Posadka35/PosadkaUtug.h"
 #include <algorithm>
 #include <array>
 #include <map>
