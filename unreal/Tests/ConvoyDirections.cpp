@@ -50,6 +50,26 @@ int main()
             for (int K=1;K<=int(C::Cue::Finish);++K)
             {
                 V.Sound(C::Cue(K));Draw();
+                // Первый видимый кадр совпадает с меткой и для короткого
+                // вступления, и для ответа. У Дюши текст занимает две строки.
+                const auto E=C::Event(K-1);
+                const auto* Radio=C::Dialogue::Intro(E);
+                const auto* Main=C::Dialogue::Find(E);
+                if (Main && L==Leg::First)
+                {
+                    for (const auto* Part:{Radio,Main})
+                    {
+                        if (!Part) continue;
+                        const int First=(Part->StartMs*Hz+999)/1000;
+                        const char* Line=E==C::Event::Start ? "Он как раз выезжает":Part->Text;
+                        for (int Frame:{First-1,First})
+                        {
+                            V.T=double(Frame)/Hz;Draw();
+                            assert(Hud.Has(Line)==(Frame==First));
+                            if (Radio && Part==Main) assert(Hud.Has(Radio->Text)==(Frame<First));
+                        }
+                    }
+                }
                 V.T=K==int(C::Cue::Finish) ? 1.2:2.6;
                 Draw();
                 if (K==int(C::Cue::Breakdown)) assert(Hud.Has("Стоим. Хорошо стоим."));

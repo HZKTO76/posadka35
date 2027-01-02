@@ -15,7 +15,7 @@ std::vector<int16_t> Play(Event When,int Driver,bool Known,bool& Used)
         TArray<uint8> Take;
         return Bytes>=4800 && Bytes<=48*L.LimitMs && !(Bytes%2) &&
             FFileHelper::LoadFileToArray(Take,*Path) && Take.Num()==Bytes &&
-            Mix(Track,L,Take.GetData(),Take.Num());
+            Overlay(Track,L,Take.GetData(),Take.Num());
     });
 }
 }

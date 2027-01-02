@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "PosadkaSoundcheckSound.h"
 #include "GameFramework/PlayerController.h"
@@ -12,8 +13,10 @@ bool APosadkaMode::TickConvoy(float Dt)
     auto& B=Chapters.Book;
     auto& O=ConvoyOrder;
     auto& V=Convoy;
-    const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Back=Hit(EKeys::BackSpace),Act=Hit(EKeys::E),Tab=Hit(EKeys::Tab);
+    const auto Hit=[this](const FKey& K){return Driver && Driver->WasInputKeyJustPressed(K);};
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
+    const bool Back=Hit(EKeys::BackSpace),Act=Controls.Use,Tab=Controls.Transfer;
     const int Lead=Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2;
     const bool Safe=IsValid(Car) && !Walker && Variant==PosadkaLineup::Torp &&
         !Pursuit.Stars && !Car->TyreState().Overturned;
@@ -30,11 +33,12 @@ bool APosadkaMode::TickConvoy(float Dt)
         if (O.Step==Leg::Haul) {O.Step=V.Phase=Leg::Hook;V.Slack=true;}
     }
     if (!Safe || Hit(EKeys::G) || Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::PageDown) ||
-        Hit(EKeys::M) || Hit(EKeys::R))
+        Hit(EKeys::M) || Controls.Retry)
     {
         if (V.Playing!=Cue::None) {V.Sound(Cue::None);StopConvoySound();}
         V.Speed=0.;return false;
     }
+    if (Controls.Conflict && !O.Active() && Parked) return true;
     if (Tab && (!O.Active() || O.Driver()!=Lead))
     {
         if (Parked) PassKey();
@@ -43,13 +47,13 @@ bool APosadkaMode::TickConvoy(float Dt)
     const auto P=Car->GetActorLocation(),F=Car->GetActorForwardVector();
     const C::Point CarPoint{P.X*.01,P.Y*.01};
     const auto Close=[&](double D){return C::Distance(CarPoint,V.Target())<=D;};
-    if (O.Active() && O.Driver()!=Lead) {V.Speed=0.;return Act;}
-    if (!ConvoyPresent()) return O.Active() && (Act || Tab);
+    if (O.Active() && O.Driver()!=Lead) {V.Speed=0.;return Act || Controls.Conflict;}
+    if (!ConvoyPresent()) return O.Active() && (Act || Tab || Controls.Conflict);
     const auto Before=O;
     const auto Was=V.Playing;
     const double Delta=std::isfinite(Dt) ? std::clamp(double(Dt),0.,.1):0.;
     V.Tick(Delta);
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const int Pick=Controls.Pick;
     if (!V.Busy())
     {
         switch (V.Phase)
@@ -89,7 +93,7 @@ bool APosadkaMode::TickConvoy(float Dt)
                 const auto HeadingAtHook=C::Place(V.At);
                 if (F.X*std::cos(HeadingAtHook.Yaw)+F.Y*std::sin(HeadingAtHook.Yaw)>.92)
                 {
-                    V.Slack=false;V.Phase=Leg::Haul;V.Sound(Cue::Crew);
+                    V.Hitch(CarPoint);
                 }
             }
             break;
@@ -113,5 +117,5 @@ bool APosadkaMode::TickConvoy(float Dt)
             Event::Rescue,Event::Solo,Event::Crew,Event::Finish};
         ConvoySound(Events[int(V.Playing)-1]);
     }
-    return O.Active() && (Act || Tab || Pick || Hit(EKeys::I) || Back);
+    return O.Active() && (Act || Tab || Pick || Controls.Conflict || Hit(EKeys::I) || Back);
 }

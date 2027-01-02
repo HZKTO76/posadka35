@@ -39,13 +39,29 @@ inline double Free(double At,const PosadkaTraffic::Pose& Obstacle)
     const double Limit=MergeLimit(At,Obstacle,Look);
     if (PosadkaTraffic::Sq(P.X-Obstacle.X,P.Y-Obstacle.Y)>36.*36.) return Limit;
     const double Depth=PosadkaTraffic::Overlap(Obstacle,Cab(At,0.));
-    for (double D=Stride;D<=Limit;D+=Stride)
+    const auto Hits=[&](double D)
     {
         auto Q=Cab(At+D,0.);
         Q.HalfLength+=.26;
         Q.HalfWidth+=.05;
         const double Next=PosadkaTraffic::Overlap(Obstacle,Q);
-        if (Next>0. && Next>=Depth) return std::max(0.,D-.9);
+        return Next>0. && Next>=Depth;
+    };
+    for (double D=Stride;D<=Limit;D+=Stride)
+    {
+        if (Hits(D))
+        {
+            // Уточняем только последний полуметр. При подъезде к очереди
+            // точка торможения больше не скачет на целый шаг поиска.
+            double Low=D-Stride,High=D;
+            for (int I=0;I<(D<2. ? 15:7);++I)
+            {
+                const double Mid=.5*(Low+High);
+                if (Hits(Mid)) High=Mid;
+                else Low=Mid;
+            }
+            return std::max(0.,Low-.65);
+        }
         if (At+D>=End()) break;
     }
     return Limit;
