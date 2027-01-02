@@ -1,0 +1,7 @@
+test,utug,hz,stale_cm,current_cm
+reveal-interrupt,0,30,113.1300,0.0776
+reveal-interrupt,1,30,112.2877,0.1162
+reveal-interrupt,0,60,113.1492,0.0408
+reveal-interrupt,1,60,112.3128,0.0572
+reveal-interrupt,0,120,113.1599,0.0209
+reveal-interrupt,1,120,112.3258,0.0284
