@@ -41,7 +41,8 @@ def render(args):
     for rider in (False, True):
         objects = set(scene.objects)
         utug = (args.actor == 'utug') != rider
-        parts = meshes(Source(args.utug, 'utug') if utug else args.data)
+        parts = meshes(Source(args.utug, 'utug') if utug else args.data,
+                       glasses=args.glasses and not rider and not utug)
         cast.append((parts, 4 + 24*sum(count for _, count in parts)))
         for obj in set(scene.objects) - objects:
             obj.location = center + point((-30., 36. if rider else -36., 24.5))
@@ -111,4 +112,5 @@ if __name__ == '__main__':
     parser.add_argument('--z', type=float, default=127.)
     parser.add_argument('--lens', type=float, default=35.)
     parser.add_argument('--samples', type=int, default=8)
+    parser.add_argument('--glasses', action='store_true', help='include Tsarev driving glasses when he drives')
     render(parser.parse_args())

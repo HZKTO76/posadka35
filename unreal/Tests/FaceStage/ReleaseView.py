@@ -20,7 +20,7 @@ from DuoPoseView import Source
 from PortraitPreview import aim, hero_preview, obj
 
 
-def meshes(data, outfit=None):
+def meshes(data, outfit=None, *, glasses=False):
     """Постоянные UV и индексы P35H из той же модели, что у стенда."""
     result = []
     with (data/'runtime/hero.rig').open('rb') as rig:
@@ -32,8 +32,8 @@ def meshes(data, outfit=None):
             v = np.fromfile(rig, hero_preview.VERTEX, nv)
             ix = np.fromfile(rig, '<i4', ni)
             rig.seek(keys*28, 1)
-            # Без водительских очков. Их данные всё равно есть в WALK.
-            if name == 'Glasses':
+            # В WALK очки есть и на улице. Включать только для водителя.
+            if name == 'Glasses' and not glasses:
                 result.append((None, nv))
                 continue
             texture = data
