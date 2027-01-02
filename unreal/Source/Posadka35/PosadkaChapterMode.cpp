@@ -42,6 +42,7 @@ bool ReadChapters(std::string& Out)
 
 void APosadkaMode::BeginChapters()
 {
+    if (Motel.Halt.Speaker.Active()) StopHaltSound();
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
