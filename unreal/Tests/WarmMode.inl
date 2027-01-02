@@ -64,7 +64,7 @@ void WarmRuns(const fs::path& Root)
             if (Past==2) {Key(K::Three);assert(V.Now==P::Choose && !Order.Active() && Read()==Original);}
             Key(Select);assert(Read()==Slot && Order.Pick==Pick);
             Key(K::E);assert(V.Now==P::Miss && M.WarmCues.back()==S::Event::Miss);
-            Key(K::One);assert(V.Now==P::Choose && Read()==Original);
+            Key(K::One);assert(V.Now==P::Choose && Read()==Original && M.WarmCues.empty());
             Key(Select);Key(K::M);assert(!V.Active() && M.WarmCues.empty() && Read()==Slot);
             APosadkaMode Copy;Copy.BeginChapters();
             assert(Copy.WarmOrder.Pick==Pick && Copy.Chapters.Book.Encode()==Original);
