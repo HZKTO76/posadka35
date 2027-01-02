@@ -54,7 +54,7 @@ bool APosadkaMode::TickRocco(float Dt)
         return true;
     }
     if (!Partner || (Back && !Tab && !E && !R && !N)) {StopStarlet();return true;}
-    // Защитная пауза в конце очереди приостанавливает часы, но не явный повтор.
+    // При паузе самого мира останавливается и поза. Явный повтор доступен.
     if (!Replay && (!std::isfinite(Dt) || Dt<=0.f)) return true;
     const auto Was=V.Now;
     const bool FirstCall=V.Hit>=0.,Both=V.Second>=0.,Repeated=V.Repeated,Retried=V.Retried;
@@ -64,7 +64,7 @@ bool APosadkaMode::TickRocco(float Dt)
     else if (!Accept)
     {
         const bool Mixed=(Back || R || Tab || E) && N;
-        V.Advance(Dt,Mixed ? -1:N,Act,Pass);
+        V.Playout(Dt,VoiceTail.Step(V.T,Dt),Mixed ? -1:N,Act,Pass);
     }
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}

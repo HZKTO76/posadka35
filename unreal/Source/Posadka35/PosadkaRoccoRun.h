@@ -50,6 +50,8 @@ struct Order
 struct Take : Order
 {
     int Signal=0;
+    // Положение в предыдущем дубле, только для короткого сведения поз.
+    double RetryAt=-1.,RetryHit=-1.;
     bool Repeated=false,Retried=false,Missed=false;
     double T=0.,Clock=0.,Hit=-1.,Second=-1.,Early=0.;
     bool Waiting() const {return Now==Phase::Choice || Ready();}
@@ -69,8 +71,10 @@ struct Take : Order
     bool Failed() const {return Now==Phase::Listen && !Matched && (Missed || T+1.e-6>=Last());}
     int Result() const {return Matched ? Pick:2;}
     Order Progress() const {return {Now,Pick,Now>=Phase::After && Matched};}
-    void Restart()
+    void Restart(bool Blend=false)
     {
+        RetryAt=Blend ? T:-1.;
+        RetryHit=Blend ? Hit:-1.;
         T=Early=0.;Hit=Second=-1.;Missed=Matched=false;
     }
     void Cut(Phase P)
@@ -86,6 +90,13 @@ struct Take : Order
         if (O.Valid(B)) static_cast<Order&>(*this)=O;
         else Cut(Phase::Entry);
     }
+    // Пока доигрывает очередь речи, сохраняем дыхание, уши и поворот головы.
+    void Playout(float Dt,float SpeechStep,int Digit,bool E,bool Tab=false)
+    {
+        if (!Active() || !std::isfinite(Dt) || Dt<=0.f) return;
+        Clock+=double(Dt)-SpeechStep;
+        Advance(SpeechStep,Digit,E,Tab);
+    }
     void Advance(double Dt,int Digit,bool E,bool Tab=false)
     {
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
@@ -96,7 +107,7 @@ struct Take : Order
         {
             if (Tab && !Digit && !E && Failed() && !Retried)
             {
-                Retried=true;Restart();return;
+                Retried=true;Restart(true);return;
             }
             if (E && !Digit && !Tab && !Failed())
             {
@@ -112,7 +123,7 @@ struct Take : Order
             if (!Matched && !Missed && !Repeated &&
                 std::min(Last(),T+Step)-std::max(First(),T)>.400001)
             {
-                Repeated=true;Restart();return;
+                Repeated=true;Restart(true);return;
             }
         }
         T+=Step;

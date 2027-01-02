@@ -84,7 +84,23 @@ void RoccoRuns(const fs::path& Root)
             Resume(P::Entry);Wait(12*Hz);Resume(P::Choice);
             if (Signal<4) {Key(K::Three);assert(V.Now==P::Choice);}
             Key(Digit(Pick),K::E);assert(V.Now==P::Choice);
-            Key(Digit(Pick));Resume(P::Source);Wait(9*Hz);Resume(P::Listen);
+            Key(Digit(Pick));Resume(P::Source);
+            if (Trial==8)
+            {
+                M.VoiceTail.Arm(9.);
+                const double Started=V.Clock;
+                Wait(9*Hz);
+                assert(V.Now==P::Source && M.VoiceTail.Held>0.);
+                for (int Frame=0;Frame<Hz/5 && V.Now==P::Source;++Frame)
+                {
+                    const double Was=V.Clock;
+                    Key(K::None);
+                    assert(std::abs(V.Clock-Was-1./Hz)<1.e-6 && V.Clock==M.Motel.Clock);
+                }
+                assert(V.Now==P::Listen && !M.VoiceTail.End && V.Clock-Started>=9.0799);
+            }
+            else Wait(9*Hz);
+            Resume(P::Listen);
             if (Trial==11)
             {
                 Wait(3*Hz);assert(V.Failed());Key(K::Tab);assert(!V.T && V.Retried);
