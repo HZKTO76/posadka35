@@ -479,8 +479,10 @@ int main(int argc,char** argv)
     for (bool U:{false,true}) Check(Data,U);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
+#if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT) && !defined(P35_CURB_BASELINE)
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (bool Other:{false,true})
         RevealCurb(Data,U,Hz,Other);
+#endif
     Dialogue(Data);
     for (bool U:{false,true}) SeatExchange(Data,U);
     for (bool U:{false,true}) AtWheel(Data,U);

@@ -295,6 +295,7 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
 #endif
 }
 
+#if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT) && !defined(P35_CURB_BASELINE)
 // Во время встречи камера может открыть героя после скрытого Advance.
 // Считываем ту же сетку в кадре открытия и в первые 400 мс управления.
 void RevealCurb(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,bool Other)
@@ -358,3 +359,4 @@ void RevealCurb(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,bool Other
     assert(Turn.KneeSpeed<520. && Turn.Slip<405. && Turn.Loaded>=Hz/5);
 #endif
 }
+#endif
