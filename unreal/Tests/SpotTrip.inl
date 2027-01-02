@@ -51,6 +51,9 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Cold.LotOrder==M.LotOrder && Cold.SpoolOrder==M.SpoolOrder && Cold.HaltOrder==M.HaltOrder);
         assert(Cold.ReelOrder==M.ReelOrder && Saved.LotTape==B.LotTape && Saved.RailMark==B.RailMark);
         assert(Saved.SteadyLift==B.SteadyLift && Saved.LetterIntact==B.LetterIntact && Saved.ExitOrder==B.ExitOrder);
+        assert(Cold.LineOrder==M.LineOrder && Cold.GiftOrder==M.GiftOrder && Cold.WharfOrder==M.WharfOrder);
+        assert(Cold.PriceOrder==M.PriceOrder && Saved.Road81==B.Road81 && Saved.GiftBeat==B.GiftBeat);
+        assert(Saved.WharfSignal==B.WharfSignal && Saved.PortWitness==B.PortWitness);
         assert(Saved.PrivateWords==B.PrivateWords && Saved.KeyEcho==B.KeyEcho);
         assert(Saved.ShowNotice==B.ShowNotice && Saved.FlightStub==B.FlightStub && Saved.RadioMark==B.RadioMark);
         assert(Saved.LastCall==B.LastCall && Saved.TowStrap==B.TowStrap);
@@ -281,4 +284,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     if (StopPage>=69) ThroughCinema(M,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=74) ThroughAirfield(M,Path,StopPage,Step,Stop,Park,Wait,Together);
     if (StopPage>=81) ThroughSignal(M,Path,Step,Stop,Park,Wait,Together);
+    if (StopPage>=85) ThroughWharf(M,Hz,Path,Step,Stop,Park,Together);
 }

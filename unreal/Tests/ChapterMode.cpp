@@ -674,6 +674,14 @@ struct APosadkaMode
     bool TickEncoreProbe();
     int StudioProbeFrame=-1;
     bool TickStudioProbe();
+    int LotProbeFrame=-1;
+    bool TickLotProbe();
+    Seat LotWriter{},LotFriend{true,true};
+    bool LotSetReady() const
+    {
+        return Camera && Stage && Motel.Number==77 && Motel.Lot.Active() &&
+            LotWriter.HasRole(false) && LotFriend.HasRole(true);
+    }
     int ApronProbeFrame=-1;
     bool TickApronProbe();
     bool ApronSetReady() const {return Camera && Stage && Motel.Number==73 && Motel.Apron.Active();}
@@ -1419,6 +1427,7 @@ void Disk()
 #include "CinemaTrip.inl"
 #include "AirfieldTrip.inl"
 #include "SignalTrip.inl"
+#include "WharfTrip.inl"
 #include "AirfieldInput.inl"
 #include "CinemaTrial.inl"
 #include "ApronTrial.inl"
@@ -1436,6 +1445,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--hotel-trip") {CheckFirstShift(argv[1],64);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airfield-input") {CheckAirfieldReader();return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--wharf-trip") {CheckFirstShift(argv[1],85);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--signal-trip") {CheckFirstShift(argv[1],81);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--silence-trip") {CheckFirstShift(argv[1],77);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airfield-trip") {CheckFirstShift(argv[1],74);return 0;}
@@ -1543,7 +1553,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,60);
     CheckFirstShift(Root,64);
     CheckFirstShift(Root,69);
-    CheckFirstShift(Root,77);
+    CheckFirstShift(Root,85);
     CheckAirfieldReader();
     CheckShiftMap(Root);
     CorruptTrip();

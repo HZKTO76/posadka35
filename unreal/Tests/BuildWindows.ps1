@@ -109,6 +109,11 @@ if ($Chapters) {
     if ($Fault -eq 'apronNoCall') { $Message = $Message.Replace('call=1','call=0') }
     if ($Fault -eq 'apronShort') { $Message = $Message.Replace('frames=1153','frames=1152') }
     if ($Fault -eq 'apronWrongPage') { $Message += '0' }
+    if ($Fault -ne 'lotMissing') { $Message += ' POSADKA_CHAPTER_LOT_OK frames=1176 mute=1 vika=1 page=1' }
+    if ($Fault -eq 'lotLate') { $Message = $Message.Replace('1176 mute=1','1176 mute=0') }
+    if ($Fault -eq 'lotNoVika') { $Message = $Message.Replace('vika=1','vika=0') }
+    if ($Fault -eq 'lotShort') { $Message = $Message.Replace('frames=1176','frames=1175') }
+    if ($Fault -eq 'lotWrongPage') { $Message += '0' }
     if ($Fault -eq 'chapterConflict') { $Message += ' POSADKA_SMOKE_FAILED' }
     [IO.File]::WriteAllText($Log, $Message)
     return 0
@@ -379,7 +384,8 @@ try {
         'advanceMissing','advanceNoSlip','advanceShort','advanceWrongPage',
         'courtesyMissing','courtesyNoHand','courtesyShort','courtesyWrongPage',
         'suiteMissing','suiteOneKnock','suiteShort','suiteWrongPage',
-        'apronMissing','apronLate','apronNoCall','apronShort','apronWrongPage') {
+        'apronMissing','apronLate','apronNoCall','apronShort','apronWrongPage',
+        'lotMissing','lotLate','lotNoVika','lotShort','lotWrongPage') {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true
