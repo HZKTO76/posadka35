@@ -386,13 +386,13 @@ PosadkaLocomotion::Root UPosadkaHero::FootOrigin() const
 PosadkaLocomotion::Floor UPosadkaHero::GroundAt(float ForwardCm,float RightCm) const
 {
     const auto* World=GetWorld();
-    if (!World) return {};
+    if (!World) return {0.f,{0,1,0},false};
     const auto& Frame=GetComponentTransform();
     const FVector P=Frame.TransformPosition(FVector(ForwardCm,RightCm,0));
     FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaFoot),false,GetOwner());
     FHitResult Hit;
     if (!World->LineTraceSingleByChannel(Hit,P+FVector(0,0,22),P-FVector(0,0,24),ECC_Pawn,Query) ||
-        Hit.bStartPenetrating || Hit.ImpactNormal.Z<.75) return {};
+        Hit.bStartPenetrating || Hit.ImpactNormal.Z<.75) return {0.f,{0,1,0},false};
     const FVector N=Frame.InverseTransformVectorNoScale(Hit.ImpactNormal);
     return {float(Hit.ImpactPoint.Z-P.Z+Pose->FloorGapCm)*.01f,{-float(N.Y),float(N.Z),float(N.X)}};
 }

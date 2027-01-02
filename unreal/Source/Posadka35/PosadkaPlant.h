@@ -16,6 +16,7 @@ struct Floor
 {
     float Height=0; // отклонение от плоскости под капсулой, м
     Vec Normal{0,1,0};
+    bool Hit=true; // нулевой перепад допустим и на реальной дороге
 };
 
 inline Vec Ankle(int Side){return {Side ? -.095f:.095f,.08f,0};}
@@ -320,7 +321,7 @@ public:
             HeelLift[I]=SwingFoot(S,I,A);
             P.Gap=1.f;
             const Floor F=Sample(A);
-            const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
+            const bool Safe=F.Hit && std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
             const float Response=1.f-std::exp(-26.f*Dt);
             P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
             P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();

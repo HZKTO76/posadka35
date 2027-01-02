@@ -13,6 +13,7 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     W.Raised=true;
     const auto Upper=Actor.GroundAt(17,-10),Lower=Actor.GroundAt(17,10);
     assert(W.Calls==2 && W.Last[0].X==354 && W.Last[0].Y==-192 && W.Last[1].X==334);
+    assert(Upper.Hit && Lower.Hit);
     assert(std::abs(Upper.Height-.08f)<1.e-6f && Lower.Height==0 && Lower.Normal.Y==1);
     assert(std::abs(Upper.Normal.X+1./std::sqrt(65.))<1.e-6 &&
            std::abs(Upper.Normal.Y-8./std::sqrt(65.))<1.e-6 && std::abs(Upper.Normal.Z)<1.e-6);
@@ -20,7 +21,7 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     {
         *Flag=true;
         const auto Rejected=Actor.GroundAt(17,-10);
-        assert(Rejected.Height==0 && Rejected.Normal.Y==1);
+        assert(!Rejected.Hit && Rejected.Height==0 && Rejected.Normal.Y==1);
         *Flag=false;
     }
     W.Calls=0;
