@@ -7,7 +7,10 @@ PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py compare pre.mp4 post.
 Для монтажа C++ добавьте --cuts при запуске track.
 python -B Tests/HaltExitView.py film story.mp4 steps.pcm plan1.csv Scene.mp4
 Для прохода за порог добавьте --door при каждом вызове.
-Каталог OLD берётся из 82a27b4. Полный запуск в HaltRescue.sh с VIEWS=1.
+Для передачи билета добавьте --paper при каждом вызове. В этом режиме
+берутся первые 4 с After, звук из HaltSound --ticket, субтитры из plan1.csv.
+Каталог OLD берётся из f080f6b для билета или 82a27b4 для выхода.
+Полный запуск в HaltRescue.sh с VIEWS=1.
 """
 import argparse
 import csv
@@ -86,6 +89,8 @@ def camera(scene, eye, target, angle):
 
 # В режиме --door берём каждый восьмой такт C++ из середины прохода.
 def span(args):
+    if args.paper:
+        return range(0, 480, 8), '15/1'
     return (range(888, 1608, 8), '15/1') if args.door else (range(452, 1860, 16), '15/2')
 
 
@@ -95,7 +100,9 @@ def track(args):
         ticks = [args.tick]
     command = [args.exe.resolve(), args.data, args.utug, str(ticks[0]), str(ticks[-1])]
     scene, props, lamps, actors = setup(args, command)
-    if args.door:
+    if args.paper:
+        command.append('--paper')
+    elif args.door:
         command.append('--door')
     encoder = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', rate,
                '-vcodec', 'png', '-i', 'pipe:0', '-an', '-threads', '2']
@@ -114,6 +121,10 @@ def track(args):
                 raise ValueError('Несовпадение тактов')
             if args.cuts:
                 camera(scene, lens[:3], lens[3:6], lens[6])
+            elif args.paper:
+                # Один неподвижный ракурс для двух версий. Обе кисти
+                # и место падения попадают в один неподвижный кадр.
+                camera(scene, (100, 20, 163), (22, 9, 92), 58)
             elif args.door:
                 if tick < 1022:
                     camera(scene, (229, -45, 121), (282, 22, 101), 45)
@@ -144,18 +155,20 @@ def encode(args):
     audio = ['-an']
     label = 'Blender 4.3 Cycles вне UE'
     if args.pcm:
-        # Стерео s16le от начала Source до окончания Listen (15,5 с).
-        # 400 пар сэмплов на такт. Финальный кадр ребром приходится на конец паузы.
+        # 400 стереопар на такт. Отсчёт от начала After у билета,
+        # от начала Source у прохода за порог.
         samples = 48000//120
         start, end = ticks.start*samples, ticks.stop*samples
-        if args.pcm.stat().st_size != 1860*samples*4:
-            raise ValueError('Нужна полная дорожка C++ от 0 до 15,5 с, стерео s16le 48 кГц')
+        duration = 480 if args.paper else 1860
+        if args.pcm.stat().st_size != duration*samples*4:
+            mode = '--ticket' if args.paper else '--steps'
+            raise ValueError(f'Нужен вывод HaltSound {mode}, стерео s16le 48 кГц')
         length = len(ticks)*ticks.step*samples
         inputs.extend(['-f', 's16le', '-ar', '48000', '-ac', '2', '-i', args.pcm])
         audio = ['-map', f'{len(sources)}:a:0', '-af', f'atrim=start_sample={start}:end_sample={end},'
                  f'asetpts=PTS-STARTPTS,apad=whole_len={length}', '-c:a', 'aac', '-b:a', '64k']
         label = 'Blender 4.3 Cycles  ·  Звук C++ вне UE'
-    filters = film_filters(args.plan, ticks) if film else pair_filters(label, ticks)
+    filters = film_filters(args.plan, ticks, args.paper) if film else pair_filters(label, ticks, args.paper)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs,
                     '-filter_complex', ','.join(filters)+'[video]', '-map', '[video]', *audio,
                     '-c:v', 'libx264', '-crf', '22' if film else '19',
@@ -163,12 +176,13 @@ def encode(args):
                     '-video_track_timescale', '48000', '-movflags', '+faststart', args.out], check=True)
 
 
-def pair_filters(label, ticks):
+def pair_filters(label, ticks, paper):
+    action = 'Передача билета' if paper else 'Царёв идёт за врачом'
     filters = ['[0:v][1:v]hstack=inputs=2', 'pad=iw:ih+78:0:38:0x101c28',
                'drawbox=x=iw/2-1:y=0:w=2:h=ih-40:c=0x101c28:t=fill']
     for x, y, color, title in (
             (16, 9, '0xffc589', 'До'), ('w/2+16', 9, '0x78e1c5', 'После'),
-            (16, 'h-29', 'white', '№79    /    Царёв идёт за врачом'),
+            (16, 'h-29', 'white', f'№79    /    {action}'),
             ('w-tw-16', 'h-29', '0xbad1df', label)):
         filters.append(f"drawtext=font=DejaVu Sans:fontsize=17:fontcolor={color}:x={x}:y={y}:text='{title}'")
     for i, tick in enumerate(ticks):
@@ -178,11 +192,15 @@ def pair_filters(label, ticks):
     return filters
 
 
-def film_filters(plan, ticks):
+def film_filters(plan, ticks, paper):
     with plan.open(encoding="utf-8-sig", newline="") as src:
         rows = list(csv.DictReader(src))
-    # Точка отсчёта Source в первом прохождении HaltReview.
-    start = next(i for i, r in enumerate(rows) if r['phase'] == '4')
+    phase = '6' if paper else '4'
+    start = next(i for i, r in enumerate(rows) if r['phase'] == phase)
+    if paper and (start != 1680+1860 or any(rows[start+t]['phase'] != phase or
+                                            rows[start+t]['pick'] != '1' or
+                                            rows[start+t]['caught'] != '1' for t in ticks)):
+        raise ValueError('Нужен первый вариант HaltExport с передачей билета на 29,5 с')
     filters = ['[0:v]pad=iw:ih+68:0:28:0x101c28',
                "drawtext=font=DejaVu Sans:fontsize=13:fontcolor=0xbad1df:x=(w-tw)/2:y=5:"
                "text='№79    /    Монтаж C++    /    Blender вне UE    /    Шумы без речи'"]
@@ -207,19 +225,21 @@ if __name__ == '__main__':
     for field in ('exe', 'data', 'utug', 'out'):
         render.add_argument(field, type=Path)
     render.add_argument('--samples', type=int, default=4)
-    render.add_argument('--tick', type=int, help='Отдельный JPEG, такт от начала Source при 120 Гц')
+    render.add_argument('--tick', type=int, help='Отдельный JPEG, такт от начала Source или After (--paper) при 120 Гц')
     render.add_argument('--cuts', action='store_true', help='Камеры и углы обзора из C++')
     render.set_defaults(run=track)
     pair = modes.add_parser('compare')
     for field in ('before', 'after', 'out'):
         pair.add_argument(field, type=Path)
-    pair.add_argument('--pcm', type=Path, help='Только шумы C++ от начала ответа, стерео s16le 48 кГц')
+    pair.add_argument('--pcm', type=Path, help='Шумы C++ от начала выбранной фазы, стерео s16le 48 кГц')
     pair.set_defaults(run=encode)
     film = modes.add_parser('film')
     for field in ('story', 'pcm', 'plan', 'out'):
         film.add_argument(field, type=Path)
     film.set_defaults(run=encode)
     for mode in (render, pair, film):
-        mode.add_argument('--door', action='store_true', help='6 секунд у порога, 15 кадров/с')
+        scope = mode.add_mutually_exclusive_group()
+        scope.add_argument('--door', action='store_true', help='6 секунд у порога, 15 кадров/с')
+        scope.add_argument('--paper', action='store_true', help='4 секунды передачи билета, 15 кадров/с')
     options = parser.parse_args()
     options.run(options)

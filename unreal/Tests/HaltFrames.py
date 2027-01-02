@@ -7,6 +7,9 @@ from PIL import Image, ImageDraw, ImageStat
 from DuetClip import HZ, ACTOR, TITLE, INK, PAPER, MINT, DIM
 
 
+ALL_SHOTS = set(range(715, 731)) | {1791, 1792, 1793, 1794}
+
+
 def read(root, plan):
     with (root / f"plan{plan}.csv").open(encoding="utf-8-sig", newline="") as src:
         rows = list(csv.DictReader(src))
@@ -19,6 +22,7 @@ def read(root, plan):
         ticket = 33.12 if plan == 2 else 30.81
         assert int(rows[round(ticket * HZ)]["cut"]) == 727
     cuts = set()
+    transfer = []
     for tick, row in enumerate(rows):
         assert None not in row and int(row["tick"]) == tick
         assert int(row["called"]) == called and int(row["done"]) == (tick >= 1512)
@@ -28,13 +32,22 @@ def read(root, plan):
         assert int(row["pick"]) == ((plan+1)//2 if called or tick >= 1680 else 0)
         cut = int(row["cut"])
         cuts.add(cut)
-        if cut in (1791, 1792, 1793):
+        passing = int(row["phase"]) == 6 and 1.0 <= float(row["elapsed"]) < 3.0
+        assert (cut == 1794) == passing, (plan, tick, cut)
+        if passing:
+            transfer.append(tick)
+            actor = "УТЮГ" if called else "ЦАРЁВ"
+        elif cut in (1791, 1792, 1793):
             assert plan < 3 and int(row["phase"]) in (4, 5)
             actor = "УТЮГ" if int(row["phase"]) == 4 else ""
         else:
             actor = cast[cut-715]
         assert actor == row["speaker"] and bool(row["speaker"]) == bool(row["line"])
         assert (row["line"] != "Два раза, Царь. Прямо в ладонь.") or called
+    # Начало After зависит от выхода за врачом и решения до приезда.
+    first = (305 if plan <= 2 else 276 if plan <= 4 else 262) * HZ // 10
+    assert transfer == list(range(first, first + 2 * HZ))
+    assert int(rows[first - 1]["cut"]) == 726 and int(rows[first + 2 * HZ]["cut"]) == 727
     assert cuts & {1791, 1792, 1793} == ({1791, 1792, 1793} if plan < 3 else set())
     assert (719 in cuts) != called and (722 in cuts) == (plan < 3)
     return cuts
@@ -60,7 +73,7 @@ def board(out, title, inputs):
 
 
 def run(root, out, first=None, grip=None, face=None):
-    assert set.union(*(read(root, plan) for plan in range(1, 7))) == set(range(715, 731)) | {1791, 1792, 1793}
+    assert set.union(*(read(root, plan) for plan in range(1, 7))) == ALL_SHOTS
     board(out / "Halt.jpg", "Ничего не сказал", [
         (root, 1.60, "Будка у переезда    /    Врач уже в пути"),
         (root, 11.88, "Царёв и Утюг поднимают Антона на выдохе"),

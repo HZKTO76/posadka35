@@ -1,4 +1,4 @@
-// №79. Выход за врачом. Изображение из игровых сеток, один такт у камеры и актёров.
+// №79. Выход за врачом и передача билета. Изображение из игровых сеток, один такт у камеры и актёров.
 #include "PosadkaHaltStage.h"
 #include "PosadkaHaltBody.h"
 #include "PosadkaUtug.h"
@@ -52,10 +52,22 @@ int main(int argc,char** argv)
         Piece(V,std::stoi(argv[6]));
         return !std::cout;
     }
-    const bool Detail=std::string_view(argv[5])=="--door";
+    const bool Paper=std::string_view(argv[5])=="--paper";
+    const bool Detail=Paper || std::string_view(argv[5])=="--door";
     if ((Detail && argc<7) || std::string_view(argv[Detail ? 6:5])!="--mesh") return 2;
     const int Start=std::stoi(argv[3]),End=std::stoi(argv[4]);
-    if (Start<0 || End<Start || End>1860) return 2;
+    if (Start<0 || End<Start || (Paper ? End>=480:End>1860)) return 2;
+    if (Paper)
+    {
+        // От начала Source до первого такта After в плане 1 прошло 15,5 с.
+        // Проводим обе фазы, чтобы сохранить накопленные часы и позы.
+        for (int I=0;I<1860;++I)
+        {
+            if (V.Now==X::Phase::After) return 1;
+            V.Advance(1./120.,0,false);
+        }
+        if (V.Now!=X::Phase::After || V.T!=0.) return 1;
+    }
     PosadkaGait::Library Gait;
     PosadkaRig::Model Rig[2];
     namespace fs=std::filesystem;
