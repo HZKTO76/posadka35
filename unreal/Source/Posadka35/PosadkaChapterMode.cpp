@@ -7,6 +7,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include <filesystem>
+#include <string_view>
 #include <fcntl.h>
 #ifdef _WIN32
 #include <io.h>
@@ -131,6 +132,20 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (bStudioTrial)
+    {
+        // После совместного выступления. ThroughStudio сверяет этот снимок
+        // с непрерывным прохождением от кофейни без подстановки решений.
+        constexpr std::string_view AfterConcert="R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33L.";
+        if (!Chapters.Book.Decode(AfterConcert) || Chapters.Book.Page!=49 || !Chapters.Book.BothNamed)
+            ChapterWarning=TEXT("Не удалось открыть пробную поездку. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Utyug;
+            ChapterWarning=TEXT("Пробная поездка    ·    без записи");
+        }
+        return;
+    }
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
         !DeskOrder.Load(ChapterDisk,Chapters.Book,PardonOrder,LandingOrder,RotorOrder,RoccoOrder,RoofOrder,GraceOrder,PriceOrder,WharfOrder,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
@@ -175,7 +190,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe) return;
+    if (bChapterProbe || bStudioTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)

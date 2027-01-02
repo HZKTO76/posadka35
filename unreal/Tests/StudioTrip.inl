@@ -5,6 +5,14 @@ void ThroughStudio(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
 {
     const auto& B=M.Chapters.Book;
     const bool Tow=Path==0,Solo=Path==1;
+    if (Tow)
+    {
+        APosadkaMode Trial;
+        Trial.bStudioTrial=true;
+        Trial.BeginChapters();
+        assert(Trial.Chapters.Book.Encode()==B.Encode() && Trial.Story.Lead==Hero::Utyug);
+        assert(Trial.ChapterRole() && Trial.Car->Pilot->HasRole(true) && Trial.ChapterDisk.empty());
+    }
     M.WithOutput=true;
     // Попадание точно в остановленный кадр 80-мс резерва на стыке.
     const auto DuringTail=[&](K Key)

@@ -650,7 +650,7 @@ struct APosadkaMode
     int CafeHandoff=0;
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
-    bool bChapterProbe=false;
+    bool bChapterProbe=false,bStudioTrial=false;
     int Lives=0,Tracks=0;
     // The set is virtual. The shot timing, player roles and book are live.
     bool bChapters=true,bFreeDuo=true,bStory=false,bStoryRehearsal=true,bLeadPending=false;
@@ -856,7 +856,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if (PosadkaBeat::Injury(Chapters.Book.Page) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();

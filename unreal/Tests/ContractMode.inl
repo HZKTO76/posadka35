@@ -9,6 +9,34 @@ void ContractRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"contract-runs.csv");
     Csv<<"hz,route47,named48,answer,method,stamp,first_frame,resumes,bytes\n";
+    // Пробный запуск не должен зависеть от состояния пользовательского слота.
+    for (int Slot:{0,1,2}) for (int Hz:{30,60,120})
+    {
+        const auto Original=Slot==2 ? std::string("broken-data"):Slot==1 ? ContractReview::Book(2).Encode():std::string{};
+        if (Slot) Store(Original);
+        APosadkaMode M;
+        M.bStudioTrial=true;
+        M.BeginChapters();
+        assert(M.Chapters.Book.Page==49 && M.Chapters.Book.BothNamed && M.ChapterRole());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterDisk.empty() && !M.ChapterWarning.IsEmpty());
+        M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
+        M.Key(K::E,Hz);
+        assert(M.Motel.Contract.Now==P::Entry);
+        for (int I=0;I<6*Hz;++I) M.Key(K::None,Hz);
+        M.Key(K::One,Hz);
+        for (int I=0;I<4*Hz;++I) M.Key(K::None,Hz);
+        assert(M.ContractOrder.Seen==1 && M.ChapterDisk.empty());
+        M.Key(K::BackSpace,Hz);M.Key(K::E,Hz);
+        assert(M.Motel.Contract.Now==P::Desk && M.Motel.Contract.Seen==1);
+        // Даже если UI очистит уведомление о режиме, запись остаётся заблокирована.
+        M.ChapterWarning={};M.SaveChapters();
+        assert(M.ChapterDisk.empty() && M.ChapterWarning.IsEmpty());
+        if (Slot) assert(Read()==Original);
+        else assert(!fs::exists(ChapterFile().c_str()));
+        APosadkaMode Again;
+        Again.bStudioTrial=true;Again.BeginChapters();
+        assert(Again.Chapters.Book.Page==49 && !Again.ContractOrder.Active());
+    }
     int Cases=0,Bad=0,Resumes=0;
     for (int Route:{1,2,3}) for (bool Public:{false,true})
     {
