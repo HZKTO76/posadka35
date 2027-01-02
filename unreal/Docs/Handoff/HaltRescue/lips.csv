@@ -1,0 +1,10 @@
+actor,scene,speech_frames,expressive_frames,min_face_projection,min_teeth_projection,max_seam_mm,contact_free
+utug,prologue,53,50,0.6367,0.8939,7.787,361
+utug,encore,145,116,0.6581,0.9064,6.888,481
+utug,encore_solo,585,469,0.6581,0.9064,6.888,1921
+utug,downturn,108,108,0.5050,0.9521,3.619,145
+utug,vowels,45,40,0.5922,0.9019,7.215,54
+tsarev,prologue,280,63,0.4293,0.9020,8.513,361
+tsarev,encore,256,96,0.5605,0.9098,7.892,481
+tsarev,encore_solo,1058,423,0.5602,0.9097,7.898,1921
+tsarev,vowels,45,40,0.2824,0.9053,8.250,54
