@@ -78,6 +78,22 @@ inline float Hush(const Take& V)
 {
     return V.Now==Phase::Entry ? PosadkaFace::Beat(float(V.T),2.41f,3.24f,4.62f,5.42f):0.f;
 }
+// Глаза уходят к двери 405, затем к собеседнику. В подтверждении оба
+// остаются в той же стойке, что и в выборе, включая возврат через Tab.
+inline float Exchange(const Take& V)
+{
+    using PosadkaFace::Ramp;
+    const float T=float(V.T);
+    switch (V.Now)
+    {
+    case Phase::Entry:return PosadkaFace::Beat(T,.36f,1.35f,4.04f,5.66f);
+    case Phase::Reveal:return Ramp(T,4.13f,5.28f);
+    case Phase::Choice:case Phase::Review:return 1.f;
+    case Phase::After:return 1.f-Ramp(T,0.f,1.24f)+Ramp(T,10.82f,12.26f);
+    default:return 0.f;
+    }
+}
+
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
     using PosadkaFace::Beat;
@@ -85,17 +101,28 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     PosadkaFace::Cue F;
     const float T=float(V.T),A=LocalTime(V),K=Lift(V);
     const float Speak=Speaking(V,Friend) ? Beat(A,0.f,.32f,2.22f,2.72f):0.f;
-    const float W=V.Now==Phase::Entry ? Beat(T,.4f,1.31f,4.04f,5.64f):
-        V.Now==Phase::Reveal ? Ramp(T,4.86f,6.25f):V.Now==Phase::Choice ? 1.f:
-        V.Now==Phase::After ? 1.f-Ramp(T,.02f,.64f)+Beat(T,10.45f,11.73f,13.01f,14.f):0.f;
-    const float Jump=V.Now==Phase::Reveal && !V.Muted ? Beat(T,0.f,.34f,.95f,2.15f):0.f;
-    const float Read=std::max(K,ShowTape(V));
+    const float W=Exchange(V);
+    const bool Reveal=V.Now==Phase::Reveal;
+    const float Jump=Reveal && !V.Muted ? Beat(T,0.f,.34f,.95f,2.15f):0.f;
+    const float Read=Friend ? ShowTape(V):K;
     const float Breath=float(std::sin(1.76*V.Clock));
-    F.Glance=(Friend ? -1.f:1.f)*(.39f+.64f*W+.10f*Jump-.40f*Read+.034f*Breath);
-    F.Pitch=-.042f-(Friend ? .42f:.54f)*Read+.027f*Breath-.08f*Speak;
-    F.Squint=.14f+.12f*Speak+.05f*Breath-.12f*Jump;
-    F.Tension=(Friend ? .79f:.52f)+.18f*Speak;
-    F.Brow=-.31f-.21f*Speak+.54f*Jump+.10f*Breath;
+    const float Start=Friend ? 3.84f:3.52f;
+    const float Shock=Reveal ? Beat(T,Start,Start+.33f,Start+.57f,Start+1.34f):0.f;
+    const float Clamp=Reveal ? Ramp(T,Start+.2f,Start+1.1f):
+        V.Waiting() ? 1.f:V.Now==Phase::After ? 1.f-Beat(T,0.f,1.8f,8.3f,9.6f):0.f;
+    const float Swallow=Reveal ? Beat(T,Start+.33f,Start+.46f,Start+.52f,Start+.74f):0.f;
+    const float Drop=V.Now==Phase::After ? Beat(T,8.41f,8.77f,9.46f,10.83f):0.f;
+    // Царёв слышит «сдала» первым. Пауза, глоток, взгляд через плечо.
+    // Утюг успевает посмотреть вслед за ним до своей следующей реплики.
+    F.Glance=(Friend ? -1.f:1.f)*((Friend ? .59f:.51f)*(1.f-Read)+
+        (Friend ? .79f:.58f)*W+.075f*Jump+.11f*Shock+.029f*Breath+.32f*ShowTape(V));
+    F.Pitch=.034f-(Friend ? .58f:.78f)*Read+.027f*Breath-.047f*Speak-.064f*Swallow-.105f*Drop;
+    F.Squint=std::clamp(.14f+.075f*Speak+.032f*Breath-.09f*Jump-.1f*Shock+
+                        .84f*Swallow+.105f*Clamp+.12f*Drop,0.f,1.f);
+    F.Tension=std::clamp((Friend ? .66f:.52f)+.17f*Speak+.29f*Clamp-.13f*Shock+.13f*Drop,0.f,1.f);
+    F.Brow=std::clamp((Friend ? -.54f:-.28f)-.16f*Speak+.52f*Jump+.08f*Breath+
+                      1.14f*Shock-.25f*Clamp+.22f*Drop,-1.f,1.f);
+    F.Downturn=(Friend ? .34f:.43f)*Clamp+.18f*Drop;
     if (Speaking(V,Friend))
     {
         PosadkaFace::Say(F,V.Say().Text,A-.04f,2.67f);
@@ -105,21 +132,75 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     }
     if (Friend)
     {
-        // На «капитану» взгляд отскакивает от двери, затем брови
-        // сходятся, а на обрыве связи Утюг пытается ещё раз вдохнуть.
-        const bool Alarm=V.Now==Phase::Reveal || V.Now==Phase::After;
-        const float Start=V.Now==Phase::Reveal ? 5.35f:V.Pick==1 ? 10.88f:2.55f;
-        const float Shock=Alarm ? Beat(T,Start,Start+.38f,Start+.99f,Start+2.69f):0.f;
-        const float Frost=Alarm ? Beat(T,Start+.37f,Start+1.07f,Start+2.25f,Start+2.93f):0.f;
-        F.Tension=Alarm ? 1.f:.87f;
-        F.Brow=std::clamp(-.76f+1.34f*Shock-.17f*Frost,-1.f,1.f);
-        F.Squint=.17f-.12f*Shock+.031f*Breath;
+        const float Ask=Reveal ? Beat(T,5.94f,6.23f,6.77f,7.6f):0.f;
+        F.Brow+=.39f*Ask;
+        F.Squint=std::max(F.Squint,Reveal ? .92f*Beat(T,5.61f,5.69f,5.75f,5.93f):0.f);
         F.Round*=.36f;
-        F.Pitch+=.072f+.073f*Frost;
-        F.Glance+=.62f*Frost;
-        if (Speaking(V,true)) F.Jaw=std::max(F.Jaw,.31f*Frost);
     }
     return F;
+}
+
+// Направляем каждый зрачок из собственного центра. Ближний экран требует
+// конвергенции. Для поиска источника голоса сохраняем движение век и головы.
+inline void FocusEyes(const Take& V,bool Friend,const PosadkaRig::Model& Rig,float* Bones)
+{
+    using namespace PosadkaReunion::Gesture;
+    const auto A=Where(V,Friend),Other=Where(V,!Friend);
+    const auto Screen=Place(V,Friend ? Recorder:Phone);
+    const float W=Exchange(V),Read=Friend ? ShowTape(V):V.Now==Phase::After ?
+        Lift(V):std::min(1.f,Lift(V)/.58f);
+    Site Target{98.,0.,164.};
+    const auto Move=[&](Site To,float Weight)
+    {
+        Target.X+=(To.X-Target.X)*Weight;Target.Y+=(To.Y-Target.Y)*Weight;Target.Z+=(To.Z-Target.Z)*Weight;
+    };
+    // Между глазами напарника и его губами, пока он говорит. В паузах
+    // оставляем микродвижения, не заставляя зрачки повторять ход головы.
+    const double Say=Speaking(V,!Friend) ? PosadkaFace::Beat(LocalTime(V),.2f,.49f,1.48f,1.99f):0.;
+    Move({Other.X+9.+1.9*std::sin(2.42*V.Clock),Other.Y,164.-4.*Say+.53*std::sin(1.61*V.Clock)},W);
+    Move(Screen,Read);
+    const Vec Local{float(A.Y-Target.Y)*.01f,float(Target.Z)*.01f,float(Target.X-A.X)*.01f};
+    const auto H=Get(Bones,4);
+    const auto Basis=Axes::Read(H);
+    for (int I=0;I<2;++I)
+    {
+        const Vec C=Rig.Centers[I],D=Local+H.Point(C)*(-1.f);
+        const float X=D.Dot(Basis.X),Y=D.Dot(Basis.Y),Z=D.Dot(Basis.Z);
+        const float Yaw=std::clamp(std::atan2(X,Z),-.48f,.48f);
+        const float PitchAngle=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.46f,.32f);
+        const float Cy=std::cos(Yaw),Sy=std::sin(Yaw),Cp=std::cos(PitchAngle),Sp=std::sin(PitchAngle);
+        Axes{{Cy,0,-Sy},{-Sy*Sp,Cp,-Cy*Sp},{Sy*Cp,Sp,Cy*Cp}}.Put(Bones,25+I,C,C);
+    }
+}
+
+// Пока камера у двери, Утюг берёт диктофон. После показа возвращаем
+// суставы по короткой дуге, сохраняя длину плеча и предплечья.
+inline void TakeRecorder(const Take& V,float* Bones)
+{
+    using namespace PosadkaReunion::Gesture;
+    if (!V.Muted || V.Pick!=2 || V.Now!=Phase::After) return;
+    const float W=PosadkaFace::Beat(float(V.T),.24f,1.62f,6.71f,7.91f);
+    if (W<=0.f) return;
+    const int Links[]={5,6,7,8,21,23};
+    Axes Saved[6];
+    for (int I=0;I<6;++I) Saved[I]=Axes::Read(Get(Bones,Links[I]));
+    auto Contact=Receiver(V,true);
+    Contact.Centre=Contact.Point(-.173f,0.f,0.f);
+    PosadkaPassenger::Grip(Contact,Bones,1.f);
+    const auto Thumb=Get(Bones,23);
+    const Vec Bind{.1463f,.7826f,.0413f};
+    const auto A=Axes::Read(Thumb);
+    const float C=std::cos(.0478f),S=std::sin(.0478f);
+    Axes{A.X*C+A.Y*S,A.Y*C+A.X*(-S),A.Z}.Put(Bones,23,Bind,Thumb.Point(Bind));
+    if (W>=1.f) return;
+    const auto Put=[&](int I,int Parent,Vec Joint)
+    {
+        const int J=Links[I];
+        Axes::Read(Get(Bones,J)).BlendFrom(Saved[I],W).Put(Bones,J,Joint,Get(Bones,Parent).Point(Joint));
+    };
+    Put(0,2,{.1803f,1.383f,-.005f});Put(1,5,{.1803f,1.093f,-.005f});
+    Put(2,6,{.1803f,.838f,-.005f});Put(3,7,{.1783f,.723f,-.0027f});
+    Put(4,8,{.1673f,.6914f,-.0081f});Put(5,7,Bind);
 }
 
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
@@ -159,22 +240,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     }
     else
     {
-        if (Report(V))
-        {
-            auto Contact=Receiver(V,true);
-            Contact.Centre=Contact.Point(-.173f,0.f,0.f);
-            PosadkaPassenger::Grip(Contact,Bones,1.f);
-            const auto Thumb=Get(Bones,23);
-            const Vec Bind{.1463f,.7826f,.0413f};
-            const auto A=Axes::Read(Thumb);
-            const float C=std::cos(.0478f),S=std::sin(.0478f);
-            Axes{A.X*C+A.Y*S,A.Y*C+A.X*(-S),A.Z}.Put(Bones,23,Bind,Thumb.Point(Bind));
-        }
+        TakeRecorder(V,Bones);
         const float Wait=V.Now==Phase::Reveal ? PosadkaFace::Beat(float(V.T),4.83f,5.84f,7.24f,8.37f):0.f;
         Reach(Bones,-1.f,{.026f,1.284f,.243f},{.69f,.15f,.47f},{.13f,-.81f,.38f},Wait,-.52f);
     }
-    Layer.Clock=0.f;Layer.EyeYaw=.19f*F.Glance;Layer.EyePitch=.14f*F.Pitch;
-    Layer.Gaze(Rig,Bones,2.f);
+    FocusEyes(V,Friend,Rig,Bones);
     return Layer.Closed;
 }
 }

@@ -19,7 +19,9 @@ inline bool Calling(const Take& V)
 }
 inline bool Report(const Take& V)
 {
-    return V.Now==Phase::After && V.Pick==2 && V.Muted && V.T<6.7;
+    // Предмет входит в хват вне кадра до перебивки на Утюга (2,8 с)
+    // и уходит после склейки на Царёва (5,6 с).
+    return V.Now==Phase::After && V.Pick==2 && V.Muted && V.T+1.e-6>=1.7 && V.T+1.e-6<6.7;
 }
 inline float ShowTape(const Take& V)
 {
