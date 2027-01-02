@@ -1,0 +1,13 @@
+actor,side,tick_hz,inner_cm,outer_cm
+tsarev,left,30,82.14,-16.30
+tsarev,right,30,82.22,-16.21
+tsarev,left,60,82.14,-16.30
+tsarev,right,60,82.22,-16.21
+tsarev,left,120,82.14,-16.30
+tsarev,right,120,82.22,-16.21
+utug,left,30,82.43,-16.50
+utug,right,30,82.43,-16.51
+utug,left,60,82.43,-16.50
+utug,right,60,82.43,-16.51
+utug,left,120,82.43,-16.50
+utug,right,120,82.43,-16.51

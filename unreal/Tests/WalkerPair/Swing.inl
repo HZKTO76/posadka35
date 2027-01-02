@@ -222,7 +222,7 @@ static void CheckRescueCancel()
 static void CheckSill()
 {
     int Scenarios=0;
-    for (int Hz:{30,60,120}) for (int Case=0;Case<12;++Case)
+    for (int Hz:{30,60,120}) for (int Case=0;Case<16;++Case)
     {
         Pair P(PosadkaLineup::Torp,true);
         auto& Mode=P.Mode;
@@ -240,15 +240,29 @@ static void CheckSill()
         if (Case==9) Mode.World.Probe.ImpactPoint.Z=8.;
         if (Case==10) Mode.World.Probe.ImpactNormal.Z=.80;
         if (Case==11) Mode.World.RightWall=155.;
-        const bool Long=Case<2 || Case==7;
+        const bool Long=Case<2 || Case==7 || Case>=12;
+        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15;
         P.PC.Keys=0;
         const float Dt=1.f/Hz;
-        const int End=Long ? 31*Hz/10:Hz;
-        for (int I=0;I<=4*Hz;++I)
+        const int End=Case==14 ? 35*Hz/10+1:Long ? 31*Hz/10:Hz;
+        for (int I=0;I<=5*Hz;++I)
         {
             const auto Prev=Mode.Boarding;
             Mode.Boarding={};
-            if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || (Case==7 && I==2*Hz));
+            // Lose clearance after one leg is through. Neither actor may
+            // complete the transfer alone or recover without another press.
+            if (I==23*Hz/10)
+            {
+                if (Case==12) Mode.World.RightWall=155.;
+                if (Case==13) Mode.World.Floor=false;
+                if (Case==15) P.PC.Keys=EKeys::W;
+            }
+            const bool Reverse=(Case==7 || Case==14) && I==2*Hz;
+            const bool Resume=Case==14 && I==22*Hz/10;
+            if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || Reverse || Resume);
+            if (Resume) assert(Prev.Reversing && Mode.Boarding.Through && !Mode.Boarding.Reversing);
+            if (Cancel && Case!=7 && I>=23*Hz/10)
+                assert(!Mode.Boarding.Through && Mode.Walker==&P.First && Mode.Companion==&P.Second);
             Mode.UpdateDoorPanels(Dt);
             if (!I) assert(Mode.Boarding.Through==Long);
             if (Long && I==2*Hz)
@@ -258,12 +272,12 @@ static void CheckSill()
                 else assert(std::abs(Panels[1].Pose.Turn.Yaw+65.)<.001);
             }
             if (I<End) assert(Mode.Walker);
-            if (I==End && Case!=7) assert(!Mode.Walker && P.PC.Pawn==&P.Car);
-            if (I==End && Long && Case!=7) assert(Panels[0].Pose.Turn.Yaw>64.);
+            if (I==End && !Cancel) assert(!Mode.Walker && P.PC.Pawn==&P.Car);
+            if (I==End && Long && !Cancel) assert(Panels[0].Pose.Turn.Yaw>64.);
             if (Case==7 && I==3*Hz) assert(Mode.Boarding.Reversing);
             if (!Long) assert(Panels[0].Pose.Turn.Yaw<=15.);
         }
-        assert((Mode.Walker!=nullptr)==(Case==7));
+        assert((Mode.Walker!=nullptr)==Cancel);
         if (Long) assert(!Panels[0].Pose.Turn.Yaw && !Panels[1].Pose.Turn.Yaw);
         ++Scenarios;
     }
