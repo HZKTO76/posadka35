@@ -1847,10 +1847,10 @@ void APosadkaMode::TickSession(float DeltaSeconds)
         Quality = Upscale.Status();
     }
     const bool bBrake=bStory && Story.Mode==PosadkaStory::Phase::Brake;
-    // При загрузке №81 с другой машиной оставляем доступ к выбору Читырки.
+    // При загрузке №58 или №81 с другой машиной оставляем доступ к выбору Читырки.
     const bool bLineDriving=LineOrder.Active() && Variant==PosadkaLineup::Torp;
     if (!CylinderOwn && !Walker && !bBrake && Press(EKeys::G) &&
-        (bGarage || (!EscapeOrder.Active() && !bLineDriving))) Workshop();
+        (bGarage || (!EscapeOrder.LocksGarage(Variant==PosadkaLineup::Torp) && !bLineDriving))) Workshop();
     if (bGarage && PhoneTake.Active) HidePassenger();
     if (bGarage && bBeatRider) TickBeatRider(0.f);
     if (!Error.IsEmpty()) return;
