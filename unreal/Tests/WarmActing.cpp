@@ -1,8 +1,9 @@
 // №37. Мимика и кости P35H на 30/60/120 Гц, расстояния между треугольниками в миллиметрах.
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
-#include "PosadkaWarmStage.h"
+#include "PosadkaStarletStage.h"
 #include "PosadkaWarmParcel.h"
+#include "PosadkaWarmSet.h"
 
 namespace
 {
@@ -15,7 +16,7 @@ struct SkinPart
 {
     Tree T;
     std::vector<size_t> Index;
-    explicit SkinPart(const PosadkaRig::Section& S,bool Face)
+    explicit SkinPart(const PosadkaRig::Section& S,bool Face,int Only=-1)
     {
         std::vector<int> Key(S.Rest.size(),-1);
         for (size_t I=0;I<S.Index.size();I+=3)
@@ -25,7 +26,7 @@ struct SkinPart
             {
                 const auto& V=S.Rest[S.Index[I+J]];
                 const int Bone=V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
-                Add|=Face ? V.P.Z>.04f && V.P.Y<1.70f:(Bone==11 || Bone==12 || Bone==22 || Bone==24);
+                Add|=Only>=0 ? Bone==Only:Face ? V.P.Z>.04f && V.P.Y<1.70f:(Bone==11 || Bone==12 || Bone==22 || Bone==24);
             }
             if (!Add) continue;
             std::array<int,3> Tri{};
@@ -69,36 +70,117 @@ struct Contact
         return 10.f*std::sqrt(D.D);
     }
 };
-struct ParcelTest
+struct Rigid
 {
-    Tree Keys;
-    SkinPart Right;
-    float Desk=1.e3f;
-    explicit ParcelTest(const Model& M):Right(M.Parts[PosadkaRig::Body],false)
+    Tree T;
+    std::vector<Vec> Rest;
+    explicit Rigid(const PosadkaStory::Handset::Mesh& M)
     {
-        const auto Part=W::Parcel::Bouquet();
-        for (const auto& V:Part.Vertices)
-            Keys.Points.push_back({V.Position[0],V.Position[1]-47.f,V.Position[2]+103.02f});
-        for (size_t I=0;I<Part.Indices.size();I+=3)
-            Keys.Faces.push_back({int(Part.Indices[I]),int(Part.Indices[I+1]),int(Part.Indices[I+2])});
-        Keys.Refit();
+        for (const auto& V:M.Vertices) Rest.push_back({V.Position[0],V.Position[1],V.Position[2]});
+        for (size_t I=0;I<M.Indices.size();I+=3)
+            T.Faces.push_back({int(M.Indices[I]),int(M.Indices[I+1]),int(M.Indices[I+2])});
+        T.Points=Rest;
+        T.Refit();
     }
-    float GapMM(const Model& M,const float* B)
+    void Move(PosadkaStarlet::Prop O)
     {
-        Right.Pose(M.Parts[PosadkaRig::Body],B);
-        const auto At=W::Where(true);
-        const float A=At.Yaw*std::numbers::pi_v<float>/180.f,C=std::cos(A),S=std::sin(A);
-        for (auto& V:Right.T.Points)
+        const double Y=O.Yaw*std::numbers::pi/180.,A=O.Pitch*std::numbers::pi/180.;
+        for (size_t I=0;I<Rest.size();++I)
         {
-            V={At.X+S*V.X+C*V.Z,At.Y-C*V.X+S*V.Z,At.Z+V.Y};
-            Desk=std::min(Desk,std::max({std::abs(V.X)-23.f,std::abs(V.Y)-78.f,V.Z-103.f,94.f-V.Z}));
+            const Vec V=Rest[I];
+            const double X=V.X*std::cos(A)-V.Z*std::sin(A);
+            T.Points[I]={float(O.P.X+X*std::cos(Y)-V.Y*std::sin(Y)),
+                         float(O.P.Y+X*std::sin(Y)+V.Y*std::cos(Y)),
+                         float(O.P.Z+V.X*std::sin(A)+V.Z*std::cos(A))};
         }
-        Right.T.Refit();
-        Gap D;
-        Right.T.Compare(Keys,D);
-        return 10.f*std::sqrt(D.D);
+        T.Refit();
     }
 };
+struct ParcelTest
+{
+    Rigid Flowers{W::Parcel::Bouquet()},Fob{W::Parcel::KeyFob()},Blade{W::Parcel::KeyBlade()},Phone{W::Parcel::Call()};
+    Rigid Glass{[](){PosadkaStory::Handset::Mesh M;W::Set::Detail::Tea(M);return M;}()};
+    SkinPart Right,Thumb,Fingers;
+    float Desk=1.e3f,BladeMin=1.e3f,Props=1.e3f,Digits=1.e3f;
+    explicit ParcelTest(const Model& M):Right(M.Parts[PosadkaRig::Body],false),
+        Thumb(M.Parts[PosadkaRig::Body],false,24),Fingers(M.Parts[PosadkaRig::Body],false,22)
+    {
+        PosadkaStarlet::Night N;
+        N.Number=37;N.Warm.Now=P::Call;
+        Flowers.Move(PosadkaStarlet::Position(N,W::Flowers));
+        Phone.Move(PosadkaStarlet::Position(N,W::Mobile));
+    }
+    static float MM(const Tree& A,const Tree& B)
+    {
+        Gap D;
+        // Для препятствий проверяем запас до 3 мм.
+        D.D=.3f*.3f;
+        A.Compare(B,D);
+        return 10.f*std::sqrt(D.D);
+    }
+    float GapMM(const Model& M,const float* B,const W::Take& V,float& Both)
+    {
+        PosadkaStarlet::Night N;
+        N.Number=37;N.Warm=V;
+        Fob.Move(PosadkaStarlet::Position(N,W::Fob));
+        Blade.Move(PosadkaStarlet::Position(N,W::Blade));
+        BladeMin=std::min(BladeMin,Blade.T.Nodes[0].Bounds.Lo.Z-103.f);
+        const auto At=W::Where(true);
+        const float A=At.Yaw*std::numbers::pi_v<float>/180.f,C=std::cos(A),S=std::sin(A);
+        for (auto* Part:{&Right,&Thumb,&Fingers})
+        {
+            Part->Pose(M.Parts[PosadkaRig::Body],B);
+            for (auto& Q:Part->T.Points)
+            {
+                Q={At.X+S*Q.X+C*Q.Z,At.Y-C*Q.X+S*Q.Z,At.Z+Q.Y};
+                Desk=std::min(Desk,std::max({std::abs(Q.X)-23.f,std::abs(Q.Y)-78.f,Q.Z-103.f,94.f-Q.Z}));
+            }
+            Part->T.Refit();
+        }
+        const float U=MM(Thumb.T,Fob.T),L=MM(Fingers.T,Fob.T);
+        const float D=MM(Right.T,Fob.T);
+        Both=std::max(U,L);
+        Props=std::min({Props,MM(Right.T,Blade.T),MM(Right.T,Flowers.T),MM(Right.T,Phone.T),
+                        MM(Fob.T,Flowers.T),MM(Blade.T,Flowers.T),MM(Right.T,Glass.T),
+                        MM(Fob.T,Glass.T),MM(Blade.T,Glass.T)});
+        Digits=std::min(Digits,MM(Thumb.T,Fingers.T));
+        return D;
+    }
+};
+
+// Доступ к стойке зависит от фазы дыхания. Начинаем из пяти
+// разных моментов, включая паузу в меню и границу сброса часов.
+void BetweenFrames(const PosadkaGait::Library& G,const Model& M,ParcelTest& Props)
+{
+    int Samples=0,Held=0;
+    float Worst=0.f,Nearest=3.f;
+    for (const double Clock:{21.4,24.8974,28.81,43.285,1098.125})
+    {
+        W::Take V;
+        V.Cut(P::Call);
+        for (int Ms=0;Ms<3200;)
+        {
+            V.T=Ms*.001;V.Clock=Clock+V.T;
+            float B[27*12]{};
+            W::Pose(V,true,G,M,B);
+            float Both=0.f;
+            const float D=Props.GapMM(M,B,V,Both);
+            Nearest=std::min(Nearest,D);
+            if (Ms>=1960)
+            {
+                Worst=std::max(Both,Worst);
+                ++Held;
+            }
+            ++Samples;
+            // Миллисекундный шаг на кромке и при замыкании пальцев.
+            Ms+=((Ms>=1100 && Ms<1310) || (Ms>=1770 && Ms<2050)) ? 1:17;
+        }
+    }
+    std::fprintf(stderr,"subframes %d held %d min %.4f max %.4f desk %.4f blade %.4f props %.4f digits %.4f mm\n",
+        Samples,Held,Nearest,Worst,Props.Desk*10,Props.BladeMin*10,Props.Props,Props.Digits);
+    assert(Nearest>.1f && Worst<.7f && Props.Desk>.1f && Props.BladeMin>0.f &&
+           Props.Props>.1f && Props.Digits>.1f);
+}
 float Length(Vec V){return std::sqrt(V.Size2());}
 void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& Parcel,bool Friend,int Hz)
 {
@@ -145,10 +227,11 @@ void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& 
             }
             if (Friend && Scene==P::Call)
             {
-                const float D=Parcel.GapMM(M,B);
+                float Both=0;
+                const float D=Parcel.GapMM(M,B,V,Both);
                 if (D<=0.f) ++Hits;
                 Near=std::min(Near,D);
-                if (V.T>=1.86 && V.T<=2.02) Far=std::max(Far,D);
+                if (V.T>=W::KeyMotion::Closed) Far=std::max(Far,Both);
             }
             if (!Friend && Scene==P::Ponder)
             {
@@ -162,7 +245,13 @@ void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& 
         std::fflush(stdout);
         if (Scene==P::Greeting && !Friend) assert(Lifted && Smile>.7f && Jaw>.55f);
         if (Scene==P::Squint && !Friend) assert(Teeth);
-        if (Scene==P::Call && Friend) assert(!Hits && Parcel.Desk>.1f && Far<13.f && Jaw>.4f && Smile>.5f);
+        if (Scene==P::Call && Friend)
+        {
+            std::fprintf(stderr,"Hz %d desk %.4f blade %.4f props %.4f digits %.4f mm\n",
+                         Hz,Parcel.Desk*10,Parcel.BladeMin*10,Parcel.Props,Parcel.Digits);
+            assert(!Hits && Near>.1f && Far<.7f && Jaw>.4f && Smile>.5f);
+            assert(Parcel.Desk>.1f && Parcel.BladeMin>0 && Parcel.Props>.1f && Parcel.Digits>.1f);
+        }
         if (Scene==P::Edit) assert(!Jaw && !Smile);
         if (Scene==P::Unbox) assert(Jaw>.45f && Smile>.4f);
         if (Scene==P::Ponder && !Friend) assert(!Hits && Near>.1f && Far<2.5f);
@@ -187,4 +276,5 @@ int main(int argc,char** argv)
     {
         Run(G,T,C,Q,false,Hz);Run(G,U,C,Q,true,Hz);
     }
+    BetweenFrames(G,U,Q);
 }

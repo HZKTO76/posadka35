@@ -129,7 +129,7 @@ static void ReelCases(int Hz)
     const auto* U=M.StarletFriend;
     const auto* Guest=M.WarmGuest;
     unsigned long long Seen=0;
-    int Moving=0,Frames=0,Notices=0;
+    int Moving=0,Frames=0,Notices=0,Lifted=0,Rotated=0;
     bool Full=false;
     while (V.Now!=P::Wait)
     {
@@ -143,6 +143,20 @@ static void ReelCases(int Hz)
         const auto& Props=M.StarletParts;
         assert(Props[X::Interior]->Visible==(V.Now==P::Watch));
         assert(!Props[X::Bill]->Visible && !Props[X::Bronze]->Visible);
+        for (const int Piece:{X::Fob,X::Blade})
+            assert(Props[Piece]->Visible==(V.Now<=P::Call));
+        if (V.Now==P::Call)
+        {
+            const auto F=Props[X::Fob]->Location;
+            const auto Key=Props[X::Blade]->Location;
+            const auto Joint=X::KeyMotion::Rotate(X::KeyMotion::Pivot,float(Props[X::Fob]->Rotation.Yaw-90.));
+            assert(Props[X::Fob]->Rotation.Yaw==Props[X::Blade]->Rotation.Yaw);
+            assert(Near(Key,F+FVector{Joint.X,Joint.Y,Joint.Z}));
+            if (V.T<=X::KeyMotion::Off) assert(Near(F,FVector{18.,-56.,X::KeyMotion::OnTable.Z}));
+            if (V.T>=2.5) assert(F.Z>112. && Props[X::Blade]->Rotation.Pitch>60.);
+            Lifted+=F.Z>103.03;
+            Rotated+=Props[X::Blade]->Rotation.Pitch>1.;
+        }
         if (V.Now==P::Unbox)
         {
             const double D=X::Slide(V);
@@ -157,12 +171,36 @@ static void ReelCases(int Hz)
             assert(!V.KasperSpeaks() && V.Speaker()==X::Voice::None);
         }
     }
+    assert(Lifted>Hz && Rotated>Hz && Rotated<Lifted);
     assert(V.Pick==3 && Seen==((1ull<<14)-1)*8192 && Full && Moving>Hz && Notices>2*Hz);
     assert(M.StarletParts[X::Kiosk]->Visible && !M.StarletParts[X::Interior]->Visible);
     Verify(M);
+    // Прокрутить до поднятого ключа, повторить с того же актёра,
+    // затем ещё раз выйти на тот же кадр. Никакой накопленной фазы.
+    const auto PoseAt=[&](P Phase,double T)
+    {
+        V.Cut(Phase);
+        V.T=N.T=T;
+        assert(M.UpdateStarlet());
+        Verify(M);
+    };
+    const auto* Fob=M.StarletParts[X::Fob];
+    const auto* Blade=M.StarletParts[X::Blade];
+    const double At=std::floor(2.572*Hz)/Hz;
+    PoseAt(P::Call,At);
+    const auto Raised=Blade->Location;
+    const auto Pitch=Blade->Rotation.Pitch;
+    assert(Fob->Location.Z>115. && Pitch>60.);
+    N=WarmReview::Start(1);
+    assert(M.UpdateStarlet() && !Fob->Visible && !Blade->Visible);
+    PoseAt(P::Greeting,0.);
+    assert(Fob->Visible && Blade->Visible && !Blade->Rotation.Pitch);
+    assert(Near(Fob->Location,FVector{18.,-56.,X::KeyMotion::OnTable.Z}));
+    PoseAt(P::Call,At);
+    assert(Near(Blade->Location,Raised) && Blade->Rotation.Pitch==Pitch);
     M.StopStarlet();
     assert(M.User.View==M.User.Pawn && M.WarmStops==1);
-    std::fprintf(stderr,"Reel %d Hz frames=%d cuts=14 basket=%d chat=%d\n",Hz,Frames,Moving,Notices);
+    std::fprintf(stderr,"Reel %d Hz frames=%d cuts=14 basket=%d chat=%d lift=%d swing=%d\n",Hz,Frames,Moving,Notices,Lifted,Rotated);
 }
 
 static int WarmCases()

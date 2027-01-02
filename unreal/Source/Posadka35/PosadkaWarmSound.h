@@ -109,6 +109,32 @@ inline Pcm Beat(const PosadkaSound::Master* Song)
     return Out;
 }
 
+// Наезд на стол. Пока связка лежит, слышны столешница и пластик.
+// Поднявшись на кольце, ключ ударяет по брелоку и затихает в ладони.
+inline void PickUpKeys(Pcm& Out,const Impulses& Bank)
+{
+    const auto Ring=[&](int At,double Pan,double Gain,int DecayMs)
+    {
+        Place(Out,At,85,Pan,[&](int N)
+        {
+            return Gain*Bank.Steel[N]*std::exp(-double(N)/(DecayMs*Ms));
+        });
+    };
+    // Сначала касание костяшками, потом щелчок пластика под пальцем.
+    Thump(Out,1860,.25,.36);
+    Place(Out,1960,54,.28,[&](int N){return 3380.*Bank.Latch[N];});
+    // Край ключа коротко скребёт стойку, затем выбирается люфт.
+    Place(Out,2020,82,.32,[Scrape=Air{}](int N) mutable
+    {
+        return 3120.*Scrape.Band(Noise(N+2425),.12,.71)*Soft(N,3*Ms)*Soft(82*Ms-N,72*Ms);
+    });
+    Ring(2110,.36,8180.,38);
+    Ring(2146,.40,5220.,24);
+    Ring(2216,.44,2370.,15);
+    Ring(2450,.50,4090.,12);
+    Ring(2481,.52,1780.,8);
+}
+
 // Дополнительная съёмка у киоска. Крючки защёлок, стальное кольцо
 // и деревянная стойка те же, что в прологе. Время от склейки в мс.
 inline Pcm Shooting(Event Cue)
@@ -188,7 +214,7 @@ inline Pcm Shooting(Event Cue)
             });
         }
         Click(1062,-.54,4460.);
-        Keys(Out,Bank,2150,true);
+        PickUpKeys(Out,Bank);
         Rustle(2219,856,.52,3250.);
         break;
     case Event::Squint:

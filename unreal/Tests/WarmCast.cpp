@@ -73,8 +73,12 @@ int main(int argc,char** argv)
     if (argc!=3) return 2;
     const Cast Actors(argv[1],argv[2]);
     const auto Meshes=Props::Objects();
-    for (const auto& M:Meshes)
+    auto Stage=WarmReview::Start(1);
+    Stage.Warm.Cut(Phase::Call);
+    for (int Part=1;Part<Total;++Part)
     {
+        const auto& M=Meshes.at(Part-1);
+        const auto Place=PosadkaStarlet::Position(Stage,Part);
         assert(!M.Vertices.empty() && !M.Indices.empty() && !(M.Indices.size()%3));
         for (const auto I:M.Indices) assert(size_t(I)<M.Vertices.size());
         for (const auto& V:M.Vertices)
@@ -82,7 +86,11 @@ int main(int argc,char** argv)
             for (float Q:V.Position) assert(std::isfinite(Q));
             const auto* K=V.Normal;
             assert(std::abs(K[0]*K[0]+K[1]*K[1]+K[2]*K[2]-1.f)<.005f);
-            assert(V.Position[2]>-.05f);
+            // В начале звонка лезвие лежит на столе. Локальный ноль
+            // на оси кольца теперь выше его нижней плоскости.
+            if (Part==Blade || Part==Fob)
+                assert(Place.Pitch==0. && Place.P.Z+V.Position[2]>=103.);
+            else assert(V.Position[2]>-.05f);
         }
     }
     std::puts("hz,plan,poses,samples,frame_ratio,gap_cm,lens_cm,feet_cm,tsarev,utug,tsarev_smile,utug_smile");

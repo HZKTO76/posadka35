@@ -291,6 +291,15 @@ inline Prop Position(const Night& N,int I)
             return {{2.-(I==PosadkaWarm::Basket ? PosadkaWarm::Slide(N.Warm):0.),-3.,103.02}};
         if (I==PosadkaWarm::Mobile) return {{-6.,-30.,103.02}};
         if (I==PosadkaWarm::Flowers) return {{0.,-47.,103.02}};
+        if (I==PosadkaWarm::Fob || I==PosadkaWarm::Blade)
+        {
+            const float T=N.Warm.Now==PosadkaWarm::Phase::Call ? float(N.Warm.T):0.f;
+            auto P=PosadkaWarm::KeyMotion::Fob(T);
+            const bool Swings=I==PosadkaWarm::Blade;
+            const float Twist=PosadkaWarm::KeyMotion::Turn(T);
+            if (Swings) P=P+PosadkaWarm::KeyMotion::Rotate(PosadkaWarm::KeyMotion::Pivot,Twist);
+            return {{P.X,P.Y,P.Z},90.+Twist,Swings ? PosadkaWarm::KeyMotion::Pitch(T):0.f};
+        }
         if (I==PosadkaWarm::Interior)
         {
             const auto M=PosadkaWarm::DriverSeat;
