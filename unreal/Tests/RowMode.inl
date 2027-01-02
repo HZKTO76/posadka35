@@ -13,7 +13,12 @@ void CheckRow(const fs::path& Root)
         APosadkaMode M;
         auto& V=M.RowScene;
         auto& B=M.Chapters.Book;
-        const auto Key=[&](K Input){M.Key(Input,Hz);};
+        const auto Key=[&](K Input,K Chord=K::None)
+        {
+            M.User.Chord=Chord;
+            M.Key(Input,Hz);
+            M.User.Chord=K::None;
+        };
         const auto Choose=[&](int N){Key(N==1 ? K::One:N==2 ? K::Two:K::Three);};
         const auto Reload=[&]()
         {
@@ -30,7 +35,12 @@ void CheckRow(const fs::path& Root)
         Key(K::E); assert(!V.Open());
         M.Car->At.X=4500.;
         M.Stage=false;
-        Key(K::E); Key(K::One);
+        Key(K::E,K::One); assert(!V.Open());
+        Key(K::E);
+        Key(K::One,K::Two);
+        Key(K::Two,K::E);
+        assert(V.Now==Part::Menu);
+        Key(K::One);
         assert(!V.Open() && V.NoStage && B.Page==13);
         M.Stage=true;
         Key(K::E); Key(K::One); assert(V.Live());
@@ -54,7 +64,8 @@ void CheckRow(const fs::path& Root)
         assert(!V.Scene.Hit);
         for (int I=1;I<12*Hz;++I)
         {
-            Key(I==6*Hz && Hit ? K::E:I==2*Hz ? K::Tab:K::None);
+            if (I==6*Hz-1) Key(K::E,K::Three);
+            else Key(I==6*Hz && Hit ? K::E:I==2*Hz ? K::Tab:K::None);
             assert(B.Page==13);
             if (I==8*Hz) Reload();
         }
@@ -62,6 +73,8 @@ void CheckRow(const fs::path& Root)
         assert(M.RowEchoes==int(Hit && !Refusal) && V.Scene.Answers()==(Pick==1 && (Hit || Refusal)));
         Pickup+=M.RowEchoes;
         Declined+=Refusal;
+        Key(K::E,K::One);
+        assert(B.Page==13 && V.Now==Part::Review);
         Key(K::E);
         assert(B.Page==14 && !V.Open() && B.Choice[13]==(Refusal || Hit ? Pick:2));
         if (Refusal) assert(std::string_view(B.Recall()).find("удалил")!=std::string_view::npos);
@@ -73,18 +86,25 @@ void CheckRow(const fs::path& Root)
             assert(!V.Open() && !M.ChapterRole());
             assert(M.PassKey() && M.ChapterRole());
         }
-        Key(K::E); Key(K::One); Key(K::M); assert(!V.Open() && B.Page==14);
+        Key(K::E);
+        Key(K::One,K::Two);
+        Key(K::Three,K::E);
+        assert(V.Now==Part::Menu);
+        Key(K::One); Key(K::M); assert(!V.Open() && B.Page==14);
         if (Phone==3) Key(K::I); else Key(K::E);
         Choose(Phone);
         assert(!M.Chapters.Open && V.Now==Part::Phone);
         const int Echoes=M.RowEchoes;
         for (int I=0;I<10*Hz;++I)
         {
-            Key(I==6*Hz && Caught ? K::E:K::None);
+            if (I==6*Hz-1) Key(K::E,K::Two);
+            else Key(I==6*Hz && Caught ? K::E:K::None);
             if (I==8*Hz) Reload();
             assert(B.Page==14);
         }
         assert(V.Now==Part::Review && M.RowEchoes==Echoes+int(Caught));
+        Key(K::E,K::Three);
+        assert(B.Page==14 && V.Now==Part::Review);
         Key(K::E);
         assert(!V.Open() && B.Page==15 && B.Choice[14]==(Phone==3 && !Caught ? 2:Phone));
         Recorded+=B.Extra(14);

@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "PosadkaRiverSound.h"
 #include "GameFramework/PlayerController.h"
@@ -13,7 +14,9 @@ bool APosadkaMode::TickRiver(float Dt)
     const int N=B.Page;
     const auto Press=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
     const bool BusPage=N==15,LockerPage=N==16;
-    const bool Action=Press(EKeys::E),Again=Press(EKeys::R),Switch=Press(EKeys::Tab);
+    const PosadkaChapters::EarlyChoice Decision(BusPage && Press(EKeys::One),BusPage && Press(EKeys::Two),
+        BusPage && Press(EKeys::Three),Press(EKeys::E));
+    const bool Action=Decision.Use,Again=Press(EKeys::R),Switch=Press(EKeys::Tab);
     const bool Leave=Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::F) ||
         Press(EKeys::G) || Press(EKeys::M) || Switch || Press(EKeys::BackSpace);
     const bool Road=IsValid(Car) && !Pursuit.Stars && !Car->TyreState().Overturned &&
@@ -38,7 +41,7 @@ bool APosadkaMode::TickRiver(float Dt)
     if (!V.Open())
     {
         if (Again) return false;
-        if (BusPage && V.Stopped && Press(EKeys::Three) && B.Extra(11))
+        if (BusPage && V.Stopped && Decision.Pick==3 && B.Extra(11))
         {
             Start(Beat::Call);
             return true;

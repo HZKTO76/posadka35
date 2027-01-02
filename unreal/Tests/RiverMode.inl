@@ -24,7 +24,12 @@ void CheckRiver(const fs::path& Root)
         auto& B=M.Chapters.Book;
         auto& V=M.River;
         auto& Sounds=M.RiverAudio;
-        const auto Key=[&](K Input){M.Key(Input,Hz);};
+        const auto Key=[&](K Input,K Chord=K::None)
+        {
+            M.User.Chord=Chord;
+            M.Key(Input,Hz);
+            M.User.Chord=K::None;
+        };
         const auto Wait=[&](int Frames){for (int I=0;I<Frames;++I) Key(K::None);};
         const auto Reload=[&](int Page)
         {
@@ -47,6 +52,8 @@ void CheckRiver(const fs::path& Root)
         M.Pursuit.Stars=1; Key(K::E); M.Pursuit.Stars=0;
         M.Auto.Overturned=true; Key(K::E); M.Auto.Overturned=false;
         if (!Gig) Key(K::Three);
+        Key(K::E,K::Three);
+        Key(K::One,K::Three);
         assert(!V.Open() && Sounds.empty());
         // Команда из читки должна вести к тому же вызову БПАН.
         V.BusM=46.;
@@ -79,6 +86,7 @@ void CheckRiver(const fs::path& Root)
             V.EndM=12.;
         }
         const K Begin=Way==3 ? K::Three:K::E;
+        Key(K::E,K::Three); assert(!V.Open());
         Key(Begin); Key(K::BackSpace); assert(!V.Open());
         Sounds.clear();
         if (Way==3 && Friend) Key(K::I);
@@ -91,7 +99,11 @@ void CheckRiver(const fs::path& Root)
             {
                 assert(V.Now==Beat::Battery && !V.WasDown && !V.Retry && V.T==0.);
                 Wait(Hz); Key(K::E); assert(!V.WasDown);
-                Wait(Hz-2); Key(K::E);
+                Wait(Hz-3);
+                const double Before=V.T;
+                Key(K::E,K::One);
+                assert(!V.WasDown && V.T>Before);
+                Key(K::E);
                 assert(V.WasDown && V.T==0.);
                 M.User.HoldingE=true; Wait(Frames-1);
                 M.User.HoldingE=false; Key(K::None);
@@ -120,6 +132,8 @@ void CheckRiver(const fs::path& Root)
         }
         assert(V.Now==Beat::Review && V.Pick==Way && M.Story.Lead==Driver);
         Reload(15);
+        Key(K::E,K::Three);
+        assert(V.Now==Beat::Review && B.Page==15);
         Key(K::E);
         assert(!V.Open() && B.Choice[15]==Way && B.DriverWitness()==(Way!=2));
         Reload(16);

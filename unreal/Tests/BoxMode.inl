@@ -11,7 +11,12 @@ void CheckBoxes(const fs::path& Root)
         APosadkaMode M;
         auto& B=M.Chapters.Book;
         auto& C=M.BoxRun;
-        const auto Key=[&](K Input){M.Key(Input,Hz);};
+        const auto Key=[&](K Input,K Chord=K::None)
+        {
+            M.User.Chord=Chord;
+            M.Key(Input,Hz);
+            M.User.Chord=K::None;
+        };
         const auto Reload=[&]()
         {
             APosadkaMode Copy;
@@ -39,6 +44,8 @@ void CheckBoxes(const fs::path& Root)
         Key(K::E);
         assert(!C.Running());
         M.Here.Ahead=1.;
+        Key(K::E,K::One);
+        assert(!C.Running() && !M.Spotters);
         for (K Abort:{K::F,K::PageDown,K::G,K::F6,K::M,K::R,K::BackSpace,K::None})
         {
             Key(K::E);
@@ -72,6 +79,8 @@ void CheckBoxes(const fs::path& Root)
         assert(B.Page==10);
         M.Steady=true;
         M.Here.Kmh=0.;
+        Key(K::E,K::Two);
+        assert(B.Page==10 && C.Running() && M.Spotters);
         Key(K::E);
         assert(M.Scrapes==int(Tow));
         assert(B.Page==11 && B.First(10)==!Tow && B.FullFare()==(Tow && !Helped));
@@ -92,8 +101,13 @@ void CheckBoxes(const fs::path& Root)
             assert(!M.bBoxMenu && B.Page==11);
         }
         M.Car->At.X=4500.;
+        Key(K::E,K::Three);
+        assert(!M.bBoxMenu);
         Key(K::E);
-        assert(M.bBoxMenu);
+        Key(K::One,K::Two);
+        Key(K::Two,K::Three);
+        Key(K::Three,K::E);
+        assert(M.bBoxMenu && B.Page==11 && !M.CheckSet.Active);
         Key(K::Three);
         if (!Material) assert(!M.CheckSet.Active && B.Page==11);
         else
@@ -115,7 +129,10 @@ void CheckBoxes(const fs::path& Root)
                 const int Before=M.Responses;
                 for (int I=0;I<10*Hz;++I)
                 {
-                    Key((M.CheckSet.Window()&Mask) ? K::E:K::None);
+                    const int Cue=M.CheckSet.Window();
+                    // Смешанные нажатия до конца пропущенного окна не ставят сет на паузу.
+                    if (Cue && !(Cue&Mask)) Key(K::E,K::One);
+                    else Key(Cue ? K::E:K::None);
                     assert(B.Page==11);
                 }
                 assert(M.CheckSet.Hits==Mask && M.Responses==Before+3);
@@ -130,6 +147,8 @@ void CheckBoxes(const fs::path& Root)
             Key(K::R);
             Play(7);
             Reload();
+            Key(K::E,K::Three);
+            assert(B.Page==11 && M.bBoxMenu && M.CheckSet.Success());
             Key(K::E);
         }
         assert(B.Page==12 && B.Choice[11]==Pick && !M.bBoxMenu && !M.CheckSet.Active);

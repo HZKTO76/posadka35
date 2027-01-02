@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -15,7 +16,9 @@ bool APosadkaMode::TickRow(float Dt)
         Press(EKeys::F) || Press(EKeys::M);
     const bool Valid=ChapterRole() && !Walker && !Pursuit.Stars && IsValid(Car) &&
         Variant==PosadkaLineup::Torp && Driver->GetPawn()==Car && !Car->TyreState().Overturned;
-    const bool Back=Press(EKeys::BackSpace),Retry=Press(EKeys::R),Action=Press(EKeys::E);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
+    const bool Back=Press(EKeys::BackSpace),Retry=Press(EKeys::R),Action=Decision.Use;
     const bool Pass=Press(EKeys::Tab);
     const auto Fault=[this,&V]()
     {
@@ -85,7 +88,7 @@ bool APosadkaMode::TickRow(float Dt)
     int Pick=S.Pick;
     if (V.Now==Part::Menu)
     {
-        Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+        Pick=Decision.Pick;
         if (!Pick || Pick>B.OptionsNow().Count() || Retry) return true;
     }
     V.Start(Phone,Pick,B.Choice[12]==2,Story.Lead==PosadkaStory::Hero::Utyug);

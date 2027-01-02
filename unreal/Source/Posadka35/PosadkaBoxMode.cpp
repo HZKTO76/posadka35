@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -8,7 +9,9 @@ bool APosadkaMode::TickBoxes(float Dt)
     using PosadkaBox::Phase;
     const auto Key=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
     auto& B=Chapters.Book;
-    const bool Abort=Key(EKeys::BackSpace),Trigger=Key(EKeys::E),Swap=Key(EKeys::Tab);
+    const PosadkaChapters::EarlyChoice Decision(Key(EKeys::One),Key(EKeys::Two),
+        Key(EKeys::Three),Key(EKeys::E));
+    const bool Abort=Key(EKeys::BackSpace),Trigger=Decision.Use,Swap=Key(EKeys::Tab);
     const bool Leave=Key(EKeys::PageDown) || Key(EKeys::G) || Key(EKeys::M) ||
         Key(EKeys::F6) || Key(EKeys::F);
     const bool Road=IsValid(Car) && !Walker && Driver->GetPawn()==Car && !Pursuit.Stars &&
@@ -100,8 +103,7 @@ bool APosadkaMode::TickBoxes(float Dt)
         }
         return true;
     }
-    if (Key(EKeys::One)) Commit(1);
-    else if (Key(EKeys::Two)) Commit(2);
-    else if (Key(EKeys::Three) && B.OptionsNow().Count()==3) Start();
+    if (Decision.Pick==1 || Decision.Pick==2) Commit(Decision.Pick);
+    else if (Decision.Pick==3 && B.OptionsNow().Count()==3) Start();
     return true;
 }

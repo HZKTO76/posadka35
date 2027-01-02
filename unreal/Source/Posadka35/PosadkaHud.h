@@ -114,6 +114,9 @@ private:
     void WardDirection(const APosadkaMode& Mode,float Top);
     void AshDirection(const APosadkaMode& Mode,float Top);
     void BeatDirection(const APosadkaMode& Mode,float Top);
+    void DrawGarageTake(const APosadkaMode& Mode,float W,float H);
+    void TakeDirection(const APosadkaMode& Mode,float Top);
+    void DrawEncore(const APosadkaMode& Mode,float W,float H);
     void DrawRow(const APosadkaMode& Mode,float W,float H);
     void RowDirection(const APosadkaMode& Mode,float Top);
     void DrawBoxMenu(const APosadkaMode& Mode,float W,float H);

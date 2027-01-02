@@ -17,6 +17,7 @@
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaGarageTake.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
@@ -703,6 +704,8 @@ struct APosadkaMode
     void BeatSound(bool Reply){if (!Reply) ++Phrases;else if (BeatRide.Hit) ++Hits; else ++Misses;}
     std::vector<PosadkaRiver::Cue> RiverAudio;
     void RiverSound(PosadkaRiver::Cue C){RiverAudio.push_back(C);}
+    PosadkaChapters::GarageTake GarageTake;
+    bool TickGarageTake(float Dt);
     PosadkaRow::Visit RowScene;
     int RowStarts=0,RowEchoes=0;
     bool TickRow(float);
@@ -1307,10 +1310,12 @@ void Disk()
 }
 #include "ChapterStart.inl"
 #include "FirstShift.inl"
+#include "TwoMics.inl"
 #include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1]);CheckShiftMap(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--chapter-start") {CheckChapterStart(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);VoiceTrip(argv[1],true);return 0;}
@@ -1382,6 +1387,8 @@ int main(int argc,char** argv)
     CheckChapterWrite(Root);
     CheckChapterStart(Root);
     CheckFirstShift(Root);
+    CheckTwoMics(Root);
+    CheckFirstShift(Root,true);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

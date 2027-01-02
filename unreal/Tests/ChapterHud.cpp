@@ -10,6 +10,8 @@
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaGarageTake.h"
+#include "PosadkaEncore.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
@@ -90,6 +92,8 @@ struct APosadkaMode
     bool MotelAccess=true;
     bool CanEnterStarlet() const {return MotelAccess;}
     PosadkaRiver::Visit River;
+    PosadkaStory::Encore Remix;
+    PosadkaChapters::GarageTake GarageTake;
     PosadkaRow::Visit RowScene;
     PosadkaBox::Run BoxRun;
     bool bBoxMenu=false;
@@ -143,6 +147,9 @@ struct APosadkaHud
     void DelightsDirection(const APosadkaMode&,float,float,float);
     void StepsDirection(const APosadkaMode&,float,float,float);
     void StarletDirection(const APosadkaMode&,float);
+    void DrawGarageTake(const APosadkaMode& Mode,float W,float H);
+    void TakeDirection(const APosadkaMode& Mode,float Top);
+    void DrawEncore(const APosadkaMode& Mode,float W,float H);
     void DrawRow(const APosadkaMode&,float,float);
     void RowDirection(const APosadkaMode&,float);
     void DrawBoxMenu(const APosadkaMode&,float,float);
@@ -611,6 +618,7 @@ void CafeChecks(int Width,int Height)
 #include "GatePanel.inl"
 #include "BoxPanel.inl"
 #include "RowPanel.inl"
+#include "GarageTakePanel.inl"
 #include "RiverPanel.inl"
 #include "BeatPanels.inl"
 #include "SmokePanels.inl"
@@ -667,10 +675,10 @@ void DelightsPanels(int W,int H)
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[1])=="--bend") {BendPlayback(argv[2]);return 0;}
-    assert(argc<=5);
+    assert(argc<=6);
     if (argc>=3) LifebuoyPanels(argv[2]);
     if (argc>=4) OfferPanels(argv[3]);
-    if (argc==5) BendPanels(argv[4]);
+    if (argc>=5) BendPanels(argv[4]);
     for (auto [w,h]:{std::pair{1280,720},{1024,768},{1920,1080},{2560,1080},{3840,1080}})
     {
         BendChecks(w,h);
@@ -680,6 +688,7 @@ int main(int argc,char** argv)
         GateChecks(w,h);
         BoxChecks(w,h);
         RowChecks(w,h);
+        GarageTakeChecks(w,h,argc==6 ? argv[5]:nullptr);
         BeatPanels(w,h);
         SmokePanels(w,h);
         WardPanels(w,h);

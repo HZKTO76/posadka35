@@ -626,6 +626,8 @@ bool APosadkaMode::TickChapters(float Dt)
     }
     if (PosadkaRiver::Page(Chapters.Book.Page) && !Chapters.Open &&
         (Walker || River.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRiver(Dt);
+    if (GarageTake.Active() || (Page==12 && !Chapters.Open && !Remix.Open() &&
+        !Driver->WasInputKeyJustPressed(EKeys::I))) return TickGarageTake(Dt);
     if (!Remix.Open() && !Chapters.Open && (Chapters.Book.Page==13 || Chapters.Book.Page==14) &&
         (RowScene.Open() || !Driver->WasInputKeyJustPressed(EKeys::I))) return TickRow(Dt);
     if (!Chapters.Open && (Chapters.Book.Page==10 || Chapters.Book.Page==11) &&
@@ -654,8 +656,10 @@ bool APosadkaMode::TickChapters(float Dt)
         const bool Sampled=Remix.Sampled;
         const bool Interrupted=!OwnsStage() || Walker || Pursuit.Stars || Press(EKeys::F6) || Press(EKeys::PageDown) ||
             Car->TyreState().Overturned || Driver->GetPawn()!=Car;
-        const bool Playing=!Interrupted && Remix.Advance(Dt,Driver->IsInputKeyDown(EKeys::E) ||
-            Press(EKeys::E),Press(EKeys::BackSpace),Press(EKeys::R));
+        const bool Held=Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E);
+        if (Held && (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
+            Press(EKeys::I) || Press(EKeys::Enter))) Remix.Down=true;
+        const bool Playing=!Interrupted && Remix.Advance(Dt,Held,Press(EKeys::BackSpace),Press(EKeys::R));
         if (Playing && UpdateEncore()) return true;
         StopEncore();
         if (Interrupted || Playing)
@@ -732,7 +736,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=9 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=15 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
@@ -837,7 +841,7 @@ bool APosadkaMode::TickChapters(float Dt)
     {
         const auto Mix=Chapters.Book.Choice[12]==2 ? PosadkaStory::Job::Broken:PosadkaStory::Job::Kept;
         LoadStoryMaster();
-        Remix.Start(Story.Lead,Mix,Driver->IsInputKeyDown(EKeys::E));
+        Remix.Start(Story.Lead,Mix,Driver->IsInputKeyDown(EKeys::E),Chapters.Book.Extra(12));
         if (StartEncore())
         {
             Chapters.Close();
