@@ -35,7 +35,7 @@ public:
     bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
     FString OutfitName() const;
     void ShowForShot();
-    float DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds);
+    float DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward);
     void LookAtPartner(float Seconds,float Yaw,float Pitch);
     void Converse(const PosadkaFace::Cue& Line);
     void PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot=nullptr);

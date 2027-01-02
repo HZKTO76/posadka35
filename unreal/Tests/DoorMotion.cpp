@@ -129,7 +129,7 @@ void Test(const PosadkaGait::Library& G,const R::Model& Actor,bool Utug,int Hz,f
         const float Time=(Exit ? 1.f:.4f)+I*Dt;
         const float Progress=I==Count ? (Exit ? 0.f:1.f):A.Progress();
         const auto M=D::Locate(PosadkaLineup::Torp,8.,Side*148.5);
-        Door.Track(Progress,{float(Side*148.5-M.Y)*.01f,float(M.Z)*.01f,float(M.X-8.)*.01f},M.Panel,Dt);
+        Door.Track(Progress,{float(Side*148.5-M.Y)*.01f,float(M.Z)*.01f,float(M.X-8.)*.01f},M.Panel,Dt,{Side,0,0});
         auto Layer=PosadkaDuoPose::State{}.Frame(Time,Utug,false);
         Matrices Neutral{},B{};
         G.Sample(Time,0,0,0,0,0,2,Neutral.data(),&Layer.Posture);

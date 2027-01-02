@@ -78,6 +78,7 @@ struct Pair
     }
 };
 
+#include "Swing.inl"
 #include "Switch.inl"
 #include "Proof.inl"
 
@@ -155,6 +156,7 @@ static void CheckBoarding()
 int main()
 {
     CheckBoarding();
+    CheckDoorSwing();
     for (int side:{-1,1}) for (bool rear:{false,true})
     {
         Pair p;

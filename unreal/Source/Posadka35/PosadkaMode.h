@@ -138,6 +138,14 @@ public:
     UPROPERTY() APosadkaWalker* Walker = nullptr;
     UPROPERTY(Transient) APosadkaWalker* Companion = nullptr;
     PosadkaDoorway::Action Boarding;
+    double DoorTravel[4]{};
+    TWeakObjectPtr<UStaticMeshComponent> DoorOwner[4];
+    void TickSession(float DeltaSeconds);
+    void UpdateDoorPanels(float Dt,bool ResetNow=false);
+    void ResetDoorPanels();
+    unsigned DoorTargets(bool FromSeat,bool Both) const;
+    void TickDoorExit(float Dt,PosadkaDoorway::Action Previous,bool Pressed,bool Both);
+    FVector DoorHandle(const PosadkaDoorway::Mark& Mark,FVector& Inward) const;
     void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
     bool FixedDoor(const PosadkaDoorway::Mark& Mark) const;
     bool CanBoard() const;

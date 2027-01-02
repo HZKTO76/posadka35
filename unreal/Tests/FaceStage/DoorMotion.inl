@@ -17,7 +17,7 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
         const float Dt=1.f/Hz;
         const auto Tick=[&](float T)
         {
-            const auto Dip=Actor.DoorMotion(T,Mark,true,Dt);
+            const auto Dip=Actor.DoorMotion(T,Mark,true,Dt,{double(Side),0.,0.});
             Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);
             return Dip;
         };

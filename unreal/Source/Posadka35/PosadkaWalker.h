@@ -22,6 +22,7 @@ class POSADKA35_API APosadkaWalker : public ACharacter
 public:
     APosadkaWalker();
     static APosadkaWalker* Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger=nullptr,bool bUtug=false);
+    static bool PlanExit(APosadkaCar* Car,bool Passenger,FVector& Location);
     bool HoldsCar(const APosadkaCar* Car) const;
     bool CanHandOver(const APosadkaWalker* Other,const APlayerController* PC) const;
     bool HandOver(APosadkaWalker* Other,APlayerController* PC);
