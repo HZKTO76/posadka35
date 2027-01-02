@@ -294,3 +294,69 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
     assert(Calls==4*Frames && Error<.5 && Jump<.25 && Penetration<.15);
 #endif
 }
+
+#if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT) && !defined(P35_CURB_BASELINE)
+// Во время встречи камера может открыть героя после скрытого Advance.
+// Считываем ту же сетку в кадре открытия и в первые 400 мс управления.
+void RevealCurb(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,bool Other)
+{
+    UPosadkaHero Actor;
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(Partner));
+    Actor.Transform.Yaw=Other ? -90.:90.;
+    Actor.Probe.Raised=true;
+    const float Dt=1.f/Hz;
+    const auto Tick=[&](){Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);};
+    for(int I=0;I<=Hz/3;++I) Tick();
+    PosadkaReunion::Situation Context;
+    Context.Utug=Partner;
+    Context.Clear=true;
+    Context.Gap=215.;
+    auto Shot=PosadkaReunion::Choose(Context,2);
+    Actor.Visible=false;
+    const auto& Mesh=Actor.Main.Parts[PosadkaRig::Body];
+    const int Calls=Actor.Probe.Calls,Updates=Mesh.Updates;
+    for(int I=0;I<Hz/5;++I)
+    {
+        Shot.Seconds=I*Dt;
+        Actor.PerformMoment(2,true,I*Dt,&Shot);
+        Actor.LookAtPartner(I*Dt,.55f,.1f);
+        Tick();
+    }
+    assert(!S.Walk.Cut && Actor.Probe.Calls==Calls && Mesh.Updates==Updates);
+    const float Time=S.Seconds,Phase=S.Walk.Phase;
+    Actor.ShowForShot();
+    Actor.ShowForShot();
+    assert(Actor.Visible && Actor.Probe.Calls==Calls+2 && Mesh.Updates==Updates+1);
+    assert(S.Seconds==Time && S.Walk.Phase==Phase && S.Previous==S.Line);
+    MomentTurn Turn;
+    Turn.Read(Actor,0,Hz);
+#ifdef P35_REVEAL_VIEW
+#define P35_REVEAL_FRAME
+#include "CurbView.inl"
+#undef P35_REVEAL_FRAME
+#endif
+    const double Open=Turn.Deep,Gap=std::max(Turn.Last.Gap[0],Turn.Last.Gap[1]);
+    Actor.PerformMoment(-1,true,0.f,nullptr);
+    for(int I=1;I<=Hz*2/5;++I)
+    {
+        Actor.Transform.Location.Y+=(Other ? 1.:-1.)*std::min(200.,1350.*I/Hz)/Hz;
+        if (I<=Hz/5) Actor.Transform.Yaw+=420./Hz;
+        Tick();
+        assert(!S.Walk.Cut && Actor.Probe.Calls==Calls+2*(1+I));
+        Turn.Read(Actor,I,Hz);
+    }
+    assert(S.Weight==0 && !S.bActing);
+    std::fprintf(stderr,"reveal-curb,%s,%d,%d,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%d\n",
+        Partner ? "Utug":"Tsarev",Hz,int(Other),Open,Gap,Turn.Deep,Turn.High,
+        Turn.KneeSpeed,Turn.Slip,Turn.Loaded);
+#ifndef P35_BEFORE_REVEAL
+    // Каждый первый видимый кадр, затем оба шага отмены. См и см/с.
+    assert(Open<.01 && Gap<.60);
+    assert(Turn.Deep<(Other ? .05:.2) && Turn.High<.75);
+    assert(Turn.KneeSpeed<520. && Turn.Slip<405. && Turn.Loaded>=Hz/5);
+#endif
+}
+#endif
