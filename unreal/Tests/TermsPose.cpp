@@ -37,6 +37,17 @@ Point World(const PosadkaFirst::Mark& M,Vec V)
     return {M.X+P.X*std::cos(Z)-P.Y*std::sin(Z),M.Y+P.X*std::sin(Z)+P.Y*std::cos(Z),M.Z+P.Z};
 }
 }
+// На стыке измеряем наибольшую дельту одного канала, а не изменение
+// положения головы. Моргание и прищур проверяются также в комбинации.
+float FaceDelta(const PosadkaFace::Cue& A,const PosadkaFace::Cue& B)
+{
+    using Cue=PosadkaFace::Cue;
+    float Max=0;
+    for (auto Field:{&Cue::Smile,&Cue::Tension,&Cue::Brow,&Cue::Squint,&Cue::Jaw,
+                     &Cue::Round,&Cue::Glance,&Cue::Pitch,&Cue::Downturn})
+        Max=std::max(Max,std::abs(A.*Field-B.*Field));
+    return Max;
+}
 int main(int argc,char** argv)
 {
     assert(argc==3 || argc==4);
@@ -51,6 +62,7 @@ int main(int argc,char** argv)
     const auto Prop=X::Props::Pistol();
     assert(!Prop.Vertices.empty());
     Span Arms,Legs,Sole,Lids[3],Talk[3],Eye[3],Posture,Sedan,Rail,Palm,Slide,Speed,Join,Knee,Shoulder;
+    Span RawCut,FaceStep[3];
     int Frames=0,Routes=0;
     for (int Hz:{30,60,120}) for (int Pick:{1,2})
     {
@@ -64,6 +76,31 @@ int main(int argc,char** argv)
         Book.Page=92;Book.Choice[91]=Pick==1 ? 3:1;Book.Answered=Pick==2;
         X::Take V;
         V.Begin(Start,Book);
+        // Частота основного прогона на репликах ниже. Переход проверяем
+        // без прореживания, с последним кадром автозака и первым после стыка.
+        for (int J:{0,1})
+        {
+            auto Prior=PosadkaClash::Face(Start,J==1);
+            RawCut.Add(FaceDelta(Prior,X::RoadFace(V,J)));
+            auto State=V;
+            for (;;)
+            {
+                const auto F=X::Face(State,J);
+                assert(State.Speaker()==-1);
+                assert(X::Face(State,2)==X::RoadFace(State,2));
+                if (State.Clock==0.) assert(F==Prior);
+                const float Delta=FaceDelta(Prior,F);
+                FaceStep[Hz==30 ? 0:Hz==60 ? 1:2].Add(Delta);
+                assert(Delta<5.f/Hz);
+                if (State.Clock>=X::JoinSeconds)
+                {
+                    assert(F==X::RoadFace(State,J));
+                    break;
+                }
+                Prior=F;
+                State.Advance(1./Hz);
+            }
+        }
         Point Previous[3][7]{};
         int Last=-1;
         for (int Tick=0;Tick<48*Hz;++Tick)
@@ -80,7 +117,10 @@ int main(int argc,char** argv)
                     const auto M=X::Where(V,J);
                     float B[27*12]{};
                     const auto F=X::Face(V,J);
-                    Lids[J].Add(X::Pose(V,J,Gait,Rig[J],B));
+                    if (V.Speaker()>=0 || V.Clock>=X::JoinSeconds)
+                        assert(F==X::RoadFace(V,J));
+                    const float Blink=X::Pose(V,J,Gait,Rig[J],B);
+                    Lids[J].Add(Blink);
                     if (V.Speaker()==J) Talk[J].Add(F.Jaw);
                     Eye[J].Add(F.Glance);
                     ++Frames;
@@ -118,7 +158,8 @@ int main(int argc,char** argv)
                         const auto Coach=PosadkaClash::Position(Start,PosadkaClash::Coach);
                         const auto Prior=PosadkaClash::Where(Start,J==1);
                         float Old[27*12]{};
-                        PosadkaClash::Pose(Start,J==1,Gait,Rig[J],Old);
+                        const float WasBlink=PosadkaClash::Pose(Start,J==1,Gait,Rig[J],Old);
+                        assert(F.Lids(Blink)==PosadkaClash::Face(Start,J==1).Lids(WasBlink));
                         assert(std::equal(Old+25*12,Old+27*12,B+25*12));
                         for(const auto& U:Rig[J].Parts[PosadkaRig::Body].Rest)
                         {
@@ -183,6 +224,9 @@ int main(int argc,char** argv)
         assert(Talk[J].Within(0.,1.) && Talk[J].Hi>.55 && Talk[J].Lo<.12);
         assert(Eye[J].Within(-1.,1.) && Eye[J].Hi-Eye[J].Lo>.75);
     }
+    assert(RawCut.Hi>.5);
+    std::printf("Terms face raw cut %.5f, first frame identical, peak step at 30/60/120 Hz %.5f %.5f %.5f\n",
+        RawCut.Hi,FaceStep[0].Hi,FaceStep[1].Hi,FaceStep[2].Hi);
     std::printf("TermsPose %d poses, %d runs at 30/60/120 Hz, cut %.5f mm, peak speed %.2f cm/s\n",
         Frames,Routes,10.*Join.Hi,Speed.Hi);
     std::printf("Grip %.2f..%.2f mm, upper %.2f..%.2f mm, road %.2f..%.2f mm, rail %.2f cm, sedan %.2f cm\n",

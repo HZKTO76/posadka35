@@ -140,7 +140,7 @@ inline PosadkaFirst::Mark Grip(const Take& V)
     return {P.X,P.Y,P.Z,M.Yaw+W*std::remainder(Aim-M.Yaw,360.f)};
 }
 
-inline PosadkaFace::Cue Face(const Take& V,int Actor)
+inline PosadkaFace::Cue RoadFace(const Take& V,int Actor)
 {
     using namespace Players;
     const auto M=Where(V,Actor);
@@ -171,6 +171,22 @@ inline PosadkaFace::Cue Face(const Take& V,int Actor)
         F.Jaw=std::max(0.f,.57f*F.Jaw+.43f*Phoneme.Jaw);
         F.Round=.31f*F.Round+.69f*Phoneme.Round;
     }
+    return F;
+}
+
+// На выходе из автозака предыдущая эмоция уходит в том же темпе,
+// что поза тела и поворот глаз. У капитана нет предыдущего плана.
+inline constexpr double JoinSeconds=.34;
+inline PosadkaFace::Cue Face(const Take& V,int Actor)
+{
+    auto F=RoadFace(V,Actor);
+    if (Actor==2 || V.Clock>=JoinSeconds) return F;
+    const auto Prior=PosadkaClash::Face(V.Start,Actor==1);
+    const float W=Players::Ease(V.Clock,0.,JoinSeconds);
+    using Cue=PosadkaFace::Cue;
+    for (auto Field:{&Cue::Smile,&Cue::Tension,&Cue::Brow,&Cue::Squint,&Cue::Jaw,
+                     &Cue::Round,&Cue::Glance,&Cue::Pitch,&Cue::Downturn})
+        F.*Field=Prior.*Field+W*(F.*Field-Prior.*Field);
     return F;
 }
 
@@ -372,13 +388,13 @@ inline void Ground(const PosadkaRig::Model& Rig,Mark M,float* B,bool Fallen)
 inline float Join(const Take& V,int Actor,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones,float Lids)
 {
-    if (Actor==2 || V.Clock>=.34) return Lids;
+    if (Actor==2 || V.Clock>=JoinSeconds) return Lids;
     float Previous[27*12]{};
     const float Before=PosadkaClash::Pose(V.Start,Actor==1,Gait,Rig,Previous);
     const auto Body=PosadkaClash::Position(V.Start,PosadkaClash::Coach);
     const auto Old=PosadkaClash::Where(V.Start,Actor==1);
     const auto M=Where(V,Actor);
-    const float W=Ease(V.Clock,0.,.34);
+    const float W=Ease(V.Clock,0.,JoinSeconds);
     const auto Across=[&](Vec Q)
     {
         const auto P=Place(Old,Q);
@@ -415,7 +431,9 @@ inline float Pose(const Take& V,int Actor,const PosadkaGait::Library& Gait,
 {
     if (!Bones) return 0.f;
     using namespace Players;
-    const auto F=Face(V,Actor);
+    // Join ниже уже смешивает кости, глаза и моргание. Для них
+    // нужна целевая поза без повторного затухания.
+    const auto F=RoadFace(V,Actor);
     const double Shot=SinceShot(V);
     const bool Captain=Actor==2;
     const float Rest=Captain ? Ease(Shot,.68,1.43):0.f;
