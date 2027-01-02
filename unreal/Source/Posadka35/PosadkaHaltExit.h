@@ -18,7 +18,7 @@ inline float Abroad(double T)
 }
 inline float Latch(double T)
 {
-    return Ease(T,7.68,GripMs*.001)*(1.f-Ease(T,ReleaseMs*.001,8.79));
+    return Ease(T,ReachMs*.001,GripMs*.001)*(1.f-Ease(T,ReleaseMs*.001,FreeMs*.001));
 }
 
 // К изголовью выходим боком. На обратном пути проходим с другой

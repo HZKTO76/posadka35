@@ -197,20 +197,31 @@ inline void Cradle(float* Bones,bool Friend,PosadkaRig::Vec Target,float Weight,
     const auto Axis=To.Unit();
     // У койки опускаем локти вдоль корпуса. Широкий замах к рычагу
     // свёл бы рукава между двумя героями.
-    const auto Pole=Vec{Handle ? S*.77f:-ReachOut,-.39f,-.75f};
-    const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const auto Pole=Vec{Handle ? S:-ReachOut,-.39f,-.75f};
+    auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    // На подходе к рычагу сохраняем направление сгиба свободной руки.
+    // Один только вес цели запястья не удерживает локоть на месте.
+    if (Handle && Weight<1.f)
+    {
+        const auto Upper0=Get(Bones,I).Point(Elbow)+Base*(-1.f);
+        const auto Axis0=(Rest+Base*(-1.f)).Unit();
+        const auto Out=(Upper0+Axis0*(-Upper0.Dot(Axis0))).Unit();
+        const auto Guide=Out*(1.f-Weight)+Bend*Weight;
+        Bend=(Guide+Axis*(-Guide.Dot(Axis))).Unit();
+    }
     const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
     const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
     const Vec Lower=Axis*D+Upper*(-1),Hinge=Cross(Lower,Upper).Unit();
     const auto Arm=Axes::Aim(Upper,Hinge).Put(Bones,I,Shoulder,Base);
-    const auto Fore=Axes::Aim(Lower,Hinge*.48f+Palm.X*.52f).Put(Bones,I+1,Elbow,Arm.Point(Elbow));
+    const float Loose=Handle ? 1.f-Turn:0.f;
+    const auto Fore=Axes::Aim(Lower,Hinge*(.48f-.02f*Loose)+Palm.X*(.52f+.02f*Loose)).Put(Bones,I+1,Elbow,Arm.Point(Elbow));
     const auto Hand=Palm.Put(Bones,I+2,Wrist,Fore.Point(Wrist));
     const Vec Knuckle{S*.1783f,.723f,-.0027f},End{S*.1673f,.6914f,-.0081f},Thumb{S*.1463f,.7826f,.0413f};
     const auto Curl=[&](float K){return Axes::Aim(Palm.Y*(-1)+Palm.X*(-K*S),Palm.X);};
-    const auto Mid=Curl(.23f).Put(Bones,I+3,Knuckle,Hand.Point(Knuckle));
-    Curl(.57f).Put(Bones,Friend ? 21:22,End,Mid.Point(End));
-    Curl(.26f).Put(Bones,Friend ? 23:24,Thumb,Hand.Point(Thumb));
+    const auto Mid=Curl(.23f-.14f*Loose).Put(Bones,I+3,Knuckle,Hand.Point(Knuckle));
+    Curl(.57f-.35f*Loose).Put(Bones,Friend ? 21:22,End,Mid.Point(End));
+    Curl(.26f*(1.f-Loose)).Put(Bones,Friend ? 23:24,Thumb,Hand.Point(Thumb));
 }
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
                   const PosadkaRig::Model& Rig,float* Bones)
@@ -235,7 +246,12 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     PosadkaFirst::Bow(Bones,(.073f+.32f*Attend(V)-Straighten)*(1.f-.70f*Away));
     // Переводим вес на шаг без повторного подмешивания исходной стойки.
     const float Brace=Shift*(1.f-Away);
-    if (Away+Brace>0.f) Exit::Legs(Trip,Away+Brace,Bones,{.08f*Brace,0.f,-.045f*Brace});
+    // Перед нажимом перенести вес на правую ногу и дать локтю место
+    // слева от куртки. Ладонь остаётся в координатах рычага, обе
+    // подошвы следуют прежним отметкам. Вернуться до шага за порог.
+    const float Open=PosadkaFace::Beat(float(Time),7.31f,7.91f,8.39f,9.06f);
+    const PosadkaRig::Vec Balance{.08f*(Brace-Open),0.f,-.045f*Brace-.035f*Open};
+    if (Away+Brace>0.f) Exit::Legs(Trip,Away+Brace,Bones,Balance);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const bool Leaves=!Friend && V.Pick==1;
     const float Blend=Leaves && V.Now==Phase::After ? 0.f:
@@ -295,7 +311,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         const float Handle=Exit::Latch(Time);
         if (Handle>0.f)
         {
-            const Exit::Door D(std::min(Time,Exit::ReleaseMs*.001));
+            // При отпускании скорость ладони ещё совпадает со створкой.
+            // За 60 мс следование по дуге мягко затухает до возврата пружины.
+            const double LetGo=Exit::ReleaseMs*.001;
+            const double Tail=std::clamp(Time-LetGo,0.,.060);
+            const Exit::Door D(std::min(Time,LetGo)+Tail*(1.-Tail/.120));
             const auto Axis=D.Axis(),Rest=D.Follow({-10.,9.,4.5});
             const auto At=PosadkaFirst::Local(Where(V,false),
                 {float(Axis.X+Rest.X),float(Axis.Y+Rest.Y),float(Axis.Z+Rest.Z)});
