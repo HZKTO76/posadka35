@@ -29,6 +29,8 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Cold.AppraisalOrder.Pick==M.AppraisalOrder.Pick && Cold.AppraisalOrder.Step==M.AppraisalOrder.Step);
         assert(Cold.ProofOrder==M.ProofOrder && Cold.DuetOrder==M.DuetOrder && Cold.LetterOrder==M.LetterOrder);
         assert(Saved.MaskedVoices==B.MaskedVoices && Saved.JointCall==B.JointCall);
+        assert(Cold.WallOrder==M.WallOrder && Cold.LatchOrder==M.LatchOrder && Cold.SpareOrder==M.SpareOrder);
+        assert(Saved.ShortCut==B.ShortCut && Saved.CoinTake==B.CoinTake);
         ++Reloads;
         Stops<<Path<<','<<Hz<<','<<Page<<','<<Label<<','<<(M.Story.Lead==Hero::Utyug ? "Утюг":"Царёв")<<','
              <<M.Car->At.X*.01<<','<<M.Car->At.Y*.01<<",,0,"<<M.ChapterDisk<<'\n';
@@ -242,4 +244,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     Stop(37,"к Касперу");
     if (StopPage>=40) ThroughWarm(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=43) ThroughLetter(M,Hz,Path,Step,Stop,Park,Wait,Together);
+    if (StopPage>=46) ThroughLatch(M,Hz,Path,Step,Stop,Park,Wait,Together);
 }

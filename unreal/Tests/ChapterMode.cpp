@@ -1365,6 +1365,7 @@ void Disk()
 #include "DawnJourney.inl"
 #include "HomeRoute.inl"
 #include "LetterTrip.inl"
+#include "LatchTrip.inl"
 #include "WarmTrip.inl"
 #include "SpotTrip.inl"
 #include "FirstShift.inl"
@@ -1373,6 +1374,7 @@ void Disk()
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--letter-trip") {CheckFirstShift(argv[1],43);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--warm-trip") {CheckFirstShift(argv[1],40);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--spot-trip") {CheckFirstShift(argv[1],37);return 0;}
@@ -1463,6 +1465,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,37);
     CheckFirstShift(Root,40);
     CheckFirstShift(Root,43);
+    CheckFirstShift(Root,46);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);
