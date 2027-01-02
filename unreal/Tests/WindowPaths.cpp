@@ -89,7 +89,7 @@ Reading Pick(const Reading& B,int Choice)
     assert(Next.Record(Choice,true));
     for (int Hz:{30,60,120})
     {
-        Rehearsal Game{B,true};
+        Rehearsal Game;Game.Book=B;Game.Open=true;
         auto Key=[&](int Press,bool Right,bool Undo=false){
             return Game.Step(1./Hz,true,false,Undo,false,false,Press,false,Right);
         };

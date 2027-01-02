@@ -65,13 +65,17 @@ void Run(int Hz,int Plan,bool Stamp,int Pick,int Route,int Width,int Height)
         const int Stub=Plan==1 ? 14:Plan==2 ? 35:71;
         const auto Ticket=FString::Printf("Корешок БПАН    ·    ДК %02d    ·    35 000",Stub);
         assert(H.Has(Ticket.c_str())==(V.Now==Phase::Ticket));
-        assert(H.Has("1    Выше")==Scan && H.Has("2    Ниже")==Scan && H.Has("3    Корешок")==Scan);
+        const bool Still=Scan && !V.Moving();
+        assert(H.Has("1    Выше")==Still && H.Has("2    Ниже")==Still && H.Has("3    Корешок")==Still);
+        assert(H.Has("Отменить сверку")==(V.Moving() && V.VerifyRow));
         assert(H.Has("E    Сверить")== (Scan && !V.Moving()));
         assert(H.Has("На корешке")== (Scan && V.Assisted));
         if (Scan && V.Assisted) assert(H.Has(FString::Printf("На корешке    ·    ДК %02d",Stub).c_str()));
         assert(H.Has("1    Спросить о ведомости")==Choice && H.Has("2    Обвинить Утюга")==Choice);
         assert(H.Has("3    Предложить эфир")==Choice && H.Has("E    Снова выслушать Вику")==Choice);
         assert(H.Has("1    Передумать")== (V.Now==Phase::Review));
+        assert(H.Has("После сдвига")==(V.Moving() && !V.VerifyRow));
+        assert(H.Has("Отменить повтор")==(V.Now==Phase::Wrong && V.ShowTicket));
         assert(H.Has("E    В ДК")==V.Ready());
         if (!Scan) return;
         Sliding+=V.Moving();Reads+=!V.Moving();
@@ -147,12 +151,13 @@ void Run(int Hz,int Plan,bool Stamp,int Pick,int Route,int Width,int Height)
             Step(Target>Start ? 2:1);
             assert(V.Row==Start+(Target>Start ? 1:-1));
             const int Current=V.Row;
-            // При движении рамки рано сверять сумму или повторно менять строку.
+            // Пока рамка едет, ставим сверку в очередь и отменяем её цифрой.
             int Count=1;
             while (V.Moving())
             {
                 Draw("Сдвигаю");
-                Step(Count%2 ? 0:3,Count%2);
+                Step(Count==1 ? 0:3,Count==1);
+                assert(V.VerifyRow==(Count==1));
                 assert(V.Now==Phase::Scan && V.Row==Current);
                 ++Count;assert(Count<Hz);
             }

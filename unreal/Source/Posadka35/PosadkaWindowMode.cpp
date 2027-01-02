@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -8,8 +9,9 @@ bool APosadkaMode::TickWindow(float Dt)
     auto& V=Motel.Window;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Switching=Hit(EKeys::Tab);
-    const bool Act=!Switching && Hit(EKeys::E),Back=Hit(EKeys::BackSpace);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
+    const bool Switching=Controls.Transfer,Act=Controls.Use,Back=Hit(EKeys::BackSpace);
     if (B.Page!=50 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -19,6 +21,9 @@ bool APosadkaMode::TickWindow(float Dt)
     }
     if (!V.Active())
     {
+        // В машине только одиночный Backspace может сбросить сохранённую сцену.
+        const bool MixedBack=Back && (Switching || Act || Controls.Pick || Controls.Retry || Hit(EKeys::Enter));
+        if ((Controls.Conflict || MixedBack) && CanPassKey()) return true;
         if (Back && WindowOrder.Active() && CanPassKey()) {WindowOrder={};SaveChapters();return true;}
         if (Switching)
         {
@@ -37,13 +42,13 @@ bool APosadkaMode::TickWindow(float Dt)
     }
     if (Back || !ChapterRole()) {StopStarlet();return true;}
     // Tab не меняет исполнителя и не останавливает ход сцены.
-    const bool Replay=!Switching && Hit(EKeys::R);
-    const int Pick=Switching ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const bool Replay=Controls.Retry;
+    const int Pick=Controls.Pick;
     const bool Accept=V.Ready() && Act && !Pick && !Replay;
     const auto Was=V.Now;
     const int PreviousRow=V.Row;
     if (Replay) {StopWindowSound();V.Begin(B,{});}
-    else if (!Accept) V.Advance(Dt,Pick,Act);
+    else if (!Accept) V.Advance(Dt,Pick,Act,VoiceTail.Held>0.);
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Pick && V.Progress()==WindowOrder && B.Record(V.Pick,true))

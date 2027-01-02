@@ -103,7 +103,7 @@ Reading Step(const Reading& Base,int Pick)
     const bool Enter=Base.OptionsNow().Count()==1;
     for (int Hz:{30,60,120})
     {
-        Rehearsal R{Base,true};
+        Rehearsal R;R.Book=Base;R.Open=true;
         auto Press=[&](bool Right,int Key,bool Confirm,bool Undo=false){
             return R.Step(1./Hz,true,false,Undo,Confirm,false,Key,true,Right);
         };

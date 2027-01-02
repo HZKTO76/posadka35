@@ -41,8 +41,17 @@ void APosadkaHud::ContractDirection(const APosadkaMode& Mode,float Top,float W,f
             Box(X+20+195.f*float(V.Start),Y+86,195.f*float(V.End-V.Start),14,Mint);
             Box(X+18+195.f*float(V.Marked ? V.Pull:V.T),Y+82,4,22,Paper);
         }
-        else if (V.Retry())
-            Label(TEXT("E    Повторить       1    Без печати       2    К столу"),X+20,Y+62,18,Amber,785);
+        else if (V.Inspecting())
+            Label(V.NextItem==Phase::Read ? TEXT("Дальше договор       1    Отменить"):
+                V.NextItem==Phase::Case ? TEXT("Дальше футляр       2    Отменить"):
+                V.NextItem==Phase::Tape ? TEXT("Дальше запись       3    Отменить"):
+                V.Public ? TEXT("Дальше       1  Договор       2  Футляр       3  Запись"):
+                TEXT("Дальше       1  Договор       2  Футляр"),X+20,Y+62,18,Mint,785);
+        else if (V.Now==Phase::Miss)
+            Label(V.NextItem==Phase::Stamp ? TEXT("[E    Повторить]       1    Без печати       2    К столу"):
+                V.NextItem==Phase::Choose ? TEXT("E    Повторить       [1    Без печати]       2    К столу"):
+                V.NextItem==Phase::Desk ? TEXT("E    Повторить       1    Без печати       [2    К столу]"):
+                TEXT("E    Повторить       1    Без печати       2    К столу"),X+20,Y+62,18,Amber,785);
         else if (V.Now==Phase::Choose)
         {
             Label(TEXT("1    Позвать Царёва       2    Подписать за двоих"),X+20,Y+58,18,Mint,785);
@@ -51,7 +60,8 @@ void APosadkaHud::ContractDirection(const APosadkaMode& Mode,float Top,float W,f
                 X+20,Y+88,17,Paper,785);
         }
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    К делу       1    Передумать"):TEXT("1    Передумать"),X+20,Y+62,19,Mint,785);
+            Label(V.Ready() ? TEXT("E    К делу       1    Передумать"):
+                V.NextItem==Phase::Desk ? TEXT("[1    Передумать]"):TEXT("1    Передумать"),X+20,Y+62,19,Mint,785);
         else Label(TEXT("49    /    БЕЗ КОПИИ"),X+20,Y+62,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,785);
         if (Warn) Label(Mode.ChapterWarning,X+20,Footer+26,16,Amber,785);

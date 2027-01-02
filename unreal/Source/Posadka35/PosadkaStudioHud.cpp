@@ -33,6 +33,13 @@ void APosadkaHud::StudioDirection(const APosadkaMode& Mode,float Top,float W,flo
                 (V.Heard&V.Bit()) ? TEXT("Переключись на второй канал."):TEXT("Осталась эта дорожка."),
                 X+20,Y+87,17,Paper,785);
         }
+        else if (V.Now==Phase::Listen)
+            Label(V.PassPhones ? TEXT("Tab    Отменить передачу"):TEXT("Tab    Отдать наушники после реплики"),
+                X+20,Y+59,18,Mint,785);
+        else if (V.Now==Phase::Miss)
+            Label(V.Again==Phase::Cue ? TEXT("[1    Повтор]       2    Виктория"):
+                V.Again==Phase::Mix ? TEXT("1    Повтор       [2    Виктория]"):TEXT("1    Повтор       2    Виктория"),
+                X+20,Y+59,18,Amber,785);
         else if (Cue)
         {
             const float Left=X+20,Scale=260.f;
@@ -44,12 +51,13 @@ void APosadkaHud::StudioDirection(const APosadkaMode& Mode,float Top,float W,flo
         }
         else if (Choice)
         {
-            Label(TEXT("1    Весь БПАН      2    Только Царёв      E    Слушать ещё"),X+20,Y+56,18,Mint,785);
+            Label(TEXT("1    Весь БПАН    2    Только Царёв    E    Ещё раз    Tab    К пульту"),X+20,Y+56,18,Mint,785);
             Label(V.Apology() ? TEXT("3    Извиниться в эфире и назвать всю команду"):
                 TEXT("Сольные титры оставят тебя без дорожки гаража."),X+20,Y+87,17,Paper,785);
         }
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    Подтвердить       1    Передумать"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
+            Label(V.Ready() ? TEXT("E    Подтвердить       1    Передумать"):
+                V.Reconsider ? TEXT("[1    Передумать]"):TEXT("1    Передумать"),X+20,Y+59,18,Mint,785);
         else Label(TEXT("51    /    ДОЛЯ ЗА РАБОТУ"),X+20,Y+59,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,785);
         if (Warn) Label(Mode.ChapterWarning,X+20,Footer+26,16,Amber,785);

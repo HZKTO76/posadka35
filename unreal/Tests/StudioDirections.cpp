@@ -66,6 +66,9 @@ void Run(int Hz,int Plan,bool Friend,int Pick,int Route,int Width,int Height)
         assert(H.Has("Извиниться в эфире")==(V.Now==Phase::Choose && Plan==2));
         assert(H.Has("Только Царёв")==(V.Now==Phase::Choose));
         assert(H.Has("1    Передумать")== (V.Now==Phase::Review));
+        assert(H.Has("К пульту")==(V.Now==Phase::Choose));
+        assert(H.Has("Отменить передачу")==(V.Now==Phase::Listen && V.PassPhones));
+        assert(H.Has("1    Повтор")==(V.Now==Phase::Miss));
         assert(H.Has("E    Подтвердить")==V.Ready());
         if (V.Now!=Phase::Cue) return;
         const auto& Zone=H.Boxes[3];
