@@ -1,5 +1,7 @@
 # Передний порог ВАЗ-2114
 
+В #344 измеряли только наружную фазу. [Продолжение в салоне](CabinEntry.md) меняет момент передачи управления. Теперь кадр 300 на 120 Гц открывает второй план. Команды ниже заканчивают наружную проверку на кадре 299.
+
 Продолжение #343. Ветка `codex/ue56-sill`. Код посадки в 9b9697d. Отдельный коммит 0238e69 открывает для чтения родителя и исходную точку каждого сустава P35G. Формат данных и сохранения остались прежними.
 
 [Утюг, 3,35 с, 115 КиБ](Sill/Utug.mp4) · [Царёв и Утюг до и после, 98 КиБ](Sill/Compare.jpg) · [Геометрия, 1 204 позы](Sill/Checks.csv) · [Стопы в компоненте](Sill/Feet.csv)
@@ -44,10 +46,10 @@ for actor in tsarev utug; do
     args=("$d/SillView" "$p" "$u")
     for side in left right; do
         python3 -B Tests/SillOverlap.py "${args[@]}" --panels "$d/panels" --actor "$actor" --side "$side" --hz 120 --csv --strict > "$d/$actor-$side.csv"
-        python3 -B Tests/SillOverlap.py "${args[@]}" --panels "$d/panels" --actor "$actor" --side "$side" --hz 120 --frames 0,49,91,153,179,226,257,269,284,300 --verify --strict
+        python3 -B Tests/SillOverlap.py "${args[@]}" --panels "$d/panels" --actor "$actor" --side "$side" --hz 120 --frames 0,49,91,153,179,226,257,269,284,299 --verify --strict
     done
     python3 -B Tests/SillView.py "${args[@]}" "$d/old" --panels "$d/panels" --actor "$actor" --frames 8 --before
-    python3 -B Tests/SillView.py "${args[@]}" "$d/new" --panels "$d/panels" --actor "$actor" --frames "$(seq -s, 0 50)"
+    python3 -B Tests/SillView.py "${args[@]}" "$d/new" --panels "$d/panels" --actor "$actor" --frames "$(seq -s, 0 49)"
 done
 ```
 

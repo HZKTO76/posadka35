@@ -3,6 +3,7 @@
 From unreal/ with PYTHONPATH=../tools/unreal:Content/Python:Tests:
 python -B Tests/SillView.py EXE DATA UTUG OUT --panels PATH --actor tsarev --frames 0,1,2
 Use --view high for a second look down between the door and the sill.
+Use --insert for the cut at frame 50 and --lock for a fixed cabin lens.
 Each actor uses his own P35H geometry, UVs and textures. No pose is interpolated.
 """
 import argparse
@@ -28,17 +29,29 @@ def render(args):
     scene = studio(args.samples, False)
     parts = meshes(Source(args.utug, 'utug') if args.actor == 'utug' else args.data)
     size = 4 + 24*sum(count for _, count in parts)
-    scene.render.resolution_x = scene.render.resolution_y = 576
+    if args.insert:
+        scene.render.resolution_x, scene.render.resolution_y = args.width, 9*args.width//16
+    else:
+        scene.render.resolution_x = scene.render.resolution_y = 576
     scene.render.image_settings.file_format = 'JPEG'
     scene.render.image_settings.quality = 94
     scene.view_settings.exposure = .34
     eye, focus, scene.camera.data.lens = VIEWS[args.view]
+    inside, _ = map(float, subprocess.check_output([args.exe.resolve(), '--clock']).split())
     aim(scene.camera, eye, focus)
     for light in scene.objects:
         if light.type == 'LIGHT':
             aim(light, light.location, (.02, -.42, .78))
 
     door, center = vehicle(args.data, args.panels)
+    if args.insert:
+        # Soft studio bounce at the windshield, shared by comparison shots.
+        lamp = bpy.data.lights.new("Windshield", type="AREA")
+        lamp.energy, lamp.size = 2.3, .52
+        fill = bpy.data.objects.new("Windshield", lamp)
+        scene.collection.objects.link(fill)
+        fill.location = center + point((18., 1., 124.))
+        aim(fill, fill.location, center + point((-36., -36., 108.)))
     Reader(args.data).place("saray_steering",center+point((-6.,0.,-2.)))
     args.out.mkdir(exist_ok=True, parents=True)
     cmd = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames]
@@ -55,6 +68,16 @@ def render(args):
                 raise ValueError(f'Invalid door transform at {key}')
             door.location = center + point((x, y, 0.))
             door.rotation_euler.z = -math.radians(yaw)
+            if args.insert:
+                t = int(key)/20 - inside
+                if t >= 0:
+                    lens = subprocess.check_output([args.exe.resolve(), '--lens', str(0 if args.lock else t)])
+                    values = list(map(float, lens.split()))
+                    scene.camera.data.lens = scene.camera.data.sensor_width / (2*math.tan(math.radians(values[6])/2))
+                    aim(scene.camera, center + point(values[:3]), center + point(values[3:6]))
+                else:
+                    scene.camera.data.lens = VIEWS[args.view][2]
+                    aim(scene.camera, eye, focus)
             apply(parts, frame)
             name = f'{args.actor}_{args.view}_{int(key):02d}.jpg'
             scene.render.filepath = str(args.out.resolve()/name)
@@ -69,6 +92,9 @@ if __name__ == '__main__':
         cli.add_argument(key, type=Path)
     cli.add_argument('--panels', type=Path, required=True)
     cli.add_argument('--actor', choices=('utug', 'tsarev'), required=True)
+    cli.add_argument('--width', type=int, choices=(512, 640, 768, 960), default=768)
+    cli.add_argument('--lock', action='store_true', help='lock the opening camera inside for comparison')
+    cli.add_argument('--insert', action='store_true', help='use the game camera for the seated shot')
     cli.add_argument('--before', action='store_true', help='short 15-degree pull, frames 0..8')
     cli.add_argument('--frames', required=True, help='comma-separated frame indices')
     cli.add_argument('--view', choices=VIEWS, default='side')

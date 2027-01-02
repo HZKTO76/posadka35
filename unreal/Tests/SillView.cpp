@@ -1,4 +1,4 @@
-#include "PosadkaSillPose.h"
+#include "PosadkaSillSeat.h"
 #include "PosadkaDoorSwing.h"
 #include "PosadkaDoorwayPose.h"
 #include "PosadkaDoorway.h"
@@ -28,6 +28,18 @@ template<class T> void Load(T& M,const std::filesystem::path& Path)
 }
 int main(int argc,char** argv)
 {
+    if (argc==2 && std::string_view(argv[1])=="--clock")
+    {
+        std::cout << D::Action::Interior << ' ' << D::Action::Crossing;
+        return 0;
+    }
+    if (argc==3 && std::string_view(argv[1])=="--lens")
+    {
+        const auto Lens=PosadkaSill::CabinShot::At(std::stof(argv[2]));
+        for (auto V:{Lens.Eye,Lens.Aim}) std::cout << V.X << ' ' << V.Y << ' ' << V.Z << ' ';
+        std::cout << Lens.Fov;
+        return 0;
+    }
     if (argc<5 || argc>7) return 1;
     const int Hz=argc>5 ? std::stoi(argv[5]):20;
     if (Hz<1 || Hz>240) return 2;
@@ -70,9 +82,11 @@ int main(int argc,char** argv)
         G.Sample(1.+T,0,0,0,0,0,2.f,B,&Layer.Posture);
         PosadkaFooting::Align(Hero,B,0,0,0);
         Door.Hand(B);
-        Layer.Gaze(Hero,B,2.f);
         const PosadkaSill::Frame S{float(Boarding.Across()),Right,{Side*1.485f,0,-.08f}};
-        S.Apply(G,B);
+        PosadkaSill::Settle Seat(S);
+        if (Seat.Inside()) Seat.Eyes(Layer);
+        Layer.Gaze(Hero,B,Seat.Inside() ? 0.f:2.f);
+        Seat.Apply(G,B,Partner);
         for (int J=0;J<25;++J)
         {
             const auto Pose=PosadkaReunion::Gesture::Get(B,J);
@@ -84,7 +98,8 @@ int main(int argc,char** argv)
             assert((Pose.Point(Base)+Parent.Point(Base)*(-1)).Size2()<1.e-10f);
         }
         std::cout.write(reinterpret_cast<const char*>(Panel),sizeof(Panel));
-        WardStream(std::cout,Hero,Matrices,{},Layer.Closed,Partner,false);
+        WardStream(std::cout,Hero,Matrices,{},Layer.Closed,Partner,false,
+            [&](const auto& V,auto& P,auto& N){Seat.Shape(V,P,N);});
     }
     return !std::cout;
 }

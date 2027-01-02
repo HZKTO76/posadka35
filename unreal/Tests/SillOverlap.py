@@ -1,5 +1,10 @@
 """Check either front 2114 entry with SillView's panel + WALK stream, no render.
 
+Default: exterior only. Add --insert to measure the separate cockpit shot.
+Only leg, pelvis and trunk support in the seat zone is expected in the insert.
+--strict still fails on glass, hands, rim, pillars, doors or loss of seat contact.
+The driver's head and hands must stay in frame and the passenger outside.
+
 python -B Tests/SillOverlap.py EXE DATA UTUG --panels PATH --actor utug --frames 0,4,8,12
 Requires NumPy and Blender's bpy. Each count is a BVH triangle pair, not a
 penetration depth. Body regions use dominant skin joints. The zone inside
@@ -84,7 +89,10 @@ def bvh(pts, indices):
 
 def zones(q):
     x, y, z = q.T
-    seat = (x < -3) & (x > -90) & (y > -60) & (y < -9) & (z < 129) & (z > 24.9)
+    # Stock cushion and backrest only. Exclude the adjacent B-pillar at
+    # Y <= -58.8 and the upper pillar near the roof. Both sides use |Y|.
+    seat = ((x < -3.9) & (x > -73) & (y > -58.7) & (y < -11) & (z > 35)
+            & ((z < 58.3) | ((x < -48) & (z < 111))))
     return np.select([z < 25, seat, z >= 129, (x < -8) & (y < -54),
                       (x >= 28) & (z > 95)], ['sill', 'seat', 'roof', 'post', 'glass'], 'trim')
 
@@ -135,7 +143,7 @@ def car(data, panels, right):
             # their vertices are outside the opening.
             tri = tri[((tri.max(1) >= [-112, -120, 0]) &
                        (tri.min(1) <= [112, 120, 155])).all(1)]
-        labels = zones(tri.mean(1)) if name == 'shell' else np.full(len(tri), name)
+        labels = zones(tri.mean(1)*[1, -1 if right else 1, 1]) if name == 'shell' else np.full(len(tri), name)
         target = moving if name == 'door' else static
         target.append((tri, labels))
     for items in (static, moving):
@@ -179,6 +187,43 @@ def overlap(car_parts, pose, triangles, joints, transform, cull=True):
     return hits
 
 
+def camera_space(exe, pose, second):
+    """Project into the 16:9 cabin lens, before UE post-processing."""
+    values = np.fromstring(subprocess.check_output([exe.resolve(), '--lens', str(second)]), sep=' ')
+    if values.shape != (7,) or not np.isfinite(values).all() or not 0 < values[6] < 180:
+        raise ValueError('bad cabin lens')
+    eye = values[:3]
+    front = values[3:6] - eye
+    front /= np.linalg.norm(front)
+    right = np.array([-front[1], front[0], 0.])
+    right /= np.linalg.norm(right)
+    up = np.cross(front, right)
+    basis = np.column_stack([right, up, front])
+    scale = np.array([1., 16/9])/math.tan(math.radians(values[6])/2)
+    return (pose - eye) @ basis, scale
+
+
+def frame_margins(points, scale, groups):
+    """Percentage left at the nearest edge for each focus area."""
+    for indices in groups:
+        selected = points[indices]
+        if np.any(selected[:, 2] <= 0):
+            raise ValueError('vertex behind the lens')
+        xy = selected[:, :2]*scale/selected[:, 2:3]
+        yield 50.*(1. - np.abs(xy).max())
+
+
+def passenger_clearance(points, scale, triangles):
+    """Conservative frustum rejection. Keep a whole triangle beyond at
+    least one side of the frame, even if none of its vertices are on screen.
+    Return the smallest separating distance along the image axes in cm.
+    """
+    x, y, z = points.T
+    dx, dy = z/scale[0], z/scale[1]
+    outside = np.column_stack((x-dx, -x-dx, y-dy, -y-dy, -z))
+    return np.min(np.max(np.min(outside[triangles], axis=1), axis=1))
+
+
 def check(args):
     path = args.utug/'runtime/utug.rig' if args.actor == 'utug' else args.data/'runtime/hero.rig'
     nv, triangles, joints = rig(path)
@@ -186,7 +231,12 @@ def check(args):
     origin = ORIGIN * [1, -1 if right else 1, 1]
     meshes = list(car(args.data, args.panels, right))
     command = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames, str(args.hz), args.side]
+    groups = [np.unique(triangles[np.isin(joints, ids)]) for ids in
+              ((4,), (7, 8, 21, 23), (11, 12, 22, 24))]
+    safe = np.full(len(groups), 100.)
+    clearance = float("inf")
     totals = Counter()
+    invalid = 0
     if args.csv:
         out = csv.writer(sys.stdout, lineterminator='\n')
         out.writerow(['frame', 'yaw', 'zone', 'actor_part', 'pairs', 'x_cm', 'y_cm', 'z_cm'])
@@ -203,6 +253,23 @@ def check(args):
                 full = overlap(meshes, pose, triangles, joints, transform, cull=False)
                 if hits.keys() != full.keys() or any(Counter(hits[k]) != Counter(full[k]) for k in hits):
                     raise RuntimeError(f'grid mismatch at {frame}')
+            # Never whitelist a collision simply because the shot is close.
+            # The stock driving key embeds thighs and hips in the upholstery.
+            if args.insert:
+                support = {('seat', area) for area in ('Lleg', 'Rleg', 'hips', 'trunk')}
+                bad = bool(hits.keys() - support) or ('seat', 'hips') not in hits
+                points, scale = camera_space(args.exe, pose, int(frame)/args.hz - args.cut)
+                if right:
+                    gap = passenger_clearance(points, scale, triangles)
+                    clearance = min(clearance, gap)
+                    bad |= gap <= 0.
+                else:
+                    margins = list(frame_margins(points, scale, groups))
+                    safe = np.minimum(safe, margins)
+                    bad |= min(margins) <= 0.
+            else:
+                bad = bool(hits)
+            invalid += int(bad)
             if args.csv and not hits:
                 out.writerow([frame, round(transform[2], 3), 'clear', '', 0, '', '', ''])
             items = []
@@ -219,8 +286,12 @@ def check(args):
                 print(frame, ' '.join(items) or 'clear', flush=True)
         if proc.stdout.read(1) or proc.wait():
             raise ValueError('invalid SillView stream')
-    print(args.actor, 'pairs', dict(totals), file=sys.stderr)
-    return int(args.strict and bool(totals))
+    print(args.actor, args.side, 'pairs', dict(totals), 'unexpected frames', invalid, file=sys.stderr)
+    if args.insert and right:
+        print('passenger outside frame, min cm along image axes', round(clearance, 2), file=sys.stderr)
+    if args.insert and not right:
+        print('minimum frame margin %, head/left/right', safe.round(2), file=sys.stderr)
+    return int(args.strict and invalid > 0)
 
 
 if __name__ == '__main__':
@@ -234,11 +305,17 @@ if __name__ == '__main__':
     cli.add_argument('--side', choices=('left','right'), default='left')
     cli.add_argument('--csv', action='store_true')
     cli.add_argument('--verify', action='store_true', help='compare to a second pass using all actor triangles')
-    cli.add_argument('--strict', action='store_true', help='fail on any hit, including seat and hand contacts')
+    cli.add_argument('--strict', action='store_true', help='fail on unexpected contacts within this shot')
+    cli.add_argument('--insert', action='store_true', help='test seated shot, requiring support of the hips')
     args = cli.parse_args()
+    cut, end = map(float, subprocess.check_output([args.exe.resolve(), '--clock']).split())
+    args.cut = cut
+    first, stop = (round(cut*args.hz), round(end*args.hz)+1) if args.insert else (0, round(cut*args.hz))
     if not args.frames:
-        args.frames = ','.join(map(str, range(5*args.hz//2 + 1)))
+        args.frames = ','.join(map(str, range(first, stop)))
     frames = args.frames.split(',')
     if not all(i.isascii() and i.isdecimal() for i in frames) or len(set(map(int, frames))) != len(frames):
         cli.error('expected comma-separated distinct nonnegative integers')
+    if not all(first <= int(i) < stop for i in frames):
+        cli.error('frame outside selected shot (use --insert for cockpit)')
     sys.exit(check(args))

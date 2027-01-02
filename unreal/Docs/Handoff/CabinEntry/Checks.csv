@@ -1,0 +1,9 @@
+actor,side,shot,hz,first,last,poses,unexpected_pairs,seat_pairs_min,seat_pairs_max,seat_pairs_final
+tsarev,left,out,120,0,299,300,0,0,0,0
+tsarev,left,cab,120,300,420,121,0,2231,2302,2237
+tsarev,right,out,120,0,299,300,0,0,0,0
+tsarev,right,cab,120,300,420,121,0,2232,2294,2232
+utug,left,out,120,0,299,300,0,0,0,0
+utug,left,cab,120,300,420,121,0,1672,1693,1693
+utug,right,out,120,0,299,300,0,0,0,0
+utug,right,cab,120,300,420,121,0,1675,1694,1692

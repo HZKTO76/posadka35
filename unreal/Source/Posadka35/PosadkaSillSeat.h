@@ -15,7 +15,9 @@ struct CabinShot
     static CabinShot At(float T)
     {
         const float A=Ease(T,0.f,1.f);
-        return {{24.f,29.f-2.f*A,110.f+2.f*A},{-25.f,-42.f,100.5f+1.2f*A},74.f-.75f*A};
+        // Keep the passenger's near sleeve outside the frame, including
+        // when Tsarev takes the right seat in the padded jacket.
+        return {{24.f,20.f-A,110.f+1.5f*A},{-14.f,-42.f,101.f+.6f*A},78.f-.5f*A};
     }
 };
 
