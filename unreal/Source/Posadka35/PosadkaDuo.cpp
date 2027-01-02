@@ -97,6 +97,10 @@ bool APosadkaMode::TickDuo()
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
     if (!Press(EKeys::Tab) || Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::R) || Press(EKeys::F))
         return false;
+    // После ареста Утюг недоступен до встречи у ворот. При переходе
+    // из читки остаётся доступным возврат от Утюга к Царёву.
+    if (Chapters.Book.Page>=1 && Chapters.Book.Page<=7 &&
+        Story.Lead==PosadkaStory::Hero::Tsarev) return true;
     const bool Halt=Chapters.Book.Page==79;
     const bool Roof=Chapters.Book.Page==86;
     const bool Rocco=Chapters.Book.Page==87;

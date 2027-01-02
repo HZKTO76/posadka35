@@ -852,6 +852,12 @@ public:
     PosadkaCafe::Ignition Starter;
     void StarterSound(PosadkaCafe::Ignition::Event Turn);
     bool bCafeMenu=false;
+    int CafeHandoff=0;
+    bool FinishCafe();
+    void AdvanceCafe(float Dt,bool bRespond);
+    bool bChapterProbe=false;
+    int32 ChapterProbeWait=0,ChapterProbeCuts=0;
+    bool TickChapterProbe();
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();

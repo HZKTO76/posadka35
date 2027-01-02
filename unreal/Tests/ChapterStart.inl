@@ -1,0 +1,110 @@
+// Player route through the prologue. Keep TickSession's input priority:
+// a key that completed a chapter must not also switch the driver in TickDuo.
+void CheckChapterStart(const fs::path& Root)
+{
+    const auto Old=FPaths::Root;
+    int Count=0;
+    for (int Hz:{30,60,120}) for (int Pick:{1,2,3}) for (bool Hit:{false,true})
+        for (int Fault:{0,1,2,3})
+    {
+        FPaths::Root=(Root/("prologue-"+std::to_string(++Count))).string();
+        APosadkaMode M;
+        M.BeginChapters();
+        auto& Book=M.Chapters.Book;
+        auto Step=[&](K Key)
+        {
+            M.User.Key=Key;
+            if (!M.TickChapters(1.f/Hz)) M.TickDuo();
+            M.User.Key=K::None;
+            assert(M.Car->Pilot->HasRole(M.Story.Lead==Hero::Utyug));
+        };
+        assert(!Book.Page && M.Story.Lead==Hero::Tsarev && M.ChapterWarning.IsEmpty());
+        Step(K::E);
+        assert(!M.bCafeMenu);
+        M.Steady=false;
+        Step(K::Tab);
+        assert(M.Story.Lead==Hero::Tsarev);
+        M.Steady=true;
+        Step(K::Tab);
+        assert(M.Story.Lead==Hero::Utyug);
+        M.Car->At.X=4500.1;
+        Step(K::E);
+        assert(!M.bCafeMenu);
+        M.Car->At.X=4500.;
+        Step(K::E);
+        assert(M.bCafeMenu);
+        Step(Pick==1?K::One:Pick==2?K::Two:K::Three);
+        assert(M.Cafe.Open && M.Lives==1);
+        M.ActorReady=Fault==0;
+        for (int I=0;I<10*Hz;++I)
+            Step(Hit && I==Hz*5/2 ? K::E:K::None);
+        assert(!M.Cafe.Open && !M.Lives);
+        const int Actual=Hit ? Pick:2;
+        if (Fault)
+        {
+            assert(!Book.Page && M.CafeHandoff==Actual && M.Story.Lead==Hero::Utyug);
+            Step(K::Tab);
+            assert(!Book.Page && !fs::exists(ChapterFile().c_str()));
+            M.ActorReady=true;
+            if (Fault==2 || Fault==3)
+            {
+                if (Fault==3) M.Pursuit.Stars=1;
+                Step(Fault==2 ? K::BackSpace:K::Tab);
+                assert(!M.CafeHandoff && !Book.Page && M.Story.Lead==Hero::Utyug);
+                assert(!fs::exists(ChapterFile().c_str()));
+                continue;
+            }
+            Step(K::Tab);
+        }
+        assert(Book.Page==1 && Book.Choice[0]==Actual && !M.CafeHandoff);
+        assert(M.Story.Lead==Hero::Tsarev && M.ChapterRole());
+        Step(K::Tab);
+        assert(M.Story.Lead==Hero::Tsarev);
+        APosadkaMode Again;
+        Again.BeginChapters();
+        assert(Again.ChapterWarning.IsEmpty() && Again.Chapters.Book.Encode()==Book.Encode());
+        assert(Again.Story.Lead==Hero::Tsarev && !Again.CafeHandoff);
+        Step(K::E);
+        assert(M.Debt.Active());
+        Step(K::BackSpace);
+        assert(!M.Debt.Active());
+        // A packaged test may run on a PC with an existing campaign.
+        APosadkaMode Probe;
+        Probe.bChapterProbe=true;
+        Probe.BeginChapters();
+        assert(Probe.ChapterDisk.empty() && Probe.ChapterWarning.IsEmpty() && !Probe.Chapters.Book.Page);
+        assert(Probe.Chapters.Book.Record(Actual==1?2:1,true));
+        Probe.SaveChapters();
+        assert(Probe.ChapterWarning.IsEmpty() && Probe.ChapterDisk.empty());
+        std::string After;
+        assert(ReadChapters(After) && After==Again.ChapterDisk);
+    }
+    // Real packaged launch flow, simulated actors and viewport.
+    for (int Fault=0;Fault<=7;++Fault)
+    {
+        APosadkaMode M;
+        M.bChapterProbe=M.bLeadPending=true;
+        M.BeginChapters();
+        M.Stage=Fault!=1;
+        M.Steady=Fault!=2;
+        M.StoryPoints.Valid=Fault!=3;
+        if (Fault==4) M.bStory=true;
+        int Calls=0;
+        do
+        {
+            ++Calls;
+            if (Calls==180 && Fault==5) M.Guest.Partner=false;
+            if (Calls==470 && Fault==6) M.User.View=M.Car;
+            if (Calls==600 && Fault==7) M.ActorReady=false;
+            assert(Calls<=600);
+        } while (!M.TickChapterProbe());
+        assert(M.Error.IsEmpty()==(Fault==0));
+        assert(!M.Lives && !M.Cafe.Open && M.Car->Ticking && M.ChapterDisk.empty());
+        if (!Fault)
+            assert(Calls==600 && M.ChapterProbeCuts==63 && M.Chapters.Book.Page==1 &&
+                   M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
+        else assert(!M.Chapters.Book.Page);
+    }
+    FPaths::Root=Old;
+    std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
+}

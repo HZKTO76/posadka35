@@ -24,9 +24,25 @@ if ($Fault -eq 'import') { throw 'Fixture import failed' }
 @'
 param($Binary,$WorkingDirectory,$Arguments,$Log)
 if ($Only) { throw 'Unexpected packaged game launch.' }
-if ($Arguments -notmatch '\B-PosadkaStory\b' -or $Arguments -notmatch '\B-PosadkaSmoke\b' -or
+$Chapters = $Arguments -match '\B-PosadkaChapters\b'
+$Story = $Arguments -match '\B-PosadkaStory\b'
+if ($Chapters -eq $Story -or $Arguments -notmatch '\B-PosadkaSmoke\b' -or
     $Arguments -notmatch '\B-PosadkaPackage\b') {
     throw 'Missing packaged witness check'
+}
+if (-not $Arguments.Contains('-abslog="' + $Log + '"') -or (Test-Path -LiteralPath $Log)) {
+    throw 'Every launch must use a fresh log'
+}
+$Runs.Add($Story)
+if ($Chapters) {
+    if ($Fault -eq 'chapterLaunch') { return 9 }
+    if ($Fault -eq 'chapterSilent') { return 0 }
+    $Message = 'POSADKA_SMOKE_OK'
+    if ($Fault -ne 'chapterMissing') { $Message += ' POSADKA_CHAPTER_START_OK cuts=6 page=1' }
+    if ($Fault -eq 'chapterWrongPage') { $Message += '0' }
+    if ($Fault -eq 'chapterConflict') { $Message += ' POSADKA_SMOKE_FAILED' }
+    [IO.File]::WriteAllText($Log, $Message)
+    return 0
 }
 if ($Fault -eq 'launch') { return 7 }
 if ($Fault -eq 'silent') { return 0 }
@@ -62,12 +78,17 @@ exit 0
 
 function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', [bool]$Tested = $false) {
     $Output = Join-Path $Tmp ([guid]::NewGuid().ToString('N'))
+    $Runs = [System.Collections.Generic.List[bool]]::new()
     $Failure = ''
     try { & $Build -Engine $Tmp -Output $Output -PackageOnly:$Only -ZipAfterSmoke:$Tested }
     catch { $Failure = $_.Exception.Message }
     if ($Expected) {
         if (-not $Failure.Contains($Expected)) { throw "For $Fault expected $Expected but saw '$Failure'." }
     } elseif ($Failure) { throw $Failure }
+    if (-not $Expected -and (($Only -and $Runs.Count -ne 0) -or
+        (-not $Only -and ($Runs.Count -ne 2 -or -not $Runs[0] -or $Runs[1])))) {
+        throw 'Expected the story and chapter clients in separate processes'
+    }
     $Files = @(if (Test-Path -LiteralPath $Output) { Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.zip' })
     if ($Fault -or $Expected -or (-not $Only -and -not $Tested)) {
         if ($Files.Count) { throw 'Unexpected published ZIP.' }
@@ -114,11 +135,11 @@ try {
     Test-Package $false pair 'smoke test failed' $true
     Test-Package $false pairOnly 'smoke test failed' $true
     Test-Package $false music 'smoke test failed' $true
-    foreach ($Issue in 'voices','carry','shortBank','prefix') {
+    foreach ($Issue in 'voices','carry','shortBank','prefix','chapterLaunch','chapterSilent','chapterMissing','chapterWrongPage','chapterConflict') {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and seventeen failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and twenty-two failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)

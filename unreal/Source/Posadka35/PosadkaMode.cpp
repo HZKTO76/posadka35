@@ -287,7 +287,10 @@ void APosadkaMode::BeginPlay()
     if (!Smoke && FParse::Param(FCommandLine::Get(),TEXT("Crossing"))) StartIndex=-1;
     bStory=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk &&
         FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory"));
-    bFreeDuo=!Smoke && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
+    bChapterProbe=Smoke && FParse::Param(FCommandLine::Get(),TEXT("PosadkaPackage")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters")) &&
+        !FParse::Param(FCommandLine::Get(),TEXT("PosadkaStory"));
+    bFreeDuo=(!Smoke || bChapterProbe) && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
     bChapters=bFreeDuo && FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters"));
     int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
     FString WantedCar;
@@ -1712,7 +1715,14 @@ void APosadkaMode::TickSession(float DeltaSeconds)
     }
     if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaSmoke")))
     {
-        if (Driver && Car && Error.IsEmpty()) CheckWorld();
+        if (Driver && Car && Error.IsEmpty())
+        {
+            if (bChapterProbe)
+            {
+                if (!TickChapterProbe()) return;
+            }
+            else CheckWorld();
+        }
         if (!Driver || !Car || !Error.IsEmpty())
             UE_LOG(LogTemp, Error, TEXT("POSADKA_SMOKE_FAILED %s"), *Error);
         else

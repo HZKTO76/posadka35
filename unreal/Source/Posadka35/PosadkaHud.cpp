@@ -43,6 +43,8 @@ FString DuoHint(const APosadkaMode& Mode)
     const FString Other=UTF8_TO_TCHAR(PosadkaStory::Name(Mode.Story.Partner()));
     if (Mode.Pursuit.Stars) return TEXT("Сначала уйди от погони");
     if (Mode.Car->TyreState().Overturned) return TEXT("Верни машину на колёса");
+    if (Mode.bChapters && Mode.Chapters.Book.Page>=1 && Mode.Chapters.Book.Page<=7 &&
+        Mode.Story.Lead==PosadkaStory::Hero::Tsarev) return TEXT("Утюг под арестом");
     if (Mode.bChapters && !Mode.Chapters.Open && Mode.Chapters.Book.Page>=6 &&
         Mode.Chapters.Book.Page<=8 && !Mode.Gate.Handoff && Mode.Story.Lead==PosadkaStory::Hero::Tsarev)
         return TEXT("До встречи у ворот");

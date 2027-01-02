@@ -8,6 +8,7 @@
 #include "PosadkaChapters.h"
 #include "PosadkaPlayout.h"
 #include "PosadkaCafe.h"
+#include "PosadkaCafePose.h"
 #include "PosadkaDebt.h"
 #include "PosadkaFreight.h"
 #include "PosadkaDitch.h"
@@ -77,7 +78,8 @@ struct FVector2D
 };
 struct Seat
 {
-    bool Ready=true,Partner=false;
+    bool Ready=true,Partner=false,Visible=false;
+    bool IsVisible() const {return Visible;}
     bool HasRole(bool Friend) const {return Partner==Friend;}
     bool SetPartner(bool Friend){if (!Ready) return false;Partner=Friend;return true;}
 };
@@ -85,6 +87,9 @@ bool IsValid(const Seat* V){return V!=nullptr;}
 struct Vehicle
 {
     Seat DriverSeat;
+    bool Ticking=true;
+    bool IsActorTickEnabled() const {return Ticking;}
+    bool DriverVisible() const {return true;}
     Seat* Pilot=&DriverSeat;
     bool Overturned=false;
     bool bGrounded=true,ContactPatch[4]={true,true,true,true};
@@ -636,10 +641,45 @@ struct APosadkaMode
         if (Ev==PosadkaCafe::Ignition::Event::Started) ++Fires;
     }
     bool bCafeMenu=false;
+    int CafeHandoff=0;
+    bool FinishCafe();
+    void AdvanceCafe(float Dt,bool bRespond);
+    bool bChapterProbe=false;
     int Lives=0,Tracks=0;
-    bool StartCafe() {++Lives; return Stage;}
-    bool UpdateCafe() const {return Camera;}
-    void StopCafe() {Cafe={};--Lives;}
+    // The set is virtual. The shot timing, player roles and book are live.
+    bool bChapters=true,bFreeDuo=true,bStory=false,bStoryRehearsal=true,bLeadPending=false;
+    int ChapterProbeWait=0,ChapterProbeCuts=0,FirstCut=-1;
+    FString Error;
+    Seat Guest{true,true},CafeAuthor{};
+    Seat* FirstFriend=&Guest;
+    Seat* FirstAuthor=&CafeAuthor;
+    Seat* FirstEye=nullptr;
+    bool FirstRoom=false;
+    void RestoreLead(){bLeadPending=false;}
+    bool TickChapterProbe();
+    bool UpdateCafe()
+    {
+        FirstCut=PosadkaCafe::Camera(Cafe).Cut;
+        CafeAuthor.Visible=Cafe.Author();
+        Guest.Visible=!Cafe.Author();
+        return Camera;
+    }
+    bool StartCafe()
+    {
+        ++Lives;
+        FirstRoom=true;
+        User.View=FirstEye=&Guest;
+        Car->Ticking=false;
+        return Stage && UpdateCafe();
+    }
+    void StopCafe()
+    {
+        Cafe={};--Lives;
+        FirstRoom=false;
+        FirstEye=nullptr;
+        User.View=Car;
+        Car->Ticking=true;
+    }
     void CafeSound() {++Tracks;}
     bool TickCafe(float Dt);
     bool TickDebt(float Dt);
@@ -717,6 +757,8 @@ struct APosadkaMode
         bool WasInputKeyJustPressed(EKeys K) const {return Key==K || (Chord!=EKeys::None && Chord==K);}
         bool HoldingE=false,WestGas=false;
         bool IsInputKeyDown(EKeys K) const {return Key==K || (K==EKeys::E && HoldingE) || (K==EKeys::W && WestGas);}
+        void* View=nullptr;
+        void* GetViewTarget() const {return View;}
         Vehicle* GetPawn() const {return Pawn;}
     } User,*Driver=&User;
     PosadkaPursuit::Chase Pursuit;
@@ -773,7 +815,10 @@ struct APosadkaMode
     bool TickChapters(float Dt);
     void Key(EKeys K,int Hz=60) {User.Key=K;TickChapters(1.f/Hz);User.Key=EKeys::None;}
 };
+using TCHAR=char;
+#define UE_LOG(...)
 #include "LiveChapterMode.inl"
+#undef UE_LOG
 using K=EKeys;
 using Hero=PosadkaStory::Hero;
 namespace
@@ -1250,8 +1295,12 @@ void Disk()
     }
 }
 }
+#include "ChapterStart.inl"
+#include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
+    if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--chapter-start") {CheckChapterStart(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);VoiceTrip(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--warm") {WarmRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--proof") {ProofRuns(argv[1]);return 0;}
@@ -1318,6 +1367,8 @@ int main(int argc,char** argv)
     const fs::path Root(argv[1]);
     FPaths::Root=(Root/"disk").string();
     Disk();
+    CheckChapterWrite(Root);
+    CheckChapterStart(Root);
     CorruptTrip();
     VoiceTrip(Root);
     VoiceTrip(Root,true);

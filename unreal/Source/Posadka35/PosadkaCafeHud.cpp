@@ -64,6 +64,7 @@ void APosadkaHud::CafeDirection(const APosadkaMode& Mode,float Top)
     const auto* Prompt=D<0 ? TEXT("Точка недоступна"):
         !bNear ? TEXT("M   Найти отметку на карте"):
         !Mode.CanPassKey() || Mode.Walker || Mode.Variant!=PosadkaLineup::Torp ? TEXT("Остановись в Читырке"):
+        Mode.CafeHandoff ? TEXT("Tab   Повторить передачу Царёву"):
         bUtug!=bNeedFriend ? (bNeedFriend ? TEXT("Tab   Передать руль Утюгу"):TEXT("Tab   Передать руль Царёву")):
         Key.Active() ? (Key.Window() ? TEXT("Схватило! Отпусти E"):TEXT("Держи E до вспышки")):
         Key.Missed ? TEXT("Заглохла. Снова удерживай E"):
@@ -80,6 +81,6 @@ void APosadkaHud::CafeDirection(const APosadkaMode& Mode,float Top)
         Box(46,Top+71,340,6,Dim);
         Box(46,Top+71,340.f*float(Key.T/Key.Limit()),6,Key.Window() ? Cool:Gold);
     }
-    else Label(Trip.Active() ? TEXT("Backspace   Вернуться к выбору"):TEXT("I   Перейти к читке"),46,Top+77,15,Dim,345);
+    else Label((Trip.Active() || Mode.CafeHandoff) ? TEXT("Backspace   Вернуться к выбору"):TEXT("I   Перейти к читке"),46,Top+77,15,Dim,345);
     if (bWarn) Label(Mode.ChapterWarning,46,Top+106,15,Gold,345);
 }
