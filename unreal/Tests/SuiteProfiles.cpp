@@ -43,7 +43,7 @@ void Listen(Take& V,int Hz)
     assert(V.Now!=Before || V.Ready());
 }
 
-// Подаём второй фронт E в заданное время. При дробной границе последний
+// Доводим индикатор до заданного времени. При дробной границе последний
 // кадр короче, чем 1/Hz. Часы сцены напрямую не переставляем.
 void Tap(Take& V,int Hz,double Elapsed)
 {
@@ -64,7 +64,10 @@ void Tap(Take& V,int Hz,double Elapsed)
         V.Advance(Bad,0,true);
         assert(V.Tapping && V.T==Before && V.Clock==Clock && V.Progress()==Point);
     }
-    V.Advance(Elapsed,0,true);
+    V.Advance(Elapsed,0,false);
+    // После последнего зелёного кадра игра уже сбросила серию.
+    // Следующее E станет первым ударом новой пары.
+    if (V.Tapping) V.Advance(Dt,0,true);
 }
 
 void CheckSignal(Take Wait,int Hz)
@@ -80,6 +83,9 @@ void CheckSignal(Take Wait,int Hz)
         if (!Hit)
         {
             assert(V.Now==Phase::Signal && V.Progress()==Point && V.T==0.);
+            auto Retry=V;
+            Retry.Advance(1./Hz,0,true);
+            assert(Retry.Tapping && !Retry.Miss && Retry.T==0.);
             Tap(V,Hz,.8);
         }
         assert(V.Now==Phase::Support && V.Helped && V.Reply==1);
