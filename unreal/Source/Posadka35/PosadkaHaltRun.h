@@ -53,6 +53,9 @@ struct Take : Order
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,Hit=-1.,Early=0.;
     bool Repeated=false;
+    // При пересмотре решения поза возвращается из финальной паузы.
+    // Часы сцены продолжают идти и при немедленном выборе нового ответа.
+    double ReturnAt=-2.;
     static constexpr double FirstGap=1.,LastGap=1.7;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
@@ -112,7 +115,7 @@ struct Take : Order
         }
         if (Ready())
         {
-            if (Tab && !Digit && !E && !Called) {Pick=0;Cut(Phase::Choice);}
+            if (Tab && !Digit && !E && !Called) {ReturnAt=Clock;Pick=0;Cut(Phase::Choice);}
             return;
         }
         if (T+1.e-6<(Now==Phase::Lift ? LiftSeconds:Now==Phase::Listen ? ListenSeconds:Seconds*Parts())) return;

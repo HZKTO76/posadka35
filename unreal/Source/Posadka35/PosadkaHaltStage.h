@@ -58,7 +58,9 @@ inline Shot Camera(const Take& V)
 inline float Attend(const Take& V)
 {
     using PosadkaFace::Ramp;
-    return V.Now==Phase::Entry ? .28f+.70f*Ramp(float(V.T),.2f,6.f):
+    if (V.Now==Phase::Choice || V.Now==Phase::Source)
+        return .20f+.35f*Ramp(float(V.Clock-V.ReturnAt),0.f,1.22f);
+    return V.Now==Phase::Entry ? .28f+.72f*Ramp(float(V.T),.2f,6.f):
         V.Now==Phase::Lift ? 1.f-.45f*float(Pull(V)):V.Now==Phase::After ?
         .55f-.35f*Ramp(float(V.T),4.5f,9.f):V.Now==Phase::Review ? .20f:.55f;
 }
@@ -67,8 +69,10 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     using PosadkaFace::Beat;
     const float T=float(V.T),A=LocalTime(V),Clock=float(V.Clock);
     const float S=Friend ? 1.f:-1.f;
-    const float Ache=V.Now==Phase::Listen ? Beat(T,.90f,1.55f,2.8f,4.5f):
-        V.Now==Phase::After ? Beat(T,-1.25f,-.71f,.15f,2.64f):0.f;
+    // Последняя реакция длится через склейку с планом 726.
+    constexpr float Pause=float(ListenSeconds);
+    const float Ache=V.Now==Phase::Listen || V.Now==Phase::After ?
+        Beat(V.Now==Phase::Listen ? T:T+Pause,.90f,1.55f,Pause+.15f,Pause+2.64f):0.f;
     const float Look=V.Now==Phase::After ? Beat(T,5.36f,6.68f,9.5f,11.64f):0.f;
     PosadkaFace::Cue F;
     F.Glance=-S*(.12f+.62f*Look)+.03f*std::sin(Clock*1.9f);
@@ -137,7 +141,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     PosadkaFirst::Bow(Bones,.073f+.32f*Attend(V));
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const float Hold=V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
-        V.Now==Phase::After ? 1.f-Ramp(T,1.55f,3.f):V.Now==Phase::Review ? 0.f:1.f;
+        V.Now==Phase::After ? 1.f-Ramp(T,1.55f,3.f):V.Now==Phase::Review ? 0.f:
+        Ramp(float(V.Clock-V.ReturnAt),.09f,1.78f);
     auto Target=Friend ? Contact(V):Shoulder(V,47.,-16.,13.);
     if (Friend)
     {
