@@ -672,6 +672,13 @@ bool APosadkaMode::UpdateStarlet()
     Perform(StarletFriend,S::Partner(Motel),S::ShowPartner(Motel));
     const auto WorldPoint=[&](S::Point V){return StarletRoom->GetActorLocation()+FVector(V.X,V.Y,V.Z);};
     const FVector Eye=WorldPoint(Frame.Eye),Target=WorldPoint(Frame.Target);
+    // Повтор входа или заново показанное окно подъёма могут вернуть
+    // ту же камеру на исходную отметку без смены номера плана.
+    // Сравнить до перемещения, чтобы повторный показ той же позы
+    // в этом кадре не сообщал движку о второй склейке.
+    const bool Retake=Motel.Number==79 && Motel.Halt.T==0. &&
+        (Motel.Halt.Now==PosadkaHalt::Phase::Entry || Motel.Halt.Now==PosadkaHalt::Phase::Lift) &&
+        (StarletEye->GetActorLocation()-Eye).SizeSquared()>1.e-8;
     StarletEye->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
     auto* Lens=StarletEye->GetCameraComponent();
     Lens->SetFieldOfView(float(Frame.Fov));
@@ -680,7 +687,7 @@ bool APosadkaMode::UpdateStarlet()
         Driver->SetViewTarget(StarletEye);
         if (Driver->GetViewTarget()!=StarletEye) return false;
     }
-    if (Cut && Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
+    if ((Cut || Retake) && Driver->PlayerCameraManager) Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
     StarletCut=Frame.Cut;
     return true;
 }

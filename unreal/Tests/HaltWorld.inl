@@ -44,6 +44,56 @@ static void Reject()
     }
 }
 
+// Повтор в том же плане 715, автоматический возврат в 718
+// и обычная склейка 716 → 715 при явном повторе со второй реплики.
+static void Retakes()
+{
+    int Misses=0;
+    for (int Hz:{30,60,120}) for (bool Stolen:{false,true}) for (int From:{715,718,716})
+    {
+        APosadkaMode M(false);
+        auto& N=M.Motel;
+        N=HaltReview::Start(1);
+        assert(M.StartStarlet());
+        const int Frames=(From==715 ? 29:From==718 ? 102:34)*Hz/10;
+        for (int I=0;I<Frames;++I) HaltReview::Next(N,1,I*120/Hz,Hz);
+        assert(M.UpdateStarlet() && M.StarletCut==From);
+        Verify(M);
+        const int Before=M.User.Cuts;
+        const auto* Eye=M.StarletEye;
+        const auto Origin=Eye->GetActorLocation();
+        if (Stolen) M.User.View=&M.Other;
+        if (From==718)
+        {
+            assert(N.Halt.Window());
+            N.Halt.Advance(.6,0,false);
+            assert(N.Halt.Repeated && !N.Halt.Caught);
+        }
+        else N.Halt.Begin(HaltReview::Book(false),{});
+        N.T=N.Halt.T;N.Clock=N.Halt.Clock;
+        assert(!N.T && N.Halt.Now==(From==718 ? X::Phase::Lift:X::Phase::Entry));
+        if (Stolen)
+        {
+            assert(!M.UpdateStarlet());
+            M.StopStarlet();Restored(M,true);
+            assert(M.User.View==&M.Other && M.User.Cuts==Before);
+            continue;
+        }
+        assert(M.UpdateStarlet() && M.StarletEye==Eye);
+        Verify(M);
+        const int Cuts=M.User.Cuts-Before;
+        const double Jump=std::sqrt((Eye->GetActorLocation()-Origin).SizeSquared());
+        std::fprintf(stderr,"Halt %d Hz: %d -> %d, %.3f cm, cuts=%d\n",Hz,From,M.StarletCut,Jump,Cuts);
+        assert(M.StarletCut==(From==718 ? 718:715));
+        if (Cuts!=1) ++Misses;
+        assert(M.UpdateStarlet() && M.User.Cuts==Before+Cuts);
+        HaltReview::Next(N,1,0,Hz);
+        assert(M.UpdateStarlet() && M.User.Cuts==Before+Cuts);
+        M.StopStarlet();Restored(M,true);
+    }
+    assert(!Misses);
+}
+
 // Отмена при нажатой ручке, за порогом и во время закрытия.
 // Новый дубль в том же мире не должен получить старые трансформы.
 static void Leave()
@@ -215,6 +265,7 @@ static unsigned long long Run(int Plan,int Hz)
 static int HaltCases()
 {
     HaltWorld::Reject();
+    HaltWorld::Retakes();
     HaltWorld::Leave();
     HaltWorld::Transfer();
     std::puts("hz,plan,frames,cuts,gap_frames,lift_frames,taps,ticket_frames,stub_frames,shots_hex");
