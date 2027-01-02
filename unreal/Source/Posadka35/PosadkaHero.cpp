@@ -26,7 +26,7 @@
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaDoorwayPose.h"
-#include "PosadkaSillPose.h"
+#include "PosadkaSillSeat.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -647,7 +647,10 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     }
     if (bPull || bDoor) PosadkaDitch::Perform(bSuccess,DoorTime,Arms,Layer);
     const bool bAtDoor=bWalk && !bPull && !bMoment && !bRelease && S.AtDoor.Gain>0.f;
-    if (bAtDoor) S.AtDoor.Look(Layer);
+    PosadkaSill::Settle Seat(S.Crossing);
+    const bool bCabin=bAtDoor && Seat.Inside();
+    if (bCabin) Seat.Eyes(Layer);
+    else if (bAtDoor) S.AtDoor.Look(Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
     const float FilmTime=Ward ? float(std::max(0.,Ward->T)):0.f;
@@ -705,7 +708,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f || bRim!=S.bRim ||
         (bRim && (S.Hands!=S.LastHands || FMath::Abs(S.Column-S.LastColumn)>.002f));
     const bool bBlink=bCreate || S.Closed!=Closed;
-    if (!bDirected) Layer.Gaze(Avatar,Matrices,Steer);
+    if (!bDirected) Layer.Gaze(Avatar,Matrices,bCabin ? 0.f:Steer);
     const float* Eyes=Matrices+25*12;
     if (bCreate || FMemory::Memcmp(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes))!=0)
     {
@@ -772,8 +775,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         });
     if (bAtDoor)
     {
-        S.AtDoor.Hand(Matrices);
-        S.Crossing.Apply(S.Data->Clips,Matrices);
+        if (!bCabin) S.AtDoor.Hand(Matrices);
+        Seat.Apply(S.Data->Clips,Matrices,bPartner);
     }
     if (bTurn)
     {
@@ -787,6 +790,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                     const auto Open=P;
                     PosadkaDitch::Grip(bSuccess,DoorTime,V,P);
                     if (Hold<1.f) P=Open*(1.f-Hold)+P*Hold;
+                });
+        }
+        else if (Seat.Hold)
+        {
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    Seat.Shape(V,P,N,&Tangent);
                 });
         }
         else if (bPassenger && S.Grip.Hold()>0.f)

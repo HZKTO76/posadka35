@@ -204,6 +204,19 @@ int main()
         assert(p.A.Visible && p.A.Refreshes==Before+1);
         Camera(.18f);
         assert(p.A.Visible && p.A.Refreshes==Before+1);
+        // The cockpit cut may follow an occluded shoulder camera.
+        Camera(.10f);
+        assert(!p.A.Visible);
+        W.CabinEye={24.,29.,110.};
+        W.CabinAngle={-4.,-122.,0.};
+        W.CabinFov=73.f;
+        const auto Control=p.PC.View;
+        W.CalcCamera(1.f/Hz,View);
+        assert(p.A.Visible && View.FOV==73.f && View.Rotation.Yaw==-122.);
+        assert(FVector::DistSquared(View.Location,W.CabinEye)==0.);
+        assert(p.PC.View.Yaw==Control.Yaw && p.PC.View.Pitch==Control.Pitch);
+        W.CabinFov=0.f;
+        Camera(1.f);
     }
     CheckSwitch();
     CheckProof();

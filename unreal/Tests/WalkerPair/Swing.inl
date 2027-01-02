@@ -283,7 +283,7 @@ static void CheckSill()
 {
     using Action=PosadkaDoorway::Action;
     int Scenarios=0;
-    for (int Hz:{30,60,120}) for (int Case=0;Case<16;++Case)
+    for (int Hz:{30,60,120}) for (int Case=0;Case<19;++Case)
     {
         Pair P(PosadkaLineup::Torp,true);
         auto& Mode=P.Mode;
@@ -306,12 +306,13 @@ static void CheckSill()
         if (Case==10) Mode.World.Probe.ImpactNormal.Z=.80;
         if (Case==11) Mode.World.RightWall=155.;
         const bool Long=Case<2 || Case==7 || Case>=12;
-        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15;
+        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15 || Case==16 || Case==18;
         P.PC.Keys=0;
         const float Dt=1.f/Hz;
         const int Full=int(std::lround(Hz*(Action::Reach+Action::Crossing)));
-        const int End=Case==14 ? Full+2*Hz/5+1:Long ? Full:Hz;
-        for (int I=0;I<=6*Hz;++I)
+        const int End=(Case==14 || Case==17) ? Full+2*Hz/5+1:Long ? Full:Hz;
+        const int InSeat=Full-Hz/2;
+        for (int I=0;I<=8*Hz;++I)
         {
             const auto Prev=Mode.Boarding;
             Mode.Boarding={};
@@ -323,11 +324,19 @@ static void CheckSill()
                 if (Case==13) Mode.World.Floor=false;
                 if (Case==15) P.PC.Keys=EKeys::W;
             }
-            const bool Reverse=(Case==7 || Case==14) && I==2*Hz;
-            const bool Resume=Case==14 && I==22*Hz/10;
+            if (Case>=16 && I==InSeat)
+            {
+                assert(Prev.Across()>Action::Interior);
+                if (Case==18) Mode.World.LeftWall=100.;
+            }
+            const bool Reverse=((Case==7 || Case==14) && I==2*Hz) ||
+                ((Case==16 || Case==17) && I==InSeat);
+            const bool Resume=(Case==14 && I==22*Hz/10) || (Case==17 && I==InSeat+Hz/5);
             if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || Reverse || Resume);
             if (Resume) assert(Prev.Reversing && Mode.Boarding.Through && !Mode.Boarding.Reversing);
-            if (Cancel && Case!=7 && I>=23*Hz/10)
+            if (Case==16 && I==InSeat+Hz)
+                assert(Mode.Boarding.Reversing && Mode.Boarding.Across()<Action::Interior);
+            if (((Case==12 || Case==13 || Case==15) && I>=23*Hz/10) || (Case==18 && I>=InSeat))
                 assert(!Mode.Boarding.Through && Mode.Walker==&P.First && Mode.Companion==&P.Second);
             Mode.UpdateDoorPanels(Dt);
             if (!I) assert(Mode.Boarding.Through==Long);
