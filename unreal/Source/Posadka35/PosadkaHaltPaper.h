@@ -12,7 +12,9 @@ inline void PaperPose(const Take& V,bool Friend,PosadkaFirst::Mark M,float* Bone
     using PosadkaFace::Ramp;
     if (V.Now!=Phase::After) return;
     const float T=float(V.T),Drop=Friend ? PaperRelease:1.42f;
-    const float Weight=Friend ? Ramp(T,.18f,1.04f)*(1.f-Ramp(T,2.43f,3.42f)):
+    // Утюг ждёт, пока билет осядет на матрасе. Убирает ладонь
+    // со словом «Билет», уже после склейки на надпись.
+    const float Weight=Friend ? Ramp(T,.18f,1.04f)*(1.f-Ramp(T,3.f,3.99f)):
                                 Ramp(T,.08f,.94f)*(1.f-Ramp(T,1.56f,2.44f));
     if (Weight<=0.f) return;
     const PaperFrame Card79=Pass(std::min(T,Drop));

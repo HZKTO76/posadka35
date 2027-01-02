@@ -304,7 +304,11 @@ int main(int argc,char** argv)
         if (V.Caught) Card.Prop(V,H::TearOff,true);
         Card.Refit();
         T.Reset();U.Reset();
-        Row Check[17];
+        Row Check[20];
+        // От камеры к центру печати. Проверяем ладони на всём
+        // движении, включая смену плана на макро.
+        Tree Sight;
+        Sight.Faces.push_back({0,1,1});
         float Grip[4]{};
         for (int I=0;I<=4*Hz;++I)
         {
@@ -313,7 +317,17 @@ int main(int argc,char** argv)
             Check[14].Check(U.Free,U.Hand,V.T);
             Check[15].Check(U.Free,U.Torso,V.T);
             Check[16].Check(U.Free,Anton,V.T);
-            if (I>=Hz && I<=3*Hz) Check[9].Check(T.Hand,U.Hand,V.T);
+            if (I>=Hz && I<=3*Hz)
+            {
+                Check[9].Check(T.Hand,U.Hand,V.T);
+                const auto O=H::Camera(V).Eye;
+                const auto C=H::Place(V,H::Ticket);
+                Sight.Points={{float(O.X),float(O.Y),float(O.Z)},{float(C.X),float(C.Y),float(C.Z)}};
+                Sight.Refit();
+                Check[17].Check(T.Hand,Sight,V.T);
+                Check[18].Check(U.Hand,Sight,V.T);
+                Check[19].Check(U.Free,Sight,V.T);
+            }
             for (int J:{0,1})
             {
                 auto& Who=J ? U:T;
@@ -343,15 +357,16 @@ int main(int argc,char** argv)
             }
             V.Advance(1./Hz,0,false);
         }
-        const char* Names[]={"hands","T_torso","T_anton","T_bed","T_room","U_torso","U_anton","U_bed","U_room","hands_1_to_3","T_pad","T_thumb","U_pad","U_thumb","U_hands","U_free_torso","U_free_anton"};
-        for (int J=0;J<17;++J)
+        const char* Names[]={"hands","T_torso","T_anton","T_bed","T_room","U_torso","U_anton","U_bed","U_room","hands_1_to_3","T_pad","T_thumb","U_pad","U_thumb","U_hands","U_free_torso","U_free_anton",
+                             "T_sight","U_sight","U_free_sight"};
+        for (int J=0;J<20;++J)
         {
             const auto& R=Check[J];
             const auto P=R.Best.Point;
             assert(R.At>=0.);
             Good&=R.Hits==0;
             std::printf("%d,%d,%d,%s,%.5f,%.5f,%.3f,%.3f,%.3f,%d,%.5f,%.5f,%.3f\n",
-                Plan,Hz,J>=10 && J<14 ? 2*Hz:(J==9 ? 2*Hz:4*Hz)+1,Names[J],std::sqrt(R.Best.D),R.At,P.X,P.Y,P.Z,R.Hits,R.First,R.Last,J>=10 && J<14 ? 10.f*Grip[J-10]:-1.f);
+                Plan,Hz,J>=10 && J<14 ? 2*Hz:(J==9 || J>=17 ? 2*Hz:4*Hz)+1,Names[J],std::sqrt(R.Best.D),R.At,P.X,P.Y,P.Z,R.Hits,R.First,R.Last,J>=10 && J<14 ? 10.f*Grip[J-10]:-1.f);
         }
         std::fflush(stdout);
     }

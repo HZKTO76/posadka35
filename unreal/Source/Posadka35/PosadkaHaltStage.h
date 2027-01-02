@@ -233,11 +233,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Cradle(Bones,Friend,Tip,Hold);
     const float S=Friend ? -1.f:1.f;
     Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
-    if (Friend && V.Now>=Phase::After)
+    if (Friend && V.Now==Phase::After && T<5.85f)
     {
         // Опустить свободную правую кисть. Иначе она закрывает корешок
         // и пересекает принимающую руку в момент броска.
-        const float Lower=V.Now==Phase::After ? Ramp(T,.06f,1.28f):1.f;
+        const float Lower=PosadkaFace::Beat(T,.06f,1.28f,4.11f,5.85f);
         Reach(Bones,S,{S*.229f,.867f,.062f},{.14f*S,-.96f,.08f},{1.f,0.f,0.f},Lower,-.58f);
     }
     if (Hold<1.f)
