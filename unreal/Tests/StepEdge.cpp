@@ -196,7 +196,8 @@ bool Run(const Model& M,const Library& G,bool Friend,int Hz,Path Kind)
         if (Kind==Turn) Knee=J ? 515.f:415.f;
         if (Kind==Stop) Knee=J ? 210.f:390.f;
         float Slip=J ? 660.f:415.f;
-        if (Kind==Turn) Slip=J ? 500.f:375.f;
+        if (Kind==Turn) Slip=J ? 400.f:375.f;
+        if (Kind==Mirror) Slip=J ? 390.f:250.f;
         if (Kind==Stop) Slip=J==2 ? 12.f:J ? 110.f:375.f;
         if (T.Deep>L.Deep[J>0] || T.High>L.High[J>0] || T.Knee>Knee || T.Slip>Slip ||
             T.Contacts<(Kind==Turn ? N/2:N/3) || (J==2 && (T.Unsupported || T.Contacts<3*Hz-2)))

@@ -488,7 +488,19 @@ public:
         const float Align=std::clamp(Low,-.04f-.03f*Patch.Weight,.05f)*(Low>0 ? 1.f-S.Run*(1.f-ShortRun*Pressure):1.f)*Contact;
         if (Low<.12f)
         {
-            for (auto& P:Pair) P.Gap-=Align;
+            // Пока идём вдоль кромки, разницу между двумя оценками
+            // высоты в пределах полосы контакта частично исключаем
+            // из торможения следующего шага. Иначе край подошвы
+            // затягивает отрыв, а затем ботинок резко догоняет клип.
+            float Offset=0.f;
+            if (Patch.Weight>0.f)
+            {
+                const float Along=1.f-Smooth(std::abs(Patch.Offset)/.08f);
+                for (auto& P:Pair)
+                    P.Gap+=P.Lip*(1.f-Smooth((P.Lip-.004f)/.004f))*Along;
+                Offset=std::min(Pair[0].Gap,Pair[1].Gap)-Low;
+            }
+            for (auto& P:Pair) P.Gap-=Align+Offset;
             for (int I=0;I<25;++I) B[12*I+7]-=Align;
         }
     }
