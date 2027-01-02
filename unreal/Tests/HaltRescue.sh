@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Из unreal/. VIEWS=1 для выхода за врачом, PAPER=1 для билета. Blender 4.3 и шумы №79.
+# Из unreal/. ENTRY=1 для подхода, VIEWS=1 для выхода за врачом, PAPER=1 для билета. Blender 4.3 и шумы №79.
 set -euo pipefail
 data=${1:?Content/PosadkaData}
 out=${2:?Saved/HaltRescue}
@@ -8,7 +8,7 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Werror -Wshadow -pedantic -UNDEBUG)
-for part in Call Steps Clearance Door Sound PaperHands Ticket; do
+for part in Call Steps Clearance Door Sound PaperHands Cradle Ticket; do
     "${cc[@]}" -I"$src" "Tests/Halt$part.cpp" -o "$out/Halt$part"
     args=("$data" "$utug")
     if [[ $part == Sound || $part == Door || $part == Ticket ]]; then args=(); fi
@@ -27,6 +27,28 @@ shots = set.union(*(read(Path(sys.argv[1]), i) for i in range(1, 7)))
 assert shots == ALL_SHOTS
 print(f"HaltRescue: 30240 ticks, {len(shots)} shots")
 PY
+if [[ ${ENTRY:-0} == 1 ]]; then
+    old=$(mktemp -d "$out/entry.XXXXXXXX")
+    base=6e14e012b4e9aed5acf47868e9aa2ebb873e6540
+    for part in Stage Paper; do
+        f="PosadkaHalt$part.h"
+        git show "$base:unreal/$src/$f" > "$old/$f"
+    done
+    "${cc[@]}" -I"$old" -I"$src" Tests/HaltCradle.cpp -DP35_CRADLE_BASELINE -o "$old/base"
+    "$old/base" "$data" "$utug" > "$out/cradle-before.csv"
+    "${cc[@]}" -I"$old" -I"$src" Tests/HaltExitView.cpp -o "$out/pre"
+    "${cc[@]}" -I"$src" Tests/HaltExitView.cpp -o "$out/post"
+    show=("${BPY:-python3}" -B Tests/HaltExitView.py)
+    for version in pre post; do
+        "${show[@]}" track "$out/$version" "$data" "$utug" "$out/$version.mp4" --entry --samples 12
+        "${show[@]}" track "$out/$version" "$data" "$utug" "$out/$version.jpg" --entry --samples 6 --tick 344 --cuts
+    done
+    "${show[@]}" compare "$out/pre.mp4" "$out/post.mp4" "$out/Bed.mp4" --entry
+    ffmpeg -loglevel error -y -ss 0.8 -i "$out/Bed.mp4" -frames:v 1 -q:v 2 "$out/Bed.jpg"
+    ffmpeg -v error -y -i "$out/pre.jpg" -i "$out/post.jpg" \
+        -filter_complex "hstack=inputs=2,pad=iw:ih+72:0:36:0x101c28,drawbox=x=535:y=36:w=2:h=224:c=0x101c28:t=fill,drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xffc589:x=16:y=8:text='До',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0x78e1c5:x=552:y=8:text='После',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=white:x=16:y=h-26:text='№79   /   У койки Антона    ·    Камера 715    ·    2,87 с',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xbad1df:x=w-tw-16:y=h-26:text='Blender 4.3 Cycles вне UE'" \
+        -frames:v 1 -q:v 2 "$out/Shot.jpg"
+fi
 if [[ ${VIEWS:-0} == 1 ]]; then
     old=$(mktemp -d "$out/base.XXXXXXXX")
     base=82a27b47a7a251d864678d802e5a32db5b21bb7c
