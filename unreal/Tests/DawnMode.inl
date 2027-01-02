@@ -28,7 +28,9 @@ void DawnRuns(const fs::path& Root)
         const auto Go=[&](K Key){N.Key(Key,Hz);};
         const auto& Trip=N.Motel.Trip;
         assert(N.Chapters.Book.Page==28);
-        N.Story.Lead=Hero::Tsarev;Go(K::E);assert(!Trip.Active());
+        assert(N.Story.Lead==Hero::Utyug && N.ChapterRole() && N.Car->Pilot->HasRole(true));
+        assert(N.PassKey() && !N.ChapterRole() && N.Car->Pilot->HasRole(false));
+        Go(K::E);assert(!Trip.Active());
         assert(N.PassKey());
         N.Pursuit.Stars=1;Go(K::E);N.Pursuit.Stars=0;assert(!Trip.Active());
         N.Walker=true;Go(K::E);assert(Trip.Now==Phase::Offer);
@@ -56,7 +58,7 @@ void DawnRuns(const fs::path& Root)
         assert(Home.starts_with("N28/") && N.Chapters.Book.Encode()==Old);
         APosadkaMode M;
         M.BeginChapters();
-        M.Story.Lead=Hero::Utyug;
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
         const auto& V=M.Motel.Trip;
         const auto& B=M.Chapters.Book;
         const auto Key=[&](K P){M.Key(P,Hz);};
@@ -104,6 +106,7 @@ void DawnRuns(const fs::path& Root)
         Key(K::E);
         assert(B.Page==29 && B.Choice[28]==std::min(Route,3) && B.DawnEcho==Echo);
         assert(!V.Active() && !M.Motel.Active() && Read()==B.Encode() && !M.ChapterRole());
+        assert(M.Story.Lead==Hero::Utyug && M.Car->Pilot->HasRole(true));
         // Тот же контроллер и та же Читырка после передачи руля. Проверяем,
         // что дорога из №28 не перехватит клавиши балкона и не воскреснет при откате.
         const auto Balcony=Read();
@@ -126,7 +129,9 @@ void DawnRuns(const fs::path& Root)
         Key(K::BackSpace);Key(K::BackSpace);
         assert(B.Page==29 && !B.StepsTogether && Read()==Balcony && B.Encode()==Balcony);
         APosadkaMode Resume;
-        Resume.BeginChapters();Resume.Story.Lead=Hero::Utyug;
+        Resume.BeginChapters();
+        assert(Resume.Story.Lead==Hero::Tsarev && Resume.ChapterRole() && Resume.Car->Pilot->HasRole(false));
+        assert(Resume.PassKey() && Resume.Story.Lead==Hero::Utyug);
         assert(!Resume.ChapterRole() && Resume.PassKey() && Resume.ChapterRole());
         auto& Book=Resume.Chapters.Book;
         assert(Book.Encode()==B.Encode() && Book.OptionsNow().Count()==2+int(Echo));
@@ -141,14 +146,17 @@ void DawnRuns(const fs::path& Root)
         Resume.Key(K::BackSpace,Hz);assert(Book.Page==28 && Read()==Old);
         Store(Home);
         APosadkaMode Again;
-        Again.BeginChapters();Again.Story.Lead=Hero::Utyug;Park(Again,2);
+        Again.BeginChapters();
+        assert(Again.Story.Lead==Hero::Utyug && Again.ChapterRole() && Again.Car->Pilot->HasRole(true));
+        Park(Again,2);
         Again.Key(K::E,Hz);Again.Key(K::None,Hz);Again.Key(K::R,Hz);
         assert(Again.Motel.Trip.Clock==0 && Read()==Home);
         Again.Key(K::I,Hz);Again.Key(K::BackSpace,Hz);
         assert(Read()==Old && !Again.Motel.Trip.Active());
         Store(First);
         APosadkaMode Miss;
-        Miss.BeginChapters();Miss.Story.Lead=Hero::Utyug;
+        Miss.BeginChapters();
+        assert(Miss.Story.Lead==Hero::Utyug && Miss.ChapterRole() && Miss.Car->Pilot->HasRole(true));
         assert(Miss.Motel.Trip.Now==(Route==2 ? Phase::Home:Phase::Outbound));
         Store(Old);Miss.Key(K::BackSpace,Hz);
         assert(!Miss.ChapterWarning.IsEmpty() && Read()==Old);

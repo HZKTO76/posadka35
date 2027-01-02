@@ -61,6 +61,8 @@ void BulletinRuns(const fs::path& Root)
                 assert(!M.NewsSounds.empty() && M.NewsSounds.back()==std::make_pair(Cue,Offset));
             };
             assert(M.ChapterWarning.IsEmpty() && B.Page==25 && B.Encode()==Disk);
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+            assert(M.PassKey() && M.Story.Lead==Hero::Tsarev && M.Car->Pilot->HasRole(false));
             Key(K::E);assert(!M.ChapterRole() && !N.Active() && M.PassKey());
             M.Walker=Finding==2;
             Key(K::E);
@@ -140,6 +142,7 @@ void BulletinRuns(const fs::path& Root)
             assert(N.Clock>Before+.99 && N.T>=.99 && N.Choice==Answer);
             assert(N.Ready() && B.Page==25 && Read()==Disk);
             APosadkaMode Resume; Resume.BeginChapters();
+            assert(Resume.Story.Lead==Hero::Utyug && Resume.ChapterRole() && Resume.Car->Pilot->HasRole(true));
             assert(Resume.Chapters.Book.Encode()==Disk && !Resume.Broadcast.Active());
             Csv<<Hz<<','<<Bus<<','<<Witness<<','<<Hurt<<','<<Finding<<','<<Offset<<','<<Try<<','
                 <<Frame<<','<<N.Replays<<','<<N.Misses<<','<<Match<<','<<Answer<<','<<M.NewsSounds.size()<<'\n';
@@ -148,6 +151,7 @@ void BulletinRuns(const fs::path& Root)
             assert(!N.Active() && M.NewsStarts==1 && M.NewsStops==1 && M.NewsSilences==1);
             assert(B.Page==26 && B.Choice[25]==Answer && Read()==B.Encode() && M.ChapterDisk==B.Encode());
             APosadkaMode Next;Next.BeginChapters();
+            assert(Next.Story.Lead==Hero::Utyug && Next.ChapterRole() && Next.Car->Pilot->HasRole(true));
             assert(Next.ChapterWarning.IsEmpty() && Next.Chapters.Book.Encode()==B.Encode());
             assert((Next.Chapters.Book.OptionsNow().Count()==3)==(Hurt && Finding!=2));
         }
@@ -176,7 +180,7 @@ void BulletinRuns(const fs::path& Root)
             for (int I=0;I<4;++I) Key(K::D);
             assert(!N.Offset);
         };
-        assert(M.PassKey());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
         M.Steady=false;Key(K::E);M.Steady=true;
         M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         M.Variant=0;Key(K::E);M.Variant=PosadkaLineup::Torp;
@@ -209,7 +213,9 @@ void BulletinRuns(const fs::path& Root)
         assert(!N.Active() && B.Page==25 && Read()==Disk);
         Start();M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         assert(!N.Active() && Read()==Disk);
-        Start();M.Story.Lead=Hero::Tsarev;Key(K::E);
+        Start();
+        assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
+        Key(K::E);
         assert(!N.Active() && Read()==Disk && M.PassKey());
         // В читке сохраняется старое условие по двум источникам, без QTE.
         Key(K::I);assert(M.Chapters.Open);

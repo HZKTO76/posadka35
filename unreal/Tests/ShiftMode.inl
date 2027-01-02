@@ -88,6 +88,8 @@ void ShiftRuns(const fs::path& Root)
             const auto Wait=[&](int Frames){for(int I=0;I<Frames;++I) Key(K::None);};
             const auto Last=[&](Event Cue){assert(!M.ShiftSounds.empty() && M.ShiftSounds.back()==Cue);};
             assert(B.Page==26 && !B.ShiftHelp && B.Encode()==Slot && M.ChapterWarning.IsEmpty());
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+            assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
             Key(K::E);
             assert(!N.Active() && !M.NewsStarts && M.Story.Lead==Hero::Tsarev && M.PassKey());
             M.Walker=Host==1;
@@ -147,12 +149,14 @@ void ShiftRuns(const fs::path& Root)
             Wait(Hz);
             assert(B.Page==26 && !B.ShiftHelp && Read()==Slot);
             APosadkaMode Retry;Retry.BeginChapters();
+            assert(Retry.Story.Lead==Hero::Utyug && Retry.ChapterRole() && Retry.Car->Pilot->HasRole(true));
             assert(!Retry.Duty.Active() && Retry.Chapters.Book.Encode()==Slot);
             Key(K::E);
             assert(!N.Active() && !M.Chapters.Open && B.Page==27 && B.Choice[26]==Pick);
             assert(M.NewsStarts==1 && M.NewsStops==1 && M.ShiftSilences==1 && M.NewsUpdates>0);
             assert(B.ShiftHelp==Help && Read().starts_with("S26/")==Help && M.ChapterDisk==Read());
             APosadkaMode Next;Next.BeginChapters();
+            assert(Next.Story.Lead==Hero::Utyug && Next.ChapterRole() && Next.Car->Pilot->HasRole(true));
             assert(Next.ChapterWarning.IsEmpty() && Next.Chapters.Book.Encode()==B.Encode());
             Step27(Next.Chapters.Book,Help,Pick);
             ++Cases;Caught+=Hit;Helps+=Help;FalseStarts+=At==First-1;Loads+=2;
@@ -192,7 +196,7 @@ void ShiftRuns(const fs::path& Root)
             assert(N.Now==Phase::Decide && N.Caught);
             Key(K::Three);Wait(7*Hz);assert(N.Ready() && N.Clean());
         };
-        assert(M.PassKey());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
         M.Steady=false;Key(K::E);M.Steady=true;
         M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         M.Car->Overturned=true;Key(K::E);M.Car->Overturned=false;
@@ -228,7 +232,9 @@ void ShiftRuns(const fs::path& Root)
         Key(K::E);
         assert(!N.Active() && B.Page==26 && !B.ShiftHelp && !B.Choice[26] && Read()==Disk);
         assert(B.Decode(Disk));
-        Start();M.Story.Lead=Hero::Tsarev;Key(K::E);
+        Start();
+        assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
+        Key(K::E);
         assert(!N.Active() && Read()==Disk && M.PassKey());
         Start();M.Pursuit.Stars=1;Key(K::None);M.Pursuit.Stars=0;
         assert(!N.Active() && Read()==Disk);
@@ -240,6 +246,7 @@ void ShiftRuns(const fs::path& Root)
             assert(B.Page==27 && !B.ShiftHelp && B.OptionsNow().Count()==1 && Read()==B.Encode());
             APosadkaMode Loaded;Loaded.BeginChapters();
             assert(Loaded.ChapterWarning.IsEmpty() && Loaded.Chapters.Book.Encode()==B.Encode());
+            assert(Loaded.Story.Lead==Hero::Utyug && Loaded.ChapterRole() && Loaded.Car->Pilot->HasRole(true));
             Key(K::BackSpace);assert(B.Page==26 && Read()==Disk);
             ++Rewinds;
         }

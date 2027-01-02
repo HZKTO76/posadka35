@@ -16,7 +16,35 @@ void WardRuns(const fs::path& Root)
         return Used;
     };
     int Cases=0,Catches=0,Loads=0,Rehearsals=0;
-    // Старые журналы. Читка доступна в машине. Смена роли не происходит при загрузке.
+    // В городе свободное нажатие после TickChapters уходит в TickDuo.
+    // На остановке можно исправить неверную роль, но нельзя вернуть
+    // раненого Царёва за руль вторым нажатием.
+    for (int Hz:{30,60,120}) for (int Page=18;Page<=28;++Page)
+    {
+        const auto Disk="P35C1/"+std::string(Page,'1')+".";
+        Store(Disk);
+        APosadkaMode M;
+        M.BeginChapters();
+        const auto CheckDriver=[&]()
+        {
+            assert(M.ChapterWarning.IsEmpty() && M.ChapterDisk==Disk && M.Chapters.Book.Page==Page);
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+        };
+        const auto Transfer=[&]()
+        {
+            M.User.Key=K::Tab;
+            if (!M.TickChapters(1.f/Hz)) M.TickDuo();
+            M.User.Key=K::None;
+            CheckDriver();
+        };
+        CheckDriver();
+        Transfer();
+        assert(M.PassKey() && M.Story.Lead==Hero::Tsarev && M.Car->Pilot->HasRole(false));
+        Transfer();
+        Transfer();
+    }
+    // Старые журналы. Сначала проверяем роль после загрузки, затем
+    // подставляем Царёва напрямую и проверяем отказ читки.
     for (const int Hz:{30,60,120}) for (const bool Hit:{false,true})
     {
         Store("P35C1/"+std::string(19,'1')+".");
@@ -26,7 +54,8 @@ void WardRuns(const fs::path& Root)
             M.BeginChapters();
             auto& B=M.Chapters.Book;
             assert(M.ChapterWarning.IsEmpty() && B.Page==Page && !M.WardRun.Open());
-            assert(M.Story.Lead==Hero::Tsarev && !M.ChapterRole() && !Tab(M,Hz));
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+            assert(M.PassKey() && M.Story.Lead==Hero::Tsarev && !M.ChapterRole() && !Tab(M,Hz));
             M.Key(K::I,Hz); M.Key(K::One,Hz); M.Key(K::Enter,Hz);
             assert(B.Page==Page && !M.Chapters.Running());
             assert(M.PassKey() && M.ChapterRole() && M.Story.Lead==Hero::Utyug);
@@ -70,7 +99,8 @@ void WardRuns(const fs::path& Root)
             assert(M.ChapterWarning.IsEmpty() && Copy.ChapterWarning.IsEmpty());
             assert(B.Page==N && Copy.Chapters.Book.Encode()==B.Encode() && Copy.ChapterDisk==M.ChapterDisk);
             assert(!Copy.WardRun.Open() && !Copy.WardRun.Caught && !Copy.WardRun.Knock && !Copy.WardStarts);
-            assert(Copy.Story.Lead==Hero::Tsarev && !Tab(Copy,Hz));
+            assert(Copy.Story.Lead==Hero::Utyug && Copy.ChapterRole() && Copy.Car->Pilot->HasRole(true));
+            assert(Copy.PassKey() && Copy.Story.Lead==Hero::Tsarev && !Tab(Copy,Hz));
             assert(Copy.PassKey() && Copy.ChapterRole() && Copy.Story.Lead==Hero::Utyug);
             ++Loads;
         };
@@ -89,7 +119,8 @@ void WardRuns(const fs::path& Root)
         };
         assert(Past.Encode()==B.Encode() && B.Page==21);
         Reload(21);
-        assert(!Tab(M,Hz) && M.PassKey() && Tab(M,Hz));
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+        assert(M.PassKey() && !Tab(M,Hz) && M.PassKey() && Tab(M,Hz));
         V.Ready=true;
         Park(); Approach(); Key(K::E);
         assert(V.Parked && V.AtGrip && !V.Open() && V.HandleM<1.e-6);

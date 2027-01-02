@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <string>
 #include "PosadkaProof.h"
+#include "PosadkaBeatDrive.h"
 #include "PosadkaDoorway.h"
 #include "PosadkaDoorSwing.h"
 #include "PosadkaDitch.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaPanels.h"
 #include "PosadkaFollow.h"
 #include "PosadkaHaltRun.h"
@@ -19,7 +21,7 @@ using FKey=int;
 namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16,E=32,M=64,Q=128,
                            BackSpace=256,SpaceBar=512,V=1024,O=2048,
                            I=4096,G=8192,One=16384,Two=32768,Three=65536,
-                           W=131072,A=262144,S=524288,D=1048576};}
+                           W=131072,A=262144,S=524288,D=1048576,Enter=2097152};}
 #include "PosadkaLineup.h"
 
 #define UCLASS(...)
@@ -319,7 +321,7 @@ public:
     int ChapterSaves=0;
     void SaveChapters(){++ChapterSaves;}
     struct {int Stars=0;} Pursuit{};
-    bool bStory=false,bFreeDuo=true,bMap=false,bGarage=false,bStoryRehearsal=false;
+    bool bChapters=false,bStory=false,bFreeDuo=true,bMap=false,bGarage=false,bStoryRehearsal=false;
     PosadkaStory::Proof Trial{};
     Object* Kros=nullptr;
     int Variant=PosadkaLineup::Torp;

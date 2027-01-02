@@ -67,6 +67,8 @@ void BillRuns(const fs::path& Root)
                 assert(N.Now==Next);
             };
             assert(M.ChapterWarning.IsEmpty() && B.Page==27 && B.Encode()==Disk);
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+            assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
             Key(K::E);
             assert(M.Story.Lead==Hero::Tsarev && !N.Active() && !M.NewsStarts && M.PassKey());
             M.Walker=Door==2;
@@ -134,6 +136,7 @@ void BillRuns(const fs::path& Root)
             assert(!N.Active() && M.NewsStops==1 && M.BillSilences==1 && !M.Chapters.Open);
             assert(B.Page==28 && B.Choice[27]==Door && Read()==B.Encode() && M.ChapterDisk==Read());
             APosadkaMode Next;Next.BeginChapters();
+            assert(Next.Story.Lead==Hero::Utyug && Next.ChapterRole() && Next.Car->Pilot->HasRole(true));
             auto& After=Next.Chapters.Book;
             assert(Next.ChapterWarning.IsEmpty() && After.Encode()==B.Encode());
             assert(After.BackDoor()==(Door==2) && After.FoundryRide()==Metal && After.PharmacyRide()==Lift);
@@ -187,7 +190,7 @@ void BillRuns(const fs::path& Root)
             Key(K::E);Hold(9*Hz);
             assert(N.Ready() && Read()==Disk);
         };
-        assert(M.PassKey());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
         M.Steady=false;Key(K::E);M.Steady=true;
         M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         M.Car->Overturned=true;Key(K::E);M.Car->Overturned=false;
@@ -218,12 +221,15 @@ void BillRuns(const fs::path& Root)
         }
         Finish();
         APosadkaMode Reopen;Reopen.BeginChapters();
+        assert(Reopen.Story.Lead==Hero::Utyug && Reopen.ChapterRole() && Reopen.Car->Pilot->HasRole(true));
         assert(!Reopen.BillRun.Active() && Reopen.Chapters.Book.Encode()==Disk);
         M.Camera=false;Key(K::E);M.Camera=true;
         assert(!N.Active() && B.Page==27 && Read()==Disk);
         Begin();M.Pursuit.Stars=1;Key(K::None);M.Pursuit.Stars=0;
         assert(!N.Active() && Read()==Disk);
-        Begin();M.Story.Lead=Hero::Tsarev;Key(K::None);
+        Begin();
+        assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
+        Key(K::None);
         assert(!N.Active() && Read()==Disk && M.PassKey());
         // После подтверждения заднего выхода читалка откатывает только
         // маршрут. При повторе через приёмную спецрейса с литейки уже нет.

@@ -44,7 +44,8 @@ void SmokeRuns(const fs::path& Root)
             const auto& W=Copy.AshYard;
             assert(W.Bag==V.Bag && W.Safe==V.Safe && W.Outcome==V.Outcome);
             assert(W.Now==Step::Street && !W.Along && !W.T && !W.Pick);
-            assert(Copy.Story.Lead==Hero::Tsarev && !Tab(Copy) && Copy.PassKey() && Tab(Copy));
+            assert(Copy.Story.Lead==Hero::Utyug && Copy.Car->Pilot->HasRole(true) && Tab(Copy));
+            assert(Copy.PassKey() && Copy.Story.Lead==Hero::Tsarev && !Tab(Copy) && Copy.PassKey() && Tab(Copy));
             assert(Copy.Story.Lead==Hero::Utyug && Copy.ChapterRole());
             ++Loads;
         };
@@ -58,6 +59,9 @@ void SmokeRuns(const fs::path& Root)
         assert(B.Encode()==Past.Encode() && B.OptionsNow().Count()==(Number ? 3:2));
         Park(0.,0.,0.,.11);
         V.Ready=true;
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+        // Подменяем водителя напрямую, чтобы проверить отказ и возврат роли.
+        assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
         Key(K::E); assert(V.Now==Step::Street && !Tab(M));
         assert(M.PassKey() && Tab(M));
         Park(1.36,0.,0.,.11); Key(K::E); assert(!V.Parked);
@@ -196,7 +200,7 @@ void SmokeRuns(const fs::path& Root)
     }
     const std::string Old="P35C1/11111111111111111111.";
     // Отдельно доигрываем со всех реально достижимых контрольных точек.
-    // Здесь герой и координаты не переносятся из предыдущего запуска.
+    // Роль задаёт глава. Координаты с предыдущего запуска не переносим.
     int Resumes=0;
     for (int Hz:{30,60,120}) for (std::string State:{"","100","010","011","110","111","120","121","030","031","131"})
     {
@@ -206,8 +210,9 @@ void SmokeRuns(const fs::path& Root)
         auto& V=M.AshYard;
         const auto Key=[&](K Input){M.Key(Input,Hz);};
         const auto Wait=[&](int N){for (int I=0;I<N;++I) Key(K::None);};
-        assert(M.ChapterWarning.IsEmpty() && M.Chapters.Book.Page==20 && !Tab(M));
-        assert(M.PassKey() && Tab(M));
+        assert(M.ChapterWarning.IsEmpty() && M.Chapters.Book.Page==20 && Tab(M));
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+        assert(M.PassKey() && !Tab(M) && M.PassKey() && Tab(M));
         // В пределах допуска парковки. Дверь должна сдвинуться вместе с Читыркой.
         const Site Car={PullIn.X+.32,PullIn.Y-.89,PullIn.Yaw+.075};
         const auto Walk=[&](Site P,double A,double D,double Yaw)
@@ -247,7 +252,8 @@ void SmokeRuns(const fs::path& Root)
         APosadkaMode Next;
         Next.BeginChapters();
         assert(Next.ChapterWarning.IsEmpty() && Next.Chapters.Book.Encode()==M.Chapters.Book.Encode());
-        assert(!Next.AshYard.Outcome && !Tab(Next) && Next.PassKey() && Tab(Next));
+        assert(!Next.AshYard.Outcome && Next.Story.Lead==Hero::Utyug && Next.Car->Pilot->HasRole(true));
+        assert(Tab(Next) && Next.PassKey() && !Tab(Next) && Next.PassKey() && Tab(Next));
         ++Resumes;
     }
     for (const std::string& State:std::vector<std::string>{"S1/","S1/010","S1/000/"+Old,

@@ -1900,12 +1900,11 @@ void APosadkaMode::TickSession(float DeltaSeconds)
                 .036*Car->GetVelocity().Size(),Car->Drive.YawRate))
         {
             const bool Both=(bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
-                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready));
+                PosadkaBeat::Injury(Chapters.Book.Page) || WardRun.Ready));
             TickDoorExit(DeltaSeconds,DoorBefore,Pressed,Both);
         }
     }
     if (Walker && PhoneTake.Active) HidePassenger();
-    if (Walker && bBeatRider) TickBeatRider(0.f);
     if (!Walker && Press(EKeys::L) && !Headlights.IsEmpty())
     {
         ManualBeams=!Headlights[0]->IsVisible();

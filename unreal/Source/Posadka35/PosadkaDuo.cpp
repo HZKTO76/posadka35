@@ -101,6 +101,11 @@ bool APosadkaMode::TickDuo()
     // из читки остаётся доступным возврат от Утюга к Царёву.
     if (Chapters.Book.Page>=1 && Chapters.Book.Page<=7 &&
         Story.Lead==PosadkaStory::Hero::Tsarev) return true;
+    // После засады разрешена только передача от раненого к Утюгу.
+    if (bChapters && PosadkaBeat::Injury(Chapters.Book.Page) &&
+        (Story.Lead==PosadkaStory::Hero::Utyug || Press(EKeys::E) || Press(EKeys::I) ||
+         Press(EKeys::Enter) || Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
+         Press(EKeys::BackSpace) || Press(EKeys::M) || Press(EKeys::G))) return true;
     const bool Halt=Chapters.Book.Page==79;
     const bool Roof=Chapters.Book.Page==86;
     const bool Rocco=Chapters.Book.Page==87;

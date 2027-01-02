@@ -1,12 +1,12 @@
 // No reader shortcuts. The fixture supplies positions, actors and pressed keys.
 // Story roles, routes, choices, timings and the journal come from TickChapters.
-void CheckFirstShift(const fs::path& Root,bool Concert=false)
+void CheckFirstShift(const fs::path& Root,bool Concert=false,bool Hospital=false)
 {
     using Stop=PosadkaCafe::Stop;
     const auto Old=FPaths::Root;
     int Runs=0,Reloads=0,Conflicts=0;
     fs::create_directories(Root);
-    std::ofstream Stops(Root/(Concert ? "two-mics.csv":"first-shift.csv"));
+    std::ofstream Stops(Root/(Hospital ? "bus-route.csv":Concert ? "two-mics.csv":"first-shift.csv"));
     Stops<<"route,hz,page,point,driver,x_m,y_m,poi_distance_m,reader,decisions\n";
     Stops<<std::fixed<<std::setprecision(3);
     for (int Path:{0,1,2})
@@ -15,7 +15,7 @@ void CheckFirstShift(const fs::path& Root,bool Concert=false)
         const bool Receipt=Path==0,Kasper=Path!=1;
         for (int Hz:{30,60,120})
         {
-            FPaths::Root=(Root/((Concert ? "mics-shift-":"first-shift-")+std::to_string(++Runs))).string();
+            FPaths::Root=(Root/((Hospital ? "bus-shift-":Concert ? "mics-shift-":"first-shift-")+std::to_string(++Runs))).string();
             APosadkaMode M;
             M.BeginChapters();
             const auto& B=M.Chapters.Book;
@@ -267,16 +267,17 @@ void CheckFirstShift(const fs::path& Root,bool Concert=false)
             Copy.BeginChapters();
             assert(Copy.ChapterDisk==M.ChapterDisk && Copy.Chapters.Book.Encode()==B.Encode());
             ++Reloads;
+            Stops<<Path<<','<<Hz<<",15,дк,Царёв,51.560,-644.661,,0,"<<B.Encode()<<'\n';
+            if (Hospital) ToHospital(M,Hz,Path,Reloads,Stops,Step);
             if (Hz==30) After=M.ChapterDisk;
             else assert(M.ChapterDisk==After);
-            Stops<<Path<<','<<Hz<<",15,дк,Царёв,51.560,-644.661,,0,"<<B.Encode()<<'\n';
         }
     }
     FPaths::Root=Old;
     Stops.close();
     assert(Stops);
     std::printf("Early choices: %d conflicting inputs ignored across %d decisions per run\n",Conflicts,Concert ? 12:8);
-    std::printf("First shift: %d continuous runs from prologue into #%d, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,Concert ? 15:10,Reloads);
+    std::printf("First shift: %d continuous runs from prologue into #%d, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,Hospital ? 19:Concert ? 15:10,Reloads);
 }
 
 // Real-time route progress under the map must never consume dialog keys.

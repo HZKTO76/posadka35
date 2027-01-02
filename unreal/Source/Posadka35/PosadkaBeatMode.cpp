@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -8,10 +9,14 @@ bool APosadkaMode::TickBeatDrive(float Dt)
     auto& V=BeatRide;
     auto& B=Chapters.Book;
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool Action=Press(EKeys::E);
-    const bool Back=Press(EKeys::BackSpace);
+    // Утюг один может вести. Tab не прерывает такт и не отвечает за игрока.
+    const bool Transfer=Press(EKeys::Tab);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
+    const bool Action=Decision.Use && !Transfer && !Press(EKeys::Enter) && !Press(EKeys::R);
+    const bool Back=Press(EKeys::BackSpace) && !Transfer;
     const bool Leave=Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::F) ||
-        Press(EKeys::G) || Press(EKeys::M) || Press(EKeys::Tab) || Press(EKeys::I);
+        Press(EKeys::G) || Press(EKeys::M) || (Transfer && !ChapterRole()) || Press(EKeys::I);
     if (IsValid(Car))
     {
         const auto P=Car->GetActorLocation(),F=Car->GetActorForwardVector();
@@ -41,6 +46,7 @@ bool APosadkaMode::TickBeatDrive(float Dt)
     }
     if (V.Playing() && Press(EKeys::R))
     {
+        if (Transfer) return true; // Tab + R не перезапускает ни дубль, ни машину.
         StopRowSound();
         V.Interrupt(); V.T=0.;
         BeatSound(false);

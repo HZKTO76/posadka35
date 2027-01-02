@@ -48,8 +48,12 @@ FString DuoHint(const APosadkaMode& Mode)
     if (Mode.bChapters && !Mode.Chapters.Open && Mode.Chapters.Book.Page>=6 &&
         Mode.Chapters.Book.Page<=8 && !Mode.Gate.Handoff && Mode.Story.Lead==PosadkaStory::Hero::Tsarev)
         return TEXT("До встречи у ворот");
-    if (Mode.bChapters && Mode.Chapters.Book.Page>=19 && Mode.Chapters.Book.Page<=21)
-        return Mode.ChapterRole() ? TEXT("Царёв в больнице"):TEXT("Передай руль Утюгу");
+    if (Mode.bChapters && PosadkaBeat::Injury(Mode.Chapters.Book.Page))
+    {
+        if (!Mode.ChapterRole()) return TEXT("Передай руль Утюгу");
+        if (Mode.Chapters.Book.Page==18 || Mode.Chapters.Book.Page==22) return TEXT("Царёв ранен");
+        return Mode.Chapters.Book.Page<=21 ? TEXT("Царёв в больнице"):TEXT("Царёв в мотеле");
+    }
     if (Mode.bChapters && Mode.Familiar.Active())
         return Mode.Familiar.Now==PosadkaFamiliar::Phase::Pass ? TEXT("Tab    Передать руль"):TEXT("На связи с мотелем");
     if (Mode.bChapters && Mode.Fair.Pilot && Mode.Fair.Pilot!=(Mode.Story.Lead==PosadkaStory::Hero::Tsarev ? 1:2))
