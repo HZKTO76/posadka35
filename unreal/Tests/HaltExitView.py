@@ -6,6 +6,7 @@ PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py track after DATA UTUG
 PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py compare pre.mp4 post.mp4 HaltExit.mp4 [--pcm steps.pcm]
 Для монтажа C++ добавьте --cuts при запуске track.
 python -B Tests/HaltExitView.py film story.mp4 steps.pcm plan1.csv Scene.mp4
+Для руки у ручки добавьте --lever в track и compare.
 Для отвода руки добавьте --release в track и compare.
 Для подхода к койке добавьте --entry в track и compare без звука.
 Для прохода за порог добавьте --door при каждом вызове.
@@ -91,6 +92,8 @@ def camera(scene, eye, target, angle):
 
 # В режиме --door берём каждый восьмой такт C++ из середины прохода.
 def span(args):
+    if args.lever:
+        return range(888, 1080, 8), '15/1'
     if args.release:
         return range(280, 560, 8), '15/1'
     if args.entry:
@@ -110,7 +113,7 @@ def track(args):
         command.append('--entry')
     elif args.paper:
         command.append('--paper')
-    elif args.door or args.release:
+    elif args.door or args.release or args.lever:
         command.append('--door')
     encoder = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', rate,
                '-vcodec', 'png', '-i', 'pipe:0', '-an', '-threads', '2']
@@ -129,6 +132,8 @@ def track(args):
                 raise ValueError('Несовпадение тактов')
             if args.cuts:
                 camera(scene, lens[:3], lens[3:6], lens[6])
+            elif args.lever:
+                camera(scene, (277, -92, 150), (267, 28, 125), 63)
             elif args.release:
                 camera(scene, (138, 0, 157), (9, -28, 116), 63)
             elif args.entry:
@@ -179,7 +184,7 @@ def encode(args):
         audio = ['-map', f'{len(sources)}:a:0', '-af', f'atrim=start_sample={start}:end_sample={end},'
                  f'asetpts=PTS-STARTPTS,apad=whole_len={length}', '-c:a', 'aac', '-b:a', '64k']
         label = 'Blender 4.3 Cycles  ·  Звук C++ вне UE'
-    filters = film_filters(args.plan, ticks, args.paper) if film else pair_filters(label, ticks, args.paper, args.entry, args.release)
+    filters = film_filters(args.plan, ticks, args.paper) if film else pair_filters(label, ticks, args.paper, args.entry, args.release, args.lever)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs,
                     '-filter_complex', ','.join(filters)+'[video]', '-map', '[video]', *audio,
                     '-c:v', 'libx264', '-crf', '22' if film else '19',
@@ -187,10 +192,12 @@ def encode(args):
                     '-video_track_timescale', '48000', '-movflags', '+faststart', args.out], check=True)
 
 
-def pair_filters(label, ticks, paper, entry, release):
+def pair_filters(label, ticks, paper, entry, release, lever):
     action = 'У койки Антона' if entry else 'Передача билета' if paper else 'Царёв идёт за врачом'
     if release:
         action = 'Я за врачом'
+    if lever:
+        action = 'У двери'
     filters = ['[0:v][1:v]hstack=inputs=2', 'pad=iw:ih+78:0:38:0x101c28',
                'drawbox=x=iw/2-1:y=0:w=2:h=ih-40:c=0x101c28:t=fill']
     for x, y, color, title in (
@@ -249,12 +256,13 @@ if __name__ == '__main__':
     film = modes.add_parser('film')
     for field in ('story', 'pcm', 'plan', 'out'):
         film.add_argument(field, type=Path)
-    film.set_defaults(run=encode, entry=False, release=False)
+    film.set_defaults(run=encode, entry=False, release=False, lever=False)
     for mode in (render, pair, film):
         scope = mode.add_mutually_exclusive_group()
         scope.add_argument('--door', action='store_true', help='6 секунд у порога, 15 кадров/с')
         scope.add_argument('--paper', action='store_true', help='4 секунды передачи билета, 15 кадров/с')
         if mode is not film:
+            scope.add_argument('--lever', action='store_true', help='Нажим и отпускание ручки, 15 кадров/с')
             scope.add_argument('--release', action='store_true', help='Отвод руки и первый шаг, 15 кадров/с')
             scope.add_argument('--entry', action='store_true', help='Подход к койке, 15 кадров/с')
     options = parser.parse_args()

@@ -6,6 +6,11 @@
 // Для отвода руки --withdraw, в каталог сравнения положить и PosadkaHaltExit.h.
 // --withdraw проверяет отвод перед первым шагом. Hz=0 означает переменный
 // интервал, start_dv_m_s сравнивает скорости за 1 мс до и после старта.
+// --lever проверяет левую руку Царёва у ручки. Время в секундах от начала
+// ответа. Значение −1 в first_s и last_s означает отсутствие пересечений.
+// Для --lever с -DP35_CRADLE_BASELINE нужны Stage и Exit из #329.
+// В CSV расстояния ограничены сверху 10 мм. Поля dv — изменение скорости
+// за два соседних интервала по 1 мс на включении и отключении захвата.
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
 #include <string_view>
@@ -16,17 +21,17 @@ using Model=PosadkaRig::Model;
 using Gait=PosadkaGait::Library;
 
 // Треугольники от локтя до ногтей в мировых см. Включаем переход
-// рукава в кисть. С собственной одеждой сравниваем саму кисть.
+// рукава в кисть. Other содержит торс и кисть противоположной руки.
 struct Sleeve
 {
     const Model& Rig;
-    bool Friend;
+    bool Friend,Left;
     Tree Arm,Local,Hand,Other;
     std::vector<int> Points;
     Vec Prior{};
     float Angle=0,Speed=0;
 
-    Sleeve(const Model& M,bool U):Rig(M),Friend(U)
+    Sleeve(const Model& M,bool IsFriend,bool IsLeft):Rig(M),Friend(IsFriend),Left(IsLeft)
     {
         const auto& Body=M.Parts[PosadkaRig::Body];
         std::vector<int> Key(Body.Rest.size(),-1);
@@ -34,9 +39,9 @@ struct Sleeve
         {
             const auto& V=Body.Rest[I];
             const int K=V.Joint[std::max_element(V.Weight,V.Weight+4)-V.Weight];
-            if (K==(U ? 6:10)) return 1;
-            if (K==7 || K==8 || K==21 || K==23) return U ? 2:3;
-            if (K==11 || K==12 || K==22 || K==24) return U ? 3:2;
+            if (K==(Left ? 6:10)) return 1;
+            if (K==7 || K==8 || K==21 || K==23) return Left ? 2:3;
+            if (K==11 || K==12 || K==22 || K==24) return Left ? 3:2;
             return K<=3 ? 3:0;
         };
         for (size_t J=0;J<Body.Index.size();J+=3)
@@ -66,14 +71,14 @@ struct Sleeve
         using PosadkaReunion::Gesture::Get;
         float B[27*12]{};
         H::Pose(V,Friend,G,Rig,B);
-        const int K=Friend ? 5:9;
-        const float S=Friend ? 1.f:-1.f;
+        const int K=Left ? 5:9;
+        const float S=Left ? 1.f:-1.f;
         const auto Elbow=Get(B,K+1).Point({S*.1803f,1.093f,-.005f});
         const auto Wrist=Get(B,K+2).Point({S*.1803f,.838f,-.005f});
         const auto Aim=Get(B,K+2).Point({S*.1803f,.723f,-.005f});
         const float Cos=(Aim-Wrist).Unit().Dot((Wrist-Elbow).Unit());
         Angle=std::max(Angle,std::acos(std::clamp(Cos,-1.f,1.f))*180.f/std::numbers::pi_v<float>);
-        const auto Tip=Get(B,Friend ? 21:22).Point({S*.1673f,.665f,-.0081f});
+        const auto Tip=Get(B,Left ? 21:22).Point({S*.1673f,.665f,-.0081f});
         if (Prior.Size2()>0.f) Speed=std::max(Speed,Hz*std::sqrt((Tip-Prior).Size2()));
         Prior=Tip;
         const auto At=H::Where(V,Friend);
@@ -214,7 +219,7 @@ using PathSample=std::array<Vec,6>;
 PathSample Sample(const H::Take& V,const Gait& G,Sleeve& T)
 {
     const auto Local=T.Pose(V,G,0);
-    const auto At=H::Where(V,false);
+    const auto At=H::Where(V,T.Friend);
     const float A=At.Yaw*std::numbers::pi_v<float>/180.f,C=std::cos(A),S=std::sin(A);
     PathSample P;
     for (int K=0;K<3;++K)
@@ -253,11 +258,18 @@ struct Track
     }
 };
 
-void Withdraw(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz,bool Caught)
+struct FrameStep
 {
-    constexpr double Cycle[]={1./30.,1./91.,1./120.,1./53.,1./60.,1./77.};
-    int Next=0;
-    const auto Step=[&](){return Hz ? 1./Hz:Cycle[Next++%std::size(Cycle)];};
+    int Hz,Next=0;
+    double operator()()
+    {
+        constexpr double Cycle[]={1./30.,1./91.,1./120.,1./53.,1./60.,1./77.};
+        return Hz ? 1./Hz:Cycle[Next++%std::size(Cycle)];
+    }
+};
+
+H::Take StartExit(FrameStep& Step,bool Caught)
+{
     H::Take V;
     V.Cut(H::Phase::Entry);
     while (V.Clock<16. && V.Now!=H::Phase::Source)
@@ -267,15 +279,45 @@ void Withdraw(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz,bool Cau
                   Caught && V.Now==H::Phase::Lift && V.T>=1.20-1.e-6);
     }
     assert(V.Now==H::Phase::Source && V.Pick==1 && V.Caught==Caught);
-    // Даже при выпадении кадра на первом шаге отдельно измеряем разность
-    // односторонних скоростей на 1 мс по обе стороны от начала пути.
-    H::Take Start=V;
-    Start.Advance((H::Exit::OutMs-1)*.001,0,false);
+    return V;
+}
+
+// Разность односторонних скоростей на 1 мс по обе стороны перехода.
+// Обычный шаг времени может перескочить через момент переключения.
+struct Jump
+{
+    std::array<float,6> Joints{};
+    float Skin=0.f;
+};
+
+Jump VelocityChange(const Gait& G,Sleeve& T,H::Take Start,int Ms)
+{
+    assert(Start.Now==H::Phase::Source && Start.T==0.);
+    Start.Advance((Ms-1)*.001,0,false);
     const auto Left=Sample(Start,G,T);
+    const auto A=T.Arm.Points;
     Start.Advance(.001,0,false);
     const auto Centre=Sample(Start,G,T);
+    const auto B=T.Arm.Points;
     Start.Advance(.001,0,false);
     const auto Right=Sample(Start,G,T);
+    const auto& C=T.Arm.Points;
+    Jump Result;
+    for (int K=0;K<6;++K)
+        Result.Joints[K]=1000.f*Length((Right[K]-Centre[K])-(Centre[K]-Left[K]));
+    // Все вершины рукава и кисти, включая большой палец. Дерево хранит
+    // точки в мировых см. 1 см / 1 мс = 10 м/с.
+    for (const auto& Face:T.Arm.Faces)
+        for (int I:Face)
+            Result.Skin=std::max(Result.Skin,10.f*Length((C[I]-B[I])-(B[I]-A[I])));
+    return Result;
+}
+
+void Withdraw(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz,bool Caught)
+{
+    FrameStep Step{Hz};
+    auto V=StartExit(Step,Caught);
+    const auto Changes=VelocityChange(G,T,V,H::Exit::OutMs);
 
     while (V.T<2.8-1.e-6) V.Advance(Step(),0,false);
     Track Paths[6];
@@ -307,21 +349,88 @@ void Withdraw(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz,bool Cau
     for (int K=0;K<6;++K)
     {
         const auto& P=Paths[K];
-        const float Jump=1000.f*Length((Right[K]-Centre[K])-(Centre[K]-Left[K]));
+        const float Delta=Changes.Joints[K];
         std::printf("%d,%d,%d,%s,%s,%.6f,%.5f,%.6f,%.6f,%.4f,%.6f,%.3f",Hz,int(Caught),Frames,
-            K<3 ? "actor":"world",Name[K%3],P.Speed,P.At,P.Distance,P.Delta,P.Accel,Jump,T.Angle);
+            K<3 ? "actor":"world",Name[K%3],P.Speed,P.At,P.Distance,P.Delta,P.Accel,Delta,T.Angle);
         for (const auto& Pair:R)
             std::printf(",%.4f,%d",10.f*std::sqrt(Pair.Best.D),Pair.Hits);
         std::puts("");
 #ifndef P35_CRADLE_BASELINE
         assert(P.Speed<2.1f && P.Distance>.1f && P.Distance<1.25f);
-        assert(P.Accel<18.f && Jump<.02f);
+        assert(P.Accel<18.f && Delta<.02f);
 #endif
     }
     std::fflush(stdout);
 #ifndef P35_CRADLE_BASELINE
     for (const auto& Pair:R) assert(!Pair.Hits);
     assert(R[0].Best.D<.12f*.12f && T.Angle<70.f);
+#endif
+}
+
+void Lever(const Gait& G,Sleeve& L,Sleeve& R,int Hz,bool Caught)
+{
+    FrameStep Step{Hz};
+    auto V=StartExit(Step,Caught);
+#ifdef P35_CRADLE_BASELINE
+    constexpr int Reach=7680,FreeAt=8790;
+#else
+    constexpr int Reach=H::Exit::ReachMs,FreeAt=H::Exit::FreeMs;
+#endif
+    const auto Begin=VelocityChange(G,L,V,Reach);
+    const auto End=VelocityChange(G,L,V,FreeAt);
+    while (V.T<7.38-1.e-6) V.Advance(Step(),0,false);
+    int Frames=0;
+    double Dt=0,Before=0;
+    L.Angle=R.Angle=0.f;
+    Track Motion[2][6];
+    Row Arm,Hand,Free,Right;
+    Arm.Best.D=Hand.Best.D=Free.Best.D=Right.Best.D=1.f;
+    while (V.Now==H::Phase::Source && V.T<=8.99+1.e-6)
+    {
+        for (int I:{0,1})
+        {
+            const auto P=Sample(V,G,I ? R:L);
+            for (int K=0;K<6;++K) Motion[I][K].Add(P[K],Frames,V.T,float(Dt),float(Before));
+        }
+        // В Arm входит кисть. Два дополнительных замера отделяют
+        // пересечение рукава с торсом от контакта с другой рукой.
+        Arm.Check(L.Arm,L.Other,V.T);
+        Hand.Check(L.Hand,L.Other,V.T);
+        Free.Check(L.Arm,R.Hand,V.T);
+        Right.Check(R.Arm,R.Other,V.T);
+        ++Frames;
+        Before=Dt;
+        Dt=Step();
+        V.Advance(Dt,0,false);
+    }
+    assert(Frames>=48);
+    std::printf("%d,%d,%d,%.4f,%d,%.5f,%.5f,%.4f,%d,%.4f,%d",Hz,int(Caught),Frames,
+                10.f*std::sqrt(Arm.Best.D),Arm.Hits,Arm.First,Arm.Last,
+                10.f*std::sqrt(Hand.Best.D),Hand.Hits,10.f*std::sqrt(Free.Best.D),Free.Hits);
+    for (int I:{0,1})
+    {
+        std::printf(",%.3f",I ? R.Angle:L.Angle);
+        for (const auto& P:Motion[I]) std::printf(",%.5f",P.Speed);
+    }
+    std::printf(",%.4f,%d",10.f*std::sqrt(Right.Best.D),Right.Hits);
+    for (const auto& P:Motion[0]) std::printf(",%.3f",P.Accel);
+    // Для каждого сустава берём худшее из локального и мирового измерений.
+    for (const auto* Edge:{&Begin,&End})
+        for (int K=0;K<3;++K)
+            std::printf(",%.6f",std::max(Edge->Joints[K],Edge->Joints[K+3]));
+    std::printf(",%.6f,%.6f\n",Begin.Skin,End.Skin);
+    std::fflush(stdout);
+#ifndef P35_CRADLE_BASELINE
+    // Координаты деревьев в см. Минимальный зазор для каждого рукава 1 мм.
+    for (const auto* Pair:{&Arm,&Hand,&Free,&Right})
+        assert(!Pair->Hits && Pair->Best.D>=.1f*.1f);
+    assert(L.Angle<60.f && R.Angle<60.f);
+    for (const auto& P:Motion[0]) assert(P.Speed<2.7f && P.Accel<50.f);
+    for (const auto* Edge:{&Begin,&End})
+    {
+        assert(Edge->Skin<.05f);
+        for (float Delta:Edge->Joints) assert(Delta<.05f);
+    }
 #endif
 }
 
@@ -333,9 +442,7 @@ void Taps(const Gait& G,const Props& Set,Sleeve& U,bool Caught,bool Vary)
     V.Cut(H::Phase::Entry);
     V.Called=true;
     V.Pick=3;
-    constexpr double Cycle[]={1./30.,1./91.,1./120.,1./53.,1./60.,1./77.};
-    int I=0;
-    const auto Next=[&](){return Cycle[I++%std::size(Cycle)];};
+    FrameStep Next{0};
     for (int J=0;J<30*120 && V.Now!=H::Phase::Listen;++J)
     {
         const bool E=Caught && V.Now==H::Phase::Lift && V.T>=1.20;
@@ -374,12 +481,27 @@ int main(int argc,char** argv)
 {
     const bool TapMode=argc==4 && std::string_view(argv[3])=="--taps";
     const bool LeaveMode=argc==4 && std::string_view(argv[3])=="--withdraw";
-    if (argc!=3 && !TapMode && !LeaveMode) return 2;
+    const bool LeverMode=argc==4 && std::string_view(argv[3])=="--lever";
+    if (argc!=3 && !TapMode && !LeaveMode && !LeverMode) return 2;
     Gait G;Model M[2];
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(M[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
+    Sleeve T(M[0],false,false);
+    if (LeverMode)
+    {
+        Sleeve L(M[0],false,true);
+        std::puts("hz,caught,frames,arm_mm,arm_hits,first_s,last_s,hand_mm,hand_hits,free_mm,free_hits,"
+                  "left_deg,l_elbow_m_s,l_wrist_m_s,l_tip_m_s,l_world_elbow_m_s,l_world_wrist_m_s,l_world_tip_m_s,"
+                  "right_deg,r_elbow_m_s,r_wrist_m_s,r_tip_m_s,r_world_elbow_m_s,r_world_wrist_m_s,r_world_tip_m_s,"
+                  "r_arm_mm,r_arm_hits,l_elbow_m_s2,l_wrist_m_s2,l_tip_m_s2,"
+                  "l_world_elbow_m_s2,l_world_wrist_m_s2,l_world_tip_m_s2,"
+                  "reach_elbow_dv_m_s,reach_wrist_dv_m_s,reach_tip_dv_m_s,"
+                  "free_elbow_dv_m_s,free_wrist_dv_m_s,free_tip_dv_m_s,reach_skin_dv_m_s,free_skin_dv_m_s");
+        for (int Hz:{30,60,120,0}) for (bool Hit:{false,true}) Lever(G,L,T,Hz,Hit);
+        return 0;
+    }
     Read(M[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
-    Sleeve T(M[0],false),U(M[1],true);
+    Sleeve U(M[1],true,true);
     const Props Set;
     if (LeaveMode)
     {
