@@ -94,12 +94,31 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     $Data = if ($Fault -and $Name.EndsWith($Fault)) { '' } else { 'synthetic test only' }
     if ($Data -and $Name.EndsWith('Posadka35.exe')) {
-        # Header fixture only. No code and never executed.
-        $Image = [byte[]]::new(512)
+        # Two file-backed sections and a virtual-only tail. No runnable code.
+        $Image = [byte[]]::new(1536)
+        function Set-Field([int]$At, [uint32]$Value) {
+            [BitConverter]::GetBytes($Value).CopyTo($Image, $At)
+        }
         $Image[0]=0x4d; $Image[1]=0x5a; $Image[0x3c]=0x80
         $Image[128]=0x50; $Image[129]=0x45
-        $Image[132]=0x64; $Image[133]=0x86; $Image[134]=1
+        $Image[132]=0x64; $Image[133]=0x86; $Image[134]=3
         $Image[148]=240; $Image[150]=2; $Image[152]=11; $Image[153]=2
+        Set-Field 168 0x1010  # AddressOfEntryPoint
+        Set-Field 208 0x4000  # SizeOfImage
+        Set-Field 212 512     # SizeOfHeaders
+        # Section headers begin at 128 + 24 + 240. For the first section,
+        # raw padding after the virtual extent is not an entry location.
+        foreach ($I in 0,1,2) {
+            $Base = 392 + 40 * $I
+            Set-Field ($Base + 8) 384
+            Set-Field ($Base + 12) (4096 * ($I + 1))
+            if ($I -lt 2) {
+                Set-Field ($Base + 16) 512
+                Set-Field ($Base + 20) (512 * ($I + 1))
+            }
+            Set-Field ($Base + 36) 0x40000040
+        }
+        Set-Field 428 0x60000020
         $Target = if ($Name -eq 'Posadka35.exe') { 'bootstrap' } else { 'game' }
         if ($Fault.StartsWith("$Target/")) {
             switch ($Fault.Split('/')[1]) {
@@ -111,7 +130,20 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
                 'dll'      { $Image[151]=0x20 }
                 'object'   { $Image[150]=0 }
                 'pe32'     { $Image[153]=1 }
-                'sections' { $Image[134]=10 }
+                'sections' { $Image[134]=96 }
+                'truncated' { $Image=$Image[0..1534] }
+                'noPayload' { $Image=$Image[0..511] }
+                'missingEntry' { Set-Field 168 0 }
+                'dataEntry' { Set-Field 168 0x2000 }
+                'virtualEntry' { Set-Field 168 0x3000; Set-Field 508 0x60000020 }
+                'entryPadding' { Set-Field 168 0x1180 }
+                'entryPastRaw' { Set-Field 400 768; Set-Field 168 0x1200 }
+                'entryOutside' { Set-Field 168 0x4000 }
+                'sectionInHeader' { Set-Field 452 128 }
+                'lateOffset' { Set-Field 452 ([uint32]::MaxValue) }
+                'lateLength' { Set-Field 448 ([uint32]::MaxValue) }
+                'shortHeader' { Set-Field 212 511 }
+                'headerPastEnd' { Set-Field 212 1537 }
                 'empty'    { $Image[134]=0 }
                 'optional' { $Image[148]=0 }
             }
@@ -236,10 +268,14 @@ try {
     Test-Package $true uat 'BuildCookRun failed'
     Test-Package $true 'Posadka35.exe' 'Missing executable'
     foreach ($Target in 'bootstrap','game') {
-        foreach ($Problem in 'text','short','offset','sig','arm64','dll','object','pe32','sections','empty','optional') {
+        foreach ($Problem in 'text','short','offset','sig','arm64','dll','object','pe32', 'sections','empty','optional',
+            'truncated','noPayload','missingEntry','dataEntry','virtualEntry','entryPadding','entryPastRaw',
+            'entryOutside','sectionInHeader','lateOffset','lateLength','shortHeader','headerPastEnd') {
             Test-Package $false "$Target/$Problem" 'Invalid Win64 executable header' $true
         }
     }
+    Test-Package $true 'bootstrap/truncated' 'Invalid Win64 executable header'
+    Test-Package $true 'game/noPayload' 'Invalid Win64 executable header'
     Test-Package $true 'bootstrap/arm64' 'Invalid Win64 executable header'
     Test-Package $false 'game/dll' 'Invalid Win64 executable header'
     foreach ($Ext in '.ucas','.utoc','.pak') {
@@ -268,7 +304,7 @@ try {
         'Play-RX6600.cmd','Play-Chapters.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
         Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
     }
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 73 failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 101 failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)

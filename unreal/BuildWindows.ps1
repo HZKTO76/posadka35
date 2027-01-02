@@ -49,9 +49,40 @@ function Test-PosadkaWin64Image([string]$Path) {
         $Optional = $Reader.ReadUInt16()
         $Flags = $Reader.ReadUInt16()
         # Complete PE32+ header and section table, executable image, not a DLL.
-        return ($Sections -gt 0 -and $Optional -ge 112 -and
-            $Offset + 24 + $Optional + 40 * $Sections -le $Stream.Length -and
-            ($Flags -band 0x2002) -eq 2 -and $Reader.ReadUInt16() -eq 0x20b)
+        $Table = $Offset + 24 + $Optional
+        $TableEnd = $Table + 40 * $Sections
+        if ($Sections -eq 0 -or $Optional -lt 112 -or $TableEnd -gt $Stream.Length -or
+            ($Flags -band 0x2002) -ne 2 -or $Reader.ReadUInt16() -ne 0x20b) { return $false }
+
+        # Offsets within the PE32+ optional header. Use 64-bit sums for
+        # unsigned 32-bit fields even in Windows PowerShell 5.1.
+        $Stream.Position = $Offset + 24 + 16
+        $Entry = [long]$Reader.ReadUInt32()
+        $Stream.Position = $Offset + 24 + 56
+        $ImageSize = [long]$Reader.ReadUInt32()
+        $Headers = [long]$Reader.ReadUInt32()
+        if ($Headers -lt $TableEnd -or $Headers -gt $Stream.Length -or
+            $Entry -lt $Headers -or $Entry -ge $ImageSize) { return $false }
+
+        # A valid entry in the first section cannot prove that later
+        # resources or data made it to disk. Check the entire table.
+        $HasEntry = $false
+        for ($Index = 0; $Index -lt $Sections; ++$Index) {
+            $Section = $Table + 40 * $Index
+            $Stream.Position = $Section + 8
+            $VirtualSize = [long]$Reader.ReadUInt32()
+            $Rva = [long]$Reader.ReadUInt32()
+            $RawSize = [long]$Reader.ReadUInt32()
+            $RawStart = [long]$Reader.ReadUInt32()
+            if ($RawSize -eq 0) { continue } # Uninitialized data.
+            if ($RawStart -lt $Headers -or $RawStart + $RawSize -gt $Stream.Length) { return $false }
+            $Delta = $Entry - $Rva
+            if ($Delta -ge 0 -and $Delta -lt $VirtualSize -and $Delta -lt $RawSize) {
+                $Stream.Position = $Section + 36
+                if ($Reader.ReadUInt32() -band 0x20000000) { $HasEntry = $true } # IMAGE_SCN_MEM_EXECUTE
+            }
+        }
+        return $HasEntry
     } finally { $Reader.Dispose() }
 }
 
