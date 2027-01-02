@@ -12,7 +12,8 @@ from DeskStrikeView import stream
 
 def render(args):
     base = [args.exe.resolve(), args.data, args.utug]
-    scene, props, lamps, actors = setup(args, base)
+    outfit = (args.wardrobe or args.data, args.slot) if args.slot else None
+    scene, props, lamps, actors = setup(args, base, outfit=outfit)
     clip = args.foley is not None
     scene.render.resolution_x, scene.render.resolution_y = 576, 242
     scene.render.threads_mode, scene.render.threads = 'FIXED', 3
@@ -35,11 +36,19 @@ def render(args):
             '-f','s16le','-ar','48000','-ac','2','-i',audio,'-vf',','.join(filters),
             '-pix_fmt','yuv420p','-crf','25','-c:v','libx264','-threads','2','-c:a','aac','-b:a','56k',
             '-movflags','+faststart',args.out/'Watch.mp4'], stdin=subprocess.PIPE)
-    with stream([*base, '--watch' if clip else '--shots']) as src:
+    command = [*base, '--watch' if clip else '--shots']
+    if outfit:
+        command.extend([outfit[0], str(outfit[1])])
+    with stream(command) as src:
         for n in range(69 if clip else 11):
             tick, lens = pose(src, scene, props, lamps, actors)
             assert tick == (n*8 if clip else n)
-            if args.seat:
+            if args.portrait:
+                if n != 10:
+                    continue
+                scene.render.resolution_x, scene.render.resolution_y = 448, 336
+                camera(scene, (78, 26, 133), (-4, 1, 130), 43)
+            elif args.seat:
                 if n != 10:
                     continue
                 camera(scene, lens[:3], lens[3:6], lens[6])
@@ -74,6 +83,9 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--foley', type=Path)
     mode.add_argument('--rim', action='store_true', help='План 137, контроль хвата на такте 339')
+    parser.add_argument('--slot', type=int, choices=range(4), default=0)
+    parser.add_argument('--wardrobe', type=Path, help='Каталог данных с P35W и атласами одежды Утюга')
+    mode.add_argument('--portrait', action='store_true', help='Общий ракурс для сравнения комплектов')
     mode.add_argument('--seat', action='store_true', help='План 137 и посадка сбоку на такте 339')
     parser.set_defaults(cuts=True)
     render(parser.parse_args())

@@ -2,6 +2,7 @@
 // Для этого прогона выбран ролик с записью шумов, номер 3 в монтаже.
 #include "StarletCast.h"
 #include "WarmReview.h"
+#include "WarmSuit.h"
 #include "PosadkaWarmSet.h"
 #include "PosadkaWarmProps.h"
 #include <iostream>
@@ -65,8 +66,9 @@ int main(int argc,char** argv)
     if (Mode=="--piece" && argc==5) {Piece(std::stoi(argv[4]));return !std::cout;}
     const bool Keys=Mode=="--keys";
     const bool Clip=Mode=="--watch";
-    if ((!Clip && !Keys && Mode!="--shots") || argc!=5 || std::string_view(argv[4])!="--mesh") return 2;
-    const StarletReview::Cast Actors(argv[1],argv[2]);
+    if ((!Clip && !Keys && Mode!="--shots") || (argc!=5 && argc!=7) || std::string_view(argv[argc-1])!="--mesh") return 2;
+    StarletReview::Cast Actors(argv[1],argv[2]);
+    if (argc==7) WarmSuit(Actors.Pilot,argv[4],argv[5]);
     auto& V=N.Warm;
     // Номера кадров от начала каждой фазы, при 120 Гц.
     constexpr int Still[]={0,0,0,0,0,0,0,0,0,0,191,290,194,153,50,94,0,195,339};
