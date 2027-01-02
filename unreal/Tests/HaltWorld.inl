@@ -71,7 +71,18 @@ static unsigned long long Run(int Plan,int Hz)
         assert(Parts[X::Cot]->Visible && Parts[X::Jacket]->Visible && Parts[X::Knuckle]->Visible);
         const bool Paper=V.Now==X::Phase::After || V.Now==X::Phase::Review;
         assert(Parts[X::Ticket]->Visible==Paper && Parts[X::TearOff]->Visible==(Paper && V.Caught));
-        if (Parts[X::TearOff]->Visible) assert(Near(Parts[X::TearOff]->Location,Parts[X::Ticket]->Location));
+        if (Paper)
+        {
+            const auto Ticket=X::Place(V,X::Ticket);
+            const auto* Card=Parts[X::Ticket];
+            assert(Near(Card->Location,FVector(Ticket.X,Ticket.Y,Ticket.Z)));
+            assert(std::abs(Card->Rotation.Pitch-X::Pitch(V,X::Ticket))<.0001);
+            if (Parts[X::TearOff]->Visible)
+            {
+                assert(Near(Parts[X::TearOff]->Location,Card->Location));
+                assert(Parts[X::TearOff]->Rotation.Pitch==Card->Rotation.Pitch);
+            }
+        }
         Gap+=V.Window();
         Shown+=Paper;
         Marked+=Parts[X::TearOff]->Visible;

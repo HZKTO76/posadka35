@@ -31,6 +31,8 @@ done
 for file in spool-lines.csv lines78.json; do cmp "$w/$file" "Docs/Handoff/Spool/$file"; done
 "${cc[@]}" Tests/SpoolSet.cpp -o "$w/SpoolSet"
 "$w/SpoolSet" "$data" "$utug" > "$w/spool-rig.csv" 2> "$w/spool-set.csv" || { cat "$w/spool-set.csv" >&2; exit 1; }
+"${cc[@]}" Tests/SpoolTouch.cpp -o "$w/SpoolTouch"
+"$w/SpoolTouch" "$data" "$utug" > "$w/spool-touch.csv"
 bash Tests/ChapterUnity.sh
 python3 -B Tests/SpoolRoad.py "$data" "$w"
 if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then

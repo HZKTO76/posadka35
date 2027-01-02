@@ -46,7 +46,7 @@ inline Shot Camera(const Take& V)
             return {{46.+4.*K,-17.,126.},{79.,-41.,108.},59.,704};
         return Line(705);
     case Phase::Listen:
-        return {{42.,22.,146.},{52.,22.,109.},64.,706};
+        return {{43.,35.,153.},{43.,23.,109.},66.,706};
     case Phase::After:
         if (!I) return V.Pick==1 && V.Recorded ? Tape(707):Line(708);
         if (I==1) return Portrait(false,709);
@@ -71,7 +71,7 @@ inline float ReachKey(const Take& V)
 inline float Tap(const Take& V)
 {
     if (V.Now!=Phase::Listen || !V.Caught || V.Hit<0.) return 0.f;
-    return PosadkaFace::Beat(float(V.T-V.Hit),0.f,.044f,.368f,.501f);
+    return PosadkaFace::Beat(float(V.T-V.Hit),0.f,Contact,Release,.52f);
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
@@ -81,10 +81,14 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     const float Talk=Speaking(V,Friend) ? Beat(A,.03f,.28f,2.26f,2.76f):0.f;
     const float Listen=V.Now==Phase::After ? Beat(T,.07f,.89f,4.76f,5.81f):0.f;
     const float Alarm=V.Now==Phase::After ? Beat(T,4.77f,5.71f,6.42f,7.63f):0.f;
+    // Движение к деке ещё может продолжаться на первом слоге реплики.
+    // Сохраняем скорость взгляда в точке выбора и гасим за 200 мс.
+    const float Coast=1.f-std::min(1.f,T/.20f);
     float Down=V.Now==Phase::Entry ? .33f+.51f*Beat(T,0.f,.36f,1.14f,2.63f):
-        V.Now==Phase::Source ? .23f+.71f*Ramp(T,1.37f,3.31f):
-        V.Now==Phase::Choice || V.Now==Phase::Listen ? .94f:
-        V.Now==Phase::After ? .92f*(1.f-Ramp(T,.12f,2.88f))+.33f*Listen:.19f;
+        V.Now==Phase::Source ? .23f+(V.SourceFrom-.23f)*(1.f-Ramp(T,0.f,.55f))+
+            V.LookRate*T*Coast*Coast+.71f*Ramp(T,1.37f,3.31f):
+        V.Now==Phase::Choice ? V.ChoiceDown():V.Now==Phase::Listen ? .94f:
+        V.Now==Phase::After ? .94f*(1.f-Ramp(T,.12f,2.88f))+.33f*Listen+.19f*Ramp(T,13.1f,13.96f):.19f;
     Down=std::min(1.f,Down);
     const float S=Friend ? -1.f:1.f;
     PosadkaFace::Cue F;
@@ -104,12 +108,15 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         // Вдох на словах о седьмой будке. Челюсть не застывает в улыбке
         // между гласными, глаза ищут реакцию Царёва.
         const float Strain=Beat(T,4.95f,5.55f,8.42f,9.04f)+Beat(T,10.65f,11.2f,13.48f,14.f);
-        F.Tension=1.f;
+        const float Weight=Beat(T,0.f,.43f,13.55f,14.f);
         F.Pitch+=.098f*Strain;
-        F.Brow=-.78f+.61f*Alarm-.15f*Strain;
-        F.Squint=.14f+.038f*Strain-.091f*Alarm;
+        F.Tension+=Weight*(1.f-F.Tension);
+        F.Brow+=Weight*(-.78f+.61f*Alarm-.15f*Strain-F.Brow);
+        F.Squint+=Weight*(.14f+.038f*Strain-.091f*Alarm-F.Squint);
         F.Round*=.31f;
-        if (Speaking(V,true)) F.Jaw=std::max(F.Jaw,.34f*Strain);
+        // Усиливаем раскрытие на гласных, оставляем губам возможность
+        // сомкнуться на согласной и перед ответом Царёва.
+        F.Jaw=std::min(.54f,F.Jaw*(1.f+.24f*Strain));
     }
     return F;
 }

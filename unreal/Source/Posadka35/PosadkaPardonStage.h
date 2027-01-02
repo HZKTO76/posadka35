@@ -39,18 +39,21 @@ inline Shot Camera(const Take& V)
     const auto M=Where(V,Inside(V));
     const auto P=Handset(V);
     const auto A=Blend(Slot(V),0.,3.);
+    // Прослушивание отрывка сбрасывает локальное время. В соседних
+    // крупных планах не перезапускаем движение вперёд с каждым нажатием.
+    const double Drift=.5-.5*std::cos(.68*V.Clock);
     const auto Lens=[&](int Cut,double Side)
     {
         return Shot{{M.X+88.-8.*A,M.Y+Side,158.+3.*A},{M.X+10.,M.Y,159.},55.,Cut};
     };
     const auto Read=[&](int Cut)
     {
-        return Shot{{P.P.X-36.+4.*A,P.P.Y-11.,P.P.Z+16.},{P.P.X,P.P.Y,P.P.Z},43.,Cut};
+        return Shot{{P.P.X-36.+4.*Drift,P.P.Y-11.,P.P.Z+16.},{P.P.X,P.P.Y,P.P.Z},43.,Cut};
     };
     const auto Slide=[&](int Cut)
     {
         const auto D=Disk(V);
-        return Shot{{22.+3.*A,-33.,134.},{std::min(D.X+1.,61.),D.Y,Level+2.},48.,Cut};
+        return Shot{{22.+3.*Drift,-33.,134.},{std::min(D.X+1.,61.),D.Y,Level+2.},48.,Cut};
     };
     switch (V.Now)
     {
