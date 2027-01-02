@@ -1,5 +1,6 @@
 // Из unreal/ — c++ -std=c++20 -O2 -ISource/Posadka35 Tests/StudioVoice.cpp Source/Posadka35/PosadkaMaster.cpp -o StudioVoice
 // ./StudioVoice [Content/PosadkaStory/Voices] — без пути используем сигнал длины принятого дубля.
+// Необязательный второй путь сохраняет первые 8 с ответа по договору в s16le, 48 кГц, стерео.
 #include "PosadkaContractLines.h"
 #include "PosadkaStudioLines.h"
 #include "PosadkaMountedVoices.h"
@@ -263,11 +264,29 @@ void Studio()
 
 int main(int argc,char** argv)
 {
+    if (argc>3) return 2;
     Load(argc>1 ? argv[1]:"");
     Contract();
     Window();
     Studio();
     assert(Heard.size()==Clips.size());
+    if (argc==3)
+    {
+        // ContractReview, план 1, от 28,5 до 36,5 с. Экспортируем из того
+        // же микшера, включая шорох бумаги, дверь и шум помещения.
+        C::Take Scene;
+        Scene.Stamped=true;Scene.Pick=1;Scene.Cut(C::Phase::Answer);
+        const auto Track=C::Dialogue::Render(Scene,[](Stereo& Out,const auto& L)
+        {
+            const auto& Data=Clips.at(L.Part.Key);
+            return C::Dialogue::Overlay(Out,L,Data.data(),Data.size());
+        });
+        assert(Track.size()==10*96000);
+        std::ofstream File(argv[2],std::ios::binary);
+        File.write(reinterpret_cast<const char*>(Track.data()),8*96000*sizeof(int16_t));
+        File.close();
+        if (!File) return 1;
+    }
     std::printf("StudioVoice %s: %zu clips, %d cues, %d phases, 30/60/120 Hz\n",
         argc>1 ? "PCM":"synthetic",Heard.size(),Lines,Phases);
 }
