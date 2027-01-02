@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import struct
 
 from PIL import Image, ImageDraw
 
@@ -74,8 +75,17 @@ def compare_suit(before, after):
         if 5658 <= i < 6985 and old[u:u+60] != new[u:u+60]:
             check(old[u+40:u+52] == new[u+40:u+52], 'trouser UV or colour')
             continue
-        if 6985 <= i < 13738 and old[u+52:u+60] != new[u+52:u+60]:
-            check(old[u:u+52] == new[u:u+52], 'jacket geometry, UV or colour')
+        if 6985 <= i < 13738 and old[u:u+60] != new[u:u+60]:
+            x, y, z = struct.unpack_from('<fff', old, u)
+            check(old[u+40:u+52] == new[u+40:u+52], 'jacket UV or colour')
+            if y >= 1.06:
+                # Only the lapel tip moves. The five neighbours change
+                # shading frames, including the top of the inner facing.
+                check(i in (9685, 13594, 13596, 13597, 13598, 13697)
+                      and (i == 13597 or old[u:u+12] == new[u:u+12])
+                      and old[u+52:u+60] == new[u+52:u+60], 'lapel fold')
+            if old[u:u+40] != new[u:u+40]:
+                check(.79 < y and abs(x) < .09 and (z < -.04 or z > .09), 'jacket surface')
             continue
         check(a[v:v+24] == b[v:v+24], 'posed suit')
 

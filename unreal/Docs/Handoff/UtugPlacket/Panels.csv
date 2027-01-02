@@ -1,0 +1,7 @@
+stage,pose,triangles,internal_pairs,cloth_pairs
+before,walk,2804,134,42
+before,run,2804,167,64
+before,drive,2804,187,52
+after,walk,2804,67,0
+after,run,2804,65,0
+after,drive,2804,54,0
