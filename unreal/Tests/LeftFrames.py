@@ -36,6 +36,13 @@ def read(root, plan):
 
 def run(root, dest):
     routes = [read(root, plan) for plan in range(1, 5)]
+    with (root / "plan5.csv").open(encoding="utf-8-sig", newline="") as src:
+        preview = list(csv.DictReader(src))
+    assert len(preview) == 41 * HZ
+    assert all(row["phase"] == "4" and row["cut"] == "529" and row["pick"] == "0"
+               and not row["speaker"] for row in preview[1704:2400])
+    assert preview[2400]["pick"] == "3" and preview[3456]["line"] == "Два стука по крыше"
+    routes.append(preview)
     with (dest / "left-cuts.csv").open("w", encoding="utf-8", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
         fields = ("phase", "cut", "match", "playing", "pick", "speaker", "line")
@@ -62,6 +69,11 @@ def run(root, dest):
                for p, label in ((3, "Ворота"), (4, "Бубенец")) for t in ("20.28", "21.08")]
     signals.extend(((root / "t23.62.jpg", "До ответа"), (root / "t24.27.jpg", "Стук по крыше")))
     sheet("№68   /   Сигналы", signals, dest / "Signals.jpg")
+    monitor = [(root / f"t{t:.2f}.jpg", name) for t, name in (
+        (14.40, "Вход до удара"), (14.70, "Ворота, первый удар"),
+        (15.50, "Ворота, второй удар"), (16.70, "Бубенец"),
+        (17.50, "После звона"), (23.62, "Линия до ответа"))]
+    sheet("№68   /   Местное прослушивание", monitor, dest / "Monitor.jpg")
 
 
 if __name__ == "__main__":

@@ -79,8 +79,9 @@ void Play(Take& V,int Hz,double At,bool Help,bool Good)
     assert(V.Now==Phase::Play && V.Assist==Help && !V.Pressed && V.Lock<0.);
     if (!Help && At>0.)
     {
-        while (V.T+Dt<At-Dt) V.Advance(Dt,0,false);
-        V.Advance(At-Dt-V.T,0,false);
+        while (V.T+Dt<At) V.Advance(Dt,0,false);
+        V.Advance(At-V.T,0,false);
+        assert(V.Window()==Good);
         V.Advance(Dt,0,true);
         assert(V.Pressed && V.Hit==Good && !V.Window());
     }
@@ -91,7 +92,7 @@ void Play(Take& V,int Hz,double At,bool Help,bool Good)
     }
     assert(V.Now==(Good ? Phase::Found:Phase::Miss));
     assert(V.Heard==(Saved.Heard || Good) && V.Help==(Good ? Help:Saved.Help) && V.Missed==!V.Heard);
-    assert(Good ? std::abs(V.Lock-At)<1.e-6:V.Lock==-1.);
+    assert(Good ? std::abs(V.Lock-At-(Help ? 0.:Dt))<1.e-6:V.Lock==-1.);
     Wait(V,Hz,Good ? 4:1,Good ? Phase::Choose:Phase::Desk);
 }
 
@@ -104,10 +105,10 @@ void Timing(const Reading& B,int Hz)
     Wait(V,Hz,3,Phase::Desk);
     V.Advance(Dt,1,false);
     V.Advance(Dt,0,true,true);
-    for (double At:{2.16999,2.17,2.4,2.63,2.63+Dt,2.63001+Dt})
+    for (double At:{2.17-Dt,2.16999,2.17,2.4,2.63,2.63001,2.63+Dt})
     {
         auto W=V;
-        Play(W,Hz,At,false,At>=2.17 && At<=2.63+Dt);
+        Play(W,Hz,At,false,At>=2.17 && At<=2.63);
     }
     Play(V,Hz,0.,false,false);
     Play(V,Hz,2.4,true,true);
@@ -147,7 +148,7 @@ void Resolve(Reading B,int Pick,int Tell,int Call)
         if (N==82)
         {
             assert(B.Decode(B.Encode()));
-            const auto Word=Call==2 ? "оборвалась":Pick==3 ? "один и тот же вдох":"голос за дверью";
+            const auto Word=Call==2 ? "Телефон отключили у окна":Pick==3 ? "один и тот же вдох":"голос за дверью";
             assert(std::string_view(B.Recall()).find(Word)!=std::string_view::npos);
         }
     }

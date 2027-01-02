@@ -26,6 +26,16 @@ inline float Throw(const Take& V)
     if (V.Now==Phase::Verse && V.Pick!=2) return PosadkaFace::Beat(T,.56f,1.05f,1.26f,1.76f);
     return 0.f;
 }
+// Предпрослушивание идёт на локальный вход. Индикатор ответа
+// Утюга до отправки не зажигается.
+inline float Monitor(const Take& V)
+{
+    if (V.Now!=Phase::Choose || !V.Preview) return 0.f;
+    using PosadkaFace::Beat;
+    const float T=float(V.T);
+    if (V.Bell) return Beat(T,.40f,.44f,.54f,.81f);
+    return Beat(T,.40f,.46f,.54f,.91f)+Beat(T,1.20f,1.26f,1.34f,1.79f);
+}
 inline float Answer(const Take& V)
 {
     using PosadkaFace::Beat;
@@ -61,7 +71,7 @@ inline Site Place(const Take& V,int I)
 }
 inline bool Visible(const Take& V,int I)
 {
-    if (I==TrackLamp) return V.Playing>0 && (V.Now==Phase::Listen || V.Now==Phase::Desk);
+    if (I==TrackLamp) return V.Playing>0 && (V.Now==Phase::Listen || V.Now==Phase::Desk || Controls::Monitor(V)>.02f);
     if (I==Cursor) return V.Playing>0 && V.Now==Phase::Listen;
     if (I==ReturnLamp) return Controls::Answer(V)>.02f || (V.Now==Phase::Beat && V.Window());
     return I>=0 && I<Total;

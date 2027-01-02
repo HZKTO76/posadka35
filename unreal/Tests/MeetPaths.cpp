@@ -229,8 +229,36 @@ Counts Run(int Hz)
 }
 }
 
+// Имитируем E с каждого кадра затухания. Подсказка ещё не зелёная,
+// пока скорость кузова достигает 2 мм/с или зазор достигает 0,4 мм.
+static void Measurement(int Hz)
+{
+    using namespace PosadkaMeet;
+    const double Dt=1./Hz;
+    for (int Target:{40,45,50,55})
+    {
+        Take V;
+        V.Entered=true;
+        V.Cut(Phase::Dial);
+        for (int I=0;I<Target/5;++I) V.Advance(Dt,1,false);
+        assert(V.Target==Target && !V.Still());
+        for (int I=0;I<2*Hz;++I)
+        {
+            auto Press=V;
+            Press.Advance(Dt,0,true);
+            assert(Press.Measured==V.Window());
+            if (!V.Still()) assert(Press.Hasty && Press.Error==3);
+            else if (!V.Window()) assert(Press.Error==(Target==40 ? 1:2));
+            else assert(Press.Height==Target && Press.Now==Phase::Mark);
+            V.Advance(Dt,0,false);
+        }
+        assert(V.Still() && V.Window()==(Target==45 || Target==50));
+    }
+}
+
 int main()
 {
+    for (int Hz:{30,60,120}) Measurement(Hz);
     Counts Previous;
     std::puts("hz,histories,trials,denied_cup,denied_lift,confirmed,followups,gate,bell,finals,"
               "ending1,ending2,ending3,ending4,ending5,ending6,ending7,ending8,ending9,ending10");

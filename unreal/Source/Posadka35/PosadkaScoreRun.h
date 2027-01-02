@@ -137,7 +137,8 @@ struct Take : Order
             if (Assist && T+1.e-6>=Beat()) {Hit=Pressed=true;Lock=Beat();}
             else if (!Assist && E && !Tab && !Digit)
             {
-                Hit=Lit || Window();Pressed=true;
+                // Сверяем ввод с уже показанной меткой. Звук стартует на текущем тике.
+                Hit=Lit;Pressed=true;
                 if (Hit) Lock=T;
             }
         }

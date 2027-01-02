@@ -48,6 +48,8 @@ void HeirRuns(const fs::path& Root)
                     const auto File=Read();
                     assert(Before.Valid(B) && File==O.Save(B,"") && File.size()<=128);
                     Key(Stop);assert(!V.Active() && M.HeirCues.empty() && Read()==File);
+                    BankChords(M,Hz,V,O);
+                    assert(Read()==File);
                     O={};B={};M.BeginChapters();
                     assert(B.Encode()==Disk && O==Before);
                     M.Walker=false;Key(K::I);assert(!M.Chapters.Open);M.Walker=true;
@@ -55,6 +57,13 @@ void HeirRuns(const fs::path& Root)
                     ++Restores;
                 };
                 const auto Choice=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
+                const auto Locked=[&]()
+                {
+                    BankChords(M,Hz,V,O);
+                    for (K Leave:{K::F,K::G,K::M,K::F6,K::PageDown,K::I})
+                        for (K OtherKey:{K::E,K::Tab,K::BackSpace,K::R})
+                            BankChord(M,Hz,V,O,Leave,OtherKey);
+                };
                 // Мимо стыка, встречное направление, погоня и тихий ход без шутки.
                 M.HeirBump={};M.Auto.At={-27500.,-31000.,0.};
                 M.Auto.Speed.X=1200.;Key(K::None);
@@ -69,6 +78,7 @@ void HeirRuns(const fs::path& Root)
                 M.Auto.Speed.X=0.;
                 M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
                 M.Walker.At={100.*X::Meet.X,100.*X::Meet.Y,0.};
+                Locked();
                 Key(K::E);assert(!V.Active());
                 Key(K::Tab);assert(!M.ChapterRole());M.Walker=true;
                 Key(K::E);assert(!V.Active());M.Walker=false;Key(K::Tab);
@@ -87,6 +97,7 @@ void HeirRuns(const fs::path& Root)
                     assert(!V.Active() && M.ChapterRole() && Read()==Disk);
                 }
                 M.User.Key=M.User.Chord=K::None;
+                Locked();
                 M.Stage=false;Key(K::E);M.Stage=true;
                 assert(M.bHeirMissing && !V.Active() && M.HeirCues.empty());
                 Key(K::E);assert(V.Now==P::Entry && !M.bHeirMissing && V.Copy==Copy);
@@ -100,7 +111,11 @@ void HeirRuns(const fs::path& Root)
                 Key(K::E);Key(K::R);assert(!O.Active() && Read()==Disk);
                 Watch();Key(K::E);Watch();assert(V.Now==P::Miss && V.Missed);Watch();
                 Key(Auto ? K::One:K::E);
-                Wait(12*Hz/5-1);
+                Wait(12*Hz/5-4);
+                BankChord(M,Hz,V,O,K::E,K::R);
+                BankChord(M,Hz,V,O,K::E,K::Enter);
+                BankChord(M,Hz,V,O,K::E,K::BackSpace);
+                assert(V.Window() && !V.Pressed);
                 Key(Auto ? K::None:K::E);
                 assert(V.Hit && std::abs(V.Lock-2.4)<1.e-5);
                 const auto Cues=M.HeirCues.size();
@@ -110,6 +125,7 @@ void HeirRuns(const fs::path& Root)
                 Key(K::Tab);Key(K::E);Watch();assert(V.Now==P::Miss && V.Heard && !V.Missed);
                 Watch();Key(K::Tab);assert(V.Now==P::Choose);
                 Restore(P::Choose,K::BackSpace);
+                Locked();
                 Key(K::One,K::Two);Key(K::R,K::One);assert(!O.Pick);
                 if (Copy!=3) {Key(K::Three);assert(V.Now==P::Choose && !V.Pick);}
                 Key(Choice);assert(V.Now==P::Copying && O.Pick==Pick);
@@ -119,6 +135,7 @@ void HeirRuns(const fs::path& Root)
                 Key(K::Tab);assert(!O.Pick && V.Now==P::Choose);
                 Key(Choice);Watch();Watch();Restore(P::Copying,K::I);
                 Watch();Watch();Key(K::E,K::Tab);assert(V.Ready() && O.Pick==Pick);
+                Locked();
                 Key(K::E);
                 auto After=Book;assert(After.Record(Pick,true));
                 assert(!V.Active() && !O.Active() && Read()==After.Encode() && Read()==B.Encode());

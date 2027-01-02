@@ -35,7 +35,11 @@ inline Shot Camera(const Take& V)
     case Phase::Listen:
         if (!I) return {{32.+4.*U,-21.,156.-4.*U},{54.,-20.,103.},58.,532};
         return Close(533,38.,41.);
-    case Phase::Choose:return {{168.,52.,157.},{6.,-38.,144.},52.,534};
+    case Phase::Choose:
+        // С первого нажатия E держим вставку на входе пульта. Смена
+        // записи не дёргает камеру и не выглядит ответом с той стороны.
+        if (V.Preview) return {{35.,-50.,177.},{55.,-51.,102.},47.,529};
+        return {{168.,52.,157.},{6.,-38.,144.},52.,534};
     case Phase::Verse:
         if (V.Pick==2) return I==1 ? Line(535):Close(I ? 537:536,49.,43.);
         if (!I) return {{39.+5.*U,-25.,168.},{54.,-19.,103.},51.,538};
@@ -54,7 +58,7 @@ inline Shot Camera(const Take& V)
 
 inline float Dimmer(const Take& V,int I)
 {
-    if (I==5) return V.Now==Phase::Listen ? 1.f:.28f;
+    if (I==5) return V.Now==Phase::Listen ? 1.f:.28f+.72f*Controls::Monitor(V);
     if (I==6) return .04f+.96f*(V.Window() ? 1.f:Controls::Answer(V));
     if (I==2) return V.Now==Phase::Verse && V.Pick!=2 ? 1.f:.49f;
     return 1.f;

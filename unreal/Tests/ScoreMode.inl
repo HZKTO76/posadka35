@@ -56,6 +56,10 @@ void ScoreRuns(const fs::path& Root)
                     O={};B={};M.Story.Lead=Hero::Tsarev;M.BeginChapters();
                     assert(M.ChapterWarning.IsEmpty() && B.Encode()==Disk && O==Old && !M.HeirOrder.Active());
                     assert(M.ChapterRole() && M.Story.Lead==Hero::Utyug);
+                    BankChords(M,Hz,V,O);
+                    Key(K::Tab);assert(!M.ChapterRole());
+                    Key(K::BackSpace);assert(O.Active() && Read()==File && !M.Chapters.Open);
+                    Key(K::Tab);assert(M.ChapterRole());
                     Key(K::I);assert(!M.Chapters.Open);
                     Key(K::E);assert(V.Now==Phase && V.Progress()==O && M.Motel.Number==66);
                     ++Restores;
@@ -80,6 +84,7 @@ void ScoreRuns(const fs::path& Root)
                 M.Steady=false;Key(K::E);M.Steady=true;
                 M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
                 M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
+                BankChords(M,Hz,V,O);
                 Key(K::E,K::R);Key(K::E,K::One);
                 assert(M.MotelStarts==1 && !V.Active() && Read()==Disk);
                 M.Stage=false;Key(K::E);M.Stage=true;
@@ -90,6 +95,7 @@ void ScoreRuns(const fs::path& Root)
                 M.Camera=false;Key(K::None);M.Camera=true;
                 assert(!V.Active() && M.ScoreCues.empty() && Read()==Disk);
                 Key(K::E);Watch();assert(V.Now==P::Desk);
+                BankChords(M,Hz,V,O);
                 Key(K::Three);Key(K::One,K::Two);Key(K::E,K::Two);assert(V.Now==P::Desk);
                 Key(K::Two);Watch();assert(V.Now==P::Miss && O.Missed);
                 Restore(P::Desk,K::M);
@@ -122,6 +128,7 @@ void ScoreRuns(const fs::path& Root)
                 const auto Collected=Read();
                 Key(K::Tab);Key(K::Two);Watch();assert(V.Now==P::Miss && !V.Missed);
                 Watch();Key(K::Tab);assert(V.Now==P::Choose && Read()==Collected);
+                BankChords(M,Hz,V,O);
                 Key(K::One,K::Two);Key(K::Three);Key(K::R,K::One);
                 assert(V.Now==P::Choose && !O.Pick);
                 Key(Pick==1 ? K::Two:K::One);Watch();assert(V.Ready() && O.Pick==3-Pick);
@@ -130,6 +137,7 @@ void ScoreRuns(const fs::path& Root)
                 Restore(P::Answer,K::PageDown);
                 assert(std::string_view(V.Say().Id)==(Pick==1 ? "m66_call":"m66_down"));
                 Watch();Key(K::E,K::Tab);Key(K::E,K::R);
+                BankChords(M,Hz,V,O);
                 assert(V.Ready() && M.ScoreCues.empty() && O.Pick==Pick && B.Page==66 && M.ChapterRole());
                 if (Hz==60 && PassFirst && !Auto)
                 {

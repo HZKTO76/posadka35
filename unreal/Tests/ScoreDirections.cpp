@@ -71,6 +71,9 @@ int main()
                 if (V.Now==P::Sweep)
                 {
                     ++Hits;Green+=V.Window();
+                    auto Press=V;
+                    Press.Advance(1./Hz,0,true);
+                    assert((!V.Hit && Press.Hit)==V.Window());
                     assert(Canvas.Boxes.size()==5);
                     const auto& Zone=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes[4];
                     assert((!V.Pressed && Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001)==V.Window());

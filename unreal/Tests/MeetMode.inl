@@ -57,6 +57,10 @@ void MeetRuns(const fs::path& Root)
                     O={};B={};M.Story.Lead=Hero::Tsarev;M.BeginChapters();
                     assert(M.ChapterWarning.IsEmpty() && B.Encode()==Disk && O==OldOrder && !M.ScoreOrder.Active());
                     assert(M.ChapterRole() && M.Story.Lead==Hero::Utyug);
+                    BankChords(M,Hz,V,O);
+                    Key(K::Tab);assert(!M.ChapterRole());
+                    Key(K::BackSpace);assert(O.Active() && Read()==File && !M.Chapters.Open);
+                    Key(K::Tab);assert(M.ChapterRole());
                     Key(K::I);assert(!M.Chapters.Open);
                     Key(K::E);assert(V.Now==Phase && V.Progress()==O && M.Motel.Number==67);
                     ++Restores;
@@ -71,6 +75,7 @@ void MeetRuns(const fs::path& Root)
                 M.Steady=false;Key(K::E);M.Steady=true;
                 M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
                 M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
+                BankChords(M,Hz,V,O);
                 Key(K::E,K::R);Key(K::E,K::One);
                 assert(!M.MotelStarts && !V.Active() && Read()==Disk);
                 M.Stage=false;Key(K::E);M.Stage=true;
@@ -81,6 +86,7 @@ void MeetRuns(const fs::path& Root)
                 assert(!V.Active() && M.MeetCues.empty() && Read()==Disk);
                 Key(K::E);Watch();
                 assert(V.Now==P::Dial && O.Active() && M.MeetCues.empty());
+                BankChords(M,Hz,V,O);
                 Key(K::Three);Key(K::One,K::Two);Key(K::E,K::One);Key(K::Tab,K::One);Key(K::Two);
                 assert(!V.Target && !V.AutoValve && M.MeetCues.empty() && V.Now==P::Dial);
                 Key(K::One);assert(V.Target==5 && M.MeetCues.size()==1 && M.MeetCues.back()==P::Dial);
@@ -119,6 +125,7 @@ void MeetRuns(const fs::path& Root)
                 assert(std::string_view(V.Say().Id)==(!Height ? "m67_skip":Auto ? "m67_help":"m67_clean"));
                 assert(std::string_view(V.Say(2).Id)==(Book.CrewLift() ? "m67_lift":"m67_stock"));
                 Watch();assert(V.Now==P::Choose && M.MeetCues.empty());
+                BankChords(M,Hz,V,O);
                 const auto Mark=Read();
                 if (!Book.CrewLift()) Key(K::Three);
                 if (!Height) Key(K::Two);
@@ -133,6 +140,7 @@ void MeetRuns(const fs::path& Root)
                 Watch();assert(V.Now==P::Kin && std::string_view(V.Say(1).Id)=="m67_cousin");
                 Restore(P::Answer,K::BackSpace);
                 Watch();Watch();Key(K::E,K::Tab);Key(K::E,K::R);
+                BankChords(M,Hz,V,O);
                 assert(V.Ready() && M.MeetCues.empty() && O.Pick==Pick && B.Page==67 && M.ChapterRole());
                 if (Hz==60)
                 {

@@ -68,6 +68,9 @@ int main()
                 if (V.Now==P::Dial)
                 {
                     ++Hits;Green+=V.Window();
+                    auto Press=V;
+                    Press.Advance(1./Hz,0,true);
+                    assert(Press.Measured==V.Window());
                     assert(Canvas.Boxes.size()==5);
                     const auto& Zone=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes[4];
                     assert(Canvas.Has("фиксировать")==V.Window());

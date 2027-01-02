@@ -72,6 +72,7 @@ struct Reading
     int TowStrap=0; // №72. 1 у механика, 2 у причала. Цифры старого журнала дают 0.
     bool RadioMark=false; // №71. Царёв сам поймал двойной стук и запомнил канал.
     bool FlightStub=false; // №69. Утюг успел снять номер рейса с грузового талона.
+    bool DoorMix=false; // №68. Выбрали ворота, хотя доступен и бубенец.
     int CinemaCopy=0; // №64. 1 смех, 2 диск, 3 две синхронные дорожки без лиц.
     bool SharedMic=false; // №63. Утюг прочёл куплет и помнит это в кинозале.
     bool TicketStub=false; // №62. На втором экземпляре сохранился номер билета.
@@ -124,6 +125,7 @@ struct Reading
     bool GuardStatement() const {return First(55);}
     bool BusCall() const {return Extra(37) && Choice[53]==2;}
     bool OpenBox() const {return Extra(52) && (HonestWithMom() || Extra(47));}
+    bool UsedGate() const {return Extra(68) && (!Extra(12) || DoorMix);}
     bool CrewLift() const {return Extra(45) && CrewCredit() && (First(52) || Extra(52));}
     bool FullFare() const {return Choice[10]==2 && Choice[1]==2;}
     // В выпуск попала пара гудков с автобуса. В №32 Царёв может вернуть их
@@ -746,7 +748,7 @@ struct Reading
             Extra(45) ? "У дежурного есть ключ от бокса. А инструмент Утюга всё ещё в залоге.":"";
         case 68: return Extra(67) ? "Утюг с ребятами вернул соперников на показ. В студии у Царёва осталась запись у ворот.":
             First(67) ? "Ребята из чужой команды обняли Утюга.":"Утюгу вручили приз. Говорить с Царёвым опасно.";
-        case 69: return Extra(68) && !Extra(12) ? "В треке скрипнули ворота. Утюг дважды стукнул по крыше. «Я цел, брат».":
+        case 69: return UsedGate() ? "В треке скрипнули ворота. Утюг дважды стукнул по крыше. «Я цел, брат».":
             Extra(68) ? "В ответ на звон бубенца в наушниках два стука по крыше. Утюг цел.":
             First(68) ? "На рифму пришло два удара по крыше.":"Позвонил Утюг. Рассказал, как Бпанчик его прикрыл.";
         // Подмену и предложение лететь Царёв услышит только при проверке связи.
@@ -946,6 +948,7 @@ struct Reading
         if (Page<=71) RadioMark=false;
         if (Page<=70) ShowNotice=0;
         if (Page<=69) FlightStub=false;
+        if (Page<=68) DoorMix=false;
         if (Page<=64) CinemaCopy=0;
         if (Page<=63) SharedMic=false;
         if (Page<=62) TicketStub=false;
@@ -1012,7 +1015,9 @@ struct Reading
                 I==73 && LastCall ? 'v'-1:I==76 && KeyEcho ? 'x'-1:
                 I==78 && RailMark ? 'a'-1:I==79 && SteadyLift ? 'd'-1:
                 I==80 && (ExitOrder || LetterIntact) ? (ExitOrder ? LetterIntact ? 'm':'j':'g')-1:'0';
-            S+=I==90 && PardonClock ? char('a'+Choice[I]-1):
+            // Старое 3 при двух источниках означает бубенец. Z занимает тот же байт.
+            S+=I==68 && DoorMix && Extra(68) && Extra(12) && Extra(67) ? 'Z':
+                I==90 && PardonClock ? char('a'+Choice[I]-1):
                 I==86 && RoofSignal ? char('a'+Choice[I]-1):
                 I==85 && GraceTape ? char('a'+Choice[I]-1):
                 I==84 && PortWitness ? char('a'+Choice[I]-1):
@@ -1081,6 +1086,7 @@ struct Reading
             const bool Mic=R.Page==63 && Ch>='d' && Ch<='f';
             const bool Film=R.Page==64 && Ch>='g' && Ch<='i';
             // j/k занимают один прежний байт выбора №69, цифры остаются без копии.
+            const bool Doors=R.Page==68 && Ch=='Z' && R.Extra(12) && R.Extra(67);
             const bool Flight=R.Page==69 && (Ch=='j' || Ch=='k');
             // l/m и n/o не удлиняют старый слот, 1/2 без канала остаются валидными.
             const bool Notice=R.Page==70 && Ch>='l' && Ch<='o';
@@ -1107,7 +1113,7 @@ struct Reading
             const bool Live=R.Page==93 && Ch=='b';
             const bool RunCopy=R.Page==93 && Ch=='c';
             const bool Demo=R.Page==93 && Ch=='d';
-            const int Pick=Demo ? 3:RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
+            const int Pick=(Demo || Doors) ? 3:RunCopy ? 2:Live ? 1:Clock90 ? Ch-'a'+1:Heard86 ? Ch-'a'+1:Tape85 ? Ch-'a'+1:Witness ? Ch-'a'+1:Wharf ? 1+(Ch-'a')%3:Gift ? Ch-'a'+1:Road ? (Road<=2 ? 1:Road<=4 ? 2:3):Print ? 1+(Ch-'g')%3:Reply ? 1:Steady ? Ch-'d'+1:Rail ? Ch-'a'+1:Tape ? 2:Echo ? Ch-'x'+1:Last ? Ch-'v'+1:Strap ? 1+(Ch-'r')%2:Tuned ? Ch-'p'+1:Notice ? 1+(Ch-'l')%2:Flight ? Ch-'j'+1:Film ? 1:Mic ? Ch-'d'+1:Stub ? Ch-'a'+1:Reel ? Ch-'X'+1:Knock ? Ch-'V'+1:Yard ? 1:Passage ? 1+(Ch-'P')%2:Seal ? Ch-'M'+1:Public ? Ch-'K'+1:Mask ? Ch-'A'+1:Pair ? Ch-'D'+1:Wall ? 1:Coin ? Ch-'H'+1:Ch-'0';
             if (!R.Record(Pick,true)) return false;
             if (Demo) {R.TapeCopy=true;if (!R.HasTapeCopy()) return false;}
             if (RunCopy) {R.SharedRun=true;if (!R.HasSharedRun()) return false;}
@@ -1128,6 +1134,7 @@ struct Reading
             if (Last) R.LastCall=true;
             if (Tuned) R.RadioMark=true;
             if (Strap) R.TowStrap=Ch<'t' ? 1:2;
+            if (Doors) R.DoorMix=true;
             if (Flight) R.FlightStub=true;
             if (Notice) R.ShowNotice=Ch<'n' ? 1:2;
             if (Film) R.CinemaCopy=Ch-'f';

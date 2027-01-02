@@ -656,6 +656,7 @@ struct APosadkaMode
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
     bool bChapterProbe=false,bStudioTrial=false,bBankTrial=false;
+    int CinemaTrial=0;
     int Lives=0,Tracks=0;
     // The set is virtual. The shot timing, player roles and book are live.
     bool bChapters=true,bFreeDuo=true,bStory=false,bStoryRehearsal=true,bLeadPending=false;
@@ -873,7 +874,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if ((bStudioTrial || bBankTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || bBankTrial || CinemaTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();
@@ -1411,6 +1412,8 @@ void Disk()
 #include "AdvanceTrip.inl"
 #include "BankTrip.inl"
 #include "HotelTrip.inl"
+#include "CinemaTrip.inl"
+#include "CinemaTrial.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1424,6 +1427,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--advance-trip") {CheckFirstShift(argv[1],55);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--hotel-trip") {CheckFirstShift(argv[1],64);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--cinema-trip") {CheckFirstShift(argv[1],69);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
@@ -1485,6 +1489,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--airlift") {AirliftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--score") {ScoreRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--heir") {HeirRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--cinema-trial") {CheckCinemaTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema") {CinemaRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--solo") {SoloRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--tour") {TourRuns(argv[1]);return 0;}
@@ -1524,6 +1529,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,55);
     CheckFirstShift(Root,60);
     CheckFirstShift(Root,64);
+    CheckFirstShift(Root,69);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);
@@ -1565,6 +1571,7 @@ int main(int argc,char** argv)
     FundRuns(Root);
     CylinderRuns(Root);
     TourRuns(Root);
+    CheckCinemaTrial(Root);
     CinemaRuns(Root);
     HeirRuns(Root);
     MeetRuns(Root);

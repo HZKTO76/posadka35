@@ -1,12 +1,35 @@
 // «Старые счёты». Кто знает о плане Антона к моменту решения о показе?
-#include "PosadkaChapters.h"
+#include "PosadkaScoreRun.h"
 #include <cassert>
 #include <cstdio>
 #include <set>
 #include <string_view>
 
+// Проверяем каждое возможное нажатие в проходе лампы, включая край окна.
+static void Sweep(int Hz)
+{
+    using namespace PosadkaScore;
+    Take V;
+    V.Cut(Phase::Sweep);
+    const double Dt=1./Hz;
+    int Lit=0;
+    for (int Frame=0;Frame<24*Hz/5;++Frame)
+    {
+        assert(V.Now==Phase::Sweep && !V.Pressed);
+        const bool Shown=std::abs(Frame-2.4*Hz)<=.25*Hz+1.e-6;
+        Lit+=Shown;
+        assert(V.Window()==Shown);
+        auto Press=V;
+        Press.Advance(Dt,0,true);
+        assert(Press.Pressed && Press.Hit==Shown);
+        V.Advance(Dt,0,false);
+    }
+    assert(V.Now==Phase::Miss && Lit==2*(Hz/4)+1);
+}
+
 int main()
 {
+    for (int Hz:{30,60,120}) Sweep(Hz);
     using PosadkaChapters::Reading;
     std::set<std::string_view> InBay,OnAir;
     std::puts("fund59,tell66,warn69,move70,trust_delta,fee_usd");

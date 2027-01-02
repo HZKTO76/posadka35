@@ -1,11 +1,19 @@
-// №68. Четыре записи ввода с одной временной шкалой для C++ и камер.
+// №68. Пять записей ввода с одной временной шкалой для C++ и камер.
 #pragma once
 #include "MeetReview.h"
 namespace LeftReview
 {
 inline int Pick(int Plan){return std::min(Plan,3);}
-inline auto Book(int Plan)
+inline PosadkaChapters::Reading Book(int Plan)
 {
+    if (Plan==5)
+    {
+        auto Prior=Book(3);
+        Prior.Choice[12]=3;
+        PosadkaChapters::Reading Both;
+        assert(Both.Decode(Prior.Encode()) && Both.Extra(12) && Both.Extra(67));
+        return Both;
+    }
     PosadkaChapters::Reading B;
     while (B.Page<68)
     {
@@ -27,11 +35,15 @@ inline auto Start(int Plan)
     return N;
 }
 inline constexpr int Length=36;
+inline constexpr int Duration(int Plan){return Length+(Plan==5 ? 5:0);}
 inline void Next(PosadkaStarlet::Night& N,int Plan,int Tick,int Hz)
 {
     const int End=Tick+120/Hz;
     auto& V=N.Left;
-    V.Advance(1./Hz,End==960 ? V.Match:End==1800 ? Pick(Plan):0,End==1680 || End==2856);
+    const bool Toggle=Plan==5 && (End==1704 || End==1944 || End==2184);
+    const int Delay=Plan==5 ? 600:0;
+    V.Advance(1./Hz,End==960 ? V.Match:End==1800+Delay ? Pick(Plan):0,
+              End==1680 || Toggle || End==2856+Delay);
     N.T=V.T;N.Clock=V.Clock;
 }
 inline auto At(int Plan,double Sec)

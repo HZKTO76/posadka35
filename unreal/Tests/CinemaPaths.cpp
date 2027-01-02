@@ -140,7 +140,7 @@ void Paths()
                         {
                             Reload(R);
                             const std::string_view Line=R.Recall();
-                            if (Call==2) assert(Line.find("оборвалась")!=Line.npos);
+                            if (Call==2) assert(Line.find("Телефон отключили у окна")!=Line.npos);
                             else if (Roma==3) assert(Line.find("один и тот же вдох")!=Line.npos);
                             else assert(Line.find("голос за дверью")!=Line.npos);
                         }
@@ -219,7 +219,15 @@ void Journal()
             if (I==64) continue;
             auto Bad=Text;
             Bad[Prefix.size()+I]=Copies[Copy];
-            assert(!R.Decode(Bad) && R.Encode()==Text);
+            // В №80 те же g и h означают целую записку и разную
+            // передачу диска. В этом профиле третий выбор там закрыт.
+            if (I==80 && Copy!=3)
+            {
+                Reading Later;
+                assert(Later.Decode(Bad) && Later.Encode()==Bad);
+                assert(Later.CinemaCopy==Copy && Later.Choice[I]==Copy && Later.LetterIntact);
+            }
+            else assert(!R.Decode(Bad) && R.Encode()==Text);
         }
         while (R.Page>65) assert(R.Undo() && R.CinemaCopy==Copy);
         assert(R.Undo() && !R.CinemaCopy && R.SharedMic==(Code>='d') && R.ScaleMark);
@@ -256,18 +264,17 @@ void Edges(Take V,int Hz)
     for (double Bad:{0.,-1.,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()})
         V.Advance(Bad,0,true);
     assert(!V.T && !V.Pressed && V.Clock==Start);
-    // Начало и конец включены. Событие на следующем кадре относится
-    // к последней показанной игроку подсветке.
-    for (double At:{Lo-.00001,Lo,Beat,Hi,Hi+Dt,Hi+Dt+.00001})
+    // At — время уже показанного кадра. Обе границы включены.
+    for (double At:{Lo-Dt,Lo-.00001,Lo,Beat,Hi,Hi+.00001,Hi+Dt})
     {
         Take W=V;
-        while (W.T+Dt<At-Dt) W.Advance(Dt,0,false);
-        W.Advance(At-Dt-W.T,0,false);
-        const bool Hit=Lo<=At && At<=Hi+Dt;
-        assert(W.Window()==(At-Dt>=Lo && At-Dt<=Hi+1.e-6));
+        while (W.T+Dt<At) W.Advance(Dt,0,false);
+        W.Advance(At-W.T,0,false);
+        const bool Hit=Lo<=At && At<=Hi;
+        assert(W.Window()==Hit);
         W.Advance(Dt,0,true);
         assert(W.Pressed && W.Hit==Hit && !W.Window());
-        assert(Hit ? std::abs(W.Lock-At)<1.e-6:W.Lock==-1.);
+        assert(Hit ? std::abs(W.Lock-At-Dt)<1.e-6:W.Lock==-1.);
         for (int F=0;F<5*Hz && W.Now==Phase::Play;++F)
         {
             assert(W.Progress()==Before && W.Hit==Hit);

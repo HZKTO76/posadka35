@@ -54,6 +54,10 @@ void LeftRuns(const fs::path& Root)
                     O={};B={};M.Story.Lead=Hero::Utyug;M.BeginChapters();
                     assert(M.ChapterWarning.IsEmpty() && B.Encode()==Disk && O==OldOrder && !M.MeetOrder.Active());
                     assert(M.ChapterRole() && M.Story.Lead==Hero::Tsarev);
+                    BankChords(M,Hz,V,O);
+                    Key(K::Tab);assert(!M.ChapterRole());
+                    Key(K::BackSpace);assert(O.Active() && Read()==File && !M.Chapters.Open);
+                    Key(K::Tab);assert(M.ChapterRole());
                     Key(K::I);assert(!M.Chapters.Open);
                     Key(K::E);assert(V.Now==Phase && V.Progress()==O && M.Motel.Number==68);
                     ++Restores;
@@ -68,6 +72,7 @@ void LeftRuns(const fs::path& Root)
                 M.Steady=false;Key(K::E);M.Steady=true;
                 M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
                 M.Variant=PosadkaLineup::Troyka;Key(K::E);M.Variant=PosadkaLineup::Torp;
+                BankChords(M,Hz,V,O);
                 Key(K::E,K::R);Key(K::E,K::One);
                 assert(!M.MotelStarts && !V.Active() && Read()==Disk);
                 M.Stage=false;Key(K::E);M.Stage=true;
@@ -77,6 +82,7 @@ void LeftRuns(const fs::path& Root)
                 M.Camera=false;Key(K::None);M.Camera=true;
                 assert(!V.Active() && M.LeftCues.empty() && Read()==Disk);
                 Key(K::E);Watch();assert(V.Now==P::Desk && O.Active() && M.LeftCues.empty());
+                BankChords(M,Hz,V,O);
                 Key(K::One,K::Two);Key(K::E,K::One);Key(K::Tab,K::One);Key(K::E);
                 assert(V.Rejected && !V.Track && V.Now==P::Desk);
                 const int Target=V.Match;
@@ -98,6 +104,7 @@ void LeftRuns(const fs::path& Root)
                 assert(V.Found() && V.Heard==7);
                 Key(K::E);assert(V.Now==P::Choose);Key(K::Tab);assert(V.Now==P::Desk);
                 Key(K::E);Key(K::One,K::Two);Key(K::E,K::One);Key(K::Tab,K::One);
+                BankChords(M,Hz,V,O);
                 if (!V.Gate && !V.Bell) Key(K::Three);
                 assert(V.Now==P::Choose && O.Pick==0);
                 Key(Digit(Pick));assert(V.Now==P::Verse && V.Pick==Pick);
@@ -130,6 +137,7 @@ void LeftRuns(const fs::path& Root)
                 assert(!M.LeftCues.empty() && M.LeftCues.back()==P::Reply && O.Sent);
                 Restore(P::Reply,K::BackSpace);
                 Watch();Key(K::E,K::Tab);Key(K::E,K::R);
+                BankChords(M,Hz,V,O);
                 assert(V.Ready() && M.LeftCues.empty() && O.Pick==Pick && B.Page==68 && M.ChapterRole());
                 if (Hz==60)
                 {

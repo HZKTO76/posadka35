@@ -11,7 +11,7 @@ int main(int argc,char** argv)
     const fs::path Out=argv[3];
     const int Plan=std::atoi(argv[4]);
     const double T=std::atof(argv[5]);
-    if (Plan<1 || Plan>4 || !std::isfinite(T) || T>LeftReview::Length) return 2;
+    if (Plan<1 || Plan>5 || !std::isfinite(T) || T>LeftReview::Duration(Plan)) return 2;
     if (T<0.)
     {
         auto N=LeftReview::Start(Plan);
@@ -20,7 +20,7 @@ int main(int argc,char** argv)
             Prop(X::Set::Piece(N.Left,I),Out/("left"+std::to_string(I)+".p35"));
         std::ofstream(Out/"parts68.txt")<<X::Total<<'\n';
         std::puts("tick,phase,elapsed,cut,playing,match,pick,speaker,line");
-        for (int I=0;I<LeftReview::Length*120;++I)
+        for (int I=0;I<LeftReview::Duration(Plan)*120;++I)
         {
             const auto& V=N.Left;
             const auto Line=V.Say();
@@ -32,6 +32,7 @@ int main(int argc,char** argv)
                 V.Playing,V.Match,V.Pick,Actor,Line.Text);
             LeftReview::Next(N,Plan,I,120);
         }
+        if (Plan==5) assert(N.Left.DoorMix);
         assert(N.Left.Ready() && N.Left.Pick==LeftReview::Pick(Plan) && N.Left.Sent && !N.Left.Assist);
         return 0;
     }

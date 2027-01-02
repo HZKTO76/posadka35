@@ -55,6 +55,13 @@ int main()
         C.Location={100.*X::Route[0].X,100.*X::Route[0].Y,0.};Draw("Восемь метров");
         M.Motel=LeftReview::At(1,7.4);V.Advance(1./Hz,0,true);Draw("нет Утюга");
         M.Motel=LeftReview::At(1,22.2);V.Advance(1./Hz,0,true);Draw("Рано");assert(Canvas.Has("автоматически"));
+        M.Motel=LeftReview::Start(3);
+        V.Cut(P::Choose);V.Both=V.Bell=true;V.Gate=false;
+        Draw("Сменить и послушать");assert(Canvas.Has("звон бубенца"));
+        V.Advance(1./Hz,0,true);
+        Draw("Два стука по воротам");assert(!Canvas.Has("звон бубенца"));
+        V.Advance(1./Hz,0,true);
+        Draw("звон бубенца");assert(!Canvas.Has("Два стука по воротам"));
         for (int Plan:{1,2,3,4})
         {
             B=LeftReview::Book(Plan);M.Motel=LeftReview::Start(Plan);
@@ -72,6 +79,9 @@ int main()
                 if (V.Now==P::Beat)
                 {
                     ++Hits;Green+=V.Window();
+                    auto Press=V;
+                    Press.Advance(1./Hz,0,true);
+                    assert(Press.Sent==V.Window());
                     assert(Canvas.Boxes.size()==5);
                     const auto& Zone=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes[4];
                     assert(Canvas.Has("Сейчас!")==V.Window());

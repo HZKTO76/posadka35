@@ -898,6 +898,7 @@ public:
     void CloseDebt();
     bool bChapters=false;
     bool bStudioTrial=false,bBankTrial=false;
+    int32 CinemaTrial=0; // 1 платный дуэт, 2 бесплатное соло, 3 возврат билетов
     PosadkaPlayout::Tail VoiceTail;
     PosadkaChapters::Rehearsal Chapters;
     FString ChapterWarning;
