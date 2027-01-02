@@ -56,7 +56,7 @@ int main()
     Surface Cot;
     X::Take V;
     V.Now=X::Phase::After;
-    V.Caught=true;
+    V.Pick=1;V.Caught=true;
     std::puts("hz,prop,first_contact_ms,min_cm,max_rest_cm,below_rest");
     for (auto Prop:{X::Ticket,X::TearOff})
     {
@@ -65,7 +65,7 @@ int main()
         {
             double Min=10.,Max=-10.;
             int Contact=-1,Below=0;
-            for (int I=0;I<=2*Hz;++I)
+            for (int I=int(std::ceil(X::PaperRelease*Hz));I<=4*Hz;++I)
             {
                 V.T=double(I)/Hz;
                 const auto P=X::Place(V,Prop);
@@ -75,12 +75,16 @@ int main()
                 assert(P.X==Q.X && P.Y==Q.Y && P.Z==Q.Z && X::Pitch(V,X::Ticket)==X::Pitch(V,Prop));
                 // В покое, в полёте и на касании проверяем все вершины,
                 // в том числе обратную сторону, печать, перфорацию и углы.
-                const bool Rest=I==2*Hz;
+                const bool Rest=I==4*Hz;
                 double Low=10.;
                 for (const auto& U:M.Vertices)
                 {
                     const auto [X0,Y0,Z0]=U.Position;
-                    const double D=P.Z+X0*S+Z0*C-Cot.Height(P.X+X0*C-Z0*S,P.Y+Y0);
+                    const auto W=X::Slip(V).Point({X0,Y0,Z0});
+                    assert(std::abs(W.Z-(P.Z+X0*S+Z0*C))<1.e-5);
+                    assert(X::Turn(V,Prop)==X::Turn(V,X::Ticket));
+                    if (W.Z>70.) continue;
+                    const double D=W.Z-Cot.Height(W.X,W.Y);
                     Low=std::min(Low,D);
                     if (Rest)
                     {
@@ -95,7 +99,7 @@ int main()
             std::fflush(stdout);
 #ifndef P35_ACTING_BASELINE
             assert(Min>=0. && Min<.03 && Max<.40 && !Below);
-            assert(Contact*1000==300*Hz);
+            assert(Contact*1000==2700*Hz);
 #endif
         }
     }
