@@ -4,6 +4,13 @@ void ThroughWharf(APosadkaMode& M,int Hz,int Path,const auto& Step,const auto& S
                   const auto& Park,const auto& Together)
 {
     const auto& B=M.Chapters.Book;
+    if (!M.SignalTrial)
+    {
+        APosadkaMode Trial;
+        Trial.SignalTrial=Path+4;Trial.BeginChapters();
+        assert(Trial.Chapters.Book.Encode()==B.Encode() && Trial.ChapterDisk.empty());
+        assert(Trial.Story.Lead==M.Story.Lead && M.Story.Lead==Hero::Tsarev);
+    }
     const bool Box=Path==0,Yard=Path==1,Photo=Path==2;
     const int Fund=B.History().GarageDollars;
     const auto Until=[&](const auto& Done)

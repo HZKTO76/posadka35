@@ -904,6 +904,7 @@ public:
     void CloseDebt();
     bool bChapters=false;
     bool bStudioTrial=false,bBankTrial=false;
+    int32 SignalTrial=0; // 1–3 у номера 405, 4–6 на выезде от ДК
     int32 ApronTrial=0; // 1 ДК, 2 поле без механика, 3 поле с механиком
     int32 CinemaTrial=0; // 1 платный дуэт, 2 бесплатное соло, 3 возврат билетов
     PosadkaPlayout::Tail VoiceTail;

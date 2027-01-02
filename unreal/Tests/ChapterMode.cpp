@@ -656,6 +656,7 @@ struct APosadkaMode
     bool FinishCafe();
     void AdvanceCafe(float Dt,bool bRespond);
     bool bChapterProbe=false,bStudioTrial=false,bBankTrial=false;
+    int SignalTrial=0;
     int ApronTrial=0;
     int CinemaTrial=0;
     int Lives=0,Tracks=0;
@@ -886,7 +887,7 @@ struct APosadkaMode
     {
         ReadChapterState();
         // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
-        if ((bStudioTrial || bBankTrial || CinemaTrial || ApronTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
+        if ((bStudioTrial || bBankTrial || CinemaTrial || ApronTrial || SignalTrial || PosadkaBeat::Injury(Chapters.Book.Page)) && IsValid(Car) && IsValid(Car->Pilot))
             assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
     }
     void SaveChapters();
@@ -1428,6 +1429,7 @@ void Disk()
 #include "AirfieldTrip.inl"
 #include "SignalTrip.inl"
 #include "WharfTrip.inl"
+#include "SignalTrial.inl"
 #include "AirfieldInput.inl"
 #include "CinemaTrial.inl"
 #include "ApronTrial.inl"
@@ -1511,6 +1513,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--airlift") {AirliftRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--score") {ScoreRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--heir") {HeirRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--signal-trial") {CheckSignalTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--apron-trial") {CheckApronTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema-trial") {CheckCinemaTrial(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema") {CinemaRuns(argv[1]);return 0;}
@@ -1598,6 +1601,7 @@ int main(int argc,char** argv)
     TourRuns(Root);
     CheckCinemaTrial(Root);
     CheckApronTrial(Root);
+    CheckSignalTrial(Root);
     CinemaRuns(Root);
     HeirRuns(Root);
     MeetRuns(Root);

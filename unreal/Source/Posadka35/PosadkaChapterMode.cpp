@@ -132,6 +132,28 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (SignalTrial)
+    {
+        // Снимки до выбора у номера и до выбора дороги. ThroughSignal и
+        // ThroughWharf проверяют совпадение с живым проходом от кофейни.
+        constexpr std::string_view Snapshots[]={
+            "R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33LO313231P1T1VXadi313Zjlqtv12Q.",
+            "P35C3/0B/2222212221122122121112212221121112222222B321222212231112S2U22222g12222o1s2211.",
+            "R/K/E30/B29/L20/D28/S26/P35A3/0G/13323323311311132122211213323333331313313E1G1H11KM122221Q1T3WXcfh2111kmqrv12z.",
+            "R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33LO313231P1T1VXadi313Zjlqtv12Q1afg.",
+            "P35C3/0B/2222212221122122121112212221121112222222B321222212231112S2U22222g12222o1s22112212.",
+            "R/K/E30/B29/L20/D28/S26/P35A3/0G/13323323311311132122211213323333331313313E1G1H11KM122221Q1T3WXcfh2111kmqrv12zkbeo."
+        };
+        if (SignalTrial<1 || SignalTrial>6 || !Chapters.Book.Decode(Snapshots[SignalTrial-1]) ||
+            Chapters.Book.Page!=(SignalTrial>3 ? 81:77) || Chapters.Book.Choice[63]!=(SignalTrial-1)%3+1)
+            ChapterWarning=TEXT("Не удалось открыть эпизод. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Tsarev;
+            ChapterWarning=SignalTrial>3 ? TEXT("Выезд от ДК    ·    без записи"):TEXT("Номер 405    ·    без записи");
+        }
+        return;
+    }
     if (ApronTrial)
     {
         // ThroughAirfield сверяет снимки на выходе из ангара с полным проходом.
@@ -240,7 +262,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial || ApronTrial) return;
+    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial || ApronTrial || SignalTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)

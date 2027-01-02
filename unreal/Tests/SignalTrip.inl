@@ -3,6 +3,13 @@ void ThroughSignal(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
                    const auto& Park,const auto& Wait,const auto& Together)
 {
     const auto& B=M.Chapters.Book;
+    if (!M.SignalTrial)
+    {
+        APosadkaMode Trial;
+        Trial.SignalTrial=Path+1;Trial.BeginChapters();
+        assert(Trial.Chapters.Book.Encode()==B.Encode() && Trial.ChapterDisk.empty());
+        assert(Trial.Story.Lead==M.Story.Lead && M.Story.Lead==Hero::Tsarev);
+    }
     const int Cash=B.History().GarageDollars;
     const bool Father=Path==0,Mother=Path==1,Family=Path==2;
     const auto Next=[&](const auto& V,auto P){Wait([&]{return V.Now==P;});};
