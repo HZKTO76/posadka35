@@ -1,0 +1,62 @@
+"""Кадры №37 из C++ в Blender 4.3. Утюг, Царёв и реквизит.
+Из unreal/: PYTHONPATH=../tools/unreal:Content/Python python -B Tests/WarmReelView.py EXE DATA UTUG OUT
+Для видео добавить --foley EXE_WARM_REEL_SOUND. Голосовых записей нет.
+"""
+import argparse
+from pathlib import Path
+import subprocess
+import bpy
+from HaltExitView import setup, pose, camera
+from DeskStrikeView import stream
+
+
+def render(args):
+    base = [args.exe.resolve(), args.data, args.utug]
+    scene, props, lamps, actors = setup(args, base)
+    clip = args.foley is not None
+    scene.render.resolution_x, scene.render.resolution_y = 576, 242
+    scene.render.threads_mode, scene.render.threads = 'FIXED', 3
+    args.out.mkdir(exist_ok=True, parents=True)
+    path = args.out.resolve()/'shot.png'
+    scene.render.filepath = str(path)
+    ff = ['ffmpeg', '-loglevel', 'error', '-y']
+    if clip:
+        # Реплики чата из Take::Line. Только оформление подложки внешнее.
+        audio = args.out/'watch.s16'
+        with audio.open('wb') as f:
+            subprocess.run([args.foley.resolve(), 'Watch'], stdout=f, check=True)
+        filters = ['pad=iw:ih+72:0:0:0x101c28']
+        for text, y, times, colour in (
+                ('БПАН    /    Почём ромашки?', 256, 'between(n,2,22)', '0xe9f3ff'),
+                ('БПАН    /    Сообщение удалено', 256, 'between(n,23,43)', '0xb0beba'),
+                ('№37    /    Утюг       ·       Blender 4.3 Cycles и звук C++ вне UE', 287, '1', '0x8dcfca')):
+            filters.append(f"drawtext=font=DejaVu Sans:fontsize=16:x=16:y={y}:fontcolor={colour}:text='{text}':enable='{times}'")
+        encode = subprocess.Popen(ff+['-f','image2pipe','-framerate','15','-vcodec','png','-i','pipe:0',
+            '-f','s16le','-ar','48000','-ac','2','-i',audio,'-vf',','.join(filters),
+            '-pix_fmt','yuv420p','-crf','25','-c:v','libx264','-threads','2','-c:a','aac','-b:a','56k',
+            '-movflags','+faststart',args.out/'Watch.mp4'], stdin=subprocess.PIPE)
+    with stream([*base, '--watch' if clip else '--shots']) as src:
+        for n in range(69 if clip else 11):
+            tick, lens = pose(src, scene, props, lamps, actors)
+            assert tick == (n*8 if clip else n)
+            camera(scene, lens[:3], lens[3:6], lens[6])
+            bpy.ops.render.render(write_still=True)
+            if clip:
+                encode.stdin.write(path.read_bytes())
+            else:
+                subprocess.run(ff+['-i',path,'-frames:v','1','-q:v','2',args.out/f'{n:02}.jpg'], check=True)
+    path.unlink()
+    if clip:
+        encode.stdin.close()
+        assert encode.wait() == 0
+        audio.unlink()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('exe','data','utug','out'):
+        parser.add_argument(name,type=Path)
+    parser.add_argument('--samples',type=int,default=5)
+    parser.add_argument('--foley',type=Path)
+    parser.set_defaults(cuts=True)
+    render(parser.parse_args())

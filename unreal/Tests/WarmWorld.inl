@@ -1,5 +1,6 @@
 // №37. Жизненный цикл сцены, три персонажа и непрерывность после повторов.
 // Модель Каспера заменена наблюдателем вызовов. Скиннинг проверяет WarmKasper.cpp.
+#include "WarmReview.h"
 namespace WarmWorld
 {
 namespace W=PosadkaWarm;
@@ -115,12 +116,62 @@ static unsigned long long Run(int Pick,int Hz,bool Retry)
 }
 }
 
+static void ReelCases(int Hz)
+{
+    namespace X=PosadkaWarm;
+    using P=X::Phase;
+    APosadkaMode M(false);
+    auto& N=M.Motel;
+    N=WarmReview::Start(1);
+    auto& V=N.Warm;
+    assert(M.StartStarlet());
+    const auto* Lens=M.StarletEye;
+    const auto* U=M.StarletFriend;
+    const auto* Guest=M.WarmGuest;
+    unsigned long long Seen=0;
+    int Moving=0,Frames=0,Notices=0;
+    bool Full=false;
+    while (V.Now!=P::Wait)
+    {
+        assert(++Frames<Hz*43 && U==M.StarletFriend && Lens==M.StarletEye && Guest==M.WarmGuest);
+        const int Cut=M.StarletCut,Calls=M.User.Cuts;
+        V.Advance(1./Hz,V.Now==P::Edit ? 3:0,V.Now==P::Choose);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet() && M.User.Cuts==Calls+int(Cut!=M.StarletCut));
+        if (!V.Filming()) continue;
+        Seen|=Verify(M);
+        const auto& Props=M.StarletParts;
+        assert(Props[X::Interior]->Visible==(V.Now==P::Watch));
+        assert(!Props[X::Bill]->Visible && !Props[X::Bronze]->Visible);
+        if (V.Now==P::Unbox)
+        {
+            const double D=X::Slide(V);
+            assert(D>=0. && D<=12. && Props[X::Basket]->Visible);
+            Moving+=D>0. && D<12.;
+            Full|=D==12.;
+        }
+        if (V.Now==P::Watch)
+        {
+            assert(!Props[X::Kiosk]->Visible && !Props[X::Mobile]->Visible);
+            Notices+=*V.Who()!=0;
+            assert(!V.KasperSpeaks() && V.Speaker()==X::Voice::None);
+        }
+    }
+    assert(V.Pick==3 && Seen==((1ull<<14)-1)*8192 && Full && Moving>Hz && Notices>2*Hz);
+    assert(M.StarletParts[X::Kiosk]->Visible && !M.StarletParts[X::Interior]->Visible);
+    Verify(M);
+    M.StopStarlet();
+    assert(M.User.View==M.User.Pawn && M.WarmStops==1);
+    std::fprintf(stderr,"Reel %d Hz frames=%d cuts=14 basket=%d chat=%d\n",Hz,Frames,Moving,Notices);
+}
+
 static int WarmCases()
 {
     WarmWorld::Reject();
     std::puts("hz,order37,retry,frames,cuts,kasper_speaking_frames,marked_frames,shots_hex");
     for (int Hz:{30,60,120})
     {
+        ReelCases(Hz);
         unsigned long long Seen=0;
         for (int Pick:{1,2,3}) for (bool Retry:{false,true}) Seen|=WarmWorld::Run(Pick,Hz,Retry);
         assert(Seen==0x1fffu);
