@@ -45,11 +45,17 @@ struct Action
     // Bits 0..3 correspond to Rack doors 8..11. Other cars and forced
     // transfers keep their previous timings and do not rotate any panels.
     unsigned Doors=0;
+    bool Through=false,Reversing=false;
+    // The doorway shot ends before the final pivot under the wheel.
+    // The driver takes over with the leaf still open.
+    static constexpr double Crossing=2.50;
+    double Across() const {return Through ? std::clamp(Time-Reach,0.,Crossing):0.;}
     static constexpr double Patience=.65, Reach=.60, Release=.50, Swing=.40;
-    double Extra() const {return Doors ? Swing:0.;}
+    double Extra() const {return Through ? Crossing:Doors ? Swing:0.;}
     double Stroke() const
     {
         if (!Doors) return 0.;
+        if (Through) return std::min(1.,Across()/1.2);
         const double T=Now==Phase::Approach ? Time-Reach :
                        Now==Phase::Outside ? Swing-Time :
                        Now==Phase::Unlatch ? Time:0.;
@@ -80,8 +86,17 @@ struct Action
     }
     void Leave(unsigned Mask=0) {Now=Phase::Outside; Time=0.; Doors=Mask;}
 
-    bool Step(double Dt,bool Press,bool Interrupted,bool Clear,bool Stopped,unsigned Mask=0)
+    bool Step(double Dt,bool Press,bool Interrupted,bool Clear,bool Stopped,unsigned Mask=0,bool Room=false)
     {
+        // A second F retraces the planted steps instead of teleporting
+        // a partially seated rig back to the pavement.
+        if (Through && Waiting() && !Interrupted && Clear && Stopped && Dt>=0. && Dt<=.25 &&
+            (Reversing || Press))
+        {
+            if (Press) Reversing=!Reversing;
+            if (Reversing && (Time-=Dt)<=1.e-7) *this={};
+            return false;
+        }
         if (!std::isfinite(Dt) || Dt<0 || Dt>.25 || Interrupted || (Press && Waiting()))
         {
             *this={};
@@ -103,6 +118,8 @@ struct Action
             // A quick return during the exit animation reverses the existing
             // reach instead of dropping the arm to the idle pose in one frame.
             Time=(Stopped && Now==Phase::Outside) ? Reach*Progress()+Swing*Stroke():0.;
+            // Reversing an exit uses the short stroke which is already visible.
+            Through=Room && Mask && Stopped && Now!=Phase::Outside;
             Doors=Stopped ? Mask:0;
             Now=Stopped ? Phase::Approach:Phase::Braking;
             return false;
@@ -111,7 +128,7 @@ struct Action
         {
             Time+=Dt;
             if (Time>Patience+1.e-7) *this={};
-            else if (Stopped) {Time=0.; Now=Phase::Approach; Doors=Mask;}
+            else if (Stopped) {Time=0.; Now=Phase::Approach; Doors=Mask; Through=Room && Mask;}
         }
         else if (Now==Phase::Approach)
         {

@@ -1984,7 +1984,9 @@ void APosadkaMode::TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previo
         (Pressed || Boarding.Waiting()) && Walker->CanReturn(Car));
     const unsigned Mask=Still && (Pressed || Previous.Now==PosadkaDoorway::Phase::Braking) ?
         DoorTargets(false,IsValid(Companion)):0;
-    if (Boarding.Step(DeltaSeconds,Pressed,Abort,Clear,Still,Mask)) TryReturn(false);
+    const bool Room=Mask && SillClear(Mask);
+    const bool LostPath=Previous.Through && !Abort && Still && !SillClear(Previous.Doors);
+    if (Boarding.Step(DeltaSeconds,Pressed,Abort || LostPath,Clear,Still,Mask,Room)) TryReturn(false);
 }
 
 bool APosadkaMode::FixedDoor(const PosadkaDoorway::Mark& Mark) const

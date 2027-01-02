@@ -139,6 +139,8 @@ public:
     UPROPERTY(Transient) APosadkaWalker* Companion = nullptr;
     PosadkaDoorway::Action Boarding;
     double DoorTravel[4]{};
+    bool DoorWide[4]{};
+    bool SillClear(unsigned Mask) const;
     TWeakObjectPtr<UStaticMeshComponent> DoorOwner[4];
     void TickSession(float DeltaSeconds);
     void UpdateDoorPanels(float Dt,bool ResetNow=false);

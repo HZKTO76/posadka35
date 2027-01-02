@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "PosadkaHero.generated.h"
+namespace PosadkaSill { struct Frame; }
 namespace PosadkaLocomotion { struct Floor; struct Root; }
 namespace PosadkaCafe { struct Take; }
 namespace PosadkaBulletin { struct Take; }
@@ -35,7 +36,8 @@ public:
     bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
     FString OutfitName() const;
     void ShowForShot();
-    float DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward);
+    float DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward,
+                     const PosadkaSill::Frame& Crossing);
     void LookAtPartner(float Seconds,float Yaw,float Pitch);
     void Converse(const PosadkaFace::Cue& Line);
     void PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot=nullptr);

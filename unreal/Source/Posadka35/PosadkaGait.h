@@ -201,6 +201,13 @@ public:
         return true;
     }
 
+    // Read-only bind data for hierarchical pose transitions after Load.
+    int ParentOf(int I) const {return Rig[I].Parent;}
+    template<typename Vector> Vector BindPoint(int I) const
+    {
+        const auto P=Rig[I].Bind;
+        return {P.X,P.Y,P.Z};
+    }
     bool SupportsFootIK() const {return LegChain && !Keys.empty();}
 
     // Постановочный ключ. Тот же скелет, порядок XYZW и длины костей,

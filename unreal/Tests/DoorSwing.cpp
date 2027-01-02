@@ -5,15 +5,17 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include <string_view>
 namespace
 {
 using namespace PosadkaDoorway;
 constexpr int Model=PosadkaLineup::Torp;
 constexpr auto Profile=PosadkaPanels::Profile(Model,PosadkaLineup::Cars[Model].Base);
 
-void Geometry(int I)
+void Geometry(int I,bool Wide)
 {
-    const auto Axis=Hinge::From(I,PosadkaPanels::Cut[Profile]);
+    auto Axis=Hinge::From(I,PosadkaPanels::Cut[Profile]);
+    Axis.Wide=Wide && !Axis.Rear();
     const int S=Axis.Side();
     const auto& P=Axis.Pin;
     const auto Handle=Locate(Model,I<10 ? 8.:-91.,S*148.5);
@@ -43,7 +45,8 @@ void Geometry(int I)
     {
         return Axis.Free(1.,[&](Bounds B){return S>0 ? B.Max.Y>=Y:B.Min.Y<=-Y;});
     };
-    assert(Wall(148.5-33.)==1.);
+    // A wide stroke needs the walker to step back beyond the arc.
+    assert((Wall(148.5-33.)<1.)==Axis.Wide);
     assert(Wall(83.)==0.);
     assert(Wall(104.)>0. && Wall(104.)<1.);
     for (int Hz:{30,60,120})
@@ -103,9 +106,11 @@ void Timings(int Hz)
     }
 }
 }
-int main()
+int main(int argc,char** argv)
 {
+    const bool Wide=argc==2 && std::string_view(argv[1])=="--wide";
+    if (!Wide && argc!=1) return 1;
     for (int Hz:{30,60,120}) Timings(Hz);
     std::puts("leaf,side,yaw,pin_x,pin_y,part,min_x,min_y,min_z,max_x,max_y,max_z");
-    for (int I=8;I<=11;++I) Geometry(I);
+    for (int I=8;I<=11;++I) Geometry(I,Wide);
 }

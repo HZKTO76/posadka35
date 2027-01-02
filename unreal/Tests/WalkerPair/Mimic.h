@@ -121,7 +121,7 @@ struct UWorld
                                       const FCollisionQueryParams& Params)
     {
         ++Volumes;
-        assert(C==ECC_Pawn && Params.Self && !Params.Ignore && R.Yaw==0.);
+        assert(C==ECC_Pawn && Params.Self && Params.Self!=Params.Ignore && R.Yaw==0.);
         assert(H.X>0. && H.Y>0. && H.Z>0.);
         return P.Y-H.Y<=-LeftWall || P.Y+H.Y>=RightWall;
     }
@@ -323,8 +323,8 @@ public:
     PosadkaStory::Proof Trial{};
     Object* Kros=nullptr;
     int Variant=PosadkaLineup::Torp;
-    UWorld World{};
-    UWorld* GetWorld(){return &World;}
+    mutable UWorld World{};
+    UWorld* GetWorld() const {return &World;}
     double PaintMetres=20.;
     double StoryDistance(PosadkaStory::Stop where) const
     {
@@ -355,6 +355,8 @@ public:
     struct {bool IsEmpty() const {return true;}} Error{};
     WeakPanel DoorOwner[4]{};
     double DoorTravel[4]{};
+    bool DoorWide[4]{};
+    bool SillClear(unsigned Mask) const;
     void UpdateDoorPanels(float,bool=false);
     void ResetDoorPanels();
     FVector DoorHandle(const PosadkaDoorway::Mark& Mark,FVector& Inward) const;
