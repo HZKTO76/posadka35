@@ -45,12 +45,7 @@ inline double LeafContact(const Take& V)
     if (V.Now==Phase::Answer) return Fade(V.T,10.69,12.);
     return 0.;
 }
-inline double CheckCall(const Take& V)
-{
-    if (V.Now==Phase::Copy) return Peak(V.T,0.,.44,.57,1.31)+.39*Peak(V.T,6.34,6.96,7.58,8.62);
-    if (V.Now==Phase::Answer && V.Pick==3) return Peak(V.T,.14,.94,2.32,2.97);
-    return 0.;
-}
+inline double CheckCall(const Take& V){return V.PhoneReach();}
 inline Point UtugFinger(const Take& V,bool Left)
 {
     if (Left)
@@ -58,9 +53,7 @@ inline Point UtugFinger(const Take& V,bool Left)
         const double U=CheckCall(V);
         return {43.+7.3*U,-26.-6.*U,Level+.054+U*1.01+16.*U*(1.-U)};
     }
-    const bool Choice=V.Now==Phase::Choice && V.Reply.Active();
-    const bool Reply=V.Now==Phase::Answer && V.Pick==1 && !V.Matched;
-    const double W=Choice ? 1.:Reply ? 1.-Fade(V.T,.68,1.48):0.;
+    const double W=V.PipeReach();
     const double U=LeafContact(V);
     const double Gesture=Speaking(V,Voice::Utug) ? Peak(Slot(V),.15,.68,1.57,2.61)*(1.-W)*(1.-U):0.;
     const auto A=Attach({Page,PaperAngle(V),0.},{9.86,0.,.15});

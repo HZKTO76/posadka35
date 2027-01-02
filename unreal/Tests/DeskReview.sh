@@ -33,6 +33,7 @@ done
 "$w/DeskCraft"
 "$w/DeskRig" "$data" "$utug" > "$w/desk-rig.txt"
 "$w/DeskStrike" "$data" "$utug" > "$w/desk-strike.csv"
+"$w/DeskStrike" "$data" "$utug" --switch > "$w/desk-switch.csv"
 "$w/DeskSheet" > "$w/desk-sheet.csv"
 "${cc[@]}" Tests/OfferEndings.cpp -o "$w/OfferEndings"
 "$w/OfferEndings" > "$w/desk-endings.csv"

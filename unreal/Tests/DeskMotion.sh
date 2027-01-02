@@ -16,6 +16,7 @@ for version in before after; do
     if [[ "$version" == before ]]; then cc+=(-DP35_PRE_STRIKE -I"$out/old"); fi
     "${cc[@]}" -I"$src" Tests/DeskStrike.cpp -o "$out/$version"
     "$out/$version" "$data" "$utug" > "$out/$version.csv"
+    "$out/$version" "$data" "$utug" --switch > "$out/$version-cut.csv"
     "${cc[@]}" -I"$src" Tests/DeskSheet.cpp -o "$out/sheet-$version"
     "$out/sheet-$version" > "$out/sheet-$version.csv"
 done

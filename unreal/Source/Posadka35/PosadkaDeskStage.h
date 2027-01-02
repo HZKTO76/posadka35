@@ -77,7 +77,7 @@ inline Shot Camera(const Take& V)
         }
     case Phase::Choice:
         if (CellView(V)) return KnockView(977);
-        if (V.Reply.Active()) return ReplyView(978);
+        if (V.ShowReply()) return ReplyView(978);
         return {{83.,-169.,151.},{41.,-1.,102.},62.,979};
     case Phase::Copy:
         if (V.Part()==0) return Read(980);

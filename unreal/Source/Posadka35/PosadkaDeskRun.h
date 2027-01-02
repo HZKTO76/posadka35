@@ -63,6 +63,15 @@ struct Order
         return true;
     }
 };
+inline double Fade(double T,double A,double B)
+{
+    const double K=std::clamp((T-A)/(B-A),0.,1.);
+    return K*K*(3.-2.*K);
+}
+inline double Peak(double T,double A,double B,double C,double D)
+{
+    return Fade(T,A,B)*(1.-Fade(T,C,D));
+}
 struct Take:Order
 {
     bool Called=false,CopyHeld=false,Roma=false,Rhythm=false,Starlet=false;
@@ -78,6 +87,33 @@ struct Take:Order
     // Turn определяет ввод и момент перехода. При реверсе гасятся
     // только смещение и скорость бумаги относительно этой шкалы.
     double SheetOffset=0.,SheetRate=1.;
+    // Состояние рук на последней показанной позе, в долях пути к предмету.
+    // При отмене прослушивания в середине движения берём текущую долю.
+    double FromPipe=0.,FromPhone=0.;
+    bool ShowReply() const
+    {
+        return Now==Phase::Choice && Reply.Active() &&
+            (!Reply.Matched() || (Strike==3 && SinceStrike<.72));
+    }
+    double PipeReach() const
+    {
+        if (Now==Phase::Choice && Reply.Active())
+        {
+            if (!Reply.Matched()) return 1.;
+            if (Strike==3) return 1.-Fade(SinceStrike,.72,1.32);
+        }
+        if (Now==Phase::Answer && Pick==1 && !Matched)
+            return 1.-Fade(T,.68,1.48);
+        return FromPipe*(1.-Fade(T,0.,.60));
+    }
+    double PhoneReach() const
+    {
+        const double Start=FromPhone*(1.-Fade(T,0.,.38));
+        const double Reach=Now==Phase::Copy ?
+            Peak(T,0.,.44,.57,1.31)+.39*Peak(T,6.34,6.96,7.58,8.62):
+            Now==Phase::Answer && Pick==3 ? Peak(T,.14,.94,2.32,2.97):0.;
+        return Reach+Start*(1.-Reach);
+    }
     void MoveSheet(double Step,bool Held)
     {
         const double Rate=Held ? 1.:-2.;
@@ -165,6 +201,8 @@ struct Take:Order
         // Прослушивание после ответа не заставляет повторять стук.
         const bool Keep=Matched && ((Now==Phase::Choice && P==Phase::Copy) ||
             (Now==Phase::Copy && P==Phase::Choice));
+        FromPipe=PipeReach();
+        FromPhone=PhoneReach();
         PendingPick=0;PendingCopy=false;
         SheetOffset=0.;SheetRate=1.;
         Now=P;T=Hint=0.;SinceStrike=1.;Reply={};SoundCue=ImpactCue=Strike=0;LateMiss=false;

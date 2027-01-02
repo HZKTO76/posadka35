@@ -171,6 +171,59 @@ void Interruptions(int Hz)
 }
 #endif
 
+// Меряем смещение всех вершин кистей в момент смены плана.
+void Switch(const PosadkaGait::Library& G,const Model& Rig,int Hz)
+{
+    const double Dt=1./Hz;
+    auto Start=Ready(Hz);
+    Start.CopyHeld=true;
+    Start.Advance(Dt,0,true);
+    for (int I=1;I<Hz/3;++I) Start.Advance(Dt,0,false);
+    Start.Advance(Dt,0,true);
+    for (int I=0;I<3*Hz/5;++I) Start.Advance(Dt,0,false);
+    assert(Start.Matched);
+    const auto Measure=[&](const X::Take& A,const X::Take& Z,const char* Event)
+    {
+        float Pre[27*12]{},Post[27*12]{};
+        X::Pose(A,true,G,Rig,Pre);
+        X::Pose(Z,true,G,Rig,Post);
+        float Peak[2]{};
+        for (const auto& U:Rig.Parts[Body].Rest)
+        {
+            const int K=U.Joint[std::max_element(U.Weight,U.Weight+4)-U.Weight];
+            const bool Left=K==7 || K==8 || K==21 || K==23;
+            if (!Left && K!=11 && K!=12 && K!=22 && K!=24) continue;
+            const auto D=Bone(Pre,U).Point(U.P)+Bone(Post,U).Point(U.P)*(-1);
+            Peak[Left]=std::max(Peak[Left],100.f*std::sqrt(D.Size2()));
+        }
+        std::printf("%d,%s,%.5f,%.5f\n",Hz,Event,Peak[0],Peak[1]);
+#ifndef P35_PRE_STRIKE
+        assert(Peak[0]<1. && Peak[1]<1.);
+#endif
+    };
+    for (int Pick:{1,2,3,0})
+    {
+        auto V=Start;
+        V.Advance(Dt,Pick,false,false,!Pick);
+        assert(V.Now==(Pick ? X::Phase::Answer:X::Phase::Copy));
+        Measure(Start,V,Pick==1 ? "ally":Pick==2 ? "terms":Pick==3 ? "evidence":"play");
+        if (Pick) continue;
+        for (int I=0;I<9*Hz;++I)
+        {
+            const auto Before=V;
+            if (I==Hz/2 || I==7*Hz)
+            {
+                auto Skip=V;
+                Skip.Advance(Dt,0,false,false,true);
+                Measure(Before,Skip,I==Hz/2 ? "cancel_early":"cancel_late");
+            }
+            V.Advance(Dt,0,false);
+            if (I==9*Hz-1) Measure(Before,V,"end");
+        }
+        assert(V.Now==X::Phase::Choice && V.Matched);
+    }
+}
+
 void Run(const PosadkaGait::Library& G,const Model& Rig,int Hz,int Second,bool Mesh)
 {
     auto V=Ready(Hz);
@@ -241,13 +294,20 @@ int main(int argc,char** argv)
     }
     if (argc==5 && std::string_view(argv[3])=="--piece") {Props(std::stoi(argv[4]));return 0;}
     const bool Mesh=argc==4 && std::string_view(argv[3])=="--mesh";
-    if (argc!=3 && !Mesh) return 2;
+    const bool Cuts=argc==4 && std::string_view(argv[3])=="--switch";
+    if (argc!=3 && !Mesh && !Cuts) return 2;
     Model Rig;
     PosadkaGait::Library G;
     Load(G,fs::path(argv[1])/"runtime/hero.gait");
     Load(Rig,fs::path(argv[2])/"runtime/utug.rig");
     assert(PosadkaUtug::IsWitness(Rig) && PosadkaOral::Fit(Rig,true));
     if (Mesh) {Run(G,Rig,30,-1,true);return 0;}
+    if (Cuts)
+    {
+        std::puts("hz,transition,right_cm,left_cm");
+        for (int Hz:{30,60,120}) Switch(G,Rig,Hz);
+        return 0;
+    }
     Views(G,Rig);
     std::puts("hz,second,tick,state,matched,key_cue,contact_cue,gap_cm,hand_step_cm,knock");
     for (int Hz:{30,60,120})
