@@ -688,7 +688,8 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
-    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open && Page>=89 && Page<=93 &&
+    const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
+        ((Page>=43 && Page<=46) || (Page>=89 && Page<=93)) &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
          Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
     // №92. До решения о Вите можно разыграть побег. Ни одно нажатие
@@ -737,7 +738,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=42 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=46 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
@@ -824,7 +825,7 @@ bool APosadkaMode::TickChapters(float Dt)
         if (Listening) StopTape();
         else {Chapters.Tape=0.;OfferPlayback();}
     }
-    if (!Copy && !MixedHall && TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
+    if (!Copy && !MixedHall && !MixedEarly && TapePage && Press(EKeys::E) && !Press(EKeys::I) && !Pick && !Press(EKeys::BackSpace))
     {
         Chapters.Tape=0.;
         if (HallTape) LotCompareSound();
