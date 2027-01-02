@@ -139,6 +139,11 @@ struct FVector
     FVector operator+(FVector R) const{return {X+R.X,Y+R.Y,Z+R.Z};}
     FVector operator-(FVector R) const{return {X-R.X,Y-R.Y,Z-R.Z};}
     double SizeSquared() const{return X*X+Y*Y+Z*Z;}
+    FVector GetSafeNormal() const
+    {
+        const double D=std::sqrt(SizeSquared());
+        return D>1.e-8 ? FVector{X/D,Y/D,Z/D}:FVector{};
+    }
     FVector Rotation() const{return *this;}
 };
 static FVector At(Story::Point P){return {P.X,P.Y,P.Z};}
@@ -242,6 +247,7 @@ class UProceduralMeshComponent: public USceneComponent
 {
 public:
     size_t Triangles=0;
+    int GetNumSections() const{return Triangles ? 1:0;}
     UMaterialInterface* Surface=nullptr;
     void SetMaterial(int Index,UMaterialInterface* M)
     {
@@ -341,16 +347,17 @@ struct Lens
     bool Alive=true,Registered=true;
     bool IsRegistered() const{return Registered;}
     bool bConstrainAspectRatio=false,Horizontal=false;
-    float Ratio=0.f,Fov=0.f;
+    float Ratio=0.f,Fov=0.f,FieldOfView=0.f;
     void SetAspectRatio(float R){Ratio=R;}
     void SetAspectRatioAxisConstraint(int Constraint){Horizontal=Constraint==AspectRatio_MaintainXFOV;}
-    void SetFieldOfView(float F){assert(F>=10.f && F<110.f);Fov=F;}
+    void SetFieldOfView(float F){assert(F>=10.f && F<110.f);FieldOfView=Fov=F;}
 };
 struct ACameraActor : AActor
 {
     Lens Camera;
     bool MissingLens=false;
     FVector Axis;
+    FVector GetActorForwardVector() const{return Axis.GetSafeNormal();}
     Lens* GetCameraComponent(){assert(Alive);return MissingLens ? nullptr:&Camera;}
     void SetActorLocationAndRotation(FVector Eye,FVector Aim){Home.Location=Eye;Axis=Aim;}
 };
@@ -674,6 +681,7 @@ struct APosadkaMode
     bool StudioSetReady() const;
     bool AdvanceSetReady() const;
     bool CourtesySetReady() const;
+    bool SuiteSetReady() const;
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
 };
