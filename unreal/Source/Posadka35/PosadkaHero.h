@@ -32,6 +32,7 @@ class POSADKA35_API UPosadkaHero : public USceneComponent
 public:
     bool Ready() const;
     bool HasRole(bool bUtug) const;
+    bool HasTakeOutfit(int32 Slot) const;
     bool SetPartner(bool bEnabled);
     bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
     FString OutfitName() const;

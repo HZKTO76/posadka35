@@ -107,7 +107,9 @@ void FreightInputs(int Hz,int Route,bool Slip,bool Truth,int Marks)
     Confirm();
     Key(K::E);
     const bool Demo=Truth && !Slip && Marks==3;
-    assert(B.Page==5 && B.Choice[4]==(!Truth ? 2:Demo ? 3:1) && M.Chapters.Open);
+    assert(B.Page==5 && B.Choice[4]==(!Truth ? 2:Demo ? 3:1) && !M.Chapters.Open);
+    Key(K::I);
+    assert(M.Chapters.Open);
     assert(B.Friendship()==(Truth ? 1:-1) && (B.OptionsNow().Count()==3)==Demo);
     Confirm();
     Key(K::Three);

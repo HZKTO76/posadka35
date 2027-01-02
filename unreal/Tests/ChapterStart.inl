@@ -80,7 +80,7 @@ void CheckChapterStart(const fs::path& Root)
         assert(ReadChapters(After) && After==Again.ChapterDisk);
     }
     // Real packaged launch flow, simulated actors and viewport.
-    for (int Fault=0;Fault<=7;++Fault)
+    for (int Fault=0;Fault<=11;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -96,6 +96,10 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==180 && Fault==5) M.Guest.Partner=false;
             if (Calls==470 && Fault==6) M.User.View=M.Car;
             if (Calls==600 && Fault==7) M.ActorReady=false;
+            if (Calls==100 && Fault==8) M.Guest.Outfit=0;
+            if (Calls==500 && Fault==9) M.CafeAuthor.Outfit=0;
+            if (Calls==1 && Fault==10) M.Car->Pilot=nullptr;
+            if (Calls==600 && Fault==11) M.Car->HidePilot=true;
             assert(Calls<=600);
         } while (!M.TickChapterProbe());
         assert(M.Error.IsEmpty()==(Fault==0));
@@ -103,6 +107,7 @@ void CheckChapterStart(const fs::path& Root)
         if (!Fault)
             assert(Calls==600 && M.ChapterProbeCuts==63 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
+        else if (Fault==11) assert(M.Chapters.Book.Page==1); // Final driver hidden after handover.
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;

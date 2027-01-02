@@ -197,6 +197,13 @@ bool UPosadkaHero::Ready() const
             int32(Pose->BoardingGlasses!=INDEX_NONE);
 }
 
+bool UPosadkaHero::HasTakeOutfit(int32 Slot) const
+{
+    // Проверяем загруженный комплект. При откате к базовой одежде
+    // TakeOutfit хранит запрос, а Pose->Outfit уже равен нулю.
+    return Slot>0 && TakeOutfit==Slot && Ready() && Pose->Outfit==Slot && Pose->Garment.IsValid();
+}
+
 bool UPosadkaHero::HasRole(bool bUtug) const
 {
     return !bCaptain && Ready() && bUtug==bPartner && PosadkaUtug::IsWitness(*Pose->Avatar)==bUtug;

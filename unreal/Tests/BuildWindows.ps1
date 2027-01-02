@@ -37,6 +37,19 @@ $Runs.Add($Story)
 if ($Chapters) {
     if ($Fault -eq 'chapterLaunch') { return 9 }
     if ($Fault -eq 'chapterSilent') { return 0 }
+    # Both clients report success even if a staged file changes behind them.
+    $Stage = [IO.Path]::GetFullPath((Join-Path $WorkingDirectory '../../..'))
+    $Chunk = Join-Path $Stage 'Posadka35/Content/Paks/second.ucas'
+    if ($Fault -eq 'lostChunk') { [IO.File]::Delete($Chunk) }
+    if ($Fault -eq 'addedChunk') { [IO.File]::Copy($Chunk, (Join-Path $Stage 'Posadka35/Content/Paks/extra.ucas')) }
+    if ($Fault -eq 'shortClient') { [IO.File]::WriteAllText($Binary, '') }
+    if ($Fault.StartsWith('flip/')) {
+        $Path = Join-Path $Stage $Fault.Substring(5)
+        $Bytes = [IO.File]::ReadAllBytes($Path)
+        $Bytes[0] = $Bytes[0] -bxor 1
+        [IO.File]::WriteAllBytes($Path, $Bytes)
+    }
+    [IO.File]::WriteAllText((Join-Path $Stage 'Posadka35/Saved/client.log'),'Runtime only')
     $Message = 'POSADKA_SMOKE_OK'
     if ($Fault -ne 'chapterMissing') { $Message += ' POSADKA_CHAPTER_START_OK cuts=6 page=1' }
     if ($Fault -eq 'chapterWrongPage') { $Message += '0' }
@@ -66,6 +79,7 @@ if ($Fault -eq 'uat') { exit 7 }
 $Stage = Join-Path ($args[-1] -replace '^-archivedirectory=', '') 'Windows'
 foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
     'Posadka35/Content/Paks/game.pak','Posadka35/Content/Paks/game.utoc','Posadka35/Content/Paks/game.ucas',
+    'Posadka35/Content/Paks/second.ucas','bootstrap.dll',
     'Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','Engine/Binaries/runtime.dll',
     'Manifest.txt','Posadka35/Saved/private.txt','Posadka35/Binaries/game.pdb','Engine/debug.log') {
     $Path = Join-Path $Stage $Name
@@ -92,6 +106,11 @@ function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', 
     $Files = @(if (Test-Path -LiteralPath $Output) { Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.zip' })
     if ($Fault -or $Expected -or (-not $Only -and -not $Tested)) {
         if ($Files.Count) { throw 'Unexpected published ZIP.' }
+        if (Test-Path -LiteralPath $Output) {
+            $Left = @(Get-ChildItem -LiteralPath $Output -Recurse -File |
+                Where-Object { $_.Name -eq 'package.json' -or $_.Name -like '*.zip.partial' })
+            if ($Left.Count) { throw 'Unexpected package metadata or draft.' }
+        }
         return
     }
     if ($Files.Count -ne 1) { throw 'Expected one completed ZIP.' }
@@ -108,7 +127,8 @@ function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', 
     }
     $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
     try {
-        if ($Zip.Entries.Count -ne 9 -or -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
+        if ($Zip.Entries.Count -ne 11 -or -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
+            -not $Zip.GetEntry('Windows/bootstrap.dll') -or -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/second.ucas') -or
             -not $Zip.GetEntry('Windows/Play-RX6600.cmd') -or
             -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/game.ucas')) { throw 'Unexpected ZIP payload.' }
         $Size = ($Zip.Entries | Measure-Object -Property Length -Sum).Sum
@@ -139,7 +159,15 @@ try {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and twenty-two failure paths.'
+    foreach ($Issue in 'lostChunk','addedChunk','shortClient') {
+        Test-Package $false $Issue 'Staged payload changed' $true
+    }
+    foreach ($Entry in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe','Engine/Binaries/runtime.dll',
+        'Posadka35/Content/Paks/second.ucas','Posadka35/Content/Paks/game.utoc','Posadka35/Content/Paks/game.pak',
+        'Play-RX6600.cmd','Play-Chapters.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
+        Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
+    }
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 35 failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)

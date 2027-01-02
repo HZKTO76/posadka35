@@ -827,6 +827,8 @@ public:
     void PlayCheck(int32 I);
     void StopCheck();
     PosadkaGate::Visit Gate;
+    void TickChapterMap(float Dt);
+    void UpdateBusApproach(float Dt,double Distance);
     bool TickGate(float Dt);
     bool StartGate();
     bool UpdateGate();

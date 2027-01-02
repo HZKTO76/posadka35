@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -7,6 +8,8 @@ bool APosadkaMode::TickDitch(float Dt)
 {
     auto& Book=Chapters.Book;
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
     const bool Leave=Press(EKeys::F) || Press(EKeys::Tab) || Press(EKeys::PageDown) ||
         Press(EKeys::F6) || Press(EKeys::G) || Press(EKeys::M) || Press(EKeys::R);
     if (Leave || Press(EKeys::BackSpace) || !ChapterRole() || Pursuit.Stars || !Ditch.Ear.Ready ||
@@ -34,7 +37,7 @@ bool APosadkaMode::TickDitch(float Dt)
         }
         return true;
     }
-    if (Ditch.CanCall(Book) && Press(EKeys::Three))
+    if (Ditch.CanCall(Book) && Decision.Pick==3)
     {
         Ditch.Called=true;
         SaveChapters();
@@ -43,8 +46,8 @@ bool APosadkaMode::TickDitch(float Dt)
     if (!Ditch.Ear.AtDoor()) return false;
     if (Ditch.Freed)
     {
-        const int Pick=Ditch.Called ? (Press(EKeys::E) ? 3:0):
-            Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:0;
+        const int Pick=Ditch.Called ? (Decision.Use ? 3:0):
+            (Decision.Pick<=2 ? Decision.Pick:0);
         if (Pick && Book.Record(Pick,true))
         {
             Ditch={};
@@ -52,7 +55,7 @@ bool APosadkaMode::TickDitch(float Dt)
             return true;
         }
     }
-    else if (Press(EKeys::E))
+    else if (Decision.Use)
     {
         Ditch.Cancel();
         Ditch.Pull=true;

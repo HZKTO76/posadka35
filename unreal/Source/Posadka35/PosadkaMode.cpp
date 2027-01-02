@@ -1811,7 +1811,11 @@ void APosadkaMode::TickSession(float DeltaSeconds)
     }
     else
     {
-        if (bMap && !bGarage && bChapters && LineOrder.Active()) TickLine(DeltaSeconds,true);
+        if (bMap && !bGarage && bChapters)
+        {
+            TickChapterMap(DeltaSeconds);
+            if (LineOrder.Active()) TickLine(DeltaSeconds,true);
+        }
         Trial.Cancel(Driver->IsInputKeyDown(EKeys::E));
         TickReunion(0.f,false);
     }

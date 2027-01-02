@@ -732,8 +732,11 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
+    const bool MixedEarly=Page>=0 && Page<=9 && Chapters.Open &&
+        int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
+        int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
-    const int Pick=MixedBoat ? -1:Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+    const int Pick=MixedEarly ? 0:MixedBoat ? -1:Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
     const double D=ChapterDistance();
     const int Before=Chapters.Book.Page;
     if (Before==7 && Gate.Missed && Pick==3 && Chapters.Open && Safe &&
@@ -780,8 +783,8 @@ bool APosadkaMode::TickChapters(float Dt)
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
     const bool Matched=AtWall && Reply.Matched();
-    const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),Press(EKeys::Enter),
-        Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
+    const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),!MixedEarly && Press(EKeys::Enter),
+        !MixedEarly && Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
     if (AtWall && Chapters.Open && !Changed && ChapterRole() && Chapters.Tape<0.)
     {
         const int Cue=Reply.Step(Dt,!MixedHall && Press(EKeys::E));
