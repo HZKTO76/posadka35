@@ -59,13 +59,23 @@ void Run(int Hz,bool Friend,int Wait,int Plan,const Model& Rig,const PosadkaGait
         if (I)
         {
             const double Shift=std::max({Distance(Prev.Elbow,Now.Elbow),Distance(Prev.Wrist,Now.Wrist),Distance(Prev.End,Now.End)});
-            Peak=std::max(Peak,Shift);
+            // На пути вокруг койки руки идут в противофазе шагу.
+            // Отдельные пределы скорости для взмаха и неподвижной опоры.
+            const bool Going=!Friend && V.Pick==1 &&
+                ((V.Now==Phase::Source && V.T>3.1) || V.Now==Phase::Listen);
+            if (!Going) Peak=std::max(Peak,Shift);
+#ifndef P35_ACTING_BASELINE
+            if (Going) assert(Shift*Hz<300. && Distance(Prev.Head,Now.Head)*Hz<95.);
+#endif
             if (PhaseBefore!=V.Now || Previous!=V.Part())
             {
                 ++Switches;
-                Head=std::max(Head,Distance(Prev.Head,Now.Head));
+                if (!Going)
+                {
+                    Head=std::max(Head,Distance(Prev.Head,Now.Head));
+                    Arm=std::max(Arm,Shift);
+                }
                 Brow=std::max(Brow,double(std::abs(Prev.F.Brow-Now.F.Brow)));
-                Arm=std::max(Arm,Shift);
                 if (PhaseBefore==Phase::Review) Retry=Shift;
             }
             if (Replay && (V.Now==Phase::Choice || (V.Now==Phase::Source && V.T<2.)))

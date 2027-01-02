@@ -60,6 +60,8 @@ void APosadkaHud::HaltDirection(const APosadkaMode& Mode,float Top,float W,float
             return;
         }
         Label(Mode.bHaltMissing ? TEXT("Проверь модели героев и повтори вход"):
+            V.Speaker.Active() ? (V.Speaker.Answered() ? TEXT("Громкая связь    /    Вызов принят"):
+                TEXT("Громкая связь    /    Вызываю врача")):
             O.Called ? TEXT("Врач уже в пути"):O.Done ? TEXT("Антона уже подняли на койку"):
             Park ? TEXT("Поднимите Антона вместе"):TEXT("Пустораменская. За путями направо"),
             44,Top+114,17,Paper,454);

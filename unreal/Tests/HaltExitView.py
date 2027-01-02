@@ -1,0 +1,211 @@
+"""№79. Сопоставление ухода за врачом, вариант 1 HaltReview. Из unreal/:
+c++ -std=c++20 -O1 -IOLD -ISource/Posadka35 Tests/HaltExitView.cpp -o before
+c++ -std=c++20 -O1 -ISource/Posadka35 Tests/HaltExitView.cpp -o after
+PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py track before DATA UTUG pre.mp4
+PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py track after DATA UTUG post.mp4
+PYTHONPATH=../tools/unreal python -B Tests/HaltExitView.py compare pre.mp4 post.mp4 HaltExit.mp4 [--pcm steps.pcm]
+Для монтажа C++ добавьте --cuts при запуске track.
+python -B Tests/HaltExitView.py film story.mp4 steps.pcm plan1.csv Scene.mp4
+Каталог OLD содержит PosadkaHalt{Stage,Body,Set,Props,Run,Cues}.h.
+"""
+import argparse
+import csv
+from itertools import groupby
+from math import radians
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+import bpy
+
+from DeskStrikeView import prop, stream
+from FaceStage.ReleaseView import Source, aim, apply, meshes, studio
+from preview import Reader, op, point, surface
+
+
+def setup(args, command):
+    scene = studio(args.samples, False)
+    scene.render.resolution_x, scene.render.resolution_y = (536, 224) if args.cuts else (434, 324)
+    scene.camera.data.clip_start = .01
+    scene.camera.data.sensor_fit = 'HORIZONTAL'
+    scene.cycles.max_bounces = 2
+    scene.view_settings.exposure = .55
+    scene.world.color = (.07, .09, .145)
+    for obj in list(scene.objects):
+        if obj.type == 'LIGHT':
+            bpy.data.objects.remove(obj, do_unlink=True)
+    count = int(subprocess.check_output([*command, '--lamps']))
+    lamps = [op('Свет', bpy.data.lights.new('Лампа', 'POINT')) for _ in range(count)]
+    material = surface(1, Reader(args.data).rows[1], args.data)
+    props = []
+    for piece in range(int(subprocess.check_output([*command, '--count']))):
+        name = f'P35M_{piece}'
+        prop(command, piece, name, material)
+        props.append(scene.objects[name])
+    actors = [meshes(args.data), meshes(Source(args.utug, 'utug'))]
+    return scene, props, lamps, actors
+
+
+def transform(obj, values, i, pitch=0.):
+    obj.location = point(values[i:i+3])
+    obj.rotation_euler = (0., -radians(pitch), -radians(values[i+3]))
+
+
+def pose(src, scene, props, lamps, actors):
+    row = list(map(float, src.readline().split()))
+    if len(row) != 9+6*len(props)+7*len(lamps)+4*len(actors):
+        raise ValueError('Неверный кадр №79')
+    i = 9
+    for obj in props:
+        transform(obj, row, i, row[i+4])
+        obj.hide_render = not row[i+5]
+        i += 6
+    for lamp in lamps:
+        lamp.location = point(row[i:i+3])
+        lamp.data.color = row[i+3:i+6]
+        lamp.data.energy, lamp.data.shadow_soft_size = row[i+6]/9., .07
+        i += 7
+    for parts in actors:
+        size = 4 + 24*sum(n for _, n in parts)
+        frame = src.read(size)
+        if len(frame) != size:
+            raise ValueError('Неполный кадр WALK')
+        apply(parts, frame)
+        for mesh, _ in parts:
+            if mesh is not None:
+                transform(scene.objects[mesh.name], row, i)
+        i += 4
+    return int(row[0]), row[2:9]
+
+
+def camera(scene, eye, target, angle):
+    aim(scene.camera, point(eye), point(target))
+    scene.camera.data.angle = radians(angle)
+
+
+# Шаг 16 тактов при 120 Гц. Без интерполяции и ускорения записи.
+TICKS = range(448, 1505, 16)
+
+
+def track(args):
+    ticks = [args.tick] if args.tick is not None else TICKS
+    command = [args.exe.resolve(), args.data, args.utug, str(ticks[0]), str(ticks[-1])]
+    scene, props, lamps, actors = setup(args, command)
+    encoder = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', '15/2',
+               '-vcodec', 'png', '-i', 'pipe:0', '-an', '-threads', '2']
+    if args.tick is None:
+        encoder.extend(['-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p'])
+    else:
+        encoder.extend(['-frames:v', '1', '-q:v', '2'])
+    args.out.parent.mkdir(exist_ok=True, parents=True)
+    with TemporaryDirectory(dir=args.out.parent) as folder, stream(command) as src, \
+            subprocess.Popen([*encoder, args.out], stdin=subprocess.PIPE) as proc:
+        path = Path(folder).resolve()/'frame.png'
+        scene.render.filepath = str(path)
+        for expected in ticks:
+            tick, lens = pose(src, scene, props, lamps, actors)
+            if tick != expected:
+                raise ValueError('Несовпадение тактов')
+            if args.cuts:
+                camera(scene, lens[:3], lens[3:6], lens[6])
+            else:
+                camera(scene, (-119, -195, 189), (36, -85, 79), 85)
+            bpy.ops.render.render(write_still=True)
+            proc.stdin.write(path.read_bytes())
+            path.unlink()
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, encoder)
+
+
+def encode(args):
+    film = hasattr(args, 'plan')
+    sources = [args.story] if film else [args.before, args.after]
+    inputs = []
+    for path in sources:
+        inputs.extend(['-i', path])
+        check = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                         '-show_entries', 'stream=nb_frames,r_frame_rate',
+                                         '-of', 'default=nw=1', path], text=True)
+        props = dict(row.split('=', 1) for row in check.splitlines())
+        if props.get('r_frame_rate') != '15/2' or props.get('nb_frames') != str(len(TICKS)):
+            raise ValueError(f'Несовпадение длины или частоты кадров {path}')
+    audio = ['-an']
+    label = 'Blender 4.3 Cycles вне UE'
+    if args.pcm:
+        # Стерео s16le от начала Source до окончания Listen (12,6 с).
+        # 400 пар сэмплов на такт. Последние 8 тактов кадра — тишина.
+        samples = 48000//120
+        start, end = TICKS[0]*samples, 1512*samples
+        if args.pcm.stat().st_size != end*4:
+            raise ValueError('Нужна полная дорожка C++ от 0 до 12,6 с, стерео s16le 48 кГц')
+        length = len(TICKS)*TICKS.step*samples
+        inputs.extend(['-f', 's16le', '-ar', '48000', '-ac', '2', '-i', args.pcm])
+        audio = ['-map', f'{len(sources)}:a:0', '-af', f'atrim=start_sample={start}:end_sample={end},'
+                 f'asetpts=PTS-STARTPTS,apad=whole_len={length}', '-c:a', 'aac', '-b:a', '64k']
+        label = 'Blender 4.3 Cycles  ·  Звук C++ вне UE'
+    filters = film_filters(args.plan) if film else pair_filters(label)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', *inputs,
+                    '-filter_complex', ','.join(filters)+'[video]', '-map', '[video]', *audio,
+                    '-c:v', 'libx264', '-crf', '22' if film else '19',
+                    '-threads', '2', '-pix_fmt', 'yuv420p', '-movie_timescale', '48000',
+                    '-video_track_timescale', '48000', '-movflags', '+faststart', args.out], check=True)
+
+
+def pair_filters(label):
+    filters = ['[0:v][1:v]hstack=inputs=2', 'pad=iw:ih+78:0:38:0x101c28',
+               'drawbox=x=iw/2-1:y=0:w=2:h=ih-40:c=0x101c28:t=fill']
+    for x, y, color, title in (
+            (16, 9, '0xffc589', 'До'), ('w/2+16', 9, '0x78e1c5', 'После'),
+            (16, 'h-29', 'white', '№79    /    Царёв идёт за врачом'),
+            ('w-tw-16', 'h-29', '0xbad1df', label)):
+        filters.append(f"drawtext=font=DejaVu Sans:fontsize=17:fontcolor={color}:x={x}:y={y}:text='{title}'")
+    for i, tick in enumerate(TICKS):
+        title = f'{tick/120:.2f} с'.replace('.', ',')
+        filters.append(f"drawtext=font=DejaVu Sans:fontsize=16:fontcolor=white:x=(w-tw)/2:y=h-29:"
+                       f"text='{title}':enable='eq(n,{i})'")
+    return filters
+
+
+def film_filters(plan):
+    with plan.open(encoding="utf-8-sig", newline="") as src:
+        rows = list(csv.DictReader(src))
+    # Точка отсчёта Source в первом прохождении HaltReview.
+    start = next(i for i, r in enumerate(rows) if r['phase'] == '4')
+    filters = ['[0:v]pad=iw:ih+68:0:28:0x101c28',
+               "drawtext=font=DejaVu Sans:fontsize=13:fontcolor=0xbad1df:x=(w-tw)/2:y=5:"
+               "text='№79    /    Монтаж C++    /    Blender вне UE    /    Шумы без речи'"]
+    captions = [(rows[start+t]['speaker'], rows[start+t]['line']) for t in TICKS]
+    first = 0
+    for (speaker, text), group in groupby(captions):
+        end = first + len(list(group))
+        if speaker:
+            caption = f"{speaker}    {text}"
+            if any(c in caption for c in "'%:"):
+                raise ValueError("Нужен безопасный текст для drawtext")
+            filters.append(f"drawtext=font=DejaVu Sans:fontsize=17:fontcolor=white:x=(w-tw)/2:y=h-29:"
+                           f"text='{caption}':enable='between(n,{first},{end-1})'")
+        first = end
+    return filters
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(required=True)
+    render = modes.add_parser('track')
+    for field in ('exe', 'data', 'utug', 'out'):
+        render.add_argument(field, type=Path)
+    render.add_argument('--samples', type=int, default=4)
+    render.add_argument('--tick', type=int, help='Отдельный JPEG, такт от начала Source при 120 Гц')
+    render.add_argument('--cuts', action='store_true', help='Камеры и углы обзора из C++')
+    render.set_defaults(run=track)
+    pair = modes.add_parser('compare')
+    for field in ('before', 'after', 'out'):
+        pair.add_argument(field, type=Path)
+    pair.add_argument('--pcm', type=Path, help='Только шумы C++ от начала ответа, стерео s16le 48 кГц')
+    pair.set_defaults(run=encode)
+    film = modes.add_parser('film')
+    for field in ('story', 'pcm', 'plan', 'out'):
+        film.add_argument(field, type=Path)
+    film.set_defaults(run=encode)
+    options = parser.parse_args()
+    options.run(options)

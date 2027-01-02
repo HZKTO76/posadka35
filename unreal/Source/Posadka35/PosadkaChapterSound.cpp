@@ -770,6 +770,11 @@ void APosadkaMode::HaltSound()
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto& V=Motel.Halt;
+    if (V.Speaker.Active())
+    {
+        PlayChapterSignal(this,HaltNotice,PosadkaHalt::SpeakerCall::Signal(),0.,true);
+        return;
+    }
     const auto Track=PosadkaHalt::Dialogue::Play(V);
     if (Track.empty()) {StopHaltSound();return;}
     // Удар в ладонь привязан к жесту. На фазах без речи не ждём хвост дубля.
@@ -795,6 +800,7 @@ void APosadkaMode::SpoolKnockSound(int Cue)
 
 void APosadkaMode::StopHaltSound()
 {
+    Motel.Halt.Speaker={};
     VoiceTail={};
     if (HaltNotice.IsValid()) HaltNotice->Stop();
     HaltNotice=nullptr;

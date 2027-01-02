@@ -1,6 +1,7 @@
 // №79. Путевая будка. Фон и близкие звуки рук, PCM16 LR 48 кГц.
 #pragma once
 #include "PosadkaHaltRun.h"
+#include "PosadkaHaltSteps.h"
 #include "PosadkaOpenAirSound.h"
 
 namespace PosadkaHalt::Foley
@@ -102,6 +103,33 @@ inline void Train(Pcm& Out,int At,bool Returning)
         Out[First+I]=MixPcm(Out[First+I],Rail[I]);
 }
 
+// Слышно, как подошва ставится на доски, затем оседает передняя часть.
+// У двери шаги тише. Первый шаг обратно приходится ещё на предыдущий план.
+inline void Crossing(Pcm& Out,int Begin,int End)
+{
+    for (bool Back:{false,true})
+    {
+        const int Count=Back ? Exit::BackCount:Exit::OutCount;
+        for (int I=1;I<=Count;++I)
+        {
+            const int When=Exit::Land(Back,I);
+            if (When<Begin || When>=End) continue;
+            const double U=double(I)/Count,Far=Back ? 1.-U:U;
+            const double Load=(I==1 || I==Count ? .53:.92)+.08*Noise(When);
+            const double Pan=-.34+.84*Far+(I%2 ? -.037:.037);
+            const double Gain=Load*(1.-.58*Far);
+            Place(Out,When-Begin,103,Pan,[=,Dust=Air{}](int N) mutable
+            {
+                const double Sole=Soft(N,2*Ms)*Soft(103*Ms-N,31*Ms);
+                const double Board=std::sin(N*(.0107+.0012*Noise(When+3)))*std::exp(-N/1310.);
+                const double Rub=Dust.Band(Noise(N+When*59),.046,.69);
+                return Gain*Sole*(1140.*Board+2070.*Rub*(std::exp(-N/495.)+
+                    .40*std::exp(-std::abs(N-46*Ms)/370.)));
+            });
+        }
+    }
+}
+
 // Слабое касание пальца. Кожа гасит удар за несколько миллисекунд.
 // Второй раз Антон едва касается ладони, интервал тот же, что в №78.
 inline void Touch(Pcm& Out,int At,double Gain)
@@ -147,9 +175,17 @@ inline std::vector<int16_t> Sound(const Take& V)
         break;
     case Phase::Source:
         Detail::Rustle(Out,64,V.Caught ? 347:662,-.32,V.Caught ? .29:.62);
-        if (V.Pick==1) Detail::Tap(Out,BeatMs+918,.62,.26,148.);
+        if (V.Pick==1)
+        {
+            Detail::Tap(Out,BeatMs+918,.62,.26,148.);
+            Detail::Crossing(Out,0,3*BeatMs);
+            Detail::Tap(Out,Exit::GripMs,.58,.34,227.);
+            Detail::Tap(Out,Exit::GripMs+29,.57,.14,491.,true);
+            Detail::Tap(Out,Exit::ReleaseMs,.57,.21,193.);
+        }
         break;
     case Phase::Listen:
+        if (V.Pick==1) Detail::Crossing(Out,3*BeatMs,3*BeatMs+ListenMs);
         if (V.Pick==3)
         {
             Detail::Touch(Out,FirstTapMs,1.);

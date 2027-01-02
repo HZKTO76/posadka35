@@ -24,8 +24,13 @@ def read(root, plan):
         assert int(row["pick"]) == ((plan+1)//2 if called or tick >= 1680 else 0)
         cut = int(row["cut"])
         cuts.add(cut)
-        assert cast[cut-715] == row["speaker"] and bool(row["speaker"]) == bool(row["line"])
+        hands = cut == 724 and int(row["phase"]) == 4
+        if hands:
+            assert plan < 3 and 8.36 <= float(row["elapsed"]) < 9
+        actor = "УТЮГ" if cut == 1791 or hands else cast[cut-715]
+        assert actor == row["speaker"] and bool(row["speaker"]) == bool(row["line"])
         assert (row["line"] != "Два раза, Царь. Прямо в ладонь.") or called
+    assert (1791 in cuts) == (plan < 3)
     assert (719 in cuts) != called and (722 in cuts) == (plan < 3)
     return cuts
 
@@ -50,7 +55,7 @@ def board(out, title, inputs):
 
 
 def run(root, out, first=None, grip=None, face=None):
-    assert set.union(*(read(root, plan) for plan in range(1, 7))) == set(range(715, 731))
+    assert set.union(*(read(root, plan) for plan in range(1, 7))) == set(range(715, 731)) | {1791}
     board(out / "Halt.jpg", "Ничего не сказал", [
         (root, 1.60, "Будка у переезда    /    Врач уже в пути"),
         (root, 11.88, "Царёв и Утюг поднимают Антона на выдохе"),

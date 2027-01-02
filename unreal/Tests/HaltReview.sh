@@ -35,6 +35,10 @@ for file in halt-lines.csv lines79.json; do cmp "$w/$file" "Docs/Handoff/Halt/$f
 "$w/HaltReturn" "$data" "$utug" > "$w/halt-return.csv"
 "${cc[@]}" Tests/HaltTicket.cpp -o "$w/HaltTicket"
 "$w/HaltTicket" > "$w/halt-ticket.csv"
+for part in Call Steps Clearance; do
+    "${cc[@]}" "Tests/Halt$part.cpp" -o "$w/Halt$part"
+    "$w/Halt$part" "$data" "$utug" > "$w/halt-${part,,}.csv"
+done
 bash Tests/ChapterUnity.sh
 python3 -B Tests/HaltRoad.py "$data" "$w"
 if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then

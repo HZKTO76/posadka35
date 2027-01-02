@@ -672,6 +672,12 @@ void APosadkaCar::Tick(float DeltaSeconds)
             Mode->Story.Lead==PosadkaStory::Hero::Utyug && Mode->YardOrder.Active();
         if (InYard && !Mode->bMap && Pilot->HasRole(true))
             DriverFace=PosadkaBankYard::Expression(Mode->BankYard);
+        const auto& Call=Mode->Motel.Halt.Speaker;
+        if (Mode->bChapters && Mode->Chapters.Book.Page==79 && Mode->HaltOrder.Called && Call.Active() &&
+            Mode->Car==this && Mode->Variant==PosadkaLineup::Torp && !Mode->Walker && !Mode->bGarage &&
+            !Mode->bMap && !Mode->Pursuit.Stars && !Drive.Tyres.Overturned &&
+            Call.Partner==(Mode->Story.Lead==PosadkaStory::Hero::Utyug) && Pilot->HasRole(Call.Partner))
+            Call.React(DriverFace);
         if (Mode->bChapters && Mode->Chapters.Book.Page==81 && Mode->LineOrder.Active() &&
             Mode->Car==this && Mode->Variant==PosadkaLineup::Torp && !Mode->Walker && !Mode->bGarage &&
             !Mode->bMap && Mode->LineRun.Speaking() && Pilot->HasRole(Mode->LineOrder.Partner))
