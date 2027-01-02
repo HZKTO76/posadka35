@@ -91,7 +91,7 @@ def check(out, sources=SRC):
           f'no intersections in {len(selected)} lower face triangles')
 
     # Independently unpack the original body, including the one-sample
-    # placket correction. Nothing outside the trouser panel can be tailored.
+    # placket correction. Only the trouser panel changes shape. Both layers share hip motion.
     data = json.loads((sources/'utug.json').read_bytes())
     data[2][8842] += 1
     data[2][8843] -= 1
@@ -110,7 +110,11 @@ def check(out, sources=SRC):
         raise ValueError('Unexpected inside trouser fit')
     np.testing.assert_array_equal(actual[[6191, 6164, 6196, 6118, 5924]], [
         [48, 6649, -37], [0, 6640, 134], [0, 6994, -752], [126, 5291, 226], [108, 5884, 205]])
-    fixed = ~pants | (p[:, 1] < .31) | (p[:, 1] >= 1.06)
+    coat = (i >= 6985) & (i < 13738)
+    sleeves = np.isin(original['joints'][:, 0], [5, 6, 7, 9, 10, 11])
+    hem = coat & ~sleeves & (p[:, 1] < 1.06)
+    assert np.count_nonzero(hem) == 1156
+    fixed = ~(pants | hem) | (p[:, 1] < .31) | (p[:, 1] >= 1.06)
     for key in ('joints', 'weights'):
         np.testing.assert_array_equal(body[key][fixed], original[key][fixed])
     _, first, welded = np.unique(p[pants], axis=0, return_index=True, return_inverse=True)

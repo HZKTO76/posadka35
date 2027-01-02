@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[№37 · Полы пиджака Утюга](Docs/Handoff/UtugHem.md) · [До и после, 66 КиБ](Docs/Handoff/UtugHem/Compare.jpg) · [Замеры](Docs/Handoff/UtugHem/Checks.csv). Устранены пробои между пиджаком и брюками в проверенных позах. Дальше проверить планку и кромки внутри пиджака, затем смену одежды и посадку в Win64.
+
 [№37 · Брюки Утюга](Docs/Handoff/UtugSeam.md) · [До и после, 66 КиБ](Docs/Handoff/UtugSeam/Compare.jpg) · [Замеры](Docs/Handoff/UtugSeam/Checks.csv). В 9 408 позах нет инверсий брюк. Дальше устранить пробои пиджака бёдрами и проверить в Win64.
 
 [№37 · Плечи и ворот Утюга](Docs/Handoff/WatchCollar.md) · [Крупные планы до и после, 133 КиБ](Docs/Handoff/WatchCollar/Collar.jpg) · [Замеры](Docs/Handoff/WatchCollar/Counts.csv). Дальше проверить швы брюк в движении и одежду в UE 5.6 Win64.

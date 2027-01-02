@@ -38,7 +38,7 @@ def _pattern(points, triangles, leg, seam):
     return np.rint(q*8.)/8.
 
 
-def _bind(body, q, ids, weld):
+def _bind(body, q, ids, weld, first=FIRST, end=END):
     """Weight the fabric through the knee bend and the seated hip flexion."""
     x, y, z = q.T
     bones = np.eye(25)
@@ -67,8 +67,14 @@ def _bind(body, q, ids, weld):
     packed = np.rint(np.take_along_axis(weights, joints, axis=1)*255.).astype(int)
     packed[:, 0] += 255-packed.sum(axis=1)
     change = ((y >= 310) & (y < 1060))[weld]
-    body['joints'][FIRST:END][change] = joints[weld[change]]
-    body['weights'][FIRST:END][change] = packed[weld[change]]
+    if first == END:
+        # Sleeves pass the hem in the rest pose. Keep their entire binding.
+        arm = np.isin(body['joints'][first:end, 0], [5, 6, 7, 9, 10, 11])
+        change &= ~arm
+        if np.count_nonzero(change) != 1156:
+            raise ValueError('Unexpected Utug jacket hem')
+    body['joints'][first:end][change] = joints[weld[change]]
+    body['weights'][first:end][change] = packed[weld[change]]
 
 
 def fit(body):
@@ -91,6 +97,11 @@ def fit(body):
     leg[seam] = 0
     q = _pattern(points.astype(float)*1000., tri, leg, seam)
     _bind(body, q, ids, weld)
+    # The separate tuxedo panels rest on the trousers at the hips.
+    # Keep all positions, split normals and texture charts from the source.
+    jacket = np.arange(END, 13738)
+    _bind(body, body['positions'][jacket].astype(float)*1000., jacket,
+          np.arange(len(jacket)), END, 13738)
     posed = (q*.001).astype('<f4')
     a, b, c = posed[tri].astype(float).transpose(1, 0, 2)
     area = np.cross(b-a, c-a)

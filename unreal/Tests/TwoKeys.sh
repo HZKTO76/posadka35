@@ -18,6 +18,7 @@ done
 python3 Content/Python/Utug/UtugBake.py --out "$out/UtugData" > "$out/bake.json"
 python3 Tests/UtugSource.py "$out/UtugData"
 "$out/UtugSeam" "$data" "$out/UtugData" > "$out/trousers.csv"
+"$out/UtugSeam" "$data" "$out/UtugData" --hem > "$out/hem.csv"
 python3 Tests/UtugEyesTest.py "$out/UtugData"
 python3 Tests/UtugSkinTest.py "$out/UtugData" > "$out/skin.json"
 # Optional SciPy sweep of the eyelids and free lash segments.

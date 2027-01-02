@@ -56,7 +56,7 @@ def board(name, folders, common, out):
 
 def compare_suit(before, after):
     # WALK writes six floats per vertex. Permit a different pose only
-    # where the trouser vertices in the two P35H sources actually differ.
+    # where the trouser or lower jacket vertices in the two P35H sources actually differ.
     def load(path):
         with (path/'runtime/hero.rig').open('rb') as f:
             f.seek(48)
@@ -73,6 +73,9 @@ def compare_suit(before, after):
         u, v = i*60, i*24
         if 5658 <= i < 6985 and old[u:u+60] != new[u:u+60]:
             check(old[u+40:u+52] == new[u+40:u+52], 'trouser UV or colour')
+            continue
+        if 6985 <= i < 13738 and old[u+52:u+60] != new[u+52:u+60]:
+            check(old[u:u+52] == new[u:u+52], 'jacket geometry, UV or colour')
             continue
         check(a[v:v+24] == b[v:v+24], 'posed suit')
 
