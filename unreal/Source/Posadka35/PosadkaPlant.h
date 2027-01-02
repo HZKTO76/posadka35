@@ -71,7 +71,7 @@ class Feet
         float Half=0,Life=0,RiseAtEdge=0;
 
         // В неподвижной стойке уточняем границу двух площадок делением
-        // пополам. Второй луч всегда проверяет противоположную площадку.
+        // пополам. Обе высоты уже известны по пробам под лодыжками.
         Floor Banks[2]{};
         int Upper=0;
         float Uncertain=-1,Recovery=1;
@@ -91,7 +91,8 @@ class Feet
         } CentreCut,Front,Rear;
         static constexpr float ScanOffset=.13f;
         int Pass=0;
-        bool Split=false;
+        bool Split=false,Recheck=false;
+        float Settling=0;
         bool DiagonalReady() const {return Split && Pass>=6;}
         float Uncertainty() const {return Split ? std::max(Front.Width(),Rear.Width()):CentreCut.Width();}
 
@@ -101,15 +102,15 @@ class Feet
             if (Life==Duration && S.Current==Mode::Rest && S.Dt>0 && S.Distance==0 &&
                 S.YawStep==0 && Uncertainty()>Precision)
             {
-                Vec Q=(Goal[0]+Goal[1])*.5f;
-                const bool Scan=Pass<2 || Split;
-                const bool Ahead=Pass%2==0;
-                auto& Cut=Scan ? (Ahead ? Front:Rear):CentreCut;
-                Q.X=Pass<2 ? CentreCut.Mid():Cut.Mid();
-                if (Scan) Q.Z+=Ahead ? ScanOffset:-ScanOffset;
-                const Floor Mid=Sample(Q);
-                if (Mid.Hit && std::abs(Mid.Height)<=.185f && Mid.Normal.Y>=.75f && Mid.Normal.Valid(1.01f))
+                // Проецируем пробу на уровень под лодыжкой. Уточняем сечение
+                // только если точка лежит на одной из двух известных плоскостей.
+                const Vec Middle=(Goal[0]+Goal[1])*.5f;
+                const auto Measure=[&](Bracket& Cut,float Offset)
                 {
+                    const Vec Q{Pass<2 ? CentreCut.Mid():Cut.Mid(),Middle.Y,Middle.Z+Offset};
+                    const Floor Mid=Sample(Q);
+                    if (!(Mid.Hit && std::abs(Mid.Height)<=.185f && Mid.Normal.Y>=.75f &&
+                          Mid.Normal.Valid(1.01f))) return -1;
                     for(int I:{0,1})
                     {
                         const Vec V=Goal[I]+Q*(-1.f);
@@ -117,20 +118,46 @@ class Feet
                         if (Mid.Normal.Dot(Banks[I].Normal)<.995f || std::abs(H-Banks[I].Height)>=.005f) continue;
                         Cut.Limit(I,Q.X);
                         ++Pass;
-                        if (Pass==2)
-                        {
-                            Split=Front.Left!=Rear.Left;
-                            if (!Split) CentreCut.Limit(I,Q.X);
-                        }
                         F[I]={H,Mid.Normal};
-                        F[1-I]=Sample(Goal[1-I]);
-                        return;
+                        return I;
+                    }
+                    return -1;
+                };
+                const bool Scan=Pass==0 || Split;
+                const bool Ahead=Pass%2==0;
+                auto& First=Scan ? (Ahead ? Front:Rear):CentreCut;
+                const float Offset=Ahead ? ScanOffset:-ScanOffset;
+                const int I=Measure(First,Scan ? Offset:0.f);
+                if (I<0)
+                {
+                    // Промах или новая поверхность между стопами.
+                    F[Upper]=Sample(Goal[Upper]);
+                    F[1-Upper].Hit=false;
+                    return;
+                }
+                // На диагонали тратим второй луч на другое сечение.
+                // Оба попадания на одной стороне дают оценку второй
+                // площадки из прошлого кадра только на один такт.
+                if (Scan && !Recheck)
+                {
+                    const int J=Measure(Ahead ? Rear:Front,-Offset);
+                    if (J<0) F[1-I].Hit=false;
+                    if (Pass==2)
+                    {
+                        Split=I!=J;
+                        if (!Split) CentreCut.Limit(I,CentreCut.Mid());
+                    }
+                    if (I==J)
+                    {
+                        F[1-I]=Banks[1-I];
+                        Recheck=true;
                     }
                 }
-                // Промах или новая поверхность между стопами. Не переносим
-                // прежнюю оценку на следующий шаг.
-                F[Upper]=Sample(Goal[Upper]);
-                F[1-Upper].Hit=false;
+                else
+                {
+                    Recheck=false;
+                    F[1-I]=Sample(Goal[1-I]);
+                }
                 return;
             }
             for(int I:{0,1}) F[I]=Sample(Goal[I]);
@@ -205,6 +232,7 @@ class Feet
                     // может выйти за лодыжку. Оставляем ширину подошвы.
                     Front=Rear={Middle-.19f,Middle+.19f};
                     Pass=0;
+                    Recheck=false; Settling=0;
                     Split=false;
                 }
                 for(int I:{0,1}) Banks[I]=F[I];
@@ -276,7 +304,8 @@ class Feet
                 // На ходу оставляем верхнюю плоскость под отставшей пяткой,
                 // даже когда центр капсулы уже отошёл от косой грани.
                 Surface.LeadIn=Travel ? .35f:1.f;
-                if (!Travel) Surface.BlendWidth=std::clamp(.8f*Uncertainty(),Precision,.012f);
+                // Ошибка середины не больше половины интервала поиска.
+                if (!Travel) Surface.BlendWidth=std::clamp(.5f*Uncertainty(),Precision,.012f);
                 Surface.Weight=Recovery*Smooth(Life/.14f)*Smooth((1.f-Distance)/.18f);
             }
             const float Along=Diagonal ? Surface.Weight:Recovery*Smooth((.09f-std::abs(Surface.Offset))/.04f)*Smooth(Life/.15f)
@@ -316,7 +345,11 @@ class Feet
             }
             if (!Travel && Diagonal && Life==Duration)
             {
-                const float Warm=Smooth((Pass-5.f)/4.f);
+                // Нагрузку набираем равномерно по времени, вдогонку за ней
+                // сглаживаем подъём ноги в RestLift. На паузе обе величины стоят.
+                constexpr float SettleTime=.135f;
+                Settling=std::min(SettleTime,Settling+S.Dt);
+                const float Warm=Settling/SettleTime;
                 for (float& V : Surface.Foot) V=Warm;
             }
             Surface.Weight=std::max({Surface.Weight,Surface.Foot[0],Surface.Foot[1]});

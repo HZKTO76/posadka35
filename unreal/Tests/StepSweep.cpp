@@ -150,6 +150,30 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
             return Hit;
         });
         assert(Rays==(F.S.Cut ? 0:2));
+#ifndef P35_BEFORE_CURB
+        // Замораживаем клип и капсулу в момент поиска грани и на входе
+        // в окно измерений. Повтор позы с нулевым Dt не должен менять
+        // уже достигнутое положение подошвы и колена.
+        if (Degrees && (I==Path.front().Tick+5 || I==-N))
+        {
+            State Pause=F.S;
+            Pause.Advance(F.S.At,0.f,false,0);
+            Feet Held=Ground;
+            Bones Still=F.B;
+            int Hits=0;
+            Held.Apply(Pause,Still.data(),M,2,[&](Vec A)
+            {
+                ++Hits;
+                return Road.Trace(Project(World(A)),F.Angle-Angle);
+            });
+            assert(Hits==2);
+            for (const auto& V:Mesh)
+            {
+                const Vec P=Bone(B.data(),V).Point(V.P),Q=Bone(Still.data(),V).Point(V.P);
+                assert((P+Q*(-1.f)).Size2()<.0001f*.0001f);
+            }
+        }
+#endif
         // На косой грани нужен и последний участок стойки перед стартом.
         const int Start=Degrees ? -N-1:0;
         if (I<Start) continue;
@@ -224,9 +248,8 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
             assert(T.Contacts>0 && T.High<2.5f);
             if (J<0)
             {
-                // На 30 Гц на первой пробе окна может ещё идти поиск.
-                if (T.Deep>=1.f) assert(Hz==30 && T.PeakAt==-N);
-                assert(T.Deep<1.75f && T.Slip<10.f && T.Knee<120.f);
+                assert(T.Unsupported==0 && T.Deep<.05f && T.High<.35f);
+                assert(T.Slip<2.5f && T.Knee<70.f);
             }
             else
             {
