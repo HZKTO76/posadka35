@@ -25,14 +25,19 @@ int main(int argc,char** argv)
         Add(C::Room());Add(C::Desk());Add(C::Slider());Add(C::Slider());
         Add(C::Credits(true));Add(C::Credits(false));Add(C::Headphones());
         assert(Part==X::Total);
-        if (argc!=7) return 2;
+        // Без пути к треку доступны постановка, сетки и CSV, без фиктивного звука.
         PosadkaSound::Master Music;
-        std::ifstream Song(argv[6],std::ios::binary);
-        std::vector<uint8_t> Data(Music.Bytes);
-        if (!Song.read(reinterpret_cast<char*>(Data.data()),Music.Bytes) || Song.peek()!=EOF ||
-            !Music.Load(Data.data(),Music.Bytes)) return 3;
+        std::ofstream Sound;
+        if (argc==7)
+        {
+            std::ifstream Song(argv[6],std::ios::binary);
+            std::vector<uint8_t> Data(Music.Bytes);
+            if (!Song.read(reinterpret_cast<char*>(Data.data()),Music.Bytes) || Song.peek()!=EOF ||
+                !Music.Load(Data.data(),Music.Bytes)) return 3;
+            Sound.open(Out/"studio.s16",std::ios::binary);
+            if (!Sound) return 1;
+        }
         const int Frames=StudioReview::Length*120;
-        std::ofstream Sound(Out/"studio.s16",std::ios::binary);
         std::puts("tick,phase,elapsed,cut,friend,heard,left,right,pick,speaker,line");
         auto Previous=X::Phase::Idle;
         std::vector<int16_t> Cue;
@@ -41,21 +46,24 @@ int main(int argc,char** argv)
         for (int I=0;I<Frames;++I)
         {
             const auto& V=N.Studio;
-            if (Previous!=V.Now)
+            if (Sound.is_open() && Previous!=V.Now)
             {
                 Cue=V.Audible() ? X::Foley::Sound(V,&Music):std::vector<int16_t>{};
                 Offset=0;Previous=V.Now;
             }
-            std::fill_n(Silence,800,0);
-            if (Offset<Cue.size()) std::copy_n(Cue.data()+Offset,std::min<size_t>(800,Cue.size()-Offset),Silence);
-            Sound.write(reinterpret_cast<const char*>(Silence),1600);
-            Offset+=800;
+            if (Sound.is_open())
+            {
+                std::fill_n(Silence,800,0);
+                if (Offset<Cue.size()) std::copy_n(Cue.data()+Offset,std::min<size_t>(800,Cue.size()-Offset),Silence);
+                Sound.write(reinterpret_cast<const char*>(Silence),1600);
+                Offset+=800;
+            }
             std::printf("%d,%d,%.5f,%d,%d,%d,%.4f,%.4f,%d,%s,\"%s\"\n",I,int(V.Now),V.T,S::Camera(N).Cut,
                 int(V.Friend),V.Heard,V.Fader(false),V.Fader(true),V.Pick,V.Who(),V.Line());
             StudioReview::Next(N,Plan,I,120);
         }
         assert(N.Studio.Ready() && N.Studio.Pick==Plan && N.Studio.Mixed);
-        return Sound ? 0:1;
+        return argc==6 || Sound ? 0:1;
     }
     const auto N=StudioReview::At(Plan,T);
     Cast Actors(argv[1],argv[2]);
