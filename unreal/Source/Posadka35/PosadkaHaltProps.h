@@ -38,8 +38,16 @@ inline double Touch(const Take& V)
     const auto Tap=[](float T){return PosadkaFace::Beat(T,-.13f,0.f,.036f,.183f);};
     return Tap(float(V.T-1.1))+Tap(float(V.T-1.47));
 }
+// Край касается обивки на первом шорохе. Затем согнутый билет
+// докачивается на складке. Целый корешок движется в той же системе.
+inline constexpr float PaperContact=.30f;
+inline double PaperRock(const Take& V)
+{
+    return V.Now==Phase::After ? 1.-PosadkaFace::Ramp(float(V.T),.218f,.55f):0.;
+}
 inline double Pitch(const Take& V,int I)
 {
+    if (I==Ticket || I==TearOff) return 4.5+1.1*PaperRock(V);
     if (I==Jacket) return Incline(V);
     if (I==Knuckle) return Incline(V)-20.-10.*Touch(V);
     return 0.;
@@ -51,8 +59,10 @@ inline Site Place(const Take& V,int I)
     if (I==Knuckle) return Shoulder(V,34.,-14.,19.);
     if (I==Ticket || I==TearOff)
     {
-        const double K=V.Now==Phase::After ? PosadkaFace::Ramp(float(V.T),.14f,1.37f):1.;
-        return {25.2,39.,61.92+2.3*(1.-K)};
+        const double K=V.Now==Phase::After ? std::clamp((V.T-.16)/(PaperContact-.16),0.,1.):1.;
+        // Высота и наклон соответствуют скату матраса у ног Антона.
+        const double Air=1.-K*K;
+        return {25.2-.63*Air,39.+.45*Air,61.76+2.43*Air+.018*PaperRock(V)};
     }
     return {};
 }
