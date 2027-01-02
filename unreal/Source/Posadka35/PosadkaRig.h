@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
-#include "PosadkaHem.h"
+#include "PosadkaButtons.h"
 
 namespace PosadkaRig
 {
@@ -171,6 +171,25 @@ template<class Write>
 void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
 {
     const PosadkaHem::Lap<Transform,Vec> Hem(S.Rest,Bones);
+    using Fastener=PosadkaHem::Button<Vec>;
+    Fastener Upper,Lower;
+    if (Hem.Tuxedo)
+    {
+        const auto Rest=[&](int I){return S.Rest[I].P;};
+        const auto Surface=[&](int I)
+        {
+            const auto& V=S.Rest[I];
+            Vec At=Bone(Bones,V).Point(V.P);
+            if (Hem.Amount>0.f)
+            {
+                Vec N=V.N,T=V.T;
+                Hem.Apply(V,At,N,T);
+            }
+            return At;
+        };
+        Upper={Fastener::Frame(true,Rest),Fastener::Frame(true,Surface)};
+        Lower={Fastener::Frame(false,Rest),Fastener::Frame(false,Surface)};
+    }
     size_t Next=0;
     for (size_t I=0;I<S.Rest.size();++I)
     {
@@ -186,7 +205,21 @@ void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
         Vec At=M.Point(P);
         Vec Normal=M.Rotate(N).Unit();
         Vec Tangent=M.Rotate(V.T);
-        if (Hem.Amount>0.f && I>=6985 && I<13738) Hem.Apply(V,At,Normal,Tangent);
+        if (Hem.Tuxedo && I>=6985 && I<13738)
+        {
+            // UV splits at the rim live at the end of the jacket.
+            if (I<7130 || I==13712) Lower.Carry(V,At,Normal,Tangent);
+            else if (I<7276 || (I>=13713 && I<=13715)) Upper.Carry(V,At,Normal,Tangent);
+            else
+            {
+                if (Hem.Amount>0.f) Hem.Apply(V,At,Normal,Tangent);
+                if (V.P.Z>.08f && V.P.Y>.91f && V.P.Y<1.16f)
+                {
+                    Upper.Press(V.P,At);
+                    Lower.Press(V.P,At);
+                }
+            }
+        }
         Tangent=(Tangent+Normal*(-Tangent.Dot(Normal))).Unit();
         Emit(I,At.UE(100),Normal.UE(),Tangent.UE());
     }

@@ -19,6 +19,7 @@ struct Lap
 {
     Transform Pelvis{};
     float Amount=0.f;
+    bool Tuxedo=false;
 
     template<class Rest>
     Lap(const Rest& V,const float* Bones)
@@ -28,6 +29,7 @@ struct Lap
         if (!Bones || V.size()!=16782 || V[13362].Joint[0]!=0 ||
             (V[6985].P+Vec{.021625f,-.997375f,-.1645f}).Size2()>1.e-10f ||
             (V[11603].P+Vec{-.15975f,-.895125f,.03525f}).Size2()>1.e-10f) return;
+        Tuxedo=true;
         std::memcpy(Pelvis.M,Bones,sizeof(Pelvis.M));
         const auto Bend=[&](int I)
         {
@@ -73,6 +75,16 @@ struct Lap
             1.07626f+Up*1.32f*Rise*Rise-Tilt*Roll+S*Relief,
             .16104f+Tilt*1.32f*Rise*Rise+Up*Roll+C*Relief});
         At=At*(1.f-W)+Target*W;
+        // Keep the two stitch points on opposite slopes of the curl.
+        // The side panels still ride on the outside of the thighs.
+        if (P.Z>.070f && std::abs(P.X)<.083f)
+        {
+            const float Strip=Amount*Ease(.083f,.031f,std::abs(P.X))*Ease(.07f,.137f,P.Z);
+            const float Lift=.019f*Ease(1.015f,1.095f,P.Y)*Ease(1.15f,1.092f,P.Y)
+                            +.0135f*Ease(1.01f,.899f,P.Y);
+            const float Advance=.03f*Ease(1.053f,.939f,P.Y);
+            At=At+Pelvis.Rotate({0.f,Up*Lift-Tilt*Advance,Tilt*Lift+Up*Advance})*Strip;
+        }
         const auto Frame=[&](Vec Rest,Vec Current)
         {
             const Vec Fold=Pelvis.Rotate({Rest.X,C*Rest.Y+S*Rest.Z,C*Rest.Z-S*Rest.Y});
