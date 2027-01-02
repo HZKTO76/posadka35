@@ -43,6 +43,48 @@ struct Settle
         Layer.EyePitch=-.12f*(1.f-Ease(T,.10f,.33f));
     }
 
+    // The hands and feet already have fixed targets in the cabin. Pivot
+    // the hips over the cushion, loading it before the torso straightens.
+    // The local rig uses metres, +X to the actor's left, +Y up, +Z forward.
+    void Sit(float* B,float T) const
+    {
+        if (T>=.62f) return;
+        const float Turn=1.f-Ease(T,.03f,.57f);
+        const float Set=1.f-Ease(T,0.f,.42f);
+        const float Load=Window(T,.10f,.31f,.33f,.62f);
+        constexpr Vec Root{0,.94f,0};
+        const auto Pelvis=Get(B,0);
+        const auto R=Axes::Read(Pelvis);
+        const float Angle=.17f*Side()*Turn,C=std::cos(Angle),S=std::sin(Angle);
+        const auto Rotate=[&](Vec V){return Vec{C*V.X+S*V.Z,V.Y,C*V.Z-S*V.X};};
+        const Vec Offset{.014f*Side()*Turn,.012f*Set-.006f*Load,.015f*Turn};
+        Axes{Rotate(R.X),Rotate(R.Y),Rotate(R.Z)}.Put(B,0,Root,Pelvis.Point(Root)+Offset);
+        for (int J:{0,1})
+        {
+            const int K=13+J*4;
+            const float X=J ? -.095f:.095f;
+            const Vec Base{X,.94f,0},Knee{X,.5f,0},Ankle{X,.08f,0};
+            const auto Old=Get(B,K),Shin=Get(B,K+1),Foot=Get(B,K+2);
+            // Keep the outer knee close to the cushion edge. The inner
+            // knee needs more room under the lower arc of the wheel.
+            const float Spread=J==int(Path.Passenger) ? .031f:.052f;
+            const auto Pole=Shin.Point(Knee)+Get(B,0).Point(Base)*(-1.f)+Vec{(J ? -Spread:Spread)*Turn,0,0};
+            const auto Toe=Get(B,K+3);
+            PosadkaLeg::Leg(B,J,Foot.Point(Ankle),Axes::Read(Foot),Pole);
+            // Preserve the driving key's toe angle rather than copying
+            // the ankle orientation into the toe.
+            const Vec Tip{X,.035f,.12f};
+            Axes::Read(Toe).Put(B,K+3,Tip,Get(B,K+2).Point(Tip));
+            // Carry over the original leg roll and boot orientation.
+            for (int H:{K,K+1})
+            {
+                const auto M=Get(B,H);
+                const Vec Bind=H==K ? Base:Knee;
+                Axes::Aim(M.Rotate({0,-1,0}),Axes::Read(H==K ? Old:Shin).X).Put(B,H,Bind,M.Point(Bind));
+            }
+        }
+    }
+
     void Apply(const PosadkaGait::Library& Gait,float* B,bool Utug)
     {
         Hold.reset();
@@ -56,7 +98,7 @@ struct Settle
         const float Lean=1.f-Ease(T,.08f,.82f);
         const float Low=1.f-Ease(T,.16f,.70f);
         const float Look=1.f-Ease(T,.12f,.63f);
-        // Keep the pelvis, knees and shoes at the actual driving key.
+        if (Gait.SupportsFootIK()) Sit(B,T);
         // Offset each global joint once, rebuilding its origin from the parent.
         const auto Bend=[&](int I,float Pitch,float Yaw)
         {

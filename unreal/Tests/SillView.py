@@ -3,7 +3,7 @@
 From unreal/ with PYTHONPATH=../tools/unreal:Content/Python:Tests:
 python -B Tests/SillView.py EXE DATA UTUG OUT --panels PATH --actor tsarev --frames 0,1,2
 Use --view high for a second look down between the door and the sill.
-Use --insert for the cut at frame 50 and --lock for a fixed cabin lens.
+Use --insert for the cut at 2.5 seconds and --lock for a fixed cabin lens.
 Each actor uses his own P35H geometry, UVs and textures. No pose is interpolated.
 """
 import argparse
@@ -22,6 +22,7 @@ from preview import point, Reader
 # Blender metres relative to the standing actor. Look from behind the moving
 # edge of the door so that the open leaf does not hide the feet on approach.
 VIEWS = {
+    'knee': ((-.55, 1.53, .76), (.08, -.53, .70), 53.),
     'side': ((-1.58, 2.38, 1.22), (-.04, -.42, .87), 44.),
     'high': ((-.98, 1.77, 3.12), (0., -.46, .65), 42.),
 }
@@ -63,9 +64,9 @@ def render(args):
     args.out.mkdir(exist_ok=True, parents=True)
     cmd = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames]
     if args.before:
-        cmd.extend(['20', 'before'])
+        cmd.extend([str(args.hz), 'before'])
     else:
-        cmd.extend(['20', 'left', '0' if args.old_grip else str(args.steer)])
+        cmd.extend([str(args.hz), 'left', '0' if args.old_grip else str(args.steer)])
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
         for key in args.frames.split(','):
             transform = proc.stdout.read(PANEL.size)
@@ -78,7 +79,7 @@ def render(args):
             door.location = center + point((x, y, 0.))
             door.rotation_euler.z = -math.radians(yaw)
             if args.insert:
-                t = int(key)/20 - inside
+                t = int(key)/args.hz - inside
                 if args.glasses:
                     bpy.data.objects['Glasses'].hide_render = t < 0
                 if t >= 0:
@@ -111,6 +112,7 @@ if __name__ == '__main__':
     cli.add_argument('--before', action='store_true', help='short 15-degree pull, frames 0..8')
     cli.add_argument('--frames', required=True, help='comma-separated frame indices')
     cli.add_argument('--view', choices=VIEWS, default='side')
+    cli.add_argument('--hz', type=int, choices=(20, 30, 60, 120), default=20)
     cli.add_argument('--samples', type=int, default=5)
     cli.add_argument('--glasses', action='store_true', help='show driving glasses from the cabin cut')
     options = cli.parse_args()

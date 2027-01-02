@@ -50,11 +50,13 @@ struct Frame
         const float Back=Ease(T,.09f,.62f),Step=Ease(T,.90f,1.62f),Sink=Ease(T,1.32f,2.27f);
         const float In=Ease(T,1.62f,2.35f);
         const float X=8.f-38.f*Back+27.f*Step+11.f*Ease(T,1.68f,2.10f);
-        const float Y=148.5f+3.f*Back-45.f*Step-33.f*In-8.f*Ease(T,2.32f,2.62f);
-        const float Z=93.f-6.f*Back-10.f*Step-28.f*Sink;
+        // Leave room above the trailing boot and outside the steering rim
+        // until the pelvis has turned past the front edge of the cushion.
+        const float Y=148.5f+3.f*Back-45.f*Step-33.f*In+8.f*Ease(T,1.68f,2.20f)-8.f*Ease(T,2.32f,2.62f);
+        const float Z=93.f-6.f*Back-10.f*Step-28.f*Sink+14.f*Ease(T,1.62f,2.15f);
         Vec Hip=Mix(Start,Mark(X,Y,Z),Take);
         const float Turn=-1.27f*Step+.16f*Ease(T,1.85f,2.28f)+.17f*Ease(T,2.25f,2.60f);
-        const float Duck=.12f+.86f*Ease(T,1.24f,2.05f);
+        const float Duck=.12f+.66f*Ease(T,1.24f,2.05f);
         const float Tuck=Ease(T,2.12f,2.60f);
         const float Fold=Ease(T,.58f,1.01f);
         float Folded[25*12];
@@ -80,6 +82,9 @@ struct Frame
             const auto Lift=Outer ? Ease(T,1.75f,2.14f):Ease(T,.72f,1.31f);
             const auto Up=Plant+Basis.Y*((Outer ? .34f:.36f)*Lift);
             Feet[J]=Mix(Mix(Up,Mark(Outer ? 20:28,Outer ? 70:55,Outer ? 41:43),Shift),Goal(K,Bind),Settle);
+            // Avoid folding the shin against the thigh as the outer ankle
+            // passes directly below the hip. Keep the sole above the sill.
+            if (Outer) Feet[J]=Feet[J]+Basis.Y*(-.035f*Window(T,1.93f,2.17f,2.31f,2.50f));
             const auto PlantAxes=Orient(.05f).BlendFrom(Axes::Read(Shoe),Drop);
             const auto Down=Axes::Read(Get(Seat,K));
             const Axes Rest{Vector(Down.X),Vector(Down.Y),Vector(Down.Z)};
@@ -139,7 +144,10 @@ struct Frame
             const auto Axis=(Feet[J]+Pivot*(-1.f)).Unit();
             const auto Flex=[&](Vec V){return (V+Axis*(-Axis.Dot(V))).Unit();};
             const auto Pole=Vector({.17f*S+.22f*(Passenger ? -1.f:1.f)*Step*(1.f-Ease(T,2.18f,2.47f)),0,1.f});
-            const auto Bend=Mix(Flex(Old.Rotate({0,-1,0})),Pole,Take);
+            // Guide the trailing knee up and out through the short span.
+            // Without this bias it snaps back towards the open door.
+            const float Guide=J==int(Passenger) ? Window(T,1.80f,2.14f,2.34f,2.50f):0.f;
+            const auto Bend=Mix(Flex(Old.Rotate({0,-1,0})),Pole+Vector({.30f*S,.55f,0})*Guide,Take);
             PosadkaLeg::Leg(B,J,Feet[J],Boots[J],Bend);
             for (int H:{K,K+1})
             {
