@@ -146,6 +146,8 @@
 
 [Голоса Царёва, Утюга и команды](Docs/Handoff/VoiceCheck.md) · [На спор с тремя дублями, 484 КБ](Docs/Handoff/VoiceCheck/OnTheBet.mp4) · [Продолжение записи для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
+[От верстака до банка, №52–54](Docs/Handoff/AdvanceTrip.md) · [Залог инструмента, Blender со звуком](Docs/Handoff/AdvanceTrip/pawn.mp4) · [1 047 сверок журнала](Docs/Handoff/AdvanceTrip/advance-trip.csv)
+
 [№51, передача наушников и проверка Win64](Docs/Handoff/StudioHeadphones.md) · [Три секунды в Blender со звуком](Docs/Handoff/StudioHeadphones/handoff.mp4)
 
 [Пробный запуск с №49 и путь до №52](Docs/Handoff/StudioTrip.md) · [Утюг зовёт Царёва, 8 с с озвучкой в Blender](Docs/Handoff/StudioTrip/contract.mp4). Выбор в кафе открывает публичное извинение, а подписи и титры влияют на аванс.
