@@ -283,7 +283,7 @@ static void CheckSill()
 {
     using Action=PosadkaDoorway::Action;
     int Scenarios=0;
-    for (int Hz:{30,60,120}) for (int Case=0;Case<19;++Case)
+    for (int Hz:{30,60,120}) for (int Case=0;Case<24;++Case)
     {
         Pair P(PosadkaLineup::Torp,true);
         auto& Mode=P.Mode;
@@ -306,13 +306,19 @@ static void CheckSill()
         if (Case==10) Mode.World.Probe.ImpactNormal.Z=.80;
         if (Case==11) Mode.World.RightWall=155.;
         const bool Long=Case<2 || Case==7 || Case>=12;
-        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15 || Case==16 || Case==18;
+        // During the turn onto the cushion: reverse, reverse/resume, walk,
+        // lose clearance on the passenger side or lose ground support.
+        const bool TurnAbort=Case>=21;
+        const bool Cancel=Case==7 || Case==12 || Case==13 || Case==15 || Case==16 ||
+            Case==18 || Case==19 || TurnAbort;
         P.PC.Keys=0;
         const float Dt=1.f/Hz;
         const int Full=int(std::lround(Hz*(Action::Reach+Action::Crossing)));
-        const int End=(Case==14 || Case==17) ? Full+2*Hz/5+1:Long ? Full:Hz;
+        const int End=(Case==14 || Case==17 || Case==20) ? Full+2*Hz/5+1:Long ? Full:Hz;
         const int InSeat=Full-Hz/2;
-        for (int I=0;I<=8*Hz;++I)
+        const int Turn=int(std::lround(Hz*(Action::Reach+Action::Interior+.20)));
+        // A late F retraces nearly the whole path. Allow both doors to close.
+        for (int I=0;I<=2*Full+Hz;++I)
         {
             const auto Prev=Mode.Boarding;
             Mode.Boarding={};
@@ -324,16 +330,37 @@ static void CheckSill()
                 if (Case==13) Mode.World.Floor=false;
                 if (Case==15) P.PC.Keys=EKeys::W;
             }
-            if (Case>=16 && I==InSeat)
+            if (Case>=19 && I==Turn)
+            {
+                assert(Prev.Through && Prev.Across()>Action::Interior && Prev.Across()<Action::Interior+.25);
+                if (Case==21) P.PC.Keys=EKeys::W;
+                if (Case==22) Mode.World.RightWall=155.;
+                if (Case==23) Mode.World.Floor=false;
+            }
+            if (TurnAbort && I==Turn+1)
+            {
+                // Clearing the interruption must not restart boarding.
+                P.PC.Keys=0;
+                Mode.World.RightWall=1000.;
+                Mode.World.Floor=true;
+            }
+            if (Case>=16 && Case<=18 && I==InSeat)
             {
                 assert(Prev.Across()>Action::Interior);
                 if (Case==18) Mode.World.LeftWall=100.;
             }
             const bool Reverse=((Case==7 || Case==14) && I==2*Hz) ||
-                ((Case==16 || Case==17) && I==InSeat);
-            const bool Resume=(Case==14 && I==22*Hz/10) || (Case==17 && I==InSeat+Hz/5);
+                ((Case==16 || Case==17) && I==InSeat) || ((Case==19 || Case==20) && I==Turn);
+            const bool Resume=(Case==14 && I==22*Hz/10) || (Case==17 && I==InSeat+Hz/5) ||
+                (Case==20 && I==Turn+Hz/5);
             if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || Reverse || Resume);
+            if (Reverse) assert(Mode.Boarding.Reversing && Mode.Boarding.Across()<Prev.Across());
             if (Resume) assert(Prev.Reversing && Mode.Boarding.Through && !Mode.Boarding.Reversing);
+            if (Case==19 && I==Turn+Hz/2)
+                assert(Mode.Boarding.Reversing && Mode.Boarding.Across()<Action::Interior);
+            if (TurnAbort && I>=Turn)
+                assert(Mode.Boarding.Now==PosadkaDoorway::Phase::Idle && !Mode.Boarding.Through &&
+                    Mode.Walker==&P.First && Mode.Companion==&P.Second && P.PC.Pawn==&P.First);
             if (Case==16 && I==InSeat+Hz)
                 assert(Mode.Boarding.Reversing && Mode.Boarding.Across()<Action::Interior);
             if (((Case==12 || Case==13 || Case==15) && I>=23*Hz/10) || (Case==18 && I>=InSeat))
@@ -353,6 +380,7 @@ static void CheckSill()
             if (!Long) assert(Panels[0].Pose.Turn.Yaw<=15.);
         }
         assert((Mode.Walker!=nullptr)==Cancel);
+        assert(Mode.Boarding.Now==PosadkaDoorway::Phase::Idle && !Mode.Boarding.Reversing);
         if (Long) assert(!Panels[0].Pose.Turn.Yaw && !Panels[1].Pose.Turn.Yaw);
         ++Scenarios;
     }
