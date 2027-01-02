@@ -12,9 +12,13 @@ struct CabinShot
 {
     Vec Eye,Aim; // UE body cm
     float Fov;
-    static CabinShot At(float T)
+    static CabinShot At(float T,double Steer=0.)
     {
         const float A=Ease(T,0.f,1.f);
+        // During a regrip the near hand can travel below the usual frame
+        // in either direction. The parked angle stays fixed until possession,
+        // including while reversing this shot.
+        if (std::abs(Steer)>.03) return {{37.f,17.f,92.f+1.5f*A},{1.f,-42.f,97.f},82.f};
         // Keep the passenger's near sleeve outside the frame, including
         // when Tsarev takes the right seat in the padded jacket.
         return {{24.f,20.f-A,110.f+1.5f*A},{-14.f,-42.f,101.f+.6f*A},78.f-.5f*A};
@@ -27,6 +31,7 @@ struct Settle
     std::optional<PosadkaTransfer::Pose> Hold;
     explicit Settle(const Frame& In):Path(In) {}
     float Clock() const {return Path.Time-float(PosadkaDoorway::Action::Interior);}
+    float Key() const {return Path.Passenger ? 0.f:std::clamp(float(Path.Steer/.62),-1.f,1.f);}
     bool Inside() const {return Clock()>=0.f;}
     float Side() const {return Path.Passenger ? -1.f:1.f;}
 
@@ -47,7 +52,7 @@ struct Settle
             return;
         }
         const float T=Clock();
-        Gait.Sample(0,0,0,0,0,0,0,B);
+        Gait.Sample(0,0,0,0,0,0,Key(),B);
         const float Lean=1.f-Ease(T,.08f,.82f);
         const float Low=1.f-Ease(T,.16f,.70f);
         const float Look=1.f-Ease(T,.12f,.63f);
@@ -71,14 +76,19 @@ struct Settle
             // MoveArm uses the two shoulder origins and the unmodified
             // hand references to solve both elbows around a stationary rim.
             for (int I:{5,9}) Bend(I,0,0);
-            PosadkaTransfer::Frame Hands(0.f,Utug);
+            PosadkaTransfer::Feed Wheel;
+            Wheel.TakeWheel(Path.Steer,Utug);
+            auto& Hands=Wheel.Current;
             for (int I:{0,1})
             {
                 const float Slide=I ? Ease(T,.04f,.52f):Ease(T,.19f,.86f);
-                Hands.Hands[I].Arc+=(I ? .24f:.53f)*(1.f-Slide);
+                // Start high on the rim regardless of lock. The target includes
+                // the hand-over-hand regrip already used on the road.
+                const float Start=PosadkaTransfer::Shift{}.Arc+(I ? .24f:.53f);
+                Hands.Hands[I].Arc+=(Start-Hands.Hands[I].Arc)*(1.f-Slide);
                 Hands.Hands[I].Slide=4.f*Slide*(1.f-Slide);
             }
-            Hold.emplace(B,Utug,0.f,0.f,0.f,Hands);
+            Hold.emplace(B,Utug,3.2f*.62f*float(Path.Steer/.62),0.f,0.f,Hands);
         }
         Bend(3,.23f*Low,.25f*Side()*Look);
         Bend(4,.36f*Low,.53f*Side()*Look);

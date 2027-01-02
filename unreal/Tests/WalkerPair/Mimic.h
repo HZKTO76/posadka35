@@ -250,7 +250,7 @@ public:
     FTransform GetComponentTransform() const {return GetActorTransform();}
     int Model=PosadkaLineup::Torp;
     bool IsParked() const {return Parked;}
-    void SetParked(bool value){Parked=value;}
+    void SetParked(bool value,bool=false){Parked=value;}
     int VersionIndex() const {return Model;}
     FTransform GetActorTransform() const {return {Position};}
 };

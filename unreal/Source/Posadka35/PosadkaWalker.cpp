@@ -256,13 +256,13 @@ APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, A
 
     const FRotator OldView=PC->GetControlRotation();
     AActor* const OldTarget=PC->GetViewTarget();
-    Car->SetParked(true);
+    Car->SetParked(true,true);
     PC->Possess(Walker);
     if (PC->GetPawn() != Walker)
     {
         if (Other) Other->Destroy();
         Walker->Destroy();
-        Car->SetParked(false);
+        Car->SetParked(false,true);
         if (PC->GetPawn() != Car) PC->Possess(Car);
         PC->SetControlRotation(OldView);
         if (IsValid(OldTarget)) PC->SetViewTarget(OldTarget);
@@ -378,7 +378,7 @@ bool APosadkaWalker::Return(APosadkaCar* Car, APlayerController* PC, bool bForce
         return false;
     }
     if (bThirdPerson) ToggleView();
-    Car->SetParked(false);
+    Car->SetParked(false,!bForce);
     PC->SetControlRotation(FRotator(0,Car->GetActorRotation().Yaw,0));
     PC->SetViewTarget(Car);
     Destroy();
@@ -428,13 +428,13 @@ void APosadkaWalker::Tick(float DeltaSeconds)
             const auto P=Root.InverseTransformPosition(Frame.GetLocation());
             Crossing={float(LiveMode->Boarding.Across()),this==LiveMode->Companion,
                 {-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},
-                {Vector(FVector(0,-1,0)),Vector(FVector(0,0,1)),Vector(FVector(1,0,0))}};
+                {Vector(FVector(0,-1,0)),Vector(FVector(0,0,1)),Vector(FVector(1,0,0))},Vehicle->ParkedSteer()};
             // Latch the camera with the pose sampled by this walker. Mode
             // can tick on the other side of the cut before CalcCamera.
             const float T=Crossing.Time-float(PosadkaDoorway::Action::Interior);
             if (T>=0.f && !Crossing.Passenger && bThirdPerson)
             {
-                const auto Shot=PosadkaSill::CabinShot::At(T);
+                const auto Shot=PosadkaSill::CabinShot::At(T,Crossing.Steer);
                 CabinEye=Frame.TransformPosition(FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z));
                 const auto Target=Frame.TransformPosition(FVector(Shot.Aim.X,Shot.Aim.Y,Shot.Aim.Z));
                 CabinAngle=(Target-CabinEye).Rotation();

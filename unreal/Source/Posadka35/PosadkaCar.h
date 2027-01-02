@@ -47,7 +47,8 @@ public:
     virtual FVector GetVelocity() const override;
 
     // Обе смены режима сбрасывают накопленную скорость, включая возврат после телепорта.
-    void SetParked(bool bNewParked);
+    void SetParked(bool bNewParked,bool bOnFoot=false);
+    double ParkedSteer() const { return bParked ? Drive.Steer:0.; }
     bool SetModel(int32 Index,int32 Version=-1,bool bLocalWheels=false);
     int32 VersionIndex() const { return Variant; }
     int32 ModelIndex() const { return VehicleIndex; }
