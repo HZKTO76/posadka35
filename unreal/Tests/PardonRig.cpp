@@ -46,16 +46,30 @@ int main(int argc,char** argv)
     Span Sole,Touch,Back,Thumb,Over,Table,Height,Radius;
     int Poses=0;
     using namespace PosadkaReunion::Gesture;
-    for (int Pick:{1,2})
+    using Phase=X::Phase;
+    for (int Hz:{30,60,120}) for (int Pick:{1,2})
     {
-        X::Take V{};
-        V.Now=X::Phase::Call;V.Rescue=4;V.Roma=true;
-        for (int I=0;I<75*60;++I)
+        X::Take V{},Prior{};
+        V.Now=Phase::Call;V.Rescue=Pick==1 ? 4:1;V.Roma=true;
+        Span PhoneCut,ArmStep,Release,Raise,Camera;
+        std::vector<Point> Last;
+        for (int I=0;I<75*Hz;++I)
         {
             const int End=I+1;
             const bool Friend=V.WantsFriend();
             assert(X::ActorVisible(V,Friend) && !X::ActorVisible(V,!Friend));
             const auto M=X::Where(V,Friend);
+            // Монтаж на другое место и на второго героя не сравниваем.
+            const bool Continuous=I && Friend==Prior.WantsFriend() && X::AtWindow(V)==X::AtWindow(Prior);
+            const bool Read=V.Now==Phase::Scan || (Prior.Now==Phase::Scan && V.Now==Phase::Clue)
+                || (Prior.Now==Phase::Choice && V.Now==Phase::Message && Pick==2);
+            if (Continuous && ((Read && Prior.Now!=Phase::Call) || (Prior.Now==Phase::Pass && V.Now==Phase::Trap)))
+            {
+                const auto A=X::Camera(Prior).Eye,D=X::Camera(V).Eye;
+                Camera.Add(std::hypot(A.X-D.X,A.Y-D.Y,A.Z-D.Z));
+            }
+            if (!Continuous) Last.clear();
+            size_t Index=0;
             float B[27*12]{};
             const auto Closed=X::Pose(V,Friend,Gait,Rig[Friend],B);
             ++Poses;
@@ -82,9 +96,25 @@ int main(int argc,char** argv)
                 if (!(Right || Left) && U.P.Y>.125f) continue;
                 const auto P=World(M,PosadkaRig::Bone(B,U).Point(U.P));
                 Floor.Add(P.Z);
-                if (Right || Left) Up[Right].Add(P.Z);
+                if (Right || Left)
+                {
+                    Up[Right].Add(P.Z);
+                    if (Continuous)
+                    {
+                        assert(Index<Last.size());
+                        auto& Q=Last[Index];
+                        const double Step=std::hypot(P.X-Q.X,P.Y-Q.Y,P.Z-Q.Z);
+                        ArmStep.Add(Step);
+                        if (X::Visible(V,X::Phone) && Prior.Now!=V.Now) PhoneCut.Add(Step);
+                        if (Right && V.Now==Phase::Trap && V.T<3.) Release.Add(Step);
+                        if (X::GiveUp(V)>0. && X::GiveUp(Prior)<1.) Raise.Add(Step);
+                        Q=P;
+                    }
+                    else Last.push_back(P);
+                    ++Index;
+                }
                 if ((Right || Left) && X::AtWindow(V) && P.X>25. && P.X<73. &&
-                    std::abs(P.Y)<79. && P.Z>99.) Table.Add(P.Z-X::Level);
+                    std::abs(P.Y)<79. && P.Z>75.) Table.Add(P.Z-X::Level);
                 if (Right && V.Now==X::Phase::Pass)
                 {
                     const double W=std::max(0.,std::abs(P.Y-D.Y)-3.49);
@@ -108,14 +138,21 @@ int main(int argc,char** argv)
                 if (MinX.Lo<1.e4) Over.Add(MinX.Lo);
             }
             if (X::GiveUp(V)>=1.) for (const auto& Hand:Up) Height.Add(Hand.Hi);
-            const int Digit=End==21*60 ? 2:End==33*60 ? Pick:0;
-            const bool E=End==24*60 || (I>=44*60 && I<45*60);
-            V.Advance(1./60.,Digit,E,End==60*60);
+            assert(Index==Last.size());
+            const int Digit=End==21*Hz ? 2:End==33*Hz ? Pick:0;
+            const bool E=End==24*Hz || (I>=44*Hz && I<45*Hz);
+            Prior=V;
+            V.Advance(1./Hz,Digit,E,End==60*Hz);
         }
-        assert(V.Ready() && V.Pick==Pick);
+        assert(V.Ready() && V.Pick==Pick && V.Heard);
+        std::printf("%d Hz pick %d max cm/frame  phone %.4f release %.4f raise %.4f camera %.4f all %.4f\n",
+            Hz,Pick,PhoneCut.Hi,Release.Hi,Raise.Hi,Camera.Hi,ArmStep.Hi);
+        // Допуски в см/с, измерение по вершинам обеих кистей.
+        assert(PhoneCut.Within(0.,10./Hz) && Camera.Within(0.,2./Hz));
+        assert(Release.Within(0.,125./Hz) && Raise.Within(0.,160./Hz) && ArmStep.Within(0.,255./Hz));
     }
     // Мировые расстояния в см, погрешность длины костей в метрах.
-    assert(Poses==9000 && Sole.Within(-.01,.01) && Radius.Within(-1.e-5,1.e-5));
+    assert(Poses==75*2*(30+60+120) && Sole.Within(-.01,.01) && Radius.Within(-1.e-5,1.e-5));
     assert(Back.Within(.4,.56) && Thumb.Within(-.54,-.41));
     assert(Touch.Within(0.,.04) && Over.Within(-.01,.04));
     assert(Table.Within(0.,105.) && Height.Within(174.,193.));

@@ -24,11 +24,16 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     const float Startled=float(Beat(Arrest(V),5.98,6.22,6.66,7.57));
     const float Alarm=float(Attention(V));
     const float LookDown=AtWindow(V) ? float(1.-Blend(Arrest(V),.6,1.48)):Friend ? 1.f-Alarm:
-        V.Now==Phase::Call ? .88f-.76f*PosadkaFace::Beat(T,.61f,1.42f,1.93f,2.74f):
+        V.Now==Phase::Call ? .88f-.76f*PosadkaFace::Beat(T,.61f,1.42f,1.93f,2.74f)+.12f*float(Blend(V.T,17.74,18.)):
         V.Now==Phase::Message ? 1.f-.83f*float(HidePhone(V)):1.f;
-    const float Confess=V.Now==Phase::Choice || V.Now==Phase::Clue ? .79f:
-        V.Now==Phase::Message && V.Pick==2 ? .97f:.23f;
-    const float Grief=V.Now==Phase::Call && V.Part()==0 && V.Rescue<3 ? 1.f:0.f;
+    // Реакция на запись переживает смену плана. Речь остаётся на часах реплики.
+    const float Recognised=V.Heard ? .79f:.23f;
+    float Confess=.23f;
+    if (V.Now==Phase::Clue) Confess+=.56f*float(Blend(V.T,0.,.46));
+    if (V.Now==Phase::Choice) Confess=Recognised;
+    if (V.Now==Phase::Message)
+        Confess=Recognised+((V.Pick==2 ? .97f:.23f)-Recognised)*float(Blend(V.T,0.,.6));
+    const float Grief=V.Now==Phase::Call && V.Rescue<3 ? float(1.-Blend(V.T,2.21,2.97)):0.f;
     PosadkaFace::Cue F;
     F.Glance=.085f-.23f*LookDown+.58f*Alarm+.044f*std::sin(float(2.4*V.Clock));
     F.Pitch=-.028f-.36f*LookDown+.16f*Startled-.046f*Phrase;
@@ -49,8 +54,13 @@ inline void PhoneGrip(const Take& V,float* B)
     PosadkaPassenger::Mount Grip({0,0,0,float(H.Pitch),0,0,0,0});
     Grip.Centre={float(M.Y-H.P.Y)*.01f,float(H.P.Z)*.01f,float(H.P.X-M.X)*.01f};
     PosadkaPassenger::Grip(Grip,B,1.f);
-    const float F=Speaking(V,false) ? PosadkaFace::Beat(Slot(V),.18f,.75f,1.92f,2.77f):0.f;
-    const float Check=V.Now==Phase::Scan || V.Now==Phase::Choice ? 1.f:0.f;
+    // Подводим свободную руку к экрану ещё на предыдущей фразе.
+    // Повтор записи обнуляет T, но не хват. При быстром выборе не
+    // складываем жест говорящего с предельным выносом кисти вперёд.
+    const float Check=V.Now==Phase::Call ? float(Blend(V.T,17.05,17.96)):
+        V.Now==Phase::Clue ? float(1.-Beat(V.T,.04,.93,5.03,5.97)):
+        V.Now==Phase::Message ? float(1.-Blend(V.T,.04,.93)):1.f;
+    const float F=Speaking(V,false) ? (1.f-Check)*PosadkaFace::Beat(Slot(V),.18f,.75f,1.92f,2.77f):0.f;
     PosadkaReunion::Gesture::Reach(B,-1.f,{-.24f+.075f*Check,1.01f+.154f*F+.22f*Check,.18f+.143f*F+.12f*Check},
         {.12f+.63f*Check,-.64f+.71f*F+.91f*Check,.73f},{1.f,-.14f,.23f},1.f,-.38f);
 }
@@ -65,25 +75,31 @@ inline void Hands(const Take& V,bool Friend,float* B)
     for (float Side:{1.f,-1.f})
     {
         const float S=Side*.21f;
-        const float Raise=PosadkaFace::Ramp(Up,Side<0 ? .06f:0.f,Side<0 ? 1.f:.87f);
-        const float Tremor=.0038f*std::sin(float(9.73*V.Clock)+Side);
-        const float W=1.f-Raise;
-        // Интерполируем цель запястья перед решением углов локтя.
-        // При подъёме кисть проходит перед торцом столешницы.
-        Reach(B,Side,{W*S*(1.f+.45f*Plea)+Raise*Side*(.317f+Tremor),
-              W*(.96f+.27f*Plea)+Raise*(1.632f+Side*.022f+Tremor),
-              W*(.046f-.024f*Plea)+Raise*(.13f+.021f*Side)-.68f*Raise*W},
-              {S*W+Raise*Side*.12f,W*(-.92f+.87f*Plea)+Raise,W*(.34f+.55f*Plea)+.063f*Raise},
-              {1.f,W*S-.1f*Raise,.12f*W+Raise*Side*.084f},.97f+.03f*Raise,-.39f-.54f*Raise);
-        if (Cover && Side<0.f)
-            Reach(B,Side,{-.146f,1.508f,.102f},{.13f,.97f,-.31f},{.21f,-.1f,.8f},Cover,-.24f);
-        if (Touch && Side<0.f)
+        // После отпускания диска исходная поза BenchHand всё ещё над
+        // подоконником. Уводим локоть и опускаем ладонь с этой опоры.
+        const float Settle=Friend || Side>0.f ? 1.f:float(Blend(T,1.66,2.68));
+        if (Settle<1.f)
         {
             const auto P=Finger(V);
             const auto Q=PosadkaFirst::Local(Where(V,false),{float(P.X),float(P.Y),float(P.Z)});
-            PosadkaBenchHand::Hand(false,B,Touch,Q,T,0.f,0.f);
+            PosadkaBenchHand::Hand(false,B,Touch,Q,T,0.f,1.65f*float(Blend(T,.91,1.68)));
+            if (Settle==0.f) continue;
         }
-
+        // Подъём с небольшим опережением левой руки. По короткой дуге
+        // переводим ладонь из опущенной в раскрытую, не проходя через
+        // нулевое направление пальцев при развороте.
+        const float Raise=Up+.2f*Side*Up*(1.f-Up);
+        const float Tremor=.0038f*std::sin(float(9.73*V.Clock)+Side);
+        const float W=1.f-Raise;
+        const auto Rest=Axes::Aim({S,-.92f+.87f*Plea,.34f+.55f*Plea},{1.f,S,.12f});
+        const auto Open=Axes::Aim({Side*.12f,1.f,.063f},{1.f,-.1f,Side*.084f});
+        const auto Palm=Open.BlendFrom(Rest,Raise);
+        Reach(B,Side,{W*S*(1.f+.45f*Plea)+Raise*Side*(.317f+Tremor)+Side*.31f*Raise*W,
+              W*(.96f+.27f*Plea)+Raise*(1.632f+Side*.022f+Tremor),
+              W*(.046f-.024f*Plea)+Raise*(.13f+.021f*Side)-.51f*Raise*W},
+              Palm.Y*(-1.f),Palm.X,Settle,-.39f-.54f*Raise);
+        if (Cover && Side<0.f)
+            Reach(B,Side,{-.146f,1.508f,.102f},{.13f,.97f,-.31f},{.21f,-.1f,.8f},Cover,-.24f);
     }
 }
 }
