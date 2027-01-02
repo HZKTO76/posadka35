@@ -115,7 +115,7 @@ struct Take : Order
     }
     Word Say() const {return Say(Audible() ? Part():-1);}
     // The file and its 2.4 s slot start at zero. Only the spoken caption
-    // and articulation wait for both knocks on the headboard.
+    // and articulation wait for both knocks on the table.
     double SpeechLead() const
     {
         return Now==Phase::Support && Helped && Pick==1 && !Part() ? .9:0.;

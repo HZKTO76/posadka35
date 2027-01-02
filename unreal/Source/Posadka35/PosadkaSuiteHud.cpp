@@ -54,7 +54,7 @@ void APosadkaHud::SuiteDirection(const APosadkaMode& Mode,float Top,float W,floa
                 Label(V.Helped ? TEXT("Утром друзья запишут вступление для трека."):
                     TEXT("Утром друзья проверят дату на афише."),Left+20,Y+22,19,Paper,785);
             else if (V.Knocking())
-                Label(TEXT("[Два стука по изголовью]"),Left+20,Y+22,19,Dim,785);
+                Label(TEXT("[Два стука по столу]"),Left+20,Y+22,19,Dim,785);
             else
             {
                 Label(Cue.Actor==X::Voice::Utug ? TEXT("УТЮГ"):Cue.Actor==X::Voice::Vika ?

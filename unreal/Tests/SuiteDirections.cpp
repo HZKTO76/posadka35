@@ -70,7 +70,7 @@ int main()
                 Draw(Lead ? "Два стука":V.Audible() ? V.Say().Text:V.Ready() ? "К машине":V.Now==P::Desk ?
                     (V.Utug ? "Как Вика":"фамилию"):V.Now==P::Choose ? "Где ночуем":
                     V.Tapping ? "зелёной зоне":"Первый удар");
-                assert(Canvas.Has("Два стука")==Lead);
+                assert(Canvas.Has("Два стука по столу")==Lead);
                 if (Lead) assert(!Canvas.Has("Слышишь?") && !Canvas.Has("УТЮГ"));
                 assert(Canvas.Has("Сменить номер")==(V.Now==P::Review));
                 if (V.Now==P::Signal)
