@@ -405,11 +405,14 @@ PosadkaLocomotion::Floor UPosadkaHero::GroundAt(float ForwardCm,float RightCm) c
     return {float(Hit.ImpactPoint.Z-P.Z+Pose->FloorGapCm)*.01f,{-float(N.Y),float(N.Z),float(N.X)}};
 }
 
-float UPosadkaHero::DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds)
+float UPosadkaHero::DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward)
 {
     if (!Ready() || Pose->bSeated) return 0.f;
     const auto P=GetComponentTransform().InverseTransformPosition(WorldMark);
-    Pose->AtDoor.Track(Progress,{-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},bAtPanel,DeltaSeconds);
+    const auto N=GetComponentTransform().InverseTransformVectorNoScale(Inward);
+    PosadkaRig::Vec Normal{-float(N.Y),0,float(N.X)};
+    if (Normal.Size2()>.25f) Normal=Normal.Unit(); else Normal={};
+    Pose->AtDoor.Track(Progress,{-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},bAtPanel,DeltaSeconds,Normal);
     return Pose->AtDoor.Bend();
 }
 

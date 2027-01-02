@@ -33,26 +33,54 @@ inline Mark Locate(int Model,double X,double Y)
     // the same local X. Keep clear of the outer lip when reaching down.
     const double Pull=X< -43.25 ? -86.2 : -.3;
     const double At=Torp ? Pull:std::clamp(X+10.,Shape.Driver.X-36.,Shape.Driver.X+57.);
-    return {At,Side*(Torp ? 82.16:Shape.Parked.Y),Torp ? 79.5:1.5*Shape.Parked.Z,
+    return {At,Side*(Torp ? (X< -43.25 ? 82.41:82.16):Shape.Parked.Y),Torp ? 79.5:1.5*Shape.Parked.Z,
             std::abs(Y)>Shape.Parked.Y && std::abs(X-At)<35.,Torp && X< -43.25};
 }
 
-enum class Phase { Idle, Braking, Approach, Outside };
+enum class Phase { Idle, Braking, Approach, Outside, Unlatch };
 struct Action
 {
     Phase Now=Phase::Idle;
     double Time=0.;
-    static constexpr double Patience=.65, Reach=.60, Release=.50;
+    // Bits 0..3 correspond to Rack doors 8..11. Other cars and forced
+    // transfers keep their previous timings and do not rotate any panels.
+    unsigned Doors=0;
+    static constexpr double Patience=.65, Reach=.60, Release=.50, Swing=.40;
+    double Extra() const {return Doors ? Swing:0.;}
+    double Stroke() const
+    {
+        if (!Doors) return 0.;
+        const double T=Now==Phase::Approach ? Time-Reach :
+                       Now==Phase::Outside ? Swing-Time :
+                       Now==Phase::Unlatch ? Time:0.;
+        return T<1.e-7 ? 0. : T+1.e-7>=Swing ? 1. : T/Swing;
+    }
+    static double Ease(double T) {return T*T*(3.-2.*T);}
+    bool StartExit(double Dt,bool Press,unsigned Mask)
+    {
+        if (Now==Phase::Unlatch)
+        {
+            if (Press || !(Dt>=0. && Dt<=.25)) {*this={};return false;}
+            Time+=Dt;
+            return Time+1.e-7>=Swing;
+        }
+        if (!Press) return false;
+        *this={};
+        if (!Mask) return true;
+        Now=Phase::Unlatch;
+        Doors=Mask;
+        return false;
+    }
     bool Waiting() const {return Now==Phase::Braking || Now==Phase::Approach;}
     bool Acting() const {return Now==Phase::Approach || Now==Phase::Outside;}
     float Progress() const
     {
-        if (Now==Phase::Outside) return float(1.-Time/Release);
-        return Now==Phase::Approach ? float(Time/Reach):0.f;
+        if (Now==Phase::Outside) return float(std::clamp(1.-(Time-Extra())/Release,0.,1.));
+        return Now==Phase::Approach ? float(std::min(1.,Time/Reach)):0.f;
     }
-    void Leave() {Now=Phase::Outside; Time=0.;}
+    void Leave(unsigned Mask=0) {Now=Phase::Outside; Time=0.; Doors=Mask;}
 
-    bool Step(double Dt,bool Press,bool Interrupted,bool Clear,bool Stopped)
+    bool Step(double Dt,bool Press,bool Interrupted,bool Clear,bool Stopped,unsigned Mask=0)
     {
         if (!std::isfinite(Dt) || Dt<0 || Dt>.25 || Interrupted || (Press && Waiting()))
         {
@@ -62,7 +90,7 @@ struct Action
         if (Now==Phase::Outside && !Press)
         {
             Time+=Dt;
-            if (Time+1.e-7>=Release) *this={};
+            if (Time+1.e-7>=Release+Extra()) *this={};
             return false;
         }
         if (!Clear || (Now==Phase::Approach && !Stopped))
@@ -74,7 +102,8 @@ struct Action
         {
             // A quick return during the exit animation reverses the existing
             // reach instead of dropping the arm to the idle pose in one frame.
-            Time=(Stopped && Now==Phase::Outside) ? Reach*Progress():0.;
+            Time=(Stopped && Now==Phase::Outside) ? Reach*Progress()+Swing*Stroke():0.;
+            Doors=Stopped ? Mask:0;
             Now=Stopped ? Phase::Approach:Phase::Braking;
             return false;
         }
@@ -82,12 +111,12 @@ struct Action
         {
             Time+=Dt;
             if (Time>Patience+1.e-7) *this={};
-            else if (Stopped) {Time=0.; Now=Phase::Approach;}
+            else if (Stopped) {Time=0.; Now=Phase::Approach; Doors=Mask;}
         }
         else if (Now==Phase::Approach)
         {
             Time+=Dt;
-            if (Time+1.e-7>=Reach) {*this={}; return true;}
+            if (Time+1.e-7>=Reach+Extra()) {*this={}; return true;}
         }
         return false;
     }

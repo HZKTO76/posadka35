@@ -3,6 +3,7 @@
 // Методы Mode и CivilCar извлечены из исходников игры.
 #include "PosadkaDitch.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaShotRelease.h"
 #include "PosadkaLineup.h"
 #include "PosadkaTraffic.h"
 #include "PosadkaCivilSuspension.h"
@@ -181,6 +182,7 @@ struct APosadkaCivilCar
     UStaticMesh Shell,Dense,Panels[14],*DriveMesh=&Dense,*TrafficMesh=&Shell;
     TArray<UMaterialInterface*> TrafficPaint;
     Component Driver,Lamps[2],Objects[5],Base,Parts[14],Discs[4];
+    Component *BrakeLever=nullptr;
     Component *Motorist=&Driver,*Beams[2]{Lamps,Lamps+1},*Body=&Base,*Pieces[14]{};
     Component *Wheels[4]{Objects,Objects+1,Objects+2,Objects+3},*Brakes[4]{},*Steering=Objects+4;
     FVector Rest[4]{{127,-69,28},{127,69,28},{-115,-69,28},{-115,69,28}};
@@ -415,8 +417,42 @@ void Run(int Hz)
     assert(!Mode.LostCar && !Lost->Collision && Lost->Hidden && !Lost->Alive);
     std::printf("%d,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%d\n",Hz,8*Hz,Lit,Edges,W.Spawns,W.Builds,W.Rays,Player.Vx,Angle,PeakY,Moves);
 }
+static void CancelPull(int Hz,double T)
+{
+    APosadkaMode Mode;
+    Mode.Chapters.Book.Page=5;
+    auto& D=Mode.Ditch;
+    D.Pull=D.Hit=true;
+    D.T=T;
+    const float Dt=1.f/Hz;
+    const auto Yaw=[&]()
+    {
+        assert(Mode.PlaceLostCar(41.,-691.,-1.87,Dt));
+        const auto* Door=Mode.LostCar->Pieces[10];
+        const FVector Pivot(85,80,0);
+        assert(FVector::Dist(Pivot,Door->Offset+Door->Turn.RotateVector(Pivot))<1.e-5);
+        return 2.*std::asin(Door->Turn.V.Z);
+    };
+    const double At=Yaw();
+    assert(At<0.);
+    double Last=At;
+    for (int Frame=1;Frame<=Hz/2;++Frame)
+    {
+        D.Cancel();
+        const double Y=Yaw();
+        // Same 390 ms blend as PosadkaActing::Release::Arms.
+        const double Age=std::min(1.,Frame/(Hz*.39));
+        const double Expected=At*(1.-Age*Age*(3.-2.*Age));
+        assert(Y>=Last && std::abs(Expected-Y)<1.e-6);
+        Last=Y;
+    }
+    assert(Last==0.);
+    Mode.ClearLostCar();
+}
+
 int main()
 {
+    for (int Hz:{30,60,120}) for (double T:{2.6,2.85,3.2,3.95}) CancelPull(Hz,T);
     Failure();
     std::puts("hz,frames,lit,edges,spawns,builds,traces,rebound_mps,opening_deg,handle_y_cm,door_updates");
     for (int Hz:{30,60,120}) Run(Hz);

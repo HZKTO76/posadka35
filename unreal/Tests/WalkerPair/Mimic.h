@@ -7,6 +7,9 @@
 #include <string>
 #include "PosadkaProof.h"
 #include "PosadkaDoorway.h"
+#include "PosadkaDoorSwing.h"
+#include "PosadkaDitch.h"
+#include "PosadkaPanels.h"
 #include "PosadkaFollow.h"
 #include "PosadkaHaltRun.h"
 #include "PosadkaRoofRun.h"
@@ -35,9 +38,10 @@ namespace FMath
 }
 
 struct FVector;
-struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; FVector RotateVector(FVector v) const; };
+struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; FVector RotateVector(FVector v) const; FRotator Quaternion() const {return *this;} };
 struct FVector
 {
+    static const FVector UpVector;
     double X=0,Y=0,Z=0;
     FVector operator-(FVector v) const {return {X-v.X,Y-v.Y,Z-v.Z};}
     FVector operator+(FVector v) const {return {X+v.X,Y+v.Y,Z+v.Z};}
@@ -52,10 +56,12 @@ struct FVector
     }
     static double DistSquared(FVector a,FVector b){return (a-b).SizeSquared();}
 };
+inline const FVector FVector::UpVector={0,0,1};
 inline FVector FRotator::RotateVector(FVector v) const
 {
-    assert(Pitch==0 && Yaw==0 && Roll==0);
-    return v;
+    assert(Pitch==0 && Roll==0);
+    const auto U=Vector();
+    return {v.X*U.X-v.Y*U.Y,v.X*U.Y+v.Y*U.X,v.Z};
 }
 struct FMinimalViewInfo {FVector Location; FRotator Rotation; float FOV=0;};
 inline FVector FRotator::Vector() const
@@ -66,13 +72,23 @@ inline FVector FRotator::Vector() const
 struct FTransform
 {
     FVector Origin;
-    FVector TransformPosition(FVector v) const {return Origin+v;}
+    FRotator Turn{};
+    FVector TransformVectorNoScale(FVector P) const {return Turn.RotateVector(P);}
+    FVector InverseTransformVectorNoScale(FVector P) const {return P;}
+    FRotator GetRotation() const {return Turn;}
+    FVector TransformPosition(FVector v) const {return Origin+Turn.RotateVector(v);}
     FVector InverseTransformPosition(FVector v) const {return v-Origin;} // cars at yaw zero
 };
-struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{}; float Time=1.f;};
+struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{}; float Time=1.f; FVector Location{};};
 struct FQuat {static constexpr int Identity=0;};
 enum ECollisionChannel {ECC_Pawn,ECC_Visibility,ECC_Camera};
-struct FCollisionShape {static float MakeSphere(float radius){return radius;}};
+struct FCollisionShape
+{
+    float Radius,Height;
+    static FCollisionShape MakeCapsule(float R,float H){return {R,H};}
+    static FVector MakeBox(FVector V){return V;}
+    static float MakeSphere(float radius){return radius;}
+};
 struct Object {bool Alive=true;};
 bool IsValid(const Object* o){return o && o->Alive;}
 struct FCollisionQueryParams
@@ -85,7 +101,30 @@ struct FCollisionQueryParams
 
 struct UWorld
 {
-    bool Floor=true,Wall=false;
+    bool Floor=true,Wall=false,ExitSearch=false;
+    double LeftWall=1000.,RightWall=1000.;
+    int Volumes=0;
+    bool SweepSingleByChannel(FHitResult& Hit,FVector From,FVector To,int,ECollisionChannel C,
+                              FCollisionShape Shape,const FCollisionQueryParams& Params) const
+    {
+        assert(C==ECC_Pawn && Shape.Radius==33.f && Shape.Height==89.f && Params.Self && !Params.Ignore);
+        Hit.Location={From.X,From.Y,Shape.Height};
+        return Floor && From.Z>=Shape.Height && To.Z<=Shape.Height;
+    }
+    bool OverlapBlockingTestByChannel(FVector P,int,ECollisionChannel C,FCollisionShape Shape,
+                                      const FCollisionQueryParams& Params) const
+    {
+        assert(C==ECC_Pawn && Params.Self && !Params.Ignore);
+        return P.Y-Shape.Radius<=-LeftWall || P.Y+Shape.Radius>=RightWall;
+    }
+    bool OverlapBlockingTestByChannel(FVector P,FRotator R,ECollisionChannel C,FVector H,
+                                      const FCollisionQueryParams& Params)
+    {
+        ++Volumes;
+        assert(C==ECC_Pawn && Params.Self && !Params.Ignore && R.Yaw==0.);
+        assert(H.X>0. && H.Y>0. && H.Z>0.);
+        return P.Y-H.Y<=-LeftWall || P.Y+H.Y>=RightWall;
+    }
     FHitResult Probe;
     int Photos=0,BlockPhoto=-1;
     FVector Eye{},Plate{};
@@ -112,10 +151,10 @@ struct UWorld
         Hit.Time=CameraLimit;
         return CameraLimit<1.f;
     }
-    bool SweepTestByChannel(FVector,FVector,int,ECollisionChannel,float radius,
+    bool SweepTestByChannel(FVector,FVector,int,ECollisionChannel channel,float radius,
                             const FCollisionQueryParams& query) const
     {
-        assert(query.Self && query.Ignore && radius==33.f);
+        assert(channel==ECC_Pawn && query.Self && (ExitSearch ? !query.Ignore : bool(query.Ignore)) && radius==33.f);
         return Wall;
     }
 };
@@ -159,14 +198,45 @@ public:
     }
 };
 class UPosadkaHero;
+struct PanelComponent : Object
+{
+    FTransform Pose{};
+    int Changes=0;
+    void SetRelativeLocationAndRotation(FVector P,FRotator Q)
+    {
+        Pose={P,Q};
+        ++Changes;
+    }
+    const FTransform& GetComponentTransform() const {return Pose;}
+};
+struct WeakPanel
+{
+    PanelComponent* Part=nullptr;
+    PanelComponent* Get() const {return IsValid(Part) ? Part:nullptr;}
+    void operator=(PanelComponent* Value){Part=Value;}
+};
 class APosadkaCar : public APawn
 {
 public:
     bool Parked=true,bGrounded=true;
-    Object* Skin[13]{};
+    PanelComponent* Skin[13]{};
+    bool Damaged=false;
+    bool IsDamaged() const {return Damaged;}
+    mutable UWorld Outside;
+    UWorld* GetWorld() const {Outside.ExitSearch=true;return &Outside;}
+    int Exits=0;
+    bool Refuse=false;
     struct Leaves
     {
-        int Bits[13]{};
+        int Bits[13]{},Mode[13]{};
+        int Grid=0;
+        PosadkaDamage::Point Offset{};
+        PosadkaDamage::Point Live(int,int,PosadkaDamage::Point)const{return Offset;}
+        PosadkaPanels::Pose Get(int I,const PosadkaPanels::Frame&)const
+        {
+            PosadkaPanels::Pose P;
+            P.Mode=Mode[I];return P;
+        }
         int Broken(int I) const {return Bits[I];}
         Leaves& Panels(){return *this;}
     } Bodies;
@@ -184,7 +254,7 @@ public:
     int VersionIndex() const {return Model;}
     FTransform GetActorTransform() const {return {Position};}
 };
-class UBoxComponent : public Object
+class UBoxComponent : public PanelComponent
 {
 public:
     APosadkaCar* Owner=nullptr;
@@ -262,6 +332,12 @@ public:
         return PaintMetres;
     }
     void TickProof(float Dt);
+    PosadkaDitch::Search Ditch{};
+    int AudioStarts=0,AudioStops=0;
+    void BeginPull(){++AudioStarts;}
+    void StopPull(){++AudioStops;}
+    bool ChapterRole() const {return true;}
+    bool TickDitch(float Dt);
     int Saves=0;
     std::string StoryWarning{};
     bool SaveStory(){++Saves;return true;}
@@ -276,6 +352,14 @@ public:
     bool TickDuo();
     void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
     PosadkaDoorway::Action Boarding{};
+    struct {bool IsEmpty() const {return true;}} Error{};
+    WeakPanel DoorOwner[4]{};
+    double DoorTravel[4]{};
+    void UpdateDoorPanels(float,bool=false);
+    void ResetDoorPanels();
+    FVector DoorHandle(const PosadkaDoorway::Mark& Mark,FVector& Inward) const;
+    void TickDoorExit(float,PosadkaDoorway::Action,bool,bool);
+    unsigned DoorTargets(bool FromSeat,bool Both) const;
     bool FixedDoor(const PosadkaDoorway::Mark& Mark) const;
     bool CanBoard() const;
     bool TryReturn(bool bForce);

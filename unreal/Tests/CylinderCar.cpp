@@ -171,6 +171,8 @@ struct APosadkaMode
     void UpdateLenses(){assert(Car==&Own && !On);}
     void Stream(FTransform Where,bool Force){assert(Force && Where.Equals(Own.Position));++Streams;}
     void UpdateTraffic(float Dt){assert(Dt==0.f);++Traffic;}
+    int DoorResets=0;
+    void ResetDoorPanels(){assert(Car==&Own && !CylinderOwn && !CylinderState); ++DoorResets;}
     bool RentCylinder();
     bool ReturnCylinder();
 };
@@ -249,7 +251,8 @@ void GuardAndRecovery()
     const auto Park=M.Own.Position;
     for (int Hz:{30,60,120})
     {
-        assert(M.RentCylinder());
+        const int Before=M.DoorResets;
+        assert(M.RentCylinder() && M.DoorResets==Before+1);
         assert(M.Car->Position.Equals(Park));
         APosadkaCar Other;
         M.Player.Pawn=&Other;

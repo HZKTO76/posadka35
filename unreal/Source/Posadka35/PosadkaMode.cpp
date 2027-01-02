@@ -796,6 +796,7 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
 
 void APosadkaMode::GoToStart()
 {
+    ResetDoorPanels();
     const auto& Approach=PosadkaTraffic::CrossingStart;
     FVector Location(100.*Approach.X,100.*Approach.Y,-393.);
     double Yaw=FMath::RadiansToDegrees(Approach.Heading);
@@ -1685,6 +1686,13 @@ void APosadkaMode::LookAround(float DeltaSeconds)
 void APosadkaMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TickSession(DeltaSeconds);
+    // Every path through dialogue, map and chapters also releases old doors.
+    UpdateDoorPanels(DeltaSeconds);
+}
+
+void APosadkaMode::TickSession(float DeltaSeconds)
+{
     // A mission, menu or ownership change that consumes this tick must
     // also consume the request. Never finish a delayed F after a cut.
     const auto DoorBefore=Boarding;
@@ -1867,16 +1875,16 @@ void APosadkaMode::Tick(float DeltaSeconds)
         {
             TickBoarding(DeltaSeconds,DoorBefore,Pressed);
         }
-        else if (!Walker && !OnFoot && Pressed && !EscapeOrder.Active() && !LineOrder.Active() &&
+        else if (!Walker && !OnFoot && Car==ParkedBefore &&
+            (Pressed || DoorBefore.Now==PosadkaDoorway::Phase::Unlatch) &&
+            !EscapeOrder.Active() && !LineOrder.Active() &&
             !Press(EKeys::R) && !Press(EKeys::PageDown) && !Press(EKeys::Tab) && !Press(EKeys::F6) &&
             PosadkaDoorway::MayLeave(Car->bGrounded,Car->TyreState().Overturned,
                 .036*Car->GetVelocity().Size(),Car->Drive.YawRate))
         {
-            Walker=APosadkaWalker::Leave(Car, Driver,
-                (bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
-                    (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready))
-                    ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
-            if (Walker) Boarding.Leave();
+            const bool Both=(bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
+                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready));
+            TickDoorExit(DeltaSeconds,DoorBefore,Pressed,Both);
         }
     }
     if (Walker && PhoneTake.Active) HidePassenger();
@@ -1974,7 +1982,9 @@ void APosadkaMode::TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previo
     const bool Still=PartnerReady && Walker->ReadyToBoard(Car);
     const bool Clear=Still || (PartnerReady && Boarding.Now!=PosadkaDoorway::Phase::Approach &&
         (Pressed || Boarding.Waiting()) && Walker->CanReturn(Car));
-    if (Boarding.Step(DeltaSeconds,Pressed,Abort,Clear,Still)) TryReturn(false);
+    const unsigned Mask=Still && (Pressed || Previous.Now==PosadkaDoorway::Phase::Braking) ?
+        DoorTargets(false,IsValid(Companion)):0;
+    if (Boarding.Step(DeltaSeconds,Pressed,Abort,Clear,Still,Mask)) TryReturn(false);
 }
 
 bool APosadkaMode::FixedDoor(const PosadkaDoorway::Mark& Mark) const

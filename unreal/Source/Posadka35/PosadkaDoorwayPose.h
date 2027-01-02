@@ -8,11 +8,11 @@ namespace PosadkaDoorway
 struct Pose
 {
     using Vec=PosadkaRig::Vec;
-    Vec Target{};
+    Vec Target{},Inward{};
     float Time=0,Gain=0,Side=0;
     bool AtPanel=false;
 
-    void Track(float T,Vec Point,bool Panel,float Dt)
+    void Track(float T,Vec Point,bool Panel,float Dt,Vec Normal={})
     {
         if (!(T>0) || !Point.Valid(5.f))
         {
@@ -24,6 +24,7 @@ struct Pose
         if (!Gain) Side=Point.X>0 ? 1.f:-1.f;
         Gain=1.f;
         Target=Point;
+        Inward=Normal;
         Time=std::min(T,1.f);
         AtPanel=Panel;
     }
@@ -68,16 +69,21 @@ struct Pose
             return Vec{A.Dot(Chest.Rotate({1,0,0})),A.Dot(Chest.Rotate({0,1,0})),A.Dot(Chest.Rotate({0,0,1}))};
         };
         const Vec Shoulder{.1803f*Side,1.383f,-.005f};
-        const auto Towards=Vec{Target.X,0,Target.Z}.Unit();
-        const Vec Mark=Target+Towards*(-.109f)+Vec{0,.147f,.019f};
+        // Keep the palm in the door frame while the leaf swings. The
+        // vector to the actor's centre changes with both stance and yaw.
+        const auto Radial=Vec{Target.X,0,Target.Z}.Unit();
+        const float Orient=Ramp((Inward.Dot(Radial)-.60f)/.20f);
+        const auto Towards=(Radial*(1.f-Orient)+Inward*Orient).Unit();
+        const Vec Across{-Side*Towards.Z,0,Side*Towards.X};
+        const Vec Mark=Target+Towards*(-.112f)+Vec{0,.147f,0}+Across*.019f;
         const Vec Delta=Local(Mark+Chest.Point({})*(-1.f))+Shoulder*(-1.f);
         const float Span=std::sqrt(Delta.Size2());
         if (Span<.09f) return;
         const Vec Wrist=Shoulder+Delta*(.527f/std::max(.527f,Span));
         // Aim() takes the local X axis of the hand. Reflecting the
         // target alone would leave the other palm facing upwards.
-        Reach(Bones,Side,Wrist,Local(Towards*.70f+Vec{0,-.74f,.04f}),
-              Local(Vec{.42f,Side*.76f,Side*.20f}),W,-.62f);
+        Reach(Bones,Side,Wrist,Local(Towards*.70f+Vec{0,-.74f,0}+Across*.04f),
+              Local((Towards*.42f+Vec{0,.76f,0}+Across*.20f)*Side),W,-.62f);
     }
 };
 }

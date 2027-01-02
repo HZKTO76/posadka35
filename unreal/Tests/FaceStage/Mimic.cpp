@@ -185,7 +185,7 @@ struct UPosadkaHero
     FVector GetComponentLocation()const{return Transform.Location;}
     PosadkaLocomotion::Root FootOrigin()const;
     PosadkaLocomotion::Floor GroundAt(float,float)const;
-    float DoorMotion(float,const FVector&,bool,float);
+    float DoorMotion(float,const FVector&,bool,float,const FVector&);
     void Advance(float,float,bool,const FVector&,float,float,bool);
     void ShowForShot();
     void SetVisibility(bool V,bool){Visible=V;}
