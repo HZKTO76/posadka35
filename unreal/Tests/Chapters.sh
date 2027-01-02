@@ -31,6 +31,9 @@ cmp "$out/Missions.md" Docs/Handoff/Chapters/Missions.md
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
     -I"$src" Tests/LeftSignals.cpp "$src/PosadkaMaster.cpp" -o "$out/LeftSignals"
 "$out/LeftSignals" > "$out/left-signals.csv"
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
+    -I"$src" Tests/CinemaTiming.cpp -o "$out/CinemaTiming"
+"$out/CinemaTiming" > "$out/cinema-timing.csv"
 bash Tests/ChapterHud.sh "$out/hud"
 bash Tests/DuoSave/run.sh "$out/duo"
 python3 -B Tests/FirstHud.py --check
