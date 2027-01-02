@@ -62,8 +62,12 @@ foreach ($File in @($Exe,$Binary)) {
     if (-not (Test-PosadkaWin64Image $File)) { throw "Invalid Win64 executable header: $File" }
 }
 foreach ($Ext in @('pak','utoc','ucas')) {
-    $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File | Where-Object { $_.Length -gt 0 })
+    $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File -Force)
     if ($Containers.Count -eq 0) { throw "Missing .$Ext in $Paks" }
+    # A healthy first container must never hide an empty second chunk.
+    foreach ($Container in $Containers) {
+        if ($Container.Length -eq 0) { throw "Empty .$Ext container: $($Container.FullName)" }
+    }
 }
 
 # Keep the same launch options in the staged directory and in the download.
@@ -129,10 +133,7 @@ if (-not $PackageOnly) {
 }
 
 if ($PackageOnly -or $ZipAfterSmoke) {
-    # Create the archive locally. ZipFile streams large IoStore containers without the
-    # 2 GB per-file restriction of Windows PowerShell's Compress-Archive.
-    Add-Type -AssemblyName System.IO.Compression
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # Stream the local archive without Compress-Archive's per-file limit.
     $ZipPath = Join-Path $Archive "Posadka35-Win64-$Id.zip"
     $Draft = "$ZipPath.partial"
     $Payload = @(Get-PosadkaPayload)
@@ -143,31 +144,11 @@ if ($PackageOnly -or $ZipAfterSmoke) {
         }
     }
     if ($Payload.Count -ne $Expected.Count) { throw 'Staged payload changed: missing files.' }
-    $Zip = [IO.Compression.ZipFile]::Open($Draft, [IO.Compression.ZipArchiveMode]::Create)
+    $OutputStream = [IO.File]::Open($Draft, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
     try {
         try {
-            foreach ($Item in $Payload) {
-                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                    $Zip, $Item.Path, $Item.Name, [IO.Compression.CompressionLevel]::Fastest)
-            }
-        } finally { $Zip.Dispose() }
-        $Check = [IO.Compression.ZipFile]::OpenRead($Draft)
-        try {
-            $ExtractedBytes = [long]0
-            foreach ($Entry in $Check.Entries) {
-                $Prior = $Expected[$Entry.FullName]
-                if (-not $Prior -or $Prior.Name -cne $Entry.FullName -or $Prior.Bytes -ne $Entry.Length) {
-                    throw "ZIP payload mismatch: $($Entry.FullName)"
-                }
-                $Stream = $Entry.Open()
-                try { $Digest = (Get-FileHash -InputStream $Stream -Algorithm SHA256).Hash }
-                finally { $Stream.Dispose() }
-                if ($Digest -ne $Prior.Hash) { throw "ZIP content changed: $($Entry.FullName)" }
-                $ExtractedBytes += $Entry.Length
-                $Expected.Remove($Entry.FullName)
-            }
-            if ($Expected.Count) { throw "Missing ZIP entries: $($Expected.Keys -join ', ')" }
-        } finally { $Check.Dispose() }
+            $ExtractedBytes = & (Join-Path $PSScriptRoot 'Write-PosadkaArchive.ps1') -Destination $OutputStream -Payload $Payload -Expected $Expected
+        } finally { $OutputStream.Dispose() }
         $Hash = (Get-FileHash -LiteralPath $Draft -Algorithm SHA256).Hash
         [IO.File]::Move($Draft, $ZipPath)
     } catch {

@@ -1,5 +1,8 @@
 # Offline control-flow test only. No UE, Windows binaries, network, or GPU required.
+param([switch]$Zip64)
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Source = Split-Path -Parent $PSScriptRoot
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("P35 packaging " + [guid]::NewGuid().ToString('N'))
 $Tools = Join-Path $Tmp 'Engine/Build/BatchFiles'
@@ -9,7 +12,7 @@ $Tools = Join-Path $Tmp 'Engine/Build/BatchFiles'
 $Script = [IO.File]::ReadAllText((Join-Path $Source 'BuildWindows.ps1')).Replace('RunUAT.bat','Fixture.ps1')
 $Build = Join-Path $Tmp 'BuildWindows.ps1'
 [IO.File]::WriteAllText($Build, $Script)
-foreach ($Leaf in 'Play-RX6600.cmd','Play-Chapters.cmd') {
+foreach ($Leaf in 'Play-RX6600.cmd','Play-Chapters.cmd','Write-PosadkaArchive.ps1') {
     Copy-Item -LiteralPath (Join-Path $Source $Leaf) -Destination $Tmp
 }
 if (-not (Select-String -LiteralPath (Join-Path $Tmp 'Play-Chapters.cmd') -Pattern '^start .*Posadka35\.exe" .*\-PosadkaChapters\b' -Quiet)) {
@@ -82,9 +85,11 @@ if ($Fault -eq 'uat') { exit 7 }
 $Stage = Join-Path ($args[-1] -replace '^-archivedirectory=', '') 'Windows'
 foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
     'Posadka35/Content/Paks/game.pak','Posadka35/Content/Paks/game.utoc','Posadka35/Content/Paks/game.ucas',
-    'Posadka35/Content/Paks/second.ucas','bootstrap.dll',
+    'Posadka35/Content/Paks/second.ucas','Posadka35/Content/Paks/second.utoc',
+    'Posadka35/Content/Paks/second.pak','bootstrap.dll',
     'Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','Engine/Binaries/runtime.dll',
     'Manifest.txt','Posadka35/Saved/private.txt','Posadka35/Binaries/game.pdb','Engine/debug.log') {
+    if ($Fault.StartsWith('missing/') -and $Name.EndsWith($Fault.Substring(8))) { continue }
     $Path = Join-Path $Stage $Name
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
     $Data = if ($Fault -and $Name.EndsWith($Fault)) { '' } else { 'synthetic test only' }
@@ -138,8 +143,8 @@ function Invoke-PackageCase([string]$Output, [bool]$Only, [string]$Fault, [strin
         (-not $Only -and ($Runs.Count -ne 2 -or -not $Runs[0] -or $Runs[1])))) {
         throw 'Expected the story and chapter clients in separate processes'
     }
-    if ($Expected -eq 'Invalid Win64 executable header' -and $Runs.Count) {
-        throw "Attempted a launch after a bad $Fault header"
+    if ($Expected -match '^(Invalid Win64 executable header|Empty \.|Missing \.)' -and $Runs.Count) {
+        throw "Attempted a launch with invalid package data ($Fault)"
     }
     $Files = @(if (Test-Path -LiteralPath $Output) { Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.zip' })
     if ($Fault -or $Expected -or (-not $Only -and -not $Tested)) {
@@ -165,7 +170,7 @@ function Invoke-PackageCase([string]$Output, [bool]$Only, [string]$Fault, [strin
     }
     $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
     try {
-        if ($Zip.Entries.Count -ne 11 -or -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
+        if ($Zip.Entries.Count -ne 13 -or -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
             -not $Zip.GetEntry('Windows/bootstrap.dll') -or -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/second.ucas') -or
             -not $Zip.GetEntry('Windows/Play-RX6600.cmd') -or
             -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/game.ucas')) { throw 'Unexpected ZIP payload.' }
@@ -176,8 +181,54 @@ function Invoke-PackageCase([string]$Output, [bool]$Only, [string]$Fault, [strin
         }
     } finally { $Zip.Dispose() }
 }
+function Test-PosadkaZip64 {
+    # Opt-in: may require 4 GiB of temporary disk on non-sparse filesystems.
+    # Only compressed zeros and the trailer sit in the memory stream.
+    $Name = 'Windows/Posadka35/Content/Paks/large.ucas'
+    $Path = Join-Path $Tmp 'large.ucas'
+    $Trailer = [Text.Encoding]::ASCII.GetBytes('P35 end of chunk.')
+    $File = [IO.File]::Open($Path, [IO.FileMode]::CreateNew)
+    try {
+        $File.Position = 4294967296L
+        $File.Write($Trailer, 0, $Trailer.Length)
+    } finally { $File.Dispose() }
+    $Length = 4294967296L + $Trailer.Length
+    $Item = [pscustomobject]@{ Name = $Name; Path = $Path; Bytes = $Length; Hash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+    $Expected = @{}
+    $Expected.Add($Name, $Item)
+    $Buffer = [IO.MemoryStream]::new()
+    try {
+        $Size = & (Join-Path $Tmp 'Write-PosadkaArchive.ps1') -Destination $Buffer -Payload @($Item) -Expected $Expected
+        if ($Size -ne $Length) { throw "ZIP64 size mismatch: $Size vs $Length" }
+        Write-Host "ZIP64 roundtrip: $Size bytes, $($Buffer.Length) compressed, SHA256 $($Item.Hash)"
+    } finally { $Buffer.Dispose() }
+
+    # A long entry can compress into a small ZIP. Separately force both the
+    # local header offset and the central directory past the 32-bit limit.
+    # Reuse the zero-filled test file as a prefix, without a second 4 GiB file.
+    $Name = 'Windows/Play-Chapters.cmd'
+    $Launcher = Join-Path $Tmp 'Play-Chapters.cmd'
+    $Item = [pscustomobject]@{
+        Name = $Name
+        Path = $Launcher
+        Bytes = (Get-Item -LiteralPath $Launcher).Length
+        Hash = (Get-FileHash -LiteralPath $Launcher -Algorithm SHA256).Hash
+    }
+    $Expected = @{}
+    $Expected.Add($Name, $Item)
+    $File = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite)
+    try {
+        $File.SetLength(4294967296L)
+        $File.Position = $File.Length
+        $Size = & (Join-Path $Tmp 'Write-PosadkaArchive.ps1') -Destination $File -Payload @($Item) -Expected $Expected
+        if ($Size -ne $Item.Bytes -or $File.Length -le 4294967296L) { throw 'ZIP64 offset test failed' }
+        Write-Host "ZIP64 offset: entry at 4294967296, total $($File.Length) bytes"
+    } finally { $File.Dispose() }
+}
+
 try {
     [void][IO.Directory]::CreateDirectory((Join-Path $Tmp 'Saved/Logs'))
+    if ($Zip64) { Test-PosadkaZip64 }
     Test-Package $true
     Test-Package $false
     Test-Package $false launch 'smoke test failed'
@@ -191,7 +242,12 @@ try {
     }
     Test-Package $true 'bootstrap/arm64' 'Invalid Win64 executable header'
     Test-Package $false 'game/dll' 'Invalid Win64 executable header'
-    Test-Package $true '.ucas' 'Missing .ucas'
+    foreach ($Ext in '.ucas','.utoc','.pak') {
+        Test-Package $true "missing/$Ext" "Missing $Ext"
+        Test-Package $true $Ext "Empty $Ext"
+        Test-Package $true "game$Ext" "Empty $Ext"
+        Test-Package $false "second$Ext" "Empty $Ext" $true
+    }
     Test-Package $true 'PrereqSetup_x64.exe' 'Missing Win64 prerequisites'
     Test-Package $false '' '' $true
     Test-Package $true '' 'Choose either' $true
@@ -212,7 +268,7 @@ try {
         'Play-RX6600.cmd','Play-Chapters.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
         Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
     }
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 62 failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 73 failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)
