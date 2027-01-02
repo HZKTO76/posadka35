@@ -13,6 +13,7 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     W.Raised=true;
     const auto Upper=Actor.GroundAt(17,-10),Lower=Actor.GroundAt(17,10);
     assert(W.Calls==2 && W.Last[0].X==354 && W.Last[0].Y==-192 && W.Last[1].X==334);
+    assert(Upper.Hit && Lower.Hit);
     assert(std::abs(Upper.Height-.08f)<1.e-6f && Lower.Height==0 && Lower.Normal.Y==1);
     assert(std::abs(Upper.Normal.X+1./std::sqrt(65.))<1.e-6 &&
            std::abs(Upper.Normal.Y-8./std::sqrt(65.))<1.e-6 && std::abs(Upper.Normal.Z)<1.e-6);
@@ -20,7 +21,7 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     {
         *Flag=true;
         const auto Rejected=Actor.GroundAt(17,-10);
-        assert(Rejected.Height==0 && Rejected.Normal.Y==1);
+        assert(!Rejected.Hit && Rejected.Height==0 && Rejected.Normal.Y==1);
         *Flag=false;
     }
     W.Calls=0;
@@ -90,6 +91,74 @@ void Walking(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
     assert(S.Walk.Current==PosadkaLocomotion::Mode::Flight);
 }
 
+// Поворот после отмены. На рёбрах ступени соседние вершины одной
+// подошвы могут оказаться над разными уровнями земли (см. Ground.inl).
+struct MomentTurn
+{
+    struct Sample
+    {
+        FVector Knee[2]{};
+        int Count[2]{};
+        double Sole[2]{999.,999.},Gap[2]{999.,999.};
+        bool Contact[2]{};
+    } Last;
+    std::vector<FVector> Previous;
+    double KneeSpeed=0.,FirstRise=0.,Slip=0.,Deep=0.,High=0.;
+    int Loaded=0;
+
+    void Read(const UPosadkaHero& Actor,int Step,int Hz)
+    {
+        const auto& Rest=Actor.Pose->Avatar->Parts[PosadkaRig::Body].Rest;
+        const auto& Points=Actor.Main.Parts[PosadkaRig::Body].P;
+        const auto Gap=[](FVector P){return P.Z-80.-(P.X>344. ? 8.+.125*(P.X-354.):0.);};
+        Sample Now;
+        if (!Step) Previous.resize(Rest.size());
+        for (size_t I=0;I<Rest.size();++I)
+        {
+            const auto V=Rest[I].P;
+            const int J=V.X<0;
+            if (V.Y<.52f) assert(std::isfinite(Points[I].X+Points[I].Y+Points[I].Z));
+            if (V.Y<=.125f)
+            {
+                const auto P=Actor.Transform.TransformPosition(Points[I]);
+                Now.Sole[J]=std::min(Now.Sole[J],P.Z);
+                Now.Gap[J]=std::min(Now.Gap[J],Gap(P));
+                // Одна и та же вершина не дальше 8 мм от одной ступени
+                // в соседних кадрах. Не путаем перекат и скольжение.
+                const auto Before=Previous[I];
+                if (Step && (P.X>344.)==(Before.X>344.) &&
+                    std::abs(Gap(P))<=.8 && std::abs(Gap(Before))<=.8)
+                {
+                    Now.Contact[J]=true;
+                    Slip=std::max(Slip,Hz*std::hypot(P.X-Before.X,P.Y-Before.Y));
+                }
+                Previous[I]=P;
+            }
+            // Центр полосы ткани в 2 см на высоте колена в исходной позе.
+            else if (std::abs(V.Y-.50f)<.01f)
+            {
+                Now.Knee[J]=Now.Knee[J]+Actor.Transform.TransformPosition(Points[I]);
+                ++Now.Count[J];
+            }
+        }
+        for (int J:{0,1})
+        {
+            auto& K=Now.Knee[J];
+            assert(Now.Count[J] && Now.Gap[J]<999.);
+            K={K.X/Now.Count[J],K.Y/Now.Count[J],K.Z/Now.Count[J]};
+            if (!Step) continue;
+            const auto D=K-Last.Knee[J];
+            KneeSpeed=std::max(KneeSpeed,std::hypot(D.X,D.Y,D.Z)*Hz);
+            if (Step==1) FirstRise=std::max(FirstRise,std::abs(Now.Sole[J]-Last.Sole[J]));
+            Loaded+=Now.Contact[J];
+        }
+        const double Low=std::min(Now.Gap[0],Now.Gap[1]);
+        Deep=std::max(Deep,-Low);
+        High=std::max(High,Low);
+        Last=Now;
+    }
+};
+
 // Отдельно измеряем вход в жест, отмену на месте и отмену с реверсом.
 // Пробы земли и вершины читаем с той же границы компонента, что в Walking.
 void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
@@ -129,6 +198,7 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
     // Beat 4 — продолжаем ритм ожидавшего напарника после Tab.
     // Beat 2 — обмен жестами и резкая смена направления при отмене.
     const bool Reverse=Beat==2;
+    MomentTurn Turn;
     PosadkaReunion::Situation Situation;
     Situation.Utug=Partner;
     Situation.Clear=true;
@@ -157,6 +227,14 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
         }
         Tick();
         if (I==Frames) assert(!S.bActing && S.Weight>0);
+        if (Reverse && I>=Frames-1)
+        {
+            assert(!S.Walk.Cut);
+            Turn.Read(Actor,I-Frames+1,Hz);
+#ifdef P35_CURB_VIEW
+#include "CurbView.inl"
+#endif
+        }
         if (I>=Frames && Reverse) continue;
         const double Now=Rise();
         if (I==0)
@@ -189,7 +267,24 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
         Last=Now;
     }
     assert(!S.bActing && S.Weight==0);
-    if (Reverse) assert(S.Walk.Speed>190 && !S.Walk.Cut);
+    if (Reverse)
+    {
+        assert(S.Walk.Speed>190 && !S.Walk.Cut);
+        std::fprintf(stderr,"moment-turn,%s,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n",
+            Partner ? "Utug":"Tsarev",Hz,Turn.Loaded,Turn.Slip,Turn.KneeSpeed,Turn.FirstRise,Turn.Deep,Turn.High);
+#ifndef P35_BEFORE_MOMENT
+        // См и см/с. Контакты считаем по каждой ноге один раз за такт.
+        // На кромке отдельные вершины могут зайти в ступеньку до 5,35 см
+        // в исходной походке. Отдельно ограничиваем отрыв обеих подошв.
+        assert(Turn.Loaded>=Frames/2 && Turn.Slip<420.);
+        assert(Turn.KneeSpeed<470. && Turn.FirstRise*Hz<75.);
+#ifdef P35_CURB_BASELINE
+        assert(Turn.Deep>4. && Turn.Deep<6.);
+#else
+        assert(Turn.Deep<.10 && Turn.High<.75);
+#endif
+#endif
+    }
     const int Calls=W.Calls-Probes;
     std::fprintf(stderr,"moment,%s,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f\n",
         Partner ? "Utug":"Tsarev",Hz,Beat,Frames*2,Calls,Start,Entry,Jump,Error,Penetration);

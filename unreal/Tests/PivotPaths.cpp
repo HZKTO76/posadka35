@@ -197,6 +197,7 @@ struct Trial
 };
 }
 
+#ifndef P35_PIVOT_PATHS_LIBRARY
 int main(int argc,char** argv)
 {
     const bool Record=argc==6 && std::string_view(argv[3])=="--contact";
@@ -247,3 +248,4 @@ int main(int argc,char** argv)
         }
     }
 }
+#endif
