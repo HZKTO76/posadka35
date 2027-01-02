@@ -17,6 +17,7 @@
 #include "PosadkaSoundcheck.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaGarageTake.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
@@ -66,6 +67,7 @@
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
+#include "PosadkaEncorePose.h"
 
 #define UTF8_TO_TCHAR(X) (X)
 namespace PosadkaLineup { constexpr int Torp=3,Troyka=21; }
@@ -661,6 +663,8 @@ struct APosadkaMode
     bool FirstRoom=false;
     void RestoreLead(){bLeadPending=false;}
     bool TickChapterProbe();
+    int EncoreProbeCuts=0;
+    bool TickEncoreProbe();
     bool UpdateCafe()
     {
         FirstCut=PosadkaCafe::Camera(Cafe).Cut;
@@ -703,6 +707,8 @@ struct APosadkaMode
     void BeatSound(bool Reply){if (!Reply) ++Phrases;else if (BeatRide.Hit) ++Hits; else ++Misses;}
     std::vector<PosadkaRiver::Cue> RiverAudio;
     void RiverSound(PosadkaRiver::Cue C){RiverAudio.push_back(C);}
+    PosadkaChapters::GarageTake GarageTake;
+    bool TickGarageTake(float Dt);
     PosadkaRow::Visit RowScene;
     int RowStarts=0,RowEchoes=0;
     bool TickRow(float);
@@ -811,10 +817,39 @@ struct APosadkaMode
     void StopEscapeSound(){VoiceTail={};Radio58.clear();}
     int Bell=0,Tap=0;
     void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
-    bool StartEncore() {assert(Remix.Open());return Stage;}
-    bool OwnsStage() const {return Camera;}
-    bool UpdateEncore() const {return Camera;}
-    void StopEncore() {++Closed;Remix.Close();}
+    bool StartEncore()
+    {
+        assert(Remix.Open());
+        if (bChapterProbe)
+        {
+            FirstRoom=true;
+            User.View=FirstEye=&Guest;
+            Guest.Visible=CafeAuthor.Visible=true;
+            Guest.Outfit=PosadkaFirst::Costume(true);
+            CafeAuthor.Outfit=PosadkaFirst::Costume(false);
+            Car->Ticking=false;
+            FirstCut=PosadkaEncore::Camera(Remix.Time).Cut;
+        }
+        return Stage;
+    }
+    bool OwnsStage() const {return Camera && (!bChapterProbe || (FirstRoom && FirstEye && User.View==FirstEye));}
+    bool UpdateEncore()
+    {
+        if (bChapterProbe) FirstCut=PosadkaEncore::Camera(Remix.Time).Cut;
+        return Camera;
+    }
+    void StopEncore()
+    {
+        ++Closed;
+        Remix.Close();
+        if (bChapterProbe)
+        {
+            FirstRoom=false;
+            if (User.View==FirstEye) User.View=Car;
+            FirstEye=nullptr;
+            Car->Ticking=true;
+        }
+    }
     void LoadStoryMaster() {++Loads;}
     void BeginChapters();
     void SaveChapters();
@@ -842,6 +877,15 @@ void Stage(int Hz,int Which)
     M.Stage=Which!=5;
     M.Key(Which==6 ? K::Two:K::Three);
     assert(M.Loads==1 && M.Remix.Open()==M.Stage);
+    if (!M.Stage)
+    {
+        assert(M.GarageTake.NoStage && M.Chapters.Open && R.Page==12 && !R.Choice[12]);
+        APosadkaMode Reopen;
+        Reopen.BeginChapters();
+        assert(Reopen.Chapters.Book.Page==12 && Reopen.ChapterDisk==M.ChapterDisk);
+        M.Key(K::One);
+        assert(!M.GarageTake.NoStage && M.Loads==1 && R.First(12));
+    }
     if (M.Stage)
     {
         APosadkaMode Reopen;
@@ -1307,10 +1351,12 @@ void Disk()
 }
 #include "ChapterStart.inl"
 #include "FirstShift.inl"
+#include "TwoMics.inl"
 #include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1]);CheckShiftMap(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--chapter-start") {CheckChapterStart(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);VoiceTrip(argv[1],true);return 0;}
@@ -1382,6 +1428,8 @@ int main(int argc,char** argv)
     CheckChapterWrite(Root);
     CheckChapterStart(Root);
     CheckFirstShift(Root);
+    CheckTwoMics(Root);
+    CheckFirstShift(Root,true);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

@@ -80,7 +80,7 @@ void CheckChapterStart(const fs::path& Root)
         assert(ReadChapters(After) && After==Again.ChapterDisk);
     }
     // Real packaged launch flow, simulated actors and viewport.
-    for (int Fault=0;Fault<=11;++Fault)
+    for (int Fault=0;Fault<=19;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -100,16 +100,25 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==500 && Fault==9) M.CafeAuthor.Outfit=0;
             if (Calls==1 && Fault==10) M.Car->Pilot=nullptr;
             if (Calls==600 && Fault==11) M.Car->HidePilot=true;
-            assert(Calls<=600);
+            if (Calls==601 && Fault==12) M.Stage=false;
+            if (Calls==630 && Fault==13) M.Guest.Outfit=0;
+            if (Calls==680 && Fault==14) M.User.View=M.Car;
+            if (Calls==820 && Fault==15) M.FirstCut=5;
+            if (Calls==880 && Fault==16) M.CafeAuthor.Visible=false;
+            if (Calls==1500 && Fault==17) M.Remix.Sampled=false;
+            if (Calls==1560 && Fault==18) M.Car->HidePilot=true;
+            if (Calls==1560 && Fault==19) M.Camera=false;
+            assert(Calls<=1560);
         } while (!M.TickChapterProbe());
         assert(M.Error.IsEmpty()==(Fault==0));
         assert(!M.Lives && !M.Cafe.Open && M.Car->Ticking && M.ChapterDisk.empty());
         if (!Fault)
-            assert(Calls==600 && M.ChapterProbeCuts==63 && M.Chapters.Book.Page==1 &&
+            assert(Calls==1560 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
-        else if (Fault==11) assert(M.Chapters.Book.Page==1); // Final driver hidden after handover.
+        else if (Fault>=11) assert(M.Chapters.Book.Page==1 && !M.Remix.Open() && !M.FirstRoom);
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;
+    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, 19 failures, no profile writes");
     std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
 }

@@ -37,6 +37,7 @@
 #include "PosadkaGate.h"
 #include "PosadkaBoxRide.h"
 #include "PosadkaRow.h"
+#include "PosadkaGarageTake.h"
 #include "PosadkaRiver.h"
 #include "PosadkaBeatDrive.h"
 #include "PosadkaSmoke.h"
@@ -807,6 +808,8 @@ public:
     UPROPERTY(Transient) UProceduralMeshComponent* StoreDoor=nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* StoreBag=nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* RiverPlank=nullptr;
+    PosadkaChapters::GarageTake GarageTake;
+    bool TickGarageTake(float Dt);
     PosadkaRow::Visit RowScene;
     bool TickRow(float Dt);
     void RowSound(bool bReply);
@@ -860,6 +863,8 @@ public:
     bool bChapterProbe=false;
     int32 ChapterProbeWait=0,ChapterProbeCuts=0;
     bool TickChapterProbe();
+    int32 EncoreProbeCuts=0;
+    bool TickEncoreProbe();
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();

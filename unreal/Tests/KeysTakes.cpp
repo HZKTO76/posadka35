@@ -42,10 +42,14 @@ struct UAudioComponent
 {
     bool bIsUISound=true,Playing=false;
     int Starts=0,Bytes=0;
+    float Volume=1.f;
+    bool IsPlaying() const {return Playing;}
+    void SetVolumeMultiplier(float Value){assert(Value>=.25f && Value<=1.f);Volume=Value;}
     void Play(){assert(!Playing && !bIsUISound);Playing=true;++Starts;}
     void Stop(){Playing=false;}
     void StopDelayed(float T){assert(Playing && std::abs(T-.08f-Bytes/192000.f)<1.e-5f);}
 } Device;
+bool IsValid(const UAudioComponent* Player){return Player!=nullptr;}
 struct UGameplayStatics
 {
     static inline bool Paused=false;
@@ -69,6 +73,7 @@ template<class T> auto MakeShared(){return TSharedPtr<T>{std::make_shared<T>()};
 struct APosadkaMode
 {
     TSharedPtr<FPosadkaKeysPlayer> KeysPlayer;
+    UAudioComponent* RoomAudio=nullptr;
     PosadkaStory::Campaign Story;
     PosadkaStory::FirstTake Debut;
     PosadkaStory::Encore Remix;
@@ -250,6 +255,75 @@ void Playback(const fs::path& Folder)
     M.StopKeysAudio();
 }
 
+// Run the actual player's gain changes on each frame. The test can also be
+// run with a subset of the delivery, just like the game's subtitle fallback.
+void EncorePlayback(const fs::path& Folder,std::ostream* Telemetry)
+{
+    Content=Folder.parent_path().parent_path().parent_path();
+    for (int Hz:{30,60,120}) for (Job Mix:{Job::Kept,Job::Broken})
+    {
+        APosadkaMode M;
+        UAudioComponent Room;
+        M.RoomAudio=&Room;
+        M.bStory=false;
+        auto& R=M.Remix;
+        R.Start(Hero::Tsarev,Mix,false);
+        int Frames=0,Verse=0,Starts=Device.Starts,Expected=0,Lowered=0;
+        bool Dipped=false;
+        const Dub::Take* Last=nullptr;
+        do
+        {
+            const auto At=Dub::Select(M.Story,M.Debut,R,M.MixerSignal,false,false);
+            if (Last!=At.Part)
+            {
+                Lowered+=int(Dipped);
+                Dipped=false;
+                Last=At.Part;
+                if (Last && fs::is_regular_file(Folder/(std::string(Last->Key)+".pcm"))) ++Expected;
+            }
+            M.UpdateKeysAudio();
+            if (Telemetry && Hz==60)
+                *Telemetry<<(Mix==Job::Kept ? "duet":"solo")<<','<<std::lround(R.Time*Hz)<<','
+                          <<(At.Part ? At.Part->Key:"")<<','<<Device.Playing<<','<<Room.Volume<<'\n';
+            if (!At.Part || !Device.Playing) assert(Room.Volume==1.f);
+            if (Room.Volume<1.f)
+            {
+                assert(At.Part && Device.Playing);
+                ++Frames;
+                Dipped=true;
+            }
+            if (R.Time>=9.4 && R.Time<14.)
+            {
+                assert(Room.Volume==1.f && !Device.Playing);
+                ++Verse;
+            }
+        } while (R.Advance(1./Hz,false,false,false));
+        M.UpdateKeysAudio();
+        Lowered+=int(Dipped);
+        assert(!Device.Playing && !M.KeysPlayer && Device.Starts-Starts==Expected);
+        assert(Verse==46*Hz/10 && Lowered==Expected);
+        std::cerr<<(Mix==Job::Kept ? "duet":"solo")<<" "<<Hz<<" Hz: "<<Lowered
+                 <<"/4 voice cues ducked, "<<Frames<<" frames, verse unity "<<Verse<<" frames\n";
+        // Losing focus mid-phrase cannot leave the bed at conversational level.
+        R.Start(Hero::Tsarev,Mix,false);
+        for (int I=0;I<2*Hz && Room.Volume==1.f;++I)
+        {
+            R.Advance(1./Hz,false,false,false);
+            M.UpdateKeysAudio();
+        }
+        if (Room.Volume<1.f)
+        {
+            auto Lost=FSlateApplication::Get().Focus;
+            Lost(false);
+            assert(!Device.Playing && !M.KeysPlayer && Room.Volume==1.f);
+            M.UpdateKeysAudio();
+            assert(Device.Playing && Room.Volume<1.f);
+        }
+        M.StopKeysAudio();
+        assert(Room.Volume==1.f);
+    }
+}
+
 void Delivery(const fs::path& Folder)
 {
     std::set<std::string> Expected;
@@ -305,9 +379,18 @@ void Delivery(const fs::path& Folder)
 
 int main(int argc,char** argv)
 {
-    if (argc!=2) return 2;
+    if (argc!=2 && argc!=3) return 2;
+    std::ofstream Trace;
+    if (argc==3)
+    {
+        Trace.open(argv[2]);
+        if (!Trace) return 3;
+        Trace<<"mix,frame60,requested_voice,started,bed_gain\n";
+    }
     Gates();
     Variants();
     Delivery(fs::canonical(argv[1]));
     Playback(fs::canonical(argv[1]));
+    EncorePlayback(fs::canonical(argv[1]),argc==3 ? &Trace:nullptr);
+    if (argc==3 && !Trace.flush()) return 3;
 }

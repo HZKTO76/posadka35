@@ -1,21 +1,21 @@
 // No reader shortcuts. The fixture supplies positions, actors and pressed keys.
 // Story roles, routes, choices, timings and the journal come from TickChapters.
-void CheckFirstShift(const fs::path& Root)
+void CheckFirstShift(const fs::path& Root,bool Concert=false)
 {
     using Stop=PosadkaCafe::Stop;
     const auto Old=FPaths::Root;
     int Runs=0,Reloads=0,Conflicts=0;
     fs::create_directories(Root);
-    std::ofstream Stops(Root/"first-shift.csv");
+    std::ofstream Stops(Root/(Concert ? "two-mics.csv":"first-shift.csv"));
     Stops<<"route,hz,page,point,driver,x_m,y_m,poi_distance_m,reader,decisions\n";
     Stops<<std::fixed<<std::setprecision(3);
     for (int Path:{0,1,2})
     {
-        std::string Reference;
+        std::string Reference,After;
         const bool Receipt=Path==0,Kasper=Path!=1;
         for (int Hz:{30,60,120})
         {
-            FPaths::Root=(Root/("first-shift-"+std::to_string(++Runs))).string();
+            FPaths::Root=(Root/((Concert ? "mics-shift-":"first-shift-")+std::to_string(++Runs))).string();
             APosadkaMode M;
             M.BeginChapters();
             const auto& B=M.Chapters.Book;
@@ -213,15 +213,70 @@ void CheckFirstShift(const fs::path& Root)
             if (Hz==30) Reference=M.ChapterDisk;
             else assert(M.ChapterDisk==Reference);
             M.BoxRun.Ready=true;
+            if (Concert) M.Here.B=-.68;
             Step(K::E);
             assert(M.BoxRun.Running() && M.Spotters && B.Page==10);
+            if (!Concert) continue;
+            M.Steady=false;
+            for (int I=1;I<=12*Hz;++I)
+            {
+                const double S=2.*I/Hz;
+                M.Here={S,1.36*PosadkaBox::Smooth((S-10.)/5.)-.68,1.,0.,7.2,108.};
+                Step(K::None);
+            }
+            M.Steady=true;
+            M.Here.Kmh=0.;
+            Step(K::E);
+            Check(11,"гараж");
+            Step(K::E);
+            RejectChords();
+            if (Kasper)
+            {
+                Step(K::Three);
+                assert(M.CheckSet.Active);
+                for (int I=0;I<10*Hz;++I) Step(M.CheckSet.Window() ? K::E:K::None);
+                assert(M.CheckSet.Success());
+                Step(K::E);
+            }
+            else Step(K::Two);
+            Check(12,"гараж");
+            Step(K::E);
+            RejectChords();
+            Step(Receipt ? K::Three:Kasper ? K::One:K::Two);
+            for (int I=0;I<16*Hz;++I) Step(I==8*Hz ? K::E:K::None);
+            assert(M.GarageTake.Now==PosadkaChapters::GarageTake::Part::Review);
+            RejectChords();
+            Step(K::E);
+            Check(13,"дк");
+            assert(B.TwoMics()==Kasper && B.Extra(12)==Receipt);
+            if (Kasper) Step(K::Tab);
+            Step(K::E);
+            RejectChords();
+            Step(Receipt ? K::Three:K::One);
+            assert(M.RowScene.Live() && M.RowScene.Scene.Refusal==!Kasper);
+            for (int I=0;I<12*Hz;++I) Step(I==6*Hz ? K::E:K::None);
+            Step(K::E);
+            if (Kasper) Step(K::Tab);
+            Check(14,"дк");
+            Step(K::E);
+            Step(Receipt ? K::Three:Kasper ? K::One:K::Two);
+            for (int I=0;I<10*Hz;++I) Step(I==6*Hz ? K::E:K::None);
+            Step(K::E);
+            assert(B.Page==15 && B.Extra(14)==Receipt && M.Story.Lead==Hero::Tsarev);
+            APosadkaMode Copy;
+            Copy.BeginChapters();
+            assert(Copy.ChapterDisk==M.ChapterDisk && Copy.Chapters.Book.Encode()==B.Encode());
+            ++Reloads;
+            if (Hz==30) After=M.ChapterDisk;
+            else assert(M.ChapterDisk==After);
+            Stops<<Path<<','<<Hz<<",15,дк,Царёв,51.560,-644.661,,0,"<<B.Encode()<<'\n';
         }
     }
     FPaths::Root=Old;
     Stops.close();
     assert(Stops);
-    std::printf("Early choices: %d conflicting inputs ignored across 8 decisions\n",Conflicts);
-    std::printf("First shift: %d continuous runs from prologue into #10, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,Reloads);
+    std::printf("Early choices: %d conflicting inputs ignored across %d decisions per run\n",Conflicts,Concert ? 12:8);
+    std::printf("First shift: %d continuous runs from prologue into #%d, %d journal reloads, same choices at 30/60/120 Hz\n",Runs,Concert ? 15:10,Reloads);
 }
 
 // Real-time route progress under the map must never consume dialog keys.

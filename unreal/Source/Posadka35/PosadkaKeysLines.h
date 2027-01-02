@@ -5,6 +5,7 @@
 #include "PosadkaEncore.h"
 #include "PosadkaFirstTake.h"
 #include "PosadkaRescue.h"
+#include <optional>
 #include <string_view>
 
 namespace PosadkaStory::Keys
@@ -85,8 +86,27 @@ inline bool Size(const Take& L,size_t Bytes)
 }
 
 inline constexpr int Rate=48000;
-inline std::vector<int16_t> Render(Cue At,const uint8_t* Data,size_t Bytes)
+
+// У «На спор» фон и реплика играют на разных компонентах. Огибающая
+// той же записи, что у микшера №47, отсчитывает время от начала реплики,
+// в том числе при возврате в середину слова после потери фокуса.
+struct EncoreBed
 {
+    std::optional<PosadkaConvoy::Dialogue::SpeechEnvelope> Speech;
+    size_t Frames=0;
+
+    float Gain(double Elapsed) const
+    {
+        if (!Speech || !(Elapsed>=0. && Elapsed<double(Frames)/Rate)) return 1.f;
+        const auto Frame=size_t(Elapsed*Rate);
+        if (Frame<Speech->Lead || Frame>=Frames) return 1.f;
+        return 1.f-Speech->Duck(Frame,Frames)/4800.f;
+    }
+};
+
+inline std::vector<int16_t> Render(Cue At,const uint8_t* Data,size_t Bytes,EncoreBed* Bed=nullptr)
+{
+    if (Bed) *Bed={};
     if (!At.Part || !(At.Elapsed>=0. && At.Elapsed<At.Part->LimitMs*.001) ||
         !PosadkaOpenAir::Dialogue::Valid(Data,Bytes,At.Part->LimitMs)) return {};
     // Один байт входного моно PCM16 24 кГц соответствует одному кадру
@@ -99,6 +119,15 @@ inline std::vector<int16_t> Render(Cue At,const uint8_t* Data,size_t Bytes)
     const PosadkaConvoy::Dialogue::Line Mic{{},L.Key,L.Speaker,L.Text,0,L.LimitMs,59-Pan,59+Pan};
     std::vector<int16_t> Pcm(Bytes*2);
     if (!PosadkaConvoy::Dialogue::Mix(Pcm,Mic,Data,Bytes)) return {};
+    if (Bed)
+    {
+        Bed->Frames=Bytes;
+        Bed->Speech.emplace(Bytes,[Data](size_t I)
+        {
+            const int Word=int(Data[I])+256*int(Data[I+1]);
+            return Word<32768 ? Word:Word-65536;
+        });
+    }
     if (Skip)
     {
         Pcm.erase(Pcm.begin(),Pcm.begin()+2*Skip);
@@ -107,5 +136,5 @@ inline std::vector<int16_t> Render(Cue At,const uint8_t* Data,size_t Bytes)
     }
     return Pcm;
 }
-std::vector<int16_t> Load(Cue At);
+std::vector<int16_t> Load(Cue At,EncoreBed* Bed=nullptr);
 }

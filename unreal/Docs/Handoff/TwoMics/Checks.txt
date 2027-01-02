@@ -1,0 +1,41 @@
+ChapterRun + ChapterEnding
+30 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+30 Hz: 7 + 3 outcomes, all chapters OK
+60 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+60 Hz: 7 + 3 outcomes, all chapters OK
+120 Hz: 35 landing choices restored, 1 unavailable, #87-91 OK
+120 Hz: 7 + 3 outcomes, all chapters OK
+30 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+60 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+120 Hz: 96 valid, 192 invalid, 7 endings + 3 provisional
+
+KeysTakes, partial checkout with only the five original PCM files for On the Bet
+KeysTakes: 111 lines
+5/111 mixed
+duet 30 Hz: 4/4 voice cues ducked, 323 frames, verse unity 138 frames
+solo 30 Hz: 4/4 voice cues ducked, 333 frames, verse unity 138 frames
+duet 60 Hz: 4/4 voice cues ducked, 650 frames, verse unity 276 frames
+solo 60 Hz: 4/4 voice cues ducked, 670 frames, verse unity 276 frames
+duet 120 Hz: 4/4 voice cues ducked, 1304 frames, verse unity 552 frames
+solo 120 Hz: 4/4 voice cues ducked, 1343 frames, verse unity 552 frames
+
+EncoreDuck, synthetic PCM
+30 Hz kept: 4 cues, 138 verse frames at unity
+60 Hz kept: 4 cues, 276 verse frames at unity
+120 Hz kept: 4 cues, 552 verse frames at unity
+30 Hz broken: 4 cues, 138 verse frames at unity
+60 Hz broken: 4 cues, 276 verse frames at unity
+120 Hz broken: 4 cues, 552 verse frames at unity
+
+HUD, extracted Canvas calls
+Garage take HUD 1280x720 20191 checks
+Garage take HUD 1024x768 20191 checks
+Garage take HUD 1920x1080 20191 checks
+Garage take HUD 2560x1080 20191 checks
+Garage take HUD 3840x1080 20191 checks
+
+PowerShell, simulated UAT and clients
+Win64 fixture passed: default, package-only, ZIP after smoke and 38 failure paths.
+
+BuildWindows.ps1 -ZipAfterSmoke, Linux
+Missing file: /opt/UnrealEngine-5.6/Engine/Build/BatchFiles/RunUAT.bat
