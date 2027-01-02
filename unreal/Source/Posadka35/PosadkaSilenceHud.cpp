@@ -94,9 +94,11 @@ void APosadkaHud::SilenceDirection(const APosadkaMode& Mode,float Top,float W,fl
     else if (V.Now==P::Choice)
     {
         const auto Options=B.OptionsNow();
+        const bool Both=B.BothTakes();
         for (int I=1;I<=Options.Count();++I)
             Label(FString::Printf(TEXT("%d    %s"),I,UTF8_TO_TCHAR(Options.Label(I))),
-                L,Y+21+(I-1)*34,18,I==3 ? Ice:Paper,783);
+                L,Y+(Both ? 10+(I-1)*27:21+(I-1)*34),18,I==3 ? Ice:Paper,783);
+        if (Both) Label(TEXT("E    Передать отцу последние слова сына наедине"),L,Y+91,18,Mint,783);
     }
     else if (V.Ready())
     {
@@ -105,7 +107,7 @@ void APosadkaHud::SilenceDirection(const APosadkaMode& Mode,float Top,float W,fl
             TEXT("Отец Бпанчика узнал стук ключей"),L,Y+20,19,Gold,783);
         Label(V.Pick==1 ? TEXT("Мама Бпанчика разрешила оставить голос в треке"):
             V.Pick==2 ? TEXT("Отец попросил убрать запись. Утюг выключил колонки"):
-            V.Family ? TEXT("Отец запишет концовку трека вместе с вами"):
+            V.MixWithFather() ? TEXT("Отец запишет концовку трека вместе с вами"):
             TEXT("Царёв передал отцу последние слова сына наедине"),L,Y+54,18,Ice,783);
         Label(TEXT("E    Подтвердить       Tab    Вернуться к выбору"),L,Y+88,18,Mint,783);
     }

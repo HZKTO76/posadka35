@@ -135,6 +135,7 @@ int main()
                         Draw(Options.Label(Pick));
                         for (int J=1;J<=Options.Count();++J) assert(Canvas.Has(Options.Label(J)));
                         assert(Canvas.Has("3    ")==(Family || Last));
+                        assert(Canvas.Has("E    Передать отцу")==(Family && Last));
                         if (Family) assert(Canvas.Has("пробного дубля"));
                         if (!Family && Last) assert(Canvas.Has("наедине"));
                         Digit=Pick;++Choices;

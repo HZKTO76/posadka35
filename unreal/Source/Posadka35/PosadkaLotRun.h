@@ -96,7 +96,7 @@ struct Take : Order
         *this={};
         if (B.Page!=77) return;
         Public=B.Choice[76]==2;
-        Family=B.Extra(76) && B.FamilyTake();
+        Family=B.Extra(76) && !B.SpokePrivately();
         if (O.Valid(B)) static_cast<Order&>(*this)=O;
         Cut(!Entered ? Phase::Entry:!Done ? Phase::Buzz:!Pick ? Phase::Choice:Phase::After);
     }

@@ -27,7 +27,7 @@ inline float Withdraw(const Take& V)
 inline bool Live(const Take& V)
 {
     return !(Pulling(V) && PullTime(V)>=.35f) &&
-        !(V.Pick==3 && !V.Family && (V.Now==Phase::Review || (V.Now==Phase::After && V.Part()==3)));
+        !(V.Pick==3 && !V.MixWithFather() && (V.Now==Phase::Review || (V.Now==Phase::After && V.Part()==3)));
 }
 inline float Press(const Take& V,int Channel)
 {

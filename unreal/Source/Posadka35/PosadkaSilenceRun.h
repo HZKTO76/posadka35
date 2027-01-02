@@ -15,17 +15,18 @@ struct Order
 {
     bool Entered=false,Muted=false;
     int Pick=0;
-    bool Marked=false;
+    bool Marked=false,PrivateWords=false;
     bool operator==(const Order&) const=default;
     bool Active() const {return Entered;}
     bool Valid(const Reading& B) const
     {
-        return B.Page==76 && Entered && Pick>=0 && Pick<=B.OptionsNow().Count() && (!Pick || Muted);
+        return B.Page==76 && Entered && Pick>=0 && Pick<=B.OptionsNow().Count() && (!Pick || Muted) &&
+               (!PrivateWords || (Pick==3 && B.BothTakes()));
     }
     std::string Save(const Reading& B,const std::string& Prior) const
     {
         if (!Valid(B)) return Prior;
-        return std::string(Marked ? "S76/2":"S76/1")+char('0'+Muted)+char('0'+Pick)+"/"+B.Encode();
+        return std::string(Marked ? "S76/2":"S76/1")+char('0'+Muted)+(PrivateWords ? 'P':char('0'+Pick))+"/"+B.Encode();
     }
     template<class Prior,class... Rest>
     bool Load(std::string_view S,Reading& B,Prior& P,Rest&... Older)
@@ -35,8 +36,8 @@ struct Order
         {
             Reading R;
             if ((!S.starts_with("S76/1") && !S.starts_with("S76/2")) || S.size()<=8 || S[7]!='/' ||
-                S[5]<'0' || S[5]>'1' || S[6]<'0' || S[6]>'3' || !R.Decode(S.substr(8))) return false;
-            Next={true,S[5]=='1',S[6]-'0',S[4]=='2'};
+                S[5]<'0' || S[5]>'1' || (S[6]!='P' && (S[6]<'0' || S[6]>'3')) || !R.Decode(S.substr(8))) return false;
+            Next={true,S[5]=='1',S[6]=='P' ? 3:S[6]-'0',S[4]=='2',S[6]=='P'};
             if (!Next.Valid(R)) return false;
             B=R;P={};((Older={}),...);
         }
@@ -57,6 +58,7 @@ struct Take : Order
     static constexpr double Hold=.90;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
+    bool MixWithFather() const {return Family && !PrivateWords;}
     bool Ready() const {return Now==Phase::Review;}
     Order Progress() const {return static_cast<const Order&>(*this);}
     void Cut(Phase P){Now=P;T=0.;}
@@ -80,7 +82,7 @@ struct Take : Order
     Word Say(int I) const
     {
         if (I<0 || I>=Parts()) return Quiet;
-        return Cue(Now,I,Hurt,Towed,LastCall,Mechanic,Family,Pick);
+        return Cue(Now,I,Hurt,Towed,LastCall,Mechanic,MixWithFather(),Pick);
     }
     Word Say() const {return Say(Part());}
     bool Audible() const {return !Say().Silent;}
@@ -136,13 +138,19 @@ struct Take : Order
             }
             return;
         case Phase::Choice:
-            if (!E && !Tab && Digit>=1 && Digit<=((Family || LastCall) ? 3:2))
+            // Развести личное сообщение и разрешение семьи на трек.
+            // Цифра 3 при двух записях сохраняет прежний исход.
+            if (E && !Tab && !Digit && Family && LastCall)
+            {
+                PrivateWords=true;Pick=3;Cut(Phase::After);
+            }
+            else if (!E && !Tab && Digit>=1 && Digit<=((Family || LastCall) ? 3:2))
             {
                 Pick=Digit;Cut(Phase::After);
             }
             return;
         case Phase::Review:
-            if (Tab && !E && !Digit) {Pick=0;Cut(Phase::Choice);}
+            if (Tab && !E && !Digit) {PrivateWords=false;Pick=0;Cut(Phase::Choice);}
             return;
         default:break;
         }

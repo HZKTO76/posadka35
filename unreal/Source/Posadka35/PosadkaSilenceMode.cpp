@@ -47,6 +47,7 @@ bool APosadkaMode::TickSilence(float Dt)
         else if (V.HasSound()) SilenceSound();
         return true;
     }
+    if (V.Now==X::Phase::Choice && (Key(EKeys::Enter) || (Back && (E || R || Tab || N)))) return true;
     if (Back || !Tsarev) {StopStarlet();return true;}
     // Защитная пауза в конце очереди приостанавливает часы, но не явный повтор.
     if (!Replay && (!std::isfinite(Dt) || Dt<=0.f)) return true;
@@ -66,7 +67,7 @@ bool APosadkaMode::TickSilence(float Dt)
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Progress()==O && O.Valid(B) && O.Pick && B.Record(O.Pick,true))
     {
-        B.KeyEcho=O.Marked;
+        B.KeyEcho=O.Marked;B.PrivateWords=O.PrivateWords;
         StopStarlet();O={};SaveChapters();
         return true;
     }
