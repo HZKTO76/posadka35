@@ -17,37 +17,141 @@ inline PosadkaStory::Handset::Mesh WatchInterior()
         Vinyl{0x101316,.48f,.016f},Pad{0x1b1c1e,.56f,.012f},Steel{0x656668,.29f,.85f},
         Seal{0x080909,.62f,.0f},Night{0x050a11,.88f,0.f},Orange{0x973410,.34f,.02f};
     PosadkaStory::Handset::Mesh M;
-    // Кант и горизонтальные утяжки спинок, подголовники на двух прутках.
+    // Профиль кресла относительно корня водительской посадки, в см.
+    // Поясничный валик, утопленная спинка под лопатками и боковые упоры.
+    const auto Bell=[](double X){return std::exp(-X*X);};
+    const auto Back=[&](double Y,double Z)
+    {
+        const double Wing=Bell((std::abs(Y)-20.)/4.4);
+        return -6.85-.234*Z+.4*Bell((Z-64.)/8.)+1.17*Bell((Z-38.)/8.)-1.55*Bell((Z-57.5)/8.)+
+               Wing*(1.53+3.36*Bell((Z-37.)/13.));
+    };
+    const auto Seat=[&](double X,double Y)
+    {
+        const double Front=std::max(0.,X);
+        return 13.36+.16*Front+.014*Front*Front+.014*std::min(X,0.)*std::min(X,0.)+
+            1.05*(1.-Bell(Y/9.))+3.1*Bell((std::abs(Y)-20.5)/4.)-4.9*Bell((X-31.)/5.5);
+    };
+    // Скруглённый край уходит под кант без ступеньки в нормалях.
+    const auto Roll=[](double K)
+    {
+        const double T=std::max(0.,1.-K);
+        return T*T;
+    };
     for (double Y:{0.,64.})
     {
-        Plaque(M,{-34.,Y,52.},47.,58.,13.,6.,Vinyl,10,Axis::Back);
-        Plaque(M,{-22.,Y,54.},39.,50.,2.4,5.,Cloth,10,Axis::Back);
+        const auto Panel=[&](bool Upright,double U,double V)
+        {
+            const double Side=(.5-U)*46.,T=Upright ? 18.+62.*V:30.-43.*V;
+            const double Edge=std::min(V,1.-V);
+            const double Welt=std::abs(Side)-15.5;
+            const double EdgeRoll=3.6*Roll((23.-std::abs(Side))*.28)+2.7*Roll(Edge*15.);
+            const double Quilt=.22*Bell(Welt/.65)+.15*Bell(Side/17.)*std::pow(std::cos(Pi*V*8.),10.);
+            const double D=EdgeRoll+Quilt;
+            return Upright ? Point{Back(Side,T)-D,Y+Side,T}:Point{T,Y+Side,Seat(T,Side)-D};
+        };
+        for (bool Upright:{false,true})
+        {
+            // Сплошная ткань с утяжками. Виниловая полоса защищает
+            // наружный край, по стыку проходит строчка светлой нитью.
+            Drapery(M,32,Upright ? 48:40,[&](double U,double V){return Panel(Upright,U,V);},
+                [&](double U,double V)
+                {
+                    const double S=std::abs(U-.5);
+                    const double Grain=.035*std::cos(98.*U+6.*V)*std::sin(83.*V);
+                    return Shade(S>.34 ? Pad:Cloth,1.+Grain-.18*std::pow(std::cos(Pi*8.*V),10.)-.24*Bell((S-.34)/.009));
+                });
+            // Заворот ткани внутрь каркаса по всему периметру.
+            // Порядок обхода даёт наружную нормаль на всех четырёх торцах.
+            for (int Edge=0;Edge<4;++Edge)
+                Drapery(M,Edge%2 ? (Upright ? 48:40):32,2,[&](double U,double V)
+                {
+                    const double A=Edge==0 ? 1.-U:Edge==1 ? 0.:Edge==2 ? U:1.;
+                    const double B=Edge==0 ? 0.:Edge==1 ? U:Edge==2 ? 1.:1.-U;
+                    auto P=Panel(Upright,A,B);
+                    const double Inset=V*V;
+                    P.Y+=(Y-P.Y)*.11*Inset;
+                    if (Upright)
+                    {
+                        P.X+=(-6.85-.234*P.Z-7.-P.X)*V;
+                        P.Z+=(49.-P.Z)*.07*Inset;
+                    }
+                    else
+                    {
+                        P.Z+=(6.-P.Z)*V;
+                        P.X+=(8.5-P.X)*.12*Inset;
+                    }
+                    return P;
+                },[&](double,double V){return Shade(Vinyl,1.-.22*V);});
+            for (double Sign:{-1.,1.})
+            {
+                const auto Run=[&](double U,double V)
+                {
+                    const double Side=Sign*15.45+.21*std::cos(2.*Pi*U);
+                    auto P=Panel(Upright,.5-Side/46.,V);
+                    const double Offset=.10+.21*std::sin(2.*Pi*U);
+                    if (Upright) P.X+=Offset;
+                    else P.Z+=Offset;
+                    return P;
+                };
+                Drapery(M,6,40,Run,[&](double,double){return Vinyl;});
+            }
+        }
+        // Каркас с наклоном спинки. Ось шарнира на уровне подушки.
+        const auto Base=M.Vertices.size();
+        Plaque(M,{-10.5,Y,48.},47.,64.,8.,4.7,Vinyl,10,Axis::Back);
+        for (auto K=Base;K<M.Vertices.size();++K)
+        {
+            auto& V=M.Vertices[K];
+            V.Position[0]+=float(-6.85-.234*V.Position[2]);
+            V.Normal[2]+=.234f*V.Normal[0];
+            const float N=std::sqrt(V.Normal[0]*V.Normal[0]+V.Normal[1]*V.Normal[1]+V.Normal[2]*V.Normal[2]);
+            for (auto& D:V.Normal) D/=N;
+        }
+        Plaque(M,{7.,Y,4.},46.,47.,7.,5.,Vinyl,10,Axis::Top);
         for (double S:{-1.,1.})
         {
-            Plaque(M,{-23.,Y+S*20.,53.},8.,50.,6.,3.5,Pad,8,Axis::Back);
-            M.Part({-24.,Y+S*7.,78.},Axis::Top,0.,0.,8,
-                {{0.,.69,0.,Steel},{15.,.69,0.,Steel}});
+            M.Part({-27.,Y+S*7.,78.},Axis::Top,0.,0.,12,
+                {{0.,.62,0.,Steel},{15.,.62,0.,Steel}});
+            M.Part({-27.,Y+S*7.,79.},Axis::Top,0.,0.,12,
+                {{0.,1.56,0.,Seal},{1.6,1.56,0.,Seal},{1.95,1.28,68.,Pad}});
         }
-        for (int J=0;J<7;++J)
-        {
-            Plaque(M,{-19.7,Y,38.+5.*J},31.,.47,.32,.21,Vinyl,4,Axis::Back);
-            for (int I=-11;I<=11;++I)
-                Plaque(M,{-19.41,Y+I*1.24,38.1+5.*J},.76,.09,.05,.041,Stitch,2,Axis::Back);
-        }
-        Plaque(M,{-31.,Y,95.},29.,20.,14.,6.,Pad,12,Axis::Back);
-        Plaque(M,{-18.,Y,95.},25.,17.,2.,5.,Cloth,10,Axis::Back);
-        Plaque(M,{-16.2,Y,94.},24.,.22,.4,.1,Vinyl,4,Axis::Back);
+        M.Part({-31.,Y,95.},Axis::Back,7.,3.45,14,{{0.,6.,-60.,Pad},{2.,7.,-12.,Vinyl},{9.,7.,0.,Vinyl},
+            {10.,7.1,0.,Stitch},{10.16,7.1,10.,Stitch},{12.,6.7,26.,Pad},{14.,5.1,58.,Cloth},{14.9,3.,80.,Cloth}});
+        Plaque(M,{-16.25,Y,94.},16.,.22,.4,.1,Vinyl,4,Axis::Back);
     }
     // Окно с двумя далёкими рядами огней станции за стойками.
     Plaque(M,{-138.,24.,81.},268.,121.,1.5,4.,Night,5,Axis::Back);
-    Plaque(M,{-96.,24.,55.},148.,29.,6.,4.,Vinyl,6,Axis::Back);
+    // Спинка дивана с утопленным центром, полка у стекла и обивка пола.
+    Plaque(M,{-96.,32.,41.},149.,58.,8.,6.,Pad,7,Axis::Back);
+    Plaque(M,{-89.,32.,42.},91.,48.,3.,3.,Cloth,7,Axis::Back);
+    Plaque(M,{-114.,32.,66.},147.,39.,3.,1.,Vinyl,5,Axis::Top);
+    Plaque(M,{-20.,32.,0.},150.,198.,5.6,2.,Seal,5,Axis::Top);
+    for (int I=-1;I<=1;I+=2)
+    {
+        const double Y=32.+I*36.;
+        Plaque(M,{-95.,Y,69.},23.,16.,9.,5.,Vinyl,7,Axis::Back);
+        Plaque(M,{-86.4,Y,70.},19.,11.,1.,3.,Cloth,6,Axis::Back);
+        const auto Trim=M.Vertices.size();
+        Plaque(M,{},95.,74.,6.,4.,Seal,5,Axis::Back);
+        Yaw(M,Trim,{-64.,32.+I*78.,38.},I<0 ? 90.:-90.);
+    }
+    // Окна вокзала на разных высотах, с разрывами между корпусами.
     for (int I=-8;I<=10;++I)
     {
+        if (I==-3 || I==1 || I==7) continue;
         const double Y=I*10.7+1.47*std::cos(2.*I);
-        M.Part({-132.,Y,77.+std::sin(I*2.6)},Axis::Back,0.,0.,6,
-            {{0.,.95,0.,Orange},{.5,.8,28.,Orange},{.7,.54,71.,Light}});
+        const double Z=80.+4.2*std::sin(I*2.6);
+        const double R=.93+.3*std::sin(I*7.);
+        M.Part({-132.,Y,Z},Axis::Back,0.,0.,6,
+            {{0.,R,0.,Orange},{.5,R*.82,28.,Orange},{.7,R*.49,71.,Light}});
+        if (I>=-1 && I<=4)
+            Plaque(M,{-133.,Y,94.},4.,1.1,.8,.38,I==2 ? Steel:Orange,4,Axis::Back);
     }
-    for (double Y:{-35.,96.})
+    // Дорожки обогрева лежат ближе к камере, чем огни за стеклом.
+    for (int J=0;J<7;++J)
+        Plaque(M,{-121.,32.,72.5+J*5.5},148.,.098,.08,.04,Seal,3,Axis::Back);
+    for (double Y:{-42.,106.})
     {
         const auto B=M.Vertices.size();
         Plaque(M,{},114.,39.,6.,5.,Vinyl,8,Axis::Back);

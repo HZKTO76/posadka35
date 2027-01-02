@@ -87,7 +87,9 @@ void WarmRuns(const fs::path& Root)
                     assert(V.Now==P::Greeting && !V.Draft && M.WarmCues.back()==S::Event::Greeting);
                     Key(K::Tab);assert(M.Story.Lead==Hero::Tsarev);
                     Until(P::Unbox);assert(M.WarmCues.back()==S::Event::Unbox);
-                    Until(P::Ponder);Until(P::Vow);Until(P::Call);
+                    Until(P::Ponder);
+                    assert(M.WarmCues.back()==S::Event::Ponder);
+                    Until(P::Vow);Until(P::Call);
                     assert(M.WarmCues.back()==S::Event::Call);
                     Until(P::Squint);Key(Select);
                     assert(V.Now==P::Squint && !V.Draft);

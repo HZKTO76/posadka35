@@ -39,7 +39,15 @@ def render(args):
         for n in range(69 if clip else 11):
             tick, lens = pose(src, scene, props, lamps, actors)
             assert tick == (n*8 if clip else n)
-            if args.rim:
+            if args.seat:
+                if n != 10:
+                    continue
+                camera(scene, lens[:3], lens[3:6], lens[6])
+                bpy.ops.render.render(write_still=True)
+                subprocess.run(ff+['-i',path,'-frames:v','1','-q:v','2',args.out/'driver.jpg'], check=True)
+                scene.render.resolution_x, scene.render.resolution_y = 576, 384
+                camera(scene, (20, 56, 130), (-14, 0, 108), 60)
+            elif args.rim:
                 if n != 10:
                     continue
                 scene.render.resolution_x, scene.render.resolution_y = 448, 334
@@ -66,5 +74,6 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--foley', type=Path)
     mode.add_argument('--rim', action='store_true', help='План 137, контроль хвата на такте 339')
+    mode.add_argument('--seat', action='store_true', help='План 137 и посадка сбоку на такте 339')
     parser.set_defaults(cuts=True)
     render(parser.parse_args())

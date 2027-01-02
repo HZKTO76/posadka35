@@ -69,17 +69,22 @@ inline PosadkaFace::Cue Suspicion(const Take& V)
     const float Side=Beat(T,1.49f,1.73f,3.86f,4.28f);
     const float Turn=Beat(T,1.60f,2.37f,3.84f,4.60f);
     const float Doubt=Beat(T,1.17f,1.71f,3.98f,4.54f);
+    // Пока Царёв молчит, Утюг проверяет, не дрогнули ли губы друга,
+    // и снова смотрит ему в глаза. Подбородок следует с задержкой.
+    const float Check=Beat(T,2.55f,2.65f,2.84f,2.97f);
+    const float Dip=Beat(T,2.66f,2.94f,3.01f,3.41f);
+    const float Press=Beat(T,2.99f,3.33f,3.51f,4.11f);
     PosadkaFace::Cue F;
     // Пассажирское место справа (+Y в UE). Сначала саккада,
     // затем шея догоняет взгляд и глаза возвращаются ближе к центру.
     F.DriverYaw=18.f*Turn;
-    F.DriverPitch=-6.f*Read-3.1f*Doubt;
-    F.Glance=.105f*Read+.46f*Side-.19f*Turn;
-    F.Pitch=-.27f*Read+.067f*Doubt;
-    F.Squint=.055f+.23f*Doubt;
-    F.Brow=.28f*Read-.65f*Doubt;
-    F.Tension=.22f+.58f*Doubt;
-    F.Downturn=.52f+.11f*Doubt;
+    F.DriverPitch=-6.f*Read-3.1f*Doubt-1.22f*Dip;
+    F.Glance=.105f*Read+.46f*Side-.19f*Turn-.019f*Check;
+    F.Pitch=-.27f*Read+.067f*Doubt-.081f*Check+.019f*Dip;
+    F.Squint=.055f+.14f*Doubt+.105f*Press;
+    F.Brow=.28f*Read-.54f*Doubt+.11f*Dip-.27f*Press;
+    F.Tension=.22f+.44f*Doubt+.30f*Press;
+    F.Downturn=.52f+.11f*Doubt+.14f*Press;
     return F;
 }
 inline bool Show(const Take& V,int I)

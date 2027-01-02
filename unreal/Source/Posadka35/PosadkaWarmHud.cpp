@@ -28,8 +28,11 @@ void APosadkaHud::WarmDirection(const APosadkaMode& Mode,float Top,float W,float
         const float Footer=H-36.f-(Warn ? 26.f:0.f);
         Box(X,Y,828,H-Y-12,Ink);
         Box(X,Y,4,H-Y-12,Mint);
-        if (Wait || *V.Who()) Label(Wait ? TEXT("КИОСК"):UTF8_TO_TCHAR(V.Who()),X+20,Y+25,16,Mint,110);
-        if (*V.Line()) Label(UTF8_TO_TCHAR(V.Line()),X+136,Y+25,20,Paper,671);
+        if (V.Caption())
+        {
+            if (Wait || *V.Who()) Label(Wait ? TEXT("КИОСК"):UTF8_TO_TCHAR(V.Who()),X+20,Y+25,16,Mint,110);
+            if (*V.Line()) Label(UTF8_TO_TCHAR(V.Line()),X+136,Y+25,20,Paper,671);
+        }
         if (Edit)
         {
             Label(TEXT("1    Стереть запись и позвать Каспера на чай"),X+20,Y+55,18,Mint,785);

@@ -191,6 +191,7 @@ void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& 
     int I=0;
     for (P Scene:{P::Greeting,P::Unbox,P::Ponder,P::Vow,P::Call,P::Squint,P::Edit,P::TakeOne})
     {
+        if (Scene==P::TakeOne) V.Draft=3;
         V.Cut(Scene);
         const double Span=Scene==P::Edit ? 2.:W::Take::Duration(Scene);
         float Near=1.e5f,Far=0,Raise=0,Smile=0,Jaw=0,Speed=0,Wrist=0;
@@ -253,6 +254,7 @@ void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& 
             assert(Parcel.Desk>.1f && Parcel.BladeMin>0 && Parcel.Props>.1f && Parcel.Digits>.1f);
         }
         if (Scene==P::Edit) assert(!Jaw && !Smile);
+        if (Scene==P::TakeOne && !Friend) assert(Jaw>.4f);
         if (Scene==P::Unbox) assert(Jaw>.45f && Smile>.4f);
         if (Scene==P::Ponder && !Friend) assert(!Hits && Near>.1f && Far<2.5f);
         assert(Speed<3.6f && Wrist<60.f);

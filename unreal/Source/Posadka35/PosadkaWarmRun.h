@@ -38,7 +38,41 @@ enum class Phase {Idle,Arrival,Debt,Choose,Wait,Miss,Reply,Sketch,Read,Review,
                   Greeting,Unbox,Ponder,Vow,Call,Squint,Edit,TakeOne,Watch};
 enum class Voice {None,Tsarev,Utug,Kasper};
 enum class Event {Train,Tea,Cancel,Beat,Miss,Paper,Pen,Reveal,
-                  Greeting,Unbox,Vow,Call,Squint,TakeOne,Erase,Watch};
+                  Greeting,Unbox,Vow,Call,Squint,TakeOne,Erase,Watch,Ponder};
+
+// Один план реплик для мимики, титров и звука. Время в мс от начала
+// фазы, в распаковке оба актёра звучат в одной непрерывной очереди.
+namespace Dialogue
+{
+struct Line
+{
+    const char* Key;
+    Voice Role;
+    const char* Text;
+    int StartMs,LimitMs;
+    Phase Scene;
+    int Draft=0;
+};
+inline constexpr Line Lines[]={
+    {"m37_reel_hello",Voice::Tsarev,"Охаёшечки, даттебаёшечки!",80,3120,Phase::Greeting},
+    {"m37_reel_oven",Voice::Tsarev,"Мразота моя, опять заела?",80,2400,Phase::Unbox},
+    {"m37_reel_crust",Voice::Utug,"Я ж тебе корочку берегла…",2600,2400,Phase::Unbox},
+    {"m37_reel_think",Voice::Tsarev,"Высокая кухня. А посадка низкая.",550,3120,Phase::Ponder},
+    {"m37_reel_club",Voice::Utug,"За грязнульками в клуб? Никогда!",80,3000,Phase::Vow},
+    {"m37_reel_daisies",Voice::Utug,"Ань, везу ромашки!",1100,1980,Phase::Call},
+    {"m37_reel_tea",Voice::Tsarev,"Всё стёр. Каспер, ставь чайник.",80,3520,Phase::TakeOne,1},
+    {"m37_reel_basket",Voice::Tsarev,"В возврат идёт только брак корзины.",80,3520,Phase::TakeOne,2},
+    {"m37_reel_beat",Voice::Tsarev,"Только шумы. Каспер, запишем бит?",80,3520,Phase::TakeOne,3}
+};
+inline constexpr const Line* Select(Phase Scene,int Draft,int Slot=0)
+{
+    if (Slot<0) return nullptr;
+    for (const auto& L:Lines)
+        if (L.Scene==Scene && (!L.Draft || L.Draft==Draft) && Slot--==0) return &L;
+    return nullptr;
+}
+}
+
 struct Take
 {
     Phase Now=Phase::Idle;
@@ -49,16 +83,30 @@ struct Take
     // слоте K37 затем останется та же задача, что при прямом выборе.
     int Draft=0;
     bool Filming() const {return Now>=Phase::Greeting && Now<=Phase::Watch;}
+    const Dialogue::Line* Speech() const
+    {
+        if (!Filming()) return nullptr;
+        if (Now==Phase::Unbox)
+        {
+            const auto* Answer=Dialogue::Select(Now,Draft,1);
+            if (Answer && T+1.e-6>=Answer->StartMs*.001) return Answer;
+        }
+        return Dialogue::Select(Now,Draft);
+    }
     float SpeechTime() const
     {
-        const double Start=Now==Phase::Unbox && T>=2.6 ? 2.6:Now==Phase::Ponder ? .55:
-            Now==Phase::Call ? 1.10:.08;
-        return float(T-Start);
+        const auto* L=Speech();
+        return L ? float(T-L->StartMs*.001):0.f;
     }
     float SpeechLength() const
     {
-        return Now==Phase::Unbox ? 2.4f:Now==Phase::Call ? 1.98f:
-            Now==Phase::Vow ? 3.f:Now==Phase::TakeOne ? 3.52f:3.12f;
+        const auto* L=Speech();
+        return L ? float(L->LimitMs*.001):0.f;
+    }
+    bool Caption() const
+    {
+        const auto* L=Speech();
+        return !L || (T+1.e-6>=L->StartMs*.001 && T+1.e-6<(L->StartMs+L->LimitMs)*.001);
     }
     bool Active() const {return Now!=Phase::Idle;}
     bool CanJoin() const {return Past!=2;}
@@ -73,7 +121,7 @@ struct Take
     }
     bool Audible() const
     {
-        if (Filming()) return Now!=Phase::Ponder && Now!=Phase::Edit;
+        if (Filming()) return Now!=Phase::Edit;
         return Now==Phase::Arrival || Now==Phase::Wait || Now==Phase::Miss ||
             Now==Phase::Reply || Now==Phase::Sketch || Now==Phase::Read;
     }
@@ -81,6 +129,7 @@ struct Take
     {
         if (Now==Phase::Greeting) return Event::Greeting;
         if (Now==Phase::Unbox) return Event::Unbox;
+        if (Now==Phase::Ponder) return Event::Ponder;
         if (Now==Phase::Vow) return Event::Vow;
         if (Now==Phase::Call) return Event::Call;
         if (Now==Phase::Squint) return Event::Squint;
@@ -110,11 +159,9 @@ struct Take
     }
     Voice Speaker() const
     {
+        if (const auto* L=Speech()) return L->Role;
         switch (Now)
         {
-        case Phase::Greeting:case Phase::Ponder:case Phase::TakeOne:return Voice::Tsarev;
-        case Phase::Unbox:return T<2.6 ? Voice::Tsarev:Voice::Utug;
-        case Phase::Vow:case Phase::Call:return Voice::Utug;
         case Phase::Arrival:case Phase::Choose:return Voice::Tsarev;
         case Phase::Debt:case Phase::Reply:case Phase::Sketch:return Voice::Kasper;
         case Phase::Miss:case Phase::Read:return Voice::Utug;
@@ -137,18 +184,10 @@ struct Take
     }
     const char* Line() const
     {
+        if (const auto* L=Speech()) return L->Text;
         switch (Now)
         {
-        case Phase::Greeting:return "Охаёшечки, даттебаёшечки!";
-        case Phase::Unbox:return T<2.6 ? "Мразота моя, опять заела?" : "Я ж тебе корочку берегла…";
-        case Phase::Ponder:return "Высокая кухня. А посадка низкая.";
-        case Phase::Vow:return "За грязнульками в клуб? Никогда!";
-        case Phase::Call:return "Ань, везу ромашки!";
-        case Phase::Squint:return "";
         case Phase::Edit:return "Звонок попал в дубль. Что оставить?";
-        case Phase::TakeOne:return Draft==1 ? "Всё стёр. Каспер, ставь чайник.":
-            Draft==2 ? "В возврат идёт только брак корзины.":
-            "Только шумы. Каспер, запишем бит?";
         case Phase::Watch:return T<.12 ? "" : T<1.48 ? "Почём ромашки?" :
             T<2.90 ? "Сообщение удалено" : "";
         case Phase::Arrival:return Poster==2 ? "Каспер, ты зачем на нашей афише меню написал?":

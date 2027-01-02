@@ -97,7 +97,7 @@
 #include "PosadkaProofSound.h"
 #include "PosadkaAppraisalSound.h"
 #include "PosadkaMarketSound.h"
-#include "PosadkaWarmSound.h"
+#include "PosadkaWarmLines.h"
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -252,6 +252,7 @@ struct APosadkaMode
         PosadkaSuite::Take Suite;
         PosadkaFund::Take Pool;
         PosadkaStudio::Take Studio;
+        PosadkaWarm::Take Warm;
     } Motel;
     PosadkaStory::Campaign Story;
     TWeakObjectPtr<UAudioComponent> CylinderNotice;
@@ -846,6 +847,13 @@ std::vector<int16_t> Play(const Take& V,const PosadkaSound::Master* Master)
     return Render(V,Master,[](auto&,const auto&){return false;});
 }
 }
+namespace PosadkaWarm::Dialogue
+{
+Stereo Play(const Take& V,Event Cue,const PosadkaSound::Master* Master)
+{
+    return Render(V,Cue,Master,[](auto&,const auto&){return false;});
+}
+}
 #include "ChapterAudio.inl"
 
 
@@ -1072,6 +1080,25 @@ void CheckWarmAudio()
     }
     M.StopWarmSound();M.StopWarmSound();
     assert(!M.WarmNotice.IsValid() && !Device.Playing && Device.Starts==Before+8);
+    using PosadkaWarm::Phase;
+    auto& V=M.Motel.Warm;
+    for (const auto Scene:{Phase::Greeting,Phase::Unbox,Phase::Ponder,Phase::Vow,Phase::Call,
+                           Phase::Squint,Phase::Edit,Phase::TakeOne,Phase::Watch})
+    {
+        V.Cut(Scene);
+        V.Draft=Scene>=Phase::TakeOne ? 1:0;
+        const int Started=Device.Starts;
+        M.WarmSound(V.Sound());
+        if (Scene==Phase::Ponder || Scene==Phase::Edit)
+            assert(Device.Starts==Started && !M.WarmNotice.IsValid());
+        else
+        {
+            assert(M.WarmNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Device.Starts==Started+1 && Device.Wave->Queued==Sound(V.Sound(),&M.StoryMaster));
+            assert(std::abs(Device.Duration-V.Duration(Scene)-.08)<.0001);
+        }
+        M.StopWarmSound();
+    }
 }
 
 void CheckSpotAudio()
