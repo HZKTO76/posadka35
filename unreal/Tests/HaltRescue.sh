@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Из unreal/. ENTRY=1 для подхода, VIEWS=1 для выхода за врачом, PAPER=1 для билета. Blender 4.3 и шумы №79.
+# Из unreal/. RELEASE=1 для отвода руки, ENTRY=1 для подхода, VIEWS=1 для выхода за врачом, PAPER=1 для билета. Blender 4.3 и шумы №79.
 set -euo pipefail
 data=${1:?Content/PosadkaData}
 out=${2:?Saved/HaltRescue}
@@ -8,13 +8,14 @@ src=Source/Posadka35
 mkdir -p "$out"
 read -ra opts <<< "${FLAGS:--O2}"
 cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Werror -Wshadow -pedantic -UNDEBUG)
-for part in Call Steps Clearance Door Sound PaperHands Cradle Ticket; do
+for part in Call Steps Clearance Door Sound PaperHands Cradle Ticket Return; do
     "${cc[@]}" -I"$src" "Tests/Halt$part.cpp" -o "$out/Halt$part"
     args=("$data" "$utug")
     if [[ $part == Sound || $part == Door || $part == Ticket ]]; then args=(); fi
     "$out/Halt$part" "${args[@]}" > "$out/halt-${part,,}.csv"
 done
 "$out/HaltCradle" "$data" "$utug" --taps > "$out/halt-taps.csv"
+"$out/HaltCradle" "$data" "$utug" --withdraw > "$out/withdraw.csv"
 "${cc[@]}" -I"$src" Tests/HaltExport.cpp -o "$out/HaltExport"
 for plan in 1 2 3 4 5 6; do
     "$out/HaltExport" "$data" "$utug" "$out" "$plan" --cuts > "$out/plan$plan.csv"
@@ -50,6 +51,34 @@ if [[ ${ENTRY:-0} == 1 ]]; then
     ffmpeg -v error -y -i "$out/pre.jpg" -i "$out/post.jpg" \
         -filter_complex "hstack=inputs=2,pad=iw:ih+72:0:36:0x101c28,drawbox=x=535:y=36:w=2:h=224:c=0x101c28:t=fill,drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xffc589:x=16:y=8:text='До',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0x78e1c5:x=552:y=8:text='После',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=white:x=16:y=h-26:text='№79   /   У койки Антона    ·    Камера 715    ·    2,87 с',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xbad1df:x=w-tw-16:y=h-26:text='Blender 4.3 Cycles вне UE'" \
         -frames:v 1 -q:v 2 "$out/Shot.jpg"
+fi
+if [[ ${RELEASE:-0} == 1 ]]; then
+    old=$(mktemp -d "$out/release.XXXXXXXX")
+    base=18736ae0de7984e45735be4236ae7b2c706d657f
+    for part in Stage Exit Paper; do
+        f="PosadkaHalt$part.h"
+        git show "$base:unreal/$src/$f" > "$old/$f"
+    done
+    "${cc[@]}" -I"$old" -I"$src" Tests/HaltCradle.cpp -DP35_CRADLE_BASELINE -o "$old/base"
+    "$old/base" "$data" "$utug" --withdraw > "$out/withdraw-before.csv"
+    # StarletCast включает общую постановку по относительному пути.
+    # При сравнении обе цепочки включений должны видеть одну версию №79.
+    sed 's|../Source/Posadka35/||g' Tests/StarletCast.h > "$old/StarletCast.h"
+    cp "$src/PosadkaStarletStage.h" Tests/HaltSteps.cpp "$old/"
+    "${cc[@]}" -I"$old" -I"$src" -ITests "$old/HaltSteps.cpp" -DP35_CRADLE_BASELINE -o "$old/steps"
+    "$old/steps" "$data" "$utug" > "$out/steps-before.csv"
+    "${cc[@]}" -I"$old" -I"$src" Tests/HaltExitView.cpp -o "$out/release-pre"
+    "${cc[@]}" -I"$src" Tests/HaltExitView.cpp -o "$out/release-post"
+    show=("${BPY:-python3}" -B Tests/HaltExitView.py)
+    for version in pre post; do
+        "${show[@]}" track "$out/release-$version" "$data" "$utug" "$out/release-$version.mp4" --release --samples 8
+        "${show[@]}" track "$out/release-$version" "$data" "$utug" "$out/release-$version.jpg" --release --samples 7 --tick 436 --cuts
+    done
+    "${show[@]}" compare "$out/release-pre.mp4" "$out/release-post.mp4" "$out/Release.mp4" --release
+    ffmpeg -loglevel error -y -ss 1.3 -i "$out/Release.mp4" -frames:v 1 -q:v 2 "$out/Release.jpg"
+    ffmpeg -v error -y -i "$out/release-pre.jpg" -i "$out/release-post.jpg" \
+        -filter_complex "hstack=inputs=2,pad=iw:ih+72:0:36:0x101c28,drawbox=x=535:y=36:w=2:h=224:c=0x101c28:t=fill,drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xffc589:x=16:y=8:text='До',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0x78e1c5:x=552:y=8:text='После',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=white:x=16:y=h-26:text='№79   /   Я за врачом    ·    Камера 721    ·    3,63 с',drawtext=font='DejaVu Sans':fontsize=17:fontcolor=0xbad1df:x=w-tw-16:y=h-26:text='Blender 4.3 Cycles вне UE'" \
+        -frames:v 1 -q:v 2 "$out/Reply.jpg"
 fi
 if [[ ${VIEWS:-0} == 1 ]]; then
     old=$(mktemp -d "$out/base.XXXXXXXX")

@@ -28,9 +28,10 @@ inline constexpr Step Out[]={
     {-7,-41,10},{-21,-51,-50},{-32,-84,-90},{-26,-129,-61},
     {11,-157,-18},{62,-157,14},{110,-136,39},{144,-92,57},
     {173,-43,54},{205,2,46},{237,31,26},{254,40,3},{256,40,0}};
+// Заходим ближе к середине проёма, чтобы рукав миновал левый косяк.
 inline constexpr Step Back[]={
-    {256,40,0},{269,40,0},{299,41,2},{331,42,0},{352,40,-17},
-    {358,36,-62},{357,35,-119},{349,38,-168},{325,44,-184},
+    {256,40,0},{269,41,0},{299,45,2},{331,47,0},{352,43,-17},
+    {358,36,-62},{357,35,-119},{349,38,-168},{325,46,-184},
     {291,46,-187},{263,40,-170},{248,36,-151},{231,23,-133},{205,0,-132},
     {173,-43,-126},{144,-92,-123},{110,-136,-141},{62,-157,-166},
     {11,-157,-198},{-26,-129,-241},{-32,-84,-270},{-21,-51,-300},
@@ -74,6 +75,14 @@ struct Path
             const bool Still=I<=0 || I>=Count-1;
             const auto M=At(I<=0 ? 0.:I>=Count-1 ? double(Count):I+.5);
             Heading=M.Yaw;
+            if ((!Return && I<=0) || (Return && I>=Count-1))
+            {
+                // Та же разножка и разворот носков, что в покое P35G.
+                // При смене стойки не стягивать обе подошвы в одну линию.
+                const float C=std::cos(Heading*Rad),S=std::sin(Heading*Rad);
+                Heading-=Side*.16f/Rad;
+                return Vec{M.X+Side*(3.5f*C+10.5f*S),M.Y+Side*(3.5f*S-10.5f*C),9.14f};
+            }
             // На тесном развороте лучше переступить чуть шире,
             // чем заносить носок за пятку опорной ноги.
             const float W=Side*(Still ? 13.f:Return && I>=4 && I<=6 ? 12.8f:10.8f);
@@ -94,7 +103,7 @@ struct Path
         }
         // Последняя перестановка у койки короче обычного шага.
         // Не вскидываем носок и колено под деревянную царгу.
-        const float Rise=Lift*(1.f-.60f*(Return ? Ease(N,Count-2.,Count-1.):0.f));
+        const float Rise=Lift*(1.f-.82f*(Return ? Ease(N,Count-2.,Count-1.):0.f));
         World.Z+=Rise*(6.1f+3.8f*Moving());
         Toe=Rise*(.41f-.62f*F);
         Yaw=(A+(B-A)*F-M.Yaw)*Rad;
@@ -106,12 +115,17 @@ struct Path
     }
 };
 
-inline void Legs(const Path& R,float W,float* Bones)
+inline void Legs(const Path& R,float W,float* Bones,Vec Offset={})
 {
     using namespace PosadkaReunion::Gesture;
     const float Beat=std::sin(float(R.N)*std::numbers::pi_v<float>);
-    Vec Hip{-.019f*Beat,.920f-.022f*R.Moving()-.019f*Beat*Beat,0};
+    // Полушаг у неподвижной позы. У синусоиды в нуле максимальная
+    // скорость, а у шага ещё нет бокового движения корпуса.
+    const bool Edge=R.N<.5 || R.N>R.Count-.5;
+    const float Sway=Edge ? Beat*std::abs(Beat):Beat;
+    Vec Hip{-.019f*Sway,.920f-.022f*R.Moving()-.019f*Beat*Beat,0};
     if (R.Return) Hip.Y+=Ease(R.N,R.Count-2.1,R.Count-1.)*(.937f-Hip.Y);
+    Hip=Hip+Offset;
     Vec Feet[2];
     float Toes[2],Yaw[2];
     for (int J:{0,1})
@@ -133,17 +147,33 @@ inline void Legs(const Path& R,float W,float* Bones)
         const float P=std::cos(Toes[J]),Q=std::sin(Toes[J]);
         const Axes Boot{{C,0,A},{-A*Q,P,C*Q},{-A*P,-Q,C*P}};
         const int K=13+4*J;
-        const Axes Rest[]={Axes::Read(Get(Bones,K)),Axes::Read(Get(Bones,K+1)),Axes::Read(Get(Bones,K+2))};
-        PosadkaLeg::Leg(Bones,J,Feet[J],Boot,{.14f*S-.55f*A,0,.45f+.55f*C});
-        if (W==1.f) continue;
-        auto Parent=Get(Bones,0);
-        const float Level[]={.94f,.50f,.08f};
-        for (int I=0;I<3;++I)
+        Vec Pole{.14f*S-.55f*A,0,.45f+.55f*C};
+        if (W>=1.f)
         {
-            const Vec Joint{.095f*S,Level[I],0};
-            Parent=Axes::Read(Get(Bones,K+I)).BlendFrom(Rest[I],W).Put(Bones,K+I,Joint,Parent.Point(Joint));
+            PosadkaLeg::Leg(Bones,J,Feet[J],Boot,Pole);
+            continue;
         }
-        std::memcpy(Bones+12*(K+3),Bones+12*(K+2),12*sizeof(float));
+        // При переносе веса смешиваем цель и направление сгиба до IK.
+        // Интерполяция готовых суставов утянула бы подошву вслед за тазом.
+        const Vec Start=Get(Bones,0).Point({.095f*S,.94f,0});
+        const Vec Joint=Get(Bones,K).Point({.095f*S,.50f,0})+Start*(-1);
+        const auto Rest=Get(Bones,K+2);
+        const Vec Foot=Rest.Point({.095f*S,.08f,0});
+        const Vec Axis=(Foot+Start*(-1)).Unit();
+        const Vec Flex=Joint+Axis*(-Joint.Dot(Axis));
+        if (Flex.Size2()>1.e-8f) Pole=Flex.Unit()*(1.f-W)+Pole*W;
+        const Vec Goal=(Foot+Shift*(-1))*(1.f-W)+Feet[J]*W;
+        const Axes Thigh=Axes::Read(Get(Bones,K)),Shin=Axes::Read(Get(Bones,K+1));
+        PosadkaLeg::Leg(Bones,J,Goal,Boot.BlendFrom(Axes::Read(Rest),W),Pole);
+        // Сохраняем скрутку исходного клипа вокруг оси каждой кости.
+        const auto Twist=[&](int Index,Axes Original,Vec Pivot)
+        {
+            const auto M=Get(Bones,Index);
+            const auto Fit=Axes::Read(M);
+            Axes::Aim(Fit.Y*(-1),Fit.BlendFrom(Original,W).X).Put(Bones,Index,Pivot,M.Point(Pivot));
+        };
+        Twist(K,Thigh,{.095f*S,.94f,0});
+        Twist(K+1,Shin,{.095f*S,.50f,0});
     }
 }
 }

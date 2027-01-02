@@ -28,6 +28,8 @@ void Run(const StarletReview::Cast& R,int Hz)
     int Touches=0,Planted=0,Last=-1;
     double Speed=0.,Travel=0.,Reach=0.,Slide=0.,Height=0.,Between=1.e4,Joint=0.;
     Vec Support{},Prev{},LastHead{},LastHand[2]{};
+    Vec Anchor[2][2]{},PreviousKnee[2]{};
+    double Before=0.,After=0.,Loaded=0.;
     const auto& Model=R.Writer;
     for (int I=0;I<=16*Hz;++I)
     {
@@ -64,6 +66,20 @@ void Run(const StarletReview::Cast& R,int Hz)
             assert(std::abs(std::sqrt((Hip+Knee*(-1)).Size2())-.44f)<.0001f);
             assert(std::abs(std::sqrt((Knee+Ankle*(-1)).Size2())-.42f)<.0001f);
             Feet[J]=World(M,Ankle);
+            // До первого отрыва и после последнего шага у койки.
+            // Две точки ботинка ловят в том числе вращение вокруг пятки.
+            if (T<=H::Exit::OutMs*.001 || T>=H::Exit::Land(true,H::Exit::BackCount)*.001)
+            {
+                for (int Toe:{0,1})
+                {
+                    const auto P=World(M,Get(B,K+2).Point({S*.095f,.002f,Toe ? .17f:-.05f}));
+                    if (!I) Anchor[J][Toe]=P;
+                    auto& Drift=T<8. ? Before:After;
+                    Drift=std::max(Drift,Flat(Anchor[J][Toe],P));
+                }
+                if (I && T<8.) Loaded=std::max(Loaded,Hz*std::sqrt(double((Knee+PreviousKnee[J]*(-1)).Size2())));
+            }
+            PreviousKnee[J]=Knee;
             const auto Hand=World(M,Get(B,J ? 22:21).Point({.1673f*S,.661f,-.0081f}));
             if (I) Reach=std::max(Reach,Hz*std::sqrt(double((Hand+LastHand[J]*(-1)).Size2())));
             LastHand[J]=Hand;
@@ -87,9 +103,12 @@ void Run(const StarletReview::Cast& R,int Hz)
         }
         V.Advance(1./Hz,0,false);
     }
-    std::printf("%d,%d,%d,%.3f,%.3f,%.6f,%.3f,%.3f,%.3f,%.3f\n",
-                Hz,Planted,Touches,Travel,Speed,Slide,Height,Between,Joint,Reach);
+    std::printf("%d,%d,%d,%.3f,%.3f,%.6f,%.3f,%.3f,%.3f,%.3f,%.6f,%.6f,%.4f\n",
+                Hz,Planted,Touches,Travel,Speed,Slide,Height,Between,Joint,Reach,Before,After,Loaded);
     std::fflush(stdout);
+#ifndef P35_CRADLE_BASELINE
+    assert(Before<.003 && After<.003 && Loaded<.2);
+#endif
     assert(Touches>=Hz*.32 && Planted==36);
     assert(Travel>1150. && Travel<1200. && Speed<205. && Between>18.);
     assert(Slide<.002 && Height<.45 && Joint<270. && Reach<560.);
@@ -99,6 +118,6 @@ int main(int argc,char** argv)
 {
     if (argc!=3) return 2;
     const StarletReview::Cast R(argv[1],argv[2]);
-    std::puts("hz,stances,handle_frames,distance_cm,speed_cm_s,sole_drift_cm,support_height_cm,ankle_spacing_cm,head_cm_s,hand_cm_s");
+    std::puts("hz,stances,handle_frames,distance_cm,speed_cm_s,sole_drift_cm,support_height_cm,ankle_spacing_cm,head_cm_s,hand_cm_s,bed_start_cm,bed_end_cm,loaded_knee_m_s");
     for (int Hz:{30,60,120}) Run(R,Hz);
 }
