@@ -46,6 +46,36 @@ foreach ($Leaf in $Launchers) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Leaf) -Destination $Root -ErrorAction Stop
 }
 
+function Get-PosadkaPayload {
+    foreach ($File in Get-ChildItem -LiteralPath $Root -File -Recurse -Force) {
+        $Name = $File.FullName.Substring($Root.Length + 1).Replace('\','/')
+        if ($Name -notin $Launchers -and $Name -notmatch '^(Posadka35\.exe$|[^/]+\.dll$|Engine/|Posadka35/)') { continue }
+        if ($Name -match '/(Saved|Intermediate)/|\.(pdb|log|dmp|ilk)$') { continue }
+        [pscustomobject]@{ Name = "Windows/$Name"; Path = $File.FullName; Bytes = $File.Length }
+    }
+}
+
+if ($PackageOnly -or $ZipAfterSmoke) {
+    # Bind the download to the staged files before either client runs. Hash
+    # streams rather than allocating an entire multi-GB IoStore container.
+    $Expected = @{}
+    $HasPrereqs = $false
+    foreach ($Item in Get-PosadkaPayload) {
+        if ($Item.Name -match '^Windows/Engine/Extras/Redist/(.*/)?UE[45]?PrereqSetup_x64\.exe$' -and $Item.Bytes -gt 0) {
+            $HasPrereqs = $true
+        }
+        $Expected.Add($Item.Name, [pscustomobject]@{
+            Name = $Item.Name
+            Bytes = $Item.Bytes
+            Hash = (Get-FileHash -LiteralPath $Item.Path -Algorithm SHA256).Hash
+        })
+    }
+    if (-not $HasPrereqs) { throw 'Missing Win64 prerequisites installer in Engine/Extras/Redist.' }
+    foreach ($Leaf in $Launchers) {
+        if ($Expected["Windows/$Leaf"].Bytes -le 0) { throw "Missing ZIP launcher: $Leaf" }
+    }
+}
+
 if (-not $PackageOnly) {
     # Separate processes exercise mutually exclusive startup modes.
     function Test-PosadkaLaunch([string]$Mode, [string]$Report, [string[]]$Required) {
@@ -65,8 +95,10 @@ if (-not $PackageOnly) {
     Test-PosadkaLaunch 'PosadkaStory' $Log @('POSADKA_STORY_PAIR_OK','POSADKA_STORY_MUSIC_OK',
         'POSADKA_STORY_VOICES_OK takes=653','POSADKA_STORY_CARRY_OK')
     Test-PosadkaLaunch 'PosadkaChapters' $ChapterLog @('POSADKA_CHAPTER_START_OK cuts=6 page=1')
-    Write-Host "Win64 Development ready: $Exe"
-    Write-Host "Keep the entire Windows folder: $Root"
+    if (-not $ZipAfterSmoke) {
+        Write-Host "Win64 Development ready: $Exe"
+        Write-Host "Keep the entire Windows folder: $Root"
+    }
 }
 
 if ($PackageOnly -or $ZipAfterSmoke) {
@@ -76,38 +108,46 @@ if ($PackageOnly -or $ZipAfterSmoke) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $ZipPath = Join-Path $Archive "Posadka35-Win64-$Id.zip"
     $Draft = "$ZipPath.partial"
+    $Payload = @(Get-PosadkaPayload)
+    foreach ($Item in $Payload) {
+        $Prior = $Expected[$Item.Name]
+        if (-not $Prior -or $Prior.Name -cne $Item.Name -or $Prior.Bytes -ne $Item.Bytes) {
+            throw "Staged payload changed: $($Item.Name)"
+        }
+    }
+    if ($Payload.Count -ne $Expected.Count) { throw 'Staged payload changed: missing files.' }
     $Zip = [IO.Compression.ZipFile]::Open($Draft, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        foreach ($Leaf in $Launchers) {
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, (Join-Path $Root $Leaf), "Windows/$Leaf")
-        }
-        $HasPrereqs = $false
-        foreach ($File in Get-ChildItem -LiteralPath $Root -File -Recurse -Force) {
-            $Name = $File.FullName.Substring($Root.Length + 1).Replace('\','/')
-            if ($Name -notmatch '^(Posadka35\.exe$|Engine/|Posadka35/)') { continue }
-            if ($Name -match '/(Saved|Intermediate)/|\.(pdb|log|dmp|ilk)$') { continue }
-            if ($Name -match '^Engine/Extras/Redist/(.*/)?UE[45]?PrereqSetup_x64\.exe$' -and $File.Length -gt 0) {
-                $HasPrereqs = $true
+        try {
+            foreach ($Item in $Payload) {
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $Zip, $Item.Path, $Item.Name, [IO.Compression.CompressionLevel]::Fastest)
             }
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                $Zip, $File.FullName, "Windows/$Name", [IO.Compression.CompressionLevel]::Fastest)
-        }
-        if (-not $HasPrereqs) { throw 'Missing Win64 prerequisites installer in Engine/Extras/Redist.' }
-    } finally { $Zip.Dispose() }
-    $Check = [IO.Compression.ZipFile]::OpenRead($Draft)
-    try {
-        $ExtractedBytes = ($Check.Entries | Measure-Object -Property Length -Sum).Sum
-        foreach ($Leaf in $Launchers) {
-            $Entry = $Check.GetEntry("Windows/$Leaf")
-            if (-not $Entry -or $Entry.Length -eq 0) { throw "Missing ZIP launcher: $Leaf" }
-        }
-        foreach ($File in @($Exe, $Binary)) {
-            $Name = $File.Substring($Root.Length + 1).Replace('\','/')
-            if (-not $Check.GetEntry("Windows/$Name")) { throw "Missing ZIP entry: $Name" }
-        }
-    } finally { $Check.Dispose() }
-    $Hash = (Get-FileHash -LiteralPath $Draft -Algorithm SHA256).Hash
-    [IO.File]::Move($Draft, $ZipPath)
+        } finally { $Zip.Dispose() }
+        $Check = [IO.Compression.ZipFile]::OpenRead($Draft)
+        try {
+            $ExtractedBytes = [long]0
+            foreach ($Entry in $Check.Entries) {
+                $Prior = $Expected[$Entry.FullName]
+                if (-not $Prior -or $Prior.Name -cne $Entry.FullName -or $Prior.Bytes -ne $Entry.Length) {
+                    throw "ZIP payload mismatch: $($Entry.FullName)"
+                }
+                $Stream = $Entry.Open()
+                try { $Digest = (Get-FileHash -InputStream $Stream -Algorithm SHA256).Hash }
+                finally { $Stream.Dispose() }
+                if ($Digest -ne $Prior.Hash) { throw "ZIP content changed: $($Entry.FullName)" }
+                $ExtractedBytes += $Entry.Length
+                $Expected.Remove($Entry.FullName)
+            }
+            if ($Expected.Count) { throw "Missing ZIP entries: $($Expected.Keys -join ', ')" }
+        } finally { $Check.Dispose() }
+        $Hash = (Get-FileHash -LiteralPath $Draft -Algorithm SHA256).Hash
+        [IO.File]::Move($Draft, $ZipPath)
+    } catch {
+        # This invocation created the draft. Keep all staged files for diagnosis.
+        [IO.File]::Delete($Draft)
+        throw
+    }
     $Bytes = (Get-Item -LiteralPath $ZipPath).Length
     [ordered]@{
         sha256 = $Hash
