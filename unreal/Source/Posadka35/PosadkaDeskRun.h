@@ -89,7 +89,23 @@ struct Take:Order
     double SheetOffset=0.,SheetRate=1.;
     // Состояние рук на последней показанной позе, в долях пути к предмету.
     // При отмене прослушивания в середине движения берём текущую долю.
-    double FromPipe=0.,FromPhone=0.;
+    double FromPipe=0.,FromPhone=0.,FromSheet=0.,FromEdge=0.;
+    double PaperPosition() const
+    {
+        if (Now==Phase::Paper)
+        {
+            const double Free=Fade(std::min(Turn,1.-Turn),0.,.30);
+            return Turn+SheetOffset*Free;
+        }
+        return Turn+FromSheet*(1.-Fade(T,.03,.76));
+    }
+    double EdgeReach() const
+    {
+        if (Now==Phase::Paper) return 1.;
+        if (Now==Phase::Exit) return 1.-Fade(T,.08,.91);
+        if (Now==Phase::Answer && T>10.) return Fade(T,10.69,12.);
+        return FromEdge*(1.-Fade(T,0.,.53))*(1.-PipeReach());
+    }
     bool ShowReply() const
     {
         return Now==Phase::Choice && Reply.Active() &&
@@ -103,7 +119,12 @@ struct Take:Order
             if (Strike==3) return 1.-Fade(SinceStrike,.72,1.32);
         }
         if (Now==Phase::Answer && Pick==1 && !Matched)
-            return 1.-Fade(T,.68,1.48);
+        {
+            // Без тренировки рука ещё у стола. Первый удар фонограммы
+            // в 150 мс. Если уже держим кисть у трубы, не отводим её.
+            const double Reach=FromPipe+(1.-FromPipe)*Fade(T,0.,.15);
+            return Reach*(1.-Fade(T,.68,1.48));
+        }
         return FromPipe*(1.-Fade(T,0.,.60));
     }
     double PhoneReach() const
@@ -201,8 +222,14 @@ struct Take:Order
         // Прослушивание после ответа не заставляет повторять стук.
         const bool Keep=Matched && ((Now==Phase::Choice && P==Phase::Copy) ||
             (Now==Phase::Copy && P==Phase::Choice));
-        FromPipe=PipeReach();
-        FromPhone=PhoneReach();
+        // При возврате по Tab отпускаем лист в фактическом положении.
+        const bool Return=(Now==Phase::Paper && P==Phase::Choice) ||
+            ((Now==Phase::Choice || Now==Phase::Copy) && (P==Phase::Choice || P==Phase::Copy || P==Phase::Answer));
+        const double Edge=Return ? EdgeReach():0.;
+        FromSheet=Return ? PaperPosition():0.;
+        FromEdge=Edge;
+        FromPipe=Return ? PipeReach():0.;
+        FromPhone=Return ? PhoneReach():0.;
         PendingPick=0;PendingCopy=false;
         SheetOffset=0.;SheetRate=1.;
         Now=P;T=Hint=0.;SinceStrike=1.;Reply={};SoundCue=ImpactCue=Strike=0;LateMiss=false;

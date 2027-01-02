@@ -201,6 +201,32 @@ void Switch(const PosadkaGait::Library& G,const Model& Rig,int Hz)
         assert(Peak[0]<1. && Peak[1]<1.);
 #endif
     };
+    X::Take Idle;
+    Idle.Rhythm=Idle.CopyHeld=true;
+    Idle.Cut(X::Phase::Choice);
+    Idle.Clock=20.;
+    auto Direct=Idle;
+    Direct.Advance(Dt,1,false);
+    Measure(Idle,Direct,"direct");
+    for (int Part:{0,1,2})
+    {
+        auto Paper=Idle;
+        Paper.Cut(X::Phase::Paper);
+        Paper.Turn=std::min(.5*Part,1.-Dt);
+        auto Back=Paper;
+        Back.Advance(Dt,0,false,true);
+        Measure(Paper,Back,Part==0 ? "tab_start":Part==1 ? "tab_half":"tab_end");
+#ifndef P35_PRE_STRIKE
+        assert(X::PaperAngle(Back)==X::PaperAngle(Paper));
+        for (int I=0;I<Hz;++I)
+        {
+            const double Prior=X::PaperAngle(Back);
+            Back.Advance(Dt,0,false);
+            assert(X::PaperAngle(Back)<=Prior);
+        }
+        assert(!X::PaperAngle(Back) && !X::LeafContact(Back));
+#endif
+    }
     for (int Pick:{1,2,3,0})
     {
         auto V=Start;

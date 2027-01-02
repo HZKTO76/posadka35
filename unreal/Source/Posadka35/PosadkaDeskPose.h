@@ -38,13 +38,7 @@ inline double Listen(const Take& V)
     if (V.Now==Phase::Exit) return Peak(V.T,2.76,3.4,7.23,8.4);
     return 0.;
 }
-inline double LeafContact(const Take& V)
-{
-    if (V.Now==Phase::Paper) return 1.;
-    if (V.Now==Phase::Exit) return 1.-Fade(V.T,.08,.91);
-    if (V.Now==Phase::Answer) return Fade(V.T,10.69,12.);
-    return 0.;
-}
+inline double LeafContact(const Take& V){return V.EdgeReach();}
 inline double CheckCall(const Take& V){return V.PhoneReach();}
 inline Point UtugFinger(const Take& V,bool Left)
 {
