@@ -53,6 +53,9 @@ if ($Chapters) {
     $Message = 'POSADKA_SMOKE_OK'
     if ($Fault -ne 'chapterMissing') { $Message += ' POSADKA_CHAPTER_START_OK cuts=6 page=1' }
     if ($Fault -eq 'chapterWrongPage') { $Message += '0' }
+    if ($Fault -ne 'garageMissing') { $Message += ' POSADKA_CHAPTER_ENCORE_OK cuts=7 bell=1 page=1' }
+    if ($Fault -eq 'garageWrongPage') { $Message += '0' }
+    if ($Fault -eq 'garageNoBell') { $Message = $Message.Replace('bell=1','bell=0') }
     if ($Fault -eq 'chapterConflict') { $Message += ' POSADKA_SMOKE_FAILED' }
     [IO.File]::WriteAllText($Log, $Message)
     return 0
@@ -155,7 +158,7 @@ try {
     Test-Package $false pair 'smoke test failed' $true
     Test-Package $false pairOnly 'smoke test failed' $true
     Test-Package $false music 'smoke test failed' $true
-    foreach ($Issue in 'voices','carry','shortBank','prefix','chapterLaunch','chapterSilent','chapterMissing','chapterWrongPage','chapterConflict') {
+    foreach ($Issue in 'voices','carry','shortBank','prefix','chapterLaunch','chapterSilent','chapterMissing','chapterWrongPage','chapterConflict','garageMissing','garageWrongPage','garageNoBell') {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true
@@ -167,7 +170,7 @@ try {
         'Play-RX6600.cmd','Play-Chapters.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
         Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
     }
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 35 failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 38 failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)

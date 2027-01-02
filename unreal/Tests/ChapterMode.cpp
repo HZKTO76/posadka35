@@ -67,6 +67,7 @@
 #include "PosadkaRiverSound.h"
 #include "PosadkaVerse.h"
 #include "PosadkaEncore.h"
+#include "PosadkaEncorePose.h"
 
 #define UTF8_TO_TCHAR(X) (X)
 namespace PosadkaLineup { constexpr int Torp=3,Troyka=21; }
@@ -662,6 +663,8 @@ struct APosadkaMode
     bool FirstRoom=false;
     void RestoreLead(){bLeadPending=false;}
     bool TickChapterProbe();
+    int EncoreProbeCuts=0;
+    bool TickEncoreProbe();
     bool UpdateCafe()
     {
         FirstCut=PosadkaCafe::Camera(Cafe).Cut;
@@ -814,10 +817,39 @@ struct APosadkaMode
     void StopEscapeSound(){VoiceTail={};Radio58.clear();}
     int Bell=0,Tap=0;
     void ChapterReply(bool WithBell){if (WithBell) ++Bell; else ++Tap;}
-    bool StartEncore() {assert(Remix.Open());return Stage;}
-    bool OwnsStage() const {return Camera;}
-    bool UpdateEncore() const {return Camera;}
-    void StopEncore() {++Closed;Remix.Close();}
+    bool StartEncore()
+    {
+        assert(Remix.Open());
+        if (bChapterProbe)
+        {
+            FirstRoom=true;
+            User.View=FirstEye=&Guest;
+            Guest.Visible=CafeAuthor.Visible=true;
+            Guest.Outfit=PosadkaFirst::Costume(true);
+            CafeAuthor.Outfit=PosadkaFirst::Costume(false);
+            Car->Ticking=false;
+            FirstCut=PosadkaEncore::Camera(Remix.Time).Cut;
+        }
+        return Stage;
+    }
+    bool OwnsStage() const {return Camera && (!bChapterProbe || (FirstRoom && FirstEye && User.View==FirstEye));}
+    bool UpdateEncore()
+    {
+        if (bChapterProbe) FirstCut=PosadkaEncore::Camera(Remix.Time).Cut;
+        return Camera;
+    }
+    void StopEncore()
+    {
+        ++Closed;
+        Remix.Close();
+        if (bChapterProbe)
+        {
+            FirstRoom=false;
+            if (User.View==FirstEye) User.View=Car;
+            FirstEye=nullptr;
+            Car->Ticking=true;
+        }
+    }
     void LoadStoryMaster() {++Loads;}
     void BeginChapters();
     void SaveChapters();

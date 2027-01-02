@@ -863,6 +863,8 @@ public:
     bool bChapterProbe=false;
     int32 ChapterProbeWait=0,ChapterProbeCuts=0;
     bool TickChapterProbe();
+    int32 EncoreProbeCuts=0;
+    bool TickEncoreProbe();
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();

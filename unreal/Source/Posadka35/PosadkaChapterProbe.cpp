@@ -10,6 +10,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (ChapterProbeCuts==63 && !Cafe.Open && Chapters.Book.Page==1) return TickEncoreProbe();
     const auto Fail=[this](const TCHAR* Message)
     {
         if (Cafe.Open) StopCafe();
@@ -56,5 +57,49 @@ bool APosadkaMode::TickChapterProbe()
         !Car->IsActorTickEnabled() || !(ChapterDistance()>=0.))
         return Fail(TEXT("Не подтверждён переход от кофейни к первому делу Царёва"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_START_OK cuts=6 page=1"));
+    return false;
+}
+
+// Rehearse the actual garage set after the prologue releases its camera.
+// No chapter fast-forward, vehicle relocation, input injection or save writes.
+// The package check launches with -nosound. This verifies staging, not playback.
+bool APosadkaMode::TickEncoreProbe()
+{
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Remix.Open()) StopEncore();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || !Chapters.Book.First(0) ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev || Driver->GetPawn()!=Car || Walker ||
+        !IsValid(Car->Pilot) || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("После пролога потеряны водитель или состояние глав"));
+    if (!Remix.Open())
+    {
+        if (EncoreProbeCuts || FirstRoom || FirstEye || !Car->IsActorTickEnabled() || Driver->GetViewTarget()!=Car)
+            return Fail(TEXT("Камера не вернулась к Читырке перед записью"));
+        LoadStoryMaster();
+        Remix.Start(Story.Lead,PosadkaStory::Job::Kept,false);
+        if (!StartEncore()) return Fail(TEXT("Не удалось открыть бокс для записи"));
+    }
+    if (!OwnsStage() || Car->IsActorTickEnabled() || !FirstFriend->HasRole(true) || !FirstAuthor->HasRole(false) ||
+        !FirstFriend->HasTakeOutfit(PosadkaFirst::Costume(true)) || !FirstAuthor->HasTakeOutfit(PosadkaFirst::Costume(false)) ||
+        !FirstFriend->IsVisible() || !FirstAuthor->IsVisible() ||
+        FirstCut<0 || FirstCut>6 || (EncoreProbeCuts!=(1<<FirstCut)-1 && EncoreProbeCuts!=(2<<FirstCut)-1))
+        return Fail(TEXT("Потеря плана, актёра или костюма в боксе"));
+    EncoreProbeCuts|=1<<FirstCut;
+    const bool CapturedBell=Remix.Sampled;
+    if (Remix.Advance(1./60.,Remix.Window(),false,false))
+    {
+        if (!UpdateEncore()) return Fail(TEXT("Обрыв записи в гараже"));
+        return false;
+    }
+    StopEncore();
+    if (EncoreProbeCuts!=127 || !CapturedBell || FirstRoom || FirstEye || Driver->GetViewTarget()!=Car ||
+        !Car->IsActorTickEnabled() || !Car->DriverVisible() || !ChapterDisk.empty() || Chapters.Book.Page!=1)
+        return Fail(TEXT("Не подтверждены звон или возврат к Царёву после записи"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_ENCORE_OK cuts=7 bell=1 page=1"));
     return true;
 }
