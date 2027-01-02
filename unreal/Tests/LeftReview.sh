@@ -43,7 +43,7 @@ if [[ ${FRAMES:-0} == 1 ]]; then
     d="$w/scene"
     mkdir -p "$d"
     "${cc[@]}" Tests/LeftExport.cpp -o "$d/LeftExport"
-    for plan in 1 2 3 4; do
+    for plan in 1 2 3 4 5; do
         "$d/LeftExport" "$data" "$utug" "$d" "$plan" -1 > "$d/plan$plan.csv"
     done
     render=("${BPY:-python3}" Tests/StarletView.py "$data" "$d" "$utug" --width 576 --threads 3 --samples 4)
@@ -53,5 +53,6 @@ if [[ ${FRAMES:-0} == 1 ]]; then
         "${render[@]}" --left "$plan" --times 20.28 21.08
         for t in 20.28 21.08; do cp "$d/t$t.jpg" "$d/p${plan}_$t.jpg"; done
     done
+    "${render[@]}" --left 5 --times 14.40 14.70 15.50 16.70 17.50
     python3 -B Tests/LeftFrames.py "$d" "$w"
 fi

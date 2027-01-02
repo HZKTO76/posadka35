@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string_view>
 
 namespace
@@ -180,8 +181,9 @@ void FullLength()
 }
 }
 
-int main()
+int main(int argc,char** argv)
 {
+    if (argc>2) return 2;
     FullLength();
     std::puts("hz,samples_per_channel,bell_rms_400,bell_rms_1200,gate_rms_400,gate_rms_1200");
     for (int Hz:{30,60,120})
@@ -205,6 +207,20 @@ int main()
         Carry(B,Hz,V,true);
         const auto BellAudio=Preview(V,Hz,false);
         assert(V.Progress()==Saved && BellAudio!=DoorsAudio);
+        // Для сравнения с планом 5 из LeftReview. E в 14.2 и 16.2 с.
+        if (argc==2 && Hz==120)
+        {
+            std::ofstream Out(argv[1],std::ios::binary);
+            for (const auto* Clip:{&DoorsAudio,&BellAudio})
+            {
+                auto Buffer=*Clip;
+                Buffer.resize(2000*96); // после конца пробы до следующего E
+                Out.write(reinterpret_cast<const char*>(Buffer.data()),
+                          std::streamsize(Buffer.size()*sizeof(int16_t)));
+            }
+            Out.close();
+            if (!Out) return 1;
+        }
         Carry(B,Hz,V,false);
         for (const auto* A:{&DoorsAudio,&BellAudio})
         {

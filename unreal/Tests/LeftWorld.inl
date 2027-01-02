@@ -43,11 +43,8 @@ static void Monitor(int Hz)
 {
     APosadkaMode M(false);
     auto& N=M.Motel;
-    N=LeftReview::Start(3);
+    N=LeftReview::Start(5);
     auto& V=N.Left;
-    auto B=LeftReview::Book(3);
-    B.Choice[12]=3;
-    V.Begin(B,{});
     const auto Step=[&](int Digit=0,bool E=false)
     {
         V.Advance(1./Hz,Digit,E);N.Clock=V.Clock;N.T=V.T;
@@ -67,7 +64,7 @@ static void Monitor(int Hz)
         for (int I=0;I<2*Hz;++I)
         {
             assert(M.UpdateStarlet() && M.StarletParts==Parts && V.Progress()==Saved);
-            assert(!Parts[X::ReturnLamp]->Visible && !V.Audible() && X::Camera(V).Cut==534);
+            assert(!Parts[X::ReturnLamp]->Visible && !V.Audible() && X::Camera(V).Cut==529);
             const bool Lit=Parts[X::TrackLamp]->Visible;
             if (!On && Lit)
             {

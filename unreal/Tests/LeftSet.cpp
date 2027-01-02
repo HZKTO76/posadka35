@@ -93,6 +93,28 @@ bool Occluded(const Mesh& M,Point Eye,Point Target)
     return false;
 }
 
+// Проверяем, что виден сам светодиод, а не только общий отсвет на столе.
+void MonitorChecks(const Mesh& M,int Layer)
+{
+    namespace X=PosadkaLeft;
+    for (double Time:{14.40,14.70,15.50,16.70,17.50})
+    {
+        const auto V=LeftReview::At(5,Time).Left;
+        const bool Lit=Time==14.70 || Time==15.50 || Time==16.70;
+        const auto Shot=X::Camera(V);
+        assert(V.Both && V.Preview && !V.Sent && V.Gate==(Time<16.2));
+        assert(Shot.Cut==529 && !X::Visible(V,X::ReturnLamp) && X::Visible(V,X::TrackLamp)==Lit);
+        if (!Lit || Layer==X::TrackLamp || !X::Visible(V,Layer)) continue;
+        const auto P=X::Place(V,Layer),T=X::Place(V,X::TrackLamp);
+        const Point Eye{Shot.Eye.X-P.X,Shot.Eye.Y-P.Y,Shot.Eye.Z-P.Z};
+        for (double DX:{-.5,.5}) for (double DY:{-.5,.5})
+        {
+            const Point Q{T.X+DX,T.Y+DY,T.Z+.14};
+            assert(Frame(Shot,Q)<.92 && !Occluded(M,Eye,{Q.X-P.X,Q.Y-P.Y,Q.Z-P.Z}));
+        }
+    }
+}
+
 void SignalChecks(const Mesh& M,int Layer)
 {
     namespace X=PosadkaLeft;
@@ -217,6 +239,7 @@ int main(int argc,char** argv)
         const auto M=X::Set::Piece({},I);
         Bytes+=Check(M,Names[I]);
         SignalChecks(M,I);
+        MonitorChecks(M,I);
     }
     assert(Bytes<12*1024*1024);
     if (argc==3) RigChecks(StarletReview::Cast(argv[1],argv[2]));

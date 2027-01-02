@@ -498,7 +498,7 @@ if __name__ == '__main__':
     mode.add_argument('--relay', type=int, choices=(1, 2, 3, 4))
     mode.add_argument('--midnight', type=int, choices=(1, 2, 3, 4))
     mode.add_argument('--airlift', type=int, choices=(1, 2, 3, 4))
-    mode.add_argument('--left', type=int, choices=(1, 2, 3, 4))
+    mode.add_argument('--left', type=int, choices=(1, 2, 3, 4, 5))
     mode.add_argument('--meet', type=int, choices=(1, 2, 3))
     mode.add_argument('--score', type=int, choices=(1, 2))
     mode.add_argument('--heir', type=int, choices=(1, 2, 3))
