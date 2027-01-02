@@ -71,17 +71,25 @@ void Verify(const Pcm& Track,Event Cue,int Side)
         assert(Level(2440,2470)>2.*Level(2000,2300));
         break;
     case Event::Call:
-        for (int Hz:{30,60,120}) for (int At:{0,540,2150})
+        for (int Hz:{30,60,120}) for (int At:{0,540,1860,1960,2020,2110,2450})
         {
             const int Frame=At*Hz/1000;
             const int Start=Frame*(48000/Hz);
             int Peak=0;
             for (int I=Start;I<Start+2*(48000/Hz);++I)
                 Peak=std::max(Peak,std::abs(int(Track[2*I+Side])));
-            assert(Peak>(At==2150 ? 2300:450));
+            assert(Peak>(At==2110 ? 2300:450));
         }
         assert(Level(0,1)>0. && Level(35,273)>1200. && !Level(355,540));
-        assert(Level(568,805)>1200. && !Level(1150,2150) && Level(2390,2740)>390.);
+        assert(Level(568,805)>1200. && !Level(1150,1860) && Level(2390,2740)>390.);
+        // Импульсы проверяем независимо от сетки кадров. Натяг кольца
+        // звучит сильнее, чем колебание после переноса к ладони.
+        assert(Level(1860,1875)>420.);
+        assert(Level(1960,1967)>2.*Level(1944,1959));
+        assert(Level(2020,2036)>3.*Level(2000,2020));
+        assert(Level(2110,2121)>3.*Level(2090,2110));
+        assert(Level(2450,2457)>Level(2427,2447));
+        assert(Level(2110,2121)>Level(2450,2461));
         break;
     case Event::Squint:
         assert(Level(13,22)>590. && !Level(100,1010) && Level(1150,1510)>260. && !Level(1865,2350));
