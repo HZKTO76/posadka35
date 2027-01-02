@@ -7,6 +7,7 @@
 namespace PosadkaRiver
 {
 enum class Cue;
+enum class Approach { Far, Turn, Ahead, Close, Left, Right, Ready };
 enum class Beat { Street, Battery, Call, Bypass, Locker, Ramp, Review };
 struct Site
 {
@@ -25,18 +26,22 @@ struct Visit
 {
     Beat Now=Beat::Street;
     double T=0.,BusM=-1.,EndM=-1.,FootM=-1.,Turn=0.;
+    Approach Guide=Approach::Far;
     bool Ready=false,Stopped=false,OnFoot=false,NearDoor=false,AtRamp=false;
     bool Moving=false,Retry=false,WasDown=false;
     int Count=0,Pick=0;
-    double FirstTap=-1.;
+    double FirstTap=-1.,PreviousKnock=-1.,LastKnock=-1.;
     bool Open() const {return Now!=Beat::Street;}
     void Road(double X,double Y,double ForwardX,double ForwardY)
     {
         const double A=Bus.Ahead(X,Y),R=Bus.Right(X,Y);
         BusM=std::hypot(A+10.,R);
         EndM=Parking.Range(X,Y);
-        Stopped=A>=-15. && A<=-7. && std::abs(R)<=3.1 &&
-            ForwardX*std::cos(Bus.Yaw)+ForwardY*std::sin(Bus.Yaw)>.60;
+        const double Heading=ForwardX*std::cos(Bus.Yaw)+ForwardY*std::sin(Bus.Yaw);
+        Guide=!(BusM<36.) ? Approach::Far:!(Heading>.60) ? Approach::Turn:
+            A> -7. ? Approach::Close:R>3.1 ? Approach::Left:R< -3.1 ? Approach::Right:
+            A< -15. ? Approach::Ahead:Approach::Ready;
+        Stopped=Guide==Approach::Ready;
     }
     void Foot(double X,double Y,double Yaw,bool Standing,int N)
     {
@@ -51,7 +56,7 @@ struct Visit
     }
     void Start(Beat Next)
     {
-        Now=Next; T=0.; Count=Pick=0; FirstTap=-1.;
+        Now=Next; T=0.; Count=Pick=0; FirstTap=PreviousKnock=LastKnock=-1.;
         WasDown=Moving=Retry=false;
     }
     void Finish(int Outcome) {Pick=Outcome;Now=Beat::Review;}
@@ -73,6 +78,8 @@ struct Visit
     bool Knock(double At)
     {
         if (Count==2) return false;
+        PreviousKnock=LastKnock;
+        LastKnock=At;
         if (Count==1 && Inside(At-FirstTap,.16,.53)) {Count=2;return true;}
         FirstTap=At; Count=1;
         return false;
@@ -82,9 +89,23 @@ struct Visit
         X=std::clamp(X,0.,1.);
         return X*X*(3.-2.*X);
     }
+    // Два затухающих отскока от упора. В начале и конце скорость нулевая.
+    static double Rebound(double Seconds,double Duration)
+    {
+        if (Seconds<=0. || Seconds>=Duration) return 0.;
+        const double U=Seconds/Duration;
+        const double Wave=std::sin(6.283185307179586*U);
+        return Wave*Wave*std::exp(-3.*U);
+    }
     double Door(int N) const
     {
-        if (N==16 && Now==Beat::Locker) return Ease((T-.12)/.82);
+        if (N==16 && Now==Beat::Locker)
+        {
+            // Короткий ход внутрь от каждого стука по открытой дверце.
+            // При быстром двойном стуке ещё затихает первый удар.
+            const double KnockBack=Rebound(T-LastKnock,.31)+Rebound(T-PreviousKnock,.31);
+            return Ease((T-.12)/.82)*(1.-3.2/98.*KnockBack);
+        }
         return N==17 || (N==16 && Now==Beat::Review) ? 1.:0.;
     }
     struct Camera
@@ -119,7 +140,21 @@ struct Visit
     double Tilt() const
     {
         if (Now!=Beat::Ramp) return Now==Beat::Review && Pick==2 ? 22.:0.;
-        return 22.*Ease((T-1.)/1.95)*(Moving ? 1.-Ease((T-FirstTap)/.63):1.);
+        constexpr double Drop=1.95,Limit=22.;
+        if (!Moving || FirstTap<0. || T<FirstTap) return Limit*Ease((T-1.)/Drop);
+        // В момент захвата сохраняем угол и угловую скорость падения.
+        // Руки гасят скорость за 140 мс и под нагрузкой уступают ещё
+        // полградуса (около 18 мм на конце двухметрового настила).
+        const double U=std::clamp((FirstTap-1.)/Drop,0.,1.);
+        const double Speed=Limit*6.*U*(1.-U)/Drop;
+        constexpr double Brake=.14;
+        const double Age=T-FirstTap,Stop=std::min(Age/Brake,1.);
+        const double Loaded=std::min(Limit,Limit*Ease(U)+Speed*Brake*Stop*(1.-.5*Stop)+.5*Ease(Stop));
+        if (Age<Brake) return Loaded;
+        // Чем ниже край, тем дольше подъём. Упор не даёт поднять настил
+        // выше берега. После контакта остаётся небольшой ход под весом.
+        const double Rise=.31+.023*Loaded,Up=Age-Brake;
+        return Loaded*(1.-Ease(Up/Rise))+(.27+.034*Loaded)*Rebound(Up-Rise,.40);
     }
 };
 }

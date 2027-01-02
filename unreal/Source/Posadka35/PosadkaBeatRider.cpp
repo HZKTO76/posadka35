@@ -1,6 +1,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaBeatPose.h"
 #include "PosadkaCar.h"
+#include "PosadkaWalker.h"
 #include "PosadkaHandset.h"
 #include "PosadkaHero.h"
 #include "Components/StaticMeshComponent.h"
@@ -11,10 +12,15 @@
 // пассажирское место, штатное крепление телефона и выбранный костюм.
 void APosadkaMode::TickBeatRider(float Dt)
 {
-    if (!bChapters || Chapters.Book.Page!=18 || !BeatRide.Taken || Walker || bGarage ||
-        !IsValid(Car) || Variant!=PosadkaLineup::Torp || Car->IsParked() ||
-        Story.Lead!=PosadkaStory::Hero::Utyug || !IsValid(Car->Pilot) ||
-        !Car->Pilot->HasRole(true) || Driver->GetPawn()!=Car)
+    // При обычной остановке F раненый остаётся в салоне. Не дублируем
+    // спутника, если эпизод начат пешком или игрок уже сменил машину.
+    const bool Parked=IsValid(Car) && IsValid(Walker) && IsValid(Driver) && !IsValid(Companion) &&
+        Car->IsParked() && Walker->HoldsCar(Car) && Driver->GetPawn()==Walker;
+    const bool Driving=IsValid(Car) && IsValid(Driver) && !Walker &&
+        !Car->IsParked() && Driver->GetPawn()==Car;
+    if (!bChapters || Chapters.Book.Page!=18 || !BeatRide.Taken || bGarage ||
+        (!Driving && !Parked) || Variant!=PosadkaLineup::Torp ||
+        Story.Lead!=PosadkaStory::Hero::Utyug || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(true))
     {
         if (bBeatRider) HidePassenger();
         bBeatRider=false;
@@ -33,7 +39,7 @@ void APosadkaMode::TickBeatRider(float Dt)
     if (std::isfinite(Dt) && Dt>0.f) RiderClock=std::fmod(RiderClock+Dt,2512.);
     const auto Grip=PosadkaBeat::Hands(BeatRide,float(RiderClock));
     auto Cue=PosadkaBeat::Expression(BeatRide,false,BeatRide.Track(Chapters.Book));
-    Car->RoadFace.Blend(Cue,true,false);
+    if (Driving) Car->RoadFace.Blend(Cue,true,false);
     if (!IsValid(Passenger) || !IsValid(HandsetMesh) ||
         !Passenger->Photograph(false,Grip,float(RiderClock),&Cue))
     {

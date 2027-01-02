@@ -111,6 +111,9 @@ void CheckRiver(const fs::path& Root)
                 if (Frames==Hz || Frames==2*Hz)
                 {
                     assert(V.Retry && !V.Moving && Sounds==std::vector<Cue>({Cue::Weak,Cue::Cable}));
+                    const double Released=V.T;
+                    Wait(2*Hz);
+                    assert(V.Retry && V.T==Released && (V.T<1.1)==(Frames==Hz));
                     Sounds.clear();
                     Key(K::R);
                 }

@@ -76,6 +76,36 @@ void CheckSwitch()
                     assert(!mode.ChapterSaves);
                     ++runs;
                 }
+    // At the pier, control changes once. An interrupted transfer must be
+    // recoverable without changing either walker's identity or the car pilot.
+    for (bool Third:{false,true})
+    {
+        Pair Pier(PosadkaLineup::Torp,Third);
+        UPosadkaHero Seat;
+        Pier.Car.Pilot=&Seat;
+        Pier.A.Utug=false;
+        Pier.B.Utug=true;
+        auto& M=Pier.Mode;
+        M.bChapters=M.bStoryRehearsal=true;
+        M.Story.Lead=Hero::Tsarev;
+        M.Chapters.Book.Page=18;
+        M.RestoreLead();
+        Pier.PC.Keys=EKeys::Tab|EKeys::E;
+        assert(M.TickDuo() && M.Walker==&Pier.First && Seat.HasRole(false));
+        Pier.PC.Keys=EKeys::Tab;
+        Pier.PC.Reject=&Pier.Second;
+        assert(!M.TickDuo() && M.Walker==&Pier.First && M.Story.Lead==Hero::Tsarev && Seat.HasRole(false));
+        Pier.PC.Reject=nullptr;
+        for (int Page=18;Page<=28;++Page)
+        {
+            M.Chapters.Book.Page=Page;
+            assert(M.TickDuo() && M.TickDuo());
+            assert(M.Walker==&Pier.Second && M.Companion==&Pier.First && Pier.PC.Pawn==M.Walker);
+            assert(M.Story.Lead==Hero::Utyug && Seat.HasRole(true));
+        }
+        M.Chapters.Book.Page=29;
+        assert(M.TickDuo() && M.Walker==&Pier.First && M.Story.Lead==Hero::Tsarev && Seat.HasRole(false));
+    }
     // A rejected foot handover must leave both the pawn and the hut checkpoint alone.
     Pair hut;
     UPosadkaHero pilot;

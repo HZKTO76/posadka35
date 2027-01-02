@@ -851,7 +851,14 @@ struct APosadkaMode
         }
     }
     void LoadStoryMaster() {++Loads;}
-    void BeginChapters();
+    void ReadChapterState();
+    void BeginChapters()
+    {
+        ReadChapterState();
+        // В игре RestoreLead применяет выбранную при чтении роль к пилоту.
+        if (PosadkaBeat::Injury(Chapters.Book.Page) && IsValid(Car) && IsValid(Car->Pilot))
+            assert(Car->Pilot->SetPartner(Story.Lead==PosadkaStory::Hero::Utyug));
+    }
     void SaveChapters();
     bool ChapterRole() const;
     double ChapterDistance() const;
@@ -860,7 +867,9 @@ struct APosadkaMode
 };
 using TCHAR=char;
 #define UE_LOG(...)
+#define BeginChapters ReadChapterState
 #include "LiveChapterMode.inl"
+#undef BeginChapters
 #undef UE_LOG
 using K=EKeys;
 using Hero=PosadkaStory::Hero;
@@ -1350,12 +1359,14 @@ void Disk()
 }
 }
 #include "ChapterStart.inl"
+#include "BusRoute.inl"
 #include "FirstShift.inl"
 #include "TwoMics.inl"
 #include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--bus-route") {CheckFirstShift(argv[1],true,true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1]);CheckShiftMap(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--chapter-start") {CheckChapterStart(argv[1]);return 0;}
@@ -1430,6 +1441,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root);
     CheckTwoMics(Root);
     CheckFirstShift(Root,true);
+    CheckFirstShift(Root,true,true);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

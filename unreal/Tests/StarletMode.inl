@@ -46,7 +46,8 @@ void StarletRuns(const fs::path& Root)
                 assert(N.Now==Target);
             };
             assert(M.ChapterWarning.IsEmpty() && B.Page==23 && B.Encode()==Before);
-            assert(M.Story.Lead==Hero::Tsarev && !M.ChapterRole());
+            assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
+            assert(M.PassKey() && M.Story.Lead==Hero::Tsarev && !M.ChapterRole());
             Key(K::E);assert(!N.Active() && !M.MotelStarts && M.PassKey());
             M.Walker=First==2;
             Key(K::E);assert(N.Now==Step::Desk && N.Duet==Duet && N.Hurt==Hurt);
@@ -121,11 +122,13 @@ void StarletRuns(const fs::path& Root)
             Key(K::E);Until(Step::Review);
             assert(M.MotelSounds==Sounds && N.Ready() && B.Page==24 && Read()==Middle);
             APosadkaMode Resume;Resume.BeginChapters();
+            assert(Resume.Story.Lead==Hero::Utyug && Resume.ChapterRole() && Resume.Car->Pilot->HasRole(true));
             assert(!Resume.Motel.Active() && Resume.Chapters.Book.Encode()==Middle);
             Key(K::E);
             assert(!N.Active() && !M.Chapters.Open && B.Page==25 && B.Choice[24]==Answer);
             assert(M.MotelStops==2 && M.MotelSilences==2 && Read()==B.Encode());
             APosadkaMode Next; Next.BeginChapters();
+            assert(Next.Story.Lead==Hero::Utyug && Next.ChapterRole() && Next.Car->Pilot->HasRole(true));
             auto& Future=Next.Chapters.Book;
             assert(Next.ChapterWarning.IsEmpty() && Future.Encode()==B.Encode() && Future.WestPass==Pass);
             assert(Future.Record(1,true));
@@ -152,7 +155,7 @@ void StarletRuns(const fs::path& Root)
             Key(K::E);Key(Page==23 ? K::Two:K::E);
             assert(N.Now==(Page==23 ? Step::Wire:Step::Unzip));
         };
-        assert(B.Page==Page && M.PassKey());
+        assert(B.Page==Page && M.ChapterRole() && M.Story.Lead==Hero::Utyug && M.Car->Pilot->HasRole(true));
         M.Steady=false;Key(K::E);M.Steady=true;
         M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         M.Variant=0;Key(K::E);M.Variant=PosadkaLineup::Torp;
@@ -178,7 +181,8 @@ void StarletRuns(const fs::path& Root)
         M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
         assert(!N.Active() && Read()==Old);
         PickUp();
-        M.Story.Lead=Hero::Tsarev;Key(K::E);
+        assert(M.PassKey() && !M.ChapterRole() && M.Car->Pilot->HasRole(false));
+        Key(K::E);
         assert(!N.Active() && Read()==Old && M.PassKey());
         Key(K::I);assert(M.Chapters.Open);
         Key(K::Two);assert(B.Page==Page+1 && B.Choice[Page]==2 && Read()==B.Encode());

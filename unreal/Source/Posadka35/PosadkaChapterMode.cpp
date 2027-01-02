@@ -138,7 +138,7 @@ void APosadkaMode::BeginChapters()
     }
     // В режиме глав обычный слот дуэта не читается. До RestoreLead выбираем
     // владельца руля по этапу, включая холодный запуск после передачи на Tab.
-    else if (Chapters.Book.Page==91) Story.Lead=PosadkaStory::Hero::Utyug;
+    else if (PosadkaBeat::Injury(Chapters.Book.Page) || Chapters.Book.Page==91) Story.Lead=PosadkaStory::Hero::Utyug;
     else if (Chapters.Book.Page==90 && PardonOrder.Active())
         Story.Lead=PardonOrder.WantsFriend() ? PosadkaStory::Hero::Utyug:PosadkaStory::Hero::Tsarev;
     else if (Chapters.Book.Page==89 && LandingOrder.Active())
@@ -736,7 +736,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=15 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=18 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;

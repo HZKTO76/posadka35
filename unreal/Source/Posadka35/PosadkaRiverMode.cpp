@@ -14,9 +14,10 @@ bool APosadkaMode::TickRiver(float Dt)
     const int N=B.Page;
     const auto Press=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
     const bool BusPage=N==15,LockerPage=N==16;
-    const PosadkaChapters::EarlyChoice Decision(BusPage && Press(EKeys::One),BusPage && Press(EKeys::Two),
-        BusPage && Press(EKeys::Three),Press(EKeys::E));
-    const bool Action=Decision.Use,Again=Press(EKeys::R),Switch=Press(EKeys::Tab);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),
+        Press(EKeys::Three),Press(EKeys::E));
+    const bool Single=!Press(EKeys::Enter) && !Press(EKeys::I);
+    const bool Action=Single && Decision.Use,Again=Press(EKeys::R),Switch=Press(EKeys::Tab);
     const bool Leave=Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::F) ||
         Press(EKeys::G) || Press(EKeys::M) || Switch || Press(EKeys::BackSpace);
     const bool Road=IsValid(Car) && !Pursuit.Stars && !Car->TyreState().Overturned &&
@@ -41,7 +42,7 @@ bool APosadkaMode::TickRiver(float Dt)
     if (!V.Open())
     {
         if (Again) return false;
-        if (BusPage && V.Stopped && Decision.Pick==3 && B.Extra(11))
+        if (Single && BusPage && V.Stopped && Decision.Pick==3 && B.Extra(11))
         {
             Start(Beat::Call);
             return true;
@@ -67,6 +68,7 @@ bool APosadkaMode::TickRiver(float Dt)
         }
         return true;
     }
+    if (V.Retry) return true; // Зафиксировать причину отказа до повтора.
     if (!std::isfinite(Dt) || !(Dt>0.f)) return true;
     const double Old=V.T;
     V.T+=std::min(.1,double(Dt));
@@ -83,7 +85,6 @@ bool APosadkaMode::TickRiver(float Dt)
             if (V.T>=2.4-1.e-6) V.Finish(1);
             return true;
         }
-        if (V.Retry) return true;
         if (!V.WasDown && Cross(1.22)) RiverSound(Cue::Cable);
         if (!V.WasDown)
         {

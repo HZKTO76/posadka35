@@ -34,7 +34,8 @@ void WestRuns(const fs::path& Root)
         M.BeginChapters();
         const auto Key=[&](K Input){M.Key(Input,Hz);};
         const auto Wait=[&](int N){for (int I=0;I<N;++I) Key(K::None);};
-        assert(M.ChapterWarning.IsEmpty() && M.Chapters.Book.Page==21 && M.PassKey());
+        assert(M.ChapterWarning.IsEmpty() && M.Chapters.Book.Page==21 && M.ChapterRole());
+        assert(M.Story.Lead==Hero::Utyug && M.Car->Pilot->HasRole(true));
         const auto& Spot=PosadkaWard::PullOver;
         M.Car->At={100.*Spot.X,100.*Spot.Y,-25.3};
         M.Car->Forward={std::cos(Spot.Yaw),std::sin(Spot.Yaw)};
@@ -135,7 +136,9 @@ void WestRuns(const fs::path& Root)
         N.BeginChapters();
         auto& Road=N.WestRun;
         auto& Chapter=N.Chapters.Book;
-        assert(N.Story.Lead==Hero::Tsarev && N.ChapterWarning.IsEmpty() && N.WestNote.Pick==Pick);
+        assert(N.Story.Lead==Hero::Utyug && N.ChapterWarning.IsEmpty() && N.WestNote.Pick==Pick);
+        assert(N.ChapterRole() && N.Car->Pilot->HasRole(true));
+        assert(N.PassKey() && N.Story.Lead==Hero::Tsarev && !N.ChapterRole());
         Near(N);N.Key(K::E,Hz);assert(!Road.Active());
         N.Walker=false;assert(N.PassKey());
         Near(N);N.Key(K::E,Hz);
@@ -270,6 +273,7 @@ void WestRuns(const fs::path& Root)
             };
             ReachDawn(Morning::Ask);Go(K::Two);ReachDawn(Morning::Review);Go(K::E);
             assert(Chapter.Page==29 && !Chapter.DawnEcho && !N.ChapterRole());
+            assert(N.Story.Lead==Hero::Utyug && N.Car->Pilot->HasRole(true));
             assert(N.PassKey() && N.Story.Lead==Hero::Tsarev);
             Go(K::I);Go(K::BackSpace);assert(Read()==AfterClinic && Chapter.Page==28);
             assert(N.PassKey() && N.Story.Lead==Hero::Utyug);
@@ -286,6 +290,7 @@ void WestRuns(const fs::path& Root)
         }
         APosadkaMode Check;
         Check.BeginChapters();
+        assert(Check.Story.Lead==Hero::Utyug && Check.ChapterRole() && Check.Car->Pilot->HasRole(true));
         auto Future=Check.Chapters.Book;
         assert(Check.ChapterWarning.IsEmpty() && Future.Encode()==Done && Future.WestPass==Finish.Pass());
         assert(Future.DemoDamaged==Past.DemoDamaged && !Check.WestNote.Pick);
@@ -328,7 +333,8 @@ void WestRuns(const fs::path& Root)
         auto& B=M.Chapters.Book;
         const auto Key=[&](K Input){M.Key(Input,Hz);};
         M.BeginChapters();
-        assert(M.ChapterWarning.IsEmpty() && B.Page==22 && M.PassKey());
+        assert(M.ChapterWarning.IsEmpty() && B.Page==22 && M.ChapterRole());
+        assert(M.Story.Lead==Hero::Utyug && M.Car->Pilot->HasRole(true));
         Near(M);Key(K::E);
         assert(M.WestRun.Now==(Remembered ? Stage::Reply:Stage::Loading));
         Key(Cancel);
@@ -342,6 +348,7 @@ void WestRuns(const fs::path& Root)
         assert(Read()==Slot(21));
         APosadkaMode Copy;Copy.BeginChapters();
         assert(Copy.ChapterWarning.IsEmpty() && Copy.Chapters.Book.Page==21 && !Copy.WestNote.Pick);
+        assert(Copy.Story.Lead==Hero::Utyug && Copy.Car->Pilot->HasRole(true));
         Key(K::Enter);
         for (int I=0;I<2*Hz && B.Page==21;++I) Key(I==Hz ? K::E:K::None);
         assert(B.Page==22 && B.First(21) && Read()==Old);
@@ -372,7 +379,7 @@ void WestRuns(const fs::path& Root)
         assert(M.WestNote.Pick==1 && M.WestNote.Strapped && !M.WestNote.Loud);
         assert(!M.AshYard.Bag && !M.BeatRide.Taken && !M.Gate.Missed && !M.Ditch.Freed);
         assert(!M.CafeRoad.Active() && M.Freight.Next==PosadkaFreight::Trip::Leg::Idle);
-        if (!M.ChapterRole()) assert(M.PassKey());
+        assert(M.Story.Lead==Hero::Utyug && M.ChapterRole() && M.Car->Pilot->HasRole(true));
         M.Key(K::I);M.Key(K::BackSpace);
         assert(Read()==Slot(21));
     }

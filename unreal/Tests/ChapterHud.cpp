@@ -109,7 +109,8 @@ struct APosadkaMode
     bool bCafeMenu=false,Walker=false;
     int CafeHandoff=0;
     int Variant=3;
-    bool CanPassKey() const {return true;}
+    bool Steady=true;
+    bool CanPassKey() const {return Steady;}
     PosadkaChapters::Rehearsal Chapters;
     PosadkaStory::Campaign Story;
     FString ChapterWarning;

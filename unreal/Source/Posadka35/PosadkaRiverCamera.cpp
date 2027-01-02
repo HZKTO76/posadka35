@@ -1,5 +1,6 @@
 // Предметная вставка во время взаимодействия. Точку обзора игрок не покидает.
 #include "PosadkaWalker.h"
+#include "PosadkaHero.h"
 #include "PosadkaMode.h"
 #include "Camera/CameraTypes.h"
 #include "CollisionQueryParams.h"
@@ -17,6 +18,7 @@ bool APosadkaWalker::RiverCamera(FMinimalViewInfo& Out)
     }
     using PosadkaRiver::Beat;
     const auto& V=Mode->River;
+    if (V.T<=0.) bRiverBlocked=false; // R начинает новый дубль, проверяем проход заново.
     const bool Lock=V.Now==Beat::Locker;
     if (bRiverBlocked || (!Lock && V.Now!=Beat::Ramp)) return false;
     const auto* Set=Lock ? Mode->RiverStore:Mode->RiverPier;
@@ -32,6 +34,9 @@ bool APosadkaWalker::RiverCamera(FMinimalViewInfo& Out)
         bRiverBlocked=true;
         return false;
     }
+    // Герой может стоять между объективом и дверцей. Обычная CalcCamera
+    // вернёт актуальную позу в третьем лице при выходе из вставки.
+    if (IsValid(Hero) && Hero->IsVisible()) Hero->SetVisibility(false,true);
     Out.Location=Eye;
     Out.Rotation=(Focus-Eye).Rotation();
     Out.FOV=float(Shot.Fov);

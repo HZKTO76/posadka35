@@ -6,6 +6,9 @@
 
 namespace PosadkaBeat
 {
+// От ранения у трапа до пробуждения Царёва за руль отвечает Утюг.
+inline constexpr bool Injury(int Page){return Page>=18 && Page<=28;}
+
 inline constexpr PosadkaRiver::Site Bay{-260.537985,-772.749312,.012955};
 inline constexpr PosadkaRiver::Site Cot{-260.574257,-769.949547,-1.557842};
 struct Drive

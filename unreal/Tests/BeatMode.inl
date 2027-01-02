@@ -27,8 +27,11 @@ void BeatDriveRuns(const fs::path& Root)
             assert(Again.ChapterWarning.IsEmpty() && Again.ChapterDisk==M.ChapterDisk);
             assert(Again.Chapters.Book.Encode()==B.Encode() && Again.BeatRide.Taken==(B.Page==18));
             assert(Again.BeatRide.Line==Lines && Again.BeatRide.Answers==Hits && !Again.BeatRide.Playing());
+            assert(Again.Story.Lead==Hero::Utyug && Again.Car->Pilot->HasRole(true));
             ++Loads;
         };
+        assert(M.Story.Lead==Hero::Utyug && M.Car->Pilot->HasRole(true));
+        assert(M.PassKey() && !M.ChapterRole());
         M.Car->At={100.*Origin.X,100.*Origin.Y,170.};
         Key(K::E);
         assert(!V.Taken && M.PassKey() && M.ChapterRole());
@@ -61,8 +64,13 @@ void BeatDriveRuns(const fs::path& Root)
             M.Variant=5; Key(K::E); M.Variant=PosadkaLineup::Torp;
             assert(!V.Playing());
             Key(K::None); Key(K::Tab);
-            assert(!V.Playing() && V.Line==Line);
-            Key(K::None);
+            assert(V.Playing() && V.Line==Line && V.T>0.);
+            const auto Before=V.T;
+            M.User.Key=K::R;
+            M.User.Chord=K::Tab;
+            assert(M.TickChapters(1.f/Hz) && V.T==Before);
+            M.User.Key=M.User.Chord=K::None;
+            Key(K::R);
             M.TickChapters(std::numeric_limits<float>::quiet_NaN());
             assert(V.Playing() && V.T==0.);
             const bool Sing=(Buttons&(1<<Line))!=0;
@@ -145,7 +153,7 @@ void BeatRoad(const fs::path& Root)
         std::ofstream(ChapterFile().c_str(),std::ios::binary)<<"P35C1/111111111111111111.";
         APosadkaMode M;
         M.BeginChapters();
-        assert(M.PassKey());
+        assert(M.ChapterRole() && M.Car->Pilot->HasRole(true));
         auto& V=M.BeatRide;
         size_t I=1;
         for (int Frame=0;;++Frame)

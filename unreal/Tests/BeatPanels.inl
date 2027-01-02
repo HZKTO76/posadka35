@@ -18,10 +18,15 @@ void BeatPanels(int W,int H)
         for (int N:{1,1,1,1,1,1,1,3,3,1,1,3,Mix==0 ? 2:1,Mix==2 ? 3:Mix==3 ? 2:1,1,1,1,1}) assert(B.Record(N,true));
         // Проверку доступности записи с зала выполняет BeatMode с полным маршрутом.
         assert(Draw().find("Утюгу"));
+        M.Steady=false;
+        M.Walker=true;
+        assert(Draw().find("для смены"));
+        M.Steady=true;
         M.Story.Lead=PosadkaStory::Hero::Utyug;
         M.Walker=true;
         assert(Draw().find("Сядь"));
         M.Walker=false;
+        assert(Draw().find("Карта") && !Draw().find("0 м"));
         V.From=5.;
         assert(Draw().find("Включить"));
         V.Taken=true;
