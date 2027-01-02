@@ -672,6 +672,9 @@ struct APosadkaMode
     bool TickEncoreProbe();
     int StudioProbeFrame=-1;
     bool TickStudioProbe();
+    int CourtesyProbeFrame=-1;
+    bool TickCourtesyProbe();
+    bool CourtesySetReady() const {return Camera && Stage && Motel.Number==55 && Motel.Courtesy.Active();}
     int AdvanceProbeFrame=-1;
     bool TickAdvanceProbe();
     bool AdvanceSetReady() const {return Camera && Stage && Motel.Number==52 && Motel.Fund.Active();}

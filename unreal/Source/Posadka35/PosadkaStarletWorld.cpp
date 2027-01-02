@@ -565,6 +565,48 @@ bool APosadkaMode::AdvanceSetReady() const
     return true;
 }
 
+// №55. В репетиции после захвата руки сверяем именно установленную сцену.
+// Скрытая крага остаётся в последнем видимом положении до конца плана.
+bool APosadkaMode::CourtesySetReady() const
+{
+    namespace X=PosadkaCourtesy;
+    const auto& V=Motel.Courtesy;
+    if (Motel.Number!=55 || V.Pick!=1 || (V.Now!=X::Phase::Help && V.Now!=X::Phase::Review) ||
+        Walker || !IsValid(Driver) || !IsValid(Car) || Car->IsActorTickEnabled() || StarletCar.Get()!=Car ||
+        StarletReturn.Get()!=Car || Driver->GetPawn()!=Car || !IsValid(StarletRoom) || !IsValid(StarletEye) ||
+        Driver->GetViewTarget()!=StarletEye || StarletParts.Num()!=X::Set::Count+1 ||
+        StarletLights.Num()!=int(PosadkaStarlet::Lights(Motel).size())) return false;
+    const auto* Root=StarletRoom->GetRootComponent();
+    const auto* Lens=StarletEye->GetCameraComponent();
+    if (!IsValid(Root) || !Root->IsRegistered() || !IsValid(Lens) || !Lens->IsRegistered()) return false;
+    const auto Shot=X::Camera(V);
+    const FVector Eye=StarletRoom->GetActorLocation()+FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z);
+    if (StarletCut!=Shot.Cut || !((StarletEye->GetActorLocation()-Eye).SizeSquared()<.0001)) return false;
+    const auto OnSet=[this](const USceneComponent* Item)
+    {
+        return IsValid(Item) && Item->IsRegistered() && Item->GetOwner()==StarletRoom;
+    };
+    const auto InPlace=[&](const UPosadkaHero* Actor,bool Friend)
+    {
+        const auto P=X::Where(V,Friend);
+        return OnSet(Actor) && Actor->IsVisible() && Actor->HasRole(Friend) &&
+            (Actor->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
+    };
+    if (!InPlace(StarletPatient,false) || !InPlace(StarletFriend,true)) return false;
+    for (const auto* Light:StarletLights)
+        if (!OnSet(Light) || !Light->IsVisible()) return false;
+    for (int I=0;I<X::Set::Count;++I)
+    {
+        const auto* Part=StarletParts[I];
+        if (!OnSet(Part) || !Part->IsVisible() || !(Part->GetRelativeLocation().SizeSquared()<.0001)) return false;
+    }
+    const auto* Glove=StarletParts[X::Set::Count];
+    if (!OnSet(Glove) || Glove->IsVisible()!=X::Hand::Visible(V)) return false;
+    if (!Glove->IsVisible()) return true;
+    const auto P=X::Hand::Place(V);
+    return (Glove->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
+}
+
 bool APosadkaMode::UpdateStarlet()
 {
     namespace S=PosadkaStarlet;
