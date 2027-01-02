@@ -7,6 +7,14 @@ void ThroughBank(APosadkaMode& M,int Hz,int Path,const auto& Step,const auto& St
     const bool Stay=Path!=1;
     const int YardNo=Stay ? 1:2;
     const auto Digit=[](int N){return N==1 ? K::One:N==2 ? K::Two:K::Three;};
+    if (!Path)
+    {
+        APosadkaMode Trial;
+        Trial.bBankTrial=true;
+        Trial.BeginChapters();
+        assert(Trial.Chapters.Book.Encode()==B.Encode() && Trial.Story.Lead==Hero::Tsarev);
+        assert(Trial.ChapterRole() && Trial.Car->Pilot->HasRole(false) && Trial.ChapterDisk.empty());
+    }
     M.WithOutput=true;
     {
         using P=PosadkaCourtesy::Phase;

@@ -9,6 +9,31 @@ void CourtesyRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"courtesy-runs.csv");
     Csv<<"hz,way53,pick54,pick55,misses,reconsider,restores,guard58,cash59,bytes\n";
+    // Самостоятельный запуск банка. Никакой зависимости от файла основного слота.
+    for (int Slot:{0,1,2}) for (int Hz:{30,60,120})
+    {
+        const auto Original=Slot==1 ? AdvanceReview::Book(1).Encode():std::string("broken-profile");
+        if (Slot) Store(Original);
+        APosadkaMode Trial;
+        Trial.bBankTrial=true;
+        Trial.BeginChapters();
+        assert(Trial.Chapters.Book.Page==55 && Trial.ChapterRole() && !Trial.ChapterWarning.IsEmpty());
+        Trial.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
+        Trial.Key(K::E,Hz);
+        assert(Trial.Motel.Courtesy.Now==P::Entry);
+        for (int I=0;I<10*Hz;++I) Trial.Key(K::None,Hz);
+        Trial.Key(K::Tab,Hz);
+        assert(Trial.Story.Lead==Hero::Utyug && Trial.CourtesyOrder.Active());
+        Trial.ChapterWarning={};
+        Trial.SaveChapters();
+        assert(Trial.ChapterDisk.empty() && Trial.ChapterWarning.IsEmpty());
+        if (Slot) assert(Read()==Original);
+        else assert(!fs::exists(ChapterFile().c_str()));
+        APosadkaMode Again;
+        Again.bBankTrial=true;
+        Again.BeginChapters();
+        assert(Again.Chapters.Book.Page==55 && Again.Story.Lead==Hero::Tsarev && !Again.CourtesyOrder.Active());
+    }
     int Runs=0,Bad=0,Resumed=0,Told=0;
     for (int Way:{1,2}) for (int Prior:{1,2,3})
     {

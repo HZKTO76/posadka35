@@ -132,6 +132,19 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (bBankTrial)
+    {
+        // Снимок с пути 0 в ThroughBank. Проверяется по журналу от пролога.
+        constexpr std::string_view AfterBus="R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33LO31323.";
+        if (!Chapters.Book.Decode(AfterBus) || Chapters.Book.Page!=55 || !Chapters.Book.FareCovered())
+            ChapterWarning=TEXT("Не удалось открыть пробную поездку. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Tsarev;
+            ChapterWarning=TEXT("Банк    ·    пробная поездка без записи");
+        }
+        return;
+    }
     if (bStudioTrial)
     {
         // После совместного выступления. ThroughStudio сверяет этот снимок
@@ -190,7 +203,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe || bStudioTrial) return;
+    if (bChapterProbe || bStudioTrial || bBankTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)

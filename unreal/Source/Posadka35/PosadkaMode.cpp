@@ -293,6 +293,7 @@ void APosadkaMode::BeginPlay()
     bFreeDuo=(!Smoke || bChapterProbe) && !Shop.Budget && !bBenchEnabled && !bKharovsk && !bStory;
     bChapters=bFreeDuo && FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters"));
     bStudioTrial=bChapters && !Smoke && FParse::Param(FCommandLine::Get(),TEXT("PosadkaStudioTrial"));
+    bBankTrial=bChapters && !Smoke && !bStudioTrial && FParse::Param(FCommandLine::Get(),TEXT("PosadkaBankTrial"));
     int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
     FString WantedCar;
     if (!Smoke && FParse::Value(FCommandLine::Get(),TEXT("-Car="),WantedCar))
