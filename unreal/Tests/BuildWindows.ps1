@@ -9,9 +9,15 @@ $Tools = Join-Path $Tmp 'Engine/Build/BatchFiles'
 $Script = [IO.File]::ReadAllText((Join-Path $Source 'BuildWindows.ps1')).Replace('RunUAT.bat','Fixture.ps1')
 $Build = Join-Path $Tmp 'BuildWindows.ps1'
 [IO.File]::WriteAllText($Build, $Script)
-Copy-Item -LiteralPath (Join-Path $Source 'Play-RX6600.cmd') -Destination $Tmp
+foreach ($Leaf in 'Play-RX6600.cmd','Play-Chapters.cmd') {
+    Copy-Item -LiteralPath (Join-Path $Source $Leaf) -Destination $Tmp
+}
+if (-not (Select-String -LiteralPath (Join-Path $Tmp 'Play-Chapters.cmd') -Pattern '^start .*Posadka35\.exe" .*\-PosadkaChapters\b' -Quiet)) {
+    throw 'Chapter launcher must start the packaged campaign'
+}
 @'
-param($Engine, [switch]$Smoke)
+param($Engine, [switch]$Smoke, [switch]$ForPackage, [switch]$Play)
+if (-not $ForPackage -or $Play) { throw 'Package must prepare story assets without manual play' }
 if ($Smoke.IsPresent -eq $Only) { throw 'Unexpected editor smoke mode.' }
 if ($Fault -eq 'import') { throw 'Fixture import failed' }
 '@ | Set-Content -LiteralPath (Join-Path $Tmp 'Prepare.ps1')
@@ -23,9 +29,10 @@ if ($Arguments -notmatch '\B-PosadkaStory\b' -or $Arguments -notmatch '\B-Posadk
 }
 if ($Fault -eq 'launch') { return 7 }
 if ($Fault -eq 'silent') { return 0 }
-if ($Fault -eq 'pair') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK'); return 0 }
-if ($Fault -eq 'pairOnly') { [IO.File]::WriteAllText($Log, 'POSADKA_STORY_PAIR_OK'); return 0 }
+if ($Fault -eq 'pair') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK POSADKA_STORY_MUSIC_OK'); return 0 }
+if ($Fault -eq 'pairOnly') { [IO.File]::WriteAllText($Log, 'POSADKA_STORY_PAIR_OK POSADKA_STORY_MUSIC_OK'); return 0 }
 $Message = 'POSADKA_SMOKE_OK POSADKA_STORY_PAIR_OK'
+if ($Fault -ne 'music') { $Message += ' POSADKA_STORY_MUSIC_OK' }
 if ($Fault -eq 'conflict') { $Message += ' POSADKA_SMOKE_FAILED' }
 [IO.File]::WriteAllText($Log, $Message)
 return 0
@@ -62,6 +69,12 @@ function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', 
         return
     }
     if ($Files.Count -ne 1) { throw 'Expected one completed ZIP.' }
+    foreach ($Leaf in 'Play-Chapters.cmd','Play-RX6600.cmd') {
+        $Staged = Join-Path $Files[0].DirectoryName "Windows/$Leaf"
+        if ((Get-FileHash -LiteralPath $Staged).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Source $Leaf)).Hash) {
+            throw "Wrong launcher staged for $Leaf"
+        }
+    }
     $File = $Files[0]
     $Metadata = Get-Content -Raw -LiteralPath (Join-Path $File.DirectoryName 'package.json') | ConvertFrom-Json
     if ($Metadata.runtimeSmokePassed -ne $Tested -or $Metadata.within50GB -ne $true) {
@@ -69,7 +82,7 @@ function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', 
     }
     $Zip = [IO.Compression.ZipFile]::OpenRead($File.FullName)
     try {
-        if ($Zip.Entries.Count -ne 8 -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
+        if ($Zip.Entries.Count -ne 9 -or -not $Zip.GetEntry('Windows/Play-Chapters.cmd') -or -not $Zip.GetEntry('Windows/Engine/Binaries/runtime.dll') -or
             -not $Zip.GetEntry('Windows/Play-RX6600.cmd') -or
             -not $Zip.GetEntry('Windows/Posadka35/Content/Paks/game.ucas')) { throw 'Unexpected ZIP payload.' }
         $Size = ($Zip.Entries | Measure-Object -Property Length -Sum).Sum
@@ -95,8 +108,9 @@ try {
     Test-Package $false silent 'smoke test failed' $true
     Test-Package $false pair 'smoke test failed' $true
     Test-Package $false pairOnly 'smoke test failed' $true
+    Test-Package $false music 'smoke test failed' $true
     Test-Package $false conflict 'smoke test failed' $true
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and twelve failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and thirteen failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)
