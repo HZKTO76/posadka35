@@ -1,0 +1,35 @@
+"""Сравнение проходов по журналу из ChapterMode --openair-trip."""
+import csv
+from pathlib import Path
+import sys
+
+
+def compare(path):
+    with Path(path).open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    runs = {}
+    for row in rows:
+        key = int(row["route"]), int(row["hz"])
+        runs.setdefault(key, []).append(row)
+    assert set(runs) == {(r, hz) for r in range(3) for hz in (30, 60, 120)}
+    largest = 0.
+    for route in range(3):
+        ref = runs[route, 30]
+        assert ref[0]["page"] == "1" and ref[-1]["page"] == "49"
+        assert ref[-1]["driver"] == "Утюг"
+        assert {int(r["page"]) for r in ref} >= {46, 47, 48, 49}
+        assert all(r["reader"] == "0" for r in ref)
+        for hz in (60, 120):
+            for sample, other in zip(ref, runs[route, hz], strict=True):
+                for field in ("page", "point", "driver", "reader", "decisions"):
+                    assert sample[field] == other[field], (field, sample, other)
+                for field in ("x_m", "y_m"):
+                    delta = abs(float(sample[field]) - float(other[field]))
+                    assert delta < .1, (field, sample, other)
+                    largest = max(largest, delta)
+    assert len({runs[r, 30][-1]["decisions"] for r in range(3)}) == 3
+    print(f"{len(rows)} checkpoints, {len(runs)} runs, max axis delta {largest:.3f} m")
+
+
+if __name__ == "__main__":
+    compare(sys.argv[1])
