@@ -1,6 +1,7 @@
 // Из unreal/ с -I Source/Posadka35. Для прогона до правки добавить перед ним
 // -I <копия PosadkaPlant.h и PosadkaLocomotion.h из 0f66837>.
 // PivotPaths <PosadkaData> <UtugData> > PivotPaths.csv
+// PivotPaths <PosadkaData> <UtugData> --reverse > Reversal.csv
 // PivotPaths <PosadkaData> <UtugData> --contact 30 -45 > left.csv
 #include "PosadkaPlant.h"
 #include <algorithm>
@@ -200,7 +201,8 @@ int main(int argc,char** argv)
 {
     const bool Record=argc==6 && std::string_view(argv[3])=="--contact";
     const bool Extra=argc==4 && std::string_view(argv[3])=="--extra";
-    if (argc!=3 && !Record && !Extra) return 2;
+    const bool Reverse=argc==4 && std::string_view(argv[3])=="--reverse";
+    if (argc!=3 && !Record && !Extra && !Reverse) return 2;
     Library G;
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     if (!Record) std::puts("utug,hz,angle_deg,ramp,paths,frames,contacts,sole_cm_s,peak_cm_s,knee_m_s,boot_m_s,boot_delta_v_m_s,low_mm,high_mm");
@@ -225,11 +227,16 @@ int main(int argc,char** argv)
         constexpr std::array<float,4> NormalPhase{.10f,.35f,.60f,.85f},OtherPhase{.05f,.28f,.55f,.78f};
         const std::initializer_list<int> NormalAngles{-180,-135,-90,-45,45,90,135,180};
         const std::initializer_list<int> OtherAngles{-150,-110,-75,-60,-30,30,60,75,110,150};
-        for(int Hz:{30,60,120}) for(int Angle:Extra ? OtherAngles:NormalAngles) for(int Ramp:{0,1})
+        // Мгновенная смена направления. Берём фазы до и после опоры каждой ноги.
+        constexpr std::array<float,4> ReversePhase{.095f,.13f,.595f,.63f};
+        const std::initializer_list<int> ReverseAngles{-175,-165,-150,-140,-130,-120,-105,105,120,130,140,150,165,175};
+        const auto& Angles=Reverse ? ReverseAngles:Extra ? OtherAngles:NormalAngles;
+        const auto& Phases=Reverse ? ReversePhase:Extra ? OtherPhase:NormalPhase;
+        for(int Hz:{30,60,120}) for(int Angle:Angles) for(int Ramp:{0,1})
         {
-            if (Extra && !Ramp) continue;
+            if ((Extra && !Ramp) || (Reverse && Ramp)) continue;
             Totals T;
-            for(float Phase:Extra ? OtherPhase:NormalPhase) Trial{}.Run(M,G,Mesh,Hz,Angle,Ramp,Phase,T);
+            for(float Phase:Phases) Trial{}.Run(M,G,Mesh,Hz,Angle,Ramp,Phase,T);
             std::printf("%d,%d,%d,%d,4,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.4f\n",
                 Hero,Hz,Angle,Ramp,T.Frames,T.Contacts,T.Sum/T.Contacts,T.Slip,T.Knee,T.Boot,T.DeltaVelocity,T.Low*1000,T.High*1000);
             assert(T.Frames==4*Hz && std::isfinite(T.Sum));
