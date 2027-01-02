@@ -65,23 +65,64 @@ class Feet
     {
         Vec Side{},Normal{};
         double X=0,Y=0,Z=0;
-        static constexpr float Duration=.44f;
-        float Half=0,Life=0;
+        // После затухания общей поправки перекат носка может ещё идти.
+        static constexpr float RollTime=.12f,Duration=.44f+RollTime;
+        static constexpr float Precision=.00008f;
+        float Half=0,Life=0,RiseAtEdge=0;
+
+        // В неподвижной стойке уточняем границу двух площадок делением
+        // пополам. Второй луч всегда проверяет противоположную площадку.
+        Floor Banks[2]{};
+        int Upper=0;
+        float Left=0,Right=0;
+
+        template<class Trace>
+        void Probe(const State& S,const Vec* Goal,Floor* F,Trace& Sample)
+        {
+            if (Life==Duration && S.Current==Mode::Rest && S.Dt>0 && S.Distance==0 &&
+                S.YawStep==0 && Right-Left>Precision)
+            {
+                Vec Q=(Goal[0]+Goal[1])*.5f;
+                Q.X=(Left+Right)*.5f;
+                const Floor Mid=Sample(Q);
+                if (Mid.Hit && std::abs(Mid.Height)<=.185f && Mid.Normal.Y>=.75f && Mid.Normal.Valid(1.01f))
+                {
+                    for(int I:{0,1})
+                    {
+                        const Vec V=Goal[I]+Q*(-1.f);
+                        const float H=Mid.Height-(V.X*Mid.Normal.X+V.Z*Mid.Normal.Z)/Mid.Normal.Y;
+                        if (Mid.Normal.Dot(Banks[I].Normal)<.995f || std::abs(H-Banks[I].Height)>=.005f) continue;
+                        if (I==0) Right=Q.X;
+                        else Left=Q.X;
+                        F[I]={H,Mid.Normal};
+                        F[1-I]=Sample(Goal[1-I]);
+                        return;
+                    }
+                }
+                // Промах или новая поверхность между стопами. Не переносим
+                // прежнюю оценку на следующий шаг.
+                F[Upper]=Sample(Goal[Upper]);
+                F[1-Upper].Hit=false;
+                return;
+            }
+            for(int I:{0,1}) F[I]=Sample(Goal[I]);
+        }
 
         struct Patch
         {
             Vec Axis{},N{};
-            float Offset=0,Top=0,Weight=0,Foot[2]{};
+            float Offset=0,Top=0,Weight=0,Foot[2]{},Pitch[2]{},SideLift[2]{};
             float Plane(Vec P,float Base,int I) const
             {
                 if (Weight==0.f) return Base;
                 const float D=P.Dot(Axis)+Offset;
                 const float Raised=Top-P.X*N.X-P.Z*N.Z;
-                // Четыре миллиметра перехода под краем подошвы.
-                return Base+std::max(0.f,Raised-Base)*Weight*Foot[I]*Smooth((D+.004f)/.004f);
+                // У грани сглаживаем только в пределах точности поиска.
+                return Base+std::max(0.f,Raised-Base)*Foot[I]*Smooth((D+Precision)/Precision);
             }
         };
-        Patch Read(const State& S,const Vec* Goal,const Floor* F,bool Travel,float Gap)
+        Patch Read(const State& S,const Vec* Goal,const Floor* F,bool Travel,float Gap,
+                   const Axes* Boot,float Transfer)
         {
             // На короткой остановке у кромки сохраняем затухание.
             // Новый образец берём только после полной остановки.
@@ -95,13 +136,21 @@ class Feet
             const bool Keep=Life>0.f && Life<Duration && Straddle;
             if (!Travel && S.Current==Mode::Rest && !Keep)
             {
+                const bool Refine=Life==Duration && S.Distance==0 && S.YawStep==0;
                 Life=0;
                 const Vec D{Goal[0].X-Goal[1].X,0,Goal[0].Z-Goal[1].Z};
                 const float Rise=F[0].Height-F[1].Height;
                 const int H=Rise<0;
                 if (std::abs(Rise)>.185f || D.X<.14f || std::abs(D.Z)>.6f*D.X || std::abs(Rise)<.04f) return {};
                 // На общем склоне высоты различны, но нормали объясняют перепад.
-                for (int I:{0,1}) if (std::abs(Rise+D.Dot(F[I].Normal)/F[I].Normal.Y)<.035f) return {};
+                float Step=Rise;
+                for (int I:{0,1})
+                {
+                    const float Grade=D.Dot(F[I].Normal)/F[I].Normal.Y;
+                    if (std::abs(Rise+Grade)<.018f) return {};
+                    Step+=.5f*Grade;
+                }
+                if (std::abs(Step)<.03f) return {};
                 const Vec P=Rotate(Goal[H],Angle);
                 Side=Rotate({H ? -1.f:1.f,0,0},Angle);
                 Normal=Rotate(F[H].Normal,Angle);
@@ -109,7 +158,23 @@ class Feet
                 Y=S.At.Y-100.*P.X;
                 // Храним высоту в мире без текущего зазора капсулы.
                 Z=S.At.Z+100.*(F[H].Height-Gap);
-                Half=D.X*.5f; Life=Duration;
+                if (!Refine || H!=Upper || std::abs(F[0].Height-Banks[0].Height)>.005f ||
+                    std::abs(F[1].Height-Banks[1].Height)>.005f)
+                {
+                    Left=Goal[1].X;
+                    Right=Goal[0].X;
+                }
+                for(int I:{0,1}) Banks[I]=F[I];
+                Upper=H;
+                const float Centre=.5f*(Goal[0].X+Goal[1].X);
+                const float EdgeX=Centre>=Left && Centre<=Right ? Centre:.5f*(Left+Right);
+                const auto Level=[&](int I)
+                {
+                    const Vec V{EdgeX-Goal[I].X,0,.5f*(Goal[1-I].Z-Goal[I].Z)};
+                    return F[I].Height-V.Dot(F[I].Normal)/F[I].Normal.Y;
+                };
+                RiseAtEdge=std::clamp(Level(H)-Level(1-H),0.f,.12f);
+                Half=std::abs(Goal[H].X-EdgeX); Life=Duration;
                 return {};
             }
             if (Travel) Life=std::max(0.f,Life-S.Dt);
@@ -123,8 +188,6 @@ class Feet
             {
                 const Vec P{Goal[I].X,0,Goal[I].Z};
                 const float D=P.Dot(Surface.Axis)-Base.Dot(Side);
-                // Когда пятка целиком покидает кромку, не удерживать вес по носку.
-                Surface.Foot[I]=Smooth((D+Half+.175f)/.083f);
                 const float Below=Surface.Top+Gap-P.Dot(Surface.N)-F[I].Height;
                 if (Below>.03f && D+Half>.03f) {Life=0; return {};}
             }
@@ -134,8 +197,38 @@ class Feet
             const float Distance=std::sqrt(Base.Size2());
             const float Across=Smooth((std::abs(Surface.Offset)-.08f)/.18f);
             const float Fade=.24f-.12f*Across;
-            const float Weight=Smooth((Life-.12f*Across)/Fade);
+            const float Weight=Smooth((Life-RollTime-.12f*Across)/Fade);
             Surface.Weight=Weight*Smooth((.80f-.22f*Across-Distance)/.20f);
+            // Подошва может пересечь край на 18 см раньше лодыжки.
+            // Вдоль подтверждённой грани отдельно учитываем носок и пятку.
+            const float Along=Smooth((.09f-std::abs(Surface.Offset))/.04f)*Smooth(Life/.15f)
+                *Smooth((1.f-Distance)/.20f);
+            const float Age=Duration-Life;
+            const float Start=Smooth(Age/.035f)*Smooth((.14f-Age)/.065f);
+            const float Late=Smooth((Age-.21f)/.1f);
+            for(int I:{0,1})
+            {
+                const float D=Goal[I].Dot(Surface.Axis)+Surface.Offset;
+                const float Direction=Boot[I].Z.Dot(Surface.Axis);
+                const float Forward=Smooth((Direction-.13f)/.44f);
+                const float Catch=Along*Forward;
+                const float Back=Smooth((-Direction-.40f)/.42f);
+                const float Reach=Smooth((D+.155f)/.095f)*Smooth((-D+.01f)/.07f);
+                const float HeelLift=Along*Late*Back*Reach*RiseAtEdge*.85f;
+                const float AcrossToe=Smooth((D+.32f)/.105f)*Smooth(-D/.115f);
+                const float Lateral=1.f-Smooth(std::abs(Direction)/.67f);
+                // При боковом старте через высокий край разгружаем стопу
+                // до контакта. За один шаг таз компенсирует не более 7 см.
+                Surface.SideLift[I]=Start*Along*Lateral*Smooth((-D+.005f)/.035f)
+                    *Smooth((D+.14f)/.055f)*std::clamp(1.25f*(RiseAtEdge-.07f),0.f,.026f)*Transfer;
+                // Плечо переката от пятки до носка 26 см. При движении
+                // в обратную сторону приподнимаем пятку, оставляя носок.
+                const float ToePitch=Catch*AcrossToe*std::min(.42f,4.2f*RiseAtEdge);
+                Surface.Pitch[I]=(ToePitch-HeelLift/.26f)*Transfer;
+                const float Heel=Along*Late*Back*Smooth((-D-.01f)/.025f)*Smooth((D+.14f)/.06f);
+                Surface.Foot[I]=std::max({Surface.Weight*Smooth((D+.175f)/.083f),Catch,Heel});
+            }
+            Surface.Weight=std::max({Surface.Weight,Surface.Foot[0],Surface.Foot[1]});
             return Surface;
         }
     } Edge;
@@ -406,15 +499,21 @@ public:
         {
             // Берём высоту под окончательной опорой. На краю бордюра
             // даже сдвиг в два сантиметра может поменять уровень земли.
-            Vec& A=Goal[I];
+            HeelLift[I]=SwingFoot(S,I,Goal[I]);
+            Pair[I].Gap=1.f;
+        }
+        Floor Hits[2];
+        Edge.Probe(S,Goal,Hits,Sample);
+        const float Response=1.f-std::exp(-26.f*Dt);
+        float FloorRise[2];
+        for(int I:{0,1})
+        {
+            const Vec A=Goal[I];
             auto& P=Pair[I];
-            HeelLift[I]=SwingFoot(S,I,A);
-            P.Gap=1.f;
-            const Floor F=Sample(A);
+            const Floor F=Hits[I];
             const bool Safe=F.Hit && std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
             if (Safe) Surface[I]=F;
             else ValidFloor=false;
-            const float Response=1.f-std::exp(-26.f*Dt);
             P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
             P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();
             const float Ground=Contact*(1.f-Smooth((A.Y-.11f)/.13f));
@@ -424,6 +523,28 @@ public:
             {
                 return Tilt.X*D.X+Tilt.Y*D.Y+Tilt.Z*D.Z;
             });
+            FloorRise[I]=P.Height*Ground;
+        }
+        const float Gap=.01f*std::clamp(GapCm,0.f,4.f);
+        if (!ValidFloor) Edge={};
+        const float Transfer=Travel ? 1.f:1.f-Smooth(StopTime/.16f);
+        const auto Patch=ValidFloor ? Edge.Read(S,Goal,Surface,Travel,Gap,Boot,Transfer):Curb::Patch{};
+        for(int I:{0,1})
+        {
+            Vec& A=Goal[I];
+            auto& P=Pair[I];
+            A.Y+=Patch.SideLift[I];
+            const float Angle=Patch.Pitch[I];
+            if (Angle!=0.f)
+            {
+                auto& Heel=Boot[I];
+                const Vec Y=Heel.Y,Z=Heel.Z;
+                const float C=std::cos(Angle),Sn=std::sin(Angle);
+                Heel.Y=Y*C+Z*(-Sn);
+                Heel.Z=Z*C+Y*Sn;
+                // Расстояния от лодыжки до точек опоры в подошве P35H.
+                A.Y+=(Angle>0.f ? .055f:-.18f)*Sn;
+            }
             // При остановке у края не держим обе ноги на высоте
             // верхней пятки. После переноса веса поднимаем только её.
             if (Dt>0.f && (P.Lip>0.f || P.RestLift>0.f))
@@ -432,7 +553,7 @@ public:
                 P.RestLift+=(Target-P.RestLift)*Response;
                 if (P.RestLift<.000001f) P.RestLift=0.f;
             }
-            A.Y+=Raised[I]+P.RestLift+P.Height*Ground;
+            A.Y+=Raised[I]+P.RestLift+FloorRise[I];
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
             // Сохраняем досягаемость и исходной, и смягчённой цели.
@@ -452,9 +573,6 @@ public:
         // Если смена направления подняла обе ноги, вернуть опору нижней.
         // В беговом полёте разрешён положительный просвет.
         float Low=1,Clear[2]{1,1};
-        const float Gap=.01f*std::clamp(GapCm,0.f,4.f);
-        if (!ValidFloor) Edge={};
-        const auto Patch=ValidFloor ? Edge.Read(S,Goal,Surface,Travel,Gap):Curb::Patch{};
         for (const auto& V:Rig.Parts[PosadkaRig::Body].Rest)
         {
             if (V.P.Y>.125f) continue;

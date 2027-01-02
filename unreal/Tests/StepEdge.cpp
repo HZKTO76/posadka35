@@ -14,8 +14,8 @@ enum Path
 };
 // Лимиты регрессии в сантиметрах. Измеряем пересечение с любой подошвой
 // и отрыв обеих. Первые 200 мс и следующие 200 мс учитываются раздельно.
-// Большие остаточные пересечения при другой стороне, смещённой кромке
-// и после затухания видны в CSV, а не усредняются с основной пробой.
+// Обратный разворот, вторую сторону ступени и смещение кромки
+// проверяем отдельно. На промахе одного луча поверхность не достраиваем.
 struct Limits
 {
     const char* Name;
@@ -24,11 +24,11 @@ struct Limits
 constexpr Limits Cases[]={
     {"turn",      {.05f,.45f}, {.65f,.75f}},
     {"stop",      {.10f,.10f}, {.65f,.25f}},
-    {"reverse",   {.05f,5.1f}, {.05f,.4f}},
+    {"reverse",   {.05f,.10f}, {.05f,.4f}},
     {"mirror",    {.05f,.35f}, {.35f,.7f}},
-    {"other_side",{4.95f,5.7f},{.7f,.6f}},
-    {"edge+3",    {.05f,.55f}, {2.85f,.75f}},
-    {"edge-3",    {4.25f,5.6f},{.05f,.75f}},
+    {"other_side",{.05f,.10f},{.35f,.45f}},
+    {"edge+3",    {.05f,.55f}, {.10f,.75f}},
+    {"edge-3",    {.05f,.25f},{.05f,.75f}},
     {"down",      {.05f,.2f},  {1.3f,.25f}},
     {"up",        {.05f,1.7f}, {1.35f,.05f}},
     {"forward",   {.05f,2.8f}, {.75f,.05f}},
@@ -200,6 +200,7 @@ bool Run(const Model& M,const Library& G,bool Friend,int Hz,Path Kind)
         if (Kind==Stop) Knee=J ? 210.f:390.f;
         float Slip=J ? 660.f:415.f;
         if (Kind==Turn) Slip=J ? 400.f:375.f;
+        if (Kind==OtherSide || Kind==Reverse) Slip=J ? 335.f:375.f;
         if (Kind==Mirror) Slip=J ? 390.f:250.f;
         if (Kind==Stop) Slip=J==2 ? 12.f:J ? 110.f:375.f;
         if (T.Deep>L.Deep[J>0] || T.High>L.High[J>0] || T.Knee>Knee || T.Slip>Slip ||

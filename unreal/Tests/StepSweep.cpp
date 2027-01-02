@@ -196,6 +196,15 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
     for (int J:{0,1})
     {
         const auto& T=Stats[J];
+#ifndef P35_BEFORE_CURB
+        // Контроль обоих окон во всех 720 проходах мимо целого уступа.
+        // При пропуске луча и на склоне действуют отдельные пределы StepEdge.
+        if (Road.Kind==Edge)
+        {
+            assert(T.Deep<1.f && T.High<1.5f && T.Contacts>0);
+            assert(T.Slip<625.f && T.Knee<825.f);
+        }
+#endif
         std::printf("%d,%d,%d,%s,%d,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d\n",
             int(Friend),Hz,Spin,Names[Road.Kind],Road.Side,100*Road.Height,100*Road.Shift,100*Road.Grade,
             Road.LostRay,J*200,T.Contacts,T.Unsupported,T.Slip,T.Knee,T.Deep,T.High,T.DeepNormal,T.PeakAt,T.PeakLeg,T.TopMisses);
