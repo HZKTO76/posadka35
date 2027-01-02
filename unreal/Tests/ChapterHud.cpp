@@ -103,6 +103,7 @@ struct APosadkaMode
     PosadkaCafe::Trip CafeRoad;
     PosadkaCafe::Ignition Starter;
     bool bCafeMenu=false,Walker=false;
+    int CafeHandoff=0;
     int Variant=3;
     bool CanPassKey() const {return true;}
     PosadkaChapters::Rehearsal Chapters;
@@ -549,6 +550,18 @@ void CafeChecks(int Width,int Height)
     assert(Draw(M,true).find("Записать для него"));
     M.bCafeMenu=false;
     int Count=0;
+    M.Story.Lead=Hero::Utyug;
+    M.Range=45.;
+    for (int Pick:{1,2,3})
+    {
+        M.CafeHandoff=Pick;
+        const auto H=Draw(M,false);
+        assert(H.find("Tab   Повторить передачу Царёву") && H.find("Backspace"));
+        assert(!H.find("Начать сцену") && !H.find("читке"));
+        ++Count;
+    }
+    M.CafeHandoff=0;
+    assert(Draw(M,false).find("Начать сцену"));
     for (bool Return:{false,true}) for (int Pick:{1,2,3}) for (bool Hit:{false,true})
     {
         for (int I=0;I<300;++I)
