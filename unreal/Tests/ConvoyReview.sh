@@ -21,9 +21,10 @@ bash Tests/WestWorld.sh "$w"
 bash Tests/DawnDirections.sh "$w" Convoy
 sed '/^enum class EKeys/,$d' Tests/WestWorld.cpp > "$w/ConvoyObjects.inl"
 sed '/^#include/d' "$a/PosadkaConvoyWorld.cpp" > "$w/ConvoyWorld.inl"
-for name in ConvoyWorld ConvoyTraffic ConvoyVoices SoundcheckVan SoundcheckSound SoundcheckPaths TrafficGround Traffic; do
+for name in ConvoyMotion ConvoyWorld ConvoyTraffic ConvoyVoices SoundcheckVan SoundcheckSound SoundcheckPaths TrafficGround Traffic; do
     "${cc[@]}" "Tests/$name.cpp" -o "$w/$name"
 done
+"$w/ConvoyMotion"
 python3 - "$data/runtime/world.json" <<'PY' | "$w/Traffic" "$data/runtime/traffic.bin"
 import json, math, sys
 from pathlib import Path

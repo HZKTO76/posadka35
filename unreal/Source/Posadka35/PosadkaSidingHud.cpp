@@ -31,7 +31,11 @@ void APosadkaHud::SidingDirection(const APosadkaMode& Mode,float Top)
         }
         else if (V.Tape())
         {
-            Label(V.Now==Phase::Preview ? TEXT("В наушнике Царёва"):
+            Label(V.Now==Phase::Preview ?
+                (!V.Edited ? TEXT("В наушнике Царёва"):
+                 V.Compare ? TEXT("1    Отменить сравнение"):
+                 V.Original ? TEXT("1    Сверить с копией"):TEXT("1    Сверить с картой")):
+                V.Withhold ? TEXT("Дюша услышит только Вайпера"):
                 V.CanStop() ? TEXT("2    Остановить до ответа"):TEXT("Дюша слушает"),44,Top+106,17,Amber,453);
             Box(44,Top+134,445,4,Track);
             Box(266,Top+130,2,12,Paper);

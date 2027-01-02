@@ -25,8 +25,8 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
     const auto Say=[&](const char* Title,const char* Line1,const char* Line2)
     {
         Label(UTF8_TO_TCHAR(Title),44,Top+54,19,Paper,463);
-        Label(UTF8_TO_TCHAR(Line1),44,Top+83,17,Mint,463);
-        Label(UTF8_TO_TCHAR(Line2),44,Top+110,16,Amber,463);
+        if (*Line1) Label(UTF8_TO_TCHAR(Line1),44,Top+83,17,Mint,463);
+        if (*Line2) Label(UTF8_TO_TCHAR(Line2),44,Top+110,16,Amber,463);
     };
     if (!IsValid(Mode.Car) || Mode.Variant!=PosadkaLineup::Torp || Mode.Walker ||
         Mode.Pursuit.Stars || Mode.Car->TyreState().Overturned)
@@ -52,41 +52,45 @@ void APosadkaHud::ConvoyDirection(const APosadkaMode& Mode,float Top)
     const bool Choice=V.Phase==Leg::Decide && D<=7. && Parked;
     if (O.Active() && Lead!=O.Driver())
         Say("Смена прервана",O.Driver()==1 ? "Ждём Царёва":"Ждём Утюга",Parked ? "Tab    Передать руль":"Сначала остановись");
-    else if (V.Playing==Cue::Start)
-        Say(B.Extra(46) ? "Дюша  /  Звукач вас помнит":"Дюша  /  По рации",
-            "Он как раз выезжает. Держись сзади,","не свети фарами в спину.");
     else if (V.Playing!=Cue::None && V.Playing!=Cue::Signal)
     {
         const auto Event=C::Event(int(V.Playing)-1);
-        const auto* Alt=V.Recorded ? C::Dialogue::Reply(Event,O.Driver(),B.Extra(46)):nullptr;
-        const auto* Speech=Alt ? Alt:C::Dialogue::Find(Event);
-        if (!Speech) return;
-        const auto* Radio=C::Dialogue::Intro(Event);
-        const bool Reply=V.T*1000.>=Speech->StartMs;
-        switch (V.Playing)
+        const auto* Speech=C::Dialogue::Caption(Event,O.Driver(),B.Extra(46),V.Recorded,V.T);
+        const bool Reply=Speech!=C::Dialogue::Intro(Event);
+        if (!Speech)
         {
+            if (V.Playing==Cue::Swap) Say("Смена водителя","Дождись закрытия двери","");
+            else if (V.Playing==Cue::Rescue) Say("У фургона","Забираем звукача и второй микрофон","");
+            else Say("Фургон БПАН","","");
+        }
+        else switch (V.Playing)
+        {
+        case Cue::Start:
+            Say(B.Extra(46) ? "Дюша  /  Звукач вас помнит":"Дюша  /  По рации",
+                "Он как раз выезжает. Держись сзади,","не свети фарами в спину.");
+            break;
         case Cue::Swap:
             Say(Lead==1 ? "Царёв  /  За рулём":"Царёв  /  Утюг за рулём",Speech->Text,
                 "Дождись закрытия двери");
             break;
         case Cue::Breakdown:
             if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Обойди слева и встань у следующей метки");
-            else Say("Звукач  /  Рация",Radio->Text,"Дождись остановки");
+            else Say("Звукач  /  Рация",Speech->Text,"Дождись остановки");
             break;
         case Cue::Rescue:
             Say("Утюг  /  У фургона",Speech->Text,"Забираем звукача и второй микрофон");
             break;
         case Cue::Solo:
-            Say(Reply ? "Царёв  /  Один микрофон":"Утюг  /  Один микрофон",Reply ? Speech->Text:Radio->Text,
+            Say(Reply ? "Царёв  /  Один микрофон":"Утюг  /  Один микрофон",Speech->Text,
                 "Приезжайте к эстраде");
             break;
         case Cue::Crew:
             if (Reply) Say("Царёв  /  В Читырке",Speech->Text,"Не быстрее 18 км/ч");
-            else Say("Бпанчик  /  Рация",Radio->Text,"Не быстрее 18 км/ч");
+            else Say("Бпанчик  /  Рация",Speech->Text,"Не быстрее 18 км/ч");
             break;
         case Cue::Finish:
             Say(Reply ? "Царёв  /  Лесосклад":"Антон  /  Лесосклад",
-                Reply ? Speech->Text:Radio->Text,"Дождись проверки");
+                Speech->Text,"Дождись проверки");
             break;
         default:break;
         }

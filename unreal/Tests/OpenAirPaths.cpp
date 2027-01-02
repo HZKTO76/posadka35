@@ -107,7 +107,7 @@ Reading Choose(const Reading& B,int Pick)
     const bool Enter=B.OptionsNow().Count()==1;
     for (int Hz:{30,60,120})
     {
-        Rehearsal Game{B,true};
+        Rehearsal Game;Game.Book=B;Game.Open=true;
         const auto Press=[&](char Hero,int Key,bool Confirm)
         {
             return Game.Step(1./Hz,true,false,false,Confirm,false,Key,false,Role=='B' || Role==Hero);

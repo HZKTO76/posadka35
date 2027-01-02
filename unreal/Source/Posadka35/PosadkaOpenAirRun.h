@@ -49,9 +49,11 @@ struct Order
 struct Take : Order
 {
     Phase Now=Phase::Idle;
-    double T=0.,Clock=0.;
+    double T=0.,Clock=0.,MissAt=-1.;
     bool Single=false,Coin=false,Tow=false,Assist=false;
     int Hits=0;
+    enum class Action {None,Retry,Help,Change,Reconsider,Alternate};
+    Action Pending=Action::None;
     Order Progress() const {return *this;}
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=2.;}
@@ -64,7 +66,12 @@ struct Take : Order
         const double D=T+1.e-6-Beat(Hits);
         return D>=-.2 && D<.3;
     }
-    void Cut(Phase Next){Now=Next;T=0.;}
+    void Cut(Phase Next)
+    {
+        // При ошибке руки могут быть на любой высоте, вплоть до хлопка.
+        MissAt=Now==Phase::Answer && Next==Phase::Miss ? T:-1.;
+        Now=Next;T=0.;Pending=Action::None;
+    }
     void Begin(const Reading& B,const Order& Saved)
     {
         *this={};
@@ -87,8 +94,8 @@ struct Take : Order
         {
         case Phase::Entrance:return I==0 ? Voice::Anton:I==1 ? Voice::Utug:Voice::Tsarev;
         case Phase::Check:return I ? Voice::Utug:Voice::None;
-        case Phase::Drop:case Phase::Miss:return T<2. ? Voice::Utug:Voice::None;
-        case Phase::Review:return T<2. ? Voice::Tsarev:Voice::None;
+        case Phase::Drop:case Phase::Miss:return T+1.e-6<2. ? Voice::Utug:Voice::None;
+        case Phase::Review:return T+1.e-6<2. ? Voice::Tsarev:Voice::None;
         case Phase::Answer:return Voice::None;
         case Phase::Play:return I%2 ? (Single ? Voice::Crowd:Voice::Utug):Voice::Tsarev;
         case Phase::Offer:return Decision() ? Voice::None:I==1 ? Voice::Utug:Voice::Anton;
@@ -145,17 +152,33 @@ struct Take : Order
             if (!Window()) {Cut(Phase::Miss);return;}
             ++Hits;
         }
-        if (Now==Phase::Miss && T+1.e-6>=2.)
+        // Пока звучит реплика, можно сменить решение. Дубль доиграет до конца.
+        if (Now==Phase::Miss)
         {
-            if (!Key && E) {Hits=0;Cut(Phase::Drop);return;}
-            if (Key==1) {Hits=0;Assist=true;Cut(Phase::Drop);return;}
-            if (Key==2) {Hits=Pick=0;Cut(Phase::Choose);return;}
+            if (!Key && E) Pending=Action::Retry;
+            if (Key==1) Pending=Action::Help;
+            if (Key==2) Pending=Action::Change;
         }
         if (Decision() && (Key==1 || Key==2)) {Deal=Key;Cut(Phase::Review);return;}
-        if (Now==Phase::Review && Key==1) {Deal=0;Cut(Phase::Offer);return;}
+        if (Now==Phase::Review)
+        {
+            if (Key==1) Pending=Action::Reconsider;
+            if (Key==2 && Coin) Pending=Action::Alternate;
+        }
         const double Step=std::min(.1,Dt);
         T+=Step;Clock+=Step;
         const double At=T+1.e-6;
+        if (At>=2. && Pending!=Action::None)
+        {
+            if (Pending==Action::Reconsider) {Deal=0;Cut(Phase::Offer);return;}
+            Hits=0;Assist=Pending==Action::Help;
+            if (Pending==Action::Alternate)
+            {
+                Pick=3-Pick;Passed=false;Deal=0;Cut(Phase::Check);return;
+            }
+            if (Pending==Action::Change) {Pick=0;Cut(Phase::Choose);return;}
+            Cut(Phase::Drop);return;
+        }
         if (Now==Phase::Entrance && At>=6.) Cut(Phase::Choose);
         else if (Now==Phase::Check && At>=4.) Cut(Phase::Drop);
         else if (Now==Phase::Drop && At>=2.) Cut(Phase::Answer);

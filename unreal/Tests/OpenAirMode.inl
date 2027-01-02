@@ -85,8 +85,9 @@ void OpenAirRuns(const fs::path& Root)
                     else Wait(Hz*13/10-1);
                     assert(V.Now==P::Miss && !Order.Passed);++Misses;
                     Key(K::One);assert(V.Now==P::Miss);
-                    Wait(2*Hz-1);
                     Key(Method==3 ? K::E:Method==4 ? K::One:K::Two);
+                    Wait(2*Hz-3);assert(V.Now==P::Miss && !Order.Passed);
+                    Key(K::None);
                     if (Method==5)
                     {
                         assert(V.Now==P::Choose && !Order.Active() && Read()==Original);
@@ -105,7 +106,8 @@ void OpenAirRuns(const fs::path& Root)
                 Key(K::Two);assert(!V.Deal);
                 Wait(6*Hz-1);assert(V.Decision());
                 Key(K::One);assert(V.Now==P::Review && !V.Ready() && !Book.BothNamed);
-                Key(K::One);assert(!V.Deal && V.Now==P::Offer && !Order.Deal);
+                Key(K::One);assert(V.Deal==1 && V.Now==P::Review && Order.Deal==1);
+                Wait(2*Hz-1);assert(!V.Deal && V.Now==P::Offer && !Order.Deal);
                 Wait(6*Hz);Key(Deal==1 ? K::One:K::Two);
                 Resume(K::BackSpace,P::Review);
                 Wait(2*Hz-1);assert(!V.Ready());Key(K::E);assert(V.Ready() && Book.Page==48);

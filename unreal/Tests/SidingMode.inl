@@ -127,6 +127,20 @@ void SidingRuns(const fs::path& Root)
                 Wait(2*Hz);CheckTape(Edit);assert(Name(V.Who())==(Edit ? "ПАУЗА":"ДЮША"));
                 Wait(2*Hz-1);assert(V.Now==P::Preview && Read()==Pending);Key(K::None);
                 assert(V.Now==P::Choose);Quiet();
+                if (Edit)
+                {
+                    Key(K::E);Key(K::One);assert(V.Compare);Key(K::One);assert(!V.Compare);
+                    Key(K::One);Wait(4*Hz-3);assert(V.Original && !V.Compare && !V.T);CheckTape(false);
+                    Wait(2*Hz);CheckTape(false);assert(Name(V.Who())=="ДЮША" && Read()==Pending);
+                    Key(K::One);Wait(2*Hz-1);assert(!V.Original);CheckTape(true);
+                    Wait(4*Hz);assert(V.Now==P::Choose && Read()==Pending);
+                }
+                Key(K::One);Key(K::Two);
+                assert(V.Withhold && !V.CanStop() && V.Now==P::Play && !V.Part());
+                Cue(Event::Lead);assert(Read()=="J46/2/"+Original);
+                Key(K::BackSpace);Order={};Book={};M.BeginChapters();Key(K::E);
+                assert(V.Now==P::Answer && V.Pick==2);Cue(Event::Keep);
+                Wait(6*Hz);Key(K::One);assert(V.Now==P::Choose && Read()==Pending);
                 Key(K::E);Wait(Hz);Resume(K::I,Pending,P::Choose);
                 Key(Select);
                 const int Tap=!Method ? -1:2*Hz-(Method==1);

@@ -34,7 +34,8 @@ def sequence(root):
     if sys.byteorder != "little":
         pcm.byteswap()
     assert len(pcm) == DURATION*96000 and max(map(abs, pcm)) < 32767
-    assert not any(pcm[720*800:780*800]) and not any(pcm[3960*800:])
+    # A delivered review line plays for up to two seconds after the deal.
+    assert not any(pcm[720*800:780*800]) and not any(pcm[(3960+2*HZ)*800:])
     for tick in (1620, 1860, 2100):
         assert max(map(abs, pcm[tick*800:(tick+12)*800])) > 1000
     return rows

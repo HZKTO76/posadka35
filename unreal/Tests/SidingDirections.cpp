@@ -60,7 +60,13 @@ void Run(int Hz,bool Edit,int Pick,int W,int H)
         }
     };
     Wait(P::Call,6*Hz);Wait(P::Hold,4*Hz);
-    Draw("Оригинал");V.Advance(1./Hz,0,true);Wait(P::Preview,4*Hz);
+    Draw("Оригинал");V.Advance(1./Hz,0,true);
+    if (Edit)
+    {
+        Draw("Сверить с картой");V.Advance(1./Hz,1,false);Draw("Отменить сравнение");
+        Wait(P::Preview,4*Hz-1);Draw("Сверить с копией");
+    }
+    Wait(P::Preview,4*Hz);
     Draw("Оригинал");V.Advance(1./Hz,Pick,false);
     if (Pick!=2) Wait(P::Play,4*Hz);
     Wait(P::Answer,6*Hz);Wait(P::Review,4*Hz/5);Draw("К Антону");

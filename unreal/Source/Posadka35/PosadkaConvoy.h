@@ -110,6 +110,8 @@ enum class Cue {None,Start,Signal,Swap,Breakdown,Rescue,Solo,Crew,Finish};
 struct Trip
 {
     double At=0.,Speed=0.,T=0.,Clock=0.;
+    double Tractor=0.,Span=0.;
+    static constexpr double TowGap=8.25;
     bool Called=false,Blocked=false,Slack=false,Recorded=false;
     Cue Playing=Cue::None;
     Leg Phase=Leg::Idle;
@@ -154,10 +156,17 @@ struct Trip
         }
         return Mark(End());
     }
+    void Hitch(Point Car)
+    {
+        Tractor=Project(Car).Along;
+        Span=std::max(TowGap,Tractor-At);
+        Slack=false;Phase=Leg::Haul;Sound(Cue::Crew);
+    }
     // Два коротких сигнала за 45 м. При потере напарника ведущий плавно
     // тормозит. При помехе используем свободный ход от переднего бампера.
     void Drive(double Dt,Point Car,double Clear)
     {
+        if (!(Dt>0.)) return;
         const bool Tow=Phase==Leg::Haul;
         const double Goal=Tow ? End()-8.5:Phase==Leg::First ? Road::Swap:Road::Failure;
         const auto P=Project(Car);
@@ -169,16 +178,34 @@ struct Trip
         }
         if (Phase==Leg::First && Goal-At<=45. && !Called) {Called=true;Sound(Cue::Signal);}
         const double Limit=Tow ? 5.:10.5;
-        const double Requested=Tow ? (P.Along-At-7.6)*2.8:Gap>40. || P.Across>24. || Behind< -3. ? 0.:
-            (32.-Gap)*.72;
-        const double Run=std::max(0.,std::min({Goal-At,Clear,Tow ? P.Along-At-7.2:Goal-At}));
+        double Requested=Gap>40. || P.Across>24. || Behind< -3. ? 0.:(32.-Gap)*.72;
+        if (Tow)
+        {
+            // Стоящий тягач не тянет фургон после зацепа. По мере разгона
+            // выбираем зазор, скорость берём по пути, включая повороты.
+            const double Pull=P.Along-Tractor;
+            // После повторного зацепа у финиша проекция тягача уже не
+            // выйдет за конец пути. Оставляем место для захода на метку.
+            Span=P.Along>=End()-.25 ? TowGap:std::max(TowGap,Span-.12*std::max(0.,Pull));
+            Requested=Pull/Dt+2.*(Tractor-At-Span);
+            Tractor=P.Along;
+        }
+        const double Run=std::max(0.,std::min(Goal-At,Clear));
         Blocked=Clear<Goal-At && Clear<1.;
-        const double Wanted=std::clamp(Requested,0.,std::min(Limit,std::sqrt(5.*Run)));
+        // Не трогаемся при каждом сантиметровом сдвиге очереди.
+        if (Blocked && Speed==0. && Clear<.35) return;
+        // На следующем такте должно хватить места и на проезд за этот
+        // кадр, и на остановку с замедлением 2,5 м/с² от новой скорости.
+        constexpr double Brake=2.5;
+        const double Half=.5*Brake*Dt;
+        const double Safe=std::sqrt(std::max(0.,2.*Brake*Run-2.*Half*Speed+Half*Half))-Half;
+        const double Wanted=std::clamp(std::min(Requested,Safe),0.,Limit);
         const double Next=Speed+std::clamp(Wanted-Speed,-3.8*Dt,(Tow ? 1.75:2.2)*Dt);
         const double Travel=.5*(Next+Speed)*Dt;
-        At+=std::min(Run,Travel);
-        Speed=Travel>Run ? 0.:Next;
-        if (Goal-At>.001) return;
+        const double Available=Tow ? std::clamp(-Behind-7.2,0.,Run):Run;
+        At+=std::min(Available,Travel);
+        Speed=Travel>Available ? 0.:Next;
+        if (Goal-At>1.e-7) return;
         At=Goal;Speed=0.;
         if (Tow) {Phase=Leg::Review;Sound(Cue::Finish);}
         else if (Phase==Leg::First) Phase=Leg::Change;

@@ -50,12 +50,14 @@ struct Take : Order
     Phase Now=Phase::Idle;
     double T=0.;
     bool Edited=false,Fight=false,Trusted=false,Shared=false;
-    Order Progress() const {return *this;}
+    bool Original=false,Compare=false,Withhold=false;
+    // Сразу сохраняем запрет на ответ, даже если игрок выйдет на полуслове Вайпера.
+    Order Progress() const {return Withhold ? Order{true,2}:static_cast<const Order&>(*this);}
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=.8;}
     bool Tape() const {return Now==Phase::Preview || Now==Phase::Play;}
-    bool Muted() const {return Now==Phase::Preview ? Edited:Pick==3;}
-    bool CanStop() const {return Now==Phase::Play && T+1.e-6<2.;}
+    bool Muted() const {return Now==Phase::Preview ? Edited && !Original:Pick==3;}
+    bool CanStop() const {return Now==Phase::Play && !Withhold && T+1.e-6<2.;}
     void Cut(Phase P){Now=P;T=0.;}
     void Begin(const Reading& B,const Order& Saved)
     {
@@ -104,12 +106,21 @@ struct Take : Order
             if (Key>=1 && Key<=2+Edited) {Pick=Key;Cut(Key==2 ? Phase::Answer:Phase::Play);return;}
             if (!Key && E) {Cut(Phase::Preview);return;}
         }
-        if (CanStop() && Key==2) {Pick=2;Cut(Phase::Answer);return;}
+        if (Now==Phase::Preview && Edited && Key==1) Compare=!Compare;
+        if (CanStop() && Key==2) Withhold=true;
         if (Now==Phase::Review && Key==1) {Pick=0;Cut(Phase::Choose);return;}
         T+=std::min(.1,Dt);
         const double At=T+1.e-6;
         if (Now==Phase::Call && At>=6.) Cut(Phase::Hold);
-        else if ((Now==Phase::Hold || Now==Phase::Preview) && At>=4.) {Here=true;Cut(Phase::Choose);}
+        else if (Now==Phase::Preview && Compare && At>=4.)
+        {
+            Compare=false;Original=!Original;Cut(Phase::Preview);
+        }
+        else if ((Now==Phase::Hold || Now==Phase::Preview) && At>=4.)
+        {
+            Here=true;Original=false;Cut(Phase::Choose);
+        }
+        else if (Withhold && At>=2.) {Pick=2;Withhold=false;Cut(Phase::Answer);}
         else if (Now==Phase::Play && At>=4.) Cut(Phase::Answer);
         else if (Now==Phase::Answer && At>=6.) Cut(Phase::Review);
     }

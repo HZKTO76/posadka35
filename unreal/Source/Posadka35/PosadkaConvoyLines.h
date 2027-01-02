@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <vector>
+#include <string_view>
 
 namespace PosadkaConvoy::Dialogue
 {
@@ -63,6 +64,37 @@ inline const Line* Intro(Event When)
 {
     for (const auto& L:Session) if (L.When==When && L.StartMs<100) return &L;
     return nullptr;
+}
+
+// Титр появляется с первым отсчётом очереди голоса. Если дубль
+// недоступен, сохраняем тот же вход и показываем архивную реплику.
+inline const Line* Caption(Event When,int Driver,bool Known,bool Recorded,double Time)
+{
+    const auto* Alt=Recorded ? Reply(When,Driver,Known):nullptr;
+    const auto* Answer=Alt ? Alt:Find(When);
+    const auto* Radio=Intro(When);
+    const double Ms=(Time+1.e-6)*1000.;
+    if (Answer && Ms>=Answer->StartMs) return Answer;
+    if (Radio && Ms>=Radio->StartMs) return Radio;
+    return nullptr;
+}
+
+// При испорченном файле не приглушаем фон. Проверяем те же границы,
+// что в VoiceDelivery.py, до записи первого отсчёта в стереобуфер.
+inline bool ValidPcm(const uint8_t* Data,size_t Bytes,int MaxMs)
+{
+    if (!Data || MaxMs<100 || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(MaxMs)) return false;
+    const std::string_view Tag(reinterpret_cast<const char*>(Data),4);
+    if (Tag=="RIFF" || Tag=="OggS" || Tag=="fLaC" || Tag.substr(0,3)=="ID3") return false;
+    int64_t Energy=0;
+    for (size_t I=0;I<Bytes;I+=2)
+    {
+        const int Bits=int(Data[I])+256*int(Data[I+1]);
+        const int Value=Bits<32768 ? Bits:Bits-65536;
+        if (std::abs(Value)>=32767) return false;
+        Energy+=int64_t(Value)*Value;
+    }
+    return Energy>=180*180*int64_t(Bytes/2);
 }
 
 // Один входной отсчёт занимает два байта и два выходных кадра.
@@ -141,6 +173,12 @@ inline bool Mix(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size
     }
     return true;
 }
+// Отказ до сведения сохраняет фон и разрешает Render взять прежнюю запись.
+inline bool Overlay(std::vector<int16_t>& Bed,const Line& L,const uint8_t* Data,size_t Bytes)
+{
+    return ValidPcm(Data,Bytes,L.LimitMs) && Mix(Bed,L,Data,Bytes);
+}
+
 template<typename Loader>
 inline std::vector<int16_t> Render(Event When,int Driver,bool Known,bool& Used,Loader Load)
 {

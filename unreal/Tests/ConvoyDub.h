@@ -19,7 +19,7 @@ inline std::vector<int16_t> Play(Event When,int Driver,bool Known,bool& Used)
     return Render(When,Driver,Known,Used,[](auto& Track,const Line& L)
     {
         const auto Take=Load(L);
-        return Mix(Track,L,Take.data(),Take.size());
+        return Overlay(Track,L,Take.data(),Take.size());
     });
 }
 inline std::vector<int16_t> Play(Event When)

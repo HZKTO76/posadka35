@@ -10,12 +10,20 @@ mkdir -p "$w"
 read -ra opts <<< "${FLAGS:--O2}"
 cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Werror -Wshadow -pedantic -UNDEBUG -I"$src" -I"$w")
 bash Tests/Chapters.sh "$w/chapters"
-cp "$w/chapters/openair-runs.csv" "$w/"
+cp "$w/chapters/openair-runs.csv" "$w/chapters/openair-trip.csv" "$w/"
+python3 -B Tests/OpenAirTrip.py "$w/openair-trip.csv"
 sed '/^#include/d' "$src/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
 "${cc[@]}" Tests/ChapterAudio.cpp "$src/PosadkaMaster.cpp" -o "$w/ChapterAudio"
 "$w/ChapterAudio"
 bash Tests/StarletWorld.sh "$w" --openair
 bash Tests/DawnDirections.sh "$w" OpenAir
+"${cc[@]}" Tests/OpenAirFocus.cpp -o "$w/OpenAirFocus"
+"$w/OpenAirFocus" "$data" "$utug"
+"${cc[@]}" Tests/OpenAirVoice.cpp "$src/PosadkaMaster.cpp" -o "$w/OpenAirVoice"
+"$w/OpenAirVoice"
+if [[ -d Content/PosadkaStory/Voices/48 ]]; then
+    "$w/OpenAirVoice" Content/PosadkaStory/Voices
+fi
 for name in Set Lines Cast Paths; do
     args=()
     if [[ $name == Cast ]]; then args=("$data" "$utug"); fi
@@ -37,7 +45,7 @@ if [[ ${CLIPS:-0} == 1 ]]; then
     q="$w/shots"
     mkdir -p "$q"
     "${cc[@]}" Tests/OpenAirExport.cpp "$src/PosadkaMaster.cpp" -o "$q/OpenAirExport"
-    "$q/OpenAirExport" "$data" "$utug" "$q" 1 -1 "$song" > "$q/openair-cuts.csv"
+    "$q/OpenAirExport" "$data" "$utug" "$q" 1 -1 "$song" Content/PosadkaStory/Voices/48 > "$q/openair-cuts.csv"
     view=("${BPY:-python3}" Tests/StarletView.py "$data" "$q" "$utug" --width 576 --threads 4 --samples 4 --openair)
     "${view[@]}" 2 --times 1 13.5 21.5
     for i in 1.00 13.50 21.50; do cp "$q/t$i.jpg" "$q/solo$i.jpg"; done

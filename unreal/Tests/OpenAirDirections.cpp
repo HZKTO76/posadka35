@@ -59,10 +59,12 @@ void Run(int Hz,int Plan,bool Coin,int Pick,int Route,int Width,int Height)
         assert(H.Has("Хлопок зала")== (V.Now==Phase::Choose && Single));
         assert(H.Has("Вступить на стук")== (V.Now==Phase::Choose && !Single));
         assert(H.Has("Приготовься")== (V.Now==Phase::Drop));
-        assert(H.Has("Сменить знак")== (V.Now==Phase::Miss && V.T+1.e-6>=2.));
+        assert(H.Has("Сменить знак")== (V.Now==Phase::Miss));
         assert(H.Has("Назвать обоих")==V.Decision());
         assert(H.Has("Обсудить за кулисами")==V.Decision());
         assert(H.Has("Передумать")== (V.Now==Phase::Review));
+        assert((H.Has("2    Спеть") || H.Has("2    Другой куплет"))==(V.Now==Phase::Review && V.Coin));
+        assert(H.Has("[")==(V.Pending!=X::Take::Action::None));
         assert(H.Has("E    К Антону")==V.Ready());
         assert(H.Has("СЕЙЧАС")== (V.Window() && !V.Assist));
         assert(H.Boxes.size()==(V.Now==Phase::Answer ? 7u:2u));
@@ -148,13 +150,24 @@ void Run(int Hz,int Plan,bool Coin,int Pick,int Route,int Width,int Height)
             }
         }
         else Step(0,true);
-        Wait(Phase::Miss,2);Draw("Ещё раз");
+        if (Width==1280)
+        {
+            Step(1);Draw("[1    С подсказкой");
+            Step(0,true);Draw("[E    Ещё раз");
+            Step(2);Draw("[2    Сменить знак");
+            Step(Route==3 ? 2:Route==2 ? 1:0,Route==1);
+            for (int I=4;I<Hz*2;++I) Step();
+        }
+        else
+        {
+            Wait(Phase::Miss,2);Draw("Ещё раз");
+            Step(Route==3 ? 2:Route==2 ? 1:0,Route==1);
+        }
         if (Route==3)
         {
-            Step(2);assert(V.Now==Phase::Choose);Draw("1    ");
+            assert(V.Now==Phase::Choose);Draw("1    ");
             Step(Coin ? 3-Pick:1);Wait(Phase::Check,4);
         }
-        else Step(Route==2 ? 1:0,Route==1);
         Wait(Phase::Drop,2);
     }
     for (int I=0;I<Hz*6;++I)

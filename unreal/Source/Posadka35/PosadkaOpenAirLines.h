@@ -56,22 +56,9 @@ struct Line
     const char* Text;
 };
 
-// При испорченном файле не приглушаем фон. Проверяем те же границы,
-// что в VoiceDelivery.py, до записи первого отсчёта в стереобуфер.
 inline bool Valid(const uint8_t* Data,size_t Bytes,int MaxMs=Limit)
 {
-    if (!Data || MaxMs<100 || Bytes%2 || Bytes<48*100 || Bytes>48*size_t(MaxMs)) return false;
-    const std::string_view Tag(reinterpret_cast<const char*>(Data),4);
-    if (Tag=="RIFF" || Tag=="OggS" || Tag=="fLaC" || Tag.substr(0,3)=="ID3") return false;
-    int64_t Energy=0;
-    for (size_t I=0;I<Bytes;I+=2)
-    {
-        const int Bits=int(Data[I])+256*int(Data[I+1]);
-        const int Value=Bits<32768 ? Bits:Bits-65536;
-        if (std::abs(Value)>=32767) return false;
-        Energy+=int64_t(Value)*Value;
-    }
-    return Energy>=180*180*int64_t(Bytes/2);
+    return PosadkaConvoy::Dialogue::ValidPcm(Data,Bytes,MaxMs);
 }
 
 // Дорожку связи формируем в игре. Фильтр работает только на моно

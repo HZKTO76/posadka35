@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -7,9 +8,11 @@ bool APosadkaMode::TickOpenAir(float Dt)
 {
     auto& V=Motel.Concert;
     auto& B=Chapters.Book;
-    const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Switching=Hit(EKeys::Tab);
-    const bool Act=!Switching && Hit(EKeys::E),Back=Hit(EKeys::BackSpace);
+    const auto Hit=[this](const FKey& K){return Driver && Driver->WasInputKeyJustPressed(K);};
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
+    const bool Switching=Controls.Transfer;
+    const bool Act=Controls.Use,Back=Hit(EKeys::BackSpace);
     if (B.Page!=48 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -20,6 +23,7 @@ bool APosadkaMode::TickOpenAir(float Dt)
     if (!V.Active())
     {
         if (Back && ConcertOrder.Active() && CanPassKey()) {ConcertOrder={};SaveChapters();return true;}
+        if (Controls.Conflict && CanPassKey()) return true;
         if (Switching)
         {
             if (!Hit(EKeys::R) && CanPassKey()) PassKey();
@@ -37,8 +41,8 @@ bool APosadkaMode::TickOpenAir(float Dt)
     }
     if (Back || !ChapterRole()) {StopStarlet();return true;}
     // Tab не меняет исполнителя и не останавливает ход музыки.
-    const bool Replay=!Switching && Hit(EKeys::R);
-    const int Pick=Switching ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const bool Replay=Controls.Retry;
+    const int Pick=Controls.Pick;
     const bool Accept=V.Ready() && Act && !Pick && !Replay;
     const auto Was=V.Now;
     if (Replay) {StopOpenAirSound();V.Begin(B,{});}

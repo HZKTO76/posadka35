@@ -6,6 +6,7 @@
 void APosadkaHud::OpenAirDirection(const APosadkaMode& Mode,float Top,float W,float H)
 {
     using PosadkaOpenAir::Phase;
+    using Action=PosadkaOpenAir::Take::Action;
     const auto& B=Mode.Chapters.Book;
     if (B.Page!=48) return;
     const auto& V=Mode.Motel.Concert;
@@ -40,12 +41,19 @@ void APosadkaHud::OpenAirDirection(const APosadkaMode& Mode,float Top,float W,fl
             Box(X+18+130.f*float(V.T),Y+78,4,22,Paper);
         }
         else if (V.Now==Phase::Miss)
-            Label(V.T+1.e-6>=2. ? TEXT("E    Ещё раз       1    С подсказкой Утюга       2    Сменить знак"):
-                TEXT("Не попал в такт"),X+20,Y+62,18,Amber,785);
+            Label(V.Pending==Action::Help ? TEXT("E    Ещё раз       [1    С подсказкой Утюга]       2    Сменить знак"):
+                V.Pending==Action::Retry ? TEXT("[E    Ещё раз]       1    С подсказкой Утюга       2    Сменить знак"):
+                V.Pending==Action::Change ? TEXT("E    Ещё раз       1    С подсказкой Утюга       [2    Сменить знак]"):
+                TEXT("E    Ещё раз       1    С подсказкой Утюга       2    Сменить знак"),X+20,Y+62,18,Amber,785);
         else if (V.Decision())
             Label(TEXT("1    Назвать обоих со сцены       2    Обсудить за кулисами"),X+20,Y+62,18,Mint,785);
         else if (V.Now==Phase::Review)
-            Label(V.Ready() ? TEXT("E    К Антону       1    Передумать"):TEXT("1    Передумать"),X+20,Y+62,19,Mint,785);
+        {
+            Label(V.Ready() ? TEXT("E    К Антону       1    Передумать"):
+                V.Pending==Action::Reconsider ? TEXT("[1    Передумать]"):TEXT("1    Передумать"),X+20,Y+62,18,Mint,350);
+            if (V.Coin) Label(V.Pending==Action::Alternate ? TEXT("[2    Другой куплет]"):
+                V.Pick==1 ? TEXT("2    Спеть на звон пятака"):TEXT("2    Спеть без пятака"),X+388,Y+62,18,Mint,397);
+        }
         else Label(V.Now==Phase::Drop ? TEXT("Приготовься    ·    E в такт трижды"):TEXT("48    /    СОРВАННЫЙ КУПЛЕТ"),
             X+20,Y+62,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,785);
