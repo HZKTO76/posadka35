@@ -81,8 +81,89 @@ struct Pair
 #include "Switch.inl"
 #include "Proof.inl"
 
+static void CheckBoarding()
+{
+    using PosadkaDoorway::Phase;
+    int done=0,cancel=0;
+    for (int Hz:{30,60,120})
+        for (bool swap:{false,true})
+        {
+            const auto tick=[Hz](Pair& p,int keys)
+            {
+                auto& m=p.Mode;
+                const auto before=m.Boarding;
+                m.Boarding={};
+                p.PC.Keys=keys;
+                m.TickBoarding(1.f/Hz,before,(keys&EKeys::F)!=0);
+            };
+            for (int model=0;model<PosadkaLineup::Count;++model)
+                for (bool coasting:{false,true})
+                {
+                    Pair p(model,true);
+                    if (swap) p.Handover();
+                    auto* const lead=p.Mode.Walker;
+                    if (coasting) lead->Velocity.X=140.;
+                    tick(p,EKeys::F);
+                    if (coasting)
+                    {
+                        for (int i=1;i<Hz/5;++i) tick(p,0);
+                        assert(p.Mode.Boarding.Now==Phase::Braking);
+                        lead->Velocity.X=0.;
+                        tick(p,0);
+                    }
+                    for (int i=1;i<3*Hz/5;++i) tick(p,0);
+                    assert(p.Mode.Boarding.Now==Phase::Approach && p.PC.Pawn==lead && p.Box.Alive);
+                    tick(p,0);
+                    assert(!p.Mode.Walker && !p.Mode.Companion && !p.Box.Alive && !p.Car.Parked);
+                    assert(p.PC.Pawn==&p.Car && p.PC.Target==&p.Car && !p.First.Alive && !p.Second.Alive);
+                    ++done;
+                }
+
+            // Interrupt on the frame when possession would actually change.
+            using namespace EKeys;
+            const int cases[]={F,W,A,S,D,SpaceBar,R,PageDown,Tab,F6,Q,O,E,-1,-2,-3,-4,-5,-6,-7};
+            for (int reason:cases)
+            {
+                Pair p;
+                if (swap) p.Handover();
+                auto* const lead=p.Mode.Walker;
+                auto* const mate=p.Mode.Companion;
+                tick(p,F);
+                for (int i=1;i<3*Hz/5;++i) tick(p,0);
+                assert(p.Mode.Boarding.Now==Phase::Approach);
+                if (reason==-1) mate->World.Wall=true;
+                if (reason==-2) lead->Move.Falling=true;
+                if (reason==-3) mate->Velocity.Y=100.;
+                if (reason==-4) lead->Velocity.X=100.;
+                if (reason==-5) p.PC.Reject=&p.Car;
+                if (reason==-6) p.PC.Target=mate;
+                if (reason==-7) mate->Position.X=900.;
+                tick(p,std::max(0,reason));
+                assert(p.Mode.Boarding.Now==Phase::Idle && p.PC.Pawn==lead && p.Car.Parked);
+                mate->World.Wall=lead->Move.Falling=false;
+                mate->Velocity.Y=lead->Velocity.X=mate->Position.X=0.;
+                p.PC.Reject=nullptr;
+                p.PC.Target=lead;
+                for (int i=0;i<Hz;++i) tick(p,0);
+                assert(p.Mode.CanBoard() && p.PC.Pawn==lead && lead->HoldsCar(&p.Car));
+                ++cancel;
+            }
+        }
+    std::printf("F boarding %d transfers, %d interruptions\n",done,cancel);
+}
+
 int main()
 {
+    CheckBoarding();
+    Pair camera;
+    FMinimalViewInfo aim{};
+    aim.Location={20,30,170};
+    aim.Rotation={8,42,0};
+    const auto fixed=camera.PC.View;
+    camera.First.DoorDip=1.f;
+    camera.First.CalcCamera(1.f/30,aim);
+    assert(aim.Location.Z==166 && aim.Rotation.Pitch==1 && aim.Rotation.Yaw==42);
+    assert(camera.PC.View.Pitch==fixed.Pitch && camera.PC.View.Yaw==fixed.Yaw);
     for (int Hz:{30,60,120})
     {
         Pair p(PosadkaLineup::Torp,true);
@@ -122,14 +203,54 @@ int main()
                 ++runs;
             }
 
-    Pair running;
-    running.Second.Velocity.X=490.;
-    assert(running.Second.CanReturn(&running.Car) && !running.Mode.CanBoard() && !running.Mode.TryReturn(false));
-    running.Second.Velocity.X=0.;
-    running.Second.Move.Falling=true;
-    assert(!running.Mode.CanBoard() && !running.Mode.TryReturn(false));
-    running.Second.Move.Falling=false;
-    running.Board();
+    // Within reach stays true while slowing down. Neither actor may board
+    // until both are standing still, even after a transfer at the other door.
+    constexpr double Limit=100./3.6;
+    for (bool switched:{false,true})
+    {
+        Pair p;
+        if (switched) p.Handover();
+        auto* lead=p.Mode.Walker;
+        auto* mate=p.Mode.Companion;
+        const auto refuse=[&]()
+        {
+            assert(lead->CanReturn(&p.Car) && mate->CanReturn(&p.Car));
+            assert(!p.Mode.CanBoard() && !p.Mode.TryReturn(false));
+            assert(p.Mode.Walker==lead && p.Mode.Companion==mate && lead->Alive && mate->Alive);
+            assert(p.PC.Pawn==lead && p.PC.Target==lead && p.Car.Parked && lead->HoldsCar(&p.Car));
+        };
+        for (auto* who:{lead,mate})
+        {
+            who->Velocity.X=550.;
+            refuse();
+            who->Velocity.X=-Limit;
+            refuse();
+            who->Velocity.X=0.;
+            who->Move.Falling=true;
+            refuse();
+            who->Move.Falling=false;
+            who->Velocity.X=Limit-.001;
+            assert(p.Mode.CanBoard());
+        }
+        p.Board();
+
+        Pair forced;
+        if (switched) forced.Handover();
+        forced.Mode.Walker->Velocity.X=550.;
+        forced.Mode.Walker->Move.Falling=true;
+        assert(!forced.Mode.TryReturn(false) && forced.Mode.TryReturn(true));
+        assert(forced.PC.Pawn==&forced.Car && !forced.Box.Alive && !forced.Car.Parked);
+        assert(!forced.First.Alive && !forced.Second.Alive);
+    }
+
+    Pair solo;
+    solo.Mode.Companion=nullptr;
+    solo.First.Velocity.Y=Limit;
+    assert(!solo.Mode.CanBoard() && !solo.Mode.TryReturn(false));
+    solo.First.Velocity.Y=0.;
+    assert(solo.Mode.CanBoard() && solo.Mode.TryReturn(false));
+    assert(solo.PC.Pawn==&solo.Car && !solo.Box.Alive && !solo.First.Alive);
+
     Pair away;
     const FVector left=away.First.Position,right=away.Second.Position;
     away.First.Position.X=1500;

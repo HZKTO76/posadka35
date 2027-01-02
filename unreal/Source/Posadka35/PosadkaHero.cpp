@@ -25,6 +25,7 @@
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaDoorwayPose.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -170,6 +171,7 @@ struct FPosadkaHeroPose
     PosadkaFace::Cue Line,Previous;
     PosadkaActing::Release Exit;
     PosadkaDuoPose::State Duo;
+    PosadkaDoorway::Pose AtDoor;
     float PreviousEyes[24]{};
     PosadkaLocomotion::State Walk;
     PosadkaLocomotion::Feet Soles;
@@ -284,7 +286,12 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             Mesh->ClearAllMeshSections();
         }
     }
-    if (!bPassenger && bPartner!=bRequested) S.Line={};
+    if (!bPassenger && bPartner!=bRequested)
+    {
+        S.Line={};
+        // Первый кадр новой сетки строится до следующего Drive.
+        if (S.bSeated && !bMedic) S.Hands=PosadkaTransfer::Frame::AtRest(S.Column,bRequested);
+    }
     S.Soles.Reset();
     S.Exit={};
     S.Shoes={};
@@ -396,6 +403,14 @@ PosadkaLocomotion::Floor UPosadkaHero::GroundAt(float ForwardCm,float RightCm) c
         Hit.bStartPenetrating || Hit.ImpactNormal.Z<.75) return {0.f,{0,1,0},false};
     const FVector N=Frame.InverseTransformVectorNoScale(Hit.ImpactNormal);
     return {float(Hit.ImpactPoint.Z-P.Z+Pose->FloorGapCm)*.01f,{-float(N.Y),float(N.Z),float(N.X)}};
+}
+
+float UPosadkaHero::DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds)
+{
+    if (!Ready() || Pose->bSeated) return 0.f;
+    const auto P=GetComponentTransform().InverseTransformPosition(WorldMark);
+    Pose->AtDoor.Track(Progress,{-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},bAtPanel,DeltaSeconds);
+    return Pose->AtDoor.Bend();
 }
 
 void UPosadkaHero::Advance(float DeltaSeconds,float VerticalCm,bool bAirborne,const FVector& Focus,
@@ -624,6 +639,8 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                 Gesture,Layer,S.Moment,S.MomentTime);
     }
     if (bPull || bDoor) PosadkaDitch::Perform(bSuccess,DoorTime,Arms,Layer);
+    const bool bAtDoor=bWalk && !bPull && !bMoment && !bRelease && S.AtDoor.Gain>0.f;
+    if (bAtDoor) S.AtDoor.Look(Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
     const float FilmTime=Ward ? float(std::max(0.,Ward->T)):0.f;
@@ -708,6 +725,16 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && Walk.Tracked &&
         S.Data->Clips.SupportsFootIK();
     if (!bFree) S.Soles.Reset();
+    else if (bAtDoor)
+    {
+        // Act assigns Bank and Load. Keep the reach on top of the last
+        // walking step, including the release when walking away.
+        PosadkaGait::UpperBody Motion;
+        Walk.Act(Motion);
+        Layer.Posture.Shoulders+=Motion.Shoulders;
+        Layer.Posture.Bank+=Motion.Bank;
+        Layer.Posture.Load+=Motion.Load;
+    }
     else if (Gesture==0.f) Walk.Act(Layer.Posture);
     else if (!S.bActing)
     {
@@ -736,6 +763,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         {
             return GroundAt(100.f*Point.Z,-100.f*Point.X);
         });
+    if (bAtDoor) S.AtDoor.Hand(Matrices);
     if (bTurn)
     {
         const auto& BodyPart=S.Shoes.Skin(S.Garment ? *S.Garment:Sections[PosadkaRig::Body]);

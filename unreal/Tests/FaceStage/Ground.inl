@@ -13,6 +13,7 @@ struct FTransform
         return {Location.X+std::cos(R)*V.X-std::sin(R)*V.Y,
                 Location.Y+std::sin(R)*V.X+std::cos(R)*V.Y,Location.Z+V.Z};
     }
+    FVector InverseTransformPosition(FVector V)const {return InverseTransformVectorNoScale(V-Location);}
     FVector InverseTransformVectorNoScale(FVector V)const
     {
         const double R=Yaw*.017453292519943295;

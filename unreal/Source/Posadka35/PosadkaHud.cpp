@@ -722,14 +722,18 @@ void APosadkaHud::DrawHUD()
         {
             Box(W-335, H-104, 309, 78, Panel);
             const int32 Range = FMath::RoundToInt(Mode->Walker->GetDistanceTo(Mode->Car)*.01f);
-            FString Prompt = Mode->CanBoard()
+            const bool Ready=Mode->CanBoard();
+            const bool Near=Ready || Mode->Walker->CanReturn(Mode->Car);
+            FString Prompt = Ready
                 ? FString(TEXT("F    Сесть в машину")) : FString::Printf(TEXT("До машины   %d м"), Range);
-            if (IsValid(Mode->Companion) && Mode->Walker->CanReturn(Mode->Car) && !Mode->Companion->ReadyToBoard(Mode->Car))
+            if (Mode->Boarding.Waiting()) Prompt=TEXT("F    Отменить посадку");
+            else if (!Ready && Near && IsValid(Mode->Companion) && !Mode->Companion->ReadyToBoard(Mode->Car))
                 Prompt=Mode->Walker->GetDistanceTo(Mode->Companion)>PosadkaFollow::CallRange ?
                     TEXT("Вернись к напарнику") : Mode->Companion->Follows() ? TEXT("Дождись напарника") : TEXT("Q    Позови напарника");
+            else if (!Ready && Near) Prompt=TEXT("Остановись у машины");
             FString Info=Mode->Model;
             if (!Mode->Pursuit.Stars && !Mode->Car->TyreState().Overturned &&
-                Mode->Walker->GetVelocity().SizeSquared()<1. && Mode->Walker->CanReturn(Mode->Car))
+                Mode->Walker->GetVelocity().SizeSquared()<1. && Near)
                 if (const auto* Avatar=Mode->Walker->FindComponentByClass<UPosadkaHero>())
                     Info=FString::Printf(TEXT("O   Одежда   ·   %s"),*Avatar->OutfitName());
             if (Mode->OutfitWarning>0.f) Info=TEXT("Комплекты недоступны");

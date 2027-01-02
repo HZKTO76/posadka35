@@ -35,6 +35,15 @@ struct Frame
     bool operator==(const Frame&) const=default;
     Frame()=default;
     Frame(float Column,bool Utug):Hands{{false,Column,Utug},{true,Column,Utug}} {}
+
+    // Водитель принимает руль при неподвижной машине. Угол остаётся
+    // прежним, но пальцы обеих рук уже замкнуты на ободе.
+    static Frame AtRest(float Column,bool Utug)
+    {
+        Frame Result(Column,Utug);
+        for (auto& Hand:Result.Hands) Hand.Slide=0.f;
+        return Result;
+    }
 };
 
 struct Feed
@@ -43,15 +52,20 @@ struct Feed
     float Last=0;
     bool Partner=false,Single=false,Returning=false;
     float LastBrake=0;
+
+    void SelectDriver(bool Utug)
+    {
+        if (Utug==Partner) return;
+        Current=Frame::AtRest(Last,Utug);
+        Partner=Utug;
+        Single=Returning=false;
+        LastBrake=0.f;
+    }
+
     void Step(float Column,bool Utug,float Brake=0.f)
     {
+        SelectDriver(Utug);
         const Frame Target(Column,Utug);
-        if (Utug!=Partner)
-        {
-            Current=Frame(Last,Utug);
-            Partner=Utug;
-            Single=Returning=false;
-        }
         LastBrake=Brake;
         // Правая уже раскрывает пальцы. При возврате ждём, пока она
         // снова сомкнётся на ободе. Гистерезис гасит короткие повторы.
@@ -112,6 +126,8 @@ struct Feed
     // её ход по фактически исполненным подшагам машины.
     void Batch(const float* Columns,int Steps,bool Utug,float Brake)
     {
+        // Tab возможен до первого подшага и между двумя тиками физики.
+        SelectDriver(Utug);
         const float Start=LastBrake;
         for (int I=0;I<Steps;++I)
             Step(Columns[I],Utug,I+1==Steps ? Brake:Start+(Brake-Start)*float(I+1)/Steps);

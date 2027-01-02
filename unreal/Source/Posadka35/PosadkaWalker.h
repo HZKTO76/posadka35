@@ -80,6 +80,7 @@ private:
     bool bFreshExit = true;
     bool bWaiting = false;
     bool bThirdPerson = false;
+    float DoorDip = 0.f;
     float ZoomTarget = 0.f;
     float Zoom = 0.f;
     float ArmFraction = 1.f;
