@@ -31,6 +31,21 @@ int main()
                 assert(Prior==V.Progress() && Clock==V.Clock && T==V.T && Turn==V.Turn);
             }
         };
+        const auto FinishKnock=[&]()
+        {
+            const auto Accepted=V.Progress();
+            if (V.PendingPick || V.PendingCopy)
+            {
+                assert(Accepted.Valid(B) && V.Now==P::Choice);
+                assert(Accepted.Now==(V.PendingPick ? P::Answer:P::Copy));
+                const auto Saved=Accepted.Save(B,Disk);
+                X::Take Restored;
+                Restored.Begin(B,X::Order::From(X::Order::Codes.find(Saved.at(2))));
+                assert(Restored.Progress()==Accepted && !Restored.Strike && !Restored.ImpactCue);
+            }
+            for (int I=0;I<Hz && (V.PendingPick || V.PendingCopy);++I) Tick();
+            assert(!V.PendingPick && !V.PendingCopy && V.Progress()==Accepted);
+        };
         const auto PlayAndReturn=[&]()
         {
             const bool Won=V.Matched;
@@ -38,6 +53,7 @@ int main()
             Play();
             if (Path.CopyHeld)
             {
+                FinishKnock();
                 assert(V.Now==P::Copy && V.Matched==Won && V.Progress().Valid(B));
                 const auto Saved=V.Progress().Save(B,Disk);
                 assert(Saved.size()==Disk.size()+3 && Saved[2]==(Won?'U':'D'));
@@ -69,7 +85,7 @@ int main()
             assert(V.SoundCue==3 && V.Matched);
             PlayAndReturn();
         }
-        V.Advance(1./Hz,Path.Pick,false);
+        V.Advance(1./Hz,Path.Pick,false);FinishKnock();
         assert(V.Matched==(Path.Pick==1 && Path.Rhythm) && V.Now==P::Answer);
         Wait(12*Hz);assert(V.Now==P::Paper);
         V.Advance(9.,0,true);

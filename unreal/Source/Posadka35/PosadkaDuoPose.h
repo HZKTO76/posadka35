@@ -11,6 +11,14 @@ struct Layer
     PosadkaGait::UpperBody Posture;
     float Closed=0,Clock=0,EyeYaw=0,EyePitch=0;
 
+    // В парных сценах шею и голову уже развернула Posture. Прибавляем
+    // только доводку зрачков и оставляем запас для саккад Avatar.Gaze.
+    void ShotEyes(float Glance,float Pitch)
+    {
+        EyeYaw=std::clamp(.45f*Glance,-.245f,.245f);
+        EyePitch=std::clamp(.36f*Pitch,-.20f,.12f);
+    }
+
     // Как и UPosadkaHero, оставляем обе сферы в системе подвижной головы.
     void Gaze(const PosadkaRig::Model& Avatar,float* Bones,float Steer) const
     {

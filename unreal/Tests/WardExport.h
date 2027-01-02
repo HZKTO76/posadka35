@@ -7,7 +7,7 @@
 #include <type_traits>
 
 template<class Adjust=std::nullptr_t>
-inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& Hero,
+inline void WardStream(std::ostream& Out,const PosadkaRig::Model& Hero,
                      std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug,bool AtHandle=true,Adjust Shape=nullptr)
 {
     using namespace PosadkaRig;
@@ -27,8 +27,6 @@ inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& 
             M[J]=V.X; M[J+4]=V.Y; M[J+8]=V.Z;
         }
     }
-    std::ofstream Out(File,std::ios::binary);
-    Out.exceptions(std::ios::badbit | std::ios::failbit);
     Out.write("WALK",4);
     for (int L=0;L<LayerCount;++L)
     {
@@ -57,5 +55,14 @@ inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& 
             Out.write(reinterpret_cast<const char*>(&N),sizeof(N));
         });
     }
+}
+
+template<class Adjust=std::nullptr_t>
+inline void WardSkin(const std::filesystem::path& File,const PosadkaRig::Model& Hero,
+                     std::array<float,27*12>& B,const PosadkaFace::Cue& Cue,float Closed,bool Utug,bool AtHandle=true,Adjust Shape=nullptr)
+{
+    std::ofstream Out(File,std::ios::binary);
+    Out.exceptions(std::ios::badbit | std::ios::failbit);
+    WardStream(Out,Hero,B,Cue,Closed,Utug,AtHandle,Shape);
     Out.close();
 }

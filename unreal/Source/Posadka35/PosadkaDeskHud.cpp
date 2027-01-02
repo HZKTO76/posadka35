@@ -74,7 +74,15 @@ void APosadkaHud::DeskDirection(const APosadkaMode& Mode,float Top,float W,float
     const float Y=Footer-(V.Now==P::Choice && V.CopyHeld && V.Rhythm ? 156.f:124.f);
     Box(L-20,Y,828,H-Y-12,Ink);
     Box(L-20,Y,4,H-Y-12,V.CopyHeld ? Mint:Gold);
-    if (V.Now==P::Choice)
+    if (V.Now==P::Choice && (V.PendingPick || V.PendingCopy))
+    {
+        // До отскока руки показываем уже принятое решение без подсказок
+        // о втором ударе или кнопок, которые сейчас не принимаются.
+        Label(TEXT("УТЮГ    /    ОТВЕТ ПРОКУРОРУ"),L,Y+17,16,Gold,780);
+        if (V.PendingCopy) Label(TEXT("Слушаю запись звонка"),L,Y+56,18,Mint,780);
+        else Label(UTF8_TO_TCHAR(B.OptionsNow().Label(V.PendingPick)),L,Y+56,18,Mint,780);
+    }
+    else if (V.Now==P::Choice)
     {
         Label(TEXT("УТЮГ    /    ОТВЕТ ПРОКУРОРУ"),L,Y+17,16,Gold,780);
         const auto Menu=B.OptionsNow();

@@ -158,6 +158,22 @@ void Direction(int W,int H,int Hz)
             assert(Canvas.Has("Не тот ритм"));
         }
     }
+    B=DeskReview::Book(24);
+    for (bool CopyRequested:{false,true})
+    {
+        V.Begin(B,{P::Choice});
+        const auto Tick=[&](bool E){V.Advance(1./Hz,0,E);};
+        Tick(true);
+        for (int I=0;I<Hz;++I) Tick(false);
+        Tick(true);
+        for (int I=1;I<Hz/3;++I) Tick(false);
+        Tick(true);
+        assert(V.Matched);
+        V.Advance(1./Hz,CopyRequested ? 0:1,false,false,CopyRequested);
+        assert(V.PendingCopy || V.PendingPick);
+        Draw(CopyRequested ? "Слушаю запись звонка":B.OptionsNow().Label(1));
+        assert(!Canvas.Has("Enter    Прослушать") && !Canvas.Has("2    ") && !Canvas.Has(V.Reply.Prompt()));
+    }
     // В сохранённой развилке ритм уже принят. Enter не отменяет успех,
     // но вариант с записью не выдаёт бонус за стук и не обещает его на экране.
     B=DeskReview::Book(24);

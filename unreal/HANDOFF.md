@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[Движения в катсценах №34, 36–45, 91 и 92](Docs/Handoff/ShotMotion.md) · [Взгляд Утюга](Docs/Handoff/ShotMotion/Eyes.jpg) · [Стук, 44 КиБ](Docs/Handoff/ShotMotion/DeskStrike.mp4) · [Эмоция на склейке](Docs/Handoff/ShotMotion/Face.jpg). C++ и Blender 4.3 вне UE, проверки при 30, 60 и 120 Гц.
+
 [Опора в начале разворота](Docs/Handoff/Reversal.md) · [График, 31 КиБ](Docs/Handoff/Reversal/Turn.png). 960 траекторий на стенде C++ вне UE. Повторены 117 проверок катсцен.
 
 [Отмена жеста и первый кадр](Docs/Handoff/ShotRelease.md) · [Царёв, 94 КиБ](Docs/Handoff/ShotRelease/Release.mp4) · [Утюг, 79 КиБ](Docs/Handoff/ShotRelease/Rhythm.mp4). Blender 4.3 Cycles вне UE, 117 сравнений C++ при 30, 60 и 120 Гц.

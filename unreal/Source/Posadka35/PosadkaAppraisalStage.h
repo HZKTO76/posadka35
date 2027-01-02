@@ -118,7 +118,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     auto& P=Layer.Posture;
     P.Focus=1;P.Pitch=F.Pitch;P.Turn=.97f*F.Glance;
     P.Lean+=.046f*PosadkaFace::Beat(T,.08f,.57f,.74f,1.47f);
-    Layer.EyeYaw=F.Glance;Layer.EyePitch=F.Pitch;
+    Layer.ShotEyes(F.Glance,F.Pitch);
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.035f-.17f*F.Pitch);

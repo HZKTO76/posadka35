@@ -82,7 +82,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     const bool Hit=V.Now==Phase::Answer && V.Pick==2 && !V.Part();
     P.Lean+=Hit ? -.13f*PosadkaFace::Beat(T,.42f,.59f,.73f,1.54f):
         .034f*PosadkaFace::Beat(T,.09f,.39f,.71f,1.12f);
-    Layer.EyeYaw=F.Glance;Layer.EyePitch=F.Pitch;
+    Layer.ShotEyes(F.Glance,F.Pitch);
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.038f-.18f*F.Pitch);

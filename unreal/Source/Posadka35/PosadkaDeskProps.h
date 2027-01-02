@@ -25,15 +25,6 @@ struct Frame
 };
 inline constexpr double Rad=std::numbers::pi/180.,Level=74.,MarkTime=8.6;
 inline constexpr Point Page{52.5,0.,74.01},Mobile{51.,-31.,74.51},Pipe{31.,47.,91.};
-inline double Fade(double T,double A,double B)
-{
-    const double K=std::clamp((T-A)/(B-A),0.,1.);
-    return K*K*(3.-2.*K);
-}
-inline double Peak(double T,double A,double B,double C,double D)
-{
-    return Fade(T,A,B)*(1.-Fade(T,C,D));
-}
 inline float Slot(const Take& V){return float(std::clamp(V.T-Seconds*V.Part(),0.,Seconds));}
 inline Point Attach(Frame Q,Point P)
 {
@@ -71,7 +62,11 @@ inline bool Certified(const Take& V)
 {
     return V.Pick==3 && (V.Now>Phase::Answer || (V.Now==Phase::Answer && V.T>=MarkTime));
 }
-inline double PaperAngle(const Take& V){return 180.*Fade(V.Turn,0.,1.);}
+inline double PaperAngle(const Take& V)
+{
+    // Лист и палец садятся на упор вместе, без перелёта в крайних положениях.
+    return 180.*Fade(V.PaperPosition(),0.,1.);
+}
 inline Frame SealArm(const Take& V)
 {
     const double T=V.Pick==3 && V.Now==Phase::Answer ? V.T:0.;

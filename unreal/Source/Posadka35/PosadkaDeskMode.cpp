@@ -76,6 +76,6 @@ bool APosadkaMode::TickDesk(float Dt)
     if (V.Progress()!=O) {O=V.Progress();SaveChapters();}
     if (Was==P::Choice && (V.Now!=Was || Replay)) StopSpoolSound();
     if (Was!=V.Now || Replay || V.WashCycle()!=Wash) DeskSound();
-    if (V.SoundCue) SpoolKnockSound(V.SoundCue);
+    if (V.ImpactCue) SpoolKnockSound(V.ImpactCue);
     return true;
 }

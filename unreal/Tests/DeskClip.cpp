@@ -41,10 +41,10 @@ int main(int argc,char** argv)
                 ++Copies;
             }
         }
-        if (V.SoundCue)
+        if (V.ImpactCue)
         {
             assert(V.Now==Phase::Choice);
-            Echo=PosadkaSpool::Foley::Knock(V.SoundCue);
+            Echo=PosadkaSpool::Foley::Knock(V.ImpactCue);
             assert(!Echo.empty());
             Position=0;
             ++Knocks;

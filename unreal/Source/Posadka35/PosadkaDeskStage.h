@@ -1,5 +1,4 @@
-// №91. Камеры допросной остаются с ближнего края стола.
-// В соседней камере труба занимает то же место в кадре при смене рук.
+// №91. Допросная и соседняя камера. Врезки на трубу с обеих сторон стены.
 #pragma once
 #include "PosadkaDeskPose.h"
 
@@ -46,6 +45,12 @@ inline Shot Camera(const Take& V)
     {
         return Shot{{-23.,112.,120.},{28.,130.,98.},58.,I};
     };
+    // С торца трубы за пальцами видна эмаль. Съёмку из-за спины
+    // Утюга закрывали воротник и плечо ещё до первого удара.
+    const auto ReplyView=[](int I)
+    {
+        return Shot{{78.,19.,107.},{30.,46.,95.1},55.,I};
+    };
     const auto Read=[](int I)
     {
         return Shot{{29.,-34.,103.},{51.,-31.,74.98},45.,I};
@@ -72,7 +77,7 @@ inline Shot Camera(const Take& V)
         }
     case Phase::Choice:
         if (CellView(V)) return KnockView(977);
-        if (V.Reply.Active()) return {{3.,-29.,121.},{30.,43.,92.},51.,978};
+        if (V.ShowReply()) return ReplyView(978);
         return {{83.,-169.,151.},{41.,-1.,102.},62.,979};
     case Phase::Copy:
         if (V.Part()==0) return Read(980);
@@ -80,7 +85,7 @@ inline Shot Camera(const Take& V)
     case Phase::Answer:
         if (CellView(V)) return Prisoner(986);
         if (V.Part()==0 && V.Pick==1 && !V.Matched && V.T<.7)
-            return {{1.,-23.,121.},{30.,43.,92.},51.,983};
+            return ReplyView(983);
         if (V.Pick==3 && V.T>7.05 && V.T<9.81)
             return {{20.,-28.,119.},{61.,8.,79.},62.,987};
         if (V.Part()==0) return Close(984);

@@ -21,7 +21,12 @@ inline double Knock(const Take& V,bool Friend)
     else
     {
         if (V.Now==Phase::Answer && V.Pick==1 && !V.Matched) return Pair(V.T,.15);
-        if (V.Now==Phase::Choice && V.Reply.Active()) return Impact(V.SinceStrike);
+        if (V.Now==Phase::Choice && V.Reply.Active() && V.Strike)
+        {
+            // Мягкий старт и ускорение к трубе, затем отскок.
+            const double U=std::clamp(1.+V.SinceStrike/Take::Downswing,0.,1.);
+            return U*U*(1.45-.45*U)*(1.-Fade(V.SinceStrike,.027,Take::Rebound));
+        }
     }
     return 0.;
 }
@@ -33,19 +38,8 @@ inline double Listen(const Take& V)
     if (V.Now==Phase::Exit) return Peak(V.T,2.76,3.4,7.23,8.4);
     return 0.;
 }
-inline double LeafContact(const Take& V)
-{
-    if (V.Now==Phase::Paper) return 1.;
-    if (V.Now==Phase::Exit) return 1.-Fade(V.T,.08,.91);
-    if (V.Now==Phase::Answer) return Fade(V.T,10.69,12.);
-    return 0.;
-}
-inline double CheckCall(const Take& V)
-{
-    if (V.Now==Phase::Copy) return Peak(V.T,0.,.44,.57,1.31)+.39*Peak(V.T,6.34,6.96,7.58,8.62);
-    if (V.Now==Phase::Answer && V.Pick==3) return Peak(V.T,.14,.94,2.32,2.97);
-    return 0.;
-}
+inline double LeafContact(const Take& V){return V.EdgeReach();}
+inline double CheckCall(const Take& V){return V.PhoneReach();}
 inline Point UtugFinger(const Take& V,bool Left)
 {
     if (Left)
@@ -53,13 +47,11 @@ inline Point UtugFinger(const Take& V,bool Left)
         const double U=CheckCall(V);
         return {43.+7.3*U,-26.-6.*U,Level+.054+U*1.01+16.*U*(1.-U)};
     }
-    const bool Choice=V.Now==Phase::Choice && V.Reply.Active();
-    const bool Reply=V.Now==Phase::Answer && V.Pick==1 && !V.Matched;
-    const double W=Choice ? 1.:Reply ? 1.-Fade(V.T,.68,1.48):0.;
+    const double W=V.PipeReach();
     const double U=LeafContact(V);
     const double Gesture=Speaking(V,Voice::Utug) ? Peak(Slot(V),.15,.68,1.57,2.61)*(1.-W)*(1.-U):0.;
     const auto A=Attach({Page,PaperAngle(V),0.},{9.86,0.,.15});
-    const double Slide=V.Reply.Now==WallReply::State::Miss ? Peak(V.SinceStrike,0.,.08,.13,.35):0.;
+    const double Slide=V.Strike==4 ? Peak(V.SinceStrike,0.,.08,.13,.35):0.;
     const double H=Pipe.Z+.046+6.1*(1.-Knock(V,true));
     const double L=1.-W-U;
     return {42.*L+A.X*U+Pipe.X*W-2.4*Gesture,21.*L+A.Y*U+(Pipe.Y-4.*Slide)*W+4.6*Gesture,
