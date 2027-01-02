@@ -504,7 +504,11 @@ public:
         }
         Floor Hits[2];
         Edge.Probe(S,Goal,Hits,Sample);
-        const float Response=1.f-std::exp(-26.f*Dt);
+        // На первом видимом кадре стоящего героя нет предыдущей
+        // опоры для интерполяции. Начинаем сразу с измеренного пола.
+        // При движении и приземлении сохраняем обычную инерцию.
+        const bool FirstRest=!HasPrevious && !Travel && S.Current==Mode::Rest && S.Air==0.f;
+        const float Response=FirstRest ? 1.f:1.f-std::exp(-26.f*Dt);
         float FloorRise[2];
         for(int I:{0,1})
         {

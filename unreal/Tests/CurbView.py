@@ -9,6 +9,10 @@ python3 -B Tests/CurbView.py old.bin new.bin Step.mp4
 переменными P35_CURB_MESH. Для базы добавьте -I OLD до -I Source/Posadka35
 с PosadkaPlant.h из bbaafdb, а также -DP35_BEFORE_CURB.
 python3 -B Tests/CurbView.py --other-side old.bin new.bin Side.mp4
+
+Первый открытый кадр встречи. Собрать FaceStage с -DP35_REVEAL_VIEW,
+для базы добавить -DP35_BEFORE_REVEAL и -I OLD с PosadkaPlant.h из c5b4bf8.
+python3 -B Tests/CurbView.py --reveal old.bin new.bin Reveal.jpg
 """
 import argparse
 from pathlib import Path
@@ -20,8 +24,7 @@ from PIL import Image, ImageDraw
 from FaceStage import Moment
 
 
-def load(path, other):
-    count = 30 if other else 7
+def load(path, count):
     with path.open("rb") as src:
         nv, ni = np.fromfile(src, "<u4", 2)
         triangles = np.fromfile(src, "<u2", ni).reshape(-1, 3)
@@ -64,13 +67,17 @@ def panel(stream, mesh, i, other):
     return tile
 
 
-def frame(stream, pair, i, other, still=False):
+def frame(stream, pair, i, other, still=False, reveal=False):
     result = Image.new("RGB", (1206, 616 if other else 524), Moment.BACKGROUND)
     draw = ImageDraw.Draw(result)
     text = Moment.caption
     title = "Поворот у противоположной кромки" if other else "Отмена встречи на ступени"
+    if reveal:
+        title = "Появление на ступени"
     text(draw, 18, 26, "Утюг    /    "+title, 23, "#f1e3c2", True)
     timing = f"Такт {19+i} из 48" if other else f"Такт {10+i} из 24"
+    if reveal:
+        timing = "Первый кадр после ShowForShot"
     timing += "   ·   120 Гц"
     if not still:
         timing += "   ·   Замедлено в 20 раз" if other else "   ·   Замедлено в 60 раз"
@@ -98,15 +105,17 @@ def frame(stream, pair, i, other, still=False):
 
 def compare(args):
     other = args.other_side
-    pair = (load(args.before, other), load(args.after, other))
+    first_step, count = (0, 1) if args.reveal else (19, 30) if other else (10, 7)
+    pair = (load(args.before, count), load(args.after, count))
     if not np.array_equal(pair[0][0], pair[1][0]):
         raise ValueError("Индексы P35H расходятся")
-    for i, (before, after) in enumerate(zip(pair[0][2], pair[1][2], strict=True), 19 if other else 10):
+    for i, (before, after) in enumerate(zip(pair[0][2], pair[1][2], strict=True), first_step):
         print(f"{i},{before:.4f},{after:.4f}", flush=True)
-    Moment.W, Moment.H = (1200, 464) if other else (816, 354)
+    Moment.W, Moment.H = (1200, 464) if other else (600 if args.reveal else 816, 354)
     with TemporaryFile(dir=args.out.parent) as stream:
         if args.out.suffix.lower() in (".jpg", ".jpeg"):
-            frame(stream, pair, int(np.argmax(pair[0][2])), other, True).save(args.out, quality=90, optimize=True)
+            peak = int(np.argmax(pair[0][2]))
+            frame(stream, pair, peak, other, True, args.reveal).save(args.out, quality=90, optimize=True)
             return
         first = frame(stream, pair, 0, other)
         command = ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -125,5 +134,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("before", "after", "out"):
         parser.add_argument(key, type=Path)
-    parser.add_argument("--other-side", action="store_true", help="StepEdge, такты 19–48 на второй стороне")
-    compare(parser.parse_args())
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--other-side", action="store_true", help="StepEdge, такты 19–48 на второй стороне")
+    mode.add_argument("--reveal", action="store_true", help="FaceStage, первый кадр ShowForShot")
+    options = parser.parse_args()
+    if options.reveal and options.out.suffix.lower() not in (".jpg", ".jpeg"):
+        parser.error("Для одного кадра --reveal нужен файл JPEG")
+    compare(options)

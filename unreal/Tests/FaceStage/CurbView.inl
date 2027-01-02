@@ -9,6 +9,14 @@ if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Kind==OtherSid
     const int Step=I;
     const auto& Rest=Mesh;
     const auto& Index=M.Parts[Body].Index;
+#elif defined(P35_REVEAL_FRAME)
+// Первый открытый кадр после ShowForShot. Поза ещё не успела сделать шаг.
+if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Partner && Hz==120 && !Other)
+{
+    constexpr int First=0,FinalStep=0,Step=0;
+    const auto& Rest=S.Avatar->Parts[PosadkaRig::Body].Rest;
+    const auto& Index=S.Avatar->Parts[PosadkaRig::Body].Index;
+    const auto& Points=Mesh.P;
 #else
 if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Partner && Hz==120)
 {
