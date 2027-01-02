@@ -66,4 +66,5 @@ if [[ ${PAPER:-0} == 1 ]]; then
     "${show[@]}" compare "$out/previous.mp4" "$out/current.mp4" "$out/Transfer.mp4" --pcm "$out/ticket.pcm" --paper
     "${show[@]}" track "$out/current" "$data" "$utug" "$out/pass.mp4" --cuts --samples 3 --paper
     "${show[@]}" film "$out/pass.mp4" "$out/ticket.pcm" "$out/plan1.csv" "$out/Pass.mp4" --paper
+    ffmpeg -v error -y -i "$out/Pass.mp4" -vf "select='eq(n,19)'" -frames:v 1 -q:v 3 "$out/Pass.jpg"
 fi
