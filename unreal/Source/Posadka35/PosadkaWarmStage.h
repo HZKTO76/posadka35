@@ -149,6 +149,11 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     F.Tension=Worry ? .77f:Look ? .48f:.17f;
     F.Smile=V.Now==Phase::Review || (V.Now==Phase::Reply && V.Pick==3) ?
         (Friend ? .39f:.31f)*Beat(T,.18f,.79f,1.35f,2.64f):0.f;
+    if (V.Now==Phase::Choose)
+    {
+        F.Brow+=Friend ? -.39f*Beat(T,.33f,.64f,1.39f,1.94f):.34f*Beat(T,.78f,1.12f,1.39f,1.89f);
+        F.Squint+=Friend ? .12f*Beat(T,.41f,.72f,.96f,1.34f):0.f;
+    }
     if (Say) PosadkaFace::Say(F,V.Line(),T-.06f,2.55f);
     return F;
 }
@@ -188,11 +193,33 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     P.Focus=1;P.Pitch=F.Pitch-.084f*Nod;P.Turn=F.Glance*.88f;
     P.Lean+=S*.044f*Signal;P.Shoulders+=S*.1f*Signal;
     Layer.ShotEyes(F.Glance,F.Pitch);
+    const bool Ask=V.Now==Phase::Choose;
+    using PosadkaFace::Beat;
+    if (Ask)
+    {
+        // План 114. Царёв предлагает отменить заказ. Утюг слышит
+        // вопрос, поднимает взгляд вслед за другом и ждёт ответа.
+        const float Turn=Beat(T-(Friend ? .27f:0.f),.09f,.67f,1.91f,2.53f);
+        P.Turn+=((Friend ? -.28f:-.17f)-P.Turn)*Turn;
+        P.Shoulders+=((Friend ? -.12f:-.09f)-P.Shoulders)*Turn;
+        P.Pitch+=(-.03f-P.Pitch)*Turn;
+        if (Friend) P.Pitch-=.119f*Beat(T,.08f,.33f,.44f,.83f);
+    }
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.05f+.08f*std::max(0.f,-F.Pitch));
     using PosadkaReunion::Gesture::Reach;
-    if (V.Now==Phase::Wait && (!Friend || V.Assist))
+    if (Ask && !Friend)
+    {
+        const float Open=Beat(T,.46f,1.09f,1.52f,2.14f);
+        // Сначала поднять пальцы над кромкой, только затем потянуться
+        // вперёд. Тот же запас нужен, когда ладонь идёт обратно к бедру.
+        const float Tuck=1.f-Beat(T,.43f,.91f,1.57f,1.98f);
+        Reach(Bones,-1,{-.235f+.12f*Open,1.29f+.084f*Open+.03f*Tuck,.35f+.105f*Open-.17f*Tuck},
+              {.25f+.15f*Tuck,.57f-.32f*Open+.35f*Tuck,.72f+.23f*Open},{-.34f,.91f,-.22f},
+              Beat(T,.08f,.72f,1.64f,2.48f),-.08f);
+    }
+    else if (V.Now==Phase::Wait && (!Friend || V.Assist))
     {
         const float Tap=V.Assist ? Signal:PosadkaFace::Beat(T,.18f,.53f,.88f,1.19f)
             +(V.Pick==3 ? PosadkaFace::Beat(T,1.77f,2.16f,2.32f,2.56f):0.f);
@@ -201,6 +228,27 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     else if (V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev))
         Reach(Bones,S,{.25f*S,1.28f,.36f},{.77f*S,.28f,.32f},{0,.82f,-.23f},Signal,.24f);
     Layer.Gaze(Rig,Bones,2.f);
+    const float Look=Ask ? Beat(T-(Friend ? .34f:0.f),.04f,.31f,1.84f,2.32f):0.f;
+    if (Look>0.f)
+    {
+        // Оба следят за Каспером. Компенсируем дыхание и наклон
+        // головы, оставляя естественные саккады при ожидании ввода.
+        const auto Head=PosadkaReunion::Gesture::Get(Bones,4);
+        using PosadkaRig::Vec;
+        const Vec Eye=Head.Point((Rig.Centers[0]+Rig.Centers[1])*.5f);
+        const auto M=Where(Friend);
+        const float R=M.Yaw*.01745329252f,C=std::cos(R),D=std::sin(R);
+        const float X=.01f*(Guest.X-M.X)-.027f,Y=.01f*(Guest.Y-M.Y)-.132f;
+        const Vec Axis=(Vec{D*X-C*Y,1.66f,C*X+D*Y}+Eye*(-1.f)).Unit();
+        const float Forward=Axis.Dot(Head.Rotate({0,0,1}));
+        Layer.EyeYaw=std::clamp(std::atan2(-Axis.Dot(Head.Rotate({1,0,0})),Forward),-.34f,.34f);
+        Layer.EyePitch=std::clamp(std::asin(std::clamp(Axis.Dot(Head.Rotate({0,1,0})),-1.f,1.f)),-.20f,.16f);
+        Layer.Clock=0.f;
+        float Rest[27*12]{};
+        std::memcpy(Rest+25*12,Bones+25*12,24*sizeof(float));
+        Layer.Gaze(Rig,Bones,2.f);
+        PosadkaReunion::Gesture::BlendEyes(Rig,Rest,Bones,Look);
+    }
     return Layer.Closed;
 }
 }

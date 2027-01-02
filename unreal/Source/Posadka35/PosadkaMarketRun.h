@@ -45,15 +45,18 @@ struct Order
 struct Take
 {
     Phase Now=Phase::Idle;
-    double T=0.,Clock=0.;
+    double T=0.,Clock=0.,SignAt=0.;
     int Seen=0,Focus=0,Pick=0,Clue=0;
-    bool Partner=false,Assist=false;
+    bool Partner=false,Assist=false,GuestPoster=false,ReplaySign=false;
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=.85;}
     bool Window() const {return Now==Phase::Buzzer && (Assist || (T+1.e-6>=2.1 && T+1.e-6<3.5));}
     bool Has(int N) const {return N>=1 && N<=3 && (Seen&(1<<(N-1)))!=0;}
     bool Trio() const {return Seen==7 && Clue==3;}
     bool Inspected() const {return Now==Phase::Inspect && T+1.e-6>=.60;}
+    // Сначала даём отзвучать всем 1800 мс из Foley::Detail::Sign.
+    // Повтор не прерывает осмотр и не отправляет камеру обратно в начало плана.
+    bool CanReplaySign() const {return Now==Phase::Inspect && T+1.e-6>=SignAt+1.8;}
     Voice Lead() const {return Partner ? Voice::Utug:Voice::Tsarev;}
     Voice Friend() const {return Partner ? Voice::Tsarev:Voice::Utug;}
     Order Progress() const {return {Seen,Pick};}
@@ -62,7 +65,7 @@ struct Take
     {
         *this={};
         if (B.Page!=38) return;
-        Partner=Utug;Clue=B.Choice[37];
+        Partner=Utug;Clue=B.Choice[37];GuestPoster=B.First(36);
         if (Saved.Valid(B)) {Seen=Saved.Seen;Pick=Saved.Pick;}
         Cut(Pick ? Phase::Buzzer:Seen ? Phase::Search:Phase::Arrival);
     }
@@ -116,8 +119,10 @@ struct Take
     {
         switch (Now)
         {
-        case Phase::Arrival:return Partner ? "Дай чек, брат. У меня на слух тут три разных двери.":
-            "Чек уже выцвел. Клюв ещё видно. И волну.";
+        case Phase::Arrival:
+            if (!GuestPoster) return Partner ? "На афише мы. А лавка где, брат?" :
+                "Меню на афише, птица на чеке. Каспер…";
+            return Partner ? "Дай чек. Я тут три двери слышу." : "Чек выцвел. Клюв ещё видно. И волну.";
         case Phase::Clue:return Hint();
         case Phase::Search:return Partner ? "Сравни звон вывесок с подсказкой друга.":
             "Сравни вывески с рисунком Каспера.";
@@ -139,21 +144,30 @@ struct Take
         case Phase::Line:return Pick==2 ? "Знак судоходного дома. Выкуплю до шести. Дам копию." :
             Pick==3 ? "Записывай. Птица судоходного дома? До шести куплю." :
             "Это знак судоходного дома. До шести принесёте, куплю.";
-        case Phase::Deal:return Pick==2 ? "Гляди, печать оценщика. Сохраним копию." :
+        case Phase::Deal:return Pick==2 ? "Печать? Мы ж птицу не показали!" :
             Pick==3 ? "Три звука, один бит. Оставь мне и чистый дубль." :
             "Бронза в Читырке. До шести успеем.";
-        case Phase::Review:return "Я подожду у двери. Давай за птицей, брат.";
+        case Phase::Review:
+            if (Pick==3) return GuestPoster ? "Бпанчика сняли. Каспера в титры, брат." :
+                "Мы на афише. А под битом пиши «Каспер».";
+            if (Pick==2 && Clue==2) return "Сверим с возвратом Халифакса. Бери птицу.";
+            return "Я подожду у двери. Давай за птицей, брат.";
         default:return "";
         }
     }
     void Advance(double Dt,int Choice,bool Act)
     {
+        ReplaySign=false;
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
         if (Now==Phase::Search || Now==Phase::Inspect)
         {
             if (Choice>=1 && Choice<=3 && (Now==Phase::Search || Choice!=Focus))
             {
-                Focus=Choice;Cut(Phase::Inspect);return;
+                Focus=Choice;SignAt=0.;ReplaySign=true;Cut(Phase::Inspect);return;
+            }
+            if (!Act && Choice==Focus && CanReplaySign())
+            {
+                SignAt=T;ReplaySign=true;
             }
             if (Act && Now==Phase::Search) {Cut(Phase::Clue);return;}
             if (Act && Inspected()) {Cut(Focus==2 ? Phase::Choose:Phase::Wrong);return;}

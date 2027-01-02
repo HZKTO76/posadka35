@@ -52,7 +52,7 @@ struct Take
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.;
     int Step=0,Pick=0,Offer=0;
-    bool Tea=false,Assist=false;
+    bool Tea=false,Assist=false,Refund=false;
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=.85;}
     bool Window() const {return Now==Phase::Weigh && (Assist || (T+1.e-6>=2. && T+1.e-6<3.2));}
@@ -74,12 +74,15 @@ struct Take
     {
         *this={};
         if (B.Page!=39) return;
-        Tea=B.First(37);Offer=B.Choice[38];
+        Tea=B.First(37);Refund=B.Choice[37]==2;Offer=B.Choice[38];
         if (Saved.Valid(B)) {Step=Saved.Step;Pick=Saved.Pick;}
         Cut(Pick ? Phase::Answer:Step==1 ? Phase::Check:Step ? Phase::Alarm:Phase::Shop);
     }
     bool Audible() const
     {
+        // У помех громкой связи есть источник только при звонке Касперу.
+        // Хозяйку слышно через решётку, Утюг отвечает рядом с Царёвым.
+        if (Now==Phase::Reply) return Pick==3;
         return Active() && Now!=Phase::Check && Now!=Phase::Choose && Now!=Phase::Review;
     }
     Event Sound() const
@@ -135,14 +138,26 @@ struct Take
         case Phase::Alarm:return "Тридцать пятая серия?! Птицу украли! Зову полицию!";
         case Phase::Lift:return "Я заберу.";
         case Phase::Choose:return "Бронза у Утюга. Хозяйка потянулась к телефону.";
-        case Phase::Answer:return Pick==1 ? "Секунду! Кто вам сказал, что мы её украли?":
-            Pick==2 ? "Вместе пришли, вместе и уйдём. Рома поможет.":
-            "Помните термос с вмятиной? Давайте на громкую.";
-        case Phase::Reply:return Pick==1 ? "Халифакс. Сказал, вернёт птицу. Я аванс отдала.":
-            Pick==2 ? "Рома знает, где оценщик. Просит билет в ДК.":
-            "Это Каспер. Наберите Бенедикта. Я при них был!";
-        case Phase::Close:return Pick==2 ? "Билет отдам. Тебя бы вытащить.":
-            Pick==3 ? "Вон, сама звонит. Каспер выручил.":"Аванс за поиск? Денег больше не давайте.";
+        case Phase::Answer:
+            if (Pick==3) return "Термос помните? Звоню Касперу.";
+            if (Pick==2) return "Мы вместе. И уйдём вместе.";
+            if (Refund) return "На чеке Халифакс. Он звонил?";
+            if (Offer==3) return "А перед нами кому открывали?";
+            if (Step==2) return "Под чашей номер. Чей это акт?";
+            return "Кто сказал, что мы её украли?";
+        case Phase::Reply:
+            if (Pick==3) return "Они со мной! Звоните Халифаксу.";
+            if (Pick==2) return "У Ромы адрес. Хочет билет в ДК.";
+            return Refund ? "Он. Я ему за поиск уже заплатила!":
+                Offer==3 ? "Халифаксу. Он взял аванс за поиск.":
+                Step==2 ? "Халифакса. Я ему аванс отдала.":
+                "Халифакс. Я ему аванс отдала.";
+        case Phase::Close:
+            if (Pick==3) return Step==2 ? "Каспер, найди акт 3714.":"Каспер, собери клиентов.";
+            if (Pick==2) return "Мой отдам. Тебе выступать.";
+            if (Refund) return "Чек побереги. Для эфира.";
+            if (Offer==3) return "Скрип я без бита сохранил.";
+            return Step==2 ? "Оттиск мне дай. Я сверю.":"Больше ему не платите.";
         case Phase::Review:return Step==2 ? "Оттиск у Царёва. Расследование ведёт Утюг.":
             "Бронзу не продали. За оценщиком поедет Утюг.";
         default:return "";

@@ -10,7 +10,7 @@ void MarketRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"market-runs.csv");
     Csv<<"hz,clue,partner,pick,method,seen,wrong,slot,pressed_frame,misses,ready_frames,thermos39,compare40,extra41\n";
-    int Trials=0,Bad=0,Calls=0,Pairs=0,Proofs=0;
+    int Trials=0,Bad=0,Calls=0,Pairs=0,Proofs=0,Echoes=0;
     for (int Hz:{30,60,120}) for (int Clue:{1,2,3})
     {
         const auto B=MarketReview::Book(Clue);
@@ -53,7 +53,19 @@ void MarketRuns(const fs::path& Root)
                 const int Seen=V.Seen;
                 Wait(3*Hz/5-1);assert(!V.Inspected() && Order.Seen==Seen);
                 Key(K::E);assert(V.Inspected() && V.Seen==Mask && Order.Seen==Mask && !Order.Pick);
-                Key(K::E);
+                // Звон можно прослушать снова сразу после его окончания.
+                // Камера, выбор и маска сохраняются, E доступна на следующем кадре.
+                const auto Saved=Read();
+                const auto Sounds=M.MarketCues.size();
+                Wait(6*Hz/5-1);
+                assert(!V.CanReplaySign());
+                Key(Sign);assert(V.CanReplaySign() && !V.ReplaySign && M.MarketCues.size()==Sounds);
+                const double Elapsed=V.T;
+                Key(Sign);assert(!V.CanReplaySign() && V.ReplaySign && V.T>Elapsed);
+                assert(V.Inspected() && V.Seen==Mask && Read()==Saved);
+                assert(M.MarketCues.size()==Sounds+1 && M.MarketCues.back()==Sound);
+                Key(K::E);assert(!V.ReplaySign && V.Now!=P::Inspect);
+                ++Echoes;
             };
             const auto Bay=S::Road::Bay;
             M.Auto.At={100.*Bay.X,100.*Bay.Y,0.};
@@ -128,6 +140,10 @@ void MarketRuns(const fs::path& Root)
             Until(P::Deal);assert(V.Speaker()==S::Voice::Tsarev);
             assert(M.MarketCues.back()==(Pick==3 ? Cue::Ident:Pick==2 ? Cue::Stamp:Cue::Promise));
             Until(P::Review);Key(K::E);assert(!V.Ready() && Book.Page==38 && Read()==Slot);
+            const std::string_view Reply=V.Line();
+            assert(V.Speaker()==S::Voice::Utug && V.GuestPoster==Book.First(36));
+            assert((Reply.find("Каспер")!=Reply.npos)==(Pick==3));
+            assert((Reply.find("Халифакса")!=Reply.npos)==(Pick==2 && Clue==2));
             for (int I=0;I<Hz && !V.Ready();++I) Key(K::None);
             const int Ready=int(std::lround(V.T*Hz)),Seen=V.Seen;
             assert(V.Ready() && Ready==(85*Hz+99)/100);
@@ -149,6 +165,8 @@ void MarketRuns(const fs::path& Root)
             assert(Slot.size()<=128 && Book.Undo() && Book.Encode()==Original);++Trials;
         }
     }
+    assert(Echoes==4*Trials);
+    std::printf("MarketMode: %d sign replays without loss of inspection, zoom or save\n",Echoes);
     assert(Trials==126 && Bad==126 && Calls==36 && Pairs==72 && Proofs==90 && Csv);
     std::printf("MarketMode: %d trials, %d rejected, %d calls, %d comparisons, %d corroborations\n",
                 Trials,Bad,Calls,Pairs,Proofs);

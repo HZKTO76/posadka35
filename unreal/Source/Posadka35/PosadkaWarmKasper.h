@@ -49,11 +49,17 @@ struct Performance
             return;
         }
 
-        // У портрета P35H отдельная секция волос Hair.
-        // Одна зона сгиба до подбородка сохраняет корни на коже.
-        if (A.Y<1.59f)
+        // У затылка на высоте 159 см вес головы в P35H всего 3–5%.
+        // Жёсткий переход от полного веса выворачивал ряд полигонов
+        // при наклоне. Спереди борода следует за подбородком, сзади
+        // сохраняем запечённую растяжку шеи до основания черепа.
+        if (A.Y<1.63f)
         {
-            const float Weight=Ramp(A.Y,1.528f,1.59f);
+            float Skin=0.f;
+            for (int I=0;I<4;++I)
+                if (V.Joint[I]==4) Skin+=float(V.Weight[I])/255.f;
+            const float Chin=Ramp(A.Z,.045f,.125f)*(1.f-Ramp(A.Y,1.59f,1.63f));
+            const float Weight=Ramp(A.Y,1.528f,1.59f)*(Skin+(1.f-Skin)*Chin);
             P=(Chest.Point(A)*(1-Weight)+Head.Point(A)*Weight).UE(100);
         }
         if (A.Z<.085f || A.Y>1.70f || std::abs(A.X)>.073f) return;
@@ -75,7 +81,7 @@ struct Performance
             const float Jaw=Face.Jaw*std::max(Chin,Lip*Lower);
             const float Corner=Front*Beat(Width,.004f,.023f,.029f,.054f)*Beat(A.Y,1.581f,1.6f,1.605f,1.636f);
             const float Round=Face.Round*Lip*Beat(A.Y,1.586f,1.598f,1.608f,1.619f);
-            Shift.Y=-.56f*Jaw+.136f*Corner*Face.Smile;
+            Shift.Y=-.56f*Jaw+Corner*(.136f*Face.Smile-.108f*Face.Downturn);
             Shift.X=-6.6f*A.X*Round;
             Shift.Z=.147f*Round-.059f*Jaw;
         }
@@ -106,11 +112,16 @@ inline Acting::Performance Kasper(const PosadkaRig::Model& Rig,const Take& V,flo
     const float Table=Down(V,T),Lift=Beat(T,.1f,.51f,1.54f,2.56f);
     const float Concern=Debt || V.Now==Phase::Miss ? Lift:0.f;
     const float Agree=Reply || V.Now==Phase::Review ? Lift:0.f;
+    // На словах о долге не выдерживает взгляда. Вначале переводит
+    // глаза на сумму, наклоняет голову и снова смотрит на друга.
+    const float Read=Debt ? Beat(T,.43f,1.08f,1.76f,2.49f):0.f;
+    const float Drop=Debt ? Beat(T,.33f,.55f,1.68f,2.03f):0.f;
     auto& F=Result.Face;
     F.Tension=.04f+.54f*Concern;
-    F.Brow=(Sketch ? .72f:.31f)*Lift-.68f*Concern;
+    F.Brow=(Sketch ? .72f:.31f)*Lift-.68f*Concern-.38f*Drop;
+    F.Downturn=.78f*Read;
     F.Smile=(V.Pick==3 ? .74f:.37f)*Agree;
-    F.Squint=.105f*Table+.08f*F.Tension+.12f*F.Smile;
+    F.Squint=.105f*Table+.08f*F.Tension+.12f*F.Smile+.14f*Read;
     if (V.KasperSpeaks()) PosadkaFace::Say(F,V.Line(),T-.08f,Debt ? 3.19f:2.97f);
     Result.Closed=F.Lids(PosadkaKasper::Blink(Clock));
 
@@ -120,14 +131,26 @@ inline Acting::Performance Kasper(const PosadkaRig::Model& Rig,const Take& V,flo
     const float Breath=.0052f*std::sin(Clock*1.87f);
     Result.Chest=Turn(PosadkaRig::Identity,{0,1.11f,.052f},.044f*Table+Breath,0);
     Put(2,Result.Chest);Put(3,Result.Chest);
-    Result.Head=Turn(Result.Chest,{0,1.592f,.072f},Nod+.254f*Table+.021f*Concern,
+    Result.Head=Turn(Result.Chest,{0,1.592f,.072f},Nod+.254f*Table+.021f*Concern+.398f*Read,
                      -.266f+.012f*std::sin(Clock*2.31f)+.026f*Concern);
     Put(4,Result.Head);
     const float Aim=Down(V,T+.124f);
     F.Glance=.063f+.009f*std::sin(Clock*4.5f);
-    F.Pitch=.155f*Aim-.012f*std::sin(Clock*2.5f);
+    F.Pitch=.155f*Aim-.012f*std::sin(Clock*2.5f)+.092f*Drop;
     Rig.Gaze(Bones,0.f,2.f,true);
-    Result.Focused=PosadkaKasper::Focus(Rig,Bones,{173.f,160.f*F.Glance,166.f-160.f*F.Pitch});
+    Vec Target{173.f,160.f*F.Glance,166.f-160.f*F.Pitch};
+    if (Read>0.f)
+    {
+        // Чек на стойке (-5,21,103.02) см. Сначала в локальные оси
+        // Каспера, затем в систему головы, где работает Focus.
+        const Vec Bill{-.3596843f,1.0302f,1.1981766f};
+        const Vec VBill=Bill+Result.Head.Point({})*(-1.f);
+        const Vec Local{VBill.Dot(Result.Head.Rotate({1,0,0})),VBill.Dot(Result.Head.Rotate({0,1,0})),
+                         VBill.Dot(Result.Head.Rotate({0,0,1}))};
+        const float Lock=Ramp(Read,.91f,1.f);
+        Target=Target*(1.f-Lock)+Local.UE(100)*Lock;
+    }
+    Result.Focused=PosadkaKasper::Focus(Rig,Bones,Target);
     for (int I:{25,26})
     {
         Transform Eye;

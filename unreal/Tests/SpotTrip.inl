@@ -1,7 +1,7 @@
 // Продолжаем тот же профиль, на котором игрок вышел из «Старлета».
 // Положение стоянок, скорость и состояние погони задаёт стенд. Выбор,
 // передача руля, работа с ремнём и помощь на показе идут через TickChapters.
-void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Stops,const auto& Step)
+void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Stops,const auto& Step,int StopPage)
 {
     using Home=PosadkaHome::Phase;
     using Job=PosadkaDelivery::Phase;
@@ -24,6 +24,9 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Cold.Delivery.Now==D.Now && Cold.Delivery.Plan==D.Plan && Cold.Delivery.Second==D.Second);
         assert(Cold.Delivery.Loose==D.Loose && !Cold.Delivery.WarnWhenSafe);
         assert(Cold.SpotOrder.Pick==M.SpotOrder.Pick && !Cold.Motel.Spot.Hits);
+        assert(Cold.WarmOrder.Pick==M.WarmOrder.Pick && Cold.MarketOrder.Seen==M.MarketOrder.Seen);
+        assert(Cold.MarketOrder.Pick==M.MarketOrder.Pick && Saved.ScaleMark==B.ScaleMark);
+        assert(Cold.AppraisalOrder.Pick==M.AppraisalOrder.Pick && Cold.AppraisalOrder.Step==M.AppraisalOrder.Step);
         ++Reloads;
         Stops<<Path<<','<<Hz<<','<<Page<<','<<Label<<','<<(M.Story.Lead==Hero::Utyug ? "Утюг":"Царёв")<<','
              <<M.Car->At.X*.01<<','<<M.Car->At.Y*.01<<",,0,"<<M.ChapterDisk<<'\n';
@@ -235,4 +238,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     Step(K::E);
     assert(B.Page==37 && B.Choice[36]==Pick && M.Story.Lead==Hero::Utyug && !M.SpotOrder.Active());
     Stop(37,"к Касперу");
+    if (StopPage>=40) ThroughWarm(M,Hz,Path,Step,Stop,Park,Wait,Together);
 }

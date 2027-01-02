@@ -139,9 +139,21 @@ void AppraisalRuns(const fs::path& Root)
             Store(Slot);
             const auto Finish=[&]()
             {
-                Until(P::Reply);Last(Cue::Reply);
+                const std::string_view Question=V.Line();
+                if (Pick==1 && Clue==2) assert(Question.find("чеке")!=Question.npos);
+                if (Pick==1 && Offer==3) assert(Question.find("открывали")!=Question.npos);
+                if (Pick==3) assert(Question.find("Термос")!=Question.npos);
+                const auto Phones=[&](){return std::count(M.AppraisalCues.begin(),M.AppraisalCues.end(),Cue::Reply);};
+                const auto Before=Phones();
+                Until(P::Reply);
+                assert(V.Audible()==(Pick==3) && Phones()==Before+int(Pick==3));
+                if (Pick==3) Last(Cue::Reply);
                 assert(V.Speaker()==(Pick==1 ? S::Voice::Owner:Pick==2 ? S::Voice::Utug:S::Voice::Kasper));
                 Until(P::Close);Last(Cue::Close);assert(V.Speaker()==S::Voice::Utug);
+                const std::string_view Follow=V.Line();
+                assert((Follow.find("3714")!=Follow.npos)==(Proof && Pick==3));
+                if (Pick==1 && Clue==2) assert(Follow.find("эфира")!=Follow.npos);
+                if (Pick==1 && Offer==3) assert(Follow.find("Скрип")!=Follow.npos);
                 Until(P::Review);
             };
             Finish();
