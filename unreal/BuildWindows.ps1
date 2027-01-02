@@ -107,7 +107,7 @@ foreach ($Ext in @('pak','utoc','ucas')) {
 }
 
 # Keep the same launch options in the staged directory and in the download.
-$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Play-Cinema.cmd')
+$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd','Play-Studio.cmd','Play-Bank.cmd','Play-Cinema.cmd','Play-Apron.cmd')
 foreach ($Leaf in $Launchers) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Leaf) -Destination $Root -ErrorAction Stop
 }
@@ -165,7 +165,8 @@ if (-not $PackageOnly) {
         'POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1',
         'POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1',
         'POSADKA_CHAPTER_COURTESY_OK frames=480 hand=1 page=1',
-        'POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1')
+        'POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1',
+        'POSADKA_CHAPTER_APRON_OK frames=1153 mute=1 call=1 page=1')
     if (-not $ZipAfterSmoke) {
         Write-Host "Win64 Development ready: $Exe"
         Write-Host "Keep the entire Windows folder: $Root"

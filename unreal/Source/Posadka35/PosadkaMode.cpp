@@ -294,11 +294,12 @@ void APosadkaMode::BeginPlay()
     bChapters=bFreeDuo && FParse::Param(FCommandLine::Get(),TEXT("PosadkaChapters"));
     bStudioTrial=bChapters && !Smoke && FParse::Param(FCommandLine::Get(),TEXT("PosadkaStudioTrial"));
     bBankTrial=bChapters && !Smoke && !bStudioTrial && FParse::Param(FCommandLine::Get(),TEXT("PosadkaBankTrial"));
-    if (bChapters && !Smoke && !bStudioTrial && !bBankTrial &&
-        FParse::Param(FCommandLine::Get(),TEXT("PosadkaCinemaTrial")))
+    if (bChapters && !Smoke && !bStudioTrial && !bBankTrial)
     {
-        CinemaTrial=FParse::Param(FCommandLine::Get(),TEXT("PosadkaReturnedTickets")) ? 3:
-                    FParse::Param(FCommandLine::Get(),TEXT("PosadkaFreeSet")) ? 2:1;
+        const int32 Concert=FParse::Param(FCommandLine::Get(),TEXT("PosadkaReturnedTickets")) ? 3:
+                            FParse::Param(FCommandLine::Get(),TEXT("PosadkaFreeSet")) ? 2:1;
+        if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaApronTrial"))) ApronTrial=Concert;
+        else if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaCinemaTrial"))) CinemaTrial=Concert;
     }
     int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
     FString WantedCar;

@@ -901,6 +901,7 @@ public:
     void CloseDebt();
     bool bChapters=false;
     bool bStudioTrial=false,bBankTrial=false;
+    int32 ApronTrial=0; // 1 ДК, 2 поле без механика, 3 поле с механиком
     int32 CinemaTrial=0; // 1 платный дуэт, 2 бесплатное соло, 3 возврат билетов
     PosadkaPlayout::Tail VoiceTail;
     PosadkaChapters::Rehearsal Chapters;

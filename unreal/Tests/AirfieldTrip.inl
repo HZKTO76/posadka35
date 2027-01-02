@@ -1,6 +1,6 @@
-// №69–73. За физику дороги и пеший подход отвечает стенд. Смена водителя,
+// №69–76. За физику дороги и пеший подход отвечает стенд. Смена водителя,
 // реакции на нажатия, таймеры, кабина и решения идут через TickChapters.
-void ThroughAirfield(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
+void ThroughAirfield(APosadkaMode& M,int Path,int StopPage,const auto& Step,const auto& Stop,
                      const auto& Park,const auto& Wait,const auto& Together)
 {
     const auto& B=M.Chapters.Book;
@@ -129,7 +129,12 @@ void ThroughAirfield(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
     {
         using P=PosadkaApron::Phase;
         const auto& V=M.Motel.Apron;
-        Step(K::Tab);Step(K::E);Next(V,P::Standby);
+        Step(K::Tab);
+        APosadkaMode Trial;
+        Trial.ApronTrial=Path+1;Trial.BeginChapters();
+        assert(B.Encode()==Trial.Chapters.Book.Encode() && Trial.ChapterDisk.empty());
+        assert(M.Story.Lead==Hero::Tsarev && Trial.Story.Lead==M.Story.Lead);
+        Step(K::E);Next(V,P::Standby);
         assert(V.Convoy()==!Hall && V.Mechanic==!Free && V.Notice==B.ShowNotice);
         Step(K::E);
         if (!Free) Cue(V);
@@ -147,6 +152,84 @@ void ThroughAirfield(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
         assert(B.Page==74 && B.LastCall==!Free && B.First(73)==!Free);
         assert(B.RopeAtPier()==!Free && B.History().GarageDollars==Cash);
         Stop(74,"вместо взлёта");
+    }
+    if (StopPage==74) {M.WithOutput=false;return;}
+    {
+        using P=PosadkaBackwater::Phase;
+        const auto& V=M.Motel.Backwater;
+        Step(K::Tab);Step(K::E);Next(V,P::Course);
+        assert(V.LastCall==B.LastCall && V.Convoy==Free);
+        Step(Button(V.SafeSide()));Next(V,P::Approach);
+        Stop(74,"курс на затон");
+        Next(V,P::Level);
+        const auto Key=Button(3-V.SafeSide());
+        for (int I=0;!V.Aligned();++I) {assert(I<240);Step(Key);}
+        Step(K::E);Next(V,P::Brace);
+        Stop(74,"выровнял крыло");
+        if (!Free) Cue(V);
+        Next(V,P::Splash);
+        Stop(74,"удар о воду");
+        Finish(V);
+        assert(B.Page==75 && B.First(74)==!Free);
+        Stop(75,"лодка у причала");
+    }
+    {
+        using P=PosadkaPier::Phase;
+        const auto& V=M.Motel.Pier;
+        Step(K::Tab);Step(K::E);
+        assert(V.Now==P::Entry && V.Hurt==Free && V.Rope==!Free);
+        if (Free)
+        {
+            Next(V,P::Cast);
+            Wait([&]{return V.Ring.InReach(V.Mechanic);});
+            Step(K::E);Next(V,P::Grip);
+            Stop(75,"круг у Утюга");
+        }
+        Next(V,P::Boat);
+        Step(Free ? K::E:K::Two);
+        Stop(75,"вытянуть лодку");
+        Finish(V);
+        assert(B.Page==76 && B.First(75)==Free);
+        Stop(76,"назад в гараж");
+    }
+    {
+        using P=PosadkaSilence::Phase;
+        const auto& V=M.Motel.Silence;
+        Park(PosadkaSilence::Venue);Step(K::E);Next(V,P::Listen);
+        assert(V.Hurt==Free && V.Towed==!Free && B.BothTakes()==!Free);
+        if (!Free)
+        {
+            Step(Button(3-V.Motor));Wait([&]{return V.MarkWindow();});
+            Step(K::Three);assert(V.Marked);
+            Stop(76,"третий стук");
+        }
+        Step(Button(V.Motor));M.User.HoldingE=true;
+        Next(V,P::Quiet);M.User.HoldingE=false;
+        Next(V,P::Choice);
+        Together(K::E,K::Three);
+        assert(!V.Pick && !V.PrivateWords);
+        if (Hall)
+        {
+            Step(K::Three);assert(V.MixWithFather());
+            Next(V,P::Review);Step(K::Tab);
+            assert(V.Now==P::Choice && !V.Pick);
+        }
+        Step(Hall ? K::E:Free ? K::One:K::Three);
+        assert(V.Now==P::After && V.PrivateWords==Hall);
+        if (Hall)
+        {
+            Step(K::BackSpace);Stop(76,"пауза перед разговором");
+            Step(K::E);
+            assert(V.Now==P::After && V.PrivateWords && !V.MixWithFather());
+        }
+        Stop(76,Hall ? "слова отцу":Free ? "запись матери":"семейный трек");
+        Finish(V);
+        assert(B.Page==77 && B.SpokePrivately()==Hall && B.KeyEcho==!Free);
+        assert(B.History().GarageDollars==Cash);
+        Stop(77,"лот без цены");
+        PosadkaLot::Take Lot;Lot.Begin(B,{});
+        assert(Lot.Family==(!Hall && !Free));
+        assert(std::string_view(Lot.Say(0).Id)==(Lot.Family ? "m77_number":"m77_hush"));
     }
     M.WithOutput=false;
 }

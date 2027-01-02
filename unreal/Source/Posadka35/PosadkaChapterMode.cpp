@@ -132,6 +132,24 @@ void APosadkaMode::BeginChapters()
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
     if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
+    if (ApronTrial)
+    {
+        // ThroughAirfield сверяет снимки на выходе из ангара с полным проходом.
+        constexpr std::string_view AfterHangar[]={
+            "R/K/B29/S26/P35A3/0H/33313333311333312123313131113121133111131D3G3J33LO313231P1T1VXadi313Zjlqt.",
+            "P35C3/0B/2222212221122122121112212221121112222222B321222212231112S2U22222g12222o1s.",
+            "R/K/E30/B29/L20/D28/S26/P35A3/0G/13323323311311132122211213323333331313313E1G1H11KM122221Q1T3WXcfh2111kmqr."
+        };
+        if (ApronTrial<1 || ApronTrial>3 || !Chapters.Book.Decode(AfterHangar[ApronTrial-1]) ||
+            Chapters.Book.Page!=73 || Chapters.Book.Choice[63]!=ApronTrial)
+            ChapterWarning=TEXT("Не удалось открыть перрон. Без записи.");
+        else
+        {
+            Story.Lead=PosadkaStory::Hero::Tsarev;
+            ChapterWarning=TEXT("Перрон    ·    пробная поездка без записи");
+        }
+        return;
+    }
     if (CinemaTrial)
     {
         // Реальные сохранения после №63. ThroughCinema сравнивает их с тремя
@@ -222,7 +240,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
-    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial) return;
+    if (bChapterProbe || bStudioTrial || bBankTrial || CinemaTrial || ApronTrial) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)
