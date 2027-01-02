@@ -1,0 +1,37 @@
+ChapterMode --clinic-journey
+Early choices: 1296 conflicting inputs ignored across 12 decisions per run
+First shift: 9 continuous runs from prologue into #23, 327 journal reloads, same choices at 30/60/120 Hz
+ChapterMode (isolated groups, selected output)
+Smoke: 216 calls and rescues, 54 assists, 9 clues, 1998 loads, 33 resumed runs, 14 invalid files OK
+Ward: 144 gurney runs, 36 catches, 720 loads, 30 old journal steps OK
+West: 12 live cancellations and reader rewinds, 6 alternating checkpoints OK
+West: 60 runs, 120 stops, 30 voice notes, 9 rides for medicine, 24 bad files OK
+ChapterMode mock OK: driver, map, 45 m, journal conflict, 4 corrupt files, move failure, 24 takes and returns to #68
+RiverWorld
+WardWorld: 23 failed placements, 4 lost components/roles and 8 occupied sites recovered
+WardWorld: 6 runs, 2940 frames, 225 cm bed and box travel, cancellation and restart OK
+Yard: 33 arrivals, 30 retries, 1881 gate and grip poses, exit and cleanup OK
+Clinic: 7 arrivals with retry, occupied site, linger and cleanup OK
+30 Hz: hazards, obstruction, two knocks, bag, ramp, gate, camera, R and review OK
+60 Hz: hazards, obstruction, two knocks, bag, ramp, gate, camera, R and review OK
+120 Hz: hazards, obstruction, two knocks, bag, ramp, gate, camera, R and review OK
+ChapterHud
+Smoke HUD 1280x720 11034 checks
+Ward HUD 1280x720 12264 checks
+West HUD 1280x720 15183 checks
+Smoke HUD 1024x768 11034 checks
+Ward HUD 1024x768 12264 checks
+West HUD 1024x768 15183 checks
+Smoke HUD 1920x1080 11034 checks
+Ward HUD 1920x1080 12264 checks
+West HUD 1920x1080 15183 checks
+Smoke HUD 2560x1080 11034 checks
+Ward HUD 2560x1080 12264 checks
+West HUD 2560x1080 15183 checks
+Smoke HUD 3840x1080 11034 checks
+Ward HUD 3840x1080 12264 checks
+West HUD 3840x1080 15183 checks
+Tests/BuildWindows.ps1 (synthetic fixtures)
+Win64 fixture passed: default, package-only, ZIP after smoke and 62 failure paths.
+BuildWindows.ps1 -ZipAfterSmoke (Linux, no engine)
+     | Missing file: /opt/UnrealEngine-5.6/Engine/Build/BatchFiles/RunUAT.bat

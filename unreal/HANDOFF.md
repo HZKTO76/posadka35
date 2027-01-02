@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[От калитки до «Старлета»](Docs/Handoff/ClinicJourney.md) · [До](Docs/Handoff/ClinicJourney/Before.jpg) · [После](Docs/Handoff/ClinicJourney/After.jpg) · [Журнал](Docs/Handoff/ClinicJourney/clinic-journey.csv). Проверены девять путей до входа в №23, 327 загрузок и реакция Царёва на промах Утюга. Кадры получены в Blender, прогоны выполнены на C++ вне UE. Дальше собрать Win64, проверить запуск из ZIP и дорогу в игре. До проверки клиента продолжить маршруты у мотеля с учётом выбора на съезде.
+
 [От ДК до приёмного покоя](Docs/Handoff/BusRoute.md) · [Трап до и после в Blender](Docs/Handoff/BusRoute/Gangway.mp4) · [Замеры](Docs/Handoff/BusRoute/Motion.svg). Проверены 9 путей от пролога до №19 и загрузка за Утюга в №18–28. Дальше проверить камеру, пассажира и управление в клиенте Win64. На Linux проверены C++ и сценарии упаковки. Исполняемого файла нет.
 
 [Сходка, «На спор» и звонок Бати](Docs/Handoff/TwoMics.md) · [Панели](Docs/Handoff/TwoMics/Panel.svg) · [Приглушение фона](Docs/Handoff/TwoMics/Levels.svg). Стенд C++ вне UE прошёл девять маршрутов к №15 без читки. В Windows перед выдачей ZIP теперь проверяются и семь планов гаража. Следующий шаг — запуск с UE 5.6 и ручная проверка перехода от ДК к автобусу со звуком.
